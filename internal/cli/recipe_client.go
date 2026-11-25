@@ -10,6 +10,7 @@ import (
 
 	"github.com/sgnd/komando/internal/cachex"
 	"github.com/sgnd/komando/internal/capability"
+	"github.com/sgnd/komando/internal/dbx"
 	"github.com/sgnd/komando/internal/driver"
 	"github.com/sgnd/komando/internal/kube"
 	"github.com/sgnd/komando/internal/out"
@@ -46,11 +47,38 @@ type hostClient struct {
 }
 
 // dbClient is the client of a database snippet: the conn opened read-only,
-// through its --via host when it has one.
+// through its --via host when it has one. A body reads rows only through
+// Query, which hides what `db query` hides; sqlDB is named nowhere else
+// (TestDatabaseClientRawDBStaysInTheClient).
 type dbClient struct {
 	snippetBase
-	conn *store.Conn
-	db   *sql.DB
+	conn  *store.Conn
+	sqlDB *sql.DB
+}
+
+// Query runs one SQL text of a snippet on the open conn and answers its
+// rows as `db query` shows them: the conn's mask_columns and the twin mask
+// hide whole columns from an agent, and SQL that names a hidden column is
+// refused. It runs in a read-only transaction and refuses SQL that changes
+// data. limit caps the rows of each statement (0: the default cap).
+func (c *dbClient) Query(ctx context.Context, query string, limit int, args ...any) (*dbx.Result, error) {
+	if err := hiddenColumnUse(c.cl, c.conn, query); err != nil {
+		return nil, err
+	}
+	plan, err := classifyConnQuery(c.cl, c.conn, query, dbFlags{})
+	if err != nil {
+		return nil, err
+	}
+	if plan.NeedsWrite() {
+		return nil, fmt.Errorf("a snippet may not run SQL that changes data (%s)", plan.Risk)
+	}
+	res, err := dbx.Run(ctx, c.sqlDB, c.conn.Kind, plan, dbx.Options{Limit: limit, MaxBytes: maxOutput(c.cl, c.st),
+		Timeout: connTimeout(c.cl, c.conn), Args: args})
+	if err != nil {
+		return nil, err
+	}
+	maskColumns(c.cl, c.conn, res)
+	return res, nil
 }
 
 // cacheClient is the client of a cache snippet.
@@ -140,7 +168,7 @@ func resolveSnippetEntry(cl *call, st *store.State, b snippet.Builtin, target st
 				return err
 			}
 			defer closeDB()
-			return use(&dbClient{snippetBase: base, conn: c, db: db})
+			return use(&dbClient{snippetBase: base, conn: c, sqlDB: db})
 		}}, nil
 	case "cache":
 		c, err := singleConn(cl, st, target, "cache")
@@ -218,6 +246,13 @@ func runSnippetEntry(cl *call, ctx context.Context, st *store.State, b snippet.B
 		audit(cl, st, "snippet.exec", nil, "snippet "+b.Name, false, map[string]any{"conns": connNames(e.conns), "blocked": toErr(err).Code})
 		return err
 	}
+	// what the client reads is data from the target: hide personal data as
+	// the command it replaces does
+	var hosts []*store.Host
+	if e.host != nil {
+		hosts = []*store.Host{e.host}
+	}
+	notePersonal(cl, st, hosts, e.conns)
 	var res any
 	err := e.with(ctx, func(c snippet.Client) error {
 		var rerr error

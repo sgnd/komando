@@ -5,6 +5,10 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"go/ast"
+	"go/parser"
+	"go/token"
+	"os"
 	"path/filepath"
 	"regexp"
 	"strings"
@@ -212,7 +216,7 @@ func TestDatabaseClientIsReadOnly(t *testing.T) {
 	mustRun(t, "db", "query", "lite", "--write", "create table t (id int)")
 	var wrote, read error
 	b := clientSnippet("database", capability.Read, func(c snippet.Client, _ snippet.Values) (any, error) {
-		db := c.(*dbClient).db
+		db := c.(*dbClient).sqlDB
 		_, wrote = db.Exec("insert into t values (1)")
 		var n int
 		read = db.QueryRow("select count(*) from t").Scan(&n)
@@ -253,5 +257,140 @@ func TestHostClientChangeSnippetIsRefused(t *testing.T) {
 	opened, _, _, err := clientRun(t, b, "web1", struct{}{}, nil)
 	if err == nil || opened != 0 {
 		t.Errorf("a host client snippet at change tier: %v, opened %d; want it refused with nothing opened", err, opened)
+	}
+}
+
+// dbBody runs a database snippet whose body is fn on conn as an agent that
+// hides personal data, and answers what the body saw.
+func dbBody(t *testing.T, conn string, agent bool, fn func(c *dbClient) (any, error)) (any, error) {
+	t.Helper()
+	b := clientSnippet("database", capability.Read, func(c snippet.Client, _ snippet.Values) (any, error) {
+		return fn(c.(*dbClient))
+	})
+	closeStoreAtEnd(t)
+	resetApproval()
+	st, err := loadState()
+	if err != nil {
+		t.Fatal(err)
+	}
+	e, err := resolveSnippetEntry(tcl, st, b, conn)
+	if err != nil {
+		t.Fatal(err)
+	}
+	savedMask, savedCmd := tcl.out.Mask, tcl.personalCmd
+	tcl.out.Mask, tcl.personalCmd, tcl.out.Personal, tcl.twinMask = agent, true, false, nil
+	var buf bytes.Buffer
+	savedW := tcl.out.W
+	tcl.out.W = &buf
+	defer func() {
+		tcl.out.W, tcl.out.Mask, tcl.personalCmd, tcl.out.Personal, tcl.twinMask = savedW, savedMask, savedCmd, false, nil
+	}()
+	err = runSnippetEntry(tcl, context.Background(), st, b, e, nil)
+	return buf.String(), err
+}
+
+// A body that reads rows through the database client sees them masked as
+// the db commands show them (Audit A-458-1): the conn's mask_columns hide
+// whole columns from an agent, a person sees the values.
+func TestDatabaseClientQueryMasksColumns(t *testing.T) {
+	personalDB(t)
+	mustRun(t, "conn", "edit", "prod", "--option", "mask_columns=name")
+	var rows []any
+	read := func(c *dbClient) (any, error) {
+		res, err := c.Query(context.Background(), "select * from users", 10)
+		if err != nil {
+			return nil, err
+		}
+		rows = res.Results[0].Rows[0]
+		return map[string]any{"ok": true}, nil
+	}
+	if _, err := dbBody(t, "prod", true, read); err != nil {
+		t.Fatal(err)
+	}
+	if got := rows[1]; got != "[hidden: column]" {
+		t.Errorf("name column seen by an agent through the database client: %v", got)
+	}
+	if _, err := dbBody(t, "prod", false, read); err != nil {
+		t.Fatal(err)
+	}
+	if got := rows[1]; got != "Ada Lovelace" {
+		t.Errorf("name column seen by a person: %v", got)
+	}
+}
+
+// The mask_columns of another conn to the same resource hide the column on
+// this conn too (the twin mask), as they do for `db query`.
+func TestDatabaseClientQueryMasksTwinColumns(t *testing.T) {
+	personalDB(t)
+	dir := t.TempDir()
+	mustRun(t, "conn", "add", "a", "sqlite://"+filepath.Join(dir, "x.db"), "--option", "mask_columns=name", "--option", "mask_personal=on")
+	mustRun(t, "conn", "add", "b", "sqlite://"+filepath.Join(dir, "x.db"), "--option", "mask_personal=on")
+	mustRun(t, "db", "query", "a", "--write", "--yes", "create table users (id int, name text)")
+	mustRun(t, "db", "query", "a", "--write", "--yes", "insert into users values (1, 'Ada Lovelace')")
+	var name any
+	_, err := dbBody(t, "b", true, func(c *dbClient) (any, error) {
+		res, err := c.Query(context.Background(), "select * from users", 10)
+		if err != nil {
+			return nil, err
+		}
+		name = res.Results[0].Rows[0][1]
+		return map[string]any{"ok": true}, nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if name != "[hidden: column]" {
+		t.Errorf("name column on the twin conn: %v", name)
+	}
+}
+
+// SQL that names a hidden column is refused for an agent: a rename or an
+// expression would carry the value past the mask.
+func TestDatabaseClientQueryRefusesHiddenColumnUse(t *testing.T) {
+	personalDB(t)
+	mustRun(t, "conn", "edit", "prod", "--option", "mask_columns=name")
+	_, err := dbBody(t, "prod", true, func(c *dbClient) (any, error) {
+		return c.Query(context.Background(), "select name as customer from users", 10)
+	})
+	if clientCode(err) != "REVEAL_NEEDS_PERSON" {
+		t.Errorf("a query that names a hidden column: %v", err)
+	}
+}
+
+// The client gives a body no write: SQL that changes data is refused
+// before it reaches the database.
+func TestDatabaseClientQueryRefusesWrite(t *testing.T) {
+	personalDB(t)
+	_, err := dbBody(t, "dev", true, func(c *dbClient) (any, error) {
+		return c.Query(context.Background(), "delete from users", 10)
+	})
+	if err == nil || !strings.Contains(err.Error(), "may not run SQL that changes data") {
+		t.Errorf("a delete through the database client: %v; want the client's own refusal, before the database", err)
+	}
+}
+
+// A body reaches the *sql.DB of a database client only through Query:
+// nothing outside recipe_client.go names the field, so no body can read
+// rows the mask does not see (Audit A-458-1).
+func TestDatabaseClientRawDBStaysInTheClient(t *testing.T) {
+	files, err := os.ReadDir(".")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, f := range files {
+		n := f.Name()
+		if !strings.HasSuffix(n, ".go") || strings.HasSuffix(n, "_test.go") || n == "recipe_client.go" {
+			continue
+		}
+		af, err := parser.ParseFile(token.NewFileSet(), n, nil, 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		ast.Inspect(af, func(node ast.Node) bool {
+			if sel, ok := node.(*ast.SelectorExpr); ok && sel.Sel.Name == "sqlDB" {
+				t.Errorf("%s names the raw database handle of a snippet client; use dbClient.Query", n)
+			}
+			return true
+		})
 	}
 }
