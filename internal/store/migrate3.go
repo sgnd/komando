@@ -199,9 +199,11 @@ func noLiveProcesses(alive func(int, string) bool) error {
 			running = append(running, fmt.Sprintf("tunnel %s (stop it: komando tunnel stop %s)", n, n))
 		}
 	}
+	// a v0.17 job runs on a server, so its pid says nothing here, and v0.18
+	// has no job commands: a record not seen ending stops the move
 	for _, n := range slices.Sorted(maps.Keys(rt.Jobs)) {
-		if j := rt.Jobs[n]; j.Ended == "" && alive(j.PID, "") {
-			running = append(running, fmt.Sprintf("job %s on %s (the job commands are gone: let it end, or stop it on the server)", n, j.Host))
+		if j := rt.Jobs[n]; j.Ended == "" {
+			running = append(running, fmt.Sprintf("job %s on %s (end it with komando v0.17: komando job wait %s, or komando job kill %s, then komando job rm %s)", n, j.Host, n, n, n))
 		}
 	}
 	// a run on a server: this computer cannot see whether it ended, and its

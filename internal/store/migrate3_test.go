@@ -426,6 +426,7 @@ func TestMigrate3FailsClosed(t *testing.T) {
 		opts  func(o *migrate3Opts)
 		code  string
 		says  string // a part of the message, when one matters
+		lacks string // what the message must not name
 	}{
 		{name: "an AI agent or a script", opts: func(o *migrate3Opts) { o.person = false }, code: "NEEDS_PERSON"},
 		{
@@ -458,6 +459,24 @@ func TestMigrate3FailsClosed(t *testing.T) {
 			opts: func(o *migrate3Opts) { o.alive = func(int, string) bool { return false } },
 			code: "STORE_IN_USE",
 			says: "or stop it: komando exec web --attach abc --stop, then komando exec web --attach abc --remove",
+		},
+		{
+			// v0.18 has no job commands, so only v0.17 can end the record
+			name: "a v0.17 job record not seen ending",
+			setup: func(t *testing.T) {
+				err := UpdateRuntime(Save(), func(s *State) error {
+					s.Jobs["j1"] = &Job{ID: "j1", Host: "web", PID: 4242}
+					s.Jobs["j2"] = &Job{ID: "j2", Host: "web", PID: 4243, Ended: "exited"}
+					return nil
+				})
+				if err != nil {
+					t.Fatal(err)
+				}
+			},
+			opts:  func(o *migrate3Opts) { o.alive = func(int, string) bool { return false } }, // a server's pid is never alive here
+			code:  "STORE_IN_USE",
+			says:  "job j1 on web (end it with komando v0.17: komando job wait j1, or komando job kill j1, then komando job rm j1)",
+			lacks: "j2",
 		},
 		{
 			name: "a deny pattern changed outside komando",
@@ -554,6 +573,9 @@ func TestMigrate3FailsClosed(t *testing.T) {
 			if !strings.Contains(e.Message, tt.says) {
 				t.Errorf("message %q lacks %q", e.Message, tt.says)
 			}
+			if tt.lacks != "" && strings.Contains(e.Message, tt.lacks) {
+				t.Errorf("message %q names %q", e.Message, tt.lacks)
+			}
 			if want := map[string]int{"STORE_IN_USE": out.ExitConflict, "STORE_MIGRATION_FAILED": out.ExitError, "NEEDS_PERSON": out.ExitPolicy}[tt.code]; want != 0 && e.Exit != want {
 				t.Errorf("%s: exit %d, want %d (S-8.2)", tt.code, e.Exit, want)
 			}
@@ -570,6 +592,26 @@ func TestMigrate3FailsClosed(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+// A job record komando saw end does not stop the move.
+func TestMigrate3EndedJobMoves(t *testing.T) {
+	format2Store(t)
+	err := UpdateRuntime(Save(), func(s *State) error {
+		s.Jobs["j2"] = &Job{ID: "j2", Host: "web", PID: 4243, Ended: "exited"}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	Close()
+	if _, err := migrateFormat3(context.Background(), personOpts()); err != nil {
+		t.Fatalf("an ended job stopped the move: %v", err)
+	}
+	Close()
+	if f := formatNow(t); f != "3" {
+		t.Errorf("format %s after the move", f)
 	}
 }
 
