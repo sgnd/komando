@@ -519,12 +519,13 @@ stops the line from writing a protected path (komando's data, private keys,
 credential stores, the agents' hook settings, the komando program) that the
 line names, or computes in a way the guard can follow: text on the line, a
 variable the line sets, the environment, the shell's own numbers, and
-`mktemp` and `date` run as the system programs. A written name it cannot
-know before the line runs is refused when nothing of it is known (`> "$f"`
-after `read f`); a known folder that holds no protected path with an unknown
-name after it (`/tmp/$name`), or an unknown folder with a fixed file name
-that is not one of komando's, a key's or an agent's (`"$dir/out.txt"`), stays
-allowed. The guard is not a sandbox: code run from a file, from stdin or by
+`mktemp` and `date` run as the system programs. A part of a written name it
+cannot know before the line runs can hold `/` and `..`, so the guard judges
+the end of the name after that part: a name that ends in it is refused
+(`> "$f"` after `read f`, `/tmp/$name` too), and so is an ending that a
+protected file has (`"$dir/settings.json"`, `/tmp/$name.json`); a fixed
+ending that none has stays allowed (`"$dir/out.txt"`, `/tmp/out-$name.log`).
+The guard is not a sandbox: code run from a file, from stdin or by
 another program (a script the agent wrote and runs, `python3 tool.py`) is
 outside it. So is a program that leaves the agent's
 process tree before it starts komando (it starts a helper that outlives its
