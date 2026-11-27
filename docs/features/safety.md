@@ -530,9 +530,9 @@ Removing, moving or changing the mode or owner of a whole folder (`rm -r`,
 the folder is or holds a protected path, also through `..`, `$HOME`, a brace
 list of up to 64 names (a longer one is refused) or a glob as it matches
 when the guard checks the line. A folder named with a part the guard cannot
-know is refused when the rest of its name can end the path of such a folder
-(`"$d/src"` when the project is in `src`); another rest stays allowed
-(`"$d/build"`). The agent's own settings folders are the home folder's and
+know is refused when the rest of its name, or a name its brace list gives,
+can end the path of such a folder (`"$d/src"` when the project is in `src`,
+and `"$d"/{src,x}`); another rest stays allowed (`"$d/build"`). The agent's own settings folders are the home folder's and
 those of the project it works in; another clone or worktree that holds its
 own is not refused. `chmod` or `chown` of such a folder without `-R`
 changes the folder alone and is not refused; `rmdir` removes only an empty
