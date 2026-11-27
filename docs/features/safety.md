@@ -531,6 +531,12 @@ the folder is or holds a protected path, also through `..`, `$HOME`, a brace
 list or a glob as it matches when the guard checks the line. `chmod` or
 `chown` of such a folder without `-R` changes the folder alone and is not
 refused; `rmdir` removes only an empty folder.
+The guard reads a glob with the shell's default options, and a range such
+as `[a-z]` in character-code order, as zsh, bash 5 and macOS do. A glob
+option set in the shell's startup files (`dotglob`, `GLOB_DOTS`,
+`EXTENDED_GLOB`, `nocaseglob`) is outside it, and so is bash 4 with a
+Linux C library older than glibc 2.28, which reads a range in the
+language's sort order.
 The guard is not a sandbox: code run from a file, from stdin or by
 another program (a script the agent wrote and runs, `python3 tool.py`) is
 outside it. So is a program that leaves the agent's
