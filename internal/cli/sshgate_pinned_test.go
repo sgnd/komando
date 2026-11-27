@@ -2,13 +2,15 @@ package cli
 
 import (
 	"fmt"
+	"math/rand/v2"
 	"os"
 	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
 
-	"github.com/spf13/cobra"
+	"github.com/sgnd/komando/internal/out"
+	"github.com/spf13/pflag"
 )
 
 // TestGateAnswersPinned pins the ssh gate's answer to every command of
@@ -21,52 +23,19 @@ import (
 func TestGateAnswersPinned(t *testing.T) {
 	invHome(t)
 	gateInventory(t)
-	type probeKey struct {
-		name string
-		key  gateKey
-	}
-	keys := []probeKey{{"read", readKey}, {"netread", netReadKey}, {"full", fullKey}, {"shell", shellAccessKey}}
-	var ids []string
-	paths := map[string][]string{}
-	seen := map[string]bool{}
-	for _, c := range allCommands(newRoot(tcl)) {
-		id := cmdID(c)
-		if strings.HasPrefix(c.Name(), "__") || seen[id] {
-			continue
-		}
-		seen[id] = true
-		ids = append(ids, id)
-		paths[id] = strings.Fields(strings.TrimPrefix(c.CommandPath(), "komando"))
-	}
-	// the answers there must be: one per command, probe and key, counted
-	// before any is asked
-	probes := 0
-	for _, id := range ids {
-		probes += len(gateProbeFlags(id)) * len(keys)
-	}
-	// one tree for every question: gateCheck builds a tree of its own per
-	// question, which is most of this test's time; the flags a probe sets
-	// are put back after each answer
-	sc, root := gateTree()
-	answers := 0
+	probes := gateProbes()
 	var lines []string
-	for _, id := range ids {
-		for _, extra := range gateProbeFlags(id) {
-			words := slices.Concat(paths[id], extra)
-			for _, k := range keys {
-				name, _, e := gateCheckIn(sc, root, slices.Clone(words), k.key)
-				answers++
-				answer := "runs"
-				if e != nil {
-					answer = e.Code + "|" + e.Message
-				}
-				lines = append(lines, fmt.Sprintf("%q\t%s\t%s\t%s", strings.Join(words, " "), k.name, name, answer))
+	if os.Getenv("KOMANDO_GOLDEN_UPDATE") == "1" {
+		// a tree of its own per question: what is written can never hold a
+		// flag an earlier question left set
+		for _, p := range probes {
+			for _, k := range gateKeys {
+				name, _, e := gateCheck(slices.Clone(p.words), k.key)
+				lines = append(lines, gateAnswerLine(p.words, k, name, e))
 			}
-			resetProbeFlags(root, words)
 		}
-	}
-	if err := pinCount("gate answer", answers, probes); err != nil {
-		t.Error(err)
+	} else {
+		lines = gateSharedLines(t, probes)
 	}
 	slices.Sort(lines)
 	got := strings.Join(lines, "\n") + "\n"
@@ -100,23 +69,121 @@ func TestGateAnswersPinned(t *testing.T) {
 	}
 }
 
-// probeFlagNames are the flags gateProbeFlags sets after a command's path.
-var probeFlagNames = []string{"help", "read-only", "write", "analyze", "refresh", "to"}
+// gateProbeKey is a key the gate is asked for, with the name the pin file
+// gives it.
+type gateProbeKey struct {
+	name string
+	key  gateKey
+}
 
-// resetProbeFlags puts the flags a probe set on the command words name back
-// to their defaults, so the next question on the same tree reads none of
-// them.
-func resetProbeFlags(root *cobra.Command, words []string) {
-	c, _, err := root.Find(words)
-	if err != nil {
-		return
-	}
-	for _, n := range probeFlagNames {
-		if f := c.Flags().Lookup(n); f != nil && f.Changed {
-			_ = f.Value.Set(f.DefValue)
-			f.Changed = false
+var gateKeys = []gateProbeKey{{"read", readKey}, {"netread", netReadKey}, {"full", fullKey}, {"shell", shellAccessKey}}
+
+// gateProbe is one line put to the gate. later is true when an earlier
+// probe of the same command ran before it: only such a line can see a flag
+// that probe left set.
+type gateProbe struct {
+	words []string
+	later bool
+}
+
+// gateProbes is every probe of every command, once per command ID.
+func gateProbes() []gateProbe {
+	var probes []gateProbe
+	seen := map[string]bool{}
+	for _, c := range allCommands(newRoot(tcl)) {
+		id := cmdID(c)
+		if strings.HasPrefix(c.Name(), "__") || seen[id] {
+			continue
+		}
+		seen[id] = true
+		path := strings.Fields(strings.TrimPrefix(c.CommandPath(), "komando"))
+		for i, extra := range gateProbeFlags(id) {
+			probes = append(probes, gateProbe{slices.Concat(path, extra), i > 0})
 		}
 	}
+	return probes
+}
+
+// gateAnswerLine is one line of the pin file.
+func gateAnswerLine(words []string, k gateProbeKey, name string, e *out.Error) string {
+	answer := "runs"
+	if e != nil {
+		answer = e.Code + "|" + e.Message
+	}
+	return fmt.Sprintf("%q\t%s\t%s\t%s", strings.Join(words, " "), k.name, name, answer)
+}
+
+// gateSampleSize is how many lines are asked again on a tree of their own.
+const gateSampleSize = 50
+
+// gateSharedLines asks every probe on one tree: gateCheck builds a tree of
+// its own per question, which is most of this test's time. Every flag a
+// probe set is put back after it. A fixed sample of the lines that follow
+// another probe of their command is then asked on a tree of its own, and
+// must get the same name and answer: a flag left set shows there.
+func gateSharedLines(t *testing.T, probes []gateProbe) []string {
+	t.Helper()
+	type sampled struct {
+		words []string
+		key   gateProbeKey
+		at    int
+	}
+	sc, root := gateTree()
+	var lines []string
+	var later []sampled
+	for _, p := range probes {
+		for _, k := range gateKeys {
+			name, _, e := gateCheckIn(sc, root, slices.Clone(p.words), k.key)
+			lines = append(lines, gateAnswerLine(p.words, k, name, e))
+			if p.later {
+				later = append(later, sampled{p.words, k, len(lines) - 1})
+			}
+		}
+		if err := resetChangedFlags(root, p.words); err != nil {
+			t.Error(err)
+		}
+	}
+	if err := pinCount("gate answer", len(lines), len(probes)*len(gateKeys)); err != nil {
+		t.Error(err)
+	}
+	if len(later) < gateSampleSize {
+		t.Fatalf("%d lines follow another probe, fewer than the sample of %d", len(later), gateSampleSize)
+	}
+	pick := rand.New(rand.NewPCG(550, 1)).Perm(len(later))[:gateSampleSize]
+	for _, i := range pick {
+		s := later[i]
+		name, _, e := gateCheck(slices.Clone(s.words), s.key.key)
+		if fresh := gateAnswerLine(s.words, s.key, name, e); fresh != lines[s.at] {
+			t.Errorf("a flag an earlier probe set is still set:\n shared tree: %s\n fresh tree:  %s", lines[s.at], fresh)
+		}
+	}
+	return lines
+}
+
+// resetChangedFlags puts every flag a probe changed on the command words
+// name back to its default, so the next question on the same tree reads
+// none of them. A line that names no command parsed no flag.
+func resetChangedFlags(root *cobra.Command, words []string) error {
+	c, _, err := root.Find(words)
+	if err != nil {
+		return nil
+	}
+	var bad error
+	c.Flags().VisitAll(func(f *pflag.Flag) {
+		if !f.Changed {
+			return
+		}
+		if sv, ok := f.Value.(pflag.SliceValue); ok {
+			_ = sv.Replace(nil)
+		} else {
+			_ = f.Value.Set(f.DefValue)
+		}
+		f.Changed = false
+		if f.Value.String() != f.DefValue {
+			bad = fmt.Errorf("flag --%s of %q is %q after the reset, its default is %q", f.Name, strings.Join(words, " "), f.Value.String(), f.DefValue)
+		}
+	})
+	return bad
 }
 
 // shellAccessKey is a full key added with --shell-access, called with
