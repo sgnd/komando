@@ -118,7 +118,7 @@ uses for a noun (S-2.3) always resolves as that noun.
 | `group` | a named set of servers and conns | groups |
 | `secret` | a value in komando's vault | secrets |
 | `key` | an SSH key komando knows | keys |
-| `recipe` | a saved command | recipes |
+| `snippet` | a saved command | snippets |
 | `policy` | your own block rules | policies |
 | `job` | a long command running on a server | jobs |
 | `tunnel` | a port forward komando keeps running | tunnels, pf |
