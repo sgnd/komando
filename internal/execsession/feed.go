@@ -20,43 +20,56 @@ func Feed(pw bool) string {
 
 // SudoGuard is the command that runs inner under sudo (Start.SudoGuard): a shell
 // of sudo's user around the run, which the login user reaches only through
-// sudo's relay. It passes TERM on to the run; USR1, the timeout's, TERMs
+// sudo's relay. It passes TERM on to the run. With a timeout it owns the
+// timer: sudo before 1.9.13 drops a signal sent from its own process group,
+// where the watcher is. A second after the watcher wrote its mark it TERMs
 // the root process's whole group as that user when the root leads one
 // (setsid), else the run and every process below it. "$$" is the root
 // process's PID.
-func SudoGuard(inner string) string {
-	return "sh -c " + sshx.Q(guardScript) + ` sh "$$" ` + sshx.Q(inner)
+func SudoGuard(inner string, timeout time.Duration) string {
+	return "sh -c " + sshx.Q(guardScript) + ` sh "$$" ` + sshx.Q(inner) + ` ` + strconv.Itoa(timeoutSecs(timeout))
 }
 
 // guardScript decides at its start whether the group exists: later a dead
 // root's PID could lead another group. It ignores its own group TERM (in
 // a trap, macOS's bash 3.2 crashes on it). The input reaches the run on fd
-// 3, since a background command's stdin is /dev/null. A trap can end a wait
-// after the shell reaped the run: the last wait reads the code it keeps
-// (127 where it keeps none).
-const guardScript = TreeScript + `; g=$1; l=; if kill -0 -"$g" 2>/dev/null; then l=1; fi; c=; ` +
+// 3, since a background command's stdin is /dev/null. Its timer sends the
+// guard USR1 and ends with the guard or a TERM. A trap can end a wait after
+// the shell reaped the run: the last wait reads the code it keeps (127
+// where it keeps none).
+const guardScript = TreeScript + `; g=$1; l=; if kill -0 -"$g" 2>/dev/null; then l=1; fi; c=; s=; ` +
 	`t() { [ -z "$c" ] || kill -TERM $c 2>/dev/null; }; ` +
 	`u() { if [ -n "$l" ]; then trap '' TERM; kill -TERM -$g 2>/dev/null; trap t TERM; else k=$(ks_tree $c); kill -TERM $c $k 2>/dev/null; fi; }; ` +
 	`trap t TERM; trap u USR1; ` +
 	`exec 3<&0; sh -c "$2" sh <&3 3<&- & c=$!; exec 3<&-; ` +
+	`if [ "$3" -gt 0 ]; then ( trap 'kill $x 2>/dev/null; exit 0' TERM; sleep $(($3 + 1)) & x=$!; wait $x; kill -USR1 $$ 2>/dev/null ) & s=$!; fi; ` +
 	`wait $c 2>/dev/null; e=$?; while kill -0 $c 2>/dev/null; do wait $c 2>/dev/null; e=$?; done; ` +
-	`wait $c 2>/dev/null; r=$?; [ $r -eq 127 ] || e=$r; exit $e`
+	`wait $c 2>/dev/null; r=$?; [ $r -eq 127 ] || e=$r; [ -z "$s" ] || kill $s 2>/dev/null; exit $e`
+
+// timeoutSecs is a timeout in whole seconds, rounded up; 0 for none.
+func timeoutSecs(timeout time.Duration) int {
+	if timeout <= 0 {
+		return 0
+	}
+	return int((timeout + time.Second - 1) / time.Second)
+}
 
 // watcher is the wait for the run (w) that sets c to its exit code. A
 // trapped signal ends a wait early, so it waits again while the run lives.
 // With a timeout, a watcher stops the run after it, the whole process group
 // (setsid) or else the command and every process below it, and notes "TERM
-// timeout" in killed. A guarded run (SudoGuard) gets USR1 instead: its guard
-// sends the TERM as sudo's user, which reaches what the login user cannot
-// signal. Once it fired the watcher ignores TERM, waits up to 5 s like a
-// stop, and takes its mark back when the run goes on.
+// timeout" in killed. A guarded run (SudoGuard) is stopped by its guard's
+// own timer a second later, as sudo's user, which reaches what the login
+// user cannot signal: the watcher only writes the mark. Once it fired the
+// watcher ignores TERM, waits up to 5 s like a stop, and takes its mark
+// back when the run goes on.
 func watcher(timeout time.Duration, guard bool) (watch, end string) {
 	end = `wait $w 2>/dev/null; c=$?; while kill -0 $w 2>/dev/null; do wait $w 2>/dev/null; c=$?; done; `
 	if timeout > 0 {
-		secs := strconv.Itoa(int((timeout + time.Second - 1) / time.Second))
+		secs := strconv.Itoa(timeoutSecs(timeout))
 		stop := `kill -TERM -$$ 2>/dev/null || { k=$(ks_tree $w); kill -TERM $w $k 2>/dev/null; };`
 		if guard {
-			stop = `kill -USR1 $w;`
+			stop = `:;`
 		}
 		watch = `( ` + TreeScript + `; trap 'kill $t 2>/dev/null; exit 0' TERM; sleep ` + secs + ` & t=$!; wait $t; ` +
 			`kill -0 $w 2>/dev/null && { printf 'TERM timeout\n' > "$d/killed"; trap '' TERM; ` + stop + ` ` +

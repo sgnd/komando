@@ -26,11 +26,11 @@ import (
 // in w. With the server's sudo password (pw, sent to the run as input),
 // sudo is first asked whether it needs one: when it does not, the password
 // is deleted unread, so it can never reach the command.
-func sessionRunner(c *sshx.Client, sudo bool, sudoUser, inner string) (start string, pw []byte, err error) {
+func sessionRunner(c *sshx.Client, sudo bool, sudoUser, inner string, timeout time.Duration) (start string, pw []byte, err error) {
 	if !sudo && sudoUser == "" {
 		return execsession.Feed(false) + " | sh -c " + sshx.Q(inner) + " & w=$!", nil, nil
 	}
-	sh := execsession.SudoGuard(inner)
+	sh := execsession.SudoGuard(inner, timeout)
 	user := ""
 	if sudoUser != "" {
 		user = "-u " + sshx.Q(sudoUser) + " "
@@ -170,7 +170,7 @@ func (s *sessionRun) run(cl *call, ctx context.Context, c *sshx.Client, r sshx.R
 	if exports != "" {
 		inner = `eval "$(dd bs=1 count=` + strconv.Itoa(len(exports)) + ` 2>/dev/null)"; ` + inner
 	}
-	start, pw, err := sessionRunner(c, r.Sudo, r.SudoUser, inner)
+	start, pw, err := sessionRunner(c, r.Sudo, r.SudoUser, inner, r.Timeout)
 	if err != nil {
 		return nil, err
 	}
