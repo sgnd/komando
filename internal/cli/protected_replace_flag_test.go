@@ -17,19 +17,19 @@ func TestAddOverwriteProtectedFalseSaysTheMarkStays(t *testing.T) {
 	mustRun(t, "vpn", "ikev2", "add", "cloud", "--server", "vpn.example.com", "--user", "alice")
 	protectAll(t, "w1", "r1", "cloud")
 	for _, c := range []struct {
+		name string
 		add  []string
 		edit string
 	}{
-		{[]string{"host", "ssh", "add", "w1", "u@10.0.0.9"}, "komando host ssh edit w1 --protected=false"},
-		{[]string{"conn", "add", "r1", "redis://127.0.0.1:6380/0"}, "komando cache redis edit r1 --protected=false"},
-		{[]string{"vpn", "ikev2", "add", "cloud", "--server", "vpn.example.com", "--user", "bob"}, "komando vpn ikev2 edit cloud --protected=false"},
+		{"w1", []string{"host", "ssh", "add", "w1", "u@10.0.0.9"}, "komando host ssh edit w1 --protected=false"},
+		{"r1", []string{"conn", "add", "r1", "redis://127.0.0.1:6380/0"}, "komando cache redis edit r1 --protected=false"},
+		{"cloud", []string{"vpn", "ikev2", "add", "cloud", "--server", "vpn.example.com", "--user", "bob"}, "komando vpn ikev2 edit cloud --protected=false"},
 	} {
 		if w := fmt.Sprint(mustRun(t, append(c.add, "--overwrite", "--yes")...)["warnings"]); strings.Contains(w, "stays protected") {
 			t.Errorf("%v without --protected=false: no line, got %s", c.add, w)
 		}
 		w := fmt.Sprint(mustRun(t, append(c.add, "--overwrite", "--yes", "--protected=false")...)["warnings"])
-		name := c.add[3]
-		want := name + " stays protected: remove the mark with `" + c.edit + "`"
+		want := c.name + " stays protected: remove the mark with `" + c.edit + "`"
 		if !strings.Contains(w, want) || strings.Count(w, "stays protected") != 1 {
 			t.Errorf("%v --protected=false: warnings %s, want one line %q", c.add, w, want)
 		}
