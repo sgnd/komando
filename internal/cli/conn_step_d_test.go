@@ -21,8 +21,12 @@ import (
 var (
 	oldNoun     = "conn" + "s?"
 	oldVerbList = "(?:add|edit|list|ls|rename|mv|rm|remove|show|test|kinds)"
-	oldCallers  = []*regexp.Regexp{
-		regexp.MustCompile(`komando ` + oldNoun + `\b`),
+	oldCommand  = regexp.MustCompile(`komando ` + oldNoun + `\b`)
+	// a command written without komando, quoted or in a code span ("conn edit {}")
+	oldWritten = regexp.MustCompile("[\"'`]" + oldNoun + ` ` + oldVerbList + `\b`)
+	oldCallers = []*regexp.Regexp{
+		oldCommand,
+		oldWritten,
 		regexp.MustCompile(`\$K ` + oldNoun + `\b`),
 		regexp.MustCompile(`"` + oldNoun + `",\s*"` + oldVerbList + `"`),
 		regexp.MustCompile(`kind:` + "conn" + `\b`),
@@ -69,9 +73,18 @@ func TestNoConnVerbLeft(t *testing.T) {
 	t.Run("output", func(t *testing.T) {
 		var found []string
 		say := func(where, text string) {
-			if oldCallers[0].MatchString(text) {
+			if oldCommand.MatchString(text) || oldWritten.MatchString(text) {
 				found = append(found, where+": "+text)
 			}
+		}
+		// the next steps a show prints, as the person reads them
+		for kind, cmds := range itemCommands {
+			for _, c := range cmds {
+				say("next step of "+kind, "komando "+c)
+			}
+		}
+		for show := range showKinds {
+			say("show with next steps", "komando "+show)
 		}
 		for _, e := range errorCodes {
 			say("error code "+e.Code, e.Hint)
@@ -82,6 +95,7 @@ func TestNoConnVerbLeft(t *testing.T) {
 		walk(newRoot(tcl), func(c *cobra.Command) {
 			say("command "+c.CommandPath(), c.Short+"\n"+c.Long+"\n"+c.Example)
 		})
+		slices.Sort(found) // the maps above have no order
 		reportOldCallers(t, found)
 	})
 }
