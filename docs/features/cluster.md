@@ -156,10 +156,10 @@ built-in snippets decode them instead, without the helm program:
 | `helm-list` | the releases of the conn's namespace (the newest revision of each): name, namespace, revision, status, chart, app version. `--var namespace=NAME` names another one, `--var all-namespaces=1` reads every namespace |
 | `helm-release` | one release (`--var release=NAME`, `--var namespace=NAME`, `--var revision=N`): status, notes, history of revisions and the values it was installed with (`values`, and `values_all` with the chart's defaults) |
 
-Both only read; install, upgrade and rollback stay with `helm`. The
-kubeconfig's user needs the right to list Secrets there (`K8S_FORBIDDEN`
-otherwise). The ready-made snippets are off until the v0.18.0 cut turns them
-on.
+Run them with `komando snippet exec helm-list CLUSTER` and
+`komando snippet exec helm-release CLUSTER --var release=NAME`. Both only
+read; install, upgrade and rollback stay with `helm`. The kubeconfig's user
+needs the right to list Secrets there (`K8S_FORBIDDEN` otherwise).
 
 ## Work inside a pod
 

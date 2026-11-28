@@ -180,6 +180,42 @@ func TestHelmSnippets(t *testing.T) {
 	}
 }
 
+// The helm snippets run from the command line as it is shipped, without the
+// test helper that turns the engine on (row C648).
+func TestHelmSnippetsFromTheCommandLine(t *testing.T) {
+	invHome(t)
+	helmLab(t, "prod", http.StatusOK,
+		helmSecret(t, "shop", "api", 1, "deployed", "api", "1.0.0", "1.0", map[string]any{"replicas": 2}))
+	d, e := helmResult(t, "helm-list", "prod")
+	if e != nil || d["count"].(float64) != 1 {
+		t.Fatalf("helm-list from the command line: %v %v", d, e)
+	}
+	if r, e := helmResult(t, "helm-release", "prod", "--var", "release=api"); e != nil || r["name"] != "api" {
+		t.Fatalf("helm-release from the command line: %v %v", r, e)
+	}
+}
+
+// The hints of the helm codes name the command that reads them.
+func TestHelmHintsNameTheSnippetCommand(t *testing.T) {
+	for code, want := range map[string]string{
+		"HELM_RELEASE_NOT_FOUND":  "`komando snippet exec helm-list CLUSTER`",
+		"HELM_REVISION_NOT_FOUND": "`komando snippet exec helm-release CLUSTER --var release=NAME`",
+	} {
+		found := false
+		for _, c := range errorCodes {
+			if c.Code == code {
+				found = true
+				if !strings.Contains(c.Hint, want) {
+					t.Errorf("%s: hint %q does not name %s", code, c.Hint, want)
+				}
+			}
+		}
+		if !found {
+			t.Errorf("%s is not in the catalog", code)
+		}
+	}
+}
+
 // An account scoped to one namespace reads its releases by default: the
 // removed `cluster helm list` read the conn's namespace, not the cluster.
 // Asking for every namespace is refused with K8S_FORBIDDEN.

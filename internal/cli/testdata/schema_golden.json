@@ -21950,13 +21950,13 @@
         "code": "HELM_RELEASE_NOT_FOUND",
         "exit": 3,
         "example": "no Helm release named … in namespace …",
-        "hint": "see the releases with the helm-list snippet, and name the namespace with --var namespace=NAME"
+        "hint": "see the releases with `komando snippet exec helm-list CLUSTER`, and name the namespace with --var namespace=NAME"
       },
       {
         "code": "HELM_REVISION_NOT_FOUND",
         "exit": 3,
         "example": "… has no revision …",
-        "hint": "see the revisions with the helm-release snippet"
+        "hint": "see the revisions with `komando snippet exec helm-release CLUSTER --var release=NAME`"
       },
       {
         "code": "HIDDEN_VALUE",

@@ -93,31 +93,18 @@ func compact(t *testing.T, b []byte) string {
 	return buf.String()
 }
 
-// Nothing reaches the engine while it is off, even with built-ins listed:
-// the name is a recipe name as before.
-func TestSnippetsOff(t *testing.T) {
-	if snippetsOn {
-		t.Fatal("snippetsOn is true: the built-ins stay unreachable until the v2.7 cut turns them on")
+// The engine is on: every built-in name is read as a built-in, never as
+// the name of a recipe (row C648).
+func TestSnippetsOn(t *testing.T) {
+	if !snippetsOn {
+		t.Fatal("snippetsOn is false: the built-ins are unreachable from the command line")
 	}
 	rs := startReplayServerWith(t, nil, replayStep{stdout: "x"})
+	_ = rs
 	for _, name := range builtinSnippets.Names() {
-		if _, e := snippetData(t, name, "dev"); e == nil || e.Code != recipeNotFound(name).Code {
-			t.Errorf("snippet exec %s with the engine off = %v, want %s", name, e, recipeNotFound(name).Code)
+		if _, e := snippetData(t, name, "dev"); e != nil && e.Code == recipeNotFound(name).Code {
+			t.Errorf("snippet exec %s is read as a recipe name: %v", name, e)
 		}
-	}
-	r, err := snippet.New(samples)
-	if err != nil {
-		t.Fatal(err)
-	}
-	was := builtinSnippets
-	builtinSnippets = r
-	t.Cleanup(func() { builtinSnippets = was })
-	_, e := snippetData(t, "svc-list", "dev")
-	if e == nil || e.Code != recipeNotFound("svc-list").Code {
-		t.Fatalf("snippet exec svc-list with the engine off = %v, want %s", e, recipeNotFound("svc-list").Code)
-	}
-	if len(rs.execs) != 0 {
-		t.Fatalf("the server ran %q with the engine off", rs.execs)
 	}
 }
 

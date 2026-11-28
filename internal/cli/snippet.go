@@ -444,10 +444,9 @@ func checkRecipeCategory(c string) error {
 
 // The ready-made snippets (design: komando ready-made snippets, S1).
 
-// snippetsOn turns the ready-made snippets on. It stays off until the v2.7
-// cut: snippet exec then reads every name as a recipe, as before, and nothing
-// reaches the engine.
-var snippetsOn = false
+// snippetsOn turns the ready-made snippets on: snippet exec reads a built-in
+// name as the built-in before it looks for a recipe of that name.
+var snippetsOn = true
 
 // builtinSnippets are the ready-made snippets.
 var builtinSnippets = mustSnippets(builtinLists()...)
