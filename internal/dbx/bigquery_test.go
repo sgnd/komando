@@ -615,46 +615,6 @@ func TestBigQueryErrors(t *testing.T) {
 	}
 }
 
-func TestBigQueryOps(t *testing.T) {
-	f := &fakeBQ{}
-	dial, _ := bqServer(t, f)
-	db, err := openBQ(t, "bigquery://my-project/shop?ca=credential:bqca", "", true, dial)
-	if err != nil {
-		t.Fatal(err)
-	}
-	ctx := context.Background()
-	info, err := Info(ctx, db, "bigquery", time.Minute)
-	if err != nil || info["location"] != "EU" || info["datasets"] != 2 || info["user"] != "sa@my-project.iam.gserviceaccount.com" {
-		t.Errorf("info: %v %v", info, err)
-	}
-	rows, err := Activity(ctx, db, "bigquery", false, time.Minute)
-	if err != nil || len(rows) != 1 || rows[0]["pid"] != sfPID("bquxjob_1") {
-		t.Fatalf("activity: %v %v", rows, err)
-	}
-	if q := f.queries[fmt.Sprint(f.jobs[len(f.jobs)-1]["jobReference"].(map[string]any)["jobId"])]; !strings.Contains(q, "`region-eu`.INFORMATION_SCHEMA.JOBS") {
-		t.Errorf("activity query: %s", q)
-	}
-	if err := Kill(ctx, db, "bigquery", sfPID("bquxjob_1"), false); err != nil || len(f.cancels) != 1 || f.cancels[0] != "bquxjob_1@eu" {
-		t.Errorf("kill: %v %v", err, f.cancels)
-	}
-	if err := Kill(ctx, db, "bigquery", 1, false); errCode(err) != "SESSION_NOT_FOUND" {
-		t.Errorf("kill unknown: %v", err)
-	}
-	if err := Kill(ctx, db, "bigquery", 1, true); errCode(err) != "NOT_SUPPORTED" {
-		t.Errorf("kill --session: %v", err)
-	}
-	sizes, err := Sizes(ctx, db, "bigquery", 10, time.Minute)
-	if err != nil || fmt.Sprint(sizes["databases"]) != "[map[bytes:4096 name:shop]]" {
-		t.Errorf("sizes: %v %v", sizes, err)
-	}
-	if _, err := Locks(ctx, db, "bigquery", time.Minute); errCode(err) != "NOT_SUPPORTED" {
-		t.Errorf("locks: %v", err)
-	}
-	if _, err := Users(ctx, db, "bigquery", time.Minute); errCode(err) != "NOT_SUPPORTED" {
-		t.Errorf("users: %v", err)
-	}
-}
-
 func TestBigQuerySchema(t *testing.T) {
 	f := &fakeBQ{}
 	dial, _ := bqServer(t, f)

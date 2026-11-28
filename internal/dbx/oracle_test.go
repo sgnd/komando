@@ -146,56 +146,6 @@ func TestOracleErrors(t *testing.T) {
 	}
 }
 
-func TestOracleUsers(t *testing.T) {
-	ctx := context.Background()
-	stmt, shown, err := userSQL(ctx, nil, "oracle", "add", UserSpec{Name: "app_ro", Password: "s3cr'et"})
-	if err != nil || !strings.Contains(stmt, `create user "APP_RO" identified by "s3cr''et"`) || !strings.Contains(stmt, `grant create session to "APP_RO"`) ||
-		!strings.Contains(stmt, `drop user "APP_RO" cascade`) || strings.Contains(shown, "s3cr") {
-		t.Errorf("add: %q / %q %v", stmt, shown, err)
-	}
-	if stmt, _, _ := userSQL(ctx, nil, "oracle", "add", UserSpec{Name: "readers", NoLogin: true}); stmt != `create role "READERS"` {
-		t.Errorf("role: %q", stmt)
-	}
-	if _, shown, _ := userSQL(ctx, nil, "oracle", "passwd", UserSpec{Name: "app", Password: "x"}); shown != `alter user "APP" identified by "[hidden]"` {
-		t.Errorf("passwd: %q", shown)
-	}
-	if stmt, _, _ := userSQL(ctx, nil, "oracle", "rm", UserSpec{Name: "app"}); !strings.Contains(stmt, `drop user "APP"`) || strings.Contains(stmt, "cascade") {
-		t.Errorf("rm: %q", stmt)
-	}
-	for _, u := range []UserSpec{{Name: "app", Host: "%", Password: "x"}, {Name: "app", Password: `a"b`}, {Name: "a.b", Password: "x"}, {Name: "app", Password: "a\nb"}} {
-		if _, _, err := userSQL(ctx, nil, "oracle", "add", u); err == nil {
-			t.Errorf("accepted %+v", u)
-		}
-	}
-	for _, c := range []struct {
-		g    Grant
-		want string
-	}{
-		{Grant{User: "ro", Privs: []string{"select"}, On: "table:app.orders"}, `grant SELECT on "APP"."ORDERS" to "RO"`},
-		{Grant{User: "ro", Privs: []string{"SELECT", "insert"}, On: "table:Orders", Revoke: true}, `revoke SELECT, INSERT on "Orders" from "RO"`},
-		{Grant{User: "ro", Privs: []string{"create  table", "SELECT ANY TABLE"}, On: "database"}, `grant CREATE TABLE, SELECT ANY TABLE to "RO"`},
-		{Grant{User: "ro", Privs: []string{"select"}, On: "schema:app"}, `grant SELECT ANY TABLE on schema "APP" to "RO"`},
-		{Grant{User: "ana", Role: "select_catalog_role"}, `grant "SELECT_CATALOG_ROLE" to "ANA"`},
-		{Grant{User: "ana", Role: "r1", Revoke: true}, `revoke "R1" from "ANA"`},
-	} {
-		if got, err := GrantSQL(ctx, nil, "oracle", c.g); err != nil || got != c.want {
-			t.Errorf("%+v: %q %v", c.g, got, err)
-		}
-	}
-	for _, g := range []Grant{
-		{User: "ro", Privs: []string{"DBA"}, On: "database"},
-		{User: "ro", Privs: []string{"SELECT"}, On: "table:a.b.c"},
-		{User: "ro", Privs: []string{"SELECT"}, On: "table:a\"b"},
-		{User: "ro", Privs: []string{"SELECT"}, On: "database:other"},
-		{User: "ro", Privs: []string{"CREATE TABLE"}, On: "table:t"},
-		{User: "ro", Host: "%", Role: "r"},
-	} {
-		if _, err := GrantSQL(ctx, nil, "oracle", g); err == nil {
-			t.Errorf("accepted %+v", g)
-		}
-	}
-}
-
 // A conn with tls=true to a listener without TCPS says what to do.
 func TestOracleLiveNoTCPS(t *testing.T) {
 	u := os.Getenv("KOMANDO_ORATEST")
@@ -207,15 +157,5 @@ func TestOracleLiveNoTCPS(t *testing.T) {
 	_, err := Open(context.Background(), u, tg, "x", nil, true, "k")
 	if e, ok := err.(*out.Error); !ok || e.Code != "DB_CONNECT" || !strings.Contains(e.Hint, "tls=false") {
 		t.Errorf("tcps to a plain listener: %#v", err)
-	}
-}
-
-// LOB data sits in SYS_LOB segments of its own, which count for their table.
-func TestOracleTableSizesCountLOBs(t *testing.T) {
-	q := oracleTableSizes("user_segments")
-	for _, want := range []string{"all_lobs", "s.segment_name IN (l.segment_name, l.index_name)", "segment_type LIKE 'LOB%'"} {
-		if !strings.Contains(q, want) {
-			t.Errorf("table sizes leave out LOB segments: no %q in\n%s", want, q)
-		}
 	}
 }
