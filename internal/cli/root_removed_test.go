@@ -32,7 +32,7 @@ var removedTextOpen = map[string]bool{
 
 // removedCodes are the error codes only a removed command gave: no doc,
 // test or program text keeps one.
-var removedCodes = []string{"CERT_PROBLEMS", "NO_CERTIFICATE", "TLS_HANDSHAKE_FAILED"}
+var removedCodes = []string{"CERT_PROBLEMS", "NO_CERTIFICATE", "TLS_HANDSHAKE_FAILED", "DB_USER_EXISTS", "DB_USER_IN_USE", "DB_USER_NOT_FOUND"}
 
 // removedGoneAllowed are the files that may still name a removed command: the
 // release history and the frozen v0.17 tables (they say what was there).

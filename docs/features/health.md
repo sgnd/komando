@@ -144,7 +144,7 @@ Checks that have their own command are not recipes:
 | security updates | `komando pkg security TARGET` |
 | containers | `komando docker ps TARGET --all` |
 | a Kubernetes cluster | `komando test CLUSTER` |
-| database sessions | `komando db activity CONN` |
+| database sessions | `komando database KIND query CONN` on the server's session view |
 | a cache | `komando test CONN` |
 | Docker clean-up | `komando docker prune TARGET --dry-run` |
 

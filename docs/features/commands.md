@@ -370,7 +370,7 @@ Next time: komando logs web1
   `--yes`, `--allow-dangerous`, `--reveal` or `--write` for you.
 - After a command you ran ends well, komando may say what usually comes
   next, on one line on stderr with at most three commands (`Next: komando
-  db info prod-db`). Every add, edit, rename and rm has one. Nothing "next"
+  test prod-db`). Every add, edit, rename and rm has one. Nothing "next"
   is printed on stdout; scripts and agents read `data.next`. `komando host
   show web1` (`conn show`, `vpn KIND show`, `group list GROUP`, `credential key show`,
   `credential password show`, `config get`) ends with the commands for

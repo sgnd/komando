@@ -177,13 +177,13 @@ agrees. See [Safety](safety.md#when-you-are-at-the-terminal).
 | `WRITE_REQUIRES_FLAG` | a database, cache or cluster command that changes data | `--write --dry-run`, then `--write` |
 | `SENSITIVE_FILE` | an AI agent tried to copy a secret file (`.env`, a private key) here | read it with `komando fs cat` (values hidden); a person may allow `--reveal` |
 | `HIDDEN_VALUE` | the text holds `[hidden]` or `[credential:NAME]` | change one line with `fs replace`; set a secret with `{{credential:NAME}}` |
-| `NO_MATCHING_TARGETS` | the target picked only things this command can't use | follow the hint (for example, use `komando db` for a database) |
+| `NO_MATCHING_TARGETS` | the target picked only things this command can't use | follow the hint (for example, use `komando database KIND` for a database) |
 | `TARGET_NOT_FOUND` | a typo in a server, conn or VPN name, whatever the command | the hint suggests the closest match; `komando list` |
 | `TARGET_EMPTY` | a group, tag or pattern picked nothing | `komando list GROUP` shows what it picks |
 | `VAULT_LOCKED`, `VAULT_DECRYPT`, `VAULT_KEY` | the vault cannot be opened: no passphrase, a wrong one, or its key is gone | see [Secrets](secrets.md#troubleshooting); `komando doctor` says which |
 | `IMPORT_INCOMPLETE` | an import brought most things in but refused some (see `skipped`) | fix those entries in the file and import again |
 | `PARTIAL_FAILURE` | the command ran on several servers and at least one failed (with one server you get that server's own code, such as `CONNECTION_REFUSED`, or `COMMAND_FAILED` when its command exited non-zero) | read `data.results` for each server's exit code and stderr |
-| `USAGE` | a wrong command, flag or value; also `komando` alone or a group such as `komando db` without its sub-command, when piped | the message says what is wrong, often with "did you mean"; the hint gives an example or lists the sub-commands |
+| `USAGE` | a wrong command, flag or value; also `komando` alone or a group such as `komando host` without its sub-command, when piped | the message says what is wrong, often with "did you mean"; the hint gives an example or lists the sub-commands |
 | `PORT_IN_USE` | the local port is taken | pick another port, or `0` for a free one |
 | `NEEDS_TERMINAL` | an interactive command (`shell`) run by a program | agents use `host ssh exec` or `cluster kubernetes exec` |
 | `CONNECTION_LOST` | the link broke while the command ran; it may still be running, or may have finished | check with a read-only command before running it again; a run in a session goes on there: `komando host ssh exec TARGET --attach ID` reads it ([details](commands.md#when-the-connection-drops)) |

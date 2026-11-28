@@ -716,7 +716,6 @@ var meanings = map[string]string{
 	"DB_ERROR":               "the database refused the statement (its words follow, with the SQLSTATE)",
 	"DB_NOT_FOUND":           "the database named in the conn does not exist",
 	"DB_PRIVILEGE":           "the conn's user lacks a right the command needs",
-	"DB_USER_IN_USE":         "the database user owns objects or has sessions, so it is not removed",
 	"DEPLOY_FAILED":          "credential key install could not add the key to the server's authorized_keys (the server's words follow)",
 	"GATE_BINARY_INVALID":    "the server's komando could be replaced by the paired user (owner, mode or place), so no gate line is written",
 	"GATE_UNSUPPORTED":       "komando on the server has no server mode (ssh-gate --here)",
