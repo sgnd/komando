@@ -142,7 +142,7 @@ func TestSchemaAddKindsOnEveryProviderAdd(t *testing.T) {
 	seen := map[string]bool{}
 	walk(newRoot(tcl), func(c *cobra.Command) {
 		p := strings.Fields(cmdPathOf(c))
-		if len(p) != 3 || p[2] != "add" || !slices.Contains(movedTypes, p[0]) || p[0] == "credential" {
+		if len(p) != 3 || p[2] != "add" || !slices.Contains(connTypes, p[0]) {
 			return
 		}
 		kinds, flags := schemaAddKinds[connKindSchema](t, p...)
