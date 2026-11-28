@@ -184,6 +184,9 @@ func runHostAdd(cmd *cobra.Command, args []string, f *hostFlags, force, askPw bo
 		}
 		if old := s.Hosts[name]; old != nil && old.Protected {
 			h.Protected = true // a replace keeps the protected mark
+			if cmd.Flags().Changed("protected") && !f.protected {
+				res.Warnings = append(res.Warnings, keptMarkWarning(name, "komando host "+hostProvider(h)+" edit "+name))
+			}
 		}
 		s.Hosts[name] = h
 		return nil

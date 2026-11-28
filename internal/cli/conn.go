@@ -44,7 +44,7 @@ func checkNewName(cl *call, s *store.State, kind, name string, overwrite bool) e
 		return out.Errf(out.ExitConflict, map[string]string{"host": "HOST_EXISTS", "conn": "CONN_EXISTS", "vpn": "VPN_EXISTS"}[kind], fmt.Sprintf("use `komando %s edit` or pass --overwrite to replace it", kind),
 			"%s %q already exists", out.KindWord(kind), name)
 	}
-	// replacing a protected entry changes it (the mark itself stays)
+	// replacing a protected entry changes it (the mark itself stays: keptMarkWarning)
 	if h, ok := s.Hosts[name]; ok && h.Protected {
 		return guardProtection(cl, "host", "replacing", []string{name})
 	}
@@ -55,6 +55,13 @@ func checkNewName(cl *call, s *store.State, kind, name string, overwrite bool) e
 		return guardProtection(cl, "vpn", "replacing", []string{name})
 	}
 	return nil
+}
+
+// keptMarkWarning is the line for add --overwrite --protected=false on a
+// protected entry: the replace keeps the mark, and only edit takes it off.
+// edit is the entry's edit command up to its name.
+func keptMarkWarning(name, edit string) string {
+	return name + " stays protected: remove the mark with `" + edit + " --protected=false`"
 }
 
 type connFlags struct {
@@ -199,10 +206,13 @@ func connAddCmd() *cobra.Command {
 			now := time.Now().UTC()
 			cn.CreatedAt, cn.UpdatedAt = now, now
 			res := connResult{Conn: cn}
-			replaced, err := connAddSave(cl, name, force, cn, &res)
+			replaced, kept, err := connAddSave(cl, name, force, cn, &res)
 			if err != nil {
 				undoPw()
 				return err
+			}
+			if kept && cmd.Flags().Changed("protected") && !f.protected {
+				res.Warnings = append(res.Warnings, keptMarkWarning(name, entryCmd(entryWords(cn), "edit", name)))
 			}
 			res.Action = addVerb(cl, replaced)
 			res.Warnings = append(res.Warnings, missingSecretWarnings(cn.PasswordRef)...)
@@ -765,10 +775,11 @@ func connAddAskFirst(cl *call, name string, force bool, cn *store.Conn) error {
 
 // connAddSave asks conn add's questions outside the store's lock, then
 // saves cn under it, checking again (the step finds the answers given).
-// replaced says whether a conn of that name was there.
-func connAddSave(cl *call, name string, force bool, cn *store.Conn, res *connResult) (replaced bool, err error) {
+// replaced says whether a conn of that name was there, kept whether it was
+// protected (cn keeps the mark).
+func connAddSave(cl *call, name string, force bool, cn *store.Conn, res *connResult) (replaced, kept bool, err error) {
 	if err := connAddAskFirst(cl, name, force, cn); err != nil {
-		return false, err
+		return false, false, err
 	}
 	err = storeUpdate(cl, func(s *store.State) error {
 		if err := checkNewName(cl, s, "conn", name, force); err != nil {
@@ -792,11 +803,12 @@ func connAddSave(cl *call, name string, force bool, cn *store.Conn, res *connRes
 			cn.Protected = true
 			res.Warnings = append(res.Warnings, sameTwinWarning(cn.Kind+" resource", name, twin))
 		}
-		if old != nil && old.Protected {
+		kept = old != nil && old.Protected
+		if kept {
 			cn.Protected = true // a replace keeps the protected mark
 		}
 		s.Conns[name] = cn
 		return nil
 	})
-	return replaced, err
+	return replaced, kept, err
 }

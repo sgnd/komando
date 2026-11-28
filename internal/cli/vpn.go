@@ -229,9 +229,13 @@ step.`,
 			if err != nil {
 				return err
 			}
-			if err := vpnAddSave(cl, v, secrets, overwrite, check); err != nil {
+			kept, err := vpnAddSave(cl, v, secrets, overwrite, check)
+			if err != nil {
 				undoPw()
 				return err
+			}
+			if kept && cmd.Flags().Changed("protected") && !inv.protected {
+				warnings = append(warnings, keptMarkWarning(name, vpnPath(kind, "edit")+" "+name))
 			}
 			audit(cl, nil, "vpn.add", []string{name}, "", true, map[string]any{"kind": kind, "mfa": v.MFA})
 			res := map[string]any{"vpn": v, "next": vpnPath(kind, "start") + " " + name}
@@ -437,24 +441,26 @@ func vpnAskSecret(cmd *cobra.Command, name string, a askSecret) (func(), error) 
 	return func() { _ = vault.Set(cl.storeWrite(), sec, old) }, nil
 }
 
-// vpnAddSave stores a checked VPN v: its own vault secrets, then v.
-func vpnAddSave(cl *call, v *store.Vpn, secrets map[string]string, overwrite bool, check func(*store.State) error) error {
+// vpnAddSave stores a checked VPN v: its own vault secrets, then v. kept
+// says it replaced a protected VPN (v keeps the mark).
+func vpnAddSave(cl *call, v *store.Vpn, secrets map[string]string, overwrite bool, check func(*store.State) error) (kept bool, err error) {
 	if err := updateAskFirst(cl, check); err != nil {
-		return err
+		return false, err
 	}
 	for n, val := range secrets {
 		if err := vault.Set(cl.storeWrite(), n, val); err != nil {
-			return err
+			return false, err
 		}
 		warnCommonWord(cl, n, val)
 	}
 	var old *store.Vpn
-	err := storeUpdate(cl, func(s *store.State) error {
+	err = storeUpdate(cl, func(s *store.State) error {
 		if err := checkNewName(cl, s, "vpn", v.Name, overwrite); err != nil {
 			return err
 		}
 		old = s.Vpns[v.Name]
-		if old != nil && old.Protected {
+		kept = old != nil && old.Protected
+		if kept {
 			v.Protected = true // a replace keeps the protected mark
 		}
 		s.Vpns[v.Name] = v
@@ -463,7 +469,7 @@ func vpnAddSave(cl *call, v *store.Vpn, secrets map[string]string, overwrite boo
 	if err == nil {
 		forgetReplacedTailscale(cl, old)
 	}
-	return err
+	return kept, err
 }
 
 // forgetReplacedTailscale removes the node state of old, a Tailscale VPN
