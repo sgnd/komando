@@ -151,7 +151,7 @@ too. `--copy PATH` picks an older backup.
 ```bash
 komando fs restore web1 /etc/nginx/nginx.conf --sudo --dry-run
 komando fs restore web1 /etc/nginx/nginx.conf --sudo
-komando svc reload web1 nginx                 # if a service reads the file
+komando host ssh exec web1 --sudo -- systemctl reload nginx   # if a service reads the file
 ```
 
 On a Windows server `fs restore` does not work yet: copy the backup back

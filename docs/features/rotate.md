@@ -72,7 +72,7 @@ terminal; an AI agent or a script adds `--yes` after a person agrees (see
 2. Lock their own account on the servers (or remove it later):
 
    ```bash
-   komando user lock all alice
+   komando host ssh exec all --sudo -- usermod --lock alice
    ```
 
 3. Change every password they knew: `komando credential list` shows each secret

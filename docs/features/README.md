@@ -11,7 +11,7 @@ New to komando? Do these in order:
    line. komando then shows the full command, so next time you can type
    it yourself ([Servers](servers.md)). Already have a list of servers?
    [Import it](import.md).
-3. Check it and look around: `komando test web1`, then `komando facts web1`
+3. Check it and look around: `komando test web1`, then `komando snippet exec facts web1`
    ([Health and network checks](health.md)).
 4. Connect your AI agent: `komando agent skill install`
    ([Running commands](commands.md) shows what an agent can do).
@@ -25,13 +25,13 @@ Unsure about a word? See the [glossary](glossary.md).
 | [Install, update, remove](install.md) | install komando on macOS, Linux or Windows, update it, tab completion, remove it | `update`, `completion` |
 | [Servers](servers.md) | add servers, log in with keys, passwords or your password manager | `host`, `key`, `secret`, `login` |
 | [Secrets](secrets.md) | save passwords and tokens once, use them as credential:NAME, read them from Vault, cloud secret managers, 1Password, Bitwarden or KeePass | `secret` |
-| [Windows servers](windows.md) | run PowerShell, files, copies and services on Windows servers | `host ssh add --os windows`, `exec`, `svc` |
+| [Windows servers](windows.md) | run PowerShell, files, copies and services on Windows servers | `host ssh add --os windows`, `host ssh exec`, `snippet` |
 | [Moving in and moving computers](import.md) | import ssh config, .pgpass, my.cnf, .env; export to another computer | `import`, `export` |
 | [Targets](targets.md) | pick what a command works on: one name, a group, a tag, everything | `list`, `test`, `group` |
-| [Running commands](commands.md) | run commands and scripts, long tasks, saved commands, what komando asks at your terminal | `exec`, `recipe`, `shell` |
-| [Health and network checks](health.md) | what is this server, is it healthy, what can it reach | `facts`, `recipe`, `net` |
+| [Running commands](commands.md) | run commands and scripts, long tasks, saved commands, what komando asks at your terminal | `host ssh exec`, `snippet`, `host ssh shell` |
+| [Health and network checks](health.md) | what is this server, is it healthy, what can it reach | `snippet`, `host ssh exec` |
 | [Files](files.md) | read, edit and copy files safely; copy whole folders | `fs`, `copy` |
-| [Services, logs, Docker, packages, users](system.md) | day-to-day administration, security updates, restarts | `svc`, `logs`, `docker`, `pkg`, `user`, `cron`, `reboot` |
+| [Services, logs, Docker, packages, users](system.md) | day-to-day administration, security updates, restarts | `logs`, `docker`, `pkg`, `host ssh exec` |
 | [Private servers and tunnels](tunnels.md) | reach servers and services that are not on the internet | `--via`, `tunnel` |
 | [VPNs](vpn.md) | reach targets behind WireGuard, OpenVPN, Tailscale, AnyConnect, IPsec and other VPNs, several at once | `vpn`, `--via` |
 | [Databases](databases.md) | query, back up and restore PostgreSQL and MySQL/MariaDB; query and back up SQLite; query SQL Server, Oracle, ClickHouse, Snowflake, BigQuery and MongoDB | `conn`, `db` |

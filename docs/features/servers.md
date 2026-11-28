@@ -65,7 +65,7 @@ is protected too, with a warning. `komando doctor` checks the whole list
 the same way.
 
 `komando test` tells you, per server, the login user and whether sudo works
-without a password (`SUDO`). `komando facts` reports the same sudo check,
+without a password (`SUDO`). `komando snippet exec facts` reports the same sudo check,
 plus much more ([Health](health.md)).
 
 Servers behind the same `--via` hosts share one connection to them within a

@@ -120,7 +120,7 @@ stops with USAGE and runs nothing (komando would read `-y` as `--yes`).
 | Logs                         | `komando logs TARGET --unit nginx --since 30m --grep 'error'` |
 | Service state (structured)   | `komando snippet exec svc-status TARGET --var unit=nginx` · all services: `komando snippet exec svc-list TARGET` |
 | File content                 | `komando fs cat TARGET /etc/nginx/nginx.conf --line-numbers` |
-| Ports / connectivity         | `komando host ssh exec TARGET --read-only -- ss -tln` · `komando host ssh exec TARGET --read-only -- nc -z -w 3 db 5432` |
+| Ports / connectivity         | `komando host ssh exec TARGET --read-only -- ss -tln` · `komando host ssh exec TARGET -- nc -z -w 3 db 5432` |
 | Containers                   | `komando docker ps TARGET` · `komando logs TARGET --container api --since 10m` |
 | Docker disk space            | `komando docker prune TARGET --older-than 30d --dry-run` (lists what goes, with sizes) |
 | Clusters                     | `komando cluster kubernetes raw CONN -- get pods -A` · `komando cluster kubernetes raw CONN -- logs deploy/api` |

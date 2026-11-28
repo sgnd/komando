@@ -52,7 +52,7 @@ One more line for every review:
 
 **S-1.2** The noun's own item comes first, then TARGET:
 `credential key install NAME TARGET`, `snippet exec NAME TARGET`, `group create GROUP TARGET...`.
-Commands without an item start with TARGET: `svc restart TARGET UNIT...`.
+Commands without an item start with TARGET: `pkg install TARGET PACKAGE...`.
 [review]
 
 **S-1.3** One need, one command. Two commands may not do the same job.
@@ -66,7 +66,7 @@ nouns]
 | Kind | Top-level commands |
 |---|---|
 | Nouns | every noun in S-2.1 |
-| Shortcuts | `list`, `test`, `logs`, `copy`, `facts` (alias `info`), `reboot`, `status`, `login`, `logout`, `import`, `export`, `rename` |
+| Shortcuts | `list`, `test`, `logs`, `copy`, `status`, `login`, `logout`, `import`, `export`, `rename` |
 | About komando | `audit`, `doctor`, `schema`, `guide`, `update`, `version`, `seal`, `completion`, `ssh-gate` |
 
 **S-1.4a** Frozen forever: `ssh-gate` and its flags `--name`,
@@ -116,28 +116,24 @@ uses for a noun (S-2.3) always resolves as that noun.
 | `group` | a named set of servers and conns | groups |
 | `secret` | a value in komando's vault | secrets |
 | `key` | an SSH key komando knows | keys |
-| `recipe` | a saved command | recipes |
+| `snippet` | a ready-made or saved command | snippets |
 | `policy` | your own block rules | policies |
 | `tunnel` | a port forward komando keeps running | tunnels, pf |
 | `config` | komando settings | |
 | `fs` | files on servers | files |
-| `svc` | system services (systemd, Windows) | service, services |
 | `pkg` | packages | package, packages |
-| `user` | Linux accounts | users |
-| `cron` | scheduled commands | crons |
 | `docker` | containers on servers | container, containers, ctr |
-| `net` | network checks | network |
 | `db` | databases | dbs, database, databases, sql |
 | `cache`, `queue`, `storage`, `cluster`, `registry` | conn families | caches, queues, clusters, registries, plus product aliases (redis, kafka, s3, k8s) |
 
 **S-2.2** A noun is a category in human words. Product names are aliases.
-Accepted exceptions: the abbreviations `fs`, `svc`, `pkg`, `net`, `conn`
+Accepted exceptions: the abbreviations `fs`, `pkg`, `conn`
 (standard in kubectl and gh), each with its human word as an alias. [review]
 
 **S-2.3** Words in help text. "server" for a host, "conn" for a non-SSH
 target (first mention: "conn (database, cache, queue, storage, cluster or
 registry)"), the family word when the family is known ("database").
-"service" means only a `svc` unit or a Kubernetes/Swarm Service. "resource"
+"service" means only a systemd unit or a Kubernetes/Swarm Service. "resource"
 is not used. [schema: no Short or Long outside `svc` and `cluster` contains
 "service" meaning a conn; no Short contains "resource"]
 
@@ -204,12 +200,11 @@ other half exists or is listed as an exception]
 **S-3.3** Tool words. A verb used only in one area, named after that area's
 own tool, is allowed when this list names it:
 `docker ps/images/pull/compose/raw/inspect`,
-`registry inspect/copy` (crane, skopeo), `user add`, `db user add` (useradd; hidden alias `create`),
+`registry inspect/copy` (crane, skopeo), `db user add` (useradd; hidden alias `create`),
 `db grant/revoke` (SQL), `pkg installed/upgradable/security`,
 `queue PROVIDER message list/message create/consumer show/consumer list`, `db activity/locks/sizes/explain/kill`,
 `fs cat/stat/chmod/mkdir/write/replace/mv`, `storage mkdir/mv/chmod`,
-`svc daemon-reload`,
-`cluster forward`, `net dns/http/ports/check`,
+`cluster forward`,
 `credential key create/install`, `host ssh trust`, `host ssh-command`, `ssh-gate line`, `conn kinds`,
 `audit check`, `config approval-code`, `config vault keychain/passphrase`.
 [schema: allow-list]
@@ -442,7 +437,7 @@ including common foreign shorthands (`-n` outside its scope, `-it`, `-L`,
 (or the noun in the next word), `get` → `komando list`,
 `ps` → `komando docker ps TARGET`, `kubectl` → `komando cluster kubernetes raw NAME -- ...`,
 `psql`/`mysql` → `komando database KIND query NAME`, `apt`/`yum` → `komando pkg`,
-`systemctl` → `komando svc`; (2) edit distance 1 for words of 4 letters or
+`systemctl` → `komando host ssh exec SERVER -- systemctl`; (2) edit distance 1 for words of 4 letters or
 fewer, 2 otherwise, at most 2 suggestions; (3) the hint names a command only
 when there is exactly one suggestion. [code: TestAgentGolden rows for
 `ps`, `get`, `delete web1`, `kubectl`, `psql`]
