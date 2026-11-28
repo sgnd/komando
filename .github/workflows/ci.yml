@@ -130,12 +130,12 @@ jobs:
           $stop = Join-Path $env:RUNNER_TEMP 'watchdog-stop'
           $proc = Start-Process -FilePath powershell.exe -WindowStyle Hidden -PassThru -ArgumentList @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', (Join-Path $env:GITHUB_WORKSPACE 'scripts/windows-watchdog.ps1'), $deadline, $dump, $stop)
           Set-Content -Path (Join-Path $env:RUNNER_TEMP 'watchdog-pid') -Value $proc.Id
-      - name: Proof child (sleeps 300 s as proof.test.exe)
+      - name: Proof child (sleeps 300 s as go.exe with test in its command line)
         shell: powershell
         run: |
-          $exe = Join-Path $env:RUNNER_TEMP 'proof.test.exe'
-          Copy-Item (Join-Path $env:SystemRoot 'System32\PING.EXE') $exe
-          & $exe -n 300 127.0.0.1
+          $exe = Join-Path $env:RUNNER_TEMP 'go.exe'
+          Copy-Item (Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe') $exe
+          & $exe -NoProfile -Command 'Start-Sleep 300 # test x'
       - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
         with:
           go-version-file: go.mod
