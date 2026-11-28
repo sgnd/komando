@@ -116,14 +116,15 @@ func markStopped(id, sig string) string {
 // awaitEnding waits up to 5 s for the run's root to end (it ends after the
 // capper wrote the log), so a read right after the stop has the whole
 // output. A root still alive then goes on despite the signal: the stop
-// takes its mark back and exits ExitStillRunning. KILL leaves the root no ending.
+// takes its mark back (when it wrote one: the timeout's may be there) and
+// exits ExitStillRunning. KILL leaves the root no ending.
 func awaitEnding(rec *store.ExecSession, sig string) string {
 	if sig == "KILL" {
 		return `exit 0`
 	}
-	alive := `[ -n "$m" ] && [ "$(ks_start ` + strconv.Itoa(rec.PID) + `)" = ` + sshx.Q(rec.ProcStart) + ` ]`
+	alive := `[ "$(ks_start ` + strconv.Itoa(rec.PID) + `)" = ` + sshx.Q(rec.ProcStart) + ` ]`
 	return FactsScript + `; i=0; while ` + alive + ` && [ $i -lt 50 ]; do sleep 0.1 2>/dev/null || { sleep 1; i=$((i+9)); }; i=$((i+1)); done; ` +
-		`if ` + alive + `; then rm -f "$d/killed"; echo 'signal sent; the run still runs'; exit ` + strconv.Itoa(ExitStillRunning) + `; fi; exit 0`
+		`if ` + alive + `; then [ -z "$m" ] || rm -f "$d/killed"; echo 'signal sent; the run still runs'; exit ` + strconv.Itoa(ExitStillRunning) + `; fi; exit 0`
 }
 
 // StopExit is the error for a stop's exit code: nil for 0. ExitNotRunning

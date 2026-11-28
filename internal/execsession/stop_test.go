@@ -414,6 +414,39 @@ func TestStopKeepsTheRootWhileTheRunIgnoresTERM(t *testing.T) {
 	}
 }
 
+// C686 F2: the timeout of a run that ignores TERM leaves no killed mark
+// while the run goes on, and a TERM stop meanwhile (its own mark refused,
+// the timeout's still there) says the run still runs.
+func TestTimeoutOfARunThatIgnoresTERM(t *testing.T) {
+	home := t.TempDir()
+	got, code := runStart(t, home, Start{ID: testID, Shown: "x", Run: startRun(`trap '' TERM; sleep 30`), Timeout: time.Second, LogMax: 1 << 20}, "", fakeSetsid(t, "0", true))
+	f, _, err := ReadStart("dev", code, got, testID)
+	if err != nil {
+		t.Fatalf("start: %v (exit %d) %q", err, code, got)
+	}
+	t.Cleanup(func() { _ = syscall.Kill(-f.PGID, syscall.SIGKILL) })
+	rec := &store.ExecSession{ID: testID, PID: f.PID, PGID: f.PGID, ProcStart: f.Start}
+	if k := strings.TrimSpace(waitFile(t, home, "killed")); k != "TERM timeout" {
+		t.Fatalf("killed %q", k)
+	}
+	if got, code := runStopIn(t, home, rec, "TERM"); code != ExitStillRunning {
+		t.Errorf("TERM stop exit %d, %q; want %d", code, got, ExitStillRunning)
+	}
+	killed := filepath.Join(sessionDir(home), "killed")
+	for i := 0; ; i++ {
+		if _, err := os.Lstat(killed); errors.Is(err, os.ErrNotExist) {
+			break
+		}
+		if i == 40 {
+			t.Fatal("the timeout's killed mark stayed while the run goes on")
+		}
+		time.Sleep(100 * time.Millisecond)
+	}
+	if st, _ := readSession(t, home); st.Ended() || syscall.Kill(rec.PID, 0) != nil {
+		t.Errorf("status %+v, want the run going on", st)
+	}
+}
+
 // T3: the run ends on its own after the stop wrote its mark and before
 // its start check (a slow ps or sed here): the stop finds no process and
 // takes its mark back, and the run's exit code is still there, so the
