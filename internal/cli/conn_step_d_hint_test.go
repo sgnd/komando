@@ -22,8 +22,12 @@ func TestFillHintTypeAndProvider(t *testing.T) {
 			"`komando database postgres edit pg --url URL`"},
 		{"pg", "`komando TYPE PROVIDER show NAME`; `komando test NAME`",
 			"`komando database postgres show pg`; `komando test pg`"},
+		// the older KIND spelling is filled with the provider too
+		{"pg", "`komando database KIND query NAME \"select 1\"`",
+			"`komando database postgres query pg \"select 1\"`"},
 		// another type's command keeps its words: pg is no cache
 		{"pg", "`komando cache PROVIDER show NAME`", "`komando cache PROVIDER show NAME`"},
+		{"pg", "`komando cache KIND show NAME`", "`komando cache KIND show NAME`"},
 		// a server or an unknown name fills nothing of an entry's path
 		{"web1", "`komando TYPE PROVIDER show NAME`", "`komando TYPE PROVIDER show NAME`"},
 		{"nosuch", "`komando database PROVIDER show NAME`", "`komando database PROVIDER show NAME`"},
