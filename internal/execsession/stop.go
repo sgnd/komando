@@ -50,8 +50,10 @@ func ForStop(rt *store.Runtime, host, id string) (*store.ExecSession, error) {
 // StopScript is the shell text that sends sig to a run, built from its
 // record alone: it checks that the live process started when the record
 // says (exit ExitNotRunning when not), then signals the whole group when
-// the run leads its own group (PGID equal to PID) and only the PID
-// otherwise, and prints which ("signalled group" or "signalled pid").
+// the run leads its own group (PGID equal to PID), and otherwise the PID
+// and every process below it (ks_tree, read before the first signal; never
+// the group the run shares), and prints which ("signalled group" or
+// "signalled tree").
 func StopScript(rec *store.ExecSession, sig string) (string, error) {
 	if err := CheckSignal(sig); err != nil {
 		return "", err
@@ -60,7 +62,7 @@ func StopScript(rec *store.ExecSession, sig string) (string, error) {
 		return "", fmt.Errorf("session %s: the record has no usable pid, group or start", rec.ID)
 	}
 	p := strconv.Itoa(rec.PID)
-	kill := `kill -` + sig + ` ` + p + ` && echo 'signalled pid'`
+	kill := TreeScript + `; t=$(ks_tree ` + p + `); kill -` + sig + ` ` + p + ` && { [ -z "$t" ] || kill -` + sig + ` $t 2>/dev/null; echo 'signalled tree'; }`
 	if rec.PGID == rec.PID {
 		kill = `kill -` + sig + ` -` + p + ` && echo 'signalled group'`
 	}
@@ -147,15 +149,15 @@ func StopExit(host, id string, exit int, stderr string) error {
 		"%s: session %s was not stopped (exit %d): %s", host, id, exit, strings.TrimSpace(stderr))
 }
 
-// Signalled reads which a stop signalled: "group" or "pid", or "" when it
+// Signalled reads which a stop signalled: "group" or "tree", or "" when it
 // printed neither.
 func Signalled(stdout string) string {
 	for _, line := range strings.Split(stdout, "\n") {
 		switch strings.TrimSpace(line) {
 		case "signalled group":
 			return "group"
-		case "signalled pid":
-			return "pid"
+		case "signalled tree":
+			return "tree"
 		}
 	}
 	return ""

@@ -22,7 +22,8 @@ func Feed(pw bool) string {
 // of sudo's user around the run, which the login user reaches only through
 // sudo's relay. It passes TERM on to the run; USR1, the timeout's, TERMs
 // the root process's whole group as that user when the root leads one
-// (setsid), else the run alone. "$$" is the root process's PID.
+// (setsid), else the run and every process below it. "$$" is the root
+// process's PID.
 func Guard(inner string) string {
 	return "sh -c " + sshx.Q(guardScript) + ` sh "$$" ` + sshx.Q(inner)
 }
@@ -33,9 +34,9 @@ func Guard(inner string) string {
 // 3, since a background command's stdin is /dev/null. A trap can end a wait
 // after the shell reaped the run: the last wait reads the code it keeps
 // (127 where it keeps none).
-const guardScript = `g=$1; l=; if kill -0 -"$g" 2>/dev/null; then l=1; fi; c=; ` +
+const guardScript = TreeScript + `; g=$1; l=; if kill -0 -"$g" 2>/dev/null; then l=1; fi; c=; ` +
 	`t() { [ -z "$c" ] || kill -TERM $c 2>/dev/null; }; ` +
-	`u() { if [ -n "$l" ]; then trap '' TERM; kill -TERM -$g 2>/dev/null; trap t TERM; else t; fi; }; ` +
+	`u() { if [ -n "$l" ]; then trap '' TERM; kill -TERM -$g 2>/dev/null; trap t TERM; else k=$(ks_tree $c); kill -TERM $c $k 2>/dev/null; fi; }; ` +
 	`trap t TERM; trap u USR1; ` +
 	`exec 3<&0; sh -c "$2" sh <&3 3<&- & c=$!; exec 3<&-; ` +
 	`wait $c 2>/dev/null; e=$?; while kill -0 $c 2>/dev/null; do wait $c 2>/dev/null; e=$?; done; ` +
@@ -44,18 +45,19 @@ const guardScript = `g=$1; l=; if kill -0 -"$g" 2>/dev/null; then l=1; fi; c=; `
 // watcher is the wait for the run (w) that sets c to its exit code. A
 // trapped signal ends a wait early, so it waits again while the run lives.
 // With a timeout, a watcher stops the run after it, the whole process group
-// (setsid) or else the command, and notes "TERM timeout" in killed. A
-// guarded run (Guard) gets USR1 instead: its guard sends the TERM as sudo's
-// user, which reaches what the login user cannot signal.
+// (setsid) or else the command and every process below it, and notes "TERM
+// timeout" in killed. A guarded run (Guard) gets USR1 instead: its guard
+// sends the TERM as sudo's user, which reaches what the login user cannot
+// signal.
 func watcher(timeout time.Duration, guard bool) (watch, end string) {
 	end = `wait $w 2>/dev/null; c=$?; while kill -0 $w 2>/dev/null; do wait $w 2>/dev/null; c=$?; done; `
 	if timeout > 0 {
 		secs := strconv.Itoa(int((timeout + time.Second - 1) / time.Second))
-		stop := `kill -TERM -$$ 2>/dev/null || kill -TERM $w;`
+		stop := `kill -TERM -$$ 2>/dev/null || { k=$(ks_tree $w); kill -TERM $w $k 2>/dev/null; };`
 		if guard {
 			stop = `kill -USR1 $w;`
 		}
-		watch = `( trap 'kill $t 2>/dev/null; exit 0' TERM; sleep ` + secs + ` & t=$!; wait $t; ` +
+		watch = `( ` + TreeScript + `; trap 'kill $t 2>/dev/null; exit 0' TERM; sleep ` + secs + ` & t=$!; wait $t; ` +
 			`kill -0 $w 2>/dev/null && { printf 'TERM timeout\n' > "$d/killed"; ` + stop + ` } ) & s=$!; `
 		end += `kill $s 2>/dev/null; `
 	}

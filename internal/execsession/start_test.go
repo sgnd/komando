@@ -319,29 +319,27 @@ func TestStartScriptTimeoutGuarded(t *testing.T) {
 	t.Error("a process of the run lives on after its timeout")
 }
 
-// Without setsid the guard never signals a group (the one it is in is not
-// the run's own): the timeout's USR1 TERMs the run alone.
-func TestStartScriptTimeoutGuardedWithoutGroup(t *testing.T) {
-	home := t.TempDir()
-	text, err := StartScript(Start{ID: testID, Run: guardRun(`echo $$ > "$HOME/run.pid"; exec sleep 30`), Guard: true, Timeout: time.Second, LogMax: 1 << 20})
-	if err != nil {
-		t.Fatal(err)
-	}
-	cmd := exec.Command("sh", "-c", "umask 022; "+text)
-	cmd.Env = []string{"HOME=" + home, "PATH=" + noSetsidPath(t)}
-	got, err := cmd.Output()
-	if _, _, ferr := ReadStart("dev", exitOf(err), string(got), testID); ferr != nil {
-		t.Fatalf("start: %v (%v) %q", ferr, err, got)
-	}
-	if k := strings.TrimSpace(waitFile(t, home, "killed")); k != "TERM timeout" {
-		t.Errorf("killed %q", k)
-	}
-	if e := strings.TrimSpace(waitFile(t, home, "exit")); e != "143" {
-		t.Errorf("exit %q, want 143", e)
-	}
-	b, _ := os.ReadFile(filepath.Join(home, "run.pid"))
-	if run, _ := strconv.Atoi(strings.TrimSpace(string(b))); run <= 1 || !gone(run) {
-		t.Errorf("the run (pid %d) goes on after its timeout", run)
+// C686 F3: without setsid the timeout TERMs the run and every process below
+// it, never the group the run shares with others; a guarded run's guard
+// does the same as sudo's user.
+func TestStartScriptTimeoutWithoutGroup(t *testing.T) {
+	for name, s := range map[string]Start{
+		"plain":   {Run: startRun(treeRun), Timeout: time.Second},
+		"guarded": {Run: guardRun(treeRun), Guard: true, Timeout: time.Second},
+	} {
+		t.Run(name, func(t *testing.T) {
+			home := t.TempDir()
+			_, run, kid := startNoSetsid(t, home, s)
+			if k := strings.TrimSpace(waitFile(t, home, "killed")); k != "TERM timeout" {
+				t.Errorf("killed %q", k)
+			}
+			if e := strings.TrimSpace(waitFile(t, home, "exit")); e != "143" {
+				t.Errorf("exit %q, want 143", e)
+			}
+			if !gone(run) || !gone(kid) {
+				t.Errorf("run gone %v, its child gone %v; want both", gone(run), gone(kid))
+			}
+		})
 	}
 }
 

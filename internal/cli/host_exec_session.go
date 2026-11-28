@@ -417,7 +417,7 @@ type sessionChange struct {
 	Session   string `json:"session"`
 	Host      string `json:"host"`
 	Signal    string `json:"signal,omitempty"`
-	Signalled string `json:"signalled,omitempty"` // group | pid: what the signal went to
+	Signalled string `json:"signalled,omitempty"` // group | tree: what the signal went to
 	PID       int    `json:"pid,omitempty"`
 	Removed   bool   `json:"removed,omitempty"`
 }

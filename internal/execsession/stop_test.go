@@ -89,23 +89,21 @@ func TestStopScriptGroup(t *testing.T) {
 	}
 }
 
-// U8 (no setsid): a PGID that differs from the PID signals the PID only,
-// and the output says so.
-func TestStopScriptPIDOnly(t *testing.T) {
+// U8 (no setsid), C686 F3: a PGID that differs from the PID signals the
+// PID and every process below it (never the group it shares), and the
+// output says so.
+func TestStopScriptTree(t *testing.T) {
 	leader, child := startGroup(t, false)
 	f := facts(t, leader)
 	if f.PGID == f.PID {
 		t.Fatalf("the test process is its own group: %+v", f)
 	}
 	got, code := runStop(t, &store.ExecSession{ID: testID, PID: f.PID, PGID: f.PGID, ProcStart: f.Start}, "KILL")
-	if code != 0 || strings.TrimSpace(got) != "signalled pid" {
+	if code != 0 || strings.TrimSpace(got) != "signalled tree" {
 		t.Fatalf("exit %d, %q", code, got)
 	}
-	if !gone(leader) {
-		t.Error("the PID is still there")
-	}
-	if !alive(child) {
-		t.Error("the child got the signal: only the PID should")
+	if !gone(leader) || !gone(child) {
+		t.Errorf("leader gone %v, child gone %v; want both", gone(leader), gone(child))
 	}
 }
 
@@ -230,7 +228,7 @@ func TestStopExit(t *testing.T) {
 func TestSignalled(t *testing.T) {
 	for in, want := range map[string]string{
 		"signalled group\n":             "group",
-		"banner\nsignalled pid\n":       "pid",
+		"banner\nsignalled tree\n":      "tree",
 		"":                              "",
 		"signalled groups\nsignalled\n": "",
 	} {
@@ -468,12 +466,13 @@ func noSetsidPath(t *testing.T) string {
 	return dir
 }
 
-// C652: without setsid the run has no group of its own and a stop signals
-// the root alone; the root, which traps the signal for its ending, hands it
-// to the run, so the run ends and the session says it was stopped.
-func TestStopCommandWithoutSetsidEndsTheRun(t *testing.T) {
-	home := t.TempDir()
-	text, err := StartScript(Start{ID: testID, Shown: "x", Run: startRun(`echo $$ > "$HOME/run.pid"; echo a; sleep 30; echo late`), LogMax: 1 << 20})
+// startNoSetsid starts inner in a session on a server without setsid (the
+// run has no group of its own) and gives the record and the PIDs the run
+// wrote to run.pid and kid.pid in home, once it had a second to write them.
+func startNoSetsid(t *testing.T, home string, s Start) (*store.ExecSession, int, int) {
+	t.Helper()
+	s.ID, s.Shown, s.LogMax = testID, "x", 1<<20
+	text, err := StartScript(s)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -484,24 +483,50 @@ func TestStopCommandWithoutSetsidEndsTheRun(t *testing.T) {
 	if ferr != nil {
 		t.Fatalf("start: %v (%v) %q", ferr, err, got)
 	}
+	if f.PGID == f.PID {
+		t.Fatalf("the run leads a group without setsid: %+v", f)
+	}
 	time.Sleep(time.Second)
-	b, err := os.ReadFile(filepath.Join(home, "run.pid"))
-	if err != nil {
-		t.Fatal(err)
+	pid := func(name string) int {
+		b, _ := os.ReadFile(filepath.Join(home, name))
+		p, _ := strconv.Atoi(strings.TrimSpace(string(b)))
+		if p <= 1 {
+			t.Fatalf("no %s: %q", name, b)
+		}
+		return p
 	}
-	run, _ := strconv.Atoi(strings.TrimSpace(string(b)))
-	t.Cleanup(func() { _ = syscall.Kill(run, syscall.SIGKILL); _ = syscall.Kill(f.PID, syscall.SIGKILL) })
-	rec := &store.ExecSession{ID: testID, PID: f.PID, PGID: f.PGID, ProcStart: f.Start}
-	if out, code := runStopIn(t, home, rec, "TERM"); code != 0 || !strings.Contains(out, "signalled pid") {
-		t.Fatalf("stop exit %d, %q", code, out)
-	}
-	if !gone(run) {
-		t.Error("the run goes on after the stop")
-	}
-	// the run's own children are out of reach here and may keep the output
-	// open, so the log is not checked
-	if st, _ := readSession(t, home); st.Killed != "TERM stop" {
-		t.Errorf("status %+v, want killed TERM stop", st)
+	run, kid := pid("run.pid"), pid("kid.pid")
+	t.Cleanup(func() {
+		for _, p := range []int{kid, run, f.PID} {
+			_ = syscall.Kill(p, syscall.SIGKILL)
+		}
+	})
+	return &store.ExecSession{ID: testID, PID: f.PID, PGID: f.PGID, ProcStart: f.Start}, run, kid
+}
+
+// treeRun is a run with a child of its own in the background: run.pid and
+// kid.pid in $HOME name them.
+const treeRun = `echo $$ > "$HOME/run.pid"; sleep 30 & echo $! > "$HOME/kid.pid"; echo a; wait`
+
+// C686 F3: without setsid the run has no group of its own, and a stop
+// signals the root and every process below it: TERM (the root, which traps
+// it for its ending, hands it on too) and KILL alike end the run and its
+// child, and the session says how it was stopped.
+func TestStopCommandWithoutSetsidEndsTheTree(t *testing.T) {
+	for _, sig := range Signals {
+		t.Run(sig, func(t *testing.T) {
+			home := t.TempDir()
+			rec, run, kid := startNoSetsid(t, home, Start{Run: startRun(treeRun)})
+			if out, code := runStopIn(t, home, rec, sig); code != 0 || !strings.Contains(out, "signalled tree") {
+				t.Fatalf("stop exit %d, %q", code, out)
+			}
+			if !gone(run) || !gone(kid) {
+				t.Errorf("run gone %v, its child gone %v; want both", gone(run), gone(kid))
+			}
+			if st, _ := readSession(t, home); st.Killed != sig+" stop" {
+				t.Errorf("status %+v, want killed %s stop", st, sig)
+			}
+		})
 	}
 }
 
