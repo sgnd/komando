@@ -27,7 +27,6 @@ func TestStandardRenamedIDs(t *testing.T) {
 		now, old []string
 		id       string
 	}{
-		{[]string{"conn", "rename"}, []string{"conn", "mv"}, "conn.rename"},
 		{[]string{"vpn", "wireguard", "list"}, []string{"vpn", "wireguard", "ls"}, "vpn.wireguard.list"},
 		{[]string{"group", "rename"}, []string{"group", "mv"}, "group.rename"},
 		{[]string{"db", "user", "list"}, []string{"db", "user", "ls"}, "db.user.list"},

@@ -82,10 +82,7 @@ func connKindSchemas(c *cobra.Command, family string) []connKindSchema {
 // addKindsOf is the add_kinds list of c in `komando schema`, or nil for
 // a command that adds no kind.
 func addKindsOf(c *cobra.Command) any {
-	switch id := cmdID(c); {
-	case id == "conn.add":
-		return connKindSchemas(c, "")
-	case strings.HasSuffix(id, ".add") && connAddKinds[strings.TrimSuffix(id, ".add")].what != "":
+	if id := cmdID(c); strings.HasSuffix(id, ".add") && connAddKinds[strings.TrimSuffix(id, ".add")].what != "" {
 		return connKindSchemas(c, strings.TrimSuffix(id, ".add"))
 	}
 	return nil

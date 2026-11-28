@@ -70,7 +70,7 @@ func TestStandardTopLevel(t *testing.T) {
 	root := newRoot(tcl)
 	want := []string{
 		// nouns (S-2.1)
-		"host", "conn", "vpn", "group", "secret", "credential", "snippet", "policy", "config",
+		"host", "vpn", "group", "secret", "credential", "snippet", "policy", "config",
 		"fs", "pkg", "docker", "db", "database", "cache", "queue", "storage", "cluster", "registry",
 		// shortcuts
 		"list", "test", "logs", "copy", "status",
@@ -130,7 +130,7 @@ func TestStandardPathShape(t *testing.T) {
 func TestStandardNounAliases(t *testing.T) {
 	root := newRoot(tcl)
 	for noun, aliases := range map[string][]string{
-		"host": {"hosts", "server", "servers"}, "conn": {"conns"}, "vpn": {"vpns"}, "group": {"groups"},
+		"host": {"hosts", "server", "servers"}, "vpn": {"vpns"}, "group": {"groups"},
 		"secret": {"secrets"}, "snippet": {"snippets"}, "policy": {"policies"},
 		"fs": {"files"}, "pkg": {"package", "packages"},
 		"docker": {"container", "containers"},
@@ -161,7 +161,7 @@ var (
 		"fs cat", "fs stat", "fs chmod", "fs mkdir", "fs write", "fs replace", "fs mv",
 		"cluster kubernetes tunnel start",
 		"credential key create", "credential key install", "host trust", "host ssh-command",
-		"ssh-gate line", "conn kinds", "audit check", "config approval-code", "config vault keychain", "config vault passphrase"}
+		"ssh-gate line", "audit check", "config approval-code", "config vault keychain", "config vault passphrase"}
 )
 
 // S-3.1, S-3.3: every leaf verb is in the verb table or a tool word.
@@ -650,14 +650,14 @@ func TestStandardReferences(t *testing.T) {
 func TestStandardJourneys(t *testing.T) {
 	root := newRoot(tcl)
 	for kind, verbs := range map[string][]string{
-		"host ssh":        {"add", "test", "show", "list", "edit", "rename", "remove"},
-		"conn":            {"add", "test", "show", "list", "edit", "rename", "rm"},
-		"vpn wireguard":   {"add", "test", "show", "list", "edit", "rename", "remove"},
-		"secret":          {"check", "cp"},
-		"group":           {"create", "show", "list", "rename", "remove"},
-		"snippet":         {"create", "show", "list", "remove"},
-		"policy":          {"create", "check", "list", "remove"},
-		"host ssh tunnel": {"start", "list", "stop"},
+		"host ssh":          {"add", "test", "show", "list", "edit", "rename", "remove"},
+		"database postgres": {"add", "test", "show", "list", "edit", "rename", "remove"},
+		"vpn wireguard":     {"add", "test", "show", "list", "edit", "rename", "remove"},
+		"secret":            {"check", "cp"},
+		"group":             {"create", "show", "list", "rename", "remove"},
+		"snippet":           {"create", "show", "list", "remove"},
+		"policy":            {"create", "check", "list", "remove"},
+		"host ssh tunnel":   {"start", "list", "stop"},
 	} {
 		noun := findCmd(t, root, strings.Fields(kind)...)
 		for _, v := range verbs {

@@ -178,8 +178,8 @@ func TestStandardKeyValue(t *testing.T) {
 			}
 		}
 	})
-	if n != 142 { // 102, the 9 database providers add 34 (--label and --option on add and edit), host ssh and winrm add 6
-		t.Errorf("%d KEY=VALUE flags, want 142 (--env on exec, job start and each host exec, then --label and --option on the add and edit of each typed provider and VPN kind)", n)
+	if n != 138 { // 98 (conn add and edit took 4 with them, C488), the 9 database providers add 34 (--label and --option on add and edit), host ssh and winrm add 6
+		t.Errorf("%d KEY=VALUE flags, want 138 (--env on exec, job start and each host exec, then --label and --option on the add and edit of each typed provider and VPN kind)", n)
 	}
 	var got []string
 	v := &kvArray{p: &got, name: "option"}

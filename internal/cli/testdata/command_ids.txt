@@ -53,15 +53,6 @@ config.show
 config.vault
 config.vault.keychain
 config.vault.passphrase
-conn
-conn.add
-conn.edit
-conn.kinds
-conn.list
-conn.rename
-conn.rm
-conn.show
-conn.test
 copy
 credential
 credential.certificate

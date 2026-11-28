@@ -96,21 +96,12 @@ var commandKinds = map[safetyKey]cmdKind{
 	{"config", "", "set"}:           changes,
 	{"config", "", "show"}:          reads,
 
-	{"conn", "", ""}:        reads,
-	{"conn", "", "add"}:     changes,
 	{"database", "", "add"}: changes,
 	{"cache", "", "add"}:    changes,
 	{"queue", "", "add"}:    changes,
 	{"storage", "", "add"}:  changes,
 	{"cluster", "", "add"}:  changes,
 	{"registry", "", "add"}: changes,
-	{"conn", "", "edit"}:    changes,
-	{"conn", "", "kinds"}:   reads,
-	{"conn", "", "list"}:    reads,
-	{"conn", "", "rename"}:  changes,
-	{"conn", "", "remove"}:  changes,
-	{"conn", "", "show"}:    reads,
-	{"conn", "", "test"}:    reads,
 
 	{"", "", "copy"}: dependsOn("changes the destination: a server or bucket when it is the DESTINATION, only this computer when it is the SOURCE"),
 

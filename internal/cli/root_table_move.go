@@ -225,19 +225,9 @@ func moveWhere(typ string, leaves []capability.Leaf, pick func(capability.Leaf) 
 			}
 		}
 	}
-	for _, old := range gone {
-		delete(cmdKeys, old)
-		for _, tb := range tables {
-			tb.drop(old)
-		}
-	}
+	dropRemoved(gone) // a key no command has any more (conn edit's, step D) takes its rows along
 	keyGroups(typ, gone, tables)
 }
-
-// connVerbsUntilStepD are today's conn commands, which every moved conn type
-// carries: they stay in the tree until cut step D moves their callers (hints,
-// tests, e2e) to the per-type paths (row C488).
-var connVerbsUntilStepD = []string{"conn.add", "conn.edit", "conn.list", "conn.rename", "conn.rm", "conn.show", "conn.test"}
 
 // carriedByMoved says whether every built leaf that carries id is of a moved
 // type (hideCarried then takes the command out of the tree).
@@ -260,9 +250,6 @@ func carriedByMovedIn(leaves []capability.Leaf) func(id string) bool {
 	}
 	for _, r := range capability.Replacements() {
 		waits[r.Today] = true // exec, query or raw replaces it: it stays until cut step D
-	}
-	for _, id := range connVerbsUntilStepD {
-		waits[id] = true
 	}
 	return func(id string) bool { return carried[id] && !waits[id] }
 }

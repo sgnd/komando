@@ -12,7 +12,6 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
-	"text/tabwriter"
 	"time"
 
 	"github.com/spf13/cobra"
@@ -124,23 +123,6 @@ func checkConn(s *store.State, c *store.Conn) error {
 			"--password-ref takes a reference, not the password itself")
 	}
 	return inventory.CheckLabels(c.Groups, c.Tags, c.Labels)
-}
-
-func connCmd() *cobra.Command {
-	c := &cobra.Command{
-		Use:     "conn",
-		Aliases: []string{"conns"},
-		Short:   "Conns (databases, caches, queues, ...): add, change, remove",
-		Long: `A conn is a database, cache, message queue, file storage, cluster or registry
-komando talks to directly. The kind comes from the URL scheme (` + "`komando conn kinds`" + `
-lists them). Passwords never go in the URL: store them with
-` + "`komando credential password add`" + ` and pass --password-ref. Use --via HOST when the
-conn is only reachable from a server.
-
-Conns share names and selectors (@group, tag:x, glob, all) with servers.`,
-	}
-	c.AddCommand(connAddCmd(), connEditCmd(), connMvCmd(), alias(listCmdFor("conn"), "list kind:conn", "List conns"), connShowCmd(), connRmCmd(), alias(testCmdFor("conn"), "test", "Check that conns answer and let you in"), connKindsCmd())
-	return c
 }
 
 func connAddCmd() *cobra.Command {
@@ -450,33 +432,6 @@ func connRmCmd() *cobra.Command {
 			return nil
 		}),
 	}
-}
-
-func connKindsCmd() *cobra.Command {
-	return &cobra.Command{
-		Use:   "kinds",
-		Short: "List the conn kinds komando knows and their URL schemes",
-		Args:  cobra.NoArgs,
-		RunE: inCall(func(cl *call, cmd *cobra.Command, _ []string) error {
-			cl.out.Print("conn.kinds", kindList{Kinds: driver.Kinds()}, nil)
-			return nil
-		}),
-	}
-}
-
-type kindList struct {
-	Kinds []driver.Kind `json:"kinds"`
-}
-
-func (l kindList) Text() string {
-	var sb strings.Builder
-	tw := tabwriter.NewWriter(&sb, 0, 2, 2, ' ', 0)
-	fmt.Fprintln(tw, "KIND\tCOMMANDS\tURL EXAMPLE")
-	for _, k := range l.Kinds {
-		fmt.Fprintf(tw, "%s\tkomando %s\t%s\n", k.Name, k.Family, k.Example)
-	}
-	tw.Flush()
-	return sb.String()
 }
 
 // conn test.
