@@ -111,6 +111,18 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 60
     steps:
+      # Watchdog: starts first, detached, so the 50 minutes count from the
+      # job start. At minute 50 it dumps the process tree and kills the go
+      # test tree, so a hang outside go test's own timer ends red with
+      # evidence (the job limit alone cancels with no output).
+      - name: Start watchdog
+        shell: powershell
+        run: |
+          $deadline = [DateTime]::UtcNow.AddMinutes(50).Ticks
+          $dump = Join-Path $env:RUNNER_TEMP 'watchdog-dump.txt'
+          $stop = Join-Path $env:RUNNER_TEMP 'watchdog-stop'
+          $proc = Start-Process -FilePath powershell.exe -WindowStyle Hidden -PassThru -ArgumentList @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', (Join-Path $env:GITHUB_WORKSPACE 'scripts/windows-watchdog.ps1'), $deadline, $dump, $stop)
+          Set-Content -Path (Join-Path $env:RUNNER_TEMP 'watchdog-pid') -Value $proc.Id
       # the tests compare files byte for byte: keep the LF line ends Git
       # stores (a Windows runner checks text out with CRLF by default)
       - run: git config --global core.autocrlf false
@@ -131,6 +143,22 @@ jobs:
         env:
           KOMANDO_KEYCHAIN: "off"
           KOMANDO_REQUIRE_PWSH: "1"
+      # Tests are over (or killed): stop the watchdog and show what it saw.
+      - name: Stop watchdog
+        if: always()
+        shell: powershell
+        run: |
+          New-Item -ItemType File -Force -Path (Join-Path $env:RUNNER_TEMP 'watchdog-stop') | Out-Null
+          $pidFile = Join-Path $env:RUNNER_TEMP 'watchdog-pid'
+          if (Test-Path $pidFile) {
+            Stop-Process -Id ([int](Get-Content $pidFile)) -Force -ErrorAction SilentlyContinue
+          }
+          $dump = Join-Path $env:RUNNER_TEMP 'watchdog-dump.txt'
+          if (Test-Path $dump) {
+            Write-Host '::error::watchdog fired: tests ran past 50 minutes'
+            Get-Content $dump
+            exit 1
+          }
 
   # Known vulnerabilities in the code and its modules (govulncheck).
   security:
