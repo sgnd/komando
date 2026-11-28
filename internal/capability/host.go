@@ -28,9 +28,11 @@ var endOpt = Option{Name: "end", Kind: Bool, Help: "end the session a person's l
 
 var readOnlyOpt = Option{Name: "read-only", Kind: Bool, Help: "the command only reads (the policy checks it either way)"}
 
-var attachOpt = Option{Name: "attach", Kind: String, Pattern: sessionID, Help: "come back to the session with this ID"}
+// attachOpt is exec's way back to its sessions: a list of IDs, where shell's --resume takes one.
+var attachOpt = Option{Name: "attach", Kind: String, Pattern: sessionID, Repeat: true, List: true,
+	Help: "read the rest of these sessions on one server, and their exit codes"}
 
-// resumeOpt is shell's way back to a shell session: one ID, where exec's --attach reads a list of them.
+// resumeOpt is shell's way back to a shell session: one ID.
 var resumeOpt = Option{Name: "resume", Kind: String, Pattern: sessionID, Help: "come back to the shell session with this ID"}
 
 // sessionOpts are exec's server-side session: an agent comes back to a
@@ -204,10 +206,7 @@ func execOptions(sudo bool) []Option {
 var shellArgs = []Arg{{Name: "SERVER"}, {Name: "COMMAND", Many: true, Optional: true, Dash: true}}
 
 func hostRun() []Leaf {
-	execAttach := attachOpt
-	execAttach.Repeat, execAttach.List = true, true
-	execAttach.Help = "read the rest of these sessions on one server, and their exit codes"
-	session := append([]Option{execAttach,
+	session := append([]Option{attachOpt,
 		{Name: "offset", Kind: Int, Needs: []string{"attach"}, Help: "start at this byte of the log (next_from of the last read)"},
 		{Name: "wait", Kind: Duration, Default: "1m", Help: "wait this long for the run to end; it goes on after (exit 7); 0 returns at once"},
 		{Name: "log-max", Kind: Bytes, Default: "1GiB", Help: "bytes of output the server keeps for the run; more is dropped"}},
