@@ -1,13 +1,16 @@
 package cli
 
 import (
+	"bytes"
 	"cmp"
+	"encoding/json"
 	"net/url"
 	"os"
 	"slices"
 	"strings"
 
 	"github.com/sgnd/komando/internal/kube"
+	"github.com/sgnd/komando/internal/out"
 	"github.com/sgnd/komando/internal/store"
 )
 
@@ -55,7 +58,7 @@ func kubeconfigForm(_ *call) formSpec {
 		formMore(formYesNoQ("overwrite", "Replace", "Replace clusters you added before under the same name?",
 			"For a kubeconfig with new logins. Without it, a name komando knows already is left as it is.", "no",
 			"the new login replaces the old one", "keep the ones you have")),
-	}, build: kubeconfigBuild, notes: kubeconfigNotes}
+	}, build: kubeconfigBuild, notes: kubeconfigNotes, after: kubeconfigAfter}
 }
 
 // kubeconfigProblem checks the file is there and is a kubeconfig with at
@@ -95,9 +98,10 @@ func kubeconfigNames(path string) []string {
 	return names
 }
 
-// kubeconfigBuild imports the file, protects what it adds when asked, and
-// ends with komando test, which only checks that the port of each cluster
-// answers (it does not log in).
+// kubeconfigBuild imports the file and ends with komando test, which only
+// checks that the port of each cluster answers (it does not log in). What the
+// import adds is protected when asked by kubeconfigAfter, from the names the
+// import returns.
 func kubeconfigBuild(st *store.State, a formAnswers) [][]string {
 	file := cmp.Or(a["file"], kubeconfigDefault)
 	args := []string{"import", "kubeconfig"}
@@ -114,12 +118,8 @@ func kubeconfigBuild(st *store.State, a formAnswers) [][]string {
 	names := kubeconfigNames(file)
 	sure := 0
 	for _, n := range names {
-		if !kubeconfigAddsAs(st, n, a["overwrite"] == "yes") {
-			continue
-		}
-		sure++
-		if a["protected"] == "yes" {
-			cmds = append(cmds, []string{"cluster", "kubernetes", "edit", n, "--protected"})
+		if kubeconfigAddsAs(st, n, a["overwrite"] == "yes") {
+			sure++
 		}
 	}
 	target := "kind:k8s"
@@ -133,11 +133,10 @@ func kubeconfigBuild(st *store.State, a formAnswers) [][]string {
 }
 
 // kubeconfigAddsAs: the import adds the cluster named name under that very
-// name, so the cluster edit protects it and nothing else. Only a name komando
-// does not know yet is sure (or, with --overwrite, a conn of that name the
-// import replaces): for a taken name the import skips the cluster or
-// renames it (prod-2), and so does a name whose name-kubeconfig secret
-// exists already (vetImportConns). Those are left as they are.
+// name, so komando test can name it. Only a name komando does not know yet is
+// sure (or, with --overwrite, a conn of that name the import replaces): for a
+// taken name the import skips the cluster or renames it (prod-2), and so does
+// a name whose name-kubeconfig secret exists already (vetImportConns).
 func kubeconfigAddsAs(st *store.State, name string, overwrite bool) bool {
 	if st == nil {
 		return false
@@ -153,9 +152,44 @@ func kubeconfigAddsAs(st *store.State, name string, overwrite bool) bool {
 	return !slices.Contains(secretNames(), name+"-kubeconfig")
 }
 
-// kubeconfigNotes warns of each cluster of the file that "protected" does
-// not reach: the import skips a name komando knows or adds it as prod-2,
-// and the edit step only knows the names that are added as they are.
+// kubeconfigAfter protects each cluster the import returned: it wrote them,
+// under the name it chose (prod-2 for a taken prod). A cluster it skipped is
+// not in the list and is left as it is.
+func kubeconfigAfter(a formAnswers, imported []string) [][]string {
+	if a["protected"] != "yes" {
+		return nil
+	}
+	var cmds [][]string
+	for _, n := range imported {
+		cmds = append(cmds, []string{"cluster", "kubernetes", "edit", n, "--protected"})
+	}
+	return cmds
+}
+
+// formImportResult reads what an import printed as JSON (its last line): the
+// result, or the error. ok is false for anything else.
+func formImportResult(stdout []byte) (res importResult, e *out.Error, ok bool) {
+	lines := bytes.Split(bytes.TrimSpace(stdout), []byte("\n"))
+	var env struct {
+		OK    bool            `json:"ok"`
+		Data  json.RawMessage `json:"data"`
+		Error *out.Error      `json:"error"`
+	}
+	if err := json.Unmarshal(lines[len(lines)-1], &env); err != nil {
+		return res, nil, false
+	}
+	if env.Error != nil {
+		return res, env.Error, true
+	}
+	if !env.OK || json.Unmarshal(env.Data, &res) != nil {
+		return importResult{}, nil, false
+	}
+	return res, nil, true
+}
+
+// kubeconfigNotes warns of what the form does not protect because the import
+// does not write it: a cluster of a known name that stays as it is, with the
+// command that protects it, and a cluster it skips.
 func kubeconfigNotes(st *store.State, a formAnswers) []string {
 	if st == nil || a["protected"] != "yes" {
 		return nil
@@ -163,11 +197,20 @@ func kubeconfigNotes(st *store.State, a formAnswers) []string {
 	overwrite := a["overwrite"] == "yes"
 	var notes []string
 	for _, n := range kubeconfigNames(cmp.Or(a["file"], kubeconfigDefault)) {
-		if c := st.Conns[n]; kubeconfigAddsAs(st, n, overwrite) || overwrite && c != nil && c.Protected {
-			continue
+		kind, existing, taken := st.FindName(n)
+		c := st.Conns[n]
+		switch {
+		case taken && (kind != "conn" || existing != n):
+			notes = append(notes, n+" is the name of a "+out.KindWord(kind)+" in your list ("+existing+"), so the import skips this cluster. Rename one of them and import again.")
+		case c != nil && (c.Protected || overwrite):
+			// protected: the import leaves it (--overwrite needs --yes), or adds
+			// the new cluster under another name; replaced: protected after
+		case c != nil && slices.Equal(entryWords(c), []string{"cluster", "kubernetes"}):
+			notes = append(notes, n+" is in your list already and is not protected. The import leaves it as it is and this form does not change it. Protect it with `"+
+				entryCmd(entryWords(c), "edit", n)+" --protected`.")
+		case !taken && !overwrite && slices.Contains(secretNames(), n+"-kubeconfig"):
+			notes = append(notes, "A login "+n+"-kubeconfig is saved already, so the import skips "+n+". Answer Replace to import it.")
 		}
-		notes = append(notes, n+" is known already, or its login is saved: the import skips it, or adds a different cluster under another name such as "+
-			n+"-2. This form protects neither. Protect what you want with `komando cluster kubernetes edit NAME --protected`.")
 	}
 	return notes
 }

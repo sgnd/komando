@@ -1,16 +1,20 @@
 package cli
 
 import (
+	"encoding/json"
 	"net/url"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
 
 	"github.com/sgnd/komando/internal/capability"
 	"github.com/sgnd/komando/internal/driver"
+	"github.com/sgnd/komando/internal/out"
 	"github.com/sgnd/komando/internal/store"
+	"github.com/sgnd/komando/internal/vault"
 )
 
 // perTypeAdds are the add commands of the conn types that are built.
@@ -154,46 +158,20 @@ func writeKubeconfig(t *testing.T, name string) string {
 	return p
 }
 
-// The cluster form protects what it imported with the cluster's own edit.
+// The cluster form protects what the import returned with the cluster's own edit.
 func TestKubeconfigFormProtectsWithTheTypePath(t *testing.T) {
-	invHome(t)
-	st := &store.State{Hosts: map[string]*store.Host{}}
-	file := writeKubeconfig(t, "prod")
-	cmds := kubeconfigBuild(st, formAnswers{"file": file, "protected": "yes"})
-	var edits int
-	for _, c := range cmds {
+	got := kubeconfigAfter(formAnswers{"protected": "yes"}, []string{"prod", "prod-2"})
+	want := [][]string{{"cluster", "kubernetes", "edit", "prod", "--protected"}, {"cluster", "kubernetes", "edit", "prod-2", "--protected"}}
+	if !slices.EqualFunc(got, want, slices.Equal[[]string]) {
+		t.Errorf("protect step %v, want %v", got, want)
+	}
+	if got := kubeconfigAfter(formAnswers{"protected": "no"}, []string{"prod"}); len(got) != 0 {
+		t.Errorf("protected=no builds no step: %v", got)
+	}
+	for _, c := range kubeconfigBuild(&store.State{Hosts: map[string]*store.Host{}}, formAnswers{"file": "f", "protected": "yes"}) {
 		if slices.Contains(c, "--protected") {
-			edits++
-			if !slices.Equal(c[:3], []string{"cluster", "kubernetes", "edit"}) {
-				t.Errorf("`komando %s`", pickCommandLine(c))
-			}
+			t.Errorf("the build guesses names, the step after the import knows them: %v", c)
 		}
-	}
-	if edits == 0 {
-		t.Errorf("no edit built: %v", cmds)
-	}
-}
-
-// The commands the kubeconfig form builds, run as the form runs them: a
-// cluster answered protected=yes ends protected (the cut audit, item 2).
-func TestKubeconfigFormEndsProtected(t *testing.T) {
-	invHome(t)
-	file := writeKubeconfig(t, "prod")
-	cmds := kubeconfigBuild(&store.State{Hosts: map[string]*store.Host{}}, formAnswers{"file": file, "protected": "yes"})
-	for _, c := range cmds {
-		if c[0] == "test" { // only reaches the port
-			continue
-		}
-		if _, e := cliRun(t, c...); e != nil {
-			t.Fatalf("`komando %s`: %s: %s", pickCommandLine(c), e.Code, e.Message)
-		}
-	}
-	st, err := loadState()
-	if err != nil {
-		t.Fatal(err)
-	}
-	if c := st.Conns["prod"]; c == nil || !c.Protected {
-		t.Errorf("the cluster is not protected: %+v", c)
 	}
 }
 
@@ -229,73 +207,240 @@ func TestEntryQuestionsUseTheRightPlural(t *testing.T) {
 	}
 }
 
-// A kubeconfig form answered "protected" says so when the import will not
-// protect a cluster: a name komando knows is skipped or added as prod-2, and
-// the form's edit step only knows the names that are added as they are.
-func TestKubeconfigFormWarnsOfClustersItDoesNotProtect(t *testing.T) {
-	invHome(t)
-	file := writeKubeconfig(t, "prod")
-	spec := kubeconfigForm(nil)
-	notes := func(a formAnswers) []string {
-		st, err := loadState()
-		if err != nil {
-			t.Fatal(err)
-		}
-		a["file"] = file
-		return formNotes(st, spec, a)
-	}
-	if n := notes(formAnswers{"protected": "yes"}); len(n) != 0 {
-		t.Errorf("a fresh name needs no warning: %v", n)
-	}
-	// prod is another conn's name: the import adds the cluster as prod-2
-	mustRun(t, "database", "postgres", "add", "prod", "postgres://u@127.0.0.1:5/db")
-	renamed := notes(formAnswers{"protected": "yes"})
-	if len(renamed) != 1 || !strings.Contains(renamed[0], "prod-2") || !strings.Contains(renamed[0], "cluster kubernetes edit NAME --protected") {
-		t.Fatalf("a renamed cluster: want one warning naming prod-2 and the edit, got %v", renamed)
-	}
-	if n := notes(formAnswers{"protected": "no"}); len(n) != 0 {
-		t.Errorf("protected=no needs no warning: %v", n)
-	}
+// runKubeconfigForm runs the form's lines as the prompter does: the import,
+// then the protect step for the names the import returned. It gives back
+// those names.
+func runKubeconfigForm(t *testing.T, a formAnswers) []string {
+	t.Helper()
 	st, err := loadState()
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, c := range formBuild(st, spec, formAnswers{"file": file, "protected": "yes"}) {
-		if c[0] != "test" {
-			if _, e := cliRun(t, c...); e != nil {
-				t.Fatalf("`komando %s`: %s: %s", pickCommandLine(c), e.Code, e.Message)
+	spec := kubeconfigForm(nil)
+	var names []string
+	for _, c := range formBuild(st, spec, a) {
+		if c[0] == "test" { // only reaches the port
+			continue
+		}
+		d, e := cliRun(t, c...)
+		if e != nil {
+			t.Fatalf("`komando %s`: %s: %s", pickCommandLine(c), e.Code, e.Message)
+		}
+		if c[0] == "import" {
+			names = nil
+			for _, v := range d["conns"].([]any) {
+				names = append(names, v.(string))
+			}
+			for _, x := range formAfter(st, spec, a, names) {
+				if _, e := cliRun(t, x...); e != nil {
+					t.Fatalf("`komando %s`: %s: %s", pickCommandLine(x), e.Code, e.Message)
+				}
 			}
 		}
 	}
-	if st, err = loadState(); err != nil {
-		t.Fatal(err)
-	}
-	if c := st.Conns["prod-2"]; c == nil || c.Protected {
-		t.Errorf("the warning is about prod-2 staying unprotected: %+v", c)
-	}
+	return names
 }
 
-// The same file again: the cluster is known and the import skips it.
+func connOf(t *testing.T, name string) *store.Conn {
+	t.Helper()
+	st, err := loadState()
+	if err != nil {
+		t.Fatal(err)
+	}
+	return st.Conns[name]
+}
+
+func kubeconfigNotesOf(t *testing.T, a formAnswers) []string {
+	t.Helper()
+	st, err := loadState()
+	if err != nil {
+		t.Fatal(err)
+	}
+	return formNotes(st, kubeconfigForm(nil), a)
+}
+
+// The form protects what the import returned: a cluster added under another
+// name (prod-2, because prod is another conn's) as much as one added as it is.
+func TestKubeconfigFormProtectsWhatTheImportReturned(t *testing.T) {
+	file := writeKubeconfig(t, "prod")
+	t.Run("fresh name", func(t *testing.T) {
+		invHome(t)
+		if n := runKubeconfigForm(t, formAnswers{"file": file, "protected": "yes"}); !slices.Equal(n, []string{"prod"}) {
+			t.Fatalf("the import returned %v", n)
+		}
+		if c := connOf(t, "prod"); c == nil || !c.Protected {
+			t.Errorf("prod is not protected: %+v", c)
+		}
+	})
+	t.Run("renamed", func(t *testing.T) {
+		invHome(t)
+		mustRun(t, "database", "postgres", "add", "prod", "postgres://u@127.0.0.1:5/db")
+		if n := runKubeconfigForm(t, formAnswers{"file": file, "protected": "yes"}); !slices.Equal(n, []string{"prod-2"}) {
+			t.Fatalf("the import returned %v", n)
+		}
+		if c := connOf(t, "prod-2"); c == nil || !c.Protected {
+			t.Errorf("prod-2 is not protected: %+v", c)
+		}
+		if c := connOf(t, "prod"); c == nil || c.Protected {
+			t.Errorf("the form changed prod, which it did not write: %+v", c)
+		}
+	})
+	t.Run("protected no", func(t *testing.T) {
+		invHome(t)
+		mustRun(t, "database", "postgres", "add", "prod", "postgres://u@127.0.0.1:5/db")
+		runKubeconfigForm(t, formAnswers{"file": file, "protected": "no"})
+		if c := connOf(t, "prod-2"); c == nil || c.Protected {
+			t.Errorf("prod-2 was added and must stay unprotected: %+v", c)
+		}
+		if n := kubeconfigNotesOf(t, formAnswers{"file": file, "protected": "no"}); len(n) != 0 {
+			t.Errorf("protected=no needs no warning: %v", n)
+		}
+	})
+	t.Run("overwrite replaces an unprotected cluster", func(t *testing.T) {
+		invHome(t)
+		mustRun(t, "import", "kubeconfig", file)
+		if n := runKubeconfigForm(t, formAnswers{"file": file, "protected": "yes", "overwrite": "yes"}); !slices.Equal(n, []string{"prod"}) {
+			t.Fatalf("the import returned %v", n)
+		}
+		if c := connOf(t, "prod"); c == nil || !c.Protected {
+			t.Errorf("prod was replaced and is not protected: %+v", c)
+		}
+	})
+}
+
+// A cluster the import skips is not changed by the form: no protect step for
+// it, and the warning names the command that protects it.
 func TestKubeconfigFormWarnsOfASkippedCluster(t *testing.T) {
 	invHome(t)
 	file := writeKubeconfig(t, "prod")
 	mustRun(t, "import", "kubeconfig", file)
-	st, err := loadState()
-	if err != nil {
-		t.Fatal(err)
+	a := formAnswers{"file": file, "protected": "yes"}
+	if n := runKubeconfigForm(t, a); len(n) != 0 {
+		t.Fatalf("the import skips a known cluster, it returned %v", n)
 	}
-	spec := kubeconfigForm(nil)
-	n := formNotes(st, spec, formAnswers{"file": file, "protected": "yes"})
-	if len(n) != 1 || !strings.Contains(n[0], "prod") {
-		t.Errorf("a skipped cluster: want one warning naming prod, got %v", n)
+	if c := connOf(t, "prod"); c == nil || c.Protected {
+		t.Fatalf("the form changed prod, which the import skipped: %+v", c)
 	}
-	// replacing a conn that is protected already leaves it protected
+	n := kubeconfigNotesOf(t, a)
+	if len(n) != 1 {
+		t.Fatalf("want one warning, got %v", n)
+	}
+	cmd := regexp.MustCompile("`komando ([^`]*)`").FindStringSubmatch(n[0])
+	if cmd == nil || cmd[1] != "cluster kubernetes edit prod --protected" {
+		t.Fatalf("the warning must name the command that protects prod: %q", n[0])
+	}
+	// that command exists in the CLI tree and does what the warning says
+	if c, _, err := newRoot(tcl).Find(strings.Fields(cmd[1])); err != nil || !c.Runnable() || cmdPathOf(c) != "cluster kubernetes edit" {
+		t.Errorf("no such command in the tree: %v %v", c, err)
+	}
+	if _, e := cliRun(t, strings.Fields(cmd[1])...); e != nil {
+		t.Fatalf("`komando %s`: %s: %s", cmd[1], e.Code, e.Message)
+	}
+	if c := connOf(t, "prod"); !c.Protected {
+		t.Errorf("the named command did not protect prod: %+v", c)
+	}
+	if n := kubeconfigNotesOf(t, a); len(n) != 0 {
+		t.Errorf("a protected cluster needs no warning: %v", n)
+	}
+}
+
+// A server named like the cluster: the import skips the cluster, and the
+// warning says so; nothing is written, so nothing is protected.
+func TestKubeconfigFormWarnsOfAServerNamedLikeTheCluster(t *testing.T) {
+	invHome(t)
+	file := writeKubeconfig(t, "prod")
+	mustRun(t, "host", "ssh", "add", "prod", "u@192.0.2.10")
+	a := formAnswers{"file": file, "protected": "yes"}
+	n := kubeconfigNotesOf(t, a)
+	if len(n) != 1 || !strings.Contains(n[0], "server") || !strings.Contains(n[0], "skips") {
+		t.Fatalf("want one warning naming the server and the skip, got %v", n)
+	}
+	if got := runKubeconfigForm(t, a); len(got) != 0 || connOf(t, "prod") != nil || connOf(t, "prod-2") != nil {
+		t.Errorf("the import skips it: returned %v, prod %+v, prod-2 %+v", got, connOf(t, "prod"), connOf(t, "prod-2"))
+	}
+}
+
+// The import leaves a protected cluster alone on --overwrite (replacing it
+// needs --yes), so the form neither changes nor warns of it.
+func TestKubeconfigFormKeepsAProtectedClusterOnOverwrite(t *testing.T) {
+	invHome(t)
+	file := writeKubeconfig(t, "prod")
+	mustRun(t, "import", "kubeconfig", file)
 	mustRun(t, "cluster", "kubernetes", "edit", "prod", "--protected")
-	if st, err = loadState(); err != nil {
+	a := formAnswers{"file": file, "protected": "yes", "overwrite": "yes"}
+	if n := runKubeconfigForm(t, a); len(n) != 0 {
+		t.Errorf("the import skips a protected cluster, it returned %v", n)
+	}
+	if c := connOf(t, "prod"); c == nil || !c.Protected {
+		t.Errorf("prod lost its protection: %+v", c)
+	}
+	if n := kubeconfigNotesOf(t, a); len(n) != 0 {
+		t.Errorf("nothing to warn of: %v", n)
+	}
+}
+
+// A saved login named NAME-kubeconfig makes the import skip the cluster; the
+// warning says what to do.
+func TestKubeconfigFormWarnsOfASavedLogin(t *testing.T) {
+	invHome(t)
+	file := writeKubeconfig(t, "prod")
+	if err := vault.Set(store.Save(), "prod-kubeconfig", "kept"); err != nil {
 		t.Fatal(err)
 	}
-	if n := formNotes(st, spec, formAnswers{"file": file, "protected": "yes", "overwrite": "yes"}); len(n) != 0 {
-		t.Errorf("a protected conn the import replaces stays protected: %v", n)
+	a := formAnswers{"file": file, "protected": "yes"}
+	n := kubeconfigNotesOf(t, a)
+	if len(n) != 1 || !strings.Contains(n[0], "prod-kubeconfig") || !strings.Contains(n[0], "Replace") {
+		t.Fatalf("want one warning naming prod-kubeconfig and Replace, got %v", n)
+	}
+	if got := runKubeconfigForm(t, a); len(got) != 0 || connOf(t, "prod") != nil {
+		t.Errorf("the import skips it: returned %v, prod %+v", got, connOf(t, "prod"))
+	}
+}
+
+// The runner reads the import's result instead of showing JSON, prints its
+// text, and runs the protect step for the returned names before the test.
+func TestFormRunAllProtectsTheNamesTheImportPrinted(t *testing.T) {
+	dir := t.TempDir()
+	log := filepath.Join(dir, "log")
+	self := filepath.Join(dir, "komando")
+	script := "#!/bin/sh\necho \"$@\" >> " + log + "\n" +
+		`[ "$1" = import ] && printf '%s\n' '{"ok":true,"command":"import","data":{"action":"added","conns":["prod-2"],"hosts":[],"vpns":[],"recipes":[],"secrets":[],"skipped":[],"not_imported":[]},"meta":{}}'` + "\nexit 0\n"
+	if err := os.WriteFile(self, []byte(script), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	var stdout, stderr strings.Builder
+	savedOut, savedErr := tcl.out.W, tcl.out.Err
+	tcl.out.W, tcl.out.Err = &stdout, &stderr
+	defer func() { tcl.out.W, tcl.out.Err = savedOut, savedErr }()
+	a := formAnswers{"protected": "yes"}
+	cmds := [][]string{{"import", "kubeconfig", "/f"}, {"test", "prod-2"}}
+	code, _, err := formRunAll(tcl, self, cmds, func(names []string) [][]string { return kubeconfigAfter(a, names) })
+	if err != nil || code != 0 {
+		t.Fatalf("code %d, err %v", code, err)
+	}
+	b, _ := os.ReadFile(log)
+	want := "import kubeconfig /f -o json\ncluster kubernetes edit prod-2 --protected\ntest prod-2\n"
+	if string(b) != want {
+		t.Errorf("ran:\n%swant:\n%s", b, want)
+	}
+	if !strings.Contains(stdout.String(), "prod-2") || strings.Contains(stdout.String(), `"ok"`) {
+		t.Errorf("the import's text is printed, not its JSON: %q", stdout.String())
+	}
+}
+
+// formImportResult reads the JSON an import printed: its result, or its error.
+func TestFormImportResultReadsTheJSON(t *testing.T) {
+	good, _ := json.Marshal(out.Envelope{OK: true, Command: "import", Data: importResult{Conns: []string{"prod-2"}, Skipped: []importSkip{{"prod", "exists"}}}})
+	res, e, ok := formImportResult(append([]byte("noise\n"), good...))
+	if !ok || e != nil || !slices.Equal(res.Conns, []string{"prod-2"}) || len(res.Skipped) != 1 {
+		t.Errorf("ok result: %+v %v %v", res, e, ok)
+	}
+	bad, _ := json.Marshal(out.Envelope{Command: "import", Error: out.Errf(out.ExitUsage, "USAGE", "fix it", "no file")})
+	if _, e, ok := formImportResult(bad); !ok || e == nil || e.Code != "USAGE" {
+		t.Errorf("error result: %v %v", e, ok)
+	}
+	if _, _, ok := formImportResult([]byte("not json")); ok {
+		t.Errorf("text is no result")
 	}
 }
 

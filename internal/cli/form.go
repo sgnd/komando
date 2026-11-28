@@ -54,6 +54,9 @@ type formSpec struct {
 	// notes: what to tell the person before the lines run, one line each
 	// (nil: nothing); like build it sees only the answers that show
 	notes func(st *store.State, a formAnswers) []string
+	// after: the commands to run once an import line has run, for the names
+	// that import returned (nil: none); like build it sees only the answers that show
+	after func(a formAnswers, imported []string) [][]string
 }
 
 // formKind is one row of the "what is it?" lists.
@@ -97,6 +100,14 @@ func formShown(st *store.State, sp formSpec, a formAnswers) formAnswers {
 // formBuild builds the commands from the answers of the questions that show.
 func formBuild(st *store.State, sp formSpec, a formAnswers) [][]string {
 	return sp.build(st, formShown(st, sp, a))
+}
+
+// formAfter are the commands that follow an import line, for the names it returned.
+func formAfter(st *store.State, sp formSpec, a formAnswers, imported []string) [][]string {
+	if sp.after == nil {
+		return nil
+	}
+	return sp.after(formShown(st, sp, a), imported)
 }
 
 // formNotes are the lines the form tells the person with the commands.

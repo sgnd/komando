@@ -2,6 +2,7 @@ package cli
 
 import (
 	"bytes"
+	"cmp"
 	"errors"
 	"fmt"
 	"io"
@@ -13,14 +14,33 @@ import (
 
 // formRunAll runs the commands here, each shown first, until one fails:
 // its exit code and, when the one that failed is the check after an add
-// (test, login, vpn KIND start), the last line it printed.
-func formRunAll(cl *call, self string, cmds [][]string) (int, string, error) {
-	for i, c := range cmds {
+// (test, login, vpn KIND start), the last line it printed. An import runs
+// with its result read, not shown as JSON: its text is printed as the import
+// prints it, and after returns the commands to run next for the names it
+// returned (nil: none).
+func formRunAll(cl *call, self string, cmds [][]string, after func(imported []string) [][]string) (int, string, error) {
+	for i := 0; i < len(cmds); i++ {
+		c := cmds[i]
 		fmt.Fprintf(cl.out.Err, "$ komando %s\n", pickCommandLine(c))
-		var buf bytes.Buffer
+		var buf, got bytes.Buffer
+		imp := c[0] == "import" && after != nil
 		x := pickCommand(cl, self, c)
+		if imp {
+			x = pickCommand(cl, self, append(slices.Clone(c), "-o", "json"))
+			x.Stdout = &got
+		}
 		x.Stderr = io.MultiWriter(cl.out.Err, &buf)
 		code, err := formExitCode(x.Run())
+		if imp {
+			if res, e, ok := formImportResult(got.Bytes()); ok && e == nil {
+				fmt.Fprint(cl.out.W, res.Text())
+				cmds = slices.Insert(cmds, i+1, after(res.Conns)...)
+			} else if ok {
+				fmt.Fprintf(cl.out.Err, "%s\n", cmp.Or(strings.TrimSpace(e.Message+" "+e.Hint), e.Code))
+			} else {
+				_, _ = cl.out.W.Write(got.Bytes())
+			}
+		}
 		if err != nil || code == 0 {
 			if err != nil {
 				return 0, "", err
