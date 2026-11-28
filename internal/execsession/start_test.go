@@ -292,8 +292,9 @@ func TestGuardKeepsInputAndExit(t *testing.T) {
 	}
 }
 
-// The timeout of a guarded run goes through the guard (USR1), which TERMs
-// the whole group: the run's background child too, and no line of its own.
+// The timeout of a guarded run fires the guard's own timer (USR1), which
+// TERMs the whole group: the run's background child too, and no line of its
+// own. The watcher only writes the mark.
 func TestStartScriptTimeoutGuarded(t *testing.T) {
 	home := t.TempDir()
 	got, code := runStart(t, home, Start{ID: testID, Run: guardRun("echo started; sleep 31 & sleep 32; echo late", time.Second), SudoGuard: true, Timeout: time.Second, LogMax: 1 << 20}, "", fakeSetsid(t, "0", true))

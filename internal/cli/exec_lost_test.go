@@ -132,16 +132,17 @@ func TestExecSessionSudoPassword(t *testing.T) {
 	}
 }
 
-// C686 F1b: a run under sudo starts inside the guard, and its timeout asks
-// the guard (USR1), which reaches the run's processes of sudo's user; a
-// run without sudo has no guard, and its timeout TERMs the group itself.
+// C686 F1b, M1: a run under sudo starts inside the guard, which gets the
+// timeout and runs its own timer (old sudo drops a USR1 from the watcher's
+// group), and reaches the run's processes of sudo's user; a run without
+// sudo has no guard, and its timeout TERMs the group itself.
 func TestExecSessionSudoGuard(t *testing.T) {
 	srv := startSessionServer(t, "up\n", true)
 	for _, tt := range []struct {
 		flags []string
 		guard bool
 	}{{[]string{"--sudo"}, true}, {[]string{"--sudo-user", "bob"}, true}, {nil, false}} {
-		args := append(append([]string{"host", "ssh", "exec", "dev", "--read-only"}, tt.flags...), "--", "uptime")
+		args := append(append([]string{"host", "ssh", "exec", "dev", "--read-only", "--timeout", "7s"}, tt.flags...), "--", "uptime")
 		if _, _, err := runSession(t, args...); err != nil {
 			t.Fatalf("%v: %v", tt.flags, err)
 		}
@@ -150,11 +151,14 @@ func TestExecSessionSudoGuard(t *testing.T) {
 			t.Fatalf("%v: execs %+v", tt.flags, execs)
 		}
 		cmd := execs[0].cmd
-		if got := strings.Contains(cmd, `g=$1; l=; if kill -0 -"$g" 2>/dev/null; then l=1; fi; c=; t() {`); got != tt.guard {
+		if got := strings.Contains(cmd, `g=$1; l=; if kill -0 -"$g" 2>/dev/null; then l=1; fi; c=; s=; t() {`); got != tt.guard {
 			t.Errorf("%v: guard %v, want %v", tt.flags, got, tt.guard)
 		}
-		if got := strings.Contains(cmd, `kill -USR1 $w;`); got != tt.guard {
-			t.Errorf("%v: the timeout asks the guard: %v, want %v", tt.flags, got, tt.guard)
+		if got := strings.Contains(cmd, `sleep $(($3 + 1)) & x=$!; wait $x; kill -USR1 $$`) && strings.Contains(cmd, ` 7 & w=$!`); got != tt.guard {
+			t.Errorf("%v: the guard's own timer with the timeout's 7 s: %v, want %v", tt.flags, got, tt.guard)
+		}
+		if strings.Contains(cmd, `kill -USR1 $w`) {
+			t.Errorf("%v: the watcher signals sudo, which old sudo drops", tt.flags)
 		}
 	}
 }
