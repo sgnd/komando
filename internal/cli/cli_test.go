@@ -53,6 +53,7 @@ func TestMain(m *testing.M) {
 	askMac = func(approvalView, io.Writer) (macOutcome, bool) { panic("a test opened the macOS window") }
 	// an audit event outside the closed list is a bug to find here (audit A5)
 	auditEventBug = func(event string) { panic(fmt.Sprintf("%q is not in auditEvents", event)) }
+	promptWithoutPersonBug = func() { panic("a question was asked without a person at a terminal") }
 	// the window speaks English in tests, whatever the machine's language
 	approvalLang = func(*call) string { return "en" }
 	// no test runs the real Accessibility check (osascript)
