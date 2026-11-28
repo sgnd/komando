@@ -55,7 +55,7 @@ func kubeconfigForm(_ *call) formSpec {
 		formMore(formYesNoQ("overwrite", "Replace", "Replace clusters you added before under the same name?",
 			"For a kubeconfig with new logins. Without it, a name komando knows already is left as it is.", "no",
 			"the new login replaces the old one", "keep the ones you have")),
-	}, build: kubeconfigBuild}
+	}, build: kubeconfigBuild, notes: kubeconfigNotes}
 }
 
 // kubeconfigProblem checks the file is there and is a kubeconfig with at
@@ -151,6 +151,25 @@ func kubeconfigAddsAs(st *store.State, name string, overwrite bool) bool {
 		return true
 	}
 	return !slices.Contains(secretNames(), name+"-kubeconfig")
+}
+
+// kubeconfigNotes warns of each cluster of the file that "protected" does
+// not reach: the import skips a name komando knows or adds it as prod-2,
+// and the edit step only knows the names that are added as they are.
+func kubeconfigNotes(st *store.State, a formAnswers) []string {
+	if st == nil || a["protected"] != "yes" {
+		return nil
+	}
+	overwrite := a["overwrite"] == "yes"
+	var notes []string
+	for _, n := range kubeconfigNames(cmp.Or(a["file"], kubeconfigDefault)) {
+		if c := st.Conns[n]; kubeconfigAddsAs(st, n, overwrite) || overwrite && c != nil && c.Protected {
+			continue
+		}
+		notes = append(notes, n+" is known already, or its login is saved: the import skips it, or adds a different cluster under another name such as "+
+			n+"-2. This form protects neither. Protect what you want with `komando cluster kubernetes edit NAME --protected`.")
+	}
+	return notes
 }
 
 // swarmForm is the server form for a swarm manager.

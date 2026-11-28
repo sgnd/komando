@@ -227,3 +227,73 @@ func TestEntryQuestionsUseTheRightPlural(t *testing.T) {
 		t.Errorf("registry oci remove asks %+v", h.args)
 	}
 }
+
+// A kubeconfig form answered "protected" says so when the import will not
+// protect a cluster: a name komando knows is skipped or added as prod-2, and
+// the form's edit step only knows the names that are added as they are.
+func TestKubeconfigFormWarnsOfClustersItDoesNotProtect(t *testing.T) {
+	invHome(t)
+	file := writeKubeconfig(t, "prod")
+	spec := kubeconfigForm(nil)
+	notes := func(a formAnswers) []string {
+		st, err := loadState()
+		if err != nil {
+			t.Fatal(err)
+		}
+		a["file"] = file
+		return formNotes(st, spec, a)
+	}
+	if n := notes(formAnswers{"protected": "yes"}); len(n) != 0 {
+		t.Errorf("a fresh name needs no warning: %v", n)
+	}
+	// prod is another conn's name: the import adds the cluster as prod-2
+	mustRun(t, "database", "postgres", "add", "prod", "postgres://u@127.0.0.1:5/db")
+	renamed := notes(formAnswers{"protected": "yes"})
+	if len(renamed) != 1 || !strings.Contains(renamed[0], "prod-2") || !strings.Contains(renamed[0], "cluster kubernetes edit NAME --protected") {
+		t.Fatalf("a renamed cluster: want one warning naming prod-2 and the edit, got %v", renamed)
+	}
+	if n := notes(formAnswers{"protected": "no"}); len(n) != 0 {
+		t.Errorf("protected=no needs no warning: %v", n)
+	}
+	st, err := loadState()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range formBuild(st, spec, formAnswers{"file": file, "protected": "yes"}) {
+		if c[0] != "test" {
+			if _, e := cliRun(t, c...); e != nil {
+				t.Fatalf("`komando %s`: %s: %s", pickCommandLine(c), e.Code, e.Message)
+			}
+		}
+	}
+	if st, err = loadState(); err != nil {
+		t.Fatal(err)
+	}
+	if c := st.Conns["prod-2"]; c == nil || c.Protected {
+		t.Errorf("the warning is about prod-2 staying unprotected: %+v", c)
+	}
+}
+
+// The same file again: the cluster is known and the import skips it.
+func TestKubeconfigFormWarnsOfASkippedCluster(t *testing.T) {
+	invHome(t)
+	file := writeKubeconfig(t, "prod")
+	mustRun(t, "import", "kubeconfig", file)
+	st, err := loadState()
+	if err != nil {
+		t.Fatal(err)
+	}
+	spec := kubeconfigForm(nil)
+	n := formNotes(st, spec, formAnswers{"file": file, "protected": "yes"})
+	if len(n) != 1 || !strings.Contains(n[0], "prod") {
+		t.Errorf("a skipped cluster: want one warning naming prod, got %v", n)
+	}
+	// replacing a conn that is protected already leaves it protected
+	mustRun(t, "cluster", "kubernetes", "edit", "prod", "--protected")
+	if st, err = loadState(); err != nil {
+		t.Fatal(err)
+	}
+	if n := formNotes(st, spec, formAnswers{"file": file, "protected": "yes", "overwrite": "yes"}); len(n) != 0 {
+		t.Errorf("a protected conn the import replaces stays protected: %v", n)
+	}
+}

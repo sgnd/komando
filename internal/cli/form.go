@@ -51,6 +51,9 @@ type formSpec struct {
 	title string // "Add a server"
 	qs    []formQ
 	build func(st *store.State, a formAnswers) [][]string
+	// notes: what to tell the person before the lines run, one line each
+	// (nil: nothing); like build it sees only the answers that show
+	notes func(st *store.State, a formAnswers) []string
 }
 
 // formKind is one row of the "what is it?" lists.
@@ -79,16 +82,29 @@ func formDefault(st *store.State, q formQ, a formAnswers) string {
 	return q.def(st, a)
 }
 
-// formBuild builds the commands from the answers of the questions that
-// show: an answer to a question an edit has hidden is not used.
-func formBuild(st *store.State, sp formSpec, a formAnswers) [][]string {
+// formShown keeps the answers of the questions that show: an answer to a
+// question an edit has hidden is not used.
+func formShown(st *store.State, sp formSpec, a formAnswers) formAnswers {
 	shown := formAnswers{}
 	for _, q := range sp.qs {
 		if v, ok := a[q.key]; ok && q.visible(st, a) {
 			shown[q.key] = v
 		}
 	}
-	return sp.build(st, shown)
+	return shown
+}
+
+// formBuild builds the commands from the answers of the questions that show.
+func formBuild(st *store.State, sp formSpec, a formAnswers) [][]string {
+	return sp.build(st, formShown(st, sp, a))
+}
+
+// formNotes are the lines the form tells the person with the commands.
+func formNotes(st *store.State, sp formSpec, a formAnswers) []string {
+	if sp.notes == nil {
+		return nil
+	}
+	return sp.notes(st, formShown(st, sp, a))
 }
 
 // formDry is the command Try it first runs: the first one that is not a
