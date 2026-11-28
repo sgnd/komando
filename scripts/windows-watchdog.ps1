@@ -28,21 +28,33 @@ foreach ($p in $procs) { $ids[[int]$p.ProcessId] = $true }
 $kids = @{}
 foreach ($p in ($procs | Sort-Object CreationDate)) {
     $parent = [int]$p.ParentProcessId
-    if (-not $ids.ContainsKey($parent)) { $parent = 0 }
+    if ($parent -eq [int]$p.ProcessId -or -not $ids.ContainsKey($parent)) { $parent = -1 }
     if (-not $kids.ContainsKey($parent)) { $kids[$parent] = New-Object System.Collections.ArrayList }
     [void]$kids[$parent].Add($p)
 }
 $lines = New-Object System.Collections.ArrayList
+$seen = @{}
 function Add-Tree([int]$parent, [int]$depth) {
     if (-not $kids.ContainsKey($parent)) { return }
     foreach ($p in $kids[$parent]) {
+        $id = [int]$p.ProcessId
+        if ($seen.ContainsKey($id)) { continue }
+        $seen[$id] = $true
         $cmd = [string]$p.CommandLine
         if ($cmd -match 'TOKEN|SECRET') { $cmd = '[masked]' }
         [void]$lines.Add(('{0}{1} ppid={2} {3:u} {4} {5}' -f ('  ' * $depth), $p.ProcessId, $p.ParentProcessId, $p.CreationDate, $p.Name, $cmd))
-        if ($depth -lt 12) { Add-Tree ([int]$p.ProcessId) ($depth + 1) }
+        Add-Tree $id ($depth + 1)
     }
 }
-Add-Tree 0 0
+Add-Tree (-1) 0
+# anything left sits in a parent loop (a reused pid): print it as a root
+foreach ($p in ($procs | Sort-Object CreationDate)) {
+    if (-not $seen.ContainsKey([int]$p.ProcessId)) {
+        $kids[-2] = New-Object System.Collections.ArrayList
+        [void]$kids[-2].Add($p)
+        Add-Tree (-2) 0
+    }
+}
 $head = 'watchdog: deadline reached at {0:u}, process tree follows' -f [DateTime]::UtcNow
 @($head) + $lines | Out-File -FilePath $DumpFile -Encoding utf8 -Width 4000
 
