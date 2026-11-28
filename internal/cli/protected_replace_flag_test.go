@@ -1,0 +1,53 @@
+package cli
+
+import (
+	"fmt"
+	"strings"
+	"testing"
+)
+
+// add --overwrite --protected=false on a protected entry replaces it, keeps
+// the mark and says so in one line that names the edit that removes it; that
+// edit works as named. Without the typed flag nothing is said.
+func TestAddOverwriteProtectedFalseSaysTheMarkStays(t *testing.T) {
+	invHome(t)
+	noAgent(t)
+	mustRun(t, "host", "ssh", "add", "w1", "u@10.0.0.1")
+	mustRun(t, "conn", "add", "r1", "redis://127.0.0.1:6379/0")
+	mustRun(t, "vpn", "ikev2", "add", "cloud", "--server", "vpn.example.com", "--user", "alice")
+	protectAll(t, "w1", "r1", "cloud")
+	for _, c := range []struct {
+		add  []string
+		edit string
+	}{
+		{[]string{"host", "ssh", "add", "w1", "u@10.0.0.9"}, "komando host ssh edit w1 --protected=false"},
+		{[]string{"conn", "add", "r1", "redis://127.0.0.1:6380/0"}, "komando cache redis edit r1 --protected=false"},
+		{[]string{"vpn", "ikev2", "add", "cloud", "--server", "vpn.example.com", "--user", "bob"}, "komando vpn ikev2 edit cloud --protected=false"},
+	} {
+		if w := fmt.Sprint(mustRun(t, append(c.add, "--overwrite", "--yes")...)["warnings"]); strings.Contains(w, "stays protected") {
+			t.Errorf("%v without --protected=false: no line, got %s", c.add, w)
+		}
+		w := fmt.Sprint(mustRun(t, append(c.add, "--overwrite", "--yes", "--protected=false")...)["warnings"])
+		name := c.add[3]
+		want := name + " stays protected: remove the mark with `" + c.edit + "`"
+		if !strings.Contains(w, want) || strings.Count(w, "stays protected") != 1 {
+			t.Errorf("%v --protected=false: warnings %s, want one line %q", c.add, w, want)
+		}
+	}
+	wantProtectedAfterReplace(t, "w1", "r1", "cloud")
+	for _, c := range [][]string{
+		{"host", "ssh", "edit", "w1", "--protected=false", "--yes"},
+		{"cache", "redis", "edit", "r1", "--protected=false", "--yes"},
+		{"vpn", "ikev2", "edit", "cloud", "--protected=false", "--yes"},
+	} {
+		mustRun(t, c...)
+	}
+	st, err := loadState()
+	if err != nil {
+		t.Fatal(err)
+	}
+	closeStoreAtEnd(t)
+	if st.Hosts["w1"].Protected || st.Conns["r1"].Protected || st.Vpns["cloud"].Protected {
+		t.Errorf("the named edits did not take the mark off: %v %v %v", st.Hosts["w1"].Protected, st.Conns["r1"].Protected, st.Vpns["cloud"].Protected)
+	}
+}
