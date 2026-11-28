@@ -3,63 +3,18 @@ package cli
 import (
 	"fmt"
 	"strings"
-
-	"github.com/sgnd/komando/internal/cli/kit/term"
 )
 
-// What a rename prints and the stop before it changes protected entries.
+// What the engine returns and the stop before it changes protected entries.
 // The engine is in rename_engine.go; each noun's own rename command calls it.
 
-// renameResult is what a rename prints.
+// renameResult is what the engine returns; mvFromRename turns it into what the rename commands print.
 type renameResult struct {
 	Action    string                  `json:"action"`    // renamed | would_rename | unchanged
 	Count     int                     `json:"count"`     // entries renamed
 	Renamed   map[string][]renamePair `json:"renamed"`   // by kind
 	Protected []string                `json:"protected"` // protected servers and conns it changes ("host NAME", old names)
 	Updated   []renameRef             `json:"updated"`   // references that follow
-}
-
-func (r renameResult) Text() string {
-	var sb strings.Builder
-	verb := map[string]string{"renamed": "renamed", "would_rename": "would rename", "unchanged": "nothing to rename"}[r.Action]
-	if r.Action == "unchanged" {
-		sb.WriteString(verb)
-	} else {
-		fmt.Fprintf(&sb, "%s %d %s", verb, r.Count, renameNoun(r.Count, "entry"))
-	}
-	sb.WriteString("\n")
-	var rows [][]string
-	head := []string{"KIND", "FROM", "TO"}
-	if len(r.Protected) > 0 {
-		head = append(head, "PROTECTED")
-	}
-	for _, k := range renameKinds {
-		for _, p := range r.Renamed[k] {
-			row := []string{k, p.From, p.To}
-			if len(r.Protected) > 0 {
-				row = append(row, term.YesCell(p.Protected))
-			}
-			rows = append(rows, row)
-		}
-	}
-	if len(rows) > 0 {
-		sb.WriteString(textTable(head, rows))
-	}
-	if len(r.Updated) > 0 {
-		fmt.Fprintf(&sb, "references that follow (%d):\n", len(r.Updated))
-		for _, u := range r.Updated {
-			fmt.Fprintf(&sb, "  %s: %s -> %s\n", u, u.From, u.To)
-		}
-	}
-	return sb.String()
-}
-
-// nouns gives "entrys" for entry; renameNoun is the plural that reads.
-func renameNoun(n int, noun string) string {
-	if noun == "entry" && n != 1 {
-		return "entries"
-	}
-	return nouns(n, noun)
 }
 
 // guardRenameProtected asks once for every protected server and conn a
