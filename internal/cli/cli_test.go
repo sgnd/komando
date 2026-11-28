@@ -30,6 +30,7 @@ var (
 )
 
 func TestMain(m *testing.M) {
+	fakeKomandoChild() // this binary standing in for komando, when a test says so
 	// no test of this package sees the real home folder (internal/testhome)
 	homeDone := testhome.Use()
 	// never wait for a confirmation prompt, even when run from a terminal;
