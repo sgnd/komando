@@ -124,6 +124,16 @@ for i in 0 1 2 3; do
   check "update to $t leaves komando and its folder as they were" "$before komando" "$(box sha256sum "$PK") $(bin_files)"
 done
 
+# with no run key set, the lab's komando trusts the project's keys only, as
+# the real install.sh does: neither takes a release signed with the run's key
+o=$(box env -u KOMANDO_E2E_RELEASE_KEY "$PK" -o json update "$NEW" 2>/dev/null) && rc=0 || rc=$?
+check "update with no run key set refuses $NEW, signed with the run's key" "failed RELEASE_SIGNATURE_INVALID 1" \
+  "$([ "$rc" -ne 0 ] && echo failed || echo "exit 0") $(jget 'd["error"]["code"]' <<<"$o" || true) $(jget 'd["error"]["message"]' <<<"$o" 2>/dev/null | grep -c -F "is not signed with the komando project's key" || true)"
+check "update with no run key set leaves komando and its folder as they were" "$before komando" "$(box sha256sum "$PK") $(bin_files)"
+o=$(box env KOMANDO_VERSION="$NEW" KOMANDO_INSTALL_DIR=/home/person/try-project-key sh <"$R/install.sh" 2>&1) && rc=0 || rc=$?
+check "the project's install.sh refuses $NEW, signed with the run's key" "1 1 no" \
+  "$rc $(grep -c -F "is not signed with the komando project's key" <<<"$o") $(box test -e /home/person/try-project-key/komando && echo yes || echo no)"
+
 echo "$NEW" >"$SITE/latest"
 check "update --dry-run sees the next release" "updated $OLD $NEW" \
   "$(box "$PK" -o json update --dry-run | jget '" ".join([d["data"]["action"], d["data"]["from"], d["data"]["to"]])' || true)"
