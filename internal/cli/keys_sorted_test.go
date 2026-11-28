@@ -55,6 +55,10 @@ func TestKindValuesAreSortedAndComplete(t *testing.T) {
 			t.Errorf("kindValues has no %q", want)
 		}
 	}
+	// the selector refuses the old noun, so completion must not offer it
+	if old := "kind:" + "conn"; slices.Contains(got, old) {
+		t.Errorf("kindValues offers %q, which the selector refuses", old)
+	}
 	if len(slices.Compact(slices.Clone(got))) != len(got) {
 		t.Errorf("kindValues repeats a word: %q", got)
 	}
