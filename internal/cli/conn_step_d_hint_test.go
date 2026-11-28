@@ -44,7 +44,8 @@ func TestFillHintTypeAndProvider(t *testing.T) {
 
 // G10: the selector takes the type word (kind:database) as it takes the
 // family word (kind:db); the old noun is gone. Its words are built from
-// pieces, so TestNoConnVerbLeft does not read them as a caller.
+// pieces: TestNoConnVerbLeft (branch prep/c488-s1-cut, not in this one)
+// must not read them as a caller.
 func TestKindSelectorTakesTheTypeWord(t *testing.T) {
 	invHome(t)
 	mustRun(t, "database", "postgres", "add", "pg", "postgres://u@127.0.0.1:5/db")
