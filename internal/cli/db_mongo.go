@@ -305,7 +305,7 @@ func runMongoUserShow(cl *call, ctx context.Context, st *store.State, c *store.C
 	return nil
 }
 
-// mongoLogin is the login check of `komando test` for a MongoDB conn, on the path
+// mongoLogin is `conn test`'s login check for a MongoDB conn, on the path
 // the test already opened.
 func mongoLogin(cl *call, ctx context.Context, c *store.Conn, a *access, r *connTestResult) error {
 	m, err := dbx.OpenMongo(ctx, c.URL, a.Target, a.Password, a.Dial, "komando/"+actor(cl), connTimeout(cl, c))
