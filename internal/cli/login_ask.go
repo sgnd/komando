@@ -495,15 +495,21 @@ func connTarget(cl *call, st *store.State, c *store.Conn) askTarget {
 const loginAskPrompt = "Type the password to log in:"
 
 // loginDialogCmd is the run of osascript (prog) that shows the macOS
-// password window.
+// password window: the script on its command line, the text on stdin.
 func loginDialogCmd(ctx context.Context, prog, text string) *exec.Cmd {
-	return exec.CommandContext(ctx, prog, appleScriptArgs(loginDialogScript, text)...)
+	cmd := exec.CommandContext(ctx, prog, "-e", loginDialogScript)
+	cmd.Stdin = strings.NewReader(text)
+	return cmd
 }
 
-// loginDialogScript is the macOS password window; item 1 of argv is
-// macArgMarker, item 2 the text.
-const loginDialogScript = `on run argv
-set r to display dialog (item 2 of argv) with title "komando: password" default answer "" with hidden answer buttons {"Cancel", "Log in"} default button "Log in" cancel button "Cancel" giving up after 120 with icon caution
+// loginDialogScript is the macOS password window; it reads its text on
+// stdin, as UTF-8.
+const loginDialogScript = `use framework "Foundation"
+use scripting additions
+on run
+set d to current application's NSFileHandle's fileHandleWithStandardInput()'s readDataToEndOfFile()
+set t to (current application's NSString's alloc()'s initWithData:d encoding:(current application's NSUTF8StringEncoding)) as text
+set r to display dialog t with title "komando: password" default answer "" with hidden answer buttons {"Cancel", "Log in"} default button "Log in" cancel button "Cancel" giving up after 120 with icon caution
 if gave up of r then return "gave up"
 return (button returned of r) & linefeed & (text returned of r)
 end run`

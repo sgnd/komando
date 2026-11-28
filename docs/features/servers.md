@@ -871,7 +871,8 @@ told to use `komando host ssh exec` or `komando host ssh shell`.
   account's files if that matters.
   On Windows, komando's password window is its approval window, so its
   buttons read Deny and "Allow once", and spaces around the password are
-  dropped.
+  dropped. On Linux and BSD the window shows its text first; **Continue**
+  opens a second window for the password.
 - `op://` reads 1Password only through a 1Password Connect server: the
   1Password CLI is closed source, and komando uses only open-source parts.
 - The Azure CLI's saved token works for about an hour; komando does not run
