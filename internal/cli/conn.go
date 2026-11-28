@@ -44,7 +44,7 @@ func checkNewName(cl *call, s *store.State, kind, name string, overwrite bool) e
 		return out.Errf(out.ExitConflict, map[string]string{"host": "HOST_EXISTS", "conn": "CONN_EXISTS", "vpn": "VPN_EXISTS"}[kind], fmt.Sprintf("use `komando %s edit` or pass --overwrite to replace it", kind),
 			"%s %q already exists", out.KindWord(kind), name)
 	}
-	// replacing drops the protected mark, so it counts as changing it
+	// replacing a protected entry changes it (the mark itself stays)
 	if h, ok := s.Hosts[name]; ok && h.Protected {
 		return guardProtection(cl, "host", "replacing", []string{name})
 	}
@@ -791,6 +791,9 @@ func connAddSave(cl *call, name string, force bool, cn *store.Conn, res *connRes
 		if twin := protectedTwinConn(s, cn); twin != "" && !cn.Protected {
 			cn.Protected = true
 			res.Warnings = append(res.Warnings, sameTwinWarning(cn.Kind+" resource", name, twin))
+		}
+		if old != nil && old.Protected {
+			cn.Protected = true // a replace keeps the protected mark
 		}
 		s.Conns[name] = cn
 		return nil

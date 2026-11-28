@@ -73,7 +73,9 @@ appear in komando's list, output or history.
   other clear-text URL to another computer is skipped unless it ends in
   `?insecure=1`.
 - With `--overwrite`, the result lists what it replaced. Without a yes, a
-  protected server, conn or VPN is skipped, in the dry run too.
+  protected server, conn or VPN is skipped, in the dry run too. With a yes it
+  is replaced and stays protected; only its `edit` with `--protected=false`
+  takes the mark away.
 - A file cannot turn on what `host ssh edit` and `vpn KIND edit` ask a person for:
   `forward_agent` on a server that did not lend your ssh-agent before,
   `legacy_crypto` or `allow_pap` on a VPN, and, for a VPN it replaces, a CA

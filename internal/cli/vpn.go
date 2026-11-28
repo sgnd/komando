@@ -454,6 +454,9 @@ func vpnAddSave(cl *call, v *store.Vpn, secrets map[string]string, overwrite boo
 			return err
 		}
 		old = s.Vpns[v.Name]
+		if old != nil && old.Protected {
+			v.Protected = true // a replace keeps the protected mark
+		}
 		s.Vpns[v.Name] = v
 		return nil
 	})

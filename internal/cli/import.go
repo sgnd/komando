@@ -188,7 +188,8 @@ type importResult struct {
 	// name); not_imported is only about what was left out.
 	Notes []string `json:"notes,omitempty"`
 	// Replaced are the names among those added that were there before
-	// (--overwrite): their old settings are gone.
+	// (--overwrite): their old settings are gone, but a protected one stays
+	// protected.
 	Replaced []string `json:"replaced,omitempty"`
 	// Next is the command that checks what came in (import -> test).
 	Next string `json:"next,omitempty"`
@@ -280,14 +281,21 @@ func applyImport(cl *call, source, file string, plan *importPlan, groups []strin
 	}
 	now := time.Now().UTC()
 	err = storeUpdate(cl, func(s *store.State) error {
+		// a replace keeps the protected mark: only an edit takes it away
 		for _, h := range hosts {
 			h.Groups = dedupe(append(h.Groups, groups...))
 			h.CreatedAt, h.UpdatedAt = now, now
+			if old := s.Hosts[h.Name]; old != nil && old.Protected {
+				h.Protected = true
+			}
 			s.Hosts[h.Name] = h
 		}
 		for _, c := range conns {
 			c.Groups = dedupe(append(c.Groups, groups...))
 			c.CreatedAt, c.UpdatedAt = now, now
+			if old := s.Conns[c.Name]; old != nil && old.Protected {
+				c.Protected = true
+			}
 			s.Conns[c.Name] = c
 		}
 		for _, r := range recipes {
@@ -298,6 +306,9 @@ func applyImport(cl *call, source, file string, plan *importPlan, groups []strin
 		}
 		for _, v := range vpns {
 			v.CreatedAt, v.UpdatedAt = now, now
+			if old := s.Vpns[v.Name]; old != nil && old.Protected {
+				v.Protected = true
+			}
 			s.Vpns[v.Name] = v
 		}
 		for _, p := range res.DenyRules {
@@ -479,7 +490,7 @@ func (r importResult) Text() string {
 	if r.dryRun {
 		line("of these it would replace", r.Replaced)
 	} else {
-		line("of these replaced (the old settings are gone)", r.Replaced)
+		line("of these replaced (the old settings are gone; a protected one stays protected)", r.Replaced)
 	}
 	line("deny rules "+verb, r.DenyRules)
 	for _, d := range r.SettingsDiffer {
