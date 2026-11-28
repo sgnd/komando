@@ -1,0 +1,2 @@
+# Survivors that are equivalent mutants (the code behaves the same): PATH:LINE:SLUG<TAB>reason.
+# Never list a mutant on a refusal path here to make the run pass; add the test instead.

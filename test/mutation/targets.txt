@@ -1,0 +1,9 @@
+# Code that decides whether something is refused, asked or let through.
+# FAMILY|SOURCE GLOB|TEST FILE GLOB|GO PACKAGE   (paths from the repo root; read by scripts/mutation.sh)
+# A mutant is tested only by the test files of its family, so a kill that lives in another
+# family's test file shows up as a survivor: move or add the test to the family.
+guard|internal/cli/guard*.go internal/cli/personal_guard.go internal/cli/sync_guard.go|internal/cli/guard*_test.go internal/cli/personal_guard_test.go internal/cli/sync_guard_test.go|./internal/cli
+approval|internal/cli/approval.go internal/cli/approval_body.go internal/cli/approval_code.go internal/cli/approval_encoded.go internal/cli/approval_trust.go|internal/cli/approval*_test.go|./internal/cli
+risk|internal/cli/policy.go internal/cli/risk.go internal/cli/risk_keys.go internal/cli/cluster_manifest_risk.go|internal/cli/policy_switch_test.go internal/cli/risk*_test.go internal/cli/cluster_manifest_risk_test.go|./internal/cli
+sshgate|internal/cli/sshgate*.go|internal/cli/sshgate*_test.go|./internal/cli
+policy|internal/policy/*.go|internal/policy/*_test.go|./internal/policy
