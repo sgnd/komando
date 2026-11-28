@@ -248,8 +248,35 @@ func notWeaker(b snippet.Builtin) string {
 	} else if today := riskOfLine(line); int(b.Tier) < int(today.tier) {
 		return fmt.Sprintf("is %v, weaker than %q at %v", b.Tier, b.Replaces, today.tier)
 	}
+	if b.Tier == capability.Read {
+		for _, text := range b.Text {
+			if why := listsWithoutTheCache(text); why != "" {
+				return "is Read, but its text " + why
+			}
+		}
+	}
 	if len(b.Checks) == 0 {
 		return "carries no checks"
+	}
+	return ""
+}
+
+// indexCall is a package manager call that lists updates, and so refreshes
+// an expired index as root unless it is told not to; cacheOnly marks the
+// forms that do not ($CC and $ZN are -C and --no-refresh, or empty for a
+// refresh: TestReadPackageSnippetsNeverRefreshTheIndex runs them).
+var (
+	indexCall = regexp.MustCompile(`\b(check-update|list-updates|list-patches|updateinfo)\b`)
+	cacheOnly = regexp.MustCompile(`(^|\s)(-C|--no-refresh)(\s|$)|\$CC\b|\$ZN\b`)
+)
+
+// listsWithoutTheCache says which line of a Read text lists updates in a
+// form that can refresh the package index, or "".
+func listsWithoutTheCache(text string) string {
+	for _, line := range strings.Split(text, "\n") {
+		if indexCall.MatchString(line) && !cacheOnly.MatchString(line) {
+			return "can refresh the package index (rule 3.1): " + strings.TrimSpace(line)
+		}
 	}
 	return ""
 }
