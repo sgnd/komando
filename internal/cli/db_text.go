@@ -71,55 +71,6 @@ func writeDelimited(w io.Writer, res *dbx.Result, tsv bool) error {
 	return nil
 }
 
-// dataNum reads an integer the database returned (int64, float, or text).
-func dataNum(v any) (int64, bool) {
-	switch x := v.(type) {
-	case int64:
-		return x, true
-	case int32:
-		return int64(x), true
-	case int:
-		return int64(x), true
-	case uint64:
-		return int64(x), true
-	case float64:
-		return int64(x), true
-	case string:
-		n, err := strconv.ParseInt(x, 10, 64)
-		return n, err == nil
-	case []byte:
-		n, err := strconv.ParseInt(string(x), 10, 64)
-		return n, err == nil
-	}
-	return 0, false
-}
-
-func cellStr(v any) string {
-	if v == nil {
-		return ""
-	}
-	return fmt.Sprint(v)
-}
-
-func sizeText(v any) string {
-	if n, ok := dataNum(v); ok {
-		return term.HumanBytes(n)
-	}
-	return cellStr(v)
-}
-
-func secsText(v any) string {
-	if n, ok := dataNum(v); ok {
-		return humanAge(time.Duration(n) * time.Second)
-	}
-	return cellStr(v)
-}
-
-// oneLine shows a query on one table line.
-func oneLine(v any, w int) string {
-	return term.TruncateWidth(strings.Join(strings.Fields(cellStr(v)), " "), w)
-}
-
 // schemaData is what the shell's \d prints: tables, or the columns,
 // indexes and constraints of the named ones.
 type schemaData struct {

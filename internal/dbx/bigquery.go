@@ -453,3 +453,105 @@ func bqGoogleHost(endpoint string) bool {
 	u, err := url.Parse(endpoint)
 	return err == nil && u.Scheme == "https" && (u.Hostname() == "googleapis.com" || strings.HasSuffix(u.Hostname(), ".googleapis.com"))
 }
+
+// bqWith runs fn with the driver connection behind db.
+func bqWith(ctx context.Context, db *sql.DB, fn func(*bqConn) error) error {
+	conn, err := db.Conn(ctx)
+	if err != nil {
+		return err
+	}
+	defer conn.Close()
+	return bqRaw(conn, fn)
+}
+
+func bqRaw(conn *sql.Conn, fn func(*bqConn) error) error {
+	return conn.Raw(func(dc any) error {
+		cn, ok := dc.(*bqConn)
+		if !ok {
+			return errors.New("not a bigquery connection")
+		}
+		return fn(cn)
+	})
+}
+
+// bqLimit is Options.MaxBilled as a cap: 0 for none.
+func bqLimit(maxBilled int64) int64 {
+	switch {
+	case maxBilled == 0:
+		return BQDefaultMaxBytes
+	case maxBilled < 0:
+		return 0
+	}
+	return maxBilled
+}
+
+func bqArgs(args []any) []driver.NamedValue {
+	vals := make([]driver.Value, len(args))
+	for i, a := range args {
+		vals[i] = a
+	}
+	return named(vals)
+}
+
+// bqDryRunOnly is --dry-run on BigQuery: BigQuery checks the statement
+// and says how much it would read, and nothing runs (nor is billed).
+func bqDryRunOnly(ctx context.Context, conn *sql.Conn, st kdriver.Statement, o Options, r *StatementResult) error {
+	return bqRaw(conn, func(cn *bqConn) error {
+		dry, err := cn.c.dryRun(ctx, st.SQL, bqArgs(o.Args))
+		if err != nil {
+			return err
+		}
+		if err := cn.c.checkDry(st.SQL, dry, false, bqLimit(o.MaxBilled)); err != nil {
+			return err
+		}
+		n := dry.bytes()
+		r.BytesProcessed = &n
+		r.Skipped = fmt.Sprintf("dry run: BigQuery checked this %s statement without running it (it would read %s)",
+			strings.ReplaceAll(dry.Statistics.Query.StatementType, "_", " "), humanBytes(n))
+		return nil
+	})
+}
+
+// runBQPlan is Options.Showplan on BigQuery: the dry run's answer, as rows
+// (what it would read is one of them).
+func runBQPlan(ctx context.Context, conn *sql.Conn, st kdriver.Statement, o Options, r *StatementResult) error {
+	return bqRaw(conn, func(cn *bqConn) error {
+		dry, err := cn.c.dryRun(ctx, st.SQL, bqArgs(o.Args))
+		if err != nil {
+			return err
+		}
+		q := dry.Statistics.Query
+		n := dry.bytes()
+		r.Columns = []Column{{Name: "property"}, {Name: "value"}}
+		add := func(k, v string) { r.Rows = append(r.Rows, []any{k, v}) }
+		add("statement type", q.StatementType)
+		read := fmt.Sprintf("%s (%d bytes)", humanBytes(n), n)
+		if q.TotalBytesProcessedAccuracy != "" && q.TotalBytesProcessedAccuracy != "PRECISE" {
+			read += ", " + strings.ToLower(strings.ReplaceAll(q.TotalBytesProcessedAccuracy, "_", " "))
+		}
+		add("would read", read)
+		if limit := bqLimit(o.MaxBilled); limit > 0 {
+			verdict := "within --max-bytes " + humanBytes(limit)
+			if n > limit {
+				verdict = "more than --max-bytes " + humanBytes(limit) + ": it would not run"
+			}
+			add("cost cap", verdict)
+		}
+		var tables []string
+		for _, t := range q.ReferencedTables {
+			tables = append(tables, t.ProjectID+"."+t.DatasetID+"."+t.TableID)
+		}
+		if len(tables) > 0 {
+			add("tables read", strings.Join(tables, ", "))
+		}
+		if q.Schema != nil {
+			var cols []string
+			for _, f := range q.Schema.Fields {
+				cols = append(cols, f.Name+" "+bqTypeName(f))
+			}
+			add("result columns", strings.Join(cols, ", "))
+		}
+		r.RowCount = len(r.Rows)
+		return nil
+	})
+}

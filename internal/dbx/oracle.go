@@ -276,3 +276,10 @@ func oracleValue(v any, dbType string) any {
 	}
 	return kdriver.JSONValue(v)
 }
+
+func firstLine(s string) string {
+	if i := strings.IndexByte(s, '\n'); i >= 0 {
+		return s[:i]
+	}
+	return s
+}
