@@ -563,19 +563,33 @@ func TestStopCommandWithoutSetsidEndsTheTree(t *testing.T) {
 	for _, sig := range Signals {
 		t.Run(sig, func(t *testing.T) {
 			home := t.TempDir()
-			rec, run, kid := startNoSetsid(t, home, Start{Run: startRun(treeRun)})
+			run := treeRun
+			if sig == "KILL" {
+				// C686 W2: a child that ignores TERM dies only of the KILL itself
+				run = treeRunIgnoringTERM
+			}
+			rec, root, kid := startNoSetsid(t, home, Start{Run: startRun(run)})
 			if out, code := runStopIn(t, home, rec, sig); code != 0 || !strings.Contains(out, "signalled tree") {
 				t.Fatalf("stop exit %d, %q", code, out)
 			}
-			if !gone(run) || !gone(kid) {
-				t.Errorf("run gone %v, its child gone %v; want both", gone(run), gone(kid))
+			if !gone(root) || !gone(kid) {
+				t.Errorf("run gone %v, its child gone %v; want both", gone(root), gone(kid))
 			}
-			if st, _ := readSession(t, home); st.Killed != sig+" stop" {
+			st, data := readSession(t, home)
+			if st.Killed != sig+" stop" {
 				t.Errorf("status %+v, want killed %s stop", st, sig)
+			}
+			// C686 W2: TERM, not KILL, reached the run and the capper: the run's
+			// code and the output up to the stop stay
+			if sig == "TERM" && (st.Exit != 143 || data != "a\n") {
+				t.Errorf("status %+v, log %q; want exit 143 and the output up to the stop", st, data)
 			}
 		})
 	}
 }
+
+// treeRunIgnoringTERM is treeRun whose child ignores TERM.
+const treeRunIgnoringTERM = `echo $$ > "$HOME/run.pid"; (trap '' TERM; exec sleep 30) & echo $! > "$HOME/kid.pid"; echo a; wait`
 
 // exitOf is the exit code of a command's error: 0 for none.
 func exitOf(err error) int {
