@@ -123,6 +123,9 @@ func runMongoQuery(cl *call, ctx context.Context, name string, st *store.State, 
 	data := mongoQueryData{Conn: c.Name, Database: cmp.Or(db, mongoDB(c)), Command: cmd[0].Key, Risk: v.Risk.String(), Write: f.write, DryRun: cl.dryRun()}
 	if f.write {
 		v.Risk = max(v.Risk, driver.RiskWrite)
+		if user, ok := cmd[0].Value.(string); ok && cmd[0].Key == "dropUser" {
+			askTypes(cl, []string{user}, "database users")
+		}
 		if err := GuardConns(cl, st, []*store.Conn{c}, v); err != nil {
 			return fail(err)
 		}

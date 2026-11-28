@@ -27,6 +27,10 @@ var t3Cases = []struct {
 	{"database.postgres.restore", "the name db1", []string{"database", "postgres", "restore", "db1", "--from", "testdata/golden_restore.sql"}},
 	{"database.postgres.user.add", "the name app_ro", []string{"database", "postgres", "user", "add", "db1", "app_ro", "--credential", "gsec"}},
 	{"database.postgres.user.edit", "the name app_ro", []string{"database", "postgres", "user", "edit", "db1", "app_ro", "--credential", "gsec"}},
+	// what db user rm and db kill asked before D3: query names the dropped
+	// user, and a session's end the conn
+	{"database.postgres.query", "the name bob", []string{"database", "postgres", "query", "db1", "--write", "DROP USER bob"}},
+	{"database.postgres.query", "the name db1", []string{"database", "postgres", "query", "db1", "--write", "select pg_terminate_backend(42)"}},
 	{"fs.rm", "the name /tmp/x", []string{"fs", "rm", "web1", "/tmp/x"}},
 	{"fs.rm", "the name /tmp/x", []string{"fs", "rm", "web1", "/tmp/x", "--recursive"}},
 	{"docker.rm", "the name c1", []string{"docker", "rm", "web1", "c1"}},

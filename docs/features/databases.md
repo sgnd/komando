@@ -600,7 +600,8 @@ To change the password of the conn's own user, see [Rotate passwords](rotate.md)
   rights, and dropping a user are stopped for an AI agent or a script until
   a person agrees and it adds `--allow-dangerous` (`POLICY_BLOCKED` without
   it). On a protected conn it also needs `--yes`. At your terminal komando
-  asks you instead.
+  asks you instead: you type the user's name for `user add`, `user edit`
+  and a statement that drops users, and the conn's name for the others.
 - A password typed in a `query` statement (`create role ... password '...'`)
   is on the command line, and the server receives it in clear, where its
   statement log can keep it. komando hides it in the answer and in the audit

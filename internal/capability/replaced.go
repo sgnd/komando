@@ -44,6 +44,7 @@ const (
 	swarmStackLost   = "Swarm: the stack file went over standard input; raw cannot, so the file must be on the manager and `stack deploy -c FILE` reads it there (found when D4 removed it, row C496)"
 	helmLost         = "a Secret read through raw is masked, so the Helm releases are read by the built-in snippets helm-list and helm-release, which decode them (row C631)"
 	typedLost        = "the typed-name confirm of a person (the raw path asks only for --allow-dangerous); pin: protected --yes through guardConns, a test per type (row C363) (Audit K4)"
+	grantTypedLost   = "the typed name of the user: a person at the terminal now types the conn's name; the dangerous tier and protected --yes stay (guardConns)"
 )
 
 // execPlain is an exec ID with no rule; lost is "" or the plan's words.
@@ -153,15 +154,15 @@ var queryReplaced = []Replaced{
 	byValue("db.activity", dbQuery, nil, ""),
 	{Today: "db.explain", Rows: []Key{dbQuery}, Tests: names("TestClassifySQL"),
 		NoRule: valueNoRule + "; EXPLAIN ANALYZE is rated by the statement it runs"},
-	byValue("db.grant", dbQuery, nil, ""),
+	byValue("db.grant", dbQuery, nil, grantTypedLost),
 	byValue("db.info", dbQuery, nil, ""),
 	{Today: "db.kill", Rows: []Key{dbQuery}, SQLRules: names("sql-kill"), Tests: names("TestClassifySQL", "TestSessionControlSQL")},
 	byValue("db.locks", dbQuery, nil, ""),
-	byValue("db.revoke", dbQuery, nil, ""),
+	byValue("db.revoke", dbQuery, nil, grantTypedLost),
 	byValue("db.schema", dbQuery, nil, ""),
 	byValue("db.sizes", dbQuery, nil, ""),
 	byValue("db.user.list", dbQuery, nil, ""),
-	{Today: "db.user.rm", Rows: []Key{dbQuery}, Rules: names("db-drop-user"), Tests: names("TestRuleDBDropUser")},
+	{Today: "db.user.rm", Rows: []Key{dbQuery}, Rules: names("db-drop-user"), Tests: names("TestRuleDBDropUser", "TestDroppedUsers")},
 	byValue("db.user.show", dbQuery, nil, ""),
 }
 

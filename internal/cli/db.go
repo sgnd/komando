@@ -311,6 +311,9 @@ func runSQL(cl *call, ctx context.Context, name, connExpr, query string, f dbFla
 		// so a protected conn asks even for SQL rated read (as shell does)
 		v := plan.Verdict
 		v.Risk = max(v.Risk, driver.RiskWrite)
+		if users := droppedUsers(plan.Statements); len(users) > 0 {
+			askTypes(cl, users, "database users")
+		}
 		if err := GuardConns(cl, st, []*store.Conn{c}, v); err != nil {
 			return fail(err)
 		}
@@ -399,6 +402,36 @@ func printQuery(cl *call, name string, c *store.Conn, plan driver.SQLPlan, f dbF
 	}
 	cl.out.Print(name, queryData{Conn: c.Name, Risk: plan.Risk.String(), Write: f.write, DryRun: cl.dryRun(), Result: res}, nil)
 	return nil
+}
+
+// dropUser is a statement that removes database users: DROP USER, ROLE or
+// LOGIN, with the names; what follows them (ON CLUSTER, CASCADE) is cut.
+var (
+	dropUser     = regexp.MustCompile(`(?is)^\s*drop\s+(?:user|role|login)\s+(?:if\s+exists\s+)?(.+?)\s*;?\s*$`)
+	dropUserTail = regexp.MustCompile(`(?is)\s+(?:on\s+cluster|cascade|restrict)\b.*$`)
+)
+
+// droppedUsers are the users the statements remove: a person at the
+// terminal types their names to confirm (S-7.3). DROP USER MAPPING drops
+// no user.
+func droppedUsers(stmts []driver.Statement) []string {
+	var names []string
+	for _, s := range stmts {
+		m := dropUser.FindStringSubmatch(s.SQL)
+		if m == nil || strings.HasPrefix(strings.ToUpper(m[1]), "MAPPING ") {
+			continue
+		}
+		for _, n := range strings.Split(dropUserTail.ReplaceAllString(m[1], ""), ",") {
+			n = strings.TrimSpace(n)
+			if user, _, ok := strings.Cut(n, "@"); ok && strings.HasPrefix(n, "'") {
+				n = user // a MySQL account: 'app'@'host'
+			}
+			if n = strings.Trim(n, "\"'`[]"); n != "" {
+				names = append(names, n)
+			}
+		}
+	}
+	return names
 }
 
 // connPassword is password=VALUE inside a connection string the SQL

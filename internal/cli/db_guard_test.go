@@ -5,6 +5,8 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/sgnd/komando/internal/driver"
 )
 
 // --write opens a read-write transaction, so on a protected conn it asks
@@ -112,5 +114,32 @@ func TestQuerySessionControlDryRunWouldBeBlocked(t *testing.T) {
 	_, _ = invRun(t, "database", "postgres", "query", "pg", "--write", "--dry-run", "select pg_terminate_backend(42)")
 	if b := tcl.out.Blocked(); b == nil || b.Code != "POLICY_BLOCKED" || !strings.Contains(b.Message, "sql-kill") {
 		t.Fatalf("would_be_blocked = %+v, want POLICY_BLOCKED by sql-kill", b)
+	}
+}
+
+// A person who drops a user through query types the user's name, as `db
+// user rm` asked before; a statement that drops no user asks for the conn.
+func TestDroppedUsers(t *testing.T) {
+	for _, c := range []struct {
+		kind, sql string
+		want      []string
+	}{
+		{"postgres", "DROP USER bob", []string{"bob"}},
+		{"postgres", `drop role if exists app_ro, "Report" cascade`, []string{"app_ro", "Report"}},
+		{"mysql", "DROP USER 'app'@'10.0.%'", []string{"app"}},
+		{"clickhouse", "DROP USER IF EXISTS bob ON CLUSTER main", []string{"bob"}},
+		{"sqlserver", "DROP LOGIN [sales_ro]", []string{"sales_ro"}},
+		{"oracle", "drop user app_ro", []string{"app_ro"}},
+		{"postgres", "DROP USER MAPPING FOR bob SERVER s", nil},
+		{"postgres", "DROP TABLE users", nil},
+		{"postgres", "select pg_terminate_backend(42)", nil},
+	} {
+		plan, err := driver.ClassifySQL(c.kind, c.sql)
+		if err != nil {
+			t.Fatalf("%s: %v", c.sql, err)
+		}
+		if got := droppedUsers(plan.Statements); !slices.Equal(got, c.want) {
+			t.Errorf("%s: %q, want %q", c.sql, got, c.want)
+		}
 	}
 }
