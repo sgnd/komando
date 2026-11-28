@@ -42,8 +42,8 @@ not know? Set `KOMANDO_AGENT=1`.
 ## Rules
 
 1. **Look before you change.** Run `komando test TARGET` and
-   `komando facts TARGET`, then read logs, config and status. Read the
-   `facts` warnings first. `null` means unknown, never 0 or false (an
+   `komando snippet exec facts TARGET`, then read logs, config and status.
+   Read the `facts` warnings first. `null` means unknown, never 0 or false (an
    unsupported OS shows security updates as `null`). Each multi-target
    result names its server in `host`.
    To read a command's output, add `-o text` (`komando host ssh exec web1 --read-only
@@ -75,8 +75,11 @@ not know? Set `KOMANDO_AGENT=1`.
      included); never `pg_dump` through `host ssh exec` and base64. Manage users with `komando db user` and
      `komando db grant` (passwords as `--password-ref credential:NAME`, never
      `CREATE USER ... PASSWORD` in a query).
-   - Services: after writing a systemd unit, run `komando svc daemon-reload`.
-     Restart servers only with `komando reboot` (it needs the human).
+   - Services: after writing a systemd unit, run
+     `komando host ssh exec TARGET --sudo -- systemctl daemon-reload`. Check a
+     service with `komando snippet exec svc-status TARGET --var unit=NAME`.
+     Restart a server only through `host ssh exec` (`-- systemctl reboot`): the
+     power rule stops it with `POLICY_BLOCKED`, so it needs the human.
    - Patches: `komando pkg upgrade TARGET --security` installs security
      updates only, one server at a time, checked before and after. It never
      reboots.
@@ -94,9 +97,9 @@ not know? Set `KOMANDO_AGENT=1`.
    session ID first; read the rest with `komando host ssh exec TARGET --attach ID`,
    stop it with `--attach ID --stop`, delete it when it ended with
    `--attach ID --remove`.
+   `CONNECTION_LOST` (exit 4) from `host ssh exec` means the link broke while the
    command ran: in a session it goes on, so read it with `--attach ID`; without
    one it may still be running, or may have finished: check with a
-   `CONNECTION_LOST` (exit 4) from `host ssh exec` means the link broke while the
    read-only command before you run it again.
 5. **Never add `--allow-dangerous`, `--yes` or `--reveal` on your own.**
    When a command is blocked (exit 6: `CONFIRM_REQUIRED`, `DB_BYTES_LIMIT`,

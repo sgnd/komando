@@ -36,7 +36,7 @@ komando list                          # servers, conns and VPNs: name, kind, add
 komando group list                    # groups and tags, with their members
 komando test all                      # what is reachable; which user; passwordless sudo?
 komando status                        # what komando left running: VPN sessions, tunnels, exec sessions, logins
-komando facts TARGET                  # OS and support status, updates, sudo, Docker/Swarm, PM2, ports, custom units
+komando snippet exec facts TARGET     # OS and support status, updates, sudo, Docker/Swarm, PM2, ports, custom units
 komando schema --compact              # every command (`komando schema COMMAND`: its flags, and kind: read, change or depends)
 komando import ssh-config --dry-run   # (with the human) bring in servers they already have
 ```
@@ -55,7 +55,7 @@ Just created or rebuilt a server? Do not sleep and retry in a loop: run
 `komando test TARGET --wait 5m` (it waits until SSH answers and the login
 works), then `komando host ssh exec TARGET --read-only -- cloud-init status --wait`.
 
-Run `facts` before your first change on an unfamiliar server: it tells you
+Run the `facts` snippet before your first change on an unfamiliar server: it tells you
 whether to use apt or dnf, whether systemd and Docker exist, and how full the
 disk is. Read its `warnings` first. `null` means komando could not find out,
 never "none": an OS past its support shows `updates.security: null` (it gets
@@ -96,10 +96,11 @@ runs itself is not connected): ask the human to run `komando vpn KIND start NAME
 
 Windows servers (`"os": "windows"` in `komando host ssh show`, pick them with
 `os:windows`): commands run in PowerShell, not sh. `exec` (also
-`--script`), `facts`, `fs list/stat/cat/write`, `copy` and
-`svc` (not `reload`, `daemon-reload` or `logs`) work; there
+`--script`), the snippets `facts`, `svc-list` and `svc-status`,
+`fs list/stat/cat/write` and `copy` work; there
 is no `--sudo` (the login's own rights apply). Other commands stop with
-`NOT_SUPPORTED`: use PowerShell through `exec` instead. A server added
+`NOT_SUPPORTED`: use PowerShell through `exec` instead (`Restart-Service NAME`
+starts or stops a service). A server added
 as `winrm://USER@HOST` is reached over WinRM: the same commands, but no
 `shell`, tunnels or `host trust`. A target that
 mixes Windows and Linux servers is refused for `exec` (`MIXED_OS`): run
@@ -117,9 +118,9 @@ stops with USAGE and runs nothing (komando would read `-y` as `--yes`).
 | Quick health                 | `komando snippet exec health TARGET` |
 | Any read-only shell command  | `komando host ssh exec TARGET --read-only -- 'COMMAND'` |
 | Logs                         | `komando logs TARGET --unit nginx --since 30m --grep 'error'` |
-| Service state (structured)   | `komando svc status TARGET nginx` |
+| Service state (structured)   | `komando snippet exec svc-status TARGET --var unit=nginx` · all services: `komando snippet exec svc-list TARGET` |
 | File content                 | `komando fs cat TARGET /etc/nginx/nginx.conf --line-numbers` |
-| Ports / connectivity         | `komando net ports TARGET` · `komando net check TARGET db:5432` |
+| Ports / connectivity         | `komando host ssh exec TARGET --read-only -- ss -tln` · `komando host ssh exec TARGET --read-only -- nc -z -w 3 db 5432` |
 | Containers                   | `komando docker ps TARGET` · `komando logs TARGET --container api --since 10m` |
 | Docker disk space            | `komando docker prune TARGET --older-than 30d --dry-run` (lists what goes, with sizes) |
 | Clusters                     | `komando cluster kubernetes raw CONN -- get pods -A` · `komando cluster kubernetes raw CONN -- logs deploy/api` |
@@ -138,15 +139,16 @@ stops with USAGE and runs nothing (komando would read `-y` as `--yes`).
    `komando fs replace web1 /etc/nginx/nginx.conf --old '...' --new '...' --sudo --backup`
 3. **Validate** before reloading: `komando snippet exec nginx-test web1` (or
    `sshd -t`, `apachectl configtest`).
-4. **Apply:** `komando svc reload web1 nginx`, then check `svc status` again.
+4. **Apply:** `komando host ssh exec web1 --sudo -- systemctl reload nginx`, then run
+   `komando snippet exec svc-status web1 --var unit=nginx` again.
 5. **Roll back** from the backup the edit reported (`backup` in its result:
    `PATH.bak`, or `PATH.bak.<UTC time>` when an older one exists) if
    validation fails.
 6. **Roll out** to many servers gradually: one host first, then small batches
    with `--parallel` and `--fail-fast`.
 
-Writes are atomic (temporary file, then rename). `fs write --if-changed` and
-`cron set` are idempotent, so retries are safe. To copy a whole folder, use
+Writes are atomic (temporary file, then rename). `fs write --if-changed` is
+idempotent, so retries are safe. To copy a whole folder, use
 `komando copy SOURCE DESTINATION --sync --dry-run` first: it sends only new and changed files.
 
 Your list itself changes in bulk too, each with `--dry-run` first:
