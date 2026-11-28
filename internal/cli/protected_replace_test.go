@@ -108,24 +108,80 @@ func TestAddOverwriteKeepsProtected(t *testing.T) {
 }
 
 // An AI agent's import that replaces a protected VPN asks about changing a
-// protected VPN, not about turning its protection off: the mark stays.
+// protected VPN, not about turning its protection off: the mark stays. A
+// person's no in the window leaves the VPN as it was.
 func TestImportReplaceOfAProtectedVpnKeepsTheMarkForAnAgent(t *testing.T) {
+	file := `{"format":"komando-export/1","vpns":[{"name":"cloud","kind":"ikev2","server":"vpn.example.com","user":"bob"}]}`
+	setup := func(t *testing.T, allow bool) *[]string {
+		t.Helper()
+		invHome(t)
+		noAgent(t)
+		mustRun(t, "vpn", "ikev2", "add", "cloud", "--server", "vpn.example.com", "--user", "alice")
+		protectAll(t, "", "", "cloud")
+		asAgent(t, allow, true)
+		asked := new([]string)
+		saved := askOnScreen
+		askOnScreen = func(cl *call, text string) (bool, bool) {
+			*asked = append(*asked, text)
+			return saved(cl, text)
+		}
+		t.Cleanup(func() { askOnScreen = saved })
+		return asked
+	}
+	t.Run("allowed", func(t *testing.T) {
+		asked := setup(t, true)
+		mustRun(t, "import", "komando", writeTemp(t, "exp.json", file), "--overwrite", "--yes")
+		all := strings.Join(*asked, "\n")
+		if strings.Contains(all, "turning off the protection") {
+			t.Errorf("the window asks to turn protection off, which the replace no longer does:\n%s", all)
+		}
+		if !strings.Contains(all, "changing protected VPN: cloud") {
+			t.Errorf("no window asks about changing protected VPN cloud:\n%s", all)
+		}
+		wantProtectedAfterReplace(t, "", "", "cloud")
+	})
+	t.Run("denied", func(t *testing.T) {
+		setup(t, false)
+		d, e := invRun(t, "import", "komando", writeTemp(t, "exp.json", file), "--overwrite", "--yes")
+		st, err := loadState()
+		if err != nil {
+			t.Fatal(err)
+		}
+		closeStoreAtEnd(t)
+		if v := st.Vpns["cloud"]; v.User != "alice" || !v.Protected {
+			t.Errorf("a person's no still changed cloud: %+v (import %v %+v)", v, d, e)
+		}
+	})
+}
+
+// The keeps inside the store lock see a mark set after the import read the
+// store (another komando process): here a person protects w1 and office while
+// the import waits on the window that cloud needs.
+func TestImportKeepsAMarkSetWhileItAsks(t *testing.T) {
 	invHome(t)
 	noAgent(t)
+	mustRun(t, "host", "ssh", "add", "w1", "u@10.0.0.1")
+	mustRun(t, "vpn", "ikev2", "add", "office", "--server", "office.example.com", "--user", "alice")
 	mustRun(t, "vpn", "ikev2", "add", "cloud", "--server", "vpn.example.com", "--user", "alice")
 	protectAll(t, "", "", "cloud")
 	asAgent(t, true, true)
-	var asked []string
 	saved := askOnScreen
+	once := false
 	askOnScreen = func(cl *call, text string) (bool, bool) {
-		asked = append(asked, text)
+		if !once {
+			once = true
+			protectAll(t, "w1", "", "office")
+		}
 		return saved(cl, text)
 	}
 	t.Cleanup(func() { askOnScreen = saved })
-	file := writeTemp(t, "exp.json", `{"format":"komando-export/1","vpns":[{"name":"cloud","kind":"ikev2","server":"vpn.example.com","user":"bob"}]}`)
+	file := writeTemp(t, "exp.json", `{"format":"komando-export/1",
+		"hosts":[{"name":"w1","address":"10.0.0.9","user":"u"}],
+		"vpns":[{"name":"office","kind":"ikev2","server":"office.example.com","user":"bob"},
+		        {"name":"cloud","kind":"ikev2","server":"vpn.example.com","user":"bob"}]}`)
 	mustRun(t, "import", "komando", file, "--overwrite", "--yes")
-	if all := strings.Join(asked, "\n"); strings.Contains(all, "turning off the protection") {
-		t.Errorf("the window asks to turn protection off, which the replace no longer does:\n%s", all)
+	if !once {
+		t.Fatal("no window was asked, so nothing was protected meanwhile")
 	}
-	wantProtectedAfterReplace(t, "", "", "cloud")
+	wantProtectedAfterReplace(t, "w1", "", "office")
 }

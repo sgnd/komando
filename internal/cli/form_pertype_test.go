@@ -433,7 +433,8 @@ func fakeImportOut(action string) string {
 }
 
 // The form fails closed when it cannot read what the import added: a last
-// line that is not the result, or a result that did not add (row C729 P1).
+// line that is not the result, a result that did not add, or an error that
+// still exited 0 (row C729 P1).
 // It says so, stops before the protect step and the test, and exits non-zero.
 func TestFormRunAllStopsWhenTheImportResultIsUnread(t *testing.T) {
 	self, err := os.Executable()
@@ -443,6 +444,7 @@ func TestFormRunAllStopsWhenTheImportResultIsUnread(t *testing.T) {
 	for name, printed := range map[string]string{
 		"text after the result": fakeImportOut("added") + "\nsomething else",
 		"not added":             fakeImportOut("would_add"),
+		"an error with exit 0":  `{"ok":false,"command":"import","error":{"code":"IMPORT_INCOMPLETE","message":"one cluster was refused"},"meta":{}}`,
 	} {
 		t.Run(name, func(t *testing.T) {
 			log := filepath.Join(t.TempDir(), "log")
@@ -462,7 +464,7 @@ func TestFormRunAllStopsWhenTheImportResultIsUnread(t *testing.T) {
 			if got := strings.ReplaceAll(string(b), "\r\n", "\n"); got != "import kubeconfig /f -o json\n" {
 				t.Errorf("ran:\n%swant only the import", got)
 			}
-			if !strings.Contains(stderr.String(), "could not read what the import added") || !strings.Contains(stderr.String(), "protected") {
+			if !strings.Contains(stderr.String(), "could not read what the import added") || !strings.Contains(stderr.String(), "did not protect or test what came in") {
 				t.Errorf("stderr does not say it: %q", stderr.String())
 			}
 		})
