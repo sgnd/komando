@@ -16,19 +16,6 @@ var removedTyped = map[string]string{
 	"output": "help output", "safety": "help safety",
 }
 
-// removedTextOpen are IDs of earlier steps (D1) that the text still names:
-// guide.md and skill.md tell agents to run `komando facts`, `svc`, `net` and
-// `reboot`, and tests and goldens still run `db user ...`. They are in the
-// tree check below but not in the text check, until the coordinator's row
-// for that text is done; every ID a later step adds is checked in full.
-var removedTextOpen = map[string]bool{
-	"cron": true, "cron.list": true, "cron.rm": true, "cron.set": true, "facts": true,
-	"net": true, "net.check": true, "net.dns": true, "net.http": true, "net.ports": true, "reboot": true,
-	"svc": true, "svc.daemon-reload": true, "svc.disable": true, "svc.enable": true, "svc.list": true, "svc.logs": true,
-	"svc.reload": true, "svc.restart": true, "svc.start": true, "svc.status": true, "svc.stop": true,
-	"user": true, "user.add": true, "user.list": true, "user.lock": true, "user.rm": true, "user.unlock": true,
-}
-
 // removedCodes are the error codes only a removed command gave: no doc,
 // test or program text keeps one.
 var removedCodes = []string{"CERT_PROBLEMS", "NO_CERTIFICATE", "TLS_HANDSHAKE_FAILED"}
@@ -85,9 +72,7 @@ func TestRemovedGone(t *testing.T) {
 	}
 	forms := map[string][]*regexp.Regexp{}
 	for _, id := range removedIDs {
-		if !removedTextOpen[id] {
-			forms[id] = removedForms(id)
-		}
+		forms[id] = removedForms(id)
 	}
 	for _, code := range removedCodes {
 		forms[code] = []*regexp.Regexp{regexp.MustCompile(`\b` + code + `\b`)}

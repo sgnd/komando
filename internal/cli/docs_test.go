@@ -2,11 +2,13 @@ package cli
 
 import (
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"regexp"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/spf13/cobra"
@@ -32,6 +34,61 @@ func TestDocExamplesExist(t *testing.T) {
 	}
 }
 
+// removedTypedForms is the regexp per removed command (removedIDs) that finds
+// it typed after `komando` or `$K` (root_removed_test.go builds it).
+var removedTypedForms = sync.OnceValue(func() map[string]*regexp.Regexp {
+	m := make(map[string]*regexp.Regexp, len(removedIDs))
+	for _, id := range removedIDs {
+		m[id] = removedForms(id)[0]
+	}
+	return m
+})
+
+// checkRemovedCommands fails on every line of text that tells a reader to run
+// a command that is out of the tree: in a code span, an example, a fenced
+// block, a table cell or a plain sentence. checkExampleLines cannot see
+// these: a removed name is no top-level command, so it reads the line as
+// prose. An agent that follows the guide runs what the guide says.
+func checkRemovedCommands(t *testing.T, source, text string) {
+	t.Helper()
+	forms := removedTypedForms()
+	for n, line := range strings.Split(text, "\n") {
+		for _, id := range removedIDs {
+			if forms[id].MatchString(line) {
+				t.Errorf("%s:%d names the removed command %q: %s", source, n+1, id, strings.TrimSpace(line))
+				break
+			}
+		}
+	}
+}
+
+// TestDocsNameNoRemovedCommand: no text an agent or a reader follows names a
+// removed command: the embedded guide and skill (and the skill in the
+// repository), AGENTS.md, README.md, CONTRIBUTING.md, SECURITY.md and every
+// page under docs/.
+func TestDocsNameNoRemovedCommand(t *testing.T) {
+	files := []string{"../../README.md", "../../AGENTS.md", "../../CONTRIBUTING.md", "../../SECURITY.md", "../../skills/komando/SKILL.md", "guide.md", "skill.md"}
+	err := filepath.WalkDir("../../docs", func(p string, d fs.DirEntry, err error) error {
+		if err == nil && !d.IsDir() && strings.HasSuffix(p, ".md") {
+			files = append(files, p)
+		}
+		return err
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(files) < 30 {
+		t.Errorf("only %d files found; the scan is broken", len(files))
+	}
+	for _, f := range files {
+		b, err := os.ReadFile(f)
+		if err != nil {
+			t.Fatal(err)
+		}
+		checkRemovedCommands(t, strings.TrimPrefix(filepath.ToSlash(f), "../../"), string(b))
+	}
+}
+
 // TestHelpExamplesExist does the same for the Example text of every command,
 // which `komando CMD --help` shows. A wrong flag there misleads people and
 // agents just as much as one in the docs.
@@ -41,6 +98,7 @@ func TestHelpExamplesExist(t *testing.T) {
 	var walk func(c *cobra.Command)
 	walk = func(c *cobra.Command) {
 		if c.Example != "" {
+			checkRemovedCommands(t, "`"+c.CommandPath()+"` Example", c.Example)
 			checked += checkExampleLines(t, root, "`"+c.CommandPath()+"` Example", c.Example)
 		}
 		for _, sub := range c.Commands() {
@@ -73,7 +131,8 @@ func checkExampleLines(t *testing.T, root *cobra.Command, source, text string) i
 		words := withProvider(root, strings.Fields(line))
 		cmd, rest, err := root.Find(words)
 		if err != nil || cmd == root {
-			// prose like "komando keeps ..." is not a command line
+			// prose like "komando keeps ..." is not a command line; a command
+			// that is gone is no prose (TestDocsNameNoRemovedCommand)
 			if len(words) > 0 && looksLikeCommand(root, words[0]) {
 				t.Errorf("%s: `komando %s`: no such command", source, line)
 			}
