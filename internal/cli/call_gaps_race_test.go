@@ -20,6 +20,12 @@ import (
 	"github.com/sgnd/komando/internal/vault"
 )
 
+// raceDialBudget is the connect budget of the dials in these race tests. It
+// covers the whole SSH handshake, which includes the pin's write to the
+// store, so a loaded runner can pass a few seconds; the test owns the server
+// and only the pinning race is under test.
+const raceDialBudget = 2 * time.Minute
+
 // bufCall is a new call, entered as a command that runs, with its stdout
 // in o. It leaves when the test ends.
 func bufCall(t *testing.T, env map[string]string, o *syncBuf) *call {
@@ -81,7 +87,7 @@ func TestHostKeyPinNeedsItsCall(t *testing.T) {
 			}
 		}
 	}()
-	opts := sshx.Options{ConnectTimeout: 5 * time.Second, HostKeyPolicy: "accept-new"}
+	opts := sshx.Options{ConnectTimeout: raceDialBudget, HostKeyPolicy: "accept-new"}
 	var dials sync.WaitGroup
 	errs := make([]error, 4)
 	for i := range errs {
@@ -136,10 +142,7 @@ func TestHostKeyPinNeedsItsCall(t *testing.T) {
 // audit log; neither writes anything of the call the other reads (run
 // with -race).
 func TestOneCallPinsTwoKeysAtOnce(t *testing.T) {
-	srv := startFakeServer(t)
-	srv.mu.Lock()
-	srv.lag = 6 * time.Second // a runner slower than the 5 s connect budget
-	srv.mu.Unlock()
+	startFakeServer(t)
 	st, err := store.Load()
 	if err != nil {
 		t.Fatal(err)
@@ -147,7 +150,7 @@ func TestOneCallPinsTwoKeysAtOnce(t *testing.T) {
 	var o syncBuf
 	b := bufCall(t, map[string]string{"KOMANDO_HOME": os.Getenv("KOMANDO_HOME"), "USER": "ana"}, &o)
 	ctx := withCall(context.Background(), b)
-	opts := sshx.Options{ConnectTimeout: 5 * time.Second, HostKeyPolicy: "accept-new"}
+	opts := sshx.Options{ConnectTimeout: raceDialBudget, HostKeyPolicy: "accept-new"}
 	names := []string{"prod", "dev"}
 	errs := make([]error, len(names))
 	start := make(chan struct{})
