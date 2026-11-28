@@ -30,6 +30,9 @@ var readOnlyOpt = Option{Name: "read-only", Kind: Bool, Help: "the command only 
 
 var attachOpt = Option{Name: "attach", Kind: String, Pattern: sessionID, Help: "come back to the session with this ID"}
 
+// resumeOpt is shell's way back to a shell session: one ID, where exec's --attach reads a list of them.
+var resumeOpt = Option{Name: "resume", Kind: String, Pattern: sessionID, Help: "come back to the shell session with this ID"}
+
 // sessionOpts are exec's server-side session: an agent comes back to a
 // long command with --attach ID.
 var sessionOpts = []Option{
@@ -223,7 +226,7 @@ func hostRun() []Leaf {
 			Options: execOptions(false), Output: TargetData, Short: execShort + " (PowerShell)", Example: execEx("winrm"),
 			Stops: []string{"refuseEncodedSecret"}, Today: []string{"exec"}},
 		{Key: Key{Type: "host", Provider: "ssh", Verb: "shell"}, Args: shellArgs,
-			Options: []Option{attachOpt}, Short: "Open a login shell on one server (a person at a terminal)",
+			Options: []Option{resumeOpt}, Short: "Open a login shell on one server (a person at a terminal)",
 			Example: "  komando host ssh shell web1\n  komando host ssh shell db1", Today: []string{"shell"}},
 		{Key: Key{Type: "host", Provider: "winrm", Verb: "shell"}, Args: shellArgs,
 			Short: "Say that a Windows server has no interactive shell here", Example: "  komando host winrm shell web1\n  komando host winrm shell db1", Today: []string{"shell"}},

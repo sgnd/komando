@@ -8565,9 +8565,9 @@
         "example": "  komando host ssh shell web1\n  komando host ssh shell db1",
         "flags": [
           {
-            "name": "attach",
+            "name": "resume",
             "type": "string",
-            "usage": "come back to the session with this ID"
+            "usage": "come back to the shell session with this ID"
           }
         ],
         "runnable": true,
