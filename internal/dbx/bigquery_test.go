@@ -498,18 +498,6 @@ func TestBigQueryWrite(t *testing.T) {
 	if _, err := bqRunSQL(t, rw, Options{Write: true, DryRun: true}, "insert into huge values (1)"); errCode(err) != "DB_BYTES_LIMIT" {
 		t.Errorf("dry run over the cap: %v", err)
 	}
-	// db explain: the dry run as rows, for a write too
-	plan, _ := driver.ClassifySQL("bigquery", "delete from shop.t where id = 1")
-	res, err = Run(context.Background(), rw, "bigquery", driver.PlanOnly(plan), Options{Showplan: "text", Limit: 100})
-	if err != nil || len(f.jobs) != n {
-		t.Fatalf("explain: %v", err)
-	}
-	text := fmt.Sprint(res.Results[0].Rows)
-	for _, want := range []string{"DELETE", "1.2 KiB (1234 bytes)", "within --max-bytes 10.0 GiB", "my-project.shop.orders", "n INT64"} {
-		if !strings.Contains(text, want) {
-			t.Errorf("explain lacks %q: %s", want, text)
-		}
-	}
 	// a script where komando saw one statement does not run, even with --write
 	if _, err := bqRunSQL(t, rw, Options{Write: true}, "insert into shop.t values (1) -- script"); errCode(err) != "USAGE" || len(f.jobs) != n {
 		t.Errorf("script: %v", err)

@@ -80,50 +80,6 @@ func bqDryRunOnly(ctx context.Context, conn *sql.Conn, st kdriver.Statement, o O
 	})
 }
 
-// runBQPlan is db explain on BigQuery: the dry run's answer, as rows
-// (what it would read is one of them).
-func runBQPlan(ctx context.Context, conn *sql.Conn, st kdriver.Statement, o Options, r *StatementResult) error {
-	return bqRaw(conn, func(cn *bqConn) error {
-		dry, err := cn.c.dryRun(ctx, st.SQL, bqArgs(o.Args))
-		if err != nil {
-			return err
-		}
-		q := dry.Statistics.Query
-		n := dry.bytes()
-		r.Columns = []Column{{Name: "property"}, {Name: "value"}}
-		add := func(k, v string) { r.Rows = append(r.Rows, []any{k, v}) }
-		add("statement type", q.StatementType)
-		read := fmt.Sprintf("%s (%d bytes)", humanBytes(n), n)
-		if q.TotalBytesProcessedAccuracy != "" && q.TotalBytesProcessedAccuracy != "PRECISE" {
-			read += ", " + strings.ToLower(strings.ReplaceAll(q.TotalBytesProcessedAccuracy, "_", " "))
-		}
-		add("would read", read)
-		if limit := bqLimit(o.MaxBilled); limit > 0 {
-			verdict := "within --max-bytes " + humanBytes(limit)
-			if n > limit {
-				verdict = "more than --max-bytes " + humanBytes(limit) + ": it would not run"
-			}
-			add("cost cap", verdict)
-		}
-		var tables []string
-		for _, t := range q.ReferencedTables {
-			tables = append(tables, t.ProjectID+"."+t.DatasetID+"."+t.TableID)
-		}
-		if len(tables) > 0 {
-			add("tables read", strings.Join(tables, ", "))
-		}
-		if q.Schema != nil {
-			var cols []string
-			for _, f := range q.Schema.Fields {
-				cols = append(cols, f.Name+" "+bqTypeName(f))
-			}
-			add("result columns", strings.Join(cols, ", "))
-		}
-		r.RowCount = len(r.Rows)
-		return nil
-	})
-}
-
 var bqRegionName = regexp.MustCompile(`^[a-z][a-z0-9-]{0,62}$`)
 
 // region is the INFORMATION_SCHEMA qualifier of the conn's location

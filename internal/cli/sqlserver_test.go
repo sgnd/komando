@@ -74,17 +74,7 @@ func TestSQLServerConnsCheckTLS(t *testing.T) {
 	wantCode(t, "USAGE", "database", "sqlserver", "restore", "s-local") // no restore leaf
 }
 
-func TestSQLServerExplainOnlyPlans(t *testing.T) {
-	p, err := classifyQuery("sqlserver", "delete from dbo.t", dbFlags{showplan: "text"})
-	if err != nil || p.NeedsWrite() {
-		t.Errorf("a planned delete needs --write: %+v %v", p, err)
-	}
-	if p, _ := classifyQuery("sqlserver", "delete from dbo.t", dbFlags{showplan: "profile"}); !p.NeedsWrite() {
-		t.Error("explain --analyze runs the delete, so it needs --write")
-	}
-	if p, _ := classifyQuery("sqlserver", "exec dbo.p", dbFlags{showplan: "text"}); !p.NeedsWrite() {
-		t.Error("a procedure is not only planned")
-	}
+func TestSQLServerRedact(t *testing.T) {
 	if got := redactSQL("CREATE LOGIN bob WITH PASSWORD = N'Pa''ss', CHECK_POLICY = ON"); got != "CREATE LOGIN bob WITH PASSWORD = N'***', CHECK_POLICY = ON" {
 		t.Errorf("redact: %s", got)
 	}

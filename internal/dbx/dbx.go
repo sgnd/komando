@@ -217,11 +217,6 @@ type Options struct {
 	MaxBytes int // rough cap on the JSON size of all rows
 	Timeout  time.Duration
 	Args     []any
-	// Showplan is db explain on SQL Server and Oracle: "text" plans each
-	// statement without running it (SET SHOWPLAN_TEXT, EXPLAIN PLAN);
-	// "profile" (SQL Server) runs it and returns the plan with real row
-	// counts (SET STATISTICS PROFILE). On BigQuery "text" is a dry run.
-	Showplan string
 	// MaxBilled is the most a BigQuery query may read (--max-bytes): 0 is
 	// BQDefaultMaxBytes, below 0 no cap.
 	MaxBilled int64
@@ -343,7 +338,7 @@ func runPlan(ctx context.Context, db *sql.DB, kind string, plan driver.SQLPlan, 
 	if err := setTimeout(ctx, tx, kind, o.Timeout, true); err != nil {
 		return nil, queryErr(kind, ctx, err)
 	}
-	if err := markTx(ctx, tx, kind, txWrites(o)); err != nil {
+	if err := markTx(ctx, tx, kind, o.Write); err != nil {
 		return nil, queryErr(kind, ctx, err)
 	}
 	for i, st := range plan.Statements {
@@ -359,7 +354,7 @@ func runPlan(ctx context.Context, db *sql.DB, kind string, plan driver.SQLPlan, 
 		if err := runStatement(ctx, tx, conn, kind, st, o, &budget, &r); err != nil {
 			return nil, queryErr(kind, ctx, err)
 		}
-		if err := stillInTx(ctx, tx, kind, txWrites(o)); err != nil {
+		if err := stillInTx(ctx, tx, kind, o.Write); err != nil {
 			if ctx.Err() != nil {
 				return nil, queryErr(kind, ctx, err)
 			}
@@ -482,12 +477,6 @@ func mysqlReadOnlySession(ctx context.Context, conn *sql.Conn) (restore func(), 
 // hidden from komando's splitter would end the read-only transaction.
 func runStatement(ctx context.Context, q querier, conn *sql.Conn, kind string, st driver.Statement, o Options, budget *int, r *StatementResult) error {
 	switch {
-	case o.Showplan != "" && kind == "sqlserver":
-		return runShowplan(ctx, q, st, o, r)
-	case o.Showplan != "" && kind == "oracle":
-		return runOraclePlan(ctx, q, st, r)
-	case o.Showplan != "" && kind == "bigquery":
-		return runBQPlan(ctx, conn, st, o, r)
 	case o.DryRun && kind == "bigquery": // BigQuery's own dry run, for reads too: it costs nothing
 		return bqDryRunOnly(ctx, conn, st, o, r)
 	case kind == "bigquery": // the driver checks the --max-bytes cap and records the bytes read in r

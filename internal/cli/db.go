@@ -87,11 +87,6 @@ type dbFlags struct {
 	args  []string
 	// table is csv or tsv: -o csv/-o tsv
 	table string
-	// mariaAnalyze: the SQL starts with EXPLAIN ANALYZE, which MariaDB
-	// spells ANALYZE
-	mariaAnalyze bool
-	// showplan: db explain on SQL Server, Oracle and BigQuery (dbx.Options.Showplan)
-	showplan string
 	// maxBytes: --max-bytes, the most a BigQuery query may read ("" is the default)
 	maxBytes string
 }
@@ -337,17 +332,12 @@ func runSQL(cl *call, ctx context.Context, name, connExpr, query string, f dbFla
 		return fail(err)
 	}
 	defer closeDB()
-	if f.mariaAnalyze && dbx.IsMariaDB(ctx, db) {
-		if err := mariaPlan(&plan); err != nil {
-			return fail(err)
-		}
-	}
 	args := make([]any, len(f.args))
 	for i, a := range f.args {
 		args[i] = a
 	}
 	res, err := dbx.Run(ctx, db, c.Kind, plan, dbx.Options{Write: f.write, DryRun: cl.dryRun(), Limit: f.limit,
-		MaxBytes: maxOutput(cl, st), Timeout: connTimeout(cl, c), Args: args, Showplan: f.showplan, MaxBilled: f.maxBilled(c.Kind)})
+		MaxBytes: maxOutput(cl, st), Timeout: connTimeout(cl, c), Args: args, MaxBilled: f.maxBilled(c.Kind)})
 	if err != nil {
 		return fail(err)
 	}
@@ -497,18 +487,12 @@ func classifyConnQuery(cl *call, c *store.Conn, query string, f dbFlags) (driver
 }
 
 // classifyQuery is driver.ClassifySQL for runSQL, after a check of
-// --max-bytes. Under db explain on SQL Server and Oracle the statements
-// are only planned (SET SHOWPLAN_TEXT, EXPLAIN PLAN), and on BigQuery
-// dry-run, so a change that the rollback would undo reads.
+// --max-bytes.
 func classifyQuery(kind, query string, f dbFlags) (driver.SQLPlan, error) {
 	if _, err := maxBytesFlag(kind, f.maxBytes); err != nil {
 		return driver.SQLPlan{}, err
 	}
-	plan, err := driver.ClassifySQL(kind, query)
-	if err != nil || f.showplan != "text" {
-		return plan, err
-	}
-	return driver.PlanOnly(plan), nil
+	return driver.ClassifySQL(kind, query)
 }
 
 // The database type of the table: komando database KIND VERB. The

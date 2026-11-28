@@ -45,6 +45,7 @@ const (
 	helmLost         = "a Secret read through raw is masked, so the Helm releases are read by the built-in snippets helm-list and helm-release, which decode them (row C631)"
 	typedLost        = "the typed-name confirm of a person (the raw path asks only for --allow-dangerous); pin: protected --yes through guardConns, a test per type (row C363) (Audit K4)"
 	grantTypedLost   = "the typed name of the user: a person at the terminal now types the conn's name; the dangerous tier and protected --yes stay (guardConns)"
+	explainLost      = "a plan without running the statement on SQL Server and Oracle (SET SHOWPLAN_TEXT, STATISTICS PROFILE, EXPLAIN PLAN), BigQuery's plan table, and MariaDB's ANALYZE for EXPLAIN ANALYZE: read the plan of a statement that ran (sys.dm_exec_query_plan, V$SQL_PLAN), or BigQuery's --dry-run (row C687)"
 )
 
 // execPlain is an exec ID with no rule; lost is "" or the plan's words.
@@ -153,7 +154,7 @@ var dbQuery = Key{Type: "database", Verb: "query"}
 var queryReplaced = []Replaced{
 	byValue("db.activity", dbQuery, nil, ""),
 	{Today: "db.explain", Rows: []Key{dbQuery}, Tests: names("TestClassifySQL"),
-		NoRule: valueNoRule + "; EXPLAIN ANALYZE is rated by the statement it runs"},
+		NoRule: valueNoRule + "; EXPLAIN ANALYZE is rated by the statement it runs", Lost: explainLost},
 	byValue("db.grant", dbQuery, nil, grantTypedLost),
 	byValue("db.info", dbQuery, nil, ""),
 	{Today: "db.kill", Rows: []Key{dbQuery}, SQLRules: names("sql-kill"), Tests: names("TestClassifySQL", "TestSessionControlSQL")},

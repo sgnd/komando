@@ -414,39 +414,6 @@ func OracleDone(sql string) bool {
 	return last == ';'
 }
 
-// oracleExplainable reports the DDL that Oracle's EXPLAIN PLAN takes
-// without running it: CREATE TABLE, CREATE INDEX and ALTER INDEX.
-func oracleExplainable(sql string) bool {
-	_, toks, err := splitSQL(sql, dialects["oracle"])
-	if err != nil || len(toks) != 1 {
-		return false
-	}
-	var w []string
-	for _, t := range toks[0] {
-		if t.word != "" && len(w) < 4 {
-			w = append(w, t.word)
-		}
-	}
-	if block, defines := unitWords(toks[0]); len(w) < 2 || block || defines {
-		return false
-	}
-	switch w[0] {
-	case "ALTER":
-		return w[1] == "INDEX"
-	case "CREATE":
-		for _, x := range w[1:] {
-			switch x {
-			case "TABLE", "INDEX":
-				return true
-			case "UNIQUE", "BITMAP", "MULTIVALUE", "GLOBAL", "PRIVATE", "TEMPORARY":
-			default:
-				return false
-			}
-		}
-	}
-	return false
-}
-
 // oracleXMLParse turn text into XML: a DTD or entity in that text names a
 // file or URL the parser may fetch (CVE-2014-6577 on unpatched servers).
 var oracleXMLParse = map[string]bool{"XMLTYPE": true, "XMLPARSE": true, "CREATEXML": true, "XMLTRANSFORM": true}

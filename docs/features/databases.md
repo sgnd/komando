@@ -826,8 +826,9 @@ komando database sqlserver query sales --write --allow-dangerous "kill 57"   # e
 - `BACKUP`, `RESTORE`, `CREATE DATABASE` and `ALTER DATABASE` cannot run in a
   transaction: send them alone, with `--write`; a dry run only reports them.
 - `SET SHOWPLAN_TEXT`, `SHOWPLAN_ALL`, `SHOWPLAN_XML`, `NOEXEC`, `PARSEONLY` and
-  `FMTONLY` are refused: komando sets the transaction and the plan options
-  itself.
+  `FMTONLY` are refused: they would leave the statements after them unrun
+  or only planned. komando has no plan view on SQL Server; read the plan of
+  a statement that ran from `sys.dm_exec_query_plan` with a query.
 - `sys.dm_exec_requests` and the other server views need the
   `VIEW SERVER STATE` permission; without it a login sees only its own
   session.

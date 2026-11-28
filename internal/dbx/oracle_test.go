@@ -121,7 +121,6 @@ func TestOracleErrors(t *testing.T) {
 	}{
 		{"oracle", Options{}, just, true},
 		{"oracle", Options{Write: true}, just, false},
-		{"oracle", Options{Showplan: "text"}, just, false},
 		{"oracle", Options{}, other, false},
 		{"oracle", Options{}, nil, false},
 		{"postgres", Options{}, just, false},

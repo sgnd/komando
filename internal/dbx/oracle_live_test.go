@@ -173,20 +173,6 @@ func TestOracleLive(t *testing.T) {
 		t.Errorf("args: %v", err)
 	}
 
-	// explain: the plan, nothing runs
-	plan, _ := driver.ClassifySQL("oracle", "delete from orders where id = 1")
-	res, err = Run(ctx, db, "oracle", driver.PlanOnly(plan), Options{Timeout: 10 * time.Second, Showplan: "text"})
-	if err != nil || !strings.Contains(fmt.Sprint(res.Results[0].Rows), "DELETE STATEMENT") {
-		t.Fatalf("explain: %+v %v", res, err)
-	}
-	if n := fmt.Sprint(count()); n != "4" {
-		t.Errorf("explain ran the delete: %v rows", n)
-	}
-	plan, _ = driver.ClassifySQL("oracle", "select * from orders where id = :1")
-	if res, err = Run(ctx, db, "oracle", plan, Options{Timeout: 10 * time.Second, Showplan: "text"}); err != nil || !strings.Contains(fmt.Sprint(res.Results[0].Rows), "INDEX UNIQUE SCAN") {
-		t.Errorf("explain with a bind: %+v %v", res, err)
-	}
-
 	// schema
 	tables, err := Schema(ctx, db, "oracle", nil, 10*time.Second)
 	if err != nil || !strings.Contains(fmt.Sprint(tables), "KOMANDO_OT ORDERS table") {

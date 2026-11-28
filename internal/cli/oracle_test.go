@@ -67,26 +67,7 @@ func TestOracleConnsCheckTLS(t *testing.T) {
 	wantCode(t, "USAGE", "database", "oracle", "restore", "o-local") // no restore leaf
 }
 
-func TestOracleExplainAndRedact(t *testing.T) {
-	p, err := classifyQuery("oracle", "delete from orders", dbFlags{showplan: "text"})
-	if err != nil || p.NeedsWrite() {
-		t.Errorf("a planned delete needs --write: %+v %v", p, err)
-	}
-	if p, _ := classifyQuery("oracle", "begin p; end;", dbFlags{showplan: "text"}); !p.NeedsWrite() {
-		t.Error("a block is not only planned")
-	}
-	// EXPLAIN PLAN takes CREATE TABLE, CREATE INDEX and ALTER INDEX without running them
-	for _, q := range []string{"create index i on t (c)", "create unique index i on t (c)", "create table t2 as select * from t", "alter index i rebuild"} {
-		p, err := classifyQuery("oracle", q, dbFlags{showplan: "text"})
-		if err != nil || p.NeedsWrite() || p.Statements[0].NoTx {
-			t.Errorf("%s: a planned DDL needs no --write: %+v %v", q, p, err)
-		}
-	}
-	for _, q := range []string{"drop table t", "create table t2 as select * from t@prodlink", "create or replace function f return number is begin return 1; end;"} {
-		if p, _ := classifyQuery("oracle", q, dbFlags{showplan: "text"}); !p.NeedsWrite() {
-			t.Errorf("%s: EXPLAIN PLAN cannot plan it, so it is not only planned", q)
-		}
-	}
+func TestOracleRedact(t *testing.T) {
 	for in, want := range map[string]string{
 		`create user bob identified by "Pa'ss"`:                              `create user bob identified by '***'`,
 		`alter user bob identified by Secret1 account unlock`:                `alter user bob identified by *** account unlock`,

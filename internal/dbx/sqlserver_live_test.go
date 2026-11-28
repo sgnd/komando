@@ -118,21 +118,6 @@ func TestSQLServerLive(t *testing.T) {
 		t.Errorf("args: %v", err)
 	}
 
-	// explain: the plan, nothing runs; --analyze measures
-	plan, _ := driver.ClassifySQL("sqlserver", "delete from dbo.orders where id = 1")
-	res, err = Run(ctx, db, "sqlserver", driver.PlanOnly(plan), Options{Timeout: 10 * time.Second, Showplan: "text"})
-	if err != nil || len(res.Results[0].Rows) == 0 || !strings.Contains(fmt.Sprint(res.Results[0].Rows), "Delete") {
-		t.Fatalf("showplan: %+v %v", res, err)
-	}
-	if n := count(); n != int64(2) {
-		t.Errorf("showplan ran the delete: %v rows", n)
-	}
-	plan, _ = driver.ClassifySQL("sqlserver", "select * from dbo.orders")
-	res, err = Run(ctx, db, "sqlserver", plan, Options{Timeout: 10 * time.Second, Showplan: "profile"})
-	if err != nil || len(res.Results[0].Rows) == 0 || res.Results[0].Rows[0][0] != int64(2) {
-		t.Fatalf("profile: %+v %v", res, err)
-	}
-
 	// schema
 	tables, err := Schema(ctx, db, "sqlserver", nil, 10*time.Second)
 	if err != nil || len(tables) != 2 || tables[1].Schema != "dbo" || tables[1].Name != "orders" || *tables[1].RowEstimate != 2 {

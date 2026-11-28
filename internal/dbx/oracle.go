@@ -121,12 +121,6 @@ func oraNumber(err error) int {
 	return 0
 }
 
-// txWrites says whether komando's transaction may write. Oracle's EXPLAIN
-// PLAN writes the plan into PLAN_TABLE, which a read-only transaction
-// refuses; the planned statement does not run, and the transaction is
-// rolled back.
-func txWrites(o Options) bool { return o.Write || o.Showplan == "text" }
-
 // oracleTxMode is the SET TRANSACTION that starts komando's transaction.
 func oracleTxMode(write bool) string {
 	if write {
@@ -145,7 +139,7 @@ var oraSnapshotWait = time.Second
 
 func oraSnapshotTooOld(kind string, o Options, err error) bool {
 	var oe *out.Error
-	return kind == "oracle" && !txWrites(o) && errors.As(err, &oe) && strings.Contains(oe.Message, "ORA-01466")
+	return kind == "oracle" && !o.Write && errors.As(err, &oe) && strings.Contains(oe.Message, "ORA-01466")
 }
 
 // oracleStillInTx: SET TRANSACTION works only as the first statement of a
@@ -201,30 +195,6 @@ func oracleErr(err error) error {
 		return out.Errf(out.ExitTimeout, "TIMEOUT", "narrow the query (WHERE, FETCH FIRST n ROWS ONLY) or raise --timeout", "%s", msg)
 	}
 	return out.Errf(out.ExitRemote, "DB_ERROR", "fix the SQL; read the table's columns from the catalog with `komando database KIND query CONN`", "%s", msg)
-}
-
-// runOraclePlan runs one statement for db explain: EXPLAIN PLAN asks
-// Oracle for the plan (the statement does not run), and DBMS_XPLAN shows
-// it.
-func runOraclePlan(ctx context.Context, q querier, st kdriver.Statement, r *StatementResult) error {
-	if _, err := q.ExecContext(ctx, "EXPLAIN PLAN SET STATEMENT_ID = 'komando' FOR "+st.SQL); err != nil {
-		return err
-	}
-	rows, err := q.QueryContext(ctx, "SELECT plan_table_output FROM TABLE(DBMS_XPLAN.DISPLAY(NULL, 'komando', 'TYPICAL'))")
-	if err != nil {
-		return err
-	}
-	defer rows.Close()
-	r.Columns, r.Rows = []Column{{Name: "plan"}}, [][]any{}
-	for rows.Next() {
-		var line sql.NullString
-		if err := rows.Scan(&line); err != nil {
-			return err
-		}
-		r.Rows = append(r.Rows, []any{line.String})
-		r.RowCount++
-	}
-	return rows.Err()
 }
 
 // oracleTypes are Oracle's names for go-ora's type codes.
