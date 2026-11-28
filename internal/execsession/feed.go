@@ -18,13 +18,13 @@ func Feed(pw bool) string {
 	return f + `[ ! -f "$d/env" ] || { cat "$d/env"; rm -f "$d/env"; }; [ ! -f "$d/in" ] || { cat "$d/in"; rm -f "$d/in"; }; }`
 }
 
-// Guard is the command that runs inner under sudo (Start.Guard): a shell
+// SudoGuard is the command that runs inner under sudo (Start.SudoGuard): a shell
 // of sudo's user around the run, which the login user reaches only through
 // sudo's relay. It passes TERM on to the run; USR1, the timeout's, TERMs
 // the root process's whole group as that user when the root leads one
 // (setsid), else the run and every process below it. "$$" is the root
 // process's PID.
-func Guard(inner string) string {
+func SudoGuard(inner string) string {
 	return "sh -c " + sshx.Q(guardScript) + ` sh "$$" ` + sshx.Q(inner)
 }
 
@@ -46,7 +46,7 @@ const guardScript = TreeScript + `; g=$1; l=; if kill -0 -"$g" 2>/dev/null; then
 // trapped signal ends a wait early, so it waits again while the run lives.
 // With a timeout, a watcher stops the run after it, the whole process group
 // (setsid) or else the command and every process below it, and notes "TERM
-// timeout" in killed. A guarded run (Guard) gets USR1 instead: its guard
+// timeout" in killed. A guarded run (SudoGuard) gets USR1 instead: its guard
 // sends the TERM as sudo's user, which reaches what the login user cannot
 // signal. Once it fired the watcher ignores TERM, waits up to 5 s like a
 // stop, and takes its mark back when the run goes on.

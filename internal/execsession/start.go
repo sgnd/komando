@@ -21,15 +21,15 @@ const ExitNoGroup = 94
 
 // Start is what one run in a session needs.
 type Start struct {
-	ID       string
-	Shown    string        // the command as shown: the cmd file holds it
-	Run      string        // the shell text that starts the run in the background and sets w to its PID (Feed piped into it)
-	Env      int           // bytes of env exports at the head of the input
-	Password int           // bytes of the sudo password after them
-	Input    bool          // the rest of the input is the command's own
-	Guard    bool          // Run starts the command under sudo inside Guard
-	Timeout  time.Duration // the run is stopped after it; 0: no limit
-	LogMax   int64         // out.log's cap in bytes
+	ID        string
+	Shown     string        // the command as shown: the cmd file holds it
+	Run       string        // the shell text that starts the run in the background and sets w to its PID (Feed piped into it)
+	Env       int           // bytes of env exports at the head of the input
+	Password  int           // bytes of the sudo password after them
+	Input     bool          // the rest of the input is the command's own
+	SudoGuard bool          // Run starts the command under sudo inside SudoGuard
+	Timeout   time.Duration // the run is stopped after it; 0: no limit
+	LogMax    int64         // out.log's cap in bytes
 }
 
 // StartScript is the one shell call that starts a run in a session: it
@@ -86,7 +86,7 @@ func StartScript(s Start) (string, error) {
 // is written also after a stop's killed mark, which a stop that signalled
 // nothing takes back (the run ended on its own meanwhile).
 func wrapper(s Start) string {
-	watch, end := watcher(s.Timeout, s.Guard)
+	watch, end := watcher(s.Timeout, s.SudoGuard)
 	// the group's TERM (a stop, the timeout) ends the run, not its ending: the
 	// root traps it and hands it to the run (without setsid only the root gets
 	// it); the capper ignores it, so head writes what it holds

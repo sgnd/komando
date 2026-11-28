@@ -22,7 +22,7 @@ import (
 )
 
 // sessionRunner is what starts the run: the feed piped into sudo (as root,
-// or sudoUser, inside execsession.Guard) or sh, in the background, its pid
+// or sudoUser, inside execsession.SudoGuard) or sh, in the background, its pid
 // in w. With the server's sudo password (pw, sent to the run as input),
 // sudo is first asked whether it needs one: when it does not, the password
 // is deleted unread, so it can never reach the command.
@@ -30,7 +30,7 @@ func sessionRunner(c *sshx.Client, sudo bool, sudoUser, inner string) (start str
 	if !sudo && sudoUser == "" {
 		return execsession.Feed(false) + " | sh -c " + sshx.Q(inner) + " & w=$!", nil, nil
 	}
-	sh := execsession.Guard(inner)
+	sh := execsession.SudoGuard(inner)
 	user := ""
 	if sudoUser != "" {
 		user = "-u " + sshx.Q(sudoUser) + " "
@@ -175,7 +175,7 @@ func (s *sessionRun) run(cl *call, ctx context.Context, c *sshx.Client, r sshx.R
 		return nil, err
 	}
 	script, err := execsession.BeginScript(execsession.Start{ID: id, Shown: s.shown, Run: start, Env: len(exports),
-		Password: len(pw), Input: r.Stdin != nil, Guard: r.Sudo || r.SudoUser != "", Timeout: r.Timeout, LogMax: s.opts.logMax}, hostSessions(host))
+		Password: len(pw), Input: r.Stdin != nil, SudoGuard: r.Sudo || r.SudoUser != "", Timeout: r.Timeout, LogMax: s.opts.logMax}, hostSessions(host))
 	if err != nil {
 		return nil, err
 	}

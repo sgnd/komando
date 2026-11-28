@@ -230,7 +230,7 @@ func TestStartScriptTimeout(t *testing.T) {
 }
 
 // sudoRun is Start for a run under sudo, as exec builds it for --sudo.
-func sudoRun(inner string) string { return Feed(false) + " | sudo -n " + Guard(inner) + " & w=$!" }
+func sudoRun(inner string) string { return Feed(false) + " | sudo -n " + SudoGuard(inner) + " & w=$!" }
 
 // C686 F1b: --timeout on a --sudo run stops what the login user cannot
 // signal too: the root-owned child of the run's root-owned shell.
@@ -242,7 +242,7 @@ func TestStartScriptTimeoutSudo(t *testing.T) {
 		t.Skip("no setsid: the run has no group of its own")
 	}
 	home := t.TempDir()
-	got, code := runStart(t, home, Start{ID: testID, Run: sudoRun("echo started; sleep 317; echo late"), Guard: true, Timeout: time.Second, LogMax: 1 << 20}, "")
+	got, code := runStart(t, home, Start{ID: testID, Run: sudoRun("echo started; sleep 317; echo late"), SudoGuard: true, Timeout: time.Second, LogMax: 1 << 20}, "")
 	if code != 0 {
 		t.Fatalf("exit %d, %q", code, got)
 	}
@@ -270,14 +270,14 @@ func TestStartScriptTimeoutSudo(t *testing.T) {
 	t.Error("a process of the run lives on after its timeout")
 }
 
-// guardRun is Start for a run inside Guard, without sudo.
-func guardRun(inner string) string { return Feed(false) + " | " + Guard(inner) + " & w=$!" }
+// guardRun is Start for a run inside SudoGuard, without sudo.
+func guardRun(inner string) string { return Feed(false) + " | " + SudoGuard(inner) + " & w=$!" }
 
 // The guard hands the run its input and gives back its exit code, and
 // prints nothing of its own.
 func TestGuardKeepsInputAndExit(t *testing.T) {
 	home := t.TempDir()
-	if got, code := runStart(t, home, Start{ID: testID, Run: guardRun("cat; exit 7"), Input: true, Guard: true, LogMax: 1 << 20}, "hi\n"); code != 0 {
+	if got, code := runStart(t, home, Start{ID: testID, Run: guardRun("cat; exit 7"), Input: true, SudoGuard: true, LogMax: 1 << 20}, "hi\n"); code != 0 {
 		t.Fatalf("exit %d, %q", code, got)
 	}
 	if e := strings.TrimSpace(waitFile(t, home, "exit")); e != "7" {
@@ -292,7 +292,7 @@ func TestGuardKeepsInputAndExit(t *testing.T) {
 // the whole group: the run's background child too, and no line of its own.
 func TestStartScriptTimeoutGuarded(t *testing.T) {
 	home := t.TempDir()
-	got, code := runStart(t, home, Start{ID: testID, Run: guardRun("echo started; sleep 31 & sleep 32; echo late"), Guard: true, Timeout: time.Second, LogMax: 1 << 20}, "", fakeSetsid(t, "0", true))
+	got, code := runStart(t, home, Start{ID: testID, Run: guardRun("echo started; sleep 31 & sleep 32; echo late"), SudoGuard: true, Timeout: time.Second, LogMax: 1 << 20}, "", fakeSetsid(t, "0", true))
 	if code != 0 {
 		t.Fatalf("exit %d, %q", code, got)
 	}
@@ -325,7 +325,7 @@ func TestStartScriptTimeoutGuarded(t *testing.T) {
 func TestStartScriptTimeoutWithoutGroup(t *testing.T) {
 	for name, s := range map[string]Start{
 		"plain":   {Run: startRun(treeRun), Timeout: time.Second},
-		"guarded": {Run: guardRun(treeRun), Guard: true, Timeout: time.Second},
+		"guarded": {Run: guardRun(treeRun), SudoGuard: true, Timeout: time.Second},
 	} {
 		t.Run(name, func(t *testing.T) {
 			home := t.TempDir()
