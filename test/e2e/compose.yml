@@ -16,6 +16,17 @@ services:
     ports: ["127.0.0.1:${E2E_SSH_DIRECT:-2223}:22"]
     networks: [public]
     hostname: direct
+  # the password and a one-time code (checks/login.sh)
+  otp:
+    build: otp
+    ports: ["127.0.0.1:${E2E_SSH_OTP:-2228}:22"]
+    networks: [public]
+  # komando's own fake of IAM Identity Center's device login and logout
+  # (test/e2e/sso): komando login aws and logout aws (checks/login.sh)
+  sso:
+    build: sso
+    ports: ["127.0.0.1:${E2E_SSO:-8095}:8080"]
+    networks: [public]
   pg:
     image: postgres:17-alpine  # same major version as the client in Debian 13
     environment: { POSTGRES_USER: app, POSTGRES_PASSWORD: apppass, POSTGRES_DB: app }

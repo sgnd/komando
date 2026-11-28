@@ -20,7 +20,7 @@
 # sets its own project name and host ports:
 #   E2E_PROJECT=komando-e2e-b E2E_SSH_BASTION=3222 E2E_SSH_DIRECT=3223 \
 #   E2E_SSH_SWARM=3224 E2E_REGISTRY=6005 E2E_SOCKS=19080 E2E_BAO=8211 E2E_MOTO=5026 E2E_VW=8091 E2E_AZURITE=10020 \
-#   E2E_K3S_OLD=16454 make e2e
+#   E2E_K3S_OLD=16454 E2E_SSH_OTP=3228 E2E_SSO=8096 make e2e
 # (checks that start their own servers: E2E_SSH_SYSTEMD, E2E_SSH_ROCKY and
 # E2E_SSH_AMZN2, by default 2225, 2226 and 2227)
 set -euo pipefail
@@ -56,6 +56,7 @@ snowflake     | bastion snowflake                                 | +hosts snowf
 bigquery      | bastion bigquery                                  | +hosts bigquery
 smb           | bastion samba                                     | +hosts smb
 storage-cloud | bastion gcs azurite webdav                        | +hosts +files_pass storage_cloud
+login         | direct otp sso                                    | +hosts login
 systemd       |                                                   | +hosts systemd
 rhel          |                                                   | +hosts rhel
 wireguard     |                                                   | wireguard
