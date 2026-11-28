@@ -125,10 +125,18 @@ jobs:
       - name: Start watchdog
         shell: powershell
         run: |
+          $script = Join-Path $env:GITHUB_WORKSPACE 'scripts/windows-watchdog.ps1'
+          try {
+            [void][scriptblock]::Create((Get-Content -Raw -LiteralPath $script))
+          } catch {
+            Write-Host "::error::scripts/windows-watchdog.ps1 does not parse: $($_.Exception.Message)"
+            exit 1
+          }
           $deadline = [DateTime]::UtcNow.AddMinutes(50).Ticks
           $dump = Join-Path $env:RUNNER_TEMP 'watchdog-dump.txt'
           $stop = Join-Path $env:RUNNER_TEMP 'watchdog-stop'
-          $proc = Start-Process -FilePath powershell.exe -WindowStyle Hidden -PassThru -ArgumentList @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', (Join-Path $env:GITHUB_WORKSPACE 'scripts/windows-watchdog.ps1'), $deadline, $dump, $stop)
+          $started = Join-Path $env:RUNNER_TEMP 'watchdog-started.txt'
+          $proc = Start-Process -FilePath powershell.exe -WindowStyle Hidden -PassThru -ArgumentList @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $script, $deadline, $dump, $stop, $started)
           Set-Content -Path (Join-Path $env:RUNNER_TEMP 'watchdog-pid') -Value $proc.Id
       - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
         with:
@@ -153,6 +161,12 @@ jobs:
           $pidFile = Join-Path $env:RUNNER_TEMP 'watchdog-pid'
           if (Test-Path $pidFile) {
             Stop-Process -Id ([int](Get-Content $pidFile)) -Force -ErrorAction SilentlyContinue
+          }
+          $started = Join-Path $env:RUNNER_TEMP 'watchdog-started.txt'
+          if (Test-Path $started) {
+            Get-Content $started
+          } else {
+            Write-Host '::warning::watchdog never started'
           }
           $dump = Join-Path $env:RUNNER_TEMP 'watchdog-dump.txt'
           if (Test-Path $dump) {

@@ -1,16 +1,19 @@
-# windows-watchdog.ps1 DEADLINE_TICKS DUMP_FILE STOP_FILE: Windows PowerShell 5.1.
+# windows-watchdog.ps1 DEADLINE_TICKS DUMP_FILE STOP_FILE START_FILE: Windows PowerShell 5.1.
 # Runs detached beside the Windows CI job. At the deadline it writes the
 # process tree to DUMP_FILE and kills the go test tree, so a hang outside the
 # test binary's own timer ends the job red with evidence, not a silent cancel
-# at the job limit. Exits at once when STOP_FILE exists (tests finished).
+# at the job limit. Writes one line to START_FILE as it starts, so the log
+# shows it was alive. Exits at once when STOP_FILE exists (tests finished).
 # Command lines holding TOKEN or SECRET are masked.
 param(
     [Parameter(Mandatory = $true)][long]$DeadlineTicks,
     [Parameter(Mandatory = $true)][string]$DumpFile,
-    [Parameter(Mandatory = $true)][string]$StopFile
+    [Parameter(Mandatory = $true)][string]$StopFile,
+    [Parameter(Mandatory = $true)][string]$StartFile
 )
 $ErrorActionPreference = 'Continue'
 $deadline = New-Object DateTime -ArgumentList $DeadlineTicks, 'Utc'
+("watchdog started, deadline {0:HH:mm} UTC" -f $deadline) | Out-File -FilePath $StartFile -Encoding utf8
 
 while ([DateTime]::UtcNow -lt $deadline) {
     if (Test-Path -LiteralPath $StopFile) { exit 0 }
