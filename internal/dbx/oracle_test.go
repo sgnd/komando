@@ -159,3 +159,13 @@ func TestOracleLiveNoTCPS(t *testing.T) {
 		t.Errorf("tcps to a plain listener: %#v", err)
 	}
 }
+
+// LOB data sits in SYS_LOB segments of its own, which count for their table.
+func TestOracleTableSizesCountLOBs(t *testing.T) {
+	q := oracleTableSizes("user_segments")
+	for _, want := range []string{"all_lobs", "s.segment_name IN (l.segment_name, l.index_name)", "segment_type LIKE 'LOB%'"} {
+		if !strings.Contains(q, want) {
+			t.Errorf("table sizes leave out LOB segments: no %q in\n%s", want, q)
+		}
+	}
+}

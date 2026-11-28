@@ -107,7 +107,7 @@ func TestClickHouseLive(t *testing.T) {
 		t.Errorf("failure mid-stream: %v", err)
 	}
 
-	// schema
+	// schema, info, sizes
 	tables, err := Schema(ctx, ro, "clickhouse", []string{"komando_ct.orders"}, 30*time.Second)
 	if err != nil || len(tables) != 1 || tables[0].Engine != "MergeTree" || len(tables[0].Columns) != 4 || !tables[0].Columns[0].PrimaryKey {
 		t.Fatalf("schema: %+v %v", tables, err)
@@ -117,6 +117,51 @@ func TestClickHouseLive(t *testing.T) {
 	}
 	if fmt.Sprint(tables[0].Indexes) == "" || !strings.Contains(fmt.Sprint(tables[0].Indexes), "bloom_filter") {
 		t.Errorf("indexes: %+v", tables[0].Indexes)
+	}
+	info, err := Info(ctx, ro, "clickhouse", 30*time.Second)
+	if err != nil || info["version"] == nil || info["uptime_seconds"] == nil {
+		t.Errorf("info: %v %v", info, err)
+	}
+	sizes, err := Sizes(ctx, ro, "clickhouse", 50, 30*time.Second)
+	if err != nil || !strings.Contains(fmt.Sprint(sizes["tables"]), "orders") {
+		t.Errorf("sizes: %v %v", sizes, err)
+	}
+
+	// a running query shows in activity, and kill stops it
+	done := make(chan error, 1)
+	go func() {
+		_, err := chLiveRun(t, ro, false, false, "select count() from numbers(100000000000)")
+		done <- err
+	}()
+	var pid int64
+	for i := 0; i < 100 && pid == 0; i++ {
+		time.Sleep(100 * time.Millisecond)
+		rows, err := Activity(ctx, admin, "clickhouse", false, 10*time.Second)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, r := range rows {
+			if strings.Contains(fmt.Sprint(r["query"]), "numbers(100000000000)") {
+				pid, _ = r["pid"].(int64)
+			}
+		}
+	}
+	if pid == 0 {
+		t.Fatal("the running query is not in db activity")
+	}
+	if err := Kill(ctx, admin, "clickhouse", pid, true); errCode(err) != "NOT_SUPPORTED" {
+		t.Errorf("kill --session: %v", err)
+	}
+	if err := Kill(ctx, admin, "clickhouse", pid, false); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case err := <-done:
+		if errCode(err) != "DB_ERROR" {
+			t.Errorf("the killed query: %v", err)
+		}
+	case <-time.After(30 * time.Second):
+		t.Error("the query did not stop")
 	}
 }
 

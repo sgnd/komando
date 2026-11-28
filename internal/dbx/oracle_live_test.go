@@ -209,6 +209,30 @@ func TestOracleLive(t *testing.T) {
 		t.Errorf("constraints: %+v", l.Constraints)
 	}
 
+	// the DBA views, as system
+	info, err := Info(ctx, sys, "oracle", 10*time.Second)
+	if err != nil || info["role"] != "primary" || info["database"] != "FREEPDB1" || info["uptime_seconds"] == nil {
+		t.Errorf("info: %v %v", info, err)
+	}
+	if info, err := Info(ctx, db, "oracle", 10*time.Second); err != nil || info["version"] == nil {
+		t.Errorf("info as a plain user: %v %v", info, err)
+	}
+	if _, err := Activity(ctx, sys, "oracle", true, 10*time.Second); err != nil {
+		t.Errorf("activity: %v", err)
+	}
+	if _, err := Activity(ctx, db, "oracle", true, 10*time.Second); oraCode(err) != "DB_PRIVILEGE" {
+		t.Errorf("activity as a plain user: %v", err)
+	}
+	if _, err := Locks(ctx, sys, "oracle", 10*time.Second); err != nil {
+		t.Errorf("locks: %v", err)
+	}
+	for _, c := range []*sql.DB{sys, db} {
+		sizes, err := Sizes(ctx, c, "oracle", 5, 10*time.Second)
+		if err != nil || !strings.Contains(fmt.Sprint(sizes["tables"]), "ORDERS") || !strings.Contains(fmt.Sprint(sizes["indexes"]), "IX_ITEM") {
+			t.Errorf("sizes: %v %v", sizes, err)
+		}
+	}
+
 	ro := strings.Replace(os.Getenv("KOMANDO_ORATEST"), "system@", "komando_ot@", 1)
 	tg, _ := driver.Parse(ro)
 	if _, err := Open(ctx, ro, tg, "wrong", nil, true, "k"); oraCode(err) != "DB_AUTH" {
@@ -218,6 +242,21 @@ func TestOracleLive(t *testing.T) {
 	tg, _ = driver.Parse(bad)
 	if _, err := Open(ctx, bad, tg, "x", nil, true, "k"); oraCode(err) != "DB_NOT_FOUND" {
 		t.Errorf("a wrong service: %v", err)
+	}
+	// kill a session of komando_ot
+	victim := liveOra(t, "komando_ot", "Ot-pass-1x")
+	var sid int64
+	if err := victim.QueryRowContext(ctx, "select sys_context('userenv', 'sid') from dual").Scan(&sid); err != nil {
+		t.Fatal(err)
+	}
+	if err := Kill(ctx, sys, "oracle", sid, false); err != nil {
+		t.Errorf("cancel: %v", err)
+	}
+	if err := Kill(ctx, sys, "oracle", sid, true); err != nil {
+		t.Errorf("kill: %v", err)
+	}
+	if err := Kill(ctx, sys, "oracle", 999999, false); oraCode(err) != "SESSION_NOT_FOUND" {
+		t.Errorf("kill a missing session: %v", err)
 	}
 }
 

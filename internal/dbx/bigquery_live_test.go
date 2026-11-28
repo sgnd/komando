@@ -85,4 +85,13 @@ func TestBigQueryLive(t *testing.T) {
 	if err != nil || len(tables[0].Columns) != 3 || tables[0].Columns[0].Nullable {
 		t.Errorf("schema: %+v %v", tables, err)
 	}
+	if _, err := Info(ctx, ro, "bigquery", time.Minute); err != nil {
+		t.Errorf("info: %v", err)
+	}
+	if _, err := Activity(ctx, ro, "bigquery", false, time.Minute); err != nil {
+		t.Errorf("activity: %v", err)
+	}
+	if _, err := Sizes(ctx, ro, "bigquery", 5, time.Minute); err != nil {
+		t.Errorf("sizes: %v", err)
+	}
 }

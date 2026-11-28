@@ -154,8 +154,24 @@ func TestSQLServerLive(t *testing.T) {
 		t.Errorf("constraints: %+v", l.Constraints)
 	}
 
-	tg, _ := driver.Parse(os.Getenv("KOMANDO_MSTEST"))
+	// the DBA views
+	info, err := Info(ctx, db, "sqlserver", 10*time.Second)
+	if err != nil || info["role"] != "primary" || info["database"] != "komando_mstest" || info["uptime_seconds"] == nil {
+		t.Errorf("info: %v %v", info, err)
+	}
+	if _, err := Activity(ctx, db, "sqlserver", true, 10*time.Second); err != nil {
+		t.Errorf("activity: %v", err)
+	}
+	if _, err := Locks(ctx, db, "sqlserver", 10*time.Second); err != nil {
+		t.Errorf("locks: %v", err)
+	}
+	sizes, err := Sizes(ctx, db, "sqlserver", 5, 10*time.Second)
+	if err != nil || !strings.Contains(fmt.Sprint(sizes["tables"]), "orders") || !strings.Contains(fmt.Sprint(sizes["indexes"]), "ix_item") {
+		t.Errorf("sizes: %v %v", sizes, err)
+	}
+
 	ro := os.Getenv("KOMANDO_MSTEST")
+	tg, _ := driver.Parse(ro)
 	if _, err := Open(ctx, ro, tg, "wrong", nil, true, "k"); err == nil || err.(*out.Error).Code != "DB_AUTH" {
 		t.Errorf("a wrong password: %v", err)
 	}

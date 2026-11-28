@@ -446,6 +446,57 @@ func TestSnowflakeErrors(t *testing.T) {
 	}
 }
 
+// db info, activity, kill, users, grants and schema read Snowflake's own
+// views; activity's pid is komando's, and kill finds the query by it.
+func TestSnowflakeOps(t *testing.T) {
+	f := &fakeSF{token: "pat-good", results: map[string]result{}}
+	_, dial, _ := sfServer(t, f)
+	qid := "01b2c3d4-0000-1111-0000-000000000001"
+	f.results["sql:"+strings.TrimSpace(sfRunning)] = rowsJSON(col("query_id", "text")+","+col("session_id", "fixed")+","+col("state", "text"), `["`+qid+`","4242","RUNNING"]`)
+	f.results["sql:SHOW USERS"] = rowsJSON(col("name", "text")+","+col("login_name", "text")+","+col("disabled", "text")+","+col("type", "text")+","+col("password_hash", "text"),
+		`["APP","APP","false","SERVICE","x"]`)
+	f.results["sql:SHOW ROLES"] = rowsJSON(col("name", "text"), `["ANALYST_RO"]`)
+	f.results["sql:SHOW GRANTS TO USER app"] = rowsJSON(col("role", "text"), `["ANALYST_RO"]`)
+	f.results[`sql:SHOW GRANTS TO ROLE "ANALYST_RO"`] = rowsJSON(col("privilege", "text")+","+col("granted_on", "text")+","+col("name", "text")+","+col("grant_option", "text"),
+		`["USAGE","DATABASE","ANALYTICS","false"]`, `["SELECT","TABLE","ANALYTICS.PUBLIC.ORDERS","false"]`, `["REFERENCES","TABLE","ANALYTICS.PUBLIC.ORDERS","true"]`)
+	f.results["sql:SHOW GRANTS TO USER ghost"] = fail("002003", "User 'GHOST' does not exist or not authorized.")
+	f.results["sql:SHOW GRANTS TO ROLE ghost"] = fail("002003", "Role 'GHOST' does not exist or not authorized.")
+	db, err := openSF(t, sfTestURL, "pat-good", false, dial)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := context.Background()
+	rows, err := Activity(ctx, db, "snowflake", false, time.Minute)
+	if err != nil || len(rows) != 1 || rows[0]["pid"] != sfPID(qid) || rows[0]["session_id"] != int64(4242) {
+		t.Fatalf("activity: %v, %v", rows, err)
+	}
+	if err := Kill(ctx, db, "snowflake", sfPID(qid), false); err != nil {
+		t.Fatal(err)
+	}
+	if body, _ := f.last(); body["statement"] != "SELECT SYSTEM$CANCEL_QUERY(?)" || fmt.Sprint(body["bindings"]) != "map[1:map[type:TEXT value:"+qid+"]]" {
+		t.Errorf("kill: %v", body)
+	}
+	if err := Kill(ctx, db, "snowflake", sfPID(qid), true); err != nil {
+		t.Fatal(err)
+	}
+	if body, _ := f.last(); body["statement"] != "SELECT SYSTEM$ABORT_SESSION(?)" || !strings.Contains(fmt.Sprint(body["bindings"]), "FIXED value:4242") {
+		t.Errorf("kill --session: %v", body)
+	}
+	if err := Kill(ctx, db, "snowflake", 7, false); errCode(err) != "SESSION_NOT_FOUND" {
+		t.Errorf("unknown pid: %v", err)
+	}
+	if _, err := Locks(ctx, db, "snowflake", time.Minute); errCode(err) != "NOT_SUPPORTED" {
+		t.Errorf("locks: %v", err)
+	}
+	info, err := Info(ctx, db, "snowflake", time.Minute)
+	if err != nil || info["version"] == nil {
+		t.Errorf("info: %v, %v", info, err)
+	}
+	if _, err := Sizes(ctx, db, "snowflake", 5, time.Minute); err != nil {
+		t.Errorf("sizes: %v", err)
+	}
+}
+
 func TestSnowflakeSchema(t *testing.T) {
 	f := &fakeSF{token: "pat-good", results: map[string]result{}}
 	_, dial, _ := sfServer(t, f)

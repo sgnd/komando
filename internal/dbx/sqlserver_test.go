@@ -125,4 +125,7 @@ func TestMSSQLErrors(t *testing.T) {
 	if !readOnlyTx("postgres", false) || readOnlyTx("sqlserver", false) || readOnlyTx("sqlite", false) || readOnlyTx("mysql", true) {
 		t.Error("readOnlyTx")
 	}
+	if e, ok := KillNeedsSession().(*out.Error); !ok || e.Code != "NOT_SUPPORTED" {
+		t.Error("kill without --session")
+	}
 }

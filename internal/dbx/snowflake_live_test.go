@@ -77,6 +77,15 @@ func TestSnowflakeLive(t *testing.T) {
 	if err != nil || len(tables) != 1 || len(tables[0].Columns) != 5 || !strings.HasPrefix(tables[0].Columns[1].Type, "NUMBER(10,2)") {
 		t.Errorf("schema: %+v, %v", tables, err)
 	}
+	if info, err := Info(ctx, ro, "snowflake", time.Minute); err != nil || info["version"] == nil {
+		t.Errorf("info: %v, %v", info, err)
+	}
+	if _, err := Activity(ctx, ro, "snowflake", false, time.Minute); err != nil {
+		t.Errorf("activity: %v", err)
+	}
+	if _, err := Sizes(ctx, ro, "snowflake", 5, time.Minute); err != nil {
+		t.Errorf("sizes: %v", err)
+	}
 	liveSFRun(t, ro, false, "EXPLAIN select * from komando_sf_t")
 	// a statement that runs a while is cancelled on the server when the run times out
 	plan, _ := driver.ClassifySQL("snowflake", "select system$wait(30)")
