@@ -2,6 +2,7 @@ package cli
 
 import (
 	"io/fs"
+	"maps"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -134,6 +135,30 @@ func TestRemovedGone(t *testing.T) {
 		})
 		if err != nil {
 			t.Fatal(err)
+		}
+	}
+}
+
+// No command komando suggests to a person (the COMMANDS after a show, a
+// Next: line) starts with a removed command. These are Go strings without
+// `komando ` in front, which TestRemovedGone's text forms do not see.
+func TestRemovedNotSuggested(t *testing.T) {
+	var lines []string
+	for _, kind := range slices.Sorted(maps.Keys(itemCommands)) {
+		lines = append(lines, itemCommands[kind]...)
+	}
+	for _, key := range slices.Sorted(maps.Keys(formHints)) {
+		lines = append(lines, formHints[key].next...)
+	}
+	for _, l := range lines {
+		for _, id := range removedIDs {
+			typed := removedTyped[id]
+			if typed == "" {
+				typed = strings.ReplaceAll(id, ".", " ")
+			}
+			if l == typed || strings.HasPrefix(l, typed+" ") {
+				t.Errorf("the suggestion %q starts with the removed command %q", l, id)
+			}
 		}
 	}
 }
