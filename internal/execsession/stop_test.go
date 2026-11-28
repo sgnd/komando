@@ -467,7 +467,7 @@ func TestTimeoutOfARunThatIgnoresTERM(t *testing.T) {
 // session reads as ended with it, not as lost.
 func TestStopRaceKeepsTheExitCode(t *testing.T) {
 	home := t.TempDir()
-	rec := startStoppable(t, home, `sleep 2`)
+	rec := startStoppable(t, home, `sleep 2; exit 7`)
 	slow := t.TempDir()
 	for _, tool := range []string{"ps", "sed"} {
 		real, err := exec.LookPath(tool)
@@ -489,8 +489,8 @@ func TestStopRaceKeepsTheExitCode(t *testing.T) {
 		t.Fatalf("stop exit %d, %q; want %d", exitOf(err), got, ExitNotRunning)
 	}
 	st, _ := readSession(t, home)
-	if !st.Ended() || st.Lost || st.Killed != "" || st.Exit != 0 {
-		t.Errorf("status %+v, want ended with exit 0, no killed mark, not lost", st)
+	if !st.Ended() || st.Lost || st.Killed != "" || st.Exit != 7 {
+		t.Errorf("status %+v, want ended with exit 7 (not the zero value), no killed mark, not lost", st)
 	}
 	if _, err := os.Lstat(filepath.Join(sessionDir(home), "exit")); err != nil {
 		t.Errorf("no exit file: %v", err)
