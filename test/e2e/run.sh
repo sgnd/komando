@@ -59,6 +59,7 @@ storage-cloud | bastion gcs azurite webdav                        | +hosts +file
 systemd       |                                                   | +hosts systemd
 rhel          |                                                   | +hosts rhel
 wireguard     |                                                   | wireguard
+install       |                                                   | install
 '
 
 trim() { local s="$1"; s="${s#"${s%%[![:space:]]*}"}"; echo "${s%"${s##*[![:space:]]}"}"; }
