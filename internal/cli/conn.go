@@ -69,7 +69,7 @@ func (f *connFlags) bind(c *cobra.Command, edit bool) {
 	fl.StringVar(&f.passwordRef, "password-ref", "", "where the password is: credential:NAME (saved with komando credential password add NAME)")
 	fl.StringVar(&f.login, "login", "", loginFlagUsage)
 	_ = c.RegisterFlagCompletionFunc("login", cobra.FixedCompletions(connLoginCompletions, cobra.ShellCompDirectiveNoFileComp))
-	fl.StringVar(&f.notes, "notes", "", "free-form notes (komando conn show shows them to people and agents)")
+	fl.StringVar(&f.notes, "notes", "", "free-form notes, shown to people and agents")
 	fl.BoolVar(&f.protected, "protected", false, "production: komando asks you before every change, and an AI agent needs your yes in a window")
 	if edit {
 		fl.StringSliceVar(&f.addGroups, "add-group", nil, "put it in these groups (comma-separated)")
@@ -131,18 +131,8 @@ func connAddCmd() *cobra.Command {
 	c := &cobra.Command{
 		Use:   "add NAME URL",
 		Short: "Add a conn (the URL scheme sets its kind)",
-		Example: `  komando conn add prod-db postgres://app@10.0.0.5:5432/app --via web1 --password-ref credential:prod-db-pass --protected
-  komando conn add shop mysql://shop@db.internal/shop --group shop
-  komando conn add local sqlite:///var/lib/app.db
-  komando conn add cache redis://default@10.0.0.7:6379/0 --via web1 --password-ref credential:redis-pass
-  komando conn add backups 's3://AKIAEXAMPLE@my-bucket/db?region=eu-west-1' --password-ref credential:s3-secret
-  komando conn add prod-db postgres://app@10.0.0.5/app --via web1 --ask-password   # type it now (hidden)
-  komando conn add prod-db postgres://app@10.0.0.5/app --via web1 --login ask      # type it at every connect; never stored`,
-		Args: formArgs(cobra.ExactArgs(2)),
+		Args:  formArgs(cobra.ExactArgs(2)),
 		RunE: inCall(func(cl *call, cmd *cobra.Command, args []string) error {
-			if len(args) == 0 {
-				return formOrUsage(cmd, "conn", "komando conn add prod-db postgres://app@10.0.0.5/app --ask-password")
-			}
 			name := args[0]
 			if err := checkEntryName("conn", name); err != nil {
 				return err
@@ -207,10 +197,7 @@ func connEditCmd() *cobra.Command {
 	c := &cobra.Command{
 		Use:   "edit NAME",
 		Short: "Change a conn (only the flags you pass change)",
-		Example: `  komando conn edit prod-db --via bastion --add-tag critical --option statement_timeout=10s
-  komando conn edit shop -g shop -t live          # -g/-t add a group/tag
-  komando conn edit prod-db --login ask           # never store its password; type it at every connect`,
-		Args: cobra.ExactArgs(1),
+		Args:  cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			return runConnEdit(cmd, args, &f, url, askPw)
 		},
@@ -225,7 +212,7 @@ func runConnEdit(cmd *cobra.Command, args []string, f *connFlags, url string, as
 	cl := callOf(cmd)
 	fl := cmd.Flags()
 	if len(changedFlags(cmd)) == 0 {
-		return out.Errf(out.ExitUsage, "USAGE", "pass what to change, for example komando conn edit "+args[0]+" --via bastion (see --help)", "nothing to change")
+		return out.Errf(out.ExitUsage, "USAGE", "pass what to change, for example "+connEntryCmd(args[0], "edit")+" --via bastion (see --help)", "nothing to change")
 	}
 	if err := connEditConflicts(fl, args[0], f, askPw); err != nil {
 		return err
@@ -389,9 +376,7 @@ func connRmCmd() *cobra.Command {
 	return &cobra.Command{
 		Use:   "rm TARGET...",
 		Short: "Remove conns (from komando only)",
-		Example: `  komando conn rm shop-2
-  komando conn rm kind:redis --dry-run`,
-		Args: cobra.MinimumNArgs(1),
+		Args:  cobra.MinimumNArgs(1),
 		RunE: inCall(func(cl *call, cmd *cobra.Command, args []string) error {
 			var names, unused []string
 			err := updateAskFirst(cl, func(s *store.State) error {
@@ -466,7 +451,7 @@ func testConn(cl *call, ctx context.Context, st *store.State, c *store.Conn) con
 	if a.Target.Kind.File {
 		r.Check = "file"
 		if _, err := os.Stat(inventory.ExpandHome(a.Target.Path)); err != nil {
-			return fail(localFileErr("FILE_NOT_FOUND", err, "check the path in the conn URL (`komando conn edit "+c.Name+" --url ...`)"))
+			return fail(localFileErr("FILE_NOT_FOUND", err, "check the path in the conn URL (`"+entryCmd(entryWords(c), "edit", c.Name)+" --url ...`)"))
 		}
 	} else {
 		r.Check = "tcp"
@@ -573,7 +558,7 @@ func unreachable(c *store.Conn, t driver.Target, err error) *out.Error {
 		_ = viaTimeout(c, e)
 		return e
 	}
-	hint := "check the address and port; if it is only reachable from a server, set `komando conn edit " + c.Name + " --via SERVER`"
+	hint := "check the address and port; if it is only reachable from a server, set `" + entryCmd(entryWords(c), "edit", c.Name) + " --via SERVER`"
 	if steps := inventory.ViaChain(c.Via); len(steps) > 0 {
 		last := steps[len(steps)-1]
 		hint = "the address is resolved on " + last + "; check it from there with `komando host ssh exec " + last + " -- nc -z HOST PORT`"
@@ -584,6 +569,16 @@ func unreachable(c *store.Conn, t driver.Target, err error) *out.Error {
 		}
 	}
 	return out.Errf(out.ExitConnect, "CONN_UNREACHABLE", hint, "cannot reach %s: %v", t.Address, err)
+}
+
+// connEntryCmd is entryCmd for the saved conn called name: TYPE and
+// PROVIDER stay when the list cannot be read or has no such conn.
+func connEntryCmd(name, verb string) string {
+	var c *store.Conn
+	if st, err := loadState(); err == nil {
+		c = st.Conns[name]
+	}
+	return entryCmd(entryWords(c), verb, name)
 }
 
 // kindExample gives a URL error without a hint of its own an example of
@@ -605,9 +600,8 @@ func kindExample(raw string, err error) error {
 	return err
 }
 
-// connAddKinds are the `komando KIND add` shortcuts for `conn add`: the
-// same command, under the word a person looks for first. Typed alone at a
-// terminal, each opens the guided form for that kind only.
+// connAddKinds are the types whose providers add their entries with the
+// conn add body (connAddCmdFor), each with an example of its add.
 var connAddKinds = map[string]struct{ what, form, example string }{
 	"db":       {"database", "Database", "komando database postgres add prod-db postgres://app@10.0.0.5:5432/app --via web1 --ask-password"},
 	"cache":    {"cache", "Cache", "komando cache redis add prod-redis redis://default@10.0.0.7:6379/0 --via web1 --ask-password"},
@@ -630,7 +624,7 @@ func addKindFits(family, raw, passwordRef string) error {
 		return nil // conn add says what is wrong with it
 	}
 	if t.Kind.Family != family { // `cache redis add` must not quietly save a database
-		return out.Errf(out.ExitUsage, "WRONG_KIND", "add it with `"+entryPath(t.Kind)+" add` (or `komando conn add`)",
+		return out.Errf(out.ExitUsage, "WRONG_KIND", "add it with `"+entryPath(t.Kind)+" add`",
 			"%s is a %s URL, not one for `komando %s add`", raw, t.Kind.Name, family)
 	}
 	if slices.Contains(connKindNeeds(family, t.Kind), "password-ref") && passwordRef == "" {
@@ -640,16 +634,11 @@ func addKindFits(family, raw, passwordRef string) error {
 	return nil
 }
 
-// connAddCmdFor is `komando KIND add`: conn add with help for one kind.
+// connAddCmdFor is the body of a type's provider add (TYPE PROVIDER add):
+// conn add, refusing a URL of another type. Its help is the table's.
 func connAddCmdFor(kind string) *cobra.Command {
 	k := connAddKinds[kind]
 	c := connAddCmd()
-	c.Short = "Add " + article(k.what) + " " + k.what
-	c.Long = "Same as `komando conn add NAME URL`, for " + article(k.what) + " " + k.what + ".\n\nSaves " + article(k.what) + " " + k.what + " under a short name. Typed alone at a terminal, it asks\nstep by step. The URL scheme sets the kind: `komando conn kinds` lists them."
-	c.Example = "  " + k.example
-	if kind == "cluster" {
-		c.Long += "\n\nA Kubernetes cluster usually comes in with `komando import kubeconfig FILE`\n(one conn per context). Here its kubeconfig must be in the vault already\n(--credential NAME). A Docker Swarm manager is a server: `komando host add`."
-	}
 	run := c.RunE
 	c.RunE = func(cmd *cobra.Command, args []string) error {
 		if len(args) == 2 {
@@ -662,8 +651,8 @@ func connAddCmdFor(kind string) *cobra.Command {
 			return run(cmd, args)
 		}
 		return out.Errf(out.ExitUsage, "USAGE",
-			"for example: "+k.example+". A person can type `komando "+kind+" add` alone at a terminal to be asked step by step",
-			"komando %s add needs a name and a URL", kind)
+			"for example: "+k.example+". A person can type the add of its provider alone at a terminal to be asked step by step",
+			"komando %s PROVIDER add needs a name and a URL", typeWord(kind))
 	}
 	return c
 }

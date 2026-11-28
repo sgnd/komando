@@ -53,10 +53,6 @@ var examples = map[string]string{
 	"komando config vault": "  komando config vault keychain --dry-run\n" +
 		"  komando config vault keychain\n" +
 		"  komando config vault passphrase   # asks for the new passphrase twice, hidden",
-	"komando conn": "  komando conn add prod-db postgres://app@10.0.0.9/shop --password-ref credential:prod-db-pass\n" +
-		"  komando test prod-db                              # does it answer and let komando in?\n" +
-		"  komando conn edit prod-db --via web1 --dry-run\n" +
-		"  komando conn rm prod-db                           # from komando only",
 	"komando db user": "  komando db user list prod-db\n" +
 		"  komando db user show prod-db app\n" +
 		"  komando db user add prod-db app --password-ref credential:app-pass --dry-run\n" +
@@ -136,10 +132,6 @@ var examples = map[string]string{
 		"  komando agent skill install\n" +
 		"  komando agent skill uninstall --dry-run\n" +
 		"  komando agent skill uninstall",
-	"komando conn kinds": "  komando conn kinds",
-	"komando conn list":  "  komando conn list\n  komando conn list @prod",
-	"komando conn show":  "  komando conn show prod-db",
-	"komando conn test":  "  komando conn test prod-db\n  komando conn test kind:postgres",
 
 	"komando docker images":  "  komando docker images web1",
 	"komando docker inspect": "  komando docker inspect web1 api",

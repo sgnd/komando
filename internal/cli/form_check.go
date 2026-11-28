@@ -38,6 +38,7 @@ func formRunAll(cl *call, self string, cmds [][]string, after func(imported []st
 			} else if ok {
 				fmt.Fprintf(cl.out.Err, "%s\n", cmp.Or(strings.TrimSpace(e.Message+" "+e.Hint), e.Code))
 			} else {
+				// TODO(C729 P1): fail closed here (after the main merge): with protected=yes an unreadable result must stop non-zero and name `komando cluster kubernetes edit NAME --protected`.
 				_, _ = cl.out.W.Write(got.Bytes())
 			}
 		}

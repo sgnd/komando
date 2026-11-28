@@ -130,8 +130,9 @@ func namedHint(err error, conn string) error {
 	if !errors.As(err, &oe) || oe.Hint == "" {
 		return err
 	}
-	h := oe.Hint
-	cmds := []string{"conn test ", "conn show ", "conn edit ", "download ", "upload "}
+	p := providerOfEntry(conn)
+	h := strings.ReplaceAll(oe.Hint, "komando storage PROVIDER ", "komando storage "+p+" ")
+	cmds := []string{"test ", "storage " + p + " show ", "storage " + p + " edit ", "download ", "upload "}
 	for _, p := range []string{"s3", "gcs", "azblob", "sftp", "ftp", "smb", "webdav"} {
 		for _, v := range []string{"list", "move", "delete", "read", "create", "link"} {
 			cmds = append(cmds, "storage "+p+" object "+v+" ")

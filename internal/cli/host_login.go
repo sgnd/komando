@@ -219,7 +219,7 @@ func applyConnLogin(c *store.Conn, mode string) error {
 // cluster's kubeconfig.
 func checkConnLogin(c *store.Conn, k driver.Kind) error {
 	if c.Login != "" && c.Login != store.LoginAsk {
-		return loginUsage("`komando conn edit "+c.Name+" --login WORD`, with one of: "+strings.Join(connLoginModes, ", "), "unknown login %q", c.Login)
+		return loginUsage("`"+entryCmd(entryWords(c), "edit", c.Name)+" --login WORD`, with one of: "+strings.Join(connLoginModes, ", "), "unknown login %q", c.Login)
 	}
 	if !c.AskLogin() {
 		return nil

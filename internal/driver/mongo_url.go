@@ -11,7 +11,7 @@ import (
 
 // parseMongo reads mongodb://user@host1:27017,host2/db?replicaSet=rs0 and
 // mongodb+srv://user@cluster.example.net/db. Address is the first host
-// (shown, and checked by `conn test`); the driver reads the whole URL.
+// (shown, and checked by `komando test`); the driver reads the whole URL.
 func parseMongo(u *url.URL, t Target) (Target, error) {
 	if u.Host == "" {
 		return Target{}, out.Usage("mongodb URL needs a host, for example %s", t.Kind.Example)

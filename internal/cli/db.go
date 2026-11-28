@@ -365,7 +365,7 @@ func dbTimeout(cl *call) time.Duration {
 }
 
 // connTimeout is dbTimeout with the conn's own statement_timeout option
-// (`conn edit NAME --option statement_timeout=10s`); --timeout still wins.
+// (`database PROVIDER edit NAME --option statement_timeout=10s`); --timeout still wins.
 func connTimeout(cl *call, c *store.Conn) time.Duration {
 	if cl.flags.timeout > 0 {
 		return cl.flags.timeout
@@ -393,7 +393,7 @@ func openDB(cl *call, ctx context.Context, st *store.State, c *store.Conn, readO
 		if _, err := os.Stat(dbx.SQLitePath(a.Target)); errors.Is(err, fs.ErrNotExist) {
 			a.Close()
 			return nil, nil, out.Errf(out.ExitConnect, "DB_CONNECT",
-				"check the path in the conn URL (`komando conn show "+c.Name+"`); without --dry-run, --write creates a new, empty database there",
+				"check the path in the conn URL (`"+entryCmd(entryWords(c), "show", c.Name)+"`); without --dry-run, --write creates a new, empty database there",
 				"cannot open %s: the file does not exist, and a dry run does not create it", a.Target.Path)
 		}
 	}

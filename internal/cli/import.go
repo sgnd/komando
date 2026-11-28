@@ -395,7 +395,7 @@ func (r *importResult) addConn(c *store.Conn, plan *importPlan) {
 		r.Secrets = append(r.Secrets, name)
 	}
 	if plan.NoPassword[c] {
-		note := c.Name + ": set its password with `komando credential password add " + c.Name + "-pass` and `komando conn edit " + c.Name + " --password-ref credential:" + c.Name + "-pass`"
+		note := c.Name + ": set its password with `komando credential password add " + c.Name + "-pass` and `" + entryCmd(entryWords(c), "edit", c.Name) + " --credential " + c.Name + "-pass`"
 		r.NotFound, r.aboutAdded = append(r.NotFound, note), append(r.aboutAdded, note)
 	}
 }
@@ -625,7 +625,7 @@ func importPgpass(cl *call, path string) (*importPlan, error) {
 		}
 		host, port, db, user, pw := f[0], f[1], f[2], f[3], f[4]
 		if host == "*" || db == "*" || user == "*" || port == "*" {
-			p.Notes = append(p.Notes, fmt.Sprintf("line %d: wildcards (*) match many databases; add them one by one with `komando conn add`", n+1))
+			p.Notes = append(p.Notes, fmt.Sprintf("line %d: wildcards (*) match many databases; add them one by one with `komando database postgres add`", n+1))
 			continue
 		}
 		name := p.name(db)
@@ -738,7 +738,7 @@ func importEnv(cl *call, path string) (*importPlan, error) {
 		scheme, _, _ := strings.Cut(v, "://")
 		if !schemes[strings.ToLower(scheme)] {
 			if (strings.HasSuffix(k, "_URL") || strings.HasSuffix(k, "_URI")) && strings.Contains(v, "://") {
-				p.Notes = append(p.Notes, fmt.Sprintf("%s: %s:// is not a kind komando knows (see `komando conn kinds`)", k, scheme))
+				p.Notes = append(p.Notes, fmt.Sprintf("%s: %s:// is not a kind komando knows (`komando --help` lists the types)", k, scheme))
 			}
 			continue
 		}

@@ -326,7 +326,7 @@ func MongoInfo(ctx context.Context, m *Mongo) (map[string]any, error) {
 	return res, nil
 }
 
-// MongoVersion is the server version, for `conn test`.
+// MongoVersion is the server version, for `komando test`.
 func MongoVersion(ctx context.Context, m *Mongo) string {
 	var build bson.M
 	if m.C.Database("admin").RunCommand(ctx, bson.D{{Key: "buildInfo", Value: 1}}).Decode(&build) != nil {

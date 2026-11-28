@@ -54,7 +54,7 @@ func sqlserverConfig(rawURL string, t driver.Target, password, appName string) (
 		q.Set("database", t.Database)
 	}
 	// without encrypt= the driver encrypts only the login and does not
-	// check the certificate (its default); `conn add` adds encrypt=true
+	// check the certificate (its default); the add adds encrypt=true
 	// to conns that cross the network on their own
 	if o.Encrypt != "" {
 		q.Set("encrypt", o.Encrypt)

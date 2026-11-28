@@ -472,7 +472,7 @@ func secretInUse(name string, users []string) error {
 	kind, who, _ := strings.Cut(users[0], " ")
 	hint := map[string]string{
 		"host": "komando host ssh edit " + who + " --credential ... (or --sudo-credential ..., --env ...)",
-		"conn": "komando conn edit " + who + " --password-ref ...",
+		"conn": connEntryCmd(who, "edit") + " --credential ...",
 		"key":  "komando credential key edit " + who + " --passphrase-credential ...",
 		"vpn":  "komando vpn KIND edit " + who + " ...",
 	}[kind]

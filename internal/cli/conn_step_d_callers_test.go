@@ -1,0 +1,120 @@
+package cli
+
+import (
+	"encoding/json"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/sgnd/komando/internal/out"
+)
+
+// Cut step D, the callers (row C488): what komando runs or tells a person to
+// type after the conn group left names the entry's own TYPE PROVIDER path.
+
+// doctor's fix for a conn is its type's edit, and running it does the fix.
+func TestDoctorFixesAConnWithItsTypePath(t *testing.T) {
+	invHome(t)
+	mustRun(t, "host", "ssh", "add", "db", "u@10.0.0.5", "--protected")
+	mustRun(t, "database", "postgres", "add", "db1", "postgres://app@10.0.0.5/app", "--label", "host=db")
+	mustRun(t, "database", "postgres", "add", "db2", "postgres://app@10.0.0.5/app", "--label", "host=db", "--protected")
+	d, _ := invRun(t, "doctor")
+	b, _ := json.Marshal(d)
+	var r struct {
+		Inventory []struct {
+			Name, Detail string
+			Fix          []string
+		}
+	}
+	if err := json.Unmarshal(b, &r); err != nil {
+		t.Fatal(err)
+	}
+	var fix []string
+	for _, c := range r.Inventory {
+		switch c.Name {
+		case "conn:db1":
+			if len(c.Fix) > 0 {
+				fix = c.Fix
+			}
+		case "conn:db2":
+			if !strings.Contains(c.Detail, "`komando database postgres remove db2`") {
+				t.Errorf("the duplicate names its own remove: %q", c.Detail)
+			}
+		}
+	}
+	if got := strings.Join(fix, " "); got != "komando database postgres edit db1 --protected" {
+		t.Fatalf("conn:db1 fix %q", got)
+	}
+	if _, e := cliRun(t, fix[1:]...); e != nil {
+		t.Fatalf("`%s`: %s: %s", strings.Join(fix, " "), e.Code, e.Message)
+	}
+	if c := connOf(t, "db1"); c == nil || !c.Protected {
+		t.Errorf("the fix did not protect db1: %+v", c)
+	}
+}
+
+// writeKubeconfigOf is a kubeconfig file with one context per name.
+func writeKubeconfigOf(t *testing.T, names ...string) string {
+	t.Helper()
+	var clusters, users, contexts strings.Builder
+	for _, n := range names {
+		clusters.WriteString("- name: " + n + "\n  cluster:\n    server: https://" + n + ".k.example.com\n")
+		users.WriteString("- name: " + n + "\n  user:\n    token: test-token-abcdef\n")
+		contexts.WriteString("- name: " + n + "\n  context: {cluster: " + n + ", user: " + n + "}\n")
+	}
+	kc := "apiVersion: v1\nkind: Config\ncurrent-context: " + names[0] + "\nclusters:\n" + clusters.String() +
+		"users:\n" + users.String() + "contexts:\n" + contexts.String()
+	p := filepath.Join(t.TempDir(), "kubeconfig")
+	if err := os.WriteFile(p, []byte(kc), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	return p
+}
+
+// With protected=yes the kubeconfig form protects every cluster the import
+// wrote, the one it renamed (prod-2) as much as the others, through the
+// cluster's own edit. The audit's finding 2 of the cut.
+func TestKubeconfigFormProtectsEveryNameTheImportWrote(t *testing.T) {
+	invHome(t)
+	mustRun(t, "database", "postgres", "add", "prod", "postgres://u@127.0.0.1:5/db")
+	file := writeKubeconfigOf(t, "prod", "stage", "dev")
+	names := runKubeconfigForm(t, formAnswers{"file": file, "protected": "yes"})
+	slices.Sort(names)
+	if want := []string{"dev", "prod-2", "stage"}; !slices.Equal(names, want) {
+		t.Fatalf("the import returned %v, want %v", names, want)
+	}
+	for _, n := range names {
+		if c := connOf(t, n); c == nil || !c.Protected {
+			t.Errorf("%s is not protected: %+v", n, c)
+		}
+	}
+	if c := connOf(t, "prod"); c == nil || c.Protected {
+		t.Errorf("the form changed prod, which the import did not write: %+v", c)
+	}
+	for _, w := range kubeconfigAfter(formAnswers{"protected": "yes"}, names) {
+		if c, _, err := newRoot(tcl).Find(w); err != nil || cmdPathOf(c) != "cluster kubernetes edit" {
+			t.Errorf("protect step %v is not the cluster's edit: %v", w, err)
+		}
+	}
+}
+
+// A driver's hint names the entry's path with KIND or PROVIDER in place of
+// the provider; fillHint puts in the target's own.
+func TestDriverHintGetsTheTargetsPath(t *testing.T) {
+	invHome(t)
+	mustRun(t, "database", "postgres", "add", "pg", "postgres://app@10.0.0.5/app")
+	mustRun(t, "queue", "kafka", "add", "orders", "kafka://10.0.0.8:9092")
+	for _, c := range []struct{ target, hint, want string }{
+		{"pg", "check the user (`komando database KIND show NAME`)", "`komando database postgres show pg`"},
+		{"orders", "check it (`komando queue PROVIDER edit NAME --url URL`)", "`komando queue kafka edit orders --url URL`"},
+		{"pg", "fix it (`komando TYPE PROVIDER edit NAME --via SERVER`)", "`komando database postgres edit pg --via SERVER`"},
+	} {
+		e := &out.Error{Hint: c.hint}
+		fillHint(e, c.target)
+		if !strings.Contains(e.Hint, c.want) {
+			t.Errorf("%s: %q, want %s", c.target, e.Hint, c.want)
+		}
+	}
+}

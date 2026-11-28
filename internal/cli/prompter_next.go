@@ -120,7 +120,7 @@ func verbNext(key string) []string {
 		return nil
 	}
 	show, list := cmdByKey(root, noun+" show"), cmdByKey(root, noun+" list")
-	inventory := slices.Contains([]string{"host", "conn", "vpn"}, w[0]) || len(w) == 3 && slices.Contains(connTypes, w[0])
+	inventory := slices.Contains([]string{"host", "vpn"}, w[0]) || len(w) == 3 && slices.Contains(connTypes, w[0])
 	// sameFirst: c takes the same first argument as cmd (user list TARGET
 	// after user add TARGET USER), so {} fills it
 	sameFirst := func(c *cobra.Command) bool {
@@ -204,8 +204,8 @@ func useArgs(c *cobra.Command) []string {
 // itemCommands; "" finds the kind in the inventory (a server, conn or VPN).
 // The show of every provider of a conn type joins it at start.
 var showKinds = map[string]string{
-	"host ssh show": "", "conn show": "",
-	"group list": "group", "credential key show": "key", "credential password show": "secret",
+	"host ssh show": "",
+	"group list":    "group", "credential key show": "key", "credential password show": "secret",
 	"credential token show": "secret", "config get": "setting",
 	"snippet show": "recipe",
 }

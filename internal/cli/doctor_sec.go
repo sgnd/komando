@@ -27,7 +27,7 @@ type securityCheck struct {
 	Warning bool   `json:"warning,omitempty"`
 	Detail  string `json:"detail"`
 	// Fix is the one komando command that puts this right, as the words
-	// to run (["komando", "conn", "edit", "db2", "--protected"]), when
+	// to run (["komando", "database", "postgres", "edit", "db2", "--protected"]), when
 	// there is exactly one, it asks nothing and needs nothing filled in,
 	// and it is right whatever else is true. The detail says the same in
 	// prose; a program reads Fix and never takes a command out of text.
@@ -221,7 +221,7 @@ func plainConn(c *store.Conn) string {
 	// what to run to fix it: the same URL with verified TLS
 	fix := func(why string) string {
 		if u := verifiedTLSURL(c.URL, t.Kind.Name); u != "" {
-			why += "; to fix it, if the server has TLS: komando conn edit " + c.Name + " --url '" + u + "', or reach it --via an SSH server"
+			why += "; to fix it, if the server has TLS: " + entryCmd(entryWords(c), "edit", c.Name) + " --url '" + u + "', or reach it --via an SSH server"
 		}
 		return why
 	}

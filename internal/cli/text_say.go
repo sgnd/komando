@@ -206,8 +206,8 @@ func otherKindSay(st *store.State, cmd *cobra.Command, kind, name, one string) (
 	default:
 		return "", ""
 	}
-	// `conn edit web1` for a server: the same verb where a server has it
-	if top := topCommand(cmd); cmd.HasParent() && (top == "host" || top == "conn" || top == "vpn") && top != kind {
+	// `host ssh edit pg` for a conn: the same verb under the entry's own path
+	if top := topCommand(cmd); cmd.HasParent() && (top == "host" || top == "vpn") && top != kind {
 		if words := sameVerbPath(cmd.Root(), st, kind, name, cmd.Name()); words != nil {
 			use = "use `komando " + strings.Join(words, " ") + " " + name + "`"
 		}
@@ -217,7 +217,7 @@ func otherKindSay(st *store.State, cmd *cobra.Command, kind, name, one string) (
 
 // sameVerbPath is the command that does verb for the entry name of kind: a
 // server's under its provider (host ssh edit), a VPN's under its kind, a
-// conn's remove spelled rm. nil when there is none.
+// conn's under its type and provider. nil when there is none.
 func sameVerbPath(root *cobra.Command, st *store.State, kind, name, verb string) []string {
 	words := []string{kind}
 	switch kind {
@@ -229,13 +229,15 @@ func sameVerbPath(root *cobra.Command, st *store.State, kind, name, verb string)
 		if v := st.Vpns[name]; v != nil {
 			words = append(words, v.Kind)
 		}
+	case "conn":
+		if words = entryWords(st.Conns[name]); words == nil {
+			return nil
+		}
 	}
-	if verb == "rm" && kind != "conn" {
+	if verb == "rm" {
 		verb = "remove"
-	} else if verb == "remove" && kind == "conn" {
-		verb = "rm"
 	}
-	path := append(words, verb)
+	path := append(slices.Clone(words), verb)
 	if c, rest, err := root.Find(path); err == nil && len(rest) == 0 && c.Name() == verb {
 		return path
 	}
@@ -250,24 +252,29 @@ var addHintProviders = map[string]string{"database": "postgres", "cache": "redis
 // addHint says how to add the first of what a command works with. A person
 // at a terminal can type the add command alone, which asks step by step.
 func addHint(cl *call, family, wanted string) string {
+	typ := typeWord(family)
+	first := addHintProviders[typ] // the provider a moved type's add names
+	if !slices.Contains(movedTypes, typ) {
+		first = ""
+	}
+	conn := family != "host" && family != "vpn" && wanted == "conn"
 	if cl.interactive() {
 		cmd := "host ssh add"
-		first := addHintProviders[typeWord(family)] // the provider a moved type's add names
 		switch {
-		case first != "" && slices.Contains(movedTypes, typeWord(family)):
-			cmd = typeWord(family) + " " + first + " add"
-		case familyWord[family] != [2]string{}:
-			cmd = family + " add"
-		case family == "conn" || family != "host" && family != "vpn" && wanted == "conn":
-			cmd = "conn add"
+		case first != "":
+			cmd = typ + " " + first + " add"
+		case conn:
+			cmd = "database postgres add"
 		case family == "vpn" || wanted == "vpn":
 			return "type `komando vpn KIND add`, with the kind in place of KIND: it asks step by step"
 		}
 		return "type `komando " + cmd + "`: it asks step by step"
 	}
 	switch {
-	case familyWord[family] != [2]string{} || family == "conn" || family != "host" && family != "vpn" && wanted == "conn":
-		return "add one with `komando conn add NAME URL` (`komando conn kinds` lists the kinds)"
+	case first != "":
+		return "add one with `komando " + typ + " " + first + " add NAME URL` (`komando " + typ + " --help` lists its providers)"
+	case conn:
+		return "add one with its type's add, such as `komando database postgres add NAME URL` (`komando --help` lists the types)"
 	case family == "vpn" || wanted == "vpn":
 		return "add one with `komando vpn KIND add NAME` (`komando vpn --help` lists the kinds)"
 	}
