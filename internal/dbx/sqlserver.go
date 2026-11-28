@@ -168,7 +168,7 @@ func isMSNoDatabase(err error) bool { return mssqlNumber(err) == 4060 }
 func mssqlErr(err error) error {
 	var me mssql.Error
 	if !errors.As(err, &me) {
-		return out.Errf(out.ExitRemote, "DB_ERROR", "fix the SQL; `komando db schema CONN TABLE` shows columns and types", "%v", err)
+		return out.Errf(out.ExitRemote, "DB_ERROR", "fix the SQL; read the table's columns from the catalog with `komando database KIND query CONN`", "%v", err)
 	}
 	switch me.Number {
 	case 137, 8178: // a @p placeholder without its --arg
@@ -178,7 +178,7 @@ func mssqlErr(err error) error {
 	case 3906: // a read-only database or replica
 		return out.Errf(out.ExitRemote, "DB_ERROR", "this database is read-only (a replica, or set READ_ONLY); change data on the primary", "%s (error %d)", me.Message, me.Number)
 	}
-	return out.Errf(out.ExitRemote, "DB_ERROR", "fix the SQL; `komando db schema CONN TABLE` shows columns and types", "%s (error %d)", me.Message, me.Number)
+	return out.Errf(out.ExitRemote, "DB_ERROR", "fix the SQL; read the table's columns from the catalog with `komando database KIND query CONN`", "%s (error %d)", me.Message, me.Number)
 }
 
 // mssqlBinary are the types whose bytes are data, not text.

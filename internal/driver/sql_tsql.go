@@ -297,11 +297,11 @@ func tsqlStatement(ts []token, risk Risk, rules []string) (Risk, []string, error
 		case tsqlTx[w] && !(w == "ROLLBACK" && word(i-1) == "WITH"): // ALTER DATABASE ... WITH ROLLBACK IMMEDIATE
 			return 0, nil, out.Errf(out.ExitUsage, "SQL_TX_CONTROL",
 				"leave transactions to komando, and send each statement on its own (BEGIN ... END blocks and TRY ... CATCH belong in a stored procedure)",
-				"%s is not allowed in komando db", w)
+				"%s is not allowed in komando database query", w)
 		case txSettings[w] || planSettings[w]:
 			return 0, nil, out.Errf(out.ExitUsage, "SQL_TX_CONTROL",
-				"leave this setting to komando: it runs SQL in its own transaction, and `komando db explain` shows plans",
-				"changing %s is not allowed in komando db", strings.ToLower(w))
+				"leave this setting to komando: it sets the transaction and the plan options itself",
+				"changing %s is not allowed in komando database query", strings.ToLower(w))
 		case (w == "EXEC" || w == "EXECUTE") && !privilegeList, w == "CALL" && i > 0 && ts[i-1].punct == '{':
 			flag("sql-opaque")
 		case w == "KILL" || w == "SHUTDOWN":

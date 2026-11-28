@@ -192,7 +192,7 @@ SELECT job_id, project_id, user_email AS user, job_type, statement_type, state,
        total_bytes_processed AS bytes_processed, LEFT(query, 500) AS query
 FROM %s.INFORMATION_SCHEMA.JOBS
 WHERE state != 'DONE' AND creation_time > TIMESTAMP_SUB(CURRENT_TIMESTAMP(), INTERVAL 2 DAY)
-  AND IFNULL(query, '') NOT LIKE '%%komando db activity%%'
+  AND IFNULL(query, '') NOT LIKE '%%komando db-activity%%'
 ORDER BY creation_time`
 
 func bigqueryActivity(ctx context.Context, db *sql.DB) ([]map[string]any, error) {
@@ -256,11 +256,11 @@ func bigqueryKill(ctx context.Context, db *sql.DB, pid int64, session bool) erro
 			return cn.c.cancelJob(ctx, bqJobRef{ProjectID: project, JobID: id, Location: loc})
 		})
 	}
-	return out.Errf(out.ExitNotFound, "SESSION_NOT_FOUND", "list running jobs with `komando db activity CONN`", "no running job %d", pid)
+	return out.Errf(out.ExitNotFound, "SESSION_NOT_FOUND", "list running jobs with `komando database bigquery query CONN` on INFORMATION_SCHEMA.JOBS", "no running job %d", pid)
 }
 
 func bqNoLocks() error {
 	return out.Errf(out.ExitUsage, "NOT_SUPPORTED",
-		"BigQuery has no locks to wait for: `komando db activity CONN` shows the jobs that are not done",
+		"BigQuery has no locks to wait for: a query on INFORMATION_SCHEMA.JOBS (`komando database bigquery query CONN`) shows the jobs that are not done",
 		"db locks is not available for bigquery")
 }

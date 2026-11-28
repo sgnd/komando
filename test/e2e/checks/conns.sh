@@ -41,23 +41,17 @@ check "pg dry run rolls back" 2 "$($K database postgres query pg --write --dry-r
 q $K database postgres backup pg --to "$TMP/pg.sql.gz"
 mkdir -p "$TMP/dumps"
 check "database postgres backup --to a folder names the file after the conn" True "$($K database postgres backup pg --to "$TMP/dumps/" | jget 'd["data"]["file"].endswith("/pg-'"$(date +%F)"'.sql.gz")' || true)"
-check "a db hint names the conn" True "$($K db schema pg no_such_table | jget '"komando db schema pg" in d["error"]["hint"]' || true)"
 check "pg dump is private" 600 "$(stat -c %a "$TMP/pg.sql.gz" 2>/dev/null || stat -f %Lp "$TMP/pg.sql.gz")"
 q $K database postgres query pg --write --allow-dangerous "drop table t; drop sequence s"
 q $K database postgres restore pg --from "$TMP/pg.sql.gz" --allow-dangerous
 check "pg restore brings rows back" 2 "$($K database postgres query pg 'select count(*) from t' | jget 'd["data"]["results"][0]["rows"][0][0]')"
-check "db info" primary "$($K db info pg | jget 'd["data"]["role"]')"
-check "db sizes lists the table" True "$($K db sizes pg | jget 'any(r["name"]=="t" for r in d["data"]["tables"])')"
-check "db locks answers" 0 "$($K db locks pg | jget 'd["data"]["count"]')"
 q $K database postgres query pg --write "create table t2(id int primary key, t_id int references t(id) on delete cascade); insert into t2 values (1, 1)"
-check "db schema shows foreign keys" "foreign key" "$($K db schema pg t2 | jget 'd["data"]["tables"][0]["constraints"][0]["type"]')"
 ($K database postgres query pg 'select pg_sleep(30)' --timeout 60s > "$TMP/slow.json" 2>&1 &)
-for _ in $(seq 1 20); do PID=$($K db activity pg | jget '[s["pid"] for s in d["data"]["sessions"] if "pg_sleep" in (s.get("query") or "")][0]' 2>/dev/null) && break; sleep 1; done
-check "db activity sees the slow query" True "$([ -n "$PID" ] && echo True || echo False)"
-check "db kill --dry-run names the query" True "$($K db kill pg "$PID" --dry-run | jget '"pg_sleep" in d["data"]["session"]["query"]')"
-check "db kill --session needs --allow-dangerous" POLICY_BLOCKED "$($K db kill pg "$PID" --session | jget 'd["error"]["code"]' || true)"
-check "db kill --session --dry-run says it would be blocked" POLICY_BLOCKED "$($K db kill pg "$PID" --session --dry-run | jget 'd["meta"]["would_be_blocked"]["code"]' || true)"
-check "db kill cancels it" "cancel query" "$($K db kill pg "$PID" | jget 'd["data"]["done"]')"
+for _ in $(seq 1 20); do PID=$($K database postgres query pg "select pid from pg_stat_activity where query like '%pg_sleep(30)%' and pid <> pg_backend_pid()" | jget 'd["data"]["results"][0]["rows"][0][0]' 2>/dev/null) && break; sleep 1; done
+check "pg_stat_activity sees the slow query" True "$([ -n "$PID" ] && echo True || echo False)"
+check "pg_terminate_backend needs --allow-dangerous" POLICY_BLOCKED "$($K database postgres query pg --write "select pg_terminate_backend($PID)" | jget 'd["error"]["code"]' || true)"
+check "pg_terminate_backend --dry-run says it would be blocked" POLICY_BLOCKED "$($K database postgres query pg --write --dry-run "select pg_terminate_backend($PID)" | jget 'd["meta"]["would_be_blocked"]["code"]' || true)"
+check "pg_cancel_backend cancels it" True "$($K database postgres query pg --write --allow-dangerous "select pg_cancel_backend($PID)" | jget 'd["ok"]')"
 for _ in $(seq 1 10); do grep -q '"ok"' "$TMP/slow.json" 2>/dev/null && break; sleep 1; done
 check "the cancelled query stopped" False "$(jget 'd["ok"]' < "$TMP/slow.json")"
 q $K database postgres backup pg --to "$TMP/t2.dump" --format custom --table public.t2
@@ -90,10 +84,6 @@ q $K database mysql backup maria --to "$TMP/maria.sql"
 q $K database mysql query maria --write --yes --allow-dangerous "drop table p"
 q $K database mysql restore maria --from "$TMP/maria.sql" --yes --allow-dangerous
 check "maria restore brings rows back" 2 "$($K database mysql query maria 'select count(*) from p' | jget 'd["data"]["results"][0]["rows"][0][0]')"
-check "maria db info" primary "$($K db info maria | jget 'd["data"]["role"]')"
-check "maria db sizes" True "$($K db sizes maria | jget 'any(r["name"]=="p" for r in d["data"]["tables"])')"
-check "maria db activity answers" True "$($K db activity maria --all | jget '"sessions" in d["data"]')"
-check "maria db locks names the missing privilege" DB_PRIVILEGE "$($K db locks maria | jget 'd["error"]["code"]' || true)"
 
 # redis
 q $K cache redis raw cache --write -- SET greeting halo

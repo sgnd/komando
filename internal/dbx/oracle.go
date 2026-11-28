@@ -182,7 +182,7 @@ func oracleErr(err error) error {
 	msg := strings.TrimSpace(firstLine(err.Error()))
 	switch n {
 	case 0:
-		return out.Errf(out.ExitRemote, "DB_ERROR", "fix the SQL; `komando db schema CONN TABLE` shows columns and types", "%s", msg)
+		return out.Errf(out.ExitRemote, "DB_ERROR", "fix the SQL; read the table's columns from the catalog with `komando database KIND query CONN`", "%s", msg)
 	case 1008, 1006: // not all variables bound, bind variable does not exist
 		return out.Errf(out.ExitUsage, "USAGE", "give one --arg per placeholder (:1, :2, ...), in order", "%s", msg)
 	case 1456, 16000: // a write in a read-only transaction, a read-only standby
@@ -190,17 +190,17 @@ func oracleErr(err error) error {
 	case 1031: // insufficient privileges
 		return out.Errf(out.ExitRemote, "DB_PRIVILEGE", "the conn's user lacks this right; ask an admin to grant it, or use a conn with an admin user", "%s", msg)
 	case 1919: // role does not exist
-		return out.Errf(out.ExitRemote, "DB_ERROR", "check the role's name: `komando db user list CONN` lists users and roles; names without \"quotes\" are upper case in Oracle", "%s", msg)
+		return out.Errf(out.ExitRemote, "DB_ERROR", "check the role's name (`komando database oracle query CONN` on DBA_ROLES lists roles); names without \"quotes\" are upper case in Oracle", "%s", msg)
 	case 1749: // GRANT or REVOKE to or from oneself
 		return out.Errf(out.ExitRemote, "DB_ERROR", "a user cannot grant to or revoke from itself; name another user, or run it from a conn with another user", "%s", msg)
 	case 942: // table or view does not exist (also a missing grant on it)
-		return out.Errf(out.ExitRemote, "DB_ERROR", "check the name (`komando db schema CONN`); names without \"quotes\" are upper case in Oracle, and a table you have no grant on looks missing too", "%s", msg)
+		return out.Errf(out.ExitRemote, "DB_ERROR", "check the name (list the tables with `komando database KIND query CONN`); names without \"quotes\" are upper case in Oracle, and a table you have no grant on looks missing too", "%s", msg)
 	case 1466: // the table's definition is newer than the read-only transaction can see
 		return out.Errf(out.ExitRemote, "DB_ERROR", "the table was created or altered a moment ago; run the query again in a few seconds", "%s", msg)
 	case 1013: // cancelled
 		return out.Errf(out.ExitTimeout, "TIMEOUT", "narrow the query (WHERE, FETCH FIRST n ROWS ONLY) or raise --timeout", "%s", msg)
 	}
-	return out.Errf(out.ExitRemote, "DB_ERROR", "fix the SQL; `komando db schema CONN TABLE` shows columns and types", "%s", msg)
+	return out.Errf(out.ExitRemote, "DB_ERROR", "fix the SQL; read the table's columns from the catalog with `komando database KIND query CONN`", "%s", msg)
 }
 
 // runOraclePlan runs one statement for db explain: EXPLAIN PLAN asks

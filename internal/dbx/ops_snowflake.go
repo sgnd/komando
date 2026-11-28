@@ -95,12 +95,12 @@ func snowflakeKill(ctx context.Context, db *sql.DB, pid int64, session bool) err
 		_, err = db.ExecContext(ctx, "SELECT SYSTEM$CANCEL_QUERY(?)", id)
 		return err
 	}
-	return out.Errf(out.ExitNotFound, "SESSION_NOT_FOUND", "list running queries with `komando db activity CONN`", "no running query %d", pid)
+	return out.Errf(out.ExitNotFound, "SESSION_NOT_FOUND", "list running queries with `komando database snowflake query CONN` on INFORMATION_SCHEMA.QUERY_HISTORY", "no running query %d", pid)
 }
 
 // sfNoLocks is db locks on Snowflake.
 func sfNoLocks() error {
 	return out.Errf(out.ExitUsage, "NOT_SUPPORTED",
-		"`komando db activity CONN` shows queries with state BLOCKED; SHOW LOCKS IN ACCOUNT (with --write, as an account admin) lists the locks",
+		"a query on INFORMATION_SCHEMA.QUERY_HISTORY (`komando database snowflake query CONN`) shows queries with state BLOCKED; SHOW LOCKS IN ACCOUNT (with --write, as an account admin) lists the locks",
 		"db locks is not available for snowflake")
 }

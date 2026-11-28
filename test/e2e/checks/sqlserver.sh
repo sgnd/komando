@@ -37,22 +37,13 @@ check "a second statement without ; is caught" WRITE_REQUIRES_FLAG "$($K databas
 check "a bare procedure name is a procedure call" WRITE_REQUIRES_FLAG "$($K database sqlserver query shop-mssql 'sp_who' | jget 'd["error"]["code"]')"
 check "sqlserver delete-all is destructive" POLICY_BLOCKED "$($K database sqlserver query shop-mssql --write 'delete from dbo.orders' | jget 'd["error"]["code"]')"
 check "sqlserver commit is refused" SQL_TX_CONTROL "$($K database sqlserver query shop-mssql 'select 1 commit' | jget 'd["error"]["code"]')"
-check "sqlserver schema lists the table" "['dbo.orders']" "$($K db schema shop-mssql | jget '[t["schema"] + "." + t["name"] for t in d["data"]["tables"]]')"
-check "sqlserver schema shows the identity" "['id']" "$($K db schema shop-mssql dbo.orders | jget '[c["name"] for c in d["data"]["tables"][0]["columns"] if c.get("identity")]')"
-check "sqlserver info" primary "$($K db info shop-mssql | jget 'd["data"]["role"]')"
-check "sqlserver explain plans a delete without --write" True "$($K db explain shop-mssql 'delete from dbo.orders where id = 1' | jget 'any("Delete" in r[0] for r in d["data"]["results"][0]["rows"])')"
-check "sqlserver explain ran nothing" 2 "$($K database sqlserver query shop-mssql 'select count(*) from dbo.orders' | jget 'd["data"]["results"][0]["rows"][0][0]')"
-check "sqlserver sizes lists the table" True "$($K db sizes shop-mssql | jget 'any(t["name"] == "orders" for t in d["data"]["tables"])')"
-check "sqlserver activity answers" True "$($K db activity shop-mssql --all | jget 'd["ok"]')"
-check "sqlserver kill needs --session" NOT_SUPPORTED "$($K db kill shop-mssql 99 | jget 'd["error"]["code"]')"
-q $K db user add shop-mssql sales_ro --password-ref credential:mssql-ro --allow-dangerous
-q $K db grant shop-mssql sales_ro --privileges SELECT --on schema:dbo --allow-dangerous
+q $K database sqlserver query shop-mssql --write --allow-dangerous "create login sales_ro with password = 'Ro-pass-1x'; create user sales_ro for login sales_ro"
+q $K database sqlserver query shop-mssql --write --allow-dangerous 'grant select on schema::dbo to sales_ro'
 q $K conn add ro-mssql 'sqlserver://sales_ro@mssql:1433/e2e_sales' --via bastion --password-ref credential:mssql-ro
 check "sqlserver: the new user logs in with the vault password" 2 "$($K database sqlserver query ro-mssql 'select count(*) from dbo.orders' | jget 'd["data"]["results"][0]["rows"][0][0]')"
 check "sqlserver: and may only read what was granted" False "$($K database sqlserver query ro-mssql --write "insert into dbo.orders (item) values (N'x')" | jget 'd["ok"]')"
-check "sqlserver db user show shows SELECT on dbo" True "$($K db user show shop-mssql sales_ro | jget 'any(g["object"] == "dbo" and "SELECT" in g["privileges"] for g in d["data"]["grants"])')"
-q $K db user rm shop-mssql sales_ro --allow-dangerous
-check "sqlserver db user rm removed it" False "$($K db user ls shop-mssql | jget 'any(u["name"] == "sales_ro" for u in d["data"]["users"])')"
+q $K database sqlserver query shop-mssql --write --allow-dangerous 'drop user sales_ro'
+q $K database sqlserver query sa-mssql --write --allow-dangerous 'drop login sales_ro'
 check "sqlserver has no backup command" USAGE "$($K database sqlserver backup shop-mssql | jget 'd["error"]["code"]')"
 check "no sqlserver password in the audit log" 0 "$(audit_text | grep -c -E 'Sales-pass|Ro-pass-1x' || true)"
 q $K conn rm ro-mssql shop-mssql

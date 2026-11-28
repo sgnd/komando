@@ -198,7 +198,7 @@ func otherKindSay(st *store.State, cmd *cobra.Command, kind, name, one string) (
 		if w, ok := familyWord[f]; one == "conn" || one == "server, conn or VPN" || ok && w[0] == one {
 			return "", ""
 		}
-		what, use = "a "+c.Kind+" conn", "use it with `komando "+cmp.Or(f, "conn")+"`"
+		what, use = "a "+c.Kind+" conn", "use it with `komando "+cmp.Or(connCommand(c), "conn")+"`"
 	case "vpn":
 		if one == "VPN" || one == "server, conn or VPN" {
 			return "", ""

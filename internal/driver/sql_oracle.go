@@ -283,7 +283,7 @@ func oracleStatement(ts []token) (Risk, []string, error) {
 	}
 	switch first {
 	case "EXPLAIN":
-		return 0, nil, out.Errf(out.ExitUsage, "USAGE", "use `komando db explain CONN SQL`: it shows the plan with DBMS_XPLAN",
+		return 0, nil, out.Errf(out.ExitUsage, "USAGE", "komando does not send EXPLAIN PLAN; read a plan of a statement that ran from V$SQL_PLAN with a query",
 			"EXPLAIN PLAN writes into PLAN_TABLE")
 	case "AUDIT", "NOAUDIT":
 		flag("sql-server-config")
@@ -312,7 +312,7 @@ func oracleStatement(ts []token) (Risk, []string, error) {
 			w == "SET" && word(i+1) == "TRANSACTION":
 			return 0, nil, out.Errf(out.ExitUsage, "SQL_TX_CONTROL",
 				"leave transactions to komando: without --write it runs a read-only transaction, with --write one transaction that --dry-run rolls back",
-				"%s is not allowed in komando db", strings.ToLower(w))
+				"%s is not allowed in komando database query", strings.ToLower(w))
 		case (w == "EXECUTE" || w == "EXEC") && first != "GRANT" && first != "REVOKE":
 			flag("sql-opaque")
 		case remotePackages[name], oracleXMLParse[name] && builtXML(ts, i+1):

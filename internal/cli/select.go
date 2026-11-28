@@ -423,7 +423,18 @@ func useFor(h *store.Host, c *store.Conn) string {
 	if h != nil {
 		return "a server: use `komando host ssh exec` and the other server commands"
 	}
-	return fmt.Sprintf("a %s conn: use `komando %s`", c.Kind, inventory.ConnFamily(c))
+	return fmt.Sprintf("a %s conn: use `komando %s`", c.Kind, connCommand(c))
+}
+
+// connCommand is the words after komando that work with a conn: its family
+// (cache, storage, cluster), or `database PROVIDER` for a database.
+func connCommand(c *store.Conn) string {
+	f := inventory.ConnFamily(c)
+	if f != "db" {
+		return f
+	}
+	k, _ := driver.Lookup(c.Kind)
+	return "database " + providerWord(k)
 }
 
 // skipVpns reports the VPNs a selector picked; no command acts on a VPN

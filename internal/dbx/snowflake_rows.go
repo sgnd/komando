@@ -254,19 +254,19 @@ func snowflakeErr(err error) error {
 	case strings.Contains(low, "does not have a current database"):
 		return out.Errf(out.ExitRemote, "DB_ERROR", "add the database to the conn URL: snowflake://USER@ACCOUNT/DATABASE/SCHEMA", "%s", e)
 	case e.Code == "003001" || strings.Contains(low, "insufficient privileges"):
-		return out.Errf(out.ExitRemote, "DB_PRIVILEGE", "the conn's role lacks this right; `komando db user show CONN ROLE` shows what it has, ?role= in the URL picks another", "%s", e)
+		return out.Errf(out.ExitRemote, "DB_PRIVILEGE", "the conn's role lacks this right; SHOW GRANTS TO ROLE through `komando database snowflake query CONN` shows what it has, ?role= in the URL picks another", "%s", e)
 	case e.Code == "000630" || strings.Contains(low, "statement reached its statement or warehouse timeout"):
 		return out.Errf(out.ExitTimeout, "TIMEOUT", "narrow the query (WHERE, LIMIT) or raise --timeout", "%s", e)
 	case e.Code == "000604":
-		return out.Errf(out.ExitRemote, "DB_ERROR", "someone stopped this query (`komando db kill`, or SYSTEM$CANCEL_QUERY); run it again if it is still needed", "%s", e)
+		return out.Errf(out.ExitRemote, "DB_ERROR", "someone stopped this query (SYSTEM$CANCEL_QUERY); run it again if it is still needed", "%s", e)
 	case strings.Contains(low, "statement count"):
 		return out.Errf(out.ExitUsage, "USAGE", "Snowflake read more than one statement where komando saw one, so nothing ran: send each statement on its own", "%s", e)
 	case e.Status == http.StatusTooManyRequests:
 		return out.Errf(out.ExitRemote, "DB_ERROR", "Snowflake is limiting requests from this account; wait a little and run it again", "%s", e)
 	case e.Code == "002003" || strings.Contains(low, "does not exist or not authorized"):
-		return out.Errf(out.ExitRemote, "DB_ERROR", "check the name (`komando db schema CONN`), and that the conn's role may see it (?role= in the URL); names without \"quotes\" are upper case", "%s", e)
+		return out.Errf(out.ExitRemote, "DB_ERROR", "check the name (list the tables with `komando database KIND query CONN`), and that the conn's role may see it (?role= in the URL); names without \"quotes\" are upper case", "%s", e)
 	}
-	return out.Errf(out.ExitRemote, "DB_ERROR", "fix the SQL; `komando db schema CONN TABLE` shows columns and types", "%s", e)
+	return out.Errf(out.ExitRemote, "DB_ERROR", "fix the SQL; read the table's columns from the catalog with `komando database KIND query CONN`", "%s", e)
 }
 
 // sfConnectErr is snowflakeErr for the first statement of a connection:

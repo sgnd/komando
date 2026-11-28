@@ -23,7 +23,7 @@ func MongoSession(ctx context.Context, m *Mongo, opid int64) (map[string]any, er
 			return r, nil
 		}
 	}
-	return nil, out.Errf(out.ExitNotFound, "SESSION_NOT_FOUND", "list operations with `komando db activity CONN --all`", "no operation %d", opid)
+	return nil, out.Errf(out.ExitNotFound, "SESSION_NOT_FOUND", "list operations with `komando database mongodb query CONN '{\"currentOp\": 1, \"$all\": true, \"$db\": \"admin\"}'`", "no operation %d", opid)
 }
 
 // MongoKill stops one operation (killOp). The client stays connected.

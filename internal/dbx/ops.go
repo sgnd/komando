@@ -307,7 +307,7 @@ func Session(ctx context.Context, db *sql.DB, kind string, pid int64) (map[strin
 			return r, nil
 		}
 	}
-	return nil, out.Errf(out.ExitNotFound, "SESSION_NOT_FOUND", "list sessions with `komando db activity CONN --all`", "no session %d", pid)
+	return nil, out.Errf(out.ExitNotFound, "SESSION_NOT_FOUND", "list sessions with `komando database KIND query CONN` on the server's session view", "no session %d", pid)
 }
 
 // Kill cancels the session's running query, or with session ends the

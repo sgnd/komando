@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -82,6 +83,14 @@ func TestRemovedGone(t *testing.T) {
 	for _, id := range removedIDs {
 		if _, ok := ids[id]; ok {
 			t.Errorf("removed command %q is in the tree", id)
+		}
+	}
+	// db user add and db user passwd are gone with --password-ref and its
+	// SECRET_DESTINATION guard, on purpose (spec rows 72 and 74): the accepted
+	// loss is queryPasswordLost, and TestUserPasswordRefGoneOnPurpose pins it.
+	for _, id := range []string{"db.user.add", "db.user.passwd"} {
+		if !slices.Contains(removedIDs, id) {
+			t.Errorf("%s is not in removedIDs: its accepted loss (queryPasswordLost) has no removed command", id)
 		}
 	}
 	forms := map[string][]*regexp.Regexp{}

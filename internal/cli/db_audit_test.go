@@ -37,7 +37,7 @@ func TestDBHintNamesConn(t *testing.T) {
 	mustRun(t, "conn", "add", "lite", "sqlite://"+filepath.Join(t.TempDir(), "app.db"))
 	mustRun(t, "database", "sqlite", "query", "lite", "--write", "create table t (id int)")
 	e := wantCode(t, "DB_ERROR", "database", "sqlite", "query", "lite", "select * from nosuch")
-	if !strings.Contains(e.Hint, "`komando db schema lite TABLE`") {
+	if !strings.Contains(e.Hint, "`komando database KIND query lite`") {
 		t.Errorf("hint %q", e.Hint)
 	}
 }
