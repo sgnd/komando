@@ -36,16 +36,17 @@ var removedCodes = []string{"CERT_PROBLEMS", "NO_CERTIFICATE", "TLS_HANDSHAKE_FA
 // removedGoneAllowed are the files that may still name a removed command: the
 // release history and the frozen v0.17 tables (they say what was there).
 var removedGoneAllowed = map[string]bool{
-	"CHANGELOG.md":                               true,
-	"internal/capability/today.go":               true,
-	"internal/capability/today_rows.go":          true,
-	"internal/capability/replaced.go":            true,
-	"internal/capability/fate.go":                true,
-	"internal/capability/cache.go":               true, // Carries: the IDs `cache redis raw` took over (TestMovedLeavesCarryTheirTables)
-	"internal/capability/cluster.go":             true, // rawCarries: the same for `cluster kubernetes raw`
-	"internal/capability/testdata/v0_17_ids.txt": true,
-	"internal/cli/root_removed.go":               true,
-	"internal/cli/root_removed_test.go":          true,
+	"CHANGELOG.md":                                true,
+	"internal/capability/today.go":                true,
+	"internal/capability/today_rows.go":           true,
+	"internal/capability/replaced.go":             true,
+	"internal/capability/fate.go":                 true,
+	"internal/capability/cache.go":                true, // Carries: the IDs `cache redis raw` took over (TestMovedLeavesCarryTheirTables)
+	"internal/capability/cluster.go":              true, // rawCarries: the same for `cluster kubernetes raw`
+	"internal/capability/testdata/v0_17_ids.txt":  true,
+	"internal/cli/root_removed.go":                true,
+	"internal/cli/root_removed_test.go":           true,
+	"internal/cli/testdata/skill_schema_open.txt": true, // the names the text still owes (C698), as data
 }
 
 // removedGoneRoots are the places that tell people or programs how to run

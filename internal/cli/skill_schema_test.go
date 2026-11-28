@@ -346,14 +346,7 @@ func (t *schemaTree) walk(file string, sp codeSpan, toks []string) []textFinding
 			}
 			if cur[0] == t.root || (len(cur[0].children) > 0 && !anyTakesWords(cur)) {
 				// the word is a command or subcommand the tree does not have
-				rest := []string{w}
-				for _, x := range toks[i+1:] {
-					if !lowerWord.MatchString(x) {
-						break
-					}
-					rest = append(rest, x)
-				}
-				return []textFinding{{file, sp.Line, "command", strings.Join(append(append([]string{"komando"}, path...), rest...), " ")}}
+				return []textFinding{{file, sp.Line, "command", strings.Join(append(append([]string{"komando"}, path...), w), " ")}}
 			}
 			words = false // an argument of a command that takes words
 		}
@@ -414,8 +407,8 @@ func TestSchemaCheckFindsWrongNames(t *testing.T) {
 		{"Run `komando host ssh exce web1`.", "command", "komando host ssh exce"},
 		{"Use `komando host ssh exec web1 --frobnicate -- ls`.", "flag", "komando host ssh exec --frobnicate"},
 		{"```\nkomando fs cat web1 /etc/hosts --nope\n```", "flag", "komando fs cat --nope"},
-		{"Run `komando svc status web1 nginx`.", "command", "komando svc status"},
-		{"Then `svc daemon-reload`.", "command", "komando svc daemon-reload"},
+		{"Run `komando svc status web1 nginx`.", "command", "komando svc"},
+		{"Then `svc daemon-reload`.", "command", "komando svc"},
 		{"Look at the `facts` warnings.", "command", "komando facts"},
 		{"With `--attach ID --frobnicate` read it.", "flag", "--frobnicate"},
 		{"Run `komando database KIND frobnicate NAME`.", "command", "komando database KIND frobnicate"},
@@ -480,12 +473,15 @@ func skillSchemaFiles(t *testing.T) []string {
 	return files
 }
 
-// namedToSayItIsMissing are commands the text names to say that they do not
-// exist ("There is no `database oracle backup`"): not a stale name.
+// namedToSayItIsMissing are the names the text uses without meaning a
+// command: commands it names to say they do not exist ("There is no
+// `database oracle backup`") and a line komando prints ("komando: waiting
+// for another komando process ...").
 var namedToSayItIsMissing = map[string]bool{
-	"komando database sqlserver backup": true, "komando database oracle backup": true,
-	"komando database clickhouse backup": true, "komando database snowflake backup": true,
-	"komando database bigquery backup": true, "komando database mongodb shell": true,
+	"komando process":            true,
+	"komando database sqlserver": true, "komando database oracle": true,
+	"komando database clickhouse": true, "komando database snowflake": true,
+	"komando database bigquery": true, "komando database mongodb shell": true,
 }
 
 func TestTextNamesAreInSchema(t *testing.T) {
