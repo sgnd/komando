@@ -336,7 +336,7 @@ var askLoginOnScreen = func(cl *call, text string) (pw string, given, shown bool
 	defer cancel()
 	switch runtime.GOOS {
 	case "darwin":
-		b, err := exec.CommandContext(ctx, "/usr/bin/osascript", appleScriptArgs(loginDialogScript, text)...).Output()
+		b, err := loginDialogCmd(ctx, "/usr/bin/osascript", text).Output()
 		var ee *exec.ExitError
 		if err != nil && !errors.As(err, &ee) {
 			return "", false, false
@@ -348,13 +348,9 @@ var askLoginOnScreen = func(cl *call, text string) (pw string, given, shown bool
 		if cl.getenv("DISPLAY") == "" && cl.getenv("WAYLAND_DISPLAY") == "" {
 			return "", false, false
 		}
-		if z := systemTool("zenity"); z != "" {
-			b, err := exec.CommandContext(ctx, z, "--entry", "--hide-text", "--title=komando: password", "--text="+text, "--ok-label=Log in", "--cancel-label=Cancel", "--no-markup", "--timeout=120").Output()
-			noteGaveUp(text, zenityTimedOut(err))
-			return strings.TrimSuffix(string(b), "\n"), err == nil, true
-		}
-		if k := systemTool("kdialog"); k != "" {
-			b, err := exec.CommandContext(ctx, k, "--title", "komando: password", "--password", text).Output()
+		if d, ok := findDialogTool(); ok {
+			b, err := d.ask(ctx, "komando: password", text, loginAskPrompt, "Log in", "Cancel")
+			noteGaveUp(text, d.gaveUp(err))
 			return strings.TrimSuffix(string(b), "\n"), err == nil, true
 		}
 	case "windows":
@@ -493,6 +489,15 @@ func connTarget(cl *call, st *store.State, c *store.Conn) askTarget {
 				"%s logs in with a password a person types each time (login ask), and no person is at a terminal here", label).NoFlag()
 		},
 	}
+}
+
+// loginAskPrompt asks for the password in the Linux and BSD window.
+const loginAskPrompt = "Type the password to log in:"
+
+// loginDialogCmd is the run of osascript (prog) that shows the macOS
+// password window.
+func loginDialogCmd(ctx context.Context, prog, text string) *exec.Cmd {
+	return exec.CommandContext(ctx, prog, appleScriptArgs(loginDialogScript, text)...)
 }
 
 // loginDialogScript is the macOS password window; item 1 of argv is

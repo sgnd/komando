@@ -702,12 +702,8 @@ var askMac = func(v approvalView, dbg io.Writer) (ans macOutcome, shown bool) {
 func macPanelRun(v approvalView, debug bool) macRun {
 	ctx, cancel := context.WithTimeout(context.Background(), macWindowTimeout)
 	defer cancel()
-	args := macArgs(v)
 	var errOut bytes.Buffer
-	if debug {
-		args = macDebugArgs(v)
-	}
-	cmd := exec.CommandContext(ctx, "/usr/bin/osascript", args...)
+	cmd := macPanelCmd(ctx, "/usr/bin/osascript", v, debug)
 	if debug {
 		cmd.Stderr = &errOut
 	}
@@ -717,6 +713,15 @@ func macPanelRun(v approvalView, debug bool) macRun {
 	r.errOut = errOut.Bytes()
 	r.ans, r.shown = macResult(r.out, r.err)
 	return r
+}
+
+// macPanelCmd is the run of osascript (prog) that shows the panel.
+func macPanelCmd(ctx context.Context, prog string, v approvalView, debug bool) *exec.Cmd {
+	args := macArgs(v)
+	if debug {
+		args = macDebugArgs(v)
+	}
+	return exec.CommandContext(ctx, prog, args...)
 }
 
 // macResult reads an osascript run of the panel. shown is false when
