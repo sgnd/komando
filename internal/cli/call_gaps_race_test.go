@@ -136,7 +136,10 @@ func TestHostKeyPinNeedsItsCall(t *testing.T) {
 // audit log; neither writes anything of the call the other reads (run
 // with -race).
 func TestOneCallPinsTwoKeysAtOnce(t *testing.T) {
-	startFakeServer(t)
+	srv := startFakeServer(t)
+	srv.mu.Lock()
+	srv.lag = 6 * time.Second // a runner slower than the 5 s connect budget
+	srv.mu.Unlock()
 	st, err := store.Load()
 	if err != nil {
 		t.Fatal(err)

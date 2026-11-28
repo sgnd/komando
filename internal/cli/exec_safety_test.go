@@ -25,7 +25,10 @@ import (
 // exec (command and input) and answers with chunks, a pause between them,
 // so the client reads them as separate reads.
 type fakeServer struct {
-	port   int
+	port int
+	// lag is how long each new connection waits before the server starts
+	// its handshake: a slow runner, on demand
+	lag    time.Duration
 	mu     sync.Mutex
 	execs  []fakeExec
 	chunks []string
@@ -111,6 +114,10 @@ func startFakeServer(t *testing.T) *fakeServer {
 }
 
 func (s *fakeServer) serve(nc net.Conn, cfg *ssh.ServerConfig) {
+	s.mu.Lock()
+	lag := s.lag
+	s.mu.Unlock()
+	time.Sleep(lag)
 	_, chans, reqs, err := ssh.NewServerConn(nc, cfg)
 	if err != nil {
 		return
