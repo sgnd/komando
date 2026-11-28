@@ -2,6 +2,7 @@ package cli
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -397,17 +398,40 @@ func TestKubeconfigFormWarnsOfASavedLogin(t *testing.T) {
 	}
 }
 
+// fakeKomandoEnv names the file the stand-in komando logs its arguments to.
+const fakeKomandoEnv = "KOMANDO_TEST_FAKE_KOMANDO_LOG"
+
+// fakeKomandoChild: when fakeKomandoEnv is set, this test binary is run as
+// komando (formRunAll runs os.Executable), as the same program on every
+// system, not a shell script. It logs its arguments and prints an import
+// result for `import`. Called first in TestMain.
+func fakeKomandoChild() {
+	log := os.Getenv(fakeKomandoEnv)
+	if log == "" {
+		return
+	}
+	f, err := os.OpenFile(log, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o600)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(2)
+	}
+	fmt.Fprintln(f, strings.Join(os.Args[1:], " "))
+	f.Close()
+	if len(os.Args) > 1 && os.Args[1] == "import" {
+		fmt.Println(`{"ok":true,"command":"import","data":{"action":"added","conns":["prod-2"],"hosts":[],"vpns":[],"recipes":[],"secrets":[],"skipped":[],"not_imported":[]},"meta":{}}`)
+	}
+	os.Exit(0)
+}
+
 // The runner reads the import's result instead of showing JSON, prints its
 // text, and runs the protect step for the returned names before the test.
 func TestFormRunAllProtectsTheNamesTheImportPrinted(t *testing.T) {
-	dir := t.TempDir()
-	log := filepath.Join(dir, "log")
-	self := filepath.Join(dir, "komando")
-	script := "#!/bin/sh\necho \"$@\" >> " + log + "\n" +
-		`[ "$1" = import ] && printf '%s\n' '{"ok":true,"command":"import","data":{"action":"added","conns":["prod-2"],"hosts":[],"vpns":[],"recipes":[],"secrets":[],"skipped":[],"not_imported":[]},"meta":{}}'` + "\nexit 0\n"
-	if err := os.WriteFile(self, []byte(script), 0o755); err != nil {
+	self, err := os.Executable()
+	if err != nil {
 		t.Fatal(err)
 	}
+	log := filepath.Join(t.TempDir(), "log")
+	t.Setenv(fakeKomandoEnv, log)
 	var stdout, stderr strings.Builder
 	savedOut, savedErr := tcl.out.W, tcl.out.Err
 	tcl.out.W, tcl.out.Err = &stdout, &stderr
@@ -419,9 +443,10 @@ func TestFormRunAllProtectsTheNamesTheImportPrinted(t *testing.T) {
 		t.Fatalf("code %d, err %v", code, err)
 	}
 	b, _ := os.ReadFile(log)
+	got := strings.ReplaceAll(string(b), "\r\n", "\n")
 	want := "import kubeconfig /f -o json\ncluster kubernetes edit prod-2 --protected\ntest prod-2\n"
-	if string(b) != want {
-		t.Errorf("ran:\n%swant:\n%s", b, want)
+	if got != want {
+		t.Errorf("ran:\n%swant:\n%s", got, want)
 	}
 	if !strings.Contains(stdout.String(), "prod-2") || strings.Contains(stdout.String(), `"ok"`) {
 		t.Errorf("the import's text is printed, not its JSON: %q", stdout.String())
