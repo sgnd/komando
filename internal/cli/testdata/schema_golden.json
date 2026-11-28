@@ -2355,7 +2355,7 @@
         "path": "komando conn list",
         "usage": "komando conn list [TARGET] [flags]",
         "short": "List conns",
-        "long": "Same as `komando list kind:conn`.",
+        "long": "Same as `komando list`.",
         "aliases": [
           "ls"
         ],
