@@ -22,6 +22,7 @@ iu_down() {
   docker network rm "$IU" >/dev/null 2>&1 || true
 }
 iu_down
+at_area_end iu_down
 mkdir -p "$SITE" "$TMP/ca"
 
 (cd "$R" && go build -tags e2elab -o "$TMP/releasesig" ./scripts/releasesig)
@@ -83,10 +84,18 @@ box() {
 }
 for _ in $(seq 1 30); do box curl -fsS -o /dev/null https://github.com/sgnd/komando/releases/latest 2>/dev/null && break; sleep 1; done
 
-# a refused install leaves no komando behind
-for bad in "$TAMPERED:does not match checksums.txt" "$OTHER_KEY:is not signed with the komando project's key" \
-           "$UNSIGNED:has no signature" "$REPLAYED:The release under $REPLAYED holds komando $OLD"; do
-  t=${bad%%:*} why=${bad#*:}
+# the bad releases: their tag, the words install.sh and update both refuse
+# them with, and update's error code (OTHER_KEY and REPLAYED share one, so
+# the words tell the signature check from the version check)
+BAD_TAG=("$TAMPERED" "$OTHER_KEY" "$UNSIGNED" "$REPLAYED")
+BAD_WHY=("does not match checksums.txt" "is not signed with the komando project's key" "has no signature" "holds komando $OLD")
+BAD_CODE=(CHECKSUM_MISMATCH RELEASE_SIGNATURE_INVALID RELEASE_SIGNATURE_NOT_FOUND RELEASE_SIGNATURE_INVALID)
+# bin_files: what the person's ~/.local/bin holds, on one line
+bin_files() { box ls -A /home/person/.local/bin </dev/null | paste -sd' ' -; }
+
+# a refused install into an empty folder leaves no komando behind
+for i in 0 1 2 3; do
+  t=${BAD_TAG[$i]} why=${BAD_WHY[$i]}
   o=$(box env KOMANDO_VERSION="$t" KOMANDO_INSTALL_DIR="/home/person/try-$t" sh <"$TMP/install.sh" 2>&1) && rc=0 || rc=$?
   check "install.sh refuses $t ($why)" "1 1 no" \
     "$rc $(grep -c -F "$why" <<<"$o") $(box test -e "/home/person/try-$t/komando" && echo yes || echo no)"
@@ -98,12 +107,21 @@ check "install.sh installs the newest release on a clean computer" "0 1" "$rc $(
 check "the installed komando --version is the newest release" "$OLD" "$(box "$PK" --version 2>/dev/null)"
 before=$(box sha256sum "$PK")
 
-# a refused update changes nothing
-for bad in "$TAMPERED:CHECKSUM_MISMATCH" "$OTHER_KEY:RELEASE_SIGNATURE_INVALID" \
-           "$UNSIGNED:RELEASE_SIGNATURE_NOT_FOUND" "$REPLAYED:RELEASE_SIGNATURE_INVALID"; do
-  t=${bad%%:*}
-  check "update to $t is refused: ${bad#*:}" "${bad#*:}" "$(box "$PK" -o json update "$t" 2>/dev/null | jget 'd["error"]["code"]' || true)"
-  check "update to $t leaves komando as it was" "$before" "$(box sha256sum "$PK")"
+# a refused install over an installed komando leaves it as it was
+for i in 0 1 2 3; do
+  t=${BAD_TAG[$i]} why=${BAD_WHY[$i]}
+  o=$(box env KOMANDO_VERSION="$t" sh <"$TMP/install.sh" 2>&1) && rc=0 || rc=$?
+  check "install.sh over komando $OLD refuses $t ($why)" "1 1" "$rc $(grep -c -F "$why" <<<"$o")"
+  check "install.sh refusing $t leaves komando and its folder as they were" "$before komando" "$(box sha256sum "$PK") $(bin_files)"
+done
+
+# a refused update changes nothing and leaves no temporary file
+for i in 0 1 2 3; do
+  t=${BAD_TAG[$i]} why=${BAD_WHY[$i]} code=${BAD_CODE[$i]}
+  o=$(box "$PK" -o json update "$t" 2>/dev/null) && rc=0 || rc=$?
+  check "update to $t is refused: $code ($why)" "failed $code 1" \
+    "$([ "$rc" -ne 0 ] && echo failed || echo "exit 0") $(jget 'd["error"]["code"]' <<<"$o" || true) $(jget 'd["error"]["message"]' <<<"$o" 2>/dev/null | grep -c -F "$why" || true)"
+  check "update to $t leaves komando and its folder as they were" "$before komando" "$(box sha256sum "$PK") $(bin_files)"
 done
 
 echo "$NEW" >"$SITE/latest"

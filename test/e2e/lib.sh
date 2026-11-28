@@ -116,7 +116,16 @@ lab_up() {
   DC up -d --build --wait "${SERVICES[@]}" >/dev/null 2>&1 || DC up -d --build "${SERVICES[@]}" >/dev/null
 }
 
+# at_area_end FN: lab_down runs FN as well, so containers a check starts
+# itself (outside the compose project) go even when the area fails midway
+AREA_END=()
+at_area_end() { AREA_END+=("$1"); }
+
 lab_down() {
+  local f
+  if [ "${KEEP:-0}" != 1 ]; then
+    for f in ${AREA_END[@]+"${AREA_END[@]}"}; do "$f"; done
+  fi
   [ "${#SERVICES[@]}" -gt 0 ] || return 0
   [ "${KEEP:-0}" = 1 ] || DC down -v >/dev/null 2>&1 || true
 }
