@@ -115,3 +115,29 @@ func TestSavedRecipeWithABuiltinSnippetName(t *testing.T) {
 		t.Errorf("after the remove, exec still says %v", e)
 	}
 }
+
+// The real-effect check judges each call, not each line: a line whose first
+// call reads the cache and whose second does not is caught (C721 T1).
+func TestNotWeakerJudgesEachCall(t *testing.T) {
+	b := production("pkg-security")
+	text := b.Text[snippet.Unix]
+	const was, now = "|| $PM -q $CC updateinfo", "|| $PM -q updateinfo"
+	if strings.Count(text, was) != 1 {
+		t.Fatalf("the text has %d of %q; update this test", strings.Count(text, was), was)
+	}
+	b.Text = map[snippet.Family]string{snippet.Unix: strings.Replace(text, was, now, 1)}
+	if notWeaker(b) == "" {
+		t.Errorf("a Read text whose second updateinfo call refreshes passed")
+	}
+	for text, refreshes := range map[string]bool{
+		"dnf -q -C check-update; dnf -q check-update":               true,
+		"dnf -q -C check-update && dnf -q updateinfo":               true,
+		"zypper -n --no-refresh list-updates | zypper list-patches": true,
+		"dnf -q -C check-update && dnf -q -C updateinfo":            false,
+		"zypper -n --no-refresh list-updates | grep -c v":           false,
+	} {
+		if got := listsWithoutTheCache(text) != ""; got != refreshes {
+			t.Errorf("%q: refreshes %v, want %v", text, got, refreshes)
+		}
+	}
+}

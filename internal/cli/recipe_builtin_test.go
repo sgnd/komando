@@ -268,14 +268,16 @@ func notWeaker(b snippet.Builtin) string {
 var (
 	indexCall = regexp.MustCompile(`\b(check-update|list-updates|list-patches|updateinfo)\b`)
 	cacheOnly = regexp.MustCompile(`(^|\s)(-C|--no-refresh)(\s|$)|\$CC\b|\$ZN\b`)
+	// a call ends at ;, |, ||, && or a new line
+	callSep = regexp.MustCompile(`\|\||&&|;|\||\n`)
 )
 
-// listsWithoutTheCache says which line of a Read text lists updates in a
+// listsWithoutTheCache says which call of a Read text lists updates in a
 // form that can refresh the package index, or "".
 func listsWithoutTheCache(text string) string {
-	for _, line := range strings.Split(text, "\n") {
-		if indexCall.MatchString(line) && !cacheOnly.MatchString(line) {
-			return "can refresh the package index (rule 3.1): " + strings.TrimSpace(line)
+	for _, call := range callSep.Split(text, -1) {
+		if indexCall.MatchString(call) && !cacheOnly.MatchString(call) {
+			return "can refresh the package index (rule 3.1): " + strings.TrimSpace(call)
 		}
 	}
 	return ""
