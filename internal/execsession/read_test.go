@@ -76,10 +76,27 @@ func TestReadScriptEnded(t *testing.T) {
 	if !st.Ended() || st.Exit != 3 || st.Truncated != 1024 || string(data) != "x\n" {
 		t.Fatalf("got %+v %q", st, data)
 	}
-	home = session(t, map[string]string{"out.log": "", "killed": "TERM timeout\n"})
+	home = session(t, map[string]string{"out.log": "", "killed": "TERM timeout\n", "exit": "143\n"})
 	text, _ = runRead(t, home, 0)
 	if st, _, err = ParseRead(text, testID); err != nil || !st.Ended() || st.Killed != "TERM timeout" {
 		t.Fatalf("got %+v %v", st, err)
+	}
+}
+
+// C686 F5: a TERM mark is written before the signal, and the root writes
+// exit once the run ended; until then the run may still be running (a
+// follower reading during the stop's 5 s wait). Only KILL leaves no exit.
+func TestReadScriptKilledAloneEndsOnlyAKILLStop(t *testing.T) {
+	for mark, want := range map[string]bool{"TERM stop": false, "TERM timeout": false, "KILL stop": true} {
+		home := session(t, map[string]string{"out.log": "x\n", "killed": mark + "\n"})
+		text, _ := runRead(t, home, 0)
+		st, _, err := ParseRead(text, testID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if st.Killed != mark || st.Ended() != want {
+			t.Errorf("killed %q without exit: got %+v, want ended %v", mark, st, want)
+		}
 	}
 }
 

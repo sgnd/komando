@@ -73,7 +73,7 @@ func TestExecSessionStoppedSaysStopped(t *testing.T) {
 	srv.mu.Lock()
 	srv.answer = func(cmd string) (string, int) {
 		if m := readID.FindStringSubmatch(cmd); m != nil {
-			return "read-begin " + m[1] + "\nkilled TERM stop\nsize 2\nread-end " + m[1] + "\na\n", 0
+			return "read-begin " + m[1] + "\nexit 143\nkilled TERM stop\nsize 2\nread-end " + m[1] + "\na\n", 0
 		}
 		out, status, _ := sessionAnswer(cmd, srv.log, false, 0)
 		return out, status
