@@ -234,6 +234,7 @@ var errorCodes = []errorCode{
 	{"SNIPPET_NOT_FOUND", 3, "no recipe named …", "see them with `komando snippet list`"},
 	{"SNIPPET_OS_UNSUPPORTED", 2, "snippet … has no body for …", "read it as text with `komando host ssh exec TARGET -- COMMAND`; the snippet has no JSON for it"},
 	{"SNIPPET_PARSE_FAILED", 5, "the output of snippet … did not read as …", "read it as text with `komando host ssh exec TARGET -- COMMAND`; the snippet has no JSON for it"},
+	{"SNIPPET_SHADOWED", 8, "the saved recipe … has the name of a built-in snippet, so it cannot run", "save your recipe under another name with `komando snippet create NEWNAME COMMAND`, then `komando snippet remove …`; the built-in runs with `komando snippet exec … TARGET`"},
 	{"SNIPPET_TYPE_UNSUPPORTED", 2, "… is a …, not a …", "run it against a … entry; see them with `komando list`"},
 	{"SOURCE_BUILD", 8, "this komando was built from source (version …), so update does not replace it", "build it again (git pull, then make build), or install a release with the install line: https://github.com/sgnd/komando#install"},
 	{"SOURCE_EMPTY", 3, "… has no files to sync, so --delete would remove everything in …; nothing was deleted", "check the source path"},

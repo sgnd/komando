@@ -225,6 +225,10 @@ func snippetShowCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
+			if b, ok := builtinSnippets.Lookup(args[0]); ok && snippetsOn {
+				cl.out.Print("snippet.show", recipeList{Count: 1, Recipes: []recipeRow{snippetRow(b)}}, nil)
+				return nil
+			}
 			r, ok := findRecipe(st, args[0])
 			if !ok {
 				return recipeNotFound(args[0])
@@ -233,6 +237,20 @@ func snippetShowCmd() *cobra.Command {
 			return nil
 		}),
 	}
+}
+
+// snippetRow is a built-in snippet as snippet show lists it. A client
+// snippet has no text: it reads through an API, not a command line.
+func snippetRow(b snippet.Builtin) recipeRow {
+	r := recipeRow{Name: b.Name, Builtin: true, Category: "snippet", Desc: "built-in snippet for " + b.Type + " entries; replaces `komando " + b.Replaces + "`",
+		Command: b.Text[snippet.Unix], Sudo: b.Sudo, ReadOnly: !snippet.Mutating(b)}
+	for _, v := range b.Vars {
+		if r.Params == nil {
+			r.Params = map[string]string{}
+		}
+		r.Params[v.Name] = v.Default
+	}
+	return r
 }
 
 func recipeListCmd() *cobra.Command {
@@ -380,6 +398,14 @@ func recipeRunCmd() *cobra.Command {
 		Args:    cobra.ExactArgs(2),
 		RunE: inCall(func(cl *call, cmd *cobra.Command, args []string) error {
 			if b, ok := builtinSnippets.Lookup(args[0]); ok && snippetsOn {
+				st, err := loadState()
+				if err != nil {
+					return err
+				}
+				if _, saved := st.Snippets[args[0]]; saved {
+					return out.Errf(out.ExitConflict, "SNIPPET_SHADOWED", "save your recipe under another name with `komando snippet create NEWNAME COMMAND`, then `komando snippet remove "+args[0]+"`; the built-in runs with `komando snippet exec "+args[0]+" TARGET`",
+						"the saved recipe %q has the name of a built-in snippet, so it cannot run", args[0])
+				}
 				kv, err := parseKV(vars)
 				if err != nil {
 					return err

@@ -114,7 +114,7 @@ func TestReadPackageSnippetsNeverRefreshTheIndex(t *testing.T) {
 				}
 				for _, call := range r.log {
 					switch {
-					case refreshingCall.MatchString(call) && !strings.Contains(call, "list-updates") && !strings.Contains(call, "check-update"):
+					case refreshingCall.MatchString(strings.ReplaceAll(call, "--no-refresh", "")) && !strings.Contains(call, "list-updates") && !strings.Contains(call, "check-update"):
 						t.Errorf("a Read snippet calls %q", call)
 					case pm == "zypper" && !strings.Contains(call, "--no-refresh"):
 						t.Errorf("zypper refreshes its repositories as root unless it is told not to: %q", call)
