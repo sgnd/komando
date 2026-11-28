@@ -2355,7 +2355,7 @@
         "path": "komando conn list",
         "usage": "komando conn list [TARGET] [flags]",
         "short": "List conns",
-        "long": "Same as `komando list`.",
+        "long": "Lists the conns only. `komando list` lists servers, conns and VPNs.",
         "aliases": [
           "ls"
         ],

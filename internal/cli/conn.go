@@ -139,7 +139,14 @@ conn is only reachable from a server.
 
 Conns share names and selectors (@group, tag:x, glob, all) with servers.`,
 	}
-	c.AddCommand(connAddCmd(), connEditCmd(), connMvCmd(), alias(listCmdFor("conn"), "list", "List conns"), connShowCmd(), connRmCmd(), alias(testCmdFor("conn"), "test", "Check that conns answer and let you in"), connKindsCmd())
+	c.AddCommand(connAddCmd(), connEditCmd(), connMvCmd(), connListCmd(), connShowCmd(), connRmCmd(), alias(testCmdFor("conn"), "test", "Check that conns answer and let you in"), connKindsCmd())
+	return c
+}
+
+// connListCmd is `komando list` kept to conns: `list` has no selector for all of them.
+func connListCmd() *cobra.Command {
+	c := alias(listCmdFor("conn"), "list", "List conns")
+	c.Long = "Lists the conns only. `komando list` lists servers, conns and VPNs."
 	return c
 }
 

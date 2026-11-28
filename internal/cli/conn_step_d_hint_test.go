@@ -79,3 +79,15 @@ func TestNoHelpNamesTheRemovedConnSelector(t *testing.T) {
 		}
 	}
 }
+
+// `conn list` lists conns only; no selector of `list` picks all of them, so
+// its help says what it does and does not claim to be `komando list`.
+func TestConnListSaysWhatItDoes(t *testing.T) {
+	c, _, err := newRoot(tcl).Find([]string{"conn", "list"})
+	if err != nil || c.Name() != "list" {
+		t.Fatalf("no conn list: %v", err)
+	}
+	if !strings.Contains(c.Long, "conns only") || strings.Contains(c.Long, "Same as") {
+		t.Errorf("conn list Long: %q", c.Long)
+	}
+}
