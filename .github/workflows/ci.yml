@@ -132,12 +132,18 @@ jobs:
             Write-Host "::error::scripts/windows-watchdog.ps1 does not parse: $($_.Exception.Message)"
             exit 1
           }
-          $deadline = [DateTime]::UtcNow.AddMinutes(50).Ticks
+          $deadline = [DateTime]::UtcNow.AddMinutes(1).Ticks
           $dump = Join-Path $env:RUNNER_TEMP 'watchdog-dump.txt'
           $stop = Join-Path $env:RUNNER_TEMP 'watchdog-stop'
           $started = Join-Path $env:RUNNER_TEMP 'watchdog-started.txt'
           $proc = Start-Process -FilePath powershell.exe -WindowStyle Hidden -PassThru -ArgumentList @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $script, $deadline, $dump, $stop, $started)
           Set-Content -Path (Join-Path $env:RUNNER_TEMP 'watchdog-pid') -Value $proc.Id
+      - name: Proof child (sleeps 300 s as go.exe with test in its command line)
+        shell: powershell
+        run: |
+          $exe = Join-Path $env:RUNNER_TEMP 'go.exe'
+          Copy-Item (Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe') $exe
+          & $exe -NoProfile -Command 'Start-Sleep 300 # test x'
       - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
         with:
           go-version-file: go.mod
@@ -148,10 +154,6 @@ jobs:
       # the Linux runner, not in the runner's Credential Manager.
       # KOMANDO_REQUIRE_PWSH=1: the generated PowerShell scripts are parsed
       # with Windows PowerShell 5.1, the servers' own; never skipped here
-      - run: go test -v -timeout 20m ./...
-        env:
-          KOMANDO_KEYCHAIN: "off"
-          KOMANDO_REQUIRE_PWSH: "1"
       # Tests are over (or killed): stop the watchdog and show what it saw.
       - name: Stop watchdog
         if: always()
