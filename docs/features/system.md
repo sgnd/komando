@@ -307,7 +307,7 @@ makes it safe to run again, and `--backup` keeps the old copy:
 komando fs write db1 /etc/cron.d/nightly-backup --sudo --mode 0644 --if-changed \
   --content '0 2 * * * root /usr/local/bin/backup.sh >> /var/log/backup.log 2>&1
 '
-komando fs rm db1 /etc/cron.d/nightly-backup --sudo         # remove it again
+komando fs rm db1 /etc/cron.d/nightly-backup --sudo         # remove it again (a delete: a person confirms)
 ```
 
 - A file in `/etc/cron.d` has a user field after the five time fields and
