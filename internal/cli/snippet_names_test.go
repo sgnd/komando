@@ -94,7 +94,7 @@ func TestSavedRecipeWithABuiltinSnippetName(t *testing.T) {
 	snippetsOn = false // the name was free when this one was saved
 	mustRun(t, "snippet", "create", "logs", "journalctl -n 5", "--read-only")
 	snippetsOn = was
-	e := wantCode(t, "SNIPPET_SHADOWED", "snippet", "exec", "logs", "web", "--var", "unit=nginx")
+	e := wantCode(t, "SNIPPET_NAME_CONFLICT", "snippet", "exec", "logs", "web", "--var", "unit=nginx")
 	for _, want := range []string{"snippet create", "snippet remove logs"} {
 		if !strings.Contains(e.Hint, want) {
 			t.Errorf("the hint %q does not name %q", e.Hint, want)
@@ -111,7 +111,7 @@ func TestSavedRecipeWithABuiltinSnippetName(t *testing.T) {
 	}
 	// the saved one can still be removed, which is the way out the hint names
 	mustRun(t, "snippet", "remove", "logs")
-	if _, e := invRun(t, "snippet", "exec", "logs", "web", "--var", "unit=nginx"); e != nil && e.Code == "SNIPPET_SHADOWED" {
+	if _, e := invRun(t, "snippet", "exec", "logs", "web", "--var", "unit=nginx"); e != nil && e.Code == "SNIPPET_NAME_CONFLICT" {
 		t.Errorf("after the remove, exec still says %v", e)
 	}
 }

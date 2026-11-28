@@ -22832,6 +22832,12 @@
         "hint": "see it with `komando snippet show NAME`, or pass --overwrite to replace it"
       },
       {
+        "code": "SNIPPET_NAME_CONFLICT",
+        "exit": 8,
+        "example": "the saved recipe … has the name of a built-in snippet, so it cannot run",
+        "hint": "save your recipe under another name with `komando snippet create NEWNAME COMMAND`, then `komando snippet remove …`; the built-in runs with `komando snippet exec … TARGET`"
+      },
+      {
         "code": "SNIPPET_NOT_FOUND",
         "exit": 3,
         "example": "no recipe named …",

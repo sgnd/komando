@@ -20,7 +20,11 @@ dnf:install|yum:install) $PM install -y $PKGS ;;
 dnf:remove|yum:remove) $PM remove -y $PKGS ;;
 dnf:update|yum:update) $PM makecache -q ;;
 dnf:upgrade|yum:upgrade) $PM upgrade -y $PKGS ;;
-dnf:upgradable|yum:upgradable|dnf:simulate|yum:simulate) $PM -q check-update $PKGS; rc=$?; [ $rc -eq 100 ] && exit 0; exit $rc ;;
+dnf:upgradable|yum:upgradable|dnf:simulate|yum:simulate) { e=$($PM -q -C check-update $PKGS 2>&1 1>&4); } 4>&1; rc=$?
+  [ $rc -eq 100 ] && exit 0
+  if [ $rc -ne 0 ] && [ "$ACTION" = upgradable ] && printf '"'"'%s\n'"'"' "$e" | grep -qi '"'"'cache-only enabled but no cache'"'"'; then echo "# index-age: never" >&2; exit 0; fi
+  [ -n "$e" ] && printf '"'"'%s\n'"'"' "$e" >&2
+  exit $rc ;;
 apk:install) apk add $PKGS ;;
 apk:remove) apk del $PKGS ;;
 apk:update) apk update ;;
@@ -32,7 +36,7 @@ zypper:install) zypper -n install $PKGS ;;
 zypper:remove) zypper -n remove $PKGS ;;
 zypper:update) zypper -n refresh ;;
 zypper:upgrade) zypper -n update $PKGS ;;
-zypper:upgradable|zypper:simulate) zypper -n list-updates ;;
+zypper:upgradable|zypper:simulate) zypper -n --no-refresh list-updates ;;
 pacman:install) pacman -S --noconfirm $PKGS ;;
 pacman:remove) pacman -R --noconfirm $PKGS ;;
 pacman:update) pacman -Sy ;;
@@ -73,7 +77,11 @@ dnf:install|yum:install) $PM install -y $PKGS ;;
 dnf:remove|yum:remove) $PM remove -y $PKGS ;;
 dnf:update|yum:update) $PM makecache -q ;;
 dnf:upgrade|yum:upgrade) $PM upgrade -y $PKGS ;;
-dnf:upgradable|yum:upgradable|dnf:simulate|yum:simulate) $PM -q check-update $PKGS; rc=$?; [ $rc -eq 100 ] && exit 0; exit $rc ;;
+dnf:upgradable|yum:upgradable|dnf:simulate|yum:simulate) { e=$($PM -q -C check-update $PKGS 2>&1 1>&4); } 4>&1; rc=$?
+  [ $rc -eq 100 ] && exit 0
+  if [ $rc -ne 0 ] && [ "$ACTION" = upgradable ] && printf '%s\n' "$e" | grep -qi 'cache-only enabled but no cache'; then echo "# index-age: never" >&2; exit 0; fi
+  [ -n "$e" ] && printf '%s\n' "$e" >&2
+  exit $rc ;;
 apk:install) apk add $PKGS ;;
 apk:remove) apk del $PKGS ;;
 apk:update) apk update ;;
@@ -85,7 +93,7 @@ zypper:install) zypper -n install $PKGS ;;
 zypper:remove) zypper -n remove $PKGS ;;
 zypper:update) zypper -n refresh ;;
 zypper:upgrade) zypper -n update $PKGS ;;
-zypper:upgradable|zypper:simulate) zypper -n list-updates ;;
+zypper:upgradable|zypper:simulate) zypper -n --no-refresh list-updates ;;
 pacman:install) pacman -S --noconfirm $PKGS ;;
 pacman:remove) pacman -R --noconfirm $PKGS ;;
 pacman:update) pacman -Sy ;;
