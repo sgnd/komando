@@ -2,6 +2,7 @@ package cli
 
 import (
 	"fmt"
+	"strings"
 	"testing"
 
 	"github.com/sgnd/komando/internal/store"
@@ -104,4 +105,27 @@ func TestAddOverwriteKeepsProtected(t *testing.T) {
 	mustRun(t, "conn", "add", "r1", "redis://127.0.0.1:6380/0", "--overwrite", "--yes")
 	mustRun(t, "vpn", "ikev2", "add", "cloud", "--server", "vpn.example.com", "--user", "bob", "--overwrite", "--yes")
 	wantProtectedAfterReplace(t, "w1", "r1", "cloud")
+}
+
+// An AI agent's import that replaces a protected VPN asks about changing a
+// protected VPN, not about turning its protection off: the mark stays.
+func TestImportReplaceOfAProtectedVpnKeepsTheMarkForAnAgent(t *testing.T) {
+	invHome(t)
+	noAgent(t)
+	mustRun(t, "vpn", "ikev2", "add", "cloud", "--server", "vpn.example.com", "--user", "alice")
+	protectAll(t, "", "", "cloud")
+	asAgent(t, true, true)
+	var asked []string
+	saved := askOnScreen
+	askOnScreen = func(cl *call, text string) (bool, bool) {
+		asked = append(asked, text)
+		return saved(cl, text)
+	}
+	t.Cleanup(func() { askOnScreen = saved })
+	file := writeTemp(t, "exp.json", `{"format":"komando-export/1","vpns":[{"name":"cloud","kind":"ikev2","server":"vpn.example.com","user":"bob"}]}`)
+	mustRun(t, "import", "komando", file, "--overwrite", "--yes")
+	if all := strings.Join(asked, "\n"); strings.Contains(all, "turning off the protection") {
+		t.Errorf("the window asks to turn protection off, which the replace no longer does:\n%s", all)
+	}
+	wantProtectedAfterReplace(t, "", "", "cloud")
 }
