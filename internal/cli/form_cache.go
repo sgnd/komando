@@ -332,10 +332,15 @@ func cacheBuild(a formAnswers, u *url.URL, q url.Values) [][]string {
 	}
 	// : and , read better unescaped, and mean the same in a query
 	u.RawQuery = strings.NewReplacer("%3A", ":", "%2C", ",").Replace(q.Encode())
-	cmds := formConnBuild(a, u.String(), a["password"] == "ask")
+	raw := u.String()
+	cmds := formConnBuild(a, raw, a["password"] == "ask")
 	if a["password"] == "secret" && a["secret"] != "" {
-		add := cmds[0][:4:4]
-		cmds[0] = append(append(add, "--password-ref", cacheRef(a["secret"])), cmds[0][4:]...)
+		// right after the URL; the type words in front are none when it does not parse
+		at := slices.Index(cmds[0], raw) + 1
+		if at == 0 {
+			at = len(cmds[0])
+		}
+		cmds[0] = slices.Insert(cmds[0], at, formCredentialFlag(cacheRef(a["secret"]))...)
 	}
 	return cmds
 }
