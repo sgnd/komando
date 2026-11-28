@@ -1,0 +1,159 @@
+# Names the skill, the guide and the docs still use that schema_golden.json does not have.
+# One per line: file, kind, name, separated by tabs. Made by TestTextNamesAreInSchema (C698).
+# The text of the v0.18.0 cut moves with its steps (rows C629, C639); a line goes when its text is fixed.
+# A line the text no longer needs fails the test, so the list only shrinks.
+AGENTS.md	command	komando facts
+README.md	command	komando cron
+README.md	command	komando facts
+README.md	command	komando facts web1
+README.md	command	komando net
+README.md	command	komando reboot
+README.md	command	komando svc
+docs/features/README.md	command	komando cron
+docs/features/README.md	command	komando facts
+docs/features/README.md	command	komando facts web1
+docs/features/README.md	command	komando net
+docs/features/README.md	command	komando reboot
+docs/features/README.md	command	komando svc
+docs/features/caches.md	command	komando cache set
+docs/features/cluster.md	command	komando config view
+docs/features/cluster.md	command	komando docker run
+docs/features/cluster.md	flag	--cap-add
+docs/features/cluster.md	flag	--from-file
+docs/features/cluster.md	flag	--kustomize
+docs/features/cluster.md	flag	--max-log-requests
+docs/features/cluster.md	flag	--privileged
+docs/features/cluster.md	flag	--volumes-from
+docs/features/commands.md	command	komando host show web1
+docs/features/commands.md	command	komando reboot
+docs/features/commands.md	flag	--in-place
+docs/features/commands.md	flag	--qui
+docs/features/commands.md	flag	--quiet
+docs/features/commands.md	flag	--sudo-ref
+docs/features/commands.md	flag	komando test -v
+docs/features/databases.md	flag	--create
+docs/features/databases.md	flag	--no-acl
+docs/features/databases.md	flag	--no-owner
+docs/features/databases.md	flag	--ssl-ca
+docs/features/files.md	command	komando cluster rollback
+docs/features/files.md	command	komando svc reload web1 nginx
+docs/features/glossary.md	command	komando svc
+docs/features/health.md	command	komando facts
+docs/features/health.md	command	komando facts web1
+docs/features/health.md	command	komando net check
+docs/features/health.md	command	komando net dns
+docs/features/health.md	command	komando net dns web1
+docs/features/health.md	command	komando net http
+docs/features/health.md	command	komando net http web1
+docs/features/health.md	command	komando net ports
+docs/features/health.md	command	komando net ports web1
+docs/features/health.md	command	komando svc list
+docs/features/health.md	flag	--only
+docs/features/install.md	command	komando completion
+docs/features/output.md	command	komando facts
+docs/features/output.md	command	komando host rename
+docs/features/output.md	command	komando vpn add
+docs/features/registry.md	command	komando docker login
+docs/features/rotate.md	command	komando user lock all alice
+docs/features/rotate.md	flag	komando audit --actor
+docs/features/safety.md	command	komando cluster apply
+docs/features/safety.md	command	komando cluster cp
+docs/features/safety.md	command	komando cluster run
+docs/features/safety.md	command	komando cron rm
+docs/features/safety.md	command	komando facts
+docs/features/safety.md	command	komando net
+docs/features/safety.md	command	komando policy deny
+docs/features/safety.md	command	komando queue send
+docs/features/safety.md	command	komando reboot
+docs/features/safety.md	command	komando safety
+docs/features/safety.md	command	komando ssh-gate key
+docs/features/safety.md	command	komando svc
+docs/features/safety.md	command	komando svc stop
+docs/features/safety.md	flag	--from-file
+docs/features/safety.md	flag	komando audit --command
+docs/features/safety.md	flag	komando cluster -f
+docs/features/safety.md	flag	komando cluster kubernetes raw -f
+docs/features/safety.md	flag	komando ssh-gate --here
+docs/features/secrets.md	flag	--passphrase-ref
+docs/features/secrets.md	flag	--psk-ref
+docs/features/secrets.md	flag	--sudo-ref
+docs/features/servers.md	command	komando db shop
+docs/features/servers.md	command	komando facts
+docs/features/servers.md	command	komando host rename
+docs/features/servers.md	command	komando host trust
+docs/features/servers.md	command	komando secret run
+docs/features/servers.md	command	komando secret set
+docs/features/servers.md	flag	--passphrase-ref
+docs/features/servers.md	flag	--psk-ref
+docs/features/servers.md	flag	--sudo-ref
+docs/features/settings.md	command	komando process
+docs/features/settings.md	command	komando safety
+docs/features/system.md	command	komando cron
+docs/features/system.md	command	komando cron list db1
+docs/features/system.md	command	komando cron rm db1 nightly-backup
+docs/features/system.md	command	komando cron set
+docs/features/system.md	command	komando cron set db1 nightly-backup
+docs/features/system.md	command	komando docker run
+docs/features/system.md	command	komando docker system prune
+docs/features/system.md	command	komando docker volume rm
+docs/features/system.md	command	komando facts
+docs/features/system.md	command	komando net ports
+docs/features/system.md	command	komando reboot
+docs/features/system.md	command	komando reboot web1
+docs/features/system.md	command	komando svc
+docs/features/system.md	command	komando svc daemon-reload web1
+docs/features/system.md	command	komando svc disable web1 old-worker
+docs/features/system.md	command	komando svc enable web1 nginx
+docs/features/system.md	command	komando svc list web1
+docs/features/system.md	command	komando svc logs
+docs/features/system.md	command	komando svc logs web1 nginx
+docs/features/system.md	command	komando svc restart
+docs/features/system.md	command	komando svc restart web1
+docs/features/system.md	command	komando svc restart web1 nginx
+docs/features/system.md	command	komando svc start web1 worker
+docs/features/system.md	command	komando svc status
+docs/features/system.md	command	komando svc stop web1 old-worker
+docs/features/system.md	command	komando user add
+docs/features/system.md	command	komando user add web1 alice
+docs/features/system.md	command	komando user list
+docs/features/system.md	command	komando user list web1
+docs/features/system.md	command	komando user lock
+docs/features/system.md	command	komando user lock web1 alice
+docs/features/system.md	command	komando user rm
+docs/features/system.md	command	komando user rm web1 alice
+docs/features/system.md	command	komando user unlock web1 alice
+docs/features/system.md	flag	--admin
+docs/features/system.md	flag	--pubkey
+docs/features/system.md	flag	--schedule
+docs/features/system.md	flag	--user-units
+docs/features/vpn.md	command	komando secret rm
+docs/features/vpn.md	command	komando vpn add
+docs/features/windows.md	command	komando cron
+docs/features/windows.md	command	komando facts
+docs/features/windows.md	command	komando facts win1
+docs/features/windows.md	command	komando host add
+docs/features/windows.md	command	komando net
+docs/features/windows.md	command	komando reboot
+docs/features/windows.md	command	komando svc daemon-reload
+docs/features/windows.md	command	komando svc enable win1
+docs/features/windows.md	command	komando svc list win1
+docs/features/windows.md	command	komando svc logs
+docs/features/windows.md	command	komando svc reload
+docs/features/windows.md	command	komando svc restart win1
+docs/features/windows.md	command	komando svc status
+docs/features/windows.md	command	komando svc status win1
+guide.md	command	komando cron set
+guide.md	command	komando facts
+guide.md	command	komando host add
+guide.md	command	komando host rm
+guide.md	command	komando host show
+guide.md	command	komando host trust
+guide.md	command	komando net check
+guide.md	command	komando net ports
+guide.md	command	komando reboot
+guide.md	command	komando svc
+guide.md	command	komando svc reload web1 nginx
+guide.md	command	komando svc status
+skill.md	command	komando facts
+skill.md	command	komando reboot
+skill.md	command	komando svc daemon-reload
