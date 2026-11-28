@@ -1,0 +1,107 @@
+package cli
+
+import (
+	"fmt"
+	"testing"
+
+	"github.com/sgnd/komando/internal/store"
+)
+
+// protectAll marks the named server, conn and VPN protected.
+func protectAll(t *testing.T, host, conn, vpn string) {
+	t.Helper()
+	err := store.Update(tcl.storeWrite(), func(s *store.State) error {
+		if host != "" {
+			s.Hosts[host].Protected = true
+		}
+		if conn != "" {
+			s.Conns[conn].Protected = true
+		}
+		if vpn != "" {
+			s.Vpns[vpn].Protected = true
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+}
+
+// wantProtectedAfterReplace checks that each entry was replaced (its new
+// value is there) and is still protected.
+func wantProtectedAfterReplace(t *testing.T, host, conn, vpn string) {
+	t.Helper()
+	st, err := loadState()
+	if err != nil {
+		t.Fatal(err)
+	}
+	closeStoreAtEnd(t)
+	if host != "" {
+		if h := st.Hosts[host]; h == nil || h.Address != "10.0.0.9" || !h.Protected {
+			t.Errorf("server %s after the replace: %+v, want address 10.0.0.9 and protected", host, h)
+		}
+	}
+	if conn != "" {
+		if c := st.Conns[conn]; c == nil || !c.Protected {
+			t.Errorf("conn %s after the replace: %+v, want protected", conn, c)
+		}
+	}
+	if vpn != "" {
+		if v := st.Vpns[vpn]; v == nil || v.User != "bob" || !v.Protected {
+			t.Errorf("VPN %s after the replace: %+v, want user bob and protected", vpn, v)
+		}
+	}
+}
+
+// A replace keeps the protected mark: a person's yes to replace an entry is
+// not a yes to take its protection away (row C728).
+func TestImportReplaceKeepsProtected(t *testing.T) {
+	invHome(t)
+	noAgent(t)
+	mustRun(t, "host", "ssh", "add", "w1", "u@10.0.0.1")
+	mustRun(t, "conn", "add", "r1", "redis://127.0.0.1:6379/0")
+	mustRun(t, "vpn", "ikev2", "add", "cloud", "--server", "vpn.example.com", "--user", "alice")
+	protectAll(t, "w1", "r1", "cloud")
+	file := writeTemp(t, "exp.json", `{"format":"komando-export/1",
+		"hosts":[{"name":"w1","address":"10.0.0.9","user":"u"}],
+		"conns":[{"name":"r1","kind":"redis","url":"redis://127.0.0.1:6380/0"}],
+		"vpns":[{"name":"cloud","kind":"ikev2","server":"vpn.example.com","user":"bob"}]}`)
+	d := mustRun(t, "import", "komando", file, "--overwrite", "--yes")
+	if got := fmt.Sprint(d["hosts"], d["conns"], d["vpns"]); got != "[w1] [r1] [cloud]" {
+		t.Fatalf("the import replaced %s, want [w1] [r1] [cloud]", got)
+	}
+	wantProtectedAfterReplace(t, "w1", "r1", "cloud")
+	if c := connOf(t, "r1"); c == nil || c.URL != "redis://127.0.0.1:6380/0" {
+		t.Errorf("r1 was not replaced: %+v", c)
+	}
+}
+
+// A cluster replaced from a kubeconfig keeps the protected mark too.
+func TestImportKubeconfigReplaceKeepsProtected(t *testing.T) {
+	invHome(t)
+	noAgent(t)
+	file := writeKubeconfig(t, "prod")
+	mustRun(t, "import", "kubeconfig", file)
+	mustRun(t, "cluster", "kubernetes", "edit", "prod", "--protected")
+	d := mustRun(t, "import", "kubeconfig", file, "--overwrite", "--yes")
+	if got := fmt.Sprint(d["conns"]); got != "[prod]" {
+		t.Fatalf("the import replaced %s, want [prod]", got)
+	}
+	if c := connOf(t, "prod"); c == nil || !c.Protected {
+		t.Errorf("prod lost its protection on replace: %+v", c)
+	}
+}
+
+// add --overwrite is a replace as well: it keeps the protected mark.
+func TestAddOverwriteKeepsProtected(t *testing.T) {
+	invHome(t)
+	noAgent(t)
+	mustRun(t, "host", "ssh", "add", "w1", "u@10.0.0.1")
+	mustRun(t, "conn", "add", "r1", "redis://127.0.0.1:6379/0")
+	mustRun(t, "vpn", "ikev2", "add", "cloud", "--server", "vpn.example.com", "--user", "alice")
+	protectAll(t, "w1", "r1", "cloud")
+	mustRun(t, "host", "ssh", "add", "w1", "u@10.0.0.9", "--overwrite", "--yes")
+	mustRun(t, "conn", "add", "r1", "redis://127.0.0.1:6380/0", "--overwrite", "--yes")
+	mustRun(t, "vpn", "ikev2", "add", "cloud", "--server", "vpn.example.com", "--user", "bob", "--overwrite", "--yes")
+	wantProtectedAfterReplace(t, "w1", "r1", "cloud")
+}
