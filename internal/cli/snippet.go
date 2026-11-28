@@ -290,6 +290,9 @@ func recipeAddCmd() *cobra.Command {
 			if builtinRecipe(args[0]) != nil {
 				return out.Errf(out.ExitConflict, "SNIPPET_BUILTIN", "pick another name; see `komando snippet list`", "%q is a built-in recipe", args[0])
 			}
+			if _, ok := builtinSnippets.Lookup(args[0]); ok && snippetsOn {
+				return out.Errf(out.ExitConflict, "SNIPPET_BUILTIN", "pick another name; the built-in snippet runs with `komando snippet exec "+args[0]+" TARGET`", "%q is a built-in snippet", args[0])
+			}
 			s := &store.Snippet{Name: args[0], Command: args[1], Description: desc, Sudo: sudo, ReadOnly: readOnly, CreatedAt: time.Now().UTC()}
 			if s.ReadOnly {
 				if err := checkReadOnly(cl, s.Command); err != nil {

@@ -1158,3 +1158,13 @@ func TestShapedSnippetCounts(t *testing.T) {
 		t.Errorf("%d text built-ins, want 24", n)
 	}
 }
+
+// With the engine on, a built-in snippet name runs the built-in before any
+// saved recipe, so a recipe saved under that name would never run: `snippet
+// create` refuses it as it refuses the name of a text built-in (row C648).
+func TestSnippetCreateRefusesABuiltinSnippetName(t *testing.T) {
+	invHome(t)
+	for _, name := range builtinSnippets.Names() {
+		wantCode(t, "SNIPPET_BUILTIN", "snippet", "create", name, "echo hi")
+	}
+}
