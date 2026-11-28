@@ -31,15 +31,15 @@ func TestOSUser(t *testing.T) {
 // read of the vault, which reaches the store without a load (toErr).
 func TestPolicyMACStopsCommands(t *testing.T) {
 	invHome(t)
-	mustRun(t, "host", "add", "web", "--address", "10.0.0.5", "--protected")
+	mustRun(t, "host", "ssh", "add", "web", "--address", "10.0.0.5", "--protected")
 	t.Setenv("PW", "s3cret")
-	mustRun(t, "secret", "set", "db-pass", "--from-env", "PW")
+	mustRun(t, "credential", "password", "add", "db-pass", "--from-env", "PW")
 	master, err := store.MasterKey()
 	if err != nil {
 		t.Fatal(err)
 	}
 	store.Close()
-	rk, _ := sealkey.Derive(master, sealkey.Rows)
+	rk, _ := sealkey.Derive(master, sealkey.RowsV3)
 	k, _ := sealrow.NewKey(rk)
 	d, err := sealdb.Open(context.Background(), store.DBPath(), k)
 	if err != nil {
@@ -57,7 +57,7 @@ func TestPolicyMACStopsCommands(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, args := range [][]string{{"list"}, {"secret", "list"}} {
+	for _, args := range [][]string{{"list"}, {"credential", "list"}} {
 		if e := wantCode(t, "POLICY_MAC_FAILED", args...); !strings.Contains(e.Message, "server web") {
 			t.Errorf("%v: %s", args, e.Message)
 		}
@@ -69,20 +69,14 @@ func TestPolicyMACStopsCommands(t *testing.T) {
 // A new caller must be added here on purpose, after review.
 func TestGuardScriptCallers(t *testing.T) {
 	// code lines only: common.go defines GuardScript, the others call it
-	// with lines komando wrote (swarmApply and swarmDo judge the stack file
-	// and their own tier); runOps (modules_run.go) uses Guard
-	want := map[string]int{"common.go": 1, "pkg_security.go": 1, "docker_prune.go": 2, "cluster_apply.go": 1, "cluster_swarm.go": 1}
+	// with lines komando wrote; runOps (modules_run.go) uses Guard
+	want := map[string]int{"common.go": 1, "pkg_security.go": 1, "docker_prune.go": 2}
 	wantCheckScript := map[string]int{"common.go": 1}
-	// swarmDo and swarmChange take their words from the caller: every
-	// operand must be quoted and validated at the entry (checkSwarmName)
-	wantSwarmDo := map[string]int{"cluster_swarm.go": 2, "cluster_apply.go": 1, "cluster_run.go": 1}
-	wantSwarmChange := map[string]int{"cluster_swarm.go": 1, "cluster_deploy.go": 2, "cluster_objects.go": 2}
 	files, err := filepath.Glob("*.go")
 	if err != nil {
 		t.Fatal(err)
 	}
 	got, gotCheckScript := map[string]int{}, map[string]int{}
-	gotSwarmDo, gotSwarmChange := map[string]int{}, map[string]int{}
 	for _, f := range files {
 		if strings.HasSuffix(f, "_test.go") {
 			continue
@@ -97,25 +91,15 @@ func TestGuardScriptCallers(t *testing.T) {
 			}
 			got[f] += strings.Count(line, "GuardScript(")
 			gotCheckScript[f] += strings.Count(line, "policy.CheckScript")
-			gotSwarmDo[f] += strings.Count(line, "swarmDo(")
-			gotSwarmChange[f] += strings.Count(line, "swarmChange(")
 		}
 		maps.DeleteFunc(got, func(_ string, n int) bool { return n == 0 })
 		maps.DeleteFunc(gotCheckScript, func(_ string, n int) bool { return n == 0 })
-		maps.DeleteFunc(gotSwarmDo, func(_ string, n int) bool { return n == 0 })
-		maps.DeleteFunc(gotSwarmChange, func(_ string, n int) bool { return n == 0 })
 	}
 	if !maps.Equal(got, want) {
 		t.Errorf("GuardScript is used in %v, want only %v (komando's own scripts)", got, want)
 	}
 	if !maps.Equal(gotCheckScript, wantCheckScript) {
 		t.Errorf("policy.CheckScript is used in %v, want only %v (GuardScript)", gotCheckScript, wantCheckScript)
-	}
-	if !maps.Equal(gotSwarmDo, wantSwarmDo) {
-		t.Errorf("swarmDo is used in %v, want only %v: a new caller validates every operand first", gotSwarmDo, wantSwarmDo)
-	}
-	if !maps.Equal(gotSwarmChange, wantSwarmChange) {
-		t.Errorf("swarmChange is used in %v, want only %v: a new caller validates every operand first", gotSwarmChange, wantSwarmChange)
 	}
 }
 
@@ -132,7 +116,7 @@ func TestOwnScriptsThroughExecHitCarriedRules(t *testing.T) {
 		if err := os.WriteFile(p, []byte(c.script), 0o600); err != nil {
 			t.Fatal(err)
 		}
-		err := runRoot(t, "exec", "prod", "--yes", "--script", p)
+		err := runRoot(t, "host", "ssh", "exec", "prod", "--yes", "--script", p)
 		if e := toErr(err); e == nil || e.Code != "POLICY_BLOCKED" || !strings.Contains(e.Message, c.rule) {
 			t.Errorf("%s through exec: %v, want POLICY_BLOCKED naming %s", name, err, c.rule)
 		}

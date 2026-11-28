@@ -12,7 +12,8 @@ import (
 )
 
 // Runtime is what komando's background work keeps between commands: VPN
-// sessions, server logins, jobs and tunnels. It lives in runtime.json, apart
+// sessions, server logins, exec sessions and tunnels, and v0.17's job
+// records, which only the store's move reads. It lives in runtime.json, apart
 // from the inventory in store.db, so a VPN marking itself used does not
 // rewrite the inventory, and the coming sealed store can seal it on its own.
 type Runtime struct {
@@ -57,6 +58,7 @@ func (r *Runtime) init() {
 func (s *State) loadRuntime() error {
 	b, err := os.ReadFile(runtimePath())
 	if errors.Is(err, os.ErrNotExist) {
+		s.Runtime, s.copyUsed = fromCopy(s.runtimeMark, s.runtimeCopy), s.runtimeCopy != nil
 		return nil
 	}
 	if err != nil {
@@ -65,7 +67,7 @@ func (s *State) loadRuntime() error {
 	if b, err = openRuntime(b); err != nil {
 		if errors.Is(err, sealrow.ErrOpen) {
 			return out.Errf(out.ExitError, "STATE_CORRUPT",
-				"the file holds only running VPN sessions, logins, jobs and tunnels: move it away, then connect again (a VPN started before the store's key changed is ended by `komando vpn KIND stop`)",
+				"the file holds only running VPN sessions, logins, exec sessions and tunnels: move it away, then connect again (a VPN started before the store's key changed is ended by `komando vpn KIND stop`)",
 				"%s does not open with the store's key", runtimePath())
 		}
 		return err
@@ -74,12 +76,13 @@ func (s *State) loadRuntime() error {
 	if err := json.Unmarshal(b, &rt); err != nil {
 		// only live sessions are lost: they are found again or made again
 		return out.Errf(out.ExitError, "STATE_CORRUPT",
-			"the file holds only running VPN sessions, logins, jobs and tunnels, no servers or settings: move it away, then connect again",
+			"the file holds only running VPN sessions, logins, exec sessions and tunnels, no servers or settings: move it away, then connect again",
 			"corrupt runtime file %s: %v", runtimePath(), err)
 	}
 	if rt.Mark != s.runtimeMark {
-		// an old copy put back: never trusted, like a plain runtime.json
-		rt = Runtime{Mark: s.runtimeMark}
+		// an old copy put back: never trusted, like a plain runtime.json;
+		// what a store migration carried is read from the store (Q7)
+		rt, s.copyUsed = fromCopy(s.runtimeMark, s.runtimeCopy), s.runtimeCopy != nil
 	}
 	rt.init()
 	s.Runtime = rt
@@ -114,12 +117,12 @@ func ReadRuntime() (*Runtime, error) {
 	if err := json.Unmarshal(b, &rt); err != nil {
 		return nil, err
 	}
-	mark, err := storeRuntimeMark()
+	mark, cp, err := storeRuntimeMark()
 	if err != nil {
 		return nil, err
 	}
 	if rt.Mark != mark {
-		rt = Runtime{Mark: mark}
+		rt = fromCopy(mark, cp)
 	}
 	rt.init()
 	return &rt, nil

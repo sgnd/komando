@@ -1,25 +1,25 @@
 # Secrets
 
 Save a password, key passphrase or token once, then point to it as
-`secret:NAME` instead of typing it. komando shows a saved value only to a
-person who asks with `--reveal` (`secret show`, `key show`), at a terminal
+`credential:NAME` instead of typing it. komando shows a saved value only to a
+person who asks with `--reveal` (`credential password show`, `credential key show`), at a terminal
 or after "Allow once" in komando's window, and never to an AI agent.
 
 ## Save a password and use it
 
 ```bash
-komando secret set web1-pass                          # type or paste it after the prompt, nothing is shown
-komando host edit web1 --password-ref secret:web1-pass
+komando credential password add web1-pass                          # type or paste it after the prompt, nothing is shown
+komando host ssh edit web1 --credential web1-pass
 komando test web1
-komando secret list                                   # names, when they changed, what uses them
+komando credential list                                   # names, when they changed, what uses them
 ```
 
-Typed alone, `komando secret set` asks for the name, then the value
+Typed alone, `komando credential password add` asks for the name, then the value
 (hidden).
 
 ## Save one
 
-At your terminal, `komando secret set NAME` asks for the value and hides it
+At your terminal, `komando credential password add NAME` asks for the value and hides it
 as you type or paste:
 
 ```text
@@ -33,13 +33,13 @@ text was the secret, clear the screen and type it again. A value of
 several lines (a key, a certificate) goes in on stdin:
 
 ```bash
-komando secret set web1-pass                   # asks, hidden
-komando secret set db-pass --from-env DB_PASS  # from an environment variable
-pbpaste | komando secret set vpn-pass          # from the clipboard (xclip -o on Linux)
-komando secret set tls-key < server.key        # a value of several lines
+komando credential password add web1-pass                   # asks, hidden
+komando credential password add db-pass --from-env DB_PASS  # from an environment variable
+pbpaste | komando credential password add vpn-pass          # from the clipboard (xclip -o on Linux)
+komando credential token add tls-key < server.key        # a value of several lines
 ```
 
-- A value on the command line (`komando secret set NAME VALUE`) is refused
+- A value on the command line (`komando credential password add NAME VALUE`) is refused
   with `SECRET_IN_ARGS`: it would stay in your shell history.
 - A paste of more than one line at the prompt stops with `USAGE` and
   stores nothing: the shell would otherwise run the other lines.
@@ -47,10 +47,10 @@ komando secret set tls-key < server.key        # a value of several lines
   stops with `USAGE` and stores nothing.
 - From a pipe, the line break at the end is not part of the value. Spaces
   are kept; komando warns when the value starts or ends with one.
-- `secret set` on a name that exists replaces its value. When a protected
+- `credential password add` on a name that exists replaces its value. When a protected
   server or conn uses it, komando asks you first; an AI agent or a script
   adds `--yes` after a person agrees.
-- `secret set NAME --new` only stores a new secret: when NAME is in the
+- `credential password add NAME --new` only stores a new secret: when NAME is in the
   vault already, it stops with `SECRET_EXISTS` (exit 8) and the stored
   value stays. The value comes in as without `--new`. When several
   komando commands store the same name with `--new` at once, exactly one
@@ -59,23 +59,27 @@ komando secret set tls-key < server.key        # a value of several lines
   "would_store"` for a free one.
 
 ```bash
-komando secret set api-token --new --from-env TOKEN   # never replaces one
+komando credential token add api-token --new --from-env TOKEN   # never replaces one
 ```
 
 ## Use one
 
-Every `--password-ref`, `--sudo-ref`, `--passphrase-ref` and VPN key flag
-takes a reference:
+Every `--password-ref`, `--sudo-ref` and VPN key flag takes a reference;
+`--passphrase-credential` takes the name of a saved password:
 
 ```bash
-komando host edit web1 --sudo-ref secret:web1-sudo
-komando conn add prod-db postgres://app@10.0.0.5/shop --password-ref secret:prod-db-pass
-komando key add work ~/.ssh/id_work --passphrase-ref secret:work-pass
-komando exec web1 --env DB_PASS=secret:prod-db-pass -- ./migrate.sh
-komando fs replace web1 /srv/app/.env --old 'DB_PASSWORD=[hidden]' --new 'DB_PASSWORD={{secret:prod-db-pass}}' --backup
+komando host ssh edit web1 --sudo-credential web1-sudo
+komando conn add prod-db postgres://app@10.0.0.5/shop --password-ref credential:prod-db-pass
+komando credential key add work ~/.ssh/id_work --passphrase-credential work-pass
+komando host ssh exec web1 --env DB_PASS=credential:prod-db-pass -- ./migrate.sh
+komando fs replace web1 /srv/app/.env --old 'DB_PASSWORD=[hidden]' --new 'DB_PASSWORD={{credential:prod-db-pass}}' --backup
 ```
 
-A reference can also read a password your team keeps elsewhere: `env:VAR`,
+A flag that komando keeps with a server, a service, a VPN or a key
+(`--password-ref`, `--sudo-ref`, `--psk-ref`, `--passphrase-ref`) takes
+`credential:NAME` only; another store there is refused with
+`REFERENCE_UNSUPPORTED`. For one command (`--env`, and `db user add` and `passwd`),
+a reference can also read a password your team keeps elsewhere: `env:VAR`,
 `file:PATH`, HashiCorp Vault or OpenBao (`vault:PATH#FIELD`), AWS, Google
 and Azure secret managers (`aws-sm:`, `gcp-sm:`, `azure-kv:`), 1Password
 Connect (`op://`), Bitwarden or Vaultwarden (`bw://`) and KeePass files
@@ -86,18 +90,18 @@ needs it and never stores it.
 ## Run a program on this computer with one
 
 ```bash
-komando secret run --env PGPASSWORD=secret:prod-db-pass -- psql -h 10.0.0.5 -U app shop
-komando secret run -e AWS_SECRET_ACCESS_KEY=secret:aws-ci -e AWS_REGION=eu-west-1 -- terraform plan
+komando credential run --env PGPASSWORD=credential:prod-db-pass -- psql -h 10.0.0.5 -U app shop
+komando credential run -e AWS_SECRET_ACCESS_KEY=credential:aws-ci -e AWS_REGION=eu-west-1 -- terraform plan
 ```
 
-`komando secret run` starts the program after `--` on this computer, with the
-`--env` values in its environment. komando reads `secret:NAME` from the
+`komando credential run` starts the program after `--` on this computer, with the
+`--env` values in its environment. komando reads `credential:NAME` from the
 vault right before the program starts, so the value is never in the command
 line or your shell history. The program starts without a shell, and gets
 your environment without komando's own `KOMANDO_*` variables and the
 values that unlock the vault.
 
-- A vault value the program prints shows as `[secret:NAME]`.
+- A vault value the program prints shows as `[credential:NAME]`.
 - komando exits with the program's exit code. On Linux and macOS, a
   program ended by signal N makes komando exit 128+N (143 for `SIGTERM`),
   as a shell does.
@@ -120,11 +124,11 @@ values that unlock the vault.
 - `--dry-run` shows the program's path and which secret goes into which
   variable, and reads no value. It asks nobody: the approval the real run
   needs is in `meta.would_need` and `meta.would_be_blocked`.
-- A reference of any form (`secret:`, `env:`, `file:`, `vault:`, `op://`,
+- A reference of any form (`credential:`, `env:`, `file:`, `vault:`, `op://`,
   ...) in the program's arguments is refused: put it in `--env`. A
   `file://` URL is not a reference and passes. This is a guard against
   mistakes, not a security boundary: komando never resolves a reference in
-  the arguments. It finds `secret:` anywhere, but the other forms only at
+  the arguments. It finds `credential:` anywhere, but the other forms only at
   the start of an argument or after an `=`, so `-penv:PW` is passed on as
   written.
 - An AI agent needs a person's yes for every secret (`SECRET_DESTINATION`):
@@ -165,7 +169,7 @@ values that unlock the vault.
 ## Check one
 
 ```bash
-komando secret show web1-pass      # does it exist, what uses it, a warning about spaces (no value)
+komando credential password show web1-pass      # does it exist, what uses it, a warning about spaces (no value)
 komando secret check web1-pass     # type the value you think it is: match or how they differ
 ```
 
@@ -176,9 +180,9 @@ case, or in length. Only a person can run it.
 ## See a value again
 
 ```bash
-komando secret show web1-pass --reveal            # print it (a person, at a terminal)
-komando secret show web1-pass --reveal | pbcopy   # or copy it
-komando key show deploy --reveal > deploy.key     # the private key of a key komando made
+komando credential password show web1-pass --reveal            # print it (a person, at a terminal)
+komando credential password show web1-pass --reveal | pbcopy   # or copy it
+komando credential key show deploy --reveal > deploy.key     # the private key of a key komando made
 ```
 
 - **At a terminal** komando prints the value: you typed the command.
@@ -192,32 +196,32 @@ komando key show deploy --reveal > deploy.key     # the private key of a key kom
   with `REVEAL_NEEDS_TERMINAL`: run it in a terminal.
 - **An AI agent never gets a value or a private key**, not even with your
   yes: komando refuses with `REVEAL_NEEDS_TERMINAL` and opens no window. The
-  agent uses `secret:NAME` in a command instead. A key through `ssh-gate`
+  agent uses `credential:NAME` in a command instead. A key through `ssh-gate`
   (the iPhone and iPad app) is refused too.
 - A dry run shows no value and asks nobody.
-- Every value shown goes in the audit log, as `secret.reveal` or
-  `key.reveal`, with how you allowed it (`via`: `terminal` or `window`) and
+- Every value shown goes in the audit log, as `credential.password.reveal`,
+  `credential.token.reveal` or `credential.key.reveal`, with how you allowed it (`via`: `terminal` or `window`) and
   the programs that started komando (`started_from`); every refusal goes
   there too, with the secret's or key's name. The value never does.
-- `key show --reveal` prints only keys komando made (`key gen`), which it
+- `credential key show --reveal` prints only keys komando made (`credential key create`), which it
   keeps in its sealed store; for a key added from a file it names that file.
 
 ## Rename, copy and remove
 
 ```bash
-komando secret rename vpn-password office-vpn-pass --dry-run   # what would change
-komando secret rename vpn-password office-vpn-pass             # every server, conn, key and VPN follows
+komando credential password rename vpn-password office-vpn-pass --dry-run   # what would change
+komando credential password rename vpn-password office-vpn-pass             # every server, conn, key and VPN follows
 komando secret cp db-pass db-pass-old                          # a copy; nothing else changes
-komando secret rm old-pass other-old-pass                      # all of them, or none
+komando credential password remove old-pass other-old-pass                      # all of them, or none
 ```
 
-- `secret rename` points every server, conn, key and VPN that used `secret:OLD`
-  at `secret:NEW` in the same step (conn URL options such as
-  `?ca=secret:OLD` too). Scripts and files of your own are not changed.
+- `credential password rename` points every server, conn, key and VPN that used `credential:OLD`
+  at `credential:NEW` in the same step (conn URL options such as
+  `?ca=credential:OLD` too). Scripts and files of your own are not changed.
 - When NEW exists, add `--overwrite`; what uses NEW then gets the value of
   OLD. When a protected server or conn uses NEW, komando asks you first
   (`--yes` for an AI agent or a script).
-- `secret rm` is refused while anything uses a name (`SECRET_IN_USE` lists
+- `credential password remove` is refused while anything uses a name (`SECRET_IN_USE` lists
   what does); point those at another secret first, or rename it.
 - A deleted secret has no copy, so at your terminal you type the secret's
   name first (several: how many). An AI agent or a script adds
@@ -232,11 +236,11 @@ keychain, or comes from a passphrase in `KOMANDO_VAULT_PASS`.
 
 ```bash
 komando doctor                       # which of the three is in use, and any warning
-komando secret keychain              # move the key from store.key into the keychain
-komando secret keychain --off        # move it back into store.key (komando asks first)
-komando secret passphrase            # give the store a passphrase, or change it
-komando secret passphrase --off      # back to a random key in store.key (komando asks first)
-komando secret passphrase --dry-run
+komando config vault keychain              # move the key from store.key into the keychain
+komando config vault keychain --off        # move it back into store.key (komando asks first)
+komando config vault passphrase            # give the store a passphrase, or change it
+komando config vault passphrase --off      # back to a random key in store.key (komando asks first)
+komando config vault passphrase --dry-run
 ```
 
 komando uses the keychain on its own only when a new store makes its key,
@@ -263,16 +267,16 @@ inherits them (see [Environment variables](settings.md#environment-variables)).
 
 ## For AI agents
 
-An agent never sees a value: output shows `[secret:NAME]` or `[hidden]`.
+An agent never sees a value: output shows `[credential:NAME]` or `[hidden]`.
 
 | The agent wants to | It runs | Or it gets |
 |---|---|---|
-| store a password the user knows | asks the user to run `komando secret set NAME` | `NEEDS_PERSON` |
-| store a token a program made | `echo "$TOKEN" \| komando secret set NAME` or `--from-env VAR` | |
+| store a password the user knows | asks the user to run `komando credential password add NAME` | `NEEDS_PERSON` |
+| store a token a program made | `echo "$TOKEN" \| komando credential token add NAME` or `--from-env VAR` | |
 | preview a change | the same command with `--dry-run` | `meta.would_be_blocked` names what the real run needs |
-| use a secret | `secret:NAME` in a flag | `SECRET_DESTINATION`: a person allows where it goes |
-| rename, copy, remove | `secret rename`, `secret cp`, `secret rm` | |
-| read or compare a value | asks the user (`secret show --reveal`, `key show --reveal`, `secret check`) | `REVEAL_NEEDS_TERMINAL`, `NEEDS_PERSON` |
+| use a secret | `credential:NAME` in a flag | `SECRET_DESTINATION`: a person allows where it goes |
+| rename, copy, remove | `credential password rename`, `secret cp`, `credential password remove` | |
+| read or compare a value | asks the user (`credential password show --reveal`, `credential key show --reveal`, `secret check`) | `REVEAL_NEEDS_TERMINAL`, `NEEDS_PERSON` |
 
 The agent never asks for a password in the chat: the hint names the
 command the user runs in their own terminal.
@@ -283,7 +287,7 @@ command the user runs in their own terminal.
   [Safety](safety.md#limits)).
 - A vault value that is a common word (such as `shared`) is hidden
   wherever that word appears, komando's own notes included. That is the
-  safe side: the value never shows. `secret set`, `import`, `vpn KIND add` and
+  safe side: the value never shows. `credential password add`, `import`, `vpn KIND add` and
   `doctor` warn about a value of only letters shorter than 10 characters,
   or a common password; use a longer value, or add digits or symbols.
 - A secret from a password manager (`vault:`, `op://` ...) is read when
@@ -298,15 +302,15 @@ command the user runs in their own terminal.
 
 | Error | What it means | What to do |
 |-------|---------------|------------|
-| `SECRET_IN_ARGS` (exit 2) | the value was on the command line | `komando secret set NAME`, then type it after the prompt |
-| `USAGE` (exit 2) | an empty value, or a paste of several lines | type it again, or give several lines on stdin: `komando secret set NAME < FILE` |
-| `SECRET_NOT_FOUND`, `SECRET_UNRESOLVED` (exit 3) | no secret by that name, or a reference that cannot be read | `komando secret list` |
-| `SECRET_EXISTS` (exit 8) | `secret rename` or `secret cp` to a name that is taken, or `secret set --new` of a name that is stored | pick another name; to replace it, add `--overwrite` (rename, cp) or run `komando secret set NAME` without `--new` |
-| `SECRET_IN_USE` (exit 8) | `secret rm` of a secret something still uses | point those at another secret, or `secret rename` it |
-| `SECRET_MISMATCH` (exit 1) | `secret check`: the value you typed is not the stored one | `data.difference` says how they differ; `komando secret set NAME` stores the right one |
-| `NEEDS_PERSON` (exit 6) | only a person can do this (`secret set` for an agent, `secret check`, `secret keychain`, `secret passphrase`) | the person runs it in their own terminal |
+| `SECRET_IN_ARGS` (exit 2) | the value was on the command line | `komando credential password add NAME`, then type it after the prompt |
+| `USAGE` (exit 2) | an empty value, or a paste of several lines | type it again, or give several lines on stdin: `komando credential token add NAME < FILE` |
+| `SECRET_NOT_FOUND`, `SECRET_UNRESOLVED` (exit 3) | no secret by that name, or a reference that cannot be read | `komando credential list` |
+| `SECRET_EXISTS` (exit 8) | `credential password rename` or `secret cp` to a name that is taken, or `credential password add --new` of a name that is stored | pick another name; to replace it, add `--overwrite` (rename, cp) or run `komando credential password add NAME` without `--new` |
+| `SECRET_IN_USE` (exit 8) | `credential password remove` of a secret something still uses | point those at another secret, or `credential password rename` it |
+| `SECRET_MISMATCH` (exit 1) | `secret check`: the value you typed is not the stored one | `data.difference` says how they differ; `komando credential password add NAME` stores the right one |
+| `NEEDS_PERSON` (exit 6) | only a person can do this (`credential password add` for an agent, `secret check`, `config vault keychain`, `config vault passphrase`) | the person runs it in their own terminal |
 | `VAULT_LOCKED` (exit 1) | the vault has a passphrase and `KOMANDO_VAULT_PASS` is not set | set `KOMANDO_VAULT_PASS` in the shell that runs komando (an AI agent asks the user) |
 | `VAULT_DECRYPT` (exit 1) | `KOMANDO_VAULT_PASS` is not this vault's passphrase | set the right one; nothing was lost. `komando doctor` says which mode is in use |
-| `VAULT_KEY` (exit 1) | the key is missing: `store.key` is gone, or the keychain item is on another computer | restore `~/.komando/store.key` from a backup, or run `komando secret keychain` on the computer whose keychain holds the key |
+| `VAULT_KEY` (exit 1) | the key is missing: `store.key` is gone, or the keychain item is on another computer | restore `~/.komando/store.key` from a backup, or run `komando config vault keychain` on the computer whose keychain holds the key |
 | `KEYCHAIN_SLOW` (exit 1) | the keychain did not answer in time, so nothing was changed | run it again in a moment; `komando doctor` if it keeps happening |
 | `KEYCHAIN_FAILED` (exit 5) | the keychain could not be read, so komando could not check that the store is the newest copy; nothing was changed | a person unlocks the keychain (an AI agent asks the user), then run it again; on a computer with no working keychain, a person sets `KOMANDO_KEYCHAIN=off` |

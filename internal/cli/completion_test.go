@@ -89,13 +89,13 @@ func TestCompletionHelpIsKomandos(t *testing.T) {
 }
 
 // A CONN is completed with the conns its command works with: `cache info`
-// offers caches, `db query` databases; groups, all and kind: stay.
+// offers caches, `database postgres query` databases; groups, all and kind: stay.
 func TestConnCompletionByFamily(t *testing.T) {
 	invHome(t)
 	for _, args := range [][]string{
 		{"conn", "add", "app-db", "postgres://app@10.0.0.5/app"},
 		{"conn", "add", "app-cache", "rediss://default@10.0.0.7:6379/0"},
-		{"group", "add", "prod", "app-db"},
+		{"group", "create", "prod", "app-db"},
 	} {
 		if _, e := invRun(t, args...); e != nil {
 			t.Fatalf("%v: %v", args, e)
@@ -105,8 +105,7 @@ func TestConnCompletionByFamily(t *testing.T) {
 		args []string
 		want string
 	}{
-		{[]string{"cache", "info", ""}, "@prod all app-cache kind:"},
-		{[]string{"db", "query", ""}, "@prod all app-db kind:"},
+		{[]string{"database", "postgres", "query", ""}, "@prod all app-db kind:"},
 		{[]string{"db", "schema", ""}, "@prod all app-db kind:"},
 		{[]string{"test", ""}, "@prod all app-cache app-db kind:"},
 	} {
@@ -124,6 +123,28 @@ func TestConnCompletionByFamily(t *testing.T) {
 		}
 		if strings.Join(names, " ") != c.want {
 			t.Errorf("%v: %q, want %q", c.args, strings.Join(names, " "), c.want)
+		}
+	}
+}
+
+// Cobra completes its help command at the root even when it is hidden; komando
+// has none, so the shell offers commands only, never `__help`.
+func TestRootCompletionOffersNoHelpCommand(t *testing.T) {
+	invHome(t)
+	for _, req := range []string{"__complete", "__completeNoDesc"} {
+		got := captureOutput(t, func() error {
+			root := newRoot(tcl)
+			t.Cleanup(endCommand) // the next test starts with none of this command's flags
+			root.SetArgs([]string{req, ""})
+			return root.Execute()
+		})
+		for _, l := range strings.Split(got, "\n") {
+			if name, _, _ := strings.Cut(l, "\t"); strings.Contains(name, "help") {
+				t.Errorf("%s at the root offers %q", req, name)
+			}
+		}
+		if !strings.Contains(got, "host") {
+			t.Errorf("%s at the root offers no commands:\n%s", req, got)
 		}
 	}
 }

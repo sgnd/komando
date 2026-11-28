@@ -34,7 +34,7 @@ func (e replaceEdit) on(ctx context.Context, c *sshx.Client) (fsChange, error) {
 		return nil, err
 	}
 	if trunc {
-		return nil, out.Errf(out.ExitConflict, "FILE_TOO_LARGE", "for a bigger file: `komando download` it, edit it here, then `komando upload` it", "%s is larger than 64MiB, the most fs replace edits", p)
+		return nil, out.Errf(out.ExitConflict, "FILE_TOO_LARGE", "for a bigger file: `komando copy` it here, edit it, then `komando copy` it back", "%s is larger than 64MiB, the most fs replace edits", p)
 	}
 	src := string(b)
 	pl, err := planReplace(e.cl.out, src, e.oldS, e.newS, e.re, e.all, e.path)
@@ -215,7 +215,7 @@ func planReplace(p *out.Printer, src, oldS, newS string, re *regexp.Regexp, all 
 	now, asked := p.View(pl.updated).Text, p.View(pl.shown).Text
 	for _, v := range view.Hidden(src) {
 		if v != "" && strings.Count(now, v) > strings.Count(asked, v) {
-			return pl, out.Errf(out.ExitUsage, "HIDDEN_VALUE", "keep the name or text around a hidden value that marks it as secret, or replace the value too, for example --old 'NAME=[hidden]' --new 'NAME={{secret:VAULT_NAME}}'",
+			return pl, out.Errf(out.ExitUsage, "HIDDEN_VALUE", "keep the name or text around a hidden value that marks it as secret, or replace the value too, for example --old 'NAME=[hidden]' --new 'NAME={{credential:VAULT_NAME}}'",
 				"the edit would show a value komando hid")
 		}
 	}

@@ -18,7 +18,7 @@ func TestQueueNatsConn(t *testing.T) {
 	invHome(t)
 	wantCode(t, "INSECURE_PROTOCOL", "conn", "add", "n", "nats://nats.example.com")
 	mustRun(t, "conn", "add", "n", "tls://app@n1.example.com,n2.example.com:4223")
-	mustRun(t, "host", "add", "office", "u@10.0.0.1")
+	mustRun(t, "host", "ssh", "add", "office", "u@10.0.0.1")
 	mustRun(t, "conn", "add", "n-via", "nats://nats.internal", "--via", "office")
 	mustRun(t, "conn", "add", "n-plain", "nats://nats.example.com:4222?insecure=1")
 	if got := plainConn(&store.Conn{Name: "n-plain", URL: "nats://nats.example.com:4222?insecure=1&domain=hub"}); !strings.Contains(got, "tls://nats.example.com:4222?domain=hub") {
@@ -33,10 +33,10 @@ func TestQueueNatsConn(t *testing.T) {
 	if w := weakTLS("tls://nats.example.com", "nats://nats.example.com?insecure=1"); len(w) != 2 {
 		t.Errorf("weakTLS downgrade: %v", w)
 	}
-	if p := connPlace(&store.Conn{URL: "tls://app@n1:4222,n2:4222", PasswordRef: "secret:n"}); p.dest != "n1:4222,n2:4222" {
+	if p := connPlace(&store.Conn{URL: "tls://app@n1:4222,n2:4222", PasswordRef: "credential:n"}); p.dest != "n1:4222,n2:4222" {
 		t.Errorf("the password goes to %q", p.dest)
 	}
-	if p := connPlace(&store.Conn{URL: "tls://n1:4222?creds=secret:ngs"}); !slices.Contains(p.refs, "secret:ngs") {
+	if p := connPlace(&store.Conn{URL: "tls://n1:4222?creds=credential:ngs"}); !slices.Contains(p.refs, "credential:ngs") {
 		t.Errorf("the creds are not counted as sent: %v", p.refs)
 	}
 }
@@ -88,7 +88,7 @@ func TestQueueNatsLive(t *testing.T) {
 		t.Skip("set KOMANDO_E2E_NATS and KOMANDO_E2E_NATS_PASSWORD")
 	}
 	invHome(t)
-	mustRun(t, "conn", "add", "stream", url, "--password-ref", "env:KOMANDO_E2E_NATS_PASSWORD")
+	mustRun(t, "conn", "add", "stream", url, "--password-ref", savedRef(t, "stream-pw", os.Getenv("KOMANDO_E2E_NATS_PASSWORD")))
 	if d := mustRun(t, "conn", "test", "stream"); !strings.Contains(jsonOf(d), `"check":"login"`) {
 		t.Errorf("conn test: %v", d)
 	}

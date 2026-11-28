@@ -145,18 +145,20 @@ var askCodeOnScreen = func(cl *call, text string) (code string, allowed, shown b
 	return "", false, false
 }
 
-func approvalCodeCmd() *cobra.Command {
-	var off bool
-	c := &cobra.Command{
-		Use:   "approval-code",
-		Short: "Ask for an authenticator app code in the approval window",
-		Long: `Sets up a one-time code (TOTP, like a bank or GitHub login) for komando's
+const approvalCodeLong = `Sets up a one-time code (TOTP, like a bank or GitHub login) for komando's
 "Allow once" window: once on, allowing an AI agent's --yes, --allow-dangerous
 or --reveal needs the 6-digit code from the authenticator app on your phone,
 not just a click. On macOS the window asks for Touch ID, an Apple Watch or
 your login password instead and does not use the code; it stays set for
 Linux, BSD and Windows on the same vault. Only a person at a terminal can turn it on (the secret is
-shown once, here); turning it off needs --yes, so that code too.`,
+shown once, here); turning it off needs --yes, so that code too.`
+
+func approvalCodeCmd() *cobra.Command {
+	var off bool
+	c := &cobra.Command{
+		Use:     "approval-code",
+		Short:   "Ask for an authenticator app code in the approval window",
+		Long:    approvalCodeLong,
 		Example: "  komando config approval-code          # shows a secret to add to your authenticator app\n  komando config approval-code --off --yes",
 		Args:    cobra.NoArgs,
 		RunE: inCall(func(cl *call, cmd *cobra.Command, args []string) error {
@@ -184,7 +186,7 @@ shown once, here); turning it off needs --yes, so that code too.`,
 			b32 := base32.StdEncoding.WithPadding(base32.NoPadding).EncodeToString(raw)
 			host, _ := os.Hostname()
 			uri := "otpauth://totp/" + url.PathEscape("komando:"+actor(cl)+"@"+host) + "?" + url.Values{"secret": {b32}, "issuer": {"komando"}}.Encode()
-			fmt.Fprintf(cl.out.Err, "Add this to your authenticator app (it is shown only now):\n\n  secret: %s\n  or the link: %s\n\n", groupBy4(b32), uri)
+			fmt.Fprintf(cl.out.Err, "Add this to your authenticator app (it is shown only now):\n\n  secret key: %s\n  or the link: %s\n\n", groupBy4(b32), uri)
 			typed := ask(cl, "Type the 6-digit code the app shows now, to check it: ")
 			if cl.interrupted { // Ctrl-C: nothing was changed
 				return term.Interrupted()

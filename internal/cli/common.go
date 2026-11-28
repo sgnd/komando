@@ -69,37 +69,44 @@ func applyConventions(c *cobra.Command) {
 	if c.HasParent() && c.HasSubCommands() && c.Run == nil && c.RunE == nil {
 		// `komando host lst`: a typo must fail (exit 2) with a suggestion,
 		// not print the help and exit 0 as if it had worked
-		c.Args = cobra.ArbitraryArgs
+		// the typo fails in Args, which cobra checks before PersistentPreRunE:
+		// it opens no store and runs no start check
+		c.Args = func(cmd *cobra.Command, args []string) error {
+			if len(args) == 0 {
+				return nil
+			}
+			e := unknownCommandErr(callOf(cmd), cmd, args[0], args[1:])
+			if e.Suggestion == "" {
+				e.Hint = groupHas(cmd)
+			}
+			if h := inventoryVerbHint(cmd, args[0]); h != "" {
+				e.Hint = h + "; " + groupHas(cmd)
+			}
+			return e
+		}
 		if c.Annotations == nil {
 			c.Annotations = map[string]string{}
 		}
 		c.Annotations[groupOnly] = "true" // it runs nothing (ssh-gate counts on it)
-		c.RunE = func(cmd *cobra.Command, args []string) error {
-			cl := callOf(cmd)
-			names := []string{}
-			for _, sub := range cmd.Commands() {
-				if sub.IsAvailableCommand() {
-					names = append(names, sub.Name())
-				}
+		c.RunE = func(cmd *cobra.Command, _ []string) error {
+			if callOf(cmd).out.Format == "json" {
+				// piped: one JSON envelope, never help text (ux.md, section 4)
+				return out.Usage("%s needs a command", cmd.CommandPath()).WithHint(groupHas(cmd))
 			}
-			has := "`" + cmd.CommandPath() + "` has: " + strings.Join(names, ", ")
-			if len(args) == 0 {
-				if cl.out.Format == "json" {
-					// piped: one JSON envelope, never help text (ux.md, section 4)
-					return out.Usage("%s needs a command", cmd.CommandPath()).WithHint(has)
-				}
-				return cmd.Help()
-			}
-			e := unknownCommandErr(cl, cmd, args[0], args[1:])
-			if e.Suggestion == "" {
-				e.Hint = has
-			}
-			if h := inventoryVerbHint(cmd, args[0]); h != "" {
-				e.Hint = h + "; " + has
-			}
-			return e
+			return cmd.Help()
 		}
 	}
+}
+
+// groupHas is the hint that lists a group's commands.
+func groupHas(cmd *cobra.Command) string {
+	names := []string{}
+	for _, sub := range cmd.Commands() {
+		if sub.IsAvailableCommand() {
+			names = append(names, sub.Name())
+		}
+	}
+	return "`" + cmd.CommandPath() + "` has: " + strings.Join(names, ", ")
 }
 
 func dash(s string) string {
@@ -147,7 +154,9 @@ func sshOpts(cl *call, st *store.State) sshx.Options {
 	if p == "" {
 		p = st.Settings.HostKeyPolicy
 	}
-	return sshx.Options{ConnectTimeout: dur(cl.flags.connectTimeout, st.Settings.ConnectTimeout, 15*time.Second), HostKeyPolicy: p}
+	o := sshx.Options{ConnectTimeout: dur(cl.flags.connectTimeout, st.Settings.ConnectTimeout, 15*time.Second), HostKeyPolicy: p}
+	o.Dial = gateDialFor(cl, o.ConnectTimeout)
+	return o
 }
 
 func maxOutput(cl *call, st *store.State) int {
@@ -188,7 +197,7 @@ func toErr(err error) *out.Error {
 	}
 	if errors.Is(err, context.DeadlineExceeded) {
 		return &out.Error{Code: "TIMEOUT", Message: err.Error(), Exit: out.ExitTimeout,
-			Hint: "give it more time with --timeout (for example --timeout 30m), or run long work as a job: `komando job start TARGET -- COMMAND`"}
+			Hint: "give it more time with --timeout (for example --timeout 30m), or run long work in a session: `komando host ssh exec TARGET -- COMMAND` returns after --wait and goes on there"}
 	}
 	if errors.Is(err, context.Canceled) {
 		return term.Interrupted()
@@ -202,10 +211,10 @@ func toErr(err error) *out.Error {
 			Hint: "the person who set the passphrase exports KOMANDO_VAULT_PASS in the shell that runs komando (an AI agent asks the user; it never sees the passphrase)"}
 	case errors.Is(err, vault.ErrKey):
 		return &out.Error{Code: "VAULT_KEY", Message: err.Error(), Exit: out.ExitError,
-			Hint: "restore ~/.komando/store.key from a backup, or move the key back with `komando secret keychain` on the computer whose keychain holds it; `komando doctor` checks the vault"}
+			Hint: "restore ~/.komando/store.key from a backup, or move the key back with `komando config vault keychain` on the computer whose keychain holds it; `komando doctor` checks the vault"}
 	case errors.Is(err, vault.ErrNotFound):
 		return &out.Error{Code: "SECRET_NOT_FOUND", Message: err.Error(), Exit: out.ExitNotFound,
-			Hint: "check the name with `komando secret list`; a person stores a missing one with `komando secret set NAME`"}
+			Hint: "check the name with `komando credential list`; a person stores a missing one with `komando credential password add NAME`"}
 	case errors.Is(err, vault.ErrDecrypt):
 		return &out.Error{Code: "VAULT_DECRYPT", Message: err.Error() + "; nothing was lost", Exit: out.ExitError,
 			Hint: "KOMANDO_VAULT_PASS is not the passphrase this vault was saved with: set the right one (`komando doctor` says which vault mode is in use)"}
@@ -589,75 +598,6 @@ func hostNames(hs []*store.Host) []string {
 	return n
 }
 
-// audit adds one record per action to the sealed store's audit log.
-func audit(cl *call, st *store.State, command string, hosts []string, remote string, ok bool, extra map[string]any) {
-	if cl.out.As != "" {
-		command = cl.out.As // a leaf running a body (runBody) records under its own ID
-	}
-	if st != nil && !st.Settings.Audit {
-		return
-	}
-	// where else the record goes: a local of this record, never a field of
-	// the call, as two dials of one command may pin keys at once
-	var syslog string
-	if st == nil { // always recorded (turning the audit off, too); read where else it goes
-		if s, err := store.Load(); err == nil {
-			syslog = s.Settings.AuditSyslog
-		}
-	} else {
-		syslog = st.Settings.AuditSyslog
-	}
-	rec := map[string]any{
-		"ts":      time.Now().UTC().Format(time.RFC3339Nano),
-		"command": command,
-		"ok":      ok,
-		"dry_run": cl.dryRun(),
-		"actor":   actor(cl),
-	}
-	if hosts != nil {
-		rec["hosts"] = hosts
-	}
-	if remote != "" {
-		// the command as it ran, without the passwords, keys and tokens it
-		// carried: the record is kept for years, and a copy of it goes to
-		// the syslog server in clear text (audit_syslog)
-		rec["remote"] = out.MaskSecrets(cl.out.RedactExact(remote))
-	}
-	if a := cl.caller().Agent; a != "" {
-		rec["agent"] = a // who typed it: an AI agent
-		if cl.sess.Allowed() {
-			rec["allowed_by_person"] = true // in komando's window
-		}
-		// the agent's environment can give KOMANDO_ACTOR any name, so it
-		// is the name it claims; the computer account comes from the system
-		if cl.getenv("KOMANDO_ACTOR") != "" {
-			rec["actor_claimed"] = true
-		}
-		rec["os_user"] = osUser()
-	}
-	if c := cl; len(c.ttyYes) > 0 || cl.promptConfirmed != "" {
-		rec["confirm"] = "tty" // a person said yes at the terminal
-		rec["confirmed"] = append(slices.Clone(c.ttyYes), slices.DeleteFunc([]string{cl.promptConfirmed}, func(s string) bool { return s == "" })...)
-	}
-	if cl.body != nil {
-		rec["body_sha256"] = cl.body.sha256() // the window shows its first 16
-	}
-	if cl.askedInStep { // a person was asked while the store was locked (guard_before_lock.go)
-		rec["asked_in_store_step"] = true
-		rec["asked_in_store_step_command"] = command
-	}
-	for k, v := range extra {
-		rec[k] = v
-	}
-	if rec["blocked"] != nil {
-		cl.blockAudited = true
-	}
-	if err := appendAudit(cl, syslog, rec); err != nil {
-		// the action ran (or was refused); its record is missing: say so
-		cl.out.Warn(fmt.Sprintf("the audit log could not record %s: %v", command, err))
-	}
-}
-
 // osUser is the computer account komando runs as, from the system's user
 // database, else its number; never from the environment (user.Current
 // falls back to $USER on Unix). Windows has no uid: there user.Current
@@ -778,16 +718,7 @@ func parseEnv(pairs []string) (map[string]string, error) {
 	if err != nil {
 		return nil, err
 	}
-	return m, checkEnvKeys(m)
-}
-
-func checkEnvKeys(m map[string]string) error {
-	for k := range m {
-		if !sshx.ValidEnvKey(k) {
-			return out.Usage("environment variable name %q is not valid: use letters, digits and _, not starting with a digit", k)
-		}
-	}
-	return nil
+	return m, checkEnv(m)
 }
 
 func parseDur(s string) (time.Duration, error) { return time.ParseDuration(s) }
@@ -796,3 +727,6 @@ func checkRegex(s string) error {
 	_, err := regexp.Compile(s)
 	return err
 }
+
+// oneOf says whether v is one of in.
+func oneOf(v string, in ...string) bool { return slices.Contains(in, v) }

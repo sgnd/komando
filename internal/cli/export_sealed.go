@@ -135,7 +135,7 @@ func runExportSealed(cl *call, st *store.State, f exportFile, o exportSealOpts, 
 		return err
 	}
 	res.CheckPhrase = sealfile.CheckPhrase(file)
-	audit(cl, nil, "export.sealed", nil, "", true, map[string]any{"file": to, "mode": res.Sealed, "hosts": res.Hosts, "conns": res.Conns,
+	auditEvent(cl, nil, "export.sealed", nil, "", true, map[string]any{"file": to, "mode": res.Sealed, "hosts": res.Hosts, "conns": res.Conns,
 		"vpns": res.Vpns, "recipes": res.Recipes, "secrets": len(res.SecretsInFile), "keys": len(res.KeysInFile)})
 	if !o.forPhone {
 		sayNext(cl, "komando import komando "+to+" (on the other computer; it asks for the passphrase)")
@@ -176,7 +176,7 @@ func sealContent(st *store.State, f exportFile, withKeys bool, res *exportResult
 		}
 		b, err := store.ReadPrivateKey(k)
 		if err != nil {
-			return c, out.Errf(out.ExitError, "KEY_FAILED", "check the key with `komando key show "+n+"`, or leave out --with-keys",
+			return c, out.Errf(out.ExitError, "KEY_FAILED", "check the key with `komando credential key show "+n+"`, or leave out --with-keys",
 				"could not read key %s: %v; nothing was written", n, errText(err))
 		}
 		var pme *ssh.PassphraseMissingError

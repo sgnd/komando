@@ -1,5 +1,5 @@
 {
-  "audit --limit 5": {
+  "audit list --limit 5": {
     "command": "string",
     "data": {
       "count": "number",
@@ -20,280 +20,15 @@
           "recipe": "string",
           "remote": "string",
           "replaced": "bool",
+          "safety_key": {
+            "area": "string",
+            "type": "string",
+            "verb": "string"
+          },
           "secret": "string",
           "ts": "string"
         }
       ]
-    },
-    "meta": {
-      "contract": "number",
-      "duration_ms": "number",
-      "version": "string"
-    },
-    "ok": "bool"
-  },
-  "cache keys mc": {
-    "command": "string",
-    "data": {
-      "conn": "string",
-      "count": "number",
-      "items": [
-        {
-          "key": "string",
-          "ttl_seconds": "number",
-          "type": "string"
-        }
-      ],
-      "keys": [
-        "string"
-      ],
-      "more": "bool",
-      "pattern": "string"
-    },
-    "meta": {
-      "contract": "number",
-      "duration_ms": "number",
-      "version": "string"
-    },
-    "ok": "bool"
-  },
-  "cluster describe prod deployment/api": {
-    "command": "string",
-    "data": {
-      "conditions": [
-        {
-          "message": "string",
-          "reason": "string",
-          "status": "string",
-          "type": "string"
-        }
-      ],
-      "conn": "string",
-      "detail": {
-        "conditions": [
-          {
-            "message": "string",
-            "reason": "string",
-            "status": "string",
-            "type": "string"
-          }
-        ],
-        "created_at": "string",
-        "events": [
-          {
-            "count": "number",
-            "last_seen_at": "string",
-            "message": "string",
-            "reason": "string",
-            "type": "string"
-          }
-        ],
-        "kind": "string",
-        "labels": {
-          "app": "string"
-        },
-        "name": "string",
-        "namespace": "string",
-        "status": "string"
-      },
-      "events": [
-        {
-          "count": "number",
-          "last": "string",
-          "last_age": "string",
-          "message": "string",
-          "object": "string",
-          "reason": "string",
-          "type": "string"
-        }
-      ],
-      "object": "string",
-      "pods": [
-        {
-          "age": "string",
-          "name": "string",
-          "namespace": "string",
-          "node": "string",
-          "ready": "string",
-          "restarts": "number",
-          "status": "string"
-        }
-      ],
-      "summary": {
-        "age": "string",
-        "available": "number",
-        "images": "string",
-        "name": "string",
-        "namespace": "string",
-        "ready": "string",
-        "selector": "string",
-        "updated": "number"
-      }
-    },
-    "meta": {
-      "contract": "number",
-      "duration_ms": "number",
-      "version": "string"
-    },
-    "ok": "bool"
-  },
-  "cluster describe prod pod/api-1": {
-    "command": "string",
-    "data": {
-      "conditions": [
-        {
-          "message": "string",
-          "reason": "string",
-          "status": "string",
-          "type": "string"
-        }
-      ],
-      "conn": "string",
-      "containers": [
-        {
-          "image": "string",
-          "message": "null",
-          "name": "string",
-          "ready": "bool",
-          "reason": "null",
-          "restarts": "number",
-          "state": "string"
-        }
-      ],
-      "detail": {
-        "conditions": [
-          {
-            "message": "string",
-            "reason": "string",
-            "status": "string",
-            "type": "string"
-          }
-        ],
-        "created_at": "string",
-        "events": [
-          {
-            "count": "number",
-            "last_seen_at": "string",
-            "message": "string",
-            "reason": "string",
-            "type": "string"
-          }
-        ],
-        "kind": "string",
-        "labels": {
-          "app": "string",
-          "tier": "string"
-        },
-        "name": "string",
-        "namespace": "string",
-        "status": "string"
-      },
-      "events": [
-        {
-          "count": "number",
-          "last": "string",
-          "last_age": "string",
-          "message": "string",
-          "object": "string",
-          "reason": "string",
-          "type": "string"
-        }
-      ],
-      "object": "string",
-      "summary": {
-        "age": "string",
-        "name": "string",
-        "namespace": "string",
-        "node": "string",
-        "ready": "string",
-        "restarts": "number",
-        "status": "string"
-      }
-    },
-    "meta": {
-      "contract": "number",
-      "duration_ms": "number",
-      "version": "string"
-    },
-    "ok": "bool"
-  },
-  "cluster describe prod secret/app-db": {
-    "command": "string",
-    "data": {
-      "conn": "string",
-      "detail": {
-        "conditions": [],
-        "created_at": "string",
-        "events": [],
-        "kind": "string",
-        "labels": {
-          "app": "string"
-        },
-        "name": "string",
-        "namespace": "string",
-        "status": "string"
-      },
-      "events": [],
-      "object": "string",
-      "summary": {
-        "age": "string",
-        "keys": "number",
-        "name": "string",
-        "namespace": "string",
-        "type": "string"
-      }
-    },
-    "meta": {
-      "contract": "number",
-      "duration_ms": "number",
-      "version": "string"
-    },
-    "ok": "bool"
-  },
-  "cluster logs prod -l app=api": {
-    "command": "string",
-    "data": {
-      "lines": [
-        {
-          "container": "string",
-          "logged_at": "string",
-          "pod": "string",
-          "text": "string"
-        }
-      ],
-      "logs": "string",
-      "namespace": "string",
-      "object": "string",
-      "pods": [
-        "string"
-      ],
-      "truncated": "bool"
-    },
-    "meta": {
-      "contract": "number",
-      "duration_ms": "number",
-      "version": "string"
-    },
-    "ok": "bool"
-  },
-  "cluster logs prod api-1": {
-    "command": "string",
-    "data": {
-      "lines": [
-        {
-          "container": "string",
-          "logged_at": "string",
-          "pod": "string",
-          "text": "string"
-        }
-      ],
-      "logs": "string",
-      "namespace": "string",
-      "pod": "string",
-      "pods": [
-        "string"
-      ],
-      "truncated": "bool"
     },
     "meta": {
       "contract": "number",
@@ -437,7 +172,7 @@
     },
     "ok": "bool"
   },
-  "cp web:/etc/hosts web:/tmp/hosts --dry-run": {
+  "copy - web:/tmp/motd --size 12 --dry-run": {
     "command": "string",
     "data": {
       "direction": "string",
@@ -455,7 +190,7 @@
     },
     "ok": "bool"
   },
-  "download web /etc/hosts --to - --dry-run": {
+  "copy web:/etc/hosts - --dry-run": {
     "command": "string",
     "data": {
       "direction": "string",
@@ -473,10 +208,79 @@
     },
     "ok": "bool"
   },
-  "exec web -- rm -rf /": {
+  "copy web:/etc/hosts web:/tmp/hosts --dry-run": {
+    "command": "string",
+    "data": {
+      "direction": "string",
+      "dst": "string",
+      "hosts": [
+        "string"
+      ],
+      "src": "string"
+    },
+    "meta": {
+      "contract": "number",
+      "dry_run": "bool",
+      "duration_ms": "number",
+      "version": "string"
+    },
+    "ok": "bool"
+  },
+  "credential key list": {
+    "command": "string",
+    "data": {
+      "count": "number",
+      "keys": []
+    },
+    "meta": {
+      "contract": "number",
+      "duration_ms": "number",
+      "version": "string"
+    },
+    "ok": "bool"
+  },
+  "credential list": {
+    "command": "string",
+    "data": {
+      "count": "number",
+      "secrets": [
+        {
+          "name": "string",
+          "updated_at": "string",
+          "used_by": [
+            "string"
+          ]
+        }
+      ]
+    },
+    "meta": {
+      "contract": "number",
+      "duration_ms": "number",
+      "version": "string"
+    },
+    "ok": "bool"
+  },
+  "credential password add pg-new --new --from-env PG_PASS --dry-run": {
+    "command": "string",
+    "data": {
+      "action": "string",
+      "name": "string",
+      "ref": "string",
+      "replaced": "bool",
+      "would_set": "bool"
+    },
+    "meta": {
+      "contract": "number",
+      "dry_run": "bool",
+      "duration_ms": "number",
+      "version": "string"
+    },
+    "ok": "bool"
+  },
+  "credential password add pg-pass --new --from-env PG_PASS": {
     "command": "string",
     "error": {
-      "code": "code POLICY_BLOCKED",
+      "code": "code SECRET_EXISTS",
       "hint": "string",
       "message": "string"
     },
@@ -487,21 +291,18 @@
     },
     "ok": "bool"
   },
-  "exec web --dry-run -- uptime": {
+  "credential password show pg-pass": {
     "command": "string",
     "data": {
-      "would_run": [
-        {
-          "address": "string",
-          "host": "string",
-          "remote_command": "string",
-          "stdin_bytes": "number"
-        }
+      "exists": "bool",
+      "name": "string",
+      "ref": "string",
+      "used_by": [
+        "string"
       ]
     },
     "meta": {
       "contract": "number",
-      "dry_run": "bool",
       "duration_ms": "number",
       "version": "string"
     },
@@ -733,70 +534,6 @@
     },
     "ok": "bool"
   },
-  "facts web --only load,mem,disks (recorded)": {
-    "command": "string",
-    "data": {
-      "results": [
-        {
-          "data": {
-            "cpus": "number",
-            "disk_root_total_gb": "number",
-            "disk_root_used_pct": "number",
-            "disks": [
-              {
-                "avail_mb": "number",
-                "device": "string",
-                "mount": "string",
-                "size_mb": "number",
-                "used_mb": "number",
-                "used_pct": "number"
-              }
-            ],
-            "load": [
-              "number"
-            ],
-            "mem_available_mb": "number",
-            "mem_total_mb": "number",
-            "swap_free_mb": "number",
-            "swap_total_mb": "number"
-          },
-          "exit_code": "number",
-          "host": "string",
-          "ok": "bool"
-        }
-      ],
-      "summary": {
-        "failed": "number",
-        "ok": "number",
-        "total": "number"
-      }
-    },
-    "ok": "bool"
-  },
-  "facts web --only system (recorded)": {
-    "command": "string",
-    "data": {
-      "results": [
-        {
-          "data": {
-            "os": "string",
-            "os_pretty": "string",
-            "os_version": "string",
-            "uptime_sec": "number"
-          },
-          "exit_code": "number",
-          "host": "string",
-          "ok": "bool"
-        }
-      ],
-      "summary": {
-        "failed": "number",
-        "ok": "number",
-        "total": "number"
-      }
-    },
-    "ok": "bool"
-  },
   "group list": {
     "command": "string",
     "data": {
@@ -818,7 +555,7 @@
     },
     "ok": "bool"
   },
-  "host edit web --port 2222 --dry-run": {
+  "host ssh edit web --port 2222 --dry-run": {
     "command": "string",
     "data": {
       "address": "string",
@@ -844,7 +581,41 @@
     },
     "ok": "bool"
   },
-  "host list": {
+  "host ssh exec web -- rm -rf /": {
+    "command": "string",
+    "error": {
+      "code": "code POLICY_BLOCKED",
+      "hint": "string",
+      "message": "string"
+    },
+    "meta": {
+      "contract": "number",
+      "duration_ms": "number",
+      "version": "string"
+    },
+    "ok": "bool"
+  },
+  "host ssh exec web --dry-run -- uptime": {
+    "command": "string",
+    "data": {
+      "would_run": [
+        {
+          "address": "string",
+          "host": "string",
+          "remote_command": "string",
+          "stdin_bytes": "number"
+        }
+      ]
+    },
+    "meta": {
+      "contract": "number",
+      "dry_run": "bool",
+      "duration_ms": "number",
+      "version": "string"
+    },
+    "ok": "bool"
+  },
+  "host ssh list": {
     "command": "string",
     "data": {
       "count": "number",
@@ -871,7 +642,7 @@
     },
     "ok": "bool"
   },
-  "host rm web --dry-run": {
+  "host ssh remove web --dry-run": {
     "command": "string",
     "data": {
       "would_remove": [
@@ -886,7 +657,7 @@
     },
     "ok": "bool"
   },
-  "host show nope": {
+  "host ssh show nope": {
     "command": "string",
     "error": {
       "code": "code TARGET_NOT_FOUND",
@@ -900,7 +671,7 @@
     },
     "ok": "bool"
   },
-  "host show web": {
+  "host ssh show web": {
     "command": "string",
     "data": {
       "address": "string",
@@ -923,22 +694,7 @@
     },
     "ok": "bool"
   },
-  "host ssh-command web": {
-    "command": "string",
-    "data": {
-      "argv": [
-        "string"
-      ],
-      "command": "string"
-    },
-    "meta": {
-      "contract": "number",
-      "duration_ms": "number",
-      "version": "string"
-    },
-    "ok": "bool"
-  },
-  "host trust web --dry-run": {
+  "host ssh trust web --dry-run": {
     "command": "string",
     "data": {
       "results": [
@@ -957,7 +713,7 @@
     },
     "ok": "bool"
   },
-  "host trust web --fingerprint SHA256:pVt2Cc0dD2Q8dVqf7aNzK7TQzWm0yXcQe3uUe0t1abc --dry-run": {
+  "host ssh trust web --fingerprint SHA256:pVt2Cc0dD2Q8dVqf7aNzK7TQzWm0yXcQe3uUe0t1abc --dry-run": {
     "command": "string",
     "data": {
       "results": [
@@ -977,11 +733,11 @@
     },
     "ok": "bool"
   },
-  "job list": {
+  "host ssh tunnel list": {
     "command": "string",
     "data": {
       "count": "number",
-      "jobs": []
+      "tunnels": []
     },
     "meta": {
       "contract": "number",
@@ -990,11 +746,13 @@
     },
     "ok": "bool"
   },
-  "key list": {
+  "host ssh-command web": {
     "command": "string",
     "data": {
-      "count": "number",
-      "keys": []
+      "argv": [
+        "string"
+      ],
+      "command": "string"
     },
     "meta": {
       "contract": "number",
@@ -1126,32 +884,6 @@
     },
     "ok": "bool"
   },
-  "recipe list": {
-    "command": "string",
-    "data": {
-      "count": "number",
-      "recipes": [
-        {
-          "builtin": "bool",
-          "category": "string",
-          "command": "string",
-          "description": "string",
-          "name": "string",
-          "params": {
-            "*": "string"
-          },
-          "read_only": "bool",
-          "sudo": "bool"
-        }
-      ]
-    },
-    "meta": {
-      "contract": "number",
-      "duration_ms": "number",
-      "version": "string"
-    },
-    "ok": "bool"
-  },
   "schema conn add": {
     "command": "string",
     "data": {
@@ -1210,14 +942,11 @@
     },
     "ok": "bool"
   },
-  "schema secret set": {
+  "schema credential password add": {
     "command": "string",
     "data": {
       "commands": [
         {
-          "aliases": [
-            "string"
-          ],
           "confirm": [
             {
               "tier": "string"
@@ -1289,67 +1018,24 @@
     },
     "ok": "bool"
   },
-  "secret get pg-pass": {
-    "command": "string",
-    "data": {
-      "exists": "bool",
-      "name": "string",
-      "ref": "string",
-      "used_by": [
-        "string"
-      ]
-    },
-    "meta": {
-      "contract": "number",
-      "duration_ms": "number",
-      "version": "string"
-    },
-    "ok": "bool"
-  },
-  "secret list": {
+  "snippet list": {
     "command": "string",
     "data": {
       "count": "number",
-      "secrets": [
+      "recipes": [
         {
+          "builtin": "bool",
+          "category": "string",
+          "command": "string",
+          "description": "string",
           "name": "string",
-          "updated_at": "string",
-          "used_by": [
-            "string"
-          ]
+          "params": {
+            "*": "string"
+          },
+          "read_only": "bool",
+          "sudo": "bool"
         }
       ]
-    },
-    "meta": {
-      "contract": "number",
-      "duration_ms": "number",
-      "version": "string"
-    },
-    "ok": "bool"
-  },
-  "secret set pg-new --new --from-env PG_PASS --dry-run": {
-    "command": "string",
-    "data": {
-      "action": "string",
-      "name": "string",
-      "ref": "string",
-      "replaced": "bool",
-      "would_set": "bool"
-    },
-    "meta": {
-      "contract": "number",
-      "dry_run": "bool",
-      "duration_ms": "number",
-      "version": "string"
-    },
-    "ok": "bool"
-  },
-  "secret set pg-pass --new --from-env PG_PASS": {
-    "command": "string",
-    "error": {
-      "code": "code SECRET_EXISTS",
-      "hint": "string",
-      "message": "string"
     },
     "meta": {
       "contract": "number",
@@ -1380,7 +1066,7 @@
     "command": "string",
     "data": {
       "aws_logins": [],
-      "jobs": [],
+      "exec_sessions": [],
       "logins": [],
       "tunnels": [],
       "vpns": []
@@ -1467,37 +1153,6 @@
     },
     "meta": {
       "contract": "number",
-      "duration_ms": "number",
-      "version": "string"
-    },
-    "ok": "bool"
-  },
-  "tunnel list": {
-    "command": "string",
-    "data": {
-      "count": "number",
-      "tunnels": []
-    },
-    "meta": {
-      "contract": "number",
-      "duration_ms": "number",
-      "version": "string"
-    },
-    "ok": "bool"
-  },
-  "upload web - /tmp/motd --size 12 --dry-run": {
-    "command": "string",
-    "data": {
-      "direction": "string",
-      "dst": "string",
-      "hosts": [
-        "string"
-      ],
-      "src": "string"
-    },
-    "meta": {
-      "contract": "number",
-      "dry_run": "bool",
       "duration_ms": "number",
       "version": "string"
     },

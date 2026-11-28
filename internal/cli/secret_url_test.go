@@ -9,12 +9,12 @@ import (
 )
 
 // A secret that only a conn URL option names (a registry's
-// ?ca=secret:NAME) counts as used everywhere: secret list, rm, mv, export
+// ?ca=credential:NAME) counts as used everywhere: secret list, rm, mv, export
 // and doctor.
 func TestSecretRefInConnURL(t *testing.T) {
 	invHome(t)
 	setSecret(t, "reg-ca", "-----BEGIN CERTIFICATE-----")
-	const url = "registry://deploy@registry.lan?ca=secret:reg-ca"
+	const url = "registry://deploy@registry.lan?ca=credential:reg-ca"
 	if err := store.Update(store.Save(), func(s *store.State) error {
 		s.Conns = map[string]*store.Conn{"reg": {Name: "reg", Kind: "registry", URL: url, Protected: true}}
 		return nil
@@ -22,20 +22,20 @@ func TestSecretRefInConnURL(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	d := mustRun(t, "secret", "list")
+	d := mustRun(t, "credential", "list")
 	row := d["secrets"].([]any)[0].(map[string]any)
 	if u := row["used_by"].([]any); len(u) != 1 || u[0] != "conn reg" {
 		t.Errorf("secret list used_by: %v", row)
 	}
-	wantCode(t, "SECRET_IN_USE", "secret", "rm", "reg-ca")
-	wantCode(t, "SECRET_IN_USE", "secret", "rm", "reg-ca", "--dry-run")
+	wantCode(t, "SECRET_IN_USE", "credential", "password", "remove", "reg-ca")
+	wantCode(t, "SECRET_IN_USE", "credential", "password", "remove", "reg-ca", "--dry-run")
 
 	exp := mustRun(t, "export")
 	if n := exp["secrets_needed"].([]any); len(n) != 1 || n[0] != "reg-ca" {
 		t.Errorf("export secrets_needed: %v", n)
 	}
 
-	d = mustRun(t, "secret", "mv", "reg-ca", "registry-ca", "--dry-run")
+	d = mustRun(t, "credential", "password", "rename", "reg-ca", "registry-ca", "--dry-run")
 	if u := d["would_update"].([]any); len(u) != 1 || u[0] != "conn reg" {
 		t.Errorf("mv dry run: %v", d)
 	}
@@ -44,12 +44,12 @@ func TestSecretRefInConnURL(t *testing.T) {
 		t.Fatalf("the dry run changed the URL: %s", st.Conns["reg"].URL)
 	}
 
-	d = mustRun(t, "secret", "mv", "reg-ca", "registry-ca")
+	d = mustRun(t, "credential", "password", "rename", "reg-ca", "registry-ca")
 	if u := d["updated"].([]any); len(u) != 1 || u[0] != "conn reg" {
 		t.Errorf("mv: %v", d)
 	}
 	st, _ = loadState()
-	if got := st.Conns["reg"].URL; got != "registry://deploy@registry.lan?ca=secret:registry-ca" {
+	if got := st.Conns["reg"].URL; got != "registry://deploy@registry.lan?ca=credential:registry-ca" {
 		t.Errorf("URL after mv: %s", got)
 	}
 
@@ -60,7 +60,7 @@ func TestSecretRefInConnURL(t *testing.T) {
 		}
 	}
 	if err := store.Update(store.Save(), func(s *store.State) error {
-		s.Conns["reg"].URL = "registry://deploy@registry.lan?ca=secret:nope"
+		s.Conns["reg"].URL = "registry://deploy@registry.lan?ca=credential:nope"
 		return nil
 	}); err != nil {
 		t.Fatal(err)
@@ -68,7 +68,7 @@ func TestSecretRefInConnURL(t *testing.T) {
 	st, _ = loadState()
 	found := false
 	for _, c := range inventoryChecks(tcl, st) {
-		if c.Name == "conn:reg" && c.Warning && strings.Contains(c.Detail, "ca secret:nope is not in the vault") {
+		if c.Name == "conn:reg" && c.Warning && strings.Contains(c.Detail, "ca names a secret that is not in the vault") && !strings.Contains(c.Detail, "nope") {
 			found = true
 		}
 	}

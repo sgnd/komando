@@ -96,7 +96,7 @@ signed checksums, runs the new program once to make sure it works here,
 and only then puts it in place. If anything fails, the old komando stays.
 Your servers, secrets and history in `~/.komando` stay as they are.
 
-After an update, run `komando guide install` again (without `sudo`), so
+After an update, run `komando agent skill install` again (without `sudo`), so
 your AI agents get the skill of the new version. Until then
 `komando doctor` says the skill is from another version.
 
@@ -155,6 +155,47 @@ Without `sudo` the installer cannot write there, puts the new version in
 `~/.local/bin`, and your terminal may keep running the old one.
 `komando version` shows which one runs.
 
+## Update to v0.18.0
+
+v0.18.0 moves the store to a new format (format 3). It moves only one way:
+you type `komando doctor` in your own terminal (not over SSH), read the
+plan and answer `y`. The Komando app does the same through komando's
+approval window. Every other command changes nothing on a store that has
+not moved, and says to run `komando doctor`. A store that holds something
+the move cannot take stops it, and the fix for that is made with the last
+v0.17 release. So look first:
+
+1. Run the dry run of the new version beside the one you have. It reads
+   the store and changes nothing. Download the archive of v0.18.0 for your
+   computer from [Releases](https://github.com/sgnd/komando/releases),
+   unpack it into a new folder `komando-v0-18-0` and run there:
+
+   ```bash
+   ./komando doctor --dry-run
+   ```
+
+   On Windows: `.\komando.exe doctor --dry-run`.
+2. It says `the move to format 3 would go ahead`: update with
+   `komando update`, then run `komando doctor`. It shows the plan (the
+   counts, the backup it makes first, that the v0.17 releases no longer open
+   the store after the move, and the way back) and asks
+   `Move the store to format 3 now? [y/N]`. Only `y` moves it; anything
+   else changes nothing.
+3. It says `the move to format 3 would stop`: it lists each field and the
+   steps under `to fix it`. They name the last v0.17 release with its install
+   line, the two commands to run there, and the update after them. Do them,
+   then run step 1 again.
+4. Delete the folder `komando-v0-18-0`.
+
+Updated already? Run `komando doctor --dry-run` first: it never moves the
+store. Then `komando doctor` and answer `y`. If the move stops, it writes
+nothing, makes no backup and gives the same steps.
+
+Back to the last v0.17 release after the move: install it, stop komando,
+move `store.db` aside, copy the backup
+`store-v0-17-backup-YYYY-MM-DD-HHMMSS.db` to `store.db`, then run that
+release's `komando doctor --accept-old-copy` in your own terminal.
+
 ## Tab completion
 
 Press Tab to complete commands, flags and the names of your servers,
@@ -171,14 +212,14 @@ For fish and PowerShell, see `komando completion --help`.
 ## Remove komando
 
 1. Stop what komando still runs. `komando status` lists it;
-   `komando vpn KIND stop NAME` (once for each VPN it lists) and `komando tunnel stop --all` stop it.
+   `komando vpn KIND stop NAME` (once for each VPN it lists) and `komando host ssh tunnel stop --all` stop it.
 2. Take the skill and the guard out of your AI agents:
-   `komando guide uninstall` (add `--project` in a folder where you ran
-   `guide install --project`).
+   `komando agent skill uninstall` (add `--project` in a folder where you ran
+   `agent skill install --project`).
 3. Keep a copy of `~/.komando` if you may need your servers or secrets
    again (see [Move to another computer](import.md#move-to-another-computer)),
    then delete the folder. Is the vault key in the system keychain? If you
-   keep the copy, first run `komando secret keychain --off`, or the copy
+   keep the copy, first run `komando config vault keychain --off`, or the copy
    cannot be opened later. Otherwise remove the keychain item named
    `komando vault ...` (macOS: the Keychain Access app; Windows:
    Credential Manager).

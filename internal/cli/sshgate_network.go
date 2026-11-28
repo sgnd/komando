@@ -28,9 +28,8 @@ type gateKey struct {
 
 // A read key (--read-only) without --network runs only the reads that stay
 // on the servers and conns a person put in the inventory. Reaching the
-// network is no write, but it is a way out: `cert check
-// https://HOST` (dialed from this computer) or `exec --read-only -- curl`
-// carry what the key reads to any host, in a URL or a DNS name. So the rule
+// network is no write, but it is a way out: `exec --read-only -- curl`
+// carries what the key reads to any host, in a URL or a DNS name. So the rule
 // fails closed: a read runs only when gateNoNetwork names it, and a command
 // added later is refused until someone decides it reaches only known
 // targets (TestGateNetworkClassified makes every reachable read be in one
@@ -44,29 +43,25 @@ type gateKey struct {
 // reaches a place the key names, or "".
 var gateNoNetwork = map[string]func(c *cobra.Command) string{
 	"audit": nil, "audit.verify": nil, "version": nil, "status": nil, "schema": nil, "guide": nil, "doctor": nil,
-	"list": nil, "test": nil, "logs": nil, "export": nil, "download": nil, "ssh-gate.status": nil,
-	"cache": nil, "cache.get": nil, "cache.info": nil, "cache.keys": nil, "cache.run": nil,
+	"list": nil, "test": nil, "logs": nil, "export": nil, "copy": nil, "ssh-gate.status": nil,
+	"cache": nil, "cache.run": nil,
 	"queue": nil, "queue.describe": nil, "queue.groups": nil, "queue.info": nil, "queue.lag": nil, "queue.list": nil, "queue.peek": nil,
-	"cert": nil, "cert.check": gateCertURL,
-	"cluster": nil, "cluster.describe": nil, "cluster.events": nil, "cluster.get": nil, "cluster.helm": nil,
-	"cluster.helm.history": nil, "cluster.helm.list": nil, "cluster.helm.status": nil, "cluster.helm.values": nil,
-	"cluster.history": nil, "cluster.list": nil, "cluster.logs": nil, "cluster.run": nil, "cluster.status": nil,
+	"cluster": nil, "cluster.run": nil,
 	"config": nil, "config.get": nil, "config.show": nil,
 	"conn": nil, "conn.kinds": nil, "conn.list": nil, "conn.show": nil, "conn.test": nil,
 	"db": nil, "db.activity": nil, "db.dump": nil, "db.explain": nil, "db.info": nil, "db.locks": nil, "db.query": nil,
 	"db.schema": nil, "db.sizes": nil, "db.user": nil, "db.user.list": nil, "db.user.show": nil,
 	"docker": nil, "docker.images": nil, "docker.inspect": nil, "docker.logs": nil, "docker.ps": nil, "docker.stats": nil,
 	"fs": nil, "fs.cat": nil, "fs.list": nil, "fs.stat": nil,
-	"group": nil, "group.list": nil,
+	"group": nil, "group.list": nil, "group.show": nil,
 	"host": nil, "host.ca": nil, "host.ca.list": nil, "host.list": nil, "host.show": nil, "host.ssh-command": nil, "host.test": nil,
-	"job": nil, "job.list": nil, "job.logs": nil, "job.status": nil, "job.wait": nil,
 	"key": nil, "key.list": nil, "key.show": nil,
 	"pkg": nil, "pkg.installed": nil, "pkg.security": nil, "pkg.upgradable": nil,
 	"policy": nil, "policy.check": nil, "policy.list": nil, "policy.show": nil,
-	"recipe": nil, "recipe.list": nil,
+	"snippet": nil, "recipe.list": nil, "snippet.show": nil,
 	"registry": nil, "registry.inspect": nil, "registry.list": nil,
 	"secret": nil, "secret.list": nil, "secret.show": nil,
-	"storage": nil, "storage.cat": nil, "storage.download": nil, "storage.list": nil,
+	"storage": nil, "storage.cat": nil, "storage.list": nil,
 	"tunnel": nil, "tunnel.list": nil,
 	"vpn": nil, "vpn.list": nil, "vpn.show": nil, "vpn.status": nil, "vpn.test": nil,
 }
@@ -74,7 +69,6 @@ var gateNoNetwork = map[string]func(c *cobra.Command) string{
 // gateNetwork are the reads that may reach a place the key names, and why.
 var gateNetwork = map[string]string{
 	"exec":         "it runs a program of your choosing, which can connect anywhere",
-	"job.start":    "it runs a program of your choosing, which can connect anywhere",
 	"docker.exec":  "it runs a program of your choosing in a container, which can connect anywhere",
 	"cluster.exec": "it runs a program of your choosing in a pod, which can connect anywhere",
 	"recipe.run":   "a recipe is a shell command with blanks you fill in, which can connect anywhere",
@@ -82,7 +76,7 @@ var gateNetwork = map[string]string{
 
 // gateEgress says why a read key without --network may not run c, or "".
 func gateEgress(c *cobra.Command, name string) string {
-	if top, _, _ := strings.Cut(name, "."); c == c.Root() || top == "help" || top == "completion" {
+	if top, _, _ := strings.Cut(name, "."); c == c.Root() || top == "completion" {
 		return "" // first steps, help and shell completion scripts: printed
 	}
 	if f, ok := gateNoNetwork[name]; ok {
@@ -95,21 +89,6 @@ func gateEgress(c *cobra.Command, name string) string {
 		return why
 	}
 	return "komando does not know that it stays on the servers and conns in your list"
-}
-
-// gateCertURL: cert check of a website (a URL or HOST:PORT that names no
-// server or conn) connects from the komando computer to that place.
-func gateCertURL(c *cobra.Command) string {
-	st, err := store.Load()
-	if err != nil {
-		return "your list of servers and conns could not be read"
-	}
-	for _, a := range c.Flags().Args() {
-		if addr, _, ok, _ := parseCertURL(st, a); ok {
-			return "it connects from the komando computer to " + addr + ", which is no server or conn in your list"
-		}
-	}
-	return ""
 }
 
 // gateStatus is what `ssh-gate status` prints: which key the caller holds
@@ -151,7 +130,7 @@ func sshGateStatusCmd() *cobra.Command {
 may do: change things, or read only, whether its reads may reach the
 network (--network on its line), and whether it may open a login shell on
 a server (--shell-access on its line), and whether it acts on this server
-only (here: a phone's key on a server, see key deploy --public-key-file).
+only (here: a phone's key on a server, see credential key install --public-key-file).
 ssh-gate answers it itself, so an app can check what its key is before it
 sends anything else. Typed on the
 komando computer, it says the command did not come through a key.`,
@@ -205,7 +184,7 @@ func gateServerPaths() (gatehere.Paths, error) {
 // gateServerRule is gateRule's answer in server mode, for a command c
 // whose flags are read.
 func gateServerRule(c *cobra.Command, name string, key gateKey) *out.Error {
-	if top, _, _ := strings.Cut(name, "."); c == c.Root() || top == "help" || top == "completion" {
+	if top, _, _ := strings.Cut(name, "."); c == c.Root() || top == "completion" {
 		return nil // first steps, help and shell completion scripts: printed
 	}
 	refuse := func(why string) *out.Error {
@@ -262,7 +241,7 @@ func gateServerRoot() *out.Error {
 	if gateUID() != 0 {
 		return nil
 	}
-	return out.Errf(out.ExitPolicy, "SSH_GATE_REFUSED", "a person removes this key's line from root's ~/.ssh/authorized_keys and pairs a user that is not root with `komando key deploy`",
+	return out.Errf(out.ExitPolicy, "SSH_GATE_REFUSED", "a person removes this key's line from root's ~/.ssh/authorized_keys and pairs a user that is not root with `komando credential key install`",
 		"this server's key logs in as root (uid 0), and the gate runs nothing as root")
 }
 
@@ -299,7 +278,15 @@ func gateServerWords(c *cobra.Command) []string {
 // arguments, and each flag given as --name=value.
 func gateRiskWords(c *cobra.Command) []string {
 	w := slices.Clone(c.Flags().Args())
-	c.Flags().Visit(func(f *pflag.Flag) { w = append(w, "--"+f.Name+"="+f.Value.String()) })
+	c.Flags().Visit(func(f *pflag.Flag) {
+		if s, ok := f.Value.(pflag.SliceValue); ok { // a list's text has brackets and quotes
+			for _, v := range s.GetSlice() {
+				w = append(w, "--"+f.Name+"="+v)
+			}
+			return
+		}
+		w = append(w, "--"+f.Name+"="+f.Value.String())
+	})
 	return w
 }
 

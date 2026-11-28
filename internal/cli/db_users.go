@@ -21,7 +21,7 @@ func dbUserCmd() *cobra.Command {
 	c := &cobra.Command{
 		Use:   "user",
 		Short: "Database users: see, add, change passwords, remove",
-		Long: `Passwords come from a secret reference (--password-ref secret:NAME, vault:...,
+		Long: `Passwords come from a secret reference (--password-ref credential:NAME, vault:...,
 aws-sm:...), so they are never typed on a command line or shown. PostgreSQL
 gets a SCRAM-SHA-256 verifier komando computes, so the password itself never
 reaches the server or its logs. Adding a user or changing a password is a
@@ -63,8 +63,8 @@ func dbUserChangeCmd(action string) *cobra.Command {
 	var ref, host string
 	var noLogin bool
 	parts := map[string][3]string{
-		"add":    {"add CONN USER --password-ref REF", "Create a user with a password from a secret reference", "  komando db user add prod-db app_ro --password-ref secret:app-ro-pass --dry-run   # shows the statement\n  komando db user add prod-db app_ro --password-ref secret:app-ro-pass --allow-dangerous"},
-		"passwd": {"passwd CONN USER --password-ref REF", "Set a user's password from a secret reference (rotation)", "  komando db user passwd prod-db app_ro --password-ref secret:app-ro-pass-2 --dry-run\n  komando db user passwd prod-db app_ro --password-ref secret:app-ro-pass-2 --allow-dangerous"},
+		"add":    {"add CONN USER --password-ref REF", "Create a user with a password from a secret reference", "  komando db user add prod-db app_ro --password-ref credential:app-ro-pass --dry-run   # shows the statement\n  komando db user add prod-db app_ro --password-ref credential:app-ro-pass --allow-dangerous"},
+		"passwd": {"passwd CONN USER --password-ref REF", "Set a user's password from a secret reference (rotation)", "  komando db user passwd prod-db app_ro --password-ref credential:app-ro-pass-2 --dry-run\n  komando db user passwd prod-db app_ro --password-ref credential:app-ro-pass-2 --allow-dangerous"},
 		"rm":     {"rm CONN USER", "Remove a database user", "  komando db user rm prod-db old_app --dry-run   # shows the statement\n  komando db user rm prod-db old_app --allow-dangerous"},
 	}[action]
 	c := &cobra.Command{
@@ -78,11 +78,13 @@ func dbUserChangeCmd(action string) *cobra.Command {
 			case action == "rm" && ref != "":
 				return out.Usage("rm takes no --password-ref")
 			case action == "passwd" && ref == "", action == "add" && ref == "" && !noLogin:
-				return out.Usage("give the password as a reference: --password-ref secret:NAME (set it with `komando secret set NAME`)")
+				return out.Usage("give the password as a reference: --password-ref credential:NAME (set it with `komando credential password add NAME`)")
+			case oldRef("--password-ref", ref) != nil:
+				return oldRef("--password-ref", ref)
 			case ref != "" && !vault.ValidRef(ref):
 				return out.Usage("--password-ref: %s", vault.RefHelp())
 			}
-			// the same tier as the statement in `db query` (sql-privileges):
+			// the same tier as the statement in `database KIND query` (sql-privileges):
 			// a new login, a new role or another user's password gives rights
 			askTypes(cl, args[1:2], "users")
 			v := driver.Verdict{Risk: driver.RiskDestructive, RuleIDs: []string{"db-user", "sql-privileges"},
@@ -99,7 +101,7 @@ func dbUserChangeCmd(action string) *cobra.Command {
 						}
 						pw, err := vault.Resolve(ref)
 						if err != nil {
-							return nil, out.Errf(out.ExitNotFound, "SECRET_NOT_FOUND", "set it with `komando secret set NAME`", "--password-ref: %v", err)
+							return nil, out.Errf(out.ExitNotFound, "SECRET_NOT_FOUND", "set it with `komando credential password add NAME`", "--password-ref: %v", err)
 						}
 						if pw == "" {
 							return nil, out.Usage("the password in %s is empty", ref)
@@ -118,7 +120,7 @@ func dbUserChangeCmd(action string) *cobra.Command {
 		}),
 	}
 	if action != "rm" {
-		c.Flags().StringVar(&ref, "password-ref", "", "the password: secret:NAME | vault:PATH#FIELD | aws-sm:NAME | ...")
+		c.Flags().StringVar(&ref, "password-ref", "", "the password: credential:NAME | vault:PATH#FIELD | aws-sm:NAME | ...")
 	}
 	c.Flags().StringVar(&host, "from-host", "", "MySQL: where the user may connect from (the account host; default %, anywhere)")
 	if action == "add" {
@@ -192,7 +194,7 @@ DB.*, DB.TABLE or *.* (with --from-host for the account host). For ClickHouse:
 DB.*, DB.TABLE or *.*, or database:DB, table:DB.TABLE. Snowflake: not
 available (db user show reads them). BigQuery: not available (Google Cloud
 IAM). MongoDB: not available (db user show reads them; send grantRolesToUser
-with db query). --dry-run shows the statement.`,
+with database mongodb query --write). --dry-run shows the statement.`,
 		Example: `  komando db ` + verb + ` prod-db app_ro --privileges SELECT --on all-tables:public --dry-run   # shows the statement
   komando db ` + verb + ` prod-db app_ro --privileges SELECT --on all-tables:public --allow-dangerous
   komando db ` + verb + ` prod-db app_ro --role readers --allow-dangerous
@@ -210,7 +212,7 @@ with db query). --dry-run shows the statement.`,
 			if privs != "" && on == "" {
 				return out.Usage("--privileges needs --on OBJECT").WithHint(ex)
 			}
-			// the same tier as GRANT and REVOKE in `db query` (sql-privileges)
+			// the same tier as GRANT and REVOKE in `database KIND query` (sql-privileges)
 			askTypes(cl, args[1:2], "users")
 			v := driver.Verdict{Risk: driver.RiskDestructive, RuleIDs: []string{"db-grant", "sql-privileges"},
 				Reasons: []string{"db " + verb + " for " + args[1] + ": " + driver.RuleReason("sql-privileges")}}

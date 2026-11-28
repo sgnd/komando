@@ -24,14 +24,12 @@ import (
 // personalCmds are the command IDs (as in commandKinds) whose output
 // carries data read from a server or resource.
 var personalCmds = map[string]bool{
-	"cache get": true, "cache keys": true, "cache run": true, // moveType moves cache run to each provider's raw
-	"cluster describe": true, "cluster events": true, "cluster exec": true, "cluster get": true, "cluster logs": true, "cluster run": true,
-	"cluster helm status": true, "cluster helm values": true,
+	"cache run":    true, // moveType moves cache run to each provider's raw
+	"cluster exec": true, "cluster run": true,
 	"db activity": true, "db explain": true, "db locks": true, "db query": true,
 	"docker compose": true, "docker exec": true, "docker inspect": true, "docker logs": true, "docker raw": true,
 	"cp": true, "download": true, "exec": true, "recipe run": true, "sync": true,
 	"fs cat": true, "fs list": true, "fs replace": true, "fs restore": true, "fs write": true,
-	"job logs": true, "job status": true, "job wait": true,
 	"logs":        true,
 	"queue peek":  true,
 	"storage cat": true, "storage download": true, "storage list": true,
@@ -112,13 +110,13 @@ func refuseHiddenWrite(texts ...string) error {
 		if out.HasHidden(s) {
 			return out.Errf(out.ExitUsage, "HIDDEN_VALUE",
 				"write the real value, or leave that column or key out of the change; a person can let you see values with --reveal",
-				"the change holds a value komando hid ([hidden], [hidden: KIND] or [secret:NAME]); writing it would destroy the real value")
+				"the change holds a value komando hid ([hidden], [hidden: KIND] or [credential:NAME]); writing it would destroy the real value")
 		}
 	}
 	return nil
 }
 
-// refuseHiddenSQL is refuseHiddenWrite for `db query --write`: the SQL and
+// refuseHiddenSQL is refuseHiddenWrite for `database KIND query --write`: the SQL and
 // its --arg values.
 func refuseHiddenSQL(write bool, query string, args []string) error {
 	if !write {

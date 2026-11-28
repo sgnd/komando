@@ -38,7 +38,7 @@ var openAgent = func(cl *call) (agent.ExtendedAgent, string, func(), error) {
 
 func errNoAgent() error {
 	return out.Errf(out.ExitUsage, "SSH_AGENT_NEEDED",
-		"start one with `eval \"$(ssh-agent)\"` and run this again, or use `komando shell SERVER`, which logs in with the key itself",
+		"start one with `eval \"$(ssh-agent)\"` and run this again, or use `komando host ssh shell SERVER`, which logs in with the key itself",
 		"a key komando made is sealed in its store and never written to a file, so OpenSSH gets it from a running ssh-agent, and none was found (SSH_AUTH_SOCK)")
 }
 
@@ -63,6 +63,7 @@ func agentKeys(cl *call, st *store.State, hops []*store.Host, dir string) (map[s
 	}
 	defer done()
 	opts := map[string][]string{}
+	byKey := map[string][]string{} // one key pair under several names (a copy per user) goes to the agent once
 	var added []string
 	for i, k := range keys {
 		pem, err := store.ReadPrivateKey(k)
@@ -71,14 +72,19 @@ func agentKeys(cl *call, st *store.State, hops []*store.Host, dir string) (map[s
 		}
 		priv, err := ssh.ParseRawPrivateKey(pem)
 		if err != nil {
-			return nil, out.Errf(out.ExitUsage, "KEY_INVALID", "make a new one with `komando key gen`", "key %s: %v", k.Name, err)
+			return nil, out.Errf(out.ExitUsage, "KEY_INVALID", "make a new one with `komando credential key create`", "key %s: %v", k.Name, err)
 		}
 		signer, err := ssh.NewSignerFromKey(priv)
 		if err != nil {
 			return nil, err
 		}
+		fp := ssh.FingerprintSHA256(signer.PublicKey())
+		if o, ok := byKey[fp]; ok {
+			opts[k.Name] = o
+			continue
+		}
 		if err := ag.Add(agent.AddedKey{PrivateKey: priv, Comment: "komando:" + k.Name, LifetimeSecs: agentLifetime}); err != nil {
-			return nil, out.Errf(out.ExitError, "SSH_AGENT_REFUSED", "check the ssh-agent, or use `komando shell SERVER`", "the ssh-agent did not take key %s: %v", k.Name, err)
+			return nil, out.Errf(out.ExitError, "SSH_AGENT_REFUSED", "check the ssh-agent, or use `komando host ssh shell SERVER`", "the ssh-agent did not take key %s: %v", k.Name, err)
 		}
 		added = append(added, k.Name)
 		pub := filepath.Join(dir, fmt.Sprintf("key%d.pub", i+1))
@@ -86,7 +92,8 @@ func agentKeys(cl *call, st *store.State, hops []*store.Host, dir string) (map[s
 			return nil, err
 		}
 		opts[k.Name] = []string{"-o", "IdentitiesOnly=yes", "-o", "IdentityAgent=" + sock, "-i", pub}
+		byKey[fp] = opts[k.Name]
 	}
-	audit(cl, st, "host ssh-command", nil, "", true, map[string]any{"agent_keys": added, "agent_lifetime_secs": agentLifetime})
+	audit(cl, st, "host.ssh-command", nil, "", true, map[string]any{"agent_keys": added, "agent_lifetime_secs": agentLifetime})
 	return opts, nil
 }

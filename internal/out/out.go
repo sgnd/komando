@@ -20,7 +20,7 @@ const (
 	ExitOK       = 0
 	ExitError    = 1 // generic / internal error
 	ExitUsage    = 2 // bad flags or arguments
-	ExitNotFound = 3 // host, key, secret, job ... not found
+	ExitNotFound = 3 // host, key, secret, session ... not found
 	ExitConnect  = 4 // ssh connection / auth / host-key failure; CONNECTION_LOST: broke mid-command
 	ExitRemote   = 5 // remote command ran but exited non-zero
 	ExitPolicy   = 6 // blocked for safety: needs a person's yes or a person at a terminal
@@ -135,7 +135,7 @@ func DefaultHint(exit int) string {
 	case ExitPolicy:
 		return "stop and tell the user what you want to do and why; `komando guide` explains the safety stops"
 	case ExitTimeout:
-		return "give it more time with --timeout (for example --timeout 30m), or run long work as a job: `komando job start TARGET -- COMMAND`"
+		return "give it more time with --timeout (for example --timeout 30m), or run long work in a session: `komando host ssh exec TARGET -- COMMAND` returns after --wait and goes on there"
 	case ExitConflict:
 		return "the state is not what the command expected: look at it again, then run it again"
 	}
@@ -176,7 +176,7 @@ type Meta struct {
 	DurationMS int64  `json:"duration_ms"`
 	DryRun     bool   `json:"dry_run,omitempty"`
 	// Skipped lists targets a selector picked that this command cannot work
-	// with (a database picked by `exec @prod`, a server by `db query @prod`).
+	// with (a database picked by `host ssh exec @prod`, a server by `database postgres query @prod`).
 	Skipped []Skipped `json:"skipped,omitempty"`
 	// WouldBeBlocked: under --dry-run, the safety stop the real run would hit
 	WouldBeBlocked *Error `json:"would_be_blocked,omitempty"`
@@ -251,7 +251,7 @@ type Printer struct {
 
 	// Secrets returns the secret values (by name) that must never appear in
 	// output: remote files, logs and command output that happen to contain
-	// one show [secret:NAME] instead. It is called once, on first use.
+	// one show [credential:NAME] instead. It is called once, on first use.
 	// Set it when making the printer; once others may use the printer
 	// (AddValue runs from other goroutines), change it with SetSecrets.
 	Secrets  func() map[string]string
@@ -451,8 +451,9 @@ func (p *Printer) Print(command string, data any, softErr *Error) {
 	if p.Format == "text" {
 		p.printSkipped()
 		if p.DryRun {
-			// a person must never read a preview as a result
-			fmt.Fprintln(p.Stderr(), "Dry run: nothing was changed")
+			// a person must never read a preview as a result; the audit log
+			// keeps a dry run's row on purpose (who tried what)
+			fmt.Fprintln(p.Stderr(), "Dry run: nothing was changed (the audit log may note the dry run)")
 			if p.blocked != nil {
 				fmt.Fprintf(p.Stderr(), "Without --dry-run this stops here: [%s] %s\n", p.blocked.Code, Marks(noteText(p.Redact(p.blocked.Message))))
 				p.hint(p.blocked.hintOrDefault())

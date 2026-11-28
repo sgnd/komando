@@ -92,8 +92,7 @@ func TestCacheRunHidesPasswordsLive(t *testing.T) {
 	}
 	setHome(t, t.TempDir())
 	t.Setenv("KOMANDO_VAULT_PASS", "test")
-	t.Setenv("KOMANDO_TEST_REDIS_PW", pw) // an env: reference, which the vault redaction does not know
-	if _, err := runCache(t, "-o", "json", "conn", "add", "c", "redis://"+addr+"/0", "--password-ref", "env:KOMANDO_TEST_REDIS_PW"); err != nil {
+	if _, err := runCache(t, "-o", "json", "conn", "add", "c", "redis://"+addr+"/0", "--password-ref", savedRef(t, "c-pw", pw)); err != nil {
 		t.Fatal(err)
 	}
 	asAgent(t, false, true)
@@ -101,10 +100,11 @@ func TestCacheRunHidesPasswordsLive(t *testing.T) {
 	for _, format := range []string{"json", "text"} {
 		for _, param := range []string{"requirepass", "masterauth", "*"} {
 			s, err := runCache(t, "-o", format, "cache", "redis", "raw", "c", "--", "CONFIG", "GET", param)
-			if err != nil || strings.Contains(s, pw) || !strings.Contains(s, out.Hidden) {
+			// hidden by the pattern, or as the vault value it also is
+			if err != nil || strings.Contains(s, pw) || !strings.Contains(s, out.Hidden) && !strings.Contains(s, "[credential:c-pw]") {
 				t.Errorf("%s CONFIG GET %s: %v\n%s", format, param, err, s)
 			}
-			if format == "text" && param != "*" && s != "1# "+param+": [hidden]\n" {
+			if format == "text" && param != "*" && s != "1# "+param+": [hidden]\n" && s != "1# "+param+": [credential:c-pw]\n" {
 				t.Errorf("text: %q", s)
 			}
 		}
@@ -250,27 +250,6 @@ func TestCacheRunMemcachedLineInjection(t *testing.T) {
 	}
 }
 
-// --limit 0 used to list nothing yet say more keys match (cache keys) or
-// quietly show 100 items (cache get); it is a usage error before connecting.
-func TestCacheLimitMustBePositive(t *testing.T) {
-	setHome(t, t.TempDir())
-	t.Setenv("KOMANDO_VAULT_PASS", "test")
-	if _, err := runCache(t, "-o", "json", "conn", "add", "c", "redis://127.0.0.1:1/0"); err != nil {
-		t.Fatal(err)
-	}
-	for _, args := range [][]string{
-		{"cache", "keys", "c", "--limit", "0"},
-		{"cache", "keys", "c", "*", "-n", "-5"},
-		{"cache", "get", "c", "k", "--limit", "0"},
-	} {
-		_, err := runCache(t, append([]string{"-o", "json"}, args...)...)
-		var e *out.Error
-		if !errors.As(err, &e) || e.Code != "USAGE" {
-			t.Errorf("%q: %v", args, err)
-		}
-	}
-}
-
 // In a Redis Cluster, FLUSHALL, SCAN and the other whole-key-space commands
 // reach one master only; cache run refuses them before any approval or
 // connection (the conn has no server).
@@ -294,63 +273,14 @@ func TestCacheRunClusterWide(t *testing.T) {
 	}
 }
 
-// cache keys gives each key's type and time to live in items, next to the
-// plain keys list, and shows them as columns.
-func TestCacheKeysTypeAndTTL(t *testing.T) {
-	setHome(t, t.TempDir())
-	t.Setenv("KOMANDO_VAULT_PASS", "test")
-	addr, lines := fakeMemcached(t)
-	if _, err := runCache(t, "-o", "json", "conn", "add", "m", "memcached://"+addr); err != nil {
-		t.Fatal(err)
-	}
-	s, err := runCache(t, "-o", "json", "cache", "keys", "m", "s:*")
-	if err != nil {
-		t.Fatal(err)
-	}
-	var res struct {
-		Data struct {
-			Keys  []string `json:"keys"`
-			Count int      `json:"count"`
-			Items []struct {
-				Key  string  `json:"key"`
-				Type *string `json:"type"`
-				TTL  *int64  `json:"ttl_seconds"`
-			} `json:"items"`
-		} `json:"data"`
-	}
-	if err := json.Unmarshal([]byte(s), &res); err != nil {
-		t.Fatalf("%v\n%s", err, s)
-	}
-	d := res.Data
-	if strings.Join(d.Keys, ",") != "s:1,s:2" || d.Count != 2 || len(d.Items) != 2 {
-		t.Fatalf("keys %v, items %+v", d.Keys, d.Items)
-	}
-	for i, want := range []int64{30, -1} {
-		it := d.Items[i]
-		if it.Key != d.Keys[i] || it.Type == nil || *it.Type != "string" || it.TTL == nil || *it.TTL != want {
-			t.Errorf("item %d: %+v, want ttl %d", i, it, want)
-		}
-	}
-	if !slices.Contains(lines(), "lru_crawler metadump all") {
-		t.Errorf("sent %q", lines())
-	}
-	text, err := runCache(t, "-o", "text", "cache", "keys", "m", "s:*")
-	if err != nil {
-		t.Fatal(err)
-	}
-	want := "KEY  TYPE    TTL\ns:1  string  30s\ns:2  string  none\n"
-	if text != want {
-		t.Errorf("text:\n%s\nwant:\n%s", text, want)
-	}
-}
-
 // `komando cache redis ...` and `cache memcached ...` are the table's leaves
 // for caches: the words name the provider, and an entry of another provider
 // is refused with the path that fits.
 func TestCacheLeavesFollowTheProvider(t *testing.T) {
 	invHome(t)
+	saveSecrets(t, "r1-pass")
 	d := mustRun(t, "cache", "redis", "add", "r1", "redis://127.0.0.1:6379/0", "--credential", "r1-pass", "--tag", "prod")
-	if d["password_ref"] != "secret:r1-pass" {
+	if d["password_ref"] != "credential:r1-pass" {
 		t.Fatalf("--credential names the stored credential: %v", d)
 	}
 	mustRun(t, "cache", "memcached", "add", "m1", "memcached://127.0.0.1:11211")

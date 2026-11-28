@@ -21,7 +21,7 @@ func TestQueueSQSConn(t *testing.T) {
 	invHome(t)
 	wantCode(t, "INSECURE_PROTOCOL", "conn", "add", "s", "sqs://us-east-1?endpoint=http://sqs.example.com")
 	mustRun(t, "conn", "add", "sqs", "sqs://eu-west-1", "--option", "aws_profile=nowhere")
-	mustRun(t, "host", "add", "office", "u@10.0.0.1")
+	mustRun(t, "host", "ssh", "add", "office", "u@10.0.0.1")
 	mustRun(t, "conn", "add", "s-via", "sqs://us-east-1?endpoint=http://moto:5000", "--via", "office")
 	mustRun(t, "conn", "add", "s-plain", "sqs://us-east-1?endpoint=http://sqs.example.com&insecure=1")
 	if got := plainConn(&store.Conn{Name: "s-plain", URL: "sqs://us-east-1?endpoint=http://sqs.example.com&insecure=1"}); !strings.Contains(got, "https endpoint") {
@@ -37,8 +37,7 @@ func TestQueueSQSConn(t *testing.T) {
 	t.Setenv("AWS_SHARED_CREDENTIALS_FILE", os.DevNull)
 	t.Setenv("AWS_EC2_METADATA_DISABLED", "true")
 	wantCode(t, "AWS_PROFILE_NOT_FOUND", "queue", "sqs", "info", "sqs")
-	t.Setenv("KOMANDO_TEST_SQS_SECRET", "x")
-	mustRun(t, "conn", "add", "nokey", "sqs://us-east-1?endpoint=http://127.0.0.1:9", "--password-ref", "env:KOMANDO_TEST_SQS_SECRET")
+	mustRun(t, "conn", "add", "nokey", "sqs://us-east-1?endpoint=http://127.0.0.1:9", "--password-ref", savedRef(t, "nokey-secret", "x"))
 	wantCode(t, "USAGE", "queue", "sqs", "info", "nokey")
 }
 
@@ -84,7 +83,6 @@ func TestQueueSQSLive(t *testing.T) {
 		t.Skip("set KOMANDO_E2E_SQS to an SQS endpoint (moto, LocalStack)")
 	}
 	invHome(t)
-	t.Setenv("KOMANDO_TEST_SQS_SECRET", "test")
 	creds := filepath.Join(t.TempDir(), "credentials")
 	if err := os.WriteFile(creds, []byte("[e2e]\naws_access_key_id = test\naws_secret_access_key = test\n"), 0o600); err != nil {
 		t.Fatal(err)
@@ -92,7 +90,7 @@ func TestQueueSQSLive(t *testing.T) {
 	t.Setenv("AWS_SHARED_CREDENTIALS_FILE", creds)
 	t.Setenv("AWS_CONFIG_FILE", os.DevNull)
 	t.Setenv("AWS_EC2_METADATA_DISABLED", "true")
-	mustRun(t, "conn", "add", "sqs", "sqs://test@us-east-1?endpoint="+endpoint, "--password-ref", "env:KOMANDO_TEST_SQS_SECRET")
+	mustRun(t, "conn", "add", "sqs", "sqs://test@us-east-1?endpoint="+endpoint, "--password-ref", savedRef(t, "sqs-secret", "test"))
 	mustRun(t, "conn", "add", "aws-sso", "sqs://us-east-1?endpoint="+endpoint, "--option", "aws_profile=e2e")
 	const name = "komando-cli"
 	tg, _ := driver.Parse("sqs://test@us-east-1?endpoint=" + endpoint)

@@ -103,7 +103,7 @@ above are gone. There is no "current call" in a package variable.
   program those writers are the process's stdout and stderr, so it
   behaves as before, byte for byte. The notices of a built-in SSL VPN's
   browser sign-in go to the call's stderr (`netx.SSLVPNLogin` takes it). Followed lines from several pods or clusters
-  (`cluster logs --follow`, `cluster kubernetes raw`) take turns on the call's
+  (`cluster kubernetes raw -- logs -f`) take turns on the call's
   stdout (`call.liveMu`).
 - Types whose methods need the call keep it in a field set where they are
   made (`kctlRun`, `sqlShell`, `fill`, the sync sides, `connMgr`, the
@@ -120,8 +120,8 @@ above are gone. There is no "current call" in a package variable.
 - Every command of the tree is built at each start, but a run prepares
   only the commands its line runs through (`newRootFor`, `openPath` in
   `cmdid.go`): their conventions, completion, ID and help standard, and
-  the aliases and person-only marks of their sub-commands. `help LINE`
-  and the shell's completion prepare the command of the words after them.
+  the aliases and person-only marks of their sub-commands. The shell's
+  completion prepares the command of the words after it.
   A command the tree did not prepare runs nothing: the root stops it with
   `PREPARE_FAILED`. `newRoot` prepares every command; `komando schema`, the
   goldens and the help tests read that tree, and `TestLineTreeAgreesWithWholeTree`
@@ -287,7 +287,7 @@ store, as reads go on beside a slow keychain.
 
 **A key file store fails closed too.** A store whose key is in `store.key`
 or a passphrase is compared when the keychain keeps a count for its
-folder: then it is a backup from before `secret keychain`. When the
+folder: then it is a backup from before `config vault keychain`. When the
 keychain cannot say whether it keeps one (`checkGeneration`: anything but
 "no count" or `NoKeychain`), the store is opened read only
 (`KEYCHAIN_FAILED`, or `KEYCHAIN_SLOW` when slow), or as a look for a
@@ -338,7 +338,7 @@ is not.
    `sshx.ChainOwner`, `netx.StartSession` and `netx.WriteFor` get the
    context of the connection, which carries the call: they answer for
    that call. Every command's context carries its call (`newRoot` and
-   `execute` put it there; each dial, tunnel, job, VPN session and the
+   `execute` put it there; each dial, tunnel, exec session, VPN session and the
    ssh gate's commands use the command's context). A context that
    carries no call is a bug, and these hooks never answer for another
    running call instead: `sshx.MayPin` refuses to pin a new server's key
@@ -432,11 +432,11 @@ is not.
   `STORE_OLD_COPY`.
 - `TestHooksReadRunningCallsSafely` calls the hooks from one goroutine
   over and over while a person's calls and agents' calls run `version`,
-  `list` and `secret list` (which open the store) through `RunCall`:
+  `list` and `credential list` (which open the store) through `RunCall`:
   under `-race`, nothing a hook reads is written without a lock. It
   fails if the hooks never ran while both kinds of call were running.
-- `TestDryRunBesideARealChange`: a person's `host add --ask-password`
-  has started and waits for its password while a dry run's `host add`
+- `TestDryRunBesideARealChange`: a person's `host ssh add --ask-password`
+  has started and waits for its password while a dry run's `host ssh add`
   runs from start to end; then the person's call saves its server and
   its password, and the dry run's server is not saved. Six more pairs
   run at once in no set order.

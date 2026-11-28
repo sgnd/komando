@@ -17,12 +17,12 @@ func sumHex(b []byte) string {
 	return hex.EncodeToString(s[:])
 }
 
-// fs write: the content before {{secret:NAME}} values are filled in (a
+// fs write: the content before {{credential:NAME}} values are filled in (a
 // hash of the filled-in bytes would describe the secret).
 func TestBodySHA256FsWriteIsBeforeSecrets(t *testing.T) {
 	setHome(t, t.TempDir())
 	t.Cleanup(func() { tcl.body = nil; tcl.out.Reset() })
-	b := []byte("DB_PASSWORD={{secret:db}}\n")
+	b := []byte("DB_PASSWORD={{credential:db}}\n")
 	p := filepath.Join(t.TempDir(), "app.env")
 	if err := os.WriteFile(p, b, 0o600); err != nil {
 		t.Fatal(err)
@@ -51,22 +51,5 @@ func TestBodySHA256UploadFolderIsTheList(t *testing.T) {
 	list := fmt.Sprintf("a.txt  3 bytes  %s\n", sumHex([]byte("hi\n")))
 	if tcl.body == nil || tcl.body.sha256() != sumHex([]byte(list)) {
 		t.Errorf("body_sha256 is not of the file list %q: %+v", list, tcl.body)
-	}
-}
-
-// cluster apply on Kubernetes: a hash of the YAML file, comments and all,
-// though each object is sent as JSON.
-func TestBodySHA256ClusterApplyIsTheYAML(t *testing.T) {
-	invHome(t)
-	mustRun(t, "conn", "add", "kube", "kubernetes://127.0.0.1:2")
-	y := []byte("# the app\napiVersion: v1\nkind: ConfigMap\nmetadata:\n  name: app\n")
-	p := filepath.Join(t.TempDir(), "app.yaml")
-	if err := os.WriteFile(p, y, 0o600); err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { tcl.body = nil })
-	invRun(t, "cluster", "apply", "kube", "--file", p, "--dry-run")
-	if tcl.body == nil || tcl.body.sha256() != sumHex(y) {
-		t.Errorf("body_sha256 is not of the YAML file: %+v", tcl.body)
 	}
 }

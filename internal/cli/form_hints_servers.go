@@ -1,13 +1,11 @@
 package cli
 
-// The questions for the Servers area: commands, logs, packages, Docker and
-// certificate checks.
+// The questions for the Servers area: commands, logs, packages and Docker.
 
 func init() {
-	addFormHints(srvRunHints)
+	addFormHints(withWinRM(srvRunHints))
 	addFormHints(srvPkgHints)
 	addFormHints(srvDockerHints)
-	addFormHints(srvCertHints)
 }
 
 // Answers several hints share.
@@ -61,7 +59,8 @@ func srvWithShow(f formFlag, show func(formAnswers) bool) formFlag {
 }
 
 var srvRunHints = map[string]formHint{
-	"exec": {
+	"host ssh exec": {
+		area: "Servers",
 		args: []formArg{srvServers, {ask: "What command should it run?", example: "df -h /",
 			help: "Type it as you would on the server itself, pipes and all. Leave it empty to run a script file from this computer instead.",
 			need: func(a formAnswers) bool { return a["flag:script"] == "" }}},
@@ -73,7 +72,8 @@ var srvRunHints = map[string]formHint{
 			srvSudo, srvReadOnly, srvDir},
 		hide: []string{"cmd"},
 	},
-	"shell": {
+	"host ssh shell": {
+		area: "Servers",
 		args: []formArg{{ask: "Which server?", pick: "server",
 			help: "One server. You type on it as if you were there; type exit to come back."}},
 	},
@@ -149,32 +149,23 @@ var srvDockerHints = map[string]formHint{
 	"docker stop":    {args: []formArg{srvServers, srvContainers}, flags: []formFlag{srvDockerSudo}},
 }
 
-var srvCertHints = map[string]formHint{
-	"cert check": {
-		args: []formArg{{ask: "Which servers or websites?", pick: "host", free: true, example: "https://shop.example.com",
-			help: "Pick a server, or type a website. Several: separate them with spaces."}},
-		flags: []formFlag{{name: "warn", ask: "Warn how long before a certificate ends?", example: "30d",
-			help: "Warns 30 days before. Empty keeps that. Or type 14d or 72h."}},
-	},
-}
-
 // Next: lines for the server commands (server and ops areas).
 func init() {
 	addFormHints(map[string]formHint{
-		"docker rm":      {next: []string{"docker ps {} --all"}},
-		"exec":           {next: []string{"job start {} -- COMMAND", "logs {}"}},
-		"logs":           {next: []string{"logs {} --unit UNIT --follow"}},
-		"pkg upgradable": {next: []string{"pkg upgrade {} --dry-run", "pkg security {}"}},
-		"pkg security":   {next: []string{"pkg upgrade {} --security --dry-run"}},
-		"pkg update":     {next: []string{"pkg upgradable {}"}},
-		"pkg install":    {next: []string{"pkg installed {} PACKAGE"}},
-		"pkg rm":         {next: []string{"pkg installed {} PACKAGE"}},
-		"docker ps":      {next: []string{"docker logs {} CONTAINER --since 10m", "docker restart {} CONTAINER", "docker stats {}"}},
-		"docker logs":    {next: []string{"docker restart {} CONTAINER", "docker inspect {} CONTAINER"}},
-		"docker prune":   {next: []string{"recipe run disk {}"}},
-		"cert check":     {next: []string{"cert check {} --warn 14d"}},
-		"recipe list":    {next: []string{"recipe run NAME TARGET"}},
-		"recipe add":     {next: []string{"recipe run {} TARGET --dry-run"}},
-		"recipe run":     {next: []string{"recipe list"}},
+		"docker rm":       {next: []string{"docker ps {} --all"}},
+		"host ssh exec":   {next: []string{"host ssh exec {} --attach ID", "logs {}"}},
+		"host winrm exec": {next: []string{"logs {}"}},
+		"logs":            {next: []string{"logs {} --unit UNIT --follow"}},
+		"pkg upgradable":  {next: []string{"pkg upgrade {} --dry-run", "pkg security {}"}},
+		"pkg security":    {next: []string{"pkg upgrade {} --security --dry-run"}},
+		"pkg update":      {next: []string{"pkg upgradable {}"}},
+		"pkg install":     {next: []string{"pkg installed {} PACKAGE"}},
+		"pkg rm":          {next: []string{"pkg installed {} PACKAGE"}},
+		"docker ps":       {next: []string{"docker logs {} CONTAINER --since 10m", "docker restart {} CONTAINER", "docker stats {}"}},
+		"docker logs":     {next: []string{"docker restart {} CONTAINER", "docker inspect {} CONTAINER"}},
+		"docker prune":    {next: []string{"snippet exec disk {}"}},
+		"snippet list":    {next: []string{"snippet exec NAME TARGET"}},
+		"snippet create":  {next: []string{"snippet exec {} TARGET --dry-run"}},
+		"snippet exec":    {next: []string{"snippet list"}},
 	})
 }

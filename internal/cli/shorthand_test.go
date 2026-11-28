@@ -14,7 +14,7 @@ import (
 // no-op, not an unknown flag.
 func TestFsMkdirParentsNoOp(t *testing.T) {
 	invHome(t)
-	mustRun(t, "host", "add", "web1", "u@10.0.0.1")
+	mustRun(t, "host", "ssh", "add", "web1", "u@10.0.0.1")
 	defer func() { setGate(tcl, false, gateDryRun) }()
 	plan := func(args ...string) string {
 		d := mustRun(t, append([]string{"fs", "mkdir", "web1"}, args...)...)
@@ -44,11 +44,9 @@ func TestShorthandDidYouMean(t *testing.T) {
 	}{
 		{[]string{"fs", "ls", "web1", "/", "-n", "5"}, ""}, // fs ls has no --limit yet
 		{[]string{"db", "sizes", "x1", "-n", "5"}, ""},     // has -n
-		{[]string{"docker", "exec", "web1", "api", "-it", "--", "sh"}, "`komando shell TARGET`"},
+		{[]string{"docker", "exec", "web1", "api", "-it", "--", "sh"}, "`komando host ssh shell TARGET`"},
 		{[]string{"cluster", "kubernetes", "exec", "k", "api", "-it", "--", "sh"}, "`komando cluster kubernetes shell NAME POD`"},
-		{[]string{"exec", "web1", "-L", "8080:localhost:80", "--", "true"}, "`komando tunnel start TARGET -L SPEC`"},
-		{[]string{"cluster", "restart", "k", "api", "-w", "10s"}, "did you mean --wait?"},
-		{[]string{"cache", "get", "c1", "k", "-x"}, ""},
+		{[]string{"host", "ssh", "exec", "web1", "-L", "8080:localhost:80", "--", "true"}, "`komando host ssh tunnel start TARGET -L SPEC`"},
 		{[]string{"fs", "replace", "web1", "/etc/x", "-b"}, "did you mean --backup?"},
 		{[]string{"queue", "kafka", "topic", "list", "q1", "-j"}, ""},
 	} {
@@ -89,31 +87,31 @@ func TestStandardShorthands(t *testing.T) {
 		n := path[strings.LastIndex(path, " ")+1:]
 		return n == "add" || n == "edit" || n == "import"
 	}
-	logStreamers := []string{"logs", "docker logs", "cluster logs"}
+	logStreamers := []string{"logs", "docker logs"}
 	// letter -> long flag -> where it may be (nil: everywhere)
 	table := map[string]map[string]func(path string) bool{
 		"o": {"output": nil}, "P": {"parallel": nil}, "y": {"yes": nil}, "h": {"help": nil},
 		"v": {"version": func(p string) bool { return p == "komando" }},
 		"a": {"all": func(p string) bool {
-			return in(p, "docker ps", "docker prune", "fs list", "db activity", "cache info", "cluster helm values", "guide")
+			return in(p, "docker ps", "docker prune", "fs list", "db activity", "guide")
 		}},
 		"A": {"all-namespaces": cluster},
-		"c": {"container": nil, "cmd": func(p string) bool { return in(p, "exec", "job start") }},
-		"C": {"dir": nil, "comment": func(p string) bool { return in(p, "key gen") }},
+		"c": {"container": nil, "cmd": func(p string) bool { return in(p, "host ssh exec", "host winrm exec") }},
+		"C": {"dir": nil, "comment": func(p string) bool { return in(p, "credential key create") }},
 		"e": {"env": nil},
 		"f": {"follow": func(p string) bool { return in(p, logStreamers...) }, "file": func(p string) bool { return !in(p, logStreamers...) }},
 		"g": {"group": editOrAdd},
 		"l": {"selector": cluster},
 		"n": {"namespace": cluster, "limit": func(p string) bool { return !cluster(p) && !in(p, "storage s3 object delete") }},
-		"p": {"parents": func(p string) bool { return in(p, "cp", "upload", "fs write", "fs replace", "fs mkdir") },
+		"p": {"parents": func(p string) bool { return in(p, "copy", "fs write", "fs replace", "fs mkdir") },
 			"priority": func(p string) bool { return in(p, "logs", "docker logs") }},
 		"r": {"recursive": nil}, "s": {"sudo": nil},
 		"t": {"tag": editOrAdd},
 		"u": {"unit": func(p string) bool { return in(p, "logs", "docker logs") }}, // the logs family
-		"b": {"bits": func(p string) bool { return in(p, "key gen") }},
-		"D": {"dynamic": func(p string) bool { return in(p, "tunnel start") }},
-		"L": {"local": func(p string) bool { return in(p, "tunnel start") }},
-		"R": {"remote": func(p string) bool { return in(p, "tunnel start") }},
+		"b": {"bits": func(p string) bool { return in(p, "credential key create") }},
+		"D": {"dynamic": func(p string) bool { return in(p, "host ssh tunnel start") }},
+		"L": {"local": func(p string) bool { return in(p, "host ssh tunnel start") }},
+		"R": {"remote": func(p string) bool { return in(p, "host ssh tunnel start") }},
 	}
 	never := []string{"allow-dangerous", "reveal", "write", "dry-run", "port", "user", "label"}
 	root := newRoot(tcl)
@@ -150,8 +148,8 @@ func TestStandardShorthands(t *testing.T) {
 		c.LocalFlags().VisitAll(func(f *pflag.Flag) { check(c.CommandPath(), c, f) })
 	}
 	// the parser's own -n in cluster is the namespace with the number check
-	c, _, _ := root.Find([]string{"cluster", "ls"})
+	c, _, _ := root.Find([]string{"cluster", "kubernetes", "exec"})
 	if f := c.Flags().ShorthandLookup("n"); f == nil || f.Value.Type() != "string" {
-		t.Errorf("cluster ls: the parser's -n is %+v", f)
+		t.Errorf("cluster kubernetes exec: the parser's -n is %+v", f)
 	}
 }

@@ -119,7 +119,7 @@ func TestQueueKafka(t *testing.T) {
 	mustRun(t, "queue", "kafka", "topic", "delete", "events", "orders", "--allow-dangerous")
 	setGate(tcl, false, gateAllowDangerous)
 
-	if e := wantCode(t, "NO_MATCHING_TARGETS", "cache", "info", "events"); !strings.Contains(e.Hint, "komando queue") {
+	if e := wantCode(t, "NO_MATCHING_TARGETS", "cache", "redis", "raw", "events", "--", "PING"); !strings.Contains(e.Hint, "komando queue") {
 		t.Errorf("hint: %s", e.Hint)
 	}
 }
@@ -130,7 +130,7 @@ func TestQueueConnTLS(t *testing.T) {
 	invHome(t)
 	wantCode(t, "INSECURE_PROTOCOL", "conn", "add", "k", "kafka://broker.example.com:9092")
 	mustRun(t, "conn", "add", "k", "kafka://app@broker.example.com:9093,b2.example.com:9093?tls=true&sasl=scram-sha-512")
-	mustRun(t, "host", "add", "office", "u@10.0.0.1")
+	mustRun(t, "host", "ssh", "add", "office", "u@10.0.0.1")
 	mustRun(t, "conn", "add", "k-via", "kafka://broker.internal:9092", "--via", "office")
 	mustRun(t, "conn", "add", "k-plain", "kafka://broker.example.com:9092?insecure=1")
 	if got := plainConn(&store.Conn{Name: "k-plain", URL: "kafka://broker.example.com:9092?insecure=1"}); !strings.Contains(got, "tls=true") {
@@ -142,7 +142,7 @@ func TestQueueConnTLS(t *testing.T) {
 	if w := weakTLS("", "kafka://broker.example.com:9093?tls=skip-verify"); len(w) != 1 {
 		t.Errorf("weakTLS: %v", w)
 	}
-	if p := connPlace(&store.Conn{URL: "kafka://app@b1:9093,b2:9093?tls=true&sasl=plain", PasswordRef: "secret:k"}); p.dest != "b1:9093,b2:9093 (sasl=plain&tls=true)" {
+	if p := connPlace(&store.Conn{URL: "kafka://app@b1:9093,b2:9093?tls=true&sasl=plain", PasswordRef: "credential:k"}); p.dest != "b1:9093,b2:9093 (sasl=plain&tls=true)" {
 		t.Errorf("the password goes to %q", p.dest)
 	}
 }
@@ -310,7 +310,7 @@ func TestQueueLeavesRefuseAnotherProvidersConn(t *testing.T) {
 	mustRun(t, "queue", "kafka", "add", "k1", "kafka://broker.example.com:9092?insecure=1")
 	mustRun(t, "queue", "rabbitmq", "add", "r1", "amqp://app@rabbit.example.com:5672/?insecure=1")
 	mustRun(t, "queue", "nats", "add", "n1", "nats://nats.example.com:4222?insecure=1")
-	mustRun(t, "group", "add", "grp", "n1")
+	mustRun(t, "group", "create", "grp", "n1")
 	for _, c := range []struct {
 		args []string
 		hint string

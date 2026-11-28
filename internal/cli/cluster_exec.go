@@ -50,7 +50,7 @@ interactive shell use ` + "`komando cluster kubernetes shell NAME POD`" + `.`,
 				return err
 			}
 			if t.host != nil {
-				return out.Usage("on Swarm, run it in the container with `komando docker exec NODE CONTAINER -- ...` on the node that runs the task (`komando cluster describe TARGET service NAME` shows it)")
+				return out.Usage("on Swarm, run it in the container with `komando docker exec NODE CONTAINER -- ...` on the node that runs the task (`komando cluster swarm raw NAME -- service ps NAME` shows it)")
 			}
 			inner := strings.Join(args[2:], " ")
 			// the policy sees the command as typed, like `exec` on servers
@@ -153,7 +153,7 @@ func runningPods(ctx context.Context, k *kube.Client, space, ref string) ([]stri
 		}
 	}
 	if len(running) == 0 {
-		return nil, out.Errf(out.ExitNotFound, "K8S_POD_NOT_FOUND", "check them with `komando cluster list TARGET pods`", "%s has no running pod", ref)
+		return nil, out.Errf(out.ExitNotFound, "K8S_POD_NOT_FOUND", "check them with `komando cluster kubernetes raw NAME -- get pods`", "%s has no running pod", ref)
 	}
 	return running, nil
 }
@@ -290,7 +290,7 @@ komando forwards to the pod's port behind it.`,
 				return err
 			}
 			if t.host != nil {
-				return out.Usage("on Swarm, use `komando tunnel start MANAGER -L LOCAL:SERVICE:PORT` (published ports are on every node)")
+				return out.Usage("on Swarm, use `komando host ssh tunnel start MANAGER -L LOCAL:SERVICE:PORT` (published ports are on every node)")
 			}
 			if _, _, err := splitRef(args[1]); err != nil {
 				return err
@@ -328,7 +328,7 @@ komando forwards to the pod's port behind it.`,
 			}
 			ln, err := net.Listen("tcp", "127.0.0.1:"+local)
 			if err != nil {
-				return out.Errf(out.ExitConflict, "PORT_IN_USE", "pick another LOCAL port (`komando tunnel list` shows the ones komando holds)", "cannot listen on 127.0.0.1:%s: %v", local, err)
+				return out.Errf(out.ExitConflict, "PORT_IN_USE", "pick another LOCAL port (`komando host ssh tunnel list` shows the ones komando holds)", "cannot listen on 127.0.0.1:%s: %v", local, err)
 			}
 			defer ln.Close()
 			go func() { <-ctx.Done(); ln.Close() }()

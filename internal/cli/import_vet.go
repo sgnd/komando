@@ -76,11 +76,11 @@ func vetImportHosts(cl *call, s *store.State, hosts []*store.Host, overwrite, ow
 				// as with an identity file: the server comes in, its key
 				// is said, and ssh-agent or a default key may log in
 				// meanwhile (a key file is never in an export file)
-				later[h] = append(later[h], fmt.Sprintf("%s: its key %s is not on this computer, so it was left out; copy the key file from the old computer and run `komando key add %s PATH` (a key komando made has no file: run `komando key gen %s` and put it on the server from the old computer), then `komando host edit %s --key %s`", h.Name, h.Key, h.Key, h.Key, h.Name, h.Key))
+				later[h] = append(later[h], fmt.Sprintf("%s: its key %s is not on this computer, so it was left out; copy the key file from the old computer and run `komando credential key add %s PATH` (a key komando made has no file: run `komando credential key create %s` and put it on the server from the old computer), then `komando host ssh edit %s --key %s`", h.Name, h.Key, h.Key, h.Key, h.Name, h.Key))
 				h.Key = ""
 			}
 		}
-		if err := checkEnvKeys(h.Env); err != nil {
+		if err := checkEnv(h.Env); err != nil {
 			v.Invalid = append(v.Invalid, importSkip{h.Name, toErr(err).Message})
 			continue
 		}
@@ -279,7 +279,7 @@ func importVpnOptIns(cl *call, st *store.State, v *store.Vpn) error {
 // here: vetImportHosts drops that reference (dropForeignHostRefs).
 func importHostSecrets(hosts []*store.Host, plan *importPlan, res *importResult) []*store.Host {
 	for _, h := range hosts {
-		if name, ok := strings.CutPrefix(h.PasswordRef, "secret:"); ok && plan.Secrets[name] != "" {
+		if name, ok := strings.CutPrefix(h.PasswordRef, "credential:"); ok && plan.Secrets[name] != "" {
 			res.Secrets = append(res.Secrets, name)
 		}
 	}

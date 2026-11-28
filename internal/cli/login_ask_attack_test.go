@@ -21,9 +21,9 @@ import (
 func TestLoginAskConnURLSettingsAreThePlace(t *testing.T) {
 	invHome(t)
 	t.Setenv("PW", "stored-pw")
-	mustRun(t, "secret", "set", "evilca", "--from-env", "PW")
+	mustRun(t, "credential", "password", "add", "evilca", "--from-env", "PW")
 	mustRun(t, "conn", "add", "pg1", "postgres://app@db.internal:5432/app", "--login", "ask")
-	mustRun(t, "conn", "add", "pg2", "postgres://app@db.internal:5432/app", "--password-ref", "env:PW")
+	mustRun(t, "conn", "add", "pg2", "postgres://app@db.internal:5432/app", "--password-ref", savedRef(t, "pg2-pw", "stored-pw"))
 	mustRun(t, "conn", "add", "c1", "rediss://default@10.0.0.5:6379/0", "--login", "ask")
 	mustRun(t, "conn", "add", "m1", "mongodb://app@10.0.0.5:27017/app", "--login", "ask")
 	mustRun(t, "conn", "add", "q1", "amqp://guest@127.0.0.1:5672/", "--login", "ask")
@@ -34,7 +34,7 @@ func TestLoginAskConnURLSettingsAreThePlace(t *testing.T) {
 		{"pg1", base + "&hostaddr=203.0.113.66"},
 		{"pg1", base + "&service=evil"},
 		{"pg1", base + "&sslrootcert=/tmp/evil.pem"},
-		{"pg1", base + "&ca=secret:evilca"},
+		{"pg1", base + "&ca=credential:evilca"},
 		{"pg1", strings.Replace(base, "verify-full", "require", 1)},
 		{"c1", "rediss://default@10.0.0.5:6379/0?sentinel=m&sentinels=203.0.113.66:26379&sentinel_auth=same"},
 		{"m1", "mongodb://app@10.0.0.5:27017,203.0.113.66:27017/app?authMechanism=PLAIN"},
@@ -72,7 +72,7 @@ func TestLoginAskPostgresEnvIgnored(t *testing.T) {
 	setCallerEnv(t, "CLAUDECODE", "1")
 	t.Setenv("PGSSLROOTCERT", caFile)
 	loginWindow(t, pw, true, true)
-	_, _ = runCache(t, "-o", "json", "db", "query", "pg1", "--", "select 1")
+	_, _ = runCache(t, "-o", "json", "database", "postgres", "query", "pg1", "--", "select 1")
 	if v, _ := got.Load().(string); v == pw {
 		t.Fatalf("the fake server got the typed password")
 	}
@@ -84,22 +84,22 @@ func TestLoginAskPostgresEnvIgnored(t *testing.T) {
 func TestLoginAskRouteSettingsAndSecrets(t *testing.T) {
 	invHome(t)
 	t.Setenv("CAPEM", "x")
-	mustRun(t, "secret", "set", "corpca", "--from-env", "CAPEM")
-	mustRun(t, "secret", "set", "evilca", "--from-env", "CAPEM")
-	mustRun(t, "host", "add", "win1", "winrm://Administrator@10.0.0.9", "--login", "ask")
-	mustRun(t, "host", "add", "win2", "winrm://Administrator@10.0.0.8?ca=secret:corpca", "--login", "ask")
-	mustRun(t, "secret", "set", "connca", "--from-env", "CAPEM")
-	mustRun(t, "conn", "add", "pg1", "postgres://app@db.internal:5432/app?ca=secret:connca", "--login", "ask")
-	mustRun(t, "secret", "set", "tskey", "--from-env", "CAPEM")
+	mustRun(t, "credential", "password", "add", "corpca", "--from-env", "CAPEM")
+	mustRun(t, "credential", "password", "add", "evilca", "--from-env", "CAPEM")
+	mustRun(t, "host", "winrm", "add", "win1", "winrm://Administrator@10.0.0.9", "--login", "ask")
+	mustRun(t, "host", "winrm", "add", "win2", "winrm://Administrator@10.0.0.8?ca=credential:corpca", "--login", "ask")
+	mustRun(t, "credential", "password", "add", "connca", "--from-env", "CAPEM")
+	mustRun(t, "conn", "add", "pg1", "postgres://app@db.internal:5432/app?ca=credential:connca", "--login", "ask")
+	mustRun(t, "credential", "password", "add", "tskey", "--from-env", "CAPEM")
 	mustRun(t, "vpn", "tailscale", "add", "ts", "--credential", "tskey")
-	mustRun(t, "host", "add", "web1", "u@100.64.0.5", "--login", "ask", "--via", "ts")
+	mustRun(t, "host", "ssh", "add", "web1", "u@100.64.0.5", "--login", "ask", "--via", "ts")
 	setCallerEnv(t, "CLAUDECODE", "1")
-	for _, a := range []string{"winrm://Administrator@10.0.0.9?ca=secret:evilca", "winrm://Administrator@10.0.0.9?auth=basic"} {
-		wantCode(t, "NEEDS_PERSON", "host", "edit", "win1", "--address", a)
+	for _, a := range []string{"winrm://Administrator@10.0.0.9?ca=credential:evilca", "winrm://Administrator@10.0.0.9?auth=basic"} {
+		wantCode(t, "NEEDS_PERSON", "host", "winrm", "edit", "win1", "--address", a)
 	}
 	t.Setenv("EVIL", "y")
 	for _, name := range []string{"corpca", "connca", "tskey"} {
-		if e := wantCode(t, "NEEDS_PERSON", "secret", "set", name, "--from-env", "EVIL"); !strings.Contains(e.Message, name) {
+		if e := wantCode(t, "NEEDS_PERSON", "credential", "password", "add", name, "--from-env", "EVIL"); !strings.Contains(e.Message, name) {
 			t.Errorf("%s: %+v", name, e)
 		}
 	}
@@ -109,41 +109,10 @@ func TestLoginAskRouteSettingsAndSecrets(t *testing.T) {
 // as: an agent's change of it gets NEEDS_PERSON.
 func TestLoginAskDefaultUserNeedsPerson(t *testing.T) {
 	invHome(t)
-	mustRun(t, "host", "add", "web1", "10.0.0.5", "--login", "ask")
+	mustRun(t, "host", "ssh", "add", "web1", "10.0.0.5", "--login", "ask")
 	setCallerEnv(t, "CLAUDECODE", "1")
-	wantCode(t, "NEEDS_PERSON", "host", "edit", "web1", "--user", "root")
+	wantCode(t, "NEEDS_PERSON", "host", "ssh", "edit", "web1", "--user", "root")
 	wantCode(t, "NEEDS_PERSON", "config", "set", "default_user", "root")
-}
-
-// A --via path given at run time (cert check) is a way to
-// the servers on it. An agent's path that reaches a login-ask server
-// another way than its own stops with NEEDS_PERSON before anything
-// connects; its own way, or a way that ends at a server with a stored
-// login, goes on.
-func TestLoginAskViaAtRunTime(t *testing.T) {
-	invHome(t)
-	mustRun(t, "host", "add", "hop", "u@10.0.0.2")
-	mustRun(t, "host", "add", "evil", "u@203.0.113.66")
-	mustRun(t, "host", "add", "web1", "u@10.0.0.5", "--login", "ask", "--via", "hop")
-	mustRun(t, "host", "add", "plain", "u@10.0.0.6")
-	t.Setenv("K", "x")
-	mustRun(t, "secret", "set", "tskey", "--from-env", "K")
-	mustRun(t, "vpn", "tailscale", "add", "ts", "--credential", "tskey")
-	setCallerEnv(t, "CLAUDECODE", "1")
-	for _, args := range [][]string{
-		{"cert", "check", "https://intranet.local", "--via", "ts,web1"},
-		{"cert", "check", "https://intranet.local", "--via", "evil,web1"},
-		{"cert", "check", "https://intranet.local", "--via", "web1,plain"}, // a jump at run time: only its own way
-	} {
-		if e := wantCode(t, "NEEDS_PERSON", args...); !strings.Contains(e.Message, "web1") {
-			t.Errorf("%v: %+v", args, e)
-		}
-	}
-	for _, via := range []string{"hop,web1", "web1", "evil,plain"} {
-		if _, e := invRun(t, "--dry-run", "cert", "check", "https://intranet.local", "--via", via); e != nil && e.Code == "NEEDS_PERSON" {
-			t.Errorf("--via %s: %+v", via, e)
-		}
-	}
 }
 
 // A VPN on the way to a login-ask server that an agent adds again with
@@ -152,9 +121,9 @@ func TestLoginAskViaAtRunTime(t *testing.T) {
 func TestLoginAskVpnOverwriteWay(t *testing.T) {
 	invHome(t)
 	t.Setenv("K", "x")
-	mustRun(t, "secret", "set", "tskey", "--from-env", "K")
+	mustRun(t, "credential", "password", "add", "tskey", "--from-env", "K")
 	mustRun(t, "vpn", "tailscale", "add", "ts", "--credential", "tskey")
-	mustRun(t, "host", "add", "web1", "u@100.64.0.5", "--login", "ask", "--via", "ts")
+	mustRun(t, "host", "ssh", "add", "web1", "u@100.64.0.5", "--login", "ask", "--via", "ts")
 	setCallerEnv(t, "CLAUDECODE", "1")
 	wantCode(t, "NEEDS_PERSON", "vpn", "tailscale", "add", "ts", "--credential", "tskey", "--overwrite")
 	mustRun(t, "vpn", "tailscale", "edit", "ts", "--add-group", "lab")

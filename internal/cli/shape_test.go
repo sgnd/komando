@@ -30,44 +30,43 @@ var shapeCases = [][]string{
 	{"policy", "list"},
 	{"policy", "check", "rm -rf /"},
 	{"policy", "check", "uptime"},
-	{"recipe", "list"},
+	{"snippet", "list"},
 	{"list"},
-	{"host", "list"},
-	{"host", "show", "web"},
-	{"host", "show", "nope"},
+	{"host", "ssh", "list"},
+	{"host", "ssh", "show", "web"},
+	{"host", "ssh", "show", "nope"},
 	{"host", "ssh-command", "web"},
 	{"export"},
 	{"export", "--sealed", "--to", "never-written.kmdseal", "--dry-run"},
 	{"conn", "list"},
 	{"conn", "show", "pg"},
 	{"group", "list"},
-	{"secret", "list"},
-	{"secret", "get", "pg-pass"},
+	{"credential", "list"},
+	{"credential", "password", "show", "pg-pass"},
 	// secret set --new: a taken name is SECRET_EXISTS, a free one a dry run
-	{"secret", "set", "pg-pass", "--new", "--from-env", "PG_PASS"},
-	{"secret", "set", "pg-new", "--new", "--from-env", "PG_PASS", "--dry-run"},
-	{"schema", "secret", "set"},
-	{"key", "list"},
-	{"tunnel", "list"},
+	{"credential", "password", "add", "pg-pass", "--new", "--from-env", "PG_PASS"},
+	{"credential", "password", "add", "pg-new", "--new", "--from-env", "PG_PASS", "--dry-run"},
+	{"schema", "credential", "password", "add"},
+	{"credential", "key", "list"},
+	{"host", "ssh", "tunnel", "list"},
 	{"vpn", "wireguard", "list"},
-	{"job", "list"},
 	{"status"},
-	{"audit", "--limit", "5"},
-	{"host", "edit", "web", "--port", "2222", "--dry-run"},
-	{"exec", "web", "--dry-run", "--", "uptime"},
-	{"exec", "web", "--", "rm", "-rf", "/"},
+	{"audit", "list", "--limit", "5"},
+	{"host", "ssh", "edit", "web", "--port", "2222", "--dry-run"},
+	{"host", "ssh", "exec", "web", "--dry-run", "--", "uptime"},
+	{"host", "ssh", "exec", "web", "--", "rm", "-rf", "/"},
 	// cp between two remote places: the plan names both sides
-	{"cp", "web:/etc/hosts", "web:/tmp/hosts", "--dry-run"},
+	{"copy", "web:/etc/hosts", "web:/tmp/hosts", "--dry-run"},
 	// streams: a dry run reads nothing and answers on stdout
-	{"download", "web", "/etc/hosts", "--to", "-", "--dry-run"},
-	{"upload", "web", "-", "/tmp/motd", "--size", "12", "--dry-run"},
+	{"copy", "web:/etc/hosts", "-", "--dry-run"},
+	{"copy", "-", "web:/tmp/motd", "--size", "12", "--dry-run"},
 	// a dry run names what it would remove would_remove, never removed;
 	// vpn rm lists the VPNs it removed; host trust answers with results
 	// for one server or many
-	{"host", "rm", "web", "--dry-run"},
+	{"host", "ssh", "remove", "web", "--dry-run"},
 	{"conn", "rm", "pg", "--dry-run"},
-	{"host", "trust", "web", "--dry-run"},
-	{"host", "trust", "web", "--fingerprint", "SHA256:pVt2Cc0dD2Q8dVqf7aNzK7TQzWm0yXcQe3uUe0t1abc", "--dry-run"},
+	{"host", "ssh", "trust", "web", "--dry-run"},
+	{"host", "ssh", "trust", "web", "--fingerprint", "SHA256:pVt2Cc0dD2Q8dVqf7aNzK7TQzWm0yXcQe3uUe0t1abc", "--dry-run"},
 	{"vpn", "socks", "add", "lab", "--proxy-address", "127.0.0.1:1080"},
 	{"vpn", "socks", "remove", "lab", "--dry-run"},
 	{"vpn", "socks", "remove", "lab"},
@@ -76,22 +75,6 @@ var shapeCases = [][]string{
 	{"schema", "conn", "add"},
 	// what an app checks its key with (typed here: not through a key)
 	{"ssh-gate", "status"},
-}
-
-// serverShapeCases read the fake memcached conn "mc".
-var serverShapeCases = [][]string{
-	{"cache", "keys", "mc"},
-}
-
-// clusterShapeCases run against a loopback Kubernetes API
-// (newDetailCluster), imported as conn prod after the cases above, so
-// those see the same inventory as before.
-var clusterShapeCases = [][]string{
-	{"cluster", "describe", "prod", "pod/api-1"},
-	{"cluster", "describe", "prod", "deployment/api"},
-	{"cluster", "describe", "prod", "secret/app-db"},
-	{"cluster", "logs", "prod", "api-1"},
-	{"cluster", "logs", "prod", "-l", "app=api"},
 }
 
 // storageShapeCases run last, against an S3 conn "bk" whose bucket is in
@@ -117,33 +100,18 @@ func TestOutputShapes(t *testing.T) {
 	t.Setenv("PG_PASS", "s3cret")
 	defer func() { setGate(tcl, false, gateDryRun) }()
 	for _, setup := range [][]string{
-		{"host", "add", "web", "deploy@web.lan", "--group", "lab", "--tag", "prod"},
-		{"secret", "set", "pg-pass", "--from-env", "PG_PASS"},
-		{"conn", "add", "pg", "postgres://app@db.lan:5432/app", "--password-ref", "secret:pg-pass"},
-		{"recipe", "add", "hello", "echo {{who=world}}"},
+		{"host", "ssh", "add", "web", "deploy@web.lan", "--group", "lab", "--tag", "prod"},
+		{"credential", "password", "add", "pg-pass", "--from-env", "PG_PASS"},
+		{"conn", "add", "pg", "postgres://app@db.lan:5432/app", "--password-ref", "credential:pg-pass"},
+		{"snippet", "create", "hello", "echo {{who=world}}"},
 	} {
 		if s, err := runCache(t, append([]string{"-o", "json"}, setup...)...); err != nil {
 			t.Fatalf("setup %v: %v\n%s", setup, err, s)
 		}
 	}
-	// serverShapeCases then clusterShapeCases run last, against a fake
-	// memcached and a loopback Kubernetes API, so the conns they need are
-	// not in the inventory answers above
-	cases := append(append(append(append([][]string{}, shapeCases...), serverShapeCases...), clusterShapeCases...), storageShapeCases...)
+	cases := append(append([][]string{}, shapeCases...), storageShapeCases...)
 	got := map[string]any{}
-	kube := newDetailCluster(t)
 	for i, args := range cases {
-		if i == len(shapeCases) {
-			addr, _ := fakeMemcached(t)
-			if s, err := runCache(t, "-o", "json", "conn", "add", "mc", "memcached://"+addr); err != nil {
-				t.Fatalf("conn add mc: %v\n%s", err, s)
-			}
-		}
-		if i == len(shapeCases)+len(serverShapeCases) {
-			if s, err := runCache(t, "-o", "json", "import", "kubeconfig", kube.kubeconfig(t)); err != nil {
-				t.Fatalf("import kubeconfig: %v\n%s", err, s)
-			}
-		}
 		if i == len(cases)-len(storageShapeCases) {
 			if s, err := runCache(t, "-o", "json", "conn", "add", "bk", "s3://AKIAEXAMPLE@shop-dev/backups?region=eu-west-1"); err != nil {
 				t.Fatalf("conn add bk: %v\n%s", err, s)

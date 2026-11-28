@@ -114,8 +114,8 @@ Google Cloud and Azure sign-in are not available yet. What works instead:
   service account key in the vault:
 
   ```bash
-  komando secret set gcs-key < key.json
-  komando conn add media gs://my-bucket/site --password-ref secret:gcs-key
+  komando credential token add gcs-key < key.json
+  komando conn add media gs://my-bucket/site --password-ref credential:gcs-key
   ```
 
 - **Azure**: an Azure blob conn takes the storage account key or a SAS
@@ -125,8 +125,8 @@ Google Cloud and Azure sign-in are not available yet. What works instead:
   managed identity.
 
   ```bash
-  komando secret set blob-key
-  komando conn add files azblob://mystorageacct@uploads --password-ref secret:blob-key
+  komando credential password add blob-key
+  komando conn add files azblob://mystorageacct@uploads --password-ref credential:blob-key
   ```
 
 Registries on Google Cloud and Azure log in the same way: see

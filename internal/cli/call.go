@@ -55,6 +55,12 @@ type call struct {
 	// a dry run). The store asks every running call (oldCopyAllowed), so
 	// it is atomic.
 	oldCopy atomic.Bool
+	// noMove: the store opens now without the move to format 3 (promptFill
+	// lists entries before the command line is read); atomic like oldCopy.
+	noMove atomic.Bool
+	// moveAnswer is the person's answer to the move to format 3 in this
+	// command: 0 not asked, 1 yes, -1 no (answerMove; begin resets it).
+	moveAnswer int8
 
 	// command numbers the command running in the call (enter), unique in
 	// the process: a path through jump hosts is shared only within one
@@ -90,6 +96,7 @@ type call struct {
 	blockAudited    bool                // the command recorded its safety stop already (auditBlocked)
 	interrupted     bool                // the person pressed Ctrl-C at a question (ttyin.go)
 	personalCmd     bool                // this command, run by an AI agent, may hide personal data
+	preRan          bool                // the root's pre-run started: the output hides as this command needs
 	twinMask        map[string][]string // per conn: the mask_columns of other conns to the same resource
 	fsSudoRetry     string              // the hint of a permission error in an fs command: the line with --sudo
 	carriedSecrets  map[string]bool     // the secrets a sealed file being imported brings (import_sealed.go)
@@ -133,6 +140,15 @@ func newCall(c engine.Call, args []string) *call {
 	return cl
 }
 
+// forgetLastCommand clears what the last command in cl recorded, before a
+// new tree binds its flags to cl.flags with their defaults (treeOf).
+func (cl *call) forgetLastCommand() {
+	cl.out.Reset()
+	cl.flags = globalFlags{}
+	cl.askedAbout, cl.blockAudited, cl.interrupted, cl.preRan = nil, false, false, false
+	cl.personalCmd, cl.fsSudoRetry = false, "retry with --sudo"
+}
+
 // eofReader is the input of a call that has none.
 type eofReader struct{}
 
@@ -150,6 +166,7 @@ func (cl *call) begin(cmd *cobra.Command) {
 	cl.commits = store.Commits()
 	cl.ttyYes, cl.typed, cl.typedProt, cl.body, cl.manifests = nil, nil, nil, nil, nil
 	cl.askedInStep = false
+	cl.moveAnswer = 0
 	cl.logins.reset()
 }
 
@@ -174,7 +191,10 @@ type gate struct {
 	yes            bool // --yes as typed: what counts is yesOK
 	allowDangerous bool // --allow-dangerous as typed: what counts is dangerOK
 	reveal         bool // --reveal as typed: what counts is revealOK
-	who            engine.Caller
+	// cmdID is the parsed command ("doctor", "host.add"), "" before a line is
+	// parsed; only `doctor` moves the store to format 3 (migrateCallFor).
+	cmdID string
+	who   engine.Caller
 	// hooks is how the gate's decisions reach the call they decide for:
 	// its approvals, the window and the would_be_blocked record. Given to
 	// newGate and never set after; nil (noGate, a command only checked)
@@ -212,7 +232,9 @@ var gateFlagNames = [4]string{"dry-run", "yes", "allow-dangerous", "reveal"}
 // values; nothing else in komando holds them.
 func newGate(cmd *cobra.Command, who engine.Caller, hooks gateIO) *gate {
 	var on [4]bool
+	id := ""
 	if cmd != nil {
+		id = commandName(cmd)
 		for i, name := range gateFlagNames {
 			// Flag also finds the root's persistent flags on a command whose
 			// flags were not parsed and merged yet
@@ -227,7 +249,7 @@ func newGate(cmd *cobra.Command, who engine.Caller, hooks gateIO) *gate {
 			on[i] = v
 		}
 	}
-	return &gate{dryRun: on[0], yes: on[1], allowDangerous: on[2], reveal: on[3], who: who, hooks: hooks}
+	return &gate{dryRun: on[0], yes: on[1], allowDangerous: on[2], reveal: on[3], cmdID: id, who: who, hooks: hooks}
 }
 
 // startGate stores the gate of the command cmd starts: from its parsed
