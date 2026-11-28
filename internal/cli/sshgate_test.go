@@ -841,6 +841,29 @@ func TestGateSynonyms(t *testing.T) {
 	}
 }
 
+// Allowed by the gate, refused by usage: a group with only an unknown flag
+// left (no word to name a subcommand) passes the gate, because the run ends in
+// USAGE with nothing run. Written down so a change to either half shows here.
+func TestGateAllowsWhatUsageRefuses(t *testing.T) {
+	invHome(t)
+	gateInventory(t)
+	for _, line := range []string{"host --key=x.pub", "host --bogus", "db user --key=x.pub"} {
+		t.Run("allowed by the gate, refused by usage: "+line, func(t *testing.T) {
+			words, _ := gateWords(line)
+			for _, key := range []gateKey{readKey, netReadKey, fullKey} {
+				if _, _, e := gateCheck(words, key); e != nil {
+					t.Errorf("%+v: %+v, want the gate to allow it", key, e)
+				}
+			}
+			files, log := homeFiles(t), auditText(t)
+			wantCode(t, "USAGE", words...)
+			if homeFiles(t) != files || auditText(t) != log {
+				t.Error("a line usage refuses changed the store or the audit log")
+			}
+		})
+	}
+}
+
 // A line that names no command is refused as for a person (cut plan, PR
 // B1): komando would run nothing either way, and once the paths change an
 // old path must not slip through as "unknown, so harmless".
