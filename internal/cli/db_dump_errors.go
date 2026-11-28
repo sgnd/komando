@@ -67,7 +67,7 @@ func toolHint(stderr string, c *store.Conn) string {
 	case strings.Contains(stderr, "Access denied"), strings.Contains(stderr, "password authentication failed"):
 		return "check the user in the conn URL and its --password-ref (`" + entryCmd(entryWords(c), "show", c.Name) + "`)"
 	}
-	return "read the message; `komando test " + conn + "` checks reachability"
+	return "read the message; `komando test " + c.Name + "` checks reachability"
 }
 
 func lastLines(s string, n int) string {
