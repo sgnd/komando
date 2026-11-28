@@ -659,8 +659,9 @@ for people and AI agents alike.
 
 Start:
   komando host ssh add NAME ADDRESS   add a server
-  komando conn add NAME URL            add a database, cache, queue, storage,
-                                       cluster or registry
+  komando database postgres add NAME URL
+                                       add a database; caches, queues, storage,
+                                       clusters and registries add the same way
   komando import ssh-config            bring in the servers you already have
   komando list                         see everything komando knows about
   komando test TARGET                  check that it answers and lets you in
@@ -707,11 +708,11 @@ func personHelp() string {
 		b.WriteString("Nothing added yet: komando host ssh add  or  komando import ssh-config\n\n")
 	}
 	for _, g := range [][2]string{
-		{"START", "host ssh add · conn add · import ssh-config · list · test TARGET · agent skill install"},
+		{"START", "host ssh add · database postgres add · import ssh-config · list · test TARGET · agent skill install"},
 		{"SERVERS", "logs  fs  docker  pkg"},
 		{"DATA", "db  cache  queue  storage"},
 		{"PLATFORM", "cluster  registry"},
-		{"INVENTORY", "host  conn  group  import  export  rename"},
+		{"INVENTORY", "host  group  import  export  rename"},
 		{"ACCESS", "vpn  login  credential"},
 		{"OVERVIEW", "status  audit  list  test  doctor"},
 		{"SETUP", "config  policy  guide  schema  completion"},

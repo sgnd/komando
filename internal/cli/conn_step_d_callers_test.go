@@ -118,3 +118,16 @@ func TestDriverHintGetsTheTargetsPath(t *testing.T) {
 		}
 	}
 }
+
+// The first screens point at the type paths: no conn group, which is gone.
+func TestFirstScreenNamesTheTypePaths(t *testing.T) {
+	invHome(t)
+	for where, text := range map[string]string{"komando --help": rootLong, "komando alone": personHelp()} {
+		if oldCommand.MatchString(text) || strings.Contains(text, "conn add") || strings.Contains(text, " conn ") {
+			t.Errorf("%s names the conn group:\n%s", where, text)
+		}
+		if !strings.Contains(text, "database postgres add") {
+			t.Errorf("%s does not name database postgres add:\n%s", where, text)
+		}
+	}
+}
