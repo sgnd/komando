@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"cmp"
 	"encoding/json"
 	"fmt"
 	"net/url"
@@ -418,9 +419,54 @@ func fakeKomandoChild() {
 	fmt.Fprintln(f, strings.Join(os.Args[1:], " "))
 	f.Close()
 	if len(os.Args) > 1 && os.Args[1] == "import" {
-		fmt.Println(`{"ok":true,"command":"import","data":{"action":"added","conns":["prod-2"],"hosts":[],"vpns":[],"recipes":[],"secrets":[],"skipped":[],"not_imported":[]},"meta":{}}`)
+		fmt.Println(cmp.Or(os.Getenv(fakeImportOutEnv), fakeImportOut("added")))
 	}
 	os.Exit(0)
+}
+
+// fakeImportOutEnv holds what the stand-in import prints instead of its
+// usual result.
+const fakeImportOutEnv = "KOMANDO_TEST_FAKE_IMPORT_OUT"
+
+func fakeImportOut(action string) string {
+	return `{"ok":true,"command":"import","data":{"action":"` + action + `","conns":["prod-2"],"hosts":[],"vpns":[],"recipes":[],"secrets":[],"skipped":[],"not_imported":[]},"meta":{}}`
+}
+
+// The form fails closed when it cannot read what the import added: a last
+// line that is not the result, or a result that did not add (row C729 P1).
+// It says so, stops before the protect step and the test, and exits non-zero.
+func TestFormRunAllStopsWhenTheImportResultIsUnread(t *testing.T) {
+	self, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, printed := range map[string]string{
+		"text after the result": fakeImportOut("added") + "\nsomething else",
+		"not added":             fakeImportOut("would_add"),
+	} {
+		t.Run(name, func(t *testing.T) {
+			log := filepath.Join(t.TempDir(), "log")
+			t.Setenv(fakeKomandoEnv, log)
+			t.Setenv(fakeImportOutEnv, printed)
+			var stdout, stderr strings.Builder
+			savedOut, savedErr := tcl.out.W, tcl.out.Err
+			tcl.out.W, tcl.out.Err = &stdout, &stderr
+			defer func() { tcl.out.W, tcl.out.Err = savedOut, savedErr }()
+			a := formAnswers{"protected": "yes"}
+			cmds := [][]string{{"import", "kubeconfig", "/f"}, {"test", "prod-2"}}
+			code, _, err := formRunAll(tcl, self, cmds, func(names []string) [][]string { return kubeconfigAfter(a, names) })
+			if err != nil || code == 0 {
+				t.Errorf("code %d, err %v: want a non-zero code", code, err)
+			}
+			b, _ := os.ReadFile(log)
+			if got := strings.ReplaceAll(string(b), "\r\n", "\n"); got != "import kubeconfig /f -o json\n" {
+				t.Errorf("ran:\n%swant only the import", got)
+			}
+			if !strings.Contains(stderr.String(), "could not read what the import added") || !strings.Contains(stderr.String(), "protected") {
+				t.Errorf("stderr does not say it: %q", stderr.String())
+			}
+		})
+	}
 }
 
 // The runner reads the import's result instead of showing JSON, prints its
