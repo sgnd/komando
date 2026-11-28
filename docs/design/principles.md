@@ -282,7 +282,7 @@ komando export [--to FILE]
   runs at once; a change asks `Run it? [y/N, d = --dry-run first]`. The
   questions never add `--yes`, `--allow-dangerous`, `--reveal` or
   `--write`. A command typed in full runs as it always did.
-- `host ssh add`, `conn add`, `vpn KIND add` and each area's add, typed alone, ask
+- `host ssh add`, `database postgres add` and the other typed adds, `vpn KIND add` and each area's add, typed alone, ask
   that kind's own questions, never a password (that is asked hidden).
 - After a command a person ran ends well: `Next time: <line>` when komando
   asked for something, and up to three `Next:` lines. `show` ends with
@@ -306,7 +306,7 @@ If so, extend that one.
 - Doing one item or many at once may be two commands, sharing the same
   code.
 
-Examples in place: `test` (`host ssh test` and `conn test` call it), `list`,
+Examples in place: `test` (`host ssh test` and the typed `test` of each type call it), `list`,
 `logs` (`svc logs` and `docker logs` call it), `recipe`, `copy`,
 `host ssh exec --script`, `import` / `export`, `status --short`.
 
@@ -340,7 +340,7 @@ A new family is added only when all of these hold:
 A family is done when:
 
 - it is registered as a kind in `internal/driver` (URL scheme, port, example);
-- `conn add` and `test` work, including `--via HOST`;
+- its `add` and `test` work, including `--via HOST`;
 - passwords come only through refs and are refused in a URL;
 - it is read-only by default, enforced by the server where possible
   (read-only transaction, read-only token, Kubernetes `--dry-run=server`);
@@ -456,7 +456,7 @@ Use this list for every feature and every review.
 **Credentials**
 - Ref missing, env empty, file unreadable, vault locked without a terminal
 - Expired token (AWS session, kube exec plugin): a clear error that says how to renew
-- Password in the URL at `conn add` or `import`: refused, hint `credential password add`
+- Password in the URL at a typed `add` or at `import`: refused, hint `credential password add`
 
 **Safety**
 - Dangerous commands in disguise: comments, mixed case, odd spacing, several statements, Redis `rename-command`

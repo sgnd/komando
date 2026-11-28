@@ -12,7 +12,7 @@ The words used in these docs, in plain language. [All docs](README.md)
 | Cache | A fast, temporary store an app uses to speed things up, such as Redis or Valkey. |
 | CLI / terminal | A command-line interface: a window where you type commands instead of clicking. |
 | Cluster | A group of machines that run containers together, managed by Kubernetes or Docker Swarm. |
-| Conn | komando's word for anything you connect to that is not a server: a database, cache, queue, storage bucket, cluster or registry. Add one with `komando conn add`. |
+| Conn | komando's word for anything you connect to that is not a server: a database, cache, queue, storage bucket, cluster or registry. Add one with `komando database postgres add`, `komando cache redis add` and the like: each type has its own path. |
 | Container | An app packed with everything it needs, so it runs the same everywhere (Docker). |
 | Container image | The packed app a container starts from, such as `nginx:1.27`. |
 | Container registry | A server that stores container images: Docker Hub, GHCR, Harbor, ECR. |

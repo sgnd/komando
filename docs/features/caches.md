@@ -34,7 +34,7 @@ a script or a pipe never gets a question: the same command stops with
 
 `redis://` straight over the network (no `--via`, not to this computer)
 sends the password and the data unencrypted, so `cache redis add` (and
-`conn edit --url`) refuses it with `INSECURE_PROTOCOL`: use `rediss://` or
+`cache redis edit --url`) refuses it with `INSECURE_PROTOCOL`: use `rediss://` or
 `--via`, or add `?insecure=1` to accept that the traffic is readable on the
 way (for an AI agent that needs a person's yes). The same goes for
 `memcached://`. A conn like that that is already in your list keeps
@@ -143,11 +143,11 @@ A cache is a conn, so the conn commands work on it:
 
 ```bash
 komando test prod-redis                       # can komando reach it and log in?
-komando conn show prod-redis                  # its URL, way in and password reference
-komando conn edit prod-redis --via web2       # reach it another way
-komando conn edit prod-redis --protected      # every change then needs a person's yes
-komando conn rename prod-redis sessions-redis
-komando conn rm prod-redis                    # remove it from your list (the cache is untouched)
+komando cache redis show prod-redis                  # its URL, way in and password reference
+komando cache redis edit prod-redis --via web2       # reach it another way
+komando cache redis edit prod-redis --protected      # every change then needs a person's yes
+komando cache redis rename prod-redis sessions-redis
+komando cache redis remove prod-redis                  # remove it from your list (the cache is untouched)
 ```
 
 ### Back up a cache
@@ -208,7 +208,7 @@ komando cache memcached raw prod-memcached -- stats slabs
 | Error | What it means | What to do |
 |-------|---------------|------------|
 | `CACHE_CONNECT` | komando cannot reach the cache, or cannot check its certificate | `komando test prod-redis`; for a private CA add `?ca=credential:NAME`, or reach it `--via` a server |
-| `CACHE_AUTH` | the cache refused the login | check the user in the URL and the password reference (`komando conn show prod-redis`) |
+| `CACHE_AUTH` | the cache refused the login | check the user in the URL and the password reference (`komando cache redis show prod-redis`) |
 | `CACHE_ERROR` | memcached cannot list keys | start memcached with the LRU crawler on; `get KEY` works without it |
 | `INSECURE_PROTOCOL` | `redis://` or `memcached://` crosses the network unencrypted | use `rediss://` or `memcacheds://`, or `--via`, or add `?insecure=1` |
 | `NOT_SUPPORTED` | a command that never returns, or one a Cluster cannot run on all masters | the hint says what to use instead |
