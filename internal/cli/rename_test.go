@@ -80,7 +80,7 @@ func TestKeyMv(t *testing.T) {
 
 	keep := homeFiles(t)
 	d := mustRun(t, "credential", "key", "rename", "deploy", "deploy-2026", "--dry-run")
-	if moved, _ := d["moved"].([]any); d["action"] != "would_rename" || len(moved) != 0 || len(d["updated"].([]any)) != 2 {
+	if d["action"] != "would_rename" || len(d["updated"].([]any)) != 2 {
 		t.Errorf("dry run: %v", d)
 	}
 	if homeFiles(t) != keep {

@@ -21,9 +21,6 @@ func mvFromRename(kind, from, to string, r renameResult) mvResult {
 	for _, u := range r.Updated {
 		res.Updated = append(res.Updated, u.String())
 	}
-	for _, m := range r.Moved {
-		res.Moved = append(res.Moved, m.From+" -> "+m.To)
-	}
 	return res
 }
 
@@ -64,7 +61,7 @@ func keyMvCmd() *cobra.Command {
 			}
 			res := mvFromRename("key", from, to, r)
 			if res.Action == "renamed" {
-				audit(cl, nil, "key.rename", nil, "", true, map[string]any{"from": from, "to": to, "updated": len(res.Updated), "moved": res.Moved})
+				audit(cl, nil, "key.rename", nil, "", true, map[string]any{"from": from, "to": to, "updated": len(res.Updated)})
 			}
 			cl.out.Print("key.rename", res, nil)
 			return nil

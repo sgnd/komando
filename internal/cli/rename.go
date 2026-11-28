@@ -17,7 +17,6 @@ type renameResult struct {
 	Renamed   map[string][]renamePair `json:"renamed"`   // by kind
 	Protected []string                `json:"protected"` // protected servers and conns it changes ("host NAME", old names)
 	Updated   []renameRef             `json:"updated"`   // references that follow
-	Moved     []renamePair            `json:"moved"`     // key files and VPN state folders
 }
 
 func (r renameResult) Text() string {
@@ -51,9 +50,6 @@ func (r renameResult) Text() string {
 		for _, u := range r.Updated {
 			fmt.Fprintf(&sb, "  %s: %s -> %s\n", u, u.From, u.To)
 		}
-	}
-	for _, m := range r.Moved {
-		fmt.Fprintf(&sb, "moves %s -> %s\n", m.From, m.To)
 	}
 	return sb.String()
 }

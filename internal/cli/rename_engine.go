@@ -87,7 +87,7 @@ func renameTx(cl *call, plan func(s *store.State) (renameSet, renameOpts, error)
 // applyRenames checks set against s and, when every check passes, renames
 // in s: the entries, then every reference to them.
 func applyRenames(cl *call, s *store.State, set renameSet, opts renameOpts) (renameResult, error) {
-	res := renameResult{Action: mvVerb(cl), Renamed: map[string][]renamePair{}, Protected: []string{}, Updated: []renameRef{}, Moved: []renamePair{}}
+	res := renameResult{Action: mvVerb(cl), Renamed: map[string][]renamePair{}, Protected: []string{}, Updated: []renameRef{}}
 	if set.size() == 0 {
 		res.Action = "unchanged"
 		return res, nil
