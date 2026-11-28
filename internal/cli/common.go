@@ -6,9 +6,7 @@ import (
 	"fmt"
 	"net"
 	"os"
-	"os/user"
 	"regexp"
-	"runtime"
 	"slices"
 	"strconv"
 	"strings"
@@ -598,26 +596,9 @@ func hostNames(hs []*store.Host) []string {
 	return n
 }
 
-// osUser is the computer account komando runs as, from the system's user
-// database, else its number; never from the environment (user.Current
-// falls back to $USER on Unix). Windows has no uid: there user.Current
-// reads the account from the process's own token.
-func osUser() string {
-	if runtime.GOOS == "windows" {
-		if u, err := user.Current(); err == nil {
-			return u.Username
-		}
-		return "unknown"
-	}
-	uid := strconv.Itoa(os.Getuid())
-	if u, err := user.LookupId(uid); err == nil {
-		return u.Username
-	}
-	return "uid " + uid
-}
-
 // actor is the name the audit log gives whoever runs komando: KOMANDO_ACTOR,
-// else USER. For an AI agent it is a label (actor_claimed), not proof.
+// else USER, else the computer account. For an AI agent it is a label
+// (actor_claimed), not proof.
 func actor(cl *call) string { return cl.caller().Actor }
 
 // countOf writes "1 server", "2 servers": people read words, not "server(s)".

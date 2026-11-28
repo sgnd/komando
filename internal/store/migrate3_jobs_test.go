@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/sgnd/komando/internal/engine"
 	"github.com/sgnd/komando/internal/out"
 )
 
@@ -91,6 +92,25 @@ func TestOldJobMarkedThenMoved(t *testing.T) {
 		if j := rt.Jobs[id]; j == nil || j.Ended != want {
 			t.Errorf("job %s after the move: %+v, want ended %q", id, j, want)
 		}
+	}
+}
+
+// C686 F7: a mark from a build that recorded no person (launchd, cron: no
+// KOMANDO_ACTOR, USER or USERNAME) names the computer account, never
+// "komando".
+func TestOldJobMarkedWithoutActorNamesTheAccount(t *testing.T) {
+	oldJobsHome(t)
+	if err := EndOldJobs(context.Background(), []string{"j1", "j3"}, ""); err != nil {
+		t.Fatal(err)
+	}
+	Close()
+	if _, err := migrateFormat3(context.Background(), personOpts()); err != nil {
+		t.Fatalf("the move after the marks: %v", err)
+	}
+	rows := auditRows(t)
+	last := rows[len(rows)-1]
+	if want := `"actor":"` + engine.OSUser() + `"`; !strings.Contains(last, `"event":"doctor.end-old-jobs"`) || !strings.Contains(last, want) {
+		t.Errorf("audit record %s, want %s", last, want)
 	}
 }
 
