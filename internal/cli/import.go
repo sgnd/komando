@@ -218,6 +218,11 @@ func applyImport(cl *call, source, file string, plan *importPlan, groups []strin
 	if err != nil {
 		return err
 	}
+	for _, v := range vpns { // the mark the save keeps, so the guard asks about a change, not protection off
+		if old := st.Vpns[v.Name]; old != nil && old.Protected {
+			v.Protected = true
+		}
+	}
 	if err := guardImportVpns(cl, st, vpns); err != nil {
 		return err
 	}

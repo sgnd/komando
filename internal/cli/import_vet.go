@@ -109,6 +109,7 @@ func vetImportHosts(cl *call, s *store.State, hosts []*store.Host, overwrite, ow
 	for _, h := range cand {         // so they can be each other's --via
 		if old, ok := s.Hosts[h.Name]; ok {
 			prev[h.Name] = old
+			h.Protected = h.Protected || old.Protected // a replace keeps the protected mark
 		}
 		s.Hosts[h.Name] = h
 	}
