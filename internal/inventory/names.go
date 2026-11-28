@@ -84,6 +84,10 @@ func HasControl(s string) bool {
 }
 
 func NameTaken(kind, name string) error {
-	return out.Errf(out.ExitConflict, "NAME_TAKEN", fmt.Sprintf("pick another name; servers, conns and VPNs share one name space (see `komando %s show %s`)", kind, name),
+	show := "komando " + kind + " show " + name
+	if kind == "conn" {
+		show = "komando TYPE PROVIDER show " + name // fillHint fills the entry's own words
+	}
+	return out.Errf(out.ExitConflict, "NAME_TAKEN", fmt.Sprintf("pick another name; servers, conns and VPNs share one name space (see `%s`)", show),
 		"name %q is already used by a %s", name, out.KindWord(kind))
 }

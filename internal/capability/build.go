@@ -29,7 +29,7 @@ type ids map[string][]string
 type inventory struct {
 	typ     string
 	noun    string // what an entry is, for the leaf texts: "cache"
-	extra   bool   // add and edit take the flags of today's conn add and conn edit
+	extra   bool   // add and edit take the flags of the bodies connAddCmd and connEditCmd
 	area    string // credential store: the providers sit under an area
 	today   ids
 	carries ids
@@ -191,7 +191,7 @@ var writeOpt = Option{Name: "write", Kind: Bool, Help: "allow a command that cha
 
 var credentialOpt = Option{Name: "credential", Kind: Credential, Help: "what it logs in with"}
 
-// The flags of today's conn add and conn edit, which every type that keeps
+// The flags of the bodies connAddCmd and connEditCmd, which every type that keeps
 // its entries as conns takes on its add and edit. A typed option per
 // provider (host, port, bucket, ...) waits on row C510; until then the
 // URL carries the address.

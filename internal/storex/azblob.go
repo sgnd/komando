@@ -230,7 +230,7 @@ func (b *azBucket) List(ctx context.Context, prefix string, recursive bool, limi
 
 func azContainerMissing(err error) error {
 	if oe, ok := err.(*out.Error); ok && oe.Code == "OBJECT_NOT_FOUND" {
-		return out.Errf(out.ExitNotFound, "BUCKET_NOT_FOUND", "check the container name in the conn URL (`komando conn show NAME`)", "container does not exist")
+		return out.Errf(out.ExitNotFound, "BUCKET_NOT_FOUND", "check the container name in the conn URL (`komando storage azblob show NAME`)", "container does not exist")
 	}
 	return err
 }

@@ -54,7 +54,7 @@ func toolErr(ctx context.Context, tool, where, stderr string, err error, c *stor
 }
 
 // toolHint explains the failures people actually hit with dump tools.
-func toolHint(stderr, conn string) string {
+func toolHint(stderr string, c *store.Conn) string {
 	switch {
 	case strings.Contains(stderr, "server version mismatch"):
 		return "pg_dump is older than the server; install a postgresql-client at least as new as the server where the tool runs, or name a server that has one with --run-on HOST"
@@ -65,7 +65,7 @@ func toolHint(stderr, conn string) string {
 	case strings.Contains(stderr, "already exists"):
 		return "the database already has these tables; restore into an empty database, or drop them first (PostgreSQL restores run in one transaction, so nothing changed)"
 	case strings.Contains(stderr, "Access denied"), strings.Contains(stderr, "password authentication failed"):
-		return "check the user in the conn URL and its --password-ref (`komando conn show " + conn + "`)"
+		return "check the user in the conn URL and its --password-ref (`" + entryCmd(entryWords(c), "show", c.Name) + "`)"
 	}
 	return "read the message; `komando test " + conn + "` checks reachability"
 }

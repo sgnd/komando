@@ -730,14 +730,14 @@ func toolFailed(tool, where string, code int, stderr string, c *store.Conn, dt d
 	switch {
 	case strings.Contains(stderr, "Access denied"), strings.Contains(stderr, "password authentication failed"),
 		strings.Contains(stderr, "no password supplied"):
-		return out.Errf(out.ExitConnect, "DB_AUTH", "check the user in the conn URL and its --password-ref (`komando conn show "+conn+"`)", "%s", msg)
+		return out.Errf(out.ExitConnect, "DB_AUTH", "check the user in the conn URL and its --password-ref (`"+entryCmd(entryWords(c), "show", conn)+"`)", "%s", msg)
 	case missingDatabase.MatchString(stderr):
-		return out.Errf(out.ExitNotFound, "DB_NOT_FOUND", "check the database name at the end of the conn URL (`komando conn show "+conn+"`)", "%s", msg)
+		return out.Errf(out.ExitNotFound, "DB_NOT_FOUND", "check the database name at the end of the conn URL (`"+entryCmd(entryWords(c), "show", conn)+"`)", "%s", msg)
 	}
 	if toolUnreachable.MatchString(stderr) {
 		return out.Errf(out.ExitConnect, "CONN_UNREACHABLE", unreachableHint(tool, where, c), "%s", msg)
 	}
-	return out.Errf(out.ExitRemote, "TOOL_FAILED", toolHint(stderr, conn), "%s", msg)
+	return out.Errf(out.ExitRemote, "TOOL_FAILED", toolHint(stderr, c), "%s", msg)
 }
 
 // unreachableHint explains that the tool connects to the conn URL's address
@@ -758,8 +758,8 @@ func unreachableHint(tool, where string, c *store.Conn) string {
 		}
 		local = cp.String()
 	}
-	return fmt.Sprintf("%s runs on %s and connects to %s from there. If the database listens only on 127.0.0.1 on %s, add a conn for that address reached through it (`komando conn add %s-local %s --via %s --password-ref ...`) and dump that conn; otherwise name a server that can reach %s with --run-on HOST",
-		tool, where, addr, where, c.Name, local, where, addr)
+	return fmt.Sprintf("%s runs on %s and connects to %s from there. If the database listens only on 127.0.0.1 on %s, add a conn for that address reached through it (`%s %s --via %s --credential ...`) and dump that conn; otherwise name a server that can reach %s with --run-on HOST",
+		tool, where, addr, where, entryCmd(entryWords(c), "add", c.Name+"-local"), local, where, addr)
 }
 
 // builtinRestore restores plain SQL with komando's own client, reading the

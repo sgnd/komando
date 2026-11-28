@@ -63,7 +63,7 @@ func bqConnectErr(err error) error {
 		return err
 	}
 	if e.Status == http.StatusNotFound || e.Reason == "notFound" {
-		return out.Errf(out.ExitNotFound, "DB_NOT_FOUND", "check the project and the dataset in the conn URL (`komando conn show NAME`); a dataset is found only in its own location (?location=)", "%s", e)
+		return out.Errf(out.ExitNotFound, "DB_NOT_FOUND", "check the project and the dataset in the conn URL (`komando database bigquery show NAME`); a dataset is found only in its own location (?location=)", "%s", e)
 	}
 	return bigqueryErr(e)
 }
@@ -151,7 +151,7 @@ func (c *bqConnector) connectErr(err error) error {
 			"cannot connect to %s: %v", c.b.Endpoint, err)
 	case strings.Contains(msg, "oauth2:") || strings.Contains(msg, "google: "):
 		return out.Errf(out.ExitConnect, "DB_AUTH",
-			"log in again with `gcloud auth application-default login`, or check the service account key in --password-ref (`komando conn show NAME`)",
+			"log in again with `gcloud auth application-default login`, or check the service account key in --password-ref (`komando database bigquery show NAME`)",
 			"bigquery: the Google login was refused: %s", strings.Join(strings.Fields(msg), " "))
 	}
 	return err

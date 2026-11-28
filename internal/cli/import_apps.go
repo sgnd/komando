@@ -122,7 +122,7 @@ func importRclone(cl *call, path string) (*importPlan, error) {
 			p.Hosts = append(p.Hosts, h)
 		case "":
 		default:
-			p.Notes = append(p.Notes, fmt.Sprintf("%s: rclone type %q is not imported (add it with `komando conn add`)", name, kv["type"]))
+			p.Notes = append(p.Notes, fmt.Sprintf("%s: rclone type %q is not imported (add it with `komando storage PROVIDER add NAME URL`)", name, kv["type"]))
 		}
 	}
 	return p, nil

@@ -25,8 +25,9 @@ func TestDoctorFixIsStructured(t *testing.T) {
 	if err := json.Unmarshal(b, &r); err != nil {
 		t.Fatal(err)
 	}
-	fixes := map[string]string{}
+	fixes, details := map[string]string{}, map[string]string{}
 	for _, c := range append(append(r.Checks, r.Inventory...), r.Security...) {
+		details[c.Name] = c.Detail
 		if len(c.Fix) == 0 {
 			continue
 		}
@@ -35,12 +36,15 @@ func TestDoctorFixIsStructured(t *testing.T) {
 			t.Errorf("%s: fix %q, detail %q", c.Name, c.Fix, c.Detail)
 		}
 	}
-	if fixes["conn:db1"] != "komando conn edit db1 --protected" {
+	if fixes["conn:db1"] != "komando database postgres edit db1 --protected" {
 		t.Errorf("conn:db1: %q (all: %v)", fixes["conn:db1"], fixes)
 	}
 	// a duplicate may not be one: no fix, the prose names the way
 	if _, ok := fixes["conn:db2"]; ok {
 		t.Errorf("conn:db2 got a fix: %v", fixes)
+	}
+	if !strings.Contains(details["conn:db2"], "`komando database postgres remove db2`") {
+		t.Errorf("conn:db2 detail does not name the entry's remove: %q", details["conn:db2"])
 	}
 }
 

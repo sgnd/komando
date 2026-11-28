@@ -13,7 +13,7 @@ import (
 )
 
 // How a server or a conn logs in. --login takes the same words host show,
-// conn show and list print in their login field (LoginMode), so what a
+// an entry's show and list print in their login field (LoginMode), so what a
 // person or an agent reads back is what they can write:
 //
 //   - ask: a person types the password at every connect; komando never
@@ -38,7 +38,7 @@ var (
 )
 
 // loginFlagUsage is the one usage text of --login (command standard
-// S-5.11), on host add/edit and conn add/edit.
+// S-5.11), on host add/edit and the add/edit of every entry type.
 const loginFlagUsage = "how komando logs in, as show names it: ask (a person types the password at every connect; never stored), " +
 	"password (a stored one: with --ask-password or --password-ref); a server also takes key (with --key or --identity) " +
 	"and agent (ssh-agent and ~/.ssh only), a conn none (no password of komando's own)"
@@ -65,9 +65,19 @@ func loginUsage(hint, format string, a ...any) *out.Error {
 	return out.Errf(out.ExitUsage, "USAGE", hint, format, a...)
 }
 
+// kindEditCmd is the command that edits the record called name: a conn's is
+// its own type and provider (fillHint fills them), a server's or a VPN's
+// is the noun's.
+func kindEditCmd(kind, name string) string {
+	if kind == "conn" {
+		return entryCmd(nil, "edit", name)
+	}
+	return "komando " + kind + " edit " + name
+}
+
 // errAskStored: --login ask with a stored password.
 func errAskStored(kind, name string) *out.Error {
-	return loginUsage(fmt.Sprintf("keep one: `komando %s edit %s --login ask` (nothing stored), or --password-ref REF / --ask-password without --login ask", kind, name),
+	return loginUsage(fmt.Sprintf("keep one: `%s --login ask` (nothing stored), or --password-ref REF / --ask-password without --login ask", kindEditCmd(kind, name)),
 		"--login ask keeps no password, so it cannot go with a stored one (--password-ref, --ask-password)")
 }
 
@@ -197,7 +207,7 @@ func connLoginConflict(fl *pflag.FlagSet, name, login string, askPw, add bool) e
 }
 
 // applyConnLogin makes mode the way c logs in, after the command's other
-// settings (conn show prints mode back).
+// settings (an entry's show prints mode back).
 func applyConnLogin(c *store.Conn, mode string) error {
 	switch mode {
 	case store.LoginModeAsk:
@@ -219,7 +229,7 @@ func applyConnLogin(c *store.Conn, mode string) error {
 // cluster's kubeconfig.
 func checkConnLogin(c *store.Conn, k driver.Kind) error {
 	if c.Login != "" && c.Login != store.LoginAsk {
-		return loginUsage("`komando conn edit "+c.Name+" --login WORD`, with one of: "+strings.Join(connLoginModes, ", "), "unknown login %q", c.Login)
+		return loginUsage("`"+entryCmd(entryWordsOfKind(k), "edit", c.Name)+" --login WORD`, with one of: "+strings.Join(connLoginModes, ", "), "unknown login %q", c.Login)
 	}
 	if !c.AskLogin() {
 		return nil
@@ -260,7 +270,7 @@ type hostView struct {
 
 func viewOf(h *store.Host) hostView { return hostView{Host: h, Login: h.LoginMode()} }
 
-// connView is a conn as conn show prints it: its settings and how it logs
+// connView is a conn as an entry's show prints it: its settings and how it logs
 // in (login: ask, password or none).
 type connView struct {
 	*store.Conn
