@@ -38,6 +38,10 @@ func formRunAll(cl *call, self string, cmds [][]string, after func(imported []st
 			switch {
 			case ok && e != nil:
 				fmt.Fprintf(cl.out.Err, "%s\n", cmp.Or(strings.TrimSpace(e.Message+" "+e.Hint), e.Code))
+				fmt.Fprintln(cl.out.Err, formImportUnread)
+				if err == nil && code == 0 {
+					return out.ExitError, "", nil
+				}
 			case ok && res.Action == "added":
 				fmt.Fprint(cl.out.W, res.Text())
 				cmds = slices.Insert(cmds, i+1, after(res.Conns)...)
@@ -68,9 +72,9 @@ func formRunAll(cl *call, self string, cmds [][]string, after func(imported []st
 	return 0, "", nil
 }
 
-// formImportUnread is what the form says when an import ended well but its
-// result could not be read, or says it added nothing.
-const formImportUnread = "komando could not read what the import added, so the form stops here: nothing it added was protected or tested. See what came in with `komando list`."
+// formImportUnread is what the form says when it cannot read what an import
+// added: no result, a result that did not add, or an error.
+const formImportUnread = "komando could not read what the import added, so the form stops here: it did not protect or test what came in. See what came in with `komando list`."
 
 func formExitCode(err error) (int, error) {
 	var ee *exec.ExitError

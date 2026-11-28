@@ -79,11 +79,12 @@ appear in komando's list, output or history.
 - A file cannot turn on what `host ssh edit` and `vpn KIND edit` ask a person for:
   `forward_agent` on a server that did not lend your ssh-agent before,
   `legacy_crypto` or `allow_pap` on a VPN, and, for a VPN it replaces, a CA
-  it no longer checks the server against or `mfa` or protection turned
-  off. Each stops with `SAFETY_SETTING` (exit 6) until you say yes: at your
-  terminal komando asks, a script adds `--yes`, and an AI agent's yes comes
-  from you in komando's window. Settings in the file are never applied;
-  the result lists them in `settings_differ` with the command to run.
+  it no longer checks the server against or `mfa` turned off. Each stops
+  with `SAFETY_SETTING` (exit 6) until you say yes: at your terminal komando
+  asks, a script adds `--yes`, and an AI agent's yes comes from you in
+  komando's window. A protected VPN it replaces asks as any change to a
+  protected VPN does. Settings in the file are never applied; the result
+  lists them in `settings_differ` with the command to run.
 - The result names the command that checks what came in in `data.next`,
   and a person sees it on stderr: `Next: komando test @shop`.
 - Servers are checked like `host ssh add` (ports, users, `--via`). A bad one is

@@ -205,8 +205,9 @@ func entryNames(st *store.State) map[string]bool {
 // guardImportVpns asks for what the imported VPNs weaken, as vpn add and
 // vpn edit do: the weaker logins they turn on (importVpnOptIns), a CA
 // they no longer check the server against and secrets they send
-// (guardVpnSends), and, for a VPN they replace, protection or --mfa
-// turned off (guardVpnEdit). A file cannot do what a person did not allow.
+// (guardVpnSends), and, for a VPN they replace, --mfa turned off or a change
+// to a protected one (guardVpnEdit). A file cannot do what a person did not
+// allow.
 func guardImportVpns(cl *call, st *store.State, vpns []*store.Vpn) error {
 	if err := importVpnPlaces(cl, st, vpns); err != nil { // an agent: no yes lifts it
 		return err
