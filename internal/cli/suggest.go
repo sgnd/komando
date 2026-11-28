@@ -82,14 +82,19 @@ func swappedLine(args []string, wrong, right string) (string, bool) {
 	if i := slices.Index(w, "--"); i >= 0 {
 		w = append(w[:i:i], "--", "…")
 	}
-	return commandLineOf(withoutSecretArgs(w)), true
+	w, ok := withoutSecretArgs(w)
+	if !ok {
+		return "", false
+	}
+	return commandLineOf(w), true
 }
 
 // withoutSecretArgs ends the line w of a secretValueLeaves command at its
 // last command word and NAME: any argument may be the secret's value. The
 // command is found in the tree (commandTree) by its id, so an alias (vault,
-// secrets) and a flag between the words (-o json) count too.
-func withoutSecretArgs(w []string) []string {
+// secrets) and a flag between the words (-o json) count too. A walk that
+// stops above such a command (a word it cannot place) gives no line: false.
+func withoutSecretArgs(w []string) ([]string, bool) {
 	c := commandTree(w)
 	for i := 0; i < len(w); i++ {
 		a := w[i]
@@ -102,14 +107,29 @@ func withoutSecretArgs(w []string) []string {
 			}
 			continue
 		}
-		if c = subCommand(c, a); c == nil {
+		sub := subCommand(c, a)
+		if sub == nil {
 			break
 		}
-		if secretValueLeaves[cmdID(c)] {
-			return append(w[:i+1:i+1], "NAME")
+		if c = sub; secretValueLeaves[cmdID(c)] {
+			return append(w[:i+1:i+1], "NAME"), true
 		}
 	}
-	return w
+	return w, !readsASecretBelow(c)
+}
+
+// readsASecretBelow reports whether c or a command below it is one of
+// secretValueLeaves.
+func readsASecretBelow(c *cobra.Command) bool {
+	if secretValueLeaves[cmdID(c)] {
+		return true
+	}
+	for _, s := range c.Commands() {
+		if readsASecretBelow(s) {
+			return true
+		}
+	}
+	return false
 }
 
 // subCommand is c's sub-command named word, by its name or an alias, or nil.
@@ -140,6 +160,9 @@ func flagTakesNext(c *cobra.Command, a string) bool {
 		return fs.ShorthandLookup(a[1:])
 	}
 	f := find(c.Flags())
+	if f == nil {
+		f = find(c.InheritedFlags())
+	}
 	if f == nil {
 		f = find(c.Root().PersistentFlags())
 	}

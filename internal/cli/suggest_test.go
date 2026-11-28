@@ -78,6 +78,19 @@ func TestSwappedLine(t *testing.T) {
 	if _, ok := swappedLine([]string{"host", "ssh", "exec", "web1", "--", "exce"}, "exce", "exec"); ok {
 		t.Error("a word after -- was swapped")
 	}
+	// C686 L3: a walk that cannot place a word (here a flag it does not know
+	// takes the next command word as its value) gives no line at all while a
+	// command below where it stopped reads a secret's value
+	for _, args := range [][]string{
+		{"credential", "password", "--bogus", "ad", "db-pass", "hunter22"},
+		{"vault", "--bogus", "chek", "db-pass", "hunter22"},
+	} {
+		wrong := args[len(args)-3]
+		right := map[string]string{"ad": "add", "chek": "check"}[wrong]
+		if got, ok := swappedLine(args, wrong, right); ok || strings.Contains(got, "hunter22") {
+			t.Errorf("%v: a line %q from a walk that stopped above a secret's command", args, got)
+		}
+	}
 }
 
 // Every command a foreign word suggests exists: its words (up to the first
