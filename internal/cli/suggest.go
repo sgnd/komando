@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/spf13/cobra"
+	"github.com/spf13/pflag"
 
 	"github.com/sgnd/komando/internal/out"
 )
@@ -32,8 +33,10 @@ func suggest(cl *call, e *out.Error, wrong, right string) *out.Error {
 
 // swappedLine is the command line args with the word wrong replaced by
 // right, also as one part of a list (--via a,wrong) or of --flag=wrong.
+// Without a command tree no line is given: a secret's value could not be
+// told apart.
 func swappedLine(args []string, wrong, right string) (string, bool) {
-	if wrong == "" {
+	if wrong == "" || commandTree == nil {
 		return "", false
 	}
 	found := false
@@ -83,17 +86,64 @@ func swappedLine(args []string, wrong, right string) (string, bool) {
 }
 
 // withoutSecretArgs ends the line w of a secretValueLeaves command at its
-// words and NAME: any argument may be the secret's value.
+// last command word and NAME: any argument may be the secret's value. The
+// command is found in the tree (commandTree) by its id, so an alias (vault,
+// secrets) and a flag between the words (-o json) count too.
 func withoutSecretArgs(w []string) []string {
-	for id := range secretValueLeaves {
-		words := strings.Split(id, ".")
-		for i := 0; i+len(words) <= len(w); i++ {
-			if slices.Equal(w[i:i+len(words)], words) {
-				return append(w[:i+len(words):i+len(words)], "NAME")
+	c := commandTree(w)
+	for i := 0; i < len(w); i++ {
+		a := w[i]
+		if a == "--" {
+			break
+		}
+		if strings.HasPrefix(a, "-") && len(a) > 1 {
+			if flagTakesNext(c, a) {
+				i++
 			}
+			continue
+		}
+		if c = subCommand(c, a); c == nil {
+			break
+		}
+		if secretValueLeaves[cmdID(c)] {
+			return append(w[:i+1:i+1], "NAME")
 		}
 	}
 	return w
+}
+
+// subCommand is c's sub-command named word, by its name or an alias, or nil.
+func subCommand(c *cobra.Command, word string) *cobra.Command {
+	for _, s := range c.Commands() {
+		if s.Name() == word || s.HasAlias(word) {
+			return s
+		}
+	}
+	return nil
+}
+
+// flagTakesNext reports whether cobra reads the word after the flag a
+// (--name or -x, typed under c) as its value: unless a holds the value
+// (=), or the flag is known to need none.
+func flagTakesNext(c *cobra.Command, a string) bool {
+	if strings.Contains(a, "=") {
+		return false
+	}
+	name, long := strings.CutPrefix(a, "--")
+	if !long && len(a) != 2 {
+		return false // -abc: a group of short flags
+	}
+	find := func(fs *pflag.FlagSet) *pflag.Flag {
+		if long {
+			return fs.Lookup(name)
+		}
+		return fs.ShorthandLookup(a[1:])
+	}
+	f := find(c.Flags())
+	if f == nil {
+		f = find(c.Root().PersistentFlags())
+	}
+	return f == nil || f.NoOptDefVal == ""
 }
 
 // nearWords are the names within reach of word (S-5.17): an edit distance

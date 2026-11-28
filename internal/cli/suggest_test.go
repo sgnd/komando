@@ -64,8 +64,13 @@ func TestSwappedLine(t *testing.T) {
 		// value may come first)
 		{[]string{"-o", "json", "credentail", "password", "add", "db-pass", "hunter22"}, "credentail", "komando -o json credential password add NAME"},
 		{[]string{"credential", "password", "ad", "hunter22", "db-pass"}, "ad", "komando credential password add NAME"},
+		// C686 F6: the leaf is found by its command id, also through an alias
+		// and with a global flag between the command words
+		{[]string{"vault", "chek", "db-pass", "hunter22"}, "chek", "komando vault check NAME"},
+		{[]string{"secrets", "-o", "json", "chek", "db-pass", "hunter22"}, "chek", "komando secrets -o json check NAME"},
+		{[]string{"credential", "-o", "json", "password", "ad", "db-pass", "hunter22"}, "ad", "komando credential -o json password add NAME"},
 	} {
-		right := map[string]string{"exce": "exec", "wbe1": "web1", "--limt": "--limit", "credentail": "credential", "ad": "add"}[c.wrong]
+		right := map[string]string{"exce": "exec", "wbe1": "web1", "--limt": "--limit", "credentail": "credential", "ad": "add", "chek": "check"}[c.wrong]
 		if got, ok := swappedLine(c.args, c.wrong, right); !ok || got != c.want {
 			t.Errorf("%v: %q", c.args, got)
 		}
