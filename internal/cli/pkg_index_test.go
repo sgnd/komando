@@ -245,6 +245,22 @@ func TestZypperWithoutMetadataIsIndexNever(t *testing.T) {
 	}
 }
 
+// With no cache at all dnf cannot tell whether its repositories publish
+// security notices: the result says the index was never refreshed, and
+// nothing about notices (C720 P2).
+func TestNoCacheSaysNothingAboutNotices(t *testing.T) {
+	for _, pm := range []string{"dnf", "yum"} {
+		sec := runPkgText(t, pm, snippetText(t, "pkg-security"), "NOCACHE=1")
+		row := pkgSecParse(nil, "", sec.rr, false, false)
+		if slices.ContainsFunc(row.Warnings, func(s string) bool { return strings.Contains(s, "security notices") }) {
+			t.Errorf("%s: a warning about notices next to index age never: %q", pm, row.Warnings)
+		}
+		if !slices.ContainsFunc(row.Warnings, func(s string) bool { return strings.Contains(s, "never refreshed") }) {
+			t.Errorf("%s: no never-refreshed warning: %q", pm, row.Warnings)
+		}
+	}
+}
+
 // yum 3 (EL7) words a missing cache in its own way; it is index age never
 // too, not a failure (C720 P3; the wording is from yum's source, not from a
 // live EL7).

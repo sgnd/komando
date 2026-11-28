@@ -393,7 +393,11 @@ func pkgSecLists(r *pkgSecRow, sec map[string]string, refreshed bool) {
 		case "pacman":
 			why = "pacman keeps no security notices (install arch-audit for them)"
 		}
-		r.Warnings = append(r.Warnings, fmt.Sprintf("%s, so komando cannot tell security updates from the others: unclassified_updates lists all %d pending updates; install them with `komando pkg upgrade`", why, len(r.Unclassified)))
+		// with no index at all the notices are unknown, not missing: the
+		// never-refreshed warning below says what to do
+		if strings.TrimSpace(sec["index-age"]) != "never" {
+			r.Warnings = append(r.Warnings, fmt.Sprintf("%s, so komando cannot tell security updates from the others: unclassified_updates lists all %d pending updates; install them with `komando pkg upgrade`", why, len(r.Unclassified)))
+		}
 	}
 	if refreshed && r.PackageManager == "pacman" {
 		r.Warnings = append(r.Warnings, "--refresh does nothing on pacman: syncing the database without upgrading leads to partial upgrades; `komando pkg upgrade` syncs and upgrades together")
