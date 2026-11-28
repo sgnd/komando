@@ -8,8 +8,10 @@ import (
 	"path/filepath"
 	"regexp"
 	"runtime"
+	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/sgnd/komando/internal/snippet"
 	"github.com/sgnd/komando/internal/sshx"
@@ -33,8 +35,8 @@ type pkgRun struct {
 // runPkgText runs text in sh with only the fake package manager pm on the
 // PATH (plus the tools above, and a sudo that always refuses, so the text
 // stays the login user). env NOCACHE=1 makes the fake's -C calls fail the
-// way dnf does without a cache, BROKEN=1 the way it does when its
-// repositories fail.
+// way dnf does without a cache (NOCACHE=yum3 the way yum 3 does), BROKEN=1
+// the way it does when its repositories fail.
 func runPkgText(t *testing.T, pm, text string, env ...string) pkgRun {
 	t.Helper()
 	if runtime.GOOS == "windows" {
@@ -54,12 +56,22 @@ func runPkgText(t *testing.T, pm, text string, env ...string) pkgRun {
 		}
 	}
 	script("sudo", "exit 1\n")
+	if runtime.GOOS == "darwin" { // the servers' stat is GNU or BusyBox: -c %Y is the BSD -f %m
+		if err := os.Remove(filepath.Join(dir, "stat")); err != nil {
+			t.Fatal(err)
+		}
+		script("stat", `[ "$1" = -c ] && [ "$2" = %Y ] && { shift 2; exec /usr/bin/stat -f %m "$@"; }
+exec /usr/bin/stat "$@"
+`)
+	}
 	log := filepath.Join(t.TempDir(), "calls")
 	script(pm, `echo "`+pm+` $*" >> "$LOG"
 case "$*" in
 *check-update*)
   [ -n "$BROKEN" ] && { echo "Error: Failed to download metadata for repo 'baseos'" >&2; exit 1; }
-  case " $* " in *" -C "*) [ -n "$NOCACHE" ] && { echo "Error: Cache-only enabled but no cache for 'baseos'" >&2; exit 1; } ;; esac
+  case " $* " in *" -C "*)
+    [ "$NOCACHE" = yum3 ] && { echo "Caching enabled but no local cache of /var/cache/yum/x86_64/7/base/repomd.xml from base" >&2; exit 1; }
+    [ -n "$NOCACHE" ] && { echo "Error: Cache-only enabled but no cache for 'baseos'" >&2; exit 1; } ;; esac
   echo "bash.x86_64    5.1.8-9.el9    baseos"; exit 100 ;;
 *list-updates*)
   echo "v | repo | bash | 5.1-1 | 5.1-2 | x86_64" ;;
@@ -176,5 +188,73 @@ func TestPackageListFailuresStayFailures(t *testing.T) {
 		if !strings.Contains(call, " -C ") {
 			t.Errorf("the dry run refreshes the index: %q", call)
 		}
+	}
+}
+
+// inRoot moves the remote text's cache paths under root, where a test lays
+// out the package manager's metadata files.
+func inRoot(root, text string) string {
+	return strings.ReplaceAll(text, "/var/cache/", root+"/var/cache/")
+}
+
+// dnf, yum and zypper read the cache, so they say how old it is: the newest
+// repository metadata file. An old one earns the --refresh warning (C720).
+func TestPackageCacheAgeFromRepoMetadata(t *testing.T) {
+	old := time.Now().Add(-10 * 24 * time.Hour)
+	for pm, meta := range map[string]string{
+		"dnf":    "var/cache/dnf/baseos-1a2b/repodata/repomd.xml",
+		"yum":    "var/cache/yum/x86_64/7/base/repomd.xml",
+		"zypper": "var/cache/zypp/raw/repo-oss/repodata/repomd.xml",
+	} {
+		root := t.TempDir()
+		p := filepath.Join(root, meta)
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte("<repomd/>"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Chtimes(p, old, old); err != nil {
+			t.Fatal(err)
+		}
+		up := runPkgText(t, pm, inRoot(root, snippetText(t, "pkg-upgradable")))
+		d, e := pkgUpgradableResult(up.rr, false)
+		w, ok := d.(opsWarnings)
+		if e != nil || !ok || w.data.(pkgUpgradable).IndexAge != "10d" || len(w.warnings) != 1 || !strings.Contains(w.warnings[0], "10d old") {
+			t.Errorf("%s pkg-upgradable: %+v, %v (stderr %q)", pm, d, e, up.rr.Stderr)
+		}
+		sec := runPkgText(t, pm, inRoot(root, snippetText(t, "pkg-security")))
+		row := pkgSecParse(nil, "", sec.rr, false, false)
+		if row.IndexAge != "10d" || !slices.ContainsFunc(row.Warnings, func(s string) bool { return strings.Contains(s, "10d old") }) {
+			t.Errorf("%s pkg-security: index age %q, warnings %q (stderr %q)", pm, row.IndexAge, row.Warnings, sec.rr.Stderr)
+		}
+	}
+}
+
+// zypper with no metadata at all has never refreshed: its list is empty
+// because nothing is known, not because nothing is pending.
+func TestZypperWithoutMetadataIsIndexNever(t *testing.T) {
+	root := t.TempDir()
+	up := runPkgText(t, "zypper", inRoot(root, snippetText(t, "pkg-upgradable")))
+	if d, _ := pkgUpgradableResult(up.rr, false); d == nil || !strings.Contains(up.rr.Stderr, "# index-age: never") {
+		t.Errorf("pkg-upgradable: %+v (stderr %q)", d, up.rr.Stderr)
+	}
+	sec := runPkgText(t, "zypper", inRoot(root, snippetText(t, "pkg-security")))
+	if row := pkgSecParse(nil, "", sec.rr, false, false); row.IndexAge != "never" {
+		t.Errorf("pkg-security: index age %q", row.IndexAge)
+	}
+}
+
+// yum 3 (EL7) words a missing cache in its own way; it is index age never
+// too, not a failure (C720 P3; the wording is from yum's source, not from a
+// live EL7).
+func TestYum3NoCacheIsIndexNever(t *testing.T) {
+	up := runPkgText(t, "yum", snippetText(t, "pkg-upgradable"), "NOCACHE=yum3")
+	if up.rr.ExitCode != 0 || !strings.Contains(up.rr.Stderr, "# index-age: never") {
+		t.Errorf("pkg-upgradable: exit %d, stderr %q", up.rr.ExitCode, up.rr.Stderr)
+	}
+	sec := runPkgText(t, "yum", snippetText(t, "pkg-security"), "NOCACHE=yum3")
+	if row := pkgSecParse(nil, "", sec.rr, false, false); row.IndexAge != "never" || row.Error != nil {
+		t.Errorf("pkg-security: index age %q, error %v", row.IndexAge, row.Error)
 	}
 }

@@ -28,8 +28,10 @@ esac
 echo '"'"'#komando:notices'"'"'; echo $N
 if [ $PM = apt ]; then t=$(stat -c %Y /var/lib/apt/lists/*Release 2>/dev/null | sort -n | tail -n 1)
   echo '"'"'#komando:index-age'"'"'; if [ -n "$t" ]; then echo $(( $(date +%s) - t )); else echo never; fi
-elif [ -n "$CC" ] && case $PM in dnf|yum) true ;; *) false ;; esac; then
-  if $PM -q -C check-update 2>&1 >/dev/null | grep -qi '"'"'cache-only enabled but no cache'"'"'; then echo '"'"'#komando:index-age'"'"'; echo never; fi
+elif case $PM in dnf|yum|zypper) true ;; *) false ;; esac; then
+  case $PM in zypper) t=$(stat -c %Y /var/cache/zypp/raw/*/repodata/repomd.xml 2>/dev/null | sort -n | tail -n 1) ;; *) t=$(stat -c %Y /var/cache/dnf/*/repodata/repomd.xml /var/cache/libdnf5/*/repodata/repomd.xml /var/cache/yum/*/*/*/repomd.xml 2>/dev/null | sort -n | tail -n 1) ;; esac
+  if [ -n "$t" ]; then echo '"'"'#komando:index-age'"'"'; echo $(( $(date +%s) - t ))
+  elif [ $PM = zypper ] || { [ -n "$CC" ] && $PM -q -C check-update 2>&1 >/dev/null | grep -qiE '"'"'cache-only enabled but no cache|caching enabled but no local cache'"'"'; }; then echo '"'"'#komando:index-age'"'"'; echo never; fi
 fi
 secpkgs() { case $PM in
   apt) apt list --upgradable 2>/dev/null | awk -F'"'"'[/ ]'"'"' '"'"'$2 ~ /-security/'"'"' ;;

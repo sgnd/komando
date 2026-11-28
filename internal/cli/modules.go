@@ -176,6 +176,18 @@ func runLogs(cl *call, ctx context.Context, name, target string, lo *logOpts, su
 
 // pkg.
 
+// rpmRepoMeta and zyppRepoMeta are the repository metadata files dnf (4 and
+// 5), yum and zypper rewrite when they refresh: the newest one's time is the
+// index age.
+const (
+	rpmRepoMeta  = "/var/cache/dnf/*/repodata/repomd.xml /var/cache/libdnf5/*/repodata/repomd.xml /var/cache/yum/*/*/*/repomd.xml"
+	zyppRepoMeta = "/var/cache/zypp/raw/*/repodata/repomd.xml"
+)
+
+// noCacheWords is how dnf (cache-only) and yum 3 on EL7 (caching) say a -C
+// call found no cache, quoted for grep -E.
+const noCacheWords = `'cache-only enabled but no cache|caching enabled but no local cache'`
+
 // pkgShell dispatches on the detected package manager. $ACTION and $PKGS
 // are set by the caller.
 const pkgShell = `export DEBIAN_FRONTEND=noninteractive
@@ -201,8 +213,9 @@ dnf:remove|yum:remove) $PM remove -y $PKGS ;;
 dnf:update|yum:update) $PM makecache -q ;;
 dnf:upgrade|yum:upgrade) $PM upgrade -y $PKGS ;;
 dnf:upgradable|yum:upgradable|dnf:simulate|yum:simulate) { e=$($PM -q -C check-update $PKGS 2>&1 1>&4); } 4>&1; rc=$?
+  if [ "$ACTION" = upgradable ] && { [ $rc -eq 0 ] || [ $rc -eq 100 ]; }; then t=$(stat -c %Y ` + rpmRepoMeta + ` 2>/dev/null | sort -n | tail -n 1); [ -n "$t" ] && echo "# index-age: $(( $(date +%s) - t ))" >&2; fi
   [ $rc -eq 100 ] && exit 0
-  if [ $rc -ne 0 ] && [ "$ACTION" = upgradable ] && printf '%s\n' "$e" | grep -qi 'cache-only enabled but no cache'; then echo "# index-age: never" >&2; exit 0; fi
+  if [ $rc -ne 0 ] && [ "$ACTION" = upgradable ] && printf '%s\n' "$e" | grep -qiE ` + noCacheWords + `; then echo "# index-age: never" >&2; exit 0; fi
   [ -n "$e" ] && printf '%s\n' "$e" >&2
   exit $rc ;;
 apk:install) apk add $PKGS ;;
@@ -216,7 +229,9 @@ zypper:install) zypper -n install $PKGS ;;
 zypper:remove) zypper -n remove $PKGS ;;
 zypper:update) zypper -n refresh ;;
 zypper:upgrade) zypper -n update $PKGS ;;
-zypper:upgradable|zypper:simulate) zypper -n --no-refresh list-updates ;;
+zypper:upgradable) t=$(stat -c %Y ` + zyppRepoMeta + ` 2>/dev/null | sort -n | tail -n 1); echo "# index-age: $([ -n "$t" ] && echo $(( $(date +%s) - t )) || echo never)" >&2
+  zypper -n --no-refresh list-updates ;;
+zypper:simulate) zypper -n --no-refresh list-updates ;;
 pacman:install) pacman -S --noconfirm $PKGS ;;
 pacman:remove) pacman -R --noconfirm $PKGS ;;
 pacman:update) pacman -Sy ;;
