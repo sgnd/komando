@@ -142,7 +142,7 @@ func StopExit(host, id string, exit int, stderr string) error {
 			"session %s on %s is not running: its process ended, or its PID belongs to another process now", id, host)
 	case ExitStillRunning:
 		return out.Errf(out.ExitConflict, "SESSION_STILL_BUSY",
-			"the run traps or ignores TERM; stop it hard with `komando host ssh exec TARGET --attach ID --stop --signal KILL`",
+			"it may still be ending: `komando host ssh exec TARGET --attach ID --wait 1m` waits for its end; stop it hard with `komando host ssh exec TARGET --attach ID --stop --signal KILL` only when it traps or ignores TERM",
 			"session %s on %s: the signal was sent, and the run still runs", id, host)
 	}
 	return out.Errf(out.ExitRemote, "SESSION_STOP_FAILED",

@@ -225,6 +225,20 @@ func TestStopExit(t *testing.T) {
 	}
 }
 
+// C686 F4: a run past the 5 s wait may still be ending cleanly; the hint
+// sends an agent to wait first and to KILL only a run that ignores TERM.
+func TestStopExitStillBusyHint(t *testing.T) {
+	var oe *out.Error
+	if !errors.As(StopExit("web", testID, ExitStillRunning, ""), &oe) {
+		t.Fatal("no out.Error")
+	}
+	for _, want := range []string{"may still be ending", "--attach ID --wait 1m", "--signal KILL` only when it traps or ignores TERM"} {
+		if !strings.Contains(oe.Hint, want) {
+			t.Errorf("hint %q lacks %q", oe.Hint, want)
+		}
+	}
+}
+
 func TestSignalled(t *testing.T) {
 	for in, want := range map[string]string{
 		"signalled group\n":             "group",
