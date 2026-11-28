@@ -173,6 +173,52 @@ func TestSchemaAddKindsOnEveryProviderAdd(t *testing.T) {
 	}
 }
 
+// Every add form of the six conn types saves what it asks: its add line
+// runs on the type path and the entry is in the list after (the audit's
+// finding 2 of the cut: the database, cache, queue, storage and registry
+// forms could not save while they ran conn add).
+func TestEveryConnAddFormSaves(t *testing.T) {
+	types := map[string]bool{}
+	for _, g := range formGroups(tcl) {
+		if g.label == "Server" || g.label == "VPN" {
+			continue
+		}
+		for _, k := range g.kinds {
+			invHome(t)
+			st, err := loadState()
+			if err != nil {
+				t.Fatal(err)
+			}
+			line := formSampleLines(st, k.spec(tcl))[0]
+			if !slices.Contains(connTypes, line[0]) || len(line) < 5 {
+				continue // a server, a swarm manager, an import
+			}
+			line = slices.DeleteFunc(slices.Clone(line), func(w string) bool { return w == "--ask-password" })
+			for i, w := range line[:len(line)-1] {
+				switch w {
+				case "--credential":
+					saveSecrets(t, line[i+1])
+				case "--via":
+					mustRun(t, "host", "ssh", "add", line[i+1], "u@10.0.0.9")
+				}
+			}
+			if _, e := cliRun(t, line...); e != nil {
+				t.Errorf("%s/%s: `komando %s`: %s: %s", g.label, k.label, pickCommandLine(line), e.Code, e.Message)
+				continue
+			}
+			if c := connOf(t, line[3]); c == nil || !slices.Equal(entryWords(c), line[:2]) {
+				t.Errorf("%s/%s: `komando %s` saved %+v", g.label, k.label, pickCommandLine(line), c)
+			}
+			types[line[0]] = true
+		}
+	}
+	for _, typ := range []string{"database", "cache", "queue", "storage", "cluster", "registry"} {
+		if !types[typ] && typ != "cluster" { // a cluster comes in by import (TestKubeconfigFormProtectsEveryNameTheImportWrote)
+			t.Errorf("no add form saved a %s", typ)
+		}
+	}
+}
+
 // A hint built from the kind word (host, conn, vpn) names the entry's own
 // path, never `komando conn ...`.
 func TestKindHintsNameTheEntrysPath(t *testing.T) {
