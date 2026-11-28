@@ -60,12 +60,12 @@ fi
 if in_area data; then
 # data
 aok "database postgres query" database postgres query pg 'select 1'
-aok "db schema" db schema pg
-aok "db info" db info pg
-aok "db sizes" db sizes pg
-aok "db activity" db activity pg
-aok "db locks" db locks pg
-aok "db user ls" db user ls pg
+aok "query the tables" database postgres query pg "select table_name from information_schema.tables where table_schema = 'public'"
+aok "query the version and size" database postgres query pg "select version(), pg_size_pretty(pg_database_size(current_database())) as size"
+aok "query the biggest tables" database postgres query pg "select relname, pg_size_pretty(pg_total_relation_size(relid)) as size from pg_stat_user_tables order by pg_total_relation_size(relid) desc limit 10"
+aok "query what runs now" database postgres query pg "select pid, usename, state, left(query, 80) as query from pg_stat_activity where state != 'idle'"
+aok "query who waits on a lock" database postgres query pg "select pid, pg_blocking_pids(pid) as blocked_by from pg_stat_activity where cardinality(pg_blocking_pids(pid)) > 0"
+aok "query the users" database postgres query pg "select rolname, rolcanlogin from pg_roles"
 aok "db on a protected conn reads" database mysql query maria 'select 1'
 aok "storage s3 object list" storage s3 object list bucket
 fi
