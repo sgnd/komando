@@ -57,7 +57,7 @@ its highlights; the sections below them give the details. Versions follow
 
 ### Removed
 
-- The 15 `db` commands that `database KIND query` replaces are gone, and with them the `db` group: `db info`, `db schema`, `db activity`, `db locks`, `db sizes`, `db explain`, `db kill`, `db grant`, `db revoke` and `db user` (`add`, `list`, `passwd`, `rm`, `show`). Send the SQL (or the MongoDB command) with `database KIND query`; a statement that changes users or rights, or ends a session, needs `--write` and, for an AI agent, `--allow-dangerous`. `db user add --password-ref` and its `SECRET_DESTINATION` guard are gone on purpose: a password in that SQL is on the command line, so run it in your own terminal.
+- The 13 `db` commands that `database KIND query` replaces are gone, and with them the `db` group: `db info`, `db schema`, `db activity`, `db locks`, `db sizes`, `db explain`, `db kill`, `db grant`, `db revoke` and `db user` (`list`, `rm`, `show`). Send the SQL (or the MongoDB command) with `database KIND query`; a statement that changes users or rights, or ends a session, needs `--write` and, for an AI agent, `--allow-dangerous`. `db user add` and `db user passwd` are `database KIND user add` and `database KIND user edit` (PostgreSQL, MySQL, SQL Server, Oracle and ClickHouse): the password comes from a saved credential named with `--credential NAME` (it replaces `--password-ref`), an AI agent still needs `--yes` and a person's yes before it goes to the server (`SECRET_DESTINATION`), and PostgreSQL and ClickHouse still get a hash komando computes, so the password never reaches those servers or their logs. A role that cannot log in (`--no-login`) is SQL now: `create role NAME nologin` through `database KIND query`.
 
 ### Fixed
 

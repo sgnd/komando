@@ -36,15 +36,14 @@ const (
 	cronNoRule  = "Audit K1: no rule, change tier"
 	valueNoRule = "the leaf rates the text itself (by value): dangerous"
 
-	readLost          = "read it with `host ssh exec`; text output, no shape (no built-in snippet, Audit point 1)"
-	o24Lost           = "validate, back up and undo, O-24 (Audit K4); accepted as a loss at v0.18.0: nothing writes a credential reference into a config line and an agent cannot change a [hidden] line; a ready-made change snippet is planned after v0.18.0 (row C374)"
-	queryPasswordLost = "a password set through query is on the command line; use a person's terminal"
-	keyLost           = "the safe key write of --key: the key went in as the user, so a link in their home could not point the write at a root file; write authorized_keys as the user (`su USER -c ...`)"
-	memcachedSetLost  = "memcached: a store command needs a data block and `cache memcached raw` does not send one, so a memcached value cannot be set (Redis SET works through raw); found when D4 removed cache set (row C496)"
-	manyClustersLost  = "one row per cluster for a group (@prod): raw runs on one cluster at a time; run it on each (found when D4 removed it, row C496)"
-	swarmStackLost    = "Swarm: the stack file went over standard input; raw cannot, so the file must be on the manager and `stack deploy -c FILE` reads it there (found when D4 removed it, row C496)"
-	helmLost          = "a Secret read through raw is masked, so the Helm releases are read by the built-in snippets helm-list and helm-release, which decode them (row C631)"
-	typedLost         = "the typed-name confirm of a person (the raw path asks only for --allow-dangerous); pin: protected --yes through guardConns, a test per type (row C363) (Audit K4)"
+	readLost         = "read it with `host ssh exec`; text output, no shape (no built-in snippet, Audit point 1)"
+	o24Lost          = "validate, back up and undo, O-24 (Audit K4); accepted as a loss at v0.18.0: nothing writes a credential reference into a config line and an agent cannot change a [hidden] line; a ready-made change snippet is planned after v0.18.0 (row C374)"
+	keyLost          = "the safe key write of --key: the key went in as the user, so a link in their home could not point the write at a root file; write authorized_keys as the user (`su USER -c ...`)"
+	memcachedSetLost = "memcached: a store command needs a data block and `cache memcached raw` does not send one, so a memcached value cannot be set (Redis SET works through raw); found when D4 removed cache set (row C496)"
+	manyClustersLost = "one row per cluster for a group (@prod): raw runs on one cluster at a time; run it on each (found when D4 removed it, row C496)"
+	swarmStackLost   = "Swarm: the stack file went over standard input; raw cannot, so the file must be on the manager and `stack deploy -c FILE` reads it there (found when D4 removed it, row C496)"
+	helmLost         = "a Secret read through raw is masked, so the Helm releases are read by the built-in snippets helm-list and helm-release, which decode them (row C631)"
+	typedLost        = "the typed-name confirm of a person (the raw path asks only for --allow-dangerous); pin: protected --yes through guardConns, a test per type (row C363) (Audit K4)"
 )
 
 // execPlain is an exec ID with no rule; lost is "" or the plan's words.
@@ -161,9 +160,7 @@ var queryReplaced = []Replaced{
 	byValue("db.revoke", dbQuery, nil, ""),
 	byValue("db.schema", dbQuery, nil, ""),
 	byValue("db.sizes", dbQuery, nil, ""),
-	{Today: "db.user.add", Rows: []Key{dbQuery}, Tests: names("TestMaskSQLPasswords"), NoRule: valueNoRule, Lost: queryPasswordLost},
 	byValue("db.user.list", dbQuery, nil, ""),
-	{Today: "db.user.passwd", Rows: []Key{dbQuery}, Tests: names("TestMaskSQLPasswords"), NoRule: valueNoRule, Lost: queryPasswordLost},
 	{Today: "db.user.rm", Rows: []Key{dbQuery}, Rules: names("db-drop-user"), Tests: names("TestRuleDBDropUser")},
 	byValue("db.user.show", dbQuery, nil, ""),
 }

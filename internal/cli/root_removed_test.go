@@ -33,7 +33,7 @@ var removedTextOpen = map[string]bool{
 
 // removedCodes are the error codes only a removed command gave: no doc,
 // test or program text keeps one.
-var removedCodes = []string{"CERT_PROBLEMS", "NO_CERTIFICATE", "TLS_HANDSHAKE_FAILED", "DB_USER_EXISTS", "DB_USER_IN_USE", "DB_USER_NOT_FOUND"}
+var removedCodes = []string{"CERT_PROBLEMS", "NO_CERTIFICATE", "TLS_HANDSHAKE_FAILED", "DB_USER_IN_USE"}
 
 // removedGoneAllowed are the files that may still name a removed command: the
 // release history and the frozen v0.17 tables (they say what was there).
@@ -84,14 +84,6 @@ func TestRemovedGone(t *testing.T) {
 	for _, id := range removedIDs {
 		if _, ok := ids[id]; ok {
 			t.Errorf("removed command %q is in the tree", id)
-		}
-	}
-	// db user add and db user passwd are gone with --password-ref and its
-	// SECRET_DESTINATION guard, on purpose (spec rows 72 and 74): the accepted
-	// loss is queryPasswordLost, and TestUserPasswordRefGoneOnPurpose pins it.
-	for _, id := range []string{"db.user.add", "db.user.passwd"} {
-		if !slices.Contains(removedIDs, id) {
-			t.Errorf("%s is not in removedIDs: its accepted loss (queryPasswordLost) has no removed command", id)
 		}
 	}
 	forms := map[string][]*regexp.Regexp{}

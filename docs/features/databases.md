@@ -564,13 +564,31 @@ AI agent or a script adds `--allow-dangerous` after a person agrees.
 
 ## Users and grants
 
-Users and rights are SQL, sent with `database KIND query --write`:
+A user's password comes from a saved credential, so it is never typed on a
+command line or shown:
 
 ```bash
-komando database postgres query prod-db --write --allow-dangerous "create role app_ro login password 'a-long-password'"
+komando credential password add app-ro-pass                                  # asks for the password, hidden
+komando database postgres user add prod-db app_ro --credential app-ro-pass --dry-run   # shows the statement, password hidden
+komando database postgres user add prod-db app_ro --credential app-ro-pass --allow-dangerous
+komando database postgres user edit prod-db app_ro --credential app-ro-pass-2 --allow-dangerous   # a new password
+komando database mysql user add staging-db app --credential app-pass --from-host '10.0.%' --allow-dangerous
+```
+
+`user add` and `user edit` work on PostgreSQL, MySQL, SQL Server, Oracle and
+ClickHouse. PostgreSQL gets a SCRAM-SHA-256 verifier and ClickHouse a salted
+SHA-256 hash, both computed by komando, so the password never reaches those
+servers or their logs (`log_statement`, `pg_stat_activity`, `query_log`).
+MySQL, SQL Server and Oracle receive the password itself, which their own
+logs may keep. An AI agent also needs `--yes` and a person's yes before the
+password goes to the conn's server (`SECRET_DESTINATION`).
+
+Rights, removing a user and listing users are SQL, sent with
+`database KIND query`:
+
+```bash
 komando database postgres query prod-db --write --allow-dangerous "grant select on all tables in schema public to app_ro"
 komando database postgres query prod-db "select rolname, rolcanlogin from pg_roles"      # all users and roles
-komando database postgres query prod-db --write --allow-dangerous "alter role app_ro password 'another-long-password'"
 komando database postgres query prod-db --write --allow-dangerous "revoke select on all tables in schema public from app_ro"
 komando database postgres query prod-db --write --allow-dangerous "drop role app_ro"
 komando database mysql query staging-db --write --allow-dangerous "grant select, insert on shop.* to 'app'@'10.0.%'"   # a MySQL conn
@@ -578,15 +596,15 @@ komando database mysql query staging-db --write --allow-dangerous "grant select,
 
 To change the password of the conn's own user, see [Rotate passwords](rotate.md).
 
-- A statement that creates or changes a user, grants or revokes rights, or
-  drops a user is stopped for an AI agent or a script until a person agrees
-  and it adds `--allow-dangerous` (`POLICY_BLOCKED` without it). On a
-  protected conn it also needs `--yes`. At your terminal komando asks
-  you instead.
-- A password typed in that SQL is on the command line. komando hides it in
-  the answer and in the audit log (`[hidden]`), but it is not kept in the
-  vault: for a password, run the statement in your own terminal, in
-  `database KIND shell`.
+- Creating a user, setting its password, a statement that grants or revokes
+  rights, and dropping a user are stopped for an AI agent or a script until
+  a person agrees and it adds `--allow-dangerous` (`POLICY_BLOCKED` without
+  it). On a protected conn it also needs `--yes`. At your terminal komando
+  asks you instead.
+- A password typed in a `query` statement (`create role ... password '...'`)
+  is on the command line, and the server receives it in clear, where its
+  statement log can keep it. komando hides it in the answer and in the audit
+  log (`[hidden]`), but use `user add` and `user edit` for a password.
 - Rights follow each kind's SQL: PostgreSQL `grant ... on ... to`, MySQL
   `grant ... on shop.* to 'user'@'host'`, and for SQL Server, Oracle and
   ClickHouse see [SQL Server](#sql-server), [Oracle](#oracle) and

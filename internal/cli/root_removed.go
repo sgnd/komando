@@ -16,7 +16,7 @@ var removedIDs = []string{
 	"cluster.history", "cluster.list", "cluster.logs", "cluster.restart", "cluster.rm", "cluster.rollback",
 	"cluster.scale", "cluster.status",
 	"db", "db.activity", "db.explain", "db.grant", "db.info", "db.kill", "db.locks", "db.revoke", "db.schema", "db.sizes",
-	"db.user", "db.user.add", "db.user.list", "db.user.passwd", "db.user.rm", "db.user.show",
+	"db.user", "db.user.list", "db.user.rm", "db.user.show",
 	"cron", "cron.list", "cron.rm", "cron.set", "environment", "exit-codes", "facts", "help",
 	"job", "job.kill", "job.list", "job.logs", "job.rm", "job.start", "job.status", "job.wait",
 	"net", "net.check", "net.dns", "net.http", "net.ports", "output", "reboot", "safety",

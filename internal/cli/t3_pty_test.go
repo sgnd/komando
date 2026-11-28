@@ -25,6 +25,8 @@ var t3Cases = []struct {
 	{"registry.oci.image.delete", "the name a:1", []string{"registry", "oci", "image", "delete", "reg1", "a:1"}},
 	{"registry.oci.image.prune", "the name a", []string{"registry", "oci", "image", "prune", "reg1", "a", "--keep", "5"}},
 	{"database.postgres.restore", "the name db1", []string{"database", "postgres", "restore", "db1", "--from", "testdata/golden_restore.sql"}},
+	{"database.postgres.user.add", "the name app_ro", []string{"database", "postgres", "user", "add", "db1", "app_ro", "--credential", "gsec"}},
+	{"database.postgres.user.edit", "the name app_ro", []string{"database", "postgres", "user", "edit", "db1", "app_ro", "--credential", "gsec"}},
 	{"fs.rm", "the name /tmp/x", []string{"fs", "rm", "web1", "/tmp/x"}},
 	{"fs.rm", "the name /tmp/x", []string{"fs", "rm", "web1", "/tmp/x", "--recursive"}},
 	{"docker.rm", "the name c1", []string{"docker", "rm", "web1", "c1"}},

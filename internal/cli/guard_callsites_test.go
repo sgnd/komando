@@ -24,7 +24,7 @@ import (
 var reviewedCallSites = map[string]int{
 	"guard":       19, // -1 reboot (C493): exec rule power, TestRulePower; +1 deviceKeyInstall (credential_key_uninstall.go): a phone's key on one server, C372; -3 job start/kill/rm (D2): exec runFleet and changeSession guard them
 	"guardScript": 3,  // -2 swarmApply, swarmDo (D4, C496): `cluster swarm raw` is rated by guardSwarmRun, pinned by TestRawProtectedYes
-	"guardConns":  20, // +1 snippetTierStop (snippet.go): a dangerous built-in snippet, C368 S1-1; -3 withKubeWhy, swarmApply, swarmDo (D4, C496): the raw leaf is guarded by capability/build.go, pinned by TestRawProtectedYes; -2 dbKillCmd, changeDB (D3, C495): kill, grant and user changes are SQL given to `database KIND query`, guarded by runSQL, pinned by TestQueryUserStatementsNeedApproval
+	"guardConns":  21, // +1 snippetTierStop (snippet.go): a dangerous built-in snippet, C368 S1-1; -3 withKubeWhy, swarmApply, swarmDo (D4, C496): the raw leaf is guarded by capability/build.go, pinned by TestRawProtectedYes; -2 dbKillCmd, changeDB (D3, C495): kill, grant and user changes are SQL given to `database KIND query`, guarded by runSQL, pinned by TestQueryUserStatementsNeedApproval; +1 dbUserChange (M2 of the D3 review): user add and user edit set a password from a saved credential, pinned by TestDatabaseUserPasswordNeedsAPerson
 	"dangerOK":    16, // 15 commands (-1 reboot, C493: TestRulePower; -1 swarmDo, D4 C496: TestRawScaleToZeroDangerous), and (*call).dangerOK forwarding to (*gate).dangerOK (C468)
 	"askPerson":   4,  // the third: the window of the move to format 3 (migrateCallFor); the fourth: marking v0.17 jobs ended before it (doctorOldJobs, R3)
 }

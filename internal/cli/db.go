@@ -504,6 +504,12 @@ func init() {
 			return runBody(cl, ctx, b, in, nil)
 		}
 	}
+	for _, l := range allLeaves {
+		if l.Type == "database" && l.Area == "user" && l.State == capability.Built {
+			handlers[l.Key] = dbUserHandler(l.Provider, l.Verb)
+			groupShorts["database "+l.Provider+" user"] = "Database users: create one or set its password from a saved credential"
+		}
+	}
 	groupShorts["database"] = "Databases: save them, query them, back them up and restore them"
 	helpGroups["database"] = "data" // the db noun went (D3, C495): the table's keeps its help group
 	examples["komando database"] = `  komando database postgres add prod-db postgres://app@10.0.0.5:5432/shop --via web1 --dry-run
