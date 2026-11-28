@@ -132,6 +132,33 @@ func TestExecSessionSudoPassword(t *testing.T) {
 	}
 }
 
+// C686 F1b: a run under sudo starts inside the guard, and its timeout asks
+// the guard (USR1), which reaches the run's processes of sudo's user; a
+// run without sudo has no guard, and its timeout TERMs the group itself.
+func TestExecSessionSudoGuard(t *testing.T) {
+	srv := startSessionServer(t, "up\n", true)
+	for _, tt := range []struct {
+		flags []string
+		guard bool
+	}{{[]string{"--sudo"}, true}, {[]string{"--sudo-user", "bob"}, true}, {nil, false}} {
+		args := append(append([]string{"host", "ssh", "exec", "dev", "--read-only"}, tt.flags...), "--", "uptime")
+		if _, _, err := runSession(t, args...); err != nil {
+			t.Fatalf("%v: %v", tt.flags, err)
+		}
+		execs := srv.take()
+		if len(execs) == 0 || !strings.Contains(execs[0].cmd, "mkfifo") {
+			t.Fatalf("%v: execs %+v", tt.flags, execs)
+		}
+		cmd := execs[0].cmd
+		if got := strings.Contains(cmd, `g=$1; l=; if kill -0 -"$g" 2>/dev/null; then l=1; fi; c=; t() {`); got != tt.guard {
+			t.Errorf("%v: guard %v, want %v", tt.flags, got, tt.guard)
+		}
+		if got := strings.Contains(cmd, `kill -USR1 $w;`); got != tt.guard {
+			t.Errorf("%v: the timeout asks the guard: %v, want %v", tt.flags, got, tt.guard)
+		}
+	}
+}
+
 // The audit log has the session's start, with its ID, when the run
 // starts, and the end names the same session.
 func TestExecSessionAudit(t *testing.T) {

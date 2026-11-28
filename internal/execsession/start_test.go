@@ -10,6 +10,7 @@ import (
 	"runtime"
 	"strconv"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 
@@ -228,6 +229,122 @@ func TestStartScriptTimeout(t *testing.T) {
 	}
 }
 
+// sudoRun is Start for a run under sudo, as exec builds it for --sudo.
+func sudoRun(inner string) string { return Feed(false) + " | sudo -n " + Guard(inner) + " & w=$!" }
+
+// C686 F1b: --timeout on a --sudo run stops what the login user cannot
+// signal too: the root-owned child of the run's root-owned shell.
+func TestStartScriptTimeoutSudo(t *testing.T) {
+	if os.Getuid() == 0 || exec.Command("sudo", "-n", "true").Run() != nil {
+		t.Skip("needs a login user with sudo without a password")
+	}
+	if _, err := exec.LookPath("setsid"); err != nil {
+		t.Skip("no setsid: the run has no group of its own")
+	}
+	home := t.TempDir()
+	got, code := runStart(t, home, Start{ID: testID, Run: sudoRun("echo started; sleep 317; echo late"), Guard: true, Timeout: time.Second, LogMax: 1 << 20}, "")
+	if code != 0 {
+		t.Fatalf("exit %d, %q", code, got)
+	}
+	f, err := ParseFacts(got, testID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	group := func(sig string) error {
+		return exec.Command("sudo", "-n", "sh", "-c", `kill -`+sig+` -"$1" 2>/dev/null`, "sh", strconv.Itoa(f.PGID)).Run()
+	}
+	t.Cleanup(func() { _ = group("KILL") })
+	if k := strings.TrimSpace(waitFile(t, home, "killed")); k != "TERM timeout" {
+		t.Errorf("killed %q", k)
+	}
+	waitFile(t, home, "exit")
+	if o, _ := os.ReadFile(filepath.Join(sessionDir(home), "out.log")); string(o) != "started\n" {
+		t.Errorf("out.log %q", o)
+	}
+	for range 30 {
+		if group("0") != nil {
+			return
+		}
+		time.Sleep(100 * time.Millisecond)
+	}
+	t.Error("a process of the run lives on after its timeout")
+}
+
+// guardRun is Start for a run inside Guard, without sudo.
+func guardRun(inner string) string { return Feed(false) + " | " + Guard(inner) + " & w=$!" }
+
+// The guard hands the run its input and gives back its exit code, and
+// prints nothing of its own.
+func TestGuardKeepsInputAndExit(t *testing.T) {
+	home := t.TempDir()
+	if got, code := runStart(t, home, Start{ID: testID, Run: guardRun("cat; exit 7"), Input: true, Guard: true, LogMax: 1 << 20}, "hi\n"); code != 0 {
+		t.Fatalf("exit %d, %q", code, got)
+	}
+	if e := strings.TrimSpace(waitFile(t, home, "exit")); e != "7" {
+		t.Errorf("exit %q, want 7", e)
+	}
+	if o := waitFile(t, home, "out.log"); o != "hi\n" {
+		t.Errorf("out.log %q", o)
+	}
+}
+
+// The timeout of a guarded run goes through the guard (USR1), which TERMs
+// the whole group: the run's background child too, and no line of its own.
+func TestStartScriptTimeoutGuarded(t *testing.T) {
+	home := t.TempDir()
+	got, code := runStart(t, home, Start{ID: testID, Run: guardRun("echo started; sleep 31 & sleep 32; echo late"), Guard: true, Timeout: time.Second, LogMax: 1 << 20}, "", fakeSetsid(t, "0", true))
+	if code != 0 {
+		t.Fatalf("exit %d, %q", code, got)
+	}
+	f, err := ParseFacts(got, testID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = syscall.Kill(-f.PGID, syscall.SIGKILL) })
+	if k := strings.TrimSpace(waitFile(t, home, "killed")); k != "TERM timeout" {
+		t.Errorf("killed %q", k)
+	}
+	if e := strings.TrimSpace(waitFile(t, home, "exit")); e != "143" {
+		t.Errorf("exit %q, want 143", e)
+	}
+	if o, _ := os.ReadFile(filepath.Join(sessionDir(home), "out.log")); string(o) != "started\n" {
+		t.Errorf("out.log %q", o)
+	}
+	for range 30 {
+		if syscall.Kill(-f.PGID, 0) != nil {
+			return
+		}
+		time.Sleep(100 * time.Millisecond)
+	}
+	t.Error("a process of the run lives on after its timeout")
+}
+
+// Without setsid the guard never signals a group (the one it is in is not
+// the run's own): the timeout's USR1 TERMs the run alone.
+func TestStartScriptTimeoutGuardedWithoutGroup(t *testing.T) {
+	home := t.TempDir()
+	text, err := StartScript(Start{ID: testID, Run: guardRun(`echo $$ > "$HOME/run.pid"; exec sleep 30`), Guard: true, Timeout: time.Second, LogMax: 1 << 20})
+	if err != nil {
+		t.Fatal(err)
+	}
+	cmd := exec.Command("sh", "-c", "umask 022; "+text)
+	cmd.Env = []string{"HOME=" + home, "PATH=" + noSetsidPath(t)}
+	got, err := cmd.Output()
+	if _, _, ferr := ReadStart("dev", exitOf(err), string(got), testID); ferr != nil {
+		t.Fatalf("start: %v (%v) %q", ferr, err, got)
+	}
+	if k := strings.TrimSpace(waitFile(t, home, "killed")); k != "TERM timeout" {
+		t.Errorf("killed %q", k)
+	}
+	if e := strings.TrimSpace(waitFile(t, home, "exit")); e != "143" {
+		t.Errorf("exit %q, want 143", e)
+	}
+	b, _ := os.ReadFile(filepath.Join(home, "run.pid"))
+	if run, _ := strconv.Atoi(strings.TrimSpace(string(b))); run <= 1 || !gone(run) {
+		t.Errorf("the run (pid %d) goes on after its timeout", run)
+	}
+}
+
 // C652: a run its --timeout stopped keeps the output it printed before:
 // the capper outlives the group's TERM and empties what it holds.
 func TestStartScriptTimeoutKeepsOutput(t *testing.T) {
@@ -355,7 +472,7 @@ func TestWrapperWaitsForGo(t *testing.T) {
 		t.Fatal(err)
 	}
 	mark := filepath.Join(home, "ran")
-	cmd := exec.Command("sh", "-c", wrapper(startRun("touch "+sshx.Q(mark)), 0, 1<<20), "sh", "022")
+	cmd := exec.Command("sh", "-c", wrapper(Start{Run: startRun("touch " + sshx.Q(mark)), LogMax: 1 << 20}), "sh", "022")
 	cmd.Env = []string{"HOME=" + home, "PATH=" + os.Getenv("PATH"), "d=" + d}
 	if b, err := cmd.CombinedOutput(); err != nil {
 		t.Fatalf("%v: %s", err, b)

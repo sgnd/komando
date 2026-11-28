@@ -27,6 +27,7 @@ type Start struct {
 	Env      int           // bytes of env exports at the head of the input
 	Password int           // bytes of the sudo password after them
 	Input    bool          // the rest of the input is the command's own
+	Guard    bool          // Run starts the command under sudo inside Guard
 	Timeout  time.Duration // the run is stopped after it; 0: no limit
 	LogMax   int64         // out.log's cap in bytes
 }
@@ -58,7 +59,7 @@ func StartScript(s Start) (string, error) {
 	if s.Input {
 		saves += `cat > "$d/in" && `
 	}
-	w := sshx.Q(wrapper(s.Run, s.Timeout, s.LogMax))
+	w := sshx.Q(wrapper(s))
 	noGroup := strconv.Itoa(ExitNoGroup)
 	return `u=$(umask); ` + space + folder + `; ` +
 		`{ ` + saves + `printf '%s\n' ` + sshx.Q(s.Shown) + ` > "$d/cmd" && date -u +%s > "$d/started" && : > "$d/out.log" && mkfifo "$d/.o"; } || { rm -rf "$d"; exit ` + strconv.Itoa(ExitNoFolder) + `; }; ` +
@@ -76,7 +77,7 @@ func StartScript(s Start) (string, error) {
 
 // wrapper is the session's root process. It first writes its PID to .w
 // and waits up to 5 s for .go from the start script. Its output and the run's go
-// through the fifo .o into the capper, which keeps the first max bytes in
+// through the fifo .o into the capper, which keeps the first LogMax bytes in
 // out.log and counts the rest into truncated; the capper starts before the
 // login's umask comes back, so its files stay private. exit is written
 // through exit.tmp once the capper is done (or 3 s after the run, when a
@@ -84,15 +85,15 @@ func StartScript(s Start) (string, error) {
 // files and the fifo are gone: a reader that sees exit sees them gone. It
 // is written also after a stop's killed mark, which a stop that signalled
 // nothing takes back (the run ended on its own meanwhile).
-func wrapper(start string, timeout time.Duration, max int64) string {
-	watch, end := watcher(timeout)
+func wrapper(s Start) string {
+	watch, end := watcher(s.Timeout, s.Guard)
 	// the group's TERM (a stop, the timeout) ends the run, not its ending: the
 	// root traps it and hands it to the run (without setsid only the root gets
 	// it); the capper ignores it, so head writes what it holds
 	return `trap '[ -z "$w" ] || kill -TERM $w 2>/dev/null' TERM; echo $$ > "$d/.w"; i=0; while [ ! -e "$d/.go" ] && [ $i -lt 50 ]; do sleep 0.1 2>/dev/null || sleep 1; i=$((i+1)); done; ` +
 		`[ -e "$d/.go" ] || exit 0; rm -f "$d/.w" "$d/.go"; ` +
-		`{ trap '' TERM; head -c ` + strconv.FormatInt(max, 10) + ` > "$d/out.log"; n=$(wc -c | tr -d ' '); [ "$n" = 0 ] || echo "$n" > "$d/truncated"; } < "$d/.o" & k=$!; ` +
-		`exec > "$d/.o" 2>&1; umask "$1"; ` + start + `; umask 077; ` + watch + end +
+		`{ trap '' TERM; head -c ` + strconv.FormatInt(s.LogMax, 10) + ` > "$d/out.log"; n=$(wc -c | tr -d ' '); [ "$n" = 0 ] || echo "$n" > "$d/truncated"; } < "$d/.o" & k=$!; ` +
+		`exec > "$d/.o" 2>&1; umask "$1"; ` + s.Run + `; umask 077; ` + watch + end +
 		`exec > /dev/null 2>&1; i=0; while kill -0 $k 2>/dev/null && [ $i -lt 3 ]; do sleep 1; i=$((i+1)); done; ` +
 		`rm -f "$d/env" "$d/in" "$d/pw" "$d/.o"; echo $c > "$d/exit.tmp" && mv "$d/exit.tmp" "$d/exit"`
 }

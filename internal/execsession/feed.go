@@ -3,6 +3,8 @@ package execsession
 import (
 	"strconv"
 	"time"
+
+	"github.com/sgnd/komando/internal/sshx"
 )
 
 // Feed sends a run's env and input to its command, in that order,
@@ -16,16 +18,45 @@ func Feed(pw bool) string {
 	return f + `[ ! -f "$d/env" ] || { cat "$d/env"; rm -f "$d/env"; }; [ ! -f "$d/in" ] || { cat "$d/in"; rm -f "$d/in"; }; }`
 }
 
+// Guard is the command that runs inner under sudo (Start.Guard): a shell
+// of sudo's user around the run, which the login user reaches only through
+// sudo's relay. It passes TERM on to the run; USR1, the timeout's, TERMs
+// the root process's whole group as that user when the root leads one
+// (setsid), else the run alone. "$$" is the root process's PID.
+func Guard(inner string) string {
+	return "sh -c " + sshx.Q(guardScript) + ` sh "$$" ` + sshx.Q(inner)
+}
+
+// guardScript decides at its start whether the group exists: later a dead
+// root's PID could lead another group. It ignores its own group TERM (in
+// a trap, macOS's bash 3.2 crashes on it). The input reaches the run on fd
+// 3, since a background command's stdin is /dev/null. A trap can end a wait
+// after the shell reaped the run: the last wait reads the code it keeps
+// (127 where it keeps none).
+const guardScript = `g=$1; l=; if kill -0 -"$g" 2>/dev/null; then l=1; fi; c=; ` +
+	`t() { [ -z "$c" ] || kill -TERM $c 2>/dev/null; }; ` +
+	`u() { if [ -n "$l" ]; then trap '' TERM; kill -TERM -$g 2>/dev/null; trap t TERM; else t; fi; }; ` +
+	`trap t TERM; trap u USR1; ` +
+	`exec 3<&0; sh -c "$2" sh <&3 3<&- & c=$!; exec 3<&-; ` +
+	`wait $c 2>/dev/null; e=$?; while kill -0 $c 2>/dev/null; do wait $c 2>/dev/null; e=$?; done; ` +
+	`wait $c 2>/dev/null; r=$?; [ $r -eq 127 ] || e=$r; exit $e`
+
 // watcher is the wait for the run (w) that sets c to its exit code. A
 // trapped signal ends a wait early, so it waits again while the run lives.
 // With a timeout, a watcher stops the run after it, the whole process group
-// (setsid) or else the command, and notes "TERM timeout" in killed.
-func watcher(timeout time.Duration) (watch, end string) {
+// (setsid) or else the command, and notes "TERM timeout" in killed. A
+// guarded run (Guard) gets USR1 instead: its guard sends the TERM as sudo's
+// user, which reaches what the login user cannot signal.
+func watcher(timeout time.Duration, guard bool) (watch, end string) {
 	end = `wait $w 2>/dev/null; c=$?; while kill -0 $w 2>/dev/null; do wait $w 2>/dev/null; c=$?; done; `
 	if timeout > 0 {
 		secs := strconv.Itoa(int((timeout + time.Second - 1) / time.Second))
+		stop := `kill -TERM -$$ 2>/dev/null || kill -TERM $w;`
+		if guard {
+			stop = `kill -USR1 $w;`
+		}
 		watch = `( trap 'kill $t 2>/dev/null; exit 0' TERM; sleep ` + secs + ` & t=$!; wait $t; ` +
-			`kill -0 $w 2>/dev/null && { printf 'TERM timeout\n' > "$d/killed"; kill -TERM -$$ 2>/dev/null || kill -TERM $w; } ) & s=$!; `
+			`kill -0 $w 2>/dev/null && { printf 'TERM timeout\n' > "$d/killed"; ` + stop + ` } ) & s=$!; `
 		end += `kill $s 2>/dev/null; `
 	}
 	return watch, end
