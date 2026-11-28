@@ -67,3 +67,15 @@ func TestKindSelectorTakesTheTypeWord(t *testing.T) {
 		t.Errorf("kind:conn: the message names the old noun or not the types: %q", msg)
 	}
 }
+
+// No help text names the removed kind:conn selector: `conn list` once said
+// it was the same as `komando list kind:conn`, a command that now fails.
+func TestNoHelpNamesTheRemovedConnSelector(t *testing.T) {
+	for _, c := range visibleCmds(newRoot(tcl)) {
+		for _, text := range []string{c.Short, c.Long, c.Example} {
+			if strings.Contains(text, "kind:conn") {
+				t.Errorf("%s names kind:conn: %q", cmdPathOf(c), text)
+			}
+		}
+	}
+}
