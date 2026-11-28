@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"net/url"
 	"os"
 	"path/filepath"
 	"slices"
@@ -295,5 +296,16 @@ func TestKubeconfigFormWarnsOfASkippedCluster(t *testing.T) {
 	}
 	if n := formNotes(st, spec, formAnswers{"file": file, "protected": "yes", "overwrite": "yes"}); len(n) != 0 {
 		t.Errorf("a protected conn the import replaces stays protected: %v", n)
+	}
+}
+
+// A saved key on a cache whose URL komando cannot read still lands after the
+// URL: the add has no type words then, and the flag went past the slice.
+func TestCacheBuildKeepsTheSavedKeyWhenTheURLIsNotKnown(t *testing.T) {
+	a := formAnswers{"name": "c1", "host": "localhost", "password": "secret", "secret": "credential:cache-key", "protected": "yes"}
+	cmds := cacheBuild(a, &url.URL{Scheme: "nosuchscheme", Host: "h"}, url.Values{})
+	got := strings.Join(cmds[0], " ")
+	if !strings.Contains(got, "nosuchscheme://h --credential cache-key --protected") {
+		t.Errorf("the add is %q, want --credential cache-key right after the URL, before --protected", got)
 	}
 }
