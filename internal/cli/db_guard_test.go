@@ -5,6 +5,8 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/sgnd/komando/internal/capability"
 )
 
 // --write opens a read-write transaction, so on a protected conn it asks
@@ -112,5 +114,34 @@ func TestQuerySessionControlDryRunWouldBeBlocked(t *testing.T) {
 	_, _ = invRun(t, "database", "postgres", "query", "pg", "--write", "--dry-run", "select pg_terminate_backend(42)")
 	if b := tcl.out.Blocked(); b == nil || b.Code != "POLICY_BLOCKED" || !strings.Contains(b.Message, "sql-kill") {
 		t.Fatalf("would_be_blocked = %+v, want POLICY_BLOCKED by sql-kill", b)
+	}
+}
+
+// db user add and db user passwd took --password-ref and sent the stored
+// password to the conn's server only after a person agreed (SECRET_DESTINATION).
+// That went on purpose (v2.7 spec rows 72 and 74): `database P query` takes
+// the password as the text of the statement, so there is no reference to
+// guard, and the cut plan writes the loss down as queryPasswordLost. This pin
+// fails when either side changes without the other: a query flag that takes a
+// credential reference needs the guard back, a lost row needs its words.
+func TestUserPasswordRefGoneOnPurpose(t *testing.T) {
+	invHome(t)
+	q := findCmd(t, newRoot(tcl), "database", "postgres", "query")
+	if q.Flags().Lookup("password-ref") != nil {
+		t.Error("`database postgres query` takes --password-ref: a stored password would go to a server without the SECRET_DESTINATION guard")
+	}
+	for _, id := range []string{"db.user.add", "db.user.passwd"} {
+		found := false
+		for _, r := range capability.Replacements() {
+			if r.Today == id {
+				found = true
+				if !strings.Contains(r.Lost, "password") || !strings.Contains(r.Lost, "person's terminal") {
+					t.Errorf("%s: the written loss no longer names the password on the command line and the person's terminal: %q", id, r.Lost)
+				}
+			}
+		}
+		if !found {
+			t.Errorf("%s: no replacement row", id)
+		}
 	}
 }
