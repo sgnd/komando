@@ -622,15 +622,6 @@ func TestBigQueryOps(t *testing.T) {
 	if q := f.queries[fmt.Sprint(f.jobs[len(f.jobs)-1]["jobReference"].(map[string]any)["jobId"])]; !strings.Contains(q, "`region-eu`.INFORMATION_SCHEMA.JOBS") {
 		t.Errorf("activity query: %s", q)
 	}
-	if err := Kill(ctx, db, "bigquery", sfPID("bquxjob_1"), false); err != nil || len(f.cancels) != 1 || f.cancels[0] != "bquxjob_1@eu" {
-		t.Errorf("kill: %v %v", err, f.cancels)
-	}
-	if err := Kill(ctx, db, "bigquery", 1, false); errCode(err) != "SESSION_NOT_FOUND" {
-		t.Errorf("kill unknown: %v", err)
-	}
-	if err := Kill(ctx, db, "bigquery", 1, true); errCode(err) != "NOT_SUPPORTED" {
-		t.Errorf("kill --session: %v", err)
-	}
 	sizes, err := Sizes(ctx, db, "bigquery", 10, time.Minute)
 	if err != nil || fmt.Sprint(sizes["databases"]) != "[map[bytes:4096 name:shop]]" {
 		t.Errorf("sizes: %v %v", sizes, err)

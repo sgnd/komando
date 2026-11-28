@@ -149,10 +149,7 @@ func TestClickHouseLive(t *testing.T) {
 	if pid == 0 {
 		t.Fatal("the running query is not in db activity")
 	}
-	if err := Kill(ctx, admin, "clickhouse", pid, true); errCode(err) != "NOT_SUPPORTED" {
-		t.Errorf("kill --session: %v", err)
-	}
-	if err := Kill(ctx, admin, "clickhouse", pid, false); err != nil {
+	if _, err := admin.ExecContext(ctx, fmt.Sprintf("KILL QUERY WHERE %s = %d ASYNC", chPID, pid)); err != nil {
 		t.Fatal(err)
 	}
 	select {

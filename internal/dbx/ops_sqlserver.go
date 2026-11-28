@@ -7,14 +7,6 @@ import (
 	"github.com/sgnd/komando/internal/out"
 )
 
-// KillNeedsSession is db kill without --session on SQL Server, which can
-// only end another session as a whole (KILL), not just its query.
-func KillNeedsSession() error {
-	return out.Errf(out.ExitUsage, "NOT_SUPPORTED",
-		"SQL Server cannot stop only the query of another session: KILL ends the whole session and rolls back its transaction; add --session for that",
-		"db kill without --session is not available for sqlserver")
-}
-
 // SQL Server's views for db info, activity, locks and sizes. The
 // sessions and plans live in DMVs that need VIEW SERVER STATE; without
 // it a user sees only its own session, and the extras are left out.

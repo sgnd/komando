@@ -142,22 +142,3 @@ FROM (SELECT s.owner, s.segment_name AS name, 'table' AS kind, s.bytes, t.num_ro
       WHERE s.segment_type LIKE 'LOB%%')
 GROUP BY owner, name ORDER BY 3 DESC FETCH FIRST :1 ROWS ONLY`, segments)
 }
-
-// oracleKill stops session sid: its running call (ALTER SYSTEM CANCEL SQL),
-// or with session the whole session (KILL SESSION ... IMMEDIATE). Oracle
-// names a session by SID and serial#; komando reads the serial# now.
-func oracleKill(ctx context.Context, db *sql.DB, sid int64, session bool) error {
-	var serial int64
-	if err := db.QueryRowContext(ctx, "SELECT serial# FROM v$session WHERE sid = :1", sid).Scan(&serial); err != nil {
-		if err == sql.ErrNoRows {
-			return out.Errf(out.ExitNotFound, "SESSION_NOT_FOUND", "list sessions with `komando database KIND query CONN` on the server's session view", "no session %d", sid)
-		}
-		return catalogErr(err, "db kill")
-	}
-	stmt := fmt.Sprintf("ALTER SYSTEM CANCEL SQL '%d,%d'", sid, serial)
-	if session {
-		stmt = fmt.Sprintf("ALTER SYSTEM KILL SESSION '%d,%d' IMMEDIATE", sid, serial)
-	}
-	_, err := db.ExecContext(ctx, stmt)
-	return err
-}

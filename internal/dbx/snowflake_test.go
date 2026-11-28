@@ -470,21 +470,6 @@ func TestSnowflakeOps(t *testing.T) {
 	if err != nil || len(rows) != 1 || rows[0]["pid"] != sfPID(qid) || rows[0]["session_id"] != int64(4242) {
 		t.Fatalf("activity: %v, %v", rows, err)
 	}
-	if err := Kill(ctx, db, "snowflake", sfPID(qid), false); err != nil {
-		t.Fatal(err)
-	}
-	if body, _ := f.last(); body["statement"] != "SELECT SYSTEM$CANCEL_QUERY(?)" || fmt.Sprint(body["bindings"]) != "map[1:map[type:TEXT value:"+qid+"]]" {
-		t.Errorf("kill: %v", body)
-	}
-	if err := Kill(ctx, db, "snowflake", sfPID(qid), true); err != nil {
-		t.Fatal(err)
-	}
-	if body, _ := f.last(); body["statement"] != "SELECT SYSTEM$ABORT_SESSION(?)" || !strings.Contains(fmt.Sprint(body["bindings"]), "FIXED value:4242") {
-		t.Errorf("kill --session: %v", body)
-	}
-	if err := Kill(ctx, db, "snowflake", 7, false); errCode(err) != "SESSION_NOT_FOUND" {
-		t.Errorf("unknown pid: %v", err)
-	}
 	if _, err := Locks(ctx, db, "snowflake", time.Minute); errCode(err) != "NOT_SUPPORTED" {
 		t.Errorf("locks: %v", err)
 	}

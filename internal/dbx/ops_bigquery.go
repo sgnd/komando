@@ -181,40 +181,6 @@ ORDER BY total_logical_bytes DESC LIMIT %d`, region, max(limit, 1)))
 	return err
 }
 
-var bqJobID = regexp.MustCompile(`^[A-Za-z0-9_-]{1,1000}$`)
-
-// bigqueryKill cancels the job db activity showed as pid. BigQuery stops
-// jobs, not sessions, so there is no --session.
-func bigqueryKill(ctx context.Context, db *sql.DB, pid int64, session bool) error {
-	if session {
-		return out.Errf(out.ExitUsage, "NOT_SUPPORTED",
-			"BigQuery cancels jobs, not connections: drop --session (a BigQuery session ends with CALL BQ.ABORT_SESSION('ID') through `komando database bigquery query CONN --write`; it needs --allow-dangerous, so ask the user first)",
-			"db kill --session is not available for bigquery")
-	}
-	rows, err := bigqueryActivity(ctx, db)
-	if err != nil {
-		return err
-	}
-	region, err := bqRegion(ctx, db)
-	if err != nil {
-		return err
-	}
-	for _, r := range rows {
-		if r["pid"] != pid {
-			continue
-		}
-		id, project := fmt.Sprint(r["job_id"]), fmt.Sprint(r["project_id"])
-		if !bqJobID.MatchString(id) {
-			return fmt.Errorf("unexpected job ID %q", id)
-		}
-		loc := strings.TrimSuffix(strings.TrimPrefix(region, "`region-"), "`")
-		return bqWith(ctx, db, func(cn *bqConn) error {
-			return cn.c.cancelJob(ctx, bqJobRef{ProjectID: project, JobID: id, Location: loc})
-		})
-	}
-	return out.Errf(out.ExitNotFound, "SESSION_NOT_FOUND", "list running jobs with `komando database bigquery query CONN` on INFORMATION_SCHEMA.JOBS", "no running job %d", pid)
-}
-
 func bqNoLocks() error {
 	return out.Errf(out.ExitUsage, "NOT_SUPPORTED",
 		"BigQuery has no locks to wait for: a query on INFORMATION_SCHEMA.JOBS (`komando database bigquery query CONN`) shows the jobs that are not done",

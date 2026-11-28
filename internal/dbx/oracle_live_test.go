@@ -229,21 +229,6 @@ func TestOracleLive(t *testing.T) {
 	if _, err := Open(ctx, bad, tg, "x", nil, true, "k"); oraCode(err) != "DB_NOT_FOUND" {
 		t.Errorf("a wrong service: %v", err)
 	}
-	// kill a session of komando_ot
-	victim := liveOra(t, "komando_ot", "Ot-pass-1x")
-	var sid int64
-	if err := victim.QueryRowContext(ctx, "select sys_context('userenv', 'sid') from dual").Scan(&sid); err != nil {
-		t.Fatal(err)
-	}
-	if err := Kill(ctx, sys, "oracle", sid, false); err != nil {
-		t.Errorf("cancel: %v", err)
-	}
-	if err := Kill(ctx, sys, "oracle", sid, true); err != nil {
-		t.Errorf("kill: %v", err)
-	}
-	if err := Kill(ctx, sys, "oracle", 999999, false); oraCode(err) != "SESSION_NOT_FOUND" {
-		t.Errorf("kill a missing session: %v", err)
-	}
 }
 
 // Through --via the driver hands the host name to komando's dial, which

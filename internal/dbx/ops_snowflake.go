@@ -5,7 +5,6 @@ import (
 	"database/sql"
 	"fmt"
 	"hash/fnv"
-	"regexp"
 
 	"github.com/sgnd/komando/internal/out"
 )
@@ -69,33 +68,6 @@ SELECT table_schema AS "schema", table_name AS "name", bytes AS "total_bytes", r
 FROM INFORMATION_SCHEMA.TABLES WHERE table_type = 'BASE TABLE'
 ORDER BY bytes DESC NULLS LAST LIMIT %d`, max(limit, 1)))
 	return err
-}
-
-var sfQueryID = regexp.MustCompile(`^[0-9a-fA-F-]{20,64}$`)
-
-// snowflakeKill cancels the running query db activity showed as pid, or
-// with session ends its session (SYSTEM$ABORT_SESSION).
-func snowflakeKill(ctx context.Context, db *sql.DB, pid int64, session bool) error {
-	rows, err := snowflakeActivity(ctx, db)
-	if err != nil {
-		return err
-	}
-	for _, r := range rows {
-		if r["pid"] != pid {
-			continue
-		}
-		if session {
-			_, err = db.ExecContext(ctx, "SELECT SYSTEM$ABORT_SESSION(?)", r["session_id"])
-			return err
-		}
-		id := fmt.Sprint(r["query_id"])
-		if !sfQueryID.MatchString(id) {
-			return fmt.Errorf("unexpected query ID %q", id)
-		}
-		_, err = db.ExecContext(ctx, "SELECT SYSTEM$CANCEL_QUERY(?)", id)
-		return err
-	}
-	return out.Errf(out.ExitNotFound, "SESSION_NOT_FOUND", "list running queries with `komando database snowflake query CONN` on INFORMATION_SCHEMA.QUERY_HISTORY", "no running query %d", pid)
 }
 
 // sfNoLocks is db locks on Snowflake.
