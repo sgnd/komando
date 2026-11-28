@@ -208,8 +208,9 @@ func cloudNamed(st *store.State) []cloudEntry {
 // rename it.
 func cloudNameText(e cloudEntry) string {
 	word := map[string]string{"host": "server", "conn": "conn", "vpn": "VPN"}[e.kind]
-	return fmt.Sprintf("the %s %s has the name of a cloud login: `komando login %s` is the %s login, never this %s. Give it another name: `komando %s rename %s NEW`",
-		word, e.name, e.cloud, map[string]string{"aws": "AWS", "gcp": "Google Cloud", "azure": "Azure"}[e.cloud], word, e.kind, e.name)
+	st, _ := loadState()
+	return fmt.Sprintf("the %s %s has the name of a cloud login: `komando login %s` is the %s login, never this %s. Give it another name: `%s NEW`",
+		word, e.name, e.cloud, map[string]string{"aws": "AWS", "gcp": "Google Cloud", "azure": "Azure"}[e.cloud], word, entryVerbCmd(st, e.kind, e.name, "rename"))
 }
 
 // noteCloudNamed: `login CLOUD` is always the cloud login; an older entry

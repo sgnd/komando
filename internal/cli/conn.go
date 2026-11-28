@@ -5,7 +5,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"maps"
 	"net"
 	"os"
@@ -40,7 +39,7 @@ func checkNewName(cl *call, s *store.State, kind, name string, overwrite bool) e
 	case k != kind || existing != name:
 		return inventory.NameTaken(k, existing)
 	case !overwrite:
-		return out.Errf(out.ExitConflict, map[string]string{"host": "HOST_EXISTS", "conn": "CONN_EXISTS", "vpn": "VPN_EXISTS"}[kind], fmt.Sprintf("use `komando %s edit` or pass --overwrite to replace it", kind),
+		return out.Errf(out.ExitConflict, map[string]string{"host": "HOST_EXISTS", "conn": "CONN_EXISTS", "vpn": "VPN_EXISTS"}[kind], "use `"+entryVerbCmd(s, kind, name, "edit")+"` or pass --overwrite to replace it",
 			"%s %q already exists", out.KindWord(kind), name)
 	}
 	// replacing drops the protected mark, so it counts as changing it
@@ -571,14 +570,35 @@ func unreachable(c *store.Conn, t driver.Target, err error) *out.Error {
 	return out.Errf(out.ExitConnect, "CONN_UNREACHABLE", hint, "cannot reach %s: %v", t.Address, err)
 }
 
-// connEntryCmd is entryCmd for the saved conn called name: TYPE and
-// PROVIDER stay when the list cannot be read or has no such conn.
+// connEntryCmd is entryVerbCmd for the saved conn called name.
 func connEntryCmd(name, verb string) string {
-	var c *store.Conn
-	if st, err := loadState(); err == nil {
-		c = st.Conns[name]
+	st, _ := loadState()
+	return entryVerbCmd(st, "conn", name, verb)
+}
+
+// entryVerbCmd is the command that does verb for the entry name of kind
+// (host, conn or vpn) in st, under its own path: komando host ssh edit
+// web1, komando database postgres edit pg, komando vpn wireguard edit
+// office. A provider not known stays a placeholder (TYPE PROVIDER, KIND).
+func entryVerbCmd(st *store.State, kind, name, verb string) string {
+	if st == nil {
+		st = &store.State{}
 	}
-	return entryCmd(entryWords(c), verb, name)
+	switch kind {
+	case "host":
+		p := "ssh"
+		if h := st.Hosts[name]; h != nil {
+			p = hostProvider(h)
+		}
+		return "komando host " + p + " " + verb + " " + name
+	case "vpn":
+		k := "KIND"
+		if v := st.Vpns[name]; v != nil {
+			k = v.Kind
+		}
+		return "komando vpn " + k + " " + verb + " " + name
+	}
+	return entryCmd(entryWords(st.Conns[name]), verb, name)
 }
 
 // kindExample gives a URL error without a hint of its own an example of

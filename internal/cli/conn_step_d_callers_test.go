@@ -172,3 +172,33 @@ func TestSchemaAddKindsOnEveryProviderAdd(t *testing.T) {
 		}
 	}
 }
+
+// A hint built from the kind word (host, conn, vpn) names the entry's own
+// path, never `komando conn ...`.
+func TestKindHintsNameTheEntrysPath(t *testing.T) {
+	invHome(t)
+	mustRun(t, "host", "ssh", "add", "web1", "u@10.0.0.5")
+	mustRun(t, "database", "postgres", "add", "pg", "postgres://app@10.0.0.5/app")
+	st, err := loadState()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range [][3]string{
+		{"host", "web1", "komando host ssh edit web1"},
+		{"conn", "pg", "komando database postgres edit pg"},
+		{"conn", "gone", "komando TYPE PROVIDER edit gone"},
+		{"vpn", "office", "komando vpn KIND edit office"},
+	} {
+		if got := entryVerbCmd(st, c[0], c[1], "edit"); got != c[2] {
+			t.Errorf("%s %s: %q, want %q", c[0], c[1], got, c[2])
+		}
+	}
+	e := wantCode(t, "CONN_EXISTS", "database", "postgres", "add", "pg", "postgres://app@10.0.0.6/app")
+	if !strings.Contains(e.Hint, "`komando database postgres edit pg`") {
+		t.Errorf("CONN_EXISTS hint %q", e.Hint)
+	}
+	e = wantCode(t, "NAME_TAKEN", "database", "postgres", "add", "web1", "postgres://app@10.0.0.6/app")
+	if !strings.Contains(e.Hint, "`komando list web1`") {
+		t.Errorf("NAME_TAKEN hint %q", e.Hint)
+	}
+}

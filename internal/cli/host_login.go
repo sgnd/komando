@@ -67,7 +67,7 @@ func loginUsage(hint, format string, a ...any) *out.Error {
 
 // errAskStored: --login ask with a stored password.
 func errAskStored(kind, name string) *out.Error {
-	return loginUsage(fmt.Sprintf("keep one: `komando %s edit %s --login ask` (nothing stored), or --password-ref REF / --ask-password without --login ask", kind, name),
+	return loginUsage("keep one: `"+entryVerbCmd(nil, kind, name, "edit")+" --login ask` (nothing stored), or --password-ref REF / --ask-password without --login ask",
 		"--login ask keeps no password, so it cannot go with a stored one (--password-ref, --ask-password)")
 }
 
