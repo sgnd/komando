@@ -18,7 +18,7 @@ var removedTyped = map[string]string{
 
 // removedTextOpen are IDs of earlier steps (D1) that the text still names:
 // guide.md and skill.md tell agents to run `komando facts`, `svc`, `net` and
-// `reboot`, and tests and goldens still run `db user ...`. They are in the
+// `reboot`. They are in the
 // tree check below but not in the text check, until the coordinator's row
 // for that text is done; every ID a later step adds is checked in full.
 var removedTextOpen = map[string]bool{
@@ -43,6 +43,7 @@ var removedGoneAllowed = map[string]bool{
 	"internal/capability/fate.go":                true,
 	"internal/capability/cache.go":               true, // Carries: the IDs `cache redis raw` took over (TestMovedLeavesCarryTheirTables)
 	"internal/capability/cluster.go":             true, // rawCarries: the same for `cluster kubernetes raw`
+	"internal/capability/database.go":            true, // queryCarries: the same for `database KIND query`
 	"internal/capability/testdata/v0_17_ids.txt": true,
 	"internal/cli/root_removed.go":               true,
 	"internal/cli/root_removed_test.go":          true,

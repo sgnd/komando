@@ -9,10 +9,10 @@ import (
 // dataGroups are the command groups for one family of conns. Listing,
 // removing, showing, editing and testing those conns is the same for every
 // family, so it lives in `komando list`, `komando conn` and `komando test`.
-var dataGroups = map[string]bool{"db": true, "cache": true, "queue": true, "storage": true, "cluster": true, "registry": true}
+var dataGroups = map[string]bool{"cache": true, "queue": true, "storage": true, "cluster": true, "registry": true}
 
 // inventoryVerbHint names the shared command for an inventory verb that a
-// data group does not have (`komando db ls`, `komando cache show web1`),
+// data group does not have (`komando cache ls`, `komando cache show web1`),
 // or "".
 func inventoryVerbHint(group *cobra.Command, verb string) string {
 	if !group.HasParent() || group.Parent().HasParent() || !dataGroups[group.Name()] {

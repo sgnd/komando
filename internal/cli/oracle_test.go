@@ -65,7 +65,6 @@ func TestOracleConnsCheckTLS(t *testing.T) {
 	// what Oracle cannot do says so before connecting
 	wantCode(t, "USAGE", "database", "oracle", "backup", "erp")      // no backup leaf+"/o.sql")
 	wantCode(t, "USAGE", "database", "oracle", "restore", "o-local") // no restore leaf
-	wantCode(t, "NOT_SUPPORTED", "db", "explain", "o-local", "select 1 from dual", "--analyze")
 }
 
 func TestOracleExplainAndRedact(t *testing.T) {

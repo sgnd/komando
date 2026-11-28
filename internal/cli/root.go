@@ -195,8 +195,8 @@ func firstArg(cmd *cobra.Command) string {
 	return ""
 }
 
-// topCommand is the command family cmd belongs to ("db" for db query and
-// for database postgres query).
+// topCommand is the command family cmd belongs to ("db" for database
+// postgres query).
 func topCommand(cmd *cobra.Command) string {
 	for cmd.HasParent() && cmd.Parent().HasParent() {
 		cmd = cmd.Parent()
@@ -621,7 +621,7 @@ func addCommands(cl *call, root *cobra.Command) {
 	}
 	add("servers", logsCmd(), fsCmd(), uploadCmd(), downloadCmd(), cpCmd(), syncCmd(),
 		dockerCmd(), pkgCmd(), snippetCmd())
-	add("data", dbCmd(), cacheCmd(), queueCmd(), storageCmd())
+	add("data", cacheCmd(), queueCmd(), storageCmd())
 	add("platform", clusterCmd(), registryCmd())
 	add("access", vpnCmd(), loginCmd(cl), logoutCmd(cl), loginHolderCmd(), secretCmd(), tunnelCmd())
 	add("overview", statusCmd(), auditCmd(), listCmd(), testCmd(), doctorCmd())
@@ -709,7 +709,7 @@ func personHelp() string {
 	for _, g := range [][2]string{
 		{"START", "host ssh add · conn add · import ssh-config · list · test TARGET · agent skill install"},
 		{"SERVERS", "logs  fs  docker  pkg"},
-		{"DATA", "db  cache  queue  storage"},
+		{"DATA", "database  cache  queue  storage"},
 		{"PLATFORM", "cluster  registry"},
 		{"INVENTORY", "host  conn  group  import  export  rename"},
 		{"ACCESS", "vpn  login  credential"},

@@ -30,7 +30,6 @@ func TestStandardRenamedIDs(t *testing.T) {
 		{[]string{"conn", "rename"}, []string{"conn", "mv"}, "conn.rename"},
 		{[]string{"vpn", "wireguard", "list"}, []string{"vpn", "wireguard", "ls"}, "vpn.wireguard.list"},
 		{[]string{"group", "rename"}, []string{"group", "mv"}, "group.rename"},
-		{[]string{"db", "user", "list"}, []string{"db", "user", "ls"}, "db.user.list"},
 		{[]string{"fs", "list"}, []string{"fs", "ls"}, "fs.list"},
 		{[]string{"queue", "kafka", "topic", "list"}, []string{"queue", "kafka", "topic", "ls"}, "queue.kafka.topic.list"},
 		{[]string{"queue", "kafka", "topic", "show"}, []string{"queue", "kafka", "topic", "describe"}, "queue.kafka.topic.show"},
@@ -107,7 +106,6 @@ func TestStandardSynonyms(t *testing.T) {
 		{[]string{"group", "show"}, "group.show"},
 		{[]string{"snippet", "show"}, "snippet.show"},
 		{[]string{"docker", "describe"}, "docker.inspect"}, {[]string{"registry", "oci", "image", "describe"}, "registry.oci.image.show"},
-		{[]string{"db", "user", "create"}, "db.user.add"},
 		{[]string{"secret", "copy"}, "secret.cp"},
 	} {
 		if got := cmdID(findCmd(t, root, c.args...)); got != c.id {
@@ -150,7 +148,6 @@ func TestSchemaResolvesNames(t *testing.T) {
 		{[]string{"host.ssh.rename"}, "komando host ssh rename"},
 		{[]string{"group", "show"}, "komando group show"},
 		{[]string{"servers"}, "komando host"},
-		{[]string{"db.user.show"}, "komando db user show"},
 	} {
 		d := mustRun(t, append([]string{"schema"}, c.args...)...)
 		cmds := d["commands"].([]any)
@@ -161,22 +158,6 @@ func TestSchemaResolvesNames(t *testing.T) {
 	wantCode(t, "COMMAND_NOT_FOUND", "schema", "no-such-thing")
 	wantCode(t, "COMMAND_NOT_FOUND", "schema", "tunnel", "serve") // komando's own background command
 	wantCode(t, "COMMAND_NOT_FOUND", "schema", "db.grants")       // an ID that is gone
-}
-
-// `db user show` has the ID db.user.show; `db grants` is no command (C-V15).
-func TestDbUserShowReplacesGrants(t *testing.T) {
-	invHome(t)
-	show := findCmd(t, newRoot(tcl), "db", "user", "show")
-	if cmdID(show) != "db.user.show" || show.Hidden {
-		t.Fatalf("id %s, hidden %v", cmdID(show), show.Hidden)
-	}
-	if code, _ := runMain(t, "db", "grants", "nope", "app_ro"); code != out.ExitUsage {
-		t.Errorf("db grants: exit %d", code)
-	}
-	code, text := runMain(t, "db", "user", "show", "nope", "app_ro")
-	if code == 0 || !strings.Contains(text, `"command":"db.user.show"`) {
-		t.Errorf("db user show: exit %d %s", code, text)
-	}
 }
 
 // The top-level `forward` (another name for tunnel, which read like

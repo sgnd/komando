@@ -35,42 +35,6 @@ import (
 
 const dbDefaultTimeout = 30 * time.Second
 
-// dbCmd is today's db group: what is left in it (schema, info, sessions,
-// users ...) is done by `database KIND query` and goes in cut step D. The
-// database type itself (add, query, backup, restore, shell and the
-// inventory verbs) is built from the table (init below).
-func dbCmd() *cobra.Command {
-	c := &cobra.Command{
-		Use:     "db",
-		Aliases: []string{"sql"},
-		Short:   "Databases: the schema, sessions, sizes and users",
-		Long: `Look at a database's schema, sessions, locks, sizes and users. Add a
-database, query it, back it up and restore it with ` + "`komando database postgres`" + `
-(or mysql, sqlserver, oracle, sqlite, mongodb, clickhouse, snowflake,
-bigquery): ` + "`komando database postgres add`" + `, ` + "`komando database postgres query`" + `.
-
-Each database is a conn: list them with ` + "`komando list kind:db`" + `.`,
-		Example: `  komando db schema prod-db users
-  komando db info prod-db
-  komando db activity prod-db
-  komando db user list prod-db`,
-	}
-	c.AddCommand(dbSchemaCmd(), dbExplainCmd(), dbInfoCmd(), dbActivityCmd(), dbLocksCmd(), dbSizesCmd(), dbKillCmd(), dbUserCmd(), dbGrantCmd(false), dbGrantCmd(true))
-	var withTimeout func(*cobra.Command)
-	withTimeout = func(cmd *cobra.Command) {
-		for _, sub := range cmd.Commands() {
-			connHints(sub)
-			if sub.Annotations == nil {
-				sub.Annotations = map[string]string{}
-			}
-			sub.Annotations[timeoutHelp] = queryTimeout
-			withTimeout(sub)
-		}
-	}
-	withTimeout(c)
-	return c
-}
-
 // queryTimeout is the --timeout line of a command that runs queries.
 const queryTimeout = "time limit for each query (default 30s, or the conn's statement_timeout option)"
 
@@ -236,124 +200,6 @@ func (f *dbFlags) bind(c *cobra.Command) {
 	c.Flags().IntVarP(&f.limit, "limit", "n", 500, "the most rows to return per statement (0 = no limit; --max-output caps the size too)")
 	c.Flags().StringArrayVar(&f.args, "arg", nil, "value for a placeholder ($1 in postgres, ? in mysql/sqlite, @p1 in sqlserver, :1 in oracle, {p1:String} in clickhouse, ? in snowflake and bigquery); repeat in order")
 	c.Flags().Var(&bytesFlag{text: &f.maxBytes}, "max-bytes", "BigQuery: the most a query may read, which BigQuery bills by, like 50GB (default 10GB; 0 = no cap)")
-}
-
-func dbExplainCmd() *cobra.Command {
-	var f dbFlags
-	var analyze bool
-	c := &cobra.Command{
-		Use:   "explain CONN SQL",
-		Short: "Show how the database would run a query (--analyze runs it and measures)",
-		Example: `  komando db explain prod-db "select * from orders where user_id = 42"
-  komando db explain prod-db --analyze "select count(*) from orders"`,
-		Args: cobra.ExactArgs(2),
-		RunE: inCall(func(cl *call, cmd *cobra.Command, args []string) error {
-			st, err := loadState()
-			if err != nil {
-				return err
-			}
-			c, err := singleConn(cl, st, args[0], "db")
-			if err != nil {
-				return err
-			}
-			if c.Kind == "mongodb" {
-				return runMongoExplain(cl, cmd.Context(), st, c, args[1], analyze)
-			}
-			var prefix string
-			switch c.Kind {
-			case "postgres":
-				prefix = "EXPLAIN "
-				if analyze {
-					prefix = "EXPLAIN (ANALYZE, BUFFERS) "
-				}
-			case "mysql":
-				prefix = "EXPLAIN "
-				if analyze {
-					prefix = "EXPLAIN ANALYZE " // checked as such; MariaDB gets ANALYZE (runSQL)
-					f.mariaAnalyze = true
-				}
-			case "sqlite":
-				if analyze {
-					return out.Usage("sqlite has no EXPLAIN ANALYZE; drop --analyze")
-				}
-				prefix = "EXPLAIN QUERY PLAN "
-			case "oracle": // EXPLAIN PLAN and DBMS_XPLAN
-				if analyze {
-					return out.Errf(out.ExitUsage, "NOT_SUPPORTED", "drop --analyze: db explain shows Oracle's plan with its estimated rows",
-						"db explain --analyze is not available for oracle")
-				}
-				f.showplan = "text"
-			case "clickhouse": // EXPLAIN plans without running; there is no EXPLAIN ANALYZE
-				if analyze {
-					return out.Errf(out.ExitUsage, "NOT_SUPPORTED", "drop --analyze: ClickHouse has no EXPLAIN ANALYZE; a finished query's real numbers are in system.query_log",
-						"db explain --analyze is not available for clickhouse")
-				}
-				prefix = "EXPLAIN indexes = 1 "
-			case "snowflake": // EXPLAIN compiles without running
-				if analyze {
-					return out.Errf(out.ExitUsage, "NOT_SUPPORTED", "drop --analyze: Snowflake's real numbers for a finished query are in its query profile (GET_QUERY_OPERATOR_STATS)",
-						"db explain --analyze is not available for snowflake")
-				}
-				prefix = "EXPLAIN "
-			case "bigquery": // the dry run: statement type, bytes it would read, tables
-				if analyze {
-					return out.Errf(out.ExitUsage, "NOT_SUPPORTED", "drop --analyze: db explain shows BigQuery's dry run; a finished job's stages are in INFORMATION_SCHEMA.JOBS (job_stages)",
-						"db explain --analyze is not available for bigquery")
-				}
-				f.showplan = "text"
-			case "sqlserver": // no EXPLAIN: a SET SHOWPLAN_TEXT (or STATISTICS PROFILE) session setting
-				f.showplan = map[bool]string{false: "text", true: "profile"}[analyze]
-			default: // MongoDB, and kinds without SQL: the classifier says how
-				_, err := driver.ClassifySQL(c.Kind, args[1])
-				return err
-			}
-			return runSQL(cl, cmd.Context(), "db.explain", args[0], prefix+strings.TrimSpace(args[1]), f)
-		}),
-	}
-	f.bind(c)
-	c.SetFlagErrorFunc(sqlFlagError)
-	c.Flags().BoolVar(&analyze, "analyze", false, "run the query and report real timings (a changing query then needs --write)")
-	return c
-}
-
-func dbSchemaCmd() *cobra.Command {
-	return &cobra.Command{
-		Use:   "schema CONN [TABLE...]",
-		Short: "List tables, or show columns and indexes of the named tables",
-		Example: `  komando db schema prod-db
-  komando db schema prod-db users public.orders`,
-		Args: cobra.MinimumNArgs(1),
-		RunE: inCall(func(cl *call, cmd *cobra.Command, args []string) error {
-			st, err := loadState()
-			if err != nil {
-				return err
-			}
-			c, err := singleConn(cl, st, args[0], "db")
-			if err != nil {
-				return err
-			}
-			if c.Kind == "mongodb" {
-				return runMongoSchema(cl, cmd.Context(), st, c, args[1:])
-			}
-			db, closeDB, err := openDB(cl, cmd.Context(), st, c, true)
-			if err != nil {
-				return err
-			}
-			defer closeDB()
-			tables, err := dbx.Schema(cmd.Context(), db, c.Kind, args[1:], connTimeout(cl, c))
-			audit(cl, st, "db.schema", nil, "", err == nil, map[string]any{"conns": []string{c.Name}})
-			if err != nil {
-				return err
-			}
-			cl.out.Print("db.schema", schemaData{Conn: c.Name, Tables: tables}, nil)
-			return nil
-		}),
-	}
-}
-
-type schemaData struct {
-	Conn   string      `json:"conn"`
-	Tables []dbx.Table `json:"tables"`
 }
 
 // dbTimeout is --timeout, or 30s without it.
@@ -659,6 +505,7 @@ func init() {
 		}
 	}
 	groupShorts["database"] = "Databases: save them, query them, back them up and restore them"
+	helpGroups["database"] = "data" // the db noun went (D3, C495): the table's keeps its help group
 	examples["komando database"] = `  komando database postgres add prod-db postgres://app@10.0.0.5:5432/shop --via web1 --dry-run
   komando database postgres query prod-db "select id, email from users order by id desc limit 10"
   komando database sqlite query local "select count(*) from users"

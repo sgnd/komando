@@ -6,7 +6,6 @@ package cli
 var (
 	// S-3.1: verbs neither table names yet
 	allowVerbs = []string{
-		"db schema",
 		"docker stats",
 		"login aws",
 		"logout aws", // login aws's other half: aws names the cloud, not a verb
@@ -48,11 +47,6 @@ var (
 	allowExamples = []string{
 		"conn kinds",
 		"conn show",
-		"db info",
-		"db locks",
-		"db sizes",
-		"db user list",
-		"db user show",
 		"docker compose",
 		"docker images",
 		"docker inspect",

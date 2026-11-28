@@ -170,7 +170,7 @@ var agentStops = []agentStop{
 func TestRiskPersonGains(t *testing.T) {
 	for _, line := range []string{
 		"copy ./site web1:/var/www --sync --delete",
-		"db kill db1 123", "credential password remove db-pass", "pkg rm web1 nginx",
+		"credential password remove db-pass", "pkg rm web1 nginx",
 	} {
 		if riskOfLine(strings.Fields(line)).typedWhat() == "" {
 			t.Errorf("%s: no typed name", line)

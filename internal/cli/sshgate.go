@@ -68,8 +68,7 @@ var gateReadForm = map[safetyKey]func(c *cobra.Command) string{
 	{"database", "", "query"}:         noFlag("write"),
 	{"cache", "", "raw"}:              noFlag("write"),
 	{"cluster", "", "raw"}:            noFlag("write"),
-	{"database", "", "explain"}:       noFlag("write", "analyze"), // --analyze runs the statement
-	{"host", "package", "upgradable"}: noFlag("refresh"),          // refreshes the package index
+	{"host", "package", "upgradable"}: noFlag("refresh"), // refreshes the package index
 	{"host", "package", "security"}:   noFlag("refresh"),
 	{"snippet", "", "exec"}:           gateRecipeWrites,
 	{"", "", "copy"}:                  gateCopyWrites,
@@ -114,8 +113,7 @@ var gateOnServers = map[safetyKey]func(c *cobra.Command) string{
 	{"host", "file", "chmod"}: nil, {"host", "file", "mkdir"}: nil, {"host", "file", "mv"}: nil, {"host", "file", "replace"}: nil, {"host", "file", "restore"}: nil, {"host", "file", "rm"}: nil, {"host", "file", "write"}: nil,
 	{"host", "package", "install"}: nil, {"host", "package", "rm"}: nil, {"host", "package", "security"}: nil, {"host", "package", "update"}: nil, {"host", "package", "upgradable"}: nil, {"host", "package", "upgrade"}: nil,
 	{"credential", "key", "install"}: gateSetDefault, {"credential", "key", "uninstall"}: nil,
-	{"database", "", "explain"}: nil, {"database", "", "grant"}: nil, {"database", "", "kill"}: nil, {"database", "", "query"}: nil, {"database", "", "restore"}: nil, {"database", "", "revoke"}: nil,
-	{"database", "user", "add"}: nil, {"database", "user", "passwd"}: nil, {"database", "user", "rm"}: nil,
+	{"database", "", "query"}: nil, {"database", "", "restore"}: nil,
 	{"cache", "", "raw"}: nil, {"storage", "object", "create"}: nil, {"storage", "object", "move"}: nil, {"storage", "object", "delete"}: nil,
 	{"registry", "image", "copy"}: nil, {"registry", "image", "prune"}: nil, {"registry", "image", "delete"}: nil,
 	{"host", "docker", "compose"}: nil, {"host", "docker", "exec"}: nil, {"host", "docker", "prune"}: nil, {"host", "docker", "pull"}: nil, {"host", "docker", "raw"}: nil,

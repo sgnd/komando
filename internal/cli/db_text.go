@@ -4,7 +4,6 @@ import (
 	"encoding/base64"
 	"encoding/csv"
 	"encoding/hex"
-	"encoding/json"
 	"fmt"
 	"io"
 	"strconv"
@@ -121,128 +120,13 @@ func oneLine(v any, w int) string {
 	return term.TruncateWidth(strings.Join(strings.Fields(cellStr(v)), " "), w)
 }
 
-// dbInfoData marshals like the map it wraps, so JSON stays as it was.
-type dbInfoData map[string]any
-
-func (d dbInfoData) Text() string {
-	var rows [][]string
-	add := func(label, value string) {
-		if value != "" {
-			rows = append(rows, []string{label + ":", value})
-		}
-	}
-	add("conn", cellStr(d["conn"]))
-	add("kind", cellStr(d["kind"]))
-	add("version", cellStr(d["version"]))
-	add("project", cellStr(d["project"])) // BigQuery
-	add("dataset", cellStr(d["dataset"]))
-	add("location", cellStr(d["location"]))
-	add("database", cellStr(d["database"]))
-	add("user", cellStr(d["user"]))
-	add("role", cellStr(d["role"]))
-	if d["replay_lag_seconds"] != nil {
-		add("replay lag", secsText(d["replay_lag_seconds"]))
-	}
-	if d["uptime_seconds"] != nil {
-		add("uptime", secsText(d["uptime_seconds"]))
-	}
-	if d["size_bytes"] != nil {
-		add("size", sizeText(d["size_bytes"]))
-	}
-	if d["connections"] != nil {
-		c := cellStr(d["connections"])
-		if d["max_connections"] != nil {
-			c += " of " + cellStr(d["max_connections"])
-		}
-		add("connections", c)
-	}
-	add("journal mode", cellStr(d["journal_mode"]))
-	tab := term.LayoutTable([]string{"", ""}, rows)
-	return tab[strings.Index(tab, "\n")+1:]
-}
-
-type activityData struct {
-	Conn     string           `json:"conn"`
-	Count    int              `json:"count"`
-	Sessions []map[string]any `json:"sessions"`
-}
-
-func (d activityData) Text() string {
-	if len(d.Sessions) == 0 {
-		return term.NoneYet("busy sessions", "", "idle ones show with --all")
-	}
-	var rows [][]string
-	for _, s := range d.Sessions {
-		state := cellStr(s["state"])
-		if state == "" {
-			state = cellStr(s["command"])
-		}
-		rows = append(rows, []string{cellStr(s["pid"]), cellStr(s["user"]), cellStr(s["database"]), secsText(s["running_seconds"]), state, oneLine(s["query"], 60)})
-	}
-	return term.DataTable([]string{"pid", "user", "db", "time", "state", "query"}, rows)
-}
-
-type locksData struct {
-	Conn  string           `json:"conn"`
-	Count int              `json:"count"`
-	Waits []map[string]any `json:"waits"`
-}
-
-func (d locksData) Text() string {
-	if len(d.Waits) == 0 {
-		return "no session is waiting for a lock\n"
-	}
-	var rows [][]string
-	for _, w := range d.Waits {
-		rows = append(rows, []string{cellStr(w["waiting_pid"]), secsText(w["waiting_seconds"]), oneLine(w["waiting_query"], 40),
-			cellStr(w["blocking_pid"]), oneLine(w["blocking_query"], 40)})
-	}
-	return term.DataTable([]string{"waiting", "for", "waiting query", "blocking", "blocking query"}, rows) +
-		"(stop the blocking query with `komando db kill CONN PID`)\n"
-}
-
-type sizesData map[string]any
-
-func (d sizesData) Text() string {
-	var sb strings.Builder
-	list := func(key string) []map[string]any {
-		var res []map[string]any
-		b, _ := json.Marshal(d[key])
-		_ = json.Unmarshal(b, &res)
-		return res
-	}
-	if dbs := list("databases"); len(dbs) > 0 {
-		var rows [][]string
-		for _, r := range dbs {
-			rows = append(rows, []string{cellStr(r["name"]), sizeText(r["bytes"])})
-		}
-		sb.WriteString(term.DataTable([]string{"database", "size"}, rows))
-	}
-	if ts := list("tables"); len(ts) > 0 {
-		var rows [][]string
-		for _, r := range ts {
-			name := cellStr(r["name"])
-			if s := cellStr(r["schema"]); s != "" && s != "public" && d["kind"] != "mysql" {
-				name = s + "." + name
-			}
-			rows = append(rows, []string{name, cellStr(r["rows"]), sizeText(r["total_bytes"]), sizeText(r["index_bytes"])})
-		}
-		sb.WriteString("\n" + term.DataTable([]string{"table", "rows", "total", "index"}, rows))
-	}
-	if ix := list("indexes"); len(ix) > 0 {
-		var rows [][]string
-		for _, r := range ix {
-			rows = append(rows, []string{cellStr(r["name"]), cellStr(r["table"]), sizeText(r["bytes"]), cellStr(r["scans"])})
-		}
-		sb.WriteString("\n" + term.DataTable([]string{"index", "table", "size", "scans"}, rows))
-	}
-	return sb.String()
+// schemaData is what the shell's \d prints: tables, or the columns,
+// indexes and constraints of the named ones.
+type schemaData struct {
+	Tables []dbx.Table
 }
 
 func (d schemaData) Text() string {
-	if len(d.Tables) == 0 {
-		return term.NoneYet("tables", "", "the database is empty, or the conn's user cannot see them")
-	}
 	var sb strings.Builder
 	detailed := false
 	for _, t := range d.Tables {
