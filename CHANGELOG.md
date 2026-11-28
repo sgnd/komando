@@ -54,6 +54,7 @@ its highlights; the sections below them give the details. Versions follow
 - The agent guard (`komando guide guard`) refuses a tool call larger than 4 MiB, which it cannot check whole, in each agent tool's own format.
 - **Breaking:** `komando cluster kubernetes raw` ends with the codes the removed `cluster` commands had, as every other cluster path does: a cluster that does not answer within `--timeout` is `TIMEOUT` (exit 7), a login program that is not on this computer is `TOOL_MISSING` (exit 3, with the kubeconfig's install hint), a login that fails is `LOGIN_FAILED` (exit 4). Before, raw said `TOOL_FAILED` (exit 5) for all three. A change that timed out is in the audit log, as a broken connection is.
 - An AI agent's `db dump` stops with `NEEDS_PERSON` on every database, not only where personal data is hidden: the file holds every row as it is, passwords and tokens included. No flag lifts it; a person runs the dump in their own terminal.
+- **Breaking:** the selector `kind:conn` is gone, and it is no longer offered by completion. Before, `komando list kind:conn`, `komando test kind:conn` and `komando export kind:conn` picked every conn at once; now a selector with it is a `USAGE` error (exit 2). No one selector picks every conn. Name the type instead: `kind:database`, `kind:cache`, `kind:queue`, `kind:storage`, `kind:cluster` or `kind:registry` (`kind:db` and the other family words still work), or a kind such as `kind:postgres`, or a group, a tag or a glob. `kind:host` and `kind:vpn` are unchanged.
 
 ### Fixed
 
