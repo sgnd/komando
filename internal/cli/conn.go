@@ -627,7 +627,7 @@ func addKindFits(family, raw, passwordRef string) error {
 		return out.Errf(out.ExitUsage, "WRONG_KIND", "add it with `"+entryPath(t.Kind)+" add`",
 			"%s is a %s URL, not one for `komando %s add`", raw, t.Kind.Name, family)
 	}
-	if slices.Contains(connKindNeeds(family, t.Kind), "password-ref") && passwordRef == "" {
+	if slices.Contains(connKindNeeds(t.Kind), "credential") && passwordRef == "" {
 		return out.Errf(out.ExitUsage, "USAGE", "bring the cluster in with `komando import kubeconfig FILE` (one conn per context), or store the kubeconfig with `komando credential password add NAME` and pass --credential NAME",
 			"a Kubernetes conn logs in with a whole kubeconfig, which %s alone does not give", raw)
 	}

@@ -8,6 +8,9 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/spf13/cobra"
+
+	"github.com/sgnd/komando/internal/driver"
 	"github.com/sgnd/komando/internal/out"
 )
 
@@ -128,6 +131,44 @@ func TestFirstScreenNamesTheTypePaths(t *testing.T) {
 		}
 		if !strings.Contains(text, "database postgres add") {
 			t.Errorf("%s does not name database postgres add:\n%s", where, text)
+		}
+	}
+}
+
+// Every provider's add lists the kinds it takes under add_kinds, as conn add
+// did for all of them: an app builds its add form from it, and it is where
+// the URL schemes of `conn kinds` went.
+func TestSchemaAddKindsOnEveryProviderAdd(t *testing.T) {
+	seen := map[string]bool{}
+	walk(newRoot(tcl), func(c *cobra.Command) {
+		p := strings.Fields(cmdPathOf(c))
+		if len(p) != 3 || p[2] != "add" || !slices.Contains(movedTypes, p[0]) || p[0] == "credential" {
+			return
+		}
+		kinds, flags := schemaAddKinds[connKindSchema](t, p...)
+		for _, k := range kinds {
+			seen[k.ID] = true
+			d, ok := driver.Lookup(k.ID)
+			if !ok || typeWord(d.Family) != p[0] || providerWord(d) != p[1] {
+				t.Errorf("%s lists %s, which is not one of its kinds", strings.Join(p, " "), k.ID)
+				continue
+			}
+			if !slices.Equal(k.URLSchemes, d.Schemes) || k.DisplayName == "" || k.URLExample == "" {
+				t.Errorf("%s, %s: %+v", strings.Join(p, " "), k.ID, k)
+			}
+			for _, f := range kindFlags(k.Required, k.OneOf, k.Optional) {
+				if !slices.Contains(flags, f) {
+					t.Errorf("%s, %s lists --%s, which the command does not have", strings.Join(p, " "), k.ID, f)
+				}
+			}
+			if need := k.ID == "k8s"; slices.Contains(k.Required, "credential") != need {
+				t.Errorf("%s, %s: required %v", strings.Join(p, " "), k.ID, k.Required)
+			}
+		}
+	})
+	for _, k := range driver.Kinds() {
+		if !seen[k.Name] {
+			t.Errorf("no provider's add lists %s", k.Name)
 		}
 	}
 }
