@@ -808,3 +808,45 @@ func (*c) method() { _ = &stdnet.Dialer{}; _ = stdnet.JoinHostPort("a", "1") }
 		t.Errorf("found %v, want %v", got, want)
 	}
 }
+
+// TestSSHGateDialRules pins what the gate's dialer refuses before any
+// lookup, one rule per case: only a host and port over tcp or udp, and an
+// IP literal is dialed as written, never looked up (the lookup here
+// answers 127.0.0.1 for every name, so a literal that went to it would be
+// refused as this computer).
+func TestSSHGateDialRules(t *testing.T) {
+	gateStubInterfaces(t)
+	saved := gateLookup
+	t.Cleanup(func() { gateLookup = saved })
+	var asked []string
+	gateLookup = func(_ context.Context, host string) ([]net.IP, error) {
+		asked = append(asked, host)
+		return ips("127.0.0.1"), nil
+	}
+	const socket = "never to a socket on this computer"
+	cases := []struct {
+		rule, network, addr string
+		want                []string // nil: refused
+		why                 string
+	}{
+		{rule: "a unix socket path is refused", network: "unix", addr: "/tmp/agent.sock", why: socket},
+		{rule: "a unix network is refused even with a host and port", network: "unix", addr: "203.0.113.5:22", why: socket},
+		{rule: "an address with no port is refused", network: "tcp", addr: "203.0.113.5", why: socket},
+		{rule: "a raw ip network is refused", network: "ip4", addr: "203.0.113.5:22", why: socket},
+		{rule: "tcp to an IPv4 literal is dialed as written", network: "tcp", addr: "203.0.113.5:22", want: []string{"203.0.113.5:22"}},
+		{rule: "udp to an IPv4 literal is dialed as written", network: "udp", addr: "203.0.113.5:53", want: []string{"203.0.113.5:53"}},
+		{rule: "tcp6 to an IPv6 literal is dialed as written", network: "tcp6", addr: "[2001:db8::5]:22", want: []string{"[2001:db8::5]:22"}},
+	}
+	for _, c := range cases {
+		got, err := gateDialAddrs(context.Background(), c.network, c.addr)
+		switch {
+		case c.want == nil && (err == nil || !strings.Contains(err.Error(), c.why)):
+			t.Errorf("%s: %q %v, want refused: %s", c.rule, got, err, c.why)
+		case c.want != nil && (err != nil || !slices.Equal(got, c.want)):
+			t.Errorf("%s: %q %v, want %q", c.rule, got, err, c.want)
+		}
+	}
+	if len(asked) > 0 {
+		t.Errorf("the dialer looked up %q: a literal or a refused address is never resolved", asked)
+	}
+}

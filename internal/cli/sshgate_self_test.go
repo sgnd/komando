@@ -6,6 +6,7 @@ import (
 	"net"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"golang.org/x/crypto/ssh"
@@ -68,4 +69,38 @@ func TestGateSeesOwnAddresses(t *testing.T) {
 		}
 	}
 	t.Skip("SKIPPED: this computer has no address but loopback; TestGateLocalAddr pins own addresses through gateStubInterfaces")
+}
+
+// TestSSHGateHostKeyTarget: a key's command on a server whose pinned host
+// key is this computer's own is refused as here, also when another host
+// key file of this computer cannot be read as a key.
+func TestSSHGateHostKeyTarget(t *testing.T) {
+	invHome(t)
+	gateStubInterfaces(t)
+	k, _, _ := ed25519.GenerateKey(rand.Reader)
+	own, _ := ssh.NewPublicKey(k)
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "ssh_host_aaa_key.pub"), []byte("not a key\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "ssh_host_ed25519_key.pub"), ssh.MarshalAuthorizedKey(own), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	saved := sshdHostKeys
+	sshdHostKeys = filepath.Join(dir, "ssh_host_*_key.pub")
+	t.Cleanup(func() { sshdHostKeys = saved })
+	err := store.Update(store.Save(), func(st *store.State) error {
+		st.Hosts["lanbox"] = &store.Host{Name: "lanbox", Address: "203.0.113.7", Port: 2222, User: "u"}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := sshx.PinHostKey("203.0.113.7:2222", own, false); err != nil {
+		t.Fatal(err)
+	}
+	_, _, e := gateCheck([]string{"host", "ssh", "exec", "lanbox", "--", "uptime"}, fullKey)
+	if e == nil || e.Code != "SSH_GATE_REFUSED" || !strings.Contains(e.Message, "the server lanbox is on this computer (its host key is this computer's own)") {
+		t.Errorf("a server with this computer's host key: %+v", e)
+	}
 }

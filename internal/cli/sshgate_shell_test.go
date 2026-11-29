@@ -383,3 +383,18 @@ func TestSSHGateAgentCaller(t *testing.T) {
 		})
 	}
 }
+
+// TestSSHGateShellSelectorName: a server whose name is a selector is no
+// listed server, also when the selector finds that server alone.
+func TestSSHGateShellSelectorName(t *testing.T) {
+	invHome(t)
+	gateStubInterfaces(t)
+	err := store.Update(store.Save(), func(st *store.State) error {
+		st.Hosts["all"] = &store.Host{Name: "all", User: "u", Address: "203.0.113.5"}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	wantShellRefused(t, shellKey, "no server in your list", "host ssh shell all")
+}
