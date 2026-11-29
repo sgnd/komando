@@ -52,6 +52,22 @@ func (l *lexer) heredocBodies() {
 	}
 }
 
+// subLine reads the line of a $( ), <( ) or >( ). The here-documents the
+// outer line started stay pending: bash, dash and zsh read their bodies
+// after the outer line, not at a line break inside the substitution. One
+// started in the substitution and still pending when it closes has no
+// body the shells agree on, so it is unreadable.
+func (l *lexer) subLine() []Token {
+	outer := l.heredocs
+	l.heredocs = nil
+	toks := l.line(true)
+	for _, d := range l.heredocs {
+		(*d.toks)[d.at].Body = unreadableMark
+	}
+	l.heredocs = outer
+	return toks
+}
+
 // heredoc starts the here-document whose delimiter is the word w, which
 // ended at l.i. The shell reads a \r as part of a word where komando's
 // reader sees a blank: one right after the word is part of the delimiter,

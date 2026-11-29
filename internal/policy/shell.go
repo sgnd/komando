@@ -186,7 +186,7 @@ func (l *lexer) line(inSub bool) []Token {
 			inWord, quoted = true, true
 		case c == '$' && next == '(', (c == '<' || c == '>') && next == '(':
 			l.i += 2
-			l.subs = append(l.subs, l.line(true))
+			l.subs = append(l.subs, l.subLine())
 			proc = l.lastSub(!inWord, c == '<')
 			cur.WriteString(Sub)
 			inWord, expands = true, true
@@ -379,7 +379,7 @@ func (l *lexer) dquote(cur *strings.Builder) (expands, code bool) {
 			l.i += 2
 		case c == '$' && l.i+1 < len(s) && s[l.i+1] == '(':
 			l.i += 2
-			l.subs = append(l.subs, l.line(true))
+			l.subs = append(l.subs, l.subLine())
 			l.dq = l.subs[len(l.subs)-1]
 			cur.WriteString(Sub)
 			expands = true
