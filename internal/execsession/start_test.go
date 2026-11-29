@@ -368,7 +368,8 @@ func TestStartScriptTimeoutKeepsOutput(t *testing.T) {
 // still prints into the output.
 func TestStartScriptTimeoutLeavesNoWriter(t *testing.T) {
 	home := t.TempDir()
-	run := startRun("(trap '' TERM; while :; do echo x; sleep 0.1; done) & sleep 30")
+	// 8 KiB a line: BSD head buffers what it writes to out.log by 4 KiB
+	run := startRun("(trap '' TERM; while :; do printf '%8192s\\n' x; sleep 0.1; done) & sleep 30")
 	got, code := runStart(t, home, Start{ID: testID, Run: run, Timeout: time.Second, LogMax: 1 << 20}, "", fakeSetsid(t, "0", true))
 	if code != 0 {
 		t.Fatalf("exit %d, %q", code, got)
