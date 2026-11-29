@@ -59,14 +59,9 @@ func TestSecretValueInArgsRefusedFirst(t *testing.T) {
 	for _, tc := range []struct{ id, hint string }{
 		{"credential.password.add", "--from-env"},
 		{"credential.token.add", "--from-env"},
-		{"secret.check", "type it"},
 	} {
 		t.Run(tc.id, func(t *testing.T) {
 			invHome(t)
-			if tc.id == "secret.check" {
-				t.Setenv("PW", "s3cret-value-1")
-				mustRun(t, "credential", "password", "add", "db-pass", "--from-env", "PW")
-			}
 			words := strings.Split(tc.id, ".")
 			again := "run `komando " + strings.Join(words, " ") + " NAME` and type it (hidden)"
 			// T4: the value given first is never repeated either
@@ -78,21 +73,16 @@ func TestSecretValueInArgsRefusedFirst(t *testing.T) {
 			}
 			// T4: a typo in the group word: the line in the hint ends after the name
 			typo := append([]string{"credentail"}, words[1:]...)
-			if tc.id == "secret.check" {
-				typo = []string{"secrt", "check"}
-			}
 			if e := wantCode(t, "USAGE", append(typo, "db-pass", "hunter22-typed")...); strings.Contains(e.Message+e.Hint, "hunter22") {
 				t.Errorf("typo line: %+v", e)
 			}
-			if tc.id != "secret.check" {
-				if _, err := vault.Get("db-pass"); err == nil {
-					t.Error("a value on the command line was saved")
-				}
+			if _, err := vault.Get("db-pass"); err == nil {
+				t.Error("a value on the command line was saved")
 			}
 		})
 	}
 	for id := range secretValueLeaves {
-		if !slices.Contains([]string{"credential.password.add", "credential.token.add", "secret.check"}, id) {
+		if !slices.Contains([]string{"credential.password.add", "credential.token.add"}, id) {
 			t.Errorf("%s reads a secret's value but has no row here", id)
 		}
 	}

@@ -8,7 +8,7 @@ import (
 	"github.com/sgnd/komando/internal/out"
 )
 
-// SQL classification is the second safety layer for `komando db`. The first
+// SQL classification is the second safety layer for `komando database KIND query`. The first
 // is the database itself: queries without --write run in a read-only
 // transaction, so a statement this code misjudges is still refused there.
 // The classifier exists to give a clear error before anything is sent, and
@@ -540,7 +540,7 @@ func explainTarget(ts []token) ([]token, bool) {
 	return nil, analyze
 }
 
-// classifyStatement rates one statement. strict (komando db) refuses
+// classifyStatement rates one statement. strict (komando database query) refuses
 // transaction control and changes to the settings komando's checks rely
 // on; a restore (not strict) checks those itself and only wants the rules.
 func classifyStatement(ts []token, strict bool) (Risk, []string, error) {
@@ -555,7 +555,7 @@ func classifyStatement(ts []token, strict bool) (Risk, []string, error) {
 		}
 		return 0, nil, out.Errf(out.ExitUsage, "SQL_TX_CONTROL",
 			"leave transactions to komando: without --write it runs a read-only transaction, with --write one transaction that --dry-run rolls back",
-			"%s is not allowed in komando db", first)
+			"%s is not allowed in komando database query", first)
 	}
 	if first == "EXPLAIN" {
 		inner, analyze := explainTarget(ts)
@@ -705,12 +705,12 @@ func settingAllowed(name string) error {
 	if txSettings[name] {
 		return out.Errf(out.ExitUsage, "SQL_TX_CONTROL",
 			"leave transactions to komando: without --write it runs a read-only transaction, with --write one transaction that --dry-run rolls back",
-			"changing %s is not allowed in komando db", strings.ToLower(name))
+			"changing %s is not allowed in komando database query", strings.ToLower(name))
 	}
 	if stringRules[name] {
 		return out.Errf(out.ExitUsage, "SQL_STRING_RULES",
 			"leave this setting alone: komando checks SQL with the server's default string rules",
-			"changing %s is not allowed in komando db", strings.ToLower(name))
+			"changing %s is not allowed in komando database query", strings.ToLower(name))
 	}
 	return nil
 }

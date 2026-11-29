@@ -157,11 +157,11 @@ the command (`komando database postgres backup` → `database`), as listed in
 
 | Name | Holds | Examples |
 |---|---|---|
-| `<noun>.go` | the command and what most of its verbs share | `host.go`, `db.go`, `cluster.go` |
+| `<noun>.go` | the command and what most of its verbs share | `host.go`, `database.go`, `cluster.go` |
 | `<noun>_<verb>.go` | one verb, when it is big enough for its own file | `fs_replace.go`, `credential_key_uninstall.go` |
-| `<noun>_<topic>.go` | one part of the noun | `db_dump_tls.go`, `conn_tls.go`, `cluster_swarm.go` |
+| `<noun>_<topic>.go` | one part of the noun | `database_dump_tls.go`, `conn_tls.go`, `cluster_swarm.go` |
 
-- Join words with `_`; never glue them (`db_dump.go`, not `dbdump.go`).
+- Join words with `_`; never glue them (`database_dump.go`, not `databasedump.go`).
 - Never shorten a noun or invent a prefix (`cluster_kctl.go`, not
   `kctl.go`; `user.go`, not `ops_user.go`).
 - A topic may have parts of its own: `cluster_kctl_change.go` is part of
@@ -198,6 +198,7 @@ a reason; `internal/layout` reads this table.
 | `platform` | process helpers that differ per operating system |
 | `prompter` | the question engine behind `form` |
 | `readonly` | holding `--read-only` to its promise |
+| `rename` | the rename engine that every noun's own `rename` command calls: references follow, one write |
 | `risk` | the one table of what each command and flag needs before it runs |
 | `root` | the command tree, the global flags and the start of every command |
 | `select` | selectors: `@group`, `tag:x`, `kind:x` |
@@ -212,7 +213,7 @@ a reason; `internal/layout` reads this table.
 
 ## Tests
 
-- A test of one file sits next to it: `db_dump.go` → `db_dump_test.go`.
+- A test of one file sits next to it: `database_dump.go` → `database_dump_test.go`.
 - A test that checks one rule across many files is named for the rule:
   `standard_test.go`, `message_style_test.go`, `agent_golden_test.go`.
 - Expected output and other test data go in `testdata/`. Golden files are

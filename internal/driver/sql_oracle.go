@@ -283,7 +283,7 @@ func oracleStatement(ts []token) (Risk, []string, error) {
 	}
 	switch first {
 	case "EXPLAIN":
-		return 0, nil, out.Errf(out.ExitUsage, "USAGE", "use `komando db explain CONN SQL`: it shows the plan with DBMS_XPLAN",
+		return 0, nil, out.Errf(out.ExitUsage, "USAGE", "komando does not send EXPLAIN PLAN; read a plan of a statement that ran from V$SQL_PLAN with a query",
 			"EXPLAIN PLAN writes into PLAN_TABLE")
 	case "AUDIT", "NOAUDIT":
 		flag("sql-server-config")
@@ -312,7 +312,7 @@ func oracleStatement(ts []token) (Risk, []string, error) {
 			w == "SET" && word(i+1) == "TRANSACTION":
 			return 0, nil, out.Errf(out.ExitUsage, "SQL_TX_CONTROL",
 				"leave transactions to komando: without --write it runs a read-only transaction, with --write one transaction that --dry-run rolls back",
-				"%s is not allowed in komando db", strings.ToLower(w))
+				"%s is not allowed in komando database query", strings.ToLower(w))
 		case (w == "EXECUTE" || w == "EXEC") && first != "GRANT" && first != "REVOKE":
 			flag("sql-opaque")
 		case remotePackages[name], oracleXMLParse[name] && builtXML(ts, i+1):
@@ -412,39 +412,6 @@ func OracleDone(sql string) bool {
 		}
 	}
 	return last == ';'
-}
-
-// oracleExplainable reports the DDL that Oracle's EXPLAIN PLAN takes
-// without running it: CREATE TABLE, CREATE INDEX and ALTER INDEX.
-func oracleExplainable(sql string) bool {
-	_, toks, err := splitSQL(sql, dialects["oracle"])
-	if err != nil || len(toks) != 1 {
-		return false
-	}
-	var w []string
-	for _, t := range toks[0] {
-		if t.word != "" && len(w) < 4 {
-			w = append(w, t.word)
-		}
-	}
-	if block, defines := unitWords(toks[0]); len(w) < 2 || block || defines {
-		return false
-	}
-	switch w[0] {
-	case "ALTER":
-		return w[1] == "INDEX"
-	case "CREATE":
-		for _, x := range w[1:] {
-			switch x {
-			case "TABLE", "INDEX":
-				return true
-			case "UNIQUE", "BITMAP", "MULTIVALUE", "GLOBAL", "PRIVATE", "TEMPORARY":
-			default:
-				return false
-			}
-		}
-	}
-	return false
 }
 
 // oracleXMLParse turn text into XML: a DTD or entity in that text names a

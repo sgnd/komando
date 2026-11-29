@@ -39,8 +39,12 @@ jobs:
         with:
           go-version-file: go.mod
       - run: make lint
-      # the e2e lab's own build (internal/store/home_lab.go), which make lint never compiles
-      - run: go vet -tags e2elab ./internal/store/ ./cmd/komando && go test -timeout 20m -tags e2elab -run TestLabAccountHome ./internal/store/
+      # the e2e lab's own build (internal/store/home_lab.go, internal/releasesig/keys_lab.go),
+      # which make lint never compiles
+      - run: |
+          go vet -tags e2elab ./internal/store/ ./internal/releasesig/ ./cmd/komando
+          go test -timeout 20m -tags e2elab -run TestLabAccountHome ./internal/store/
+          go test -tags e2elab -run TestLabReleaseKey ./internal/releasesig/
       # the move to format 3 killed at each of its steps (internal/store/migrate3_hook.go),
       # which only a build with the migratehook tag has (Audit E1 M3)
       - run: go test -timeout 20m -tags migratehook -run '^(TestMigrate3CrashAtEachStep|TestMigrate3KilledBeforeCommit)$' ./internal/store/
@@ -113,6 +117,11 @@ jobs:
   # Windows: komando builds there natively and runs, and every unit test
   # runs; a test that needs Unix (a POSIX shell, file modes) says so when it
   # skips. The console tests use a Windows pseudo console (ConPTY).
+  # scripts/windows-watchdog.ps1 guards the job: at minute 50 it prints the
+  # process tree, go.exe's thread waits, the go-build executables and
+  # Defender's state, then kills the go test tree. The internal/cli step
+  # runs first with its own watchdog (minute 9, step limit 10) to name a
+  # hang in the build or start of that one large test binary early.
   windows:
     name: Windows
     runs-on: windows-latest
@@ -145,12 +154,66 @@ jobs:
           $started = Join-Path $env:RUNNER_TEMP 'watchdog-started.txt'
           $proc = Start-Process -FilePath powershell.exe -WindowStyle Hidden -PassThru -ArgumentList @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $script, $deadline, $dump, $stop, $started)
           Set-Content -Path (Join-Path $env:RUNNER_TEMP 'watchdog-pid') -Value $proc.Id
+      # One temp folder for the whole job (C735): TEMP, TMP and GOTMPDIR
+      # name the same folder under RUNNER_TEMP before any Go step, so the
+      # go build files, each test's t.TempDir and the throwaway home
+      # (internal/testhome) share one drive. The folder gives this user
+      # full access, as the user's own Temp folder does, so a file a test
+      # makes there is not the administrators' alone.
+      - name: One temp folder for the job
+        shell: powershell
+        run: |
+          $tmp = Join-Path $env:RUNNER_TEMP 'tmp'
+          New-Item -ItemType Directory -Force -Path $tmp | Out-Null
+          $me = [Security.Principal.WindowsIdentity]::GetCurrent().User.Value
+          icacls $tmp /grant "*${me}:(OI)(CI)F"
+          if ($LASTEXITCODE -ne 0) {
+            Write-Host "::error::icacls could not give this user full access to $tmp"
+            exit 1
+          }
+          foreach ($name in 'TEMP', 'TMP', 'GOTMPDIR') {
+            Add-Content -Path $env:GITHUB_ENV -Value "$name=$tmp" -Encoding Ascii
+          }
+          Write-Host "TEMP, TMP and GOTMPDIR: $tmp"
+          icacls $tmp
       - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
         with:
           go-version-file: go.mod
       - run: go vet ./...
       - run: go build -o komando.exe ./cmd/komando
       - run: ./komando.exe --version
+      # internal/cli is the largest test package. This step builds and starts
+      # its test binary without running a test, so a hang there is named
+      # in 10 minutes, with its own watchdog (minute 9) and the elapsed time
+      # printed, and the full run below reuses the build cache.
+      - name: Build and start the internal/cli test binary
+        timeout-minutes: 10
+        shell: powershell
+        env:
+          KOMANDO_KEYCHAIN: "off"
+          KOMANDO_REQUIRE_PWSH: "1"
+        run: |
+          $script = Join-Path $env:GITHUB_WORKSPACE 'scripts/windows-watchdog.ps1'
+          $deadline = [DateTime]::UtcNow.AddMinutes(9).Ticks
+          $dump = Join-Path $env:RUNNER_TEMP 'watchdog-cli-dump.txt'
+          $stop = Join-Path $env:RUNNER_TEMP 'watchdog-cli-stop'
+          $started = Join-Path $env:RUNNER_TEMP 'watchdog-cli-started.txt'
+          $proc = Start-Process -FilePath powershell.exe -WindowStyle Hidden -PassThru -ArgumentList @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $script, $deadline, $dump, $stop, $started)
+          $clock = [Diagnostics.Stopwatch]::StartNew()
+          go test -count=1 -run '^$' ./internal/cli
+          $code = $LASTEXITCODE
+          Write-Host ('internal/cli build and start: {0:N1} s, exit {1}' -f $clock.Elapsed.TotalSeconds, $code)
+          New-Item -ItemType File -Force -Path $stop | Out-Null
+          if (Test-Path $dump) {
+            [void]$proc.WaitForExit(90000)
+          }
+          Stop-Process -Id $proc.Id -Force -ErrorAction SilentlyContinue
+          if (Test-Path $dump) {
+            Write-Host '::error::watchdog fired: the internal/cli test binary did not start in 9 minutes'
+            Get-Content $dump
+            exit 1
+          }
+          exit $code
       # KOMANDO_KEYCHAIN=off: test vaults keep their key in a file, as on
       # the Linux runner, not in the runner's Credential Manager.
       # KOMANDO_REQUIRE_PWSH=1: the generated PowerShell scripts are parsed
