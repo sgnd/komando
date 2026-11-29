@@ -49,7 +49,8 @@ func (c simpleCommand) name() string { return strings.ToLower(path.Base(c.args[0
 func simpleCommands(cmd string) (cmds []simpleCommand, whole bool) {
 	at := folder{known: !setsCompose(cmd)}
 	whole = true
-	return commandsIn(cmd, 0, &at, &whole), whole
+	budget := readBudget(len(cmd))
+	return commandsIn(cmd, 0, &at, &whole, &budget), whole
 }
 
 // readingDepth is how many levels of text handed to a shell (sh -c, eval,
@@ -88,7 +89,13 @@ func setsCompose(cmd string) bool {
 	return true
 }
 
-func commandsIn(cmd string, depth int, at *folder, whole *bool) []simpleCommand {
+// commandsIn reads the commands of cmd at depth. Text handed on that it
+// cannot read (unreadableMark, past readingDepth, past the budget, a lone
+// \r) makes the line not whole.
+func commandsIn(cmd string, depth int, at *folder, whole *bool, budget *int) []simpleCommand {
+	if loneCR(cmd) {
+		*whole = false
+	}
 	var out []simpleCommand
 	for _, line := range Tokens(cmd) {
 		var cur simpleCommand
@@ -113,6 +120,9 @@ func commandsIn(cmd string, depth int, at *folder, whole *bool) []simpleCommand 
 				cur.args = append(cur.args, t.Text)
 			case isRedirect(t.Text):
 				cur.stdin = cur.stdin || t.Text[0] == '<'
+				if t.Text == "<<" && i+1 < len(line) && line[i+1].Body == unreadableMark {
+					*whole = false // the shell may end this here-document elsewhere
+				}
 				i++ // a redirect's file is not an argument
 			default:
 				flush()
@@ -127,8 +137,12 @@ func commandsIn(cmd string, depth int, at *folder, whole *bool) []simpleCommand 
 		flush()
 		for _, s := range scripts(line) {
 			switch {
+			case strings.Contains(s, unreadableMark):
+				*whole = false
+			case depth < readingDepth && spend(budget, s):
+				out = append(out, commandsIn(s, depth+1, at, whole, budget)...)
 			case depth < readingDepth:
-				out = append(out, commandsIn(s, depth+1, at, whole)...)
+				*whole = false // past the budget of text read for this line
 			case strings.TrimSpace(s) != "":
 				*whole = false // text handed to a shell, past the level the readers follow
 			}
@@ -160,7 +174,7 @@ var wrappers = map[string]wrapper{
 	"stdbuf":   {valued: "ioe", long: []string{"--input", "--output", "--error"}},
 	"xargs":    {valued: "IiEeLlnPsdaR", long: []string{"--arg-file", "--delimiter", "--max-lines", "--max-args", "--max-procs", "--max-chars", "--replace", "--eof", "--process-slot-var"}},
 	"chroot":   {long: []string{"--userspec", "--groups"}, operands: 1},
-	"flock":    {valued: "wEn", long: []string{"--timeout", "--conflict-exit-code"}, operands: 1},
+	"flock":    {valued: "wE", long: []string{"--timeout", "--wait", "--conflict-exit-code"}, operands: 1},
 	"nohup":    {},
 	"setsid":   {},
 	"time":     {valued: "fo", long: []string{"--format", "--output"}},
@@ -416,4 +430,12 @@ func DockerRuns(cmd string) []DockerRun {
 		}
 	}
 	return runs
+}
+
+// loneCR says cmd has a \r that no \n follows, before its end. The shell
+// reads it as part of a word (a here-document's delimiter, a word before
+// #) where the lexer sees a blank, so the line may mean something else to
+// the shell. One at the very end only ends the last word.
+func loneCR(cmd string) bool {
+	return strings.Count(strings.TrimSuffix(cmd, "\r"), "\r") != strings.Count(cmd, "\r\n")
 }
