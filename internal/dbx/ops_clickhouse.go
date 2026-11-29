@@ -68,6 +68,6 @@ GROUP BY database, table ORDER BY total_bytes DESC LIMIT %d`, max(limit, 1)))
 // chNoLocks is db locks on ClickHouse, which has no row locks to wait for.
 func chNoLocks() error {
 	return out.Errf(out.ExitUsage, "NOT_SUPPORTED",
-		"ClickHouse has no locks that queries wait for: `komando database clickhouse query CONN 'SELECT * FROM system.processes'` shows what runs, and `komando database clickhouse query CONN 'SELECT * FROM system.mutations WHERE NOT is_done'` the changes still waiting",
+		"ClickHouse has no locks that queries wait for: `komando database clickhouse query NAME 'SELECT * FROM system.processes'` shows what runs, and `komando database clickhouse query NAME 'SELECT * FROM system.mutations WHERE NOT is_done'` the changes still waiting",
 		"db locks is not available for clickhouse")
 }

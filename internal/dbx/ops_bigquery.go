@@ -183,6 +183,6 @@ ORDER BY total_logical_bytes DESC LIMIT %d`, region, max(limit, 1)))
 
 func bqNoLocks() error {
 	return out.Errf(out.ExitUsage, "NOT_SUPPORTED",
-		"BigQuery has no locks to wait for: a query on INFORMATION_SCHEMA.JOBS (`komando database bigquery query CONN`) shows the jobs that are not done",
+		"BigQuery has no locks to wait for: a query on INFORMATION_SCHEMA.JOBS (`komando database bigquery query NAME`) shows the jobs that are not done",
 		"db locks is not available for bigquery")
 }

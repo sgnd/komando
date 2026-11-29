@@ -123,7 +123,7 @@ func Open(ctx context.Context, rawURL string, t driver.Target, password string, 
 		}
 	case "mongodb":
 		return nil, out.Errf(out.ExitUsage, "NOT_SUPPORTED",
-			"on MongoDB use `komando database mongodb query CONN '{\"find\": ...}'`; for a backup, run mongodump on a server with `komando host ssh exec`",
+			"on MongoDB use `komando database mongodb query NAME '{\"find\": ...}'`; for a backup, run mongodump on a server with `komando host ssh exec`",
 			"this db command is for SQL databases, not MongoDB")
 	default:
 		return nil, out.Usage("%s conns do not take SQL", t.Kind.Name)
@@ -670,7 +670,7 @@ func queryErr(kind string, ctx context.Context, err error) error {
 		case "57014": // query_canceled (statement_timeout)
 			return out.Errf(out.ExitTimeout, "TIMEOUT", "narrow the query (WHERE, LIMIT) or raise --timeout", "%s", pe.Message)
 		}
-		return out.Errf(out.ExitRemote, "DB_ERROR", "fix the SQL; read the table's columns from the catalog with `komando database KIND query CONN`", "%s (SQLSTATE %s)", pe.Message, pe.Code)
+		return out.Errf(out.ExitRemote, "DB_ERROR", "fix the SQL; read the table's columns from the catalog with `komando database KIND query NAME`", "%s (SQLSTATE %s)", pe.Message, pe.Code)
 	}
 	switch kind {
 	case "mysql":
@@ -690,7 +690,7 @@ func queryErr(kind string, ctx context.Context, err error) error {
 	if kind == "sqlite" && (strings.Contains(msg, "readonly database") || strings.Contains(msg, "query_only")) {
 		return writeRequired("statement")
 	}
-	return out.Errf(out.ExitRemote, "DB_ERROR", "fix the SQL; read the table's columns from the catalog with `komando database KIND query CONN`", "%s", msg)
+	return out.Errf(out.ExitRemote, "DB_ERROR", "fix the SQL; read the table's columns from the catalog with `komando database KIND query NAME`", "%s", msg)
 }
 
 // pinCA makes every TLS attempt check the server's certificate against

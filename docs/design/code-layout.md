@@ -159,7 +159,7 @@ the command (`komando database postgres backup` → `database`), as listed in
 |---|---|---|
 | `<noun>.go` | the command and what most of its verbs share | `host.go`, `database.go`, `cluster.go` |
 | `<noun>_<verb>.go` | one verb, when it is big enough for its own file | `fs_replace.go`, `credential_key_uninstall.go` |
-| `<noun>_<topic>.go` | one part of the noun | `database_dump_tls.go`, `conn_tls.go`, `cluster_swarm.go` |
+| `<noun>_<topic>.go` | one part of the noun | `database_dump_tls.go`, `host_login.go`, `cluster_swarm.go` |
 
 - Join words with `_`; never glue them (`database_dump.go`, not `databasedump.go`).
 - Never shorten a noun or invent a prefix (`cluster_kctl.go`, not
@@ -184,6 +184,7 @@ a reason; `internal/layout` reads this table.
 | `cmdid` | the stable command IDs |
 | `common` | small helpers nearly every command uses (state, timeouts, fan-out, audit) |
 | `confirm` | yes/no and typed confirmations |
+| `conn` | the entries of every type that is not a server or a VPN (databases, caches, queues, storage, clusters, registries): the add and edit bodies, access, TLS and URL checks that each type's own commands call (the conn noun itself is gone, C488) |
 | `errcodes` | the error catalog (`errcodes.go` is generated) |
 | `flag` | the shared flag types, flag synonyms and help for a mistyped flag |
 | `form` | the questions a typed command asks for what is missing |

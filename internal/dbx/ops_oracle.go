@@ -60,7 +60,7 @@ func lowerRows(rows []map[string]any, err error) ([]map[string]any, error) {
 // catalogErr says what to grant when a V$ or DBA_ view is out of reach.
 func catalogErr(err error, what string) error {
 	if n := oraNumber(err); n == 942 || n == 1031 {
-		return out.Errf(out.ExitRemote, "DB_PRIVILEGE", "grant the conn's user SELECT_CATALOG_ROLE (as an admin: GRANT SELECT_CATALOG_ROLE TO the user through `komando database oracle query CONN --write`), or use a conn with an admin user",
+		return out.Errf(out.ExitRemote, "DB_PRIVILEGE", "grant the conn's user SELECT_CATALOG_ROLE (as an admin: GRANT SELECT_CATALOG_ROLE TO the user through `komando database oracle query NAME --write`), or use a conn with an admin user",
 			"%s needs the V$ views, which this user cannot read", what)
 	}
 	return err

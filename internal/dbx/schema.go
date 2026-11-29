@@ -98,7 +98,7 @@ func Schema(ctx context.Context, db *sql.DB, kind string, names []string, timeou
 				}
 			}
 			if !found {
-				return nil, out.Errf(out.ExitNotFound, "TABLE_NOT_FOUND", "list the tables with `komando database KIND query CONN` on the catalog", "no table named %q", n)
+				return nil, out.Errf(out.ExitNotFound, "TABLE_NOT_FOUND", "list the tables with `komando database KIND query NAME` on the catalog", "no table named %q", n)
 			}
 		}
 	}
