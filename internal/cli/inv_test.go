@@ -143,8 +143,8 @@ func TestInvProtectedTwin(t *testing.T) {
 	if d["protected"] != true || d["warnings"] == nil || d["address"] != "db.example.com" {
 		t.Errorf("same server under another spelling: %v", d)
 	}
-	mustRun(t, "conn", "add", "maria", "mysql://shop@maria:3306/shop", "--protected")
-	d = mustRun(t, "conn", "add", "m2", "mysql://shop@MARIA.:3306/shop")
+	mustRun(t, "database", "mysql", "add", "maria", "mysql://shop@maria:3306/shop", "--protected")
+	d = mustRun(t, "database", "mysql", "add", "m2", "mysql://shop@MARIA.:3306/shop")
 	if d["protected"] != true || !strings.Contains(d["url"].(string), "@maria:3306") {
 		t.Errorf("conn twin: %v", d)
 	}
@@ -161,9 +161,10 @@ func TestInvProtectedEditNeedsYes(t *testing.T) {
 		t.Errorf("dry-run shows the stop: %v", d)
 	}
 	mustRun(t, "host", "ssh", "edit", "prod", "--add-tag", "x") // a label is no login change
-	mustRun(t, "conn", "add", "db", "postgres://a@10.0.0.5/app", "--protected")
-	wantCode(t, "PROTECTED_TARGET", "conn", "edit", "db", "--via", "jump")
-	wantCode(t, "PROTECTED_TARGET", "conn", "edit", "db", "--password-ref", "credential:x")
+	mustRun(t, "database", "postgres", "add", "db", "postgres://a@10.0.0.5/app", "--protected")
+	wantCode(t, "PROTECTED_TARGET", "database", "postgres", "edit", "db", "--via", "jump")
+	saveSecrets(t, "x")
+	wantCode(t, "PROTECTED_TARGET", "database", "postgres", "edit", "db", "--credential", "x")
 }
 
 func TestInvHostEditConflicts(t *testing.T) {
@@ -251,7 +252,7 @@ func TestInvKeys(t *testing.T) {
 		t.Errorf("hint: %+v", e)
 	}
 	// key edit takes a saved secret's name only (rule R2), says what it did,
-	// and clears with --unset like host and conn edit ('' still works)
+	// and clears with --unset like host and every type's edit ('' still works)
 	wantCode(t, "USAGE", "credential", "key", "edit", "k", "--passphrase-credential", "kp")
 	saveSecrets(t, "kp")
 	d = mustRun(t, "credential", "key", "edit", "k", "--passphrase-credential", "kp")
@@ -501,10 +502,10 @@ func TestInvRmSelector(t *testing.T) {
 	if d := mustRun(t, "list"); d["count"].(float64) != 2 {
 		t.Errorf("tmp-* removed: %v", d)
 	}
-	mustRun(t, "conn", "add", "r1", "rediss://default@10.0.0.7:6379/0")
-	mustRun(t, "conn", "add", "r2", "rediss://default@10.0.0.8:6379/0")
-	if d := mustRun(t, "conn", "rm", "kind:redis"); len(d["removed"].([]any)) != 2 {
-		t.Errorf("conn rm selector: %v", d)
+	mustRun(t, "cache", "redis", "add", "r1", "rediss://default@10.0.0.7:6379/0")
+	mustRun(t, "cache", "redis", "add", "r2", "rediss://default@10.0.0.8:6379/0")
+	if d := mustRun(t, "cache", "redis", "remove", "kind:redis"); len(d["removed"].([]any)) != 2 {
+		t.Errorf("remove selector: %v", d)
 	}
 	wantCode(t, "TARGET_NOT_FOUND", "host", "ssh", "remove", "nosuch")
 }

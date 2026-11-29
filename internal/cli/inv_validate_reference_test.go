@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/sgnd/komando/internal/capability"
+	"github.com/sgnd/komando/internal/store"
 )
 
 // Owner O-09: a reference is spelled credential:NAME. The spelling of
@@ -20,7 +21,7 @@ func TestOldReferenceSpellingRefused(t *testing.T) {
 		name string
 		args []string
 	}{
-		{"conn password", []string{"conn", "add", "web1", "postgres://app@10.0.0.5/shop", "--password-ref", "secret:web1-pass"}},
+		{"conn password", []string{"database", "postgres", "add", "web1", "postgres://app@10.0.0.5/shop", "--credential", "secret:web1-pass"}},
 		{"host env", []string{"host", "ssh", "add", "web1", "u@10.0.0.5", "--env", "PG=secret:web1-pass"}},
 		{"credential run env", append([]string{"credential", "run", "--env", "PG=secret:web1-pass"}, childArgs()...)},
 	} {
@@ -45,9 +46,9 @@ func TestOutsideStoreOnCredentialFlagRefused(t *testing.T) {
 		name string
 		args []string
 	}{
-		{"service env", []string{"conn", "add", "web1-db", "postgres://app@10.0.0.5/shop", "--password-ref", "env:WEB_PW", "--dry-run"}},
-		{"service file", []string{"conn", "add", "web1-db", "postgres://app@10.0.0.5/shop", "--password-ref", "file:/tmp/pw", "--dry-run"}},
-		{"service password", []string{"conn", "add", "web1-db", "postgres://app@10.0.0.5/shop", "--password-ref", "op://ops/db/password", "--dry-run"}},
+		{"service env", []string{"database", "postgres", "add", "web1-db", "postgres://app@10.0.0.5/shop", "--credential", "env:WEB_PW", "--dry-run"}},
+		{"service file", []string{"database", "postgres", "add", "web1-db", "postgres://app@10.0.0.5/shop", "--credential", "file:/tmp/pw", "--dry-run"}},
+		{"service password", []string{"database", "postgres", "add", "web1-db", "postgres://app@10.0.0.5/shop", "--credential", "op://ops/db/password", "--dry-run"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			invHome(t)
@@ -132,8 +133,8 @@ func TestCredentialWordNotSavedRefused(t *testing.T) {
 		setup, args []string // CRED in args is the word under test
 		show        []string
 	}{
-		{"conn add", nil, []string{"queue", "kafka", "add", "q1", "kafka://10.0.0.8:9093?tls=true", "--credential", "CRED"}, []string{"queue", "kafka", "show", "q1"}},
-		{"conn edit", []string{"queue", "kafka", "add", "q1", "kafka://10.0.0.8:9093?tls=true"}, []string{"queue", "kafka", "edit", "q1", "--credential", "CRED"}, []string{"queue", "kafka", "show", "q1"}},
+		{"queue add", nil, []string{"queue", "kafka", "add", "q1", "kafka://10.0.0.8:9093?tls=true", "--credential", "CRED"}, []string{"queue", "kafka", "show", "q1"}},
+		{"queue edit", []string{"queue", "kafka", "add", "q1", "kafka://10.0.0.8:9093?tls=true"}, []string{"queue", "kafka", "edit", "q1", "--credential", "CRED"}, []string{"queue", "kafka", "show", "q1"}},
 		{"storage add", nil, []string{"storage", "s3", "add", "b1", "s3://AKIAEXAMPLE@media/db?region=eu-west-1", "--credential", "CRED"}, []string{"storage", "s3", "show", "b1"}},
 		{"vpn add", nil, []string{"vpn", "socks", "add", "lab", "--proxy-address", "127.0.0.1:1080", "--user", "u", "--credential", "CRED"}, []string{"vpn", "socks", "show", "lab"}},
 		{"vpn edit", []string{"vpn", "socks", "add", "lab", "--proxy-address", "127.0.0.1:1080"}, []string{"vpn", "socks", "edit", "lab", "--user", "u", "--credential", "CRED"}, []string{"vpn", "socks", "show", "lab"}},
@@ -175,7 +176,13 @@ func TestCredentialWordNotSavedRefused(t *testing.T) {
 		t.Errorf("the warning for a missing secret: %q", w)
 	}
 	invHome(t)
-	mustRun(t, "conn", "add", "web1-db", "postgres://app@10.0.0.5/shop", "--password-ref", "credential:"+word)
+	// a name the vault lost: the CLI only names saved secrets, so the entry is written as an old home had it
+	if err := store.Update(store.Save(), func(s *store.State) error {
+		s.Conns["web1-db"] = &store.Conn{Name: "web1-db", Kind: "postgres", URL: "postgres://app@10.0.0.5/shop", PasswordRef: "credential:" + word}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
 	if d, _ := invRun(t, "doctor"); !strings.Contains(fmtAny(d), "not in the vault") || strings.Contains(fmtAny(d), word) {
 		t.Errorf("doctor on a missing secret: %v", d)
 	}

@@ -68,7 +68,7 @@ func TestLeafNotWeaker(t *testing.T) {
 
 // TestGoneCarriedRunsNotWeaker: until the switch to the v2.7 rows a leaf
 // runs today's rows (riskRows), so each command the cut removed is carried
-// by a command that runs at least as strict as it did (conn edit's
+// by a command that runs at least as strict as it did (the old edit's
 // protection-off row lives on in every type's edit, C564).
 func TestGoneCarriedRunsNotWeaker(t *testing.T) {
 	byID := map[string]*cobra.Command{}
