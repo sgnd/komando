@@ -49,7 +49,16 @@ func TestSchemaConnAddKinds(t *testing.T) {
 			t.Errorf("schema %v add: no kind %s in %+v", words, dk.Name, kinds)
 			continue
 		}
+		// a provider's schema lists the kinds of that provider only
+		for _, other := range kinds {
+			if od, ok := driver.Lookup(other.ID); !ok || !slices.Equal(entryWordsOfKind(od), words) {
+				t.Errorf("schema %v add lists %s, a kind of %v", words, other.ID, entryWordsOfKind(od))
+			}
+		}
 		k := kinds[i]
+		if k.ID == "k8s" && (!slices.Contains(k.Required, "credential") || slices.Contains(k.Optional, "ask-password")) {
+			t.Errorf("k8s add: it logs in with a whole kubeconfig, so --credential is required and --ask-password is not offered: required %v optional %v", k.Required, k.Optional)
+		}
 		d, ok := driver.Lookup(k.ID)
 		if !ok || k.Family != d.Family || !slices.Equal(k.URLSchemes, d.Schemes) || k.DisplayName == "" {
 			t.Errorf("%s: %+v", k.ID, k)
@@ -68,19 +77,5 @@ func TestSchemaConnAddKinds(t *testing.T) {
 	}
 	wantCode(t, "USAGE", "database", "sqlite", "add", "local", "sqlite:///var/lib/app.db", "--via", "web1")
 
-	for family := range connAddKinds {
-		if slices.Contains(movedTypes, typeWord(family)) { // the family db is the type database
-			continue // its adds are per provider, from the table
-		}
-		kinds, _ := schemaAddKinds[connKindSchema](t, family, "add")
-		for _, k := range kinds {
-			if k.Family != family {
-				t.Errorf("%s add lists %s, a %s kind", family, k.ID, k.Family)
-			}
-			if need := k.ID == "k8s"; slices.Contains(k.Required, "password-ref") != need || slices.Contains(k.Optional, "ask-password") == need {
-				t.Errorf("%s add, %s: required %v optional %v", family, k.ID, k.Required, k.Optional)
-			}
-		}
-	}
 	wantCode(t, "USAGE", "cluster", "kubernetes", "add", "prod-k8s", "k8s://api.cluster.example:6443")
 }
