@@ -10,6 +10,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/sgnd/komando/internal/capability"
 	"github.com/sgnd/komando/internal/engine"
 	"github.com/sgnd/komando/internal/version"
 
@@ -511,12 +512,20 @@ func gateWrites(c *cobra.Command, name string) string {
 }
 
 // gateRecipeWrites says why `snippet exec` may change something, or "": a
-// recipe komando runs as a read is marked read-only, and its filled-in
-// command passes the --read-only check.
+// built-in snippet reads when its tier is Read; a recipe komando runs as a
+// read is marked read-only, and its filled-in command passes the
+// --read-only check.
 func gateRecipeWrites(c *cobra.Command) string {
 	args := c.Flags().Args()
 	if len(args) != 2 {
 		return "" // a usage error: nothing runs
+	}
+	// exec runs the built-in before it looks for a recipe of that name
+	if b, ok := builtinSnippets.Lookup(args[0]); ok && snippetsOn {
+		if b.Tier != capability.Read {
+			return "the built-in snippet " + b.Name + " is not a read"
+		}
+		return ""
 	}
 	st, err := store.Load()
 	if err != nil {

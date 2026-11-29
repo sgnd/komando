@@ -8087,8 +8087,8 @@ Examples:
   komando host ssh shell db1
 
 Flags:
-      --attach string       come back to the session with this ID
   -h, --help[=true|false]   help for shell
+      --resume string       come back to the shell session with this ID
 
 Global Flags (all of them: komando --help):
       --dry-run[=true|false]   show what would run, changing nothing
