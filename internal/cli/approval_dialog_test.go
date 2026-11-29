@@ -413,10 +413,10 @@ func holdTurnFor(t *testing.T, d time.Duration) {
 func TestDialogWindowsGetTheirOwnTime(t *testing.T) {
 	log := filepath.Join(t.TempDir(), "runs")
 	t.Setenv(fakeHelperEnv, log)
-	shortWindows(t, time.Second, 700*time.Millisecond)
+	shortWindows(t, 2*time.Second, 700*time.Millisecond)
 	for tool, d := range dialogTools(t) {
 		t.Run(tool, func(t *testing.T) {
-			holdTurnFor(t, 800*time.Millisecond)
+			holdTurnFor(t, 1600*time.Millisecond)
 			ctx, cancel := context.WithTimeout(context.Background(), windowWait)
 			defer cancel()
 			start := time.Now()
@@ -425,7 +425,7 @@ func TestDialogWindowsGetTheirOwnTime(t *testing.T) {
 			if len(b) != 0 || !d.gaveUp(err) {
 				t.Errorf("typed %q, %v, gave up %v; want nobody answering", b, err, d.gaveUp(err))
 			}
-			if took < 1400*time.Millisecond {
+			if took < 2200*time.Millisecond {
 				t.Errorf("the windows closed %v after the request, before their own time ran out", took)
 			}
 			os.Remove(log)

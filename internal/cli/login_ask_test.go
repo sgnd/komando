@@ -140,6 +140,10 @@ func trustSSHD(t *testing.T, name, port string, key ssh.PublicKey) {
 	}
 }
 
+// ownLoginWindow is komando's own password window; TestMain replaces it
+// with one that finds no screen.
+var ownLoginWindow = askLoginOnScreen
+
 // loginWindow stands in for komando's password window: the person types
 // pw (or cancels, or there is no screen). It returns the texts shown.
 func loginWindow(t *testing.T, pw string, given, shown bool) *[]string {
@@ -760,10 +764,13 @@ func TestLoginAskWindowTimeAfterTheTurn(t *testing.T) {
 	trustSSHD(t, "web1", port, key)
 	setCallerEnv(t, "CLAUDECODE", "1")
 	linuxDialog(t)
-	shortWindows(t, time.Second, 700*time.Millisecond)
+	saved := askLoginOnScreen
+	askLoginOnScreen = ownLoginWindow
+	t.Cleanup(func() { askLoginOnScreen = saved })
+	shortWindows(t, 2*time.Second, 700*time.Millisecond)
 	run := []string{"host", "ssh", "exec", "web1", "--read-only", "--", "uptime"}
 
-	holdTurnFor(t, 800*time.Millisecond)
+	holdTurnFor(t, 1600*time.Millisecond)
 	if e := wantCode(t, "NEEDS_PERSON", run...); !strings.Contains(e.Message, "nobody answered") {
 		t.Errorf("windows nobody answered: %+v", e)
 	}
