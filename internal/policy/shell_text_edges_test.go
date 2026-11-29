@@ -178,25 +178,42 @@ func TestHereDocBodyComesAfterTheWholeLine(t *testing.T) {
 	}
 }
 
-// What a command prints into a file never reaches the shell after the
-// pipe. Output that may still reach it is read: another descriptor sent
-// to a file, a copy of a descriptor (an outer 2>&1 can make it the pipe),
-// a /dev or /proc name, a file komando cannot know.
-func TestOutputSentToAFileIsNotPiped(t *testing.T) {
+// What a command prints reaches the shell after the pipe unless its
+// output is closed (>&-). Output sent to a file reaches it too: zsh copies
+// it into the pipe as well (MULTIOS, on by default), and a name such as
+// //dev/stdout or a copy of a descriptor (an outer 2>&1) may be the pipe
+// in every shell.
+func TestOutputIsPipedUnlessClosed(t *testing.T) {
 	for _, cmd := range []string{
-		"echo 'rm /srv/app/x' > f | sh",
-		"echo 'rm /srv/app/x' >> f | sh",
-		"echo 'rm /srv/app/x' 1>f | sh",
-		"echo 'rm /srv/app/x' &> /dev/null | sh",
 		"echo 'rm /srv/app/x' >&- | sh",
-		"{ echo 'rm /srv/app/x'; } > f | sh",
-		"echo 'rm /srv/app/x' 2>&1 > f | sh",
+		"echo 'rm /srv/app/x' 1>&- | sh",
+		"echo 'rm /srv/app/x' > f >&- | sh",
 	} {
 		if hits := Check(cmd, nil); len(hits) != 0 {
 			t.Errorf("%q hits %v, want none", cmd, hits)
 		}
 	}
 	checkPairs(t, []casePair{
+		{"", "echo 'rm /srv/app/x' > f | sh", "rm-files"},
+		{"", "echo 'rm /srv/app/x' >> f | sh", "rm-files"},
+		{"", "echo 'rm /srv/app/x' >| f | sh", "rm-files"},
+		{"", "echo 'rm /srv/app/x' 1>f | sh", "rm-files"},
+		{"", "echo 'rm /srv/app/x' &> /dev/null | sh", "rm-files"},
+		{"", "echo 'rm /srv/app/x' > /dev/null | sh", "rm-files"},
+		{"", "echo 'rm /srv/app/x' > f |& sh", "rm-files"},
+		{"", "{ echo 'rm /srv/app/x'; } > f | sh", "rm-files"},
+		{"", "(echo 'rm /srv/app/x') > f | sh", "rm-files"},
+		{"", "echo 'rm /srv/app/x' 2>&1 > f | sh", "rm-files"},
+		{"", "echo 'rm /srv/app/x' >&- > f | sh", "rm-files"},
+		{"", "echo 'rm /srv/app/x' 2>&- | sh", "rm-files"},
+		{"", "cat <<EOF > f | sh\nrm /srv/app/x\nEOF\n", "rm-files"},
+		{"", "echo 'rm /srv/app/x' > //dev/stdout | sh", "rm-files"},
+		{"", "echo 'rm /srv/app/x' > /./dev/stdout | sh", "rm-files"},
+		{"", "echo 'rm /srv/app/x' > /usr/../dev/stdout | sh", "rm-files"},
+		{"", "echo 'rm /srv/app/x' > /DEV/stdout | sh", "rm-files"},
+		{"", "cd /dev && echo 'rm /srv/app/x' > stdout | sh", "rm-files"},
+		{"", "echo 'rm /srv/app/x' 2>&1 >&2- | sh", "rm-files"},
+		{"", "{ echo 'rm /srv/app/x' >&2-; } 2>&1 | sh", "rm-files"},
 		{"", "echo 'rm /srv/app/x' 2>/dev/null | sh", "rm-files"},
 		{"", "echo 'rm /srv/app/x' 3>f | sh", "rm-files"},
 		{"", "echo 'rm /srv/app/x' {fd}>f | sh", "rm-files"},
@@ -208,5 +225,42 @@ func TestOutputSentToAFileIsNotPiped(t *testing.T) {
 		{"", "echo 'rm /srv/app/x' > f > /dev/stdout | sh", "rm-files"},
 		{"", "echo 'rm /srv/app/x' > f 1<>/dev/stdout | sh", "rm-files"},
 		{"", "{ echo 'rm /srv/app/x'; } 2>/dev/null | sh", "rm-files"},
+	})
+}
+
+// A carriage return that printf or echo makes from an escape (\r, \x0d,
+// \015, \u000d) reaches the shell after the pipe as a real one: the text
+// is refused there as a lone \r would be. Printed text that no shell runs
+// is not.
+func TestCarriageReturnPrintedIntoAShellIsRefused(t *testing.T) {
+	for _, cmd := range []string{
+		`printf 'cat <<E\rOF\nE\rOF\nrm -rf /srv/app\nE\r\n' | sh`,
+		`echo -e 'cat <<E\rOF\nE\rOF\nrm -rf /srv/app\nE\r' | sh`,
+		`echo 'echo\r#; rm -rf /srv/app' | dash`,
+		`printf 'echo\x0d#; rm -rf /srv/app' | sh`,
+		`printf 'echo\015#; rm -rf /srv/app' | sh`,
+		`printf 'echo\u000d#; rm -rf /srv/app' | bash`,
+		`printf '%b' 'echo\r#; rm -rf /srv/app' | sh`,
+	} {
+		if hits := Check(cmd, nil); !refusedUnreadable(hits) {
+			t.Errorf("%s: hits %v, want the unreadable refusal", cmd, hits)
+		}
+	}
+	for _, cmd := range []string{`printf 'a\rb\n' | grep a`, `printf 'echo %s\n' a b | sh`, `echo -e 'uptime\n' | sh`} {
+		if hits := Check(cmd, nil); len(hits) != 0 {
+			t.Errorf("%s: hits %v, want none", cmd, hits)
+		}
+	}
+}
+
+// xargs hands its input to the command it runs as words: sh -c takes the
+// first as its text (all of it with -0, or as {} after -I). The input is
+// read as a script of that shell.
+func TestXargsIntoAShellReadsItsInput(t *testing.T) {
+	checkPairs(t, []casePair{
+		{"echo uptime | xargs -0 sh -c", "echo 'rm /srv/app/x' | xargs -0 sh -c", "rm-files"},
+		{"echo uptime | xargs sh -c", "echo 'rm /srv/app/x' | xargs sh -c", "rm-files"},
+		{"xargs -I{} bash -c {} <<< uptime", "xargs -I{} bash -c {} <<< 'rm /srv/app/x'", "rm-files"},
+		{"echo uptime | xargs sudo sh -c", "echo 'rm /srv/app/x' | xargs sudo sh -c", "rm-files"},
 	})
 }

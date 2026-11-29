@@ -249,7 +249,11 @@ func TestScriptsHandedToAShell(t *testing.T) {
 	if got := found(`echo 'rm /srv/x' | sh`); !slices.Contains(got, "rm /srv/x") {
 		t.Errorf("echo piped into sh: %q", got)
 	}
-	for _, line := range []string{`echo 'rm /srv/x' ; sh`, `echo 'rm /srv/x' && bash`, `echo 'rm /srv/x' > f | sh`, `echo | sh`, `printf | sh`} {
+	// zsh copies output sent to a file into the pipe as well (MULTIOS)
+	if got := found(`echo 'rm /srv/x' > f | sh`); !slices.Contains(got, "rm /srv/x") {
+		t.Errorf("echo into a file and a pipe into sh: %q, want rm /srv/x read", got)
+	}
+	for _, line := range []string{`echo 'rm /srv/x' ; sh`, `echo 'rm /srv/x' && bash`, `echo 'rm /srv/x' >&- | sh`, `echo | sh`, `printf | sh`} {
 		if got := found(line); len(got) != 0 {
 			t.Errorf("%q: %q, want the echoed text not run", line, got)
 		}

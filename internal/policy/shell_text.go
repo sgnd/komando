@@ -40,7 +40,7 @@ type lineCommand struct {
 	prints bool
 	top    bool // not inside a { } or ( ) group
 	group  bool // it ends a group: out is what the group prints
-	gone   bool // its output goes to a file, not into a pipe
+	gone   bool // its output is closed (>&-): nothing goes into a pipe
 }
 
 // scripts returns the text a line hands to a shell to run: sh -c '...',
@@ -179,31 +179,16 @@ func (c *lineCommand) redirect(r, file Token) {
 	}
 }
 
-// output follows where the redirect r sends the command's output. It is
-// gone only when it surely reaches no pipe: a file by name, or closed. A
-// copy of another descriptor (>&2) may be the pipe, as after an outer
-// 2>&1, and so may a /dev or /proc name or a name komando cannot know.
+// output follows whether the redirect r closes the command's output, the
+// one case in which it reaches no pipe (>&-). Output sent to a file still
+// reaches it: zsh copies it into the pipe as well (MULTIOS, on by
+// default), and a name (//dev/stdout) or a copy of a descriptor (>&2
+// after an outer 2>&1) may be the pipe in every shell. The last redirect
+// of the output decides.
 func (c *lineCommand) output(r, file Token) {
-	stdout := r.Fd == "" || r.Fd == "1"
-	switch op := r.Text; {
-	case op == ">&" && stdout && file.Text != "-" && IsDescriptor(file.Text):
-		c.gone = false
-	case op == "&>" || op == "&>>" || op[0] == '>' && stdout:
-		c.gone = sink(file)
-	case r.Fd == "1": // 1<>f, 1<&0
-		c.gone = false
+	if r.Fd == "" && r.Text[0] == '>' || r.Fd == "1" || r.Text == "&>" || r.Text == "&>>" {
+		c.gone = r.Text == ">&" && file.Text == "-" && !file.Quoted
 	}
-}
-
-// sink says output sent to the file f surely reaches no pipe.
-func sink(f Token) bool {
-	switch {
-	case f.Expands || f.Text == "":
-		return false
-	case f.Text == "/dev/null":
-		return true
-	}
-	return !strings.HasPrefix(f.Text, "/dev/") && !strings.HasPrefix(f.Text, "/proc/")
 }
 
 // isSub: the word t is one substitution, a <( ) when file, else a $( ).
@@ -267,9 +252,14 @@ func renderLine(toks []Token) string {
 	return strings.Join(parts, " ")
 }
 
+// crEscape is an escape that printf, echo -e or dash's echo prints as a
+// \r: \r, \x0d, \015, \0015, \u000d.
+var crEscape = regexp.MustCompile(`\\(r|x0?[dD]|[uU]0*[dD]|0{0,2}15)`)
+
 // printed is what the command c prints, when komando can know it: the
 // words of echo or printf, the input cat (with no file) and tee pass on,
-// and a string that stands alone, which PowerShell prints.
+// and a string that stands alone, which PowerShell prints. Text with a \r
+// escape is unreadableMark.
 func printed(c lineCommand) (string, bool) {
 	if len(c.words) == 1 && c.words[0].Quoted {
 		return strings.TrimSuffix(strings.TrimPrefix(c.words[0].Text, "@\n"), "\n@"), true // 'text', or @' here-string '@
@@ -279,7 +269,11 @@ func printed(c lineCommand) (string, bool) {
 		return "", false
 	}
 	words := args[1:]
-	switch strings.ToLower(path.Base(args[0])) {
+	name := strings.ToLower(path.Base(args[0]))
+	if (name == "echo" || name == "printf") && crEscape.MatchString(strings.Join(words, " ")) {
+		return unreadableMark, true // a \r for the shell, a blank for komando's reader (see loneCR)
+	}
+	switch name {
 	case "echo":
 		for len(words) > 0 && (words[0] == "-n" || words[0] == "-e" || words[0] == "-E" || words[0] == "-ne" || words[0] == "-en") {
 			words = words[1:]

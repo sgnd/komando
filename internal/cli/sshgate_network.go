@@ -147,7 +147,7 @@ komando computer, it says the command did not come through a key.`,
 // refuses (gateLocalTarget). Its rules, lettered as in the U107 note, are
 // in internal/cli/kit/gatehere: (a) nothing through the gate writes the
 // gate, the key files, a start file or komando's own files, by any name;
-// (d) only readings and the typed service, package and file-read commands
+// (d) only readings and the typed package and file-read commands
 // run, exec is a shell and the dangerous tier is refused; (e) the system
 // log copy of each record; (f) nothing runs as root. Beside them, the read
 // limit: no read of another user's home, of ~/.ssh or of komando's own
