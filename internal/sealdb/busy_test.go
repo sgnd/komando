@@ -3,6 +3,7 @@ package sealdb
 import (
 	"database/sql"
 	"errors"
+	"fmt"
 	"path/filepath"
 	"strings"
 	"sync/atomic"
@@ -203,5 +204,64 @@ func TestUpdateGivesUpByWriteWait(t *testing.T) {
 	}
 	if early := writeWait - busyTimeout - 20*time.Millisecond; took < early {
 		t.Fatalf("gave up after %s, before %s: it gave up too early", took, early)
+	}
+}
+
+// takeWriteLock takes the write lock of the store at path on a connection
+// of its own, as another process would, until release.
+func takeWriteLock(t *testing.T, path string) (release func()) {
+	t.Helper()
+	raw := rawDB(t, path)
+	c, err := raw.Conn(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := c.ExecContext(ctx, "BEGIN IMMEDIATE"); err != nil {
+		t.Fatal(err)
+	}
+	return func() {
+		_, _ = c.ExecContext(ctx, "ROLLBACK")
+		c.Close()
+	}
+}
+
+// A read step reads while another process holds the write lock: it never
+// asks for that lock.
+func TestReadDoesNotWaitForWriter(t *testing.T) {
+	shortWaits(t, time.Second)
+	path := filepath.Join(t.TempDir(), "store.db")
+	d := open(t, path)
+	put(t, d, "server", "", "a")
+	release := takeWriteLock(t, path)
+	defer release()
+	if err := d.View(ctx, func(tx *Tx) error { _, err := tx.List("server"); return err }); err != nil {
+		t.Fatalf("a read while another process writes: %v", err)
+	}
+}
+
+func TestIsBusy(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "store.db")
+	open(t, path).Close()
+	release := takeWriteLock(t, path)
+	defer release()
+	other, err := sql.Open("sqlite", "file:"+path+"?_pragma=busy_timeout(0)")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer other.Close()
+	_, sqliteBusy := other.Exec("BEGIN IMMEDIATE")
+	for _, tc := range []struct {
+		name string
+		err  error
+		want bool
+	}{
+		{"ErrBusy wrapped", fmt.Errorf("step: %w", ErrBusy), true},
+		{"SQLite's busy answer", sqliteBusy, true},
+		{"another error", errBoom, false},
+		{"no error", nil, false},
+	} {
+		if got := IsBusy(tc.err); got != tc.want {
+			t.Errorf("%s (%v): %v, want %v", tc.name, tc.err, got, tc.want)
+		}
 	}
 }

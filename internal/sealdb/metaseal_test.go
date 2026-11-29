@@ -6,6 +6,8 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+
+	"github.com/sgnd/komando/internal/sealrow"
 )
 
 // rawMeta changes the meta table behind komando's back, as someone with
@@ -199,4 +201,54 @@ func TestSetMetaComparesBeforeSealing(t *testing.T) {
 		t.Fatalf("the old seal is gone: %v", err)
 	}
 	d2.Close()
+}
+
+// ResealMeta runs its check before it writes: a failing check stops it
+// with nothing sealed, a passing one lets it go on.
+func TestResealMetaCheck(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "store.db")
+	open(t, path).Close()
+	rawMeta(t, path, `INSERT INTO meta(k,v) VALUES('note','x')`)
+	ran := false
+	if _, err := ResealMeta(ctx, path, key(t, 1), func(*DB) error { ran = true; return errBoom }); !errors.Is(err, errBoom) || !ran {
+		t.Fatalf("a failing check: ran %v, %v", ran, err)
+	}
+	if _, err := Open(ctx, path, key(t, 1)); !errors.Is(err, ErrMetaTampered) {
+		t.Fatalf("a failing check resealed: %v", err)
+	}
+	m, err := ResealMeta(ctx, path, key(t, 1), func(*DB) error { return nil })
+	if err != nil || m["note"] != "x" {
+		t.Fatalf("a passing check: %v %v", m, err)
+	}
+	d, err := Open(ctx, path, key(t, 1))
+	if err != nil {
+		t.Fatalf("after the reseal: %v", err)
+	}
+	d.Close()
+}
+
+// ResealMeta refuses a store whose record or audit entry does not open,
+// and seals nothing.
+func TestResealMetaRefusals(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		damage func(t *testing.T, path, id string)
+		want   error
+	}{
+		{"a record sealed under another key", func(t *testing.T, path, id string) { foreignRecord(t, path, id) }, sealrow.ErrOpen},
+		{"an audit entry sealed under another key", func(t *testing.T, path, _ string) { foreignAudit(t, path, 2) }, ErrTampered},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			path, d, id := auditStore(t)
+			d.Close()
+			tc.damage(t, path, id)
+			rawMeta(t, path, `INSERT INTO meta(k,v) VALUES('note','x')`)
+			if _, err := ResealMeta(ctx, path, key(t, 1), nil); !errors.Is(err, tc.want) {
+				t.Fatalf("got %v, want %v", err, tc.want)
+			}
+			if _, err := Open(ctx, path, key(t, 1)); !errors.Is(err, ErrMetaTampered) {
+				t.Fatalf("the refused reseal sealed the meta table: %v", err)
+			}
+		})
+	}
 }

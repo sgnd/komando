@@ -2,10 +2,13 @@ package sealdb
 
 import (
 	"bytes"
+	"encoding/binary"
 	"errors"
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/sgnd/komando/internal/sealrow"
 )
 
 // testPolicy covers a "server" row's mark ("NAME MARK"; no mark, nothing
@@ -257,5 +260,257 @@ func TestRekeyNewPolicy(t *testing.T) {
 	}
 	if err := o.SetPolicy(ctx, p2); err != nil {
 		t.Errorf("the new policy key: %v", err)
+	}
+}
+
+// formatOneStore is a store as an older komando made it (format 1) with
+// one protected server, s1.
+func formatOneStore(t *testing.T) (string, *DB) {
+	t.Helper()
+	path := filepath.Join(t.TempDir(), "store.db")
+	CreateFormat = 1
+	d := open(t, path)
+	CreateFormat = Format
+	put(t, d, "server", "s1", "web-1 protected")
+	return path, d
+}
+
+// Upgrade refuses without its key and policy, and over a row the old key
+// does not open; the handle keeps the key that opens the store, before
+// and after, whether the upgrade ran or not.
+func TestUpgradeRefusals(t *testing.T) {
+	p := testPolicy(t, 5)
+	read := func(d *DB) error { return d.View(ctx, func(tx *Tx) error { _, err := tx.Get("s1"); return err }) }
+	t.Run("no row key or no policy", func(t *testing.T) {
+		path, d := formatOneStore(t)
+		if err := d.Upgrade(ctx, nil, p); err == nil {
+			t.Error("an upgrade without a row key ran")
+		}
+		if err := d.Upgrade(ctx, key(t, 2), nil); err == nil {
+			t.Error("an upgrade without a policy ran")
+		}
+		if f := formatOf(t, path); f != "1" {
+			t.Errorf("format %s", f)
+		}
+	})
+	t.Run("a record the old key does not open", func(t *testing.T) {
+		path, d := formatOneStore(t)
+		bad := put(t, d, "note", "", "x")
+		was := foreignRecord(t, path, bad)
+		err := d.Upgrade(ctx, key(t, 2), p)
+		if !errors.Is(err, sealrow.ErrOpen) || !strings.Contains(err.Error(), "record "+bad) {
+			t.Fatalf("upgrade: %v", err)
+		}
+		if f := formatOf(t, path); f != "1" {
+			t.Errorf("format %s", f)
+		}
+		if !bytes.Equal(was, rawBytes(t, path, `SELECT data FROM records WHERE id=?`, bad)) {
+			t.Error("the damaged record was sealed again")
+		}
+		if err := read(d); err != nil {
+			t.Errorf("the handle after a refused upgrade: %v", err)
+		}
+	})
+	t.Run("the meta table changed after the handle opened", func(t *testing.T) {
+		path, d := formatOneStore(t)
+		rawMeta(t, path, `INSERT INTO meta(k,v) VALUES('note','x')`)
+		s1 := rawBytes(t, path, `SELECT data FROM records WHERE id='s1'`)
+		if err := d.Upgrade(ctx, key(t, 2), p); !errors.Is(err, ErrMetaTampered) {
+			t.Fatalf("got %v, want ErrMetaTampered", err)
+		}
+		if f := formatOf(t, path); f != "1" {
+			t.Errorf("format %s", f)
+		}
+		if !bytes.Equal(s1, rawBytes(t, path, `SELECT data FROM records WHERE id='s1'`)) {
+			t.Error("a record was sealed again")
+		}
+	})
+	t.Run("a failed upgrade keeps the old key", func(t *testing.T) {
+		_, d, _ := policyStore(t) // not format 1
+		if err := d.Upgrade(ctx, key(t, 2), p); err == nil {
+			t.Fatal("upgraded a store not of format 1")
+		}
+		if err := read(d); err != nil {
+			t.Errorf("the handle after a failed upgrade: %v", err)
+		}
+	})
+	t.Run("a kept upgrade swaps the key", func(t *testing.T) {
+		_, d := formatOneStore(t)
+		if err := d.Upgrade(ctx, key(t, 2), p); err != nil {
+			t.Fatal(err)
+		}
+		if err := read(d); err != nil {
+			t.Errorf("the handle after the upgrade: %v", err)
+		}
+	})
+}
+
+// A store without the sealed copy of its meta table gets none from an
+// upgrade: only a person carries it over (SealMeta).
+func TestUpgradeMakesNoMetaSeal(t *testing.T) {
+	SealNewStores = false
+	_, d := formatOneStore(t)
+	SealNewStores = true
+	if err := d.Upgrade(ctx, key(t, 2), testPolicy(t, 5)); err != nil {
+		t.Fatal(err)
+	}
+	if have, err := d.MetaSealed(ctx); err != nil || have {
+		t.Fatalf("meta sealed %v, %v", have, err)
+	}
+}
+
+func TestNewPolicyKeyLength(t *testing.T) {
+	for _, n := range []int{0, 31, 33} {
+		if _, err := NewPolicy(make([]byte, n), nil); err == nil {
+			t.Errorf("a %d-byte policy key was taken", n)
+		}
+	}
+	if _, err := NewPolicy(make([]byte, 32), nil); err != nil {
+		t.Errorf("a 32-byte policy key: %v", err)
+	}
+}
+
+func TestPolicyErrorText(t *testing.T) {
+	for _, tc := range []struct {
+		e    PolicyError
+		want string
+	}{
+		{PolicyError{Type: policyType, ID: policyID}, "sealdb: the safety rows' policy MAC does not match the policy key"},
+		{PolicyError{Type: "pin", ID: "p1", Change: "removed"}, "sealdb: safety row pin p1 was removed without the policy key"},
+		{PolicyError{Type: "server", ID: "s1", Label: "web-1", Change: "changed", More: 2},
+			"sealdb: safety row server s1 (web-1) was changed without the policy key, and 2 more"},
+	} {
+		if got := tc.e.Error(); got != tc.want {
+			t.Errorf("got %q, want %q", got, tc.want)
+		}
+	}
+}
+
+// A MAC record whose list is cut short is refused, even with a MAC that
+// matches it.
+func TestPolicyRowDecode(t *testing.T) {
+	str := func(s string) []byte { return append(binary.AppendUvarint(nil, uint64(len(s))), s...) }
+	for _, tc := range []struct {
+		name string
+		list []byte
+	}{
+		{"a name longer than the rest", binary.AppendUvarint(nil, 50)},
+		{"a sum shorter than a hash", append(append(str("server"), str("s1")...), make([]byte, 31)...)},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			_, d, p := policyStore(t)
+			if err := d.Update(ctx, func(tx *Tx) error {
+				_, err := tx.Put(policyType, policyID, append(append([]byte{policyFormat}, p.tag(tc.list)...), tc.list...))
+				return err
+			}); err != nil {
+				t.Fatal(err)
+			}
+			var pe *PolicyError
+			if err := d.View(ctx, func(*Tx) error { return nil }); !errors.As(err, &pe) || pe.Type != policyType {
+				t.Fatalf("got %v, want the MAC record refused", err)
+			}
+		})
+	}
+}
+
+// A part that cannot read a safety row stops the check with its error.
+func TestPolicyPartError(t *testing.T) {
+	path, d, _ := policyStore(t)
+	d.Close()
+	p, err := NewPolicy(bytes.Repeat([]byte{5}, 32), map[string]Part{
+		"server": func([]byte) ([]byte, string, error) { return nil, "", errBoom },
+		"pin":    Whole,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := rowKeyHandle(t, path).SetPolicy(ctx, p); !errors.Is(err, errBoom) {
+		t.Fatalf("got %v, want the part's error", err)
+	}
+}
+
+// Two rows changed at once: the error names the first, by type and ID,
+// and counts the other.
+func TestPolicyTwoChanges(t *testing.T) {
+	path, d, _ := policyStore(t)
+	rowKeyPut(t, path, "server", "s1", "web-1")
+	rowKeyPut(t, path, "pin", "p1", "web-1 BBBB")
+	var pe *PolicyError
+	if err := d.View(ctx, func(*Tx) error { return nil }); !errors.As(err, &pe) {
+		t.Fatalf("got %v", err)
+	}
+	if pe.Type != "pin" || pe.ID != "p1" || pe.More != 1 {
+		t.Errorf("got %+v, want pin p1 and 1 more", *pe)
+	}
+}
+
+// A write that touches a safety row but leaves what the MAC covers as it
+// was does not write the MAC again.
+func TestPolicyUnchangedNotRewritten(t *testing.T) {
+	path, d, _ := policyStore(t)
+	version := func() uint64 {
+		var v uint64
+		if err := rawDB(t, path).QueryRow(`SELECT version FROM records WHERE id=?`, policyID).Scan(&v); err != nil {
+			t.Fatal(err)
+		}
+		return v
+	}
+	before := version()
+	put(t, d, "server", "s2", "web-2b") // no mark before or after
+	if v := version(); v != before {
+		t.Errorf("MAC record version %d, want %d", v, before)
+	}
+}
+
+// SetPolicy makes the handle check the rows from then on.
+func TestSetPolicyChecksLaterSteps(t *testing.T) {
+	path, d, p := policyStore(t)
+	d.Close()
+	o := rowKeyHandle(t, path)
+	if err := o.SetPolicy(ctx, p); err != nil {
+		t.Fatal(err)
+	}
+	rowKeyPut(t, path, "server", "s1", "web-1")
+	var pe *PolicyError
+	if err := o.View(ctx, func(*Tx) error { return nil }); !errors.As(err, &pe) {
+		t.Fatalf("a changed safety row after SetPolicy: %v", err)
+	}
+}
+
+// A write whose safety row the policy cannot read fails, and nothing of it
+// is kept.
+func TestPolicyKeepFails(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "store.db")
+	d := open(t, path)
+	p, err := NewPolicy(bytes.Repeat([]byte{5}, 32), map[string]Part{
+		"server": func(b []byte) ([]byte, string, error) {
+			if string(b) == "bad" {
+				return nil, "", errBoom
+			}
+			return b, "", nil
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := d.Update(ctx, func(tx *Tx) error {
+		if _, err := tx.Put("server", "s1", []byte("ok")); err != nil {
+			return err
+		}
+		return tx.SealPolicy(p)
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := d.Update(ctx, func(tx *Tx) error { _, err := tx.Put("server", "s1", []byte("bad")); return err }); !errors.Is(err, errBoom) {
+		t.Fatalf("got %v, want the part's error", err)
+	}
+	if err := rowKeyHandle(t, path).View(ctx, func(tx *Tx) error {
+		r, err := tx.Get("s1")
+		if err == nil && string(r.Data) != "ok" {
+			err = errors.New("kept: " + string(r.Data))
+		}
+		return err
+	}); err != nil {
+		t.Error(err)
 	}
 }
