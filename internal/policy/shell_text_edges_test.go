@@ -178,25 +178,42 @@ func TestHereDocBodyComesAfterTheWholeLine(t *testing.T) {
 	}
 }
 
-// What a command prints into a file never reaches the shell after the
-// pipe. Output that may still reach it is read: another descriptor sent
-// to a file, a copy of a descriptor (an outer 2>&1 can make it the pipe),
-// a /dev or /proc name, a file komando cannot know.
-func TestOutputSentToAFileIsNotPiped(t *testing.T) {
+// What a command prints reaches the shell after the pipe unless its
+// output is closed (>&-). Output sent to a file reaches it too: zsh copies
+// it into the pipe as well (MULTIOS, on by default), and a name such as
+// //dev/stdout or a copy of a descriptor (an outer 2>&1) may be the pipe
+// in every shell.
+func TestOutputIsPipedUnlessClosed(t *testing.T) {
 	for _, cmd := range []string{
-		"echo 'rm /srv/app/x' > f | sh",
-		"echo 'rm /srv/app/x' >> f | sh",
-		"echo 'rm /srv/app/x' 1>f | sh",
-		"echo 'rm /srv/app/x' &> /dev/null | sh",
 		"echo 'rm /srv/app/x' >&- | sh",
-		"{ echo 'rm /srv/app/x'; } > f | sh",
-		"echo 'rm /srv/app/x' 2>&1 > f | sh",
+		"echo 'rm /srv/app/x' 1>&- | sh",
+		"echo 'rm /srv/app/x' > f >&- | sh",
 	} {
 		if hits := Check(cmd, nil); len(hits) != 0 {
 			t.Errorf("%q hits %v, want none", cmd, hits)
 		}
 	}
 	checkPairs(t, []casePair{
+		{"", "echo 'rm /srv/app/x' > f | sh", "rm-files"},
+		{"", "echo 'rm /srv/app/x' >> f | sh", "rm-files"},
+		{"", "echo 'rm /srv/app/x' >| f | sh", "rm-files"},
+		{"", "echo 'rm /srv/app/x' 1>f | sh", "rm-files"},
+		{"", "echo 'rm /srv/app/x' &> /dev/null | sh", "rm-files"},
+		{"", "echo 'rm /srv/app/x' > /dev/null | sh", "rm-files"},
+		{"", "echo 'rm /srv/app/x' > f |& sh", "rm-files"},
+		{"", "{ echo 'rm /srv/app/x'; } > f | sh", "rm-files"},
+		{"", "(echo 'rm /srv/app/x') > f | sh", "rm-files"},
+		{"", "echo 'rm /srv/app/x' 2>&1 > f | sh", "rm-files"},
+		{"", "echo 'rm /srv/app/x' >&- > f | sh", "rm-files"},
+		{"", "echo 'rm /srv/app/x' 2>&- | sh", "rm-files"},
+		{"", "cat <<EOF > f | sh\nrm /srv/app/x\nEOF\n", "rm-files"},
+		{"", "echo 'rm /srv/app/x' > //dev/stdout | sh", "rm-files"},
+		{"", "echo 'rm /srv/app/x' > /./dev/stdout | sh", "rm-files"},
+		{"", "echo 'rm /srv/app/x' > /usr/../dev/stdout | sh", "rm-files"},
+		{"", "echo 'rm /srv/app/x' > /DEV/stdout | sh", "rm-files"},
+		{"", "cd /dev && echo 'rm /srv/app/x' > stdout | sh", "rm-files"},
+		{"", "echo 'rm /srv/app/x' 2>&1 >&2- | sh", "rm-files"},
+		{"", "{ echo 'rm /srv/app/x' >&2-; } 2>&1 | sh", "rm-files"},
 		{"", "echo 'rm /srv/app/x' 2>/dev/null | sh", "rm-files"},
 		{"", "echo 'rm /srv/app/x' 3>f | sh", "rm-files"},
 		{"", "echo 'rm /srv/app/x' {fd}>f | sh", "rm-files"},
