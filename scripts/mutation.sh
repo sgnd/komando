@@ -3,6 +3,8 @@
 #
 #   scripts/mutation.sh                  every file in test/mutation/targets.txt
 #   scripts/mutation.sh FILE...          only these files (paths from the repo root)
+#   MUTATION_FAMILY=guard-1 scripts/mutation.sh   only the files of one line of targets.txt
+#                                        (the CI workflow mutation.yml runs one job per line)
 #
 # A mutant that no test kills is a survivor. A survivor that is not listed in
 # test/mutation/accepted.txt fails the run (exit 1). The tool is mewt
@@ -14,6 +16,8 @@
 #   MUTATION_SLUGS  mutation slugs to run (default ER,IF,IT,NR: every statement replaced by an error, every
 #                   condition forced both ways, every negation dropped; CR,DR,BL,LOS,COS are 17000 more mutants)
 #   MUTATION_WRAP   command put before the mewt run (for a heavy-run wrapper)
+#   MUTATION_FAMILY one family of targets.txt only (default: all)
+#   MUTATION_TIMEOUT seconds one mutant may take before it counts as a Timeout survivor (default 120)
 set -euo pipefail
 
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
@@ -21,6 +25,8 @@ cd "$ROOT"
 
 SLUGS=${MUTATION_SLUGS:-ER,IF,IT,NR}
 OUT=${MUTATION_OUT:-$ROOT/dist/mutation-survivors.tsv}
+ONLY_FAMILY=${MUTATION_FAMILY:-}
+TIMEOUT=${MUTATION_TIMEOUT:-120}
 WRAP=${MUTATION_WRAP:-}
 TARGETS=test/mutation/targets.txt
 ACCEPTED=test/mutation/accepted.txt
@@ -56,12 +62,13 @@ CONF="$SCRATCH/mewt.toml"
   echo "$SLUGS" | awk -F, '{for(i=1;i<=NF;i++){printf "%s\"%s\"", (i>1?", ":""), $i}}'
   echo ']'
   echo '[test]'
-  echo 'timeout = 600'
+  echo "timeout = $TIMEOUT"
 } >"$CONF"
 
 files=()
 while IFS='|' read -r family srcglob testglob pkg; do
   case "$family" in ''|'#'*) continue ;; esac
+  if [ -n "$ONLY_FAMILY" ] && [ "$family" != "$ONLY_FAMILY" ]; then continue; fi
   # shellcheck disable=SC2086
   srcs=$(cd "$SCRATCH" && ls $srcglob 2>/dev/null | grep -v '_test\.go$' || true)
   [ -n "$srcs" ] || die "family $family: no source files for $srcglob"
@@ -73,7 +80,7 @@ while IFS='|' read -r family srcglob testglob pkg; do
   [ -n "$picked" ] || continue
   # shellcheck disable=SC2086
   regex=$(cd "$SCRATCH" && test_regex "$(ls $testglob)")
-  cmd="go test $pkg -run '$regex' -count=1 -vet=off -timeout 10m"
+  cmd="go test $pkg -run '$regex' -count=1 -vet=off -timeout 5m"
   # A red baseline kills every mutant, so check the unmutated code first.
   (cd "$SCRATCH" && sh -c "$cmd" >/dev/null) || die "family $family: its tests fail without any mutation"
   for f in $picked; do

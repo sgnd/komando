@@ -12,7 +12,7 @@ The files in `test/mutation/targets.txt`, one line per family:
 
 | Family | Code | Tests that must kill its mutants |
 |---|---|---|
-| guard | the agent guard (`internal/cli/guard*.go`, `personal_guard.go`) | `guard*_test.go`, `personal_guard_test.go` |
+| guard-1 to guard-4 | the agent guard (`internal/cli/guard*.go`, `personal_guard.go`), in four parts so that no CI job runs over 6 hours | `guard*_test.go`, `personal_guard_test.go` |
 | approval | the approval window and its code (`approval*.go`) | `approval*_test.go` |
 | risk | the risk tiers and the policy switch | `policy_switch_test.go`, `risk*_test.go`, `cluster_manifest_risk_test.go` |
 | sshgate | the SSH gate (`sshgate*.go`) | `sshgate*_test.go` |
@@ -44,8 +44,9 @@ not counted as killed. A mutant that does not compile counts as killed.
 ## Run it
 
 ```bash
-make mutation                                   # every file in targets.txt (many hours)
+make mutation                                   # every file in targets.txt (a day or more on one machine)
 make mutation FILES=internal/cli/risk_keys.go   # one file or a few
+make mutation MUTATION_FAMILY=approval          # one line of targets.txt
 ```
 
 It needs `mewt`, `jq`, `rsync` and `go` on the path. One mutant costs one
@@ -61,7 +62,28 @@ Output:
 | `dist/mutation-survivors.tsv` | one line per survivor: file, line, slug, status, old text, new text, mutant id |
 | `test/mutation/accepted.txt` | survivors that are the same program (equivalent mutants): `PATH:LINE:SLUG`, a tab, the reason |
 
-A `Timeout` counts as a survivor: it says nothing about the tests.
+A `Timeout` (a mutant that takes over `MUTATION_TIMEOUT` seconds, default 120) counts as a survivor: it says nothing about the tests.
+
+## The campaign in CI
+
+The whole campaign is too long for a laptop (about 5,900 mutants, most of
+them 10 to 20 seconds each). The workflow `.github/workflows/mutation.yml` runs
+it on GitHub: **Actions, Mutation, Run workflow** (nothing else starts it). It
+has no secret, reads the code and never pushes; two campaigns never run at
+once.
+
+| Job | What it does |
+|---|---|
+| Families | reads the family names from `test/mutation/targets.txt` (or the one in the `family` input) |
+| Mutants of FAMILY | one job per family, `make mutation` with `MUTATION_FAMILY`; keeps the survivor list and the mewt database as an artifact |
+| Report | joins the survivor lists into the artifact `mutation-report` and the job summary; red when a job was red |
+
+mewt is installed in the job at the pinned version, checked against the sha256
+in the workflow. A job must end in under 6 hours: when a family grows past
+about 800 mutants, split its line in `targets.txt`.
+
+On a Mac run one family at a time to see a result turn red or green (for
+example after you added the test for a survivor).
 
 ## When a mutant survives
 
