@@ -228,19 +228,20 @@ func realPath(p string) string {
 	return keptLookup(func(m *lookupMemo) map[string]string { return m.real }, p, followLinks)
 }
 
-// followLinks is realPath's reading of the absolute path p.
+// followLinks is realPath's reading of the absolute path p. A path that
+// does not exist is its folder's real path and its name: the folder goes
+// through realPath, so a check reads each folder once, also when a line
+// names ever deeper paths below one that does not exist.
 func followLinks(p string) string {
 	countRead()
-	rest := ""
-	for dir := p; ; dir = filepath.Dir(dir) {
-		if real, err := filepath.EvalSymlinks(dir); err == nil {
-			return filepath.Join(real, rest)
-		}
-		if dir == filepath.Dir(dir) {
-			return p
-		}
-		rest = filepath.Join(filepath.Base(dir), rest)
+	if real, err := filepath.EvalSymlinks(p); err == nil {
+		return real
 	}
+	dir := filepath.Dir(p)
+	if dir == p {
+		return p
+	}
+	return filepath.Join(realPath(dir), filepath.Base(p))
 }
 
 // guardPathAt is guardPath, with a relative path joined to cwd when cwd is
@@ -365,7 +366,7 @@ func globUnder(p, dir, home string) (string, bool) {
 func guardPath(cl *call, p, home string) string {
 	p = strings.Trim(p, `"'`)
 	if runtime.GOOS == "windows" {
-		p = msysDrive(p)
+		p = onHomeDrive(msysDrive(p), home)
 	}
 	kh := cl.getenv("KOMANDO_HOME")
 	if kh == "" {

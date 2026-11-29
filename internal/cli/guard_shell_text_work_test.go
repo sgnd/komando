@@ -108,6 +108,35 @@ func TestGuardSystemReadsDoNotGrowWithTheLine(t *testing.T) {
 	if per := r2 - r1; r100 != r1+99*per {
 		t.Errorf("reads for 1, 2 and 100 file names: %d, %d, %d; want %d for 100 (%d for each new name)", r1, r2, r100, r1+99*per, per)
 	}
+	// each cd goes one folder deeper, below one that does not exist: each
+	// new folder is read once, not with every folder above it again (as
+	// `cd /tmp` was read on Windows, where /tmp names no drive)
+	deeper := func(n int) string { return strings.Repeat("cd ./tmp; x=1; ", n) }
+	d1, d2, d100 := systemReads(t, home, deeper(1)), systemReads(t, home, deeper(2)), systemReads(t, home, deeper(100))
+	if per := d2 - d1; d100 != d1+99*per {
+		t.Errorf("reads for 1, 2 and 100 cd into a new folder: %d, %d, %d; want %d for 100 (%d for each)", d1, d2, d100, d1+99*per, per)
+	}
+}
+
+// On Windows a path that starts at the root but names no drive is on the
+// drive of home; Go reads it as relative, and the guard joined it to the
+// working folder.
+func TestRootedPathIsOnTheHomeDrive(t *testing.T) {
+	for _, c := range []struct{ p, home, want string }{
+		{"/tmp", `C:\Users\me`, "C:/tmp"},
+		{`\Temp\x`, `D:\home`, `D:\Temp\x`},
+		{"/", `C:\Users\me`, "C:/"},
+		{"//server/share/x", `C:\Users\me`, "//server/share/x"},
+		{`\\server\share`, `C:\Users\me`, `\\server\share`},
+		{"C:/tmp", `D:\home`, "C:/tmp"},
+		{"tmp/x", `C:\Users\me`, "tmp/x"},
+		{"", `C:\Users\me`, ""},
+		{"/tmp", "/home/me", "/tmp"},
+	} {
+		if got := onHomeDrive(c.p, c.home); got != c.want {
+			t.Errorf("onHomeDrive(%q, %q) = %q, want %q", c.p, c.home, got, c.want)
+		}
+	}
 }
 
 // The handed-on text of a line is read with work in proportion to the

@@ -69,6 +69,20 @@ func lexOrKernel(raw string) string {
 	return c
 }
 
+// onHomeDrive is p, a Windows path that starts at the root but names no
+// drive (/tmp, \Temp), on the drive of home (C:/tmp). Go reads such a
+// path as relative, so it was joined to the working folder: each `cd /tmp`
+// of a line went one folder deeper. Other paths stay as they are.
+func onHomeDrive(p, home string) string {
+	if p == "" || p[0] != '/' && p[0] != '\\' || len(p) > 1 && (p[1] == '/' || p[1] == '\\') {
+		return p // relative, a drive, or a share (//server/share)
+	}
+	if len(home) < 2 || home[1] != ':' {
+		return p
+	}
+	return home[:2] + p
+}
+
 // underHome is p, a path that starts with the real path of home (home
 // with its links followed: /private/var/... for /var/...), written from
 // home again, so it compares with the folders the guard names in home.
