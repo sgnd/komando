@@ -42,7 +42,7 @@ func TestDBUseLines(t *testing.T) {
 // a person's yes (it skipped the check before).
 func TestDBKillDryRunWouldBeBlocked(t *testing.T) {
 	invHome(t)
-	mustRun(t, "conn", "add", "pg", "postgres://app@127.0.0.1:1/app", "--protected")
+	mustRun(t, "database", "postgres", "add", "pg", "postgres://app@127.0.0.1:1/app", "--protected")
 	_, _ = invRun(t, "db", "kill", "pg", "42", "--dry-run")
 	if b := tcl.out.Blocked(); b == nil || b.Code != "PROTECTED_TARGET" {
 		t.Fatalf("would_be_blocked = %+v, want PROTECTED_TARGET", b)
@@ -54,7 +54,7 @@ func TestDBKillDryRunWouldBeBlocked(t *testing.T) {
 func TestDBDumpToFolder(t *testing.T) {
 	invHome(t)
 	dir := t.TempDir()
-	mustRun(t, "conn", "add", "lite", "sqlite://"+filepath.Join(dir, "app.db"))
+	mustRun(t, "database", "sqlite", "add", "lite", "sqlite://"+filepath.Join(dir, "app.db"))
 	mustRun(t, "database", "sqlite", "query", "lite", "--write", "create table t (id int)")
 	backups := filepath.Join(dir, "backups")
 	if err := os.Mkdir(backups, 0o700); err != nil {
@@ -75,7 +75,7 @@ func TestDBDumpToFolder(t *testing.T) {
 // placeholder, so it is the exact next command.
 func TestDBHintNamesConn(t *testing.T) {
 	invHome(t)
-	mustRun(t, "conn", "add", "lite", "sqlite://"+filepath.Join(t.TempDir(), "app.db"))
+	mustRun(t, "database", "sqlite", "add", "lite", "sqlite://"+filepath.Join(t.TempDir(), "app.db"))
 	mustRun(t, "database", "sqlite", "query", "lite", "--write", "create table t (id int)")
 	e := wantCode(t, "TABLE_NOT_FOUND", "db", "schema", "lite", "nosuch")
 	if !strings.Contains(e.Hint, "`komando db schema lite`") || strings.Contains(e.Hint, "CONN") {

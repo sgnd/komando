@@ -149,9 +149,9 @@ func TestDumpOnHostCA(t *testing.T) {
 	if err := vault.Set(store.Save(), "db-ca", "Our CA, from the cloud console\n\n"+ca); err != nil {
 		t.Fatal(err)
 	}
-	mustRun(t, "conn", "add", "pg", "postgres://app@db.internal:5432/app?ca=credential:db-ca&application_name=nightly%20backup", "--password-ref", savedRef(t, "pg-pw", pw))
-	mustRun(t, "conn", "add", "shop", "mysql://shop@db.internal:3306/shop?ca=credential:db-ca", "--password-ref", savedRef(t, "shop-pw", pw))
-	mustRun(t, "conn", "add", "lost", "postgres://app@db.internal:5432/app?ca=credential:no-such-ca", "--password-ref", savedRef(t, "lost-pw", pw))
+	mustRun(t, "database", "postgres", "add", "pg", "postgres://app@db.internal:5432/app?ca=credential:db-ca&application_name=nightly%20backup", "--credential", savedName(t, "pg-pw", pw))
+	mustRun(t, "database", "mysql", "add", "shop", "mysql://shop@db.internal:3306/shop?ca=credential:db-ca", "--credential", savedName(t, "shop-pw", pw))
+	mustRun(t, "database", "postgres", "add", "lost", "postgres://app@db.internal:5432/app?ca=credential:no-such-ca", "--credential", savedName(t, "lost-pw", pw))
 	dir := t.TempDir()
 	run := func(args ...string) (map[string]any, *out.Error) {
 		return invRun(t, append([]string{"--host-key-policy", "accept-new"}, args...)...)

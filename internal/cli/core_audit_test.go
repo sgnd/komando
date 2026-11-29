@@ -14,9 +14,9 @@ import (
 // protected server, and its dry run says the same as the real run.
 func TestImportOverwriteSkipsProtectedConn(t *testing.T) {
 	invHome(t)
-	mustRun(t, "conn", "add", "r1", "redis://127.0.0.1:6379/0", "--protected")
+	mustRun(t, "cache", "redis", "add", "r1", "redis://127.0.0.1:6379/0", "--protected")
 	mustRun(t, "host", "ssh", "add", "w1", "u@10.0.0.1", "--protected")
-	mustRun(t, "conn", "add", "p1", "postgres://u@127.0.0.1/app")
+	mustRun(t, "database", "postgres", "add", "p1", "postgres://u@127.0.0.1/app")
 	file := writeTemp(t, "exp.json", `{"format":"komando-export/1",
 		"hosts":[{"name":"w1","address":"10.0.0.9","user":"u"}],
 		"conns":[{"name":"r1","kind":"redis","url":"redis://127.0.0.1:6380/0"},
@@ -35,7 +35,7 @@ func TestImportOverwriteSkipsProtectedConn(t *testing.T) {
 			t.Errorf("dry run %v: skipped %s", dry, skipped)
 		}
 	}
-	if d := mustRun(t, "conn", "show", "r1"); !strings.Contains(fmt.Sprint(d["url"]), ":6379") {
+	if d := mustRun(t, "cache", "redis", "show", "r1"); !strings.Contains(fmt.Sprint(d["url"]), ":6379") {
 		t.Errorf("the protected conn changed: %v", d)
 	}
 }
@@ -64,14 +64,14 @@ func TestHostRmInUseNamesEveryUser(t *testing.T) {
 	invHome(t)
 	mustRun(t, "host", "ssh", "add", "b1", "u@10.0.0.1")
 	mustRun(t, "host", "ssh", "add", "h1", "u@10.0.0.2", "--via", "b1")
-	mustRun(t, "conn", "add", "c1", "redis://10.0.0.3:6379/0", "--via", "b1")
+	mustRun(t, "cache", "redis", "add", "c1", "redis://10.0.0.3:6379/0", "--via", "b1")
 	e := wantCode(t, "HOST_IN_USE", "host", "ssh", "remove", "b1")
 	for _, want := range []string{"server h1", "conn c1"} {
 		if !strings.Contains(e.Message, want) {
 			t.Errorf("message %q lacks %q", e.Message, want)
 		}
 	}
-	for _, want := range []string{"komando host ssh edit h1 --unset via", "komando conn edit c1 --unset via"} {
+	for _, want := range []string{"komando host ssh edit h1 --unset via", "komando cache redis edit c1 --unset via"} {
 		if !strings.Contains(e.Hint, want) {
 			t.Errorf("hint %q lacks %q", e.Hint, want)
 		}
@@ -119,7 +119,7 @@ func coreText(t *testing.T, args ...string) string {
 // never says the rest "is in".
 func TestImportNextReplacedAndPreview(t *testing.T) {
 	invHome(t)
-	mustRun(t, "conn", "add", "cache", "redis://127.0.0.1:6379/0")
+	mustRun(t, "cache", "redis", "add", "cache", "redis://127.0.0.1:6379/0")
 	env := writeTemp(t, ".env", "CACHE_URL=redis://127.0.0.1:6380/0\nDATABASE_URL=postgres://app@127.0.0.1:5432/app\n")
 	d := mustRun(t, "import", "env", env, "--overwrite")
 	if d["next"] != "komando test cache,database" {
@@ -143,7 +143,7 @@ func TestImportNextReplacedAndPreview(t *testing.T) {
 	}
 }
 
-// An import gets the TLS default conn add gives: verified TLS where the URL
+// An import gets the TLS default an add gives: verified TLS where the URL
 // says nothing, and a clear-text login over the network is refused.
 func TestImportAppliesConnTLSDefault(t *testing.T) {
 	invHome(t)
@@ -155,7 +155,7 @@ func TestImportAppliesConnTLSDefault(t *testing.T) {
 	if !strings.Contains(fmt.Sprint(d["skipped"]), "INSECURE") && !strings.Contains(fmt.Sprint(d["skipped"]), "without TLS") {
 		t.Errorf("clear-text redis must be skipped: %v", d["skipped"])
 	}
-	c := mustRun(t, "conn", "show", "database")
+	c := mustRun(t, "database", "postgres", "show", "database")
 	if !strings.Contains(fmt.Sprint(c["url"]), "sslmode=verify-full") {
 		t.Errorf("postgres over the network gets verified TLS: %v", c["url"])
 	}

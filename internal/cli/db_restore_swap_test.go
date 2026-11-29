@@ -19,7 +19,7 @@ import (
 // again and ran whatever was there.)
 func TestRestoreStopsWhenTheFileChangesAfterTheCheck(t *testing.T) {
 	invHome(t)
-	mustRun(t, "conn", "add", "pg", "postgres://app@127.0.0.1:1/app?sslmode=disable")
+	mustRun(t, "database", "postgres", "add", "pg", "postgres://app@127.0.0.1:1/app?sslmode=disable")
 	file := filepath.Join(t.TempDir(), "f.sql")
 	if err := os.WriteFile(file, []byte("INSERT INTO t VALUES (1);\n"), 0o600); err != nil {
 		t.Fatal(err)
@@ -50,7 +50,7 @@ func TestRestoreStopsWhenTheFileChangesAfterTheCheck(t *testing.T) {
 // names the sealed content, not the swapped one.
 func TestRestoreBodySHA256IsTheSealedContent(t *testing.T) {
 	invHome(t)
-	mustRun(t, "conn", "add", "pg", "postgres://app@127.0.0.1:1/app?sslmode=disable")
+	mustRun(t, "database", "postgres", "add", "pg", "postgres://app@127.0.0.1:1/app?sslmode=disable")
 	file := filepath.Join(t.TempDir(), "f.sql")
 	sealed := []byte("INSERT INTO t VALUES (1);\n")
 	if err := os.WriteFile(file, sealed, 0o600); err != nil {
@@ -75,7 +75,7 @@ func TestRestoreBodySHA256IsTheSealedContent(t *testing.T) {
 // A person's restore records body_sha256 too.
 func TestRestoreBodySHA256ForAPerson(t *testing.T) {
 	invHome(t)
-	mustRun(t, "conn", "add", "pg", "postgres://app@127.0.0.1:1/app?sslmode=disable")
+	mustRun(t, "database", "postgres", "add", "pg", "postgres://app@127.0.0.1:1/app?sslmode=disable")
 	file := filepath.Join(t.TempDir(), "f.sql")
 	b := []byte("CREATE TABLE t (id int);\n")
 	if err := os.WriteFile(file, b, 0o600); err != nil {
