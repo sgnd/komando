@@ -448,7 +448,7 @@ func leavesHomeNow(cmd *cobra.Command) bool { return leavesHome[commandName(cmd)
 // startMask: AI agents see passwords, keys and tokens as [hidden]; people
 // and scripts see what the server sent (vault values are hidden for all).
 // `credential password show --reveal` and `credential key show --reveal` are for people only
-// (secret_reveal.go): an agent is never asked and always sees [hidden]. A
+// (credential_reveal.go): an agent is never asked and always sees [hidden]. A
 // dry run never approves --reveal.
 func startMask(cl *call, cmd *cobra.Command) {
 	cl.out.Mask = cl.isAgent() && (revealNever[commandName(cmd)] || cl.dryRun() || !cl.revealOK())
