@@ -54,7 +54,7 @@ var errorCodes = []errorCode{
 	{"DB_PRIVILEGE", 5, "… (error …)", "the conn's user lacks this right; ask an admin to grant it, or use a conn with an admin user"},
 	{"DB_USER_EXISTS", 8, "user … already exists", "set its password with `…`"},
 	{"DB_USER_NOT_FOUND", 3, "no database user named …", "create it with `…`"},
-	{"DECLINED", 6, "not run: the person said no; nothing was changed", "run it again to be asked again"},
+	{"DECLINED", 6, "not run: Allow once was clicked, but Touch ID, the Apple Watch or the Mac password did not confirm it; nothing was changed", "run it again to be asked again"},
 	{"DELETE_FAILED", 1, "cannot delete …: …", "check the file's permissions"},
 	{"DELIVERY_LIMIT_NEAR", 8, "subscription … moves a message to its dead-letter topic after … deliveries, and peek would count as one", "do not peek this subscription: every delivery counts, and a message delivered too often goes to the dead-letter topic. Peek a subscription of the dead-letter topic instead, or raise maxDeliveryAttempts"},
 	{"DEPLOY_FAILED", 5, "…: …; komando writes through no link, so nothing was written", "make ~/.ssh and its key files plain files and folders on the server, then run `komando credential key install` again"},
