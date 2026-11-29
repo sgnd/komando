@@ -92,13 +92,16 @@ func TestImportConnRefsToSecretsHere(t *testing.T) {
 }
 
 // A sealed file brings its own secrets: a conn may name those, with the
-// file's value here; one that names a secret of this computer the file
-// does not hold loses that reference.
+// file's value here, also one that was here already with the same value
+// (same-here); one that names a secret of this computer the file does
+// not hold loses that reference.
 func TestImportSealedConnRefs(t *testing.T) {
 	invHome(t)
 	setSecret(t, "held", "value-held-here")
-	content := `{"format":"komando-export/1","secrets":{"own-creds":"value-from-file"},"secrets_needed":["own-creds"],"conns":[` +
-		`{"name":"q1","kind":"nats","url":"tls://192.0.2.30:4222?creds=credential:own-creds&ca=credential:held"}]}`
+	setSecret(t, "same-here", "value-same-in-both")
+	content := `{"format":"komando-export/1","secrets":{"own-creds":"value-from-file","same-here":"value-same-in-both"},"secrets_needed":["own-creds","same-here"],"conns":[` +
+		`{"name":"q1","kind":"nats","url":"tls://192.0.2.30:4222?creds=credential:own-creds&ca=credential:held"},` +
+		`{"name":"q2","kind":"nats","url":"tls://192.0.2.31:4222?creds=credential:same-here"}]}`
 	sealed, err := sealfile.SealPassphrase([]byte(content), sealPass, sealfile.Made{By: "komando test"})
 	if err != nil {
 		t.Fatal(err)
@@ -114,6 +117,9 @@ func TestImportSealedConnRefs(t *testing.T) {
 	}
 	if u := connURL(t, "q1"); !strings.Contains(u, "creds=credential:own-creds") || strings.Contains(u, "held") {
 		t.Errorf("q1 URL %q, want the file's own ?creds= only", u)
+	}
+	if u := connURL(t, "q2"); !strings.Contains(u, "creds=credential:same-here") {
+		t.Errorf("q2 URL %q, want the file's ?creds=credential:same-here kept", u)
 	}
 	if strings.Contains(asJSON(d), "value-") {
 		t.Errorf("the output holds a value: %s", asJSON(d))
