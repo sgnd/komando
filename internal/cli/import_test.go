@@ -241,3 +241,18 @@ func TestImportFileZillaStoresServerPassword(t *testing.T) {
 		t.Errorf("second import: %v", d)
 	}
 }
+
+// An import never saves a recipe under a built-in snippet's name, as
+// `snippet create` does not: exec would refuse to run it (C721 I1).
+func TestImportSkipsBuiltinSnippetNames(t *testing.T) {
+	st := &store.State{Snippets: map[string]*store.Snippet{}}
+	plan := &importPlan{Recipes: []*store.Snippet{{Name: "logs", Command: "journalctl -n 5"}, {Name: "my-df", Command: "df -h"}}}
+	res := &importResult{}
+	got := vetImportRecipes(st, plan, true, res)
+	if len(got) != 1 || got[0].Name != "my-df" {
+		t.Errorf("imported %+v, want only my-df", got)
+	}
+	if len(res.Skipped) != 1 || res.Skipped[0].Name != "logs" || !strings.Contains(res.Skipped[0].Reason, "built-in snippet") {
+		t.Errorf("skipped %+v, want logs as a built-in snippet", res.Skipped)
+	}
+}
