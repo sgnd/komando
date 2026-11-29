@@ -75,12 +75,8 @@ func sameDir(a, b string) bool {
 	if filepath.Clean(a) == filepath.Clean(b) {
 		return true
 	}
-	fa, err := os.Stat(a)
-	if err != nil {
-		return false
-	}
-	fb, err := os.Stat(b)
-	return err == nil && os.SameFile(fa, fb)
+	fa, fb := statOf(a), statOf(b)
+	return fa != nil && fb != nil && os.SameFile(fa, fb)
 }
 
 // homeFree are the commands that never read komando's data, so they run in
