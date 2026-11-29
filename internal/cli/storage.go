@@ -503,7 +503,7 @@ through --via, only people who can reach that address can use the link.
 					}
 					d := linkData{Conn: c.Name, Key: args[1], URL: u.String(), ExpiresAt: time.Now().Add(expires).UTC(), Warning: linkWarning(u, via)}
 					if temporaryKeys(s) {
-						w := "the link is signed with temporary AWS keys (profile " + awsProfile(c) + "), so it stops working when they expire, which can be before expires_at; for a link that lasts, give the conn an access key of its own (--password-ref)"
+						w := "the link is signed with temporary AWS keys (profile " + awsProfile(c) + "), so it stops working when they expire, which can be before expires_at; for a link that lasts, give the conn an access key of its own (--credential)"
 						d.Warning = strings.TrimPrefix(d.Warning+"; "+w, "; ")
 					}
 					if d.Warning != "" && cl.out.Format == "text" {

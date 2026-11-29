@@ -67,8 +67,12 @@ func loginUsage(hint, format string, a ...any) *out.Error {
 
 // errAskStored: --login ask with a stored password.
 func errAskStored(kind, name string) *out.Error {
-	return loginUsage("keep one: `"+entryVerbCmd(nil, kind, name, "edit")+" --login ask` (nothing stored), or --password-ref REF / --ask-password without --login ask",
-		"--login ask keeps no password, so it cannot go with a stored one (--password-ref, --ask-password)")
+	ref := "--password-ref" // a server's flag; an entry of a type takes --credential
+	if kind == "conn" {
+		ref = "--credential"
+	}
+	return loginUsage("keep one: `"+entryVerbCmd(nil, kind, name, "edit")+" --login ask` (nothing stored), or "+ref+" NAME / --ask-password without --login ask",
+		"--login ask keeps no password, so it cannot go with a stored one ("+ref+", --ask-password)")
 }
 
 // checkLogin refuses a stored login komando does not know, and a
@@ -185,11 +189,11 @@ func connLoginConflict(fl *pflag.FlagSet, name, login string, askPw, add bool) e
 		}
 	case store.LoginModePassword:
 		if add && !stored {
-			return loginUsage("add --ask-password (type it now, hidden) or --password-ref REF", "--login password needs the password")
+			return loginUsage("add --ask-password (type it now, hidden) or --credential NAME", "--login password needs the password")
 		}
 	case store.LoginModeNone:
 		if stored {
-			return loginUsage("leave out --password-ref and --ask-password, or use --login password",
+			return loginUsage("leave out --credential and --ask-password, or use --login password",
 				"--login none sends no password of komando's own")
 		}
 	}
@@ -208,7 +212,7 @@ func applyConnLogin(c *store.Conn, mode string) error {
 		c.Login, c.PasswordRef = "", ""
 	}
 	if c.LoginMode() != mode {
-		return loginUsage("add --ask-password (type it now, hidden) or --password-ref REF", "%s has no stored password", c.Name)
+		return loginUsage("add --ask-password (type it now, hidden) or --credential NAME", "%s has no stored password", c.Name)
 	}
 	return nil
 }

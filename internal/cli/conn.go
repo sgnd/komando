@@ -79,7 +79,7 @@ func (f *connFlags) bind(c *cobra.Command, edit bool) {
 		fl.StringSliceVar(&f.rmTags, "rm-tag", nil, "remove these tags")
 		kvVar(fl, &f.labels, "label", "", "set label KEY=VALUE (an empty value removes it)")
 		kvVar(fl, &f.options, "option", "", "set an option of this kind, KEY=VALUE (an empty value removes it)")
-		fl.StringSliceVar(&f.unset, "unset", nil, "clear these settings: via,password-ref,notes,protected")
+		fl.StringSliceVar(&f.unset, "unset", nil, "clear these settings: via,credential,notes,protected")
 	} else {
 		fl.StringSliceVarP(&f.groups, "group", "g", nil, "put it in these groups (comma-separated)")
 		fl.StringSliceVarP(&f.tags, "tag", "t", nil, "tags, like prod (comma-separated)")
@@ -118,8 +118,8 @@ func checkConn(s *store.State, c *store.Conn) error {
 		return err
 	}
 	if r := c.PasswordRef; r != "" && !vault.ValidRef(r) {
-		return out.Errf(out.ExitUsage, "USAGE", "store the password with `komando credential password add NAME` and pass --password-ref credential:NAME",
-			"--password-ref takes a reference, not the password itself")
+		return out.Errf(out.ExitUsage, "USAGE", "store the password with `komando credential password add NAME` and pass --credential NAME",
+			"--credential takes the name of a saved credential, not the password itself")
 	}
 	return inventory.CheckLabels(c.Groups, c.Tags, c.Labels)
 }
@@ -266,7 +266,7 @@ func runConnEdit(cmd *cobra.Command, args []string, f *connFlags, url string, as
 			case "protected":
 				cn.Protected = false
 			default:
-				return out.Errf(out.ExitUsage, "USAGE", "--unset takes: via, password-ref, notes, protected", "cannot unset %q", u)
+				return out.Errf(out.ExitUsage, "USAGE", "--unset takes: via, credential, notes, protected", "cannot unset %q", u)
 			}
 		}
 		if err := connEditLogin(s, fl, f.login, &old, cn, &res); err != nil {
