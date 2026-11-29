@@ -1,0 +1,77 @@
+# Records the goldens, the pinned tables and the generated docs again on a
+# GitHub runner, so a person's Mac does not carry the heavy run. By hand only
+# (the "Run workflow" button, or `gh workflow run regenerate.yml --ref BRANCH`).
+# It never commits, pushes or opens a pull request: the result is one patch,
+# kept as an artifact for 3 days. Read it, apply it with `git apply`, commit it.
+# What it runs: scripts/regenerate.sh (CONTRIBUTING.md, "Recording the goldens again").
+name: Regenerate
+
+on:
+  workflow_dispatch: # the dispatched branch or tag is what runs; no input
+
+# least privilege: the job only reads the code, and uses no secret
+permissions:
+  contents: read
+
+# a second run for the same branch replaces the first
+concurrency:
+  group: regenerate-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  regenerate:
+    name: Goldens and generated docs
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      # actions are pinned to a commit, not a tag that can move (Pinned-Dependencies)
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: go.mod
+      - name: Record the goldens and generated docs again
+        env:
+          OUT: ${{ runner.temp }}/regenerate
+        run: scripts/regenerate.sh "$OUT"
+      # regenerate.patch is `git diff --binary` of the working tree and can be
+      # empty (nothing changed); result.md is never empty, so the artifact never is
+      - name: Write the summary
+        env:
+          OUT: ${{ runner.temp }}/regenerate
+          REF: ${{ github.ref_name }}
+          SHA: ${{ github.sha }}
+        run: |
+          {
+            echo "## Regenerate"
+            echo
+            echo "Ref \`${REF//\`/}\` at \`$SHA\`."
+            echo
+            if [ -s "$OUT/regenerate.patch" ]; then
+              echo "$(wc -l <"$OUT/changed.txt" | tr -d ' ') file(s) changed (first 200):"
+              echo
+              echo '```'
+              head -n 200 "$OUT/changed.txt"
+              echo '```'
+              echo
+              if [ -s "$OUT/safety-pins.txt" ]; then
+                echo "**Safety pins changed: read these diffs twice.** They hold what a person, an agent or a script may do without a yes:"
+                echo
+                echo '```'
+                cat "$OUT/safety-pins.txt"
+                echo '```'
+                echo
+              fi
+              echo "Download the artifact \`regenerate\`, \`git apply regenerate.patch\`, read the diff, commit."
+            else
+              echo "Empty patch: nothing changed. The recordings and generated docs already match the code."
+            fi
+          } >"$OUT/result.md"
+          cat "$OUT/result.md" >>"$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: regenerate
+          path: ${{ runner.temp }}/regenerate/
+          if-no-files-found: error
+          retention-days: 3

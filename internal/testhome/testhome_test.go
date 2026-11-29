@@ -33,6 +33,9 @@ func TestUseGivesAThrowawayHome(t *testing.T) {
 			t.Errorf("%s = %q is outside %s", k, v, Dir())
 		}
 	}
+	if v := os.Getenv("XDG_RUNTIME_DIR"); v != "" {
+		t.Errorf("XDG_RUNTIME_DIR = %q: komando's run folder would be the real one", v)
+	}
 	if d, err := os.UserConfigDir(); err != nil || !strings.HasPrefix(d, Dir()) {
 		t.Errorf("os.UserConfigDir() = %q, %v", d, err)
 	}

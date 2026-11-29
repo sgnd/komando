@@ -2,24 +2,58 @@ package cli
 
 import (
 	"bytes"
+	"cmp"
 	"errors"
 	"fmt"
 	"io"
 	"os/exec"
 	"regexp"
+	"slices"
 	"strings"
+
+	"github.com/sgnd/komando/internal/out"
 )
 
 // formRunAll runs the commands here, each shown first, until one fails:
 // its exit code and, when the one that failed is the check after an add
-// (test, login, vpn KIND start), the last line it printed.
-func formRunAll(cl *call, self string, cmds [][]string) (int, string, error) {
-	for i, c := range cmds {
+// (test, login, vpn KIND start), the last line it printed. An import runs
+// with its result read, not shown as JSON: its text is printed as the import
+// prints it, and after returns the commands to run next for the names it
+// returned (nil: none).
+func formRunAll(cl *call, self string, cmds [][]string, after func(imported []string) [][]string) (int, string, error) {
+	for i := 0; i < len(cmds); i++ {
+		c := cmds[i]
 		fmt.Fprintf(cl.out.Err, "$ komando %s\n", pickCommandLine(c))
-		var buf bytes.Buffer
+		var buf, got bytes.Buffer
+		imp := c[0] == "import" && after != nil
 		x := pickCommand(cl, self, c)
+		if imp {
+			x = pickCommand(cl, self, append(slices.Clone(c), "-o", "json"))
+			x.Stdout = &got
+		}
 		x.Stderr = io.MultiWriter(cl.out.Err, &buf)
 		code, err := formExitCode(x.Run())
+		if imp {
+			res, e, ok := formImportResult(got.Bytes())
+			switch {
+			case ok && e != nil:
+				fmt.Fprintf(cl.out.Err, "%s\n", cmp.Or(strings.TrimSpace(e.Message+" "+e.Hint), e.Code))
+				fmt.Fprintln(cl.out.Err, formImportUnread)
+				if err == nil && code == 0 {
+					return out.ExitError, "", nil
+				}
+			case ok && res.Action == "added":
+				fmt.Fprint(cl.out.W, res.Text())
+				cmds = slices.Insert(cmds, i+1, after(res.Conns)...)
+			default:
+				// fail closed: without the names the protect step cannot run
+				_, _ = cl.out.W.Write(got.Bytes())
+				if err == nil && code == 0 {
+					fmt.Fprintln(cl.out.Err, formImportUnread)
+					return out.ExitError, "", nil
+				}
+			}
+		}
 		if err != nil || code == 0 {
 			if err != nil {
 				return 0, "", err
@@ -38,6 +72,10 @@ func formRunAll(cl *call, self string, cmds [][]string) (int, string, error) {
 	return 0, "", nil
 }
 
+// formImportUnread is what the form says when it cannot read what an import
+// added: no result, a result that did not add, or an error.
+const formImportUnread = "komando could not read what the import added, so the form stops here: it did not protect or test what came in. See what came in with `komando list`."
+
 func formExitCode(err error) (int, error) {
 	var ee *exec.ExitError
 	switch {
@@ -52,7 +90,7 @@ func formExitCode(err error) (int, error) {
 // formIsCheck: the command shows that what was just added works.
 func formIsCheck(c []string) bool {
 	switch {
-	case len(c) >= 1 && (c[0] == "test" || c[0] == "login"):
+	case len(c) >= 1 && c[0] == "test":
 		return true
 	case len(c) >= 3 && c[0] == "vpn" && c[2] == "start":
 		return true
@@ -60,15 +98,16 @@ func formIsCheck(c []string) bool {
 	return false
 }
 
-// formRemoveCmd takes out again what the add in cmds added (host rm, conn
-// rm, vpn KIND remove), or nil when it is not one add of one name.
+// connTypes are the types whose entries are conns, each with the seven
+// inventory verbs per provider.
+var connTypes = []string{"database", "cache", "queue", "storage", "cluster", "registry"}
+
+// formRemoveCmd takes out again what the add in cmds added (TYPE PROVIDER
+// remove NAME), or nil when it is not one add of one name.
 func formRemoveCmd(cmds [][]string) []string {
 	for _, c := range cmds {
-		switch {
-		case len(c) >= 3 && c[1] == "add" && (c[0] == "host" || c[0] == "conn"):
-			return []string{c[0], "rm", c[2]}
-		case len(c) >= 4 && c[0] == "vpn" && c[2] == "add":
-			return []string{"vpn", c[1], "remove", c[3]}
+		if len(c) >= 4 && c[2] == "add" && (c[0] == "host" || c[0] == "vpn" || slices.Contains(connTypes, c[0])) {
+			return []string{c[0], c[1], "remove", c[3]}
 		}
 	}
 	return nil

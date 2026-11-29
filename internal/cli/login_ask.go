@@ -9,7 +9,6 @@ import (
 	"io"
 	"net/url"
 	"os/exec"
-	"runtime"
 	"strings"
 	"sync"
 	"time"
@@ -31,7 +30,7 @@ import (
 //     command (DECLINED), and the window stays shut for that server for a
 //     minute (loginCoolDown), so an agent cannot ask again and again;
 //   - a script, an agent with no screen and ssh-gate get NEEDS_PERSON;
-//   - a held login (`komando login NAME`) is used first, without asking.
+//   - a held login (`komando test NAME`) is used first, without asking.
 //
 // The person's password goes to whatever answers at the server's address,
 // so the address counts as a place a secret goes (hostPlace: an AI agent
@@ -89,7 +88,7 @@ func (t *typedLogins) forget(name string) {
 }
 
 // terminalPerson is the question for the person at the terminal (or the
-// person `komando login` relays to), or nil.
+// person `komando test` relays to), or nil.
 func terminalPerson() func(host, text string, hidden bool) (string, error) {
 	if sshx.Asker == nil {
 		return nil
@@ -215,7 +214,7 @@ func hideTyped(pw string) {
 }
 
 // typeLoginPassword asks the person for the password: at the terminal (or
-// through `komando login`'s background process), in the app's window, or
+// through `komando test`'s background process), in the app's window, or
 // in komando's window for an AI agent.
 func (cl *call) typeLoginPassword(a askTarget) (string, error) {
 	if person := terminalPerson(); person != nil {
@@ -332,11 +331,11 @@ var askLoginOnScreen = func(cl *call, text string) (pw string, given, shown bool
 	if cl.getenv("KOMANDO_NO_DIALOG") != "" || cl.getenv("SSH_CONNECTION") != "" || cl.getenv("SSH_TTY") != "" {
 		return "", false, false
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
+	ctx, cancel := context.WithTimeout(context.Background(), windowWait)
 	defer cancel()
-	switch runtime.GOOS {
+	switch desktopOS {
 	case "darwin":
-		b, err := exec.CommandContext(ctx, "/usr/bin/osascript", appleScriptArgs(loginDialogScript, text)...).Output()
+		b, err := loginDialogCmd(ctx, "/usr/bin/osascript", text).Output()
 		var ee *exec.ExitError
 		if err != nil && !errors.As(err, &ee) {
 			return "", false, false
@@ -348,13 +347,9 @@ var askLoginOnScreen = func(cl *call, text string) (pw string, given, shown bool
 		if cl.getenv("DISPLAY") == "" && cl.getenv("WAYLAND_DISPLAY") == "" {
 			return "", false, false
 		}
-		if z := systemTool("zenity"); z != "" {
-			b, err := exec.CommandContext(ctx, z, "--entry", "--hide-text", "--title=komando: password", "--text="+text, "--ok-label=Log in", "--cancel-label=Cancel", "--no-markup", "--timeout=120").Output()
-			noteGaveUp(text, zenityTimedOut(err))
-			return strings.TrimSuffix(string(b), "\n"), err == nil, true
-		}
-		if k := systemTool("kdialog"); k != "" {
-			b, err := exec.CommandContext(ctx, k, "--title", "komando: password", "--password", text).Output()
+		if d, ok := findDialogTool(); ok {
+			b, err := d.ask(ctx, "komando: password", text, loginAskPrompt, "Log in", "Cancel")
+			noteGaveUp(text, d.gaveUp(err))
 			return strings.TrimSuffix(string(b), "\n"), err == nil, true
 		}
 	case "windows":
@@ -369,7 +364,7 @@ var askLoginOnScreen = func(cl *call, text string) (pw string, given, shown bool
 // tunnel start asks for the passwords of the login-ask servers on the
 // path now and hands them to it on its input, never in its arguments or
 // environment. The background process keeps them in memory for its
-// reconnects, as `komando login` keeps a login.
+// reconnects, as `komando test` keeps a login.
 
 // loginsStdinFlag makes tunnel serve read the passwords first on stdin.
 const loginsStdinFlag = "--logins-stdin"
@@ -447,7 +442,7 @@ func readLogins(cl *call, in *bufio.Reader) error {
 // A conn whose login is "ask" (conn add --login ask) is asked as a
 // server is, through the same questions (typedLogin): its password goes
 // to the conn's address, at the end of its --via path, for this command
-// only. A conn has no `komando login`, so the next step for an agent is
+// only. A conn has no kept login, so the next step for an agent is
 // the person running the command.
 
 // connLoginPassword is the password of login-ask conn c for this
@@ -495,10 +490,25 @@ func connTarget(cl *call, st *store.State, c *store.Conn) askTarget {
 	}
 }
 
-// loginDialogScript is the macOS password window; item 1 of argv is
-// macArgMarker, item 2 the text.
-const loginDialogScript = `on run argv
-set r to display dialog (item 2 of argv) with title "komando: password" default answer "" with hidden answer buttons {"Cancel", "Log in"} default button "Log in" cancel button "Cancel" giving up after 120 with icon caution
+// loginAskPrompt asks for the password in the Linux and BSD window.
+const loginAskPrompt = "Type the password to log in:"
+
+// loginDialogCmd is the run of osascript (prog) that shows the macOS
+// password window: the script on its command line, the text on stdin.
+func loginDialogCmd(ctx context.Context, prog, text string) *exec.Cmd {
+	cmd := exec.CommandContext(ctx, prog, "-e", loginDialogScript)
+	cmd.Stdin = strings.NewReader(text)
+	return cmd
+}
+
+// loginDialogScript is the macOS password window; it reads its text on
+// stdin, as UTF-8.
+const loginDialogScript = `use framework "Foundation"
+use scripting additions
+on run
+set d to current application's NSFileHandle's fileHandleWithStandardInput()'s readDataToEndOfFile()
+set t to (current application's NSString's alloc()'s initWithData:d encoding:(current application's NSUTF8StringEncoding)) as text
+set r to display dialog t with title "komando: password" default answer "" with hidden answer buttons {"Cancel", "Log in"} default button "Log in" cancel button "Cancel" giving up after 120 with icon caution
 if gave up of r then return "gave up"
 return (button returned of r) & linefeed & (text returned of r)
 end run`

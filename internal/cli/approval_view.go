@@ -3,6 +3,7 @@ package cli
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -157,8 +158,9 @@ func viewFor(cl *call, text string) approvalView {
 // panel stays inside the screen's visible frame: the title, the info
 // lines and the buttons always show, and what runs takes the height left
 // and scrolls (no scroller when it fits). Whatever their labels, the script answers with the fixed
-// tokens "Deny" and "Allow once" (macAnswer). Every text arrives in argv after
-// macArgMarker, never in the script. A click on Deny, Esc, the close button
+// tokens "Deny" and "Allow once" (macAnswer). Every text arrives on stdin as
+// one JSON list (macInputs, read by stdinArgs), never in the script or on
+// osascript's command line. A click on Deny, Esc, the close button
 // and Cmd-W deny; no key presses a button; only the 120 s timer prints "gave up", and
 // any other end is a Deny. The script area (or, when nothing scrolls, the
 // panel) keeps AppKit's first responder, so every key reaches onKey
@@ -170,7 +172,7 @@ func viewFor(cl *call, text string) approvalView {
 // (policy 2: Touch ID, an Apple Watch or the login password) with argv[3]
 // as the reason, waiting at most argv[4] seconds of its own; it prints
 // "owner ok" on the next line only when the reply says ok. argv[11] is "1"
-// only in a debug run (macDebugArgs): the script then notes on stderr each
+// only in a debug run (macDebugInputs): the script then notes on stderr each
 // key, focus change, handler error and end, never a text.
 const macAlertScript = `ObjC.import('AppKit');
 ObjC.import('LocalAuthentication');
@@ -448,7 +450,13 @@ function label(text, font, w, copy) {
   l.preferredMaxLayoutWidth = w;
   return { v: l, h: Math.ceil(l.cell.cellSizeForBounds($.NSMakeRect(0, 0, w, 1e5)).height) };
 }
-function run(argv) {
+// stdinArgs is the list of texts komando writes on stdin
+function stdinArgs() {
+  var d = $.NSFileHandle.fileHandleWithStandardInput.readDataToEndOfFile;
+  return JSON.parse($.NSString.alloc.initWithDataEncoding(d, $.NSUTF8StringEncoding).js);
+}
+function run() {
+  var argv = stdinArgs();
   DEBUG = argv[11] === '1';
   var app = $.NSApplication.sharedApplication;
   APP = app;
@@ -587,15 +595,9 @@ function run(argv) {
   return 'Deny';
 }`
 
-// macArgMarker is the first argument after every osascript script, so a
-// text (which may start with "-e") is never the first one.
+// macArgMarker is item 0 of the panel's texts, in the place of a
+// program's own name, so argv[1] is the first text.
 const macArgMarker = "komando"
-
-// appleScriptArgs is osascript's command line for an AppleScript that
-// reads its texts from item 2 of argv on.
-func appleScriptArgs(script string, texts ...string) []string {
-	return append([]string{"-e", script, macArgMarker}, texts...)
-}
 
 // ownerReason is what the macOS device-owner prompt says komando asks
 // for: Owner when set (a reveal), the targets, or the command line.
@@ -614,11 +616,11 @@ func (v approvalView) ownerReason() string {
 	return w.ownerAllow + what
 }
 
-// macArgs is osascript's command line: the script, then argv.
-func macArgs(v approvalView) []string {
+// macInputs is the panel's argv, the texts macAlertScript reads on stdin.
+func macInputs(v approvalView) []string {
 	w := wordsFor(v.Lang)
 	shown := noBreakHyphens(v.shown())
-	return []string{"-l", "JavaScript", "-e", macAlertScript, macArgMarker, v.title(), v.info(), v.ownerReason(), strconv.Itoa(int(ownerTimeout.Seconds())), shown,
+	return []string{macArgMarker, v.title(), v.info(), v.ownerReason(), strconv.Itoa(int(ownerTimeout.Seconds())), shown,
 		w.panel, w.deny, w.allow, fmt.Sprintf(w.scrollAll, v.bodyLines()), w.keys}
 }
 
@@ -702,12 +704,8 @@ var askMac = func(v approvalView, dbg io.Writer) (ans macOutcome, shown bool) {
 func macPanelRun(v approvalView, debug bool) macRun {
 	ctx, cancel := context.WithTimeout(context.Background(), macWindowTimeout)
 	defer cancel()
-	args := macArgs(v)
 	var errOut bytes.Buffer
-	if debug {
-		args = macDebugArgs(v)
-	}
-	cmd := exec.CommandContext(ctx, "/usr/bin/osascript", args...)
+	cmd := macPanelCmd(ctx, "/usr/bin/osascript", v, debug)
 	if debug {
 		cmd.Stderr = &errOut
 	}
@@ -717,6 +715,19 @@ func macPanelRun(v approvalView, debug bool) macRun {
 	r.errOut = errOut.Bytes()
 	r.ans, r.shown = macResult(r.out, r.err)
 	return r
+}
+
+// macPanelCmd is the run of osascript (prog) that shows the panel: the
+// script on its command line, the texts on stdin.
+func macPanelCmd(ctx context.Context, prog string, v approvalView, debug bool) *exec.Cmd {
+	in := macInputs(v)
+	if debug {
+		in = macDebugInputs(v)
+	}
+	b, _ := json.Marshal(in) // a list of strings always encodes
+	cmd := exec.CommandContext(ctx, prog, "-l", "JavaScript", "-e", macAlertScript)
+	cmd.Stdin = bytes.NewReader(b)
+	return cmd
 }
 
 // macResult reads an osascript run of the panel. shown is false when

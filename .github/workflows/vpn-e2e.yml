@@ -25,6 +25,13 @@ on:
 permissions:
   contents: read
 
+# a new push to a pull request replaces the runs of the old head; runs on
+# main, on tags, by hand and on a schedule get a group of their own (the run
+# id), so none of them is ever cancelled
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   vpn:
     name: ${{ matrix.suite }}

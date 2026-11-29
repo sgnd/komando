@@ -29,7 +29,7 @@ type formHint struct {
 	args  []formArg  // by position; a missing one is a typed answer named from Use
 	flags []formFlag // asked in this order; every other flag waits under More options
 	hide  []string   // flags never offered here, besides formNeverFlags
-	// form is a hand-made form used instead (host add, conn add, vpn add)
+	// form is a hand-made form used instead (a server, a conn type, a VPN)
 	form func(cl *call) []formGroup
 	// skip: nobody is ever asked its questions (ssh-gate: sshd runs it)
 	skip bool
@@ -645,7 +645,7 @@ var formAreas = []struct {
 	{"File storage", "buckets, SFTP, FTP, WebDAV, SMB", []string{"storage"}},
 	{"Kubernetes", "clusters, apps, logs, Helm", []string{"cluster"}},
 	{"Container registries", "images and tags", []string{"registry"}},
-	{"VPNs, logins and tunnels", "connect, log in once, forward ports", []string{"vpn", "tunnel", "login", "logout"}},
+	{"VPNs, logins and tunnels", "connect, log in to a cloud, forward ports", []string{"vpn", "tunnel", "login", "logout"}},
 	{"Secrets and keys", "the vault and SSH keys", []string{"credential", "secret"}},
 	{"Your list", "servers, conns, groups: add, change, import", []string{"host", "conn", "group", "list", "rename", "import", "export", "test"}},
 	{"Snippets", "saved commands", []string{"snippet"}},

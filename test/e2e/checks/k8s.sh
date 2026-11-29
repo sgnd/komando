@@ -2,12 +2,12 @@
 # Kubernetes (k3s on the private network, reached through the bastion).
 # Kubernetes (k3s on the private network, reached through the bastion)
 echo "==> cluster (k3s through the bastion)"
-for _ in $(seq 1 60); do docker compose -p "$PROJECT" -f "$E2E/compose.yml" exec -T k3s kubectl get nodes 2>/dev/null | grep -q " Ready" && break; sleep 2; done
-# a new cluster makes no pod before its default ServiceAccount exists
-for _ in $(seq 1 60); do docker compose -p "$PROJECT" -f "$E2E/compose.yml" exec -T k3s kubectl get serviceaccount default >/dev/null 2>&1 && break; sleep 2; done
+# before the first dial: node Ready, default ServiceAccount, bastion sshd (lib.sh)
+wait_k3s k3s
 docker compose -p "$PROJECT" -f "$E2E/compose.yml" exec -T k3s cat /etc/rancher/k3s/k3s.yaml | sed 's#https://127.0.0.1:6443#https://k3s:6443#; s#: default$#: lab-k3s#' > "$TMP/kubeconfig"
 q $K import kubeconfig "$TMP/kubeconfig"
 q $K conn edit lab-k3s --via bastion
+wait_k8s_via_bastion lab-k3s
 cat > "$TMP/app.yaml" <<'YAML'
 apiVersion: apps/v1
 kind: Deployment
