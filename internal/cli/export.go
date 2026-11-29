@@ -90,7 +90,8 @@ func planFromExport(cl *call, f exportFile) *importPlan {
 	// secrets or files that are already on this computer (a server of theirs
 	// with password_ref credential:prod-db-pass would receive that password),
 	// and nothing may skip a safety check.
-	// Hosts get the same check in vetImportHosts, for every import.
+	// Hosts get the same check in vetImportHosts, and conns' URLs and
+	// options in vetImportConns, for every import.
 	ref := func(owner, what string, r *string) {
 		if note := dropForeignRef(cl, owner, what, r); note != "" {
 			p.Notes = append(p.Notes, note)
@@ -190,6 +191,42 @@ func dropForeignHostRefs(cl *call, h *store.Host) []string {
 		}
 	}
 	return notes
+}
+
+// dropForeignConnRefs applies dropForeignRef to the secrets an imported
+// conn's URL names (?creds=, ?ca=: its driver reads them for the address
+// in the same URL) and to its options that name one. A dropped one leaves
+// the URL or the options; the notes say which.
+func dropForeignConnRefs(cl *call, c *store.Conn) []string {
+	var notes []string
+	c.URL = inventory.MapURLSecretRefs(c.URL, func(opt, name string) string {
+		r := "credential:" + name
+		if n := dropForeignRef(cl, c.Name, "URL option "+opt, &r); n != "" {
+			notes = append(notes, n)
+			return ""
+		}
+		return name
+	})
+	for _, k := range slices.Sorted(maps.Keys(c.Options)) {
+		v := c.Options[k]
+		if !strings.HasPrefix(v, "credential:") {
+			continue // a plain value
+		}
+		if n := dropForeignRef(cl, c.Name, "option "+k, &v); n != "" {
+			notes = append(notes, n)
+			delete(c.Options, k)
+		}
+	}
+	return notes
+}
+
+// droppedRefs lists dropForeignConnRefs' notes for c, a conn the import
+// adds, under the name it got (shop-2) in place of the file's name.
+func (r *importResult) droppedRefs(c *store.Conn, fileName string, notes []string) {
+	for _, n := range notes {
+		n = c.Name + strings.TrimPrefix(n, fileName)
+		r.NotFound, r.aboutAdded = append(r.NotFound, n), append(r.aboutAdded, n)
+	}
 }
 
 const exportLong = `Saves your list to a file (komando-export/1, always JSON) that

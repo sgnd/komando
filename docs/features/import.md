@@ -72,6 +72,11 @@ appear in komando's list, output or history.
   `sslmode=verify-full`, said in a note), and a `redis://`, `amqp://` or
   other clear-text URL to another computer is skipped unless it ends in
   `?insecure=1`.
+- A conn's URL setting or option that names a secret (`?creds=credential:NAME`,
+  `?ca=credential:NAME`) is kept only if that secret does not exist here yet,
+  from any source. Otherwise it is left out with a note, so a file cannot
+  send a secret you already have to an address it names. Set it yourself
+  with the conn's `edit` command.
 - With `--overwrite`, the result lists what it replaced. Without a yes, a
   protected server, conn or VPN is skipped, in the dry run too. With a yes it
   is replaced and stays protected; only its `edit` with `--protected=false`
@@ -217,7 +222,8 @@ these limits:
   yourself with `komando host ssh edit NAME --proxy-command ...`.
 - A password reference is kept only if it names a `credential:` that does not
   exist here yet. Anything else is dropped, so a file cannot point your
-  existing passwords at its servers. A reference in the spelling of v0.17
+  existing passwords at its servers. A conn's URL settings and options get
+  the same rule (see What komando checks). A reference in the spelling of v0.17
   (`secret:NAME`) stops the whole file instead (next section).
 - Recipes marked read-only are imported as changes. Mark them read-only
   again yourself with `komando snippet create NAME ... --read-only --overwrite`.
