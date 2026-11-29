@@ -37,6 +37,7 @@ func deny(format string, a ...any) guardDecision {
 // Glob, Bash). cwd is the agent's working folder, from the hook input, or
 // "" when it is not known: relative paths are read from it.
 func checkTool(cl *call, tool string, in map[string]any, home, cwd string) guardDecision {
+	defer beginLookups()()
 	str := func(k string) string { s, _ := in[k].(string); return s }
 	switch tool {
 	case "Read", "Edit", "Write", "MultiEdit", "NotebookEdit":
@@ -218,11 +219,18 @@ func secretWord(cl *call, w, home, cwd string, glob bool) string {
 }
 
 // realPath is p with its links followed, as far as the path exists, so
-// link/state.json counts when link leads to komando's folder.
+// link/state.json counts when link leads to komando's folder. A running
+// check reads each path once (lookups).
 func realPath(p string) string {
 	if !filepath.IsAbs(p) {
 		return p
 	}
+	return keptLookup(func(m *lookupMemo) map[string]string { return m.real }, p, followLinks)
+}
+
+// followLinks is realPath's reading of the absolute path p.
+func followLinks(p string) string {
+	countRead()
 	rest := ""
 	for dir := p; ; dir = filepath.Dir(dir) {
 		if real, err := filepath.EvalSymlinks(dir); err == nil {

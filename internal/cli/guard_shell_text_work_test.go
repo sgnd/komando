@@ -1,6 +1,9 @@
 package cli
 
 import (
+	"fmt"
+	"os"
+	"path/filepath"
 	"runtime"
 	"strings"
 	"testing"
@@ -31,14 +34,16 @@ func guardWorkLines() map[string]string {
 
 // The guard reads handed-on text in proportion to the line: each long
 // line is checked within the guard's budget for a call (guardBudget, 3 s)
-// and with under 400 MB allocated, or refused.
+// and with under 400 MB allocated, or refused. The counted tests below
+// hold the same on every system; this one is the net for time.
 //
-// On this Mac under a load of 3 to 4, the lines took at most 0.76 s and
-// 167 MB; the same lines before handed-on text was read took at most
-// 0.79 s and 166 MB (the slowest, cd and variables and bash -c to the
-// limit, cost the same both times). Reading the text of bash -c twice,
-// once by the guard's own reader and once as handed-on text, doubles the
-// work at each level: about 3.5 times the memory at guardDepth.
+// Once a check read the same few paths from the system for every word
+// (lookups): the Windows runner took 8.7 to 35 s and up to 1.2 GB for
+// these lines, about 40 KB and a millisecond for each path it followed.
+// Each path once, the lines took at most 0.68 s and 77 MB on this Mac
+// under a load of 5, where they took 0.72 s and 167 MB before. The line
+// the guard refuses at once (printf repeating) took 17 ms there and 15 ms
+// here, so the Windows runner is not slower at the guard's own work.
 func TestGuardHandedTextWorkIsBounded(t *testing.T) {
 	home, _ := guardLineHome(t)
 	for name, line := range guardWorkLines() {
@@ -55,4 +60,89 @@ func TestGuardHandedTextWorkIsBounded(t *testing.T) {
 			t.Errorf("%s (%d bytes): took %v and %d MB, want under %v and 400 MB", name, len(line), took, alloc>>20, guardBudget)
 		}
 	}
+}
+
+// guardWorkUnits are commands that long lines repeat, by name.
+var guardWorkUnits = map[string]string{
+	"plain":            "echo a > /tmp/out; ",
+	"pipe into sh":     "echo 'echo a > /tmp/out' | sh; ",
+	"here-string":      "bash <<< 'echo a > /tmp/out'; ",
+	"bash -c":          "bash -c 'echo a > /tmp/out'; ",
+	"cd and variables": "cd /tmp; x=1; ",
+	"command outputs":  "echo $(echo a) > /tmp/out; ",
+}
+
+// systemReads is how many reads of the system (links followed, files
+// looked up, the komando programs) one check of line makes.
+func systemReads(t *testing.T, home, line string) int {
+	t.Helper()
+	lookups.last = -1
+	checkTool(tcl, "Bash", map[string]any{"command": line}, home, home)
+	if lookups.last < 0 {
+		t.Fatalf("%.40s: the check kept no count of its reads (beginLookups)", line)
+	}
+	return lookups.last
+}
+
+// A check reads each path from the system once, however often the line
+// names it: the count is the same for one command and for a hundred, and
+// grows by the same amount for each new file name. Counted, not timed, so
+// it holds on every system; on Windows each read opens every part of the
+// path, and the guard read the same few paths for every word.
+func TestGuardSystemReadsDoNotGrowWithTheLine(t *testing.T) {
+	home, _ := guardLineHome(t)
+	for name, unit := range guardWorkUnits {
+		one, many := systemReads(t, home, unit), systemReads(t, home, strings.Repeat(unit, 100))
+		if one != many {
+			t.Errorf("%s: %d reads for one command, %d for a hundred: want the same", name, one, many)
+		}
+	}
+	names := func(n int) string {
+		var b strings.Builder
+		for i := range n {
+			fmt.Fprintf(&b, "echo a > /tmp/out%d; ", i)
+		}
+		return b.String()
+	}
+	r1, r2, r100 := systemReads(t, home, names(1)), systemReads(t, home, names(2)), systemReads(t, home, names(100))
+	if per := r2 - r1; r100 != r1+99*per {
+		t.Errorf("reads for 1, 2 and 100 file names: %d, %d, %d; want %d for 100 (%d for each new name)", r1, r2, r100, r1+99*per, per)
+	}
+}
+
+// The handed-on text of a line is read with work in proportion to the
+// line: ten times the commands make at most 11 times the allocations,
+// counted (testing.AllocsPerRun), so it holds on every system.
+func TestGuardHandedTextWorkIsLinear(t *testing.T) {
+	home, _ := guardLineHome(t)
+	allocs := func(line string) float64 {
+		return testing.AllocsPerRun(3, func() {
+			end := beginLookups()
+			defer end()
+			checkHandedText(tcl, line, home, home, 0, lineVars{}, nil)
+		})
+	}
+	for name, unit := range guardWorkUnits {
+		few, many := allocs(strings.Repeat(unit, 50)), allocs(strings.Repeat(unit, 500))
+		t.Logf("%s: %.0f allocations for 50 commands, %.0f for 500", name, few, many)
+		if many > 11*few {
+			t.Errorf("%s: %.0f allocations for 50 commands, %.0f for 500: want at most 11 times", name, few, many)
+		}
+	}
+}
+
+// What a check reads it keeps only while it runs: a link made after one
+// check is followed by the next.
+func TestGuardLookupsLastOneCheck(t *testing.T) {
+	home, _ := guardLineHome(t)
+	link := filepath.Join(home, "notes")
+	line := "echo x > " + filepath.ToSlash(link) + "/state.json"
+	checkLines(t, home, home, []string{line}, false)
+	if err := os.MkdirAll(filepath.Join(home, ".komando"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(filepath.Join(home, ".komando"), link); err != nil {
+		t.Skipf("no link here: %v", err)
+	}
+	checkRefusedBy(t, home, home, []string{line}, keptAway)
 }

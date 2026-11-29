@@ -215,8 +215,8 @@ const procEnv = "the environment of a process (it holds tokens and passwords)"
 // not see a hard link, so the files in the protected folders are compared;
 // only files with more than one name are looked up.
 func hardLinkSecret(cl *call, p, home string) string {
-	fi, err := os.Stat(p)
-	if err != nil || !fi.Mode().IsRegular() {
+	fi := statOf(p)
+	if fi == nil || !fi.Mode().IsRegular() {
 		return ""
 	}
 	if fileLinks(p, fi) < 2 {

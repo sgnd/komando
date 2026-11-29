@@ -158,9 +158,11 @@ func TestGuardHandedTextRunsWhereTheLineIs(t *testing.T) {
 	}, keptAway)
 	checkLines(t, home, proj, []string{
 		`f=/tmp/out; bash <<< "echo x > $f"`,
-		`d=$(mktemp -d); trap 'rm -rf "$d"' EXIT; echo 'echo x > "$d/a"' | sh`,
 		`cd /tmp && bash <<< 'echo x > out'`,
 	}, false)
+	// mktemp's folder is known only where the guard trusts the program
+	// (not on Windows): there the write into it is refused
+	checkProvedLines(t, home, proj, []string{`d=$(mktemp -d); trap 'rm -rf "$d"' EXIT; echo 'echo x > "$d/a"' | sh`})
 }
 
 // Text the policy reader cannot read with confidence is refused: a lone

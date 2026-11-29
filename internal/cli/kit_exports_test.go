@@ -22,8 +22,8 @@ var kitFiles = []string{
 	"approval_words.go", "approval_words_id.go", "args_passthrough.go", "args_words.go",
 	"ask_password.go", "ask_ssh.go", "call.go", "call_hooks.go", "common.go", "confirm_tty.go",
 	"confirm_typed.go", "guard.go", "guard_agents.go", "guard_before_lock.go",
-	"guard_home.go", "guard_hook.go", "guard_local_write.go", "guard_path.go", "guard_protected.go", "guard_readers.go",
-	"guard_shell.go", "guard_spawn.go", "guard_vars.go", "guard_wrappers.go", "localtool.go", "localtool_unix.go", "localtool_windows.go",
+	"guard_home.go", "guard_hook.go", "guard_local_write.go", "guard_lookups.go", "guard_path.go", "guard_protected.go", "guard_readers.go",
+	"guard_shell.go", "guard_shell_text.go", "guard_spawn.go", "guard_vars.go", "guard_wrappers.go", "localtool.go", "localtool_unix.go", "localtool_windows.go",
 	"login_ask.go", "personal.go", "personal_guard.go", "platform_nopeek_linux.go",
 	"platform_nopeek_other.go", "platform_unix.go", "platform_windows.go", "readonly.go",
 	"readonly_forms.go", "readonly_kill.go", "readonly_tools.go", "readonly_words.go",
@@ -40,8 +40,8 @@ var kitExports = []string{
 }
 
 func TestKitExports(t *testing.T) {
-	if len(kitFiles) != 59 {
-		t.Fatalf("kitFiles lists %d files, want 59", len(kitFiles))
+	if len(kitFiles) != 61 {
+		t.Fatalf("kitFiles lists %d files, want 61", len(kitFiles))
 	}
 	var got []string
 	fset := token.NewFileSet()
