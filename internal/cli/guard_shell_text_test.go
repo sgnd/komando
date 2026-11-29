@@ -1,0 +1,40 @@
+package cli
+
+import (
+	"strings"
+	"testing"
+)
+
+// handedWrite is a plain write to komando's own folder, which the guard
+// refuses on a line of its own; handedHarmless writes elsewhere.
+const (
+	handedWrite    = `echo x > ~/.komando/state.json`
+	handedHarmless = `echo x > /tmp/out`
+	keptAway       = "keeps it away from AI agents"
+)
+
+// checkHandedForms checks each form, CMD standing for the text it hands
+// on: with a harmless text the line passes, with the write it is refused
+// for the write, so the text was read.
+func checkHandedForms(t *testing.T, forms []string) {
+	t.Helper()
+	home, _ := guardLineHome(t)
+	for _, f := range forms {
+		checkLines(t, home, home, []string{strings.ReplaceAll(f, "CMD", handedHarmless)}, false)
+		checkRefusedBy(t, home, home, []string{strings.ReplaceAll(f, "CMD", handedWrite)}, keptAway)
+	}
+}
+
+// A shell runs the text of a here-string as its script, also with -s and
+// with its input named as a file.
+func TestGuardHereStringIntoAShellIsRead(t *testing.T) {
+	checkHandedForms(t, []string{
+		`bash <<< 'CMD'`,
+		`bash -s <<< 'CMD'`,
+		`bash -s -- a b <<< 'CMD'`,
+		`sh /dev/stdin <<< 'CMD'`,
+		`zsh <<< "CMD"`,
+		`sudo bash <<< 'CMD'`,
+		`X=1 dash <<<'CMD'`,
+	})
+}

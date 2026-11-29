@@ -394,6 +394,7 @@ func tooDeep() guardDecision {
 // outputs deep, where outer's variables are set: a shell's -c script, or
 // eval's.
 func checkShellIn(cl *call, line, home, cwd string, depth int, outer lineVars) guardDecision {
+	raw := line
 	line = decodeDollarQuotes(joinContinuedLines(stripQuotedHeredocs(line)))
 	if d := checkWholeLine(line); d.Deny {
 		return d
@@ -421,6 +422,7 @@ func checkShellIn(cl *call, line, home, cwd string, depth int, outer lineVars) g
 	}
 	// the checks of reads look at the words a command output names
 	rline := strings.ReplaceAll(line, unknownOutput, "")
+	start, startCwd, moved := maps.Clone(vars), cwd, false
 	end := 0
 	for _, seg := range splitShell(line) {
 		if at := strings.Index(line[end:], seg); at >= 0 {
@@ -445,8 +447,10 @@ func checkShellIn(cl *call, line, home, cwd string, depth int, outer lineVars) g
 			after = next
 		}
 		cwd = after
+		moved = moved || cwd != startCwd
 	}
-	return allow()
+	hcwd, hvars := handedContext(cl, start, vars, home, startCwd, moved)
+	return checkHandedText(cl, raw, home, hcwd, depth, hvars)
 }
 
 // checkSimple checks the simple command seg, read one way its wrappers may
