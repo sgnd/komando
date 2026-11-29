@@ -19,9 +19,15 @@
 # never reads or writes ~/.komando. komando refuses an AI agent here
 # (NEEDS_PERSON), so a person or CI runs it. It needs python3, ssh-keygen
 # and sshd (a throwaway one on 127.0.0.1, run as this user, for the pin).
+# STORE_MOVE_KEYCHAIN=FILE (macOS, a test keychain the caller made and
+# unlocked) puts the vault key and the store's change count in that keychain
+# file instead of KOMANDO_KEYCHAIN=off: the way back then also needs the
+# old release's doctor --accept-old-copy, as a person's Mac does. Never the
+# login keychain: the file is named, and no default is changed.
 set -euo pipefail
 T=$(mktemp -d "${TMPDIR:-/tmp}/store-move.XXXXXX")
-export HOME="$T/home" KOMANDO_HOME="$T/home/.komando" KOMANDO_KEYCHAIN=off
+KC=${STORE_MOVE_KEYCHAIN:-off}
+export HOME="$T/home" KOMANDO_HOME="$T/home/.komando" KOMANDO_KEYCHAIN="$KC"
 SSHD_PID=
 trap '[ -z "$SSHD_PID" ] || kill "$SSHD_PID" 2>/dev/null; rm -rf "$T"' EXIT
 chmod 700 "$T"
@@ -35,14 +41,22 @@ E2E="$(cd "$(dirname "$0")" && pwd)"
 NEW=$(cd "$(dirname "$1")" && pwd)/$(basename "$1")
 OLD=$(cd "$(dirname "$2")" && pwd)/$(basename "$2")
 DB=$H/.komando/store.db
+[ "$KC" = off ] || [ -f "$KC" ] || { echo "STORE_MOVE_KEYCHAIN $KC is not a keychain file" >&2; exit 2; }
 
 # ENV: komando gets nothing from this shell but the temp home
-ENV=(env -i PATH=/usr/bin:/bin HOME="$H" KOMANDO_HOME="$H/.komando" KOMANDO_KEYCHAIN=off
+ENV=(env -i PATH=/usr/bin:/bin HOME="$H" KOMANDO_HOME="$H/.komando" KOMANDO_KEYCHAIN="$KC"
   TMPDIR="$T" LANG=C.UTF-8 TERM=xterm)
 format() {
   python3 -I -c 'import sqlite3, sys
 c = sqlite3.connect("file:" + sys.argv[1] + "?mode=ro", uri=True)
 print(c.execute("SELECT v FROM meta WHERE k = ?", ("format",)).fetchone()[0])' "$DB"
+}
+# keymode: where the store says its vault key is (keyfile or keychain)
+keymode() {
+  python3 -I -c 'import sqlite3, sys
+c = sqlite3.connect("file:" + sys.argv[1] + "?mode=ro", uri=True)
+r = c.execute("SELECT v FROM meta WHERE k = ?", ("key_mode",)).fetchone()
+print(r[0] if r else "none")' "$DB"
 }
 sum() { python3 -I -c 'import hashlib, sys; print(hashlib.sha256(open(sys.argv[1], "rb").read()).hexdigest())' "$DB"; }
 backups() { find "$H/.komando" -maxdepth 1 -name 'store-v0-17-backup-*' | wc -l | tr -d ' '; }
@@ -152,6 +166,7 @@ want "the old release holds 2 saved recipes" "$WANT_RECIPES" "$before_recipes"
 want "the old release holds 1 pinned host key" 1 "$before_pins"
 want "the old audit chain is intact" True "$(oldrd 'd["ok"]' audit verify)"
 if [ "$before_audit" = unreadable ] || [ "$before_audit" -lt 10 ]; then bad "the old release wrote $before_audit audit entries, want 10 or more"; else pass "the old release wrote $before_audit audit entries"; fi
+if [ "$KC" != off ]; then want "the old release keeps its vault key in the test keychain" keychain "$(keymode)"; fi
 SUM=$(sum)
 
 # still2 LABEL INPUT [WANT] ARGS...: the line at the pty, INPUT typed at a
@@ -198,6 +213,7 @@ if [ "$(format)" = 3 ] && [ "$(backups)" = 1 ]; then pass "doctor again: no seco
 plan=$(printf %s "$raw" | tr -d '\r\n')
 if printf %s "$plan" | grep -qF "4 servers, 2 services, 2 VPNs"; then pass "the plan counts 4 servers, 2 services, 2 VPNs"; else bad "the plan does not count 4 servers, 2 services, 2 VPNs: $(printf %s "$plan" | tail -c 600)"; fi
 
+if [ "$KC" != off ]; then want "the moved store keeps its vault key in the test keychain" keychain "$(keymode)"; fi
 echo "== $NEW reads back what $("$OLD" --version 2>&1 | head -1) wrote"
 want "servers, conns and VPNs: the same names" "$WANT_TARGETS" "$(newrd "$TARGETS" list)"
 want "keys: the same fingerprints" "$before_keys" "$(newrd "$FPS" credential key list)"
@@ -221,6 +237,8 @@ if [ -z "$BK" ]; then
   bad "the way back: the backup is not a file in $H/.komando: $(find "$H/.komando" -maxdepth 1 | tr '\n' ' ')"
 else
   cp "$BK" "$DB"
+  # the keychain remembers the moved store's change count, so the old copy is refused until it is accepted
+  if [ "$KC" != off ]; then want "the way back: the old copy is refused before it is accepted" unreadable "$(oldrd 'd["count"]' list)"; fi
   ptyrun 'y\n' "${ENV[@]}" "$OLD" doctor --accept-old-copy >/dev/null || true
   want "the way back: the store is format 2 again" 2 "$(format)"
   want "the way back: the same servers, conns and VPNs" "$WANT_TARGETS" "$(oldrd "$TARGETS" list)"
