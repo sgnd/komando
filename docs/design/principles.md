@@ -315,7 +315,7 @@ Examples in place: `test` (`host ssh test` and `conn test` call it), `list`,
 komando is as strong as the original tool through three paths, the same
 in every area:
 
-1. **Commands komando understands** (`db schema`, `storage ls`): structured output, safe. For most daily work.
+1. **Commands komando understands** (`storage ls`, `copy`): structured output, safe. For most daily work.
 2. **A raw path in the native language**, still classified, read-only by
    default and audited: `exec`, `database KIND query`, `cache redis raw`,
    `cluster kubernetes raw -- <kubectl args>`.

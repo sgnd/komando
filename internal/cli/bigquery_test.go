@@ -36,10 +36,6 @@ func TestBigQueryConns(t *testing.T) {
 	wantCode(t, "USAGE", "conn", "add", "bq-user", "bigquery://me@my-project")
 	wantCode(t, "USAGE", "database", "bigquery", "backup", "bq") // BigQuery has no backup leaf
 	wantCode(t, "USAGE", "database", "bigquery", "restore", "bq")
-	wantCode(t, "NOT_SUPPORTED", "db", "explain", "bq", "select 1", "--analyze")
-	wantCode(t, "NOT_SUPPORTED", "db", "user", "add", "bq", "bob", "--password-ref", "credential:x")
-	wantCode(t, "NOT_SUPPORTED", "db", "user", "rm", "bq", "bob")
-	wantCode(t, "NOT_SUPPORTED", "db", "grant", "bq", "bob", "--role", "readers")
 	// the classifier says what needs --write before anything connects
 	wantCode(t, "WRITE_REQUIRES_FLAG", "database", "bigquery", "query", "bq", "insert into shop.t values (1)")
 	wantCode(t, "SQL_HIDDEN_CODE", "database", "bigquery", "query", "bq", "select 1 # a\x0bdrop table t")
@@ -65,10 +61,6 @@ func TestBigQueryText(t *testing.T) {
 	d := queryData{Result: &dbx.Result{Results: []dbx.StatementResult{{SQL: "select 1", Columns: []dbx.Column{{Name: "n"}}, Rows: [][]any{{1}}, RowCount: 1, BytesProcessed: &n}}}}
 	if s := d.Text(); !strings.Contains(s, "(BigQuery read 3.0 GiB)") {
 		t.Errorf("text: %s", s)
-	}
-	info := dbInfoData{"conn": "bq", "kind": "bigquery", "project": "my-project", "dataset": "shop", "location": "EU"}
-	if s := info.Text(); !strings.Contains(s, "project:") || !strings.Contains(s, "location:") {
-		t.Errorf("info: %s", s)
 	}
 }
 

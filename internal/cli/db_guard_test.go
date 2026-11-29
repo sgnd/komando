@@ -2,8 +2,11 @@ package cli
 
 import (
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
+
+	"github.com/sgnd/komando/internal/driver"
 )
 
 // --write opens a read-write transaction, so on a protected conn it asks
@@ -48,6 +51,95 @@ func TestDBQueryDryRunBlockedRunsNothing(t *testing.T) {
 		}
 		if !c.blocked && d["rolled_back"] != true {
 			t.Errorf("%s %q: not rolled back: %v", c.conn, c.sql, d)
+		}
+	}
+}
+
+// userStatements are what db grant, db revoke, db user add, db user passwd
+// and db user rm sent, written as the SQL (or the Mongo command) a person
+// or an agent now gives to `database KIND query`.
+var userStatements = []struct{ kind, url, privilege, dropUser string }{
+	{"postgres", "postgres://app@127.0.0.1:1/app", "GRANT pg_read_all_data TO app_ro", "DROP USER bob"},
+	{"mysql", "mysql://app@127.0.0.1:1/app", "GRANT SELECT ON app.* TO 'bob'@'%'", "DROP USER 'bob'@'%'"},
+	{"sqlserver", "sqlserver://app@127.0.0.1:1/app", "GRANT SELECT TO bob", "DROP LOGIN bob"},
+	{"oracle", "oracle://app@127.0.0.1:1/ORCL", "GRANT CREATE SESSION TO bob", "DROP USER bob"},
+	{"clickhouse", "clickhouse://app@127.0.0.1:1/app", "GRANT SELECT ON app.* TO bob", "DROP USER bob"},
+	{"snowflake", "snowflake://app@acct/db", "GRANT ROLE r TO USER bob", "DROP USER bob"},
+	{"bigquery", "bigquery://my-project/shop", "GRANT `roles/bigquery.dataViewer` ON SCHEMA shop TO 'user:bob@example.test'", "DROP SCHEMA shop"},
+	{"mongodb", "mongodb://app@127.0.0.1:1/shop", `{"grantRolesToUser": "bob", "roles": ["read"]}`, `{"dropUser": "bob"}`},
+}
+
+// A statement that changes users or rights, or drops a user, is stopped
+// for every database family until an agent says --allow-dangerous; on a
+// protected conn --allow-dangerous is not enough, it needs --yes too. The
+// conns answer nothing: a run that got past the guard fails to connect.
+func TestQueryUserStatementsNeedApproval(t *testing.T) {
+	invHome(t)
+	noAgent(t)
+	for _, c := range userStatements {
+		name := "c-" + c.kind
+		mustRun(t, "conn", "add", name, c.url, "--protected")
+		for _, text := range []string{c.privilege, c.dropUser} {
+			args := func(extra ...string) []string {
+				return slices.Concat([]string{"database", c.kind, "query", name, "--write"}, extra, []string{text})
+			}
+			wantCode(t, "POLICY_BLOCKED", args()...)
+			wantCode(t, "PROTECTED_TARGET", args("--allow-dangerous")...)
+			if c.kind == "mongodb" {
+				continue // its connect attempt waits for server selection
+			}
+			if _, e := invRun(t, args("--allow-dangerous", "--yes")...); e == nil || e.Code == "POLICY_BLOCKED" || e.Code == "PROTECTED_TARGET" {
+				t.Errorf("%s %q with --allow-dangerous --yes: want the run to start and fail later, got %+v", c.kind, text, e)
+			}
+		}
+	}
+}
+
+// An AI agent's --allow-dangerous opens the window, which names the rule.
+func TestQueryPrivilegeStatementAsksForAnAgent(t *testing.T) {
+	invHome(t)
+	mustRun(t, "conn", "add", "local", "postgres://app@127.0.0.1:1/app")
+	texts := windowText(t, false)
+	_, e := invRun(t, "database", "postgres", "query", "local", "--write", "--allow-dangerous", "GRANT readers TO app_ro")
+	if e == nil || len(*texts) != 1 || !strings.Contains((*texts)[0], "sql-privileges") {
+		t.Errorf("want one window naming sql-privileges and a stop, got %+v, windows %q", e, *texts)
+	}
+}
+
+// A dry run of a session-control statement says it would stop at the
+// sql-kill rule: the real run needs an agent's --allow-dangerous.
+func TestQuerySessionControlDryRunWouldBeBlocked(t *testing.T) {
+	invHome(t)
+	mustRun(t, "conn", "add", "pg", "postgres://app@127.0.0.1:1/app", "--protected")
+	_, _ = invRun(t, "database", "postgres", "query", "pg", "--write", "--dry-run", "select pg_terminate_backend(42)")
+	if b := tcl.out.Blocked(); b == nil || b.Code != "POLICY_BLOCKED" || !strings.Contains(b.Message, "sql-kill") {
+		t.Fatalf("would_be_blocked = %+v, want POLICY_BLOCKED by sql-kill", b)
+	}
+}
+
+// A person who drops a user through query types the user's name, as `db
+// user rm` asked before; a statement that drops no user asks for the conn.
+func TestDroppedUsers(t *testing.T) {
+	for _, c := range []struct {
+		kind, sql string
+		want      []string
+	}{
+		{"postgres", "DROP USER bob", []string{"bob"}},
+		{"postgres", `drop role if exists app_ro, "Report" cascade`, []string{"app_ro", "Report"}},
+		{"mysql", "DROP USER 'app'@'10.0.%'", []string{"app"}},
+		{"clickhouse", "DROP USER IF EXISTS bob ON CLUSTER main", []string{"bob"}},
+		{"sqlserver", "DROP LOGIN [sales_ro]", []string{"sales_ro"}},
+		{"oracle", "drop user app_ro", []string{"app_ro"}},
+		{"postgres", "DROP USER MAPPING FOR bob SERVER s", nil},
+		{"postgres", "DROP TABLE users", nil},
+		{"postgres", "select pg_terminate_backend(42)", nil},
+	} {
+		plan, err := driver.ClassifySQL(c.kind, c.sql)
+		if err != nil {
+			t.Fatalf("%s: %v", c.sql, err)
+		}
+		if got := droppedUsers(plan.Statements); !slices.Equal(got, c.want) {
+			t.Errorf("%s: %q, want %q", c.sql, got, c.want)
 		}
 	}
 }

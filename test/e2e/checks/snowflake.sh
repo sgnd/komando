@@ -31,7 +31,6 @@ check "snowflake drop is destructive" POLICY_BLOCKED "$($K database snowflake qu
 check "snowflake cancelling a query is destructive" POLICY_BLOCKED "$($K database snowflake query sf --write "select system\$cancel_query('x')" | jget 'd["error"]["code"]')"
 check "snowflake quotes hide nothing" SQL_HIDDEN_CODE "$($K database snowflake query sf 'select 1 /* a /* b */ drop table orders */' | jget 'd["error"]["code"]')"
 check "snowflake has no backup command" USAGE "$($K database snowflake backup sf | jget 'd["error"]["code"]')"
-check "snowflake user add is not supported" NOT_SUPPORTED "$($K db user add sf bob --password-ref credential:sf-pat | jget 'd["error"]["code"]')"
 q $K conn add sf-pat 'snowflake://e2e@e2e-acct/E2E_DB?ca=credential:sf-ca' --via bastion --password-ref credential:sf-pat
 check "snowflake logs in with a programmatic access token" login "$($K conn test sf-pat | jget 'd["data"]["results"][0]["detail"]["check"]')"
 q $K conn add sf-noca 'snowflake://e2e@e2e-acct/E2E_DB' --via bastion --password-ref credential:sf-pat

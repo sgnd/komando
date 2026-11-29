@@ -83,7 +83,7 @@ func isMySQLAuth(err error) bool {
 func mysqlErr(err error) error {
 	var me *mysql.MySQLError
 	if !errors.As(err, &me) {
-		return out.Errf(out.ExitRemote, "DB_ERROR", "fix the SQL; `komando db schema CONN TABLE` shows columns and types", "%v", err)
+		return out.Errf(out.ExitRemote, "DB_ERROR", "fix the SQL; read the table's columns from the catalog with `komando database KIND query CONN`", "%v", err)
 	}
 	switch me.Number {
 	case 1792: // ER_CANT_EXECUTE_IN_READ_ONLY_TRANSACTION
@@ -93,7 +93,7 @@ func mysqlErr(err error) error {
 	case 1210: // wrong number of placeholder values
 		return out.Errf(out.ExitUsage, "USAGE", "give one --arg per placeholder (?), in order", "%s", me.Message)
 	}
-	return out.Errf(out.ExitRemote, "DB_ERROR", "fix the SQL; `komando db schema CONN TABLE` shows columns and types", "%s (error %d)", me.Message, me.Number)
+	return out.Errf(out.ExitRemote, "DB_ERROR", "fix the SQL; read the table's columns from the catalog with `komando database KIND query CONN`", "%s (error %d)", me.Message, me.Number)
 }
 
 // mysqlValue turns the text protocol's raw bytes into typed values.

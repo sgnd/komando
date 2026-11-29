@@ -57,7 +57,7 @@ func TestNotFoundSayOtherKind(t *testing.T) {
 		{[]string{"host", "ssh", "remove"}, "host", `host "pg2" not found`,
 			"pg2 is a postgres conn, not a server.", "Use `komando conn rm pg2`."},
 		{[]string{"host", "ssh", "exec"}, "host", `host "pg2" not found`,
-			"pg2 is a postgres conn, not a server.", "Use it with `komando db`."},
+			"pg2 is a postgres conn, not a server.", "Use it with `komando database postgres`."},
 		{[]string{"list"}, "", `no server, conn or VPN named "pgg"`,
 			`No server, conn or VPN named "pgg". Did you mean pg2?`, "Your servers, conns and VPNs: pg2, web1."},
 		{[]string{"vpn", "socks", "list"}, "", `no server, conn or VPN named "nosuch"`,

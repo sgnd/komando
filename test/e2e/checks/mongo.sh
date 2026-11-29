@@ -22,27 +22,17 @@ check "mongo insert" 2 "$($K database mongodb query shop-mongo --write '{"insert
 check "mongo find" "['Ada']" "$($K database mongodb query shop-mongo '{"find": "users", "filter": {"plan": "pro"}}' | jget '[x["name"] for x in d["data"]["documents"]]')"
 check "mongo find as text is one document a line" 2 "$($K database mongodb query shop-mongo '{"find": "users"}' -o text | grep -c '"name"')"
 check "mongo delete-all is destructive" POLICY_BLOCKED "$($K database mongodb query shop-mongo --write '{"delete": "users", "deletes": [{"q": {}, "limit": 0}]}' | jget 'd["error"]["code"]')"
-check "mongo schema lists the collection" "['users']" "$($K db schema shop-mongo | jget '[c["name"] for c in d["data"]["collections"]]')"
-check "mongo info" standalone "$($K db info shop-mongo | jget 'd["data"]["role"]')"
-check "mongo explain shows the plan" True "$($K db explain shop-mongo '{"find": "users", "filter": {"plan": "pro"}}' | jget '"queryPlanner" in d["data"]["plan"]')"
-check "mongo explain --analyze has the numbers" True "$($K db explain shop-mongo --analyze '{"find": "users"}' | jget 'd["data"]["plan"]["executionStats"]["nReturned"] >= 2')"
-check "mongo explain of a write is refused" USAGE "$($K db explain shop-mongo '{"delete": "users", "deletes": [{"q": {}, "limit": 0}]}' | jget 'd["error"]["code"]' || true)"
-check "mongo activity lists operations" True "$($K db activity shop-mongo --all | jget 'd["data"]["count"] >= 1')"
-check "mongo user list shows root, no credentials" "True False" "$($K db user list shop-mongo | jget '" ".join(str(x) for x in ["root" in [u["name"] for u in d["data"]["users"]], "SCRAM-SHA-256:" in str(d)])')"
-check "mongo user show lists the roles" True "$($K db user show shop-mongo root | jget '"root" in [g["privileges"] for g in d["data"]["grants"] if g["on_type"] == "role"]')"
-check "mongo user add says to use database mongodb query" NOT_SUPPORTED "$($K db user add shop-mongo app --no-login | jget 'd["error"]["code"]')"
-check "mongo kill --session is refused" NOT_SUPPORTED "$($K db kill shop-mongo 42 --session | jget 'd["error"]["code"]')"
 MDC exec -T mongo mongosh --quiet -u root -p mongopass e2e_mongo --authenticationDatabase admin --eval 'db.users.find({$where: "sleep(30000) || true"}).toArray()' >"$TMP/mslow.out" 2>&1 &
 MSLOW=$!
 OPID=
 for _ in $(seq 1 50); do
-  OPID=$($K db activity shop-mongo | jget '([s["pid"] for s in d["data"]["sessions"] if "sleep(30000)" in s["query"]] + [""])[0]')
+  OPID=$($K database mongodb query shop-mongo '{"currentOp": 1, "$all": true, "$db": "admin"}' | jget '([str(o["opid"]) for o in d["data"]["reply"]["inprog"] if "sleep(30000)" in str(o.get("command"))] + [""])[0]')
   [ -n "$OPID" ] && break
   sleep 0.2
 done
-check "mongo activity shows the slow read" True "$([ -n "$OPID" ] && echo True || echo False)"
-check "mongo kill --dry-run names the operation" "cancel query" "$($K db kill shop-mongo "$OPID" --dry-run | jget 'd["data"]["would"]')"
-check "mongo kill stops it" "cancel query" "$($K db kill shop-mongo "$OPID" | jget 'd["data"]["done"]')"
+check "mongo currentOp shows the slow read" True "$([ -n "$OPID" ] && echo True || echo False)"
+check "mongo killOp needs --allow-dangerous" POLICY_BLOCKED "$($K database mongodb query shop-mongo --write "{\"killOp\": 1, \"op\": $OPID, \"\$db\": \"admin\"}" | jget 'd["error"]["code"]' || true)"
+check "mongo killOp stops it" True "$($K database mongodb query shop-mongo --write --allow-dangerous "{\"killOp\": 1, \"op\": $OPID, \"\$db\": \"admin\"}" | jget 'd["ok"]')"
 wait "$MSLOW" 2>/dev/null
 check "the slow read was interrupted" 1 "$(grep -c -i interrupted "$TMP/mslow.out")"
 check "mongo has no backup command" USAGE "$($K database mongodb backup shop-mongo | jget 'd["error"]["code"]')"

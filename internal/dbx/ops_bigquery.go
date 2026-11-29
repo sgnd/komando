@@ -80,50 +80,6 @@ func bqDryRunOnly(ctx context.Context, conn *sql.Conn, st kdriver.Statement, o O
 	})
 }
 
-// runBQPlan is db explain on BigQuery: the dry run's answer, as rows
-// (what it would read is one of them).
-func runBQPlan(ctx context.Context, conn *sql.Conn, st kdriver.Statement, o Options, r *StatementResult) error {
-	return bqRaw(conn, func(cn *bqConn) error {
-		dry, err := cn.c.dryRun(ctx, st.SQL, bqArgs(o.Args))
-		if err != nil {
-			return err
-		}
-		q := dry.Statistics.Query
-		n := dry.bytes()
-		r.Columns = []Column{{Name: "property"}, {Name: "value"}}
-		add := func(k, v string) { r.Rows = append(r.Rows, []any{k, v}) }
-		add("statement type", q.StatementType)
-		read := fmt.Sprintf("%s (%d bytes)", humanBytes(n), n)
-		if q.TotalBytesProcessedAccuracy != "" && q.TotalBytesProcessedAccuracy != "PRECISE" {
-			read += ", " + strings.ToLower(strings.ReplaceAll(q.TotalBytesProcessedAccuracy, "_", " "))
-		}
-		add("would read", read)
-		if limit := bqLimit(o.MaxBilled); limit > 0 {
-			verdict := "within --max-bytes " + humanBytes(limit)
-			if n > limit {
-				verdict = "more than --max-bytes " + humanBytes(limit) + ": it would not run"
-			}
-			add("cost cap", verdict)
-		}
-		var tables []string
-		for _, t := range q.ReferencedTables {
-			tables = append(tables, t.ProjectID+"."+t.DatasetID+"."+t.TableID)
-		}
-		if len(tables) > 0 {
-			add("tables read", strings.Join(tables, ", "))
-		}
-		if q.Schema != nil {
-			var cols []string
-			for _, f := range q.Schema.Fields {
-				cols = append(cols, f.Name+" "+bqTypeName(f))
-			}
-			add("result columns", strings.Join(cols, ", "))
-		}
-		r.RowCount = len(r.Rows)
-		return nil
-	})
-}
-
 var bqRegionName = regexp.MustCompile(`^[a-z][a-z0-9-]{0,62}$`)
 
 // region is the INFORMATION_SCHEMA qualifier of the conn's location
@@ -192,7 +148,7 @@ SELECT job_id, project_id, user_email AS user, job_type, statement_type, state,
        total_bytes_processed AS bytes_processed, LEFT(query, 500) AS query
 FROM %s.INFORMATION_SCHEMA.JOBS
 WHERE state != 'DONE' AND creation_time > TIMESTAMP_SUB(CURRENT_TIMESTAMP(), INTERVAL 2 DAY)
-  AND IFNULL(query, '') NOT LIKE '%%komando db activity%%'
+  AND IFNULL(query, '') NOT LIKE '%%komando db-activity%%'
 ORDER BY creation_time`
 
 func bigqueryActivity(ctx context.Context, db *sql.DB) ([]map[string]any, error) {
@@ -225,50 +181,8 @@ ORDER BY total_logical_bytes DESC LIMIT %d`, region, max(limit, 1)))
 	return err
 }
 
-var bqJobID = regexp.MustCompile(`^[A-Za-z0-9_-]{1,1000}$`)
-
-// bigqueryKill cancels the job db activity showed as pid. BigQuery stops
-// jobs, not sessions, so there is no --session.
-func bigqueryKill(ctx context.Context, db *sql.DB, pid int64, session bool) error {
-	if session {
-		return out.Errf(out.ExitUsage, "NOT_SUPPORTED",
-			"BigQuery cancels jobs, not connections: drop --session (a BigQuery session ends with CALL BQ.ABORT_SESSION('ID') through `komando database bigquery query CONN --write`; it needs --allow-dangerous, so ask the user first)",
-			"db kill --session is not available for bigquery")
-	}
-	rows, err := bigqueryActivity(ctx, db)
-	if err != nil {
-		return err
-	}
-	region, err := bqRegion(ctx, db)
-	if err != nil {
-		return err
-	}
-	for _, r := range rows {
-		if r["pid"] != pid {
-			continue
-		}
-		id, project := fmt.Sprint(r["job_id"]), fmt.Sprint(r["project_id"])
-		if !bqJobID.MatchString(id) {
-			return fmt.Errorf("unexpected job ID %q", id)
-		}
-		loc := strings.TrimSuffix(strings.TrimPrefix(region, "`region-"), "`")
-		return bqWith(ctx, db, func(cn *bqConn) error {
-			return cn.c.cancelJob(ctx, bqJobRef{ProjectID: project, JobID: id, Location: loc})
-		})
-	}
-	return out.Errf(out.ExitNotFound, "SESSION_NOT_FOUND", "list running jobs with `komando db activity CONN`", "no running job %d", pid)
-}
-
 func bqNoLocks() error {
 	return out.Errf(out.ExitUsage, "NOT_SUPPORTED",
-		"BigQuery has no locks to wait for: `komando db activity CONN` shows the jobs that are not done",
+		"BigQuery has no locks to wait for: a query on INFORMATION_SCHEMA.JOBS (`komando database bigquery query CONN`) shows the jobs that are not done",
 		"db locks is not available for bigquery")
-}
-
-// BQNoUsers is db user, db grant, revoke and grants on BigQuery, whose
-// users and rights are Google Cloud IAM.
-func BQNoUsers(what string) error {
-	return out.Errf(out.ExitUsage, "NOT_SUPPORTED",
-		"BigQuery's users and rights are Google Cloud IAM (the console's IAM page); a dataset's own grants are in INFORMATION_SCHEMA.OBJECT_PRIVILEGES, which `komando database bigquery query CONN` reads, and GRANT ... TO \"user:NAME@example.com\" goes through `komando database bigquery query CONN --write` (it needs --allow-dangerous, so ask the user first)",
-		"%s is not available for bigquery", what)
 }

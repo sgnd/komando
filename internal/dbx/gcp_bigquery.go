@@ -177,13 +177,13 @@ func bigqueryErr(err error) error {
 	case e.Reason == "bytesBilledLimitExceeded":
 		return out.Errf(out.ExitPolicy, "DB_BYTES_LIMIT", "the query read more than --max-bytes allows, so BigQuery stopped it: narrow it, or, if that cost is intended (ask the user), raise --max-bytes", "%s", e)
 	case e.Reason == "notFound" || e.Status == http.StatusNotFound:
-		return out.Errf(out.ExitRemote, "DB_ERROR", "check the name (`komando db schema CONN`): dataset.table, or `project.dataset.table` in backticks; a dataset is found only in its own location (?location= in the conn URL)", "%s", e)
+		return out.Errf(out.ExitRemote, "DB_ERROR", "check the name (list the tables with `komando database KIND query CONN`): dataset.table, or `project.dataset.table` in backticks; a dataset is found only in its own location (?location= in the conn URL)", "%s", e)
 	case e.Reason == "quotaExceeded" || e.Reason == "rateLimitExceeded" || e.Status == http.StatusTooManyRequests:
 		return out.Errf(out.ExitRemote, "DB_ERROR", "BigQuery is limiting this project's jobs; wait a little and run it again", "%s", e)
 	case e.Reason == "stopped" || strings.Contains(low, "job execution was cancelled"):
-		return out.Errf(out.ExitRemote, "DB_ERROR", "someone cancelled this job (`komando db kill`, or the console); run it again if it is still needed", "%s", e)
+		return out.Errf(out.ExitRemote, "DB_ERROR", "someone cancelled this job (a kill, or the console); run it again if it is still needed", "%s", e)
 	case e.Reason == "timeout" || strings.Contains(low, "exceeded the maximum execution time") || strings.Contains(low, "job timeout"):
 		return out.Errf(out.ExitTimeout, "TIMEOUT", "narrow the query (WHERE on the partition column, LIMIT) or raise --timeout", "%s", e)
 	}
-	return out.Errf(out.ExitRemote, "DB_ERROR", "fix the SQL; `komando db schema CONN TABLE` shows columns and types", "%s", e)
+	return out.Errf(out.ExitRemote, "DB_ERROR", "fix the SQL; read the table's columns from the catalog with `komando database KIND query CONN`", "%s", e)
 }

@@ -274,37 +274,30 @@ func withTable(t testing.TB, leaves []capability.Leaf, hs map[capability.Key]han
 }
 
 // A command of today goes only when every built leaf that names its ID has
-// a handler: a command stays while one carrier waits. A command that exec,
-// query or raw replaces stays for cut step D. (Audit R1, R3; cut-c 1, 2)
+// a handler: a command stays while one carrier waits. (Audit R1, R3; cut-c 1, 2)
 // The tree is made here: no command of today is left that no leaf carries.
 func TestHideWaitsForEveryCarrier(t *testing.T) {
 	h := func(*call, context.Context, leafInput) error { return nil }
 	run := func(*cobra.Command, []string) {}
 	a := capability.Leaf{Key: capability.Key{Type: "cache", Provider: "probeprov", Verb: "show"}, Short: "x", Carries: []string{"legacy"}}
 	b := capability.Leaf{Key: capability.Key{Type: "cache", Provider: "probeprov", Verb: "show2"}, Short: "x", Carries: []string{"legacy"}}
-	r := capability.Leaf{Key: capability.Key{Type: "cache", Provider: "probeprov", Verb: "rawish"}, Short: "x", Carries: []string{"db.info"}}
-	leaves := []capability.Leaf{a, b, r}
+	leaves := []capability.Leaf{a, b}
 	tree := func() *cobra.Command {
 		root := &cobra.Command{Use: "komando"}
-		db := &cobra.Command{Use: "db"}
-		db.AddCommand(&cobra.Command{Use: "info", Run: run})
-		root.AddCommand(&cobra.Command{Use: "legacy", Run: run}, db)
+		root.AddCommand(&cobra.Command{Use: "legacy", Run: run})
 		return root
 	}
 	root := tree()
-	hideCarried(root, leaves, map[capability.Key]handler{a.Key: h, r.Key: h})
+	hideCarried(root, leaves, map[capability.Key]handler{a.Key: h})
 	if commandWithID(root, "legacy") == nil {
 		t.Error("legacy went while one of its carriers has no handler")
 	}
-	if commandWithID(root, "db.info") == nil {
-		t.Error("db info went before cut step D: query replaces it")
-	}
 	root = tree()
-	hideCarried(root, leaves, map[capability.Key]handler{a.Key: h, b.Key: h, r.Key: h})
+	hideCarried(root, leaves, map[capability.Key]handler{a.Key: h, b.Key: h})
 	if commandWithID(root, "legacy") != nil {
 		t.Error("legacy stayed after every carrier moved")
 	}
-	withTable(t, leaves, map[capability.Key]handler{a.Key: h, b.Key: h, r.Key: h}, probeGroups)
+	withTable(t, leaves, map[capability.Key]handler{a.Key: h, b.Key: h}, probeGroups)
 	mounted := newRoot(tcl)
 	if commandWithID(mounted, "cache.probeprov.show") == nil || commandWithID(mounted, "cache.probeprov.show2") == nil {
 		t.Error("the carriers are not in the tree")

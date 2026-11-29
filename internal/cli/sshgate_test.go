@@ -193,7 +193,6 @@ func TestGateCheck(t *testing.T) {
 		{"docker exec web app --read-only ls", "", ""},
 		{"database postgres query pg 'select 1'", "", ""},
 		{"database postgres query pg --write 'delete from t'", "", "SSH_GATE_READ_ONLY"},
-		{"db explain pg --analyze 'delete from t'", "", "SSH_GATE_READ_ONLY"},
 		{"cache redis raw c --write SET a b", "", "SSH_GATE_READ_ONLY"},
 		{"cluster kubernetes raw k8s --write delete pod x", "", "SSH_GATE_READ_ONLY"},
 		{"pkg upgradable web --refresh", "", "SSH_GATE_READ_ONLY"},
@@ -204,8 +203,8 @@ func TestGateCheck(t *testing.T) {
 		{"snippet exec my-clean web", "", "SSH_GATE_READ_ONLY"},
 		{"snippet exec drop-caches web", "", "SSH_GATE_READ_ONLY"},
 		{"snippet exec disk web", "", ""},
-		{"credential password remove db --help", "", ""}, // help only
-		{"db", "", ""}, // a group: prints its help
+		{"credential password remove db --help", "", ""},            // help only
+		{"database postgres", "", ""},                               // a group: prints its help
 		{"no-such-command", "SSH_GATE_REFUSED", "SSH_GATE_REFUSED"}, // names no command: as for a person (cut PR B1)
 		{"completion bash", "", ""},
 		{"host ssh exec web --read-only --dry-run -- uptime", "", ""},
@@ -335,8 +334,6 @@ func TestGateLocalTargets(t *testing.T) {
 		`database sqlite query appdb --write "VACUUM INTO '/home/u/.ssh/authorized_keys2'"`:  R,
 		`database sqlite query appdb --write "ATTACH '/home/u/.bashrc' AS x"`:                R,
 		"database postgres restore pg --from x.sql":                                          R, // reads a file here
-		"db explain appdb --analyze 'select 1'":                                              R,
-		"db user add appdb x --password-ref credential:x":                                    R,
 		"database sqlite query appdb 'select 1'":                                             R, // a read of a file here
 		"database postgres query pg --write 'delete from t'":                                 "",
 		`database postgres query pglocal --write "COPY t TO PROGRAM 'sh'"`:                   R,
@@ -875,7 +872,7 @@ func TestGateAllowsWhatUsageRefuses(t *testing.T) {
 func TestGateRefusesUnknownLine(t *testing.T) {
 	invHome(t)
 	gateInventory(t)
-	for _, line := range []string{"frobnicate web", "hots list", "host frobnicate web", "db user frobnicate pg",
+	for _, line := range []string{"frobnicate web", "hots list", "host frobnicate web", "database postgres frobnicate pg",
 		// removed in step D5a: these lines used to run, for every key
 		"help", "help safety", "safety", "__help", "cert check https://evil.example",
 		// the removed paths of step D5c, and one with a flag only the removed command knew:
@@ -891,7 +888,7 @@ func TestGateRefusesUnknownLine(t *testing.T) {
 		}
 	}
 	// a group alone, or with --help, still prints its help
-	for _, line := range []string{"host", "db user", "host --help"} {
+	for _, line := range []string{"host", "database postgres", "host --help"} {
 		words, _ := gateWords(line)
 		if _, _, e := gateCheck(words, fullKey); e != nil {
 			t.Errorf("%q: %+v, want its help", line, e)

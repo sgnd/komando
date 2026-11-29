@@ -29,10 +29,6 @@ func TestSnowflakeConns(t *testing.T) {
 	wantCode(t, "URL_HAS_PASSWORD", "conn", "add", "sf-pw", "snowflake://app:pw@acct/db")
 	wantCode(t, "USAGE", "database", "snowflake", "backup", "sf")  // no backup leaf+"/s.sql")
 	wantCode(t, "USAGE", "database", "snowflake", "restore", "sf") // no restore leaf
-	wantCode(t, "NOT_SUPPORTED", "db", "explain", "sf", "select 1", "--analyze")
-	wantCode(t, "NOT_SUPPORTED", "db", "user", "add", "sf", "bob", "--password-ref", "credential:x")
-	wantCode(t, "NOT_SUPPORTED", "db", "user", "rm", "sf", "bob")
-	wantCode(t, "NOT_SUPPORTED", "db", "grant", "sf", "bob", "--role", "readers")
 	// the classifier says what needs --write before anything connects
 	wantCode(t, "WRITE_REQUIRES_FLAG", "database", "snowflake", "query", "sf", "insert into t values (1)")
 	wantCode(t, "SQL_HIDDEN_CODE", "database", "snowflake", "query", "sf", "select 1 // a\x0bdrop table t")

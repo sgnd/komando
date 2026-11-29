@@ -35,48 +35,12 @@ import (
 
 const dbDefaultTimeout = 30 * time.Second
 
-// dbCmd is today's db group: what is left in it (schema, info, sessions,
-// users ...) is done by `database KIND query` and goes in cut step D. The
-// database type itself (add, query, backup, restore, shell and the
-// inventory verbs) is built from the table (init below).
-func dbCmd() *cobra.Command {
-	c := &cobra.Command{
-		Use:     "db",
-		Aliases: []string{"sql"},
-		Short:   "Databases: the schema, sessions, sizes and users",
-		Long: `Look at a database's schema, sessions, locks, sizes and users. Add a
-database, query it, back it up and restore it with ` + "`komando database postgres`" + `
-(or mysql, sqlserver, oracle, sqlite, mongodb, clickhouse, snowflake,
-bigquery): ` + "`komando database postgres add`" + `, ` + "`komando database postgres query`" + `.
-
-Each database is a conn: list them with ` + "`komando list kind:db`" + `.`,
-		Example: `  komando db schema prod-db users
-  komando db info prod-db
-  komando db activity prod-db
-  komando db user list prod-db`,
-	}
-	c.AddCommand(dbSchemaCmd(), dbExplainCmd(), dbInfoCmd(), dbActivityCmd(), dbLocksCmd(), dbSizesCmd(), dbKillCmd(), dbUserCmd(), dbGrantCmd(false), dbGrantCmd(true))
-	var withTimeout func(*cobra.Command)
-	withTimeout = func(cmd *cobra.Command) {
-		for _, sub := range cmd.Commands() {
-			connHints(sub)
-			if sub.Annotations == nil {
-				sub.Annotations = map[string]string{}
-			}
-			sub.Annotations[timeoutHelp] = queryTimeout
-			withTimeout(sub)
-		}
-	}
-	withTimeout(c)
-	return c
-}
-
 // queryTimeout is the --timeout line of a command that runs queries.
 const queryTimeout = "time limit for each query (default 30s, or the conn's statement_timeout option)"
 
 // connHints makes the hints of a db command name the conn it was given:
-// `komando db schema CONN TABLE` becomes `komando db schema prod-db
-// TABLE`, so a hint is the exact next command for a person and an agent
+// `komando database KIND query CONN` becomes `komando database
+// postgres query prod-db`, so a hint is the exact next command for a person and an agent
 // (fillHint also puts the provider in place of KIND).
 func connHints(c *cobra.Command) {
 	if f := strings.Fields(c.Use); c.RunE == nil || len(f) < 2 || f[1] != "CONN" {
@@ -95,7 +59,7 @@ func connHints(c *cobra.Command) {
 	}
 }
 
-// connInHint is CONN inside a komando db, conn or database command in a
+// connInHint is CONN inside a komando conn or database command in a
 // hint.
 var connInHint = regexp.MustCompile("`komando (?:db|conn|database [A-Za-z]+) [a-z ]*?CONN\\b")
 
@@ -123,11 +87,6 @@ type dbFlags struct {
 	args  []string
 	// table is csv or tsv: -o csv/-o tsv
 	table string
-	// mariaAnalyze: the SQL starts with EXPLAIN ANALYZE, which MariaDB
-	// spells ANALYZE
-	mariaAnalyze bool
-	// showplan: db explain on SQL Server, Oracle and BigQuery (dbx.Options.Showplan)
-	showplan string
 	// maxBytes: --max-bytes, the most a BigQuery query may read ("" is the default)
 	maxBytes string
 }
@@ -236,124 +195,6 @@ func (f *dbFlags) bind(c *cobra.Command) {
 	c.Flags().IntVarP(&f.limit, "limit", "n", 500, "the most rows to return per statement (0 = no limit; --max-output caps the size too)")
 	c.Flags().StringArrayVar(&f.args, "arg", nil, "value for a placeholder ($1 in postgres, ? in mysql/sqlite, @p1 in sqlserver, :1 in oracle, {p1:String} in clickhouse, ? in snowflake and bigquery); repeat in order")
 	c.Flags().Var(&bytesFlag{text: &f.maxBytes}, "max-bytes", "BigQuery: the most a query may read, which BigQuery bills by, like 50GB (default 10GB; 0 = no cap)")
-}
-
-func dbExplainCmd() *cobra.Command {
-	var f dbFlags
-	var analyze bool
-	c := &cobra.Command{
-		Use:   "explain CONN SQL",
-		Short: "Show how the database would run a query (--analyze runs it and measures)",
-		Example: `  komando db explain prod-db "select * from orders where user_id = 42"
-  komando db explain prod-db --analyze "select count(*) from orders"`,
-		Args: cobra.ExactArgs(2),
-		RunE: inCall(func(cl *call, cmd *cobra.Command, args []string) error {
-			st, err := loadState()
-			if err != nil {
-				return err
-			}
-			c, err := singleConn(cl, st, args[0], "db")
-			if err != nil {
-				return err
-			}
-			if c.Kind == "mongodb" {
-				return runMongoExplain(cl, cmd.Context(), st, c, args[1], analyze)
-			}
-			var prefix string
-			switch c.Kind {
-			case "postgres":
-				prefix = "EXPLAIN "
-				if analyze {
-					prefix = "EXPLAIN (ANALYZE, BUFFERS) "
-				}
-			case "mysql":
-				prefix = "EXPLAIN "
-				if analyze {
-					prefix = "EXPLAIN ANALYZE " // checked as such; MariaDB gets ANALYZE (runSQL)
-					f.mariaAnalyze = true
-				}
-			case "sqlite":
-				if analyze {
-					return out.Usage("sqlite has no EXPLAIN ANALYZE; drop --analyze")
-				}
-				prefix = "EXPLAIN QUERY PLAN "
-			case "oracle": // EXPLAIN PLAN and DBMS_XPLAN
-				if analyze {
-					return out.Errf(out.ExitUsage, "NOT_SUPPORTED", "drop --analyze: db explain shows Oracle's plan with its estimated rows",
-						"db explain --analyze is not available for oracle")
-				}
-				f.showplan = "text"
-			case "clickhouse": // EXPLAIN plans without running; there is no EXPLAIN ANALYZE
-				if analyze {
-					return out.Errf(out.ExitUsage, "NOT_SUPPORTED", "drop --analyze: ClickHouse has no EXPLAIN ANALYZE; a finished query's real numbers are in system.query_log",
-						"db explain --analyze is not available for clickhouse")
-				}
-				prefix = "EXPLAIN indexes = 1 "
-			case "snowflake": // EXPLAIN compiles without running
-				if analyze {
-					return out.Errf(out.ExitUsage, "NOT_SUPPORTED", "drop --analyze: Snowflake's real numbers for a finished query are in its query profile (GET_QUERY_OPERATOR_STATS)",
-						"db explain --analyze is not available for snowflake")
-				}
-				prefix = "EXPLAIN "
-			case "bigquery": // the dry run: statement type, bytes it would read, tables
-				if analyze {
-					return out.Errf(out.ExitUsage, "NOT_SUPPORTED", "drop --analyze: db explain shows BigQuery's dry run; a finished job's stages are in INFORMATION_SCHEMA.JOBS (job_stages)",
-						"db explain --analyze is not available for bigquery")
-				}
-				f.showplan = "text"
-			case "sqlserver": // no EXPLAIN: a SET SHOWPLAN_TEXT (or STATISTICS PROFILE) session setting
-				f.showplan = map[bool]string{false: "text", true: "profile"}[analyze]
-			default: // MongoDB, and kinds without SQL: the classifier says how
-				_, err := driver.ClassifySQL(c.Kind, args[1])
-				return err
-			}
-			return runSQL(cl, cmd.Context(), "db.explain", args[0], prefix+strings.TrimSpace(args[1]), f)
-		}),
-	}
-	f.bind(c)
-	c.SetFlagErrorFunc(sqlFlagError)
-	c.Flags().BoolVar(&analyze, "analyze", false, "run the query and report real timings (a changing query then needs --write)")
-	return c
-}
-
-func dbSchemaCmd() *cobra.Command {
-	return &cobra.Command{
-		Use:   "schema CONN [TABLE...]",
-		Short: "List tables, or show columns and indexes of the named tables",
-		Example: `  komando db schema prod-db
-  komando db schema prod-db users public.orders`,
-		Args: cobra.MinimumNArgs(1),
-		RunE: inCall(func(cl *call, cmd *cobra.Command, args []string) error {
-			st, err := loadState()
-			if err != nil {
-				return err
-			}
-			c, err := singleConn(cl, st, args[0], "db")
-			if err != nil {
-				return err
-			}
-			if c.Kind == "mongodb" {
-				return runMongoSchema(cl, cmd.Context(), st, c, args[1:])
-			}
-			db, closeDB, err := openDB(cl, cmd.Context(), st, c, true)
-			if err != nil {
-				return err
-			}
-			defer closeDB()
-			tables, err := dbx.Schema(cmd.Context(), db, c.Kind, args[1:], connTimeout(cl, c))
-			audit(cl, st, "db.schema", nil, "", err == nil, map[string]any{"conns": []string{c.Name}})
-			if err != nil {
-				return err
-			}
-			cl.out.Print("db.schema", schemaData{Conn: c.Name, Tables: tables}, nil)
-			return nil
-		}),
-	}
-}
-
-type schemaData struct {
-	Conn   string      `json:"conn"`
-	Tables []dbx.Table `json:"tables"`
 }
 
 // dbTimeout is --timeout, or 30s without it.
@@ -465,6 +306,9 @@ func runSQL(cl *call, ctx context.Context, name, connExpr, query string, f dbFla
 		// so a protected conn asks even for SQL rated read (as shell does)
 		v := plan.Verdict
 		v.Risk = max(v.Risk, driver.RiskWrite)
+		if users := droppedUsers(plan.Statements); len(users) > 0 {
+			askTypes(cl, users, "database users")
+		}
 		if err := GuardConns(cl, st, []*store.Conn{c}, v); err != nil {
 			return fail(err)
 		}
@@ -488,17 +332,12 @@ func runSQL(cl *call, ctx context.Context, name, connExpr, query string, f dbFla
 		return fail(err)
 	}
 	defer closeDB()
-	if f.mariaAnalyze && dbx.IsMariaDB(ctx, db) {
-		if err := mariaPlan(&plan); err != nil {
-			return fail(err)
-		}
-	}
 	args := make([]any, len(f.args))
 	for i, a := range f.args {
 		args[i] = a
 	}
 	res, err := dbx.Run(ctx, db, c.Kind, plan, dbx.Options{Write: f.write, DryRun: cl.dryRun(), Limit: f.limit,
-		MaxBytes: maxOutput(cl, st), Timeout: connTimeout(cl, c), Args: args, Showplan: f.showplan, MaxBilled: f.maxBilled(c.Kind)})
+		MaxBytes: maxOutput(cl, st), Timeout: connTimeout(cl, c), Args: args, MaxBilled: f.maxBilled(c.Kind)})
 	if err != nil {
 		return fail(err)
 	}
@@ -553,6 +392,36 @@ func printQuery(cl *call, name string, c *store.Conn, plan driver.SQLPlan, f dbF
 	}
 	cl.out.Print(name, queryData{Conn: c.Name, Risk: plan.Risk.String(), Write: f.write, DryRun: cl.dryRun(), Result: res}, nil)
 	return nil
+}
+
+// dropUser is a statement that removes database users: DROP USER, ROLE or
+// LOGIN, with the names; what follows them (ON CLUSTER, CASCADE) is cut.
+var (
+	dropUser     = regexp.MustCompile(`(?is)^\s*drop\s+(?:user|role|login)\s+(?:if\s+exists\s+)?(.+?)\s*;?\s*$`)
+	dropUserTail = regexp.MustCompile(`(?is)\s+(?:on\s+cluster|cascade|restrict)\b.*$`)
+)
+
+// droppedUsers are the users the statements remove: a person at the
+// terminal types their names to confirm (S-7.3). DROP USER MAPPING drops
+// no user.
+func droppedUsers(stmts []driver.Statement) []string {
+	var names []string
+	for _, s := range stmts {
+		m := dropUser.FindStringSubmatch(s.SQL)
+		if m == nil || strings.HasPrefix(strings.ToUpper(m[1]), "MAPPING ") {
+			continue
+		}
+		for _, n := range strings.Split(dropUserTail.ReplaceAllString(m[1], ""), ",") {
+			n = strings.TrimSpace(n)
+			if user, _, ok := strings.Cut(n, "@"); ok && strings.HasPrefix(n, "'") {
+				n = user // a MySQL account: 'app'@'host'
+			}
+			if n = strings.Trim(n, "\"'`[]"); n != "" {
+				names = append(names, n)
+			}
+		}
+	}
+	return names
 }
 
 // connPassword is password=VALUE inside a connection string the SQL
@@ -618,18 +487,12 @@ func classifyConnQuery(cl *call, c *store.Conn, query string, f dbFlags) (driver
 }
 
 // classifyQuery is driver.ClassifySQL for runSQL, after a check of
-// --max-bytes. Under db explain on SQL Server and Oracle the statements
-// are only planned (SET SHOWPLAN_TEXT, EXPLAIN PLAN), and on BigQuery
-// dry-run, so a change that the rollback would undo reads.
+// --max-bytes.
 func classifyQuery(kind, query string, f dbFlags) (driver.SQLPlan, error) {
 	if _, err := maxBytesFlag(kind, f.maxBytes); err != nil {
 		return driver.SQLPlan{}, err
 	}
-	plan, err := driver.ClassifySQL(kind, query)
-	if err != nil || f.showplan != "text" {
-		return plan, err
-	}
-	return driver.PlanOnly(plan), nil
+	return driver.ClassifySQL(kind, query)
 }
 
 // The database type of the table: komando database KIND VERB. The
@@ -658,7 +521,14 @@ func init() {
 			return runBody(cl, ctx, b, in, nil)
 		}
 	}
+	for _, l := range allLeaves {
+		if l.Type == "database" && l.Area == capability.UserArea && l.State == capability.Built {
+			handlers[l.Key] = dbUserHandler(l.Provider, l.Verb)
+			groupShorts["database "+l.Provider+" "+capability.UserArea] = "Database users: create one or set its password from a saved credential"
+		}
+	}
 	groupShorts["database"] = "Databases: save them, query them, back them up and restore them"
+	helpGroups["database"] = "data" // the db noun went (D3, C495): the table's keeps its help group
 	examples["komando database"] = `  komando database postgres add prod-db postgres://app@10.0.0.5:5432/shop --via web1 --dry-run
   komando database postgres query prod-db "select id, email from users order by id desc limit 10"
   komando database sqlite query local "select count(*) from users"

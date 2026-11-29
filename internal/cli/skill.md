@@ -72,9 +72,13 @@ not know? Set `KOMANDO_AGENT=1`.
      postgres, mysql, sqlite, mongodb ...). A backup is
      `komando database KIND backup NAME --to FILE`, and only the human runs it, in their
      own terminal (`NEEDS_PERSON`: the file holds every row, secrets
-     included); never `pg_dump` through `host ssh exec` and base64. Manage users with `komando db user` and
-     `komando db grant` (passwords as `--password-ref credential:NAME`, never
-     `CREATE USER ... PASSWORD` in a query).
+     included); never `pg_dump` through `host ssh exec` and base64. Give a database user a password
+     with `komando database KIND user add|edit NAME USER --credential CRED` (the
+     human saves CRED with `komando credential password add`; you need
+     `--allow-dangerous`, and `--yes` with the human's yes for where it goes);
+     never type a password into SQL. Grant, revoke and drop users as SQL through
+     `komando database KIND query NAME --write` (`GRANT`, `DROP USER`; an agent
+     needs `--allow-dangerous`).
    - Services: after writing a systemd unit, run `komando svc daemon-reload`.
      Restart servers only with `komando reboot` (it needs the human).
    - Patches: `komando pkg upgrade TARGET --security` installs security

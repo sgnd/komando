@@ -8,13 +8,12 @@ import (
 	"github.com/sgnd/komando/internal/out"
 )
 
-// ClickHouse's views for db info, activity, sizes and kill: system.parts,
+// ClickHouse's views for info, activity and sizes: system.parts,
 // system.processes, system.metrics. A running query has a query_id (text)
-// and no session number, so db activity shows a number made from it
-// (chPID), which db kill takes.
+// and no session number, so activity shows a number made from it (chPID).
 
-// chPID is a query's number for db activity and db kill: 53 bits of the
-// hash of its query_id, which JSON holds exactly.
+// chPID is a query's number in the activity: 53 bits of the hash of its
+// query_id, which JSON holds exactly.
 const chPID = "bitAnd(cityHash64(query_id), 9007199254740991)"
 
 func clickhouseInfo(ctx context.Context, db *sql.DB) (map[string]any, error) {
@@ -66,23 +65,9 @@ GROUP BY database, table ORDER BY total_bytes DESC LIMIT %d`, max(limit, 1)))
 	return err
 }
 
-// clickhouseKill stops a running query. ClickHouse has no sessions to end
-// (an HTTP request is one query), so --session is refused before this.
-func clickhouseKill(ctx context.Context, db *sql.DB, pid int64) error {
-	_, err := db.ExecContext(ctx, fmt.Sprintf("KILL QUERY WHERE %s = %d ASYNC", chPID, pid))
-	return err
-}
-
-// KillNoSession is db kill --session on ClickHouse.
-func KillNoSession() error {
-	return out.Errf(out.ExitUsage, "NOT_SUPPORTED",
-		"ClickHouse stops queries (KILL QUERY), not connections: drop --session",
-		"db kill --session is not available for clickhouse")
-}
-
 // chNoLocks is db locks on ClickHouse, which has no row locks to wait for.
 func chNoLocks() error {
 	return out.Errf(out.ExitUsage, "NOT_SUPPORTED",
-		"ClickHouse has no locks that queries wait for: `komando db activity CONN` shows what runs, and `komando database clickhouse query CONN 'SELECT * FROM system.mutations WHERE NOT is_done'` the changes still waiting",
+		"ClickHouse has no locks that queries wait for: `komando database clickhouse query CONN 'SELECT * FROM system.processes'` shows what runs, and `komando database clickhouse query CONN 'SELECT * FROM system.mutations WHERE NOT is_done'` the changes still waiting",
 		"db locks is not available for clickhouse")
 }

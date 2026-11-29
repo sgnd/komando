@@ -34,7 +34,7 @@ var nounAliases = map[string][]string{
 	"group": {"groups"}, "snippet": {"snippets"},
 	"policy": {"policies"}, "fs": {"files"},
 	"pkg": {"package", "packages"}, "docker": {"container", "containers"},
-	"db": {"dbs"}, "database": {"databases"}, "cache": {"caches"},
+	"database": {"databases"}, "cache": {"caches"},
 	"queue": {"queues"}, "cluster": {"clusters"}, "registry": {"registries"},
 }
 

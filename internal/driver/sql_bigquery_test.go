@@ -119,15 +119,6 @@ func TestBigQueryNoTx(t *testing.T) {
 	if p, _ := ClassifySQL("bigquery", "call p()"); !p.Statements[0].Rows || !p.Statements[0].NoTx {
 		t.Errorf("call: %+v", p.Statements[0])
 	}
-	// db explain is a dry run: a write is planned, not run
-	p, _ = ClassifySQL("bigquery", "delete from t where id = 1")
-	if q := PlanOnly(p); q.Risk != RiskRead || q.Statements[0].NoTx {
-		t.Errorf("plan only: %+v", q)
-	}
-	p, _ = ClassifySQL("bigquery", "select * from external_query('c', 'select 1')")
-	if q := PlanOnly(p); q.Risk != RiskDestructive {
-		t.Errorf("plan only keeps what reaches elsewhere: %+v", q)
-	}
 }
 
 func TestClassifyBigQueryRefuses(t *testing.T) {

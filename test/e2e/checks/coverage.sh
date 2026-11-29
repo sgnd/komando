@@ -65,7 +65,6 @@ q $K snippet remove "$C-hello"
 check "tunnel list" True "$($K host ssh tunnel list | ok)"
 
 # data
-check "db explain" True "$($K db explain pg 'select 1' | ok)"
 q $K cache redis raw cache --write -- SET "$C:k" v
 q $K copy "$TMP/hosts.json" "bucket:$C/hosts.json"
 check "storage s3 object link" True "$($K storage s3 object link bucket "$C/hosts.json" | jget 'd["data"]["url"].startswith("http")')"

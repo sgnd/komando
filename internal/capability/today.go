@@ -60,8 +60,8 @@ var todayOnlyKeys = map[string]TodayKey{
 	// database
 	"db": {"database", "", ""}, "db.activity": {"database", "", "activity"}, "db.explain": {"database", "", "explain"}, "db.grant": {"database", "", "grant"},
 	"db.info": {"database", "", "info"}, "db.kill": {"database", "", "kill"}, "db.locks": {"database", "", "locks"}, "db.revoke": {"database", "", "revoke"},
-	"db.schema": {"database", "", "schema"}, "db.sizes": {"database", "", "sizes"}, "db.user": {"database", "user", ""}, "db.user.add": {"database", "user", "add"},
-	"db.user.list": {"database", "user", "list"}, "db.user.passwd": {"database", "user", "passwd"}, "db.user.rm": {"database", "user", "rm"}, "db.user.show": {"database", "user", "show"},
+	"db.schema": {"database", "", "schema"}, "db.sizes": {"database", "", "sizes"}, "db.user": {"database", "user", ""},
+	"db.user.list": {"database", "user", "list"}, "db.user.rm": {"database", "user", "rm"}, "db.user.show": {"database", "user", "show"},
 
 	// cache
 	"cache": {"cache", "", ""}, "cache.get": {"cache", "", "get"}, "cache.info": {"cache", "", "info"}, "cache.keys": {"cache", "", "keys"},

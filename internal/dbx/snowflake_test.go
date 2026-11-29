@@ -470,43 +470,8 @@ func TestSnowflakeOps(t *testing.T) {
 	if err != nil || len(rows) != 1 || rows[0]["pid"] != sfPID(qid) || rows[0]["session_id"] != int64(4242) {
 		t.Fatalf("activity: %v, %v", rows, err)
 	}
-	if err := Kill(ctx, db, "snowflake", sfPID(qid), false); err != nil {
-		t.Fatal(err)
-	}
-	if body, _ := f.last(); body["statement"] != "SELECT SYSTEM$CANCEL_QUERY(?)" || fmt.Sprint(body["bindings"]) != "map[1:map[type:TEXT value:"+qid+"]]" {
-		t.Errorf("kill: %v", body)
-	}
-	if err := Kill(ctx, db, "snowflake", sfPID(qid), true); err != nil {
-		t.Fatal(err)
-	}
-	if body, _ := f.last(); body["statement"] != "SELECT SYSTEM$ABORT_SESSION(?)" || !strings.Contains(fmt.Sprint(body["bindings"]), "FIXED value:4242") {
-		t.Errorf("kill --session: %v", body)
-	}
-	if err := Kill(ctx, db, "snowflake", 7, false); errCode(err) != "SESSION_NOT_FOUND" {
-		t.Errorf("unknown pid: %v", err)
-	}
 	if _, err := Locks(ctx, db, "snowflake", time.Minute); errCode(err) != "NOT_SUPPORTED" {
 		t.Errorf("locks: %v", err)
-	}
-	users, err := Users(ctx, db, "snowflake", time.Minute)
-	if err != nil || len(users) != 2 || users[0]["user_type"] != "SERVICE" || users[0]["password_hash"] != nil || users[1]["type"] != "role" {
-		t.Errorf("users: %v, %v", users, err)
-	}
-	grants, err := Grants(ctx, db, "snowflake", "app", "", time.Minute)
-	if err != nil || len(grants) != 3 || grants[2]["privileges"] != "SELECT,REFERENCES (with grant option)" || grants[0]["object"] != "ANALYST_RO" {
-		t.Errorf("grants: %v, %v", grants, err)
-	}
-	if _, err := Grants(ctx, db, "snowflake", "ghost", "", time.Minute); errCode(err) != "DB_USER_NOT_FOUND" {
-		t.Errorf("unknown user: %v", err)
-	}
-	if _, err := Grants(ctx, db, "snowflake", "a b", "", time.Minute); errCode(err) != "USAGE" {
-		t.Errorf("bad name: %v", err)
-	}
-	if _, err := UserChange(ctx, db, "snowflake", "add", UserSpec{Name: "bob", Password: "x"}, true); errCode(err) != "NOT_SUPPORTED" {
-		t.Errorf("user add: %v", err)
-	}
-	if _, err := GrantSQL(ctx, db, "snowflake", Grant{User: "bob", Privs: []string{"SELECT"}, On: "x"}); errCode(err) != "NOT_SUPPORTED" {
-		t.Errorf("grant: %v", err)
 	}
 	info, err := Info(ctx, db, "snowflake", time.Minute)
 	if err != nil || info["version"] == nil {

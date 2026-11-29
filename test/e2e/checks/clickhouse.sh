@@ -35,22 +35,14 @@ check "clickhouse url() needs --allow-dangerous" WRITE_REQUIRES_FLAG "$($K datab
 check "clickhouse heredocs are refused" SQL_HIDDEN_CODE "$($K database clickhouse query shop-ch 'select $$x$$' | jget 'd["error"]["code"]')"
 check "clickhouse quotes hide nothing" True "$($K database clickhouse query shop-ch "select 'it\\'s; drop table orders' as t" | jget 'd["ok"]')"
 check "clickhouse drop is destructive" POLICY_BLOCKED "$($K database clickhouse query shop-ch --write 'drop table orders' | jget 'd["error"]["code"]')"
-check "clickhouse schema lists the table" True "$($K db schema shop-ch | jget 'any(t["schema"] + "." + t["name"] == "e2e_ch.orders" and t["engine"] == "MergeTree" for t in d["data"]["tables"])')"
-check "clickhouse schema shows the key" "['id']" "$($K db schema shop-ch e2e_ch.orders | jget '[c["name"] for c in d["data"]["tables"][0]["columns"] if c.get("primary_key")]')"
-check "clickhouse info" True "$($K db info admin-ch | jget 'd["data"]["version"] != ""')"
-check "clickhouse explain" True "$($K db explain shop-ch 'select * from orders where id = 1' | jget 'any("ReadFromMergeTree" in r[0] for r in d["data"]["results"][0]["rows"])')"
-check "clickhouse sizes lists the table" True "$($K db sizes admin-ch | jget 'any(t["name"] == "orders" for t in d["data"]["tables"])')"
-check "clickhouse activity answers" True "$($K db activity admin-ch | jget 'd["ok"]')"
-check "clickhouse locks is not supported" NOT_SUPPORTED "$($K db locks admin-ch | jget 'd["error"]["code"]')"
-q $K db user add admin-ch e2e_ro --password-ref credential:ch-ro --allow-dangerous
-q $K db grant admin-ch e2e_ro --privileges SELECT --on 'e2e_ch.*' --allow-dangerous
+q $K database clickhouse user add admin-ch e2e_ro --credential ch-ro --allow-dangerous
+q $K database clickhouse query admin-ch --write --allow-dangerous 'grant select on e2e_ch.* to e2e_ro'
 q $K conn add ro-ch 'clickhouse://e2e_ro@clickhouse:8123/e2e_ch' --via bastion --password-ref credential:ch-ro
 check "clickhouse: the new user logs in with the vault password" 2 "$($K database clickhouse query ro-ch 'select count() from orders' | jget 'd["data"]["results"][0]["rows"][0][0]')"
 check "clickhouse: and may only read what was granted" False "$($K database clickhouse query ro-ch --write "insert into orders (id) values (9)" | jget 'd["ok"]')"
-check "clickhouse db user show shows SELECT" True "$($K db user show admin-ch e2e_ro | jget 'any(g["object"] == "e2e_ch.*" and "SELECT" in g["privileges"] for g in d["data"]["grants"])')"
 q $K conn rm ro-ch
-q $K db user rm admin-ch e2e_ro --allow-dangerous
-check "clickhouse db user rm removed it" False "$($K db user ls admin-ch | jget 'any(u["name"] == "e2e_ro" for u in d["data"]["users"])')"
+q $K database clickhouse query admin-ch --write --allow-dangerous 'drop user e2e_ro'
+check "clickhouse: dropping the user removed it" 0 "$($K database clickhouse query admin-ch "select count() from system.users where name = 'e2e_ro'" | jget 'd["data"]["results"][0]["rows"][0][0]')"
 check "clickhouse has no backup command" USAGE "$($K database clickhouse backup shop-ch | jget 'd["error"]["code"]')"
 check "no clickhouse password in the audit log" 0 "$(audit_text | grep -c -E 'Admin-pass-1|Ro-pass-1x' || true)"
 q $K conn rm shop-ch
