@@ -54,7 +54,7 @@ func TestTextCancelled(t *testing.T) {
 // a pipe gets each on one line.
 func TestTextWrapsAt80(t *testing.T) {
 	hint := strings.Repeat("check the address and the port of the server first, ", 3) +
-		"then run `komando conn edit NAME --via bastion --url postgres://app@db:5432/shop` and try again"
+		"then run `komando database postgres edit NAME --via bastion --url postgres://app@db:5432/shop` and try again"
 	e := Errf(ExitConnect, "CONN_UNREACHABLE", hint, "%s", strings.Repeat("cannot reach the database ", 6))
 	p := &Printer{Format: "text"}
 
@@ -65,7 +65,7 @@ func TestTextWrapsAt80(t *testing.T) {
 			t.Errorf("line of %d columns: %q", n, line)
 		}
 	}
-	if !strings.Contains(got, "`komando conn edit NAME --via bastion --url postgres://app@db:5432/shop`") {
+	if !strings.Contains(got, "`komando database postgres edit NAME --via bastion --url postgres://app@db:5432/shop`") {
 		t.Errorf("the command was broken up:\n%s", got)
 	}
 	if !strings.Contains(got, "\n  ") {

@@ -46,7 +46,7 @@ The flags you will use most:
 |------|--------------|
 | `-g`, `--group` / `-t`, `--tag` / `--label KEY=VALUE` | Sort servers so one [target](targets.md) can pick many. |
 | `--key NAME` / `--identity PATH` | Log in with a key from komando's key list (`komando credential key`), or with a key file. |
-| `--password-ref` / `--sudo-ref` | Where the login or sudo password is kept (see [Use a password](#use-a-password)). |
+| `--credential` / `--sudo-credential` | The saved credential that holds the login or sudo password (see [Use a password](#use-a-password)). |
 | `--login ask\|password\|key\|agent` | How komando logs in, in the same words `host ssh show` prints: `ask` (you type the password at every connect, never stored: see [Type the password each time](#type-the-password-each-time---login-ask)), `password` (a stored one, with `--ask-password` or `--password-ref`), `key` (with `--key` or `--identity`), `agent` (ssh-agent and `~/.ssh` only). |
 | `--via bastion` | Reach the server through other servers or a VPN first ([tunnels](tunnels.md)). |
 | `--protected` | Mark a production server (see [Protect a production server](#protect-a-production-server)). |
@@ -195,8 +195,8 @@ The address, login, references, protected mark, groups, tags and labels
 stay. Servers, conns and tunnels that go through it (`--via`), and its exec
 sessions and tunnels, follow the new name in the same step. Pinned host keys belong
 to the address, so `host ssh trust` is not needed again. Renaming a protected
-server asks first. `conn rename` and `vpn KIND rename` do the same for conns and
-VPNs, `credential key rename` for a key, and `group rename` for a group.
+server asks first. `database KIND rename` (and the same on each other type) and
+`vpn KIND rename` do the same for conns and VPNs, `credential key rename` for a key, and `group rename` for a group.
 
 There is no command that renames by name alone or by a starting prefix: use
 the rename command of each kind. `komando list` and `komando credential list`
@@ -224,7 +224,8 @@ komando host ssh remove 'tmp-*'
 
 A protected server asks first. A server that another server still reaches
 through `--via` is kept (`HOST_IN_USE`, which lists every one of them).
-`conn rm` works the same way for databases, caches and storage.
+`database KIND remove` works the same way for databases, and so do `cache`
+and `storage`.
 
 `host ssh remove` does not forget a server's pinned host key (see
 [Server keys](#server-keys-host-keys)).
@@ -422,8 +423,8 @@ komando credential password add web1-pass
 komando host ssh edit web1 --credential web1-pass
 ```
 
-A `--password-ref credential:NAME` whose secret is not in the vault yet gets a
-warning right away, with the `credential password add` command that stores it.
+A `--credential NAME` whose credential is not saved yet is refused at once,
+with the `credential password add` command that stores it.
 
 The password goes to the server's address on every login. So when an AI
 agent gives a server or conn a password reference, or moves one that has
@@ -452,13 +453,13 @@ komando host ssh edit web1 --login password --ask-password   # back to a stored 
 
 | `--login` | How komando logs in | Needs |
 |---|---|---|
-| `ask` | a person types the password at every connect; never stored | no `--password-ref` or `--ask-password` |
-| `password` | a stored password, no key | `--ask-password` or `--password-ref` (or one stored already) |
+| `ask` | a person types the password at every connect; never stored | no `--credential` or `--ask-password` |
+| `password` | a stored password, no key | `--ask-password` or `--credential` (or one stored already) |
 | `key` | a key komando names, then a stored password if there is one | `--key NAME` or `--identity PATH` (or one set already) |
 | `agent` | ssh-agent and the keys in `~/.ssh` | no key, identity or stored password |
 
 The settings say it on their own too: `--key` gives `key`,
-`--password-ref` gives `password`. `--login` clears what contradicts it
+`--credential` gives `password`. `--login` clears what contradicts it
 (`password` drops the key, `agent` drops the key and the stored password).
 A WinRM server logs in with a password: `password` or `ask`.
 
@@ -540,7 +541,7 @@ Switching a server to `--login ask` or `--login agent` unlinks its stored
 password. komando never deletes the secret itself: when no other server or
 conn uses it, the result names it in `secrets_unused` with the
 `komando credential password remove` that removes it. Setting a stored password later
-(`--password-ref`, `--ask-password`) ends `--login ask`. Changing the
+(`--credential`, `--ask-password`) ends `--login ask`. Changing the
 login of a protected server needs the same yes as any change to it.
 
 ### Two-factor logins
@@ -587,11 +588,11 @@ secrets, and where its key is kept) is on one page: [Secrets](secrets.md).
 
 ## Passwords from your password manager
 
-A password komando keeps for a server, a service or a VPN (`--password-ref`,
-`--sudo-ref`, `--psk-ref`, `--passphrase-ref`) is a credential:
-`credential:NAME`, saved with `komando credential password add NAME`. A reference to
-another store on such a flag (`env:VAR`, `op://...`) is refused with
-`REFERENCE_UNSUPPORTED`. A store that still holds one does not move to format 3:
+A password komando keeps for a server, a service or a VPN (`--credential`,
+`--sudo-credential`, `--psk-credential`, `--passphrase-credential`) is a credential:
+saved with `komando credential password add NAME` and named by NAME (kept as
+`credential:NAME`). A reference to another store on such a flag (`env:VAR`,
+`op://...`) is refused with `USAGE`. A store that still holds one does not move to format 3:
 the move changes nothing, names each server, service, VPN or key by kind and
 field, and gives the steps of the fix (the last v0.17 release and its install
 line, `secret set NAME` and `secret:NAME` there, then `komando update`
@@ -659,7 +660,7 @@ address, `%p` the port, `%r` the user):
 komando host ssh add web1 ec2-user@i-0abc123 --ssm     # AWS Systems Manager: the address is the instance ID
 komando host ssh add web2 me@web2 --proxy-command 'gcloud compute start-iap-tunnel %h %p --listen-on-stdin --zone europe-west1-b'
 komando host ssh add db1 me@ssh.example.com --proxy-command 'cloudflared access ssh --hostname %h'
-komando conn add prod-db postgres://app@mydb.xyz.rds.amazonaws.com/app --via web1   # a database behind it
+komando database postgres add prod-db postgres://app@mydb.xyz.rds.amazonaws.com/app --via web1 # a database behind it
 ```
 
 A `--proxy-command` tool must be installed and logged in on this computer.

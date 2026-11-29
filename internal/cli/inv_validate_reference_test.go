@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/sgnd/komando/internal/capability"
+	"github.com/sgnd/komando/internal/store"
 )
 
 // Owner O-09: a reference is spelled credential:NAME. The spelling of
@@ -20,7 +21,6 @@ func TestOldReferenceSpellingRefused(t *testing.T) {
 		name string
 		args []string
 	}{
-		{"conn password", []string{"conn", "add", "web1", "postgres://app@10.0.0.5/shop", "--password-ref", "secret:web1-pass"}},
 		{"host env", []string{"host", "ssh", "add", "web1", "u@10.0.0.5", "--env", "PG=secret:web1-pass"}},
 		{"credential run env", append([]string{"credential", "run", "--env", "PG=secret:web1-pass"}, childArgs()...)},
 	} {
@@ -37,27 +37,10 @@ func TestOldReferenceSpellingRefused(t *testing.T) {
 	}
 }
 
-// CLI-5, 2026-11-26: a flag that names a credential takes credential:NAME;
-// an outside store (env:VAR, op://...) stops before anything is asked or
-// planned, so --dry-run stops too.
-func TestOutsideStoreOnCredentialFlagRefused(t *testing.T) {
-	for _, tc := range []struct {
-		name string
-		args []string
-	}{
-		{"service env", []string{"conn", "add", "web1-db", "postgres://app@10.0.0.5/shop", "--password-ref", "env:WEB_PW", "--dry-run"}},
-		{"service file", []string{"conn", "add", "web1-db", "postgres://app@10.0.0.5/shop", "--password-ref", "file:/tmp/pw", "--dry-run"}},
-		{"service password", []string{"conn", "add", "web1-db", "postgres://app@10.0.0.5/shop", "--password-ref", "op://ops/db/password", "--dry-run"}},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			invHome(t)
-			e := wantCode(t, "REFERENCE_UNSUPPORTED", tc.args...)
-			// condition 2 of C547: the fix in one line
-			if e.Hint != "save the secret as a credential with `komando credential password add NAME`, then use credential:NAME" {
-				t.Fatalf("hint %q is not the one-line fix", e.Hint)
-			}
-		})
-	}
+// CLI-5, 2026-11-26: a passphrase reference takes credential:NAME; an outside
+// store (env:VAR, op://...) stops before anything is asked. The credential
+// options of the entries are the table's (rule R2): TestCredentialWordNotSavedRefused.
+func TestOutsideStoreOnPassphraseRefRefused(t *testing.T) {
 	if err := checkPassphraseRef("env:KEY_PASS"); err == nil || !strings.Contains(err.Error(), "outside store") {
 		t.Fatalf("--passphrase-ref env:KEY_PASS: %v", err)
 	}
@@ -132,8 +115,11 @@ func TestCredentialWordNotSavedRefused(t *testing.T) {
 		setup, args []string // CRED in args is the word under test
 		show        []string
 	}{
-		{"conn add", nil, []string{"queue", "kafka", "add", "q1", "kafka://10.0.0.8:9093?tls=true", "--credential", "CRED"}, []string{"queue", "kafka", "show", "q1"}},
-		{"conn edit", []string{"queue", "kafka", "add", "q1", "kafka://10.0.0.8:9093?tls=true"}, []string{"queue", "kafka", "edit", "q1", "--credential", "CRED"}, []string{"queue", "kafka", "show", "q1"}},
+		{"database add", nil, []string{"database", "postgres", "add", "d1", "postgres://app@10.0.0.5/shop?sslmode=verify-full", "--credential", "CRED"}, []string{"database", "postgres", "show", "d1"}},
+		{"database add dry run", nil, []string{"database", "postgres", "add", "d1", "postgres://app@10.0.0.5/shop?sslmode=verify-full", "--credential", "CRED", "--dry-run"}, []string{"database", "postgres", "show", "d1"}},
+		{"queue add dry run", nil, []string{"queue", "kafka", "add", "q1", "kafka://10.0.0.8:9093?tls=true", "--credential", "CRED", "--dry-run"}, []string{"queue", "kafka", "show", "q1"}},
+		{"queue add", nil, []string{"queue", "kafka", "add", "q1", "kafka://10.0.0.8:9093?tls=true", "--credential", "CRED"}, []string{"queue", "kafka", "show", "q1"}},
+		{"queue edit", []string{"queue", "kafka", "add", "q1", "kafka://10.0.0.8:9093?tls=true"}, []string{"queue", "kafka", "edit", "q1", "--credential", "CRED"}, []string{"queue", "kafka", "show", "q1"}},
 		{"storage add", nil, []string{"storage", "s3", "add", "b1", "s3://AKIAEXAMPLE@media/db?region=eu-west-1", "--credential", "CRED"}, []string{"storage", "s3", "show", "b1"}},
 		{"vpn add", nil, []string{"vpn", "socks", "add", "lab", "--proxy-address", "127.0.0.1:1080", "--user", "u", "--credential", "CRED"}, []string{"vpn", "socks", "show", "lab"}},
 		{"vpn edit", []string{"vpn", "socks", "add", "lab", "--proxy-address", "127.0.0.1:1080"}, []string{"vpn", "socks", "edit", "lab", "--user", "u", "--credential", "CRED"}, []string{"vpn", "socks", "show", "lab"}},
@@ -150,7 +136,7 @@ func TestCredentialWordNotSavedRefused(t *testing.T) {
 			saved := tcl.out.Err
 			tcl.out.Err = &stderr
 			t.Cleanup(func() { tcl.out.Err = saved })
-			for _, v := range []string{word, "Hunter:2x", "credential:ok-pass", "secret:ok-pass", "env:WEB_PW", "op://ops/db/password", ""} {
+			for _, v := range []string{word, "Hunter:2x", "credential:ok-pass", "secret:ok-pass", "env:WEB_PW", "file:/tmp/pw", "op://ops/db/password", ""} {
 				e := wantCode(t, "USAGE", with(tc.args, v)...)
 				if !strings.Contains(e.Message, "takes the name of a saved secret") {
 					t.Fatalf("%q: refused for another reason: %s", v, e.Message)
@@ -175,7 +161,13 @@ func TestCredentialWordNotSavedRefused(t *testing.T) {
 		t.Errorf("the warning for a missing secret: %q", w)
 	}
 	invHome(t)
-	mustRun(t, "conn", "add", "web1-db", "postgres://app@10.0.0.5/shop", "--password-ref", "credential:"+word)
+	// a name the vault lost: the CLI only names saved secrets, so the entry is written as an old home had it
+	if err := store.Update(store.Save(), func(s *store.State) error {
+		s.Conns["web1-db"] = &store.Conn{Name: "web1-db", Kind: "postgres", URL: "postgres://app@10.0.0.5/shop", PasswordRef: "credential:" + word}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
 	if d, _ := invRun(t, "doctor"); !strings.Contains(fmtAny(d), "not in the vault") || strings.Contains(fmtAny(d), word) {
 		t.Errorf("doctor on a missing secret: %v", d)
 	}

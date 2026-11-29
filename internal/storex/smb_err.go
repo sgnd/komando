@@ -45,7 +45,7 @@ func smbLoginErr(err error, t driver.Target) error {
 				"the account is disabled, locked, or its password has expired: ask the server's administrator", "the server refused the login of %s (%#x)", smbUser(t), re.Code)
 		case ntBadNetworkName:
 			return out.Errf(out.ExitNotFound, "BUCKET_NOT_FOUND",
-				"check the share name, the first part of the path in the conn URL (`komando conn show NAME`)", "the server has no share %q", t.Bucket)
+				"check the share name, the first part of the path in the conn URL (`komando storage smb show NAME`)", "the server has no share %q", t.Bucket)
 		}
 	}
 	var ie *smb2.InvalidResponseError

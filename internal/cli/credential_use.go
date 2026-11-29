@@ -247,7 +247,7 @@ func newSends(label string, old *secretPlace, now secretPlace) (string, error) {
 
 // weakTLS lists the settings of a conn URL that turn the network
 // protection of a connection down, as the URL writes them: no encryption,
-// or no check of the server's certificate. A conn edit also counts a TLS
+// or no check of the server's certificate. An edit of an entry also counts a TLS
 // scheme or endpoint it drops (old is the URL before; "" for a new conn).
 // What a URL leaves out is komando's default, and `komando doctor` reports
 // on it; this is about what someone writes in.
@@ -636,7 +636,7 @@ func vpnBehindSends(st *store.State, name string) ([]string, error) {
 // checked against (?ca=credential:NAME). had is false when the secret is not
 // there yet: making a CA an entry already names counts too. A person's
 // yes (--yes, then the window) lets it through, as for vpn edit, host
-// edit and conn edit making the same change.
+// edit and the edit of an entry making the same change.
 //
 // nowFrom names where the new value comes from when the agent may not read
 // it (secret cp/rename copies another secret): the window then names that

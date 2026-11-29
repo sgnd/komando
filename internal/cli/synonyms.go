@@ -30,7 +30,7 @@ func addAliases(c *cobra.Command, names ...string) *cobra.Command {
 // it (S-2.1): `komando servers`, `komando databases` and `komando files`
 // find the command people mean.
 var nounAliases = map[string][]string{
-	"host": {"hosts", "server", "servers"}, "conn": {"conns"}, "vpn": {"vpns"},
+	"host": {"hosts", "server", "servers"}, "vpn": {"vpns"},
 	"group": {"groups"}, "snippet": {"snippets"},
 	"policy": {"policies"}, "fs": {"files"},
 	"pkg": {"package", "packages"}, "docker": {"container", "containers"},

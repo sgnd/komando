@@ -49,7 +49,7 @@ func hostsInUse(s *store.State, names []string, batch map[string]bool) error {
 		for _, c := range s.SortedConns() {
 			if slices.Contains(inventory.ViaChain(c.Via), n) {
 				users = append(users, "conn "+c.Name+viaNote(names, n))
-				fixes = append(fixes, "`komando conn edit "+c.Name+" --unset via`")
+				fixes = append(fixes, "`"+entryCmd(entryWords(c), "edit", c.Name)+" --unset via`")
 			}
 		}
 	}

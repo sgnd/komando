@@ -11,10 +11,10 @@ import (
 // command that fixes it.
 func TestPlainConnSaysHowToFix(t *testing.T) {
 	for u, want := range map[string]string{
-		"postgres://app@db.internal/app":                     "conn edit c --url 'postgres://app@db.internal/app?sslmode=verify-full'",
+		"postgres://app@db.internal/app":                     "database postgres edit c --url 'postgres://app@db.internal/app?sslmode=verify-full'",
 		"postgres://app@db.internal/app?sslmode=disable":     "sslmode=verify-full'",
 		"postgres://app@db.internal/app?sslmode=require&x=1": "get the password",
-		"mysql://app@db.internal/app":                        "conn edit c --url 'mysql://app@db.internal/app?tls=true'",
+		"mysql://app@db.internal/app":                        "database mysql edit c --url 'mysql://app@db.internal/app?tls=true'",
 		"mysql://app@db.internal/app?tls=preferred":          "tls=preferred",
 		"mysql://app@db.internal/app?tls=skip-verify":        "?tls=true'",
 		"redis://default@cache.internal:6379/0":              "--url 'rediss://default@cache.internal:6379/0'",

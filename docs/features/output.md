@@ -120,14 +120,14 @@ Tiers are `read`, `change`, `dangerous` (`--allow-dangerous`), `safety`
 on a protected server or conn also needs a yes; the target decides that,
 so it is not listed. See [What needs a yes](safety.md#what-needs-a-yes).
 
-The conn add commands also list the kinds they take, under `add_kinds`, so a
-program can build its add forms from them. `komando schema conn add` (and
-`database KIND add`, `cache redis add`, `queue kafka add`, `storage s3 add`,
-`cluster kubernetes add`, `registry oci add` for their own kinds) gives each conn kind
-its `id`, `display_name`, `family`, `url_schemes`, `url_example`,
-`default_port`, the flags it needs (`required`, and `one_of`: groups where
-one flag is enough) and the flags it may take (`optional`), from the same
-table as `komando schema`. A VPN has no such list: its kind is a word of
+The add command of each provider (`database postgres add`, `cache redis add`,
+`queue kafka add`, `storage s3 add`, `cluster kubernetes add`,
+`registry oci add`, and the rest) also lists the kinds it takes, under
+`add_kinds`, so a program can build its add forms from them. `komando schema
+database postgres add` gives each kind its `id`, `display_name`, `family`,
+`url_schemes`, `url_example`, `default_port`, the flags it needs (`required`,
+and `one_of`: groups where one flag is enough) and the flags it may take
+(`optional`). A VPN has no such list: its kind is a word of
 the path, and `komando schema vpn KIND add` (for example
 `komando schema vpn wireguard add`) gives the flags of that kind, the same
 as `komando vpn KIND add --help`.
@@ -159,7 +159,7 @@ agrees. See [Safety](safety.md#when-you-are-at-the-terminal).
 | `SECRET_UNRESOLVED` | the stored password or environment variable is missing | `komando credential list` |
 | `SECRET_IN_USE` | `credential password remove` of a secret that something still uses | point them elsewhere, or rename it with `komando credential password rename OLD NEW` |
 | `SECRET_EXISTS` | `credential password rename` to a name that is taken; `vpn KIND add` whose keys would go into a secret that exists (`NAME-key`, `NAME-psk`, `NAME-config`) and is not that VPN's own | pick another name, or add `--overwrite` (`credential password rename`); for `vpn add`, pick another VPN name or move the secret away with `komando credential password rename` |
-| `NAME_TAKEN` | a new name (from `host ssh rename`, `conn rename`, ...) is used already, and nothing was renamed | pick another name, or rename or remove what is in the way |
+| `NAME_TAKEN` | a new name (from `host ssh rename`, `database postgres rename`, ...) is used already, and nothing was renamed | pick another name, or rename or remove what is in the way |
 | `GROUP_EXISTS` | `group rename` to the name of another group | pick another name, or merge them: `komando group create NEW @OLD`, then `komando group remove OLD` |
 | `sudo: a password is required` | sudo needs a password | `komando credential password add NAME`, then `komando host ssh edit HOST --sudo-credential NAME` |
 | `VPN_LOGIN_REQUIRED` | the VPN needs a person's login (MFA) | a person runs `komando vpn KIND start NAME` once |
@@ -190,8 +190,8 @@ agrees. See [Safety](safety.md#when-you-are-at-the-terminal).
 `komando doctor` checks your local setup, the inventory and its security.
 
 In `-o json`, a doctor check that one komando command puts right has
-`fix`: the words to run, as a list (`["komando", "conn", "edit", "db2",
-"--protected"]`). The `detail` says the same in prose. A program that
+`fix`: the words to run, as a list (`["komando", "database", "postgres",
+"edit", "db2", "--protected"]`). The `detail` says the same in prose. A program that
 offers the fix reads `fix` and never takes a command out of `detail`.
 A check has `fix` only when one command puts it right whatever else is
 true, and that command asks nothing: a check with several ways out, one

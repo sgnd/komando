@@ -64,21 +64,20 @@ komando credential token add api-token --new --from-env TOKEN   # never replaces
 
 ## Use one
 
-Every `--password-ref`, `--sudo-ref` and VPN key flag takes a reference;
-`--passphrase-credential` takes the name of a saved password:
+Every credential flag (`--credential`, `--sudo-credential`, `--psk-credential`
+and `--passphrase-credential`) takes the name of a saved credential:
 
 ```bash
 komando host ssh edit web1 --sudo-credential web1-sudo
-komando conn add prod-db postgres://app@10.0.0.5/shop --password-ref credential:prod-db-pass
+komando database postgres add prod-db postgres://app@10.0.0.5/shop --credential prod-db-pass
 komando credential key add work ~/.ssh/id_work --passphrase-credential work-pass
 komando host ssh exec web1 --env DB_PASS=credential:prod-db-pass -- ./migrate.sh
 komando fs replace web1 /srv/app/.env --old 'DB_PASSWORD=[hidden]' --new 'DB_PASSWORD={{credential:prod-db-pass}}' --backup
 ```
 
-A flag that komando keeps with a server, a service, a VPN or a key
-(`--password-ref`, `--sudo-ref`, `--psk-ref`, `--passphrase-ref`) takes
-`credential:NAME` only; another store there is refused with
-`REFERENCE_UNSUPPORTED`. For one command (`--env`),
+A credential flag takes the name of a saved credential and nothing else:
+a reference to another store (`env:VAR`, `op://`) there is refused with
+`USAGE`, and the value is not repeated. For one command (`--env`),
 a reference can also read a password your team keeps elsewhere: `env:VAR`,
 `file:PATH`, HashiCorp Vault or OpenBao (`vault:PATH#FIELD`), AWS, Google
 and Azure secret managers (`aws-sm:`, `gcp-sm:`, `azure-kv:`), 1Password

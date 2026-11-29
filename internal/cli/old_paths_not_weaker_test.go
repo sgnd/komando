@@ -32,14 +32,20 @@ var replacedByExec = func() map[string]bool {
 // read here. Each is the row commandKinds had before the move.
 var goneKinds = map[safetyKey]cmdKind{
 	{"credential", "", "show"}: reads, // secret show, split into credential password and token show
+	// the conn reads every provider's list, show and test carry (C488)
+	{"conn", "", "list"}: reads,
+	{"conn", "", "show"}: reads,
+	{"conn", "", "test"}: reads,
 }
 
 // TestGoneKindsReviewed: a goneKinds row lowers a floor, so the table holds
 // only the reviewed rows, each the kind main's
 // testdata/safety_tables_pinned.txt gave its command before the move
-// (secret.show kind=read at d6e40622).
+// (secret.show kind=read at d6e40622; conn.list, conn.show, conn.test
+// kind=read at e28c774b).
 func TestGoneKindsReviewed(t *testing.T) {
-	reviewed := map[safetyKey]cmdKind{{"credential", "", "show"}: reads}
+	reviewed := map[safetyKey]cmdKind{{"credential", "", "show"}: reads,
+		{"conn", "", "list"}: reads, {"conn", "", "show"}: reads, {"conn", "", "test"}: reads}
 	if !maps.Equal(goneKinds, reviewed) {
 		t.Errorf("goneKinds is %v, reviewed %v: a new row needs the kind main's safety_tables_pinned.txt had for its command, and a security review", goneKinds, reviewed)
 	}

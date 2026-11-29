@@ -10,12 +10,13 @@ import (
 	"github.com/sgnd/komando/internal/driver"
 )
 
-// The kinds `conn add` takes, with the flags that go with each. The table
-// feeds the add_kinds list of `komando schema conn add`, from which an app
-// builds its add forms. A VPN has no such list: its kind is a word of the
-// path (`vpn wireguard add`), and the options of that path are the leaf's.
+// The kinds each provider's add takes (TYPE PROVIDER add), with the flags
+// that go with each. The table feeds the add_kinds list of `komando schema
+// TYPE PROVIDER add`, from which an app builds its add forms and reads the
+// URL schemes. A VPN has no such list: its kind is a word of the path (`vpn
+// wireguard add`), and the options of that path are the leaf's.
 
-// connKindTitles are the names people know the conn kinds by.
+// connKindTitles are the names people know the kinds of entry by.
 var connKindTitles = map[string]string{
 	"postgres": "PostgreSQL", "mysql": "MySQL or MariaDB", "sqlserver": "SQL Server", "oracle": "Oracle Database",
 	"clickhouse": "ClickHouse", "snowflake": "Snowflake", "bigquery": "Google BigQuery", "sqlite": "SQLite", "mongodb": "MongoDB",
@@ -26,18 +27,16 @@ var connKindTitles = map[string]string{
 	"azblob": "Azure Blob Storage", "webdav": "WebDAV", "smb": "SMB share",
 }
 
-// connKindNeeds are the flags `komando FAMILY add` needs for kind k
-// (family "" is conn add): a Kubernetes cluster logs in with a whole
-// kubeconfig, which only --password-ref gives.
-func connKindNeeds(family string, k driver.Kind) []string {
-	if family == "cluster" && k.Name == "k8s" {
-		return []string{"password-ref"}
+// connKindNeeds are the flags the add of kind k needs: a Kubernetes cluster
+// logs in with a whole kubeconfig, which only --credential gives.
+func connKindNeeds(k driver.Kind) []string {
+	if k.Family == "cluster" && k.Name == "k8s" {
+		return []string{"credential"}
 	}
 	return []string{}
 }
 
-// connKindSchema is one conn kind in `komando schema conn add` (and db
-// add, cache add, ...).
+// connKindSchema is one kind in `komando schema TYPE PROVIDER add`.
 type connKindSchema struct {
 	ID          string     `json:"id"`
 	DisplayName string     `json:"display_name"`
@@ -52,21 +51,21 @@ type connKindSchema struct {
 	Optional    []string   `json:"optional"`
 }
 
-// connKindSchemas are the kinds c (conn add, or `komando FAMILY add`
-// for family) takes, with c's own flags.
-func connKindSchemas(c *cobra.Command, family string) []connKindSchema {
+// connKindSchemas are the kinds c, the add of typ's provider, takes, with
+// c's own flags (ftp takes ftp and ftps).
+func connKindSchemas(c *cobra.Command, typ, provider string) []connKindSchema {
 	var res []connKindSchema
 	for _, k := range driver.Kinds() {
-		if family != "" && k.Family != family {
+		if typeWord(k.Family) != typ || providerWord(k) != provider {
 			continue
 		}
-		need := connKindNeeds(family, k)
+		need := connKindNeeds(k)
 		var opt []string
 		ownFlags(c).VisitAll(func(f *pflag.Flag) {
 			switch {
 			case f.Hidden, f.Name == "help", slices.Contains(need, f.Name):
 			case f.Name == "via" && k.File: // a file on this computer
-			case f.Name == "ask-password" && slices.Contains(need, "password-ref"): // a kubeconfig is not typed
+			case f.Name == "ask-password" && slices.Contains(need, "credential"): // a kubeconfig is not typed
 			default:
 				opt = append(opt, f.Name)
 			}
@@ -82,11 +81,12 @@ func connKindSchemas(c *cobra.Command, family string) []connKindSchema {
 // addKindsOf is the add_kinds list of c in `komando schema`, or nil for
 // a command that adds no kind.
 func addKindsOf(c *cobra.Command) any {
-	switch id := cmdID(c); {
-	case id == "conn.add":
-		return connKindSchemas(c, "")
-	case strings.HasSuffix(id, ".add") && connAddKinds[strings.TrimSuffix(id, ".add")].what != "":
-		return connKindSchemas(c, strings.TrimSuffix(id, ".add"))
+	p := strings.Split(cmdID(c), ".")
+	if len(p) != 3 || p[2] != "add" || connAddKinds[familyOfType(p[0])].what == "" {
+		return nil
+	}
+	if res := connKindSchemas(c, p[0], p[1]); len(res) > 0 {
+		return res
 	}
 	return nil
 }

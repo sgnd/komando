@@ -39,9 +39,10 @@ const dbDefaultTimeout = 30 * time.Second
 const queryTimeout = "time limit for each query (default 30s, or the conn's statement_timeout option)"
 
 // connHints makes the hints of a db command name the conn it was given:
-// `komando conn edit CONN --url ...` becomes `komando conn edit prod-db
-// --url ...`, so a hint is the exact next command for a person and an
-// agent (fillHint fills NAME and KIND of `komando database KIND query NAME`).
+// `komando database snowflake edit CONN --url ...` becomes `komando
+// database snowflake edit prod-db --url ...`, so a hint is the exact next
+// command for a person and an agent (fillHint fills NAME and KIND of
+// `komando database KIND query NAME`).
 func connHints(c *cobra.Command) {
 	if f := strings.Fields(c.Use); c.RunE == nil || len(f) < 2 || f[1] != "CONN" {
 		return
@@ -59,9 +60,8 @@ func connHints(c *cobra.Command) {
 	}
 }
 
-// connInHint is CONN inside a komando conn or database command in a
-// hint.
-var connInHint = regexp.MustCompile("`komando (?:db|conn|database [A-Za-z]+) [a-z ]*?CONN\\b")
+// connInHint is CONN inside a komando database command in a hint.
+var connInHint = regexp.MustCompile("`komando database [A-Za-z]+ [a-z ]*?CONN\\b")
 
 // connKindWord is the provider word of the saved conn called name, or ""
 // when there is none: a hint then keeps KIND.
@@ -206,7 +206,7 @@ func dbTimeout(cl *call) time.Duration {
 }
 
 // connTimeout is dbTimeout with the conn's own statement_timeout option
-// (`conn edit NAME --option statement_timeout=10s`); --timeout still wins.
+// (`database PROVIDER edit NAME --option statement_timeout=10s`); --timeout still wins.
 func connTimeout(cl *call, c *store.Conn) time.Duration {
 	if cl.flags.timeout > 0 {
 		return cl.flags.timeout
@@ -234,7 +234,7 @@ func openDB(cl *call, ctx context.Context, st *store.State, c *store.Conn, readO
 		if _, err := os.Stat(dbx.SQLitePath(a.Target)); errors.Is(err, fs.ErrNotExist) {
 			a.Close()
 			return nil, nil, out.Errf(out.ExitConnect, "DB_CONNECT",
-				"check the path in the conn URL (`komando conn show "+c.Name+"`); without --dry-run, --write creates a new, empty database there",
+				"check the path in the conn URL (`"+entryCmd(entryWords(c), "show", c.Name)+"`); without --dry-run, --write creates a new, empty database there",
 				"cannot open %s: the file does not exist, and a dry run does not create it", a.Target.Path)
 		}
 	}

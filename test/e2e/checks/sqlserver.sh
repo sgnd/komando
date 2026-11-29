@@ -8,25 +8,25 @@ set +e
 MSC() { docker compose -p "$PROJECT" -f "$E2E/compose.yml" "$@"; }
 printf 'Sales-pass-1' | $K credential password add mssql-sa >/dev/null
 printf 'Ro-pass-1x' | $K credential password add mssql-ro >/dev/null
-q $K conn add sa-mssql 'sqlserver://sa@mssql:1433/master' --via bastion --password-ref credential:mssql-sa
+q $K database sqlserver add sa-mssql 'sqlserver://sa@mssql:1433/master' --via bastion --credential mssql-sa
 # SQL Server takes a while to start, longer when emulated
-for _ in $(seq 1 120); do [ "$($K conn test sa-mssql | jget 'd["data"]["results"][0]["ok"]' 2>/dev/null)" = True ] && break; sleep 1; done
-if [ "$($K conn test sa-mssql | jget 'd["data"]["results"][0]["ok"]' 2>/dev/null)" != True ]; then
+for _ in $(seq 1 120); do [ "$($K test sa-mssql | jget 'd["data"]["results"][0]["ok"]' 2>/dev/null)" = True ] && break; sleep 1; done
+if [ "$($K test sa-mssql | jget 'd["data"]["results"][0]["ok"]' 2>/dev/null)" != True ]; then
   echo "  mssql is not answering; its state and last log lines:"
   MSC ps -a mssql 2>&1 | sed 's/^/    /'
   MSC logs --tail 30 mssql 2>&1 | sed 's/^/    /'
 fi
 if [ "$(MSC ps -q --status running mssql 2>/dev/null)" = "" ]; then
   skipped "mssql is not running here (an arm64 machine under QEMU? see E2E_MSSQL_IMAGE in compose.yml)"
-  q $K conn rm sa-mssql
+  q $K database sqlserver remove sa-mssql
   $K credential password remove mssql-sa mssql-ro --allow-dangerous >/dev/null 2>&1 || true
   set -e
   return 0
 fi
-check "sqlserver conn test logs in through --via" login "$($K conn test sa-mssql | jget 'd["data"]["results"][0]["detail"]["check"]')"
+check "sqlserver test logs in through --via" login "$($K test sa-mssql | jget 'd["data"]["results"][0]["detail"]["check"]')"
 check "create database needs --write" WRITE_REQUIRES_FLAG "$($K database sqlserver query sa-mssql 'create database e2e_sales' | jget 'd["error"]["code"]')"
 q $K database sqlserver query sa-mssql --write 'create database e2e_sales'
-q $K conn add shop-mssql 'sqlserver://sa@mssql:1433/e2e_sales' --via bastion --password-ref credential:mssql-sa
+q $K database sqlserver add shop-mssql 'sqlserver://sa@mssql:1433/e2e_sales' --via bastion --credential mssql-sa
 q $K database sqlserver query shop-mssql --write "create table dbo.orders (id int identity primary key, item nvarchar(50) not null, total decimal(10,2), placed datetime2 default sysdatetime())"
 check "sqlserver insert needs --write" WRITE_REQUIRES_FLAG "$($K database sqlserver query shop-mssql "insert into dbo.orders (item, total) values (N'pen', 1.50)" | jget 'd["error"]["code"]')"
 check "sqlserver insert" 2 "$($K database sqlserver query shop-mssql --write "insert into dbo.orders (item, total) values (N'pen', 1.50), (N'ink', 12.25)" | jget 'd["data"]["results"][0]["rows_affected"]')"
@@ -39,15 +39,15 @@ check "sqlserver delete-all is destructive" POLICY_BLOCKED "$($K database sqlser
 check "sqlserver commit is refused" SQL_TX_CONTROL "$($K database sqlserver query shop-mssql 'select 1 commit' | jget 'd["error"]["code"]')"
 q $K database sqlserver user add shop-mssql sales_ro --credential mssql-ro --allow-dangerous
 q $K database sqlserver query shop-mssql --write --allow-dangerous 'grant select on schema::dbo to sales_ro'
-q $K conn add ro-mssql 'sqlserver://sales_ro@mssql:1433/e2e_sales' --via bastion --password-ref credential:mssql-ro
+q $K database sqlserver add ro-mssql 'sqlserver://sales_ro@mssql:1433/e2e_sales' --via bastion --credential mssql-ro
 check "sqlserver: the new user logs in with the vault password" 2 "$($K database sqlserver query ro-mssql 'select count(*) from dbo.orders' | jget 'd["data"]["results"][0]["rows"][0][0]')"
 check "sqlserver: and may only read what was granted" False "$($K database sqlserver query ro-mssql --write "insert into dbo.orders (item) values (N'x')" | jget 'd["ok"]')"
 q $K database sqlserver query shop-mssql --write --allow-dangerous 'drop user sales_ro'
 q $K database sqlserver query sa-mssql --write --allow-dangerous 'drop login sales_ro'
 check "sqlserver has no backup command" USAGE "$($K database sqlserver backup shop-mssql | jget 'd["error"]["code"]')"
 check "no sqlserver password in the audit log" 0 "$(audit_text | grep -c -E 'Sales-pass|Ro-pass-1x' || true)"
-q $K conn rm ro-mssql shop-mssql
+q $K database sqlserver remove ro-mssql shop-mssql
 q $K database sqlserver query sa-mssql --write --allow-dangerous 'drop database e2e_sales'
-q $K conn rm sa-mssql
+q $K database sqlserver remove sa-mssql
 $K credential password remove mssql-sa mssql-ro --allow-dangerous >/dev/null 2>&1 || true
 set -e

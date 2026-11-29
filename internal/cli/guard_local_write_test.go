@@ -24,7 +24,7 @@ func agentWriteHome(t *testing.T) (home string, protected []string) {
 	accountHomeAt(t, home)
 	mustRun(t, "host", "ssh", "add", "web1", "u@10.0.0.9") // a person: makes ~/.komando
 	db := filepath.Join(t.TempDir(), "app.db")
-	mustRun(t, "conn", "add", "lite", "sqlite://"+db)
+	mustRun(t, "database", "sqlite", "add", "lite", "sqlite://"+db)
 	mustRun(t, "database", "sqlite", "query", "lite", "--write", "create table t (id int)")
 	for _, d := range []string{".ssh", ".aws", ".kube", ".config/gcloud"} {
 		os.MkdirAll(filepath.Join(home, d), 0o700)

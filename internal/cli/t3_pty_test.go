@@ -70,11 +70,11 @@ func TestT3AsksTheTypedName(t *testing.T) {
 	l := newLabCluster(t)
 	for _, a := range [][]string{
 		{"host", "ssh", "add", "web1", "u@127.0.0.1:1"},
-		{"conn", "add", "cache1", "redis://127.0.0.1:1/0"},
-		{"conn", "add", "db1", "postgres://u@127.0.0.1:1/app"},
-		{"conn", "add", "q1", "kafka://127.0.0.1:1"},
-		{"conn", "add", "st1", "sftp://u@127.0.0.1:1/up"},
-		{"conn", "add", "reg1", "registry://u@127.0.0.1:1?tls=false"},
+		{"cache", "redis", "add", "cache1", "redis://127.0.0.1:1/0"},
+		{"database", "postgres", "add", "db1", "postgres://u@127.0.0.1:1/app"},
+		{"queue", "kafka", "add", "q1", "kafka://127.0.0.1:1"},
+		{"storage", "sftp", "add", "st1", "sftp://u@127.0.0.1:1/up"},
+		{"registry", "oci", "add", "reg1", "registry://u@127.0.0.1:1?tls=false"},
 		{"import", "kubeconfig", l.kubeconfigFile(t, "    token: test-token-abcdef")},
 		{"credential", "password", "add", "gsec", "--from-env", "T3_SECRET"},
 		{"credential", "key", "create", "gkey"},

@@ -142,8 +142,8 @@ func TestRemoteCopyContinue(t *testing.T) {
 func TestRemoteCopyCommand(t *testing.T) {
 	invHome(t)
 	useFakeClock(t)
-	mustRun(t, "conn", "add", "bk", "s3://AKIAEXAMPLE@shop-dev/backups?region=eu-west-1")
-	mustRun(t, "conn", "add", "bk2", "s3://AKIAEXAMPLE@shop-dr/backups?region=eu-west-1")
+	mustRun(t, "storage", "s3", "add", "bk", "s3://AKIAEXAMPLE@shop-dev/backups?region=eu-west-1")
+	mustRun(t, "storage", "s3", "add", "bk2", "s3://AKIAEXAMPLE@shop-dr/backups?region=eu-west-1")
 	mustRun(t, "host", "ssh", "add", "web1", "u@10.0.0.1")
 	one := &memBucket{objs: map[string]string{"db.sql": strings.Repeat("x", 3000)}}
 	two := &memBucket{objs: map[string]string{}}
@@ -179,7 +179,7 @@ func TestRemoteCopyCommand(t *testing.T) {
 		t.Errorf("dry run: %v", plan)
 	}
 
-	mustRun(t, "conn", "edit", "bk2", "--protected")
+	mustRun(t, "storage", "s3", "edit", "bk2", "--protected")
 	wantCode(t, "PROTECTED_TARGET", "copy", "bk:db.sql", "bk2:again.sql")
 	if _, ok := two.objs["again.sql"]; ok {
 		t.Error("a protected conn was written without a yes")
@@ -200,7 +200,7 @@ func TestRemoteCopyCommand(t *testing.T) {
 // only with the user's yes (--reveal), as it downloads one.
 func TestRemoteCopySecretsForAgents(t *testing.T) {
 	invHome(t)
-	mustRun(t, "conn", "add", "bk", "s3://AKIAEXAMPLE@shop-dev/backups?region=eu-west-1")
+	mustRun(t, "storage", "s3", "add", "bk", "s3://AKIAEXAMPLE@shop-dev/backups?region=eu-west-1")
 	one := &memBucket{objs: map[string]string{"app/.env": "DB=x", "app/a.txt": "a"}}
 	two := &memBucket{objs: map[string]string{}}
 	withBuckets(t, map[string]*memBucket{"bk": one})
@@ -222,7 +222,7 @@ func TestRemoteCopyProtectedServer(t *testing.T) {
 	invHome(t)
 	mustRun(t, "host", "ssh", "add", "web1", "u@10.0.0.1")
 	mustRun(t, "host", "ssh", "add", "web2", "u@10.0.0.2")
-	mustRun(t, "conn", "add", "bk", "s3://AKIAEXAMPLE@shop-dev/backups?region=eu-west-1")
+	mustRun(t, "storage", "s3", "add", "bk", "s3://AKIAEXAMPLE@shop-dev/backups?region=eu-west-1")
 	one := &memBucket{objs: map[string]string{"db.sql": "x"}}
 	withBuckets(t, map[string]*memBucket{"bk": one})
 	mustRun(t, "host", "ssh", "edit", "web2", "--protected")
@@ -373,9 +373,9 @@ func TestRemoteCopyStopsHiddenValuesForAgents(t *testing.T) {
 // download does for its server or conn (mask_personal on the conn).
 func TestRemoteCopyPersonalFromTheSource(t *testing.T) {
 	invHome(t)
-	mustRun(t, "conn", "add", "bk", "s3://AKIAEXAMPLE@shop-dev/backups?region=eu-west-1")
-	mustRun(t, "conn", "add", "bk2", "s3://AKIAEXAMPLE@shop-dev/other?region=eu-west-1")
-	mustRun(t, "conn", "edit", "bk", "--option", "mask_personal=on")
+	mustRun(t, "storage", "s3", "add", "bk", "s3://AKIAEXAMPLE@shop-dev/backups?region=eu-west-1")
+	mustRun(t, "storage", "s3", "add", "bk2", "s3://AKIAEXAMPLE@shop-dev/other?region=eu-west-1")
+	mustRun(t, "storage", "s3", "edit", "bk", "--option", "mask_personal=on")
 	one := &memBucket{objs: map[string]string{"people.csv": "name,email\nAlice,alice@example.com\n"}}
 	two := &memBucket{objs: map[string]string{}}
 	withBuckets(t, map[string]*memBucket{"bk": one, "bk2": two})

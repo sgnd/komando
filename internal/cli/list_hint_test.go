@@ -29,7 +29,7 @@ func TestEmptyInventoryNamesRealCommands(t *testing.T) {
 			t.Errorf("`komando %s` is no command", m[1])
 		}
 	}
-	if found < 5 || strings.Contains(emptyInventory, "komando conn") {
+	if found < 5 || strings.Contains(emptyInventory, "komando "+"conn") {
 		t.Errorf("%d add commands in: %s", found, emptyInventory)
 	}
 }

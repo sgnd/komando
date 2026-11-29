@@ -44,7 +44,7 @@ they are really gone. ` + "`storage s3 object list NAME PREFIX --all-versions`" 
 			}
 			if prefix == "" && len(keys) == 0 {
 				return out.Errf(out.ExitUsage, "USAGE",
-					fmt.Sprintf("for example: komando storage s3 object delete %s KEY, or komando storage s3 object delete %s --prefix FOLDER/ --dry-run (komando storage s3 object list %s shows the keys). To take %s out of komando's list, not its files: komando conn rm %s", args[0], args[0], args[0], args[0], args[0]),
+					fmt.Sprintf("for example: komando storage s3 object delete %s KEY, or komando storage s3 object delete %s --prefix FOLDER/ --dry-run (komando storage s3 object list %s shows the keys). To take %s out of komando's list, not its files: komando storage s3 remove %s", args[0], args[0], args[0], args[0], args[0]),
 					"give exact keys, or --prefix FOLDER/")
 			}
 			if prefix != "" && len(keys) > 0 {
@@ -187,12 +187,12 @@ func storageRmPrefix(cl *call, ctx context.Context, connExpr, prefix string, age
 	}
 	b, err := openBucket(cl, ctx, st, c)
 	if err != nil {
-		return namedHint(err, c.Name)
+		return namedHint(err, c)
 	}
 	defer b.Close()
 	objs, more, err := b.List(ctx, prefix, true, 1_000_000)
 	if err != nil {
-		return namedHint(err, c.Name)
+		return namedHint(err, c)
 	}
 	if more {
 		return out.Usage("more than a million objects under %q; use a narrower --prefix", prefix)
@@ -237,7 +237,7 @@ func storageRmPrefix(cl *call, ctx context.Context, connExpr, prefix string, age
 	rec["conns"], rec["deleted"] = []string{c.Name}, len(done)
 	audit(cl, st, "storage.rm", nil, "", err == nil, rec)
 	if err != nil {
-		return namedHint(err, c.Name)
+		return namedHint(err, c)
 	}
 	p.Deleted = done
 	cl.out.Print("storage.rm", p, nil)

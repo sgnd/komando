@@ -8,7 +8,7 @@ speaks to the cluster itself. [All docs](README.md)
 
 ```bash
 komando import kubeconfig                  # one conn per kubeconfig context (see Add a cluster)
-komando conn rename my-ctx-name prod-k8s   # give it a short name (import names it after the context)
+komando cluster kubernetes rename my-ctx-name prod-k8s # give it a short name (import names it after the context)
 komando test prod-k8s                      # can komando reach it and log in?
 komando cluster kubernetes raw prod-k8s -- get nodes
 komando cluster kubernetes raw prod-k8s -- get pods -A
@@ -29,7 +29,7 @@ that file):
 ```bash
 komando import kubeconfig --dry-run           # see what would be added
 komando import kubeconfig                     # reads $KUBECONFIG, else ~/.kube/config
-komando conn edit prod-k8s --via bastion      # API server on a private network? reach it like anything else
+komando cluster kubernetes edit prod-k8s --via bastion # API server on a private network? reach it like anything else
 ```
 
 Typed alone at a terminal, `komando cluster kubernetes add` asks for your
@@ -79,7 +79,7 @@ to whoever answers at that address. With a CA, the certificate is always
 checked, even if `insecure-skip-tls-verify` is set too.
 
 To add one cluster by hand, store its kubeconfig in the vault first, then
-name it with `cluster kubernetes add` (the same as `conn add`, but it refuses a URL
+name it with `cluster kubernetes add` (it refuses a URL
 that is not a cluster):
 
 ```bash
@@ -105,11 +105,11 @@ Swarm entry that the stored-data move gives (row C483).
 ### Remove a cluster from komando
 
 ```bash
-komando conn rm prod-k8s                 # komando forgets it; the cluster is not touched
+komando cluster kubernetes remove prod-k8s # komando forgets it; the cluster is not touched
 komando credential password remove prod-kubeconfig        # its kubeconfig, once nothing uses it
 ```
 
-`conn rm` lists the vault secrets nothing uses any more
+`cluster kubernetes remove` lists the vault secrets nothing uses any more
 (`secrets_unused`). It does not touch the cluster.
 
 ## Read and change what runs
@@ -142,7 +142,7 @@ komando cluster swarm raw swarm1 --write -- service scale web=3
 - The words after `--` are kubectl's (or docker's), so `-n` there is
   kubectl's namespace flag. Without it, kubectl's own default applies: the
   namespace of the kubeconfig context, else `default`. Change it for good
-  with `komando conn edit prod-k8s --option namespace=shop`.
+  with `komando cluster kubernetes edit prod-k8s --option namespace=shop`.
 - A raw command runs on one cluster at a time. For several, run it on each.
 
 ### Helm releases (read-only)

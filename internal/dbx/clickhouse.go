@@ -96,7 +96,7 @@ func (c *chConnector) Connect(ctx context.Context) (driver.Conn, error) {
 		case "dialect":
 			if value != "clickhouse" {
 				return nil, out.Errf(out.ExitPolicy, "SQL_SAFE_SETTINGS_REQUIRED",
-					"komando checks ClickHouse SQL; use a user whose settings profile keeps dialect = 'clickhouse' (`komando conn edit NAME --url URL`)",
+					"komando checks ClickHouse SQL; use a user whose settings profile keeps dialect = 'clickhouse' (`komando database clickhouse edit NAME --url URL`)",
 					"this user's queries are read as %s, not ClickHouse SQL", value).NoFlag()
 			}
 		}

@@ -99,19 +99,10 @@ func connAddHint(kind string) string {
 	return strings.TrimPrefix(entryCmd(words, "add", "NAME URL"), "komando ")
 }
 
-func listCmd() *cobra.Command { return listCmdFor("") }
+func listCmd() *cobra.Command { return listCmdKind("", "") }
 
-func listCmdFor(only string) *cobra.Command { return listCmdKind(only, "") }
-
-// connListCmd is `komando list` kept to conns: `list` has no selector for all of them.
-func connListCmd() *cobra.Command {
-	c := alias(listCmdFor("conn"), "list", "List conns")
-	c.Long = "Lists the conns only. `komando list` lists servers, conns and VPNs."
-	return c
-}
-
-// listCmdKind is listCmdFor that keeps only the servers, conns or VPNs of one
-// kind (a provider's list: `cache redis list`, `vpn wireguard list`, `host ssh list`).
+// listCmdKind is `komando list` kept to the servers, conns or VPNs (only) of
+// one kind (a provider's list: `cache redis list`, `vpn wireguard list`, `host ssh list`).
 func listCmdKind(only, kind string) *cobra.Command {
 	var target string
 	var limit int

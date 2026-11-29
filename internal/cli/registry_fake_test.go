@@ -223,7 +223,7 @@ func TestRegistryRateLimit(t *testing.T) {
 	m.status, m.header = 429, http.Header{"Retry-After": {"120"}}
 	m.mu.Unlock()
 	e := wantCode(t, "REGISTRY_RATE_LIMIT", "registry", "oci", "image", "list", "mem", "shop/api")
-	if !strings.Contains(e.Hint, "after 2m0s") || !strings.Contains(e.Hint, "--password-ref") {
+	if !strings.Contains(e.Hint, "after 2m0s") || !strings.Contains(e.Hint, "--credential") {
 		t.Errorf("hint: %s", e.Hint)
 	}
 }

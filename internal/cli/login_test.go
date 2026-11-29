@@ -285,9 +285,9 @@ func TestAWSErrNoDeadEnd(t *testing.T) {
 // today, for any arguments; they never look up a server named gcp.
 func TestLoginCloudComing(t *testing.T) {
 	invHome(t)
-	for _, c := range []string{"gcp", "azure"} {
+	for c, add := range map[string]string{"gcp": "`komando storage gcs add NAME gs://BUCKET --credential gcs-key`", "azure": "`komando storage azblob add NAME azblob://ACCOUNT@CONTAINER --credential blob-key`"} {
 		e := wantCode(t, "USAGE", "login", c, "my-project")
-		if !strings.Contains(e.Message, "later release") || !strings.Contains(e.Hint, "--password-ref credential:") {
+		if !strings.Contains(e.Message, "later release") || !strings.Contains(e.Hint, add) {
 			t.Errorf("%s: %+v", c, e)
 		}
 	}

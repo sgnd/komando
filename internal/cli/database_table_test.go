@@ -31,7 +31,7 @@ func tableRun(t *testing.T, args ...string) (string, *out.Error) {
 func tableDB(t *testing.T, rows int) {
 	t.Helper()
 	invHome(t)
-	mustRun(t, "conn", "add", "lite", "sqlite://"+filepath.Join(t.TempDir(), "app.db"))
+	mustRun(t, "database", "sqlite", "add", "lite", "sqlite://"+filepath.Join(t.TempDir(), "app.db"))
 	mustRun(t, "database", "sqlite", "query", "lite", "--write", "create table t (id int, name text)")
 	mustRun(t, "database", "sqlite", "query", "lite", "--write", "with recursive n(i) as (select 1 union all select i+1 from n where i < "+
 		strconv.Itoa(rows)+") insert into t select i, 'row ' || i from n")

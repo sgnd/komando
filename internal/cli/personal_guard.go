@@ -267,7 +267,7 @@ func lostMasking(old, now *store.Conn) string {
 
 // guardLostMasking: what a person chose to hide from AI agents stays
 // hidden until a person says otherwise, as for the mask_personal setting.
-// It covers conn edit, conn add (--overwrite) and conn rm (now nil), and
+// It covers the edit and add (--overwrite) of an entry and its remove (now nil), and
 // checks how the new settings write the options (checkMaskOptions).
 func guardLostMasking(cl *call, old, now *store.Conn) error {
 	if now != nil {

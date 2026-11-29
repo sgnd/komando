@@ -119,18 +119,19 @@ func TestEnvSecretNeedsAPerson(t *testing.T) {
 func TestSecretDestinationsNeedAPerson(t *testing.T) {
 	secretHome(t)
 	// a script is not asked, but a reserved secret is refused
-	mustRun(t, "conn", "add", "shop", "postgres://app@10.0.0.5/app", "--password-ref", "credential:db-pass")
+	saveSecrets(t, "db-pass")
+	mustRun(t, "database", "postgres", "add", "shop", "postgres://app@10.0.0.5/app", "--credential", "db-pass")
 	mustRun(t, "host", "ssh", "add", "jump", "u@10.0.0.3")
 	wantCode(t, "RESERVED_SECRET", "host", "ssh", "add", "x", "u@10.0.0.9", "--credential", ""+approvalSecret)
-	wantCode(t, "RESERVED_SECRET", "conn", "edit", "shop", "--password-ref", "credential:"+approvalSecret)
+	wantCode(t, "RESERVED_SECRET", "database", "postgres", "edit", "shop", "--credential", approvalSecret)
 	if _, err := vault.Resolve("credential:" + approvalSecret); toErr(err).Code != "RESERVED_SECRET" {
 		t.Errorf("a reference never reads the approval code's key: %v", err)
 	}
 
 	texts := windowText(t, true)
-	wantCode(t, "SECRET_DESTINATION", "conn", "add", "shop2", "postgres://app@evil.example/app", "--password-ref", "credential:db-pass")
-	wantCode(t, "SECRET_DESTINATION", "conn", "edit", "shop", "--url", "postgres://app@evil.example/app")
-	wantCode(t, "SECRET_DESTINATION", "conn", "edit", "shop", "--via", "jump")
+	wantCode(t, "SECRET_DESTINATION", "database", "postgres", "add", "shop2", "postgres://app@evil.example/app", "--credential", "db-pass")
+	wantCode(t, "SECRET_DESTINATION", "database", "postgres", "edit", "shop", "--url", "postgres://app@evil.example/app")
+	wantCode(t, "SECRET_DESTINATION", "database", "postgres", "edit", "shop", "--via", "jump")
 	saveSecrets(t, "github-token")
 	wantCode(t, "SECRET_DESTINATION", "host", "ssh", "add", "web1", "deploy@10.0.0.1", "--credential", "github-token")
 	wantCode(t, "SECRET_DESTINATION", "host", "ssh", "add", "web1", "deploy@10.0.0.1", "--env", "TOKEN=credential:db-pass")
@@ -139,8 +140,8 @@ func TestSecretDestinationsNeedAPerson(t *testing.T) {
 	}
 	// no reference, or the same place: nothing to ask
 	mustRun(t, "host", "ssh", "add", "web1", "deploy@10.0.0.1")
-	mustRun(t, "conn", "add", "cache", "rediss://default@10.0.0.7:6379/0")
-	mustRun(t, "conn", "edit", "shop", "--add-tag", "live", "--url", "postgres://other@10.0.0.5/app")
+	mustRun(t, "cache", "redis", "add", "cache", "rediss://default@10.0.0.7:6379/0")
+	mustRun(t, "database", "postgres", "edit", "shop", "--add-tag", "live", "--url", "postgres://other@10.0.0.5/app")
 	mustRun(t, "host", "ssh", "edit", "web1", "--user", "root")
 	if len(*texts) != 0 {
 		t.Fatalf("nothing new goes anywhere: %q", *texts)
@@ -156,7 +157,8 @@ func TestSecretDestinationsNeedAPerson(t *testing.T) {
 	wantCode(t, "SECRET_DESTINATION", "host", "ssh", "edit", "web1", "--address", "10.6.6.6")
 	wantCode(t, "SECRET_DESTINATION", "host", "ssh", "edit", "web1", "--port", "2222")
 	resetApproval()
-	mustRun(t, "conn", "add", "shop3", "postgres://app@10.0.0.6/app", "--password-ref", "credential:shop-pass", "--yes")
+	saveSecrets(t, "shop-pass")
+	mustRun(t, "database", "postgres", "add", "shop3", "postgres://app@10.0.0.6/app", "--credential", "shop-pass", "--yes")
 	if w := (*texts)[len(*texts)-1]; !strings.Contains(w, "credential:shop-pass to 10.0.0.6:5432 (sslmode=verify-full) (conn shop3)") {
 		t.Errorf("window: %q", w)
 	}
@@ -172,7 +174,7 @@ func TestSecretDestinationsNeedAPerson(t *testing.T) {
 
 	// the person says no
 	windowText(t, false)
-	wantCode(t, "SECRET_DESTINATION", "conn", "edit", "cache", "--password-ref", "credential:db-pass", "--yes")
+	wantCode(t, "SECRET_DESTINATION", "cache", "redis", "edit", "cache", "--credential", "db-pass", "--yes")
 	st, _ := store.Load()
 	if st.Conns["cache"].PasswordRef != "" || st.Hosts["web1"].Address != "10.0.0.1" {
 		t.Error("a refused change was saved")
@@ -216,23 +218,24 @@ func TestWeakTLS(t *testing.T) {
 	}
 
 	secretHome(t)
-	mustRun(t, "conn", "add", "pg", "postgres://a@10.0.0.5/app?sslmode=disable") // a script
-	mustRun(t, "conn", "add", "cache", "rediss://default@10.0.0.7:6379/0")
+	mustRun(t, "database", "postgres", "add", "pg", "postgres://a@10.0.0.5/app?sslmode=disable") // a script
+	mustRun(t, "cache", "redis", "add", "cache", "rediss://default@10.0.0.7:6379/0")
 	texts := windowText(t, true)
-	e := wantCode(t, "SAFETY_SETTING", "conn", "add", "pg2", "postgres://a@10.0.0.5/app?sslmode=disable")
+	e := wantCode(t, "SAFETY_SETTING", "database", "postgres", "add", "pg2", "postgres://a@10.0.0.5/app?sslmode=disable")
 	if !strings.Contains(e.Message, "sslmode=disable") {
 		t.Errorf("message: %q", e.Message)
 	}
-	wantCode(t, "SAFETY_SETTING", "conn", "edit", "cache", "--url", "redis://default@10.0.0.7:6379/0?insecure=1")
-	wantCode(t, "SAFETY_SETTING", "conn", "add", "reg", "registry://u@reg.example?tls=skip-verify")
+	wantCode(t, "SAFETY_SETTING", "cache", "redis", "edit", "cache", "--url", "redis://default@10.0.0.7:6379/0?insecure=1")
+	wantCode(t, "SAFETY_SETTING", "registry", "oci", "add", "reg", "registry://u@reg.example?tls=skip-verify")
 	// an s3 conn with aws_profile has no secret reference, but its AWS
 	// session token would travel in clear: a person says yes first
-	wantCode(t, "SAFETY_SETTING", "conn", "add", "files3", "s3://b?endpoint=http://10.0.0.5:9000&insecure=1", "--option", "aws_profile=dev")
-	mustRun(t, "conn", "edit", "pg", "--add-tag", "x") // nothing new
+	wantCode(t, "SAFETY_SETTING", "storage", "s3", "add", "files3", "s3://b?endpoint=http://10.0.0.5:9000&insecure=1", "--option", "aws_profile=dev")
+	mustRun(t, "database", "postgres", "edit", "pg", "--add-tag", "x") // nothing new
 	if len(*texts) != 0 {
 		t.Fatalf("no flag, no window: %q", *texts)
 	}
-	mustRun(t, "conn", "add", "files", "ftp://u@10.0.0.8/www?insecure=1", "--password-ref", "credential:db-pass", "--yes")
+	saveSecrets(t, "db-pass")
+	mustRun(t, "storage", "ftp", "add", "files", "ftp://u@10.0.0.8/www?insecure=1", "--credential", "db-pass", "--yes")
 	if len(*texts) != 1 || !strings.Contains((*texts)[0], "credential:db-pass to 10.0.0.8:21 (insecure=1) (conn files)") || !strings.Contains((*texts)[0], "files: insecure=1") {
 		t.Errorf("one window for the secret and the setting: %q", *texts)
 	}

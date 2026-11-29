@@ -34,7 +34,7 @@ Start-Service sshd; Set-Service sshd -StartupType Automatic
 
 Then add the server with `--os windows`. Everything else is as for Linux
 servers: a key (`--key`), a password (`--ask-password` or
-`--password-ref`), `--via` a bastion, `--protected`.
+`--credential`), `--via` a bastion, `--protected`.
 
 ```bash
 komando host ssh add win3 deploy@corp.local@10.0.0.10 --os windows --key deploy --via bastion
