@@ -52,4 +52,4 @@ what you wrote. See [CONTRIBUTING.md](../CONTRIBUTING.md).
 ## License
 
 AGPL-3.0, like the rest of this repository, and also available under the
-[commercial license](../COMMERCIAL-LICENSE.md). See [LICENSE](../LICENSE).
+[commercial license](../COMMERCIAL_LICENSE.md). See [LICENSE](../LICENSE).

@@ -3,7 +3,7 @@
 Thank you for helping. Please write issues, pull requests and docs in English.
 
 komando is open source under the [AGPL-3.0](LICENSE), and is also sold under a
-[commercial license](COMMERCIAL-LICENSE.md) that pays for its work. Before your
+[commercial license](COMMERCIAL_LICENSE.md) that pays for its work. Before your
 first pull request is merged, please sign the
 [Contributor License Agreement](CLA.md): type its sentence in the pull request
 description (every commit author signs), and a check looks for it. You keep the
