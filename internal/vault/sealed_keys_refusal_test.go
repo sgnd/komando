@@ -263,3 +263,16 @@ func TestSealedAEADNoStore(t *testing.T) {
 		t.Fatalf("got %v %v", a, err)
 	}
 }
+
+// A change to a key file whose new key cannot take its name is reported
+// as an error, never as done.
+func TestChangeKeySettleFails(t *testing.T) {
+	passHome(t, oldPass)
+	mustSet(t, someSecrets)
+	saved := settleKeyFile
+	t.Cleanup(func() { settleKeyFile = saved })
+	settleKeyFile = func() error { return errors.New("store.key.new cannot be renamed") }
+	if _, err := ChangeKey(store.Save(), "", ""); err == nil || !strings.Contains(err.Error(), "cannot be renamed") {
+		t.Fatalf("got %v", err)
+	}
+}
