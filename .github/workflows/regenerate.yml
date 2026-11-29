@@ -55,6 +55,14 @@ jobs:
               head -n 200 "$OUT/changed.txt"
               echo '```'
               echo
+              if [ -s "$OUT/safety-pins.txt" ]; then
+                echo "**Safety pins changed: read these diffs twice.** They hold what a person, an agent or a script may do without a yes:"
+                echo
+                echo '```'
+                cat "$OUT/safety-pins.txt"
+                echo '```'
+                echo
+              fi
               echo "Download the artifact \`regenerate\`, \`git apply regenerate.patch\`, read the diff, commit."
             else
               echo "Empty patch: nothing changed. The recordings and generated docs already match the code."

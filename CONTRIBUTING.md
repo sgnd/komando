@@ -103,8 +103,8 @@ A test also reads every `komando ...` example in the docs (`README.md`, `AGENTS.
 After a change on purpose to what a command prints, the recordings in `internal/cli/testdata`, the tier table and the error codes need to be written again. [`scripts/regenerate.sh`](scripts/regenerate.sh) does all of it, and the [Regenerate](.github/workflows/regenerate.yml) workflow runs it on GitHub (by hand only; it only reads the code and never pushes). It makes one patch:
 
 1. Push the branch, then `gh workflow run regenerate.yml --ref BRANCH`.
-2. Find the run with `gh run list --workflow regenerate.yml --branch BRANCH --limit 1`, wait for it with `gh run watch RUN_ID`, then `gh run download RUN_ID --name regenerate --dir DIR`.
-3. In the branch's worktree: `git apply DIR/regenerate.patch`, then read every line of `git diff` (an empty patch means nothing changed).
+2. Find the run with `gh run list --workflow regenerate.yml --branch BRANCH --limit 1 --json databaseId,headSha,event,conclusion` and wait for it with `gh run watch RUN_ID`. Download only when `headSha` is the head you pushed (`git rev-parse HEAD`), `event` is `workflow_dispatch` and `conclusion` is `success`: `gh run download RUN_ID --name regenerate --dir DIR`.
+3. In the branch's worktree: `git apply DIR/regenerate.patch`, then read every line of `git diff` (an empty patch means nothing changed; a changed safety pin is named in the run summary and in `DIR/safety-pins.txt`: read it twice).
 4. Commit the diff yourself; the workflow commits nothing.
 
 ## Merging outside pull requests

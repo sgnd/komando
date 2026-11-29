@@ -10,13 +10,20 @@
 # Writes OUT_DIR/regenerate.patch (`git diff --binary`, empty when nothing
 # changed) and OUT_DIR/changed.txt (status and path of every changed file).
 # Apply the patch with `git apply`, read the diff, then commit it yourself.
+# When the patch changes a safety pin, OUT_DIR/safety-pins.txt names it: read
+# that part of the diff twice.
 #
 # What it records, and what it leaves out on purpose:
 #   records:  every test that has KOMANDO_GOLDEN_UPDATE=1, KOMANDO_UPDATE_TIERS=1,
 #             KOMANDO_UPDATE_ERRCODES=1, KOMANDO_RECORD_GOLDENS=1 or a -update flag
 #   skipped:  KOMANDO_UPDATE_SEALVECTORS (a format change; the iPhone app's copy
 #             must change with it), sync/ -update (same reason), KOMANDO_UPDATE_JSONTAGS
-#             and internal/codesize -update (allow-lists that may only shrink, by hand)
+#             and internal/codesize -update (allow-lists that may only shrink, by hand),
+#             TestTierRunsNeverShrink (its update switch rewrites tier_runs.txt and so
+#             turns off its own never-shrink guard, Audit R2)
+#
+# It stops, with no patch, when the regeneration changed a file outside the
+# paths below: a recording or a generated doc is all it may write.
 set -euo pipefail
 out=${1:-$(mktemp -d)}
 mkdir -p "$out"
@@ -45,7 +52,7 @@ KOMANDO_UPDATE_ERRCODES=1 gotest ./internal/cli -run '^TestErrorCodeCatalog$'
 #    output shapes) and the docs made from the code (docs/features/safety.md
 #    tiers, docs/features/error-codes.md).
 golden='TestHelpGolden|TestSchemaGolden|TestQuestionsGolden|TestAgentGolden|TestGuardGolden'
-golden+='|TestSafetyTablesPinned|TestRiskTiersPinned|TestGateAnswersPinned|TestTierRunsNeverShrink|TestCommandIDsStable'
+golden+='|TestSafetyTablesPinned|TestRiskTiersPinned|TestGateAnswersPinned|TestCommandIDsStable'
 golden+='|TestApprovalWindowGolden|TestApprovalShotCasesGolden|TestApprovalWindowGoldenIndonesian'
 golden+='|TestSnippetGoldens|TestOutputShapes|TestTiersDoc|TestErrorCodesDoc'
 KOMANDO_GOLDEN_UPDATE=1 KOMANDO_UPDATE_TIERS=1 KOMANDO_UPDATE_ERRCODES=1 KOMANDO_RECORD_GOLDENS=1 \
@@ -62,9 +69,47 @@ trap 'rm -f "$idx"' EXIT
 export GIT_INDEX_FILE=$idx
 git read-tree HEAD
 git add -A
-git diff --cached --binary HEAD >"$out/regenerate.patch"
-git diff --cached --name-status HEAD >"$out/changed.txt"
+
+# Only these paths may change: the recordings (the testdata folders), the
+# generated error catalog, and the two docs made from the code. Anything else
+# means a test wrote somewhere it should not: stop before a patch exists.
+allowed() {
+  case $1 in
+    internal/cli/testdata/* | internal/interactive/testdata/draw/*) return 0 ;;
+    internal/cli/errcodes.go | docs/features/safety.md | docs/features/error-codes.md) return 0 ;;
+  esac
+  return 1
+}
+# the safety pins: a change here moves what a person, an agent or a script is allowed to do
+pinned() {
+  case $1 in
+    internal/cli/testdata/gate_answers_pinned.txt | internal/cli/testdata/risk_tiers_pinned.txt | \
+      internal/cli/testdata/tier_runs.txt | internal/cli/testdata/safety_tables_pinned.txt) return 0 ;;
+  esac
+  return 1
+}
+bad=()
+pins=()
+while IFS= read -r -d '' p; do
+  allowed "$p" || bad+=("$p")
+  ! pinned "$p" || pins+=("$p")
+done < <(git diff --cached --name-only --no-renames -z HEAD)
+if [ ${#bad[@]} -gt 0 ]; then
+  echo "the regeneration changed files outside the allowed paths; no patch was written:" >&2
+  printf '  %s\n' "${bad[@]}" >&2
+  exit 1
+fi
+
+git diff --cached --binary --no-renames HEAD >"$out/regenerate.patch"
+git diff --cached --name-status --no-renames HEAD >"$out/changed.txt"
 unset GIT_INDEX_FILE
+
+rm -f "$out/safety-pins.txt"
+if [ ${#pins[@]} -gt 0 ]; then
+  printf '%s\n' "${pins[@]}" >"$out/safety-pins.txt"
+  echo "SAFETY PINS CHANGED (read these diffs twice):" >&2
+  printf '  %s\n' "${pins[@]}" >&2
+fi
 
 if [ -s "$out/regenerate.patch" ]; then
   echo "changed: $(wc -l <"$out/changed.txt" | tr -d ' ') file(s), patch in $out/regenerate.patch"
