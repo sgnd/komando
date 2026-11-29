@@ -11,7 +11,8 @@ func TestTargetKinds(t *testing.T) {
 	invHome(t)
 	mustRun(t, "host", "ssh", "add", "web1", "root@10.0.0.5")
 	mustRun(t, "database", "postgres", "add", "app-db", "postgres://app@10.0.0.9/app")
-	mustRun(t, "cluster", "kubernetes", "add", "prod-k8s", "kubernetes://10.0.0.20:6443")
+	saveSecrets(t, "prod-k8s-kubeconfig")
+	mustRun(t, "cluster", "kubernetes", "add", "prod-k8s", "kubernetes://10.0.0.20:6443", "--credential", "prod-k8s-kubeconfig")
 	root := newRoot(tcl)
 	for line, want := range map[string]string{
 		"host ssh exec": "Target (servers)", "pkg install": "Target (servers)",

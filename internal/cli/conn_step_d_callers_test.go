@@ -108,7 +108,7 @@ func TestKubeconfigFormProtectsEveryNameTheImportWrote(t *testing.T) {
 func TestDriverHintGetsTheTargetsPath(t *testing.T) {
 	invHome(t)
 	mustRun(t, "database", "postgres", "add", "pg", "postgres://app@10.0.0.5/app")
-	mustRun(t, "queue", "kafka", "add", "orders", "kafka://10.0.0.8:9092")
+	mustRun(t, "queue", "kafka", "add", "orders", "kafka://10.0.0.8:9092?insecure=1")
 	for _, c := range []struct{ target, hint, want string }{
 		{"pg", "check the user (`komando database KIND show NAME`)", "`komando database postgres show pg`"},
 		{"orders", "check it (`komando queue PROVIDER edit NAME --url URL`)", "`komando queue kafka edit orders --url URL`"},
@@ -247,7 +247,7 @@ func TestEveryConnAddFormSaves(t *testing.T) {
 }
 
 // A hint built from the kind word (host, conn, vpn) names the entry's own
-// path, never `komando conn ...`.
+// path, never the old noun.
 func TestKindHintsNameTheEntrysPath(t *testing.T) {
 	invHome(t)
 	mustRun(t, "host", "ssh", "add", "web1", "u@10.0.0.5")

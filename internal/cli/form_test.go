@@ -318,7 +318,7 @@ func TestFormAddCtrlC(t *testing.T) {
 // usage error, never questions.
 func TestFormAddAloneForAgents(t *testing.T) {
 	invHome(t)
-	for _, kind := range [][]string{{"host", "ssh"}, {"conn"}} {
+	for _, kind := range [][]string{{"host", "ssh"}, {"database", "postgres"}} {
 		_, e := invRun(t, append(slices.Clone(kind), "add")...)
 		if e == nil || e.Code != "USAGE" || !strings.Contains(e.Hint, "alone at a terminal") {
 			t.Errorf("%s add: %+v", kind, e)

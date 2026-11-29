@@ -82,7 +82,7 @@ func TestDoctorReportSafe(t *testing.T) {
 			t.Errorf("%q / %q", c.Name, c.Detail)
 		}
 	}
-	if back.Inventory[0].Fix[3] != "a\x1b" || back.Security[0].Detail != "ok\tfine" {
+	if back.Inventory[0].Fix[4] != "a\x1b" || back.Security[0].Detail != "ok\tfine" {
 		t.Errorf("changed what must stay: %+v", back)
 	}
 }

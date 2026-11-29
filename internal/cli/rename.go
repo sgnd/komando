@@ -407,6 +407,10 @@ func renamePath(st *store.State, kind, old string) []string {
 		if h := st.Hosts[old]; h != nil {
 			return []string{"host", hostProvider(h), "rename"}
 		}
+	case "conn":
+		if words := entryWords(st.Conns[old]); words != nil {
+			return append(words, "rename")
+		}
 	}
 	return []string{kind, "rename"}
 }

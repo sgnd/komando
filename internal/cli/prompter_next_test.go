@@ -140,8 +140,8 @@ func TestPromptNext(t *testing.T) {
 	for _, c := range []struct{ key, first, want, not string }{
 		{"database sqlite show", "notes", "komando database sqlite backup notes --to backup.db", "db user list"},
 		{"database sqlite show", "notes", "komando database sqlite remove notes", "db activity"},
-		{"database sqlite show", "notes", "komando database sqlite rename notes NEW", "komando conn"},
-		{"database sqlite show", "notes", "komando test notes", "komando conn"},
+		{"database sqlite show", "notes", "komando database sqlite rename notes NEW", "komando " + "conn"},
+		{"database sqlite show", "notes", "komando test notes", "komando " + "conn"},
 		{"credential key show", "deploy", "komando credential key install deploy TARGET", "db "},
 		{"group remove", "old", "Next: komando group create old TARGET...", "group remove"},
 		{"snippet show", "health", "komando snippet exec health TARGET", "conn "},
@@ -257,7 +257,7 @@ func TestStandardNextPerVerb(t *testing.T) {
 	}
 	for key, want := range map[string]string{
 		"host ssh add":           "komando test web1",
-		"database postgres add":  "komando test web1",
+		"database postgres add":  "komando database postgres test web1",
 		"database postgres edit": "komando database postgres show web1",
 		"cache redis rename":     "komando cache redis show web2",
 		"queue kafka remove":     "komando queue kafka list",

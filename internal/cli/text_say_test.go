@@ -53,7 +53,7 @@ func TestNotFoundSayOtherKind(t *testing.T) {
 		say, hint string
 	}{
 		{[]string{"database", "postgres", "edit"}, "conn", `conn "web1" not found`,
-			"web1 is a server, not a conn.", "Use `komando host ssh edit web1`."},
+			"web1 is a server, not a database.", "Use it with `komando host ssh exec` and the other server commands."},
 		{[]string{"host", "ssh", "remove"}, "host", `host "pg2" not found`,
 			"pg2 is a postgres conn, not a server.", "Use `komando database postgres remove pg2`."},
 		{[]string{"host", "ssh", "exec"}, "host", `host "pg2" not found`,

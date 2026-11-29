@@ -25,9 +25,6 @@ func TestUnknownCommandWords(t *testing.T) {
 	if e := unknownCommandErr(tcl, root, "delete", []string{"web1"}); e.Suggestion != "host ssh remove web1" {
 		t.Errorf("delete web1: %+v", e)
 	}
-	if e := unknownCommandErr(tcl, root, "delete", []string{"conn", "pg"}); e.Suggestion != "conn rm pg" {
-		t.Errorf("delete conn pg: %+v", e)
-	}
 	// a short word: distance 1 only, so `ps` never matched cp, db, fs, pkg
 	// and vpn, nor `lst` fs and host
 	if got := nearWords("lst", commandNames(root)); !slices.Equal(got, []string{"list"}) {

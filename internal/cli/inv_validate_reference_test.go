@@ -21,7 +21,6 @@ func TestOldReferenceSpellingRefused(t *testing.T) {
 		name string
 		args []string
 	}{
-		{"conn password", []string{"database", "postgres", "add", "web1", "postgres://app@10.0.0.5/shop", "--credential", "secret:web1-pass"}},
 		{"host env", []string{"host", "ssh", "add", "web1", "u@10.0.0.5", "--env", "PG=secret:web1-pass"}},
 		{"credential run env", append([]string{"credential", "run", "--env", "PG=secret:web1-pass"}, childArgs()...)},
 	} {
@@ -38,27 +37,10 @@ func TestOldReferenceSpellingRefused(t *testing.T) {
 	}
 }
 
-// CLI-5, 2026-11-26: a flag that names a credential takes credential:NAME;
-// an outside store (env:VAR, op://...) stops before anything is asked or
-// planned, so --dry-run stops too.
+// CLI-5, 2026-11-26: a passphrase reference takes credential:NAME; an outside
+// store (env:VAR, op://...) stops before anything is asked. The credential
+// options of the entries are the table's (rule R2): TestCredentialWordNotSavedRefused.
 func TestOutsideStoreOnCredentialFlagRefused(t *testing.T) {
-	for _, tc := range []struct {
-		name string
-		args []string
-	}{
-		{"service env", []string{"database", "postgres", "add", "web1-db", "postgres://app@10.0.0.5/shop", "--credential", "env:WEB_PW", "--dry-run"}},
-		{"service file", []string{"database", "postgres", "add", "web1-db", "postgres://app@10.0.0.5/shop", "--credential", "file:/tmp/pw", "--dry-run"}},
-		{"service password", []string{"database", "postgres", "add", "web1-db", "postgres://app@10.0.0.5/shop", "--credential", "op://ops/db/password", "--dry-run"}},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			invHome(t)
-			e := wantCode(t, "REFERENCE_UNSUPPORTED", tc.args...)
-			// condition 2 of C547: the fix in one line
-			if e.Hint != "save the secret as a credential with `komando credential password add NAME`, then use credential:NAME" {
-				t.Fatalf("hint %q is not the one-line fix", e.Hint)
-			}
-		})
-	}
 	if err := checkPassphraseRef("env:KEY_PASS"); err == nil || !strings.Contains(err.Error(), "outside store") {
 		t.Fatalf("--passphrase-ref env:KEY_PASS: %v", err)
 	}
@@ -151,7 +133,7 @@ func TestCredentialWordNotSavedRefused(t *testing.T) {
 			saved := tcl.out.Err
 			tcl.out.Err = &stderr
 			t.Cleanup(func() { tcl.out.Err = saved })
-			for _, v := range []string{word, "Hunter:2x", "credential:ok-pass", "secret:ok-pass", "env:WEB_PW", "op://ops/db/password", ""} {
+			for _, v := range []string{word, "Hunter:2x", "credential:ok-pass", "secret:ok-pass", "env:WEB_PW", "file:/tmp/pw", "op://ops/db/password", ""} {
 				e := wantCode(t, "USAGE", with(tc.args, v)...)
 				if !strings.Contains(e.Message, "takes the name of a saved secret") {
 					t.Fatalf("%q: refused for another reason: %s", v, e.Message)

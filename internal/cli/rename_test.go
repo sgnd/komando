@@ -36,7 +36,6 @@ func shopInventory(t *testing.T) {
 	mustRun(t, "host", "ssh", "add", "shop-data-01", "u@10.0.0.2", "--via", "shop-vpn,shop-bastion", "-g", "shop",
 		"--sudo-credential", "shop-pass", "--key", "shop-key")
 	mustRun(t, "host", "ssh", "add", "web", "u@10.0.0.3", "--via", "shop-vpn,shop-bastion", "--env", "DB=credential:shop-pass", "--credential", "other-pass")
-	saveSecrets(t, "shop-pass")
 	mustRun(t, "database", "postgres", "add", "shop-db", "postgres://shop-admin@10.0.0.5/shop", "--via", "shop-vpn,shop-bastion",
 		"--credential", "shop-pass", "--protected", "--group", "shop")
 	mustRun(t, "storage", "s3", "add", "bucket", "s3://shop-admin@shop-prod?region=eu-west-1", "--credential", "shop-pass")
@@ -508,7 +507,6 @@ func TestRenameAgentNeedsNoWindow(t *testing.T) {
 	}
 	mustRun(t, "vpn", "socks", "add", "lab-vpn", "--proxy-address", "127.0.0.1:1080")
 	mustRun(t, "host", "ssh", "add", "lab-a", "u@10.0.0.1", "--via", "lab-vpn", "--credential", "lab-pass", "--env", "P=credential:lab-pass")
-	saveSecrets(t, "lab-pass")
 	mustRun(t, "database", "postgres", "add", "lab-db", "postgres://u@10.0.0.2/x", "--via", "lab-vpn,lab-a", "--credential", "lab-pass")
 	setCallerEnv(t, "CLAUDECODE", "1")
 	d := mustRun(t, "rename", "--starts-with", "lab-", "test-")

@@ -221,6 +221,9 @@ func TestStandardFamilyVerbs(t *testing.T) {
 				t.Errorf("S-3.4: %s %s is a verb of the noun; a family noun holds providers only", fam, p.Name())
 				continue
 			}
+			if fam == "cluster" && p.Name() == "swarm" {
+				continue // a swarm is reached through its manager server: its entry is a server
+			}
 			for _, v := range []string{"add", "edit", "show", "rename", "remove"} {
 				if c, _, err := p.Find([]string{v}); err != nil || c == p {
 					t.Errorf("S-3.4: %s %s has no %s; the verbs on the entry sit on the provider", fam, p.Name(), v)
