@@ -16,12 +16,18 @@ import (
 // secretWords make a column secret-named when they are the last part of
 // its name: refresh_token, clientSecret, but not token_type. key counts
 // only after one of keyOwners: api_key and apiKey, but not public_key.
+// hash, digest and enc count only after one of hashOwners anywhere
+// before: password_hash, token_enc, but not commit_hash.
 var secretWords = map[string]bool{
 	"password": true, "passwd": true, "pwd": true, "secret": true, "token": true, "passphrase": true,
 	"apikey": true, "masterkey": true, "accesskey": true, "privatekey": true, "accountkey": true, "secretkey": true,
 }
 
 var keyOwners = map[string]bool{"api": true, "master": true, "access": true, "private": true, "account": true, "secret": true}
+
+var hashWords = map[string]bool{"hash": true, "digest": true, "enc": true}
+
+var hashOwners = map[string]bool{"password": true, "passwd": true, "pwd": true, "secret": true, "token": true}
 
 // secretName reports whether the column name (as typed, quotes removed)
 // ends in a secret word. The name is cut into parts at _ and at changes of
@@ -48,7 +54,17 @@ func secretName(name string) bool {
 		parts = append(parts, strings.ToLower(string(cur)))
 	}
 	n := len(parts)
-	return n > 0 && secretWords[parts[n-1]] || n > 1 && parts[n-1] == "key" && keyOwners[parts[n-2]]
+	switch {
+	case n == 0:
+		return false
+	case secretWords[parts[n-1]]:
+		return true
+	case parts[n-1] == "key":
+		return n > 1 && keyOwners[parts[n-2]]
+	case hashWords[parts[n-1]]:
+		return slices.ContainsFunc(parts[:n-1], func(p string) bool { return hashOwners[p] })
+	}
+	return false
 }
 
 // passwordPlugins are the MySQL and MariaDB plugins whose AS or USING

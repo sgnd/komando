@@ -98,6 +98,8 @@ func TestHideSecrets(t *testing.T) {
 		{"clickhouse", "CREATE USER u IDENTIFIED WITH plaintext_password BY 'one', bcrypt_password BY 'two'", "CREATE USER u IDENTIFIED WITH plaintext_password BY '[hidden]', bcrypt_password BY '[hidden]'"},
 		{"snowflake", "CREATE USER u PASSWORD = 'pw' DEFAULT_SECONDARY_ROLES = ('ALL')", "CREATE USER u PASSWORD = '[hidden]' DEFAULT_SECONDARY_ROLES = ('ALL')"},
 		{"snowflake", "CREATE USER u PASSWORD = 'x' WITH TAG (t = 'v')", "CREATE USER u PASSWORD = '[hidden]' WITH TAG (t = 'v')"},
+		{"postgres", "UPDATE t SET password_hash = '$2b$12$abc' WHERE id = 1", "UPDATE t SET password_hash = '[hidden]' WHERE id = 1"},
+		{"postgres", "UPDATE t SET passwd_digest = 'x', token_enc = 'y', \"passwordHash\" = 'z' WHERE id = 1", "UPDATE t SET passwd_digest = '[hidden]', token_enc = '[hidden]', \"passwordHash\" = '[hidden]' WHERE id = 1"},
 		{"clickhouse", "CREATE USER u IDENTIFIED BY 'one', bcrypt_password BY 'two'", "CREATE USER u IDENTIFIED BY '[hidden]', bcrypt_password BY '[hidden]'"},
 		{"postgres", "UPDATE t SET PRIVATE_KEY = 'x', \"accountKey\" = 'y' WHERE id = 1", "UPDATE t SET PRIVATE_KEY = '[hidden]', \"accountKey\" = '[hidden]' WHERE id = 1"},
 		{"mysql", "UPDATE t SET access_key = 'x', `masterKey` = 'y' WHERE id = 1", "UPDATE t SET access_key = '[hidden]', `masterKey` = '[hidden]' WHERE id = 1"},
@@ -339,7 +341,8 @@ func TestHideSecretsShowsInClear(t *testing.T) {
 		{"postgres", "DELETE FROM docs WHERE token_count = '0'"},
 		{"sqlserver", "UPDATE t SET secretary = 'Ann' WHERE id = 1"},
 		{"postgres", "UPDATE t SET password_changed_at = '2026-01-01' WHERE id = 1"},
-		{"postgres", "UPDATE t SET password_hash = '$2b$12$abc' WHERE id = 1"},
+		{"postgres", "UPDATE t SET commit_hash = 'abc', file_hash = 'def' WHERE id = 1"},
+		{"mysql", "UPDATE t SET `contentDigest` = 'd', key_enc = 'e' WHERE id = 1"},
 		{"postgres", "UPDATE t SET \"tokenType\" = 'refresh' WHERE id = 1"},
 		{"postgres", "INSERT INTO t (token_type, token) VALUES ('refresh', '')"},
 		// key is a secret word only after api, master, access, private, account or secret

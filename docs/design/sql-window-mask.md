@@ -62,14 +62,17 @@ literal (`''`) shows as it is.
 A column is secret-named when the last part of its name is `password`,
 `passwd`, `pwd`, `secret`, `token` or `passphrase`, or `key` after `api`,
 `master`, `access`, `private`, `account` or `secret` (also written as one
-word: `apikey`, `secretkey`), in any case. The name is cut into parts at
-`_` and at changes of case:
+word: `apikey`, `secretkey`), or `hash`, `digest` or `enc` when an earlier
+part is `password`, `passwd`, `pwd`, `secret` or `token`, in any case. The
+name is cut into parts at `_` and at changes of case:
 
 | Name | Last part | Hidden |
 |---|---|---|
 | `token`, `refresh_token`, `PASSWORD`, `"clientSecret"`, `user_secret` | `token`, `password`, `secret` | yes |
 | `api_key`, `"apiKey"`, `apikey`, `secret_key`, `PRIVATE_KEY`, `master_key` | `key` after `api`, `secret`, `private`, `master`; `apikey` | yes |
-| `token_type`, `"tokenType"`, `token_count`, `api_key_scope`, `access_key_status`, `password_changed_at`, `password_hash`, `secretary` | `type`, `count`, `scope`, `status`, `at`, `hash`, `secretary` | no |
+| `password_hash`, `passwd_digest`, `token_enc`, `"passwordHash"` | `hash`, `digest`, `enc` after `password`, `passwd`, `token` | yes |
+| `token_type`, `"tokenType"`, `token_count`, `api_key_scope`, `access_key_status`, `password_changed_at`, `secretary` | `type`, `count`, `scope`, `status`, `at`, `secretary` | no |
+| `commit_hash`, `file_hash`, `"contentDigest"`, `key_enc` | `hash`, `digest`, `enc` with no `password`, `passwd`, `pwd`, `secret` or `token` before | no |
 | `key`, `public_key`, `sort_key`, `cache_key`, `"partitionKey"` | `key` alone or after another word | no |
 
 | Form | The hidden literal |
