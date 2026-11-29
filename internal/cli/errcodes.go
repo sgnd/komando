@@ -42,7 +42,7 @@ var errorCodes = []errorCode{
 	{"CONNECTION_REFUSED", 4, "the server refused the connection: nothing listens on that port", "check that sshd runs on the server and listens on this port: `komando host ssh show …`"},
 	{"CONNECT_TIMEOUT", 7, "connecting to … timed out", "a firewall drops the connection, or the server is private: check the address with `komando host ssh show …`, reach it through a bastion or VPN (`komando host ssh edit … --via NAME`), or raise --connect-timeout on a slow link"},
 	{"CONN_EXISTS", 8, "… … already exists", "use `komando …` or pass --overwrite to replace it"},
-	{"CONN_UNREACHABLE", 4, "cannot reach …: …", "check the address and port; if it is only reachable from a server, set `komando … --via SERVER`"},
+	{"CONN_UNREACHABLE", 4, "cannot reach …: …", "check the address and port; if it is only reachable from a server, set --via SERVER with the edit of this entry, for example `komando database KIND edit NAME --via SERVER`"},
 	{"CONSUMER_GROUP_NOT_FOUND", 3, "no consumer group named …", "list consumer groups with `komando queue kafka consumer list NAME`"},
 	{"CONSUMER_NOT_FOUND", 3, "no consumer named …", "list consumers with `komando queue nats consumer list NAME`; name one as STREAM/CONSUMER"},
 	{"CREDENTIAL_IN_USE", 8, "…: changing … would change credential …, which these entries use: …; nothing was changed", "give this entry its own: `komando credential password add NAME`, then pass --credential NAME"},
