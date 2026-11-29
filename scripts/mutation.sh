@@ -16,6 +16,8 @@
 #   MUTATION_SLUGS  mutation slugs to run (default ER,IF,IT,NR: every statement replaced by an error, every
 #                   condition forced both ways, every negation dropped; CR,DR,BL,LOS,COS are 17000 more mutants)
 #   MUTATION_WRAP   command put before the mewt run (for a heavy-run wrapper)
+#   MUTATION_QUIET  1: print counts per file, never a survivor's line or text (CI on a public repo: the list is a
+#                   map of what no test notices; it goes to the artifact only). Sets the mewt log to warn.
 #   MUTATION_FAMILY one family of targets.txt only (default: all)
 #   MUTATION_TIMEOUT seconds one mutant may take before it counts as a Timeout survivor (default 120)
 set -euo pipefail
@@ -26,6 +28,9 @@ cd "$ROOT"
 SLUGS=${MUTATION_SLUGS:-ER,IF,IT,NR}
 OUT=${MUTATION_OUT:-$ROOT/dist/mutation-survivors.tsv}
 ONLY_FAMILY=${MUTATION_FAMILY:-}
+QUIET=${MUTATION_QUIET:-}
+LOGLEVEL=info
+[ -z "$QUIET" ] || LOGLEVEL=warn
 TIMEOUT=${MUTATION_TIMEOUT:-120}
 WRAP=${MUTATION_WRAP:-}
 TARGETS=test/mutation/targets.txt
@@ -56,7 +61,7 @@ CONF="$SCRATCH/mewt.toml"
 {
   echo 'db = "mewt.sqlite"'
   echo '[log]'
-  echo 'level = "info"'
+  echo "level = \"$LOGLEVEL\""
   echo '[run]'
   printf 'mutations = ['
   echo "$SLUGS" | awk -F, '{for(i=1;i<=NF;i++){printf "%s\"%s\"", (i>1?", ":""), $i}}'
@@ -110,12 +115,21 @@ mewt results --config "$CONF" --all --format json |
 echo "mutation: survivors written to $OUT" >&2
 
 # accepted.txt: path:line:SLUG<TAB>reason. Anything else that survived fails the run.
-fail=0
+BAD="$SCRATCH/survivors-not-accepted.tsv"
+: >"$BAD"
 while IFS=$'\t' read -r path line slug status old new id; do
   if grep -q -E "^${path//./\\.}:${line}:${slug}[[:space:]]" "$ROOT/$ACCEPTED" 2>/dev/null; then continue; fi
-  echo "SURVIVOR $path:$line $slug ($status) '$old' -> '$new' (mutant $id)"
-  fail=1
+  printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$path" "$line" "$slug" "$status" "$old" "$new" "$id" >>"$BAD"
 done <"$OUT"
+fail=0
+if [ -s "$BAD" ]; then
+  fail=1
+  if [ -n "$QUIET" ]; then
+    cut -f1 "$BAD" | sort | uniq -c | awk '{print "survivors in " $2 ": " $1}'
+  else
+    awk -F'\t' '{printf "SURVIVOR %s:%s %s (%s) \047%s\047 -> \047%s\047 (mutant %s)\n", $1, $2, $3, $4, $5, $6, $7}' "$BAD"
+  fi
+fi
 
 if [ "$fail" -ne 0 ]; then
   echo "mutation: FAILED: a mutant survived. Add a test that kills it, or list it in $ACCEPTED with the reason it is equivalent." >&2

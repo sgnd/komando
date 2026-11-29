@@ -82,6 +82,8 @@ jobs:
       - name: Mutate and test
         env:
           MUTATION_FAMILY: ${{ matrix.family }}
+          # the run log is public: counts per file only, no survivor line (the list is in the artifact)
+          MUTATION_QUIET: "1"
           MUTATION_DIR: ${{ runner.temp }}/mutation-scratch
           MUTATION_OUT: ${{ github.workspace }}/dist/mutation-survivors-${{ matrix.family }}.tsv
           KOMANDO_REQUIRE_PWSH: "1"
@@ -96,7 +98,7 @@ jobs:
             ${{ runner.temp }}/mutation-scratch/mewt.sqlite
             ${{ runner.temp }}/mutation-scratch/mewt.toml
           if-no-files-found: warn
-          retention-days: 90
+          retention-days: 14
 
   # One report from the survivor lists of every job; red when a job was red.
   report:
@@ -117,14 +119,23 @@ jobs:
           set -Eeuo pipefail
           mkdir -p report
           find parts -name 'mutation-survivors-*.tsv' -print0 | sort -z | xargs -0 -r cat | sort -t$'\t' -k1,1 -k2,2n >report/mutation-survivors.tsv
+          # the job summary is public on a public run page: counts only, never a line or a mutation
+          # (the survivor list is a map of what no test notices); the full list stays in the artifacts
           {
             echo "## Mutation survivors"
             echo
             echo "Jobs: $CAMPAIGN_RESULT. Survivors (before the list in test/mutation/accepted.txt): $(wc -l <report/mutation-survivors.tsv | tr -d ' ')"
             echo
-            echo '| File | Line | Mutation | Outcome |'
-            echo '|---|---|---|---|'
-            awk -F'\t' '{printf "| %s | %s | %s | %s |\n", $1, $2, $3, $4}' report/mutation-survivors.tsv
+            echo '| Family | Survivors |'
+            echo '|---|---|'
+            for f in $(find parts -name 'mutation-survivors-*.tsv' | sort); do
+              fam=${f##*/mutation-survivors-}
+              printf '| %s | %s |\n' "${fam%.tsv}" "$(wc -l <"$f" | tr -d ' ')"
+            done
+            echo
+            echo '| File | Survivors |'
+            echo '|---|---|'
+            cut -f1 report/mutation-survivors.tsv | sort | uniq -c | awk '{printf "| %s | %s |\n", $2, $1}'
           } >>"$GITHUB_STEP_SUMMARY"
           [ "$CAMPAIGN_RESULT" = "success" ]
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -133,4 +144,4 @@ jobs:
           name: mutation-report
           path: report/mutation-survivors.tsv
           if-no-files-found: warn
-          retention-days: 90
+          retention-days: 14

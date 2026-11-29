@@ -1,2 +1,5 @@
 # Survivors that are equivalent mutants (the code behaves the same): PATH:LINE:SLUG<TAB>reason.
 # Never list a mutant on a refusal path here to make the run pass; add the test instead.
+internal/policy/encoded.go:177:IT	flush (the next call) drops a block under encodedMin, so a run of fewer characters is dropped either way
+internal/policy/shell.go:346:IT	l.fail with an empty text sets the empty text only when none is set, and changes nothing otherwise
+internal/policy/shell.go:434:IT	l.fail with an empty text sets the empty text only when none is set, and changes nothing otherwise

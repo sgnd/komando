@@ -76,7 +76,9 @@ once.
 |---|---|
 | Families | reads the family names from `test/mutation/targets.txt` (or the one in the `family` input) |
 | Mutants of FAMILY | one job per family, `make mutation` with `MUTATION_FAMILY`; keeps the survivor list and the mewt database as an artifact |
-| Report | joins the survivor lists into the artifact `mutation-report` and the job summary; red when a job was red |
+| Report | joins the survivor lists into the artifact `mutation-report`; the job summary shows counts per family and per file; red when a job was red |
+
+The survivor list is a map of the lines no test notices, and the repository is public: the run log and the job summary show counts only (`MUTATION_QUIET=1`), and the full list lives in the artifacts, kept for 14 days.
 
 mewt is installed in the job at the pinned version, checked against the sha256
 in the workflow. A job must end in under 6 hours: when a family grows past
