@@ -29,6 +29,11 @@ var connStepDTextFiles = map[string]bool{"cluster_kctl_usage.go": true, "queue_s
 // The entry goes with the rewrite, which lands once that branch is on main.
 var connStepDWaiting = map[string]bool{"../store/format3_state.go": true}
 
+// connStepDOlderRelease are files whose texts name commands of the last
+// format 2 release, which the person runs there: migrate3_fix.go's steps
+// (`komando secret set`), as root_removed_test.go allows them too.
+var connStepDOlderRelease = map[string]bool{"../store/migrate3_fix.go": true}
+
 // Row C488 (step D), risk R6: a command an engine's text names is one the
 // tree has, and it is never the old conn noun. The engines cannot import
 // this package, so the check reads their source, and so for the files of
@@ -52,7 +57,7 @@ func TestEngineTextNamesCommandsOfTheTree(t *testing.T) {
 		if filepath.Base(filepath.Dir(path)) == "cli" && !connStepDTextFiles[d.Name()] {
 			return nil
 		}
-		if connStepDWaiting[filepath.ToSlash(path)] {
+		if connStepDWaiting[filepath.ToSlash(path)] || connStepDOlderRelease[filepath.ToSlash(path)] {
 			return nil
 		}
 		src, err := os.ReadFile(path)

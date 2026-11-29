@@ -557,7 +557,7 @@ func unreachable(c *store.Conn, t driver.Target, err error) *out.Error {
 		_ = viaTimeout(c, e)
 		return e
 	}
-	hint := "check the address and port; if it is only reachable from a server, set `" + entryCmd(entryWords(c), "edit", c.Name) + " --via SERVER`"
+	hint := "check the address and port; if it is only reachable from a server, set `komando " + strings.TrimPrefix(entryCmd(entryWords(c), "edit", c.Name), "komando ") + " --via SERVER`"
 	if steps := inventory.ViaChain(c.Via); len(steps) > 0 {
 		last := steps[len(steps)-1]
 		hint = "the address is resolved on " + last + "; check it from there with `komando host ssh exec " + last + " -- nc -z HOST PORT`"
