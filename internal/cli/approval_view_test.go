@@ -2,9 +2,11 @@ package cli
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"io"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"regexp"
 	"slices"
@@ -672,6 +674,108 @@ func TestRiskWordsTriggerCoversRule(t *testing.T) {
 	} {
 		if got := riskWords(r, "en"); len(got) != 1 || got[0] != want {
 			t.Errorf("riskWords(%q) = %q, want %q", r, got, want)
+		}
+	}
+}
+
+// What the person sees is what komando asks about: a reason or the "also
+// lets through" text with an invisible or bidirectional character is shown
+// quoted, every place the window draws it; the "This also lets through"
+// part is in the request; the head names the first target only; a blank
+// reason adds no line; and a text shown without its view keeps the view's
+// language.
+func TestApprovalViewParts(t *testing.T) {
+	t.Run("hidden characters are quoted", func(t *testing.T) {
+		const bidi, zw = "\u202e", "\u200b"
+		v := testView("Codex", []string{"--allow-dangerous"}, "rm "+zw+"-rf /srv",
+			[]string{"deletes /srv/" + bidi + "fdp.sh"}, "komando host ssh exec web -- rm -rf /srv", "")
+		texts := append([]string{v.text(), v.details()}, macInputs(v)...)
+		for _, s := range texts {
+			if strings.ContainsAny(s, bidi+zw) {
+				t.Errorf("the window draws a hidden character raw: %q", s)
+			}
+		}
+		for _, want := range []string{strconv.QuoteToASCII("deletes /srv/" + bidi + "fdp.sh"), strconv.QuoteToASCII("rm " + zw + "-rf /srv")} {
+			if !strings.Contains(v.text(), want) || !strings.Contains(v.info(), want) {
+				t.Errorf("the window lacks the quoted %s:\n%s\n%s", want, v.text(), v.info())
+			}
+		}
+	})
+
+	t.Run("also lets through", func(t *testing.T) {
+		v := testView("Codex", []string{"--yes"}, "a change to the protected conn db1", nil, "komando conn edit db1 --yes", "")
+		text := v.text()
+		part := "This also lets through:\n\na change to the protected conn db1\n\n"
+		if i, j := strings.Index(text, part), strings.Index(text, "Allow this once?"); i < 0 || j < i {
+			t.Errorf("the request lacks %q before the question:\n%s", part, text)
+		}
+	})
+
+	t.Run("the head names the first target", func(t *testing.T) {
+		v := testView("Codex", nil, "", []string{"it runs on db1", "it runs on db2"}, "komando database postgres query db1", "")
+		if v.Head != "wants to change db1" || !slices.Equal(v.Targets, []string{"db1", "db2"}) {
+			t.Errorf("head %q, targets %q; want the first target in the head and both listed", v.Head, v.Targets)
+		}
+		if !strings.HasPrefix(v.text(), "Codex wants to change db1:\n") {
+			t.Errorf("the request starts %q", v.text())
+		}
+	})
+
+	t.Run("a blank reason adds no line", func(t *testing.T) {
+		v := testView("Codex", nil, "", []string{"  ", "drops a table"}, "komando database postgres query db1", "")
+		if !slices.Equal(v.Reasons, []string{"drops a table"}) || !slices.Equal(v.Risks, []string{"drops a table"}) {
+			t.Errorf("reasons %q, risks %q", v.Reasons, v.Risks)
+		}
+		if strings.Contains(v.text(), "Why komando asks: \n") {
+			t.Errorf("an empty reason line:\n%s", v.text())
+		}
+	})
+
+	t.Run("a text without its view keeps the language", func(t *testing.T) {
+		cl := testCall()
+		cl.view = &approvalView{raw: "another request", Lang: "id"}
+		if v := viewFor(cl, "show the key"); v.raw != "show the key" || v.Lang != "id" {
+			t.Errorf("raw %q, lang %q; want the text in the view's language id", v.raw, v.Lang)
+		}
+	})
+}
+
+// macResult: only a clean osascript run is read as an answer. An error
+// exit is macFailed even when the script printed "Allow once" first; a
+// start failure shows no window.
+func TestMacResult(t *testing.T) {
+	allow := []byte("Allow once\nowner ok\n")
+	for _, c := range []struct {
+		name  string
+		out   []byte
+		err   error
+		want  macOutcome
+		shown bool
+	}{
+		{"error exit after Allow once", allow, exitStatus2(t), macFailed, true},
+		{"clean run, Allow once", allow, nil, macAllowed, true},
+		{"clean run, Deny", []byte("Deny\n"), nil, macDenied, true},
+		{"did not start", allow, exec.ErrNotFound, macDenied, false},
+	} {
+		if got, shown := macResult(c.out, c.err); got != c.want || shown != c.shown {
+			t.Errorf("%s: %v, shown %v; want %v, %v", c.name, got, shown, c.want, c.shown)
+		}
+	}
+}
+
+// The panel's input is macInputs, or macDebugInputs on a debug run (the
+// command is built, never run).
+func TestMacPanelCmdInputs(t *testing.T) {
+	v := testView("Codex", nil, "", []string{"it runs on web"}, "komando host ssh exec web -- uptime", "")
+	for debug, want := range map[bool][]string{false: macInputs(v), true: macDebugInputs(v)} {
+		cmd := macPanelCmd(context.Background(), filepath.Join(t.TempDir(), "never-run"), v, debug)
+		b, err := io.ReadAll(cmd.Stdin)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var got []string
+		if err := json.Unmarshal(b, &got); err != nil || !slices.Equal(got, want) {
+			t.Errorf("debug %v: input %q, %v; want %q", debug, got, err, want)
 		}
 	}
 }
