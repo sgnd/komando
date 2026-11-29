@@ -198,6 +198,7 @@ a reason; `internal/layout` reads this table.
 | `platform` | process helpers that differ per operating system |
 | `prompter` | the question engine behind `form` |
 | `readonly` | holding `--read-only` to its promise |
+| `rename` | the rename engine that every noun's own `rename` command calls: references follow, one write |
 | `risk` | the one table of what each command and flag needs before it runs |
 | `root` | the command tree, the global flags and the start of every command |
 | `select` | selectors: `@group`, `tag:x`, `kind:x` |

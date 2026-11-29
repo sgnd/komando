@@ -15,7 +15,7 @@ import (
 )
 
 // The secret subcommands that read or store one value: set, get, check,
-// list and rm (secret.go has the group, mv and cp).
+// list and rm (credential_password.go has the group and rename).
 
 // secretSetCmd is `credential password add`.
 const secretAddLong = `Saves or replaces a password or a token. Replacing one that a production server or
@@ -146,7 +146,7 @@ func secretGetCmd() *cobra.Command {
 			}
 			via := ""
 			if cl.reveal() {
-				// agents never see passwords (secret_reveal.go); a person at a terminal can
+				// agents never see passwords (credential_reveal.go); a person at a terminal can
 				// still pipe the value, e.g. into pbcopy, and the Mac app asks in
 				// komando's window
 				if via, err = revealGate(cl, "secret.show", "secret", args[0], "credential:"+args[0]); err != nil {
