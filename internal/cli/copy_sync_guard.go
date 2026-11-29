@@ -57,7 +57,9 @@ func emptiedFolders(src, dst map[string]syncFile, acts []syncAction, exclude []s
 		if f.Skip || excluded(rel, exclude) {
 			continue // a link or an excluded file does not show the folder was listed whole
 		}
-		for d := path.Dir(rel); d != "."; d = path.Dir(d) {
+		// path.Dir ends at "." for a relative path but at "/" for one
+		// that starts with a slash (it never gives ""): stop at either, so no key loops
+		for d := path.Dir(rel); d != "." && d != "/"; d = path.Dir(d) {
 			listed[d] = true
 		}
 	}

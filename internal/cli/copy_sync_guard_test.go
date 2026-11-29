@@ -266,6 +266,24 @@ func TestCheckEmptied(t *testing.T) {
 	}
 }
 
+// emptiedFolders ends for any key, also one that sync refuses before it
+// gets here (a slash at the start, an empty part, ..).
+func TestEmptiedFoldersEnds(t *testing.T) {
+	for _, key := range []string{"/x", "/a/x", "a//x", "a/../x", "../x", "./x", "a/"} {
+		src, dst := files(key, "b/y"), files("c/z", "/d/z")
+		done := make(chan []emptiedFolder, 1)
+		go func() {
+			o := syncOpts{delete: true}
+			done <- emptiedFolders(src, dst, planSync(src, dst, o), nil)
+		}()
+		select {
+		case <-done:
+		case <-time.After(5 * time.Second):
+			t.Fatalf("key %q: emptiedFolders did not end in 5 s", key)
+		}
+	}
+}
+
 // A script's error names --emptied, never --allow-dangerous (which it
 // already gave, and which does not do here).
 func TestSyncEmptiedFolderScriptHint(t *testing.T) {
