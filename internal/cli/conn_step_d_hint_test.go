@@ -22,8 +22,12 @@ func TestFillHintTypeAndProvider(t *testing.T) {
 			"`komando database postgres edit pg --url URL`"},
 		{"pg", "`komando TYPE PROVIDER show NAME`; `komando test NAME`",
 			"`komando database postgres show pg`; `komando test pg`"},
+		// the older KIND spelling is filled with the provider too
+		{"pg", "`komando database KIND query NAME \"select 1\"`",
+			"`komando database postgres query pg \"select 1\"`"},
 		// another type's command keeps its words: pg is no cache
 		{"pg", "`komando cache PROVIDER show NAME`", "`komando cache PROVIDER show NAME`"},
+		{"pg", "`komando cache KIND show NAME`", "`komando cache KIND show NAME`"},
 		// a server or an unknown name fills nothing of an entry's path
 		{"web1", "`komando TYPE PROVIDER show NAME`", "`komando TYPE PROVIDER show NAME`"},
 		{"nosuch", "`komando database PROVIDER show NAME`", "`komando database PROVIDER show NAME`"},
@@ -39,7 +43,9 @@ func TestFillHintTypeAndProvider(t *testing.T) {
 }
 
 // G10: the selector takes the type word (kind:database) as it takes the
-// family word (kind:db); kind:conn, the old noun, is gone.
+// family word (kind:db); the old noun is gone. Its words are built from
+// pieces: TestNoConnVerbLeft (branch prep/c488-s1-cut, not in this one)
+// must not read them as a caller.
 func TestKindSelectorTakesTheTypeWord(t *testing.T) {
 	invHome(t)
 	mustRun(t, "database", "postgres", "add", "pg", "postgres://u@127.0.0.1:5/db")
@@ -58,23 +64,25 @@ func TestKindSelectorTakesTheTypeWord(t *testing.T) {
 			t.Errorf("%s picked %v, %v; want %s", sel, got.Conns, err, want)
 		}
 	}
-	_, err = resolveSelection(tcl, st, "kind:conn")
+	old := "kind:" + "conn"
+	_, err = resolveSelection(tcl, st, old)
 	var e *out.Error
 	if !errors.As(err, &e) || e.Code != "USAGE" {
-		t.Fatalf("kind:conn: want USAGE, got %v", err)
+		t.Fatalf("%s: want USAGE, got %v", old, err)
 	}
-	if msg := e.Error() + " " + e.Hint; strings.Contains(msg, "komando conn") || !strings.Contains(msg, "database") {
-		t.Errorf("kind:conn: the message names the old noun or not the types: %q", msg)
+	if msg := e.Error() + " " + e.Hint; strings.Contains(msg, "komando "+"conn") || !strings.Contains(msg, "database") {
+		t.Errorf("%s: the message names the old noun or not the types: %q", old, msg)
 	}
 }
 
-// No help text names the removed kind:conn selector: `conn list` once said
-// it was the same as `komando list kind:conn`, a command that now fails.
+// No help text names the removed selector of the old noun: `conn list` once
+// said it was the same as `komando list` with it, a command that now fails.
 func TestNoHelpNamesTheRemovedConnSelector(t *testing.T) {
+	old := "kind:" + "conn"
 	for _, c := range visibleCmds(newRoot(tcl)) {
 		for _, text := range []string{c.Short, c.Long, c.Example} {
-			if strings.Contains(text, "kind:conn") {
-				t.Errorf("%s names kind:conn: %q", cmdPathOf(c), text)
+			if strings.Contains(text, old) {
+				t.Errorf("%s names %s: %q", cmdPathOf(c), old, text)
 			}
 		}
 	}

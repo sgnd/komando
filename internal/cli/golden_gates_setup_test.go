@@ -115,7 +115,8 @@ var goldenGates = [][]string{
 	{"cache", "redis", "raw", "cache1", "--write", "--", "FLUSHALL"},
 	{"database", "postgres", "query", "db1", "--write", "DROP TABLE x"},
 	{"database", "postgres", "query", "pdb", "--write", "UPDATE x SET a=1"},
-	{"db", "user", "rm", "db1", "bob"},
+	{"database", "postgres", "query", "db1", "--write", "DROP USER bob"},
+	{"database", "postgres", "query", "db1", "--write", "select pg_terminate_backend(1)"},
 	{"database", "postgres", "restore", "db1", "--from", "testdata/golden_restore.sql"},
 	{"queue", "kafka", "message", "delete", "--all", "q1", "t"},
 	{"queue", "kafka", "topic", "delete", "q1", "t"},
@@ -136,7 +137,6 @@ var goldenGates = [][]string{
 	{"host", "ssh", "edit", "prod1", "--protected=false"},
 	// PROTECTED_TARGET: a change on a protected conn (--yes)
 	{"cache", "redis", "raw", "pcache", "--write", "--", "SET", "k", "v"},
-	{"db", "kill", "pdb", "1"},
 	{"conn", "rm", "pcache"},
 	{"conn", "edit", "pcache", "--protected=false"},
 	{"vpn", "socks", "remove", "pvpn"},

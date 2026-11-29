@@ -5,7 +5,7 @@ import (
 	"testing"
 )
 
-// `komando db ls` and the like: the data groups have no inventory verbs,
+// `komando cache ls` and the like: the data groups have no inventory verbs,
 // so the unknown-command error names the shared command that does it.
 func TestDataGroupInventoryVerbsPointToSharedCommands(t *testing.T) {
 	invHome(t)
@@ -13,10 +13,6 @@ func TestDataGroupInventoryVerbsPointToSharedCommands(t *testing.T) {
 		args []string
 		want string
 	}{
-		{[]string{"db", "ls"}, "komando list kind:db"},
-		{[]string{"db", "list"}, "komando list kind:db"},
-		{[]string{"db", "rm", "shop"}, "komando conn rm TARGET"},
-		{[]string{"db", "remove", "shop"}, "komando conn rm TARGET"},
 		{[]string{"cache", "show", "c1"}, "komando conn show NAME"},
 		{[]string{"queue", "edit", "q1"}, "komando conn edit NAME"},
 		{[]string{"storage", "test", "s1"}, "komando test TARGET"},

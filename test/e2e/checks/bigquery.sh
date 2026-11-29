@@ -33,11 +33,7 @@ check "bigquery a write goes alone" USAGE "$($K database bigquery query bq --wri
 check "bigquery drop is destructive" POLICY_BLOCKED "$($K database bigquery query bq --write 'drop table shop.orders' | jget 'd["error"]["code"]')"
 check "bigquery export is destructive" POLICY_BLOCKED "$($K database bigquery query bq --write "export data options (uri = 'gs://b/*.csv') as select 1" | jget 'd["error"]["code"]')"
 check "bigquery quotes hide nothing" SQL_HIDDEN_CODE "$($K database bigquery query bq 'select 1 /* a /* b */ drop table shop.orders */' | jget 'd["error"]["code"]')"
-check "bigquery explain is the dry run" DELETE "$($K db explain bq 'delete from shop.orders where id = 1' | jget 'd["data"]["results"][0]["rows"][0][1]')"
-check "bigquery schema lists the dataset's tables" orders "$($K db schema bq | jget 'd["data"]["tables"][0]["name"]')"
-check "bigquery schema shows a table's columns" INT64 "$($K db schema bq shop.orders | jget 'd["data"]["tables"][0]["columns"][0]["type"]')"
 check "bigquery has no backup command" USAGE "$($K database bigquery backup bq | jget 'd["error"]["code"]')"
-check "bigquery user add is not supported" NOT_SUPPORTED "$($K db user add bq bob --password-ref credential:bq-ca | jget 'd["error"]["code"]')"
 q $K conn add bq-noca 'bigquery://e2e-project/shop?endpoint=https://bigquery.e2e.internal' --via bastion --password-ref credential:bq-sa
 check "bigquery: a certificate from an unknown CA is refused" DB_CONNECT "$($K database bigquery query bq-noca 'select 1' | jget 'd["error"]["code"]')"
 check "no bigquery key in the audit log" 0 "$(audit_text | grep -c 'PRIVATE KEY' || true)"

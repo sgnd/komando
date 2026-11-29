@@ -25,7 +25,12 @@ var t3Cases = []struct {
 	{"registry.oci.image.delete", "the name a:1", []string{"registry", "oci", "image", "delete", "reg1", "a:1"}},
 	{"registry.oci.image.prune", "the name a", []string{"registry", "oci", "image", "prune", "reg1", "a", "--keep", "5"}},
 	{"database.postgres.restore", "the name db1", []string{"database", "postgres", "restore", "db1", "--from", "testdata/golden_restore.sql"}},
-	{"db.user.rm", "the name bob", []string{"db", "user", "rm", "db1", "bob"}},
+	{"database.postgres.user.add", "the name app_ro", []string{"database", "postgres", "user", "add", "db1", "app_ro", "--credential", "gsec"}},
+	{"database.postgres.user.edit", "the name app_ro", []string{"database", "postgres", "user", "edit", "db1", "app_ro", "--credential", "gsec"}},
+	// what db user rm and db kill asked before D3: query names the dropped
+	// user, and a session's end the conn
+	{"database.postgres.query", "the name bob", []string{"database", "postgres", "query", "db1", "--write", "DROP USER bob"}},
+	{"database.postgres.query", "the name db1", []string{"database", "postgres", "query", "db1", "--write", "select pg_terminate_backend(42)"}},
 	{"fs.rm", "the name /tmp/x", []string{"fs", "rm", "web1", "/tmp/x"}},
 	{"fs.rm", "the name /tmp/x", []string{"fs", "rm", "web1", "/tmp/x", "--recursive"}},
 	{"docker.rm", "the name c1", []string{"docker", "rm", "web1", "c1"}},

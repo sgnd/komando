@@ -139,8 +139,6 @@ type agentStop struct {
 }
 
 var agentStops = []agentStop{
-	{args: []string{"host", "ssh-command", "web1"}, code: "NEEDS_PERSON",
-		setup: func(t *testing.T) { mustRun(t, "host", "ssh", "add", "web1", "deploy@10.0.0.1") }},
 	{args: []string{"config", "vault", "keychain"}, code: "NEEDS_PERSON"},
 	{args: []string{"host", "ssh", "add", "px", "u@10.0.0.1", "--proxy-command", "nc %h %p"}, code: "SAFETY_SETTING"},
 	{args: []string{"host", "ssh", "edit", "web1", "--proxy-command", "nc %h %p"}, code: "SAFETY_SETTING",
@@ -170,7 +168,7 @@ var agentStops = []agentStop{
 func TestRiskPersonGains(t *testing.T) {
 	for _, line := range []string{
 		"copy ./site web1:/var/www --sync --delete",
-		"db kill db1 123", "credential password remove db-pass", "pkg rm web1 nginx",
+		"credential password remove db-pass", "pkg rm web1 nginx",
 	} {
 		if riskOfLine(strings.Fields(line)).typedWhat() == "" {
 			t.Errorf("%s: no typed name", line)

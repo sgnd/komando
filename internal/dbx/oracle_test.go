@@ -101,7 +101,7 @@ func TestOracleErrors(t *testing.T) {
 		}
 	}
 	// a missing role, or a grant to oneself, is no missing right
-	for n, hint := range map[int]string{1919: "db user list", 1749: "itself"} {
+	for n, hint := range map[int]string{1919: "DBA_ROLES", 1749: "itself"} {
 		e, _ := queryErr("oracle", ctx, &network.OracleError{ErrCode: n, ErrMsg: fmt.Sprintf("ORA-%05d: m", n)}).(*out.Error)
 		if e == nil || e.Code != "DB_ERROR" || !strings.Contains(e.Hint, hint) {
 			t.Errorf("%d: %v, want DB_ERROR with %q", n, e, hint)
@@ -121,7 +121,6 @@ func TestOracleErrors(t *testing.T) {
 	}{
 		{"oracle", Options{}, just, true},
 		{"oracle", Options{Write: true}, just, false},
-		{"oracle", Options{Showplan: "text"}, just, false},
 		{"oracle", Options{}, other, false},
 		{"oracle", Options{}, nil, false},
 		{"postgres", Options{}, just, false},
@@ -143,56 +142,6 @@ func TestOracleErrors(t *testing.T) {
 	}
 	if readOnlyTx("oracle", false) {
 		t.Error("go-ora has no read-only BeginTx")
-	}
-}
-
-func TestOracleUsers(t *testing.T) {
-	ctx := context.Background()
-	stmt, shown, err := userSQL(ctx, nil, "oracle", "add", UserSpec{Name: "app_ro", Password: "s3cr'et"})
-	if err != nil || !strings.Contains(stmt, `create user "APP_RO" identified by "s3cr''et"`) || !strings.Contains(stmt, `grant create session to "APP_RO"`) ||
-		!strings.Contains(stmt, `drop user "APP_RO" cascade`) || strings.Contains(shown, "s3cr") {
-		t.Errorf("add: %q / %q %v", stmt, shown, err)
-	}
-	if stmt, _, _ := userSQL(ctx, nil, "oracle", "add", UserSpec{Name: "readers", NoLogin: true}); stmt != `create role "READERS"` {
-		t.Errorf("role: %q", stmt)
-	}
-	if _, shown, _ := userSQL(ctx, nil, "oracle", "passwd", UserSpec{Name: "app", Password: "x"}); shown != `alter user "APP" identified by "[hidden]"` {
-		t.Errorf("passwd: %q", shown)
-	}
-	if stmt, _, _ := userSQL(ctx, nil, "oracle", "rm", UserSpec{Name: "app"}); !strings.Contains(stmt, `drop user "APP"`) || strings.Contains(stmt, "cascade") {
-		t.Errorf("rm: %q", stmt)
-	}
-	for _, u := range []UserSpec{{Name: "app", Host: "%", Password: "x"}, {Name: "app", Password: `a"b`}, {Name: "a.b", Password: "x"}, {Name: "app", Password: "a\nb"}} {
-		if _, _, err := userSQL(ctx, nil, "oracle", "add", u); err == nil {
-			t.Errorf("accepted %+v", u)
-		}
-	}
-	for _, c := range []struct {
-		g    Grant
-		want string
-	}{
-		{Grant{User: "ro", Privs: []string{"select"}, On: "table:app.orders"}, `grant SELECT on "APP"."ORDERS" to "RO"`},
-		{Grant{User: "ro", Privs: []string{"SELECT", "insert"}, On: "table:Orders", Revoke: true}, `revoke SELECT, INSERT on "Orders" from "RO"`},
-		{Grant{User: "ro", Privs: []string{"create  table", "SELECT ANY TABLE"}, On: "database"}, `grant CREATE TABLE, SELECT ANY TABLE to "RO"`},
-		{Grant{User: "ro", Privs: []string{"select"}, On: "schema:app"}, `grant SELECT ANY TABLE on schema "APP" to "RO"`},
-		{Grant{User: "ana", Role: "select_catalog_role"}, `grant "SELECT_CATALOG_ROLE" to "ANA"`},
-		{Grant{User: "ana", Role: "r1", Revoke: true}, `revoke "R1" from "ANA"`},
-	} {
-		if got, err := GrantSQL(ctx, nil, "oracle", c.g); err != nil || got != c.want {
-			t.Errorf("%+v: %q %v", c.g, got, err)
-		}
-	}
-	for _, g := range []Grant{
-		{User: "ro", Privs: []string{"DBA"}, On: "database"},
-		{User: "ro", Privs: []string{"SELECT"}, On: "table:a.b.c"},
-		{User: "ro", Privs: []string{"SELECT"}, On: "table:a\"b"},
-		{User: "ro", Privs: []string{"SELECT"}, On: "database:other"},
-		{User: "ro", Privs: []string{"CREATE TABLE"}, On: "table:t"},
-		{User: "ro", Host: "%", Role: "r"},
-	} {
-		if _, err := GrantSQL(ctx, nil, "oracle", g); err == nil {
-			t.Errorf("accepted %+v", g)
-		}
 	}
 }
 

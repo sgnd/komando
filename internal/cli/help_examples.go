@@ -57,10 +57,6 @@ var examples = map[string]string{
 		"  komando test prod-db                              # does it answer and let komando in?\n" +
 		"  komando conn edit prod-db --via web1 --dry-run\n" +
 		"  komando conn rm prod-db                           # from komando only",
-	"komando db user": "  komando db user list prod-db\n" +
-		"  komando db user show prod-db app\n" +
-		"  komando db user add prod-db app --password-ref credential:app-pass --dry-run\n" +
-		"  komando db user add prod-db app --password-ref credential:app-pass --allow-dangerous",
 	"komando fs": "  komando fs list web1 /etc/nginx\n" +
 		"  komando fs cat web1 /etc/nginx/nginx.conf\n" +
 		"  komando fs replace web1 /etc/nginx/nginx.conf --old 'worker_connections 512' --new 'worker_connections 1024' --backup --dry-run\n" +
@@ -111,9 +107,6 @@ var examples = map[string]string{
 		"  komando policy check 'rm -rf /srv/app'\n" +
 		"  komando policy create 'systemctl stop postgresql' --dry-run\n" +
 		"  komando policy create 'systemctl stop postgresql'",
-	"komando secret": "  komando secret check db-pass   # type the value to compare, hidden\n" +
-		"  komando secret cp db-pass db-pass-old --dry-run\n" +
-		"  komando secret cp db-pass db-pass-old",
 	"komando vpn": "  komando vpn wireguard add office --config ~/Downloads/office.conf\n" +
 		"  komando vpn wireguard test office\n" +
 		"  komando host ssh edit db1 --via office --dry-run\n" +
@@ -136,10 +129,9 @@ var examples = map[string]string{
 		"  komando agent skill install\n" +
 		"  komando agent skill uninstall --dry-run\n" +
 		"  komando agent skill uninstall",
-	"komando conn kinds": "  komando conn kinds",
-	"komando conn list":  "  komando conn list\n  komando conn list @prod",
-	"komando conn show":  "  komando conn show prod-db",
-	"komando conn test":  "  komando conn test prod-db\n  komando conn test kind:postgres",
+	"komando conn list": "  komando conn list\n  komando conn list @prod",
+	"komando conn show": "  komando conn show prod-db",
+	"komando conn test": "  komando conn test prod-db\n  komando conn test kind:postgres",
 
 	"komando docker images":  "  komando docker images web1",
 	"komando docker inspect": "  komando docker inspect web1 api",
@@ -176,7 +168,6 @@ var examples = map[string]string{
 // cut to fit 80 columns: the full sentence stays in --help. A command that
 // sets its own Long keeps it.
 var details = map[string]string{
-	"komando db activity":     "Sessions running something now (pid, user, how long, what); --all includes idle ones.",
 	"komando export":          "Save servers, conns, VPNs, recipes, your deny rules and settings to a file, to move them to another computer (no passwords).",
 	"komando fs replace":      "Edit a file on a server by exact (or --regex) replacement. It fails when the text is not found, or matches more than once without --all.",
 	"komando guide":           "Playbook for AI agents: workflow, safety rules, recipes (read this first).",

@@ -30,10 +30,14 @@ func TestSessionOptions(t *testing.T) {
 	if !ok {
 		t.Fatal("no host ssh shell")
 	}
-	for _, l := range []Leaf{exec, shell} {
-		if o, ok := l.Option("attach"); !ok || o.Pattern != sessionID {
-			t.Errorf("%s --attach: pattern %q, want %q", l.Key, o.Pattern, sessionID)
-		}
+	if o, ok := exec.Option("attach"); !ok || o.Pattern != sessionID {
+		t.Errorf("%s --attach: pattern %q, want %q", exec.Key, o.Pattern, sessionID)
+	}
+	if o, ok := shell.Option("resume"); !ok || o.Kind != String || o.Pattern != sessionID {
+		t.Errorf("%s --resume: want one session ID, got %+v", shell.Key, o)
+	}
+	if _, ok := shell.Option("attach"); ok {
+		t.Errorf("%s: --attach is exec's; shell comes back with --resume", shell.Key)
 	}
 }
 

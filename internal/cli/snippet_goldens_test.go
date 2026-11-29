@@ -3,7 +3,6 @@ package cli
 import (
 	"crypto/ed25519"
 	"crypto/rand"
-	"database/sql"
 	"encoding/base64"
 	"io"
 	"net"
@@ -217,36 +216,6 @@ var appTree = map[string]string{
 	"/srv/app/sub/inner.txt": "in\n",
 }
 
-// liteDB makes a SQLite file with a fixed schema and registers it as the
-// conn "lite".
-func liteDB(t *testing.T, tmp string) {
-	path := filepath.Join(tmp, "app.db")
-	db, err := sql.Open("sqlite", path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, q := range []string{
-		`CREATE TABLE users (id INTEGER PRIMARY KEY, name TEXT NOT NULL, email TEXT)`,
-		`CREATE UNIQUE INDEX users_email ON users(email)`,
-		`CREATE TABLE orders (id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, total REAL)`,
-		`INSERT INTO users (name, email) VALUES ('ana', 'ana@example.test'), ('budi', 'budi@example.test')`,
-		`INSERT INTO orders (user_id, total) VALUES (1, 12.5), (1, 7), (2, 30)`,
-	} {
-		if _, err := db.Exec(q); err != nil {
-			t.Fatal(err)
-		}
-	}
-	if err := db.Close(); err != nil {
-		t.Fatal(err)
-	}
-	mustRun(t, "conn", "add", "lite", "sqlite://"+path)
-}
-
-// liteVolatile cuts what a SQLite version or file layout can change.
-var liteVolatile = []*regexp.Regexp{
-	regexp.MustCompile(`"(version|size_bytes|started|uptime_seconds)":\s*("[^"]*"|\d+(\.\d+)?|null)`),
-}
-
 var snippetCases = []snippetCase{
 	{snippet: "docker-ps", family: "docker", args: []string{"docker", "ps", "dev"}, steps: []string{"docker.in"}},
 	{snippet: "docker-images", family: "docker", args: []string{"docker", "images", "dev"}, steps: []string{"docker.in"}},
@@ -262,10 +231,6 @@ var snippetCases = []snippetCase{
 	{snippet: "fs-write-preview", family: "sftp", args: []string{"fs", "write", "dev", "/srv/app/env.conf", "--content", "PORT=9090\nMODE=prod\n", "--dry-run"}, files: appTree},
 	{snippet: "fs-write-preview", family: "sftp-same", args: []string{"fs", "write", "dev", "/srv/app/env.conf", "--content", "PORT=8080\nMODE=prod\n", "--dry-run"}, files: appTree},
 	{snippet: "fs-write-preview", family: "sftp-new", args: []string{"fs", "write", "dev", "/srv/app/new.conf", "--content", "A=1\n", "--dry-run"}, files: appTree},
-	{snippet: "db-info", family: "sqlite", args: []string{"db", "info", "lite"}, setup: liteDB, volatile: liteVolatile},
-	{snippet: "db-sizes", family: "sqlite", args: []string{"db", "sizes", "lite"}, setup: liteDB, volatile: append([]*regexp.Regexp{regexp.MustCompile(`"bytes":\s*\d+`)}, liteVolatile...)},
-	{snippet: "db-schema", family: "sqlite-table", args: []string{"db", "schema", "lite", "orders"}, setup: liteDB, volatile: liteVolatile},
-	{snippet: "db-schema", family: "sqlite", args: []string{"db", "schema", "lite"}, setup: liteDB, volatile: liteVolatile},
 	{snippet: "pkg-security-refresh", family: "apt", args: []string{"pkg", "security", "dev", "--refresh"}, steps: []string{"apt.in"}},
 	{snippet: "security-upgrade", family: "apt", args: []string{"pkg", "upgrade", "dev", "--security", "--allow-dangerous"}, steps: []string{"apt.in"}},
 	{snippet: "pkg-upgradable", family: "apk", args: []string{"pkg", "upgradable", "dev"}, steps: []string{"apk.in"}},

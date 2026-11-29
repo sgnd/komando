@@ -624,7 +624,7 @@ func runTool(cl *call, ctx context.Context, st *store.State, c *store.Conn, h *s
 	if stdin == nil {
 		stdin = strings.NewReader("")
 	}
-	tool, argv, ca, err := toolWithCA(c, h, tool, argv) // the conn's ?ca= certificate, in a file for the tool (db_dump_ca.go)
+	tool, argv, ca, err := toolWithCA(c, h, tool, argv) // the conn's ?ca= certificate, in a file for the tool (database_dump_ca.go)
 	if err != nil {
 		return err
 	}

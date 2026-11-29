@@ -197,7 +197,7 @@ func otherKindSay(st *store.State, cmd *cobra.Command, kind, name, one string) (
 		if w, ok := familyWord[f]; one == "conn" || one == "server, conn or VPN" || ok && w[0] == one {
 			return "", ""
 		}
-		what, use = "a "+c.Kind+" conn", "use it with `komando "+cmp.Or(f, "conn")+"`"
+		what, use = "a "+c.Kind+" conn", "use it with `komando "+cmp.Or(connCommand(c), "conn")+"`"
 	case "vpn":
 		if one == "VPN" || one == "server, conn or VPN" {
 			return "", ""
@@ -267,7 +267,7 @@ func addHint(cl *call, family, wanted string) string {
 	}
 	switch {
 	case familyWord[family] != [2]string{} || family == "conn" || family != "host" && family != "vpn" && wanted == "conn":
-		return "add one with `komando conn add NAME URL` (`komando conn kinds` lists the kinds)"
+		return "add one with `komando conn add NAME URL` (`komando schema` lists the kinds)"
 	case family == "vpn" || wanted == "vpn":
 		return "add one with `komando vpn KIND add NAME` (`komando vpn --help` lists the kinds)"
 	}

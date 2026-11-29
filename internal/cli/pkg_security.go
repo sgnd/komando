@@ -37,7 +37,7 @@ const snapshotShell = hostStateShell + `snap() {
   zypper) echo "pending=$(allpkgs | grep -c '^v ')" ;;
   apk) echo "pending=$(allpkgs | grep -c 'upgradable from')" ;;
   pacman) echo "pending=$(allpkgs | grep -c ' -> ')" ;;
-  *) echo "pending=$($PM -q check-update 2>/dev/null | awk '/^Obsoleting/{exit} NF == 3 && $1 ~ /\./' | wc -l | tr -d ' ')" ;;
+  *) echo "pending=$($PM -q $CC check-update 2>/dev/null | awk '/^Obsoleting/{exit} NF == 3 && $1 ~ /\./' | wc -l | tr -d ' ')" ;;
   esac
   echo "security=$(secpkgs | wc -l | tr -d ' ')"
 }
@@ -67,29 +67,35 @@ echo "# package-manager: $PM" >&2
 echo '#komando:pm'; echo $PM
 T=""; T20=""; command -v timeout >/dev/null 2>&1 && { T="timeout 60"; T20="timeout 20"; }
 S=""; HS_ROOT=""; [ "$(id -u)" = 0 ] && HS_ROOT=1
+CC=-C; ZN=--no-refresh; if [ "$REFRESH" = 1 ] || [ "$ACTION" = apply ]; then CC=; ZN=; fi
 echo '#komando:os'
 ` + osShell + `if [ "$REFRESH" = 1 ]; then case $PM in apt) apt-get update -q >&2 ;; zypper) zypper -n -q refresh >&2 ;; apk) apk update -q >&2 ;; pacman) ;; *) $PM -q makecache >&2 ;; esac; fi
 case $PM in
 apt|zypper) N=yes ;;
-dnf|yum) N=no; [ -n "$({ $PM -q updateinfo list --all 2>/dev/null || $PM -q updateinfo list all 2>/dev/null; } | head -n 1)" ] && N=yes ;;
+dnf|yum) N=no; [ -n "$({ $PM -q $CC updateinfo list --all 2>/dev/null || $PM -q $CC updateinfo list all 2>/dev/null; } | head -n 1)" ] && N=yes ;;
 pacman) N=no; command -v arch-audit >/dev/null 2>&1 && N=yes ;;
 *) N=no ;;
 esac
 echo '#komando:notices'; echo $N
 if [ $PM = apt ]; then t=$(stat -c %Y /var/lib/apt/lists/*Release 2>/dev/null | sort -n | tail -n 1)
-  echo '#komando:index-age'; if [ -n "$t" ]; then echo $(( $(date +%s) - t )); else echo never; fi; fi
+  echo '#komando:index-age'; if [ -n "$t" ]; then echo $(( $(date +%s) - t )); else echo never; fi
+elif case $PM in dnf|yum|zypper) true ;; *) false ;; esac; then
+  case $PM in zypper) t=$(stat -c %Y ` + zyppRepoMeta + ` 2>/dev/null | sort -n | tail -n 1) ;; *) t=$(stat -c %Y ` + rpmRepoMeta + ` 2>/dev/null | sort -n | tail -n 1) ;; esac
+  if [ -n "$t" ]; then echo '#komando:index-age'; echo $(( $(date +%s) - t ))
+  elif [ $PM = zypper ] || { [ -n "$CC" ] && $PM -q -C check-update 2>&1 >/dev/null | grep -qiE ` + noCacheWords + `; }; then echo '#komando:index-age'; echo never; fi
+fi
 secpkgs() { case $PM in
   apt) apt list --upgradable 2>/dev/null | awk -F'[/ ]' '$2 ~ /-security/' ;;
-  zypper) zypper -n -q list-patches --category security 2>/dev/null | awk -F'|' 'NF >= 6 { n = $2; gsub(/^ +| +$/, "", n); if (n != "" && n != "Name") print n }' ;;
+  zypper) zypper -n -q $ZN list-patches --category security 2>/dev/null | awk -F'|' 'NF >= 6 { n = $2; gsub(/^ +| +$/, "", n); if (n != "" && n != "Name") print n }' ;;
   pacman) [ $N = yes ] && arch-audit -u -q 2>/dev/null ;;
   apk) ;;
-  *) [ $N = yes ] && $PM -q check-update --security 2>/dev/null | awk '/^Obsoleting/{exit} NF == 3 && $1 ~ /\./' ;;
+  *) [ $N = yes ] && $PM -q $CC check-update --security 2>/dev/null | awk '/^Obsoleting/{exit} NF == 3 && $1 ~ /\./' ;;
   esac; }
 allpkgs() { case $PM in
-  zypper) zypper -n -q list-updates 2>/dev/null ;;
+  zypper) zypper -n -q $ZN list-updates 2>/dev/null ;;
   apk) apk -u list 2>/dev/null ;;
   pacman) pacman -Qu 2>/dev/null ;;
-  *) $PM -q check-update 2>/dev/null | awk '/^Obsoleting/{exit} NF == 3 && $1 ~ /\./' ;;
+  *) $PM -q $CC check-update 2>/dev/null | awk '/^Obsoleting/{exit} NF == 3 && $1 ~ /\./' ;;
   esac; }
 inst() { case $PM in
   apt) dpkg-query -W -f='${db:Status-Abbrev}\t${binary:Package}\t${Version}\n' 2>/dev/null | awk -F'\t' '$1 ~ /^ii/ {print $2"\t"$3}' ;;
@@ -387,7 +393,11 @@ func pkgSecLists(r *pkgSecRow, sec map[string]string, refreshed bool) {
 		case "pacman":
 			why = "pacman keeps no security notices (install arch-audit for them)"
 		}
-		r.Warnings = append(r.Warnings, fmt.Sprintf("%s, so komando cannot tell security updates from the others: unclassified_updates lists all %d pending updates; install them with `komando pkg upgrade`", why, len(r.Unclassified)))
+		// with no index at all the notices are unknown, not missing: the
+		// never-refreshed warning below says what to do
+		if strings.TrimSpace(sec["index-age"]) != "never" {
+			r.Warnings = append(r.Warnings, fmt.Sprintf("%s, so komando cannot tell security updates from the others: unclassified_updates lists all %d pending updates; install them with `komando pkg upgrade`", why, len(r.Unclassified)))
+		}
 	}
 	if refreshed && r.PackageManager == "pacman" {
 		r.Warnings = append(r.Warnings, "--refresh does nothing on pacman: syncing the database without upgrading leads to partial upgrades; `komando pkg upgrade` syncs and upgrades together")

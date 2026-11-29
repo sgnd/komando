@@ -84,7 +84,7 @@ func TestVpnMoveNeighbours(t *testing.T) {
 	})
 	t.Run("the VPN renamed", func(t *testing.T) {
 		setup(t)
-		mustRun(t, "rename", "lab", "lab2")
+		mustRun(t, "vpn", "socks", "rename", "lab", "lab2")
 		st, _ := store.Load()
 		if st.Hosts["db1"].Via != "lab2" {
 			t.Fatalf("the way did not follow the rename: %q", st.Hosts["db1"].Via)

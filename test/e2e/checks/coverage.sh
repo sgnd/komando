@@ -10,7 +10,7 @@
 #   (which a CI runner does not have).
 # - `config approval-code` is turned on by a person at a terminal, who types
 #   the code from an authenticator app on their phone.
-# Their unit tests cover them instead (internal/cli/secret_keychain_test.go,
+# Their unit tests cover them instead (internal/cli/credential_keychain_test.go,
 # internal/cli/approval_code_cmd_test.go), without touching a real keychain.
 ok() { jget 'd["ok"]'; }
 has() { jget "'$1' in json.dumps(d)"; } # has TEXT: the JSON answer mentions TEXT
@@ -23,13 +23,9 @@ check "version" True "$($K version | ok)"
 # a go build is a source build, which update refuses; a release build checks GitHub
 check "update (dry run)" True "$($K update --dry-run | jget 'd["ok"] or d["error"]["code"] in ("SOURCE_BUILD", "CONN_UNREACHABLE")')"
 check "config show" True "$($K config show | ok)"
-check "conn kinds" True "$($K conn kinds | has postgres)"
 check "conn list" True "$($K conn list | has maria)"
 check "conn show" True "$($K conn show pg | jget 'd["data"]["name"] == "pg"')"
 check "secret list" True "$($K credential list | has agent-pass)"
-check "secret check of the stored value" True "$(echo agentpass | $K secret check agent-pass | jget 'd["data"]["match"]')"
-check "secret check says how a value differs, never the value" "SECRET_MISMATCH True False" "$(echo ' agentpass' | $K secret check agent-pass | jget 'd["error"]["code"] + " " + str("only in spaces" in d["data"]["difference"]) + " " + str("agentpass" in json.dumps(d))' || true)"
-check "an agent cannot check a secret" NEEDS_PERSON "$(echo agentpass | A secret check agent-pass | jget 'd["error"]["code"]' || true)"
 check "group list" True "$($K group list | has lab)"
 q $K group create "$C-g" direct
 check "group remove" True "$($K group remove "$C-g" direct | ok)"
@@ -69,7 +65,6 @@ q $K snippet remove "$C-hello"
 check "tunnel list" True "$($K host ssh tunnel list | ok)"
 
 # data
-check "db explain" True "$($K db explain pg 'select 1' | ok)"
 q $K cache redis raw cache --write -- SET "$C:k" v
 q $K copy "$TMP/hosts.json" "bucket:$C/hosts.json"
 check "storage s3 object link" True "$($K storage s3 object link bucket "$C/hosts.json" | jget 'd["data"]["url"].startswith("http")')"
