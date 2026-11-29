@@ -208,9 +208,9 @@ func TestStandardPairs(t *testing.T) {
 }
 
 // S-3.4 (v2): every provider has the verbs add list show test edit rename
-// remove, and a family noun holds providers only. The data group db holds no
-// verb on the entry either. Swarm is the one provider without them: it is a
-// server tagged swarm until it has its own entry (O-41, row C559).
+// remove, and a family noun holds providers only (the db group is gone, D3).
+// Swarm is the one provider without them: it is a server tagged swarm until
+// it has its own entry (O-41, row C559).
 func TestStandardFamilyVerbs(t *testing.T) {
 	root := newRoot(tcl)
 	for _, fam := range []string{"database", "cache", "queue", "storage", "cluster", "registry"} {
@@ -230,11 +230,6 @@ func TestStandardFamilyVerbs(t *testing.T) {
 					t.Errorf("S-3.4: %s %s has no %s; every provider has add list show test edit rename remove", fam, p.Name(), v)
 				}
 			}
-		}
-	}
-	for _, s := range findCmd(t, root, "db").Commands() {
-		if !s.Hidden && slices.Contains([]string{"add", "edit", "rename", "test", "show", "remove"}, s.Name()) {
-			t.Errorf("S-3.4: db %s acts on the entry itself; that is database PROVIDER %s", s.Name(), s.Name())
 		}
 	}
 }

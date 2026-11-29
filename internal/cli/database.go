@@ -59,9 +59,8 @@ func connHints(c *cobra.Command) {
 	}
 }
 
-// connInHint is CONN inside a komando db or database command in a
-// hint.
-var connInHint = regexp.MustCompile("`komando (?:db|conn|database [A-Za-z]+) [a-z ]*?CONN\\b")
+// connInHint is CONN inside a komando database command in a hint.
+var connInHint = regexp.MustCompile("`komando database [A-Za-z]+ [a-z ]*?CONN\\b")
 
 // connKindWord is the provider word of the saved conn called name, or ""
 // when there is none: a hint then keeps KIND.
