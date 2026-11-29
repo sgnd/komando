@@ -75,3 +75,28 @@ func TestRenameMany(t *testing.T) {
 		t.Errorf("reserved: %v", err)
 	}
 }
+
+// RenameMany with nothing to move changes nothing: it makes no store, and
+// a value that does not decrypt stops the whole move.
+func TestRenameManyEmptyAndUndecryptable(t *testing.T) {
+	keyfileHome(t)
+	if err := RenameMany(store.Save(), nil); err != nil {
+		t.Fatal(err)
+	}
+	noFile(t, store.DBPath())
+	if err := Set(store.Save(), "bad", "s3cret"); err != nil {
+		t.Fatal(err)
+	}
+	if err := Set(store.Save(), "good", "fine"); err != nil {
+		t.Fatal(err)
+	}
+	breakValue(t, "bad")
+	before := vaultBytes(t)
+	err := RenameMany(store.Save(), map[string]string{"bad": "bad-2", "good": "good-2"})
+	if err == nil || !strings.Contains(err.Error(), `cannot decrypt secret "bad"`) {
+		t.Fatalf("got %v", err)
+	}
+	if !bytes.Equal(before, vaultBytes(t)) {
+		t.Fatal("the store changed")
+	}
+}
