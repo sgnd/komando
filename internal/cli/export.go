@@ -68,6 +68,11 @@ func importKomando(cl *call, path string) (*importPlan, error) {
 	if f.Format != exportFormat {
 		return nil, out.Usage("%s has format %q; this komando reads %s", path, f.Format, exportFormat)
 	}
+	// a file from before v0.18.0 has the same format; its references in the
+	// old spelling tell it, and it is refused whole
+	if err := store.RefuseOldExport(path, f.Hosts, f.Conns, f.Vpns, nil); err != nil {
+		return nil, err
+	}
 	p := planFromExport(cl, f)
 	if len(f.Secrets) > 0 {
 		p.Notes = append(p.Notes, "passwords are not in export files; set them with `komando credential password add NAME` for: "+strings.Join(f.Secrets, ", "))
@@ -128,18 +133,30 @@ func planFromExport(cl *call, f exportFile) *importPlan {
 // unless it is empty or names a secret that is not set on this computer yet
 // (the user sets it after importing). A ref to an existing secret or to a
 // file would send this computer's password to the file author's server. It
-// returns the note that says what was dropped, or "".
+// returns the note that says what was dropped and why, or "". An export
+// file with a ref in the spelling of v0.17 never gets here:
+// store.RefuseOldExport stops it first.
 func dropForeignRef(cl *call, owner, what string, r *string) string {
 	name, ok := strings.CutPrefix(*r, "credential:")
 	if ok && cl.carriedSecrets[name] {
 		return "" // a sealed file's own secret, with the file's value here
 	}
-	if *r == "" || (ok && name != "") {
-		if _, err := vault.Get(name); !ok || errors.Is(err, vault.ErrNotFound) {
+	if *r == "" {
+		return ""
+	}
+	why := "a file may name a secret only as credential:NAME"
+	if ok && name != "" {
+		_, err := vault.Get(name)
+		switch {
+		case errors.Is(err, vault.ErrNotFound):
 			return ""
+		case err != nil:
+			why = "komando could not check whether a secret with this name is here"
+		default:
+			why = "a secret with this name is here already, and a file may only name secrets that are not here yet"
 		}
 	}
-	note := fmt.Sprintf("%s: dropped %s %q (imports may only name secrets that do not exist yet; set it yourself)", owner, what, *r)
+	note := fmt.Sprintf("%s: dropped %s %q (%s; set it yourself)", owner, what, *r, why)
 	*r = ""
 	return note
 }
