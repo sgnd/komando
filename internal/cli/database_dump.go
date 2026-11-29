@@ -730,9 +730,9 @@ func toolFailed(tool, where string, code int, stderr string, c *store.Conn, dt d
 	switch {
 	case strings.Contains(stderr, "Access denied"), strings.Contains(stderr, "password authentication failed"),
 		strings.Contains(stderr, "no password supplied"):
-		return out.Errf(out.ExitConnect, "DB_AUTH", "check the user in the conn URL and its --credential (`"+entryCmd(entryWords(c), "show", conn)+"`)", "%s", msg)
+		return out.Errf(out.ExitConnect, "DB_AUTH", "check the user in the conn URL and its --credential (`komando "+strings.TrimPrefix(entryCmd(entryWords(c), "show", conn), "komando ")+"`)", "%s", msg)
 	case missingDatabase.MatchString(stderr):
-		return out.Errf(out.ExitNotFound, "DB_NOT_FOUND", "check the database name at the end of the conn URL (`"+entryCmd(entryWords(c), "show", conn)+"`)", "%s", msg)
+		return out.Errf(out.ExitNotFound, "DB_NOT_FOUND", "check the database name at the end of the conn URL (`komando "+strings.TrimPrefix(entryCmd(entryWords(c), "show", conn), "komando ")+"`)", "%s", msg)
 	}
 	if toolUnreachable.MatchString(stderr) {
 		return out.Errf(out.ExitConnect, "CONN_UNREACHABLE", unreachableHint(tool, where, c), "%s", msg)

@@ -39,7 +39,7 @@ func checkNewName(cl *call, s *store.State, kind, name string, overwrite bool) e
 	case k != kind || existing != name:
 		return inventory.NameTaken(k, existing)
 	case !overwrite:
-		return out.Errf(out.ExitConflict, map[string]string{"host": "HOST_EXISTS", "conn": "CONN_EXISTS", "vpn": "VPN_EXISTS"}[kind], "use `"+entryVerbCmd(s, kind, name, "edit")+"` or pass --overwrite to replace it",
+		return out.Errf(out.ExitConflict, map[string]string{"host": "HOST_EXISTS", "conn": "CONN_EXISTS", "vpn": "VPN_EXISTS"}[kind], "use `komando "+strings.TrimPrefix(entryVerbCmd(s, kind, name, "edit"), "komando ")+"` or pass --overwrite to replace it",
 			"%s %q already exists", out.KindWord(kind), name)
 	}
 	// replacing drops the protected mark, so it counts as changing it

@@ -21148,13 +21148,13 @@
         "code": "CONN_EXISTS",
         "exit": 8,
         "example": "… … already exists",
-        "hint": "use `…` or pass --overwrite to replace it"
+        "hint": "use `komando …` or pass --overwrite to replace it"
       },
       {
         "code": "CONN_UNREACHABLE",
         "exit": 4,
         "example": "cannot reach …: …",
-        "hint": "check the address and port; if it is only reachable from a server, set `… --via SERVER`"
+        "hint": "check the address and port; if it is only reachable from a server, set `komando … --via SERVER`"
       },
       {
         "code": "CONSUMER_GROUP_NOT_FOUND",
@@ -21196,13 +21196,13 @@
         "code": "DB_ERROR",
         "exit": 5,
         "example": "… (SQLSTATE …)",
-        "hint": "fix the SQL; read the table's columns from the catalog with `komando database KIND query CONN`"
+        "hint": "fix the SQL; read the table's columns from the catalog with `komando database KIND query NAME`"
       },
       {
         "code": "DB_NOT_FOUND",
         "exit": 3,
         "example": "… failed on … (exit …): …",
-        "hint": "check the database name at the end of the conn URL (`…`)"
+        "hint": "check the database name at the end of the conn URL (`komando …`)"
       },
       {
         "code": "DB_PRIVILEGE",
@@ -21435,7 +21435,7 @@
         "code": "HOST_EXISTS",
         "exit": 8,
         "example": "… … already exists",
-        "hint": "use `…` or pass --overwrite to replace it"
+        "hint": "use `komando …` or pass --overwrite to replace it"
       },
       {
         "code": "HOST_IN_USE",
@@ -22482,7 +22482,7 @@
         "code": "TABLE_NOT_FOUND",
         "exit": 3,
         "example": "no table named …",
-        "hint": "list the tables with `komando database KIND query CONN` on the catalog"
+        "hint": "list the tables with `komando database KIND query NAME` on the catalog"
       },
       {
         "code": "TARGET_EMPTY",
@@ -22698,7 +22698,7 @@
         "code": "VPN_EXISTS",
         "exit": 8,
         "example": "… … already exists",
-        "hint": "use `…` or pass --overwrite to replace it"
+        "hint": "use `komando …` or pass --overwrite to replace it"
       },
       {
         "code": "VPN_IN_USE",
