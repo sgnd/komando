@@ -109,7 +109,12 @@ func TestOldJobMarkedWithoutActorNamesTheAccount(t *testing.T) {
 	}
 	rows := auditRows(t)
 	last := rows[len(rows)-1]
-	if want := `"actor":"` + engine.OSUser() + `"`; !strings.Contains(last, `"event":"doctor.end-old-jobs"`) || !strings.Contains(last, want) {
+	// the record is JSON: a Windows account (machine\user) has its backslash escaped there
+	actor, err := json.Marshal(engine.OSUser())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := `"actor":` + string(actor); !strings.Contains(last, `"event":"doctor.end-old-jobs"`) || !strings.Contains(last, want) {
 		t.Errorf("audit record %s, want %s", last, want)
 	}
 }
