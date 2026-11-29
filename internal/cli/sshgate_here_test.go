@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/sgnd/komando/internal/cli/kit/gatehere"
 	"github.com/sgnd/komando/internal/out"
 )
 
@@ -108,6 +109,9 @@ func TestGateServerRules(t *testing.T) {
 		// rule d: exec is a shell; only the typed commands run
 		"komando host ssh exec localhost -- id":             "shell",
 		"komando host ssh exec localhost --read-only -- id": "shell",
+		"komando credential run -- id":                      "shell",
+		"komando cluster kubernetes raw k1 -- get pods":     "shell",
+		"komando cache redis raw r1 -- INFO":                "shell",
 		"komando credential key list":                       "only",
 		"komando fs write localhost ~/work/x --from -":      "only",
 		"komando database postgres query pg 'select 1'":     "only",
@@ -242,5 +246,48 @@ func TestGateServerRefusesRoot(t *testing.T) {
 	}
 	if _, _, e := gateRun(t, "komando list", "--name", "phone"); e != nil && strings.Contains(e.Message, "uid 0") {
 		t.Errorf("a computer-side key refused for root: %+v", e)
+	}
+}
+
+// TestGateHereKeysNameTheTree holds rule d's lists (kit/gatehere) to the
+// command tree: every key the server mode runs or refuses as a shell is
+// the key of a command, so a key left behind by a removed command cannot
+// open a later command that takes its words; and every command that hands
+// words to another program (a passthrough command, args_passthrough.go)
+// is in the shell list, refused as a shell whatever runs says. Mutants: a
+// key of a removed command (host service restart) in runs, or credential
+// run dropped from shells, turn it red.
+func TestGateHereKeysNameTheTree(t *testing.T) {
+	inTree := map[safetyKey]bool{}
+	var passthrough []string
+	for _, c := range allCommands(newRoot(tcl)) {
+		if strings.HasPrefix(c.Name(), "__") {
+			continue // cobra's completion plumbing
+		}
+		inTree[cmdKeys[cmdID(c)]] = true
+		if passthroughFixed(c.Use) >= 0 && c.Runnable() {
+			passthrough = append(passthrough, cmdID(c))
+		}
+	}
+	run, shell := gatehere.Keys()
+	for name, keys := range map[string][][3]string{"runs": run, "shells": shell} {
+		for _, k := range keys {
+			if !inTree[safetyKey{k[0], k[1], k[2]}] {
+				t.Errorf("gatehere %s names %q, which no command has", name, k)
+			}
+		}
+	}
+	isShell := map[safetyKey]bool{}
+	for _, k := range shell {
+		isShell[safetyKey{k[0], k[1], k[2]}] = true
+	}
+	if len(passthrough) < 10 { // host, docker, cluster, cache and credential run at least
+		t.Fatalf("%d passthrough commands: the walk found too few to check", len(passthrough))
+	}
+	for _, id := range passthrough {
+		k := cmdKeys[id]
+		if ok, why := gatehere.Runs(k.typ, k.area, k.verb); !isShell[k] || ok || !strings.Contains(why, "shell") {
+			t.Errorf("%s (%v) hands words to another program but is not in gatehere's shells: %v %q", id, k, ok, why)
+		}
 	}
 }

@@ -17,14 +17,13 @@ func TestMain(m *testing.M) {
 }
 
 // TestRunsOnlyTheTypedCommands pins rule d: in server mode exec and every
-// other shell is refused, and only readings and the typed service,
-// package and file-read commands run. Mutant: Runs answering true for an
+// other shell is refused, and only readings and the typed package and
+// file-read commands run. Mutant: Runs answering true for an
 // unknown key, or dropping host exec from shells, turns a line red.
 func TestRunsOnlyTheTypedCommands(t *testing.T) {
 	for _, k := range [][3]string{
-		{"host", "", "info"}, {"host", "", "logs"},
+		{"host", "", "logs"},
 		{"host", "file", "cat"}, {"host", "file", "list"}, {"host", "file", "stat"},
-		{"host", "service", "list"}, {"host", "service", "status"}, {"host", "service", "logs"}, {"host", "service", "restart"},
 		{"host", "package", "installed"}, {"host", "package", "upgradable"}, {"host", "package", "install"},
 		{"ssh-gate", "", "status"}, {"", "", "version"},
 	} {
@@ -33,24 +32,28 @@ func TestRunsOnlyTheTypedCommands(t *testing.T) {
 		}
 	}
 	for k, word := range map[[3]string]string{
-		{"host", "", "exec"}:          "shell",
-		{"host", "job", "start"}:      "shell",
-		{"host", "docker", "exec"}:    "shell",
-		{"host", "docker", "raw"}:     "shell",
-		{"snippet", "", "exec"}:       "shell",
-		{"host", "", "shell"}:         "shell",
-		{"host", "file", "write"}:     "only",
-		{"host", "file", "mv"}:        "only",
-		{"host", "file", "chmod"}:     "only",
-		{"", "upload", "copy"}:        "only",
-		{"", "cp", "copy"}:            "only",
-		{"", "download", "copy"}:      "only",
-		{"host", "user", "add"}:       "only",
-		{"host", "cron", "set"}:       "only",
-		{"credential", "key", "list"}: "only",
-		{"database", "", "query"}:     "only",
-		{"", "", "list"}:              "only",
-		{"made", "up", "later"}:       "only", // a command added later is refused until someone decides
+		{"host", "", "exec"}:           "shell",
+		{"credential", "", "run"}:      "shell",
+		{"cluster", "", "raw"}:         "shell",
+		{"cache", "", "raw"}:           "shell",
+		{"host", "docker", "exec"}:     "shell",
+		{"host", "docker", "raw"}:      "shell",
+		{"snippet", "", "exec"}:        "shell",
+		{"host", "", "shell"}:          "shell",
+		{"host", "file", "write"}:      "only",
+		{"host", "file", "mv"}:         "only",
+		{"host", "file", "chmod"}:      "only",
+		{"", "upload", "copy"}:         "only",
+		{"", "cp", "copy"}:             "only",
+		{"", "download", "copy"}:       "only",
+		{"host", "user", "add"}:        "only",
+		{"host", "cron", "set"}:        "only",
+		{"credential", "key", "list"}:  "only",
+		{"database", "", "query"}:      "only",
+		{"", "", "list"}:               "only",
+		{"host", "service", "restart"}: "only", // the cut removed svc and facts: their keys open nothing
+		{"host", "", "info"}:           "only",
+		{"made", "up", "later"}:        "only", // a command added later is refused until someone decides
 	} {
 		ok, why := Runs(k[0], k[1], k[2])
 		if ok || !strings.Contains(why, word) {
