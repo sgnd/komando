@@ -89,6 +89,8 @@ type token struct {
 	esc   bool   // the string takes escapes (E'...', U&'...'), so str is not its real value
 	depth int
 	pos   int // byte offset in the statement
+	at    int // byte offsets of the token in the whole text, its quotes included
+	end   int
 }
 
 // Dialects differ in quoting: MySQL uses backslash escapes and backticks,
@@ -123,163 +125,91 @@ func (d dialect) nameByte(c byte) bool {
 // splitSQL tokenises sql, dropping comments and quoted text, and splits it
 // into statements at top-level semicolons.
 func splitSQL(sql string, d dialect) (stmts []string, toks [][]token, err error) {
-	src := sql // the text the statements are cut from; sql is what is scanned (d.mask)
-	if sql, err = d.mask(src); err != nil {
+	sp := &splitter{d: d, src: sql} // src: the text the statements are cut from; sp.sql is what is scanned (d.mask)
+	if sp.sql, err = d.mask(sql); err != nil {
 		return nil, nil, err
 	}
-	var cur []token
-	start, depth := 0, 0
-	inExec := false // inside /*! ... */ (execAsCode)
-	flush := func(end int) {
-		text := strings.TrimSpace(src[start:end])
-		if len(cur) > 0 {
-			stmts = append(stmts, text)
-			toks = append(toks, cur)
-		}
-		cur = nil
-	}
-	n := len(sql)
-	for i := 0; i < n; {
-		c := sql[i]
-		switch {
-		case inExec && c == '*' && i+1 < n && sql[i+1] == '/':
-			inExec = false
-			i += 2
-		case d.dashSpace && c == '-' && i+2 < n && sql[i+1] == '-' && sql[i+2] > 0x7f:
-			// MySQL asks the connection's character set whether this byte is
-			// a space or a control character, so komando cannot know
-			return nil, nil, out.Errf(out.ExitUsage, "SQL_HIDDEN_CODE",
-				"put a space after -- to start a comment: whether this one starts a comment depends on the server's character set",
-				"-- is followed by a non-ASCII byte")
-		case c == '-' && i+1 < n && sql[i+1] == '-' && (!d.dashSpace || i+2 >= n || sql[i+2] <= ' ' || sql[i+2] == 0x7f), c == '#' && d.backslash:
-			// MySQL: a control character (0x7f too) counts as white space here
-			for i < n && !d.commentEnd(sql, i) {
-				i++
-			}
-		case c == '/' && i+1 < n && sql[i+1] == '*':
-			if d.execComments && i+2 < n && (sql[i+2] == '!' || sql[i+2] == 'M' && i+3 < n && sql[i+3] == '!') {
-				if d.execAsCode && !inExec { // the marker and its version number go; the code stays
-					i += 3
-					if sql[i-1] == 'M' {
-						i++
-					}
-					for i < n && sql[i] >= '0' && sql[i] <= '9' {
-						i++
-					}
-					inExec = true
-					continue
-				}
-				return nil, nil, out.Errf(out.ExitUsage, "SQL_HIDDEN_CODE",
-					"write the statement without /*! ... */: MySQL runs what is inside, so komando cannot check it",
-					"executable comments (/*! ... */) are not allowed")
-			}
-			if i, err = d.skipComment(sql, i); err != nil {
-				return nil, nil, err
-			}
-		case c == '\'' || c == '"' || (c == '`' && d.backtick) || (c == '[' && d.bracket):
-			closeCh := c
-			if c == '[' {
-				closeCh = ']'
-			}
-			// a prefix counts only where it starts a token: xE'...' is the name xE and a plain string
-			prefix := func(p string) bool {
-				k := i - len(p)
-				return k >= 0 && strings.EqualFold(sql[k:i], p) && (k == 0 || !d.nameByte(sql[k-1]))
-			}
-			uEsc := d.unicodeEsc && prefix("U&")
-			if uEsc && c == '"' {
-				return nil, nil, out.Errf(out.ExitUsage, "SQL_HIDDEN_CODE",
-					`write the name without U& escapes (U&"\0064blink" is dblink): komando cannot check a name it cannot read`,
-					`U&"..." names are not allowed`)
-			}
-			// MySQL escapes with backslash only inside '' and "", never in `names` (ClickHouse there too);
-			// Postgres only inside E'...'
-			esc := d.backslash && (c != '`' || d.clickhouse) || c == '\'' && d.dollar && prefix("E")
-			j := i + 1
-			for ; j < n; j++ {
-				if esc && sql[j] == '\\' {
-					j++
-					continue
-				}
-				if sql[j] == closeCh {
-					if j+1 < n && sql[j+1] == closeCh && (closeCh != ']' || d.tsql) {
-						j++
-						continue
-					}
-					break
-				}
-			}
-			if j >= n {
-				return nil, nil, out.Usage("unterminated %c quote in SQL", c)
-			}
-			if c != '\'' { // quoted identifier: never a keyword, but still a function name
-				name := sql[i+1 : j]
-				if closeCh != ']' || d.tsql {
-					name = strings.ReplaceAll(name, string(closeCh)+string(closeCh), string(closeCh))
-				}
-				cur = append(cur, token{word: "\x00ident", ident: strings.ToUpper(name), depth: depth, pos: i - start})
-			} else {
-				cur = append(cur, token{punct: '\'', str: strings.ReplaceAll(sql[i+1:j], "''", "'"), esc: esc || uEsc, depth: depth, pos: i - start})
-			}
-			i = j + 1
-		case c == '$' && d.dollar: // names swallow their own $ (below), so this starts a token
-			j := i + 1
-			for j < n && (isWord(sql[j]) && !unicode.IsDigit(rune(sql[j])) || j > i+1 && isWord(sql[j])) {
-				j++
-			}
-			if j < n && sql[j] == '$' {
-				tag := sql[i : j+1]
-				end := strings.Index(sql[j+1:], tag)
-				if end < 0 {
-					return nil, nil, out.Usage("unterminated %s quote in SQL", tag)
-				}
-				cur = append(cur, token{punct: '\'', str: sql[j+1 : j+1+end], depth: depth, pos: i - start})
-				i = j + 1 + end + len(tag)
-			} else {
-				cur = append(cur, token{punct: '$', depth: depth, pos: i - start}) // $1 parameter
-				i++
-			}
-		case c == ';' && depth == 0 && !d.bodyRuns(cur), d.oracle && depth == 0 && slashLine(sql, i): // a procedure's body runs to the end
-			flush(i)
-			i++
-			start = i
-		case c == '(':
-			cur = append(cur, token{punct: c, depth: depth, pos: i - start})
-			depth++
-			i++
-		case c == ')':
-			if depth > 0 {
-				depth--
-			}
-			cur = append(cur, token{punct: c, depth: depth, pos: i - start})
-			i++
-		case isWord(c):
-			j := i
-			number := c >= '0' && c <= '9' // 1$$x$$ is 1 and a dollar quote; x$$ is one name
-			for j < n && !(number && d.tsql) && (isWord(sql[j]) || !number && d.nameByte(sql[j])) {
-				j++
-			}
-			if number && d.tsql {
-				j = tsqlNumberEnd(sql, i) // SQL Server reads 1DROP as 1 DROP, 1eDROP as 1e DROP
-			}
-			if number && d.dollar && j < n && sql[j] == '$' && strings.Trim(sql[i:j], "0123456789") != "" {
-				// 1abc$$ is 1 and the name abc$$ before Postgres 15, a dollar
-				// quote after 0x1f or 1e5: the servers disagree, so refuse it
-				return nil, nil, out.Errf(out.ExitUsage, "SQL_HIDDEN_CODE",
-					"put a space between a number and the name or $ after it: Postgres versions read this differently, so komando cannot check it",
-					"%s$ is ambiguous", strings.ToLower(sql[i:j]))
-			}
-			cur = append(cur, token{word: strings.ToUpper(sql[i:j]), depth: depth, pos: i - start})
-			i = j
-		case unicode.IsSpace(rune(c)):
-			i++
-		default:
-			cur = append(cur, token{punct: c, depth: depth, pos: i - start})
-			i++
+	for i := 0; i < len(sp.sql); {
+		if i, err = sp.next(i); err != nil {
+			return nil, nil, err
 		}
 	}
-	flush(n)
-	return stmts, toks, nil
+	sp.flush(len(sp.sql))
+	return sp.stmts, sp.toks, nil
+}
+
+// splitter is the state of splitSQL: the statement it reads and the ones
+// it has read.
+type splitter struct {
+	d            dialect
+	src, sql     string
+	cur          []token // the tokens of the statement being read
+	start, depth int     // where that statement starts in sql; how deep in ( it is
+	inExec       bool    // inside /*! ... */ (execAsCode)
+	stmts        []string
+	toks         [][]token
+}
+
+// flush ends the statement being read at end; one with no token is dropped.
+func (sp *splitter) flush(end int) {
+	text := strings.TrimSpace(sp.src[sp.start:end])
+	if len(sp.cur) > 0 {
+		sp.stmts = append(sp.stmts, text)
+		sp.toks = append(sp.toks, sp.cur)
+	}
+	sp.cur = nil
+}
+
+// add puts t, which spans sql[at:end], into the statement being read.
+func (sp *splitter) add(t token, at, end int) {
+	t.depth, t.pos, t.at, t.end = sp.depth, at-sp.start, at, end
+	sp.cur = append(sp.cur, t)
+}
+
+// next reads the token, comment or space at i and returns where the next
+// one starts.
+func (sp *splitter) next(i int) (int, error) {
+	d, sql, n, c := sp.d, sp.sql, len(sp.sql), sp.sql[i]
+	switch {
+	case sp.inExec && c == '*' && i+1 < n && sql[i+1] == '/':
+		sp.inExec = false
+		return i + 2, nil
+	case d.dashSpace && c == '-' && i+2 < n && sql[i+1] == '-' && sql[i+2] > 0x7f:
+		// MySQL asks the connection's character set whether this byte is
+		// a space or a control character, so komando cannot know
+		return 0, out.Errf(out.ExitUsage, "SQL_HIDDEN_CODE",
+			"put a space after -- to start a comment: whether this one starts a comment depends on the server's character set",
+			"-- is followed by a non-ASCII byte")
+	case c == '-' && i+1 < n && sql[i+1] == '-' && (!d.dashSpace || i+2 >= n || sql[i+2] <= ' ' || sql[i+2] == 0x7f), c == '#' && d.backslash:
+		// MySQL: a control character (0x7f too) counts as white space here
+		return sp.lineComment(i)
+	case c == '/' && i+1 < n && sql[i+1] == '*':
+		return sp.blockComment(i)
+	case c == '\'' || c == '"' || (c == '`' && d.backtick) || (c == '[' && d.bracket):
+		return sp.quoted(i)
+	case c == '$' && d.dollar: // names swallow their own $ (word), so this starts a token
+		return sp.dollar(i)
+	case c == ';' && sp.depth == 0 && !d.bodyRuns(sp.cur), d.oracle && sp.depth == 0 && slashLine(sql, i): // a procedure's body runs to the end
+		sp.flush(i)
+		sp.start = i + 1
+		return i + 1, nil
+	case c == '(':
+		sp.add(token{punct: c}, i, i+1)
+		sp.depth++
+		return i + 1, nil
+	case c == ')':
+		if sp.depth > 0 {
+			sp.depth--
+		}
+		sp.add(token{punct: c}, i, i+1)
+		return i + 1, nil
+	case isWord(c):
+		return sp.word(i)
+	case unicode.IsSpace(rune(c)):
+		return i + 1, nil
+	}
+	sp.add(token{punct: c}, i, i+1)
+	return i + 1, nil
 }
 
 func isWord(c byte) bool {

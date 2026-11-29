@@ -89,6 +89,8 @@ type dbFlags struct {
 	table string
 	// maxBytes: --max-bytes, the most a BigQuery query may read ("" is the default)
 	maxBytes string
+	// sqlArg: the SQL as typed on the command line, "" for a file (noteWindowSQL)
+	sqlArg string
 }
 
 // queryNotes is the longer help of `database KIND query`.
@@ -144,7 +146,7 @@ func dbQueryCmd() *cobra.Command {
 			var q string
 			switch {
 			case len(args) == 2 && file == "":
-				q = args[1]
+				q, f.sqlArg = args[1], args[1]
 			case len(args) == 1 && file != "":
 				b, err := readFileOrStdin(cl, file)
 				if err != nil {
@@ -270,6 +272,7 @@ func runSQL(cl *call, ctx context.Context, name, connExpr, query string, f dbFla
 	if err != nil {
 		return err
 	}
+	noteWindowSQL(cl, c.Kind, f.sqlArg)
 	rec := map[string]any{"conns": []string{c.Name}, "risk": plan.Risk.String(), "write": f.write}
 	switch st.Settings.AuditSQL {
 	case "hash":
@@ -277,7 +280,7 @@ func runSQL(cl *call, ctx context.Context, name, connExpr, query string, f dbFla
 		rec["sql_sha256"] = hex.EncodeToString(sum[:])
 	case "off":
 	default:
-		rec["sql"] = redactSQL(query)
+		recordSQL(rec, c.Kind, query)
 	}
 	if len(f.args) > 0 {
 		rec["args"] = len(f.args) // values may be personal data; record only how many
