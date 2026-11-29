@@ -70,26 +70,16 @@ func TestKindSelectorTakesTheTypeWord(t *testing.T) {
 	}
 }
 
-// No help text names the removed kind:conn selector: `conn list` once said
-// it was the same as `komando list kind:conn`, a command that now fails.
+// No help text names the removed selector word of the old noun: the old
+// list help once said it was the same as `komando list` with that word, a
+// command that now fails.
 func TestNoHelpNamesTheRemovedConnSelector(t *testing.T) {
+	old := "kind:" + "conn"
 	for _, c := range visibleCmds(newRoot(tcl)) {
 		for _, text := range []string{c.Short, c.Long, c.Example} {
-			if strings.Contains(text, "kind:conn") {
-				t.Errorf("%s names kind:conn: %q", cmdPathOf(c), text)
+			if strings.Contains(text, old) {
+				t.Errorf("%s names %s: %q", cmdPathOf(c), old, text)
 			}
 		}
-	}
-}
-
-// `conn list` lists conns only; no selector of `list` picks all of them, so
-// its help says what it does and does not claim to be `komando list`.
-func TestConnListSaysWhatItDoes(t *testing.T) {
-	c, _, err := newRoot(tcl).Find([]string{"conn", "list"})
-	if err != nil || c.Name() != "list" {
-		t.Fatalf("no conn list: %v", err)
-	}
-	if !strings.Contains(c.Long, "conns only") || strings.Contains(c.Long, "Same as") {
-		t.Errorf("conn list Long: %q", c.Long)
 	}
 }

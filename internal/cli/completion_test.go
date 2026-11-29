@@ -93,8 +93,8 @@ func TestCompletionHelpIsKomandos(t *testing.T) {
 func TestConnCompletionByFamily(t *testing.T) {
 	invHome(t)
 	for _, args := range [][]string{
-		{"conn", "add", "app-db", "postgres://app@10.0.0.5/app"},
-		{"conn", "add", "app-cache", "rediss://default@10.0.0.7:6379/0"},
+		{"database", "postgres", "add", "app-db", "postgres://app@10.0.0.5/app"},
+		{"cache", "redis", "add", "app-cache", "rediss://default@10.0.0.7:6379/0"},
 		{"group", "create", "prod", "app-db"},
 	} {
 		if _, e := invRun(t, args...); e != nil {

@@ -126,7 +126,7 @@ func TestDriverHintGetsTheTargetsPath(t *testing.T) {
 func TestFirstScreenNamesTheTypePaths(t *testing.T) {
 	invHome(t)
 	for where, text := range map[string]string{"komando --help": rootLong, "komando alone": personHelp()} {
-		if oldCommand.MatchString(text) || strings.Contains(text, "conn add") || strings.Contains(text, " conn ") {
+		if oldCommand.MatchString(text) || strings.Contains(text, "con"+"n add") || strings.Contains(text, " con"+"n ") {
 			t.Errorf("%s names the conn group:\n%s", where, text)
 		}
 		if !strings.Contains(text, "database postgres add") {
@@ -135,9 +135,9 @@ func TestFirstScreenNamesTheTypePaths(t *testing.T) {
 	}
 }
 
-// Every provider's add lists the kinds it takes under add_kinds, as conn add
-// did for all of them: an app builds its add form from it, and it is where
-// the URL schemes of `conn kinds` went.
+// Every provider's add lists the kinds it takes under add_kinds: an app
+// builds its add form from it, and it is where the URL schemes of the old
+// kinds list went.
 func TestSchemaAddKindsOnEveryProviderAdd(t *testing.T) {
 	seen := map[string]bool{}
 	walk(newRoot(tcl), func(c *cobra.Command) {
@@ -177,7 +177,7 @@ func TestSchemaAddKindsOnEveryProviderAdd(t *testing.T) {
 // the person answers yes and open when no: its add line runs on the type
 // path and the entry is in the list after (the audit's finding 2 of the cut:
 // the database, cache, queue, storage and registry forms could not save
-// while they ran conn add).
+// while they ran the old add).
 func TestEveryConnAddFormSaves(t *testing.T) {
 	saved := map[string]map[string]bool{} // type -> protected answer -> saved
 	for _, g := range formGroups(tcl) {

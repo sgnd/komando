@@ -22,7 +22,7 @@ var (
 	oldNoun     = "conn" + "s?"
 	oldVerbList = "(?:add|edit|list|ls|rename|mv|rm|remove|show|test|kinds)"
 	oldCommand  = regexp.MustCompile(`komando ` + oldNoun + `\b`)
-	// a command written without komando, quoted or in a code span ("conn edit {}")
+	// a command written without komando, quoted or in a code span ("NOUN edit {}")
 	oldWritten = regexp.MustCompile("[\"'`]" + oldNoun + ` ` + oldVerbList + `\b`)
 	oldCallers = []*regexp.Regexp{
 		oldCommand,
