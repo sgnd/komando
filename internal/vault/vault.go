@@ -495,6 +495,20 @@ func Resolve(ref string) (string, error) {
 	return v, err
 }
 
+// Here says whether credential name has a value on this computer, where
+// resolveCredential would find it: a value of its own in the vault, or
+// the item of an outside store it names. It reads neither value from an
+// outside store. A check of "is this secret here" uses it, not Get, which
+// does not see a linked credential.
+func Here(name string) (bool, error) {
+	_, err := Get(name)
+	if !errors.Is(err, ErrNotFound) {
+		return err == nil, err
+	}
+	o, err := store.OutsideRefOf(name)
+	return o != "", err
+}
+
 // resolveCredential is the value of credential name: the vault's, else
 // the item of an outside store it names, read there through the guard of
 // that kind of reference.

@@ -30,3 +30,26 @@ func TestRenameURLSecretRefs(t *testing.T) {
 		t.Errorf("refs %+v", refs)
 	}
 }
+
+// An empty name from fn takes that option out; the rest of the URL stays
+// as it was written.
+func TestMapURLSecretRefsDrops(t *testing.T) {
+	drop := func(_, name string) string {
+		if name == "here" {
+			return ""
+		}
+		return name
+	}
+	for in, want := range map[string]string{
+		"tls://h:4222?creds=credential:here":                       "tls://h:4222",
+		"tls://h:4222?ca=credential%3Ahere&creds=credential:later": "tls://h:4222?creds=credential:later",
+		"x://h/p?a=1&ca=credential:here&b=%2F#f":                   "x://h/p?a=1&b=%2F#f",
+		"x://h?ca=credential:here#f":                               "x://h#f",
+		"x://h?a=1&ca=credential:later":                            "x://h?a=1&ca=credential:later",
+		"x://h?ca=env:here":                                        "x://h?ca=env:here",
+	} {
+		if got := MapURLSecretRefs(in, drop); got != want {
+			t.Errorf("%s: got %s, want %s", in, got, want)
+		}
+	}
+}

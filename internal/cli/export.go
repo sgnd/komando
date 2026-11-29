@@ -2,7 +2,6 @@ package cli
 
 import (
 	"encoding/json"
-	"errors"
 	"fmt"
 	"maps"
 	"os"
@@ -68,6 +67,11 @@ func importKomando(cl *call, path string) (*importPlan, error) {
 	if f.Format != exportFormat {
 		return nil, out.Usage("%s has format %q; this komando reads %s", path, f.Format, exportFormat)
 	}
+	// a file from before v0.18.0 has the same format; its references in the
+	// old spelling tell it, and it is refused whole
+	if err := store.RefuseOldExport(path, f.Hosts, f.Conns, f.Vpns, nil); err != nil {
+		return nil, err
+	}
 	p := planFromExport(cl, f)
 	if len(f.Secrets) > 0 {
 		p.Notes = append(p.Notes, "passwords are not in export files; set them with `komando credential password add NAME` for: "+strings.Join(f.Secrets, ", "))
@@ -85,7 +89,8 @@ func planFromExport(cl *call, f exportFile) *importPlan {
 	// secrets or files that are already on this computer (a server of theirs
 	// with password_ref credential:prod-db-pass would receive that password),
 	// and nothing may skip a safety check.
-	// Hosts get the same check in vetImportHosts, for every import.
+	// Hosts get the same check in vetImportHosts, and conns' URLs and
+	// options in vetImportConns, for every import.
 	ref := func(owner, what string, r *string) {
 		if note := dropForeignRef(cl, owner, what, r); note != "" {
 			p.Notes = append(p.Notes, note)
@@ -126,20 +131,33 @@ func planFromExport(cl *call, f exportFile) *importPlan {
 
 // dropForeignRef clears a ref from a file someone else may have written,
 // unless it is empty or names a secret that is not set on this computer yet
-// (the user sets it after importing). A ref to an existing secret or to a
+// (the user sets it after importing). A secret linked to an outside store
+// is set here (vault.Here). A ref to an existing secret or to a
 // file would send this computer's password to the file author's server. It
-// returns the note that says what was dropped, or "".
+// returns the note that says what was dropped and why, or "". An export
+// file with a ref in the spelling of v0.17 never gets here:
+// store.RefuseOldExport stops it first.
 func dropForeignRef(cl *call, owner, what string, r *string) string {
 	name, ok := strings.CutPrefix(*r, "credential:")
 	if ok && cl.carriedSecrets[name] {
 		return "" // a sealed file's own secret, with the file's value here
 	}
-	if *r == "" || (ok && name != "") {
-		if _, err := vault.Get(name); !ok || errors.Is(err, vault.ErrNotFound) {
+	if *r == "" {
+		return ""
+	}
+	why := "a file may name a secret only as credential:NAME"
+	if ok && name != "" {
+		here, err := vault.Here(name)
+		switch {
+		case err != nil:
+			why = "komando could not check whether a secret with this name is here"
+		case !here:
 			return ""
+		default:
+			why = "a secret with this name is here already, and a file may only name secrets that are not here yet"
 		}
 	}
-	note := fmt.Sprintf("%s: dropped %s %q (imports may only name secrets that do not exist yet; set it yourself)", owner, what, *r)
+	note := fmt.Sprintf("%s: dropped %s %q (%s; set it yourself)", owner, what, *r, why)
 	*r = ""
 	return note
 }
@@ -173,6 +191,42 @@ func dropForeignHostRefs(cl *call, h *store.Host) []string {
 		}
 	}
 	return notes
+}
+
+// dropForeignConnRefs applies dropForeignRef to the secrets an imported
+// conn's URL names (?creds=, ?ca=: its driver reads them for the address
+// in the same URL) and to its options that name one. A dropped one leaves
+// the URL or the options; the notes say which.
+func dropForeignConnRefs(cl *call, c *store.Conn) []string {
+	var notes []string
+	c.URL = inventory.MapURLSecretRefs(c.URL, func(opt, name string) string {
+		r := "credential:" + name
+		if n := dropForeignRef(cl, c.Name, "URL option "+opt, &r); n != "" {
+			notes = append(notes, n)
+			return ""
+		}
+		return name
+	})
+	for _, k := range slices.Sorted(maps.Keys(c.Options)) {
+		v := c.Options[k]
+		if !strings.HasPrefix(v, "credential:") {
+			continue // a plain value
+		}
+		if n := dropForeignRef(cl, c.Name, "option "+k, &v); n != "" {
+			notes = append(notes, n)
+			delete(c.Options, k)
+		}
+	}
+	return notes
+}
+
+// droppedRefs lists dropForeignConnRefs' notes for c, a conn the import
+// adds, under the name it got (shop-2) in place of the file's name.
+func (r *importResult) droppedRefs(c *store.Conn, fileName string, notes []string) {
+	for _, n := range notes {
+		n = c.Name + strings.TrimPrefix(n, fileName)
+		r.NotFound, r.aboutAdded = append(r.NotFound, n), append(r.aboutAdded, n)
+	}
 }
 
 const exportLong = `Saves your list to a file (komando-export/1, always JSON) that
