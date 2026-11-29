@@ -140,6 +140,10 @@ func trustSSHD(t *testing.T, name, port string, key ssh.PublicKey) {
 	}
 }
 
+// ownLoginWindow is komando's own password window; TestMain replaces it
+// with one that finds no screen.
+var ownLoginWindow = askLoginOnScreen
+
 // loginWindow stands in for komando's password window: the person types
 // pw (or cancels, or there is no screen). It returns the texts shown.
 func loginWindow(t *testing.T, pw string, given, shown bool) *[]string {
@@ -748,6 +752,38 @@ func TestLoginAskAgentStops(t *testing.T) {
 	}
 	if n := tries.Load(); n != 1 {
 		t.Errorf("a refused password went out %d times", n)
+	}
+}
+
+// On Linux and BSD a password request that waited for its turn gets the
+// windows' whole time; when nobody answers them the agent is told nobody
+// answered, and no cool-down starts. Cancel in the window still starts it.
+func TestLoginAskWindowTimeAfterTheTurn(t *testing.T) {
+	invHome(t)
+	port, tries, key := passwordSSHD(t, "right-password")
+	mustRun(t, "host", "ssh", "add", "web1", "u@127.0.0.1:"+port, "--login", "ask")
+	trustSSHD(t, "web1", port, key)
+	setCallerEnv(t, "CLAUDECODE", "1")
+	linuxDialog(t)
+	saved := askLoginOnScreen
+	askLoginOnScreen = ownLoginWindow
+	t.Cleanup(func() { askLoginOnScreen = saved })
+	shortWindows(t, 2*time.Second, 700*time.Millisecond)
+	run := []string{"host", "ssh", "exec", "web1", "--read-only", "--", "uptime"}
+
+	holdTurnFor(t, 1600*time.Millisecond)
+	if e := wantCode(t, "NEEDS_PERSON", run...); !strings.Contains(e.Message, "nobody answered") {
+		t.Errorf("windows nobody answered: %+v", e)
+	}
+	t.Setenv(fakeViewEnv, "cancel")
+	if e := wantCode(t, "DECLINED", run...); !strings.Contains(e.Message, "cancelled the password window: nothing was run") {
+		t.Errorf("a cool-down started after windows nobody answered: %+v", e)
+	}
+	if e := wantCode(t, "DECLINED", run...); !strings.Contains(e.Message, "less than a minute ago") {
+		t.Errorf("Cancel started no cool-down: %+v", e)
+	}
+	if n := tries.Load(); n != 0 {
+		t.Errorf("the server got %d passwords", n)
 	}
 }
 

@@ -29,6 +29,7 @@ var checkedWriters = map[string]bool{"guardLocalWrite": true, "guardDownload": t
 var writesOwnFiles = map[string]string{
 	"placeNew":             "fetchFile's last step, after its guardLocalWrite",
 	"restoreStaged":        "a restore's private copy (O_EXCL, 0600) in komando's checked run folder, removed afterwards",
+	"dialogTool.showFile":  "kdialog's text in a private file (O_EXCL, 0600) in komando's checked run folder, removed once the window has closed",
 	"freshHome":            "a new empty temporary folder (os.MkdirTemp) for an agent program's HOME, removed afterwards",
 	"ticketLine":           "a spawn ticket in komando's own spawn folder, named by komando",
 	"checkTicket":          "removes that ticket once it is used",
@@ -175,7 +176,7 @@ var otherPackageWriters = map[string]string{
 	"rundir.Dir":                "komando's own per-user run folder (0700)",
 	"rundir.create":             "a new private file (O_EXCL, 0600; Windows: CREATE_NEW, shared for reading only) in that folder",
 	"rundir.Sweep":              "leftovers of earlier runs in that folder",
-	"rundir.appendFile":         "the approval debug log (KOMANDO_APPROVAL_DEBUG only) in that folder: a fixed name, 0600, a link refused",
+	"rundir.openFile":           "the approval debug log (KOMANDO_APPROVAL_DEBUG only) and the window lock file in that folder: fixed names, 0600, a link refused",
 	"vault.removeOldStoreKey":   "the store key in komando's folder",
 	"vault.writeNewKeyFile":     "the store key in komando's folder",
 	"vault.settleNewKeyFile":    "the store key in komando's folder",

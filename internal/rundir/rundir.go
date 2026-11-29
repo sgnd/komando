@@ -83,10 +83,20 @@ func Create(dir, name string) (*os.File, error) {
 }
 
 // Append opens NAME in dir, a folder Dir checked, for adding to its end,
-// 0600 when new. A link or anything but a file is refused (appendFile, per
+// 0600 when new. A link or anything but a file is refused (openFile, per
 // OS), and a file others may open is narrowed to 0600.
 func Append(dir, name string) (*os.File, error) {
-	f, err := appendFile(filepath.Join(dir, name))
+	return open(dir, name, os.O_WRONLY|os.O_APPEND)
+}
+
+// Open opens NAME in dir, a folder Dir checked, for reading and writing
+// (a lock file), with Append's rules.
+func Open(dir, name string) (*os.File, error) {
+	return open(dir, name, os.O_RDWR)
+}
+
+func open(dir, name string, flag int) (*os.File, error) {
+	f, err := openFile(filepath.Join(dir, name), flag)
 	if err != nil {
 		return nil, err
 	}

@@ -139,9 +139,9 @@ func TestApprovalRiskWordsIndonesian(t *testing.T) {
 // by its label: the macOS script returns a fixed token, and a translated
 // label printed back allows nothing.
 func TestApprovalAllowKeyedOnIdentifier(t *testing.T) {
-	args := macArgs(idView(testView("Codex", nil, "", []string{"it runs on web-1.example.test"}, "komando host ssh exec web-1.example.test -- id", "")))
-	if args[10] != "komando minta persetujuan Anda" || args[11] != "Tolak" || args[12] != "Izinkan sekali" {
-		t.Errorf("labels %q", args[10:])
+	args := macInputs(idView(testView("Codex", nil, "", []string{"it runs on web-1.example.test"}, "komando host ssh exec web-1.example.test -- id", "")))
+	if args[6] != "komando minta persetujuan Anda" || args[7] != "Tolak" || args[8] != "Izinkan sekali" {
+		t.Errorf("labels %q", args[6:])
 	}
 	for _, want := range []string{"buttonWithTitleTargetAction(argv[7], answer, 'deny:')", "buttonWithTitleTargetAction(argv[8], answer, 'allow:')",
 		"panel.title = argv[6]", "return 'Allow once\\n' + owner(argv[3], argv[4]);"} {
