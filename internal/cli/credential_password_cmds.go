@@ -17,7 +17,8 @@ import (
 // The secret subcommands that read or store one value: set, get, check,
 // list and rm (credential_password.go has the group and rename).
 
-// secretSetCmd is `credential password add`.
+// secretSetCmd is `credential password add` and `credential token add`: a new
+// name is saved as that kind of credential (a name that exists keeps its kind).
 const secretAddLong = `Saves or replaces a password or a token. Replacing one that a production server or
 database uses asks first: it changes how komando logs in there. With --new
 it only saves a new one: when NAME is in the vault already it stops with
@@ -28,7 +29,7 @@ one). Spaces are kept, since a password can hold them; komando warns when the
 value starts or ends with one, so a stray space copied with a password is
 noticed. At the terminal, paste or type the value after the prompt appears.`
 
-func secretSetCmd() *cobra.Command {
+func secretSetCmd(kind string) *cobra.Command {
 	set := &cobra.Command{
 		Use:     "set NAME",
 		Short:   "Store a secret, typed hidden or from a variable or a pipe",
@@ -91,11 +92,11 @@ func secretSetCmd() *cobra.Command {
 				cl.out.Print("secret.set", textAs{res, textFn(func() string { return changeText(cl.out, res) })}, nil)
 				return nil
 			}
-			put := vault.Set
+			put := vault.SetKind
 			if isNew {
-				put = vault.Create
+				put = vault.CreateKind
 			}
-			if err := put(cl.storeWrite(), args[0], v); errors.Is(err, vault.ErrExists) {
+			if err := put(cl.storeWrite(), args[0], v, kind); errors.Is(err, vault.ErrExists) {
 				return secretSetExists(args[0]) // stored by another komando meanwhile
 			} else if err != nil {
 				return err
@@ -177,7 +178,7 @@ func secretListCmd() *cobra.Command {
 	var limit int
 	list := &cobra.Command{
 		Use:   "list",
-		Short: "List secret names, when they changed and what uses them",
+		Short: "List the saved passwords and tokens and what uses them",
 		Args:  cobra.NoArgs,
 		RunE: inCall(func(cl *call, cmd *cobra.Command, _ []string) error {
 			l, err := vault.List()
@@ -189,15 +190,15 @@ func secretListCmd() *cobra.Command {
 				return err
 			}
 			l = cutRows(cl, l, limit)
-			res := secretList{Count: len(l), Secrets: []secretRow{}}
+			res := secretList{Count: len(l), Credentials: []secretRow{}}
 			for _, i := range l {
-				res.Secrets = append(res.Secrets, secretRow{Name: i.Name, UpdatedAt: i.UpdatedAt, UsedBy: orEmpty(inventory.SecretUsers(st, i.Name))})
+				res.Credentials = append(res.Credentials, secretRow{Name: i.Name, Kind: i.Kind, UpdatedAt: i.UpdatedAt, UsedBy: orEmpty(inventory.SecretUsers(st, i.Name))})
 			}
 			cl.out.Print("secret.list", res, nil)
 			return nil
 		}),
 	}
-	limitFlag(list, &limit, 0, "secrets")
+	limitFlag(list, &limit, 0, "credentials")
 	return list
 }
 

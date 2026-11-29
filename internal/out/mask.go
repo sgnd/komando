@@ -276,7 +276,7 @@ func maskJSON(b []byte) []byte {
 		switch {
 		case key != "" && isValueOf(&outb) && secretKey.MatchString(key) && !keepValue(key, s) && s != "":
 			m = Hidden
-		case s != "" && underCredentials(parents) && !keepValue(key, s) && !plainCredKey.MatchString(key):
+		case s != "" && underCredentials(parents) && !keepValue(key, s) && !plainCredKey.MatchString(key) && !ownCredentialRow(parents, arrays, key):
 			// stored credentials in an object or a list: all of it
 			m = Hidden
 		case s != "" && key == "" && inList && secretKey.MatchString(parent) && !notSecretKey.MatchString(parent) && !ownList.MatchString(parent) && !keepValue(parent, s) && secretShaped(s):
@@ -318,6 +318,25 @@ func underCredentials(parents []string) bool {
 		if k != "" && credContainer.MatchString(k) {
 			return true
 		}
+	}
+	return false
+}
+
+// ownCredentialRow reports whether the string just reached is a field of a row
+// of `credential list`: data.credentials[] of komando's own envelope, a row of
+// name, kind, updated_at and used_by[]. Only those four stay readable there,
+// whatever else a row held would still be hidden; a "credentials" key
+// anywhere else (a database document, a deeper object) keeps its whole value
+// hidden.
+func ownCredentialRow(parents []string, arrays []bool, key string) bool {
+	if len(parents) < 4 || parents[0] != "" || parents[1] != "data" || parents[2] != "credentials" || !arrays[2] || arrays[0] || arrays[1] {
+		return false
+	}
+	switch len(parents) {
+	case 4: // a row: {"name": ..., "kind": ..., "updated_at": ...}
+		return !arrays[3] && (key == "name" || key == "kind" || key == "updated_at")
+	case 5: // its used_by list of strings
+		return parents[4] == "used_by" && arrays[4] && key == ""
 	}
 	return false
 }

@@ -263,3 +263,35 @@ func TestOwnListsStayReadable(t *testing.T) {
 		t.Errorf("komando's own lists: %s", got)
 	}
 }
+
+// `credential list` prints data.credentials[]: its rows hold name, kind,
+// updated_at and used_by and no value, and those stay readable for an AI
+// agent. Only that path is open: a "credentials" key anywhere else keeps its
+// whole value hidden, and a field that is not one of the four is hidden even
+// inside the rows.
+func TestCredentialListRowsStayReadable(t *testing.T) {
+	rows := `{"ok":true,"command":"credential list","data":{"count":2,"credentials":[` +
+		`{"name":"db-pass","kind":"password","updated_at":"2026-11-29T10:00:00Z","used_by":["conn reg","host web"]},` +
+		`{"name":"ci-token","kind":"token","updated_at":"2026-11-29T10:00:00Z","used_by":[]}]}}`
+	if got := string(maskJSON([]byte(rows))); got != rows {
+		t.Errorf("credential list rows changed:\n got %s\nwant %s", got, rows)
+	}
+	// the paired case: the same masking still hides what it must
+	for name, in := range map[string]string{
+		"a value field in a row":      `{"ok":true,"data":{"credentials":[{"name":"db-pass","kind":"password","value":"hunter2hunter2","note":"abcdef123456"}]}}`,
+		"a deeper credentials array":  `{"ok":true,"data":{"rows":[{"credentials":["ak_live_1234567890abcdef"]}]}}`,
+		"a credentials list of items": `{"ok":true,"data":{"result":{"credentials":[{"name":"x","updated_at":"abcdef123456"}]}}}`,
+		"a credentials object":        `{"ok":true,"data":{"credentials":{"updated_at":"abcdef123456"}}}`,
+		"an extra field in used_by":   `{"ok":true,"data":{"credentials":[{"name":"a","used_by":[["ak_live_1234567890abcdef"]]}]}}`,
+	} {
+		got := string(maskJSON([]byte(in)))
+		for _, leak := range []string{"hunter2hunter2", "abcdef123456", "ak_live_1234567890abcdef"} {
+			if strings.Contains(in, leak) && strings.Contains(got, leak) {
+				t.Errorf("%s: %q leaked: %s", name, leak, got)
+			}
+		}
+		if !strings.Contains(got, Hidden) {
+			t.Errorf("%s: nothing hidden: %s", name, got)
+		}
+	}
+}

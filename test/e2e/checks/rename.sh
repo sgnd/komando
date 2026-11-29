@@ -28,7 +28,7 @@ check "host rename: still protected" True "$($K host ssh show "$R-target" | jget
 # a secret: every reference follows, the value stays
 check "secret rename: the two servers follow" 2 "$($K credential password rename "$R-pass" "$N-pass" | jget 'len(d["data"]["updated"])')"
 check "secret rename: refs follow" True "$($K host ssh show "$R-target" | jget 'd["data"]["password_ref"] == "credential:'"$N"'-pass"')"
-check "secret rename: the secret moved" True "$($K credential list | jget '"'"$N"'-pass" in [s["name"] for s in d["data"]["secrets"]] and "'"$R"'-pass" not in [s["name"] for s in d["data"]["secrets"]]')"
+check "secret rename: the secret moved" True "$($K credential list | jget '"'"$N"'-pass" in [s["name"] for s in d["data"]["credentials"]] and "'"$R"'-pass" not in [s["name"] for s in d["data"]["credentials"]]')"
 check "rename: answers through the renamed path" True "$($K test "$R-target" | jget 'd["ok"]')"
 
 # a clash stops it and changes nothing

@@ -130,6 +130,9 @@ func putValue(tx *sealdb.Tx, name string, e *entry, row *valueRow) error {
 		return err
 	}
 	c := &store.Credential{Name: name, Kind: store.CredToken}
+	if e.kind != "" {
+		c.Kind = e.kind // a new credential takes the kind its writer gave
+	}
 	id := ""
 	if row != nil && row.cred != nil {
 		c, id = row.cred, row.id
