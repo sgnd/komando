@@ -148,6 +148,7 @@ seedperson '' host ca add corp --key "$T/ca.pub" --hosts '*.corp.example'
 # what the old release holds, as it reports it
 TARGETS='",".join(sorted(t["name"] for t in d["targets"]))'
 SECRETS='",".join(sorted(s["name"] for s in d["secrets"]))'
+CREDENTIALS='",".join(sorted(s["name"] for s in d["credentials"]))'
 FPS='",".join(sorted(walk(d, "fingerprint")))'
 RECIPES='",".join(sorted(r["name"] for r in d["recipes"]))'
 PINS='sum(walk(d, "would_remove_entries"))'
@@ -217,7 +218,7 @@ if [ "$KC" != off ]; then want "the moved store keeps its vault key in the test 
 echo "== $NEW reads back what $("$OLD" --version 2>&1 | head -1) wrote"
 want "servers, conns and VPNs: the same names" "$WANT_TARGETS" "$(newrd "$TARGETS" list)"
 want "keys: the same fingerprints" "$before_keys" "$(newrd "$FPS" credential key list)"
-after_secrets=$(newrd "$SECRETS" credential list)
+after_secrets=$(newrd "$CREDENTIALS" credential list)
 for n in $(printf %s "$before_secrets" | tr ',' ' '); do
   case ",$after_secrets," in *",$n,"*) pass "secret $n is a credential";; *) bad "secret $n is not in credential list: [$after_secrets]";; esac
 done
