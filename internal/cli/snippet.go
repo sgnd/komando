@@ -225,6 +225,10 @@ func snippetShowCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
+			if b, ok := builtinSnippets.Lookup(args[0]); ok && snippetsOn {
+				cl.out.Print("snippet.show", recipeList{Count: 1, Recipes: []recipeRow{snippetRow(b)}}, nil)
+				return nil
+			}
 			r, ok := findRecipe(st, args[0])
 			if !ok {
 				return recipeNotFound(args[0])
@@ -233,6 +237,20 @@ func snippetShowCmd() *cobra.Command {
 			return nil
 		}),
 	}
+}
+
+// snippetRow is a built-in snippet as snippet show lists it. A client
+// snippet has no text: it reads through an API, not a command line.
+func snippetRow(b snippet.Builtin) recipeRow {
+	r := recipeRow{Name: b.Name, Builtin: true, Category: "snippet", Desc: "built-in snippet for " + b.Type + " entries; replaces `komando " + b.Replaces + "`",
+		Command: b.Text[snippet.Unix], Sudo: b.Sudo, ReadOnly: !snippet.Mutating(b)}
+	for _, v := range b.Vars {
+		if r.Params == nil {
+			r.Params = map[string]string{}
+		}
+		r.Params[v.Name] = v.Default
+	}
+	return r
 }
 
 func recipeListCmd() *cobra.Command {
@@ -289,6 +307,9 @@ func recipeAddCmd() *cobra.Command {
 			}
 			if builtinRecipe(args[0]) != nil {
 				return out.Errf(out.ExitConflict, "SNIPPET_BUILTIN", "pick another name; see `komando snippet list`", "%q is a built-in recipe", args[0])
+			}
+			if _, ok := builtinSnippets.Lookup(args[0]); ok && snippetsOn {
+				return out.Errf(out.ExitConflict, "SNIPPET_BUILTIN", "pick another name; the built-in snippet runs with `komando snippet exec "+args[0]+" TARGET`", "%q is a built-in snippet", args[0])
 			}
 			s := &store.Snippet{Name: args[0], Command: args[1], Description: desc, Sudo: sudo, ReadOnly: readOnly, CreatedAt: time.Now().UTC()}
 			if s.ReadOnly {
@@ -377,6 +398,14 @@ func recipeRunCmd() *cobra.Command {
 		Args:    cobra.ExactArgs(2),
 		RunE: inCall(func(cl *call, cmd *cobra.Command, args []string) error {
 			if b, ok := builtinSnippets.Lookup(args[0]); ok && snippetsOn {
+				st, err := loadState()
+				if err != nil {
+					return err
+				}
+				if _, saved := st.Snippets[args[0]]; saved {
+					return out.Errf(out.ExitConflict, "SNIPPET_NAME_CONFLICT", "save your recipe under another name with `komando snippet create NEWNAME COMMAND`, then `komando snippet remove "+args[0]+"`; the built-in runs with `komando snippet exec "+args[0]+" TARGET`",
+						"the saved recipe %q has the name of a built-in snippet, so it cannot run", args[0])
+				}
 				kv, err := parseKV(vars)
 				if err != nil {
 					return err
@@ -444,10 +473,9 @@ func checkRecipeCategory(c string) error {
 
 // The ready-made snippets (design: komando ready-made snippets, S1).
 
-// snippetsOn turns the ready-made snippets on. It stays off until the v2.7
-// cut: snippet exec then reads every name as a recipe, as before, and nothing
-// reaches the engine.
-var snippetsOn = false
+// snippetsOn turns the ready-made snippets on: snippet exec reads a built-in
+// name as the built-in before it looks for a recipe of that name.
+var snippetsOn = true
 
 // builtinSnippets are the ready-made snippets.
 var builtinSnippets = mustSnippets(builtinLists()...)

@@ -172,12 +172,17 @@ func orEmpty(s []string) []string {
 }
 
 // vetImportRecipes picks the recipes an import adds: a name taken here
-// (without --overwrite) or by a built-in recipe is skipped.
+// (without --overwrite), by a built-in recipe or by a built-in snippet is
+// skipped.
 func vetImportRecipes(st *store.State, plan *importPlan, overwrite bool, res *importResult) []*store.Snippet {
 	var recipes []*store.Snippet
 	for _, r := range plan.Recipes {
 		if _, ok := st.Snippets[r.Name]; (ok && !overwrite) || builtinRecipe(r.Name) != nil {
 			res.Skipped = append(res.Skipped, importSkip{r.Name, "a recipe with this name exists"})
+			continue
+		}
+		if _, ok := builtinSnippets.Lookup(r.Name); ok && snippetsOn {
+			res.Skipped = append(res.Skipped, importSkip{r.Name, "a built-in snippet has this name"})
 			continue
 		}
 		recipes = append(recipes, r)

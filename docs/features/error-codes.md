@@ -86,8 +86,8 @@ This page is made from the code (`komando schema` lists the same under
 | `GROUP_EXISTS` | 8 | group … exists | pick another name; to merge them, run `komando group create … @…` and then `komando group remove …` |
 | `GROUP_NOT_FOUND` | 3 | no group named … | run `komando group list` to see groups |
 | `GUARD_PATH_MISSING` | 3 | komando cannot tell where its own program is, so it writes no guard hook | run komando by its full path, such as `/usr/local/bin/komando agent skill install`; without a guard: `komando agent skill install --no-guard` |
-| `HELM_RELEASE_NOT_FOUND` | 3 | no Helm release named … in namespace … | see the releases with the helm-list snippet, and name the namespace with --var namespace=NAME |
-| `HELM_REVISION_NOT_FOUND` | 3 | … has no revision … | see the revisions with the helm-release snippet |
+| `HELM_RELEASE_NOT_FOUND` | 3 | no Helm release named … in namespace … | see the releases with `komando snippet exec helm-list CLUSTER`, and name the namespace with --var namespace=NAME |
+| `HELM_REVISION_NOT_FOUND` | 3 | … has no revision … | see the revisions with `komando snippet exec helm-release CLUSTER --var release=NAME` |
 | `HIDDEN_VALUE` | 2 | stdin holds a value komando hid ([hidden] or [credential:NAME]); uploading it would destroy the real value | edit the file on the server with `komando fs replace` (an --old with [hidden] in it matches the hidden value), and put a secret in with {{credential:NAME}} |
 | `HOSTKEY_MISMATCH` | 4 | host key for … changed: the server was rebuilt, or someone is intercepting the connection | possible man-in-the-middle: report this to the user and do not re-trust the key yourself; once they have checked the new fingerprint another way, they can run `komando host ssh trust … --reset` |
 | `HOSTKEY_REVOKED` | 4 | … shows the revoked host key …; nothing was sent | this key is on komando's list of revoked host keys: treat the server as compromised, tell its owner, and do not re-trust it with `komando host ssh trust` |
@@ -234,6 +234,7 @@ This page is made from the code (`komando schema` lists the same under
 | `SNIPPET_BUILTIN` | 8 | … is a built-in recipe | pick another name; see `komando snippet list` |
 | `SNIPPET_CHANGED` | 8 | recipe … changed while komando was starting | run it again |
 | `SNIPPET_EXISTS` | 8 | recipe … exists | see it with `komando snippet show NAME`, or pass --overwrite to replace it |
+| `SNIPPET_NAME_CONFLICT` | 8 | the saved recipe … has the name of a built-in snippet, so it cannot run | save your recipe under another name with `komando snippet create NEWNAME COMMAND`, then `komando snippet remove …`; the built-in runs with `komando snippet exec … TARGET` |
 | `SNIPPET_NOT_FOUND` | 3 | no recipe named … | see them with `komando snippet list` |
 | `SNIPPET_OS_UNSUPPORTED` | 2 | snippet … has no body for … | read it as text with `komando host ssh exec TARGET -- COMMAND`; the snippet has no JSON for it |
 | `SNIPPET_PARSE_FAILED` | 5 | the output of snippet … did not read as … | read it as text with `komando host ssh exec TARGET -- COMMAND`; the snippet has no JSON for it |
