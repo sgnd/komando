@@ -39,9 +39,9 @@ const dbDefaultTimeout = 30 * time.Second
 const queryTimeout = "time limit for each query (default 30s, or the conn's statement_timeout option)"
 
 // connHints makes the hints of a db command name the conn it was given:
-// `komando database KIND query CONN` becomes `komando database
-// postgres query prod-db`, so a hint is the exact next command for a person and an agent
-// (fillHint fills NAME and KIND of `komando database KIND query NAME` the same way).
+// `komando database KIND query NAME` becomes `komando database KIND query
+// prod-db`, so a hint is the exact next command for a person and an agent
+// (fillHint then puts the provider in place of KIND).
 func connHints(c *cobra.Command) {
 	if f := strings.Fields(c.Use); c.RunE == nil || len(f) < 2 || f[1] != "CONN" {
 		return
@@ -52,15 +52,16 @@ func connHints(c *cobra.Command) {
 		var e *out.Error
 		if len(args) > 0 && errors.As(err, &e) {
 			e.Hint = connInHint.ReplaceAllStringFunc(e.Hint, func(m string) string {
-				return strings.TrimSuffix(m, "CONN") + argQ(args[0])
+				return strings.TrimSuffix(strings.TrimSuffix(m, "CONN"), "NAME") + argQ(args[0])
 			})
 		}
 		return err
 	}
 }
 
-// connInHint is CONN inside a komando database command in a hint.
-var connInHint = regexp.MustCompile("`komando database [A-Za-z]+ [a-z ]*?CONN\\b")
+// connInHint is the conn's word (NAME, as `database KIND query NAME` says,
+// or CONN) inside a komando database command in a hint.
+var connInHint = regexp.MustCompile("`komando database [A-Za-z]+ [a-z ]*?(?:NAME|CONN)\\b")
 
 // connKindWord is the provider word of the saved conn called name, or ""
 // when there is none: a hint then keeps KIND.

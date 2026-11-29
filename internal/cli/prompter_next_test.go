@@ -155,7 +155,7 @@ func TestPromptNext(t *testing.T) {
 	tcl.fillSeen = fillInfo{person: true, key: "database postgres add", first: "app-db", prompted: true, line: []string{"database", "postgres", "add", "app-db", "postgres://app@10.0.0.9/app"}}
 	defer func() { tcl.fillSeen = fillInfo{} }()
 	promptNext(tcl)
-	for _, want := range []string{"Next time: komando database postgres add app-db postgres://app@10.0.0.9/app", "Next: komando database postgres test app-db · komando database postgres show app-db"} {
+	for _, want := range []string{"Next time: komando database postgres add app-db postgres://app@10.0.0.9/app", "Next: komando test app-db · komando database postgres show app-db"} {
 		if !strings.Contains(drawn.String(), want) {
 			t.Errorf("%q not in:\n%s", want, drawn)
 		}

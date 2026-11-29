@@ -34,11 +34,30 @@ func TestPolicyCheckText(t *testing.T) {
 	}
 }
 
+// Every kind of add has its body, and every provider of its type has an add
+// whose help (the table's, which a person sees) names the type.
 func TestConnAddKindsExist(t *testing.T) {
+	root := newRoot(tcl)
 	for k := range connAddKinds {
-		c := connAddCmdFor(k)
-		if c.Name() != "add" || !strings.Contains(c.Short, connAddKinds[k].what) {
-			t.Errorf("%s add: %q %q", k, c.Name(), c.Short)
+		if c := connAddCmdFor(k); c.Name() != "add" {
+			t.Errorf("%s: the add body is %q", k, c.Name())
+		}
+		typ, adds := typeWord(k), 0
+		for _, p := range findCmd(t, root, typ).Commands() {
+			if p.Hidden || !p.HasSubCommands() {
+				continue
+			}
+			c, _, err := p.Find([]string{"add"})
+			if err != nil || c == p {
+				continue // a provider with no add of its own (cluster swarm: O-41)
+			}
+			adds++
+			if !strings.Contains(c.Short, " "+typ+" ") {
+				t.Errorf("%s %s add: %q does not name the %s", typ, p.Name(), c.Short, typ)
+			}
+		}
+		if adds == 0 {
+			t.Errorf("%s: no provider has an add", typ)
 		}
 	}
 }

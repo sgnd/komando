@@ -330,15 +330,24 @@ func TestFormAddAloneForAgents(t *testing.T) {
 
 // An add of a type called without arguments is a usage error that gives the
 // provider's own example and says a person can type it alone at a terminal.
+// An add inside an area of the type (database KIND user add) adds no entry:
+// alone it is the usage error that names what it takes.
 func TestTypedAddAloneNamesItsOwnExample(t *testing.T) {
 	invHome(t)
-	seen := 0
+	seen, areas := 0, 0
 	for _, l := range capability.All() {
 		if l.State != capability.Built || l.Verb != "add" || !slices.Contains(connTypes, l.Type) {
 			continue
 		}
 		path := strings.Join(l.Key.Path(), " ")
 		_, e := invRun(t, l.Key.Path()...)
+		if l.Area != "" {
+			if e == nil || e.Code != "USAGE" || !strings.HasPrefix(e.Message, path+" takes NAME ") {
+				t.Errorf("%s alone: %+v", path, e)
+			}
+			areas++
+			continue
+		}
 		if e == nil || e.Code != "USAGE" || !strings.Contains(e.Message, "komando "+path+" needs a name") ||
 			!strings.Contains(e.Hint, "for example: komando "+path+" ") || !strings.Contains(e.Hint, "`komando "+path+"` alone at a terminal") {
 			t.Errorf("%s alone: %+v", path, e)
@@ -347,6 +356,9 @@ func TestTypedAddAloneNamesItsOwnExample(t *testing.T) {
 	}
 	if seen < 20 {
 		t.Errorf("only %d adds of a type found", seen)
+	}
+	if areas < 5 {
+		t.Errorf("only %d adds in an area found (database KIND user add: 5 providers)", areas)
 	}
 }
 
