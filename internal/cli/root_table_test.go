@@ -851,11 +851,8 @@ func moveJoinsTwoOldEntries(t *testing.T) {
 // and snippet show are hidden wrappers of the list commands (C8 review).
 var relaxedNewReads = map[string]bool{"group.show": true, "snippet.show": true}
 
-// relaxedV017Gone are the v0.17 IDs that had a gateNoNetwork entry and left
-// the source with the conn group (cut step D, adc5fddf): the list, show and
-// test of every type's entries, which inventoryHandlers sets again on the new
-// leaves because they read only entries of the inventory. Written here so the
-// check still sees where those entries came from.
+// relaxedV017Gone are v0.17 IDs with a gateNoNetwork entry that left with the
+// conn group (cut step D); inventoryHandlers sets it again on the typed leaves.
 var relaxedV017Gone = map[string]bool{"conn.list": true, "conn.show": true, "conn.test": true}
 
 // relaxedEntryOK says whether leaf l may hold an entry in table name that is
