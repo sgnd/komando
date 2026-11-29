@@ -49,7 +49,7 @@ check "registry: the refusal points at ca= first" True "$($K registry oci image 
 docker compose -p "$PROJECT" -f "$E2E/compose.yml" exec -T regtls cat /certs/ca.crt | $K credential token add regtls-ca >/dev/null
 q $K registry oci edit regtls --url 'registry://e2e@registry.lab.test?ca=credential:regtls-ca'
 check "registry: ?ca=credential:NAME trusts the private CA (name looked up on bastion)" True "$($K registry oci image list regtls | jget 'd["ok"]')"
-check "registry: conn test logs in with ca=" login "$($K test regtls | jget 'd["data"]["results"][0]["detail"]["check"]')"
+check "registry: test logs in with ca=" login "$($K test regtls | jget 'd["data"]["results"][0]["detail"]["check"]')"
 check "registry: ca= is not a doctor warning" False "$($K doctor | jget 'any(c["name"] == "security:conn:regtls" for c in d["data"]["security"])')"
 q $K registry oci edit regtls --url 'registry://e2e@registry.lab.test?tls=skip-verify'
 check "registry: ?tls=skip-verify works without the CA" True "$($K registry oci image list regtls | jget 'd["ok"]')"

@@ -20,7 +20,7 @@ if [ "$($K test admin-ch | jget 'd["data"]["results"][0]["ok"]' 2>/dev/null)" !=
   set -e
   return 0
 fi
-check "clickhouse conn test logs in through --via" login "$($K test admin-ch | jget 'd["data"]["results"][0]["detail"]["check"]')"
+check "clickhouse test logs in through --via" login "$($K test admin-ch | jget 'd["data"]["results"][0]["detail"]["check"]')"
 check "clickhouse create database needs --write" WRITE_REQUIRES_FLAG "$($K database clickhouse query admin-ch 'create database e2e_ch' | jget 'd["error"]["code"]')"
 q $K database clickhouse query admin-ch --write 'create database e2e_ch'
 q $K database clickhouse add shop-ch 'clickhouse://admin@clickhouse:8123/e2e_ch' --via bastion --credential ch-admin

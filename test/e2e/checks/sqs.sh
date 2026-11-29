@@ -1,5 +1,5 @@
 # shellcheck shell=bash
-# Amazon SQS through --via bastion, answered by the lab's moto: conn test
+# Amazon SQS through --via bastion, answered by the lab's moto: test
 # logs in (keys in the URL, then an AWS profile), a queue is created (dry
 # run first), messages go in, peek receives them with a visibility timeout
 # of 0 and takes none away, and purge and rm need --allow-dangerous.
@@ -9,8 +9,8 @@ printf '[e2e-sqs]\naws_access_key_id = test\naws_secret_access_key = test\n' > "
 SQSENV=(env AWS_SHARED_CREDENTIALS_FILE="$TMP/aws-sqs-credentials" AWS_CONFIG_FILE=/dev/null AWS_EC2_METADATA_DISABLED=true)
 q $K queue sqs add sqs 'sqs://test@us-east-1?endpoint=http://moto:5000' --via bastion --credential sqs-secret
 q $K queue sqs add sqs-profile 'sqs://us-east-1?endpoint=http://moto:5000' --via bastion --option aws_profile=e2e-sqs
-check "sqs conn test logs in with keys through --via" login "$($K test sqs | jget 'd["data"]["results"][0]["detail"]["check"]')"
-check "sqs conn test logs in with an AWS profile" login "$("${SQSENV[@]}" $K test sqs-profile | jget 'd["data"]["results"][0]["detail"]["check"]')"
+check "sqs test logs in with keys through --via" login "$($K test sqs | jget 'd["data"]["results"][0]["detail"]["check"]')"
+check "sqs test logs in with an AWS profile" login "$("${SQSENV[@]}" $K test sqs-profile | jget 'd["data"]["results"][0]["detail"]["check"]')"
 check "sqs http endpoint across the network is refused" INSECURE_PROTOCOL "$($K queue sqs add sqs-plain 'sqs://us-east-1?endpoint=http://sqs.example.com' | jget 'd["error"]["code"]')"
 check "sqs info names the region" us-east-1 "$($K queue sqs info sqs | jget 'd["data"]["region"]')"
 check "sqs create --dry-run makes nothing" QUEUE_NOT_FOUND "$($K --dry-run queue sqs topic create sqs e2e-orders >/dev/null; $K queue sqs topic show sqs e2e-orders | jget 'd["error"]["code"]')"

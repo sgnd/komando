@@ -19,7 +19,7 @@ fi
 BQC exec -T bigquery cat /e2e/ca.crt | $K credential token add bq-ca >/dev/null
 BQC exec -T bigquery cat /e2e/sa.json | $K credential password add bq-sa >/dev/null
 q $K database bigquery add bq 'bigquery://e2e-project/shop?location=EU&endpoint=https://bigquery.e2e.internal&ca=credential:bq-ca' --via bastion --credential bq-sa
-check "bigquery conn test logs in with a service account key through --via" login "$($K test bq | jget 'd["data"]["results"][0]["detail"]["check"]')"
+check "bigquery test logs in with a service account key through --via" login "$($K test bq | jget 'd["data"]["results"][0]["detail"]["check"]')"
 check "bigquery reads with a ? placeholder" "['hi', 42]" "$($K database bigquery query bq 'select ? as greeting, 42 as n' --arg hi | jget 'd["data"]["results"][0]["rows"][0]')"
 check "bigquery insert needs --write" WRITE_REQUIRES_FLAG "$($K database bigquery query bq "insert into shop.orders values (1, 'pen')" | jget 'd["error"]["code"]')"
 check "bigquery a dry run is BigQuery's dry run" 1024 "$($K database bigquery query bq --write --dry-run "insert into shop.orders values (1, 'pen')" | jget 'd["data"]["results"][0]["bytes_processed"]')"

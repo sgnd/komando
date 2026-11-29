@@ -21,7 +21,7 @@ if [ "$($K test sys-ora | jget 'd["data"]["results"][0]["ok"]' 2>/dev/null)" != 
   set -e
   return 0
 fi
-check "oracle conn test logs in through --via" login "$($K test sys-ora | jget 'd["data"]["results"][0]["detail"]["check"]')"
+check "oracle test logs in through --via" login "$($K test sys-ora | jget 'd["data"]["results"][0]["detail"]["check"]')"
 check "oracle create user needs --write" WRITE_REQUIRES_FLAG "$($K database oracle query sys-ora 'create user e2e_shop identified by x' | jget 'd["error"]["code"]')"
 q $K db user add sys-ora e2e_shop --password-ref credential:ora-shop --allow-dangerous
 q $K database oracle query sys-ora --write --allow-dangerous 'grant create table, create sequence, unlimited tablespace to e2e_shop'

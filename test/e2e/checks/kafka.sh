@@ -1,5 +1,5 @@
 # shellcheck shell=bash
-# Kafka through --via bastion: conn test logs in, a topic is created
+# Kafka through --via bastion: test logs in, a topic is created
 # (dry run first), a message goes in and peek reads it back without a
 # consumer group, and purge and rm need --allow-dangerous.
 set +e
@@ -10,7 +10,7 @@ for _ in $(seq 1 60); do
 done
 q $K queue kafka add events kafka://kafka:9092 --via bastion
 for _ in $(seq 1 30); do [ "$($K test events | jget 'd["data"]["results"][0]["ok"]' 2>/dev/null)" = True ] && break; sleep 1; done
-check "kafka conn test logs in through --via" login "$($K test events | jget 'd["data"]["results"][0]["detail"]["check"]')"
+check "kafka test logs in through --via" login "$($K test events | jget 'd["data"]["results"][0]["detail"]["check"]')"
 check "kafka info lists the advertised broker" kafka:9092 "$($K queue kafka info events | jget 'd["data"]["brokers"][0]["address"]')"
 check "kafka create --dry-run makes nothing" True "$($K --dry-run queue kafka topic create events e2e-orders --partitions 2 --replicas 1 | jget 'd["data"]["dry_run"]')"
 check "kafka ls is empty after the dry run" 0 "$($K queue kafka topic list events 'e2e-*' | jget 'd["data"]["count"]')"

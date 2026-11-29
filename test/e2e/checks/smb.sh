@@ -8,7 +8,7 @@ echo -n deploypass | $K credential password add smb-pass >/dev/null
 q $K storage smb add smb-files 'smb://WORKGROUP;deploy@samba/files/e2e' --via bastion --credential smb-pass
 q $K storage smb add smb-noshare 'smb://WORKGROUP;deploy@samba/nope' --via bastion --credential smb-pass # the same login as smb-files
 for _ in $(seq 1 30); do [ "$($K test smb-files | jget 'd["data"]["results"][0]["ok"]' 2>/dev/null)" = True ] && break; sleep 1; done
-check "smb conn test reaches the share through --via" True "$($K test smb-files | jget 'd["data"]["results"][0]["ok"]')"
+check "smb test reaches the share through --via" True "$($K test smb-files | jget 'd["data"]["results"][0]["ok"]')"
 echo e2esmb > "$TMP/e2esmb.txt"
 check "smb upload into a folder keeps the name" t-e2esmb/dir/e2esmb.txt "$($K copy "$TMP/e2esmb.txt" smb-files:t-e2esmb/dir/ | jget 'd["data"]["key"]')"
 check "smb upload again replaces" True "$($K copy "$TMP/e2esmb.txt" smb-files:t-e2esmb/dir/ | jget 'd["data"]["replaced"]')"

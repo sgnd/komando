@@ -52,7 +52,7 @@ check "group mv --yes" True "$($K group mv "$N" "$N-all" --yes | jget 'd["data"]
 check "group mv: members follow" 2 "$($K group list "$N-all" | jget 'len(d["data"]["members"])')"
 
 q $K host ssh remove "$N-target" "$R-solo" --yes
-q $K conn rm "$N-db"
+q $K database postgres remove "$N-db"
 q $K host ssh remove "$N-jump"
 q $K credential key remove "$N-key2" --delete-file --allow-dangerous
 q $K credential password remove "$N-pass" --allow-dangerous
@@ -70,8 +70,8 @@ OUT=$($K rename --starts-with "$R-" "$N-" --in-notes --in-labels)
 check "rename --in-notes: names, patterns and @group follow" "db $R as role $R-ro on $N-db; nodes $N-app*; group @$N" "$($K host ssh show "$N-app" | jget 'd["data"]["notes"]')"
 check "rename --in-notes: OLD without - is kept" True "$(echo "$OUT" | jget 'any(k["name"] == "'"$R"'" and k["field"] == "notes" for k in d["data"]["kept"])')"
 check "rename --in-notes: a name in a conn URL is kept" True "$(echo "$OUT" | jget 'any(k["name"] == "'"$R"'-ro" and "URL of conn '"$N"'-db" in k["reason"] for k in d["data"]["kept"])')"
-check "rename --in-labels: host= follows" "$N-app" "$($K conn show "$N-db" | jget 'd["data"]["labels"]["host"]')"
-check "rename --in-labels: OLD without - stays" "$R" "$($K conn show "$N-db" | jget 'd["data"]["labels"]["team"]')"
-q $K conn rm "$N-db"
+check "rename --in-labels: host= follows" "$N-app" "$($K database postgres show "$N-db" | jget 'd["data"]["labels"]["host"]')"
+check "rename --in-labels: OLD without - stays" "$R" "$($K database postgres show "$N-db" | jget 'd["data"]["labels"]["team"]')"
+q $K database postgres remove "$N-db"
 q $K host ssh remove "$N-app"
 q $K credential password remove "$N-ro" --allow-dangerous

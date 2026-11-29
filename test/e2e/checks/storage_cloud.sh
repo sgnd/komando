@@ -18,7 +18,7 @@ q $K storage azblob add cloud-az 'azblob://devstoreaccount1@media/e2e?endpoint=h
 q $K storage gcs add cloud-gcs 'gs://media/e2e?endpoint=http://gcs:4443' --via bastion
 q $K storage webdav add cloud-dav 'webdav://deploy@webdav:8080/e2e?insecure=1' --via bastion --credential files-pass
 
-check "conn test reaches azure blob through --via" True "$($K test cloud-az | jget 'd["data"]["results"][0]["ok"]')"
+check "test reaches azure blob through --via" True "$($K test cloud-az | jget 'd["data"]["results"][0]["ok"]')"
 echo e2ecloud > "$TMP/e2ecloud.txt"
 for c in cloud-az cloud-gcs cloud-dav; do
   check "$c upload into a folder keeps the name" t-e2ecloud/dir/e2ecloud.txt "$($K copy "$TMP/e2ecloud.txt" "$c:t-e2ecloud/dir/" | jget 'd["data"]["key"]')"

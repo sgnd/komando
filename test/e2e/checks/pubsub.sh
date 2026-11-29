@@ -1,12 +1,12 @@
 # shellcheck shell=bash
 # Google Cloud Pub/Sub through --via bastion, answered by the emulator:
-# conn test, a topic and a subscription are created (dry run first),
+# test, a topic and a subscription are created (dry run first),
 # messages go in, peek pulls them and gives every one back, and purge and
 # rm need --allow-dangerous.
 set +e
 q $K queue pubsub add pubsub1 'pubsub://test-project?endpoint=http://pubsub:8085' --via bastion
 for _ in $(seq 1 60); do [ "$($K test pubsub1 | jget 'd["data"]["results"][0]["ok"]' 2>/dev/null)" = True ] && break; sleep 1; done
-check "pubsub conn test through --via" login "$($K test pubsub1 | jget 'd["data"]["results"][0]["detail"]["check"]')"
+check "pubsub test through --via" login "$($K test pubsub1 | jget 'd["data"]["results"][0]["detail"]["check"]')"
 check "pubsub http endpoint across the network is refused" INSECURE_PROTOCOL "$($K queue pubsub add gcp-plain 'pubsub://test-project?endpoint=http://pubsub.example.com:8085' | jget 'd["error"]["code"]')"
 check "pubsub info names the project" test-project "$($K queue pubsub info pubsub1 | jget 'd["data"]["project"]')"
 check "pubsub create --dry-run makes nothing" TOPIC_NOT_FOUND "$($K --dry-run queue pubsub topic create pubsub1 e2e-orders >/dev/null; $K queue pubsub topic show pubsub1 e2e-orders | jget 'd["error"]["code"]')"

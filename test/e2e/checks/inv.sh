@@ -137,19 +137,19 @@ q $K host ssh add t-e2einv8 agent@10.9.9.8
 q $K host ssh add t-e2einv9 agent@10.9.9.9 --via t-e2einv8
 q $K cache redis add t-e2einva redis://10.9.9.10:6379/0 --via t-e2einv8
 check "rm a via host names every user" "True True" \
-  "$($K host ssh remove t-e2einv8 | jget 'str("t-e2einv9" in d["error"]["message"]) + " " + str("conn edit t-e2einva --unset via" in d["error"]["hint"])' || true)"
+  "$($K host ssh remove t-e2einv8 | jget 'str("t-e2einv9" in d["error"]["message"]) + " " + str("cache redis edit t-e2einva --unset via" in d["error"]["hint"])' || true)"
 # group create/rm take several names
 check "group create takes several names" ok "$($K group create t-e2einvg t-e2einv8 t-e2einv9 | code)"
 check "group remove takes several names" ok "$($K group remove t-e2einvg t-e2einv8 t-e2einv9 | code)"
 q $K cache redis remove t-e2einva
 q $K host ssh remove t-e2einv8 t-e2einv9
-# import: the TLS default of conn add, a next step, a protected conn skipped in the dry run too
+# import: the TLS default of the add commands, a next step, a protected conn skipped in the dry run too
 printf 'REDIS_URL=redis://:pw@t-e2einv.example:6379/0\nDATABASE_URL=postgres://app:pw@t-e2einv.example:5432/shop\n' >"$TMP/inv.env"
 o=$($K import env "$TMP/inv.env" --group t-e2einvi)
 check "import skips a clear-text login over the network" True "$(jget 'any(s["name"] == "redis" and "without TLS" in s["reason"] for s in d["data"]["skipped"])' <<<"$o")"
-check "import gives a database verified TLS" True "$($K conn show database | jget '"sslmode=verify-full" in d["data"]["url"]')"
+check "import gives a database verified TLS" True "$($K database postgres show database | jget '"sslmode=verify-full" in d["data"]["url"]')"
 check "import says what to run next" "komando test @t-e2einvi" "$(jget 'd["data"]["next"]' <<<"$o")"
-q $K conn rm database
+q $K database postgres remove database
 q $K credential password remove database-pass --allow-dangerous
 printf '{"format":"komando-export/1","conns":[{"name":"maria","kind":"mysql","url":"mysql://x@10.9.9.9:3306/x?tls=true"}]}' >"$TMP/inv-maria.json"
 check "import --overwrite --dry-run skips a protected conn" "maria []" \

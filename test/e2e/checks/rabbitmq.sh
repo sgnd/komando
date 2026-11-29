@@ -1,5 +1,5 @@
 # shellcheck shell=bash
-# RabbitMQ through --via bastion, with the management API: conn test logs
+# RabbitMQ through --via bastion, with the management API: test logs
 # in, a quorum queue is created (dry run first), a message goes in, peek
 # shows it and gives it back (redelivered), and purge and rm need
 # --allow-dangerous.
@@ -9,7 +9,7 @@ set +e
 echo -n rabbitpass | $K credential password add rabbit-pass >/dev/null
 q $K queue rabbitmq add jobs 'amqp://app@rabbitmq:5672/%2F?management=15672' --via bastion --credential rabbit-pass
 for _ in $(seq 1 30); do [ "$($K test jobs | jget 'd["data"]["results"][0]["ok"]' 2>/dev/null)" = True ] && break; sleep 1; done
-check "rabbitmq conn test logs in through --via" login "$($K test jobs | jget 'd["data"]["results"][0]["detail"]["check"]')"
+check "rabbitmq test logs in through --via" login "$($K test jobs | jget 'd["data"]["results"][0]["detail"]["check"]')"
 check "rabbitmq info through the management API" True "$($K queue rabbitmq info jobs | jget 'd["data"]["management"] and len(d["data"]["nodes"]) == 1')"
 check "rabbitmq create --dry-run makes nothing" QUEUE_NOT_FOUND "$($K --dry-run queue rabbitmq topic create jobs e2e-emails --type quorum >/dev/null; $K queue rabbitmq topic show jobs e2e-emails | jget 'd["error"]["code"]')"
 check "rabbitmq create" quorum "$($K queue rabbitmq topic create jobs e2e-emails --type quorum | jget 'd["data"]["type"]')"

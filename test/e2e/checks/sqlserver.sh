@@ -23,7 +23,7 @@ if [ "$(MSC ps -q --status running mssql 2>/dev/null)" = "" ]; then
   set -e
   return 0
 fi
-check "sqlserver conn test logs in through --via" login "$($K test sa-mssql | jget 'd["data"]["results"][0]["detail"]["check"]')"
+check "sqlserver test logs in through --via" login "$($K test sa-mssql | jget 'd["data"]["results"][0]["detail"]["check"]')"
 check "create database needs --write" WRITE_REQUIRES_FLAG "$($K database sqlserver query sa-mssql 'create database e2e_sales' | jget 'd["error"]["code"]')"
 q $K database sqlserver query sa-mssql --write 'create database e2e_sales'
 q $K database sqlserver add shop-mssql 'sqlserver://sa@mssql:1433/e2e_sales' --via bastion --credential mssql-sa

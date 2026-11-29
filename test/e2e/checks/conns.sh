@@ -5,25 +5,26 @@
 for _ in $(seq 1 30); do curl -sf "http://127.0.0.1:$E2E_BAO/v1/sys/health" >/dev/null && break; sleep 1; done
 # a database always needs its password, so the secret manager's answer counts
 curl -sf -H "X-Vault-Token: e2e-root" -d '{"data":{"pgpass":"apppass"}}' "http://127.0.0.1:$E2E_BAO/v1/secret/data/pg" >/dev/null
-# E1 (format 3): a conn keeps its password as credential:NAME only; an outside
-# store on the field is refused. The logins through OpenBao and Vaultwarden
-# come back with C485 (`komando credential`), which adds store items.
-check "a conn's password in OpenBao is refused" REFERENCE_UNSUPPORTED "$($K conn add pg-bao 'postgres://app@pg:5432/app?sslmode=disable' --via bastion --password-ref 'vault:secret/pg#pgpass' 2>&1 | jget 'd["error"]["code"]' || true)"
+# E1 (format 3): a conn keeps its password as the name of a saved credential
+# only (--credential NAME); an outside store on the field is refused. The logins
+# through OpenBao and Vaultwarden come back with C485 (`komando credential`),
+# which adds store items.
+check "a conn's password in OpenBao is refused" USAGE "$($K database postgres add pg-bao 'postgres://app@pg:5432/app?sslmode=disable' --via bastion --credential 'vault:secret/pg#pgpass' 2>&1 | jget 'd["error"]["code"]' || true)"
 check "the refusal wrote no conn" False "$($K list | jget '"pg-bao" in json.dumps(d)')"
 # Bitwarden (Vaultwarden): an account made the way a Bitwarden client makes it, read by komando
 for _ in $(seq 1 30); do curl -sf "http://127.0.0.1:$E2E_VW/alive" >/dev/null && break; sleep 1; done
 (cd "$ROOT" && go run ./test/e2e/bwseed "http://127.0.0.1:$E2E_VW" e2e@example.com 'e2e master pw' shop-pg apppass) >/dev/null
-check "a conn's password in Vaultwarden is refused" REFERENCE_UNSUPPORTED "$($K conn add pg-bw 'postgres://app@pg:5432/app?sslmode=disable' --via bastion --password-ref 'bw://shop-pg/password' 2>&1 | jget 'd["error"]["code"]' || true)"
+check "a conn's password in Vaultwarden is refused" USAGE "$($K database postgres add pg-bw 'postgres://app@pg:5432/app?sslmode=disable' --via bastion --credential 'bw://shop-pg/password' 2>&1 | jget 'd["error"]["code"]' || true)"
 # database postgres shell is komando's own SQL shell: no psql or mysql on PATH
 check "database postgres shell on PostgreSQL" 42 "$(ptyrun 'select 41 + 1 as answer;\n\q\n' env PATH=/usr/bin:/bin "$K" database postgres shell pg | tr -d '\r' | grep -E '^ *42 *$' | tr -d ' ' | head -1 || true)"
 check "database postgres shell is read-only" True "$(ptyrun 'create table nope(x int);\n\q\n' env PATH=/usr/bin:/bin "$K" database postgres shell pg | grep -q 'the shell is read-only' && echo True)"
 check "database postgres shell \\write allows changes after a yes" True "$(ptyrun '\write\ny\ncreate temporary table t_e2e(x int);\ninsert into t_e2e values (1);\n\q\n' env PATH=/usr/bin:/bin "$K" database postgres shell pg --yes | tr -d '\r' | grep -q '1 row affected' && echo True)"
 check "database postgres shell \\d lists tables" True "$(ptyrun '\d\n\q\n' env PATH=/usr/bin:/bin "$K" database postgres shell pg | grep -q 'table\|relation' && echo True)"
-check "conn test via bastion" 4 "$($K test all | jget 'd["data"]["summary"]["ok"]')"
-check "conn test logs in" login "$($K test pg | jget 'd["data"]["results"][0]["detail"]["check"]')"
+check "test via bastion" 4 "$($K test all | jget 'd["data"]["summary"]["ok"]')"
+check "test logs in" login "$($K test pg | jget 'd["data"]["results"][0]["detail"]["check"]')"
 echo -n wrongpass | $K credential password add pg-wrong >/dev/null
 q $K database postgres add pg-wrong 'postgres://app@pg:5432/app?sslmode=disable' --via bastion --credential pg-wrong
-check "conn test catches a wrong password" False "$($K test pg-wrong | jget 'd["data"]["results"][0]["ok"]' || true)"
+check "test catches a wrong password" False "$($K test pg-wrong | jget 'd["data"]["results"][0]["ok"]' || true)"
 q $K database postgres remove pg-wrong
 q $K database postgres edit pg --option statement_timeout=1s
 check "conn statement_timeout option is used" TIMEOUT "$($K database postgres query pg 'select pg_sleep(3)' | jget 'd["error"]["code"]' || true)"

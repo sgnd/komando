@@ -1,5 +1,5 @@
 # shellcheck shell=bash
-# NATS with JetStream through --via bastion: conn test logs in, a stream
+# NATS with JetStream through --via bastion: test logs in, a stream
 # is created (dry run first), messages go in, peek reads them by sequence
 # and takes none away, a consumer shows in groups and lag, and purge and
 # rm need --allow-dangerous.
@@ -12,7 +12,7 @@ done
 echo -n natspass | $K credential password add nats-pass >/dev/null
 q $K queue nats add stream 'nats://app@nats:4222' --via bastion --credential nats-pass
 for _ in $(seq 1 30); do [ "$($K test stream | jget 'd["data"]["results"][0]["ok"]' 2>/dev/null)" = True ] && break; sleep 1; done
-check "nats conn test logs in through --via" login "$($K test stream | jget 'd["data"]["results"][0]["detail"]["check"]')"
+check "nats test logs in through --via" login "$($K test stream | jget 'd["data"]["results"][0]["detail"]["check"]')"
 check "nats info sees JetStream" True "$($K queue nats info stream | jget 'd["data"]["jetstream"]')"
 check "nats create --dry-run makes nothing" STREAM_NOT_FOUND "$($K --dry-run queue nats topic create stream E2E_ORDERS --config 'subjects=e2e.orders.>' >/dev/null; $K queue nats topic show stream E2E_ORDERS | jget 'd["error"]["code"]')"
 check "nats create" workqueue "$($K queue nats topic create stream E2E_ORDERS --config 'subjects=e2e.orders.>' --config retention=workqueue | jget 'd["data"]["retention"]')"
