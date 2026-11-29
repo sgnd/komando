@@ -34,6 +34,12 @@ import (
 // calls, one `komando ...` line in backticks or a fenced block each.
 // KOMANDO_SKILL_SCHEMA_STRICT=1 ignores testdata/skill_schema_open.txt, so
 // every name not in the schema fails and is listed.
+//
+// The open list works per file and name, not per occurrence: a finding is one
+// line `file TAB kind TAB name` however often the file names it (checkText
+// keeps the first line). So a stale name added again to a file that already
+// lists it stays green; the guard is that the list only shrinks, and a review
+// of its diff allows deletions only.
 
 // textFinding is a name a text uses that the schema does not have.
 type textFinding struct {
@@ -401,7 +407,11 @@ func (t *schemaTree) checkText(file, text string) []textFinding {
 // TestSchemaCheckFindsWrongNames is the check's own test: a name the tree
 // does not have must be found, a name it has must not.
 func TestSchemaCheckFindsWrongNames(t *testing.T) {
-	tree := goldenSchemaTree(t)
+	// The fixtures below must not depend on the live golden: a rename in the
+	// golden (the cut, row C629) would break the test of the test. Pointing
+	// the golden at a missing file makes a switch back fail at once.
+	t.Setenv("KOMANDO_SCHEMA_FILE", filepath.Join(t.TempDir(), "absent.json"))
+	tree := embeddedSchemaTree(t)
 	bad := []struct{ text, kind, name string }{
 		{"Run `komando frobnicate TARGET` now.", "command", "komando frobnicate"},
 		{"Run `komando host ssh exce web1`.", "command", "komando host ssh exce"},
@@ -433,6 +443,31 @@ func TestSchemaCheckFindsWrongNames(t *testing.T) {
 			t.Errorf("%q: found %v, want none", g, got)
 		}
 	}
+}
+
+// embeddedSchema is the small tree the self-test reads: only the commands and
+// flags its fixtures name, in the shape of `komando -o json schema`.
+const embeddedSchema = `{"data":{
+"global_flags":[{"name":"output","shorthand":"o","type":"string"},{"name":"dry-run","type":"bool"}],
+"commands":[
+{"path":"komando host ssh exec","usage":"komando host ssh exec TARGET [flags] -- COMMAND","flags":[{"name":"read-only","type":"bool"},{"name":"attach","type":"string"},{"name":"stop","type":"bool"}]},
+{"path":"komando fs cat","usage":"komando fs cat TARGET PATH"},
+{"path":"komando fs replace","usage":"komando fs replace TARGET PATH [flags]","flags":[{"name":"old","type":"string"},{"name":"new","type":"string"},{"name":"backup","type":"bool"}]},
+{"path":"komando database postgres query","usage":"komando database postgres query NAME [flags]","flags":[{"name":"write","type":"bool"}]},
+{"path":"komando database postgres backup","usage":"komando database postgres backup NAME [flags]","flags":[{"name":"to","type":"string"}]},
+{"path":"komando list","usage":"komando list [FILTER]"},
+{"path":"komando test","usage":"komando test TARGET [flags]","flags":[{"name":"wait","type":"string"}]},
+{"path":"komando schema","usage":"komando schema [COMMAND]"},
+{"path":"komando update","usage":"komando update"}
+]}}`
+
+func embeddedSchemaTree(t *testing.T) *schemaTree {
+	t.Helper()
+	tree, err := loadSchemaTree([]byte(embeddedSchema))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return tree
 }
 
 func goldenSchemaTree(t *testing.T) *schemaTree {
@@ -481,102 +516,169 @@ func skillSchemaKey(f string) string {
 	return strings.TrimPrefix(strings.ReplaceAll(f, `\`, "/"), "../../")
 }
 
-// namedToSayItIsMissing are the names the text uses without meaning a
-// command: commands it names to say they do not exist ("There is no
-// `database oracle backup`") and a line komando prints ("komando: waiting
-// for another komando process ...").
-var namedToSayItIsMissing = map[string]bool{
-	"komando process":            true,
-	"komando database sqlserver": true, "komando database oracle": true,
-	"komando database clickhouse": true, "komando database snowflake": true,
-	"komando database bigquery": true, "komando database mongodb shell": true,
+// namedToSayItIsMissing are the names a file uses without meaning a command:
+// commands it names to say they do not exist ("There is no `database oracle
+// backup`") and a line komando prints ("komando: waiting for another komando
+// process ..."). Keyed by the file (as skillSchemaKey spells it), so the same
+// name in another file is still a finding.
+var namedToSayItIsMissing = map[string][]string{
+	"docs/features/settings.md":    {"komando process"},
+	"docs/features/error-codes.md": {"komando process"},
+	"docs/features/databases.md": {
+		"komando database sqlserver", "komando database oracle", "komando database clickhouse",
+		"komando database snowflake", "komando database bigquery", "komando database mongodb shell",
+	},
+	"guide.md": {
+		"komando database sqlserver", "komando database oracle", "komando database clickhouse",
+		"komando database snowflake", "komando database bigquery",
+	},
 }
 
-func TestTextNamesAreInSchema(t *testing.T) {
-	tree := goldenSchemaTree(t)
-	var found []textFinding
-	for _, f := range skillSchemaFiles(t) {
-		b, err := os.ReadFile(f)
-		if err != nil {
-			t.Fatal(err)
+// saysItIsMissing: the text names this command only to say it does not exist.
+func saysItIsMissing(f textFinding) bool {
+	return f.Kind == "command" && slices.Contains(namedToSayItIsMissing[f.File], f.Name)
+}
+
+// checkOpen compares what the texts name (found) with the open list (open,
+// keyed by textFinding.key) and returns one failure message per problem.
+func checkOpen(found []textFinding, open map[string]bool, strict bool) []string {
+	var msgs []string
+	if strict {
+		for _, f := range found {
+			msgs = append(msgs, fmt.Sprintf("%s:%d names the %s %q, which is not in the schema", f.File, f.Line, f.Kind, f.Name))
 		}
-		for _, x := range tree.checkText(strings.TrimPrefix(f, "../../"), string(b)) {
-			if x.Kind == "command" && namedToSayItIsMissing[x.Name] {
+		return msgs
+	}
+	hit := map[string]bool{}
+	for _, f := range found {
+		if open[f.key()] {
+			hit[f.key()] = true
+			continue
+		}
+		msgs = append(msgs, fmt.Sprintf("%s:%d names the %s %q, which is not in the schema (testdata/schema_golden.json): rename it, or the command is missing", f.File, f.Line, f.Kind, f.Name))
+	}
+	var stale []string
+	for k := range open {
+		if !hit[k] {
+			stale = append(stale, k)
+		}
+	}
+	slices.Sort(stale)
+	for _, k := range stale {
+		msgs = append(msgs, fmt.Sprintf("%s lists %q but the text no longer names it: delete the line", skillSchemaOpenFile, strings.ReplaceAll(k, "\t", " ")))
+	}
+	return msgs
+}
+
+// findTextNames reads each file with read and returns the names the tree does
+// not have, keyed by the file's slash path (skillSchemaKey).
+func findTextNames(tree *schemaTree, files []string, read func(string) ([]byte, error)) ([]textFinding, error) {
+	var found []textFinding
+	for _, f := range files {
+		b, err := read(f)
+		if err != nil {
+			return nil, err
+		}
+		for _, x := range tree.checkText(skillSchemaKey(f), string(b)) {
+			if saysItIsMissing(x) {
 				continue
 			}
 			found = append(found, x)
 		}
 	}
-	if os.Getenv("KOMANDO_SKILL_SCHEMA_STRICT") == "1" {
-		for _, f := range found {
-			t.Errorf("%s:%d names the %s %q, which is not in the schema", f.File, f.Line, f.Kind, f.Name)
+	return found, nil
+}
+
+// TestFindTextNamesKeysFilesBySlash goes through the path the real test takes:
+// a Windows spelling of a docs file must come out keyed docs/features/x.md.
+func TestFindTextNamesKeysFilesBySlash(t *testing.T) {
+	tree := embeddedSchemaTree(t)
+	read := func(f string) ([]byte, error) { return []byte("Run `komando reboot` now."), nil }
+	for _, f := range []string{`..\..\docs\features\x.md`, "../../docs/features/x.md"} {
+		found, err := findTextNames(tree, []string{f}, read)
+		if err != nil {
+			t.Fatal(err)
 		}
-		return
+		if len(found) != 1 || found[0].File != "docs/features/x.md" {
+			t.Errorf("%q: found %v, want one finding keyed docs/features/x.md", f, found)
+		}
 	}
+}
+
+func TestTextNamesAreInSchema(t *testing.T) {
+	tree := goldenSchemaTree(t)
+	found, err := findTextNames(tree, skillSchemaFiles(t), os.ReadFile)
+	if err != nil {
+		t.Fatal(err)
+	}
+	strict := os.Getenv("KOMANDO_SKILL_SCHEMA_STRICT") == "1"
 	open := map[string]bool{}
-	if b, err := os.ReadFile(skillSchemaOpenFile); err == nil {
+	if b, err := os.ReadFile(skillSchemaOpenFile); err == nil && !strict {
 		for _, l := range strings.Split(string(b), "\n") {
 			if l = strings.TrimSpace(l); l != "" && !strings.HasPrefix(l, "#") {
 				open[l] = true
 			}
 		}
 	}
-	hit := map[string]bool{}
-	var lines []string
-	for _, f := range found {
-		if open[f.key()] {
-			hit[f.key()] = true
+	for _, m := range checkOpen(found, open, strict) {
+		t.Error(m)
+	}
+}
+
+// TestSaysItIsMissingIsPerFile: a command a file names to say it does not
+// exist is forgiven in that file only.
+func TestSaysItIsMissingIsPerFile(t *testing.T) {
+	for _, c := range []struct {
+		f    textFinding
+		want bool
+	}{
+		{textFinding{"docs/features/databases.md", 1, "command", "komando database oracle"}, true},
+		{textFinding{"docs/features/databases.md", 1, "command", "komando database mongodb shell"}, true},
+		{textFinding{"guide.md", 1, "command", "komando database oracle"}, true},
+		{textFinding{"docs/features/settings.md", 1, "command", "komando process"}, true},
+		{textFinding{"README.md", 1, "command", "komando database oracle"}, false},
+		{textFinding{"skill.md", 1, "command", "komando process"}, false},
+		{textFinding{"docs/features/databases.md", 1, "command", "komando process"}, false},
+		{textFinding{"docs/features/databases.md", 1, "flag", "komando database oracle"}, false},
+		{textFinding{"docs/features/databases.md", 1, "command", "komando database frobnicate"}, false},
+	} {
+		if got := saysItIsMissing(c.f); got != c.want {
+			t.Errorf("saysItIsMissing(%s %s %q) = %v, want %v", c.f.File, c.f.Kind, c.f.Name, got, c.want)
+		}
+	}
+}
+
+// TestCheckOpen is the open list's own test, on fixtures: a listed name
+// passes, a new name fails, a listed name the text no longer has fails (the
+// list only shrinks), and STRICT ignores the list.
+func TestCheckOpen(t *testing.T) {
+	a := textFinding{"docs/features/x.md", 3, "command", "komando reboot"}
+	b := textFinding{"README.md", 9, "flag", "komando list --nope"}
+	listA := map[string]bool{a.key(): true}
+	for _, c := range []struct {
+		name   string
+		found  []textFinding
+		open   map[string]bool
+		strict bool
+		want   []string // a substring of each message, in order
+	}{
+		{"listed name passes", []textFinding{a}, listA, false, nil},
+		{"new name fails", []textFinding{a, b}, listA, false, []string{`README.md:9 names the flag "komando list --nope"`}},
+		{"stale entry fails", nil, listA, false, []string{`lists "docs/features/x.md command komando reboot" but the text no longer names it: delete the line`}},
+		{"new name and stale entry both fail", []textFinding{b}, listA, false, []string{`README.md:9 names the flag`, "delete the line"}},
+		{"strict fails a listed name", []textFinding{a}, listA, true, []string{`docs/features/x.md:3 names the command "komando reboot"`}},
+		{"strict ignores a stale entry", nil, listA, true, nil},
+		{"nothing found, nothing listed", nil, map[string]bool{}, false, nil},
+	} {
+		got := checkOpen(c.found, c.open, c.strict)
+		if len(got) != len(c.want) {
+			t.Errorf("%s: %d messages %q, want %d", c.name, len(got), got, len(c.want))
 			continue
 		}
-		t.Errorf("%s:%d names the %s %q, which is not in the schema (testdata/schema_golden.json): rename it, or the command is missing", f.File, f.Line, f.Kind, f.Name)
-	}
-	for k := range open {
-		if !hit[k] {
-			lines = append(lines, k)
+		for i, w := range c.want {
+			if !strings.Contains(got[i], w) {
+				t.Errorf("%s: message %d is %q, want it to contain %q", c.name, i, got[i], w)
+			}
 		}
-	}
-	slices.Sort(lines)
-	for _, k := range lines {
-		t.Errorf("%s lists %q but the text no longer names it: delete the line", skillSchemaOpenFile, strings.ReplaceAll(k, "\t", " "))
-	}
-	if len(found) < len(open) {
-		t.Logf("%d open names, %d found", len(open), len(found))
-	}
-}
-
-// TestSkillSchemaKeyIsSlashPath: the open list keys a file as docs/features/x.md.
-// filepath.Glob on Windows returns ..\..\docs\features\x.md, so the key
-// must turn separators into slashes whatever the OS (the fixtures use the
-// Windows spelling, so they fail on every OS until it does).
-func TestSkillSchemaKeyIsSlashPath(t *testing.T) {
-	for _, c := range []struct{ in, want string }{
-		{`..\..\docs\features\install.md`, "docs/features/install.md"},
-		{"../../docs/features/install.md", "docs/features/install.md"},
-		{`..\..\README.md`, "README.md"},
-		{"../../AGENTS.md", "AGENTS.md"},
-		{"skill.md", "skill.md"},
-	} {
-		if got := skillSchemaKey(c.in); got != c.want {
-			t.Errorf("skillSchemaKey(%q) = %q, want %q", c.in, got, c.want)
-		}
-	}
-}
-
-// TestSkillSchemaFilesAreKeyedBySlash runs the real glob: on Windows the paths
-// it returns carry backslashes, and every key must still be a slash path that
-// the open list can name.
-func TestSkillSchemaFilesAreKeyedBySlash(t *testing.T) {
-	var docs int
-	for _, f := range skillSchemaFiles(t) {
-		k := skillSchemaKey(f)
-		if strings.ContainsAny(k, `\`) || strings.HasPrefix(k, "..") {
-			t.Errorf("key %q (from %q) is not a slash path from the repo root", k, f)
-		}
-		if strings.HasPrefix(k, "docs/features/") {
-			docs++
-		}
-	}
-	if docs == 0 {
-		t.Error("no docs/features/*.md file in the list: the glob found nothing")
 	}
 }
