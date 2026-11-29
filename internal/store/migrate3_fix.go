@@ -13,7 +13,7 @@ import (
 // format 2, where a field that the move cannot take is fixed. It is the
 // one place the version is spelled: raise it when a newer v0.17 release
 // ships (TestLastFormat2ReleaseSpelledOnce).
-const LastFormat2Release = "v0.17.4"
+const LastFormat2Release = "v0.17.5"
 
 // installFormat2 is the install line of docs/features/install.md (macOS
 // and Linux) for LastFormat2Release.

@@ -4,12 +4,50 @@ import (
 	"bytes"
 	"io/fs"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 )
+
+// newestV017Tag is the highest v0.17.N tag of the repository's tag list
+// ("" when git or the tags are not there).
+func newestV017Tag(t *testing.T) string {
+	t.Helper()
+	out, err := exec.Command("git", "-C", filepath.Join("..", ".."), "tag", "--list", "v0.17.*").Output()
+	if err != nil {
+		return ""
+	}
+	best, bestN := "", -1
+	for _, tag := range strings.Fields(string(out)) {
+		n, err := strconv.Atoi(strings.TrimPrefix(tag, "v0.17."))
+		if err == nil && n > bestN {
+			best, bestN = tag, n
+		}
+	}
+	return best
+}
+
+// C781: LastFormat2Release names the newest v0.17 release, the one with the
+// last guard fix. A new v0.17 tag with the constant left behind sends people
+// to a release without that fix. CI fetches the tags for this test; where
+// there are none (a clone without tags) the test says so and skips, except
+// on GitHub, where a missing tag list is a failure.
+func TestLastFormat2ReleaseIsNewestV017Tag(t *testing.T) {
+	newest := newestV017Tag(t)
+	if newest == "" {
+		if os.Getenv("GITHUB_ACTIONS") != "" {
+			t.Fatal("no v0.17.* tag in the checkout: the test job must fetch tags (fetch-tags: true)")
+		}
+		t.Skip("no v0.17.* tag in this clone")
+	}
+	if LastFormat2Release != newest {
+		t.Fatalf("LastFormat2Release is %s, the newest v0.17 tag is %s: raise the constant (internal/store/migrate3_fix.go)", LastFormat2Release, newest)
+	}
+}
 
 // C558: the release a person installs to fix a store is spelled in one
 // place, LastFormat2Release, so that raising it changes every message,
