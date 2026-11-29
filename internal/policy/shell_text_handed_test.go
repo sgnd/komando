@@ -20,7 +20,7 @@ func TestHandedTextIsOneLevel(t *testing.T) {
 		{"cat <<'EOF' | sh\necho a\nEOF", []string{"echo a"}},
 		{"echo 'echo a' | sh; env -S 'tee /tmp/b'", []string{"echo a", "env tee /tmp/b "}}, // env runs the split words
 		{"echo $(bash <<< 'echo a')", []string{"echo a"}},                                  // a substitution's line
-		{"echo 'echo a' > /tmp/f | sh", nil},                                               // the output goes to the file
+		{"echo 'echo a' > /tmp/f | sh", []string{"echo a"}},                                // still read as piped, as Check reads it
 	} {
 		got, ok := HandedText(c.line)
 		if !ok || !slices.Equal(got, c.want) {
