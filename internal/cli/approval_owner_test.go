@@ -59,12 +59,12 @@ func TestMacDeviceOwner(t *testing.T) {
 			t.Errorf("%q: allowed %v, why %q, want %q", out, ok, got, why)
 		}
 	}
-	// the reason names the target and goes in through argv after the marker
-	args := macArgs(seen)
-	if args[4] != macArgMarker || args[7] != "komando: allow web-1.example.test" {
-		t.Errorf("argv %q", args[4:])
+	// the reason names the target and goes in with the texts after the marker
+	args := macInputs(seen)
+	if args[0] != macArgMarker || args[3] != "komando: allow web-1.example.test" {
+		t.Errorf("argv %q", args)
 	}
-	if strings.Contains(macAlertScript, "web-1.example.test") || strings.Contains(args[3], "web-1") {
+	if strings.Contains(macAlertScript, "web-1") {
 		t.Error("the target is in the script")
 	}
 	// the owner check runs only on the Allow once branch: Deny never calls it
@@ -117,9 +117,9 @@ func TestMacIgnoresApprovalCode(t *testing.T) {
 // C187 L2: the owner check has its own 50 s, passed in argv; the window
 // and the check together stay inside macWindowTimeout.
 func TestMacOwnerTimeoutBound(t *testing.T) {
-	args := macArgs(approvalView{raw: "t"})
-	if args[8] != "50" || windowGiveUp+ownerTimeout > macWindowTimeout {
-		t.Errorf("owner bound %q, window %v + %v > %v", args[8], windowGiveUp, ownerTimeout, macWindowTimeout)
+	args := macInputs(approvalView{raw: "t"})
+	if args[4] != "50" || windowGiveUp+ownerTimeout > macWindowTimeout {
+		t.Errorf("owner bound %q, window %v + %v > %v", args[4], windowGiveUp, ownerTimeout, macWindowTimeout)
 	}
 	if !strings.Contains(macAlertScript, "function owner(reason, secs)") {
 		t.Error("the owner check does not take its own bound")
@@ -161,7 +161,7 @@ func TestMacRevealOwnerReason(t *testing.T) {
 	if r := seen.ownerReason(); r != "komando: show \"credential:a\\u202eb\"" {
 		t.Errorf("reason %q", r)
 	}
-	if args := macArgs(*seen); strings.Contains(args[3], "credential:") {
+	if strings.Contains(macAlertScript, "credential:") {
 		t.Error("the secret name is in the script")
 	}
 }
