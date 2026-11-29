@@ -125,3 +125,74 @@ func TestGuardCmdTextIsRead(t *testing.T) {
 		`cmd /k "CMD"`,
 	})
 }
+
+// Handed-on text is read with every value a variable has anywhere on the
+// line, since the guard does not know which command hands it on: the one
+// before the line set it too. After a cd the line makes, a relative name
+// is read as after a cd the guard cannot follow.
+func TestGuardHandedTextRunsWhereTheLineIs(t *testing.T) {
+	home, _ := guardLineHome(t)
+	proj := t.TempDir()
+	// in '...' the line's own words name no file: only the text read
+	// with the line's values does
+	checkRefusedBy(t, home, proj, []string{
+		`f=~/.komando/state.json; bash <<< 'echo x > $f'`,
+		`bash <<< 'echo x > $HOME/.komando/state.json'; HOME=/tmp`,
+	}, keptAway)
+	checkRefusedBy(t, home, proj, []string{`cd ~ && bash <<< 'echo x > .komando/state.json'`}, "a cd on this line moved to")
+	checkRefusedBy(t, home, home, []string{
+		`bash <<< 'echo x > .komando/state.json'`,
+		// the guard reads the same text in /tmp for env -C: that read
+		// does not stand for the here-string's, which runs here
+		`env -C /tmp bash -c 'echo x > .komando/state.json'; bash <<< 'echo x > .komando/state.json'`,
+	}, keptAway)
+	checkLines(t, home, proj, []string{
+		`f=/tmp/out; bash <<< "echo x > $f"`,
+		`d=$(mktemp -d); trap 'rm -rf "$d"' EXIT; echo 'echo x > "$d/a"' | sh`,
+		`cd /tmp && bash <<< 'echo x > out'`,
+	}, false)
+}
+
+// Text the policy reader cannot read with confidence is refused: a lone
+// carriage return, a here-document whose end the shell may see elsewhere,
+// and text that grows past what it reads. A carriage return that ends the
+// line is read.
+func TestGuardHandedTextItCannotReadIsRefused(t *testing.T) {
+	home, _ := guardLineHome(t)
+	checkRefusedBy(t, home, home, []string{
+		"echo a\rb | sh",
+		"bash <<\rEOF\nuptime\nEOF\n",
+		"printf '" + strings.Repeat("u", 1000) + "%s\\n'" + strings.Repeat(" a", 5000) + " | sh",
+		"sh -c '" + strings.Repeat("$1", 2000) + "' _ " + strings.Repeat("u", 100),
+	}, "cannot read the text this line hands to a shell")
+	checkLines(t, home, home, []string{"bash <<< 'uptime'\r"}, false)
+}
+
+// Handed-on text counts as a level, as bash -c does: the guard reads
+// guardDepth levels and refuses one more.
+func TestGuardHandedTextCountsAsALevel(t *testing.T) {
+	home, _ := guardLineHome(t)
+	nest := func(n int) string {
+		s := "uptime"
+		for range n {
+			s = "bash <<< '" + strings.ReplaceAll(s, "'", `'\''`) + "'"
+		}
+		return s
+	}
+	checkLines(t, home, home, []string{nest(guardDepth)}, false)
+	checkRefusedBy(t, home, home, []string{nest(guardDepth + 1)}, "nests shells")
+}
+
+// Text a line does not hand to a shell to run stays data: a here-document
+// or echo written to a file or into another program, and the input of a
+// shell that runs -c text or a script file.
+func TestGuardTextNotHandedToAShellIsData(t *testing.T) {
+	home, _ := guardLineHome(t)
+	checkLines(t, home, home, []string{
+		"echo '" + handedWrite + "' > /tmp/notes.sh",
+		"echo '" + handedWrite + "' | grep komando",
+		"cat <<'EOF' | wc -l\n" + handedWrite + "\nEOF",
+		"bash -c 'uptime' <<< '" + handedWrite + "'",
+		"bash /tmp/script.sh <<< '" + handedWrite + "'",
+	}, false)
+}
