@@ -139,7 +139,17 @@ func TestGuardHandedTextRunsWhereTheLineIs(t *testing.T) {
 		`f=~/.komando/state.json; bash <<< 'echo x > $f'`,
 		`bash <<< 'echo x > $HOME/.komando/state.json'; HOME=/tmp`,
 	}, keptAway)
-	checkRefusedBy(t, home, proj, []string{`cd ~ && bash <<< 'echo x > .komando/state.json'`}, "a cd on this line moved to")
+	checkRefusedBy(t, home, proj, []string{
+		`cd ~ && bash <<< 'echo x > .komando/state.json'`,
+		// the guard read the same text for bash -c before the cd: the
+		// here-string after it is read again
+		`bash -c 'echo x > .komando/state.json'; cd ~; bash <<< 'echo x > .komando/state.json'`,
+	}, "a cd on this line moved to")
+	// a variable of the environment that the line surely sets after the
+	// text: the value before it counts too
+	t.Setenv("KDIR", home+"/.komando")
+	checkRefusedBy(t, home, proj, []string{`env -S 'tee $KDIR/state.json'; KDIR=/tmp`}, keptAway)
+	checkLines(t, home, proj, []string{`env -S 'tee $KDIR/state.json'`}, true)
 	checkRefusedBy(t, home, home, []string{
 		`bash <<< 'echo x > .komando/state.json'`,
 		// the guard reads the same text in /tmp for env -C: that read

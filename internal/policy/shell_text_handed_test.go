@@ -39,6 +39,7 @@ func TestHandedTextSaysWhatItCannotRead(t *testing.T) {
 		"lone carriage return":              "echo a\rb | sh",
 		"here-document of a shell, unsure":  "bash <<\rEOF\nuptime\nEOF\n",
 		"here-document of cat, unsure":      "cat << \rEOF\nuptime\nEOF\n",
+		"here-document left open in $( )":   "x=$(cat <<EOF)\nuptime\nEOF\n",
 		"printf past its cap":               workLines()["printf repeating"],
 		"filled arguments past their limit": "sh -c '" + strings.Repeat("$1", 2000) + "' _ " + strings.Repeat("u", 100),
 		"texts past the budget":             printfs,

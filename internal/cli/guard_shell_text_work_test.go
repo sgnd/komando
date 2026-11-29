@@ -11,19 +11,21 @@ import (
 // each.
 func guardWorkLines() map[string]string {
 	text := strings.Repeat("echo a > /tmp/out; ", 500)
-	nestC, nestS := text, text
+	nestC, nestS, nestO := text, text, strings.Repeat("echo $(echo a) > /tmp/out; ", 350)
 	for range guardDepth {
 		nestC = "bash -c '" + strings.ReplaceAll(nestC, "'", `'\''`) + "'"
 		nestS = "bash <<< '" + strings.ReplaceAll(nestS, "'", `'\''`) + "'"
+		nestO = "bash <<< '" + strings.ReplaceAll(nestO, "'", `'\''`) + " $(echo b)'"
 	}
 	return map[string]string{
-		"pipes into a shell":        strings.Repeat("echo 'echo a > /tmp/out' | sh; ", 330),
-		"here-strings":              strings.Repeat("bash <<< 'echo a > /tmp/out'; ", 330),
-		"bash -c to the limit":      nestC,
-		"here-strings to the limit": nestS,
-		"filled arguments":          "sh -c '" + strings.Repeat("$@", 3000) + "' _" + strings.Repeat(" a", 2000),
-		"printf repeating":          "printf '" + strings.Repeat("u", 1000) + "%s\\n'" + strings.Repeat(" a", 5000) + " | sh",
-		"cd and variables":          strings.Repeat("cd /tmp; x=1; ", 700) + "bash <<< 'echo a > $x'",
+		"pipes into a shell":            strings.Repeat("echo 'echo a > /tmp/out' | sh; ", 330),
+		"here-strings":                  strings.Repeat("bash <<< 'echo a > /tmp/out'; ", 330),
+		"bash -c to the limit":          nestC,
+		"here-strings to the limit":     nestS,
+		"command outputs at each level": nestO,
+		"filled arguments":              "sh -c '" + strings.Repeat("$@", 3000) + "' _" + strings.Repeat(" a", 2000),
+		"printf repeating":              "printf '" + strings.Repeat("u", 1000) + "%s\\n'" + strings.Repeat(" a", 5000) + " | sh",
+		"cd and variables":              strings.Repeat("cd /tmp; x=1; ", 700) + "bash <<< 'echo a > $x'",
 	}
 }
 
