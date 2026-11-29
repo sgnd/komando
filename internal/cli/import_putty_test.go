@@ -96,3 +96,36 @@ func TestImportPuTTYCommand(t *testing.T) {
 	}
 	wantCode(t, "USAGE", "import", "putty")
 }
+
+// Which keys of a .reg file are sessions: only [...\PuTTY\Sessions\NAME]
+// with a name of its own. A key the file deletes ([-HKEY...]), one outside
+// the sessions, the Sessions key itself and a sub-key of a session are not
+// read even with a HostName. A file with no session says how to export one.
+func TestImportPuTTYShapes(t *testing.T) {
+	const root = `HKEY_CURRENT_USER\Software\SimonTatham\PuTTY\Sessions`
+	const keep = "[" + root + "\\ok]\n\"HostName\"=\"ok.example\"\n\n"
+	skipped := map[string]string{
+		"deleted key":      "[-" + root + "\\gone]\n\"HostName\"=\"gone.example\"\n",
+		"outside sessions": "[HKEY_CURRENT_USER_Software_SimonTatham_PuTTY_SshHostKeys]\n\"HostName\"=\"stray.example\"\n",
+		"sessions key":     "[" + root + "\\]\n\"HostName\"=\"root.example\"\n",
+		"sub-key":          "[" + root + "\\a\\b]\n\"HostName\"=\"sub.example\"\n",
+		"encoded sub-key":  "[" + root + "\\a%5Cb]\n\"HostName\"=\"enc.example\"\n",
+	}
+	for name, text := range skipped {
+		t.Run(name, func(t *testing.T) {
+			p, err := importPuTTY(tcl, writeTemp(t, "putty.reg", "Windows Registry Editor Version 5.00\n\n"+keep+text))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if len(p.Hosts) != 1 || p.Hosts[0].Address != "ok.example" || len(p.Notes) != 0 {
+				t.Errorf("hosts %+v notes %q", p.Hosts, p.Notes)
+			}
+		})
+	}
+	t.Run("no sessions", func(t *testing.T) {
+		p, err := importPuTTY(tcl, writeTemp(t, "putty.reg", "Windows Registry Editor Version 5.00\n\n["+root+"]\n"))
+		if err != nil || len(p.Hosts) != 0 || len(p.Notes) != 1 || !strings.Contains(p.Notes[0], "no PuTTY sessions") || !strings.Contains(p.Notes[0], "reg export") {
+			t.Errorf("%v %+v", err, p)
+		}
+	})
+}

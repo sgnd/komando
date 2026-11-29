@@ -2,8 +2,10 @@ package sealdb
 
 import (
 	"database/sql"
+	"encoding/binary"
 	"errors"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"testing"
 	"time"
@@ -278,5 +280,236 @@ func TestAuditEntryWithoutChain(t *testing.T) {
 	}
 	if err := d.Update(ctx, func(tx *Tx) error { return tx.AppendAudit([]byte("c")) }); err != nil {
 		t.Fatalf("a write after it: %v", err)
+	}
+}
+
+// foreignSeal seals a well-formed row under another key (fill 9) and
+// writes it over the data of one row: the store's key does not open it.
+// It returns the bytes written.
+func foreignSeal(t *testing.T, path, table, idCol string, id any, row sealrow.Row) []byte {
+	t.Helper()
+	sealed, err := key(t, 9).Seal(row, head(false, 1, []byte("x")))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := rawDB(t, path).Exec(`UPDATE `+table+` SET data=? WHERE `+idCol+`=?`, sealed, id); err != nil {
+		t.Fatal(err)
+	}
+	return sealed
+}
+
+// foreignRecord seals record id under another key and returns the bytes.
+func foreignRecord(t *testing.T, path, id string) []byte {
+	t.Helper()
+	var (
+		typ string
+		ver uint64
+	)
+	if err := rawDB(t, path).QueryRow(`SELECT type,version FROM records WHERE id=?`, id).Scan(&typ, &ver); err != nil {
+		t.Fatal(err)
+	}
+	return foreignSeal(t, path, "records", "id", id, sealrow.Row{ID: id, Type: typ, Version: ver})
+}
+
+// foreignAudit seals audit entry seq under another key and returns the
+// bytes.
+func foreignAudit(t *testing.T, path string, seq int64) []byte {
+	t.Helper()
+	var id string
+	if err := rawDB(t, path).QueryRow(`SELECT id FROM audit WHERE seq=?`, seq).Scan(&id); err != nil {
+		t.Fatal(err)
+	}
+	return foreignSeal(t, path, "audit", "seq", seq, sealrow.Row{ID: id, Type: auditType, Version: uint64(seq)})
+}
+
+// rawBytes reads one blob from the file without the key.
+func rawBytes(t *testing.T, path, q string, args ...any) []byte {
+	t.Helper()
+	var b []byte
+	if err := rawDB(t, path).QueryRow(q, args...).Scan(&b); err != nil {
+		t.Fatal(err)
+	}
+	return b
+}
+
+// auditStore is a store with one server record and audit entries 1 to 5.
+func auditStore(t *testing.T) (path string, d *DB, id string) {
+	t.Helper()
+	path = filepath.Join(t.TempDir(), "store.db")
+	d = open(t, path)
+	id = put(t, d, "server", "", "a")
+	if err := d.Update(ctx, func(tx *Tx) error {
+		for i := range 5 {
+			if err := tx.AppendAudit([]byte(strconv.Itoa(i))); err != nil {
+				return err
+			}
+		}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	return path, d, id
+}
+
+// A row changed outside komando is refused wherever it is read, with the
+// entries before it, and never read as an empty or complete one.
+func TestSealdbTamperRefused(t *testing.T) {
+	audit := func(d *DB, after int64) (int, error) {
+		var n int
+		err := d.View(ctx, func(tx *Tx) error { a, err := tx.Audit(after, 100); n = len(a); return err })
+		return n, err
+	}
+	tests := []struct {
+		name string
+		run  func(t *testing.T, path string, d *DB, id string) error
+		want []error // every one must match
+	}{
+		{"audit entry sealed under another key keeps the cause", func(t *testing.T, path string, d *DB, _ string) error {
+			foreignAudit(t, path, 3)
+			_, err := audit(d, 0)
+			return err
+		}, []error{ErrTampered, sealrow.ErrOpen}},
+		{"audit entry missing, read from just before it", func(t *testing.T, path string, d *DB, _ string) error {
+			if _, err := rawDB(t, path).Exec(`DELETE FROM audit WHERE seq=3`); err != nil {
+				t.Fatal(err)
+			}
+			n, err := audit(d, 2)
+			if n != 0 {
+				t.Errorf("entries past the gap: %d", n)
+			}
+			return err
+		}, []error{ErrTampered}},
+		{"newest audit entry changed, read as the chain head", func(t *testing.T, path string, d *DB, _ string) error {
+			if _, err := rawDB(t, path).Exec(`UPDATE audit SET time=time+1 WHERE seq=5`); err != nil {
+				t.Fatal(err)
+			}
+			return d.View(ctx, func(tx *Tx) error { _, err := tx.lastAudit(); return err })
+		}, []error{ErrTampered}},
+		{"record sealed under another key in a list", func(t *testing.T, path string, d *DB, id string) error {
+			foreignRecord(t, path, id)
+			return d.View(ctx, func(tx *Tx) error { _, err := tx.List("server"); return err })
+		}, []error{sealrow.ErrOpen}},
+		{"delete of a row put back to an older version", func(t *testing.T, path string, d *DB, id string) error {
+			raw := rawDB(t, path)
+			var (
+				ver, mt int64
+				data    []byte
+			)
+			if err := raw.QueryRow(`SELECT version,mtime,data FROM records WHERE id=?`, id).Scan(&ver, &mt, &data); err != nil {
+				t.Fatal(err)
+			}
+			put(t, d, "server", id, "b")
+			if _, err := raw.Exec(`UPDATE records SET version=?,mtime=?,data=? WHERE id=?`, ver, mt, data, id); err != nil {
+				t.Fatal(err)
+			}
+			return d.Update(ctx, func(tx *Tx) error { return tx.Delete(id) })
+		}, []error{ErrTampered}},
+		{"SetMeta over a meta seal sealed under another key", func(t *testing.T, path string, d *DB, _ string) error {
+			foreignRecord(t, path, metaSealID)
+			err := d.Update(ctx, func(tx *Tx) error { return tx.SetMeta("note", "x") })
+			if v := rawMetaValue(t, path, "note"); v != "" {
+				t.Errorf("the setting was written: %q", v)
+			}
+			return err
+		}, []error{sealrow.ErrOpen}},
+		{"key-check record changed while the handle is open", func(t *testing.T, path string, d *DB, _ string) error {
+			if _, err := rawDB(t, path).Exec(`UPDATE records SET mtime=mtime+1 WHERE id=?`, keycheckID); err != nil {
+				t.Fatal(err)
+			}
+			return d.View(ctx, func(*Tx) error { return nil })
+		}, []error{ErrTampered}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			path, d, id := auditStore(t)
+			err := tt.run(t, path, d, id)
+			for _, w := range tt.want {
+				if !errors.Is(err, w) {
+					t.Errorf("want %v, got %v", w, err)
+				}
+			}
+		})
+	}
+}
+
+// rawMetaValue reads one setting from the file without the key.
+func rawMetaValue(t *testing.T, path, k string) string {
+	t.Helper()
+	var v string
+	if err := rawDB(t, path).QueryRow(`SELECT v FROM meta WHERE k=?`, k).Scan(&v); err != nil && !errors.Is(err, sql.ErrNoRows) {
+		t.Fatal(err)
+	}
+	return v
+}
+
+// damageIndex writes b as the generation record's content, at its version.
+func damageIndex(t *testing.T, d *DB, b []byte) {
+	t.Helper()
+	if err := d.Update(ctx, func(tx *Tx) error {
+		g, err := tx.generation()
+		if err != nil {
+			return err
+		}
+		_, err = tx.write1(generationID, generationType, g, false, b)
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// A damaged or missing generation index stops every read and write that
+// asks it, with ErrTampered, and never reads as an empty index.
+func TestIndexDamaged(t *testing.T) {
+	headOK := append([]byte("5\n"), make([]byte, 40)...)
+	str := func(s string) []byte { return append(binary.AppendUvarint(nil, uint64(len(s))), s...) }
+	damages := []struct {
+		name string
+		b    []byte // nil: the generation record removed
+	}{
+		{"generation record removed", nil},
+		{"shorter than the audit head", append([]byte("5\n"), make([]byte, 39)...)},
+		{"an ID longer than the rest", append(slices.Clone(headOK), binary.AppendUvarint(nil, 100)...)},
+		{"no version after the type", append(append(slices.Clone(headOK), str("a")...), str("b")...)},
+		{"no deletion mark after the version", append(append(append(slices.Clone(headOK), str("a")...), str("b")...), 1)},
+	}
+	for _, dm := range damages {
+		t.Run(dm.name, func(t *testing.T) {
+			path := filepath.Join(t.TempDir(), "store.db")
+			d := open(t, path)
+			id := put(t, d, "server", "", "a")
+			if dm.b == nil {
+				if _, err := rawDB(t, path).Exec(`DELETE FROM records WHERE id=?`, generationID); err != nil {
+					t.Fatal(err)
+				}
+			} else {
+				damageIndex(t, d, dm.b)
+			}
+			if err := d.View(ctx, func(tx *Tx) error { _, err := tx.Get(id); return err }); !errors.Is(err, ErrTampered) {
+				t.Errorf("get: %v", err)
+			}
+		})
+	}
+	// every way into the index stops on it
+	path := filepath.Join(t.TempDir(), "store.db")
+	d := open(t, path)
+	put(t, d, "server", "", "a")
+	damageIndex(t, d, []byte("7\n"))
+	steps := []struct {
+		name string
+		run  func() error
+	}{
+		{"Generation", func() error { _, err := d.Generation(ctx); return err }},
+		{"Audit", func() error { return d.View(ctx, func(tx *Tx) error { _, err := tx.Audit(0, 10); return err }) }},
+		{"List of a type with no rows", func() error { return d.View(ctx, func(tx *Tx) error { _, err := tx.List("none"); return err }) }},
+		{"Put of a new record", func() error {
+			var putErr error // Put's own answer, not the step's
+			_ = d.Update(ctx, func(tx *Tx) error { _, putErr = tx.Put("note", "", nil); return putErr })
+			return putErr
+		}},
+	}
+	for _, s := range steps {
+		if err := s.run(); !errors.Is(err, ErrTampered) {
+			t.Errorf("%s: %v", s.name, err)
+		}
 	}
 }

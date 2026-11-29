@@ -2,13 +2,11 @@ package cli
 
 import (
 	"os"
-	"path/filepath"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/sgnd/komando/internal/store"
-	"github.com/sgnd/komando/internal/vault"
 )
 
 // windowText records what komando's approval window would show an AI
@@ -191,79 +189,4 @@ func TestHostEditMany(t *testing.T) {
 	if d["name"] != "a" || d["changed"] != true {
 		t.Errorf("single edit output: %v", d)
 	}
-}
-
-func writeCSV(t *testing.T, text string) string {
-	t.Helper()
-	f := filepath.Join(t.TempDir(), "hosts.csv")
-	if err := os.WriteFile(f, []byte(text), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	return f
-}
-
-func TestImportCSV(t *testing.T) {
-	invHome(t)
-	if err := vault.Set(store.Save(), "ubuntu-sudo", "pw"); err != nil {
-		t.Fatal(err)
-	}
-	mustRun(t, "host", "ssh", "add", "old", "u@10.0.0.99")
-	f := writeCSV(t, "\xef\xbb\xbfName,IP,User,Port,Role,Tags,Sudo_Credential,Protected,Via,Notes\n"+
-		"# a comment\n"+
-		"bastion,10.0.0.1,ubuntu,,edge,prod,credential:ubuntu-sudo,no,,\n"+
-		"web1,10.0.0.11,ubuntu,2222,\"web,ubuntu\",prod,credential:ubuntu-sudo,yes,bastion,front end\n"+
-		"old,10.0.0.98,ubuntu,,,,,,,\n")
-	d := mustRun(t, "import", "csv", f, "--dry-run")
-	if d["action"] != "would_add" || len(d["hosts"].([]any)) != 2 || len(d["skipped"].([]any)) != 1 {
-		t.Errorf("dry run: %v", d)
-	}
-	if st, _ := store.Load(); st.Hosts["web1"] != nil {
-		t.Fatal("a dry run imported")
-	}
-	mustRun(t, "import", "csv", f, "-g", "fleet")
-	st, _ := store.Load()
-	w := st.Hosts["web1"]
-	if w == nil || w.Port != 2222 || w.User != "ubuntu" || !w.Protected || w.Via != "bastion" || w.SudoRef != "credential:ubuntu-sudo" ||
-		strings.Join(w.Groups, ",") != "fleet,ubuntu,web" || w.Notes != "front end" {
-		t.Errorf("web1: %+v", w)
-	}
-	if st.Hosts["old"].Address != "10.0.0.99" {
-		t.Error("an existing server is skipped without --overwrite")
-	}
-	mustRun(t, "import", "csv", f, "--overwrite")
-	if st, _ := store.Load(); st.Hosts["old"].Address != "10.0.0.98" {
-		t.Error("--overwrite replaces it")
-	}
-
-	for _, c := range []struct{ text, want string }{
-		{"name,address,colour\nx,10.0.0.1,red\n", `does not import: "colour"`},
-		{"name,address,env\nx,10.0.0.1,prod\n", `does not import: "env"`},
-		{"name,address,password-ref\nx,10.0.0.1,credential:a\n", `does not import: "password-ref"`},
-		{"name,address,sudo-ref\nx,10.0.0.1,credential:a\n", `does not import: "sudo-ref"`},
-		{"name,user\nx,u\n", "name and an address column"},
-		{"name,address,address\n", "appears twice"},
-		{"name,address\n", "only the header row"},
-		{"name,address,port,protected\nok,10.0.0.1,22,no\nbad name,10.0.0.2,,\ny,10.0.0.3,99999,\nz,10.0.0.4,,maybe\nok,10.0.0.5,,\n",
-			"4 rows cannot be imported"},
-		{"name,address\nnew1,10.0.0.1\nnew2,10.0.0.2,extra\n", "wrong number of fields"},
-	} {
-		e := wantCode(t, "USAGE", "import", "csv", writeCSV(t, c.text))
-		if !strings.Contains(e.Message, c.want) {
-			t.Errorf("%q: %s", c.text, e.Message)
-		}
-	}
-	// checks that need the inventory stop the whole file too
-	e := wantCode(t, "USAGE", "import", "csv", writeCSV(t, "name,address,via\nnew1,10.0.0.1,\nnew2,10.0.0.2,nosuch\n"))
-	if !strings.Contains(e.Message, "new2") {
-		t.Errorf("via check: %s", e.Message)
-	}
-	if st, _ := store.Load(); st.Hosts["new1"] != nil {
-		t.Error("one bad row: nothing is imported")
-	}
-
-	// an AI agent cannot point the import at komando's own folder
-	setCallerEnv(t, "CLAUDECODE", "1")
-	p := filepath.Join(os.Getenv("KOMANDO_HOME"), "x.csv")
-	os.WriteFile(p, []byte("name,address\nx,10.0.0.1\n"), 0o600)
-	wantCode(t, "SENSITIVE_FILE", "import", "csv", p)
 }

@@ -737,3 +737,325 @@ func TestStopWritesAndCloseIdle(t *testing.T) {
 		t.Fatalf("a read after Close: %v", err)
 	}
 }
+
+// Open refuses what it cannot check: no key, a store whose key-check
+// record is gone; a broken table is a database error, not tampering.
+func TestOpenRefusals(t *testing.T) {
+	dir := t.TempDir()
+	for name, openFn := range map[string]func(context.Context, string, *sealrow.Key) (*DB, error){
+		"Open": Open, "OpenReadOnly": OpenReadOnly, "Create": Create,
+	} {
+		path := filepath.Join(dir, name+".db")
+		if name != "Create" {
+			open(t, path).Close()
+		}
+		if _, err := openFn(ctx, path, nil); err == nil {
+			t.Errorf("%s without a key", name)
+		}
+	}
+	if _, err := os.Stat(filepath.Join(dir, "Create.db")); !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("Create without a key made the file: %v", err)
+	}
+	t.Run("every record removed", func(t *testing.T) {
+		path := filepath.Join(t.TempDir(), "store.db")
+		open(t, path).Close()
+		if _, err := rawDB(t, path).Exec(`DELETE FROM records`); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := Open(ctx, path, key(t, 1)); !errors.Is(err, ErrTampered) {
+			t.Fatalf("got %v, want ErrTampered", err)
+		}
+	})
+	t.Run("meta seal sealed under another key", func(t *testing.T) {
+		path := filepath.Join(t.TempDir(), "store.db")
+		open(t, path).Close()
+		foreignRecord(t, path, metaSealID)
+		if _, err := Open(ctx, path, key(t, 1)); !errors.Is(err, sealrow.ErrOpen) {
+			t.Fatalf("got %v, want the meta seal refused as not opening", err)
+		}
+	})
+	t.Run("a record of another type under the meta seal's ID", func(t *testing.T) {
+		path := filepath.Join(t.TempDir(), "store.db")
+		SealNewStores = false
+		d := open(t, path)
+		SealNewStores = true
+		if err := d.Update(ctx, func(tx *Tx) error {
+			b, err := tx.metaText()
+			if err == nil {
+				_, err = tx.Put("note", metaSealID, b) // the right text, the wrong type
+			}
+			return err
+		}); err != nil {
+			t.Fatal(err)
+		}
+		d.Close()
+		if _, err := Open(ctx, path, key(t, 1)); !errors.Is(err, ErrMetaTampered) {
+			t.Fatalf("got %v, want ErrMetaTampered", err)
+		}
+	})
+	t.Run("records table without its columns", func(t *testing.T) {
+		path := filepath.Join(t.TempDir(), "store.db")
+		open(t, path).Close()
+		if _, err := rawDB(t, path).Exec(`DROP TABLE records; CREATE TABLE records(id TEXT)`); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := Open(ctx, path, key(t, 1)); err == nil || errors.Is(err, ErrTampered) {
+			t.Fatalf("got %v, want a database error", err)
+		}
+	})
+}
+
+// OpenReadOnly reads, refuses every write, and changes nothing on disk;
+// a missing store is os.ErrNotExist and is not made.
+func TestOpenReadOnly(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "store.db")
+	d := open(t, path)
+	id := put(t, d, "server", "", "a")
+	d.Close()
+	if runtime.GOOS != "windows" {
+		if err := os.Chmod(path, 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	before, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	r, err := OpenReadOnly(ctx, path, key(t, 1))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer r.Close()
+	if err := r.View(ctx, func(tx *Tx) error {
+		rec, err := tx.Get(id)
+		if err == nil && string(rec.Data) != "a" {
+			err = errors.New("read " + string(rec.Data))
+		}
+		return err
+	}); err != nil {
+		t.Errorf("a read: %v", err)
+	}
+	if err := r.Update(ctx, func(tx *Tx) error { _, err := tx.Put("server", "", []byte("b")); return err }); err == nil {
+		t.Error("a write through a read-only handle")
+	}
+	if after, _ := os.ReadFile(path); !bytes.Equal(before, after) {
+		t.Error("the file changed")
+	}
+	if fi, _ := os.Stat(path); runtime.GOOS != "windows" && fi.Mode().Perm() != 0o644 {
+		t.Errorf("mode %v, want it left at 0644", fi.Mode().Perm())
+	}
+	missing := filepath.Join(dir, "missing.db")
+	if _, err := OpenReadOnly(ctx, missing, key(t, 1)); !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("a missing store: %v", err)
+	}
+	if _, err := os.Stat(missing); !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("OpenReadOnly made a file: %v", err)
+	}
+	t.Run("a folder that cannot be searched", func(t *testing.T) {
+		if runtime.GOOS == "windows" || os.Geteuid() == 0 {
+			t.Skip("folder modes do not stop this user here")
+		}
+		locked := filepath.Join(t.TempDir(), "locked")
+		if err := os.Mkdir(locked, 0o700); err != nil {
+			t.Fatal(err)
+		}
+		open(t, filepath.Join(locked, "store.db")).Close()
+		if err := os.Chmod(locked, 0o600); err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { _ = os.Chmod(locked, 0o700) })
+		if _, err := OpenReadOnly(ctx, filepath.Join(locked, "store.db"), key(t, 1)); !errors.Is(err, os.ErrPermission) {
+			t.Errorf("got %v, want the permission error", err)
+		}
+	})
+}
+
+// A change inside a read step is ErrReadOnly and changes nothing.
+func TestReadOnlyStepsRefuse(t *testing.T) {
+	path, d, p := policyStore(t)
+	gen, err := d.Generation(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	before, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, step := range map[string]func(*Tx) error{
+		"Put":         func(tx *Tx) error { _, err := tx.Put("note", "", nil); return err },
+		"Delete":      func(tx *Tx) error { return tx.Delete("n1") },
+		"AppendAudit": func(tx *Tx) error { return tx.AppendAudit(nil) },
+		"SetMeta":     func(tx *Tx) error { return tx.SetMeta("note", "x") },
+		"SealMeta":    func(tx *Tx) error { return tx.SealMeta() },
+		"SealPolicy":  func(tx *Tx) error { return tx.SealPolicy(p) },
+	} {
+		if err := d.View(ctx, step); !errors.Is(err, ErrReadOnly) {
+			t.Errorf("%s in a read step: %v", name, err)
+		}
+	}
+	if g, err := d.Generation(ctx); err != nil || g != gen {
+		t.Errorf("generation %d, want %d (%v)", g, gen, err)
+	}
+	if after, _ := os.ReadFile(path); !bytes.Equal(before, after) {
+		t.Error("a read step changed the file")
+	}
+	// a store without the sealed meta copy: SetMeta seals nothing after
+	// its write, so only its own check stops it
+	SealNewStores = false
+	o := open(t, filepath.Join(t.TempDir(), "store.db"))
+	SealNewStores = true
+	if err := o.View(ctx, func(tx *Tx) error { return tx.SetMeta("note", "x") }); !errors.Is(err, ErrReadOnly) {
+		t.Errorf("SetMeta in a read step of an unsealed store: %v", err)
+	}
+	if err := o.View(ctx, func(tx *Tx) error {
+		v, err := tx.Meta("note")
+		if err == nil && v != "" {
+			err = errors.New("set to " + v)
+		}
+		return err
+	}); err != nil {
+		t.Error(err)
+	}
+}
+
+// Backup never writes over a file, reports a missing folder as such, and
+// a closed store makes no copy.
+func TestBackupRefusals(t *testing.T) {
+	dir := t.TempDir()
+	d := open(t, filepath.Join(dir, "store.db"))
+	there := filepath.Join(dir, "there")
+	if err := os.WriteFile(there, []byte("keep me"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := d.Backup(ctx, there); err == nil {
+		t.Error("a backup onto a file")
+	}
+	if b, _ := os.ReadFile(there); string(b) != "keep me" {
+		t.Errorf("the file holds %q", b)
+	}
+	if err := d.Backup(ctx, filepath.Join(dir, "no", "copy.db")); !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("a backup into a missing folder: %v", err)
+	}
+	// a copy that cannot be flushed to disk is not kept
+	saved := syncOpened
+	syncOpened = func(f *os.File) error {
+		if filepath.Base(f.Name()) == "unsynced.db" {
+			return errBoom
+		}
+		return saved(f)
+	}
+	unsynced := filepath.Join(dir, "unsynced.db")
+	err := d.Backup(ctx, unsynced)
+	syncOpened = saved
+	if !errors.Is(err, errBoom) {
+		t.Errorf("a backup that could not be flushed: %v", err)
+	}
+	if _, err := os.Stat(unsynced); !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("the unflushed copy was kept: %v", err)
+	}
+	d.Close()
+	dst := filepath.Join(dir, "copy.db")
+	if err := d.Backup(ctx, dst); !errors.Is(err, ErrClosed) {
+		t.Errorf("a backup of a closed store: %v", err)
+	}
+	if _, err := os.Stat(dst); !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("a closed store left a file: %v", err)
+	}
+}
+
+// Peek and RollBack read a store without its key; neither makes a file,
+// and a file that is not a store is an error.
+func TestPeekRollBackErrors(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "store.db")
+	open(t, path).Close()
+	junk := filepath.Join(dir, "junk.db")
+	if err := os.WriteFile(junk, bytes.Repeat([]byte("not a store "), 100), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	missing := filepath.Join(dir, "missing.db")
+	if _, err := Peek(ctx, junk); err == nil {
+		t.Error("Peek read a file that is not a store")
+	}
+	if err := RollBack(ctx, path); err != nil {
+		t.Errorf("RollBack of a store: %v", err)
+	}
+	if err := RollBack(ctx, junk); err == nil {
+		t.Error("RollBack read a file that is not a store")
+	}
+	if err := RollBack(ctx, missing); !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("RollBack of a missing store: %v", err)
+	}
+	if _, err := os.Stat(missing); !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("RollBack made a file: %v", err)
+	}
+	d, err := Open(ctx, path, key(t, 1))
+	if err != nil {
+		t.Fatalf("the store after RollBack: %v", err)
+	}
+	// Windows cannot remove the temp folder while the store is open.
+	d.Close()
+}
+
+// A setting that is not there reads as empty, with no error.
+func TestMetaNotSet(t *testing.T) {
+	d := open(t, filepath.Join(t.TempDir(), "store.db"))
+	if err := d.View(ctx, func(tx *Tx) error {
+		v, err := tx.Meta("not-set")
+		if err == nil && v != "" {
+			err = errors.New("value " + v)
+		}
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// The rules of a step called from inside another one.
+func TestNestedStepRules(t *testing.T) {
+	d := open(t, filepath.Join(t.TempDir(), "store.db"))
+	t.Run("a read inside a read", func(t *testing.T) {
+		err := d.View(ctx, func(*Tx) error {
+			return d.View(ctx, func(in *Tx) error { _, err := in.List("server"); return err })
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+	})
+	t.Run("a read inside a write cannot write", func(t *testing.T) {
+		err := d.Update(ctx, func(*Tx) error {
+			return d.View(ctx, func(in *Tx) error { _, err := in.Put("server", "", nil); return err })
+		})
+		if !errors.Is(err, ErrReadOnly) {
+			t.Fatalf("got %v, want ErrReadOnly", err)
+		}
+	})
+	t.Run("a kept inner write is in the index", func(t *testing.T) {
+		var id string
+		err := d.Update(ctx, func(*Tx) error {
+			return d.Update(ctx, func(in *Tx) error {
+				r, err := in.Put("server", "", []byte("inner"))
+				id = r.ID
+				return err
+			})
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := d.View(ctx, func(tx *Tx) error { _, err := tx.Get(id); return err }); err != nil {
+			t.Fatalf("the inner write after the step: %v", err)
+		}
+	})
+	t.Run("writes stopped inside a step", func(t *testing.T) {
+		o := open(t, filepath.Join(t.TempDir(), "store.db"))
+		stop := errors.New("stopped")
+		err := o.Update(ctx, func(*Tx) error {
+			o.StopWrites(stop)
+			return o.Update(ctx, func(*Tx) error { return nil })
+		})
+		if !errors.Is(err, stop) {
+			t.Fatalf("got %v, want the stop error", err)
+		}
+	})
+}
