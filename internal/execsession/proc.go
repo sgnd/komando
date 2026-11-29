@@ -34,6 +34,14 @@ const FactsScript = `ks_start() { if [ -r "/proc/$1/stat" ]; then ` +
 	`else ps -o pgid= -p "$1" 2>/dev/null | tr -d ' '; fi; }; ` +
 	`ks_facts() { echo "facts-begin $2"; echo "pid $1"; echo "pgid $(ks_pgid "$1")"; echo "start $(ks_start "$1")"; echo "facts-end $2"; }`
 
+// TreeScript defines ks_tree PID, which prints the PIDs of every process
+// below PID, from one ps listing. busybox ps has no -A and lists every
+// process without it. A caller never asks for its own ancestors' tree:
+// ps and awk would be in it, and their PIDs free again by the signal.
+const TreeScript = `ks_tree() { { ps -A -o pid= -o ppid= 2>/dev/null || ps -o pid,ppid 2>/dev/null; } | ` +
+	`awk -v r="$1" '$1 ~ /^[0-9]+$/ && $2 ~ /^[0-9]+$/ { c[$2] = c[$2] " " $1 } ` +
+	`END { s = r; while (s != "") { n = split(s, a, " "); s = ""; for (i = 1; i <= n; i++) if (a[i] in c) { s = s c[a[i]]; o = o c[a[i]]; delete c[a[i]] } } print o }'; }`
+
 var errFacts = errors.New("the server did not give the process's pid, group and start")
 
 // ParseFacts reads ks_facts's lines for session id. Only the lines between
