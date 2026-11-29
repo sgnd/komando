@@ -2,7 +2,6 @@ package cli
 
 import (
 	"cmp"
-	"errors"
 	"fmt"
 	"os"
 	"strings"
@@ -246,10 +245,10 @@ func guardImportSecrets(cl *call, st *store.State, names []string, plan *importP
 		if err := loginPlaceStop(cl, secretPlaceChanges(st, name)); err != nil {
 			return err
 		}
-		if _, err := vault.Get(name); errors.Is(err, vault.ErrNotFound) {
-			continue // a new secret replaces nothing
-		} else if err != nil {
+		if here, err := vault.Here(name); err != nil {
 			return err
+		} else if !here {
+			continue // a new secret replaces nothing; a linked one is replaced
 		}
 		if prot := inventory.ProtectedUsers(st, inventory.SecretUsers(st, name)); len(prot) > 0 && !cl.yesOK() && !confirmProtected(cl, prot) {
 			if err := cl.policyStop(approvalErr(cl, "PROTECTED_TARGET",

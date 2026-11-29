@@ -365,7 +365,7 @@ func vetImportConns(cl *call, st *store.State, plan *importPlan, overwrite bool,
 		}
 		name, ok := strings.CutPrefix(c.PasswordRef, "credential:")
 		if ok && !overwrite && !cl.carriedSecrets[name] {
-			if _, err := vault.Get(name); err == nil {
+			if here, _ := vault.Here(name); here {
 				res.Skipped = append(res.Skipped, importSkip{c.Name, "secret " + name + " already exists (use --overwrite to replace it)"})
 				continue
 			}

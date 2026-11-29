@@ -2,7 +2,6 @@ package cli
 
 import (
 	"encoding/json"
-	"errors"
 	"fmt"
 	"maps"
 	"os"
@@ -132,7 +131,8 @@ func planFromExport(cl *call, f exportFile) *importPlan {
 
 // dropForeignRef clears a ref from a file someone else may have written,
 // unless it is empty or names a secret that is not set on this computer yet
-// (the user sets it after importing). A ref to an existing secret or to a
+// (the user sets it after importing). A secret linked to an outside store
+// is set here (vault.Here). A ref to an existing secret or to a
 // file would send this computer's password to the file author's server. It
 // returns the note that says what was dropped and why, or "". An export
 // file with a ref in the spelling of v0.17 never gets here:
@@ -147,12 +147,12 @@ func dropForeignRef(cl *call, owner, what string, r *string) string {
 	}
 	why := "a file may name a secret only as credential:NAME"
 	if ok && name != "" {
-		_, err := vault.Get(name)
+		here, err := vault.Here(name)
 		switch {
-		case errors.Is(err, vault.ErrNotFound):
-			return ""
 		case err != nil:
 			why = "komando could not check whether a secret with this name is here"
+		case !here:
+			return ""
 		default:
 			why = "a secret with this name is here already, and a file may only name secrets that are not here yet"
 		}
