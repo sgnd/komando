@@ -10,7 +10,7 @@ import (
 func TestDBUserCommandsArePrivilegeChanges(t *testing.T) {
 	invHome(t)
 	noAgent(t)
-	mustRun(t, "conn", "add", "local", "postgres://app@127.0.0.1:1/app")
+	mustRun(t, "database", "postgres", "add", "local", "postgres://app@127.0.0.1:1/app")
 	for _, args := range [][]string{
 		{"db", "grant", "local", "app_ro", "--role", "pg_read_all_data"},
 		{"db", "grant", "local", "app_ro", "--privileges", "ALL", "--on", "database:app"},
@@ -29,7 +29,7 @@ func TestDBUserCommandsArePrivilegeChanges(t *testing.T) {
 // An AI agent's --allow-dangerous opens the window, which names the rule.
 func TestDBGrantAsksForAnAgent(t *testing.T) {
 	invHome(t)
-	mustRun(t, "conn", "add", "local", "postgres://app@127.0.0.1:1/app")
+	mustRun(t, "database", "postgres", "add", "local", "postgres://app@127.0.0.1:1/app")
 	texts := windowText(t, false)
 	_, e := invRun(t, "db", "grant", "local", "app_ro", "--role", "readers", "--allow-dangerous")
 	if e == nil || len(*texts) != 1 || !strings.Contains((*texts)[0], "sql-privileges") {

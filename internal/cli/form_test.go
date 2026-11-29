@@ -373,7 +373,7 @@ func TestFormEveryCommandHasAHint(t *testing.T) {
 	walk(newRoot(tcl))
 }
 
-// formKindCovers says which conn kinds (driver) and VPN kinds (netx) each
+// formKindCovers says which kinds of entry (driver) and VPN kinds (netx) each
 // Add form adds. A new kind needs a form and a line here.
 var formKindCovers = map[string][]string{
 	"Server": nil, "PostgreSQL": {"postgres"}, "MySQL or MariaDB": {"mysql"}, "MongoDB": {"mongodb"}, "SQLite": {"sqlite"},
@@ -522,8 +522,6 @@ var formHides = map[string]string{
 	"host winrm edit group":                  "-g is --add-group, which is asked",
 	"host ssh edit tag":                      "-t is --add-tag, which is asked",
 	"host winrm edit tag":                    "-t is --add-tag, which is asked",
-	"conn edit group":                        "-g is --add-group, which is asked",
-	"conn edit tag":                          "-t is --add-tag, which is asked",
 	"host ssh exec cmd":                      "the same as the command words, which are asked",
 	"host winrm exec cmd":                    "the same as the command words, which are asked",
 	"agent skill install no-guard":           "it turns off the guard that keeps AI agents away from secret files",
@@ -548,7 +546,7 @@ func TestFormHidesHaveAReason(t *testing.T) {
 func TestFormPickKinds(t *testing.T) {
 	invHome(t)
 	mustRun(t, "host", "ssh", "add", "web1", "root@10.0.0.5")
-	mustRun(t, "conn", "add", "app-db", "postgres://app@10.0.0.9/app")
+	mustRun(t, "database", "postgres", "add", "app-db", "postgres://app@10.0.0.9/app")
 	mustRun(t, "snippet", "create", "up", "uptime")
 	root := newRoot(tcl)
 	c, _, _ := root.Find([]string{"database", "postgres", "backup"})

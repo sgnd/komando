@@ -13,8 +13,8 @@ var flagSynonyms = []struct {
 	now, old string
 }{
 	{[]string{"fs", "write"}, "content", "value"},
-	{[]string{"conn", "edit"}, "add-group", "group"},
-	{[]string{"conn", "edit"}, "add-tag", "tag"},
+	{[]string{"database", "postgres", "edit"}, "add-group", "group"},
+	{[]string{"database", "postgres", "edit"}, "add-tag", "tag"},
 }
 
 func TestFlagSynonyms(t *testing.T) {
