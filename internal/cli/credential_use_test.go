@@ -245,7 +245,7 @@ func TestWeakTLS(t *testing.T) {
 func TestImportSecretDestinationsNeedAPerson(t *testing.T) {
 	secretHome(t)
 	csv := filepath.Join(t.TempDir(), "hosts.csv")
-	os.WriteFile(csv, []byte("name,address,user,password-ref\nweb9,10.0.0.9,deploy,credential:db-pass\n"), 0o600)
+	os.WriteFile(csv, []byte("name,address,user,credential\nweb9,10.0.0.9,deploy,credential:db-pass\n"), 0o600)
 	texts := windowText(t, true)
 	wantCode(t, "SECRET_DESTINATION", "import", "csv", csv)
 	st, _ := store.Load()

@@ -208,7 +208,7 @@ func TestImportCSV(t *testing.T) {
 		t.Fatal(err)
 	}
 	mustRun(t, "host", "ssh", "add", "old", "u@10.0.0.99")
-	f := writeCSV(t, "\xef\xbb\xbfName,IP,User,Port,Role,Tags,Sudo_Ref,Protected,Via,Notes\n"+
+	f := writeCSV(t, "\xef\xbb\xbfName,IP,User,Port,Role,Tags,Sudo_Credential,Protected,Via,Notes\n"+
 		"# a comment\n"+
 		"bastion,10.0.0.1,ubuntu,,edge,prod,credential:ubuntu-sudo,no,,\n"+
 		"web1,10.0.0.11,ubuntu,2222,\"web,ubuntu\",prod,credential:ubuntu-sudo,yes,bastion,front end\n"+
@@ -238,6 +238,8 @@ func TestImportCSV(t *testing.T) {
 	for _, c := range []struct{ text, want string }{
 		{"name,address,colour\nx,10.0.0.1,red\n", `does not import: "colour"`},
 		{"name,address,env\nx,10.0.0.1,prod\n", `does not import: "env"`},
+		{"name,address,password-ref\nx,10.0.0.1,credential:a\n", `does not import: "password-ref"`},
+		{"name,address,sudo-ref\nx,10.0.0.1,credential:a\n", `does not import: "sudo-ref"`},
 		{"name,user\nx,u\n", "name and an address column"},
 		{"name,address,address\n", "appears twice"},
 		{"name,address\n", "only the header row"},

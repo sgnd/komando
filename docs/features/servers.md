@@ -111,7 +111,7 @@ Setting up ten or twenty servers? Write them in a spreadsheet, save it as
 CSV, and import it in one go. The first row names the columns:
 
 ```csv
-name,address,user,port,groups,tags,sudo-ref,via,protected,notes
+name,address,user,port,groups,tags,sudo-credential,via,protected,notes
 bastion,203.0.113.10,ubuntu,,edge,prod,credential:ubuntu-sudo,,no,
 web1,10.0.0.11,ubuntu,2222,"web,ubuntu",prod,credential:ubuntu-sudo,bastion,yes,front end
 web2,10.0.0.12,ubuntu,,"web,ubuntu",prod,credential:ubuntu-sudo,bastion,yes,
@@ -123,7 +123,7 @@ komando import csv servers.csv --group fleet  # add them all (and to the group f
 ```
 
 Only `name` and `address` are needed. The columns are `name`, `address`
-(or `ip`), `user`, `port`, `key`, `identity`, `password-ref`, `sudo-ref`,
+(or `ip`), `user`, `port`, `key`, `identity`, `credential`, `sudo-credential`,
 `via`, `groups` (or `role`), `tags`, `protected` (yes or no) and `notes`; a
 cell with several groups or tags separates them with commas, `;` or spaces.
 Each row is checked like `host ssh add`, and rows may use each other in `via`.
@@ -133,7 +133,7 @@ import and lists every problem. Servers that already exist are skipped;
 `--overwrite` replaces them (a protected one asks first and stays protected). Lines starting
 with `#` are comments.
 
-Passwords never go into the file: point `password-ref` and `sudo-ref` at
+Passwords never go into the file: point `credential` and `sudo-credential` at
 the vault (`komando credential password add ubuntu-sudo` first).
 
 ## Change a server

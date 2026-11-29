@@ -42,7 +42,7 @@ check "the bastion saw one login for six servers" 1 "$(( $(logins) - before ))"
 $K host ssh remove fan1 fan2 fan3 fan4 fan5 fan6 --yes >/dev/null
 # many servers at once: import a CSV, edit a group in one go, rename one
 CSV=$(mktemp)
-printf 'name,address,user,via,password-ref,groups,protected\nbulk1,target,agent,bastion,credential:agent-pass,bulk,no\nbulk2,target,agent,bastion,credential:agent-pass,bulk,yes\n' >"$CSV"
+printf 'name,address,user,via,credential,groups,protected\nbulk1,target,agent,bastion,credential:agent-pass,bulk,no\nbulk2,target,agent,bastion,credential:agent-pass,bulk,yes\n' >"$CSV"
 check "import csv --dry-run adds nothing" 2 "$($K import csv "$CSV" --dry-run | jget 'len(d["data"]["hosts"])')"
 check "import csv" 2 "$($K import csv "$CSV" | jget 'len(d["data"]["hosts"])')"
 rm -f "$CSV"

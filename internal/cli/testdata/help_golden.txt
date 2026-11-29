@@ -8653,7 +8653,7 @@ Sources:
   aws-ec2     a server per running EC2 instance of each AWS profile, in its region (read only, with the profile's login) (default ~/.aws/config)
   dbeaver     databases from DBeaver (passwords set afterwards) (default ~/Library/DBeaverData/workspace6/General/.dbeaver/data-sources.json)
   komando     a file made by `komando export` (moving to another computer)
-  csv         servers from a spreadsheet (CSV, first row names the columns: name, address (or ip), user, port, key, identity, password-ref, sudo-ref, via, groups (or role), tags, protected, notes)
+  csv         servers from a spreadsheet (CSV, first row names the columns: name, address (or ip), user, port, key, identity, credential, sudo-credential, via, groups (or role), tags, protected, notes)
 
 Passwords go to the vault (as <name>-pass; a kubeconfig as
 <name>-kubeconfig) and are referenced from the conn; they are never
