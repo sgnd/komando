@@ -154,7 +154,7 @@ func TestExecSessionSudoGuard(t *testing.T) {
 		if got := strings.Contains(cmd, `g=$1; l=; if kill -0 -"$g" 2>/dev/null; then l=1; fi; c=; s=; t() {`); got != tt.guard {
 			t.Errorf("%v: guard %v, want %v", tt.flags, got, tt.guard)
 		}
-		if got := strings.Contains(cmd, `sleep $(($3 + 1)) & x=$!; wait $x; kill -USR1 $$`) && strings.Contains(cmd, ` 7 & w=$!`); got != tt.guard {
+		if got := strings.Contains(cmd, `sleep $(($3 + 1)) & x=$!; wait $x; [ "$(ks_ppid "$p")" != "$$" ] || kill -USR1 $$`) && strings.Contains(cmd, ` 7 & w=$!`); got != tt.guard {
 			t.Errorf("%v: the guard's own timer with the timeout's 7 s: %v, want %v", tt.flags, got, tt.guard)
 		}
 		if strings.Contains(cmd, `kill -USR1 $w`) {
