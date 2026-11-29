@@ -198,8 +198,8 @@ func TestHelmSnippetsFromTheCommandLine(t *testing.T) {
 // The hints of the helm codes name the command that reads them.
 func TestHelmHintsNameTheSnippetCommand(t *testing.T) {
 	for code, want := range map[string]string{
-		"HELM_RELEASE_NOT_FOUND":  "`komando snippet exec helm-list CLUSTER`",
-		"HELM_REVISION_NOT_FOUND": "`komando snippet exec helm-release CLUSTER --var release=NAME`",
+		"HELM_RELEASE_NOT_FOUND":  "`komando snippet exec helm-list TARGET`",
+		"HELM_REVISION_NOT_FOUND": "`komando snippet exec helm-release TARGET --var release=NAME`",
 	} {
 		found := false
 		for _, c := range errorCodes {

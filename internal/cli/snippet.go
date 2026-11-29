@@ -403,7 +403,7 @@ func recipeRunCmd() *cobra.Command {
 					return err
 				}
 				if _, saved := st.Snippets[args[0]]; saved {
-					return out.Errf(out.ExitConflict, "SNIPPET_NAME_CONFLICT", "save your recipe under another name with `komando snippet create NEWNAME COMMAND`, then `komando snippet remove "+args[0]+"`; the built-in runs with `komando snippet exec "+args[0]+" TARGET`",
+					return out.Errf(out.ExitConflict, "SNIPPET_NAME_CONFLICT", "save your recipe under another name with `komando snippet create NAME COMMAND`, then `komando snippet remove "+args[0]+"`; the built-in runs with `komando snippet exec "+args[0]+" TARGET`",
 						"the saved recipe %q has the name of a built-in snippet, so it cannot run", args[0])
 				}
 				kv, err := parseKV(vars)
