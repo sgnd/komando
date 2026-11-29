@@ -168,7 +168,7 @@ func sealedChangeKey(w store.Write, oldPass, newPass string) (KeyChange, error) 
 	})
 	if newPass == "" {
 		// the new key takes its real name only once the store uses it
-		if ferr := settleNewKeyFile(); err == nil {
+		if ferr := settleKeyFile(); err == nil {
 			err = ferr
 		}
 	}
@@ -244,6 +244,10 @@ func writeNewKeyFile(key []byte) error {
 }
 
 func newKeyFilePath() string { return storeKeyFile() + ".new" }
+
+// settleKeyFile is settleNewKeyFile at the end of a key change; tests
+// make it fail.
+var settleKeyFile = settleNewKeyFile
 
 // settleNewKeyFile is called after a change to a key file, whether it
 // worked or not. When the store now names a key file, store.key.new is
