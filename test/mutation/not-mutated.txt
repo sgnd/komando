@@ -1,0 +1,7 @@
+# Files of refusal code that are on no family line of targets.txt, and why: PATH|REASON.
+# internal/ci/mutation_targets_test.go fails for a file that matches a refusal-code name and is on neither
+# list. A reason says why no mutant of the file can be judged on the ubuntu job; "this is hard to test" is not one.
+internal/cli/approval_lang_windows.go|needs a Windows/macOS job: built for Windows only, the ubuntu job never compiles it
+internal/cli/approval_win_windows.go|needs a Windows/macOS job: built for Windows only, the ubuntu job never compiles it
+internal/sealdb/sync_darwin.go|needs a Windows/macOS job: built for macOS only, the ubuntu job never compiles it
+internal/vault/credman_windows.go|needs a Windows/macOS job: built for Windows only, the ubuntu job never compiles it

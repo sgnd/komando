@@ -2,8 +2,11 @@ package cli
 
 import (
 	"context"
+	"io"
 	"os"
 	"path/filepath"
+	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -101,5 +104,81 @@ func TestRevokeTarget(t *testing.T) {
 	}
 	if _, _, _, err := revokeTarget(st, "nonsense"); err == nil {
 		t.Error("nonsense must be refused")
+	}
+}
+
+// memSide is a remote sync side held in memory: its keys are exactly what
+// a storage listing gives, so a test can hand sync any key.
+type memSide struct {
+	mu      *sync.Mutex
+	files   map[string]syncFile
+	written []string
+	removed []string
+}
+
+func newMemSide(keys ...string) *memSide {
+	m := &memSide{mu: &sync.Mutex{}, files: map[string]syncFile{}}
+	for _, k := range keys {
+		m.files[k] = syncFile{Size: 1}
+	}
+	return m
+}
+
+func (m *memSide) list(context.Context) (map[string]syncFile, error) { return m.files, nil }
+func (m *memSide) open(context.Context, string) (io.ReadCloser, error) {
+	return io.NopCloser(strings.NewReader("x")), nil
+}
+func (m *memSide) write(_ context.Context, rel string, r io.Reader, _ syncFile) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	io.Copy(io.Discard, r)
+	m.written = append(m.written, rel)
+	return nil
+}
+func (m *memSide) remove(_ context.Context, rel string) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.removed = append(m.removed, rel)
+	return nil
+}
+
+// A source key that does not name one path the same way on both sides
+// (an empty part, . or .., a slash at either end) stops the whole sync
+// before anything is copied or deleted, in a dry run too.
+func TestSyncRefusesUncleanSourceKey(t *testing.T) {
+	noAgent(t)
+	resetGuardFlags(t)
+	setGate(tcl, true, gateAllowDangerous)
+	for _, dry := range []bool{false, true} {
+		setGate(tcl, dry, gateDryRun)
+		for _, key := range []string{"a//b/x", "/x", "./x", "a/./x", "a/../x", "../x", "a/"} {
+			dst := t.TempDir()
+			writeTree(t, dst, map[string]string{"a/b/x": "x", "keep/y": "y"})
+			r, err := runSync(tcl, context.Background(), newMemSide("keep/y", key), localSide{tcl, dst}, "files-s3:", "dst", syncOpts{delete: true})
+			e := toErr(err)
+			if e == nil || e.Code != "UNSAFE_PATH" || !strings.Contains(e.Message, `"`+key+`"`) || r != nil {
+				t.Errorf("dry=%v key %q: %+v %v", dry, key, r, err)
+				continue
+			}
+			if !exists(t, filepath.Join(dst, "a/b/x")) || !exists(t, filepath.Join(dst, "keep/y")) {
+				t.Errorf("dry=%v key %q: a file was deleted", dry, key)
+			}
+		}
+	}
+	setGate(tcl, false, gateDryRun)
+
+	// clean keys sync as before, down and up
+	dst := t.TempDir()
+	writeTree(t, dst, map[string]string{"a/b/x": "x", "old/z": "z"})
+	r, err := runSync(tcl, context.Background(), newMemSide("a/b/x", "a/b/y", "old/z"), localSide{tcl, dst}, "files-s3:", "dst", syncOpts{delete: true})
+	if err != nil || !exists(t, filepath.Join(dst, "a/b/y")) || !exists(t, filepath.Join(dst, "a/b/x")) {
+		t.Fatalf("clean keys down: %+v %v", r, err)
+	}
+	// up: a destination key is never refused (it is removed or kept by its exact name)
+	src := t.TempDir()
+	writeTree(t, src, map[string]string{"a/x": "x"})
+	up := newMemSide("a/x", "b//y")
+	if r, err := runSync(tcl, context.Background(), localSide{tcl, src}, up, src, "files-s3:", syncOpts{}); err != nil || len(up.removed) != 0 {
+		t.Fatalf("up beside a key with a double slash: %+v %v", r, err)
 	}
 }

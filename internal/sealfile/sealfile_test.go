@@ -12,6 +12,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -533,4 +534,271 @@ func writeVectors(t *testing.T) {
 	if strings.Contains(string(b), "\r") {
 		t.Fatal("a carriage return in the vectors")
 	}
+}
+
+// shapeFile is magic, header_len and h's JSON, then body: a file whose
+// header passes or fails the shape checks, without a seal behind it.
+func shapeFile(t *testing.T, h Header, body []byte) []byte {
+	t.Helper()
+	head, err := encodeHead(h)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return append(head, body...)
+}
+
+// passHeader is a passphrase header as komando writes it, with a cheap
+// scrypt cost so a test that reaches scrypt stays fast.
+func passHeader() Header {
+	h := newHeader(ModePassphrase, made)
+	h.KDF = &KDF{Name: "scrypt", N: minScryptN, R: 1, P: 1, Salt: base64.StdEncoding.EncodeToString(make([]byte, saltLen))}
+	return h
+}
+
+// recipientHeader is a recipient header as komando writes it.
+func recipientHeader() Header {
+	h := newHeader(ModeRecipient, made)
+	h.KEM = &KEM{Suite: Suite, Enc: base64.StdEncoding.EncodeToString(make([]byte, EncSize)), KeyID: KeyID(nil)}
+	return h
+}
+
+func TestSealPassphraseRefusesEmpty(t *testing.T) {
+	if f, err := SealPassphrase(content(), "", made); err == nil || f != nil {
+		t.Fatalf("an empty passphrase sealed a file: %d bytes, %v", len(f), err)
+	}
+}
+
+// A recipient key that is not a usable X-Wing public key seals nothing.
+func TestSealRecipientRefusesBadKeys(t *testing.T) {
+	k := recipientKey(t)
+	zeroX := slices.Clone(k.pub)
+	clear(zeroX[PublicKeySize-32:]) // X25519 part: the all-zero (low-order) point
+	for _, c := range []struct {
+		name string
+		pub  []byte
+		msg  string // the error holds it
+	}{
+		{"length 32", make([]byte, 32), "is 32 bytes, an X-Wing public key is 1216"},
+		{"length 1215", k.pub[:PublicKeySize-1], "is 1215 bytes, an X-Wing public key is 1216"},
+		{"ML-KEM part out of range", bytes.Repeat([]byte{0xff}, PublicKeySize), "the recipient's key"},
+		{"X25519 part all zero", zeroX, ""},
+	} {
+		f, err := SealRecipient(content(), c.pub, made)
+		if err == nil || f != nil || !strings.Contains(err.Error(), c.msg) {
+			t.Errorf("%s: %d bytes, %v", c.name, len(f), err)
+		}
+	}
+}
+
+// A passphrase file whose body is shorter than a nonce and a tag is
+// damaged, whatever the passphrase.
+func TestOpenPassphraseShortBody(t *testing.T) {
+	for _, n := range []int{0, 1, nonceLen - 1, nonceLen, nonceLen + 15} {
+		f := shapeFile(t, passHeader(), make([]byte, n))
+		if c, _, err := OpenPassphrase(f, testPass); !errors.Is(err, ErrInvalid) || c != nil {
+			t.Errorf("body of %d bytes: %v", n, err)
+		}
+	}
+}
+
+func TestOpenRecipientRefusals(t *testing.T) {
+	k := recipientKey(t)
+	rf, err := SealRecipient(content(), k.pub, made)
+	if err != nil {
+		t.Fatal(err)
+	}
+	h, _ := ReadHeader(rf)
+	enc, _ := base64.StdEncoding.DecodeString(h.KEM.Enc)
+	clear(enc[EncSize-32:]) // X25519 part: the all-zero (low-order) point
+	zeroX := withHeader(t, rf, func(h *Header) { h.KEM.Enc = base64.StdEncoding.EncodeToString(enc) })
+	for _, c := range []struct {
+		name string
+		file []byte
+		priv []byte
+		want error
+		msg  string
+	}{
+		{"private key of 31 bytes", rf, k.seed[:31], nil, "the private key is 31 bytes, an X-Wing private key is 32"},
+		{"private key of 33 bytes", rf, append(slices.Clone(k.seed), 0), nil, "the private key is 33 bytes, an X-Wing private key is 32"},
+		{"enc X25519 part all zero", zeroX, k.seed, ErrTampered, ""},
+	} {
+		got, _, err := OpenRecipient(c.file, c.priv)
+		if err == nil || got != nil || (c.want != nil && !errors.Is(err, c.want)) || !strings.Contains(err.Error(), c.msg) {
+			t.Errorf("%s: %v", c.name, err)
+		}
+	}
+}
+
+// A file made without a time says when it was sealed.
+func TestMadeWithoutTimeUsesNow(t *testing.T) {
+	before := time.Now().Add(-time.Second)
+	f, err := SealRecipient(content(), recipientKey(t).pub, Made{By: "komando test"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	h, err := ReadHeader(f)
+	if err != nil {
+		t.Fatal(err)
+	}
+	at, err := time.Parse(time.RFC3339, h.CreatedAt)
+	if err != nil || at.Before(before.Truncate(time.Second)) || at.After(time.Now().Add(time.Second)) {
+		t.Fatalf("created_at %q: %v", h.CreatedAt, err)
+	}
+}
+
+// The magic alone, or with part of the header length, is cut short.
+func TestShortFileRefused(t *testing.T) {
+	for n := len(Magic); n < headerPrefix; n++ {
+		f := append([]byte(Magic), make([]byte, n-len(Magic))...)
+		if _, err := ReadHeader(f); !errors.Is(err, ErrInvalid) {
+			t.Errorf("%d bytes: %v", n, err)
+		}
+	}
+}
+
+// A header with another method, or the wrong part for its mode, is
+// refused before anything is opened.
+func TestHeaderShapeRefused(t *testing.T) {
+	kem := recipientHeader().KEM
+	kdf := passHeader().KDF
+	for _, c := range []struct {
+		name   string
+		change func(*Header)
+		base   Header
+		want   error
+	}{
+		{"compression gzip", func(h *Header) { h.Compression = "gzip" }, passHeader(), ErrUnsupported},
+		{"compression empty", func(h *Header) { h.Compression = "" }, recipientHeader(), ErrUnsupported},
+		{"passphrase without kdf", func(h *Header) { h.KDF = nil }, passHeader(), ErrInvalid},
+		{"passphrase with kem", func(h *Header) { h.KEM = kem }, passHeader(), ErrInvalid},
+		{"passphrase kdf argon2id", func(h *Header) { h.KDF.Name = "argon2id" }, passHeader(), ErrUnsupported},
+		{"recipient without kem", func(h *Header) { h.KEM = nil }, recipientHeader(), ErrInvalid},
+		{"recipient with kdf", func(h *Header) { h.KDF = kdf }, recipientHeader(), ErrInvalid},
+	} {
+		h := c.base
+		c.change(&h)
+		if _, err := ReadHeader(shapeFile(t, h, make([]byte, 64))); !errors.Is(err, c.want) {
+			t.Errorf("%s: %v, want %v", c.name, err, c.want)
+		}
+	}
+}
+
+// A salt that is not base64, or shorter than 16 bytes, is a damaged file,
+// not a wrong passphrase.
+func TestPassphraseSaltRefused(t *testing.T) {
+	for _, c := range []struct{ name, salt string }{
+		{"8 bytes", base64.StdEncoding.EncodeToString(make([]byte, 8))},
+		{"15 bytes", base64.StdEncoding.EncodeToString(make([]byte, 15))},
+		{"not base64", "not*base64*at*all*here*"},
+		{"empty", ""},
+	} {
+		h := passHeader()
+		h.KDF.Salt = c.salt
+		if _, _, err := OpenPassphrase(shapeFile(t, h, make([]byte, 64)), testPass); !errors.Is(err, ErrInvalid) {
+			t.Errorf("salt %s: %v", c.name, err)
+		}
+	}
+}
+
+// A file may ask scrypt for at most 256 MiB (128*N*r bytes); one that asks
+// for more is refused before scrypt runs. Every release so far writes N
+// 2^17, r 8, p 1 (128 MiB): TestPassphraseRoundTrip and TestKnownAnswers
+// open such files.
+func TestScryptCostCapped(t *testing.T) {
+	for _, c := range []struct {
+		name    string
+		n, r, p int
+		ok      bool
+	}{
+		{"what komando writes", ScryptN, ScryptR, ScryptP, true},
+		{"256 MiB at the largest N", 1 << 20, 2, 4, true},
+		{"256 MiB at komando's N", 1 << 17, 16, 1, true},
+		{"the lowest cost", minScryptN, 1, 1, true},
+		{"4 GiB", 1 << 20, 32, 1, false},
+		{"384 MiB", 1 << 20, 3, 1, false},
+		{"a little over 256 MiB", 1 << 17, 17, 1, false},
+		{"512 MiB", 1 << 18, 16, 1, false},
+	} {
+		err := checkKDF(&KDF{Name: "scrypt", N: c.n, R: c.r, P: c.p})
+		if c.ok != (err == nil) || (err != nil && !errors.Is(err, ErrUnsupported)) {
+			t.Errorf("%s (N %d, r %d, p %d): %v", c.name, c.n, c.r, c.p, err)
+		}
+	}
+	// the open itself refuses before it allocates the 4 GiB
+	h := passHeader()
+	h.KDF.N, h.KDF.R = 1<<20, 32
+	f := shapeFile(t, h, make([]byte, 64))
+	var before, after runtime.MemStats
+	runtime.ReadMemStats(&before)
+	_, _, err := OpenPassphrase(f, testPass)
+	runtime.ReadMemStats(&after)
+	if !errors.Is(err, ErrUnsupported) {
+		t.Errorf("a file asking for 4 GiB: %v", err)
+	}
+	if got := after.TotalAlloc - before.TotalAlloc; got > 1<<20 {
+		t.Errorf("the refused open allocated %d bytes", got)
+	}
+}
+
+// The errors a refused file may give: callers map each of them.
+var openErrors = []error{ErrNotSealed, ErrInvalid, ErrUnsupported, ErrWrongPassphrase, ErrWrongKey, ErrTampered, ErrWrongMode, ErrOutdated}
+
+// FuzzOpen: no input makes the reader panic, a refusal is one of the
+// package's errors, and only the file as sealed opens. The seeds are every
+// cut of a sealed file of each mode and single-byte changes of them; `go
+// test -fuzz FuzzOpen` searches further.
+func FuzzOpen(f *testing.F) {
+	k, err := hpke.MLKEM768X25519().NewPrivateKey(bytes.Repeat([]byte{7}, PrivateKeySize))
+	if err != nil {
+		f.Fatal(err)
+	}
+	seed, _ := k.Bytes()
+	rf, err := SealRecipient(content(), k.PublicKey().Bytes(), made)
+	if err != nil {
+		f.Fatal(err)
+	}
+	// a passphrase file at the lowest scrypt cost: SealPassphrase uses the
+	// package's cost, so it is sealed here the same way at minScryptN
+	h := passHeader()
+	gcm, err := passGCM(testPass, h.KDF)
+	if err != nil {
+		f.Fatal(err)
+	}
+	z, _ := deflate(content())
+	head, _ := encodeHead(h)
+	pf := gcm.Seal(append(slices.Clone(head), make([]byte, nonceLen)...), make([]byte, nonceLen), z, head)
+	if c, _, err := OpenPassphrase(pf, testPass); err != nil || !bytes.Equal(c, content()) {
+		f.Fatalf("the seed passphrase file does not open: %v", err)
+	}
+	sealed := [][]byte{rf, pf}
+	for _, s := range sealed {
+		for n := range len(s) + 1 {
+			f.Add(s[:n])
+		}
+		for i := 0; i < len(s); i += 7 {
+			g := slices.Clone(s)
+			g[i] ^= 0x80
+			f.Add(g)
+		}
+	}
+	f.Add([]byte{})
+	f.Add([]byte("KMDSEAL1\xff\xff\xff\xff"))
+	f.Fuzz(func(t *testing.T, b []byte) {
+		orig := slices.ContainsFunc(sealed, func(s []byte) bool { return bytes.Equal(s, b) })
+		_, _ = ReadHeader(b)
+		for mode, open := range map[string]func() ([]byte, error){
+			ModeRecipient:  func() ([]byte, error) { c, _, err := OpenRecipient(b, seed); return c, err },
+			ModePassphrase: func() ([]byte, error) { c, _, err := OpenPassphrase(b, testPass); return c, err },
+		} {
+			c, err := open()
+			switch {
+			case err == nil && !orig:
+				t.Fatalf("%s: a changed file opened (%d bytes)", mode, len(b))
+			case err != nil && c != nil:
+				t.Fatalf("%s: content beside the error %v", mode, err)
+			case err != nil && !slices.ContainsFunc(openErrors, func(e error) bool { return errors.Is(err, e) }):
+				t.Fatalf("%s: error %v is none of the package's", mode, err)
+			}
+		}
+	})
 }
