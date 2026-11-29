@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"fmt"
 	"os"
+	"slices"
 	"strings"
 
 	"github.com/sgnd/komando/internal/inventory"
@@ -132,6 +133,79 @@ func vetImportHosts(cl *call, s *store.State, hosts []*store.Host, overwrite, ow
 		v.Add = append(v.Add, h)
 	}
 	return v, guardHostSends(cl, s, v.Add, prev)
+}
+
+// vetImportConns picks the conns an import adds, as the add of a type would, and
+// records the rest in res.Skipped. Their URLs and options lose what names a
+// secret of this computer (dropForeignConnRefs). For an AI agent, a conn
+// that sends a secret the import does not bring itself (one already in
+// the vault, an env: or file: reference), or whose URL turns its network
+// protection down, needs a person's yes; the import's own passwords go to
+// the address they came with.
+func vetImportConns(cl *call, st *store.State, plan *importPlan, overwrite bool, skip func(kind, name string) string, res *importResult) ([]*store.Conn, error) {
+	var conns []*store.Conn
+	var sends, weak []string
+	for _, c := range plan.Conns {
+		c.URL = normConnURL(c.URL)
+		asFile := &store.Conn{Name: c.Name, URL: c.URL, Via: c.Via}
+		fileName, dropped := c.Name, dropForeignConnRefs(cl, c) // the source may be someone else's
+		// the TLS default the add of a type applies: verified TLS where the URL says
+		// nothing, and no password in clear text over the network unless
+		// the URL says ?insecure=1 (docs/features/import.md)
+		var tls connResult
+		if err := secureConnURL(c, &tls); err != nil {
+			e := toErr(err)
+			res.Skipped = append(res.Skipped, importSkip{c.Name, e.Message + "; " + e.Hint})
+			continue
+		}
+		// the same database imported again is skipped; a different one that
+		// happens to share the name gets the next free name (shop-2). An
+		// earlier import of the same file stored the URL as the file wrote
+		// it (asFile, taken before the drop) when a secret it names was not
+		// here yet.
+		_ = secureConnURL(asFile, &connResult{}) // c passed, so this does too
+		name := c.Name
+		if old, ok := st.Conns[c.Name]; ok && old.URL != c.URL && old.URL != asFile.URL && !overwrite {
+			renameImported(st, plan, c)
+		}
+		for _, w := range tls.Warnings {
+			w = strings.ReplaceAll(w, "`komando test "+name+"`", "`komando test "+c.Name+"`")
+			plan.ConnNotes[c] = append(plan.ConnNotes[c], c.Name+": "+w)
+		}
+		if r := skip("conn", c.Name); r != "" {
+			res.Skipped = append(res.Skipped, importSkip{c.Name, r})
+			continue
+		}
+		if err := checkConn(st, c); err != nil {
+			res.Skipped = append(res.Skipped, importSkip{c.Name, toErr(err).Message})
+			continue
+		}
+		name, ok := strings.CutPrefix(c.PasswordRef, "credential:")
+		if ok && !overwrite && !cl.carriedSecrets[name] {
+			if here, _ := vault.Here(name); here {
+				res.Skipped = append(res.Skipped, importSkip{c.Name, "secret " + name + " already exists (use --overwrite to replace it)"})
+				continue
+			}
+		}
+		if err := loginPlaceStop(cl, connPlaceChanges(st.Conns[c.Name], c)); err != nil {
+			return nil, err
+		}
+		p := connPlace(c)
+		if ok && plan.Secrets[name] != "" { // stored by this import, for this conn
+			p.refs = slices.DeleteFunc(p.refs, func(r string) bool { return r == c.PasswordRef })
+		}
+		line, err := newSends("conn "+c.Name, nil, p)
+		if err != nil {
+			return nil, err
+		}
+		sends = append(sends, line)
+		for _, w := range weakTLS("", c.URL) {
+			weak = append(weak, c.Name+": "+w)
+		}
+		conns = append(conns, c)
+		res.droppedRefs(c, fileName, dropped)
+	}
+	return conns, guardSends(cl, sends, weak)
 }
 
 // vetProxyCommand decides an imported host's proxy command: skip says why
