@@ -1,7 +1,7 @@
-# Mutation testing of the guard, approval, policy, risk and ssh-gate code (docs/design/mutation-testing.md).
+# Mutation testing of the guard, approval, policy, risk, ssh-gate, vault, sealed-store and import code (docs/design/mutation-testing.md).
 # Started by hand from the Actions tab ("Run workflow"); nothing starts it. It reads the code, builds nothing
 # that is released, uses no secret and never pushes. One job per line of test/mutation/targets.txt, each
-# under the 6-hour job limit; the last job joins the survivor lists into one report. scripts/mutation.sh is
+# under the 350-minute job limit; the last job joins the survivor lists into one report. scripts/mutation.sh is
 # the one entry: `make mutation MUTATION_FAMILY=...` on a Mac runs the same thing as a job here.
 name: Mutation
 

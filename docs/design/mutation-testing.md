@@ -12,11 +12,20 @@ The files in `test/mutation/targets.txt`, one line per family:
 
 | Family | Code | Tests that must kill its mutants |
 |---|---|---|
-| guard-1 to guard-4 | the agent guard (`internal/cli/guard*.go`, `personal_guard.go`), in four parts so that no CI job runs over 6 hours | `guard*_test.go`, `personal_guard_test.go` |
-| approval | the approval window and its code (`approval*.go`) | `approval*_test.go` |
+| guard-1 to guard-4 | the agent guard (`internal/cli/guard*.go`, `personal_guard.go`), in four parts so that no CI job runs over 350 minutes | `guard*_test.go`, `personal_guard_test.go` |
+| approval-1, approval-2 | the approval window and its code (`approval*.go`), in two parts | `approval*_test.go` |
 | risk | the risk tiers and the policy switch | `policy_switch_test.go`, `risk*_test.go`, `cluster_manifest_risk_test.go` |
 | sshgate | the SSH gate (`sshgate*.go`) | `sshgate*_test.go` |
 | policy | the command policy (`internal/policy/*.go`) | `internal/policy/*_test.go` |
+| vault | the credential vault (`internal/vault`) | `internal/vault/*_test.go` |
+| sealdb | the sealed database (`internal/sealdb`) | `internal/sealdb/*_test.go` |
+| sealfile, sealrow, sealkey | the seal format, one line per package (`internal/sealfile`, `internal/sealrow`, `internal/sealkey`) | the `*_test.go` files of the same package |
+| import-trust | the import checks and the sealed, app and VPN import (`import.go`, `import_vet.go`, `import_sealed.go`, `import_apps.go`, `import_vpn.go`) | `import*_test.go` |
+| import-formats | the readers of the import file formats (`import_csv.go`, `import_ec2.go`, `import_mobaxterm.go`, `import_putty.go`, `import_securecrt.go`) | `import*_test.go` |
+| copy-sync-guard | the copy and sync guard (`copy_sync_guard.go`) | `copy_sync_guard_test.go` |
+
+A file that is built for one system only (`*_windows.go`, `sync_darwin.go`) is on no
+line: the ubuntu job never compiles it, so every mutant of it would survive.
 
 A mutant is tested only by the test files of its own family. A test of another
 family that happens to kill it does not count: move the test, or add one to
@@ -24,7 +33,7 @@ the family.
 
 ## Which mutants
 
-Default: `ER,IF,IT,NR`, about 5,900 mutants.
+Default: `ER,IF,IT,NR`, about 9,000 mutants (counted from the line numbers; `mewt mutate` then `mewt status` gives the exact figure).
 
 | Slug | What it does to the code |
 |---|---|
@@ -66,7 +75,7 @@ A `Timeout` (a mutant that takes over `MUTATION_TIMEOUT` seconds, default 120) c
 
 ## The campaign in CI
 
-The whole campaign is too long for a laptop (about 5,900 mutants, most of
+The whole campaign is too long for a laptop (about 9,000 mutants, most of
 them 10 to 20 seconds each). The workflow `.github/workflows/mutation.yml` runs
 it on GitHub: **Actions, Mutation, Run workflow** (nothing else starts it). It
 has no secret, reads the code and never pushes; two campaigns never run at
@@ -83,8 +92,9 @@ The survivor list is a map of the lines no test notices, and the repository is p
 Dispatch the first campaign only after every open fix of a survivor on a refusal path is on main, and never while such a survivor is still open, because any signed-in GitHub user can download the artifacts of a public repository for as long as they are kept.
 
 mewt is installed in the job at the pinned version, checked against the sha256
-in the workflow. A job must end in under 6 hours: when a family grows past
-about 800 mutants, split its line in `targets.txt`.
+in the workflow. A job must end in under 350 minutes (the job limit in the workflow): when a
+family of `internal/cli` grows past about 800 mutants, split its line in
+`targets.txt`.
 
 On a Mac run one family at a time to see a result turn red or green (for
 example after you added the test for a survivor).
