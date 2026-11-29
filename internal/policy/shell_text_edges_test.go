@@ -252,3 +252,15 @@ func TestCarriageReturnPrintedIntoAShellIsRefused(t *testing.T) {
 		}
 	}
 }
+
+// xargs hands its input to the command it runs as words: sh -c takes the
+// first as its text (all of it with -0, or as {} after -I). The input is
+// read as a script of that shell.
+func TestXargsIntoAShellReadsItsInput(t *testing.T) {
+	checkPairs(t, []casePair{
+		{"echo uptime | xargs -0 sh -c", "echo 'rm /srv/app/x' | xargs -0 sh -c", "rm-files"},
+		{"echo uptime | xargs sh -c", "echo 'rm /srv/app/x' | xargs sh -c", "rm-files"},
+		{"xargs -I{} bash -c {} <<< uptime", "xargs -I{} bash -c {} <<< 'rm /srv/app/x'", "rm-files"},
+		{"echo uptime | xargs sudo sh -c", "echo 'rm /srv/app/x' | xargs sudo sh -c", "rm-files"},
+	})
+}

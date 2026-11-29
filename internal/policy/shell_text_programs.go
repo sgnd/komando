@@ -10,7 +10,8 @@ import (
 // runs: a shell's file or input, the file of source or ., and the text of
 // env -S, ssh, flock -c, watch, script, at, trap, sudo -s, cmd /c,
 // powershell -Command and Invoke-Expression. Only the program gets the
-// command's input: a shell's name as an argument (grep sh) does not.
+// command's input: a shell's name as an argument (grep sh) does not. A
+// shell that xargs runs gets it as words, so it is read as its script.
 func (c lineCommand) runText() []string {
 	args := wordTexts(c.words)
 	for range wrapperLimit + 1 {
@@ -33,7 +34,13 @@ func (c lineCommand) runText() []string {
 			}
 		}
 		inner, _, wrapped := unwrapOne(args)
-		if !wrapped || len(inner) > 0 && inner[len(inner)-1] == xargsInput {
+		if !wrapped {
+			return nil
+		}
+		if len(inner) > 0 && inner[len(inner)-1] == xargsInput {
+			if c.known && slices.ContainsFunc(inner, func(w string) bool { return shells[path.Base(w)] }) {
+				return []string{c.input} // xargs hands it to the shell as words: sh -c runs the first
+			}
 			return nil // xargs reads the input itself
 		}
 		args = inner
