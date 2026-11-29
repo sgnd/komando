@@ -122,5 +122,10 @@ func TestRuleAccountLockOptionReading(t *testing.T) {
 		{"a tool it does not read", "useradd -L alice", ""},
 		{"a plain letter before the lock letter", "passwd -dl alice", "account-lock"},
 		{"lock after a value letter", "usermod -s /sbin/nologin alice", "account-lock"},
+		{"usermod without a lock", "usermod -aG docker alice", ""},
+		{"usermod clears an expiry", "usermod -e -1 alice", ""},
+		{"passwd of a user", "passwd alice", ""},
+		{"chage list", "chage -l alice", ""},
+		{"chsh to a real shell", "chsh -s /bin/bash alice", ""},
 	})
 }
