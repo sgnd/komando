@@ -473,6 +473,14 @@ func skillSchemaFiles(t *testing.T) []string {
 	return files
 }
 
+// skillSchemaKey is the name of a text file in testdata/skill_schema_open.txt
+// and in a failure message: a slash path from the repo root. It replaces the
+// backslash itself (filepath.ToSlash does nothing off Windows), so a Windows
+// path is read the same on every OS.
+func skillSchemaKey(f string) string {
+	return strings.TrimPrefix(strings.ReplaceAll(f, `\`, "/"), "../../")
+}
+
 // namedToSayItIsMissing are the names the text uses without meaning a
 // command: commands it names to say they do not exist ("There is no
 // `database oracle backup`") and a line komando prints ("komando: waiting
@@ -533,5 +541,42 @@ func TestTextNamesAreInSchema(t *testing.T) {
 	}
 	if len(found) < len(open) {
 		t.Logf("%d open names, %d found", len(open), len(found))
+	}
+}
+
+// TestSkillSchemaKeyIsSlashPath: the open list keys a file as docs/features/x.md.
+// filepath.Glob on Windows returns ..\..\docs\features\x.md, so the key
+// must turn separators into slashes whatever the OS (the fixtures use the
+// Windows spelling, so they fail on every OS until it does).
+func TestSkillSchemaKeyIsSlashPath(t *testing.T) {
+	for _, c := range []struct{ in, want string }{
+		{`..\..\docs\features\install.md`, "docs/features/install.md"},
+		{"../../docs/features/install.md", "docs/features/install.md"},
+		{`..\..\README.md`, "README.md"},
+		{"../../AGENTS.md", "AGENTS.md"},
+		{"skill.md", "skill.md"},
+	} {
+		if got := skillSchemaKey(c.in); got != c.want {
+			t.Errorf("skillSchemaKey(%q) = %q, want %q", c.in, got, c.want)
+		}
+	}
+}
+
+// TestSkillSchemaFilesAreKeyedBySlash runs the real glob: on Windows the paths
+// it returns carry backslashes, and every key must still be a slash path that
+// the open list can name.
+func TestSkillSchemaFilesAreKeyedBySlash(t *testing.T) {
+	var docs int
+	for _, f := range skillSchemaFiles(t) {
+		k := skillSchemaKey(f)
+		if strings.ContainsAny(k, `\`) || strings.HasPrefix(k, "..") {
+			t.Errorf("key %q (from %q) is not a slash path from the repo root", k, f)
+		}
+		if strings.HasPrefix(k, "docs/features/") {
+			docs++
+		}
+	}
+	if docs == 0 {
+		t.Error("no docs/features/*.md file in the list: the glob found nothing")
 	}
 }
