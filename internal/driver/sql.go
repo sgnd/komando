@@ -158,6 +158,10 @@ func splitSQL(sql string, d dialect) (stmts []string, toks [][]token, err error)
 			for i < n && !d.commentEnd(sql, i) {
 				i++
 			}
+			if d.tsql && i < n && sql[i] != '\n' && !(sql[i] == '\r' && i+1 < n && sql[i+1] == '\n') {
+				return nil, nil, hiddenCode("end -- comments with a plain line break, or use /* ... */: komando cannot tell where SQL Server ends this one",
+					"a -- comment holds a control character or an unusual line break")
+			}
 		case c == '/' && i+1 < n && sql[i+1] == '*':
 			if d.execComments && i+2 < n && (sql[i+2] == '!' || sql[i+2] == 'M' && i+3 < n && sql[i+3] == '!') {
 				if d.execAsCode && !inExec { // the marker and its version number go; the code stays

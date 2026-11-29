@@ -139,9 +139,9 @@ func tsqlNumberEnd(sql string, i int) int {
 }
 
 // commentEnd reports whether sql[i] ends a -- comment. SQL Server is
-// given more ends than \n: if it ended the comment where komando does
-// not, the rest would run unseen. Ending too early only shows komando
-// more text, which is refused below if it is not plain ASCII.
+// given more ends than \n, and splitSQL refuses a comment that ends at
+// any of them but \n and \r\n: komando cannot tell where SQL Server ends
+// it, and text it reads on could open a quote that covers the next line.
 func (d dialect) commentEnd(sql string, i int) bool {
 	c := sql[i]
 	switch {
