@@ -194,8 +194,11 @@ func (cl *call) approvals() *engine.Session { return cl.sess }
 func (cl *call) windowKeys(what string, why []string) []string { return shownKeys(cl, what, why) }
 
 func (cl *call) window(flags []string, what string, why []string) (text, unshown string, tooLong bool, done func()) {
-	line := commandLine(cl)
 	bad := hiddenArgs(cl.args[1:])
+	line := ""
+	if bad == "" {
+		line, bad = windowLine(cl)
+	}
 	if bad == "" {
 		bad = unshowable(line)
 	}
@@ -456,6 +459,11 @@ func approvalHint(cl *call, e *out.Error) {
 		}
 		e.Hint = "komando did not ask the user in its window, because " + cl.sess.Window().Unshown + ". " + tooLongAdvice(kind)
 	case "unshowable":
+		if why := cl.sess.Window().Unshown; why != "" && why == cl.windowArg.unshown {
+			e.Hint = "komando did not ask the user in its window, because " + why +
+				": the window shows SQL only with its passwords, keys and tokens hidden. Drop a comment that names one if that is the reason; otherwise ask the user to run this exact command in their own terminal: " + commandLine(cl)
+			break
+		}
 		e.Hint = "komando did not ask the user in its window, because " + cl.sess.Window().Unshown +
 			". Make the command shorter (put a long script in a file for `komando host ssh exec --script`, change a big file with a few smaller `komando fs replace` runs) and without invisible characters, or ask the user to run it in their own terminal"
 	default:
@@ -539,6 +547,41 @@ func systemTool(name string) string {
 // with escapes (\n, \x1b, \u3164), which shells read back as the same
 // text, so a person sees every character and can run it as it is.
 func commandLine(cl *call) string { return commandLineOf(cl.args[1:]) }
+
+// windowArg is an argument the window shows in another form: the SQL of
+// database KIND query with its secret literals hidden (noteWindowSQL), or
+// why the window cannot show it.
+type windowArg struct{ typed, shown, unshown string }
+
+// noteWindowArg tells the window of this command to show the argument
+// typed as shown, or, with unshown, to show nothing and say why.
+func noteWindowArg(cl *call, typed, shown, unshown string) {
+	cl.windowArg = windowArg{typed: typed, shown: shown, unshown: unshown}
+}
+
+// windowLine is the command line as the window shows it, or why it cannot
+// be shown: an argument shown in another form that the window cannot find
+// among the arguments gets no window, rather than one with it as typed.
+func windowLine(cl *call) (line, unshown string) {
+	a, args := cl.windowArg, cl.args[1:]
+	if a.unshown != "" {
+		return "", a.unshown
+	}
+	if a.typed == a.shown {
+		return commandLineOf(args), ""
+	}
+	args = slices.Clone(args)
+	found := false
+	for i, arg := range args {
+		if arg == a.typed {
+			args[i], found = a.shown, true
+		}
+	}
+	if !found {
+		return "", "komando cannot find the argument it shows in another form"
+	}
+	return commandLineOf(args), ""
+}
 
 // commandLineOf is commandLine for args.
 func commandLineOf(args []string) string {

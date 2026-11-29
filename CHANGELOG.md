@@ -61,6 +61,7 @@ its highlights; the sections below them give the details. Versions follow
 ### Security
 
 - The approval and password windows pass their text to their helper program on standard input, or in a file of komando's own.
+- The approval window hides some secrets in the SQL of `database KIND query` and `explain`: the value given to a name with PASSWORD, SECRET, TOKEN, API_KEY or PASSPHRASE in it, the password after IDENTIFIED BY and a password in a connection string show as `[hidden]`, and the statement runs as typed. Other secrets in the SQL still show. SQL where a hidden value could be text that runs, or that komando cannot read for sure, gets no window. The audit log keeps such a value as `***`.
 - Hardening of the agent guard (`komando guide guard`). Update every computer where an AI agent works with komando. The guard may now refuse a few command lines it let through before; run such a line in your own terminal.
 
 ### Fixed

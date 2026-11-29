@@ -34,6 +34,7 @@ func TestBeginResetsBetweenCalls(t *testing.T) {
 	cl.typed = &typedSpec{}
 	cl.typedProt = []string{"web1"}
 	cl.body = &approvalBody{}
+	cl.windowArg = windowArg{typed: "a", unshown: "not shown"}
 	cl.manifests = map[string]manifestRead{"deploy.yaml": {}}
 	cl.askedInStep = true
 	cl.logins.keep("web1", "secret")
@@ -54,6 +55,9 @@ func TestBeginResetsBetweenCalls(t *testing.T) {
 	if cl.ttyYes != nil || cl.typed != nil || cl.typedProt != nil || cl.body != nil || cl.manifests != nil || cl.askedInStep {
 		t.Errorf("what the last command typed or read stayed: ttyYes %v typed %v typedProt %v body %v manifests %v askedInStep %v",
 			cl.ttyYes, cl.typed, cl.typedProt, cl.body, cl.manifests, cl.askedInStep)
+	}
+	if cl.windowArg != (windowArg{}) {
+		t.Errorf("the last command's window argument stayed: %+v", cl.windowArg)
 	}
 	if len(cl.logins.pw) != 0 {
 		t.Errorf("typed passwords stayed: %d", len(cl.logins.pw))

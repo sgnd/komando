@@ -89,6 +89,8 @@ type token struct {
 	esc   bool   // the string takes escapes (E'...', U&'...'), so str is not its real value
 	depth int
 	pos   int // byte offset in the statement
+	at    int // byte offsets of the token in the whole text, its quotes included
+	end   int
 }
 
 // Dialects differ in quoting: MySQL uses backslash escapes and backticks,
@@ -217,9 +219,9 @@ func splitSQL(sql string, d dialect) (stmts []string, toks [][]token, err error)
 				if closeCh != ']' || d.tsql {
 					name = strings.ReplaceAll(name, string(closeCh)+string(closeCh), string(closeCh))
 				}
-				cur = append(cur, token{word: "\x00ident", ident: strings.ToUpper(name), depth: depth, pos: i - start})
+				cur = append(cur, token{word: "\x00ident", ident: strings.ToUpper(name), depth: depth, pos: i - start, at: i, end: j + 1})
 			} else {
-				cur = append(cur, token{punct: '\'', str: strings.ReplaceAll(sql[i+1:j], "''", "'"), esc: esc || uEsc, depth: depth, pos: i - start})
+				cur = append(cur, token{punct: '\'', str: strings.ReplaceAll(sql[i+1:j], "''", "'"), esc: esc || uEsc, depth: depth, pos: i - start, at: i, end: j + 1})
 			}
 			i = j + 1
 		case c == '$' && d.dollar: // names swallow their own $ (below), so this starts a token
@@ -233,10 +235,10 @@ func splitSQL(sql string, d dialect) (stmts []string, toks [][]token, err error)
 				if end < 0 {
 					return nil, nil, out.Usage("unterminated %s quote in SQL", tag)
 				}
-				cur = append(cur, token{punct: '\'', str: sql[j+1 : j+1+end], depth: depth, pos: i - start})
+				cur = append(cur, token{punct: '\'', str: sql[j+1 : j+1+end], depth: depth, pos: i - start, at: i, end: j + 1 + end + len(tag)})
 				i = j + 1 + end + len(tag)
 			} else {
-				cur = append(cur, token{punct: '$', depth: depth, pos: i - start}) // $1 parameter
+				cur = append(cur, token{punct: '$', depth: depth, pos: i - start, at: i, end: i + 1}) // $1 parameter
 				i++
 			}
 		case c == ';' && depth == 0 && !d.bodyRuns(cur), d.oracle && depth == 0 && slashLine(sql, i): // a procedure's body runs to the end
@@ -244,14 +246,14 @@ func splitSQL(sql string, d dialect) (stmts []string, toks [][]token, err error)
 			i++
 			start = i
 		case c == '(':
-			cur = append(cur, token{punct: c, depth: depth, pos: i - start})
+			cur = append(cur, token{punct: c, depth: depth, pos: i - start, at: i, end: i + 1})
 			depth++
 			i++
 		case c == ')':
 			if depth > 0 {
 				depth--
 			}
-			cur = append(cur, token{punct: c, depth: depth, pos: i - start})
+			cur = append(cur, token{punct: c, depth: depth, pos: i - start, at: i, end: i + 1})
 			i++
 		case isWord(c):
 			j := i
@@ -269,12 +271,12 @@ func splitSQL(sql string, d dialect) (stmts []string, toks [][]token, err error)
 					"put a space between a number and the name or $ after it: Postgres versions read this differently, so komando cannot check it",
 					"%s$ is ambiguous", strings.ToLower(sql[i:j]))
 			}
-			cur = append(cur, token{word: strings.ToUpper(sql[i:j]), depth: depth, pos: i - start})
+			cur = append(cur, token{word: strings.ToUpper(sql[i:j]), depth: depth, pos: i - start, at: i, end: j})
 			i = j
 		case unicode.IsSpace(rune(c)):
 			i++
 		default:
-			cur = append(cur, token{punct: c, depth: depth, pos: i - start})
+			cur = append(cur, token{punct: c, depth: depth, pos: i - start, at: i, end: i + 1})
 			i++
 		}
 	}

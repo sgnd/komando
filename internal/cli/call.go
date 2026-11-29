@@ -76,8 +76,9 @@ type call struct {
 	typed     *typedSpec // what this command's typed question asks for (askTypes)
 	typedProt []string   // protected targets a typed answer covered
 
-	body *approvalBody // a file the command sends, which the window shows
-	view *approvalView // the window being shown (personAllowsFlags)
+	body      *approvalBody // a file the command sends, which the window shows
+	windowArg windowArg     // an argument the window shows in another form (windowLine)
+	view      *approvalView // the window being shown (personAllowsFlags)
 
 	// manifests: the manifest files this command has read (readManifest),
 	// and why one could not be read, so the bytes that were rated are the
@@ -165,6 +166,7 @@ func (cl *call) begin(cmd *cobra.Command) {
 	cl.oldCopy.Store(false)
 	cl.commits = store.Commits()
 	cl.ttyYes, cl.typed, cl.typedProt, cl.body, cl.manifests = nil, nil, nil, nil, nil
+	cl.windowArg = windowArg{}
 	cl.askedInStep = false
 	cl.moveAnswer = 0
 	cl.logins.reset()
