@@ -159,7 +159,7 @@ agrees. See [Safety](safety.md#when-you-are-at-the-terminal).
 | `SECRET_UNRESOLVED` | the stored password or environment variable is missing | `komando credential list` |
 | `SECRET_IN_USE` | `credential password remove` of a secret that something still uses | point them elsewhere, or rename it with `komando credential password rename OLD NEW` |
 | `SECRET_EXISTS` | `credential password rename` to a name that is taken; `vpn KIND add` whose keys would go into a secret that exists (`NAME-key`, `NAME-psk`, `NAME-config`) and is not that VPN's own | pick another name, or add `--overwrite` (`credential password rename`); for `vpn add`, pick another VPN name or move the secret away with `komando credential password rename` |
-| `NAME_TAKEN` | a new name (from `host ssh rename`, `conn rename`, ...) is used already, and nothing was renamed | pick another name, or rename or remove what is in the way |
+| `NAME_TAKEN` | a new name (from `host ssh rename`, `database postgres rename`, ...) is used already, and nothing was renamed | pick another name, or rename or remove what is in the way |
 | `GROUP_EXISTS` | `group rename` to the name of another group | pick another name, or merge them: `komando group create NEW @OLD`, then `komando group remove OLD` |
 | `sudo: a password is required` | sudo needs a password | `komando credential password add NAME`, then `komando host ssh edit HOST --sudo-credential NAME` |
 | `VPN_LOGIN_REQUIRED` | the VPN needs a person's login (MFA) | a person runs `komando vpn KIND start NAME` once |

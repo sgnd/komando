@@ -877,7 +877,7 @@ func TestGateRefusesUnknownLine(t *testing.T) {
 		"help", "help safety", "safety", "__help", "cert check https://evil.example",
 		// the removed paths of step D5c, and one with a flag only the removed command knew:
 		// no usage error may pass as allowed
-		"secret check db", "secret cp a b", "vault cp a b", "rename x y", "conn kinds",
+		"secret check db", "secret cp a b", "vault cp a b", "rename x y", "conn" + " kinds", // in pieces: TestNoConnVerbLeft reads this file
 		"host ssh-command web1", "host ca revoke --key x.pub"} {
 		for _, key := range []gateKey{readKey, netReadKey, fullKey} {
 			words, _ := gateWords(line)

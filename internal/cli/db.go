@@ -59,7 +59,7 @@ func connHints(c *cobra.Command) {
 	}
 }
 
-// connInHint is CONN inside a komando conn or database command in a
+// connInHint is CONN inside a komando db or database command in a
 // hint.
 var connInHint = regexp.MustCompile("`komando (?:db|conn|database [A-Za-z]+) [a-z ]*?CONN\\b")
 

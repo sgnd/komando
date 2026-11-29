@@ -81,7 +81,7 @@ func TestSuggestedCommandsParse(t *testing.T) {
 	}
 }
 
-// A query komando suggests after `conn show` runs as it is: it reads, so it
+// A query komando suggests after an entry's show runs as it is: it reads, so it
 // needs no --write.
 func TestSuggestedQueriesRead(t *testing.T) {
 	n := 0
