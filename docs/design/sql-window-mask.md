@@ -1,7 +1,6 @@
 # The statement window: where a literal shows as [hidden]
 
-The approval window shows the SQL of `database KIND query` and `explain`
-whole. It hides a password literal in user statements and a plain literal
+The approval window shows the SQL of `database KIND query` whole. It hides a password literal in user statements and a plain literal
 for a secret-named column: their content shows as `[hidden]`. The rest of
 the statement shows in clear, and the statement runs as typed. This page
 is the list of those two positions per engine; `driver.HideSecrets`
@@ -21,6 +20,7 @@ Whatever the positions below say, the whole text shows in clear when:
 | The text holds a backslash anywhere | Whether `\'` ends a literal depends on server settings (`standard_conforming_strings`, `NO_BACKSLASH_ESCAPES`, ClickHouse and BigQuery escapes) |
 | komando's lexer or `ClassifySQL` refuses the text | komando cannot say where its literals start and end |
 | ClickHouse: the text holds `$` | ClickHouse reads `$$...$$` and `$tag$...$tag$` as text; komando's ClickHouse lexer does not |
+| The text holds a control character other than tab, `\n` and `\r\n` (a NUL, a lone `\r`, 0x7f, U+0085), or U+2028 or U+2029 | A server may end a line comment there where komando does not (MySQL and SQLite at a NUL, perhaps SQL Server at a control character), and a quote inside the server's comment would open a literal over the next line. komando's SQL Server, Oracle, Snowflake and BigQuery lexers refuse a line comment that ends there |
 | The kind has no SQL dialect in komando | Nothing to read it with |
 | A statement is neither a position 1 statement nor a plain statement (below) | It could read a hidden value back and run it, or write it to a file: `COPY ... PROGRAM`, `PREPARE ... FROM @v`, `EXEC`, `DO`, `CALL`, `SET`, `CREATE FUNCTION`, `ATTACH`, `DROP` ... MySQL keeps `IDENTIFIED WITH plugin AS 'x'` as typed, so even a password can be read back |
 
@@ -49,19 +49,28 @@ literal (`''`) shows as it is.
 | Engine | Statement | The hidden literal |
 |---|---|---|
 | postgres | `CREATE` or `ALTER` `ROLE` or `USER` name (not `USER MAPPING`), with no `SET`, `RESET` or `RENAME` | after `PASSWORD` or `ENCRYPTED PASSWORD` |
-| mysql | `CREATE USER`, `ALTER USER`, `GRANT` | after `IDENTIFIED BY`, `IDENTIFIED BY PASSWORD`, `IDENTIFIED WITH`/`VIA` plugin `BY`/`AS`/`USING`, and after `REPLACE` that follows such a literal |
+| mysql | `CREATE USER`, `ALTER USER`, `GRANT` | after `IDENTIFIED BY`, `IDENTIFIED BY PASSWORD`, `IDENTIFIED WITH`/`VIA` plugin `BY`; after `AS`/`USING` only for a plugin whose value is a password hash (`mysql_native_password`, `caching_sha2_password`, `sha256_password`, `mysql_old_password`, `ed25519`, `parsec`); and after `REPLACE` that follows such a literal. The `AS`/`USING` value of any other plugin (`auth_socket`, `authentication_pam`, `pam`, `gssapi`, `authentication_ldap_*`) names who may log in and shows in clear |
 | mysql | `SET PASSWORD [FOR user] =` | the literal after `=`, and after `REPLACE` that follows it |
 | sqlserver | `CREATE`/`ALTER` `LOGIN`, `USER`, `APPLICATION ROLE` name `WITH` options, the option list running to the end of the statement (SQL Server needs no semicolon before the next one) | after `PASSWORD =` and `OLD_PASSWORD =` in the option list |
-| clickhouse | `CREATE USER`, `ALTER USER` | after `IDENTIFIED BY` and `IDENTIFIED WITH` type `BY` |
-| snowflake | `CREATE [OR REPLACE] USER [IF NOT EXISTS]` name props; `ALTER USER [IF EXISTS]` name `SET` props, the props (`NAME = value`) running to the end | the value of `PASSWORD =` in the props |
+| clickhouse | `CREATE USER`, `ALTER USER` | after `IDENTIFIED BY` and `IDENTIFIED WITH` type `BY`, and each further `, type BY` |
+| snowflake | `CREATE [OR REPLACE] USER [IF NOT EXISTS]` name props; `ALTER USER [IF EXISTS]` name `SET` props, the props (`NAME = value`, a value in parentheses, `WITH TAG (...)`) running to the end | the value of `PASSWORD =` in the props |
 | oracle | none: `IDENTIFIED BY` takes a name, not a literal | shown in clear |
 | sqlite, bigquery | no such statement | |
 
 ## Position 2: a plain literal as the whole value of a secret-named column
 
-A column is secret-named when its name holds `password`, `passwd`, `pwd`,
-`secret`, `token`, `api_key`, `passphrase`, `master_key`, `access_key`,
-`private_key` or `account_key` (any case, `_` optional in the two-word ones).
+A column is secret-named when the last part of its name is `password`,
+`passwd`, `pwd`, `secret`, `token` or `passphrase`, or `key` after `api`,
+`master`, `access`, `private`, `account` or `secret` (also written as one
+word: `apikey`, `secretkey`), in any case. The name is cut into parts at
+`_` and at changes of case:
+
+| Name | Last part | Hidden |
+|---|---|---|
+| `token`, `refresh_token`, `PASSWORD`, `"clientSecret"`, `user_secret` | `token`, `password`, `secret` | yes |
+| `api_key`, `"apiKey"`, `apikey`, `secret_key`, `PRIVATE_KEY`, `master_key` | `key` after `api`, `secret`, `private`, `master`; `apikey` | yes |
+| `token_type`, `"tokenType"`, `token_count`, `api_key_scope`, `access_key_status`, `password_changed_at`, `password_hash`, `secretary` | `type`, `count`, `scope`, `status`, `at`, `hash`, `secretary` | no |
+| `key`, `public_key`, `sort_key`, `cache_key`, `"partitionKey"` | `key` alone or after another word | no |
 
 | Form | The hidden literal |
 |---|---|
@@ -96,7 +105,13 @@ or URL; comments and quoted text that name a secret; Oracle passwords.
 
 ## What the window cannot see
 
+SQL from a file or standard input (`database KIND query --file`) is shown
+as a body, whole and in clear: the two positions apply only to the SQL
+argument of the command line.
+
 A column whose stored value the database itself runs later (a trigger or a
 job of the schema that executes a `token` column) is out of the window's
 sight: the value is hidden as any secret-named column value. komando does
-not read the schema.
+not read the schema. The same holds for a hidden value that a later,
+separate command reads back and runs: the window of that command shows
+what it runs, not what was stored before.
