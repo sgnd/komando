@@ -143,7 +143,7 @@ type KEM struct {
 // Made is what the header says about who made the file and when.
 type Made struct {
 	By string    // "komando 0.14.0"
-	At time.Time // the file's created_at
+	At time.Time // the file's created_at; the zero time is the time of sealing
 }
 
 // KeyID is the key_id of a recipient's public key: the hex SHA-256 of its
