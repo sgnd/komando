@@ -990,9 +990,12 @@ func TestPeekRollBackErrors(t *testing.T) {
 	if _, err := os.Stat(missing); !errors.Is(err, os.ErrNotExist) {
 		t.Errorf("RollBack made a file: %v", err)
 	}
-	if _, err := Open(ctx, path, key(t, 1)); err != nil {
-		t.Errorf("the store after RollBack: %v", err)
+	d, err := Open(ctx, path, key(t, 1))
+	if err != nil {
+		t.Fatalf("the store after RollBack: %v", err)
 	}
+	// Windows cannot remove the temp folder while the store is open.
+	d.Close()
 }
 
 // A setting that is not there reads as empty, with no error.
