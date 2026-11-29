@@ -97,7 +97,7 @@ func TestUserErrHidesThePassword(t *testing.T) {
 		t.Fatal(err)
 	}
 	hash := strings.Split(stmt, "'")[1]
-	cmd := func(verb string) string { return "komando database mysql user " + verb + " CONN app_ro" }
+	cmd := func(verb string) string { return "database mysql user " + verb + " CONN app_ro" }
 	for _, msg := range []string{
 		`Error 1064 (42000): You have an error in your SQL syntax; check the manual near 's3cr''et\\x' at line 1`,
 		`Error 1064 (42000): You have an error in your SQL syntax; check the manual near 'cr''et\\x' at line 1`,
