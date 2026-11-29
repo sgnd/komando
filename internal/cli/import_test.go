@@ -256,3 +256,45 @@ func TestImportSkipsBuiltinSnippetNames(t *testing.T) {
 		t.Errorf("skipped %+v, want logs as a built-in snippet", res.Skipped)
 	}
 }
+
+// A file the reader cannot or may not read is a refusal, never a plan with
+// a "no sessions" note: a missing file says so, and an AI agent pointed at
+// komando's own folder is stopped with SENSITIVE_FILE.
+func TestImportReadersRefuseUnreadable(t *testing.T) {
+	for _, imp := range []struct {
+		name string
+		run  func(*call, string) (*importPlan, error)
+	}{
+		{"aws-ec2", importAWSEC2},
+		{"mobaxterm", importMobaXterm},
+		{"putty", importPuTTY},
+		{"securecrt", importSecureCRT},
+		{"csv", importCSV},
+	} {
+		t.Run(imp.name+"/missing", func(t *testing.T) {
+			invHome(t)
+			p, err := imp.run(tcl, filepath.Join(t.TempDir(), "gone"))
+			if err == nil || p != nil {
+				t.Fatalf("a missing file gave a plan: %+v %v", p, err)
+			}
+			if e := toErr(err); e.Code != "FILE_NOT_FOUND" || !strings.Contains(e.Message, "does not exist") {
+				t.Errorf("error: %+v", e)
+			}
+		})
+		t.Run(imp.name+"/agent", func(t *testing.T) {
+			invHome(t)
+			own := filepath.Join(os.Getenv("KOMANDO_HOME"), "export")
+			if err := os.WriteFile(own, []byte("name,address\nx,10.0.0.1\n"), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			setCallerEnv(t, "CLAUDECODE", "1")
+			p, err := imp.run(tcl, own)
+			if err == nil || p != nil {
+				t.Fatalf("an agent's import of komando's own folder gave a plan: %+v %v", p, err)
+			}
+			if e := toErr(err); e.Code != "SENSITIVE_FILE" {
+				t.Errorf("error: %+v", e)
+			}
+		})
+	}
+}
