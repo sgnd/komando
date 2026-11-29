@@ -625,6 +625,13 @@ option set in the shell's startup files (`dotglob`, `GLOB_DOTS`,
 `EXTENDED_GLOB`, `nocaseglob`) is outside it, and so is bash 4 with a
 Linux C library older than glibc 2.28, which reads a range in the
 language's sort order.
+The guard reads the text of a line and does not run it, so it judges the
+line as written. A value held in a variable, a file that the line writes
+and then runs, and the output of a command that is used as a command are
+read as written: the guard does not follow them to what they would run.
+komando itself sees every command it is given, so keep production marked
+`--protected`, which asks a person, and give an agent `--read-only` where
+it only needs to look.
 The guard is not a sandbox: code run from a file, from stdin or by
 another program (a script the agent wrote and runs, `python3 tool.py`) is
 outside it. So is a program that leaves the agent's
