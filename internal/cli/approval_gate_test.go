@@ -3,6 +3,8 @@ package cli
 import (
 	"crypto/sha256"
 	"encoding/hex"
+	"io"
+	"os"
 	"slices"
 	"strings"
 	"testing"
@@ -289,4 +291,34 @@ func TestApprovalGate(t *testing.T) {
 			t.Error("a gate without hooks has nowhere to record a stop")
 		}
 	})
+}
+
+// The macOS window closes its debug log when it is done: no file of this
+// process stays open after the window.
+func TestApprovalDebugLogClosed(t *testing.T) {
+	unixOnly(t, "open files are listed in /dev/fd")
+	debugRunDir(t)
+	t.Setenv(approvalDebugEnv, "1")
+	saved := askMac
+	t.Cleanup(func() { askMac = saved; resetApproval() })
+	askMac = func(_ approvalView, w io.Writer) (macOutcome, bool) {
+		if w == nil {
+			t.Error("no debug log")
+		}
+		return macDenied, true
+	}
+	open := func() int {
+		fds, err := os.ReadDir("/dev/fd")
+		if err != nil {
+			t.Fatal(err)
+		}
+		return len(fds)
+	}
+	before := open()
+	if allowed, shown := askMacWindow(tcl, "text"); allowed || !shown {
+		t.Errorf("allowed %v, shown %v", allowed, shown)
+	}
+	if after := open(); after != before {
+		t.Errorf("%d files open after the window, %d before", after, before)
+	}
 }
