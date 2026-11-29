@@ -37,7 +37,7 @@ komando host ssh exec db1 --read-only -- 'df -h /var/lib/postgresql'   # SQL its
 | Flag | What it does |
 |------|--------------|
 | `-c`, `--cmd 'COMMAND'` | Give the command as one string instead of after `--`. |
-| `-s`, `--sudo` / `--sudo-user NAME` | Run as root, or as another user (uses the server's `--sudo-ref` password if set). |
+| `-s`, `--sudo` / `--sudo-user NAME` | Run as root, or as another user (uses the server's `--sudo-credential` password if set). |
 | `-C`, `--dir PATH` | Run in this folder on the server. |
 | `-e`, `--env KEY=VALUE` | Export a variable first (repeatable; a comma stays in the value). |
 | `--timeout 10m` | Time limit per server (default 5m). |
@@ -357,7 +357,7 @@ Next time: komando logs web1
   what it would do and asks again). One that deletes for good asks you to
   type the name of what goes (or how many). A protected target asks its
   usual `web1 (protected): this command changes it. Continue? [y/N]` instead.
-- `komando host ssh add` (or `conn add`, `vpn KIND add`, `database KIND add`, `cache redis add`,
+- `komando host ssh add` (or `vpn KIND add`, `database KIND add`, `cache redis add`,
   `queue kafka add`, `storage s3 add`, `cluster kubernetes add`, `registry oci add`) typed alone
   asks that kind's own questions: which kind, a name, the address or the
   parts of the URL, the user, the port, how you log in, and whether it is
@@ -370,9 +370,9 @@ Next time: komando logs web1
   `--yes`, `--allow-dangerous`, `--reveal` or `--write` for you.
 - After a command you ran ends well, komando may say what usually comes
   next, on one line on stderr with at most three commands (`Next: komando
-  db info prod-db`). Every add, edit, rename and rm has one. Nothing "next"
+  test prod-db`). Every add, edit, rename and rm has one. Nothing "next"
   is printed on stdout; scripts and agents read `data.next`. `komando host
-  show web1` (`conn show`, `vpn KIND show`, `group list GROUP`, `credential key show`,
+  show web1` (`database KIND show`, `vpn KIND show`, `group list GROUP`, `credential key show`,
   `credential password show`, `config get`) ends with the commands for
   that item.
 
@@ -430,7 +430,7 @@ scripts and pipes never get them, and the JSON output does not change.
 
 Some things keep running after the command that started them: a VPN (from
 `vpn KIND start`, or connected by a command), a server login kept by
-`komando login`, a tunnel, or an exec session on a server. `komando status` lists
+`komando test`, a tunnel, or an exec session on a server. `komando status` lists
 them all:
 
 ```bash
@@ -440,7 +440,7 @@ komando status
 ```text
 KIND    NAME                   DETAIL                                             SINCE
 vpn     office                 used 3m ago, closes in 26m if unused               42m
-login   web1                   kept for 7h more (`komando logout web1` ends it)   1h
+login   web1                   kept for 7h more (`komando test web1 --end` ends it)   1h
 aws     dev,ops                SSO login, kept for 3h more (`komando logout aws --profile dev` ends it)   1h
 tunnel  t1108-195255-ab12cd34  127.0.0.1:5433 → prod-db                            2h
 exec    mfrggzdfmztwq2lknnwg23tpobyxe43uovwgy3tjnrswy5dxnzsxs  web1: tar czf /backup/www.tgz /var/www             15m

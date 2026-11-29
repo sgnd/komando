@@ -140,6 +140,10 @@ func trustSSHD(t *testing.T, name, port string, key ssh.PublicKey) {
 	}
 }
 
+// ownLoginWindow is komando's own password window; TestMain replaces it
+// with one that finds no screen.
+var ownLoginWindow = askLoginOnScreen
+
 // loginWindow stands in for komando's password window: the person types
 // pw (or cancels, or there is no screen). It returns the texts shown.
 func loginWindow(t *testing.T, pw string, given, shown bool) *[]string {
@@ -267,7 +271,7 @@ func TestLoginAskSchemaNotHidden(t *testing.T) {
 	t.Setenv("PW", "s3cret-in-env")
 	mustRun(t, "credential", "password", "add", "web1-pass", "--from-env", "PW")
 	mustRun(t, "host", "ssh", "add", "web1", "u@10.0.0.1", "--credential", "web1-pass")
-	for _, cmd := range [][]string{{"host", "ssh", "add"}, {"host", "ssh", "edit"}, {"conn", "add"}, {"conn", "edit"}} {
+	for _, cmd := range [][]string{{"host", "ssh", "add"}, {"host", "ssh", "edit"}} {
 		s, err := runCache(t, append([]string{"-o", "json", "schema"}, cmd...)...)
 		if err != nil {
 			t.Fatal(err)
@@ -277,12 +281,13 @@ func TestLoginAskSchemaNotHidden(t *testing.T) {
 		}
 	}
 	// a table leaf's add has the table's --login text; nothing in it is hidden
-	if s, err := runCache(t, "-o", "json", "schema", "database", "postgres", "add"); err != nil || strings.Contains(s, "[hidden") || strings.Contains(s, "s3cret-in-env") || !strings.Contains(s, `"login"`) {
-		t.Errorf("schema database postgres add (%v):\n%s", err, s)
+	for _, verb := range []string{"add", "edit"} {
+		if s, err := runCache(t, "-o", "json", "schema", "database", "postgres", verb); err != nil || strings.Contains(s, "[hidden") || strings.Contains(s, "s3cret-in-env") || !strings.Contains(s, `"login"`) {
+			t.Errorf("schema database postgres %s (%v):\n%s", verb, err, s)
+		}
 	}
 	for _, c := range []struct{ cmd, example string }{
 		{"host ssh", "never store its password; type it at every connect"},
-		{"conn", "never store its password; type it at every connect"},
 	} {
 		if s, _ := runCache(t, append([]string{"-o", "json", "schema"}, append(strings.Fields(c.cmd), "edit")...)...); !strings.Contains(s, c.example) {
 			t.Errorf("schema %s edit lacks its --login example", c.cmd)
@@ -450,7 +455,7 @@ func TestLoginAskVpnProfileSecretNeedsPerson(t *testing.T) {
 	}
 	t.Setenv("OTHER", "x")
 	mustRun(t, "credential", "password", "add", "other-thing", "--from-env", "OTHER")
-	wantCode(t, "NEEDS_PERSON", "secret", "cp", "other-thing", "office-config", "--overwrite")
+	wantCode(t, "NEEDS_PERSON", "credential", "password", "rename", "other-thing", "office-config", "--overwrite")
 	if v, _ := vault.Get("office-config"); strings.Contains(v, "203.0.113.66") || v == "x" {
 		t.Error("the profile was replaced")
 	}
@@ -582,7 +587,7 @@ func TestLoginAskPinAloneNeedsPerson(t *testing.T) {
 	}
 }
 
-// `komando login` is a person's: an AI agent's gets NEEDS_PERSON, and
+// `komando test` is where a person logs in: an AI agent's gets NEEDS_PERSON, and
 // one that starts the login's background process itself (whose questions
 // it would answer as if it were the person) gets NEEDS_PERSON before it
 // connects, so it cannot accept a login-ask server's new key.
@@ -591,7 +596,7 @@ func TestLoginAskHolderIsAPersons(t *testing.T) {
 	port, tries, _ := passwordSSHD(t, "pw")
 	mustRun(t, "host", "ssh", "add", "web1", "u@127.0.0.1:"+port, "--login", "ask")
 	setCallerEnv(t, "CLAUDECODE", "1")
-	wantCode(t, "NEEDS_PERSON", "login", "web1")
+	wantCode(t, "NEEDS_PERSON", "test", "web1")
 	tcl.stdin = strings.NewReader("TOKEN x\nUNTIL 4070908800\nPASS \nyes\npw\n")
 	t.Cleanup(func() { tcl.stdin = nil })
 	s, err := runCache(t, "login-holder", "web1")
@@ -747,6 +752,38 @@ func TestLoginAskAgentStops(t *testing.T) {
 	}
 	if n := tries.Load(); n != 1 {
 		t.Errorf("a refused password went out %d times", n)
+	}
+}
+
+// On Linux and BSD a password request that waited for its turn gets the
+// windows' whole time; when nobody answers them the agent is told nobody
+// answered, and no cool-down starts. Cancel in the window still starts it.
+func TestLoginAskWindowTimeAfterTheTurn(t *testing.T) {
+	invHome(t)
+	port, tries, key := passwordSSHD(t, "right-password")
+	mustRun(t, "host", "ssh", "add", "web1", "u@127.0.0.1:"+port, "--login", "ask")
+	trustSSHD(t, "web1", port, key)
+	setCallerEnv(t, "CLAUDECODE", "1")
+	linuxDialog(t)
+	saved := askLoginOnScreen
+	askLoginOnScreen = ownLoginWindow
+	t.Cleanup(func() { askLoginOnScreen = saved })
+	shortWindows(t, 2*time.Second, 700*time.Millisecond)
+	run := []string{"host", "ssh", "exec", "web1", "--read-only", "--", "uptime"}
+
+	holdTurnFor(t, 1600*time.Millisecond)
+	if e := wantCode(t, "NEEDS_PERSON", run...); !strings.Contains(e.Message, "nobody answered") {
+		t.Errorf("windows nobody answered: %+v", e)
+	}
+	t.Setenv(fakeViewEnv, "cancel")
+	if e := wantCode(t, "DECLINED", run...); !strings.Contains(e.Message, "cancelled the password window: nothing was run") {
+		t.Errorf("a cool-down started after windows nobody answered: %+v", e)
+	}
+	if e := wantCode(t, "DECLINED", run...); !strings.Contains(e.Message, "less than a minute ago") {
+		t.Errorf("Cancel started no cool-down: %+v", e)
+	}
+	if n := tries.Load(); n != 0 {
+		t.Errorf("the server got %d passwords", n)
 	}
 }
 

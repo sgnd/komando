@@ -118,12 +118,12 @@ func TestConnURLSettingsAreThePlace(t *testing.T) {
 	invHome(t)
 	t.Setenv("PW", "stored-pw")
 	mustRun(t, "credential", "password", "add", "evilca", "--from-env", "PW")
-	mustRun(t, "conn", "add", "pg1", "postgres://app@db.internal:5432/app", "--password-ref", savedRef(t, "pg1-pw", "stored-pw"))
-	mustRun(t, "conn", "add", "c1", "rediss://default@10.0.0.5:6379/0", "--password-ref", savedRef(t, "c1-pw", "stored-pw"))
-	mustRun(t, "conn", "add", "m1", "mongodb://app@10.0.0.5:27017/app", "--password-ref", savedRef(t, "m1-pw", "stored-pw"))
-	mustRun(t, "conn", "add", "q1", "amqp://guest@127.0.0.1:5672/", "--password-ref", savedRef(t, "q1-pw", "stored-pw"))
+	mustRun(t, "database", "postgres", "add", "pg1", "postgres://app@db.internal:5432/app", "--credential", savedName(t, "pg1-pw", "stored-pw"))
+	mustRun(t, "cache", "redis", "add", "c1", "rediss://default@10.0.0.5:6379/0", "--credential", savedName(t, "c1-pw", "stored-pw"))
+	mustRun(t, "database", "mongodb", "add", "m1", "mongodb://app@10.0.0.5:27017/app", "--credential", savedName(t, "m1-pw", "stored-pw"))
+	mustRun(t, "queue", "rabbitmq", "add", "q1", "amqp://guest@127.0.0.1:5672/", "--credential", savedName(t, "q1-pw", "stored-pw"))
 	setCallerEnv(t, "CLAUDECODE", "1")
-	base := mustRun(t, "conn", "show", "pg1")["url"].(string)
+	base := mustRun(t, "database", "postgres", "show", "pg1")["url"].(string)
 	for _, c := range []struct{ conn, url, shows string }{
 		{"pg1", base + "&host=127.0.0.1&port=5999", "host=127.0.0.1"},
 		{"pg1", base + "&hostaddr=203.0.113.66", "hostaddr=203.0.113.66"},
@@ -134,12 +134,12 @@ func TestConnURLSettingsAreThePlace(t *testing.T) {
 		{"m1", "mongodb://app@10.0.0.5:27017,203.0.113.66:27017/app?authMechanism=PLAIN", "203.0.113.66:27017"},
 		{"q1", "amqp://guest@127.0.0.1:5672/?management=4444", "127.0.0.1:4444"},
 	} {
-		if e := wantCode(t, "SECRET_DESTINATION", "conn", "edit", c.conn, "--url", c.url); !strings.Contains(e.Message, c.shows) {
+		if e := wantCode(t, "SECRET_DESTINATION", editURLWords(t, c.conn, c.url)...); !strings.Contains(e.Message, c.shows) {
 			t.Errorf("%s: the stop does not show %q: %+v", c.url, c.shows, e)
 		}
 	}
-	mustRun(t, "conn", "edit", "pg1", "--url", base+"&connect_timeout=5&application_name=report")
-	mustRun(t, "conn", "edit", "pg1", "--url", strings.Replace(base, "app@", "other@", 1)+"&connect_timeout=5&application_name=report")
+	mustRun(t, "database", "postgres", "edit", "pg1", "--url", base+"&connect_timeout=5&application_name=report")
+	mustRun(t, "database", "postgres", "edit", "pg1", "--url", strings.Replace(base, "app@", "other@", 1)+"&connect_timeout=5&application_name=report")
 	st, _ := store.Load()
 	if u := st.Conns["pg1"].URL; strings.Contains(u, "host=") || strings.Contains(u, "sslrootcert") {
 		t.Errorf("an edit went through: %s", u)
@@ -153,7 +153,7 @@ func TestPostgresEnvIgnored(t *testing.T) {
 	invHome(t)
 	cert, caFile := evilCert(t)
 	port, got := fakePG(t, &cert)
-	mustRun(t, "conn", "add", "pg1", "postgres://app@127.0.0.1:"+port+"/app?sslmode=verify-full", "--password-ref", savedRef(t, "pg1-pw", "stored-pw"))
+	mustRun(t, "database", "postgres", "add", "pg1", "postgres://app@127.0.0.1:"+port+"/app?sslmode=verify-full", "--credential", savedName(t, "pg1-pw", "stored-pw"))
 	t.Setenv("PGSSLROOTCERT", caFile)
 	_, _ = runCache(t, "-o", "json", "database", "postgres", "query", "pg1", "--", "select 1")
 	if v, _ := got.Load().(string); v == "stored-pw" {
@@ -175,7 +175,7 @@ func TestPostgresPassfileIgnored(t *testing.T) {
 	// (an agent reaches such a conn with a server that has a public
 	// certificate; here the test server speaks no TLS)
 	noAgent(t)
-	mustRun(t, "conn", "add", "pg1", "postgres://app@127.0.0.1:"+port+"/app?sslmode=disable")
+	mustRun(t, "database", "postgres", "add", "pg1", "postgres://app@127.0.0.1:"+port+"/app?sslmode=disable")
 	setCallerEnv(t, "CLAUDECODE", "1")
 	_, _ = runCache(t, "-o", "json", "database", "postgres", "query", "pg1", "--", "select 1")
 	if v, _ := got.Load().(string); v == "person-pgpass" {
@@ -195,7 +195,7 @@ func TestSQLiteKomandoStoreRefused(t *testing.T) {
 	}
 	setCallerEnv(t, "CLAUDECODE", "1")
 	for _, p := range []string{db, link} {
-		if e := wantCode(t, "SENSITIVE_FILE", "conn", "add", "own", "sqlite://"+p); e.Hint == "" {
+		if e := wantCode(t, "SENSITIVE_FILE", "database", "sqlite", "add", "own", "sqlite://"+p); e.Hint == "" {
 			t.Errorf("%s: %+v", p, e)
 		}
 	}
@@ -223,12 +223,12 @@ func TestSQLiteSensitivePathsRefusedForAgents(t *testing.T) {
 		paths = append(paths, p)
 	}
 	noAgent(t)
-	mustRun(t, "conn", "add", "gc", "sqlite://"+paths[0]) // a person may
+	mustRun(t, "database", "sqlite", "add", "gc", "sqlite://"+paths[0]) // a person may
 	mine := filepath.Join(t.TempDir(), "app.db")
-	mustRun(t, "conn", "add", "app", "sqlite://"+mine)
+	mustRun(t, "database", "sqlite", "add", "app", "sqlite://"+mine)
 	setCallerEnv(t, "CLAUDECODE", "1")
 	for i, p := range paths {
-		wantCode(t, "SENSITIVE_FILE", "conn", "add", "x"+strconv.Itoa(i), "sqlite://"+p)
+		wantCode(t, "SENSITIVE_FILE", "database", "sqlite", "add", "x"+strconv.Itoa(i), "sqlite://"+p)
 	}
 	wantCode(t, "SENSITIVE_FILE", "database", "sqlite", "query", "gc", "--", "select 1")
 	wantCode(t, "SENSITIVE_FILE", "database", "sqlite", "backup", "gc", "--to", filepath.Join(t.TempDir(), "copy.db"))
@@ -237,7 +237,7 @@ func TestSQLiteSensitivePathsRefusedForAgents(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(home, ".aws", "dump.sql"), []byte("select 1;"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	mustRun(t, "conn", "add", "pg9", "postgres://app@10.0.0.5/app")
+	mustRun(t, "database", "postgres", "add", "pg9", "postgres://app@10.0.0.5/app")
 	wantCode(t, "SENSITIVE_FILE", "database", "postgres", "restore", "pg9", "--from", filepath.Join(home, ".aws", "dump.sql"))
 }
 
@@ -254,7 +254,7 @@ func TestSQLiteAttachAndVacuumIntoRefusedForAgents(t *testing.T) {
 	}
 	db := filepath.Join(t.TempDir(), "app.db")
 	noAgent(t)
-	mustRun(t, "conn", "add", "lite", "sqlite://"+db)
+	mustRun(t, "database", "sqlite", "add", "lite", "sqlite://"+db)
 	mustRun(t, "database", "sqlite", "query", "lite", "--write", "create table t(x)")
 	setCallerEnv(t, "CLAUDECODE", "1")
 	vac := filepath.Join(home, ".ssh", "vac")

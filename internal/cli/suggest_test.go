@@ -11,6 +11,7 @@ import (
 // of 4 letters or fewer, 2 for a longer one), at most two; the hint names a
 // command only when there is exactly one (C-E11).
 func TestUnknownCommandWords(t *testing.T) {
+	invHome(t)
 	root := newRoot(tcl)
 	for word, want := range map[string]string{
 		"ps": "docker ps TARGET", "get": "list", "kubectl": "cluster kubernetes raw NAME -- ...", "psql": "database postgres query NAME",
@@ -25,8 +26,14 @@ func TestUnknownCommandWords(t *testing.T) {
 	if e := unknownCommandErr(tcl, root, "delete", []string{"web1"}); e.Suggestion != "host ssh remove web1" {
 		t.Errorf("delete web1: %+v", e)
 	}
-	if e := unknownCommandErr(tcl, root, "delete", []string{"conn", "pg"}); e.Suggestion != "conn rm pg" {
-		t.Errorf("delete conn pg: %+v", e)
+	// a saved name: the entry's own remove
+	mustRun(t, "database", "postgres", "add", "pg", "postgres://app@10.0.0.9/app")
+	if e := unknownCommandErr(tcl, root, "delete", []string{"pg"}); e.Suggestion != "database postgres remove pg" {
+		t.Errorf("delete pg: %+v", e)
+	}
+	// a group that has an rm: delete GROUP x is GROUP rm x
+	if e := unknownCommandErr(tcl, root, "delete", []string{"fs", "x"}); e.Suggestion != "fs rm x" {
+		t.Errorf("delete fs x: %+v", e)
 	}
 	// a short word: distance 1 only, so `ps` never matched cp, db, fs, pkg
 	// and vpn, nor `lst` fs and host

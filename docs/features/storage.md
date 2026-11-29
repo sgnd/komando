@@ -36,8 +36,8 @@ full example in the hint.
 | Kind | URL example | Notes |
 |------|-------------|-------|
 | S3 and compatible | `s3://ACCESS_KEY_ID@my-bucket/backups?endpoint=https://minio.internal:9000&region=us-east-1` | AWS S3, MinIO, Cloudflare R2, Wasabi, DigitalOcean Spaces, Backblaze B2, Garage. Leave out `endpoint` for AWS. If the endpoint's DNS is wrong or missing, add `&resolve=IP` (or `IP:PORT`): komando connects to that address and still checks the certificate against the endpoint's name. |
-| Google Cloud Storage | `gs://my-bucket/backups` | Logs in like gcloud (application default credentials), or with a service account key in `--password-ref`. See [Google Cloud and Azure](#add-a-google-cloud-or-azure-bucket). |
-| Azure Blob Storage | `azblob://ACCOUNT@my-container/backups` | The storage account's key, or a SAS token, in `--password-ref`. |
+| Google Cloud Storage | `gs://my-bucket/backups` | Logs in like gcloud (application default credentials), or with a service account key in `--credential`. See [Google Cloud and Azure](#add-a-google-cloud-or-azure-bucket). |
+| Azure Blob Storage | `azblob://ACCOUNT@my-container/backups` | The storage account's key, or a SAS token, in `--credential`. |
 | WebDAV | `webdavs://alice@cloud.example.com/remote.php/dav/files/alice` | Nextcloud, ownCloud, a NAS, Apache or nginx. Add `?tls=skip-verify` only for a self-signed certificate you trust. `webdav://` (no encryption) is refused without `?insecure=1`. |
 | FTPS | `ftps://deploy@files.example.com/public_html` | FTP with TLS. Add `?tls=skip-verify` only for a self-signed certificate you trust. |
 | SFTP | `sftp://deploy@files.example.com/uploads` | File access over SSH, for accounts without a shell. The path starts at the server's root (on hosting, often your home folder). |
@@ -293,13 +293,13 @@ stores; it asks first like any `rm`.
 ```bash
 komando storage gcs add media gs://my-bucket/site                     # logs in like gcloud
 komando credential token add media-sa < key.json                            # or a service account key
-komando conn edit media --password-ref credential:media-sa
+komando storage gcs edit media --credential media-sa
 
 komando credential password add files-key                                      # key1 from the portal, or a SAS token
 komando storage azblob add files azblob://mystorageacct@uploads/2026 --credential files-key
 ```
 
-- Google Cloud Storage without `--password-ref` uses the login gcloud
+- Google Cloud Storage without `--credential` uses the login gcloud
   keeps (`gcloud auth application-default login`), the
   `GOOGLE_APPLICATION_CREDENTIALS` file, or the server's own account on
   Google Cloud. `STORAGE_AUTH` says when there is none. A service account
@@ -371,7 +371,7 @@ komando copy ./q3.pdf team:2026/q3.pdf
 - **A domain account** (`CORP\alice`): add `?domain=CORP`. The usual SMB
   form `smb://CORP;alice@host/share` works too; use one of them, not both.
   A local account on the server needs no domain.
-- **The password** goes in the vault (`--password-ref`), never in the URL.
+- **The password** goes in the vault (`--credential`), never in the URL.
   komando logs in with NTLMv2.
 - **Safe on the wire:** komando speaks SMB 2 and 3 and signs every message,
   so nobody on the way can change what the server sends. The traffic is
@@ -390,17 +390,17 @@ komando copy ./q3.pdf team:2026/q3.pdf
 
 ## Check, change, rename or remove a storage
 
-A storage is a conn, so the conn commands work on it:
+A storage is a conn, and its provider has the same commands for it (`storage s3` here):
 
 ```bash
 komando list kind:storage                     # your storages
 komando test backups                          # can komando reach it and log in?
-komando conn show backups                     # its URL, way in and password reference
-komando conn edit backups --url 's3://AKIAEXAMPLE@my-bucket/db?region=eu-central-1'
-komando conn edit backups --via web1          # reach it through a bastion or a VPN
-komando conn edit backups --protected         # every change then needs a person's yes
-komando conn rename backups db-backups
-komando conn rm backups                       # komando forgets it; the files stay
+komando storage s3 show backups               # its URL, way in and password reference
+komando storage s3 edit backups --url 's3://AKIAEXAMPLE@my-bucket/db?region=eu-central-1'
+komando storage s3 edit backups --via web1    # reach it through a bastion or a VPN
+komando storage s3 edit backups --protected   # every change then needs a person's yes
+komando storage s3 rename backups db-backups
+komando storage s3 remove backups             # komando forgets it; the files stay
 ```
 
 `--via` works the same as for other conns: through a bastion or a VPN.
@@ -442,7 +442,7 @@ komando conn rm backups                       # komando forgets it; the files st
 
 | Error | What it means | What to do |
 |-------|---------------|------------|
-| `STORAGE_AUTH` | the storage refused the login, or there is none (Google Cloud) | check the key with `komando conn show backups`, or log in with gcloud |
+| `STORAGE_AUTH` | the storage refused the login, or there is none (Google Cloud) | check the key with `komando storage s3 show backups`, or log in with gcloud |
 | `STORAGE_CONNECT` | komando could not reach the bucket or file server | `komando test backups`; reach it `--via` a server or a VPN |
 | `STORAGE_TLS` | the certificate does not check out | name your CA with `?ca=credential:NAME` |
 | `STORAGE_ERROR` | for example, another program has the file open | close it there and run it again |

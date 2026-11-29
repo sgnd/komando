@@ -716,7 +716,6 @@ var meanings = map[string]string{
 	"DB_ERROR":               "the database refused the statement (its words follow, with the SQLSTATE)",
 	"DB_NOT_FOUND":           "the database named in the conn does not exist",
 	"DB_PRIVILEGE":           "the conn's user lacks a right the command needs",
-	"DB_USER_IN_USE":         "the database user owns objects or has sessions, so it is not removed",
 	"DEPLOY_FAILED":          "credential key install could not add the key to the server's authorized_keys (the server's words follow)",
 	"GATE_BINARY_INVALID":    "the server's komando could be replaced by the paired user (owner, mode or place), so no gate line is written",
 	"GATE_UNSUPPORTED":       "komando on the server has no server mode (ssh-gate --here)",
@@ -736,7 +735,6 @@ var meanings = map[string]string{
 	"K8S_ERROR":              "the Kubernetes API answered with an error (its words follow)",
 	"K8S_INVALID":            "the cluster refused the request as written (its words follow)",
 	"KEYCHAIN_FAILED":        "the system keychain refused (locked, or no Secret Service on Linux)",
-	"KILL_FAILED":            "the session could not be stopped",
 	"PARTIAL_FAILURE":        "some targets failed and some worked (see each result)",
 	"QUEUE_AUTH":             "the queue server refused the login (user, Kafka sasl= mechanism or password)",
 	"QUEUE_CONNECT":          "komando could not connect to the queue server (address, TLS or --via path)",
@@ -751,7 +749,6 @@ var meanings = map[string]string{
 	"RESTORE_SPACE_MISSING":  "too little free space in komando's run folder for the restore's checked copy; the database was not touched",
 	"REVISION_NOT_FOUND":     "the deployment has no revision with that number (`rollout history` lists them)",
 	"REVOKE_FAILED":          "the key could not be removed from a server's authorized_keys",
-	"SECRET_MISMATCH":        "secret check: the value typed is not the stored one",
 	"KEYCHAIN_TAKEN":         "another vault's key is already in the keychain under this folder's name, so komando does not replace it",
 	"SSH_GATE_SYNTAX":        "an ssh-gate key sent more than one komando command, or a character a shell would expand (the message names it)",
 	"STORAGE_CONNECT":        "komando could not reach the bucket or file server",
@@ -794,7 +791,7 @@ var approvalMeanings = map[string]string{
 var catalogSite = map[string]string{
 	"CANCELLED":           "interrupted", // kit/term.Interrupted, the stop of every cancelled command
 	"CONN_UNREACHABLE":    "cannot reach …: …",
-	"NEEDS_PERSON":        "logging in to … needs a person at a terminal to answer its questions",
+	"NEEDS_PERSON":        "setting up the approval code shows its secret, so only a person at a terminal can do it",
 	"FILE_EXISTS":         "… already exists on this computer",
 	"PASSPHRASE_MISMATCH": "the two passphrases you typed differ; nothing was changed",
 	"WEAK_PASSPHRASE":     "…; nothing was changed",

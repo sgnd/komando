@@ -43,7 +43,6 @@ func TestShorthandDidYouMean(t *testing.T) {
 		want string
 	}{
 		{[]string{"fs", "ls", "web1", "/", "-n", "5"}, ""}, // fs ls has no --limit yet
-		{[]string{"db", "sizes", "x1", "-n", "5"}, ""},     // has -n
 		{[]string{"docker", "exec", "web1", "api", "-it", "--", "sh"}, "`komando host ssh shell TARGET`"},
 		{[]string{"cluster", "kubernetes", "exec", "k", "api", "-it", "--", "sh"}, "`komando cluster kubernetes shell NAME POD`"},
 		{[]string{"host", "ssh", "exec", "web1", "-L", "8080:localhost:80", "--", "true"}, "`komando host ssh tunnel start TARGET -L SPEC`"},
@@ -93,7 +92,7 @@ func TestStandardShorthands(t *testing.T) {
 		"o": {"output": nil}, "P": {"parallel": nil}, "y": {"yes": nil}, "h": {"help": nil},
 		"v": {"version": func(p string) bool { return p == "komando" }},
 		"a": {"all": func(p string) bool {
-			return in(p, "docker ps", "docker prune", "fs list", "db activity", "guide")
+			return in(p, "docker ps", "docker prune", "fs list", "guide")
 		}},
 		"A": {"all-namespaces": cluster},
 		"c": {"container": nil, "cmd": func(p string) bool { return in(p, "host ssh exec", "host winrm exec") }},

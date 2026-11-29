@@ -17,22 +17,22 @@ import (
 // account key is never sent to the emulator.
 func TestQueuePubsubConn(t *testing.T) {
 	invHome(t)
-	wantCode(t, "INSECURE_PROTOCOL", "conn", "add", "p", "pubsub://my-project?endpoint=http://pubsub.example.com:8085")
-	mustRun(t, "conn", "add", "pubsub", "pubsub://my-project")
-	mustRun(t, "conn", "add", "local", "pubsub://test-project?endpoint=http://127.0.0.1:9")
+	wantCode(t, "INSECURE_PROTOCOL", "queue", "pubsub", "add", "p", "pubsub://my-project?endpoint=http://pubsub.example.com:8085")
+	mustRun(t, "queue", "pubsub", "add", "pubsub", "pubsub://my-project")
+	mustRun(t, "queue", "pubsub", "add", "local", "pubsub://test-project?endpoint=http://127.0.0.1:9")
 	mustRun(t, "host", "ssh", "add", "office", "u@10.0.0.1")
-	mustRun(t, "conn", "add", "p-via", "pubsub://test-project?endpoint=http://pubsub:8085", "--via", "office")
-	mustRun(t, "conn", "add", "p-plain", "pubsub://test-project?endpoint=http://pubsub.example.com&insecure=1")
+	mustRun(t, "queue", "pubsub", "add", "p-via", "pubsub://test-project?endpoint=http://pubsub:8085", "--via", "office")
+	mustRun(t, "queue", "pubsub", "add", "p-plain", "pubsub://test-project?endpoint=http://pubsub.example.com&insecure=1")
 	if got := plainConn(&store.Conn{Name: "p-plain", URL: "pubsub://test-project?endpoint=http://pubsub.example.com&insecure=1"}); !strings.Contains(got, "https endpoint") {
 		t.Errorf("doctor: %q", got)
 	}
 	if w := weakTLS("", "pubsub://test-project?endpoint=http://pubsub.example.com&insecure=1"); len(w) != 1 {
 		t.Errorf("weakTLS: %v", w)
 	}
-	if d := mustRun(t, "conn", "show", "pubsub"); !strings.Contains(jsonOf(d), "my-project") {
-		t.Errorf("conn show: %v", d)
+	if d := mustRun(t, "queue", "pubsub", "show", "pubsub"); !strings.Contains(jsonOf(d), "my-project") {
+		t.Errorf("show: %v", d)
 	}
-	mustRun(t, "conn", "add", "keyed", "pubsub://test-project?endpoint=http://127.0.0.1:9", "--password-ref", savedRef(t, "keyed-key", "{}"))
+	mustRun(t, "queue", "pubsub", "add", "keyed", "pubsub://test-project?endpoint=http://127.0.0.1:9", "--credential", savedName(t, "keyed-key", "{}"))
 	wantCode(t, "USAGE", "queue", "pubsub", "info", "keyed")
 }
 
@@ -82,7 +82,7 @@ func TestQueuePubsubLive(t *testing.T) {
 		t.Skip("set KOMANDO_E2E_PUBSUB to the Pub/Sub emulator's address")
 	}
 	invHome(t)
-	mustRun(t, "conn", "add", "pubsub", "pubsub://test-project?endpoint="+endpoint)
+	mustRun(t, "queue", "pubsub", "add", "pubsub", "pubsub://test-project?endpoint="+endpoint)
 	const topic, sub = "komando-cli", "komando-cli-sub"
 	tg, _ := driver.Parse("pubsub://test-project?endpoint=" + endpoint)
 	cleanup := func() { // without --allow-dangerous: straight through the engine
@@ -93,8 +93,8 @@ func TestQueuePubsubLive(t *testing.T) {
 	}
 	cleanup()
 	t.Cleanup(cleanup)
-	if d := mustRun(t, "conn", "test", "pubsub"); !strings.Contains(jsonOf(d), `"check":"login"`) {
-		t.Errorf("conn test: %v", d)
+	if d := mustRun(t, "test", "pubsub"); !strings.Contains(jsonOf(d), `"check":"login"`) {
+		t.Errorf("test: %v", d)
 	}
 	if d := mustRun(t, "queue", "pubsub", "info", "pubsub"); d["engine"] != "pubsub" || d["project"] != "test-project" {
 		t.Errorf("info: %v", d)

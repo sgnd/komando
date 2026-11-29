@@ -49,9 +49,9 @@ func openApprovalDebug(cl *call) io.WriteCloser {
 	return nil
 }
 
-// macDebugArgs is macArgs with "1" as the script's argv[10], which turns
-// its notes on.
-func macDebugArgs(v approvalView) []string { return append(macArgs(v), "1") }
+// macDebugInputs is macInputs with "1" as the script's argv[11], which
+// turns its notes on.
+func macDebugInputs(v approvalView) []string { return append(macInputs(v), "1") }
 
 // macRun is one osascript run of the panel, as askMac saw it.
 type macRun struct {

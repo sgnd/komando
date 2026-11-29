@@ -126,7 +126,7 @@ func goldenCases(t *testing.T) [][]string {
 				continue
 			}
 			path := strings.Fields(commandKey(s))
-			if slices.Contains([]string{"host add", "conn add"}, commandKey(s)) || isVpnAdd(commandKey(s)) || formFamilyAdd[commandKey(s)] != "" {
+			if isVpnAdd(commandKey(s)) {
 				cases = append(cases, path)
 				continue
 			}
@@ -171,7 +171,7 @@ var goldenExtra = [][]string{
 	{"cluster", "kubernetes", "raw", "x1", "get", "pods"},
 	{"cache", "redis", "raw", "x1", "GET", "k"},
 	// C-F02: two KEY=VALUE pairs in one value (USAGE, exit 2)
-	{"conn", "add", "x1", "postgres://u@10.0.0.9/app", "--option", "a=on,b=x"},
+	{"database", "postgres", "add", "x1", "postgres://u@10.0.0.9/app", "--option", "a=on,b=x"},
 	{"host", "ssh", "add", "x1", "u@10.0.0.1", "--env", "A=1,B=2"},
 	// C-F03: storage s3 object delete has no -n (its cap is --max-remove): USAGE
 	{"storage", "s3", "object", "delete", "x1", "--prefix", "a/", "-n", "10", "--dry-run"},
@@ -188,7 +188,7 @@ var goldenGateKeys = []string{
 // (changes.md 11a), one or more per row.
 var goldenSchema = [][]string{
 	{"storage", "s3", "object", "link"}, {"cluster", "kubernetes", "tunnel", "start"}, // C-C08: kind read -> change
-	{"host", "ssh", "add"}, {"conn", "add"}, // C-F02: --env, --option stringArray
+	{"host", "ssh", "add"}, {"database", "postgres", "add"}, // C-F02: --env, --option stringArray
 	{"registry", "oci", "image", "prune"},  // C-F04: duration
 	{"fs", "list"},                         // C-F08: --limit int
 	{"fs", "cat"}, {"host", "ssh", "exec"}, // C-F09: bytes
@@ -330,4 +330,10 @@ func TestAgentGoldenPTY(t *testing.T) {
 			t.Errorf("%v: exit %d, want %d and %q; the screen:\n%s", args, got, code, msg, p.shown())
 		}
 	}
+}
+
+// isVpnAdd: the key of vpn KIND add.
+func isVpnAdd(key string) bool {
+	w := strings.Fields(key)
+	return len(w) == 3 && w[0] == "vpn" && w[2] == "add"
 }

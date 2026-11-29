@@ -6,12 +6,12 @@ echo "==> cluster on Kubernetes 1.29 (SPDY)"
 NOKUBE=(env PATH=/usr/bin:/bin)
 write_tools_yaml "$TMP/tools.yaml"
 echo "copied in" > "$TMP/cp-in.txt"
-for _ in $(seq 1 60); do docker compose -p "$PROJECT" -f "$E2E/compose.yml" exec -T k3s-old kubectl get nodes 2>/dev/null | grep -q " Ready" && break; sleep 2; done
-# a new cluster makes no pod before its default ServiceAccount exists
-for _ in $(seq 1 60); do docker compose -p "$PROJECT" -f "$E2E/compose.yml" exec -T k3s-old kubectl get serviceaccount default >/dev/null 2>&1 && break; sleep 2; done
+# before the first dial: node Ready, default ServiceAccount, bastion sshd (lib.sh)
+wait_k3s k3s-old
 docker compose -p "$PROJECT" -f "$E2E/compose.yml" exec -T k3s-old cat /etc/rancher/k3s/k3s.yaml | sed 's#https://127.0.0.1:6443#https://k3s-old:6443#; s#: default$#: lab-old#' > "$TMP/kubeconfig-old"
 q $K import kubeconfig "$TMP/kubeconfig-old"
-q $K conn edit lab-old --via bastion
+q $K cluster kubernetes edit lab-old --via bastion
+wait_k8s_via_bastion lab-old
 q $K cluster kubernetes raw lab-old --write -- apply -f "$TMP/tools.yaml"
 $K cluster kubernetes raw lab-old --timeout 180s -- rollout status deployment/tools >/dev/null || true
 check "1.29: exec over SPDY" hello-from-pod "$("${NOKUBE[@]}" $K cluster kubernetes exec lab-old deploy/tools --read-only -- cat /www/index.html | jget 'd["data"]["stdout"].strip()' || true)"

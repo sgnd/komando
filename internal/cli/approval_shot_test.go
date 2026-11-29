@@ -34,7 +34,7 @@ func TestApprovalWindowShot(t *testing.T) {
 		// osascript directly, so its exit code and stderr reach the CI log
 		ctx, cancel := context.WithTimeout(context.Background(), macWindowTimeout)
 		defer cancel()
-		out, err := exec.CommandContext(ctx, "/usr/bin/osascript", macArgs(v)...).CombinedOutput()
+		out, err := macPanelCmd(ctx, "/usr/bin/osascript", v, false).CombinedOutput()
 		t.Logf("osascript: err %v, output %q", err, out)
 		allowed = macAnswer(out) == macAllowed
 	case "windows":

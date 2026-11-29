@@ -26,7 +26,7 @@ import (
 var personalCmds = map[string]bool{
 	"cache run":    true, // moveType moves cache run to each provider's raw
 	"cluster exec": true, "cluster run": true,
-	"db activity": true, "db explain": true, "db locks": true, "db query": true,
+	"db query":       true,
 	"docker compose": true, "docker exec": true, "docker inspect": true, "docker logs": true, "docker raw": true,
 	"cp": true, "download": true, "exec": true, "recipe run": true, "sync": true,
 	"fs cat": true, "fs list": true, "fs replace": true, "fs restore": true, "fs write": true,

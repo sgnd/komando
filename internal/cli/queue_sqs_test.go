@@ -19,25 +19,25 @@ import (
 // access key ID; a profile that is not there is named.
 func TestQueueSQSConn(t *testing.T) {
 	invHome(t)
-	wantCode(t, "INSECURE_PROTOCOL", "conn", "add", "s", "sqs://us-east-1?endpoint=http://sqs.example.com")
-	mustRun(t, "conn", "add", "sqs", "sqs://eu-west-1", "--option", "aws_profile=nowhere")
+	wantCode(t, "INSECURE_PROTOCOL", "queue", "sqs", "add", "s", "sqs://us-east-1?endpoint=http://sqs.example.com")
+	mustRun(t, "queue", "sqs", "add", "sqs", "sqs://eu-west-1", "--option", "aws_profile=nowhere")
 	mustRun(t, "host", "ssh", "add", "office", "u@10.0.0.1")
-	mustRun(t, "conn", "add", "s-via", "sqs://us-east-1?endpoint=http://moto:5000", "--via", "office")
-	mustRun(t, "conn", "add", "s-plain", "sqs://us-east-1?endpoint=http://sqs.example.com&insecure=1")
+	mustRun(t, "queue", "sqs", "add", "s-via", "sqs://us-east-1?endpoint=http://moto:5000", "--via", "office")
+	mustRun(t, "queue", "sqs", "add", "s-plain", "sqs://us-east-1?endpoint=http://sqs.example.com&insecure=1")
 	if got := plainConn(&store.Conn{Name: "s-plain", URL: "sqs://us-east-1?endpoint=http://sqs.example.com&insecure=1"}); !strings.Contains(got, "https endpoint") {
 		t.Errorf("doctor: %q", got)
 	}
 	if w := weakTLS("", "sqs://us-east-1?endpoint=http://sqs.example.com&insecure=1"); len(w) != 1 {
 		t.Errorf("weakTLS: %v", w)
 	}
-	if d := mustRun(t, "conn", "show", "sqs"); !strings.Contains(jsonOf(d), "eu-west-1") {
-		t.Errorf("conn show: %v", d)
+	if d := mustRun(t, "queue", "sqs", "show", "sqs"); !strings.Contains(jsonOf(d), "eu-west-1") {
+		t.Errorf("show: %v", d)
 	}
 	t.Setenv("AWS_CONFIG_FILE", os.DevNull)
 	t.Setenv("AWS_SHARED_CREDENTIALS_FILE", os.DevNull)
 	t.Setenv("AWS_EC2_METADATA_DISABLED", "true")
 	wantCode(t, "AWS_PROFILE_NOT_FOUND", "queue", "sqs", "info", "sqs")
-	mustRun(t, "conn", "add", "nokey", "sqs://us-east-1?endpoint=http://127.0.0.1:9", "--password-ref", savedRef(t, "nokey-secret", "x"))
+	mustRun(t, "queue", "sqs", "add", "nokey", "sqs://us-east-1?endpoint=http://127.0.0.1:9", "--credential", savedName(t, "nokey-secret", "x"))
 	wantCode(t, "USAGE", "queue", "sqs", "info", "nokey")
 }
 
@@ -90,8 +90,8 @@ func TestQueueSQSLive(t *testing.T) {
 	t.Setenv("AWS_SHARED_CREDENTIALS_FILE", creds)
 	t.Setenv("AWS_CONFIG_FILE", os.DevNull)
 	t.Setenv("AWS_EC2_METADATA_DISABLED", "true")
-	mustRun(t, "conn", "add", "sqs", "sqs://test@us-east-1?endpoint="+endpoint, "--password-ref", savedRef(t, "sqs-secret", "test"))
-	mustRun(t, "conn", "add", "aws-sso", "sqs://us-east-1?endpoint="+endpoint, "--option", "aws_profile=e2e")
+	mustRun(t, "queue", "sqs", "add", "sqs", "sqs://test@us-east-1?endpoint="+endpoint, "--credential", savedName(t, "sqs-secret", "test"))
+	mustRun(t, "queue", "sqs", "add", "aws-sso", "sqs://us-east-1?endpoint="+endpoint, "--option", "aws_profile=e2e")
 	const name = "komando-cli"
 	tg, _ := driver.Parse("sqs://test@us-east-1?endpoint=" + endpoint)
 	cleanup := func() { // without --allow-dangerous: straight through the engine
@@ -103,8 +103,8 @@ func TestQueueSQSLive(t *testing.T) {
 	cleanup()
 	t.Cleanup(cleanup)
 	for _, conn := range []string{"sqs", "aws-sso"} {
-		if d := mustRun(t, "conn", "test", conn); !strings.Contains(jsonOf(d), `"check":"login"`) {
-			t.Errorf("conn test %s: %v", conn, d)
+		if d := mustRun(t, "test", conn); !strings.Contains(jsonOf(d), `"check":"login"`) {
+			t.Errorf("test %s: %v", conn, d)
 		}
 	}
 	if d := mustRun(t, "queue", "sqs", "info", "aws-sso"); d["engine"] != "sqs" || d["region"] != "us-east-1" {

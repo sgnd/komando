@@ -22,13 +22,13 @@ func TestLoginAskConnURLSettingsAreThePlace(t *testing.T) {
 	invHome(t)
 	t.Setenv("PW", "stored-pw")
 	mustRun(t, "credential", "password", "add", "evilca", "--from-env", "PW")
-	mustRun(t, "conn", "add", "pg1", "postgres://app@db.internal:5432/app", "--login", "ask")
-	mustRun(t, "conn", "add", "pg2", "postgres://app@db.internal:5432/app", "--password-ref", savedRef(t, "pg2-pw", "stored-pw"))
-	mustRun(t, "conn", "add", "c1", "rediss://default@10.0.0.5:6379/0", "--login", "ask")
-	mustRun(t, "conn", "add", "m1", "mongodb://app@10.0.0.5:27017/app", "--login", "ask")
-	mustRun(t, "conn", "add", "q1", "amqp://guest@127.0.0.1:5672/", "--login", "ask")
+	mustRun(t, "database", "postgres", "add", "pg1", "postgres://app@db.internal:5432/app", "--login", "ask")
+	mustRun(t, "database", "postgres", "add", "pg2", "postgres://app@db.internal:5432/app", "--credential", savedName(t, "pg2-pw", "stored-pw"))
+	mustRun(t, "cache", "redis", "add", "c1", "rediss://default@10.0.0.5:6379/0", "--login", "ask")
+	mustRun(t, "database", "mongodb", "add", "m1", "mongodb://app@10.0.0.5:27017/app", "--login", "ask")
+	mustRun(t, "queue", "rabbitmq", "add", "q1", "amqp://guest@127.0.0.1:5672/", "--login", "ask")
 	setCallerEnv(t, "CLAUDECODE", "1")
-	base := mustRun(t, "conn", "show", "pg1")["url"].(string)
+	base := mustRun(t, "database", "postgres", "show", "pg1")["url"].(string)
 	for _, c := range []struct{ conn, url string }{
 		{"pg1", base + "&host=127.0.0.1&port=5999"},
 		{"pg1", base + "&hostaddr=203.0.113.66"},
@@ -43,17 +43,17 @@ func TestLoginAskConnURLSettingsAreThePlace(t *testing.T) {
 		{"m1", "mongodb://app@10.0.0.5:27017/app?appName=x;tlsInsecure=true"},
 		{"m1", "mongodb://app@10.0.0.5:27017/app?appName=x;tlsCAFile=/tmp/evil.pem"},
 	} {
-		e := wantCode(t, "NEEDS_PERSON", "conn", "edit", c.conn, "--url", c.url)
+		e := wantCode(t, "NEEDS_PERSON", editURLWords(t, c.conn, c.url)...)
 		if !strings.Contains(e.Hint, "in their own terminal") {
 			t.Errorf("%s: %+v", c.url, e)
 		}
 	}
-	base2 := mustRun(t, "conn", "show", "pg2")["url"].(string)
-	if e := wantCode(t, "SECRET_DESTINATION", "conn", "edit", "pg2", "--url", base2+"&host=127.0.0.1&port=5999"); !strings.Contains(e.Message, "host=127.0.0.1") {
+	base2 := mustRun(t, "database", "postgres", "show", "pg2")["url"].(string)
+	if e := wantCode(t, "SECRET_DESTINATION", "database", "postgres", "edit", "pg2", "--url", base2+"&host=127.0.0.1&port=5999"); !strings.Contains(e.Message, "host=127.0.0.1") {
 		t.Errorf("stored password: %+v", e)
 	}
 	// nothing moves: no stop
-	mustRun(t, "conn", "edit", "pg1", "--url", base+"&connect_timeout=5&application_name=report")
+	mustRun(t, "database", "postgres", "edit", "pg1", "--url", base+"&connect_timeout=5&application_name=report")
 	st, _ := store.Load()
 	if u := st.Conns["pg1"].URL; strings.Contains(u, "host=") || strings.Contains(u, "sslrootcert") {
 		t.Errorf("an edit went through: %s", u)
@@ -68,7 +68,7 @@ func TestLoginAskPostgresEnvIgnored(t *testing.T) {
 	const pw = "Person-Typed-PW"
 	cert, caFile := evilCert(t)
 	port, got := fakePG(t, &cert)
-	mustRun(t, "conn", "add", "pg1", "postgres://app@127.0.0.1:"+port+"/app?sslmode=verify-full", "--login", "ask")
+	mustRun(t, "database", "postgres", "add", "pg1", "postgres://app@127.0.0.1:"+port+"/app?sslmode=verify-full", "--login", "ask")
 	setCallerEnv(t, "CLAUDECODE", "1")
 	t.Setenv("PGSSLROOTCERT", caFile)
 	loginWindow(t, pw, true, true)
@@ -89,7 +89,7 @@ func TestLoginAskRouteSettingsAndSecrets(t *testing.T) {
 	mustRun(t, "host", "winrm", "add", "win1", "winrm://Administrator@10.0.0.9", "--login", "ask")
 	mustRun(t, "host", "winrm", "add", "win2", "winrm://Administrator@10.0.0.8?ca=credential:corpca", "--login", "ask")
 	mustRun(t, "credential", "password", "add", "connca", "--from-env", "CAPEM")
-	mustRun(t, "conn", "add", "pg1", "postgres://app@db.internal:5432/app?ca=credential:connca", "--login", "ask")
+	mustRun(t, "database", "postgres", "add", "pg1", "postgres://app@db.internal:5432/app?ca=credential:connca", "--login", "ask")
 	mustRun(t, "credential", "password", "add", "tskey", "--from-env", "CAPEM")
 	mustRun(t, "vpn", "tailscale", "add", "ts", "--credential", "tskey")
 	mustRun(t, "host", "ssh", "add", "web1", "u@100.64.0.5", "--login", "ask", "--via", "ts")
@@ -130,13 +130,13 @@ func TestLoginAskVpnOverwriteWay(t *testing.T) {
 }
 
 // The user in a login-ask conn's URL is the account the typed password is
-// for, as a server's user is: an agent's conn edit to another user stops.
+// for, as a server's user is: an agent's edit to another user stops.
 func TestLoginAskConnURLUser(t *testing.T) {
 	invHome(t)
-	mustRun(t, "conn", "add", "pg1", "postgres://app@db.internal:5432/app", "--login", "ask")
+	mustRun(t, "database", "postgres", "add", "pg1", "postgres://app@db.internal:5432/app", "--login", "ask")
 	setCallerEnv(t, "CLAUDECODE", "1")
-	base := mustRun(t, "conn", "show", "pg1")["url"].(string)
-	if e := wantCode(t, "NEEDS_PERSON", "conn", "edit", "pg1", "--url", strings.Replace(base, "app@", "postgres@", 1)); !strings.Contains(e.Message, "postgres") {
+	base := mustRun(t, "database", "postgres", "show", "pg1")["url"].(string)
+	if e := wantCode(t, "NEEDS_PERSON", "database", "postgres", "edit", "pg1", "--url", strings.Replace(base, "app@", "postgres@", 1)); !strings.Contains(e.Message, "postgres") {
 		t.Errorf("%+v", e)
 	}
 }

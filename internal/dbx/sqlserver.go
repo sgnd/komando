@@ -54,7 +54,7 @@ func sqlserverConfig(rawURL string, t driver.Target, password, appName string) (
 		q.Set("database", t.Database)
 	}
 	// without encrypt= the driver encrypts only the login and does not
-	// check the certificate (its default); `conn add` adds encrypt=true
+	// check the certificate (its default); the add adds encrypt=true
 	// to conns that cross the network on their own
 	if o.Encrypt != "" {
 		q.Set("encrypt", o.Encrypt)
@@ -140,6 +140,15 @@ func stillInTx(ctx context.Context, tx *sql.Tx, kind string, write bool) error {
 		}
 		return nil
 	}
+	if kind == "mysql" && !write {
+		// Nothing in a read-only transaction writes, so ROLLBACK TO undoes
+		// nothing, fails (error 1305) when the savepoint is gone, and keeps
+		// it otherwise. RELEASE then SAVEPOINT does not work after a read of
+		// a table in a non-transactional engine (MariaDB's mysql.user is
+		// Aria): the new SAVEPOINT fails with error 1178 (row C771).
+		_, err := tx.ExecContext(ctx, "ROLLBACK TO SAVEPOINT "+txMark)
+		return err
+	}
 	// RELEASE fails when the savepoint is gone; set it again for the next statement
 	if _, err := tx.ExecContext(ctx, "RELEASE SAVEPOINT "+txMark); err != nil {
 		return err
@@ -168,7 +177,7 @@ func isMSNoDatabase(err error) bool { return mssqlNumber(err) == 4060 }
 func mssqlErr(err error) error {
 	var me mssql.Error
 	if !errors.As(err, &me) {
-		return out.Errf(out.ExitRemote, "DB_ERROR", "fix the SQL; `komando db schema CONN TABLE` shows columns and types", "%v", err)
+		return out.Errf(out.ExitRemote, "DB_ERROR", "fix the SQL; read the table's columns from the catalog with `komando database KIND query NAME`", "%v", err)
 	}
 	switch me.Number {
 	case 137, 8178: // a @p placeholder without its --arg
@@ -178,7 +187,7 @@ func mssqlErr(err error) error {
 	case 3906: // a read-only database or replica
 		return out.Errf(out.ExitRemote, "DB_ERROR", "this database is read-only (a replica, or set READ_ONLY); change data on the primary", "%s (error %d)", me.Message, me.Number)
 	}
-	return out.Errf(out.ExitRemote, "DB_ERROR", "fix the SQL; `komando db schema CONN TABLE` shows columns and types", "%s (error %d)", me.Message, me.Number)
+	return out.Errf(out.ExitRemote, "DB_ERROR", "fix the SQL; read the table's columns from the catalog with `komando database KIND query NAME`", "%s (error %d)", me.Message, me.Number)
 }
 
 // mssqlBinary are the types whose bytes are data, not text.
@@ -199,67 +208,4 @@ func mssqlValue(b []byte, dbType string) any {
 		return map[string]string{"base64": base64.StdEncoding.EncodeToString(b)}
 	}
 	return driver.JSONValue(b)
-}
-
-// runShowplan runs one statement under SET SHOWPLAN_TEXT (planned, not
-// run) or SET STATISTICS PROFILE (run, with real row counts), and returns
-// the plan's lines in place of the statement's rows. The setting is
-// turned off again before anything else runs on the connection.
-func runShowplan(ctx context.Context, q querier, st driver.Statement, o Options, r *StatementResult) error {
-	setting := "SHOWPLAN_TEXT"
-	if o.Showplan == "profile" {
-		setting = "STATISTICS PROFILE"
-	}
-	if _, err := q.ExecContext(ctx, "SET "+setting+" ON"); err != nil {
-		return err
-	}
-	defer q.ExecContext(context.WithoutCancel(ctx), "SET "+setting+" OFF")
-	rows, err := q.QueryContext(ctx, st.SQL, o.Args...)
-	if err != nil {
-		return err
-	}
-	defer rows.Close()
-	r.Columns, r.Rows = []Column{{Name: "plan"}}, [][]any{}
-	if o.Showplan == "profile" {
-		r.Columns = []Column{{Name: "rows"}, {Name: "executes"}, {Name: "plan"}}
-	}
-	for {
-		cols, err := rows.Columns()
-		if err != nil {
-			return err
-		}
-		at := map[string]int{}
-		for i, c := range cols {
-			at[c] = i
-		}
-		_, isPlan := at["StmtText"]
-		vals := make([]any, len(cols))
-		ptrs := make([]any, len(cols))
-		for i := range vals {
-			ptrs[i] = &vals[i]
-		}
-		for rows.Next() {
-			if err := rows.Scan(ptrs...); err != nil {
-				return err
-			}
-			if !isPlan { // the statement's own rows (profile)
-				continue
-			}
-			row := []any{driver.JSONValue(vals[at["StmtText"]])}
-			if o.Showplan == "profile" {
-				n, ok := at["Rows"]
-				e, ok2 := at["Executes"]
-				if !ok || !ok2 { // SHOWPLAN_TEXT's echo of the statement
-					continue
-				}
-				row = []any{driver.JSONValue(vals[n]), driver.JSONValue(vals[e]), row[0]}
-			}
-			r.Rows = append(r.Rows, row)
-			r.RowCount++
-		}
-		if !rows.NextResultSet() {
-			break
-		}
-	}
-	return rows.Err()
 }

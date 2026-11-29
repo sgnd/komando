@@ -20,7 +20,7 @@ func TestSQLServerConnsCheckTLS(t *testing.T) {
 		}
 		return st.Conns[name].URL
 	}
-	d := mustRun(t, "conn", "add", "sales", "sqlserver://app@db.example.com/sales")
+	d := mustRun(t, "database", "sqlserver", "add", "sales", "sqlserver://app@db.example.com/sales")
 	if url("sales") != "sqlserver://app@db.example.com/sales?encrypt=true" || !strings.Contains(fmt.Sprint(d["warnings"]), "added encrypt=true") {
 		t.Errorf("sqlserver: %s, %v", url("sales"), d)
 	}
@@ -29,12 +29,12 @@ func TestSQLServerConnsCheckTLS(t *testing.T) {
 		"s-plain": "sqlserver://app@db.example.com/sales?Encrypt=disable",
 		"s-local": "sqlserver://app@127.0.0.1/sales",
 	} {
-		mustRun(t, "conn", "add", name, raw)
+		mustRun(t, "database", "sqlserver", "add", name, raw)
 		if url(name) != raw {
 			t.Errorf("%s: saved %s", name, url(name))
 		}
 	}
-	mustRun(t, "conn", "add", "s-via", "mssql://app@10.0.0.5/sales", "--via", "jump")
+	mustRun(t, "database", "sqlserver", "add", "s-via", "mssql://app@10.0.0.5/sales", "--via", "jump")
 	if url("s-via") != "mssql://app@10.0.0.5/sales" {
 		t.Errorf("--via: %s", url("s-via"))
 	}
@@ -70,22 +70,11 @@ func TestSQLServerConnsCheckTLS(t *testing.T) {
 	}
 
 	// what SQL Server cannot do says so before connecting
-	wantCode(t, "NOT_SUPPORTED", "db", "kill", "sales", "57")
 	wantCode(t, "USAGE", "database", "sqlserver", "backup", "sales")    // no backup leaf+"/s.sql")
 	wantCode(t, "USAGE", "database", "sqlserver", "restore", "s-local") // no restore leaf
 }
 
-func TestSQLServerExplainOnlyPlans(t *testing.T) {
-	p, err := classifyQuery("sqlserver", "delete from dbo.t", dbFlags{showplan: "text"})
-	if err != nil || p.NeedsWrite() {
-		t.Errorf("a planned delete needs --write: %+v %v", p, err)
-	}
-	if p, _ := classifyQuery("sqlserver", "delete from dbo.t", dbFlags{showplan: "profile"}); !p.NeedsWrite() {
-		t.Error("explain --analyze runs the delete, so it needs --write")
-	}
-	if p, _ := classifyQuery("sqlserver", "exec dbo.p", dbFlags{showplan: "text"}); !p.NeedsWrite() {
-		t.Error("a procedure is not only planned")
-	}
+func TestSQLServerRedact(t *testing.T) {
 	if got := redactSQL("CREATE LOGIN bob WITH PASSWORD = N'Pa''ss', CHECK_POLICY = ON"); got != "CREATE LOGIN bob WITH PASSWORD = N'***', CHECK_POLICY = ON" {
 		t.Errorf("redact: %s", got)
 	}

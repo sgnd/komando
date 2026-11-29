@@ -46,18 +46,18 @@ func TestNotFoundSayScopedWithNearMatch(t *testing.T) {
 func TestNotFoundSayOtherKind(t *testing.T) {
 	invHome(t)
 	mustRun(t, "host", "ssh", "add", "web1", "u@10.0.0.1")
-	mustRun(t, "conn", "add", "pg2", "postgres://u@127.0.0.1:5/db")
+	mustRun(t, "database", "postgres", "add", "pg2", "postgres://u@127.0.0.1:5/db")
 	for _, c := range []struct {
 		path      []string
 		kind, msg string
 		say, hint string
 	}{
-		{[]string{"conn", "edit"}, "conn", `conn "web1" not found`,
-			"web1 is a server, not a conn.", "Use `komando host ssh edit web1`."},
+		{[]string{"database", "postgres", "edit"}, "conn", `conn "web1" not found`,
+			"web1 is a server, not a database.", "Use `komando host ssh edit web1`."},
 		{[]string{"host", "ssh", "remove"}, "host", `host "pg2" not found`,
-			"pg2 is a postgres conn, not a server.", "Use `komando conn rm pg2`."},
+			"pg2 is a postgres conn, not a server.", "Use `komando database postgres remove pg2`."},
 		{[]string{"host", "ssh", "exec"}, "host", `host "pg2" not found`,
-			"pg2 is a postgres conn, not a server.", "Use it with `komando db`."},
+			"pg2 is a postgres conn, not a server.", "Use it with `komando database postgres`."},
 		{[]string{"list"}, "", `no server, conn or VPN named "pgg"`,
 			`No server, conn or VPN named "pgg". Did you mean pg2?`, "Your servers, conns and VPNs: pg2, web1."},
 		{[]string{"vpn", "socks", "list"}, "", `no server, conn or VPN named "nosuch"`,
@@ -85,9 +85,9 @@ func TestNotFoundSayNoMenuForScripts(t *testing.T) {
 	saved := tcl.terminal
 	tcl.terminal = true
 	t.Cleanup(func() { tcl.terminal = saved })
-	for _, c := range [][2]string{{"host", "`komando host ssh add`"}, {"conn", "`komando conn add`"}, {"vpn", "`komando vpn KIND add`"}} {
+	for _, c := range [][2]string{{"host", "`komando host ssh add`"}, {"conn", "`komando database postgres add`"}, {"vpn", "`komando vpn KIND add`"}} {
 		e = out.Errf(out.ExitNotFound, "TARGET_NOT_FOUND", "h", "%q not found", "nosuch").ForKind(c[0])
-		cmd := map[string][]string{"host": {"host", "ssh", "show"}, "conn": {"conn", "show"}, "vpn": {"vpn", "socks", "start"}}[c[0]]
+		cmd := map[string][]string{"host": {"host", "ssh", "show"}, "conn": {"database", "postgres", "show"}, "vpn": {"vpn", "socks", "start"}}[c[0]]
 		notFoundSay(tcl, e, sayCmd(t, cmd...))
 		if h := e.TextHint(); strings.Contains(h, "pick Add") || strings.Contains(h, "menu") || !strings.Contains(h, c[1]) {
 			t.Errorf("%s at a terminal: %q", c[0], h)
@@ -119,18 +119,18 @@ func cancelledTextFor(names []string) string {
 }
 
 // A hint written with a placeholder names the target the command was
-// given, so the next step can be copied; `conn test` is spelled `test`.
+// given, so the next step can be copied.
 func TestFillHint(t *testing.T) {
 	invHome(t)
-	mustRun(t, "conn", "add", "pg", "postgres://u@127.0.0.1:5/db")
-	e := out.Errf(out.ExitConnect, "DB_CONNECT", "run `komando conn test NAME` to check reachability", "x")
+	mustRun(t, "database", "postgres", "add", "pg", "postgres://u@127.0.0.1:5/db")
+	e := out.Errf(out.ExitConnect, "DB_CONNECT", "run `komando test NAME` to check reachability", "x")
 	fillHint(e, "pg")
 	if e.Hint != "run `komando test pg` to check reachability" {
 		t.Errorf("got %q", e.Hint)
 	}
-	e = out.Errf(out.ExitRemote, "TOOL_FAILED", "read stderr; `komando conn show TARGET` shows more; `komando credential password add NAME`", "x")
+	e = out.Errf(out.ExitRemote, "TOOL_FAILED", "read stderr; `komando database PROVIDER show NAME` shows more; `komando credential password add NAME`", "x")
 	fillHint(e, "pg")
-	if e.Hint != "read stderr; `komando conn show pg` shows more; `komando credential password add NAME`" {
+	if e.Hint != "read stderr; `komando database postgres show pg` shows more; `komando credential password add NAME`" {
 		t.Errorf("got %q", e.Hint)
 	}
 	// a VPN fills neither TARGET nor CONN, a server fills TARGET but not CONN
@@ -148,17 +148,17 @@ func TestFillHint(t *testing.T) {
 	}
 	// S-8.7: SERVER only with a server, NAME only in a command of the
 	// target's own noun, CONN in `komando test CONN`
-	e = out.Errf(out.ExitConnect, "X", "`komando fs stat SERVER ~/.ssh`; `komando host ssh edit NAME --key K`; `komando conn edit NAME --via HOST`", "x")
+	e = out.Errf(out.ExitConnect, "X", "`komando fs stat SERVER ~/.ssh`; `komando host ssh edit NAME --key K`; `komando database PROVIDER edit NAME --via HOST`", "x")
 	fillHint(e, "web1")
-	if e.Hint != "`komando fs stat web1 ~/.ssh`; `komando host ssh edit web1 --key K`; `komando conn edit NAME --via HOST`" {
+	if e.Hint != "`komando fs stat web1 ~/.ssh`; `komando host ssh edit web1 --key K`; `komando database PROVIDER edit NAME --via HOST`" {
 		t.Errorf("server: got %q", e.Hint)
 	}
-	e = out.Errf(out.ExitConnect, "X", "`komando test CONN`; `komando fs stat SERVER ~/.ssh`; `komando conn edit NAME --via HOST`", "x")
+	e = out.Errf(out.ExitConnect, "X", "`komando test CONN`; `komando fs stat SERVER ~/.ssh`; `komando database PROVIDER edit NAME --via HOST`", "x")
 	fillHint(e, "pg")
-	if e.Hint != "`komando test pg`; `komando fs stat SERVER ~/.ssh`; `komando conn edit pg --via HOST`" {
+	if e.Hint != "`komando test pg`; `komando fs stat SERVER ~/.ssh`; `komando database postgres edit pg --via HOST`" {
 		t.Errorf("conn: got %q", e.Hint)
 	}
-	e = out.Errf(out.ExitConnect, "DB_CONNECT", "run `komando conn test NAME`", "x")
+	e = out.Errf(out.ExitConnect, "DB_CONNECT", "run `komando test NAME`", "x")
 	fillHint(e, "nosuch") // not a name komando knows: only the spelling changes
 	if e.Hint != "run `komando test NAME`" {
 		t.Errorf("got %q", e.Hint)

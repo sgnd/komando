@@ -195,8 +195,8 @@ func firstArg(cmd *cobra.Command) string {
 	return ""
 }
 
-// topCommand is the command family cmd belongs to ("db" for db query and
-// for database postgres query).
+// topCommand is the command family cmd belongs to ("db" for database
+// postgres query).
 func topCommand(cmd *cobra.Command) string {
 	for cmd.HasParent() && cmd.Parent().HasParent() {
 		cmd = cmd.Parent()
@@ -406,10 +406,10 @@ func vaultValues() map[string]string {
 var localReads = map[string]bool{
 	"version": true, "completion": true, "schema": true, "guide": true, "doctor": true,
 	"audit": true, "list": true, "config.show": true, "policy.list": true, "policy.check": true, "policy.show": true,
-	"conn.kinds": true, "conn.show": true, "host.show": true, "vpn.show": true, "key.list": true,
+	"host.show": true, "vpn.show": true, "key.list": true,
 	"key.show": true, "secret.list": true, "group.list": true, "recipe.list": true, "vpn.status": true,
 	"tunnel.list": true, "status": true,
-	"host.list": true, "conn.list": true, "vpn.list": true, "secret.show": true,
+	"host.list": true, "vpn.list": true, "secret.show": true,
 }
 
 // checkStoreWritable refuses to run a command that may change something
@@ -448,7 +448,7 @@ func leavesHomeNow(cmd *cobra.Command) bool { return leavesHome[commandName(cmd)
 // startMask: AI agents see passwords, keys and tokens as [hidden]; people
 // and scripts see what the server sent (vault values are hidden for all).
 // `credential password show --reveal` and `credential key show --reveal` are for people only
-// (secret_reveal.go): an agent is never asked and always sees [hidden]. A
+// (credential_reveal.go): an agent is never asked and always sees [hidden]. A
 // dry run never approves --reveal.
 func startMask(cl *call, cmd *cobra.Command) {
 	cl.out.Mask = cl.isAgent() && (revealNever[commandName(cmd)] || cl.dryRun() || !cl.revealOK())
@@ -621,11 +621,11 @@ func addCommands(cl *call, root *cobra.Command) {
 	}
 	add("servers", logsCmd(), fsCmd(), uploadCmd(), downloadCmd(), cpCmd(), syncCmd(),
 		dockerCmd(), pkgCmd(), snippetCmd())
-	add("data", dbCmd(), cacheCmd(), queueCmd(), storageCmd())
+	add("data", cacheCmd(), queueCmd(), storageCmd())
 	add("platform", clusterCmd(), registryCmd())
-	add("access", vpnCmd(), loginCmd(cl), logoutCmd(cl), loginHolderCmd(), secretCmd(), tunnelCmd())
+	add("access", vpnCmd(), loginCmd(cl), logoutCmd(cl), loginHolderCmd(), tunnelCmd())
 	add("overview", statusCmd(), auditCmd(), listCmd(), testCmd(), doctorCmd())
-	add("inventory", hostCmd(), connCmd(), groupCmd(), importCmd(), exportCmd(), renameCmd())
+	add("inventory", groupCmd(), importCmd(), exportCmd())
 	add("setup", policyCmd(), guideCmd(), agentCmd(), schemaCmd(root), updateCmd(), versionCmd(), sshGateCmd())
 	addNounAliases(root)
 }
@@ -659,8 +659,9 @@ for people and AI agents alike.
 
 Start:
   komando host ssh add NAME ADDRESS   add a server
-  komando conn add NAME URL            add a database, cache, queue, storage,
-                                       cluster or registry
+  komando database postgres add NAME URL
+                                       add a database; caches, queues, storage,
+                                       clusters and registries add the same way
   komando import ssh-config            bring in the servers you already have
   komando list                         see everything komando knows about
   komando test TARGET                  check that it answers and lets you in
@@ -707,11 +708,11 @@ func personHelp() string {
 		b.WriteString("Nothing added yet: komando host ssh add  or  komando import ssh-config\n\n")
 	}
 	for _, g := range [][2]string{
-		{"START", "host ssh add · conn add · import ssh-config · list · test TARGET · agent skill install"},
+		{"START", "host ssh add · database postgres add · import ssh-config · list · test TARGET · agent skill install"},
 		{"SERVERS", "logs  fs  docker  pkg"},
-		{"DATA", "db  cache  queue  storage"},
+		{"DATA", "database  cache  queue  storage"},
 		{"PLATFORM", "cluster  registry"},
-		{"INVENTORY", "host  conn  group  import  export  rename"},
+		{"INVENTORY", "host  group  import  export  rename"},
 		{"ACCESS", "vpn  login  credential"},
 		{"OVERVIEW", "status  audit  list  test  doctor"},
 		{"SETUP", "config  policy  guide  schema  completion"},

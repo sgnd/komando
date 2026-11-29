@@ -174,7 +174,6 @@ func TestGateCheck(t *testing.T) {
 		{"database postgres shell pg", "SSH_GATE_REFUSED", "SSH_GATE_REFUSED"},
 		{"cluster kubernetes shell k8s pod/x", "SSH_GATE_REFUSED", "SSH_GATE_REFUSED"},
 		{"config vault passphrase", "SSH_GATE_REFUSED", "SSH_GATE_REFUSED"},
-		{"secret check db", "SSH_GATE_REFUSED", "SSH_GATE_REFUSED"},
 		{"login aws", "SSH_GATE_REFUSED", "SSH_GATE_REFUSED"},
 		{"config approval-code", "SSH_GATE_REFUSED", "SSH_GATE_REFUSED"},
 		{"ssh-gate --name x", "SSH_GATE_REFUSED", "SSH_GATE_REFUSED"},
@@ -194,7 +193,6 @@ func TestGateCheck(t *testing.T) {
 		{"docker exec web app --read-only ls", "", ""},
 		{"database postgres query pg 'select 1'", "", ""},
 		{"database postgres query pg --write 'delete from t'", "", "SSH_GATE_READ_ONLY"},
-		{"db explain pg --analyze 'delete from t'", "", "SSH_GATE_READ_ONLY"},
 		{"cache redis raw c --write SET a b", "", "SSH_GATE_READ_ONLY"},
 		{"cluster kubernetes raw k8s --write delete pod x", "", "SSH_GATE_READ_ONLY"},
 		{"pkg upgradable web --refresh", "", "SSH_GATE_READ_ONLY"},
@@ -205,8 +203,8 @@ func TestGateCheck(t *testing.T) {
 		{"snippet exec my-clean web", "", "SSH_GATE_READ_ONLY"},
 		{"snippet exec drop-caches web", "", "SSH_GATE_READ_ONLY"},
 		{"snippet exec disk web", "", ""},
-		{"credential password remove db --help", "", ""}, // help only
-		{"db", "", ""}, // a group: prints its help
+		{"credential password remove db --help", "", ""},            // help only
+		{"database postgres", "", ""},                               // a group: prints its help
 		{"no-such-command", "SSH_GATE_REFUSED", "SSH_GATE_REFUSED"}, // names no command: as for a person (cut PR B1)
 		{"completion bash", "", ""},
 		{"host ssh exec web --read-only --dry-run -- uptime", "", ""},
@@ -244,8 +242,8 @@ func TestGateCheck(t *testing.T) {
 		{"copy s3:a.txt -", "", ""},
 		{"export --to x.json", R, R},
 		{"export", "", ""},
-		{"conn add pg postgres://u@db/x", R, R},
-		{"conn rm pg", R, R},
+		{"database postgres add pg postgres://u@db/x", R, R},
+		{"database postgres remove pg", R, R},
 		{"host ssh edit web --port 2222", R, R},
 		{"host ssh rename web web2", R, R},
 		{"import komando x.json", R, R},
@@ -336,8 +334,6 @@ func TestGateLocalTargets(t *testing.T) {
 		`database sqlite query appdb --write "VACUUM INTO '/home/u/.ssh/authorized_keys2'"`:  R,
 		`database sqlite query appdb --write "ATTACH '/home/u/.bashrc' AS x"`:                R,
 		"database postgres restore pg --from x.sql":                                          R, // reads a file here
-		"db explain appdb --analyze 'select 1'":                                              R,
-		"db user add appdb x --password-ref credential:x":                                    R,
 		"database sqlite query appdb 'select 1'":                                             R, // a read of a file here
 		"database postgres query pg --write 'delete from t'":                                 "",
 		`database postgres query pglocal --write "COPY t TO PROGRAM 'sh'"`:                   R,
@@ -449,15 +445,20 @@ func TestGateLocalTargets(t *testing.T) {
 func TestGateLocalAddr(t *testing.T) {
 	me, _ := os.Hostname()
 	public := [][]net.IP{ips("203.0.113.20")}
-	gateStubDNS(t, map[string][][]net.IP{"db.example.com": public, "localhost.example.com": public, "web1": public})
+	// the zoned names answer public too, so only the zone rule refuses them
+	gateStubDNS(t, map[string][][]net.IP{"db.example.com": public, "localhost.example.com": public, "web1": public,
+		"db.example.com%en9": public, "db.example.com%lo0": public, "db.example.com%en0": public, "203.0.113.20%en0": public})
 	gateStubInterfaces(t)
 	for a, want := range map[string]bool{
 		"localhost": true, "LocalHost.": true, "x.localhost": true, "127.0.0.1": true, "127.9.9.9:22": true,
 		"[::1]:22": true, "::1": true, "0.0.0.0": true, "::": true, "::ffff:127.0.0.1": true, "127.1": true,
 		"0x7f000001": true, "2130706433": true, me: true, "fe80::1%lo0": true, "[fe80::1%lo]:22": true,
 		"fe80::aaaa%en0": true, "fe80::1%1": true, "fe80::bbbb%en9": true, "169.254.7.7": true,
-		"db.example.com%en9": true, "db.example.com%lo0": true, "db.example.com%en0": false, // a name with a zone: the zone's link
-		"fe80::1%en0": false, "169.254.9.9": false, "10.0.0.5": false, "db.example.com": false,
+		"db.example.com%en9": true, "db.example.com%lo0": true, "db.example.com%en0": true, // a zone on anything
+		"203.0.113.20%en0": true, "[2001:db8::9%en0]:22": true,
+		"64:ff9b::7f00:1": true, "2002:7f00:1::": true, "64:ff9b::cb00:7105": false, // NAT64 of 203.0.113.5
+		"fe80::1%en0": true, "169.254.9.9": true, "169.254.169.254": true, "fe80::5": true, // any link-local, the cloud metadata
+		"10.0.0.5": false, "db.example.com": false,
 		"10.0.0.5:5432": false, "": false, "localhost.example.com": false, "web1": false,
 	} {
 		if got := gateHereOrUnknown(a); got != want {
@@ -701,9 +702,9 @@ func TestSSHGateNoShellWithoutFlag(t *testing.T) {
 // hidden, as other records are.
 func TestSSHGateAuditHidesSecrets(t *testing.T) {
 	invHome(t)
-	gateRun(t, "komando conn add pg postgres://app:S3cretPw@db.lan/shop", "--name", "phone")
+	gateRun(t, "komando database postgres add pg postgres://app:S3cretPw@db.lan/shop", "--name", "phone")
 	a := lastAudit(t)
-	if s, _ := a["ssh_command"].(string); strings.Contains(s, "S3cretPw") || !strings.Contains(s, "conn add pg") {
+	if s, _ := a["ssh_command"].(string); strings.Contains(s, "S3cretPw") || !strings.Contains(s, "postgres add pg") {
 		t.Errorf("ssh_command %q", s)
 	}
 }
@@ -842,15 +843,42 @@ func TestGateSynonyms(t *testing.T) {
 	}
 }
 
+// Allowed by the gate, refused by usage: a group with only an unknown flag
+// left (no word to name a subcommand) passes the gate, because the run ends in
+// USAGE with nothing run. Written down so a change to either half shows here.
+func TestGateAllowsWhatUsageRefuses(t *testing.T) {
+	invHome(t)
+	gateInventory(t)
+	for _, line := range []string{"host --key=x.pub", "host --bogus", "database postgres user --key=x.pub"} {
+		t.Run("allowed by the gate, refused by usage: "+line, func(t *testing.T) {
+			words, _ := gateWords(line)
+			for _, key := range []gateKey{readKey, netReadKey, fullKey} {
+				if _, _, e := gateCheck(words, key); e != nil {
+					t.Errorf("%+v: %+v, want the gate to allow it", key, e)
+				}
+			}
+			files, log := homeFiles(t), auditText(t)
+			wantCode(t, "USAGE", words...)
+			if homeFiles(t) != files || auditText(t) != log {
+				t.Error("a line usage refuses changed the store or the audit log")
+			}
+		})
+	}
+}
+
 // A line that names no command is refused as for a person (cut plan, PR
 // B1): komando would run nothing either way, and once the paths change an
 // old path must not slip through as "unknown, so harmless".
 func TestGateRefusesUnknownLine(t *testing.T) {
 	invHome(t)
 	gateInventory(t)
-	for _, line := range []string{"frobnicate web", "hots list", "host frobnicate web", "db user frobnicate pg",
+	for _, line := range []string{"frobnicate web", "hots list", "host frobnicate web", "database postgres frobnicate pg",
 		// removed in step D5a: these lines used to run, for every key
-		"help", "help safety", "safety", "__help", "cert check https://evil.example"} {
+		"help", "help safety", "safety", "__help", "cert check https://evil.example",
+		// the removed paths of step D5c, and one with a flag only the removed command knew:
+		// no usage error may pass as allowed
+		"secret check db", "secret cp a b", "vault cp a b", "rename x y", "conn" + " kinds", // in pieces: TestNoConnVerbLeft reads this file
+		"host ssh-command web1", "host ca revoke --key x.pub"} {
 		for _, key := range []gateKey{readKey, netReadKey, fullKey} {
 			words, _ := gateWords(line)
 			_, _, e := gateCheck(words, key)
@@ -860,7 +888,7 @@ func TestGateRefusesUnknownLine(t *testing.T) {
 		}
 	}
 	// a group alone, or with --help, still prints its help
-	for _, line := range []string{"host", "db user", "host --help"} {
+	for _, line := range []string{"host", "database postgres", "host --help"} {
 		words, _ := gateWords(line)
 		if _, _, e := gateCheck(words, fullKey); e != nil {
 			t.Errorf("%q: %+v, want its help", line, e)

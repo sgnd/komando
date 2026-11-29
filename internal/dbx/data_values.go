@@ -186,15 +186,3 @@ func plural(n int) string {
 	}
 	return "s"
 }
-
-// IsMariaDB reports whether a mysql conn is MariaDB, whose syntax differs
-// in places (ANALYZE instead of EXPLAIN ANALYZE).
-func IsMariaDB(ctx context.Context, q querier) bool {
-	rows, err := q.QueryContext(ctx, "SELECT VERSION()")
-	if err != nil {
-		return false
-	}
-	defer rows.Close()
-	var v string
-	return rows.Next() && rows.Scan(&v) == nil && strings.Contains(v, "MariaDB")
-}

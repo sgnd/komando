@@ -12,8 +12,7 @@ import (
 var listToolWords = map[string]bool{
 	"komando docker ps": true, "komando docker images": true, "komando docker stats": true,
 	"komando pkg installed": true, "komando pkg upgradable": true,
-	"komando queue kafka consumer list": true, "komando queue nats consumer list": true, "komando queue pubsub consumer list": true, "komando db activity": true, "komando db locks": true,
-	"komando db sizes":   true,
+	"komando queue kafka consumer list": true, "komando queue nats consumer list": true, "komando queue pubsub consumer list": true,
 	"komando audit list": true,
 	// the log readers: the last N lines
 	"komando logs": true, "komando docker logs": true,

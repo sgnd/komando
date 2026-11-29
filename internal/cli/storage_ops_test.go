@@ -76,7 +76,7 @@ func TestStorageMv(t *testing.T) {
 func TestStorageOpsProtected(t *testing.T) {
 	m := &memBucket{objs: map[string]string{"a.txt": "a"}}
 	withMemBucket(t, m)
-	mustRun(t, "conn", "edit", "bk", "--protected")
+	mustRun(t, "storage", "s3", "edit", "bk", "--protected")
 	for _, args := range [][]string{
 		{"storage", "s3", "object", "create", "bk", "new"},
 		{"storage", "s3", "object", "move", "bk", "a.txt", "b.txt"},
@@ -121,7 +121,7 @@ func TestStorageChmod(t *testing.T) {
 		t.Fatal(err)
 	}
 	sc := localSFTP(t)
-	mustRun(t, "conn", "add", "files", "sftp://deploy@10.0.0.5/srv")
+	mustRun(t, "storage", "sftp", "add", "files", "sftp://deploy@10.0.0.5/srv")
 	openBucket = func(*call, context.Context, *store.State, *store.Conn) (storex.Bucket, error) {
 		// kept open across commands, like the closeBoth around a real one
 		return keepOpen{storex.NewSFTP(sc, strings.TrimPrefix(filepath.ToSlash(dir), "/")+"/", nil)}, nil

@@ -137,12 +137,11 @@ func TestParseTunnelIPv6(t *testing.T) {
 	}
 }
 
-// TestAllWithNames: tunnel stop refuses names together with --all, as
-// logout does; the names (even unknown ones) were ignored.
+// TestAllWithNames: tunnel stop refuses names together with --all; the
+// names (even unknown ones) were ignored.
 func TestAllWithNames(t *testing.T) {
 	invHome(t)
 	wantCode(t, "USAGE", "host", "ssh", "tunnel", "stop", "t-nosuch", "--all")
-	wantCode(t, "USAGE", "logout", "web1", "--all")
 	mustRun(t, "host", "ssh", "tunnel", "stop", "--all")
 }
 
@@ -162,7 +161,7 @@ func TestViaTwice(t *testing.T) {
 	if !strings.Contains(e.Hint, "--via bastion,b2") {
 		t.Errorf("hint: %s", e.Hint)
 	}
-	wantCode(t, "VIA_CYCLE", "conn", "add", "pg", "postgres://u@10.0.0.9/db", "--via", "office,bastion,bastion")
+	wantCode(t, "VIA_CYCLE", "database", "postgres", "add", "pg", "postgres://u@10.0.0.9/db", "--via", "office,bastion,bastion")
 	mustRun(t, "host", "ssh", "add", "app", "u@10.0.0.2", "--via", "office,bastion,b2")
 }
 

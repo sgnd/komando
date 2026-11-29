@@ -149,7 +149,7 @@ func TestClusterRunDryRunSendsNothingReal(t *testing.T) {
 	invHome(t)
 	l := newLabCluster(t)
 	mustRun(t, "import", "kubeconfig", l.kubeconfigFile(t, "    token: test-token-abcdef"))
-	mustRun(t, "conn", "edit", "prod", "--protected")
+	mustRun(t, "cluster", "kubernetes", "edit", "prod", "--protected")
 	windows := asAgent(t, false, false)
 	for _, c := range []struct {
 		args []string
@@ -628,7 +628,7 @@ func TestClusterForwardProtected(t *testing.T) {
 	invHome(t)
 	l := newLabCluster(t)
 	mustRun(t, "import", "kubeconfig", l.kubeconfigFile(t, "    token: test-token-abcdef"))
-	mustRun(t, "conn", "edit", "prod", "--protected")
+	mustRun(t, "cluster", "kubernetes", "edit", "prod", "--protected")
 	d, e := cliRun(t, "--dry-run", "cluster", "kubernetes", "tunnel", "start", "prod", "svc/redis", "16379:6379")
 	if e != nil {
 		t.Fatalf("%+v", e)
@@ -906,7 +906,7 @@ func TestPluginApprovalNamesTheProgram(t *testing.T) {
 	// the conn is protected and the kubeconfig in the vault now runs
 	// another program: one yes for the protected conn, one naming it
 	noAgent(t)
-	mustRun(t, "conn", "edit", "prod", "--protected")
+	mustRun(t, "cluster", "kubernetes", "edit", "prod", "--protected")
 	kc, err := vault.Get("prod-kubeconfig")
 	if err != nil {
 		t.Fatal(err)

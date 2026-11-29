@@ -186,3 +186,53 @@ func auditRecords(t *testing.T) []map[string]any {
 	}
 	return rs
 }
+
+// After the conn verbs left (row C488) no audit record or envelope may
+// name a conn command that is gone: the bodies run under the leaf's ID
+// (runBody), and a name of their own is wrong data when they do not.
+func TestNoAuditOrEnvelopeNameOfAConnVerb(t *testing.T) {
+	fset := token.NewFileSet()
+	entries, err := os.ReadDir(".")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, e := range entries {
+		if e.IsDir() || !strings.HasSuffix(e.Name(), ".go") || strings.HasSuffix(e.Name(), "_test.go") {
+			continue
+		}
+		f, err := parser.ParseFile(fset, e.Name(), nil, parser.SkipObjectResolution)
+		if err != nil {
+			t.Fatal(err)
+		}
+		ast.Inspect(f, func(n ast.Node) bool {
+			c, ok := n.(*ast.CallExpr)
+			if !ok {
+				return true
+			}
+			name := ""
+			switch fn := c.Fun.(type) {
+			case *ast.Ident: // audit(cl, st, "name", ...)
+				if fn.Name == "audit" && len(c.Args) >= 3 {
+					name = litString(c.Args[2])
+				}
+			case *ast.SelectorExpr: // cl.out.Print("name", ...)
+				if fn.Sel.Name == "Print" && len(c.Args) >= 1 {
+					name = litString(c.Args[0])
+				}
+			}
+			if strings.HasPrefix(name, "conn.") {
+				t.Errorf("%s: the name %q is a command that is gone", fset.Position(c.Pos()), name)
+			}
+			return true
+		})
+	}
+}
+
+// litString is the value of a string literal, "" for any other expression.
+func litString(x ast.Expr) string {
+	if lit, ok := x.(*ast.BasicLit); ok {
+		s, _ := strconv.Unquote(lit.Value)
+		return s
+	}
+	return ""
+}

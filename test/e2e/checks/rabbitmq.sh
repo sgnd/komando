@@ -1,5 +1,5 @@
 # shellcheck shell=bash
-# RabbitMQ through --via bastion, with the management API: conn test logs
+# RabbitMQ through --via bastion, with the management API: test logs
 # in, a quorum queue is created (dry run first), a message goes in, peek
 # shows it and gives it back (redelivered), and purge and rm need
 # --allow-dangerous.
@@ -7,9 +7,9 @@ set +e
 # the lab waits for the server's healthcheck (compose.yml): no command of the
 # check runs in the container, which as root would break the server (C560)
 echo -n rabbitpass | $K credential password add rabbit-pass >/dev/null
-q $K conn add jobs 'amqp://app@rabbitmq:5672/%2F?management=15672' --via bastion --password-ref credential:rabbit-pass
-for _ in $(seq 1 30); do [ "$($K conn test jobs | jget 'd["data"]["results"][0]["ok"]' 2>/dev/null)" = True ] && break; sleep 1; done
-check "rabbitmq conn test logs in through --via" login "$($K conn test jobs | jget 'd["data"]["results"][0]["detail"]["check"]')"
+q $K queue rabbitmq add jobs 'amqp://app@rabbitmq:5672/%2F?management=15672' --via bastion --credential rabbit-pass
+for _ in $(seq 1 30); do [ "$($K test jobs | jget 'd["data"]["results"][0]["ok"]' 2>/dev/null)" = True ] && break; sleep 1; done
+check "rabbitmq test logs in through --via" login "$($K test jobs | jget 'd["data"]["results"][0]["detail"]["check"]')"
 check "rabbitmq info through the management API" True "$($K queue rabbitmq info jobs | jget 'd["data"]["management"] and len(d["data"]["nodes"]) == 1')"
 check "rabbitmq create --dry-run makes nothing" QUEUE_NOT_FOUND "$($K --dry-run queue rabbitmq topic create jobs e2e-emails --type quorum >/dev/null; $K queue rabbitmq topic show jobs e2e-emails | jget 'd["error"]["code"]')"
 check "rabbitmq create" quorum "$($K queue rabbitmq topic create jobs e2e-emails --type quorum | jget 'd["data"]["type"]')"
@@ -39,5 +39,5 @@ check "rabbitmq person: the right name purges" 0 "$($K queue rabbitmq message li
 pty 'e2e-zz\n' queue rabbitmq topic delete jobs e2e-zz >/dev/null
 check "rabbitmq person: the right name removes the queue" QUEUE_NOT_FOUND "$($K queue rabbitmq topic show jobs e2e-zz | jget 'd["error"]["code"]')"
 q $K queue rabbitmq topic delete jobs e2e-emails --allow-dangerous
-q $K conn rm jobs
+q $K queue rabbitmq remove jobs
 set -e

@@ -8,6 +8,7 @@ import "strings"
 type dbProvider struct {
 	provider
 	shell   bool  // mongodb has none
+	users   bool  // komando creates a user and sets its password from a saved credential
 	backup  State // Built where today's db dump works
 	restore State
 	what    string // how a Short names the provider: "PostgreSQL"
@@ -16,21 +17,21 @@ type dbProvider struct {
 }
 
 var dbProviders = []dbProvider{
-	{provider: provider{name: "postgres", connect: []Option{credentialOpt}, entry: "prod-db", url: "postgres://app@10.0.0.5:5432/shop"}, shell: true,
+	{provider: provider{name: "postgres", connect: []Option{credentialOpt}, entry: "prod-db", url: "postgres://app@10.0.0.5:5432/shop"}, shell: true, users: true,
 		what: "PostgreSQL", read: `"select id, email from users order by id desc limit 10"`, write: `"update users set plan = 'pro' where id = 42"`},
-	{provider: provider{name: "mysql", connect: []Option{credentialOpt}, entry: "shop-mysql", url: "mysql://app@10.0.0.6:3306/shop"}, shell: true,
+	{provider: provider{name: "mysql", connect: []Option{credentialOpt}, entry: "shop-mysql", url: "mysql://app@10.0.0.6:3306/shop"}, shell: true, users: true,
 		what: "MySQL", read: `"select id, email from users order by id desc limit 10"`, write: `"update users set plan = 'pro' where id = 42"`},
-	{provider: provider{name: "mariadb", state: New, connect: []Option{credentialOpt}, entry: "shop-maria", url: "mariadb://app@10.0.0.6:3306/shop"}, shell: true, backup: New, restore: New,
+	{provider: provider{name: "mariadb", state: New, connect: []Option{credentialOpt}, entry: "shop-maria", url: "mariadb://app@10.0.0.6:3306/shop"}, shell: true, users: true, backup: New, restore: New,
 		what: "MariaDB", read: `"select id, email from users order by id desc limit 10"`, write: `"update users set plan = 'pro' where id = 42"`},
-	{provider: provider{name: "sqlserver", connect: []Option{credentialOpt}, entry: "sales-mssql", url: "sqlserver://app@10.0.0.7:1433/sales"}, shell: true, backup: New, restore: New,
+	{provider: provider{name: "sqlserver", connect: []Option{credentialOpt}, entry: "sales-mssql", url: "sqlserver://app@10.0.0.7:1433/sales"}, shell: true, users: true, backup: New, restore: New,
 		what: "SQL Server", read: `"select top 10 id, email from users order by id desc"`, write: `"update users set plan = 'pro' where id = 42"`},
-	{provider: provider{name: "oracle", connect: []Option{credentialOpt}, entry: "erp-oracle", url: "oracle://app@10.0.0.8:1521/ERP"}, shell: true, backup: New, restore: New,
+	{provider: provider{name: "oracle", connect: []Option{credentialOpt}, entry: "erp-oracle", url: "oracle://app@10.0.0.8:1521/ERP"}, shell: true, users: true, backup: New, restore: New,
 		what: "Oracle", read: `"select id, email from users order by id desc fetch first 10 rows only"`, write: `"update users set plan = 'pro' where id = 42"`},
 	{provider: provider{name: "sqlite", entry: "local", url: "sqlite:///var/lib/app.db"}, shell: true, restore: New, // restore refused on purpose today
 		what: "SQLite", read: `"select id, email from users order by id desc limit 10"`, write: `"update users set plan = 'pro' where id = 42"`},
 	{provider: provider{name: "mongodb", connect: []Option{credentialOpt}, entry: "prod-mongo", url: "mongodb://app@10.0.0.9:27017/app"}, backup: New, restore: New,
 		what: "MongoDB", read: `'{"find": "users", "filter": {"plan": "pro"}, "limit": 10}'`, write: `'{"update": "users", "updates": [{"q": {"_id": 42}, "u": {"$set": {"plan": "pro"}}}]}'`},
-	{provider: provider{name: "clickhouse", connect: []Option{credentialOpt}, entry: "events-ch", url: "clickhouse://app@10.0.0.10:8123/events"}, shell: true, backup: New, restore: New,
+	{provider: provider{name: "clickhouse", connect: []Option{credentialOpt}, entry: "events-ch", url: "clickhouse://app@10.0.0.10:8123/events"}, shell: true, users: true, backup: New, restore: New,
 		what: "ClickHouse", read: `"select count() from hits where day = today()"`, write: `"alter table hits delete where day < '2026-01-01'"`},
 	{provider: provider{name: "snowflake", connect: []Option{credentialOpt}, entry: "analytics", url: "snowflake://app_ro@myorg-acct/ANALYTICS/PUBLIC?warehouse=REPORTING"}, shell: true, backup: New, restore: New,
 		what: "Snowflake", read: `"select count(*) from orders"`, write: `"update orders set status = 'paid' where id = 42"`},
@@ -53,7 +54,7 @@ func DatabaseExample(provider string) (entry, url, read string, ok bool) {
 // queryCarries are the db commands of today that query does now.
 var queryCarries = join(
 	idsOf("db", "activity", "explain", "grant", "info", "kill", "locks", "revoke", "schema", "sizes"),
-	idsOf("db.user", "add", "list", "passwd", "rm", "show"),
+	idsOf("db.user", "list", "rm", "show"),
 )
 
 var databaseLeaves = databaseTable(dbProviders)
@@ -79,6 +80,9 @@ func databaseTable(ps []dbProvider) []Leaf {
 			ls[i].Short, ls[i].Example = p.text(ls[i].Verb)
 		}
 		out = append(out, ls...)
+		if p.users {
+			out = append(out, p.userLeaves()...)
+		}
 	}
 	return out
 }
@@ -100,6 +104,51 @@ var (
 	restoreOn   = Option{Name: "run-on", Kind: Entry, Help: "run pg_restore for a PostgreSQL archive on this server (default: the database's --via server)"}
 	shellWrite  = Option{Name: "write", Kind: Bool, Help: "allow changes in this session"}
 )
+
+// The words of the user leaves, spelled here alone: the code, the hints
+// and the error catalog read them, so a rename is one edit (and the docs).
+const (
+	UserArea       = "user"
+	UserAdd        = "add"
+	UserEdit       = "edit"
+	UserCredential = "credential"
+	UserFromHost   = "from-host"
+)
+
+// UserLine is the command line of database PROVIDER user VERB for the conn
+// CONN and the user USER, as a hint names it.
+func UserLine(provider, verb, conn, user string) string {
+	return "komando database " + provider + " " + UserArea + " " + verb + " " + conn + " " + user + " --" + UserCredential + " NAME"
+}
+
+// userCredential and userHost are the options of user add and user edit.
+var (
+	userCredential = Option{Name: UserCredential, Kind: Credential, Required: true, Help: "the saved password the user gets (save it with komando credential password add NAME)"}
+	userHost       = Option{Name: UserFromHost, Kind: String, Help: "where the user may connect from: the MySQL account host (default %, anywhere)"}
+)
+
+// userLeaves: a user's password comes from a saved credential, so it is
+// never typed on a command line; PostgreSQL and ClickHouse get a hash that
+// komando computes. Creating any other user, granting and removing are SQL
+// (query).
+func (p dbProvider) userLeaves() []Leaf {
+	opts := []Option{userCredential}
+	if p.name == "mysql" || p.name == "mariadb" {
+		opts = append(opts, userHost)
+	}
+	var out []Leaf
+	for _, v := range []struct{ verb, today, short, pass string }{
+		{UserAdd, "db.user.add", "Create " + an(p.what) + " user with a saved password", "app-ro-pass"},
+		{UserEdit, "db.user.passwd", "Set " + an(p.what) + " user's password from a saved credential", "app-ro-pass-2"},
+	} {
+		line := "  " + strings.TrimSuffix(UserLine(p.name, v.verb, p.entry, "app_ro"), "NAME") + v.pass
+		out = append(out, Leaf{Key: Key{Type: "database", Provider: p.name, Area: UserArea, Verb: v.verb},
+			Args: []Arg{{Name: "NAME"}, {Name: "USER"}}, Options: opts, State: p.state, Today: []string{v.today},
+			Stops: []string{"guardConns", "guardSecretUse", "reservedSecret", "RefGuard"},
+			Short: v.short, Example: line + " --dry-run\n" + line + " --allow-dangerous"})
+	}
+	return out
+}
 
 // queryOptions are the options of query: --max-bytes is BigQuery's own.
 func queryOptions(p dbProvider) []Option {
