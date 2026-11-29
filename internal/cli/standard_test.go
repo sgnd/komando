@@ -37,7 +37,7 @@ func visibleCmds(root *cobra.Command) []*cobra.Command {
 	return res
 }
 
-// isGroup: c has sub-commands of its own (svc, db user).
+// isGroup: c has sub-commands of its own (svc, cluster helm).
 func isGroup(c *cobra.Command) bool { return c.HasAvailableSubCommands() }
 
 // cmdPathOf is c's path without "komando ".
@@ -70,11 +70,11 @@ func TestStandardTopLevel(t *testing.T) {
 	root := newRoot(tcl)
 	want := []string{
 		// nouns (S-2.1)
-		"host", "conn", "vpn", "group", "secret", "credential", "snippet", "policy", "config",
-		"fs", "pkg", "docker", "db", "database", "cache", "queue", "storage", "cluster", "registry",
+		"host", "conn", "vpn", "group", "credential", "snippet", "policy", "config",
+		"fs", "pkg", "docker", "database", "cache", "queue", "storage", "cluster", "registry",
 		// shortcuts
 		"list", "test", "logs", "copy", "status",
-		"login", "logout", "import", "export", "rename",
+		"login", "logout", "import", "export",
 		// about komando
 		"audit", "doctor", "schema", "guide", "agent", "update", "version", "completion", "ssh-gate",
 	}
@@ -131,10 +131,10 @@ func TestStandardNounAliases(t *testing.T) {
 	root := newRoot(tcl)
 	for noun, aliases := range map[string][]string{
 		"host": {"hosts", "server", "servers"}, "conn": {"conns"}, "vpn": {"vpns"}, "group": {"groups"},
-		"secret": {"secrets"}, "snippet": {"snippets"}, "policy": {"policies"},
+		"snippet": {"snippets"}, "policy": {"policies"},
 		"fs": {"files"}, "pkg": {"package", "packages"},
-		"docker": {"container", "containers"},
-		"db":     {"dbs"}, "database": {"databases"}, "cache": {"caches"}, "queue": {"queues"},
+		"docker":   {"container", "containers"},
+		"database": {"databases"}, "cache": {"caches"}, "queue": {"queues"},
 		"cluster": {"clusters"}, "registry": {"registries"},
 	} {
 		want := findCmd(t, root, noun)
@@ -156,12 +156,12 @@ var (
 		"grant", "revoke", "deploy", "gen", "trust", "lock", "unlock", "passwd",
 		"remove", "raw", "copy", "delete", "read", "move", "link"} // the v2.7 verbs join as their type moves (step C)
 	toolWords = []string{"docker ps", "docker images", "docker pull", "docker compose", "docker raw", "docker inspect",
-		"registry oci image show", "registry oci image copy", "db user add", "db grant", "db revoke",
-		"pkg installed", "pkg upgradable", "pkg security", "db activity", "db locks", "db sizes", "db explain", "db kill",
+		"registry oci image show", "registry oci image copy",
+		"pkg installed", "pkg upgradable", "pkg security",
 		"fs cat", "fs stat", "fs chmod", "fs mkdir", "fs write", "fs replace", "fs mv",
 		"cluster kubernetes tunnel start",
-		"credential key create", "credential key install", "host trust", "host ssh-command",
-		"ssh-gate line", "conn kinds", "audit check", "config approval-code", "config vault keychain", "config vault passphrase"}
+		"credential key create", "credential key install", "host trust",
+		"ssh-gate line", "audit check", "config approval-code", "config vault keychain", "config vault passphrase"}
 )
 
 // S-3.1, S-3.3: every leaf verb is in the verb table or a tool word.
@@ -198,7 +198,7 @@ func TestStandardPairs(t *testing.T) {
 			}
 		}
 		// add/rm in komando's own list, create/rm on a target
-		family := slices.Contains([]string{"db", "cache", "queue", "storage", "cluster", "registry"}, cmdPathOf(c))
+		family := slices.Contains([]string{"database", "cache", "queue", "storage", "cluster", "registry"}, cmdPathOf(c))
 		hasRm := slices.Contains(names, "rm") || slices.Contains(names, "remove") || slices.Contains(names, "delete")
 		if !family && slices.Contains(names, "add") && !hasRm || slices.Contains(names, "create") && !hasRm {
 			got[strings.TrimSpace(cmdPathOf(c)+" add|create/rm")] = "has no rm"
@@ -210,7 +210,7 @@ func TestStandardPairs(t *testing.T) {
 // S-3.4: in a family noun the only conn-level verb is add.
 func TestStandardFamilyVerbs(t *testing.T) {
 	root := newRoot(tcl)
-	for _, fam := range []string{"db", "cache", "queue", "storage", "cluster", "registry"} {
+	for _, fam := range []string{"database", "cache", "queue", "storage", "cluster", "registry"} {
 		for _, s := range findCmd(t, root, fam).Commands() {
 			if !s.Hidden && slices.Contains([]string{"edit", "rename", "test", "show"}, s.Name()) {
 				t.Errorf("S-3.4: %s %s acts on the conn itself; that is conn %s", fam, s.Name(), s.Name())
@@ -309,7 +309,7 @@ func TestStandardRequiredInUse(t *testing.T) {
 
 // requiredByCode are flags a command requires with its own check (a USAGE
 // error that says how), not cobra's.
-var requiredByCode = []string{"database postgres restore --from", "database mysql restore --from", "db user add --password-ref", "db user passwd --password-ref",
+var requiredByCode = []string{"database postgres restore --from", "database mysql restore --from",
 	"fs replace --old", "fs replace --new"}
 
 // S-5.1, S-5.6: one type per flag name, except the S-5.1 exceptions.
@@ -653,7 +653,6 @@ func TestStandardJourneys(t *testing.T) {
 		"host ssh":        {"add", "test", "show", "list", "edit", "rename", "remove"},
 		"conn":            {"add", "test", "show", "list", "edit", "rename", "rm"},
 		"vpn wireguard":   {"add", "test", "show", "list", "edit", "rename", "remove"},
-		"secret":          {"check", "cp"},
 		"group":           {"create", "show", "list", "rename", "remove"},
 		"snippet":         {"create", "show", "list", "remove"},
 		"policy":          {"create", "check", "list", "remove"},

@@ -483,7 +483,7 @@ var reviewedDialSites = map[string]int{
 	// `import aws` (the gate refuses import), LinkAt signs here and sends nothing
 	"storex/storex.go ListBuckets": 1, "storex/storex.go *s3Bucket.LinkAt": 1,
 	// a socket on this computer komando itself uses: ssh-agent, a held login
-	"sshx/auth.go openAgent": 1, "sshx/held.go dialHeld": 1, "cli/host_sshagent.go ": 1,
+	"sshx/auth.go openAgent": 1, "sshx/held.go dialHeld": 1,
 	// a VPN's own connection and the dials through it (the C655 residual row)
 	"netx/netx.go OpenDirect": 4, "netx/netx.go sessionDialer": 1, "netx/netx.go socksDialer": 2,
 	"netx/httpproxy.go openHTTPProxy": 1, "openvpn/client.go Connect": 1, "ipsec/transport.go newTransport": 1,

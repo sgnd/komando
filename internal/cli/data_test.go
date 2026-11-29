@@ -135,19 +135,3 @@ func TestLinkWarning(t *testing.T) {
 		t.Error("direct conn warned")
 	}
 }
-
-func TestDBTextViews(t *testing.T) {
-	info := dbInfoData{"version": "17", "size_bytes": int64(8 << 20), "uptime_seconds": int64(7200), "connections": int64(3), "max_connections": int64(100)}
-	s := info.Text()
-	if !strings.Contains(s, "8.0 MiB") || !strings.Contains(s, "2h") || !strings.Contains(s, "3 of 100") {
-		t.Errorf("info:\n%s", s)
-	}
-	a := activityData{Sessions: []map[string]any{{"pid": int64(42), "user": "app", "database": "app", "running_seconds": int64(90), "state": "active", "query": "select\n  pg_sleep(30)"}}}
-	if s := a.Text(); !strings.Contains(s, "PID") || !strings.Contains(s, "1m") || !strings.Contains(s, "select pg_sleep(30)") {
-		t.Errorf("activity:\n%s", s)
-	}
-	sz := sizesData{"tables": []map[string]any{{"name": "t", "rows": int64(2), "total_bytes": int64(32768), "index_bytes": int64(16384)}}}
-	if s := sz.Text(); !strings.Contains(s, "32.0 KiB") || !strings.Contains(s, "TOTAL") {
-		t.Errorf("sizes:\n%s", s)
-	}
-}

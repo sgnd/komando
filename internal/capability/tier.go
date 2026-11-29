@@ -122,6 +122,8 @@ var tierRows = concat2(
 		{Today: true, Key: Key{Type: "registry", Area: "image", Verb: "delete"}, Tier: Dangerous, What: "deletes the images"},
 		{Today: true, Key: Key{Type: "registry", Area: "image", Verb: "prune"}, Tier: Dangerous, What: "deletes the images"},
 		{Today: true, Key: Key{Type: "database", Verb: "restore"}, Tier: Dangerous, What: "replaces what is in the database now"},
+		{Today: true, Key: Key{Type: "database", Area: "user", Verb: "add"}, Tier: Dangerous, What: "creates a database user that can log in"},
+		{Today: true, Key: Key{Type: "database", Area: "user", Verb: "edit"}, Tier: Dangerous, What: "changes a database user's password"},
 		{Today: true, Key: own("credential", "password", "remove"), Tier: Dangerous, What: "deletes the saved password"},
 		{Today: true, Key: own("credential", "token", "remove"), Tier: Dangerous, What: "deletes the saved token"},
 		{Today: true, Key: own("credential", "key", "remove"), Tier: Dangerous, When: Cond{Flags: []string{"delete-file"}}, What: "deletes the private key komando keeps"},

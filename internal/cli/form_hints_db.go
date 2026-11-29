@@ -7,13 +7,10 @@ import (
 	"github.com/sgnd/komando/internal/capability"
 )
 
-// The questions for the Databases area: queries, the shell, health checks,
-// backups and database users.
+// The questions for the Databases area: queries, the shell, backups and
+// restores.
 
 func init() {
-	addFormHints(dbLookHints)
-	addFormHints(dbChangeHints)
-	addFormHints(dbUserHints)
 	addFormHints(databaseHints())
 }
 
@@ -30,49 +27,9 @@ var (
 		example: "bob@example.com"}
 	dbLimit = formFlag{name: "limit", ask: "Show at most how many rows?",
 		help: "0 shows every row. Big results are cut anyway, so keep it small for a first look.", example: "100"}
-	dbUser = formArg{ask: "Which database user?", example: "app_ro",
-		help: "The user name inside the database, not your SSH user. `komando db user list` shows them."}
-	dbFrom = formFlag{name: "from-host", ask: "MySQL only: from where does this user connect?",
-		help:    "The account host, like 10.0.0.% or localhost. Leave empty for % (anywhere), or on PostgreSQL.",
-		example: "10.0.0.%"}
 	dbOn = formFlag{name: "run-on", ask: "Which server should run the backup tool?", pick: "server",
 		help: "A server that has pg_dump or mysqldump and can reach the database. Leave empty to use the server the database is reached through."}
-	dbPasswordRef = formFlag{name: "password-ref", ask: "Where is the password kept?", required: true,
-		example: "credential:app-ro-pass",
-		help:    "A secret reference, never the password itself. Save it first with `komando credential password add app-ro-pass`, then type credential:app-ro-pass."}
 )
-
-// dbLookHints are the commands that only read.
-var dbLookHints = map[string]formHint{
-	"db explain": {
-		args: []formArg{dbConn, {ask: "Which query should it explain?", example: "select * from orders where user_id = 42",
-			help: "The SQL you want to make faster. It shows how the database finds the rows (an index or a full scan)."}},
-		flags: []formFlag{
-			{name: "analyze", ask: "Run the query too and measure the real time?",
-				help: "Yes runs it for real, which takes as long as the query. A query that changes data then needs a yes to the next question."},
-			dbWrite},
-	},
-	"db schema": {
-		args: []formArg{dbConn, {ask: "Which tables? (leave empty to list them all)", example: "users orders",
-			help: "Names of tables to see their columns and indexes. Several: separate them with spaces. On PostgreSQL also schema.table."}},
-	},
-	"db info": {args: []formArg{dbConn}},
-	"db activity": {
-		args: []formArg{dbConn},
-		flags: []formFlag{{name: "all", ask: "Show idle sessions too?",
-			help: "No shows only sessions running something now."}},
-	},
-	"db locks": {args: []formArg{dbConn}},
-	"db sizes": {
-		args:  []formArg{dbConn},
-		flags: []formFlag{{name: "limit", ask: "Show how many of the biggest tables and indexes?", example: "10"}},
-	},
-	"db user show": {
-		args:  []formArg{dbConn, dbUser},
-		flags: []formFlag{dbFrom},
-	},
-	"db user list": {args: []formArg{dbConn}},
-}
 
 // databaseVerbHints are the questions of `database KIND query`, shell,
 // backup and restore, by verb: every provider asks the same.
@@ -128,6 +85,10 @@ func databaseHints() map[string]formHint {
 		maps.Copy(hints, inventoryHints("database", p, "database", "Databases", label))
 	}
 	for _, l := range allLeaves {
+		if l.Type == "database" && l.Area == capability.UserArea && l.State == capability.Built {
+			hints["database "+l.Provider+" "+capability.UserArea+" "+l.Verb] = databaseUserHint(l)
+			continue
+		}
 		h, ok := databaseVerbHints[l.Verb]
 		if l.Type != "database" || l.State != capability.Built || !ok {
 			continue
@@ -138,17 +99,55 @@ func databaseHints() map[string]formHint {
 		db := "database " + l.Provider + " "
 		switch l.Verb {
 		case "query":
-			h.next = []string{"db schema {} TABLE", db + "query {} --write --dry-run \"update ...\""}
+			h.next = []string{db + "query {} --write --dry-run \"update ...\""}
 		case "backup":
 			if r, ok := capability.Find(capability.Key{Type: "database", Provider: l.Provider, Verb: "restore"}); ok && r.State == capability.Built {
 				h.next = []string{db + "restore {} --from FILE --dry-run"}
 			}
 		case "restore":
-			h.next = []string{"db schema {}", db + "query {} \"select count(*) from TABLE\""}
+			h.next = []string{db + "query {} \"select count(*) from TABLE\""}
 		}
 		hints[db+l.Verb] = h
 	}
 	return hints
+}
+
+// databaseUsersSQL lists a provider's users: the Next: line after user add
+// or user edit, so the person sees the user is there.
+var databaseUsersSQL = map[string]string{
+	"postgres":   "select rolname, rolcanlogin from pg_roles",
+	"mysql":      "select user, host from mysql.user",
+	"sqlserver":  "select name from sys.server_principals where type = 'S'",
+	"oracle":     "select username from all_users",
+	"clickhouse": "show users",
+}
+
+// databaseUserAsk is the user question of user add and of user edit.
+var databaseUserAsk = map[string]formArg{
+	capability.UserAdd: {ask: "Which user should it create?", example: "app_ro",
+		help: "A new user's name on the database server. It can log in once it exists; grant its rights with query --write."},
+	capability.UserEdit: {ask: "Whose password should it set?", example: "app_ro",
+		help: "A user that exists on the database server. Its old password stops working."},
+}
+
+// databaseUserHint asks for the database, the user and the saved password
+// of `database KIND user add|edit`; MySQL also asks where the user may
+// connect from.
+func databaseUserHint(l capability.Leaf) formHint {
+	h := formHint{
+		args: []formArg{dbConn, databaseUserAsk[l.Verb]},
+		flags: []formFlag{{name: capability.UserCredential, ask: "Which saved password should the user get?", required: true,
+			pick: "secret", example: "app-ro-pass",
+			help: "A password saved with `komando credential password add NAME`. komando reads it from the vault, so it is never typed or shown."}},
+	}
+	if slices.ContainsFunc(l.Options, func(o capability.Option) bool { return o.Name == capability.UserFromHost }) {
+		h.flags = append(h.flags, formFlag{name: capability.UserFromHost, ask: "Where may the user connect from?", example: "10.0.0.%",
+			help: "The MySQL account host: a name, an address, or a pattern with %. Leave empty for anywhere (%)."})
+	}
+	if sql := databaseUsersSQL[l.Provider]; sql != "" {
+		h.next = []string{"database " + l.Provider + " query {} \"" + sql + "\""}
+	}
+	return h
 }
 
 // databaseFormLabels are the Add form's kind of each database provider,
@@ -156,79 +155,4 @@ func databaseHints() map[string]formHint {
 var databaseFormLabels = map[string]string{
 	"postgres": "PostgreSQL", "mysql": "MySQL or MariaDB", "sqlserver": "SQL Server", "oracle": "Oracle Database",
 	"mongodb": "MongoDB", "clickhouse": "ClickHouse", "snowflake": "Snowflake", "bigquery": "Google BigQuery", "sqlite": "SQLite",
-}
-
-// dbChangeHints are the commands that stop, save or load something.
-var dbChangeHints = map[string]formHint{
-	"db kill": {
-		args: []formArg{dbConn, {ask: "Which session number (PID)?", example: "4821",
-			help: "The pid column of `komando db activity` or `komando db locks`."}},
-		flags: []formFlag{{name: "session", ask: "End the whole connection, not only its query?",
-			help: "No stops only the running query and the program stays connected. Yes disconnects it."}},
-	},
-}
-
-// dbUserHints are database users and what they may do.
-var dbUserHints = map[string]formHint{
-	"db user add": {
-		args: []formArg{dbConn, {ask: "What is the new user's name?", example: "app_ro",
-			help: "The name a program or person logs in to the database with. Letters, digits and underscore."}},
-		flags: []formFlag{
-			{name: "password-ref", ask: dbPasswordRef.ask, example: dbPasswordRef.example,
-				help: dbPasswordRef.help + " Leave empty only with a user that cannot log in."},
-			{name: "no-login", ask: "A role that cannot log in (a group)?",
-				help: "Yes makes a group of rights you give to other users later. It needs no password."},
-			dbFrom},
-	},
-	"db user passwd": {
-		args:  []formArg{dbConn, dbUser},
-		flags: []formFlag{dbPasswordRef, dbFrom},
-	},
-	"db user rm": {
-		args:  []formArg{dbConn, dbUser},
-		flags: []formFlag{dbFrom},
-	},
-	"db grant":  dbGrantHint("Give the user which rights?", false),
-	"db revoke": dbGrantHint("Take which rights away?", true),
-}
-
-// dbGrantHint is grant and revoke: privileges on an object, or a role.
-func dbGrantHint(ask string, revoke bool) formHint {
-	privHelp := "Separate several with commas, like SELECT,INSERT,UPDATE, or ALL. Leave empty when you give a role instead."
-	roleHelp := "Makes the user a member of a role. Leave empty when you gave rights above."
-	if revoke {
-		privHelp = "Separate several with commas, like SELECT,INSERT,UPDATE, or ALL. Leave empty when you name a role instead."
-		roleHelp = "Takes the user out of a role. Leave empty when you named rights above."
-	}
-	return formHint{
-		args: []formArg{dbConn, dbUser},
-		flags: []formFlag{
-			{name: "privileges", ask: ask, example: "SELECT",
-				help: privHelp},
-			{name: "on", ask: "On what?", example: "all-tables:public",
-				help: "PostgreSQL: database:NAME, schema:NAME, table:NAME or all-tables:SCHEMA. MySQL: shop.* or shop.orders. Needed with rights."},
-			{name: "role", ask: "Or which role?", example: "readers",
-				help: roleHelp},
-			dbFrom},
-	}
-}
-
-// Next: lines for the db commands (the database verbs have theirs in
-// databaseHints). A line names no `database KIND` verb: the kind is the
-// conn's, which a line here does not know.
-func init() {
-	addFormHints(map[string]formHint{
-		"db schema":      {next: []string{"db schema {} TABLE", "db explain {} \"select * from TABLE limit 10\""}},
-		"db explain":     {next: []string{"db explain {} --analyze \"select ...\"", "db schema {} TABLE"}},
-		"db info":        {next: []string{"db sizes {}", "db activity {}"}},
-		"db activity":    {next: []string{"db locks {}", "db kill {} PID --dry-run"}},
-		"db locks":       {next: []string{"db kill {} PID --dry-run", "db activity {}"}},
-		"db kill":        {next: []string{"db activity {}"}},
-		"db sizes":       {next: []string{"db schema {} TABLE", "db info {}"}},
-		"db user list":   {next: []string{"db user show {} USER", "db user add {} USER --password-ref credential:NAME"}},
-		"db user add":    {next: []string{"db grant {} USER --privileges SELECT --on all-tables:public", "db user show {} USER"}},
-		"db user passwd": {next: []string{"db user show {} USER"}},
-		"db grant":       {next: []string{"db user show {} USER"}},
-		"db revoke":      {next: []string{"db user show {} USER"}},
-	})
 }

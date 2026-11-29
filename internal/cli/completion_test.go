@@ -106,7 +106,6 @@ func TestConnCompletionByFamily(t *testing.T) {
 		want string
 	}{
 		{[]string{"database", "postgres", "query", ""}, "@prod all app-db kind:"},
-		{[]string{"db", "schema", ""}, "@prod all app-db kind:"},
 		{[]string{"test", ""}, "@prod all app-cache app-db kind:"},
 	} {
 		got := captureOutput(t, func() error {

@@ -478,7 +478,7 @@ func connTarget(cl *call, st *store.State, c *store.Conn) askTarget {
 	label := "conn " + c.Name
 	return askTarget{
 		name: c.Name, label: label, id: id, where: where, step: step,
-		looks: "komando test, komando db tables",
+		looks: "komando test, komando database postgres query",
 		needsPerson: func(agent bool) *out.Error {
 			if agent {
 				return out.Errf(out.ExitPolicy, "NEEDS_PERSON", step+"; never ask for the password in the chat",
