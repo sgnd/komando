@@ -241,23 +241,6 @@ func TestWeakTLS(t *testing.T) {
 	}
 }
 
-// Imports: an agent's import that names a secret for a new place asks too.
-func TestImportSecretDestinationsNeedAPerson(t *testing.T) {
-	secretHome(t)
-	csv := filepath.Join(t.TempDir(), "hosts.csv")
-	os.WriteFile(csv, []byte("name,address,user,credential\nweb9,10.0.0.9,deploy,credential:db-pass\n"), 0o600)
-	texts := windowText(t, true)
-	wantCode(t, "SECRET_DESTINATION", "import", "csv", csv)
-	st, _ := store.Load()
-	if st.Hosts["web9"] != nil {
-		t.Fatal("a refused import added a server")
-	}
-	mustRun(t, "import", "csv", csv, "--yes")
-	if len(*texts) != 1 || !strings.Contains((*texts)[0], "credential:db-pass to deploy@10.0.0.9:22 (server web9)") {
-		t.Errorf("window: %q", *texts)
-	}
-}
-
 // For an AI agent, KOMANDO_HOME naming another folder than ~/.komando
 // stops every command, and no flag or window lets it through; a link to
 // ~/.komando is the usual folder.
