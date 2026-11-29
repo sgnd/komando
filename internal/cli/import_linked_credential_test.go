@@ -5,10 +5,13 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
 	"github.com/sgnd/komando/internal/sealdb"
+	"github.com/sgnd/komando/internal/sealfile"
 	"github.com/sgnd/komando/internal/store"
 	"github.com/sgnd/komando/internal/vault"
 )
@@ -107,4 +110,47 @@ func TestImportOverwriteLinkedProtected(t *testing.T) {
 	if _, err := vault.Get("database-pass"); !errors.Is(err, vault.ErrNotFound) {
 		t.Errorf("the vault holds database-pass: %v", err)
 	}
+}
+
+// A sealed file's secret with the name of a linked credential is not new
+// here: without --overwrite the import keeps the credential as it is, and
+// a conn of the file that names it loses that reference.
+func TestImportSealedSecretOverLinkedCredential(t *testing.T) {
+	invHome(t)
+	linkCredentials(t, "linked-s")
+	file := sealedExport(t, `{"format":"komando-export/1","secrets":{"linked-s":"value-from-file"},"secrets_needed":["linked-s"],"conns":[`+
+		`{"name":"q1","kind":"nats","url":"tls://192.0.2.30:4222?ca=credential:linked-s"}]}`)
+	sealPerson(t, sealPass, sealPass)
+	d := mustRun(t, "import", "komando", file)
+	if s := asJSON(d["secrets"]); strings.Contains(s, "linked-s") {
+		t.Errorf("secrets %s, want linked-s left as it is", s)
+	}
+	if w := "secret linked-s: kept the one here"; !strings.Contains(asJSON(d), w) {
+		t.Errorf("output lacks %q: %s", w, asJSON(d))
+	}
+	if _, err := vault.Get("linked-s"); !errors.Is(err, vault.ErrNotFound) {
+		t.Errorf("the vault holds linked-s: %v", err)
+	}
+	if u := connURL(t, "q1"); u == "" || strings.Contains(u, "linked-s") {
+		t.Errorf("q1 URL %q, want the conn without ?ca=credential:linked-s", u)
+	}
+	// --overwrite replaces it only after a person agrees, as a value that differs
+	d = mustRun(t, "import", "komando", file, "--overwrite", "--dry-run")
+	if w := "differ here, and the import asks before it replaces them: linked-s"; !strings.Contains(asJSON(d), w) {
+		t.Errorf("output lacks %q: %s", w, asJSON(d))
+	}
+}
+
+// sealedExport seals content with sealPass into a file and returns its path.
+func sealedExport(t *testing.T, content string) string {
+	t.Helper()
+	sealed, err := sealfile.SealPassphrase([]byte(content), sealPass, sealfile.Made{By: "komando test"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	file := filepath.Join(t.TempDir(), "b.kmdseal")
+	if err := os.WriteFile(file, sealed, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	return file
 }
