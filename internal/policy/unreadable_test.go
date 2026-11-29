@@ -174,3 +174,18 @@ func TestUnreadableRefusalSaysWhatToDo(t *testing.T) {
 		t.Errorf("the refusal %q does not say why and what to do", unreadable.Reason)
 	}
 }
+
+// The approval window joins the reasons of the hit rules with "; " and
+// splits them again to match them to the rule ids. A reason that holds "; "
+// itself breaks that match and shows the raw line.
+func TestNoRuleReasonHoldsTheJoinSeparator(t *testing.T) {
+	reasons := []string{unreadable.Reason, checkFailed.Reason}
+	for _, r := range Rules() {
+		reasons = append(reasons, r.Reason)
+	}
+	for _, reason := range reasons {
+		if strings.Contains(reason, "; ") {
+			t.Errorf("reason %q holds the join separator \"; \"", reason)
+		}
+	}
+}

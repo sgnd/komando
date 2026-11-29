@@ -147,7 +147,7 @@ const checkFailedID = "check-failed"
 // end: text nested deeper, or a command behind more wrappers, than its
 // readers follow. It has check-failed's id, so the same switch and the
 // same warning apply; it is not listed as a rule of its own.
-var unreadable = Rule{ID: checkFailedID, Reason: "nests commands deeper than komando reads, so komando cannot check it; run it in your own terminal"}
+var unreadable = Rule{ID: checkFailedID, Reason: "nests commands deeper than komando reads, so komando cannot check it: run it in your own terminal"}
 
 // Invalid returns, for each custom pattern that does not compile, what is
 // wrong with it and how to fix it (for doctor and policy list).
