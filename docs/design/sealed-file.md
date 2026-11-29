@@ -92,8 +92,9 @@ trusted before the file opens; the counts are inside, not in the header.
 cost as komando's store, with a fresh 32-byte salt and a fresh 12-byte
 nonce for each file. The body is the nonce, then
 `AES-256-GCM(key, nonce, deflate(content), aad)`. A reader takes `n` from
-2^14 to 2^20 (a power of two), `r` 1 to 32 and `p` 1 to 4, so a file
-cannot ask for gigabytes of memory.
+2^14 to 2^20 (a power of two), `r` 1 to 32 and `p` 1 to 4, and refuses a
+file whose `128 * n * r` (the bytes scrypt takes) is over 256 MiB, so a file
+cannot ask for more memory than that. komando's own cost takes 128 MiB.
 
 A wrong passphrase and a file changed after sealing look the same to
 AES-GCM: both are `WRONG_PASSPHRASE`, and the message says so.
@@ -196,7 +197,7 @@ then:
 | `NEEDS_PERSON` | an AI agent or a script makes or opens a sealed file |
 | `WRONG_PASSPHRASE` | the passphrase does not open the file, or the file was changed |
 | `SEALED_FILE_INVALID` | the file is cut short or its header is not JSON |
-| `SEALED_FILE_UNSUPPORTED` | a newer version, an unknown method, or a file for the phone (of either version) |
+| `SEALED_FILE_UNSUPPORTED` | a newer version, an unknown method, a scrypt cost over the limits, or a file for the phone (of either version) |
 | `PHONE_KEY_INVALID` | the phone's key cannot be read, or does not match its key check |
 | `WEAK_PASSPHRASE`, `PASSPHRASE_MISMATCH` | the passphrase typed when sealing |
 

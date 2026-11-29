@@ -12,6 +12,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -696,6 +697,46 @@ func TestPassphraseSaltRefused(t *testing.T) {
 		if _, _, err := OpenPassphrase(shapeFile(t, h, make([]byte, 64)), testPass); !errors.Is(err, ErrInvalid) {
 			t.Errorf("salt %s: %v", c.name, err)
 		}
+	}
+}
+
+// A file may ask scrypt for at most 256 MiB (128*N*r bytes); one that asks
+// for more is refused before scrypt runs. Every release so far writes N
+// 2^17, r 8, p 1 (128 MiB): TestPassphraseRoundTrip and TestKnownAnswers
+// open such files.
+func TestScryptCostCapped(t *testing.T) {
+	for _, c := range []struct {
+		name    string
+		n, r, p int
+		ok      bool
+	}{
+		{"what komando writes", ScryptN, ScryptR, ScryptP, true},
+		{"256 MiB at the largest N", 1 << 20, 2, 4, true},
+		{"256 MiB at komando's N", 1 << 17, 16, 1, true},
+		{"the lowest cost", minScryptN, 1, 1, true},
+		{"4 GiB", 1 << 20, 32, 1, false},
+		{"384 MiB", 1 << 20, 3, 1, false},
+		{"a little over 256 MiB", 1 << 17, 17, 1, false},
+		{"512 MiB", 1 << 18, 16, 1, false},
+	} {
+		err := checkKDF(&KDF{Name: "scrypt", N: c.n, R: c.r, P: c.p})
+		if c.ok != (err == nil) || (err != nil && !errors.Is(err, ErrUnsupported)) {
+			t.Errorf("%s (N %d, r %d, p %d): %v", c.name, c.n, c.r, c.p, err)
+		}
+	}
+	// the open itself refuses before it allocates the 4 GiB
+	h := passHeader()
+	h.KDF.N, h.KDF.R = 1<<20, 32
+	f := shapeFile(t, h, make([]byte, 64))
+	var before, after runtime.MemStats
+	runtime.ReadMemStats(&before)
+	_, _, err := OpenPassphrase(f, testPass)
+	runtime.ReadMemStats(&after)
+	if !errors.Is(err, ErrUnsupported) {
+		t.Errorf("a file asking for 4 GiB: %v", err)
+	}
+	if got := after.TotalAlloc - before.TotalAlloc; got > 1<<20 {
+		t.Errorf("the refused open allocated %d bytes", got)
 	}
 }
 

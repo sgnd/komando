@@ -93,6 +93,7 @@ const (
 	maxContent   = 256 << 20 // what a file may unpack to: a few MB is a big export
 	maxScryptN   = 1 << 20
 	minScryptN   = 1 << 14
+	maxScryptMem = 256 << 20 // twice what komando's own cost takes
 	headerPrefix = len(Magic) + 4
 )
 
@@ -367,15 +368,15 @@ func splitFile(file []byte) (Header, int, error) {
 }
 
 // passGCM is the passphrase mode's AES-256-GCM, its key from scrypt with
-// the header's settings (within limits, so a file cannot ask for gigabytes
-// of memory).
+// the header's settings (within limits, so a file cannot ask for more than
+// 256 MiB of memory).
 func passGCM(pass string, k *KDF) (cipher.AEAD, error) {
 	salt, err := base64.StdEncoding.DecodeString(k.Salt)
 	if err != nil || len(salt) < 16 {
 		return nil, ErrInvalid
 	}
-	if k.N < minScryptN || k.N > maxScryptN || k.N&(k.N-1) != 0 || k.R < 1 || k.R > 32 || k.P < 1 || k.P > 4 {
-		return nil, ErrUnsupported
+	if err := checkKDF(k); err != nil {
+		return nil, err
 	}
 	key, err := scrypt.Key([]byte(pass), salt, k.N, k.R, k.P, 32)
 	if err != nil {
@@ -387,6 +388,18 @@ func passGCM(pass string, k *KDF) (cipher.AEAD, error) {
 		return nil, err
 	}
 	return cipher.NewGCM(blk)
+}
+
+// checkKDF refuses a scrypt cost outside the limits, and one that needs
+// more than maxScryptMem (scrypt takes 128*N*r bytes).
+func checkKDF(k *KDF) error {
+	if k.N < minScryptN || k.N > maxScryptN || k.N&(k.N-1) != 0 || k.R < 1 || k.R > 32 || k.P < 1 || k.P > 4 {
+		return ErrUnsupported
+	}
+	if 128*int64(k.N)*int64(k.R) > maxScryptMem { // int64: 2^32 overflows a 32-bit int
+		return ErrUnsupported
+	}
+	return nil
 }
 
 // deflate is raw DEFLATE (RFC 1951), no zlib or gzip wrapper.
