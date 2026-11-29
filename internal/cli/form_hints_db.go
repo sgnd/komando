@@ -85,6 +85,10 @@ func databaseHints() map[string]formHint {
 		maps.Copy(hints, inventoryHints("database", p, "database", "Databases", label))
 	}
 	for _, l := range allLeaves {
+		if l.Type == "database" && l.Area == capability.UserArea && l.State == capability.Built {
+			hints["database "+l.Provider+" "+capability.UserArea+" "+l.Verb] = databaseUserHint(l)
+			continue
+		}
 		h, ok := databaseVerbHints[l.Verb]
 		if l.Type != "database" || l.State != capability.Built || !ok {
 			continue
@@ -106,6 +110,44 @@ func databaseHints() map[string]formHint {
 		hints[db+l.Verb] = h
 	}
 	return hints
+}
+
+// databaseUsersSQL lists a provider's users: the Next: line after user add
+// or user edit, so the person sees the user is there.
+var databaseUsersSQL = map[string]string{
+	"postgres":   "select rolname, rolcanlogin from pg_roles",
+	"mysql":      "select user, host from mysql.user",
+	"sqlserver":  "select name from sys.server_principals where type = 'S'",
+	"oracle":     "select username from all_users",
+	"clickhouse": "show users",
+}
+
+// databaseUserAsk is the user question of user add and of user edit.
+var databaseUserAsk = map[string]formArg{
+	capability.UserAdd: {ask: "Which user should it create?", example: "app_ro",
+		help: "A new user's name on the database server. It can log in once it exists; grant its rights with query --write."},
+	capability.UserEdit: {ask: "Whose password should it set?", example: "app_ro",
+		help: "A user that exists on the database server. Its old password stops working."},
+}
+
+// databaseUserHint asks for the database, the user and the saved password
+// of `database KIND user add|edit`; MySQL also asks where the user may
+// connect from.
+func databaseUserHint(l capability.Leaf) formHint {
+	h := formHint{
+		args: []formArg{dbConn, databaseUserAsk[l.Verb]},
+		flags: []formFlag{{name: capability.UserCredential, ask: "Which saved password should the user get?", required: true,
+			pick: "secret", example: "app-ro-pass",
+			help: "A password saved with `komando credential password add NAME`. komando reads it from the vault, so it is never typed or shown."}},
+	}
+	if slices.ContainsFunc(l.Options, func(o capability.Option) bool { return o.Name == capability.UserFromHost }) {
+		h.flags = append(h.flags, formFlag{name: capability.UserFromHost, ask: "Where may the user connect from?", example: "10.0.0.%",
+			help: "The MySQL account host: a name, an address, or a pattern with %. Leave empty for anywhere (%)."})
+	}
+	if sql := databaseUsersSQL[l.Provider]; sql != "" {
+		h.next = []string{"database " + l.Provider + " query {} \"" + sql + "\""}
+	}
+	return h
 }
 
 // databaseFormLabels are the Add form's kind of each database provider,

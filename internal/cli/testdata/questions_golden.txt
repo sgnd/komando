@@ -575,14 +575,14 @@ title: Check that a saved clickhouse database answers and lets you in
 title: Database users: create one or set its password from a saved credential
 ### komando database clickhouse user add
 title: Create a ClickHouse user with a saved password
-- arg0 | Name | Name? |  |  | check
-- arg1 | User | User? |  |  | check
-- flag:credential | --credential | The saved password the user gets (save it with komando credential password add NAME) |  |  | optional,advanced,check
+- arg0 | Name | Which database? | A database from your list (`komando list kind:db`). Add one with `komando database KIND add` (postgres, mysql, sqlite ...). |  | choices,check
+- arg1 | User | Which user should it create? | A new user's name on the database server. It can log in once it exists; grant its rights with query --write. | app_ro | check
+- flag:credential | --credential | Which saved password should the user get? | A password saved with `komando credential password add NAME`. komando reads it from the vault, so it is never typed or shown. | app-ro-pass | free,choices
 ### komando database clickhouse user edit
 title: Set a ClickHouse user's password from a saved credential
-- arg0 | Name | Name? |  |  | check
-- arg1 | User | User? |  |  | check
-- flag:credential | --credential | The saved password the user gets (save it with komando credential password add NAME) |  |  | optional,advanced,check
+- arg0 | Name | Which database? | A database from your list (`komando list kind:db`). Add one with `komando database KIND add` (postgres, mysql, sqlite ...). |  | choices,check
+- arg1 | User | Whose password should it set? | A user that exists on the database server. Its old password stops working. | app_ro | check
+- flag:credential | --credential | Which saved password should the user get? | A password saved with `komando credential password add NAME`. komando reads it from the vault, so it is never typed or shown. | app-ro-pass | free,choices
 ### komando database mongodb
 title: MongoDB: save a database and send it commands
 ### komando database mongodb add
@@ -724,16 +724,16 @@ title: Check that a saved mysql database answers and lets you in
 title: Database users: create one or set its password from a saved credential
 ### komando database mysql user add
 title: Create a MySQL user with a saved password
-- arg0 | Name | Name? |  |  | check
-- arg1 | User | User? |  |  | check
-- flag:credential | --credential | The saved password the user gets (save it with komando credential password add NAME) |  |  | optional,advanced,check
-- flag:from-host | --from-host | Where the user may connect from: the MySQL account host (default %, anywhere) |  |  | optional,advanced,check
+- arg0 | Name | Which database? | A database from your list (`komando list kind:db`). Add one with `komando database KIND add` (postgres, mysql, sqlite ...). |  | choices,check
+- arg1 | User | Which user should it create? | A new user's name on the database server. It can log in once it exists; grant its rights with query --write. | app_ro | check
+- flag:credential | --credential | Which saved password should the user get? | A password saved with `komando credential password add NAME`. komando reads it from the vault, so it is never typed or shown. | app-ro-pass | free,choices
+- flag:from-host | --from-host | Where may the user connect from? | The MySQL account host: a name, an address, or a pattern with %. Leave empty for anywhere (%). | 10.0.0.% | optional,check
 ### komando database mysql user edit
 title: Set a MySQL user's password from a saved credential
-- arg0 | Name | Name? |  |  | check
-- arg1 | User | User? |  |  | check
-- flag:credential | --credential | The saved password the user gets (save it with komando credential password add NAME) |  |  | optional,advanced,check
-- flag:from-host | --from-host | Where the user may connect from: the MySQL account host (default %, anywhere) |  |  | optional,advanced,check
+- arg0 | Name | Which database? | A database from your list (`komando list kind:db`). Add one with `komando database KIND add` (postgres, mysql, sqlite ...). |  | choices,check
+- arg1 | User | Whose password should it set? | A user that exists on the database server. Its old password stops working. | app_ro | check
+- flag:credential | --credential | Which saved password should the user get? | A password saved with `komando credential password add NAME`. komando reads it from the vault, so it is never typed or shown. | app-ro-pass | free,choices
+- flag:from-host | --from-host | Where may the user connect from? | The MySQL account host: a name, an address, or a pattern with %. Leave empty for anywhere (%). | 10.0.0.% | optional,check
 ### komando database oracle
 title: Oracle: save a database and query it
 ### komando database oracle add
@@ -803,14 +803,14 @@ title: Check that a saved oracle database answers and lets you in
 title: Database users: create one or set its password from a saved credential
 ### komando database oracle user add
 title: Create an Oracle user with a saved password
-- arg0 | Name | Name? |  |  | check
-- arg1 | User | User? |  |  | check
-- flag:credential | --credential | The saved password the user gets (save it with komando credential password add NAME) |  |  | optional,advanced,check
+- arg0 | Name | Which database? | A database from your list (`komando list kind:db`). Add one with `komando database KIND add` (postgres, mysql, sqlite ...). |  | choices,check
+- arg1 | User | Which user should it create? | A new user's name on the database server. It can log in once it exists; grant its rights with query --write. | app_ro | check
+- flag:credential | --credential | Which saved password should the user get? | A password saved with `komando credential password add NAME`. komando reads it from the vault, so it is never typed or shown. | app-ro-pass | free,choices
 ### komando database oracle user edit
 title: Set an Oracle user's password from a saved credential
-- arg0 | Name | Name? |  |  | check
-- arg1 | User | User? |  |  | check
-- flag:credential | --credential | The saved password the user gets (save it with komando credential password add NAME) |  |  | optional,advanced,check
+- arg0 | Name | Which database? | A database from your list (`komando list kind:db`). Add one with `komando database KIND add` (postgres, mysql, sqlite ...). |  | choices,check
+- arg1 | User | Whose password should it set? | A user that exists on the database server. Its old password stops working. | app_ro | check
+- flag:credential | --credential | Which saved password should the user get? | A password saved with `komando credential password add NAME`. komando reads it from the vault, so it is never typed or shown. | app-ro-pass | free,choices
 ### komando database postgres
 title: PostgreSQL: save a database, query it, back it up and restore it
 ### komando database postgres add
@@ -893,14 +893,14 @@ title: Check that a saved postgres database answers and lets you in
 title: Database users: create one or set its password from a saved credential
 ### komando database postgres user add
 title: Create a PostgreSQL user with a saved password
-- arg0 | Name | Name? |  |  | check
-- arg1 | User | User? |  |  | check
-- flag:credential | --credential | The saved password the user gets (save it with komando credential password add NAME) |  |  | optional,advanced,check
+- arg0 | Name | Which database? | A database from your list (`komando list kind:db`). Add one with `komando database KIND add` (postgres, mysql, sqlite ...). |  | choices,check
+- arg1 | User | Which user should it create? | A new user's name on the database server. It can log in once it exists; grant its rights with query --write. | app_ro | check
+- flag:credential | --credential | Which saved password should the user get? | A password saved with `komando credential password add NAME`. komando reads it from the vault, so it is never typed or shown. | app-ro-pass | free,choices
 ### komando database postgres user edit
 title: Set a PostgreSQL user's password from a saved credential
-- arg0 | Name | Name? |  |  | check
-- arg1 | User | User? |  |  | check
-- flag:credential | --credential | The saved password the user gets (save it with komando credential password add NAME) |  |  | optional,advanced,check
+- arg0 | Name | Which database? | A database from your list (`komando list kind:db`). Add one with `komando database KIND add` (postgres, mysql, sqlite ...). |  | choices,check
+- arg1 | User | Whose password should it set? | A user that exists on the database server. Its old password stops working. | app_ro | check
+- flag:credential | --credential | Which saved password should the user get? | A password saved with `komando credential password add NAME`. komando reads it from the vault, so it is never typed or shown. | app-ro-pass | free,choices
 ### komando database snowflake
 title: Snowflake: save an account and query it
 ### komando database snowflake add
@@ -1102,14 +1102,14 @@ title: Check that a saved sqlserver database answers and lets you in
 title: Database users: create one or set its password from a saved credential
 ### komando database sqlserver user add
 title: Create a SQL Server user with a saved password
-- arg0 | Name | Name? |  |  | check
-- arg1 | User | User? |  |  | check
-- flag:credential | --credential | The saved password the user gets (save it with komando credential password add NAME) |  |  | optional,advanced,check
+- arg0 | Name | Which database? | A database from your list (`komando list kind:db`). Add one with `komando database KIND add` (postgres, mysql, sqlite ...). |  | choices,check
+- arg1 | User | Which user should it create? | A new user's name on the database server. It can log in once it exists; grant its rights with query --write. | app_ro | check
+- flag:credential | --credential | Which saved password should the user get? | A password saved with `komando credential password add NAME`. komando reads it from the vault, so it is never typed or shown. | app-ro-pass | free,choices
 ### komando database sqlserver user edit
 title: Set a SQL Server user's password from a saved credential
-- arg0 | Name | Name? |  |  | check
-- arg1 | User | User? |  |  | check
-- flag:credential | --credential | The saved password the user gets (save it with komando credential password add NAME) |  |  | optional,advanced,check
+- arg0 | Name | Which database? | A database from your list (`komando list kind:db`). Add one with `komando database KIND add` (postgres, mysql, sqlite ...). |  | choices,check
+- arg1 | User | Whose password should it set? | A user that exists on the database server. Its old password stops working. | app_ro | check
+- flag:credential | --credential | Which saved password should the user get? | A password saved with `komando credential password add NAME`. komando reads it from the vault, so it is never typed or shown. | app-ro-pass | free,choices
 ### komando docker
 title: Docker on servers: check, read logs, run compose, clean up
 - flag:sudo | --sudo | Run docker with sudo |  |  | advanced,default,choices

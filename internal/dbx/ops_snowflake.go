@@ -73,6 +73,6 @@ ORDER BY bytes DESC NULLS LAST LIMIT %d`, max(limit, 1)))
 // sfNoLocks is db locks on Snowflake.
 func sfNoLocks() error {
 	return out.Errf(out.ExitUsage, "NOT_SUPPORTED",
-		"a query on INFORMATION_SCHEMA.QUERY_HISTORY (`komando database snowflake query CONN`) shows queries with state BLOCKED; SHOW LOCKS IN ACCOUNT (with --write, as an account admin) lists the locks",
+		"a query on INFORMATION_SCHEMA.QUERY_HISTORY (`komando database snowflake query NAME`) shows queries with state BLOCKED; SHOW LOCKS IN ACCOUNT (with --write, as an account admin) lists the locks",
 		"db locks is not available for snowflake")
 }

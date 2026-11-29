@@ -245,7 +245,7 @@ func MongoSchema(ctx context.Context, m *Mongo, names []string) ([]MongoCollecti
 		res = append(res, col)
 	}
 	for n := range want {
-		return nil, out.Errf(out.ExitNotFound, "TABLE_NOT_FOUND", "list collections with `komando database mongodb query CONN '{\"listCollections\": 1}'`", "no collection %q in database %q", n, m.DB)
+		return nil, out.Errf(out.ExitNotFound, "TABLE_NOT_FOUND", "list collections with `komando database mongodb query NAME '{\"listCollections\": 1}'`", "no collection %q in database %q", n, m.DB)
 	}
 	sort.Slice(res, func(i, j int) bool { return res[i].Name < res[j].Name })
 	return res, nil

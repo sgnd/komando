@@ -3788,6 +3788,12 @@ Usage:
   komando database clickhouse user [flags]
   komando database clickhouse user [command]
 
+Examples:
+  komando database clickhouse user add events-ch app_ro --credential app-ro-pass --dry-run
+  komando database clickhouse user add events-ch app_ro --credential app-ro-pass --allow-dangerous
+  komando database clickhouse user edit events-ch app_ro --credential app-ro-pass-2 --dry-run
+  komando database clickhouse user edit events-ch app_ro --credential app-ro-pass-2 --allow-dangerous
+
 Available Commands:
   add         Create a ClickHouse user with a saved password
   edit        Set a ClickHouse user's password from a saved credential
@@ -4638,6 +4644,12 @@ Usage:
   komando database mysql user [flags]
   komando database mysql user [command]
 
+Examples:
+  komando database mysql user add shop-mysql app_ro --credential app-ro-pass --dry-run
+  komando database mysql user add shop-mysql app_ro --credential app-ro-pass --allow-dangerous
+  komando database mysql user edit shop-mysql app_ro --credential app-ro-pass-2 --dry-run
+  komando database mysql user edit shop-mysql app_ro --credential app-ro-pass-2 --allow-dangerous
+
 Available Commands:
   add         Create a MySQL user with a saved password
   edit        Set a MySQL user's password from a saved credential
@@ -5075,6 +5087,12 @@ Database users: create one or set its password from a saved credential
 Usage:
   komando database oracle user [flags]
   komando database oracle user [command]
+
+Examples:
+  komando database oracle user add erp-oracle app_ro --credential app-ro-pass --dry-run
+  komando database oracle user add erp-oracle app_ro --credential app-ro-pass --allow-dangerous
+  komando database oracle user edit erp-oracle app_ro --credential app-ro-pass-2 --dry-run
+  komando database oracle user edit erp-oracle app_ro --credential app-ro-pass-2 --allow-dangerous
 
 Available Commands:
   add         Create an Oracle user with a saved password
@@ -5616,6 +5634,12 @@ Database users: create one or set its password from a saved credential
 Usage:
   komando database postgres user [flags]
   komando database postgres user [command]
+
+Examples:
+  komando database postgres user add prod-db app_ro --credential app-ro-pass --dry-run
+  komando database postgres user add prod-db app_ro --credential app-ro-pass --allow-dangerous
+  komando database postgres user edit prod-db app_ro --credential app-ro-pass-2 --dry-run
+  komando database postgres user edit prod-db app_ro --credential app-ro-pass-2 --allow-dangerous
 
 Available Commands:
   add         Create a PostgreSQL user with a saved password
@@ -6809,6 +6833,12 @@ Database users: create one or set its password from a saved credential
 Usage:
   komando database sqlserver user [flags]
   komando database sqlserver user [command]
+
+Examples:
+  komando database sqlserver user add sales-mssql app_ro --credential app-ro-pass --dry-run
+  komando database sqlserver user add sales-mssql app_ro --credential app-ro-pass --allow-dangerous
+  komando database sqlserver user edit sales-mssql app_ro --credential app-ro-pass-2 --dry-run
+  komando database sqlserver user edit sales-mssql app_ro --credential app-ro-pass-2 --allow-dangerous
 
 Available Commands:
   add         Create a SQL Server user with a saved password

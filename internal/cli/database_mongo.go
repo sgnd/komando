@@ -184,22 +184,22 @@ func noDumpTool(t driver.Target) error {
 	}
 	if t.Kind.Name == "clickhouse" {
 		return out.Errf(out.ExitUsage, "NOT_SUPPORTED",
-			"ClickHouse backs up with its own BACKUP TABLE or DATABASE ... TO Disk('backups', 'name.zip') (or S3), which the server writes itself: run it with `komando database clickhouse query CONN --write` (it needs --allow-dangerous, so ask the user first); for a few rows, `komando database clickhouse query CONN -o csv` is a copy on this computer",
+			"ClickHouse backs up with its own BACKUP TABLE or DATABASE ... TO Disk('backups', 'name.zip') (or S3), which the server writes itself: run it with `komando database clickhouse query NAME --write` (it needs --allow-dangerous, so ask the user first); for a few rows, `komando database clickhouse query NAME -o csv` is a copy on this computer",
 			"backup and restore are not available for ClickHouse")
 	}
 	if t.Kind.Name == "snowflake" {
 		return out.Errf(out.ExitUsage, "NOT_SUPPORTED",
-			"Snowflake unloads tables itself: COPY INTO @STAGE FROM TABLE writes files to a stage (run it with `komando database snowflake query CONN --write`; it needs --allow-dangerous, so ask the user first), and Time Travel or CLONE keeps a copy inside Snowflake; for a few rows, `komando database snowflake query CONN -o csv` is a copy on this computer",
+			"Snowflake unloads tables itself: COPY INTO @STAGE FROM TABLE writes files to a stage (run it with `komando database snowflake query NAME --write`; it needs --allow-dangerous, so ask the user first), and Time Travel or CLONE keeps a copy inside Snowflake; for a few rows, `komando database snowflake query NAME -o csv` is a copy on this computer",
 			"backup and restore are not available for Snowflake")
 	}
 	if t.Kind.Name == "bigquery" {
 		return out.Errf(out.ExitUsage, "NOT_SUPPORTED",
-			"BigQuery exports tables itself: EXPORT DATA OPTIONS (uri = 'gs://BUCKET/PATH/*.parquet', format = 'PARQUET') AS SELECT ... writes files to Cloud Storage (run it with `komando database bigquery query CONN --write`; it needs --allow-dangerous, so ask the user first), then `komando storage` fetches them; table snapshots and time travel keep a copy inside BigQuery; for a few rows, `komando database bigquery query CONN -o csv` is a copy on this computer",
+			"BigQuery exports tables itself: EXPORT DATA OPTIONS (uri = 'gs://BUCKET/PATH/*.parquet', format = 'PARQUET') AS SELECT ... writes files to Cloud Storage (run it with `komando database bigquery query NAME --write`; it needs --allow-dangerous, so ask the user first), then `komando storage` fetches them; table snapshots and time travel keep a copy inside BigQuery; for a few rows, `komando database bigquery query NAME -o csv` is a copy on this computer",
 			"backup and restore are not available for BigQuery")
 	}
 	if t.Kind.Name == "sqlserver" {
 		return out.Errf(out.ExitUsage, "NOT_SUPPORTED",
-			"SQL Server backs up with its own BACKUP DATABASE, which writes a .bak file on the database server: run it with `komando database sqlserver query CONN --write` (it needs --allow-dangerous, so ask the user first), then fetch the file with `komando copy` from that server",
+			"SQL Server backs up with its own BACKUP DATABASE, which writes a .bak file on the database server: run it with `komando database sqlserver query NAME --write` (it needs --allow-dangerous, so ask the user first), then fetch the file with `komando copy` from that server",
 			"backup and restore are not available for SQL Server yet")
 	}
 	return out.Usage("%s conns have no dump tool", t.Kind.Name)

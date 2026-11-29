@@ -599,7 +599,7 @@ again). `komando doctor --dry-run` gives the same, so you can fix it before
 you update: see [Update to v0.18.0](install.md#update-to-v0180).
 
 Where komando reads a value for one command only (`--env` of `exec` and
-`secret run`), a
+`credential run`), a
 reference can also point at an environment variable, a file, or the
 password manager your team already uses:
 

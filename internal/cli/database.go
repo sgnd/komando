@@ -39,9 +39,9 @@ const dbDefaultTimeout = 30 * time.Second
 const queryTimeout = "time limit for each query (default 30s, or the conn's statement_timeout option)"
 
 // connHints makes the hints of a db command name the conn it was given:
-// `komando database KIND query CONN` becomes `komando database
-// postgres query prod-db`, so a hint is the exact next command for a person and an agent
-// (fillHint also puts the provider in place of KIND).
+// `komando conn edit CONN --url ...` becomes `komando conn edit prod-db
+// --url ...`, so a hint is the exact next command for a person and an
+// agent (fillHint fills NAME and KIND of `komando database KIND query NAME`).
 func connHints(c *cobra.Command) {
 	if f := strings.Fields(c.Use); c.RunE == nil || len(f) < 2 || f[1] != "CONN" {
 		return
@@ -525,6 +525,9 @@ func init() {
 		if l.Type == "database" && l.Area == capability.UserArea && l.State == capability.Built {
 			handlers[l.Key] = dbUserHandler(l.Provider, l.Verb)
 			groupShorts["database "+l.Provider+" "+capability.UserArea] = "Database users: create one or set its password from a saved credential"
+			// the group shows the leaves' own examples: a --dry-run line, then the real one
+			g := "komando database " + l.Provider + " " + capability.UserArea
+			examples[g] = strings.TrimPrefix(examples[g]+"\n"+l.Example, "\n")
 		}
 	}
 	groupShorts["database"] = "Databases: save them, query them, back them up and restore them"

@@ -3866,6 +3866,7 @@
         "path": "komando database clickhouse user",
         "usage": "komando database clickhouse user [flags]",
         "short": "Database users: create one or set its password from a saved credential",
+        "example": "  komando database clickhouse user add events-ch app_ro --credential app-ro-pass --dry-run\n  komando database clickhouse user add events-ch app_ro --credential app-ro-pass --allow-dangerous\n  komando database clickhouse user edit events-ch app_ro --credential app-ro-pass-2 --dry-run\n  komando database clickhouse user edit events-ch app_ro --credential app-ro-pass-2 --allow-dangerous",
         "runnable": true,
         "kind": "read",
         "confirm": [
@@ -4671,6 +4672,7 @@
         "path": "komando database mysql user",
         "usage": "komando database mysql user [flags]",
         "short": "Database users: create one or set its password from a saved credential",
+        "example": "  komando database mysql user add shop-mysql app_ro --credential app-ro-pass --dry-run\n  komando database mysql user add shop-mysql app_ro --credential app-ro-pass --allow-dangerous\n  komando database mysql user edit shop-mysql app_ro --credential app-ro-pass-2 --dry-run\n  komando database mysql user edit shop-mysql app_ro --credential app-ro-pass-2 --allow-dangerous",
         "runnable": true,
         "kind": "read",
         "confirm": [
@@ -5091,6 +5093,7 @@
         "path": "komando database oracle user",
         "usage": "komando database oracle user [flags]",
         "short": "Database users: create one or set its password from a saved credential",
+        "example": "  komando database oracle user add erp-oracle app_ro --credential app-ro-pass --dry-run\n  komando database oracle user add erp-oracle app_ro --credential app-ro-pass --allow-dangerous\n  komando database oracle user edit erp-oracle app_ro --credential app-ro-pass-2 --dry-run\n  komando database oracle user edit erp-oracle app_ro --credential app-ro-pass-2 --allow-dangerous",
         "runnable": true,
         "kind": "read",
         "confirm": [
@@ -5576,6 +5579,7 @@
         "path": "komando database postgres user",
         "usage": "komando database postgres user [flags]",
         "short": "Database users: create one or set its password from a saved credential",
+        "example": "  komando database postgres user add prod-db app_ro --credential app-ro-pass --dry-run\n  komando database postgres user add prod-db app_ro --credential app-ro-pass --allow-dangerous\n  komando database postgres user edit prod-db app_ro --credential app-ro-pass-2 --dry-run\n  komando database postgres user edit prod-db app_ro --credential app-ro-pass-2 --allow-dangerous",
         "runnable": true,
         "kind": "read",
         "confirm": [
@@ -6709,6 +6713,7 @@
         "path": "komando database sqlserver user",
         "usage": "komando database sqlserver user [flags]",
         "short": "Database users: create one or set its password from a saved credential",
+        "example": "  komando database sqlserver user add sales-mssql app_ro --credential app-ro-pass --dry-run\n  komando database sqlserver user add sales-mssql app_ro --credential app-ro-pass --allow-dangerous\n  komando database sqlserver user edit sales-mssql app_ro --credential app-ro-pass-2 --dry-run\n  komando database sqlserver user edit sales-mssql app_ro --credential app-ro-pass-2 --allow-dangerous",
         "runnable": true,
         "kind": "read",
         "confirm": [
@@ -21452,7 +21457,7 @@
         "code": "DB_ERROR",
         "exit": 5,
         "example": "… (SQLSTATE …)",
-        "hint": "fix the SQL; read the table's columns from the catalog with `komando database KIND query CONN`"
+        "hint": "fix the SQL; read the table's columns from the catalog with `komando database KIND query NAME`"
       },
       {
         "code": "DB_NOT_FOUND",
@@ -21565,7 +21570,7 @@
         "code": "ENCODED_SECRET_INVALID",
         "exit": 2,
         "example": "the script or command holds a private key; komando does not send one this way",
-        "hint": "put the key in the vault and pass it with secret run: `komando credential token add NAME < key`, then `komando credential run --env KEY=credential:NAME -- …`; to search for keys, quote only 'PRIVATE KEY-----', not the whole BEGIN line"
+        "hint": "put the key in the vault and pass it with credential run: `komando credential token add NAME < key`, then `komando credential run --env KEY=credential:NAME -- …`; to search for keys, quote only 'PRIVATE KEY-----', not the whole BEGIN line"
       },
       {
         "code": "ERROR",
@@ -22738,7 +22743,7 @@
         "code": "TABLE_NOT_FOUND",
         "exit": 3,
         "example": "no table named …",
-        "hint": "list the tables with `komando database KIND query CONN` on the catalog"
+        "hint": "list the tables with `komando database KIND query NAME` on the catalog"
       },
       {
         "code": "TARGET_EMPTY",
