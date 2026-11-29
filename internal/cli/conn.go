@@ -113,7 +113,7 @@ func checkConn(s *store.State, c *store.Conn) error {
 			return err
 		}
 	}
-	if err := store.CredentialRef("--password-ref", c.PasswordRef); err != nil {
+	if err := store.CredentialRef("--credential", c.PasswordRef); err != nil {
 		return err
 	}
 	if r := c.PasswordRef; r != "" && !vault.ValidRef(r) {
@@ -559,7 +559,7 @@ func unreachable(c *store.Conn, t driver.Target, err error) *out.Error {
 		_ = viaTimeout(c, e)
 		return e
 	}
-	hint := "check the address and port; if it is only reachable from a server, set `komando " + strings.TrimPrefix(entryCmd(entryWords(c), "edit", c.Name), "komando ") + " --via SERVER`"
+	hint := "check the address and port with `komando test " + c.Name + "`; if it is only reachable from a server, set --via SERVER with `" + entryCmd(entryWords(c), "edit", c.Name) + "`"
 	if steps := inventory.ViaChain(c.Via); len(steps) > 0 {
 		last := steps[len(steps)-1]
 		hint = "the address is resolved on " + last + "; check it from there with `komando host ssh exec " + last + " -- nc -z HOST PORT`"

@@ -281,7 +281,7 @@ func TestShellScript(t *testing.T) {
 }
 
 // TestSSHStop: stopping the SSH server is caught however systemctl is
-// written, including the way `komando svc stop` writes it.
+// written, including the way `host ssh exec` writes it with --sudo.
 func TestSSHStop(t *testing.T) {
 	for _, c := range []string{
 		"systemctl stop ssh",

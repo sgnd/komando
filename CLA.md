@@ -9,7 +9,7 @@ request. You sign it in the description of each pull request
 
 - **You keep the copyright** of what you wrote.
 - You give the maintainer permission to use your contribution, including
-  in the [commercially licensed](COMMERCIAL-LICENSE.md) version of komando.
+  in the [commercially licensed](COMMERCIAL_LICENSE.md) version of komando.
   This is what keeps komando funded.
 - **komando stays open source.** Every contribution will always also be
   available under the AGPL-3.0 or another open-source licence approved by

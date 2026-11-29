@@ -8,51 +8,51 @@ terminal output. [All docs](README.md)
 Most Linux servers start and watch their services with systemd. systemd
 calls each service a unit (`nginx`, `php8.2-fpm`).
 
-```bash
-komando svc status @web nginx                 # state, main PID, restarts, memory
-komando svc restart @web nginx --wait 10s     # fails unless nginx is active within 10s
-```
-
-Typed alone at your terminal, `komando svc restart` asks for the server
-(from your list), then the services, then how long to wait.
+Two snippets read a service, and `systemctl` through `host ssh exec`
+changes it:
 
 ```bash
-komando svc list web1 --failed                # or --state running
-komando svc enable web1 nginx --now           # enable and start
-komando svc stop web1 old-worker
-komando svc start web1 worker
-komando svc disable web1 old-worker --now     # do not start it at boot, and stop it now
-komando svc logs web1 nginx                   # the unit's journal (see Logs)
+komando snippet exec svc-status @web --var unit=nginx          # state, main PID, restarts, memory
+komando host ssh exec @web --sudo -- systemctl restart nginx
+komando snippet exec svc-status @web --var unit=nginx          # active again?
 ```
 
-`start`, `stop`, `restart`, `reload`, `enable` and `disable` use sudo and
-report the state afterwards (see [Sudo](#sudo)).
+Typed alone at your terminal, `komando snippet exec` asks for the snippet
+(from the list), then the server.
 
-- `--wait` takes a time with a unit (`10s`, `2m`); a number without a unit
-  is refused, except `0` (no wait).
+```bash
+komando snippet exec svc-list web1                             # every service, with its state
+komando host ssh exec web1 --sudo -- systemctl enable --now nginx
+komando host ssh exec web1 --sudo -- systemctl stop old-worker
+komando host ssh exec web1 --sudo -- systemctl start worker
+komando host ssh exec web1 --sudo -- systemctl disable --now old-worker
+komando logs web1 --unit nginx                                 # the unit's journal (see Logs)
+```
+
+- `systemctl` runs as the server's own program, so there is no `--wait`:
+  read `svc-status` afterwards to see that the service is active.
+- A change through `host ssh exec` is a change like any other: a protected
+  server asks first. `--dry-run` shows the line without running it.
 - Stopping, disabling or masking the SSH server (`ssh`, `sshd`,
-  `ssh.socket`) needs `--allow-dangerous`: it locks you out.
+  `ssh.socket`) stops with `POLICY_BLOCKED` until a person adds
+  `--allow-dangerous`: it locks you out.
 
 After you write or change a unit file, reload systemd so it reads it:
 
 ```bash
-komando svc daemon-reload web1                # names any unit that still needs a reload
+komando host ssh exec web1 --sudo -- systemctl daemon-reload
 ```
 
-A user's own units (`~/.config/systemd/user`, `systemctl --user`) take
-`--user-units` on `svc status`, `list`, `start`, `stop`, `restart`, `reload`,
-`enable`, `disable` and `daemon-reload`. They are the login user's units,
-so komando runs them without sudo:
+A user's own units (`~/.config/systemd/user`) take `systemctl --user`, as
+the login user and without sudo:
 
 ```bash
-komando svc list web1 --user-units
-komando svc restart web1 --user-units syncthing --wait 10s
+komando host ssh exec web1 -- systemctl --user restart syncthing
 ```
 
 A user's manager runs only while they are logged in, unless lingering is
-on; without it komando stops with `NO_USER_MANAGER` (exit 3). A person
-with sudo turns lingering on once: `loginctl enable-linger USER` on the
-server.
+on. A person with sudo turns lingering on once: `loginctl enable-linger USER`
+on the server.
 
 ## Logs
 
@@ -73,8 +73,7 @@ komando logs @web --file /var/log/nginx/error.log -n 50 --sudo
 komando logs web1 --container api --since 10m --timestamps
 ```
 
-`komando svc logs TARGET UNIT` and `komando docker logs TARGET CONTAINER`
-read the same as `logs --unit` and `logs --container`. The flags are under
+`komando docker logs TARGET CONTAINER` reads the same as `logs --container`. The flags are under
 [Reference](#reference).
 
 Without `--sudo`, the journal shows only your own entries, and komando warns
@@ -206,13 +205,13 @@ komando pkg upgrade @web --security --keep-going # do not stop at a server that 
   names, when it is installed) and the server's state: running containers, failed
   units, pending updates, whether a reboot is required, and services that
   still run old code (from `needrestart` or `needs-restarting`). These
-  come from the same check as `komando facts`, so both say the same.
+  come from the same check as the `facts` snippet, so both say the same.
 - Some repositories say nothing about which update fixes a security hole:
   apk, pacman without `arch-audit`, and dnf/yum repositories without
   security notices (for example CentOS). There `security_notices` is
   false, `unclassified_updates` lists every pending update, and
   `warnings` says why the security list is empty.
-- It also judges the OS (`os_support`, as in `komando facts`). On an OS past
+- It also judges the OS (`os_support`, as in the `facts` snippet). On an OS past
   end of life the list can be empty while the server is not safe: the
   repositories publish no new fixes for it. komando then says so in
   `warnings`.
@@ -227,7 +226,8 @@ komando pkg upgrade @web --security --keep-going # do not stop at a server that 
   `SECURITY_UNSUPPORTED` and changes nothing: use `komando pkg upgrade`.
 - needrestart does not restart services during the run. The result lists
   the services that need a restart (`services_need_restart`): restart them
-  with `komando svc restart` when it suits you.
+  with `komando host ssh exec TARGET --sudo -- systemctl restart UNIT` when
+  it suits you.
 - After each server komando compares its state with the one before. Fewer
   running containers, a newly failed unit or a removed essential package
   stop the round with `UNEXPECTED_CHANGE` (exit 8); the other servers stay
@@ -235,7 +235,7 @@ komando pkg upgrade @web --security --keep-going # do not stop at a server that 
   containers to come back first. `--keep-going` goes on after a failure or
   a change.
 - komando never reboots. `reboot_required` says when a server needs one;
-  use `komando reboot` ([Reboot](#reboot)).
+  see [Reboot](#reboot).
 - The upgrade runs detached on the server, so a dropped connection does not
   break it halfway. `--security` waits up to 30 minutes per server; `--timeout`
   changes that. After a `TIMEOUT` the upgrade goes on: run `pkg security`
@@ -248,101 +248,88 @@ komando pkg upgrade @web --security --keep-going # do not stop at a server that 
 
 ## Reboot
 
+A reboot is `systemctl reboot` through `host ssh exec`. It is destructive,
+so the power rule stops it with `POLICY_BLOCKED` until a person agrees and
+adds `--allow-dangerous`.
+
 ```bash
-komando reboot web1 --dry-run                 # what would run, and whether it would be blocked
-komando reboot @web                           # one server at a time; asks you to type how many
-komando reboot @web --wait 10m
+komando host ssh exec web1 --sudo --dry-run -- systemctl reboot   # what would run, and whether it would be blocked
+komando host ssh exec web1 --sudo --allow-dangerous -- systemctl reboot
+komando test web1 --wait 10m                                      # waits until SSH answers again
 ```
 
-`komando reboot` restarts one server at a time. For each server it asks
-for a reboot (`systemctl reboot`, through sudo), waits until SSH answers
-again, and checks that the server really started anew (a new boot ID).
-Only then does it go on to the next server.
-
-- `--wait` is how long each server may take to come back (default 5m).
-- A server that does not come back in time stops the rest (exit 7). Any
-  other failure stops the rest too. The servers after it are listed in
-  `not_rebooted`.
-- A reboot is destructive: at your terminal komando asks you to type the
-  server's name (several: how many); an AI agent or a script adds
-  `--allow-dangerous` after a person agrees.
+- Reboot one server per command. komando no longer goes through a group
+  one at a time or checks the boot ID: run the reboot on the first server,
+  wait with `komando test SERVER --wait 10m`, then take the next.
+- A reboot ends the connection, so the command may stop with
+  `CONNECTION_LOST` (exit 4) although the server restarts.
 
 ## Users
 
-```bash
-komando user list web1                       # NAME UID HOME SHELL ADMIN GROUP LOCKED
-komando user add web1 alice --key alice --admin
-```
-
-Typed alone, `komando user add` asks for the server, then the user name.
+komando has no command for accounts: `useradd`, `usermod` and `userdel` run
+through `host ssh exec`, and the rules for locking an account and deleting
+one still apply.
 
 ```bash
-komando user list web1 --all                 # include system accounts
-komando user add @web app --pubkey 'ssh-ed25519 AAAA... app@example.com' --shell /bin/sh
-komando user lock web1 alice                 # SSH keys stop working too
-komando user unlock web1 alice
-komando user rm web1 alice --remove-home --dry-run
+komando host ssh exec web1 -- getent passwd                   # NAME:x:UID:GID:comment:HOME:SHELL
+komando host ssh exec web1 --sudo -- useradd --create-home --shell /bin/bash alice
+komando host ssh exec web1 --sudo -- usermod --append --groups sudo alice   # wheel on RHEL and Alpine
+komando host ssh exec web1 --sudo -- usermod --lock --expiredate 1 alice    # SSH keys stop working too
+komando host ssh exec web1 --sudo -- usermod --unlock --expiredate '' alice
+komando host ssh exec web1 --sudo --dry-run -- userdel --remove alice
 ```
 
-- `user add` can run again safely: an existing user is not created twice,
-  but its shell, key and admin group are brought in line. `--key`
-  authorizes a key from komando's key list, `--pubkey` a key line, and
-  `--admin` adds the user to the `sudo` group (Debian) or `wheel` (RHEL,
-  Alpine). Give `--key` or `--pubkey`, not both.
-- `user lock` locks the password and expires the account, so SSH keys stop
-  working too, without deleting anything. Locking or deleting `root` or the
-  user komando logs in as needs `--allow-dangerous`: komando could not log
-  in afterwards to undo it, and root is the account that repairs a server.
-  The same goes for `user add --shell` with a shell nobody can log in with
-  (`/usr/sbin/nologin`, `/bin/false`) for those two accounts.
-- `user list` reads the lock state through sudo (`--no-sudo` leaves it
-  out). `admin_group` means "in the sudo, wheel or admin group"; rules in
-  `sudoers.d` are not read.
-- `user rm` deletes for good: at your terminal komando asks you to type the
-  server's name; an AI agent or a script adds `--allow-dangerous` after a
-  person agrees. Try `--dry-run` first.
+- Write a user's key as that user (`su alice -c '...'`), not as root: a link
+  in the home folder could then not point the write at a root file.
+- Locking or deleting `root` or the user komando logs in as stops with
+  `POLICY_BLOCKED` until a person adds `--allow-dangerous`: komando could not
+  log in afterwards to undo it, and root is the account that repairs a
+  server.
+- `userdel` deletes for good: the rule stops it the same way. Try
+  `--dry-run` first.
+- `getent passwd` lists system accounts too; filter on the UID column.
 
 ## Scheduled jobs (cron)
 
-komando manages crontab entries by an ID you choose. `cron set` with the
-same ID replaces the entry instead of adding a second one, and other lines
-in the crontab are kept as they are.
+A scheduled job is a crontab line. Read the entries with the `cron-all`
+snippet or `crontab`:
 
 ```bash
-komando cron set db1 nightly-backup '/usr/local/bin/backup.sh >> /var/log/backup.log 2>&1' --schedule '0 2 * * *'
-komando cron list db1
+komando snippet exec cron-all db1                           # system and users, every entry
+komando host ssh exec db1 -- crontab -l                     # the login user's crontab
+komando host ssh exec db1 --sudo -- crontab -l -u www-data  # another user's crontab
 ```
 
-Typed alone, `komando cron set` asks for the server, the ID, the command
-and the schedule.
+To add one, write a file in `/etc/cron.d` with `fs write`. `--if-changed`
+makes it safe to run again, and `--backup` keeps the old copy:
 
 ```bash
-komando cron set @web clean-tmp 'find /tmp -mtime +7 -delete' --schedule @daily
-komando cron rm db1 nightly-backup           # data: {"removed": 1}
-komando cron list db1 --user www-data        # another user's crontab (uses sudo)
-komando cron list db1 --user root            # root's crontab
+komando fs write db1 /etc/cron.d/nightly-backup --sudo --mode 0644 --if-changed \
+  --content '0 2 * * * root /usr/local/bin/backup.sh >> /var/log/backup.log 2>&1
+'
+komando fs rm db1 /etc/cron.d/nightly-backup --sudo         # remove it again (a delete: a person confirms)
 ```
 
-- IDs use letters, digits, `-` and `_`.
-- `--schedule` takes five fields (`'*/5 * * * *'`) or `@hourly`, `@daily`,
-  `@weekly`, `@monthly`, `@yearly`, `@reboot`. It is checked before anything
-  is written.
-- `%` in the command is escaped for you.
+- A file in `/etc/cron.d` has a user field after the five time fields and
+  ends with a newline.
+- `%` in the command must be written `\%`: cron reads a bare `%` as a
+  newline.
+- `crontab -l -u USER` needs sudo for another user.
 
 ## Sudo
 
-Commands that change something use sudo unless you add `--no-sudo` (`svc`,
-`pkg`, `user`, `reboot`, `snippet exec`): add it when you log in as root.
-Commands that read use sudo only when you ask: `--sudo` for `logs`,
-`docker` and `net ports`, `--user` for another user's crontab.
+Commands that change something use sudo unless you add `--no-sudo` (`pkg`,
+`snippet exec`): add it when you log in as root. `host ssh exec` and the
+commands that read use sudo only when you ask: `--sudo` for `host ssh exec`,
+`logs` and `docker`.
 
 When sudo wants a password komando does not have, or the login user may not
 use sudo, the command stops with `PERMISSION_DENIED` and a hint that names
 the fix (`komando host ssh edit web1 --sudo-credential web1-sudo`, see
 [Sudo passwords](servers.md#sudo-passwords-and-the-vault)). A server with
 no sudo at all gives `TOOL_MISSING` (add `--no-sudo` as root). The same
-holds for `pkg`, `user`, `cron --user`, every `docker` command with
-`--sudo` (as root, leave out `--sudo`), and recipes that use sudo.
+holds for `pkg`, every `docker` command with `--sudo` (as root, leave out
+`--sudo`), and snippets that use sudo.
 
 ## Whole jobs, step by step
 
@@ -350,27 +337,29 @@ Every step is a command; a person and an AI agent type the same ones.
 
 ```bash
 # a service misbehaves
-komando svc list web1 --failed                       # what is broken?
+komando snippet exec svc-list web1                   # what is broken?
 komando logs web1 --unit nginx --since 30m --grep error
 komando fs replace web1 /etc/nginx/nginx.conf --old A --new B --backup --dry-run
-komando svc restart web1 nginx --wait 10s --dry-run
-komando svc restart web1 nginx --wait 10s            # fails unless it is active within 10s
+komando host ssh exec web1 --sudo --dry-run -- systemctl restart nginx
+komando host ssh exec web1 --sudo -- systemctl restart nginx
+komando snippet exec svc-status web1 --var unit=nginx   # active again?
 
 # a patch round
 komando pkg security @web --refresh                  # what is pending, and each server's state
 komando pkg upgrade @web --security --dry-run
 komando pkg upgrade @web --security                  # one server at a time
-komando reboot web1 --dry-run                        # when reboot_required says so
+komando host ssh exec web1 --sudo --dry-run -- systemctl reboot   # when reboot_required says so
 
 # a person joins, then leaves
-komando user add web1 alice --key alice --admin
-komando user lock web1 alice                         # stops logins, keeps the files
-komando user rm web1 alice --remove-home --dry-run
+komando host ssh exec web1 --sudo -- useradd --create-home --shell /bin/bash alice
+komando host ssh exec web1 --sudo -- usermod --lock --expiredate 1 alice   # stops logins, keeps the files
+komando host ssh exec web1 --sudo --dry-run -- userdel --remove alice
 
 # a nightly job
-komando cron set db1 nightly-backup '/usr/local/bin/backup.sh' --schedule '0 2 * * *'
-komando cron list db1
-komando cron rm db1 nightly-backup
+komando fs write db1 /etc/cron.d/nightly-backup --sudo --mode 0644 --if-changed --content '0 2 * * * root /usr/local/bin/backup.sh
+'
+komando snippet exec cron-all db1
+komando fs rm db1 /etc/cron.d/nightly-backup --sudo
 
 # a full disk on a Docker server
 komando snippet exec disk web1
@@ -379,8 +368,8 @@ komando docker prune web1 --older-than 30d --dry-run # what would go, and how mu
 
 ## Limits
 
-- `svc` and `logs --unit` need systemd; a server without it (most
-  containers) stops with `NO_SYSTEMD`.
+- The `svc-list` and `svc-status` snippets and `logs --unit` need systemd; a
+  server without it (most containers) stops with `NO_SYSTEMD`.
 - On apt servers only, `pkg rm` and `pkg upgrade --security` check whether
   an essential package would go with another one; other package managers
   are not checked this way.
@@ -390,12 +379,8 @@ komando docker prune web1 --older-than 30d --dry-run # what would go, and how mu
 - `pkg` takes exact package names only; for a local `.deb` or `.rpm`, use
   `copy` and `exec`.
 - komando never reboots as part of a patch round.
-- On Alpine, `user add`, `lock`, `unlock` and `rm` need the `shadow`
-  package (`useradd`, `usermod`, `userdel`).
-- `user list` does not read rules in `sudoers.d`.
-- `svc logs` does not take `--file` or `--container`; use `logs`.
-- `svc logs` and `logs --unit` read the system journal; they take no
-  `--user-units`.
+- On Alpine, `useradd`, `usermod` and `userdel` need the `shadow` package.
+- `logs --unit` reads the system journal, not a user's own units.
 
 ## Troubleshooting
 
@@ -403,9 +388,8 @@ komando docker prune web1 --older-than 30d --dry-run # what would go, and how mu
 |------------|---------------|------------|
 | `UNIT_NOT_FOUND` | no service of that name (exit 3) | check the name with `komando host ssh exec TARGET -- systemctl list-units` |
 | `NO_SYSTEMD` | the server runs without systemd (exit 3) | read its logs with `--file` or `komando docker logs` |
-| `NO_USER_MANAGER` | `--user-units`, and the login user has no systemd manager running (exit 3) | turn lingering on: a person with sudo runs `komando host ssh exec TARGET --sudo -- loginctl enable-linger USER` |
 | `PERMISSION_DENIED` | sudo wants a password komando does not have, or the user may not use sudo | store the sudo password: `komando host ssh edit SERVER --sudo-credential NAME` |
-| `TOOL_MISSING` | sudo, or a tool the command needs, is not installed (exit 3) | as root add `--no-sudo`; on Alpine, `komando pkg install TARGET shadow` for `user` |
+| `TOOL_MISSING` | sudo, or a tool the command needs, is not installed (exit 3) | as root add `--no-sudo`; on Alpine, `komando pkg install TARGET shadow` for `useradd` |
 | `PACKAGE_NOT_FOUND` | no such package in the server's package index | check the name; `komando pkg update TARGET` if the package is new |
 | `UNEXPECTED_CHANGE` | a server changed after patching (exit 8); the rest were not patched | check it with `komando docker ps` and `komando host ssh exec TARGET -- systemctl --failed`, then run again or add `--keep-going` |
 | `TIMEOUT` | a `--security` upgrade ran longer than `--timeout`; it goes on | run `komando pkg security` later to see what is left |
@@ -413,7 +397,7 @@ komando docker prune web1 --older-than 30d --dry-run # what would go, and how mu
 
 ## Reference
 
-`logs` flags (also for `svc logs` and `docker logs`, where they fit):
+`logs` flags (also for `docker logs`, where they fit):
 
 | Flag | What it does |
 |------|--------------|

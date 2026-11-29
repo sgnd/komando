@@ -636,6 +636,20 @@ func storageUpload(cl *call, ctx context.Context, name, conn, file, key string, 
 		})
 }
 
+// providerHint puts the provider into the path a storage error names. The
+// bodies write the path of s3; each leaf refuses another provider's conn, so a
+// hint with the wrong provider ends in WRONG_KIND. It returns a copy.
+func providerHint(err error, provider string) error {
+	var oe *out.Error
+	if !errors.As(err, &oe) {
+		return err
+	}
+	e := *oe
+	e.Hint = strings.ReplaceAll(e.Hint, "storage s3 ", "storage "+provider+" ")
+	e.Message = strings.ReplaceAll(e.Message, "storage s3 ", "storage "+provider+" ")
+	return &e
+}
+
 // The storage type of the table: komando storage PROVIDER VERB and storage
 // PROVIDER object VERB. The inventory verbs are the shared ones
 // (inventoryHandlers); the object verbs are today's list, cat, mkdir, mv,
@@ -670,13 +684,7 @@ func init() {
 						return out.Usage("komando storage %s object move takes NAME SRC DST (or NAME PATH --mode MODE)", p)
 					}
 				}
-				err := runBody(cl, ctx, run(), in, nil)
-				var oe *out.Error
-				if errors.As(err, &oe) { // the bodies write the path of s3; this entry's provider is p
-					oe.Hint = strings.ReplaceAll(oe.Hint, "storage s3 ", "storage "+p+" ")
-					oe.Message = strings.ReplaceAll(oe.Message, "storage s3 ", "storage "+p+" ")
-				}
-				return err
+				return providerHint(runBody(cl, ctx, run(), in, nil), p)
 			}
 		}
 		groupShorts["storage "+p] = "Save " + p + " storage, and look after its objects"

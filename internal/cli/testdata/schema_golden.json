@@ -2321,7 +2321,7 @@
               "bigquery"
             ],
             "url_example": "bigquery://my-project/analytics?location=EU",
-            "url_note": "the project jobs run in, a default dataset; the login is gcloud's, or a service account key in --password-ref",
+            "url_note": "the project jobs run in, a default dataset; the login is gcloud's, or a service account key in --credential",
             "default_port": 443,
             "file": false,
             "required": [],
@@ -4980,7 +4980,7 @@
               "snowflake"
             ],
             "url_example": "snowflake://APP_RO@myorg-myaccount/ANALYTICS/PUBLIC?warehouse=REPORTING&role=ANALYST_RO",
-            "url_note": "the account in place of a host; --password-ref holds a programmatic access token or a private key",
+            "url_note": "the account in place of a host; --credential holds a programmatic access token or a private key",
             "default_port": 443,
             "file": false,
             "required": [],
@@ -7343,7 +7343,7 @@
           {
             "name": "sudo-credential",
             "type": "string",
-            "usage": "the password sudo asks for (today's --sudo-ref)"
+            "usage": "the password sudo asks for"
           },
           {
             "name": "tag",
@@ -7492,7 +7492,7 @@
           {
             "name": "sudo-credential",
             "type": "string",
-            "usage": "the password sudo asks for (today's --sudo-ref)"
+            "usage": "the password sudo asks for"
           },
           {
             "name": "unset",
@@ -8370,7 +8370,7 @@
         "path": "komando import",
         "usage": "komando import SOURCE [FILE] [flags]",
         "short": "Bring in what you have: ssh config, .pgpass, my.cnf, .env",
-        "long": "Adds servers, conns, VPNs and recipes from files you already have.\n\nSafety: a change; try it with --dry-run first; SOURCE kubeconfig, when an AI\nagent imports a context whose login runs a program or sends a file of this\ncomputer: it weakens a safety check: a person's yes (--yes); SOURCE komando,\nwhen the file is sealed (export --sealed): a person types its passphrase:\nonly a person at a terminal can run it; when an imported proxy command\nmatches a destructive rule: dangerous, it cannot be undone: a person types\nthe name to go on, and an AI agent or a script needs --allow-dangerous; when\nan AI agent imports a server with a proxy command: it weakens a safety\ncheck: a person's yes (--yes).\n\nSources:\n  ssh-config  servers from your OpenSSH config (default ~/.ssh/config)\n  pgpass      PostgreSQL databases and their passwords (default ~/.pgpass)\n  mycnf       MySQL/MariaDB databases from [client] sections (default ~/.my.cnf)\n  env         database, cache and storage URLs (DATABASE_URL, REDIS_URL, ...) (default .env)\n  kubeconfig  Kubernetes clusters, one conn per context (default ~/.kube/config)\n  docker      container registries you are logged in to (default ~/.docker/config.json)\n  filezilla   SFTP sites from FileZilla's Site Manager (default ~/.config/filezilla/sitemanager.xml)\n  rclone      SFTP remotes from rclone (default ~/.config/rclone/rclone.conf)\n  putty       SSH sessions from PuTTY (a .reg file: `reg export HKCU\\Software\\SimonTatham\\PuTTY\\Sessions putty.reg`)\n  mobaxterm   SSH sessions from MobaXterm (a .mxtsessions file: right-click User sessions, Export all sessions to file)\n  securecrt   SSH2 sessions from SecureCRT (File > Export Settings gives an .xml file; or its Sessions folder)\n  aws         an S3 storage conn per bucket of each AWS profile (uses the profile; no key is copied) (default ~/.aws/config)\n  aws-ec2     a server per running EC2 instance of each AWS profile, in its region (read only, with the profile's login) (default ~/.aws/config)\n  dbeaver     databases from DBeaver (passwords set afterwards) (default ~/Library/DBeaverData/workspace6/General/.dbeaver/data-sources.json)\n  komando     a file made by `komando export` (moving to another computer)\n  csv         servers from a spreadsheet (CSV, first row names the columns: name, address (or ip), user, port, key, identity, password-ref, sudo-ref, via, groups (or role), tags, protected, notes)\n\nPasswords go to the vault (as <name>-pass; a kubeconfig as\n<name>-kubeconfig) and are referenced from the conn; they are never\nprinted. Existing names are skipped unless\n--overwrite (replacing a protected one also needs --yes). Proxy commands\nfrom an ssh config run on this computer, so an AI agent needs a person's yes\nfor them. Try --dry-run first to see what would be added.",
+        "long": "Adds servers, conns, VPNs and recipes from files you already have.\n\nSafety: a change; try it with --dry-run first; SOURCE kubeconfig, when an AI\nagent imports a context whose login runs a program or sends a file of this\ncomputer: it weakens a safety check: a person's yes (--yes); SOURCE komando,\nwhen the file is sealed (export --sealed): a person types its passphrase:\nonly a person at a terminal can run it; when an imported proxy command\nmatches a destructive rule: dangerous, it cannot be undone: a person types\nthe name to go on, and an AI agent or a script needs --allow-dangerous; when\nan AI agent imports a server with a proxy command: it weakens a safety\ncheck: a person's yes (--yes).\n\nSources:\n  ssh-config  servers from your OpenSSH config (default ~/.ssh/config)\n  pgpass      PostgreSQL databases and their passwords (default ~/.pgpass)\n  mycnf       MySQL/MariaDB databases from [client] sections (default ~/.my.cnf)\n  env         database, cache and storage URLs (DATABASE_URL, REDIS_URL, ...) (default .env)\n  kubeconfig  Kubernetes clusters, one conn per context (default ~/.kube/config)\n  docker      container registries you are logged in to (default ~/.docker/config.json)\n  filezilla   SFTP sites from FileZilla's Site Manager (default ~/.config/filezilla/sitemanager.xml)\n  rclone      SFTP remotes from rclone (default ~/.config/rclone/rclone.conf)\n  putty       SSH sessions from PuTTY (a .reg file: `reg export HKCU\\Software\\SimonTatham\\PuTTY\\Sessions putty.reg`)\n  mobaxterm   SSH sessions from MobaXterm (a .mxtsessions file: right-click User sessions, Export all sessions to file)\n  securecrt   SSH2 sessions from SecureCRT (File > Export Settings gives an .xml file; or its Sessions folder)\n  aws         an S3 storage conn per bucket of each AWS profile (uses the profile; no key is copied) (default ~/.aws/config)\n  aws-ec2     a server per running EC2 instance of each AWS profile, in its region (read only, with the profile's login) (default ~/.aws/config)\n  dbeaver     databases from DBeaver (passwords set afterwards) (default ~/Library/DBeaverData/workspace6/General/.dbeaver/data-sources.json)\n  komando     a file made by `komando export` (moving to another computer)\n  csv         servers from a spreadsheet (CSV, first row names the columns: name, address (or ip), user, port, key, identity, credential, sudo-credential, via, groups (or role), tags, protected, notes)\n\nPasswords go to the vault (as <name>-pass; a kubeconfig as\n<name>-kubeconfig) and are referenced from the conn; they are never\nprinted. Existing names are skipped unless\n--overwrite (replacing a protected one also needs --yes). Proxy commands\nfrom an ssh config run on this computer, so an AI agent needs a person's yes\nfor them. Try --dry-run first to see what would be added.",
         "example": "  komando import ssh-config --dry-run\n  komando import pgpass\n  komando import env ./app/.env --group shop\n  komando import komando backup.json",
         "flags": [
           {
@@ -10196,7 +10196,7 @@
         "aliases": [
           "ls"
         ],
-        "example": "  komando queue nats topic list prod-nats\n  komando queue nats topic list prod-nats 'o*' -n 50",
+        "example": "  komando queue nats topic list prod-nats\n  komando queue nats topic list prod-nats 'O*' -n 50",
         "flags": [
           {
             "name": "internal",
@@ -10335,7 +10335,7 @@
               "pubsub"
             ],
             "url_example": "pubsub://my-project",
-            "url_note": "Google Cloud Pub/Sub; the login is gcloud's application default one, or a service account key: --password-ref credential:NAME; the emulator: ?endpoint=http://localhost:8085",
+            "url_note": "Google Cloud Pub/Sub; the login is gcloud's application default one, or a service account key: --credential NAME; the emulator: ?endpoint=http://localhost:8085",
             "default_port": 443,
             "file": false,
             "required": [],
@@ -11498,7 +11498,7 @@
               "sqs"
             ],
             "url_example": "sqs://eu-west-1",
-            "url_note": "Amazon SQS; the login is your AWS one: --option aws_profile=NAME, or keys: sqs://ACCESS_KEY_ID@eu-west-1 --password-ref credential:NAME; an emulator: ?endpoint=http://localhost:4566",
+            "url_note": "Amazon SQS; the login is your AWS one: --option aws_profile=NAME, or keys: sqs://ACCESS_KEY_ID@eu-west-1 --credential NAME; an emulator: ?endpoint=http://localhost:4566",
             "default_port": 443,
             "file": false,
             "required": [],
@@ -12593,7 +12593,7 @@
         "path": "komando ssh-gate",
         "usage": "komando ssh-gate [flags]",
         "short": "Let an SSH key run komando here and nothing else (person only)",
-        "long": "ssh-gate lets an SSH key (a phone's, say) run komando on this computer, and\nnothing else: no shell, no file copy, no port forwarding. Add the key to\n~/.ssh/authorized_keys with the line `komando ssh-gate line` prints; sshd\nthen runs ssh-gate for it, whatever the key asks for.\n\nSafety: only a person at a terminal can run it.\n\nssh-gate takes the command the key sent (SSH_ORIGINAL_COMMAND) only when it\nis one komando command. It splits it into words like a shell, but expands\nnothing and runs no shell: ; | & > < $ and backquotes are refused unless\nthey are quoted. One KOMANDO_AGENT=NAME may come before komando.\n\nkomando then runs as for an AI agent: secret values stay [hidden], --reveal\nand --allow-dangerous are refused, and --yes for a protected server needs a\nperson on this computer. Commands that need a person at a terminal (shell,\ndatabase KIND shell, config vault passphrase ...) are refused (a\n--shell-access key may open `komando host ssh shell SERVER`: see ssh-gate\nline; that shell is full control of the server, outside these rules). The\nkey runs commands on servers, never one that writes on this computer or\nreads a file here (a script, SQL or upload source by path; '-' for the key's\nown input works): no copy to a file here (copy SRC - streams to the key's\nown output), no change to servers, VPNs, settings, rules, secrets, keys or\nrecipes in komando, no update, no change on a sqlite file or a target at\nlocalhost or 127.x. With --read-only only commands that read run (database\nKIND query and cache redis raw without --write), and only those that stay on\nthe servers and conns in your list: no net, no exec, docker exec, cluster\nkubernetes exec or snippet exec, unless the line also has --network.\n`komando ssh-gate status` tells a key which it is. Every command a key runs\nor is refused is in `komando audit list`, with --name, even when the audit\nsetting is off.",
+        "long": "ssh-gate lets an SSH key (a phone's, say) run komando on this computer, and\nnothing else: no shell, no file copy, no port forwarding. Add the key to\n~/.ssh/authorized_keys with the line `komando ssh-gate line` prints; sshd\nthen runs ssh-gate for it, whatever the key asks for.\n\nSafety: only a person at a terminal can run it.\n\nssh-gate takes the command the key sent (SSH_ORIGINAL_COMMAND) only when it\nis one komando command. It splits it into words like a shell, but expands\nnothing and runs no shell: ; | & > < $ and backquotes are refused unless\nthey are quoted. One KOMANDO_AGENT=NAME may come before komando.\n\nkomando then runs as for an AI agent: secret values stay [hidden], --reveal\nand --allow-dangerous are refused, and --yes for a protected server needs a\nperson on this computer. Commands that need a person at a terminal (shell,\ndatabase KIND shell, config vault passphrase ...) are refused (a\n--shell-access key may open `komando host ssh shell SERVER`: see ssh-gate\nline; that shell is full control of the server, outside these rules). The\nkey runs commands on servers, never one that writes on this computer or\nreads a file here (a script, SQL or upload source by path; '-' for the key's\nown input works): no copy to a file here (copy SRC - streams to the key's\nown output), no change to servers, VPNs, settings, rules, secrets, keys or\nrecipes in komando, no update, no change on a sqlite file or a target at\nlocalhost or 127.x. With --read-only only commands that read run (database\nKIND query and cache redis raw without --write), and only those that stay on\nthe servers and conns in your list: no exec, docker exec, cluster kubernetes\nexec or snippet exec, unless the line also has --network. `komando ssh-gate\nstatus` tells a key which it is. Every command a key runs or is refused is\nin `komando audit list`, with --name, even when the audit setting is off.",
         "example": "  komando ssh-gate line --name phone ~/phone.pub\n  komando ssh-gate line --name phone-read --read-only 'ssh-ed25519 AAAA... phone'",
         "runnable": true,
         "kind": "depends",
@@ -12620,7 +12620,7 @@
             "name": "network",
             "type": "bool",
             "default": "false",
-            "usage": "with --read-only: the key may also run reads that reach the network (net, exec --read-only)"
+            "usage": "with --read-only: the key may also run reads that reach the network (exec --read-only)"
           },
           {
             "name": "read-only",
@@ -12792,7 +12792,7 @@
               "azure"
             ],
             "url_example": "azblob://ACCOUNT@my-container/backups",
-            "url_note": "the account key or SAS token goes in --password-ref credential:NAME",
+            "url_note": "the account key or SAS token goes in --credential NAME",
             "default_port": 443,
             "file": false,
             "required": [],
@@ -13814,7 +13814,7 @@
               "gcs"
             ],
             "url_example": "gs://my-bucket/backups",
-            "url_note": "logs in like gcloud, or with a service account key: --password-ref credential:NAME",
+            "url_note": "logs in like gcloud, or with a service account key: --credential NAME",
             "default_port": 443,
             "file": false,
             "required": [],
@@ -21159,7 +21159,7 @@
         "code": "CONN_UNREACHABLE",
         "exit": 4,
         "example": "cannot reach …: …",
-        "hint": "check the address and port; if it is only reachable from a server, set `komando … --via SERVER`"
+        "hint": "check the address and port with `komando test …`; if it is only reachable from a server, set --via SERVER with `…`"
       },
       {
         "code": "CONSUMER_GROUP_NOT_FOUND",
@@ -21183,7 +21183,7 @@
         "code": "DB_AUTH",
         "exit": 4,
         "example": "bigquery: the stored key is not a service account key: …",
-        "hint": "the --password-ref of a bigquery conn holds a service account key (the JSON file from the console), or leave it out to use gcloud's login"
+        "hint": "the --credential of a bigquery conn holds a service account key (the JSON file from the console), or leave it out to use gcloud's login"
       },
       {
         "code": "DB_BYTES_LIMIT",
@@ -21230,7 +21230,7 @@
       {
         "code": "DECLINED",
         "exit": 6,
-        "example": "not run: Allow once was clicked, but Touch ID, the Apple Watch or the Mac password did not confirm it; nothing was changed",
+        "example": "not run: the person said no; nothing was changed",
         "hint": "run it again to be asked again"
       },
       {
@@ -22379,7 +22379,7 @@
         "code": "STORAGE_AUTH",
         "exit": 4,
         "example": "an azblob conn needs the storage account's key or a SAS token",
-        "hint": "store the account key or a SAS token with `komando credential token add NAME` and pass --password-ref credential:NAME"
+        "hint": "store the account key or a SAS token with `komando credential token add NAME` and pass --credential NAME"
       },
       {
         "code": "STORAGE_CONNECT",
@@ -22625,7 +22625,7 @@
         "code": "URL_HAS_PASSWORD",
         "exit": 2,
         "example": "a conn URL holds no password",
-        "hint": "remove the password from the URL, store it with `komando credential password add NAME`, then pass --password-ref credential:NAME"
+        "hint": "remove the password from the URL, store it with `komando credential password add NAME`, then pass --credential NAME"
       },
       {
         "code": "USAGE",

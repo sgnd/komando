@@ -33,7 +33,7 @@ func TestACRResource(t *testing.T) {
 	}
 }
 
-// An ACR conn without --password-ref trades the Azure login for the
+// An ACR conn without --credential trades the Azure login for the
 // registry's own refresh token; the Azure token never becomes the password.
 func TestACRLoginFromAzure(t *testing.T) {
 	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -70,7 +70,7 @@ func TestACRLoginFromAzure(t *testing.T) {
 
 	rc = registry.New("shop01.azurecr.io", registry.TLS{}, "me", "own", nil)
 	if err := cloudRegistryLogin(tcl, ctx, &store.Conn{PasswordRef: "credential:acr"}, "shop01.azurecr.io", rc); err != nil || rc.Password != "own" {
-		t.Errorf("a conn with --password-ref keeps it: %v %q", err, rc.Password)
+		t.Errorf("a conn with --credential keeps it: %v %q", err, rc.Password)
 	}
 	rc = registry.New("ghcr.io", registry.TLS{}, "me", "", nil)
 	if err := cloudRegistryLogin(tcl, ctx, &store.Conn{}, "ghcr.io", rc); err != nil || rc.User != "me" {

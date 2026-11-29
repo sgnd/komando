@@ -39,7 +39,7 @@ func smbLoginErr(err error, t driver.Target) error {
 		switch re.Code {
 		case ntNoSuchUser, ntWrongPassword, ntLogonFailure:
 			return out.Errf(out.ExitConnect, "STORAGE_AUTH",
-				"check the user (and ?domain=) in the conn URL and the password in its --password-ref", "the server refused the login of %s", smbUser(t))
+				"check the user (and ?domain=) in the conn URL and the password in its --credential", "the server refused the login of %s", smbUser(t))
 		case ntAccountRestriction, ntPasswordExpired, ntAccountDisabled, ntLogonTypeDenied, ntAccountLocked, ntPasswordMustChange:
 			return out.Errf(out.ExitConnect, "STORAGE_AUTH",
 				"the account is disabled, locked, or its password has expired: ask the server's administrator", "the server refused the login of %s (%#x)", smbUser(t), re.Code)

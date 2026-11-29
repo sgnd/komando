@@ -11,7 +11,7 @@ import (
 	"github.com/sgnd/komando/internal/vault"
 )
 
-// testdata/export_v0_17_5.json was written by komando v0.17.5's own
+// testdata/export_v0_17_5.json was written by the last format 2 release's own
 // `export --to` (in a temp home, with throwaway secrets): two servers, one
 // with password, sudo and env references in the old spelling, a database
 // conn and a VPN with one each. export_v0_17_5_no_refs.json is the same
@@ -138,10 +138,10 @@ func TestImportOldSealedExportRefused(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// the secrets part of a v0.17 sealed file (export_sealed.go of v0.17.5)
+	// the secrets part of a v0.17 sealed file (export_sealed.go of the last format 2 release)
 	content := strings.Replace(string(doc), `"format": "komando-export/1",`,
 		`"format": "komando-export/1", "secrets": {"web1-pw": "throwaway-one", "db-pass": "throwaway-two"},`, 1)
-	sealed, err := sealfile.SealPassphrase([]byte(content), sealPass, sealfile.Made{By: "komando v0.17.5"})
+	sealed, err := sealfile.SealPassphrase([]byte(content), sealPass, sealfile.Made{By: "komando " + store.LastFormat2Release})
 	if err != nil {
 		t.Fatal(err)
 	}

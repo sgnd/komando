@@ -559,9 +559,10 @@ func readFormat2(tx *sealdb.Tx) (*snapshot2, error) {
 	}
 	for _, r := range rows {
 		var e struct {
-			Name  string `json:"name"`
-			Nonce []byte `json:"nonce"`
-			Data  []byte `json:"data"`
+			Name      string    `json:"name"`
+			Nonce     []byte    `json:"nonce"`
+			Data      []byte    `json:"data"`
+			UpdatedAt time.Time `json:"updated_at"`
 		}
 		if err := json.Unmarshal(r.Data, &e); err != nil {
 			return nil, fmt.Errorf("secret record %s: %w", r.ID, err)
@@ -569,7 +570,7 @@ func readFormat2(tx *sealdb.Tx) (*snapshot2, error) {
 		if _, dup := snap.secrets[e.Name]; e.Name == "" || dup {
 			return nil, fmt.Errorf("secret record %s: %w", r.ID, sealdb.ErrTampered)
 		}
-		snap.secrets[e.Name] = secret2{id: r.ID, value: SealedValue{Nonce: e.Nonce, Data: e.Data}}
+		snap.secrets[e.Name] = secret2{id: r.ID, value: SealedValue{Nonce: e.Nonce, Data: e.Data}, updatedAt: e.UpdatedAt}
 	}
 	snap.counts, err = countTypes(tx)
 	return snap, err

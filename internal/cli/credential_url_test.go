@@ -25,7 +25,7 @@ func TestSecretRefInConnURL(t *testing.T) {
 	d := mustRun(t, "credential", "list")
 	row := d["credentials"].([]any)[0].(map[string]any)
 	if u := row["used_by"].([]any); len(u) != 1 || u[0] != "conn reg" {
-		t.Errorf("secret list used_by: %v", row)
+		t.Errorf("credential list used_by: %v", row)
 	}
 	wantCode(t, "SECRET_IN_USE", "credential", "password", "remove", "reg-ca")
 	wantCode(t, "SECRET_IN_USE", "credential", "password", "remove", "reg-ca", "--dry-run")

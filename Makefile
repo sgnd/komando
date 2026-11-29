@@ -71,7 +71,7 @@ fuzz: ## Fuzz the parsers that see untrusted text, 30s each
 	go test ./internal/l2tp -run '^$$' -fuzz '^FuzzHandle$$' -fuzztime 30s
 	go test ./internal/sslvpn -run '^$$' -fuzz '^FuzzPulseParsers$$' -fuzztime 30s
 
-mutation: ## Mutation test the guard, approval, policy, risk and ssh-gate code before a release (needs mewt; FILES=path... for a part)
+mutation: ## Mutation test the guard, approval, policy, risk, ssh-gate, vault, sealed-store and import code before a release (needs mewt; FILES=path... for a part)
 	scripts/mutation.sh $(FILES)
 
 lint: ## gofmt + go vet + staticcheck

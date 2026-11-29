@@ -190,7 +190,7 @@ func TestSecretSetFromPipe(t *testing.T) {
 	if !strings.Contains(w, "space") || strings.Contains(w, "copied") {
 		t.Errorf("warning %q", w)
 	}
-	// secret get says so too, for an agent, without the value or its length
+	// credential password show says so too, for an agent, without the value or its length
 	setCallerEnv(t, "KOMANDO_AGENT", "1")
 	d = mustRun(t, "credential", "password", "show", "p2")
 	if w, _ := d["warning"].(string); !strings.Contains(w, "space") {

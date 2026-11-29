@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Mutation testing of the guard, approval, policy, risk and ssh-gate code (row C691).
+# Mutation testing of the guard, approval, policy, risk, ssh-gate, vault, sealed-store and import code (row C691).
 #
 #   scripts/mutation.sh                  every file in test/mutation/targets.txt
 #   scripts/mutation.sh FILE...          only these files (paths from the repo root)

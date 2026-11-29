@@ -18,19 +18,6 @@ var removedTyped = map[string]string{
 	"output": "help output", "safety": "help safety",
 }
 
-// removedTextOpen are IDs of earlier steps (D1) that the text still names:
-// guide.md and skill.md tell agents to run `komando facts`, `svc`, `net` and
-// `reboot`. They are in the
-// tree check below but not in the text check, until the coordinator's row
-// for that text is done; every ID a later step adds is checked in full.
-var removedTextOpen = map[string]bool{
-	"cron": true, "cron.list": true, "cron.rm": true, "cron.set": true, "facts": true,
-	"net": true, "net.check": true, "net.dns": true, "net.http": true, "net.ports": true, "reboot": true,
-	"svc": true, "svc.daemon-reload": true, "svc.disable": true, "svc.enable": true, "svc.list": true, "svc.logs": true,
-	"svc.reload": true, "svc.restart": true, "svc.start": true, "svc.status": true, "svc.stop": true,
-	"user": true, "user.add": true, "user.list": true, "user.lock": true, "user.rm": true, "user.unlock": true,
-}
-
 // removedCodes are the error codes only a removed command gave: no doc,
 // test or program text keeps one.
 var removedCodes = []string{"CERT_PROBLEMS", "NO_CERTIFICATE", "TLS_HANDSHAKE_FAILED", "NOTHING_TO_RENAME", "SECRET_MISMATCH", "SSH_AGENT_NEEDED", "SSH_AGENT_REFUSED", "VPN_NOT_FOR_OPENSSH", "DB_USER_IN_USE", "KILL_FAILED"}
@@ -38,19 +25,20 @@ var removedCodes = []string{"CERT_PROBLEMS", "NO_CERTIFICATE", "TLS_HANDSHAKE_FA
 // removedGoneAllowed are the files that may still name a removed command: the
 // release history and the frozen v0.17 tables (they say what was there).
 var removedGoneAllowed = map[string]bool{
-	"CHANGELOG.md":                               true,
-	"internal/capability/today.go":               true,
-	"internal/capability/today_rows.go":          true,
-	"internal/capability/replaced.go":            true,
-	"internal/capability/fate.go":                true,
-	"internal/capability/cache.go":               true, // Carries: the IDs `cache redis raw` took over (TestMovedLeavesCarryTheirTables)
-	"internal/capability/cluster.go":             true, // rawCarries: the same for `cluster kubernetes raw`
-	"internal/capability/database.go":            true, // queryCarries: the same for `database KIND query`
-	"internal/capability/testdata/v0_17_ids.txt": true,
-	"internal/store/migrate3_fix.go":             true, // its steps run in the last format 2 release, where `komando secret set` exists
-	"internal/store/migrate3_refs_test.go":       true, // pins those steps and the format 2 reference spellings
-	"internal/cli/root_removed.go":               true,
-	"internal/cli/root_removed_test.go":          true,
+	"CHANGELOG.md":                                true,
+	"internal/capability/today.go":                true,
+	"internal/capability/today_rows.go":           true,
+	"internal/capability/replaced.go":             true,
+	"internal/capability/fate.go":                 true,
+	"internal/capability/cache.go":                true, // Carries: the IDs `cache redis raw` took over (TestMovedLeavesCarryTheirTables)
+	"internal/capability/cluster.go":              true, // rawCarries: the same for `cluster kubernetes raw`
+	"internal/capability/database.go":             true, // queryCarries: the same for `database KIND query`
+	"internal/capability/testdata/v0_17_ids.txt":  true,
+	"internal/store/migrate3_fix.go":              true, // its steps run in the last format 2 release, where `komando secret set` exists
+	"internal/store/migrate3_refs_test.go":        true, // pins those steps and the format 2 reference spellings
+	"internal/cli/root_removed.go":                true,
+	"internal/cli/root_removed_test.go":           true,
+	"internal/cli/testdata/skill_schema_open.txt": true, // the names the text still owes (C698), as data
 }
 
 // removedGoneRoots are the places that tell people or programs how to run
@@ -90,9 +78,7 @@ func TestRemovedGone(t *testing.T) {
 	}
 	forms := map[string][]*regexp.Regexp{}
 	for _, id := range removedIDs {
-		if !removedTextOpen[id] {
-			forms[id] = removedForms(id)
-		}
+		forms[id] = removedForms(id)
 	}
 	for _, code := range removedCodes {
 		forms[code] = []*regexp.Regexp{regexp.MustCompile(`\b` + code + `\b`)}
@@ -183,8 +169,10 @@ func TestRemovedRelFindsAllowedFilesOnEveryOS(t *testing.T) {
 
 // longerPath is the end of a line that already holds a lowercase argument
 // word before the match: `"database", "user", "add"` is another command's
-// path, not `"user", "add"`. An uppercase word (an error code) is no path.
-var longerPath = regexp.MustCompile(`"[a-z][a-z0-9-]*", *$`)
+// path, not `"user", "add"`. A variable between the words (`"database", p,
+// "user", "add"`) leaves it a longer path. An uppercase word (an error code)
+// or a variable alone (`t, "user", "add"`) is no path.
+var longerPath = regexp.MustCompile(`"[a-z][a-z0-9-]*", *([A-Za-z_][A-Za-z0-9_]*, *)*$`)
 
 // matchesAtStart says whether re matches line at the start of a command path.
 func matchesAtStart(re *regexp.Regexp, line string) bool {
@@ -210,6 +198,26 @@ func TestHelpIsOnlyTheFlag(t *testing.T) {
 	for _, c := range root.Commands() {
 		if c.Name() == "help" {
 			t.Errorf("the tree has a help command")
+		}
+	}
+}
+
+// A command path can hold a variable (the provider of a loop) after its first
+// word; that is still a longer path, so it does not name the removed command
+// its tail spells. A variable with no word before it does not make a path.
+func TestRemovedLongerPathAllowsVariables(t *testing.T) {
+	re := regexp.MustCompile(`"user", *"add"`)
+	for line, want := range map[string]bool{
+		`"user", "add"`:                                   true,
+		`root.Find([]string{"user", "add"})`:              true,
+		`wantCode(t, "user", "add")`:                      true,
+		`wantCode(t, "USAGE", "user", "add")`:             true,
+		`[]string{"database", "postgres", "user", "add"}`: false,
+		`[]string{"database", p, "user", "add"}`:          false,
+		`[]string{"database", p, q, "user", "add"}`:       false,
+	} {
+		if got := matchesAtStart(re, line); got != want {
+			t.Errorf("matchesAtStart(%q) = %v, want %v", line, got, want)
 		}
 	}
 }

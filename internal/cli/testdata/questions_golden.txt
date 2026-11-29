@@ -1288,7 +1288,7 @@ title: Save an SSH server under a short name
 - flag:protected | --protected | Changes need a person's yes |  |  | advanced,default,choices
 - flag:proxy-command | --proxy-command | A program on this computer that makes the connection |  |  | optional,advanced,check
 - flag:ssm | --ssm | Reach it through AWS Systems Manager; the address is the instance ID |  |  | advanced,default,choices
-- flag:sudo-credential | --sudo-credential | The password sudo asks for (today's --sudo-ref) |  |  | optional,advanced,check
+- flag:sudo-credential | --sudo-credential | The password sudo asks for |  |  | optional,advanced,check
 - flag:tag | --tag | Tags, like prod |  |  | optional,advanced,check
 - flag:user | --user | The user to log in as |  |  | optional,advanced,check
 - flag:via | --via | Reach it through these servers (bastions) or a VPN first, comma-separated path; no local port is opened |  |  | optional,advanced,free,choices
@@ -1315,7 +1315,7 @@ title: Change saved SSH servers (only the flags you pass change)
 - flag:proxy-command | --proxy-command | A program on this computer that makes the connection |  |  | optional,advanced,check
 - flag:rm-group | --rm-group | Take it out of these groups |  |  | optional,advanced,check
 - flag:rm-tag | --rm-tag | Remove these tags |  |  | optional,advanced,check
-- flag:sudo-credential | --sudo-credential | The password sudo asks for (today's --sudo-ref) |  |  | optional,advanced,check
+- flag:sudo-credential | --sudo-credential | The password sudo asks for |  |  | optional,advanced,check
 - flag:unset | --unset | Clear these settings: user, key, identity, credential, sudo-credential, via, proxy-command, notes, port, protected, forward-agent, os, transport |  |  | optional,advanced,check
 ### komando host ssh exec
 title: Run a command on saved servers, in parallel

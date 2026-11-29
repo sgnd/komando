@@ -384,8 +384,8 @@ func secretKeychainCmd() *cobra.Command {
 func secretInUse(name string, users []string) error {
 	kind, who, _ := strings.Cut(users[0], " ")
 	hint := map[string]string{
-		"host": "komando host ssh edit " + who + " --credential ... (or --sudo-credential ..., --env ...)",
-		"conn": connEntryCmd(who, "edit") + " --credential ...",
+		"host": "komando host ssh edit " + who + " --credential NAME (or --sudo-credential NAME, --env ...)",
+		"conn": connEntryCmd(who, "edit") + " --credential NAME",
 		"key":  "komando credential key edit " + who + " --passphrase-credential ...",
 		"vpn":  "komando vpn KIND edit " + who + " ...",
 	}[kind]
@@ -393,7 +393,7 @@ func secretInUse(name string, users []string) error {
 		"secret %s is used by %s", name, strings.Join(users, ", "))
 }
 
-// secretSetAction says what secret set did, or would do under --dry-run,
+// secretSetAction says what `credential password add` did, or would do under --dry-run,
 // for the text headline ("stored db-pass", "would replace db-pass").
 func secretSetAction(cl *call, replaced bool) string {
 	if cl.dryRun() {

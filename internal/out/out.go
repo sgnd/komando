@@ -255,7 +255,7 @@ type Printer struct {
 	// Set it when making the printer; once others may use the printer
 	// (AddValue runs from other goroutines), change it with SetSecrets.
 	Secrets  func() map[string]string
-	NoRedact bool // `secret get --reveal`: a person asked for the value
+	NoRedact bool // `--reveal`: a person asked for the value
 	// Mask also hides values that look like passwords, keys and tokens
 	// (mask.go). It is on for AI agents.
 	Mask bool

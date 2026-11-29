@@ -3,8 +3,10 @@ package cli
 import (
 	"context"
 	"encoding/json"
+	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -13,6 +15,7 @@ import (
 	"github.com/twmb/franz-go/pkg/kgo"
 
 	"github.com/sgnd/komando/internal/capability"
+	"github.com/sgnd/komando/internal/out"
 	"github.com/sgnd/komando/internal/queuex"
 	"github.com/sgnd/komando/internal/store"
 )
@@ -324,6 +327,31 @@ func TestQueueLeavesRefuseAnotherProvidersConn(t *testing.T) {
 	} {
 		if e := wantCode(t, "WRONG_KIND", c.args...); !strings.Contains(e.Hint, c.hint) {
 			t.Errorf("%v: the hint names the path that fits (%q): %q", c.args, c.hint, e.Hint)
+		}
+	}
+}
+
+// TestQueueMessageDeleteNeedsAll: for every queue provider, `message delete`
+// without --all is USAGE (exit 2) with the --all hint, before it connects:
+// --all is what separates emptying a topic from a delete with no target.
+func TestQueueMessageDeleteNeedsAll(t *testing.T) {
+	invHome(t)
+	urls := map[string]string{
+		"kafka":    "kafka://broker.example.com:9092?insecure=1",
+		"rabbitmq": "amqp://app@rabbit.example.com:5672/?insecure=1",
+		"nats":     "nats://nats.example.com:4222?insecure=1",
+		"sqs":      "sqs://eu-west-1?endpoint=http://127.0.0.1:9",
+		"pubsub":   "pubsub://my-project",
+	}
+	for _, p := range slices.Sorted(maps.Keys(urls)) {
+		name := p + "-q"
+		mustRun(t, "queue", p, "add", name, urls[p])
+		for _, extra := range [][]string{nil, {"--dry-run"}} {
+			args := append([]string{"queue", p, "message", "delete", name, "t"}, extra...)
+			e := wantCode(t, "USAGE", args...)
+			if e.Exit != out.ExitUsage || !strings.Contains(e.Hint, "komando queue "+p+" message delete NAME TOPIC --all") {
+				t.Errorf("%v: exit %d, hint %q", args, e.Exit, e.Hint)
+			}
 		}
 	}
 }

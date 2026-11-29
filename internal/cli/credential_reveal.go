@@ -66,8 +66,8 @@ func revealGate(cl *call, cmdName, field, name, what string) (string, error) {
 		return refuse(out.Errf(out.ExitPolicy, "DECLINED", "run it again to be asked again",
 			"not run: nobody confirmed with Touch ID, the Apple Watch or the Mac password within 50 seconds; nothing was changed").NoFlag())
 	case shown && cl.sess.Window().Why == "no-answer":
-		return refuse(out.Errf(out.ExitPolicy, "DECLINED", "nobody answered komando's window within 2 minutes; run it again to be asked again",
-			"not run: the person said no; nothing was changed").NoFlag())
+		return refuse(out.Errf(out.ExitPolicy, "DECLINED", "run it again to be asked again",
+			"not run: nobody answered komando's window within 2 minutes; nothing was changed").NoFlag())
 	case shown:
 		return refuse(out.Errf(out.ExitPolicy, "DECLINED", "run it again to be asked again",
 			"not run: the person said no; nothing was changed").NoFlag())

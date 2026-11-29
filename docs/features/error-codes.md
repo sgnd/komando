@@ -45,11 +45,11 @@ This page is made from the code (`komando schema` lists the same under
 | `CONNECTION_REFUSED` | 4 | the server refused the connection: nothing listens on that port | check that sshd runs on the server and listens on this port: `komando host ssh show …` |
 | `CONNECT_TIMEOUT` | 7 | connecting to … timed out | a firewall drops the connection, or the server is private: check the address with `komando host ssh show …`, reach it through a bastion or VPN (`komando host ssh edit … --via NAME`), or raise --connect-timeout on a slow link |
 | `CONN_EXISTS` | 8 | … … already exists | use `komando …` or pass --overwrite to replace it |
-| `CONN_UNREACHABLE` | 4 | cannot reach …: … | check the address and port; if it is only reachable from a server, set `komando … --via SERVER` |
+| `CONN_UNREACHABLE` | 4 | cannot reach …: … | check the address and port with `komando test …`; if it is only reachable from a server, set --via SERVER with `…` |
 | `CONSUMER_GROUP_NOT_FOUND` | 3 | no consumer group named … | list consumer groups with `komando queue kafka consumer list NAME` |
 | `CONSUMER_NOT_FOUND` | 3 | no consumer named … | list consumers with `komando queue nats consumer list NAME`; name one as STREAM/CONSUMER |
 | `CREDENTIAL_IN_USE` | 8 | …: changing … would change credential …, which these entries use: …; nothing was changed | give this entry its own: `komando credential password add NAME`, then pass --credential NAME |
-| `DB_AUTH` | 4 | bigquery: the stored key is not a service account key: … | the --password-ref of a bigquery conn holds a service account key (the JSON file from the console), or leave it out to use gcloud's login |
+| `DB_AUTH` | 4 | bigquery: the stored key is not a service account key: … | the --credential of a bigquery conn holds a service account key (the JSON file from the console), or leave it out to use gcloud's login |
 | `DB_BYTES_LIMIT` | 6 | the query would read …, more than --max-bytes …, so it did not run | BigQuery bills by the bytes a query reads: select fewer columns, filter on the partition or cluster columns, or, if that cost is intended (ask the user), raise --max-bytes |
 | `DB_CONNECT` | 4 | cannot open …: … | check the file path in the conn URL (`komando database PROVIDER show NAME`) |
 | `DB_ERROR` | 5 | … (SQLSTATE …) | fix the SQL; read the table's columns from the catalog with `komando database KIND query NAME` |
@@ -57,7 +57,7 @@ This page is made from the code (`komando schema` lists the same under
 | `DB_PRIVILEGE` | 5 | … (error …) | the conn's user lacks this right; ask an admin to grant it, or use a conn with an admin user |
 | `DB_USER_EXISTS` | 8 | user … already exists | set its password with `komando …` |
 | `DB_USER_NOT_FOUND` | 3 | no database user named … | create it with `komando …` |
-| `DECLINED` | 6 | not run: Allow once was clicked, but Touch ID, the Apple Watch or the Mac password did not confirm it; nothing was changed | run it again to be asked again |
+| `DECLINED` | 6 | not run: the person said no; nothing was changed | run it again to be asked again |
 | `DELETE_FAILED` | 1 | cannot delete …: … | check the file's permissions |
 | `DELIVERY_LIMIT_NEAR` | 8 | subscription … moves a message to its dead-letter topic after … deliveries, and peek would count as one | do not peek this subscription: every delivery counts, and a message delivered too often goes to the dead-letter topic. Peek a subscription of the dead-letter topic instead, or raise maxDeliveryAttempts |
 | `DEPLOY_FAILED` | 5 | …: …; komando writes through no link, so nothing was written | make ~/.ssh and its key files plain files and folders on the server, then run `komando credential key install` again |
@@ -249,7 +249,7 @@ This page is made from the code (`komando schema` lists the same under
 | `SSH_KEY_NOT_FOUND` | 3 | no SSH key named … | see them with `komando credential key list` |
 | `SSM_FAILED` | 4 | AWS Session Manager could not open a session to the instance | check the instance ID, its SSM agent and your AWS login (`komando login aws`) |
 | `STATE_CORRUPT` | 1 | nothing was changed: … | the key does not open every record: restore the komando folder from a backup; if komando then calls it an older copy, run `komando doctor --accept-old-copy` |
-| `STORAGE_AUTH` | 4 | an azblob conn needs the storage account's key or a SAS token | store the account key or a SAS token with `komando credential token add NAME` and pass --password-ref credential:NAME |
+| `STORAGE_AUTH` | 4 | an azblob conn needs the storage account's key or a SAS token | store the account key or a SAS token with `komando credential token add NAME` and pass --credential NAME |
 | `STORAGE_CONNECT` | 4 | komando could not reach the bucket or file server | run `komando test TARGET` to check reachability |
 | `STORAGE_ERROR` | 5 | the file is in use | another program has the file open; close it there and run it again |
 | `STORAGE_TLS` | 4 | the storage server's TLS certificate does not verify: … | if the server uses a self-signed certificate you trust, add ?tls=skip-verify to the conn URL |
@@ -290,7 +290,7 @@ This page is made from the code (`komando schema` lists the same under
 | `UNSAFE_PATH` | 5 | path … leads outside …; nothing outside the folder was written | rename the file so it has no .. in its path |
 | `UNSUPPORTED_PLATFORM` | 8 | there is no komando release for … | build komando from source: https://github.com/sgnd/komando#install |
 | `UPLOAD_NOT_RENAMED` | 5 | could not rename the upload into place: …; the old file was removed | the new content is on the server as …: rename it by hand |
-| `URL_HAS_PASSWORD` | 2 | a conn URL holds no password | remove the password from the URL, store it with `komando credential password add NAME`, then pass --password-ref credential:NAME |
+| `URL_HAS_PASSWORD` | 2 | a conn URL holds no password | remove the password from the URL, store it with `komando credential password add NAME`, then pass --credential NAME |
 | `USAGE` | 2 | --… and --unset … contradict each other | pass one of them |
 | `VALIDATION_FAILED` | 8 | --validate rejected the new file: …; the file was not changed | fix the content and run it again |
 | `VAULT_CHANGED` | 8 | …; nothing was changed | run it again |

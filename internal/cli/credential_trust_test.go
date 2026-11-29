@@ -35,7 +35,7 @@ func secretIs(t *testing.T, name, want string) {
 
 // A protected VPN's key, preshared key or profile in the vault is replaced
 // only with a person's yes, like a protected server's password: through
-// secret set and secret rename --overwrite.
+// `credential password add` and `credential password rename --overwrite`.
 func TestProtectedVpnSecretNeedsYes(t *testing.T) {
 	secretHome(t)
 	putVpn(t, &store.Vpn{Name: "office", Kind: "wireguard", KeyRef: "credential:office-key", PSKRef: "credential:office-psk", Protected: true,

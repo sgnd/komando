@@ -1,0 +1,53 @@
+# Names the skill, the guide and the docs still use that schema_golden.json does not have.
+# One per line: file, kind, name, separated by tabs. Made by TestTextNamesAreInSchema (C698).
+# The text of the v0.18.0 cut moves with its steps (rows C629, C639); a line goes when its text is fixed.
+# A line the text no longer needs fails the test, so the list only shrinks.
+README.md	command	komando facts
+README.md	command	komando reboot
+docs/features/cluster.md	command	komando config view
+docs/features/cluster.md	command	komando docker run
+docs/features/cluster.md	flag	--cap-add
+docs/features/cluster.md	flag	--from-file
+docs/features/cluster.md	flag	--kustomize
+docs/features/cluster.md	flag	--max-log-requests
+docs/features/cluster.md	flag	--privileged
+docs/features/cluster.md	flag	--volumes-from
+docs/features/commands.md	command	komando reboot
+docs/features/commands.md	flag	--in-place
+docs/features/commands.md	flag	--qui
+docs/features/commands.md	flag	--quiet
+docs/features/commands.md	flag	komando test -v
+docs/features/databases.md	command	komando database bigquery backup
+docs/features/databases.md	command	komando database snowflake backup
+docs/features/databases.md	flag	--analyze
+docs/features/databases.md	flag	--create
+docs/features/databases.md	flag	--no-acl
+docs/features/databases.md	flag	--no-owner
+docs/features/databases.md	flag	--ssl-ca
+docs/features/health.md	command	komando facts
+docs/features/install.md	command	komando completion
+docs/features/install.md	command	komando vault
+docs/features/output.md	command	komando facts
+docs/features/output.md	command	komando vpn add
+docs/features/registry.md	command	komando docker login
+docs/features/safety.md	command	komando cluster cp
+docs/features/safety.md	command	komando reboot
+docs/features/safety.md	command	komando safety
+docs/features/safety.md	command	komando ssh-gate key
+docs/features/safety.md	flag	--from-file
+docs/features/safety.md	flag	komando cluster kubernetes raw -f
+docs/features/safety.md	flag	komando ssh-gate --here
+docs/features/settings.md	command	komando safety
+docs/features/system.md	command	komando docker run
+docs/features/system.md	command	komando docker system
+docs/features/system.md	command	komando docker volume
+docs/features/system.md	command	komando facts
+docs/features/windows.md	command	komando facts
+guide.md	command	komando database bigquery backup
+guide.md	command	komando database clickhouse backup
+guide.md	command	komando database oracle backup
+guide.md	command	komando database snowflake backup
+guide.md	command	komando database sqlserver backup
+guide.md	command	komando facts
+guide.md	command	komando reboot
+skill.md	command	komando facts

@@ -44,7 +44,7 @@ func TestFillHintTypeAndProvider(t *testing.T) {
 
 // G10: the selector takes the type word (kind:database) as it takes the
 // family word (kind:db); the old noun is gone. Its words are built from
-// pieces: TestNoConnVerbLeft (branch prep/c488-s1-cut, not in this one)
+// pieces: TestNoConnVerbLeft
 // must not read them as a caller.
 func TestKindSelectorTakesTheTypeWord(t *testing.T) {
 	invHome(t)

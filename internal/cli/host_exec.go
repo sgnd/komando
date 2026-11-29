@@ -104,7 +104,7 @@ type execOpts struct {
 
 func (o *execOpts) bind(c *cobra.Command) {
 	f := c.Flags()
-	f.BoolVarP(&o.sudo, "sudo", "s", false, "run with sudo (never prompts; uses the server's --sudo-ref password if set)")
+	f.BoolVarP(&o.sudo, "sudo", "s", false, "run with sudo (never prompts; uses the server's --sudo-credential password if set)")
 	f.StringVar(&o.sudoUser, "sudo-user", "", "run as this user with sudo -u")
 	f.StringArrayVarP(&o.env, "env", "e", nil, "export KEY=VALUE before the command (repeatable)")
 	f.StringVarP(&o.dir, "dir", "C", "", "working folder on the server")

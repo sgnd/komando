@@ -119,10 +119,10 @@ func TestTextBuiltFromAnEntryNamesItsPath(t *testing.T) {
 	check("tool failure", hint(toolFailed("pg_dump", "web1", 1, "Access denied", pg, dumpTool{})), "(`komando database postgres show pg`)")
 	check("restore failure", toolHint("password authentication failed", pg), "(`komando database postgres show pg`)")
 	check("unreachable", unreachableHint("pg_dump", "web1", pg),
-		"(`komando database postgres add pg-local postgres://app@127.0.0.1:5432/app --via web1 --credential ...`)")
+		"(`komando database postgres add pg-local postgres://app@127.0.0.1:5432/app --via web1 --credential NAME`)")
 	invHome(t)
 	_, err = resolvePassword(tcl, &store.State{}, &store.Conn{Name: "pg", URL: pg.URL, PasswordRef: "credential:nope"})
-	check("password", hint(err), "`komando database postgres edit pg --credential ...`")
+	check("password", hint(err), "`komando database postgres edit pg --credential NAME`")
 	// fillHint fills a conn's words, so the next step can be copied
 	mustRun(t, "database", "postgres", "add", "pg", pg.URL)
 	e := errAskStored("conn", "pg")

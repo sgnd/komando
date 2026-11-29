@@ -42,7 +42,7 @@ func TestOldReferenceSpellingRefused(t *testing.T) {
 // options of the entries are the table's (rule R2): TestCredentialWordNotSavedRefused.
 func TestOutsideStoreOnPassphraseRefRefused(t *testing.T) {
 	if err := checkPassphraseRef("env:KEY_PASS"); err == nil || !strings.Contains(err.Error(), "outside store") {
-		t.Fatalf("--passphrase-ref env:KEY_PASS: %v", err)
+		t.Fatalf("--passphrase-credential env:KEY_PASS: %v", err)
 	}
 }
 

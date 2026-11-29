@@ -3,7 +3,6 @@ package policy
 import (
 	"path"
 	"regexp"
-	"slices"
 	"strings"
 	"unicode/utf8"
 )
@@ -24,6 +23,23 @@ type Token struct {
 	// Code: the word has an expansion bash may evaluate as code: anything
 	// in ${ } but a plain name (${x@P}, ${x:=v}, ${a[i]}, ${x:n}) or $[ ]
 	Code bool
+	// Body is, on the word after <<, the text of the here-document as the
+	// program reads it: in an unquoted one, \$ \` \\ and line joins undone
+	Body string
+	// Proc is, on a word that is one substitution ($( ), "$( )" or <( )),
+	// its line
+	Proc *SubLine
+	// Fd is, on a redirect, the descriptor word before it: 2 in 2>f
+	Fd string
+}
+
+// SubLine is the line in a substitution that is a whole word. What it
+// prints is worked out once, however many readers ask (subScript).
+type SubLine struct {
+	Toks []Token
+	File bool // <( ): the word names a file that holds the output
+	text string
+	done bool
 }
 
 // Sub stands in a word for a command substitution: $( ), ` `, <( ) or >( ).
@@ -34,7 +50,8 @@ const Sub = "$(...)"
 // decoded, and the text of each command substitution is a command line of
 // its own, returned after the first one (the word that held it shows Sub).
 // Comments are left out, and so is the body of a here-document (only the
-// $( ) and ` ` in an unquoted one are kept, as lines of their own).
+// $( ) and ` ` in an unquoted one are kept, as lines of their own; the
+// word after << holds the body).
 // It never fails: text it cannot read stays words, which the checks treat
 // with suspicion; Lex says what it could not read.
 func Tokens(s string) [][]Token {
@@ -71,11 +88,16 @@ type lexer struct {
 	subs     [][]Token
 	bad      string    // the first thing it could not read
 	heredocs []heredoc // started on this line; the bodies come after it
+	docAt    int       // just after the last <<
+	dq       []Token   // the line of the last $( ) in the last "..."
 }
 
 type heredoc struct {
 	delim         string
 	quoted, strip bool // <<'EOF': no substitutions; <<-: leading tabs go
+	toks          *[]Token
+	at            int  // toks[at] is the word after <<, which gets the body
+	unsure        bool // a \r before the word: the shell's delimiter starts with it
 }
 
 func (l *lexer) fail(what string) {
@@ -93,18 +115,17 @@ var cmdKeywords = map[string]bool{"then": true, "do": true, "else": true, "elif"
 func (l *lexer) line(inSub bool) []Token {
 	var toks []Token
 	var cur strings.Builder
-	inWord, quoted, expands, marks := false, false, false, wordMarks{} // marks: {a,b}, ${x@P}
-	depth := 0                                                         // ( opened in this line
-	cases := 0                                                         // case ... esac open in this line: its ) end patterns
-	delim := false                                                     // the next word ends a here-document
-	strip := false
+	inWord, quoted, expands, marks, proc := false, false, false, wordMarks{}, (*SubLine)(nil) // marks: {a,b}, ${x@P}; proc: a substitution word
+	depth := 0                                                                                // ( opened in this line
+	cases := 0                                                                                // case ... esac open in this line: its ) end patterns
+	delim, strip := false, false                                                              // the next word ends a here-document; <<-
 	word := func() {
 		if inWord {
-			t := Token{Text: cur.String(), Quoted: quoted, Expands: expands, Brace: marks.brace == 3, Code: marks.code}
+			t := Token{Text: cur.String(), Quoted: quoted, Expands: expands, Brace: marks.brace == 3, Code: marks.code, Proc: proc}
 			start := len(toks) == 0 || toks[len(toks)-1].Op || cmdKeywords[toks[len(toks)-1].Text]
 			switch {
 			case delim:
-				l.heredocs = append(l.heredocs, heredoc{delim: t.Text, quoted: quoted, strip: strip})
+				l.heredocs = append(l.heredocs, l.heredoc(t.Text, quoted, strip, &toks))
 				delim = false
 			case !quoted && t.Text == "case" && start:
 				cases++
@@ -114,7 +135,7 @@ func (l *lexer) line(inSub bool) []Token {
 			toks = append(toks, t)
 		}
 		cur.Reset()
-		inWord, quoted, expands = false, false, false
+		inWord, quoted, expands, proc = false, false, false, nil
 		marks = wordMarks{}
 	}
 	op := func(o string, n int) {
@@ -146,7 +167,7 @@ func (l *lexer) line(inSub bool) []Token {
 		case c == '"':
 			l.i++
 			e, code := l.dquote(&cur)
-			expands, marks.code = expands || e, marks.code || code
+			expands, marks.code, proc = expands || e, marks.code || code, l.dqSub(proc)
 			inWord, quoted = true, true
 		case c == '\\' && next == '\n': // a line continuation
 			l.i += 2
@@ -163,11 +184,12 @@ func (l *lexer) line(inSub bool) []Token {
 		case c == '$' && next == '"':
 			l.i += 2
 			e, code := l.dquote(&cur)
-			expands, marks.code = expands || e, marks.code || code
+			expands, marks.code, proc = expands || e, marks.code || code, l.dqSub(proc)
 			inWord, quoted = true, true
 		case c == '$' && next == '(', (c == '<' || c == '>') && next == '(':
 			l.i += 2
-			l.subs = append(l.subs, l.line(true))
+			l.subs = append(l.subs, l.subLine())
+			proc = l.lastSub(!inWord, c == '<')
 			cur.WriteString(Sub)
 			inWord, expands = true, true
 		case c == '`':
@@ -219,20 +241,20 @@ func (l *lexer) line(inSub bool) []Token {
 			depth = max(depth-1, 0)
 			op(")", 1)
 		case c == '<' || c == '>':
-			// 2>file, {fd}>file: the word before is the descriptor
-			if inWord && !quoted && fdWord(cur.String()) {
+			fd := ""
+			if inWord && !quoted && fdWord(cur.String()) { // 2>file, {fd}>file: the word before is the descriptor
+				fd, inWord = cur.String(), false
 				cur.Reset()
-				inWord = false
 			}
 			o := redirectOp(s[l.i:])
-			n := len(o)
-			doc := o == "<<" || o == "<<-"
+			n, doc := len(o), o == "<<" || o == "<<-"
 			if doc {
 				o = "<<"
 			}
 			op(o, n)
+			toks[len(toks)-1].Fd = fd
 			if doc {
-				delim, strip = true, n == 3
+				delim, strip, l.docAt = true, n == 3, l.i
 			}
 		default:
 			if c == '$' && next != 0 && strings.IndexByte(" \t\n;&|()<>", next) < 0 {
@@ -298,55 +320,21 @@ func codeExpansion(s string) bool {
 	return false
 }
 
-// heredocBodies reads the bodies of the here-documents started on the line
-// that just ended. A body is data; in an unquoted one, $( ) and ` ` still
-// run, so those are kept as lines of their own.
-func (l *lexer) heredocBodies() {
-	docs := l.heredocs
-	l.heredocs = nil
-	for _, d := range docs {
-		start := l.i
-		end := len(l.s)
-		for l.i < len(l.s) {
-			nl := strings.IndexByte(l.s[l.i:], '\n')
-			line, next := l.s[l.i:], len(l.s)
-			if nl >= 0 {
-				line, next = l.s[l.i:l.i+nl], l.i+nl+1
-			}
-			check := strings.TrimSuffix(line, "\r")
-			if d.strip {
-				check = strings.TrimLeft(check, "\t")
-			}
-			if check == d.delim {
-				end = l.i
-				l.i = next
-				break
-			}
-			l.i = next
-		}
-		if d.quoted {
-			continue
-		}
-		b := &lexer{s: l.s[start:end]}
-		for b.i < len(b.s) {
-			switch c := b.s[b.i]; {
-			case c == '\\':
-				b.i += 2
-			case c == '$' && b.i+1 < len(b.s) && b.s[b.i+1] == '(':
-				b.i += 2
-				b.subs = append(b.subs, b.line(true))
-			case c == '`':
-				b.i++
-				b.backquote()
-			default:
-				b.i++
-			}
-		}
-		l.subs = append(l.subs, b.subs...)
-		if b.bad != "" {
-			l.fail(b.bad)
-		}
+// lastSub is the line of the substitution just read, when it starts a
+// word, else nil. file says it is a <( ).
+func (l *lexer) lastSub(starts, file bool) *SubLine {
+	if !starts {
+		return nil
 	}
+	return &SubLine{Toks: l.subs[len(l.subs)-1], File: file}
+}
+
+// dqSub is the line of the $( ) in the "..." just read, else proc.
+func (l *lexer) dqSub(proc *SubLine) *SubLine {
+	if l.dq == nil {
+		return proc
+	}
+	return &SubLine{Toks: l.dq}
 }
 
 func redirectOp(s string) string {
@@ -378,6 +366,7 @@ func fdWord(w string) bool {
 func (l *lexer) dquote(cur *strings.Builder) (expands, code bool) {
 	s := l.s
 	from := l.i
+	l.dq = nil
 	defer func() { code = codeExpansion(s[from:l.i]) }()
 	for l.i < len(s) {
 		c := s[l.i]
@@ -392,7 +381,8 @@ func (l *lexer) dquote(cur *strings.Builder) (expands, code bool) {
 			l.i += 2
 		case c == '$' && l.i+1 < len(s) && s[l.i+1] == '(':
 			l.i += 2
-			l.subs = append(l.subs, l.line(true))
+			l.subs = append(l.subs, l.subLine())
+			l.dq = l.subs[len(l.subs)-1]
 			cur.WriteString(Sub)
 			expands = true
 		case c == '`':
@@ -517,10 +507,13 @@ var shells = map[string]bool{"sh": true, "bash": true, "zsh": true, "dash": true
 // own. A word with blanks or operators in it keeps quotes, so text in an
 // argument (grep "rm -rf /") does not look like a command.
 func Plain(cmd string) string {
-	return strings.Join(plainLines(cmd, 0), " ; ")
+	budget := readBudget(len(cmd))
+	return strings.Join(plainLines(cmd, 0, &budget), " ; ")
 }
 
-func plainLines(cmd string, depth int) []string {
+// plainLines reads text handed on as commandsIn does, in the same order
+// and with the same budget, so both stop at the same text.
+func plainLines(cmd string, depth int, budget *int) []string {
 	var lines []string
 	for _, toks := range Tokens(cmd) {
 		parts := make([]string, 0, len(toks))
@@ -545,7 +538,9 @@ func plainLines(cmd string, depth int) []string {
 		}
 		if depth < readingDepth { // commandsIn stops at the same level and says so: Check refuses the rest
 			for _, s := range scripts(toks) {
-				lines = append(lines, plainLines(s, depth+1)...)
+				if !strings.Contains(s, unreadableMark) && spend(budget, s) {
+					lines = append(lines, plainLines(s, depth+1, budget)...)
+				}
 			}
 		}
 	}
@@ -677,90 +672,6 @@ func FillParams(script string, params []string) string {
 		}
 		return ""
 	})
-}
-
-// scripts returns the text a line hands to a shell to run: sh -c '...',
-// bash -lc "...", su -c '...', the words after eval, and the text echo or
-// printf pipe into a shell that reads its input (echo 'rm -rf /' | sh). A
-// script that gets arguments (sh -c 'rm "$0"' /) is also returned with them
-// filled in.
-func scripts(toks []Token) []string {
-	var found []string
-	shell, eval := -1, -1
-	var words []string // the shell's arguments
-	start := 0         // where the current command starts
-	piped := ""        // what echo or printf piped into this command
-	end := func(i int) {
-		if shell >= 0 && piped != "" && !slices.ContainsFunc(words, func(w string) bool { return !strings.HasPrefix(w, "-") }) {
-			found = append(found, piped) // sh, bash -s: the script is the input
-		}
-		if eval >= 0 && i > eval+1 {
-			words := make([]string, 0, i-eval-1)
-			for _, t := range toks[eval+1 : i] {
-				words = append(words, t.Text)
-			}
-			found = append(found, strings.Join(words, " "))
-		}
-		if shell >= 0 {
-			if s, params, ok := ShellScript(path.Base(toks[shell].Text), words); ok {
-				found = append(found, s)
-				if len(params) > 0 {
-					found = append(found, FillParams(s, params))
-				}
-			}
-		}
-		shell, eval, words = -1, -1, nil
-	}
-	for i := 0; i < len(toks); i++ {
-		t := toks[i]
-		if t.Op {
-			if t.Text == "<" || t.Text == "<<" || t.Text == "<<<" || t.Text == "<&" || t.Text[0] == '>' || t.Text[0] == '&' && len(t.Text) > 1 && t.Text[1] == '>' || t.Text == "<>" {
-				i++ // a redirect does not end the command; its file is not an argument
-				continue
-			}
-			end(i)
-			piped = ""
-			if t.Text == "|" {
-				piped = echoed(toks[start:i])
-			}
-			start = i + 1
-			continue
-		}
-		switch b := path.Base(t.Text); {
-		case shell >= 0:
-			words = append(words, t.Text)
-		case shells[b]:
-			shell = i
-		case b == "eval" && eval < 0:
-			eval = i
-		}
-	}
-	end(len(toks))
-	return found
-}
-
-// echoed is the text cmd (echo or printf with its words) prints, or "".
-func echoed(cmd []Token) string {
-	if len(cmd) < 2 || cmd[0].Op {
-		return ""
-	}
-	words := make([]string, 0, len(cmd)-1)
-	for _, t := range cmd[1:] {
-		if t.Op {
-			return ""
-		}
-		words = append(words, t.Text)
-	}
-	switch path.Base(cmd[0].Text) {
-	case "echo":
-		for len(words) > 0 && (words[0] == "-n" || words[0] == "-e" || words[0] == "-E" || words[0] == "-ne" || words[0] == "-en") {
-			words = words[1:]
-		}
-		return strings.ReplaceAll(strings.Join(words, " "), `\n`, "\n")
-	case "printf":
-		return strings.ReplaceAll(strings.Join(words, " "), `\n`, "\n")
-	}
-	return ""
 }
 
 // braceWords expands a simple brace list in each word that has one:

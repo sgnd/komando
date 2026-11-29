@@ -11,7 +11,7 @@ import (
 	"github.com/sgnd/komando/internal/vault"
 )
 
-// `secret keychain` is not in the e2e (test/e2e/checks/coverage.sh says
+// `config vault keychain` is not in the e2e (test/e2e/checks/coverage.sh says
 // why): a real run writes to the OS keychain. These are the paths that never
 // reach a keychain write, so they run anywhere, a Mac included, without
 // touching the login keychain. The round trip itself is in

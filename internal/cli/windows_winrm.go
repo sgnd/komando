@@ -126,7 +126,7 @@ func checkWinRM(h *store.Host) error {
 	case h.ProxyCommand != "":
 		return out.Usage("a WinRM server takes --via, not --proxy-command")
 	case h.Key != "" || h.Identity != "":
-		return out.Usage("WinRM logs in with a password, not an SSH key: use --password-ref or --ask-password")
+		return out.Usage("WinRM logs in with a password, not an SSH key: use --credential or --ask-password")
 	}
 	return nil
 }

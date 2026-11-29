@@ -24,7 +24,7 @@ var deniedCodes = map[string]bool{
 }
 
 const authHint = "check the AWS login: the conn's --option aws_profile (a person renews an SSO login with `komando login aws --profile NAME`), " +
-	"or the access key ID in the URL and its --password-ref; with neither, komando uses the usual chain (AWS_* variables, ~/.aws, the instance's role)"
+	"or the access key ID in the URL and its --credential; with neither, komando uses the usual chain (AWS_* variables, ~/.aws, the instance's role)"
 
 // connectErr explains why komando could not reach SQS or log in.
 func connectErr(t driver.Target, err error) error {

@@ -23,7 +23,7 @@ import (
 // A store with its key in a key file or a passphrase is compared only when
 // the keychain keeps a count for this home. That count is how an old copy
 // made while the key was in a key file shows, when it is put back after
-// `secret keychain` moved the key into the keychain: its readable key_mode
+// `config vault keychain` moved the key into the keychain: its readable key_mode
 // says keyfile and its key file opens it. When the keychain cannot say
 // whether it keeps a count (locked, slow, broken), such a store is read but
 // never changed: it may be that copy. Where the keychain answers "no count", or there is none, there
@@ -82,7 +82,7 @@ func keychainMode(meta map[string]string) bool {
 // guarded reports whether this home's store is compared with a change
 // count in the keychain: its key is there, or the keychain holds a count
 // for this home whatever the store's readable key_mode says (key_mode is
-// not sealed: a backup from before `secret keychain` says keyfile).
+// not sealed: a backup from before `config vault keychain` says keyfile).
 func guarded(meta map[string]string) bool {
 	if keychainMode(meta) {
 		return true
@@ -189,7 +189,7 @@ func checkGeneration(d *sealdb.DB, meta map[string]string, oldOK bool) (state co
 	case kerr != nil && !keychainMode(meta):
 		// a key file or a passphrase, and a keychain that could not say
 		// whether it keeps a count for this home: this may be a backup
-		// from before `secret keychain`, so it is read, never changed
+		// from before `config vault keychain`, so it is read, never changed
 		if oldOK {
 			d.StopWrites(lookOnlyErr())
 			return oldCopy, nil, nil

@@ -147,7 +147,7 @@ func Parse(text string) (*Config, error) {
 			c.Auth = strings.ToUpper(strings.ReplaceAll(arg(0), "-", ""))
 		case "auth-user-pass":
 			if arg(0) != "" {
-				return nil, fmt.Errorf("line %d: auth-user-pass %s reads a file; komando takes the login from --user and --password-ref", line, arg(0))
+				return nil, fmt.Errorf("line %d: auth-user-pass %s reads a file; komando takes the login from --user and --credential", line, arg(0))
 			}
 			c.AuthUserPass = true
 		case "remote-cert-tls":
@@ -298,7 +298,7 @@ func (c *Config) setBlock(name, body string) error {
 	case "extra-certs", "connection", "http-proxy-user-pass", "pkcs12", "secret", "dh":
 		return fmt.Errorf("<%s> is not supported by komando's OpenVPN client yet", name)
 	case "auth-user-pass":
-		return errors.New("<auth-user-pass> in the profile: give the login with --user and --password-ref instead")
+		return errors.New("<auth-user-pass> in the profile: give the login with --user and --credential instead")
 	}
 	return nil
 }

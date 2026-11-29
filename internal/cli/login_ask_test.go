@@ -239,7 +239,7 @@ func TestLoginAskFlag(t *testing.T) {
 
 	// edit: a stored password ends login ask; each word switches to itself
 	if d := mustRun(t, "host", "ssh", "edit", "web1", "--credential", "web1-pass"); d["login"] != "password" {
-		t.Errorf("edit --password-ref: %v", d)
+		t.Errorf("edit --credential: %v", d)
 	}
 	mustRun(t, "host", "ssh", "edit", "web1", "--login", "ask")
 	if d := mustRun(t, "host", "ssh", "edit", "web1", "--login", "agent"); d["login"] != "agent" {

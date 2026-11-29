@@ -73,9 +73,9 @@ func init() {
 	register(Kind{Name: "clickhouse", Family: "db", Schemes: []string{"clickhouse"}, DefaultPort: clickhouseHTTP,
 		Example: "clickhouse://app@ch.internal:8443/analytics?tls=true (HTTP interface: 8443 with TLS, 8123 without; private CA: &ca=credential:NAME)"})
 	register(Kind{Name: "snowflake", Family: "db", Schemes: []string{"snowflake"}, DefaultPort: 443,
-		Example: "snowflake://APP_RO@myorg-myaccount/ANALYTICS/PUBLIC?warehouse=REPORTING&role=ANALYST_RO (the account in place of a host; --password-ref holds a programmatic access token or a private key)"})
+		Example: "snowflake://APP_RO@myorg-myaccount/ANALYTICS/PUBLIC?warehouse=REPORTING&role=ANALYST_RO (the account in place of a host; --credential holds a programmatic access token or a private key)"})
 	register(Kind{Name: "bigquery", Family: "db", Schemes: []string{"bigquery"}, DefaultPort: 443,
-		Example: "bigquery://my-project/analytics?location=EU (the project jobs run in, a default dataset; the login is gcloud's, or a service account key in --password-ref)"})
+		Example: "bigquery://my-project/analytics?location=EU (the project jobs run in, a default dataset; the login is gcloud's, or a service account key in --credential)"})
 	register(Kind{Name: "sqlite", Family: "db", Schemes: []string{"sqlite", "sqlite3"}, File: true,
 		Example: "sqlite:///var/lib/app.db"})
 	register(Kind{Name: "mongodb", Family: "db", Schemes: []string{"mongodb", "mongodb+srv"}, DefaultPort: 27017,
@@ -91,9 +91,9 @@ func init() {
 	register(Kind{Name: "nats", Family: "queue", Schemes: []string{"nats", "tls"}, DefaultPort: 4222,
 		Example: "tls://app@nats1.example.com:4222,nats2.example.com:4222 (tls = TLS; a .creds file: ?creds=credential:NAME; --via an SSH server: nats://nats.internal:4222)"})
 	register(Kind{Name: "sqs", Family: "queue", Schemes: []string{"sqs"}, DefaultPort: 443,
-		Example: "sqs://eu-west-1 (Amazon SQS; the login is your AWS one: --option aws_profile=NAME, or keys: sqs://ACCESS_KEY_ID@eu-west-1 --password-ref credential:NAME; an emulator: ?endpoint=http://localhost:4566)"})
+		Example: "sqs://eu-west-1 (Amazon SQS; the login is your AWS one: --option aws_profile=NAME, or keys: sqs://ACCESS_KEY_ID@eu-west-1 --credential NAME; an emulator: ?endpoint=http://localhost:4566)"})
 	register(Kind{Name: "pubsub", Family: "queue", Schemes: []string{"pubsub"}, DefaultPort: 443,
-		Example: "pubsub://my-project (Google Cloud Pub/Sub; the login is gcloud's application default one, or a service account key: --password-ref credential:NAME; the emulator: ?endpoint=http://localhost:8085)"})
+		Example: "pubsub://my-project (Google Cloud Pub/Sub; the login is gcloud's application default one, or a service account key: --credential NAME; the emulator: ?endpoint=http://localhost:8085)"})
 	register(Kind{Name: "k8s", Family: "cluster", Schemes: []string{"k8s", "kubernetes"}, DefaultPort: 6443,
 		Example: "k8s://api.cluster.example:6443 (the kubeconfig goes to the vault: `komando import kubeconfig`)"})
 	register(Kind{Name: "registry", Family: "registry", Schemes: []string{"registry", "oci"}, DefaultPort: 443,
@@ -107,9 +107,9 @@ func init() {
 	register(Kind{Name: "sftp", Family: "storage", Schemes: []string{"sftp"}, DefaultPort: 22,
 		Example: "sftp://deploy@files.example.com/uploads (file access only, no shell)"})
 	register(Kind{Name: "gcs", Family: "storage", Schemes: []string{"gs", "gcs"}, DefaultPort: 443,
-		Example: "gs://my-bucket/backups (logs in like gcloud, or with a service account key: --password-ref credential:NAME)"})
+		Example: "gs://my-bucket/backups (logs in like gcloud, or with a service account key: --credential NAME)"})
 	register(Kind{Name: "azblob", Family: "storage", Schemes: []string{"azblob", "azure"}, DefaultPort: 443,
-		Example: "azblob://ACCOUNT@my-container/backups (the account key or SAS token goes in --password-ref credential:NAME)"})
+		Example: "azblob://ACCOUNT@my-container/backups (the account key or SAS token goes in --credential NAME)"})
 	register(Kind{Name: "webdav", Family: "storage", Schemes: []string{"webdavs", "webdav"}, DefaultPort: 443,
 		Example: "webdavs://alice@cloud.example.com/remote.php/dav/files/alice (Nextcloud; ?tls=skip-verify for self-signed; webdav:// needs ?insecure=1)"})
 	register(Kind{Name: "smb", Family: "storage", Schemes: []string{"smb", "cifs"}, DefaultPort: 445,
@@ -262,7 +262,7 @@ func Parse(raw string) (Target, error) {
 	}
 	if _, has := u.User.Password(); has || hasPasswordParam(u.Query()) {
 		return Target{}, out.Errf(out.ExitUsage, "URL_HAS_PASSWORD",
-			"remove the password from the URL, store it with `komando credential password add NAME`, then pass --password-ref credential:NAME",
+			"remove the password from the URL, store it with `komando credential password add NAME`, then pass --credential NAME",
 			"a conn URL holds no password")
 	}
 	t := Target{Kind: k}

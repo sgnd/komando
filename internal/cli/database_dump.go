@@ -758,7 +758,7 @@ func unreachableHint(tool, where string, c *store.Conn) string {
 		}
 		local = cp.String()
 	}
-	return fmt.Sprintf("%s runs on %s and connects to %s from there. If the database listens only on 127.0.0.1 on %s, add a conn for that address reached through it (`%s %s --via %s --credential ...`) and dump that conn; otherwise name a server that can reach %s with --run-on HOST",
+	return fmt.Sprintf("%s runs on %s and connects to %s from there. If the database listens only on 127.0.0.1 on %s, add a conn for that address reached through it (`%s %s --via %s --credential NAME`) and dump that conn; otherwise name a server that can reach %s with --run-on HOST",
 		tool, where, addr, where, entryCmd(entryWords(c), "add", c.Name+"-local"), local, where, addr)
 }
 
