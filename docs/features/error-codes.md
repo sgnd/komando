@@ -25,10 +25,10 @@ This page is made from the code (`komando schema` lists the same under
 | `BAD_RELEASE` | 1 | … is … bytes, more than komando accepts; nothing was changed | report it at …/issues |
 | `BAD_SECRET` | 2 | the password for … contains a line break | store the password again without line breaks (`komando credential password add NAME`) |
 | `BINARY_FILE` | 1 | … is a binary file; fs cat shows text only | save it with `komando copy …:… .` |
-| `BUCKET_NOT_FOUND` | 3 | bucket does not exist | check the bucket name in the conn URL (`komando conn show NAME`) |
+| `BUCKET_NOT_FOUND` | 3 | bucket does not exist | check the bucket name in the conn URL (`komando storage gcs show NAME`) |
 | `BUILTIN_RULE` | 2 | … is a built-in rule and cannot be removed | a built-in rule cannot be removed; switch it off with `komando policy edit RULE --off` |
-| `CACHE_AUTH` | 4 | memcached refused the login: … | check the user in the URL and the password reference (`komando conn show NAME`) |
-| `CACHE_CONNECT` | 4 | cannot connect to …: … | the server's certificate could not be checked against this computer's CAs: give the CA that signed it with ?ca=credential:NAME (`komando credential token add NAME < ca.pem`), or reach the server --via an SSH server with the plain scheme (redis://, memcached://) instead (`komando conn edit NAME --via HOST --url ...`) |
+| `CACHE_AUTH` | 4 | memcached refused the login: … | check the user in the URL and the password reference (`komando cache memcached show NAME`) |
+| `CACHE_CONNECT` | 4 | cannot connect to …: … | the server's certificate could not be checked against this computer's CAs: give the CA that signed it with ?ca=credential:NAME (`komando credential token add NAME < ca.pem`), or reach the server --via an SSH server with the plain scheme (redis://, memcached://) instead (`komando cache PROVIDER edit NAME --via HOST --url ...`) |
 | `CACHE_ERROR` | 5 | this memcached cannot list keys: … | start memcached with the LRU crawler on (the default since 1.5); `komando cache memcached raw NAME -- get KEY` works without it |
 | `CACHE_KEY_NOT_FOUND` | 3 | no cache key named … | list keys with `komando cache redis raw NAME -- SCAN 0 MATCH 'pattern*'` |
 | `CANCELLED` | 1 | interrupted | it stopped before the end (Ctrl-C or a signal); check what it left, then run it again |
@@ -45,15 +45,15 @@ This page is made from the code (`komando schema` lists the same under
 | `CONNECTION_REFUSED` | 4 | the server refused the connection: nothing listens on that port | check that sshd runs on the server and listens on this port: `komando host ssh show …` |
 | `CONNECT_TIMEOUT` | 7 | connecting to … timed out | a firewall drops the connection, or the server is private: check the address with `komando host ssh show …`, reach it through a bastion or VPN (`komando host ssh edit … --via NAME`), or raise --connect-timeout on a slow link |
 | `CONN_EXISTS` | 8 | … … already exists | use `komando … edit` or pass --overwrite to replace it |
-| `CONN_UNREACHABLE` | 4 | cannot reach …: … | check the address and port; if it is only reachable from a server, set `komando conn edit … --via SERVER` |
+| `CONN_UNREACHABLE` | 4 | cannot reach …: … | check the address and port; if it is only reachable from a server, set `… --via SERVER` |
 | `CONSUMER_GROUP_NOT_FOUND` | 3 | no consumer group named … | list consumer groups with `komando queue kafka consumer list NAME` |
 | `CONSUMER_NOT_FOUND` | 3 | no consumer named … | list consumers with `komando queue nats consumer list NAME`; name one as STREAM/CONSUMER |
 | `CREDENTIAL_IN_USE` | 8 | …: changing … would change credential …, which these entries use: …; nothing was changed | give this entry its own: `komando credential password add NAME`, then pass --credential NAME |
-| `DB_AUTH` | 4 | bigquery: the stored key is not a service account key: … | the --password-ref of a bigquery conn holds a service account key (the JSON file from the console), or leave it out to use gcloud's login |
+| `DB_AUTH` | 4 | bigquery: the stored key is not a service account key: … | the --credential of a bigquery conn holds a service account key (the JSON file from the console), or leave it out to use gcloud's login |
 | `DB_BYTES_LIMIT` | 6 | the query would read …, more than --max-bytes …, so it did not run | BigQuery bills by the bytes a query reads: select fewer columns, filter on the partition or cluster columns, or, if that cost is intended (ask the user), raise --max-bytes |
-| `DB_CONNECT` | 4 | cannot open …: … | check the file path in the conn URL (`komando conn show NAME`) |
+| `DB_CONNECT` | 4 | cannot open …: … | check the file path in the conn URL (`komando database PROVIDER show NAME`) |
 | `DB_ERROR` | 5 | … (SQLSTATE …) | fix the SQL; `komando db schema CONN TABLE` shows columns and types |
-| `DB_NOT_FOUND` | 3 | … failed on … (exit …): … | check the database name at the end of the conn URL (`komando conn show …`) |
+| `DB_NOT_FOUND` | 3 | … failed on … (exit …): … | check the database name at the end of the conn URL (`komando database PROVIDER show …`) |
 | `DB_PRIVILEGE` | 5 | … (error …) | the conn's user lacks this right; ask an admin to grant it, or use a conn with an admin user |
 | `DB_USER_EXISTS` | 8 | user … already exists | change its password with `komando db user passwd CONN … --password-ref credential:NAME` |
 | `DB_USER_IN_USE` | 8 | the database user owns objects or has sessions, so it is not removed | end its sessions first: find them with `komando db activity CONN --all`, then `komando db kill CONN PID --session` |
@@ -121,7 +121,7 @@ This page is made from the code (`komando schema` lists the same under
 | `KEY_UNREADABLE` | 4 | cannot read key …: … | check the key path (`komando credential key list` shows the keys komando knows) |
 | `KEY_USER_INVALID` | 2 | the user is root (uid 0) or is not on the server, so no device key is written for it | name a user that is not root: fix it on the server as the message says, then run `komando credential key install` again |
 | `KILL_FAILED` | 5 | the server did not stop session … | you may lack the right to stop another user's session |
-| `KIND_UNSUPPORTED` | 2 | …: kind … has no type | pick a kind komando knows: `komando conn add --help` lists them |
+| `KIND_UNSUPPORTED` | 2 | …: kind … has no type | pick a kind komando knows: `komando --help` lists the types, and each type's --help its providers |
 | `KOMANDO_MISSING` | 3 | komando is not installed on the server, so no gate line can run it | fix it on the server as the message says, then run `komando credential key install` again |
 | `KUBECONFIG` | 2 | conn …: … | import it again with `komando import kubeconfig` |
 | `LOGIN_FAILED` | 4 | the login to … ended early (…) | a person reads the whole log in … |
@@ -168,7 +168,7 @@ This page is made from the code (`komando schema` lists the same under
 | `PROTECTED_TARGET` | 6 | a change action on protected conn …: … | check with --dry-run, ask the user; once they agree, run it again with --yes (komando then asks them in a window on their screen) |
 | `PROXY_FAILED` | 4 | proxy command for …: … | check the program in --proxy-command is installed |
 | `PROXY_NOT_FIRST` | 2 | … has a proxy command but is reached through another hop | a proxy command can only start a path; put that server first in --via |
-| `QUEUE_AUTH` | 4 | the brokers refused the login: … | check the user in the URL, the sasl= option and the password reference (`komando conn show NAME`) |
+| `QUEUE_AUTH` | 4 | the brokers refused the login: … | check the user in the URL, the sasl= option and the password reference (`komando queue kafka show NAME`) |
 | `QUEUE_CONNECT` | 4 | cannot connect to …: … | run `komando test TARGET` to check reachability, or reach the server --via an SSH server that can |
 | `QUEUE_DENIED` | 5 | the server refused the vhost …: … | check the vhost in the URL's path (%2F is the default vhost "/") and that the user has permissions on it |
 | `QUEUE_ERROR` | 5 | …: could not give back the messages peek pulled: …; nothing is lost | Pub/Sub gives the messages out again once the subscription's ack deadline has passed |
@@ -177,7 +177,7 @@ This page is made from the code (`komando schema` lists the same under
 | `READ_FAILED` | 5 | cannot read …: … | run it again; the output was cut (raise --max-output?) |
 | `READ_ONLY_VIOLATION` | 6 | --read-only, but the command is not known to only read (…) | --read-only runs only what komando knows only reads: for a server's state use komando logs, fs cat, or exec --read-only with a read command; otherwise tell the user what the command does, then run it without --read-only (a protected server also needs --yes) |
 | `REFERENCE_UNSUPPORTED` | 2 | … holds the old marker of a secret, which komando no longer reads; nothing was written | write … instead; `komando credential list` names the saved credentials |
-| `REGISTRY_AUTH` | 4 | the registry refused to list its repositories: … | the login may read images but not list every repository: name one with `komando registry oci image list NAME REPO`; else check the user in the conn URL and its --password-ref |
+| `REGISTRY_AUTH` | 4 | the registry refused to list its repositories: … | the login may read images but not list every repository: name one with `komando registry oci image list NAME REPO`; else check the user in the conn URL and its --credential |
 | `REGISTRY_ERROR` | 5 | the registry did not say the image's digest | run it again; if it keeps failing, the registry may not support this image format |
 | `REGISTRY_RATE_LIMIT` | 5 | the registry turned the request down: too many requests (Docker Hub's pull limit) | the registry limits how many requests it takes (Docker Hub: pulls per 6 hours, fewer without a login); wait and run it again |
 | `REGISTRY_TLS` | 4 | the registry's TLS certificate is for another name: … | use the host name the certificate is for in the conn URL; with --via the server on the path looks the name up (its /etc/hosts applies) |
@@ -241,7 +241,7 @@ This page is made from the code (`komando schema` lists the same under
 | `SOURCE_BUILD` | 8 | this komando was built from source (version …), so update does not replace it | build it again (git pull, then make build), or install a release with the install line: https://github.com/sgnd/komando#install |
 | `SOURCE_EMPTY` | 3 | … has no files to sync, so --delete would remove everything in …; nothing was deleted | check the source path |
 | `SQL_HIDDEN_CODE` | 2 | -- is followed by a non-ASCII byte | put a space after -- to start a comment: whether this one starts a comment depends on the server's character set |
-| `SQL_SAFE_SETTINGS_REQUIRED` | 6 | this user's queries are read as …, not ClickHouse SQL | komando checks ClickHouse SQL; use a user whose settings profile keeps dialect = 'clickhouse' (`komando conn edit NAME --url URL`) |
+| `SQL_SAFE_SETTINGS_REQUIRED` | 6 | this user's queries are read as …, not ClickHouse SQL | komando checks ClickHouse SQL; use a user whose settings profile keeps dialect = 'clickhouse' (`komando database clickhouse edit NAME --url URL`) |
 | `SQL_STRING_RULES` | 2 | changing … is not allowed in komando db | leave this setting alone: komando checks SQL with the server's default string rules |
 | `SQL_TX_CHECK_REQUIRED` | 6 | statement … (…) ended komando's transaction, so komando stopped (…) | leave transactions to komando, and tell the user: what ran before this point may have been committed; look at the data with `komando database KIND query NAME -- SELECT ...` |
 | `SQL_TX_CONTROL` | 2 | … is not allowed in komando db | leave transactions to komando: without --write it runs a read-only transaction, with --write one transaction that --dry-run rolls back |
@@ -255,7 +255,7 @@ This page is made from the code (`komando schema` lists the same under
 | `SSH_KEY_NOT_FOUND` | 3 | no SSH key named … | see them with `komando credential key list` |
 | `SSM_FAILED` | 4 | AWS Session Manager could not open a session to the instance | check the instance ID, its SSM agent and your AWS login (`komando login aws`) |
 | `STATE_CORRUPT` | 1 | nothing was changed: … | the key does not open every record: restore the komando folder from a backup; if komando then calls it an older copy, run `komando doctor --accept-old-copy` |
-| `STORAGE_AUTH` | 4 | an azblob conn needs the storage account's key or a SAS token | store the account key or a SAS token with `komando credential token add NAME` and pass --password-ref credential:NAME |
+| `STORAGE_AUTH` | 4 | an azblob conn needs the storage account's key or a SAS token | store the account key or a SAS token with `komando credential token add NAME` and pass --credential NAME |
 | `STORAGE_CONNECT` | 4 | komando could not reach the bucket or file server | run `komando test TARGET` to check reachability |
 | `STORAGE_ERROR` | 5 | the file is in use | another program has the file open; close it there and run it again |
 | `STORAGE_TLS` | 4 | the storage server's TLS certificate does not verify: … | if the server uses a self-signed certificate you trust, add ?tls=skip-verify to the conn URL |
@@ -296,7 +296,7 @@ This page is made from the code (`komando schema` lists the same under
 | `UNSAFE_PATH` | 5 | path … leads outside …; nothing outside the folder was written | rename the file so it has no .. in its path |
 | `UNSUPPORTED_PLATFORM` | 8 | there is no komando release for … | build komando from source: https://github.com/sgnd/komando#install |
 | `UPLOAD_NOT_RENAMED` | 5 | could not rename the upload into place: …; the old file was removed | the new content is on the server as …: rename it by hand |
-| `URL_HAS_PASSWORD` | 2 | a conn URL holds no password | remove the password from the URL, store it with `komando credential password add NAME`, then pass --password-ref credential:NAME |
+| `URL_HAS_PASSWORD` | 2 | a conn URL holds no password | remove the password from the URL, store it with `komando credential password add NAME`, then pass --credential NAME |
 | `USAGE` | 2 | --… and --unset … contradict each other | pass one of them |
 | `VALIDATION_FAILED` | 8 | --validate rejected the new file: …; the file was not changed | fix the content and run it again |
 | `VAULT_CHANGED` | 8 | …; nothing was changed | run it again |
