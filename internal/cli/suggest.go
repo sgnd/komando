@@ -167,7 +167,8 @@ var foreignWords = map[string]string{
 
 // foreignCommand is the komando command for a foreign word at the top
 // level, given the words after it. A delete word followed by a komando
-// noun means that noun's rm (`komando delete NOUN x` is `NOUN rm x`).
+// noun means that noun's rm (`komando delete NOUN x` is `NOUN rm x`), and
+// followed by the name of a saved entry, that entry's own remove.
 func foreignCommand(root *cobra.Command, word string, rest []string) (string, bool) {
 	cmd, ok := foreignWords[strings.ToLower(word)]
 	if !ok {
@@ -180,6 +181,14 @@ func foreignCommand(root *cobra.Command, word string, rest []string) (string, bo
 			}
 		}
 		if len(rest) == 1 {
+			// the entry's own remove when the name is one a person saved
+			if st, err := loadState(); err == nil {
+				if kind, have, found := st.FindName(rest[0]); found {
+					if path := sameVerbPath(root, st, kind, have, "remove"); path != nil {
+						return strings.Join(path, " ") + " " + have, true
+					}
+				}
+			}
 			return "host ssh remove " + rest[0], true
 		}
 	}
