@@ -546,14 +546,6 @@
 "conn edit"	netread	conn.edit	SSH_GATE_REFUSED|komando conn edit is refused for a key: it changes komando's own setup on this computer (servers, VPNs, settings, rules, secrets, keys, recipes or komando itself); the gate runs commands on servers, not on this computer
 "conn edit"	read	conn.edit	SSH_GATE_REFUSED|komando conn edit is refused for a key: it changes komando's own setup on this computer (servers, VPNs, settings, rules, secrets, keys, recipes or komando itself); the gate runs commands on servers, not on this computer
 "conn edit"	shell	conn.edit	SSH_GATE_REFUSED|komando conn edit is refused for a key: it changes komando's own setup on this computer (servers, VPNs, settings, rules, secrets, keys, recipes or komando itself); the gate runs commands on servers, not on this computer
-"conn kinds --help"	full	conn.kinds	runs
-"conn kinds --help"	netread	conn.kinds	runs
-"conn kinds --help"	read	conn.kinds	runs
-"conn kinds --help"	shell	conn.kinds	runs
-"conn kinds"	full	conn.kinds	runs
-"conn kinds"	netread	conn.kinds	runs
-"conn kinds"	read	conn.kinds	runs
-"conn kinds"	shell	conn.kinds	runs
 "conn list --help"	full	conn.list	runs
 "conn list --help"	netread	conn.list	runs
 "conn list --help"	read	conn.list	runs
@@ -2222,22 +2214,6 @@
 "host --help"	netread	host	runs
 "host --help"	read	host	runs
 "host --help"	shell	host	runs
-"host ca --help"	full	host.ca	runs
-"host ca --help"	netread	host.ca	runs
-"host ca --help"	read	host.ca	runs
-"host ca --help"	shell	host.ca	runs
-"host ca revoke --help"	full	host.ca.revoke	runs
-"host ca revoke --help"	netread	host.ca.revoke	runs
-"host ca revoke --help"	read	host.ca.revoke	runs
-"host ca revoke --help"	shell	host.ca.revoke	runs
-"host ca revoke"	full	host.ca.revoke	SSH_GATE_REFUSED|komando host ca revoke is refused for a key: it changes komando's own setup on this computer (servers, VPNs, settings, rules, secrets, keys, recipes or komando itself); the gate runs commands on servers, not on this computer
-"host ca revoke"	netread	host.ca.revoke	SSH_GATE_REFUSED|komando host ca revoke is refused for a key: it changes komando's own setup on this computer (servers, VPNs, settings, rules, secrets, keys, recipes or komando itself); the gate runs commands on servers, not on this computer
-"host ca revoke"	read	host.ca.revoke	SSH_GATE_REFUSED|komando host ca revoke is refused for a key: it changes komando's own setup on this computer (servers, VPNs, settings, rules, secrets, keys, recipes or komando itself); the gate runs commands on servers, not on this computer
-"host ca revoke"	shell	host.ca.revoke	SSH_GATE_REFUSED|komando host ca revoke is refused for a key: it changes komando's own setup on this computer (servers, VPNs, settings, rules, secrets, keys, recipes or komando itself); the gate runs commands on servers, not on this computer
-"host ca"	full	host.ca	runs
-"host ca"	netread	host.ca	runs
-"host ca"	read	host.ca	runs
-"host ca"	shell	host.ca	runs
 "host ssh --help"	full	host.ssh	runs
 "host ssh --help"	netread	host.ssh	runs
 "host ssh --help"	read	host.ssh	runs
@@ -2374,14 +2350,6 @@
 "host ssh"	netread	host.ssh	runs
 "host ssh"	read	host.ssh	runs
 "host ssh"	shell	host.ssh	runs
-"host ssh-command --help"	full	host.ssh-command	runs
-"host ssh-command --help"	netread	host.ssh-command	runs
-"host ssh-command --help"	read	host.ssh-command	runs
-"host ssh-command --help"	shell	host.ssh-command	runs
-"host ssh-command"	full	host.ssh-command	runs
-"host ssh-command"	netread	host.ssh-command	runs
-"host ssh-command"	read	host.ssh-command	runs
-"host ssh-command"	shell	host.ssh-command	runs
 "host winrm --help"	full	host.winrm	runs
 "host winrm --help"	netread	host.winrm	runs
 "host winrm --help"	read	host.winrm	runs
@@ -3630,14 +3598,6 @@
 "registry"	netread	registry	runs
 "registry"	read	registry	runs
 "registry"	shell	registry	runs
-"rename --help"	full	rename	runs
-"rename --help"	netread	rename	runs
-"rename --help"	read	rename	runs
-"rename --help"	shell	rename	runs
-"rename"	full	rename	SSH_GATE_REFUSED|komando rename is refused for a key: it changes komando's own setup on this computer (servers, VPNs, settings, rules, secrets, keys, recipes or komando itself); the gate runs commands on servers, not on this computer
-"rename"	netread	rename	SSH_GATE_REFUSED|komando rename is refused for a key: it changes komando's own setup on this computer (servers, VPNs, settings, rules, secrets, keys, recipes or komando itself); the gate runs commands on servers, not on this computer
-"rename"	read	rename	SSH_GATE_REFUSED|komando rename is refused for a key: it changes komando's own setup on this computer (servers, VPNs, settings, rules, secrets, keys, recipes or komando itself); the gate runs commands on servers, not on this computer
-"rename"	shell	rename	SSH_GATE_REFUSED|komando rename is refused for a key: it changes komando's own setup on this computer (servers, VPNs, settings, rules, secrets, keys, recipes or komando itself); the gate runs commands on servers, not on this computer
 "schema --help"	full	schema	runs
 "schema --help"	netread	schema	runs
 "schema --help"	read	schema	runs
@@ -3646,30 +3606,6 @@
 "schema"	netread	schema	runs
 "schema"	read	schema	runs
 "schema"	shell	schema	runs
-"secret --help"	full	secret	runs
-"secret --help"	netread	secret	runs
-"secret --help"	read	secret	runs
-"secret --help"	shell	secret	runs
-"secret check --help"	full	secret.check	SSH_GATE_REFUSED|komando secret check needs a person at a terminal on this computer; a key cannot run it
-"secret check --help"	netread	secret.check	SSH_GATE_REFUSED|komando secret check needs a person at a terminal on this computer; a key cannot run it
-"secret check --help"	read	secret.check	SSH_GATE_REFUSED|komando secret check needs a person at a terminal on this computer; a key cannot run it
-"secret check --help"	shell	secret.check	SSH_GATE_REFUSED|komando secret check needs a person at a terminal on this computer; a key cannot run it
-"secret check"	full	secret.check	SSH_GATE_REFUSED|komando secret check needs a person at a terminal on this computer; a key cannot run it
-"secret check"	netread	secret.check	SSH_GATE_REFUSED|komando secret check needs a person at a terminal on this computer; a key cannot run it
-"secret check"	read	secret.check	SSH_GATE_REFUSED|komando secret check needs a person at a terminal on this computer; a key cannot run it
-"secret check"	shell	secret.check	SSH_GATE_REFUSED|komando secret check needs a person at a terminal on this computer; a key cannot run it
-"secret cp --help"	full	secret.cp	runs
-"secret cp --help"	netread	secret.cp	runs
-"secret cp --help"	read	secret.cp	runs
-"secret cp --help"	shell	secret.cp	runs
-"secret cp"	full	secret.cp	SSH_GATE_REFUSED|komando secret cp is refused for a key: it changes komando's own setup on this computer (servers, VPNs, settings, rules, secrets, keys, recipes or komando itself); the gate runs commands on servers, not on this computer
-"secret cp"	netread	secret.cp	SSH_GATE_REFUSED|komando secret cp is refused for a key: it changes komando's own setup on this computer (servers, VPNs, settings, rules, secrets, keys, recipes or komando itself); the gate runs commands on servers, not on this computer
-"secret cp"	read	secret.cp	SSH_GATE_REFUSED|komando secret cp is refused for a key: it changes komando's own setup on this computer (servers, VPNs, settings, rules, secrets, keys, recipes or komando itself); the gate runs commands on servers, not on this computer
-"secret cp"	shell	secret.cp	SSH_GATE_REFUSED|komando secret cp is refused for a key: it changes komando's own setup on this computer (servers, VPNs, settings, rules, secrets, keys, recipes or komando itself); the gate runs commands on servers, not on this computer
-"secret"	full	secret	runs
-"secret"	netread	secret	runs
-"secret"	read	secret	runs
-"secret"	shell	secret	runs
 "snippet --help"	full	snippet	runs
 "snippet --help"	netread	snippet	runs
 "snippet --help"	read	snippet	runs
