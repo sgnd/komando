@@ -191,11 +191,14 @@ func TestWindowTextNotOnHelperCommandLine(t *testing.T) {
 		}
 		runs := helperRuns(t, log)
 		noMark(t, runs)
-		if len(runs) != 2 || runs[0].File != text || !slices.Contains(runs[1].Args, loginAskPrompt) {
-			t.Fatalf("want the text in the first window's file, then the password field: %+v", runs)
+		if len(runs) != 2 || runs[0].Path == "" || !slices.Contains(runs[1].Args, loginAskPrompt) {
+			t.Fatalf("want a file for the first window, then the password field: %+v", runs)
+		}
+		if fileOutlivesHandle && runs[0].File != text {
+			t.Errorf("the first window's file holds %q, want the whole text", runs[0].File)
 		}
 		// Windows has no Unix permission bits: rundir.Create limits the file to this user there
-		if runtime.GOOS != "windows" && runs[0].Mode != 0o600 {
+		if fileOutlivesHandle && runs[0].Mode != 0o600 {
 			t.Errorf("the file was %o, want 600", runs[0].Mode)
 		}
 		if _, err := os.Stat(runs[0].Path); !errors.Is(err, fs.ErrNotExist) {
@@ -203,6 +206,11 @@ func TestWindowTextNotOnHelperCommandLine(t *testing.T) {
 		}
 	})
 }
+
+// fileOutlivesHandle: the stand-in can read kdialog's file after komando
+// closes it. On Windows rundir.Create's file goes with its handle; kdialog
+// itself runs on Linux and BSD only.
+var fileOutlivesHandle = runtime.GOOS != "windows"
 
 // dialogTools are the stand-in as zenity and as kdialog.
 func dialogTools(t *testing.T) map[string]dialogTool {
@@ -306,7 +314,7 @@ func TestDialogRequestTag(t *testing.T) {
 				}
 			}
 			slices.Sort(shown)
-			if !slices.Equal(shown, texts) {
+			if (tool == "zenity" || fileOutlivesHandle) && !slices.Equal(shown, texts) {
 				t.Errorf("text windows showed %q, want %q", shown, texts)
 			}
 		})
