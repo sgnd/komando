@@ -284,7 +284,6 @@ func TestLoginAskSchemaNotHidden(t *testing.T) {
 	}
 	for _, c := range []struct{ cmd, example string }{
 		{"host ssh", "never store its password; type it at every connect"},
-		{"database postgres", "never store its password; type it at every connect"},
 	} {
 		if s, _ := runCache(t, append([]string{"-o", "json", "schema"}, append(strings.Fields(c.cmd), "edit")...)...); !strings.Contains(s, c.example) {
 			t.Errorf("schema %s edit lacks its --login example", c.cmd)

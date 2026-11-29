@@ -292,6 +292,9 @@ func buildLeaf(l capability.Leaf, h handler) *cobra.Command {
 			if len(args) == 0 && l.Type == "host" && formAddCmd(cmd) { // a server's add alone asks, or says how
 				return formOrUsage(cmd, strings.Join(l.Key.Path()[:len(l.Key.Path())-1], " "), "komando "+strings.Join(l.Key.Path(), " ")+" web1 deploy@10.0.0.5")
 			}
+			if k := connAddKinds[familyOfType(l.Type)]; len(args) == 0 && l.Verb == "add" && k.what != "" && formAddCmd(cmd) { // an entry's add alone asks, or says how
+				return formOrUsage(cmd, strings.Join(l.Key.Path()[:len(l.Key.Path())-1], " "), k.example)
+			}
 			if len(args) < least || most >= 0 && len(args) > most {
 				return out.Usage("%s takes %s", strings.Join(l.Key.Path(), " "), strings.Join(use[1:], " "))
 			}

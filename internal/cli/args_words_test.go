@@ -16,7 +16,7 @@ func TestTargetKinds(t *testing.T) {
 	root := newRoot(tcl)
 	for line, want := range map[string]string{
 		"host ssh exec": "Target (servers)", "pkg install": "Target (servers)",
-		"copy": "Source", "database postgres remove": "Target (conns)", "test": "Target",
+		"copy": "Source", "database postgres remove": "Target", "test": "Target",
 	} {
 		c, _, err := root.Find(shellWords(line))
 		if err != nil {

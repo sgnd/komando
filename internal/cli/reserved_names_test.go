@@ -37,11 +37,11 @@ func TestReservedCloudNames(t *testing.T) {
 		t.Fatal(err)
 	}
 	_, text := runMain(t, "login", "aws", "--dry-run", "--profile", "komando-test-none")
-	if !strings.Contains(text, "`komando host rename aws NEW`") {
+	if !strings.Contains(text, "`komando host ssh rename aws NEW`") {
 		t.Errorf("login aws: no note about the server named aws: %s", text)
 	}
 	_, text = runMain(t, "doctor")
-	if !strings.Contains(text, `"name":"host:aws","ok":true,"warning":true`) || !strings.Contains(text, "komando host rename aws NEW") {
+	if !strings.Contains(text, `"name":"host:aws","ok":true,"warning":true`) || !strings.Contains(text, "komando host ssh rename aws NEW") {
 		t.Errorf("doctor: %s", text)
 	}
 }
