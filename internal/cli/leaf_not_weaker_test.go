@@ -5,6 +5,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/spf13/cobra"
+
 	"github.com/sgnd/komando/internal/capability"
 )
 
@@ -46,7 +48,7 @@ func TestLeafNotWeaker(t *testing.T) {
 	for _, l := range capability.All() {
 		got := leafTier(l.Key)
 		for _, id := range slices.Concat(l.Today, l.Carries) {
-			want := todayTier(cmdKeys[id])
+			want := todayTierOf(id)
 			if int(got) >= int(want) {
 				continue
 			}
@@ -64,11 +66,57 @@ func TestLeafNotWeaker(t *testing.T) {
 	}
 }
 
+// TestGoneCarriedRunsNotWeaker: until the switch to the v2.7 rows a leaf
+// runs today's rows (riskRows), so each command the cut removed is carried
+// by a command that runs at least as strict as it did (the old edit's
+// protection-off row lives on in every type's edit, C564).
+func TestGoneCarriedRunsNotWeaker(t *testing.T) {
+	byID := map[string]*cobra.Command{}
+	for _, c := range allCommands(newRoot(tcl)) {
+		byID[cmdID(c)] = c
+	}
+	n := 0
+	for _, l := range capability.All() {
+		c, ok := byID[strings.Join(l.Key.Path(), ".")]
+		if !ok {
+			continue
+		}
+		for _, id := range slices.Concat(l.Today, l.Carries) {
+			if _, live := cmdKeys[id]; live {
+				continue
+			}
+			n++
+			want, got := todayTierOf(id), todayHighest(c)
+			if _, ok := notWeakerExceptions[l.Key.String()+" | "+id]; got < want && !ok {
+				t.Errorf("%s: carries %s, which was %s, but runs at most %s", cmdID(c), id, want, got)
+			}
+		}
+	}
+	if n == 0 {
+		t.Fatal("no removed command is carried by a command: the check ran over nothing")
+	}
+}
+
+// todayTierOf is the highest tier of id's rows today. A command the cut
+// removed has no safety key any more: its rows are read by today's key.
+func todayTierOf(id string) tier {
+	key, ok := cmdKeys[id]
+	if !ok {
+		k := capability.TodayKeys()[id]
+		key = safetyKey{k.Type, k.Area, k.Verb}
+	}
+	return todayTier(key)
+}
+
+// todayRows are today's rows as riskRows starts, before dropRemoved takes
+// the rows of a key no command has any more.
+var todayRows = append(rowsOf(capability.TodayRows()), tableRows(capability.TierRows())...)
+
 // todayTier is the highest tier of today's rows for key, whatever their
 // condition.
 func todayTier(key safetyKey) tier {
 	best := tierRead
-	for _, r := range riskRows {
+	for _, r := range todayRows {
 		if r.key == key && r.tier > best {
 			best = r.tier
 		}
@@ -89,12 +137,7 @@ func leafTier(k capability.Key) capability.Tier {
 func exceptionUsed(pair string) bool {
 	for _, l := range capability.All() {
 		for _, id := range slices.Concat(l.Today, l.Carries, []string{strings.Join(l.Key.Path(), ".")}) {
-			key, ok := cmdKeys[id]
-			if !ok { // moved: today's key, as TestLeafFloorNotWeaker reads it
-				k := capability.TodayKeys()[id]
-				key = safetyKey{k.Type, k.Area, k.Verb}
-			}
-			if l.Key.String()+" | "+id == pair && int(leafTier(l.Key)) < int(todayTier(key)) {
+			if l.Key.String()+" | "+id == pair && int(leafTier(l.Key)) < int(todayTierOf(id)) {
 				return true
 			}
 		}

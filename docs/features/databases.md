@@ -36,8 +36,9 @@ The kind comes from the start of the URL:
 | SQLite | `sqlite:///var/lib/app.db` (a file on this computer; on Windows `sqlite://C:\data\app.db`) |
 | MongoDB | `mongodb://app@db1.internal:27017,db2.internal/shop?replicaSet=rs0&authSource=admin` (Atlas: `mongodb+srv://app@cluster0.abcde.mongodb.net/shop`). See [MongoDB](#mongodb). |
 
-`komando conn kinds` lists every kind, including caches, queues, storage,
-clusters and registries.
+`komando schema database postgres add` lists the kinds that add takes, with
+their URL schemes and an example (the other types have their own
+`add`: `komando schema cache redis add`, and so on).
 
 Never put the password in the URL; komando refuses it. `--ask-password`
 asks for it (hidden) and keeps it in the vault as `credential:prod-db-pass`.
@@ -70,13 +71,13 @@ time instead, with `--login ask`:
 
 ```bash
 komando database postgres add prod-db postgres://app@10.0.0.5:5432/app --via web1 --login ask
-komando conn edit prod-db --login ask        # stop using the stored password
-komando conn edit prod-db --login password --ask-password   # back to a stored one
+komando database postgres edit prod-db --login ask   # stop using the stored password
+komando database postgres edit prod-db --login password --ask-password   # back to a stored one
 ```
 
-`--login` takes the words `conn show` and `list` print in their `login`
+`--login` takes the words `database postgres show` and `list` print in their `login`
 field: `ask` (a person types the password at every connect; never
-stored), `password` (a stored one: `--ask-password` or `--password-ref`)
+stored), `password` (a stored one: `--ask-password` or `--credential`)
 or `none` (komando sends no password of its own: the URL's own login, a
 cloud login, or none). A login-ask conn asks as a
 [login-ask server](servers.md#type-the-password-each-time---login-ask)
@@ -94,7 +95,7 @@ nothing counts as where it goes. An agent's `database KIND backup` and `restore`
 of such a conn stop too: the dump tool would get the password in its environment, where
 the agent's own programs could read it; run those yourself. A file
 (SQLite) or a cluster has no password to type: `--login ask` is refused
-there. A conn has no `komando login`, so every command asks; use TLS
+there. A conn has no kept login, so every command asks; use TLS
 (`sslmode=verify-full`, `tls=true`) so the server is checked before the
 password goes out.
 
@@ -115,11 +116,11 @@ ends with a hint that names the next command to run, with your conn in it.
 ```bash
 komando list kind:db                         # your databases
 komando test kind:db                         # reachable? does the password work?
-komando conn show prod-db                    # its settings (passwords stay references)
-komando conn edit prod-db --add-tag critical
-komando conn edit prod-db --protected        # every change then needs a person's yes
-komando conn rename prod-db shop-db          # every reference follows
-komando conn rm staging-db                   # komando forgets it; the database is untouched
+komando database postgres show prod-db      # its settings (passwords stay references)
+komando database postgres edit prod-db --add-tag critical
+komando database postgres edit prod-db --protected # every change then needs a person's yes
+komando database postgres rename prod-db shop-db # every reference follows
+komando database postgres remove staging-db # komando forgets it; the database is untouched
 ```
 
 - Conns use the same targets as servers (`@group`, `tag:prod`, `*-db`,
@@ -133,22 +134,15 @@ komando conn rm staging-db                   # komando forgets it; the database 
 ## Look at tables
 
 ```bash
-komando db schema prod-db                    # list tables
-komando db schema prod-db users orders       # columns, types, indexes, foreign keys, checks
+komando database postgres query prod-db "select table_name from information_schema.tables where table_schema = 'public'"   # list tables
+komando database postgres query prod-db "select column_name, data_type, is_nullable from information_schema.columns where table_name = 'users'"   # columns and types
+komando database postgres shell prod-db       # then \d lists the tables, and \d users shows columns, indexes, foreign keys and checks
 ```
 
-Typed alone, `komando db schema` asks which database, then which tables.
-
-```text
-TABLE   TYPE   ROWS (EST.)
-orders  table  18230
-users   table  1204
-```
-
-- `db schema` shows tables in the order you name them, and marks
-  `auto_increment` and `generated always as identity` columns.
-- Tables in the `public` schema show without it; others as
-  `schema.table`.
+The catalog differs by kind. `information_schema` answers on PostgreSQL,
+MySQL, SQL Server, Snowflake and BigQuery; Oracle has `all_tab_columns`,
+ClickHouse `system.columns`, SQLite `pragma table_info(users)`, and MongoDB
+`{"listCollections": 1}`. The sections below give the first queries of each.
 
 ## Run a query
 
@@ -166,7 +160,7 @@ id    email
 Queries only read unless you add `--write` (see [Change data](#change-data)).
 
 ```bash
-komando db explain prod-db "select * from orders where user_id = 42"
+komando database postgres query prod-db "explain select * from orders where user_id = 42"
 komando database postgres query prod-db --file report.sql   # SQL from a file (--file - reads stdin)
 ```
 
@@ -210,7 +204,7 @@ and `--max-output` bytes. A cut result says which cap it hit:
 more, or give one conn its own limit:
 
 ```bash
-komando conn edit prod-db --option statement_timeout=10s
+komando database postgres edit prod-db --option statement_timeout=10s
 ```
 
 `--timeout` on the command line always wins.
@@ -221,7 +215,7 @@ columns that hold other personal data (names, addresses) to hide them
 whole, for the agent: see [Personal data](safety.md#personal-data).
 
 ```bash
-komando conn edit prod-db --option 'mask_columns=full_name address birth_date'
+komando database postgres edit prod-db --option 'mask_columns=full_name address birth_date'
 ```
 
 An AI agent's query that names such a column (to rename it, compute from
@@ -298,7 +292,7 @@ The seatbelts:
   dry run runs nothing and only shows the plan. A function you call by name
   (`SELECT reset_ids()`) runs, and what it does outside the transaction
   (a sequence, a file) stays.
-- `db explain --analyze` really runs the query, so a query that changes data
+- `explain analyze` really runs the query, so a query that changes data
   needs `--write` there too.
 
 These checks catch mistakes. For real limits, give komando a database user
@@ -531,103 +525,98 @@ Plain SQL that psql and mysql can also read:
 
 ## Check on a database
 
+Health, sessions and sizes are queries against the server's own views
+(PostgreSQL here; the sections for each kind give theirs):
+
 ```bash
-komando db info prod-db                   # version, uptime, size, connections, primary or replica
-komando db activity prod-db               # what runs now: pid, user, how long, the query (--all adds idle ones)
-komando db locks prod-db                  # who waits, and the session holding the lock
-komando db sizes prod-db -n 10            # databases, biggest tables and indexes
-komando db explain prod-db --analyze "select ..."   # real timings (MariaDB: ANALYZE)
+komando database postgres query prod-db "select version(), now() - pg_postmaster_start_time() as uptime, pg_size_pretty(pg_database_size(current_database())) as size"
+komando database postgres query prod-db "select pid, usename, now() - query_start as running, state, left(query, 80) as query from pg_stat_activity where state != 'idle'"   # what runs now
+komando database postgres query prod-db "select pid, pg_blocking_pids(pid) as blocked_by from pg_stat_activity where cardinality(pg_blocking_pids(pid)) > 0"   # who waits, and who holds the lock
+komando database postgres query prod-db "select relname, pg_size_pretty(pg_total_relation_size(relid)) as size from pg_stat_user_tables order by pg_total_relation_size(relid) desc limit 10"   # biggest tables
 ```
-
-```text
-conn:    prod-db
-kind:    postgres
-uptime:  12d
-size:    7.5 GiB
-```
-
-(The full answer also has the version, the connections and whether it is
-a primary or a replica.)
 
 Stop a slow query:
 
 ```bash
-komando db kill prod-db 4821 --dry-run    # which query it would stop
-komando db kill prod-db 4821              # cancel the query; the client stays connected
-komando db kill prod-db 4821 --session    # end the whole connection
+komando database postgres query prod-db --write --dry-run "select pg_cancel_backend(4821)"   # says it would be blocked, runs nothing
+komando database postgres query prod-db --write --allow-dangerous "select pg_cancel_backend(4821)"      # cancel the query; the client stays connected
+komando database postgres query prod-db --write --allow-dangerous "select pg_terminate_backend(4821)"   # end the whole connection
 ```
 
-Ending a whole connection is destructive: at your terminal komando asks
-you first; an AI agent or a script adds `--allow-dangerous` after a person
-agrees.
+Stopping a session is dangerous: at your terminal komando asks you first; an
+AI agent or a script adds `--allow-dangerous` after a person agrees.
 
-- Text output shows sizes (`7.5 MiB`) and durations (`3h`). JSON keeps the
-  raw numbers (`size_bytes`, `running_seconds`).
-- SQLite has no server sessions, so `activity`, `locks` and `kill` do not
-  apply to it.
-- SQL Server can only end a whole session (`KILL`), so `db kill` needs
-  `--session` there.
-- On Oracle the PID is the session's SID (`db activity` shows it, with
-  its serial#).
-- On ClickHouse the PID is a number `db activity` makes from the query's
-  `query_id`; `db kill` stops that query, and there is no `--session` or
-  `db locks`.
-- On Snowflake, too, the PID is a number `db activity` makes from the query
-  ID; `db kill` cancels the query (`SYSTEM$CANCEL_QUERY`), and `--session`
-  ends its session. There is no `db locks`.
-- On BigQuery the PID is a number `db activity` makes from the job ID;
-  `db kill` cancels the job. There is no `--session` or `db locks`.
-- On MongoDB the PID is the operation's `opid` that `db activity` shows;
-  `db kill` stops that operation (`killOp`) and the client stays
-  connected. There is no `--session` or `db locks`.
+- SQLite has no server sessions, so there is nothing to list or stop.
+- MySQL and MariaDB: `show full processlist`, then `kill query 4821` (the
+  query) or `kill 4821` (the connection).
+- SQL Server can only end a whole session: `kill 57`. The sessions are in
+  `sys.dm_exec_requests`.
+- Oracle: `v$session` lists sessions with their SID and serial#;
+  `alter system cancel sql 'SID, SERIAL#'` stops the running call
+  (Oracle 18c and later), `alter system kill session 'SID, SERIAL#'` ends the session.
+- ClickHouse: `system.processes`, then `kill query where query_id = '...'`.
+- Snowflake: `information_schema.query_history()`, then
+  `select system$cancel_query('QUERY_ID')`.
+- BigQuery: `region-LOCATION.INFORMATION_SCHEMA.JOBS`, then
+  `call bq.jobs.cancel('JOB_ID')`.
+- MongoDB: `{"currentOp": 1, "$all": true, "$db": "admin"}` lists the
+  operations and `{"killOp": 1, "op": 12345, "$db": "admin"}` stops one; the
+  client stays connected.
 
 ## Users and grants
 
+A user's password comes from a saved credential, so it is never typed on a
+command line or shown:
+
 ```bash
-komando credential password add app-ro-pass                                  # the password goes to the vault first
-komando db user add prod-db app_ro --password-ref credential:app-ro-pass
-komando db grant prod-db app_ro --privileges SELECT --on all-tables:public
-komando db user show prod-db app_ro                             # what it may do now
-komando db user list prod-db                                    # all users and roles
-komando db user passwd prod-db app_ro --password-ref credential:app-ro-pass-2
-komando db revoke prod-db app_ro --privileges SELECT --on all-tables:public
-komando db user rm prod-db app_ro
-komando db grant staging-db app --privileges SELECT,INSERT --on 'shop.*' --from-host '10.0.%'   # a MySQL conn
+komando credential password add app-ro-pass                                  # asks for the password, hidden
+komando database postgres user add prod-db app_ro --credential app-ro-pass --dry-run   # shows the statement, password hidden
+komando database postgres user add prod-db app_ro --credential app-ro-pass --allow-dangerous
+komando database postgres user edit prod-db app_ro --credential app-ro-pass-2 --allow-dangerous   # a new password
+komando database mysql user add staging-db app --credential app-pass --from-host '10.0.%' --allow-dangerous
 ```
 
-Typed alone, `komando db user add` asks which database, the user, then
-where the password is kept. To change the password of the conn's own
-user, see [Rotate passwords](rotate.md).
+`user add` and `user edit` work on PostgreSQL, MySQL, SQL Server, Oracle and
+ClickHouse. PostgreSQL gets a SCRAM-SHA-256 verifier and ClickHouse a salted
+SHA-256 hash, both computed by komando, so the password never reaches those
+servers or their logs (`log_statement`, `pg_stat_activity`, `query_log`).
+MySQL, SQL Server and Oracle receive the password itself, which their own
+logs may keep. When the server refuses the statement and quotes it back,
+komando hides the password and the hash in that message too. An AI agent also needs `--yes` and a person's yes before the
+password goes to the conn's server (`SECRET_DESTINATION`).
 
-- `db user add`, `db user passwd`, `db grant` and `db revoke` change who
-  may do what, like `GRANT` or `CREATE USER` sent with `database KIND query`. At
-  your terminal komando asks you to type the user's name; scripts and AI
-  agents add `--allow-dangerous` after a person agrees (`POLICY_BLOCKED`
-  without it). `db user rm` asks the same.
-- Passwords come only from a secret reference. They are never typed on a
-  command line, shown, or written to the audit log (`--dry-run` and the
-  answer show `[hidden]`). PostgreSQL gets a SCRAM-SHA-256 verifier that
-  komando computes, so the password never reaches the server or its logs.
-  For an AI agent, the password needs a person's yes (`--yes`, then the
-  window, `SECRET_DESTINATION`): the conn could be a server the agent set up.
-- `--on` takes `database:NAME`, `schema:NAME`, `table:[SCHEMA.]TABLE` or
-  `all-tables:SCHEMA` on PostgreSQL (`--role ROLE` grants a role instead),
-  and `DB.*`, `DB.TABLE` or `*.*` on MySQL (`--from-host` sets the account host).
-  For SQL Server see [SQL Server](#sql-server), for Oracle [Oracle](#oracle),
-  for ClickHouse [ClickHouse](#clickhouse). On Snowflake, `db user list` and
-  `db user show` read; adding, changing and granting are not available. On
-  BigQuery, users and rights are Google Cloud IAM, so these commands are
-  not available. On MongoDB, `db user list` shows the users of every
-  database (`usersInfo`, never their stored credentials) and `db user show
-  USER` (or `DB.USER`) their roles and the actions the roles give; adding,
-  changing and granting are not available (send `createUser` or
-  `grantRolesToUser` with `database mongodb query --write`, which needs
-  `--allow-dangerous`).
-- Adding users and grants are changes: a protected conn asks first.
-  Removing a user is destructive: at your terminal you type the user's
-  name; an AI agent or a script adds `--allow-dangerous` after a person
-  agrees. A user that still owns objects or has sessions is not removed
-  (`DB_USER_IN_USE`).
+Rights, removing a user and listing users are SQL, sent with
+`database KIND query`:
+
+```bash
+komando database postgres query prod-db --write --allow-dangerous "grant select on all tables in schema public to app_ro"
+komando database postgres query prod-db "select rolname, rolcanlogin from pg_roles"      # all users and roles
+komando database postgres query prod-db --write --allow-dangerous "revoke select on all tables in schema public from app_ro"
+komando database postgres query prod-db --write --allow-dangerous "drop role app_ro"
+komando database mysql query staging-db --write --allow-dangerous "grant select, insert on shop.* to 'app'@'10.0.%'"   # a MySQL conn
+```
+
+To change the password of the conn's own user, see [Rotate passwords](rotate.md).
+
+- Creating a user, setting its password, a statement that grants or revokes
+  rights, and dropping a user are stopped for an AI agent or a script until
+  a person agrees and it adds `--allow-dangerous` (`POLICY_BLOCKED` without
+  it). On a protected conn it also needs `--yes`. At your terminal komando
+  asks you instead: you type the user's name for `user add`, `user edit`
+  and a statement that drops users, and the conn's name for the others.
+- A password typed in a `query` statement (`create role ... password '...'`)
+  is on the command line, and the server receives it in clear, where its
+  statement log can keep it. komando hides it in the answer and in the audit
+  log (`[hidden]`), but use `user add` and `user edit` for a password.
+- Rights follow each kind's SQL: PostgreSQL `grant ... on ... to`, MySQL
+  `grant ... on shop.* to 'user'@'host'`, and for SQL Server, Oracle and
+  ClickHouse see [SQL Server](#sql-server), [Oracle](#oracle) and
+  [ClickHouse](#clickhouse). Snowflake takes `create user` and
+  `grant role ... to user ...`. BigQuery's users and rights are Google Cloud
+  IAM. MongoDB takes `createUser` and `grantRolesToUser`; `usersInfo` reads
+  users and never shows their stored credentials.
+- A user that still owns objects or has sessions is not dropped: the
+  server says why.
 
 ## Interactive SQL shell (for people)
 
@@ -703,7 +692,7 @@ giving them the password:
   without `tls=true` uses no TLS; Oracle's own network encryption, when the
   server turns it on, encrypts but does not prove who the server is. A
   ClickHouse conn without `tls=true` is plain HTTP.
-- komando checks by default. When `database KIND add` (or `conn edit --url`) saves
+- komando checks by default. When `database KIND add` (or `database KIND edit --url`) saves
   such a conn and its URL does not say how to use TLS, komando adds
   `sslmode=verify-full` (Postgres), `tls=true` (MySQL, Oracle, ClickHouse,
   whose port 8123 becomes 8443) or `encrypt=true` (SQL Server) and says so in
@@ -713,7 +702,7 @@ giving them the password:
   to do (the rows below).
 - A conn whose URL turns the check off keeps working. `komando doctor`
   warns about every conn without checked TLS and prints the
-  `komando conn edit NAME --url ...` line that fixes it.
+  `komando database postgres edit NAME --url ...` line that fixes it.
 - A server whose certificate comes from a private CA (your company's, or a
   cloud's own, such as Amazon RDS or Azure Database): store the CA and name
   it with `?ca=`, for Postgres, MySQL, SQL Server, Oracle, ClickHouse,
@@ -737,7 +726,8 @@ giving them the password:
 
 A MongoDB conn takes the same `database mongodb query`, with a command document in
 JSON instead of SQL: its first key names the command, as in `runCommand`.
-`db schema`, `db info`, `db explain` and `db activity` work too.
+Collections, sizes, plans, operations and users are commands too:
+`listCollections`, `collStats`, `explain`, `currentOp` and `usersInfo` read.
 
 ```bash
 komando credential password add shop-mongo-pass
@@ -745,14 +735,13 @@ komando database mongodb add shop-mongo 'mongodb://app@db1.internal,db2.internal
 komando database mongodb query shop-mongo '{"find": "orders", "filter": {"status": "open"}, "sort": {"_id": -1}, "limit": 10}'
 komando database mongodb query shop-mongo '{"aggregate": "orders", "pipeline": [{"$group": {"_id": "$status", "n": {"$sum": 1}}}], "cursor": {}}'
 komando database mongodb query shop-mongo --write '{"update": "orders", "updates": [{"q": {"_id": {"$oid": "5f1d7f1b2c3a4b5c6d7e8f90"}}, "u": {"$set": {"status": "paid"}}}]}'
-komando db schema shop-mongo                      # collections, sizes, indexes
-komando db schema shop-mongo orders               # fields and their types, from a sample
-komando db info shop-mongo                        # version, primary or secondary, sizes
-komando db explain shop-mongo '{"find": "orders", "filter": {"status": "open"}}'   # the plan (--analyze: run it, with the numbers)
-komando db activity shop-mongo                    # what runs now (currentOp); --all for idle connections too
-komando db kill shop-mongo 12345 --dry-run        # the operation it would stop (the pid db activity shows)
-komando db user list shop-mongo                   # users of every database, and their roles
-komando db user show shop-mongo app               # what app may do
+komando database mongodb query shop-mongo '{"listCollections": 1}'                  # collections
+komando database mongodb query shop-mongo '{"collStats": "orders"}'                  # size and indexes of one collection
+komando database mongodb query shop-mongo '{"buildInfo": 1}'                         # version
+komando database mongodb query shop-mongo '{"explain": {"find": "orders", "filter": {"status": "open"}}, "verbosity": "queryPlanner"}'   # the plan
+komando database mongodb query shop-mongo '{"currentOp": 1, "$all": true, "$db": "admin"}'   # what runs now; "$all" adds idle connections
+komando database mongodb query shop-mongo --write --allow-dangerous '{"killOp": 1, "op": 12345, "$db": "admin"}'   # stop one operation
+komando database mongodb query shop-mongo '{"usersInfo": {"forAllDBs": true}}'       # users of every database, and their roles
 ```
 
 - komando rates each command before it sends it, as it does SQL: `find`,
@@ -775,15 +764,13 @@ komando db user show shop-mongo app               # what app may do
   others. `-o text` prints one document per line.
 - Every member of a replica set is reached through `--via`. A private CA
   works with `?tls=true&ca=credential:NAME`.
-- `db explain` takes a read (`find`, `aggregate`, `count`, `distinct`):
-  `queryPlanner`, or with `--analyze` `executionStats`, which runs the read.
-  A command that writes is refused.
-- `db kill` stops one operation (`killOp`); there is no `--session`.
-  `db user list` and `db user show` read users; adding, changing and
-  granting go through `database mongodb query --write`.
-- For SQL databases only: `dump`, `restore`, `locks`, `sizes`, user
-  changes and grants, and `database mongodb shell`. On MongoDB they say so
-  (`NOT_SUPPORTED`). For a backup, see
+- `explain` takes a read (`find`, `aggregate`, `count`, `distinct`):
+  `"verbosity": "queryPlanner"`, or `"executionStats"`, which runs the read.
+- `killOp` stops one operation; it needs `--write --allow-dangerous`. `usersInfo`
+  reads users; adding, changing and granting go through
+  `database mongodb query --write`.
+- For SQL databases only: `backup`, `restore` and `database mongodb shell`.
+  On MongoDB they say so (`NOT_SUPPORTED`). For a backup, see
   [Back up and restore](#back-up-and-restore).
 
 ## SQL Server
@@ -797,10 +784,9 @@ komando database sqlserver add sales 'sqlserver://app@db.internal:1433/sales?enc
 komando database sqlserver query sales "select top (10) id, email from dbo.users order by id desc"
 komando database sqlserver query sales "select * from dbo.users where email = @p1" --arg bob@example.com
 komando database sqlserver query sales --write --dry-run "update dbo.users set plan = 'pro' where id = 42"
-komando db schema sales dbo.orders                  # columns, identity, indexes, foreign keys, checks
-komando db explain sales "select * from dbo.orders where user_id = 42"   # the plan; nothing runs
-komando db info sales
-komando db kill sales 57 --session
+komando database sqlserver query sales "select s.name as [schema], t.name from sys.tables t join sys.schemas s on s.schema_id = t.schema_id"   # tables
+komando database sqlserver query sales "select session_id, status, command, wait_type from sys.dm_exec_requests"   # what runs now
+komando database sqlserver query sales --write --allow-dangerous "kill 57"   # end a session
 ```
 
 - **The URL.** The path is the database. A named instance
@@ -841,20 +827,19 @@ komando db kill sales 57 --session
   a change; what the body does counts when it runs.
 - `BACKUP`, `RESTORE`, `CREATE DATABASE` and `ALTER DATABASE` cannot run in a
   transaction: send them alone, with `--write`; a dry run only reports them.
-- `db explain` shows the plan with `SET SHOWPLAN_TEXT`: nothing runs, so it
-  needs no `--write` for a change either. `--analyze` runs the query with
-  `SET STATISTICS PROFILE` and shows the real row counts. Explaining a
-  stored procedure call (`EXEC`) still needs `--write` and is destructive.
-  The SQL may not turn `SHOWPLAN` settings on or off itself.
-- `db activity`, `locks` and the sessions in `db info` need the
+- `SET SHOWPLAN_TEXT`, `SHOWPLAN_ALL`, `SHOWPLAN_XML`, `NOEXEC`, `PARSEONLY` and
+  `FMTONLY` are refused: they would leave the statements after them unrun
+  or only planned. komando has no plan view on SQL Server; read the plan of
+  a statement that ran from `sys.dm_exec_query_plan` with a query.
+- `sys.dm_exec_requests` and the other server views need the
   `VIEW SERVER STATE` permission; without it a login sees only its own
   session.
-- **Users.** `db user add` creates a login (with the password) and a user
-  for it in the conn's database; `db user rm` removes both. `--no-login`
-  creates a database role instead. `db grant` takes `--on database` (the
-  conn's), `schema:NAME`, `all-tables:SCHEMA` (the same) or
-  `table:[SCHEMA.]TABLE`, and `--role db_datareader` (any database role)
-  adds the user to a role.
+- **Users.** `create login NAME with password = '...'` and
+  `create user NAME for login NAME` make a login and its user in the conn's
+  database; `drop user NAME` and `drop login NAME` remove both. `create role`
+  makes a database role. Rights are `grant select on schema::dbo to NAME`
+  (or `on object::dbo.orders`), and `alter role db_datareader add member NAME`
+  adds a user to a role.
 - **Backups:** see [Back up and restore](#back-up-and-restore).
 
 ## Oracle
@@ -868,10 +853,9 @@ komando database oracle add erp 'oracle://app@db.internal:1521/ERPPDB?tls=true' 
 komando database oracle query erp "select id, email from app.users order by id desc fetch first 10 rows only"
 komando database oracle query erp "select * from app.users where email = :1" --arg bob@example.com
 komando database oracle query erp --write --dry-run "update app.users set plan = 'pro' where id = 42"
-komando db schema erp app.orders                   # columns, identity, indexes, foreign keys, checks
-komando db explain erp "select * from app.orders where user_id = 42"   # EXPLAIN PLAN; nothing runs
-komando db info erp
-komando db kill erp 371 --session                  # 371 is the SID
+komando database oracle query erp "select owner, table_name from all_tables where owner = 'APP'"   # tables
+komando database oracle query erp "select sid, serial#, username, status from v\$session where type = 'USER'"   # what runs now
+komando database oracle query erp --write --allow-dangerous "alter system cancel sql '371, 4021'"   # cancel the call of SID 371, serial# 4021
 ```
 
 - **The URL.** The path is the service name, often a pluggable database
@@ -920,26 +904,19 @@ komando db kill erp 371 --session                  # 371 is the SID
   a `PREPROCESSOR` runs a program there) count the same. A function called
   without `()` looks like a column, so komando cannot see it: for a hard
   limit, give the conn a user with only `SELECT` (or `READ`) grants.
-- `db explain` uses `EXPLAIN PLAN` and `DBMS_XPLAN`: nothing runs, so it
-  needs no `--write` for a change either, nor for the DDL that `EXPLAIN
-  PLAN` takes (`CREATE TABLE`, `CREATE INDEX`, `ALTER INDEX`). Other DDL
-  cannot be planned. `--analyze` is not available on
-  Oracle (`NOT_SUPPORTED`); the plan shows Oracle's estimated rows.
-- `db activity`, `locks`, `kill`, and the size and uptime in `db info`,
-  read Oracle's `V$` and `DBA_` views: the conn's user needs
-  `SELECT_CATALOG_ROLE`. Without it `db sizes` shows the user's own tables
-  and the others say what to grant. A table's `CLOB` and `BLOB` data
-  counts in its `total_bytes` (not in `table_bytes`, as with PostgreSQL's
-  TOAST). `db kill` without `--session` stops
-  only the running call (`ALTER SYSTEM CANCEL SQL`, Oracle 18c and later).
-- **Users.** In Oracle a user is also a schema. `db user add` creates the
-  user and lets it log in (`CREATE SESSION`); `--no-login` creates a role.
-  `db user rm` refuses a user that still owns tables (`DB_USER_IN_USE`).
-  Names are upper case, as Oracle stores them. `db grant` takes
-  `--on table:[SCHEMA.]TABLE` (`SELECT`, `INSERT`, `UPDATE`, `DELETE`,
-  `EXECUTE`, ...), `--on database` (system privileges such as
-  `CREATE TABLE` or `SELECT ANY TABLE`), `--on schema:NAME` (Oracle 23ai:
-  `SELECT` becomes `SELECT ANY TABLE ON SCHEMA`), and `--role NAME`.
+- `EXPLAIN PLAN` is refused (it writes into `PLAN_TABLE`): read the plan of a
+  statement that ran from `V$SQL_PLAN`.
+- Oracle's `V$` and `DBA_` views need `SELECT_CATALOG_ROLE` for the conn's
+  user. `alter system cancel sql 'SID, SERIAL#'` stops only the running call
+  (Oracle 18c and later); `alter system kill session 'SID, SERIAL#'` ends
+  the session.
+- **Users.** In Oracle a user is also a schema. `create user NAME identified by "..."`
+  and `grant create session to NAME` let it log in; `create role NAME` makes a
+  role. `drop user NAME` refuses a user that still owns tables; `cascade`
+  drops them too, and is destructive. Names are upper case, as Oracle stores
+  them, unless quoted. Rights are `grant select on SCHEMA.TABLE to NAME`
+  (`INSERT`, `UPDATE`, `DELETE`, `EXECUTE`, ...), system privileges such as
+  `grant create table to NAME` or `select any table`, and `grant ROLE to NAME`.
 - **Backups:** see [Back up and restore](#back-up-and-restore).
 
 ## ClickHouse
@@ -955,11 +932,10 @@ komando database clickhouse add events 'clickhouse://app@ch.internal:8443/analyt
 komando database clickhouse query events "select event, count() from hits where day = today() group by event order by 2 desc limit 10"
 komando database clickhouse query events "select * from hits where user_id = {p1:UInt64} limit 10" --arg 42
 komando database clickhouse query events --write "insert into notes (id, text) values (1, 'hello')"
-komando db schema events analytics.hits             # columns, engine, ORDER BY, skipping indexes
-komando db explain events "select count() from hits where user_id = 42"   # the plan, with the indexes used
-komando db sizes events                              # from system.parts
-komando db activity events                           # running queries
-komando db kill events 8078617214407497              # the pid db activity shows
+komando database clickhouse query events "select name, engine, sorting_key from system.tables where database = 'analytics'"   # tables, engine, ORDER BY
+komando database clickhouse query events "select table, sum(bytes_on_disk) as bytes from system.parts where active group by table"   # sizes
+komando database clickhouse query events "select query_id, user, elapsed, query from system.processes"   # running queries
+komando database clickhouse query events --write --allow-dangerous "kill query where query_id = 'QUERY_ID'"   # stop one
 ```
 
 - **The URL.** The path is the database (the user's default when left
@@ -1002,16 +978,14 @@ komando db kill events 8078617214407497              # the pid db activity shows
   quotes are refused (`SQL_HIDDEN_CODE`): use `'...'` (with `\'` for a quote) and
   `` `...` ``. `FORMAT` and `INTO OUTFILE` are refused too: komando reads
   the rows itself (`-o csv`, `-o tsv`).
-- `db explain` is `EXPLAIN indexes = 1`; ClickHouse has no
-  `EXPLAIN ANALYZE` (`NOT_SUPPORTED`).
-- **Users.** `db user add` creates a SQL user with a SHA-256 hash of the
-  password and a random salt that komando computes, so the password never
-  reaches the server or its query log; `--no-login` creates a role. The
-  conn's user needs access management (or `CREATE USER` and `GRANT`).
-  `db grant` takes `--on DB.*`, `DB.TABLE`, `*.*`, `database:DB` or
-  `table:DB.TABLE` (`SELECT`, `INSERT`, `ALTER`, `CREATE`, `DROP`,
-  `TRUNCATE`, `OPTIMIZE`, `SHOW`, `KILL QUERY`, ...), and `--role NAME`.
-  Users defined in the server's `users.xml` cannot be changed with SQL.
+- `explain indexes = 1 select ...` shows the plan with the indexes used;
+  ClickHouse has no `EXPLAIN ANALYZE`.
+- **Users.** `create user NAME identified by '...'` makes a SQL user, `create role NAME` a
+  role, `grant select on DB.* to NAME` gives rights (`SELECT`, `INSERT`,
+  `ALTER`, `CREATE`, `DROP`, `TRUNCATE`, `OPTIMIZE`, `SHOW`, `KILL QUERY`, ...),
+  and `drop user NAME` removes one. The conn's user needs access management
+  (or `CREATE USER` and `GRANT`). Users defined in the server's `users.xml`
+  cannot be changed with SQL.
 - **Backups:** see [Back up and restore](#back-up-and-restore).
 
 ## Snowflake
@@ -1024,11 +998,10 @@ needs to be installed:
 komando credential password add analytics-key < rsa_key.p8      # the user's private key (key-pair login)
 komando database snowflake add analytics 'snowflake://APP_RO@myorg-myaccount/ANALYTICS/PUBLIC?warehouse=REPORTING&role=ANALYST_RO' --credential analytics-key
 komando database snowflake query analytics "select region, sum(total) from orders where placed > ? group by 1" --arg 2026-01-01
-komando db schema analytics public.orders          # columns, primary key, clustering key
-komando db explain analytics "select * from orders where id = 42"
-komando db activity analytics                      # running and queued queries
-komando db kill analytics 4387013457812345         # the pid db activity shows
-komando db user show analytics APP_RO              # its roles, and what each role may do
+komando database snowflake query analytics "select table_schema, table_name, row_count from information_schema.tables where table_schema = 'PUBLIC'"   # tables
+komando database snowflake query analytics "show grants to user app_ro"   # its roles
+komando database snowflake query analytics "select query_id, user_name, execution_status from table(information_schema.query_history()) where execution_status in ('RUNNING', 'QUEUED')"   # running and queued queries
+komando database snowflake query analytics --write --allow-dangerous "select system\$cancel_query('QUERY_ID')"   # stop one
 ```
 
 - **The URL.** The account goes where other kinds have a host: the
@@ -1037,7 +1010,7 @@ komando db user show analytics APP_RO              # its roles, and what each ro
   works too). The path is `/DATABASE/SCHEMA`, both optional; the options
   are `warehouse=`, `role=` and `ca=credential:NAME` (a proxy that inspects
   TLS). It is always HTTPS on port 443 with the certificate checked.
-- **Login.** Snowflake's SQL API takes no passwords, so `--password-ref`
+- **Login.** Snowflake's SQL API takes no passwords, so `--credential`
   holds one of two things:
   - **A private key** (PEM, `-----BEGIN PRIVATE KEY-----`) for key-pair
     login. komando signs a short-lived token with it for each hour of use.
@@ -1091,16 +1064,14 @@ komando db user show analytics APP_RO              # its roles, and what each ro
   (`SQL_HIDDEN_CODE`).
 - **A warehouse.** Most queries need one: give it with `?warehouse=`.
   `SELECT 1` and `SHOW` do not, so `komando test` works without one.
-- `db schema`, `db sizes` and `db activity` read the URL's database
-  (`INFORMATION_SCHEMA`); activity shows the queries the conn's role may
-  see. `db explain` is `EXPLAIN` (not run); `--analyze` is not available.
-  Unquoted names are upper case, so `db schema analytics orders` finds
-  `ORDERS`.
+- `INFORMATION_SCHEMA` reads the URL's database; `query_history()` shows the
+  queries the conn's role may see. `explain` shows the plan and runs nothing.
+  Unquoted names are upper case, so `orders` finds `ORDERS`.
 - There is no `database snowflake backup` or `restore` (see
   [Back up and restore](#back-up-and-restore)).
-- **Not available** (`NOT_SUPPORTED`): `db user add`, `passwd`
-  and `rm`, `db grant` and `revoke` (send the SQL with `database snowflake query --write`),
-  and `db locks`.
+- **Users** are SQL: `create user`, `grant role ... to user ...` and
+  `show grants to user ...`; changes need `--write`, which needs
+  `--allow-dangerous`.
 
 ## BigQuery
 
@@ -1113,17 +1084,16 @@ komando database bigquery add warehouse 'bigquery://my-project/analytics?locatio
 komando database bigquery query warehouse --dry-run "select * from orders where placed > '2026-01-01'"  # what it would read
 komando database bigquery query warehouse "select region, sum(total) from orders where placed > ? group by 1" --arg 2026-01-01
 komando database bigquery query warehouse "select * from logs.events" --max-bytes 200GB   # allow a bigger read
-komando db schema warehouse analytics.orders        # columns, primary key, partitioning, clustering
-komando db explain warehouse "select * from orders where id = 42"
-komando db activity warehouse                       # jobs that are not done
-komando db kill warehouse 4387013457812345          # the pid db activity shows
+komando database bigquery query warehouse "select table_name, table_type from analytics.INFORMATION_SCHEMA.TABLES"   # tables
+komando database bigquery query warehouse "select column_name, data_type from analytics.INFORMATION_SCHEMA.COLUMNS where table_name = 'orders'"   # columns
+komando database bigquery query warehouse "select job_id, user_email, state from region-eu.INFORMATION_SCHEMA.JOBS where state != 'DONE'"   # jobs that are not done
+komando database bigquery query warehouse --write --allow-dangerous "call bq.jobs.cancel('JOB_ID')"   # cancel a job
 ```
 
 - **The URL.** `bigquery://PROJECT[/DATASET]?location=EU`: the project the
   jobs run in (and are billed to), a default dataset for names without one,
   and where the jobs run (`EU`, `US`, `europe-west1`, ...; without it
-  BigQuery picks from the tables, and `db activity` and `db sizes` use the
-  dataset's location, or `US`). Other options: `ca=credential:NAME` (a proxy
+  BigQuery picks from the tables). Other options: `ca=credential:NAME` (a proxy
   that inspects TLS) and `endpoint=URL` (an emulator, or a Private Service
   Connect address such as `https://bigquery-NAME.p.googleapis.com`). It is
   HTTPS with the certificate checked; `tls=` is refused. An `http://`
@@ -1132,7 +1102,7 @@ komando db kill warehouse 4387013457812345          # the pid db activity shows
 - **Login.** The same as for `gs://` conns: gcloud's login (`gcloud auth
   application-default login`, `GOOGLE_APPLICATION_CREDENTIALS`, or the
   metadata server on Google Cloud), or a service account key (the JSON
-  file) in `--password-ref`:
+  file) in `--credential`:
 
   ```bash
   komando credential password add warehouse-key < key.json
@@ -1177,17 +1147,12 @@ komando db kill warehouse 4387013457812345          # the pid db activity shows
   with letters outside ASCII outside quotes are refused
   (`SQL_HIDDEN_CODE`); `#` comments, triple-quoted text and `` `names` ``
   are read as BigQuery reads them.
-- `db schema` reads the API (no query, no cost): the URL's dataset, or
-  every dataset in the project, and a table asked for as `TABLE`,
-  `DATASET.TABLE` or `PROJECT.DATASET.TABLE`. `db explain` is the dry run
-  (statement type, bytes, tables read, result columns); `--analyze` is not
-  available. `db activity` reads `region-LOCATION.INFORMATION_SCHEMA.JOBS`
-  (seeing other people's jobs needs `bigquery.jobs.listAll`) and `db
-  sizes` reads `INFORMATION_SCHEMA.TABLE_STORAGE`.
+- Tables and columns come from `INFORMATION_SCHEMA`. Jobs are in
+  `region-LOCATION.INFORMATION_SCHEMA.JOBS` (seeing other people's jobs needs
+  `bigquery.jobs.listAll`) and sizes in `INFORMATION_SCHEMA.TABLE_STORAGE`.
 - There is no `database bigquery backup` or `restore` (see
   [Back up and restore](#back-up-and-restore)).
-- **Not available** (`NOT_SUPPORTED`): `db user`, `db grant` and
-  `revoke` (Google Cloud IAM), and `db locks`.
+- Users and rights are Google Cloud IAM, not SQL users.
 
 ## Limits
 
@@ -1207,9 +1172,7 @@ komando db kill warehouse 4387013457812345          # the pid db activity shows
 
 - komando refuses a URL option it does not know, and a service name with
   characters other than letters, digits and `_ $ # . -`.
-- `db user add` and `db user passwd` refuse a password with a `"` or a line
-  break in it: Oracle cannot quote it.
-- `EXPLAIN PLAN` typed into `database oracle query` is refused: use `db explain`.
+- `EXPLAIN PLAN` typed into `database oracle query` is refused: it writes into `PLAN_TABLE`; read a plan from `V$SQL_PLAN`.
 - A trigger `ON DATABASE` (a logon trigger can lock everyone out) is
   destructive.
 
@@ -1233,8 +1196,6 @@ komando db kill warehouse 4387013457812345          # the pid db activity shows
   Snowflake's own tools.
 - `SET` and `USE` count as reads: they change only the session of that one
   request, which ends with it.
-- `db info` shows the database's size only when the conn names a
-  warehouse.
 - komando does not use a proxy from `HTTPS_PROXY` and does not follow
   redirects. For a company proxy that inspects TLS, use `ca=credential:NAME`
   and reach it through `--via` or a `proxy` VPN.
@@ -1244,24 +1205,19 @@ komando db kill warehouse 4387013457812345          # the pid db activity shows
 - komando's BigQuery client is built from Google's REST reference and
   tested against a stand-in server, not against a real Google Cloud
   project. Please report anything that does not work.
-- `database bigquery shell`, `db info`, `db activity` and `db sizes` always use the
-  default `--max-bytes` cap.
-- `db schema` lists at most 10,000 tables.
-- `db activity` shows the jobs that are not done from the last two days,
-  without komando's own.
+- `database bigquery shell` always uses the default `--max-bytes` cap.
 - A `MERGE` with `WHEN NOT MATCHED BY SOURCE` can change every row, so it
   is destructive. A plain `MERGE ... WHEN MATCHED THEN UPDATE` is a normal
   change.
-- `db explain` of a change needs no `--write`, but a statement that
-  reaches outside BigQuery (`EXTERNAL_QUERY`) keeps its rating.
+- A statement that reaches outside BigQuery (`EXTERNAL_QUERY`) keeps its rating.
 
 ## Troubleshooting
 
 | Error | Exit | What it means | What to do |
 |-------|------|---------------|------------|
-| `DB_AUTH` | 4 | wrong user name or password | check them with `komando conn show CONN`; fix with `komando conn edit CONN --password-ref ...` |
+| `DB_AUTH` | 4 | wrong user name or password | check them with `komando database KIND show CONN`; fix with `komando database postgres edit CONN --credential ...` |
 | `DB_NOT_FOUND` | 3 | the database does not exist | check the path in the conn URL |
-| `DB_PRIVILEGE` | 5 | the conn's user lacks a right (for example to see lock waits in `db locks`, or to manage users) | ask the database admin for the right |
+| `DB_PRIVILEGE` | 5 | the conn's user lacks a right (for example to read a server's session view, or to manage users) | ask the database admin for the right |
 | `DB_BYTES_LIMIT` | 6 | a BigQuery query would read more than `--max-bytes` (default 10GB), so it did not run | narrow the query, or raise `--max-bytes` after a person agrees |
 | `NOT_SUPPORTED` | 2 | the command does not work for this kind: `dump` and `restore` on SQL Server, Oracle, ClickHouse, Snowflake, BigQuery and MongoDB; `--analyze` on Oracle, ClickHouse, Snowflake and BigQuery; SQL commands on MongoDB | the hint says what to use instead |
 | `OUTPUT_TRUNCATED` | 1 | a CSV or TSV export is bigger than `--max-output`; nothing was printed | raise `--max-output`, narrow the SQL, or use `komando database KIND backup` |
@@ -1274,7 +1230,6 @@ komando db kill warehouse 4387013457812345          # the pid db activity shows
 | `RESTORE_UNSUPPORTED` | 2 | the file switches databases (`\connect`) | dump the one database without `--create` |
 | `RESTORE_FAILED` | 5 | the restore stopped at a line; PostgreSQL changed nothing, MySQL kept what ran before | fix the file, then restore it again |
 | `RESTORE_SPACE_MISSING` | 3 | too little free space in komando's run folder for the checked copy of the backup; the database was not touched | free the bytes the hint names in that folder, then restore again |
-| `DB_USER_IN_USE` | 8 | the user owns objects or has sessions | end its sessions (`komando db activity CONN --all`, then `komando db kill CONN PID --session`) |
 | `NEEDS_TERMINAL` | 2 | `database KIND shell` was run without a terminal | use `database KIND query` |
 
 `database KIND backup` and `restore` report the same connection errors as `query`.

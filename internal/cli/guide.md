@@ -157,17 +157,15 @@ Your list itself changes in bulk too, each with `--dry-run` first:
   many servers (one `--yes` and one approval window for the protected ones,
   which lists every server).
 - `komando host ssh rename OLD NEW` renames a server and every reference to it
-  (`conn rename`, `vpn KIND rename`, `credential key rename`, `group rename` likewise).
-- `komando rename --starts-with OLD NEW` renames every server, conn, VPN,
-  secret, key and group that starts with OLD in one step (one `--yes` and
-  one window for all the protected ones).
+  (`database PROVIDER rename` and each type's own, `vpn KIND rename`,
+  `credential key rename`, `group rename` likewise).
 - `komando import csv FILE` adds a whole spreadsheet of servers (all rows
   are checked before anything is written).
 
 ## 5. Databases, caches, queues, storage, clusters, registries
 
-These are conns (`komando list kind:conn`). Each has its own command; never
-reach them through `exec`.
+These are conns (`komando list kind:database`, `kind:cache`, ...). Each has its
+own command; never reach them through `exec`.
 
 **Databases** (PostgreSQL, MySQL/MariaDB, SQL Server, Oracle, ClickHouse, Snowflake, BigQuery, SQLite):
 each kind has its own words, `komando database KIND` (postgres, mysql,
@@ -176,13 +174,11 @@ add, list, show, test, query and, where the kind has them, backup, restore
 and shell. `komando database KIND --help` lists them.
 
 ```bash
-komando db schema CONN [TABLE...]                                  # tables, then columns and indexes
 komando database postgres query NAME "select ..."                  # read-only transaction: data cannot change
+komando database postgres query NAME "select table_name from information_schema.tables where table_schema = 'public'"   # the tables
 komando database postgres query NAME "... where id = $1" --arg 42  # pass values as arguments, never pasted in
 komando database postgres query NAME --write --dry-run "update ..."  # runs, reports rows_affected, rolls back
 komando database postgres query NAME --write "update ..."          # commits
-komando db explain CONN "select ..."                               # the query plan, without running the query
-komando db sizes CONN                                              # the biggest tables
 ```
 
 Without `--write` the database itself refuses changes. `WRITE_REQUIRES_FLAG`
@@ -211,7 +207,7 @@ a statement it does not know as a read (a bare procedure name, `EXEC`) needs
 `--write`, goes alone, and a dry run only reports it. A PL/SQL block
 (`BEGIN ... END;`) ends with a line holding only `/` and needs `--write`
 and `--allow-dangerous`: ask the human first. Table names are upper case
-(`db schema CONN` shows them). There is no `database oracle backup` or
+(`all_tables` lists them). There is no `database oracle backup` or
 `restore`.
 
 **ClickHouse** conns take ClickHouse SQL with `{p1:String}`, `{p2:UInt64}`
@@ -220,9 +216,8 @@ everything with `readonly=1`; a write (`INSERT`, `ALTER`, ...) needs
 `--write`, goes alone, and a dry run only reports it, so dry-run and ask the
 human before the real one. Leave out `SETTINGS`, `SET` and `FORMAT`.
 Table functions that reach out (`url()`, `s3()`, `remote()`, `file()`)
-need `--allow-dangerous`: ask the human first. `db kill` takes the `pid`
-from `db activity`. There is no `database clickhouse backup` or `restore`,
-and `db locks` is not available (`NOT_SUPPORTED`).
+need `--allow-dangerous`: ask the human first. Stop a query with `kill query where query_id = '...'` (it needs `--write
+--allow-dangerous`). There is no `database clickhouse backup` or `restore`.
 
 **Snowflake** conns take Snowflake SQL with `?` placeholders. Snowflake has
 no read-only mode: komando's own check is all there is, so without
@@ -231,9 +226,9 @@ needs `--write`, goes alone, and a dry run only reports it, so dry-run and
 ask the human before the real one. Most queries need `?warehouse=` in the
 URL. `SYSTEM$` functions that change something, `CALL`, `EXECUTE
 IMMEDIATE`, stage files and `CREATE OR REPLACE` need `--allow-dangerous`:
-ask the human first. `db kill` takes the `pid` from `db activity`. There is
-no `database snowflake backup` or `restore`, and `db locks`, `db user add`
-and `db grant` are not available (`NOT_SUPPORTED`).
+ask the human first. Stop a query with `SYSTEM$CANCEL_QUERY` (it needs
+`--write --allow-dangerous`). There is no `database snowflake backup` or
+`restore`.
 
 **BigQuery** conns take GoogleSQL with `?` placeholders (values go as
 `STRING`: write `CAST(? AS INT64)`). BigQuery bills by the bytes a query
@@ -244,9 +239,9 @@ stops with `DB_BYTES_LIMIT`: narrow it, or ask the human before you raise
 `SELECT` runs; a write needs `--write` and goes alone. `EXPORT DATA`,
 `EXTERNAL_QUERY`, `CREATE OR REPLACE`, `CALL` and `EXECUTE IMMEDIATE`
 need `--allow-dangerous`: ask the human first. Scripts (`DECLARE`,
-`SET`, `BEGIN ... END`) are refused. `db kill` takes the `pid` from `db
-activity`. There is no `database bigquery backup` or `restore`, and
-`db locks`, `db user` and `db grant` are not available (`NOT_SUPPORTED`).
+`SET`, `BEGIN ... END`) are refused. Cancel a job with `CALL BQ.JOBS.CANCEL('JOB_ID')` (it needs
+`--write --allow-dangerous`). There is no `database bigquery backup` or
+`restore`; users and rights are Google Cloud IAM.
 
 **Caches** (Redis, Valkey, memcached): `komando cache redis raw CONN -- CMD ...`
 only reads unless you add `--write`; a command that deletes keys also needs
@@ -271,8 +266,8 @@ unacknowledged. Delete a subscription as `subscriptions/NAME`.
 
 **MongoDB** conns use `komando database mongodb query NAME '<command JSON>'`, the
 first key naming the command (`{"find": "users", "filter": {...}}`); reads
-run as they are, changes need `--write`, and `db schema`/`db info` describe
-the database.
+run as they are, changes need `--write`, and `listCollections`, `collStats` and
+`buildInfo` describe the database.
 
 **Storage** (S3, MinIO, R2, Google Cloud Storage, Azure Blob, WebDAV, FTPS, SFTP, SMB shares): `komando storage s3 object list CONN [FOLDER]`,
 `storage s3 object read CONN OBJECT --tail 50` and `komando copy CONN:OBJECT .` read;
@@ -283,7 +278,7 @@ MODE` (SFTP only) change;
 `storage s3 object delete` deletes (needs `--allow-dangerous`): list first with
 `storage s3 object delete CONN --prefix FOLDER/ --older-than 30d --dry-run`. Object
 names are relative to the conn's folder. On a versioned bucket `rm` keeps the old
-versions. The conn itself: `komando test CONN`, `conn edit`, `conn rm`.
+versions. The conn itself: `komando test CONN`, `storage s3 edit`, `storage s3 remove`.
 
 **Clusters** (Kubernetes, Docker Swarm): `komando cluster kubernetes raw CONN --
 KUBECTL_ARGS...` runs the kubectl command itself (no kubectl needed) and only
@@ -291,7 +286,8 @@ reads unless you add `--write`; `delete`, `drain` and scaling to 0 also need
 `--allow-dangerous`. `komando cluster swarm raw MANAGER -- DOCKER_ARGS...` does
 the same for a Swarm. Pick a namespace with `--namespace` (`-n`); how many is
 `--limit` (a number after `-n` is refused). Read Helm releases with the
-built-in snippets `helm-list` and `helm-release` (no helm needed; install and
+built-in snippets `komando snippet exec helm-list TARGET` and `komando snippet
+exec helm-release TARGET --var release=NAME` (no helm needed; install and
 upgrade stay with helm).
 
 **Registries**: `komando registry oci image list|inspect CONN` read, `registry oci image copy`
@@ -353,8 +349,8 @@ session's own command: start it with `komando host ssh exec`, stop it with `--st
   human; never do it to get around a block.
 - `SECRET_DESTINATION` (exit 6): you asked komando to send a secret somewhere
   new: `{{credential:NAME}}` in `fs write`/`fs replace`, `--env K=credential:NAME`,
-  `db user add --password-ref`, or a password reference on a new or moved
-  server, conn or VPN. Tell the human which secret goes where and why; when
+  `database KIND user add --credential NAME`, or a password reference on a
+  new or moved server, conn or VPN. Tell the human which secret goes where and why; when
   they agree, re-run with `--yes` (komando's window names the secret and the
   place).
 - When an AI agent adds `--yes`, `--allow-dangerous` or `--reveal`, komando
@@ -377,12 +373,12 @@ session's own command: start it with `komando host ssh exec`, stop it with `--st
   hidden. Never ask for a password in the chat (`NEEDS_PERSON` says the
   same).
 - Rename a secret with `komando credential password rename OLD NEW` (every server, conn, key
-  and VPN that uses it follows) and copy one with `secret cp OLD NEW`: the
-  value stays in the vault, so nobody retypes it.
+  and VPN that uses it follows): the value stays in the vault, so nobody
+  retypes it.
 - A login fails and you suspect the stored password: `komando credential password show
   NAME` warns when it starts or ends with a space or tab. Only the human can
-  compare it with the right one: ask them to run `komando secret check NAME`
-  (`NEEDS_PERSON` for you).
+  fix the value: ask them to run `komando credential password add NAME` in their
+  own terminal.
 - For an AI agent, passwords, keys and tokens in output show as `[hidden]`
   (and vault values as `[credential:NAME]`). Change such a line with
   `fs replace --old 'NAME=[hidden]' --new 'NAME={{credential:VAULT_NAME}}'`,
@@ -422,7 +418,7 @@ session's own command: start it with `komando host ssh exec`, stop it with `--st
 | exit | code examples                     | what to do |
 |------|-----------------------------------|------------|
 | 1    | ERROR, FILE_ERROR, WRITE_FAILED (a file on this computer) | read `error.message` and `error.hint` |
-| 2    | USAGE                             | fix the flags (`komando schema COMMAND`); a group alone (`komando db`) is USAGE and the hint lists its sub-commands |
+| 2    | USAGE                             | fix the flags (`komando schema COMMAND`); a group alone (`komando host`) is USAGE and the hint lists its sub-commands |
 | 2    | HIDDEN_VALUE                      | never write `[hidden]` text back; put `{{credential:NAME}}` in its place (fs replace) or leave hidden entries out, as `error.hint` says |
 | 3    | TARGET_NOT_FOUND, TARGET_EMPTY, PATH_NOT_FOUND | `komando list`; for a typo, `error.suggestion` is the closest name and the hint the command line with it |
 | 3    | SECRET_NOT_FOUND, SECRET_UNRESOLVED | `komando credential list`; ask the human to store the secret |
@@ -436,10 +432,10 @@ session's own command: start it with `komando host ssh exec`, stop it with `--st
 | 4    | AWS_LOGIN_REQUIRED                | the AWS SSO login ran out: ask the human to run the `komando login aws --profile NAME` that `error.hint` names (an agent gets NEEDS_PERSON); AWS_FAILED: follow `error.hint` (keys or profile in ~/.aws); never read ~/.aws yourself |
 | 4    | CONNECTION_LOST                   | the link broke mid-command: it may still run or have finished. Check with a read-only command before re-running; a run in a session goes on there: read it with `host ssh exec --attach ID` |
 | 5    | COMMAND_FAILED                    | read `data.results[].stderr` and `exit_code` |
-| 5    | DB_ERROR                          | fix the SQL; check `db schema` |
+| 5    | DB_ERROR                          | fix the SQL; check the columns in the catalog |
 | 5    | REMOTE_WRITE_FAILED               | check that the folder is writable and has free space (`komando host ssh exec TARGET --read-only -- df -h`) |
 | 6    | CONFIRM_REQUIRED, DB_BYTES_LIMIT, DECLINED, EMPTY_FOLDER_CONFIRM_REQUIRED, NEEDS_PERSON, OPEN_BIND, POLICY_BLOCKED, PROTECTED_TARGET, READ_ONLY_VIOLATION, REVEAL_NEEDS_PERSON, REVEAL_NEEDS_TERMINAL, SAFETY_SETTING, SECRET_DESTINATION, SENSITIVE_FILE, SHORTER_SCRIPT_REQUIRED, SQL_SAFE_SETTINGS_REQUIRED, SQL_TX_CHECK_REQUIRED, SSH_GATE_NETWORK_REQUIRED, SSH_GATE_READ_ONLY, SSH_GATE_REFUSED, STORE_OLD_COPY, UNSAFE_BACKUP, WRITE_REQUIRES_FLAG | stop and ask the human; no flag clears NEEDS_PERSON, REVEAL_NEEDS_TERMINAL, SQL_SAFE_SETTINGS_REQUIRED, SQL_TX_CHECK_REQUIRED, SSH_GATE_* or STORE_OLD_COPY: a person runs those in their own terminal |
-| 6    | NEEDS_PERSON or DECLINED from a server or conn whose login is `ask` (`host show`/`conn show`: `login: ask`) | its password is typed by the human in komando's window, never by you; do not retry: ask them to run `komando test SERVER` (a conn: the command itself) in their own terminal. Adding one or changing where it goes (address, `--via`, a jump host or VPN on its way) is theirs too |
+| 6    | NEEDS_PERSON or DECLINED from a server or conn whose login is `ask` (`host ssh show`/`database PROVIDER show`: `login: ask`) | its password is typed by the human in komando's window, never by you; do not retry: ask them to run `komando test SERVER` (a conn: the command itself) in their own terminal. Adding one or changing where it goes (address, `--via`, a jump host or VPN on its way) is theirs too |
 | 7    | CONNECT_TIMEOUT                   | the server did not answer: check the address, `--via` or the VPN; on a slow link raise `--connect-timeout` |
 | 7    | TIMEOUT                           | raise `--timeout` (a run in a session goes on after `--wait`: `host ssh exec --attach ID` reads it) |
 | 8    | NO_MATCH, AMBIGUOUS_MATCH         | re-read the file; use exact, unique `--old` text |

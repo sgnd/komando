@@ -31,7 +31,7 @@ acting) are served by the komando app, not by the open-source CLI.
 
 ### Goals
 
-1. **Universal client.** One inventory (`host` + `conn`) for every kind of
+1. **Universal client.** One inventory (servers and conns) for every kind of
    target. A new kind is registered in `internal/driver`; it needs no new
    model and no new flags.
 2. **The features people use every day.** Each area can look, search,
@@ -74,7 +74,7 @@ komando copy ./dump.sql.gz backups:
 
 - **There is one interface.** `komando` alone prints the commands by group.
   There is no menu, no TUI and no full-screen app.
-- **The noun is a work area in plain words** (`host`, `conn`, `db`,
+- **The noun is a work area in plain words** (`host`, `db`,
   `cache`, `queue`, `storage`, `cluster`, `registry`, `secret`, `vpn`).
   Product names are only aliases (`s3`, `redis`, `k8s`, `kafka`).
 - **A verb has one meaning everywhere.** `list` lists, `show` shows one
@@ -282,7 +282,7 @@ komando export [--to FILE]
   runs at once; a change asks `Run it? [y/N, d = --dry-run first]`. The
   questions never add `--yes`, `--allow-dangerous`, `--reveal` or
   `--write`. A command typed in full runs as it always did.
-- `host ssh add`, `conn add`, `vpn KIND add` and each area's add, typed alone, ask
+- `host ssh add`, `database PROVIDER add`, `vpn KIND add` and each area's add, typed alone, ask
   that kind's own questions, never a password (that is asked hidden).
 - After a command a person ran ends well: `Next time: <line>` when komando
   asked for something, and up to three `Next:` lines. `show` ends with
@@ -306,7 +306,7 @@ If so, extend that one.
 - Doing one item or many at once may be two commands, sharing the same
   code.
 
-Examples in place: `test` (`host ssh test` and `conn test` call it), `list`,
+Examples in place: `test` (`host ssh test` calls it), `list`,
 `logs` (`docker logs` calls it), `snippet`, `copy`,
 `host ssh exec --script`, `import` / `export`, `status --short`.
 
@@ -315,7 +315,7 @@ Examples in place: `test` (`host ssh test` and `conn test` call it), `list`,
 komando is as strong as the original tool through three paths, the same
 in every area:
 
-1. **Commands komando understands** (`db schema`, `storage ls`): structured output, safe. For most daily work.
+1. **Commands komando understands** (`storage ls`, `copy`): structured output, safe. For most daily work.
 2. **A raw path in the native language**, still classified, read-only by
    default and audited: `exec`, `database KIND query`, `cache redis raw`,
    `cluster kubernetes raw -- <kubectl args>`.
@@ -331,7 +331,7 @@ safeguards.
 
 A new family is added only when all of these hold:
 
-1. It fits the `conn` + kind + verb model, with no new ideas.
+1. It fits the type + provider + verb model, with no new ideas.
 2. It can be read-only by default, with an honest risk classification.
 3. It can be built in pure Go.
 4. People use it every day.
@@ -340,7 +340,7 @@ A new family is added only when all of these hold:
 A family is done when:
 
 - it is registered as a kind in `internal/driver` (URL scheme, port, example);
-- `conn add` and `test` work, including `--via HOST`;
+- its type's `add` and `test` work, including `--via HOST`;
 - passwords come only through refs and are refused in a URL;
 - it is read-only by default, enforced by the server where possible
   (read-only transaction, read-only token, Kubernetes `--dry-run=server`);
@@ -456,7 +456,7 @@ Use this list for every feature and every review.
 **Credentials**
 - Ref missing, env empty, file unreadable, vault locked without a terminal
 - Expired token (AWS session, kube exec plugin): a clear error that says how to renew
-- Password in the URL at `conn add` or `import`: refused, hint `credential password add`
+- Password in the URL at an add command or `import`: refused, hint `credential password add`
 
 **Safety**
 - Dangerous commands in disguise: comments, mixed case, odd spacing, several statements, Redis `rename-command`

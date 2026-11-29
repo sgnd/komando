@@ -122,6 +122,8 @@ var tierRows = concat2(
 		{Today: true, Key: Key{Type: "registry", Area: "image", Verb: "delete"}, Tier: Dangerous, What: "deletes the images"},
 		{Today: true, Key: Key{Type: "registry", Area: "image", Verb: "prune"}, Tier: Dangerous, What: "deletes the images"},
 		{Today: true, Key: Key{Type: "database", Verb: "restore"}, Tier: Dangerous, What: "replaces what is in the database now"},
+		{Today: true, Key: Key{Type: "database", Area: "user", Verb: "add"}, Tier: Dangerous, What: "creates a database user that can log in"},
+		{Today: true, Key: Key{Type: "database", Area: "user", Verb: "edit"}, Tier: Dangerous, What: "changes a database user's password"},
 		{Today: true, Key: own("credential", "password", "remove"), Tier: Dangerous, What: "deletes the saved password"},
 		{Today: true, Key: own("credential", "token", "remove"), Tier: Dangerous, What: "deletes the saved token"},
 		{Today: true, Key: own("credential", "key", "remove"), Tier: Dangerous, When: Cond{Flags: []string{"delete-file"}}, What: "deletes the private key komando keeps"},
@@ -209,7 +211,7 @@ func protectionOffRows() []TierRow {
 // editTypesToday (pre-cut) are the types whose edit is a command of today
 // under the type's key: host and vpn kept theirs, and a type moved under
 // its providers (cache redis edit) gets it when it moves, so its edit keeps
-// the protection-off row that today's conn edit has (C564). Today's conn
+// the protection-off row that v0.17's edit of conns has (C564). That
 // edit keeps its own row. database moved under its providers in C482.
 var editTypesToday = []string{"host", "vpn", "cache", "registry", "queue", "storage", "cluster", "database"}
 

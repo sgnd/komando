@@ -83,7 +83,7 @@ func withStoragePreview(cl *call, ctx context.Context, name, connExpr string, v 
 	}
 	rec["conns"], rec["risk"] = []string{c.Name}, v.Risk.String()
 	fail := func(err error) error {
-		err = namedHint(err, c.Name)
+		err = namedHint(err, c)
 		rec["error"] = toErr(err).Code
 		audit(cl, st, name, nil, "", false, rec)
 		return err
@@ -122,16 +122,22 @@ func withStoragePreview(cl *call, ctx context.Context, name, connExpr string, v 
 	return nil
 }
 
-// namedHint puts the conn's name into the next command a storage error
-// names (the drivers know no conn: they say NAME or CONN), so a person or
-// an agent can run the hint as it is.
-func namedHint(err error, conn string) error {
+// namedHint puts the conn's name and provider into the next command a
+// storage error names (the drivers know no conn: they say NAME or CONN, and
+// PROVIDER where they serve more than one), so a person or an agent can run
+// the hint as it is.
+func namedHint(err error, c *store.Conn) error {
 	var oe *out.Error
 	if !errors.As(err, &oe) || oe.Hint == "" {
 		return err
 	}
 	h := oe.Hint
-	cmds := []string{"conn test ", "conn show ", "conn edit ", "download ", "upload "}
+	cmds := []string{"test ", "download ", "upload "}
+	if w := entryWords(c); w != nil {
+		path := strings.Join(w, " ")
+		h = strings.ReplaceAll(h, "komando "+w[0]+" PROVIDER ", "komando "+path+" ")
+		cmds = append(cmds, path+" show ", path+" edit ")
+	}
 	for _, p := range []string{"s3", "gcs", "azblob", "sftp", "ftp", "smb", "webdav"} {
 		for _, v := range []string{"list", "move", "delete", "read", "create", "link"} {
 			cmds = append(cmds, "storage "+p+" object "+v+" ")
@@ -139,7 +145,7 @@ func namedHint(err error, conn string) error {
 	}
 	for _, cmd := range cmds {
 		for _, word := range []string{"NAME", "CONN"} {
-			h = strings.ReplaceAll(h, "komando "+cmd+word, "komando "+cmd+conn)
+			h = strings.ReplaceAll(h, "komando "+cmd+word, "komando "+cmd+c.Name)
 		}
 	}
 	if h == oe.Hint {
@@ -502,7 +508,7 @@ through --via, only people who can reach that address can use the link.
 					}
 					d := linkData{Conn: c.Name, Key: args[1], URL: u.String(), ExpiresAt: time.Now().Add(expires).UTC(), Warning: linkWarning(u, via)}
 					if temporaryKeys(s) {
-						w := "the link is signed with temporary AWS keys (profile " + awsProfile(c) + "), so it stops working when they expire, which can be before expires_at; for a link that lasts, give the conn an access key of its own (--password-ref)"
+						w := "the link is signed with temporary AWS keys (profile " + awsProfile(c) + "), so it stops working when they expire, which can be before expires_at; for a link that lasts, give the conn an access key of its own (--credential)"
 						d.Warning = strings.TrimPrefix(d.Warning+"; "+w, "; ")
 					}
 					if d.Warning != "" && cl.out.Format == "text" {

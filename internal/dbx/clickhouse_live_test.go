@@ -149,10 +149,7 @@ func TestClickHouseLive(t *testing.T) {
 	if pid == 0 {
 		t.Fatal("the running query is not in db activity")
 	}
-	if err := Kill(ctx, admin, "clickhouse", pid, true); errCode(err) != "NOT_SUPPORTED" {
-		t.Errorf("kill --session: %v", err)
-	}
-	if err := Kill(ctx, admin, "clickhouse", pid, false); err != nil {
+	if _, err := admin.ExecContext(ctx, fmt.Sprintf("KILL QUERY WHERE %s = %d ASYNC", chPID, pid)); err != nil {
 		t.Fatal(err)
 	}
 	select {
@@ -162,74 +159,6 @@ func TestClickHouseLive(t *testing.T) {
 		}
 	case <-time.After(30 * time.Second):
 		t.Error("the query did not stop")
-	}
-}
-
-func TestClickHouseUsersLive(t *testing.T) {
-	ctx := context.Background()
-	admin, _ := liveCH(t, "", "", false)
-	for _, q := range []string{"DROP USER IF EXISTS komando_ct_ro", "DROP ROLE IF EXISTS komando_ct_readers",
-		"CREATE DATABASE IF NOT EXISTS komando_ct", "CREATE TABLE IF NOT EXISTS komando_ct.t (a UInt8) ENGINE = Memory"} {
-		if _, err := admin.ExecContext(ctx, q); err != nil {
-			t.Fatal(q, err)
-		}
-	}
-	t.Cleanup(func() {
-		admin.ExecContext(ctx, "DROP USER IF EXISTS komando_ct_ro")
-		admin.ExecContext(ctx, "DROP ROLE IF EXISTS komando_ct_readers")
-		admin.ExecContext(ctx, "DROP DATABASE IF EXISTS komando_ct")
-	})
-	shown, err := UserChange(ctx, admin, "clickhouse", "add", UserSpec{Name: "komando_ct_ro", Password: "Ro-pass-1x"}, false)
-	if err != nil || strings.Contains(shown, "Ro-pass") || !strings.Contains(shown, "[hidden]") {
-		t.Fatalf("user add: %s %v", shown, err)
-	}
-	if _, err := UserChange(ctx, admin, "clickhouse", "add", UserSpec{Name: "komando_ct_ro", Password: "x"}, false); errCode(err) != "DB_USER_EXISTS" {
-		t.Errorf("add twice: %v", err)
-	}
-	if _, err := UserChange(ctx, admin, "clickhouse", "add", UserSpec{Name: "komando_ct_readers", NoLogin: true}, false); err != nil {
-		t.Fatal(err)
-	}
-	for _, g := range []Grant{{User: "komando_ct_readers", Privs: []string{"SELECT"}, On: "komando_ct.*"},
-		{User: "komando_ct_ro", Role: "komando_ct_readers"}} {
-		stmt, err := GrantSQL(ctx, admin, "clickhouse", g)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if _, err := admin.ExecContext(ctx, stmt); err != nil {
-			t.Fatal(stmt, err)
-		}
-	}
-	if _, err := admin.ExecContext(ctx, "SET DEFAULT ROLE ALL TO komando_ct_ro"); err != nil {
-		t.Fatal(err)
-	}
-	grants, err := Grants(ctx, admin, "clickhouse", "komando_ct_ro", "", 30*time.Second)
-	if err != nil || !strings.Contains(fmt.Sprint(grants), "komando_ct_readers") {
-		t.Errorf("grants: %v %v", grants, err)
-	}
-	grants, err = Grants(ctx, admin, "clickhouse", "komando_ct_readers", "", 30*time.Second)
-	if err != nil || !strings.Contains(fmt.Sprint(grants), "komando_ct.*") {
-		t.Errorf("role grants: %v %v", grants, err)
-	}
-	// the new user logs in with the password komando hashed
-	user, _ := liveCH(t, "komando_ct_ro", "Ro-pass-1x", true)
-	if _, err := chLiveRun(t, user, false, false, "select count() from komando_ct.t"); err != nil {
-		t.Errorf("the new user reads: %v", err)
-	}
-	if _, err := UserChange(ctx, admin, "clickhouse", "passwd", UserSpec{Name: "komando_ct_ro", Password: "Ro-pass-2x"}, false); err != nil {
-		t.Fatal(err)
-	}
-	liveCH(t, "komando_ct_ro", "Ro-pass-2x", true)
-	users, err := Users(ctx, admin, "clickhouse", 30*time.Second)
-	if err != nil || !strings.Contains(fmt.Sprint(users), "komando_ct_readers") {
-		t.Errorf("user ls: %v %v", users, err)
-	}
-	for _, name := range []string{"komando_ct_ro", "komando_ct_readers"} {
-		if s, err := UserChange(ctx, admin, "clickhouse", "rm", UserSpec{Name: name}, false); err != nil {
-			t.Errorf("rm %s (%s): %v", name, s, err)
-		}
-	}
-	if _, err := UserChange(ctx, admin, "clickhouse", "rm", UserSpec{Name: "komando_ct_ro"}, false); errCode(err) != "DB_USER_NOT_FOUND" {
-		t.Errorf("rm twice: %v", err)
 	}
 }
 

@@ -236,12 +236,8 @@ func TestStartScriptTimeoutKeepsOutput(t *testing.T) {
 		t.Fatalf("exit %d, %q", code, got)
 	}
 	waitFile(t, home, "killed")
-	for range 50 {
-		if _, err := os.Lstat(filepath.Join(sessionDir(home), ".o")); errors.Is(err, os.ErrNotExist) {
-			break
-		}
-		time.Sleep(100 * time.Millisecond)
-	}
+	// exit is the root's last write; the folder's cleanup must not race it (C734)
+	waitFile(t, home, "exit")
 	if o, _ := os.ReadFile(filepath.Join(sessionDir(home), "out.log")); string(o) != "a\n" {
 		t.Errorf("out.log %q, want the output before the timeout", o)
 	}

@@ -18,7 +18,7 @@ are named, and the rules every change keeps. Tests check most of them; the
 | **Every command says whether it reads or changes things** (`commandKinds` in `internal/cli/kinds.go`). | `TestEveryCommandHasKind` |
 | **Command IDs change only on purpose**, together with the command name (`internal/cli/testdata/command_ids.txt`). | `TestCommandIDsStable` |
 | **The JSON answers keep their shape.** Fields are added, never renamed or removed. | `TestOutputShapes`, `TestAgentGolden` |
-| **The command tree holds still while its code moves.** What `komando schema` prints, every `--help`, and every question a person is asked are recorded; they change only on purpose (`KOMANDO_GOLDEN_UPDATE=1`, after reading the diff). | `TestSchemaGolden`, `TestHelpGolden`, `TestQuestionsGolden` |
+| **The command tree holds still while its code moves.** What `komando schema` prints, every `--help`, and every question a person is asked are recorded; they change only on purpose (`KOMANDO_GOLDEN_UPDATE=1`, or `scripts/regenerate.sh` / the Regenerate workflow for all of them, after reading the diff). | `TestSchemaGolden`, `TestHelpGolden`, `TestQuestionsGolden` |
 | **Post-quantum key exchange first.** SSH offers `mlkem768x25519-sha256` first and no code narrows the list; a TLS config that sets curves names `X25519MLKEM768` (the one exception is listed in the test, and the list only shrinks). | `TestDefaultKeyExchangeIsHybrid`, `TestNoCodeNarrowsKeyExchange`, `TestCurvePreferencesHybrid` |
 | **Start time does not grow.** `komando version`, `komando list` and `komando guide guard` (the agent hook) start no more than 10% (and 3 ms) slower than `main`. | CI `Start time` on pull requests (`scripts/start-time.sh`) |
 | **Functions up to 100 lines, files up to 800.** Split instead of growing. | `internal/codesize` |
@@ -157,11 +157,11 @@ the command (`komando database postgres backup` → `database`), as listed in
 
 | Name | Holds | Examples |
 |---|---|---|
-| `<noun>.go` | the command and what most of its verbs share | `host.go`, `db.go`, `cluster.go` |
+| `<noun>.go` | the command and what most of its verbs share | `host.go`, `database.go`, `cluster.go` |
 | `<noun>_<verb>.go` | one verb, when it is big enough for its own file | `fs_replace.go`, `credential_key_uninstall.go` |
-| `<noun>_<topic>.go` | one part of the noun | `db_dump_tls.go`, `conn_tls.go`, `cluster_swarm.go` |
+| `<noun>_<topic>.go` | one part of the noun | `database_dump_tls.go`, `host_login.go`, `cluster_swarm.go` |
 
-- Join words with `_`; never glue them (`db_dump.go`, not `dbdump.go`).
+- Join words with `_`; never glue them (`database_dump.go`, not `databasedump.go`).
 - Never shorten a noun or invent a prefix (`cluster_kctl.go`, not
   `kctl.go`; `user.go`, not `ops_user.go`).
 - A topic may have parts of its own: `cluster_kctl_change.go` is part of
@@ -184,6 +184,7 @@ a reason; `internal/layout` reads this table.
 | `cmdid` | the stable command IDs |
 | `common` | small helpers nearly every command uses (state, timeouts, fan-out, audit) |
 | `confirm` | yes/no and typed confirmations |
+| `conn` | the entries of every type that is not a server or a VPN (databases, caches, queues, storage, clusters, registries): the add and edit bodies, access, TLS and URL checks that each type's own commands call (the conn noun itself is gone, C488) |
 | `errcodes` | the error catalog (`errcodes.go` is generated) |
 | `flag` | the shared flag types, flag synonyms and help for a mistyped flag |
 | `form` | the questions a typed command asks for what is missing |
@@ -198,6 +199,7 @@ a reason; `internal/layout` reads this table.
 | `platform` | process helpers that differ per operating system |
 | `prompter` | the question engine behind `form` |
 | `readonly` | holding `--read-only` to its promise |
+| `rename` | the rename engine that every noun's own `rename` command calls: references follow, one write |
 | `risk` | the one table of what each command and flag needs before it runs |
 | `root` | the command tree, the global flags and the start of every command |
 | `select` | selectors: `@group`, `tag:x`, `kind:x` |
@@ -212,7 +214,7 @@ a reason; `internal/layout` reads this table.
 
 ## Tests
 
-- A test of one file sits next to it: `db_dump.go` → `db_dump_test.go`.
+- A test of one file sits next to it: `database_dump.go` → `database_dump_test.go`.
 - A test that checks one rule across many files is named for the rule:
   `standard_test.go`, `message_style_test.go`, `agent_golden_test.go`.
 - Expected output and other test data go in `testdata/`. Golden files are

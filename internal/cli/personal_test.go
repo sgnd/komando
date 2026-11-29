@@ -17,8 +17,8 @@ func personalDB(t *testing.T) {
 	invHome(t)
 	dir := t.TempDir()
 	// two files: a conn on the same address as a protected one is protected too
-	mustRun(t, "conn", "add", "prod", "sqlite://"+filepath.Join(dir, "prod.db"), "--protected")
-	mustRun(t, "conn", "add", "dev", "sqlite://"+filepath.Join(dir, "dev.db"))
+	mustRun(t, "database", "sqlite", "add", "prod", "sqlite://"+filepath.Join(dir, "prod.db"), "--protected")
+	mustRun(t, "database", "sqlite", "add", "dev", "sqlite://"+filepath.Join(dir, "dev.db"))
 	for _, conn := range []string{"prod", "dev"} {
 		mustRun(t, "database", "sqlite", "query", conn, "--write", "--yes", "create table users (id int, name text, email text, phone text, card text)")
 		mustRun(t, "database", "sqlite", "query", conn, "--write", "--yes", "insert into users values (1, 'Ada Lovelace', 'ada@example.com', '+44 20 7946 0958', '4111 1111 1111 1111')")
@@ -68,7 +68,7 @@ func TestPersonalHiddenFromAgentOnProtected(t *testing.T) {
 
 func TestPersonalMaskColumns(t *testing.T) {
 	personalDB(t)
-	mustRun(t, "conn", "edit", "dev", "--option", "mask_columns=Name  card")
+	mustRun(t, "database", "sqlite", "edit", "dev", "--option", "mask_columns=Name  card")
 	setCallerEnv(t, "KOMANDO_AGENT", "1")
 	got := strs(customer(t, "dev"))
 	want := []string{"1", "[hidden: column]", "[hidden: email]", "[hidden: phone]", "[hidden: column]"}

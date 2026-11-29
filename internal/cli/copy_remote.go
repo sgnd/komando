@@ -75,7 +75,7 @@ func (e *copyEnd) open(cl *call, ctx context.Context, st *store.State) error {
 	if e.conn != nil {
 		b, err := openBucket(cl, ctx, st, e.conn)
 		if err != nil {
-			return namedHint(err, e.conn.Name)
+			return namedHint(err, e.conn)
 		}
 		e.b = b
 		return nil

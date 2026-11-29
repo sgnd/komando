@@ -14,7 +14,7 @@ import (
 func TestSnowflakeConns(t *testing.T) {
 	invHome(t)
 	raw := "snowflake://app_ro@myorg-acct/ANALYTICS/PUBLIC?warehouse=REPORTING&role=ANALYST_RO"
-	d := mustRun(t, "conn", "add", "sf", raw)
+	d := mustRun(t, "database", "snowflake", "add", "sf", raw)
 	st, err := store.Load()
 	if err != nil {
 		t.Fatal(err)
@@ -25,14 +25,10 @@ func TestSnowflakeConns(t *testing.T) {
 	if got := plainConn(st.Conns["sf"]); got != "" {
 		t.Errorf("plainConn: %q", got)
 	}
-	wantCode(t, "USAGE", "conn", "add", "sf-tls", "snowflake://app@acct/db?tls=false")
-	wantCode(t, "URL_HAS_PASSWORD", "conn", "add", "sf-pw", "snowflake://app:pw@acct/db")
+	wantCode(t, "USAGE", "database", "snowflake", "add", "sf-tls", "snowflake://app@acct/db?tls=false")
+	wantCode(t, "URL_HAS_PASSWORD", "database", "snowflake", "add", "sf-pw", "snowflake://app:pw@acct/db")
 	wantCode(t, "USAGE", "database", "snowflake", "backup", "sf")  // no backup leaf+"/s.sql")
 	wantCode(t, "USAGE", "database", "snowflake", "restore", "sf") // no restore leaf
-	wantCode(t, "NOT_SUPPORTED", "db", "explain", "sf", "select 1", "--analyze")
-	wantCode(t, "NOT_SUPPORTED", "db", "user", "add", "sf", "bob", "--password-ref", "credential:x")
-	wantCode(t, "NOT_SUPPORTED", "db", "user", "rm", "sf", "bob")
-	wantCode(t, "NOT_SUPPORTED", "db", "grant", "sf", "bob", "--role", "readers")
 	// the classifier says what needs --write before anything connects
 	wantCode(t, "WRITE_REQUIRES_FLAG", "database", "snowflake", "query", "sf", "insert into t values (1)")
 	wantCode(t, "SQL_HIDDEN_CODE", "database", "snowflake", "query", "sf", "select 1 // a\x0bdrop table t")

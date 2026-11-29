@@ -274,26 +274,32 @@ func withTable(t testing.TB, leaves []capability.Leaf, hs map[capability.Key]han
 }
 
 // A command of today goes only when every built leaf that names its ID has
-// a handler: conn kinds stays while one carrier waits. A command that exec,
-// query or raw replaces stays for cut step D. (Audit R1, R3; cut-c 1, 2)
+// a handler: a command stays while one carrier waits. (Audit R1, R3; cut-c 1, 2)
+// The tree is made here: no command of today is left that no leaf carries.
 func TestHideWaitsForEveryCarrier(t *testing.T) {
 	h := func(*call, context.Context, leafInput) error { return nil }
-	a := capability.Leaf{Key: capability.Key{Type: "cache", Provider: "probeprov", Verb: "kinds"}, Short: "x", Carries: []string{"conn.kinds"}}
-	b := capability.Leaf{Key: capability.Key{Type: "cache", Provider: "probeprov", Verb: "kinds2"}, Short: "x", Carries: []string{"conn.kinds"}}
-	r := capability.Leaf{Key: capability.Key{Type: "cache", Provider: "probeprov", Verb: "rawish"}, Short: "x", Carries: []string{"db.info"}}
-	has := func(id string) bool { return commandWithID(newRoot(tcl), id) != nil }
-	withTable(t, []capability.Leaf{a, b, r}, map[capability.Key]handler{a.Key: h, r.Key: h}, probeGroups)
-	if !has("conn.kinds") {
-		t.Error("conn kinds went while one of its carriers has no handler")
+	run := func(*cobra.Command, []string) {}
+	a := capability.Leaf{Key: capability.Key{Type: "cache", Provider: "probeprov", Verb: "show"}, Short: "x", Carries: []string{"legacy"}}
+	b := capability.Leaf{Key: capability.Key{Type: "cache", Provider: "probeprov", Verb: "show2"}, Short: "x", Carries: []string{"legacy"}}
+	leaves := []capability.Leaf{a, b}
+	tree := func() *cobra.Command {
+		root := &cobra.Command{Use: "komando"}
+		root.AddCommand(&cobra.Command{Use: "legacy", Run: run})
+		return root
 	}
-	if !has("db.info") {
-		t.Error("db info went before cut step D: query replaces it")
+	root := tree()
+	hideCarried(root, leaves, map[capability.Key]handler{a.Key: h})
+	if commandWithID(root, "legacy") == nil {
+		t.Error("legacy went while one of its carriers has no handler")
 	}
-	withTable(t, nil, map[capability.Key]handler{b.Key: h}, nil)
-	if has("conn.kinds") {
-		t.Error("conn kinds stayed after every carrier moved")
+	root = tree()
+	hideCarried(root, leaves, map[capability.Key]handler{a.Key: h, b.Key: h})
+	if commandWithID(root, "legacy") != nil {
+		t.Error("legacy stayed after every carrier moved")
 	}
-	if !has("cache.probeprov.kinds") || !has("cache.probeprov.kinds2") {
+	withTable(t, leaves, map[capability.Key]handler{a.Key: h, b.Key: h}, probeGroups)
+	mounted := newRoot(tcl)
+	if commandWithID(mounted, "cache.probeprov.show") == nil || commandWithID(mounted, "cache.probeprov.show2") == nil {
 		t.Error("the carriers are not in the tree")
 	}
 }
@@ -851,6 +857,10 @@ func moveJoinsTwoOldEntries(t *testing.T) {
 // and snippet show are hidden wrappers of the list commands (C8 review).
 var relaxedNewReads = map[string]bool{"group.show": true, "snippet.show": true}
 
+// relaxedV017Gone are v0.17 IDs with a gateNoNetwork entry that left with the
+// conn group (cut step D); inventoryHandlers sets it again on the typed leaves.
+var relaxedV017Gone = map[string]bool{"conn.list": true, "conn.show": true, "conn.test": true}
+
 // relaxedEntryOK says whether leaf l may hold an entry in table name that is
 // the relaxed state (a local read, a command with no network): one of its
 // Today IDs had it, or it has no Today ID and every ID it carries had it, or
@@ -873,7 +883,10 @@ func relaxedEntryOK(name string, l capability.Leaf, had func(old string) bool) b
 // hold such an entry only where relaxedEntryOK says so. (row C535)
 func TestMovedLeavesGetRelaxedEntriesOnlyFromToday(t *testing.T) {
 	had := func(name string) func(string) bool {
-		return func(old string) bool { _, ok := idTablesAtStart[name][old]; return ok }
+		return func(old string) bool {
+			_, ok := idTablesAtStart[name][old]
+			return ok || name == "gateNoNetwork" && relaxedV017Gone[old]
+		}
 	}
 	for _, tb := range idTables() {
 		if tb.name != "localReads" && tb.name != "gateNoNetwork" {
@@ -980,8 +993,8 @@ func TestTierRunsNeverShrink(t *testing.T) {
 // only (bodyArgv, C482 M2).
 func TestDatabaseProviderListWithNoArguments(t *testing.T) {
 	invHome(t)
-	mustRun(t, "conn", "add", "pg1", "postgres://app@10.0.0.9/app")
-	mustRun(t, "conn", "add", "my1", "mysql://app@10.0.0.10/app")
+	mustRun(t, "database", "postgres", "add", "pg1", "postgres://app@10.0.0.9/app")
+	mustRun(t, "database", "mysql", "add", "my1", "mysql://app@10.0.0.10/app")
 	d := mustRun(t, "database", "postgres", "list")
 	if n, _ := d["count"].(float64); n != 1 {
 		t.Errorf("database postgres list shows the PostgreSQL conns only: %v", d)

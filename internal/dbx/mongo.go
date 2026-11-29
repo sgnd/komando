@@ -245,7 +245,7 @@ func MongoSchema(ctx context.Context, m *Mongo, names []string) ([]MongoCollecti
 		res = append(res, col)
 	}
 	for n := range want {
-		return nil, out.Errf(out.ExitNotFound, "TABLE_NOT_FOUND", "list collections with `komando db schema CONN`", "no collection %q in database %q", n, m.DB)
+		return nil, out.Errf(out.ExitNotFound, "TABLE_NOT_FOUND", "list collections with `komando database mongodb query NAME '{\"listCollections\": 1}'`", "no collection %q in database %q", n, m.DB)
 	}
 	sort.Slice(res, func(i, j int) bool { return res[i].Name < res[j].Name })
 	return res, nil
@@ -326,7 +326,7 @@ func MongoInfo(ctx context.Context, m *Mongo) (map[string]any, error) {
 	return res, nil
 }
 
-// MongoVersion is the server version, for `conn test`.
+// MongoVersion is the server version, for `komando test`.
 func MongoVersion(ctx context.Context, m *Mongo) string {
 	var build bson.M
 	if m.C.Database("admin").RunCommand(ctx, bson.D{{Key: "buildInfo", Value: 1}}).Decode(&build) != nil {

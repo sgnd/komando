@@ -110,13 +110,61 @@ q() { local o; o=$("$@") || { echo "  step failed: ${*:2}"; echo "$o" | head -c 
 # wait_port PORT: until something listens on 127.0.0.1:PORT (at most 30s)
 wait_port() { for _ in $(seq 1 30); do nc -z 127.0.0.1 "$1" 2>/dev/null && return 0; sleep 1; done; }
 
+# wait_sshd PORT: until the sshd behind 127.0.0.1:PORT sends its banner (an open port is not enough: Docker accepts before sshd runs); at most 60s
+wait_sshd() {
+  local l
+  for _ in $(seq 1 30); do
+    l=$( { exec 3<>"/dev/tcp/127.0.0.1/$1" && read -r -t 2 l <&3 && echo "$l"; } 2>/dev/null ) || true
+    case "$l" in SSH-*) return 0 ;; esac
+    sleep 2
+  done
+  echo "  lab: no sshd banner on 127.0.0.1:$1 after 60s" >&2; return 1
+}
+
+# wait_k3s SERVICE: before the first dial: the node is Ready, the default ServiceAccount exists
+# (a new cluster makes no pod before it) and the bastion's sshd answers; at most 2 minutes each
+wait_k3s() {
+  local i
+  for i in $(seq 1 60); do
+    DC exec -T "$1" kubectl get nodes 2>/dev/null | grep -q " Ready" && break
+    if [ "$i" = 60 ]; then echo "  lab: the $1 node is not Ready after 120s" >&2; return 1; fi
+    sleep 2
+  done
+  for i in $(seq 1 60); do
+    DC exec -T "$1" kubectl get serviceaccount default >/dev/null 2>&1 && break
+    if [ "$i" = 60 ]; then echo "  lab: $1 has no default ServiceAccount after 120s" >&2; return 1; fi
+    sleep 2
+  done
+  wait_sshd "$E2E_SSH_BASTION"
+}
+
+# wait_k8s_via_bastion CONN: until komando reaches the cluster CONN through the bastion (6 tries, 5s apart)
+wait_k8s_via_bastion() {
+  local i o
+  for i in $(seq 1 6); do
+    o=$($K cluster kubernetes raw "$1" -- get nodes 2>&1) && return 0
+    sleep 5
+  done
+  echo "  lab: komando cannot reach $1 through the bastion after 6 tries; last output:" >&2
+  echo "$o" | head -c 600 >&2; echo >&2; return 1
+}
+
 lab_up() {
   [ "${#SERVICES[@]}" -gt 0 ] || return 0
   echo "==> start containers: ${SERVICES[*]}"
   DC up -d --build --wait "${SERVICES[@]}" >/dev/null 2>&1 || DC up -d --build "${SERVICES[@]}" >/dev/null
 }
 
+# at_area_end FN: lab_down runs FN as well, so containers a check starts
+# itself (outside the compose project) go even when the area fails midway
+AREA_END=()
+at_area_end() { AREA_END+=("$1"); }
+
 lab_down() {
+  local f
+  if [ "${KEEP:-0}" != 1 ]; then
+    for f in ${AREA_END[@]+"${AREA_END[@]}"}; do "$f"; done
+  fi
   [ "${#SERVICES[@]}" -gt 0 ] || return 0
   [ "${KEEP:-0}" = 1 ] || DC down -v >/dev/null 2>&1 || true
 }
@@ -150,9 +198,9 @@ setup_data() {
   echo -n apppass | $K credential password add pg-pass >/dev/null
   echo -n shoppass | $K credential password add maria-pass >/dev/null
   echo -n redispass | $K credential password add redis-pass >/dev/null
-  q $K conn add pg 'postgres://app@pg:5432/app?sslmode=disable' --via bastion --password-ref credential:pg-pass
-  q $K conn add maria 'mysql://shop@maria:3306/shop' --via bastion --password-ref credential:maria-pass --protected
-  q $K conn add cache 'redis://redis:6379/0' --via bastion --password-ref credential:redis-pass
+  q $K database postgres add pg 'postgres://app@pg:5432/app?sslmode=disable' --via bastion --credential pg-pass
+  q $K database mysql add maria 'mysql://shop@maria:3306/shop' --via bastion --credential maria-pass --protected
+  q $K cache redis add cache 'redis://redis:6379/0' --via bastion --credential redis-pass
   setup_bucket
 }
 
@@ -164,14 +212,14 @@ setup_bucket() {
   G bucket create backups >/dev/null && G key create komando > "$TMP/s3key" && G bucket allow --read --write --owner backups --key komando >/dev/null
   S3ID=$(awk '/Key ID/{print $3}' "$TMP/s3key")
   awk '/Secret key/{printf "%s", $3}' "$TMP/s3key" | $K credential password add s3-secret >/dev/null
-  q $K conn add bucket "s3://$S3ID@backups/e2e?endpoint=http://s3:3900&region=garage" --via bastion --password-ref credential:s3-secret
+  q $K storage s3 add bucket "s3://$S3ID@backups/e2e?endpoint=http://s3:3900&region=garage" --via bastion --credential s3-secret
 }
 
 # +maria_conn: the protected conn maria, for checks that only edit the
 # inventory (no MariaDB runs)
 setup_maria_conn() {
   echo -n shoppass | $K credential password add maria-pass >/dev/null
-  q $K conn add maria 'mysql://shop@maria:3306/shop' --via bastion --password-ref credential:maria-pass --protected
+  q $K database mysql add maria 'mysql://shop@maria:3306/shop' --via bastion --credential maria-pass --protected
 }
 
 # +vpns: the SOCKS VPN lab (through the bastion, in use by target-lab) and

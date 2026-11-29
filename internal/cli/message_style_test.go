@@ -419,7 +419,7 @@ var (
 	// directory are taken out first: a URL's host part, a database
 	// account's host, a host key or name, a jump host, a host subcommand,
 	// a systemd, Swarm or Kubernetes service, another program's words
-	termsAllowed = regexp.MustCompile(`(?i)(komando host|host (key|name|keys|part|port|header|edit|rename|ssh-command|ca)|host\s+key|jump host|--command host\.|host or host:port|kinds: host|user, host|hosts? file|localhost|--(from-)?host|host:|\bhost\)|:host|known_hosts|/etc/hosts|` +
+	termsAllowed = regexp.MustCompile(`(?i)(komando host|host (key|name|keys|part|port|header|edit|rename|ca)|host\s+key|jump host|--command host\.|host or host:port|kinds: host|user, host|hosts? file|localhost|--(from-)?host|host:|\bhost\)|:host|known_hosts|/etc/hosts|` +
 		`(URL|URL's|endpoint|portal|kubeconfig's server|redirected to another|the same|after the|virtual|account|Vault|to a|a|one) hosts?\b|hosts it may|` +
 		`service account|service principal|service name|systemd|unit|kubernetes|swarm|stack|cluster list|windows|Service\b|service/|services? \(|[a-z]+\.service|` +
 		`system files or services|Which services|Only services|without services|lists the services|or services|deployments, services|no such file or directory)`)
@@ -503,7 +503,7 @@ func TestTextWidth(t *testing.T) {
 		}
 		return ""
 	})
-	cmd := "`komando conn edit prod-db --via bastion --url postgres://app@db.internal:5432/shop`"
+	cmd := "`komando database postgres edit prod-db --via bastion --url postgres://app@db.internal:5432/shop`"
 	w := out.Wrap(strings.Repeat("check the address and the port first, ", 4)+"then run "+cmd, len("Hint: "), 80)
 	for i, l := range strings.Split(w, "\n") {
 		n := utf8.RuneCountInString(l)
@@ -653,7 +653,7 @@ var (
 	// account placeholders
 	allowTerms = []string{
 		"cli/pkg_security.go: This only looks: the pending security updates of each server",
-		"cli/select.go: unknown kind %q: use host, conn, vpn, a conn kind (see `koma",
+		"cli/select.go: unknown kind %q: use host, vpn, a type (%s) or a kind from t",
 		"dbx/users.go: host %q: a name, an address, or a pattern with %%",
 		"driver/driver.go: %s URL needs a user name, for example %s://deploy@host/folde",
 		"driver/storage_urls.go: add the user name, for example smb://alice@host/share; a gue",

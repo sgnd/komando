@@ -36,7 +36,7 @@ func csvRun(t *testing.T, args ...string) (string, *out.Error) {
 // fails instead of looking whole.
 func TestDBQueryCSVExportsEveryRow(t *testing.T) {
 	invHome(t)
-	mustRun(t, "conn", "add", "lite", "sqlite://"+filepath.Join(t.TempDir(), "app.db"))
+	mustRun(t, "database", "sqlite", "add", "lite", "sqlite://"+filepath.Join(t.TempDir(), "app.db"))
 	mustRun(t, "database", "sqlite", "query", "lite", "--write", "create table t (id int)")
 	const q = "with recursive c(x) as (select 1 union all select x+1 from c where x < 1000) select x from c"
 	s, e := csvRun(t, "database", "sqlite", "query", "lite", "-o", "csv", q)
@@ -64,7 +64,7 @@ func TestDBQueryCSVExportsEveryRow(t *testing.T) {
 func TestDBQueryDryRunCreatesNoFile(t *testing.T) {
 	invHome(t)
 	path := filepath.Join(t.TempDir(), "new.db")
-	mustRun(t, "conn", "add", "ne", "sqlite://"+path)
+	mustRun(t, "database", "sqlite", "add", "ne", "sqlite://"+path)
 	invRun(t, "database", "sqlite", "query", "ne", "--write", "--dry-run", "create table z (a)")
 	if _, err := os.Stat(path); err == nil {
 		t.Fatal("a dry run created the file")
@@ -83,12 +83,12 @@ func TestConnAddRelativeFile(t *testing.T) {
 	for _, u := range []string{"sqlite:relative.db", "sqlite:./a/b.db"} {
 		abs, _ := filepath.Abs(strings.TrimPrefix(u, "sqlite:"))
 		// sqlite:///var/... here, sqlite://C:/... on Windows: both name the full path
-		if e := wantCode(t, "USAGE", "conn", "add", "rel", u); !strings.Contains(e.Hint, "sqlite://"+filepath.ToSlash(abs)) {
+		if e := wantCode(t, "USAGE", "database", "sqlite", "add", "rel", u); !strings.Contains(e.Hint, "sqlite://"+filepath.ToSlash(abs)) {
 			t.Errorf("%s: hint %q", u, e.Hint)
 		}
 	}
-	mustRun(t, "conn", "add", "abs", "sqlite:///var/lib/app.db")
-	mustRun(t, "conn", "add", "home", "sqlite:~/app.db")
+	mustRun(t, "database", "sqlite", "add", "abs", "sqlite:///var/lib/app.db")
+	mustRun(t, "database", "sqlite", "add", "home", "sqlite:~/app.db")
 }
 
 // `komando database postgres add` saves only a PostgreSQL database, `queue kafka add` only a Kafka cluster, ...
@@ -114,8 +114,8 @@ func TestKindAddChecksFamily(t *testing.T) {
 // SQLite files, so for those it says to copy the file.
 func TestDumpRestoreNote(t *testing.T) {
 	invHome(t)
-	mustRun(t, "conn", "add", "lite", "sqlite:///var/lib/app.db")
-	mustRun(t, "conn", "add", "pg", "postgres://x@127.0.0.1/x")
+	mustRun(t, "database", "sqlite", "add", "lite", "sqlite:///var/lib/app.db")
+	mustRun(t, "database", "postgres", "add", "pg", "postgres://x@127.0.0.1/x")
 	if n := restoreNote(tcl, "lite", "b.db"); strings.Contains(n, "restore") || !strings.Contains(n, "/var/lib/app.db") {
 		t.Errorf("sqlite: %s", n)
 	}
@@ -124,24 +124,10 @@ func TestDumpRestoreNote(t *testing.T) {
 	}
 }
 
-// db kill on SQLite names itself, and opens no file (a write open would
-// create a missing one).
-func TestDBKillSQLite(t *testing.T) {
-	invHome(t)
-	path := filepath.Join(t.TempDir(), "none.db")
-	mustRun(t, "conn", "add", "lite", "sqlite://"+path)
-	if e := wantCode(t, "NOT_SUPPORTED", "db", "kill", "lite", "1"); !strings.HasPrefix(e.Message, "db kill ") {
-		t.Errorf("message: %s", e.Message)
-	}
-	if _, err := os.Stat(path); err == nil {
-		t.Error("db kill created the file")
-	}
-}
-
 // --expires takes days like --ttl and --older-than.
 func TestStorageLinkExpiresDays(t *testing.T) {
 	invHome(t)
-	mustRun(t, "conn", "add", "s3l", "s3://AKIAEXAMPLE@b?region=eu-west-1&endpoint=http://127.0.0.1:9")
+	mustRun(t, "storage", "s3", "add", "s3l", "s3://AKIAEXAMPLE@b?region=eu-west-1&endpoint=http://127.0.0.1:9")
 	defer func() { setGate(tcl, false, gateDryRun) }()
 	mustRun(t, "storage", "s3", "object", "link", "s3l", "a.txt", "--expires", "7d", "--dry-run")
 	if e := wantCode(t, "USAGE", "storage", "s3", "object", "link", "s3l", "a.txt", "--expires", "8d", "--dry-run"); !strings.Contains(e.Message, "7d") {
@@ -163,7 +149,7 @@ func TestConnAddKindExample(t *testing.T) {
 // db commands stop a query after 30s, not the global 5m; their help says so.
 func TestDBHelpTimeout(t *testing.T) {
 	root := newRoot(tcl)
-	for _, path := range [][]string{{"database", "sqlite", "query"}, {"db", "user", "ls"}, {"database", "sqlite", "backup"}} {
+	for _, path := range [][]string{{"database", "sqlite", "query"}, {"database", "sqlite", "backup"}} {
 		c, _, err := root.Find(path)
 		if err != nil {
 			t.Fatal(err)
@@ -184,7 +170,7 @@ func TestSQSEmulatorNoLogin(t *testing.T) {
 	invHome(t)
 	t.Setenv("AWS_CONFIG_FILE", os.DevNull)
 	t.Setenv("AWS_SHARED_CREDENTIALS_FILE", os.DevNull)
-	mustRun(t, "conn", "add", "sq", "sqs://eu-west-1?endpoint=http://127.0.0.1:9")
+	mustRun(t, "queue", "sqs", "add", "sq", "sqs://eu-west-1?endpoint=http://127.0.0.1:9")
 	_, e := invRun(t, "queue", "sqs", "topic", "list", "sq")
 	if e == nil || strings.HasPrefix(e.Code, "AWS_") {
 		t.Errorf("want a connect error, got %+v", e)

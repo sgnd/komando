@@ -37,7 +37,7 @@ In JSON, `config show` gives each setting in `data.keys`.
 | `audit_sql` | how SQL text is kept in the audit log | `full`, `hash` (a SHA-256, so repeated queries can be matched), `off` (turns a check off) | `full` |
 | `audit_syslog` | also send each audit record to a central log server (a SIEM) | `udp://HOST:514`, `tcp://HOST:514`, `tls://HOST:6514`, `off` (any change turns a check off) | `off` |
 | `mask_personal` | where AI agents see email addresses, phone numbers, card numbers and IBANs hidden (see [Personal data](safety.md#personal-data)) | `protected`, `all`, `off` (showing more turns a check off) | `protected` |
-| `login_for` | how long `komando login SERVER` keeps a server's login for later commands, an AI agent's too | a duration, such as `2h`; an AI agent needs a person's yes to make it longer | `8h` |
+| `login_for` | how long `komando test TARGET` keeps a server's login for later commands, an AI agent's too | a duration, such as `2h`; an AI agent needs a person's yes to make it longer | `8h` |
 | `approval_language` | the language of the approval window (see [Safety](safety.md#the-approval-window-in-indonesian)) | `auto` (Indonesian when your system language is Indonesian, else English), `en`, `id` | `auto` |
 | `vpn_idle` | close a VPN that komando started after this long with no command and no open connection through it | a duration; `0` = never close. Making it longer, or `0`, asks first (an AI agent needs a person's yes) | `30m` |
 
@@ -83,6 +83,10 @@ opens an "Allow once" window on your screen (see
 [Safety](safety.md#when-you-are-at-the-terminal)). To need more than a
 click on Linux, BSD or Windows, turn on an approval code: the window then
 also asks for the 6-digit code from the authenticator app on your phone.
+On Linux and BSD the request shows in a window of its own, with a second
+window for the code; both carry the same request tag in their title,
+closing the request's window is a Deny, and a second request waits until
+the first one's windows have closed.
 On macOS the window asks for Touch ID, an Apple Watch or your login
 password after **Allow once** instead, and does not use the code. The code stays set for
 Linux, BSD and Windows when they use the same vault.

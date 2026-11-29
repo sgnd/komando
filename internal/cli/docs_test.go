@@ -156,11 +156,11 @@ func checkExampleLines(t *testing.T, root *cobra.Command, source, text string) i
 	return checked
 }
 
-// withProvider puts a provider in place of KIND (or the catalog's "…") after
-// a type (komando database KIND restore NAME): the first provider that has
-// the verb, so the line's flags are checked on that verb.
+// withProvider puts a provider in place of KIND or PROVIDER (or the catalog's
+// "…") after a type (komando database KIND restore NAME): the first provider
+// that has the verb, so the line's flags are checked on that verb.
 func withProvider(root *cobra.Command, words []string) []string {
-	i := slices.IndexFunc(words, func(w string) bool { return w == "KIND" || w == "…" })
+	i := slices.IndexFunc(words, func(w string) bool { return w == "KIND" || w == "PROVIDER" || w == "…" })
 	if i < 1 || i+1 >= len(words) {
 		return words
 	}

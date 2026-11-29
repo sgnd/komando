@@ -96,7 +96,7 @@ func idCarriers() map[string]idFate {
 
 // idCarrierGap says why id's protection is not carried, or "".
 func idCarrierGap(id string, f idFate) string {
-	want := todayTier(cmdKeys[id])
+	want := todayTierOf(id)
 	switch {
 	case len(f.leaves) > 0:
 		for _, k := range f.leaves {

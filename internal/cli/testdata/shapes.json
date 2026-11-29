@@ -92,86 +92,6 @@
     },
     "ok": "bool"
   },
-  "conn kinds": {
-    "command": "string",
-    "data": {
-      "kinds": [
-        {
-          "default_port": "number",
-          "example": "string",
-          "family": "string",
-          "file": "bool",
-          "name": "string",
-          "schemes": [
-            "string"
-          ]
-        }
-      ]
-    },
-    "meta": {
-      "contract": "number",
-      "duration_ms": "number",
-      "version": "string"
-    },
-    "ok": "bool"
-  },
-  "conn list": {
-    "command": "string",
-    "data": {
-      "count": "number",
-      "targets": [
-        {
-          "kind": "string",
-          "login": "string",
-          "name": "string",
-          "protected": "bool",
-          "where": "string"
-        }
-      ]
-    },
-    "meta": {
-      "contract": "number",
-      "duration_ms": "number",
-      "version": "string"
-    },
-    "ok": "bool"
-  },
-  "conn rm pg --dry-run": {
-    "command": "string",
-    "data": {
-      "secrets_unused": [
-        "string"
-      ],
-      "would_remove": [
-        "string"
-      ]
-    },
-    "meta": {
-      "contract": "number",
-      "dry_run": "bool",
-      "duration_ms": "number",
-      "version": "string"
-    },
-    "ok": "bool"
-  },
-  "conn show pg": {
-    "command": "string",
-    "data": {
-      "created_at": "string",
-      "kind": "string",
-      "login": "string",
-      "name": "string",
-      "password_ref": "string",
-      "updated_at": "string",
-      "url": "string"
-    },
-    "meta": {
-      "contract": "number",
-      "duration_ms": "number",
-      "version": "string"
-    },
-    "ok": "bool"
-  },
   "copy - web:/tmp/motd --size 12 --dry-run": {
     "command": "string",
     "data": {
@@ -300,6 +220,42 @@
       "used_by": [
         "string"
       ]
+    },
+    "meta": {
+      "contract": "number",
+      "duration_ms": "number",
+      "version": "string"
+    },
+    "ok": "bool"
+  },
+  "database postgres remove pg --dry-run": {
+    "command": "string",
+    "data": {
+      "secrets_unused": [
+        "string"
+      ],
+      "would_remove": [
+        "string"
+      ]
+    },
+    "meta": {
+      "contract": "number",
+      "dry_run": "bool",
+      "duration_ms": "number",
+      "version": "string"
+    },
+    "ok": "bool"
+  },
+  "database postgres show pg": {
+    "command": "string",
+    "data": {
+      "created_at": "string",
+      "kind": "string",
+      "login": "string",
+      "name": "string",
+      "password_ref": "string",
+      "updated_at": "string",
+      "url": "string"
     },
     "meta": {
       "contract": "number",
@@ -746,21 +702,6 @@
     },
     "ok": "bool"
   },
-  "host ssh-command web": {
-    "command": "string",
-    "data": {
-      "argv": [
-        "string"
-      ],
-      "command": "string"
-    },
-    "meta": {
-      "contract": "number",
-      "duration_ms": "number",
-      "version": "string"
-    },
-    "ok": "bool"
-  },
   "list": {
     "command": "string",
     "data": {
@@ -884,30 +825,11 @@
     },
     "ok": "bool"
   },
-  "schema conn add": {
+  "schema credential password add": {
     "command": "string",
     "data": {
       "commands": [
         {
-          "add_kinds": [
-            {
-              "default_port": "number",
-              "display_name": "string",
-              "family": "string",
-              "file": "bool",
-              "id": "string",
-              "one_of": [],
-              "optional": [
-                "string"
-              ],
-              "required": [],
-              "url_example": "string",
-              "url_note": "string",
-              "url_schemes": [
-                "string"
-              ]
-            }
-          ],
           "confirm": [
             {
               "tier": "string"
@@ -918,7 +840,6 @@
             {
               "default": "string",
               "name": "string",
-              "shorthand": "string",
               "type": "string",
               "usage": "string"
             }
@@ -942,11 +863,29 @@
     },
     "ok": "bool"
   },
-  "schema credential password add": {
+  "schema database postgres add": {
     "command": "string",
     "data": {
       "commands": [
         {
+          "add_kinds": [
+            {
+              "default_port": "number",
+              "display_name": "string",
+              "family": "string",
+              "file": "bool",
+              "id": "string",
+              "one_of": [],
+              "optional": [
+                "string"
+              ],
+              "required": [],
+              "url_example": "string",
+              "url_schemes": [
+                "string"
+              ]
+            }
+          ],
           "confirm": [
             {
               "tier": "string"

@@ -13,11 +13,11 @@ import (
 // fix them.
 func TestQueueRabbitConn(t *testing.T) {
 	invHome(t)
-	wantCode(t, "INSECURE_PROTOCOL", "conn", "add", "r", "amqp://app@rabbit.example.com/")
-	mustRun(t, "conn", "add", "r", "amqps://app@rabbit.example.com/%2F?management=15671")
+	wantCode(t, "INSECURE_PROTOCOL", "queue", "rabbitmq", "add", "r", "amqp://app@rabbit.example.com/")
+	mustRun(t, "queue", "rabbitmq", "add", "r", "amqps://app@rabbit.example.com/%2F?management=15671")
 	mustRun(t, "host", "ssh", "add", "office", "u@10.0.0.1")
-	mustRun(t, "conn", "add", "r-via", "amqp://app@rabbit.internal/", "--via", "office")
-	mustRun(t, "conn", "add", "r-plain", "amqp://app@rabbit.example.com:5672/?insecure=1")
+	mustRun(t, "queue", "rabbitmq", "add", "r-via", "amqp://app@rabbit.internal/", "--via", "office")
+	mustRun(t, "queue", "rabbitmq", "add", "r-plain", "amqp://app@rabbit.example.com:5672/?insecure=1")
 	if got := plainConn(&store.Conn{Name: "r-plain", URL: "amqp://app@rabbit.example.com:5672/prod?insecure=1"}); !strings.Contains(got, "amqps://app@rabbit.example.com:5671/prod") {
 		t.Errorf("doctor: %q", got)
 	}
@@ -30,8 +30,8 @@ func TestQueueRabbitConn(t *testing.T) {
 	if w := weakTLS("amqps://rabbit.example.com/", "amqp://rabbit.example.com/?insecure=1"); len(w) != 2 {
 		t.Errorf("weakTLS downgrade: %v", w)
 	}
-	if d := mustRun(t, "conn", "show", "r"); !strings.Contains(jsonOf(d), "vhost /") && !strings.Contains(jsonOf(d), "rabbitmq") {
-		t.Errorf("conn show: %v", d)
+	if d := mustRun(t, "queue", "rabbitmq", "show", "r"); !strings.Contains(jsonOf(d), "vhost /") && !strings.Contains(jsonOf(d), "rabbitmq") {
+		t.Errorf("show: %v", d)
 	}
 }
 
@@ -44,9 +44,9 @@ func TestQueueRabbitLive(t *testing.T) {
 		t.Skip("set KOMANDO_E2E_RABBITMQ and KOMANDO_E2E_RABBITMQ_PASSWORD")
 	}
 	invHome(t)
-	mustRun(t, "conn", "add", "jobs", url, "--password-ref", savedRef(t, "jobs-pw", os.Getenv("KOMANDO_E2E_RABBITMQ_PASSWORD")))
-	if d := mustRun(t, "conn", "test", "jobs"); !strings.Contains(jsonOf(d), `"check":"login"`) {
-		t.Errorf("conn test: %v", d)
+	mustRun(t, "queue", "rabbitmq", "add", "jobs", url, "--credential", savedName(t, "jobs-pw", os.Getenv("KOMANDO_E2E_RABBITMQ_PASSWORD")))
+	if d := mustRun(t, "test", "jobs"); !strings.Contains(jsonOf(d), `"check":"login"`) {
+		t.Errorf("test: %v", d)
 	}
 	if d := mustRun(t, "queue", "rabbitmq", "info", "jobs"); d["engine"] != "rabbitmq" || d["management"] != true {
 		t.Errorf("info: %v", d)

@@ -109,6 +109,7 @@ func vetImportHosts(cl *call, s *store.State, hosts []*store.Host, overwrite, ow
 	for _, h := range cand {         // so they can be each other's --via
 		if old, ok := s.Hosts[h.Name]; ok {
 			prev[h.Name] = old
+			h.Protected = h.Protected || old.Protected // a replace keeps the protected mark
 		}
 		s.Hosts[h.Name] = h
 	}
@@ -172,12 +173,17 @@ func orEmpty(s []string) []string {
 }
 
 // vetImportRecipes picks the recipes an import adds: a name taken here
-// (without --overwrite) or by a built-in recipe is skipped.
+// (without --overwrite), by a built-in recipe or by a built-in snippet is
+// skipped.
 func vetImportRecipes(st *store.State, plan *importPlan, overwrite bool, res *importResult) []*store.Snippet {
 	var recipes []*store.Snippet
 	for _, r := range plan.Recipes {
 		if _, ok := st.Snippets[r.Name]; (ok && !overwrite) || builtinRecipe(r.Name) != nil {
 			res.Skipped = append(res.Skipped, importSkip{r.Name, "a recipe with this name exists"})
+			continue
+		}
+		if _, ok := builtinSnippets.Lookup(r.Name); ok && snippetsOn {
+			res.Skipped = append(res.Skipped, importSkip{r.Name, "a built-in snippet has this name"})
 			continue
 		}
 		recipes = append(recipes, r)
@@ -204,8 +210,9 @@ func entryNames(st *store.State) map[string]bool {
 // guardImportVpns asks for what the imported VPNs weaken, as vpn add and
 // vpn edit do: the weaker logins they turn on (importVpnOptIns), a CA
 // they no longer check the server against and secrets they send
-// (guardVpnSends), and, for a VPN they replace, protection or --mfa
-// turned off (guardVpnEdit). A file cannot do what a person did not allow.
+// (guardVpnSends), and, for a VPN they replace, --mfa turned off or a change
+// to a protected one (guardVpnEdit). A file cannot do what a person did not
+// allow.
 func guardImportVpns(cl *call, st *store.State, vpns []*store.Vpn) error {
 	if err := importVpnPlaces(cl, st, vpns); err != nil { // an agent: no yes lifts it
 		return err

@@ -26,7 +26,6 @@ var shapeCases = [][]string{
 	{"version"},
 	{"config", "show"},
 	{"config", "get", "parallel"},
-	{"conn", "kinds"},
 	{"policy", "list"},
 	{"policy", "check", "rm -rf /"},
 	{"policy", "check", "uptime"},
@@ -35,11 +34,10 @@ var shapeCases = [][]string{
 	{"host", "ssh", "list"},
 	{"host", "ssh", "show", "web"},
 	{"host", "ssh", "show", "nope"},
-	{"host", "ssh-command", "web"},
 	{"export"},
 	{"export", "--sealed", "--to", "never-written.kmdseal", "--dry-run"},
-	{"conn", "list"},
-	{"conn", "show", "pg"},
+	{"list"},
+	{"database", "postgres", "show", "pg"},
 	{"group", "list"},
 	{"credential", "list"},
 	{"credential", "password", "show", "pg-pass"},
@@ -64,7 +62,7 @@ var shapeCases = [][]string{
 	// vpn rm lists the VPNs it removed; host trust answers with results
 	// for one server or many
 	{"host", "ssh", "remove", "web", "--dry-run"},
-	{"conn", "rm", "pg", "--dry-run"},
+	{"database", "postgres", "remove", "pg", "--dry-run"},
 	{"host", "ssh", "trust", "web", "--dry-run"},
 	{"host", "ssh", "trust", "web", "--fingerprint", "SHA256:pVt2Cc0dD2Q8dVqf7aNzK7TQzWm0yXcQe3uUe0t1abc", "--dry-run"},
 	{"vpn", "socks", "add", "lab", "--proxy-address", "127.0.0.1:1080"},
@@ -72,7 +70,7 @@ var shapeCases = [][]string{
 	{"vpn", "socks", "remove", "lab"},
 	// the options an app builds a VPN add form from
 	{"schema", "vpn", "socks", "add"},
-	{"schema", "conn", "add"},
+	{"schema", "database", "postgres", "add"},
 	// what an app checks its key with (typed here: not through a key)
 	{"ssh-gate", "status"},
 }
@@ -102,7 +100,7 @@ func TestOutputShapes(t *testing.T) {
 	for _, setup := range [][]string{
 		{"host", "ssh", "add", "web", "deploy@web.lan", "--group", "lab", "--tag", "prod"},
 		{"credential", "password", "add", "pg-pass", "--from-env", "PG_PASS"},
-		{"conn", "add", "pg", "postgres://app@db.lan:5432/app", "--password-ref", "credential:pg-pass"},
+		{"database", "postgres", "add", "pg", "postgres://app@db.lan:5432/app", "--credential", "pg-pass"},
 		{"snippet", "create", "hello", "echo {{who=world}}"},
 	} {
 		if s, err := runCache(t, append([]string{"-o", "json"}, setup...)...); err != nil {
@@ -113,8 +111,8 @@ func TestOutputShapes(t *testing.T) {
 	got := map[string]any{}
 	for i, args := range cases {
 		if i == len(cases)-len(storageShapeCases) {
-			if s, err := runCache(t, "-o", "json", "conn", "add", "bk", "s3://AKIAEXAMPLE@shop-dev/backups?region=eu-west-1"); err != nil {
-				t.Fatalf("conn add bk: %v\n%s", err, s)
+			if s, err := runCache(t, "-o", "json", "storage", "s3", "add", "bk", "s3://AKIAEXAMPLE@shop-dev/backups?region=eu-west-1"); err != nil {
+				t.Fatalf("add bk: %v\n%s", err, s)
 			}
 			m := &memBucket{objs: map[string]string{"a.txt": "a"}}
 			saved := openBucket
@@ -143,6 +141,12 @@ func TestOutputShapes(t *testing.T) {
 	}
 	path := filepath.Join("testdata", "shapes.json")
 	if *updateShapes {
+		if old, err := os.ReadFile(path); err == nil {
+			var prev map[string]any
+			if json.Unmarshal(old, &prev) == nil {
+				keepRecordedShapes(got, prev)
+			}
+		}
 		b, _ := json.MarshalIndent(got, "", "  ")
 		if err := os.WriteFile(path, append(b, '\n'), 0o644); err != nil {
 			t.Fatal(err)
@@ -191,6 +195,23 @@ func runShape(t *testing.T, args []string) string {
 		tcl.out.Fail(commandName(cmd), toErr(err))
 	}
 	return b.String()
+}
+
+// recordedShapeSuffix ends the key of an entry in shapes.json that comes from
+// a recording of a real server's answer, written by hand: no case above runs
+// it, so -update-shapes cannot make it again (on a CI runner there is no
+// server). The update keeps such an entry as it is; a key without the suffix
+// that no case makes any more is dropped.
+const recordedShapeSuffix = " (recorded)"
+
+// keepRecordedShapes copies every recorded entry of prev that the run did not
+// make into got.
+func keepRecordedShapes(got, prev map[string]any) {
+	for k, v := range prev {
+		if _, made := got[k]; !made && strings.HasSuffix(k, recordedShapeSuffix) {
+			got[k] = v
+		}
+	}
 }
 
 // dataKeyed are fields whose keys are data, not field names: `recipe
@@ -319,4 +340,36 @@ func kindName(v any) string {
 		return "list"
 	}
 	return fmt.Sprint(v)
+}
+
+// TestShapeUpdateKeepsRecorded: -update-shapes on a runner made the file
+// without "facts web (recorded)" (regenerate.yml, run 46228028643). An entry
+// the update cannot make again stays; one a removed case made goes.
+func TestShapeUpdateKeepsRecorded(t *testing.T) {
+	got := map[string]any{"version": "new", "status": "new"}
+	prev := map[string]any{
+		"version":                "old",
+		"facts web (recorded)":   map[string]any{"ok": "bool"},
+		"gone case":              "old",
+		"status (recorded)":      "old",
+		"also gone (recorded)x":  "old",
+		"status":                 "old",
+		"config show (recorded)": "old",
+	}
+	keepRecordedShapes(got, prev)
+	want := map[string]any{
+		"version":                "new",
+		"status":                 "new",
+		"facts web (recorded)":   map[string]any{"ok": "bool"},
+		"status (recorded)":      "old",
+		"config show (recorded)": "old",
+	}
+	if len(got) != len(want) {
+		t.Fatalf("kept %v, want %v", got, want)
+	}
+	for k, w := range want {
+		if fmt.Sprint(got[k]) != fmt.Sprint(w) {
+			t.Errorf("%q: got %v, want %v", k, got[k], w)
+		}
+	}
 }

@@ -32,7 +32,7 @@ func TestHostMv(t *testing.T) {
 	saveSecrets(t, "j")
 	mustRun(t, "host", "ssh", "add", "jump", "u@10.0.0.1", "-g", "edge", "-t", "prod", "--sudo-credential", "j")
 	mustRun(t, "host", "ssh", "add", "web", "u@10.0.0.2", "--via", "jump")
-	mustRun(t, "conn", "add", "db", "postgres://a@10.0.0.5/app", "--via", "jump")
+	mustRun(t, "database", "postgres", "add", "db", "postgres://a@10.0.0.5/app", "--via", "jump")
 	if err := store.Update(store.Save(), func(s *store.State) error {
 		s.ExecSessions["x1"] = &store.ExecSession{ID: "x1", Host: "jump", Command: "sleep 1"}
 		s.Tunnels["t1"] = &store.Tunnel{ID: "t1", Host: "jump", Via: "jump", Kind: "local"}
@@ -92,19 +92,19 @@ func TestHostMv(t *testing.T) {
 
 func TestConnMv(t *testing.T) {
 	invHome(t)
-	mustRun(t, "conn", "add", "db", "postgres://a@10.0.0.5/app", "--protected", "-t", "x")
+	mustRun(t, "database", "postgres", "add", "db", "postgres://a@10.0.0.5/app", "--protected", "--tag", "x")
 	if err := store.Update(store.Save(), func(s *store.State) error {
 		s.Tunnels["t1"] = &store.Tunnel{ID: "t1", Host: "h", Conn: "db", Kind: "local"}
 		return nil
 	}); err != nil {
 		t.Fatal(err)
 	}
-	wantCode(t, "PROTECTED_TARGET", "conn", "mv", "db", "main-db")
-	mustRun(t, "conn", "mv", "db", "main-db", "--yes")
+	wantCode(t, "PROTECTED_TARGET", "database", "postgres", "rename", "db", "main-db")
+	mustRun(t, "database", "postgres", "rename", "db", "main-db", "--yes")
 	st, _ := store.Load()
 	c := st.Conns["main-db"]
 	if c == nil || !c.Protected || len(c.Tags) != 1 || st.Tunnels["t1"].Conn != "main-db" {
-		t.Errorf("conn mv: %+v %+v", c, st.Tunnels["t1"])
+		t.Errorf("rename: %+v %+v", c, st.Tunnels["t1"])
 	}
 }
 

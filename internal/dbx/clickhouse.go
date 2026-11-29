@@ -96,7 +96,7 @@ func (c *chConnector) Connect(ctx context.Context) (driver.Conn, error) {
 		case "dialect":
 			if value != "clickhouse" {
 				return nil, out.Errf(out.ExitPolicy, "SQL_SAFE_SETTINGS_REQUIRED",
-					"komando checks ClickHouse SQL; use a user whose settings profile keeps dialect = 'clickhouse' (`komando conn edit NAME --url URL`)",
+					"komando checks ClickHouse SQL; use a user whose settings profile keeps dialect = 'clickhouse' (`komando database clickhouse edit NAME --url URL`)",
 					"this user's queries are read as %s, not ClickHouse SQL", value).NoFlag()
 			}
 		}
@@ -335,23 +335,23 @@ func clickhouseErr(err error) error {
 		}
 		return writeRequired("statement")
 	case 497, 36: // ACCESS_DENIED, and a grant of more than the user has
-		return out.Errf(out.ExitRemote, "DB_PRIVILEGE", "the conn's user lacks this right; ask an admin to grant it (`komando db user show CONN USER` shows the user's grants), or use a conn with an admin user", "%s", msg)
+		return out.Errf(out.ExitRemote, "DB_PRIVILEGE", "the conn's user lacks this right; ask an admin to grant it (a query on system.grants through `komando database clickhouse query NAME` shows the user's grants), or use a conn with an admin user", "%s", msg)
 	case 456, 457: // UNKNOWN_QUERY_PARAMETER, BAD_QUERY_PARAMETER
 		return out.Errf(out.ExitUsage, "USAGE", "write placeholders as {p1:String}, {p2:UInt64}, ... and give one --arg per placeholder, in order", "%s", msg)
 	case 159: // TIMEOUT_EXCEEDED (max_execution_time, from --timeout)
 		return out.Errf(out.ExitTimeout, "TIMEOUT", "narrow the query (WHERE, LIMIT) or raise --timeout", "%s", msg)
 	case 394: // QUERY_WAS_CANCELLED: KILL QUERY
-		return out.Errf(out.ExitRemote, "DB_ERROR", "someone stopped this query (`komando db kill`, or KILL QUERY on the server); run it again if it is still needed", "%s", msg)
+		return out.Errf(out.ExitRemote, "DB_ERROR", "someone stopped this query (KILL QUERY on the server); run it again if it is still needed", "%s", msg)
 	case 81:
-		return out.Errf(out.ExitNotFound, "DB_NOT_FOUND", "list databases with `komando database clickhouse query CONN 'SHOW DATABASES'`", "%s", msg)
+		return out.Errf(out.ExitNotFound, "DB_NOT_FOUND", "list databases with `komando database clickhouse query NAME 'SHOW DATABASES'`", "%s", msg)
 	case 62: // SYNTAX_ERROR; at komando's own FORMAT when the SQL has one
 		if strings.Contains(msg, "FORMAT "+chFormat) {
 			return out.Errf(out.ExitUsage, "USAGE", "leave out FORMAT and INTO OUTFILE: komando reads the rows as JSON and prints them itself (--csv, --tsv, -o text)", "%s", msg)
 		}
 	case 60:
-		return out.Errf(out.ExitRemote, "DB_ERROR", "check the name (`komando db schema CONN`); ClickHouse names are case-sensitive", "%s", msg)
+		return out.Errf(out.ExitRemote, "DB_ERROR", "check the name (list the tables with `komando database KIND query NAME`); ClickHouse names are case-sensitive", "%s", msg)
 	}
-	return out.Errf(out.ExitRemote, "DB_ERROR", "fix the SQL; `komando db schema CONN TABLE` shows columns and types", "%s", msg)
+	return out.Errf(out.ExitRemote, "DB_ERROR", "fix the SQL; read the table's columns from the catalog with `komando database KIND query NAME`", "%s", msg)
 }
 
 // openClickHouse builds komando's client for t: HTTP or HTTPS with
