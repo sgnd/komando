@@ -20,6 +20,7 @@ its highlights; the sections below them give the details. Versions follow
 
 ### Changed
 
+- On Linux and BSD the approval window and the password window of a `--login ask` server show their text in a window of its own, with a second window for the approval code or the password. Both windows carry the same request tag in their title, and a second request opens its windows only after the first has closed both of its own. The answer counts only while the text window is still open: closing it, or Deny or Cancel in either window, is a no.
 - komando starts faster as commands are added: a run prepares only the commands its line names (and lists their sub-commands), not every command. `komando schema` still reads every command. A command that was not prepared runs nothing and stops with `PREPARE_FAILED`, a bug to report.
 - Credentials have one path: `komando credential password` and `credential token` take add, show, rename and remove (both kinds read the same saved values until the store keeps a kind); `credential list` and `credential run` replace `secret list` and `secret run`. SSH keys are `credential key` (add, create, edit, install, uninstall, list, show, rename, remove: `key gen` is `create`, `deploy` is `install`, `revoke` is `uninstall`), and the server CAs are `credential certificate` (add, list, remove). A key's passphrase is `--passphrase-credential NAME` (was `--passphrase-ref secret:NAME`). `secret keychain` and `secret passphrase` are `config vault keychain` and `config vault passphrase`. The old `key`, `secret` and `host ca` commands are gone, except `secret check`, `secret cp` and `host ca revoke`, which go in the next step of the cut.
 - Groups, policy, snippets, the audit log and the agent skill have their new paths: `group add` and `group rm` are `group create` and `group remove` (`group show GROUP` and `group list GROUP` print the same); `policy deny` and `policy rm` are `policy create` and `policy remove`; `recipe` is `snippet` (`snippet create`, `list`, `show`, `exec`, `remove`); `audit` is `audit list` and `audit verify` is `audit check`; `guide install` and `guide uninstall` are `agent skill install` and `agent skill uninstall`. The old words are gone, with no alias; `guide` itself still prints the playbook.
@@ -60,6 +61,7 @@ its highlights; the sections below them give the details. Versions follow
 
 ### Security
 
+- The approval and password windows pass their text to their helper program on standard input, or in a file of komando's own.
 - Hardening of the agent guard (`komando guide guard`). Update every computer where an AI agent works with komando. The guard may now refuse a few command lines it let through before; run such a line in your own terminal.
 - A replace keeps the protected mark: a protected server, conn or VPN replaced by `import ... --overwrite` or `add --overwrite` (after a yes) stays protected. Before, it came back unprotected. Only its `edit` with `--protected=false` takes the mark away; `add --overwrite --protected=false` says so in a warning that names that edit.
 
