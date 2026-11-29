@@ -98,6 +98,15 @@ A test also reads every `komando ...` example in the docs (`README.md`, `AGENTS.
 3. Add a line under `## [Unreleased]` in [`CHANGELOG.md`](CHANGELOG.md) if users will notice the change.
 4. Open the pull request. [GitHub](.github/workflows/ci.yml) runs lint, unit tests, the start time against `main`, the security check and the end-to-end tests again.
 
+### Recording the goldens again
+
+After a change on purpose to what a command prints, the recordings in `internal/cli/testdata`, the tier table and the error codes need to be written again. [`scripts/regenerate.sh`](scripts/regenerate.sh) does all of it, and the [Regenerate](.github/workflows/regenerate.yml) workflow runs it on GitHub (by hand only; it only reads the code and never pushes). It makes one patch:
+
+1. Push the branch, then `gh workflow run regenerate.yml --ref BRANCH`.
+2. Find the run with `gh run list --workflow regenerate.yml --branch BRANCH --limit 1`, wait for it with `gh run watch RUN_ID`, then `gh run download RUN_ID --name regenerate --dir DIR`.
+3. In the branch's worktree: `git apply DIR/regenerate.patch`, then read every line of `git diff` (an empty patch means nothing changed).
+4. Commit the diff yourself; the workflow commits nothing.
+
 ## Merging outside pull requests
 
 For maintainers. When a co-author signs by a comment, re-run the CLA check
