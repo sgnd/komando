@@ -1,0 +1,67 @@
+{
+  "format": "komando-export/1",
+  "hosts": [
+    {
+      "name": "web1",
+      "address": "192.0.2.10",
+      "user": "deploy",
+      "password_ref": "secret:web1-pw",
+      "sudo_ref": "secret:web1-sudo",
+      "env": {
+        "API_TOKEN": "secret:api-token"
+      },
+      "created_at": "2026-11-29T13:28:44.260668Z",
+      "updated_at": "2026-11-29T13:28:44.260668Z"
+    },
+    {
+      "name": "web2",
+      "address": "192.0.2.11",
+      "user": "deploy",
+      "created_at": "2026-11-29T13:28:44.28722Z",
+      "updated_at": "2026-11-29T13:28:44.28722Z"
+    }
+  ],
+  "conns": [
+    {
+      "name": "pg1",
+      "kind": "postgres",
+      "url": "postgres://app@192.0.2.20:5432/app?sslmode=verify-full",
+      "password_ref": "secret:db-pass",
+      "created_at": "2026-11-29T13:28:44.312073Z",
+      "updated_at": "2026-11-29T13:28:44.312073Z"
+    }
+  ],
+  "vpns": [
+    {
+      "name": "ts",
+      "kind": "tailscale",
+      "key_ref": "secret:tskey",
+      "created_at": "2026-11-29T13:28:44.341759Z",
+      "updated_at": "2026-11-29T13:28:44.341759Z"
+    }
+  ],
+  "recipes": [],
+  "secrets_needed": [
+    "api-token",
+    "db-pass",
+    "tskey",
+    "web1-pw",
+    "web1-sudo"
+  ],
+  "keys_needed": [],
+  "settings": {
+    "approval_language": "auto",
+    "audit": "on",
+    "audit_sql": "full",
+    "audit_syslog": "off",
+    "connect_timeout": "15s",
+    "default_timeout": "5m",
+    "default_user": "",
+    "host_key_policy": "accept-new",
+    "login_for": "8h",
+    "mask_personal": "protected",
+    "max_output_bytes": "262144",
+    "parallel": "10",
+    "vpn_idle": "30m"
+  }
+}

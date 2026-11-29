@@ -217,11 +217,36 @@ these limits:
   yourself with `komando host ssh edit NAME --proxy-command ...`.
 - A password reference is kept only if it names a `credential:` that does not
   exist here yet. Anything else is dropped, so a file cannot point your
-  existing passwords at its servers.
+  existing passwords at its servers. A reference in the spelling of v0.17
+  (`secret:NAME`) stops the whole file instead (next section).
 - Recipes marked read-only are imported as changes. Mark them read-only
   again yourself with `komando snippet create NAME ... --read-only --overwrite`.
 
 Each dropped setting is listed in the result.
+
+### An export file from v0.17
+
+An export file written by komando v0.17 or older, plain or sealed, names
+its passwords the old way (`secret:NAME`). This komando cannot link those
+names: the store move turns each into a credential from the whole store (a
+password two users share becomes one credential for each), and one file
+does not hold that. So the import refuses such a file whole with
+`REFERENCE_UNSUPPORTED`. The error names the fields, never a value, and
+nothing is imported. A v0.17 file without such a name imports as usual.
+
+To bring it in, import it with the last v0.17 release into a folder of its
+own, move that folder, and export it again:
+
+1. Download the archive of the release the error's hint names from
+   [Releases](https://github.com/sgnd/komando/releases) and unpack it into
+   a new folder `komando-v0-17`.
+2. In that folder: `KOMANDO_HOME=~/komando-old ./komando import komando FILE`.
+   For a sealed file it asks for the file's passphrase.
+3. With this komando, in your own terminal:
+   `KOMANDO_HOME=~/komando-old komando doctor`, and answer `y`.
+4. `KOMANDO_HOME=~/komando-old komando export --sealed --to new.kmdseal`,
+   then `komando import komando new.kmdseal`.
+5. Delete the folders `komando-v0-17` and `~/komando-old`, and `new.kmdseal`.
 
 ### A sealed export (everything, with passwords)
 
