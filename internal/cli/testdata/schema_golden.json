@@ -8401,9 +8401,9 @@
         "example": "  komando host ssh shell web1\n  komando host ssh shell db1",
         "flags": [
           {
-            "name": "attach",
+            "name": "resume",
             "type": "string",
-            "usage": "come back to the session with this ID"
+            "usage": "come back to the shell session with this ID"
           }
         ],
         "runnable": true,
@@ -21654,13 +21654,13 @@
         "code": "HELM_RELEASE_NOT_FOUND",
         "exit": 3,
         "example": "no Helm release named … in namespace …",
-        "hint": "see the releases with the helm-list snippet, and name the namespace with --var namespace=NAME"
+        "hint": "see the releases with `komando snippet exec helm-list TARGET`, and name the namespace with --var namespace=NAME"
       },
       {
         "code": "HELM_REVISION_NOT_FOUND",
         "exit": 3,
         "example": "… has no revision …",
-        "hint": "see the revisions with the helm-release snippet"
+        "hint": "see the revisions with `komando snippet exec helm-release TARGET --var release=NAME`"
       },
       {
         "code": "HIDDEN_VALUE",
@@ -22510,6 +22510,12 @@
         "exit": 8,
         "example": "recipe … exists",
         "hint": "see it with `komando snippet show NAME`, or pass --overwrite to replace it"
+      },
+      {
+        "code": "SNIPPET_NAME_CONFLICT",
+        "exit": 8,
+        "example": "the saved recipe … has the name of a built-in snippet, so it cannot run",
+        "hint": "save your recipe under another name with `komando snippet create NAME COMMAND`, then `komando snippet remove …`; the built-in runs with `komando snippet exec … TARGET`"
       },
       {
         "code": "SNIPPET_NOT_FOUND",
