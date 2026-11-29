@@ -80,6 +80,8 @@ once.
 
 The survivor list is a map of the lines no test notices, and the repository is public: the run log and the job summary show counts only (`MUTATION_QUIET=1`), and the full list lives in the artifacts, kept for 14 days.
 
+Dispatch the first campaign only after every open fix of a survivor on a refusal path is on main, and never while such a survivor is still open, because any signed-in GitHub user can download the artifacts of a public repository for as long as they are kept.
+
 mewt is installed in the job at the pinned version, checked against the sha256
 in the workflow. A job must end in under 6 hours: when a family grows past
 about 800 mutants, split its line in `targets.txt`.
