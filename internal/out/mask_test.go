@@ -109,7 +109,7 @@ func TestMaskSecretsWordsHoldingSecretWords(t *testing.T) {
 func TestMaskJSONStaysValid(t *testing.T) {
 	in := `{"ok":true,"data":{"stdout":"DB_PASSWORD=hunter2\nX=1","rows":[{"user":"a","password":"h4sh","login_count":3}],` +
 		`"secret":{"data":{"tls.key":"c2VjcmV0dmFsdWU=","note":"plain words"}},"password_ref":"credential:db","token_count":5}}`
-	got := maskJSON([]byte(in))
+	got := maskJSON([]byte(in), true)
 	var v map[string]any
 	if err := json.Unmarshal(got, &v); err != nil {
 		t.Fatalf("masked JSON is invalid: %v\n%s", err, got)
@@ -172,11 +172,11 @@ func TestSafeText(t *testing.T) {
 
 func TestMaskKeepsPublicKeysAndEnvelope(t *testing.T) {
 	in := `{"ok":true,"data":{"name":"deploy","public_key":"ssh-ed25519 AAAAC3Nz komando-deploy","fingerprint":"SHA256:abc","format":"markdown","ordering_key":"customer-42"}}`
-	if got := string(maskJSON([]byte(in))); got != in {
+	if got := string(maskJSON([]byte(in), true)); got != in {
 		t.Errorf("changed:\n%s", got)
 	}
 	secret := `{"data":{"object":{"kind":"Secret","data":{"password":"aHVudGVyMg==","note":"bWFya2Rvd24="}}}}`
-	if got := string(maskJSON([]byte(secret))); strings.Contains(got, "aHVudGVyMg==") || strings.Contains(got, "bWFya2Rvd24=") {
+	if got := string(maskJSON([]byte(secret), true)); strings.Contains(got, "aHVudGVyMg==") || strings.Contains(got, "bWFya2Rvd24=") {
 		t.Errorf("Kubernetes Secret values leaked: %s", got)
 	}
 }
@@ -219,7 +219,7 @@ func TestNestedCredentialsAreHidden(t *testing.T) {
 	in := `{"ok":true,"data":{"documents":[{"user":"app","db":"admin","credentials":{"SCRAM-SHA-1":{"iterationCount":10000,"salt":"c2FsdHNhbHRzYWx0","storedKey":"U3RvcmVkS2V5U3RvcmVkS2V5","serverKey":"U2VydmVyS2V5U2VydmVyS2V5"},` +
 		`"SCRAM-SHA-256":{"salt":"c2FsdDI1NnNhbHQyNTY=","storedKey":"U3RvcmVkMjU2","serverKey":"U2VydmVyMjU2"}},"roles":[{"role":"readWrite","db":"shop"}],"apiKeys":["ak_live_1234567890abcdef","ak_live_fedcba0987654321"],` +
 		`"scramKeys":{"storedKey":"TG9vc2VTdG9yZWRLZXk="}}]}}`
-	got := string(maskJSON([]byte(in)))
+	got := string(maskJSON([]byte(in), true))
 	if !json.Valid([]byte(got)) {
 		t.Fatalf("not JSON: %s", got)
 	}
@@ -244,7 +244,7 @@ func TestNestedCredentialsAreHidden(t *testing.T) {
 	}
 	// komando's own lists of names under such a key stay readable
 	own := `{"ok":true,"data":{"secrets":[{"name":"db-pass"}],"would_set":["web1-pass"],"password_ref":"credential:db","credentials":{"note":"credential:db"}}}`
-	if got := string(maskJSON([]byte(own))); got != own {
+	if got := string(maskJSON([]byte(own), true)); got != own {
 		t.Errorf("komando's own output changed: %s", got)
 	}
 }
@@ -254,12 +254,77 @@ func TestNestedCredentialsAreHidden(t *testing.T) {
 func TestOwnListsStayReadable(t *testing.T) {
 	own := `{"ok":true,"data":{"secrets_unused":["db-pass"],"host_keys_kept":["node2"],"authorized_keys":["ssh-ed25519 AAAA bob"],"imagePullSecrets":["regcred"],"primary_keys":["id"],` +
 		`"password":{"min_length":"12","policy":"strong"},"scramble":{"x":"hello"},"credentials":{"type":"basic","helper_name":"osxkeychain"}}}`
-	if got := string(maskJSON([]byte(own))); got != own {
+	if got := string(maskJSON([]byte(own), true)); got != own {
 		t.Errorf("changed:\n got %s\nwant %s", got, own)
 	}
 	// names of 12 characters and more too
 	longer := `{"ok":true,"data":{"secrets_unused":["shop-db-password"],"secrets_needed":["shop-db-password"],"host_keys_kept":["node2.example.com"]}}`
-	if got := string(maskJSON([]byte(longer))); got != longer {
+	if got := string(maskJSON([]byte(longer), true)); got != longer {
 		t.Errorf("komando's own lists: %s", got)
+	}
+}
+
+// `credential list` prints data.credentials[]: its rows hold name, kind,
+// updated_at and used_by and no value, and those stay readable for an AI
+// agent. Only that path is open: a "credentials" key anywhere else keeps its
+// whole value hidden, and a field that is not one of the four is hidden even
+// inside the rows.
+func TestCredentialListRowsStayReadable(t *testing.T) {
+	rows := `{"ok":true,"command":"credential list","data":{"count":2,"credentials":[` +
+		`{"name":"db-pass","kind":"password","updated_at":"2026-11-29T10:00:00Z","used_by":["conn reg","host web"]},` +
+		`{"name":"ci-token","kind":"token","updated_at":"2026-11-29T10:00:00Z","used_by":[]}]}}`
+	if got := string(maskJSON([]byte(rows), true)); got != rows {
+		t.Errorf("credential list rows changed:\n got %s\nwant %s", got, rows)
+	}
+	// the paired case: the same masking still hides what it must
+	for name, in := range map[string]string{
+		"a value field in a row":      `{"ok":true,"data":{"credentials":[{"name":"db-pass","kind":"password","value":"hunter2hunter2","note":"abcdef123456"}]}}`,
+		"a deeper credentials array":  `{"ok":true,"data":{"rows":[{"credentials":["ak_live_1234567890abcdef"]}]}}`,
+		"a credentials list of items": `{"ok":true,"data":{"result":{"credentials":[{"name":"x","updated_at":"abcdef123456"}]}}}`,
+		"a credentials object":        `{"ok":true,"data":{"credentials":{"updated_at":"abcdef123456"}}}`,
+		"an extra field in used_by":   `{"ok":true,"data":{"credentials":[{"name":"a","used_by":[["ak_live_1234567890abcdef"]]}]}}`,
+	} {
+		got := string(maskJSON([]byte(in), true))
+		for _, leak := range []string{"hunter2hunter2", "abcdef123456", "ak_live_1234567890abcdef"} {
+			if strings.Contains(in, leak) && strings.Contains(got, leak) {
+				t.Errorf("%s: %q leaked: %s", name, leak, got)
+			}
+		}
+		if !strings.Contains(got, Hidden) {
+			t.Errorf("%s: nothing hidden: %s", name, got)
+		}
+	}
+}
+
+// The rows of `credential list` stay readable only in komando's own envelope.
+// A document from outside (a MongoDB document or reply, shown through
+// Printer.RedactJSON) is its own root: the same bytes stay hidden there.
+func TestCredentialListRowsOnlyInTheEnvelope(t *testing.T) {
+	doc := `{"data":{"credentials":[{"name":"db-pass","kind":"password","updated_at":"Xk9pq2LmvRzz","used_by":["Yw8rt5NbQpAA"]}]}}`
+	leaks := []string{"Xk9pq2LmvRzz", "Yw8rt5NbQpAA"}
+	if got := string(maskJSON([]byte(doc), true)); got != doc {
+		t.Errorf("the envelope: rows should stay readable:\n got %s", got)
+	}
+	for who, got := range map[string]string{
+		"maskJSON, not the envelope": string(maskJSON([]byte(doc), false)),
+		"RedactJSON":                 string((&Printer{Mask: true}).RedactJSON([]byte(doc))),
+	} {
+		for _, leak := range leaks {
+			if strings.Contains(got, leak) {
+				t.Errorf("%s: %q leaked: %s", who, leak, got)
+			}
+		}
+		if !strings.Contains(got, Hidden) {
+			t.Errorf("%s: nothing hidden: %s", who, got)
+		}
+	}
+	// the printer's own JSON output is the envelope
+	var buf bytes.Buffer
+	(&Printer{Mask: true, Format: "json", W: &buf}).writeJSON(map[string]any{"ok": true, "data": map[string]any{"credentials": []any{
+		map[string]any{"name": "db-pass", "kind": "password", "updated_at": "Xk9pq2LmvRzz", "used_by": []any{"Yw8rt5NbQpAA"}}}}})
+	for _, want := range leaks {
+		if !strings.Contains(buf.String(), want) {
+			t.Errorf("printer envelope: %q should stay readable: %s", want, buf.String())
+		}
 	}
 }

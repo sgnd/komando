@@ -14,6 +14,12 @@ komando test web1
 komando credential list                                   # names, when they changed, what uses them
 ```
 
+`komando credential list -o json` prints `data.credentials`: one row per saved
+credential with `name`, `kind` (`password`, `token` or `key`), `updated_at` and
+`used_by`. A row never holds a value. `add` saves a new name as the kind of the
+leaf you used (`credential password add` or `credential token add`); a name that
+is saved already keeps its kind, and a rename keeps it too.
+
 Typed alone, `komando credential password add` asks for the name, then the value
 (hidden).
 

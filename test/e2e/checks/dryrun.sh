@@ -43,7 +43,7 @@ if in_area data; then
 # inventory and settings (komando's own files)
 # what komando keeps, read through komando: store.db's bytes change with
 # every audit record, and a dry run is recorded too (with dry_run: true)
-snap() { { $K export -o json 2>/dev/null | jget 'json.dumps({k: v for k, v in d["data"].items()}, sort_keys=True)'; $K credential list 2>/dev/null | jget 'json.dumps(sorted((s["name"], s.get("updated_at")) for s in d["data"]["secrets"]))'; $K config show 2>/dev/null | jget 'json.dumps(d["data"]["settings"], sort_keys=True)'; cat "$KOMANDO_HOME/runtime.json" 2>/dev/null || true; } | shasum | cut -d' ' -f1; }
+snap() { { $K export -o json 2>/dev/null | jget 'json.dumps({k: v for k, v in d["data"].items()}, sort_keys=True)'; $K credential list 2>/dev/null | jget 'json.dumps(sorted((s["name"], s.get("updated_at")) for s in d["data"]["credentials"]))'; $K config show 2>/dev/null | jget 'json.dumps(d["data"]["settings"], sort_keys=True)'; cat "$KOMANDO_HOME/runtime.json" 2>/dev/null || true; } | shasum | cut -d' ' -f1; }
 before=$(snap)
 dry host ssh add "$D" agent@127.0.0.1 >/dev/null
 dry database postgres add "$D" "postgres://app@127.0.0.1/app" >/dev/null

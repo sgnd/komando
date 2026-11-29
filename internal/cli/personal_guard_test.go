@@ -200,6 +200,37 @@ func TestMongoHiddenFields(t *testing.T) {
 	}
 }
 
+// A stored MongoDB document is not komando's envelope, whatever its keys. A
+// document with data.credentials[] rows keeps updated_at and used_by hidden
+// from an AI agent, in -o text and in -o json (the paired positive case is
+// `credential list`, TestCredentialListKeyAndKind).
+func TestMongoDocumentLikeCredentialListStaysHidden(t *testing.T) {
+	c := &store.Conn{Name: "m"}
+	doc := `{"data":{"credentials":[{"name":"db-pass","updated_at":"Xk9pq2LmvRzz","used_by":["Yw8rt5NbQpAA"]}]}}`
+	for _, format := range []string{"text", "json"} {
+		var buf strings.Builder
+		saved := tcl.out
+		tcl.out = &out.Printer{Mask: true, Format: format, W: &buf}
+		var d any
+		if err := json.Unmarshal([]byte(doc), &d); err != nil {
+			t.Fatal(err)
+		}
+		res := &dbx.MongoResult{Documents: []any{d}}
+		maskMongo(tcl, c, res)
+		tcl.out.Print("database.mongodb.query", mongoQueryData{Conn: "m", Database: "d", Command: "{}", MongoResult: res}, nil)
+		tcl.out = saved
+		got := buf.String()
+		for _, leak := range []string{"Xk9pq2LmvRzz", "Yw8rt5NbQpAA"} {
+			if strings.Contains(got, leak) {
+				t.Errorf("-o %s: %q leaked: %s", format, leak, got)
+			}
+		}
+		if !strings.Contains(got, out.Hidden) {
+			t.Errorf("-o %s: nothing hidden: %s", format, got)
+		}
+	}
+}
+
 // A queue message that is not text is shown as base64: what it holds is
 // checked like any other value.
 func TestQueueBinaryValuesAreChecked(t *testing.T) {

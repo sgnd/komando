@@ -41,6 +41,9 @@ type entry struct {
 
 	id   string // its record in the sealed store
 	kind string // its credential's kind (store.CredPassword ...); empty for the approval seed
+	// takeKind: a copy or a move onto a name that is stored: the value is
+	// the source's, so its password or token kind replaces the old one
+	takeKind bool
 }
 
 type Info struct {
@@ -269,15 +272,25 @@ const MinPassphrase = 15
 
 func Check() (Strength, error) { return sealedStrength() }
 
-// Set stores value under name, replacing what is there.
-func Set(w store.Write, name, value string) error { return put(w, name, value, false) }
+// Set stores value under name, replacing what is there. A name that is new
+// becomes a token credential: use SetKind when the caller knows the kind.
+func Set(w store.Write, name, value string) error { return put(w, name, value, "", false) }
 
 // Create stores value under name only when name is free, else ErrExists.
 // The check and the write are one write step of the store, so of several
 // komando processes creating one name at once exactly one wins.
-func Create(w store.Write, name, value string) error { return put(w, name, value, true) }
+func Create(w store.Write, name, value string) error { return put(w, name, value, "", true) }
 
-func put(w store.Write, name, value string, mustBeNew bool) error {
+// SetKind is Set for a name that is new: its credential gets kind (store.CredPassword
+// or store.CredToken). A name that is stored already keeps the kind it has.
+func SetKind(w store.Write, name, value, kind string) error { return put(w, name, value, kind, false) }
+
+// CreateKind is Create with the kind of SetKind.
+func CreateKind(w store.Write, name, value, kind string) error {
+	return put(w, name, value, kind, true)
+}
+
+func put(w store.Write, name, value, kind string, mustBeNew bool) error {
 	return change(w, func(f *file) error {
 		if _, ok := f.Entries[name]; ok && mustBeNew {
 			return ErrExists
@@ -293,7 +306,7 @@ func put(w store.Write, name, value string, mustBeNew bool) error {
 		if _, err := rand.Read(nonce); err != nil {
 			return err
 		}
-		f.Entries[name] = &entry{Nonce: nonce, Data: a.Seal(nil, nonce, []byte(value), []byte(name)), UpdatedAt: time.Now().UTC()}
+		f.Entries[name] = &entry{Nonce: nonce, Data: a.Seal(nil, nonce, []byte(value), []byte(name)), UpdatedAt: time.Now().UTC(), kind: kind}
 		return nil
 	})
 }
@@ -384,6 +397,15 @@ func Rename(w store.Write, from, to string, overwrite bool) error {
 	return copyEntry(w, from, to, overwrite, true)
 }
 
+// copyKind is the kind a copy of a value takes: a password stays a password and
+// a token a token; the value of an SSH key copies into a plain token.
+func copyKind(k string) string {
+	if k == store.CredPassword || k == store.CredToken {
+		return k
+	}
+	return ""
+}
+
 func copyEntry(w store.Write, from, to string, overwrite, move bool) error {
 	if from == to {
 		return errors.New("the old and the new name are the same")
@@ -410,7 +432,7 @@ func copyEntry(w store.Write, from, to string, overwrite, move bool) error {
 			return err
 		}
 		// the value did not change, so neither does its UpdatedAt
-		f.Entries[to] = &entry{Nonce: nonce, Data: a.Seal(nil, nonce, pt, []byte(to)), UpdatedAt: e.UpdatedAt}
+		f.Entries[to] = &entry{Nonce: nonce, Data: a.Seal(nil, nonce, pt, []byte(to)), UpdatedAt: e.UpdatedAt, kind: copyKind(e.kind), takeKind: true}
 		if move {
 			delete(f.Entries, from)
 		}

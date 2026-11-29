@@ -19,21 +19,22 @@ import (
 
 type secretRow struct {
 	Name      string    `json:"name"`
+	Kind      string    `json:"kind"` // password, token or key (store.CredPassword ...)
 	UpdatedAt time.Time `json:"updated_at"`
 	UsedBy    []string  `json:"used_by"`
 }
 
 type secretList struct {
-	Count   int         `json:"count"`
-	Secrets []secretRow `json:"secrets"`
+	Count       int         `json:"count"`
+	Credentials []secretRow `json:"credentials"`
 }
 
 func (l secretList) Text() string {
-	if len(l.Secrets) == 0 {
+	if len(l.Credentials) == 0 {
 		return term.NoneYet("credentials", "credential password add NAME", "or `komando credential token add NAME`")
 	}
 	var rows [][]string
-	for _, s := range l.Secrets {
+	for _, s := range l.Credentials {
 		rows = append(rows, []string{s.Name, humanAge(time.Since(s.UpdatedAt)) + " ago", strings.Join(s.UsedBy, ", ")})
 	}
 	return textTable([]string{"NAME", "UPDATED", "USED BY"}, rows)
@@ -142,15 +143,18 @@ func valueWarning(name, v string) string {
 		"; if that is not part of it, set it again with `komando credential password add " + name + "`"
 }
 
-// The credential leaves run today's secret, key and host ca bodies. Until
-// cut step E keeps a kind with each saved value, the password and the token
-// leaves run the same body.
+// The credential leaves run today's secret, key and host ca bodies. The
+// password and the token leaves run the same bodies; `add` saves a new name
+// as the kind of its leaf (the area names are the store's kind names).
 func init() {
-	for verb, body := range map[string]func() *cobra.Command{"add": secretSetCmd, "show": secretGetCmd,
+	for verb, body := range map[string]func() *cobra.Command{"show": secretGetCmd,
 		"remove": secretRmCmd, "rename": secretRenameCmd} {
-		for _, kind := range []string{"password", "token"} {
+		for _, kind := range []string{store.CredPassword, store.CredToken} {
 			handlers[capability.Key{Type: "credential", Area: kind, Verb: verb}] = bodyHandler(body)
 		}
+	}
+	for _, kind := range []string{store.CredPassword, store.CredToken} {
+		handlers[capability.Key{Type: "credential", Area: kind, Verb: "add"}] = bodyHandler(func() *cobra.Command { return secretSetCmd(kind) })
 	}
 	handlers[capability.Key{Type: "credential", Verb: "list"}] = bodyHandler(secretListCmd)
 	handlers[capability.Key{Type: "credential", Verb: "run"}] = bodyHandler(runCmd)

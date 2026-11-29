@@ -330,3 +330,61 @@ func TestCommonWordWarnings(t *testing.T) {
 		t.Error("doctor does not list the common-word secrets")
 	}
 }
+
+// `credential list -o json` names its rows "credentials" and gives each one
+// its kind: the leaf that saved it (password add, token add), kept by a
+// rename. An AI agent reads it with masking on: the key "credentials" must
+// not hide the rows' dates and users, and a row holds no value.
+func TestCredentialListKeyAndKind(t *testing.T) {
+	invHome(t)
+	setSecret(t, "db-pass", "Saved-db-pass-7")
+	withStdin(t, "generated-token-123\n", func() { mustRun(t, "credential", "token", "add", "ci-token") })
+	setSecret(t, "old-pass", "Saved-old-pass-7")
+	mustRun(t, "credential", "password", "rename", "old-pass", "new-pass")
+	if err := store.Update(store.Save(), func(s *store.State) error {
+		s.Conns = map[string]*store.Conn{"reg": {Name: "reg", Kind: "registry", URL: "registry://deploy@registry.lan?ca=credential:db-pass", Protected: true}}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	check := func(who string) {
+		t.Helper()
+		d := mustRun(t, "credential", "list")
+		if _, old := d["secrets"]; old {
+			t.Errorf("%s: the old key \"secrets\" is still printed: %v", who, d)
+		}
+		rows, _ := d["credentials"].([]any)
+		if len(rows) != 3 || d["count"] != float64(3) {
+			t.Fatalf("%s: want 3 credentials, got %v", who, d)
+		}
+		kinds := map[string]string{}
+		for _, r := range rows {
+			row := r.(map[string]any)
+			for k := range row {
+				if k != "name" && k != "kind" && k != "updated_at" && k != "used_by" {
+					t.Errorf("%s: a row has the field %q: %v", who, k, row)
+				}
+			}
+			name, _ := row["name"].(string)
+			kind, _ := row["kind"].(string)
+			kinds[name] = kind
+			if at, _ := row["updated_at"].(string); at == "" || strings.Contains(at, out.Hidden) {
+				t.Errorf("%s: %s: updated_at is %q", who, name, at)
+			}
+			u, ok := row["used_by"].([]any)
+			if !ok {
+				t.Errorf("%s: %s: used_by is %v", who, name, row["used_by"])
+			}
+			if name == "db-pass" && (len(u) != 1 || u[0] != "conn reg") {
+				t.Errorf("%s: db-pass used_by %v", who, u)
+			}
+		}
+		want := map[string]string{"db-pass": "password", "ci-token": "token", "new-pass": "password"}
+		if fmt.Sprint(kinds) != fmt.Sprint(want) {
+			t.Errorf("%s: kinds %v, want %v", who, kinds, want)
+		}
+	}
+	check("a person")
+	asAgent(t, false, true)
+	check("an agent, masked")
+}

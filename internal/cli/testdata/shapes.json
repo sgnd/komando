@@ -163,8 +163,9 @@
     "command": "string",
     "data": {
       "count": "number",
-      "secrets": [
+      "credentials": [
         {
+          "kind": "string",
           "name": "string",
           "updated_at": "string",
           "used_by": [
