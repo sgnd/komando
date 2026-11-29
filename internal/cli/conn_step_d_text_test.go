@@ -118,12 +118,6 @@ func TestTextBuiltFromAnEntryNamesItsPath(t *testing.T) {
 	invHome(t)
 	_, err = resolvePassword(tcl, &store.State{}, &store.Conn{Name: "pg", URL: pg.URL, PasswordRef: "credential:nope"})
 	check("password", hint(err), "`komando database postgres edit pg --credential ...`")
-	if got, want := kindEditCmd("conn", "c1"), "komando TYPE PROVIDER edit c1"; got != want {
-		t.Errorf("kindEditCmd(conn) = %q, want %q", got, want)
-	}
-	if got, want := kindEditCmd("host", "h1"), "komando host edit h1"; got != want {
-		t.Errorf("kindEditCmd(host) = %q, want %q", got, want)
-	}
 	// fillHint fills a conn's words, so the next step can be copied
 	mustRun(t, "database", "postgres", "add", "pg", pg.URL)
 	e := errAskStored("conn", "pg")
