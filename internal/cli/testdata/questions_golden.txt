@@ -1434,7 +1434,7 @@ title: Rename a saved ssh server and every reference to it
 title: Open a login shell on one server (a person at a terminal) (person only)
 - arg0 | Server | Which server? | One server. You type on it as if you were there; type exit to come back. |  | choices,check
 - arg1 | Command | Command? (several: separate them with spaces) |  |  | optional
-- flag:attach | --attach | Come back to the session with this ID |  |  | optional,advanced,check
+- flag:resume | --resume | Come back to the shell session with this ID |  |  | optional,advanced,check
 ### komando host ssh show
 title: Show a saved ssh server's settings (credentials as names)
 - arg0 | Name | Which server? | Pick one from your list. |  | choices,check
