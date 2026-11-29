@@ -394,7 +394,6 @@ func tooDeep() guardDecision {
 // outputs deep, where outer's variables are set: a shell's -c script, or
 // eval's.
 func checkShellIn(cl *call, line, home, cwd string, depth int, outer lineVars) guardDecision {
-	raw := line
 	line = decodeDollarQuotes(joinContinuedLines(stripQuotedHeredocs(line)))
 	if d := checkWholeLine(line); d.Deny {
 		return d
@@ -422,7 +421,6 @@ func checkShellIn(cl *call, line, home, cwd string, depth int, outer lineVars) g
 	}
 	// the checks of reads look at the words a command output names
 	rline := strings.ReplaceAll(line, unknownOutput, "")
-	start, startCwd, moved, own := maps.Clone(vars), cwd, false, ownTexts{}
 	end := 0
 	for _, seg := range splitShell(line) {
 		if at := strings.Index(line[end:], seg); at >= 0 {
@@ -437,7 +435,7 @@ func checkShellIn(cl *call, line, home, cwd string, depth int, outer lineVars) g
 		}
 		after := cwd
 		for i, s := range segs {
-			next, d := checkSimple(cl, rline, s, vars, home, cwd, depth, own)
+			next, d := checkSimple(cl, rline, s, vars, home, cwd, depth)
 			if d.Deny {
 				return d
 			}
@@ -447,21 +445,14 @@ func checkShellIn(cl *call, line, home, cwd string, depth int, outer lineVars) g
 			after = next
 		}
 		cwd = after
-		moved = moved || cwd != startCwd
 	}
-	if moved || !sameVars(start, vars) {
-		own = nil // read where it runs, the guard's text may differ: read it again
-	}
-	hcwd, hvars := handedContext(cl, start, vars, home, startCwd, moved)
-	return checkHandedText(cl, raw, home, hcwd, depth, hvars, own)
+	return allow()
 }
 
 // checkSimple checks the simple command seg, read one way its wrappers may
 // read (wrapperReadings), and gives the working folder after it. rline is
-// the line without its command outputs. own collects the texts its
-// program runs that checkProgram reads where the line is (not in another
-// folder: env -C DIR).
-func checkSimple(cl *call, rline, seg string, vars lineVars, home, cwd string, depth int, own ownTexts) (string, guardDecision) {
+// the line without its command outputs.
+func checkSimple(cl *call, rline, seg string, vars lineVars, home, cwd string, depth int) (string, guardDecision) {
 	// a redirect can stand before the program (>out bash -c ...): the
 	// program and its arguments are the words without the redirects
 	mwords, mglobs := shellWordsGlob(dropRedirects(seg))
@@ -490,10 +481,7 @@ func checkSimple(cl *call, rline, seg string, vars lineVars, home, cwd string, d
 	if prog == "" || base == "komando" {
 		return cwd, allow()
 	}
-	if run != cwd {
-		own = nil
-	}
-	next, d := checkProgram(cl, base, args, margs, mglobs, vars, home, run, depth, own)
+	next, d := checkProgram(cl, base, args, margs, mglobs, vars, home, run, depth)
 	if d.Deny {
 		return cwd, d
 	}
@@ -511,8 +499,8 @@ func checkSimple(cl *call, rline, seg string, vars lineVars, home, cwd string, d
 // names: a cd, a script it runs, a command it refuses outright. args are
 // its arguments with command outputs left out, margs with them in
 // (mglobs are margs' globs and those before). It gives the working folder
-// after it, and adds each text it reads as a line to own (nil: none).
-func checkProgram(cl *call, base string, args, margs []string, mglobs []bool, vars lineVars, home, cwd string, depth int, own ownTexts) (string, guardDecision) {
+// after it.
+func checkProgram(cl *call, base string, args, margs []string, mglobs []bool, vars lineVars, home, cwd string, depth int) (string, guardDecision) {
 	switch {
 	case base == "cd" || base == "pushd":
 		cwd = cdTarget(cl, margs, vars, home, cwd)
@@ -535,7 +523,6 @@ func checkProgram(cl *call, base string, args, margs []string, mglobs []bool, va
 			return cwd, tooDeep()
 		}
 		if script != "" {
-			own.add(script)
 			// $f in the script is the line's f
 			if d := checkShellIn(cl, script, home, cwd, depth+1, vars); d.Deny {
 				return cwd, d
@@ -553,7 +540,6 @@ func checkProgram(cl *call, base string, args, margs []string, mglobs []bool, va
 				if depth >= guardDepth {
 					return cwd, tooDeep()
 				}
-				own.add(text)
 				if d := checkShellIn(cl, text, home, cwd, depth+1, vars); d.Deny {
 					return cwd, d
 				}
@@ -570,7 +556,6 @@ func checkProgram(cl *call, base string, args, margs []string, mglobs []bool, va
 			if depth >= guardDepth {
 				return cwd, tooDeep()
 			}
-			own.add(script)
 			if d := checkShellIn(cl, script, home, cwd, depth+1, vars); d.Deny {
 				return cwd, d
 			}

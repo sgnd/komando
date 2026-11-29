@@ -65,34 +65,6 @@ func scripts(toks []Token) []string {
 	return found
 }
 
-// HandedText is the text the command line cmd hands to a shell, or to a
-// program that runs it in one, one level down: what scripts finds in each
-// of its lines. ok is false when komando cannot read that text with
-// confidence, as for Check: the reader crashed, a lone \r or a
-// here-document whose end the shell may see elsewhere, a text with a part
-// it cannot read, or texts past the reading budget of cmd.
-func HandedText(cmd string) (texts []string, ok bool) {
-	lines, bad := Lex(cmd)
-	if bad == lexFailed || loneCR(cmd) {
-		return nil, false
-	}
-	budget := readBudget(len(cmd))
-	for _, toks := range lines {
-		for i, t := range toks {
-			if t.Op && t.Text == "<<" && i+1 < len(toks) && toks[i+1].Body == unreadableMark {
-				return nil, false
-			}
-		}
-		for _, s := range scripts(toks) {
-			if strings.Contains(s, unreadableMark) || !spend(&budget, s) {
-				return nil, false
-			}
-			texts = append(texts, s)
-		}
-	}
-	return texts, true
-}
-
 // group collects what the commands of a { } or ( ) group print.
 type group struct {
 	outs  []string
