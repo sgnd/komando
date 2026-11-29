@@ -56,7 +56,6 @@ config.vault.passphrase	kind=change|	target=""	person||||||
 conn	kind=read|	target="conns"	
 conn.add	kind=change|	target="conns"	
 conn.edit	kind=change|	target="conns"	safety|with --protected=false|turns protection off||||
-conn.kinds	kind=read|	target="conns"	
 conn.list	kind=read|	target="conns"	
 conn.rename	kind=change|	target="conns"	
 conn.rm	kind=change|	target="conns"	
@@ -238,10 +237,7 @@ group.show	kind=read|	target=""
 guide	kind=read|	target=""	
 guide.guard	kind=none	target=""	
 host	kind=read|	target="servers"	
-host.ca	kind=read|	target="servers"	
-host.ca.revoke	kind=change|	target="servers"	
 host.ssh	kind=read|	target="servers"	
-host.ssh-command	kind=read|	target="servers"	person||||||
 host.ssh.add	kind=change|	target="servers"	dangerous|||--proxy-command matches a destructive rule||| ; safety|with --proxy-command||an AI agent runs it (the proxy command runs on this computer)|||
 host.ssh.edit	kind=change|	target="servers"	dangerous|||--proxy-command matches a destructive rule||| ; safety|with --proxy-command||an AI agent runs it (the proxy command runs on this computer)||| ; safety|with --protected=false or --unset protected|turns protection off||||
 host.ssh.exec	kind=depends|changes things unless --read-only says the command only reads (the policy checks it either way)	target="servers"	dangerous|||the command matches a destructive rule|||
@@ -433,11 +429,7 @@ registry.oci.remove	kind=change|	target=""
 registry.oci.rename	kind=change|	target=""	
 registry.oci.show	kind=read|	target=""	
 registry.oci.test	kind=read|	target=""	
-rename	kind=change|	target=""	
 schema	kind=read|	target=""	
-secret	kind=read|	target=""	
-secret.check	kind=read|	target=""	person||||||
-secret.cp	kind=change|	target=""	
 snippet	kind=read|	target="servers"	
 snippet.create	kind=change|	target="servers"	safety|with --overwrite --read-only||it makes an existing snippet read-only|||
 snippet.exec	kind=depends|decided by the recipe's command, like exec	target="servers"	dangerous|||a step matches a destructive rule|||

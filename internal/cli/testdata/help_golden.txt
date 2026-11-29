@@ -46,15 +46,13 @@ Inventory:
   conn         Conns (databases, caches, queues, ...): add, change, remove
   export       Save servers, conns, VPNs, recipes and settings to a file
   group        Groups of servers, conns and VPNs: see and change who is in them
-  host         Servers in komando's list: add, change, check, remove
+  host         Servers in komando's list: SSH and Windows over WinRM
   import       Bring in what you have: ssh config, .pgpass, my.cnf, .env
-  rename       Rename one entry, or all names starting with OLD (--starts-with)
 
 Access:
   credential   Saved passwords, tokens, SSH keys and server CAs
   login        Log in to a cloud account (person only)
   logout       End a cloud login
-  secret       Check or copy a saved password or token
   vpn          VPNs komando connects when a path needs one: add, connect, check
 
 Overview:
@@ -1846,7 +1844,7 @@ exit 0
 --- stdout
 A conn is a database, cache, message queue, file storage, cluster or
 registry komando talks to directly. The kind comes from the URL scheme
-(`komando conn kinds` lists them). Passwords never go in the URL: store them
+(`komando schema` lists them). Passwords never go in the URL: store them
 with `komando credential password add` and pass --password-ref. Use --via
 HOST when the conn is only reachable from a server.
 
@@ -1868,7 +1866,6 @@ Examples:
 Available Commands:
   add         Add a conn (the URL scheme sets its kind)
   edit        Change a conn (only the flags you pass change)
-  kinds       List the conn kinds komando knows and their URL schemes
   list        List conns
   rename      Rename a conn and every reference to it
   rm          Remove conns (from komando only)
@@ -1963,28 +1960,6 @@ Flags:
       --unset strings               clear these settings: via,password-ref,notes,protected
       --url string                  new URL (the kind may change with the scheme)
       --via string                  reach it through these servers (bastions) or a VPN first, comma-separated path; no local port is opened
-
-Global Flags (all of them: komando --help):
-      --dry-run[=true|false]   show what would run, changing nothing
-  -o, --output string          json or text (default $KOMANDO_OUTPUT, or
-                               text in a terminal, JSON when piped); database KIND
-                               query also takes csv and tsv
-      --timeout duration       time limit per server, like 30s or 1h (default: setting default_timeout, 5m)
-  -y, --yes[=true|false]       confirm a change on a protected target (an AI agent needs a person's yes)
---- stderr
-### komando conn kinds --help
-exit 0
---- stdout
-List the conn kinds komando knows and their URL schemes
-
-Usage:
-  komando conn kinds [flags]
-
-Examples:
-  komando conn kinds
-
-Flags:
-  -h, --help[=true|false]   help for kinds
 
 Global Flags (all of them: komando --help):
       --dry-run[=true|false]   show what would run, changing nothing
@@ -2246,11 +2221,12 @@ exit 0
 --- stdout
 Trusts the CA in --key (a .pub file) for the host names in --hosts, or reads
 the @cert-authority lines of a known_hosts file (--from); its @revoked lines
-go on the never-trust list. A pattern names at least the domain
-(*.corp.example, web*.corp.example, 10.1.2.*): '*' and '*.com' are refused.
---dry-run shows the patterns as they are kept and the servers they match
-now. Only a person at a terminal can add a CA: it trusts every server it
-ever signs.
+go on the never-trust list, each one with an audit row (revoked: true). A
+file with only @revoked lines revokes those keys and adds no CA. A pattern
+names at least the domain (*.corp.example, web*.corp.example, 10.1.2.*): '*'
+and '*.com' are refused. --dry-run shows the patterns as they are kept and
+the servers they match now. Only a person at a terminal can add a CA: it
+trusts every server it ever signs.
 
 Safety: only a person at a terminal can run it.
 
@@ -2404,10 +2380,9 @@ Global Flags (all of them: komando --help):
 exit 0
 --- stdout
 Makes a key pair like ssh-keygen and adds it to komando's key list. The
-private key is kept in komando's sealed store, never in a file: komando
-hands it to ssh-agent when another program needs it (host ssh-command). Put
-the public part on servers with `komando credential key install`. RSA keys
-need at least 3072 bits.
+private key is kept in komando's sealed store, never in a file. Put the
+public part on servers with `komando credential key install`. RSA keys need
+at least 3072 bits.
 
 Safety: a change; try it with --dry-run first.
 
@@ -2824,8 +2799,8 @@ at a terminal can add --reveal to print it; from a program without a
 terminal (the Komando Mac app), komando first asks the person in its own
 window. AI agents never get the value (they reference it as credential:NAME
 instead). A warning says when the value starts or ends with a space, tab or
-line break, a common cause of a failing login; 'komando secret check NAME'
-lets a person compare it.
+line break, a common cause of a failing login; set it again with `komando
+credential password add NAME` if that is not part of it.
 
 Usage:
   komando credential password show NAME [flags]
@@ -3029,8 +3004,8 @@ at a terminal can add --reveal to print it; from a program without a
 terminal (the Komando Mac app), komando first asks the person in its own
 window. AI agents never get the value (they reference it as credential:NAME
 instead). A warning says when the value starts or ends with a space, tab or
-line break, a common cause of a failing login; 'komando secret check NAME'
-lets a person compare it.
+line break, a common cause of a failing login; set it again with `komando
+credential password add NAME` if that is not part of it.
 
 Usage:
   komando credential token show NAME [flags]
@@ -8121,7 +8096,7 @@ Global Flags (all of them: komando --help):
 ### komando host --help
 exit 0
 --- stdout
-Servers in komando's list: add, change, check, remove
+Servers in komando's list: SSH and Windows over WinRM
 
 Usage:
   komando host [flags]
@@ -8138,9 +8113,7 @@ Examples:
   komando host ssh remove web1                      # from komando only
 
 Available Commands:
-  ca          Never trust a host key or a CA key again
   ssh         SSH servers: save them, run commands on them, tunnel through them
-  ssh-command Print the OpenSSH command komando would use for a server (person only)
   winrm       Windows servers over WinRM: save them and run commands on them
 
 Flags:
@@ -8155,66 +8128,6 @@ Global Flags (all of them: komando --help):
   -y, --yes[=true|false]       confirm a change on a protected target (an AI agent needs a person's yes)
 
 Use "komando host [command] --help" for more information about a command.
---- stderr
-### komando host ca --help
-exit 0
---- stdout
-Puts a host key or a CA key on the never-trust list, as a @revoked line in
-known_hosts does. The CAs komando trusts are under `komando credential
-certificate`.
-
-Usage:
-  komando host ca [flags]
-  komando host ca [command]
-
-Examples:
-  komando host ca revoke --key old-ca.pub --dry-run
-  komando host ca revoke --key old-ca.pub
-  komando credential certificate list
-
-Available Commands:
-  revoke      Never trust a host key or a CA key again
-
-Flags:
-  -h, --help[=true|false]   help for ca
-
-Global Flags (all of them: komando --help):
-      --dry-run[=true|false]   show what would run, changing nothing
-  -o, --output string          json or text (default $KOMANDO_OUTPUT, or
-                               text in a terminal, JSON when piped); database KIND
-                               query also takes csv and tsv
-      --timeout duration       time limit per server, like 30s or 1h (default: setting default_timeout, 5m)
-  -y, --yes[=true|false]       confirm a change on a protected target (an AI agent needs a person's yes)
-
-Use "komando host ca [command] --help" for more information about a command.
---- stderr
-### komando host ca revoke --help
-exit 0
---- stdout
-Puts the key in FILE.pub on the never-trust list (an @revoked line): no
-server is reached with it as its host key, no certificate it signed or holds
-is trusted, and it cannot be pinned or added as a CA.
-
-Safety: a change; try it with --dry-run first.
-
-Usage:
-  komando host ca revoke --key FILE [flags]
-
-Examples:
-  komando host ca revoke --key old-ca.pub
-  komando host ca revoke --key old-ca.pub --dry-run
-
-Flags:
-  -h, --help[=true|false]   help for revoke
-      --key string          the public key file (.pub) never to trust
-
-Global Flags (all of them: komando --help):
-      --dry-run[=true|false]   show what would run, changing nothing
-  -o, --output string          json or text (default $KOMANDO_OUTPUT, or
-                               text in a terminal, JSON when piped); database KIND
-                               query also takes csv and tsv
-      --timeout duration       time limit per server, like 30s or 1h (default: setting default_timeout, 5m)
-  -y, --yes[=true|false]       confirm a change on a protected target (an AI agent needs a person's yes)
 --- stderr
 ### komando host ssh --help
 exit 0
@@ -8709,38 +8622,6 @@ Examples:
 Flags:
       --all[=true|false]    stop every tunnel
   -h, --help[=true|false]   help for stop
-
-Global Flags (all of them: komando --help):
-      --dry-run[=true|false]   show what would run, changing nothing
-  -o, --output string          json or text (default $KOMANDO_OUTPUT, or
-                               text in a terminal, JSON when piped); database KIND
-                               query also takes csv and tsv
-      --timeout duration       time limit per server, like 30s or 1h (default: setting default_timeout, 5m)
-  -y, --yes[=true|false]       confirm a change on a protected target (an AI agent needs a person's yes)
---- stderr
-### komando host ssh-command --help
-exit 0
---- stdout
-Prints the ssh command that reaches the server with the same address, user,
-key, known_hosts file and --via path komando uses. A server behind --via
-servers gets a ProxyCommand per hop (ssh -W), so every hop uses its own key.
-A SOCKS VPN becomes nc -X 5; VPNs that run inside komando cannot be used by
-OpenSSH: use `komando host ssh shell SERVER` for those. A key made with
-komando credential key create is never written to a file: it goes to your
-running ssh-agent (SSH_AUTH_SOCK) for one hour, and the line picks it by its
-public key.
-
-Safety: only a person at a terminal can run it.
-
-Usage:
-  komando host ssh-command NAME [flags]
-
-Examples:
-  komando host ssh-command web1
-  $(komando host ssh-command web1 -o text)      # open a shell with OpenSSH
-
-Flags:
-  -h, --help[=true|false]   help for ssh-command
 
 Global Flags (all of them: komando --help):
       --dry-run[=true|false]   show what would run, changing nothing
@@ -13207,76 +13088,6 @@ Global Flags (all of them: komando --help):
       --timeout duration       time limit per server, like 30s or 1h (default: setting default_timeout, 5m)
   -y, --yes[=true|false]       confirm a change on a protected target (an AI agent needs a person's yes)
 --- stderr
-### komando rename --help
-exit 0
---- stdout
-Without --starts-with: renames the one server, conn, VPN, secret, key or
-group named OLD, as `komando host ssh rename` and the others do. When OLD
-names two kinds of entry (a server and a secret), it says which commands to
-use.
-
-Safety: a change; try it with --dry-run first.
-
-With --starts-with: renames every server, conn, VPN, secret, key and group
-whose name starts with OLD: OLD is replaced with NEW. When OLD ends in -,
-the name OLD without it is renamed too (--starts-with shop- acme-shop- turns
-group shop into acme-shop).
-
-Every reference follows, as with `komando host ssh rename` and `komando
-credential password rename`: --via paths, password, sudo, key, preshared key
-and passphrase references, credential:NAME options in conn URLs, the key a
-server uses, group membership, exec sessions and tunnels. A key komando made
-(credential key create) lives in the sealed store, so no file moves; a key
-file you added stays where it is. The protected mark, labels, notes and
-creation time stay. Names inside URLs (a bucket, a database user) are the
-resource's own and do not change.
-
---in-notes also replaces old names in notes, and --in-labels in label
-values: server, conn, VPN and secret names as whole words, a group written
-@NAME, and a pattern such as shop-db-* when it matches the same entries
-after the rename. OLD without its -, group names without @, key names, and a
-name that is also the user, host, bucket or database in a conn URL stay:
-they often mean something else. The result lists each one it keeps ("kept"),
-and each label value that names an old entry, with or without --in-labels.
-
-Everything changes in one step, or nothing does: a new name that is taken
-(or two old names that would get one new name) stops it before anything
-is written. When NEW starts with OLD, names that start with NEW already
-are left alone, so a second run changes nothing.
-
-Renaming protected servers and conns needs --yes once, for all of them (an
-AI agent's --yes opens one window for a person). See what would change with
---dry-run first. --kind renames only some kinds; references still follow. To
-rename one entry, use `komando host ssh rename`, `komando database postgres
-rename` (or the rename of another provider), each VPN kind's rename
-(`komando vpn socks rename`), `komando credential password rename`, `komando
-credential key rename` or `komando group rename`.
-
-Usage:
-  komando rename OLD NEW [flags]
-
-Examples:
-  komando rename web1 web-01 --dry-run                 # one entry, whatever kind it is
-  komando rename --starts-with shop- acme-shop- --dry-run   # the old -> new list and every reference
-  komando rename --starts-with shop- acme-shop- --yes   # after a person's yes
-  komando rename --starts-with old-registry registry --kind conn,secret
-  komando rename --starts-with lab- test- --in-notes --in-labels --dry-run
-
-Flags:
-  -h, --help[=true|false]          help for rename
-      --in-labels[=true|false]     also replace old names in label values, as --in-notes does (label names stay)
-      --in-notes[=true|false]      also replace old names in notes (server, conn, VPN and secret names, @group, OLD* patterns)
-      --kind strings               rename only these kinds: host, conn, vpn, secret, key, group (default: all)
-      --starts-with[=true|false]   rename every name that starts with OLD
-
-Global Flags (all of them: komando --help):
-      --dry-run[=true|false]   show what would run, changing nothing
-  -o, --output string          json or text (default $KOMANDO_OUTPUT, or
-                               text in a terminal, JSON when piped); database KIND
-                               query also takes csv and tsv
-      --timeout duration       time limit per server, like 30s or 1h (default: setting default_timeout, 5m)
-  -y, --yes[=true|false]       confirm a change on a protected target (an AI agent needs a person's yes)
---- stderr
 ### komando schema --help
 exit 0
 --- stdout
@@ -13294,127 +13105,6 @@ Examples:
 Flags:
       --compact[=true|false]   only paths and short descriptions
   -h, --help[=true|false]      help for schema
-
-Global Flags (all of them: komando --help):
-      --dry-run[=true|false]   show what would run, changing nothing
-  -o, --output string          json or text (default $KOMANDO_OUTPUT, or
-                               text in a terminal, JSON when piped); database KIND
-                               query also takes csv and tsv
-      --timeout duration       time limit per server, like 30s or 1h (default: setting default_timeout, 5m)
-  -y, --yes[=true|false]       confirm a change on a protected target (an AI agent needs a person's yes)
---- stderr
-### komando secret --help
-exit 0
---- stdout
-Save a password once, then point to it as credential:NAME instead of typing
-it:
-  komando credential password add web1-pass
-  komando host ssh edit web1 --credential web1-pass
-
-komando shows a saved value only to a person: at a terminal with `credential
-password show --reveal`, or after "Allow once" in komando's window; never to
-an AI agent. `secret check` compares a value with the saved one without
-showing either. `credential password rename` and `secret cp` rename and
-copy.
-
-How it is stored: each secret sealed with AES-256-GCM in
-~/.komando/store.db. The random key is in the OS keychain (or in store.key
-where there is none, or with KOMANDO_KEYCHAIN=off), or comes from
-$KOMANDO_VAULT_PASS when that is set at first use (`config vault passphrase`
-changes it).
-
-A --password-ref (and the other -ref flags) can also read a password your
-team keeps elsewhere; komando reads it when needed and never stores it:
-  env:VAR  file:PATH  vault:PATH#FIELD  aws-sm:NAME[#KEY]  gcp-sm:NAME[@PROJECT]
-  azure-kv:VAULT/NAME[#KEY]  op://VAULT/ITEM/FIELD  bw://ITEM/FIELD  kdbx:FILE#GROUP/ENTRY
-
-Usage:
-  komando secret [flags]
-  komando secret [command]
-
-Aliases:
-  secret, secrets, vault
-
-Examples:
-  komando secret check db-pass   # type the value to compare, hidden
-  komando secret cp db-pass db-pass-old --dry-run
-  komando secret cp db-pass db-pass-old
-
-Available Commands:
-  check       Compare a typed value to a secret without showing either (person only)
-  cp          Copy a secret to a new name in the vault (value never shown)
-
-Flags:
-  -h, --help[=true|false]   help for secret
-
-Global Flags (all of them: komando --help):
-      --dry-run[=true|false]   show what would run, changing nothing
-  -o, --output string          json or text (default $KOMANDO_OUTPUT, or
-                               text in a terminal, JSON when piped); database KIND
-                               query also takes csv and tsv
-      --timeout duration       time limit per server, like 30s or 1h (default: setting default_timeout, 5m)
-  -y, --yes[=true|false]       confirm a change on a protected target (an AI agent needs a person's yes)
-
-Use "komando secret [command] --help" for more information about a command.
---- stderr
-### komando secret check --help
-exit 0
---- stdout
-Asks for a value (hidden, or from --from-env VAR or a pipe) and says whether
-it is the stored one. When it is not, it says how they differ (only spaces
-at the ends, only upper and lower case, or the number of characters), but
-never shows either value.
-
-Safety: only a person at a terminal can run it.
-
-Only a person can run it: for an AI agent, a yes/no answer about a value it
-picks would be a way to guess the secret one try at a time.
-
-Usage:
-  komando secret check NAME [flags]
-
-Examples:
-  komando secret check vpn-pass            # type or paste it after the prompt
-  pbpaste | komando secret check vpn-pass
-
-Flags:
-      --from-env string     read the value to compare from this environment variable
-  -h, --help[=true|false]   help for check
-
-Global Flags (all of them: komando --help):
-      --dry-run[=true|false]   show what would run, changing nothing
-  -o, --output string          json or text (default $KOMANDO_OUTPUT, or
-                               text in a terminal, JSON when piped); database KIND
-                               query also takes csv and tsv
-      --timeout duration       time limit per server, like 30s or 1h (default: setting default_timeout, 5m)
-  -y, --yes[=true|false]       confirm a change on a protected target (an AI agent needs a person's yes)
---- stderr
-### komando secret cp --help
-exit 0
---- stdout
-Stores the value of OLD under NEW as well. The value stays inside the vault:
-it is never printed, so an AI agent can do this too. Nothing that uses OLD
-changes.
-
-Safety: a change; try it with --dry-run first.
-
-When NEW exists already, --overwrite replaces its value; when a protected
-server or conn uses NEW, that also needs --yes.
-
-Usage:
-  komando secret cp OLD NEW [flags]
-
-Aliases:
-  cp, copy
-
-Examples:
-  komando secret cp db-pass db-pass-old
-  komando secret cp db-pass db-pass-old --dry-run
-  komando secret cp web-pass shared-pass --overwrite
-
-Flags:
-  -h, --help[=true|false]        help for cp
-      --overwrite[=true|false]   replace NEW when it exists (what uses NEW then gets the value of OLD)
 
 Global Flags (all of them: komando --help):
       --dry-run[=true|false]   show what would run, changing nothing

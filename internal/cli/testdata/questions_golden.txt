@@ -299,8 +299,6 @@ title: Change a conn (only the flags you pass change)
 - flag:rm-group | --rm-group | Take it out of these groups |  |  | optional,advanced,check
 - flag:rm-tag | --rm-tag | Remove these tags |  |  | optional,advanced,check
 - flag:unset | --unset | Clear these settings: via,password-ref,notes,protected |  |  | optional,advanced,check
-### komando conn kinds
-title: List the conn kinds komando knows and their URL schemes
 ### komando conn list
 title: List conns
 - arg0 | Target (conns) | Which conns? (leave empty for all) | Pick one, or type @group, kind:postgres or several names separated by commas. |  | optional,free,choices,check
@@ -1339,12 +1337,7 @@ title: The rules for AI agents, and how komando works (read first)
 - arg0 | Topic | Topic? |  |  | optional,check
 - flag:all | --all | Print the whole playbook |  |  | advanced,default,choices
 ### komando host
-title: Servers in komando's list: add, change, check, remove
-### komando host ca
-title: Never trust a host key or a CA key again
-### komando host ca revoke
-title: Never trust a host key or a CA key again
-- flag:key | --key | Which public key file (.pub) should never be trusted? | The public key file (.pub) never to trust |  | free,choices
+title: Servers in komando's list: SSH and Windows over WinRM
 ### komando host ssh
 title: SSH servers: save them, run commands on them, tunnel through them
 ### komando host ssh add
@@ -1464,9 +1457,6 @@ title: Start a background tunnel through a saved server, VPN or entry
 title: Stop tunnels by ID
 - arg0 | Tunnel | Which tunnels should stop? (leave empty with --all) | Their IDs: `komando host ssh tunnel list` shows them. Several: separate them with spaces. |  | optional,free,choices,check
 - flag:all | --all | Stop every tunnel instead? | Stop every tunnel |  | default,choices
-### komando host ssh-command
-title: Print the OpenSSH command komando would use for a server (person only)
-- arg0 | Name | Which server? | Pick one from your list. |  | choices,check
 ### komando host winrm
 title: Windows servers over WinRM: save them and run commands on them
 ### komando host winrm add
@@ -2276,28 +2266,10 @@ title: Check that a saved oci registry answers and lets you in
 - arg0 | Target | Which registries? | Pick one, or type @group, tag:prod or several names separated by commas. |  | free,choices,check
 - flag:wait | --wait | Keep trying for how long? | Like 2m: it tests again every few seconds until everything answers, handy right after a server starts. Leave empty to test once. | 2m | optional,check
 - flag:end | --end | End the session a person's login keeps open |  |  | advanced,default,choices
-### komando rename
-title: Rename one entry, or all names starting with OLD (--starts-with)
-- arg0 | Old | Which start of the names should change? | Every name that starts with it is renamed: shop-web and shop-db with shop-. | shop- | check
-- arg1 | New | What should they start with instead? | shop-web becomes acme-shop-web. | acme-shop- | check
-- flag:in-notes | --in-notes | Also change the old names in notes? | Yes changes them in the notes of servers, conns, VPNs and secrets too. |  | default,choices
-- flag:in-labels | --in-labels | Also replace old names in label values, as --in-notes does (label names stay) |  |  | advanced,default,choices
-- flag:kind | --kind | Rename only these kinds: host, conn, vpn, secret, key, group (default: all) |  |  | optional,advanced,check
 ### komando schema
 title: Every command, flag and exit code, machine-readable
 - arg0 | Command | For which command? (leave empty for all) | Its words, like database postgres query. The list is for programs and AI agents. | database postgres query | optional,check
 - flag:compact | --compact | Only paths and short descriptions |  |  | advanced,default,choices
-### komando secret
-title: Check or copy a saved password or token
-### komando secret check
-title: Compare a typed value to a secret without showing either (person only)
-- arg0 | Name | Which secret should your value be compared with? | Its name in the vault. komando asks for your value next, hidden, and says whether it matches, never showing either. | vpn-pass | free,choices,check
-- flag:from-env | --from-env | Read the value to compare from this environment variable |  |  | optional,advanced,check
-### komando secret cp
-title: Copy a secret to a new name in the vault (value never shown)
-- arg0 | Old | Which secret? | The name you saved it under. komando credential list shows your saved passwords. | db-pass | free,choices,check
-- arg1 | New | What should the new name be? | Letters, digits, dot, dash and underscore, starting with a letter or digit. | db-pass-old | check
-- flag:overwrite | --overwrite | Replace the new name if it exists already? | No stops when a secret with the new name is there, so nothing is lost by mistake. |  | default,choices
 ### komando snippet
 title: Ready-made and saved commands: run them, save your own
 ### komando snippet create
