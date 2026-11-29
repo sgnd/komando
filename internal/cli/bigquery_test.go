@@ -16,9 +16,9 @@ import (
 func TestBigQueryConns(t *testing.T) {
 	invHome(t)
 	raw := "bigquery://my-project/shop?location=EU"
-	d := mustRun(t, "conn", "add", "bq", raw)
-	mustRun(t, "conn", "add", "bq-emu", "bigquery://my-project/shop?endpoint=http://127.0.0.1:9050")
-	mustRun(t, "conn", "add", "bq-plain", "bigquery://my-project/shop?endpoint=http://bq.internal:9050")
+	d := mustRun(t, "database", "bigquery", "add", "bq", raw)
+	mustRun(t, "database", "bigquery", "add", "bq-emu", "bigquery://my-project/shop?endpoint=http://127.0.0.1:9050")
+	mustRun(t, "database", "bigquery", "add", "bq-plain", "bigquery://my-project/shop?endpoint=http://bq.internal:9050")
 	st, err := store.Load()
 	if err != nil {
 		t.Fatal(err)
@@ -32,14 +32,10 @@ func TestBigQueryConns(t *testing.T) {
 	if got := plainConn(st.Conns["bq-plain"]); !strings.Contains(got, "plain HTTP") {
 		t.Errorf("plainConn of an http endpoint: %q", got)
 	}
-	wantCode(t, "USAGE", "conn", "add", "bq-tls", "bigquery://my-project?tls=false")
-	wantCode(t, "USAGE", "conn", "add", "bq-user", "bigquery://me@my-project")
+	wantCode(t, "USAGE", "database", "bigquery", "add", "bq-tls", "bigquery://my-project?tls=false")
+	wantCode(t, "USAGE", "database", "bigquery", "add", "bq-user", "bigquery://me@my-project")
 	wantCode(t, "USAGE", "database", "bigquery", "backup", "bq") // BigQuery has no backup leaf
 	wantCode(t, "USAGE", "database", "bigquery", "restore", "bq")
-	wantCode(t, "NOT_SUPPORTED", "db", "explain", "bq", "select 1", "--analyze")
-	wantCode(t, "NOT_SUPPORTED", "db", "user", "add", "bq", "bob", "--password-ref", "credential:x")
-	wantCode(t, "NOT_SUPPORTED", "db", "user", "rm", "bq", "bob")
-	wantCode(t, "NOT_SUPPORTED", "db", "grant", "bq", "bob", "--role", "readers")
 	// the classifier says what needs --write before anything connects
 	wantCode(t, "WRITE_REQUIRES_FLAG", "database", "bigquery", "query", "bq", "insert into shop.t values (1)")
 	wantCode(t, "SQL_HIDDEN_CODE", "database", "bigquery", "query", "bq", "select 1 # a\x0bdrop table t")
@@ -50,7 +46,7 @@ func TestBigQueryConns(t *testing.T) {
 		t.Errorf("policy check: %v %+v", p, e)
 	}
 	// --max-bytes is BigQuery's
-	mustRun(t, "conn", "add", "lite", "sqlite://"+t.TempDir()+"/x.db")
+	mustRun(t, "database", "sqlite", "add", "lite", "sqlite://"+t.TempDir()+"/x.db")
 	wantCode(t, "USAGE", "database", "sqlite", "query", "lite", "select 1", "--max-bytes", "1GB")
 }
 
@@ -65,10 +61,6 @@ func TestBigQueryText(t *testing.T) {
 	d := queryData{Result: &dbx.Result{Results: []dbx.StatementResult{{SQL: "select 1", Columns: []dbx.Column{{Name: "n"}}, Rows: [][]any{{1}}, RowCount: 1, BytesProcessed: &n}}}}
 	if s := d.Text(); !strings.Contains(s, "(BigQuery read 3.0 GiB)") {
 		t.Errorf("text: %s", s)
-	}
-	info := dbInfoData{"conn": "bq", "kind": "bigquery", "project": "my-project", "dataset": "shop", "location": "EU"}
-	if s := info.Text(); !strings.Contains(s, "project:") || !strings.Contains(s, "location:") {
-		t.Errorf("info: %s", s)
 	}
 }
 

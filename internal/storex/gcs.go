@@ -199,7 +199,7 @@ func (b *gcsBucket) List(ctx context.Context, prefix string, recursive bool, lim
 // bucketMissing names a missing bucket (a 404 on a listing) as such.
 func bucketMissing(err error) error {
 	if oe, ok := err.(*out.Error); ok && oe.Code == "OBJECT_NOT_FOUND" {
-		return out.Errf(out.ExitNotFound, "BUCKET_NOT_FOUND", "check the bucket name in the conn URL (`komando conn show NAME`)", "bucket does not exist")
+		return out.Errf(out.ExitNotFound, "BUCKET_NOT_FOUND", "check the bucket name in the conn URL (`komando storage gcs show NAME`)", "bucket does not exist")
 	}
 	return err
 }

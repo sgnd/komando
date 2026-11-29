@@ -660,7 +660,7 @@ func TestReleasePlatformsMatchMakefile(t *testing.T) {
 func TestUpdateRefusesATarget(t *testing.T) {
 	invHome(t)
 	mustRun(t, "host", "ssh", "add", "web1", "u@127.0.0.1:1", "-g", "web")
-	mustRun(t, "conn", "add", "db1", "postgres://u@127.0.0.1:1/app")
+	mustRun(t, "database", "postgres", "add", "db1", "postgres://u@127.0.0.1:1/app")
 	for _, w := range []string{"web1", "WEB1", "db1", "@web"} {
 		e := wantCode(t, "USAGE", "update", w)
 		if e.Hint != "komando pkg upgrade "+w || !strings.Contains(e.Message, "not a komando version") {

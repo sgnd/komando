@@ -25,10 +25,10 @@ This page is made from the code (`komando schema` lists the same under
 | `BAD_RELEASE` | 1 | … is … bytes, more than komando accepts; nothing was changed | report it at …/issues |
 | `BAD_SECRET` | 2 | the password for … contains a line break | store the password again without line breaks (`komando credential password add NAME`) |
 | `BINARY_FILE` | 1 | … is a binary file; fs cat shows text only | save it with `komando copy …:… .` |
-| `BUCKET_NOT_FOUND` | 3 | bucket does not exist | check the bucket name in the conn URL (`komando conn show NAME`) |
+| `BUCKET_NOT_FOUND` | 3 | container does not exist | check the container name in the conn URL (`komando storage azblob show NAME`) |
 | `BUILTIN_RULE` | 2 | … is a built-in rule and cannot be removed | a built-in rule cannot be removed; switch it off with `komando policy edit RULE --off` |
-| `CACHE_AUTH` | 4 | memcached refused the login: … | check the user in the URL and the password reference (`komando conn show NAME`) |
-| `CACHE_CONNECT` | 4 | cannot connect to …: … | the server's certificate could not be checked against this computer's CAs: give the CA that signed it with ?ca=credential:NAME (`komando credential token add NAME < ca.pem`), or reach the server --via an SSH server with the plain scheme (redis://, memcached://) instead (`komando conn edit NAME --via HOST --url ...`) |
+| `CACHE_AUTH` | 4 | memcached refused the login: … | check the user in the URL and the password reference (`komando cache memcached show NAME`) |
+| `CACHE_CONNECT` | 4 | cannot connect to …: … | the server's certificate could not be checked against this computer's CAs: give the CA that signed it with ?ca=credential:NAME (`komando credential token add NAME < ca.pem`), or reach the server --via an SSH server with the plain scheme (redis://, memcached://) instead (`komando cache PROVIDER edit NAME --via HOST --url ...`) |
 | `CACHE_ERROR` | 5 | this memcached cannot list keys: … | start memcached with the LRU crawler on (the default since 1.5); `komando cache memcached raw NAME -- get KEY` works without it |
 | `CACHE_KEY_NOT_FOUND` | 3 | no cache key named … | list keys with `komando cache redis raw NAME -- SCAN 0 MATCH 'pattern*'` |
 | `CANCELLED` | 1 | interrupted | it stopped before the end (Ctrl-C or a signal); check what it left, then run it again |
@@ -44,21 +44,20 @@ This page is made from the code (`komando schema` lists the same under
 | `CONNECTION_LOST` | 4 | the connection to … was lost before the command started…; it did not run | check the link with `komando test …`, then run it again |
 | `CONNECTION_REFUSED` | 4 | the server refused the connection: nothing listens on that port | check that sshd runs on the server and listens on this port: `komando host ssh show …` |
 | `CONNECT_TIMEOUT` | 7 | connecting to … timed out | a firewall drops the connection, or the server is private: check the address with `komando host ssh show …`, reach it through a bastion or VPN (`komando host ssh edit … --via NAME`), or raise --connect-timeout on a slow link |
-| `CONN_EXISTS` | 8 | … … already exists | use `komando … edit` or pass --overwrite to replace it |
-| `CONN_UNREACHABLE` | 4 | cannot reach …: … | check the address and port; if it is only reachable from a server, set `komando conn edit … --via SERVER` |
+| `CONN_EXISTS` | 8 | … … already exists | use `komando …` or pass --overwrite to replace it |
+| `CONN_UNREACHABLE` | 4 | cannot reach …: … | check the address and port; if it is only reachable from a server, set `komando … --via SERVER` |
 | `CONSUMER_GROUP_NOT_FOUND` | 3 | no consumer group named … | list consumer groups with `komando queue kafka consumer list NAME` |
 | `CONSUMER_NOT_FOUND` | 3 | no consumer named … | list consumers with `komando queue nats consumer list NAME`; name one as STREAM/CONSUMER |
 | `CREDENTIAL_IN_USE` | 8 | …: changing … would change credential …, which these entries use: …; nothing was changed | give this entry its own: `komando credential password add NAME`, then pass --credential NAME |
 | `DB_AUTH` | 4 | bigquery: the stored key is not a service account key: … | the --password-ref of a bigquery conn holds a service account key (the JSON file from the console), or leave it out to use gcloud's login |
 | `DB_BYTES_LIMIT` | 6 | the query would read …, more than --max-bytes …, so it did not run | BigQuery bills by the bytes a query reads: select fewer columns, filter on the partition or cluster columns, or, if that cost is intended (ask the user), raise --max-bytes |
-| `DB_CONNECT` | 4 | cannot open …: … | check the file path in the conn URL (`komando conn show NAME`) |
-| `DB_ERROR` | 5 | … (SQLSTATE …) | fix the SQL; `komando db schema CONN TABLE` shows columns and types |
-| `DB_NOT_FOUND` | 3 | … failed on … (exit …): … | check the database name at the end of the conn URL (`komando conn show …`) |
+| `DB_CONNECT` | 4 | cannot open …: … | check the file path in the conn URL (`komando database PROVIDER show NAME`) |
+| `DB_ERROR` | 5 | … (SQLSTATE …) | fix the SQL; read the table's columns from the catalog with `komando database KIND query NAME` |
+| `DB_NOT_FOUND` | 3 | … failed on … (exit …): … | check the database name at the end of the conn URL (`komando …`) |
 | `DB_PRIVILEGE` | 5 | … (error …) | the conn's user lacks this right; ask an admin to grant it, or use a conn with an admin user |
-| `DB_USER_EXISTS` | 8 | user … already exists | change its password with `komando db user passwd CONN … --password-ref credential:NAME` |
-| `DB_USER_IN_USE` | 8 | the database user owns objects or has sessions, so it is not removed | end its sessions first: find them with `komando db activity CONN --all`, then `komando db kill CONN PID --session` |
-| `DB_USER_NOT_FOUND` | 3 | no database user named … | list users with `komando db user list CONN` |
-| `DECLINED` | 6 | not run: the person said no; nothing was changed | run it again to be asked again |
+| `DB_USER_EXISTS` | 8 | user … already exists | set its password with `komando …` |
+| `DB_USER_NOT_FOUND` | 3 | no database user named … | create it with `komando …` |
+| `DECLINED` | 6 | not run: Allow once was clicked, but Touch ID, the Apple Watch or the Mac password did not confirm it; nothing was changed | run it again to be asked again |
 | `DELETE_FAILED` | 1 | cannot delete …: … | check the file's permissions |
 | `DELIVERY_LIMIT_NEAR` | 8 | subscription … moves a message to its dead-letter topic after … deliveries, and peek would count as one | do not peek this subscription: every delivery counts, and a message delivered too often goes to the dead-letter topic. Peek a subscription of the dead-letter topic instead, or raise maxDeliveryAttempts |
 | `DEPLOY_FAILED` | 5 | …: …; komando writes through no link, so nothing was written | make ~/.ssh and its key files plain files and folders on the server, then run `komando credential key install` again |
@@ -72,7 +71,7 @@ This page is made from the code (`komando schema` lists the same under
 | `DUMP_FAILED` | 5 | the backup stopped before the end; no partial file is left | check the conn with `komando test …`; with --run-on HOST, pg_dump or mysqldump on that server runs instead |
 | `DUMP_UNSUPPORTED` | 2 | komando's own dump cannot write an object (the message names it) | run pg_dump on a server that has it and can reach the database (--run-on HOST), or dump the other tables with --table |
 | `EMPTY_FOLDER_CONFIRM_REQUIRED` | 6 | … lists no files in …, so --delete would remove … there in …; nothing was deleted | see what would go with `komando copy SOURCE DESTINATION --sync --delete --dry-run`, ask the user; once they agree, run it again with --allow-dangerous (komando then asks them in a window on their screen) |
-| `ENCODED_SECRET_INVALID` | 2 | the script or command holds a private key; komando does not send one this way | put the key in the vault and pass it with secret run: `komando credential token add NAME < key`, then `komando credential run --env KEY=credential:NAME -- …`; to search for keys, quote only 'PRIVATE KEY-----', not the whole BEGIN line |
+| `ENCODED_SECRET_INVALID` | 2 | the script or command holds a private key; komando does not send one this way | put the key in the vault and pass it with credential run: `komando credential token add NAME < key`, then `komando credential run --env KEY=credential:NAME -- …`; to search for keys, quote only 'PRIVATE KEY-----', not the whole BEGIN line |
 | `ERROR` | 1 | an error with no more specific code (read the message) | read the message; `komando doctor` checks this computer's setup |
 | `FILE_CHANGED` | 8 | … …; nothing was added | run the same command again (`komando copy SOURCE DESTINATION --continue`): komando reads the file's length again |
 | `FILE_ERROR` | 1 | a file on this computer cannot be read or written | check that the folder exists and is writable |
@@ -93,7 +92,7 @@ This page is made from the code (`komando schema` lists the same under
 | `HOSTKEY_REVOKED` | 4 | … shows the revoked host key …; nothing was sent | this key is on komando's list of revoked host keys: treat the server as compromised, tell its owner, and do not re-trust it with `komando host ssh trust` |
 | `HOSTKEY_UNKNOWN` | 4 | host key for … is not trusted yet (host keys are strict) | compare the fingerprint with what the server's owner sees, then run `komando host ssh trust …` (an AI agent asks the user: its pin needs their yes) |
 | `HOSTKEY_UNREADABLE` | 4 | the pinned host key for … cannot be read | a person checks the server's key and runs `komando host ssh trust` for it in their own terminal |
-| `HOST_EXISTS` | 8 | … … already exists | use `komando … edit` or pass --overwrite to replace it |
+| `HOST_EXISTS` | 8 | … … already exists | use `komando …` or pass --overwrite to replace it |
 | `HOST_IN_USE` | 8 | server … is on the --via path of … | change them first: … (or --via OTHER), or remove them in the same command |
 | `IMAGE_TAG_NOT_FOUND` | 3 | … not found; the repository has no tags | list the repositories with `komando registry oci image list NAME` |
 | `IMPORT_INCOMPLETE` | 1 | … not imported (see skipped) | fix them in the source and import again: the rest is in, and importing again skips it |
@@ -120,8 +119,7 @@ This page is made from the code (`komando schema` lists the same under
 | `KEY_PASSPHRASE_REQUIRED` | 2 | key … is encrypted and … | load the key into ssh-agent with `ssh-add PATH`, or store its passphrase with `komando credential password add NAME` (the hint gives the whole commands) |
 | `KEY_UNREADABLE` | 4 | cannot read key …: … | check the key path (`komando credential key list` shows the keys komando knows) |
 | `KEY_USER_INVALID` | 2 | the user is root (uid 0) or is not on the server, so no device key is written for it | name a user that is not root: fix it on the server as the message says, then run `komando credential key install` again |
-| `KILL_FAILED` | 5 | the server did not stop session … | you may lack the right to stop another user's session |
-| `KIND_UNSUPPORTED` | 2 | …: kind … has no type | pick a kind komando knows: `komando conn add --help` lists them |
+| `KIND_UNSUPPORTED` | 2 | …: kind … has no type | pick a kind komando knows: `komando --help` lists the types, and each type's --help its providers |
 | `KOMANDO_MISSING` | 3 | komando is not installed on the server, so no gate line can run it | fix it on the server as the message says, then run `komando credential key install` again |
 | `KUBECONFIG` | 2 | conn …: … | import it again with `komando import kubeconfig` |
 | `LOGIN_FAILED` | 4 | the login to … ended early (…) | a person reads the whole log in … |
@@ -130,7 +128,6 @@ This page is made from the code (`komando schema` lists the same under
 | `NAME_TAKEN` | 8 | the rename clashes: …; nothing was renamed | pick other names, or rename or remove what is in the way first |
 | `NEEDS_PERSON` | 6 | setting up the approval code shows its secret, so only a person at a terminal can do it | a person runs `komando config approval-code` in their own terminal |
 | `NEEDS_TERMINAL` | 2 | cluster kubernetes shell needs a person at a terminal | agents and scripts use `komando cluster kubernetes exec` |
-| `NOTHING_TO_RENAME` | 3 | no … starts with … | check OLD with `komando list` and `komando credential list`; names are matched from the start, as written |
 | `NOT_A_FOLDER` | 8 | … is a file, not a folder | sync works on folders; for one file use `komando copy` without --sync |
 | `NOT_SUPPORTED` | 2 | … waits for data that keeps coming, so cache run would never return | cache run sends one command and prints its one reply; drop BLOCK from XREAD, and use redis-cli for MONITOR or SUBSCRIBE |
 | `NOT_TEXT` | 2 | … is not text | copy it to this computer with `komando copy SOURCE DESTINATION` |
@@ -168,7 +165,7 @@ This page is made from the code (`komando schema` lists the same under
 | `PROTECTED_TARGET` | 6 | a change action on protected conn …: … | check with --dry-run, ask the user; once they agree, run it again with --yes (komando then asks them in a window on their screen) |
 | `PROXY_FAILED` | 4 | proxy command for …: … | check the program in --proxy-command is installed |
 | `PROXY_NOT_FIRST` | 2 | … has a proxy command but is reached through another hop | a proxy command can only start a path; put that server first in --via |
-| `QUEUE_AUTH` | 4 | the brokers refused the login: … | check the user in the URL, the sasl= option and the password reference (`komando conn show NAME`) |
+| `QUEUE_AUTH` | 4 | the brokers refused the login: … | check the user in the URL, the sasl= option and the password reference (`komando queue kafka show NAME`) |
 | `QUEUE_CONNECT` | 4 | cannot connect to …: … | run `komando test TARGET` to check reachability, or reach the server --via an SSH server that can |
 | `QUEUE_DENIED` | 5 | the server refused the vhost …: … | check the vhost in the URL's path (%2F is the default vhost "/") and that the user has permissions on it |
 | `QUEUE_ERROR` | 5 | …: could not give back the messages peek pulled: …; nothing is lost | Pub/Sub gives the messages out again once the subscription's ack deadline has passed |
@@ -177,7 +174,7 @@ This page is made from the code (`komando schema` lists the same under
 | `READ_FAILED` | 5 | cannot read …: … | run it again; the output was cut (raise --max-output?) |
 | `READ_ONLY_VIOLATION` | 6 | --read-only, but the command is not known to only read (…) | --read-only runs only what komando knows only reads: for a server's state use komando logs, fs cat, or exec --read-only with a read command; otherwise tell the user what the command does, then run it without --read-only (a protected server also needs --yes) |
 | `REFERENCE_UNSUPPORTED` | 2 | … holds the old marker of a secret, which komando no longer reads; nothing was written | write … instead; `komando credential list` names the saved credentials |
-| `REGISTRY_AUTH` | 4 | the registry refused to list its repositories: … | the login may read images but not list every repository: name one with `komando registry oci image list NAME REPO`; else check the user in the conn URL and its --password-ref |
+| `REGISTRY_AUTH` | 4 | the registry refused to list its repositories: … | the login may read images but not list every repository: name one with `komando registry oci image list NAME REPO`; else check the user in the conn URL and its --credential |
 | `REGISTRY_ERROR` | 5 | the registry did not say the image's digest | run it again; if it keeps failing, the registry may not support this image format |
 | `REGISTRY_RATE_LIMIT` | 5 | the registry turned the request down: too many requests (Docker Hub's pull limit) | the registry limits how many requests it takes (Docker Hub: pulls per 6 hours, fewer without a login); wait and run it again |
 | `REGISTRY_TLS` | 4 | the registry's TLS certificate is for another name: … | use the host name the certificate is for in the conn URL; with --via the server on the path looks the name up (its /etc/hosts applies) |
@@ -208,7 +205,6 @@ This page is made from the code (`komando schema` lists the same under
 | `SECRET_EXISTS` | 8 | secret … is used by … already; --ask-password and --ask-psk do not replace it | use it with --… …, or store this one under another name: `komando credential password add NAME`, then --… credential:NAME |
 | `SECRET_IN_ARGS` | 2 | refusing a secret value on the command line: it would be saved in shell history | run `komando … NAME` and type it (hidden), use --from-env VAR, or pipe it in (stdin) |
 | `SECRET_IN_USE` | 8 | secret … is used by … | point them at another secret first, for example `…`, or rename it with `komando credential password rename` |
-| `SECRET_MISMATCH` | 1 | the value is not the one stored in … | if the stored one is wrong, store the right one with `komando credential password add …` |
 | `SECRET_NOT_FOUND` | 3 | no secret named … | see them with `komando credential list` |
 | `SECRET_UNRESOLVED` | 3 | registry CA …: … | store the CA certificate with `komando credential token add NAME < ca.crt` |
 | `SECURITY_UNSUPPORTED` | 3 | no package manager komando knows on … | komando knows apt, dnf, yum, zypper, apk and pacman; see what the server has with `komando host ssh exec TARGET -- cat /etc/os-release` |
@@ -217,7 +213,6 @@ This page is made from the code (`komando schema` lists the same under
 | `SESSION_BUSY` | 8 | session … on … is still running | stop it first with `komando host ssh exec TARGET --attach ID --stop`, then remove it once it has ended |
 | `SESSION_FOLDER_DENIED` | 5 | …: ~/.komando or its sessions folder is a link, a file, not the login user's, or others can write it | look with `komando host ssh exec TARGET -- ls -ld ~/.komando ~/.komando/sessions`: each is to be a plain folder of the login user that only it can write (chmod 700) |
 | `SESSION_FOLDER_MISSING` | 3 | no session … on … | check the ID and the server: a session is removed once its starter read it to the end, or after 7 days; `komando audit list` shows the exec that started it |
-| `SESSION_NOT_FOUND` | 3 | no session … | list sessions with `komando db activity CONN --all` |
 | `SESSION_PROCESS_MISSING` | 3 | session … on … is not running: its process ended, or its PID belongs to another process now | `komando host ssh exec TARGET --attach ID` reads how it ended; `komando host ssh exec TARGET --attach ID --remove` removes it |
 | `SESSION_RECORD_MISSING` | 3 | session … on … was not started from this computer | only the computer that started the run can stop it: run `komando host ssh exec TARGET --attach ID --stop` there; `komando audit list` there shows the exec that started it |
 | `SESSION_SPACE_DENIED` | 5 | …: the home file system has less free space than the log cap plus 5 percent of the disk; nothing ran | free space in the home folder, or give a smaller log cap: `komando host ssh exec TARGET --log-max 100MiB -- COMMAND` |
@@ -242,12 +237,10 @@ This page is made from the code (`komando schema` lists the same under
 | `SOURCE_BUILD` | 8 | this komando was built from source (version …), so update does not replace it | build it again (git pull, then make build), or install a release with the install line: https://github.com/sgnd/komando#install |
 | `SOURCE_EMPTY` | 3 | … has no files to sync, so --delete would remove everything in …; nothing was deleted | check the source path |
 | `SQL_HIDDEN_CODE` | 2 | -- is followed by a non-ASCII byte | put a space after -- to start a comment: whether this one starts a comment depends on the server's character set |
-| `SQL_SAFE_SETTINGS_REQUIRED` | 6 | this user's queries are read as …, not ClickHouse SQL | komando checks ClickHouse SQL; use a user whose settings profile keeps dialect = 'clickhouse' (`komando conn edit NAME --url URL`) |
-| `SQL_STRING_RULES` | 2 | changing … is not allowed in komando db | leave this setting alone: komando checks SQL with the server's default string rules |
+| `SQL_SAFE_SETTINGS_REQUIRED` | 6 | this user's queries are read as …, not ClickHouse SQL | komando checks ClickHouse SQL; use a user whose settings profile keeps dialect = 'clickhouse' (`komando database clickhouse edit NAME --url URL`) |
+| `SQL_STRING_RULES` | 2 | changing … is not allowed in komando database query | leave this setting alone: komando checks SQL with the server's default string rules |
 | `SQL_TX_CHECK_REQUIRED` | 6 | statement … (…) ended komando's transaction, so komando stopped (…) | leave transactions to komando, and tell the user: what ran before this point may have been committed; look at the data with `komando database KIND query NAME -- SELECT ...` |
-| `SQL_TX_CONTROL` | 2 | … is not allowed in komando db | leave transactions to komando: without --write it runs a read-only transaction, with --write one transaction that --dry-run rolls back |
-| `SSH_AGENT_NEEDED` | 2 | a key komando made is sealed in its store and never written to a file, so OpenSSH gets it from a running ssh-agent, and none was found (SSH_AUTH_SOCK) | start one with `eval "$(ssh-agent)"` and run this again, or use `komando host ssh shell SERVER`, which logs in with the key itself |
-| `SSH_AGENT_REFUSED` | 1 | the ssh-agent did not take key …: … | check the ssh-agent, or use `komando host ssh shell SERVER` |
+| `SQL_TX_CONTROL` | 2 | … is not allowed in komando database query | leave transactions to komando: without --write it runs a read-only transaction, with --write one transaction that --dry-run rolls back |
 | `SSH_GATE_NETWORK_REQUIRED` | 6 | komando … is refused for a read key without network: … | this key was added with --read-only and without --network: it runs only reads that stay on the servers and conns in your list; a person adds a key for this with `komando ssh-gate line --read-only --network`, or runs it on the komando computer |
 | `SSH_GATE_PATH` | 1 | komando cannot tell its own full path, which the line needs | run komando by its full path, for example /usr/local/bin/komando ssh-gate line ... |
 | `SSH_GATE_READ_ONLY` | 6 | komando … is refused for a read-only key: … | this key was added with --read-only and runs only commands that read; use a key that may change things, or the komando computer itself |
@@ -275,7 +268,7 @@ This page is made from the code (`komando schema` lists the same under
 | `SUBSCRIPTION_NOT_FOUND` | 3 | no subscription named … | list subscriptions with `komando queue pubsub consumer list NAME`; `komando queue pubsub topic show NAME TOPIC` shows a topic's own |
 | `SWARM_MANAGER_NOT_FOUND` | 3 | swarm service …: its manager server … is not in your list | add the manager server again (`komando host ssh add NAME ADDRESS`), or remove the swarm service |
 | `SYMLINK_LOOP` | 8 | …: too many levels of symbolic links | a link points back to itself; look at it with `komando fs stat SERVER PATH` |
-| `TABLE_NOT_FOUND` | 3 | no table named … | run `komando db schema CONN` to list tables |
+| `TABLE_NOT_FOUND` | 3 | no table named … | list the tables with `komando database KIND query NAME` on the catalog |
 | `TARGET_EMPTY` | 3 | target … matched nothing | run `komando list` to see servers, conns, groups and tags |
 | `TARGET_NOT_FOUND` | 3 | no server named … | see them with `komando list` |
 | `TIMEOUT` | 7 | redis did not answer in time | raise --timeout |
@@ -311,11 +304,10 @@ This page is made from the code (`komando schema` lists the same under
 | `VPN_CLIENT_MISSING` | 3 | … VPNs need the … program, which is not installed | install the program the message names (macOS: `brew install NAME`; Linux: its package) |
 | `VPN_CONFIG` | 2 | …: … | check the file is a WireGuard (wg-quick) config |
 | `VPN_DOWN` | 4 | VPN … did not start: … | the message ends with its log; `komando vpn … test …` tries again, and a person reads the whole log in … |
-| `VPN_EXISTS` | 8 | … … already exists | use `komando … edit` or pass --overwrite to replace it |
+| `VPN_EXISTS` | 8 | … … already exists | use `komando …` or pass --overwrite to replace it |
 | `VPN_IN_USE` | 8 | VPN … is on the --via path of … | change their --via first: `komando host ssh edit TARGET --via OTHER` |
 | `VPN_KEY_IN_USE` | 8 | VPN …: its WireGuard key is in use by komando process … (VPN …, komando home …) | one WireGuard key runs in one session at a time: stop the other with `…`, or give this VPN a key of its own with `komando vpn wireguard add … --config FILE` |
 | `VPN_LOGIN_REQUIRED` | 4 | VPN … is not connected and needs a person to log in | ask a person to run `komando vpn … start …` (it needs their login); then run it again |
-| `VPN_NOT_FOR_OPENSSH` | 2 | VPN … (…) runs inside komando; OpenSSH cannot use it | use `komando host ssh shell SERVER` (it opens the VPN itself), or connect the VPN on this computer and leave it out of --via |
 | `VPN_STOP_FAILED` | 1 | could not disconnect …: … | run `komando vpn … stop …` again; if it still fails, end process … yourself |
 | `WEAK_PASSPHRASE` | 2 | …; nothing was changed | run it again with another passphrase |
 | `WINRM_ERROR` | 5 | …: … | read the message; `winrm quickconfig` on the server sets WinRM up, and the user needs the right to use it (an administrator, or the Remote Management Users group) |

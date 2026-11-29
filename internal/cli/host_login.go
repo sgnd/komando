@@ -13,7 +13,7 @@ import (
 )
 
 // How a server or a conn logs in. --login takes the same words host show,
-// conn show and list print in their login field (LoginMode), so what a
+// show of an entry and list print in their login field (LoginMode), so what a
 // person or an agent reads back is what they can write:
 //
 //   - ask: a person types the password at every connect; komando never
@@ -38,7 +38,7 @@ var (
 )
 
 // loginFlagUsage is the one usage text of --login (command standard
-// S-5.11), on host add/edit and conn add/edit.
+// S-5.11), on host add/edit and the add and edit of a type.
 const loginFlagUsage = "how komando logs in, as show names it: ask (a person types the password at every connect; never stored), " +
 	"password (a stored one: with --ask-password or --password-ref); a server also takes key (with --key or --identity) " +
 	"and agent (ssh-agent and ~/.ssh only), a conn none (no password of komando's own)"
@@ -67,8 +67,12 @@ func loginUsage(hint, format string, a ...any) *out.Error {
 
 // errAskStored: --login ask with a stored password.
 func errAskStored(kind, name string) *out.Error {
-	return loginUsage(fmt.Sprintf("keep one: `komando %s edit %s --login ask` (nothing stored), or --password-ref REF / --ask-password without --login ask", kind, name),
-		"--login ask keeps no password, so it cannot go with a stored one (--password-ref, --ask-password)")
+	flag, value := "--password-ref", "REF" // a server's flag; an entry of a type takes --credential
+	if kind == "conn" {
+		flag, value = "--credential", "NAME"
+	}
+	return loginUsage("keep one: `"+entryVerbCmd(nil, kind, name, "edit")+" --login ask` (nothing stored), or "+flag+" "+value+" / --ask-password without --login ask",
+		"--login ask keeps no password, so it cannot go with a stored one (%s, --ask-password)", flag)
 }
 
 // checkLogin refuses a stored login komando does not know, and a
@@ -185,11 +189,11 @@ func connLoginConflict(fl *pflag.FlagSet, name, login string, askPw, add bool) e
 		}
 	case store.LoginModePassword:
 		if add && !stored {
-			return loginUsage("add --ask-password (type it now, hidden) or --password-ref REF", "--login password needs the password")
+			return loginUsage("add --ask-password (type it now, hidden) or --credential NAME", "--login password needs the password")
 		}
 	case store.LoginModeNone:
 		if stored {
-			return loginUsage("leave out --password-ref and --ask-password, or use --login password",
+			return loginUsage("leave out --credential and --ask-password, or use --login password",
 				"--login none sends no password of komando's own")
 		}
 	}
@@ -197,7 +201,7 @@ func connLoginConflict(fl *pflag.FlagSet, name, login string, askPw, add bool) e
 }
 
 // applyConnLogin makes mode the way c logs in, after the command's other
-// settings (conn show prints mode back).
+// settings (the show of an entry prints mode back).
 func applyConnLogin(c *store.Conn, mode string) error {
 	switch mode {
 	case store.LoginModeAsk:
@@ -208,7 +212,7 @@ func applyConnLogin(c *store.Conn, mode string) error {
 		c.Login, c.PasswordRef = "", ""
 	}
 	if c.LoginMode() != mode {
-		return loginUsage("add --ask-password (type it now, hidden) or --password-ref REF", "%s has no stored password", c.Name)
+		return loginUsage("add --ask-password (type it now, hidden) or --credential NAME", "%s has no stored password", c.Name)
 	}
 	return nil
 }
@@ -219,7 +223,7 @@ func applyConnLogin(c *store.Conn, mode string) error {
 // cluster's kubeconfig.
 func checkConnLogin(c *store.Conn, k driver.Kind) error {
 	if c.Login != "" && c.Login != store.LoginAsk {
-		return loginUsage("`komando conn edit "+c.Name+" --login WORD`, with one of: "+strings.Join(connLoginModes, ", "), "unknown login %q", c.Login)
+		return loginUsage("`"+entryCmd(entryWords(c), "edit", c.Name)+" --login WORD`, with one of: "+strings.Join(connLoginModes, ", "), "unknown login %q", c.Login)
 	}
 	if !c.AskLogin() {
 		return nil
@@ -260,7 +264,7 @@ type hostView struct {
 
 func viewOf(h *store.Host) hostView { return hostView{Host: h, Login: h.LoginMode()} }
 
-// connView is a conn as conn show prints it: its settings and how it logs
+// connView is a conn as its show prints it: its settings and how it logs
 // in (login: ask, password or none).
 type connView struct {
 	*store.Conn

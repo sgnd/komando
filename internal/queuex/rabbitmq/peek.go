@@ -107,7 +107,7 @@ func nearLimit(res *queuex.PeekResult, limit int64) error {
 func (r *Rabbit) deliveryLimit(ctx context.Context, name string) (bool, int64, error) {
 	if r.t.Management == "" {
 		return false, 0, queuex.NotSupported("message list without the management API", "rabbitmq",
-			"every peek counts as a delivery on a quorum queue, and only the management API tells the queue's type and delivery limit: add its port to the conn's URL (`komando conn edit NAME --url 'amqp://...?management=15672'`), or read the messages with the queue's own consumer")
+			"every peek counts as a delivery on a quorum queue, and only the management API tells the queue's type and delivery limit: add its port to the conn's URL (`komando queue rabbitmq edit NAME --url 'amqp://...?management=15672'`), or read the messages with the queue's own consumer")
 	}
 	var q mgmtQueue
 	if err := r.mgmt(ctx, r.vhostPath("queues", name), name, &q); err != nil {

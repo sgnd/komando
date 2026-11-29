@@ -439,7 +439,7 @@ func readLogins(cl *call, in *bufio.Reader) error {
 	return out.Errf(out.ExitUsage, "USAGE", serveByStart, "too many typed passwords on stdin")
 }
 
-// A conn whose login is "ask" (conn add --login ask) is asked as a
+// A conn whose login is "ask" (the add of a type with --login ask) is asked as a
 // server is, through the same questions (typedLogin): its password goes
 // to the conn's address, at the end of its --via path, for this command
 // only. A conn has no kept login, so the next step for an agent is
@@ -478,7 +478,7 @@ func connTarget(cl *call, st *store.State, c *store.Conn) askTarget {
 	label := "conn " + c.Name
 	return askTarget{
 		name: c.Name, label: label, id: id, where: where, step: step,
-		looks: "komando test, komando db tables",
+		looks: "komando test, komando database postgres query",
 		needsPerson: func(agent bool) *out.Error {
 			if agent {
 				return out.Errf(out.ExitPolicy, "NEEDS_PERSON", step+"; never ask for the password in the chat",

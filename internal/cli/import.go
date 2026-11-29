@@ -323,7 +323,7 @@ func applyImport(cl *call, source, file string, plan *importPlan, groups []strin
 	return nil
 }
 
-// vetImportConns picks the conns an import adds, as conn add would, and
+// vetImportConns picks the conns an import adds, as the add of a type would, and
 // records the rest in res.Skipped. For an AI agent, a conn that sends a
 // secret the import does not bring itself (one already in the vault, an
 // env: or file: reference), or whose URL turns its network protection
@@ -334,7 +334,7 @@ func vetImportConns(cl *call, st *store.State, plan *importPlan, overwrite bool,
 	var sends, weak []string
 	for _, c := range plan.Conns {
 		c.URL = normConnURL(c.URL)
-		// the TLS default conn add applies: verified TLS where the URL says
+		// the TLS default the add of a type applies: verified TLS where the URL says
 		// nothing, and no password in clear text over the network unless
 		// the URL says ?insecure=1 (docs/features/import.md)
 		var tls connResult
@@ -398,7 +398,7 @@ func (r *importResult) addConn(c *store.Conn, plan *importPlan) {
 		r.Secrets = append(r.Secrets, name)
 	}
 	if plan.NoPassword[c] {
-		note := c.Name + ": set its password with `komando credential password add " + c.Name + "-pass` and `komando conn edit " + c.Name + " --password-ref credential:" + c.Name + "-pass`"
+		note := c.Name + ": set its password with `komando credential password add " + c.Name + "-pass` and `" + entryCmd(entryWords(c), "edit", c.Name) + " --credential " + c.Name + "-pass`"
 		r.NotFound, r.aboutAdded = append(r.NotFound, note), append(r.aboutAdded, note)
 	}
 }
@@ -628,7 +628,7 @@ func importPgpass(cl *call, path string) (*importPlan, error) {
 		}
 		host, port, db, user, pw := f[0], f[1], f[2], f[3], f[4]
 		if host == "*" || db == "*" || user == "*" || port == "*" {
-			p.Notes = append(p.Notes, fmt.Sprintf("line %d: wildcards (*) match many databases; add them one by one with `komando conn add`", n+1))
+			p.Notes = append(p.Notes, fmt.Sprintf("line %d: wildcards (*) match many databases; add them one by one with `komando database postgres add`", n+1))
 			continue
 		}
 		name := p.name(db)
@@ -741,7 +741,7 @@ func importEnv(cl *call, path string) (*importPlan, error) {
 		scheme, _, _ := strings.Cut(v, "://")
 		if !schemes[strings.ToLower(scheme)] {
 			if (strings.HasSuffix(k, "_URL") || strings.HasSuffix(k, "_URI")) && strings.Contains(v, "://") {
-				p.Notes = append(p.Notes, fmt.Sprintf("%s: %s:// is not a kind komando knows (see `komando conn kinds`)", k, scheme))
+				p.Notes = append(p.Notes, fmt.Sprintf("%s: %s:// is not a kind komando knows (`komando --help` lists the types)", k, scheme))
 			}
 			continue
 		}

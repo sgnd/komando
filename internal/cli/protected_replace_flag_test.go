@@ -13,7 +13,7 @@ func TestAddOverwriteProtectedFalseSaysTheMarkStays(t *testing.T) {
 	invHome(t)
 	noAgent(t)
 	mustRun(t, "host", "ssh", "add", "w1", "u@10.0.0.1")
-	mustRun(t, "conn", "add", "r1", "redis://127.0.0.1:6379/0")
+	mustRun(t, "cache", "redis", "add", "r1", "redis://127.0.0.1:6379/0")
 	mustRun(t, "vpn", "ikev2", "add", "cloud", "--server", "vpn.example.com", "--user", "alice")
 	protectAll(t, "w1", "r1", "cloud")
 	for _, c := range []struct {
@@ -22,7 +22,7 @@ func TestAddOverwriteProtectedFalseSaysTheMarkStays(t *testing.T) {
 		edit string
 	}{
 		{"w1", []string{"host", "ssh", "add", "w1", "u@10.0.0.9"}, "komando host ssh edit w1 --protected=false"},
-		{"r1", []string{"conn", "add", "r1", "redis://127.0.0.1:6380/0"}, "komando cache redis edit r1 --protected=false"},
+		{"r1", []string{"cache", "redis", "add", "r1", "redis://127.0.0.1:6380/0"}, "komando cache redis edit r1 --protected=false"},
 		{"cloud", []string{"vpn", "ikev2", "add", "cloud", "--server", "vpn.example.com", "--user", "bob"}, "komando vpn ikev2 edit cloud --protected=false"},
 	} {
 		if w := fmt.Sprint(mustRun(t, append(c.add, "--overwrite", "--yes")...)["warnings"]); strings.Contains(w, "stays protected") {
@@ -58,7 +58,7 @@ func TestAddOverwriteDryRunShowsTheKeptMark(t *testing.T) {
 	invHome(t)
 	noAgent(t)
 	mustRun(t, "host", "ssh", "add", "w1", "u@10.0.0.1")
-	mustRun(t, "conn", "add", "r1", "redis://127.0.0.1:6379/0")
+	mustRun(t, "cache", "redis", "add", "r1", "redis://127.0.0.1:6379/0")
 	mustRun(t, "vpn", "ikev2", "add", "cloud", "--server", "vpn.example.com", "--user", "alice")
 	protectAll(t, "w1", "r1", "cloud")
 	for _, c := range []struct {
@@ -66,7 +66,7 @@ func TestAddOverwriteDryRunShowsTheKeptMark(t *testing.T) {
 		add       []string
 	}{
 		{"w1", "", []string{"host", "ssh", "add", "w1", "u@10.0.0.9"}},
-		{"r1", "", []string{"conn", "add", "r1", "redis://127.0.0.1:6380/0"}},
+		{"r1", "", []string{"cache", "redis", "add", "r1", "redis://127.0.0.1:6380/0"}},
 		{"cloud", "would_add", []string{"vpn", "ikev2", "add", "cloud", "--server", "vpn.example.com", "--user", "bob"}},
 	} {
 		d := mustRun(t, append(c.add, "--overwrite", "--yes", "--dry-run", "--protected=false")...)

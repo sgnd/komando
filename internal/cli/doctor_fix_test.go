@@ -12,8 +12,8 @@ import (
 func TestDoctorFixIsStructured(t *testing.T) {
 	invHome(t)
 	mustRun(t, "host", "ssh", "add", "db", "u@10.0.0.5", "--protected")
-	mustRun(t, "conn", "add", "db1", "postgres://app@10.0.0.5/app", "--label", "host=db")
-	mustRun(t, "conn", "add", "db2", "postgres://app@10.0.0.5/app")
+	mustRun(t, "database", "postgres", "add", "db1", "postgres://app@10.0.0.5/app", "--label", "host=db")
+	mustRun(t, "database", "postgres", "add", "db2", "postgres://app@10.0.0.5/app")
 	d, _ := invRun(t, "doctor")
 	b, _ := json.Marshal(d)
 	var r struct {
@@ -25,8 +25,9 @@ func TestDoctorFixIsStructured(t *testing.T) {
 	if err := json.Unmarshal(b, &r); err != nil {
 		t.Fatal(err)
 	}
-	fixes := map[string]string{}
+	fixes, details := map[string]string{}, map[string]string{}
 	for _, c := range append(append(r.Checks, r.Inventory...), r.Security...) {
+		details[c.Name] = c.Detail
 		if len(c.Fix) == 0 {
 			continue
 		}
@@ -35,12 +36,15 @@ func TestDoctorFixIsStructured(t *testing.T) {
 			t.Errorf("%s: fix %q, detail %q", c.Name, c.Fix, c.Detail)
 		}
 	}
-	if fixes["conn:db1"] != "komando conn edit db1 --protected" {
+	if fixes["conn:db1"] != "komando database postgres edit db1 --protected" {
 		t.Errorf("conn:db1: %q (all: %v)", fixes["conn:db1"], fixes)
 	}
 	// a duplicate may not be one: no fix, the prose names the way
 	if _, ok := fixes["conn:db2"]; ok {
 		t.Errorf("conn:db2 got a fix: %v", fixes)
+	}
+	if !strings.Contains(details["conn:db2"], "`komando database postgres remove db2`") {
+		t.Errorf("conn:db2 detail does not name the entry's remove: %q", details["conn:db2"])
 	}
 }
 
@@ -48,14 +52,14 @@ func TestDoctorFixIsStructured(t *testing.T) {
 // gives no fix at all.
 func TestKomandoFixRefusesFlagsAndControls(t *testing.T) {
 	for _, w := range []string{"--yes", "-o", "", "a\x1b", "a b", "a\u202e"} {
-		if f := komandoFix("conn", "rm", w); f != nil {
+		if f := komandoFix("database", "postgres", "remove", w); f != nil {
 			t.Errorf("%q: %q", w, f)
 		}
 	}
-	if f := withFlag(komandoFix("conn", "edit", "db-1.prod"), "--protected"); strings.Join(f, " ") != "komando conn edit db-1.prod --protected" {
+	if f := withFlag(komandoFix("database", "postgres", "edit", "db-1.prod"), "--protected"); strings.Join(f, " ") != "komando database postgres edit db-1.prod --protected" {
 		t.Errorf("%q", f)
 	}
-	if withFlag(komandoFix("conn", "edit", "--x"), "--protected") != nil {
+	if withFlag(komandoFix("database", "postgres", "edit", "--x"), "--protected") != nil {
 		t.Error("withFlag of nil")
 	}
 }
@@ -65,7 +69,7 @@ func TestKomandoFixRefusesFlagsAndControls(t *testing.T) {
 func TestDoctorReportSafe(t *testing.T) {
 	r := doctorReport{
 		Checks:    []doctorCheck{{Name: "vpn:x\x1b]0;t\x07", Detail: "a\u202eb"}},
-		Inventory: []securityCheck{{Name: "conn:a", Detail: "runs `x\x1b[2J`", Fix: []string{"komando", "conn", "rm", "a\x1b"}}},
+		Inventory: []securityCheck{{Name: "conn:a", Detail: "runs `x\x1b[2J`", Fix: []string{"komando", "database", "postgres", "remove", "a\x1b"}}},
 		Security:  []securityCheck{{Name: "security:x", Detail: "ok\tfine"}},
 	}
 	r.safe()
@@ -82,7 +86,7 @@ func TestDoctorReportSafe(t *testing.T) {
 			t.Errorf("%q / %q", c.Name, c.Detail)
 		}
 	}
-	if back.Inventory[0].Fix[3] != "a\x1b" || back.Security[0].Detail != "ok\tfine" {
+	if back.Inventory[0].Fix[4] != "a\x1b" || back.Security[0].Detail != "ok\tfine" {
 		t.Errorf("changed what must stay: %+v", back)
 	}
 }

@@ -72,9 +72,13 @@ not know? Set `KOMANDO_AGENT=1`.
      postgres, mysql, sqlite, mongodb ...). A backup is
      `komando database KIND backup NAME --to FILE`, and only the human runs it, in their
      own terminal (`NEEDS_PERSON`: the file holds every row, secrets
-     included); never `pg_dump` through `host ssh exec` and base64. Manage users with `komando db user` and
-     `komando db grant` (passwords as `--password-ref credential:NAME`, never
-     `CREATE USER ... PASSWORD` in a query).
+     included); never `pg_dump` through `host ssh exec` and base64. Give a database user a password
+     with `komando database KIND user add|edit NAME USER --credential CRED` (the
+     human saves CRED with `komando credential password add`; you need
+     `--allow-dangerous`, and `--yes` with the human's yes for where it goes);
+     never type a password into SQL. Grant, revoke and drop users as SQL through
+     `komando database KIND query NAME --write` (`GRANT`, `DROP USER`; an agent
+     needs `--allow-dangerous`).
    - Services: after writing a systemd unit, run `komando svc daemon-reload`.
      Restart servers only with `komando reboot` (it needs the human).
    - Patches: `komando pkg upgrade TARGET --security` installs security
@@ -85,8 +89,6 @@ not know? Set `KOMANDO_AGENT=1`.
    - Your list in bulk: `komando host ssh edit TARGET --sudo-credential NAME`
      (one approval for every server), `komando host ssh rename OLD NEW` (updates
      every reference; `credential key rename` and `group rename` likewise),
-     `komando rename --starts-with OLD NEW --dry-run` (every server, conn, VPN,
-     secret, key and group of a project, one approval for all of them),
      `komando import csv FILE` (many servers at once).
 4. **Long or fragile work runs in a session.** `komando host ssh exec` on one Linux
    or Unix server (no `--pty`) runs the command in a session on the server,
@@ -121,7 +123,7 @@ not know? Set `KOMANDO_AGENT=1`.
    the human to run `komando vpn KIND start NAME`. A server that asks for a code
    (`AUTH_FAILED`, two-factor): ask them to run `komando test SERVER` once;
    your commands then use that login. A server or conn added with
-   `--login ask` (`host ssh show` or `conn show` says `login: ask`) has no
+   `--login ask` (`host ssh show` or its type's show says `login: ask`) has no
    stored password, so komando asks the human to type it in its own
    window, and you never see it. Every command that connects asks, even
    `komando test`. If that gives `NEEDS_PERSON` (no screen, or a first
@@ -146,12 +148,12 @@ not know? Set `KOMANDO_AGENT=1`.
      ids and counts, never write it back, and ask the human if a task needs
      a real value.
    - `credential password show --reveal` and `credential key show --reveal` are for people only
-     (`REVEAL_NEEDS_TERMINAL`), and so is `secret check` (`NEEDS_PERSON`). For a password only the human
+     (`REVEAL_NEEDS_TERMINAL`). For a password only the human
      knows, ask them to run `komando credential password add NAME` in their own terminal
      (it asks for it hidden). Never ask for a password in the chat.
-   - Rename or copy a secret with `komando credential password rename OLD NEW` or
-     `secret cp OLD NEW` (references follow a rename; the value is never shown)
-     instead of asking the human to type it again.
+   - Rename a secret with `komando credential password rename OLD NEW`
+     (references follow; the value is never shown) instead of asking the human
+     to type it again.
    - Refer to secrets as `credential:NAME`; never put a secret value on a
      command line.
    - On this computer, do not read `~/.komando`, private keys, `.env` files

@@ -265,61 +265,6 @@ title: Keep the vault key in the OS keychain instead of store.key
 ### komando config vault passphrase
 title: Change the vault passphrase and encrypt the secrets again (person only)
 - flag:off | --off | Go back to a random key in store.key instead? | No is the usual answer: komando asks for the new passphrase twice, hidden. Yes asks you to confirm first. |  | default,choices
-### komando conn
-title: Conns (databases, caches, queues, ...): add, change, remove
-### komando conn add
-title: Add a conn (the URL scheme sets its kind)
-- arg0 | Name | Name? |  |  | check
-- arg1 | URL | URL? |  |  | check
-- flag:ask-password | --ask-password | Type the password now (hidden, a person at a terminal); it is stored in the vault as credential:NAME-pass and used as --password-ref |  |  | advanced,default,choices
-- flag:group | --group | Put it in these groups (comma-separated) |  |  | optional,advanced,check
-- flag:label | --label | Label KEY=VALUE (repeatable) |  |  | optional,advanced,check
-- flag:login | --login | How komando logs in, as show names it: ask (a person types the password at every connect; never stored), password (a stored one: with --ask-password or --password-ref); a server also takes key (with --key or --identity) and agent (ssh-agent and ~/.ssh only), a conn none (no password of komando's own) |  |  | optional,advanced,check
-- flag:notes | --notes | Free-form notes (komando conn show shows them to people and agents) |  |  | optional,advanced,check
-- flag:option | --option | An option of this kind, KEY=VALUE (repeatable) |  |  | optional,advanced,check
-- flag:overwrite | --overwrite | Replace a conn that has the same name |  |  | advanced,default,choices
-- flag:password-ref | --password-ref | Where the password is: credential:NAME (saved with komando credential password add NAME) |  |  | optional,advanced,check
-- flag:protected | --protected | Production: komando asks you before every change, and an AI agent needs your yes in a window |  |  | advanced,default,choices
-- flag:tag | --tag | Tags, like prod (comma-separated) |  |  | optional,advanced,check
-- flag:via | --via | Reach it through these servers (bastions) or a VPN first, comma-separated path; no local port is opened |  |  | optional,advanced,free,choices
-### komando conn edit
-title: Change a conn (only the flags you pass change)
-- arg0 | Name | Which conn? | A database, cache, queue, file storage, cluster or registry in your list. |  | choices,check
-- flag:url | --url | New address (URL)? | Like the one you added it with, without the password. Leave empty to keep it. | postgres://app@10.0.0.5:5432/shop | optional,check
-- flag:ask-password | --ask-password | Change the password? | Yes makes the command ask for it, hidden, when it runs. It is saved as a saved password, never on the command line. |  | default,choices
-- flag:protected | --protected | Can a mistake on it hurt real users or real data? | Yes means komando asks you before every change there, also changes an AI agent wants to make. No takes that away. |  | optional,choices
-- flag:via | --via | Reach it through which server or VPN? | The name of a server or VPN in your list, when it only answers inside that network. Leave empty to keep how it is reached now. | bastion | optional,free,choices
-- flag:add-group | --add-group | Add it to a group? | A group lets you pick many at once with @name. Leave empty for none. | web | optional,free,choices
-- flag:notes | --notes | Any notes to keep with it? | Free text, like who owns it or what runs there. AI agents read it too. Leave empty to keep the old notes. | main shop database | optional,check
-- flag:add-tag | --add-tag | Add these tags (comma-separated) |  |  | optional,advanced,check
-- flag:label | --label | Set label KEY=VALUE (an empty value removes it) |  |  | optional,advanced,check
-- flag:login | --login | How komando logs in, as show names it: ask (a person types the password at every connect; never stored), password (a stored one: with --ask-password or --password-ref); a server also takes key (with --key or --identity) and agent (ssh-agent and ~/.ssh only), a conn none (no password of komando's own) |  |  | optional,advanced,check
-- flag:option | --option | Set an option of this kind, KEY=VALUE (an empty value removes it) |  |  | optional,advanced,check
-- flag:password-ref | --password-ref | Where the password is: credential:NAME (saved with komando credential password add NAME) |  |  | optional,advanced,check
-- flag:rm-group | --rm-group | Take it out of these groups |  |  | optional,advanced,check
-- flag:rm-tag | --rm-tag | Remove these tags |  |  | optional,advanced,check
-- flag:unset | --unset | Clear these settings: via,password-ref,notes,protected |  |  | optional,advanced,check
-### komando conn kinds
-title: List the conn kinds komando knows and their URL schemes
-### komando conn list
-title: List conns
-- arg0 | Target (conns) | Which conns? (leave empty for all) | Pick one, or type @group, kind:postgres or several names separated by commas. |  | optional,free,choices,check
-- flag:limit | --limit | Show at most this many items (0 = all) |  |  | optional,advanced,check
-### komando conn rename
-title: Rename a conn and every reference to it
-- arg0 | Old | Which conn do you want to rename? | Groups, notes and everything else that names it are changed too. |  | choices,check
-- arg1 | New | What should the new name be? | Letters, digits, dot, dash and underscore, starting with a letter or digit. | web2 | check
-### komando conn rm
-title: Remove conns (from komando only)
-- arg0 | Target (conns) | Which conns should come off your list? | Only komando's list changes; the database, bucket or cluster itself is not touched. |  | free,choices,check
-### komando conn show
-title: Show all settings of a conn (secrets as references, never values)
-- arg0 | Name | Which conn? | A database, cache, queue, file storage, cluster or registry in your list. |  | choices,check
-### komando conn test
-title: Check that conns answer and let you in
-- arg0 | Target (conns) | Which conns? | Pick one from your list, or type @group, tag:prod or several names separated by commas. |  | free,choices,check
-- flag:wait | --wait | Keep trying for how long? | Like 2m: it tests again every few seconds until everything answers, handy right after a server starts. Leave empty to test once. | 2m | optional,check
-- flag:end | --end | End the kept sessions of the servers named (every server when none is named), instead of testing |  |  | advanced,default,choices
 ### komando copy
 title: Copy files between this computer, servers and file storage
 - arg0 | Source | Copy from where? | A file or folder on this computer (./site), or on a server as SERVER:PATH (web1:/var/log/app). | ./site | check
@@ -573,6 +518,18 @@ title: Check that a saved clickhouse database answers and lets you in
 - arg0 | Target | Which databases? | Pick one, or type @group, tag:prod or several names separated by commas. |  | free,choices,check
 - flag:wait | --wait | Keep trying for how long? | Like 2m: it tests again every few seconds until everything answers, handy right after a server starts. Leave empty to test once. | 2m | optional,check
 - flag:end | --end | End the session a person's login keeps open |  |  | advanced,default,choices
+### komando database clickhouse user
+title: Database users: create one or set its password from a saved credential
+### komando database clickhouse user add
+title: Create a ClickHouse user with a saved password
+- arg0 | Name | Which database? | A database from your list (`komando list kind:db`). Add one with `komando database KIND add` (postgres, mysql, sqlite ...). |  | choices,check
+- arg1 | User | Which user should it create? | A new user's name on the database server. It can log in once it exists; grant its rights with query --write. | app_ro | check
+- flag:credential | --credential | Which saved password should the user get? | A password saved with `komando credential password add NAME`. komando reads it from the vault, so it is never typed or shown. | app-ro-pass | free,choices
+### komando database clickhouse user edit
+title: Set a ClickHouse user's password from a saved credential
+- arg0 | Name | Which database? | A database from your list (`komando list kind:db`). Add one with `komando database KIND add` (postgres, mysql, sqlite ...). |  | choices,check
+- arg1 | User | Whose password should it set? | A user that exists on the database server. Its old password stops working. | app_ro | check
+- flag:credential | --credential | Which saved password should the user get? | A password saved with `komando credential password add NAME`. komando reads it from the vault, so it is never typed or shown. | app-ro-pass | free,choices
 ### komando database mongodb
 title: MongoDB: save a database and send it commands
 ### komando database mongodb add
@@ -710,6 +667,20 @@ title: Check that a saved mysql database answers and lets you in
 - arg0 | Target | Which databases? | Pick one, or type @group, tag:prod or several names separated by commas. |  | free,choices,check
 - flag:wait | --wait | Keep trying for how long? | Like 2m: it tests again every few seconds until everything answers, handy right after a server starts. Leave empty to test once. | 2m | optional,check
 - flag:end | --end | End the session a person's login keeps open |  |  | advanced,default,choices
+### komando database mysql user
+title: Database users: create one or set its password from a saved credential
+### komando database mysql user add
+title: Create a MySQL user with a saved password
+- arg0 | Name | Which database? | A database from your list (`komando list kind:db`). Add one with `komando database KIND add` (postgres, mysql, sqlite ...). |  | choices,check
+- arg1 | User | Which user should it create? | A new user's name on the database server. It can log in once it exists; grant its rights with query --write. | app_ro | check
+- flag:credential | --credential | Which saved password should the user get? | A password saved with `komando credential password add NAME`. komando reads it from the vault, so it is never typed or shown. | app-ro-pass | free,choices
+- flag:from-host | --from-host | Where may the user connect from? | The MySQL account host: a name, an address, or a pattern with %. Leave empty for anywhere (%). | 10.0.0.% | optional,check
+### komando database mysql user edit
+title: Set a MySQL user's password from a saved credential
+- arg0 | Name | Which database? | A database from your list (`komando list kind:db`). Add one with `komando database KIND add` (postgres, mysql, sqlite ...). |  | choices,check
+- arg1 | User | Whose password should it set? | A user that exists on the database server. Its old password stops working. | app_ro | check
+- flag:credential | --credential | Which saved password should the user get? | A password saved with `komando credential password add NAME`. komando reads it from the vault, so it is never typed or shown. | app-ro-pass | free,choices
+- flag:from-host | --from-host | Where may the user connect from? | The MySQL account host: a name, an address, or a pattern with %. Leave empty for anywhere (%). | 10.0.0.% | optional,check
 ### komando database oracle
 title: Oracle: save a database and query it
 ### komando database oracle add
@@ -775,6 +746,18 @@ title: Check that a saved oracle database answers and lets you in
 - arg0 | Target | Which databases? | Pick one, or type @group, tag:prod or several names separated by commas. |  | free,choices,check
 - flag:wait | --wait | Keep trying for how long? | Like 2m: it tests again every few seconds until everything answers, handy right after a server starts. Leave empty to test once. | 2m | optional,check
 - flag:end | --end | End the session a person's login keeps open |  |  | advanced,default,choices
+### komando database oracle user
+title: Database users: create one or set its password from a saved credential
+### komando database oracle user add
+title: Create an Oracle user with a saved password
+- arg0 | Name | Which database? | A database from your list (`komando list kind:db`). Add one with `komando database KIND add` (postgres, mysql, sqlite ...). |  | choices,check
+- arg1 | User | Which user should it create? | A new user's name on the database server. It can log in once it exists; grant its rights with query --write. | app_ro | check
+- flag:credential | --credential | Which saved password should the user get? | A password saved with `komando credential password add NAME`. komando reads it from the vault, so it is never typed or shown. | app-ro-pass | free,choices
+### komando database oracle user edit
+title: Set an Oracle user's password from a saved credential
+- arg0 | Name | Which database? | A database from your list (`komando list kind:db`). Add one with `komando database KIND add` (postgres, mysql, sqlite ...). |  | choices,check
+- arg1 | User | Whose password should it set? | A user that exists on the database server. Its old password stops working. | app_ro | check
+- flag:credential | --credential | Which saved password should the user get? | A password saved with `komando credential password add NAME`. komando reads it from the vault, so it is never typed or shown. | app-ro-pass | free,choices
 ### komando database postgres
 title: PostgreSQL: save a database, query it, back it up and restore it
 ### komando database postgres add
@@ -853,6 +836,18 @@ title: Check that a saved postgres database answers and lets you in
 - arg0 | Target | Which databases? | Pick one, or type @group, tag:prod or several names separated by commas. |  | free,choices,check
 - flag:wait | --wait | Keep trying for how long? | Like 2m: it tests again every few seconds until everything answers, handy right after a server starts. Leave empty to test once. | 2m | optional,check
 - flag:end | --end | End the session a person's login keeps open |  |  | advanced,default,choices
+### komando database postgres user
+title: Database users: create one or set its password from a saved credential
+### komando database postgres user add
+title: Create a PostgreSQL user with a saved password
+- arg0 | Name | Which database? | A database from your list (`komando list kind:db`). Add one with `komando database KIND add` (postgres, mysql, sqlite ...). |  | choices,check
+- arg1 | User | Which user should it create? | A new user's name on the database server. It can log in once it exists; grant its rights with query --write. | app_ro | check
+- flag:credential | --credential | Which saved password should the user get? | A password saved with `komando credential password add NAME`. komando reads it from the vault, so it is never typed or shown. | app-ro-pass | free,choices
+### komando database postgres user edit
+title: Set a PostgreSQL user's password from a saved credential
+- arg0 | Name | Which database? | A database from your list (`komando list kind:db`). Add one with `komando database KIND add` (postgres, mysql, sqlite ...). |  | choices,check
+- arg1 | User | Whose password should it set? | A user that exists on the database server. Its old password stops working. | app_ro | check
+- flag:credential | --credential | Which saved password should the user get? | A password saved with `komando credential password add NAME`. komando reads it from the vault, so it is never typed or shown. | app-ro-pass | free,choices
 ### komando database snowflake
 title: Snowflake: save an account and query it
 ### komando database snowflake add
@@ -1050,87 +1045,18 @@ title: Check that a saved sqlserver database answers and lets you in
 - arg0 | Target | Which databases? | Pick one, or type @group, tag:prod or several names separated by commas. |  | free,choices,check
 - flag:wait | --wait | Keep trying for how long? | Like 2m: it tests again every few seconds until everything answers, handy right after a server starts. Leave empty to test once. | 2m | optional,check
 - flag:end | --end | End the session a person's login keeps open |  |  | advanced,default,choices
-### komando db
-title: Databases: the schema, sessions, sizes and users
-### komando db activity
-title: Sessions running something now: pid, user, how long, what
-- arg0 | Conn | Which database? | A database from your list (`komando list kind:db`). Add one with `komando database KIND add` (postgres, mysql, sqlite ...). |  | choices,check
-- flag:all | --all | Show idle sessions too? | No shows only sessions running something now. |  | default,choices
-- flag:limit | --limit | Show at most this many sessions (0 = all) |  |  | optional,advanced,check
-### komando db explain
-title: Show how the database would run a query (--analyze runs it and measures)
-- arg0 | Conn | Which database? | A database from your list (`komando list kind:db`). Add one with `komando database KIND add` (postgres, mysql, sqlite ...). |  | choices,check
-- arg1 | SQL | Which query should it explain? | The SQL you want to make faster. It shows how the database finds the rows (an index or a full scan). | select * from orders where user_id = 42 | check
-- flag:analyze | --analyze | Run the query too and measure the real time? | Yes runs it for real, which takes as long as the query. A query that changes data then needs a yes to the next question. |  | default,choices
-- flag:write | --write | May it change data? | No runs it read-only, so nothing can change. Say yes only for insert, update, delete or create. |  | default,choices
-- flag:arg | --arg | Value for a placeholder ($1 in postgres, ? in mysql/sqlite, @p1 in sqlserver, :1 in oracle, {p1:String} in clickhouse, ? in snowflake and bigquery); repeat in order |  |  | optional,advanced,check
-- flag:limit | --limit | The most rows to return per statement (0 = no limit; --max-output caps the size too) |  |  | optional,advanced,default,check
-- flag:max-bytes | --max-bytes | BigQuery: the most a query may read, which BigQuery bills by, like 50GB (default 10GB; 0 = no cap) |  |  | optional,advanced,check
-### komando db grant
-title: Give a user privileges on a database, schema or table (or a role)
-- arg0 | Conn | Which database? | A database from your list (`komando list kind:db`). Add one with `komando database KIND add` (postgres, mysql, sqlite ...). |  | choices,check
-- arg1 | User | Which database user? | The user name inside the database, not your SSH user. `komando db user list` shows them. | app_ro | check
-- flag:privileges | --privileges | Give the user which rights? | Separate several with commas, like SELECT,INSERT,UPDATE, or ALL. Leave empty when you give a role instead. | SELECT | optional,check
-- flag:on | --on | On what? | PostgreSQL: database:NAME, schema:NAME, table:NAME or all-tables:SCHEMA. MySQL: shop.* or shop.orders. Needed with rights. | all-tables:public | optional,check
-- flag:role | --role | Or which role? | Makes the user a member of a role. Leave empty when you gave rights above. | readers | optional,check
-- flag:from-host | --from-host | MySQL only: from where does this user connect? | The account host, like 10.0.0.% or localhost. Leave empty for % (anywhere), or on PostgreSQL. | 10.0.0.% | optional,check
-### komando db info
-title: Show the version, size, connections and the replica role
-- arg0 | Conn | Which database? | A database from your list (`komando list kind:db`). Add one with `komando database KIND add` (postgres, mysql, sqlite ...). |  | choices,check
-### komando db kill
-title: Stop a session's running query (--session ends the connection)
-- arg0 | Conn | Which database? | A database from your list (`komando list kind:db`). Add one with `komando database KIND add` (postgres, mysql, sqlite ...). |  | choices,check
-- arg1 | PID | Which session number (PID)? | The pid column of `komando db activity` or `komando db locks`. | 4821 | check
-- flag:session | --session | End the whole connection, not only its query? | No stops only the running query and the program stays connected. Yes disconnects it. |  | default,choices
-### komando db locks
-title: Sessions waiting for a lock, and the session that holds it
-- arg0 | Conn | Which database? | A database from your list (`komando list kind:db`). Add one with `komando database KIND add` (postgres, mysql, sqlite ...). |  | choices,check
-- flag:limit | --limit | Show at most this many waiting sessions (0 = all) |  |  | optional,advanced,check
-### komando db revoke
-title: Take privileges (or a role) away from a user
-- arg0 | Conn | Which database? | A database from your list (`komando list kind:db`). Add one with `komando database KIND add` (postgres, mysql, sqlite ...). |  | choices,check
-- arg1 | User | Which database user? | The user name inside the database, not your SSH user. `komando db user list` shows them. | app_ro | check
-- flag:privileges | --privileges | Take which rights away? | Separate several with commas, like SELECT,INSERT,UPDATE, or ALL. Leave empty when you name a role instead. | SELECT | optional,check
-- flag:on | --on | On what? | PostgreSQL: database:NAME, schema:NAME, table:NAME or all-tables:SCHEMA. MySQL: shop.* or shop.orders. Needed with rights. | all-tables:public | optional,check
-- flag:role | --role | Or which role? | Takes the user out of a role. Leave empty when you named rights above. | readers | optional,check
-- flag:from-host | --from-host | MySQL only: from where does this user connect? | The account host, like 10.0.0.% or localhost. Leave empty for % (anywhere), or on PostgreSQL. | 10.0.0.% | optional,check
-### komando db schema
-title: List tables, or show columns and indexes of the named tables
-- arg0 | Conn | Which database? | A database from your list (`komando list kind:db`). Add one with `komando database KIND add` (postgres, mysql, sqlite ...). |  | choices,check
-- arg1 | Table | Which tables? (leave empty to list them all) | Names of tables to see their columns and indexes. Several: separate them with spaces. On PostgreSQL also schema.table. | users orders | optional,check
-### komando db sizes
-title: Databases, and the biggest tables and indexes
-- arg0 | Conn | Which database? | A database from your list (`komando list kind:db`). Add one with `komando database KIND add` (postgres, mysql, sqlite ...). |  | choices,check
-- flag:limit | --limit | Show how many of the biggest tables and indexes? | How many tables and indexes | 10 | optional,default,check
-### komando db user
-title: Database users: see, add, change passwords, remove
-### komando db user add
-title: Create a user with a password from a secret reference
-- arg0 | Conn | Which database? | A database from your list (`komando list kind:db`). Add one with `komando database KIND add` (postgres, mysql, sqlite ...). |  | choices,check
-- arg1 | User | What is the new user's name? | The name a program or person logs in to the database with. Letters, digits and underscore. | app_ro | check
-- flag:password-ref | --password-ref | Where is the password kept? | A secret reference, never the password itself. Save it first with `komando credential password add app-ro-pass`, then type credential:app-ro-pass. Leave empty only with a user that cannot log in. | credential:app-ro-pass | optional,check
-- flag:no-login | --no-login | A role that cannot log in (a group)? | Yes makes a group of rights you give to other users later. It needs no password. |  | default,choices
-- flag:from-host | --from-host | MySQL only: from where does this user connect? | The account host, like 10.0.0.% or localhost. Leave empty for % (anywhere), or on PostgreSQL. | 10.0.0.% | optional,check
-### komando db user list
-title: List the users and roles of a database
-- arg0 | Conn | Which database? | A database from your list (`komando list kind:db`). Add one with `komando database KIND add` (postgres, mysql, sqlite ...). |  | choices,check
-- flag:limit | --limit | Show at most this many users (0 = all) |  |  | optional,advanced,check
-### komando db user passwd
-title: Set a user's password from a secret reference (rotation)
-- arg0 | Conn | Which database? | A database from your list (`komando list kind:db`). Add one with `komando database KIND add` (postgres, mysql, sqlite ...). |  | choices,check
-- arg1 | User | Which database user? | The user name inside the database, not your SSH user. `komando db user list` shows them. | app_ro | check
-- flag:password-ref | --password-ref | Where is the password kept? | A secret reference, never the password itself. Save it first with `komando credential password add app-ro-pass`, then type credential:app-ro-pass. | credential:app-ro-pass | check
-- flag:from-host | --from-host | MySQL only: from where does this user connect? | The account host, like 10.0.0.% or localhost. Leave empty for % (anywhere), or on PostgreSQL. | 10.0.0.% | optional,check
-### komando db user rm
-title: Remove a database user
-- arg0 | Conn | Which database? | A database from your list (`komando list kind:db`). Add one with `komando database KIND add` (postgres, mysql, sqlite ...). |  | choices,check
-- arg1 | User | Which database user? | The user name inside the database, not your SSH user. `komando db user list` shows them. | app_ro | check
-- flag:from-host | --from-host | MySQL only: from where does this user connect? | The account host, like 10.0.0.% or localhost. Leave empty for % (anywhere), or on PostgreSQL. | 10.0.0.% | optional,check
-### komando db user show
-title: What a user may do: privileges on tables and databases, and its roles
-- arg0 | Conn | Which database? | A database from your list (`komando list kind:db`). Add one with `komando database KIND add` (postgres, mysql, sqlite ...). |  | choices,check
-- arg1 | User | Which database user? | The user name inside the database, not your SSH user. `komando db user list` shows them. | app_ro | check
-- flag:from-host | --from-host | MySQL only: from where does this user connect? | The account host, like 10.0.0.% or localhost. Leave empty for % (anywhere), or on PostgreSQL. | 10.0.0.% | optional,check
+### komando database sqlserver user
+title: Database users: create one or set its password from a saved credential
+### komando database sqlserver user add
+title: Create a SQL Server user with a saved password
+- arg0 | Name | Which database? | A database from your list (`komando list kind:db`). Add one with `komando database KIND add` (postgres, mysql, sqlite ...). |  | choices,check
+- arg1 | User | Which user should it create? | A new user's name on the database server. It can log in once it exists; grant its rights with query --write. | app_ro | check
+- flag:credential | --credential | Which saved password should the user get? | A password saved with `komando credential password add NAME`. komando reads it from the vault, so it is never typed or shown. | app-ro-pass | free,choices
+### komando database sqlserver user edit
+title: Set a SQL Server user's password from a saved credential
+- arg0 | Name | Which database? | A database from your list (`komando list kind:db`). Add one with `komando database KIND add` (postgres, mysql, sqlite ...). |  | choices,check
+- arg1 | User | Whose password should it set? | A user that exists on the database server. Its old password stops working. | app_ro | check
+- flag:credential | --credential | Which saved password should the user get? | A password saved with `komando credential password add NAME`. komando reads it from the vault, so it is never typed or shown. | app-ro-pass | free,choices
 ### komando docker
 title: Docker on servers: check, read logs, run compose, clean up
 - flag:sudo | --sudo | Run docker with sudo |  |  | advanced,default,choices
@@ -1339,12 +1265,7 @@ title: The rules for AI agents, and how komando works (read first)
 - arg0 | Topic | Topic? |  |  | optional,check
 - flag:all | --all | Print the whole playbook |  |  | advanced,default,choices
 ### komando host
-title: Servers in komando's list: add, change, check, remove
-### komando host ca
-title: Never trust a host key or a CA key again
-### komando host ca revoke
-title: Never trust a host key or a CA key again
-- flag:key | --key | Which public key file (.pub) should never be trusted? | The public key file (.pub) never to trust |  | free,choices
+title: Servers in komando's list: SSH and Windows over WinRM
 ### komando host ssh
 title: SSH servers: save them, run commands on them, tunnel through them
 ### komando host ssh add
@@ -1464,9 +1385,6 @@ title: Start a background tunnel through a saved server, VPN or entry
 title: Stop tunnels by ID
 - arg0 | Tunnel | Which tunnels should stop? (leave empty with --all) | Their IDs: `komando host ssh tunnel list` shows them. Several: separate them with spaces. |  | optional,free,choices,check
 - flag:all | --all | Stop every tunnel instead? | Stop every tunnel |  | default,choices
-### komando host ssh-command
-title: Print the OpenSSH command komando would use for a server (person only)
-- arg0 | Name | Which server? | Pick one from your list. |  | choices,check
 ### komando host winrm
 title: Windows servers over WinRM: save them and run commands on them
 ### komando host winrm add
@@ -2276,28 +2194,10 @@ title: Check that a saved oci registry answers and lets you in
 - arg0 | Target | Which registries? | Pick one, or type @group, tag:prod or several names separated by commas. |  | free,choices,check
 - flag:wait | --wait | Keep trying for how long? | Like 2m: it tests again every few seconds until everything answers, handy right after a server starts. Leave empty to test once. | 2m | optional,check
 - flag:end | --end | End the session a person's login keeps open |  |  | advanced,default,choices
-### komando rename
-title: Rename one entry, or all names starting with OLD (--starts-with)
-- arg0 | Old | Which start of the names should change? | Every name that starts with it is renamed: shop-web and shop-db with shop-. | shop- | check
-- arg1 | New | What should they start with instead? | shop-web becomes acme-shop-web. | acme-shop- | check
-- flag:in-notes | --in-notes | Also change the old names in notes? | Yes changes them in the notes of servers, conns, VPNs and secrets too. |  | default,choices
-- flag:in-labels | --in-labels | Also replace old names in label values, as --in-notes does (label names stay) |  |  | advanced,default,choices
-- flag:kind | --kind | Rename only these kinds: host, conn, vpn, secret, key, group (default: all) |  |  | optional,advanced,check
 ### komando schema
 title: Every command, flag and exit code, machine-readable
 - arg0 | Command | For which command? (leave empty for all) | Its words, like database postgres query. The list is for programs and AI agents. | database postgres query | optional,check
 - flag:compact | --compact | Only paths and short descriptions |  |  | advanced,default,choices
-### komando secret
-title: Check or copy a saved password or token
-### komando secret check
-title: Compare a typed value to a secret without showing either (person only)
-- arg0 | Name | Which secret should your value be compared with? | Its name in the vault. komando asks for your value next, hidden, and says whether it matches, never showing either. | vpn-pass | free,choices,check
-- flag:from-env | --from-env | Read the value to compare from this environment variable |  |  | optional,advanced,check
-### komando secret cp
-title: Copy a secret to a new name in the vault (value never shown)
-- arg0 | Old | Which secret? | The name you saved it under. komando credential list shows your saved passwords. | db-pass | free,choices,check
-- arg1 | New | What should the new name be? | Letters, digits, dot, dash and underscore, starting with a letter or digit. | db-pass-old | check
-- flag:overwrite | --overwrite | Replace the new name if it exists already? | No stops when a secret with the new name is there, so nothing is lost by mistake. |  | default,choices
 ### komando snippet
 title: Ready-made and saved commands: run them, save your own
 ### komando snippet create

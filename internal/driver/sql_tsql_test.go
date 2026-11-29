@@ -182,14 +182,3 @@ func TestTSQLPlaceholders(t *testing.T) {
 		t.Error("a variable counted as a placeholder")
 	}
 }
-
-func TestPlanOnly(t *testing.T) {
-	p, _ := ClassifySQL("sqlserver", "delete from t")
-	if q := PlanOnly(p); q.Risk != RiskRead || q.RuleIDs != nil || q.NeedsWrite() {
-		t.Errorf("a planned delete: %+v", q)
-	}
-	p, _ = ClassifySQL("sqlserver", "exec sp_who")
-	if q := PlanOnly(p); q.Risk != RiskDestructive || !q.NeedsWrite() {
-		t.Errorf("a procedure is not only planned: %+v", q)
-	}
-}

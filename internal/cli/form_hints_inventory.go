@@ -20,10 +20,6 @@ var (
 		help: "Pick one from your list."}
 	invServers = formArg{ask: "Which servers?", pick: "host", free: true,
 		help: "Pick one from your list, or type @group, tag:prod or several names separated by spaces or commas."}
-	invConn = formArg{ask: "Which conn?", pick: "conn",
-		help: "A database, cache, queue, file storage, cluster or registry in your list."}
-	invConns = formArg{ask: "Which conns?", pick: "conn", free: true,
-		help: "Pick one from your list, or type @group, tag:prod or several names separated by commas."}
 	invTargets = formArg{ask: "Which ones?", pick: "target", free: true,
 		help: "A server, conn or VPN from your list, or @group, tag:prod, or several names separated by spaces or commas."}
 	invTargetsAll = formArg{ask: "Which ones? (pick all for everything)", pick: "target", free: true,
@@ -86,10 +82,8 @@ var invHostHints = map[string]formHint{
 		help: "Groups, notes and everything else that names it are changed too."}, invNewName}},
 	"host ssh remove": {args: []formArg{{ask: "Which servers should come off your list?", pick: "host", free: true,
 		help: "Only komando's list changes; the servers themselves are not touched."}}},
-	"host ssh show":    {args: []formArg{invServer}},
-	"host ssh-command": {args: []formArg{invServer}},
-	"host ssh test":    {args: []formArg{invServers}, flags: []formFlag{invWait}},
-	"host ca revoke":   {flags: []formFlag{{name: "key", ask: "Which public key file (.pub) should never be trusted?", local: true, required: true}}},
+	"host ssh show": {args: []formArg{invServer}},
+	"host ssh test": {args: []formArg{invServers}, flags: []formFlag{invWait}},
 	"host ssh trust": {
 		args: []formArg{invServers},
 		flags: []formFlag{{name: "reset", ask: "Replace a key komando saved before?",
@@ -100,7 +94,6 @@ var invHostHints = map[string]formHint{
 // invEntryEdit is the questions of every edit of an entry kept as a conn
 // (inventoryHints gives it the entry to pick).
 var invEntryEdit = formHint{
-	args: []formArg{invConn},
 	flags: []formFlag{
 		{name: "url", ask: "New address (URL)?", example: "postgres://app@10.0.0.5:5432/shop",
 			help: "Like the one you added it with, without the password. Leave empty to keep it."},
@@ -112,20 +105,6 @@ var invEntryEdit = formHint{
 var invListHints = map[string]formHint{
 	"list": {args: []formArg{invTargetsAll}},
 	"test": {args: []formArg{invTargets}, flags: []formFlag{invWait}},
-	"rename": {
-		args: []formArg{
-			{ask: "Which start of the names should change?", example: "shop-",
-				help: "Every name that starts with it is renamed: shop-web and shop-db with shop-."},
-			{ask: "What should they start with instead?", example: "acme-shop-",
-				help: "shop-web becomes acme-shop-web."},
-		},
-		always: []string{"--starts-with"},
-		hide:   []string{"starts-with"},
-		flags: []formFlag{
-			{name: "in-notes", ask: "Also change the old names in notes?",
-				help: "Yes changes them in the notes of servers, conns, VPNs and secrets too."},
-		},
-	},
 	"import": {
 		args: []formArg{
 			{ask: "What do you want to bring in?", example: "ssh-config", choices: importSourceNames(),

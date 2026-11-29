@@ -19,20 +19,20 @@ var emptyLine = regexp.MustCompile("^no [^\n]+ (yet(: `komando [^`]+`)?|match [^
 func TestStandardEmptyLines(t *testing.T) {
 	invHome(t)
 	mustRun(t, "host", "ssh", "add", "web1", "u@10.0.0.1") // so host ssh list is not the empty inventory
-	for _, a := range []string{"conn list", "vpn socks list", "credential key list", "credential list", "host ssh tunnel list", "vpn socks status", "audit list --failed"} {
+	for _, a := range []string{"database postgres list", "vpn socks list", "credential key list", "credential list", "host ssh tunnel list", "vpn socks status", "audit list --failed"} {
 		s, err := textRun(t, strings.Fields(a)...)
 		if err != nil || !emptyLine.MatchString(s) {
 			t.Errorf("%s: %q (%v)", a, s, err)
 		}
 	}
 	mustRun(t, "host", "ssh", "remove", "web1")
-	mustRun(t, "conn", "add", "app-db", "postgres://app@10.0.0.9/app")
+	mustRun(t, "database", "postgres", "add", "app-db", "postgres://app@10.0.0.9/app")
 	if s, _ := textRun(t, "host", "ssh", "list"); s != "no servers yet: `komando host ssh add NAME ADDRESS`\n" {
 		t.Errorf("host list: %q", s)
 	}
 	// the lists that read a server or a conn, as they render nothing
 	for name, x := range map[string]interface{ Text() string }{
-		"group list": groupList{}, "db schema": schemaData{}, "db activity": activityData{},
+		"group list":             groupList{},
 		"storage s3 object list": objectList{Conn: "backups"}, "storage s3 object list PREFIX": objectList{Conn: "backups", Prefix: "logs/"},
 		"fs list": lsResult{Path: "/tmp/x"}, "cluster events": eventList{},
 		"queue kafka topic list": queueTopics{Conn: "prod-kafka"}, "queue kafka consumer list": queueGroups{}, "registry oci image list": lsData{},

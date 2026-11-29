@@ -108,9 +108,6 @@ func nextLines(key, first string, args []string) []string {
 func verbNext(key string) []string {
 	w := strings.Fields(key)
 	if len(w) < 2 {
-		if key == "rename" {
-			return []string{"list NEW"}
-		}
 		return nil
 	}
 	noun, verb := strings.Join(w[:len(w)-1], " "), w[len(w)-1]
@@ -120,7 +117,7 @@ func verbNext(key string) []string {
 		return nil
 	}
 	show, list := cmdByKey(root, noun+" show"), cmdByKey(root, noun+" list")
-	inventory := slices.Contains([]string{"host", "conn", "vpn"}, w[0]) || len(w) == 3 && slices.Contains(connTypes, w[0])
+	inventory := slices.Contains([]string{"host", "vpn"}, w[0]) || len(w) == 3 && slices.Contains(connTypes, w[0])
 	// sameFirst: c takes the same first argument as cmd (user list TARGET
 	// after user add TARGET USER), so {} fills it
 	sameFirst := func(c *cobra.Command) bool {
@@ -204,8 +201,8 @@ func useArgs(c *cobra.Command) []string {
 // itemCommands; "" finds the kind in the inventory (a server, conn or VPN).
 // The show of every provider of a conn type joins it at start.
 var showKinds = map[string]string{
-	"host ssh show": "", "conn show": "",
-	"group list": "group", "credential key show": "key", "credential password show": "secret",
+	"host ssh show": "",
+	"group list":    "group", "credential key show": "key", "credential password show": "secret",
 	"credential token show": "secret", "config get": "setting",
 	"snippet show": "recipe",
 }
@@ -224,20 +221,27 @@ var itemCommands = map[string][]string{
 	"swarm": {"cluster swarm raw {} -- service ls", "cluster swarm raw {} -- service logs SERVICE",
 		"cluster swarm raw {} --write -- service update --image IMAGE SERVICE"},
 	"entry": {"{TP} edit {}", "{TP} rename {} NEW", "{TP} remove {}", "test {}"},
-	"db:postgres": {"database postgres query {} \"select 1\"", "db schema {}", "db info {}", "db activity {}",
-		"database postgres backup {} --to backup.sql", "db user list {}", "database postgres shell {}"},
-	"db:mysql": {"database mysql query {} \"select 1\"", "db schema {}", "db info {}", "db activity {}",
-		"database mysql backup {} --to backup.sql", "db user list {}", "database mysql shell {}"},
-	"db:sqlserver": {"database sqlserver query {} \"select 1\"", "db schema {}", "db info {}", "db activity {}",
-		"db user list {}", "database sqlserver shell {}"},
-	"db:oracle": {"database oracle query {} \"select 1 from dual\"", "db schema {}", "db info {}", "db activity {}",
-		"db user list {}", "database oracle shell {}"},
-	"db:clickhouse": {"database clickhouse query {} \"select 1\"", "db schema {}", "db info {}", "db activity {}",
-		"db user list {}", "database clickhouse shell {}"},
-	"db:sqlite":    {"database sqlite query {} \"select 1\"", "db schema {}", "db info {}", "database sqlite backup {} --to backup.db", "database sqlite shell {}"},
-	"db:snowflake": {"database snowflake query {} \"select 1\"", "db schema {}", "db info {}", "db activity {}"},
-	"db:bigquery":  {"database bigquery query {} \"select 1\"", "db schema {}", "db info {}", "db activity {}"},
-	"db:mongodb":   {"database mongodb query {} '{\"find\": \"COLLECTION\", \"limit\": 10}'", "db schema {}", "db info {}"},
+	"db:postgres": {"database postgres query {} \"select 1\"", "database postgres query {} \"select table_name from information_schema.tables where table_schema = 'public'\"",
+		"database postgres query {} \"select pid, usename, state, query from pg_stat_activity\"", "database postgres backup {} --to backup.sql",
+		"database postgres query {} \"select rolname, rolcanlogin from pg_roles\"", "database postgres shell {}"},
+	"db:mysql": {"database mysql query {} \"select 1\"", "database mysql query {} \"select table_name from information_schema.tables where table_schema = database()\"",
+		"database mysql query {} \"show processlist\"", "database mysql backup {} --to backup.sql",
+		"database mysql query {} \"select user, host from mysql.user\"", "database mysql shell {}"},
+	"db:sqlserver": {"database sqlserver query {} \"select 1\"", "database sqlserver query {} \"select name from sys.tables\"",
+		"database sqlserver query {} \"select session_id, status, command from sys.dm_exec_requests\"",
+		"database sqlserver query {} \"select name from sys.server_principals\"", "database sqlserver shell {}"},
+	"db:oracle": {"database oracle query {} \"select 1 from dual\"", "database oracle query {} \"select table_name from user_tables\"",
+		"database oracle query {} 'select sid, serial#, username, status from v$session'",
+		"database oracle query {} \"select username from all_users\"", "database oracle shell {}"},
+	"db:clickhouse": {"database clickhouse query {} \"select 1\"", "database clickhouse query {} \"show tables\"",
+		"database clickhouse query {} \"select query_id, user, query from system.processes\"",
+		"database clickhouse query {} \"show users\"", "database clickhouse shell {}"},
+	"db:sqlite": {"database sqlite query {} \"select 1\"", "database sqlite query {} \"select name from sqlite_master where type = 'table'\"",
+		"database sqlite backup {} --to backup.db", "database sqlite shell {}"},
+	"db:snowflake": {"database snowflake query {} \"select 1\"", "database snowflake query {} \"show tables\"",
+		"database snowflake query {} \"select query_id, user_name, execution_status from table(information_schema.query_history())\""},
+	"db:bigquery": {"database bigquery query {} \"select 1\"", "database bigquery query {} \"select table_name from DATASET.INFORMATION_SCHEMA.TABLES\""},
+	"db:mongodb":  {"database mongodb query {} '{\"find\": \"COLLECTION\", \"limit\": 10}'", "database mongodb query {} '{\"listCollections\": 1}'"},
 	"cache": {"cache redis raw {} -- PING", "cache redis raw {} -- INFO", "cache redis raw {} -- SCAN 0 MATCH 'user:*'",
 		"cache redis raw {} -- GET KEY", "cache redis raw {} --write -- SET KEY VALUE --dry-run", "cache redis raw {} --write -- DEL KEY --dry-run"},
 	"cache:memcached": {"cache memcached raw {} -- stats", "cache memcached raw {} -- stats items", "cache memcached raw {} -- get KEY"},
@@ -262,8 +266,7 @@ var itemCommands = map[string][]string{
 		"group create {} TARGET", "group remove {} TARGET", "group rename {} NEW"},
 	"key": {"credential key install {} TARGET", "credential key uninstall {} TARGET", "credential key edit {}",
 		"credential key rename {} NEW", "credential key remove {}"},
-	"secret": {"secret check {}", "credential password add {}", "credential password rename {} NEW", "secret cp {} NEW",
-		"credential password remove {}"},
+	"secret":  {"credential password add {}", "credential password rename {} NEW", "credential password remove {}"},
 	"setting": {"config set {} VALUE"},
 	"recipe":  {"snippet exec {} TARGET", "snippet create {} COMMAND --overwrite --dry-run", "snippet remove {}"},
 }

@@ -79,8 +79,8 @@ func TestResolveSnippetEntry(t *testing.T) {
 	mustRun(t, "host", "ssh", "add", "web1", "u@127.0.0.1:1")
 	mustRun(t, "host", "ssh", "add", "web2", "u@127.0.0.1:2")
 	mustRun(t, "host", "ssh", "add", "win1", "u@127.0.0.1:3", "--os", "windows")
-	mustRun(t, "conn", "add", "lite", "sqlite://"+filepath.Join(t.TempDir(), "app.db"))
-	mustRun(t, "conn", "add", "cash", "redis://127.0.0.1:1")
+	mustRun(t, "database", "sqlite", "add", "lite", "sqlite://"+filepath.Join(t.TempDir(), "app.db"))
+	mustRun(t, "cache", "redis", "add", "cash", "redis://127.0.0.1:1")
 	for _, tc := range []struct {
 		name, typ, target, want string
 	}{
@@ -111,7 +111,7 @@ func TestResolveSnippetEntry(t *testing.T) {
 // A bad variable stops the run before any connection is opened.
 func TestClientSnippetChecksVariablesFirst(t *testing.T) {
 	invHome(t)
-	mustRun(t, "conn", "add", "lite", "sqlite://"+filepath.Join(t.TempDir(), "app.db"))
+	mustRun(t, "database", "sqlite", "add", "lite", "sqlite://"+filepath.Join(t.TempDir(), "app.db"))
 	b := clientSnippet("database", capability.Read, nil)
 	for _, kv := range []map[string]string{{"word": "TOO LONG; drop"}, {"other": "x"}} {
 		opened, _, _, err := clientRun(t, b, "lite", struct{}{}, kv)
@@ -126,8 +126,8 @@ func TestClientSnippetChecksVariablesFirst(t *testing.T) {
 // --allow-dangerous; a person-only snippet refuses a script.
 func TestClientSnippetTiers(t *testing.T) {
 	invHome(t)
-	mustRun(t, "conn", "add", "lite", "sqlite://"+filepath.Join(t.TempDir(), "app.db"))
-	mustRun(t, "conn", "add", "prod", "sqlite://"+filepath.Join(t.TempDir(), "prod.db"), "--protected")
+	mustRun(t, "database", "sqlite", "add", "lite", "sqlite://"+filepath.Join(t.TempDir(), "app.db"))
+	mustRun(t, "database", "sqlite", "add", "prod", "sqlite://"+filepath.Join(t.TempDir(), "prod.db"), "--protected")
 
 	read := clientSnippet("database", capability.Read, nil)
 	opened, closed, printed, err := clientRun(t, read, "prod", struct{}{}, nil)
@@ -178,7 +178,7 @@ func TestClientSnippetTiers(t *testing.T) {
 // closes its client and says why in the record.
 func TestClientSnippetAudit(t *testing.T) {
 	invHome(t)
-	mustRun(t, "conn", "add", "lite", "sqlite://"+filepath.Join(t.TempDir(), "app.db"))
+	mustRun(t, "database", "sqlite", "add", "lite", "sqlite://"+filepath.Join(t.TempDir(), "app.db"))
 
 	change := clientSnippet("database", capability.Change, func(snippet.Client, snippet.Values) (any, error) {
 		return nil, out.Errf(out.ExitConnect, "DB_CONNECT", "check it", "refused")
@@ -208,7 +208,7 @@ func TestClientSnippetAudit(t *testing.T) {
 func TestDatabaseClientIsReadOnly(t *testing.T) {
 	invHome(t)
 	path := filepath.Join(t.TempDir(), "app.db")
-	mustRun(t, "conn", "add", "lite", "sqlite://"+path)
+	mustRun(t, "database", "sqlite", "add", "lite", "sqlite://"+path)
 	mustRun(t, "database", "sqlite", "query", "lite", "--write", "create table t (id int)")
 	var wrote, read error
 	b := clientSnippet("database", capability.Read, func(c snippet.Client, _ snippet.Values) (any, error) {

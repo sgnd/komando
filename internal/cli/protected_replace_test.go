@@ -60,7 +60,7 @@ func TestImportReplaceKeepsProtected(t *testing.T) {
 	invHome(t)
 	noAgent(t)
 	mustRun(t, "host", "ssh", "add", "w1", "u@10.0.0.1")
-	mustRun(t, "conn", "add", "r1", "redis://127.0.0.1:6379/0")
+	mustRun(t, "cache", "redis", "add", "r1", "redis://127.0.0.1:6379/0")
 	mustRun(t, "vpn", "ikev2", "add", "cloud", "--server", "vpn.example.com", "--user", "alice")
 	protectAll(t, "w1", "r1", "cloud")
 	file := writeTemp(t, "exp.json", `{"format":"komando-export/1",
@@ -98,11 +98,11 @@ func TestAddOverwriteKeepsProtected(t *testing.T) {
 	invHome(t)
 	noAgent(t)
 	mustRun(t, "host", "ssh", "add", "w1", "u@10.0.0.1")
-	mustRun(t, "conn", "add", "r1", "redis://127.0.0.1:6379/0")
+	mustRun(t, "cache", "redis", "add", "r1", "redis://127.0.0.1:6379/0")
 	mustRun(t, "vpn", "ikev2", "add", "cloud", "--server", "vpn.example.com", "--user", "alice")
 	protectAll(t, "w1", "r1", "cloud")
 	mustRun(t, "host", "ssh", "add", "w1", "u@10.0.0.9", "--overwrite", "--yes")
-	mustRun(t, "conn", "add", "r1", "redis://127.0.0.1:6380/0", "--overwrite", "--yes")
+	mustRun(t, "cache", "redis", "add", "r1", "redis://127.0.0.1:6380/0", "--overwrite", "--yes")
 	mustRun(t, "vpn", "ikev2", "add", "cloud", "--server", "vpn.example.com", "--user", "bob", "--overwrite", "--yes")
 	wantProtectedAfterReplace(t, "w1", "r1", "cloud")
 }

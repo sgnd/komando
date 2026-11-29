@@ -60,7 +60,7 @@ func lowerRows(rows []map[string]any, err error) ([]map[string]any, error) {
 // catalogErr says what to grant when a V$ or DBA_ view is out of reach.
 func catalogErr(err error, what string) error {
 	if n := oraNumber(err); n == 942 || n == 1031 {
-		return out.Errf(out.ExitRemote, "DB_PRIVILEGE", "grant the conn's user SELECT_CATALOG_ROLE (as an admin: `komando db grant CONN USER --role SELECT_CATALOG_ROLE`), or use a conn with an admin user",
+		return out.Errf(out.ExitRemote, "DB_PRIVILEGE", "grant the conn's user SELECT_CATALOG_ROLE (as an admin: GRANT SELECT_CATALOG_ROLE TO the user through `komando database oracle query NAME --write`), or use a conn with an admin user",
 			"%s needs the V$ views, which this user cannot read", what)
 	}
 	return err
@@ -141,23 +141,4 @@ FROM (SELECT s.owner, s.segment_name AS name, 'table' AS kind, s.bytes, t.num_ro
       FROM %[1]s s JOIN all_lobs l ON l.owner = s.owner AND s.segment_name IN (l.segment_name, l.index_name)
       WHERE s.segment_type LIKE 'LOB%%')
 GROUP BY owner, name ORDER BY 3 DESC FETCH FIRST :1 ROWS ONLY`, segments)
-}
-
-// oracleKill stops session sid: its running call (ALTER SYSTEM CANCEL SQL),
-// or with session the whole session (KILL SESSION ... IMMEDIATE). Oracle
-// names a session by SID and serial#; komando reads the serial# now.
-func oracleKill(ctx context.Context, db *sql.DB, sid int64, session bool) error {
-	var serial int64
-	if err := db.QueryRowContext(ctx, "SELECT serial# FROM v$session WHERE sid = :1", sid).Scan(&serial); err != nil {
-		if err == sql.ErrNoRows {
-			return out.Errf(out.ExitNotFound, "SESSION_NOT_FOUND", "list sessions with `komando db activity CONN --all`", "no session %d", sid)
-		}
-		return catalogErr(err, "db kill")
-	}
-	stmt := fmt.Sprintf("ALTER SYSTEM CANCEL SQL '%d,%d'", sid, serial)
-	if session {
-		stmt = fmt.Sprintf("ALTER SYSTEM KILL SESSION '%d,%d' IMMEDIATE", sid, serial)
-	}
-	_, err := db.ExecContext(ctx, stmt)
-	return err
 }

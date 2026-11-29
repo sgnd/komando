@@ -8,6 +8,7 @@ import (
 	"github.com/spf13/cobra"
 	"github.com/spf13/pflag"
 
+	"github.com/sgnd/komando/internal/capability"
 	"github.com/sgnd/komando/internal/driver"
 	"github.com/sgnd/komando/internal/netx"
 	"github.com/sgnd/komando/internal/store"
@@ -116,8 +117,7 @@ func formNoApproval(t *testing.T, source string, line []string) {
 	}
 }
 
-// Even a hint that names an approval flag, or adds it to every line,
-// cannot put it in a form's command.
+// Even a hint that names an approval flag cannot put it in a form's command.
 func TestFormHintCannotApprove(t *testing.T) {
 	root := &cobra.Command{Use: "komando"}
 	c := &cobra.Command{Use: "zap TARGET", Run: func(*cobra.Command, []string) {}}
@@ -125,8 +125,7 @@ func TestFormHintCannotApprove(t *testing.T) {
 		c.Flags().Bool(n, false, n)
 	}
 	root.AddCommand(c)
-	formHints["zap"] = formHint{flags: []formFlag{{name: "yes"}, {name: "reveal"}, {name: "force"}},
-		always: []string{"--allow-dangerous", "--yes=true"}}
+	formHints["zap"] = formHint{flags: []formFlag{{name: "yes"}, {name: "reveal"}, {name: "force"}}}
 	defer delete(formHints, "zap")
 	sp := formCmdSpec(c)
 	a := formAnswers{"arg0": "web-1", "flag:yes": "true", "flag:reveal": "true", "flag:allow-dangerous": "true", "flag:force": "true"}
@@ -318,7 +317,7 @@ func TestFormAddCtrlC(t *testing.T) {
 // usage error, never questions.
 func TestFormAddAloneForAgents(t *testing.T) {
 	invHome(t)
-	for _, kind := range [][]string{{"host", "ssh"}, {"conn"}} {
+	for _, kind := range [][]string{{"host", "ssh"}, {"database", "postgres"}} {
 		_, e := invRun(t, append(slices.Clone(kind), "add")...)
 		if e == nil || e.Code != "USAGE" || !strings.Contains(e.Hint, "alone at a terminal") {
 			t.Errorf("%s add: %+v", kind, e)
@@ -326,6 +325,40 @@ func TestFormAddAloneForAgents(t *testing.T) {
 	}
 	if _, e := invRun(t, "vpn", "wireguard", "add"); e == nil || e.Code != "USAGE" {
 		t.Errorf("vpn wireguard add alone: %+v", e)
+	}
+}
+
+// An add of a type called without arguments is a usage error that gives the
+// provider's own example and says a person can type it alone at a terminal.
+// An add inside an area of the type (database KIND user add) adds no entry:
+// alone it is the usage error that names what it takes.
+func TestTypedAddAloneNamesItsOwnExample(t *testing.T) {
+	invHome(t)
+	seen, areas := 0, 0
+	for _, l := range capability.All() {
+		if l.State != capability.Built || l.Verb != "add" || !slices.Contains(connTypes, l.Type) {
+			continue
+		}
+		path := strings.Join(l.Key.Path(), " ")
+		_, e := invRun(t, l.Key.Path()...)
+		if l.Area != "" {
+			if e == nil || e.Code != "USAGE" || !strings.HasPrefix(e.Message, path+" takes NAME ") {
+				t.Errorf("%s alone: %+v", path, e)
+			}
+			areas++
+			continue
+		}
+		if e == nil || e.Code != "USAGE" || !strings.Contains(e.Message, "komando "+path+" needs a name") ||
+			!strings.Contains(e.Hint, "for example: komando "+path+" ") || !strings.Contains(e.Hint, "`komando "+path+"` alone at a terminal") {
+			t.Errorf("%s alone: %+v", path, e)
+		}
+		seen++
+	}
+	if seen < 20 {
+		t.Errorf("only %d adds of a type found", seen)
+	}
+	if areas < 5 {
+		t.Errorf("only %d adds in an area found (database KIND user add: 5 providers)", areas)
 	}
 }
 
@@ -373,7 +406,7 @@ func TestFormEveryCommandHasAHint(t *testing.T) {
 	walk(newRoot(tcl))
 }
 
-// formKindCovers says which conn kinds (driver) and VPN kinds (netx) each
+// formKindCovers says which kinds of entry (driver) and VPN kinds (netx) each
 // Add form adds. A new kind needs a form and a line here.
 var formKindCovers = map[string][]string{
 	"Server": nil, "PostgreSQL": {"postgres"}, "MySQL or MariaDB": {"mysql"}, "MongoDB": {"mongodb"}, "SQLite": {"sqlite"},
@@ -473,10 +506,9 @@ func TestFormEveryHelpExampleIsReachable(t *testing.T) {
 					if f.Value.Type() != "bool" && !strings.Contains(w, "=") {
 						i++ // its value
 					}
-					h, _ := hintOf(commandKey(s))
 					_, why := formHides[commandKey(s)+" "+f.Name]
-					if f.Hidden || why || slices.Contains(h.always, "--"+f.Name) {
-						continue // an old alias of an offered flag, or added to every line
+					if f.Hidden || why {
+						continue // an old alias of an offered flag
 					}
 					if !offered[f.Name] && !slices.Contains(formNeverFlags, f.Name) && root.PersistentFlags().Lookup(f.Name) == nil {
 						t.Errorf("%s: the menu never offers --%s, which its example `%s` uses", commandKey(s), f.Name, line)
@@ -522,8 +554,6 @@ var formHides = map[string]string{
 	"host winrm edit group":                  "-g is --add-group, which is asked",
 	"host ssh edit tag":                      "-t is --add-tag, which is asked",
 	"host winrm edit tag":                    "-t is --add-tag, which is asked",
-	"conn edit group":                        "-g is --add-group, which is asked",
-	"conn edit tag":                          "-t is --add-tag, which is asked",
 	"host ssh exec cmd":                      "the same as the command words, which are asked",
 	"host winrm exec cmd":                    "the same as the command words, which are asked",
 	"agent skill install no-guard":           "it turns off the guard that keeps AI agents away from secret files",
@@ -548,7 +578,7 @@ func TestFormHidesHaveAReason(t *testing.T) {
 func TestFormPickKinds(t *testing.T) {
 	invHome(t)
 	mustRun(t, "host", "ssh", "add", "web1", "root@10.0.0.5")
-	mustRun(t, "conn", "add", "app-db", "postgres://app@10.0.0.9/app")
+	mustRun(t, "database", "postgres", "add", "app-db", "postgres://app@10.0.0.9/app")
 	mustRun(t, "snippet", "create", "up", "uptime")
 	root := newRoot(tcl)
 	c, _, _ := root.Find([]string{"database", "postgres", "backup"})

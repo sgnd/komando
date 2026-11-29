@@ -102,7 +102,7 @@ func mountTable(root *cobra.Command) {
 
 // hideCarried takes out of today's tree each command whose ID every built
 // leaf that names it (in Today or Carries) now does: a command several
-// types carry (conn add) stays until the last of them has moved. A command
+// types carry (the old add of conns) stays until the last of them has moved. A command
 // that exec, query or raw replaces (capability.Replacements) stays until
 // cut step D removes it. A today group left with no command goes too.
 func hideCarried(root *cobra.Command, leaves []capability.Leaf, hs map[capability.Key]handler) {
@@ -117,9 +117,6 @@ func hideCarried(root *cobra.Command, leaves []capability.Leaf, hs map[capabilit
 	}
 	for _, r := range capability.Replacements() {
 		delete(carriers, r.Today)
-	}
-	for _, id := range connVerbsUntilStepD {
-		delete(carriers, id)
 	}
 	hide := map[string]bool{}
 	for id, keys := range carriers {
@@ -294,6 +291,9 @@ func buildLeaf(l capability.Leaf, h handler) *cobra.Command {
 			}
 			if len(args) == 0 && l.Type == "host" && formAddCmd(cmd) { // a server's add alone asks, or says how
 				return formOrUsage(cmd, strings.Join(l.Key.Path()[:len(l.Key.Path())-1], " "), "komando "+strings.Join(l.Key.Path(), " ")+" web1 deploy@10.0.0.5")
+			}
+			if k := connAddKinds[familyOfType(l.Type)]; len(args) == 0 && l.Verb == "add" && k.what != "" && formAddCmd(cmd) { // an entry's add alone asks, or says how
+				return formOrUsage(cmd, strings.Join(l.Key.Path()[:len(l.Key.Path())-1], " "), strings.TrimSpace(strings.SplitN(l.Example, "\n", 2)[0]))
 			}
 			if len(args) < least || most >= 0 && len(args) > most {
 				return out.Usage("%s takes %s", strings.Join(l.Key.Path(), " "), strings.Join(use[1:], " "))
@@ -643,48 +643,16 @@ func targetsAreOf(cl *call, st *store.State, targets []string, typ, provider, ve
 	return nil
 }
 
-// entryPath is the words that run a kind's entries: komando database postgres.
-func entryPath(k driver.Kind) string { return entryCmd(entryWordsOfKind(k), "", "") }
-
-// entryWordsOfKind are a kind's type and provider words in the table.
-func entryWordsOfKind(k driver.Kind) []string { return []string{typeWord(k.Family), providerWord(k)} }
-
-// entryWords are the type and provider words of a saved entry
-// ({"database", "postgres"}); nil when its URL does not parse.
-func entryWords(c *store.Conn) []string {
-	if c == nil {
-		return nil
-	}
-	return entryWordsOfURL(c.URL)
-}
-
-// entryWordsOfURL is entryWords for an address that is not saved yet.
-func entryWordsOfURL(raw string) []string {
-	t, err := driver.Parse(normConnURL(strings.TrimSpace(raw)))
-	if err != nil {
-		return nil
-	}
-	return entryWordsOfKind(t.Kind)
-}
-
-// entryCmd is the command that does verb for an entry: komando database
-// postgres show pg. A type or provider not known where the text is written
-// is TYPE or PROVIDER, a name not known is NAME: fillHint fills them from
-// the target. An empty verb is the provider's path alone.
-func entryCmd(words []string, verb, name string) string {
-	path := []string{"komando", "TYPE", "PROVIDER"}
-	copy(path[1:], words)
-	if verb == "" {
-		return strings.Join(path, " ")
-	}
-	return strings.Join(append(path, verb, cmp.Or(name, "NAME")), " ")
-}
-
 // inventoryHandlers registers the seven inventory verbs of an entry type
 // for each provider; the type's own verbs (raw, query, ...) are its own.
+// list, show and test read only entries in the inventory, so a read key
+// without --network runs them (gateLocalTarget refuses any other target).
 func inventoryHandlers(typ string, providers ...string) {
 	for _, p := range providers {
 		p := p
+		for _, verb := range []string{"list", "show", "test"} {
+			gateNoNetwork[strings.Join(capability.Key{Type: typ, Provider: p, Verb: verb}.Path(), ".")] = nil
+		}
 		key := func(verb string) capability.Key { return capability.Key{Type: typ, Provider: p, Verb: verb} }
 		leafBodies[key("add")] = func() *cobra.Command { return connAddCmdFor(familyOfType(typ)) }
 		handlers[key("add")] = func(cl *call, ctx context.Context, in leafInput) error {

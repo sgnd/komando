@@ -75,9 +75,9 @@ func TestAskPassword(t *testing.T) {
 		t.Error("a failed add left its new secret in the vault")
 	}
 	// conns too
-	d = mustRun(t, "conn", "add", "app-db", "postgres://app@10.0.0.5/app", "--ask-password")
+	d = mustRun(t, "database", "postgres", "add", "app-db", "postgres://app@10.0.0.5/app", "--ask-password")
 	if d["password_ref"] != "credential:app-db-pass" {
-		t.Errorf("conn add --ask-password: %v", d)
+		t.Errorf("add --ask-password: %v", d)
 	}
 	// a dry run asks nothing and stores nothing
 	asked = 0
@@ -96,9 +96,8 @@ func TestAddWarnsAndSaysNext(t *testing.T) {
 	if e := wantCode(t, "USAGE", "host", "ssh", "add", "web1", "u@10.0.0.1", "--credential", "web1-pas"); strings.Contains(e.Message+e.Hint, "web1-pas") {
 		t.Errorf("host add repeats the value: %+v", e)
 	}
-	d := mustRun(t, "conn", "edit", mustConn(t), "--password-ref", "credential:db-pas")
-	if !strings.Contains(fmtAny(d["warnings"]), "a secret it names is not in the vault yet") || strings.Contains(fmtAny(d["warnings"]), "db-pas") {
-		t.Errorf("conn edit: %v", d)
+	if e := wantCode(t, "USAGE", "database", "postgres", "edit", mustConn(t), "--credential", "db-pas"); strings.Contains(e.Message+e.Hint, "db-pas") {
+		t.Errorf("edit repeats the value: %+v", e)
 	}
 	text := renderedText(t, map[string]any{"name": "web1", "action": "added", "address": "10.0.0.1", "next": "komando test web1"})
 	if strings.Contains(text, "next") || !strings.HasPrefix(text, "added web1\n") {
@@ -115,10 +114,10 @@ func TestRmNamesUnusedSecrets(t *testing.T) {
 	invHome(t)
 	setSecret(t, "db-pass", "x")
 	setSecret(t, "shared-pass", "y")
-	mustRun(t, "conn", "add", "db1", "postgres://app@10.0.0.5/app", "--password-ref", "credential:db-pass")
-	mustRun(t, "conn", "add", "db2", "postgres://app@10.0.0.6/app", "--password-ref", "credential:shared-pass")
+	mustRun(t, "database", "postgres", "add", "db1", "postgres://app@10.0.0.5/app", "--credential", "db-pass")
+	mustRun(t, "database", "postgres", "add", "db2", "postgres://app@10.0.0.6/app", "--credential", "shared-pass")
 	mustRun(t, "host", "ssh", "add", "web1", "app@10.0.0.1", "--credential", "shared-pass") // the same login user (format 3)
-	d := mustRun(t, "conn", "rm", "db1", "db2")
+	d := mustRun(t, "database", "postgres", "remove", "db1", "db2")
 	if fmtAny(d["secrets_unused"]) != "[db-pass]" {
 		t.Errorf("only db-pass is left unused: %v", d)
 	}
@@ -150,7 +149,7 @@ func fmtAny(v any) string { return fmt.Sprint(v) }
 // mustConn adds a conn for a test and returns its name.
 func mustConn(t *testing.T) string {
 	t.Helper()
-	mustRun(t, "conn", "add", "db", "postgres://app@10.0.0.9/app")
+	mustRun(t, "database", "postgres", "add", "db", "postgres://app@10.0.0.9/app")
 	return "db"
 }
 

@@ -443,7 +443,7 @@ type cmdSchema struct {
 	// Confirm is what a run needs, from the rule table (S-7.7): the tier it
 	// always has first, then each it reaches only sometimes
 	Confirm []confirmSchema `json:"confirm,omitempty"`
-	// AddKinds are the kinds an add command takes (vpn add, conn add, db
+	// AddKinds are the kinds an add command takes (vpn add, database postgres
 	// add, ...), each with the flags that go with it (schema_kinds.go)
 	AddKinds any `json:"add_kinds,omitempty"`
 }
@@ -575,7 +575,7 @@ func schemaCmd(root *cobra.Command) *cobra.Command {
 					"@GROUP":         "everything in a group (servers and conns)",
 					"tag:TAG":        "everything with a tag",
 					"label:KEY=VAL":  "everything with a label (label:KEY = any value)",
-					"kind:KIND":      "by type: host, conn, vpn, a conn kind (postgres, redis, s3, ...), a command family (db, cache, queue, storage, cluster, registry) or a VPN kind",
+					"kind:KIND":      "by type: host, vpn, a type (database, cache, queue, storage, cluster, registry), a kind (postgres, redis, s3, ...; the KIND column of `komando list`) or a VPN kind",
 					"os:OS":          "servers by system: os:windows or os:linux",
 					"all":            "everything in your list",
 					"user@addr:port": "ad-hoc server not in your list",

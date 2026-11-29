@@ -37,7 +37,7 @@ komando host ssh exec db1 --read-only -- 'df -h /var/lib/postgresql'   # SQL its
 | Flag | What it does |
 |------|--------------|
 | `-c`, `--cmd 'COMMAND'` | Give the command as one string instead of after `--`. |
-| `-s`, `--sudo` / `--sudo-user NAME` | Run as root, or as another user (uses the server's `--sudo-ref` password if set). |
+| `-s`, `--sudo` / `--sudo-user NAME` | Run as root, or as another user (uses the server's `--sudo-credential` password if set). |
 | `-C`, `--dir PATH` | Run in this folder on the server. |
 | `-e`, `--env KEY=VALUE` | Export a variable first (repeatable; a comma stays in the value). |
 | `--timeout 10m` | Time limit per server (default 5m). |
@@ -357,7 +357,7 @@ Next time: komando logs web1
   what it would do and asks again). One that deletes for good asks you to
   type the name of what goes (or how many). A protected target asks its
   usual `web1 (protected): this command changes it. Continue? [y/N]` instead.
-- `komando host ssh add` (or `conn add`, `vpn KIND add`, `database KIND add`, `cache redis add`,
+- `komando host ssh add` (or `vpn KIND add`, `database KIND add`, `cache redis add`,
   `queue kafka add`, `storage s3 add`, `cluster kubernetes add`, `registry oci add`) typed alone
   asks that kind's own questions: which kind, a name, the address or the
   parts of the URL, the user, the port, how you log in, and whether it is
@@ -370,9 +370,9 @@ Next time: komando logs web1
   `--yes`, `--allow-dangerous`, `--reveal` or `--write` for you.
 - After a command you ran ends well, komando may say what usually comes
   next, on one line on stderr with at most three commands (`Next: komando
-  db info prod-db`). Every add, edit, rename and rm has one. Nothing "next"
+  test prod-db`). Every add, edit, rename and rm has one. Nothing "next"
   is printed on stdout; scripts and agents read `data.next`. `komando host
-  show web1` (`conn show`, `vpn KIND show`, `group list GROUP`, `credential key show`,
+  show web1` (`database KIND show`, `vpn KIND show`, `group list GROUP`, `credential key show`,
   `credential password show`, `config get`) ends with the commands for
   that item.
 
