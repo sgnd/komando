@@ -101,6 +101,55 @@ its highlights; the sections below them give the details. Versions follow
 - `copy --sync --delete`: an AI agent's `--emptied` no longer stands in for the approval window. The window names each folder the sync would empty, as the guide says; `--emptied` stays a script's answer.
 - A sync down with `--delete` could delete a file it had just written when a source key held an empty part (`a//b/x` was written as `a/b/x`, then removed as a file the source does not have). `copy --sync` now refuses a source key with an empty part, a `.` or `..` part, or a slash at either end before it copies or deletes anything, in a dry run too (`UNSAFE_PATH`). A sync down with `--delete` whose listing held a key starting with a slash (such as `pfx//x` under the prefix `pfx/`) no longer hangs; this was so in v0.17.5 too.
 
+## [0.17.5] - 2026-11-28
+
+### Security
+
+- A fix in the command guard (`komando guide guard`). Update every computer where an AI agent works with komando.
+
+### Fixed
+
+- The command guard no longer refuses a few harmless command lines that only name komando.
+
+## [0.17.4] - 2026-11-26
+
+### Fixed
+
+- The agent guard (`komando guide guard`) answers each tool call without starting komando's commands, store and vault, so it uses much less memory and answers much faster; with several agent sessions open this was felt on every tool call. It also caps its own memory and CPU, and checks a file with more than one name (a hard link) faster. Every decision stays the same. An idle VPN now closes at the next komando command, not at an agent's next tool call.
+
+## [0.17.3] - 2026-11-25
+
+### Changed
+
+- An AI agent's `komando db dump` of a database whose connection hides personal data needs a person.
+- A server that a connection hiding personal data names counts as holding personal data for an AI agent's commands on it.
+
+### Fixed
+
+- The agent guard lets read-only commands that name its hook settings or the komando program through, and no longer refuses a repository name ending in `/komando`; changing a guard file or a file named komando is still refused.
+- SQL password literals are masked in the audit log and in command output.
+
+## [0.17.2] - 2026-11-25
+
+### Changed
+
+- The agent guard's hook line refuses a tool call when the guard cannot answer (komando missing, not a program, or failing), in each agent tool's own format.
+- The agent guard refuses an AI agent's change to the agents' hook settings and folders and to the komando program the hook runs.
+- `komando doctor` checks every agent's guard hook line and its program; `komando guide install` replaces an older line, and `komando update` says when one is left.
+- Every guard hook names komando by its full path; `komando guide install` refuses with GUARD_PATH_MISSING when komando cannot tell its own path, and `komando doctor` flags a hook that names komando without one.
+- The agent guard refuses an AI agent's write, move, link or mode change of any file named komando or komando.exe, and a command that names an agent's hook settings or a komando path anywhere on its line unless it only reads.
+- On Windows the guard hook calls komando directly, as in 0.17.1, and `komando doctor` says that it lets a call through when komando is missing.
+- A guard hook set up by an older version keeps working the old way until `komando guide install` is run again, once per computer and per project that has one.
+- A refusal of a file named komando says to build it under another name (`go build -o komando-dev`) or ask the user.
+- The guard also refuses hook-file and komando paths written with `\` (PowerShell and cmd); like on every system it reads the command line only, not a script file the agent wrote or an encoded PowerShell command. `komando doctor` reads a Windows program without Unix modes, and its Windows line says what the guard cannot do there.
+
+## [0.17.1] - 2026-11-24
+
+### Changed
+
+- The agent guard (`komando guide guard`) answers every tool call within 3 seconds: a check that takes longer, or stops with an internal error, refuses the call.
+- The agent guard refuses a tool call larger than 4 MiB, which it cannot check whole, in each agent tool's own format.
+
 ## [0.17.0] - 2026-11-22
 
 ### Highlights
@@ -5504,6 +5553,11 @@ First release.
 
 [Unreleased]: https://github.com/sgnd/komando/compare/v0.18.0...HEAD
 [0.18.0]: https://github.com/sgnd/komando/compare/v0.17.5...v0.18.0
+[0.17.5]: https://github.com/sgnd/komando/compare/v0.17.4...v0.17.5
+[0.17.4]: https://github.com/sgnd/komando/compare/v0.17.3...v0.17.4
+[0.17.3]: https://github.com/sgnd/komando/compare/v0.17.2...v0.17.3
+[0.17.2]: https://github.com/sgnd/komando/compare/v0.17.1...v0.17.2
+[0.17.1]: https://github.com/sgnd/komando/compare/v0.17.0...v0.17.1
 [0.17.0]: https://github.com/sgnd/komando/compare/v0.16.0...v0.17.0
 [0.16.0]: https://github.com/sgnd/komando/compare/v0.15.0...v0.16.0
 [0.15.0]: https://github.com/sgnd/komando/compare/v0.14.1...v0.15.0
