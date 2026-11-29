@@ -343,7 +343,7 @@ func checkValueProgram(cl *call, b string, r programRun, vars lineVars, home, cw
 	}
 	// a script runner reads its script again: a $ in it is a value there
 	words := unmarked(r.words)
-	next, d := checkProgram(cl, b, words, words, r.globs, vars, home, cwd, depth)
+	next, d := checkProgram(cl, b, words, words, r.globs, vars, home, cwd, depth, nil)
 	if d.Deny {
 		return cwd, d
 	}
