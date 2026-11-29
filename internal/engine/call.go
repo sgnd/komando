@@ -50,6 +50,10 @@ type Call struct {
 	// variables. The CLI passes ParentAgent; nil (an app's call) finds
 	// none.
 	Ancestors func() string
+	// Account is the computer account the call runs as: the actor when the
+	// environment names none (launchd, cron). The CLI passes OSUser; nil
+	// names none.
+	Account func() string
 }
 
 // Lookup is LookupEnv, or nothing found when the call has no environment.
@@ -76,9 +80,13 @@ func (c Call) Env() []string {
 }
 
 // Caller is who makes the call, read from its environment and, when the
-// call has Ancestors, from the processes above it.
+// call has Ancestors, from the processes above it; Account names the actor
+// when the environment does not.
 func (c Call) Caller() Caller {
 	cl := CallerFrom(c.Lookup, c.Terminal)
+	if cl.Actor == "" && c.Account != nil {
+		cl.Actor = c.Account()
+	}
 	if cl.Kind == Agent || c.Ancestors == nil {
 		return cl
 	}

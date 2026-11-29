@@ -73,7 +73,7 @@ func TestExecSessionStoppedSaysStopped(t *testing.T) {
 	srv.mu.Lock()
 	srv.answer = func(cmd string) (string, int) {
 		if m := readID.FindStringSubmatch(cmd); m != nil {
-			return "read-begin " + m[1] + "\nkilled TERM stop\nsize 2\nread-end " + m[1] + "\na\n", 0
+			return "read-begin " + m[1] + "\nexit 143\nkilled TERM stop\nsize 2\nread-end " + m[1] + "\na\n", 0
 		}
 		out, status, _ := sessionAnswer(cmd, srv.log, false, 0)
 		return out, status
@@ -128,6 +128,37 @@ func TestExecSessionSudoPassword(t *testing.T) {
 		`{ cat "$d/pw"; rm -f "$d/pw"; `, `| sudo -S -p `} {
 		if !strings.Contains(e.cmd, want) {
 			t.Fatalf("command lacks %q:\n%s", want, e.cmd)
+		}
+	}
+}
+
+// C686 F1b, M1: a run under sudo starts inside the guard, which gets the
+// timeout and runs its own timer (old sudo drops a USR1 from the watcher's
+// group), and reaches the run's processes of sudo's user; a run without
+// sudo has no guard, and its timeout TERMs the group itself.
+func TestExecSessionSudoGuard(t *testing.T) {
+	srv := startSessionServer(t, "up\n", true)
+	for _, tt := range []struct {
+		flags []string
+		guard bool
+	}{{[]string{"--sudo"}, true}, {[]string{"--sudo-user", "bob"}, true}, {nil, false}} {
+		args := append(append([]string{"host", "ssh", "exec", "dev", "--read-only", "--timeout", "7s"}, tt.flags...), "--", "uptime")
+		if _, _, err := runSession(t, args...); err != nil {
+			t.Fatalf("%v: %v", tt.flags, err)
+		}
+		execs := srv.take()
+		if len(execs) == 0 || !strings.Contains(execs[0].cmd, "mkfifo") {
+			t.Fatalf("%v: execs %+v", tt.flags, execs)
+		}
+		cmd := execs[0].cmd
+		if got := strings.Contains(cmd, `g=$1; l=; if kill -0 -"$g" 2>/dev/null; then l=1; fi; c=; s=; t() {`); got != tt.guard {
+			t.Errorf("%v: guard %v, want %v", tt.flags, got, tt.guard)
+		}
+		if got := strings.Contains(cmd, `sleep $(($3 + 1)) & x=$!; wait $x; [ "$(ks_ppid "$p")" != "$$" ] || kill -USR1 $$`) && strings.Contains(cmd, ` 7 & w=$!`); got != tt.guard {
+			t.Errorf("%v: the guard's own timer with the timeout's 7 s: %v, want %v", tt.flags, got, tt.guard)
+		}
+		if strings.Contains(cmd, `kill -USR1 $w`) {
+			t.Errorf("%v: the watcher signals sudo, which old sudo drops", tt.flags)
 		}
 	}
 }

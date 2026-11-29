@@ -14,15 +14,19 @@ const ExitGone = 95
 type Status struct {
 	Size      int64  // bytes in out.log when it was read
 	Exit      int    // the run's exit code, once it ended on its own
-	Killed    string // why the timeout watcher stopped it
+	Killed    string // what stopped it: "TERM stop", "KILL stop", "TERM timeout"
 	Truncated int64  // bytes dropped past the log cap
-	Lost      bool   // the run's process died without writing exit or killed (a reboot, an OOM kill)
+	Lost      bool   // the run's process died without writing exit or a KILL stop mark (a reboot, an OOM kill)
 	ended     bool
 }
 
 // Ended says that the run is over: its exit code is written, or it was
-// stopped, or found lost. Size is then final.
+// stopped with KILL, or found lost. Size is then final.
 func (s Status) Ended() bool { return s.ended }
+
+// killStopMark is the killed mark of a KILL stop, the one mark that ends a
+// run without its exit.
+const killStopMark = "KILL stop"
 
 // ReadScript is the shell text that reads a session from byte from on: it
 // checks on every read that ~/.komando, sessions, the session folder and
@@ -82,7 +86,9 @@ func ParseRead(s, id string) (Status, []byte, error) {
 			st.ended = true
 		case "killed": // the run can write it: only spaces are no mark
 			if v = strings.TrimSpace(v); v != "" {
-				st.Killed, st.ended = v, true
+				// a TERM mark comes before the signal and the root writes exit
+				// after it; only KILL leaves the root no ending
+				st.Killed, st.ended = v, st.ended || v == killStopMark
 			}
 		case "lost":
 			st.Lost, st.ended = v == "", true

@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/sgnd/komando/internal/engine"
 	"github.com/sgnd/komando/internal/out"
 	"github.com/sgnd/komando/internal/sealdb"
 )
@@ -151,8 +152,8 @@ func auditMarkedJobs(tx *sealdb.Tx, o migrate3Opts, rt *Runtime) error {
 	for id, j := range rt.Jobs {
 		if j != nil && j.Ended == jobMarked {
 			actor := j.EndedBy
-			if actor == "" {
-				actor = "komando"
+			if actor == "" { // marked by a build that recorded no person
+				actor = engine.OSUser()
 			}
 			byActor[actor] = append(byActor[actor], id)
 		}
