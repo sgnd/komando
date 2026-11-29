@@ -37,14 +37,19 @@ func kindFlags(required []string, oneOf [][]string, optional []string) []string 
 	return append(res, optional...)
 }
 
-// `komando schema conn add` lists every conn kind with its URL schemes
-// and the flags conn add takes for it; db add, cache add and the other
-// family adds list their own kinds only.
+// `komando schema TYPE PROVIDER add` lists the kinds of that provider with
+// their URL schemes and the flags its add takes for each; the add of every
+// provider of every kind driver knows has such a list.
 func TestSchemaConnAddKinds(t *testing.T) {
-	kinds, flags := schemaAddKinds[connKindSchema](t, "conn", "add")
-	var ids []string
-	for _, k := range kinds {
-		ids = append(ids, k.ID)
+	for _, dk := range driver.Kinds() {
+		words := entryWordsOfKind(dk)
+		kinds, flags := schemaAddKinds[connKindSchema](t, append(slices.Clone(words), "add")...)
+		i := slices.IndexFunc(kinds, func(k connKindSchema) bool { return k.ID == dk.Name })
+		if i < 0 {
+			t.Errorf("schema %v add: no kind %s in %+v", words, dk.Name, kinds)
+			continue
+		}
+		k := kinds[i]
 		d, ok := driver.Lookup(k.ID)
 		if !ok || k.Family != d.Family || !slices.Equal(k.URLSchemes, d.Schemes) || k.DisplayName == "" {
 			t.Errorf("%s: %+v", k.ID, k)
@@ -54,21 +59,14 @@ func TestSchemaConnAddKinds(t *testing.T) {
 		}
 		for _, f := range kindFlags(k.Required, k.OneOf, k.Optional) {
 			if !slices.Contains(flags, f) {
-				t.Errorf("%s lists --%s, which conn add does not have", k.ID, f)
+				t.Errorf("%s lists --%s, which %v add does not have", k.ID, f, words)
 			}
 		}
 		if slices.Contains(k.Optional, "via") == k.File {
 			t.Errorf("%s: a file kind takes no --via, others do: %v", k.ID, k.Optional)
 		}
 	}
-	var want []string
-	for _, k := range driver.Kinds() {
-		want = append(want, k.Name)
-	}
-	if !slices.Equal(ids, want) {
-		t.Errorf("add_kinds %v, conn add accepts %v", ids, want)
-	}
-	wantCode(t, "USAGE", "conn", "add", "local", "sqlite:///var/lib/app.db", "--via", "web1")
+	wantCode(t, "USAGE", "database", "sqlite", "add", "local", "sqlite:///var/lib/app.db", "--via", "web1")
 
 	for family := range connAddKinds {
 		if slices.Contains(movedTypes, typeWord(family)) { // the family db is the type database

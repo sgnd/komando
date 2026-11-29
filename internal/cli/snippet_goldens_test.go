@@ -239,7 +239,7 @@ func liteDB(t *testing.T, tmp string) {
 	if err := db.Close(); err != nil {
 		t.Fatal(err)
 	}
-	mustRun(t, "conn", "add", "lite", "sqlite://"+path)
+	mustRun(t, "database", "sqlite", "add", "lite", "sqlite://"+path)
 }
 
 // liteVolatile cuts what a SQLite version or file layout can change.

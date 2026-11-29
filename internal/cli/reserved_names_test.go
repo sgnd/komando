@@ -16,8 +16,8 @@ func TestReservedCloudNames(t *testing.T) {
 	invHome(t)
 	for _, args := range [][]string{
 		{"host", "ssh", "add", "aws", "u@127.0.0.1:1"},
-		{"conn", "add", "gcp", "redis://127.0.0.1:1/0"},
-		{"conn", "add", "Azure", "redis://127.0.0.1:1/0"},
+		{"cache", "redis", "add", "gcp", "redis://127.0.0.1:1/0"},
+		{"cache", "redis", "add", "Azure", "redis://127.0.0.1:1/0"},
 		{"vpn", "socks", "add", "AWS", "--proxy-address", "127.0.0.1:1080"},
 	} {
 		e := wantCode(t, "USAGE", args...)
@@ -25,8 +25,8 @@ func TestReservedCloudNames(t *testing.T) {
 			t.Errorf("%v: %+v", args, e)
 		}
 	}
-	mustRun(t, "conn", "add", "c1", "redis://127.0.0.1:1/0")
-	wantCode(t, "USAGE", "conn", "rename", "c1", "aws")
+	mustRun(t, "cache", "redis", "add", "c1", "redis://127.0.0.1:1/0")
+	wantCode(t, "USAGE", "cache", "redis", "rename", "c1", "aws")
 	wantCode(t, "USAGE", "rename", "c1", "gcp")
 
 	// an entry from before the names were reserved

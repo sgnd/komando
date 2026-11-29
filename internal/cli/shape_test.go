@@ -26,7 +26,6 @@ var shapeCases = [][]string{
 	{"version"},
 	{"config", "show"},
 	{"config", "get", "parallel"},
-	{"conn", "kinds"},
 	{"policy", "list"},
 	{"policy", "check", "rm -rf /"},
 	{"policy", "check", "uptime"},
@@ -38,8 +37,8 @@ var shapeCases = [][]string{
 	{"host", "ssh-command", "web"},
 	{"export"},
 	{"export", "--sealed", "--to", "never-written.kmdseal", "--dry-run"},
-	{"conn", "list"},
-	{"conn", "show", "pg"},
+	{"list"},
+	{"database", "postgres", "show", "pg"},
 	{"group", "list"},
 	{"credential", "list"},
 	{"credential", "password", "show", "pg-pass"},
@@ -64,7 +63,7 @@ var shapeCases = [][]string{
 	// vpn rm lists the VPNs it removed; host trust answers with results
 	// for one server or many
 	{"host", "ssh", "remove", "web", "--dry-run"},
-	{"conn", "rm", "pg", "--dry-run"},
+	{"database", "postgres", "remove", "pg", "--dry-run"},
 	{"host", "ssh", "trust", "web", "--dry-run"},
 	{"host", "ssh", "trust", "web", "--fingerprint", "SHA256:pVt2Cc0dD2Q8dVqf7aNzK7TQzWm0yXcQe3uUe0t1abc", "--dry-run"},
 	{"vpn", "socks", "add", "lab", "--proxy-address", "127.0.0.1:1080"},
@@ -72,7 +71,7 @@ var shapeCases = [][]string{
 	{"vpn", "socks", "remove", "lab"},
 	// the options an app builds a VPN add form from
 	{"schema", "vpn", "socks", "add"},
-	{"schema", "conn", "add"},
+	{"schema", "database", "postgres", "add"},
 	// what an app checks its key with (typed here: not through a key)
 	{"ssh-gate", "status"},
 }
@@ -102,7 +101,7 @@ func TestOutputShapes(t *testing.T) {
 	for _, setup := range [][]string{
 		{"host", "ssh", "add", "web", "deploy@web.lan", "--group", "lab", "--tag", "prod"},
 		{"credential", "password", "add", "pg-pass", "--from-env", "PG_PASS"},
-		{"conn", "add", "pg", "postgres://app@db.lan:5432/app", "--password-ref", "credential:pg-pass"},
+		{"database", "postgres", "add", "pg", "postgres://app@db.lan:5432/app", "--credential", "pg-pass"},
 		{"snippet", "create", "hello", "echo {{who=world}}"},
 	} {
 		if s, err := runCache(t, append([]string{"-o", "json"}, setup...)...); err != nil {
@@ -113,8 +112,8 @@ func TestOutputShapes(t *testing.T) {
 	got := map[string]any{}
 	for i, args := range cases {
 		if i == len(cases)-len(storageShapeCases) {
-			if s, err := runCache(t, "-o", "json", "conn", "add", "bk", "s3://AKIAEXAMPLE@shop-dev/backups?region=eu-west-1"); err != nil {
-				t.Fatalf("conn add bk: %v\n%s", err, s)
+			if s, err := runCache(t, "-o", "json", "storage", "s3", "add", "bk", "s3://AKIAEXAMPLE@shop-dev/backups?region=eu-west-1"); err != nil {
+				t.Fatalf("add bk: %v\n%s", err, s)
 			}
 			m := &memBucket{objs: map[string]string{"a.txt": "a"}}
 			saved := openBucket

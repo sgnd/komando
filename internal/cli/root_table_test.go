@@ -980,8 +980,8 @@ func TestTierRunsNeverShrink(t *testing.T) {
 // only (bodyArgv, C482 M2).
 func TestDatabaseProviderListWithNoArguments(t *testing.T) {
 	invHome(t)
-	mustRun(t, "conn", "add", "pg1", "postgres://app@10.0.0.9/app")
-	mustRun(t, "conn", "add", "my1", "mysql://app@10.0.0.10/app")
+	mustRun(t, "database", "postgres", "add", "pg1", "postgres://app@10.0.0.9/app")
+	mustRun(t, "database", "mysql", "add", "my1", "mysql://app@10.0.0.10/app")
 	d := mustRun(t, "database", "postgres", "list")
 	if n, _ := d["count"].(float64); n != 1 {
 		t.Errorf("database postgres list shows the PostgreSQL conns only: %v", d)
