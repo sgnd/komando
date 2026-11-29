@@ -173,48 +173,71 @@ func TestSchemaAddKindsOnEveryProviderAdd(t *testing.T) {
 	}
 }
 
-// Every add form of the six conn types saves what it asks: its add line
-// runs on the type path and the entry is in the list after (the audit's
-// finding 2 of the cut: the database, cache, queue, storage and registry
-// forms could not save while they ran conn add).
+// Every add form of the six conn types saves what it asks, protected when
+// the person answers yes and open when no: its add line runs on the type
+// path and the entry is in the list after (the audit's finding 2 of the cut:
+// the database, cache, queue, storage and registry forms could not save
+// while they ran conn add).
 func TestEveryConnAddFormSaves(t *testing.T) {
-	types := map[string]bool{}
+	saved := map[string]map[string]bool{} // type -> protected answer -> saved
 	for _, g := range formGroups(tcl) {
 		if g.label == "Server" || g.label == "VPN" {
 			continue
 		}
 		for _, k := range g.kinds {
-			invHome(t)
-			st, err := loadState()
-			if err != nil {
-				t.Fatal(err)
-			}
-			line := formSampleLines(st, k.spec(tcl))[0]
-			if !slices.Contains(connTypes, line[0]) || len(line) < 5 {
-				continue // a server, a swarm manager, an import
-			}
-			line = slices.DeleteFunc(slices.Clone(line), func(w string) bool { return w == "--ask-password" })
-			for i, w := range line[:len(line)-1] {
-				switch w {
-				case "--credential":
-					saveSecrets(t, line[i+1])
-				case "--via":
-					mustRun(t, "host", "ssh", "add", line[i+1], "u@10.0.0.9")
+			for _, protected := range []string{"yes", "no"} {
+				invHome(t)
+				st, err := loadState()
+				if err != nil {
+					t.Fatal(err)
 				}
+				sp := k.spec(tcl)
+				a := formAnswers{}
+				for _, q := range sp.qs {
+					if q.visible(st, a) {
+						a[q.key] = formSample(st, q, a)
+					}
+				}
+				line := sp.build(st, a)[0]
+				if !slices.Contains(connTypes, line[0]) || len(line) < 5 {
+					continue // a server, a swarm manager, an import
+				}
+				if _, asked := a["protected"]; !asked {
+					t.Errorf("%s/%s does not ask whether it is production", g.label, k.label)
+					continue
+				}
+				a["protected"] = protected
+				line = slices.DeleteFunc(slices.Clone(sp.build(st, a)[0]), func(w string) bool { return w == "--ask-password" })
+				for i, w := range line[:len(line)-1] {
+					switch w {
+					case "--credential":
+						saveSecrets(t, line[i+1])
+					case "--via":
+						mustRun(t, "host", "ssh", "add", line[i+1], "u@10.0.0.9")
+					}
+				}
+				if _, e := cliRun(t, line...); e != nil {
+					t.Errorf("%s/%s: `komando %s`: %s: %s", g.label, k.label, pickCommandLine(line), e.Code, e.Message)
+					continue
+				}
+				c := connOf(t, line[3])
+				if c == nil || !slices.Equal(entryWords(c), line[:2]) {
+					t.Errorf("%s/%s: `komando %s` saved %+v", g.label, k.label, pickCommandLine(line), c)
+					continue
+				}
+				if c.Protected != (protected == "yes") {
+					t.Errorf("%s/%s, production %s: `komando %s` saved protected=%v", g.label, k.label, protected, pickCommandLine(line), c.Protected)
+				}
+				if saved[line[0]] == nil {
+					saved[line[0]] = map[string]bool{}
+				}
+				saved[line[0]][protected] = true
 			}
-			if _, e := cliRun(t, line...); e != nil {
-				t.Errorf("%s/%s: `komando %s`: %s: %s", g.label, k.label, pickCommandLine(line), e.Code, e.Message)
-				continue
-			}
-			if c := connOf(t, line[3]); c == nil || !slices.Equal(entryWords(c), line[:2]) {
-				t.Errorf("%s/%s: `komando %s` saved %+v", g.label, k.label, pickCommandLine(line), c)
-			}
-			types[line[0]] = true
 		}
 	}
-	for _, typ := range []string{"database", "cache", "queue", "storage", "cluster", "registry"} {
-		if !types[typ] && typ != "cluster" { // a cluster comes in by import (TestKubeconfigFormProtectsEveryNameTheImportWrote)
-			t.Errorf("no add form saved a %s", typ)
+	for _, typ := range []string{"database", "cache", "queue", "storage", "registry"} { // a cluster comes in by import (TestKubeconfigFormProtectsEveryNameTheImportWrote)
+		if !saved[typ]["yes"] || !saved[typ]["no"] {
+			t.Errorf("no add form saved a %s both protected and open: %v", typ, saved[typ])
 		}
 	}
 }
