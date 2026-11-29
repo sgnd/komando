@@ -653,25 +653,45 @@ func suScript(args []string) (script string, params []string, ok bool) {
 var paramRe = regexp.MustCompile(`\$(\{([0-9]+|[@*])\}|[0-9@*])`)
 
 // FillParams puts the arguments a script gets ($0, $1, ${2}, $@, $*) into
-// its text, for checking it as it runs. A missing one is empty.
+// its text, for checking it as it runs. A missing one is empty. Text that
+// grows past the reading budget of the script and its arguments is
+// unreadableMark: the readers refuse it, and it is not built first.
 func FillParams(script string, params []string) string {
-	return paramRe.ReplaceAllStringFunc(script, func(m string) string {
-		k := strings.Trim(m, "${}")
-		if k == "@" || k == "*" {
-			if len(params) < 2 {
-				return ""
-			}
-			return strings.Join(params[1:], " ")
+	all := ""
+	if len(params) > 1 {
+		all = strings.Join(params[1:], " ")
+	}
+	size, limit := len(script), readBudget(len(script)+len(strings.Join(params, " ")))
+	filled := paramRe.ReplaceAllStringFunc(script, func(m string) string {
+		if size > limit {
+			return ""
 		}
-		n := 0
-		for _, d := range k {
-			n = n*10 + int(d-'0')
+		v := param(m, params, all)
+		if size += len(v) - len(m); size > limit {
+			return ""
 		}
-		if n < len(params) {
-			return params[n]
-		}
-		return ""
+		return v
 	})
+	if size > limit {
+		return unreadableMark
+	}
+	return filled
+}
+
+// param is the value of the parameter m ($1, ${2}, $@) of a script that
+// gets params; all is what $@ and $* give.
+func param(m string, params []string, all string) string {
+	k := strings.Trim(m, "${}")
+	if k == "@" || k == "*" {
+		return all
+	}
+	n := 0
+	for _, d := range k {
+		if n = n*10 + int(d-'0'); n >= len(params) {
+			return "" // also before ${99999999999999999999} wraps around
+		}
+	}
+	return params[n]
 }
 
 // braceWords expands a simple brace list in each word that has one:

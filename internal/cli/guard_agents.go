@@ -418,7 +418,15 @@ func komandoPath() string {
 // selfProgram is os.Executable; tests replace it.
 var selfProgram = os.Executable
 
+// statOf is p's file info, or nil when it cannot be read. A running check
+// reads each path once (lookups).
 func statOf(p string) os.FileInfo {
+	return keptLookup(func(m *lookupMemo) map[string]os.FileInfo { return m.stat }, p, statFile)
+}
+
+// statFile is statOf's reading of p.
+func statFile(p string) os.FileInfo {
+	countRead()
 	fi, err := os.Stat(p)
 	if err != nil {
 		return nil

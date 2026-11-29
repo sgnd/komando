@@ -37,6 +37,7 @@ func deny(format string, a ...any) guardDecision {
 // Glob, Bash). cwd is the agent's working folder, from the hook input, or
 // "" when it is not known: relative paths are read from it.
 func checkTool(cl *call, tool string, in map[string]any, home, cwd string) guardDecision {
+	defer beginLookups()()
 	str := func(k string) string { s, _ := in[k].(string); return s }
 	switch tool {
 	case "Read", "Edit", "Write", "MultiEdit", "NotebookEdit":
@@ -218,27 +219,25 @@ func secretWord(cl *call, w, home, cwd string, glob bool) string {
 }
 
 // realPath is p with its links followed, as far as the path exists, so
-// link/state.json counts when link leads to komando's folder.
+// link/state.json counts when link leads to komando's folder: the real
+// path of the deepest folder of p that exists, and the rest of p. A
+// running check reads each folder once (linkEndOf).
 func realPath(p string) string {
 	if !filepath.IsAbs(p) {
 		return p
 	}
-	rest := ""
-	for dir := p; ; dir = filepath.Dir(dir) {
-		if real, err := filepath.EvalSymlinks(dir); err == nil {
-			return filepath.Join(real, rest)
-		}
-		if dir == filepath.Dir(dir) {
-			return p
-		}
-		rest = filepath.Join(filepath.Base(dir), rest)
+	p = filepath.Clean(p)
+	e := linkEndOf(p)
+	if e.n == len(p) {
+		return e.real
 	}
+	return filepath.Join(e.real, p[e.n:])
 }
 
 // guardPathAt is guardPath, with a relative path joined to cwd when cwd is
 // known (not "" or lostDir).
 func guardPathAt(cl *call, w, home, cwd string) string {
-	p := guardPath(cl, w, home)
+	p := guardPathOn(cl, w, home, cwd)
 	if !filepath.IsAbs(p) {
 		if cwd == "" || cwd == lostDir {
 			return filepath.Clean(p)
@@ -354,10 +353,15 @@ func globUnder(p, dir, home string) (string, bool) {
 	return filepath.Join(append([]string{dir}, pc[len(dc):]...)...), true
 }
 
-func guardPath(cl *call, p, home string) string {
+func guardPath(cl *call, p, home string) string { return guardPathOn(cl, p, home, "") }
+
+// guardPathOn is guardPath for a word read in the working folder cwd: on
+// Windows a path that starts at the root but names no drive is on cwd's
+// drive (onDrive).
+func guardPathOn(cl *call, p, home, cwd string) string {
 	p = strings.Trim(p, `"'`)
 	if runtime.GOOS == "windows" {
-		p = msysDrive(p)
+		p = onDrive(msysDrive(p), cwd, home)
 	}
 	kh := cl.getenv("KOMANDO_HOME")
 	if kh == "" {
