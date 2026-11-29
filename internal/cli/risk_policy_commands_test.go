@@ -4,6 +4,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"os"
 	"strings"
 	"testing"
 
@@ -331,5 +332,38 @@ func TestPolicyRemove(t *testing.T) {
 	}
 	if n := customRules(t); n != 0 {
 		t.Errorf("%d rules left", n)
+	}
+}
+
+// A store that cannot be written (its lock file is a folder) stops the policy
+// commands that change it with the error: none says it added or removed a rule.
+func TestPolicyStoreWriteFails(t *testing.T) {
+	invHome(t)
+	noAgent(t)
+	mustRun(t, "policy", "create", `kubectl\s+get`)
+	store.Close()
+	lock := store.Path(".runtime.lock")
+	if err := os.RemoveAll(lock); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Mkdir(lock, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	for _, args := range [][]string{
+		{"policy", "create", `kubectl\s+top`},
+		{"policy", "remove", `kubectl\s+get`, "--yes"},
+		{"policy", "edit", "docker-prune", "--off", "--yes"},
+		{"policy", "edit", "docker-prune", "--off=false"},
+	} {
+		d, e := invRun(t, args...)
+		if e == nil || d["added"] != nil || d["removed"] != nil || d["rule"] != nil {
+			t.Errorf("%v: %v %+v, want an error and no result", args, d, e)
+		}
+	}
+	if err := os.Remove(lock); err != nil {
+		t.Fatal(err)
+	}
+	if n := customRules(t); n != 1 {
+		t.Errorf("%d rules after the failed changes, want the one made before", n)
 	}
 }
