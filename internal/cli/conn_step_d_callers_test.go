@@ -199,8 +199,12 @@ func TestEveryConnAddFormSaves(t *testing.T) {
 					}
 				}
 				line := sp.build(st, a)[0]
-				if !slices.Contains(connTypes, line[0]) || len(line) < 5 {
+				if line[0] == "host" || line[0] == "import" {
 					continue // a server, a swarm manager, an import
+				}
+				if !slices.Contains(connTypes, line[0]) || len(line) < 5 {
+					t.Errorf("%s/%s: `komando %s` is no add of a type (the URL does not parse?)", g.label, k.label, pickCommandLine(line))
+					continue
 				}
 				if _, asked := a["protected"]; !asked {
 					t.Errorf("%s/%s does not ask whether it is production", g.label, k.label)
