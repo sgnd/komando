@@ -268,6 +268,35 @@ func TestStorageHintNamesTheConn(t *testing.T) {
 	}
 }
 
+// The storage bodies write the path of s3 in their hints and messages; every
+// other provider's leaf must say its own path, or a person who runs the hint
+// gets WRONG_KIND (each leaf refuses another provider's conn).
+func TestStorageHintsNameTheProvider(t *testing.T) {
+	invHome(t)
+	urls := map[string]string{"s3": "s3://AKIAEXAMPLE@shop-dev/backups?region=eu-west-1"}
+	maps.Copy(urls, tierProviders["storage"])
+	if len(urls) != 7 {
+		t.Fatalf("want the seven storage providers, got %v", slices.Sorted(maps.Keys(urls)))
+	}
+	for _, p := range slices.Sorted(maps.Keys(urls)) {
+		name := p + "-c"
+		mustRun(t, "storage", p, "add", name, urls[p])
+		for _, args := range [][]string{
+			{"storage", p, "object", "delete", name},
+			{"storage", p, "object", "delete", name, "dir/"},
+		} {
+			e := wantCode(t, map[bool]string{true: "USAGE", false: "IS_A_DIRECTORY"}[len(args) == 5], args...)
+			want := "komando storage " + p + " object "
+			if !strings.Contains(e.Hint, want) {
+				t.Errorf("%v: the hint does not name %q: %q", args, want, e.Hint)
+			}
+			if p != "s3" && strings.Contains(e.Hint+e.Message, "storage s3 object") {
+				t.Errorf("%v: the text names the s3 path: %q / %q", args, e.Hint, e.Message)
+			}
+		}
+	}
+}
+
 // storage s3 object list CONN db lists what is in the folder db/ on a bucket too, as
 // on a file server; a prefix that names no folder still lists by prefix.
 func TestStorageLsFolderWithoutSlash(t *testing.T) {
@@ -434,5 +463,24 @@ func TestNextLinkLineOnlyWhereTheLeafExists(t *testing.T) {
 	}
 	if noLinkLeaf("storage {P} object list {}", "sftp") {
 		t.Error("only the link line is dropped")
+	}
+}
+
+// providerHint copies the error it changes and leaves a nil or foreign error alone.
+func TestProviderHintCopiesTheError(t *testing.T) {
+	in := out.Errf(out.ExitUsage, "USAGE", "try `komando storage s3 object list NAME`, or `komando storage s3 remove NAME`", "see komando storage s3 object read")
+	got := providerHint(in, "sftp").(*out.Error)
+	if got.Hint != "try `komando storage sftp object list NAME`, or `komando storage sftp remove NAME`" || got.Message != "see komando storage sftp object read" {
+		t.Errorf("hint %q, message %q", got.Hint, got.Message)
+	}
+	if !strings.Contains(in.Hint, "storage s3 object") || !strings.Contains(in.Message, "storage s3 object") {
+		t.Errorf("the original changed: %q, %q", in.Hint, in.Message)
+	}
+	if providerHint(nil, "sftp") != nil {
+		t.Error("a nil error came back non-nil")
+	}
+	plain := fmt.Errorf("boom")
+	if providerHint(plain, "sftp") != plain {
+		t.Error("an error that is no out.Error changed")
 	}
 }

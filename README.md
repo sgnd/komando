@@ -60,7 +60,7 @@ komando: one safe command line for servers, databases, caches, queues, storage, 
 Nothing added yet: komando host ssh add  or  komando import ssh-config
 
 START        host ssh add · database postgres add · import ssh-config · list · test TARGET · agent skill install
-SERVERS      logs  facts  fs  svc  docker  pkg  cron  user  reboot
+SERVERS      logs  fs  docker  pkg
 DATA         db  cache  queue  storage
 ...
 ```
@@ -91,7 +91,7 @@ Next time you can type that line yourself. A production server is
 
 ```bash
 komando test web1                 # can komando reach it and log in?
-komando facts web1                # what is this server?
+komando snippet exec facts web1   # what is this server?
 komando logs web1 --unit nginx    # read a service's logs
 komando host ssh exec web1 -- uptime       # run any command (words for the server go after --)
 ```
@@ -121,9 +121,9 @@ you a window to allow it once. The agent never sees your passwords.
 | Bring in what you already have, or move to another computer | `import`, `export` |
 | Run commands on one or many servers | `host ssh exec` (long tasks run in sessions), `host ssh shell` |
 | Read, edit and copy files | `fs`, `copy` |
-| Check health | `facts`, `recipe` |
-| Services, logs, Docker, packages, users, schedules, restarts | `svc`, `logs`, `docker`, `pkg`, `user`, `cron`, `reboot` |
-| Test the network, reach private servers | `net`, `tunnel`, `--via` |
+| Check health, services, users, schedules and the network | `snippet` (ready-made reads such as `facts` and `svc-status`, and your own) |
+| Logs, Docker, packages | `logs`, `docker`, `pkg` |
+| Reach private servers | `tunnel`, `--via` |
 | Reach things behind a VPN | `vpn` |
 | Databases: query, back up, restore | `db` |
 | Caches (Redis, Valkey, memcached) | `cache` |

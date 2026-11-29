@@ -32,7 +32,7 @@ is a `USAGE` error (exit 2) whose hint shows an example.
 ```bash
 komando import docker                         # from ~/.docker/config.json
 komando registry oci add ghcr registry://alice@ghcr.io --ask-password                         # asks for the token, hidden
-komando registry oci add ghcr registry://alice@ghcr.io --credential ghcr-token       # a token you stored with secret set
+komando registry oci add ghcr registry://alice@ghcr.io --credential ghcr-token       # a token you stored with credential token add
 komando registry oci add harbor 'registry://alice@harbor.lan:5000?tls=false' --via bastion    # no TLS, behind a bastion
 ```
 

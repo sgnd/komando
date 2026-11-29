@@ -7874,7 +7874,7 @@ Flags:
       --protected[=true|false]      changes need a person's yes
       --proxy-command string        a program on this computer that makes the connection
       --ssm[=true|false]            reach it through AWS Systems Manager; the address is the instance ID
-      --sudo-credential string      the password sudo asks for (today's --sudo-ref)
+      --sudo-credential string      the password sudo asks for
   -t, --tag strings                 tags, like prod
       --user string                 the user to log in as
       --via string                  reach it through these servers (bastions) or a VPN first, comma-separated path; no local port is opened
@@ -7930,7 +7930,7 @@ Flags:
       --proxy-command string         a program on this computer that makes the connection
       --rm-group strings             take it out of these groups
       --rm-tag strings               remove these tags
-      --sudo-credential string       the password sudo asks for (today's --sudo-ref)
+      --sudo-credential string       the password sudo asks for
       --unset strings                clear these settings: user, key, identity, credential, sudo-credential, via, proxy-command, notes, port, protected, forward-agent, os, transport
       --user string                  the user to log in as
       --via string                   reach it through these servers (bastions) or a VPN first, comma-separated path; no local port is opened
@@ -8653,7 +8653,7 @@ Sources:
   aws-ec2     a server per running EC2 instance of each AWS profile, in its region (read only, with the profile's login) (default ~/.aws/config)
   dbeaver     databases from DBeaver (passwords set afterwards) (default ~/Library/DBeaverData/workspace6/General/.dbeaver/data-sources.json)
   komando     a file made by `komando export` (moving to another computer)
-  csv         servers from a spreadsheet (CSV, first row names the columns: name, address (or ip), user, port, key, identity, password-ref, sudo-ref, via, groups (or role), tags, protected, notes)
+  csv         servers from a spreadsheet (CSV, first row names the columns: name, address (or ip), user, port, key, identity, credential, sudo-credential, via, groups (or role), tags, protected, notes)
 
 Passwords go to the vault (as <name>-pass; a kubeconfig as
 <name>-kubeconfig) and are referenced from the conn; they are never
@@ -10613,7 +10613,7 @@ Aliases:
 
 Examples:
   komando queue nats topic list prod-nats
-  komando queue nats topic list prod-nats 'o*' -n 50
+  komando queue nats topic list prod-nats 'O*' -n 50
 
 Flags:
   -h, --help[=true|false]       help for list
@@ -12987,11 +12987,10 @@ own output), no change to servers, VPNs, settings, rules, secrets, keys or
 recipes in komando, no update, no change on a sqlite file or a target at
 localhost or 127.x. With --read-only only commands that read run (database
 KIND query and cache redis raw without --write), and only those that stay on
-the servers and conns in your list: no net, no exec, docker exec, cluster
-kubernetes exec or snippet exec, unless the line also has --network.
-`komando ssh-gate status` tells a key which it is. Every command a key runs
-or is refused is in `komando audit list`, with --name, even when the audit
-setting is off.
+the servers and conns in your list: no exec, docker exec, cluster kubernetes
+exec or snippet exec, unless the line also has --network. `komando ssh-gate
+status` tells a key which it is. Every command a key runs or is refused is
+in `komando audit list`, with --name, even when the audit setting is off.
 
 Usage:
   komando ssh-gate [flags]
@@ -13058,7 +13057,7 @@ Examples:
 Flags:
   -h, --help[=true|false]           help for line
       --name string                 the key's name in the audit log (required)
-      --network[=true|false]        with --read-only: the key may also run reads that reach the network (net, exec --read-only)
+      --network[=true|false]        with --read-only: the key may also run reads that reach the network (exec --read-only)
       --read-only[=true|false]      the key runs only commands that read
       --shell-access[=true|false]   the key may also open a login shell on one server (ssh -t HOST komando host ssh shell SERVER); not with --read-only
 

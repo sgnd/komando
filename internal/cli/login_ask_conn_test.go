@@ -146,7 +146,7 @@ func TestConnLoginAskFlag(t *testing.T) {
 		t.Error("the secret was deleted")
 	}
 	if d := mustRun(t, "database", "postgres", "edit", "db2", "--credential", "db2-pass"); d["login"] != "password" {
-		t.Errorf("edit --password-ref: %v", d)
+		t.Errorf("edit --credential: %v", d)
 	}
 	if d := mustRun(t, "database", "postgres", "edit", "db2", "--login", "none"); d["login"] != "none" || d["password_ref"] != nil {
 		t.Errorf("edit --login none: %v", d)

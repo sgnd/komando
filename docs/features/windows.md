@@ -11,7 +11,7 @@ itself on a Windows computer, see [Install on Windows](install.md#install-on-win
 ```bash
 komando host ssh add win1 Administrator@10.0.0.9 --os windows --ask-password
 komando test win1                                   # can komando log in? is it an administrator?
-komando facts win1                                  # Windows version, support, updates, ports
+komando snippet exec facts win1                     # Windows version, support, updates, ports
 ```
 
 Typed alone at your terminal, `komando host ssh add` asks for each part,
@@ -67,8 +67,8 @@ Options go after `?`, joined with `&`:
 | `:PORT` | another port than 5986 (5985 with `tls=off`) |
 
 `auth=basic`, `tls=skip-verify` and `tls=off` give up a protection of the
-password or of the server check, so an AI agent that sets one (with `host
-add`, `host ssh edit --address` or `import`) needs your yes in komando's
+password or of the server check, so an AI agent that sets one (with `host ssh add`,
+`host ssh edit --address` or `import`) needs your yes in komando's
 window (`SAFETY_SETTING` without it). A server that has the setting
 already asks nothing again.
 
@@ -87,7 +87,7 @@ To pick only Windows servers, or everything else, use `os:windows` and
 `os:linux`:
 
 ```bash
-komando facts os:windows
+komando snippet exec facts os:windows
 komando host ssh exec 'all,!os:windows' --read-only -- uptime
 ```
 
@@ -219,24 +219,24 @@ komando copy 'win1:C:\app\app.log' ./logs/
 ## Services
 
 ```bash
-komando svc list win1 --state running         # running, stopped, or --failed
-komando svc status win1 W3SVC sshd
-komando svc restart win1 W3SVC --wait 10s     # fails unless it runs within 10s
-komando svc enable win1 MyApp --now           # start automatically, and start now
+komando snippet exec svc-list win1                          # every service, running or not
+komando snippet exec svc-status win1 --var unit=W3SVC,sshd
+komando host ssh exec win1 -- 'Restart-Service W3SVC'
+komando host ssh exec win1 -- 'Set-Service MyApp -StartupType Automatic; Start-Service MyApp'
 ```
 
-The name is the service name (`W3SVC`) or its display name. `--failed`
-lists services that should start automatically but stopped with an error.
-`svc reload`, `svc daemon-reload` and `svc logs` have no Windows form.
+The name is the service name (`W3SVC`) or its display name. `svc-status`
+takes several names, separated by commas. Start, stop, restart and enable
+are PowerShell through `exec`.
 
 ## What works on Windows
 
 | Works | Not yet |
 |-------|--------------------------------------|
-| `test`, `facts`, `exec` (also `--script`), `shell` | `pkg`, `user`, `cron`, `logs`, `docker`, `net`, `snippet exec`, `reboot` |
+| `test`, `exec` (also `--script`), `shell`, the snippets `facts`, `svc-list` and `svc-status` | `pkg`, `logs`, `docker`, the other snippets |
 | `fs list`, `stat`, `cat`, `write` | `fs replace`, `fs restore`, `fs rm`, `mkdir`, `mv`, `chmod`, `copy --sync` |
-| `copy` (single files) | exec sessions (a run on Windows has none), `copy -r`, `svc reload`, `svc daemon-reload`, `svc logs` |
-| `svc status`, `list`, `start`, `stop`, `restart`, `enable`, `disable` | `--sudo`, `--pty`, `--mode`, `--owner` |
+| `copy` (single files) | exec sessions (a run on Windows has none), `copy -r` |
+| PowerShell through `exec` for services (`Start-Service`, `Stop-Service`, `Restart-Service`, `Set-Service`) | `--sudo`, `--pty`, `--mode`, `--owner` |
 | `host ssh trust`, the kept login of `test`, `tunnel`, `--via` through a Windows server (SSH only) | `shell`, tunnels, `host ssh trust` over WinRM |
 
 A command that is not there yet stops with `NOT_SUPPORTED` before anything

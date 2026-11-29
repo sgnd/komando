@@ -27,19 +27,19 @@ var csvColumns = map[string]string{
 	"port":     "port",
 	"key":      "key",
 	"identity": "identity", "identity-file": "identity",
-	"password-ref": "password-ref",
-	"sudo-ref":     "sudo-ref",
-	"via":          "via", "jump": "via",
+	"credential":      "credential",
+	"sudo-credential": "sudo-credential",
+	"via":             "via", "jump": "via",
 	"groups": "groups", "group": "groups", "role": "groups", "roles": "groups",
 	"tags": "tags", "tag": "tags",
 	"protected": "protected",
 	"notes":     "notes", "note": "notes", "description": "notes",
 }
 
-const csvColumnList = "name, address (or ip), user, port, key, identity, password-ref, sudo-ref, via, groups (or role), tags, protected, notes"
+const csvColumnList = "name, address (or ip), user, port, key, identity, credential, sudo-credential, via, groups (or role), tags, protected, notes"
 
-// csvHeader turns a column title into its field: "Password Ref" and
-// "password_ref" are password-ref.
+// csvHeader turns a column title into its field: "Sudo Credential" and
+// "sudo_credential" are sudo-credential.
 func csvHeader(h string) string {
 	h = strings.ToLower(strings.TrimSpace(h))
 	h = strings.NewReplacer("_", "-", " ", "-").Replace(h)
@@ -160,9 +160,9 @@ func csvHost(cols, rec []string) (*store.Host, error) {
 			h.Key = v
 		case "identity":
 			h.Identity = v
-		case "password-ref":
+		case "credential":
 			h.PasswordRef = v
-		case "sudo-ref":
+		case "sudo-credential":
 			h.SudoRef = v
 		case "via":
 			h.Via = strings.Join(csvList(v), ",")

@@ -113,7 +113,7 @@ func checkConn(s *store.State, c *store.Conn) error {
 			return err
 		}
 	}
-	if err := store.CredentialRef("--password-ref", c.PasswordRef); err != nil {
+	if err := store.CredentialRef("--credential", c.PasswordRef); err != nil {
 		return err
 	}
 	if r := c.PasswordRef; r != "" && !vault.ValidRef(r) {

@@ -86,7 +86,7 @@ func TestProxyURL(t *testing.T) {
 		"proxy.corp:3128":            "http://proxy.corp:3128",
 		"http://proxy.corp:3128":     "http://proxy.corp:3128",
 		"https://proxy.corp":         "https://proxy.corp",
-		"http://u:p@proxy.corp:3128": "http://proxy.corp:3128", // a login goes in --user and --password-ref
+		"http://u:p@proxy.corp:3128": "http://proxy.corp:3128", // a login goes in --user and --credential
 	} {
 		u, err := ProxyURL(in)
 		if err != nil || u.String() != want {

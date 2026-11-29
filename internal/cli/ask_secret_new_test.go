@@ -9,7 +9,7 @@ import (
 
 // A name that was free when the person started typing is stored only if it
 // is still free: a secret made meanwhile (another tab, an app's
-// `secret set --new`) is never replaced, for --ask-password and --ask-psk.
+// `credential password add --new`) is never replaced, for --ask-password and --ask-psk.
 func TestAskSecretNeverReplacesOneMadeWhileTyping(t *testing.T) {
 	invHome(t)
 	saved, savedInteractive := readPassword, tcl.terminal

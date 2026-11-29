@@ -413,8 +413,8 @@ func configSetCmd() *cobra.Command {
 	return set
 }
 
-// The config leaves run today's config bodies, and the vault's keychain
-// and passphrase run today's secret keychain and secret passphrase.
+// The config leaves run these bodies; `config vault keychain` and
+// `config vault passphrase` run theirs.
 func init() {
 	for verb, body := range map[string]func() *cobra.Command{"get": configGetCmd, "set": configSetCmd, "show": configShowCmd,
 		"approval-code": approvalCodeCmd} {

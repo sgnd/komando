@@ -217,7 +217,7 @@ func TestImportUsageHints(t *testing.T) {
 }
 
 // A server an import brings with its password (FileZilla) gets that
-// password in the vault, under the name its --password-ref points at.
+// password in the vault, under the name its --credential points at.
 func TestImportFileZillaStoresServerPassword(t *testing.T) {
 	invHome(t)
 	d := mustRun(t, "import", "filezilla", writeTemp(t, "sitemanager.xml", `<?xml version="1.0"?><FileZilla3><Servers>

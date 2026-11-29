@@ -72,7 +72,7 @@ person agrees (see [Safety](safety.md#what-needs-a-yes)).
 2. Lock their own account on the servers (or remove it later):
 
    ```bash
-   komando user lock all alice
+   komando host ssh exec all --sudo -- usermod --lock alice
    ```
 
 3. Change every password they knew: `komando credential list` shows each secret
@@ -95,7 +95,7 @@ person agrees (see [Safety](safety.md#what-needs-a-yes)).
   servers at the new key first (`credential key install --set-default` does it).
 - `credential key uninstall` removes the key from `~/.ssh/authorized_keys` of the login
   user, or of `--user NAME` (with sudo). Keys in other users' files stay.
-- `audit --actor` finds only what was done through komando.
+- `audit list --actor` finds only what was done through komando.
 
 ## Troubleshooting
 

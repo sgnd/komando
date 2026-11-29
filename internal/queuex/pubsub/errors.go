@@ -12,7 +12,7 @@ import (
 	"github.com/sgnd/komando/internal/queuex"
 )
 
-const authHint = "check the Google Cloud login: the service account key in the conn's --password-ref, or else gcloud's (`gcloud auth application-default login`, " +
+const authHint = "check the Google Cloud login: the service account key in the conn's --credential, or else gcloud's (`gcloud auth application-default login`, " +
 	"or GOOGLE_APPLICATION_CREDENTIALS naming a key file)"
 
 const deniedHint = "the login lacks the IAM role for this (roles/pubsub.viewer to read, roles/pubsub.subscriber to peek, roles/pubsub.publisher to send, " +

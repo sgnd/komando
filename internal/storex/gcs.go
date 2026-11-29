@@ -69,16 +69,16 @@ func OpenGCS(_ context.Context, t driver.Target, key string, dial DialFunc, time
 	case key != "" && !t.Secure:
 		// a key logs in to Google: its token must never travel unencrypted
 		return nil, out.Errf(out.ExitUsage, "INSECURE_PROTOCOL",
-			"use an https:// endpoint, or leave out --password-ref for an emulator that needs no login",
+			"use an https:// endpoint, or leave out --credential for an emulator that needs no login",
 			"gcs: the endpoint is http://, so the token of the service account key would travel unencrypted")
 	case key != "":
 		creds, err = google.CredentialsFromJSONWithType(tctx, []byte(key), google.ServiceAccount, gcsScope)
 		if err != nil {
-			return nil, out.Errf(out.ExitConnect, "STORAGE_AUTH", "the --password-ref of a gcs conn holds a service account key (the JSON file from the console)",
+			return nil, out.Errf(out.ExitConnect, "STORAGE_AUTH", "the --credential of a gcs conn holds a service account key (the JSON file from the console)",
 				"gcs: the stored key is not a service account key: %v", err)
 		}
 	case gcsGoogleHost(t) && t.CA != "":
-		return nil, out.Usage("gcloud's login goes to Google Cloud Storage only under the system's CAs: take ?ca= out of the conn URL, or give the conn a service account key with --password-ref")
+		return nil, out.Usage("gcloud's login goes to Google Cloud Storage only under the system's CAs: take ?ca= out of the conn URL, or give the conn a service account key with --credential")
 	case gcsGoogleHost(t):
 		creds, err = gcsDefaultCredentials(tctx)
 		if fe := (*gcpadc.FileError)(nil); errors.As(err, &fe) {
@@ -86,7 +86,7 @@ func OpenGCS(_ context.Context, t driver.Target, key string, dial DialFunc, time
 		}
 		if err != nil {
 			return nil, out.Errf(out.ExitConnect, "STORAGE_AUTH",
-				"log in with `gcloud auth application-default login`, or store a service account key with `komando credential password add NAME` and pass --password-ref credential:NAME",
+				"log in with `gcloud auth application-default login`, or store a service account key with `komando credential password add NAME` and pass --credential NAME",
 				"gcs: no Google Cloud login: %v", err)
 		}
 	}
@@ -321,7 +321,7 @@ func newGCSSigner(credJSON []byte) *gcsSigner {
 func (b *gcsBucket) Link(ctx context.Context, key string, expires time.Duration) (*url.URL, error) {
 	if b.signer == nil {
 		return nil, out.Errf(out.ExitUsage, "NOT_SUPPORTED",
-			"store a service account key with `komando credential password add NAME` and pass --password-ref credential:NAME (gcloud's own login cannot sign links)",
+			"store a service account key with `komando credential password add NAME` and pass --credential NAME (gcloud's own login cannot sign links)",
 			"gcs links are signed with a service account key, and this conn has none")
 	}
 	if _, err := b.Stat(ctx, key); err != nil {

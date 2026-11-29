@@ -16,7 +16,7 @@ var gcpProject = regexp.MustCompile(`^[a-z][a-z0-9-]{4,28}[a-z0-9]$`)
 // (docs/features/queues.md). The conn is one project; topics and
 // subscriptions are given to each command. The login is gcloud's
 // application default credentials, or a service account key from
-// --password-ref, as for gs:// storage. Options:
+// --credential, as for gs:// storage. Options:
 //
 //	?endpoint=URL   another Pub/Sub endpoint: a regional one
 //	                (https://europe-west1-pubsub.googleapis.com), a private
@@ -25,7 +25,7 @@ var gcpProject = regexp.MustCompile(`^[a-z][a-z0-9-]{4,28}[a-z0-9]$`)
 func parsePubsub(u *url.URL, t Target) (Target, error) {
 	t.Project = u.Host
 	if u.User != nil {
-		return Target{}, out.Usage("a pubsub URL has no user: the login is gcloud's, or a service account key in --password-ref")
+		return Target{}, out.Usage("a pubsub URL has no user: the login is gcloud's, or a service account key in --credential")
 	}
 	if !gcpProject.MatchString(t.Project) {
 		return Target{}, out.Usage("pubsub URL is pubsub://PROJECT, such as pubsub://my-project (the Google Cloud project ID: 6 to 30 lowercase letters, digits and hyphens), not %q", u.Host)

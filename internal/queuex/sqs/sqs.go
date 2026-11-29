@@ -57,7 +57,7 @@ const maxResponse = 32 << 20
 func Open(ctx context.Context, t driver.Target, password string, dial queuex.DialFunc, timeout time.Duration, clientID string) (queuex.Queue, error) {
 	switch {
 	case t.User == "":
-		return nil, out.Usage("this sqs conn has no access key ID: give the AWS login with --option aws_profile=NAME, or sqs://ACCESS_KEY_ID@REGION and --password-ref")
+		return nil, out.Usage("this sqs conn has no access key ID: give the AWS login with --option aws_profile=NAME, or sqs://ACCESS_KEY_ID@REGION and --credential")
 	case password == "":
 		return nil, out.Errf(out.ExitUsage, "USAGE", "store the secret access key with `komando credential password add NAME`, then `komando queue sqs edit CONN --credential NAME`",
 			"the sqs conn names the access key ID %s but has no secret key", t.User)

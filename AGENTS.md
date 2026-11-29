@@ -23,8 +23,8 @@ under a pseudo-terminal and komando does not know your agent, set
    prints the whole playbook; `komando guide TOPIC` prints one part). Run
    `komando schema COMMAND` when unsure about flags.
 3. Look before you change: `komando list`, `komando test TARGET`,
-   `komando facts TARGET`, then read logs, config and status. To read a
-   command's output, add `-o text`. Keep JSON when you branch on each
+   `komando snippet exec facts TARGET`, then read logs, config and status.
+   To read a command's output, add `-o text`. Keep JSON when you branch on each
    server's exit code or error, or need to know whether output was cut
    (`stdout_truncated`).
 4. Before any change, run it once with `--dry-run`. A dry run is never

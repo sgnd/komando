@@ -699,7 +699,7 @@ the key's own output), no change to servers, VPNs, settings, rules, secrets, key
 recipes in komando, no update, no change on a sqlite file or a target at
 localhost or 127.x. With --read-only only commands that read run (database
 KIND query and cache redis raw without --write), and only those that stay on the
-servers and conns in your list: no net, no exec, docker exec, cluster
+servers and conns in your list: no exec, docker exec, cluster
 kubernetes exec or snippet exec, unless the line also has --network. ` + "`komando ssh-gate status`" + ` tells a key which it is. Every command a key
 runs or is refused is in ` + "`komando audit list`" + `, with --name, even when the
 audit setting is off.`,

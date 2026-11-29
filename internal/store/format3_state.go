@@ -394,7 +394,7 @@ func (w *writer3) host(h *Host) error {
 	// one login credential: a password given beside a key is refused; the
 	// stored one goes when the server moves to a key (as the migration)
 	if (h.Identity != "" || h.Key != "") && h.PasswordRef != "" && h.PasswordRef != credRef(v.Credential) {
-		return out.Errf(out.ExitUsage, "USAGE", "give one: drop --password-ref to log in with the key, or drop the key to log in with the password",
+		return out.Errf(out.ExitUsage, "USAGE", "give one: drop --credential to log in with the key, or drop the key to log in with the password",
 			"server %s logs in with one credential: a key and a password were given", h.Name)
 	}
 	// the credential it logs in with

@@ -111,7 +111,7 @@ func TestCheckConn(t *testing.T) {
 		}
 	}
 	if err := checkConn(st, &store.Conn{URL: "postgres://app@db/app", PasswordRef: "hunter2"}); err == nil {
-		t.Error("plain password accepted as --password-ref")
+		t.Error("plain password accepted as --credential")
 	}
 	if kind, _, taken := st.FindName("prod-db"); !taken || kind != "conn" {
 		t.Errorf("FindName(prod-db) = %s,%v", kind, taken)
@@ -357,7 +357,7 @@ func TestFamilyAddWrongKind(t *testing.T) {
 	}
 }
 
-// "keychain" means the OS keychain (`secret keychain`), never the SSH key
+// "keychain" means the OS keychain (`config vault keychain`), never the SSH key
 // list.
 func TestKeychainIsNotKey(t *testing.T) {
 	if c, _, err := newRoot(tcl).Find([]string{"keychain"}); err == nil && c.Name() == "key" {

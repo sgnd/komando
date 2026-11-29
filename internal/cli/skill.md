@@ -42,8 +42,8 @@ not know? Set `KOMANDO_AGENT=1`.
 ## Rules
 
 1. **Look before you change.** Run `komando test TARGET` and
-   `komando facts TARGET`, then read logs, config and status. Read the
-   `facts` warnings first. `null` means unknown, never 0 or false (an
+   `komando snippet exec facts TARGET`, then read logs, config and status.
+   Read the `facts` warnings first. `null` means unknown, never 0 or false (an
    unsupported OS shows security updates as `null`). Each multi-target
    result names its server in `host`.
    To read a command's output, add `-o text` (`komando host ssh exec web1 --read-only
@@ -79,8 +79,11 @@ not know? Set `KOMANDO_AGENT=1`.
      never type a password into SQL. Grant, revoke and drop users as SQL through
      `komando database KIND query NAME --write` (`GRANT`, `DROP USER`; an agent
      needs `--allow-dangerous`).
-   - Services: after writing a systemd unit, run `komando svc daemon-reload`.
-     Restart servers only with `komando reboot` (it needs the human).
+   - Services: after writing a systemd unit, run
+     `komando host ssh exec TARGET --sudo -- systemctl daemon-reload`. Check a
+     service with `komando snippet exec svc-status TARGET --var unit=NAME`.
+     Restart a server only through `host ssh exec` (`-- systemctl reboot`): the
+     power rule stops it with `POLICY_BLOCKED`, so it needs the human.
    - Patches: `komando pkg upgrade TARGET --security` installs security
      updates only, one server at a time, checked before and after. It never
      reboots.

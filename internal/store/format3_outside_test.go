@@ -156,7 +156,7 @@ func TestCredentialRef(t *testing.T) {
 		{"kdbx:~/t.kdbx#a", "credential:NAME"},
 	} {
 		t.Run(tc.ref, func(t *testing.T) {
-			err := CredentialRef("--password-ref", tc.ref)
+			err := CredentialRef("--credential", tc.ref)
 			if tc.hint == "" {
 				if err != nil {
 					t.Fatalf("got %v, want nil", err)
@@ -165,8 +165,8 @@ func TestCredentialRef(t *testing.T) {
 			}
 			var oe *out.Error
 			if !errorsAs(err, &oe) || oe.Code != "REFERENCE_UNSUPPORTED" || oe.Exit != out.ExitUsage ||
-				!strings.Contains(oe.Hint, tc.hint) || !strings.Contains(oe.Message, "--password-ref") {
-				t.Fatalf("got %v, want REFERENCE_UNSUPPORTED on --password-ref naming %s", err, tc.hint)
+				!strings.Contains(oe.Hint, tc.hint) || !strings.Contains(oe.Message, "--credential") {
+				t.Fatalf("got %v, want REFERENCE_UNSUPPORTED on --credential naming %s", err, tc.hint)
 			}
 			if strings.Contains(oe.Message+oe.Hint, tc.ref) && tc.ref != "secret:db-pw" {
 				t.Fatalf("the message repeats the reference: %v", err)

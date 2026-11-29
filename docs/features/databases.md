@@ -292,8 +292,9 @@ The seatbelts:
   dry run runs nothing and only shows the plan. A function you call by name
   (`SELECT reset_ids()`) runs, and what it does outside the transaction
   (a sequence, a file) stays.
-- `explain analyze` really runs the query, so a query that changes data
-  needs `--write` there too.
+- A plain `explain` in `database postgres query` or `database mysql query`
+  only plans, so it is a read. `explain analyze` really runs the query, so
+  one that changes data needs `--write` there too.
 
 These checks catch mistakes. For real limits, give komando a database user
 with only the rights it needs.
@@ -1017,7 +1018,7 @@ komando database snowflake query analytics --write --allow-dangerous "select sys
     Snowflake must know the public half: `ALTER USER APP_RO SET
     RSA_PUBLIC_KEY = '...'`. Store the key without a passphrase (the vault
     encrypts it): `openssl pkcs8 -topk8 -nocrypt -in rsa_key.p8 | komando
-    secret set analytics-key`. The key is an RSA key, PKCS#8
+    credential password add analytics-key`. The key is an RSA key, PKCS#8
     (`BEGIN PRIVATE KEY`) or PKCS#1 (`BEGIN RSA PRIVATE KEY`). A key with a
     passphrase is refused; the error shows the `openssl` line that removes
     it. When Snowflake refuses the key (`DB_AUTH`), the hint shows the
@@ -1215,7 +1216,7 @@ komando database bigquery query warehouse --write --allow-dangerous "call bq.job
 
 | Error | Exit | What it means | What to do |
 |-------|------|---------------|------------|
-| `DB_AUTH` | 4 | wrong user name or password | check them with `komando database KIND show CONN`; fix with `komando database postgres edit CONN --credential ...` |
+| `DB_AUTH` | 4 | wrong user name or password | check them with `komando database KIND show CONN`; fix with `komando database postgres edit CONN --credential NAME` |
 | `DB_NOT_FOUND` | 3 | the database does not exist | check the path in the conn URL |
 | `DB_PRIVILEGE` | 5 | the conn's user lacks a right (for example to read a server's session view, or to manage users) | ask the database admin for the right |
 | `DB_BYTES_LIMIT` | 6 | a BigQuery query would read more than `--max-bytes` (default 10GB), so it did not run | narrow the query, or raise `--max-bytes` after a person agrees |

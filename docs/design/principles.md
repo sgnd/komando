@@ -54,7 +54,7 @@ risk     = read | write | destructive  ->  the same guard for all
 
 | Command | Family |
 |---|---|
-| `host ssh exec`, `fs`, `svc`, `docker`, ... | host (Linux; Windows over SSH or WinRM) |
+| `host ssh exec`, `fs`, `docker`, ... | host (Linux; Windows over SSH or WinRM) |
 | `db` | sql and document databases |
 | `cache` | key-value |
 | `queue` | message queues |
@@ -136,8 +136,8 @@ Selectors pick everything: servers and conns alike.
 - **Read or write, by default.** Text in a language komando reads (SQL,
   Redis, kubectl) is read-only unless `--write`. Shell text counts as a
   change unless `--read-only`. A command with a clear verb (`storage
-  upload`, `svc restart`) needs neither.
-- **sudo.** System commands (`svc`, `pkg`, `user`, `recipe`) use sudo when
+  upload`, `docker restart`) needs neither.
+- **sudo.** System commands (`pkg`, `snippet exec`) use sudo when
   needed; `--no-sudo` turns it off. Other commands use it only with
   `--sudo`.
 
@@ -307,7 +307,7 @@ If so, extend that one.
   code.
 
 Examples in place: `test` (`host ssh test` calls it), `list`,
-`logs` (`svc logs` and `docker logs` call it), `recipe`, `copy`,
+`logs` (`docker logs` calls it), `snippet`, `copy`,
 `host ssh exec --script`, `import` / `export`, `status --short`.
 
 ## 13. Everything the native tool can do

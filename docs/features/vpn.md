@@ -91,7 +91,7 @@ komando vpn proxy add office --proxy-address proxy.corp.example:3128
   still holds the private key, so delete it if you no longer need it.
   The vault secrets are named after the VPN: `NAME-key` and `NAME-psk`
   (WireGuard) or `NAME-config` (OpenVPN). If a secret of that name exists
-  already, `vpn add` stops with `SECRET_EXISTS` and saves nothing, so it
+  already, `vpn KIND add` stops with `SECRET_EXISTS` and saves nothing, so it
   never replaces a secret that a server or a file uses. Pick another VPN
   name, or move the secret away first (`komando credential password rename`, or `komando
   credential password remove` if an earlier VPN of that name left it). `--overwrite` may
@@ -115,7 +115,7 @@ komando vpn proxy add office --proxy-address proxy.corp.example:3128
   settings. With it, `komando vpn KIND start` connects the VPN for you (macOS:
   `scutil`; Linux: NetworkManager). Without it, connect the VPN yourself;
   komando checks it with `--check`.
-- `vpn add` takes `--label` and `--protected` too.
+- `vpn KIND add` takes `--label` and `--protected` too.
 
 ## Use a VPN
 
@@ -253,7 +253,7 @@ komando vpn socks edit tag:prod --protected        # mark VPNs protected (like h
 - To give a WireGuard or OpenVPN VPN a new config file, add it again with
   `--overwrite`.
 - `vpn KIND rename` refuses a VPN that is up: run `komando vpn KIND stop NAME` first.
-  The vault secrets `vpn add` made under its name (`OLD-key`, `OLD-psk`,
+  The vault secrets `vpn KIND add` made under its name (`OLD-key`, `OLD-psk`,
   `OLD-config`, `OLD-pass`) move to the new name when only this VPN uses
   them, so a new VPN can take the old name.
 

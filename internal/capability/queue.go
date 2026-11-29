@@ -1,7 +1,5 @@
 package capability
 
-import "strings"
-
 // queue: message queues. A queue has no raw command, so its areas stay
 // whole: topic, message and, where the broker has them,
 // consumer groups.
@@ -126,7 +124,7 @@ func completeQueue(l *Leaf, p queueProvider) {
 		l.Args = []Arg{{Name: "NAME"}, {Name: "PATTERN", Optional: true}}
 		l.Options = []Option{queueInternal, queueLimit}
 		l.Short = "List the topics" + of + " with their message counts"
-		l.Example = cmd + "\n" + cmd + " '" + strings.ToLower(topic[:1]) + "*' -n 50"
+		l.Example = cmd + "\n" + cmd + " '" + topic[:1] + "*' -n 50"
 	case "topic/show":
 		l.Args = []Arg{{Name: "NAME"}, {Name: "TOPIC"}}
 		l.Synonyms = []string{"describe"}

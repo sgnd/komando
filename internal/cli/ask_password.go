@@ -20,7 +20,7 @@ import (
 // edit --password-ref, test).
 
 func askPasswordFlag(c *cobra.Command, ask *bool) {
-	c.Flags().BoolVar(ask, "ask-password", false, "type the password now (hidden, a person at a terminal); it is stored in the vault as credential:NAME-pass and used as --password-ref")
+	c.Flags().BoolVar(ask, "ask-password", false, "type the password now (hidden, a person at a terminal); it is stored in the vault as credential:NAME-pass and used as --credential")
 }
 
 // askSecret is a secret a command can ask for now, hidden: a password
