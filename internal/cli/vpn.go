@@ -210,16 +210,6 @@ step.`,
 				}
 				return guardVpnSends(cl, s, s.Vpns[name], v, ovpnServers, true)
 			}
-			// kept: it replaced a protected VPN, whose mark v keeps
-			keep := func(kept bool) {
-				if !kept {
-					return
-				}
-				v.Protected = true
-				if cmd.Flags().Changed("protected") && !inv.protected {
-					warnings = append(warnings, keptMarkWarning(name, vpnPath(kind, "edit")+" "+name))
-				}
-			}
 			if cl.dryRun() { // the same checks the real add makes
 				st, err := loadState()
 				if err != nil {
@@ -229,7 +219,7 @@ step.`,
 					return err
 				}
 				old := st.Vpns[name]
-				keep(overwrite && old != nil && old.Protected)
+				warnings = vpnKeepMark(cmd, v, kind, inv.protected, overwrite && old != nil && old.Protected, warnings)
 				res := map[string]any{"would_add": v}
 				if len(warnings) > 0 {
 					res["warnings"] = warnings
@@ -246,7 +236,7 @@ step.`,
 				undoPw()
 				return err
 			}
-			keep(kept)
+			warnings = vpnKeepMark(cmd, v, kind, inv.protected, kept, warnings)
 			audit(cl, nil, "vpn.add", []string{name}, "", true, map[string]any{"kind": kind, "mfa": v.MFA})
 			res := map[string]any{"vpn": v, "next": vpnPath(kind, "start") + " " + name}
 			if notes := vpnAddNotes(v, config, ovpnHasKeys(secrets[name+"-config"])); len(notes) > 0 {

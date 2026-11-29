@@ -218,11 +218,7 @@ func applyImport(cl *call, source, file string, plan *importPlan, groups []strin
 	if err != nil {
 		return err
 	}
-	for _, v := range vpns { // the mark the save keeps, so the guard asks about a change, not protection off
-		if old := st.Vpns[v.Name]; old != nil && old.Protected {
-			v.Protected = true
-		}
-	}
+	keepProtectedMarks(st, nil, nil, vpns) // the mark the save keeps, so the guard asks about a change, not protection off
 	if err := guardImportVpns(cl, st, vpns); err != nil {
 		return err
 	}
@@ -286,21 +282,15 @@ func applyImport(cl *call, source, file string, plan *importPlan, groups []strin
 	}
 	now := time.Now().UTC()
 	err = storeUpdate(cl, func(s *store.State) error {
-		// a replace keeps the protected mark: only an edit takes it away
+		keepProtectedMarks(s, hosts, conns, vpns)
 		for _, h := range hosts {
 			h.Groups = dedupe(append(h.Groups, groups...))
 			h.CreatedAt, h.UpdatedAt = now, now
-			if old := s.Hosts[h.Name]; old != nil && old.Protected {
-				h.Protected = true
-			}
 			s.Hosts[h.Name] = h
 		}
 		for _, c := range conns {
 			c.Groups = dedupe(append(c.Groups, groups...))
 			c.CreatedAt, c.UpdatedAt = now, now
-			if old := s.Conns[c.Name]; old != nil && old.Protected {
-				c.Protected = true
-			}
 			s.Conns[c.Name] = c
 		}
 		for _, r := range recipes {
@@ -311,9 +301,6 @@ func applyImport(cl *call, source, file string, plan *importPlan, groups []strin
 		}
 		for _, v := range vpns {
 			v.CreatedAt, v.UpdatedAt = now, now
-			if old := s.Vpns[v.Name]; old != nil && old.Protected {
-				v.Protected = true
-			}
 			s.Vpns[v.Name] = v
 		}
 		for _, p := range res.DenyRules {
