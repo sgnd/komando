@@ -115,3 +115,75 @@ func TestStoreKeySourceWired(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+// A key shorter than 32 bytes is refused, never cut or padded to size: a
+// keychain item that holds one, or a key file another process left while
+// a new store is made.
+func TestStoreMasterShortKeys(t *testing.T) {
+	t.Run("keychain item", func(t *testing.T) {
+		unixOnly(t, "an sh script plays macOS's security tool")
+		freshHome(t)
+		t.Setenv("KOMANDO_KEYCHAIN", "")
+		savedOS, savedSec := keychainOS, securityTool
+		keychainOS, securityTool = "darwin", filepath.Join(t.TempDir(), "security")
+		t.Cleanup(func() { keychainOS, securityTool = savedOS, savedSec })
+		script := "#!/bin/sh\ncase \"$1\" in default-keychain) echo login.keychain-db ;; find-generic-password) echo cdcd; exit 0 ;; esac\n"
+		if err := os.WriteFile(securityTool, []byte(script), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if k, _, err := storeMaster(map[string]string{"key_mode": "keychain"}, false); err == nil || k != nil {
+			t.Fatalf("a 2-byte keychain item: %x %v", k, err)
+		}
+	})
+	t.Run("existing key file", func(t *testing.T) {
+		freshHome(t)
+		if err := store.EnsureHome(); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(storeKeyFile(), []byte("short"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if k, _, err := newStoreMaster(true); !errors.Is(err, ErrKey) || k != nil {
+			t.Fatalf("a 5-byte store.key: %x %v", k, err)
+		}
+		if b, _ := os.ReadFile(storeKeyFile()); string(b) != "short" {
+			t.Fatalf("store.key replaced: %q", b)
+		}
+	})
+}
+
+// A key that cannot be read is that read's error, not a key of 0 bytes:
+// a keychain tool that fails, a folder where store.key should be, a key
+// file made in a folder that does not exist.
+func TestStoreMasterReadErrors(t *testing.T) {
+	t.Run("the keychain tool fails", func(t *testing.T) {
+		unixOnly(t, "an sh script plays macOS's security tool")
+		freshHome(t)
+		t.Setenv("KOMANDO_KEYCHAIN", "")
+		savedOS, savedSec := keychainOS, securityTool
+		keychainOS, securityTool = "darwin", filepath.Join(t.TempDir(), "security")
+		t.Cleanup(func() { keychainOS, securityTool = savedOS, savedSec })
+		script := "#!/bin/sh\ncase \"$1\" in default-keychain) echo login.keychain-db ;; *) echo 'the keychain is locked' >&2; exit 51 ;; esac\n"
+		if err := os.WriteFile(securityTool, []byte(script), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		_, _, err := storeMaster(map[string]string{"key_mode": "keychain"}, false)
+		if err == nil || errors.Is(err, ErrKey) || !strings.Contains(err.Error(), "the keychain is locked") {
+			t.Fatalf("got %v", err)
+		}
+	})
+	t.Run("a folder in place of store.key", func(t *testing.T) {
+		freshHome(t)
+		if err := os.MkdirAll(storeKeyFile(), 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if _, _, err := storeMaster(map[string]string{"key_mode": "keyfile"}, false); err == nil || errors.Is(err, ErrKey) {
+			t.Fatalf("got %v", err)
+		}
+	})
+	t.Run("a key file in a folder that does not exist", func(t *testing.T) {
+		if k, err := newKeyFile(filepath.Join(t.TempDir(), "no-such-folder", "store.key")); err == nil || k != nil {
+			t.Fatalf("got %x %v", k, err)
+		}
+	})
+}
