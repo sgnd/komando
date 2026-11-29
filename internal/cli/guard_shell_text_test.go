@@ -50,3 +50,16 @@ func TestGuardHereDocumentPipedIntoAShellIsRead(t *testing.T) {
 		"cat <<'EOF' | sudo sh\nCMD\nEOF",
 	})
 }
+
+// What echo, printf or a group print into a pipe is the script of the
+// shell that reads it.
+func TestGuardEchoPipedIntoAShellIsRead(t *testing.T) {
+	checkHandedForms(t, []string{
+		`echo 'CMD' | sh`,
+		`echo -n "CMD" | bash -s`,
+		`printf '%s\n' 'CMD' | bash`,
+		`{ echo 'CMD'; } | sh`,
+		`(echo 'CMD') | zsh`,
+		`echo 'CMD' | tee /tmp/log | sh`,
+	})
+}
