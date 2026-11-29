@@ -1334,7 +1334,7 @@
         "path": "komando config set",
         "usage": "komando config set SETTING VALUE [flags]",
         "short": "Change a setting",
-        "long": "Settings:\n  host_key_policy  accept-new | strict | off\n      how server identity is checked: accept-new pins a new server's key, strict needs `host ssh trust` first, off checks nothing (needs --yes)\n  default_user     a login name\n      user for servers that have none (empty: your own user name)\n  default_timeout  duration > 0\n      how long a remote command may run (--timeout overrides it)\n  connect_timeout  duration > 0\n      how long connecting may take (--connect-timeout overrides it)\n  parallel         1 or more\n      how many servers a command works on at once (-P overrides it)\n  max_output_bytes 1024 or more\n      output kept per stream and server, in bytes (--max-output overrides it)\n  audit            on | off\n      keep the audit log (turning it off needs --yes)\n  audit_sql        full | hash | off\n      how SQL text is kept in the audit log: hash keeps a SHA-256 so repeated queries can be matched (off needs --yes)\n  audit_syslog     udp://HOST:514 | tcp://HOST:514 | tls://HOST:6514 | off\n      also send each audit record to a log server (syslog, RFC 5424); changing it needs --yes\n  mask_personal    protected | all | off\n      where AI agents see email addresses, phone numbers, card numbers and IBANs hidden: on protected servers and conns (the default), on all, or nowhere (less needs --yes)\n  login_for        duration\n      how long `komando login SERVER` keeps a server's login for later commands (an AI agent's too)\n  approval_languageauto | en | id\n      the language of the approval window: auto follows the system language (Indonesian when it is id, else English)\n  vpn_idle         duration, 0 = never\n      a VPN kept up with `vpn KIND start` is closed after this long unused\n\nSafety: a change; try it with --dry-run first; when the setting turns a\ncheck off: it weakens a safety check: a person's yes (--yes).\n\nTo go back to a default, set the value from the DEFAULT column of `komando\nconfig show`.",
+        "long": "Settings:\n  host_key_policy  accept-new | strict | off\n      how server identity is checked: accept-new pins a new server's key, strict needs `host ssh trust` first, off checks nothing (needs --yes)\n  default_user     a login name\n      user for servers that have none (empty: your own user name)\n  default_timeout  duration > 0\n      how long a remote command may run (--timeout overrides it)\n  connect_timeout  duration > 0\n      how long connecting may take (--connect-timeout overrides it)\n  parallel         1 or more\n      how many servers a command works on at once (-P overrides it)\n  max_output_bytes 1024 or more\n      output kept per stream and server, in bytes (--max-output overrides it)\n  audit            on | off\n      keep the audit log (turning it off needs --yes)\n  audit_sql        full | hash | off\n      how SQL text is kept in the audit log: hash keeps a SHA-256 so repeated queries can be matched (off needs --yes)\n  audit_syslog     udp://HOST:514 | tcp://HOST:514 | tls://HOST:6514 | off\n      also send each audit record to a log server (syslog, RFC 5424); changing it needs --yes\n  mask_personal    protected | all | off\n      where AI agents see email addresses, phone numbers, card numbers and IBANs hidden: on protected servers and conns (the default), on all, or nowhere (less needs --yes)\n  login_for        duration\n      how long `komando test TARGET` keeps a server's login for later commands (an AI agent's too)\n  approval_languageauto | en | id\n      the language of the approval window: auto follows the system language (Indonesian when it is id, else English)\n  vpn_idle         duration, 0 = never\n      a VPN kept up with `vpn KIND start` is closed after this long unused\n\nSafety: a change; try it with --dry-run first; when the setting turns a\ncheck off: it weakens a safety check: a person's yes (--yes).\n\nTo go back to a default, set the value from the DEFAULT column of `komando\nconfig show`.",
         "example": "  komando config set parallel 20 --dry-run\n  komando config set parallel 20\n  komando config set default_timeout 10m\n  komando config set audit_sql hash",
         "runnable": true,
         "kind": "change",
@@ -2355,7 +2355,7 @@
         "path": "komando conn list",
         "usage": "komando conn list [TARGET] [flags]",
         "short": "List conns",
-        "long": "Same as `komando list kind:conn`.",
+        "long": "Lists the conns only. `komando list` lists servers, conns and VPNs.",
         "aliases": [
           "ls"
         ],
@@ -9286,10 +9286,10 @@
       },
       {
         "path": "komando login",
-        "usage": "komando login [SERVER] [flags]",
-        "short": "Log in once to a server or a cloud account (person only)",
-        "long": "Type the password and code once; for 8 hours your commands and your AI\nagent reuse that login. The safety rules, approvals and history of each\ncommand stay the same.\n\nSafety: only a person at a terminal can run it.\n\n`komando logout SERVER` ends it sooner, and `komando status` lists the kept\nlogins. A login to a jump host covers every server behind it. The 8 hours\ncome from the login_for setting.\n\nkomando login aws logs in to AWS IAM Identity Center (SSO).",
-        "example": "  komando login web1      # answer the code once; AI agents can then use web1\n  komando login web1 --dry-run\n  komando logout web1\n  komando login aws --profile prod",
+        "usage": "komando login [flags]",
+        "short": "Log in to a cloud account (person only)",
+        "long": "komando login aws logs in to AWS IAM Identity Center (SSO).\n\nSafety: only a person at a terminal can run it.\n\nA server's login is kept by `komando test TARGET`, and `komando test --end`\nends it.",
+        "example": "  komando login aws --profile prod       # opens the browser; confirm the code shown\n  komando login aws                      # the profile in AWS_PROFILE, else default\n  komando login aws --profile prod --dry-run   # which sign-in page, without logging in",
         "runnable": true,
         "kind": "change",
         "confirm": [
@@ -9321,18 +9321,10 @@
       },
       {
         "path": "komando logout",
-        "usage": "komando logout [SERVER...] [flags]",
-        "short": "End server logins kept by `komando login` (--all for every one)",
-        "long": "Ends what `komando login SERVER` keeps: the connection closes, and later\ncommands to that server log in again (a two-factor server asks a person).\n`komando status` lists the logins that are kept. `komando logout aws` ends\nan AWS IAM Identity Center (SSO) login.\n\nSafety: a change; try it with --dry-run first; on a protected server or\nconn, a person's yes (--yes) as well.",
-        "example": "  komando logout web1\n  komando logout web1 --dry-run\n  komando logout --all\n  komando logout aws --profile prod",
-        "flags": [
-          {
-            "name": "all",
-            "type": "bool",
-            "default": "false",
-            "usage": "end every kept server login"
-          }
-        ],
+        "usage": "komando logout [flags]",
+        "short": "End a cloud login",
+        "long": "komando logout aws ends an AWS IAM Identity Center (SSO) login.\n\nSafety: a change; try it with --dry-run first.\n\nA server's login ends with `komando test --end`.",
+        "example": "  komando logout aws --profile prod\n  komando logout aws --all\n  komando logout aws --profile prod --dry-run",
         "runnable": true,
         "kind": "change",
         "confirm": [
@@ -13094,7 +13086,7 @@
         "path": "komando rename",
         "usage": "komando rename OLD NEW [flags]",
         "short": "Rename one entry, or all names starting with OLD (--starts-with)",
-        "long": "Without --starts-with: renames the one server, conn, VPN, secret, key or\ngroup named OLD, as `komando host ssh rename` and the others do. When OLD\nnames two kinds of entry (a server and a secret), it says which commands to\nuse.\n\nSafety: a change; try it with --dry-run first.\n\nWith --starts-with: renames every server, conn, VPN, secret, key and group\nwhose name starts with OLD: OLD is replaced with NEW. When OLD ends in -,\nthe name OLD without it is renamed too (--starts-with shop- acme-shop- turns\ngroup shop into acme-shop).\n\nEvery reference follows, as with `komando host ssh rename` and `komando\ncredential password rename`: --via paths, password, sudo, key, preshared key\nand passphrase references, credential:NAME options in conn URLs, the key a\nserver uses, group membership, exec sessions and tunnels. A key komando made\n(credential key create) lives in the sealed store, so no file moves; a key\nfile you added stays where it is. The protected mark, labels, notes and\ncreation time stay. Names inside URLs (a bucket, a database user) are the\nresource's own and do not change.\n\n--in-notes also replaces old names in notes, and --in-labels in label\nvalues: server, conn, VPN and secret names as whole words, a group written\n@NAME, and a pattern such as shop-db-* when it matches the same entries\nafter the rename. OLD without its -, group names without @, key names, and a\nname that is also the user, host, bucket or database in a conn URL stay:\nthey often mean something else. The result lists each one it keeps (\"kept\"),\nand each label value that names an old entry, with or without --in-labels.\n\nEverything changes in one step, or nothing does: a new name that is taken\n(or two old names that would get one new name) stops it before anything\nis written. When NEW starts with OLD, names that start with NEW already\nare left alone, so a second run changes nothing.\n\nRenaming protected servers and conns needs --yes once, for all of them (an\nAI agent's --yes opens one window for a person). See what would change with\n--dry-run first. --kind renames only some kinds; references still follow. To\nrename one entry, use `komando host ssh rename`, `komando conn rename`, each\nVPN kind's rename (`komando vpn socks rename`), `komando credential password\nrename`, `komando credential key rename` or `komando group rename`.",
+        "long": "Without --starts-with: renames the one server, conn, VPN, secret, key or\ngroup named OLD, as `komando host ssh rename` and the others do. When OLD\nnames two kinds of entry (a server and a secret), it says which commands to\nuse.\n\nSafety: a change; try it with --dry-run first.\n\nWith --starts-with: renames every server, conn, VPN, secret, key and group\nwhose name starts with OLD: OLD is replaced with NEW. When OLD ends in -,\nthe name OLD without it is renamed too (--starts-with shop- acme-shop- turns\ngroup shop into acme-shop).\n\nEvery reference follows, as with `komando host ssh rename` and `komando\ncredential password rename`: --via paths, password, sudo, key, preshared key\nand passphrase references, credential:NAME options in conn URLs, the key a\nserver uses, group membership, exec sessions and tunnels. A key komando made\n(credential key create) lives in the sealed store, so no file moves; a key\nfile you added stays where it is. The protected mark, labels, notes and\ncreation time stay. Names inside URLs (a bucket, a database user) are the\nresource's own and do not change.\n\n--in-notes also replaces old names in notes, and --in-labels in label\nvalues: server, conn, VPN and secret names as whole words, a group written\n@NAME, and a pattern such as shop-db-* when it matches the same entries\nafter the rename. OLD without its -, group names without @, key names, and a\nname that is also the user, host, bucket or database in a conn URL stay:\nthey often mean something else. The result lists each one it keeps (\"kept\"),\nand each label value that names an old entry, with or without --in-labels.\n\nEverything changes in one step, or nothing does: a new name that is taken\n(or two old names that would get one new name) stops it before anything\nis written. When NEW starts with OLD, names that start with NEW already\nare left alone, so a second run changes nothing.\n\nRenaming protected servers and conns needs --yes once, for all of them (an\nAI agent's --yes opens one window for a person). See what would change with\n--dry-run first. --kind renames only some kinds; references still follow. To\nrename one entry, use `komando host ssh rename`, `komando database postgres\nrename` (or the rename of another provider), each VPN kind's rename\n(`komando vpn socks rename`), `komando credential password rename`, `komando\ncredential key rename` or `komando group rename`.",
         "example": "  komando rename web1 web-01 --dry-run                 # one entry, whatever kind it is\n  komando rename --starts-with shop- acme-shop- --dry-run   # the old -> new list and every reference\n  komando rename --starts-with shop- acme-shop- --yes   # after a person's yes\n  komando rename --starts-with old-registry registry --kind conn,secret\n  komando rename --starts-with lab- test- --in-notes --in-labels --dry-run",
         "flags": [
           {
@@ -13440,7 +13432,7 @@
         "path": "komando status",
         "usage": "komando status [flags]",
         "short": "What komando left running: VPNs, logins, tunnels, exec sessions",
-        "long": "Lists what still runs after the command that started it ended: VPN sessions\n(from vpn KIND start, or started by a command), server logins kept by\n`komando login SERVER`, AWS IAM Identity Center (SSO) logins of the profiles\nin ~/.aws/config and when they end, tunnels, and the exec sessions started\non servers. Nothing is contacted, so it is quick and works offline. An exec\nsession is listed until `komando host ssh exec TARGET --attach ID --remove`\n(or a read to its end by the one who started it) removes it; whether it\nstill runs is known on its server: `komando host ssh exec TARGET --attach\nID` reads it.\n\n--short prints one line for your shell prompt: \"vpn:1 tun:2\" when one VPN\nis up and two tunnels run, nothing when nothing runs. It reads only the\nprocess numbers komando keeps beside its sealed store (no names, no key),\nprints no JSON and never fails, so it is safe to run on every prompt.\n\nzsh (also with oh-my-zsh), in ~/.zshrc:\n  setopt PROMPT_SUBST\n  RPROMPT='$(komando status --short)'\n\nbash, in ~/.bashrc:\n  PS1='$(p=$(komando status --short); [ -n \"$p\" ] && echo \"[$p] \")'\"$PS1\"\n\nstarship, in ~/.config/starship.toml:\n  [custom.komando]\n  command = \"komando status --short\"\n  when = true",
+        "long": "Lists what still runs after the command that started it ended: VPN sessions\n(from vpn KIND start, or started by a command), server logins kept by\n`komando test TARGET`, AWS IAM Identity Center (SSO) logins of the profiles\nin ~/.aws/config and when they end, tunnels, and the exec sessions started\non servers. Nothing is contacted, so it is quick and works offline. An exec\nsession is listed until `komando host ssh exec TARGET --attach ID --remove`\n(or a read to its end by the one who started it) removes it; whether it\nstill runs is known on its server: `komando host ssh exec TARGET --attach\nID` reads it.\n\n--short prints one line for your shell prompt: \"vpn:1 tun:2\" when one VPN\nis up and two tunnels run, nothing when nothing runs. It reads only the\nprocess numbers komando keeps beside its sealed store (no names, no key),\nprints no JSON and never fails, so it is safe to run on every prompt.\n\nzsh (also with oh-my-zsh), in ~/.zshrc:\n  setopt PROMPT_SUBST\n  RPROMPT='$(komando status --short)'\n\nbash, in ~/.bashrc:\n  PS1='$(p=$(komando status --short); [ -n \"$p\" ] && echo \"[$p] \")'\"$PS1\"\n\nstarship, in ~/.config/starship.toml:\n  [custom.komando]\n  command = \"komando status --short\"\n  when = true",
         "example": "  komando status\n  komando status -o json\n  komando status --short   # prints for example vpn:2 tun:1, or nothing",
         "flags": [
           {
@@ -22199,8 +22191,8 @@
       {
         "code": "NEEDS_PERSON",
         "exit": 6,
-        "example": "logging in to … needs a person at a terminal to answer its questions",
-        "hint": "ask a person to run `komando login …` in a terminal; after that your commands to … need no login"
+        "example": "setting up the approval code shows its secret, so only a person at a terminal can do it",
+        "hint": "a person runs `komando config approval-code` in their own terminal"
       },
       {
         "code": "NEEDS_TERMINAL",

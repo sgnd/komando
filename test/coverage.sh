@@ -10,7 +10,7 @@ FLOORS=test/coverage-floor.txt
 mod=$(go list -m)
 # -timeout: internal/cli takes minutes, near Go's default 10m limit on a
 # slow runner
-report=$(go test -timeout 30m -cover ./... 2>&1) || { echo "$report"; exit 1; }
+report=$(go test -timeout 20m -cover ./... 2>&1) || { echo "$report"; exit 1; }
 echo "$report"
 fail=0
 while read -r pkg floor; do

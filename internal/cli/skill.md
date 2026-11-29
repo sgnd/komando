@@ -93,11 +93,10 @@ not know? Set `KOMANDO_AGENT=1`.
    so it survives a dropped connection (a VPN, a shaky link). It prints the
    session ID first; read the rest with `komando host ssh exec TARGET --attach ID`,
    stop it with `--attach ID --stop`, delete it when it ended with
-   `--attach ID --remove`.
-   command ran: in a session it goes on, so read it with `--attach ID`; without
-   one it may still be running, or may have finished: check with a
-   `CONNECTION_LOST` (exit 4) from `host ssh exec` means the link broke while the
-   read-only command before you run it again.
+   `--attach ID --remove`. `CONNECTION_LOST` (exit 4) from `host ssh exec`
+   means the link broke while the command ran: in a session it goes on, so
+   read it with `--attach ID`; without one it may still be running, or may
+   have finished: check with a read-only command before you run it again.
 5. **Never add `--allow-dangerous`, `--yes` or `--reveal` on your own.**
    When a command is blocked (exit 6: `CONFIRM_REQUIRED`, `DB_BYTES_LIMIT`,
    `DECLINED`, `EMPTY_FOLDER_CONFIRM_REQUIRED`, `NEEDS_PERSON`, `OPEN_BIND`,
