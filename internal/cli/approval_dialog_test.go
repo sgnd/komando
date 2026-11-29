@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -26,9 +27,11 @@ const fakeHelperEnv = "KOMANDO_TEST_FAKE_HELPER"
 type helperRun struct {
 	Args  []string `json:"args"`
 	Stdin string   `json:"stdin"`
-	Path  string   `json:"path"` // the file after --textbox
-	File  string   `json:"file"` // its text
-	Mode  uint32   `json:"mode"` // its permission bits
+	Path  string   `json:"path"`  // the file after --textbox
+	File  string   `json:"file"`  // its text
+	Mode  uint32   `json:"mode"`  // its permission bits
+	Start int64    `json:"start"` // when it started, in Unix nanoseconds
+	At    int64    `json:"at"`    // when it wrote this note
 }
 
 // fakeViewEnv sets how the stand-in's text window ends: empty, it stays
@@ -38,24 +41,24 @@ const fakeViewEnv = "KOMANDO_TEST_FAKE_VIEW"
 
 // fakeHelperChild runs as the window program when fakeHelperEnv is set:
 // it notes its arguments, its input and the --textbox file, and prints a
-// code for a hidden field once a text window has been noted. Called first
-// in TestMain.
+// code for a hidden field once its own text window (the same title) has
+// been noted. Called first in TestMain.
 func fakeHelperChild() {
 	log := os.Getenv(fakeHelperEnv)
 	if log == "" {
 		return
 	}
-	r := helperRun{Args: os.Args[1:]}
+	r := helperRun{Args: os.Args[1:], Start: time.Now().UnixNano()}
 	b, _ := io.ReadAll(os.Stdin)
 	r.Stdin = string(b)
 	view := slices.Contains(os.Args, "--text-info") || slices.Contains(os.Args, "--textbox")
 	field := slices.Contains(os.Args, "--entry") || slices.Contains(os.Args, "--password")
 	if field {
 		// a person reads the text before typing; komando may close this window meanwhile
-		for i := 0; i < 500 && !viewNoted(log); i++ {
+		for i := 0; i < 500 && !viewNoted(log, windowTitle(r)); i++ {
 			time.Sleep(20 * time.Millisecond)
 		}
-		time.Sleep(300 * time.Millisecond)
+		time.Sleep(time.Second)
 	}
 	if i := slices.Index(os.Args, "--textbox"); i > 0 && i+1 < len(os.Args) {
 		r.Path = os.Args[i+1]
@@ -65,6 +68,7 @@ func fakeHelperChild() {
 		f, _ := os.ReadFile(r.Path)
 		r.File = string(f)
 	}
+	r.At = time.Now().UnixNano()
 	line, _ := json.Marshal(r)
 	f, err := os.OpenFile(log, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o600)
 	if err != nil {
@@ -90,10 +94,16 @@ func fakeHelperChild() {
 	os.Exit(0)
 }
 
-// viewNoted: a text window has noted its run in log.
-func viewNoted(log string) bool {
+// viewNoted: a text window with this title has noted its run in log.
+func viewNoted(log, title string) bool {
 	b, _ := os.ReadFile(log)
-	return strings.Contains(string(b), `"--text-info"`) || strings.Contains(string(b), `"--textbox"`)
+	for _, l := range strings.Split(string(b), "\n") {
+		var r helperRun
+		if json.Unmarshal([]byte(l), &r) == nil && !isField(r) && windowTitle(r) == title {
+			return true
+		}
+	}
+	return false
 }
 
 // helperRuns reads and clears the stand-in's notes.
@@ -115,10 +125,10 @@ func helperRuns(t *testing.T, log string) []helperRun {
 	return runs
 }
 
-// The window's text reaches osascript, zenity and kdialog on their input
-// or in a private file, never on their command line, and the window still
-// gets all of it.
-func TestWindowTextNotOnHelperCommandLine(t *testing.T) {
+// osascript, zenity and kdialog get fixed arguments: the window's text
+// comes on their input or in a file of komando's own, and the window gets
+// all of it.
+func TestHelperCommandLineIsFixed(t *testing.T) {
 	self, err := os.Executable()
 	if err != nil {
 		t.Fatal(err)
@@ -138,7 +148,7 @@ func TestWindowTextNotOnHelperCommandLine(t *testing.T) {
 		for _, r := range runs {
 			for _, a := range r.Args {
 				if strings.Contains(a, mark) {
-					t.Errorf("the window text is on the command line: %q", a)
+					t.Errorf("an argument holds the window's text: %q", a)
 				}
 			}
 		}
@@ -258,7 +268,6 @@ func TestDialogAnswerNeedsTextWindow(t *testing.T) {
 				if err == nil || len(b) != 0 {
 					t.Errorf("text window %s: typed %q, %v; want a no", view, b, err)
 				}
-				time.Sleep(600 * time.Millisecond) // the field would answer by now if still open
 				for _, r := range helperRuns(t, log) {
 					if isField(r) {
 						t.Errorf("text window %s: the field window answered: %+v", view, r)
@@ -269,25 +278,27 @@ func TestDialogAnswerNeedsTextWindow(t *testing.T) {
 	}
 }
 
-// Two requests at once get windows that cannot be mixed up: both windows
-// of one request carry the same request tag in their title, and the tags
-// of two requests differ.
-func TestDialogRequestTag(t *testing.T) {
+// Two requests at once are shown one after the other: the second opens
+// its windows only once the first has closed both of its own, so the text
+// the person reads and the field they answer are of one request. Both
+// windows of a request carry the same request tag in their title; the
+// tags of two requests differ, even for the same text.
+func TestDialogOneRequestAtATime(t *testing.T) {
 	log := filepath.Join(t.TempDir(), "runs")
 	t.Setenv(fakeHelperEnv, log)
 	for tool, d := range dialogTools(t) {
 		t.Run(tool, func(t *testing.T) {
 			ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
 			defer cancel()
-			texts := []string{"request one", "request two"}
-			errs := make(chan error, len(texts))
-			for _, text := range texts {
+			const requests, text = 2, "the same request"
+			errs := make(chan error, requests)
+			for range requests {
 				go func() {
 					_, err := d.ask(ctx, "komando: allow?", text, codePrompt, "Allow once", "Deny")
 					errs <- err
 				}()
 			}
-			for range texts {
+			for range requests {
 				if err := <-errs; err != nil {
 					t.Fatal(err)
 				}
@@ -296,10 +307,11 @@ func TestDialogRequestTag(t *testing.T) {
 			for _, r := range helperRuns(t, log) {
 				byTitle[windowTitle(r)] = append(byTitle[windowTitle(r)], r)
 			}
-			if len(byTitle) != len(texts) {
+			if len(byTitle) != requests {
 				t.Fatalf("want one title per request, got %q", slices.Collect(maps.Keys(byTitle)))
 			}
-			var shown []string
+			type request struct{ start, answered int64 }
+			var seen []request
 			for title, runs := range byTitle {
 				if !strings.HasPrefix(title, "komando: allow? (request ") {
 					t.Errorf("title %q has no request tag", title)
@@ -307,15 +319,45 @@ func TestDialogRequestTag(t *testing.T) {
 				if len(runs) != 2 || isField(runs[0]) == isField(runs[1]) {
 					t.Fatalf("title %q: want one text window and one field: %+v", title, runs)
 				}
+				q := request{start: min(runs[0].Start, runs[1].Start)}
 				for _, r := range runs {
-					if !isField(r) {
-						shown = append(shown, r.Stdin+r.File)
+					if isField(r) {
+						q.answered = r.At
+					} else if shown := r.Stdin + r.File; (tool == "zenity" || fileOutlivesHandle) && shown != text {
+						t.Errorf("title %q: the text window showed %q, want %q", title, shown, text)
 					}
 				}
+				seen = append(seen, q)
 			}
-			slices.Sort(shown)
-			if (tool == "zenity" || fileOutlivesHandle) && !slices.Equal(shown, texts) {
-				t.Errorf("text windows showed %q, want %q", shown, texts)
+			slices.SortFunc(seen, func(a, b request) int { return cmp.Compare(a.start, b.start) })
+			if seen[1].start <= seen[0].answered {
+				t.Errorf("the second request's windows opened %v before the first request's field was answered",
+					time.Duration(seen[0].answered-seen[1].start))
+			}
+		})
+	}
+}
+
+// A request whose time runs out while another request's windows are open
+// shows nothing and counts as nobody answering.
+func TestDialogWaitsForTheOpenRequest(t *testing.T) {
+	log := filepath.Join(t.TempDir(), "runs")
+	t.Setenv(fakeHelperEnv, log)
+	release, err := windowTurn(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer release()
+	for tool, d := range dialogTools(t) {
+		t.Run(tool, func(t *testing.T) {
+			ctx, cancel := context.WithTimeout(context.Background(), 500*time.Millisecond)
+			defer cancel()
+			b, err := d.ask(ctx, "komando: allow?", "the request", codePrompt, "Allow once", "Deny")
+			if !errors.Is(err, errOtherRequestOpen) || len(b) != 0 || !d.gaveUp(err) {
+				t.Errorf("typed %q, %v, gave up %v; want %v, counted as gave up", b, err, d.gaveUp(err), errOtherRequestOpen)
+			}
+			if _, err := os.Stat(log); !errors.Is(err, fs.ErrNotExist) {
+				t.Errorf("a window opened while another request's windows were open: %v", err)
 			}
 		})
 	}
@@ -340,9 +382,17 @@ func TestCodeTextWindowHasNoPrompt(t *testing.T) {
 		t.Fatalf("typed %q, allowed %v, shown %v", code, allowed, shown)
 	}
 	tookGaveUp("the request")
+	views := 0
 	for _, r := range helperRuns(t, log) {
-		if !isField(r) && r.Stdin != "the request" {
+		if isField(r) {
+			continue
+		}
+		views++
+		if r.Stdin != "the request" {
 			t.Errorf("the text window shows %q, want the request alone", r.Stdin)
 		}
+	}
+	if views != 1 {
+		t.Errorf("%d text windows, want 1", views)
 	}
 }

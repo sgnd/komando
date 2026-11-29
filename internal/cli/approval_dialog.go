@@ -7,8 +7,11 @@ import (
 	"errors"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"strings"
+	"time"
 
+	"github.com/sgnd/komando/internal/flock"
 	"github.com/sgnd/komando/internal/rundir"
 )
 
@@ -32,16 +35,23 @@ var findDialogTool = func() (dialogTool, bool) {
 // errTextClosed: the text window closed before the field was answered.
 var errTextClosed = errors.New("the window with the request was closed")
 
-// ask shows text in a window of its own and, beside it, a hidden field
-// under prompt, and returns what was typed. Neither program reads a
+// ask shows text in a window of its own and, in a second window, a hidden
+// field under prompt, and returns what was typed. Neither program reads a
 // field's label from stdin or a file, so the text has its own window:
-// zenity reads it on stdin, kdialog from a private file (showFile). The
-// answer counts only while the text window is still open, so a program
-// that closes it (or presses its button) cannot skip the text; both
-// windows carry the same random request tag in their title. Cancel in
-// either window, or a window that fails, is a no.
+// zenity reads it on stdin, kdialog from a 0600 file of komando's own
+// (showFile). The answer counts only while the text window is still open,
+// so a program that closes it (or presses its button) cannot skip the
+// text; both windows carry the same random request tag in their title,
+// and they open only on this request's turn (windowTurn), so no other
+// request's windows are on screen beside them. Cancel in either window,
+// or a window that fails, is a no.
 func (d dialogTool) ask(ctx context.Context, title, text, prompt, okLabel, cancelLabel string) ([]byte, error) {
 	title += " (request " + rand.Text()[:4] + ")"
+	release, err := windowTurn(ctx)
+	if err != nil {
+		return nil, err
+	}
+	defer release()
 	ctx, stop := context.WithCancel(ctx)
 	defer stop()
 	view, cleanup, err := d.textWindow(ctx, title, text, cancelLabel)
@@ -131,5 +141,43 @@ func (d dialogTool) showFile(ctx context.Context, title, text string) (*exec.Cmd
 	return exec.CommandContext(ctx, d.path, "--title", title, "--textbox", f.Name(), "560", "420"), cleanup, nil
 }
 
-// gaveUp: zenity's --timeout ran out.
-func (d dialogTool) gaveUp(err error) bool { return !d.kde && zenityTimedOut(err) }
+// gaveUp: zenity's --timeout ran out, or the time ran out while another
+// request's windows were open.
+func (d dialogTool) gaveUp(err error) bool {
+	return errors.Is(err, errOtherRequestOpen) || !d.kde && zenityTimedOut(err)
+}
+
+// errOtherRequestOpen: another request's windows stayed open until this
+// request's time ran out.
+var errOtherRequestOpen = errors.New("another request's windows were open until the time ran out")
+
+// windowTurn waits until no other request of this user shows its windows,
+// in this process or another komando, and returns what ends the turn. The
+// turn is a lock on a file in komando's run folder. With one request at a
+// time, the text window and the field window on screen are of one request.
+func windowTurn(ctx context.Context) (func(), error) {
+	dir, err := rundir.Dir()
+	if err != nil {
+		return nil, err
+	}
+	f, err := os.OpenFile(filepath.Join(dir, "window.lock"), os.O_CREATE|os.O_RDWR, 0o600)
+	if err != nil {
+		return nil, err
+	}
+	for {
+		ok, err := flock.TryLock(f)
+		if err != nil {
+			f.Close()
+			return nil, err
+		}
+		if ok {
+			return func() { _ = flock.Unlock(f); f.Close() }, nil
+		}
+		select {
+		case <-ctx.Done():
+			f.Close()
+			return nil, errOtherRequestOpen
+		case <-time.After(100 * time.Millisecond):
+		}
+	}
+}
