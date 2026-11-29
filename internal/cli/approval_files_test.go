@@ -16,7 +16,8 @@ import (
 func TestApprovalWindowShowsSentFiles(t *testing.T) {
 	invHome(t)
 	mustRun(t, "host", "ssh", "add", "web", "root@127.0.0.1", "--port", "2", "--protected")
-	mustRun(t, "conn", "add", "kube", "kubernetes://127.0.0.1:2", "--protected")
+	saveSecrets(t, "kube-kubeconfig")
+	mustRun(t, "cluster", "kubernetes", "add", "kube", "kubernetes://127.0.0.1:2", "--credential", "kube-kubeconfig", "--protected")
 	conf := writeTemp(t, "app.conf", "listen 8080\nmarker_upload on\n")
 	dir := filepath.Join(t.TempDir(), "site")
 	if err := os.MkdirAll(filepath.Join(dir, "css"), 0o755); err != nil {
@@ -73,7 +74,7 @@ func TestApprovalWindowNamesBinaryFile(t *testing.T) {
 // as db query --file. A 60-line file is no way around that rule.
 func TestRestoreWindowShowsTheSQL(t *testing.T) {
 	invHome(t)
-	mustRun(t, "conn", "add", "pg", "postgres://app@127.0.0.1:2/app", "--protected")
+	mustRun(t, "database", "postgres", "add", "pg", "postgres://app@127.0.0.1:2/app", "--protected")
 	short := writeTemp(t, "fix.sql", "create table marker_restore (id int);\n")
 	long := writeTemp(t, "long.sql", strings.Repeat("insert into t values (1);\n", 60))
 	texts := windowText(t, false)
@@ -94,7 +95,7 @@ func TestRestoreWindowShowsTheSQL(t *testing.T) {
 func TestApprovalWindowBigUploads(t *testing.T) {
 	invHome(t)
 	mustRun(t, "host", "ssh", "add", "web", "root@127.0.0.1", "--port", "2", "--protected")
-	mustRun(t, "conn", "add", "pg", "postgres://app@127.0.0.1:2/app", "--protected")
+	mustRun(t, "database", "postgres", "add", "pg", "postgres://app@127.0.0.1:2/app", "--protected")
 	big := writeTemp(t, "big.conf", strings.Repeat("a line of config text\n", bodyMaxBytes/10))
 	dir := t.TempDir()
 	for i := range bodyMaxLines + 1 {

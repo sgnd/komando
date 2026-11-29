@@ -133,7 +133,7 @@ func TestTooLongCodeOnRealPath(t *testing.T) {
 	savedArgs := tcl.args
 	t.Cleanup(func() { tcl.args = savedArgs })
 	invHome(t)
-	mustRun(t, "conn", "add", "lite", "sqlite:///tmp/komando-long-test.db", "--protected")
+	mustRun(t, "database", "sqlite", "add", "lite", "sqlite:///tmp/komando-long-test.db", "--protected")
 	texts := windowText(t, false)
 	long := writeTemp(t, "long.sql", strings.Repeat("insert into t values (1);\n", bodyMaxLines+5))
 	var buf bytes.Buffer
