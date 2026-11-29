@@ -44,11 +44,23 @@ func (c simpleCommand) name() string { return strings.ToLower(path.Base(c.args[0
 
 // simpleCommands reads every command of cmd: those in command
 // substitutions, and the text a line hands a shell (sh -c '...', eval,
-// echo ... | sh), read the same way.
-func simpleCommands(cmd string) []simpleCommand {
+// echo ... | sh), read the same way. whole is false when it stopped at a
+// limit with text or wrappers still unread; Check refuses such a line.
+func simpleCommands(cmd string) (cmds []simpleCommand, whole bool) {
 	at := folder{known: !setsCompose(cmd)}
-	return commandsIn(cmd, 0, &at)
+	whole = true
+	return commandsIn(cmd, 0, &at, &whole), whole
 }
+
+// readingDepth is how many levels of text handed to a shell (sh -c, eval,
+// echo ... | sh) the readers follow, and wrapperLimit how many wrappers
+// (sudo, nice, docker exec ...) unwrap takes off one command. Plain stops
+// at the same level as commandsIn, so the refusal of what commandsIn left
+// unread covers both.
+const (
+	readingDepth = 8
+	wrapperLimit = 16
+)
 
 // composeCleared is a compose setting cleared by its whole unquoted name:
 // env -u NAME, -uNAME, --unset=NAME, --unset NAME, unset NAME ...
@@ -76,13 +88,14 @@ func setsCompose(cmd string) bool {
 	return true
 }
 
-func commandsIn(cmd string, depth int, at *folder) []simpleCommand {
+func commandsIn(cmd string, depth int, at *folder, whole *bool) []simpleCommand {
 	var out []simpleCommand
 	for _, line := range Tokens(cmd) {
 		var cur simpleCommand
 		var pipe [][]string // the commands of the pipeline so far
 		flush := func() {
-			args, container := unwrap(cur.args)
+			args, container, read := unwrap(cur.args)
+			*whole = *whole && read
 			switch {
 			case len(args) == 0:
 			case strings.EqualFold(path.Base(args[0]), "cd") || strings.EqualFold(path.Base(args[0]), "pushd"):
@@ -112,9 +125,12 @@ func commandsIn(cmd string, depth int, at *folder) []simpleCommand {
 			}
 		}
 		flush()
-		if depth < 8 {
-			for _, s := range scripts(line) {
-				out = append(out, commandsIn(s, depth+1, at)...)
+		for _, s := range scripts(line) {
+			switch {
+			case depth < readingDepth:
+				out = append(out, commandsIn(s, depth+1, at, whole)...)
+			case strings.TrimSpace(s) != "":
+				*whole = false // text handed to a shell, past the level the readers follow
 			}
 		}
 	}
@@ -161,62 +177,77 @@ const xargsInput = "{xargs input}"
 // so the words start with the program that really runs. A word it cannot
 // place is taken as the program: the rules then see more, not less.
 // container says the words run in a container (docker or kubectl exec).
-func unwrap(args []string) (_ []string, container bool) {
-	for depth := 0; len(args) > 0 && depth < 16; depth++ {
-		for len(args) > 0 && isAssignment(args[0]) {
-			args = args[1:]
+// whole is false when a wrapper is still in front after wrapperLimit of
+// them: the program that runs is not known.
+func unwrap(args []string) (_ []string, container, whole bool) {
+	for n := 0; ; n++ {
+		inner, inContainer, wrapped := unwrapOne(args)
+		if !wrapped {
+			return inner, container, true
 		}
-		if len(args) == 0 {
-			return nil, container
+		if n == wrapperLimit {
+			return args, container, false
 		}
-		name := strings.ToLower(path.Base(args[0]))
-		switch {
-		case name == "command":
-			rest := args[1:]
-			for len(rest) > 0 && strings.HasPrefix(rest[0], "-") {
-				if rest[0] == "-v" || rest[0] == "-V" {
-					return nil, container // a lookup: command -v rm runs nothing
-				}
-				rest = rest[1:]
-			}
-			args = rest
-		case name == "cmd" || name == "cmd.exe":
-			args = cmdScript(args[1:])
-		case name == "docker" || name == "podman":
-			inner, ok := dockerExecCommand(args[1:])
-			if !ok {
-				return args, container
-			}
-			args, container = inner, true
-		case name == "docker-compose":
-			inner, ok := composeExecCommand(args[1:])
-			if !ok {
-				return args, container
-			}
-			args, container = inner, true
-		case name == "kubectl" || name == "oc":
-			inner, ok := kubectlExecCommand(args[1:])
-			if !ok {
-				return args, container
-			}
-			args, container = inner, true
-		case name == "k3s" || name == "microk8s":
-			if len(args) < 2 || !strings.EqualFold(args[1], "kubectl") {
-				return args, container
-			}
-			args = args[1:]
-		default:
-			w, ok := wrappers[name]
-			if !ok {
-				return args, container
-			}
-			args = skipOptions(args[1:], w)
-			if name == "xargs" && len(args) > 0 {
-				args = append(slices.Clip(args), xargsInput) // the words xargs reads are more arguments
-			}
-		}
+		args, container = inner, container || inContainer
 	}
-	return args, container
+}
+
+// unwrapOne takes one wrapper and the variable settings before it off the
+// front of a command. wrapped is false when args (settings taken off)
+// start with the program that runs, or run nothing.
+func unwrapOne(args []string) (_ []string, container, wrapped bool) {
+	for len(args) > 0 && isAssignment(args[0]) {
+		args = args[1:]
+	}
+	if len(args) == 0 {
+		return nil, false, false
+	}
+	name := strings.ToLower(path.Base(args[0]))
+	switch {
+	case name == "command":
+		rest := args[1:]
+		for len(rest) > 0 && strings.HasPrefix(rest[0], "-") {
+			if rest[0] == "-v" || rest[0] == "-V" {
+				return nil, false, false // a lookup: command -v rm runs nothing
+			}
+			rest = rest[1:]
+		}
+		return rest, false, true
+	case name == "cmd" || name == "cmd.exe":
+		return cmdScript(args[1:]), false, true
+	case name == "docker" || name == "podman":
+		inner, ok := dockerExecCommand(args[1:])
+		if !ok {
+			return args, false, false
+		}
+		return inner, true, true
+	case name == "docker-compose":
+		inner, ok := composeExecCommand(args[1:])
+		if !ok {
+			return args, false, false
+		}
+		return inner, true, true
+	case name == "kubectl" || name == "oc":
+		inner, ok := kubectlExecCommand(args[1:])
+		if !ok {
+			return args, false, false
+		}
+		return inner, true, true
+	case name == "k3s" || name == "microk8s":
+		if len(args) < 2 || !strings.EqualFold(args[1], "kubectl") {
+			return args, false, false
+		}
+		return args[1:], false, true
+	}
+	w, ok := wrappers[name]
+	if !ok {
+		return args, false, false
+	}
+	args = skipOptions(args[1:], w)
+	if name == "xargs" && len(args) > 0 {
+		args = append(slices.Clip(args), xargsInput) // the words xargs reads are more arguments
+	}
+	return args, false, true
 }
 
 // skipOptions drops a wrapper's options and its plain words before the
@@ -375,7 +406,8 @@ type DockerRun struct {
 // in, so the compose files they start containers from can be read.
 func DockerRuns(cmd string) []DockerRun {
 	var runs []DockerRun
-	for _, c := range simpleCommands(cmd) {
+	cmds, _ := simpleCommands(cmd) // a line not read whole is refused by Check, which runs on the same text
+	for _, c := range cmds {
 		switch c.name() {
 		case "docker", "podman":
 			runs = append(runs, DockerRun{Args: c.args[1:], Dir: c.at.dir, DirKnown: c.at.known})

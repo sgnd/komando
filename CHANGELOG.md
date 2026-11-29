@@ -68,6 +68,7 @@ its highlights; the sections below them give the details. Versions follow
 
 - The approval and password windows pass their text to their helper program on standard input, or in a file of komando's own.
 - Hardening of the agent guard (`komando guide guard`). Update every computer where an AI agent works with komando. The guard may now refuse a few command lines it let through before; run such a line in your own terminal.
+- Hardening of the check of destructive commands (`komando policy`). Update every computer where komando runs commands on servers. komando may now refuse a few command lines it let through before, as lines it cannot read to the end (`check-failed`); run such a line in your own terminal.
 - A replace keeps the protected mark: a protected server, conn or VPN replaced by `import ... --overwrite` or `add --overwrite` (after a yes) stays protected. Before, it came back unprotected. Only its `edit` with `--protected=false` takes the mark away; `add --overwrite --protected=false` says so in a warning that names that edit.
 
 ### Fixed

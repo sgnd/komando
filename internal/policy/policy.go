@@ -109,7 +109,8 @@ func check(cmd string, extra []string, withCarried bool) (hits []Rule) {
 	}
 	hits = []Rule{}
 	norm, plain, ps := Normalize(cmd), Plain(cmd), psPlain(Normalize(cmd))
-	cmds, psCmds := simpleCommands(cmd), simpleCommands(psPlain(cmd))
+	cmds, whole := simpleCommands(cmd)
+	psCmds, psWhole := simpleCommands(psPlain(cmd))
 	match := func(re *regexp.Regexp) bool {
 		return re.MatchString(norm) || re.MatchString(plain) || re.MatchString(ps)
 	}
@@ -120,6 +121,9 @@ func check(cmd string, extra []string, withCarried bool) (hits []Rule) {
 		if r.re != nil && match(r.re) || r.fn != nil && (r.fn(norm) || r.fn(plain)) || r.argv != nil && (slices.ContainsFunc(cmds, r.argv) || slices.ContainsFunc(psCmds, r.argv)) {
 			hits = append(hits, r)
 		}
+	}
+	if !whole || !psWhole { // what the readers left unread no rule has seen
+		hits = append(hits, unreadable)
 	}
 	for _, p := range extra {
 		re, err := regexp.Compile(p)
@@ -138,6 +142,12 @@ func check(cmd string, extra []string, withCarried bool) (hits []Rule) {
 var checkFailed = Rule{ID: checkFailedID, Reason: "fails to read the command, so komando cannot check it"}
 
 const checkFailedID = "check-failed"
+
+// unreadable is the hit Check returns for a line it cannot read to the
+// end: text nested deeper, or a command behind more wrappers, than its
+// readers follow. It has check-failed's id, so the same switch and the
+// same warning apply; it is not listed as a rule of its own.
+var unreadable = Rule{ID: checkFailedID, Reason: "nests commands deeper than komando reads, so komando cannot check it: run it in your own terminal"}
 
 // Invalid returns, for each custom pattern that does not compile, what is
 // wrong with it and how to fix it (for doctor and policy list).
