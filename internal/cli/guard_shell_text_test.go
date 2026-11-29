@@ -63,3 +63,22 @@ func TestGuardEchoPipedIntoAShellIsRead(t *testing.T) {
 		`echo 'CMD' | tee /tmp/log | sh`,
 	})
 }
+
+// A shell or source runs the file a <( ) names, and a shell runs its
+// input from a < <( ): what the substitution prints is the script.
+func TestGuardProcessSubstitutionIsRead(t *testing.T) {
+	checkHandedForms(t, []string{
+		`bash <(echo 'CMD')`,
+		`source <(echo 'CMD')`,
+		`. <(printf '%s\n' 'CMD')`,
+		`sh < <(echo 'CMD')`,
+		`bash /dev/stdin < <(echo 'CMD')`,
+	})
+	// a program's output komando cannot know is read as that program
+	// piped into a shell: nothing here names a protected file
+	home, _ := guardLineHome(t)
+	checkLines(t, home, home, []string{
+		`source <(kubectl completion bash)`,
+		`diff <(sort /tmp/a) <(sort /tmp/b)`,
+	}, false)
+}
