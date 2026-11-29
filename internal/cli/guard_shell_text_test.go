@@ -38,3 +38,15 @@ func TestGuardHereStringIntoAShellIsRead(t *testing.T) {
 		`X=1 dash <<<'CMD'`,
 	})
 }
+
+// A here-document a shell gets through a pipe is its script, whether its
+// word is quoted or not, with <<- and through tee.
+func TestGuardHereDocumentPipedIntoAShellIsRead(t *testing.T) {
+	checkHandedForms(t, []string{
+		"cat <<'EOF' | sh\nCMD\nEOF",
+		"cat <<EOF | bash\nCMD\nEOF",
+		"cat <<-'EOF' | sh\n\tCMD\n\tEOF",
+		"tee /tmp/log <<'EOF' | bash -s\nCMD\nEOF",
+		"cat <<'EOF' | sudo sh\nCMD\nEOF",
+	})
+}
