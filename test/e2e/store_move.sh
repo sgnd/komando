@@ -25,7 +25,7 @@
 # old release's doctor --accept-old-copy, as a person's Mac does. Never the
 # login keychain: the file is named, and no default is changed.
 set -euo pipefail
-T=$(mktemp -d "${TMPDIR:-/tmp}/store-move.XXXXXX")
+T=$(mktemp -d /tmp/store-move.XXXXXX) # short: a macOS TMPDIR is long, and a socket path is limited
 KC=${STORE_MOVE_KEYCHAIN:-off}
 export HOME="$T/home" KOMANDO_HOME="$T/home/.komando" KOMANDO_KEYCHAIN="$KC"
 SSHD_PID=
@@ -88,8 +88,9 @@ def walk(x, key):
 print(eval(sys.argv[1]))' "$1"
 }
 # oldrd and newrd EXPR ARGS...: what EXPR makes of the answer of that command
-oldrd() { local e=$1; shift; "${ENV[@]}" "$OLD" -o json "$@" 2>/dev/null </dev/null | jval "$e" 2>/dev/null || echo unreadable; }
-newrd() { local e=$1; shift; "${ENV[@]}" "$NEW" -o json "$@" 2>/dev/null </dev/null | jval "$e" 2>/dev/null || echo unreadable; }
+# (a command that exits non-zero but answers, a dry run that would be blocked, still counts)
+oldrd() { local e=$1 o; shift; o=$("${ENV[@]}" "$OLD" -o json "$@" 2>/dev/null </dev/null || true); printf %s "$o" | jval "$e" 2>/dev/null || echo unreadable; }
+newrd() { local e=$1 o; shift; o=$("${ENV[@]}" "$NEW" -o json "$@" 2>/dev/null </dev/null || true); printf %s "$o" | jval "$e" 2>/dev/null || echo unreadable; }
 # want LABEL WANT GOT
 want() { if [ "$2" = "$3" ]; then pass "$1"; else bad "$1: want [$2], got [$3]"; fi; }
 # seed ARGS...: one write by the old release; the run stops if it fails
@@ -129,7 +130,7 @@ seed host add web-1 root@192.0.2.12 --key deploy-key
 seed host add pin-1 demo@127.0.0.1:"$PORT" --key ops-key
 seed host trust pin-1
 seed conn add pg-1 postgres://app@10.0.0.5:5432/shop --password-ref secret:conn-pass
-seed conn add cache-1 redis://10.0.0.6:6379
+seed conn add cache-1 rediss://10.0.0.6:6379
 python3 -I - "$T/wg.conf" <<'PY'
 import base64, os, sys
 k = lambda: base64.b64encode(os.urandom(32)).decode()
@@ -209,9 +210,8 @@ fi
 ptyrun 'y\n' "${ENV[@]}" "$NEW" doctor >/dev/null || true
 if [ "$(format)" = 3 ] && [ "$(backups)" = 1 ]; then pass "doctor again: no second move"; else bad "doctor again: $(backups) backup(s)"; fi
 
-# the plan names what the old release wrote (the terminal may wrap a line anywhere)
-plan=$(printf %s "$raw" | tr -d '\r\n')
-if printf %s "$plan" | grep -qF "4 servers, 2 services, 2 VPNs"; then pass "the plan counts 4 servers, 2 services, 2 VPNs"; else bad "the plan does not count 4 servers, 2 services, 2 VPNs: $(printf %s "$plan" | tail -c 600)"; fi
+# the plan names what the old release wrote (komando wraps a long line between words: $shown has one space there)
+if printf %s "$shown" | grep -qF "4 servers, 2 services, 2 VPNs"; then pass "the plan counts 4 servers, 2 services, 2 VPNs"; else bad "the plan does not count 4 servers, 2 services, 2 VPNs: $(printf %s "$shown" | tail -c 600)"; fi
 
 if [ "$KC" != off ]; then want "the moved store keeps its vault key in the test keychain" keychain "$(keymode)"; fi
 echo "== $NEW reads back what $("$OLD" --version 2>&1 | head -1) wrote"
