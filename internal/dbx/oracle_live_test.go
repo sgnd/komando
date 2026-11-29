@@ -173,20 +173,6 @@ func TestOracleLive(t *testing.T) {
 		t.Errorf("args: %v", err)
 	}
 
-	// explain: the plan, nothing runs
-	plan, _ := driver.ClassifySQL("oracle", "delete from orders where id = 1")
-	res, err = Run(ctx, db, "oracle", driver.PlanOnly(plan), Options{Timeout: 10 * time.Second, Showplan: "text"})
-	if err != nil || !strings.Contains(fmt.Sprint(res.Results[0].Rows), "DELETE STATEMENT") {
-		t.Fatalf("explain: %+v %v", res, err)
-	}
-	if n := fmt.Sprint(count()); n != "4" {
-		t.Errorf("explain ran the delete: %v rows", n)
-	}
-	plan, _ = driver.ClassifySQL("oracle", "select * from orders where id = :1")
-	if res, err = Run(ctx, db, "oracle", plan, Options{Timeout: 10 * time.Second, Showplan: "text"}); err != nil || !strings.Contains(fmt.Sprint(res.Results[0].Rows), "INDEX UNIQUE SCAN") {
-		t.Errorf("explain with a bind: %+v %v", res, err)
-	}
-
 	// schema
 	tables, err := Schema(ctx, db, "oracle", nil, 10*time.Second)
 	if err != nil || !strings.Contains(fmt.Sprint(tables), "KOMANDO_OT ORDERS table") {
@@ -233,52 +219,6 @@ func TestOracleLive(t *testing.T) {
 		}
 	}
 
-	// users and grants
-	u := UserSpec{Name: "komando_ro", Password: "Ro-pass-1x'"}
-	if _, err := UserChange(ctx, sys, "oracle", "add", u, false); err != nil {
-		t.Fatal(err)
-	}
-	defer UserChange(ctx, sys, "oracle", "rm", u, false)
-	if _, err := UserChange(ctx, sys, "oracle", "add", u, false); oraCode(err) != "DB_USER_EXISTS" {
-		t.Errorf("add twice: %v", err)
-	}
-	for _, g := range []Grant{{User: "komando_ro", Privs: []string{"SELECT"}, On: "table:komando_ot.orders"}, {User: "komando_ro", Role: "select_catalog_role"},
-		{User: "komando_ro", Privs: []string{"select"}, On: "schema:komando_ot"}} {
-		s, err := GrantSQL(ctx, sys, "oracle", g)
-		if err == nil {
-			_, err = sys.ExecContext(ctx, s)
-		}
-		if err != nil {
-			t.Fatalf("%s: %v", s, err)
-		}
-	}
-	grants, err := Grants(ctx, sys, "oracle", "komando_ro", "", 10*time.Second)
-	if err != nil || !strings.Contains(fmt.Sprint(grants), "object:KOMANDO_OT.ORDERS on_type:table privileges:SELECT") ||
-		!strings.Contains(fmt.Sprint(grants), "SELECT_CATALOG_ROLE") || !strings.Contains(fmt.Sprint(grants), "CREATE SESSION") {
-		t.Errorf("grants: %v %v", grants, err)
-	}
-	t.Logf("grants %v", grants)
-	users, err := Users(ctx, sys, "oracle", 10*time.Second)
-	if err != nil || !strings.Contains(fmt.Sprint(users), "KOMANDO_RO") {
-		t.Errorf("users: %v %v", users, err)
-	}
-	rdb := liveOra(t, "komando_ro", u.Password)
-	if _, err := oraRun(t, rdb, true, false, "insert into komando_ot.orders (item) values ('x')"); err == nil {
-		t.Error("the read-only user wrote")
-	}
-	if _, err := UserChange(ctx, sys, "oracle", "rm", u, false); oraCode(err) != "DB_USER_IN_USE" {
-		t.Errorf("rm while logged in: %v", err)
-	}
-	rdb.Close()
-	if _, err := UserChange(ctx, sys, "oracle", "passwd", UserSpec{Name: "komando_ro", Password: "Ro-pass-2y"}, false); err != nil {
-		t.Errorf("passwd: %v", err)
-	}
-	if _, err := UserChange(ctx, sys, "oracle", "rm", u, false); err != nil {
-		t.Errorf("rm: %v", err)
-	}
-	if _, err := UserChange(ctx, sys, "oracle", "rm", u, false); oraCode(err) != "DB_USER_NOT_FOUND" {
-		t.Errorf("rm twice: %v", err)
-	}
 	ro := strings.Replace(os.Getenv("KOMANDO_ORATEST"), "system@", "komando_ot@", 1)
 	tg, _ := driver.Parse(ro)
 	if _, err := Open(ctx, ro, tg, "wrong", nil, true, "k"); oraCode(err) != "DB_AUTH" {
@@ -288,21 +228,6 @@ func TestOracleLive(t *testing.T) {
 	tg, _ = driver.Parse(bad)
 	if _, err := Open(ctx, bad, tg, "x", nil, true, "k"); oraCode(err) != "DB_NOT_FOUND" {
 		t.Errorf("a wrong service: %v", err)
-	}
-	// kill a session of komando_ot
-	victim := liveOra(t, "komando_ot", "Ot-pass-1x")
-	var sid int64
-	if err := victim.QueryRowContext(ctx, "select sys_context('userenv', 'sid') from dual").Scan(&sid); err != nil {
-		t.Fatal(err)
-	}
-	if err := Kill(ctx, sys, "oracle", sid, false); err != nil {
-		t.Errorf("cancel: %v", err)
-	}
-	if err := Kill(ctx, sys, "oracle", sid, true); err != nil {
-		t.Errorf("kill: %v", err)
-	}
-	if err := Kill(ctx, sys, "oracle", 999999, false); oraCode(err) != "SESSION_NOT_FOUND" {
-		t.Errorf("kill a missing session: %v", err)
 	}
 }
 

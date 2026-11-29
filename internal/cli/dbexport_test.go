@@ -124,20 +124,6 @@ func TestDumpRestoreNote(t *testing.T) {
 	}
 }
 
-// db kill on SQLite names itself, and opens no file (a write open would
-// create a missing one).
-func TestDBKillSQLite(t *testing.T) {
-	invHome(t)
-	path := filepath.Join(t.TempDir(), "none.db")
-	mustRun(t, "conn", "add", "lite", "sqlite://"+path)
-	if e := wantCode(t, "NOT_SUPPORTED", "db", "kill", "lite", "1"); !strings.HasPrefix(e.Message, "db kill ") {
-		t.Errorf("message: %s", e.Message)
-	}
-	if _, err := os.Stat(path); err == nil {
-		t.Error("db kill created the file")
-	}
-}
-
 // --expires takes days like --ttl and --older-than.
 func TestStorageLinkExpiresDays(t *testing.T) {
 	invHome(t)
@@ -163,7 +149,7 @@ func TestConnAddKindExample(t *testing.T) {
 // db commands stop a query after 30s, not the global 5m; their help says so.
 func TestDBHelpTimeout(t *testing.T) {
 	root := newRoot(tcl)
-	for _, path := range [][]string{{"database", "sqlite", "query"}, {"db", "user", "ls"}, {"database", "sqlite", "backup"}} {
+	for _, path := range [][]string{{"database", "sqlite", "query"}, {"database", "sqlite", "backup"}} {
 		c, _, err := root.Find(path)
 		if err != nil {
 			t.Fatal(err)

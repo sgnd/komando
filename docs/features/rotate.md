@@ -50,15 +50,15 @@ the conn at it, check, then remove the old one:
 
 ```bash
 komando credential password add prod-db-pass-2                                 # the new password, typed once
-komando db user passwd prod-db app --password-ref credential:prod-db-pass-2
+komando database postgres user edit prod-db app --credential prod-db-pass-2 --allow-dangerous   # the database takes it (as a SCRAM verifier)
 komando conn edit prod-db --password-ref credential:prod-db-pass-2    # komando logs in with it from then on
 komando test prod-db
 komando credential password remove prod-db-pass                                    # the old one
 ```
 
-On a protected conn, `db user passwd` and `conn edit` ask you first at your
-terminal; an AI agent or a script adds `--yes` after a person agrees (see
-[Safety](safety.md#what-needs-a-yes)).
+On a protected conn, `database postgres user edit` and `conn edit` ask you
+first at your terminal; an AI agent or a script adds `--yes` after a person
+agrees (see [Safety](safety.md#what-needs-a-yes)).
 
 ## When someone leaves
 

@@ -546,14 +546,6 @@
 "conn edit"	netread	conn.edit	SSH_GATE_REFUSED|komando conn edit is refused for a key: it changes komando's own setup on this computer (servers, VPNs, settings, rules, secrets, keys, recipes or komando itself); the gate runs commands on servers, not on this computer
 "conn edit"	read	conn.edit	SSH_GATE_REFUSED|komando conn edit is refused for a key: it changes komando's own setup on this computer (servers, VPNs, settings, rules, secrets, keys, recipes or komando itself); the gate runs commands on servers, not on this computer
 "conn edit"	shell	conn.edit	SSH_GATE_REFUSED|komando conn edit is refused for a key: it changes komando's own setup on this computer (servers, VPNs, settings, rules, secrets, keys, recipes or komando itself); the gate runs commands on servers, not on this computer
-"conn kinds --help"	full	conn.kinds	runs
-"conn kinds --help"	netread	conn.kinds	runs
-"conn kinds --help"	read	conn.kinds	runs
-"conn kinds --help"	shell	conn.kinds	runs
-"conn kinds"	full	conn.kinds	runs
-"conn kinds"	netread	conn.kinds	runs
-"conn kinds"	read	conn.kinds	runs
-"conn kinds"	shell	conn.kinds	runs
 "conn list --help"	full	conn.list	runs
 "conn list --help"	netread	conn.list	runs
 "conn list --help"	read	conn.list	runs
@@ -1042,6 +1034,30 @@
 "database clickhouse test"	netread	database.clickhouse.test	runs
 "database clickhouse test"	read	database.clickhouse.test	runs
 "database clickhouse test"	shell	database.clickhouse.test	runs
+"database clickhouse user --help"	full	database.clickhouse.user	runs
+"database clickhouse user --help"	netread	database.clickhouse.user	runs
+"database clickhouse user --help"	read	database.clickhouse.user	runs
+"database clickhouse user --help"	shell	database.clickhouse.user	runs
+"database clickhouse user add --help"	full	database.clickhouse.user.add	runs
+"database clickhouse user add --help"	netread	database.clickhouse.user.add	runs
+"database clickhouse user add --help"	read	database.clickhouse.user.add	runs
+"database clickhouse user add --help"	shell	database.clickhouse.user.add	runs
+"database clickhouse user add"	full	database.clickhouse.user.add	runs
+"database clickhouse user add"	netread	database.clickhouse.user.add	SSH_GATE_READ_ONLY|komando database clickhouse user add is refused for a read-only key: it changes something
+"database clickhouse user add"	read	database.clickhouse.user.add	SSH_GATE_READ_ONLY|komando database clickhouse user add is refused for a read-only key: it changes something
+"database clickhouse user add"	shell	database.clickhouse.user.add	runs
+"database clickhouse user edit --help"	full	database.clickhouse.user.edit	runs
+"database clickhouse user edit --help"	netread	database.clickhouse.user.edit	runs
+"database clickhouse user edit --help"	read	database.clickhouse.user.edit	runs
+"database clickhouse user edit --help"	shell	database.clickhouse.user.edit	runs
+"database clickhouse user edit"	full	database.clickhouse.user.edit	runs
+"database clickhouse user edit"	netread	database.clickhouse.user.edit	SSH_GATE_READ_ONLY|komando database clickhouse user edit is refused for a read-only key: it changes something
+"database clickhouse user edit"	read	database.clickhouse.user.edit	SSH_GATE_READ_ONLY|komando database clickhouse user edit is refused for a read-only key: it changes something
+"database clickhouse user edit"	shell	database.clickhouse.user.edit	runs
+"database clickhouse user"	full	database.clickhouse.user	runs
+"database clickhouse user"	netread	database.clickhouse.user	runs
+"database clickhouse user"	read	database.clickhouse.user	runs
+"database clickhouse user"	shell	database.clickhouse.user	runs
 "database clickhouse"	full	database.clickhouse	runs
 "database clickhouse"	netread	database.clickhouse	runs
 "database clickhouse"	read	database.clickhouse	runs
@@ -1246,6 +1262,30 @@
 "database mysql test"	netread	database.mysql.test	runs
 "database mysql test"	read	database.mysql.test	runs
 "database mysql test"	shell	database.mysql.test	runs
+"database mysql user --help"	full	database.mysql.user	runs
+"database mysql user --help"	netread	database.mysql.user	runs
+"database mysql user --help"	read	database.mysql.user	runs
+"database mysql user --help"	shell	database.mysql.user	runs
+"database mysql user add --help"	full	database.mysql.user.add	runs
+"database mysql user add --help"	netread	database.mysql.user.add	runs
+"database mysql user add --help"	read	database.mysql.user.add	runs
+"database mysql user add --help"	shell	database.mysql.user.add	runs
+"database mysql user add"	full	database.mysql.user.add	runs
+"database mysql user add"	netread	database.mysql.user.add	SSH_GATE_READ_ONLY|komando database mysql user add is refused for a read-only key: it changes something
+"database mysql user add"	read	database.mysql.user.add	SSH_GATE_READ_ONLY|komando database mysql user add is refused for a read-only key: it changes something
+"database mysql user add"	shell	database.mysql.user.add	runs
+"database mysql user edit --help"	full	database.mysql.user.edit	runs
+"database mysql user edit --help"	netread	database.mysql.user.edit	runs
+"database mysql user edit --help"	read	database.mysql.user.edit	runs
+"database mysql user edit --help"	shell	database.mysql.user.edit	runs
+"database mysql user edit"	full	database.mysql.user.edit	runs
+"database mysql user edit"	netread	database.mysql.user.edit	SSH_GATE_READ_ONLY|komando database mysql user edit is refused for a read-only key: it changes something
+"database mysql user edit"	read	database.mysql.user.edit	SSH_GATE_READ_ONLY|komando database mysql user edit is refused for a read-only key: it changes something
+"database mysql user edit"	shell	database.mysql.user.edit	runs
+"database mysql user"	full	database.mysql.user	runs
+"database mysql user"	netread	database.mysql.user	runs
+"database mysql user"	read	database.mysql.user	runs
+"database mysql user"	shell	database.mysql.user	runs
 "database mysql"	full	database.mysql	runs
 "database mysql"	netread	database.mysql	runs
 "database mysql"	read	database.mysql	runs
@@ -1342,6 +1382,30 @@
 "database oracle test"	netread	database.oracle.test	runs
 "database oracle test"	read	database.oracle.test	runs
 "database oracle test"	shell	database.oracle.test	runs
+"database oracle user --help"	full	database.oracle.user	runs
+"database oracle user --help"	netread	database.oracle.user	runs
+"database oracle user --help"	read	database.oracle.user	runs
+"database oracle user --help"	shell	database.oracle.user	runs
+"database oracle user add --help"	full	database.oracle.user.add	runs
+"database oracle user add --help"	netread	database.oracle.user.add	runs
+"database oracle user add --help"	read	database.oracle.user.add	runs
+"database oracle user add --help"	shell	database.oracle.user.add	runs
+"database oracle user add"	full	database.oracle.user.add	runs
+"database oracle user add"	netread	database.oracle.user.add	SSH_GATE_READ_ONLY|komando database oracle user add is refused for a read-only key: it changes something
+"database oracle user add"	read	database.oracle.user.add	SSH_GATE_READ_ONLY|komando database oracle user add is refused for a read-only key: it changes something
+"database oracle user add"	shell	database.oracle.user.add	runs
+"database oracle user edit --help"	full	database.oracle.user.edit	runs
+"database oracle user edit --help"	netread	database.oracle.user.edit	runs
+"database oracle user edit --help"	read	database.oracle.user.edit	runs
+"database oracle user edit --help"	shell	database.oracle.user.edit	runs
+"database oracle user edit"	full	database.oracle.user.edit	runs
+"database oracle user edit"	netread	database.oracle.user.edit	SSH_GATE_READ_ONLY|komando database oracle user edit is refused for a read-only key: it changes something
+"database oracle user edit"	read	database.oracle.user.edit	SSH_GATE_READ_ONLY|komando database oracle user edit is refused for a read-only key: it changes something
+"database oracle user edit"	shell	database.oracle.user.edit	runs
+"database oracle user"	full	database.oracle.user	runs
+"database oracle user"	netread	database.oracle.user	runs
+"database oracle user"	read	database.oracle.user	runs
+"database oracle user"	shell	database.oracle.user	runs
 "database oracle"	full	database.oracle	runs
 "database oracle"	netread	database.oracle	runs
 "database oracle"	read	database.oracle	runs
@@ -1458,6 +1522,30 @@
 "database postgres test"	netread	database.postgres.test	runs
 "database postgres test"	read	database.postgres.test	runs
 "database postgres test"	shell	database.postgres.test	runs
+"database postgres user --help"	full	database.postgres.user	runs
+"database postgres user --help"	netread	database.postgres.user	runs
+"database postgres user --help"	read	database.postgres.user	runs
+"database postgres user --help"	shell	database.postgres.user	runs
+"database postgres user add --help"	full	database.postgres.user.add	runs
+"database postgres user add --help"	netread	database.postgres.user.add	runs
+"database postgres user add --help"	read	database.postgres.user.add	runs
+"database postgres user add --help"	shell	database.postgres.user.add	runs
+"database postgres user add"	full	database.postgres.user.add	runs
+"database postgres user add"	netread	database.postgres.user.add	SSH_GATE_READ_ONLY|komando database postgres user add is refused for a read-only key: it changes something
+"database postgres user add"	read	database.postgres.user.add	SSH_GATE_READ_ONLY|komando database postgres user add is refused for a read-only key: it changes something
+"database postgres user add"	shell	database.postgres.user.add	runs
+"database postgres user edit --help"	full	database.postgres.user.edit	runs
+"database postgres user edit --help"	netread	database.postgres.user.edit	runs
+"database postgres user edit --help"	read	database.postgres.user.edit	runs
+"database postgres user edit --help"	shell	database.postgres.user.edit	runs
+"database postgres user edit"	full	database.postgres.user.edit	runs
+"database postgres user edit"	netread	database.postgres.user.edit	SSH_GATE_READ_ONLY|komando database postgres user edit is refused for a read-only key: it changes something
+"database postgres user edit"	read	database.postgres.user.edit	SSH_GATE_READ_ONLY|komando database postgres user edit is refused for a read-only key: it changes something
+"database postgres user edit"	shell	database.postgres.user.edit	runs
+"database postgres user"	full	database.postgres.user	runs
+"database postgres user"	netread	database.postgres.user	runs
+"database postgres user"	read	database.postgres.user	runs
+"database postgres user"	shell	database.postgres.user	runs
 "database postgres"	full	database.postgres	runs
 "database postgres"	netread	database.postgres	runs
 "database postgres"	read	database.postgres	runs
@@ -1758,6 +1846,30 @@
 "database sqlserver test"	netread	database.sqlserver.test	runs
 "database sqlserver test"	read	database.sqlserver.test	runs
 "database sqlserver test"	shell	database.sqlserver.test	runs
+"database sqlserver user --help"	full	database.sqlserver.user	runs
+"database sqlserver user --help"	netread	database.sqlserver.user	runs
+"database sqlserver user --help"	read	database.sqlserver.user	runs
+"database sqlserver user --help"	shell	database.sqlserver.user	runs
+"database sqlserver user add --help"	full	database.sqlserver.user.add	runs
+"database sqlserver user add --help"	netread	database.sqlserver.user.add	runs
+"database sqlserver user add --help"	read	database.sqlserver.user.add	runs
+"database sqlserver user add --help"	shell	database.sqlserver.user.add	runs
+"database sqlserver user add"	full	database.sqlserver.user.add	runs
+"database sqlserver user add"	netread	database.sqlserver.user.add	SSH_GATE_READ_ONLY|komando database sqlserver user add is refused for a read-only key: it changes something
+"database sqlserver user add"	read	database.sqlserver.user.add	SSH_GATE_READ_ONLY|komando database sqlserver user add is refused for a read-only key: it changes something
+"database sqlserver user add"	shell	database.sqlserver.user.add	runs
+"database sqlserver user edit --help"	full	database.sqlserver.user.edit	runs
+"database sqlserver user edit --help"	netread	database.sqlserver.user.edit	runs
+"database sqlserver user edit --help"	read	database.sqlserver.user.edit	runs
+"database sqlserver user edit --help"	shell	database.sqlserver.user.edit	runs
+"database sqlserver user edit"	full	database.sqlserver.user.edit	runs
+"database sqlserver user edit"	netread	database.sqlserver.user.edit	SSH_GATE_READ_ONLY|komando database sqlserver user edit is refused for a read-only key: it changes something
+"database sqlserver user edit"	read	database.sqlserver.user.edit	SSH_GATE_READ_ONLY|komando database sqlserver user edit is refused for a read-only key: it changes something
+"database sqlserver user edit"	shell	database.sqlserver.user.edit	runs
+"database sqlserver user"	full	database.sqlserver.user	runs
+"database sqlserver user"	netread	database.sqlserver.user	runs
+"database sqlserver user"	read	database.sqlserver.user	runs
+"database sqlserver user"	shell	database.sqlserver.user	runs
 "database sqlserver"	full	database.sqlserver	runs
 "database sqlserver"	netread	database.sqlserver	runs
 "database sqlserver"	read	database.sqlserver	runs
@@ -1766,150 +1878,6 @@
 "database"	netread	database	runs
 "database"	read	database	runs
 "database"	shell	database	runs
-"db --help"	full	db	runs
-"db --help"	netread	db	runs
-"db --help"	read	db	runs
-"db --help"	shell	db	runs
-"db activity --help"	full	db.activity	runs
-"db activity --help"	netread	db.activity	runs
-"db activity --help"	read	db.activity	runs
-"db activity --help"	shell	db.activity	runs
-"db activity"	full	db.activity	runs
-"db activity"	netread	db.activity	runs
-"db activity"	read	db.activity	runs
-"db activity"	shell	db.activity	runs
-"db explain --analyze"	full	db.explain	runs
-"db explain --analyze"	netread	db.explain	SSH_GATE_READ_ONLY|komando db explain is refused for a read-only key: with --analyze it can change something
-"db explain --analyze"	read	db.explain	SSH_GATE_READ_ONLY|komando db explain is refused for a read-only key: with --analyze it can change something
-"db explain --analyze"	shell	db.explain	runs
-"db explain --help"	full	db.explain	runs
-"db explain --help"	netread	db.explain	runs
-"db explain --help"	read	db.explain	runs
-"db explain --help"	shell	db.explain	runs
-"db explain --read-only"	full	db.explain	runs
-"db explain --read-only"	netread	db.explain	runs
-"db explain --read-only"	read	db.explain	runs
-"db explain --read-only"	shell	db.explain	runs
-"db explain --refresh"	full	db.explain	runs
-"db explain --refresh"	netread	db.explain	runs
-"db explain --refresh"	read	db.explain	runs
-"db explain --refresh"	shell	db.explain	runs
-"db explain --write"	full	db.explain	runs
-"db explain --write"	netread	db.explain	SSH_GATE_READ_ONLY|komando db explain is refused for a read-only key: with --write it can change something
-"db explain --write"	read	db.explain	SSH_GATE_READ_ONLY|komando db explain is refused for a read-only key: with --write it can change something
-"db explain --write"	shell	db.explain	runs
-"db explain"	full	db.explain	runs
-"db explain"	netread	db.explain	runs
-"db explain"	read	db.explain	runs
-"db explain"	shell	db.explain	runs
-"db grant --help"	full	db.grant	runs
-"db grant --help"	netread	db.grant	runs
-"db grant --help"	read	db.grant	runs
-"db grant --help"	shell	db.grant	runs
-"db grant"	full	db.grant	runs
-"db grant"	netread	db.grant	SSH_GATE_READ_ONLY|komando db grant is refused for a read-only key: it changes something
-"db grant"	read	db.grant	SSH_GATE_READ_ONLY|komando db grant is refused for a read-only key: it changes something
-"db grant"	shell	db.grant	runs
-"db info --help"	full	db.info	runs
-"db info --help"	netread	db.info	runs
-"db info --help"	read	db.info	runs
-"db info --help"	shell	db.info	runs
-"db info"	full	db.info	runs
-"db info"	netread	db.info	runs
-"db info"	read	db.info	runs
-"db info"	shell	db.info	runs
-"db kill --help"	full	db.kill	runs
-"db kill --help"	netread	db.kill	runs
-"db kill --help"	read	db.kill	runs
-"db kill --help"	shell	db.kill	runs
-"db kill"	full	db.kill	runs
-"db kill"	netread	db.kill	SSH_GATE_READ_ONLY|komando db kill is refused for a read-only key: it changes something
-"db kill"	read	db.kill	SSH_GATE_READ_ONLY|komando db kill is refused for a read-only key: it changes something
-"db kill"	shell	db.kill	runs
-"db locks --help"	full	db.locks	runs
-"db locks --help"	netread	db.locks	runs
-"db locks --help"	read	db.locks	runs
-"db locks --help"	shell	db.locks	runs
-"db locks"	full	db.locks	runs
-"db locks"	netread	db.locks	runs
-"db locks"	read	db.locks	runs
-"db locks"	shell	db.locks	runs
-"db revoke --help"	full	db.revoke	runs
-"db revoke --help"	netread	db.revoke	runs
-"db revoke --help"	read	db.revoke	runs
-"db revoke --help"	shell	db.revoke	runs
-"db revoke"	full	db.revoke	runs
-"db revoke"	netread	db.revoke	SSH_GATE_READ_ONLY|komando db revoke is refused for a read-only key: it changes something
-"db revoke"	read	db.revoke	SSH_GATE_READ_ONLY|komando db revoke is refused for a read-only key: it changes something
-"db revoke"	shell	db.revoke	runs
-"db schema --help"	full	db.schema	runs
-"db schema --help"	netread	db.schema	runs
-"db schema --help"	read	db.schema	runs
-"db schema --help"	shell	db.schema	runs
-"db schema"	full	db.schema	runs
-"db schema"	netread	db.schema	runs
-"db schema"	read	db.schema	runs
-"db schema"	shell	db.schema	runs
-"db sizes --help"	full	db.sizes	runs
-"db sizes --help"	netread	db.sizes	runs
-"db sizes --help"	read	db.sizes	runs
-"db sizes --help"	shell	db.sizes	runs
-"db sizes"	full	db.sizes	runs
-"db sizes"	netread	db.sizes	runs
-"db sizes"	read	db.sizes	runs
-"db sizes"	shell	db.sizes	runs
-"db user --help"	full	db.user	runs
-"db user --help"	netread	db.user	runs
-"db user --help"	read	db.user	runs
-"db user --help"	shell	db.user	runs
-"db user add --help"	full	db.user.add	runs
-"db user add --help"	netread	db.user.add	runs
-"db user add --help"	read	db.user.add	runs
-"db user add --help"	shell	db.user.add	runs
-"db user add"	full	db.user.add	runs
-"db user add"	netread	db.user.add	SSH_GATE_READ_ONLY|komando db user add is refused for a read-only key: it changes something
-"db user add"	read	db.user.add	SSH_GATE_READ_ONLY|komando db user add is refused for a read-only key: it changes something
-"db user add"	shell	db.user.add	runs
-"db user list --help"	full	db.user.list	runs
-"db user list --help"	netread	db.user.list	runs
-"db user list --help"	read	db.user.list	runs
-"db user list --help"	shell	db.user.list	runs
-"db user list"	full	db.user.list	runs
-"db user list"	netread	db.user.list	runs
-"db user list"	read	db.user.list	runs
-"db user list"	shell	db.user.list	runs
-"db user passwd --help"	full	db.user.passwd	runs
-"db user passwd --help"	netread	db.user.passwd	runs
-"db user passwd --help"	read	db.user.passwd	runs
-"db user passwd --help"	shell	db.user.passwd	runs
-"db user passwd"	full	db.user.passwd	runs
-"db user passwd"	netread	db.user.passwd	SSH_GATE_READ_ONLY|komando db user passwd is refused for a read-only key: it changes something
-"db user passwd"	read	db.user.passwd	SSH_GATE_READ_ONLY|komando db user passwd is refused for a read-only key: it changes something
-"db user passwd"	shell	db.user.passwd	runs
-"db user rm --help"	full	db.user.rm	runs
-"db user rm --help"	netread	db.user.rm	runs
-"db user rm --help"	read	db.user.rm	runs
-"db user rm --help"	shell	db.user.rm	runs
-"db user rm"	full	db.user.rm	runs
-"db user rm"	netread	db.user.rm	SSH_GATE_READ_ONLY|komando db user rm is refused for a read-only key: it changes something
-"db user rm"	read	db.user.rm	SSH_GATE_READ_ONLY|komando db user rm is refused for a read-only key: it changes something
-"db user rm"	shell	db.user.rm	runs
-"db user show --help"	full	db.user.show	runs
-"db user show --help"	netread	db.user.show	runs
-"db user show --help"	read	db.user.show	runs
-"db user show --help"	shell	db.user.show	runs
-"db user show"	full	db.user.show	runs
-"db user show"	netread	db.user.show	runs
-"db user show"	read	db.user.show	runs
-"db user show"	shell	db.user.show	runs
-"db user"	full	db.user	runs
-"db user"	netread	db.user	runs
-"db user"	read	db.user	runs
-"db user"	shell	db.user	runs
-"db"	full	db	runs
-"db"	netread	db	runs
-"db"	read	db	runs
-"db"	shell	db	runs
 "docker --help"	full	docker	runs
 "docker --help"	netread	docker	runs
 "docker --help"	read	docker	runs
@@ -2222,22 +2190,6 @@
 "host --help"	netread	host	runs
 "host --help"	read	host	runs
 "host --help"	shell	host	runs
-"host ca --help"	full	host.ca	runs
-"host ca --help"	netread	host.ca	runs
-"host ca --help"	read	host.ca	runs
-"host ca --help"	shell	host.ca	runs
-"host ca revoke --help"	full	host.ca.revoke	runs
-"host ca revoke --help"	netread	host.ca.revoke	runs
-"host ca revoke --help"	read	host.ca.revoke	runs
-"host ca revoke --help"	shell	host.ca.revoke	runs
-"host ca revoke"	full	host.ca.revoke	SSH_GATE_REFUSED|komando host ca revoke is refused for a key: it changes komando's own setup on this computer (servers, VPNs, settings, rules, secrets, keys, recipes or komando itself); the gate runs commands on servers, not on this computer
-"host ca revoke"	netread	host.ca.revoke	SSH_GATE_REFUSED|komando host ca revoke is refused for a key: it changes komando's own setup on this computer (servers, VPNs, settings, rules, secrets, keys, recipes or komando itself); the gate runs commands on servers, not on this computer
-"host ca revoke"	read	host.ca.revoke	SSH_GATE_REFUSED|komando host ca revoke is refused for a key: it changes komando's own setup on this computer (servers, VPNs, settings, rules, secrets, keys, recipes or komando itself); the gate runs commands on servers, not on this computer
-"host ca revoke"	shell	host.ca.revoke	SSH_GATE_REFUSED|komando host ca revoke is refused for a key: it changes komando's own setup on this computer (servers, VPNs, settings, rules, secrets, keys, recipes or komando itself); the gate runs commands on servers, not on this computer
-"host ca"	full	host.ca	runs
-"host ca"	netread	host.ca	runs
-"host ca"	read	host.ca	runs
-"host ca"	shell	host.ca	runs
 "host ssh --help"	full	host.ssh	runs
 "host ssh --help"	netread	host.ssh	runs
 "host ssh --help"	read	host.ssh	runs
@@ -2374,14 +2326,6 @@
 "host ssh"	netread	host.ssh	runs
 "host ssh"	read	host.ssh	runs
 "host ssh"	shell	host.ssh	runs
-"host ssh-command --help"	full	host.ssh-command	runs
-"host ssh-command --help"	netread	host.ssh-command	runs
-"host ssh-command --help"	read	host.ssh-command	runs
-"host ssh-command --help"	shell	host.ssh-command	runs
-"host ssh-command"	full	host.ssh-command	runs
-"host ssh-command"	netread	host.ssh-command	runs
-"host ssh-command"	read	host.ssh-command	runs
-"host ssh-command"	shell	host.ssh-command	runs
 "host winrm --help"	full	host.winrm	runs
 "host winrm --help"	netread	host.winrm	runs
 "host winrm --help"	read	host.winrm	runs
@@ -3630,14 +3574,6 @@
 "registry"	netread	registry	runs
 "registry"	read	registry	runs
 "registry"	shell	registry	runs
-"rename --help"	full	rename	runs
-"rename --help"	netread	rename	runs
-"rename --help"	read	rename	runs
-"rename --help"	shell	rename	runs
-"rename"	full	rename	SSH_GATE_REFUSED|komando rename is refused for a key: it changes komando's own setup on this computer (servers, VPNs, settings, rules, secrets, keys, recipes or komando itself); the gate runs commands on servers, not on this computer
-"rename"	netread	rename	SSH_GATE_REFUSED|komando rename is refused for a key: it changes komando's own setup on this computer (servers, VPNs, settings, rules, secrets, keys, recipes or komando itself); the gate runs commands on servers, not on this computer
-"rename"	read	rename	SSH_GATE_REFUSED|komando rename is refused for a key: it changes komando's own setup on this computer (servers, VPNs, settings, rules, secrets, keys, recipes or komando itself); the gate runs commands on servers, not on this computer
-"rename"	shell	rename	SSH_GATE_REFUSED|komando rename is refused for a key: it changes komando's own setup on this computer (servers, VPNs, settings, rules, secrets, keys, recipes or komando itself); the gate runs commands on servers, not on this computer
 "schema --help"	full	schema	runs
 "schema --help"	netread	schema	runs
 "schema --help"	read	schema	runs
@@ -3646,30 +3582,6 @@
 "schema"	netread	schema	runs
 "schema"	read	schema	runs
 "schema"	shell	schema	runs
-"secret --help"	full	secret	runs
-"secret --help"	netread	secret	runs
-"secret --help"	read	secret	runs
-"secret --help"	shell	secret	runs
-"secret check --help"	full	secret.check	SSH_GATE_REFUSED|komando secret check needs a person at a terminal on this computer; a key cannot run it
-"secret check --help"	netread	secret.check	SSH_GATE_REFUSED|komando secret check needs a person at a terminal on this computer; a key cannot run it
-"secret check --help"	read	secret.check	SSH_GATE_REFUSED|komando secret check needs a person at a terminal on this computer; a key cannot run it
-"secret check --help"	shell	secret.check	SSH_GATE_REFUSED|komando secret check needs a person at a terminal on this computer; a key cannot run it
-"secret check"	full	secret.check	SSH_GATE_REFUSED|komando secret check needs a person at a terminal on this computer; a key cannot run it
-"secret check"	netread	secret.check	SSH_GATE_REFUSED|komando secret check needs a person at a terminal on this computer; a key cannot run it
-"secret check"	read	secret.check	SSH_GATE_REFUSED|komando secret check needs a person at a terminal on this computer; a key cannot run it
-"secret check"	shell	secret.check	SSH_GATE_REFUSED|komando secret check needs a person at a terminal on this computer; a key cannot run it
-"secret cp --help"	full	secret.cp	runs
-"secret cp --help"	netread	secret.cp	runs
-"secret cp --help"	read	secret.cp	runs
-"secret cp --help"	shell	secret.cp	runs
-"secret cp"	full	secret.cp	SSH_GATE_REFUSED|komando secret cp is refused for a key: it changes komando's own setup on this computer (servers, VPNs, settings, rules, secrets, keys, recipes or komando itself); the gate runs commands on servers, not on this computer
-"secret cp"	netread	secret.cp	SSH_GATE_REFUSED|komando secret cp is refused for a key: it changes komando's own setup on this computer (servers, VPNs, settings, rules, secrets, keys, recipes or komando itself); the gate runs commands on servers, not on this computer
-"secret cp"	read	secret.cp	SSH_GATE_REFUSED|komando secret cp is refused for a key: it changes komando's own setup on this computer (servers, VPNs, settings, rules, secrets, keys, recipes or komando itself); the gate runs commands on servers, not on this computer
-"secret cp"	shell	secret.cp	SSH_GATE_REFUSED|komando secret cp is refused for a key: it changes komando's own setup on this computer (servers, VPNs, settings, rules, secrets, keys, recipes or komando itself); the gate runs commands on servers, not on this computer
-"secret"	full	secret	runs
-"secret"	netread	secret	runs
-"secret"	read	secret	runs
-"secret"	shell	secret	runs
 "snippet --help"	full	snippet	runs
 "snippet --help"	netread	snippet	runs
 "snippet --help"	read	snippet	runs

@@ -82,8 +82,9 @@ licenses: ## Write dist/THIRD_PARTY_LICENSES (licenses of everything built into 
 
 # a release binary, as `make bins` and `make dist` build it
 GOBUILD = CGO_ENABLED=0 go build -trimpath -ldflags "$(LDFLAGS)"
-# NOLAB FILE: a release binary never knows the e2e lab's variable
-# (internal/store/home_lab.go and its build tag), however the build was set up
+# NOLAB FILE: a release binary never knows the e2e lab's variables
+# (internal/store/home_lab.go, internal/releasesig/keys_lab.go and their
+# build tag), however the build was set up
 NOLAB = scripts/no-lab-build.sh
 OUT ?= bins
 

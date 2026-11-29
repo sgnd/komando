@@ -18,8 +18,7 @@ func init() {
 			}
 			return gs
 		}, next: []string{"test {}", "conn show {}"}},
-		"conn edit":  edit,
-		"conn kinds": {},
+		"conn edit": edit,
 		"conn list": {args: []formArg{{ask: "Which conns? (leave empty for all)", pick: "conn", free: true,
 			help: "Pick one, or type @group, kind:postgres or several names separated by commas."}}},
 		"conn rename": {args: []formArg{{ask: "Which conn do you want to rename?", pick: "conn",

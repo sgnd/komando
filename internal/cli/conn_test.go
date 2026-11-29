@@ -180,10 +180,10 @@ func TestActionCommandsUseWhatTheyCan(t *testing.T) {
 	if e := toErr(err); err == nil || e.Code != "NO_MATCHING_TARGETS" || !strings.Contains(e.Hint, "komando host ssh exec") {
 		t.Errorf("expected NO_MATCHING_TARGETS with an exec hint, got %v", err)
 	}
-	// a database given to a cache command points to `komando db`
+	// a database given to a cache command points to `komando database`
 	_, err = singleConn(tcl, st, "prod-db", "cache")
-	if e := toErr(err); err == nil || e.Code != "NO_MATCHING_TARGETS" || !strings.Contains(e.Hint, "komando db") {
-		t.Errorf("expected a hint to use komando db, got %v", err)
+	if e := toErr(err); err == nil || e.Code != "NO_MATCHING_TARGETS" || !strings.Contains(e.Hint, "komando database") {
+		t.Errorf("expected a hint to use komando database, got %v", err)
 	}
 }
 

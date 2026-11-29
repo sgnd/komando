@@ -66,7 +66,7 @@ func TestMain(m *testing.M) {
 	// screen (NEEDS_PERSON) unless a test stands in for the person
 	askLoginOnScreen = func(*call, string) (string, bool, bool) { return "", false, false }
 	// a new vault never puts its key in the login keychain of whoever runs
-	// the tests (secret_keychain_test.go uses stand-ins)
+	// the tests (credential_keychain_test.go uses stand-ins)
 	os.Setenv("KOMANDO_KEYCHAIN", "off")
 	// an agent's KOMANDO_KEYCHAIN=off still reads the store's change count
 	// from the keychain (vault.countOff); the tests that run as an agent

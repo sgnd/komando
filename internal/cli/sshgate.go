@@ -5,10 +5,12 @@ import (
 	"fmt"
 	"os"
 	"regexp"
+	"slices"
 	"strings"
 	"syscall"
 	"time"
 
+	"github.com/sgnd/komando/internal/capability"
 	"github.com/sgnd/komando/internal/engine"
 	"github.com/sgnd/komando/internal/version"
 
@@ -68,8 +70,7 @@ var gateReadForm = map[safetyKey]func(c *cobra.Command) string{
 	{"database", "", "query"}:         noFlag("write"),
 	{"cache", "", "raw"}:              noFlag("write"),
 	{"cluster", "", "raw"}:            noFlag("write"),
-	{"database", "", "explain"}:       noFlag("write", "analyze"), // --analyze runs the statement
-	{"host", "package", "upgradable"}: noFlag("refresh"),          // refreshes the package index
+	{"host", "package", "upgradable"}: noFlag("refresh"), // refreshes the package index
 	{"host", "package", "security"}:   noFlag("refresh"),
 	{"snippet", "", "exec"}:           gateRecipeWrites,
 	{"", "", "copy"}:                  gateCopyWrites,
@@ -114,8 +115,8 @@ var gateOnServers = map[safetyKey]func(c *cobra.Command) string{
 	{"host", "file", "chmod"}: nil, {"host", "file", "mkdir"}: nil, {"host", "file", "mv"}: nil, {"host", "file", "replace"}: nil, {"host", "file", "restore"}: nil, {"host", "file", "rm"}: nil, {"host", "file", "write"}: nil,
 	{"host", "package", "install"}: nil, {"host", "package", "rm"}: nil, {"host", "package", "security"}: nil, {"host", "package", "update"}: nil, {"host", "package", "upgradable"}: nil, {"host", "package", "upgrade"}: nil,
 	{"credential", "key", "install"}: gateSetDefault, {"credential", "key", "uninstall"}: nil,
-	{"database", "", "explain"}: nil, {"database", "", "grant"}: nil, {"database", "", "kill"}: nil, {"database", "", "query"}: nil, {"database", "", "restore"}: nil, {"database", "", "revoke"}: nil,
-	{"database", "user", "add"}: nil, {"database", "user", "passwd"}: nil, {"database", "user", "rm"}: nil,
+	{"database", "", "query"}: nil, {"database", "", "restore"}: nil,
+	{"database", "user", "add"}: nil, {"database", "user", "edit"}: nil,
 	{"cache", "", "raw"}: nil, {"storage", "object", "create"}: nil, {"storage", "object", "move"}: nil, {"storage", "object", "delete"}: nil,
 	{"registry", "image", "copy"}: nil, {"registry", "image", "prune"}: nil, {"registry", "image", "delete"}: nil,
 	{"host", "docker", "compose"}: nil, {"host", "docker", "exec"}: nil, {"host", "docker", "prune"}: nil, {"host", "docker", "pull"}: nil, {"host", "docker", "raw"}: nil,
@@ -249,7 +250,7 @@ func noFlag(names ...string) func(c *cobra.Command) string {
 // (a shell, a login, the vault's passphrase): a key never runs them.
 var gateNeedsPerson = map[safetyKey]bool{
 	{"host", "", "shell"}: true, {"database", "", "shell"}: true, {"cluster", "", "shell"}: true, {"login", "", "aws"}: true,
-	{"config", "", "approval-code"}: true, {"config", "vault", "passphrase"}: true, {"credential", "", "check"}: true,
+	{"config", "", "approval-code"}: true, {"config", "vault", "passphrase"}: true,
 	{"", "", "ssh-gate"}: true, {"ssh-gate", "", "line"}: true,
 }
 
@@ -410,6 +411,9 @@ func gateCheckIn(sc *call, root *cobra.Command, args []string, key gateKey) (nam
 	}
 	c.InitDefaultHelpFlag()
 	if err := c.ParseFlags(rest); err != nil {
+		if c.HasSubCommands() && slices.ContainsFunc(rest, func(w string) bool { return !strings.HasPrefix(w, "-") }) {
+			return "", "", gateUnknownLine(args) // a group with a word left over: no such subcommand
+		}
 		return name, "", nil // the same: a usage error, nothing runs
 	}
 	output = sc.flags.output
@@ -508,12 +512,20 @@ func gateWrites(c *cobra.Command, name string) string {
 }
 
 // gateRecipeWrites says why `snippet exec` may change something, or "": a
-// recipe komando runs as a read is marked read-only, and its filled-in
-// command passes the --read-only check.
+// built-in snippet reads when its tier is Read; a recipe komando runs as a
+// read is marked read-only, and its filled-in command passes the
+// --read-only check.
 func gateRecipeWrites(c *cobra.Command) string {
 	args := c.Flags().Args()
 	if len(args) != 2 {
 		return "" // a usage error: nothing runs
+	}
+	// exec runs the built-in before it looks for a recipe of that name
+	if b, ok := builtinSnippets.Lookup(args[0]); ok && snippetsOn {
+		if b.Tier != capability.Read {
+			return "the built-in snippet " + b.Name + " is not a read"
+		}
+		return ""
 	}
 	st, err := store.Load()
 	if err != nil {

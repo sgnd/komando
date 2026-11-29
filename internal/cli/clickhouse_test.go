@@ -67,8 +67,6 @@ func TestClickHouseConnsCheckTLS(t *testing.T) {
 	// what ClickHouse cannot do says so before connecting
 	wantCode(t, "USAGE", "database", "clickhouse", "backup", "c-local")  // no backup leaf+"/c.sql")
 	wantCode(t, "USAGE", "database", "clickhouse", "restore", "c-local") // no restore leaf
-	wantCode(t, "NOT_SUPPORTED", "db", "explain", "c-local", "select 1", "--analyze")
-	wantCode(t, "NOT_SUPPORTED", "db", "kill", "c-local", "42", "--session")
 	wantCode(t, "USAGE", "conn", "add", "c-native", "clickhouse://app@ch.example.com:9000/db")
 }
 

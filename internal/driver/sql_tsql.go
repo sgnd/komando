@@ -39,8 +39,8 @@ var tsqlFirst = map[string]bool{
 // tsqlTx end or start a transaction wherever they stand.
 var tsqlTx = map[string]bool{"BEGIN": true, "COMMIT": true, "ROLLBACK": true, "SAVE": true, "TRAN": true, "TRANSACTION": true}
 
-// planSettings would turn db explain's SET SHOWPLAN_TEXT off, or change
-// whether statements run at all.
+// planSettings change whether the statements after them run at all, while
+// komando rates them as statements that run.
 var planSettings = map[string]bool{
 	"SHOWPLAN_TEXT": true, "SHOWPLAN_ALL": true, "SHOWPLAN_XML": true, "NOEXEC": true, "PARSEONLY": true, "FMTONLY": true,
 }
@@ -297,11 +297,15 @@ func tsqlStatement(ts []token, risk Risk, rules []string) (Risk, []string, error
 		case tsqlTx[w] && !(w == "ROLLBACK" && word(i-1) == "WITH"): // ALTER DATABASE ... WITH ROLLBACK IMMEDIATE
 			return 0, nil, out.Errf(out.ExitUsage, "SQL_TX_CONTROL",
 				"leave transactions to komando, and send each statement on its own (BEGIN ... END blocks and TRY ... CATCH belong in a stored procedure)",
-				"%s is not allowed in komando db", w)
-		case txSettings[w] || planSettings[w]:
+				"%s is not allowed in komando database query", w)
+		case txSettings[w]:
 			return 0, nil, out.Errf(out.ExitUsage, "SQL_TX_CONTROL",
-				"leave this setting to komando: it runs SQL in its own transaction, and `komando db explain` shows plans",
-				"changing %s is not allowed in komando db", strings.ToLower(w))
+				"leave this setting to komando: it sets the transaction itself",
+				"changing %s is not allowed in komando database query", strings.ToLower(w))
+		case planSettings[w]:
+			return 0, nil, out.Errf(out.ExitUsage, "SQL_TX_CONTROL",
+				"send the statement without it: a plan setting would leave the statements after it unrun or only planned, and komando has no plan view on SQL Server",
+				"changing %s is not allowed in komando database query", strings.ToLower(w))
 		case (w == "EXEC" || w == "EXECUTE") && !privilegeList, w == "CALL" && i > 0 && ts[i-1].punct == '{':
 			flag("sql-opaque")
 		case w == "KILL" || w == "SHUTDOWN":
@@ -458,30 +462,4 @@ func tsqlPlaceholders(toks [][]token) (int, bool) {
 		}
 	}
 	return n, true
-}
-
-// PlanOnly is plan for SQL that SQL Server or Oracle only plans (SET
-// SHOWPLAN_TEXT ON, EXPLAIN PLAN; db explain) or BigQuery dry-runs: a
-// statement that the rollback would undo reads, and so does Oracle DDL
-// that EXPLAIN PLAN takes and any BigQuery statement a dry run takes.
-// Statements that may act outside the transaction keep their rating.
-func PlanOnly(plan SQLPlan) SQLPlan {
-	plan.Risk = RiskRead
-	lowered := true
-	for i, s := range plan.Statements {
-		if plan.kind == "oracle" && s.NoTx && !s.NoRollback && oracleExplainable(s.SQL) || plan.kind == "bigquery" && !s.NoRollback {
-			s.NoTx = false // EXPLAIN PLAN (a dry run) does not run it, so nothing commits
-			plan.Statements[i] = s
-		}
-		if s.NoTx || s.NoRollback {
-			lowered = false
-			plan.Risk = max(plan.Risk, s.Risk)
-			continue
-		}
-		plan.Statements[i].Risk = RiskRead
-	}
-	if lowered {
-		plan.RuleIDs, plan.Reasons = nil, nil
-	}
-	return plan
 }

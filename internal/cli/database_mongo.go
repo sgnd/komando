@@ -15,10 +15,9 @@ import (
 )
 
 // MongoDB conns are database conns: `database mongodb query` takes a
-// command document instead of SQL, `db schema` and `db info` describe the
-// database, `db explain` shows a read's plan, `db activity` what runs now,
-// `db kill` stops an operation and `db user list` and `show` read the
-// users. The SQL-only commands (backup, sizes, user changes, ...) say so.
+// command document instead of SQL (find, aggregate, listCollections,
+// currentOp, killOp, usersInfo ...). The SQL-only commands (backup,
+// restore, shell) say so.
 
 // mongoConn is the conn expr picks, when it is a MongoDB conn.
 func mongoConn(cl *call, expr string) (*store.State, *store.Conn, bool) {
@@ -124,6 +123,9 @@ func runMongoQuery(cl *call, ctx context.Context, name string, st *store.State, 
 	data := mongoQueryData{Conn: c.Name, Database: cmp.Or(db, mongoDB(c)), Command: cmd[0].Key, Risk: v.Risk.String(), Write: f.write, DryRun: cl.dryRun()}
 	if f.write {
 		v.Risk = max(v.Risk, driver.RiskWrite)
+		if user, ok := cmd[0].Value.(string); ok && cmd[0].Key == "dropUser" {
+			askTypes(cl, []string{user}, "database users")
+		}
 		if err := GuardConns(cl, st, []*store.Conn{c}, v); err != nil {
 			return fail(err)
 		}
@@ -157,154 +159,6 @@ func mongoDB(c *store.Conn) string {
 	return "admin"
 }
 
-type mongoSchemaData struct {
-	Conn        string                `json:"conn"`
-	Database    string                `json:"database"`
-	Collections []dbx.MongoCollection `json:"collections"`
-}
-
-func runMongoSchema(cl *call, ctx context.Context, st *store.State, c *store.Conn, names []string) error {
-	m, closeM, err := openMongo(cl, ctx, st, c)
-	if err != nil {
-		return err
-	}
-	defer closeM()
-	cols, err := dbx.MongoSchema(ctx, m, names)
-	audit(cl, st, "db.schema", nil, "", err == nil, map[string]any{"conns": []string{c.Name}})
-	if err != nil {
-		return err
-	}
-	cl.out.Print("db.schema", mongoSchemaData{Conn: c.Name, Database: m.DB, Collections: cols}, nil)
-	return nil
-}
-
-func runMongoInfo(cl *call, ctx context.Context, st *store.State, c *store.Conn) error {
-	m, closeM, err := openMongo(cl, ctx, st, c)
-	if err != nil {
-		return err
-	}
-	defer closeM()
-	res, err := dbx.MongoInfo(ctx, m)
-	if err != nil {
-		return err
-	}
-	res["conn"], res["kind"] = c.Name, c.Kind
-	cl.out.Print("db.info", res, nil)
-	return nil
-}
-
-// mongoExplainData is db explain's answer for MongoDB: the plan document.
-type mongoExplainData struct {
-	Conn     string `json:"conn"`
-	Database string `json:"database"`
-	Command  string `json:"command"`
-	Plan     any    `json:"plan"`
-}
-
-func (d mongoExplainData) Text() string {
-	b, _ := json.MarshalIndent(d.Plan, "", "  ")
-	return string(b) + "\n"
-}
-
-// runMongoExplain asks MongoDB for the plan of a read command (find,
-// aggregate, count, distinct); --analyze runs it and adds what it did
-// (executionStats). A command that writes is refused: explain would not
-// show its plan without running parts of it.
-func runMongoExplain(cl *call, ctx context.Context, st *store.State, c *store.Conn, text string, analyze bool) error {
-	cmd, db, err := dbx.ParseMongoCommand(text)
-	if err != nil {
-		return err
-	}
-	if v := dbx.ClassifyMongo(cmd); v.Risk > driver.RiskRead {
-		return out.Usage("db explain shows the plan of a read (find, aggregate, count, distinct); %s writes", cmd[0].Key)
-	}
-	m, closeM, err := openMongo(cl, ctx, st, c)
-	if err != nil {
-		return err
-	}
-	defer closeM()
-	plan, err := dbx.MongoExplain(ctx, m, db, cmd, analyze)
-	audit(cl, st, "db.explain", nil, "", err == nil, map[string]any{"conns": []string{c.Name}, "mongo_command": cmd[0].Key})
-	if err != nil {
-		return err
-	}
-	cl.out.Print("db.explain", mongoExplainData{Conn: c.Name, Database: cmp.Or(db, m.DB), Command: cmd[0].Key, Plan: plan}, nil)
-	return nil
-}
-
-// runMongoActivity is db activity for MongoDB (currentOp).
-func runMongoActivity(cl *call, ctx context.Context, st *store.State, c *store.Conn, all bool, limit int) error {
-	m, closeM, err := openMongo(cl, ctx, st, c)
-	if err != nil {
-		return err
-	}
-	defer closeM()
-	rows, err := dbx.MongoActivity(ctx, m, all)
-	if err != nil {
-		return err
-	}
-	rows = cutRows(cl, rows, limit)
-	cl.out.Print("db.activity", activityData{Conn: c.Name, Count: len(rows), Sessions: rows}, nil)
-	return nil
-}
-
-// runMongoKill is db kill for MongoDB: killOp on one operation. The
-// safety check has run; under --dry-run it shows the operation only.
-func runMongoKill(cl *call, ctx context.Context, st *store.State, c *store.Conn, opid int64) error {
-	m, closeM, err := openMongo(cl, ctx, st, c)
-	if err != nil {
-		return err
-	}
-	defer closeM()
-	s, err := dbx.MongoSession(ctx, m, opid)
-	if err != nil {
-		return err
-	}
-	const action = "cancel query"
-	if cl.dryRun() {
-		cl.out.Print("db.kill", map[string]any{"conn": c.Name, "would": action, "session": s, "dry_run": true}, nil)
-		return nil
-	}
-	err = dbx.MongoKill(ctx, m, opid)
-	audit(cl, st, "db.kill", nil, "", err == nil, map[string]any{"conns": []string{c.Name}, "pid": opid, "action": action})
-	if err != nil {
-		return err
-	}
-	cl.out.Print("db.kill", map[string]any{"conn": c.Name, "done": action, "session": s}, nil)
-	return nil
-}
-
-// runMongoUsers is db user list for MongoDB: the users of every database.
-func runMongoUsers(cl *call, ctx context.Context, st *store.State, c *store.Conn, limit int) error {
-	m, closeM, err := openMongo(cl, ctx, st, c)
-	if err != nil {
-		return err
-	}
-	defer closeM()
-	rows, err := dbx.MongoUsers(ctx, m)
-	if err != nil {
-		return err
-	}
-	rows = cutRows(cl, rows, limit)
-	cl.out.Print("db.user.list", map[string]any{"conn": c.Name, "count": len(rows), "users": rows}, nil)
-	return nil
-}
-
-// runMongoUserShow is db user show for MongoDB: roles and the actions they give.
-func runMongoUserShow(cl *call, ctx context.Context, st *store.State, c *store.Conn, user string) error {
-	m, closeM, err := openMongo(cl, ctx, st, c)
-	if err != nil {
-		return err
-	}
-	defer closeM()
-	rows, err := dbx.MongoGrants(ctx, m, user)
-	if err != nil {
-		return err
-	}
-	cl.out.Print("db.user.show", map[string]any{"conn": c.Name, "user": user, "grants": rows}, nil)
-	return nil
-}
-
 // mongoLogin is `conn test`'s login check for a MongoDB conn, on the path
 // the test already opened.
 func mongoLogin(cl *call, ctx context.Context, c *store.Conn, a *access, r *connTestResult) error {
@@ -330,22 +184,22 @@ func noDumpTool(t driver.Target) error {
 	}
 	if t.Kind.Name == "clickhouse" {
 		return out.Errf(out.ExitUsage, "NOT_SUPPORTED",
-			"ClickHouse backs up with its own BACKUP TABLE or DATABASE ... TO Disk('backups', 'name.zip') (or S3), which the server writes itself: run it with `komando database clickhouse query CONN --write` (it needs --allow-dangerous, so ask the user first); for a few rows, `komando database clickhouse query CONN -o csv` is a copy on this computer",
+			"ClickHouse backs up with its own BACKUP TABLE or DATABASE ... TO Disk('backups', 'name.zip') (or S3), which the server writes itself: run it with `komando database clickhouse query NAME --write` (it needs --allow-dangerous, so ask the user first); for a few rows, `komando database clickhouse query NAME -o csv` is a copy on this computer",
 			"backup and restore are not available for ClickHouse")
 	}
 	if t.Kind.Name == "snowflake" {
 		return out.Errf(out.ExitUsage, "NOT_SUPPORTED",
-			"Snowflake unloads tables itself: COPY INTO @STAGE FROM TABLE writes files to a stage (run it with `komando database snowflake query CONN --write`; it needs --allow-dangerous, so ask the user first), and Time Travel or CLONE keeps a copy inside Snowflake; for a few rows, `komando database snowflake query CONN -o csv` is a copy on this computer",
+			"Snowflake unloads tables itself: COPY INTO @STAGE FROM TABLE writes files to a stage (run it with `komando database snowflake query NAME --write`; it needs --allow-dangerous, so ask the user first), and Time Travel or CLONE keeps a copy inside Snowflake; for a few rows, `komando database snowflake query NAME -o csv` is a copy on this computer",
 			"backup and restore are not available for Snowflake")
 	}
 	if t.Kind.Name == "bigquery" {
 		return out.Errf(out.ExitUsage, "NOT_SUPPORTED",
-			"BigQuery exports tables itself: EXPORT DATA OPTIONS (uri = 'gs://BUCKET/PATH/*.parquet', format = 'PARQUET') AS SELECT ... writes files to Cloud Storage (run it with `komando database bigquery query CONN --write`; it needs --allow-dangerous, so ask the user first), then `komando storage` fetches them; table snapshots and time travel keep a copy inside BigQuery; for a few rows, `komando database bigquery query CONN -o csv` is a copy on this computer",
+			"BigQuery exports tables itself: EXPORT DATA OPTIONS (uri = 'gs://BUCKET/PATH/*.parquet', format = 'PARQUET') AS SELECT ... writes files to Cloud Storage (run it with `komando database bigquery query NAME --write`; it needs --allow-dangerous, so ask the user first), then `komando storage` fetches them; table snapshots and time travel keep a copy inside BigQuery; for a few rows, `komando database bigquery query NAME -o csv` is a copy on this computer",
 			"backup and restore are not available for BigQuery")
 	}
 	if t.Kind.Name == "sqlserver" {
 		return out.Errf(out.ExitUsage, "NOT_SUPPORTED",
-			"SQL Server backs up with its own BACKUP DATABASE, which writes a .bak file on the database server: run it with `komando database sqlserver query CONN --write` (it needs --allow-dangerous, so ask the user first), then fetch the file with `komando copy` from that server",
+			"SQL Server backs up with its own BACKUP DATABASE, which writes a .bak file on the database server: run it with `komando database sqlserver query NAME --write` (it needs --allow-dangerous, so ask the user first), then fetch the file with `komando copy` from that server",
 			"backup and restore are not available for SQL Server yet")
 	}
 	return out.Usage("%s conns have no dump tool", t.Kind.Name)

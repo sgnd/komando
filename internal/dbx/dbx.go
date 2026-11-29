@@ -123,7 +123,7 @@ func Open(ctx context.Context, rawURL string, t driver.Target, password string, 
 		}
 	case "mongodb":
 		return nil, out.Errf(out.ExitUsage, "NOT_SUPPORTED",
-			"on MongoDB use `komando database mongodb query CONN '{\"find\": ...}'`, `db schema` and `db info`; for a backup, run mongodump on a server with `komando host ssh exec`",
+			"on MongoDB use `komando database mongodb query NAME '{\"find\": ...}'`; for a backup, run mongodump on a server with `komando host ssh exec`",
 			"this db command is for SQL databases, not MongoDB")
 	default:
 		return nil, out.Usage("%s conns do not take SQL", t.Kind.Name)
@@ -217,11 +217,6 @@ type Options struct {
 	MaxBytes int // rough cap on the JSON size of all rows
 	Timeout  time.Duration
 	Args     []any
-	// Showplan is db explain on SQL Server and Oracle: "text" plans each
-	// statement without running it (SET SHOWPLAN_TEXT, EXPLAIN PLAN);
-	// "profile" (SQL Server) runs it and returns the plan with real row
-	// counts (SET STATISTICS PROFILE). On BigQuery "text" is a dry run.
-	Showplan string
 	// MaxBilled is the most a BigQuery query may read (--max-bytes): 0 is
 	// BQDefaultMaxBytes, below 0 no cap.
 	MaxBilled int64
@@ -343,7 +338,7 @@ func runPlan(ctx context.Context, db *sql.DB, kind string, plan driver.SQLPlan, 
 	if err := setTimeout(ctx, tx, kind, o.Timeout, true); err != nil {
 		return nil, queryErr(kind, ctx, err)
 	}
-	if err := markTx(ctx, tx, kind, txWrites(o)); err != nil {
+	if err := markTx(ctx, tx, kind, o.Write); err != nil {
 		return nil, queryErr(kind, ctx, err)
 	}
 	for i, st := range plan.Statements {
@@ -359,7 +354,7 @@ func runPlan(ctx context.Context, db *sql.DB, kind string, plan driver.SQLPlan, 
 		if err := runStatement(ctx, tx, conn, kind, st, o, &budget, &r); err != nil {
 			return nil, queryErr(kind, ctx, err)
 		}
-		if err := stillInTx(ctx, tx, kind, txWrites(o)); err != nil {
+		if err := stillInTx(ctx, tx, kind, o.Write); err != nil {
 			if ctx.Err() != nil {
 				return nil, queryErr(kind, ctx, err)
 			}
@@ -482,12 +477,6 @@ func mysqlReadOnlySession(ctx context.Context, conn *sql.Conn) (restore func(), 
 // hidden from komando's splitter would end the read-only transaction.
 func runStatement(ctx context.Context, q querier, conn *sql.Conn, kind string, st driver.Statement, o Options, budget *int, r *StatementResult) error {
 	switch {
-	case o.Showplan != "" && kind == "sqlserver":
-		return runShowplan(ctx, q, st, o, r)
-	case o.Showplan != "" && kind == "oracle":
-		return runOraclePlan(ctx, q, st, r)
-	case o.Showplan != "" && kind == "bigquery":
-		return runBQPlan(ctx, conn, st, o, r)
 	case o.DryRun && kind == "bigquery": // BigQuery's own dry run, for reads too: it costs nothing
 		return bqDryRunOnly(ctx, conn, st, o, r)
 	case kind == "bigquery": // the driver checks the --max-bytes cap and records the bytes read in r
@@ -681,7 +670,7 @@ func queryErr(kind string, ctx context.Context, err error) error {
 		case "57014": // query_canceled (statement_timeout)
 			return out.Errf(out.ExitTimeout, "TIMEOUT", "narrow the query (WHERE, LIMIT) or raise --timeout", "%s", pe.Message)
 		}
-		return out.Errf(out.ExitRemote, "DB_ERROR", "fix the SQL; `komando db schema CONN TABLE` shows columns and types", "%s (SQLSTATE %s)", pe.Message, pe.Code)
+		return out.Errf(out.ExitRemote, "DB_ERROR", "fix the SQL; read the table's columns from the catalog with `komando database KIND query NAME`", "%s (SQLSTATE %s)", pe.Message, pe.Code)
 	}
 	switch kind {
 	case "mysql":
@@ -701,7 +690,7 @@ func queryErr(kind string, ctx context.Context, err error) error {
 	if kind == "sqlite" && (strings.Contains(msg, "readonly database") || strings.Contains(msg, "query_only")) {
 		return writeRequired("statement")
 	}
-	return out.Errf(out.ExitRemote, "DB_ERROR", "fix the SQL; `komando db schema CONN TABLE` shows columns and types", "%s", msg)
+	return out.Errf(out.ExitRemote, "DB_ERROR", "fix the SQL; read the table's columns from the catalog with `komando database KIND query NAME`", "%s", msg)
 }
 
 // pinCA makes every TLS attempt check the server's certificate against
