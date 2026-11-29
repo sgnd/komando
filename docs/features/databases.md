@@ -292,8 +292,9 @@ The seatbelts:
   dry run runs nothing and only shows the plan. A function you call by name
   (`SELECT reset_ids()`) runs, and what it does outside the transaction
   (a sequence, a file) stays.
-- `explain analyze` really runs the query, so a query that changes data
-  needs `--write` there too.
+- A plain `explain` in `database postgres query` or `database mysql query`
+  only plans, so it is a read. `explain analyze` really runs the query, so
+  one that changes data needs `--write` there too.
 
 These checks catch mistakes. For real limits, give komando a database user
 with only the rights it needs.
