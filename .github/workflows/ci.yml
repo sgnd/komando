@@ -64,6 +64,50 @@ jobs:
             KOMANDO_VERSION="$old" KOMANDO_INSTALL_DIR="$RUNNER_TEMP/old" sh
       - run: test/e2e/store_move.sh bin/komando "$RUNNER_TEMP/old/komando"
 
+  # The move to format 3 on a Mac, with the vault key and the store's change
+  # count in a keychain (test/e2e/store_move.sh with STORE_MOVE_KEYCHAIN): a
+  # test keychain file in the runner's temp folder, made and unlocked here,
+  # named by KOMANDO_KEYCHAIN, never the login keychain, never made the
+  # default or added to the search list, and deleted at the end. The
+  # keychain tests of internal/vault that are skipped unless
+  # KOMANDO_TEST_KEYCHAIN is set run here too (TestKeychainMacOS makes its
+  # own keychain file the same way). GitHub-hosted: this repository is public.
+  store-move-macos:
+    name: Store move with a keychain (macOS)
+    runs-on: macos-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: go.mod
+      - run: make build
+      - name: The last format-2 release
+        run: |
+          old=$(sed -n 's/^const LastFormat2Release = "\(v[0-9.]*\)"$/\1/p' internal/store/migrate3_fix.go)
+          [ -n "$old" ] || { echo "no LastFormat2Release in internal/store/migrate3_fix.go"; exit 1; }
+          mkdir -p "$RUNNER_TEMP/old"
+          curl --proto '=https' --tlsv1.2 -fsSL --retry 2 "https://raw.githubusercontent.com/sgnd/komando/$old/install.sh" |
+            KOMANDO_VERSION="$old" KOMANDO_INSTALL_DIR="$RUNNER_TEMP/old" sh
+      - name: Test keychain
+        run: |
+          kc="$RUNNER_TEMP/store-move.keychain-db"
+          pw=$(openssl rand -hex 16)
+          echo "::add-mask::$pw"
+          security create-keychain -p "$pw" "$kc"
+          security set-keychain-settings -t 7200 "$kc"
+          security unlock-keychain -p "$pw" "$kc"
+          echo "STORE_MOVE_KEYCHAIN=$kc" >> "$GITHUB_ENV"
+      - run: test/e2e/store_move.sh bin/komando "$RUNNER_TEMP/old/komando"
+      - run: go test -timeout 10m -run '^TestKeychainMacOS$' ./internal/vault/
+        env:
+          KOMANDO_TEST_KEYCHAIN: "1"
+      - name: Delete the test keychain
+        if: always()
+        run: security delete-keychain "$STORE_MOVE_KEYCHAIN" || true
+
   # Every system and processor komando is released for: go vet (which
   # type-checks the tests too), the tests compiled, and a build. Pure Go
   # (CGO_ENABLED=0), so one Linux runner checks them all.

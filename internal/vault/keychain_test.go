@@ -156,12 +156,17 @@ func TestKeychainMacOS(t *testing.T) {
 		t.Skip("macOS only; set KOMANDO_TEST_KEYCHAIN=1")
 	}
 	freshHome(t)
+	// TestMain points securityTool at a stand-in that fails; this opt-in test
+	// is the one that must run the real tool, against the throwaway file only.
+	savedSec := securityTool
+	securityTool = "/usr/bin/security"
+	t.Cleanup(func() { securityTool = savedSec })
 	kc := filepath.Join(t.TempDir(), "komando-test.keychain-db")
-	if out, err := exec.Command("security", "create-keychain", "-p", "test", kc).CombinedOutput(); err != nil {
+	if out, err := exec.Command(securityTool, "create-keychain", "-p", "test", kc).CombinedOutput(); err != nil {
 		t.Fatalf("%s %v", out, err)
 	}
-	defer exec.Command("security", "delete-keychain", kc).Run()
-	exec.Command("security", "unlock-keychain", "-p", "test", kc).Run()
+	defer exec.Command(securityTool, "delete-keychain", kc).Run()
+	exec.Command(securityTool, "unlock-keychain", "-p", "test", kc).Run()
 	roundTrip(t, kc)
 	if strings.Contains(keychainService(), "/") {
 		t.Error("service name carries the path")
