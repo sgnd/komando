@@ -46,7 +46,7 @@ The flags you will use most:
 |------|--------------|
 | `-g`, `--group` / `-t`, `--tag` / `--label KEY=VALUE` | Sort servers so one [target](targets.md) can pick many. |
 | `--key NAME` / `--identity PATH` | Log in with a key from komando's key list (`komando credential key`), or with a key file. |
-| `--password-ref` / `--sudo-ref` | Where the login or sudo password is kept (see [Use a password](#use-a-password)). |
+| `--credential` / `--sudo-credential` | The saved credential that holds the login or sudo password (see [Use a password](#use-a-password)). |
 | `--login ask\|password\|key\|agent` | How komando logs in, in the same words `host ssh show` prints: `ask` (you type the password at every connect, never stored: see [Type the password each time](#type-the-password-each-time---login-ask)), `password` (a stored one, with `--ask-password` or `--password-ref`), `key` (with `--key` or `--identity`), `agent` (ssh-agent and `~/.ssh` only). |
 | `--via bastion` | Reach the server through other servers or a VPN first ([tunnels](tunnels.md)). |
 | `--protected` | Mark a production server (see [Protect a production server](#protect-a-production-server)). |
@@ -471,8 +471,8 @@ komando credential password add web1-pass
 komando host ssh edit web1 --credential web1-pass
 ```
 
-A `--password-ref credential:NAME` whose secret is not in the vault yet gets a
-warning right away, with the `credential password add` command that stores it.
+A `--credential NAME` whose credential is not saved yet is refused at once,
+with the `credential password add` command that stores it.
 
 The password goes to the server's address on every login. So when an AI
 agent gives a server or conn a password reference, or moves one that has
@@ -501,13 +501,13 @@ komando host ssh edit web1 --login password --ask-password   # back to a stored 
 
 | `--login` | How komando logs in | Needs |
 |---|---|---|
-| `ask` | a person types the password at every connect; never stored | no `--password-ref` or `--ask-password` |
-| `password` | a stored password, no key | `--ask-password` or `--password-ref` (or one stored already) |
+| `ask` | a person types the password at every connect; never stored | no `--credential` or `--ask-password` |
+| `password` | a stored password, no key | `--ask-password` or `--credential` (or one stored already) |
 | `key` | a key komando names, then a stored password if there is one | `--key NAME` or `--identity PATH` (or one set already) |
 | `agent` | ssh-agent and the keys in `~/.ssh` | no key, identity or stored password |
 
 The settings say it on their own too: `--key` gives `key`,
-`--password-ref` gives `password`. `--login` clears what contradicts it
+`--credential` gives `password`. `--login` clears what contradicts it
 (`password` drops the key, `agent` drops the key and the stored password).
 A WinRM server logs in with a password: `password` or `ask`.
 
@@ -590,7 +590,7 @@ Switching a server to `--login ask` or `--login agent` unlinks its stored
 password. komando never deletes the secret itself: when no other server or
 conn uses it, the result names it in `secrets_unused` with the
 `komando credential password remove` that removes it. Setting a stored password later
-(`--password-ref`, `--ask-password`) ends `--login ask`. Changing the
+(`--credential`, `--ask-password`) ends `--login ask`. Changing the
 login of a protected server needs the same yes as any change to it.
 
 ### Two-factor logins
@@ -635,11 +635,11 @@ secrets, and where its key is kept) is on one page: [Secrets](secrets.md).
 
 ## Passwords from your password manager
 
-A password komando keeps for a server, a service or a VPN (`--password-ref`,
-`--sudo-ref`, `--psk-ref`, `--passphrase-ref`) is a credential:
-`credential:NAME`, saved with `komando credential password add NAME`. A reference to
-another store on such a flag (`env:VAR`, `op://...`) is refused with
-`REFERENCE_UNSUPPORTED`. A store that still holds one does not move to format 3:
+A password komando keeps for a server, a service or a VPN (`--credential`,
+`--sudo-credential`, `--psk-credential`, `--passphrase-credential`) is a credential:
+saved with `komando credential password add NAME` and named by NAME (kept as
+`credential:NAME`). A reference to another store on such a flag (`env:VAR`,
+`op://...`) is refused with `USAGE`. A store that still holds one does not move to format 3:
 the move changes nothing, names each server, service, VPN or key by kind and
 field, and gives the steps of the fix (the last v0.17 release and its install
 line, `komando secret set NAME` and `secret:NAME` there, then `komando update`

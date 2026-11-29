@@ -37,7 +37,7 @@ komando host ssh exec db1 --read-only -- 'df -h /var/lib/postgresql'   # SQL its
 | Flag | What it does |
 |------|--------------|
 | `-c`, `--cmd 'COMMAND'` | Give the command as one string instead of after `--`. |
-| `-s`, `--sudo` / `--sudo-user NAME` | Run as root, or as another user (uses the server's `--sudo-ref` password if set). |
+| `-s`, `--sudo` / `--sudo-user NAME` | Run as root, or as another user (uses the server's `--sudo-credential` password if set). |
 | `-C`, `--dir PATH` | Run in this folder on the server. |
 | `-e`, `--env KEY=VALUE` | Export a variable first (repeatable; a comma stays in the value). |
 | `--timeout 10m` | Time limit per server (default 5m). |
