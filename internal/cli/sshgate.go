@@ -585,7 +585,7 @@ func gateAudit(cl *call, label string, key gateKey, req gateRequest, name string
 		"ok":          refused == nil,
 		"dry_run":     false,
 		"actor":       actor(cl),
-		"os_user":     osUser(),
+		"os_user":     engine.OSUser(),
 		"agent":       "ssh-gate key " + label,
 		"ssh_gate":    label,
 		"read_only":   key.readOnly,
