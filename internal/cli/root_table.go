@@ -102,7 +102,7 @@ func mountTable(root *cobra.Command) {
 
 // hideCarried takes out of today's tree each command whose ID every built
 // leaf that names it (in Today or Carries) now does: a command several
-// types carry (conn add) stays until the last of them has moved. A command
+// types carry (the old add of conns) stays until the last of them has moved. A command
 // that exec, query or raw replaces (capability.Replacements) stays until
 // cut step D removes it. A today group left with no command goes too.
 func hideCarried(root *cobra.Command, leaves []capability.Leaf, hs map[capability.Key]handler) {

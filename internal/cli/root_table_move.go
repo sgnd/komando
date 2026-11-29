@@ -207,7 +207,7 @@ func moveWhere(typ string, leaves []capability.Leaf, pick func(capability.Leaf) 
 			}
 		}
 	}
-	dropRemoved(gone) // a key no command has any more (conn edit's, step D) takes its rows along
+	dropRemoved(gone) // a key no command has any more (the old conn group's, step D) takes its rows along
 	keyGroups(typ, gone, tables)
 }
 

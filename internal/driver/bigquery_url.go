@@ -78,7 +78,7 @@ func ParseBigQueryURL(raw string) (BigQueryConn, error) {
 
 // parseBigQuery fills t from a bigquery:// URL: HTTPS to Google unless
 // ?endpoint= names another address (an http:// one, for an emulator, is
-// what doctor and conn add warn about).
+// what doctor and the add of a type warn about).
 func parseBigQuery(u *url.URL, t Target) (Target, error) {
 	b, err := ParseBigQueryURL(u.String())
 	if err != nil {

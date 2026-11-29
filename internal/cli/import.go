@@ -320,7 +320,7 @@ func applyImport(cl *call, source, file string, plan *importPlan, groups []strin
 	return nil
 }
 
-// vetImportConns picks the conns an import adds, as conn add would, and
+// vetImportConns picks the conns an import adds, as the add of a type would, and
 // records the rest in res.Skipped. For an AI agent, a conn that sends a
 // secret the import does not bring itself (one already in the vault, an
 // env: or file: reference), or whose URL turns its network protection
@@ -331,7 +331,7 @@ func vetImportConns(cl *call, st *store.State, plan *importPlan, overwrite bool,
 	var sends, weak []string
 	for _, c := range plan.Conns {
 		c.URL = normConnURL(c.URL)
-		// the TLS default conn add applies: verified TLS where the URL says
+		// the TLS default the add of a type applies: verified TLS where the URL says
 		// nothing, and no password in clear text over the network unless
 		// the URL says ?insecure=1 (docs/features/import.md)
 		var tls connResult

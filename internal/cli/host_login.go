@@ -13,7 +13,7 @@ import (
 )
 
 // How a server or a conn logs in. --login takes the same words host show,
-// conn show and list print in their login field (LoginMode), so what a
+// show of an entry and list print in their login field (LoginMode), so what a
 // person or an agent reads back is what they can write:
 //
 //   - ask: a person types the password at every connect; komando never
@@ -38,7 +38,7 @@ var (
 )
 
 // loginFlagUsage is the one usage text of --login (command standard
-// S-5.11), on host add/edit and conn add/edit.
+// S-5.11), on host add/edit and the add and edit of a type.
 const loginFlagUsage = "how komando logs in, as show names it: ask (a person types the password at every connect; never stored), " +
 	"password (a stored one: with --ask-password or --password-ref); a server also takes key (with --key or --identity) " +
 	"and agent (ssh-agent and ~/.ssh only), a conn none (no password of komando's own)"
@@ -201,7 +201,7 @@ func connLoginConflict(fl *pflag.FlagSet, name, login string, askPw, add bool) e
 }
 
 // applyConnLogin makes mode the way c logs in, after the command's other
-// settings (conn show prints mode back).
+// settings (the show of an entry prints mode back).
 func applyConnLogin(c *store.Conn, mode string) error {
 	switch mode {
 	case store.LoginModeAsk:
@@ -264,7 +264,7 @@ type hostView struct {
 
 func viewOf(h *store.Host) hostView { return hostView{Host: h, Login: h.LoginMode()} }
 
-// connView is a conn as conn show prints it: its settings and how it logs
+// connView is a conn as its show prints it: its settings and how it logs
 // in (login: ask, password or none).
 type connView struct {
 	*store.Conn

@@ -16,7 +16,7 @@ import (
 // URL schemes. A VPN has no such list: its kind is a word of the path (`vpn
 // wireguard add`), and the options of that path are the leaf's.
 
-// connKindTitles are the names people know the conn kinds by.
+// connKindTitles are the names people know the kinds of entry by.
 var connKindTitles = map[string]string{
 	"postgres": "PostgreSQL", "mysql": "MySQL or MariaDB", "sqlserver": "SQL Server", "oracle": "Oracle Database",
 	"clickhouse": "ClickHouse", "snowflake": "Snowflake", "bigquery": "Google BigQuery", "sqlite": "SQLite", "mongodb": "MongoDB",

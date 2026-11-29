@@ -302,7 +302,7 @@ func runConnEdit(cmd *cobra.Command, args []string, f *connFlags, url string, as
 	return connEditDone(cmd, cl, res)
 }
 
-// connEditDone records and prints a conn edit that was saved.
+// connEditDone records and prints an edit of an entry that was saved.
 func connEditDone(cmd *cobra.Command, cl *call, res connResult) error {
 	if cmd.Flags().Changed("password-ref") {
 		res.Warnings = append(res.Warnings, missingSecretWarnings(res.PasswordRef)...)
@@ -418,7 +418,7 @@ func connRmCmd() *cobra.Command {
 	}
 }
 
-// conn test.
+// the test of an entry.
 
 type connTestResult struct {
 	Conn      string     `json:"conn"`
@@ -621,7 +621,7 @@ func kindExample(raw string, err error) error {
 }
 
 // connAddKinds are the types whose providers add their entries with the
-// conn add body (connAddCmdFor), each with an example of its add.
+// add body (connAddCmdFor), each with an example of its add.
 var connAddKinds = map[string]struct{ what, form, example string }{
 	"db":       {"database", "Database", "komando database postgres add prod-db postgres://app@10.0.0.5:5432/app --via web1 --ask-password"},
 	"cache":    {"cache", "Cache", "komando cache redis add prod-redis redis://default@10.0.0.7:6379/0 --via web1 --ask-password"},
@@ -641,7 +641,7 @@ func addKindFits(family, raw, passwordRef string) error {
 			return out.Errf(out.ExitUsage, "USAGE", "add it with `komando host ssh add NAME user@address`; cluster commands then take its name",
 				"a Docker Swarm is reached through its manager server, which is a server, not a conn")
 		}
-		return nil // conn add says what is wrong with it
+		return nil // the add says what is wrong with it
 	}
 	if t.Kind.Family != family { // `cache redis add` must not quietly save a database
 		return out.Errf(out.ExitUsage, "WRONG_KIND", "add it with `"+entryPath(t.Kind)+" add`",
@@ -655,7 +655,7 @@ func addKindFits(family, raw, passwordRef string) error {
 }
 
 // connAddCmdFor is the body of a type's provider add (TYPE PROVIDER add):
-// conn add, refusing a URL of another type. Its help is the table's.
+// the add body, refusing a URL of another type. Its help is the table's.
 func connAddCmdFor(kind string) *cobra.Command {
 	k := connAddKinds[kind]
 	c := connAddCmd()
@@ -677,7 +677,7 @@ func connAddCmdFor(kind string) *cobra.Command {
 	return c
 }
 
-// connEditLogin applies conn edit --login: a stored password it lets go of
+// connEditLogin applies the edit --login: a stored password it lets go of
 // stays in the vault, named in secrets_unused when nothing else uses it.
 func connEditLogin(s *store.State, fl *pflag.FlagSet, login string, old, cn *store.Conn, res *connResult) error {
 	if fl.Changed("password-ref") && cn.PasswordRef != "" {
@@ -696,7 +696,7 @@ func connEditLogin(s *store.State, fl *pflag.FlagSet, login string, old, cn *sto
 	return nil
 }
 
-// connEditConflicts refuses a conn edit whose flags contradict each other,
+// connEditConflicts refuses an edit whose flags contradict each other,
 // before --ask-password asks for anything.
 func connEditConflicts(fl *pflag.FlagSet, name string, f *connFlags, askPw bool) error {
 	if err := editConflicts(fl, f.unset, map[string]string{"via": "via", "password-ref": "password-ref", "notes": "notes", "protected": "protected"},
@@ -706,7 +706,7 @@ func connEditConflicts(fl *pflag.FlagSet, name string, f *connFlags, askPw bool)
 	return connLoginConflict(fl, name, f.login, askPw, false)
 }
 
-// connAddAskFirst asks conn add's questions outside the store's lock,
+// connAddAskFirst asks the add's questions outside the store's lock,
 // about a copy of cn made as the step makes it (secureConnURL), so the step
 // asks the same questions and finds them answered; cn is not changed.
 func connAddAskFirst(cl *call, name string, force bool, cn *store.Conn) error {
@@ -727,7 +727,7 @@ func connAddAskFirst(cl *call, name string, force bool, cn *store.Conn) error {
 	})
 }
 
-// connAddSave asks conn add's questions outside the store's lock, then
+// connAddSave asks the add's questions outside the store's lock, then
 // saves cn under it, checking again (the step finds the answers given).
 // replaced says whether a conn of that name was there.
 func connAddSave(cl *call, name string, force bool, cn *store.Conn, res *connResult) (replaced bool, err error) {
