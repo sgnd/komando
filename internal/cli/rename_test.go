@@ -36,10 +36,11 @@ func shopInventory(t *testing.T) {
 	mustRun(t, "host", "ssh", "add", "shop-data-01", "u@10.0.0.2", "--via", "shop-vpn,shop-bastion", "-g", "shop",
 		"--sudo-credential", "shop-pass", "--key", "shop-key")
 	mustRun(t, "host", "ssh", "add", "web", "u@10.0.0.3", "--via", "shop-vpn,shop-bastion", "--env", "DB=credential:shop-pass", "--credential", "other-pass")
-	mustRun(t, "conn", "add", "shop-db", "postgres://shop-admin@10.0.0.5/shop", "--via", "shop-vpn,shop-bastion",
-		"--password-ref", "credential:shop-pass", "--protected", "-g", "shop")
-	mustRun(t, "conn", "add", "bucket", "s3://shop-admin@shop-prod?region=eu-west-1", "--password-ref", "credential:shop-pass")
-	mustRun(t, "conn", "add", "reg", "registry://u@reg.lan?ca=credential:shop-ca")
+	saveSecrets(t, "shop-pass")
+	mustRun(t, "database", "postgres", "add", "shop-db", "postgres://shop-admin@10.0.0.5/shop", "--via", "shop-vpn,shop-bastion",
+		"--credential", "shop-pass", "--protected", "--group", "shop")
+	mustRun(t, "storage", "s3", "add", "bucket", "s3://shop-admin@shop-prod?region=eu-west-1", "--credential", "shop-pass")
+	mustRun(t, "registry", "oci", "add", "reg", "registry://u@reg.lan?ca=credential:shop-ca")
 	if err := store.Update(store.Save(), func(s *store.State) error {
 		s.Vpns["shop-vpn"].PSKRef = "credential:shop-psk"
 		s.Keys["shop-key"].PassphraseRef = "credential:shop-pass"
@@ -224,7 +225,7 @@ func TestRenamePrefix(t *testing.T) {
 // trailing - is renamed too (group team -> team-ops).
 func TestRenamePrefixTwice(t *testing.T) {
 	invHome(t)
-	mustRun(t, "conn", "add", "team-registry", "registry://u@reg.lan", "-g", "team")
+	mustRun(t, "registry", "oci", "add", "team-registry", "registry://u@reg.lan", "--group", "team")
 	mustRun(t, "host", "ssh", "add", "team", "u@10.0.0.1")
 	d := mustRun(t, "rename", "--starts-with", "team-", "team-ops-")
 	if pairs(d, "conn")["team-registry"] != "team-ops-registry" || pairs(d, "group")["team"] != "team-ops" ||
@@ -256,7 +257,7 @@ func TestRenameClashChangesNothing(t *testing.T) {
 		name  string
 		setup func()
 	}{
-		{"a new host name is taken by a conn", func() { mustRun(t, "conn", "add", "acme-shop-data-01", "postgres://a@10.0.0.9/x") }},
+		{"a new host name is taken by a conn", func() { mustRun(t, "database", "postgres", "add", "acme-shop-data-01", "postgres://a@10.0.0.9/x") }},
 		{"a new secret name is taken", func() {
 			if err := vault.Set(store.Save(), "acme-shop-psk", "x"); err != nil {
 				t.Fatal(err)
@@ -335,7 +336,7 @@ func keptReason(d map[string]any, entry, field, name string) string {
 func TestRenameNotes(t *testing.T) {
 	shopInventory(t)
 	mustRun(t, "credential", "key", "create", "shop-dev")
-	mustRun(t, "conn", "add", "shop-files", "s3://AKIAEXAMPLE@shop-dev/backups?region=eu-west-1", "-g", "shop-dev")
+	mustRun(t, "storage", "s3", "add", "shop-files", "s3://AKIAEXAMPLE@shop-dev/backups?region=eu-west-1", "--group", "shop-dev")
 	mustRun(t, "host", "ssh", "add", "shop-prod", "u@10.0.0.6") // also the bucket in conn bucket's URL
 	mustRun(t, "host", "ssh", "add", "shop-prod-db-01", "u@10.0.0.7")
 	mustRun(t, "host", "ssh", "add", "shop-prod-db-02", "u@10.0.0.8")
@@ -392,7 +393,7 @@ func TestRenameNotes(t *testing.T) {
 	// --kind conn: the servers keep their names, so a pattern for them stays
 	invHome(t)
 	mustRun(t, "host", "ssh", "add", "lab-db-1", "u@10.0.0.1", "--notes", "backups on lab-db-* via lab-gw")
-	mustRun(t, "conn", "add", "lab-gw", "postgres://a@10.0.0.2/x")
+	mustRun(t, "database", "postgres", "add", "lab-gw", "postgres://a@10.0.0.2/x")
 	d = mustRun(t, "rename", "--starts-with", "lab-", "test-", "--kind", "conn", "--in-notes")
 	if _, to, _ := updatedRef(d, "host lab-db-1", "notes"); to != "backups on lab-db-* via test-gw" {
 		t.Errorf("--kind conn notes: %q", to)
@@ -454,7 +455,7 @@ func TestNameTextReplace(t *testing.T) {
 func TestRenameLabels(t *testing.T) {
 	invHome(t)
 	mustRun(t, "host", "ssh", "add", "shop-web", "u@10.0.0.1", "-g", "shop")
-	mustRun(t, "conn", "add", "shop-db", "postgres://app@10.0.0.2/app", "--label", "host=shop-web", "--label", "team=shop", "--label", "dc=eu")
+	mustRun(t, "database", "postgres", "add", "shop-db", "postgres://app@10.0.0.2/app", "--label", "host=shop-web", "--label", "team=shop", "--label", "dc=eu")
 	mustRun(t, "host", "ssh", "add", "other", "u@10.0.0.3", "--label", "backup=shop-db")
 
 	d := mustRun(t, "rename", "--starts-with", "shop-", "acme-shop-", "--dry-run")
@@ -482,7 +483,7 @@ func TestRenameLabels(t *testing.T) {
 	// --labels: the values that name entries follow; the bare name stays
 	invHome(t)
 	mustRun(t, "host", "ssh", "add", "shop-web", "u@10.0.0.1", "-g", "shop")
-	mustRun(t, "conn", "add", "shop-db", "postgres://app@10.0.0.2/app", "--label", "host=shop-web", "--label", "team=shop", "--label", "dc=eu")
+	mustRun(t, "database", "postgres", "add", "shop-db", "postgres://app@10.0.0.2/app", "--label", "host=shop-web", "--label", "team=shop", "--label", "dc=eu")
 	d = mustRun(t, "rename", "--starts-with", "shop-", "acme-shop-", "--in-labels")
 	if from, to, ok := updatedRef(d, "conn acme-shop-db", "label host"); !ok || from != "shop-web" || to != "acme-shop-web" {
 		t.Errorf("label host: %q -> %q", from, to)
@@ -507,7 +508,8 @@ func TestRenameAgentNeedsNoWindow(t *testing.T) {
 	}
 	mustRun(t, "vpn", "socks", "add", "lab-vpn", "--proxy-address", "127.0.0.1:1080")
 	mustRun(t, "host", "ssh", "add", "lab-a", "u@10.0.0.1", "--via", "lab-vpn", "--credential", "lab-pass", "--env", "P=credential:lab-pass")
-	mustRun(t, "conn", "add", "lab-db", "postgres://u@10.0.0.2/x", "--via", "lab-vpn,lab-a", "--password-ref", "credential:lab-pass")
+	saveSecrets(t, "lab-pass")
+	mustRun(t, "database", "postgres", "add", "lab-db", "postgres://u@10.0.0.2/x", "--via", "lab-vpn,lab-a", "--credential", "lab-pass")
 	setCallerEnv(t, "CLAUDECODE", "1")
 	d := mustRun(t, "rename", "--starts-with", "lab-", "test-")
 	if d["action"] != "renamed" || d["count"].(float64) != 4 {
@@ -608,7 +610,7 @@ func TestGroupMv(t *testing.T) {
 	invHome(t)
 	mustRun(t, "host", "ssh", "add", "a", "u@10.0.0.1", "-g", "web")
 	mustRun(t, "host", "ssh", "add", "b", "u@10.0.0.2", "-g", "Web", "--protected")
-	mustRun(t, "conn", "add", "c", "postgres://a@10.0.0.3/x", "-g", "web", "-g", "db")
+	mustRun(t, "database", "postgres", "add", "c", "postgres://a@10.0.0.3/x", "--group", "web", "--group", "db")
 	mustRun(t, "vpn", "socks", "add", "v", "--proxy-address", "127.0.0.1:1080", "--group", "web")
 
 	// a protected member: one yes
