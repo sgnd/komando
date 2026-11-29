@@ -1,0 +1,16 @@
+# Code that decides whether something is refused, asked or let through.
+# FAMILY|SOURCE GLOB|TEST FILE GLOB|GO PACKAGE   (paths from the repo root; read by scripts/mutation.sh)
+# A mutant is tested only by the test files of its family, so a kill that lives in another
+# family's test file shows up as a survivor: move or add the test to the family.
+# One line is one job of .github/workflows/mutation.yml, which must finish in under 6 hours (the
+# hosted-runner limit): about 800 mutants of internal/cli at 10 to 20 seconds each. Guard has four
+# lines (guard-1 to guard-4) with the same tests so that no job is longer; when a file grows or a
+# family passes about 800 mutants (mewt mutate, then mewt status), move files between the lines.
+guard-1|internal/cli/guard.go internal/cli/guard_hook.go internal/cli/guard_before_lock.go internal/cli/guard_spawn.go|internal/cli/guard*_test.go internal/cli/personal_guard_test.go|./internal/cli
+guard-2|internal/cli/guard_local_write.go internal/cli/guard_path.go internal/cli/guard_protected.go internal/cli/guard_wrappers.go|internal/cli/guard*_test.go internal/cli/personal_guard_test.go|./internal/cli
+guard-3|internal/cli/guard_agents.go internal/cli/guard_readers.go internal/cli/guard_shell.go|internal/cli/guard*_test.go internal/cli/personal_guard_test.go|./internal/cli
+guard-4|internal/cli/guard_home.go internal/cli/guard_vars.go internal/cli/personal_guard.go|internal/cli/guard*_test.go internal/cli/personal_guard_test.go|./internal/cli
+approval|internal/cli/approval.go internal/cli/approval_body.go internal/cli/approval_code.go internal/cli/approval_encoded.go internal/cli/approval_trust.go|internal/cli/approval*_test.go|./internal/cli
+risk|internal/cli/policy.go internal/cli/risk.go internal/cli/risk_keys.go internal/cli/cluster_manifest_risk.go|internal/cli/policy_switch_test.go internal/cli/risk*_test.go internal/cli/cluster_manifest_risk_test.go|./internal/cli
+sshgate|internal/cli/sshgate*.go|internal/cli/sshgate*_test.go|./internal/cli
+policy|internal/policy/*.go|internal/policy/*_test.go|./internal/policy
