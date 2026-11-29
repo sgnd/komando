@@ -2174,6 +2174,102 @@ exit 2
 Error: database clickhouse test takes TARGET
 Hint: for example: komando database clickhouse test events-ch (more in `komando database clickhouse test --help`)
 (code USAGE, exit 2)
+### komando -o json database clickhouse user add (agent json)
+exit 2
+--- stdout
+{"ok":false,"command":"database.clickhouse.user.add","error":{"code":"USAGE","message":"database clickhouse user add takes NAME USER","hint":"for example: komando database clickhouse user add events-ch app_ro --credential app-ro-pass --dry-run (more in `komando database clickhouse user add --help`)"},"meta":{"contract":2,"version":"V","duration_ms":0}}
+--- stderr
+### komando -o text database clickhouse user add (agent text)
+exit 2
+--- stdout
+--- stderr
+Error: database clickhouse user add takes NAME USER
+Hint: for example: komando database clickhouse user add events-ch app_ro --credential app-ro-pass --dry-run (more in `komando database clickhouse user add --help`)
+(code USAGE, exit 2)
+### komando -o json database clickhouse user add (script json)
+exit 2
+--- stdout
+{"ok":false,"command":"database.clickhouse.user.add","error":{"code":"USAGE","message":"database clickhouse user add takes NAME USER","hint":"for example: komando database clickhouse user add events-ch app_ro --credential app-ro-pass --dry-run (more in `komando database clickhouse user add --help`)"},"meta":{"contract":2,"version":"V","duration_ms":0}}
+--- stderr
+### komando -o text database clickhouse user add (script text)
+exit 2
+--- stdout
+--- stderr
+Error: database clickhouse user add takes NAME USER
+Hint: for example: komando database clickhouse user add events-ch app_ro --credential app-ro-pass --dry-run (more in `komando database clickhouse user add --help`)
+(code USAGE, exit 2)
+### komando -o json database clickhouse user add x1 (agent json)
+exit 2
+--- stdout
+{"ok":false,"command":"database.clickhouse.user.add","error":{"code":"USAGE","message":"database clickhouse user add takes NAME USER","hint":"for example: komando database clickhouse user add events-ch app_ro --credential app-ro-pass --dry-run (more in `komando database clickhouse user add --help`)"},"meta":{"contract":2,"version":"V","duration_ms":0}}
+--- stderr
+### komando -o text database clickhouse user add x1 (agent text)
+exit 2
+--- stdout
+--- stderr
+Error: database clickhouse user add takes NAME USER
+Hint: for example: komando database clickhouse user add events-ch app_ro --credential app-ro-pass --dry-run (more in `komando database clickhouse user add --help`)
+(code USAGE, exit 2)
+### komando -o json database clickhouse user add x1 (script json)
+exit 2
+--- stdout
+{"ok":false,"command":"database.clickhouse.user.add","error":{"code":"USAGE","message":"database clickhouse user add takes NAME USER","hint":"for example: komando database clickhouse user add events-ch app_ro --credential app-ro-pass --dry-run (more in `komando database clickhouse user add --help`)"},"meta":{"contract":2,"version":"V","duration_ms":0}}
+--- stderr
+### komando -o text database clickhouse user add x1 (script text)
+exit 2
+--- stdout
+--- stderr
+Error: database clickhouse user add takes NAME USER
+Hint: for example: komando database clickhouse user add events-ch app_ro --credential app-ro-pass --dry-run (more in `komando database clickhouse user add --help`)
+(code USAGE, exit 2)
+### komando -o json database clickhouse user edit (agent json)
+exit 2
+--- stdout
+{"ok":false,"command":"database.clickhouse.user.edit","error":{"code":"USAGE","message":"database clickhouse user edit takes NAME USER","hint":"for example: komando database clickhouse user edit events-ch app_ro --credential app-ro-pass-2 --dry-run (more in `komando database clickhouse user edit --help`)"},"meta":{"contract":2,"version":"V","duration_ms":0}}
+--- stderr
+### komando -o text database clickhouse user edit (agent text)
+exit 2
+--- stdout
+--- stderr
+Error: database clickhouse user edit takes NAME USER
+Hint: for example: komando database clickhouse user edit events-ch app_ro --credential app-ro-pass-2 --dry-run (more in `komando database clickhouse user edit --help`)
+(code USAGE, exit 2)
+### komando -o json database clickhouse user edit (script json)
+exit 2
+--- stdout
+{"ok":false,"command":"database.clickhouse.user.edit","error":{"code":"USAGE","message":"database clickhouse user edit takes NAME USER","hint":"for example: komando database clickhouse user edit events-ch app_ro --credential app-ro-pass-2 --dry-run (more in `komando database clickhouse user edit --help`)"},"meta":{"contract":2,"version":"V","duration_ms":0}}
+--- stderr
+### komando -o text database clickhouse user edit (script text)
+exit 2
+--- stdout
+--- stderr
+Error: database clickhouse user edit takes NAME USER
+Hint: for example: komando database clickhouse user edit events-ch app_ro --credential app-ro-pass-2 --dry-run (more in `komando database clickhouse user edit --help`)
+(code USAGE, exit 2)
+### komando -o json database clickhouse user edit x1 (agent json)
+exit 2
+--- stdout
+{"ok":false,"command":"database.clickhouse.user.edit","error":{"code":"USAGE","message":"database clickhouse user edit takes NAME USER","hint":"for example: komando database clickhouse user edit events-ch app_ro --credential app-ro-pass-2 --dry-run (more in `komando database clickhouse user edit --help`)"},"meta":{"contract":2,"version":"V","duration_ms":0}}
+--- stderr
+### komando -o text database clickhouse user edit x1 (agent text)
+exit 2
+--- stdout
+--- stderr
+Error: database clickhouse user edit takes NAME USER
+Hint: for example: komando database clickhouse user edit events-ch app_ro --credential app-ro-pass-2 --dry-run (more in `komando database clickhouse user edit --help`)
+(code USAGE, exit 2)
+### komando -o json database clickhouse user edit x1 (script json)
+exit 2
+--- stdout
+{"ok":false,"command":"database.clickhouse.user.edit","error":{"code":"USAGE","message":"database clickhouse user edit takes NAME USER","hint":"for example: komando database clickhouse user edit events-ch app_ro --credential app-ro-pass-2 --dry-run (more in `komando database clickhouse user edit --help`)"},"meta":{"contract":2,"version":"V","duration_ms":0}}
+--- stderr
+### komando -o text database clickhouse user edit x1 (script text)
+exit 2
+--- stdout
+--- stderr
+Error: database clickhouse user edit takes NAME USER
+Hint: for example: komando database clickhouse user edit events-ch app_ro --credential app-ro-pass-2 --dry-run (more in `komando database clickhouse user edit --help`)
+(code USAGE, exit 2)
 ### komando -o json database mongodb add (agent json)
 exit 2
 --- stdout
@@ -2630,6 +2726,102 @@ exit 2
 Error: database mysql test takes TARGET
 Hint: for example: komando database mysql test shop-mysql (more in `komando database mysql test --help`)
 (code USAGE, exit 2)
+### komando -o json database mysql user add (agent json)
+exit 2
+--- stdout
+{"ok":false,"command":"database.mysql.user.add","error":{"code":"USAGE","message":"database mysql user add takes NAME USER","hint":"for example: komando database mysql user add shop-mysql app_ro --credential app-ro-pass --dry-run (more in `komando database mysql user add --help`)"},"meta":{"contract":2,"version":"V","duration_ms":0}}
+--- stderr
+### komando -o text database mysql user add (agent text)
+exit 2
+--- stdout
+--- stderr
+Error: database mysql user add takes NAME USER
+Hint: for example: komando database mysql user add shop-mysql app_ro --credential app-ro-pass --dry-run (more in `komando database mysql user add --help`)
+(code USAGE, exit 2)
+### komando -o json database mysql user add (script json)
+exit 2
+--- stdout
+{"ok":false,"command":"database.mysql.user.add","error":{"code":"USAGE","message":"database mysql user add takes NAME USER","hint":"for example: komando database mysql user add shop-mysql app_ro --credential app-ro-pass --dry-run (more in `komando database mysql user add --help`)"},"meta":{"contract":2,"version":"V","duration_ms":0}}
+--- stderr
+### komando -o text database mysql user add (script text)
+exit 2
+--- stdout
+--- stderr
+Error: database mysql user add takes NAME USER
+Hint: for example: komando database mysql user add shop-mysql app_ro --credential app-ro-pass --dry-run (more in `komando database mysql user add --help`)
+(code USAGE, exit 2)
+### komando -o json database mysql user add x1 (agent json)
+exit 2
+--- stdout
+{"ok":false,"command":"database.mysql.user.add","error":{"code":"USAGE","message":"database mysql user add takes NAME USER","hint":"for example: komando database mysql user add shop-mysql app_ro --credential app-ro-pass --dry-run (more in `komando database mysql user add --help`)"},"meta":{"contract":2,"version":"V","duration_ms":0}}
+--- stderr
+### komando -o text database mysql user add x1 (agent text)
+exit 2
+--- stdout
+--- stderr
+Error: database mysql user add takes NAME USER
+Hint: for example: komando database mysql user add shop-mysql app_ro --credential app-ro-pass --dry-run (more in `komando database mysql user add --help`)
+(code USAGE, exit 2)
+### komando -o json database mysql user add x1 (script json)
+exit 2
+--- stdout
+{"ok":false,"command":"database.mysql.user.add","error":{"code":"USAGE","message":"database mysql user add takes NAME USER","hint":"for example: komando database mysql user add shop-mysql app_ro --credential app-ro-pass --dry-run (more in `komando database mysql user add --help`)"},"meta":{"contract":2,"version":"V","duration_ms":0}}
+--- stderr
+### komando -o text database mysql user add x1 (script text)
+exit 2
+--- stdout
+--- stderr
+Error: database mysql user add takes NAME USER
+Hint: for example: komando database mysql user add shop-mysql app_ro --credential app-ro-pass --dry-run (more in `komando database mysql user add --help`)
+(code USAGE, exit 2)
+### komando -o json database mysql user edit (agent json)
+exit 2
+--- stdout
+{"ok":false,"command":"database.mysql.user.edit","error":{"code":"USAGE","message":"database mysql user edit takes NAME USER","hint":"for example: komando database mysql user edit shop-mysql app_ro --credential app-ro-pass-2 --dry-run (more in `komando database mysql user edit --help`)"},"meta":{"contract":2,"version":"V","duration_ms":0}}
+--- stderr
+### komando -o text database mysql user edit (agent text)
+exit 2
+--- stdout
+--- stderr
+Error: database mysql user edit takes NAME USER
+Hint: for example: komando database mysql user edit shop-mysql app_ro --credential app-ro-pass-2 --dry-run (more in `komando database mysql user edit --help`)
+(code USAGE, exit 2)
+### komando -o json database mysql user edit (script json)
+exit 2
+--- stdout
+{"ok":false,"command":"database.mysql.user.edit","error":{"code":"USAGE","message":"database mysql user edit takes NAME USER","hint":"for example: komando database mysql user edit shop-mysql app_ro --credential app-ro-pass-2 --dry-run (more in `komando database mysql user edit --help`)"},"meta":{"contract":2,"version":"V","duration_ms":0}}
+--- stderr
+### komando -o text database mysql user edit (script text)
+exit 2
+--- stdout
+--- stderr
+Error: database mysql user edit takes NAME USER
+Hint: for example: komando database mysql user edit shop-mysql app_ro --credential app-ro-pass-2 --dry-run (more in `komando database mysql user edit --help`)
+(code USAGE, exit 2)
+### komando -o json database mysql user edit x1 (agent json)
+exit 2
+--- stdout
+{"ok":false,"command":"database.mysql.user.edit","error":{"code":"USAGE","message":"database mysql user edit takes NAME USER","hint":"for example: komando database mysql user edit shop-mysql app_ro --credential app-ro-pass-2 --dry-run (more in `komando database mysql user edit --help`)"},"meta":{"contract":2,"version":"V","duration_ms":0}}
+--- stderr
+### komando -o text database mysql user edit x1 (agent text)
+exit 2
+--- stdout
+--- stderr
+Error: database mysql user edit takes NAME USER
+Hint: for example: komando database mysql user edit shop-mysql app_ro --credential app-ro-pass-2 --dry-run (more in `komando database mysql user edit --help`)
+(code USAGE, exit 2)
+### komando -o json database mysql user edit x1 (script json)
+exit 2
+--- stdout
+{"ok":false,"command":"database.mysql.user.edit","error":{"code":"USAGE","message":"database mysql user edit takes NAME USER","hint":"for example: komando database mysql user edit shop-mysql app_ro --credential app-ro-pass-2 --dry-run (more in `komando database mysql user edit --help`)"},"meta":{"contract":2,"version":"V","duration_ms":0}}
+--- stderr
+### komando -o text database mysql user edit x1 (script text)
+exit 2
+--- stdout
+--- stderr
+Error: database mysql user edit takes NAME USER
+Hint: for example: komando database mysql user edit shop-mysql app_ro --credential app-ro-pass-2 --dry-run (more in `komando database mysql user edit --help`)
+(code USAGE, exit 2)
 ### komando -o json database oracle add (agent json)
 exit 2
 --- stdout
@@ -2845,6 +3037,102 @@ exit 2
 --- stderr
 Error: database oracle test takes TARGET
 Hint: for example: komando database oracle test erp-oracle (more in `komando database oracle test --help`)
+(code USAGE, exit 2)
+### komando -o json database oracle user add (agent json)
+exit 2
+--- stdout
+{"ok":false,"command":"database.oracle.user.add","error":{"code":"USAGE","message":"database oracle user add takes NAME USER","hint":"for example: komando database oracle user add erp-oracle app_ro --credential app-ro-pass --dry-run (more in `komando database oracle user add --help`)"},"meta":{"contract":2,"version":"V","duration_ms":0}}
+--- stderr
+### komando -o text database oracle user add (agent text)
+exit 2
+--- stdout
+--- stderr
+Error: database oracle user add takes NAME USER
+Hint: for example: komando database oracle user add erp-oracle app_ro --credential app-ro-pass --dry-run (more in `komando database oracle user add --help`)
+(code USAGE, exit 2)
+### komando -o json database oracle user add (script json)
+exit 2
+--- stdout
+{"ok":false,"command":"database.oracle.user.add","error":{"code":"USAGE","message":"database oracle user add takes NAME USER","hint":"for example: komando database oracle user add erp-oracle app_ro --credential app-ro-pass --dry-run (more in `komando database oracle user add --help`)"},"meta":{"contract":2,"version":"V","duration_ms":0}}
+--- stderr
+### komando -o text database oracle user add (script text)
+exit 2
+--- stdout
+--- stderr
+Error: database oracle user add takes NAME USER
+Hint: for example: komando database oracle user add erp-oracle app_ro --credential app-ro-pass --dry-run (more in `komando database oracle user add --help`)
+(code USAGE, exit 2)
+### komando -o json database oracle user add x1 (agent json)
+exit 2
+--- stdout
+{"ok":false,"command":"database.oracle.user.add","error":{"code":"USAGE","message":"database oracle user add takes NAME USER","hint":"for example: komando database oracle user add erp-oracle app_ro --credential app-ro-pass --dry-run (more in `komando database oracle user add --help`)"},"meta":{"contract":2,"version":"V","duration_ms":0}}
+--- stderr
+### komando -o text database oracle user add x1 (agent text)
+exit 2
+--- stdout
+--- stderr
+Error: database oracle user add takes NAME USER
+Hint: for example: komando database oracle user add erp-oracle app_ro --credential app-ro-pass --dry-run (more in `komando database oracle user add --help`)
+(code USAGE, exit 2)
+### komando -o json database oracle user add x1 (script json)
+exit 2
+--- stdout
+{"ok":false,"command":"database.oracle.user.add","error":{"code":"USAGE","message":"database oracle user add takes NAME USER","hint":"for example: komando database oracle user add erp-oracle app_ro --credential app-ro-pass --dry-run (more in `komando database oracle user add --help`)"},"meta":{"contract":2,"version":"V","duration_ms":0}}
+--- stderr
+### komando -o text database oracle user add x1 (script text)
+exit 2
+--- stdout
+--- stderr
+Error: database oracle user add takes NAME USER
+Hint: for example: komando database oracle user add erp-oracle app_ro --credential app-ro-pass --dry-run (more in `komando database oracle user add --help`)
+(code USAGE, exit 2)
+### komando -o json database oracle user edit (agent json)
+exit 2
+--- stdout
+{"ok":false,"command":"database.oracle.user.edit","error":{"code":"USAGE","message":"database oracle user edit takes NAME USER","hint":"for example: komando database oracle user edit erp-oracle app_ro --credential app-ro-pass-2 --dry-run (more in `komando database oracle user edit --help`)"},"meta":{"contract":2,"version":"V","duration_ms":0}}
+--- stderr
+### komando -o text database oracle user edit (agent text)
+exit 2
+--- stdout
+--- stderr
+Error: database oracle user edit takes NAME USER
+Hint: for example: komando database oracle user edit erp-oracle app_ro --credential app-ro-pass-2 --dry-run (more in `komando database oracle user edit --help`)
+(code USAGE, exit 2)
+### komando -o json database oracle user edit (script json)
+exit 2
+--- stdout
+{"ok":false,"command":"database.oracle.user.edit","error":{"code":"USAGE","message":"database oracle user edit takes NAME USER","hint":"for example: komando database oracle user edit erp-oracle app_ro --credential app-ro-pass-2 --dry-run (more in `komando database oracle user edit --help`)"},"meta":{"contract":2,"version":"V","duration_ms":0}}
+--- stderr
+### komando -o text database oracle user edit (script text)
+exit 2
+--- stdout
+--- stderr
+Error: database oracle user edit takes NAME USER
+Hint: for example: komando database oracle user edit erp-oracle app_ro --credential app-ro-pass-2 --dry-run (more in `komando database oracle user edit --help`)
+(code USAGE, exit 2)
+### komando -o json database oracle user edit x1 (agent json)
+exit 2
+--- stdout
+{"ok":false,"command":"database.oracle.user.edit","error":{"code":"USAGE","message":"database oracle user edit takes NAME USER","hint":"for example: komando database oracle user edit erp-oracle app_ro --credential app-ro-pass-2 --dry-run (more in `komando database oracle user edit --help`)"},"meta":{"contract":2,"version":"V","duration_ms":0}}
+--- stderr
+### komando -o text database oracle user edit x1 (agent text)
+exit 2
+--- stdout
+--- stderr
+Error: database oracle user edit takes NAME USER
+Hint: for example: komando database oracle user edit erp-oracle app_ro --credential app-ro-pass-2 --dry-run (more in `komando database oracle user edit --help`)
+(code USAGE, exit 2)
+### komando -o json database oracle user edit x1 (script json)
+exit 2
+--- stdout
+{"ok":false,"command":"database.oracle.user.edit","error":{"code":"USAGE","message":"database oracle user edit takes NAME USER","hint":"for example: komando database oracle user edit erp-oracle app_ro --credential app-ro-pass-2 --dry-run (more in `komando database oracle user edit --help`)"},"meta":{"contract":2,"version":"V","duration_ms":0}}
+--- stderr
+### komando -o text database oracle user edit x1 (script text)
+exit 2
+--- stdout
+--- stderr
+Error: database oracle user edit takes NAME USER
+Hint: for example: komando database oracle user edit erp-oracle app_ro --credential app-ro-pass-2 --dry-run (more in `komando database oracle user edit --help`)
 (code USAGE, exit 2)
 ### komando -o json database postgres add (agent json)
 exit 2
@@ -3109,6 +3397,102 @@ exit 2
 --- stderr
 Error: database postgres test takes TARGET
 Hint: for example: komando database postgres test prod-db (more in `komando database postgres test --help`)
+(code USAGE, exit 2)
+### komando -o json database postgres user add (agent json)
+exit 2
+--- stdout
+{"ok":false,"command":"database.postgres.user.add","error":{"code":"USAGE","message":"database postgres user add takes NAME USER","hint":"for example: komando database postgres user add prod-db app_ro --credential app-ro-pass --dry-run (more in `komando database postgres user add --help`)"},"meta":{"contract":2,"version":"V","duration_ms":0}}
+--- stderr
+### komando -o text database postgres user add (agent text)
+exit 2
+--- stdout
+--- stderr
+Error: database postgres user add takes NAME USER
+Hint: for example: komando database postgres user add prod-db app_ro --credential app-ro-pass --dry-run (more in `komando database postgres user add --help`)
+(code USAGE, exit 2)
+### komando -o json database postgres user add (script json)
+exit 2
+--- stdout
+{"ok":false,"command":"database.postgres.user.add","error":{"code":"USAGE","message":"database postgres user add takes NAME USER","hint":"for example: komando database postgres user add prod-db app_ro --credential app-ro-pass --dry-run (more in `komando database postgres user add --help`)"},"meta":{"contract":2,"version":"V","duration_ms":0}}
+--- stderr
+### komando -o text database postgres user add (script text)
+exit 2
+--- stdout
+--- stderr
+Error: database postgres user add takes NAME USER
+Hint: for example: komando database postgres user add prod-db app_ro --credential app-ro-pass --dry-run (more in `komando database postgres user add --help`)
+(code USAGE, exit 2)
+### komando -o json database postgres user add x1 (agent json)
+exit 2
+--- stdout
+{"ok":false,"command":"database.postgres.user.add","error":{"code":"USAGE","message":"database postgres user add takes NAME USER","hint":"for example: komando database postgres user add prod-db app_ro --credential app-ro-pass --dry-run (more in `komando database postgres user add --help`)"},"meta":{"contract":2,"version":"V","duration_ms":0}}
+--- stderr
+### komando -o text database postgres user add x1 (agent text)
+exit 2
+--- stdout
+--- stderr
+Error: database postgres user add takes NAME USER
+Hint: for example: komando database postgres user add prod-db app_ro --credential app-ro-pass --dry-run (more in `komando database postgres user add --help`)
+(code USAGE, exit 2)
+### komando -o json database postgres user add x1 (script json)
+exit 2
+--- stdout
+{"ok":false,"command":"database.postgres.user.add","error":{"code":"USAGE","message":"database postgres user add takes NAME USER","hint":"for example: komando database postgres user add prod-db app_ro --credential app-ro-pass --dry-run (more in `komando database postgres user add --help`)"},"meta":{"contract":2,"version":"V","duration_ms":0}}
+--- stderr
+### komando -o text database postgres user add x1 (script text)
+exit 2
+--- stdout
+--- stderr
+Error: database postgres user add takes NAME USER
+Hint: for example: komando database postgres user add prod-db app_ro --credential app-ro-pass --dry-run (more in `komando database postgres user add --help`)
+(code USAGE, exit 2)
+### komando -o json database postgres user edit (agent json)
+exit 2
+--- stdout
+{"ok":false,"command":"database.postgres.user.edit","error":{"code":"USAGE","message":"database postgres user edit takes NAME USER","hint":"for example: komando database postgres user edit prod-db app_ro --credential app-ro-pass-2 --dry-run (more in `komando database postgres user edit --help`)"},"meta":{"contract":2,"version":"V","duration_ms":0}}
+--- stderr
+### komando -o text database postgres user edit (agent text)
+exit 2
+--- stdout
+--- stderr
+Error: database postgres user edit takes NAME USER
+Hint: for example: komando database postgres user edit prod-db app_ro --credential app-ro-pass-2 --dry-run (more in `komando database postgres user edit --help`)
+(code USAGE, exit 2)
+### komando -o json database postgres user edit (script json)
+exit 2
+--- stdout
+{"ok":false,"command":"database.postgres.user.edit","error":{"code":"USAGE","message":"database postgres user edit takes NAME USER","hint":"for example: komando database postgres user edit prod-db app_ro --credential app-ro-pass-2 --dry-run (more in `komando database postgres user edit --help`)"},"meta":{"contract":2,"version":"V","duration_ms":0}}
+--- stderr
+### komando -o text database postgres user edit (script text)
+exit 2
+--- stdout
+--- stderr
+Error: database postgres user edit takes NAME USER
+Hint: for example: komando database postgres user edit prod-db app_ro --credential app-ro-pass-2 --dry-run (more in `komando database postgres user edit --help`)
+(code USAGE, exit 2)
+### komando -o json database postgres user edit x1 (agent json)
+exit 2
+--- stdout
+{"ok":false,"command":"database.postgres.user.edit","error":{"code":"USAGE","message":"database postgres user edit takes NAME USER","hint":"for example: komando database postgres user edit prod-db app_ro --credential app-ro-pass-2 --dry-run (more in `komando database postgres user edit --help`)"},"meta":{"contract":2,"version":"V","duration_ms":0}}
+--- stderr
+### komando -o text database postgres user edit x1 (agent text)
+exit 2
+--- stdout
+--- stderr
+Error: database postgres user edit takes NAME USER
+Hint: for example: komando database postgres user edit prod-db app_ro --credential app-ro-pass-2 --dry-run (more in `komando database postgres user edit --help`)
+(code USAGE, exit 2)
+### komando -o json database postgres user edit x1 (script json)
+exit 2
+--- stdout
+{"ok":false,"command":"database.postgres.user.edit","error":{"code":"USAGE","message":"database postgres user edit takes NAME USER","hint":"for example: komando database postgres user edit prod-db app_ro --credential app-ro-pass-2 --dry-run (more in `komando database postgres user edit --help`)"},"meta":{"contract":2,"version":"V","duration_ms":0}}
+--- stderr
+### komando -o text database postgres user edit x1 (script text)
+exit 2
+--- stdout
+--- stderr
+Error: database postgres user edit takes NAME USER
+Hint: for example: komando database postgres user edit prod-db app_ro --credential app-ro-pass-2 --dry-run (more in `komando database postgres user edit --help`)
 (code USAGE, exit 2)
 ### komando -o json database snowflake add (agent json)
 exit 2
@@ -3782,533 +4166,101 @@ exit 2
 Error: database sqlserver test takes TARGET
 Hint: for example: komando database sqlserver test sales-mssql (more in `komando database sqlserver test --help`)
 (code USAGE, exit 2)
-### komando -o json db activity (agent json)
+### komando -o json database sqlserver user add (agent json)
 exit 2
 --- stdout
-{"ok":false,"command":"db.activity","error":{"code":"USAGE","message":"missing arguments; usage: komando db activity CONN","hint":"for example: komando db activity prod-db"},"meta":{"contract":2,"version":"V","duration_ms":0}}
+{"ok":false,"command":"database.sqlserver.user.add","error":{"code":"USAGE","message":"database sqlserver user add takes NAME USER","hint":"for example: komando database sqlserver user add sales-mssql app_ro --credential app-ro-pass --dry-run (more in `komando database sqlserver user add --help`)"},"meta":{"contract":2,"version":"V","duration_ms":0}}
 --- stderr
-### komando -o text db activity (agent text)
+### komando -o text database sqlserver user add (agent text)
 exit 2
 --- stdout
 --- stderr
-Error: missing arguments; usage: komando db activity CONN
-Hint: for example: komando db activity prod-db
+Error: database sqlserver user add takes NAME USER
+Hint: for example: komando database sqlserver user add sales-mssql app_ro --credential app-ro-pass --dry-run (more in `komando database sqlserver user add --help`)
 (code USAGE, exit 2)
-### komando -o json db activity (script json)
+### komando -o json database sqlserver user add (script json)
 exit 2
 --- stdout
-{"ok":false,"command":"db.activity","error":{"code":"USAGE","message":"missing arguments; usage: komando db activity CONN","hint":"for example: komando db activity prod-db"},"meta":{"contract":2,"version":"V","duration_ms":0}}
+{"ok":false,"command":"database.sqlserver.user.add","error":{"code":"USAGE","message":"database sqlserver user add takes NAME USER","hint":"for example: komando database sqlserver user add sales-mssql app_ro --credential app-ro-pass --dry-run (more in `komando database sqlserver user add --help`)"},"meta":{"contract":2,"version":"V","duration_ms":0}}
 --- stderr
-### komando -o text db activity (script text)
+### komando -o text database sqlserver user add (script text)
 exit 2
 --- stdout
 --- stderr
-Error: missing arguments; usage: komando db activity CONN
-Hint: for example: komando db activity prod-db
+Error: database sqlserver user add takes NAME USER
+Hint: for example: komando database sqlserver user add sales-mssql app_ro --credential app-ro-pass --dry-run (more in `komando database sqlserver user add --help`)
 (code USAGE, exit 2)
-### komando -o json db explain (agent json)
+### komando -o json database sqlserver user add x1 (agent json)
 exit 2
 --- stdout
-{"ok":false,"command":"db.explain","error":{"code":"USAGE","message":"missing arguments; usage: komando db explain CONN SQL","hint":"for example: komando db explain prod-db \"select * from orders where user_id = 42\""},"meta":{"contract":2,"version":"V","duration_ms":0}}
+{"ok":false,"command":"database.sqlserver.user.add","error":{"code":"USAGE","message":"database sqlserver user add takes NAME USER","hint":"for example: komando database sqlserver user add sales-mssql app_ro --credential app-ro-pass --dry-run (more in `komando database sqlserver user add --help`)"},"meta":{"contract":2,"version":"V","duration_ms":0}}
 --- stderr
-### komando -o text db explain (agent text)
+### komando -o text database sqlserver user add x1 (agent text)
 exit 2
 --- stdout
 --- stderr
-Error: missing arguments; usage: komando db explain CONN SQL
-Hint: for example: komando db explain prod-db "select * from orders where user_id = 42"
+Error: database sqlserver user add takes NAME USER
+Hint: for example: komando database sqlserver user add sales-mssql app_ro --credential app-ro-pass --dry-run (more in `komando database sqlserver user add --help`)
 (code USAGE, exit 2)
-### komando -o json db explain (script json)
+### komando -o json database sqlserver user add x1 (script json)
 exit 2
 --- stdout
-{"ok":false,"command":"db.explain","error":{"code":"USAGE","message":"missing arguments; usage: komando db explain CONN SQL","hint":"for example: komando db explain prod-db \"select * from orders where user_id = 42\""},"meta":{"contract":2,"version":"V","duration_ms":0}}
+{"ok":false,"command":"database.sqlserver.user.add","error":{"code":"USAGE","message":"database sqlserver user add takes NAME USER","hint":"for example: komando database sqlserver user add sales-mssql app_ro --credential app-ro-pass --dry-run (more in `komando database sqlserver user add --help`)"},"meta":{"contract":2,"version":"V","duration_ms":0}}
 --- stderr
-### komando -o text db explain (script text)
+### komando -o text database sqlserver user add x1 (script text)
 exit 2
 --- stdout
 --- stderr
-Error: missing arguments; usage: komando db explain CONN SQL
-Hint: for example: komando db explain prod-db "select * from orders where user_id = 42"
+Error: database sqlserver user add takes NAME USER
+Hint: for example: komando database sqlserver user add sales-mssql app_ro --credential app-ro-pass --dry-run (more in `komando database sqlserver user add --help`)
 (code USAGE, exit 2)
-### komando -o json db explain x1 (agent json)
+### komando -o json database sqlserver user edit (agent json)
 exit 2
 --- stdout
-{"ok":false,"command":"db.explain","error":{"code":"USAGE","message":"missing arguments; usage: komando db explain CONN SQL","hint":"for example: komando db explain prod-db \"select * from orders where user_id = 42\""},"meta":{"contract":2,"version":"V","duration_ms":0}}
+{"ok":false,"command":"database.sqlserver.user.edit","error":{"code":"USAGE","message":"database sqlserver user edit takes NAME USER","hint":"for example: komando database sqlserver user edit sales-mssql app_ro --credential app-ro-pass-2 --dry-run (more in `komando database sqlserver user edit --help`)"},"meta":{"contract":2,"version":"V","duration_ms":0}}
 --- stderr
-### komando -o text db explain x1 (agent text)
+### komando -o text database sqlserver user edit (agent text)
 exit 2
 --- stdout
 --- stderr
-Error: missing arguments; usage: komando db explain CONN SQL
-Hint: for example: komando db explain prod-db "select * from orders where user_id = 42"
+Error: database sqlserver user edit takes NAME USER
+Hint: for example: komando database sqlserver user edit sales-mssql app_ro --credential app-ro-pass-2 --dry-run (more in `komando database sqlserver user edit --help`)
 (code USAGE, exit 2)
-### komando -o json db explain x1 (script json)
+### komando -o json database sqlserver user edit (script json)
 exit 2
 --- stdout
-{"ok":false,"command":"db.explain","error":{"code":"USAGE","message":"missing arguments; usage: komando db explain CONN SQL","hint":"for example: komando db explain prod-db \"select * from orders where user_id = 42\""},"meta":{"contract":2,"version":"V","duration_ms":0}}
+{"ok":false,"command":"database.sqlserver.user.edit","error":{"code":"USAGE","message":"database sqlserver user edit takes NAME USER","hint":"for example: komando database sqlserver user edit sales-mssql app_ro --credential app-ro-pass-2 --dry-run (more in `komando database sqlserver user edit --help`)"},"meta":{"contract":2,"version":"V","duration_ms":0}}
 --- stderr
-### komando -o text db explain x1 (script text)
+### komando -o text database sqlserver user edit (script text)
 exit 2
 --- stdout
 --- stderr
-Error: missing arguments; usage: komando db explain CONN SQL
-Hint: for example: komando db explain prod-db "select * from orders where user_id = 42"
+Error: database sqlserver user edit takes NAME USER
+Hint: for example: komando database sqlserver user edit sales-mssql app_ro --credential app-ro-pass-2 --dry-run (more in `komando database sqlserver user edit --help`)
 (code USAGE, exit 2)
-### komando -o json db grant (agent json)
+### komando -o json database sqlserver user edit x1 (agent json)
 exit 2
 --- stdout
-{"ok":false,"command":"db.grant","error":{"code":"USAGE","message":"missing arguments; usage: komando db grant CONN USER","hint":"for example: komando db grant prod-db app_ro --privileges SELECT --on all-tables:public --dry-run"},"meta":{"contract":2,"version":"V","duration_ms":0}}
+{"ok":false,"command":"database.sqlserver.user.edit","error":{"code":"USAGE","message":"database sqlserver user edit takes NAME USER","hint":"for example: komando database sqlserver user edit sales-mssql app_ro --credential app-ro-pass-2 --dry-run (more in `komando database sqlserver user edit --help`)"},"meta":{"contract":2,"version":"V","duration_ms":0}}
 --- stderr
-### komando -o text db grant (agent text)
+### komando -o text database sqlserver user edit x1 (agent text)
 exit 2
 --- stdout
 --- stderr
-Error: missing arguments; usage: komando db grant CONN USER
-Hint: for example: komando db grant prod-db app_ro --privileges SELECT --on all-tables:public --dry-run
+Error: database sqlserver user edit takes NAME USER
+Hint: for example: komando database sqlserver user edit sales-mssql app_ro --credential app-ro-pass-2 --dry-run (more in `komando database sqlserver user edit --help`)
 (code USAGE, exit 2)
-### komando -o json db grant (script json)
+### komando -o json database sqlserver user edit x1 (script json)
 exit 2
 --- stdout
-{"ok":false,"command":"db.grant","error":{"code":"USAGE","message":"missing arguments; usage: komando db grant CONN USER","hint":"for example: komando db grant prod-db app_ro --privileges SELECT --on all-tables:public --dry-run"},"meta":{"contract":2,"version":"V","duration_ms":0}}
+{"ok":false,"command":"database.sqlserver.user.edit","error":{"code":"USAGE","message":"database sqlserver user edit takes NAME USER","hint":"for example: komando database sqlserver user edit sales-mssql app_ro --credential app-ro-pass-2 --dry-run (more in `komando database sqlserver user edit --help`)"},"meta":{"contract":2,"version":"V","duration_ms":0}}
 --- stderr
-### komando -o text db grant (script text)
+### komando -o text database sqlserver user edit x1 (script text)
 exit 2
 --- stdout
 --- stderr
-Error: missing arguments; usage: komando db grant CONN USER
-Hint: for example: komando db grant prod-db app_ro --privileges SELECT --on all-tables:public --dry-run
-(code USAGE, exit 2)
-### komando -o json db grant x1 (agent json)
-exit 2
---- stdout
-{"ok":false,"command":"db.grant","error":{"code":"USAGE","message":"missing arguments; usage: komando db grant CONN USER","hint":"for example: komando db grant prod-db app_ro --privileges SELECT --on all-tables:public --dry-run"},"meta":{"contract":2,"version":"V","duration_ms":0}}
---- stderr
-### komando -o text db grant x1 (agent text)
-exit 2
---- stdout
---- stderr
-Error: missing arguments; usage: komando db grant CONN USER
-Hint: for example: komando db grant prod-db app_ro --privileges SELECT --on all-tables:public --dry-run
-(code USAGE, exit 2)
-### komando -o json db grant x1 (script json)
-exit 2
---- stdout
-{"ok":false,"command":"db.grant","error":{"code":"USAGE","message":"missing arguments; usage: komando db grant CONN USER","hint":"for example: komando db grant prod-db app_ro --privileges SELECT --on all-tables:public --dry-run"},"meta":{"contract":2,"version":"V","duration_ms":0}}
---- stderr
-### komando -o text db grant x1 (script text)
-exit 2
---- stdout
---- stderr
-Error: missing arguments; usage: komando db grant CONN USER
-Hint: for example: komando db grant prod-db app_ro --privileges SELECT --on all-tables:public --dry-run
-(code USAGE, exit 2)
-### komando -o json db info (agent json)
-exit 2
---- stdout
-{"ok":false,"command":"db.info","error":{"code":"USAGE","message":"missing arguments; usage: komando db info CONN","hint":"for example: komando db info prod-db"},"meta":{"contract":2,"version":"V","duration_ms":0}}
---- stderr
-### komando -o text db info (agent text)
-exit 2
---- stdout
---- stderr
-Error: missing arguments; usage: komando db info CONN
-Hint: for example: komando db info prod-db
-(code USAGE, exit 2)
-### komando -o json db info (script json)
-exit 2
---- stdout
-{"ok":false,"command":"db.info","error":{"code":"USAGE","message":"missing arguments; usage: komando db info CONN","hint":"for example: komando db info prod-db"},"meta":{"contract":2,"version":"V","duration_ms":0}}
---- stderr
-### komando -o text db info (script text)
-exit 2
---- stdout
---- stderr
-Error: missing arguments; usage: komando db info CONN
-Hint: for example: komando db info prod-db
-(code USAGE, exit 2)
-### komando -o json db kill (agent json)
-exit 2
---- stdout
-{"ok":false,"command":"db.kill","error":{"code":"USAGE","message":"missing arguments; usage: komando db kill CONN PID","hint":"for example: komando db kill prod-db 4821 --dry-run"},"meta":{"contract":2,"version":"V","duration_ms":0}}
---- stderr
-### komando -o text db kill (agent text)
-exit 2
---- stdout
---- stderr
-Error: missing arguments; usage: komando db kill CONN PID
-Hint: for example: komando db kill prod-db 4821 --dry-run
-(code USAGE, exit 2)
-### komando -o json db kill (script json)
-exit 2
---- stdout
-{"ok":false,"command":"db.kill","error":{"code":"USAGE","message":"missing arguments; usage: komando db kill CONN PID","hint":"for example: komando db kill prod-db 4821 --dry-run"},"meta":{"contract":2,"version":"V","duration_ms":0}}
---- stderr
-### komando -o text db kill (script text)
-exit 2
---- stdout
---- stderr
-Error: missing arguments; usage: komando db kill CONN PID
-Hint: for example: komando db kill prod-db 4821 --dry-run
-(code USAGE, exit 2)
-### komando -o json db kill x1 (agent json)
-exit 2
---- stdout
-{"ok":false,"command":"db.kill","error":{"code":"USAGE","message":"missing arguments; usage: komando db kill CONN PID","hint":"for example: komando db kill prod-db 4821 --dry-run"},"meta":{"contract":2,"version":"V","duration_ms":0}}
---- stderr
-### komando -o text db kill x1 (agent text)
-exit 2
---- stdout
---- stderr
-Error: missing arguments; usage: komando db kill CONN PID
-Hint: for example: komando db kill prod-db 4821 --dry-run
-(code USAGE, exit 2)
-### komando -o json db kill x1 (script json)
-exit 2
---- stdout
-{"ok":false,"command":"db.kill","error":{"code":"USAGE","message":"missing arguments; usage: komando db kill CONN PID","hint":"for example: komando db kill prod-db 4821 --dry-run"},"meta":{"contract":2,"version":"V","duration_ms":0}}
---- stderr
-### komando -o text db kill x1 (script text)
-exit 2
---- stdout
---- stderr
-Error: missing arguments; usage: komando db kill CONN PID
-Hint: for example: komando db kill prod-db 4821 --dry-run
-(code USAGE, exit 2)
-### komando -o json db locks (agent json)
-exit 2
---- stdout
-{"ok":false,"command":"db.locks","error":{"code":"USAGE","message":"missing arguments; usage: komando db locks CONN","hint":"for example: komando db locks prod-db"},"meta":{"contract":2,"version":"V","duration_ms":0}}
---- stderr
-### komando -o text db locks (agent text)
-exit 2
---- stdout
---- stderr
-Error: missing arguments; usage: komando db locks CONN
-Hint: for example: komando db locks prod-db
-(code USAGE, exit 2)
-### komando -o json db locks (script json)
-exit 2
---- stdout
-{"ok":false,"command":"db.locks","error":{"code":"USAGE","message":"missing arguments; usage: komando db locks CONN","hint":"for example: komando db locks prod-db"},"meta":{"contract":2,"version":"V","duration_ms":0}}
---- stderr
-### komando -o text db locks (script text)
-exit 2
---- stdout
---- stderr
-Error: missing arguments; usage: komando db locks CONN
-Hint: for example: komando db locks prod-db
-(code USAGE, exit 2)
-### komando -o json db revoke (agent json)
-exit 2
---- stdout
-{"ok":false,"command":"db.revoke","error":{"code":"USAGE","message":"missing arguments; usage: komando db revoke CONN USER","hint":"for example: komando db revoke prod-db app_ro --privileges SELECT --on all-tables:public --dry-run"},"meta":{"contract":2,"version":"V","duration_ms":0}}
---- stderr
-### komando -o text db revoke (agent text)
-exit 2
---- stdout
---- stderr
-Error: missing arguments; usage: komando db revoke CONN USER
-Hint: for example: komando db revoke prod-db app_ro --privileges SELECT --on all-tables:public --dry-run
-(code USAGE, exit 2)
-### komando -o json db revoke (script json)
-exit 2
---- stdout
-{"ok":false,"command":"db.revoke","error":{"code":"USAGE","message":"missing arguments; usage: komando db revoke CONN USER","hint":"for example: komando db revoke prod-db app_ro --privileges SELECT --on all-tables:public --dry-run"},"meta":{"contract":2,"version":"V","duration_ms":0}}
---- stderr
-### komando -o text db revoke (script text)
-exit 2
---- stdout
---- stderr
-Error: missing arguments; usage: komando db revoke CONN USER
-Hint: for example: komando db revoke prod-db app_ro --privileges SELECT --on all-tables:public --dry-run
-(code USAGE, exit 2)
-### komando -o json db revoke x1 (agent json)
-exit 2
---- stdout
-{"ok":false,"command":"db.revoke","error":{"code":"USAGE","message":"missing arguments; usage: komando db revoke CONN USER","hint":"for example: komando db revoke prod-db app_ro --privileges SELECT --on all-tables:public --dry-run"},"meta":{"contract":2,"version":"V","duration_ms":0}}
---- stderr
-### komando -o text db revoke x1 (agent text)
-exit 2
---- stdout
---- stderr
-Error: missing arguments; usage: komando db revoke CONN USER
-Hint: for example: komando db revoke prod-db app_ro --privileges SELECT --on all-tables:public --dry-run
-(code USAGE, exit 2)
-### komando -o json db revoke x1 (script json)
-exit 2
---- stdout
-{"ok":false,"command":"db.revoke","error":{"code":"USAGE","message":"missing arguments; usage: komando db revoke CONN USER","hint":"for example: komando db revoke prod-db app_ro --privileges SELECT --on all-tables:public --dry-run"},"meta":{"contract":2,"version":"V","duration_ms":0}}
---- stderr
-### komando -o text db revoke x1 (script text)
-exit 2
---- stdout
---- stderr
-Error: missing arguments; usage: komando db revoke CONN USER
-Hint: for example: komando db revoke prod-db app_ro --privileges SELECT --on all-tables:public --dry-run
-(code USAGE, exit 2)
-### komando -o json db schema (agent json)
-exit 2
---- stdout
-{"ok":false,"command":"db.schema","error":{"code":"USAGE","message":"missing arguments; usage: komando db schema CONN [TABLE...]","hint":"for example: komando db schema prod-db"},"meta":{"contract":2,"version":"V","duration_ms":0}}
---- stderr
-### komando -o text db schema (agent text)
-exit 2
---- stdout
---- stderr
-Error: missing arguments; usage: komando db schema CONN [TABLE...]
-Hint: for example: komando db schema prod-db
-(code USAGE, exit 2)
-### komando -o json db schema (script json)
-exit 2
---- stdout
-{"ok":false,"command":"db.schema","error":{"code":"USAGE","message":"missing arguments; usage: komando db schema CONN [TABLE...]","hint":"for example: komando db schema prod-db"},"meta":{"contract":2,"version":"V","duration_ms":0}}
---- stderr
-### komando -o text db schema (script text)
-exit 2
---- stdout
---- stderr
-Error: missing arguments; usage: komando db schema CONN [TABLE...]
-Hint: for example: komando db schema prod-db
-(code USAGE, exit 2)
-### komando -o json db sizes (agent json)
-exit 2
---- stdout
-{"ok":false,"command":"db.sizes","error":{"code":"USAGE","message":"missing arguments; usage: komando db sizes CONN","hint":"for example: komando db sizes prod-db -n 10"},"meta":{"contract":2,"version":"V","duration_ms":0}}
---- stderr
-### komando -o text db sizes (agent text)
-exit 2
---- stdout
---- stderr
-Error: missing arguments; usage: komando db sizes CONN
-Hint: for example: komando db sizes prod-db -n 10
-(code USAGE, exit 2)
-### komando -o json db sizes (script json)
-exit 2
---- stdout
-{"ok":false,"command":"db.sizes","error":{"code":"USAGE","message":"missing arguments; usage: komando db sizes CONN","hint":"for example: komando db sizes prod-db -n 10"},"meta":{"contract":2,"version":"V","duration_ms":0}}
---- stderr
-### komando -o text db sizes (script text)
-exit 2
---- stdout
---- stderr
-Error: missing arguments; usage: komando db sizes CONN
-Hint: for example: komando db sizes prod-db -n 10
-(code USAGE, exit 2)
-### komando -o json db user add (agent json)
-exit 2
---- stdout
-{"ok":false,"command":"db.user.add","error":{"code":"USAGE","message":"missing arguments; usage: komando db user add CONN USER --password-ref REF","hint":"for example: komando db user add prod-db app_ro --password-ref credential:app-ro-pass --dry-run"},"meta":{"contract":2,"version":"V","duration_ms":0}}
---- stderr
-### komando -o text db user add (agent text)
-exit 2
---- stdout
---- stderr
-Error: missing arguments; usage: komando db user add CONN USER --password-ref REF
-Hint: for example: komando db user add prod-db app_ro --password-ref credential:app-ro-pass --dry-run
-(code USAGE, exit 2)
-### komando -o json db user add (script json)
-exit 2
---- stdout
-{"ok":false,"command":"db.user.add","error":{"code":"USAGE","message":"missing arguments; usage: komando db user add CONN USER --password-ref REF","hint":"for example: komando db user add prod-db app_ro --password-ref credential:app-ro-pass --dry-run"},"meta":{"contract":2,"version":"V","duration_ms":0}}
---- stderr
-### komando -o text db user add (script text)
-exit 2
---- stdout
---- stderr
-Error: missing arguments; usage: komando db user add CONN USER --password-ref REF
-Hint: for example: komando db user add prod-db app_ro --password-ref credential:app-ro-pass --dry-run
-(code USAGE, exit 2)
-### komando -o json db user add x1 (agent json)
-exit 2
---- stdout
-{"ok":false,"command":"db.user.add","error":{"code":"USAGE","message":"missing arguments; usage: komando db user add CONN USER --password-ref REF","hint":"for example: komando db user add prod-db app_ro --password-ref credential:app-ro-pass --dry-run"},"meta":{"contract":2,"version":"V","duration_ms":0}}
---- stderr
-### komando -o text db user add x1 (agent text)
-exit 2
---- stdout
---- stderr
-Error: missing arguments; usage: komando db user add CONN USER --password-ref REF
-Hint: for example: komando db user add prod-db app_ro --password-ref credential:app-ro-pass --dry-run
-(code USAGE, exit 2)
-### komando -o json db user add x1 (script json)
-exit 2
---- stdout
-{"ok":false,"command":"db.user.add","error":{"code":"USAGE","message":"missing arguments; usage: komando db user add CONN USER --password-ref REF","hint":"for example: komando db user add prod-db app_ro --password-ref credential:app-ro-pass --dry-run"},"meta":{"contract":2,"version":"V","duration_ms":0}}
---- stderr
-### komando -o text db user add x1 (script text)
-exit 2
---- stdout
---- stderr
-Error: missing arguments; usage: komando db user add CONN USER --password-ref REF
-Hint: for example: komando db user add prod-db app_ro --password-ref credential:app-ro-pass --dry-run
-(code USAGE, exit 2)
-### komando -o json db user list (agent json)
-exit 2
---- stdout
-{"ok":false,"command":"db.user.list","error":{"code":"USAGE","message":"missing arguments; usage: komando db user list CONN","hint":"for example: komando db user list prod-db"},"meta":{"contract":2,"version":"V","duration_ms":0}}
---- stderr
-### komando -o text db user list (agent text)
-exit 2
---- stdout
---- stderr
-Error: missing arguments; usage: komando db user list CONN
-Hint: for example: komando db user list prod-db
-(code USAGE, exit 2)
-### komando -o json db user list (script json)
-exit 2
---- stdout
-{"ok":false,"command":"db.user.list","error":{"code":"USAGE","message":"missing arguments; usage: komando db user list CONN","hint":"for example: komando db user list prod-db"},"meta":{"contract":2,"version":"V","duration_ms":0}}
---- stderr
-### komando -o text db user list (script text)
-exit 2
---- stdout
---- stderr
-Error: missing arguments; usage: komando db user list CONN
-Hint: for example: komando db user list prod-db
-(code USAGE, exit 2)
-### komando -o json db user passwd (agent json)
-exit 2
---- stdout
-{"ok":false,"command":"db.user.passwd","error":{"code":"USAGE","message":"missing arguments; usage: komando db user passwd CONN USER --password-ref REF","hint":"for example: komando db user passwd prod-db app_ro --password-ref credential:app-ro-pass-2 --dry-run"},"meta":{"contract":2,"version":"V","duration_ms":0}}
---- stderr
-### komando -o text db user passwd (agent text)
-exit 2
---- stdout
---- stderr
-Error: missing arguments; usage: komando db user passwd CONN USER --password-ref REF
-Hint: for example: komando db user passwd prod-db app_ro --password-ref credential:app-ro-pass-2 --dry-run
-(code USAGE, exit 2)
-### komando -o json db user passwd (script json)
-exit 2
---- stdout
-{"ok":false,"command":"db.user.passwd","error":{"code":"USAGE","message":"missing arguments; usage: komando db user passwd CONN USER --password-ref REF","hint":"for example: komando db user passwd prod-db app_ro --password-ref credential:app-ro-pass-2 --dry-run"},"meta":{"contract":2,"version":"V","duration_ms":0}}
---- stderr
-### komando -o text db user passwd (script text)
-exit 2
---- stdout
---- stderr
-Error: missing arguments; usage: komando db user passwd CONN USER --password-ref REF
-Hint: for example: komando db user passwd prod-db app_ro --password-ref credential:app-ro-pass-2 --dry-run
-(code USAGE, exit 2)
-### komando -o json db user passwd x1 (agent json)
-exit 2
---- stdout
-{"ok":false,"command":"db.user.passwd","error":{"code":"USAGE","message":"missing arguments; usage: komando db user passwd CONN USER --password-ref REF","hint":"for example: komando db user passwd prod-db app_ro --password-ref credential:app-ro-pass-2 --dry-run"},"meta":{"contract":2,"version":"V","duration_ms":0}}
---- stderr
-### komando -o text db user passwd x1 (agent text)
-exit 2
---- stdout
---- stderr
-Error: missing arguments; usage: komando db user passwd CONN USER --password-ref REF
-Hint: for example: komando db user passwd prod-db app_ro --password-ref credential:app-ro-pass-2 --dry-run
-(code USAGE, exit 2)
-### komando -o json db user passwd x1 (script json)
-exit 2
---- stdout
-{"ok":false,"command":"db.user.passwd","error":{"code":"USAGE","message":"missing arguments; usage: komando db user passwd CONN USER --password-ref REF","hint":"for example: komando db user passwd prod-db app_ro --password-ref credential:app-ro-pass-2 --dry-run"},"meta":{"contract":2,"version":"V","duration_ms":0}}
---- stderr
-### komando -o text db user passwd x1 (script text)
-exit 2
---- stdout
---- stderr
-Error: missing arguments; usage: komando db user passwd CONN USER --password-ref REF
-Hint: for example: komando db user passwd prod-db app_ro --password-ref credential:app-ro-pass-2 --dry-run
-(code USAGE, exit 2)
-### komando -o json db user rm (agent json)
-exit 2
---- stdout
-{"ok":false,"command":"db.user.rm","error":{"code":"USAGE","message":"missing arguments; usage: komando db user rm CONN USER","hint":"for example: komando db user rm prod-db old_app --dry-run"},"meta":{"contract":2,"version":"V","duration_ms":0}}
---- stderr
-### komando -o text db user rm (agent text)
-exit 2
---- stdout
---- stderr
-Error: missing arguments; usage: komando db user rm CONN USER
-Hint: for example: komando db user rm prod-db old_app --dry-run
-(code USAGE, exit 2)
-### komando -o json db user rm (script json)
-exit 2
---- stdout
-{"ok":false,"command":"db.user.rm","error":{"code":"USAGE","message":"missing arguments; usage: komando db user rm CONN USER","hint":"for example: komando db user rm prod-db old_app --dry-run"},"meta":{"contract":2,"version":"V","duration_ms":0}}
---- stderr
-### komando -o text db user rm (script text)
-exit 2
---- stdout
---- stderr
-Error: missing arguments; usage: komando db user rm CONN USER
-Hint: for example: komando db user rm prod-db old_app --dry-run
-(code USAGE, exit 2)
-### komando -o json db user rm x1 (agent json)
-exit 2
---- stdout
-{"ok":false,"command":"db.user.rm","error":{"code":"USAGE","message":"missing arguments; usage: komando db user rm CONN USER","hint":"for example: komando db user rm prod-db old_app --dry-run"},"meta":{"contract":2,"version":"V","duration_ms":0}}
---- stderr
-### komando -o text db user rm x1 (agent text)
-exit 2
---- stdout
---- stderr
-Error: missing arguments; usage: komando db user rm CONN USER
-Hint: for example: komando db user rm prod-db old_app --dry-run
-(code USAGE, exit 2)
-### komando -o json db user rm x1 (script json)
-exit 2
---- stdout
-{"ok":false,"command":"db.user.rm","error":{"code":"USAGE","message":"missing arguments; usage: komando db user rm CONN USER","hint":"for example: komando db user rm prod-db old_app --dry-run"},"meta":{"contract":2,"version":"V","duration_ms":0}}
---- stderr
-### komando -o text db user rm x1 (script text)
-exit 2
---- stdout
---- stderr
-Error: missing arguments; usage: komando db user rm CONN USER
-Hint: for example: komando db user rm prod-db old_app --dry-run
-(code USAGE, exit 2)
-### komando -o json db user show (agent json)
-exit 2
---- stdout
-{"ok":false,"command":"db.user.show","error":{"code":"USAGE","message":"missing arguments; usage: komando db user show CONN USER","hint":"for example: komando db user show prod-db app_ro"},"meta":{"contract":2,"version":"V","duration_ms":0}}
---- stderr
-### komando -o text db user show (agent text)
-exit 2
---- stdout
---- stderr
-Error: missing arguments; usage: komando db user show CONN USER
-Hint: for example: komando db user show prod-db app_ro
-(code USAGE, exit 2)
-### komando -o json db user show (script json)
-exit 2
---- stdout
-{"ok":false,"command":"db.user.show","error":{"code":"USAGE","message":"missing arguments; usage: komando db user show CONN USER","hint":"for example: komando db user show prod-db app_ro"},"meta":{"contract":2,"version":"V","duration_ms":0}}
---- stderr
-### komando -o text db user show (script text)
-exit 2
---- stdout
---- stderr
-Error: missing arguments; usage: komando db user show CONN USER
-Hint: for example: komando db user show prod-db app_ro
-(code USAGE, exit 2)
-### komando -o json db user show x1 (agent json)
-exit 2
---- stdout
-{"ok":false,"command":"db.user.show","error":{"code":"USAGE","message":"missing arguments; usage: komando db user show CONN USER","hint":"for example: komando db user show prod-db app_ro"},"meta":{"contract":2,"version":"V","duration_ms":0}}
---- stderr
-### komando -o text db user show x1 (agent text)
-exit 2
---- stdout
---- stderr
-Error: missing arguments; usage: komando db user show CONN USER
-Hint: for example: komando db user show prod-db app_ro
-(code USAGE, exit 2)
-### komando -o json db user show x1 (script json)
-exit 2
---- stdout
-{"ok":false,"command":"db.user.show","error":{"code":"USAGE","message":"missing arguments; usage: komando db user show CONN USER","hint":"for example: komando db user show prod-db app_ro"},"meta":{"contract":2,"version":"V","duration_ms":0}}
---- stderr
-### komando -o text db user show x1 (script text)
-exit 2
---- stdout
---- stderr
-Error: missing arguments; usage: komando db user show CONN USER
-Hint: for example: komando db user show prod-db app_ro
+Error: database sqlserver user edit takes NAME USER
+Hint: for example: komando database sqlserver user edit sales-mssql app_ro --credential app-ro-pass-2 --dry-run (more in `komando database sqlserver user edit --help`)
 (code USAGE, exit 2)
 ### komando -o json docker compose (agent json)
 exit 2
@@ -16094,28 +16046,52 @@ exit 6
 Stopped: this can delete or break things (changes every row (UPDATE without WHERE)), so komando asks first; nothing was changed
 Hint: If you mean it, run it again in a terminal and type the name to confirm, or add --allow-dangerous in a script. Try --dry-run first.
 (code POLICY_BLOCKED, exit 6)
-### komando -o json db user rm db1 bob (agent json, gate inventory)
+### komando -o json database postgres query db1 --write DROP USER bob (agent json, gate inventory)
 exit 6
 --- stdout
-{"ok":false,"command":"db.user.rm","error":{"code":"POLICY_BLOCKED","message":"the operation matches destructive rules [db-user-rm]: removes the user bob","hint":"check with --dry-run, ask the user; once they agree, run it again with --allow-dangerous (komando then asks them in a window on their screen)"},"meta":{"contract":2,"version":"V","duration_ms":0}}
+{"ok":false,"command":"database.postgres.query","error":{"code":"POLICY_BLOCKED","message":"the operation matches destructive rules [sql-drop]: drops a database object or column","hint":"check with --dry-run, ask the user; once they agree, run it again with --allow-dangerous (komando then asks them in a window on their screen)"},"meta":{"contract":2,"version":"V","duration_ms":0}}
 --- stderr
-### komando -o text db user rm db1 bob (agent text, gate inventory)
+### komando -o text database postgres query db1 --write DROP USER bob (agent text, gate inventory)
 exit 6
 --- stdout
 --- stderr
-Stopped: this can delete or break things (removes the user bob), so komando asks first; nothing was changed
+Stopped: this can delete or break things (drops a database object or column), so komando asks first; nothing was changed
 Hint: check with --dry-run, ask the user; once they agree, run it again with --allow-dangerous (komando then asks them in a window on their screen)
 (code POLICY_BLOCKED, exit 6)
-### komando -o json db user rm db1 bob (script json, gate inventory)
+### komando -o json database postgres query db1 --write DROP USER bob (script json, gate inventory)
 exit 6
 --- stdout
-{"ok":false,"command":"db.user.rm","error":{"code":"POLICY_BLOCKED","message":"the operation matches destructive rules [db-user-rm]: removes the user bob","hint":"check with --dry-run, then run it again with --allow-dangerous: `komando -o json db user rm db1 bob --allow-dangerous`"},"meta":{"contract":2,"version":"V","duration_ms":0}}
+{"ok":false,"command":"database.postgres.query","error":{"code":"POLICY_BLOCKED","message":"the operation matches destructive rules [sql-drop]: drops a database object or column","hint":"check with --dry-run, then run it again with --allow-dangerous"},"meta":{"contract":2,"version":"V","duration_ms":0}}
 --- stderr
-### komando -o text db user rm db1 bob (script text, gate inventory)
+### komando -o text database postgres query db1 --write DROP USER bob (script text, gate inventory)
 exit 6
 --- stdout
 --- stderr
-Stopped: this can delete or break things (removes the user bob), so komando asks first; nothing was changed
+Stopped: this can delete or break things (drops a database object or column), so komando asks first; nothing was changed
+Hint: If you mean it, run it again in a terminal and type the name to confirm, or add --allow-dangerous in a script. Try --dry-run first.
+(code POLICY_BLOCKED, exit 6)
+### komando -o json database postgres query db1 --write select pg_terminate_backend(1) (agent json, gate inventory)
+exit 6
+--- stdout
+{"ok":false,"command":"database.postgres.query","error":{"code":"POLICY_BLOCKED","message":"the operation matches destructive rules [sql-kill]: kills sessions or shuts the server down","hint":"check with --dry-run, ask the user; once they agree, run it again with --allow-dangerous (komando then asks them in a window on their screen)"},"meta":{"contract":2,"version":"V","duration_ms":0}}
+--- stderr
+### komando -o text database postgres query db1 --write select pg_terminate_backend(1) (agent text, gate inventory)
+exit 6
+--- stdout
+--- stderr
+Stopped: this can delete or break things (kills sessions or shuts the server down), so komando asks first; nothing was changed
+Hint: check with --dry-run, ask the user; once they agree, run it again with --allow-dangerous (komando then asks them in a window on their screen)
+(code POLICY_BLOCKED, exit 6)
+### komando -o json database postgres query db1 --write select pg_terminate_backend(1) (script json, gate inventory)
+exit 6
+--- stdout
+{"ok":false,"command":"database.postgres.query","error":{"code":"POLICY_BLOCKED","message":"the operation matches destructive rules [sql-kill]: kills sessions or shuts the server down","hint":"check with --dry-run, then run it again with --allow-dangerous"},"meta":{"contract":2,"version":"V","duration_ms":0}}
+--- stderr
+### komando -o text database postgres query db1 --write select pg_terminate_backend(1) (script text, gate inventory)
+exit 6
+--- stdout
+--- stderr
+Stopped: this can delete or break things (kills sessions or shuts the server down), so komando asks first; nothing was changed
 Hint: If you mean it, run it again in a terminal and type the name to confirm, or add --allow-dangerous in a script. Try --dry-run first.
 (code POLICY_BLOCKED, exit 6)
 ### komando -o json database postgres restore db1 --from testdata/golden_restore.sql (agent json, gate inventory)
@@ -16548,30 +16524,6 @@ exit 6
 --- stdout
 --- stderr
 Stopped: pcache is a protected cache (production), so komando asks before changing it; nothing was changed
-Hint: Run it again in a terminal to answer the question, or add --yes in a script if you are sure. Try --dry-run first to see what it would do.
-(code PROTECTED_TARGET, exit 6)
-### komando -o json db kill pdb 1 (agent json, gate inventory)
-exit 6
---- stdout
-{"ok":false,"command":"db.kill","error":{"code":"PROTECTED_TARGET","message":"a write action on protected conn: pdb","hint":"check with --dry-run, ask the user; once they agree, run it again with --yes (komando then asks them in a window on their screen)"},"meta":{"contract":2,"version":"V","duration_ms":0}}
---- stderr
-### komando -o text db kill pdb 1 (agent text, gate inventory)
-exit 6
---- stdout
---- stderr
-Stopped: pdb is a protected database (production), so komando asks before changing it; nothing was changed
-Hint: check with --dry-run, ask the user; once they agree, run it again with --yes (komando then asks them in a window on their screen)
-(code PROTECTED_TARGET, exit 6)
-### komando -o json db kill pdb 1 (script json, gate inventory)
-exit 6
---- stdout
-{"ok":false,"command":"db.kill","error":{"code":"PROTECTED_TARGET","message":"a write action on protected conn: pdb","hint":"check with --dry-run, then run it again with --yes: `komando -o json db kill pdb 1 --yes`"},"meta":{"contract":2,"version":"V","duration_ms":0}}
---- stderr
-### komando -o text db kill pdb 1 (script text, gate inventory)
-exit 6
---- stdout
---- stderr
-Stopped: pdb is a protected database (production), so komando asks before changing it; nothing was changed
 Hint: Run it again in a terminal to answer the question, or add --yes in a script if you are sure. Try --dry-run first to see what it would do.
 (code PROTECTED_TARGET, exit 6)
 ### komando -o json conn rm pcache (agent json, gate inventory)

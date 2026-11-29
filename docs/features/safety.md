@@ -159,6 +159,8 @@ kind's tier: read, or change. "when the ..." rows are decided at run time.
 | `registry oci image delete` | always | dangerous | `--allow-dangerous` |
 | `registry oci image prune` | always | dangerous | `--allow-dangerous` |
 | `database postgres restore` | always | dangerous | `--allow-dangerous` |
+| `database postgres user add` | always | dangerous | `--allow-dangerous` |
+| `database postgres user edit` | always | dangerous | `--allow-dangerous` |
 | `credential password remove` | always | dangerous | `--allow-dangerous` |
 | `credential token remove` | always | dangerous | `--allow-dangerous` |
 | `credential key remove` | with --delete-file | dangerous | `--allow-dangerous` |

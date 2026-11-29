@@ -105,10 +105,26 @@ var (
 	shellWrite  = Option{Name: "write", Kind: Bool, Help: "allow changes in this session"}
 )
 
+// The words of the user leaves, spelled here alone: the code, the hints
+// and the error catalog read them, so a rename is one edit (and the docs).
+const (
+	UserArea       = "user"
+	UserAdd        = "add"
+	UserEdit       = "edit"
+	UserCredential = "credential"
+	UserFromHost   = "from-host"
+)
+
+// UserLine is the command line of database PROVIDER user VERB for the conn
+// CONN and the user USER, as a hint names it.
+func UserLine(provider, verb, conn, user string) string {
+	return "komando database " + provider + " " + UserArea + " " + verb + " " + conn + " " + user + " --" + UserCredential + " NAME"
+}
+
 // userCredential and userHost are the options of user add and user edit.
 var (
-	userCredential = Option{Name: "credential", Kind: Credential, Required: true, Help: "the saved password the user gets (save it with komando credential password add NAME)"}
-	userHost       = Option{Name: "from-host", Kind: String, Help: "where the user may connect from: the MySQL account host (default %, anywhere)"}
+	userCredential = Option{Name: UserCredential, Kind: Credential, Required: true, Help: "the saved password the user gets (save it with komando credential password add NAME)"}
+	userHost       = Option{Name: UserFromHost, Kind: String, Help: "where the user may connect from: the MySQL account host (default %, anywhere)"}
 )
 
 // userLeaves: a user's password comes from a saved credential, so it is
@@ -120,14 +136,13 @@ func (p dbProvider) userLeaves() []Leaf {
 	if p.name == "mysql" || p.name == "mariadb" {
 		opts = append(opts, userHost)
 	}
-	cmd := "  komando database " + p.name + " user "
 	var out []Leaf
 	for _, v := range []struct{ verb, today, short, pass string }{
-		{"add", "db.user.add", "Create " + an(p.what) + " user with a saved password", "app-ro-pass"},
-		{"edit", "db.user.passwd", "Set " + an(p.what) + " user's password from a saved credential", "app-ro-pass-2"},
+		{UserAdd, "db.user.add", "Create " + an(p.what) + " user with a saved password", "app-ro-pass"},
+		{UserEdit, "db.user.passwd", "Set " + an(p.what) + " user's password from a saved credential", "app-ro-pass-2"},
 	} {
-		line := cmd + v.verb + " " + p.entry + " app_ro --credential " + v.pass
-		out = append(out, Leaf{Key: Key{Type: "database", Provider: p.name, Area: "user", Verb: v.verb},
+		line := "  " + strings.TrimSuffix(UserLine(p.name, v.verb, p.entry, "app_ro"), "NAME") + v.pass
+		out = append(out, Leaf{Key: Key{Type: "database", Provider: p.name, Area: UserArea, Verb: v.verb},
 			Args: []Arg{{Name: "NAME"}, {Name: "USER"}}, Options: opts, State: p.state, Today: []string{v.today},
 			Stops: []string{"guardConns", "guardSecretUse", "reservedSecret", "RefGuard"},
 			Short: v.short, Example: line + " --dry-run\n" + line + " --allow-dangerous"})

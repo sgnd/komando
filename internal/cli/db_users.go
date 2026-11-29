@@ -31,13 +31,13 @@ func dbUserHandler(provider, action string) handler {
 		if err := connHasUsers(c, provider, action); err != nil {
 			return err
 		}
-		ref, err := credentialRef("credential", in.String("credential"))
+		ref, err := credentialRef(capability.UserCredential, in.String(capability.UserCredential))
 		if err != nil {
 			return err
 		}
 		host := ""
-		if _, ok := in.vals["from-host"]; ok {
-			host = in.String("from-host")
+		if _, ok := in.vals[capability.UserFromHost]; ok {
+			host = in.String(capability.UserFromHost)
 		}
 		return dbUserChange(cl, ctx, st, c, in.ID, provider, action, in.Args[1], ref, host)
 	}
@@ -50,12 +50,16 @@ func connHasUsers(c *store.Conn, provider, action string) error {
 	if err != nil {
 		return nil
 	}
-	if l, ok := capability.Find(capability.Key{Type: "database", Provider: providerWord(t.Kind), Area: "user", Verb: action}); !ok || l.State != capability.Built {
+	if l, ok := capability.Find(capability.Key{Type: "database", Provider: providerWord(t.Kind), Area: capability.UserArea, Verb: action}); !ok || l.State != capability.Built {
 		return out.Errf(out.ExitUsage, "WRONG_KIND", "send the database's own statement with `"+entryPath(t.Kind)+" query "+c.Name+" --write`",
 			"%s is a %s database: komando does not set its users' passwords", c.Name, providerWord(t.Kind))
 	}
-	return connIsOf(c, "database", provider, "user "+action)
+	return connIsOf(c, "database", provider, capability.UserArea+" "+action)
 }
+
+// openUserDB opens the conn for user add and edit; a test gives a database
+// that refuses the statement, to read what the audit log keeps.
+var openUserDB = openDB
 
 // dbUserChange creates the user or sets its password. The stops come
 // before anything is read or sent: the dangerous tier, then a person's yes
@@ -74,17 +78,22 @@ func dbUserChange(cl *call, ctx context.Context, st *store.State, c *store.Conn,
 	}
 	pw, err := vault.Resolve(ref)
 	if err != nil {
-		return out.Errf(out.ExitNotFound, "SECRET_NOT_FOUND", "save it with `komando credential password add NAME`", "--credential: %v", err)
+		return out.Errf(out.ExitNotFound, "SECRET_NOT_FOUND", "save it with `komando credential password add NAME`", "--"+capability.UserCredential+": %v", err)
 	}
 	var db *sql.DB
 	if !cl.dryRun() { // a dry run only shows the statement: it connects to nothing
 		var closeDB func()
-		if db, closeDB, err = openDB(cl, ctx, st, c, false); err != nil {
+		if db, closeDB, err = openUserDB(cl, ctx, st, c, false); err != nil {
 			return err
 		}
 		defer closeDB()
 	}
-	shown, err := dbx.UserChange(ctx, db, c.Kind, provider, action, dbx.UserSpec{Name: user, Host: host, Password: pw}, cl.dryRun())
+	// dbx names the two actions add and edit; the leaves' words may differ
+	act := map[string]string{capability.UserAdd: "add", capability.UserEdit: "edit"}[action]
+	hint := func(a string) string {
+		return capability.UserLine(provider, map[string]string{"add": capability.UserAdd, "edit": capability.UserEdit}[a], "CONN", user)
+	}
+	shown, err := dbx.UserChange(ctx, db, c.Kind, act, dbx.UserSpec{Name: user, Host: host, Password: pw}, cl.dryRun(), hint)
 	res := map[string]any{"conn": c.Name, "user": user, "sql": shown}
 	if cl.dryRun() {
 		res["dry_run"] = true

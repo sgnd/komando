@@ -23,7 +23,7 @@ if [ "$($K conn test sys-ora | jget 'd["data"]["results"][0]["ok"]' 2>/dev/null)
 fi
 check "oracle conn test logs in through --via" login "$($K conn test sys-ora | jget 'd["data"]["results"][0]["detail"]["check"]')"
 check "oracle create user needs --write" WRITE_REQUIRES_FLAG "$($K database oracle query sys-ora 'create user e2e_shop identified by x' | jget 'd["error"]["code"]')"
-q $K database oracle query sys-ora --write --allow-dangerous 'create user e2e_shop identified by "Shop-pass-1x"'
+q $K database oracle user add sys-ora e2e_shop --credential ora-shop --allow-dangerous
 q $K database oracle query sys-ora --write --allow-dangerous 'grant create table, create sequence, unlimited tablespace to e2e_shop'
 q $K conn add shop-ora 'oracle://e2e_shop@oracle:1521/FREEPDB1' --via bastion --password-ref credential:ora-shop
 # an identity column makes a sequence behind the table: CREATE SEQUENCE is needed too
@@ -40,8 +40,7 @@ check "oracle commit is refused" SQL_TX_CONTROL "$($K database oracle query shop
 check "oracle commit in a block is refused" SQL_TX_CONTROL "$($K database oracle query shop-ora --write 'begin delete from orders where id = 1; commit; end;' | jget 'd["error"]["code"]')"
 check "oracle a block needs --write" WRITE_REQUIRES_FLAG "$($K database oracle query shop-ora 'begin null; end;' | jget 'd["error"]["code"]')"
 check "oracle q-quotes hide nothing" True "$($K database oracle query shop-ora "select q'[it's; delete from orders]' as t from dual" | jget 'd["ok"]')"
-q $K database oracle query sys-ora --write --allow-dangerous 'create user e2e_ro identified by "Ro-pass-1x"'
-q $K database oracle query sys-ora --write --allow-dangerous 'grant create session to e2e_ro'
+q $K database oracle user add sys-ora e2e_ro --credential ora-ro --allow-dangerous
 q $K database oracle query sys-ora --write --allow-dangerous 'grant select on e2e_shop.orders to e2e_ro'
 q $K conn add ro-ora 'oracle://e2e_ro@oracle:1521/FREEPDB1' --via bastion --password-ref credential:ora-ro
 check "oracle: the new user logs in with the vault password" 2 "$($K database oracle query ro-ora 'select count(*) from e2e_shop.orders' | jget 'd["data"]["results"][0]["rows"][0][0]')"

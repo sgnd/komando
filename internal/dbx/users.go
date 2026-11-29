@@ -12,6 +12,7 @@ import (
 	"errors"
 	"fmt"
 	"regexp"
+	"slices"
 	"strings"
 
 	"github.com/sgnd/komando/internal/out"
@@ -205,26 +206,72 @@ func userSQL(ctx context.Context, db *sql.DB, kind, action string, u UserSpec) (
 }
 
 // UserChange creates the user or sets its password and returns the
-// statement as it may be shown. With dry, nothing runs.
-func UserChange(ctx context.Context, db *sql.DB, kind, provider, action string, u UserSpec, dry bool) (string, error) {
+// statement as it may be shown. With dry, nothing runs. cmd gives the
+// command line of user VERB, for the hints.
+func UserChange(ctx context.Context, db *sql.DB, kind, action string, u UserSpec, dry bool, cmd func(verb string) string) (string, error) {
 	stmt, shown, err := userSQL(ctx, db, kind, action, u)
 	if err != nil || dry {
 		return shown, err
 	}
 	if _, err := db.ExecContext(ctx, stmt); err != nil {
-		return shown, userErr(err, provider, u.Name)
+		return shown, userErr(err, u.Name, cmd, userSecrets(u.Password, stmt))
 	}
 	return shown, nil
 }
 
+// userSecrets are what the shown statement hides: the password in each
+// form userSQL quotes it, then the verifier, hash or salt computed from it.
+func userSecrets(password, stmt string) userSecret {
+	return userSecret{
+		forms: []string{password,
+			strings.ReplaceAll(password, "'", "''"),                                // SQL, T-SQL and PL/SQL literals
+			strings.ReplaceAll(strings.ReplaceAll(password, `\`, `\\`), "'", "''"), // MySQL with backslash escapes
+		},
+		computed: computedSecret.FindAllString(stmt, -1),
+	}
+}
+
+// userSecret is what a server's message must not quote back.
+type userSecret struct {
+	forms    []string // the password as written in the statement
+	computed []string // what komando computed from it
+}
+
+// computedSecret is a SCRAM verifier, or a ClickHouse hash or salt.
+var computedSecret = regexp.MustCompile(`SCRAM-SHA-256\$[^']+|\b[0-9a-f]{32,64}\b`)
+
+// minEcho is the shortest piece of a password hidden when a message
+// quotes only part of it (a statement cut short in a syntax error).
+const minEcho = 4
+
+// hideSecrets takes the secrets out of a server's message: each whole,
+// then any piece of the password of minEcho characters or more.
+func hideSecrets(msg string, sec userSecret) string {
+	for _, s := range append(slices.Clone(sec.forms), sec.computed...) {
+		if s != "" {
+			msg = strings.ReplaceAll(msg, s, "[hidden]")
+		}
+	}
+	for _, s := range sec.forms {
+		r := []rune(s)
+		for n := len(r) - 1; n >= minEcho; n-- {
+			for i := 0; i+n <= len(r); i++ {
+				msg = strings.ReplaceAll(msg, string(r[i:i+n]), "[hidden]")
+			}
+		}
+	}
+	return msg
+}
+
 // userErr names the common failures without echoing the statement.
-func userErr(err error, provider, name string) error {
-	msg := firstLine(err.Error())
+func userErr(err error, name string, cmd func(verb string) string, secrets userSecret) error {
+	raw := firstLine(err.Error()) // read for the cause, never shown
+	msg := hideSecrets(raw, secrets)
 	exists := func() error {
-		return out.Errf(out.ExitConflict, "DB_USER_EXISTS", "set its password with `komando database "+provider+" user edit CONN "+name+" --credential NAME`", "user %s already exists", name)
+		return out.Errf(out.ExitConflict, "DB_USER_EXISTS", "set its password with `"+cmd("edit")+"`", "user %s already exists", name)
 	}
 	missing := func() error {
-		return out.Errf(out.ExitNotFound, "DB_USER_NOT_FOUND", "create it with `komando database "+provider+" user add CONN "+name+" --credential NAME`", "no database user named %q", name)
+		return out.Errf(out.ExitNotFound, "DB_USER_NOT_FOUND", "create it with `"+cmd("add")+"`", "no database user named %q", name)
 	}
 	privilege := func(need string) error {
 		return out.Errf(out.ExitRemote, "DB_PRIVILEGE", "the conn's user needs the right to manage users ("+need+")", "%s", msg)
@@ -247,11 +294,11 @@ func userErr(err error, provider, name string) error {
 		return privilege("ClickHouse: access_management, or CREATE USER and ALTER USER")
 	case errors.As(err, &ce) && ce.Code == 495: // ACCESS_STORAGE_READONLY
 		return out.Errf(out.ExitRemote, "DB_ERROR", "this user is defined in the server's users.xml, which SQL cannot change: edit that file on the server", "%s", msg)
-	case strings.Contains(msg, "already exists"), strings.Contains(msg, "1396") && strings.Contains(strings.ToLower(msg), "create user"):
+	case strings.Contains(raw, "already exists"), strings.Contains(raw, "1396") && strings.Contains(strings.ToLower(raw), "create user"):
 		return exists()
-	case strings.Contains(msg, "does not exist"), strings.Contains(msg, "1396"):
+	case strings.Contains(raw, "does not exist"), strings.Contains(raw, "1396"):
 		return missing()
-	case strings.Contains(msg, "permission denied"), strings.Contains(msg, "does not have permission"), strings.Contains(msg, "must have CREATEROLE"), strings.Contains(msg, "Access denied"), strings.Contains(msg, "1227"):
+	case strings.Contains(raw, "permission denied"), strings.Contains(raw, "does not have permission"), strings.Contains(raw, "must have CREATEROLE"), strings.Contains(raw, "Access denied"), strings.Contains(raw, "1227"):
 		return privilege("PostgreSQL: CREATEROLE; MySQL: CREATE USER; SQL Server: ALTER ANY LOGIN and ALTER ANY USER")
 	}
 	return out.Errf(out.ExitRemote, "DB_ERROR", "read the message; the statement komando sent is in the result, its password hidden (data.sql in -o json)", "%s", msg)

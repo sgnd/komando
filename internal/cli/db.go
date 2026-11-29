@@ -522,9 +522,9 @@ func init() {
 		}
 	}
 	for _, l := range allLeaves {
-		if l.Type == "database" && l.Area == "user" && l.State == capability.Built {
+		if l.Type == "database" && l.Area == capability.UserArea && l.State == capability.Built {
 			handlers[l.Key] = dbUserHandler(l.Provider, l.Verb)
-			groupShorts["database "+l.Provider+" user"] = "Database users: create one or set its password from a saved credential"
+			groupShorts["database "+l.Provider+" "+capability.UserArea] = "Database users: create one or set its password from a saved credential"
 		}
 	}
 	groupShorts["database"] = "Databases: save them, query them, back them up and restore them"

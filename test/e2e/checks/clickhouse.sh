@@ -35,7 +35,7 @@ check "clickhouse url() needs --allow-dangerous" WRITE_REQUIRES_FLAG "$($K datab
 check "clickhouse heredocs are refused" SQL_HIDDEN_CODE "$($K database clickhouse query shop-ch 'select $$x$$' | jget 'd["error"]["code"]')"
 check "clickhouse quotes hide nothing" True "$($K database clickhouse query shop-ch "select 'it\\'s; drop table orders' as t" | jget 'd["ok"]')"
 check "clickhouse drop is destructive" POLICY_BLOCKED "$($K database clickhouse query shop-ch --write 'drop table orders' | jget 'd["error"]["code"]')"
-q $K database clickhouse query admin-ch --write --allow-dangerous "create user e2e_ro identified by 'Ro-pass-1x'"
+q $K database clickhouse user add admin-ch e2e_ro --credential ch-ro --allow-dangerous
 q $K database clickhouse query admin-ch --write --allow-dangerous 'grant select on e2e_ch.* to e2e_ro'
 q $K conn add ro-ch 'clickhouse://e2e_ro@clickhouse:8123/e2e_ch' --via bastion --password-ref credential:ch-ro
 check "clickhouse: the new user logs in with the vault password" 2 "$($K database clickhouse query ro-ch 'select count() from orders' | jget 'd["data"]["results"][0]["rows"][0][0]')"

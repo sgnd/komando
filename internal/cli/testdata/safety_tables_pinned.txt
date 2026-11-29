@@ -111,6 +111,9 @@ database.clickhouse.rename	kind=change|	target=""
 database.clickhouse.shell	kind=depends|an shellNote shell for a person: whatever they type; read-only unless --write	target=""	person||||||
 database.clickhouse.show	kind=read|	target=""	
 database.clickhouse.test	kind=read|	target=""	
+database.clickhouse.user	kind=read|	target=""	
+database.clickhouse.user.add	kind=change|	target=""	dangerous||creates a database user that can log in||||
+database.clickhouse.user.edit	kind=change|	target=""	dangerous||changes a database user's password||||
 database.mongodb	kind=read|	target=""	
 database.mongodb.add	kind=change|	target=""	
 database.mongodb.edit	kind=change|	target=""	safety|with --protected=false or --unset protected|turns protection off||||
@@ -132,6 +135,9 @@ database.mysql.restore	kind=change|	target=""	dangerous||replaces what is in the
 database.mysql.shell	kind=depends|an shellNote shell for a person: whatever they type; read-only unless --write	target=""	person||||||
 database.mysql.show	kind=read|	target=""	
 database.mysql.test	kind=read|	target=""	
+database.mysql.user	kind=read|	target=""	
+database.mysql.user.add	kind=change|	target=""	dangerous||creates a database user that can log in||||
+database.mysql.user.edit	kind=change|	target=""	dangerous||changes a database user's password||||
 database.oracle	kind=read|	target=""	
 database.oracle.add	kind=change|	target=""	
 database.oracle.edit	kind=change|	target=""	safety|with --protected=false or --unset protected|turns protection off||||
@@ -142,6 +148,9 @@ database.oracle.rename	kind=change|	target=""
 database.oracle.shell	kind=depends|an shellNote shell for a person: whatever they type; read-only unless --write	target=""	person||||||
 database.oracle.show	kind=read|	target=""	
 database.oracle.test	kind=read|	target=""	
+database.oracle.user	kind=read|	target=""	
+database.oracle.user.add	kind=change|	target=""	dangerous||creates a database user that can log in||||
+database.oracle.user.edit	kind=change|	target=""	dangerous||changes a database user's password||||
 database.postgres	kind=read|	target=""	
 database.postgres.add	kind=change|	target=""	
 database.postgres.backup	kind=read|	target=""	person|||an AI agent runs it (the file holds every row, secrets included)|||
@@ -154,6 +163,9 @@ database.postgres.restore	kind=change|	target=""	dangerous||replaces what is in 
 database.postgres.shell	kind=depends|an shellNote shell for a person: whatever they type; read-only unless --write	target=""	person||||||
 database.postgres.show	kind=read|	target=""	
 database.postgres.test	kind=read|	target=""	
+database.postgres.user	kind=read|	target=""	
+database.postgres.user.add	kind=change|	target=""	dangerous||creates a database user that can log in||||
+database.postgres.user.edit	kind=change|	target=""	dangerous||changes a database user's password||||
 database.snowflake	kind=read|	target=""	
 database.snowflake.add	kind=change|	target=""	
 database.snowflake.edit	kind=change|	target=""	safety|with --protected=false or --unset protected|turns protection off||||
@@ -185,22 +197,9 @@ database.sqlserver.rename	kind=change|	target=""
 database.sqlserver.shell	kind=depends|an shellNote shell for a person: whatever they type; read-only unless --write	target=""	person||||||
 database.sqlserver.show	kind=read|	target=""	
 database.sqlserver.test	kind=read|	target=""	
-db	kind=read|	target=""	
-db.activity	kind=read|	target=""	
-db.explain	kind=depends|only plans the query; --analyze runs it, and a write needs --write too	target=""	dangerous|with --analyze||the SQL deletes data|||
-db.grant	kind=change|	target=""	
-db.info	kind=read|	target=""	
-db.kill	kind=change|	target=""	change|||||ends the session (its client loses the connection)|sessions
-db.locks	kind=read|	target=""	
-db.revoke	kind=change|	target=""	
-db.schema	kind=read|	target=""	
-db.sizes	kind=read|	target=""	
-db.user	kind=read|	target=""	
-db.user.add	kind=change|	target=""	
-db.user.list	kind=read|	target=""	
-db.user.passwd	kind=change|	target=""	
-db.user.rm	kind=change|	target=""	dangerous||deletes the database user||||
-db.user.show	kind=read|	target=""	
+database.sqlserver.user	kind=read|	target=""	
+database.sqlserver.user.add	kind=change|	target=""	dangerous||creates a database user that can log in||||
+database.sqlserver.user.edit	kind=change|	target=""	dangerous||changes a database user's password||||
 docker	kind=read|	target="servers"	
 docker.compose	kind=depends|decided by the docker subcommand: ps/logs/inspect read, up/down/rm change	target="servers"	dangerous|||the compose command deletes or stops something|||
 docker.exec	kind=depends|changes things unless --read-only says the command only reads (the policy checks it either way)	target="servers"	dangerous|||the command matches a destructive rule|||

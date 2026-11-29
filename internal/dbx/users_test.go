@@ -2,8 +2,11 @@ package dbx
 
 import (
 	"context"
+	"errors"
 	"strings"
 	"testing"
+
+	"github.com/sgnd/komando/internal/out"
 )
 
 func TestScramVerifier(t *testing.T) {
@@ -78,6 +81,39 @@ func TestUserSQLRefuses(t *testing.T) {
 	} {
 		if _, _, err := userSQL(ctx, nil, c.kind, c.action, c.u); err == nil {
 			t.Errorf("%s %s %+v accepted", c.kind, c.action, c.u)
+		}
+	}
+}
+
+// A server's error can quote the statement back (MySQL's "near '...'",
+// SQL Server's unclosed quotation, ClickHouse's syntax position). The
+// error komando gives never holds the password, in any form userSQL wrote
+// it, nor the hash that the shown statement hides.
+func TestUserErrHidesThePassword(t *testing.T) {
+	const pw = `s3cr'et\x`
+	ctx := context.Background()
+	stmt, _, err := userSQL(ctx, nil, "clickhouse", "edit", UserSpec{Name: "app_ro", Password: pw})
+	if err != nil {
+		t.Fatal(err)
+	}
+	hash := strings.Split(stmt, "'")[1]
+	cmd := func(verb string) string { return "komando database mysql user " + verb + " CONN app_ro" }
+	for _, msg := range []string{
+		`Error 1064 (42000): You have an error in your SQL syntax; check the manual near 's3cr''et\\x' at line 1`,
+		`Error 1064 (42000): You have an error in your SQL syntax; check the manual near 'cr''et\\x' at line 1`,
+		`mssql: Unclosed quotation mark after the character string 's3cr'et\x'.`,
+		`ORA-20001: password s3cr'et\x is too short`,
+		"code: 62, message: Syntax error: failed at position 40 ('" + hash + "')",
+	} {
+		e := userErr(errors.New(msg), "app_ro", cmd, userSecrets(pw, stmt))
+		var oe *out.Error
+		if !errors.As(e, &oe) {
+			t.Fatalf("%q: %T", msg, e)
+		}
+		for _, part := range []string{"s3cr", "cr''et", `et\x`, hash} {
+			if strings.Contains(oe.Message+oe.Hint, part) {
+				t.Errorf("%q gives %q / %q: holds %q", msg, oe.Message, oe.Hint, part)
+			}
 		}
 	}
 }

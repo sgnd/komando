@@ -580,7 +580,8 @@ ClickHouse. PostgreSQL gets a SCRAM-SHA-256 verifier and ClickHouse a salted
 SHA-256 hash, both computed by komando, so the password never reaches those
 servers or their logs (`log_statement`, `pg_stat_activity`, `query_log`).
 MySQL, SQL Server and Oracle receive the password itself, which their own
-logs may keep. An AI agent also needs `--yes` and a person's yes before the
+logs may keep. When the server refuses the statement and quotes it back,
+komando hides the password and the hash in that message too. An AI agent also needs `--yes` and a person's yes before the
 password goes to the conn's server (`SECRET_DESTINATION`).
 
 Rights, removing a user and listing users are SQL, sent with

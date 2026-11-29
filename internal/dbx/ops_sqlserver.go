@@ -3,8 +3,6 @@ package dbx
 import (
 	"context"
 	"database/sql"
-
-	"github.com/sgnd/komando/internal/out"
 )
 
 // SQL Server's views for db info, activity, locks and sizes. The

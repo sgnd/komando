@@ -3876,6 +3876,62 @@
         ]
       },
       {
+        "path": "komando database clickhouse user",
+        "usage": "komando database clickhouse user [flags]",
+        "short": "Database users: create one or set its password from a saved credential",
+        "runnable": true,
+        "kind": "read",
+        "confirm": [
+          {
+            "tier": "read"
+          }
+        ]
+      },
+      {
+        "path": "komando database clickhouse user add",
+        "usage": "komando database clickhouse user add NAME USER [flags]",
+        "short": "Create a ClickHouse user with a saved password",
+        "long": "Create a ClickHouse user with a saved password.\n\nSafety: dangerous, it cannot be undone: a person types the name to go on,\nand an AI agent or a script needs --allow-dangerous.",
+        "example": "  komando database clickhouse user add events-ch app_ro --credential app-ro-pass --dry-run\n  komando database clickhouse user add events-ch app_ro --credential app-ro-pass --allow-dangerous   # after a person's yes",
+        "flags": [
+          {
+            "name": "credential",
+            "type": "string",
+            "usage": "the saved password the user gets (save it with komando credential password add NAME)"
+          }
+        ],
+        "runnable": true,
+        "kind": "change",
+        "confirm": [
+          {
+            "tier": "dangerous",
+            "flag": "--allow-dangerous"
+          }
+        ]
+      },
+      {
+        "path": "komando database clickhouse user edit",
+        "usage": "komando database clickhouse user edit NAME USER [flags]",
+        "short": "Set a ClickHouse user's password from a saved credential",
+        "long": "Set a ClickHouse user's password from a saved credential.\n\nSafety: dangerous, it cannot be undone: a person types the name to go on,\nand an AI agent or a script needs --allow-dangerous.",
+        "example": "  komando database clickhouse user edit events-ch app_ro --credential app-ro-pass-2 --dry-run\n  komando database clickhouse user edit events-ch app_ro --credential app-ro-pass-2 --allow-dangerous   # after a person's yes",
+        "flags": [
+          {
+            "name": "credential",
+            "type": "string",
+            "usage": "the saved password the user gets (save it with komando credential password add NAME)"
+          }
+        ],
+        "runnable": true,
+        "kind": "change",
+        "confirm": [
+          {
+            "tier": "dangerous",
+            "flag": "--allow-dangerous"
+          }
+        ]
+      },
+      {
         "path": "komando database mongodb",
         "usage": "komando database mongodb [flags]",
         "short": "MongoDB: save a database and send it commands",
@@ -4625,6 +4681,72 @@
         ]
       },
       {
+        "path": "komando database mysql user",
+        "usage": "komando database mysql user [flags]",
+        "short": "Database users: create one or set its password from a saved credential",
+        "runnable": true,
+        "kind": "read",
+        "confirm": [
+          {
+            "tier": "read"
+          }
+        ]
+      },
+      {
+        "path": "komando database mysql user add",
+        "usage": "komando database mysql user add NAME USER [flags]",
+        "short": "Create a MySQL user with a saved password",
+        "long": "Create a MySQL user with a saved password.\n\nSafety: dangerous, it cannot be undone: a person types the name to go on,\nand an AI agent or a script needs --allow-dangerous.",
+        "example": "  komando database mysql user add shop-mysql app_ro --credential app-ro-pass --dry-run\n  komando database mysql user add shop-mysql app_ro --credential app-ro-pass --allow-dangerous   # after a person's yes",
+        "flags": [
+          {
+            "name": "credential",
+            "type": "string",
+            "usage": "the saved password the user gets (save it with komando credential password add NAME)"
+          },
+          {
+            "name": "from-host",
+            "type": "string",
+            "usage": "where the user may connect from: the MySQL account host (default %, anywhere)"
+          }
+        ],
+        "runnable": true,
+        "kind": "change",
+        "confirm": [
+          {
+            "tier": "dangerous",
+            "flag": "--allow-dangerous"
+          }
+        ]
+      },
+      {
+        "path": "komando database mysql user edit",
+        "usage": "komando database mysql user edit NAME USER [flags]",
+        "short": "Set a MySQL user's password from a saved credential",
+        "long": "Set a MySQL user's password from a saved credential.\n\nSafety: dangerous, it cannot be undone: a person types the name to go on,\nand an AI agent or a script needs --allow-dangerous.",
+        "example": "  komando database mysql user edit shop-mysql app_ro --credential app-ro-pass-2 --dry-run\n  komando database mysql user edit shop-mysql app_ro --credential app-ro-pass-2 --allow-dangerous   # after a person's yes",
+        "flags": [
+          {
+            "name": "credential",
+            "type": "string",
+            "usage": "the saved password the user gets (save it with komando credential password add NAME)"
+          },
+          {
+            "name": "from-host",
+            "type": "string",
+            "usage": "where the user may connect from: the MySQL account host (default %, anywhere)"
+          }
+        ],
+        "runnable": true,
+        "kind": "change",
+        "confirm": [
+          {
+            "tier": "dangerous",
+            "flag": "--allow-dangerous"
+          }
+        ]
+      },
+      {
         "path": "komando database oracle",
         "usage": "komando database oracle [flags]",
         "short": "Oracle: save a database and query it",
@@ -4975,6 +5097,62 @@
         "confirm": [
           {
             "tier": "read"
+          }
+        ]
+      },
+      {
+        "path": "komando database oracle user",
+        "usage": "komando database oracle user [flags]",
+        "short": "Database users: create one or set its password from a saved credential",
+        "runnable": true,
+        "kind": "read",
+        "confirm": [
+          {
+            "tier": "read"
+          }
+        ]
+      },
+      {
+        "path": "komando database oracle user add",
+        "usage": "komando database oracle user add NAME USER [flags]",
+        "short": "Create an Oracle user with a saved password",
+        "long": "Create an Oracle user with a saved password.\n\nSafety: dangerous, it cannot be undone: a person types the name to go on,\nand an AI agent or a script needs --allow-dangerous.",
+        "example": "  komando database oracle user add erp-oracle app_ro --credential app-ro-pass --dry-run\n  komando database oracle user add erp-oracle app_ro --credential app-ro-pass --allow-dangerous   # after a person's yes",
+        "flags": [
+          {
+            "name": "credential",
+            "type": "string",
+            "usage": "the saved password the user gets (save it with komando credential password add NAME)"
+          }
+        ],
+        "runnable": true,
+        "kind": "change",
+        "confirm": [
+          {
+            "tier": "dangerous",
+            "flag": "--allow-dangerous"
+          }
+        ]
+      },
+      {
+        "path": "komando database oracle user edit",
+        "usage": "komando database oracle user edit NAME USER [flags]",
+        "short": "Set an Oracle user's password from a saved credential",
+        "long": "Set an Oracle user's password from a saved credential.\n\nSafety: dangerous, it cannot be undone: a person types the name to go on,\nand an AI agent or a script needs --allow-dangerous.",
+        "example": "  komando database oracle user edit erp-oracle app_ro --credential app-ro-pass-2 --dry-run\n  komando database oracle user edit erp-oracle app_ro --credential app-ro-pass-2 --allow-dangerous   # after a person's yes",
+        "flags": [
+          {
+            "name": "credential",
+            "type": "string",
+            "usage": "the saved password the user gets (save it with komando credential password add NAME)"
+          }
+        ],
+        "runnable": true,
+        "kind": "change",
+        "confirm": [
+          {
+            "tier": "dangerous",
+            "flag": "--allow-dangerous"
           }
         ]
       },
@@ -5404,6 +5582,62 @@
         "confirm": [
           {
             "tier": "read"
+          }
+        ]
+      },
+      {
+        "path": "komando database postgres user",
+        "usage": "komando database postgres user [flags]",
+        "short": "Database users: create one or set its password from a saved credential",
+        "runnable": true,
+        "kind": "read",
+        "confirm": [
+          {
+            "tier": "read"
+          }
+        ]
+      },
+      {
+        "path": "komando database postgres user add",
+        "usage": "komando database postgres user add NAME USER [flags]",
+        "short": "Create a PostgreSQL user with a saved password",
+        "long": "Create a PostgreSQL user with a saved password.\n\nSafety: dangerous, it cannot be undone: a person types the name to go on,\nand an AI agent or a script needs --allow-dangerous.",
+        "example": "  komando database postgres user add prod-db app_ro --credential app-ro-pass --dry-run\n  komando database postgres user add prod-db app_ro --credential app-ro-pass --allow-dangerous   # after a person's yes",
+        "flags": [
+          {
+            "name": "credential",
+            "type": "string",
+            "usage": "the saved password the user gets (save it with komando credential password add NAME)"
+          }
+        ],
+        "runnable": true,
+        "kind": "change",
+        "confirm": [
+          {
+            "tier": "dangerous",
+            "flag": "--allow-dangerous"
+          }
+        ]
+      },
+      {
+        "path": "komando database postgres user edit",
+        "usage": "komando database postgres user edit NAME USER [flags]",
+        "short": "Set a PostgreSQL user's password from a saved credential",
+        "long": "Set a PostgreSQL user's password from a saved credential.\n\nSafety: dangerous, it cannot be undone: a person types the name to go on,\nand an AI agent or a script needs --allow-dangerous.",
+        "example": "  komando database postgres user edit prod-db app_ro --credential app-ro-pass-2 --dry-run\n  komando database postgres user edit prod-db app_ro --credential app-ro-pass-2 --allow-dangerous   # after a person's yes",
+        "flags": [
+          {
+            "name": "credential",
+            "type": "string",
+            "usage": "the saved password the user gets (save it with komando credential password add NAME)"
+          }
+        ],
+        "runnable": true,
+        "kind": "change",
+        "confirm": [
+          {
+            "tier": "dangerous",
+            "flag": "--allow-dangerous"
           }
         ]
       },
@@ -6485,15 +6719,9 @@
         ]
       },
       {
-        "path": "komando db",
-        "usage": "komando db [flags]",
-        "short": "Databases: the schema, sessions, sizes and users",
-        "long": "Look at a database's schema, sessions, locks, sizes and users. Add a\ndatabase, query it, back it up and restore it with `komando database\npostgres` (or mysql, sqlserver, oracle, sqlite, mongodb, clickhouse,\nsnowflake, bigquery): `komando database postgres add`, `komando database\npostgres query`.\n\nEach database is a conn: list them with `komando list kind:db`.",
-        "aliases": [
-          "sql",
-          "dbs"
-        ],
-        "example": "  komando db schema prod-db users\n  komando db info prod-db\n  komando db activity prod-db\n  komando db user list prod-db",
+        "path": "komando database sqlserver user",
+        "usage": "komando database sqlserver user [flags]",
+        "short": "Database users: create one or set its password from a saved credential",
         "runnable": true,
         "kind": "read",
         "confirm": [
@@ -6503,367 +6731,16 @@
         ]
       },
       {
-        "path": "komando db activity",
-        "usage": "komando db activity CONN [flags]",
-        "short": "Sessions running something now: pid, user, how long, what",
-        "long": "Sessions running something now (pid, user, how long, what); --all includes\nidle ones.",
-        "example": "  komando db activity prod-db\n  komando db activity prod-db --all",
+        "path": "komando database sqlserver user add",
+        "usage": "komando database sqlserver user add NAME USER [flags]",
+        "short": "Create a SQL Server user with a saved password",
+        "long": "Create a SQL Server user with a saved password.\n\nSafety: dangerous, it cannot be undone: a person types the name to go on,\nand an AI agent or a script needs --allow-dangerous.",
+        "example": "  komando database sqlserver user add sales-mssql app_ro --credential app-ro-pass --dry-run\n  komando database sqlserver user add sales-mssql app_ro --credential app-ro-pass --allow-dangerous   # after a person's yes",
         "flags": [
           {
-            "name": "all",
-            "shorthand": "a",
-            "type": "bool",
-            "default": "false",
-            "usage": "include idle sessions"
-          },
-          {
-            "name": "limit",
-            "shorthand": "n",
-            "type": "int",
-            "default": "0",
-            "usage": "show at most this many sessions (0 = all)"
-          }
-        ],
-        "runnable": true,
-        "kind": "read",
-        "confirm": [
-          {
-            "tier": "read"
-          }
-        ]
-      },
-      {
-        "path": "komando db explain",
-        "usage": "komando db explain CONN SQL [flags]",
-        "short": "Show how the database would run a query (--analyze runs it and measures)",
-        "long": "Show how the database would run a query (--analyze runs it and measures).\n\nSafety: a change; try it with --dry-run first; with --analyze, when the SQL\ndeletes data: dangerous, it cannot be undone: a person types the name to go\non, and an AI agent or a script needs --allow-dangerous; on a protected\nserver or conn, a person's yes (--yes) as well.",
-        "example": "  komando db explain prod-db \"select * from orders where user_id = 42\"\n  komando db explain prod-db --analyze \"select count(*) from orders\"",
-        "flags": [
-          {
-            "name": "analyze",
-            "type": "bool",
-            "default": "false",
-            "usage": "run the query and report real timings (a changing query then needs --write)"
-          },
-          {
-            "name": "arg",
-            "type": "stringArray",
-            "default": "[]",
-            "usage": "value for a placeholder ($1 in postgres, ? in mysql/sqlite, @p1 in sqlserver, :1 in oracle, {p1:String} in clickhouse, ? in snowflake and bigquery); repeat in order"
-          },
-          {
-            "name": "limit",
-            "shorthand": "n",
-            "type": "int",
-            "default": "500",
-            "usage": "the most rows to return per statement (0 = no limit; --max-output caps the size too)"
-          },
-          {
-            "name": "max-bytes",
-            "type": "bytes",
-            "usage": "BigQuery: the most a query may read, which BigQuery bills by, like 50GB (default 10GB; 0 = no cap)"
-          },
-          {
-            "name": "write",
-            "type": "bool",
-            "default": "false",
-            "usage": "allow changes (runs in a normal transaction; combine with --dry-run to roll back)"
-          }
-        ],
-        "runnable": true,
-        "kind": "depends",
-        "kind_note": "only plans the query; --analyze runs it, and a write needs --write too",
-        "confirm": [
-          {
-            "tier": "change"
-          },
-          {
-            "tier": "dangerous",
-            "flag": "--allow-dangerous",
-            "when": "with --analyze, when the SQL deletes data"
-          }
-        ]
-      },
-      {
-        "path": "komando db grant",
-        "usage": "komando db grant CONN USER [flags]",
-        "short": "Give a user privileges on a database, schema or table (or a role)",
-        "long": "OBJECT for PostgreSQL: database:NAME, schema:NAME, table:[SCHEMA.]TABLE or\nall-tables:SCHEMA; --role ROLE makes the user a member of ROLE. For MySQL:\nDB.*, DB.TABLE or *.* (with --from-host for the account host). For\nClickHouse: DB.*, DB.TABLE or *.*, or database:DB, table:DB.TABLE.\nSnowflake: not available (db user show reads them). BigQuery: not available\n(Google Cloud IAM). MongoDB: not available (db user show reads them; send\ngrantRolesToUser with database mongodb query --write). --dry-run shows the\nstatement.\n\nSafety: a change; try it with --dry-run first; on a protected server or\nconn, a person's yes (--yes) as well.",
-        "example": "  komando db grant prod-db app_ro --privileges SELECT --on all-tables:public --dry-run   # shows the statement\n  komando db grant prod-db app_ro --privileges SELECT --on all-tables:public --allow-dangerous   # after a person's yes\n  komando db grant prod-db app_ro --role readers --dry-run\n  komando db grant prod-db app_ro --role readers --allow-dangerous   # after a person's yes\n  komando db grant prod-db app --privileges SELECT,INSERT,UPDATE --on 'shop.*' --dry-run\n  komando db grant prod-db app --privileges SELECT,INSERT,UPDATE --on 'shop.*' --allow-dangerous   # after a person's yes",
-        "flags": [
-          {
-            "name": "from-host",
+            "name": "credential",
             "type": "string",
-            "usage": "MySQL: where the user connects from (the account host; default %)"
-          },
-          {
-            "name": "on",
-            "type": "string",
-            "usage": "what the privileges are on (see above)"
-          },
-          {
-            "name": "privileges",
-            "type": "string",
-            "usage": "comma-separated: SELECT,INSERT,UPDATE,DELETE,... or ALL"
-          },
-          {
-            "name": "role",
-            "type": "string",
-            "usage": "make the user a member of this role"
-          }
-        ],
-        "runnable": true,
-        "kind": "change",
-        "confirm": [
-          {
-            "tier": "change"
-          }
-        ]
-      },
-      {
-        "path": "komando db info",
-        "usage": "komando db info CONN [flags]",
-        "short": "Show the version, size, connections and the replica role",
-        "example": "  komando db info prod-db",
-        "runnable": true,
-        "kind": "read",
-        "confirm": [
-          {
-            "tier": "read"
-          }
-        ]
-      },
-      {
-        "path": "komando db kill",
-        "usage": "komando db kill CONN PID [flags]",
-        "short": "Stop a session's running query (--session ends the connection)",
-        "long": "Find the PID with `komando db activity` or `komando db locks`. Without\n--session only the running query stops (its transaction rolls back) and the\nclient stays connected. --dry-run shows the session it would stop. SQL\nServer can only end a session (KILL), so there it needs --session. On Oracle\nthe PID is the SID that db activity shows. On ClickHouse it is the number db\nactivity shows for the query (made from its query_id); ClickHouse stops\nqueries, not connections, so there is no --session. On Snowflake, too, the\nPID is the number db activity shows for the query; --session ends its\nsession (SYSTEM$ABORT_SESSION). On BigQuery it is the number db activity\nshows for a job, which db kill cancels (jobs.cancel); there is no --session.\nOn MongoDB the PID is the opid that db activity shows; db kill stops that\noperation (killOp) and the client stays connected, so there is no --session.\n\nSafety: a change; try it with --dry-run first; on a protected server or\nconn, a person's yes (--yes) as well.",
-        "example": "  komando db kill prod-db 4821 --dry-run\n  komando db kill prod-db 4821\n  komando db kill prod-db 4821 --session --dry-run\n  komando db kill prod-db 4821 --session --allow-dangerous   # after a person's yes",
-        "flags": [
-          {
-            "name": "session",
-            "type": "bool",
-            "default": "false",
-            "usage": "end the whole connection, not just its query"
-          }
-        ],
-        "runnable": true,
-        "kind": "change",
-        "confirm": [
-          {
-            "tier": "change"
-          }
-        ]
-      },
-      {
-        "path": "komando db locks",
-        "usage": "komando db locks CONN [flags]",
-        "short": "Sessions waiting for a lock, and the session that holds it",
-        "example": "  komando db locks prod-db",
-        "flags": [
-          {
-            "name": "limit",
-            "shorthand": "n",
-            "type": "int",
-            "default": "0",
-            "usage": "show at most this many waiting sessions (0 = all)"
-          }
-        ],
-        "runnable": true,
-        "kind": "read",
-        "confirm": [
-          {
-            "tier": "read"
-          }
-        ]
-      },
-      {
-        "path": "komando db revoke",
-        "usage": "komando db revoke CONN USER [flags]",
-        "short": "Take privileges (or a role) away from a user",
-        "long": "OBJECT for PostgreSQL: database:NAME, schema:NAME, table:[SCHEMA.]TABLE or\nall-tables:SCHEMA; --role ROLE takes the user out of ROLE. For MySQL: DB.*,\nDB.TABLE or *.* (with --from-host for the account host). For ClickHouse:\nDB.*, DB.TABLE or *.*, or database:DB, table:DB.TABLE. Snowflake: not\navailable (db user show reads them). BigQuery: not available (Google Cloud\nIAM). MongoDB: not available (db user show reads them; send grantRolesToUser\nwith database mongodb query --write). --dry-run shows the statement.\n\nSafety: a change; try it with --dry-run first; on a protected server or\nconn, a person's yes (--yes) as well.",
-        "example": "  komando db revoke prod-db app_ro --privileges SELECT --on all-tables:public --dry-run   # shows the statement\n  komando db revoke prod-db app_ro --privileges SELECT --on all-tables:public --allow-dangerous   # after a person's yes\n  komando db revoke prod-db app_ro --role readers --dry-run\n  komando db revoke prod-db app_ro --role readers --allow-dangerous   # after a person's yes\n  komando db revoke prod-db app --privileges SELECT,INSERT,UPDATE --on 'shop.*' --dry-run\n  komando db revoke prod-db app --privileges SELECT,INSERT,UPDATE --on 'shop.*' --allow-dangerous   # after a person's yes",
-        "flags": [
-          {
-            "name": "from-host",
-            "type": "string",
-            "usage": "MySQL: where the user connects from (the account host; default %)"
-          },
-          {
-            "name": "on",
-            "type": "string",
-            "usage": "what the privileges are on (see above)"
-          },
-          {
-            "name": "privileges",
-            "type": "string",
-            "usage": "comma-separated: SELECT,INSERT,UPDATE,DELETE,... or ALL"
-          },
-          {
-            "name": "role",
-            "type": "string",
-            "usage": "take the user out of this role"
-          }
-        ],
-        "runnable": true,
-        "kind": "change",
-        "confirm": [
-          {
-            "tier": "change"
-          }
-        ]
-      },
-      {
-        "path": "komando db schema",
-        "usage": "komando db schema CONN [TABLE...] [flags]",
-        "short": "List tables, or show columns and indexes of the named tables",
-        "example": "  komando db schema prod-db\n  komando db schema prod-db users public.orders",
-        "runnable": true,
-        "kind": "read",
-        "confirm": [
-          {
-            "tier": "read"
-          }
-        ]
-      },
-      {
-        "path": "komando db sizes",
-        "usage": "komando db sizes CONN [flags]",
-        "short": "Databases, and the biggest tables and indexes",
-        "example": "  komando db sizes prod-db -n 10",
-        "flags": [
-          {
-            "name": "limit",
-            "shorthand": "n",
-            "type": "int",
-            "default": "20",
-            "usage": "how many tables and indexes"
-          }
-        ],
-        "runnable": true,
-        "kind": "read",
-        "confirm": [
-          {
-            "tier": "read"
-          }
-        ]
-      },
-      {
-        "path": "komando db user",
-        "usage": "komando db user [flags]",
-        "short": "Database users: see, add, change passwords, remove",
-        "long": "Passwords come from a secret reference (--password-ref credential:NAME,\nvault:..., aws-sm:...), so they are never typed on a command line or shown.\nPostgreSQL gets a SCRAM-SHA-256 verifier komando computes, so the password\nitself never reaches the server or its logs. Adding a user or changing a\npassword is a change (a production database asks first); removing one needs\n--allow-dangerous.",
-        "example": "  komando db user list prod-db\n  komando db user show prod-db app\n  komando db user add prod-db app --password-ref credential:app-pass --dry-run\n  komando db user add prod-db app --password-ref credential:app-pass --allow-dangerous",
-        "runnable": true,
-        "kind": "read",
-        "confirm": [
-          {
-            "tier": "read"
-          }
-        ]
-      },
-      {
-        "path": "komando db user add",
-        "usage": "komando db user add CONN USER --password-ref REF [flags]",
-        "short": "Create a user with a password from a secret reference",
-        "long": "Create a user with a password from a secret reference.\n\nSafety: a change; try it with --dry-run first; on a protected server or\nconn, a person's yes (--yes) as well.",
-        "aliases": [
-          "create"
-        ],
-        "example": "  komando db user add prod-db app_ro --password-ref credential:app-ro-pass --dry-run   # shows the statement\n  komando db user add prod-db app_ro --password-ref credential:app-ro-pass --allow-dangerous   # after a person's yes",
-        "flags": [
-          {
-            "name": "from-host",
-            "type": "string",
-            "usage": "MySQL: where the user may connect from (the account host; default %, anywhere)"
-          },
-          {
-            "name": "no-login",
-            "type": "bool",
-            "default": "false",
-            "usage": "a role that cannot log in (a group to grant to users)"
-          },
-          {
-            "name": "password-ref",
-            "type": "string",
-            "usage": "the password: credential:NAME | vault:PATH#FIELD | aws-sm:NAME | ..."
-          }
-        ],
-        "runnable": true,
-        "kind": "change",
-        "confirm": [
-          {
-            "tier": "change"
-          }
-        ]
-      },
-      {
-        "path": "komando db user list",
-        "usage": "komando db user list CONN [flags]",
-        "short": "List the users and roles of a database",
-        "aliases": [
-          "ls"
-        ],
-        "example": "  komando db user list prod-db",
-        "flags": [
-          {
-            "name": "limit",
-            "shorthand": "n",
-            "type": "int",
-            "default": "0",
-            "usage": "show at most this many users (0 = all)"
-          }
-        ],
-        "runnable": true,
-        "kind": "read",
-        "confirm": [
-          {
-            "tier": "read"
-          }
-        ]
-      },
-      {
-        "path": "komando db user passwd",
-        "usage": "komando db user passwd CONN USER --password-ref REF [flags]",
-        "short": "Set a user's password from a secret reference (rotation)",
-        "long": "Set a user's password from a secret reference (rotation).\n\nSafety: a change; try it with --dry-run first; on a protected server or\nconn, a person's yes (--yes) as well.",
-        "example": "  komando db user passwd prod-db app_ro --password-ref credential:app-ro-pass-2 --dry-run\n  komando db user passwd prod-db app_ro --password-ref credential:app-ro-pass-2 --allow-dangerous   # after a person's yes",
-        "flags": [
-          {
-            "name": "from-host",
-            "type": "string",
-            "usage": "MySQL: where the user may connect from (the account host; default %, anywhere)"
-          },
-          {
-            "name": "password-ref",
-            "type": "string",
-            "usage": "the password: credential:NAME | vault:PATH#FIELD | aws-sm:NAME | ..."
-          }
-        ],
-        "runnable": true,
-        "kind": "change",
-        "confirm": [
-          {
-            "tier": "change"
-          }
-        ]
-      },
-      {
-        "path": "komando db user rm",
-        "usage": "komando db user rm CONN USER [flags]",
-        "short": "Remove a database user",
-        "long": "Remove a database user.\n\nSafety: dangerous, it cannot be undone: a person types the name to go on,\nand an AI agent or a script needs --allow-dangerous; on a protected server\nor conn, a person's yes (--yes) as well.",
-        "aliases": [
-          "remove",
-          "delete",
-          "del"
-        ],
-        "example": "  komando db user rm prod-db old_app --dry-run   # shows the statement\n  komando db user rm prod-db old_app --allow-dangerous   # after a person's yes",
-        "flags": [
-          {
-            "name": "from-host",
-            "type": "string",
-            "usage": "MySQL: where the user may connect from (the account host; default %, anywhere)"
+            "usage": "the saved password the user gets (save it with komando credential password add NAME)"
           }
         ],
         "runnable": true,
@@ -6876,22 +6753,24 @@
         ]
       },
       {
-        "path": "komando db user show",
-        "usage": "komando db user show CONN USER [flags]",
-        "short": "What a user may do: privileges on tables and databases, and its roles",
-        "example": "  komando db user show prod-db app_ro",
+        "path": "komando database sqlserver user edit",
+        "usage": "komando database sqlserver user edit NAME USER [flags]",
+        "short": "Set a SQL Server user's password from a saved credential",
+        "long": "Set a SQL Server user's password from a saved credential.\n\nSafety: dangerous, it cannot be undone: a person types the name to go on,\nand an AI agent or a script needs --allow-dangerous.",
+        "example": "  komando database sqlserver user edit sales-mssql app_ro --credential app-ro-pass-2 --dry-run\n  komando database sqlserver user edit sales-mssql app_ro --credential app-ro-pass-2 --allow-dangerous   # after a person's yes",
         "flags": [
           {
-            "name": "from-host",
+            "name": "credential",
             "type": "string",
-            "usage": "MySQL: where the user connects from (the account host; default %)"
+            "usage": "the saved password the user gets (save it with komando credential password add NAME)"
           }
         ],
         "runnable": true,
-        "kind": "read",
+        "kind": "change",
         "confirm": [
           {
-            "tier": "read"
+            "tier": "dangerous",
+            "flag": "--allow-dangerous"
           }
         ]
       },
@@ -21747,7 +21626,7 @@
         "code": "DB_ERROR",
         "exit": 5,
         "example": "… (SQLSTATE …)",
-        "hint": "fix the SQL; `komando db schema CONN TABLE` shows columns and types"
+        "hint": "fix the SQL; read the table's columns from the catalog with `komando database KIND query CONN`"
       },
       {
         "code": "DB_NOT_FOUND",
@@ -21765,19 +21644,13 @@
         "code": "DB_USER_EXISTS",
         "exit": 8,
         "example": "user … already exists",
-        "hint": "change its password with `komando db user passwd CONN … --password-ref credential:NAME`"
-      },
-      {
-        "code": "DB_USER_IN_USE",
-        "exit": 8,
-        "example": "the database user owns objects or has sessions, so it is not removed",
-        "hint": "end its sessions first: find them with `komando db activity CONN --all`, then `komando db kill CONN PID --session`"
+        "hint": "set its password with `…`"
       },
       {
         "code": "DB_USER_NOT_FOUND",
         "exit": 3,
         "example": "no database user named …",
-        "hint": "list users with `komando db user list CONN`"
+        "hint": "create it with `…`"
       },
       {
         "code": "DECLINED",
@@ -22147,12 +22020,6 @@
         "exit": 2,
         "example": "the user is root (uid 0) or is not on the server, so no device key is written for it",
         "hint": "name a user that is not root: fix it on the server as the message says, then run `komando credential key install` again"
-      },
-      {
-        "code": "KILL_FAILED",
-        "exit": 5,
-        "example": "the server did not stop session …",
-        "hint": "you may lack the right to stop another user's session"
       },
       {
         "code": "KIND_UNSUPPORTED",
@@ -22731,12 +22598,6 @@
         "hint": "check the ID and the server: a session is removed once its starter read it to the end, or after 7 days; `komando audit list` shows the exec that started it"
       },
       {
-        "code": "SESSION_NOT_FOUND",
-        "exit": 3,
-        "example": "no session …",
-        "hint": "list sessions with `komando db activity CONN --all`"
-      },
-      {
         "code": "SESSION_PROCESS_MISSING",
         "exit": 3,
         "example": "session … on … is not running: its process ended, or its PID belongs to another process now",
@@ -22882,7 +22743,7 @@
       {
         "code": "SQL_STRING_RULES",
         "exit": 2,
-        "example": "changing … is not allowed in komando db",
+        "example": "changing … is not allowed in komando database query",
         "hint": "leave this setting alone: komando checks SQL with the server's default string rules"
       },
       {
@@ -22894,7 +22755,7 @@
       {
         "code": "SQL_TX_CONTROL",
         "exit": 2,
-        "example": "… is not allowed in komando db",
+        "example": "… is not allowed in komando database query",
         "hint": "leave transactions to komando: without --write it runs a read-only transaction, with --write one transaction that --dry-run rolls back"
       },
       {
@@ -23075,7 +22936,7 @@
         "code": "TABLE_NOT_FOUND",
         "exit": 3,
         "example": "no table named …",
-        "hint": "run `komando db schema CONN` to list tables"
+        "hint": "list the tables with `komando database KIND query CONN` on the catalog"
       },
       {
         "code": "TARGET_EMPTY",

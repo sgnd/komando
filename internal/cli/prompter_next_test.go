@@ -168,9 +168,9 @@ func TestPromptNext(t *testing.T) {
 	// a sqlite conn gets its own list, a key its own, and both end there
 	mustRun(t, "conn", "add", "notes", "sqlite:///tmp/notes.db")
 	for _, c := range []struct{ key, first, want, not string }{
-		{"conn show", "notes", "komando database sqlite backup notes --to backup.db", "komando db "},
-		{"conn show", "notes", `komando database sqlite query notes "select name from sqlite_master where type = 'table'"`, "komando db "},
-		{"conn show", "app-db", `komando database postgres query app-db "select pid, usename, state, query from pg_stat_activity"`, "komando db "},
+		{"conn show", "notes", "komando database sqlite backup notes --to backup.db", "pg_stat_activity"},
+		{"conn show", "notes", `komando database sqlite query notes "select name from sqlite_master where type = 'table'"`, "pg_roles"},
+		{"conn show", "app-db", `komando database postgres query app-db "select pid, usename, state, query from pg_stat_activity"`, "sqlite_master"},
 		{"credential key show", "deploy", "komando credential key install deploy TARGET", "db "},
 		{"group remove", "old", "Next: komando group create old TARGET...", "group remove"},
 		{"snippet show", "health", "komando snippet exec health TARGET", "conn "},

@@ -37,7 +37,7 @@ check "a second statement without ; is caught" WRITE_REQUIRES_FLAG "$($K databas
 check "a bare procedure name is a procedure call" WRITE_REQUIRES_FLAG "$($K database sqlserver query shop-mssql 'sp_who' | jget 'd["error"]["code"]')"
 check "sqlserver delete-all is destructive" POLICY_BLOCKED "$($K database sqlserver query shop-mssql --write 'delete from dbo.orders' | jget 'd["error"]["code"]')"
 check "sqlserver commit is refused" SQL_TX_CONTROL "$($K database sqlserver query shop-mssql 'select 1 commit' | jget 'd["error"]["code"]')"
-q $K database sqlserver query shop-mssql --write --allow-dangerous "create login sales_ro with password = 'Ro-pass-1x'; create user sales_ro for login sales_ro"
+q $K database sqlserver user add shop-mssql sales_ro --credential mssql-ro --allow-dangerous
 q $K database sqlserver query shop-mssql --write --allow-dangerous 'grant select on schema::dbo to sales_ro'
 q $K conn add ro-mssql 'sqlserver://sales_ro@mssql:1433/e2e_sales' --via bastion --password-ref credential:mssql-ro
 check "sqlserver: the new user logs in with the vault password" 2 "$($K database sqlserver query ro-mssql 'select count(*) from dbo.orders' | jget 'd["data"]["results"][0]["rows"][0][0]')"
