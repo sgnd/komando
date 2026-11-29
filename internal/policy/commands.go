@@ -90,9 +90,12 @@ func setsCompose(cmd string) bool {
 }
 
 // commandsIn reads the commands of cmd at depth. Text handed on that it
-// cannot read (unreadableMark, past readingDepth, past the budget) makes
-// the line not whole.
+// cannot read (unreadableMark, past readingDepth, past the budget, a lone
+// \r) makes the line not whole.
 func commandsIn(cmd string, depth int, at *folder, whole *bool, budget *int) []simpleCommand {
+	if loneCR(cmd) {
+		*whole = false
+	}
 	var out []simpleCommand
 	for _, line := range Tokens(cmd) {
 		var cur simpleCommand
@@ -427,4 +430,12 @@ func DockerRuns(cmd string) []DockerRun {
 		}
 	}
 	return runs
+}
+
+// loneCR says cmd has a \r that no \n follows, before its end. The shell
+// reads it as part of a word (a here-document's delimiter, a word before
+// #) where the lexer sees a blank, so the line may mean something else to
+// the shell. One at the very end only ends the last word.
+func loneCR(cmd string) bool {
+	return strings.Count(strings.TrimSuffix(cmd, "\r"), "\r") != strings.Count(cmd, "\r\n")
 }

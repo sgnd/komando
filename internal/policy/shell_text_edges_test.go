@@ -29,7 +29,6 @@ func checkPairs(t *testing.T, pairs []casePair) {
 func TestHereDocEndsWhereTheShellEndsIt(t *testing.T) {
 	checkPairs(t, []casePair{
 		{"bash <<EOF; cat <<Y\nuptime\nEOF\r\nuptime\nEOF\nY\n", "bash <<EOF; cat <<Y\nuptime\nEOF\r\nrm /srv/app/x\nEOF\nY\n", "rm-files"},
-		{"bash <<EOF\r; cat <<Y\nuptime\nEOF\nuptime\nEOF\r\nY\n", "bash <<EOF\r; cat <<Y\nuptime\nEOF\nrm /srv/app/x\nEOF\r\nY\n", "rm-files"},
 		{"bash <<EOF; cat <<Y\nuptime\\\nEOF\nuptime\nEOF\nY\n", "bash <<EOF; cat <<Y\nuptime\\\nEOF\nrm /srv/app/x\nEOF\nY\n", "rm-files"},
 		// the joined line ends the body for the shell, which runs the rest
 		{"cat <<EOF\nEO\\\nF\nuptime\nEOF", "cat <<EOF\nEO\\\nF\nrm /srv/app/x\nEOF", "rm-files"},
@@ -128,4 +127,53 @@ func TestMoreInputsOfAShellAreRead(t *testing.T) {
 		{"(echo uptime) | sh", "(echo 'rm /srv/app/x') | sh", "rm-files"},
 		{"{ echo uptime; echo 'df -h'; } | ssh h", "{ echo uptime; echo 'rm /srv/app/x'; } | ssh h", "rm-files"},
 	})
+}
+
+// A carriage return not followed by a line break is part of a word for
+// bash, sh, dash and zsh, where komando's reader sees a blank: a
+// here-document delimiter or a # that starts a comment means something
+// else to the shell. Such a line is refused, at any level of carried text.
+func TestLoneCarriageReturnIsRefused(t *testing.T) {
+	for _, cmd := range []string{
+		"cat <<E\rOF\nE\rOF\nrm -rf /srv/app\nE\r\n",
+		"bash <<''\rEOF; cat <<Y\nuptime\n\r\nrm -rf /srv/app\n\rEOF\nY\n",
+		"bash <<\\\n\rEOF; cat <<Y\nuptime\nEOF\nrm -rf /srv/app\n\rEOF\nY\n",
+		"echo\r#; rm -rf /srv/app",
+		"false\r# || rm -rf /srv/app",
+		"bash -c 'true\r#; rm -rf /srv/app'",
+		"bash -c $'true\\r#; rm -rf /srv/app'",
+		"uptime\rdf -h",
+		// a \r after the delimiter, before more of the line
+		"bash <<EOF\r; cat <<Y\nuptime\nEOF\nuptime\nEOF\r\nY\n",
+	} {
+		if hits := Check(cmd, nil); !refusedUnreadable(hits) {
+			t.Errorf("%q: hits %v, want the unreadable refusal", cmd, hits)
+		}
+	}
+	// a line break after it, as in a script with Windows line ends, or the
+	// end of the text, is read
+	checkPairs(t, []casePair{
+		{"uptime\r\ndf -h\r\n", "uptime\r\nrm /srv/app/x\r\n", "rm-files"},
+		{"uptime\r", "rm /srv/app/x\r", "rm-files"},
+	})
+}
+
+// A here-document's body starts after the line that started it, not at a
+// line break inside a $( ) or <( ) on that line, as in bash, dash and zsh.
+// One started in a substitution that closes on the same line is refused:
+// the shells do not agree where its body is.
+func TestHereDocBodyComesAfterTheWholeLine(t *testing.T) {
+	checkPairs(t, []casePair{
+		{"cat <<EOF; echo \"$(\nuptime\n)\"\nEOF\n", "cat <<EOF; echo \"$(\nrm /srv/app/x\n)\"\nEOF\n", "rm-files"},
+		{"cat <<EOF; x=$(\nuptime\n)\nEOF\n", "cat <<EOF; x=$(\nrm /srv/app/x\n)\nEOF\n", "rm-files"},
+		{"cat <<EOF; cat <(\nuptime\n)\nEOF\n", "cat <<EOF; cat <(\nrm /srv/app/x\n)\nEOF\n", "rm-files"},
+		// the body after the line is still data, and still read for a shell
+		{"cat <<EOF; echo \"$(\nuptime\n)\"\nrm /srv/app/x\nEOF\n", "bash <<EOF; echo \"$(\nuptime\n)\"\nrm /srv/app/x\nEOF\n", "rm-files"},
+		// one started and ended inside the substitution is read there
+		{"echo \"$(bash <<EOF\nuptime\nEOF\n)\"", "echo \"$(bash <<EOF\nrm /srv/app/x\nEOF\n)\"", "rm-files"},
+	})
+	cmd := "cat <<A; echo \"[$(cat <<B)]\"\nbodyA\nA\nrm /srv/app/x\nB\n"
+	if hits := Check(cmd, nil); !refusedUnreadable(hits) {
+		t.Errorf("%q: hits %v, want the unreadable refusal", cmd, hits)
+	}
 }
