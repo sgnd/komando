@@ -11,7 +11,7 @@ for _ in $(seq 1 60); do docker compose -p "$PROJECT" -f "$E2E/compose.yml" exec
 for _ in $(seq 1 60); do docker compose -p "$PROJECT" -f "$E2E/compose.yml" exec -T k3s-old kubectl get serviceaccount default >/dev/null 2>&1 && break; sleep 2; done
 docker compose -p "$PROJECT" -f "$E2E/compose.yml" exec -T k3s-old cat /etc/rancher/k3s/k3s.yaml | sed 's#https://127.0.0.1:6443#https://k3s-old:6443#; s#: default$#: lab-old#' > "$TMP/kubeconfig-old"
 q $K import kubeconfig "$TMP/kubeconfig-old"
-q $K conn edit lab-old --via bastion
+q $K cluster kubernetes edit lab-old --via bastion
 q $K cluster kubernetes raw lab-old --write -- apply -f "$TMP/tools.yaml"
 $K cluster kubernetes raw lab-old --timeout 180s -- rollout status deployment/tools >/dev/null || true
 check "1.29: exec over SPDY" hello-from-pod "$("${NOKUBE[@]}" $K cluster kubernetes exec lab-old deploy/tools --read-only -- cat /www/index.html | jget 'd["data"]["stdout"].strip()' || true)"

@@ -123,7 +123,7 @@ Put the VPN first in `--via`. A command that needs it connects it by itself:
 
 ```bash
 komando host ssh add db1 admin@10.0.0.5 --via office                        # a server inside the VPN
-komando conn add prod-db postgres://app@10.0.0.9/app --via office,bastion # VPN, then a bastion
+komando database postgres add prod-db postgres://app@10.0.0.9/app --via office,bastion # VPN, then a bastion
 komando host ssh exec db1 -- uptime
 komando host ssh tunnel start prod-db                                            # open it in TablePlus, psql, ...
 komando host ssh tunnel start office -D 1080                                     # a SOCKS proxy on port 1080 that goes through the VPN

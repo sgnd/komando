@@ -12,7 +12,7 @@ For a profile in `~/.aws/config` that uses SSO (`sso_session` or
 
 ```bash
 komando login aws --profile prod                                   # a person signs in once in the browser
-komando conn add backups 's3://my-bucket/db?region=eu-west-1' --option aws_profile=prod
+komando storage s3 add backups 's3://my-bucket/db?region=eu-west-1' --option aws_profile=prod
 komando storage s3 object list backups                                       # uses the login until it runs out
 ```
 
@@ -50,10 +50,10 @@ the profile each time, so SSO, assumed roles and temporary keys work as
 the aws CLI uses them, and no key is stored in komando:
 
 ```bash
-komando conn add backups 's3://my-bucket/db?region=eu-west-1' --option aws_profile=prod   # S3
-komando conn add orders sqs://eu-west-1 --option aws_profile=prod                         # SQS
+komando storage s3 add backups 's3://my-bucket/db?region=eu-west-1' --option aws_profile=prod   # S3
+komando queue sqs add orders sqs://eu-west-1 --option aws_profile=prod                          # SQS
 komando registry oci add ecr registry://AWS@123456789012.dkr.ecr.eu-west-1.amazonaws.com --option aws_profile=prod
-komando conn edit backups --option aws_profile=staging                                    # another profile
+komando storage s3 edit backups --option aws_profile=staging                                 # another profile
 ```
 
 - The region comes from the conn (`region=` for S3, the address for SQS
@@ -115,7 +115,7 @@ Google Cloud and Azure sign-in are not available yet. What works instead:
 
   ```bash
   komando credential token add gcs-key < key.json
-  komando conn add media gs://my-bucket/site --password-ref credential:gcs-key
+  komando storage gcs add media gs://my-bucket/site --credential gcs-key
   ```
 
 - **Azure**: an Azure blob conn takes the storage account key or a SAS
@@ -126,7 +126,7 @@ Google Cloud and Azure sign-in are not available yet. What works instead:
 
   ```bash
   komando credential password add blob-key
-  komando conn add files azblob://mystorageacct@uploads --password-ref credential:blob-key
+  komando storage azblob add files azblob://mystorageacct@uploads --credential blob-key
   ```
 
 Registries on Google Cloud and Azure log in the same way: see

@@ -293,7 +293,7 @@ stores; it asks first like any `rm`.
 ```bash
 komando storage gcs add media gs://my-bucket/site                     # logs in like gcloud
 komando credential token add media-sa < key.json                            # or a service account key
-komando conn edit media --password-ref credential:media-sa
+komando storage gcs edit media --credential media-sa
 
 komando credential password add files-key                                      # key1 from the portal, or a SAS token
 komando storage azblob add files azblob://mystorageacct@uploads/2026 --credential files-key
@@ -390,17 +390,17 @@ komando copy ./q3.pdf team:2026/q3.pdf
 
 ## Check, change, rename or remove a storage
 
-A storage is a conn, so the conn commands work on it:
+A storage is a conn, and its provider has the same commands for it (`storage s3` here):
 
 ```bash
 komando list kind:storage                     # your storages
 komando test backups                          # can komando reach it and log in?
-komando conn show backups                     # its URL, way in and password reference
-komando conn edit backups --url 's3://AKIAEXAMPLE@my-bucket/db?region=eu-central-1'
-komando conn edit backups --via web1          # reach it through a bastion or a VPN
-komando conn edit backups --protected         # every change then needs a person's yes
-komando conn rename backups db-backups
-komando conn rm backups                       # komando forgets it; the files stay
+komando storage s3 show backups               # its URL, way in and password reference
+komando storage s3 edit backups --url 's3://AKIAEXAMPLE@my-bucket/db?region=eu-central-1'
+komando storage s3 edit backups --via web1    # reach it through a bastion or a VPN
+komando storage s3 edit backups --protected   # every change then needs a person's yes
+komando storage s3 rename backups db-backups
+komando storage s3 remove backups             # komando forgets it; the files stay
 ```
 
 `--via` works the same as for other conns: through a bastion or a VPN.
@@ -442,7 +442,7 @@ komando conn rm backups                       # komando forgets it; the files st
 
 | Error | What it means | What to do |
 |-------|---------------|------------|
-| `STORAGE_AUTH` | the storage refused the login, or there is none (Google Cloud) | check the key with `komando conn show backups`, or log in with gcloud |
+| `STORAGE_AUTH` | the storage refused the login, or there is none (Google Cloud) | check the key with `komando storage s3 show backups`, or log in with gcloud |
 | `STORAGE_CONNECT` | komando could not reach the bucket or file server | `komando test backups`; reach it `--via` a server or a VPN |
 | `STORAGE_TLS` | the certificate does not check out | name your CA with `?ca=credential:NAME` |
 | `STORAGE_ERROR` | for example, another program has the file open | close it there and run it again |

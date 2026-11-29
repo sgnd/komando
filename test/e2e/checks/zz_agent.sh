@@ -24,8 +24,7 @@ aok "version" version
 aok "list" list
 aok "test direct" test direct
 aok "host ssh show (references, no values)" host ssh show direct
-aok "conn show" conn show pg
-aok "conn kinds" conn kinds
+aok "database postgres show" database postgres show pg
 aok "vpn list" vpn system list
 aok "vpn show" vpn system show corp
 aok "group list" group list

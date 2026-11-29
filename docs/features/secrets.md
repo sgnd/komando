@@ -69,7 +69,7 @@ Every `--password-ref`, `--sudo-ref` and VPN key flag takes a reference;
 
 ```bash
 komando host ssh edit web1 --sudo-credential web1-sudo
-komando conn add prod-db postgres://app@10.0.0.5/shop --password-ref credential:prod-db-pass
+komando database postgres add prod-db postgres://app@10.0.0.5/shop --credential prod-db-pass
 komando credential key add work ~/.ssh/id_work --passphrase-credential work-pass
 komando host ssh exec web1 --env DB_PASS=credential:prod-db-pass -- ./migrate.sh
 komando fs replace web1 /srv/app/.env --old 'DB_PASSWORD=[hidden]' --new 'DB_PASSWORD={{credential:prod-db-pass}}' --backup

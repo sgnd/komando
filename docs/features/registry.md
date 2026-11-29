@@ -47,7 +47,7 @@ gcloud, and Azure registries logged in with `az acr login` hold a token
 that lasts only hours: komando adds those without it and logs in with
 your AWS, Google or Azure login each time (see below).
 
-To take a registry off your list: `komando conn rm ghcr` (the registry
+To take a registry off your list: `komando registry oci remove ghcr` (the registry
 itself is not touched).
 
 ### Docker Hub

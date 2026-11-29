@@ -150,9 +150,9 @@ setup_data() {
   echo -n apppass | $K credential password add pg-pass >/dev/null
   echo -n shoppass | $K credential password add maria-pass >/dev/null
   echo -n redispass | $K credential password add redis-pass >/dev/null
-  q $K conn add pg 'postgres://app@pg:5432/app?sslmode=disable' --via bastion --password-ref credential:pg-pass
-  q $K conn add maria 'mysql://shop@maria:3306/shop' --via bastion --password-ref credential:maria-pass --protected
-  q $K conn add cache 'redis://redis:6379/0' --via bastion --password-ref credential:redis-pass
+  q $K database postgres add pg 'postgres://app@pg:5432/app?sslmode=disable' --via bastion --credential pg-pass
+  q $K database mysql add maria 'mysql://shop@maria:3306/shop' --via bastion --credential maria-pass --protected
+  q $K cache redis add cache 'redis://redis:6379/0' --via bastion --credential redis-pass
   setup_bucket
 }
 
@@ -164,14 +164,14 @@ setup_bucket() {
   G bucket create backups >/dev/null && G key create komando > "$TMP/s3key" && G bucket allow --read --write --owner backups --key komando >/dev/null
   S3ID=$(awk '/Key ID/{print $3}' "$TMP/s3key")
   awk '/Secret key/{printf "%s", $3}' "$TMP/s3key" | $K credential password add s3-secret >/dev/null
-  q $K conn add bucket "s3://$S3ID@backups/e2e?endpoint=http://s3:3900&region=garage" --via bastion --password-ref credential:s3-secret
+  q $K storage s3 add bucket "s3://$S3ID@backups/e2e?endpoint=http://s3:3900&region=garage" --via bastion --credential s3-secret
 }
 
 # +maria_conn: the protected conn maria, for checks that only edit the
 # inventory (no MariaDB runs)
 setup_maria_conn() {
   echo -n shoppass | $K credential password add maria-pass >/dev/null
-  q $K conn add maria 'mysql://shop@maria:3306/shop' --via bastion --password-ref credential:maria-pass --protected
+  q $K database mysql add maria 'mysql://shop@maria:3306/shop' --via bastion --credential maria-pass --protected
 }
 
 # +vpns: the SOCKS VPN lab (through the bastion, in use by target-lab) and

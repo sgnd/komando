@@ -13,7 +13,7 @@ echo -n agentpass | $K credential password add "$R-pass" >/dev/null
 q $K host ssh add "$R-jump" "agent@127.0.0.1:$E2E_SSH_BASTION" --credential "$R-pass" -g "$R" -g "$R-edge"
 q $K host ssh add "$R-target" agent@target --via "$R-jump" --credential "$R-pass" -g "$R" --protected
 q $K credential key create "$R-key"
-q $K conn add "$R-db" "postgres://agent@10.9.9.9/shop?sslmode=disable" --via "$R-jump" --password-ref "credential:$R-pass" # one login user per credential
+q $K database postgres add "$R-db" "postgres://agent@10.9.9.9/shop?sslmode=disable" --via "$R-jump" --credential "$R-pass" # one login user per credential
 check "rename: the project answers before" True "$($K test "$R-target" | jget 'd["ok"]')"
 
 # the dry run lists everything and changes nothing
@@ -52,7 +52,7 @@ check "group mv --yes" True "$($K group mv "$N" "$N-all" --yes | jget 'd["data"]
 check "group mv: members follow" 2 "$($K group list "$N-all" | jget 'len(d["data"]["members"])')"
 
 q $K host ssh remove "$N-target" "$R-solo" --yes
-q $K conn rm "$N-db"
+q $K database postgres remove "$N-db"
 q $K host ssh remove "$N-jump"
 q $K credential key remove "$N-key2" --delete-file --allow-dangerous
 q $K credential password remove "$N-pass" --allow-dangerous
@@ -62,7 +62,7 @@ q $K credential password remove "$N-pass" --allow-dangerous
 # the user in a conn URL stay, and are listed in "kept" with the reason.
 echo -n x | $K credential password add "$R-ro" >/dev/null
 q $K host ssh add "$R-app" agent@10.9.9.7 -g "$R" --notes "db $R as role $R-ro on $R-db; nodes $R-app*; group @$R"
-q $K conn add "$R-db" "postgres://$R-ro@10.9.9.9/$R" --via "$R-app" --password-ref "credential:$R-ro" --label "host=$R-app" --label "team=$R"
+q $K database postgres add "$R-db" "postgres://$R-ro@10.9.9.9/$R" --via "$R-app" --credential "$R-ro" --label "host=$R-app" --label "team=$R"
 DRY=$($K rename --starts-with "$R-" "$N-" --dry-run)
 check "rename: a label naming an old entry is listed" "$N-app" "$(echo "$DRY" | jget '[k["to"] for k in d["data"]["kept"] if k["entry"] == "conn '"$N"'-db" and k["field"] == "label host"][0]')"
 check "rename: notes stay without --in-notes, with a warning" True "$(echo "$DRY" | jget 'any("--in-notes replaces them" in w for w in d["data"]["warnings"])')"
@@ -70,8 +70,8 @@ OUT=$($K rename --starts-with "$R-" "$N-" --in-notes --in-labels)
 check "rename --in-notes: names, patterns and @group follow" "db $R as role $R-ro on $N-db; nodes $N-app*; group @$N" "$($K host ssh show "$N-app" | jget 'd["data"]["notes"]')"
 check "rename --in-notes: OLD without - is kept" True "$(echo "$OUT" | jget 'any(k["name"] == "'"$R"'" and k["field"] == "notes" for k in d["data"]["kept"])')"
 check "rename --in-notes: a name in a conn URL is kept" True "$(echo "$OUT" | jget 'any(k["name"] == "'"$R"'-ro" and "URL of conn '"$N"'-db" in k["reason"] for k in d["data"]["kept"])')"
-check "rename --in-labels: host= follows" "$N-app" "$($K conn show "$N-db" | jget 'd["data"]["labels"]["host"]')"
-check "rename --in-labels: OLD without - stays" "$R" "$($K conn show "$N-db" | jget 'd["data"]["labels"]["team"]')"
-q $K conn rm "$N-db"
+check "rename --in-labels: host= follows" "$N-app" "$($K database postgres show "$N-db" | jget 'd["data"]["labels"]["host"]')"
+check "rename --in-labels: OLD without - stays" "$R" "$($K database postgres show "$N-db" | jget 'd["data"]["labels"]["team"]')"
+q $K database postgres remove "$N-db"
 q $K host ssh remove "$N-app"
 q $K credential password remove "$N-ro" --allow-dangerous
