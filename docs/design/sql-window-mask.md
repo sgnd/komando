@@ -19,6 +19,7 @@ Whatever the positions below say, the whole text shows in clear when:
 |---|---|
 | The text holds a backslash anywhere | Whether `\'` ends a literal depends on server settings (`standard_conforming_strings`, `NO_BACKSLASH_ESCAPES`, ClickHouse and BigQuery escapes) |
 | komando's lexer or `ClassifySQL` refuses the text | komando cannot say where its literals start and end |
+| MySQL and MariaDB: an optimizer hint `/*+ ... */` holds `'`, `"` or a backtick | MySQL reads quoted text inside a hint, so a `*/` there does not end it; komando cannot tell where the hint ends, and its lexer refuses the text (so `ClassifySQL` does too) |
 | ClickHouse: the text holds `$` | ClickHouse reads `$$...$$` and `$tag$...$tag$` as text; komando's ClickHouse lexer does not |
 | The text holds a control character other than tab, `\n` and `\r\n` (a NUL, a lone `\r`, 0x7f, U+0085), or U+2028 or U+2029 | A server may end a line comment there where komando does not (MySQL and SQLite at a NUL, perhaps SQL Server at a control character), and a quote inside the server's comment would open a literal over the next line. komando's SQL Server, Oracle, Snowflake and BigQuery lexers refuse a line comment that ends there |
 | The kind has no SQL dialect in komando | Nothing to read it with |
@@ -49,11 +50,11 @@ literal (`''`) shows as it is.
 | Engine | Statement | The hidden literal |
 |---|---|---|
 | postgres | `CREATE` or `ALTER` `ROLE` or `USER` name (not `USER MAPPING`), with no `SET`, `RESET` or `RENAME` | after `PASSWORD` or `ENCRYPTED PASSWORD` |
-| mysql | `CREATE USER`, `ALTER USER`, `GRANT` | after `IDENTIFIED BY`, `IDENTIFIED BY PASSWORD`, `IDENTIFIED WITH`/`VIA` plugin `BY`; after `AS`/`USING` only for a plugin whose value is a password hash (`mysql_native_password`, `caching_sha2_password`, `sha256_password`, `mysql_old_password`, `ed25519`, `parsec`); and after `REPLACE` that follows such a literal. The `AS`/`USING` value of any other plugin (`auth_socket`, `authentication_pam`, `pam`, `gssapi`, `authentication_ldap_*`) names who may log in and shows in clear |
-| mysql | `SET PASSWORD [FOR user] =` | the literal after `=`, and after `REPLACE` that follows it |
+| mysql | `CREATE USER`, `ALTER USER`, `GRANT` | after `IDENTIFIED BY`, `IDENTIFIED BY PASSWORD`, `IDENTIFIED WITH`/`VIA` plugin `BY`; after `AS`/`USING` only for a plugin whose value is a password hash (`mysql_native_password`, `caching_sha2_password`, `sha256_password`, `mysql_old_password`, `ed25519`, `parsec`); the same after each further `OR` plugin (MariaDB); the literal inside MariaDB's `PASSWORD('x')` in those places; and after `REPLACE` that follows such a literal. The `AS`/`USING` value of any other plugin (`auth_socket`, `unix_socket`, `authentication_pam`, `pam`, `gssapi`, `authentication_ldap_*`) and the `BY` value of `authentication_kerberos` (a realm) name who may log in and show in clear |
+| mysql | `SET PASSWORD [FOR user] =` | the literal after `=` or inside `PASSWORD('x')` there, and after `REPLACE` that follows it |
 | sqlserver | `CREATE`/`ALTER` `LOGIN`, `USER`, `APPLICATION ROLE` name `WITH` options, the option list running to the end of the statement (SQL Server needs no semicolon before the next one) | after `PASSWORD =` and `OLD_PASSWORD =` in the option list |
-| clickhouse | `CREATE USER`, `ALTER USER` | after `IDENTIFIED BY` and `IDENTIFIED WITH` type `BY`, and each further `, type BY` |
-| snowflake | `CREATE [OR REPLACE] USER [IF NOT EXISTS]` name props; `ALTER USER [IF EXISTS]` name `SET` props, the props (`NAME = value`, a value in parentheses, `WITH TAG (...)`) running to the end | the value of `PASSWORD =` in the props |
+| clickhouse | `CREATE USER`, `ALTER USER` | after `IDENTIFIED BY` and `IDENTIFIED WITH` type `BY`, and each further `, type BY`, with `VALID UNTIL 'date'` between them |
+| snowflake | `CREATE [OR REPLACE] USER [IF NOT EXISTS]` name props; `ALTER USER [IF EXISTS]` name `SET` props, the props (`NAME = value`, a value in parentheses, a dotted name such as `db.public`, a signed or decimal number, `WITH TAG (...)`) running to the end | the value of `PASSWORD =` in the props |
 | oracle | none: `IDENTIFIED BY` takes a name, not a literal | shown in clear |
 | sqlite, bigquery | no such statement | |
 
@@ -63,8 +64,9 @@ A column is secret-named when the last part of its name is `password`,
 `passwd`, `pwd`, `secret`, `token` or `passphrase`, or `key` after `api`,
 `master`, `access`, `private`, `account` or `secret` (also written as one
 word: `apikey`, `secretkey`), or `hash`, `digest` or `enc` when an earlier
-part is `password`, `passwd`, `pwd`, `secret` or `token`, in any case. The
-name is cut into parts at `_` and at changes of case:
+part is `password`, `passwd`, `pwd`, `secret` or `token`, in any case. A
+name whose first part is `is` or `has` is a flag and never secret-named.
+The name is cut into parts at `_` and at changes of case:
 
 | Name | Last part | Hidden |
 |---|---|---|
@@ -74,11 +76,12 @@ name is cut into parts at `_` and at changes of case:
 | `token_type`, `"tokenType"`, `token_count`, `api_key_scope`, `access_key_status`, `password_changed_at`, `secretary` | `type`, `count`, `scope`, `status`, `at`, `secretary` | no |
 | `commit_hash`, `file_hash`, `"contentDigest"`, `key_enc` | `hash`, `digest`, `enc` with no `password`, `passwd`, `pwd`, `secret` or `token` before | no |
 | `key`, `public_key`, `sort_key`, `cache_key`, `"partitionKey"` | `key` alone or after another word | no |
+| `is_secret`, `has_token`, `"isPassword"` (but `this_secret` is hidden) | a flag: the first part is `is` or `has` | no |
 
 | Form | The hidden literal |
 |---|---|
-| `column = 'x'` (`SET`, `WHERE`, `ON`, `HAVING`, a select list), `column` alone or qualified (`t.column`) | the literal, when the token before the column is `SET`, `,`, `WHERE`, `AND`, `OR`, `NOT`, `(`, `ON`, `HAVING` or `SELECT`, and the token after the literal ends the value: the end, `,`, `)`, `WHERE`, `AND`, `OR`, `FROM`, `RETURNING`, `ORDER`, `GROUP`, `HAVING`, `LIMIT` |
-| `INSERT [INTO] table (columns) VALUES (...), (...)` (and `REPLACE INTO` in mysql and sqlite) | an item that is one plain literal, in the place of a secret-named column, when every row has as many items as there are columns |
+| `column = 'x'` (`SET`, `WHERE`, `ON`, `HAVING`, a select list), `column` alone or qualified (`t.column`) | the literal, when the token before the column is `SET`, `,`, `WHERE`, `AND`, `OR`, `NOT`, `(`, `ON`, `HAVING`, `SELECT` or `DISTINCT`, and the token after the literal ends the value: the end, `,`, `)`, `WHERE`, `AND`, `OR`, `FROM`, `RETURNING`, `ORDER`, `GROUP`, `HAVING`, `LIMIT`, and in sqlserver `OUTPUT` |
+| `INSERT [IGNORE] [INTO] table (columns) VALUES (...), (...)` (also `LOW_PRIORITY`, `HIGH_PRIORITY`, `DELAYED` in mysql, and `REPLACE INTO` in mysql and sqlite) | an item that is one plain literal, in the place of a secret-named column, when every row has as many items as there are columns |
 
 The same in every engine with SQL in komando: postgres, mysql, sqlserver,
 oracle, clickhouse, snowflake, sqlite, bigquery.
@@ -97,7 +100,8 @@ UPDATE`, `ON DUPLICATE KEY UPDATE` and `ON CONFLICT DO` show in clear.
 
 ## Always in clear
 
-Everything else, for example: a value built by a function, `CASE`, a cast,
+Everything else, for example: a value built by a function (other than
+MariaDB's `PASSWORD('x')` in position 1), `CASE`, a cast,
 a subquery or `||`; a comparison other than `=` (`LIKE`, `<>`, `!=`, `IN`);
 a variable (`@token`, `token :=`, Snowflake `SET token`); settings
 (`set_config`, `SET app.token`); text that runs (`EXECUTE`, `DO`,

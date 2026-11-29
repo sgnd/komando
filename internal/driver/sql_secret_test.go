@@ -103,6 +103,22 @@ func TestHideSecrets(t *testing.T) {
 		{"clickhouse", "CREATE USER u IDENTIFIED BY 'one', bcrypt_password BY 'two'", "CREATE USER u IDENTIFIED BY '[hidden]', bcrypt_password BY '[hidden]'"},
 		{"postgres", "UPDATE t SET PRIVATE_KEY = 'x', \"accountKey\" = 'y' WHERE id = 1", "UPDATE t SET PRIVATE_KEY = '[hidden]', \"accountKey\" = '[hidden]' WHERE id = 1"},
 		{"mysql", "UPDATE t SET access_key = 'x', `masterKey` = 'y' WHERE id = 1", "UPDATE t SET access_key = '[hidden]', `masterKey` = '[hidden]' WHERE id = 1"},
+		// an optimizer hint with no quote in it
+		{"mysql", "UPDATE /*+ NO_INDEX(t) */ t SET token = 'x' WHERE id = 1", "UPDATE /*+ NO_INDEX(t) */ t SET token = '[hidden]' WHERE id = 1"},
+		// more forms of the two positions
+		{"clickhouse", "CREATE USER u IDENTIFIED WITH plaintext_password BY '1' VALID UNTIL '2030-01-01', bcrypt_password BY '2'", "CREATE USER u IDENTIFIED WITH plaintext_password BY '[hidden]' VALID UNTIL '2030-01-01', bcrypt_password BY '[hidden]'"},
+		{"snowflake", "CREATE USER u PASSWORD = 'pw' DEFAULT_NAMESPACE = db.public", "CREATE USER u PASSWORD = '[hidden]' DEFAULT_NAMESPACE = db.public"},
+		{"snowflake", "ALTER USER u SET PASSWORD = 'pw' DAYS_TO_EXPIRY = -1", "ALTER USER u SET PASSWORD = '[hidden]' DAYS_TO_EXPIRY = -1"},
+		{"mysql", "INSERT IGNORE INTO u (name, password) VALUES ('a', 'pw1')", "INSERT IGNORE INTO u (name, password) VALUES ('a', '[hidden]')"},
+		{"postgres", "SELECT DISTINCT token = 'x' FROM t", "SELECT DISTINCT token = '[hidden]' FROM t"},
+		{"sqlserver", "UPDATE t SET token = 'x' OUTPUT inserted.id WHERE id = 1", "UPDATE t SET token = '[hidden]' OUTPUT inserted.id WHERE id = 1"},
+		{"sqlserver", "UPDATE t SET token = 'x' OUTPUT inserted.token", "UPDATE t SET token = '[hidden]' OUTPUT inserted.token"},
+		{"mysql", "CREATE USER u IDENTIFIED VIA unix_socket OR mysql_native_password USING '*2470C0C0'", "CREATE USER u IDENTIFIED VIA unix_socket OR mysql_native_password USING '[hidden]'"},
+		{"mysql", "CREATE USER u IDENTIFIED VIA pam USING 'mariadb' OR mysql_native_password USING '*2470C0C0'", "CREATE USER u IDENTIFIED VIA pam USING 'mariadb' OR mysql_native_password USING '[hidden]'"},
+		{"mysql", "CREATE USER u IDENTIFIED VIA ed25519 USING PASSWORD('pw')", "CREATE USER u IDENTIFIED VIA ed25519 USING PASSWORD('[hidden]')"},
+		{"mysql", "SET PASSWORD = PASSWORD('x')", "SET PASSWORD = PASSWORD('[hidden]')"},
+		{"mysql", "SET PASSWORD FOR u@localhost = PASSWORD('x')", "SET PASSWORD FOR u@localhost = PASSWORD('[hidden]')"},
+		{"postgres", "UPDATE t SET this_secret = 'x', his_token = 'y' WHERE id = 1", "UPDATE t SET this_secret = '[hidden]', his_token = '[hidden]' WHERE id = 1"},
 		// an empty literal is no secret
 		{"postgres", "ALTER ROLE app PASSWORD ''", "ALTER ROLE app PASSWORD ''"},
 		{"postgres", "UPDATE t SET token = '' WHERE id = 1", "UPDATE t SET token = '' WHERE id = 1"},
@@ -180,7 +196,6 @@ func TestHideSecretsShowsInClear(t *testing.T) {
 		{"postgres", "SELECT pgp_sym_decrypt(col, 'k3y-material') FROM t"},
 		{"mysql", "SELECT AES_ENCRYPT('data', 'k3y')"},
 		{"mysql", "SELECT AES_DECRYPT(col, 'k3y-material') FROM t"},
-		{"mysql", "SET PASSWORD = PASSWORD('x')"},
 		{"mysql", "INSERT INTO t (name, password) SELECT 'bob', 'hunter2'"},
 		{"mysql", "SET @a = 1; UPDATE users SET token = 'x' WHERE id = @a"},
 		{"mysql", "UPDATE t SET token = 'x' WHERE id = ?"},
@@ -315,7 +330,7 @@ func TestHideSecretsShowsInClear(t *testing.T) {
 		{"postgres", "UPDATE t SET token = $1"},
 		{"postgres", "UPDATE t SET (token) = ('x')"},
 		{"postgres", "SELECT * FROM (VALUES ('x')) v(token)"},
-		{"sqlserver", "UPDATE t SET token = 'x' OUTPUT inserted.token"},
+		{"postgres", "UPDATE t SET token = 'x' OUTPUT WHERE id = 1"},
 		{"sqlserver", "UPDATE t SET token += 'x'"},
 		{"oracle", "UPDATE t SET token = 'x' RETURNING token INTO :v"},
 		{"sqlite", "INSERT OR REPLACE INTO t (token) VALUES ('x')"},
@@ -345,6 +360,13 @@ func TestHideSecretsShowsInClear(t *testing.T) {
 		{"mysql", "UPDATE t SET `contentDigest` = 'd', key_enc = 'e' WHERE id = 1"},
 		{"postgres", "UPDATE t SET \"tokenType\" = 'refresh' WHERE id = 1"},
 		{"postgres", "INSERT INTO t (token_type, token) VALUES ('refresh', '')"},
+		// an optimizer hint that holds a quote: the server may read on past */
+		{"mysql", "UPDATE /*+ SET_VAR(sql_mode='*/ t, token = ') */ t SET is_admin = 1 WHERE b = 'WHERE id = 1 -- '"},
+		{"mysql", "SELECT /*+ SET_VAR(sql_mode='*/ password = ') */ SLEEP(5) FROM t WHERE b = 'FROM t -- '"},
+		// a flag, a realm and a plugin value are no secret
+		{"postgres", "UPDATE docs SET is_secret = 'N', has_token = 'Y', \"isPassword\" = 'N' WHERE id = 1"},
+		{"mysql", "CREATE USER 'karl@MYSQL.LOCAL' IDENTIFIED WITH authentication_kerberos BY 'MYSQL.LOCAL'"},
+		{"mysql", "CREATE USER u IDENTIFIED VIA pam USING 'mariadb' OR unix_socket"},
 		// key is a secret word only after api, master, access, private, account or secret
 		{"postgres", "UPDATE users SET public_key = 'ssh-ed25519 AAAA' WHERE id = 1"},
 		{"postgres", "DELETE FROM kv WHERE key = 'role'"},

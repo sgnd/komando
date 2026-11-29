@@ -55,7 +55,7 @@ func secretName(name string) bool {
 	}
 	n := len(parts)
 	switch {
-	case n == 0:
+	case n == 0, n > 1 && (parts[0] == "is" || parts[0] == "has"): // a flag: is_secret, hasToken
 		return false
 	case secretWords[parts[n-1]]:
 		return true
@@ -74,6 +74,10 @@ var passwordPlugins = map[string]bool{
 	"mysql_native_password": true, "caching_sha2_password": true, "sha256_password": true,
 	"mysql_old_password": true, "ed25519": true, "parsec": true,
 }
+
+// realmPlugins are the MySQL plugins whose BY value names who may log in
+// (a Kerberos realm), not a password: it shows in clear.
+var realmPlugins = map[string]bool{"authentication_kerberos": true}
 
 // unsure reports whether sql holds a character that servers may read as
 // the end of a line comment where komando does not: a control character
@@ -297,42 +301,91 @@ func (h *hider) setPassword(ts []token) bool {
 	if k >= len(ts) || ts[k].punct != '=' {
 		return false
 	}
-	h.replaced(ts, h.mark(ts, k+1))
+	h.replaced(ts, h.secret(ts, k+1))
 	return true
 }
 
-// identified hides the password of IDENTIFIED [WITH|VIA plugin]
-// BY|AS|USING [PASSWORD] 'x' [REPLACE 'old'] at k (MySQL, MariaDB and
-// ClickHouse; AS, USING, VIA and BY PASSWORD are MySQL's and MariaDB's,
-// and AS and USING only for a plugin of passwordPlugins), and in
-// ClickHouse each further , type BY 'x' of the list of methods.
+// identified hides the passwords of IDENTIFIED [WITH|VIA plugin]
+// [BY|AS|USING [PASSWORD] 'x' [REPLACE 'old']] at k (MySQL, MariaDB and
+// ClickHouse; AS, USING, VIA and BY PASSWORD are MySQL's and MariaDB's).
+// In MySQL and MariaDB, AS and USING only for a plugin of passwordPlugins
+// and BY not for one of realmPlugins, then each further OR plugin [...]
+// (MariaDB); in ClickHouse each further , type BY 'x' of the list of
+// methods, with VALID UNTIL 'date' between them.
 func (h *hider) identified(ts []token, k int) {
 	k++
 	plugin := ""
-	if k+1 < len(ts) && (ts[k].word == "WITH" || h.kind == "mysql" && ts[k].word == "VIA") && (ts[k+1].word != "" || h.quote(ts[k+1])) {
-		plugin = strings.ToLower(nameOf(ts[k+1]))
-		if ts[k+1].word == "" {
-			plugin = strings.ToLower(ts[k+1].str)
+	if k+1 < len(ts) && (ts[k].word == "WITH" || h.kind == "mysql" && ts[k].word == "VIA") {
+		if plugin = h.plugin(ts[k+1]); plugin == "" {
+			return
 		}
 		k += 2
 	}
+	for k < len(ts) {
+		q, hide := -1, false // the last token of this method's value
+		switch {
+		case ts[k].word == "BY":
+			k++
+			if plugin == "" && h.kind == "mysql" && k+1 < len(ts) && ts[k].word == "PASSWORD" && ts[k+1].punct != '(' {
+				k++
+			}
+			hide = h.kind != "mysql" || !realmPlugins[plugin]
+		case h.kind == "mysql" && plugin != "" && (ts[k].word == "AS" || ts[k].word == "USING"):
+			k++
+			hide = passwordPlugins[plugin]
+		case plugin != "":
+			q = k - 1 // a plugin with no value
+		default:
+			return
+		}
+		switch {
+		case q >= 0:
+		case hide:
+			q = h.secret(ts, k)
+			h.replaced(ts, q)
+		default:
+			q = h.literal(ts, k)
+		}
+		if q < 0 {
+			return
+		}
+		n := q + 1
+		if h.kind == "clickhouse" && n+2 < len(ts) && ts[n].word == "VALID" && ts[n+1].word == "UNTIL" && ts[n+2].punct == '\'' {
+			n += 3
+		}
+		switch {
+		case h.kind == "clickhouse" && n+2 < len(ts) && ts[n].punct == ',' && wordTok(ts[n+1]) && ts[n+2].word == "BY":
+			plugin, k = h.plugin(ts[n+1]), n+2
+		case h.kind == "mysql" && n+1 < len(ts) && ts[n].word == "OR" && h.plugin(ts[n+1]) != "":
+			plugin, k = h.plugin(ts[n+1]), n+2
+		default:
+			return
+		}
+	}
+}
+
+// plugin is the lower-case name of the plugin or method t, a name or a
+// plain literal, or "".
+func (h *hider) plugin(t token) string {
 	switch {
-	case k >= len(ts):
-		return
-	case ts[k].word == "BY":
-	case passwordPlugins[plugin] && h.kind == "mysql" && (ts[k].word == "AS" || ts[k].word == "USING"):
-	default:
-		return
+	case t.word != "":
+		return strings.ToLower(nameOf(t))
+	case h.quote(t):
+		return strings.ToLower(t.str)
 	}
-	k++
-	if plugin == "" && h.kind == "mysql" && k < len(ts) && ts[k].word == "PASSWORD" {
-		k++
+	return ""
+}
+
+// secret hides the password at k, a plain literal or MariaDB's
+// PASSWORD('x'), and returns the index of its last token, or -1.
+func (h *hider) secret(ts []token, k int) int {
+	if h.kind == "mysql" && k+3 < len(ts) && ts[k].word == "PASSWORD" && ts[k+1].punct == '(' && ts[k+3].punct == ')' {
+		if h.mark(ts, k+2) < 0 {
+			return -1
+		}
+		return k + 3
 	}
-	q := h.mark(ts, k)
-	h.replaced(ts, q)
-	for h.kind == "clickhouse" && q >= 0 && q+3 < len(ts) && ts[q+1].punct == ',' && wordTok(ts[q+2]) && ts[q+3].word == "BY" {
-		q = h.mark(ts, q+4)
-	}
+	return h.mark(ts, k)
 }
 
 // replaced hides the old password of MySQL's REPLACE 'old' after the
@@ -363,8 +416,13 @@ func (h *hider) options(ts []token, k int, secret ...string) int {
 					h.mark(ts, k+2)
 				}
 				k = q + 1
-			} else if v := ts[k+2]; v.word != "" || v.punct == '\'' {
-				k += 3
+			} else if v := ts[k+2]; v.word != "" || v.punct == '\'' || h.kind == "snowflake" && (v.punct == '-' || v.punct == '+') && k+3 < len(ts) && isDigit(h.src[ts[k+3].at]) {
+				if v.word == "" && v.punct != '\'' {
+					k++ // the sign of a number
+				}
+				// Snowflake: a dotted name (db.public) or a decimal (1.5)
+				for k += 3; h.kind == "snowflake" && ts[k-1].word != "" && k+1 < len(ts) && ts[k].punct == '.' && ts[k+1].word != ""; k += 2 {
+				}
 			} else if h.kind == "snowflake" && v.punct == '(' {
 				k = group(ts, k+2)
 			} else {
@@ -431,13 +489,19 @@ func (h *hider) plain(ts []token) bool {
 	return true
 }
 
-// insertColumns is the index of the ( of the column list of INSERT [INTO]
-// table (...) or REPLACE INTO table (...), or -1.
+// insertModifiers may stand between INSERT and INTO (MySQL).
+var insertModifiers = map[string]bool{"IGNORE": true, "LOW_PRIORITY": true, "HIGH_PRIORITY": true, "DELAYED": true}
+
+// insertColumns is the index of the ( of the column list of INSERT
+// [IGNORE ...] [INTO] table (...) or REPLACE INTO table (...), or -1.
 func insertColumns(ts []token) int {
 	if ts[0].word != "INSERT" && ts[0].word != "REPLACE" {
 		return -1
 	}
 	k := 1
+	for k < len(ts) && insertModifiers[ts[k].word] {
+		k++
+	}
 	if k < len(ts) && ts[k].word == "INTO" {
 		k++
 	}
@@ -456,7 +520,7 @@ func insertColumns(ts []token) int {
 // column = 'x' (a comma and ( may too); valueEnd are the words that may
 // follow the literal (a comma and ) may too).
 var (
-	columnBefore = map[string]bool{"SET": true, "WHERE": true, "AND": true, "OR": true, "NOT": true, "ON": true, "HAVING": true, "SELECT": true}
+	columnBefore = map[string]bool{"SET": true, "WHERE": true, "AND": true, "OR": true, "NOT": true, "ON": true, "HAVING": true, "SELECT": true, "DISTINCT": true}
 	valueEnd     = map[string]bool{"WHERE": true, "AND": true, "OR": true, "FROM": true, "RETURNING": true, "ORDER": true, "GROUP": true, "HAVING": true, "LIMIT": true}
 )
 
@@ -482,7 +546,7 @@ func (h *hider) columns(ts []token) {
 		if q < 0 {
 			continue
 		}
-		if n := q + 1; n < len(ts) && ts[n].punct != ',' && ts[n].punct != ')' && !valueEnd[ts[n].word] {
+		if n := q + 1; n < len(ts) && ts[n].punct != ',' && ts[n].punct != ')' && !valueEnd[ts[n].word] && !(h.kind == "sqlserver" && ts[n].word == "OUTPUT") {
 			continue
 		}
 		h.mark(ts, k+1)
