@@ -2355,7 +2355,7 @@
         "path": "komando conn list",
         "usage": "komando conn list [TARGET] [flags]",
         "short": "List conns",
-        "long": "Same as `komando list kind:conn`.",
+        "long": "Lists your conns. `komando list` lists servers, conns and VPNs.",
         "aliases": [
           "ls"
         ],
@@ -23484,7 +23484,7 @@
       "a,b,!c": "union of selectors, ! excludes",
       "all": "everything in your list",
       "glob": "web-* or db-?",
-      "kind:KIND": "by type: host, conn, vpn, a conn kind (postgres, redis, s3, ...), a command family (db, cache, queue, storage, cluster, registry) or a VPN kind",
+      "kind:KIND": "by type: host, vpn, a type (database, cache, queue, storage, cluster, registry), a kind (postgres, redis, s3, ...; the KIND column of `komando list`) or a VPN kind",
       "label:KEY=VAL": "everything with a label (label:KEY = any value)",
       "os:OS": "servers by system: os:windows or os:linux",
       "tag:TAG": "everything with a tag",

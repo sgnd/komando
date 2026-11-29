@@ -1997,7 +1997,7 @@ Global Flags (all of them: komando --help):
 ### komando conn list --help
 exit 0
 --- stdout
-Same as `komando list kind:conn`.
+Lists your conns. `komando list` lists servers, conns and VPNs.
 
 Usage:
   komando conn list [TARGET] [flags]

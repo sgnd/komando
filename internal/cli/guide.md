@@ -164,8 +164,8 @@ Your list itself changes in bulk too, each with `--dry-run` first:
 
 ## 5. Databases, caches, queues, storage, clusters, registries
 
-These are conns (`komando list kind:database`, `kind:cache`, ...). Each has its own command; never
-reach them through `exec`.
+These are conns (`komando list kind:database`, `kind:cache`, ...). Each has its
+own command; never reach them through `exec`.
 
 **Databases** (PostgreSQL, MySQL/MariaDB, SQL Server, Oracle, ClickHouse, Snowflake, BigQuery, SQLite):
 each kind has its own words, `komando database KIND` (postgres, mysql,
