@@ -194,7 +194,14 @@ func TestUpdateGivesUpByWriteWait(t *testing.T) {
 	if !errors.Is(err, ErrBusy) {
 		t.Fatalf("err %v, want ErrBusy", err)
 	}
-	if took > writeWait+100*time.Millisecond {
-		t.Fatalf("gave up after %s, past writeWait %s", took, writeWait)
+	// The limit is writeWait+busyTimeout (700 ms): one more try after
+	// writeWait would end there. A fixed slack of 100 ms flaked on a loaded
+	// Windows runner (624 ms). The lower bound: no give-up before the last
+	// try that fits (writeWait-busyTimeout, less the first pause).
+	if limit := writeWait + busyTimeout; took >= limit {
+		t.Fatalf("gave up after %s, past the limit %s (writeWait %s)", took, limit, writeWait)
+	}
+	if early := writeWait - busyTimeout - 20*time.Millisecond; took < early {
+		t.Fatalf("gave up after %s, before %s: it gave up too early", took, early)
 	}
 }

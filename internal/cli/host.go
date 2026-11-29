@@ -173,6 +173,7 @@ func runHostAdd(cmd *cobra.Command, args []string, f *hostFlags, force, askPw bo
 			h.Protected = true
 			res.Warnings = append(res.Warnings, sameTwinWarning("server", name, twin))
 		}
+		hostKeepMark(cmd, s, h, f.protected, &res)
 		s.Hosts[name] = h
 		return nil
 	})

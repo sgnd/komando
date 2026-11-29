@@ -21,6 +21,9 @@
 #             and internal/codesize -update (allow-lists that may only shrink, by hand),
 #             TestTierRunsNeverShrink (its update switch rewrites tier_runs.txt and so
 #             turns off its own never-shrink guard, Audit R2)
+#   kept:     the entries of internal/cli/testdata/shapes.json whose key ends in
+#             " (recorded)": a recording of a real server's answer, no test case
+#             makes it, so -update-shapes keeps it (keepRecordedShapes)
 #
 # It stops, with no patch, when the regeneration changed a file outside the
 # paths below: a recording or a generated doc is all it may write.

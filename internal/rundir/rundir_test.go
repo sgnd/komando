@@ -155,3 +155,37 @@ func TestAppendRefusesALinkOrAFolder(t *testing.T) {
 		t.Error("the link's target was written")
 	}
 }
+
+// Open keeps Append's rules: a link or a folder is refused, a new file is
+// 0600 and a wide one is narrowed to 0600.
+func TestOpenHasAppendsRules(t *testing.T) {
+	dir := t.TempDir()
+	os.Mkdir(filepath.Join(dir, "folder.lock"), 0o700)
+	target := filepath.Join(t.TempDir(), "elsewhere")
+	os.WriteFile(target, nil, 0o600)
+	names := []string{"folder.lock"}
+	if err := os.Symlink(target, filepath.Join(dir, "link.lock")); err == nil {
+		names = append(names, "link.lock")
+	} else if runtime.GOOS != "windows" {
+		t.Fatal(err)
+	}
+	for _, n := range names {
+		if f, err := Open(dir, n); err == nil {
+			f.Close()
+			t.Errorf("%s: want a refusal", n)
+		}
+	}
+	wide := filepath.Join(dir, "wide.lock")
+	os.WriteFile(wide, nil, 0o600)
+	os.Chmod(wide, 0o644)
+	for _, n := range []string{"new.lock", "wide.lock"} {
+		f, err := Open(dir, n)
+		if err != nil {
+			t.Fatalf("%s: %v", n, err)
+		}
+		f.Close()
+		if fi, _ := os.Lstat(filepath.Join(dir, n)); runtime.GOOS != "windows" && fi.Mode().Perm() != 0o600 {
+			t.Errorf("%s: mode %o, want 600", n, fi.Mode().Perm())
+		}
+	}
+}

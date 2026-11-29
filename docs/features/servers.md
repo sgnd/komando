@@ -53,7 +53,7 @@ The flags you will use most:
 | `-e`, `--env KEY=VALUE` | Export a variable before every command on this server. A value from the vault (`KEY=credential:NAME`) is left out of an AI agent's commands: the agent could read it back unmasked (`printenv KEY \| rev`). It goes to an agent's `exec` only when the agent adds `--yes` and you allow it in komando's window. |
 | `--notes TEXT` | Free notes; agents see them in `host ssh show`. |
 | `--port N` | The SSH port (default 22); same as `:N` after the address. |
-| `--overwrite` | Replace a server that already has this name. |
+| `--overwrite` | Replace a server that already has this name (a protected one stays protected). |
 
 komando checks what you save: the port (1-65535), the user name, that the
 address does not start with `-` (ssh would read it as an option), that
@@ -130,7 +130,7 @@ Each row is checked like `host ssh add`, and rows may use each other in `via`.
 komando checks every row before it writes anything: one bad row (an unknown
 column, a bad port, a `via` to a server that does not exist) stops the whole
 import and lists every problem. Servers that already exist are skipped;
-`--overwrite` replaces them (a protected one asks first). Lines starting
+`--overwrite` replaces them (a protected one asks first and stays protected). Lines starting
 with `#` are comments.
 
 Passwords never go into the file: point `password-ref` and `sudo-ref` at
@@ -797,7 +797,10 @@ komando's window, which shows the fingerprint to compare (with the default
   account's files if that matters.
   On Windows, komando's password window is its approval window, so its
   buttons read Deny and "Allow once", and spaces around the password are
-  dropped.
+  dropped. On Linux and BSD the text shows in a window of its own, with a
+  second window for the password; both carry the same request tag in their
+  title, closing the text window cancels, and a second request waits until
+  the first one's windows have closed.
 - `op://` reads 1Password only through a 1Password Connect server: the
   1Password CLI is closed source, and komando uses only open-source parts.
 - The Azure CLI's saved token works for about an hour; komando does not run
