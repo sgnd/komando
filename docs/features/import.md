@@ -72,6 +72,12 @@ appear in komando's list, output or history.
   `sslmode=verify-full`, said in a note), and a `redis://`, `amqp://` or
   other clear-text URL to another computer is skipped unless it ends in
   `?insecure=1`.
+- A conn's URL setting or option that names a secret (`?creds=credential:NAME`,
+  `?ca=credential:NAME`) is kept only if that secret does not exist here yet,
+  from any source. A credential that reads its value from an outside store
+  exists here. Otherwise it is left out with a note, so a file cannot
+  send a secret you already have to an address it names. Set it yourself
+  with the conn's `edit` command.
 - With `--overwrite`, the result lists what it replaced. Without a yes, a
   protected server, conn or VPN is skipped, in the dry run too. With a yes it
   is replaced and stays protected; only its `edit` with `--protected=false`
@@ -216,12 +222,42 @@ these limits:
 - A `ProxyCommand` is dropped, because it would run on this computer. Set it
   yourself with `komando host ssh edit NAME --proxy-command ...`.
 - A password reference is kept only if it names a `credential:` that does not
-  exist here yet. Anything else is dropped, so a file cannot point your
-  existing passwords at its servers.
+  exist here yet, in the vault or as a credential that reads an outside
+  store. Anything else is dropped, so a file cannot point your
+  existing passwords at its servers. A conn's URL settings and options get
+  the same rule (see What komando checks). A reference in the spelling of v0.17
+  (`secret:NAME`) stops the whole file instead (next section).
 - Recipes marked read-only are imported as changes. Mark them read-only
   again yourself with `komando snippet create NAME ... --read-only --overwrite`.
 
 Each dropped setting is listed in the result.
+
+### An export file from v0.17
+
+An export file written by komando v0.17 or older, plain or sealed, names
+its passwords the old way (`secret:NAME`). This komando cannot link those
+names: the store move turns each into a credential from the whole store (a
+password two users share becomes one credential for each), and one file
+does not hold that. So the import refuses such a file whole with
+`REFERENCE_UNSUPPORTED`. The error names the fields, never a value, and
+nothing is imported. Every such name counts, also the password of a server
+that logs in with a key, which the move would leave unused. A v0.17 file
+without such a name imports as usual, and so does a value of this release
+that only starts with `secret:` but holds no such name (`secret:a b`).
+
+To bring it in, import it with the last v0.17 release into a folder of its
+own, move that folder, and export it again:
+
+1. Download the archive of the release the error's hint names from
+   [Releases](https://github.com/sgnd/komando/releases) and unpack it into
+   a new folder `komando-v0-17`.
+2. In that folder: `KOMANDO_HOME=~/komando-old ./komando import komando FILE`.
+   For a sealed file it asks for the file's passphrase.
+3. With this komando, in your own terminal:
+   `KOMANDO_HOME=~/komando-old komando doctor`, and answer `y`.
+4. `KOMANDO_HOME=~/komando-old komando export --sealed --to new.kmdseal`,
+   then `komando import komando new.kmdseal`.
+5. Delete the folders `komando-v0-17` and `~/komando-old`, and `new.kmdseal`.
 
 ### A sealed export (everything, with passwords)
 
@@ -261,8 +297,9 @@ komando import komando move.kmdseal --overwrite   # also replace secrets that ar
 
 The import keeps the limits of any export file (below). A password from the
 file goes into the vault when that name is not here yet. When the vault
-has that name with another value, it keeps its own, and the file's servers
-do not get it, unless you add `--overwrite` and say yes. A key from the
+has that name with another value, or the name is a credential that reads
+an outside store, komando keeps its own, and the file's servers do not get
+it, unless you add `--overwrite` and say yes. A key from the
 file is kept in komando's store, as one `credential key create` made; a key with a name
 that is here already is left out.
 

@@ -106,3 +106,43 @@ func TestResolveRefusesOldSpelling(t *testing.T) {
 		t.Fatal("ValidRef takes the old spelling")
 	}
 }
+
+// Here says whether a credential has a value on this computer: one of its
+// own in the vault, or the item of an outside store it names. A name
+// with neither is not here yet.
+func TestHere(t *testing.T) {
+	sealedVault(t)
+	if err := Set(store.Save(), "own", "pw"); err != nil {
+		t.Fatal(err)
+	}
+	d, err := store.DB(true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := d.Update(context.Background(), func(tx *sealdb.Tx) error {
+		for _, r := range []struct {
+			typ string
+			v   any
+		}{
+			{store.KindCredStore, store.CredentialStore{Name: "env", Provider: "env"}},
+			{store.KindCredential, store.Credential{Name: "linked", Kind: store.CredPassword, Store: "env", Item: "KOMANDO_E1_PW"}},
+			{store.KindCredential, store.Credential{Name: "unlinked", Kind: store.CredPassword}},
+		} {
+			b, err := json.Marshal(r.v)
+			if err != nil {
+				return err
+			}
+			if _, err := tx.Put(r.typ, "", b); err != nil {
+				return err
+			}
+		}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	for name, want := range map[string]bool{"own": true, "linked": true, "unlinked": false, "none": false} {
+		if got, err := Here(name); err != nil || got != want {
+			t.Errorf("Here(%q) = %v %v, want %v", name, got, err, want)
+		}
+	}
+}

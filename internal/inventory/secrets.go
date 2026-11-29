@@ -140,10 +140,11 @@ func renameURLSecretRefs(rawURL, from, to string) (string, bool) {
 }
 
 // MapURLSecretRefs calls fn for every query option of the URL whose value
-// is credential:NAME and writes back the name fn returns. It splits the URL the
-// way net/url does (the query runs from the first ? to the #) and edits
-// the text in place, so options it does not change keep their order and
-// their escaping. Secret names need no escaping (ValidName).
+// is credential:NAME and writes back the name fn returns; an empty name
+// takes the option out of the URL. It splits the URL the way net/url does
+// (the query runs from the first ? to the #) and edits the text in place,
+// so options it does not change keep their order and their escaping.
+// Secret names need no escaping (ValidName).
 func MapURLSecretRefs(rawURL string, fn func(opt, name string) string) string {
 	rest, frag, hasFrag := strings.Cut(rawURL, "#")
 	head, query, ok := strings.Cut(rest, "?")
@@ -151,33 +152,37 @@ func MapURLSecretRefs(rawURL string, fn func(opt, name string) string) string {
 		return rawURL
 	}
 	parts := strings.Split(query, "&")
+	kept := parts[:0:0]
 	changed := false
-	for i, p := range parts {
+	for _, p := range parts {
 		k, v, ok := strings.Cut(p, "=")
-		if !ok {
-			continue
-		}
 		val, err := url.QueryUnescape(v)
-		if err != nil {
-			continue
-		}
-		name, ok := strings.CutPrefix(val, "credential:")
-		if !ok || name == "" {
+		name, isRef := strings.CutPrefix(val, "credential:")
+		if !ok || err != nil || !isRef || name == "" {
+			kept = append(kept, p)
 			continue
 		}
 		opt, err := url.QueryUnescape(k)
 		if err != nil {
 			opt = k
 		}
-		if n := fn(opt, name); n != name {
-			parts[i] = k + "=credential:" + n
+		switch n := fn(opt, name); {
+		case n == "":
 			changed = true
+		case n != name:
+			kept = append(kept, k+"=credential:"+n)
+			changed = true
+		default:
+			kept = append(kept, p)
 		}
 	}
 	if !changed {
 		return rawURL
 	}
-	u := head + "?" + strings.Join(parts, "&")
+	u := head
+	if len(kept) > 0 {
+		u += "?" + strings.Join(kept, "&")
+	}
 	if hasFrag {
 		u += "#" + frag
 	}
