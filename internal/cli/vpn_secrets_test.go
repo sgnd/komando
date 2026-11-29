@@ -1,12 +1,17 @@
 package cli
 
 import (
+	"bytes"
+	"context"
 	"encoding/base64"
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 
+	"github.com/sgnd/komando/internal/out"
+	"github.com/sgnd/komando/internal/sealdb"
 	"github.com/sgnd/komando/internal/store"
 	"github.com/sgnd/komando/internal/vault"
 )
@@ -224,5 +229,62 @@ func TestVpnAddNoEqualityOracle(t *testing.T) {
 	os.WriteFile(bad, []byte(strings.Replace(string(b), key, "hunter2", 1)), 0o600)
 	if e := wantCode(t, "VPN_CONFIG", "--dry-run", "vpn", "wireguard", "add", "probe2", "--config", bad); strings.Contains(e.Message, "hunter2") {
 		t.Fatalf("the guess is in the error: %s", e.Message)
+	}
+}
+
+// breakSecret makes the stored value of credential name one that does not
+// decrypt, past the vault: a store changed by hand.
+func breakSecret(t *testing.T, name string) {
+	t.Helper()
+	d, err := store.DB(false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := d.Update(context.Background(), func(tx *sealdb.Tx) error {
+		rows, err := tx.List(store.KindCredential)
+		if err != nil {
+			return err
+		}
+		for _, r := range rows {
+			var c store.Credential
+			if err := json.Unmarshal(r.Data, &c); err != nil {
+				return err
+			}
+			if c.Name != name || c.Value == nil {
+				continue
+			}
+			c.Value.Data = bytes.Clone(c.Value.Data)
+			c.Value.Data[0] ^= 0xff
+			b, err := json.Marshal(c)
+			if err != nil {
+				return err
+			}
+			_, err = tx.Put(store.KindCredential, r.ID, b)
+			return err
+		}
+		t.Fatalf("no value for %s", name)
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// A VPN rename whose own secret does not decrypt stops with what a person
+// sees, and renames nothing.
+func TestVpnRenameUndecryptableSecret(t *testing.T) {
+	invHome(t)
+	wg, _ := vpnSecretFiles(t)
+	mustRun(t, "vpn", "wireguard", "add", "office", "--config", wg("1"))
+	breakSecret(t, "office-key")
+	e := wantCode(t, "RENAME_FAILED", "vpn", "wireguard", "rename", "office", "office-east")
+	want := `the vault cannot rename the VPN's secrets: cannot decrypt secret "office-key" (wrong KOMANDO_VAULT_PASS or store.key?); nothing was renamed`
+	if e.Message != want || e.Exit != out.ExitError {
+		t.Fatalf("message %q exit %d, want %q", e.Message, e.Exit, want)
+	}
+	if st, _ := store.Load(); st.Vpns["office"] == nil || st.Vpns["office-east"] != nil {
+		t.Fatal("the VPN was renamed")
+	}
+	if _, err := vault.Get("office-psk"); err != nil {
+		t.Fatalf("office-psk: %v", err)
 	}
 }

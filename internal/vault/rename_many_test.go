@@ -100,3 +100,14 @@ func TestRenameManyEmptyAndUndecryptable(t *testing.T) {
 		t.Fatal("the store changed")
 	}
 }
+
+// A value that does not decrypt stops RenameMany with ErrDecrypt, as it
+// stops Get, Copy and Rename.
+func TestRenameManyUndecryptableIsErrDecrypt(t *testing.T) {
+	keyfileHome(t)
+	mustSet(t, map[string]string{"bad": "s3cret"})
+	breakValue(t, "bad")
+	if err := RenameMany(store.Save(), map[string]string{"bad": "bad-2"}); !errors.Is(err, ErrDecrypt) {
+		t.Fatalf("got %v, want ErrDecrypt", err)
+	}
+}
