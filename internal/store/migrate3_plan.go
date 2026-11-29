@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/sgnd/komando/internal/out"
 )
@@ -22,8 +23,9 @@ type snapshot2 struct {
 }
 
 type secret2 struct {
-	id    string
-	value SealedValue
+	id        string
+	value     SealedValue
+	updatedAt time.Time // zero where the record had none
 }
 
 // connTypes3 is each conn kind's (type, provider) in v2.7. A MariaDB or
@@ -425,7 +427,7 @@ func (pl *planner) secretCredentials() (split []func()) {
 		uses := pl.secrets[name]
 		users := loginUsers(uses)
 		if len(users) <= 1 {
-			c := &Credential{Name: pl.creds.keep(name), Kind: kindOf(uses)}
+			c := &Credential{Name: pl.creds.keep(name), Kind: kindOf(uses), UpdatedAt: sec.updatedAt}
 			if len(users) == 1 {
 				c.User = users[0]
 			}
@@ -443,7 +445,7 @@ func (pl *planner) secretCredentials() (split []func()) {
 		}
 		if len(others) > 0 {
 			// the value keeps its name for the uses that are no login
-			c := &Credential{Name: pl.creds.keep(name), Kind: CredToken}
+			c := &Credential{Name: pl.creds.keep(name), Kind: CredToken, UpdatedAt: sec.updatedAt}
 			pl.p.creds = append(pl.p.creds, &credPlan{cred: c, valueFrom: name})
 			for _, u := range others {
 				pl.applied(u.entry, u.field, c.Name, u.apply)
@@ -457,7 +459,8 @@ func (pl *planner) secretCredentials() (split []func()) {
 func (pl *planner) splitSecret(name string, uses []*use, users []string) {
 	ch := nameChange{Kind: "credential", Old: name}
 	for _, user := range users {
-		c := &Credential{Name: pl.creds.make(name, user), Kind: CredPassword, User: user}
+		c := &Credential{Name: pl.creds.make(name, user), Kind: CredPassword, User: user,
+			UpdatedAt: pl.snap.secrets[name].updatedAt}
 		pl.p.creds = append(pl.p.creds, &credPlan{cred: c, valueFrom: name})
 		ch.New = append(ch.New, c.Name)
 		for _, u := range uses {
