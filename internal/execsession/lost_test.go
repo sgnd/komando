@@ -188,6 +188,31 @@ func TestSweepScriptLiveRunThatWroteItsEnd(t *testing.T) {
 	}
 }
 
+// C686 F5: a TERM mark without exit is no end (the root writes exit after
+// the TERM), so a gone run that holds one is lost; a KILL stop is its end.
+func TestSweepScriptLostAfterATERMMark(t *testing.T) {
+	home := session(t, nil)
+	term, timeout, kill := "b"+testID[1:], "c"+testID[1:], "d"+testID[1:]
+	marks := map[string]string{term: "TERM stop", timeout: "TERM timeout", kill: "KILL stop"}
+	var recs []*store.ExecSession
+	for id, mark := range marks {
+		d := sweepSession(t, home, id, time.Hour, false)
+		if err := os.WriteFile(filepath.Join(d, "killed"), []byte(mark+"\n"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		recs = append(recs, lostRec(id))
+	}
+	if _, code := runShOut(t, home, Sweep(recs)); code != 0 {
+		t.Fatalf("exit %d", code)
+	}
+	for id, mark := range marks {
+		lost := exists(filepath.Join(home, ".komando", "sessions", id, "lost"))
+		if want := mark != "KILL stop"; lost != want {
+			t.Errorf("killed %q, process gone: lost mark %v, want %v", mark, lost, want)
+		}
+	}
+}
+
 func TestReadSaysLost(t *testing.T) {
 	home := session(t, map[string]string{"out.log": "x\n", "lost": ""})
 	stdout, code := runRead(t, home, 0)

@@ -4,7 +4,6 @@ import (
 	"go/parser"
 	"go/token"
 	"path/filepath"
-	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -50,11 +49,9 @@ func TestAuditEventOutsideTheListPanicsUnderTest(t *testing.T) {
 	auditEvent(tcl, nil, "made.up", nil, "", true, nil)
 }
 
-// testingImports are the production files that still import the testing
-// package; the list may only shrink. A hook the tests need is a package
-// variable TestMain sets (auditEventBug), never testing.Testing (audit T6).
-var testingImports = []string{"prompter.go"}
-
+// No production file imports the testing package. A hook the tests need is
+// a package variable TestMain sets (auditEventBug, promptWithoutPersonBug),
+// never testing.Testing (audit T6, C686 F8).
 func TestProductionCodeImportsNoTesting(t *testing.T) {
 	files, err := filepath.Glob("*.go")
 	if err != nil {
@@ -69,7 +66,7 @@ func TestProductionCodeImportsNoTesting(t *testing.T) {
 			t.Fatal(err)
 		}
 		for _, imp := range af.Imports {
-			if path, _ := strconv.Unquote(imp.Path.Value); path == "testing" && !slices.Contains(testingImports, f) {
+			if path, _ := strconv.Unquote(imp.Path.Value); path == "testing" {
 				t.Errorf("%s imports testing: give the tests a hook that TestMain sets", f)
 			}
 		}

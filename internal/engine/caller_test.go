@@ -1,6 +1,9 @@
 package engine
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 func env(m map[string]string) func(string) (string, bool) {
 	return func(k string) (string, bool) { v, ok := m[k]; return v, ok }
@@ -34,6 +37,30 @@ func TestCallerFrom(t *testing.T) {
 		if got.Kind != c.kind || got.Agent != c.agent || got.Actor != c.actor {
 			t.Errorf("%s: %+v", c.name, got)
 		}
+	}
+}
+
+// C686 F7: with no KOMANDO_ACTOR, USER or USERNAME (launchd, cron) the
+// actor is the computer account the call hands in; a variable still wins.
+func TestCallerActorFallsBackToTheAccount(t *testing.T) {
+	account := func() string { return "svc-backup" }
+	if got := (Call{Account: account}).Caller().Actor; got != "svc-backup" {
+		t.Errorf("no variables: actor %q, want the account", got)
+	}
+	if got := (Call{Account: account, LookupEnv: env(map[string]string{"USER": "ana"})}).Caller().Actor; got != "ana" {
+		t.Errorf("USER set: actor %q, want ana", got)
+	}
+	if got := (Call{}).Caller().Actor; got != "" {
+		t.Errorf("no account handed in: actor %q, want none", got)
+	}
+}
+
+// The audit log's os_user is the account komando runs as, on every
+// system: Windows has no uid (os.Getuid is -1 there), so it must not read
+// "uid -1".
+func TestOSUser(t *testing.T) {
+	if u := OSUser(); u == "" || u == "unknown" || strings.HasPrefix(u, "uid -") {
+		t.Fatalf("OSUser() = %q", u)
 	}
 }
 
