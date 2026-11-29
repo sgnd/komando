@@ -543,7 +543,7 @@ func plainLines(cmd string, depth int) []string {
 			}
 			lines = append(lines, strings.Join(words, " "))
 		}
-		if depth < 8 {
+		if depth < readingDepth { // commandsIn stops at the same level and says so: Check refuses the rest
 			for _, s := range scripts(toks) {
 				lines = append(lines, plainLines(s, depth+1)...)
 			}
