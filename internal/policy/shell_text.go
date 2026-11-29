@@ -40,6 +40,7 @@ type lineCommand struct {
 	prints bool
 	top    bool // not inside a { } or ( ) group
 	group  bool // it ends a group: out is what the group prints
+	gone   bool // its output goes to a file, not into a pipe
 }
 
 // scripts returns the text a line hands to a shell to run: sh -c '...',
@@ -54,7 +55,13 @@ type lineCommand struct {
 // for sh FILE.
 func scripts(toks []Token) []string {
 	var found []string
-	eachCommand(toks, func(c lineCommand, _ bool) { found = append(found, c.scripts()...) })
+	eachCommand(toks, func(c lineCommand, _ bool) {
+		for _, s := range c.scripts() {
+			if strings.TrimSpace(s) != "" { // an empty script runs nothing
+				found = append(found, s)
+			}
+		}
+	})
 	return found
 }
 
@@ -85,6 +92,9 @@ func eachCommand(toks []Token, fn func(c lineCommand, piped bool)) {
 		case len(w) > 0:
 			c.out, c.prints = printed(c)
 		}
+		if c.gone {
+			c.out, c.prints = "", true
+		}
 		c.top = len(open) == 0
 		fn(c, op == "|")
 		if n := len(open); n > 0 && op != "|" && (len(w) > 0 || c.group) {
@@ -112,7 +122,7 @@ func eachCommand(toks []Token, fn func(c lineCommand, piped bool)) {
 			c.words = append(c.words, t)
 		case isRedirect(t.Text):
 			if i+1 < len(toks) && !toks[i+1].Op {
-				c.redirect(t.Text, toks[i+1])
+				c.redirect(t, toks[i+1])
 			}
 			i++ // a redirect does not end the command; its file is not an argument
 		default:
@@ -122,9 +132,11 @@ func eachCommand(toks []Token, fn func(c lineCommand, piped bool)) {
 	end("")
 }
 
-// redirect notes what a redirect of the command gives it as its input.
-func (c *lineCommand) redirect(op string, file Token) {
-	switch op {
+// redirect notes what a redirect r of the command gives it as its input,
+// and whether its output goes to a file.
+func (c *lineCommand) redirect(r, file Token) {
+	c.output(r, file)
+	switch op := r.Text; op {
 	case "<<<":
 		c.input, c.known = wordValue(file), true
 	case "<<":
@@ -137,6 +149,33 @@ func (c *lineCommand) redirect(op string, file Token) {
 	case "<&", "<>":
 		c.input, c.known = "", false
 	}
+}
+
+// output follows where the redirect r sends the command's output. It is
+// gone only when it surely reaches no pipe: a file by name, or closed. A
+// copy of another descriptor (>&2) may be the pipe, as after an outer
+// 2>&1, and so may a /dev or /proc name or a name komando cannot know.
+func (c *lineCommand) output(r, file Token) {
+	stdout := r.Fd == "" || r.Fd == "1"
+	switch op := r.Text; {
+	case op == ">&" && stdout && file.Text != "-" && IsDescriptor(file.Text):
+		c.gone = false
+	case op == "&>" || op == "&>>" || op[0] == '>' && stdout:
+		c.gone = sink(file)
+	case r.Fd == "1": // 1<>f, 1<&0
+		c.gone = false
+	}
+}
+
+// sink says output sent to the file f surely reaches no pipe.
+func sink(f Token) bool {
+	switch {
+	case f.Expands || f.Text == "":
+		return false
+	case f.Text == "/dev/null":
+		return true
+	}
+	return !strings.HasPrefix(f.Text, "/dev/") && !strings.HasPrefix(f.Text, "/proc/")
 }
 
 // isSub: the word t is one substitution, a <( ) when file, else a $( ).

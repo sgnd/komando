@@ -258,8 +258,9 @@ func TestScriptsHandedToAShell(t *testing.T) {
 	if got := found(`| sh`); len(got) != 0 {
 		t.Errorf("| sh: %q", got)
 	}
-	if got := found(`(echo hi) | sh`); len(got) != 0 {
-		t.Errorf("(echo hi) | sh: %q", got)
+	// what a ( ) group prints is the shell's input
+	if got := found(`(echo hi) | sh`); !slices.Equal(got, []string{"hi"}) {
+		t.Errorf("(echo hi) | sh: %q, want [hi]", got)
 	}
 	if got := found(`echo -n 'rm /srv/x' | sh`); !slices.Contains(got, "rm /srv/x") {
 		t.Errorf("echo -n piped into sh: %q", got)

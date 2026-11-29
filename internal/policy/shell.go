@@ -29,6 +29,8 @@ type Token struct {
 	// Proc is, on a word that is one substitution ($( ), "$( )" or <( )),
 	// its line
 	Proc *SubLine
+	// Fd is, on a redirect, the descriptor word before it: 2 in 2>f
+	Fd string
 }
 
 // SubLine is the line in a substitution that is a whole word. What it
@@ -239,18 +241,18 @@ func (l *lexer) line(inSub bool) []Token {
 			depth = max(depth-1, 0)
 			op(")", 1)
 		case c == '<' || c == '>':
-			// 2>file, {fd}>file: the word before is the descriptor
-			if inWord && !quoted && fdWord(cur.String()) {
+			fd := ""
+			if inWord && !quoted && fdWord(cur.String()) { // 2>file, {fd}>file: the word before is the descriptor
+				fd, inWord = cur.String(), false
 				cur.Reset()
-				inWord = false
 			}
 			o := redirectOp(s[l.i:])
-			n := len(o)
-			doc := o == "<<" || o == "<<-"
+			n, doc := len(o), o == "<<" || o == "<<-"
 			if doc {
 				o = "<<"
 			}
 			op(o, n)
+			toks[len(toks)-1].Fd = fd
 			if doc {
 				delim, strip, l.docAt = true, n == 3, l.i
 			}

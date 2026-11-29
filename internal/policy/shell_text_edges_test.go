@@ -177,3 +177,36 @@ func TestHereDocBodyComesAfterTheWholeLine(t *testing.T) {
 		t.Errorf("%q: hits %v, want the unreadable refusal", cmd, hits)
 	}
 }
+
+// What a command prints into a file never reaches the shell after the
+// pipe. Output that may still reach it is read: another descriptor sent
+// to a file, a copy of a descriptor (an outer 2>&1 can make it the pipe),
+// a /dev or /proc name, a file komando cannot know.
+func TestOutputSentToAFileIsNotPiped(t *testing.T) {
+	for _, cmd := range []string{
+		"echo 'rm /srv/app/x' > f | sh",
+		"echo 'rm /srv/app/x' >> f | sh",
+		"echo 'rm /srv/app/x' 1>f | sh",
+		"echo 'rm /srv/app/x' &> /dev/null | sh",
+		"echo 'rm /srv/app/x' >&- | sh",
+		"{ echo 'rm /srv/app/x'; } > f | sh",
+		"echo 'rm /srv/app/x' 2>&1 > f | sh",
+	} {
+		if hits := Check(cmd, nil); len(hits) != 0 {
+			t.Errorf("%q hits %v, want none", cmd, hits)
+		}
+	}
+	checkPairs(t, []casePair{
+		{"", "echo 'rm /srv/app/x' 2>/dev/null | sh", "rm-files"},
+		{"", "echo 'rm /srv/app/x' 3>f | sh", "rm-files"},
+		{"", "echo 'rm /srv/app/x' {fd}>f | sh", "rm-files"},
+		{"", "echo 'rm /srv/app/x' 2>&1 >&2 | sh", "rm-files"},
+		{"", "{ echo 'rm /srv/app/x' >&2 | sh; } 2>&1 | sh", "rm-files"},
+		{"", "echo 'rm /srv/app/x' > /dev/stdout | sh", "rm-files"},
+		{"", "echo 'rm /srv/app/x' > /proc/self/fd/1 | sh", "rm-files"},
+		{"", "echo 'rm /srv/app/x' > \"$out\" | sh", "rm-files"},
+		{"", "echo 'rm /srv/app/x' > f > /dev/stdout | sh", "rm-files"},
+		{"", "echo 'rm /srv/app/x' > f 1<>/dev/stdout | sh", "rm-files"},
+		{"", "{ echo 'rm /srv/app/x'; } 2>/dev/null | sh", "rm-files"},
+	})
+}
