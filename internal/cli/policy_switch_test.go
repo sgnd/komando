@@ -5,6 +5,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/sgnd/komando/internal/capability"
 	"github.com/sgnd/komando/internal/out"
@@ -257,24 +258,37 @@ func TestPolicyEditOffAtATerminal(t *testing.T) {
 	}
 	unixOnly(t, "drives a terminal")
 	invHome(t)
-	p := startPTYEnv(t, []string{"KOMANDO_PTY_AS=person"}, "policy", "edit", "rm-root", "--off")
-	p.answer("Type the name rm-root", "y\r")
-	if code := p.exit(); code != out.ExitPolicy || !strings.Contains(p.shown(), "with this off, komando no longer catches") {
+	// a rule that is asked about another way than written here fails the
+	// test in seconds: the mutation run gives a test two minutes, the
+	// pty helpers wait for two (ptyWait)
+	const wait = 30 * time.Second
+	ask := func(q, typed string, args ...string) *ptyRun {
+		t.Helper()
+		p := startPTYEnv(t, []string{"KOMANDO_PTY_AS=person"}, args...)
+		end := time.Now().Add(wait)
+		for !strings.Contains(p.shown(), q) {
+			if time.Now().After(end) {
+				t.Fatalf("%q never showed; the screen:\n%s", q, p.shown())
+			}
+			time.Sleep(20 * time.Millisecond)
+		}
+		p.answer(q, typed)
+		return p
+	}
+	p := ask("Type the name rm-root", "y\r", "policy", "edit", "rm-root", "--off")
+	if code := p.exitWithin(wait); code != out.ExitPolicy || !strings.Contains(p.shown(), "with this off, komando no longer catches") {
 		t.Errorf("a plain yes for a keystone rule: exit %d\n%s", code, p.shown())
 	}
-	p = startPTYEnv(t, []string{"KOMANDO_PTY_AS=person"}, "policy", "edit", "rm-root", "--off")
-	p.answer("Type the name rm-root", "rm-root\r")
-	if code := p.exit(); code != 0 {
+	p = ask("Type the name rm-root", "rm-root\r", "policy", "edit", "rm-root", "--off")
+	if code := p.exitWithin(wait); code != 0 {
 		t.Errorf("the typed name: exit %d\n%s", code, p.shown())
 	}
-	p = startPTYEnv(t, []string{"KOMANDO_PTY_AS=person"}, "policy", "edit", "rm-root", "--off", "--yes")
-	p.answer("Type the name rm-root", "y\r")
-	if code := p.exit(); code != out.ExitPolicy {
+	p = ask("Type the name rm-root", "y\r", "policy", "edit", "rm-root", "--off", "--yes")
+	if code := p.exitWithin(wait); code != out.ExitPolicy {
 		t.Errorf("--yes in place of the typed name: exit %d\n%s", code, p.shown())
 	}
-	p = startPTYEnv(t, []string{"KOMANDO_PTY_AS=person"}, "policy", "edit", "docker-prune", "--off")
-	p.answer("[y/N]", "y\r")
-	if code := p.exit(); code != 0 || !strings.Contains(p.shown(), "komando no longer stops a command that") {
+	p = ask("[y/N]", "y\r", "policy", "edit", "docker-prune", "--off")
+	if code := p.exitWithin(wait); code != 0 || !strings.Contains(p.shown(), "komando no longer stops a command that") {
 		t.Errorf("a plain yes for a carried rule: exit %d\n%s", code, p.shown())
 	}
 }
@@ -327,5 +341,114 @@ func TestPolicyEditRmGroupDropsEmptyLabel(t *testing.T) {
 	mustRun(t, "policy", "edit", "docker-prune", "--rm-server", "web1")
 	if sw := mustRun(t, "policy", "show", "docker-prune")["switch"].(map[string]any); sw["off"] != false {
 		t.Errorf("the switch named nothing more: %v", sw)
+	}
+}
+
+// TestPolicySwitchRefusals pins what a switch refuses and what it asks: a
+// rule that is no rule, flags that do not go together, a group that is
+// empty, and the question that comes first only when the rule goes off.
+func TestPolicySwitchRefusals(t *testing.T) {
+	invHome(t)
+	noAgent(t)
+	mustRun(t, "host", "ssh", "add", "web1", "deploy@10.0.0.1", "--group", "lab")
+	custom := policy.CustomID(`kubectl\s+apply`)
+	mustRun(t, "policy", "create", `kubectl\s+apply`)
+
+	// an id that is no rule is not the first deny rule of the person
+	wantCode(t, "RULE_NOT_FOUND", "policy", "edit", "--off", "custom-00000000", "--yes")
+	wantCode(t, "RULE_NOT_FOUND", "policy", "edit", "custom-00000000", "--rm-server", "web1")
+	wantCode(t, "RULE_NOT_FOUND", "policy", "edit", "--off", "docker-prun", "--yes")
+	if sw := mustRun(t, "policy", "show", custom)["switch"].(map[string]any); sw["off"] != false {
+		t.Errorf("a switch for an id that is no rule changed the first deny rule: %v", sw)
+	}
+	mustRun(t, "policy", "edit", "--off", custom, "--yes")
+
+	// --add-server and --add-group go with --off
+	for _, args := range [][]string{
+		{"policy", "edit", "docker-prune", "--off=false", "--add-server", "web1"},
+		{"policy", "edit", "docker-prune", "--off=false", "--add-group", "lab"},
+		{"policy", "edit", "docker-prune", "--rm-server", "web1", "--add-server", "web1"},
+		{"policy", "edit", "docker-prune", "--rm-group", "lab", "--add-group", "lab"},
+	} {
+		if e := wantCode(t, "USAGE", args...); !strings.Contains(e.Message, "--add-server and --add-group go with --off") {
+			t.Errorf("%v: %q", args, e.Message)
+		}
+	}
+	for _, args := range [][]string{
+		{"policy", "edit", "docker-prune"},
+		{"policy", "edit", "docker-prune", "--add-server", "web1"},
+	} {
+		if e := wantCode(t, "USAGE", args...); !strings.Contains(e.Message, "give --off") {
+			t.Errorf("%v: %q", args, e.Message)
+		}
+	}
+	if e := wantCode(t, "USAGE", "policy", "edit", "docker-prune", "--off", "--rm-server", "web1"); !strings.Contains(e.Message, "leave out --off") {
+		t.Errorf("--off with --rm-server: %q", e.Message)
+	}
+
+	// a group that lost its servers is not a group to switch a rule off on
+	mustRun(t, "policy", "edit", "docker-prune", "--off", "--add-group", "lab", "--yes")
+	mustRun(t, "host", "ssh", "edit", "web1", "--rm-group", "lab")
+	wantCode(t, "GROUP_NOT_FOUND", "policy", "edit", "docker-prune", "--off", "--add-group", "lab", "--yes")
+	if sw := mustRun(t, "policy", "show", "docker-prune")["switch"].(map[string]any); fmt.Sprint(sw["groups"]) != "[lab]" {
+		t.Errorf("the group label of the first switch: %v", sw)
+	}
+
+	// the question comes first when the rule goes off, and not when it goes on
+	saved := beforeLock
+	asked := 0
+	beforeLock = func() { asked++ }
+	t.Cleanup(func() { beforeLock = saved })
+	mustRun(t, "policy", "edit", "docker-prune", "--off", "--yes")
+	if asked != 1 {
+		t.Errorf("a rule goes off: asked first %d times, want 1", asked)
+	}
+	mustRun(t, "policy", "edit", "docker-prune", "--off=false")
+	if asked != 1 {
+		t.Errorf("a rule goes on: asked first (%d)", asked)
+	}
+	mustRun(t, "policy", "edit", "docker-prune", "--off", "--add-server", "web1", "--yes")
+	mustRun(t, "policy", "edit", "docker-prune", "--rm-server", "web1")
+	if asked != 2 {
+		t.Errorf("a rule goes off, then on for a server: asked first %d times, want 2", asked)
+	}
+}
+
+// Switching a rule on again for the servers it named leaves no entry that
+// names none: such an entry is taken away, never widened.
+func TestPolicySwitchOnAgain(t *testing.T) {
+	off := func() []store.RuleOff {
+		return []store.RuleOff{{Rule: "r", HostIDs: []string{"a", "b"}, Groups: []string{"Lab", "web"}}, {Rule: "other", Everywhere: true}}
+	}
+	other := []store.RuleOff{{Rule: "other", Everywhere: true}}
+	for _, c := range []struct {
+		name       string
+		rule       string
+		offs       []store.RuleOff
+		everywhere bool
+		ids, gs    []string
+		want       []store.RuleOff
+		usage      bool
+	}{
+		{"one server of two", "r", off(), false, []string{"a"}, nil,
+			[]store.RuleOff{{Rule: "r", HostIDs: []string{"b"}, Groups: []string{"Lab", "web"}}, {Rule: "other", Everywhere: true}}, false},
+		{"the last server goes, so does the entry", "r", off(), false, []string{"a", "b"}, nil, other, false},
+		{"a group label goes, its case does not matter", "r", off(), false, []string{"a"}, []string{"lab"},
+			[]store.RuleOff{{Rule: "r", HostIDs: []string{"b"}, Groups: []string{"web"}}, {Rule: "other", Everywhere: true}}, false},
+		{"a server that is not named", "r", off(), false, []string{"zz"}, nil, off(), false},
+		{"everywhere", "r", off(), true, nil, nil, other, false},
+		{"a rule that is not off", "never", off(), false, []string{"a"}, nil, off(), false},
+		{"off everywhere, switched on for a server", "r", []store.RuleOff{{Rule: "r", Everywhere: true}}, false, []string{"a"}, nil, nil, true},
+	} {
+		got, err := setRuleOn(c.offs, c.rule, c.everywhere, c.ids, c.gs)
+		if c.usage {
+			if err == nil {
+				t.Errorf("%s: no error", c.name)
+			}
+			continue
+		}
+		if err != nil || fmt.Sprint(got) != fmt.Sprint(c.want) {
+			t.Errorf("%s: %v %v, want %v", c.name, got, err, c.want)
+		}
 	}
 }
