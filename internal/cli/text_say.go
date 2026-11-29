@@ -207,13 +207,18 @@ func otherKindSay(st *store.State, cmd *cobra.Command, kind, name, one string) (
 		return "", ""
 	}
 	// `host ssh edit pg` for a conn: the same verb under the entry's own path
-	if top := topCommand(cmd); cmd.HasParent() && (top == "host" || top == "vpn") && top != kind {
+	if top := topCommand(cmd); cmd.HasParent() && entryFamilies[top] && top != kind {
 		if words := sameVerbPath(cmd.Root(), st, kind, name, cmd.Name()); words != nil {
 			use = "use `komando " + strings.Join(words, " ") + " " + name + "`"
 		}
 	}
 	return fmt.Sprintf("%s is %s, not a %s.", name, what, one), strings.ToUpper(use[:1]) + use[1:] + "."
 }
+
+// entryFamilies are the top commands whose verbs act on an entry of the
+// inventory: a server, a VPN or an entry of a type.
+var entryFamilies = map[string]bool{"host": true, "vpn": true, "db": true, "cache": true, "queue": true,
+	"storage": true, "cluster": true, "registry": true}
 
 // sameVerbPath is the command that does verb for the entry name of kind: a
 // server's under its provider (host ssh edit), a VPN's under its kind, a
