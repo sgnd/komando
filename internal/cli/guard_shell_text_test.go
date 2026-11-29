@@ -114,3 +114,14 @@ func TestGuardInvokeExpressionTextIsRead(t *testing.T) {
 		"@'\nCMD\n'@ | Invoke-Expression",
 	})
 }
+
+// cmd runs the text after /c (or /k) as commands, also with /s and as
+// cmd.exe.
+func TestGuardCmdTextIsRead(t *testing.T) {
+	checkHandedForms(t, []string{
+		`cmd /c "CMD"`,
+		`cmd.exe /C "CMD"`,
+		`cmd.exe /s /c "CMD"`,
+		`cmd /k "CMD"`,
+	})
+}
