@@ -102,7 +102,8 @@ func sealedFileErr(path string, err error) error {
 
 // sealedSecrets decides what happens to each secret of the file: a name
 // that is not here is added, the same value here is left as it is, and
-// another value here is kept unless --overwrite and the person says yes.
+// another value here, or a credential linked to an outside store (its
+// value is not read), is kept unless --overwrite and the person says yes.
 // It sets carriedSecrets.
 func sealedSecrets(cl *call, p *importPlan, vals map[string]string) error {
 	carried, differ := map[string]bool{}, []string{}
@@ -113,16 +114,25 @@ func sealedSecrets(cl *call, p *importPlan, vals map[string]string) error {
 			p.Notes = append(p.Notes, "secret "+n+": left out (komando does not take this name or value)")
 			continue
 		}
-		have, err := vault.Get(n)
-		switch {
-		case errors.Is(err, vault.ErrNotFound):
-			p.SealedSecrets[n], carried[n] = v, true
-		case err != nil:
+		here, err := vault.Here(n)
+		if err != nil {
 			return err
-		case have == v:
+		}
+		if !here {
+			p.SealedSecrets[n], carried[n] = v, true
+			continue
+		}
+		have, err := vault.Get(n)
+		linked := errors.Is(err, vault.ErrNotFound) // here, read from an outside store
+		switch {
+		case err != nil && !linked:
+			return err
+		case !linked && have == v:
 			carried[n] = true
 		case cl.importOverwrite:
 			differ = append(differ, n)
+		case linked:
+			p.Notes = append(p.Notes, "secret "+n+": kept the one here, which komando reads from an outside store (--overwrite replaces it after you agree)")
 		default:
 			p.Notes = append(p.Notes, "secret "+n+": kept the value here, which differs from the file's (--overwrite replaces it after you agree)")
 		}

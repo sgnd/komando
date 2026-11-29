@@ -72,6 +72,12 @@ appear in komando's list, output or history.
   `sslmode=verify-full`, said in a note), and a `redis://`, `amqp://` or
   other clear-text URL to another computer is skipped unless it ends in
   `?insecure=1`.
+- A conn's URL setting or option that names a secret (`?creds=credential:NAME`,
+  `?ca=credential:NAME`) is kept only if that secret does not exist here yet,
+  from any source. A credential that reads its value from an outside store
+  exists here. Otherwise it is left out with a note, so a file cannot
+  send a secret you already have to an address it names. Set it yourself
+  with the conn's `edit` command.
 - With `--overwrite`, the result lists what it replaced. Without a yes, a
   protected server, conn or VPN is skipped, in the dry run too. With a yes it
   is replaced and stays protected; only its `edit` with `--protected=false`
@@ -216,8 +222,10 @@ these limits:
 - A `ProxyCommand` is dropped, because it would run on this computer. Set it
   yourself with `komando host ssh edit NAME --proxy-command ...`.
 - A password reference is kept only if it names a `credential:` that does not
-  exist here yet. Anything else is dropped, so a file cannot point your
-  existing passwords at its servers. A reference in the spelling of v0.17
+  exist here yet, in the vault or as a credential that reads an outside
+  store. Anything else is dropped, so a file cannot point your
+  existing passwords at its servers. A conn's URL settings and options get
+  the same rule (see What komando checks). A reference in the spelling of v0.17
   (`secret:NAME`) stops the whole file instead (next section).
 - Recipes marked read-only are imported as changes. Mark them read-only
   again yourself with `komando snippet create NAME ... --read-only --overwrite`.
@@ -289,8 +297,9 @@ komando import komando move.kmdseal --overwrite   # also replace secrets that ar
 
 The import keeps the limits of any export file (below). A password from the
 file goes into the vault when that name is not here yet. When the vault
-has that name with another value, it keeps its own, and the file's servers
-do not get it, unless you add `--overwrite` and say yes. A key from the
+has that name with another value, or the name is a credential that reads
+an outside store, komando keeps its own, and the file's servers do not get
+it, unless you add `--overwrite` and say yes. A key from the
 file is kept in komando's store, as one `credential key create` made; a key with a name
 that is here already is left out.
 
