@@ -53,14 +53,6 @@ config.show	kind=read|	target=""
 config.vault	kind=read|	target=""	
 config.vault.keychain	kind=change|	target=""	safety|||it turns the keychain off||| ; person|without --off|moves the key into the keychain||||
 config.vault.passphrase	kind=change|	target=""	person||||||
-conn	kind=read|	target="conns"	
-conn.add	kind=change|	target="conns"	
-conn.edit	kind=change|	target="conns"	safety|with --protected=false|turns protection off||||
-conn.list	kind=read|	target="conns"	
-conn.rename	kind=change|	target="conns"	
-conn.rm	kind=change|	target="conns"	
-conn.show	kind=read|	target="conns"	
-conn.test	kind=read|	target="conns"	
 copy	kind=depends|changes the destination: a server or bucket when it is the DESTINATION, only this computer when it is the SOURCE	target="servers or file storage"	dangerous|with --sync --delete|deletes the files in the destination that the source does not have||||
 credential	kind=read|	target=""	
 credential.certificate	kind=read|	target="servers"	
@@ -291,7 +283,6 @@ probe cache redis edit prod-redis --protected=false	safety|turns protection off|
 probe cluster kubernetes edit prod-k8s --protected=false	safety|turns protection off||
 probe cluster kubernetes raw c1 -- scale deploy/web --replicas=0	dangerous||the cluster command deletes something or scales to 0|
 probe config vault keychain	person|moves the key into the keychain||
-probe conn edit app-db --protected=false	safety|turns protection off||
 probe copy ./site web1:/srv --sync --delete	dangerous|deletes the files in the destination that the source does not have||
 probe credential key install web1 --user anna --public-key-file k.pub	person|lets a device's key log in to the server through komando's gate||
 probe credential key remove k1 --delete-file	dangerous|deletes the private key komando keeps||

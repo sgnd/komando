@@ -274,6 +274,36 @@
           {
             "tier": "change"
           }
+        ],
+        "add_kinds": [
+          {
+            "id": "memcached",
+            "display_name": "Memcached",
+            "family": "cache",
+            "url_schemes": [
+              "memcached",
+              "memcacheds"
+            ],
+            "url_example": "memcached://cache.internal:11211",
+            "url_note": "memcacheds = TLS",
+            "default_port": 11211,
+            "file": false,
+            "required": [],
+            "one_of": [],
+            "optional": [
+              "ask-password",
+              "credential",
+              "group",
+              "label",
+              "login",
+              "notes",
+              "option",
+              "overwrite",
+              "protected",
+              "tag",
+              "via"
+            ]
+          }
         ]
       },
       {
@@ -585,6 +615,36 @@
         "confirm": [
           {
             "tier": "change"
+          }
+        ],
+        "add_kinds": [
+          {
+            "id": "redis",
+            "display_name": "Redis or Valkey",
+            "family": "cache",
+            "url_schemes": [
+              "redis",
+              "rediss"
+            ],
+            "url_example": "rediss://default@cache.internal:6379/0",
+            "url_note": "rediss = TLS",
+            "default_port": 6379,
+            "file": false,
+            "required": [],
+            "one_of": [],
+            "optional": [
+              "ask-password",
+              "credential",
+              "group",
+              "label",
+              "login",
+              "notes",
+              "option",
+              "overwrite",
+              "protected",
+              "tag",
+              "via"
+            ]
           }
         ]
       },
@@ -914,6 +974,36 @@
         "confirm": [
           {
             "tier": "change"
+          }
+        ],
+        "add_kinds": [
+          {
+            "id": "k8s",
+            "display_name": "Kubernetes",
+            "family": "cluster",
+            "url_schemes": [
+              "k8s",
+              "kubernetes"
+            ],
+            "url_example": "k8s://api.cluster.example:6443",
+            "url_note": "the kubeconfig goes to the vault: `komando import kubeconfig`",
+            "default_port": 6443,
+            "file": false,
+            "required": [
+              "credential"
+            ],
+            "one_of": [],
+            "optional": [
+              "group",
+              "label",
+              "login",
+              "notes",
+              "option",
+              "overwrite",
+              "protected",
+              "tag",
+              "via"
+            ]
           }
         ]
       },
@@ -1425,1022 +1515,6 @@
         "confirm": [
           {
             "tier": "person"
-          }
-        ]
-      },
-      {
-        "path": "komando conn",
-        "usage": "komando conn [flags]",
-        "short": "Conns (databases, caches, queues, ...): add, change, remove",
-        "long": "A conn is a database, cache, message queue, file storage, cluster or\nregistry komando talks to directly. The kind comes from the URL scheme\n(`komando schema` lists them). Passwords never go in the URL: store them\nwith `komando credential password add` and pass --password-ref. Use --via\nHOST when the conn is only reachable from a server.\n\nConns share names and selectors (@group, tag:x, glob, all) with servers.",
-        "aliases": [
-          "conns"
-        ],
-        "example": "  komando conn add prod-db postgres://app@10.0.0.9/shop --password-ref credential:prod-db-pass\n  komando test prod-db                              # does it answer and let komando in?\n  komando conn edit prod-db --via web1 --dry-run\n  komando conn rm prod-db                           # from komando only",
-        "runnable": true,
-        "kind": "read",
-        "confirm": [
-          {
-            "tier": "read"
-          }
-        ]
-      },
-      {
-        "path": "komando conn add",
-        "usage": "komando conn add NAME URL [flags]",
-        "short": "Add a conn (the URL scheme sets its kind)",
-        "long": "Add a conn (the URL scheme sets its kind).\n\nSafety: a change; try it with --dry-run first.",
-        "example": "  komando conn add prod-db postgres://app@10.0.0.5:5432/app --via web1 --password-ref credential:prod-db-pass --protected\n  komando conn add prod-db postgres://app@10.0.0.5:5432/app --via web1 --password-ref credential:prod-db-pass --protected --dry-run\n  komando conn add shop mysql://shop@db.internal/shop --group shop\n  komando conn add local sqlite:///var/lib/app.db\n  komando conn add cache redis://default@10.0.0.7:6379/0 --via web1 --password-ref credential:redis-pass\n  komando conn add backups 's3://AKIAEXAMPLE@my-bucket/db?region=eu-west-1' --password-ref credential:s3-secret\n  komando conn add prod-db postgres://app@10.0.0.5/app --via web1 --ask-password   # type it now (hidden)\n  komando conn add prod-db postgres://app@10.0.0.5/app --via web1 --login ask      # type it at every connect; never stored",
-        "flags": [
-          {
-            "name": "ask-password",
-            "type": "bool",
-            "default": "false",
-            "usage": "type the password now (hidden, a person at a terminal); it is stored in the vault as credential:NAME-pass and used as --password-ref"
-          },
-          {
-            "name": "group",
-            "shorthand": "g",
-            "type": "stringSlice",
-            "default": "[]",
-            "usage": "put it in these groups (comma-separated)"
-          },
-          {
-            "name": "label",
-            "type": "stringArray",
-            "default": "[]",
-            "usage": "label KEY=VALUE (repeatable)"
-          },
-          {
-            "name": "login",
-            "type": "string",
-            "usage": "how komando logs in, as show names it: ask (a person types the password at every connect; never stored), password (a stored one: with --ask-password or --password-ref); a server also takes key (with --key or --identity) and agent (ssh-agent and ~/.ssh only), a conn none (no password of komando's own)"
-          },
-          {
-            "name": "notes",
-            "type": "string",
-            "usage": "free-form notes (komando conn show shows them to people and agents)"
-          },
-          {
-            "name": "option",
-            "type": "stringArray",
-            "default": "[]",
-            "usage": "an option of this kind, KEY=VALUE (repeatable)"
-          },
-          {
-            "name": "overwrite",
-            "type": "bool",
-            "default": "false",
-            "usage": "replace a conn that has the same name"
-          },
-          {
-            "name": "password-ref",
-            "type": "string",
-            "usage": "where the password is: credential:NAME (saved with komando credential password add NAME)"
-          },
-          {
-            "name": "protected",
-            "type": "bool",
-            "default": "false",
-            "usage": "production: komando asks you before every change, and an AI agent needs your yes in a window"
-          },
-          {
-            "name": "tag",
-            "shorthand": "t",
-            "type": "stringSlice",
-            "default": "[]",
-            "usage": "tags, like prod (comma-separated)"
-          },
-          {
-            "name": "via",
-            "type": "string",
-            "usage": "reach it through these servers (bastions) or a VPN first, comma-separated path; no local port is opened"
-          }
-        ],
-        "runnable": true,
-        "kind": "change",
-        "confirm": [
-          {
-            "tier": "change"
-          }
-        ],
-        "add_kinds": [
-          {
-            "id": "azblob",
-            "display_name": "Azure Blob Storage",
-            "family": "storage",
-            "url_schemes": [
-              "azblob",
-              "azure"
-            ],
-            "url_example": "azblob://ACCOUNT@my-container/backups",
-            "url_note": "the account key or SAS token goes in --password-ref credential:NAME",
-            "default_port": 443,
-            "file": false,
-            "required": [],
-            "one_of": [],
-            "optional": [
-              "ask-password",
-              "group",
-              "label",
-              "login",
-              "notes",
-              "option",
-              "overwrite",
-              "password-ref",
-              "protected",
-              "tag",
-              "via"
-            ]
-          },
-          {
-            "id": "bigquery",
-            "display_name": "Google BigQuery",
-            "family": "db",
-            "url_schemes": [
-              "bigquery"
-            ],
-            "url_example": "bigquery://my-project/analytics?location=EU",
-            "url_note": "the project jobs run in, a default dataset; the login is gcloud's, or a service account key in --password-ref",
-            "default_port": 443,
-            "file": false,
-            "required": [],
-            "one_of": [],
-            "optional": [
-              "ask-password",
-              "group",
-              "label",
-              "login",
-              "notes",
-              "option",
-              "overwrite",
-              "password-ref",
-              "protected",
-              "tag",
-              "via"
-            ]
-          },
-          {
-            "id": "clickhouse",
-            "display_name": "ClickHouse",
-            "family": "db",
-            "url_schemes": [
-              "clickhouse"
-            ],
-            "url_example": "clickhouse://app@ch.internal:8443/analytics?tls=true",
-            "url_note": "HTTP interface: 8443 with TLS, 8123 without; private CA: &ca=credential:NAME",
-            "default_port": 8123,
-            "file": false,
-            "required": [],
-            "one_of": [],
-            "optional": [
-              "ask-password",
-              "group",
-              "label",
-              "login",
-              "notes",
-              "option",
-              "overwrite",
-              "password-ref",
-              "protected",
-              "tag",
-              "via"
-            ]
-          },
-          {
-            "id": "ftp",
-            "display_name": "FTP",
-            "family": "storage",
-            "url_schemes": [
-              "ftp"
-            ],
-            "url_example": "ftp://deploy@files.example.com/www?insecure=1",
-            "url_note": "no encryption: prefer ftps or sftp",
-            "default_port": 21,
-            "file": false,
-            "required": [],
-            "one_of": [],
-            "optional": [
-              "ask-password",
-              "group",
-              "label",
-              "login",
-              "notes",
-              "option",
-              "overwrite",
-              "password-ref",
-              "protected",
-              "tag",
-              "via"
-            ]
-          },
-          {
-            "id": "ftps",
-            "display_name": "FTPS",
-            "family": "storage",
-            "url_schemes": [
-              "ftps"
-            ],
-            "url_example": "ftps://deploy@files.example.com/public_html",
-            "url_note": "FTP with TLS; ?tls=skip-verify for self-signed",
-            "default_port": 21,
-            "file": false,
-            "required": [],
-            "one_of": [],
-            "optional": [
-              "ask-password",
-              "group",
-              "label",
-              "login",
-              "notes",
-              "option",
-              "overwrite",
-              "password-ref",
-              "protected",
-              "tag",
-              "via"
-            ]
-          },
-          {
-            "id": "gcs",
-            "display_name": "Google Cloud Storage",
-            "family": "storage",
-            "url_schemes": [
-              "gs",
-              "gcs"
-            ],
-            "url_example": "gs://my-bucket/backups",
-            "url_note": "logs in like gcloud, or with a service account key: --password-ref credential:NAME",
-            "default_port": 443,
-            "file": false,
-            "required": [],
-            "one_of": [],
-            "optional": [
-              "ask-password",
-              "group",
-              "label",
-              "login",
-              "notes",
-              "option",
-              "overwrite",
-              "password-ref",
-              "protected",
-              "tag",
-              "via"
-            ]
-          },
-          {
-            "id": "k8s",
-            "display_name": "Kubernetes",
-            "family": "cluster",
-            "url_schemes": [
-              "k8s",
-              "kubernetes"
-            ],
-            "url_example": "k8s://api.cluster.example:6443",
-            "url_note": "the kubeconfig goes to the vault: `komando import kubeconfig`",
-            "default_port": 6443,
-            "file": false,
-            "required": [],
-            "one_of": [],
-            "optional": [
-              "ask-password",
-              "group",
-              "label",
-              "login",
-              "notes",
-              "option",
-              "overwrite",
-              "password-ref",
-              "protected",
-              "tag",
-              "via"
-            ]
-          },
-          {
-            "id": "kafka",
-            "display_name": "Apache Kafka",
-            "family": "queue",
-            "url_schemes": [
-              "kafka"
-            ],
-            "url_example": "kafka://app@b1.example.com:9093,b2.example.com:9093?tls=true&sasl=scram-sha-512",
-            "url_note": "private CA: &ca=credential:NAME; --via an SSH server: kafka://broker1.internal:9092",
-            "default_port": 9092,
-            "file": false,
-            "required": [],
-            "one_of": [],
-            "optional": [
-              "ask-password",
-              "group",
-              "label",
-              "login",
-              "notes",
-              "option",
-              "overwrite",
-              "password-ref",
-              "protected",
-              "tag",
-              "via"
-            ]
-          },
-          {
-            "id": "memcached",
-            "display_name": "Memcached",
-            "family": "cache",
-            "url_schemes": [
-              "memcached",
-              "memcacheds"
-            ],
-            "url_example": "memcached://cache.internal:11211",
-            "url_note": "memcacheds = TLS",
-            "default_port": 11211,
-            "file": false,
-            "required": [],
-            "one_of": [],
-            "optional": [
-              "ask-password",
-              "group",
-              "label",
-              "login",
-              "notes",
-              "option",
-              "overwrite",
-              "password-ref",
-              "protected",
-              "tag",
-              "via"
-            ]
-          },
-          {
-            "id": "mongodb",
-            "display_name": "MongoDB",
-            "family": "db",
-            "url_schemes": [
-              "mongodb",
-              "mongodb+srv"
-            ],
-            "url_example": "mongodb://app@db1.internal:27017,db2.internal/shop?replicaSet=rs0&authSource=admin",
-            "url_note": "Atlas: mongodb+srv://app@cluster0.abcde.mongodb.net/shop",
-            "default_port": 27017,
-            "file": false,
-            "required": [],
-            "one_of": [],
-            "optional": [
-              "ask-password",
-              "group",
-              "label",
-              "login",
-              "notes",
-              "option",
-              "overwrite",
-              "password-ref",
-              "protected",
-              "tag",
-              "via"
-            ]
-          },
-          {
-            "id": "mysql",
-            "display_name": "MySQL or MariaDB",
-            "family": "db",
-            "url_schemes": [
-              "mysql",
-              "mariadb"
-            ],
-            "url_example": "mysql://shop@db.internal:3306/shop?tls=true",
-            "default_port": 3306,
-            "file": false,
-            "required": [],
-            "one_of": [],
-            "optional": [
-              "ask-password",
-              "group",
-              "label",
-              "login",
-              "notes",
-              "option",
-              "overwrite",
-              "password-ref",
-              "protected",
-              "tag",
-              "via"
-            ]
-          },
-          {
-            "id": "nats",
-            "display_name": "NATS JetStream",
-            "family": "queue",
-            "url_schemes": [
-              "nats",
-              "tls"
-            ],
-            "url_example": "tls://app@nats1.example.com:4222,nats2.example.com:4222",
-            "url_note": "tls = TLS; a .creds file: ?creds=credential:NAME; --via an SSH server: nats://nats.internal:4222",
-            "default_port": 4222,
-            "file": false,
-            "required": [],
-            "one_of": [],
-            "optional": [
-              "ask-password",
-              "group",
-              "label",
-              "login",
-              "notes",
-              "option",
-              "overwrite",
-              "password-ref",
-              "protected",
-              "tag",
-              "via"
-            ]
-          },
-          {
-            "id": "oracle",
-            "display_name": "Oracle Database",
-            "family": "db",
-            "url_schemes": [
-              "oracle"
-            ],
-            "url_example": "oracle://app@db.internal:1521/ORCLPDB1?tls=true",
-            "url_note": "the path is the service name; TCPS with a private CA: &ca=credential:NAME",
-            "default_port": 1521,
-            "file": false,
-            "required": [],
-            "one_of": [],
-            "optional": [
-              "ask-password",
-              "group",
-              "label",
-              "login",
-              "notes",
-              "option",
-              "overwrite",
-              "password-ref",
-              "protected",
-              "tag",
-              "via"
-            ]
-          },
-          {
-            "id": "postgres",
-            "display_name": "PostgreSQL",
-            "family": "db",
-            "url_schemes": [
-              "postgres",
-              "postgresql"
-            ],
-            "url_example": "postgres://app@10.0.0.5:5432/app?sslmode=require",
-            "default_port": 5432,
-            "file": false,
-            "required": [],
-            "one_of": [],
-            "optional": [
-              "ask-password",
-              "group",
-              "label",
-              "login",
-              "notes",
-              "option",
-              "overwrite",
-              "password-ref",
-              "protected",
-              "tag",
-              "via"
-            ]
-          },
-          {
-            "id": "pubsub",
-            "display_name": "Google Cloud Pub/Sub",
-            "family": "queue",
-            "url_schemes": [
-              "pubsub"
-            ],
-            "url_example": "pubsub://my-project",
-            "url_note": "Google Cloud Pub/Sub; the login is gcloud's application default one, or a service account key: --password-ref credential:NAME; the emulator: ?endpoint=http://localhost:8085",
-            "default_port": 443,
-            "file": false,
-            "required": [],
-            "one_of": [],
-            "optional": [
-              "ask-password",
-              "group",
-              "label",
-              "login",
-              "notes",
-              "option",
-              "overwrite",
-              "password-ref",
-              "protected",
-              "tag",
-              "via"
-            ]
-          },
-          {
-            "id": "rabbitmq",
-            "display_name": "RabbitMQ",
-            "family": "queue",
-            "url_schemes": [
-              "amqp",
-              "amqps"
-            ],
-            "url_example": "amqps://app@rabbit.example.com:5671/%2F?management=15671",
-            "url_note": "amqps = TLS; the path is the vhost; --via an SSH server: amqp://app@rabbit.internal:5672/",
-            "default_port": 5672,
-            "file": false,
-            "required": [],
-            "one_of": [],
-            "optional": [
-              "ask-password",
-              "group",
-              "label",
-              "login",
-              "notes",
-              "option",
-              "overwrite",
-              "password-ref",
-              "protected",
-              "tag",
-              "via"
-            ]
-          },
-          {
-            "id": "redis",
-            "display_name": "Redis or Valkey",
-            "family": "cache",
-            "url_schemes": [
-              "redis",
-              "rediss"
-            ],
-            "url_example": "rediss://default@cache.internal:6379/0",
-            "url_note": "rediss = TLS",
-            "default_port": 6379,
-            "file": false,
-            "required": [],
-            "one_of": [],
-            "optional": [
-              "ask-password",
-              "group",
-              "label",
-              "login",
-              "notes",
-              "option",
-              "overwrite",
-              "password-ref",
-              "protected",
-              "tag",
-              "via"
-            ]
-          },
-          {
-            "id": "registry",
-            "display_name": "Container registry",
-            "family": "registry",
-            "url_schemes": [
-              "registry",
-              "oci"
-            ],
-            "url_example": "registry://myuser@ghcr.io",
-            "url_note": "Docker Hub: registry://myuser@docker.io; private CA: ?ca=credential:NAME; self-signed: ?tls=skip-verify; no TLS: ?tls=false; wrong or missing DNS: ?resolve=IP",
-            "default_port": 443,
-            "file": false,
-            "required": [],
-            "one_of": [],
-            "optional": [
-              "ask-password",
-              "group",
-              "label",
-              "login",
-              "notes",
-              "option",
-              "overwrite",
-              "password-ref",
-              "protected",
-              "tag",
-              "via"
-            ]
-          },
-          {
-            "id": "s3",
-            "display_name": "S3 or S3-compatible storage",
-            "family": "storage",
-            "url_schemes": [
-              "s3"
-            ],
-            "url_example": "s3://ACCESS_KEY_ID@my-bucket/backups?endpoint=https://minio.internal:9000&region=us-east-1",
-            "url_note": "wrong or missing DNS: &resolve=IP",
-            "file": false,
-            "required": [],
-            "one_of": [],
-            "optional": [
-              "ask-password",
-              "group",
-              "label",
-              "login",
-              "notes",
-              "option",
-              "overwrite",
-              "password-ref",
-              "protected",
-              "tag",
-              "via"
-            ]
-          },
-          {
-            "id": "sftp",
-            "display_name": "SFTP",
-            "family": "storage",
-            "url_schemes": [
-              "sftp"
-            ],
-            "url_example": "sftp://deploy@files.example.com/uploads",
-            "url_note": "file access only, no shell",
-            "default_port": 22,
-            "file": false,
-            "required": [],
-            "one_of": [],
-            "optional": [
-              "ask-password",
-              "group",
-              "label",
-              "login",
-              "notes",
-              "option",
-              "overwrite",
-              "password-ref",
-              "protected",
-              "tag",
-              "via"
-            ]
-          },
-          {
-            "id": "smb",
-            "display_name": "SMB share",
-            "family": "storage",
-            "url_schemes": [
-              "smb",
-              "cifs"
-            ],
-            "url_example": "smb://alice@fileserver.corp.lan/team/reports?domain=CORP",
-            "url_note": "a Windows, Samba or Azure Files share",
-            "default_port": 445,
-            "file": false,
-            "required": [],
-            "one_of": [],
-            "optional": [
-              "ask-password",
-              "group",
-              "label",
-              "login",
-              "notes",
-              "option",
-              "overwrite",
-              "password-ref",
-              "protected",
-              "tag",
-              "via"
-            ]
-          },
-          {
-            "id": "snowflake",
-            "display_name": "Snowflake",
-            "family": "db",
-            "url_schemes": [
-              "snowflake"
-            ],
-            "url_example": "snowflake://APP_RO@myorg-myaccount/ANALYTICS/PUBLIC?warehouse=REPORTING&role=ANALYST_RO",
-            "url_note": "the account in place of a host; --password-ref holds a programmatic access token or a private key",
-            "default_port": 443,
-            "file": false,
-            "required": [],
-            "one_of": [],
-            "optional": [
-              "ask-password",
-              "group",
-              "label",
-              "login",
-              "notes",
-              "option",
-              "overwrite",
-              "password-ref",
-              "protected",
-              "tag",
-              "via"
-            ]
-          },
-          {
-            "id": "sqlite",
-            "display_name": "SQLite",
-            "family": "db",
-            "url_schemes": [
-              "sqlite",
-              "sqlite3"
-            ],
-            "url_example": "sqlite:///var/lib/app.db",
-            "file": true,
-            "required": [],
-            "one_of": [],
-            "optional": [
-              "ask-password",
-              "group",
-              "label",
-              "login",
-              "notes",
-              "option",
-              "overwrite",
-              "password-ref",
-              "protected",
-              "tag"
-            ]
-          },
-          {
-            "id": "sqlserver",
-            "display_name": "SQL Server",
-            "family": "db",
-            "url_schemes": [
-              "sqlserver",
-              "mssql"
-            ],
-            "url_example": "sqlserver://app@db.internal:1433/sales?encrypt=true",
-            "url_note": "self-signed: &tls=skip-verify; private CA: &ca=credential:NAME",
-            "default_port": 1433,
-            "file": false,
-            "required": [],
-            "one_of": [],
-            "optional": [
-              "ask-password",
-              "group",
-              "label",
-              "login",
-              "notes",
-              "option",
-              "overwrite",
-              "password-ref",
-              "protected",
-              "tag",
-              "via"
-            ]
-          },
-          {
-            "id": "sqs",
-            "display_name": "Amazon SQS",
-            "family": "queue",
-            "url_schemes": [
-              "sqs"
-            ],
-            "url_example": "sqs://eu-west-1",
-            "url_note": "Amazon SQS; the login is your AWS one: --option aws_profile=NAME, or keys: sqs://ACCESS_KEY_ID@eu-west-1 --password-ref credential:NAME; an emulator: ?endpoint=http://localhost:4566",
-            "default_port": 443,
-            "file": false,
-            "required": [],
-            "one_of": [],
-            "optional": [
-              "ask-password",
-              "group",
-              "label",
-              "login",
-              "notes",
-              "option",
-              "overwrite",
-              "password-ref",
-              "protected",
-              "tag",
-              "via"
-            ]
-          },
-          {
-            "id": "webdav",
-            "display_name": "WebDAV",
-            "family": "storage",
-            "url_schemes": [
-              "webdavs",
-              "webdav"
-            ],
-            "url_example": "webdavs://alice@cloud.example.com/remote.php/dav/files/alice",
-            "url_note": "Nextcloud; ?tls=skip-verify for self-signed; webdav:// needs ?insecure=1",
-            "default_port": 443,
-            "file": false,
-            "required": [],
-            "one_of": [],
-            "optional": [
-              "ask-password",
-              "group",
-              "label",
-              "login",
-              "notes",
-              "option",
-              "overwrite",
-              "password-ref",
-              "protected",
-              "tag",
-              "via"
-            ]
-          }
-        ]
-      },
-      {
-        "path": "komando conn edit",
-        "usage": "komando conn edit NAME [flags]",
-        "short": "Change a conn (only the flags you pass change)",
-        "long": "Change a conn (only the flags you pass change).\n\nSafety: a change; try it with --dry-run first; with --protected=false: it\nweakens a safety check: a person's yes (--yes).",
-        "example": "  komando conn edit prod-db --via bastion --add-tag critical --option statement_timeout=10s\n  komando conn edit prod-db --via bastion --add-tag critical --option statement_timeout=10s --dry-run\n  komando conn edit shop -g shop -t live          # -g/-t add a group/tag\n  komando conn edit prod-db --login ask           # never store its password; type it at every connect",
-        "flags": [
-          {
-            "name": "add-group",
-            "type": "stringSlice",
-            "default": "[]",
-            "usage": "put it in these groups (comma-separated)"
-          },
-          {
-            "name": "add-tag",
-            "type": "stringSlice",
-            "default": "[]",
-            "usage": "add these tags (comma-separated)"
-          },
-          {
-            "name": "ask-password",
-            "type": "bool",
-            "default": "false",
-            "usage": "type the password now (hidden, a person at a terminal); it is stored in the vault as credential:NAME-pass and used as --password-ref"
-          },
-          {
-            "name": "label",
-            "type": "stringArray",
-            "default": "[]",
-            "usage": "set label KEY=VALUE (an empty value removes it)"
-          },
-          {
-            "name": "login",
-            "type": "string",
-            "usage": "how komando logs in, as show names it: ask (a person types the password at every connect; never stored), password (a stored one: with --ask-password or --password-ref); a server also takes key (with --key or --identity) and agent (ssh-agent and ~/.ssh only), a conn none (no password of komando's own)"
-          },
-          {
-            "name": "notes",
-            "type": "string",
-            "usage": "free-form notes (komando conn show shows them to people and agents)"
-          },
-          {
-            "name": "option",
-            "type": "stringArray",
-            "default": "[]",
-            "usage": "set an option of this kind, KEY=VALUE (an empty value removes it)"
-          },
-          {
-            "name": "password-ref",
-            "type": "string",
-            "usage": "where the password is: credential:NAME (saved with komando credential password add NAME)"
-          },
-          {
-            "name": "protected",
-            "type": "bool",
-            "default": "false",
-            "usage": "production: komando asks you before every change, and an AI agent needs your yes in a window"
-          },
-          {
-            "name": "rm-group",
-            "type": "stringSlice",
-            "default": "[]",
-            "usage": "take it out of these groups"
-          },
-          {
-            "name": "rm-tag",
-            "type": "stringSlice",
-            "default": "[]",
-            "usage": "remove these tags"
-          },
-          {
-            "name": "unset",
-            "type": "stringSlice",
-            "default": "[]",
-            "usage": "clear these settings: via,password-ref,notes,protected"
-          },
-          {
-            "name": "url",
-            "type": "string",
-            "usage": "new URL (the kind may change with the scheme)"
-          },
-          {
-            "name": "via",
-            "type": "string",
-            "usage": "reach it through these servers (bastions) or a VPN first, comma-separated path; no local port is opened"
-          }
-        ],
-        "runnable": true,
-        "kind": "change",
-        "confirm": [
-          {
-            "tier": "change"
-          },
-          {
-            "tier": "safety",
-            "flag": "--yes",
-            "when": "with --protected=false"
-          }
-        ]
-      },
-      {
-        "path": "komando conn list",
-        "usage": "komando conn list [TARGET] [flags]",
-        "short": "List conns",
-        "long": "Lists the conns only. `komando list` lists servers, conns and VPNs.",
-        "aliases": [
-          "ls"
-        ],
-        "example": "  komando conn list\n  komando conn list @prod",
-        "flags": [
-          {
-            "name": "limit",
-            "shorthand": "n",
-            "type": "int",
-            "default": "0",
-            "usage": "show at most this many items (0 = all)"
-          }
-        ],
-        "runnable": true,
-        "kind": "read",
-        "confirm": [
-          {
-            "tier": "read"
-          }
-        ]
-      },
-      {
-        "path": "komando conn rename",
-        "usage": "komando conn rename OLD NEW [flags]",
-        "short": "Rename a conn and every reference to it",
-        "long": "Gives a conn a new name. Everything about it stays: URL, password\nreference, protected mark, groups, tags, labels and options. Tunnels to it\nfollow the new name. Renaming a protected conn needs --yes.\n\nSafety: a change; try it with --dry-run first.",
-        "aliases": [
-          "mv"
-        ],
-        "example": "  komando conn rename shop shop-prod\n  komando conn rename shop shop-prod --dry-run\n  komando conn rename prod-db main-db --dry-run\n  komando conn rename prod-db main-db --yes   # after a person's yes",
-        "runnable": true,
-        "kind": "change",
-        "confirm": [
-          {
-            "tier": "change"
-          }
-        ]
-      },
-      {
-        "path": "komando conn rm",
-        "usage": "komando conn rm TARGET... [flags]",
-        "short": "Remove conns (from komando only)",
-        "long": "Remove conns (from komando only).\n\nSafety: a change; try it with --dry-run first; on a protected server or\nconn, a person's yes (--yes) as well.",
-        "aliases": [
-          "remove",
-          "delete",
-          "del"
-        ],
-        "example": "  komando conn rm shop-2\n  komando conn rm kind:redis --dry-run",
-        "runnable": true,
-        "kind": "change",
-        "confirm": [
-          {
-            "tier": "change"
-          }
-        ]
-      },
-      {
-        "path": "komando conn show",
-        "usage": "komando conn show NAME [flags]",
-        "short": "Show all settings of a conn (secrets as references, never values)",
-        "example": "  komando conn show prod-db",
-        "runnable": true,
-        "kind": "read",
-        "confirm": [
-          {
-            "tier": "read"
-          }
-        ]
-      },
-      {
-        "path": "komando conn test",
-        "usage": "komando conn test TARGET [flags]",
-        "short": "Check that conns answer and let you in",
-        "long": "Same as `komando test`.",
-        "aliases": [
-          "ping"
-        ],
-        "example": "  komando conn test prod-db\n  komando conn test kind:postgres",
-        "flags": [
-          {
-            "name": "end",
-            "type": "bool",
-            "default": "false",
-            "usage": "end the kept sessions of the servers named (every server when none is named), instead of testing"
-          },
-          {
-            "name": "wait",
-            "type": "duration",
-            "default": "0",
-            "usage": "test again every few seconds until every target passes, for up to this long (like 5m)"
-          }
-        ],
-        "runnable": true,
-        "kind": "read",
-        "confirm": [
-          {
-            "tier": "read"
           }
         ]
       },
@@ -3237,6 +2311,35 @@
           {
             "tier": "change"
           }
+        ],
+        "add_kinds": [
+          {
+            "id": "bigquery",
+            "display_name": "Google BigQuery",
+            "family": "db",
+            "url_schemes": [
+              "bigquery"
+            ],
+            "url_example": "bigquery://my-project/analytics?location=EU",
+            "url_note": "the project jobs run in, a default dataset; the login is gcloud's, or a service account key in --password-ref",
+            "default_port": 443,
+            "file": false,
+            "required": [],
+            "one_of": [],
+            "optional": [
+              "ask-password",
+              "credential",
+              "group",
+              "label",
+              "login",
+              "notes",
+              "option",
+              "overwrite",
+              "protected",
+              "tag",
+              "via"
+            ]
+          }
         ]
       },
       {
@@ -3596,6 +2699,35 @@
         "confirm": [
           {
             "tier": "change"
+          }
+        ],
+        "add_kinds": [
+          {
+            "id": "clickhouse",
+            "display_name": "ClickHouse",
+            "family": "db",
+            "url_schemes": [
+              "clickhouse"
+            ],
+            "url_example": "clickhouse://app@ch.internal:8443/analytics?tls=true",
+            "url_note": "HTTP interface: 8443 with TLS, 8123 without; private CA: &ca=credential:NAME",
+            "default_port": 8123,
+            "file": false,
+            "required": [],
+            "one_of": [],
+            "optional": [
+              "ask-password",
+              "credential",
+              "group",
+              "label",
+              "login",
+              "notes",
+              "option",
+              "overwrite",
+              "protected",
+              "tag",
+              "via"
+            ]
           }
         ]
       },
@@ -4007,6 +3139,36 @@
           {
             "tier": "change"
           }
+        ],
+        "add_kinds": [
+          {
+            "id": "mongodb",
+            "display_name": "MongoDB",
+            "family": "db",
+            "url_schemes": [
+              "mongodb",
+              "mongodb+srv"
+            ],
+            "url_example": "mongodb://app@db1.internal:27017,db2.internal/shop?replicaSet=rs0&authSource=admin",
+            "url_note": "Atlas: mongodb+srv://app@cluster0.abcde.mongodb.net/shop",
+            "default_port": 27017,
+            "file": false,
+            "required": [],
+            "one_of": [],
+            "optional": [
+              "ask-password",
+              "credential",
+              "group",
+              "label",
+              "login",
+              "notes",
+              "option",
+              "overwrite",
+              "protected",
+              "tag",
+              "via"
+            ]
+          }
         ]
       },
       {
@@ -4337,6 +3499,35 @@
         "confirm": [
           {
             "tier": "change"
+          }
+        ],
+        "add_kinds": [
+          {
+            "id": "mysql",
+            "display_name": "MySQL or MariaDB",
+            "family": "db",
+            "url_schemes": [
+              "mysql",
+              "mariadb"
+            ],
+            "url_example": "mysql://shop@db.internal:3306/shop?tls=true",
+            "default_port": 3306,
+            "file": false,
+            "required": [],
+            "one_of": [],
+            "optional": [
+              "ask-password",
+              "credential",
+              "group",
+              "label",
+              "login",
+              "notes",
+              "option",
+              "overwrite",
+              "protected",
+              "tag",
+              "via"
+            ]
           }
         ]
       },
@@ -4822,6 +4013,35 @@
           {
             "tier": "change"
           }
+        ],
+        "add_kinds": [
+          {
+            "id": "oracle",
+            "display_name": "Oracle Database",
+            "family": "db",
+            "url_schemes": [
+              "oracle"
+            ],
+            "url_example": "oracle://app@db.internal:1521/ORCLPDB1?tls=true",
+            "url_note": "the path is the service name; TCPS with a private CA: &ca=credential:NAME",
+            "default_port": 1521,
+            "file": false,
+            "required": [],
+            "one_of": [],
+            "optional": [
+              "ask-password",
+              "credential",
+              "group",
+              "label",
+              "login",
+              "notes",
+              "option",
+              "overwrite",
+              "protected",
+              "tag",
+              "via"
+            ]
+          }
         ]
       },
       {
@@ -5231,6 +4451,35 @@
         "confirm": [
           {
             "tier": "change"
+          }
+        ],
+        "add_kinds": [
+          {
+            "id": "postgres",
+            "display_name": "PostgreSQL",
+            "family": "db",
+            "url_schemes": [
+              "postgres",
+              "postgresql"
+            ],
+            "url_example": "postgres://app@10.0.0.5:5432/app?sslmode=require",
+            "default_port": 5432,
+            "file": false,
+            "required": [],
+            "one_of": [],
+            "optional": [
+              "ask-password",
+              "credential",
+              "group",
+              "label",
+              "login",
+              "notes",
+              "option",
+              "overwrite",
+              "protected",
+              "tag",
+              "via"
+            ]
           }
         ]
       },
@@ -5717,6 +4966,35 @@
           {
             "tier": "change"
           }
+        ],
+        "add_kinds": [
+          {
+            "id": "snowflake",
+            "display_name": "Snowflake",
+            "family": "db",
+            "url_schemes": [
+              "snowflake"
+            ],
+            "url_example": "snowflake://APP_RO@myorg-myaccount/ANALYTICS/PUBLIC?warehouse=REPORTING&role=ANALYST_RO",
+            "url_note": "the account in place of a host; --password-ref holds a programmatic access token or a private key",
+            "default_port": 443,
+            "file": false,
+            "required": [],
+            "one_of": [],
+            "optional": [
+              "ask-password",
+              "credential",
+              "group",
+              "label",
+              "login",
+              "notes",
+              "option",
+              "overwrite",
+              "protected",
+              "tag",
+              "via"
+            ]
+          }
         ]
       },
       {
@@ -6065,6 +5343,32 @@
         "confirm": [
           {
             "tier": "change"
+          }
+        ],
+        "add_kinds": [
+          {
+            "id": "sqlite",
+            "display_name": "SQLite",
+            "family": "db",
+            "url_schemes": [
+              "sqlite",
+              "sqlite3"
+            ],
+            "url_example": "sqlite:///var/lib/app.db",
+            "file": true,
+            "required": [],
+            "one_of": [],
+            "optional": [
+              "ask-password",
+              "group",
+              "label",
+              "login",
+              "notes",
+              "option",
+              "overwrite",
+              "protected",
+              "tag"
+            ]
           }
         ]
       },
@@ -6439,6 +5743,36 @@
         "confirm": [
           {
             "tier": "change"
+          }
+        ],
+        "add_kinds": [
+          {
+            "id": "sqlserver",
+            "display_name": "SQL Server",
+            "family": "db",
+            "url_schemes": [
+              "sqlserver",
+              "mssql"
+            ],
+            "url_example": "sqlserver://app@db.internal:1433/sales?encrypt=true",
+            "url_note": "self-signed: &tls=skip-verify; private CA: &ca=credential:NAME",
+            "default_port": 1433,
+            "file": false,
+            "required": [],
+            "one_of": [],
+            "optional": [
+              "ask-password",
+              "credential",
+              "group",
+              "label",
+              "login",
+              "notes",
+              "option",
+              "overwrite",
+              "protected",
+              "tag",
+              "via"
+            ]
           }
         ]
       },
@@ -9759,6 +9093,35 @@
           {
             "tier": "change"
           }
+        ],
+        "add_kinds": [
+          {
+            "id": "kafka",
+            "display_name": "Apache Kafka",
+            "family": "queue",
+            "url_schemes": [
+              "kafka"
+            ],
+            "url_example": "kafka://app@b1.example.com:9093,b2.example.com:9093?tls=true&sasl=scram-sha-512",
+            "url_note": "private CA: &ca=credential:NAME; --via an SSH server: kafka://broker1.internal:9092",
+            "default_port": 9092,
+            "file": false,
+            "required": [],
+            "one_of": [],
+            "optional": [
+              "ask-password",
+              "credential",
+              "group",
+              "label",
+              "login",
+              "notes",
+              "option",
+              "overwrite",
+              "protected",
+              "tag",
+              "via"
+            ]
+          }
         ]
       },
       {
@@ -10342,6 +9705,36 @@
         "confirm": [
           {
             "tier": "change"
+          }
+        ],
+        "add_kinds": [
+          {
+            "id": "nats",
+            "display_name": "NATS JetStream",
+            "family": "queue",
+            "url_schemes": [
+              "nats",
+              "tls"
+            ],
+            "url_example": "tls://app@nats1.example.com:4222,nats2.example.com:4222",
+            "url_note": "tls = TLS; a .creds file: ?creds=credential:NAME; --via an SSH server: nats://nats.internal:4222",
+            "default_port": 4222,
+            "file": false,
+            "required": [],
+            "one_of": [],
+            "optional": [
+              "ask-password",
+              "credential",
+              "group",
+              "label",
+              "login",
+              "notes",
+              "option",
+              "overwrite",
+              "protected",
+              "tag",
+              "via"
+            ]
           }
         ]
       },
@@ -10927,6 +10320,35 @@
           {
             "tier": "change"
           }
+        ],
+        "add_kinds": [
+          {
+            "id": "pubsub",
+            "display_name": "Google Cloud Pub/Sub",
+            "family": "queue",
+            "url_schemes": [
+              "pubsub"
+            ],
+            "url_example": "pubsub://my-project",
+            "url_note": "Google Cloud Pub/Sub; the login is gcloud's application default one, or a service account key: --password-ref credential:NAME; the emulator: ?endpoint=http://localhost:8085",
+            "default_port": 443,
+            "file": false,
+            "required": [],
+            "one_of": [],
+            "optional": [
+              "ask-password",
+              "credential",
+              "group",
+              "label",
+              "login",
+              "notes",
+              "option",
+              "overwrite",
+              "protected",
+              "tag",
+              "via"
+            ]
+          }
         ]
       },
       {
@@ -11498,6 +10920,36 @@
           {
             "tier": "change"
           }
+        ],
+        "add_kinds": [
+          {
+            "id": "rabbitmq",
+            "display_name": "RabbitMQ",
+            "family": "queue",
+            "url_schemes": [
+              "amqp",
+              "amqps"
+            ],
+            "url_example": "amqps://app@rabbit.example.com:5671/%2F?management=15671",
+            "url_note": "amqps = TLS; the path is the vhost; --via an SSH server: amqp://app@rabbit.internal:5672/",
+            "default_port": 5672,
+            "file": false,
+            "required": [],
+            "one_of": [],
+            "optional": [
+              "ask-password",
+              "credential",
+              "group",
+              "label",
+              "login",
+              "notes",
+              "option",
+              "overwrite",
+              "protected",
+              "tag",
+              "via"
+            ]
+          }
         ]
       },
       {
@@ -12030,6 +11482,35 @@
         "confirm": [
           {
             "tier": "change"
+          }
+        ],
+        "add_kinds": [
+          {
+            "id": "sqs",
+            "display_name": "Amazon SQS",
+            "family": "queue",
+            "url_schemes": [
+              "sqs"
+            ],
+            "url_example": "sqs://eu-west-1",
+            "url_note": "Amazon SQS; the login is your AWS one: --option aws_profile=NAME, or keys: sqs://ACCESS_KEY_ID@eu-west-1 --password-ref credential:NAME; an emulator: ?endpoint=http://localhost:4566",
+            "default_port": 443,
+            "file": false,
+            "required": [],
+            "one_of": [],
+            "optional": [
+              "ask-password",
+              "credential",
+              "group",
+              "label",
+              "login",
+              "notes",
+              "option",
+              "overwrite",
+              "protected",
+              "tag",
+              "via"
+            ]
           }
         ]
       },
@@ -12586,6 +12067,36 @@
             "tier": "safety",
             "flag": "--yes",
             "when": "when the address turns TLS off (plain HTTP)"
+          }
+        ],
+        "add_kinds": [
+          {
+            "id": "registry",
+            "display_name": "Container registry",
+            "family": "registry",
+            "url_schemes": [
+              "registry",
+              "oci"
+            ],
+            "url_example": "registry://myuser@ghcr.io",
+            "url_note": "Docker Hub: registry://myuser@docker.io; private CA: ?ca=credential:NAME; self-signed: ?tls=skip-verify; no TLS: ?tls=false; wrong or missing DNS: ?resolve=IP",
+            "default_port": 443,
+            "file": false,
+            "required": [],
+            "one_of": [],
+            "optional": [
+              "ask-password",
+              "credential",
+              "group",
+              "label",
+              "login",
+              "notes",
+              "option",
+              "overwrite",
+              "protected",
+              "tag",
+              "via"
+            ]
           }
         ]
       },
@@ -13265,6 +12776,36 @@
           {
             "tier": "change"
           }
+        ],
+        "add_kinds": [
+          {
+            "id": "azblob",
+            "display_name": "Azure Blob Storage",
+            "family": "storage",
+            "url_schemes": [
+              "azblob",
+              "azure"
+            ],
+            "url_example": "azblob://ACCOUNT@my-container/backups",
+            "url_note": "the account key or SAS token goes in --password-ref credential:NAME",
+            "default_port": 443,
+            "file": false,
+            "required": [],
+            "one_of": [],
+            "optional": [
+              "ask-password",
+              "credential",
+              "group",
+              "label",
+              "login",
+              "notes",
+              "option",
+              "overwrite",
+              "protected",
+              "tag",
+              "via"
+            ]
+          }
         ]
       },
       {
@@ -13749,6 +13290,62 @@
           {
             "tier": "change"
           }
+        ],
+        "add_kinds": [
+          {
+            "id": "ftp",
+            "display_name": "FTP",
+            "family": "storage",
+            "url_schemes": [
+              "ftp"
+            ],
+            "url_example": "ftp://deploy@files.example.com/www?insecure=1",
+            "url_note": "no encryption: prefer ftps or sftp",
+            "default_port": 21,
+            "file": false,
+            "required": [],
+            "one_of": [],
+            "optional": [
+              "ask-password",
+              "credential",
+              "group",
+              "label",
+              "login",
+              "notes",
+              "option",
+              "overwrite",
+              "protected",
+              "tag",
+              "via"
+            ]
+          },
+          {
+            "id": "ftps",
+            "display_name": "FTPS",
+            "family": "storage",
+            "url_schemes": [
+              "ftps"
+            ],
+            "url_example": "ftps://deploy@files.example.com/public_html",
+            "url_note": "FTP with TLS; ?tls=skip-verify for self-signed",
+            "default_port": 21,
+            "file": false,
+            "required": [],
+            "one_of": [],
+            "optional": [
+              "ask-password",
+              "credential",
+              "group",
+              "label",
+              "login",
+              "notes",
+              "option",
+              "overwrite",
+              "protected",
+              "tag",
+              "via"
+            ]
+          }
         ]
       },
       {
@@ -14200,6 +13797,36 @@
         "confirm": [
           {
             "tier": "change"
+          }
+        ],
+        "add_kinds": [
+          {
+            "id": "gcs",
+            "display_name": "Google Cloud Storage",
+            "family": "storage",
+            "url_schemes": [
+              "gs",
+              "gcs"
+            ],
+            "url_example": "gs://my-bucket/backups",
+            "url_note": "logs in like gcloud, or with a service account key: --password-ref credential:NAME",
+            "default_port": 443,
+            "file": false,
+            "required": [],
+            "one_of": [],
+            "optional": [
+              "ask-password",
+              "credential",
+              "group",
+              "label",
+              "login",
+              "notes",
+              "option",
+              "overwrite",
+              "protected",
+              "tag",
+              "via"
+            ]
           }
         ]
       },
@@ -14685,6 +14312,34 @@
           {
             "tier": "change"
           }
+        ],
+        "add_kinds": [
+          {
+            "id": "s3",
+            "display_name": "S3 or S3-compatible storage",
+            "family": "storage",
+            "url_schemes": [
+              "s3"
+            ],
+            "url_example": "s3://ACCESS_KEY_ID@my-bucket/backups?endpoint=https://minio.internal:9000&region=us-east-1",
+            "url_note": "wrong or missing DNS: &resolve=IP",
+            "file": false,
+            "required": [],
+            "one_of": [],
+            "optional": [
+              "ask-password",
+              "credential",
+              "group",
+              "label",
+              "login",
+              "notes",
+              "option",
+              "overwrite",
+              "protected",
+              "tag",
+              "via"
+            ]
+          }
         ]
       },
       {
@@ -15169,6 +14824,35 @@
           {
             "tier": "change"
           }
+        ],
+        "add_kinds": [
+          {
+            "id": "sftp",
+            "display_name": "SFTP",
+            "family": "storage",
+            "url_schemes": [
+              "sftp"
+            ],
+            "url_example": "sftp://deploy@files.example.com/uploads",
+            "url_note": "file access only, no shell",
+            "default_port": 22,
+            "file": false,
+            "required": [],
+            "one_of": [],
+            "optional": [
+              "ask-password",
+              "credential",
+              "group",
+              "label",
+              "login",
+              "notes",
+              "option",
+              "overwrite",
+              "protected",
+              "tag",
+              "via"
+            ]
+          }
         ]
       },
       {
@@ -15621,6 +15305,36 @@
           {
             "tier": "change"
           }
+        ],
+        "add_kinds": [
+          {
+            "id": "smb",
+            "display_name": "SMB share",
+            "family": "storage",
+            "url_schemes": [
+              "smb",
+              "cifs"
+            ],
+            "url_example": "smb://alice@fileserver.corp.lan/team/reports?domain=CORP",
+            "url_note": "a Windows, Samba or Azure Files share",
+            "default_port": 445,
+            "file": false,
+            "required": [],
+            "one_of": [],
+            "optional": [
+              "ask-password",
+              "credential",
+              "group",
+              "label",
+              "login",
+              "notes",
+              "option",
+              "overwrite",
+              "protected",
+              "tag",
+              "via"
+            ]
+          }
         ]
       },
       {
@@ -16072,6 +15786,36 @@
         "confirm": [
           {
             "tier": "change"
+          }
+        ],
+        "add_kinds": [
+          {
+            "id": "webdav",
+            "display_name": "WebDAV",
+            "family": "storage",
+            "url_schemes": [
+              "webdavs",
+              "webdav"
+            ],
+            "url_example": "webdavs://alice@cloud.example.com/remote.php/dav/files/alice",
+            "url_note": "Nextcloud; ?tls=skip-verify for self-signed; webdav:// needs ?insecure=1",
+            "default_port": 443,
+            "file": false,
+            "required": [],
+            "one_of": [],
+            "optional": [
+              "ask-password",
+              "credential",
+              "group",
+              "label",
+              "login",
+              "notes",
+              "option",
+              "overwrite",
+              "protected",
+              "tag",
+              "via"
+            ]
           }
         ]
       },
@@ -21289,8 +21033,8 @@
       {
         "code": "BUCKET_NOT_FOUND",
         "exit": 3,
-        "example": "bucket does not exist",
-        "hint": "check the bucket name in the conn URL (`komando conn show NAME`)"
+        "example": "container does not exist",
+        "hint": "check the container name in the conn URL (`komando storage azblob show NAME`)"
       },
       {
         "code": "BUILTIN_RULE",
@@ -21302,13 +21046,13 @@
         "code": "CACHE_AUTH",
         "exit": 4,
         "example": "memcached refused the login: …",
-        "hint": "check the user in the URL and the password reference (`komando conn show NAME`)"
+        "hint": "check the user in the URL and the password reference (`komando cache memcached show NAME`)"
       },
       {
         "code": "CACHE_CONNECT",
         "exit": 4,
         "example": "cannot connect to …: …",
-        "hint": "the server's certificate could not be checked against this computer's CAs: give the CA that signed it with ?ca=credential:NAME (`komando credential token add NAME < ca.pem`), or reach the server --via an SSH server with the plain scheme (redis://, memcached://) instead (`komando conn edit NAME --via HOST --url ...`)"
+        "hint": "the server's certificate could not be checked against this computer's CAs: give the CA that signed it with ?ca=credential:NAME (`komando credential token add NAME < ca.pem`), or reach the server --via an SSH server with the plain scheme (redis://, memcached://) instead (`komando cache PROVIDER edit NAME --via HOST --url ...`)"
       },
       {
         "code": "CACHE_ERROR",
@@ -21404,13 +21148,13 @@
         "code": "CONN_EXISTS",
         "exit": 8,
         "example": "… … already exists",
-        "hint": "use `komando … edit` or pass --overwrite to replace it"
+        "hint": "use `…` or pass --overwrite to replace it"
       },
       {
         "code": "CONN_UNREACHABLE",
         "exit": 4,
         "example": "cannot reach …: …",
-        "hint": "check the address and port; if it is only reachable from a server, set `komando conn edit … --via SERVER`"
+        "hint": "check the address and port; if it is only reachable from a server, set `… --via SERVER`"
       },
       {
         "code": "CONSUMER_GROUP_NOT_FOUND",
@@ -21446,7 +21190,7 @@
         "code": "DB_CONNECT",
         "exit": 4,
         "example": "cannot open …: …",
-        "hint": "check the file path in the conn URL (`komando conn show NAME`)"
+        "hint": "check the file path in the conn URL (`komando database PROVIDER show NAME`)"
       },
       {
         "code": "DB_ERROR",
@@ -21458,7 +21202,7 @@
         "code": "DB_NOT_FOUND",
         "exit": 3,
         "example": "… failed on … (exit …): …",
-        "hint": "check the database name at the end of the conn URL (`komando conn show …`)"
+        "hint": "check the database name at the end of the conn URL (`…`)"
       },
       {
         "code": "DB_PRIVILEGE",
@@ -21691,7 +21435,7 @@
         "code": "HOST_EXISTS",
         "exit": 8,
         "example": "… … already exists",
-        "hint": "use `komando … edit` or pass --overwrite to replace it"
+        "hint": "use `…` or pass --overwrite to replace it"
       },
       {
         "code": "HOST_IN_USE",
@@ -21851,7 +21595,7 @@
         "code": "KIND_UNSUPPORTED",
         "exit": 2,
         "example": "…: kind … has no type",
-        "hint": "pick a kind komando knows: `komando conn add --help` lists them"
+        "hint": "pick a kind komando knows: `komando --help` lists the types, and each type's --help its providers"
       },
       {
         "code": "KOMANDO_MISSING",
@@ -22127,7 +21871,7 @@
         "code": "QUEUE_AUTH",
         "exit": 4,
         "example": "the brokers refused the login: …",
-        "hint": "check the user in the URL, the sasl= option and the password reference (`komando conn show NAME`)"
+        "hint": "check the user in the URL, the sasl= option and the password reference (`komando queue kafka show NAME`)"
       },
       {
         "code": "QUEUE_CONNECT",
@@ -22181,7 +21925,7 @@
         "code": "REGISTRY_AUTH",
         "exit": 4,
         "example": "the registry refused to list its repositories: …",
-        "hint": "the login may read images but not list every repository: name one with `komando registry oci image list NAME REPO`; else check the user in the conn URL and its --password-ref"
+        "hint": "the login may read images but not list every repository: name one with `komando registry oci image list NAME REPO`; else check the user in the conn URL and its --credential"
       },
       {
         "code": "REGISTRY_ERROR",
@@ -22552,7 +22296,7 @@
         "code": "SQL_SAFE_SETTINGS_REQUIRED",
         "exit": 6,
         "example": "this user's queries are read as …, not ClickHouse SQL",
-        "hint": "komando checks ClickHouse SQL; use a user whose settings profile keeps dialect = 'clickhouse' (`komando conn edit NAME --url URL`)"
+        "hint": "komando checks ClickHouse SQL; use a user whose settings profile keeps dialect = 'clickhouse' (`komando database clickhouse edit NAME --url URL`)"
       },
       {
         "code": "SQL_STRING_RULES",
@@ -22954,7 +22698,7 @@
         "code": "VPN_EXISTS",
         "exit": 8,
         "example": "… … already exists",
-        "hint": "use `komando … edit` or pass --overwrite to replace it"
+        "hint": "use `…` or pass --overwrite to replace it"
       },
       {
         "code": "VPN_IN_USE",
