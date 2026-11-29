@@ -53,7 +53,7 @@ func TestPinDial(t *testing.T) {
 }
 
 // A registry whose certificate names only registry.test (no IP), reached
-// at 127.0.0.1 with ?resolve=: `conn test` and the registry client both
+// at 127.0.0.1 with ?resolve=: `test` and the registry client both
 // connect to the IP, the token request to the same host does too, and TLS
 // still sends and checks the name, against the ca= secret.
 func TestRegistryResolve(t *testing.T) {
@@ -105,7 +105,7 @@ func TestRegistryResolve(t *testing.T) {
 	// registry.test does not resolve anywhere: every connection must go to the IP
 	c := conn("registry://me@registry.test:" + port + "?ca=credential:reg-ca&resolve=127.0.0.1")
 	if r := testConn(tcl, ctx, st, c); !r.OK || r.Check != "login" {
-		t.Fatalf("conn test: %+v %+v", r, r.Error)
+		t.Fatalf("test: %+v %+v", r, r.Error)
 	}
 	rg, closeRG, err := openRegistry(tcl, ctx, st, c)
 	if err != nil {
@@ -160,7 +160,7 @@ func TestRegistryResolve(t *testing.T) {
 // ?tls=skip-verify with ?resolve=, the way a server does it with
 // /etc/hosts plus Docker's insecure-registries: the name in the URL is a
 // local name whose public DNS points elsewhere, and the certificate (an
-// unknown CA, issued for another name) is accepted. `conn test` and
+// unknown CA, issued for another name) is accepted. `test` and
 // `registry oci image list` work, every connection goes to the IP, the name is still
 // sent, and nothing in the output pushes ca=.
 func TestRegistryResolveSkipVerify(t *testing.T) {
@@ -188,14 +188,14 @@ func TestRegistryResolveSkipVerify(t *testing.T) {
 		fmt.Fprint(w, "{}")
 	}))
 	srv.TLS = &tls.Config{Certificates: []tls.Certificate{leaf}}
-	srv.Config.ErrorLog = log.New(io.Discard, "", 0) // conn test's port check closes without a handshake
+	srv.Config.ErrorLog = log.New(io.Discard, "", 0) // the port check of `test` closes without a handshake
 	srv.StartTLS()
 	defer srv.Close()
 	_, port, _ := net.SplitHostPort(srv.Listener.Addr().String())
 
 	// codeoffice.test is not on the certificate and resolves nowhere
 	url := "registry://me@codeoffice.test:" + port + "?tls=skip-verify&resolve=127.0.0.1"
-	if _, err := runCache(t, "-o", "json", "conn", "add", "reg", url, "--password-ref", "credential:reg-pw"); err != nil {
+	if _, err := runCache(t, "-o", "json", "registry", "oci", "add", "reg", url, "--credential", "reg-pw"); err != nil {
 		t.Fatal(err)
 	}
 	test, err := runCache(t, "-o", "json", "test", "reg")
@@ -221,7 +221,7 @@ func TestRegistryResolveSkipVerify(t *testing.T) {
 	}
 }
 
-// `conn test` on an s3 conn connects to the resolve address too.
+// `test` on an s3 entry connects to the resolve address too.
 func TestS3ResolveConnTest(t *testing.T) {
 	ln, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
@@ -242,7 +242,7 @@ func TestS3ResolveConnTest(t *testing.T) {
 	c := &store.Conn{Name: "minio", Kind: "s3", URL: "s3://KEY@backups?endpoint=https://minio.test:" + port + "&resolve=127.0.0.1"}
 	st.Conns[c.Name] = c
 	if r := testConn(tcl, context.Background(), st, c); !r.OK || r.Check != "tcp" {
-		t.Fatalf("conn test: %+v %+v", r, r.Error)
+		t.Fatalf("test: %+v %+v", r, r.Error)
 	}
 }
 

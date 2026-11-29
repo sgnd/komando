@@ -111,7 +111,6 @@ uses for a noun (S-2.3) always resolves as that noun.
 | Noun | What it is | Aliases |
 |---|---|---|
 | `host` | a server (help text says "server") | hosts, server, servers |
-| `conn` | a connection to a database, cache, queue, storage, cluster or registry | conns |
 | `vpn` | a VPN komando connects for you | vpns |
 | `group` | a named set of servers and conns | groups |
 | `secret` | a value in komando's vault | secrets |
@@ -131,7 +130,7 @@ uses for a noun (S-2.3) always resolves as that noun.
 | `cache`, `queue`, `storage`, `cluster`, `registry` | conn families | caches, queues, clusters, registries, plus product aliases (redis, kafka, s3, k8s) |
 
 **S-2.2** A noun is a category in human words. Product names are aliases.
-Accepted exceptions: the abbreviations `fs`, `svc`, `pkg`, `net`, `conn`
+Accepted exceptions: the abbreviations `fs`, `svc`, `pkg`, `net`
 (standard in kubectl and gh), each with its human word as an alias. [review]
 
 **S-2.3** Words in help text. "server" for a host, "conn" for a non-SSH
@@ -210,17 +209,22 @@ own tool, is allowed when this list names it:
 `fs cat/stat/chmod/mkdir/write/replace/mv`, `storage mkdir/mv/chmod`,
 `svc daemon-reload`,
 `cluster forward`, `net dns/http/ports/check`,
-`credential key create/install`, `host ssh trust`, `host ssh-command`, `ssh-gate line`, `conn kinds`,
+`credential key create/install`, `host ssh trust`, `ssh-gate line`,
 `audit check`, `config approval-code`, `config vault keychain/passphrase`.
 [schema: allow-list]
 
-**S-3.4** In a family noun (`db`, `cache`, `queue`, `storage`, `cluster`,
-`registry`) verbs act on what is inside the conn. Editing, renaming,
-testing and removing the conn itself is `conn edit|show|rename|test|rm`.
-One recorded exception: `<family> add` is visible and means `conn add`
-limited to that family, with that family's questions ([principles.md](principles.md#11-help-and-ease-of-use)). A family
-`rm` given only a conn name explains itself (S-10.3).
-[schema: the only conn-level verb under a family noun is add]
+**S-3.4** Every provider has the verbs `add list show test edit rename remove`
+(`database postgres`, `cache redis`). `remove` takes the item out of komando and
+never touches the thing; it is a change. `delete` deletes on the target and is
+dangerous. No node has a verb that does both. A family noun (`database`,
+`cache`, `queue`, `storage`, `cluster`, `registry`) holds providers only, and a
+provider's other verbs act on what is inside the entry (`query`, `object list`).
+`test TARGET` and `list` at the top reach every type. `<family> PROVIDER add`
+typed alone asks that kind's own questions
+([principles.md](principles.md#11-help-and-ease-of-use)). A family `remove`
+given only a conn name explains itself (S-10.3). `cluster swarm` waits for its
+own entry (O-41).
+[schema: every provider has add list show test edit rename remove; a family noun holds providers only]
 
 **S-3.5** A read command never becomes a write through a flag, except the
 documented switches in S-5.9 (`--write`). [schema: no `kind: read` command
@@ -496,8 +500,8 @@ command's Use words. [code]
 
 **S-6.11** Top-level help groups: Start, Servers, Data, Platform,
 Inventory, Access, Overview, Setup. Start lists commands, not nouns:
-`host ssh add`, `conn add`, `import ssh-config`, `list`, `test TARGET`,
-`agent skill install`. Inventory: host, conn, group, import, export, rename.
+`host ssh add`, `database postgres add`, `import ssh-config`, `list`, `test TARGET`,
+`agent skill install`. Inventory: host, group, import, export, rename.
 There is no `help` command and there are no help topics: `komando COMMAND
 --help` is the help. [review]
 

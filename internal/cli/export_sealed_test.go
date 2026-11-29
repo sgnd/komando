@@ -57,7 +57,7 @@ func sealLab(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	mustRun(t, "conn", "add", "shop", "postgres://app@db.example.com/shop", "--password-ref", "credential:shop-pass")
+	mustRun(t, "database", "postgres", "add", "shop", "postgres://app@db.example.com/shop", "--credential", "shop-pass")
 }
 
 func TestExportSealedRoundTrip(t *testing.T) {

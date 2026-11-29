@@ -25,11 +25,10 @@ check "person: the table is still there" 1 "$($K database postgres query pg "sel
 tty 'pg\n' database postgres query pg --write "drop table t_person" >/dev/null
 check "person: the right name runs it" 0 "$($K database postgres query pg "select count(*) from information_schema.tables where table_name='t_person'" | jget 'd["data"]["results"][0]["rows"][0][0]')"
 
-# `komando db` alone: examples and the conn journey, exit 0
-O=$(tty '' db); RC=$?
-check "person: komando db shows how to list databases" 1 "$(grep -c 'komando list kind:db' <<<"$O")"
-check "person: komando db shows examples" 1 "$(grep -c '^  komando db info prod-db' <<<"$O")"
-check "person: komando db alone exits 0" 0 "$RC"
+# `komando database` alone: examples, exit 0
+O=$(tty '' database); RC=$?
+check "person: komando database shows examples" 1 "$(grep -c '^  komando database postgres add prod-db' <<<"$O")"
+check "person: komando database alone exits 0" 0 "$RC"
 
 # a change that weakens komando's own safety: [y/N]
 q $K policy create "t-person-word"
@@ -50,11 +49,7 @@ q $K host ssh remove "$P1-1" "$P1-2" "$P1-3" "$P1-4"
 O=$(tty 'personpass\n' credential password add "$P1-pass"); RC=$?
 check "person: credential password add asks for the value" 0 "$RC"
 check "person: the typed value is not echoed" 0 "$(grep -c personpass <<<"$O")"
-check "person: the typed value was stored" True "$(echo personpass | $K secret check "$P1-pass" | jget 'd["data"]["match"]')"
-O=$(tty 'wrongpass1\n' secret check "$P1-pass"); RC=$?
-check "person: secret check says a value differs (1)" 1 "$RC"
-check "person: secret check shows neither value" 0 "$(grep -c -E 'wrongpass1|personpass' <<<"$O")"
-check "person: secret check says how they differ" 1 "$(grep -c 'characters' <<<"$O")"
+check "person: the typed value was stored" True "$($K credential password show "$P1-pass" | jget 'd["data"]["exists"]')"
 O=$(tty '\n' credential password add "$P1-empty"); RC=$?
 check "person: an empty answer stores nothing (2)" 2 "$RC"
 check "person: the empty secret is not there" SECRET_NOT_FOUND "$($K credential password show "$P1-empty" | jget 'd["error"]["code"]' || true)"

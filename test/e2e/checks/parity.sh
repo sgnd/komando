@@ -75,8 +75,8 @@ check "a session's output = the command's output" "$(printf 'line1\nline2')" "$(
 # redis-cli SCAN, psql's table list, the registry catalog
 q $K cache redis raw cache --write -- SET "$V:a" 1
 q $K cache redis raw cache --write -- SET "$V:b" 2
-check "db schema = psql's tables" "$(native pg psql -U app -d app -At -c "select tablename from pg_tables where schemaname = 'public' order by 1" | words)" \
-  "$($K db schema pg | jget '" ".join(sorted(t["name"] for t in d["data"]["tables"] if t["schema"] == "public" and t["type"] == "table"))')"
+check "query of pg_tables = psql's tables" "$(native pg psql -U app -d app -At -c "select tablename from pg_tables where schemaname = 'public' order by 1" | words)" \
+  "$($K database postgres query pg "select tablename from pg_tables where schemaname = 'public' order by 1" | jget '" ".join(r[0] for r in d["data"]["results"][0]["rows"])')"
 fi
 
 if in_area registry; then

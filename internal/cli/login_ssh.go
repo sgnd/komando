@@ -267,7 +267,7 @@ func loginHolderCmd() *cobra.Command {
 				return fail(err)
 			}
 			relay := relayAsk(in, say)
-			// the person at `login`'s terminal answers this login (a
+			// the person at `test`'s terminal answers this login (a
 			// login-ask server's password too); after it, the asker goes
 			// back to the call's own, which asks nobody here
 			savedAsker := sshx.Asker
@@ -287,7 +287,7 @@ func loginHolderCmd() *cobra.Command {
 			}
 			defer os.Remove(sock)
 			say("READY " + sock + " " + base64.StdEncoding.EncodeToString(ssh.MarshalAuthorizedKey(signer.PublicKey())))
-			cl.out.W = cl.out.Err // `login` stops reading now
+			cl.out.W = cl.out.Err // `test` stops reading now
 			started := time.Now()
 			fmt.Fprintf(cl.out.Err, "%s READY logged in to %s until %s\n", started.Format("2006/01/02 15:04:05"), h.Name, until.Local().Format("15:04"))
 			go sshx.ServeHeld(ln, c.Client, token, signer, nil)
@@ -305,7 +305,7 @@ func loginHolderCmd() *cobra.Command {
 	}
 }
 
-// relayAsk is the question sshx.Asker gives in the holder: each question goes to `login` on
+// relayAsk is the question sshx.Asker gives in the holder: each question goes to `test` on
 // the output, and its answer comes back on the input. After a cancel every
 // later question ends the same way.
 func relayAsk(in *bufio.Reader, say func(string)) func(host, text string, hidden bool) (string, error) {

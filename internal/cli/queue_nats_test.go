@@ -16,11 +16,11 @@ import (
 // fix them; the login goes to every server the URL lists.
 func TestQueueNatsConn(t *testing.T) {
 	invHome(t)
-	wantCode(t, "INSECURE_PROTOCOL", "conn", "add", "n", "nats://nats.example.com")
-	mustRun(t, "conn", "add", "n", "tls://app@n1.example.com,n2.example.com:4223")
+	wantCode(t, "INSECURE_PROTOCOL", "queue", "nats", "add", "n", "nats://nats.example.com")
+	mustRun(t, "queue", "nats", "add", "n", "tls://app@n1.example.com,n2.example.com:4223")
 	mustRun(t, "host", "ssh", "add", "office", "u@10.0.0.1")
-	mustRun(t, "conn", "add", "n-via", "nats://nats.internal", "--via", "office")
-	mustRun(t, "conn", "add", "n-plain", "nats://nats.example.com:4222?insecure=1")
+	mustRun(t, "queue", "nats", "add", "n-via", "nats://nats.internal", "--via", "office")
+	mustRun(t, "queue", "nats", "add", "n-plain", "nats://nats.example.com:4222?insecure=1")
 	if got := plainConn(&store.Conn{Name: "n-plain", URL: "nats://nats.example.com:4222?insecure=1&domain=hub"}); !strings.Contains(got, "tls://nats.example.com:4222?domain=hub") {
 		t.Errorf("doctor: %q", got)
 	}
@@ -88,9 +88,9 @@ func TestQueueNatsLive(t *testing.T) {
 		t.Skip("set KOMANDO_E2E_NATS and KOMANDO_E2E_NATS_PASSWORD")
 	}
 	invHome(t)
-	mustRun(t, "conn", "add", "stream", url, "--password-ref", savedRef(t, "stream-pw", os.Getenv("KOMANDO_E2E_NATS_PASSWORD")))
-	if d := mustRun(t, "conn", "test", "stream"); !strings.Contains(jsonOf(d), `"check":"login"`) {
-		t.Errorf("conn test: %v", d)
+	mustRun(t, "queue", "nats", "add", "stream", url, "--credential", savedName(t, "stream-pw", os.Getenv("KOMANDO_E2E_NATS_PASSWORD")))
+	if d := mustRun(t, "test", "stream"); !strings.Contains(jsonOf(d), `"check":"login"`) {
+		t.Errorf("test: %v", d)
 	}
 	if d := mustRun(t, "queue", "nats", "info", "stream"); d["engine"] != "nats" || d["jetstream"] != true {
 		t.Errorf("info: %v", d)

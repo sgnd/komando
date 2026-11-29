@@ -59,7 +59,7 @@ komando: one safe command line for servers, databases, caches, queues, storage, 
 
 Nothing added yet: komando host ssh add  or  komando import ssh-config
 
-START        host ssh add · conn add · import ssh-config · list · test TARGET · agent skill install
+START        host ssh add · database postgres add · import ssh-config · list · test TARGET · agent skill install
 SERVERS      logs  facts  fs  svc  docker  pkg  cron  user  reboot
 DATA         db  cache  queue  storage
 ...

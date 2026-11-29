@@ -71,7 +71,7 @@ func TestShowSelectorHint(t *testing.T) {
 	if !strings.Contains(e.Hint, "takes one host name") || !strings.Contains(e.Hint, "`komando list @acme`") {
 		t.Errorf("hint: %s", e.Hint)
 	}
-	e = wantCode(t, "TARGET_NOT_FOUND", "conn", "show", "web-*")
+	e = wantCode(t, "TARGET_NOT_FOUND", "database", "postgres", "show", "web-*")
 	if !strings.Contains(e.Hint, "`komando list 'web-*'`") {
 		t.Errorf("glob hint: %s", e.Hint)
 	}

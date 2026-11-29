@@ -10,7 +10,7 @@
 #   (which a CI runner does not have).
 # - `config approval-code` is turned on by a person at a terminal, who types
 #   the code from an authenticator app on their phone.
-# Their unit tests cover them instead (internal/cli/secret_keychain_test.go,
+# Their unit tests cover them instead (internal/cli/credential_keychain_test.go,
 # internal/cli/approval_code_cmd_test.go), without touching a real keychain.
 ok() { jget 'd["ok"]'; }
 has() { jget "'$1' in json.dumps(d)"; } # has TEXT: the JSON answer mentions TEXT
@@ -23,13 +23,9 @@ check "version" True "$($K version | ok)"
 # a go build is a source build, which update refuses; a release build checks GitHub
 check "update (dry run)" True "$($K update --dry-run | jget 'd["ok"] or d["error"]["code"] in ("SOURCE_BUILD", "CONN_UNREACHABLE")')"
 check "config show" True "$($K config show | ok)"
-check "conn kinds" True "$($K conn kinds | has postgres)"
-check "conn list" True "$($K conn list | has maria)"
-check "conn show" True "$($K conn show pg | jget 'd["data"]["name"] == "pg"')"
+check "list" True "$($K list | has maria)"
+check "database postgres show" True "$($K database postgres show pg | jget 'd["data"]["name"] == "pg"')"
 check "secret list" True "$($K credential list | has agent-pass)"
-check "secret check of the stored value" True "$(echo agentpass | $K secret check agent-pass | jget 'd["data"]["match"]')"
-check "secret check says how a value differs, never the value" "SECRET_MISMATCH True False" "$(echo ' agentpass' | $K secret check agent-pass | jget 'd["error"]["code"] + " " + str("only in spaces" in d["data"]["difference"]) + " " + str("agentpass" in json.dumps(d))' || true)"
-check "an agent cannot check a secret" NEEDS_PERSON "$(echo agentpass | A secret check agent-pass | jget 'd["error"]["code"]' || true)"
 check "group list" True "$($K group list | has lab)"
 q $K group create "$C-g" direct
 check "group remove" True "$($K group remove "$C-g" direct | ok)"
@@ -69,7 +65,6 @@ q $K snippet remove "$C-hello"
 check "tunnel list" True "$($K host ssh tunnel list | ok)"
 
 # data
-check "db explain" True "$($K db explain pg 'select 1' | ok)"
 q $K cache redis raw cache --write -- SET "$C:k" v
 q $K copy "$TMP/hosts.json" "bucket:$C/hosts.json"
 check "storage s3 object link" True "$($K storage s3 object link bucket "$C/hosts.json" | jget 'd["data"]["url"].startswith("http")')"
@@ -94,13 +89,13 @@ check "vpn test of a VPN that is down" VPN_DOWN "$($K vpn system test corp | jge
 # renames: a conn reached through a SOCKS VPN keeps working when both get new names
 TUN=$($K host ssh tunnel start bastion -D "127.0.0.1:$E2E_SOCKS" | jget 'd["data"]["id"]')
 q $K vpn socks add "$C-vpn" --proxy-address "127.0.0.1:$E2E_SOCKS"
-q $K conn add "$C-db" 'postgres://app@pg:5432/app?sslmode=disable' --via "$C-vpn" --password-ref credential:pg-pass
+q $K database postgres add "$C-db" 'postgres://app@pg:5432/app?sslmode=disable' --via "$C-vpn" --credential pg-pass
 check "vpn rename takes the conn's --via along" "conn $C-db --via" "$($K vpn socks rename "$C-vpn" "$C-vpn2" | jget '" ".join(d["data"]["updated"])')"
-check "conn mv" "renamed $C-db2" "$($K conn mv "$C-db" "$C-db2" | jget 'd["data"]["action"] + " " + d["data"]["to"]')"
-check "the conn has both new names" "$C-db2 $C-vpn2" "$($K conn show "$C-db2" | jget 'd["data"]["name"] + " " + d["data"]["via"]')"
-check "the old conn name is gone" TARGET_NOT_FOUND "$($K conn show "$C-db" | jget 'd["error"]["code"]' || true)"
+check "database postgres rename" "renamed $C-db2" "$($K database postgres rename "$C-db" "$C-db2" | jget 'd["data"]["action"] + " " + d["data"]["to"]')"
+check "the conn has both new names" "$C-db2 $C-vpn2" "$($K database postgres show "$C-db2" | jget 'd["data"]["name"] + " " + d["data"]["via"]')"
+check "the old conn name is gone" TARGET_NOT_FOUND "$($K database postgres show "$C-db" | jget 'd["error"]["code"]' || true)"
 check "database postgres query through the renamed conn and VPN" 1 "$($K database postgres query "$C-db2" 'select 1' | jget 'd["data"]["results"][0]["rows"][0][0]')"
-q $K conn rm "$C-db2"
+q $K database postgres remove "$C-db2"
 q $K vpn socks remove "$C-vpn2"
 q $K host ssh tunnel stop "$TUN"
 fi

@@ -102,52 +102,53 @@ func readRESP(r *bufio.Reader) ([]string, error) {
 	return args, nil
 }
 
-// conn add/edit --login takes ask, password and none, each reading back
+// add and edit take --login ask, password and none, each reading back
 // as written; what contradicts it, and login ask for a file or a cluster,
 // is refused with its own hint.
 func TestConnLoginAskFlag(t *testing.T) {
 	invHome(t)
 	t.Setenv("PW", "s3cret-pass")
-	d := mustRun(t, "conn", "add", "db1", "postgres://app@10.0.0.5/app", "--login", "ask")
+	d := mustRun(t, "database", "postgres", "add", "db1", "postgres://app@10.0.0.5/app", "--login", "ask")
 	if d["login"] != "ask" || d["password_ref"] != nil {
-		t.Fatalf("conn add: %v", d)
+		t.Fatalf("add: %v", d)
 	}
-	if d := mustRun(t, "conn", "show", "db1"); d["login"] != "ask" {
-		t.Errorf("conn show: %v", d)
+	if d := mustRun(t, "database", "postgres", "show", "db1"); d["login"] != "ask" {
+		t.Errorf("show: %v", d)
 	}
-	if s, err := runCache(t, "-o", "text", "conn", "show", "db1"); err != nil || !strings.Contains(s, "ask") {
-		t.Errorf("conn show -o text: %v\n%s", err, s)
+	if s, err := runCache(t, "-o", "text", "database", "postgres", "show", "db1"); err != nil || !strings.Contains(s, "ask") {
+		t.Errorf("show -o text: %v\n%s", err, s)
 	}
-	mustRun(t, "conn", "add", "db2", "postgres://app@10.0.0.6/app", "--login", "password", "--password-ref", savedRef(t, "db2-pw", "stored-pw"))
-	mustRun(t, "conn", "add", "db3", "postgres://app@10.0.0.7/app", "--login", "none")
+	mustRun(t, "database", "postgres", "add", "db2", "postgres://app@10.0.0.6/app", "--login", "password", "--credential", savedName(t, "db2-pw", "stored-pw"))
+	mustRun(t, "database", "postgres", "add", "db3", "postgres://app@10.0.0.7/app", "--login", "none")
 	if l := loginOf(t); l["db1"] != "ask" || l["db2"] != "password" || l["db3"] != "none" {
 		t.Errorf("list logins: %v", l)
 	}
 	for _, bad := range [][]string{
 		{"postgres://app@10.0.0.8/app", "--login", "key"},
-		{"postgres://app@10.0.0.8/app", "--login", "ask", "--password-ref", "credential:db2-pw"},
+		{"postgres://app@10.0.0.8/app", "--login", "ask", "--credential", "db2-pw"},
 		{"postgres://app@10.0.0.8/app", "--login", "password"},
-		{"postgres://app@10.0.0.8/app", "--login", "none", "--password-ref", "credential:db2-pw"},
+		{"postgres://app@10.0.0.8/app", "--login", "none", "--credential", "db2-pw"},
 		{"sqlite:///tmp/app.db", "--login", "ask"},
 	} {
-		if e := wantCode(t, "USAGE", append([]string{"conn", "add", "bad"}, bad...)...); e.Hint == out.UsageHint || e.Hint == "" {
+		if e := wantCode(t, "USAGE", append(append(entryWordsOfURL(bad[0]), "add", "bad"), bad...)...); e.Hint == out.UsageHint || e.Hint == "" {
 			t.Errorf("%v: no hint of its own: %+v", bad, e)
 		}
 	}
 	// edit: a stored password ends login ask; ask lets go of the stored one
 	mustRun(t, "credential", "password", "add", "db2-pass", "--from-env", "PW")
-	mustRun(t, "conn", "edit", "db2", "--password-ref", "credential:db2-pass")
-	d = mustRun(t, "conn", "edit", "db2", "--login", "ask")
+	saveSecrets(t, "db2-pass")
+	mustRun(t, "database", "postgres", "edit", "db2", "--credential", "db2-pass")
+	d = mustRun(t, "database", "postgres", "edit", "db2", "--login", "ask")
 	if d["login"] != "ask" || d["password_ref"] != nil || asJSON(d["secrets_unused"]) != `["db2-pass"]` {
 		t.Errorf("edit --login ask: %v", d)
 	}
 	if _, err := vault.Get("db2-pass"); err != nil {
 		t.Error("the secret was deleted")
 	}
-	if d := mustRun(t, "conn", "edit", "db2", "--password-ref", "credential:db2-pass"); d["login"] != "password" {
+	if d := mustRun(t, "database", "postgres", "edit", "db2", "--credential", "db2-pass"); d["login"] != "password" {
 		t.Errorf("edit --password-ref: %v", d)
 	}
-	if d := mustRun(t, "conn", "edit", "db2", "--login", "none"); d["login"] != "none" || d["password_ref"] != nil {
+	if d := mustRun(t, "database", "postgres", "edit", "db2", "--login", "none"); d["login"] != "none" || d["password_ref"] != nil {
 		t.Errorf("edit --login none: %v", d)
 	}
 }
@@ -159,7 +160,7 @@ func TestConnLoginAskAgentWindow(t *testing.T) {
 	invHome(t)
 	const pw = "conn-Typed-pw"
 	port, tries := passwordRedis(t, pw)
-	mustRun(t, "conn", "add", "cache1", "redis://default@127.0.0.1:"+port+"/0", "--login", "ask")
+	mustRun(t, "cache", "redis", "add", "cache1", "redis://default@127.0.0.1:"+port+"/0", "--login", "ask")
 	setCallerEnv(t, "CLAUDECODE", "1")
 	texts := loginWindow(t, pw, true, true)
 	s, err := runCache(t, "-o", "json", "test", "cache1")
@@ -190,7 +191,7 @@ func TestConnLoginAskAgentWindow(t *testing.T) {
 func TestConnLoginAskNeedsPerson(t *testing.T) {
 	invHome(t)
 	port, tries := passwordRedis(t, "pw")
-	mustRun(t, "conn", "add", "cache1", "redis://default@127.0.0.1:"+port+"/0", "--login", "ask")
+	mustRun(t, "cache", "redis", "add", "cache1", "redis://default@127.0.0.1:"+port+"/0", "--login", "ask")
 	noAgent(t)
 	if e := wantCode(t, "NEEDS_PERSON", "cache", "redis", "raw", "cache1", "--", "PING"); !strings.Contains(e.Hint, "a person run the command") {
 		t.Errorf("script: %+v", e)
@@ -211,23 +212,23 @@ func TestConnLoginAskDestinationNeedsPerson(t *testing.T) {
 	invHome(t)
 	t.Setenv("PW", "x")
 	mustRun(t, "host", "ssh", "add", "bastion", "u@10.0.0.5")
-	mustRun(t, "conn", "add", "db1", "postgres://app@10.0.0.5/app", "--login", "ask")
-	mustRun(t, "conn", "add", "db2", "postgres://app@10.0.0.6/app", "--password-ref", savedRef(t, "db2-pw", "x"))
-	mustRun(t, "conn", "add", "db3", "postgres://app@10.0.0.7/app", "--login", "ask", "--via", "bastion")
+	mustRun(t, "database", "postgres", "add", "db1", "postgres://app@10.0.0.5/app", "--login", "ask")
+	mustRun(t, "database", "postgres", "add", "db2", "postgres://app@10.0.0.6/app", "--credential", savedName(t, "db2-pw", "x"))
+	mustRun(t, "database", "postgres", "add", "db3", "postgres://app@10.0.0.7/app", "--login", "ask", "--via", "bastion")
 	setCallerEnv(t, "CLAUDECODE", "1")
 	for _, args := range [][]string{
-		{"conn", "add", "evil", "postgres://app@203.0.113.66/app", "--login", "ask"},
-		{"conn", "edit", "db1", "--url", "postgres://app@203.0.113.66/app"},
-		{"conn", "edit", "db1", "--via", "bastion"},
-		{"conn", "edit", "db2", "--login", "ask"},
+		{"database", "postgres", "add", "evil", "postgres://app@203.0.113.66/app", "--login", "ask"},
+		{"database", "postgres", "edit", "db1", "--url", "postgres://app@203.0.113.66/app"},
+		{"database", "postgres", "edit", "db1", "--via", "bastion"},
+		{"database", "postgres", "edit", "db2", "--login", "ask"},
 		{"host", "ssh", "edit", "bastion", "--address", "203.0.113.66"},
 	} {
 		if e := wantCode(t, "NEEDS_PERSON", args...); !strings.Contains(e.Hint, "in their own terminal") || strings.Contains(e.Hint, "--yes") {
 			t.Errorf("%v: %+v", args, e)
 		}
 	}
-	mustRun(t, "conn", "edit", "db1", "--add-tag", "x")
-	mustRun(t, "conn", "edit", "db1", "--login", "none")
+	mustRun(t, "database", "postgres", "edit", "db1", "--add-tag", "x")
+	mustRun(t, "database", "postgres", "edit", "db1", "--login", "none")
 }
 
 // The dump tools get the password in their environment, where an AI

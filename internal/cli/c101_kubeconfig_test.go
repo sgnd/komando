@@ -36,7 +36,7 @@ func TestKubeconfigFilesAreGuarded(t *testing.T) {
 		if e == nil || e.Code != "SENSITIVE_FILE" {
 			t.Errorf("%s: want SENSITIVE_FILE, got %+v", field, e)
 		}
-		if d, _ := cliRun(t, "conn", "list"); d != nil && strings.Contains(strings.ToLower(toJSON(d)), "prod") {
+		if d, _ := cliRun(t, "list"); d != nil && strings.Contains(strings.ToLower(toJSON(d)), "prod") {
 			t.Errorf("%s: a conn was made: %v", field, d)
 		}
 	}

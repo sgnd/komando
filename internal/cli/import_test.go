@@ -190,14 +190,14 @@ func TestImportFileZillaRcloneDBeaver(t *testing.T) {
 // gets no such note.
 func TestImportDBeaverPasswordNote(t *testing.T) {
 	invHome(t)
-	mustRun(t, "conn", "add", "shop-prod", "postgres://me@other.lan:5432/shop")
+	mustRun(t, "database", "postgres", "add", "shop-prod", "postgres://me@other.lan:5432/shop")
 	d := mustRun(t, "import", "dbeaver", writeTemp(t, "data-sources.json", `{"connections":{
 		"a":{"name":"Shop prod","provider":"postgresql","configuration":{"host":"db.lan","port":"5432","database":"shop","user":"app"}},
 		"b":{"name":"Broken","provider":"postgresql","configuration":{"host":"db.lan","port":"not-a-port","database":"x","user":"app"}}}}`))
 	notes := fmt.Sprint(d["not_imported"])
 	if fmt.Sprint(d["conns"]) != "[shop-prod-2]" ||
-		!strings.Contains(notes, "shop-prod-2: set its password with `komando credential password add shop-prod-2-pass` and `komando conn edit shop-prod-2 --password-ref credential:shop-prod-2-pass`") ||
-		strings.Contains(notes, "conn edit shop-prod ") || strings.Contains(notes, "broken: set its password") {
+		!strings.Contains(notes, "shop-prod-2: set its password with `komando credential password add shop-prod-2-pass` and `komando database postgres edit shop-prod-2 --credential shop-prod-2-pass`") ||
+		strings.Contains(notes, "postgres edit shop-prod ") || strings.Contains(notes, "broken: set its password") {
 		t.Errorf("conns %v, notes %s", d["conns"], notes)
 	}
 }
@@ -239,5 +239,20 @@ func TestImportFileZillaStoresServerPassword(t *testing.T) {
 </Servers></FileZilla3>`))
 	if s, _ := d["secrets"].([]any); len(s) != 0 || !strings.Contains(fmt.Sprint(d["not_imported"]), `dropped password_ref "credential:web-pass"`) {
 		t.Errorf("second import: %v", d)
+	}
+}
+
+// An import never saves a recipe under a built-in snippet's name, as
+// `snippet create` does not: exec would refuse to run it (C721 I1).
+func TestImportSkipsBuiltinSnippetNames(t *testing.T) {
+	st := &store.State{Snippets: map[string]*store.Snippet{}}
+	plan := &importPlan{Recipes: []*store.Snippet{{Name: "logs", Command: "journalctl -n 5"}, {Name: "my-df", Command: "df -h"}}}
+	res := &importResult{}
+	got := vetImportRecipes(st, plan, true, res)
+	if len(got) != 1 || got[0].Name != "my-df" {
+		t.Errorf("imported %+v, want only my-df", got)
+	}
+	if len(res.Skipped) != 1 || res.Skipped[0].Name != "logs" || !strings.Contains(res.Skipped[0].Reason, "built-in snippet") {
+		t.Errorf("skipped %+v, want logs as a built-in snippet", res.Skipped)
 	}
 }

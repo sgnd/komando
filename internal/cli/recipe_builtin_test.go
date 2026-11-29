@@ -93,31 +93,18 @@ func compact(t *testing.T, b []byte) string {
 	return buf.String()
 }
 
-// Nothing reaches the engine while it is off, even with built-ins listed:
-// the name is a recipe name as before.
-func TestSnippetsOff(t *testing.T) {
-	if snippetsOn {
-		t.Fatal("snippetsOn is true: the built-ins stay unreachable until the v2.7 cut turns them on")
+// The engine is on: every built-in name is read as a built-in, never as
+// the name of a recipe (row C648).
+func TestSnippetsOn(t *testing.T) {
+	if !snippetsOn {
+		t.Fatal("snippetsOn is false: the built-ins are unreachable from the command line")
 	}
 	rs := startReplayServerWith(t, nil, replayStep{stdout: "x"})
+	_ = rs
 	for _, name := range builtinSnippets.Names() {
-		if _, e := snippetData(t, name, "dev"); e == nil || e.Code != recipeNotFound(name).Code {
-			t.Errorf("snippet exec %s with the engine off = %v, want %s", name, e, recipeNotFound(name).Code)
+		if _, e := snippetData(t, name, "dev"); e != nil && e.Code == recipeNotFound(name).Code {
+			t.Errorf("snippet exec %s is read as a recipe name: %v", name, e)
 		}
-	}
-	r, err := snippet.New(samples)
-	if err != nil {
-		t.Fatal(err)
-	}
-	was := builtinSnippets
-	builtinSnippets = r
-	t.Cleanup(func() { builtinSnippets = was })
-	_, e := snippetData(t, "svc-list", "dev")
-	if e == nil || e.Code != recipeNotFound("svc-list").Code {
-		t.Fatalf("snippet exec svc-list with the engine off = %v, want %s", e, recipeNotFound("svc-list").Code)
-	}
-	if len(rs.execs) != 0 {
-		t.Fatalf("the server ran %q with the engine off", rs.execs)
 	}
 }
 
@@ -261,8 +248,37 @@ func notWeaker(b snippet.Builtin) string {
 	} else if today := riskOfLine(line); int(b.Tier) < int(today.tier) {
 		return fmt.Sprintf("is %v, weaker than %q at %v", b.Tier, b.Replaces, today.tier)
 	}
+	if b.Tier == capability.Read {
+		for _, text := range b.Text {
+			if why := listsWithoutTheCache(text); why != "" {
+				return "is Read, but its text " + why
+			}
+		}
+	}
 	if len(b.Checks) == 0 {
 		return "carries no checks"
+	}
+	return ""
+}
+
+// indexCall is a package manager call that lists updates, and so refreshes
+// an expired index as root unless it is told not to; cacheOnly marks the
+// forms that do not ($CC and $ZN are -C and --no-refresh, or empty for a
+// refresh: TestReadPackageSnippetsNeverRefreshTheIndex runs them).
+var (
+	indexCall = regexp.MustCompile(`\b(check-update|list-updates|list-patches|updateinfo)\b`)
+	cacheOnly = regexp.MustCompile(`(^|\s)(-C|--no-refresh)(\s|$)|\$CC\b|\$ZN\b`)
+	// a call ends at ;, |, ||, && or a new line
+	callSep = regexp.MustCompile(`\|\||&&|;|\||\n`)
+)
+
+// listsWithoutTheCache says which call of a Read text lists updates in a
+// form that can refresh the package index, or "".
+func listsWithoutTheCache(text string) string {
+	for _, call := range callSep.Split(text, -1) {
+		if indexCall.MatchString(call) && !cacheOnly.MatchString(call) {
+			return "can refresh the package index (rule 3.1): " + strings.TrimSpace(call)
+		}
 	}
 	return ""
 }
@@ -1169,5 +1185,15 @@ func TestShapedSnippetCounts(t *testing.T) {
 	}
 	if n := len(recipes); n != 24 {
 		t.Errorf("%d text built-ins, want 24", n)
+	}
+}
+
+// With the engine on, a built-in snippet name runs the built-in before any
+// saved recipe, so a recipe saved under that name would never run: `snippet
+// create` refuses it as it refuses the name of a text built-in (row C648).
+func TestSnippetCreateRefusesABuiltinSnippetName(t *testing.T) {
+	invHome(t)
+	for _, name := range builtinSnippets.Names() {
+		wantCode(t, "SNIPPET_BUILTIN", "snippet", "create", name, "echo hi")
 	}
 }

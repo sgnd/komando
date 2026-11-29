@@ -15,8 +15,8 @@ import (
 
 // After a command a person ran at the terminal ends well, komando says on
 // stderr what usually comes next (a formHint's next), and after a command
-// it filled in, the line to type next time. `host show`, `conn show` and
-// `vpn show` end with the commands that work on that item. Nothing of this
+// it filled in, the line to type next time. The show of a server, a conn and
+// a VPN ends with the commands that work on that item. Nothing of this
 // is ever printed for an agent, a script or a pipe.
 
 // fillInfo is what promptFill saw of this command.
@@ -108,9 +108,6 @@ func nextLines(key, first string, args []string) []string {
 func verbNext(key string) []string {
 	w := strings.Fields(key)
 	if len(w) < 2 {
-		if key == "rename" {
-			return []string{"list NEW"}
-		}
 		return nil
 	}
 	noun, verb := strings.Join(w[:len(w)-1], " "), w[len(w)-1]
@@ -120,7 +117,7 @@ func verbNext(key string) []string {
 		return nil
 	}
 	show, list := cmdByKey(root, noun+" show"), cmdByKey(root, noun+" list")
-	inventory := slices.Contains([]string{"host", "conn", "vpn"}, w[0])
+	inventory := slices.Contains([]string{"host", "vpn"}, w[0]) || len(w) == 3 && slices.Contains(connTypes, w[0])
 	// sameFirst: c takes the same first argument as cmd (user list TARGET
 	// after user add TARGET USER), so {} fills it
 	sameFirst := func(c *cobra.Command) bool {
@@ -202,16 +199,18 @@ func useArgs(c *cobra.Command) []string {
 
 // showKinds are the commands that show one item, and its kind for
 // itemCommands; "" finds the kind in the inventory (a server, conn or VPN).
+// The show of every provider of a conn type joins it at start.
 var showKinds = map[string]string{
-	"host ssh show": "", "conn show": "",
-	"group list": "group", "credential key show": "key", "credential password show": "secret",
+	"host ssh show": "",
+	"group list":    "group", "credential key show": "key", "credential password show": "secret",
 	"credential token show": "secret", "config get": "setting",
 	"snippet show": "recipe",
 }
 
 // itemCommands are the commands that work on one item of a kind, {} the
-// item; the show commands in showKinds list them for a person. A conn
-// gets its family's (or its kind's, db:sqlite) list, then the conn list.
+// item, {TP} its type and provider; the show commands in showKinds list
+// them for a person. A conn gets its family's (or its kind's, db:sqlite)
+// list, then the entry list.
 var itemCommands = map[string][]string{
 	"server": {"logs {} --since 30m", "host ssh exec {} -- uptime", "host ssh shell {}",
 		"pkg upgradable {}", "docker ps {}", "fs list {} /etc", "copy ./FILE {}:/tmp/FILE",
@@ -221,21 +220,28 @@ var itemCommands = map[string][]string{
 	// a server tagged swarm is also a Docker Swarm manager
 	"swarm": {"cluster swarm raw {} -- service ls", "cluster swarm raw {} -- service logs SERVICE",
 		"cluster swarm raw {} --write -- service update --image IMAGE SERVICE"},
-	"conn": {"conn edit {}", "conn rename {} NEW", "conn rm {}", "test {}"},
-	"db:postgres": {"database postgres query {} \"select 1\"", "db schema {}", "db info {}", "db activity {}",
-		"database postgres backup {} --to backup.sql", "db user list {}", "database postgres shell {}"},
-	"db:mysql": {"database mysql query {} \"select 1\"", "db schema {}", "db info {}", "db activity {}",
-		"database mysql backup {} --to backup.sql", "db user list {}", "database mysql shell {}"},
-	"db:sqlserver": {"database sqlserver query {} \"select 1\"", "db schema {}", "db info {}", "db activity {}",
-		"db user list {}", "database sqlserver shell {}"},
-	"db:oracle": {"database oracle query {} \"select 1 from dual\"", "db schema {}", "db info {}", "db activity {}",
-		"db user list {}", "database oracle shell {}"},
-	"db:clickhouse": {"database clickhouse query {} \"select 1\"", "db schema {}", "db info {}", "db activity {}",
-		"db user list {}", "database clickhouse shell {}"},
-	"db:sqlite":    {"database sqlite query {} \"select 1\"", "db schema {}", "db info {}", "database sqlite backup {} --to backup.db", "database sqlite shell {}"},
-	"db:snowflake": {"database snowflake query {} \"select 1\"", "db schema {}", "db info {}", "db activity {}"},
-	"db:bigquery":  {"database bigquery query {} \"select 1\"", "db schema {}", "db info {}", "db activity {}"},
-	"db:mongodb":   {"database mongodb query {} '{\"find\": \"COLLECTION\", \"limit\": 10}'", "db schema {}", "db info {}"},
+	"entry": {"{TP} edit {}", "{TP} rename {} NEW", "{TP} remove {}", "test {}"},
+	"db:postgres": {"database postgres query {} \"select 1\"", "database postgres query {} \"select table_name from information_schema.tables where table_schema = 'public'\"",
+		"database postgres query {} \"select pid, usename, state, query from pg_stat_activity\"", "database postgres backup {} --to backup.sql",
+		"database postgres query {} \"select rolname, rolcanlogin from pg_roles\"", "database postgres shell {}"},
+	"db:mysql": {"database mysql query {} \"select 1\"", "database mysql query {} \"select table_name from information_schema.tables where table_schema = database()\"",
+		"database mysql query {} \"show processlist\"", "database mysql backup {} --to backup.sql",
+		"database mysql query {} \"select user, host from mysql.user\"", "database mysql shell {}"},
+	"db:sqlserver": {"database sqlserver query {} \"select 1\"", "database sqlserver query {} \"select name from sys.tables\"",
+		"database sqlserver query {} \"select session_id, status, command from sys.dm_exec_requests\"",
+		"database sqlserver query {} \"select name from sys.server_principals\"", "database sqlserver shell {}"},
+	"db:oracle": {"database oracle query {} \"select 1 from dual\"", "database oracle query {} \"select table_name from user_tables\"",
+		"database oracle query {} 'select sid, serial#, username, status from v$session'",
+		"database oracle query {} \"select username from all_users\"", "database oracle shell {}"},
+	"db:clickhouse": {"database clickhouse query {} \"select 1\"", "database clickhouse query {} \"show tables\"",
+		"database clickhouse query {} \"select query_id, user, query from system.processes\"",
+		"database clickhouse query {} \"show users\"", "database clickhouse shell {}"},
+	"db:sqlite": {"database sqlite query {} \"select 1\"", "database sqlite query {} \"select name from sqlite_master where type = 'table'\"",
+		"database sqlite backup {} --to backup.db", "database sqlite shell {}"},
+	"db:snowflake": {"database snowflake query {} \"select 1\"", "database snowflake query {} \"show tables\"",
+		"database snowflake query {} \"select query_id, user_name, execution_status from table(information_schema.query_history())\""},
+	"db:bigquery": {"database bigquery query {} \"select 1\"", "database bigquery query {} \"select table_name from DATASET.INFORMATION_SCHEMA.TABLES\""},
+	"db:mongodb":  {"database mongodb query {} '{\"find\": \"COLLECTION\", \"limit\": 10}'", "database mongodb query {} '{\"listCollections\": 1}'"},
 	"cache": {"cache redis raw {} -- PING", "cache redis raw {} -- INFO", "cache redis raw {} -- SCAN 0 MATCH 'user:*'",
 		"cache redis raw {} -- GET KEY", "cache redis raw {} --write -- SET KEY VALUE --dry-run", "cache redis raw {} --write -- DEL KEY --dry-run"},
 	"cache:memcached": {"cache memcached raw {} -- stats", "cache memcached raw {} -- stats items", "cache memcached raw {} -- get KEY"},
@@ -260,10 +266,17 @@ var itemCommands = map[string][]string{
 		"group create {} TARGET", "group remove {} TARGET", "group rename {} NEW"},
 	"key": {"credential key install {} TARGET", "credential key uninstall {} TARGET", "credential key edit {}",
 		"credential key rename {} NEW", "credential key remove {}"},
-	"secret": {"secret check {}", "credential password add {}", "credential password rename {} NEW", "secret cp {} NEW",
-		"credential password remove {}"},
+	"secret":  {"credential password add {}", "credential password rename {} NEW", "credential password remove {}"},
 	"setting": {"config set {} VALUE"},
 	"recipe":  {"snippet exec {} TARGET", "snippet create {} COMMAND --overwrite --dry-run", "snippet remove {}"},
+}
+
+func init() {
+	for _, l := range capability.All() {
+		if l.State == capability.Built && l.Key.Verb == "show" && l.Key.Area == "" && slices.Contains(connTypes, l.Key.Type) {
+			showKinds[l.Key.String()] = ""
+		}
+	}
 }
 
 // itemKinds are the itemCommands lists for name, shown by a command that
@@ -293,12 +306,18 @@ func itemKinds(st *store.State, kind, name string) []string {
 		if c.Kind == "s3" || c.Kind == "gcs" || c.Kind == "azblob" {
 			ks = append(ks, "storage:link") // only these sign links
 		}
-		return append(ks, "conn")
+		return append(ks, "entry")
 	}
 	if _, ok := st.Vpns[name]; ok {
 		return []string{"vpn"}
 	}
 	return nil
+}
+
+// entryPathOfName is the type and provider words of the saved conn called
+// name (database postgres); TYPE PROVIDER when there is none.
+func entryPathOfName(st *store.State, name string) string {
+	return strings.TrimPrefix(entryCmd(entryWords(st.Conns[name]), "", ""), "komando ")
 }
 
 // showCommands prints the commands for one item after a show command, for
@@ -320,6 +339,7 @@ func showCommands(cl *call, kind, name string) {
 		if v, ok := st.Vpns[name]; ok {
 			c = strings.ReplaceAll(c, "vpn KIND ", "vpn "+v.Kind+" ")
 		}
-		fmt.Fprintln(promptW(cl), "  komando "+strings.ReplaceAll(strings.ReplaceAll(c, "{}", name), "{P}", providerOfEntry(name)))
+		c = strings.ReplaceAll(strings.ReplaceAll(c, "{}", name), "{P}", providerOfEntry(name))
+		fmt.Fprintln(promptW(cl), "  komando "+strings.ReplaceAll(c, "{TP}", entryPathOfName(st, name)))
 	}
 }

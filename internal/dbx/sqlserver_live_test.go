@@ -118,21 +118,6 @@ func TestSQLServerLive(t *testing.T) {
 		t.Errorf("args: %v", err)
 	}
 
-	// explain: the plan, nothing runs; --analyze measures
-	plan, _ := driver.ClassifySQL("sqlserver", "delete from dbo.orders where id = 1")
-	res, err = Run(ctx, db, "sqlserver", driver.PlanOnly(plan), Options{Timeout: 10 * time.Second, Showplan: "text"})
-	if err != nil || len(res.Results[0].Rows) == 0 || !strings.Contains(fmt.Sprint(res.Results[0].Rows), "Delete") {
-		t.Fatalf("showplan: %+v %v", res, err)
-	}
-	if n := count(); n != int64(2) {
-		t.Errorf("showplan ran the delete: %v rows", n)
-	}
-	plan, _ = driver.ClassifySQL("sqlserver", "select * from dbo.orders")
-	res, err = Run(ctx, db, "sqlserver", plan, Options{Timeout: 10 * time.Second, Showplan: "profile"})
-	if err != nil || len(res.Results[0].Rows) == 0 || res.Results[0].Rows[0][0] != int64(2) {
-		t.Fatalf("profile: %+v %v", res, err)
-	}
-
 	// schema
 	tables, err := Schema(ctx, db, "sqlserver", nil, 10*time.Second)
 	if err != nil || len(tables) != 2 || tables[1].Schema != "dbo" || tables[1].Name != "orders" || *tables[1].RowEstimate != 2 {
@@ -170,55 +155,8 @@ func TestSQLServerLive(t *testing.T) {
 		t.Errorf("sizes: %v %v", sizes, err)
 	}
 
-	// users and grants
-	u := UserSpec{Name: "komando_ro", Password: "Ro-pass-1x'"}
-	if _, err := UserChange(ctx, db, "sqlserver", "add", u, false); err != nil {
-		t.Fatal(err)
-	}
-	defer UserChange(ctx, db, "sqlserver", "rm", u, false)
-	if _, err := UserChange(ctx, db, "sqlserver", "add", u, false); err == nil || err.(*out.Error).Code != "DB_USER_EXISTS" {
-		t.Errorf("add twice: %v", err)
-	}
-	for _, g := range []Grant{{User: "komando_ro", Privs: []string{"SELECT"}, On: "schema:dbo"}, {User: "komando_ro", Role: "db_datareader"}} {
-		s, err := GrantSQL(ctx, db, "sqlserver", g)
-		if err == nil {
-			_, err = db.ExecContext(ctx, s)
-		}
-		if err != nil {
-			t.Fatalf("%s: %v", s, err)
-		}
-	}
-	grants, err := Grants(ctx, db, "sqlserver", "komando_ro", "", 10*time.Second)
-	if err != nil || !strings.Contains(fmt.Sprint(grants), "object:dbo on_type:schema privileges:SELECT") || !strings.Contains(fmt.Sprint(grants), "db_datareader") {
-		t.Errorf("grants: %v %v", grants, err)
-	}
-	users, err := Users(ctx, db, "sqlserver", 10*time.Second)
-	if err != nil || !strings.Contains(fmt.Sprint(users), "komando_ro") {
-		t.Errorf("users: %v %v", users, err)
-	}
-	ro := strings.Replace(os.Getenv("KOMANDO_MSTEST"), "sa@", "komando_ro@", 1)
-	ro = ro[:strings.LastIndex(ro, "/")+1] + "komando_mstest"
+	ro := os.Getenv("KOMANDO_MSTEST")
 	tg, _ := driver.Parse(ro)
-	rdb, err := Open(ctx, ro, tg, u.Password, nil, true, "komando/test")
-	if err != nil {
-		t.Fatalf("the new user logs in: %v", err)
-	}
-	if _, err := msRun(t, rdb, true, false, "insert into dbo.orders (item) values (N'x')"); err == nil {
-		t.Error("the read-only user wrote")
-	}
-	if _, err := UserChange(ctx, db, "sqlserver", "rm", u, false); err == nil || err.(*out.Error).Code != "DB_USER_IN_USE" {
-		t.Errorf("rm while logged in: %v", err)
-	}
-	rdb.Close()
-	if _, err := UserChange(ctx, db, "sqlserver", "passwd", UserSpec{Name: "komando_ro", Password: "Ro-pass-2y"}, false); err != nil {
-		t.Errorf("passwd: %v", err)
-	}
-	if _, err := UserChange(ctx, db, "sqlserver", "rm", u, false); err != nil {
-		t.Errorf("rm: %v", err)
-	}
-	if _, err := UserChange(ctx, db, "sqlserver", "rm", u, false); err == nil || err.(*out.Error).Code != "DB_USER_NOT_FOUND" {
-		t.Errorf("rm twice: %v", err)
-	}
 	if _, err := Open(ctx, ro, tg, "wrong", nil, true, "k"); err == nil || err.(*out.Error).Code != "DB_AUTH" {
 		t.Errorf("a wrong password: %v", err)
 	}

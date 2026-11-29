@@ -25,7 +25,12 @@ var t3Cases = []struct {
 	{"registry.oci.image.delete", "the name a:1", []string{"registry", "oci", "image", "delete", "reg1", "a:1"}},
 	{"registry.oci.image.prune", "the name a", []string{"registry", "oci", "image", "prune", "reg1", "a", "--keep", "5"}},
 	{"database.postgres.restore", "the name db1", []string{"database", "postgres", "restore", "db1", "--from", "testdata/golden_restore.sql"}},
-	{"db.user.rm", "the name bob", []string{"db", "user", "rm", "db1", "bob"}},
+	{"database.postgres.user.add", "the name app_ro", []string{"database", "postgres", "user", "add", "db1", "app_ro", "--credential", "gsec"}},
+	{"database.postgres.user.edit", "the name app_ro", []string{"database", "postgres", "user", "edit", "db1", "app_ro", "--credential", "gsec"}},
+	// what db user rm and db kill asked before D3: query names the dropped
+	// user, and a session's end the conn
+	{"database.postgres.query", "the name bob", []string{"database", "postgres", "query", "db1", "--write", "DROP USER bob"}},
+	{"database.postgres.query", "the name db1", []string{"database", "postgres", "query", "db1", "--write", "select pg_terminate_backend(42)"}},
 	{"fs.rm", "the name /tmp/x", []string{"fs", "rm", "web1", "/tmp/x"}},
 	{"fs.rm", "the name /tmp/x", []string{"fs", "rm", "web1", "/tmp/x", "--recursive"}},
 	{"docker.rm", "the name c1", []string{"docker", "rm", "web1", "c1"}},
@@ -65,11 +70,11 @@ func TestT3AsksTheTypedName(t *testing.T) {
 	l := newLabCluster(t)
 	for _, a := range [][]string{
 		{"host", "ssh", "add", "web1", "u@127.0.0.1:1"},
-		{"conn", "add", "cache1", "redis://127.0.0.1:1/0"},
-		{"conn", "add", "db1", "postgres://u@127.0.0.1:1/app"},
-		{"conn", "add", "q1", "kafka://127.0.0.1:1"},
-		{"conn", "add", "st1", "sftp://u@127.0.0.1:1/up"},
-		{"conn", "add", "reg1", "registry://u@127.0.0.1:1?tls=false"},
+		{"cache", "redis", "add", "cache1", "redis://127.0.0.1:1/0"},
+		{"database", "postgres", "add", "db1", "postgres://u@127.0.0.1:1/app"},
+		{"queue", "kafka", "add", "q1", "kafka://127.0.0.1:1"},
+		{"storage", "sftp", "add", "st1", "sftp://u@127.0.0.1:1/up"},
+		{"registry", "oci", "add", "reg1", "registry://u@127.0.0.1:1?tls=false"},
 		{"import", "kubeconfig", l.kubeconfigFile(t, "    token: test-token-abcdef")},
 		{"credential", "password", "add", "gsec", "--from-env", "T3_SECRET"},
 		{"credential", "key", "create", "gkey"},

@@ -46,14 +46,14 @@ The flags you will use most:
 |------|--------------|
 | `-g`, `--group` / `-t`, `--tag` / `--label KEY=VALUE` | Sort servers so one [target](targets.md) can pick many. |
 | `--key NAME` / `--identity PATH` | Log in with a key from komando's key list (`komando credential key`), or with a key file. |
-| `--password-ref` / `--sudo-ref` | Where the login or sudo password is kept (see [Use a password](#use-a-password)). |
+| `--credential` / `--sudo-credential` | The saved credential that holds the login or sudo password (see [Use a password](#use-a-password)). |
 | `--login ask\|password\|key\|agent` | How komando logs in, in the same words `host ssh show` prints: `ask` (you type the password at every connect, never stored: see [Type the password each time](#type-the-password-each-time---login-ask)), `password` (a stored one, with `--ask-password` or `--password-ref`), `key` (with `--key` or `--identity`), `agent` (ssh-agent and `~/.ssh` only). |
 | `--via bastion` | Reach the server through other servers or a VPN first ([tunnels](tunnels.md)). |
 | `--protected` | Mark a production server (see [Protect a production server](#protect-a-production-server)). |
 | `-e`, `--env KEY=VALUE` | Export a variable before every command on this server. A value from the vault (`KEY=credential:NAME`) is left out of an AI agent's commands: the agent could read it back unmasked (`printenv KEY \| rev`). It goes to an agent's `exec` only when the agent adds `--yes` and you allow it in komando's window. |
 | `--notes TEXT` | Free notes; agents see them in `host ssh show`. |
 | `--port N` | The SSH port (default 22); same as `:N` after the address. |
-| `--overwrite` | Replace a server that already has this name. |
+| `--overwrite` | Replace a server that already has this name (a protected one stays protected). |
 
 komando checks what you save: the port (1-65535), the user name, that the
 address does not start with `-` (ssh would read it as an option), that
@@ -130,7 +130,7 @@ Each row is checked like `host ssh add`, and rows may use each other in `via`.
 komando checks every row before it writes anything: one bad row (an unknown
 column, a bad port, a `via` to a server that does not exist) stops the whole
 import and lists every problem. Servers that already exist are skipped;
-`--overwrite` replaces them (a protected one asks first). Lines starting
+`--overwrite` replaces them (a protected one asks first and stays protected). Lines starting
 with `#` are comments.
 
 Passwords never go into the file: point `password-ref` and `sudo-ref` at
@@ -195,13 +195,12 @@ The address, login, references, protected mark, groups, tags and labels
 stay. Servers, conns and tunnels that go through it (`--via`), and its exec
 sessions and tunnels, follow the new name in the same step. Pinned host keys belong
 to the address, so `host ssh trust` is not needed again. Renaming a protected
-server asks first. `conn rename` and `vpn KIND rename` do the same for conns and
-VPNs, `credential key rename` for a key, and `group rename` for a group.
+server asks first. `database KIND rename` (and the same on each other type) and
+`vpn KIND rename` do the same for conns and VPNs, `credential key rename` for a key, and `group rename` for a group.
 
-`komando rename OLD NEW` finds the kind for you: it renames the one
-server, conn, VPN, secret, key or group named OLD with that kind's own
-rename. When two kinds share the name, it names the two commands to pick
-from.
+There is no command that renames by name alone or by a starting prefix: use
+the rename command of each kind. `komando list` and `komando credential list`
+show the names.
 
 `credential key rename OLD NEW` renames one key: the servers that use it follow. A key
 komando made lives in the sealed store, so no file moves; a key you added
@@ -211,58 +210,6 @@ keep their comment; they still work, since the key itself does not change.
 `group rename OLD NEW` renames a group on every member (it asks first when
 a protected server or conn is in it). To merge two groups, use
 `group create NEW @OLD` and then `group remove OLD`.
-
-### Rename a whole project at once
-
-When a project or a customer gets a new name, `rename --starts-with` renames
-every server, conn, VPN, secret, key and group whose name starts with the
-old prefix, in one step:
-
-```bash
-komando rename --starts-with shop- acme-shop- --dry-run   # the old -> new list per kind, and every reference
-komando rename --starts-with shop- acme-shop-
-komando rename --starts-with shop- acme-shop- --in-notes --in-labels --dry-run   # notes and labels too: what changes, what is kept
-```
-
-- It renames every name that starts with `shop-`. When the old prefix
-  ends in `-`, the name without it is renamed too: group `shop`
-  becomes `acme-shop`. `--kind host,conn` renames only some kinds.
-- Every reference follows: `--via` paths (also a server in the middle
-  of one, as in `shop-vpn,shop-bastion`), password, sudo, key, preshared
-  key and passphrase references, `credential:NAME` options in conn URLs, the
-  key a server uses, group membership, exec sessions and tunnels. A key komando made
-  (`credential key create`) lives in the sealed store, so no file moves; a key file you
-  added stays where it is.
-- The protected mark, labels, notes and creation time stay.
-  Names inside URLs belong to the resource, not to komando, so in
-  `s3://shop-admin@shop-prod` the user and the bucket stay.
-- `--in-notes` also replaces old names in notes, and
-  `--in-labels` in label values (label names stay). Only what clearly means
-  an entry follows: server, conn, VPN and secret names as whole words, a
-  group written `@shop`, and a pattern such as `shop-db-*` when it matches
-  the same servers, conns and VPNs after the rename. These stay, because
-  they often mean something else: the old prefix without its `-` (`db shop`
-  is usually a database, not the group), group names without `@`, key
-  names (`bucket shop-dev`), and a name that is also the user, host, bucket
-  or database in a conn URL. The result lists each one under `kept`, with
-  the reason, so you can fix it by hand.
-- Without `--in-labels`, every label value that names
-  an old entry stays and is listed under `kept` with what it would become.
-  A conn's `host=` label matters: `komando doctor` reads it to warn when a
-  conn of a protected server is not protected itself. Without `--in-notes`,
-  one warning counts the notes that still name old entries.
-- It renames all or nothing. Your list and the vault are each written
-  once. When a new name is taken, or two old names would get one new name,
-  nothing changes (`NAME_TAKEN`, with every clash listed). A connected VPN
-  must go down first (`VPN_IN_USE`).
-- Protected servers and conns among them need one yes for the whole
-  command. An AI agent's `--yes` opens one window for a person, which says
-  how many protected entries it covers. Pointing a reference at the new
-  name of the same secret, key or VPN needs no yes: the same value goes to
-  the same place.
-- It is safe to repeat. When the new prefix starts with the old one
-  (`team-` to `team-ops-`), names that have the new prefix already are left
-  alone, so a second run changes nothing.
 
 ## Remove a server
 
@@ -277,7 +224,8 @@ komando host ssh remove 'tmp-*'
 
 A protected server asks first. A server that another server still reaches
 through `--via` is kept (`HOST_IN_USE`, which lists every one of them).
-`conn rm` works the same way for databases, caches and storage.
+`database KIND remove` works the same way for databases, and so do `cache`
+and `storage`.
 
 `host ssh remove` does not forget a server's pinned host key (see
 [Server keys](#server-keys-host-keys)).
@@ -309,8 +257,8 @@ komando credential key show deploy --reveal                 # a person: the priv
 ```
 
 Keys made with `credential key create` are sealed in komando's store (`store.db`); they
-are never written to a file. `host ssh-command` hands one to the running
-ssh-agent when another program needs it. RSA keys need at least 3072 bits.
+are never written to a file, so plain `ssh`, `scp` or `git` cannot use one: for
+those, use a key file of your own. RSA keys need at least 3072 bits.
 
 To use a key file you already have, add it to komando's key list. The file
 stays where it is. If it has a passphrase, store the passphrase in the vault first:
@@ -367,8 +315,14 @@ komando credential certificate add corp --key ~/corp-host-ca.pub --hosts '*.corp
 komando credential certificate add corp --from ~/.ssh/known_hosts   # its @cert-authority and @revoked lines
 komando credential certificate list
 komando credential certificate remove corp
-komando host ca revoke --key old-host-ca.pub   # never trust this key again (an @revoked line)
 ```
+
+To put a host key or a CA key on the never-trust list, write it as an
+`@revoked` line in a `known_hosts` file and give the file to
+`credential certificate add --from`. A file with only `@revoked` lines adds
+no CA and says `revoked`; each key gets an audit row (`revoked: true`). To stop
+trusting a CA, remove it (`credential certificate remove`) and sign the
+servers' keys again with another CA.
 
 A server whose name a CA's patterns match is asked for its host certificate
 first. A pin always wins: a pinned server's key, plain or inside a
@@ -388,7 +342,7 @@ that names no server is refused. Names match whatever their case and one
 trailing dot.
 Adding a CA trusts every server it ever signs, so only a person at a
 terminal can add one (`NEEDS_PERSON`); an AI agent may preview it with
-`--dry-run`, remove a CA and revoke a key, which only narrow trust.
+`--dry-run` and remove a CA, which only narrows trust.
 
 ### Lend a jump host your ssh-agent
 
@@ -405,9 +359,8 @@ komando host ssh edit bastion --unset forward-agent  # stop lending it
 Anyone who is root on that server can use your keys while komando is
 connected to it, so it is off by default, set per server, and turning it
 on asks you first (`SAFETY_SETTING`; an AI agent needs your yes in the
-window). `host ssh-command` adds `-o ForwardAgent=yes` for such a server.
-Your agent holds only the keys you added to it (`ssh-add`); keys komando
-keeps sealed are never in it unless `host ssh-command` put them there.
+window). Your agent holds only the keys you added to it (`ssh-add`); keys
+komando keeps sealed are never in it.
 
 ### Security keys (FIDO2)
 
@@ -470,8 +423,8 @@ komando credential password add web1-pass
 komando host ssh edit web1 --credential web1-pass
 ```
 
-A `--password-ref credential:NAME` whose secret is not in the vault yet gets a
-warning right away, with the `credential password add` command that stores it.
+A `--credential NAME` whose credential is not saved yet is refused at once,
+with the `credential password add` command that stores it.
 
 The password goes to the server's address on every login. So when an AI
 agent gives a server or conn a password reference, or moves one that has
@@ -500,13 +453,13 @@ komando host ssh edit web1 --login password --ask-password   # back to a stored 
 
 | `--login` | How komando logs in | Needs |
 |---|---|---|
-| `ask` | a person types the password at every connect; never stored | no `--password-ref` or `--ask-password` |
-| `password` | a stored password, no key | `--ask-password` or `--password-ref` (or one stored already) |
+| `ask` | a person types the password at every connect; never stored | no `--credential` or `--ask-password` |
+| `password` | a stored password, no key | `--ask-password` or `--credential` (or one stored already) |
 | `key` | a key komando names, then a stored password if there is one | `--key NAME` or `--identity PATH` (or one set already) |
 | `agent` | ssh-agent and the keys in `~/.ssh` | no key, identity or stored password |
 
 The settings say it on their own too: `--key` gives `key`,
-`--password-ref` gives `password`. `--login` clears what contradicts it
+`--credential` gives `password`. `--login` clears what contradicts it
 (`password` drops the key, `agent` drops the key and the stored password).
 A WinRM server logs in with a password: `password` or `ask`.
 
@@ -588,7 +541,7 @@ Switching a server to `--login ask` or `--login agent` unlinks its stored
 password. komando never deletes the secret itself: when no other server or
 conn uses it, the result names it in `secrets_unused` with the
 `komando credential password remove` that removes it. Setting a stored password later
-(`--password-ref`, `--ask-password`) ends `--login ask`. Changing the
+(`--credential`, `--ask-password`) ends `--login ask`. Changing the
 login of a protected server needs the same yes as any change to it.
 
 ### Two-factor logins
@@ -635,19 +588,19 @@ secrets, and where its key is kept) is on one page: [Secrets](secrets.md).
 
 ## Passwords from your password manager
 
-A password komando keeps for a server, a service or a VPN (`--password-ref`,
-`--sudo-ref`, `--psk-ref`, `--passphrase-ref`) is a credential:
-`credential:NAME`, saved with `komando credential password add NAME`. A reference to
-another store on such a flag (`env:VAR`, `op://...`) is refused with
-`REFERENCE_UNSUPPORTED`. A store that still holds one does not move to format 3:
+A password komando keeps for a server, a service or a VPN (`--credential`,
+`--sudo-credential`, `--psk-credential`, `--passphrase-credential`) is a credential:
+saved with `komando credential password add NAME` and named by NAME (kept as
+`credential:NAME`). A reference to another store on such a flag (`env:VAR`,
+`op://...`) is refused with `USAGE`. A store that still holds one does not move to format 3:
 the move changes nothing, names each server, service, VPN or key by kind and
 field, and gives the steps of the fix (the last v0.17 release and its install
-line, `komando secret set NAME` and `secret:NAME` there, then `komando update`
+line, `secret set NAME` and `secret:NAME` there, then `komando update`
 again). `komando doctor --dry-run` gives the same, so you can fix it before
 you update: see [Update to v0.18.0](install.md#update-to-v0180).
 
 Where komando reads a value for one command only (`--env` of `exec` and
-`secret run`, `--password-ref` of `db user add` and `db user passwd`), a
+`credential run`), a
 reference can also point at an environment variable, a file, or the
 password manager your team already uses:
 
@@ -707,7 +660,7 @@ address, `%p` the port, `%r` the user):
 komando host ssh add web1 ec2-user@i-0abc123 --ssm     # AWS Systems Manager: the address is the instance ID
 komando host ssh add web2 me@web2 --proxy-command 'gcloud compute start-iap-tunnel %h %p --listen-on-stdin --zone europe-west1-b'
 komando host ssh add db1 me@ssh.example.com --proxy-command 'cloudflared access ssh --hostname %h'
-komando conn add prod-db postgres://app@mydb.xyz.rds.amazonaws.com/app --via web1   # a database behind it
+komando database postgres add prod-db postgres://app@mydb.xyz.rds.amazonaws.com/app --via web1 # a database behind it
 ```
 
 A `--proxy-command` tool must be installed and logged in on this computer.
@@ -821,33 +774,6 @@ an AI agent cannot pin a first key by itself: `host ssh trust` needs your yes in
 komando's window, which shows the fingerprint to compare (with the default
 `accept-new` the first login pins it anyway).
 
-## Use OpenSSH with the same settings
-
-`host ssh-command` prints the `ssh` command that reaches a server with the
-same address, user, key, `known_hosts` file and `--via` path komando uses:
-
-```bash
-komando host ssh-command web1
-$(komando host ssh-command web1 -o text)      # open a shell with OpenSSH
-```
-
-Servers behind `--via` get one `ProxyCommand` per hop, so each hop uses its
-own key. A SOCKS VPN becomes `nc -X 5`. VPNs that run inside komando cannot
-be used by OpenSSH; use `komando host ssh shell SERVER` for those.
-
-A key made with `komando credential key create` is sealed in komando's store and is never
-written to a file. For OpenSSH, `host ssh-command` gives it to the ssh-agent
-your shell already runs (`SSH_AUTH_SOCK`), which keeps it for one hour, and
-the printed line picks it with its public key. With no ssh-agent it stops
-with `SSH_AGENT_NEEDED`: start one with `eval "$(ssh-agent)"`, or use
-`komando host ssh shell SERVER`.
-
-Only a person at a terminal can run `host ssh-command`: it writes a copy of
-the pinned host keys for OpenSSH, in a private temporary folder
-(`komando-ssh-*`). A line printed more than a day ago may stop working: the
-next `host ssh-command` removes copies that old. An AI agent gets `NEEDS_PERSON` and is
-told to use `komando host ssh exec` or `komando host ssh shell`.
-
 ## Limits
 
 - A server name uses letters, digits, `.`, `_` and `-` (see
@@ -855,7 +781,7 @@ told to use `komando host ssh exec` or `komando host ssh shell`.
   `azure`: `komando login aws` is the AWS login.
 - `--address` in `host ssh edit` works on one server only.
 - A key file added with `credential key add` is never moved or deleted by komando.
-- `--ask-password`, the login `komando test` keeps, `host ssh-command` and replacing a
+- `--ask-password`, the login `komando test` keeps and replacing a
   pinned host key (`host ssh trust --reset`) need a person at a terminal.
 - A `--login ask` server's password is typed by a person: a script, cron
   or CI job reaches it only through a `komando test` a person ran,
@@ -872,7 +798,10 @@ told to use `komando host ssh exec` or `komando host ssh shell`.
   account's files if that matters.
   On Windows, komando's password window is its approval window, so its
   buttons read Deny and "Allow once", and spaces around the password are
-  dropped.
+  dropped. On Linux and BSD the text shows in a window of its own, with a
+  second window for the password; both carry the same request tag in their
+  title, closing the text window cancels, and a second request waits until
+  the first one's windows have closed.
 - `op://` reads 1Password only through a 1Password Connect server: the
   1Password CLI is closed source, and komando uses only open-source parts.
 - The Azure CLI's saved token works for about an hour; komando does not run
@@ -896,7 +825,6 @@ told to use `komando host ssh exec` or `komando host ssh shell`.
 | `KEY_EXISTS` | `credential key create`, `credential key add` or `credential key rename` to a name that is taken | choose another name, or `komando credential key remove NAME` first |
 | `SECRET_DESTINATION` | an AI agent asked to send a password to a server | a person allows it in komando's window |
 | `SECRET_UNRESOLVED` | komando could not read a reference (no login for the password manager, or no such secret) | follow the hint: it names the logins that work |
-| `SSH_AGENT_NEEDED` | `host ssh-command` for a key komando made, with no ssh-agent running | `eval "$(ssh-agent)"`, or use `komando host ssh shell SERVER` |
-| `NEEDS_PERSON` | only a person at a terminal can do this (`host ssh trust --reset`, `host ssh-command`), or a `--login ask` server's password and nobody can type it, or its first connection (a host key nobody has logged in with), or an AI agent changed where its password goes (its address, port, user, `--via`, proxy command, a server or VPN on its way) | run the command in your own terminal, or `komando test SERVER` once |
+| `NEEDS_PERSON` | only a person at a terminal can do this (`host ssh trust --reset`), or a `--login ask` server's password and nobody can type it, or its first connection (a host key nobody has logged in with), or an AI agent changed where its password goes (its address, port, user, `--via`, proxy command, a server or VPN on its way) | run the command in your own terminal, or `komando test SERVER` once |
 | `DECLINED` | the person cancelled the password window of a `--login ask` server (or did so less than a minute ago) | a person runs `komando test SERVER` |
 | `IMPORT_INCOMPLETE` | some servers were not imported (listed under `skipped`) | fix them in the source and import again |

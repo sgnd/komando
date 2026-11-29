@@ -34,9 +34,9 @@ A server's login is kept by ` + "`komando test TARGET`" + `, and ` + "`komando t
 	// a new subcommand goes into loginClouds too, so no server takes its name
 	c.AddCommand(loginAWSCmd(cl),
 		loginNotBuiltCmd("gcp", "Google Cloud", "for now komando uses your Google application default credentials (GOOGLE_APPLICATION_CREDENTIALS, or the file gcloud saved), "+
-			"or a service account key: `komando credential password add gcs-key`, then `komando conn add NAME gs://BUCKET --password-ref credential:gcs-key`"),
+			"or a service account key: `komando credential password add gcs-key`, then `komando storage gcs add NAME gs://BUCKET --credential gcs-key`"),
 		loginNotBuiltCmd("azure", "Azure", "for now an Azure blob conn takes the storage account key or a SAS token: `komando credential token add blob-key`, then "+
-			"`komando conn add NAME azblob://ACCOUNT@CONTAINER --password-ref credential:blob-key`; Key Vault secrets use AZURE_TENANT_ID, AZURE_CLIENT_ID and AZURE_CLIENT_SECRET, a token the Azure CLI saved, or the machine's managed identity"))
+			"`komando storage azblob add NAME azblob://ACCOUNT@CONTAINER --credential blob-key`; Key Vault secrets use AZURE_TENANT_ID, AZURE_CLIENT_ID and AZURE_CLIENT_SECRET, a token the Azure CLI saved, or the machine's managed identity"))
 	return c
 }
 
@@ -178,8 +178,9 @@ func cloudNamed(st *store.State) []cloudEntry {
 // rename it.
 func cloudNameText(e cloudEntry) string {
 	word := map[string]string{"host": "server", "conn": "conn", "vpn": "VPN"}[e.kind]
-	return fmt.Sprintf("the %s %s has the name of a cloud login: `komando login %s` is the %s login, never this %s. Give it another name: `komando %s rename %s NEW`",
-		word, e.name, e.cloud, map[string]string{"aws": "AWS", "gcp": "Google Cloud", "azure": "Azure"}[e.cloud], word, e.kind, e.name)
+	st, _ := loadState()
+	return fmt.Sprintf("the %s %s has the name of a cloud login: `komando login %s` is the %s login, never this %s. Give it another name: `%s NEW`",
+		word, e.name, e.cloud, map[string]string{"aws": "AWS", "gcp": "Google Cloud", "azure": "Azure"}[e.cloud], word, entryVerbCmd(st, e.kind, e.name, "rename"))
 }
 
 // noteCloudNamed: `login CLOUD` is always the cloud login; an older entry

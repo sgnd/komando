@@ -1,5 +1,5 @@
 # bastion is reachable from the host; target and the data services are only
-# reachable through bastion (komando conns use --via bastion).
+# reachable through bastion (the e2e entries of those services use --via bastion).
 services:
   bastion:
     build: .

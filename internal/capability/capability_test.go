@@ -97,10 +97,15 @@ func TestChildren(t *testing.T) {
 var pairs = [][2]string{{"add", "remove"}, {"create", "remove|delete"}, {"start", "stop"},
 	{"install", "uninstall"}, {"backup", "restore"}}
 
+// unpaired are the type, area and verb whose pair is another leaf: a
+// database user is removed with DROP USER through query, which asks a
+// person for the user's name (decided 2026-11-29, D3).
+var unpaired = map[[3]string]bool{{"database", "user", "add"}: true}
+
 func TestPairs(t *testing.T) {
 	for _, l := range All() {
 		for _, p := range pairs {
-			if l.Verb != p[0] {
+			if l.Verb != p[0] || unpaired[[3]string{l.Type, l.Area, l.Verb}] {
 				continue
 			}
 			ok := false

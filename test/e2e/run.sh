@@ -60,6 +60,7 @@ login         | direct otp sso                                    | +hosts login
 systemd       |                                                   | +hosts systemd
 rhel          |                                                   | +hosts rhel
 wireguard     |                                                   | wireguard
+install       |                                                   | install
 '
 
 trim() { local s="$1"; s="${s#"${s%%[![:space:]]*}"}"; echo "${s%"${s##*[![:space:]]}"}"; }

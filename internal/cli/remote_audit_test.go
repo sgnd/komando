@@ -158,7 +158,7 @@ func TestScriptInputFlagsAndHiddenValues(t *testing.T) {
 			t.Errorf("%v: want HIDDEN_VALUE, got %+v", args, e)
 		}
 	}
-	mustRun(t, "conn", "add", "bk", "s3://AKIAEXAMPLE@shop-dev/backups?region=eu-west-1")
+	mustRun(t, "storage", "s3", "add", "bk", "s3://AKIAEXAMPLE@shop-dev/backups?region=eu-west-1")
 	for _, args := range [][]string{
 		{"copy", masked, "bk:", "--dry-run"},
 	} {
@@ -338,8 +338,8 @@ func wantCopyRecord(t *testing.T, what, op string, del, sudo bool) {
 
 func TestCopyAuditNamesTheOperation(t *testing.T) {
 	invHome(t)
-	mustRun(t, "conn", "add", "bk", "s3://AKIAEXAMPLE@shop-dev/backups?region=eu-west-1")
-	mustRun(t, "conn", "add", "bk2", "s3://AKIAEXAMPLE@shop-dr/backups?region=eu-west-1")
+	mustRun(t, "storage", "s3", "add", "bk", "s3://AKIAEXAMPLE@shop-dev/backups?region=eu-west-1")
+	mustRun(t, "storage", "s3", "add", "bk2", "s3://AKIAEXAMPLE@shop-dr/backups?region=eu-west-1")
 	one := &memBucket{objs: map[string]string{"db.sql": "x", "site/a.txt": "a"}}
 	two := &memBucket{objs: map[string]string{"gone.txt": "g"}}
 	withBuckets(t, map[string]*memBucket{"bk": one, "bk2": two})

@@ -17,8 +17,8 @@ func fillTest(t *testing.T) {
 	invHome(t)
 	mustRun(t, "host", "ssh", "add", "web1", "root@10.0.0.5")
 	mustRun(t, "host", "ssh", "add", "prod1", "root@10.0.0.6", "--protected")
-	mustRun(t, "conn", "add", "app-db", "postgres://app@10.0.0.9/app")
-	mustRun(t, "conn", "add", "cache1", "redis://127.0.0.1:6379")
+	mustRun(t, "database", "postgres", "add", "app-db", "postgres://app@10.0.0.9/app")
+	mustRun(t, "cache", "redis", "add", "cache1", "redis://127.0.0.1:6379")
 	saved := promptable
 	promptable = func(*call, string) bool { return true }
 	// promptFill parses the line's flags in tcl (--dry-run ...)
@@ -117,7 +117,7 @@ func TestPromptFillPicks(t *testing.T) {
 		t.Errorf("%v %v\n%s", got, err, drawn)
 	}
 	drawn = promptFake(t)
-	if _, err := promptFill(tcl, []string{"db", "info"}); err == nil || !strings.Contains(drawn.String(), "No databases yet: `komando database postgres add`") {
+	if _, err := promptFill(tcl, []string{"database", "postgres", "query"}); err == nil || !strings.Contains(drawn.String(), "No databases yet: `komando database postgres add`") {
 		t.Errorf("%v\n%s", err, drawn)
 	}
 }

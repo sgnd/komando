@@ -33,7 +33,7 @@ func loadState() (*store.State, error) { return store.Load() }
 // accepts them (docs/design/command-standard.md, S-3.1).
 var rmAliases = []string{"remove", "delete", "del"}
 
-// groupOnly marks a group of commands (`komando db`): run on its own it
+// groupOnly marks a group of commands (`komando host`): run on its own it
 // prints its help or a usage error.
 const groupOnly = "komando-group"
 
@@ -78,9 +78,6 @@ func applyConventions(c *cobra.Command) {
 			e := unknownCommandErr(callOf(cmd), cmd, args[0], args[1:])
 			if e.Suggestion == "" {
 				e.Hint = groupHas(cmd)
-			}
-			if h := inventoryVerbHint(cmd, args[0]); h != "" {
-				e.Hint = h + "; " + groupHas(cmd)
 			}
 			return e
 		}

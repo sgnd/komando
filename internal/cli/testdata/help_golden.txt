@@ -7,8 +7,9 @@ for people and AI agents alike.
 
 Start:
   komando host ssh add NAME ADDRESS   add a server
-  komando conn add NAME URL            add a database, cache, queue, storage,
-                                       cluster or registry
+  komando database postgres add NAME URL
+                                       add a database; caches, queues, storage,
+                                       clusters and registries add the same way
   komando import ssh-config            bring in the servers you already have
   komando list                         see everything komando knows about
   komando test TARGET                  check that it answers and lets you in
@@ -34,7 +35,7 @@ Servers:
 
 Data:
   cache        Caches (Redis, Valkey, memcached): save them, run commands
-  db           Databases: the schema, sessions, sizes and users
+  database     Databases: save them, query them, back them up and restore them
   queue        Queues (Kafka, RabbitMQ, NATS, SQS, Pub/Sub): read, send, manage
   storage      Buckets (S3, GCS, Azure) and file servers: browse, copy, remove
 
@@ -43,18 +44,15 @@ Platform:
   registry     Container registries: see images, copy them, clean up
 
 Inventory:
-  conn         Conns (databases, caches, queues, ...): add, change, remove
   export       Save servers, conns, VPNs, recipes and settings to a file
   group        Groups of servers, conns and VPNs: see and change who is in them
-  host         Servers in komando's list: add, change, check, remove
+  host         Servers in komando's list: SSH and Windows over WinRM
   import       Bring in what you have: ssh config, .pgpass, my.cnf, .env
-  rename       Rename one entry, or all names starting with OLD (--starts-with)
 
 Access:
   credential   Saved passwords, tokens, SSH keys and server CAs
-  login        Log in once to a server or a cloud account (person only)
-  logout       End server logins kept by `komando login` (--all for every one)
-  secret       Check or copy a saved password or token
+  login        Log in to a cloud account (person only)
+  logout       End a cloud login
   vpn          VPNs komando connects when a path needs one: add, connect, check
 
 Overview:
@@ -74,9 +72,6 @@ Setup:
   ssh-gate     Let an SSH key run komando here and nothing else (person only)
   update       Update komando to the newest release
   version      Print the komando version and its home folder
-
-Additional Commands:
-  database     Databases: save them, query them, back them up and restore them
 
 Flags:
       --connect-timeout duration   time to connect, like 30s (default: setting connect_timeout, 15s)
@@ -1668,7 +1663,7 @@ Settings:
   mask_personal    protected | all | off
       where AI agents see email addresses, phone numbers, card numbers and IBANs hidden: on protected servers and conns (the default), on all, or nowhere (less needs --yes)
   login_for        duration
-      how long `komando login SERVER` keeps a server's login for later commands (an AI agent's too)
+      how long `komando test TARGET` keeps a server's login for later commands (an AI agent's too)
   approval_languageauto | en | id
       the language of the approval window: auto follows the system language (Indonesian when it is id, else English)
   vpn_idle         duration, 0 = never
@@ -1841,297 +1836,6 @@ Global Flags (all of them: komando --help):
       --timeout duration       time limit per server, like 30s or 1h (default: setting default_timeout, 5m)
   -y, --yes[=true|false]       confirm a change on a protected target (an AI agent needs a person's yes)
 --- stderr
-### komando conn --help
-exit 0
---- stdout
-A conn is a database, cache, message queue, file storage, cluster or
-registry komando talks to directly. The kind comes from the URL scheme
-(`komando conn kinds` lists them). Passwords never go in the URL: store them
-with `komando credential password add` and pass --password-ref. Use --via
-HOST when the conn is only reachable from a server.
-
-Conns share names and selectors (@group, tag:x, glob, all) with servers.
-
-Usage:
-  komando conn [flags]
-  komando conn [command]
-
-Aliases:
-  conn, conns
-
-Examples:
-  komando conn add prod-db postgres://app@10.0.0.9/shop --password-ref credential:prod-db-pass
-  komando test prod-db                              # does it answer and let komando in?
-  komando conn edit prod-db --via web1 --dry-run
-  komando conn rm prod-db                           # from komando only
-
-Available Commands:
-  add         Add a conn (the URL scheme sets its kind)
-  edit        Change a conn (only the flags you pass change)
-  kinds       List the conn kinds komando knows and their URL schemes
-  list        List conns
-  rename      Rename a conn and every reference to it
-  rm          Remove conns (from komando only)
-  show        Show all settings of a conn (secrets as references, never values)
-  test        Check that conns answer and let you in
-
-Flags:
-  -h, --help[=true|false]   help for conn
-
-Global Flags (all of them: komando --help):
-      --dry-run[=true|false]   show what would run, changing nothing
-  -o, --output string          json or text (default $KOMANDO_OUTPUT, or
-                               text in a terminal, JSON when piped); database KIND
-                               query also takes csv and tsv
-      --timeout duration       time limit per server, like 30s or 1h (default: setting default_timeout, 5m)
-  -y, --yes[=true|false]       confirm a change on a protected target (an AI agent needs a person's yes)
-
-Use "komando conn [command] --help" for more information about a command.
---- stderr
-### komando conn add --help
-exit 0
---- stdout
-Add a conn (the URL scheme sets its kind).
-
-Safety: a change; try it with --dry-run first.
-
-Usage:
-  komando conn add NAME URL [flags]
-
-Examples:
-  komando conn add prod-db postgres://app@10.0.0.5:5432/app --via web1 --password-ref credential:prod-db-pass --protected
-  komando conn add prod-db postgres://app@10.0.0.5:5432/app --via web1 --password-ref credential:prod-db-pass --protected --dry-run
-  komando conn add shop mysql://shop@db.internal/shop --group shop
-  komando conn add local sqlite:///var/lib/app.db
-  komando conn add cache redis://default@10.0.0.7:6379/0 --via web1 --password-ref credential:redis-pass
-  komando conn add backups 's3://AKIAEXAMPLE@my-bucket/db?region=eu-west-1' --password-ref credential:s3-secret
-  komando conn add prod-db postgres://app@10.0.0.5/app --via web1 --ask-password   # type it now (hidden)
-  komando conn add prod-db postgres://app@10.0.0.5/app --via web1 --login ask      # type it at every connect; never stored
-
-Flags:
-      --ask-password[=true|false]   type the password now (hidden, a person at a terminal); it is stored in the vault as credential:NAME-pass and used as --password-ref
-  -g, --group strings               put it in these groups (comma-separated)
-  -h, --help[=true|false]           help for add
-      --label stringArray           label KEY=VALUE (repeatable) (default [])
-      --login string                how komando logs in, as show names it: ask (a person types the password at every connect; never stored), password (a stored one: with --ask-password or --password-ref); a server also takes key (with --key or --identity) and agent (ssh-agent and ~/.ssh only), a conn none (no password of komando's own)
-      --notes string                free-form notes (komando conn show shows them to people and agents)
-      --option stringArray          an option of this kind, KEY=VALUE (repeatable) (default [])
-      --overwrite[=true|false]      replace a conn that has the same name
-      --password-ref string         where the password is: credential:NAME (saved with komando credential password add NAME)
-      --protected[=true|false]      production: komando asks you before every change, and an AI agent needs your yes in a window
-  -t, --tag strings                 tags, like prod (comma-separated)
-      --via string                  reach it through these servers (bastions) or a VPN first, comma-separated path; no local port is opened
-
-Global Flags (all of them: komando --help):
-      --dry-run[=true|false]   show what would run, changing nothing
-  -o, --output string          json or text (default $KOMANDO_OUTPUT, or
-                               text in a terminal, JSON when piped); database KIND
-                               query also takes csv and tsv
-      --timeout duration       time limit per server, like 30s or 1h (default: setting default_timeout, 5m)
-  -y, --yes[=true|false]       confirm a change on a protected target (an AI agent needs a person's yes)
---- stderr
-### komando conn edit --help
-exit 0
---- stdout
-Change a conn (only the flags you pass change).
-
-Safety: a change; try it with --dry-run first; with --protected=false: it
-weakens a safety check: a person's yes (--yes).
-
-Usage:
-  komando conn edit NAME [flags]
-
-Examples:
-  komando conn edit prod-db --via bastion --add-tag critical --option statement_timeout=10s
-  komando conn edit prod-db --via bastion --add-tag critical --option statement_timeout=10s --dry-run
-  komando conn edit shop -g shop -t live          # -g/-t add a group/tag
-  komando conn edit prod-db --login ask           # never store its password; type it at every connect
-
-Flags:
-      --add-group strings           put it in these groups (comma-separated)
-      --add-tag strings             add these tags (comma-separated)
-      --ask-password[=true|false]   type the password now (hidden, a person at a terminal); it is stored in the vault as credential:NAME-pass and used as --password-ref
-  -h, --help[=true|false]           help for edit
-      --label stringArray           set label KEY=VALUE (an empty value removes it) (default [])
-      --login string                how komando logs in, as show names it: ask (a person types the password at every connect; never stored), password (a stored one: with --ask-password or --password-ref); a server also takes key (with --key or --identity) and agent (ssh-agent and ~/.ssh only), a conn none (no password of komando's own)
-      --notes string                free-form notes (komando conn show shows them to people and agents)
-      --option stringArray          set an option of this kind, KEY=VALUE (an empty value removes it) (default [])
-      --password-ref string         where the password is: credential:NAME (saved with komando credential password add NAME)
-      --protected[=true|false]      production: komando asks you before every change, and an AI agent needs your yes in a window
-      --rm-group strings            take it out of these groups
-      --rm-tag strings              remove these tags
-      --unset strings               clear these settings: via,password-ref,notes,protected
-      --url string                  new URL (the kind may change with the scheme)
-      --via string                  reach it through these servers (bastions) or a VPN first, comma-separated path; no local port is opened
-
-Global Flags (all of them: komando --help):
-      --dry-run[=true|false]   show what would run, changing nothing
-  -o, --output string          json or text (default $KOMANDO_OUTPUT, or
-                               text in a terminal, JSON when piped); database KIND
-                               query also takes csv and tsv
-      --timeout duration       time limit per server, like 30s or 1h (default: setting default_timeout, 5m)
-  -y, --yes[=true|false]       confirm a change on a protected target (an AI agent needs a person's yes)
---- stderr
-### komando conn kinds --help
-exit 0
---- stdout
-List the conn kinds komando knows and their URL schemes
-
-Usage:
-  komando conn kinds [flags]
-
-Examples:
-  komando conn kinds
-
-Flags:
-  -h, --help[=true|false]   help for kinds
-
-Global Flags (all of them: komando --help):
-      --dry-run[=true|false]   show what would run, changing nothing
-  -o, --output string          json or text (default $KOMANDO_OUTPUT, or
-                               text in a terminal, JSON when piped); database KIND
-                               query also takes csv and tsv
-      --timeout duration       time limit per server, like 30s or 1h (default: setting default_timeout, 5m)
-  -y, --yes[=true|false]       confirm a change on a protected target (an AI agent needs a person's yes)
---- stderr
-### komando conn list --help
-exit 0
---- stdout
-Same as `komando list kind:conn`.
-
-Usage:
-  komando conn list [TARGET] [flags]
-
-Aliases:
-  list, ls
-
-Examples:
-  komando conn list
-  komando conn list @prod
-
-Flags:
-  -h, --help[=true|false]   help for list
-  -n, --limit int           show at most this many items (0 = all)
-
-Global Flags (all of them: komando --help):
-      --dry-run[=true|false]   show what would run, changing nothing
-  -o, --output string          json or text (default $KOMANDO_OUTPUT, or
-                               text in a terminal, JSON when piped); database KIND
-                               query also takes csv and tsv
-      --timeout duration       time limit per server, like 30s or 1h (default: setting default_timeout, 5m)
-  -y, --yes[=true|false]       confirm a change on a protected target (an AI agent needs a person's yes)
---- stderr
-### komando conn rename --help
-exit 0
---- stdout
-Gives a conn a new name. Everything about it stays: URL, password
-reference, protected mark, groups, tags, labels and options. Tunnels to it
-follow the new name. Renaming a protected conn needs --yes.
-
-Safety: a change; try it with --dry-run first.
-
-Usage:
-  komando conn rename OLD NEW [flags]
-
-Aliases:
-  rename, mv
-
-Examples:
-  komando conn rename shop shop-prod
-  komando conn rename shop shop-prod --dry-run
-  komando conn rename prod-db main-db --dry-run
-  komando conn rename prod-db main-db --yes   # after a person's yes
-
-Flags:
-  -h, --help[=true|false]   help for rename
-
-Global Flags (all of them: komando --help):
-      --dry-run[=true|false]   show what would run, changing nothing
-  -o, --output string          json or text (default $KOMANDO_OUTPUT, or
-                               text in a terminal, JSON when piped); database KIND
-                               query also takes csv and tsv
-      --timeout duration       time limit per server, like 30s or 1h (default: setting default_timeout, 5m)
-  -y, --yes[=true|false]       confirm a change on a protected target (an AI agent needs a person's yes)
---- stderr
-### komando conn rm --help
-exit 0
---- stdout
-Remove conns (from komando only).
-
-Safety: a change; try it with --dry-run first; on a protected server or
-conn, a person's yes (--yes) as well.
-
-Usage:
-  komando conn rm TARGET... [flags]
-
-Aliases:
-  rm, remove, delete, del
-
-Examples:
-  komando conn rm shop-2
-  komando conn rm kind:redis --dry-run
-
-Flags:
-  -h, --help[=true|false]   help for rm
-
-Global Flags (all of them: komando --help):
-      --dry-run[=true|false]   show what would run, changing nothing
-  -o, --output string          json or text (default $KOMANDO_OUTPUT, or
-                               text in a terminal, JSON when piped); database KIND
-                               query also takes csv and tsv
-      --timeout duration       time limit per server, like 30s or 1h (default: setting default_timeout, 5m)
-  -y, --yes[=true|false]       confirm a change on a protected target (an AI agent needs a person's yes)
---- stderr
-### komando conn show --help
-exit 0
---- stdout
-Show all settings of a conn (secrets as references, never values)
-
-Usage:
-  komando conn show NAME [flags]
-
-Examples:
-  komando conn show prod-db
-
-Flags:
-  -h, --help[=true|false]   help for show
-
-Global Flags (all of them: komando --help):
-      --dry-run[=true|false]   show what would run, changing nothing
-  -o, --output string          json or text (default $KOMANDO_OUTPUT, or
-                               text in a terminal, JSON when piped); database KIND
-                               query also takes csv and tsv
-      --timeout duration       time limit per server, like 30s or 1h (default: setting default_timeout, 5m)
-  -y, --yes[=true|false]       confirm a change on a protected target (an AI agent needs a person's yes)
---- stderr
-### komando conn test --help
-exit 0
---- stdout
-Same as `komando test`.
-
-Usage:
-  komando conn test TARGET [flags]
-
-Aliases:
-  test, ping
-
-Examples:
-  komando conn test prod-db
-  komando conn test kind:postgres
-
-Flags:
-      --end[=true|false]    end the kept sessions of the servers named (every server when none is named), instead of testing
-  -h, --help[=true|false]   help for test
-      --wait duration       test again every few seconds until every target passes, for up to this long (like 5m)
-
-Global Flags (all of them: komando --help):
-      --dry-run[=true|false]   show what would run, changing nothing
-  -o, --output string          json or text (default $KOMANDO_OUTPUT, or
-                               text in a terminal, JSON when piped); database KIND
-                               query also takes csv and tsv
-      --timeout duration       time limit per server, like 30s or 1h (default: setting default_timeout, 5m)
-  -y, --yes[=true|false]       confirm a change on a protected target (an AI agent needs a person's yes)
---- stderr
 ### komando copy --help
 exit 0
 --- stdout
@@ -2246,11 +1950,12 @@ exit 0
 --- stdout
 Trusts the CA in --key (a .pub file) for the host names in --hosts, or reads
 the @cert-authority lines of a known_hosts file (--from); its @revoked lines
-go on the never-trust list. A pattern names at least the domain
-(*.corp.example, web*.corp.example, 10.1.2.*): '*' and '*.com' are refused.
---dry-run shows the patterns as they are kept and the servers they match
-now. Only a person at a terminal can add a CA: it trusts every server it
-ever signs.
+go on the never-trust list, each one with an audit row (revoked: true). A
+file with only @revoked lines revokes those keys and adds no CA. A pattern
+names at least the domain (*.corp.example, web*.corp.example, 10.1.2.*): '*'
+and '*.com' are refused. --dry-run shows the patterns as they are kept and
+the servers they match now. Only a person at a terminal can add a CA: it
+trusts every server it ever signs.
 
 Safety: only a person at a terminal can run it.
 
@@ -2404,10 +2109,9 @@ Global Flags (all of them: komando --help):
 exit 0
 --- stdout
 Makes a key pair like ssh-keygen and adds it to komando's key list. The
-private key is kept in komando's sealed store, never in a file: komando
-hands it to ssh-agent when another program needs it (host ssh-command). Put
-the public part on servers with `komando credential key install`. RSA keys
-need at least 3072 bits.
+private key is kept in komando's sealed store, never in a file. Put the
+public part on servers with `komando credential key install`. RSA keys need
+at least 3072 bits.
 
 Safety: a change; try it with --dry-run first.
 
@@ -2824,8 +2528,8 @@ at a terminal can add --reveal to print it; from a program without a
 terminal (the Komando Mac app), komando first asks the person in its own
 window. AI agents never get the value (they reference it as credential:NAME
 instead). A warning says when the value starts or ends with a space, tab or
-line break, a common cause of a failing login; 'komando secret check NAME'
-lets a person compare it.
+line break, a common cause of a failing login; set it again with `komando
+credential password add NAME` if that is not part of it.
 
 Usage:
   komando credential password show NAME [flags]
@@ -3029,8 +2733,8 @@ at a terminal can add --reveal to print it; from a program without a
 terminal (the Komando Mac app), komando first asks the person in its own
 window. AI agents never get the value (they reference it as credential:NAME
 instead). A warning says when the value starts or ends with a space, tab or
-line break, a common cause of a failing login; 'komando secret check NAME'
-lets a person compare it.
+line break, a common cause of a failing login; set it again with `komando
+credential password add NAME` if that is not part of it.
 
 Usage:
   komando credential token show NAME [flags]
@@ -3476,6 +3180,7 @@ Available Commands:
   shell       Open komando's SQL shell on a ClickHouse database (person only)
   show        Show a saved clickhouse database's settings (credentials as names)
   test        Check that a saved clickhouse database answers and lets you in
+  user        Database users: create one or set its password from a saved credential
 
 Flags:
   -h, --help[=true|false]   help for clickhouse
@@ -3797,6 +3502,92 @@ Flags:
       --end[=true|false]    end the session a person's login keeps open
   -h, --help[=true|false]   help for test
       --wait duration       wait this long for a person's sign-in
+
+Global Flags (all of them: komando --help):
+      --dry-run[=true|false]   show what would run, changing nothing
+  -o, --output string          json or text (default $KOMANDO_OUTPUT, or
+                               text in a terminal, JSON when piped); database KIND
+                               query also takes csv and tsv
+      --timeout duration       time limit per server, like 30s or 1h (default: setting default_timeout, 5m)
+  -y, --yes[=true|false]       confirm a change on a protected target (an AI agent needs a person's yes)
+--- stderr
+### komando database clickhouse user --help
+exit 0
+--- stdout
+Database users: create one or set its password from a saved credential
+
+Usage:
+  komando database clickhouse user [flags]
+  komando database clickhouse user [command]
+
+Examples:
+  komando database clickhouse user add events-ch app_ro --credential app-ro-pass --dry-run
+  komando database clickhouse user add events-ch app_ro --credential app-ro-pass --allow-dangerous
+  komando database clickhouse user edit events-ch app_ro --credential app-ro-pass-2 --dry-run
+  komando database clickhouse user edit events-ch app_ro --credential app-ro-pass-2 --allow-dangerous
+
+Available Commands:
+  add         Create a ClickHouse user with a saved password
+  edit        Set a ClickHouse user's password from a saved credential
+
+Flags:
+  -h, --help[=true|false]   help for user
+
+Global Flags (all of them: komando --help):
+      --dry-run[=true|false]   show what would run, changing nothing
+  -o, --output string          json or text (default $KOMANDO_OUTPUT, or
+                               text in a terminal, JSON when piped); database KIND
+                               query also takes csv and tsv
+      --timeout duration       time limit per server, like 30s or 1h (default: setting default_timeout, 5m)
+  -y, --yes[=true|false]       confirm a change on a protected target (an AI agent needs a person's yes)
+
+Use "komando database clickhouse user [command] --help" for more information about a command.
+--- stderr
+### komando database clickhouse user add --help
+exit 0
+--- stdout
+Create a ClickHouse user with a saved password.
+
+Safety: dangerous, it cannot be undone: a person types the name to go on,
+and an AI agent or a script needs --allow-dangerous.
+
+Usage:
+  komando database clickhouse user add NAME USER [flags]
+
+Examples:
+  komando database clickhouse user add events-ch app_ro --credential app-ro-pass --dry-run
+  komando database clickhouse user add events-ch app_ro --credential app-ro-pass --allow-dangerous   # after a person's yes
+
+Flags:
+      --credential string   the saved password the user gets (save it with komando credential password add NAME)
+  -h, --help[=true|false]   help for add
+
+Global Flags (all of them: komando --help):
+      --dry-run[=true|false]   show what would run, changing nothing
+  -o, --output string          json or text (default $KOMANDO_OUTPUT, or
+                               text in a terminal, JSON when piped); database KIND
+                               query also takes csv and tsv
+      --timeout duration       time limit per server, like 30s or 1h (default: setting default_timeout, 5m)
+  -y, --yes[=true|false]       confirm a change on a protected target (an AI agent needs a person's yes)
+--- stderr
+### komando database clickhouse user edit --help
+exit 0
+--- stdout
+Set a ClickHouse user's password from a saved credential.
+
+Safety: dangerous, it cannot be undone: a person types the name to go on,
+and an AI agent or a script needs --allow-dangerous.
+
+Usage:
+  komando database clickhouse user edit NAME USER [flags]
+
+Examples:
+  komando database clickhouse user edit events-ch app_ro --credential app-ro-pass-2 --dry-run
+  komando database clickhouse user edit events-ch app_ro --credential app-ro-pass-2 --allow-dangerous   # after a person's yes
+
+Flags:
+      --credential string   the saved password the user gets (save it with komando credential password add NAME)
+  -h, --help[=true|false]   help for edit
 
 Global Flags (all of them: komando --help):
       --dry-run[=true|false]   show what would run, changing nothing
@@ -4146,6 +3937,7 @@ Available Commands:
   shell       Open komando's SQL shell on a MySQL database (person only)
   show        Show a saved mysql database's settings (credentials as names)
   test        Check that a saved mysql database answers and lets you in
+  user        Database users: create one or set its password from a saved credential
 
 Flags:
   -h, --help[=true|false]   help for mysql
@@ -4575,6 +4367,94 @@ Global Flags (all of them: komando --help):
       --timeout duration       time limit per server, like 30s or 1h (default: setting default_timeout, 5m)
   -y, --yes[=true|false]       confirm a change on a protected target (an AI agent needs a person's yes)
 --- stderr
+### komando database mysql user --help
+exit 0
+--- stdout
+Database users: create one or set its password from a saved credential
+
+Usage:
+  komando database mysql user [flags]
+  komando database mysql user [command]
+
+Examples:
+  komando database mysql user add shop-mysql app_ro --credential app-ro-pass --dry-run
+  komando database mysql user add shop-mysql app_ro --credential app-ro-pass --allow-dangerous
+  komando database mysql user edit shop-mysql app_ro --credential app-ro-pass-2 --dry-run
+  komando database mysql user edit shop-mysql app_ro --credential app-ro-pass-2 --allow-dangerous
+
+Available Commands:
+  add         Create a MySQL user with a saved password
+  edit        Set a MySQL user's password from a saved credential
+
+Flags:
+  -h, --help[=true|false]   help for user
+
+Global Flags (all of them: komando --help):
+      --dry-run[=true|false]   show what would run, changing nothing
+  -o, --output string          json or text (default $KOMANDO_OUTPUT, or
+                               text in a terminal, JSON when piped); database KIND
+                               query also takes csv and tsv
+      --timeout duration       time limit per server, like 30s or 1h (default: setting default_timeout, 5m)
+  -y, --yes[=true|false]       confirm a change on a protected target (an AI agent needs a person's yes)
+
+Use "komando database mysql user [command] --help" for more information about a command.
+--- stderr
+### komando database mysql user add --help
+exit 0
+--- stdout
+Create a MySQL user with a saved password.
+
+Safety: dangerous, it cannot be undone: a person types the name to go on,
+and an AI agent or a script needs --allow-dangerous.
+
+Usage:
+  komando database mysql user add NAME USER [flags]
+
+Examples:
+  komando database mysql user add shop-mysql app_ro --credential app-ro-pass --dry-run
+  komando database mysql user add shop-mysql app_ro --credential app-ro-pass --allow-dangerous   # after a person's yes
+
+Flags:
+      --credential string   the saved password the user gets (save it with komando credential password add NAME)
+      --from-host string    where the user may connect from: the MySQL account host (default %, anywhere)
+  -h, --help[=true|false]   help for add
+
+Global Flags (all of them: komando --help):
+      --dry-run[=true|false]   show what would run, changing nothing
+  -o, --output string          json or text (default $KOMANDO_OUTPUT, or
+                               text in a terminal, JSON when piped); database KIND
+                               query also takes csv and tsv
+      --timeout duration       time limit per server, like 30s or 1h (default: setting default_timeout, 5m)
+  -y, --yes[=true|false]       confirm a change on a protected target (an AI agent needs a person's yes)
+--- stderr
+### komando database mysql user edit --help
+exit 0
+--- stdout
+Set a MySQL user's password from a saved credential.
+
+Safety: dangerous, it cannot be undone: a person types the name to go on,
+and an AI agent or a script needs --allow-dangerous.
+
+Usage:
+  komando database mysql user edit NAME USER [flags]
+
+Examples:
+  komando database mysql user edit shop-mysql app_ro --credential app-ro-pass-2 --dry-run
+  komando database mysql user edit shop-mysql app_ro --credential app-ro-pass-2 --allow-dangerous   # after a person's yes
+
+Flags:
+      --credential string   the saved password the user gets (save it with komando credential password add NAME)
+      --from-host string    where the user may connect from: the MySQL account host (default %, anywhere)
+  -h, --help[=true|false]   help for edit
+
+Global Flags (all of them: komando --help):
+      --dry-run[=true|false]   show what would run, changing nothing
+  -o, --output string          json or text (default $KOMANDO_OUTPUT, or
+                               text in a terminal, JSON when piped); database KIND
+                               query also takes csv and tsv
+      --timeout duration       time limit per server, like 30s or 1h (default: setting default_timeout, 5m)
+  -y, --yes[=true|false]       confirm a change on a protected target (an AI agent needs a person's yes)
+--- stderr
 ### komando database oracle --help
 exit 0
 --- stdout
@@ -4600,6 +4480,7 @@ Available Commands:
   shell       Open komando's SQL shell on an Oracle database (person only)
   show        Show a saved oracle database's settings (credentials as names)
   test        Check that a saved oracle database answers and lets you in
+  user        Database users: create one or set its password from a saved credential
 
 Flags:
   -h, --help[=true|false]   help for oracle
@@ -4930,6 +4811,92 @@ Global Flags (all of them: komando --help):
       --timeout duration       time limit per server, like 30s or 1h (default: setting default_timeout, 5m)
   -y, --yes[=true|false]       confirm a change on a protected target (an AI agent needs a person's yes)
 --- stderr
+### komando database oracle user --help
+exit 0
+--- stdout
+Database users: create one or set its password from a saved credential
+
+Usage:
+  komando database oracle user [flags]
+  komando database oracle user [command]
+
+Examples:
+  komando database oracle user add erp-oracle app_ro --credential app-ro-pass --dry-run
+  komando database oracle user add erp-oracle app_ro --credential app-ro-pass --allow-dangerous
+  komando database oracle user edit erp-oracle app_ro --credential app-ro-pass-2 --dry-run
+  komando database oracle user edit erp-oracle app_ro --credential app-ro-pass-2 --allow-dangerous
+
+Available Commands:
+  add         Create an Oracle user with a saved password
+  edit        Set an Oracle user's password from a saved credential
+
+Flags:
+  -h, --help[=true|false]   help for user
+
+Global Flags (all of them: komando --help):
+      --dry-run[=true|false]   show what would run, changing nothing
+  -o, --output string          json or text (default $KOMANDO_OUTPUT, or
+                               text in a terminal, JSON when piped); database KIND
+                               query also takes csv and tsv
+      --timeout duration       time limit per server, like 30s or 1h (default: setting default_timeout, 5m)
+  -y, --yes[=true|false]       confirm a change on a protected target (an AI agent needs a person's yes)
+
+Use "komando database oracle user [command] --help" for more information about a command.
+--- stderr
+### komando database oracle user add --help
+exit 0
+--- stdout
+Create an Oracle user with a saved password.
+
+Safety: dangerous, it cannot be undone: a person types the name to go on,
+and an AI agent or a script needs --allow-dangerous.
+
+Usage:
+  komando database oracle user add NAME USER [flags]
+
+Examples:
+  komando database oracle user add erp-oracle app_ro --credential app-ro-pass --dry-run
+  komando database oracle user add erp-oracle app_ro --credential app-ro-pass --allow-dangerous   # after a person's yes
+
+Flags:
+      --credential string   the saved password the user gets (save it with komando credential password add NAME)
+  -h, --help[=true|false]   help for add
+
+Global Flags (all of them: komando --help):
+      --dry-run[=true|false]   show what would run, changing nothing
+  -o, --output string          json or text (default $KOMANDO_OUTPUT, or
+                               text in a terminal, JSON when piped); database KIND
+                               query also takes csv and tsv
+      --timeout duration       time limit per server, like 30s or 1h (default: setting default_timeout, 5m)
+  -y, --yes[=true|false]       confirm a change on a protected target (an AI agent needs a person's yes)
+--- stderr
+### komando database oracle user edit --help
+exit 0
+--- stdout
+Set an Oracle user's password from a saved credential.
+
+Safety: dangerous, it cannot be undone: a person types the name to go on,
+and an AI agent or a script needs --allow-dangerous.
+
+Usage:
+  komando database oracle user edit NAME USER [flags]
+
+Examples:
+  komando database oracle user edit erp-oracle app_ro --credential app-ro-pass-2 --dry-run
+  komando database oracle user edit erp-oracle app_ro --credential app-ro-pass-2 --allow-dangerous   # after a person's yes
+
+Flags:
+      --credential string   the saved password the user gets (save it with komando credential password add NAME)
+  -h, --help[=true|false]   help for edit
+
+Global Flags (all of them: komando --help):
+      --dry-run[=true|false]   show what would run, changing nothing
+  -o, --output string          json or text (default $KOMANDO_OUTPUT, or
+                               text in a terminal, JSON when piped); database KIND
+                               query also takes csv and tsv
+      --timeout duration       time limit per server, like 30s or 1h (default: setting default_timeout, 5m)
+  -y, --yes[=true|false]       confirm a change on a protected target (an AI agent needs a person's yes)
+--- stderr
 ### komando database postgres --help
 exit 0
 --- stdout
@@ -4958,6 +4925,7 @@ Available Commands:
   shell       Open komando's SQL shell on a PostgreSQL database (person only)
   show        Show a saved postgres database's settings (credentials as names)
   test        Check that a saved postgres database answers and lets you in
+  user        Database users: create one or set its password from a saved credential
 
 Flags:
   -h, --help[=true|false]   help for postgres
@@ -5381,6 +5349,92 @@ Flags:
       --end[=true|false]    end the session a person's login keeps open
   -h, --help[=true|false]   help for test
       --wait duration       wait this long for a person's sign-in
+
+Global Flags (all of them: komando --help):
+      --dry-run[=true|false]   show what would run, changing nothing
+  -o, --output string          json or text (default $KOMANDO_OUTPUT, or
+                               text in a terminal, JSON when piped); database KIND
+                               query also takes csv and tsv
+      --timeout duration       time limit per server, like 30s or 1h (default: setting default_timeout, 5m)
+  -y, --yes[=true|false]       confirm a change on a protected target (an AI agent needs a person's yes)
+--- stderr
+### komando database postgres user --help
+exit 0
+--- stdout
+Database users: create one or set its password from a saved credential
+
+Usage:
+  komando database postgres user [flags]
+  komando database postgres user [command]
+
+Examples:
+  komando database postgres user add prod-db app_ro --credential app-ro-pass --dry-run
+  komando database postgres user add prod-db app_ro --credential app-ro-pass --allow-dangerous
+  komando database postgres user edit prod-db app_ro --credential app-ro-pass-2 --dry-run
+  komando database postgres user edit prod-db app_ro --credential app-ro-pass-2 --allow-dangerous
+
+Available Commands:
+  add         Create a PostgreSQL user with a saved password
+  edit        Set a PostgreSQL user's password from a saved credential
+
+Flags:
+  -h, --help[=true|false]   help for user
+
+Global Flags (all of them: komando --help):
+      --dry-run[=true|false]   show what would run, changing nothing
+  -o, --output string          json or text (default $KOMANDO_OUTPUT, or
+                               text in a terminal, JSON when piped); database KIND
+                               query also takes csv and tsv
+      --timeout duration       time limit per server, like 30s or 1h (default: setting default_timeout, 5m)
+  -y, --yes[=true|false]       confirm a change on a protected target (an AI agent needs a person's yes)
+
+Use "komando database postgres user [command] --help" for more information about a command.
+--- stderr
+### komando database postgres user add --help
+exit 0
+--- stdout
+Create a PostgreSQL user with a saved password.
+
+Safety: dangerous, it cannot be undone: a person types the name to go on,
+and an AI agent or a script needs --allow-dangerous.
+
+Usage:
+  komando database postgres user add NAME USER [flags]
+
+Examples:
+  komando database postgres user add prod-db app_ro --credential app-ro-pass --dry-run
+  komando database postgres user add prod-db app_ro --credential app-ro-pass --allow-dangerous   # after a person's yes
+
+Flags:
+      --credential string   the saved password the user gets (save it with komando credential password add NAME)
+  -h, --help[=true|false]   help for add
+
+Global Flags (all of them: komando --help):
+      --dry-run[=true|false]   show what would run, changing nothing
+  -o, --output string          json or text (default $KOMANDO_OUTPUT, or
+                               text in a terminal, JSON when piped); database KIND
+                               query also takes csv and tsv
+      --timeout duration       time limit per server, like 30s or 1h (default: setting default_timeout, 5m)
+  -y, --yes[=true|false]       confirm a change on a protected target (an AI agent needs a person's yes)
+--- stderr
+### komando database postgres user edit --help
+exit 0
+--- stdout
+Set a PostgreSQL user's password from a saved credential.
+
+Safety: dangerous, it cannot be undone: a person types the name to go on,
+and an AI agent or a script needs --allow-dangerous.
+
+Usage:
+  komando database postgres user edit NAME USER [flags]
+
+Examples:
+  komando database postgres user edit prod-db app_ro --credential app-ro-pass-2 --dry-run
+  komando database postgres user edit prod-db app_ro --credential app-ro-pass-2 --allow-dangerous   # after a person's yes
+
+Flags:
+      --credential string   the saved password the user gets (save it with komando credential password add NAME)
+  -h, --help[=true|false]   help for edit
 
 Global Flags (all of them: komando --help):
       --dry-run[=true|false]   show what would run, changing nothing
@@ -6172,6 +6226,7 @@ Available Commands:
   shell       Open komando's SQL shell on a SQL Server database (person only)
   show        Show a saved sqlserver database's settings (credentials as names)
   test        Check that a saved sqlserver database answers and lets you in
+  user        Database users: create one or set its password from a saved credential
 
 Flags:
   -h, --help[=true|false]   help for sqlserver
@@ -6502,352 +6557,24 @@ Global Flags (all of them: komando --help):
       --timeout duration       time limit per server, like 30s or 1h (default: setting default_timeout, 5m)
   -y, --yes[=true|false]       confirm a change on a protected target (an AI agent needs a person's yes)
 --- stderr
-### komando db --help
+### komando database sqlserver user --help
 exit 0
 --- stdout
-Look at a database's schema, sessions, locks, sizes and users. Add a
-database, query it, back it up and restore it with `komando database
-postgres` (or mysql, sqlserver, oracle, sqlite, mongodb, clickhouse,
-snowflake, bigquery): `komando database postgres add`, `komando database
-postgres query`.
-
-Each database is a conn: list them with `komando list kind:db`.
+Database users: create one or set its password from a saved credential
 
 Usage:
-  komando db [flags]
-  komando db [command]
-
-Aliases:
-  db, sql, dbs
+  komando database sqlserver user [flags]
+  komando database sqlserver user [command]
 
 Examples:
-  komando db schema prod-db users
-  komando db info prod-db
-  komando db activity prod-db
-  komando db user list prod-db
+  komando database sqlserver user add sales-mssql app_ro --credential app-ro-pass --dry-run
+  komando database sqlserver user add sales-mssql app_ro --credential app-ro-pass --allow-dangerous
+  komando database sqlserver user edit sales-mssql app_ro --credential app-ro-pass-2 --dry-run
+  komando database sqlserver user edit sales-mssql app_ro --credential app-ro-pass-2 --allow-dangerous
 
 Available Commands:
-  activity    Sessions running something now: pid, user, how long, what
-  explain     Show how the database would run a query (--analyze runs it and measures)
-  grant       Give a user privileges on a database, schema or table (or a role)
-  info        Show the version, size, connections and the replica role
-  kill        Stop a session's running query (--session ends the connection)
-  locks       Sessions waiting for a lock, and the session that holds it
-  revoke      Take privileges (or a role) away from a user
-  schema      List tables, or show columns and indexes of the named tables
-  sizes       Databases, and the biggest tables and indexes
-  user        Database users: see, add, change passwords, remove
-
-Flags:
-  -h, --help[=true|false]   help for db
-
-Global Flags (all of them: komando --help):
-      --dry-run[=true|false]   show what would run, changing nothing
-  -o, --output string          json or text (default $KOMANDO_OUTPUT, or
-                               text in a terminal, JSON when piped); database KIND
-                               query also takes csv and tsv
-      --timeout duration       time limit per server, like 30s or 1h (default: setting default_timeout, 5m)
-  -y, --yes[=true|false]       confirm a change on a protected target (an AI agent needs a person's yes)
-
-Use "komando db [command] --help" for more information about a command.
---- stderr
-### komando db activity --help
-exit 0
---- stdout
-Sessions running something now (pid, user, how long, what); --all includes
-idle ones.
-
-Usage:
-  komando db activity CONN [flags]
-
-Examples:
-  komando db activity prod-db
-  komando db activity prod-db --all
-
-Flags:
-  -a, --all[=true|false]    include idle sessions
-  -h, --help[=true|false]   help for activity
-  -n, --limit int           show at most this many sessions (0 = all)
-
-Global Flags (all of them: komando --help):
-      --dry-run[=true|false]   show what would run, changing nothing
-  -o, --output string          json or text (default $KOMANDO_OUTPUT, or
-                               text in a terminal, JSON when piped); database KIND
-                               query also takes csv and tsv
-      --timeout duration       time limit for each query (default 30s, or the conn's statement_timeout option)
-  -y, --yes[=true|false]       confirm a change on a protected target (an AI agent needs a person's yes)
---- stderr
-### komando db explain --help
-exit 0
---- stdout
-Show how the database would run a query (--analyze runs it and measures).
-
-Safety: a change; try it with --dry-run first; with --analyze, when the SQL
-deletes data: dangerous, it cannot be undone: a person types the name to go
-on, and an AI agent or a script needs --allow-dangerous; on a protected
-server or conn, a person's yes (--yes) as well.
-
-Usage:
-  komando db explain CONN SQL [flags]
-
-Examples:
-  komando db explain prod-db "select * from orders where user_id = 42"
-  komando db explain prod-db --analyze "select count(*) from orders"
-
-Flags:
-      --analyze[=true|false]   run the query and report real timings (a changing query then needs --write)
-      --arg stringArray        value for a placeholder ($1 in postgres, ? in mysql/sqlite, @p1 in sqlserver, :1 in oracle, {p1:String} in clickhouse, ? in snowflake and bigquery); repeat in order
-  -h, --help[=true|false]      help for explain
-  -n, --limit int              the most rows to return per statement (0 = no limit; --max-output caps the size too) (default 500)
-      --max-bytes bytes        BigQuery: the most a query may read, which BigQuery bills by, like 50GB (default 10GB; 0 = no cap)
-      --write[=true|false]     allow changes (runs in a normal transaction; combine with --dry-run to roll back)
-
-Global Flags (all of them: komando --help):
-      --dry-run[=true|false]   show what would run, changing nothing
-  -o, --output string          json or text (default $KOMANDO_OUTPUT, or
-                               text in a terminal, JSON when piped); database KIND
-                               query also takes csv and tsv
-      --timeout duration       time limit for each query (default 30s, or the conn's statement_timeout option)
-  -y, --yes[=true|false]       confirm a change on a protected target (an AI agent needs a person's yes)
---- stderr
-### komando db grant --help
-exit 0
---- stdout
-OBJECT for PostgreSQL: database:NAME, schema:NAME, table:[SCHEMA.]TABLE or
-all-tables:SCHEMA; --role ROLE makes the user a member of ROLE. For MySQL:
-DB.*, DB.TABLE or *.* (with --from-host for the account host). For
-ClickHouse: DB.*, DB.TABLE or *.*, or database:DB, table:DB.TABLE.
-Snowflake: not available (db user show reads them). BigQuery: not available
-(Google Cloud IAM). MongoDB: not available (db user show reads them; send
-grantRolesToUser with database mongodb query --write). --dry-run shows the
-statement.
-
-Safety: a change; try it with --dry-run first; on a protected server or
-conn, a person's yes (--yes) as well.
-
-Usage:
-  komando db grant CONN USER [flags]
-
-Examples:
-  komando db grant prod-db app_ro --privileges SELECT --on all-tables:public --dry-run   # shows the statement
-  komando db grant prod-db app_ro --privileges SELECT --on all-tables:public --allow-dangerous   # after a person's yes
-  komando db grant prod-db app_ro --role readers --dry-run
-  komando db grant prod-db app_ro --role readers --allow-dangerous   # after a person's yes
-  komando db grant prod-db app --privileges SELECT,INSERT,UPDATE --on 'shop.*' --dry-run
-  komando db grant prod-db app --privileges SELECT,INSERT,UPDATE --on 'shop.*' --allow-dangerous   # after a person's yes
-
-Flags:
-      --from-host string    MySQL: where the user connects from (the account host; default %)
-  -h, --help[=true|false]   help for grant
-      --on string           what the privileges are on (see above)
-      --privileges string   comma-separated: SELECT,INSERT,UPDATE,DELETE,... or ALL
-      --role string         make the user a member of this role
-
-Global Flags (all of them: komando --help):
-      --dry-run[=true|false]   show what would run, changing nothing
-  -o, --output string          json or text (default $KOMANDO_OUTPUT, or
-                               text in a terminal, JSON when piped); database KIND
-                               query also takes csv and tsv
-      --timeout duration       time limit for each query (default 30s, or the conn's statement_timeout option)
-  -y, --yes[=true|false]       confirm a change on a protected target (an AI agent needs a person's yes)
---- stderr
-### komando db info --help
-exit 0
---- stdout
-Show the version, size, connections and the replica role
-
-Usage:
-  komando db info CONN [flags]
-
-Examples:
-  komando db info prod-db
-
-Flags:
-  -h, --help[=true|false]   help for info
-
-Global Flags (all of them: komando --help):
-      --dry-run[=true|false]   show what would run, changing nothing
-  -o, --output string          json or text (default $KOMANDO_OUTPUT, or
-                               text in a terminal, JSON when piped); database KIND
-                               query also takes csv and tsv
-      --timeout duration       time limit for each query (default 30s, or the conn's statement_timeout option)
-  -y, --yes[=true|false]       confirm a change on a protected target (an AI agent needs a person's yes)
---- stderr
-### komando db kill --help
-exit 0
---- stdout
-Find the PID with `komando db activity` or `komando db locks`. Without
---session only the running query stops (its transaction rolls back) and the
-client stays connected. --dry-run shows the session it would stop. SQL
-Server can only end a session (KILL), so there it needs --session. On Oracle
-the PID is the SID that db activity shows. On ClickHouse it is the number db
-activity shows for the query (made from its query_id); ClickHouse stops
-queries, not connections, so there is no --session. On Snowflake, too, the
-PID is the number db activity shows for the query; --session ends its
-session (SYSTEM$ABORT_SESSION). On BigQuery it is the number db activity
-shows for a job, which db kill cancels (jobs.cancel); there is no --session.
-On MongoDB the PID is the opid that db activity shows; db kill stops that
-operation (killOp) and the client stays connected, so there is no --session.
-
-Safety: a change; try it with --dry-run first; on a protected server or
-conn, a person's yes (--yes) as well.
-
-Usage:
-  komando db kill CONN PID [flags]
-
-Examples:
-  komando db kill prod-db 4821 --dry-run
-  komando db kill prod-db 4821
-  komando db kill prod-db 4821 --session --dry-run
-  komando db kill prod-db 4821 --session --allow-dangerous   # after a person's yes
-
-Flags:
-  -h, --help[=true|false]      help for kill
-      --session[=true|false]   end the whole connection, not just its query
-
-Global Flags (all of them: komando --help):
-      --dry-run[=true|false]   show what would run, changing nothing
-  -o, --output string          json or text (default $KOMANDO_OUTPUT, or
-                               text in a terminal, JSON when piped); database KIND
-                               query also takes csv and tsv
-      --timeout duration       time limit for each query (default 30s, or the conn's statement_timeout option)
-  -y, --yes[=true|false]       confirm a change on a protected target (an AI agent needs a person's yes)
---- stderr
-### komando db locks --help
-exit 0
---- stdout
-Sessions waiting for a lock, and the session that holds it
-
-Usage:
-  komando db locks CONN [flags]
-
-Examples:
-  komando db locks prod-db
-
-Flags:
-  -h, --help[=true|false]   help for locks
-  -n, --limit int           show at most this many waiting sessions (0 = all)
-
-Global Flags (all of them: komando --help):
-      --dry-run[=true|false]   show what would run, changing nothing
-  -o, --output string          json or text (default $KOMANDO_OUTPUT, or
-                               text in a terminal, JSON when piped); database KIND
-                               query also takes csv and tsv
-      --timeout duration       time limit for each query (default 30s, or the conn's statement_timeout option)
-  -y, --yes[=true|false]       confirm a change on a protected target (an AI agent needs a person's yes)
---- stderr
-### komando db revoke --help
-exit 0
---- stdout
-OBJECT for PostgreSQL: database:NAME, schema:NAME, table:[SCHEMA.]TABLE or
-all-tables:SCHEMA; --role ROLE takes the user out of ROLE. For MySQL: DB.*,
-DB.TABLE or *.* (with --from-host for the account host). For ClickHouse:
-DB.*, DB.TABLE or *.*, or database:DB, table:DB.TABLE. Snowflake: not
-available (db user show reads them). BigQuery: not available (Google Cloud
-IAM). MongoDB: not available (db user show reads them; send grantRolesToUser
-with database mongodb query --write). --dry-run shows the statement.
-
-Safety: a change; try it with --dry-run first; on a protected server or
-conn, a person's yes (--yes) as well.
-
-Usage:
-  komando db revoke CONN USER [flags]
-
-Examples:
-  komando db revoke prod-db app_ro --privileges SELECT --on all-tables:public --dry-run   # shows the statement
-  komando db revoke prod-db app_ro --privileges SELECT --on all-tables:public --allow-dangerous   # after a person's yes
-  komando db revoke prod-db app_ro --role readers --dry-run
-  komando db revoke prod-db app_ro --role readers --allow-dangerous   # after a person's yes
-  komando db revoke prod-db app --privileges SELECT,INSERT,UPDATE --on 'shop.*' --dry-run
-  komando db revoke prod-db app --privileges SELECT,INSERT,UPDATE --on 'shop.*' --allow-dangerous   # after a person's yes
-
-Flags:
-      --from-host string    MySQL: where the user connects from (the account host; default %)
-  -h, --help[=true|false]   help for revoke
-      --on string           what the privileges are on (see above)
-      --privileges string   comma-separated: SELECT,INSERT,UPDATE,DELETE,... or ALL
-      --role string         take the user out of this role
-
-Global Flags (all of them: komando --help):
-      --dry-run[=true|false]   show what would run, changing nothing
-  -o, --output string          json or text (default $KOMANDO_OUTPUT, or
-                               text in a terminal, JSON when piped); database KIND
-                               query also takes csv and tsv
-      --timeout duration       time limit for each query (default 30s, or the conn's statement_timeout option)
-  -y, --yes[=true|false]       confirm a change on a protected target (an AI agent needs a person's yes)
---- stderr
-### komando db schema --help
-exit 0
---- stdout
-List tables, or show columns and indexes of the named tables
-
-Usage:
-  komando db schema CONN [TABLE...] [flags]
-
-Examples:
-  komando db schema prod-db
-  komando db schema prod-db users public.orders
-
-Flags:
-  -h, --help[=true|false]   help for schema
-
-Global Flags (all of them: komando --help):
-      --dry-run[=true|false]   show what would run, changing nothing
-  -o, --output string          json or text (default $KOMANDO_OUTPUT, or
-                               text in a terminal, JSON when piped); database KIND
-                               query also takes csv and tsv
-      --timeout duration       time limit for each query (default 30s, or the conn's statement_timeout option)
-  -y, --yes[=true|false]       confirm a change on a protected target (an AI agent needs a person's yes)
---- stderr
-### komando db sizes --help
-exit 0
---- stdout
-Databases, and the biggest tables and indexes
-
-Usage:
-  komando db sizes CONN [flags]
-
-Examples:
-  komando db sizes prod-db -n 10
-
-Flags:
-  -h, --help[=true|false]   help for sizes
-  -n, --limit int           how many tables and indexes (default 20)
-
-Global Flags (all of them: komando --help):
-      --dry-run[=true|false]   show what would run, changing nothing
-  -o, --output string          json or text (default $KOMANDO_OUTPUT, or
-                               text in a terminal, JSON when piped); database KIND
-                               query also takes csv and tsv
-      --timeout duration       time limit for each query (default 30s, or the conn's statement_timeout option)
-  -y, --yes[=true|false]       confirm a change on a protected target (an AI agent needs a person's yes)
---- stderr
-### komando db user --help
-exit 0
---- stdout
-Passwords come from a secret reference (--password-ref credential:NAME,
-vault:..., aws-sm:...), so they are never typed on a command line or shown.
-PostgreSQL gets a SCRAM-SHA-256 verifier komando computes, so the password
-itself never reaches the server or its logs. Adding a user or changing a
-password is a change (a production database asks first); removing one needs
---allow-dangerous.
-
-Usage:
-  komando db user [flags]
-  komando db user [command]
-
-Examples:
-  komando db user list prod-db
-  komando db user show prod-db app
-  komando db user add prod-db app --password-ref credential:app-pass --dry-run
-  komando db user add prod-db app --password-ref credential:app-pass --allow-dangerous
-
-Available Commands:
-  add         Create a user with a password from a secret reference
-  list        List the users and roles of a database
-  passwd      Set a user's password from a secret reference (rotation)
-  rm          Remove a database user
-  show        What a user may do: privileges on tables and databases, and its roles
+  add         Create a SQL Server user with a saved password
+  edit        Set a SQL Server user's password from a saved credential
 
 Flags:
   -h, --help[=true|false]   help for user
@@ -6857,149 +6584,63 @@ Global Flags (all of them: komando --help):
   -o, --output string          json or text (default $KOMANDO_OUTPUT, or
                                text in a terminal, JSON when piped); database KIND
                                query also takes csv and tsv
-      --timeout duration       time limit for each query (default 30s, or the conn's statement_timeout option)
+      --timeout duration       time limit per server, like 30s or 1h (default: setting default_timeout, 5m)
   -y, --yes[=true|false]       confirm a change on a protected target (an AI agent needs a person's yes)
 
-Use "komando db user [command] --help" for more information about a command.
+Use "komando database sqlserver user [command] --help" for more information about a command.
 --- stderr
-### komando db user add --help
+### komando database sqlserver user add --help
 exit 0
 --- stdout
-Create a user with a password from a secret reference.
-
-Safety: a change; try it with --dry-run first; on a protected server or
-conn, a person's yes (--yes) as well.
-
-Usage:
-  komando db user add CONN USER --password-ref REF [flags]
-
-Aliases:
-  add, create
-
-Examples:
-  komando db user add prod-db app_ro --password-ref credential:app-ro-pass --dry-run   # shows the statement
-  komando db user add prod-db app_ro --password-ref credential:app-ro-pass --allow-dangerous   # after a person's yes
-
-Flags:
-      --from-host string        MySQL: where the user may connect from (the account host; default %, anywhere)
-  -h, --help[=true|false]       help for add
-      --no-login[=true|false]   a role that cannot log in (a group to grant to users)
-      --password-ref string     the password: credential:NAME | vault:PATH#FIELD | aws-sm:NAME | ...
-
-Global Flags (all of them: komando --help):
-      --dry-run[=true|false]   show what would run, changing nothing
-  -o, --output string          json or text (default $KOMANDO_OUTPUT, or
-                               text in a terminal, JSON when piped); database KIND
-                               query also takes csv and tsv
-      --timeout duration       time limit for each query (default 30s, or the conn's statement_timeout option)
-  -y, --yes[=true|false]       confirm a change on a protected target (an AI agent needs a person's yes)
---- stderr
-### komando db user list --help
-exit 0
---- stdout
-List the users and roles of a database
-
-Usage:
-  komando db user list CONN [flags]
-
-Aliases:
-  list, ls
-
-Examples:
-  komando db user list prod-db
-
-Flags:
-  -h, --help[=true|false]   help for list
-  -n, --limit int           show at most this many users (0 = all)
-
-Global Flags (all of them: komando --help):
-      --dry-run[=true|false]   show what would run, changing nothing
-  -o, --output string          json or text (default $KOMANDO_OUTPUT, or
-                               text in a terminal, JSON when piped); database KIND
-                               query also takes csv and tsv
-      --timeout duration       time limit for each query (default 30s, or the conn's statement_timeout option)
-  -y, --yes[=true|false]       confirm a change on a protected target (an AI agent needs a person's yes)
---- stderr
-### komando db user passwd --help
-exit 0
---- stdout
-Set a user's password from a secret reference (rotation).
-
-Safety: a change; try it with --dry-run first; on a protected server or
-conn, a person's yes (--yes) as well.
-
-Usage:
-  komando db user passwd CONN USER --password-ref REF [flags]
-
-Examples:
-  komando db user passwd prod-db app_ro --password-ref credential:app-ro-pass-2 --dry-run
-  komando db user passwd prod-db app_ro --password-ref credential:app-ro-pass-2 --allow-dangerous   # after a person's yes
-
-Flags:
-      --from-host string      MySQL: where the user may connect from (the account host; default %, anywhere)
-  -h, --help[=true|false]     help for passwd
-      --password-ref string   the password: credential:NAME | vault:PATH#FIELD | aws-sm:NAME | ...
-
-Global Flags (all of them: komando --help):
-      --dry-run[=true|false]   show what would run, changing nothing
-  -o, --output string          json or text (default $KOMANDO_OUTPUT, or
-                               text in a terminal, JSON when piped); database KIND
-                               query also takes csv and tsv
-      --timeout duration       time limit for each query (default 30s, or the conn's statement_timeout option)
-  -y, --yes[=true|false]       confirm a change on a protected target (an AI agent needs a person's yes)
---- stderr
-### komando db user rm --help
-exit 0
---- stdout
-Remove a database user.
+Create a SQL Server user with a saved password.
 
 Safety: dangerous, it cannot be undone: a person types the name to go on,
-and an AI agent or a script needs --allow-dangerous; on a protected server
-or conn, a person's yes (--yes) as well.
+and an AI agent or a script needs --allow-dangerous.
 
 Usage:
-  komando db user rm CONN USER [flags]
-
-Aliases:
-  rm, remove, delete, del
+  komando database sqlserver user add NAME USER [flags]
 
 Examples:
-  komando db user rm prod-db old_app --dry-run   # shows the statement
-  komando db user rm prod-db old_app --allow-dangerous   # after a person's yes
+  komando database sqlserver user add sales-mssql app_ro --credential app-ro-pass --dry-run
+  komando database sqlserver user add sales-mssql app_ro --credential app-ro-pass --allow-dangerous   # after a person's yes
 
 Flags:
-      --from-host string    MySQL: where the user may connect from (the account host; default %, anywhere)
-  -h, --help[=true|false]   help for rm
+      --credential string   the saved password the user gets (save it with komando credential password add NAME)
+  -h, --help[=true|false]   help for add
 
 Global Flags (all of them: komando --help):
       --dry-run[=true|false]   show what would run, changing nothing
   -o, --output string          json or text (default $KOMANDO_OUTPUT, or
                                text in a terminal, JSON when piped); database KIND
                                query also takes csv and tsv
-      --timeout duration       time limit for each query (default 30s, or the conn's statement_timeout option)
+      --timeout duration       time limit per server, like 30s or 1h (default: setting default_timeout, 5m)
   -y, --yes[=true|false]       confirm a change on a protected target (an AI agent needs a person's yes)
 --- stderr
-### komando db user show --help
+### komando database sqlserver user edit --help
 exit 0
 --- stdout
-What a user may do: privileges on tables and databases, and its roles
+Set a SQL Server user's password from a saved credential.
+
+Safety: dangerous, it cannot be undone: a person types the name to go on,
+and an AI agent or a script needs --allow-dangerous.
 
 Usage:
-  komando db user show CONN USER [flags]
+  komando database sqlserver user edit NAME USER [flags]
 
 Examples:
-  komando db user show prod-db app_ro
+  komando database sqlserver user edit sales-mssql app_ro --credential app-ro-pass-2 --dry-run
+  komando database sqlserver user edit sales-mssql app_ro --credential app-ro-pass-2 --allow-dangerous   # after a person's yes
 
 Flags:
-      --from-host string    MySQL: where the user connects from (the account host; default %)
-  -h, --help[=true|false]   help for show
+      --credential string   the saved password the user gets (save it with komando credential password add NAME)
+  -h, --help[=true|false]   help for edit
 
 Global Flags (all of them: komando --help):
       --dry-run[=true|false]   show what would run, changing nothing
   -o, --output string          json or text (default $KOMANDO_OUTPUT, or
                                text in a terminal, JSON when piped); database KIND
                                query also takes csv and tsv
-      --timeout duration       time limit for each query (default 30s, or the conn's statement_timeout option)
+      --timeout duration       time limit per server, like 30s or 1h (default: setting default_timeout, 5m)
   -y, --yes[=true|false]       confirm a change on a protected target (an AI agent needs a person's yes)
 --- stderr
 ### komando docker --help
@@ -8121,7 +7762,7 @@ Global Flags (all of them: komando --help):
 ### komando host --help
 exit 0
 --- stdout
-Servers in komando's list: add, change, check, remove
+Servers in komando's list: SSH and Windows over WinRM
 
 Usage:
   komando host [flags]
@@ -8138,9 +7779,7 @@ Examples:
   komando host ssh remove web1                      # from komando only
 
 Available Commands:
-  ca          Never trust a host key or a CA key again
   ssh         SSH servers: save them, run commands on them, tunnel through them
-  ssh-command Print the OpenSSH command komando would use for a server (person only)
   winrm       Windows servers over WinRM: save them and run commands on them
 
 Flags:
@@ -8155,66 +7794,6 @@ Global Flags (all of them: komando --help):
   -y, --yes[=true|false]       confirm a change on a protected target (an AI agent needs a person's yes)
 
 Use "komando host [command] --help" for more information about a command.
---- stderr
-### komando host ca --help
-exit 0
---- stdout
-Puts a host key or a CA key on the never-trust list, as a @revoked line in
-known_hosts does. The CAs komando trusts are under `komando credential
-certificate`.
-
-Usage:
-  komando host ca [flags]
-  komando host ca [command]
-
-Examples:
-  komando host ca revoke --key old-ca.pub --dry-run
-  komando host ca revoke --key old-ca.pub
-  komando credential certificate list
-
-Available Commands:
-  revoke      Never trust a host key or a CA key again
-
-Flags:
-  -h, --help[=true|false]   help for ca
-
-Global Flags (all of them: komando --help):
-      --dry-run[=true|false]   show what would run, changing nothing
-  -o, --output string          json or text (default $KOMANDO_OUTPUT, or
-                               text in a terminal, JSON when piped); database KIND
-                               query also takes csv and tsv
-      --timeout duration       time limit per server, like 30s or 1h (default: setting default_timeout, 5m)
-  -y, --yes[=true|false]       confirm a change on a protected target (an AI agent needs a person's yes)
-
-Use "komando host ca [command] --help" for more information about a command.
---- stderr
-### komando host ca revoke --help
-exit 0
---- stdout
-Puts the key in FILE.pub on the never-trust list (an @revoked line): no
-server is reached with it as its host key, no certificate it signed or holds
-is trusted, and it cannot be pinned or added as a CA.
-
-Safety: a change; try it with --dry-run first.
-
-Usage:
-  komando host ca revoke --key FILE [flags]
-
-Examples:
-  komando host ca revoke --key old-ca.pub
-  komando host ca revoke --key old-ca.pub --dry-run
-
-Flags:
-  -h, --help[=true|false]   help for revoke
-      --key string          the public key file (.pub) never to trust
-
-Global Flags (all of them: komando --help):
-      --dry-run[=true|false]   show what would run, changing nothing
-  -o, --output string          json or text (default $KOMANDO_OUTPUT, or
-                               text in a terminal, JSON when piped); database KIND
-                               query also takes csv and tsv
-      --timeout duration       time limit per server, like 30s or 1h (default: setting default_timeout, 5m)
-  -y, --yes[=true|false]       confirm a change on a protected target (an AI agent needs a person's yes)
 --- stderr
 ### komando host ssh --help
 exit 0
@@ -8508,8 +8087,8 @@ Examples:
   komando host ssh shell db1
 
 Flags:
-      --attach string       come back to the session with this ID
   -h, --help[=true|false]   help for shell
+      --resume string       come back to the shell session with this ID
 
 Global Flags (all of them: komando --help):
       --dry-run[=true|false]   show what would run, changing nothing
@@ -8709,38 +8288,6 @@ Examples:
 Flags:
       --all[=true|false]    stop every tunnel
   -h, --help[=true|false]   help for stop
-
-Global Flags (all of them: komando --help):
-      --dry-run[=true|false]   show what would run, changing nothing
-  -o, --output string          json or text (default $KOMANDO_OUTPUT, or
-                               text in a terminal, JSON when piped); database KIND
-                               query also takes csv and tsv
-      --timeout duration       time limit per server, like 30s or 1h (default: setting default_timeout, 5m)
-  -y, --yes[=true|false]       confirm a change on a protected target (an AI agent needs a person's yes)
---- stderr
-### komando host ssh-command --help
-exit 0
---- stdout
-Prints the ssh command that reaches the server with the same address, user,
-key, known_hosts file and --via path komando uses. A server behind --via
-servers gets a ProxyCommand per hop (ssh -W), so every hop uses its own key.
-A SOCKS VPN becomes nc -X 5; VPNs that run inside komando cannot be used by
-OpenSSH: use `komando host ssh shell SERVER` for those. A key made with
-komando credential key create is never written to a file: it goes to your
-running ssh-agent (SSH_AUTH_SOCK) for one hour, and the line picks it by its
-public key.
-
-Safety: only a person at a terminal can run it.
-
-Usage:
-  komando host ssh-command NAME [flags]
-
-Examples:
-  komando host ssh-command web1
-  $(komando host ssh-command web1 -o text)      # open a shell with OpenSSH
-
-Flags:
-  -h, --help[=true|false]   help for ssh-command
 
 Global Flags (all of them: komando --help):
       --dry-run[=true|false]   show what would run, changing nothing
@@ -9169,27 +8716,21 @@ Global Flags (all of them: komando --help):
 ### komando login --help
 exit 0
 --- stdout
-Type the password and code once; for 8 hours your commands and your AI
-agent reuse that login. The safety rules, approvals and history of each
-command stay the same.
+komando login aws logs in to AWS IAM Identity Center (SSO).
 
 Safety: only a person at a terminal can run it.
 
-`komando logout SERVER` ends it sooner, and `komando status` lists the kept
-logins. A login to a jump host covers every server behind it. The 8 hours
-come from the login_for setting.
-
-komando login aws logs in to AWS IAM Identity Center (SSO).
+A server's login is kept by `komando test TARGET`, and `komando test --end`
+ends it.
 
 Usage:
-  komando login [SERVER] [flags]
+  komando login [flags]
   komando login [command]
 
 Examples:
-  komando login web1      # answer the code once; AI agents can then use web1
-  komando login web1 --dry-run
-  komando logout web1
-  komando login aws --profile prod
+  komando login aws --profile prod       # opens the browser; confirm the code shown
+  komando login aws                      # the profile in AWS_PROFILE, else default
+  komando login aws --profile prod --dry-run   # which sign-in page, without logging in
 
 Available Commands:
   aws         Log in to AWS IAM Identity Center for a profile (person only)
@@ -9247,29 +8788,25 @@ Global Flags (all of them: komando --help):
 ### komando logout --help
 exit 0
 --- stdout
-Ends what `komando login SERVER` keeps: the connection closes, and later
-commands to that server log in again (a two-factor server asks a person).
-`komando status` lists the logins that are kept. `komando logout aws` ends
-an AWS IAM Identity Center (SSO) login.
+komando logout aws ends an AWS IAM Identity Center (SSO) login.
 
-Safety: a change; try it with --dry-run first; on a protected server or
-conn, a person's yes (--yes) as well.
+Safety: a change; try it with --dry-run first.
+
+A server's login ends with `komando test --end`.
 
 Usage:
-  komando logout [SERVER...] [flags]
+  komando logout [flags]
   komando logout [command]
 
 Examples:
-  komando logout web1
-  komando logout web1 --dry-run
-  komando logout --all
   komando logout aws --profile prod
+  komando logout aws --all
+  komando logout aws --profile prod --dry-run
 
 Available Commands:
   aws         End an AWS IAM Identity Center (SSO) login
 
 Flags:
-      --all[=true|false]    end every kept server login
   -h, --help[=true|false]   help for logout
 
 Global Flags (all of them: komando --help):
@@ -13217,75 +12754,6 @@ Global Flags (all of them: komando --help):
       --timeout duration       time limit per server, like 30s or 1h (default: setting default_timeout, 5m)
   -y, --yes[=true|false]       confirm a change on a protected target (an AI agent needs a person's yes)
 --- stderr
-### komando rename --help
-exit 0
---- stdout
-Without --starts-with: renames the one server, conn, VPN, secret, key or
-group named OLD, as `komando host ssh rename` and the others do. When OLD
-names two kinds of entry (a server and a secret), it says which commands to
-use.
-
-Safety: a change; try it with --dry-run first.
-
-With --starts-with: renames every server, conn, VPN, secret, key and group
-whose name starts with OLD: OLD is replaced with NEW. When OLD ends in -,
-the name OLD without it is renamed too (--starts-with shop- acme-shop- turns
-group shop into acme-shop).
-
-Every reference follows, as with `komando host ssh rename` and `komando
-credential password rename`: --via paths, password, sudo, key, preshared key
-and passphrase references, credential:NAME options in conn URLs, the key a
-server uses, group membership, exec sessions and tunnels. A key komando made
-(credential key create) lives in the sealed store, so no file moves; a key
-file you added stays where it is. The protected mark, labels, notes and
-creation time stay. Names inside URLs (a bucket, a database user) are the
-resource's own and do not change.
-
---in-notes also replaces old names in notes, and --in-labels in label
-values: server, conn, VPN and secret names as whole words, a group written
-@NAME, and a pattern such as shop-db-* when it matches the same entries
-after the rename. OLD without its -, group names without @, key names, and a
-name that is also the user, host, bucket or database in a conn URL stay:
-they often mean something else. The result lists each one it keeps ("kept"),
-and each label value that names an old entry, with or without --in-labels.
-
-Everything changes in one step, or nothing does: a new name that is taken
-(or two old names that would get one new name) stops it before anything
-is written. When NEW starts with OLD, names that start with NEW already
-are left alone, so a second run changes nothing.
-
-Renaming protected servers and conns needs --yes once, for all of them (an
-AI agent's --yes opens one window for a person). See what would change with
---dry-run first. --kind renames only some kinds; references still follow. To
-rename one entry, use `komando host ssh rename`, `komando conn rename`, each
-VPN kind's rename (`komando vpn socks rename`), `komando credential password
-rename`, `komando credential key rename` or `komando group rename`.
-
-Usage:
-  komando rename OLD NEW [flags]
-
-Examples:
-  komando rename web1 web-01 --dry-run                 # one entry, whatever kind it is
-  komando rename --starts-with shop- acme-shop- --dry-run   # the old -> new list and every reference
-  komando rename --starts-with shop- acme-shop- --yes   # after a person's yes
-  komando rename --starts-with old-registry registry --kind conn,secret
-  komando rename --starts-with lab- test- --in-notes --in-labels --dry-run
-
-Flags:
-  -h, --help[=true|false]          help for rename
-      --in-labels[=true|false]     also replace old names in label values, as --in-notes does (label names stay)
-      --in-notes[=true|false]      also replace old names in notes (server, conn, VPN and secret names, @group, OLD* patterns)
-      --kind strings               rename only these kinds: host, conn, vpn, secret, key, group (default: all)
-      --starts-with[=true|false]   rename every name that starts with OLD
-
-Global Flags (all of them: komando --help):
-      --dry-run[=true|false]   show what would run, changing nothing
-  -o, --output string          json or text (default $KOMANDO_OUTPUT, or
-                               text in a terminal, JSON when piped); database KIND
-                               query also takes csv and tsv
-      --timeout duration       time limit per server, like 30s or 1h (default: setting default_timeout, 5m)
-  -y, --yes[=true|false]       confirm a change on a protected target (an AI agent needs a person's yes)
---- stderr
 ### komando schema --help
 exit 0
 --- stdout
@@ -13303,127 +12771,6 @@ Examples:
 Flags:
       --compact[=true|false]   only paths and short descriptions
   -h, --help[=true|false]      help for schema
-
-Global Flags (all of them: komando --help):
-      --dry-run[=true|false]   show what would run, changing nothing
-  -o, --output string          json or text (default $KOMANDO_OUTPUT, or
-                               text in a terminal, JSON when piped); database KIND
-                               query also takes csv and tsv
-      --timeout duration       time limit per server, like 30s or 1h (default: setting default_timeout, 5m)
-  -y, --yes[=true|false]       confirm a change on a protected target (an AI agent needs a person's yes)
---- stderr
-### komando secret --help
-exit 0
---- stdout
-Save a password once, then point to it as credential:NAME instead of typing
-it:
-  komando credential password add web1-pass
-  komando host ssh edit web1 --credential web1-pass
-
-komando shows a saved value only to a person: at a terminal with `credential
-password show --reveal`, or after "Allow once" in komando's window; never to
-an AI agent. `secret check` compares a value with the saved one without
-showing either. `credential password rename` and `secret cp` rename and
-copy.
-
-How it is stored: each secret sealed with AES-256-GCM in
-~/.komando/store.db. The random key is in the OS keychain (or in store.key
-where there is none, or with KOMANDO_KEYCHAIN=off), or comes from
-$KOMANDO_VAULT_PASS when that is set at first use (`config vault passphrase`
-changes it).
-
-A --password-ref (and the other -ref flags) can also read a password your
-team keeps elsewhere; komando reads it when needed and never stores it:
-  env:VAR  file:PATH  vault:PATH#FIELD  aws-sm:NAME[#KEY]  gcp-sm:NAME[@PROJECT]
-  azure-kv:VAULT/NAME[#KEY]  op://VAULT/ITEM/FIELD  bw://ITEM/FIELD  kdbx:FILE#GROUP/ENTRY
-
-Usage:
-  komando secret [flags]
-  komando secret [command]
-
-Aliases:
-  secret, secrets, vault
-
-Examples:
-  komando secret check db-pass   # type the value to compare, hidden
-  komando secret cp db-pass db-pass-old --dry-run
-  komando secret cp db-pass db-pass-old
-
-Available Commands:
-  check       Compare a typed value to a secret without showing either (person only)
-  cp          Copy a secret to a new name in the vault (value never shown)
-
-Flags:
-  -h, --help[=true|false]   help for secret
-
-Global Flags (all of them: komando --help):
-      --dry-run[=true|false]   show what would run, changing nothing
-  -o, --output string          json or text (default $KOMANDO_OUTPUT, or
-                               text in a terminal, JSON when piped); database KIND
-                               query also takes csv and tsv
-      --timeout duration       time limit per server, like 30s or 1h (default: setting default_timeout, 5m)
-  -y, --yes[=true|false]       confirm a change on a protected target (an AI agent needs a person's yes)
-
-Use "komando secret [command] --help" for more information about a command.
---- stderr
-### komando secret check --help
-exit 0
---- stdout
-Asks for a value (hidden, or from --from-env VAR or a pipe) and says whether
-it is the stored one. When it is not, it says how they differ (only spaces
-at the ends, only upper and lower case, or the number of characters), but
-never shows either value.
-
-Safety: only a person at a terminal can run it.
-
-Only a person can run it: for an AI agent, a yes/no answer about a value it
-picks would be a way to guess the secret one try at a time.
-
-Usage:
-  komando secret check NAME [flags]
-
-Examples:
-  komando secret check vpn-pass            # type or paste it after the prompt
-  pbpaste | komando secret check vpn-pass
-
-Flags:
-      --from-env string     read the value to compare from this environment variable
-  -h, --help[=true|false]   help for check
-
-Global Flags (all of them: komando --help):
-      --dry-run[=true|false]   show what would run, changing nothing
-  -o, --output string          json or text (default $KOMANDO_OUTPUT, or
-                               text in a terminal, JSON when piped); database KIND
-                               query also takes csv and tsv
-      --timeout duration       time limit per server, like 30s or 1h (default: setting default_timeout, 5m)
-  -y, --yes[=true|false]       confirm a change on a protected target (an AI agent needs a person's yes)
---- stderr
-### komando secret cp --help
-exit 0
---- stdout
-Stores the value of OLD under NEW as well. The value stays inside the vault:
-it is never printed, so an AI agent can do this too. Nothing that uses OLD
-changes.
-
-Safety: a change; try it with --dry-run first.
-
-When NEW exists already, --overwrite replaces its value; when a protected
-server or conn uses NEW, that also needs --yes.
-
-Usage:
-  komando secret cp OLD NEW [flags]
-
-Aliases:
-  cp, copy
-
-Examples:
-  komando secret cp db-pass db-pass-old
-  komando secret cp db-pass db-pass-old --dry-run
-  komando secret cp web-pass shared-pass --overwrite
-
-Flags:
-  -h, --help[=true|false]        help for cp
-      --overwrite[=true|false]   replace NEW when it exists (what uses NEW then gets the value of OLD)
 
 Global Flags (all of them: komando --help):
       --dry-run[=true|false]   show what would run, changing nothing
@@ -13758,7 +13105,7 @@ exit 0
 --- stdout
 Lists what still runs after the command that started it ended: VPN sessions
 (from vpn KIND start, or started by a command), server logins kept by
-`komando login SERVER`, AWS IAM Identity Center (SSO) logins of the profiles
+`komando test TARGET`, AWS IAM Identity Center (SSO) logins of the profiles
 in ~/.aws/config and when they end, tunnels, and the exec sessions started
 on servers. Nothing is contacted, so it is quick and works offline. An exec
 session is listed until `komando host ssh exec TARGET --attach ID --remove`

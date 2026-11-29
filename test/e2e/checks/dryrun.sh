@@ -46,7 +46,7 @@ if in_area data; then
 snap() { { $K export -o json 2>/dev/null | jget 'json.dumps({k: v for k, v in d["data"].items()}, sort_keys=True)'; $K credential list 2>/dev/null | jget 'json.dumps(sorted((s["name"], s.get("updated_at")) for s in d["data"]["secrets"]))'; $K config show 2>/dev/null | jget 'json.dumps(d["data"]["settings"], sort_keys=True)'; cat "$KOMANDO_HOME/runtime.json" 2>/dev/null || true; } | shasum | cut -d' ' -f1; }
 before=$(snap)
 dry host ssh add "$D" agent@127.0.0.1 >/dev/null
-dry conn add "$D" "postgres://app@127.0.0.1/app" >/dev/null
+dry database postgres add "$D" "postgres://app@127.0.0.1/app" >/dev/null
 dry group create "$D" direct >/dev/null
 dry config set parallel 3 >/dev/null
 dry policy create "$D" >/dev/null

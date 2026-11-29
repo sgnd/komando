@@ -121,7 +121,7 @@ func cloudRegistryLogin(cl *call, ctx context.Context, c *store.Conn, host strin
 			var re *registry.Error
 			if errors.As(err, &re) && (re.Status == 401 || re.Status == 403) {
 				return out.Errf(out.ExitConnect, "REGISTRY_AUTH",
-					"give the Azure login the AcrPull role on the registry (AcrPush to copy into it, AcrDelete to delete), or use a token or the admin user with --password-ref",
+					"give the Azure login the AcrPull role on the registry (AcrPush to copy into it, AcrDelete to delete), or use a token or the admin user with --credential",
 					"%s: %s", host, re.Message)
 			}
 			return registryErr(err)

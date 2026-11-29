@@ -37,7 +37,7 @@ func openQueue(cl *call, ctx context.Context, c *store.Conn, a *access, timeout 
 	case profile == "" && t.User != "":
 		return sqs.Open(ctx, t, a.Password, a.Dial, timeout, "komando/"+actor(cl))
 	case profile == "" && a.Password != "":
-		return nil, out.Usage("the conn %s has a password reference but no access key ID: use sqs://ACCESS_KEY_ID@%s, or drop the password reference (`komando conn edit %s --unset password-ref`) to log in with your AWS profile", c.Name, t.Region, c.Name)
+		return nil, out.Usage("the conn %s has a password reference but no access key ID: use sqs://ACCESS_KEY_ID@%s, or drop the password reference (`komando queue sqs edit %s --unset credential`) to log in with your AWS profile", c.Name, t.Region, c.Name)
 	case profile == "" && loopback(t.Address):
 		// an emulator at localhost (LocalStack, moto) takes any key;
 		// the AWS chain would first wait seconds for an EC2 instance role
