@@ -20,7 +20,7 @@ func FuzzMaskJSON(f *testing.F) {
 		if err != nil {
 			return
 		}
-		got := maskJSON(b)
+		got := maskJSON(b, true)
 		if !json.Valid(got) {
 			t.Fatalf("masked JSON is invalid:\n in %s\nout %s", b, got)
 		}

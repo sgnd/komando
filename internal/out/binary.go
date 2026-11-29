@@ -113,8 +113,9 @@ func (p *Printer) hideBase64JSON(b []byte) []byte {
 }
 
 // RedactJSON hides in a JSON document what this printer hides in its JSON
-// output, for a caller that shows the document as text too.
-func (p *Printer) RedactJSON(b []byte) []byte { return p.redactJSON(b) }
+// output, for a caller that shows the document as text too. The document is
+// not komando's envelope: it comes from outside, so it is its own root.
+func (p *Printer) RedactJSON(b []byte) []byte { return p.redactJSON(b, false) }
 
 // MaskJSONFields replaces, in a JSON document, the whole value of every
 // object key in names (lower case; at any depth) with label. A document

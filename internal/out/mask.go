@@ -219,7 +219,12 @@ var (
 // string is decoded, masked as text and encoded again, and a string under a
 // key that names a secret (password, token, ...) is hidden whole. Numbers,
 // keys and structure are left as they are, so the document stays valid.
-func maskJSON(b []byte) []byte {
+//
+// envelope says b is komando's own envelope ({"ok":...,"data":...}), written
+// by the printer. Only then may the rows of `credential list` stay readable
+// (ownCredentialRow). A document that came from outside (a MongoDB document
+// or reply) is not the envelope, whatever its keys: its root is its own.
+func maskJSON(b []byte, envelope bool) []byte {
 	var outb bytes.Buffer
 	lastKey := ""
 	var parents []string // the key each open object or array is the value of
@@ -276,7 +281,7 @@ func maskJSON(b []byte) []byte {
 		switch {
 		case key != "" && isValueOf(&outb) && secretKey.MatchString(key) && !keepValue(key, s) && s != "":
 			m = Hidden
-		case s != "" && underCredentials(parents) && !keepValue(key, s) && !plainCredKey.MatchString(key) && !ownCredentialRow(parents, arrays, key):
+		case s != "" && underCredentials(parents) && !keepValue(key, s) && !plainCredKey.MatchString(key) && !(envelope && ownCredentialRow(parents, arrays, key)):
 			// stored credentials in an object or a list: all of it
 			m = Hidden
 		case s != "" && key == "" && inList && secretKey.MatchString(parent) && !notSecretKey.MatchString(parent) && !ownList.MatchString(parent) && !keepValue(parent, s) && secretShaped(s):

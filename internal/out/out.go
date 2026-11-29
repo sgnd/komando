@@ -297,7 +297,10 @@ func (p *Printer) Redact(s string) string {
 	return s
 }
 
-func (p *Printer) redactJSON(b []byte) []byte {
+// redactJSON hides what this printer hides in a JSON document. envelope is
+// true for komando's own envelope (writeJSON, Event) and false for a document
+// from outside (RedactJSON); see maskJSON.
+func (p *Printer) redactJSON(b []byte, envelope bool) []byte {
 	if p.NoRedact {
 		return b
 	}
@@ -306,7 +309,7 @@ func (p *Printer) redactJSON(b []byte) []byte {
 		b = bytes.ReplaceAll(b, []byte(h.json), []byte(h.label))
 	}
 	if p.Mask {
-		b = maskJSON(b)
+		b = maskJSON(b, envelope)
 		if p.Personal {
 			b = maskPersonalJSON(b)
 		}
@@ -549,7 +552,7 @@ func (p *Printer) writeJSON(v any) {
 		enc.SetIndent("", "  ")
 	}
 	_ = enc.Encode(v)
-	_, _ = p.W.Write(p.redactJSON(b.Bytes()))
+	_, _ = p.W.Write(p.redactJSON(b.Bytes(), true))
 }
 
 // Event emits one NDJSON line (--stream and follow modes).
@@ -558,7 +561,7 @@ func (p *Printer) Event(v any) {
 	enc := json.NewEncoder(&b)
 	enc.SetEscapeHTML(false)
 	_ = enc.Encode(v)
-	_, _ = p.W.Write(p.redactJSON(b.Bytes()))
+	_, _ = p.W.Write(p.redactJSON(b.Bytes(), true))
 }
 
 // renderText is a generic fallback: JSON round-trip into maps and print

@@ -24,7 +24,7 @@ func TestAddValueHidesIt(t *testing.T) {
 	if strings.Contains(got, "outside-value") || got != "a="+Hidden+" b="+Hidden+" c=[credential:db]" {
 		t.Fatalf("Redact: %q", got)
 	}
-	if j := string(p.redactJSON([]byte(`{"v":"` + v + `"}`))); strings.Contains(j, v) {
+	if j := string(p.redactJSON([]byte(`{"v":"`+v+`"}`), true)); strings.Contains(j, v) {
 		t.Fatalf("JSON: %s", j)
 	}
 	// a vault value keeps its name; a short value is not hidden

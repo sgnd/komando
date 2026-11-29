@@ -81,7 +81,7 @@ func TestPrinterPersonalNeedsMask(t *testing.T) {
 	if got := (&Printer{Mask: true, Personal: true}).Redact(s); got != PersonalLabel(PersonalEmail) {
 		t.Errorf("Mask and Personal: %q", got)
 	}
-	b := (&Printer{Mask: true, Personal: true}).redactJSON([]byte(`{"e":"alice@example.com"}`))
+	b := (&Printer{Mask: true, Personal: true}).redactJSON([]byte(`{"e":"alice@example.com"}`), true)
 	if !strings.Contains(string(b), "[hidden: email]") {
 		t.Errorf("JSON: %s", b)
 	}

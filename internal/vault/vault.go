@@ -41,6 +41,9 @@ type entry struct {
 
 	id   string // its record in the sealed store
 	kind string // its credential's kind (store.CredPassword ...); empty for the approval seed
+	// takeKind: a copy or a move onto a name that is stored: the value is
+	// the source's, so its password or token kind replaces the old one
+	takeKind bool
 }
 
 type Info struct {
@@ -429,7 +432,7 @@ func copyEntry(w store.Write, from, to string, overwrite, move bool) error {
 			return err
 		}
 		// the value did not change, so neither does its UpdatedAt
-		f.Entries[to] = &entry{Nonce: nonce, Data: a.Seal(nil, nonce, pt, []byte(to)), UpdatedAt: e.UpdatedAt, kind: copyKind(e.kind)}
+		f.Entries[to] = &entry{Nonce: nonce, Data: a.Seal(nil, nonce, pt, []byte(to)), UpdatedAt: e.UpdatedAt, kind: copyKind(e.kind), takeKind: true}
 		if move {
 			delete(f.Entries, from)
 		}

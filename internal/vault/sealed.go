@@ -140,6 +140,9 @@ func putValue(tx *sealdb.Tx, name string, e *entry, row *valueRow) error {
 		return err
 	} else if ok {
 		c, id = r.cred, r.id // a credential with no value yet (an outside item, a key) takes one
+		if e.takeKind && e.kind != "" && (c.Kind == store.CredPassword || c.Kind == store.CredToken) {
+			c.Kind = e.kind // a copy over a password or a token brings its own kind
+		}
 	}
 	c.Name, c.Value, c.UpdatedAt = name, &v, e.UpdatedAt
 	b, err := json.Marshal(c)
