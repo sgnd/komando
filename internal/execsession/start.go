@@ -86,7 +86,11 @@ func StartScript(s Start) (string, error) {
 // is written also after a stop's killed mark, which a stop that signalled
 // nothing takes back (the run ended on its own meanwhile). After a stop or
 // the timeout the capper still busy at that point is ended (KILL, it
-// ignores TERM): nothing writes into the folder once exit is there.
+// ignores TERM): nothing writes into the folder once exit is there. A
+// capper ended after head reached the cap still gets truncated (1: wc never
+// finished its count). The KILL loses what head still buffers (up to 4
+// KiB): only when a process of the run outlived the stop and holds the
+// output.
 func wrapper(s Start) string {
 	watch, end := watcher(s.Timeout, s.SudoGuard)
 	// the group's TERM (a stop, the timeout) ends the run, not its ending: the
@@ -97,7 +101,8 @@ func wrapper(s Start) string {
 		`{ trap '' TERM; head -c ` + strconv.FormatInt(s.LogMax, 10) + ` > "$d/out.log"; n=$(wc -c | tr -d ' '); [ "$n" = 0 ] || echo "$n" > "$d/truncated"; } < "$d/.o" & k=$!; ` +
 		`exec > "$d/.o" 2>&1; umask "$1"; ` + s.Run + `; umask 077; ` + watch + end +
 		`exec > /dev/null 2>&1; i=0; while kill -0 $k 2>/dev/null && [ $i -lt 3 ]; do sleep 1; i=$((i+1)); done; ` +
-		`[ ! -s "$d/killed" ] || ! kill -0 $k 2>/dev/null || { t=$(ks_tree $k); kill -KILL $k $t 2>/dev/null; wait $k 2>/dev/null; }; ` +
+		`[ ! -s "$d/killed" ] || ! kill -0 $k 2>/dev/null || { t=$(ks_tree $k); kill -KILL $k $t 2>/dev/null; wait $k 2>/dev/null; ` +
+		`[ -e "$d/truncated" ] || [ "$(wc -c < "$d/out.log" | tr -d ' ')" -lt ` + strconv.FormatInt(s.LogMax, 10) + ` ] || echo 1 > "$d/truncated"; }; ` +
 		`rm -f "$d/env" "$d/in" "$d/pw" "$d/.o"; echo $c > "$d/exit.tmp" && mv "$d/exit.tmp" "$d/exit"`
 }
 

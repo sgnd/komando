@@ -273,7 +273,10 @@ Good to know:
   running session (`SESSION_BUSY`): stop it first.
 - A stopped run keeps its output up to the stop, and `--attach ID` says it
   was stopped and with which signal. `--signal KILL` gives the run no
-  ending: output the server still held can be lost. `--signal` takes TERM
+  ending: output the server still held can be lost. After a stop or the
+  `--timeout`, when a process of the run outlives it and still holds the
+  output open, up to 4 KiB of the run's last output can be lost: nothing
+  writes into the session once it has ended. `--signal` takes TERM
   or KILL: a run in a session ignores INT and QUIT (it runs in the
   background) and HUP (nohup). A run still running 5 seconds after the
   stop gives `SESSION_STILL_BUSY`: it may still be ending, so wait for it

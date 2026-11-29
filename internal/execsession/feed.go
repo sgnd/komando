@@ -34,15 +34,22 @@ func SudoGuard(inner string, timeout time.Duration) string {
 // root's PID could lead another group. It ignores its own group TERM (in
 // a trap, macOS's bash 3.2 crashes on it). The input reaches the run on fd
 // 3, since a background command's stdin is /dev/null. Its timer sends the
-// guard USR1 and ends with the guard or a TERM. A trap can end a wait after
-// the shell reaped the run: the last wait reads the code it keeps (127
-// where it keeps none).
-const guardScript = TreeScript + `; g=$1; l=; if kill -0 -"$g" 2>/dev/null; then l=1; fi; c=; s=; ` +
+// guard USR1 and ends with the guard or a TERM. It signals only while it is
+// still the guard's child: a guard that died alone left its PID free for
+// another process, which the timer, as root, could end. It holds none of
+// the run's output, so a guard that died alone does not keep the output
+// open. ks_ppid reads the parent like ks_pgid the group. A trap can end a
+// wait after the shell reaped the run: the last wait reads the code it
+// keeps (127 where it keeps none).
+const guardScript = TreeScript + `; ` +
+	`ks_ppid() { if [ -r "/proc/$1/stat" ]; then sed 's/.*) //' "/proc/$1/stat" 2>/dev/null | cut -d' ' -f2; ` +
+	`else ps -o ppid= -p "$1" 2>/dev/null | tr -d ' '; fi; }; ` +
+	`g=$1; l=; if kill -0 -"$g" 2>/dev/null; then l=1; fi; c=; s=; ` +
 	`t() { [ -z "$c" ] || kill -TERM $c 2>/dev/null; }; ` +
 	`u() { if [ -n "$l" ]; then trap '' TERM; kill -TERM -$g 2>/dev/null; trap t TERM; else k=$(ks_tree $c); kill -TERM $c $k 2>/dev/null; fi; }; ` +
 	`trap t TERM; trap u USR1; ` +
 	`exec 3<&0; sh -c "$2" sh <&3 3<&- & c=$!; exec 3<&-; ` +
-	`if [ "$3" -gt 0 ]; then ( trap 'kill $x 2>/dev/null; exit 0' TERM; sleep $(($3 + 1)) & x=$!; wait $x; kill -USR1 $$ 2>/dev/null ) & s=$!; fi; ` +
+	`if [ "$3" -gt 0 ]; then ( trap 'kill $x 2>/dev/null; exit 0' TERM; p=$(exec sh -c 'echo $PPID'); sleep $(($3 + 1)) & x=$!; wait $x; [ "$(ks_ppid "$p")" != "$$" ] || kill -USR1 $$ ) </dev/null >/dev/null 2>&1 & s=$!; fi; ` +
 	`wait $c 2>/dev/null; e=$?; while kill -0 $c 2>/dev/null; do wait $c 2>/dev/null; e=$?; done; ` +
 	`wait $c 2>/dev/null; r=$?; [ $r -eq 127 ] || e=$r; [ -z "$s" ] || kill $s 2>/dev/null; exit $e`
 
