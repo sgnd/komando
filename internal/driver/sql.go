@@ -179,6 +179,18 @@ func splitSQL(sql string, d dialect) (stmts []string, toks [][]token, err error)
 					"write the statement without /*! ... */: MySQL runs what is inside, so komando cannot check it",
 					"executable comments (/*! ... */) are not allowed")
 			}
+			if d.execComments && i+2 < n && sql[i+2] == '+' {
+				// MySQL reads an optimizer hint with its quoted strings,
+				// so a */ inside one does not end it
+				body := sql[i+3:]
+				if end := strings.Index(body, "*/"); end >= 0 {
+					body = body[:end]
+				}
+				if strings.ContainsAny(body, "'\"`") {
+					return nil, nil, hiddenCode("write the hint without quotes, or leave it out: MySQL reads quoted text inside /*+ ... */, so komando cannot tell where the hint ends",
+						"an optimizer hint /*+ ... */ holds a quote")
+				}
+			}
 			if i, err = d.skipComment(sql, i); err != nil {
 				return nil, nil, err
 			}
