@@ -213,14 +213,18 @@ own tool, is allowed when this list names it:
 `audit check`, `config approval-code`, `config vault keychain/passphrase`.
 [schema: allow-list]
 
-**S-3.4** In a family noun (`db`, `cache`, `queue`, `storage`, `cluster`,
-`registry`) the verbs of a provider (`database postgres`, `cache redis`) act on the
-entry itself (`add`, `edit`, `show`, `rename`, `remove`) or on what is inside
-it (`query`, `object list`). Testing is `test TARGET` and listing is `list`, at
-the top. `<family> PROVIDER add` typed alone asks that kind's own questions
+**S-3.4** Every provider has the verbs `add list show test edit rename remove`
+(`database postgres`, `cache redis`). `remove` takes the item out of komando and
+never touches the thing; it is a change. `delete` deletes on the target and is
+dangerous. No node has a verb that does both. A family noun (`database`,
+`cache`, `queue`, `storage`, `cluster`, `registry`) holds providers only, and a
+provider's other verbs act on what is inside the entry (`query`, `object list`).
+`test TARGET` and `list` at the top reach every type. `<family> PROVIDER add`
+typed alone asks that kind's own questions
 ([principles.md](principles.md#11-help-and-ease-of-use)). A family `remove`
-given only a conn name explains itself (S-10.3).
-[schema: a family noun holds providers only; the entry verbs sit on the provider]
+given only a conn name explains itself (S-10.3). `cluster swarm` waits for its
+own entry (O-41).
+[schema: every provider has add list show test edit rename remove; a family noun holds providers only]
 
 **S-3.5** A read command never becomes a write through a flag, except the
 documented switches in S-5.9 (`--write`). [schema: no `kind: read` command
