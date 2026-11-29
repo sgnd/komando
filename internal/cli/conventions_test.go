@@ -86,7 +86,7 @@ func TestChangeCommandsOwnText(t *testing.T) {
 		{"credential", "key", "create", "k1"}, {"credential", "key", "add", "k3", pub}, {"credential", "key", "rename", "k1", "k2"},
 		{"credential", "password", "add", "s4", "--from-env", "PATH"}, {"credential", "password", "rename", "s1", "s2"}, {"credential", "password", "add", "s3", "--from-env", "PATH"},
 		{"snippet", "create", "r1", "uptime", "--read-only"}, {"snippet", "remove", "r1"}, {"policy", "create", "foo bar"},
-		{"config", "set", "default_timeout", "5m"}, {"conn", "rename", "db2", "db3"}, {"--dry-run", "host", "ssh", "trust", "web2"},
+		{"config", "set", "default_timeout", "5m"}, {"database", "postgres", "rename", "db2", "db3"}, {"--dry-run", "host", "ssh", "trust", "web2"},
 		{"--dry-run", "export", "--to", filepath.Join(t.TempDir(), "x.json")}, {"--dry-run", "credential", "password", "remove", "s3"},
 		{"host", "ssh", "tunnel", "stop", "--all"}, {"host", "ssh", "remove", "web2"}, {"database", "postgres", "remove", "db3"},
 		{"vpn", "socks", "remove", "off2"}, {"credential", "key", "remove", "k2"},

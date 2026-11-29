@@ -33,7 +33,7 @@ func TestRenameAgentNeedsNoWindow(t *testing.T) {
 	for _, a := range [][]string{
 		{"vpn", "socks", "rename", "lab-vpn", "test-vpn"},
 		{"host", "ssh", "rename", "lab-a", "test-a"},
-		{"conn", "rename", "lab-db", "test-db"},
+		{"database", "postgres", "rename", "lab-db", "test-db"},
 		{"credential", "password", "rename", "lab-pass", "test-pass"},
 	} {
 		if d := mustRun(t, a...); d["to"] != a[len(a)-1] {
