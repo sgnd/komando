@@ -13,6 +13,13 @@ var (
 	// S-3.2: key revoke pairs with key deploy, pkg rm with pkg install
 	allowPairs = []string{
 		"cluster kubernetes tunnel start/stop", // tunnel list and stop are new code (State New): not mounted yet
+		// a database user is removed with SQL through query --write, not a
+		// user rm (D3, C495; v2.7 spec row 75: db user rm is replaced by query)
+		"database clickhouse user add|create/rm",
+		"database mysql user add|create/rm",
+		"database oracle user add|create/rm",
+		"database postgres user add|create/rm",
+		"database sqlserver user add|create/rm",
 		"pkg install/uninstall",
 	}
 	// S-5.1 exceptions: --config a file on vpn add, KEY=VALUE on queue create;

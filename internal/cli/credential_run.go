@@ -210,7 +210,7 @@ func startMasked(cl *call, c *exec.Cmd, prog string) error {
 	return nil
 }
 
-// outputWait is how long secret run reads a program's output after the
+// outputWait is how long credential run reads a program's output after the
 // program exits; a background child that holds it longer is cut off.
 var outputWait = 3 * time.Second
 
@@ -492,7 +492,7 @@ func maskCopy(cl *call, mu *sync.Mutex, w io.Writer, r io.Reader) {
 	show(lb.flush())
 }
 
-// runningPrograms are the programs secret run started that still run. A second
+// runningPrograms are the programs credential run started that still run. A second
 // Ctrl-C ends komando at once (hardStop); it ends these first, so none
 // runs on with the secrets, unmasked, in a HOME komando removes.
 var runningPrograms procSet

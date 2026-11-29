@@ -229,6 +229,15 @@ func init() {
 		if built("restore") {
 			tierRuns = append(tierRuns, tierRun{"database restore dangerous", id + "restore", []string{d.name, "--from", "dump.sql"}, false})
 		}
+		// user add and edit give a user a saved password: dangerous, as
+		// restore (D3, C495)
+		for _, verb := range []string{capability.UserAdd, capability.UserEdit} {
+			l, ok := capability.Find(capability.Key{Type: "database", Provider: d.provider, Area: capability.UserArea, Verb: verb})
+			if ok && l.State == capability.Built {
+				tierRuns = append(tierRuns, tierRun{"database user " + verb + " dangerous", id + capability.UserArea + "." + verb,
+					[]string{d.name, "app_ro", "--" + capability.UserCredential, "pw"}, false})
+			}
+		}
 	}
 }
 

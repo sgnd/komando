@@ -849,7 +849,7 @@ func TestGateSynonyms(t *testing.T) {
 func TestGateAllowsWhatUsageRefuses(t *testing.T) {
 	invHome(t)
 	gateInventory(t)
-	for _, line := range []string{"host --key=x.pub", "host --bogus", "db user --key=x.pub"} {
+	for _, line := range []string{"host --key=x.pub", "host --bogus", "database postgres user --key=x.pub"} {
 		t.Run("allowed by the gate, refused by usage: "+line, func(t *testing.T) {
 			words, _ := gateWords(line)
 			for _, key := range []gateKey{readKey, netReadKey, fullKey} {
