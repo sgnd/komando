@@ -668,8 +668,8 @@ func init() {
 				err := runBody(cl, ctx, run(), in, nil)
 				var oe *out.Error
 				if errors.As(err, &oe) { // the bodies write the path of s3; this entry's provider is p
-					oe.Hint = strings.ReplaceAll(oe.Hint, "storage s3 object", "storage "+p+" object")
-					oe.Message = strings.ReplaceAll(oe.Message, "storage s3 object", "storage "+p+" object")
+					oe.Hint = strings.ReplaceAll(oe.Hint, "storage s3 ", "storage "+p+" ")
+					oe.Message = strings.ReplaceAll(oe.Message, "storage s3 ", "storage "+p+" ")
 				}
 				return err
 			}

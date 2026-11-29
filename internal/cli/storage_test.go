@@ -317,6 +317,12 @@ func TestStorageJourneyCommands(t *testing.T) {
 	if !strings.Contains(e.Hint, "komando storage s3 remove bk") || !strings.Contains(e.Hint, "komando storage s3 object list bk") {
 		t.Errorf("rm without keys: %q", e.Hint)
 	}
+	// the hint is the provider's own, not s3's
+	mustRun(t, "storage", "gcs", "add", "gb", "gs://my-bucket/site")
+	e = wantCode(t, "USAGE", "storage", "gcs", "object", "delete", "gb")
+	if !strings.Contains(e.Hint, "komando storage gcs remove gb") || !strings.Contains(e.Hint, "komando storage gcs object list gb") || strings.Contains(e.Hint, "storage s3") {
+		t.Errorf("gcs rm without keys: %q", e.Hint)
+	}
 	mustRun(t, "storage", "s3", "edit", "bk", "--add-tag", "backup")
 	mustRun(t, "storage", "s3", "remove", "bk")
 }
