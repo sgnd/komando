@@ -75,7 +75,8 @@ func deletesFiles(c simpleCommand) bool {
 				return true
 			}
 			if (a == "-exec" || a == "-execdir" || a == "-ok" || a == "-okdir") && i+1 < len(args) {
-				if inner, _ := unwrap(args[i+1:]); len(inner) > 0 && deletesFiles(simpleCommand{args: inner}) {
+				// a command behind more wrappers than unwrap takes off counts as a delete
+				if inner, _, whole := unwrap(args[i+1:]); !whole || len(inner) > 0 && deletesFiles(simpleCommand{args: inner}) {
 					return true
 				}
 			}
