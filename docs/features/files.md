@@ -462,7 +462,8 @@ komando copy backups:2026/ ./restore --sync                               # from
   in JSON).
   - At your terminal, komando asks you to type the folder.
   - An AI agent adds `--allow-dangerous` after a person agrees; komando
-    then names the folders in its window.
+    then names the folders in its window. `--emptied` does not replace
+    the window for an agent.
   - A script names each folder it empties on purpose:
     `--emptied old-assets` (repeatable). `--allow-dangerous` alone does
     not do here: an unattended run is the one that would lose files with
