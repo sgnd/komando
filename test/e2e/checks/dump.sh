@@ -3,7 +3,7 @@
 # used when a conn is reached directly or through a VPN, as here.
 echo "==> built-in dump and restore"
 q $K host ssh tunnel start bastion -D "127.0.0.1:$E2E_SOCKS"
-q $K conn add pg-lab2 'postgres://app@pg:5432/app?sslmode=disable' --via lab --password-ref credential:pg-pass
+q $K database postgres add pg-lab2 'postgres://app@pg:5432/app?sslmode=disable' --via lab --credential pg-pass
 NOTOOLS=(env PATH=/usr/bin:/bin)
 q $K database postgres query pg --write --allow-dangerous "drop schema if exists dumpt cascade"
 q $K database postgres query pg --write "create schema dumpt;
@@ -30,7 +30,7 @@ refresh materialized view dumpt.order_count;"
 check "built-in dump through a VPN" komando "$("${NOTOOLS[@]}" $K database postgres backup pg-lab2 --to "$TMP/builtin.sql" | jget 'd["data"]["tool"][0]' || true)"
 check "the dump holds the data" True "$(grep -q 'COPY "dumpt"."customers"' "$TMP/builtin.sql" && grep -q 'CREATE MATERIALIZED VIEW "dumpt"."order_count"' "$TMP/builtin.sql" && echo True)"
 q $K database postgres query pg --write "create database app_copy"
-q $K conn add pg-copy 'postgres://app@pg:5432/app_copy?sslmode=disable' --via lab --password-ref credential:pg-pass
+q $K database postgres add pg-copy 'postgres://app@pg:5432/app_copy?sslmode=disable' --via lab --credential pg-pass
 "${NOTOOLS[@]}" $K database postgres restore pg-copy --from "$TMP/builtin.sql" --allow-dangerous > "$TMP/restore.json" || true
 check "built-in restore" komando "$(jget 'd["data"]["tool"][0]' < "$TMP/restore.json" || true)"
 grep -q '"ok":true' "$TMP/restore.json" || { echo "  restore said:"; head -c 1500 "$TMP/restore.json"; echo; }
@@ -50,11 +50,11 @@ check "--format custom needs pg_dump" USAGE "$("${NOTOOLS[@]}" $K database postg
 q $K database postgres query pg --write "create aggregate dumpt.mysum(int) (sfunc = int4pl, stype = int)"
 check "an object it cannot write stops the dump" DUMP_UNSUPPORTED "$("${NOTOOLS[@]}" $K database postgres backup pg-lab2 --to "$TMP/agg.sql" | jget 'd["error"]["code"]' || true)"
 q $K database postgres query pg --write --allow-dangerous "drop schema dumpt cascade"
-q $K conn rm pg-copy
+q $K database postgres remove pg-copy
 q $K database postgres query pg --write --allow-dangerous "drop database app_copy"
 
 # MySQL / MariaDB through the VPN
-q $K conn add maria-lab 'mysql://shop@maria:3306/shop' --via lab --password-ref credential:maria-pass
+q $K database mysql add maria-lab 'mysql://shop@maria:3306/shop' --via lab --credential maria-pass
 q $K database mysql query maria-lab --write --yes "create table dumpm (id int auto_increment primary key, name varchar(50), raw blob, made datetime, n decimal(8,3))"
 q $K database mysql query maria-lab --write --yes "insert into dumpm (name, raw, made, n) values ('it''s; ok', x'00ff10', '2026-01-02 03:04:05', 1.5), (null, null, null, -2.25), ('back\\\\slash\nnew', '', '2026-12-31 23:59:59', 0)"
 q $K database mysql query maria-lab --write --yes "create view dumpm_v as select id, name from dumpm"
@@ -69,6 +69,6 @@ check "MySQL rows survive the round trip" "$BEFORE" "$($K database mysql query m
 check "the view and trigger came back" "1 7" "$($K database mysql query maria-lab "select count(*) from dumpm_v where id = 1" | jget 'd["data"]["results"][0]["rows"][0][0]') $($K database mysql query maria-lab --write --yes "insert into dumpm (name) values ('t')" >/dev/null; $K database mysql query maria-lab "select n from dumpm where name = 't'" | jget 'str(int(float(d["data"]["results"][0]["rows"][0][0])))')"
 q $K database mysql query maria-lab --write --yes --allow-dangerous "drop view dumpm_v"
 q $K database mysql query maria-lab --write --yes --allow-dangerous "drop table dumpm"
-q $K conn rm maria-lab --yes
-q $K conn rm pg-lab2
+q $K database mysql remove maria-lab --yes
+q $K database postgres remove pg-lab2
 q $K host ssh tunnel stop --all

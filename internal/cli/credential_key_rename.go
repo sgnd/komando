@@ -12,17 +12,14 @@ import (
 	"github.com/sgnd/komando/internal/store"
 )
 
-// `credential key rename` and `group mv` rename one key or one group with the engine of
-// `komando rename` (rename.go): every reference follows, in one step.
+// `credential key rename` and `group mv` rename one key or one group with the
+// engine in rename_engine.go: every reference follows, in one step.
 
 // mvFromRename turns the engine's result into what the mv commands print.
 func mvFromRename(kind, from, to string, r renameResult) mvResult {
-	res := mvResult{Kind: kind, From: from, To: to, Action: r.Action, Updated: []string{}, Warnings: r.Warnings}
+	res := mvResult{Kind: kind, From: from, To: to, Action: r.Action, Updated: []string{}}
 	for _, u := range r.Updated {
 		res.Updated = append(res.Updated, u.String())
-	}
-	for _, m := range r.Moved {
-		res.Moved = append(res.Moved, m.From+" -> "+m.To)
 	}
 	return res
 }
@@ -64,7 +61,7 @@ func keyMvCmd() *cobra.Command {
 			}
 			res := mvFromRename("key", from, to, r)
 			if res.Action == "renamed" {
-				audit(cl, nil, "key.rename", nil, "", true, map[string]any{"from": from, "to": to, "updated": len(res.Updated), "moved": res.Moved})
+				audit(cl, nil, "key.rename", nil, "", true, map[string]any{"from": from, "to": to, "updated": len(res.Updated)})
 			}
 			cl.out.Print("key.rename", res, nil)
 			return nil

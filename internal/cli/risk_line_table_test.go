@@ -102,12 +102,12 @@ func TestRiskOfLineNilTreeFailsClosed(t *testing.T) {
 // gate: an unknown word, or words after a group that name nothing under
 // it. komando alone (first steps) and a group alone stay what they are.
 func TestRiskOfLineNamesNoCommand(t *testing.T) {
-	for _, line := range []string{"nosuchcommand", "hots list", "host frobnicate web1", "db user frobnicate pg", "-o json nosuchcommand"} {
+	for _, line := range []string{"nosuchcommand", "hots list", "host frobnicate web1", "database postgres frobnicate pg", "-o json nosuchcommand"} {
 		if r := riskOfLine(strings.Fields(line)); r.tier != tierPerson {
 			t.Errorf("riskOfLine(%q) = tier %s, want %s", line, r.tier, tierPerson)
 		}
 	}
-	for _, line := range []string{"", "-o json", "host", "db user", "host --help"} {
+	for _, line := range []string{"", "-o json", "host", "database postgres", "host --help"} {
 		if r := riskOfLine(strings.Fields(line)); r.tier != tierRead {
 			t.Errorf("riskOfLine(%q) = tier %s, want %s", line, r.tier, tierRead)
 		}

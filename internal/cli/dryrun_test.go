@@ -23,7 +23,7 @@ func TestDryRunChangesNothing(t *testing.T) {
 	if err := run("host", "ssh", "add", "web1", "deploy@10.0.0.1"); err != nil {
 		t.Fatal(err)
 	}
-	if err := run("conn", "add", "db1", "postgres://app@10.0.0.2/app"); err != nil {
+	if err := run("database", "postgres", "add", "db1", "postgres://app@10.0.0.2/app"); err != nil {
 		t.Fatal(err)
 	}
 	files := func() string {
@@ -36,8 +36,8 @@ func TestDryRunChangesNothing(t *testing.T) {
 		{"host", "ssh", "add", "web2", "deploy@10.0.0.3"},
 		{"host", "ssh", "edit", "web1", "--add-tag", "canary"},
 		{"host", "ssh", "remove", "web1"},
-		{"conn", "edit", "db1", "--add-tag", "x"},
-		{"conn", "rm", "db1"},
+		{"database", "postgres", "edit", "db1", "--add-tag", "x"},
+		{"database", "postgres", "remove", "db1"},
 		{"group", "create", "web", "web1"},
 		{"policy", "create", "kubectl apply"},
 		{"credential", "key", "create", "k1"},

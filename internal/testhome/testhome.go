@@ -94,6 +94,7 @@ func setHome(d string) {
 		"APPDATA": filepath.Join(d, "AppData", "Roaming"), "LOCALAPPDATA": filepath.Join(d, "AppData", "Local"),
 		"XDG_CONFIG_HOME": filepath.Join(d, ".config"), "XDG_DATA_HOME": filepath.Join(d, ".local", "share"),
 		"XDG_CACHE_HOME": filepath.Join(d, ".cache"), "XDG_STATE_HOME": filepath.Join(d, ".local", "state"),
+		"XDG_RUNTIME_DIR": "", // komando's run folder goes under XDG_STATE_HOME, never the real one
 	} {
 		os.Setenv(k, v)
 	}

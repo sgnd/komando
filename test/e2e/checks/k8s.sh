@@ -6,7 +6,7 @@ echo "==> cluster (k3s through the bastion)"
 wait_k3s k3s
 docker compose -p "$PROJECT" -f "$E2E/compose.yml" exec -T k3s cat /etc/rancher/k3s/k3s.yaml | sed 's#https://127.0.0.1:6443#https://k3s:6443#; s#: default$#: lab-k3s#' > "$TMP/kubeconfig"
 q $K import kubeconfig "$TMP/kubeconfig"
-q $K conn edit lab-k3s --via bastion
+q $K cluster kubernetes edit lab-k3s --via bastion
 wait_k8s_via_bastion lab-k3s
 cat > "$TMP/app.yaml" <<'YAML'
 apiVersion: apps/v1

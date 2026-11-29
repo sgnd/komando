@@ -274,6 +274,36 @@
           {
             "tier": "change"
           }
+        ],
+        "add_kinds": [
+          {
+            "id": "memcached",
+            "display_name": "Memcached",
+            "family": "cache",
+            "url_schemes": [
+              "memcached",
+              "memcacheds"
+            ],
+            "url_example": "memcached://cache.internal:11211",
+            "url_note": "memcacheds = TLS",
+            "default_port": 11211,
+            "file": false,
+            "required": [],
+            "one_of": [],
+            "optional": [
+              "ask-password",
+              "credential",
+              "group",
+              "label",
+              "login",
+              "notes",
+              "option",
+              "overwrite",
+              "protected",
+              "tag",
+              "via"
+            ]
+          }
         ]
       },
       {
@@ -585,6 +615,36 @@
         "confirm": [
           {
             "tier": "change"
+          }
+        ],
+        "add_kinds": [
+          {
+            "id": "redis",
+            "display_name": "Redis or Valkey",
+            "family": "cache",
+            "url_schemes": [
+              "redis",
+              "rediss"
+            ],
+            "url_example": "rediss://default@cache.internal:6379/0",
+            "url_note": "rediss = TLS",
+            "default_port": 6379,
+            "file": false,
+            "required": [],
+            "one_of": [],
+            "optional": [
+              "ask-password",
+              "credential",
+              "group",
+              "label",
+              "login",
+              "notes",
+              "option",
+              "overwrite",
+              "protected",
+              "tag",
+              "via"
+            ]
           }
         ]
       },
@@ -914,6 +974,36 @@
         "confirm": [
           {
             "tier": "change"
+          }
+        ],
+        "add_kinds": [
+          {
+            "id": "k8s",
+            "display_name": "Kubernetes",
+            "family": "cluster",
+            "url_schemes": [
+              "k8s",
+              "kubernetes"
+            ],
+            "url_example": "k8s://api.cluster.example:6443",
+            "url_note": "the kubeconfig goes to the vault: `komando import kubeconfig`",
+            "default_port": 6443,
+            "file": false,
+            "required": [
+              "credential"
+            ],
+            "one_of": [],
+            "optional": [
+              "group",
+              "label",
+              "login",
+              "notes",
+              "option",
+              "overwrite",
+              "protected",
+              "tag",
+              "via"
+            ]
           }
         ]
       },
@@ -1429,1035 +1519,6 @@
         ]
       },
       {
-        "path": "komando conn",
-        "usage": "komando conn [flags]",
-        "short": "Conns (databases, caches, queues, ...): add, change, remove",
-        "long": "A conn is a database, cache, message queue, file storage, cluster or\nregistry komando talks to directly. The kind comes from the URL scheme\n(`komando conn kinds` lists them). Passwords never go in the URL: store them\nwith `komando credential password add` and pass --password-ref. Use --via\nHOST when the conn is only reachable from a server.\n\nConns share names and selectors (@group, tag:x, glob, all) with servers.",
-        "aliases": [
-          "conns"
-        ],
-        "example": "  komando conn add prod-db postgres://app@10.0.0.9/shop --password-ref credential:prod-db-pass\n  komando test prod-db                              # does it answer and let komando in?\n  komando conn edit prod-db --via web1 --dry-run\n  komando conn rm prod-db                           # from komando only",
-        "runnable": true,
-        "kind": "read",
-        "confirm": [
-          {
-            "tier": "read"
-          }
-        ]
-      },
-      {
-        "path": "komando conn add",
-        "usage": "komando conn add NAME URL [flags]",
-        "short": "Add a conn (the URL scheme sets its kind)",
-        "long": "Add a conn (the URL scheme sets its kind).\n\nSafety: a change; try it with --dry-run first.",
-        "example": "  komando conn add prod-db postgres://app@10.0.0.5:5432/app --via web1 --password-ref credential:prod-db-pass --protected\n  komando conn add prod-db postgres://app@10.0.0.5:5432/app --via web1 --password-ref credential:prod-db-pass --protected --dry-run\n  komando conn add shop mysql://shop@db.internal/shop --group shop\n  komando conn add local sqlite:///var/lib/app.db\n  komando conn add cache redis://default@10.0.0.7:6379/0 --via web1 --password-ref credential:redis-pass\n  komando conn add backups 's3://AKIAEXAMPLE@my-bucket/db?region=eu-west-1' --password-ref credential:s3-secret\n  komando conn add prod-db postgres://app@10.0.0.5/app --via web1 --ask-password   # type it now (hidden)\n  komando conn add prod-db postgres://app@10.0.0.5/app --via web1 --login ask      # type it at every connect; never stored",
-        "flags": [
-          {
-            "name": "ask-password",
-            "type": "bool",
-            "default": "false",
-            "usage": "type the password now (hidden, a person at a terminal); it is stored in the vault as credential:NAME-pass and used as --password-ref"
-          },
-          {
-            "name": "group",
-            "shorthand": "g",
-            "type": "stringSlice",
-            "default": "[]",
-            "usage": "put it in these groups (comma-separated)"
-          },
-          {
-            "name": "label",
-            "type": "stringArray",
-            "default": "[]",
-            "usage": "label KEY=VALUE (repeatable)"
-          },
-          {
-            "name": "login",
-            "type": "string",
-            "usage": "how komando logs in, as show names it: ask (a person types the password at every connect; never stored), password (a stored one: with --ask-password or --password-ref); a server also takes key (with --key or --identity) and agent (ssh-agent and ~/.ssh only), a conn none (no password of komando's own)"
-          },
-          {
-            "name": "notes",
-            "type": "string",
-            "usage": "free-form notes (komando conn show shows them to people and agents)"
-          },
-          {
-            "name": "option",
-            "type": "stringArray",
-            "default": "[]",
-            "usage": "an option of this kind, KEY=VALUE (repeatable)"
-          },
-          {
-            "name": "overwrite",
-            "type": "bool",
-            "default": "false",
-            "usage": "replace a conn that has the same name"
-          },
-          {
-            "name": "password-ref",
-            "type": "string",
-            "usage": "where the password is: credential:NAME (saved with komando credential password add NAME)"
-          },
-          {
-            "name": "protected",
-            "type": "bool",
-            "default": "false",
-            "usage": "production: komando asks you before every change, and an AI agent needs your yes in a window"
-          },
-          {
-            "name": "tag",
-            "shorthand": "t",
-            "type": "stringSlice",
-            "default": "[]",
-            "usage": "tags, like prod (comma-separated)"
-          },
-          {
-            "name": "via",
-            "type": "string",
-            "usage": "reach it through these servers (bastions) or a VPN first, comma-separated path; no local port is opened"
-          }
-        ],
-        "runnable": true,
-        "kind": "change",
-        "confirm": [
-          {
-            "tier": "change"
-          }
-        ],
-        "add_kinds": [
-          {
-            "id": "azblob",
-            "display_name": "Azure Blob Storage",
-            "family": "storage",
-            "url_schemes": [
-              "azblob",
-              "azure"
-            ],
-            "url_example": "azblob://ACCOUNT@my-container/backups",
-            "url_note": "the account key or SAS token goes in --password-ref credential:NAME",
-            "default_port": 443,
-            "file": false,
-            "required": [],
-            "one_of": [],
-            "optional": [
-              "ask-password",
-              "group",
-              "label",
-              "login",
-              "notes",
-              "option",
-              "overwrite",
-              "password-ref",
-              "protected",
-              "tag",
-              "via"
-            ]
-          },
-          {
-            "id": "bigquery",
-            "display_name": "Google BigQuery",
-            "family": "db",
-            "url_schemes": [
-              "bigquery"
-            ],
-            "url_example": "bigquery://my-project/analytics?location=EU",
-            "url_note": "the project jobs run in, a default dataset; the login is gcloud's, or a service account key in --password-ref",
-            "default_port": 443,
-            "file": false,
-            "required": [],
-            "one_of": [],
-            "optional": [
-              "ask-password",
-              "group",
-              "label",
-              "login",
-              "notes",
-              "option",
-              "overwrite",
-              "password-ref",
-              "protected",
-              "tag",
-              "via"
-            ]
-          },
-          {
-            "id": "clickhouse",
-            "display_name": "ClickHouse",
-            "family": "db",
-            "url_schemes": [
-              "clickhouse"
-            ],
-            "url_example": "clickhouse://app@ch.internal:8443/analytics?tls=true",
-            "url_note": "HTTP interface: 8443 with TLS, 8123 without; private CA: &ca=credential:NAME",
-            "default_port": 8123,
-            "file": false,
-            "required": [],
-            "one_of": [],
-            "optional": [
-              "ask-password",
-              "group",
-              "label",
-              "login",
-              "notes",
-              "option",
-              "overwrite",
-              "password-ref",
-              "protected",
-              "tag",
-              "via"
-            ]
-          },
-          {
-            "id": "ftp",
-            "display_name": "FTP",
-            "family": "storage",
-            "url_schemes": [
-              "ftp"
-            ],
-            "url_example": "ftp://deploy@files.example.com/www?insecure=1",
-            "url_note": "no encryption: prefer ftps or sftp",
-            "default_port": 21,
-            "file": false,
-            "required": [],
-            "one_of": [],
-            "optional": [
-              "ask-password",
-              "group",
-              "label",
-              "login",
-              "notes",
-              "option",
-              "overwrite",
-              "password-ref",
-              "protected",
-              "tag",
-              "via"
-            ]
-          },
-          {
-            "id": "ftps",
-            "display_name": "FTPS",
-            "family": "storage",
-            "url_schemes": [
-              "ftps"
-            ],
-            "url_example": "ftps://deploy@files.example.com/public_html",
-            "url_note": "FTP with TLS; ?tls=skip-verify for self-signed",
-            "default_port": 21,
-            "file": false,
-            "required": [],
-            "one_of": [],
-            "optional": [
-              "ask-password",
-              "group",
-              "label",
-              "login",
-              "notes",
-              "option",
-              "overwrite",
-              "password-ref",
-              "protected",
-              "tag",
-              "via"
-            ]
-          },
-          {
-            "id": "gcs",
-            "display_name": "Google Cloud Storage",
-            "family": "storage",
-            "url_schemes": [
-              "gs",
-              "gcs"
-            ],
-            "url_example": "gs://my-bucket/backups",
-            "url_note": "logs in like gcloud, or with a service account key: --password-ref credential:NAME",
-            "default_port": 443,
-            "file": false,
-            "required": [],
-            "one_of": [],
-            "optional": [
-              "ask-password",
-              "group",
-              "label",
-              "login",
-              "notes",
-              "option",
-              "overwrite",
-              "password-ref",
-              "protected",
-              "tag",
-              "via"
-            ]
-          },
-          {
-            "id": "k8s",
-            "display_name": "Kubernetes",
-            "family": "cluster",
-            "url_schemes": [
-              "k8s",
-              "kubernetes"
-            ],
-            "url_example": "k8s://api.cluster.example:6443",
-            "url_note": "the kubeconfig goes to the vault: `komando import kubeconfig`",
-            "default_port": 6443,
-            "file": false,
-            "required": [],
-            "one_of": [],
-            "optional": [
-              "ask-password",
-              "group",
-              "label",
-              "login",
-              "notes",
-              "option",
-              "overwrite",
-              "password-ref",
-              "protected",
-              "tag",
-              "via"
-            ]
-          },
-          {
-            "id": "kafka",
-            "display_name": "Apache Kafka",
-            "family": "queue",
-            "url_schemes": [
-              "kafka"
-            ],
-            "url_example": "kafka://app@b1.example.com:9093,b2.example.com:9093?tls=true&sasl=scram-sha-512",
-            "url_note": "private CA: &ca=credential:NAME; --via an SSH server: kafka://broker1.internal:9092",
-            "default_port": 9092,
-            "file": false,
-            "required": [],
-            "one_of": [],
-            "optional": [
-              "ask-password",
-              "group",
-              "label",
-              "login",
-              "notes",
-              "option",
-              "overwrite",
-              "password-ref",
-              "protected",
-              "tag",
-              "via"
-            ]
-          },
-          {
-            "id": "memcached",
-            "display_name": "Memcached",
-            "family": "cache",
-            "url_schemes": [
-              "memcached",
-              "memcacheds"
-            ],
-            "url_example": "memcached://cache.internal:11211",
-            "url_note": "memcacheds = TLS",
-            "default_port": 11211,
-            "file": false,
-            "required": [],
-            "one_of": [],
-            "optional": [
-              "ask-password",
-              "group",
-              "label",
-              "login",
-              "notes",
-              "option",
-              "overwrite",
-              "password-ref",
-              "protected",
-              "tag",
-              "via"
-            ]
-          },
-          {
-            "id": "mongodb",
-            "display_name": "MongoDB",
-            "family": "db",
-            "url_schemes": [
-              "mongodb",
-              "mongodb+srv"
-            ],
-            "url_example": "mongodb://app@db1.internal:27017,db2.internal/shop?replicaSet=rs0&authSource=admin",
-            "url_note": "Atlas: mongodb+srv://app@cluster0.abcde.mongodb.net/shop",
-            "default_port": 27017,
-            "file": false,
-            "required": [],
-            "one_of": [],
-            "optional": [
-              "ask-password",
-              "group",
-              "label",
-              "login",
-              "notes",
-              "option",
-              "overwrite",
-              "password-ref",
-              "protected",
-              "tag",
-              "via"
-            ]
-          },
-          {
-            "id": "mysql",
-            "display_name": "MySQL or MariaDB",
-            "family": "db",
-            "url_schemes": [
-              "mysql",
-              "mariadb"
-            ],
-            "url_example": "mysql://shop@db.internal:3306/shop?tls=true",
-            "default_port": 3306,
-            "file": false,
-            "required": [],
-            "one_of": [],
-            "optional": [
-              "ask-password",
-              "group",
-              "label",
-              "login",
-              "notes",
-              "option",
-              "overwrite",
-              "password-ref",
-              "protected",
-              "tag",
-              "via"
-            ]
-          },
-          {
-            "id": "nats",
-            "display_name": "NATS JetStream",
-            "family": "queue",
-            "url_schemes": [
-              "nats",
-              "tls"
-            ],
-            "url_example": "tls://app@nats1.example.com:4222,nats2.example.com:4222",
-            "url_note": "tls = TLS; a .creds file: ?creds=credential:NAME; --via an SSH server: nats://nats.internal:4222",
-            "default_port": 4222,
-            "file": false,
-            "required": [],
-            "one_of": [],
-            "optional": [
-              "ask-password",
-              "group",
-              "label",
-              "login",
-              "notes",
-              "option",
-              "overwrite",
-              "password-ref",
-              "protected",
-              "tag",
-              "via"
-            ]
-          },
-          {
-            "id": "oracle",
-            "display_name": "Oracle Database",
-            "family": "db",
-            "url_schemes": [
-              "oracle"
-            ],
-            "url_example": "oracle://app@db.internal:1521/ORCLPDB1?tls=true",
-            "url_note": "the path is the service name; TCPS with a private CA: &ca=credential:NAME",
-            "default_port": 1521,
-            "file": false,
-            "required": [],
-            "one_of": [],
-            "optional": [
-              "ask-password",
-              "group",
-              "label",
-              "login",
-              "notes",
-              "option",
-              "overwrite",
-              "password-ref",
-              "protected",
-              "tag",
-              "via"
-            ]
-          },
-          {
-            "id": "postgres",
-            "display_name": "PostgreSQL",
-            "family": "db",
-            "url_schemes": [
-              "postgres",
-              "postgresql"
-            ],
-            "url_example": "postgres://app@10.0.0.5:5432/app?sslmode=require",
-            "default_port": 5432,
-            "file": false,
-            "required": [],
-            "one_of": [],
-            "optional": [
-              "ask-password",
-              "group",
-              "label",
-              "login",
-              "notes",
-              "option",
-              "overwrite",
-              "password-ref",
-              "protected",
-              "tag",
-              "via"
-            ]
-          },
-          {
-            "id": "pubsub",
-            "display_name": "Google Cloud Pub/Sub",
-            "family": "queue",
-            "url_schemes": [
-              "pubsub"
-            ],
-            "url_example": "pubsub://my-project",
-            "url_note": "Google Cloud Pub/Sub; the login is gcloud's application default one, or a service account key: --password-ref credential:NAME; the emulator: ?endpoint=http://localhost:8085",
-            "default_port": 443,
-            "file": false,
-            "required": [],
-            "one_of": [],
-            "optional": [
-              "ask-password",
-              "group",
-              "label",
-              "login",
-              "notes",
-              "option",
-              "overwrite",
-              "password-ref",
-              "protected",
-              "tag",
-              "via"
-            ]
-          },
-          {
-            "id": "rabbitmq",
-            "display_name": "RabbitMQ",
-            "family": "queue",
-            "url_schemes": [
-              "amqp",
-              "amqps"
-            ],
-            "url_example": "amqps://app@rabbit.example.com:5671/%2F?management=15671",
-            "url_note": "amqps = TLS; the path is the vhost; --via an SSH server: amqp://app@rabbit.internal:5672/",
-            "default_port": 5672,
-            "file": false,
-            "required": [],
-            "one_of": [],
-            "optional": [
-              "ask-password",
-              "group",
-              "label",
-              "login",
-              "notes",
-              "option",
-              "overwrite",
-              "password-ref",
-              "protected",
-              "tag",
-              "via"
-            ]
-          },
-          {
-            "id": "redis",
-            "display_name": "Redis or Valkey",
-            "family": "cache",
-            "url_schemes": [
-              "redis",
-              "rediss"
-            ],
-            "url_example": "rediss://default@cache.internal:6379/0",
-            "url_note": "rediss = TLS",
-            "default_port": 6379,
-            "file": false,
-            "required": [],
-            "one_of": [],
-            "optional": [
-              "ask-password",
-              "group",
-              "label",
-              "login",
-              "notes",
-              "option",
-              "overwrite",
-              "password-ref",
-              "protected",
-              "tag",
-              "via"
-            ]
-          },
-          {
-            "id": "registry",
-            "display_name": "Container registry",
-            "family": "registry",
-            "url_schemes": [
-              "registry",
-              "oci"
-            ],
-            "url_example": "registry://myuser@ghcr.io",
-            "url_note": "Docker Hub: registry://myuser@docker.io; private CA: ?ca=credential:NAME; self-signed: ?tls=skip-verify; no TLS: ?tls=false; wrong or missing DNS: ?resolve=IP",
-            "default_port": 443,
-            "file": false,
-            "required": [],
-            "one_of": [],
-            "optional": [
-              "ask-password",
-              "group",
-              "label",
-              "login",
-              "notes",
-              "option",
-              "overwrite",
-              "password-ref",
-              "protected",
-              "tag",
-              "via"
-            ]
-          },
-          {
-            "id": "s3",
-            "display_name": "S3 or S3-compatible storage",
-            "family": "storage",
-            "url_schemes": [
-              "s3"
-            ],
-            "url_example": "s3://ACCESS_KEY_ID@my-bucket/backups?endpoint=https://minio.internal:9000&region=us-east-1",
-            "url_note": "wrong or missing DNS: &resolve=IP",
-            "file": false,
-            "required": [],
-            "one_of": [],
-            "optional": [
-              "ask-password",
-              "group",
-              "label",
-              "login",
-              "notes",
-              "option",
-              "overwrite",
-              "password-ref",
-              "protected",
-              "tag",
-              "via"
-            ]
-          },
-          {
-            "id": "sftp",
-            "display_name": "SFTP",
-            "family": "storage",
-            "url_schemes": [
-              "sftp"
-            ],
-            "url_example": "sftp://deploy@files.example.com/uploads",
-            "url_note": "file access only, no shell",
-            "default_port": 22,
-            "file": false,
-            "required": [],
-            "one_of": [],
-            "optional": [
-              "ask-password",
-              "group",
-              "label",
-              "login",
-              "notes",
-              "option",
-              "overwrite",
-              "password-ref",
-              "protected",
-              "tag",
-              "via"
-            ]
-          },
-          {
-            "id": "smb",
-            "display_name": "SMB share",
-            "family": "storage",
-            "url_schemes": [
-              "smb",
-              "cifs"
-            ],
-            "url_example": "smb://alice@fileserver.corp.lan/team/reports?domain=CORP",
-            "url_note": "a Windows, Samba or Azure Files share",
-            "default_port": 445,
-            "file": false,
-            "required": [],
-            "one_of": [],
-            "optional": [
-              "ask-password",
-              "group",
-              "label",
-              "login",
-              "notes",
-              "option",
-              "overwrite",
-              "password-ref",
-              "protected",
-              "tag",
-              "via"
-            ]
-          },
-          {
-            "id": "snowflake",
-            "display_name": "Snowflake",
-            "family": "db",
-            "url_schemes": [
-              "snowflake"
-            ],
-            "url_example": "snowflake://APP_RO@myorg-myaccount/ANALYTICS/PUBLIC?warehouse=REPORTING&role=ANALYST_RO",
-            "url_note": "the account in place of a host; --password-ref holds a programmatic access token or a private key",
-            "default_port": 443,
-            "file": false,
-            "required": [],
-            "one_of": [],
-            "optional": [
-              "ask-password",
-              "group",
-              "label",
-              "login",
-              "notes",
-              "option",
-              "overwrite",
-              "password-ref",
-              "protected",
-              "tag",
-              "via"
-            ]
-          },
-          {
-            "id": "sqlite",
-            "display_name": "SQLite",
-            "family": "db",
-            "url_schemes": [
-              "sqlite",
-              "sqlite3"
-            ],
-            "url_example": "sqlite:///var/lib/app.db",
-            "file": true,
-            "required": [],
-            "one_of": [],
-            "optional": [
-              "ask-password",
-              "group",
-              "label",
-              "login",
-              "notes",
-              "option",
-              "overwrite",
-              "password-ref",
-              "protected",
-              "tag"
-            ]
-          },
-          {
-            "id": "sqlserver",
-            "display_name": "SQL Server",
-            "family": "db",
-            "url_schemes": [
-              "sqlserver",
-              "mssql"
-            ],
-            "url_example": "sqlserver://app@db.internal:1433/sales?encrypt=true",
-            "url_note": "self-signed: &tls=skip-verify; private CA: &ca=credential:NAME",
-            "default_port": 1433,
-            "file": false,
-            "required": [],
-            "one_of": [],
-            "optional": [
-              "ask-password",
-              "group",
-              "label",
-              "login",
-              "notes",
-              "option",
-              "overwrite",
-              "password-ref",
-              "protected",
-              "tag",
-              "via"
-            ]
-          },
-          {
-            "id": "sqs",
-            "display_name": "Amazon SQS",
-            "family": "queue",
-            "url_schemes": [
-              "sqs"
-            ],
-            "url_example": "sqs://eu-west-1",
-            "url_note": "Amazon SQS; the login is your AWS one: --option aws_profile=NAME, or keys: sqs://ACCESS_KEY_ID@eu-west-1 --password-ref credential:NAME; an emulator: ?endpoint=http://localhost:4566",
-            "default_port": 443,
-            "file": false,
-            "required": [],
-            "one_of": [],
-            "optional": [
-              "ask-password",
-              "group",
-              "label",
-              "login",
-              "notes",
-              "option",
-              "overwrite",
-              "password-ref",
-              "protected",
-              "tag",
-              "via"
-            ]
-          },
-          {
-            "id": "webdav",
-            "display_name": "WebDAV",
-            "family": "storage",
-            "url_schemes": [
-              "webdavs",
-              "webdav"
-            ],
-            "url_example": "webdavs://alice@cloud.example.com/remote.php/dav/files/alice",
-            "url_note": "Nextcloud; ?tls=skip-verify for self-signed; webdav:// needs ?insecure=1",
-            "default_port": 443,
-            "file": false,
-            "required": [],
-            "one_of": [],
-            "optional": [
-              "ask-password",
-              "group",
-              "label",
-              "login",
-              "notes",
-              "option",
-              "overwrite",
-              "password-ref",
-              "protected",
-              "tag",
-              "via"
-            ]
-          }
-        ]
-      },
-      {
-        "path": "komando conn edit",
-        "usage": "komando conn edit NAME [flags]",
-        "short": "Change a conn (only the flags you pass change)",
-        "long": "Change a conn (only the flags you pass change).\n\nSafety: a change; try it with --dry-run first; with --protected=false: it\nweakens a safety check: a person's yes (--yes).",
-        "example": "  komando conn edit prod-db --via bastion --add-tag critical --option statement_timeout=10s\n  komando conn edit prod-db --via bastion --add-tag critical --option statement_timeout=10s --dry-run\n  komando conn edit shop -g shop -t live          # -g/-t add a group/tag\n  komando conn edit prod-db --login ask           # never store its password; type it at every connect",
-        "flags": [
-          {
-            "name": "add-group",
-            "type": "stringSlice",
-            "default": "[]",
-            "usage": "put it in these groups (comma-separated)"
-          },
-          {
-            "name": "add-tag",
-            "type": "stringSlice",
-            "default": "[]",
-            "usage": "add these tags (comma-separated)"
-          },
-          {
-            "name": "ask-password",
-            "type": "bool",
-            "default": "false",
-            "usage": "type the password now (hidden, a person at a terminal); it is stored in the vault as credential:NAME-pass and used as --password-ref"
-          },
-          {
-            "name": "label",
-            "type": "stringArray",
-            "default": "[]",
-            "usage": "set label KEY=VALUE (an empty value removes it)"
-          },
-          {
-            "name": "login",
-            "type": "string",
-            "usage": "how komando logs in, as show names it: ask (a person types the password at every connect; never stored), password (a stored one: with --ask-password or --password-ref); a server also takes key (with --key or --identity) and agent (ssh-agent and ~/.ssh only), a conn none (no password of komando's own)"
-          },
-          {
-            "name": "notes",
-            "type": "string",
-            "usage": "free-form notes (komando conn show shows them to people and agents)"
-          },
-          {
-            "name": "option",
-            "type": "stringArray",
-            "default": "[]",
-            "usage": "set an option of this kind, KEY=VALUE (an empty value removes it)"
-          },
-          {
-            "name": "password-ref",
-            "type": "string",
-            "usage": "where the password is: credential:NAME (saved with komando credential password add NAME)"
-          },
-          {
-            "name": "protected",
-            "type": "bool",
-            "default": "false",
-            "usage": "production: komando asks you before every change, and an AI agent needs your yes in a window"
-          },
-          {
-            "name": "rm-group",
-            "type": "stringSlice",
-            "default": "[]",
-            "usage": "take it out of these groups"
-          },
-          {
-            "name": "rm-tag",
-            "type": "stringSlice",
-            "default": "[]",
-            "usage": "remove these tags"
-          },
-          {
-            "name": "unset",
-            "type": "stringSlice",
-            "default": "[]",
-            "usage": "clear these settings: via,password-ref,notes,protected"
-          },
-          {
-            "name": "url",
-            "type": "string",
-            "usage": "new URL (the kind may change with the scheme)"
-          },
-          {
-            "name": "via",
-            "type": "string",
-            "usage": "reach it through these servers (bastions) or a VPN first, comma-separated path; no local port is opened"
-          }
-        ],
-        "runnable": true,
-        "kind": "change",
-        "confirm": [
-          {
-            "tier": "change"
-          },
-          {
-            "tier": "safety",
-            "flag": "--yes",
-            "when": "with --protected=false"
-          }
-        ]
-      },
-      {
-        "path": "komando conn kinds",
-        "usage": "komando conn kinds [flags]",
-        "short": "List the conn kinds komando knows and their URL schemes",
-        "example": "  komando conn kinds",
-        "runnable": true,
-        "kind": "read",
-        "confirm": [
-          {
-            "tier": "read"
-          }
-        ]
-      },
-      {
-        "path": "komando conn list",
-        "usage": "komando conn list [TARGET] [flags]",
-        "short": "List conns",
-        "long": "Lists the conns only. `komando list` lists servers, conns and VPNs.",
-        "aliases": [
-          "ls"
-        ],
-        "example": "  komando conn list\n  komando conn list @prod",
-        "flags": [
-          {
-            "name": "limit",
-            "shorthand": "n",
-            "type": "int",
-            "default": "0",
-            "usage": "show at most this many items (0 = all)"
-          }
-        ],
-        "runnable": true,
-        "kind": "read",
-        "confirm": [
-          {
-            "tier": "read"
-          }
-        ]
-      },
-      {
-        "path": "komando conn rename",
-        "usage": "komando conn rename OLD NEW [flags]",
-        "short": "Rename a conn and every reference to it",
-        "long": "Gives a conn a new name. Everything about it stays: URL, password\nreference, protected mark, groups, tags, labels and options. Tunnels to it\nfollow the new name. Renaming a protected conn needs --yes.\n\nSafety: a change; try it with --dry-run first.",
-        "aliases": [
-          "mv"
-        ],
-        "example": "  komando conn rename shop shop-prod\n  komando conn rename shop shop-prod --dry-run\n  komando conn rename prod-db main-db --dry-run\n  komando conn rename prod-db main-db --yes   # after a person's yes",
-        "runnable": true,
-        "kind": "change",
-        "confirm": [
-          {
-            "tier": "change"
-          }
-        ]
-      },
-      {
-        "path": "komando conn rm",
-        "usage": "komando conn rm TARGET... [flags]",
-        "short": "Remove conns (from komando only)",
-        "long": "Remove conns (from komando only).\n\nSafety: a change; try it with --dry-run first; on a protected server or\nconn, a person's yes (--yes) as well.",
-        "aliases": [
-          "remove",
-          "delete",
-          "del"
-        ],
-        "example": "  komando conn rm shop-2\n  komando conn rm kind:redis --dry-run",
-        "runnable": true,
-        "kind": "change",
-        "confirm": [
-          {
-            "tier": "change"
-          }
-        ]
-      },
-      {
-        "path": "komando conn show",
-        "usage": "komando conn show NAME [flags]",
-        "short": "Show all settings of a conn (secrets as references, never values)",
-        "example": "  komando conn show prod-db",
-        "runnable": true,
-        "kind": "read",
-        "confirm": [
-          {
-            "tier": "read"
-          }
-        ]
-      },
-      {
-        "path": "komando conn test",
-        "usage": "komando conn test TARGET [flags]",
-        "short": "Check that conns answer and let you in",
-        "long": "Same as `komando test`.",
-        "aliases": [
-          "ping"
-        ],
-        "example": "  komando conn test prod-db\n  komando conn test kind:postgres",
-        "flags": [
-          {
-            "name": "end",
-            "type": "bool",
-            "default": "false",
-            "usage": "end the kept sessions of the servers named (every server when none is named), instead of testing"
-          },
-          {
-            "name": "wait",
-            "type": "duration",
-            "default": "0",
-            "usage": "test again every few seconds until every target passes, for up to this long (like 5m)"
-          }
-        ],
-        "runnable": true,
-        "kind": "read",
-        "confirm": [
-          {
-            "tier": "read"
-          }
-        ]
-      },
-      {
         "path": "komando copy",
         "usage": "komando copy SOURCE DESTINATION [flags]",
         "short": "Copy files between this computer, servers and file storage",
@@ -2583,7 +1644,7 @@
         "path": "komando credential certificate add",
         "usage": "komando credential certificate add NAME [flags]",
         "short": "Trust a CA for the servers its patterns match (person only)",
-        "long": "Trusts the CA in --key (a .pub file) for the host names in --hosts, or reads\nthe @cert-authority lines of a known_hosts file (--from); its @revoked lines\ngo on the never-trust list. A pattern names at least the domain\n(*.corp.example, web*.corp.example, 10.1.2.*): '*' and '*.com' are refused.\n--dry-run shows the patterns as they are kept and the servers they match\nnow. Only a person at a terminal can add a CA: it trusts every server it\never signs.\n\nSafety: only a person at a terminal can run it.",
+        "long": "Trusts the CA in --key (a .pub file) for the host names in --hosts, or reads\nthe @cert-authority lines of a known_hosts file (--from); its @revoked lines\ngo on the never-trust list, each one with an audit row (revoked: true). A\nfile with only @revoked lines revokes those keys and adds no CA. A pattern\nnames at least the domain (*.corp.example, web*.corp.example, 10.1.2.*): '*'\nand '*.com' are refused. --dry-run shows the patterns as they are kept and\nthe servers they match now. Only a person at a terminal can add a CA: it\ntrusts every server it ever signs.\n\nSafety: only a person at a terminal can run it.",
         "example": "  komando credential certificate add corp --key ~/corp-ca.pub --hosts '*.corp.example' --dry-run\n  komando credential certificate add corp --from ~/.ssh/known_hosts --dry-run",
         "flags": [
           {
@@ -2693,7 +1754,7 @@
         "path": "komando credential key create",
         "usage": "komando credential key create NAME [flags]",
         "short": "Make a new SSH key pair (ed25519 by default)",
-        "long": "Makes a key pair like ssh-keygen and adds it to komando's key list. The\nprivate key is kept in komando's sealed store, never in a file: komando\nhands it to ssh-agent when another program needs it (host ssh-command). Put\nthe public part on servers with `komando credential key install`. RSA keys\nneed at least 3072 bits.\n\nSafety: a change; try it with --dry-run first.",
+        "long": "Makes a key pair like ssh-keygen and adds it to komando's key list. The\nprivate key is kept in komando's sealed store, never in a file. Put the\npublic part on servers with `komando credential key install`. RSA keys need\nat least 3072 bits.\n\nSafety: a change; try it with --dry-run first.",
         "example": "  komando credential key create deploy --dry-run\n  komando credential key create deploy\n  komando credential key create legacy --type rsa -b 4096 -C ops@example.com",
         "flags": [
           {
@@ -3015,7 +2076,7 @@
         "path": "komando credential password show",
         "usage": "komando credential password show NAME [flags]",
         "short": "Show that a password is saved and what uses it, its value hidden",
-        "long": "Says whether the secret exists and what uses it, without its value. A person\nat a terminal can add --reveal to print it; from a program without a\nterminal (the Komando Mac app), komando first asks the person in its own\nwindow. AI agents never get the value (they reference it as credential:NAME\ninstead). A warning says when the value starts or ends with a space, tab or\nline break, a common cause of a failing login; 'komando secret check NAME'\nlets a person compare it.",
+        "long": "Says whether the secret exists and what uses it, without its value. A person\nat a terminal can add --reveal to print it; from a program without a\nterminal (the Komando Mac app), komando first asks the person in its own\nwindow. AI agents never get the value (they reference it as credential:NAME\ninstead). A warning says when the value starts or ends with a space, tab or\nline break, a common cause of a failing login; set it again with `komando\ncredential password add NAME` if that is not part of it.",
         "example": "  komando credential password show db-pass\n  komando credential password show db-pass --dry-run\n  komando credential password show db-pass --reveal --dry-run   # after a person's yes\n  komando credential password show db-pass --reveal | pbcopy   # after a person's yes",
         "runnable": true,
         "kind": "read",
@@ -3135,7 +2196,7 @@
         "path": "komando credential token show",
         "usage": "komando credential token show NAME [flags]",
         "short": "Show that a token is saved and what uses it, its value hidden",
-        "long": "Says whether the secret exists and what uses it, without its value. A person\nat a terminal can add --reveal to print it; from a program without a\nterminal (the Komando Mac app), komando first asks the person in its own\nwindow. AI agents never get the value (they reference it as credential:NAME\ninstead). A warning says when the value starts or ends with a space, tab or\nline break, a common cause of a failing login; 'komando secret check NAME'\nlets a person compare it.",
+        "long": "Says whether the secret exists and what uses it, without its value. A person\nat a terminal can add --reveal to print it; from a program without a\nterminal (the Komando Mac app), komando first asks the person in its own\nwindow. AI agents never get the value (they reference it as credential:NAME\ninstead). A warning says when the value starts or ends with a space, tab or\nline break, a common cause of a failing login; set it again with `komando\ncredential password add NAME` if that is not part of it.",
         "example": "  komando credential token show api-token\n  komando credential token show api-token --dry-run\n  komando credential token show api-token --reveal --dry-run   # after a person's yes\n  komando credential token show api-token --reveal | pbcopy   # after a person's yes",
         "runnable": true,
         "kind": "read",
@@ -3249,6 +2310,35 @@
         "confirm": [
           {
             "tier": "change"
+          }
+        ],
+        "add_kinds": [
+          {
+            "id": "bigquery",
+            "display_name": "Google BigQuery",
+            "family": "db",
+            "url_schemes": [
+              "bigquery"
+            ],
+            "url_example": "bigquery://my-project/analytics?location=EU",
+            "url_note": "the project jobs run in, a default dataset; the login is gcloud's, or a service account key in --password-ref",
+            "default_port": 443,
+            "file": false,
+            "required": [],
+            "one_of": [],
+            "optional": [
+              "ask-password",
+              "credential",
+              "group",
+              "label",
+              "login",
+              "notes",
+              "option",
+              "overwrite",
+              "protected",
+              "tag",
+              "via"
+            ]
           }
         ]
       },
@@ -3610,6 +2700,35 @@
           {
             "tier": "change"
           }
+        ],
+        "add_kinds": [
+          {
+            "id": "clickhouse",
+            "display_name": "ClickHouse",
+            "family": "db",
+            "url_schemes": [
+              "clickhouse"
+            ],
+            "url_example": "clickhouse://app@ch.internal:8443/analytics?tls=true",
+            "url_note": "HTTP interface: 8443 with TLS, 8123 without; private CA: &ca=credential:NAME",
+            "default_port": 8123,
+            "file": false,
+            "required": [],
+            "one_of": [],
+            "optional": [
+              "ask-password",
+              "credential",
+              "group",
+              "label",
+              "login",
+              "notes",
+              "option",
+              "overwrite",
+              "protected",
+              "tag",
+              "via"
+            ]
+          }
         ]
       },
       {
@@ -3876,6 +2995,63 @@
         ]
       },
       {
+        "path": "komando database clickhouse user",
+        "usage": "komando database clickhouse user [flags]",
+        "short": "Database users: create one or set its password from a saved credential",
+        "example": "  komando database clickhouse user add events-ch app_ro --credential app-ro-pass --dry-run\n  komando database clickhouse user add events-ch app_ro --credential app-ro-pass --allow-dangerous\n  komando database clickhouse user edit events-ch app_ro --credential app-ro-pass-2 --dry-run\n  komando database clickhouse user edit events-ch app_ro --credential app-ro-pass-2 --allow-dangerous",
+        "runnable": true,
+        "kind": "read",
+        "confirm": [
+          {
+            "tier": "read"
+          }
+        ]
+      },
+      {
+        "path": "komando database clickhouse user add",
+        "usage": "komando database clickhouse user add NAME USER [flags]",
+        "short": "Create a ClickHouse user with a saved password",
+        "long": "Create a ClickHouse user with a saved password.\n\nSafety: dangerous, it cannot be undone: a person types the name to go on,\nand an AI agent or a script needs --allow-dangerous.",
+        "example": "  komando database clickhouse user add events-ch app_ro --credential app-ro-pass --dry-run\n  komando database clickhouse user add events-ch app_ro --credential app-ro-pass --allow-dangerous   # after a person's yes",
+        "flags": [
+          {
+            "name": "credential",
+            "type": "string",
+            "usage": "the saved password the user gets (save it with komando credential password add NAME)"
+          }
+        ],
+        "runnable": true,
+        "kind": "change",
+        "confirm": [
+          {
+            "tier": "dangerous",
+            "flag": "--allow-dangerous"
+          }
+        ]
+      },
+      {
+        "path": "komando database clickhouse user edit",
+        "usage": "komando database clickhouse user edit NAME USER [flags]",
+        "short": "Set a ClickHouse user's password from a saved credential",
+        "long": "Set a ClickHouse user's password from a saved credential.\n\nSafety: dangerous, it cannot be undone: a person types the name to go on,\nand an AI agent or a script needs --allow-dangerous.",
+        "example": "  komando database clickhouse user edit events-ch app_ro --credential app-ro-pass-2 --dry-run\n  komando database clickhouse user edit events-ch app_ro --credential app-ro-pass-2 --allow-dangerous   # after a person's yes",
+        "flags": [
+          {
+            "name": "credential",
+            "type": "string",
+            "usage": "the saved password the user gets (save it with komando credential password add NAME)"
+          }
+        ],
+        "runnable": true,
+        "kind": "change",
+        "confirm": [
+          {
+            "tier": "dangerous",
+            "flag": "--allow-dangerous"
+          }
+        ]
+      },
+      {
         "path": "komando database mongodb",
         "usage": "komando database mongodb [flags]",
         "short": "MongoDB: save a database and send it commands",
@@ -3963,6 +3139,36 @@
         "confirm": [
           {
             "tier": "change"
+          }
+        ],
+        "add_kinds": [
+          {
+            "id": "mongodb",
+            "display_name": "MongoDB",
+            "family": "db",
+            "url_schemes": [
+              "mongodb",
+              "mongodb+srv"
+            ],
+            "url_example": "mongodb://app@db1.internal:27017,db2.internal/shop?replicaSet=rs0&authSource=admin",
+            "url_note": "Atlas: mongodb+srv://app@cluster0.abcde.mongodb.net/shop",
+            "default_port": 27017,
+            "file": false,
+            "required": [],
+            "one_of": [],
+            "optional": [
+              "ask-password",
+              "credential",
+              "group",
+              "label",
+              "login",
+              "notes",
+              "option",
+              "overwrite",
+              "protected",
+              "tag",
+              "via"
+            ]
           }
         ]
       },
@@ -4295,6 +3501,35 @@
           {
             "tier": "change"
           }
+        ],
+        "add_kinds": [
+          {
+            "id": "mysql",
+            "display_name": "MySQL or MariaDB",
+            "family": "db",
+            "url_schemes": [
+              "mysql",
+              "mariadb"
+            ],
+            "url_example": "mysql://shop@db.internal:3306/shop?tls=true",
+            "default_port": 3306,
+            "file": false,
+            "required": [],
+            "one_of": [],
+            "optional": [
+              "ask-password",
+              "credential",
+              "group",
+              "label",
+              "login",
+              "notes",
+              "option",
+              "overwrite",
+              "protected",
+              "tag",
+              "via"
+            ]
+          }
         ]
       },
       {
@@ -4625,6 +3860,73 @@
         ]
       },
       {
+        "path": "komando database mysql user",
+        "usage": "komando database mysql user [flags]",
+        "short": "Database users: create one or set its password from a saved credential",
+        "example": "  komando database mysql user add shop-mysql app_ro --credential app-ro-pass --dry-run\n  komando database mysql user add shop-mysql app_ro --credential app-ro-pass --allow-dangerous\n  komando database mysql user edit shop-mysql app_ro --credential app-ro-pass-2 --dry-run\n  komando database mysql user edit shop-mysql app_ro --credential app-ro-pass-2 --allow-dangerous",
+        "runnable": true,
+        "kind": "read",
+        "confirm": [
+          {
+            "tier": "read"
+          }
+        ]
+      },
+      {
+        "path": "komando database mysql user add",
+        "usage": "komando database mysql user add NAME USER [flags]",
+        "short": "Create a MySQL user with a saved password",
+        "long": "Create a MySQL user with a saved password.\n\nSafety: dangerous, it cannot be undone: a person types the name to go on,\nand an AI agent or a script needs --allow-dangerous.",
+        "example": "  komando database mysql user add shop-mysql app_ro --credential app-ro-pass --dry-run\n  komando database mysql user add shop-mysql app_ro --credential app-ro-pass --allow-dangerous   # after a person's yes",
+        "flags": [
+          {
+            "name": "credential",
+            "type": "string",
+            "usage": "the saved password the user gets (save it with komando credential password add NAME)"
+          },
+          {
+            "name": "from-host",
+            "type": "string",
+            "usage": "where the user may connect from: the MySQL account host (default %, anywhere)"
+          }
+        ],
+        "runnable": true,
+        "kind": "change",
+        "confirm": [
+          {
+            "tier": "dangerous",
+            "flag": "--allow-dangerous"
+          }
+        ]
+      },
+      {
+        "path": "komando database mysql user edit",
+        "usage": "komando database mysql user edit NAME USER [flags]",
+        "short": "Set a MySQL user's password from a saved credential",
+        "long": "Set a MySQL user's password from a saved credential.\n\nSafety: dangerous, it cannot be undone: a person types the name to go on,\nand an AI agent or a script needs --allow-dangerous.",
+        "example": "  komando database mysql user edit shop-mysql app_ro --credential app-ro-pass-2 --dry-run\n  komando database mysql user edit shop-mysql app_ro --credential app-ro-pass-2 --allow-dangerous   # after a person's yes",
+        "flags": [
+          {
+            "name": "credential",
+            "type": "string",
+            "usage": "the saved password the user gets (save it with komando credential password add NAME)"
+          },
+          {
+            "name": "from-host",
+            "type": "string",
+            "usage": "where the user may connect from: the MySQL account host (default %, anywhere)"
+          }
+        ],
+        "runnable": true,
+        "kind": "change",
+        "confirm": [
+          {
+            "tier": "dangerous",
+            "flag": "--allow-dangerous"
+          }
+        ]
+      },
+      {
         "path": "komando database oracle",
         "usage": "komando database oracle [flags]",
         "short": "Oracle: save a database and query it",
@@ -4712,6 +4014,35 @@
         "confirm": [
           {
             "tier": "change"
+          }
+        ],
+        "add_kinds": [
+          {
+            "id": "oracle",
+            "display_name": "Oracle Database",
+            "family": "db",
+            "url_schemes": [
+              "oracle"
+            ],
+            "url_example": "oracle://app@db.internal:1521/ORCLPDB1?tls=true",
+            "url_note": "the path is the service name; TCPS with a private CA: &ca=credential:NAME",
+            "default_port": 1521,
+            "file": false,
+            "required": [],
+            "one_of": [],
+            "optional": [
+              "ask-password",
+              "credential",
+              "group",
+              "label",
+              "login",
+              "notes",
+              "option",
+              "overwrite",
+              "protected",
+              "tag",
+              "via"
+            ]
           }
         ]
       },
@@ -4979,6 +4310,63 @@
         ]
       },
       {
+        "path": "komando database oracle user",
+        "usage": "komando database oracle user [flags]",
+        "short": "Database users: create one or set its password from a saved credential",
+        "example": "  komando database oracle user add erp-oracle app_ro --credential app-ro-pass --dry-run\n  komando database oracle user add erp-oracle app_ro --credential app-ro-pass --allow-dangerous\n  komando database oracle user edit erp-oracle app_ro --credential app-ro-pass-2 --dry-run\n  komando database oracle user edit erp-oracle app_ro --credential app-ro-pass-2 --allow-dangerous",
+        "runnable": true,
+        "kind": "read",
+        "confirm": [
+          {
+            "tier": "read"
+          }
+        ]
+      },
+      {
+        "path": "komando database oracle user add",
+        "usage": "komando database oracle user add NAME USER [flags]",
+        "short": "Create an Oracle user with a saved password",
+        "long": "Create an Oracle user with a saved password.\n\nSafety: dangerous, it cannot be undone: a person types the name to go on,\nand an AI agent or a script needs --allow-dangerous.",
+        "example": "  komando database oracle user add erp-oracle app_ro --credential app-ro-pass --dry-run\n  komando database oracle user add erp-oracle app_ro --credential app-ro-pass --allow-dangerous   # after a person's yes",
+        "flags": [
+          {
+            "name": "credential",
+            "type": "string",
+            "usage": "the saved password the user gets (save it with komando credential password add NAME)"
+          }
+        ],
+        "runnable": true,
+        "kind": "change",
+        "confirm": [
+          {
+            "tier": "dangerous",
+            "flag": "--allow-dangerous"
+          }
+        ]
+      },
+      {
+        "path": "komando database oracle user edit",
+        "usage": "komando database oracle user edit NAME USER [flags]",
+        "short": "Set an Oracle user's password from a saved credential",
+        "long": "Set an Oracle user's password from a saved credential.\n\nSafety: dangerous, it cannot be undone: a person types the name to go on,\nand an AI agent or a script needs --allow-dangerous.",
+        "example": "  komando database oracle user edit erp-oracle app_ro --credential app-ro-pass-2 --dry-run\n  komando database oracle user edit erp-oracle app_ro --credential app-ro-pass-2 --allow-dangerous   # after a person's yes",
+        "flags": [
+          {
+            "name": "credential",
+            "type": "string",
+            "usage": "the saved password the user gets (save it with komando credential password add NAME)"
+          }
+        ],
+        "runnable": true,
+        "kind": "change",
+        "confirm": [
+          {
+            "tier": "dangerous",
+            "flag": "--allow-dangerous"
+          }
+        ]
+      },
+      {
         "path": "komando database postgres",
         "usage": "komando database postgres [flags]",
         "short": "PostgreSQL: save a database, query it, back it up and restore it",
@@ -5066,6 +4454,35 @@
         "confirm": [
           {
             "tier": "change"
+          }
+        ],
+        "add_kinds": [
+          {
+            "id": "postgres",
+            "display_name": "PostgreSQL",
+            "family": "db",
+            "url_schemes": [
+              "postgres",
+              "postgresql"
+            ],
+            "url_example": "postgres://app@10.0.0.5:5432/app?sslmode=require",
+            "default_port": 5432,
+            "file": false,
+            "required": [],
+            "one_of": [],
+            "optional": [
+              "ask-password",
+              "credential",
+              "group",
+              "label",
+              "login",
+              "notes",
+              "option",
+              "overwrite",
+              "protected",
+              "tag",
+              "via"
+            ]
           }
         ]
       },
@@ -5408,6 +4825,63 @@
         ]
       },
       {
+        "path": "komando database postgres user",
+        "usage": "komando database postgres user [flags]",
+        "short": "Database users: create one or set its password from a saved credential",
+        "example": "  komando database postgres user add prod-db app_ro --credential app-ro-pass --dry-run\n  komando database postgres user add prod-db app_ro --credential app-ro-pass --allow-dangerous\n  komando database postgres user edit prod-db app_ro --credential app-ro-pass-2 --dry-run\n  komando database postgres user edit prod-db app_ro --credential app-ro-pass-2 --allow-dangerous",
+        "runnable": true,
+        "kind": "read",
+        "confirm": [
+          {
+            "tier": "read"
+          }
+        ]
+      },
+      {
+        "path": "komando database postgres user add",
+        "usage": "komando database postgres user add NAME USER [flags]",
+        "short": "Create a PostgreSQL user with a saved password",
+        "long": "Create a PostgreSQL user with a saved password.\n\nSafety: dangerous, it cannot be undone: a person types the name to go on,\nand an AI agent or a script needs --allow-dangerous.",
+        "example": "  komando database postgres user add prod-db app_ro --credential app-ro-pass --dry-run\n  komando database postgres user add prod-db app_ro --credential app-ro-pass --allow-dangerous   # after a person's yes",
+        "flags": [
+          {
+            "name": "credential",
+            "type": "string",
+            "usage": "the saved password the user gets (save it with komando credential password add NAME)"
+          }
+        ],
+        "runnable": true,
+        "kind": "change",
+        "confirm": [
+          {
+            "tier": "dangerous",
+            "flag": "--allow-dangerous"
+          }
+        ]
+      },
+      {
+        "path": "komando database postgres user edit",
+        "usage": "komando database postgres user edit NAME USER [flags]",
+        "short": "Set a PostgreSQL user's password from a saved credential",
+        "long": "Set a PostgreSQL user's password from a saved credential.\n\nSafety: dangerous, it cannot be undone: a person types the name to go on,\nand an AI agent or a script needs --allow-dangerous.",
+        "example": "  komando database postgres user edit prod-db app_ro --credential app-ro-pass-2 --dry-run\n  komando database postgres user edit prod-db app_ro --credential app-ro-pass-2 --allow-dangerous   # after a person's yes",
+        "flags": [
+          {
+            "name": "credential",
+            "type": "string",
+            "usage": "the saved password the user gets (save it with komando credential password add NAME)"
+          }
+        ],
+        "runnable": true,
+        "kind": "change",
+        "confirm": [
+          {
+            "tier": "dangerous",
+            "flag": "--allow-dangerous"
+          }
+        ]
+      },
+      {
         "path": "komando database snowflake",
         "usage": "komando database snowflake [flags]",
         "short": "Snowflake: save an account and query it",
@@ -5495,6 +4969,35 @@
         "confirm": [
           {
             "tier": "change"
+          }
+        ],
+        "add_kinds": [
+          {
+            "id": "snowflake",
+            "display_name": "Snowflake",
+            "family": "db",
+            "url_schemes": [
+              "snowflake"
+            ],
+            "url_example": "snowflake://APP_RO@myorg-myaccount/ANALYTICS/PUBLIC?warehouse=REPORTING&role=ANALYST_RO",
+            "url_note": "the account in place of a host; --password-ref holds a programmatic access token or a private key",
+            "default_port": 443,
+            "file": false,
+            "required": [],
+            "one_of": [],
+            "optional": [
+              "ask-password",
+              "credential",
+              "group",
+              "label",
+              "login",
+              "notes",
+              "option",
+              "overwrite",
+              "protected",
+              "tag",
+              "via"
+            ]
           }
         ]
       },
@@ -5844,6 +5347,32 @@
         "confirm": [
           {
             "tier": "change"
+          }
+        ],
+        "add_kinds": [
+          {
+            "id": "sqlite",
+            "display_name": "SQLite",
+            "family": "db",
+            "url_schemes": [
+              "sqlite",
+              "sqlite3"
+            ],
+            "url_example": "sqlite:///var/lib/app.db",
+            "file": true,
+            "required": [],
+            "one_of": [],
+            "optional": [
+              "ask-password",
+              "group",
+              "label",
+              "login",
+              "notes",
+              "option",
+              "overwrite",
+              "protected",
+              "tag"
+            ]
           }
         ]
       },
@@ -6219,6 +5748,36 @@
           {
             "tier": "change"
           }
+        ],
+        "add_kinds": [
+          {
+            "id": "sqlserver",
+            "display_name": "SQL Server",
+            "family": "db",
+            "url_schemes": [
+              "sqlserver",
+              "mssql"
+            ],
+            "url_example": "sqlserver://app@db.internal:1433/sales?encrypt=true",
+            "url_note": "self-signed: &tls=skip-verify; private CA: &ca=credential:NAME",
+            "default_port": 1433,
+            "file": false,
+            "required": [],
+            "one_of": [],
+            "optional": [
+              "ask-password",
+              "credential",
+              "group",
+              "label",
+              "login",
+              "notes",
+              "option",
+              "overwrite",
+              "protected",
+              "tag",
+              "via"
+            ]
+          }
         ]
       },
       {
@@ -6485,15 +6044,10 @@
         ]
       },
       {
-        "path": "komando db",
-        "usage": "komando db [flags]",
-        "short": "Databases: the schema, sessions, sizes and users",
-        "long": "Look at a database's schema, sessions, locks, sizes and users. Add a\ndatabase, query it, back it up and restore it with `komando database\npostgres` (or mysql, sqlserver, oracle, sqlite, mongodb, clickhouse,\nsnowflake, bigquery): `komando database postgres add`, `komando database\npostgres query`.\n\nEach database is a conn: list them with `komando list kind:db`.",
-        "aliases": [
-          "sql",
-          "dbs"
-        ],
-        "example": "  komando db schema prod-db users\n  komando db info prod-db\n  komando db activity prod-db\n  komando db user list prod-db",
+        "path": "komando database sqlserver user",
+        "usage": "komando database sqlserver user [flags]",
+        "short": "Database users: create one or set its password from a saved credential",
+        "example": "  komando database sqlserver user add sales-mssql app_ro --credential app-ro-pass --dry-run\n  komando database sqlserver user add sales-mssql app_ro --credential app-ro-pass --allow-dangerous\n  komando database sqlserver user edit sales-mssql app_ro --credential app-ro-pass-2 --dry-run\n  komando database sqlserver user edit sales-mssql app_ro --credential app-ro-pass-2 --allow-dangerous",
         "runnable": true,
         "kind": "read",
         "confirm": [
@@ -6503,367 +6057,16 @@
         ]
       },
       {
-        "path": "komando db activity",
-        "usage": "komando db activity CONN [flags]",
-        "short": "Sessions running something now: pid, user, how long, what",
-        "long": "Sessions running something now (pid, user, how long, what); --all includes\nidle ones.",
-        "example": "  komando db activity prod-db\n  komando db activity prod-db --all",
+        "path": "komando database sqlserver user add",
+        "usage": "komando database sqlserver user add NAME USER [flags]",
+        "short": "Create a SQL Server user with a saved password",
+        "long": "Create a SQL Server user with a saved password.\n\nSafety: dangerous, it cannot be undone: a person types the name to go on,\nand an AI agent or a script needs --allow-dangerous.",
+        "example": "  komando database sqlserver user add sales-mssql app_ro --credential app-ro-pass --dry-run\n  komando database sqlserver user add sales-mssql app_ro --credential app-ro-pass --allow-dangerous   # after a person's yes",
         "flags": [
           {
-            "name": "all",
-            "shorthand": "a",
-            "type": "bool",
-            "default": "false",
-            "usage": "include idle sessions"
-          },
-          {
-            "name": "limit",
-            "shorthand": "n",
-            "type": "int",
-            "default": "0",
-            "usage": "show at most this many sessions (0 = all)"
-          }
-        ],
-        "runnable": true,
-        "kind": "read",
-        "confirm": [
-          {
-            "tier": "read"
-          }
-        ]
-      },
-      {
-        "path": "komando db explain",
-        "usage": "komando db explain CONN SQL [flags]",
-        "short": "Show how the database would run a query (--analyze runs it and measures)",
-        "long": "Show how the database would run a query (--analyze runs it and measures).\n\nSafety: a change; try it with --dry-run first; with --analyze, when the SQL\ndeletes data: dangerous, it cannot be undone: a person types the name to go\non, and an AI agent or a script needs --allow-dangerous; on a protected\nserver or conn, a person's yes (--yes) as well.",
-        "example": "  komando db explain prod-db \"select * from orders where user_id = 42\"\n  komando db explain prod-db --analyze \"select count(*) from orders\"",
-        "flags": [
-          {
-            "name": "analyze",
-            "type": "bool",
-            "default": "false",
-            "usage": "run the query and report real timings (a changing query then needs --write)"
-          },
-          {
-            "name": "arg",
-            "type": "stringArray",
-            "default": "[]",
-            "usage": "value for a placeholder ($1 in postgres, ? in mysql/sqlite, @p1 in sqlserver, :1 in oracle, {p1:String} in clickhouse, ? in snowflake and bigquery); repeat in order"
-          },
-          {
-            "name": "limit",
-            "shorthand": "n",
-            "type": "int",
-            "default": "500",
-            "usage": "the most rows to return per statement (0 = no limit; --max-output caps the size too)"
-          },
-          {
-            "name": "max-bytes",
-            "type": "bytes",
-            "usage": "BigQuery: the most a query may read, which BigQuery bills by, like 50GB (default 10GB; 0 = no cap)"
-          },
-          {
-            "name": "write",
-            "type": "bool",
-            "default": "false",
-            "usage": "allow changes (runs in a normal transaction; combine with --dry-run to roll back)"
-          }
-        ],
-        "runnable": true,
-        "kind": "depends",
-        "kind_note": "only plans the query; --analyze runs it, and a write needs --write too",
-        "confirm": [
-          {
-            "tier": "change"
-          },
-          {
-            "tier": "dangerous",
-            "flag": "--allow-dangerous",
-            "when": "with --analyze, when the SQL deletes data"
-          }
-        ]
-      },
-      {
-        "path": "komando db grant",
-        "usage": "komando db grant CONN USER [flags]",
-        "short": "Give a user privileges on a database, schema or table (or a role)",
-        "long": "OBJECT for PostgreSQL: database:NAME, schema:NAME, table:[SCHEMA.]TABLE or\nall-tables:SCHEMA; --role ROLE makes the user a member of ROLE. For MySQL:\nDB.*, DB.TABLE or *.* (with --from-host for the account host). For\nClickHouse: DB.*, DB.TABLE or *.*, or database:DB, table:DB.TABLE.\nSnowflake: not available (db user show reads them). BigQuery: not available\n(Google Cloud IAM). MongoDB: not available (db user show reads them; send\ngrantRolesToUser with database mongodb query --write). --dry-run shows the\nstatement.\n\nSafety: a change; try it with --dry-run first; on a protected server or\nconn, a person's yes (--yes) as well.",
-        "example": "  komando db grant prod-db app_ro --privileges SELECT --on all-tables:public --dry-run   # shows the statement\n  komando db grant prod-db app_ro --privileges SELECT --on all-tables:public --allow-dangerous   # after a person's yes\n  komando db grant prod-db app_ro --role readers --dry-run\n  komando db grant prod-db app_ro --role readers --allow-dangerous   # after a person's yes\n  komando db grant prod-db app --privileges SELECT,INSERT,UPDATE --on 'shop.*' --dry-run\n  komando db grant prod-db app --privileges SELECT,INSERT,UPDATE --on 'shop.*' --allow-dangerous   # after a person's yes",
-        "flags": [
-          {
-            "name": "from-host",
+            "name": "credential",
             "type": "string",
-            "usage": "MySQL: where the user connects from (the account host; default %)"
-          },
-          {
-            "name": "on",
-            "type": "string",
-            "usage": "what the privileges are on (see above)"
-          },
-          {
-            "name": "privileges",
-            "type": "string",
-            "usage": "comma-separated: SELECT,INSERT,UPDATE,DELETE,... or ALL"
-          },
-          {
-            "name": "role",
-            "type": "string",
-            "usage": "make the user a member of this role"
-          }
-        ],
-        "runnable": true,
-        "kind": "change",
-        "confirm": [
-          {
-            "tier": "change"
-          }
-        ]
-      },
-      {
-        "path": "komando db info",
-        "usage": "komando db info CONN [flags]",
-        "short": "Show the version, size, connections and the replica role",
-        "example": "  komando db info prod-db",
-        "runnable": true,
-        "kind": "read",
-        "confirm": [
-          {
-            "tier": "read"
-          }
-        ]
-      },
-      {
-        "path": "komando db kill",
-        "usage": "komando db kill CONN PID [flags]",
-        "short": "Stop a session's running query (--session ends the connection)",
-        "long": "Find the PID with `komando db activity` or `komando db locks`. Without\n--session only the running query stops (its transaction rolls back) and the\nclient stays connected. --dry-run shows the session it would stop. SQL\nServer can only end a session (KILL), so there it needs --session. On Oracle\nthe PID is the SID that db activity shows. On ClickHouse it is the number db\nactivity shows for the query (made from its query_id); ClickHouse stops\nqueries, not connections, so there is no --session. On Snowflake, too, the\nPID is the number db activity shows for the query; --session ends its\nsession (SYSTEM$ABORT_SESSION). On BigQuery it is the number db activity\nshows for a job, which db kill cancels (jobs.cancel); there is no --session.\nOn MongoDB the PID is the opid that db activity shows; db kill stops that\noperation (killOp) and the client stays connected, so there is no --session.\n\nSafety: a change; try it with --dry-run first; on a protected server or\nconn, a person's yes (--yes) as well.",
-        "example": "  komando db kill prod-db 4821 --dry-run\n  komando db kill prod-db 4821\n  komando db kill prod-db 4821 --session --dry-run\n  komando db kill prod-db 4821 --session --allow-dangerous   # after a person's yes",
-        "flags": [
-          {
-            "name": "session",
-            "type": "bool",
-            "default": "false",
-            "usage": "end the whole connection, not just its query"
-          }
-        ],
-        "runnable": true,
-        "kind": "change",
-        "confirm": [
-          {
-            "tier": "change"
-          }
-        ]
-      },
-      {
-        "path": "komando db locks",
-        "usage": "komando db locks CONN [flags]",
-        "short": "Sessions waiting for a lock, and the session that holds it",
-        "example": "  komando db locks prod-db",
-        "flags": [
-          {
-            "name": "limit",
-            "shorthand": "n",
-            "type": "int",
-            "default": "0",
-            "usage": "show at most this many waiting sessions (0 = all)"
-          }
-        ],
-        "runnable": true,
-        "kind": "read",
-        "confirm": [
-          {
-            "tier": "read"
-          }
-        ]
-      },
-      {
-        "path": "komando db revoke",
-        "usage": "komando db revoke CONN USER [flags]",
-        "short": "Take privileges (or a role) away from a user",
-        "long": "OBJECT for PostgreSQL: database:NAME, schema:NAME, table:[SCHEMA.]TABLE or\nall-tables:SCHEMA; --role ROLE takes the user out of ROLE. For MySQL: DB.*,\nDB.TABLE or *.* (with --from-host for the account host). For ClickHouse:\nDB.*, DB.TABLE or *.*, or database:DB, table:DB.TABLE. Snowflake: not\navailable (db user show reads them). BigQuery: not available (Google Cloud\nIAM). MongoDB: not available (db user show reads them; send grantRolesToUser\nwith database mongodb query --write). --dry-run shows the statement.\n\nSafety: a change; try it with --dry-run first; on a protected server or\nconn, a person's yes (--yes) as well.",
-        "example": "  komando db revoke prod-db app_ro --privileges SELECT --on all-tables:public --dry-run   # shows the statement\n  komando db revoke prod-db app_ro --privileges SELECT --on all-tables:public --allow-dangerous   # after a person's yes\n  komando db revoke prod-db app_ro --role readers --dry-run\n  komando db revoke prod-db app_ro --role readers --allow-dangerous   # after a person's yes\n  komando db revoke prod-db app --privileges SELECT,INSERT,UPDATE --on 'shop.*' --dry-run\n  komando db revoke prod-db app --privileges SELECT,INSERT,UPDATE --on 'shop.*' --allow-dangerous   # after a person's yes",
-        "flags": [
-          {
-            "name": "from-host",
-            "type": "string",
-            "usage": "MySQL: where the user connects from (the account host; default %)"
-          },
-          {
-            "name": "on",
-            "type": "string",
-            "usage": "what the privileges are on (see above)"
-          },
-          {
-            "name": "privileges",
-            "type": "string",
-            "usage": "comma-separated: SELECT,INSERT,UPDATE,DELETE,... or ALL"
-          },
-          {
-            "name": "role",
-            "type": "string",
-            "usage": "take the user out of this role"
-          }
-        ],
-        "runnable": true,
-        "kind": "change",
-        "confirm": [
-          {
-            "tier": "change"
-          }
-        ]
-      },
-      {
-        "path": "komando db schema",
-        "usage": "komando db schema CONN [TABLE...] [flags]",
-        "short": "List tables, or show columns and indexes of the named tables",
-        "example": "  komando db schema prod-db\n  komando db schema prod-db users public.orders",
-        "runnable": true,
-        "kind": "read",
-        "confirm": [
-          {
-            "tier": "read"
-          }
-        ]
-      },
-      {
-        "path": "komando db sizes",
-        "usage": "komando db sizes CONN [flags]",
-        "short": "Databases, and the biggest tables and indexes",
-        "example": "  komando db sizes prod-db -n 10",
-        "flags": [
-          {
-            "name": "limit",
-            "shorthand": "n",
-            "type": "int",
-            "default": "20",
-            "usage": "how many tables and indexes"
-          }
-        ],
-        "runnable": true,
-        "kind": "read",
-        "confirm": [
-          {
-            "tier": "read"
-          }
-        ]
-      },
-      {
-        "path": "komando db user",
-        "usage": "komando db user [flags]",
-        "short": "Database users: see, add, change passwords, remove",
-        "long": "Passwords come from a secret reference (--password-ref credential:NAME,\nvault:..., aws-sm:...), so they are never typed on a command line or shown.\nPostgreSQL gets a SCRAM-SHA-256 verifier komando computes, so the password\nitself never reaches the server or its logs. Adding a user or changing a\npassword is a change (a production database asks first); removing one needs\n--allow-dangerous.",
-        "example": "  komando db user list prod-db\n  komando db user show prod-db app\n  komando db user add prod-db app --password-ref credential:app-pass --dry-run\n  komando db user add prod-db app --password-ref credential:app-pass --allow-dangerous",
-        "runnable": true,
-        "kind": "read",
-        "confirm": [
-          {
-            "tier": "read"
-          }
-        ]
-      },
-      {
-        "path": "komando db user add",
-        "usage": "komando db user add CONN USER --password-ref REF [flags]",
-        "short": "Create a user with a password from a secret reference",
-        "long": "Create a user with a password from a secret reference.\n\nSafety: a change; try it with --dry-run first; on a protected server or\nconn, a person's yes (--yes) as well.",
-        "aliases": [
-          "create"
-        ],
-        "example": "  komando db user add prod-db app_ro --password-ref credential:app-ro-pass --dry-run   # shows the statement\n  komando db user add prod-db app_ro --password-ref credential:app-ro-pass --allow-dangerous   # after a person's yes",
-        "flags": [
-          {
-            "name": "from-host",
-            "type": "string",
-            "usage": "MySQL: where the user may connect from (the account host; default %, anywhere)"
-          },
-          {
-            "name": "no-login",
-            "type": "bool",
-            "default": "false",
-            "usage": "a role that cannot log in (a group to grant to users)"
-          },
-          {
-            "name": "password-ref",
-            "type": "string",
-            "usage": "the password: credential:NAME | vault:PATH#FIELD | aws-sm:NAME | ..."
-          }
-        ],
-        "runnable": true,
-        "kind": "change",
-        "confirm": [
-          {
-            "tier": "change"
-          }
-        ]
-      },
-      {
-        "path": "komando db user list",
-        "usage": "komando db user list CONN [flags]",
-        "short": "List the users and roles of a database",
-        "aliases": [
-          "ls"
-        ],
-        "example": "  komando db user list prod-db",
-        "flags": [
-          {
-            "name": "limit",
-            "shorthand": "n",
-            "type": "int",
-            "default": "0",
-            "usage": "show at most this many users (0 = all)"
-          }
-        ],
-        "runnable": true,
-        "kind": "read",
-        "confirm": [
-          {
-            "tier": "read"
-          }
-        ]
-      },
-      {
-        "path": "komando db user passwd",
-        "usage": "komando db user passwd CONN USER --password-ref REF [flags]",
-        "short": "Set a user's password from a secret reference (rotation)",
-        "long": "Set a user's password from a secret reference (rotation).\n\nSafety: a change; try it with --dry-run first; on a protected server or\nconn, a person's yes (--yes) as well.",
-        "example": "  komando db user passwd prod-db app_ro --password-ref credential:app-ro-pass-2 --dry-run\n  komando db user passwd prod-db app_ro --password-ref credential:app-ro-pass-2 --allow-dangerous   # after a person's yes",
-        "flags": [
-          {
-            "name": "from-host",
-            "type": "string",
-            "usage": "MySQL: where the user may connect from (the account host; default %, anywhere)"
-          },
-          {
-            "name": "password-ref",
-            "type": "string",
-            "usage": "the password: credential:NAME | vault:PATH#FIELD | aws-sm:NAME | ..."
-          }
-        ],
-        "runnable": true,
-        "kind": "change",
-        "confirm": [
-          {
-            "tier": "change"
-          }
-        ]
-      },
-      {
-        "path": "komando db user rm",
-        "usage": "komando db user rm CONN USER [flags]",
-        "short": "Remove a database user",
-        "long": "Remove a database user.\n\nSafety: dangerous, it cannot be undone: a person types the name to go on,\nand an AI agent or a script needs --allow-dangerous; on a protected server\nor conn, a person's yes (--yes) as well.",
-        "aliases": [
-          "remove",
-          "delete",
-          "del"
-        ],
-        "example": "  komando db user rm prod-db old_app --dry-run   # shows the statement\n  komando db user rm prod-db old_app --allow-dangerous   # after a person's yes",
-        "flags": [
-          {
-            "name": "from-host",
-            "type": "string",
-            "usage": "MySQL: where the user may connect from (the account host; default %, anywhere)"
+            "usage": "the saved password the user gets (save it with komando credential password add NAME)"
           }
         ],
         "runnable": true,
@@ -6876,22 +6079,24 @@
         ]
       },
       {
-        "path": "komando db user show",
-        "usage": "komando db user show CONN USER [flags]",
-        "short": "What a user may do: privileges on tables and databases, and its roles",
-        "example": "  komando db user show prod-db app_ro",
+        "path": "komando database sqlserver user edit",
+        "usage": "komando database sqlserver user edit NAME USER [flags]",
+        "short": "Set a SQL Server user's password from a saved credential",
+        "long": "Set a SQL Server user's password from a saved credential.\n\nSafety: dangerous, it cannot be undone: a person types the name to go on,\nand an AI agent or a script needs --allow-dangerous.",
+        "example": "  komando database sqlserver user edit sales-mssql app_ro --credential app-ro-pass-2 --dry-run\n  komando database sqlserver user edit sales-mssql app_ro --credential app-ro-pass-2 --allow-dangerous   # after a person's yes",
         "flags": [
           {
-            "name": "from-host",
+            "name": "credential",
             "type": "string",
-            "usage": "MySQL: where the user connects from (the account host; default %)"
+            "usage": "the saved password the user gets (save it with komando credential password add NAME)"
           }
         ],
         "runnable": true,
-        "kind": "read",
+        "kind": "change",
         "confirm": [
           {
-            "tier": "read"
+            "tier": "dangerous",
+            "flag": "--allow-dangerous"
           }
         ]
       },
@@ -8010,7 +7215,7 @@
       {
         "path": "komando host",
         "usage": "komando host [flags]",
-        "short": "Servers in komando's list: add, change, check, remove",
+        "short": "Servers in komando's list: SSH and Windows over WinRM",
         "aliases": [
           "hosts",
           "server",
@@ -8022,41 +7227,6 @@
         "confirm": [
           {
             "tier": "read"
-          }
-        ]
-      },
-      {
-        "path": "komando host ca",
-        "usage": "komando host ca [flags]",
-        "short": "Never trust a host key or a CA key again",
-        "long": "Puts a host key or a CA key on the never-trust list, as a @revoked line in\nknown_hosts does. The CAs komando trusts are under `komando credential\ncertificate`.",
-        "example": "  komando host ca revoke --key old-ca.pub --dry-run\n  komando host ca revoke --key old-ca.pub\n  komando credential certificate list",
-        "runnable": true,
-        "kind": "read",
-        "confirm": [
-          {
-            "tier": "read"
-          }
-        ]
-      },
-      {
-        "path": "komando host ca revoke",
-        "usage": "komando host ca revoke --key FILE [flags]",
-        "short": "Never trust a host key or a CA key again",
-        "long": "Puts the key in FILE.pub on the never-trust list (an @revoked line): no\nserver is reached with it as its host key, no certificate it signed or holds\nis trusted, and it cannot be pinned or added as a CA.\n\nSafety: a change; try it with --dry-run first.",
-        "example": "  komando host ca revoke --key old-ca.pub\n  komando host ca revoke --key old-ca.pub --dry-run",
-        "flags": [
-          {
-            "name": "key",
-            "type": "string",
-            "usage": "the public key file (.pub) never to trust"
-          }
-        ],
-        "runnable": true,
-        "kind": "change",
-        "confirm": [
-          {
-            "tier": "change"
           }
         ]
       },
@@ -8565,9 +7735,9 @@
         "example": "  komando host ssh shell web1\n  komando host ssh shell db1",
         "flags": [
           {
-            "name": "attach",
+            "name": "resume",
             "type": "string",
-            "usage": "come back to the session with this ID"
+            "usage": "come back to the shell session with this ID"
           }
         ],
         "runnable": true,
@@ -8757,20 +7927,6 @@
         "confirm": [
           {
             "tier": "change"
-          }
-        ]
-      },
-      {
-        "path": "komando host ssh-command",
-        "usage": "komando host ssh-command NAME [flags]",
-        "short": "Print the OpenSSH command komando would use for a server (person only)",
-        "long": "Prints the ssh command that reaches the server with the same address, user,\nkey, known_hosts file and --via path komando uses. A server behind --via\nservers gets a ProxyCommand per hop (ssh -W), so every hop uses its own key.\nA SOCKS VPN becomes nc -X 5; VPNs that run inside komando cannot be used by\nOpenSSH: use `komando host ssh shell SERVER` for those. A key made with\nkomando credential key create is never written to a file: it goes to your\nrunning ssh-agent (SSH_AUTH_SOCK) for one hour, and the line picks it by its\npublic key.\n\nSafety: only a person at a terminal can run it.",
-        "example": "  komando host ssh-command web1\n  $(komando host ssh-command web1 -o text)      # open a shell with OpenSSH",
-        "runnable": true,
-        "kind": "read",
-        "confirm": [
-          {
-            "tier": "person"
           }
         ]
       },
@@ -9942,6 +9098,35 @@
           {
             "tier": "change"
           }
+        ],
+        "add_kinds": [
+          {
+            "id": "kafka",
+            "display_name": "Apache Kafka",
+            "family": "queue",
+            "url_schemes": [
+              "kafka"
+            ],
+            "url_example": "kafka://app@b1.example.com:9093,b2.example.com:9093?tls=true&sasl=scram-sha-512",
+            "url_note": "private CA: &ca=credential:NAME; --via an SSH server: kafka://broker1.internal:9092",
+            "default_port": 9092,
+            "file": false,
+            "required": [],
+            "one_of": [],
+            "optional": [
+              "ask-password",
+              "credential",
+              "group",
+              "label",
+              "login",
+              "notes",
+              "option",
+              "overwrite",
+              "protected",
+              "tag",
+              "via"
+            ]
+          }
         ]
       },
       {
@@ -10525,6 +9710,36 @@
         "confirm": [
           {
             "tier": "change"
+          }
+        ],
+        "add_kinds": [
+          {
+            "id": "nats",
+            "display_name": "NATS JetStream",
+            "family": "queue",
+            "url_schemes": [
+              "nats",
+              "tls"
+            ],
+            "url_example": "tls://app@nats1.example.com:4222,nats2.example.com:4222",
+            "url_note": "tls = TLS; a .creds file: ?creds=credential:NAME; --via an SSH server: nats://nats.internal:4222",
+            "default_port": 4222,
+            "file": false,
+            "required": [],
+            "one_of": [],
+            "optional": [
+              "ask-password",
+              "credential",
+              "group",
+              "label",
+              "login",
+              "notes",
+              "option",
+              "overwrite",
+              "protected",
+              "tag",
+              "via"
+            ]
           }
         ]
       },
@@ -11110,6 +10325,35 @@
           {
             "tier": "change"
           }
+        ],
+        "add_kinds": [
+          {
+            "id": "pubsub",
+            "display_name": "Google Cloud Pub/Sub",
+            "family": "queue",
+            "url_schemes": [
+              "pubsub"
+            ],
+            "url_example": "pubsub://my-project",
+            "url_note": "Google Cloud Pub/Sub; the login is gcloud's application default one, or a service account key: --password-ref credential:NAME; the emulator: ?endpoint=http://localhost:8085",
+            "default_port": 443,
+            "file": false,
+            "required": [],
+            "one_of": [],
+            "optional": [
+              "ask-password",
+              "credential",
+              "group",
+              "label",
+              "login",
+              "notes",
+              "option",
+              "overwrite",
+              "protected",
+              "tag",
+              "via"
+            ]
+          }
         ]
       },
       {
@@ -11681,6 +10925,36 @@
           {
             "tier": "change"
           }
+        ],
+        "add_kinds": [
+          {
+            "id": "rabbitmq",
+            "display_name": "RabbitMQ",
+            "family": "queue",
+            "url_schemes": [
+              "amqp",
+              "amqps"
+            ],
+            "url_example": "amqps://app@rabbit.example.com:5671/%2F?management=15671",
+            "url_note": "amqps = TLS; the path is the vhost; --via an SSH server: amqp://app@rabbit.internal:5672/",
+            "default_port": 5672,
+            "file": false,
+            "required": [],
+            "one_of": [],
+            "optional": [
+              "ask-password",
+              "credential",
+              "group",
+              "label",
+              "login",
+              "notes",
+              "option",
+              "overwrite",
+              "protected",
+              "tag",
+              "via"
+            ]
+          }
         ]
       },
       {
@@ -12213,6 +11487,35 @@
         "confirm": [
           {
             "tier": "change"
+          }
+        ],
+        "add_kinds": [
+          {
+            "id": "sqs",
+            "display_name": "Amazon SQS",
+            "family": "queue",
+            "url_schemes": [
+              "sqs"
+            ],
+            "url_example": "sqs://eu-west-1",
+            "url_note": "Amazon SQS; the login is your AWS one: --option aws_profile=NAME, or keys: sqs://ACCESS_KEY_ID@eu-west-1 --password-ref credential:NAME; an emulator: ?endpoint=http://localhost:4566",
+            "default_port": 443,
+            "file": false,
+            "required": [],
+            "one_of": [],
+            "optional": [
+              "ask-password",
+              "credential",
+              "group",
+              "label",
+              "login",
+              "notes",
+              "option",
+              "overwrite",
+              "protected",
+              "tag",
+              "via"
+            ]
           }
         ]
       },
@@ -12770,6 +12073,36 @@
             "flag": "--yes",
             "when": "when the address turns TLS off (plain HTTP)"
           }
+        ],
+        "add_kinds": [
+          {
+            "id": "registry",
+            "display_name": "Container registry",
+            "family": "registry",
+            "url_schemes": [
+              "registry",
+              "oci"
+            ],
+            "url_example": "registry://myuser@ghcr.io",
+            "url_note": "Docker Hub: registry://myuser@docker.io; private CA: ?ca=credential:NAME; self-signed: ?tls=skip-verify; no TLS: ?tls=false; wrong or missing DNS: ?resolve=IP",
+            "default_port": 443,
+            "file": false,
+            "required": [],
+            "one_of": [],
+            "optional": [
+              "ask-password",
+              "credential",
+              "group",
+              "label",
+              "login",
+              "notes",
+              "option",
+              "overwrite",
+              "protected",
+              "tag",
+              "via"
+            ]
+          }
         ]
       },
       {
@@ -13083,46 +12416,6 @@
         ]
       },
       {
-        "path": "komando rename",
-        "usage": "komando rename OLD NEW [flags]",
-        "short": "Rename one entry, or all names starting with OLD (--starts-with)",
-        "long": "Without --starts-with: renames the one server, conn, VPN, secret, key or\ngroup named OLD, as `komando host ssh rename` and the others do. When OLD\nnames two kinds of entry (a server and a secret), it says which commands to\nuse.\n\nSafety: a change; try it with --dry-run first.\n\nWith --starts-with: renames every server, conn, VPN, secret, key and group\nwhose name starts with OLD: OLD is replaced with NEW. When OLD ends in -,\nthe name OLD without it is renamed too (--starts-with shop- acme-shop- turns\ngroup shop into acme-shop).\n\nEvery reference follows, as with `komando host ssh rename` and `komando\ncredential password rename`: --via paths, password, sudo, key, preshared key\nand passphrase references, credential:NAME options in conn URLs, the key a\nserver uses, group membership, exec sessions and tunnels. A key komando made\n(credential key create) lives in the sealed store, so no file moves; a key\nfile you added stays where it is. The protected mark, labels, notes and\ncreation time stay. Names inside URLs (a bucket, a database user) are the\nresource's own and do not change.\n\n--in-notes also replaces old names in notes, and --in-labels in label\nvalues: server, conn, VPN and secret names as whole words, a group written\n@NAME, and a pattern such as shop-db-* when it matches the same entries\nafter the rename. OLD without its -, group names without @, key names, and a\nname that is also the user, host, bucket or database in a conn URL stay:\nthey often mean something else. The result lists each one it keeps (\"kept\"),\nand each label value that names an old entry, with or without --in-labels.\n\nEverything changes in one step, or nothing does: a new name that is taken\n(or two old names that would get one new name) stops it before anything\nis written. When NEW starts with OLD, names that start with NEW already\nare left alone, so a second run changes nothing.\n\nRenaming protected servers and conns needs --yes once, for all of them (an\nAI agent's --yes opens one window for a person). See what would change with\n--dry-run first. --kind renames only some kinds; references still follow. To\nrename one entry, use `komando host ssh rename`, `komando database postgres\nrename` (or the rename of another provider), each VPN kind's rename\n(`komando vpn socks rename`), `komando credential password rename`, `komando\ncredential key rename` or `komando group rename`.",
-        "example": "  komando rename web1 web-01 --dry-run                 # one entry, whatever kind it is\n  komando rename --starts-with shop- acme-shop- --dry-run   # the old -> new list and every reference\n  komando rename --starts-with shop- acme-shop- --yes   # after a person's yes\n  komando rename --starts-with old-registry registry --kind conn,secret\n  komando rename --starts-with lab- test- --in-notes --in-labels --dry-run",
-        "flags": [
-          {
-            "name": "in-labels",
-            "type": "bool",
-            "default": "false",
-            "usage": "also replace old names in label values, as --in-notes does (label names stay)"
-          },
-          {
-            "name": "in-notes",
-            "type": "bool",
-            "default": "false",
-            "usage": "also replace old names in notes (server, conn, VPN and secret names, @group, OLD* patterns)"
-          },
-          {
-            "name": "kind",
-            "type": "stringSlice",
-            "default": "[]",
-            "usage": "rename only these kinds: host, conn, vpn, secret, key, group (default: all)"
-          },
-          {
-            "name": "starts-with",
-            "type": "bool",
-            "default": "false",
-            "usage": "rename every name that starts with OLD"
-          }
-        ],
-        "runnable": true,
-        "kind": "change",
-        "confirm": [
-          {
-            "tier": "change"
-          }
-        ]
-      },
-      {
         "path": "komando schema",
         "usage": "komando schema [COMMAND...] [flags]",
         "short": "Every command, flag and exit code, machine-readable",
@@ -13141,70 +12434,6 @@
         "confirm": [
           {
             "tier": "read"
-          }
-        ]
-      },
-      {
-        "path": "komando secret",
-        "usage": "komando secret [flags]",
-        "short": "Check or copy a saved password or token",
-        "long": "Save a password once, then point to it as credential:NAME instead of typing\nit:\n  komando credential password add web1-pass\n  komando host ssh edit web1 --credential web1-pass\n\nkomando shows a saved value only to a person: at a terminal with `credential\npassword show --reveal`, or after \"Allow once\" in komando's window; never to\nan AI agent. `secret check` compares a value with the saved one without\nshowing either. `credential password rename` and `secret cp` rename and\ncopy.\n\nHow it is stored: each secret sealed with AES-256-GCM in\n~/.komando/store.db. The random key is in the OS keychain (or in store.key\nwhere there is none, or with KOMANDO_KEYCHAIN=off), or comes from\n$KOMANDO_VAULT_PASS when that is set at first use (`config vault passphrase`\nchanges it).\n\nA --password-ref (and the other -ref flags) can also read a password your\nteam keeps elsewhere; komando reads it when needed and never stores it:\n  env:VAR  file:PATH  vault:PATH#FIELD  aws-sm:NAME[#KEY]  gcp-sm:NAME[@PROJECT]\n  azure-kv:VAULT/NAME[#KEY]  op://VAULT/ITEM/FIELD  bw://ITEM/FIELD  kdbx:FILE#GROUP/ENTRY",
-        "aliases": [
-          "secrets",
-          "vault"
-        ],
-        "example": "  komando secret check db-pass   # type the value to compare, hidden\n  komando secret cp db-pass db-pass-old --dry-run\n  komando secret cp db-pass db-pass-old",
-        "runnable": true,
-        "kind": "read",
-        "confirm": [
-          {
-            "tier": "read"
-          }
-        ]
-      },
-      {
-        "path": "komando secret check",
-        "usage": "komando secret check NAME [flags]",
-        "short": "Compare a typed value to a secret without showing either (person only)",
-        "long": "Asks for a value (hidden, or from --from-env VAR or a pipe) and says whether\nit is the stored one. When it is not, it says how they differ (only spaces\nat the ends, only upper and lower case, or the number of characters), but\nnever shows either value.\n\nSafety: only a person at a terminal can run it.\n\nOnly a person can run it: for an AI agent, a yes/no answer about a value it\npicks would be a way to guess the secret one try at a time.",
-        "example": "  komando secret check vpn-pass            # type or paste it after the prompt\n  pbpaste | komando secret check vpn-pass",
-        "flags": [
-          {
-            "name": "from-env",
-            "type": "string",
-            "usage": "read the value to compare from this environment variable"
-          }
-        ],
-        "runnable": true,
-        "kind": "read",
-        "confirm": [
-          {
-            "tier": "person"
-          }
-        ]
-      },
-      {
-        "path": "komando secret cp",
-        "usage": "komando secret cp OLD NEW [flags]",
-        "short": "Copy a secret to a new name in the vault (value never shown)",
-        "long": "Stores the value of OLD under NEW as well. The value stays inside the vault:\nit is never printed, so an AI agent can do this too. Nothing that uses OLD\nchanges.\n\nSafety: a change; try it with --dry-run first.\n\nWhen NEW exists already, --overwrite replaces its value; when a protected\nserver or conn uses NEW, that also needs --yes.",
-        "aliases": [
-          "copy"
-        ],
-        "example": "  komando secret cp db-pass db-pass-old\n  komando secret cp db-pass db-pass-old --dry-run\n  komando secret cp web-pass shared-pass --overwrite",
-        "flags": [
-          {
-            "name": "overwrite",
-            "type": "bool",
-            "default": "false",
-            "usage": "replace NEW when it exists (what uses NEW then gets the value of OLD)"
-          }
-        ],
-        "runnable": true,
-        "kind": "change",
-        "confirm": [
-          {
-            "tier": "change"
           }
         ]
       },
@@ -13551,6 +12780,36 @@
         "confirm": [
           {
             "tier": "change"
+          }
+        ],
+        "add_kinds": [
+          {
+            "id": "azblob",
+            "display_name": "Azure Blob Storage",
+            "family": "storage",
+            "url_schemes": [
+              "azblob",
+              "azure"
+            ],
+            "url_example": "azblob://ACCOUNT@my-container/backups",
+            "url_note": "the account key or SAS token goes in --password-ref credential:NAME",
+            "default_port": 443,
+            "file": false,
+            "required": [],
+            "one_of": [],
+            "optional": [
+              "ask-password",
+              "credential",
+              "group",
+              "label",
+              "login",
+              "notes",
+              "option",
+              "overwrite",
+              "protected",
+              "tag",
+              "via"
+            ]
           }
         ]
       },
@@ -14036,6 +13295,62 @@
           {
             "tier": "change"
           }
+        ],
+        "add_kinds": [
+          {
+            "id": "ftp",
+            "display_name": "FTP",
+            "family": "storage",
+            "url_schemes": [
+              "ftp"
+            ],
+            "url_example": "ftp://deploy@files.example.com/www?insecure=1",
+            "url_note": "no encryption: prefer ftps or sftp",
+            "default_port": 21,
+            "file": false,
+            "required": [],
+            "one_of": [],
+            "optional": [
+              "ask-password",
+              "credential",
+              "group",
+              "label",
+              "login",
+              "notes",
+              "option",
+              "overwrite",
+              "protected",
+              "tag",
+              "via"
+            ]
+          },
+          {
+            "id": "ftps",
+            "display_name": "FTPS",
+            "family": "storage",
+            "url_schemes": [
+              "ftps"
+            ],
+            "url_example": "ftps://deploy@files.example.com/public_html",
+            "url_note": "FTP with TLS; ?tls=skip-verify for self-signed",
+            "default_port": 21,
+            "file": false,
+            "required": [],
+            "one_of": [],
+            "optional": [
+              "ask-password",
+              "credential",
+              "group",
+              "label",
+              "login",
+              "notes",
+              "option",
+              "overwrite",
+              "protected",
+              "tag",
+              "via"
+            ]
+          }
         ]
       },
       {
@@ -14487,6 +13802,36 @@
         "confirm": [
           {
             "tier": "change"
+          }
+        ],
+        "add_kinds": [
+          {
+            "id": "gcs",
+            "display_name": "Google Cloud Storage",
+            "family": "storage",
+            "url_schemes": [
+              "gs",
+              "gcs"
+            ],
+            "url_example": "gs://my-bucket/backups",
+            "url_note": "logs in like gcloud, or with a service account key: --password-ref credential:NAME",
+            "default_port": 443,
+            "file": false,
+            "required": [],
+            "one_of": [],
+            "optional": [
+              "ask-password",
+              "credential",
+              "group",
+              "label",
+              "login",
+              "notes",
+              "option",
+              "overwrite",
+              "protected",
+              "tag",
+              "via"
+            ]
           }
         ]
       },
@@ -14972,6 +14317,34 @@
           {
             "tier": "change"
           }
+        ],
+        "add_kinds": [
+          {
+            "id": "s3",
+            "display_name": "S3 or S3-compatible storage",
+            "family": "storage",
+            "url_schemes": [
+              "s3"
+            ],
+            "url_example": "s3://ACCESS_KEY_ID@my-bucket/backups?endpoint=https://minio.internal:9000&region=us-east-1",
+            "url_note": "wrong or missing DNS: &resolve=IP",
+            "file": false,
+            "required": [],
+            "one_of": [],
+            "optional": [
+              "ask-password",
+              "credential",
+              "group",
+              "label",
+              "login",
+              "notes",
+              "option",
+              "overwrite",
+              "protected",
+              "tag",
+              "via"
+            ]
+          }
         ]
       },
       {
@@ -15456,6 +14829,35 @@
           {
             "tier": "change"
           }
+        ],
+        "add_kinds": [
+          {
+            "id": "sftp",
+            "display_name": "SFTP",
+            "family": "storage",
+            "url_schemes": [
+              "sftp"
+            ],
+            "url_example": "sftp://deploy@files.example.com/uploads",
+            "url_note": "file access only, no shell",
+            "default_port": 22,
+            "file": false,
+            "required": [],
+            "one_of": [],
+            "optional": [
+              "ask-password",
+              "credential",
+              "group",
+              "label",
+              "login",
+              "notes",
+              "option",
+              "overwrite",
+              "protected",
+              "tag",
+              "via"
+            ]
+          }
         ]
       },
       {
@@ -15908,6 +15310,36 @@
           {
             "tier": "change"
           }
+        ],
+        "add_kinds": [
+          {
+            "id": "smb",
+            "display_name": "SMB share",
+            "family": "storage",
+            "url_schemes": [
+              "smb",
+              "cifs"
+            ],
+            "url_example": "smb://alice@fileserver.corp.lan/team/reports?domain=CORP",
+            "url_note": "a Windows, Samba or Azure Files share",
+            "default_port": 445,
+            "file": false,
+            "required": [],
+            "one_of": [],
+            "optional": [
+              "ask-password",
+              "credential",
+              "group",
+              "label",
+              "login",
+              "notes",
+              "option",
+              "overwrite",
+              "protected",
+              "tag",
+              "via"
+            ]
+          }
         ]
       },
       {
@@ -16359,6 +15791,36 @@
         "confirm": [
           {
             "tier": "change"
+          }
+        ],
+        "add_kinds": [
+          {
+            "id": "webdav",
+            "display_name": "WebDAV",
+            "family": "storage",
+            "url_schemes": [
+              "webdavs",
+              "webdav"
+            ],
+            "url_example": "webdavs://alice@cloud.example.com/remote.php/dav/files/alice",
+            "url_note": "Nextcloud; ?tls=skip-verify for self-signed; webdav:// needs ?insecure=1",
+            "default_port": 443,
+            "file": false,
+            "required": [],
+            "one_of": [],
+            "optional": [
+              "ask-password",
+              "credential",
+              "group",
+              "label",
+              "login",
+              "notes",
+              "option",
+              "overwrite",
+              "protected",
+              "tag",
+              "via"
+            ]
           }
         ]
       },
@@ -21576,8 +21038,8 @@
       {
         "code": "BUCKET_NOT_FOUND",
         "exit": 3,
-        "example": "bucket does not exist",
-        "hint": "check the bucket name in the conn URL (`komando conn show NAME`)"
+        "example": "container does not exist",
+        "hint": "check the container name in the conn URL (`komando storage azblob show NAME`)"
       },
       {
         "code": "BUILTIN_RULE",
@@ -21589,13 +21051,13 @@
         "code": "CACHE_AUTH",
         "exit": 4,
         "example": "memcached refused the login: …",
-        "hint": "check the user in the URL and the password reference (`komando conn show NAME`)"
+        "hint": "check the user in the URL and the password reference (`komando cache memcached show NAME`)"
       },
       {
         "code": "CACHE_CONNECT",
         "exit": 4,
         "example": "cannot connect to …: …",
-        "hint": "the server's certificate could not be checked against this computer's CAs: give the CA that signed it with ?ca=credential:NAME (`komando credential token add NAME < ca.pem`), or reach the server --via an SSH server with the plain scheme (redis://, memcached://) instead (`komando conn edit NAME --via HOST --url ...`)"
+        "hint": "the server's certificate could not be checked against this computer's CAs: give the CA that signed it with ?ca=credential:NAME (`komando credential token add NAME < ca.pem`), or reach the server --via an SSH server with the plain scheme (redis://, memcached://) instead (`komando cache PROVIDER edit NAME --via HOST --url ...`)"
       },
       {
         "code": "CACHE_ERROR",
@@ -21691,13 +21153,13 @@
         "code": "CONN_EXISTS",
         "exit": 8,
         "example": "… … already exists",
-        "hint": "use `komando … edit` or pass --overwrite to replace it"
+        "hint": "use `komando …` or pass --overwrite to replace it"
       },
       {
         "code": "CONN_UNREACHABLE",
         "exit": 4,
         "example": "cannot reach …: …",
-        "hint": "check the address and port; if it is only reachable from a server, set `komando conn edit … --via SERVER`"
+        "hint": "check the address and port; if it is only reachable from a server, set `komando … --via SERVER`"
       },
       {
         "code": "CONSUMER_GROUP_NOT_FOUND",
@@ -21733,19 +21195,19 @@
         "code": "DB_CONNECT",
         "exit": 4,
         "example": "cannot open …: …",
-        "hint": "check the file path in the conn URL (`komando conn show NAME`)"
+        "hint": "check the file path in the conn URL (`komando database PROVIDER show NAME`)"
       },
       {
         "code": "DB_ERROR",
         "exit": 5,
         "example": "… (SQLSTATE …)",
-        "hint": "fix the SQL; `komando db schema CONN TABLE` shows columns and types"
+        "hint": "fix the SQL; read the table's columns from the catalog with `komando database KIND query NAME`"
       },
       {
         "code": "DB_NOT_FOUND",
         "exit": 3,
         "example": "… failed on … (exit …): …",
-        "hint": "check the database name at the end of the conn URL (`komando conn show …`)"
+        "hint": "check the database name at the end of the conn URL (`komando …`)"
       },
       {
         "code": "DB_PRIVILEGE",
@@ -21757,24 +21219,18 @@
         "code": "DB_USER_EXISTS",
         "exit": 8,
         "example": "user … already exists",
-        "hint": "change its password with `komando db user passwd CONN … --password-ref credential:NAME`"
-      },
-      {
-        "code": "DB_USER_IN_USE",
-        "exit": 8,
-        "example": "the database user owns objects or has sessions, so it is not removed",
-        "hint": "end its sessions first: find them with `komando db activity CONN --all`, then `komando db kill CONN PID --session`"
+        "hint": "set its password with `komando …`"
       },
       {
         "code": "DB_USER_NOT_FOUND",
         "exit": 3,
         "example": "no database user named …",
-        "hint": "list users with `komando db user list CONN`"
+        "hint": "create it with `komando …`"
       },
       {
         "code": "DECLINED",
         "exit": 6,
-        "example": "not run: the person said no; nothing was changed",
+        "example": "not run: Allow once was clicked, but Touch ID, the Apple Watch or the Mac password did not confirm it; nothing was changed",
         "hint": "run it again to be asked again"
       },
       {
@@ -21858,7 +21314,7 @@
         "code": "ENCODED_SECRET_INVALID",
         "exit": 2,
         "example": "the script or command holds a private key; komando does not send one this way",
-        "hint": "put the key in the vault and pass it with secret run: `komando credential token add NAME < key`, then `komando credential run --env KEY=credential:NAME -- …`; to search for keys, quote only 'PRIVATE KEY-----', not the whole BEGIN line"
+        "hint": "put the key in the vault and pass it with credential run: `komando credential token add NAME < key`, then `komando credential run --env KEY=credential:NAME -- …`; to search for keys, quote only 'PRIVATE KEY-----', not the whole BEGIN line"
       },
       {
         "code": "ERROR",
@@ -21942,13 +21398,13 @@
         "code": "HELM_RELEASE_NOT_FOUND",
         "exit": 3,
         "example": "no Helm release named … in namespace …",
-        "hint": "see the releases with the helm-list snippet, and name the namespace with --var namespace=NAME"
+        "hint": "see the releases with `komando snippet exec helm-list TARGET`, and name the namespace with --var namespace=NAME"
       },
       {
         "code": "HELM_REVISION_NOT_FOUND",
         "exit": 3,
         "example": "… has no revision …",
-        "hint": "see the revisions with the helm-release snippet"
+        "hint": "see the revisions with `komando snippet exec helm-release TARGET --var release=NAME`"
       },
       {
         "code": "HIDDEN_VALUE",
@@ -21984,7 +21440,7 @@
         "code": "HOST_EXISTS",
         "exit": 8,
         "example": "… … already exists",
-        "hint": "use `komando … edit` or pass --overwrite to replace it"
+        "hint": "use `komando …` or pass --overwrite to replace it"
       },
       {
         "code": "HOST_IN_USE",
@@ -22141,16 +21597,10 @@
         "hint": "name a user that is not root: fix it on the server as the message says, then run `komando credential key install` again"
       },
       {
-        "code": "KILL_FAILED",
-        "exit": 5,
-        "example": "the server did not stop session …",
-        "hint": "you may lack the right to stop another user's session"
-      },
-      {
         "code": "KIND_UNSUPPORTED",
         "exit": 2,
         "example": "…: kind … has no type",
-        "hint": "pick a kind komando knows: `komando conn add --help` lists them"
+        "hint": "pick a kind komando knows: `komando --help` lists the types, and each type's --help its providers"
       },
       {
         "code": "KOMANDO_MISSING",
@@ -22199,12 +21649,6 @@
         "exit": 2,
         "example": "cluster kubernetes shell needs a person at a terminal",
         "hint": "agents and scripts use `komando cluster kubernetes exec`"
-      },
-      {
-        "code": "NOTHING_TO_RENAME",
-        "exit": 3,
-        "example": "no … starts with …",
-        "hint": "check OLD with `komando list` and `komando credential list`; names are matched from the start, as written"
       },
       {
         "code": "NOT_A_FOLDER",
@@ -22432,7 +21876,7 @@
         "code": "QUEUE_AUTH",
         "exit": 4,
         "example": "the brokers refused the login: …",
-        "hint": "check the user in the URL, the sasl= option and the password reference (`komando conn show NAME`)"
+        "hint": "check the user in the URL, the sasl= option and the password reference (`komando queue kafka show NAME`)"
       },
       {
         "code": "QUEUE_CONNECT",
@@ -22486,7 +21930,7 @@
         "code": "REGISTRY_AUTH",
         "exit": 4,
         "example": "the registry refused to list its repositories: …",
-        "hint": "the login may read images but not list every repository: name one with `komando registry oci image list NAME REPO`; else check the user in the conn URL and its --password-ref"
+        "hint": "the login may read images but not list every repository: name one with `komando registry oci image list NAME REPO`; else check the user in the conn URL and its --credential"
       },
       {
         "code": "REGISTRY_ERROR",
@@ -22669,12 +22113,6 @@
         "hint": "point them at another secret first, for example `…`, or rename it with `komando credential password rename`"
       },
       {
-        "code": "SECRET_MISMATCH",
-        "exit": 1,
-        "example": "the value is not the one stored in …",
-        "hint": "if the stored one is wrong, store the right one with `komando credential password add …`"
-      },
-      {
         "code": "SECRET_NOT_FOUND",
         "exit": 3,
         "example": "no secret named …",
@@ -22721,12 +22159,6 @@
         "exit": 3,
         "example": "no session … on …",
         "hint": "check the ID and the server: a session is removed once its starter read it to the end, or after 7 days; `komando audit list` shows the exec that started it"
-      },
-      {
-        "code": "SESSION_NOT_FOUND",
-        "exit": 3,
-        "example": "no session …",
-        "hint": "list sessions with `komando db activity CONN --all`"
       },
       {
         "code": "SESSION_PROCESS_MISSING",
@@ -22824,6 +22256,12 @@
         "hint": "see it with `komando snippet show NAME`, or pass --overwrite to replace it"
       },
       {
+        "code": "SNIPPET_NAME_CONFLICT",
+        "exit": 8,
+        "example": "the saved recipe … has the name of a built-in snippet, so it cannot run",
+        "hint": "save your recipe under another name with `komando snippet create NAME COMMAND`, then `komando snippet remove …`; the built-in runs with `komando snippet exec … TARGET`"
+      },
+      {
         "code": "SNIPPET_NOT_FOUND",
         "exit": 3,
         "example": "no recipe named …",
@@ -22869,12 +22307,12 @@
         "code": "SQL_SAFE_SETTINGS_REQUIRED",
         "exit": 6,
         "example": "this user's queries are read as …, not ClickHouse SQL",
-        "hint": "komando checks ClickHouse SQL; use a user whose settings profile keeps dialect = 'clickhouse' (`komando conn edit NAME --url URL`)"
+        "hint": "komando checks ClickHouse SQL; use a user whose settings profile keeps dialect = 'clickhouse' (`komando database clickhouse edit NAME --url URL`)"
       },
       {
         "code": "SQL_STRING_RULES",
         "exit": 2,
-        "example": "changing … is not allowed in komando db",
+        "example": "changing … is not allowed in komando database query",
         "hint": "leave this setting alone: komando checks SQL with the server's default string rules"
       },
       {
@@ -22886,20 +22324,8 @@
       {
         "code": "SQL_TX_CONTROL",
         "exit": 2,
-        "example": "… is not allowed in komando db",
+        "example": "… is not allowed in komando database query",
         "hint": "leave transactions to komando: without --write it runs a read-only transaction, with --write one transaction that --dry-run rolls back"
-      },
-      {
-        "code": "SSH_AGENT_NEEDED",
-        "exit": 2,
-        "example": "a key komando made is sealed in its store and never written to a file, so OpenSSH gets it from a running ssh-agent, and none was found (SSH_AUTH_SOCK)",
-        "hint": "start one with `eval \"$(ssh-agent)\"` and run this again, or use `komando host ssh shell SERVER`, which logs in with the key itself"
-      },
-      {
-        "code": "SSH_AGENT_REFUSED",
-        "exit": 1,
-        "example": "the ssh-agent did not take key …: …",
-        "hint": "check the ssh-agent, or use `komando host ssh shell SERVER`"
       },
       {
         "code": "SSH_GATE_NETWORK_REQUIRED",
@@ -23067,7 +22493,7 @@
         "code": "TABLE_NOT_FOUND",
         "exit": 3,
         "example": "no table named …",
-        "hint": "run `komando db schema CONN` to list tables"
+        "hint": "list the tables with `komando database KIND query NAME` on the catalog"
       },
       {
         "code": "TARGET_EMPTY",
@@ -23283,7 +22709,7 @@
         "code": "VPN_EXISTS",
         "exit": 8,
         "example": "… … already exists",
-        "hint": "use `komando … edit` or pass --overwrite to replace it"
+        "hint": "use `komando …` or pass --overwrite to replace it"
       },
       {
         "code": "VPN_IN_USE",
@@ -23302,12 +22728,6 @@
         "exit": 4,
         "example": "VPN … is not connected and needs a person to log in",
         "hint": "ask a person to run `komando vpn … start …` (it needs their login); then run it again"
-      },
-      {
-        "code": "VPN_NOT_FOR_OPENSSH",
-        "exit": 2,
-        "example": "VPN … (…) runs inside komando; OpenSSH cannot use it",
-        "hint": "use `komando host ssh shell SERVER` (it opens the VPN itself), or connect the VPN on this computer and leave it out of --via"
       },
       {
         "code": "VPN_STOP_FAILED",
@@ -23476,7 +22896,7 @@
       "a,b,!c": "union of selectors, ! excludes",
       "all": "everything in your list",
       "glob": "web-* or db-?",
-      "kind:KIND": "by type: host, conn, vpn, a conn kind (postgres, redis, s3, ...), a command family (db, cache, queue, storage, cluster, registry) or a VPN kind",
+      "kind:KIND": "by type: host, vpn, a type (database, cache, queue, storage, cluster, registry), a kind (postgres, redis, s3, ...; the KIND column of `komando list`) or a VPN kind",
       "label:KEY=VAL": "everything with a label (label:KEY = any value)",
       "os:OS": "servers by system: os:windows or os:linux",
       "tag:TAG": "everything with a tag",

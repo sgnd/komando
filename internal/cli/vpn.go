@@ -218,6 +218,8 @@ step.`,
 				if err := check(st); err != nil {
 					return err
 				}
+				old := st.Vpns[name]
+				warnings = vpnKeepMark(cmd, v, kind, inv.protected, overwrite && old != nil && old.Protected, warnings)
 				res := map[string]any{"would_add": v}
 				if len(warnings) > 0 {
 					res["warnings"] = warnings
@@ -229,10 +231,12 @@ step.`,
 			if err != nil {
 				return err
 			}
-			if err := vpnAddSave(cl, v, secrets, overwrite, check); err != nil {
+			kept, err := vpnAddSave(cl, v, secrets, overwrite, check)
+			if err != nil {
 				undoPw()
 				return err
 			}
+			warnings = vpnKeepMark(cmd, v, kind, inv.protected, kept, warnings)
 			audit(cl, nil, "vpn.add", []string{name}, "", true, map[string]any{"kind": kind, "mfa": v.MFA})
 			res := map[string]any{"vpn": v, "next": vpnPath(kind, "start") + " " + name}
 			if notes := vpnAddNotes(v, config, ovpnHasKeys(secrets[name+"-config"])); len(notes) > 0 {
@@ -437,30 +441,35 @@ func vpnAskSecret(cmd *cobra.Command, name string, a askSecret) (func(), error) 
 	return func() { _ = vault.Set(cl.storeWrite(), sec, old) }, nil
 }
 
-// vpnAddSave stores a checked VPN v: its own vault secrets, then v.
-func vpnAddSave(cl *call, v *store.Vpn, secrets map[string]string, overwrite bool, check func(*store.State) error) error {
+// vpnAddSave stores a checked VPN v: its own vault secrets, then v. kept
+// says it replaced a protected VPN (v keeps the mark).
+func vpnAddSave(cl *call, v *store.Vpn, secrets map[string]string, overwrite bool, check func(*store.State) error) (kept bool, err error) {
 	if err := updateAskFirst(cl, check); err != nil {
-		return err
+		return false, err
 	}
 	for n, val := range secrets {
 		if err := vault.Set(cl.storeWrite(), n, val); err != nil {
-			return err
+			return false, err
 		}
 		warnCommonWord(cl, n, val)
 	}
 	var old *store.Vpn
-	err := storeUpdate(cl, func(s *store.State) error {
+	err = storeUpdate(cl, func(s *store.State) error {
 		if err := checkNewName(cl, s, "vpn", v.Name, overwrite); err != nil {
 			return err
 		}
 		old = s.Vpns[v.Name]
+		kept = old != nil && old.Protected
+		if kept {
+			v.Protected = true // a replace keeps the protected mark
+		}
 		s.Vpns[v.Name] = v
 		return nil
 	})
 	if err == nil {
 		forgetReplacedTailscale(cl, old)
 	}
-	return err
+	return kept, err
 }
 
 // forgetReplacedTailscale removes the node state of old, a Tailscale VPN

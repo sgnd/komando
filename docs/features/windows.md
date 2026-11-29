@@ -34,7 +34,7 @@ Start-Service sshd; Set-Service sshd -StartupType Automatic
 
 Then add the server with `--os windows`. Everything else is as for Linux
 servers: a key (`--key`), a password (`--ask-password` or
-`--password-ref`), `--via` a bastion, `--protected`.
+`--credential`), `--via` a bastion, `--protected`.
 
 ```bash
 komando host ssh add win3 deploy@corp.local@10.0.0.10 --os windows --key deploy --via bastion
@@ -73,8 +73,8 @@ window (`SAFETY_SETTING` without it). A server that has the setting
 already asks nothing again.
 
 `--via` works: the connection goes through the bastion or VPN. WinRM
-carries commands only, so `shell`, tunnels, `host ssh trust`, the kept login
-of `test` and `host ssh-command` need OpenSSH. To switch a server back to SSH:
+carries commands only, so `shell`, tunnels, `host ssh trust` and the kept login
+of `test` need OpenSSH. To switch a server back to SSH:
 `komando host winrm edit win2 --unset transport`. Use NTLM with a domain user,
 over HTTPS (see [Limits](#limits) for what WinRM does not do).
 
@@ -257,8 +257,8 @@ runs; `fs restore` stops with a usage error (`USAGE`) that names
   Windows: copy the backup back with `komando host ssh exec SERVER -- Copy-Item ...`.
 - Kerberos, CredSSP, client certificates and WinRM's own message encryption
   over plain HTTP are not supported.
-- WinRM carries commands only: `shell`, tunnels, `host ssh trust`, the kept
-  login of `test` and `host ssh-command` need OpenSSH.
+- WinRM carries commands only: `shell`, tunnels, `host ssh trust` and the kept
+  login of `test` need OpenSSH.
 - Windows has no sudo: `--sudo` and `--pty` are refused.
 - A target that picks Windows and other servers at once is refused for
   `exec` (`MIXED_OS`).

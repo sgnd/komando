@@ -31,7 +31,6 @@ type mvResult struct {
 	To       string   `json:"to"`     // the new name
 	Action   string   `json:"action"` // renamed | would_rename | unchanged
 	Updated  []string `json:"updated"`
-	Moved    []string `json:"moved,omitempty"` // key mv: the key files, "OLD -> NEW"
 	Warnings []string `json:"warnings,omitempty"`
 	// undo puts back what rename changed outside the state (vault
 	// secrets) when the state cannot be saved after it
@@ -49,9 +48,6 @@ func (r mvResult) Text() string {
 	s := fmt.Sprintf("%s %s %s to %s\n", verb, r.Kind, r.From, r.To)
 	for _, u := range r.Updated {
 		s += "  also updated: " + u + "\n"
-	}
-	for _, m := range r.Moved {
-		s += "  moved: " + m + "\n"
 	}
 	for _, w := range r.Warnings {
 		s += "  warning: " + w + "\n"
@@ -321,8 +317,8 @@ func hostMvCmd() *cobra.Command {
 }
 
 func connMvCmd() *cobra.Command {
-	return mvCmd("conn", `  komando conn rename shop shop-prod
-  komando conn rename prod-db main-db --yes    # prod-db is protected`, renameConn)
+	return mvCmd("conn", `  komando database postgres rename shop shop-prod
+  komando database postgres rename prod-db main-db --yes    # prod-db is protected`, renameConn)
 }
 
 func vpnMvCmd() *cobra.Command {

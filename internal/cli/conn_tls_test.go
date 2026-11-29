@@ -22,11 +22,11 @@ func TestNewConnsCheckTLS(t *testing.T) {
 		}
 		return st.Conns[name].URL
 	}
-	d := mustRun(t, "conn", "add", "pg", "postgres://app@db.example.com/app")
+	d := mustRun(t, "database", "postgres", "add", "pg", "postgres://app@db.example.com/app")
 	if url("pg") != "postgres://app@db.example.com/app?sslmode=verify-full" || !strings.Contains(fmt.Sprint(d["warnings"]), "added sslmode=verify-full") {
 		t.Errorf("postgres: %s, %v", url("pg"), d)
 	}
-	mustRun(t, "conn", "add", "shop", "mysql://shop@db.example.com/shop?charset=utf8mb4")
+	mustRun(t, "database", "mysql", "add", "shop", "mysql://shop@db.example.com/shop?charset=utf8mb4")
 	if url("shop") != "mysql://shop@db.example.com/shop?charset=utf8mb4&tls=true" {
 		t.Errorf("mysql: %s", url("shop"))
 	}
@@ -38,33 +38,33 @@ func TestNewConnsCheckTLS(t *testing.T) {
 		"my-local": "mysql://shop@localhost/shop",
 		"lite":     "sqlite:///var/lib/app.db",
 	} {
-		mustRun(t, "conn", "add", name, raw)
+		mustRun(t, addWords(t, name, raw)...)
 		if url(name) != raw {
 			t.Errorf("%s: saved %s", name, url(name))
 		}
 	}
-	mustRun(t, "conn", "add", "pg-via", "postgres://app@10.0.0.5/app", "--via", "jump")
-	mustRun(t, "conn", "add", "cache-via", "redis://default@10.0.0.7:6379/0", "--via", "jump")
+	mustRun(t, "database", "postgres", "add", "pg-via", "postgres://app@10.0.0.5/app", "--via", "jump")
+	mustRun(t, "cache", "redis", "add", "cache-via", "redis://default@10.0.0.7:6379/0", "--via", "jump")
 	if url("pg-via") != "postgres://app@10.0.0.5/app" {
 		t.Errorf("--via: %s", url("pg-via"))
 	}
 
 	for _, raw := range []string{"redis://default@cache.example.com:6379/0", "memcached://cache.example.com:11211"} {
-		if e := wantCode(t, "INSECURE_PROTOCOL", "conn", "add", "c", raw); !strings.Contains(e.Hint, "?insecure=1") {
+		if e := wantCode(t, "INSECURE_PROTOCOL", addWords(t, "c", raw)...); !strings.Contains(e.Hint, "?insecure=1") {
 			t.Errorf("%s: hint %q", raw, e.Hint)
 		}
 	}
-	mustRun(t, "conn", "add", "cache", "redis://default@cache.example.com:6379/0?insecure=1")
-	mustRun(t, "conn", "add", "cache-tls", "rediss://default@cache.example.com:6379/0")
-	mustRun(t, "conn", "add", "mc-local", "memcached://127.0.0.1:11211")
+	mustRun(t, "cache", "redis", "add", "cache", "redis://default@cache.example.com:6379/0?insecure=1")
+	mustRun(t, "cache", "redis", "add", "cache-tls", "rediss://default@cache.example.com:6379/0")
+	mustRun(t, "cache", "memcached", "add", "mc-local", "memcached://127.0.0.1:11211")
 
-	// conn edit --url: a new URL gets the same default; other edits do not
-	mustRun(t, "conn", "edit", "pg-plain", "--add-tag", "live")
-	mustRun(t, "conn", "edit", "pg-plain", "--url", "postgres://app@db2.example.com/app")
+	// edit --url: a new URL gets the same default; other edits do not
+	mustRun(t, "database", "postgres", "edit", "pg-plain", "--add-tag", "live")
+	mustRun(t, "database", "postgres", "edit", "pg-plain", "--url", "postgres://app@db2.example.com/app")
 	if url("pg-plain") != "postgres://app@db2.example.com/app?sslmode=verify-full" {
 		t.Errorf("edit --url: %s", url("pg-plain"))
 	}
-	wantCode(t, "INSECURE_PROTOCOL", "conn", "edit", "cache-tls", "--url", "redis://default@cache.example.com:6379/0")
+	wantCode(t, "INSECURE_PROTOCOL", "cache", "redis", "edit", "cache-tls", "--url", "redis://default@cache.example.com:6379/0")
 
 	// a conn saved before this default keeps its URL and stays usable
 	now := time.Now().UTC()
@@ -75,12 +75,12 @@ func TestNewConnsCheckTLS(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	mustRun(t, "conn", "edit", "old-cache", "--add-tag", "legacy", "--notes", "saved before")
-	mustRun(t, "conn", "edit", "old-pg", "--add-tag", "legacy")
+	mustRun(t, "cache", "redis", "edit", "old-cache", "--add-tag", "legacy", "--notes", "saved before")
+	mustRun(t, "database", "postgres", "edit", "old-pg", "--add-tag", "legacy")
 	if url("old-cache") != "redis://default@cache.example.com:6379/0" || url("old-pg") != "postgres://app@db.example.com/app" {
 		t.Errorf("an older conn's URL changed: %s, %s", url("old-cache"), url("old-pg"))
 	}
-	mustRun(t, "conn", "show", "old-cache")
+	mustRun(t, "cache", "redis", "show", "old-cache")
 }
 
 // TestOverNetworkEveryHost: a kafka:// or nats:// URL that lists several
@@ -107,7 +107,7 @@ func TestOverNetworkEveryHost(t *testing.T) {
 		t.Error("--via protects every server")
 	}
 	invHome(t)
-	wantCode(t, "INSECURE_PROTOCOL", "conn", "add", "k", "kafka://localhost:9092,kafka.example.com:9092")
+	wantCode(t, "INSECURE_PROTOCOL", "queue", "kafka", "add", "k", "kafka://localhost:9092,kafka.example.com:9092")
 }
 
 // TestInsecureProtocolCatalogHint: many kinds give INSECURE_PROTOCOL, so
@@ -125,7 +125,7 @@ func TestInsecureProtocolCatalogHint(t *testing.T) {
 		}
 	}
 	invHome(t)
-	if e := wantCode(t, "INSECURE_PROTOCOL", "conn", "add", "c", "memcached://cache.example.com:11211"); !strings.Contains(e.Hint, "memcacheds://") || strings.Contains(e.Hint, "amqps") {
+	if e := wantCode(t, "INSECURE_PROTOCOL", "cache", "memcached", "add", "c", "memcached://cache.example.com:11211"); !strings.Contains(e.Hint, "memcacheds://") || strings.Contains(e.Hint, "amqps") {
 		t.Errorf("memcached's own hint: %q", e.Hint)
 	}
 }

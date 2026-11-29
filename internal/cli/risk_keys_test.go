@@ -166,7 +166,6 @@ var whenProbes = []string{
 	"copy ./site web1:/srv --sync --delete",
 	"pkg upgrade web1 --security",
 	"host ssh edit web1 --protected=false",
-	"conn edit app-db --protected=false",
 	"cache redis edit prod-redis --protected=false",
 	"registry oci edit ghcr --protected=false",
 	"queue kafka edit prod-kafka --protected=false",

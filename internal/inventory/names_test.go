@@ -19,7 +19,7 @@ func TestNameTaken(t *testing.T) {
 	if want := `name "pg" is already used by a ` + out.KindWord("conn"); e.Message != want {
 		t.Errorf("message %q, want %q", e.Message, want)
 	}
-	if want := "pick another name; servers, conns and VPNs share one name space (see `komando conn show pg`)"; e.Hint != want {
+	if want := "pick another name; servers, conns and VPNs share one name space (see `komando list pg`)"; e.Hint != want {
 		t.Errorf("hint %q, want %q", e.Hint, want)
 	}
 }

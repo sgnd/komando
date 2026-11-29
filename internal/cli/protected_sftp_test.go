@@ -11,8 +11,8 @@ import (
 // user@address written out.
 func TestProtectedSftpConnProtectsItsServer(t *testing.T) {
 	invHome(t)
-	mustRun(t, "conn", "add", "files", "sftp://u@10.0.0.7/srv", "--protected")
-	mustRun(t, "conn", "add", "open", "sftp://u@10.0.0.8:2222/srv")
+	mustRun(t, "storage", "sftp", "add", "files", "sftp://u@10.0.0.7/srv", "--protected")
+	mustRun(t, "storage", "sftp", "add", "open", "sftp://u@10.0.0.8:2222/srv")
 	mustRun(t, "host", "ssh", "add", "fs", "deploy@10.0.0.7")
 	mustRun(t, "host", "ssh", "add", "fs-other-port", "deploy@10.0.0.7", "--port", "2200")
 	mustRun(t, "host", "ssh", "add", "other", "deploy@10.0.0.8", "--port", "2222")

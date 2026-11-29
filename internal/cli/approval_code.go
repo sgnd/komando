@@ -11,8 +11,6 @@ import (
 	"fmt"
 	"net/url"
 	"os"
-	"os/exec"
-	"runtime"
 	"strings"
 	"time"
 
@@ -113,6 +111,9 @@ func approvalCodeSecret() []byte {
 	return b
 }
 
+// codePrompt asks for the approval code in the window.
+const codePrompt = "Type the code from your authenticator app:"
+
 // askCodeOnScreen shows the approval window with a hidden field for the
 // code. It returns what was typed, whether the person pressed Allow, and
 // whether a window could be shown at all.
@@ -120,24 +121,20 @@ var askCodeOnScreen = func(cl *call, text string) (code string, allowed, shown b
 	if cl.getenv("KOMANDO_NO_DIALOG") != "" || cl.getenv("SSH_CONNECTION") != "" || cl.getenv("SSH_TTY") != "" {
 		return "", false, false
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
+	ctx, cancel := context.WithTimeout(context.Background(), windowWait)
 	defer cancel()
-	text += "\n\nType the code from your authenticator app:"
-	switch runtime.GOOS {
+	switch desktopOS {
 	case "linux", "freebsd", "openbsd":
 		if cl.getenv("DISPLAY") == "" && cl.getenv("WAYLAND_DISPLAY") == "" {
 			return "", false, false
 		}
-		if z := systemTool("zenity"); z != "" {
-			b, err := exec.CommandContext(ctx, z, "--entry", "--hide-text", "--title=komando: allow?", "--text="+text, "--ok-label=Allow once", "--cancel-label=Deny", "--no-markup", "--timeout=120").Output()
-			noteGaveUp(text, zenityTimedOut(err))
-			return strings.TrimSpace(string(b)), err == nil, true
-		}
-		if k := systemTool("kdialog"); k != "" {
-			b, err := exec.CommandContext(ctx, k, "--title", "komando: allow?", "--password", text).Output()
+		if d, ok := findDialogTool(); ok {
+			b, err := d.ask(ctx, "komando: allow?", text, codePrompt, "Allow once", "Deny")
+			noteGaveUp(text, d.gaveUp(err))
 			return strings.TrimSpace(string(b)), err == nil, true
 		}
 	case "windows":
+		text += "\n\n" + codePrompt // one window holds the text and the field
 		code, allowed, gaveUp, shown := approvalWindow(approvalView{raw: text, Lang: approvalLang(cl)}, true)
 		noteGaveUp(text, gaveUp)
 		return code, allowed, shown

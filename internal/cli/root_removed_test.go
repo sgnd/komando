@@ -2,9 +2,11 @@ package cli
 
 import (
 	"io/fs"
+	"maps"
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -18,7 +20,7 @@ var removedTyped = map[string]string{
 
 // removedTextOpen are IDs of earlier steps (D1) that the text still names:
 // guide.md and skill.md tell agents to run `komando facts`, `svc`, `net` and
-// `reboot`, and tests and goldens still run `db user ...`. They are in the
+// `reboot`. They are in the
 // tree check below but not in the text check, until the coordinator's row
 // for that text is done; every ID a later step adds is checked in full.
 var removedTextOpen = map[string]bool{
@@ -31,7 +33,7 @@ var removedTextOpen = map[string]bool{
 
 // removedCodes are the error codes only a removed command gave: no doc,
 // test or program text keeps one.
-var removedCodes = []string{"CERT_PROBLEMS", "NO_CERTIFICATE", "TLS_HANDSHAKE_FAILED"}
+var removedCodes = []string{"CERT_PROBLEMS", "NO_CERTIFICATE", "TLS_HANDSHAKE_FAILED", "NOTHING_TO_RENAME", "SECRET_MISMATCH", "SSH_AGENT_NEEDED", "SSH_AGENT_REFUSED", "VPN_NOT_FOR_OPENSSH", "DB_USER_IN_USE", "KILL_FAILED"}
 
 // removedGoneAllowed are the files that may still name a removed command: the
 // release history and the frozen v0.17 tables (they say what was there).
@@ -43,7 +45,10 @@ var removedGoneAllowed = map[string]bool{
 	"internal/capability/fate.go":                 true,
 	"internal/capability/cache.go":                true, // Carries: the IDs `cache redis raw` took over (TestMovedLeavesCarryTheirTables)
 	"internal/capability/cluster.go":              true, // rawCarries: the same for `cluster kubernetes raw`
+	"internal/capability/database.go":             true, // queryCarries: the same for `database KIND query`
 	"internal/capability/testdata/v0_17_ids.txt":  true,
+	"internal/store/migrate3_fix.go":              true, // its steps run in the last format 2 release, where `komando secret set` exists
+	"internal/store/migrate3_refs_test.go":        true, // pins those steps and the format 2 reference spellings
 	"internal/cli/root_removed.go":                true,
 	"internal/cli/root_removed_test.go":           true,
 	"internal/cli/testdata/skill_schema_open.txt": true, // the names the text still owes (C698), as data
@@ -125,6 +130,30 @@ func TestRemovedGone(t *testing.T) {
 		})
 		if err != nil {
 			t.Fatal(err)
+		}
+	}
+}
+
+// No command komando suggests to a person (the COMMANDS after a show, a
+// Next: line) starts with a removed command. These are Go strings without
+// `komando ` in front, which TestRemovedGone's text forms do not see.
+func TestRemovedNotSuggested(t *testing.T) {
+	var lines []string
+	for _, kind := range slices.Sorted(maps.Keys(itemCommands)) {
+		lines = append(lines, itemCommands[kind]...)
+	}
+	for _, key := range slices.Sorted(maps.Keys(formHints)) {
+		lines = append(lines, formHints[key].next...)
+	}
+	for _, l := range lines {
+		for _, id := range removedIDs {
+			typed := removedTyped[id]
+			if typed == "" {
+				typed = strings.ReplaceAll(id, ".", " ")
+			}
+			if l == typed || strings.HasPrefix(l, typed+" ") {
+				t.Errorf("the suggestion %q starts with the removed command %q", l, id)
+			}
 		}
 	}
 }

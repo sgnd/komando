@@ -1,0 +1,73 @@
+# A proposal bot: when the owner puts the label `bot-fix` on an issue the owner
+# wrote, Claude reads the issue, makes the change on a branch `bot/...` and opens
+# a DRAFT pull request. It never merges, tags or releases: a person reviews the
+# draft, and the change lands through the usual gate (CI green, then a merge by
+# the maintainer). Issue text from anyone else is never a request: the job runs
+# only when both the issue author and the person who added the label are the owner.
+name: Bot fix
+
+on:
+  issues:
+    types: [labeled]
+
+permissions: {}
+
+concurrency:
+  group: bot-fix
+  cancel-in-progress: false
+
+jobs:
+  bot-fix:
+    if: >-
+      github.event.label.name == 'bot-fix' &&
+      github.event.sender.login == github.repository_owner &&
+      github.event.issue.user.login == github.repository_owner
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    permissions:
+      contents: write # push the branch bot/...
+      pull-requests: write # open the draft pull request
+      issues: write # comment the result on the issue
+      id-token: write # the action signs in as its GitHub App
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: go.mod
+      - id: claude
+        uses: anthropics/claude-code-action@f3b070c88125d33dbae5653df5f143101d4ea9dc # v1.0.276
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          label_trigger: bot-fix
+          branch_prefix: bot/
+          prompt: |
+            Fix issue #${{ github.event.issue.number }} of this repository.
+
+            Rules, in this order:
+            1. Read AGENTS.md and CONTRIBUTING.md first and follow them.
+            2. Write the root cause in one sentence (file, function, condition) in the pull request text before the fix.
+            3. Test first: add or change a test that fails before the fix, then fix the product. Never edit an existing
+               assertion to a new value without a line in the pull request text: test, old value, new value, why.
+            4. Run only the tests of the packages you changed, by name, and `go vet` on them. Say what you ran and what you did not.
+            5. Touch only the files the issue needs. No new dependency. No change under .github/, to release files or to versions.
+            6. Open ONE draft pull request that says `Closes #${{ github.event.issue.number }}`. Never merge, tag, release,
+               close an issue, or push to main.
+            7. If the issue is unclear, is a security report, or needs a design decision, change nothing: comment on the
+               issue with the question and stop.
+          claude_args: |
+            --model claude-sonnet-5-5
+            --max-turns 60
+            --allowedTools "Read,Edit,Write,Glob,Grep,Bash(go test:*),Bash(go vet:*),Bash(gofmt:*),Bash(go build:*),Bash(git status:*),Bash(git diff:*),Bash(git log:*),Bash(git add:*),Bash(git commit:*),Bash(git push origin bot/*),Bash(gh issue view:*),Bash(gh issue comment:*),Bash(gh pr create --draft:*)"
+      # The action hides Claude's output in this public log. This prints only the last result
+      # (its kind, the turn count and its closing message), so a failed run names its reason.
+      - name: Why the run ended
+        if: always()
+        env:
+          EXECUTION_FILE: ${{ steps.claude.outputs.execution_file }}
+        run: |
+          [ -s "$EXECUTION_FILE" ] || EXECUTION_FILE="$RUNNER_TEMP/claude-execution-output.json"
+          [ -s "$EXECUTION_FILE" ] || { echo "no execution file"; exit 0; }
+          jq -r '[.[] | select(.type == "result")] | last | "subtype: \(.subtype)  is_error: \(.is_error)  turns: \(.num_turns)\n\(.result // "" | tostring | .[0:600])"' "$EXECUTION_FILE"

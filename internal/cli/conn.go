@@ -1,18 +1,15 @@
 package cli
 
 import (
-	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"maps"
 	"net"
 	"os"
 	"path/filepath"
 	"slices"
 	"strings"
-	"text/tabwriter"
 	"time"
 
 	"github.com/spf13/cobra"
@@ -41,10 +38,10 @@ func checkNewName(cl *call, s *store.State, kind, name string, overwrite bool) e
 	case k != kind || existing != name:
 		return inventory.NameTaken(k, existing)
 	case !overwrite:
-		return out.Errf(out.ExitConflict, map[string]string{"host": "HOST_EXISTS", "conn": "CONN_EXISTS", "vpn": "VPN_EXISTS"}[kind], fmt.Sprintf("use `komando %s edit` or pass --overwrite to replace it", kind),
+		return out.Errf(out.ExitConflict, map[string]string{"host": "HOST_EXISTS", "conn": "CONN_EXISTS", "vpn": "VPN_EXISTS"}[kind], "use `komando "+strings.TrimPrefix(entryVerbCmd(s, kind, name, "edit"), "komando ")+"` or pass --overwrite to replace it",
 			"%s %q already exists", out.KindWord(kind), name)
 	}
-	// replacing drops the protected mark, so it counts as changing it
+	// replacing a protected entry changes it (the mark itself stays: keptMarkWarning)
 	if h, ok := s.Hosts[name]; ok && h.Protected {
 		return guardProtection(cl, "host", "replacing", []string{name})
 	}
@@ -70,7 +67,7 @@ func (f *connFlags) bind(c *cobra.Command, edit bool) {
 	fl.StringVar(&f.passwordRef, "password-ref", "", "where the password is: credential:NAME (saved with komando credential password add NAME)")
 	fl.StringVar(&f.login, "login", "", loginFlagUsage)
 	_ = c.RegisterFlagCompletionFunc("login", cobra.FixedCompletions(connLoginCompletions, cobra.ShellCompDirectiveNoFileComp))
-	fl.StringVar(&f.notes, "notes", "", "free-form notes (komando conn show shows them to people and agents)")
+	fl.StringVar(&f.notes, "notes", "", "free-form notes, shown to people and agents")
 	fl.BoolVar(&f.protected, "protected", false, "production: komando asks you before every change, and an AI agent needs your yes in a window")
 	if edit {
 		fl.StringSliceVar(&f.addGroups, "add-group", nil, "put it in these groups (comma-separated)")
@@ -81,7 +78,7 @@ func (f *connFlags) bind(c *cobra.Command, edit bool) {
 		fl.StringSliceVar(&f.rmTags, "rm-tag", nil, "remove these tags")
 		kvVar(fl, &f.labels, "label", "", "set label KEY=VALUE (an empty value removes it)")
 		kvVar(fl, &f.options, "option", "", "set an option of this kind, KEY=VALUE (an empty value removes it)")
-		fl.StringSliceVar(&f.unset, "unset", nil, "clear these settings: via,password-ref,notes,protected")
+		fl.StringSliceVar(&f.unset, "unset", nil, "clear these settings: via,credential,notes,protected")
 	} else {
 		fl.StringSliceVarP(&f.groups, "group", "g", nil, "put it in these groups (comma-separated)")
 		fl.StringSliceVarP(&f.tags, "tag", "t", nil, "tags, like prod (comma-separated)")
@@ -120,27 +117,10 @@ func checkConn(s *store.State, c *store.Conn) error {
 		return err
 	}
 	if r := c.PasswordRef; r != "" && !vault.ValidRef(r) {
-		return out.Errf(out.ExitUsage, "USAGE", "store the password with `komando credential password add NAME` and pass --password-ref credential:NAME",
-			"--password-ref takes a reference, not the password itself")
+		return out.Errf(out.ExitUsage, "USAGE", "store the password with `komando credential password add NAME` and pass --credential NAME",
+			"--credential takes the name of a saved credential, not the password itself")
 	}
 	return inventory.CheckLabels(c.Groups, c.Tags, c.Labels)
-}
-
-func connCmd() *cobra.Command {
-	c := &cobra.Command{
-		Use:     "conn",
-		Aliases: []string{"conns"},
-		Short:   "Conns (databases, caches, queues, ...): add, change, remove",
-		Long: `A conn is a database, cache, message queue, file storage, cluster or registry
-komando talks to directly. The kind comes from the URL scheme (` + "`komando conn kinds`" + `
-lists them). Passwords never go in the URL: store them with
-` + "`komando credential password add`" + ` and pass --password-ref. Use --via HOST when the
-conn is only reachable from a server.
-
-Conns share names and selectors (@group, tag:x, glob, all) with servers.`,
-	}
-	c.AddCommand(connAddCmd(), connEditCmd(), connMvCmd(), connListCmd(), connShowCmd(), connRmCmd(), alias(testCmdFor("conn"), "test", "Check that conns answer and let you in"), connKindsCmd())
-	return c
 }
 
 func connAddCmd() *cobra.Command {
@@ -149,18 +129,8 @@ func connAddCmd() *cobra.Command {
 	c := &cobra.Command{
 		Use:   "add NAME URL",
 		Short: "Add a conn (the URL scheme sets its kind)",
-		Example: `  komando conn add prod-db postgres://app@10.0.0.5:5432/app --via web1 --password-ref credential:prod-db-pass --protected
-  komando conn add shop mysql://shop@db.internal/shop --group shop
-  komando conn add local sqlite:///var/lib/app.db
-  komando conn add cache redis://default@10.0.0.7:6379/0 --via web1 --password-ref credential:redis-pass
-  komando conn add backups 's3://AKIAEXAMPLE@my-bucket/db?region=eu-west-1' --password-ref credential:s3-secret
-  komando conn add prod-db postgres://app@10.0.0.5/app --via web1 --ask-password   # type it now (hidden)
-  komando conn add prod-db postgres://app@10.0.0.5/app --via web1 --login ask      # type it at every connect; never stored`,
-		Args: formArgs(cobra.ExactArgs(2)),
+		Args:  formArgs(cobra.ExactArgs(2)),
 		RunE: inCall(func(cl *call, cmd *cobra.Command, args []string) error {
-			if len(args) == 0 {
-				return formOrUsage(cmd, "conn", "komando conn add prod-db postgres://app@10.0.0.5/app --ask-password")
-			}
 			name := args[0]
 			if err := checkEntryName("conn", name); err != nil {
 				return err
@@ -199,16 +169,19 @@ func connAddCmd() *cobra.Command {
 			now := time.Now().UTC()
 			cn.CreatedAt, cn.UpdatedAt = now, now
 			res := connResult{Conn: cn}
-			replaced, err := connAddSave(cl, name, force, cn, &res)
+			replaced, kept, err := connAddSave(cl, name, force, cn, &res)
 			if err != nil {
 				undoPw()
 				return err
 			}
+			if kept && cmd.Flags().Changed("protected") && !f.protected {
+				res.Warnings = append(res.Warnings, keptMarkWarning(name, entryCmd(entryWords(cn), "edit", name)))
+			}
 			res.Action = addVerb(cl, replaced)
 			res.Warnings = append(res.Warnings, missingSecretWarnings(cn.PasswordRef)...)
 			res.Next = "komando test " + name
-			audit(cl, nil, "conn.add", nil, "", true, map[string]any{"conns": []string{name}, "action": res.Action})
-			cl.out.Print("conn.add", res, nil)
+			audit(cl, nil, runningLeaf(cl), nil, "", true, map[string]any{"conns": []string{name}, "action": res.Action})
+			cl.out.Print(runningLeaf(cl), res, nil)
 			return nil
 		}),
 	}
@@ -225,10 +198,7 @@ func connEditCmd() *cobra.Command {
 	c := &cobra.Command{
 		Use:   "edit NAME",
 		Short: "Change a conn (only the flags you pass change)",
-		Example: `  komando conn edit prod-db --via bastion --add-tag critical --option statement_timeout=10s
-  komando conn edit shop -g shop -t live          # -g/-t add a group/tag
-  komando conn edit prod-db --login ask           # never store its password; type it at every connect`,
-		Args: cobra.ExactArgs(1),
+		Args:  cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			return runConnEdit(cmd, args, &f, url, askPw)
 		},
@@ -243,7 +213,7 @@ func runConnEdit(cmd *cobra.Command, args []string, f *connFlags, url string, as
 	cl := callOf(cmd)
 	fl := cmd.Flags()
 	if len(changedFlags(cmd)) == 0 {
-		return out.Errf(out.ExitUsage, "USAGE", "pass what to change, for example komando conn edit "+args[0]+" --via bastion (see --help)", "nothing to change")
+		return out.Errf(out.ExitUsage, "USAGE", "pass what to change, for example "+connEntryCmd(args[0], "edit")+" --via bastion (see --help)", "nothing to change")
 	}
 	if err := connEditConflicts(fl, args[0], f, askPw); err != nil {
 		return err
@@ -298,7 +268,7 @@ func runConnEdit(cmd *cobra.Command, args []string, f *connFlags, url string, as
 			case "protected":
 				cn.Protected = false
 			default:
-				return out.Errf(out.ExitUsage, "USAGE", "--unset takes: via, password-ref, notes, protected", "cannot unset %q", u)
+				return out.Errf(out.ExitUsage, "USAGE", "--unset takes: via, credential, notes, protected", "cannot unset %q", u)
 			}
 		}
 		if err := connEditLogin(s, fl, f.login, &old, cn, &res); err != nil {
@@ -334,15 +304,15 @@ func runConnEdit(cmd *cobra.Command, args []string, f *connFlags, url string, as
 	return connEditDone(cmd, cl, res)
 }
 
-// connEditDone records and prints a conn edit that was saved.
+// connEditDone records and prints an edit of an entry that was saved.
 func connEditDone(cmd *cobra.Command, cl *call, res connResult) error {
 	if cmd.Flags().Changed("password-ref") {
 		res.Warnings = append(res.Warnings, missingSecretWarnings(res.PasswordRef)...)
 	}
 	if *res.Changed {
-		audit(cl, nil, "conn.edit", nil, "", true, map[string]any{"conns": []string{res.Name}, "flags": changedFlags(cmd)})
+		audit(cl, nil, runningLeaf(cl), nil, "", true, map[string]any{"conns": []string{res.Name}, "flags": changedFlags(cmd)})
 	}
-	cl.out.Print("conn.edit", res, nil)
+	cl.out.Print(runningLeaf(cl), res, nil)
 	return nil
 }
 
@@ -397,7 +367,7 @@ func connShowCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			cl.out.Print("conn.show", connView{Conn: c, Login: c.LoginMode()}, nil)
+			cl.out.Print(runningLeaf(cl), connView{Conn: c, Login: c.LoginMode()}, nil)
 			return nil
 		}),
 	}
@@ -407,9 +377,7 @@ func connRmCmd() *cobra.Command {
 	return &cobra.Command{
 		Use:   "rm TARGET...",
 		Short: "Remove conns (from komando only)",
-		Example: `  komando conn rm shop-2
-  komando conn rm kind:redis --dry-run`,
-		Args: cobra.MinimumNArgs(1),
+		Args:  cobra.MinimumNArgs(1),
 		RunE: inCall(func(cl *call, cmd *cobra.Command, args []string) error {
 			var names, unused []string
 			err := updateAskFirst(cl, func(s *store.State) error {
@@ -445,41 +413,14 @@ func connRmCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			audit(cl, nil, "conn.rm", nil, "", true, map[string]any{"conns": names})
-			cl.out.Print("conn.rm", rmResult{Removed: names, SecretsUnused: unused, dryRun: cl.dryRun()}, nil)
+			audit(cl, nil, runningLeaf(cl), nil, "", true, map[string]any{"conns": names})
+			cl.out.Print(runningLeaf(cl), rmResult{Removed: names, SecretsUnused: unused, dryRun: cl.dryRun()}, nil)
 			return nil
 		}),
 	}
 }
 
-func connKindsCmd() *cobra.Command {
-	return &cobra.Command{
-		Use:   "kinds",
-		Short: "List the conn kinds komando knows and their URL schemes",
-		Args:  cobra.NoArgs,
-		RunE: inCall(func(cl *call, cmd *cobra.Command, _ []string) error {
-			cl.out.Print("conn.kinds", kindList{Kinds: driver.Kinds()}, nil)
-			return nil
-		}),
-	}
-}
-
-type kindList struct {
-	Kinds []driver.Kind `json:"kinds"`
-}
-
-func (l kindList) Text() string {
-	var sb strings.Builder
-	tw := tabwriter.NewWriter(&sb, 0, 2, 2, ' ', 0)
-	fmt.Fprintln(tw, "KIND\tCOMMANDS\tURL EXAMPLE")
-	for _, k := range l.Kinds {
-		fmt.Fprintf(tw, "%s\tkomando %s\t%s\n", k.Name, k.Family, k.Example)
-	}
-	tw.Flush()
-	return sb.String()
-}
-
-// conn test.
+// the test of an entry.
 
 type connTestResult struct {
 	Conn      string     `json:"conn"`
@@ -511,7 +452,7 @@ func testConn(cl *call, ctx context.Context, st *store.State, c *store.Conn) con
 	if a.Target.Kind.File {
 		r.Check = "file"
 		if _, err := os.Stat(inventory.ExpandHome(a.Target.Path)); err != nil {
-			return fail(localFileErr("FILE_NOT_FOUND", err, "check the path in the conn URL (`komando conn edit "+c.Name+" --url ...`)"))
+			return fail(localFileErr("FILE_NOT_FOUND", err, "check the path in the conn URL (`"+entryCmd(entryWords(c), "edit", c.Name)+" --url ...`)"))
 		}
 	} else {
 		r.Check = "tcp"
@@ -618,7 +559,7 @@ func unreachable(c *store.Conn, t driver.Target, err error) *out.Error {
 		_ = viaTimeout(c, e)
 		return e
 	}
-	hint := "check the address and port; if it is only reachable from a server, set `komando conn edit " + c.Name + " --via SERVER`"
+	hint := "check the address and port; if it is only reachable from a server, set `komando " + strings.TrimPrefix(entryCmd(entryWords(c), "edit", c.Name), "komando ") + " --via SERVER`"
 	if steps := inventory.ViaChain(c.Via); len(steps) > 0 {
 		last := steps[len(steps)-1]
 		hint = "the address is resolved on " + last + "; check it from there with `komando host ssh exec " + last + " -- nc -z HOST PORT`"
@@ -629,6 +570,37 @@ func unreachable(c *store.Conn, t driver.Target, err error) *out.Error {
 		}
 	}
 	return out.Errf(out.ExitConnect, "CONN_UNREACHABLE", hint, "cannot reach %s: %v", t.Address, err)
+}
+
+// connEntryCmd is entryVerbCmd for the saved conn called name.
+func connEntryCmd(name, verb string) string {
+	st, _ := loadState()
+	return entryVerbCmd(st, "conn", name, verb)
+}
+
+// entryVerbCmd is the command that does verb for the entry name of kind
+// (host, conn or vpn) in st, under its own path: komando host ssh edit
+// web1, komando database postgres edit pg, komando vpn wireguard edit
+// office. A provider not known stays a placeholder (TYPE PROVIDER, KIND).
+func entryVerbCmd(st *store.State, kind, name, verb string) string {
+	if st == nil {
+		st = &store.State{}
+	}
+	switch kind {
+	case "host":
+		p := "ssh"
+		if h := st.Hosts[name]; h != nil {
+			p = hostProvider(h)
+		}
+		return "komando host " + p + " " + verb + " " + name
+	case "vpn":
+		k := "KIND"
+		if v := st.Vpns[name]; v != nil {
+			k = v.Kind
+		}
+		return "komando vpn " + k + " " + verb + " " + name
+	}
+	return entryCmd(entryWords(st.Conns[name]), verb, name)
 }
 
 // kindExample gives a URL error without a hint of its own an example of
@@ -650,9 +622,8 @@ func kindExample(raw string, err error) error {
 	return err
 }
 
-// connAddKinds are the `komando KIND add` shortcuts for `conn add`: the
-// same command, under the word a person looks for first. Typed alone at a
-// terminal, each opens the guided form for that kind only.
+// connAddKinds are the types whose providers add their entries with the
+// add body (connAddCmdFor), each with an example of its add.
 var connAddKinds = map[string]struct{ what, form, example string }{
 	"db":       {"database", "Database", "komando database postgres add prod-db postgres://app@10.0.0.5:5432/app --via web1 --ask-password"},
 	"cache":    {"cache", "Cache", "komando cache redis add prod-redis redis://default@10.0.0.7:6379/0 --via web1 --ask-password"},
@@ -672,29 +643,24 @@ func addKindFits(family, raw, passwordRef string) error {
 			return out.Errf(out.ExitUsage, "USAGE", "add it with `komando host ssh add NAME user@address`; cluster commands then take its name",
 				"a Docker Swarm is reached through its manager server, which is a server, not a conn")
 		}
-		return nil // conn add says what is wrong with it
+		return nil // the add says what is wrong with it
 	}
 	if t.Kind.Family != family { // `cache redis add` must not quietly save a database
-		return out.Errf(out.ExitUsage, "WRONG_KIND", "add it with `"+entryPath(t.Kind)+" add` (or `komando conn add`)",
+		return out.Errf(out.ExitUsage, "WRONG_KIND", "add it with `"+entryPath(t.Kind)+" add`",
 			"%s is a %s URL, not one for `komando %s add`", raw, t.Kind.Name, family)
 	}
-	if slices.Contains(connKindNeeds(family, t.Kind), "password-ref") && passwordRef == "" {
+	if slices.Contains(connKindNeeds(t.Kind), "credential") && passwordRef == "" {
 		return out.Errf(out.ExitUsage, "USAGE", "bring the cluster in with `komando import kubeconfig FILE` (one conn per context), or store the kubeconfig with `komando credential password add NAME` and pass --credential NAME",
 			"a Kubernetes conn logs in with a whole kubeconfig, which %s alone does not give", raw)
 	}
 	return nil
 }
 
-// connAddCmdFor is `komando KIND add`: conn add with help for one kind.
+// connAddCmdFor is the body of a type's provider add (TYPE PROVIDER add):
+// the add body, refusing a URL of another type. Its help is the table's.
 func connAddCmdFor(kind string) *cobra.Command {
 	k := connAddKinds[kind]
 	c := connAddCmd()
-	c.Short = "Add " + article(k.what) + " " + k.what
-	c.Long = "Same as `komando conn add NAME URL`, for " + article(k.what) + " " + k.what + ".\n\nSaves " + article(k.what) + " " + k.what + " under a short name. Typed alone at a terminal, it asks\nstep by step. The URL scheme sets the kind: `komando conn kinds` lists them."
-	c.Example = "  " + k.example
-	if kind == "cluster" {
-		c.Long += "\n\nA Kubernetes cluster usually comes in with `komando import kubeconfig FILE`\n(one conn per context). Here its kubeconfig must be in the vault already\n(--credential NAME). A Docker Swarm manager is a server: `komando host add`."
-	}
 	run := c.RunE
 	c.RunE = func(cmd *cobra.Command, args []string) error {
 		if len(args) == 2 {
@@ -707,13 +673,13 @@ func connAddCmdFor(kind string) *cobra.Command {
 			return run(cmd, args)
 		}
 		return out.Errf(out.ExitUsage, "USAGE",
-			"for example: "+k.example+". A person can type `komando "+kind+" add` alone at a terminal to be asked step by step",
-			"komando %s add needs a name and a URL", kind)
+			"for example: "+k.example+". A person can type the add of its provider alone at a terminal to be asked step by step",
+			"komando %s PROVIDER add needs a name and a URL", typeWord(kind))
 	}
 	return c
 }
 
-// connEditLogin applies conn edit --login: a stored password it lets go of
+// connEditLogin applies the edit --login: a stored password it lets go of
 // stays in the vault, named in secrets_unused when nothing else uses it.
 func connEditLogin(s *store.State, fl *pflag.FlagSet, login string, old, cn *store.Conn, res *connResult) error {
 	if fl.Changed("password-ref") && cn.PasswordRef != "" {
@@ -732,7 +698,7 @@ func connEditLogin(s *store.State, fl *pflag.FlagSet, login string, old, cn *sto
 	return nil
 }
 
-// connEditConflicts refuses a conn edit whose flags contradict each other,
+// connEditConflicts refuses an edit whose flags contradict each other,
 // before --ask-password asks for anything.
 func connEditConflicts(fl *pflag.FlagSet, name string, f *connFlags, askPw bool) error {
 	if err := editConflicts(fl, f.unset, map[string]string{"via": "via", "password-ref": "password-ref", "notes": "notes", "protected": "protected"},
@@ -740,60 +706,4 @@ func connEditConflicts(fl *pflag.FlagSet, name string, f *connFlags, askPw bool)
 		return err
 	}
 	return connLoginConflict(fl, name, f.login, askPw, false)
-}
-
-// connAddAskFirst asks conn add's questions outside the store's lock,
-// about a copy of cn made as the step makes it (secureConnURL), so the step
-// asks the same questions and finds them answered; cn is not changed.
-func connAddAskFirst(cl *call, name string, force bool, cn *store.Conn) error {
-	return askFirst(cl, func(s *store.State) error {
-		if err := checkNewName(cl, s, "conn", name, force); err != nil {
-			return err
-		}
-		old := s.Conns[name]
-		if err := guardLostMasking(cl, old, cn); err != nil {
-			return err
-		}
-		c := *cn
-		c.Labels, c.Options = maps.Clone(cn.Labels), maps.Clone(cn.Options)
-		if err := secureConnURL(&c, &connResult{}); err != nil {
-			return err
-		}
-		return guardConnSends(cl, old, &c)
-	})
-}
-
-// connAddSave asks conn add's questions outside the store's lock, then
-// saves cn under it, checking again (the step finds the answers given).
-// replaced says whether a conn of that name was there.
-func connAddSave(cl *call, name string, force bool, cn *store.Conn, res *connResult) (replaced bool, err error) {
-	if err := connAddAskFirst(cl, name, force, cn); err != nil {
-		return false, err
-	}
-	err = storeUpdate(cl, func(s *store.State) error {
-		if err := checkNewName(cl, s, "conn", name, force); err != nil {
-			return err
-		}
-		old := s.Conns[name]
-		replaced = old != nil
-		if err := cmp.Or(checkConn(s, cn), guardLostMasking(cl, old, cn)); err != nil {
-			return err
-		}
-		if err := guardConnFile(cl, cn); err != nil {
-			return err
-		}
-		if err := secureConnURL(cn, res); err != nil {
-			return err
-		}
-		if err := guardConnSends(cl, old, cn); err != nil {
-			return err
-		}
-		if twin := protectedTwinConn(s, cn); twin != "" && !cn.Protected {
-			cn.Protected = true
-			res.Warnings = append(res.Warnings, sameTwinWarning(cn.Kind+" resource", name, twin))
-		}
-		s.Conns[name] = cn
-		return nil
-	})
-	return replaced, err
 }

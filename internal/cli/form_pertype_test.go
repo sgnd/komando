@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"cmp"
 	"encoding/json"
 	"fmt"
 	"net/url"
@@ -91,11 +92,11 @@ func TestFormAddBuildsThePerTypePath(t *testing.T) {
 		}
 		for _, k := range g.kinds {
 			line := formSampleLines(st, k.spec(tcl))[0]
-			if !slices.Contains(connTypes, line[0]) {
+			if line[0] == "host" || line[0] == "import" {
 				continue // a server, a swarm manager, an import
 			}
-			if len(line) < 5 {
-				t.Errorf("%s/%s: `komando %s`", g.label, k.label, pickCommandLine(line))
+			if !slices.Contains(connTypes, line[0]) || len(line) < 5 {
+				t.Errorf("%s/%s: `komando %s` is no add of a type (the URL does not parse?)", g.label, k.label, pickCommandLine(line))
 				continue
 			}
 			if want := entryWordsOfURL(line[4]); !slices.Equal(line[:3], append(slices.Clone(want), "add")) {
@@ -401,6 +402,10 @@ func TestKubeconfigFormWarnsOfASavedLogin(t *testing.T) {
 // fakeKomandoEnv names the file the stand-in komando logs its arguments to.
 const fakeKomandoEnv = "KOMANDO_TEST_FAKE_KOMANDO_LOG"
 
+// fakeKomandoFailEnv, when set, makes the stand-in komando fail every
+// `cluster` command (the protect step).
+const fakeKomandoFailEnv = "KOMANDO_TEST_FAKE_KOMANDO_FAIL"
+
 // fakeKomandoChild: when fakeKomandoEnv is set, this test binary is run as
 // komando (formRunAll runs os.Executable), as the same program on every
 // system, not a shell script. It logs its arguments and prints an import
@@ -418,9 +423,63 @@ func fakeKomandoChild() {
 	fmt.Fprintln(f, strings.Join(os.Args[1:], " "))
 	f.Close()
 	if len(os.Args) > 1 && os.Args[1] == "import" {
-		fmt.Println(`{"ok":true,"command":"import","data":{"action":"added","conns":["prod-2"],"hosts":[],"vpns":[],"recipes":[],"secrets":[],"skipped":[],"not_imported":[]},"meta":{}}`)
+		fmt.Println(cmp.Or(os.Getenv(fakeImportOutEnv), fakeImportOut("added")))
+	}
+	if os.Getenv(fakeKomandoFailEnv) != "" && len(os.Args) > 1 && os.Args[1] == "cluster" {
+		fmt.Fprintln(os.Stderr, "the store is locked")
+		os.Exit(1)
 	}
 	os.Exit(0)
+}
+
+// fakeImportOutEnv holds what the stand-in import prints instead of its
+// usual result.
+const fakeImportOutEnv = "KOMANDO_TEST_FAKE_IMPORT_OUT"
+
+func fakeImportOut(action string) string {
+	return `{"ok":true,"command":"import","data":{"action":"` + action + `","conns":["prod-2"],"hosts":[],"vpns":[],"recipes":[],"secrets":[],"skipped":[],"not_imported":[]},"meta":{}}`
+}
+
+// The form fails closed when it cannot read what the import added: a last
+// line that is not the result, a result that did not add, or an error that
+// still exited 0 (row C729 P1).
+// It says so, stops before the protect step and the test, and exits non-zero.
+func TestFormRunAllStopsWhenTheImportResultIsUnread(t *testing.T) {
+	self, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, printed := range map[string]string{
+		"text after the result": fakeImportOut("added") + "\nsomething else",
+		"not added":             fakeImportOut("would_add"),
+		"an error with exit 0":  `{"ok":false,"command":"import","error":{"code":"IMPORT_INCOMPLETE","message":"one cluster was refused"},"meta":{}}`,
+	} {
+		t.Run(name, func(t *testing.T) {
+			log := filepath.Join(t.TempDir(), "log")
+			t.Setenv(fakeKomandoEnv, log)
+			t.Setenv(fakeImportOutEnv, printed)
+			var stdout, stderr strings.Builder
+			savedOut, savedErr := tcl.out.W, tcl.out.Err
+			tcl.out.W, tcl.out.Err = &stdout, &stderr
+			defer func() { tcl.out.W, tcl.out.Err = savedOut, savedErr }()
+			a := formAnswers{"protected": "yes"}
+			cmds := [][]string{{"import", "kubeconfig", "/f"}, {"test", "prod-2"}}
+			code, _, err := formRunAll(tcl, self, cmds, func(names []string) [][]string { return kubeconfigAfter(a, names) })
+			if err != nil || code == 0 {
+				t.Errorf("code %d, err %v: want a non-zero code", code, err)
+			}
+			b, _ := os.ReadFile(log)
+			if got := strings.ReplaceAll(string(b), "\r\n", "\n"); got != "import kubeconfig /f -o json\n" {
+				t.Errorf("ran:\n%swant only the import", got)
+			}
+			if !strings.Contains(stderr.String(), "could not read what the import added") || !strings.Contains(stderr.String(), "did not protect or test what came in") {
+				t.Errorf("stderr does not say it: %q", stderr.String())
+			}
+			if !strings.Contains(stderr.String(), "`komando cluster kubernetes edit NAME --protected`") {
+				t.Errorf("stderr does not name the protect command: %q", stderr.String())
+			}
+		})
+	}
 }
 
 // The runner reads the import's result instead of showing JSON, prints its
@@ -477,5 +536,77 @@ func TestCacheBuildKeepsTheSavedKeyWhenTheURLIsNotKnown(t *testing.T) {
 	got := strings.Join(cmds[0], " ")
 	if !strings.Contains(got, "nosuchscheme://h --credential cache-key --protected") {
 		t.Errorf("the add is %q, want --credential cache-key right after the URL, before --protected", got)
+	}
+}
+
+// The form's own step reaches the runner: the prompter runs the commands
+// through formRunSpec, so the clusters the import added are protected.
+func TestFormRunSpecHandsTheSpecsStepToTheRunner(t *testing.T) {
+	invHome(t)
+	st, err := loadState()
+	if err != nil {
+		t.Fatal(err)
+	}
+	self, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	log := filepath.Join(t.TempDir(), "log")
+	t.Setenv(fakeKomandoEnv, log)
+	var stdout, stderr strings.Builder
+	savedOut, savedErr := tcl.out.W, tcl.out.Err
+	tcl.out.W, tcl.out.Err = &stdout, &stderr
+	defer func() { tcl.out.W, tcl.out.Err = savedOut, savedErr }()
+	cmds := [][]string{{"import", "kubeconfig", "/f"}, {"test", "prod-2"}}
+	code, _, err := formRunSpec(tcl, self, st, kubeconfigForm(nil), formAnswers{"protected": "yes"}, cmds)
+	if err != nil || code != 0 {
+		t.Fatalf("code %d, err %v", code, err)
+	}
+	b, _ := os.ReadFile(log)
+	got := strings.ReplaceAll(string(b), "\r\n", "\n")
+	if want := "import kubeconfig /f -o json\ncluster kubernetes edit prod-2 --protected\ntest prod-2\n"; got != want {
+		t.Errorf("ran:\n%swant:\n%s", got, want)
+	}
+}
+
+// A protect edit that fails stops the form non-zero and names the clusters
+// that were not protected and the command that protects each.
+func TestFormRunAllNamesTheClustersLeftOpen(t *testing.T) {
+	self, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv(fakeKomandoEnv, filepath.Join(t.TempDir(), "log"))
+	t.Setenv(fakeKomandoFailEnv, "1")
+	var stdout, stderr strings.Builder
+	savedOut, savedErr := tcl.out.W, tcl.out.Err
+	tcl.out.W, tcl.out.Err = &stdout, &stderr
+	defer func() { tcl.out.W, tcl.out.Err = savedOut, savedErr }()
+	a := formAnswers{"protected": "yes"}
+	cmds := [][]string{{"import", "kubeconfig", "/f"}, {"test", "prod-2"}}
+	code, _, err := formRunAll(tcl, self, cmds, func(names []string) [][]string { return kubeconfigAfter(a, names) })
+	if err != nil || code == 0 {
+		t.Fatalf("a failed protect edit must stop non-zero: code %d, err %v", code, err)
+	}
+	if want := "not protected yet: run `komando cluster kubernetes edit NAME --protected` for each of: prod-2"; !strings.Contains(stderr.String(), want) {
+		t.Errorf("stderr lacks %q:\n%s", want, stderr.String())
+	}
+}
+
+// The protect step reads the last line of the import's output as one JSON
+// envelope (formImportResult): the real import prints it as a single compact
+// line when asked for JSON.
+func TestKubeconfigImportPrintsOneJSONLine(t *testing.T) {
+	invHome(t)
+	s, err := runCache(t, "-o", "json", "import", "kubeconfig", kubeconfigAt(t, "https://"+closedAddr(t)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(strings.TrimSpace(s), "\n") {
+		t.Fatalf("the import printed more than one line:\n%s", s)
+	}
+	res, e, ok := formImportResult([]byte(s))
+	if !ok || e != nil || res.Action != "added" || len(res.Conns) == 0 {
+		t.Errorf("result %+v, error %v, ok %v:\n%s", res, e, ok, s)
 	}
 }

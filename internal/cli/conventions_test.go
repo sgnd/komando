@@ -80,15 +80,15 @@ func TestChangeCommandsOwnText(t *testing.T) {
 	}
 	for _, a := range [][]string{
 		{"host", "ssh", "add", "web1", "u@10.0.0.1"}, {"host", "ssh", "edit", "web1", "--port", "2222"}, {"host", "ssh", "rename", "web1", "web2"},
-		{"conn", "add", "app-db", "postgres://app@10.0.0.9/app"}, {"conn", "edit", "app-db", "--notes", "x"}, {"conn", "rename", "app-db", "db2"},
+		{"database", "postgres", "add", "app-db", "postgres://app@10.0.0.9/app"}, {"database", "postgres", "edit", "app-db", "--notes", "x"}, {"database", "postgres", "rename", "app-db", "db2"},
 		{"vpn", "socks", "add", "office", "--proxy-address", "10.0.0.1:1080"}, {"vpn", "socks", "edit", "office", "--notes", "x"}, {"vpn", "socks", "rename", "office", "off2"},
 		{"group", "create", "g1", "web2"}, {"group", "rename", "g1", "g2"}, {"group", "remove", "g2", "web2"},
 		{"credential", "key", "create", "k1"}, {"credential", "key", "add", "k3", pub}, {"credential", "key", "rename", "k1", "k2"},
-		{"credential", "password", "add", "s4", "--from-env", "PATH"}, {"credential", "password", "rename", "s1", "s2"}, {"secret", "cp", "s2", "s3"},
+		{"credential", "password", "add", "s4", "--from-env", "PATH"}, {"credential", "password", "rename", "s1", "s2"}, {"credential", "password", "add", "s3", "--from-env", "PATH"},
 		{"snippet", "create", "r1", "uptime", "--read-only"}, {"snippet", "remove", "r1"}, {"policy", "create", "foo bar"},
-		{"config", "set", "default_timeout", "5m"}, {"rename", "db2", "db3"}, {"--dry-run", "host", "ssh", "trust", "web2"},
+		{"config", "set", "default_timeout", "5m"}, {"database", "postgres", "rename", "db2", "db3"}, {"--dry-run", "host", "ssh", "trust", "web2"},
 		{"--dry-run", "export", "--to", filepath.Join(t.TempDir(), "x.json")}, {"--dry-run", "credential", "password", "remove", "s3"},
-		{"host", "ssh", "tunnel", "stop", "--all"}, {"host", "ssh", "remove", "web2"}, {"conn", "rm", "db3"},
+		{"host", "ssh", "tunnel", "stop", "--all"}, {"host", "ssh", "remove", "web2"}, {"database", "postgres", "remove", "db3"},
 		{"vpn", "socks", "remove", "off2"}, {"credential", "key", "remove", "k2"},
 	} {
 		line = strings.Join(a, " ")
