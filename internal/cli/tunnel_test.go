@@ -162,7 +162,7 @@ func TestViaTwice(t *testing.T) {
 	if !strings.Contains(e.Hint, "--via bastion,b2") {
 		t.Errorf("hint: %s", e.Hint)
 	}
-	wantCode(t, "VIA_CYCLE", "conn", "add", "pg", "postgres://u@10.0.0.9/db", "--via", "office,bastion,bastion")
+	wantCode(t, "VIA_CYCLE", "database", "postgres", "add", "pg", "postgres://u@10.0.0.9/db", "--via", "office,bastion,bastion")
 	mustRun(t, "host", "ssh", "add", "app", "u@10.0.0.2", "--via", "office,bastion,b2")
 }
 

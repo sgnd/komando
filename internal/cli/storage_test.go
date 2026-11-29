@@ -191,7 +191,7 @@ func (m *memBucket) Close() error { return nil }
 func withMemBucket(t *testing.T, m *memBucket) {
 	t.Helper()
 	invHome(t)
-	mustRun(t, "conn", "add", "bk", "s3://AKIAEXAMPLE@shop-dev/backups?region=eu-west-1")
+	mustRun(t, "storage", "s3", "add", "bk", "s3://AKIAEXAMPLE@shop-dev/backups?region=eu-west-1")
 	saved := openBucket
 	openBucket = func(*call, context.Context, *store.State, *store.Conn) (storex.Bucket, error) { return m, nil }
 	t.Cleanup(func() { openBucket = saved })
@@ -253,9 +253,9 @@ func TestStorageHintNamesTheConn(t *testing.T) {
 	if e.Hint != "list objects with `komando storage s3 object list bk [PREFIX]`" {
 		t.Errorf("hint: %q", e.Hint)
 	}
-	in := out.Errf(out.ExitConnect, "STORAGE_AUTH", "store a key with `komando credential password add NAME` and pass --password-ref credential:NAME; then `komando conn test NAME`", "x")
-	if got := namedHint(in, "bk").(*out.Error).Hint; got != "store a key with `komando credential password add NAME` and pass --password-ref credential:NAME; then `komando conn test bk`" {
-		t.Errorf("only conn commands change: %q", got)
+	in := out.Errf(out.ExitConnect, "STORAGE_AUTH", "store a key with `komando credential password add NAME` and pass --credential NAME; then `komando test NAME`", "x")
+	if got := namedHint(in, "bk").(*out.Error).Hint; got != "store a key with `komando credential password add NAME` and pass --credential NAME; then `komando test bk`" {
+		t.Errorf("only commands of the entry change: %q", got)
 	}
 }
 
@@ -295,7 +295,7 @@ func (tempKeyBucket) Link(_ context.Context, key string, _ time.Duration) (*url.
 // A link signed with temporary AWS keys says it can end early.
 func TestStorageLinkTemporaryKeysWarns(t *testing.T) {
 	invHome(t)
-	mustRun(t, "conn", "add", "bk", "s3://shop-dev/backups?region=eu-west-1", "--option", "aws_profile=dev")
+	mustRun(t, "storage", "s3", "add", "bk", "s3://shop-dev/backups?region=eu-west-1", "--option", "aws_profile=dev")
 	saved := openBucket
 	openBucket = func(*call, context.Context, *store.State, *store.Conn) (storex.Bucket, error) {
 		return tempKeyBucket{&memBucket{objs: map[string]string{"a.txt": "a"}}}, nil
@@ -314,11 +314,11 @@ func TestStorageJourneyCommands(t *testing.T) {
 		t.Errorf("list kind:storage: %v", d)
 	}
 	e := wantCode(t, "USAGE", "storage", "s3", "object", "delete", "bk")
-	if !strings.Contains(e.Hint, "komando conn rm bk") || !strings.Contains(e.Hint, "komando storage s3 object list bk") {
+	if !strings.Contains(e.Hint, "komando storage s3 remove bk") || !strings.Contains(e.Hint, "komando storage s3 object list bk") {
 		t.Errorf("rm without keys: %q", e.Hint)
 	}
-	mustRun(t, "conn", "edit", "bk", "--add-tag", "backup")
-	mustRun(t, "conn", "rm", "bk")
+	mustRun(t, "storage", "s3", "edit", "bk", "--add-tag", "backup")
+	mustRun(t, "storage", "s3", "remove", "bk")
 }
 
 // C-F03: storage s3 object delete's cap is --max-remove, with no short form, so it is
@@ -377,7 +377,7 @@ func TestStorageReadHidesPersonalDataForEveryProvider(t *testing.T) {
 			continue
 		}
 		providers = append(providers, l.Provider)
-		mustRun(t, "conn", "add", l.Provider+"-c", urls[l.Provider], "--protected")
+		mustRun(t, "storage", l.Provider, "add", l.Provider+"-c", urls[l.Provider], "--protected")
 	}
 	if len(providers) < 2 {
 		t.Fatalf("want every built provider of storage, got %v", providers)
