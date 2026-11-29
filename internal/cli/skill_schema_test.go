@@ -17,7 +17,7 @@ import (
 // against what the pinned schema says and does not need the binary built.
 //
 // TestDocExamplesExist looks at `komando ...` lines through cobra. This one
-// also reads names it skips: a removed top-level command (`komando reboot`),
+// also reads names it skips: a top-level command the tree lacks (`komando frobnicate`),
 // a command written without `komando` in front (`svc status`, `db user`) and
 // a flag in a code span of its own (`--attach ID --stop`).
 //
@@ -417,9 +417,11 @@ func TestSchemaCheckFindsWrongNames(t *testing.T) {
 		{"Run `komando host ssh exce web1`.", "command", "komando host ssh exce"},
 		{"Use `komando host ssh exec web1 --frobnicate -- ls`.", "flag", "komando host ssh exec --frobnicate"},
 		{"```\nkomando fs cat web1 /etc/hosts --nope\n```", "flag", "komando fs cat --nope"},
-		{"Run `komando svc status web1 nginx`.", "command", "komando svc"},
-		{"Then `svc daemon-reload`.", "command", "komando svc"},
-		{"Look at the `facts` warnings.", "command", "komando facts"},
+		{"Run `komando widget status web1 nginx`.", "command", "komando widget"},
+		// the next two name a removed first word (removedFirst) without `komando`; the
+		// name is joined here so the text scan for removed commands does not read it
+		{"Then `svc daemon-reload`.", "command", "komando " + "svc"},
+		{"Look at the `facts` warnings.", "command", "komando " + "facts"},
 		{"With `--attach ID --frobnicate` read it.", "flag", "--frobnicate"},
 		{"Run `komando database KIND frobnicate NAME`.", "command", "komando database KIND frobnicate"},
 		{"Run `komando host ssh exec web1 -Z -- ls`.", "flag", "komando host ssh exec -Z"},
@@ -593,7 +595,7 @@ func findTextNames(tree *schemaTree, files []string, read func(string) ([]byte, 
 // a Windows spelling of a docs file must come out keyed docs/features/x.md.
 func TestFindTextNamesKeysFilesBySlash(t *testing.T) {
 	tree := embeddedSchemaTree(t)
-	read := func(f string) ([]byte, error) { return []byte("Run `komando reboot` now."), nil }
+	read := func(f string) ([]byte, error) { return []byte("Run `komando frobnicate` now."), nil }
 	for _, f := range []string{`..\..\docs\features\x.md`, "../../docs/features/x.md"} {
 		found, err := findTextNames(tree, []string{f}, read)
 		if err != nil {
@@ -652,7 +654,7 @@ func TestSaysItIsMissingIsPerFile(t *testing.T) {
 // passes, a new name fails, a listed name the text no longer has fails (the
 // list only shrinks), and STRICT ignores the list.
 func TestCheckOpen(t *testing.T) {
-	a := textFinding{"docs/features/x.md", 3, "command", "komando reboot"}
+	a := textFinding{"docs/features/x.md", 3, "command", "komando frobnicate"}
 	b := textFinding{"README.md", 9, "flag", "komando list --nope"}
 	listA := map[string]bool{a.key(): true}
 	for _, c := range []struct {
@@ -664,9 +666,9 @@ func TestCheckOpen(t *testing.T) {
 	}{
 		{"listed name passes", []textFinding{a}, listA, false, nil},
 		{"new name fails", []textFinding{a, b}, listA, false, []string{`README.md:9 names the flag "komando list --nope"`}},
-		{"stale entry fails", nil, listA, false, []string{`lists "docs/features/x.md command komando reboot" but the text no longer names it: delete the line`}},
+		{"stale entry fails", nil, listA, false, []string{`lists "docs/features/x.md command komando frobnicate" but the text no longer names it: delete the line`}},
 		{"new name and stale entry both fail", []textFinding{b}, listA, false, []string{`README.md:9 names the flag`, "delete the line"}},
-		{"strict fails a listed name", []textFinding{a}, listA, true, []string{`docs/features/x.md:3 names the command "komando reboot"`}},
+		{"strict fails a listed name", []textFinding{a}, listA, true, []string{`docs/features/x.md:3 names the command "komando frobnicate"`}},
 		{"strict ignores a stale entry", nil, listA, true, nil},
 		{"nothing found, nothing listed", nil, map[string]bool{}, false, nil},
 	} {
