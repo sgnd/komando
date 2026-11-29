@@ -7,7 +7,7 @@ import (
 	"github.com/sgnd/komando/internal/store"
 )
 
-// connAddAskFirst asks conn add's questions outside the store's lock,
+// connAddAskFirst asks the add's questions outside the store's lock,
 // about a copy of cn made as the step makes it (secureConnURL), so the step
 // asks the same questions and finds them answered; cn is not changed.
 func connAddAskFirst(cl *call, name string, force bool, cn *store.Conn) error {
@@ -28,7 +28,7 @@ func connAddAskFirst(cl *call, name string, force bool, cn *store.Conn) error {
 	})
 }
 
-// connAddSave asks conn add's questions outside the store's lock, then
+// connAddSave asks the add's questions outside the store's lock, then
 // saves cn under it, checking again (the step finds the answers given).
 // replaced says whether a conn of that name was there, kept whether it was
 // protected (cn keeps the mark).

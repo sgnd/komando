@@ -367,7 +367,7 @@ func toErr(err error) error {
 	case "NoSuchKey", "NotFound":
 		return out.Errf(out.ExitNotFound, "OBJECT_NOT_FOUND", "list objects with `komando storage s3 object list NAME [PREFIX]`", "object not found")
 	case "NoSuchBucket":
-		return out.Errf(out.ExitNotFound, "BUCKET_NOT_FOUND", "check the bucket name in the conn URL (`komando conn show NAME`)", "bucket does not exist")
+		return out.Errf(out.ExitNotFound, "BUCKET_NOT_FOUND", "check the bucket name in the conn URL (`komando storage s3 show NAME`)", "bucket does not exist")
 	case "AccessDenied", "InvalidAccessKeyId", "SignatureDoesNotMatch", "InvalidToken", "ExpiredToken":
 		return out.Errf(out.ExitConnect, "STORAGE_AUTH", "check the access key ID in the URL and the secret key reference; the key may lack permission for this action", "%s: %s", r.Code, r.Message)
 	}
@@ -401,10 +401,10 @@ func regionErr(r minio.ErrorResponse) error {
 	}
 	if r.Region == "" {
 		return out.Errf(out.ExitRemote, "STORAGE_ERROR",
-			"set the bucket's region in the conn URL (region=...) with `komando conn edit NAME --url URL`; `komando conn show NAME` shows the URL now",
+			"set the bucket's region in the conn URL (region=...) with `komando storage s3 edit NAME --url URL`; `komando storage s3 show NAME` shows the URL now",
 			"the bucket is not in the region the conn uses (%s: %s)", r.Code, r.Message)
 	}
 	return out.Errf(out.ExitRemote, "STORAGE_ERROR",
-		"set region="+r.Region+" in the conn URL (and leave out a regional endpoint) with `komando conn edit NAME --url URL`; `komando conn show NAME` shows the URL now",
+		"set region="+r.Region+" in the conn URL (and leave out a regional endpoint) with `komando storage s3 edit NAME --url URL`; `komando storage s3 show NAME` shows the URL now",
 		"the bucket is in region %s, not in the one the conn uses", r.Region)
 }

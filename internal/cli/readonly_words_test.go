@@ -56,7 +56,7 @@ func TestClusterExecReadOnly(t *testing.T) {
 	invHome(t)
 	l := newLabCluster(t)
 	mustRun(t, "import", "kubeconfig", l.kubeconfigFile(t, "    token: test-token-abcdef"))
-	mustRun(t, "conn", "edit", "prod", "--protected")
+	mustRun(t, "cluster", "kubernetes", "edit", "prod", "--protected")
 	for _, c := range []struct {
 		args []string
 		want string

@@ -17,7 +17,7 @@ komando host ssh exec db1 -- uptime                                 # goes throu
 
 ```bash
 komando host ssh add web2 admin@10.1.0.7 --via bastion,db1     # a chain: bastion, then db1
-komando conn add prod-db postgres://app@10.0.0.9/app --via bastion   # a database behind it
+komando database postgres add prod-db postgres://app@10.0.0.9/app --via bastion # a database behind it
 ```
 
 - A chain lists the steps in order, from your computer to the target.

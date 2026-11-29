@@ -32,7 +32,7 @@ func kctlUsage(args []string) error {
 	case verb == "edit":
 		return out.Usage("edit opens an editor: save the object with `komando cluster kubernetes raw NAME -- get TYPE NAME -o yaml`, change the file, then `cluster kubernetes raw NAME --write -- apply -f FILE`")
 	case verb == "config" && !oneOf(sub, "current-context", "get-contexts"):
-		return out.Usage("config supports current-context and get-contexts (komando keeps the kubeconfig in its vault; `komando conn show NAME` shows the conn)")
+		return out.Usage("config supports current-context and get-contexts (komando keeps the kubeconfig in its vault; `komando cluster kubernetes show NAME` shows the cluster)")
 	case !oneOf(verb, kctlVerbs...):
 		e := out.Usage("%q is not a command of komando's kubectl", verb)
 		if near := kube.Nearest(verb, slices.Clone(kctlVerbs)); near != "" {

@@ -34,8 +34,8 @@ func testPGArchive(t *testing.T) string {
 func TestRestorePlainSQLIsBuiltIn(t *testing.T) {
 	invHome(t)
 	mustRun(t, "host", "ssh", "add", "bastion", "deploy@10.0.0.1")
-	mustRun(t, "conn", "add", "pg", "postgres://app@10.0.0.2/app", "--via", "bastion")
-	mustRun(t, "conn", "add", "my", "mysql://app@10.0.0.3:3306/app", "--via", "bastion")
+	mustRun(t, "database", "postgres", "add", "pg", "postgres://app@10.0.0.2/app", "--via", "bastion")
+	mustRun(t, "database", "mysql", "add", "my", "mysql://app@10.0.0.3:3306/app", "--via", "bastion")
 	dir := t.TempDir()
 	write := func(name, body string) string {
 		p := filepath.Join(dir, name)
@@ -113,11 +113,11 @@ func TestDumpTableIsNotAnOption(t *testing.T) {
 		}
 	}
 	invHome(t)
-	mustRun(t, "conn", "add", "my", "mysql://app@10.0.0.3:3306/app")
+	mustRun(t, "database", "mysql", "add", "my", "mysql://app@10.0.0.3:3306/app")
 	if _, e := invRun(t, "database", "mysql", "backup", "my", "--to", filepath.Join(t.TempDir(), "x.sql"), "--table=--result-file=/tmp/x", "--dry-run"); e == nil || e.Exit != out.ExitUsage {
 		t.Errorf("db dump --table=--result-file: want a usage error, got %v", e)
 	}
-	mustRun(t, "conn", "add", "dash", "mysql://app@10.0.0.3:3306/--result-file=x")
+	mustRun(t, "database", "mysql", "add", "dash", "mysql://app@10.0.0.3:3306/--result-file=x")
 	if _, e := invRun(t, "database", "mysql", "backup", "dash", "--to", filepath.Join(t.TempDir(), "y.sql"), "--dry-run"); e == nil || e.Exit != out.ExitUsage {
 		t.Errorf("database name starting with -: want a usage error, got %v", e)
 	}
@@ -131,8 +131,8 @@ func TestDumpOnHost(t *testing.T) {
 	invHome(t)
 	srv := startFakeServer(t)
 	const pw = "s3cret-Pa55"
-	mustRun(t, "conn", "add", "pg", "postgres://app@10.8.0.5:5432/app?sslmode=require", "--password-ref", savedRef(t, "pg-pw", pw))
-	mustRun(t, "conn", "add", "lite", "sqlite:///tmp/x.db")
+	mustRun(t, "database", "postgres", "add", "pg", "postgres://app@10.8.0.5:5432/app?sslmode=require", "--credential", savedName(t, "pg-pw", pw))
+	mustRun(t, "database", "sqlite", "add", "lite", "sqlite:///tmp/x.db")
 	dir := t.TempDir()
 	run := func(args ...string) (map[string]any, *out.Error) {
 		return invRun(t, append([]string{"--host-key-policy", "accept-new"}, args...)...)
@@ -245,7 +245,7 @@ func TestToolScriptLowPriority(t *testing.T) {
 func TestRestoreOtherPGArchives(t *testing.T) {
 	invHome(t)
 	mustRun(t, "host", "ssh", "add", "dev", "deploy@10.0.0.1")
-	mustRun(t, "conn", "add", "pg", "postgres://app@10.0.0.2/app")
+	mustRun(t, "database", "postgres", "add", "pg", "postgres://app@10.0.0.2/app")
 	dir := t.TempDir()
 	var tb bytes.Buffer
 	tw := tar.NewWriter(&tb)
@@ -329,7 +329,7 @@ func TestDatabaseBodyDefaultsMatchTable(t *testing.T) {
 // a group holding it, and label:k=v.
 func TestDatabaseSelectorWrongKind(t *testing.T) {
 	invHome(t)
-	mustRun(t, "conn", "add", "my", "mysql://app@10.0.0.3:3306/app", "--label", "env=shop")
+	mustRun(t, "database", "mysql", "add", "my", "mysql://app@10.0.0.3:3306/app", "--label", "env=shop")
 	mustRun(t, "group", "create", "g", "my")
 	cases := 0
 	for _, sel := range []string{"my", "@g", "label:env=shop"} {
@@ -355,7 +355,7 @@ func TestDatabaseSelectorWrongKind(t *testing.T) {
 // WRONG_KIND: the body refuses it with the way to do it.
 func TestDatabaseVerbTheProviderLacks(t *testing.T) {
 	invHome(t)
-	mustRun(t, "conn", "add", "mg", "mongodb://10.0.0.9:27017/app")
+	mustRun(t, "database", "mongodb", "add", "mg", "mongodb://10.0.0.9:27017/app")
 	personAnswers(t, "")
 	if e := wantCode(t, "NOT_SUPPORTED", "database", "postgres", "shell", "mg"); !strings.Contains(e.Hint, "komando database mongodb query") {
 		t.Errorf("hint %q", e.Hint)

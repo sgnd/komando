@@ -51,7 +51,7 @@ func TestDatabaseUserLeaves(t *testing.T) {
 // reference or the password itself, and it is never repeated.
 func TestDatabaseUserNeedsACredentialName(t *testing.T) {
 	secretHome(t)
-	mustRun(t, "conn", "add", "db1", "postgres://app@127.0.0.1:1/app")
+	mustRun(t, "database", "postgres", "add", "db1", "postgres://app@127.0.0.1:1/app")
 	wantCode(t, "USAGE", "database", "postgres", "user", "add", "db1", "app_ro", "--dry-run")
 	for _, v := range []string{"credential:db-pass", "hunter22-typed"} {
 		e := wantCode(t, "USAGE", "database", "postgres", "user", "edit", "db1", "app_ro", "--credential", v, "--dry-run")
@@ -66,7 +66,7 @@ func TestDatabaseUserNeedsACredentialName(t *testing.T) {
 func TestDatabaseUserDryRunHidesThePassword(t *testing.T) {
 	secretHome(t)
 	noAgent(t)
-	mustRun(t, "conn", "add", "db1", "postgres://app@127.0.0.1:1/app")
+	mustRun(t, "database", "postgres", "add", "db1", "postgres://app@127.0.0.1:1/app")
 	for verb, want := range map[string]string{"add": `create role "app_ro" login password '[hidden]'`, "edit": `alter role "app_ro" password '[hidden]'`} {
 		d := mustRun(t, "database", "postgres", "user", verb, "db1", "app_ro", "--credential", "db-pass", "--dry-run")
 		b, _ := json.Marshal(d)
@@ -81,7 +81,7 @@ func TestDatabaseUserDryRunHidesThePassword(t *testing.T) {
 // saved password goes there (SECRET_DESTINATION), before any connection.
 func TestDatabaseUserPasswordNeedsAPerson(t *testing.T) {
 	secretHome(t)
-	mustRun(t, "conn", "add", "db1", "postgres://app@127.0.0.1:1/app")
+	mustRun(t, "database", "postgres", "add", "db1", "postgres://app@127.0.0.1:1/app")
 	texts := windowText(t, true)
 	wantCode(t, "POLICY_BLOCKED", "database", "postgres", "user", "add", "db1", "app", "--credential", "db-pass")
 	if len(*texts) != 0 {
@@ -106,7 +106,7 @@ func TestDatabaseUserPasswordNeedsAPerson(t *testing.T) {
 // refuses the connection after the stops; the audit has its own test.
 func TestDatabaseUserPasswordInNoWindow(t *testing.T) {
 	secretHome(t)
-	mustRun(t, "conn", "add", "db1", "postgres://app@127.0.0.1:1/app")
+	mustRun(t, "database", "postgres", "add", "db1", "postgres://app@127.0.0.1:1/app")
 	texts := windowText(t, true)
 	d, e := invRun(t, "database", "postgres", "user", "edit", "db1", "app_ro", "--credential", "db-pass", "--allow-dangerous", "--yes")
 	if e == nil || e.Code == "POLICY_BLOCKED" || e.Code == "SECRET_DESTINATION" {
@@ -128,7 +128,7 @@ func TestDatabaseUserPasswordInNoWindow(t *testing.T) {
 // The database here is SQLite, which refuses MySQL's ALTER USER.
 func TestDatabaseUserAuditHoldsNoPassword(t *testing.T) {
 	secretHome(t)
-	mustRun(t, "conn", "add", "db1", "mysql://app@127.0.0.1:1/shop")
+	mustRun(t, "database", "mysql", "add", "db1", "mysql://app@127.0.0.1:1/shop")
 	windowText(t, true)
 	saved := openUserDB
 	t.Cleanup(func() { openUserDB = saved })

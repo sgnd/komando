@@ -143,3 +143,25 @@ func TestEveryConnKindHasItsPath(t *testing.T) {
 		}
 	}
 }
+
+// addWords is the argument list that adds name at raw, from the type and
+// provider of the URL: the call for a table of URLs of several providers.
+func addWords(t *testing.T, name, raw string, flags ...string) []string {
+	t.Helper()
+	words := entryWordsOfURL(raw)
+	if words == nil {
+		t.Fatalf("no type and provider for %q", raw)
+	}
+	return append(append(slices.Clone(words), "add", name, raw), flags...)
+}
+
+// editURLWords is the argument list that edits name's URL to raw, from the
+// type and provider of the URL (the new URL keeps the provider: G6).
+func editURLWords(t *testing.T, name, raw string) []string {
+	t.Helper()
+	words := entryWordsOfURL(raw)
+	if words == nil {
+		t.Fatalf("no type and provider for %q", raw)
+	}
+	return append(slices.Clone(words), "edit", name, "--url", raw)
+}

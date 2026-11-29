@@ -180,7 +180,7 @@ func registryErr(err error) error {
 		hint := ""
 		switch e.Status {
 		case 401, 403:
-			code, exit, hint = "REGISTRY_AUTH", out.ExitConnect, "check the user in the conn URL and its --password-ref (a token with the right scopes)"
+			code, exit, hint = "REGISTRY_AUTH", out.ExitConnect, "check the user in the conn URL and its --credential (a token with the right scopes)"
 		case 404:
 			code, exit = "REPOSITORY_NOT_FOUND", out.ExitNotFound
 			if e.Code == "MANIFEST_UNKNOWN" || e.Code == "BLOB_UNKNOWN" || e.Manifest && e.Code != "NAME_UNKNOWN" {
@@ -194,7 +194,7 @@ func registryErr(err error) error {
 			if e.RetryAfter != "" {
 				hint += " after " + retryAfter(e.RetryAfter)
 			}
-			hint += ", or log in: put the user in the conn URL and give --password-ref"
+			hint += ", or log in: put the user in the conn URL and give --credential"
 		}
 		return out.Errf(exit, code, hint, "%s", e.Error())
 	}
@@ -244,7 +244,7 @@ func catalogErr(r *registry.Client, err error) error {
 		return out.Errf(out.ExitRemote, "REGISTRY_UNSUPPORTED", "name the repository: `komando registry oci image list NAME REPO` (on Docker Hub, nginx means library/nginx)",
 			"%s has no list of every repository", r.Base.Host)
 	case e.Status == 401 || e.Status == 403:
-		return out.Errf(out.ExitConnect, "REGISTRY_AUTH", "the login may read images but not list every repository: name one with `komando registry oci image list NAME REPO`; else check the user in the conn URL and its --password-ref",
+		return out.Errf(out.ExitConnect, "REGISTRY_AUTH", "the login may read images but not list every repository: name one with `komando registry oci image list NAME REPO`; else check the user in the conn URL and its --credential",
 			"the registry refused to list its repositories: %s", e.Error())
 	}
 	return err
@@ -506,7 +506,7 @@ func importDocker(cl *call, path string) (*importPlan, error) {
 			continue
 		}
 		if user == "<token>" || a.IdentityToken != "" {
-			p.Notes = append(p.Notes, server+": docker keeps an identity token for it, which komando cannot use; add it with a user and --password-ref")
+			p.Notes = append(p.Notes, server+": docker keeps an identity token for it, which komando cannot use; add it with a user and --credential")
 			continue
 		}
 		u := url.URL{Scheme: "registry", User: url.UserPassword(user, pass), Host: host}

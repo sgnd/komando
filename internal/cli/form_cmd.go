@@ -642,7 +642,7 @@ var formAreas = []struct {
 	{"Container registries", "images and tags", []string{"registry"}},
 	{"VPNs, logins and tunnels", "connect, log in to a cloud, forward ports", []string{"vpn", "tunnel", "login", "logout"}},
 	{"Secrets and keys", "the vault and SSH keys", []string{"credential"}},
-	{"Your list", "servers, conns, groups: add, change, import", []string{"host", "conn", "group", "list", "import", "export", "test"}},
+	{"Your list", "servers, conns, groups: add, change, import", []string{"host", "group", "list", "import", "export", "test"}},
 	{"Snippets", "saved commands", []string{"snippet"}},
 	{"Safety and audit", "what happened, rules, checks", []string{"audit", "policy", "doctor", "status", "config", "ssh-gate"}},
 	{"Setup", "AI agents, updates", []string{"guide", "agent", "update", "version", "schema", "completion"}},

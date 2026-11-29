@@ -11,7 +11,7 @@ import (
 )
 
 // noManagement is the hint for what only the management API can tell.
-const noManagement = "AMQP cannot list queues: add the management API's port to the conn's URL (`komando conn edit NAME --url 'amqp://...?management=15672'`), " +
+const noManagement = "AMQP cannot list queues: add the management API's port to the conn's URL (`komando queue rabbitmq edit NAME --url 'amqp://...?management=15672'`), " +
 	"or name a queue with `komando queue rabbitmq topic show NAME QUEUE`"
 
 // Info is the server's own words (product, version, cluster name) from

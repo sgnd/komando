@@ -22,9 +22,9 @@ func connectErr(t driver.Target, err error) error {
 	msg := err.Error()
 	switch {
 	case errors.Is(err, kerr.SaslAuthenticationFailed), errors.Is(err, kerr.IllegalSaslState):
-		return out.Errf(out.ExitConnect, "QUEUE_AUTH", "check the user in the URL, the sasl= option and the password reference (`komando conn show NAME`)", "the brokers refused the login: %s", msg)
+		return out.Errf(out.ExitConnect, "QUEUE_AUTH", "check the user in the URL, the sasl= option and the password reference (`komando queue kafka show NAME`)", "the brokers refused the login: %s", msg)
 	case errors.Is(err, kerr.UnsupportedSaslMechanism):
-		return out.Errf(out.ExitConnect, "QUEUE_AUTH", "the brokers do not take this sasl= mechanism: try scram-sha-512, scram-sha-256 or plain (`komando conn edit NAME --url ...`)", "%s", msg)
+		return out.Errf(out.ExitConnect, "QUEUE_AUTH", "the brokers do not take this sasl= mechanism: try scram-sha-512, scram-sha-256 or plain (`komando queue kafka edit NAME --url ...`)", "%s", msg)
 	case isAuthz(err):
 		return deniedErr(err)
 	case errors.Is(err, context.DeadlineExceeded) || IsTimeout(err):
@@ -35,7 +35,7 @@ func connectErr(t driver.Target, err error) error {
 	case t.Secure && strings.Contains(msg, "first record does not look like a TLS handshake"):
 		return out.Errf(out.ExitConnect, "QUEUE_CONNECT", "the broker does not speak TLS on this port: check the port, or drop tls=true from the URL", "cannot connect to %s: %s", t.Address, msg)
 	case t.SASL != "" && closed(msg):
-		return out.Errf(out.ExitConnect, "QUEUE_CONNECT", "the broker closed the connection during the login: check the password reference (`komando conn show NAME`) and the sasl= mechanism; the broker may also want TLS (?tls=true)", "cannot connect to %s: %s", t.Address, msg)
+		return out.Errf(out.ExitConnect, "QUEUE_CONNECT", "the broker closed the connection during the login: check the password reference (`komando queue kafka show NAME`) and the sasl= mechanism; the broker may also want TLS (?tls=true)", "cannot connect to %s: %s", t.Address, msg)
 	case !t.Secure && closed(msg):
 		return out.Errf(out.ExitConnect, "QUEUE_CONNECT", "the broker closed the connection: it may want TLS (?tls=true) or a SASL login (?sasl=...)", "cannot connect to %s: %s", t.Address, msg)
 	}

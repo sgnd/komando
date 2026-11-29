@@ -10,12 +10,13 @@ import (
 func TestTargetKinds(t *testing.T) {
 	invHome(t)
 	mustRun(t, "host", "ssh", "add", "web1", "root@10.0.0.5")
-	mustRun(t, "conn", "add", "app-db", "postgres://app@10.0.0.9/app")
-	mustRun(t, "conn", "add", "prod-k8s", "kubernetes://10.0.0.20:6443")
+	mustRun(t, "database", "postgres", "add", "app-db", "postgres://app@10.0.0.9/app")
+	saveSecrets(t, "prod-k8s-kubeconfig")
+	mustRun(t, "cluster", "kubernetes", "add", "prod-k8s", "kubernetes://10.0.0.20:6443", "--credential", "prod-k8s-kubeconfig")
 	root := newRoot(tcl)
 	for line, want := range map[string]string{
 		"host ssh exec": "Target (servers)", "pkg install": "Target (servers)",
-		"copy": "Source", "conn rm": "Target (conns)", "test": "Target",
+		"copy": "Source", "database postgres remove": "Target", "test": "Target",
 	} {
 		c, _, err := root.Find(shellWords(line))
 		if err != nil {

@@ -41,26 +41,26 @@ More:
 ### komando -o json cache memcached add (agent json)
 exit 2
 --- stdout
-{"ok":false,"command":"cache.memcached.add","error":{"code":"USAGE","message":"cache memcached add takes NAME [URL]","hint":"for example: komando cache memcached add app memcached://cache.internal:11211 --via web1 (more in `komando cache memcached add --help`)"},"meta":{"contract":2,"version":"V","duration_ms":0}}
+{"ok":false,"command":"cache.memcached.add","error":{"code":"USAGE","message":"komando cache memcached add needs a name and what to add","hint":"for example: komando cache memcached add app memcached://cache.internal:11211 --via web1. A person can type `komando cache memcached add` alone at a terminal to be asked step by step"},"meta":{"contract":2,"version":"V","duration_ms":0}}
 --- stderr
 ### komando -o text cache memcached add (agent text)
 exit 2
 --- stdout
 --- stderr
-Error: cache memcached add takes NAME [URL]
-Hint: for example: komando cache memcached add app memcached://cache.internal:11211 --via web1 (more in `komando cache memcached add --help`)
+Error: komando cache memcached add needs a name and what to add
+Hint: for example: komando cache memcached add app memcached://cache.internal:11211 --via web1. A person can type `komando cache memcached add` alone at a terminal to be asked step by step
 (code USAGE, exit 2)
 ### komando -o json cache memcached add (script json)
 exit 2
 --- stdout
-{"ok":false,"command":"cache.memcached.add","error":{"code":"USAGE","message":"cache memcached add takes NAME [URL]","hint":"for example: komando cache memcached add app memcached://cache.internal:11211 --via web1 (more in `komando cache memcached add --help`)"},"meta":{"contract":2,"version":"V","duration_ms":0}}
+{"ok":false,"command":"cache.memcached.add","error":{"code":"USAGE","message":"komando cache memcached add needs a name and what to add","hint":"for example: komando cache memcached add app memcached://cache.internal:11211 --via web1. A person can type `komando cache memcached add` alone at a terminal to be asked step by step"},"meta":{"contract":2,"version":"V","duration_ms":0}}
 --- stderr
 ### komando -o text cache memcached add (script text)
 exit 2
 --- stdout
 --- stderr
-Error: cache memcached add takes NAME [URL]
-Hint: for example: komando cache memcached add app memcached://cache.internal:11211 --via web1 (more in `komando cache memcached add --help`)
+Error: komando cache memcached add needs a name and what to add
+Hint: for example: komando cache memcached add app memcached://cache.internal:11211 --via web1. A person can type `komando cache memcached add` alone at a terminal to be asked step by step
 (code USAGE, exit 2)
 ### komando -o json cache memcached edit (agent json)
 exit 2
@@ -257,26 +257,26 @@ Hint: for example: komando cache memcached test app (more in `komando cache memc
 ### komando -o json cache redis add (agent json)
 exit 2
 --- stdout
-{"ok":false,"command":"cache.redis.add","error":{"code":"USAGE","message":"cache redis add takes NAME [URL]","hint":"for example: komando cache redis add prod-redis redis://default@10.0.0.7:6379/0 --via web1 (more in `komando cache redis add --help`)"},"meta":{"contract":2,"version":"V","duration_ms":0}}
+{"ok":false,"command":"cache.redis.add","error":{"code":"USAGE","message":"komando cache redis add needs a name and what to add","hint":"for example: komando cache redis add prod-redis redis://default@10.0.0.7:6379/0 --via web1. A person can type `komando cache redis add` alone at a terminal to be asked step by step"},"meta":{"contract":2,"version":"V","duration_ms":0}}
 --- stderr
 ### komando -o text cache redis add (agent text)
 exit 2
 --- stdout
 --- stderr
-Error: cache redis add takes NAME [URL]
-Hint: for example: komando cache redis add prod-redis redis://default@10.0.0.7:6379/0 --via web1 (more in `komando cache redis add --help`)
+Error: komando cache redis add needs a name and what to add
+Hint: for example: komando cache redis add prod-redis redis://default@10.0.0.7:6379/0 --via web1. A person can type `komando cache redis add` alone at a terminal to be asked step by step
 (code USAGE, exit 2)
 ### komando -o json cache redis add (script json)
 exit 2
 --- stdout
-{"ok":false,"command":"cache.redis.add","error":{"code":"USAGE","message":"cache redis add takes NAME [URL]","hint":"for example: komando cache redis add prod-redis redis://default@10.0.0.7:6379/0 --via web1 (more in `komando cache redis add --help`)"},"meta":{"contract":2,"version":"V","duration_ms":0}}
+{"ok":false,"command":"cache.redis.add","error":{"code":"USAGE","message":"komando cache redis add needs a name and what to add","hint":"for example: komando cache redis add prod-redis redis://default@10.0.0.7:6379/0 --via web1. A person can type `komando cache redis add` alone at a terminal to be asked step by step"},"meta":{"contract":2,"version":"V","duration_ms":0}}
 --- stderr
 ### komando -o text cache redis add (script text)
 exit 2
 --- stdout
 --- stderr
-Error: cache redis add takes NAME [URL]
-Hint: for example: komando cache redis add prod-redis redis://default@10.0.0.7:6379/0 --via web1 (more in `komando cache redis add --help`)
+Error: komando cache redis add needs a name and what to add
+Hint: for example: komando cache redis add prod-redis redis://default@10.0.0.7:6379/0 --via web1. A person can type `komando cache redis add` alone at a terminal to be asked step by step
 (code USAGE, exit 2)
 ### komando -o json cache redis edit (agent json)
 exit 2
@@ -473,26 +473,26 @@ Hint: for example: komando cache redis test prod-redis (more in `komando cache r
 ### komando -o json cluster kubernetes add (agent json)
 exit 2
 --- stdout
-{"ok":false,"command":"cluster.kubernetes.add","error":{"code":"USAGE","message":"cluster kubernetes add takes NAME [URL]","hint":"for example: komando cluster kubernetes add prod-k8s k8s://api.cluster.example:6443 --credential prod-kubeconfig --via web1 (more in `komando cluster kubernetes add --help`)"},"meta":{"contract":2,"version":"V","duration_ms":0}}
+{"ok":false,"command":"cluster.kubernetes.add","error":{"code":"USAGE","message":"komando cluster kubernetes add needs a name and what to add","hint":"for example: komando cluster kubernetes add prod-k8s k8s://api.cluster.example:6443 --credential prod-kubeconfig --via web1. A person can type `komando cluster kubernetes add` alone at a terminal to be asked step by step"},"meta":{"contract":2,"version":"V","duration_ms":0}}
 --- stderr
 ### komando -o text cluster kubernetes add (agent text)
 exit 2
 --- stdout
 --- stderr
-Error: cluster kubernetes add takes NAME [URL]
-Hint: for example: komando cluster kubernetes add prod-k8s k8s://api.cluster.example:6443 --credential prod-kubeconfig --via web1 (more in `komando cluster kubernetes add --help`)
+Error: komando cluster kubernetes add needs a name and what to add
+Hint: for example: komando cluster kubernetes add prod-k8s k8s://api.cluster.example:6443 --credential prod-kubeconfig --via web1. A person can type `komando cluster kubernetes add` alone at a terminal to be asked step by step
 (code USAGE, exit 2)
 ### komando -o json cluster kubernetes add (script json)
 exit 2
 --- stdout
-{"ok":false,"command":"cluster.kubernetes.add","error":{"code":"USAGE","message":"cluster kubernetes add takes NAME [URL]","hint":"for example: komando cluster kubernetes add prod-k8s k8s://api.cluster.example:6443 --credential prod-kubeconfig --via web1 (more in `komando cluster kubernetes add --help`)"},"meta":{"contract":2,"version":"V","duration_ms":0}}
+{"ok":false,"command":"cluster.kubernetes.add","error":{"code":"USAGE","message":"komando cluster kubernetes add needs a name and what to add","hint":"for example: komando cluster kubernetes add prod-k8s k8s://api.cluster.example:6443 --credential prod-kubeconfig --via web1. A person can type `komando cluster kubernetes add` alone at a terminal to be asked step by step"},"meta":{"contract":2,"version":"V","duration_ms":0}}
 --- stderr
 ### komando -o text cluster kubernetes add (script text)
 exit 2
 --- stdout
 --- stderr
-Error: cluster kubernetes add takes NAME [URL]
-Hint: for example: komando cluster kubernetes add prod-k8s k8s://api.cluster.example:6443 --credential prod-kubeconfig --via web1 (more in `komando cluster kubernetes add --help`)
+Error: komando cluster kubernetes add needs a name and what to add
+Hint: for example: komando cluster kubernetes add prod-k8s k8s://api.cluster.example:6443 --credential prod-kubeconfig --via web1. A person can type `komando cluster kubernetes add` alone at a terminal to be asked step by step
 (code USAGE, exit 2)
 ### komando -o json cluster kubernetes edit (agent json)
 exit 2
@@ -949,174 +949,6 @@ exit 2
 --- stderr
 Error: config set takes SETTING VALUE
 Hint: for example: komando config set parallel 20 --dry-run (more in `komando config set --help`)
-(code USAGE, exit 2)
-### komando -o json conn add (agent json)
-exit 2
---- stdout
-{"ok":false,"command":"conn.add","error":{"code":"USAGE","message":"komando conn add needs a name and what to add","hint":"for example: komando conn add prod-db postgres://app@10.0.0.5/app --ask-password. A person can type `komando conn add` alone at a terminal to be asked step by step"},"meta":{"contract":2,"version":"V","duration_ms":0}}
---- stderr
-### komando -o text conn add (agent text)
-exit 2
---- stdout
---- stderr
-Error: komando conn add needs a name and what to add
-Hint: for example: komando conn add prod-db postgres://app@10.0.0.5/app --ask-password. A person can type `komando conn add` alone at a terminal to be asked step by step
-(code USAGE, exit 2)
-### komando -o json conn add (script json)
-exit 2
---- stdout
-{"ok":false,"command":"conn.add","error":{"code":"USAGE","message":"komando conn add needs a name and what to add","hint":"for example: komando conn add prod-db postgres://app@10.0.0.5/app --ask-password. A person can type `komando conn add` alone at a terminal to be asked step by step"},"meta":{"contract":2,"version":"V","duration_ms":0}}
---- stderr
-### komando -o text conn add (script text)
-exit 2
---- stdout
---- stderr
-Error: komando conn add needs a name and what to add
-Hint: for example: komando conn add prod-db postgres://app@10.0.0.5/app --ask-password. A person can type `komando conn add` alone at a terminal to be asked step by step
-(code USAGE, exit 2)
-### komando -o json conn edit (agent json)
-exit 2
---- stdout
-{"ok":false,"command":"conn.edit","error":{"code":"USAGE","message":"missing arguments; usage: komando conn edit NAME","hint":"for example: komando conn edit prod-db --via bastion --add-tag critical --option statement_timeout=10s"},"meta":{"contract":2,"version":"V","duration_ms":0}}
---- stderr
-### komando -o text conn edit (agent text)
-exit 2
---- stdout
---- stderr
-Error: missing arguments; usage: komando conn edit NAME
-Hint: for example: komando conn edit prod-db --via bastion --add-tag critical --option statement_timeout=10s
-(code USAGE, exit 2)
-### komando -o json conn edit (script json)
-exit 2
---- stdout
-{"ok":false,"command":"conn.edit","error":{"code":"USAGE","message":"missing arguments; usage: komando conn edit NAME","hint":"for example: komando conn edit prod-db --via bastion --add-tag critical --option statement_timeout=10s"},"meta":{"contract":2,"version":"V","duration_ms":0}}
---- stderr
-### komando -o text conn edit (script text)
-exit 2
---- stdout
---- stderr
-Error: missing arguments; usage: komando conn edit NAME
-Hint: for example: komando conn edit prod-db --via bastion --add-tag critical --option statement_timeout=10s
-(code USAGE, exit 2)
-### komando -o json conn rename (agent json)
-exit 2
---- stdout
-{"ok":false,"command":"conn.rename","error":{"code":"USAGE","message":"missing arguments; usage: komando conn rename OLD NEW","hint":"for example: komando conn rename shop shop-prod"},"meta":{"contract":2,"version":"V","duration_ms":0}}
---- stderr
-### komando -o text conn rename (agent text)
-exit 2
---- stdout
---- stderr
-Error: missing arguments; usage: komando conn rename OLD NEW
-Hint: for example: komando conn rename shop shop-prod
-(code USAGE, exit 2)
-### komando -o json conn rename (script json)
-exit 2
---- stdout
-{"ok":false,"command":"conn.rename","error":{"code":"USAGE","message":"missing arguments; usage: komando conn rename OLD NEW","hint":"for example: komando conn rename shop shop-prod"},"meta":{"contract":2,"version":"V","duration_ms":0}}
---- stderr
-### komando -o text conn rename (script text)
-exit 2
---- stdout
---- stderr
-Error: missing arguments; usage: komando conn rename OLD NEW
-Hint: for example: komando conn rename shop shop-prod
-(code USAGE, exit 2)
-### komando -o json conn rename x1 (agent json)
-exit 2
---- stdout
-{"ok":false,"command":"conn.rename","error":{"code":"USAGE","message":"missing arguments; usage: komando conn rename OLD NEW","hint":"for example: komando conn rename shop shop-prod"},"meta":{"contract":2,"version":"V","duration_ms":0}}
---- stderr
-### komando -o text conn rename x1 (agent text)
-exit 2
---- stdout
---- stderr
-Error: missing arguments; usage: komando conn rename OLD NEW
-Hint: for example: komando conn rename shop shop-prod
-(code USAGE, exit 2)
-### komando -o json conn rename x1 (script json)
-exit 2
---- stdout
-{"ok":false,"command":"conn.rename","error":{"code":"USAGE","message":"missing arguments; usage: komando conn rename OLD NEW","hint":"for example: komando conn rename shop shop-prod"},"meta":{"contract":2,"version":"V","duration_ms":0}}
---- stderr
-### komando -o text conn rename x1 (script text)
-exit 2
---- stdout
---- stderr
-Error: missing arguments; usage: komando conn rename OLD NEW
-Hint: for example: komando conn rename shop shop-prod
-(code USAGE, exit 2)
-### komando -o json conn rm (agent json)
-exit 2
---- stdout
-{"ok":false,"command":"conn.rm","error":{"code":"USAGE","message":"missing arguments; usage: komando conn rm TARGET...","hint":"for example: komando conn rm shop-2"},"meta":{"contract":2,"version":"V","duration_ms":0}}
---- stderr
-### komando -o text conn rm (agent text)
-exit 2
---- stdout
---- stderr
-Error: missing arguments; usage: komando conn rm TARGET...
-Hint: for example: komando conn rm shop-2
-(code USAGE, exit 2)
-### komando -o json conn rm (script json)
-exit 2
---- stdout
-{"ok":false,"command":"conn.rm","error":{"code":"USAGE","message":"missing arguments; usage: komando conn rm TARGET...","hint":"for example: komando conn rm shop-2"},"meta":{"contract":2,"version":"V","duration_ms":0}}
---- stderr
-### komando -o text conn rm (script text)
-exit 2
---- stdout
---- stderr
-Error: missing arguments; usage: komando conn rm TARGET...
-Hint: for example: komando conn rm shop-2
-(code USAGE, exit 2)
-### komando -o json conn show (agent json)
-exit 2
---- stdout
-{"ok":false,"command":"conn.show","error":{"code":"USAGE","message":"missing arguments; usage: komando conn show NAME","hint":"for example: komando conn show prod-db"},"meta":{"contract":2,"version":"V","duration_ms":0}}
---- stderr
-### komando -o text conn show (agent text)
-exit 2
---- stdout
---- stderr
-Error: missing arguments; usage: komando conn show NAME
-Hint: for example: komando conn show prod-db
-(code USAGE, exit 2)
-### komando -o json conn show (script json)
-exit 2
---- stdout
-{"ok":false,"command":"conn.show","error":{"code":"USAGE","message":"missing arguments; usage: komando conn show NAME","hint":"for example: komando conn show prod-db"},"meta":{"contract":2,"version":"V","duration_ms":0}}
---- stderr
-### komando -o text conn show (script text)
-exit 2
---- stdout
---- stderr
-Error: missing arguments; usage: komando conn show NAME
-Hint: for example: komando conn show prod-db
-(code USAGE, exit 2)
-### komando -o json conn test (agent json)
-exit 2
---- stdout
-{"ok":false,"command":"test","error":{"code":"USAGE","message":"missing arguments; usage: komando conn test TARGET","hint":"for example: komando conn test prod-db"},"meta":{"contract":2,"version":"V","duration_ms":0}}
---- stderr
-### komando -o text conn test (agent text)
-exit 2
---- stdout
---- stderr
-Error: missing arguments; usage: komando conn test TARGET
-Hint: for example: komando conn test prod-db
-(code USAGE, exit 2)
-### komando -o json conn test (script json)
-exit 2
---- stdout
-{"ok":false,"command":"test","error":{"code":"USAGE","message":"missing arguments; usage: komando conn test TARGET","hint":"for example: komando conn test prod-db"},"meta":{"contract":2,"version":"V","duration_ms":0}}
---- stderr
-### komando -o text conn test (script text)
-exit 2
---- stdout
---- stderr
-Error: missing arguments; usage: komando conn test TARGET
-Hint: for example: komando conn test prod-db
 (code USAGE, exit 2)
 ### komando -o json copy (agent json)
 exit 2
@@ -1745,26 +1577,26 @@ Hint: for example: komando credential token show api-token (more in `komando cre
 ### komando -o json database bigquery add (agent json)
 exit 2
 --- stdout
-{"ok":false,"command":"database.bigquery.add","error":{"code":"USAGE","message":"database bigquery add takes NAME [URL]","hint":"for example: komando database bigquery add bq bigquery://my-project/shop --via web1 (more in `komando database bigquery add --help`)"},"meta":{"contract":2,"version":"V","duration_ms":0}}
+{"ok":false,"command":"database.bigquery.add","error":{"code":"USAGE","message":"komando database bigquery add needs a name and what to add","hint":"for example: komando database bigquery add bq bigquery://my-project/shop --via web1. A person can type `komando database bigquery add` alone at a terminal to be asked step by step"},"meta":{"contract":2,"version":"V","duration_ms":0}}
 --- stderr
 ### komando -o text database bigquery add (agent text)
 exit 2
 --- stdout
 --- stderr
-Error: database bigquery add takes NAME [URL]
-Hint: for example: komando database bigquery add bq bigquery://my-project/shop --via web1 (more in `komando database bigquery add --help`)
+Error: komando database bigquery add needs a name and what to add
+Hint: for example: komando database bigquery add bq bigquery://my-project/shop --via web1. A person can type `komando database bigquery add` alone at a terminal to be asked step by step
 (code USAGE, exit 2)
 ### komando -o json database bigquery add (script json)
 exit 2
 --- stdout
-{"ok":false,"command":"database.bigquery.add","error":{"code":"USAGE","message":"database bigquery add takes NAME [URL]","hint":"for example: komando database bigquery add bq bigquery://my-project/shop --via web1 (more in `komando database bigquery add --help`)"},"meta":{"contract":2,"version":"V","duration_ms":0}}
+{"ok":false,"command":"database.bigquery.add","error":{"code":"USAGE","message":"komando database bigquery add needs a name and what to add","hint":"for example: komando database bigquery add bq bigquery://my-project/shop --via web1. A person can type `komando database bigquery add` alone at a terminal to be asked step by step"},"meta":{"contract":2,"version":"V","duration_ms":0}}
 --- stderr
 ### komando -o text database bigquery add (script text)
 exit 2
 --- stdout
 --- stderr
-Error: database bigquery add takes NAME [URL]
-Hint: for example: komando database bigquery add bq bigquery://my-project/shop --via web1 (more in `komando database bigquery add --help`)
+Error: komando database bigquery add needs a name and what to add
+Hint: for example: komando database bigquery add bq bigquery://my-project/shop --via web1. A person can type `komando database bigquery add` alone at a terminal to be asked step by step
 (code USAGE, exit 2)
 ### komando -o json database bigquery edit (agent json)
 exit 2
@@ -1961,26 +1793,26 @@ Hint: for example: komando database bigquery test bq (more in `komando database 
 ### komando -o json database clickhouse add (agent json)
 exit 2
 --- stdout
-{"ok":false,"command":"database.clickhouse.add","error":{"code":"USAGE","message":"database clickhouse add takes NAME [URL]","hint":"for example: komando database clickhouse add events-ch clickhouse://app@10.0.0.10:8123/events --via web1 (more in `komando database clickhouse add --help`)"},"meta":{"contract":2,"version":"V","duration_ms":0}}
+{"ok":false,"command":"database.clickhouse.add","error":{"code":"USAGE","message":"komando database clickhouse add needs a name and what to add","hint":"for example: komando database clickhouse add events-ch clickhouse://app@10.0.0.10:8123/events --via web1. A person can type `komando database clickhouse add` alone at a terminal to be asked step by step"},"meta":{"contract":2,"version":"V","duration_ms":0}}
 --- stderr
 ### komando -o text database clickhouse add (agent text)
 exit 2
 --- stdout
 --- stderr
-Error: database clickhouse add takes NAME [URL]
-Hint: for example: komando database clickhouse add events-ch clickhouse://app@10.0.0.10:8123/events --via web1 (more in `komando database clickhouse add --help`)
+Error: komando database clickhouse add needs a name and what to add
+Hint: for example: komando database clickhouse add events-ch clickhouse://app@10.0.0.10:8123/events --via web1. A person can type `komando database clickhouse add` alone at a terminal to be asked step by step
 (code USAGE, exit 2)
 ### komando -o json database clickhouse add (script json)
 exit 2
 --- stdout
-{"ok":false,"command":"database.clickhouse.add","error":{"code":"USAGE","message":"database clickhouse add takes NAME [URL]","hint":"for example: komando database clickhouse add events-ch clickhouse://app@10.0.0.10:8123/events --via web1 (more in `komando database clickhouse add --help`)"},"meta":{"contract":2,"version":"V","duration_ms":0}}
+{"ok":false,"command":"database.clickhouse.add","error":{"code":"USAGE","message":"komando database clickhouse add needs a name and what to add","hint":"for example: komando database clickhouse add events-ch clickhouse://app@10.0.0.10:8123/events --via web1. A person can type `komando database clickhouse add` alone at a terminal to be asked step by step"},"meta":{"contract":2,"version":"V","duration_ms":0}}
 --- stderr
 ### komando -o text database clickhouse add (script text)
 exit 2
 --- stdout
 --- stderr
-Error: database clickhouse add takes NAME [URL]
-Hint: for example: komando database clickhouse add events-ch clickhouse://app@10.0.0.10:8123/events --via web1 (more in `komando database clickhouse add --help`)
+Error: komando database clickhouse add needs a name and what to add
+Hint: for example: komando database clickhouse add events-ch clickhouse://app@10.0.0.10:8123/events --via web1. A person can type `komando database clickhouse add` alone at a terminal to be asked step by step
 (code USAGE, exit 2)
 ### komando -o json database clickhouse edit (agent json)
 exit 2
@@ -2273,26 +2105,26 @@ Hint: for example: komando database clickhouse user edit events-ch app_ro --cred
 ### komando -o json database mongodb add (agent json)
 exit 2
 --- stdout
-{"ok":false,"command":"database.mongodb.add","error":{"code":"USAGE","message":"database mongodb add takes NAME [URL]","hint":"for example: komando database mongodb add prod-mongo mongodb://app@10.0.0.9:27017/app --via web1 (more in `komando database mongodb add --help`)"},"meta":{"contract":2,"version":"V","duration_ms":0}}
+{"ok":false,"command":"database.mongodb.add","error":{"code":"USAGE","message":"komando database mongodb add needs a name and what to add","hint":"for example: komando database mongodb add prod-mongo mongodb://app@10.0.0.9:27017/app --via web1. A person can type `komando database mongodb add` alone at a terminal to be asked step by step"},"meta":{"contract":2,"version":"V","duration_ms":0}}
 --- stderr
 ### komando -o text database mongodb add (agent text)
 exit 2
 --- stdout
 --- stderr
-Error: database mongodb add takes NAME [URL]
-Hint: for example: komando database mongodb add prod-mongo mongodb://app@10.0.0.9:27017/app --via web1 (more in `komando database mongodb add --help`)
+Error: komando database mongodb add needs a name and what to add
+Hint: for example: komando database mongodb add prod-mongo mongodb://app@10.0.0.9:27017/app --via web1. A person can type `komando database mongodb add` alone at a terminal to be asked step by step
 (code USAGE, exit 2)
 ### komando -o json database mongodb add (script json)
 exit 2
 --- stdout
-{"ok":false,"command":"database.mongodb.add","error":{"code":"USAGE","message":"database mongodb add takes NAME [URL]","hint":"for example: komando database mongodb add prod-mongo mongodb://app@10.0.0.9:27017/app --via web1 (more in `komando database mongodb add --help`)"},"meta":{"contract":2,"version":"V","duration_ms":0}}
+{"ok":false,"command":"database.mongodb.add","error":{"code":"USAGE","message":"komando database mongodb add needs a name and what to add","hint":"for example: komando database mongodb add prod-mongo mongodb://app@10.0.0.9:27017/app --via web1. A person can type `komando database mongodb add` alone at a terminal to be asked step by step"},"meta":{"contract":2,"version":"V","duration_ms":0}}
 --- stderr
 ### komando -o text database mongodb add (script text)
 exit 2
 --- stdout
 --- stderr
-Error: database mongodb add takes NAME [URL]
-Hint: for example: komando database mongodb add prod-mongo mongodb://app@10.0.0.9:27017/app --via web1 (more in `komando database mongodb add --help`)
+Error: komando database mongodb add needs a name and what to add
+Hint: for example: komando database mongodb add prod-mongo mongodb://app@10.0.0.9:27017/app --via web1. A person can type `komando database mongodb add` alone at a terminal to be asked step by step
 (code USAGE, exit 2)
 ### komando -o json database mongodb edit (agent json)
 exit 2
@@ -2465,26 +2297,26 @@ Hint: for example: komando database mongodb test prod-mongo (more in `komando da
 ### komando -o json database mysql add (agent json)
 exit 2
 --- stdout
-{"ok":false,"command":"database.mysql.add","error":{"code":"USAGE","message":"database mysql add takes NAME [URL]","hint":"for example: komando database mysql add shop-mysql mysql://app@10.0.0.6:3306/shop --via web1 (more in `komando database mysql add --help`)"},"meta":{"contract":2,"version":"V","duration_ms":0}}
+{"ok":false,"command":"database.mysql.add","error":{"code":"USAGE","message":"komando database mysql add needs a name and what to add","hint":"for example: komando database mysql add shop-mysql mysql://app@10.0.0.6:3306/shop --via web1. A person can type `komando database mysql add` alone at a terminal to be asked step by step"},"meta":{"contract":2,"version":"V","duration_ms":0}}
 --- stderr
 ### komando -o text database mysql add (agent text)
 exit 2
 --- stdout
 --- stderr
-Error: database mysql add takes NAME [URL]
-Hint: for example: komando database mysql add shop-mysql mysql://app@10.0.0.6:3306/shop --via web1 (more in `komando database mysql add --help`)
+Error: komando database mysql add needs a name and what to add
+Hint: for example: komando database mysql add shop-mysql mysql://app@10.0.0.6:3306/shop --via web1. A person can type `komando database mysql add` alone at a terminal to be asked step by step
 (code USAGE, exit 2)
 ### komando -o json database mysql add (script json)
 exit 2
 --- stdout
-{"ok":false,"command":"database.mysql.add","error":{"code":"USAGE","message":"database mysql add takes NAME [URL]","hint":"for example: komando database mysql add shop-mysql mysql://app@10.0.0.6:3306/shop --via web1 (more in `komando database mysql add --help`)"},"meta":{"contract":2,"version":"V","duration_ms":0}}
+{"ok":false,"command":"database.mysql.add","error":{"code":"USAGE","message":"komando database mysql add needs a name and what to add","hint":"for example: komando database mysql add shop-mysql mysql://app@10.0.0.6:3306/shop --via web1. A person can type `komando database mysql add` alone at a terminal to be asked step by step"},"meta":{"contract":2,"version":"V","duration_ms":0}}
 --- stderr
 ### komando -o text database mysql add (script text)
 exit 2
 --- stdout
 --- stderr
-Error: database mysql add takes NAME [URL]
-Hint: for example: komando database mysql add shop-mysql mysql://app@10.0.0.6:3306/shop --via web1 (more in `komando database mysql add --help`)
+Error: komando database mysql add needs a name and what to add
+Hint: for example: komando database mysql add shop-mysql mysql://app@10.0.0.6:3306/shop --via web1. A person can type `komando database mysql add` alone at a terminal to be asked step by step
 (code USAGE, exit 2)
 ### komando -o json database mysql backup (agent json)
 exit 2
@@ -2825,26 +2657,26 @@ Hint: for example: komando database mysql user edit shop-mysql app_ro --credenti
 ### komando -o json database oracle add (agent json)
 exit 2
 --- stdout
-{"ok":false,"command":"database.oracle.add","error":{"code":"USAGE","message":"database oracle add takes NAME [URL]","hint":"for example: komando database oracle add erp-oracle oracle://app@10.0.0.8:1521/ERP --via web1 (more in `komando database oracle add --help`)"},"meta":{"contract":2,"version":"V","duration_ms":0}}
+{"ok":false,"command":"database.oracle.add","error":{"code":"USAGE","message":"komando database oracle add needs a name and what to add","hint":"for example: komando database oracle add erp-oracle oracle://app@10.0.0.8:1521/ERP --via web1. A person can type `komando database oracle add` alone at a terminal to be asked step by step"},"meta":{"contract":2,"version":"V","duration_ms":0}}
 --- stderr
 ### komando -o text database oracle add (agent text)
 exit 2
 --- stdout
 --- stderr
-Error: database oracle add takes NAME [URL]
-Hint: for example: komando database oracle add erp-oracle oracle://app@10.0.0.8:1521/ERP --via web1 (more in `komando database oracle add --help`)
+Error: komando database oracle add needs a name and what to add
+Hint: for example: komando database oracle add erp-oracle oracle://app@10.0.0.8:1521/ERP --via web1. A person can type `komando database oracle add` alone at a terminal to be asked step by step
 (code USAGE, exit 2)
 ### komando -o json database oracle add (script json)
 exit 2
 --- stdout
-{"ok":false,"command":"database.oracle.add","error":{"code":"USAGE","message":"database oracle add takes NAME [URL]","hint":"for example: komando database oracle add erp-oracle oracle://app@10.0.0.8:1521/ERP --via web1 (more in `komando database oracle add --help`)"},"meta":{"contract":2,"version":"V","duration_ms":0}}
+{"ok":false,"command":"database.oracle.add","error":{"code":"USAGE","message":"komando database oracle add needs a name and what to add","hint":"for example: komando database oracle add erp-oracle oracle://app@10.0.0.8:1521/ERP --via web1. A person can type `komando database oracle add` alone at a terminal to be asked step by step"},"meta":{"contract":2,"version":"V","duration_ms":0}}
 --- stderr
 ### komando -o text database oracle add (script text)
 exit 2
 --- stdout
 --- stderr
-Error: database oracle add takes NAME [URL]
-Hint: for example: komando database oracle add erp-oracle oracle://app@10.0.0.8:1521/ERP --via web1 (more in `komando database oracle add --help`)
+Error: komando database oracle add needs a name and what to add
+Hint: for example: komando database oracle add erp-oracle oracle://app@10.0.0.8:1521/ERP --via web1. A person can type `komando database oracle add` alone at a terminal to be asked step by step
 (code USAGE, exit 2)
 ### komando -o json database oracle edit (agent json)
 exit 2
@@ -3137,26 +2969,26 @@ Hint: for example: komando database oracle user edit erp-oracle app_ro --credent
 ### komando -o json database postgres add (agent json)
 exit 2
 --- stdout
-{"ok":false,"command":"database.postgres.add","error":{"code":"USAGE","message":"database postgres add takes NAME [URL]","hint":"for example: komando database postgres add prod-db postgres://app@10.0.0.5:5432/shop --via web1 (more in `komando database postgres add --help`)"},"meta":{"contract":2,"version":"V","duration_ms":0}}
+{"ok":false,"command":"database.postgres.add","error":{"code":"USAGE","message":"komando database postgres add needs a name and what to add","hint":"for example: komando database postgres add prod-db postgres://app@10.0.0.5:5432/shop --via web1. A person can type `komando database postgres add` alone at a terminal to be asked step by step"},"meta":{"contract":2,"version":"V","duration_ms":0}}
 --- stderr
 ### komando -o text database postgres add (agent text)
 exit 2
 --- stdout
 --- stderr
-Error: database postgres add takes NAME [URL]
-Hint: for example: komando database postgres add prod-db postgres://app@10.0.0.5:5432/shop --via web1 (more in `komando database postgres add --help`)
+Error: komando database postgres add needs a name and what to add
+Hint: for example: komando database postgres add prod-db postgres://app@10.0.0.5:5432/shop --via web1. A person can type `komando database postgres add` alone at a terminal to be asked step by step
 (code USAGE, exit 2)
 ### komando -o json database postgres add (script json)
 exit 2
 --- stdout
-{"ok":false,"command":"database.postgres.add","error":{"code":"USAGE","message":"database postgres add takes NAME [URL]","hint":"for example: komando database postgres add prod-db postgres://app@10.0.0.5:5432/shop --via web1 (more in `komando database postgres add --help`)"},"meta":{"contract":2,"version":"V","duration_ms":0}}
+{"ok":false,"command":"database.postgres.add","error":{"code":"USAGE","message":"komando database postgres add needs a name and what to add","hint":"for example: komando database postgres add prod-db postgres://app@10.0.0.5:5432/shop --via web1. A person can type `komando database postgres add` alone at a terminal to be asked step by step"},"meta":{"contract":2,"version":"V","duration_ms":0}}
 --- stderr
 ### komando -o text database postgres add (script text)
 exit 2
 --- stdout
 --- stderr
-Error: database postgres add takes NAME [URL]
-Hint: for example: komando database postgres add prod-db postgres://app@10.0.0.5:5432/shop --via web1 (more in `komando database postgres add --help`)
+Error: komando database postgres add needs a name and what to add
+Hint: for example: komando database postgres add prod-db postgres://app@10.0.0.5:5432/shop --via web1. A person can type `komando database postgres add` alone at a terminal to be asked step by step
 (code USAGE, exit 2)
 ### komando -o json database postgres backup (agent json)
 exit 2
@@ -3497,26 +3329,26 @@ Hint: for example: komando database postgres user edit prod-db app_ro --credenti
 ### komando -o json database snowflake add (agent json)
 exit 2
 --- stdout
-{"ok":false,"command":"database.snowflake.add","error":{"code":"USAGE","message":"database snowflake add takes NAME [URL]","hint":"for example: komando database snowflake add analytics snowflake://app_ro@myorg-acct/ANALYTICS/PUBLIC?warehouse=REPORTING --via web1 (more in `komando database snowflake add --help`)"},"meta":{"contract":2,"version":"V","duration_ms":0}}
+{"ok":false,"command":"database.snowflake.add","error":{"code":"USAGE","message":"komando database snowflake add needs a name and what to add","hint":"for example: komando database snowflake add analytics snowflake://app_ro@myorg-acct/ANALYTICS/PUBLIC?warehouse=REPORTING --via web1. A person can type `komando database snowflake add` alone at a terminal to be asked step by step"},"meta":{"contract":2,"version":"V","duration_ms":0}}
 --- stderr
 ### komando -o text database snowflake add (agent text)
 exit 2
 --- stdout
 --- stderr
-Error: database snowflake add takes NAME [URL]
-Hint: for example: komando database snowflake add analytics snowflake://app_ro@myorg-acct/ANALYTICS/PUBLIC?warehouse=REPORTING --via web1 (more in `komando database snowflake add --help`)
+Error: komando database snowflake add needs a name and what to add
+Hint: for example: komando database snowflake add analytics snowflake://app_ro@myorg-acct/ANALYTICS/PUBLIC?warehouse=REPORTING --via web1. A person can type `komando database snowflake add` alone at a terminal to be asked step by step
 (code USAGE, exit 2)
 ### komando -o json database snowflake add (script json)
 exit 2
 --- stdout
-{"ok":false,"command":"database.snowflake.add","error":{"code":"USAGE","message":"database snowflake add takes NAME [URL]","hint":"for example: komando database snowflake add analytics snowflake://app_ro@myorg-acct/ANALYTICS/PUBLIC?warehouse=REPORTING --via web1 (more in `komando database snowflake add --help`)"},"meta":{"contract":2,"version":"V","duration_ms":0}}
+{"ok":false,"command":"database.snowflake.add","error":{"code":"USAGE","message":"komando database snowflake add needs a name and what to add","hint":"for example: komando database snowflake add analytics snowflake://app_ro@myorg-acct/ANALYTICS/PUBLIC?warehouse=REPORTING --via web1. A person can type `komando database snowflake add` alone at a terminal to be asked step by step"},"meta":{"contract":2,"version":"V","duration_ms":0}}
 --- stderr
 ### komando -o text database snowflake add (script text)
 exit 2
 --- stdout
 --- stderr
-Error: database snowflake add takes NAME [URL]
-Hint: for example: komando database snowflake add analytics snowflake://app_ro@myorg-acct/ANALYTICS/PUBLIC?warehouse=REPORTING --via web1 (more in `komando database snowflake add --help`)
+Error: komando database snowflake add needs a name and what to add
+Hint: for example: komando database snowflake add analytics snowflake://app_ro@myorg-acct/ANALYTICS/PUBLIC?warehouse=REPORTING --via web1. A person can type `komando database snowflake add` alone at a terminal to be asked step by step
 (code USAGE, exit 2)
 ### komando -o json database snowflake edit (agent json)
 exit 2
@@ -3713,26 +3545,26 @@ Hint: for example: komando database snowflake test analytics (more in `komando d
 ### komando -o json database sqlite add (agent json)
 exit 2
 --- stdout
-{"ok":false,"command":"database.sqlite.add","error":{"code":"USAGE","message":"database sqlite add takes NAME [URL]","hint":"for example: komando database sqlite add local sqlite:///var/lib/app.db --via web1 (more in `komando database sqlite add --help`)"},"meta":{"contract":2,"version":"V","duration_ms":0}}
+{"ok":false,"command":"database.sqlite.add","error":{"code":"USAGE","message":"komando database sqlite add needs a name and what to add","hint":"for example: komando database sqlite add local sqlite:///var/lib/app.db --via web1. A person can type `komando database sqlite add` alone at a terminal to be asked step by step"},"meta":{"contract":2,"version":"V","duration_ms":0}}
 --- stderr
 ### komando -o text database sqlite add (agent text)
 exit 2
 --- stdout
 --- stderr
-Error: database sqlite add takes NAME [URL]
-Hint: for example: komando database sqlite add local sqlite:///var/lib/app.db --via web1 (more in `komando database sqlite add --help`)
+Error: komando database sqlite add needs a name and what to add
+Hint: for example: komando database sqlite add local sqlite:///var/lib/app.db --via web1. A person can type `komando database sqlite add` alone at a terminal to be asked step by step
 (code USAGE, exit 2)
 ### komando -o json database sqlite add (script json)
 exit 2
 --- stdout
-{"ok":false,"command":"database.sqlite.add","error":{"code":"USAGE","message":"database sqlite add takes NAME [URL]","hint":"for example: komando database sqlite add local sqlite:///var/lib/app.db --via web1 (more in `komando database sqlite add --help`)"},"meta":{"contract":2,"version":"V","duration_ms":0}}
+{"ok":false,"command":"database.sqlite.add","error":{"code":"USAGE","message":"komando database sqlite add needs a name and what to add","hint":"for example: komando database sqlite add local sqlite:///var/lib/app.db --via web1. A person can type `komando database sqlite add` alone at a terminal to be asked step by step"},"meta":{"contract":2,"version":"V","duration_ms":0}}
 --- stderr
 ### komando -o text database sqlite add (script text)
 exit 2
 --- stdout
 --- stderr
-Error: database sqlite add takes NAME [URL]
-Hint: for example: komando database sqlite add local sqlite:///var/lib/app.db --via web1 (more in `komando database sqlite add --help`)
+Error: komando database sqlite add needs a name and what to add
+Hint: for example: komando database sqlite add local sqlite:///var/lib/app.db --via web1. A person can type `komando database sqlite add` alone at a terminal to be asked step by step
 (code USAGE, exit 2)
 ### komando -o json database sqlite backup (agent json)
 exit 2
@@ -3953,26 +3785,26 @@ Hint: for example: komando database sqlite test local (more in `komando database
 ### komando -o json database sqlserver add (agent json)
 exit 2
 --- stdout
-{"ok":false,"command":"database.sqlserver.add","error":{"code":"USAGE","message":"database sqlserver add takes NAME [URL]","hint":"for example: komando database sqlserver add sales-mssql sqlserver://app@10.0.0.7:1433/sales --via web1 (more in `komando database sqlserver add --help`)"},"meta":{"contract":2,"version":"V","duration_ms":0}}
+{"ok":false,"command":"database.sqlserver.add","error":{"code":"USAGE","message":"komando database sqlserver add needs a name and what to add","hint":"for example: komando database sqlserver add sales-mssql sqlserver://app@10.0.0.7:1433/sales --via web1. A person can type `komando database sqlserver add` alone at a terminal to be asked step by step"},"meta":{"contract":2,"version":"V","duration_ms":0}}
 --- stderr
 ### komando -o text database sqlserver add (agent text)
 exit 2
 --- stdout
 --- stderr
-Error: database sqlserver add takes NAME [URL]
-Hint: for example: komando database sqlserver add sales-mssql sqlserver://app@10.0.0.7:1433/sales --via web1 (more in `komando database sqlserver add --help`)
+Error: komando database sqlserver add needs a name and what to add
+Hint: for example: komando database sqlserver add sales-mssql sqlserver://app@10.0.0.7:1433/sales --via web1. A person can type `komando database sqlserver add` alone at a terminal to be asked step by step
 (code USAGE, exit 2)
 ### komando -o json database sqlserver add (script json)
 exit 2
 --- stdout
-{"ok":false,"command":"database.sqlserver.add","error":{"code":"USAGE","message":"database sqlserver add takes NAME [URL]","hint":"for example: komando database sqlserver add sales-mssql sqlserver://app@10.0.0.7:1433/sales --via web1 (more in `komando database sqlserver add --help`)"},"meta":{"contract":2,"version":"V","duration_ms":0}}
+{"ok":false,"command":"database.sqlserver.add","error":{"code":"USAGE","message":"komando database sqlserver add needs a name and what to add","hint":"for example: komando database sqlserver add sales-mssql sqlserver://app@10.0.0.7:1433/sales --via web1. A person can type `komando database sqlserver add` alone at a terminal to be asked step by step"},"meta":{"contract":2,"version":"V","duration_ms":0}}
 --- stderr
 ### komando -o text database sqlserver add (script text)
 exit 2
 --- stdout
 --- stderr
-Error: database sqlserver add takes NAME [URL]
-Hint: for example: komando database sqlserver add sales-mssql sqlserver://app@10.0.0.7:1433/sales --via web1 (more in `komando database sqlserver add --help`)
+Error: komando database sqlserver add needs a name and what to add
+Hint: for example: komando database sqlserver add sales-mssql sqlserver://app@10.0.0.7:1433/sales --via web1. A person can type `komando database sqlserver add` alone at a terminal to be asked step by step
 (code USAGE, exit 2)
 ### komando -o json database sqlserver edit (agent json)
 exit 2
@@ -6305,26 +6137,26 @@ Hint: for example: komando policy show docker-prune (more in `komando policy sho
 ### komando -o json queue kafka add (agent json)
 exit 2
 --- stdout
-{"ok":false,"command":"queue.kafka.add","error":{"code":"USAGE","message":"queue kafka add takes NAME [URL]","hint":"for example: komando queue kafka add prod-kafka kafka://10.0.0.8:9092 --via web1 (more in `komando queue kafka add --help`)"},"meta":{"contract":2,"version":"V","duration_ms":0}}
+{"ok":false,"command":"queue.kafka.add","error":{"code":"USAGE","message":"komando queue kafka add needs a name and what to add","hint":"for example: komando queue kafka add prod-kafka kafka://10.0.0.8:9092 --via web1. A person can type `komando queue kafka add` alone at a terminal to be asked step by step"},"meta":{"contract":2,"version":"V","duration_ms":0}}
 --- stderr
 ### komando -o text queue kafka add (agent text)
 exit 2
 --- stdout
 --- stderr
-Error: queue kafka add takes NAME [URL]
-Hint: for example: komando queue kafka add prod-kafka kafka://10.0.0.8:9092 --via web1 (more in `komando queue kafka add --help`)
+Error: komando queue kafka add needs a name and what to add
+Hint: for example: komando queue kafka add prod-kafka kafka://10.0.0.8:9092 --via web1. A person can type `komando queue kafka add` alone at a terminal to be asked step by step
 (code USAGE, exit 2)
 ### komando -o json queue kafka add (script json)
 exit 2
 --- stdout
-{"ok":false,"command":"queue.kafka.add","error":{"code":"USAGE","message":"queue kafka add takes NAME [URL]","hint":"for example: komando queue kafka add prod-kafka kafka://10.0.0.8:9092 --via web1 (more in `komando queue kafka add --help`)"},"meta":{"contract":2,"version":"V","duration_ms":0}}
+{"ok":false,"command":"queue.kafka.add","error":{"code":"USAGE","message":"komando queue kafka add needs a name and what to add","hint":"for example: komando queue kafka add prod-kafka kafka://10.0.0.8:9092 --via web1. A person can type `komando queue kafka add` alone at a terminal to be asked step by step"},"meta":{"contract":2,"version":"V","duration_ms":0}}
 --- stderr
 ### komando -o text queue kafka add (script text)
 exit 2
 --- stdout
 --- stderr
-Error: queue kafka add takes NAME [URL]
-Hint: for example: komando queue kafka add prod-kafka kafka://10.0.0.8:9092 --via web1 (more in `komando queue kafka add --help`)
+Error: komando queue kafka add needs a name and what to add
+Hint: for example: komando queue kafka add prod-kafka kafka://10.0.0.8:9092 --via web1. A person can type `komando queue kafka add` alone at a terminal to be asked step by step
 (code USAGE, exit 2)
 ### komando -o json queue kafka consumer list (agent json)
 exit 2
@@ -6881,26 +6713,26 @@ Hint: for example: komando queue kafka topic show prod-kafka orders (more in `ko
 ### komando -o json queue nats add (agent json)
 exit 2
 --- stdout
-{"ok":false,"command":"queue.nats.add","error":{"code":"USAGE","message":"queue nats add takes NAME [URL]","hint":"for example: komando queue nats add prod-nats nats://app@10.0.0.10:4222 --via web1 (more in `komando queue nats add --help`)"},"meta":{"contract":2,"version":"V","duration_ms":0}}
+{"ok":false,"command":"queue.nats.add","error":{"code":"USAGE","message":"komando queue nats add needs a name and what to add","hint":"for example: komando queue nats add prod-nats nats://app@10.0.0.10:4222 --via web1. A person can type `komando queue nats add` alone at a terminal to be asked step by step"},"meta":{"contract":2,"version":"V","duration_ms":0}}
 --- stderr
 ### komando -o text queue nats add (agent text)
 exit 2
 --- stdout
 --- stderr
-Error: queue nats add takes NAME [URL]
-Hint: for example: komando queue nats add prod-nats nats://app@10.0.0.10:4222 --via web1 (more in `komando queue nats add --help`)
+Error: komando queue nats add needs a name and what to add
+Hint: for example: komando queue nats add prod-nats nats://app@10.0.0.10:4222 --via web1. A person can type `komando queue nats add` alone at a terminal to be asked step by step
 (code USAGE, exit 2)
 ### komando -o json queue nats add (script json)
 exit 2
 --- stdout
-{"ok":false,"command":"queue.nats.add","error":{"code":"USAGE","message":"queue nats add takes NAME [URL]","hint":"for example: komando queue nats add prod-nats nats://app@10.0.0.10:4222 --via web1 (more in `komando queue nats add --help`)"},"meta":{"contract":2,"version":"V","duration_ms":0}}
+{"ok":false,"command":"queue.nats.add","error":{"code":"USAGE","message":"komando queue nats add needs a name and what to add","hint":"for example: komando queue nats add prod-nats nats://app@10.0.0.10:4222 --via web1. A person can type `komando queue nats add` alone at a terminal to be asked step by step"},"meta":{"contract":2,"version":"V","duration_ms":0}}
 --- stderr
 ### komando -o text queue nats add (script text)
 exit 2
 --- stdout
 --- stderr
-Error: queue nats add takes NAME [URL]
-Hint: for example: komando queue nats add prod-nats nats://app@10.0.0.10:4222 --via web1 (more in `komando queue nats add --help`)
+Error: komando queue nats add needs a name and what to add
+Hint: for example: komando queue nats add prod-nats nats://app@10.0.0.10:4222 --via web1. A person can type `komando queue nats add` alone at a terminal to be asked step by step
 (code USAGE, exit 2)
 ### komando -o json queue nats consumer list (agent json)
 exit 2
@@ -7457,26 +7289,26 @@ Hint: for example: komando queue nats topic show prod-nats ORDERS (more in `koma
 ### komando -o json queue pubsub add (agent json)
 exit 2
 --- stdout
-{"ok":false,"command":"queue.pubsub.add","error":{"code":"USAGE","message":"queue pubsub add takes NAME [URL]","hint":"for example: komando queue pubsub add prod-pubsub pubsub://my-project --via web1 (more in `komando queue pubsub add --help`)"},"meta":{"contract":2,"version":"V","duration_ms":0}}
+{"ok":false,"command":"queue.pubsub.add","error":{"code":"USAGE","message":"komando queue pubsub add needs a name and what to add","hint":"for example: komando queue pubsub add prod-pubsub pubsub://my-project --via web1. A person can type `komando queue pubsub add` alone at a terminal to be asked step by step"},"meta":{"contract":2,"version":"V","duration_ms":0}}
 --- stderr
 ### komando -o text queue pubsub add (agent text)
 exit 2
 --- stdout
 --- stderr
-Error: queue pubsub add takes NAME [URL]
-Hint: for example: komando queue pubsub add prod-pubsub pubsub://my-project --via web1 (more in `komando queue pubsub add --help`)
+Error: komando queue pubsub add needs a name and what to add
+Hint: for example: komando queue pubsub add prod-pubsub pubsub://my-project --via web1. A person can type `komando queue pubsub add` alone at a terminal to be asked step by step
 (code USAGE, exit 2)
 ### komando -o json queue pubsub add (script json)
 exit 2
 --- stdout
-{"ok":false,"command":"queue.pubsub.add","error":{"code":"USAGE","message":"queue pubsub add takes NAME [URL]","hint":"for example: komando queue pubsub add prod-pubsub pubsub://my-project --via web1 (more in `komando queue pubsub add --help`)"},"meta":{"contract":2,"version":"V","duration_ms":0}}
+{"ok":false,"command":"queue.pubsub.add","error":{"code":"USAGE","message":"komando queue pubsub add needs a name and what to add","hint":"for example: komando queue pubsub add prod-pubsub pubsub://my-project --via web1. A person can type `komando queue pubsub add` alone at a terminal to be asked step by step"},"meta":{"contract":2,"version":"V","duration_ms":0}}
 --- stderr
 ### komando -o text queue pubsub add (script text)
 exit 2
 --- stdout
 --- stderr
-Error: queue pubsub add takes NAME [URL]
-Hint: for example: komando queue pubsub add prod-pubsub pubsub://my-project --via web1 (more in `komando queue pubsub add --help`)
+Error: komando queue pubsub add needs a name and what to add
+Hint: for example: komando queue pubsub add prod-pubsub pubsub://my-project --via web1. A person can type `komando queue pubsub add` alone at a terminal to be asked step by step
 (code USAGE, exit 2)
 ### komando -o json queue pubsub consumer list (agent json)
 exit 2
@@ -7985,26 +7817,26 @@ Hint: for example: komando queue pubsub topic show prod-pubsub orders (more in `
 ### komando -o json queue rabbitmq add (agent json)
 exit 2
 --- stdout
-{"ok":false,"command":"queue.rabbitmq.add","error":{"code":"USAGE","message":"queue rabbitmq add takes NAME [URL]","hint":"for example: komando queue rabbitmq add prod-rabbit amqps://app@10.0.0.9/ --via web1 (more in `komando queue rabbitmq add --help`)"},"meta":{"contract":2,"version":"V","duration_ms":0}}
+{"ok":false,"command":"queue.rabbitmq.add","error":{"code":"USAGE","message":"komando queue rabbitmq add needs a name and what to add","hint":"for example: komando queue rabbitmq add prod-rabbit amqps://app@10.0.0.9/ --via web1. A person can type `komando queue rabbitmq add` alone at a terminal to be asked step by step"},"meta":{"contract":2,"version":"V","duration_ms":0}}
 --- stderr
 ### komando -o text queue rabbitmq add (agent text)
 exit 2
 --- stdout
 --- stderr
-Error: queue rabbitmq add takes NAME [URL]
-Hint: for example: komando queue rabbitmq add prod-rabbit amqps://app@10.0.0.9/ --via web1 (more in `komando queue rabbitmq add --help`)
+Error: komando queue rabbitmq add needs a name and what to add
+Hint: for example: komando queue rabbitmq add prod-rabbit amqps://app@10.0.0.9/ --via web1. A person can type `komando queue rabbitmq add` alone at a terminal to be asked step by step
 (code USAGE, exit 2)
 ### komando -o json queue rabbitmq add (script json)
 exit 2
 --- stdout
-{"ok":false,"command":"queue.rabbitmq.add","error":{"code":"USAGE","message":"queue rabbitmq add takes NAME [URL]","hint":"for example: komando queue rabbitmq add prod-rabbit amqps://app@10.0.0.9/ --via web1 (more in `komando queue rabbitmq add --help`)"},"meta":{"contract":2,"version":"V","duration_ms":0}}
+{"ok":false,"command":"queue.rabbitmq.add","error":{"code":"USAGE","message":"komando queue rabbitmq add needs a name and what to add","hint":"for example: komando queue rabbitmq add prod-rabbit amqps://app@10.0.0.9/ --via web1. A person can type `komando queue rabbitmq add` alone at a terminal to be asked step by step"},"meta":{"contract":2,"version":"V","duration_ms":0}}
 --- stderr
 ### komando -o text queue rabbitmq add (script text)
 exit 2
 --- stdout
 --- stderr
-Error: queue rabbitmq add takes NAME [URL]
-Hint: for example: komando queue rabbitmq add prod-rabbit amqps://app@10.0.0.9/ --via web1 (more in `komando queue rabbitmq add --help`)
+Error: komando queue rabbitmq add needs a name and what to add
+Hint: for example: komando queue rabbitmq add prod-rabbit amqps://app@10.0.0.9/ --via web1. A person can type `komando queue rabbitmq add` alone at a terminal to be asked step by step
 (code USAGE, exit 2)
 ### komando -o json queue rabbitmq edit (agent json)
 exit 2
@@ -8489,26 +8321,26 @@ Hint: for example: komando queue rabbitmq topic show prod-rabbit emails (more in
 ### komando -o json queue sqs add (agent json)
 exit 2
 --- stdout
-{"ok":false,"command":"queue.sqs.add","error":{"code":"USAGE","message":"queue sqs add takes NAME [URL]","hint":"for example: komando queue sqs add prod-sqs sqs://eu-west-1 --via web1 (more in `komando queue sqs add --help`)"},"meta":{"contract":2,"version":"V","duration_ms":0}}
+{"ok":false,"command":"queue.sqs.add","error":{"code":"USAGE","message":"komando queue sqs add needs a name and what to add","hint":"for example: komando queue sqs add prod-sqs sqs://eu-west-1 --via web1. A person can type `komando queue sqs add` alone at a terminal to be asked step by step"},"meta":{"contract":2,"version":"V","duration_ms":0}}
 --- stderr
 ### komando -o text queue sqs add (agent text)
 exit 2
 --- stdout
 --- stderr
-Error: queue sqs add takes NAME [URL]
-Hint: for example: komando queue sqs add prod-sqs sqs://eu-west-1 --via web1 (more in `komando queue sqs add --help`)
+Error: komando queue sqs add needs a name and what to add
+Hint: for example: komando queue sqs add prod-sqs sqs://eu-west-1 --via web1. A person can type `komando queue sqs add` alone at a terminal to be asked step by step
 (code USAGE, exit 2)
 ### komando -o json queue sqs add (script json)
 exit 2
 --- stdout
-{"ok":false,"command":"queue.sqs.add","error":{"code":"USAGE","message":"queue sqs add takes NAME [URL]","hint":"for example: komando queue sqs add prod-sqs sqs://eu-west-1 --via web1 (more in `komando queue sqs add --help`)"},"meta":{"contract":2,"version":"V","duration_ms":0}}
+{"ok":false,"command":"queue.sqs.add","error":{"code":"USAGE","message":"komando queue sqs add needs a name and what to add","hint":"for example: komando queue sqs add prod-sqs sqs://eu-west-1 --via web1. A person can type `komando queue sqs add` alone at a terminal to be asked step by step"},"meta":{"contract":2,"version":"V","duration_ms":0}}
 --- stderr
 ### komando -o text queue sqs add (script text)
 exit 2
 --- stdout
 --- stderr
-Error: queue sqs add takes NAME [URL]
-Hint: for example: komando queue sqs add prod-sqs sqs://eu-west-1 --via web1 (more in `komando queue sqs add --help`)
+Error: komando queue sqs add needs a name and what to add
+Hint: for example: komando queue sqs add prod-sqs sqs://eu-west-1 --via web1. A person can type `komando queue sqs add` alone at a terminal to be asked step by step
 (code USAGE, exit 2)
 ### komando -o json queue sqs edit (agent json)
 exit 2
@@ -8993,26 +8825,26 @@ Hint: for example: komando queue sqs topic show prod-sqs orders (more in `komand
 ### komando -o json registry oci add (agent json)
 exit 2
 --- stdout
-{"ok":false,"command":"registry.oci.add","error":{"code":"USAGE","message":"registry oci add takes NAME [URL]","hint":"for example: komando registry oci add ghcr registry://myuser@ghcr.io --via web1 (more in `komando registry oci add --help`)"},"meta":{"contract":2,"version":"V","duration_ms":0}}
+{"ok":false,"command":"registry.oci.add","error":{"code":"USAGE","message":"komando registry oci add needs a name and what to add","hint":"for example: komando registry oci add ghcr registry://myuser@ghcr.io --via web1. A person can type `komando registry oci add` alone at a terminal to be asked step by step"},"meta":{"contract":2,"version":"V","duration_ms":0}}
 --- stderr
 ### komando -o text registry oci add (agent text)
 exit 2
 --- stdout
 --- stderr
-Error: registry oci add takes NAME [URL]
-Hint: for example: komando registry oci add ghcr registry://myuser@ghcr.io --via web1 (more in `komando registry oci add --help`)
+Error: komando registry oci add needs a name and what to add
+Hint: for example: komando registry oci add ghcr registry://myuser@ghcr.io --via web1. A person can type `komando registry oci add` alone at a terminal to be asked step by step
 (code USAGE, exit 2)
 ### komando -o json registry oci add (script json)
 exit 2
 --- stdout
-{"ok":false,"command":"registry.oci.add","error":{"code":"USAGE","message":"registry oci add takes NAME [URL]","hint":"for example: komando registry oci add ghcr registry://myuser@ghcr.io --via web1 (more in `komando registry oci add --help`)"},"meta":{"contract":2,"version":"V","duration_ms":0}}
+{"ok":false,"command":"registry.oci.add","error":{"code":"USAGE","message":"komando registry oci add needs a name and what to add","hint":"for example: komando registry oci add ghcr registry://myuser@ghcr.io --via web1. A person can type `komando registry oci add` alone at a terminal to be asked step by step"},"meta":{"contract":2,"version":"V","duration_ms":0}}
 --- stderr
 ### komando -o text registry oci add (script text)
 exit 2
 --- stdout
 --- stderr
-Error: registry oci add takes NAME [URL]
-Hint: for example: komando registry oci add ghcr registry://myuser@ghcr.io --via web1 (more in `komando registry oci add --help`)
+Error: komando registry oci add needs a name and what to add
+Hint: for example: komando registry oci add ghcr registry://myuser@ghcr.io --via web1. A person can type `komando registry oci add` alone at a terminal to be asked step by step
 (code USAGE, exit 2)
 ### komando -o json registry oci edit (agent json)
 exit 2
@@ -9545,26 +9377,26 @@ Hint: for example: komando ssh-gate line --name phone ~/phone.pub
 ### komando -o json storage azblob add (agent json)
 exit 2
 --- stdout
-{"ok":false,"command":"storage.azblob.add","error":{"code":"USAGE","message":"storage azblob add takes NAME [URL]","hint":"for example: komando storage azblob add backups azblob://ACCOUNT@my-container/backups --via web1 (more in `komando storage azblob add --help`)"},"meta":{"contract":2,"version":"V","duration_ms":0}}
+{"ok":false,"command":"storage.azblob.add","error":{"code":"USAGE","message":"komando storage azblob add needs a name and what to add","hint":"for example: komando storage azblob add backups azblob://ACCOUNT@my-container/backups --via web1. A person can type `komando storage azblob add` alone at a terminal to be asked step by step"},"meta":{"contract":2,"version":"V","duration_ms":0}}
 --- stderr
 ### komando -o text storage azblob add (agent text)
 exit 2
 --- stdout
 --- stderr
-Error: storage azblob add takes NAME [URL]
-Hint: for example: komando storage azblob add backups azblob://ACCOUNT@my-container/backups --via web1 (more in `komando storage azblob add --help`)
+Error: komando storage azblob add needs a name and what to add
+Hint: for example: komando storage azblob add backups azblob://ACCOUNT@my-container/backups --via web1. A person can type `komando storage azblob add` alone at a terminal to be asked step by step
 (code USAGE, exit 2)
 ### komando -o json storage azblob add (script json)
 exit 2
 --- stdout
-{"ok":false,"command":"storage.azblob.add","error":{"code":"USAGE","message":"storage azblob add takes NAME [URL]","hint":"for example: komando storage azblob add backups azblob://ACCOUNT@my-container/backups --via web1 (more in `komando storage azblob add --help`)"},"meta":{"contract":2,"version":"V","duration_ms":0}}
+{"ok":false,"command":"storage.azblob.add","error":{"code":"USAGE","message":"komando storage azblob add needs a name and what to add","hint":"for example: komando storage azblob add backups azblob://ACCOUNT@my-container/backups --via web1. A person can type `komando storage azblob add` alone at a terminal to be asked step by step"},"meta":{"contract":2,"version":"V","duration_ms":0}}
 --- stderr
 ### komando -o text storage azblob add (script text)
 exit 2
 --- stdout
 --- stderr
-Error: storage azblob add takes NAME [URL]
-Hint: for example: komando storage azblob add backups azblob://ACCOUNT@my-container/backups --via web1 (more in `komando storage azblob add --help`)
+Error: komando storage azblob add needs a name and what to add
+Hint: for example: komando storage azblob add backups azblob://ACCOUNT@my-container/backups --via web1. A person can type `komando storage azblob add` alone at a terminal to be asked step by step
 (code USAGE, exit 2)
 ### komando -o json storage azblob edit (agent json)
 exit 2
@@ -9953,26 +9785,26 @@ Hint: for example: komando storage azblob test backups (more in `komando storage
 ### komando -o json storage ftp add (agent json)
 exit 2
 --- stdout
-{"ok":false,"command":"storage.ftp.add","error":{"code":"USAGE","message":"storage ftp add takes NAME [URL]","hint":"for example: komando storage ftp add backups ftps://deploy@files.example.com/public_html --via web1 (more in `komando storage ftp add --help`)"},"meta":{"contract":2,"version":"V","duration_ms":0}}
+{"ok":false,"command":"storage.ftp.add","error":{"code":"USAGE","message":"komando storage ftp add needs a name and what to add","hint":"for example: komando storage ftp add backups ftps://deploy@files.example.com/public_html --via web1. A person can type `komando storage ftp add` alone at a terminal to be asked step by step"},"meta":{"contract":2,"version":"V","duration_ms":0}}
 --- stderr
 ### komando -o text storage ftp add (agent text)
 exit 2
 --- stdout
 --- stderr
-Error: storage ftp add takes NAME [URL]
-Hint: for example: komando storage ftp add backups ftps://deploy@files.example.com/public_html --via web1 (more in `komando storage ftp add --help`)
+Error: komando storage ftp add needs a name and what to add
+Hint: for example: komando storage ftp add backups ftps://deploy@files.example.com/public_html --via web1. A person can type `komando storage ftp add` alone at a terminal to be asked step by step
 (code USAGE, exit 2)
 ### komando -o json storage ftp add (script json)
 exit 2
 --- stdout
-{"ok":false,"command":"storage.ftp.add","error":{"code":"USAGE","message":"storage ftp add takes NAME [URL]","hint":"for example: komando storage ftp add backups ftps://deploy@files.example.com/public_html --via web1 (more in `komando storage ftp add --help`)"},"meta":{"contract":2,"version":"V","duration_ms":0}}
+{"ok":false,"command":"storage.ftp.add","error":{"code":"USAGE","message":"komando storage ftp add needs a name and what to add","hint":"for example: komando storage ftp add backups ftps://deploy@files.example.com/public_html --via web1. A person can type `komando storage ftp add` alone at a terminal to be asked step by step"},"meta":{"contract":2,"version":"V","duration_ms":0}}
 --- stderr
 ### komando -o text storage ftp add (script text)
 exit 2
 --- stdout
 --- stderr
-Error: storage ftp add takes NAME [URL]
-Hint: for example: komando storage ftp add backups ftps://deploy@files.example.com/public_html --via web1 (more in `komando storage ftp add --help`)
+Error: komando storage ftp add needs a name and what to add
+Hint: for example: komando storage ftp add backups ftps://deploy@files.example.com/public_html --via web1. A person can type `komando storage ftp add` alone at a terminal to be asked step by step
 (code USAGE, exit 2)
 ### komando -o json storage ftp edit (agent json)
 exit 2
@@ -10313,26 +10145,26 @@ Hint: for example: komando storage ftp test backups (more in `komando storage ft
 ### komando -o json storage gcs add (agent json)
 exit 2
 --- stdout
-{"ok":false,"command":"storage.gcs.add","error":{"code":"USAGE","message":"storage gcs add takes NAME [URL]","hint":"for example: komando storage gcs add backups gs://my-bucket/backups --via web1 (more in `komando storage gcs add --help`)"},"meta":{"contract":2,"version":"V","duration_ms":0}}
+{"ok":false,"command":"storage.gcs.add","error":{"code":"USAGE","message":"komando storage gcs add needs a name and what to add","hint":"for example: komando storage gcs add backups gs://my-bucket/backups --via web1. A person can type `komando storage gcs add` alone at a terminal to be asked step by step"},"meta":{"contract":2,"version":"V","duration_ms":0}}
 --- stderr
 ### komando -o text storage gcs add (agent text)
 exit 2
 --- stdout
 --- stderr
-Error: storage gcs add takes NAME [URL]
-Hint: for example: komando storage gcs add backups gs://my-bucket/backups --via web1 (more in `komando storage gcs add --help`)
+Error: komando storage gcs add needs a name and what to add
+Hint: for example: komando storage gcs add backups gs://my-bucket/backups --via web1. A person can type `komando storage gcs add` alone at a terminal to be asked step by step
 (code USAGE, exit 2)
 ### komando -o json storage gcs add (script json)
 exit 2
 --- stdout
-{"ok":false,"command":"storage.gcs.add","error":{"code":"USAGE","message":"storage gcs add takes NAME [URL]","hint":"for example: komando storage gcs add backups gs://my-bucket/backups --via web1 (more in `komando storage gcs add --help`)"},"meta":{"contract":2,"version":"V","duration_ms":0}}
+{"ok":false,"command":"storage.gcs.add","error":{"code":"USAGE","message":"komando storage gcs add needs a name and what to add","hint":"for example: komando storage gcs add backups gs://my-bucket/backups --via web1. A person can type `komando storage gcs add` alone at a terminal to be asked step by step"},"meta":{"contract":2,"version":"V","duration_ms":0}}
 --- stderr
 ### komando -o text storage gcs add (script text)
 exit 2
 --- stdout
 --- stderr
-Error: storage gcs add takes NAME [URL]
-Hint: for example: komando storage gcs add backups gs://my-bucket/backups --via web1 (more in `komando storage gcs add --help`)
+Error: komando storage gcs add needs a name and what to add
+Hint: for example: komando storage gcs add backups gs://my-bucket/backups --via web1. A person can type `komando storage gcs add` alone at a terminal to be asked step by step
 (code USAGE, exit 2)
 ### komando -o json storage gcs edit (agent json)
 exit 2
@@ -10721,26 +10553,26 @@ Hint: for example: komando storage gcs test backups (more in `komando storage gc
 ### komando -o json storage s3 add (agent json)
 exit 2
 --- stdout
-{"ok":false,"command":"storage.s3.add","error":{"code":"USAGE","message":"storage s3 add takes NAME [URL]","hint":"for example: komando storage s3 add backups 's3://ACCESS_KEY_ID@my-bucket/backups?region=us-east-1' --via web1 (more in `komando storage s3 add --help`)"},"meta":{"contract":2,"version":"V","duration_ms":0}}
+{"ok":false,"command":"storage.s3.add","error":{"code":"USAGE","message":"komando storage s3 add needs a name and what to add","hint":"for example: komando storage s3 add backups 's3://ACCESS_KEY_ID@my-bucket/backups?region=us-east-1' --via web1. A person can type `komando storage s3 add` alone at a terminal to be asked step by step"},"meta":{"contract":2,"version":"V","duration_ms":0}}
 --- stderr
 ### komando -o text storage s3 add (agent text)
 exit 2
 --- stdout
 --- stderr
-Error: storage s3 add takes NAME [URL]
-Hint: for example: komando storage s3 add backups 's3://ACCESS_KEY_ID@my-bucket/backups?region=us-east-1' --via web1 (more in `komando storage s3 add --help`)
+Error: komando storage s3 add needs a name and what to add
+Hint: for example: komando storage s3 add backups 's3://ACCESS_KEY_ID@my-bucket/backups?region=us-east-1' --via web1. A person can type `komando storage s3 add` alone at a terminal to be asked step by step
 (code USAGE, exit 2)
 ### komando -o json storage s3 add (script json)
 exit 2
 --- stdout
-{"ok":false,"command":"storage.s3.add","error":{"code":"USAGE","message":"storage s3 add takes NAME [URL]","hint":"for example: komando storage s3 add backups 's3://ACCESS_KEY_ID@my-bucket/backups?region=us-east-1' --via web1 (more in `komando storage s3 add --help`)"},"meta":{"contract":2,"version":"V","duration_ms":0}}
+{"ok":false,"command":"storage.s3.add","error":{"code":"USAGE","message":"komando storage s3 add needs a name and what to add","hint":"for example: komando storage s3 add backups 's3://ACCESS_KEY_ID@my-bucket/backups?region=us-east-1' --via web1. A person can type `komando storage s3 add` alone at a terminal to be asked step by step"},"meta":{"contract":2,"version":"V","duration_ms":0}}
 --- stderr
 ### komando -o text storage s3 add (script text)
 exit 2
 --- stdout
 --- stderr
-Error: storage s3 add takes NAME [URL]
-Hint: for example: komando storage s3 add backups 's3://ACCESS_KEY_ID@my-bucket/backups?region=us-east-1' --via web1 (more in `komando storage s3 add --help`)
+Error: komando storage s3 add needs a name and what to add
+Hint: for example: komando storage s3 add backups 's3://ACCESS_KEY_ID@my-bucket/backups?region=us-east-1' --via web1. A person can type `komando storage s3 add` alone at a terminal to be asked step by step
 (code USAGE, exit 2)
 ### komando -o json storage s3 edit (agent json)
 exit 2
@@ -11129,26 +10961,26 @@ Hint: for example: komando storage s3 test backups (more in `komando storage s3 
 ### komando -o json storage sftp add (agent json)
 exit 2
 --- stdout
-{"ok":false,"command":"storage.sftp.add","error":{"code":"USAGE","message":"storage sftp add takes NAME [URL]","hint":"for example: komando storage sftp add backups sftp://deploy@files.example.com/uploads --via web1 (more in `komando storage sftp add --help`)"},"meta":{"contract":2,"version":"V","duration_ms":0}}
+{"ok":false,"command":"storage.sftp.add","error":{"code":"USAGE","message":"komando storage sftp add needs a name and what to add","hint":"for example: komando storage sftp add backups sftp://deploy@files.example.com/uploads --via web1. A person can type `komando storage sftp add` alone at a terminal to be asked step by step"},"meta":{"contract":2,"version":"V","duration_ms":0}}
 --- stderr
 ### komando -o text storage sftp add (agent text)
 exit 2
 --- stdout
 --- stderr
-Error: storage sftp add takes NAME [URL]
-Hint: for example: komando storage sftp add backups sftp://deploy@files.example.com/uploads --via web1 (more in `komando storage sftp add --help`)
+Error: komando storage sftp add needs a name and what to add
+Hint: for example: komando storage sftp add backups sftp://deploy@files.example.com/uploads --via web1. A person can type `komando storage sftp add` alone at a terminal to be asked step by step
 (code USAGE, exit 2)
 ### komando -o json storage sftp add (script json)
 exit 2
 --- stdout
-{"ok":false,"command":"storage.sftp.add","error":{"code":"USAGE","message":"storage sftp add takes NAME [URL]","hint":"for example: komando storage sftp add backups sftp://deploy@files.example.com/uploads --via web1 (more in `komando storage sftp add --help`)"},"meta":{"contract":2,"version":"V","duration_ms":0}}
+{"ok":false,"command":"storage.sftp.add","error":{"code":"USAGE","message":"komando storage sftp add needs a name and what to add","hint":"for example: komando storage sftp add backups sftp://deploy@files.example.com/uploads --via web1. A person can type `komando storage sftp add` alone at a terminal to be asked step by step"},"meta":{"contract":2,"version":"V","duration_ms":0}}
 --- stderr
 ### komando -o text storage sftp add (script text)
 exit 2
 --- stdout
 --- stderr
-Error: storage sftp add takes NAME [URL]
-Hint: for example: komando storage sftp add backups sftp://deploy@files.example.com/uploads --via web1 (more in `komando storage sftp add --help`)
+Error: komando storage sftp add needs a name and what to add
+Hint: for example: komando storage sftp add backups sftp://deploy@files.example.com/uploads --via web1. A person can type `komando storage sftp add` alone at a terminal to be asked step by step
 (code USAGE, exit 2)
 ### komando -o json storage sftp edit (agent json)
 exit 2
@@ -11489,26 +11321,26 @@ Hint: for example: komando storage sftp test backups (more in `komando storage s
 ### komando -o json storage smb add (agent json)
 exit 2
 --- stdout
-{"ok":false,"command":"storage.smb.add","error":{"code":"USAGE","message":"storage smb add takes NAME [URL]","hint":"for example: komando storage smb add backups smb://alice@fileserver.corp.lan/team/reports --via web1 (more in `komando storage smb add --help`)"},"meta":{"contract":2,"version":"V","duration_ms":0}}
+{"ok":false,"command":"storage.smb.add","error":{"code":"USAGE","message":"komando storage smb add needs a name and what to add","hint":"for example: komando storage smb add backups smb://alice@fileserver.corp.lan/team/reports --via web1. A person can type `komando storage smb add` alone at a terminal to be asked step by step"},"meta":{"contract":2,"version":"V","duration_ms":0}}
 --- stderr
 ### komando -o text storage smb add (agent text)
 exit 2
 --- stdout
 --- stderr
-Error: storage smb add takes NAME [URL]
-Hint: for example: komando storage smb add backups smb://alice@fileserver.corp.lan/team/reports --via web1 (more in `komando storage smb add --help`)
+Error: komando storage smb add needs a name and what to add
+Hint: for example: komando storage smb add backups smb://alice@fileserver.corp.lan/team/reports --via web1. A person can type `komando storage smb add` alone at a terminal to be asked step by step
 (code USAGE, exit 2)
 ### komando -o json storage smb add (script json)
 exit 2
 --- stdout
-{"ok":false,"command":"storage.smb.add","error":{"code":"USAGE","message":"storage smb add takes NAME [URL]","hint":"for example: komando storage smb add backups smb://alice@fileserver.corp.lan/team/reports --via web1 (more in `komando storage smb add --help`)"},"meta":{"contract":2,"version":"V","duration_ms":0}}
+{"ok":false,"command":"storage.smb.add","error":{"code":"USAGE","message":"komando storage smb add needs a name and what to add","hint":"for example: komando storage smb add backups smb://alice@fileserver.corp.lan/team/reports --via web1. A person can type `komando storage smb add` alone at a terminal to be asked step by step"},"meta":{"contract":2,"version":"V","duration_ms":0}}
 --- stderr
 ### komando -o text storage smb add (script text)
 exit 2
 --- stdout
 --- stderr
-Error: storage smb add takes NAME [URL]
-Hint: for example: komando storage smb add backups smb://alice@fileserver.corp.lan/team/reports --via web1 (more in `komando storage smb add --help`)
+Error: komando storage smb add needs a name and what to add
+Hint: for example: komando storage smb add backups smb://alice@fileserver.corp.lan/team/reports --via web1. A person can type `komando storage smb add` alone at a terminal to be asked step by step
 (code USAGE, exit 2)
 ### komando -o json storage smb edit (agent json)
 exit 2
@@ -11849,26 +11681,26 @@ Hint: for example: komando storage smb test backups (more in `komando storage sm
 ### komando -o json storage webdav add (agent json)
 exit 2
 --- stdout
-{"ok":false,"command":"storage.webdav.add","error":{"code":"USAGE","message":"storage webdav add takes NAME [URL]","hint":"for example: komando storage webdav add backups webdavs://alice@cloud.example.com/remote.php/dav/files/alice --via web1 (more in `komando storage webdav add --help`)"},"meta":{"contract":2,"version":"V","duration_ms":0}}
+{"ok":false,"command":"storage.webdav.add","error":{"code":"USAGE","message":"komando storage webdav add needs a name and what to add","hint":"for example: komando storage webdav add backups webdavs://alice@cloud.example.com/remote.php/dav/files/alice --via web1. A person can type `komando storage webdav add` alone at a terminal to be asked step by step"},"meta":{"contract":2,"version":"V","duration_ms":0}}
 --- stderr
 ### komando -o text storage webdav add (agent text)
 exit 2
 --- stdout
 --- stderr
-Error: storage webdav add takes NAME [URL]
-Hint: for example: komando storage webdav add backups webdavs://alice@cloud.example.com/remote.php/dav/files/alice --via web1 (more in `komando storage webdav add --help`)
+Error: komando storage webdav add needs a name and what to add
+Hint: for example: komando storage webdav add backups webdavs://alice@cloud.example.com/remote.php/dav/files/alice --via web1. A person can type `komando storage webdav add` alone at a terminal to be asked step by step
 (code USAGE, exit 2)
 ### komando -o json storage webdav add (script json)
 exit 2
 --- stdout
-{"ok":false,"command":"storage.webdav.add","error":{"code":"USAGE","message":"storage webdav add takes NAME [URL]","hint":"for example: komando storage webdav add backups webdavs://alice@cloud.example.com/remote.php/dav/files/alice --via web1 (more in `komando storage webdav add --help`)"},"meta":{"contract":2,"version":"V","duration_ms":0}}
+{"ok":false,"command":"storage.webdav.add","error":{"code":"USAGE","message":"komando storage webdav add needs a name and what to add","hint":"for example: komando storage webdav add backups webdavs://alice@cloud.example.com/remote.php/dav/files/alice --via web1. A person can type `komando storage webdav add` alone at a terminal to be asked step by step"},"meta":{"contract":2,"version":"V","duration_ms":0}}
 --- stderr
 ### komando -o text storage webdav add (script text)
 exit 2
 --- stdout
 --- stderr
-Error: storage webdav add takes NAME [URL]
-Hint: for example: komando storage webdav add backups webdavs://alice@cloud.example.com/remote.php/dav/files/alice --via web1 (more in `komando storage webdav add --help`)
+Error: komando storage webdav add needs a name and what to add
+Hint: for example: komando storage webdav add backups webdavs://alice@cloud.example.com/remote.php/dav/files/alice --via web1. A person can type `komando storage webdav add` alone at a terminal to be asked step by step
 (code USAGE, exit 2)
 ### komando -o json storage webdav edit (agent json)
 exit 2
@@ -15494,24 +15326,24 @@ exit 2
 Error: komando cache redis raw takes the words for the cache after --; nothing was run
 Hint: put -- before the command: `komando cache redis raw prod-redis -- HGETALL user:42`; komando reads its own flags (-y, --dry-run, -P) only before --
 (code USAGE, exit 2)
-### komando -o json conn add x1 postgres://u@10.0.0.9/app --option a=on,b=x (agent json)
+### komando -o json database postgres add x1 postgres://u@10.0.0.9/app --option a=on,b=x (agent json)
 exit 2
 --- stdout
-{"ok":false,"command":"conn.add","error":{"code":"USAGE","message":"--option: a=...,b=... holds 2 KEY=VALUE pairs; repeat --option for each KEY=VALUE","hint":"for example: --option a=... --option b=..."},"meta":{"contract":2,"version":"V","duration_ms":0}}
+{"ok":false,"command":"database.postgres.add","error":{"code":"USAGE","message":"--option: a=...,b=... holds 2 KEY=VALUE pairs; repeat --option for each KEY=VALUE","hint":"for example: --option a=... --option b=..."},"meta":{"contract":2,"version":"V","duration_ms":0}}
 --- stderr
-### komando -o text conn add x1 postgres://u@10.0.0.9/app --option a=on,b=x (agent text)
+### komando -o text database postgres add x1 postgres://u@10.0.0.9/app --option a=on,b=x (agent text)
 exit 2
 --- stdout
 --- stderr
 Error: --option: a=...,b=... holds 2 KEY=VALUE pairs; repeat --option for each KEY=VALUE
 Hint: for example: --option a=... --option b=...
 (code USAGE, exit 2)
-### komando -o json conn add x1 postgres://u@10.0.0.9/app --option a=on,b=x (script json)
+### komando -o json database postgres add x1 postgres://u@10.0.0.9/app --option a=on,b=x (script json)
 exit 2
 --- stdout
-{"ok":false,"command":"conn.add","error":{"code":"USAGE","message":"--option: a=...,b=... holds 2 KEY=VALUE pairs; repeat --option for each KEY=VALUE","hint":"for example: --option a=... --option b=..."},"meta":{"contract":2,"version":"V","duration_ms":0}}
+{"ok":false,"command":"database.postgres.add","error":{"code":"USAGE","message":"--option: a=...,b=... holds 2 KEY=VALUE pairs; repeat --option for each KEY=VALUE","hint":"for example: --option a=... --option b=..."},"meta":{"contract":2,"version":"V","duration_ms":0}}
 --- stderr
-### komando -o text conn add x1 postgres://u@10.0.0.9/app --option a=on,b=x (script text)
+### komando -o text database postgres add x1 postgres://u@10.0.0.9/app --option a=on,b=x (script text)
 exit 2
 --- stdout
 --- stderr
@@ -16382,53 +16214,53 @@ exit 6
 Stopped: pcache is a protected cache (production), so komando asks before changing it; nothing was changed
 Hint: Run it again in a terminal to answer the question, or add --yes in a script if you are sure. Try --dry-run first to see what it would do.
 (code PROTECTED_TARGET, exit 6)
-### komando -o json conn rm pcache (agent json, gate inventory)
+### komando -o json cache redis remove pcache (agent json, gate inventory)
 exit 6
 --- stdout
-{"ok":false,"command":"conn.rm","error":{"code":"PROTECTED_TARGET","message":"removing protected conn: pcache","hint":"check with --dry-run, ask the user; once they agree, run it again with --yes (komando then asks them in a window on their screen)"},"meta":{"contract":2,"version":"V","duration_ms":0}}
+{"ok":false,"command":"cache.redis.remove","error":{"code":"PROTECTED_TARGET","message":"removing protected conn: pcache","hint":"check with --dry-run, ask the user; once they agree, run it again with --yes (komando then asks them in a window on their screen)"},"meta":{"contract":2,"version":"V","duration_ms":0}}
 --- stderr
-### komando -o text conn rm pcache (agent text, gate inventory)
+### komando -o text cache redis remove pcache (agent text, gate inventory)
 exit 6
 --- stdout
 --- stderr
 Stopped: removing protected conn: pcache; nothing was changed
 Hint: check with --dry-run, ask the user; once they agree, run it again with --yes (komando then asks them in a window on their screen)
 (code PROTECTED_TARGET, exit 6)
-### komando -o json conn rm pcache (script json, gate inventory)
+### komando -o json cache redis remove pcache (script json, gate inventory)
 exit 6
 --- stdout
-{"ok":false,"command":"conn.rm","error":{"code":"PROTECTED_TARGET","message":"removing protected conn: pcache","hint":"check with --dry-run, then run it again with --yes: `komando -o json conn rm pcache --yes`"},"meta":{"contract":2,"version":"V","duration_ms":0}}
+{"ok":false,"command":"cache.redis.remove","error":{"code":"PROTECTED_TARGET","message":"removing protected conn: pcache","hint":"check with --dry-run, then run it again with --yes: `komando -o json cache redis remove pcache --yes`"},"meta":{"contract":2,"version":"V","duration_ms":0}}
 --- stderr
-### komando -o text conn rm pcache (script text, gate inventory)
+### komando -o text cache redis remove pcache (script text, gate inventory)
 exit 6
 --- stdout
 --- stderr
 Stopped: removing protected conn: pcache; nothing was changed
-Hint: check with --dry-run, then run it again with --yes: `komando -o text conn rm pcache --yes`
+Hint: check with --dry-run, then run it again with --yes: `komando -o text cache redis remove pcache --yes`
 (code PROTECTED_TARGET, exit 6)
-### komando -o json conn edit pcache --protected=false (agent json, gate inventory)
+### komando -o json cache redis edit pcache --protected=false (agent json, gate inventory)
 exit 6
 --- stdout
-{"ok":false,"command":"conn.edit","error":{"code":"PROTECTED_TARGET","message":"turning off protection of protected conn: pcache","hint":"check with --dry-run, ask the user; once they agree, run it again with --yes (komando then asks them in a window on their screen)"},"meta":{"contract":2,"version":"V","duration_ms":0}}
+{"ok":false,"command":"cache.redis.edit","error":{"code":"PROTECTED_TARGET","message":"turning off protection of protected conn: pcache","hint":"check with --dry-run, ask the user; once they agree, run it again with --yes (komando then asks them in a window on their screen)"},"meta":{"contract":2,"version":"V","duration_ms":0}}
 --- stderr
-### komando -o text conn edit pcache --protected=false (agent text, gate inventory)
+### komando -o text cache redis edit pcache --protected=false (agent text, gate inventory)
 exit 6
 --- stdout
 --- stderr
 Stopped: turning off protection of protected conn: pcache; nothing was changed
 Hint: check with --dry-run, ask the user; once they agree, run it again with --yes (komando then asks them in a window on their screen)
 (code PROTECTED_TARGET, exit 6)
-### komando -o json conn edit pcache --protected=false (script json, gate inventory)
+### komando -o json cache redis edit pcache --protected=false (script json, gate inventory)
 exit 6
 --- stdout
-{"ok":false,"command":"conn.edit","error":{"code":"PROTECTED_TARGET","message":"turning off protection of protected conn: pcache","hint":"check with --dry-run, then run it again with --yes: `komando -o json conn edit pcache --protected=false --yes`"},"meta":{"contract":2,"version":"V","duration_ms":0}}
+{"ok":false,"command":"cache.redis.edit","error":{"code":"PROTECTED_TARGET","message":"turning off protection of protected conn: pcache","hint":"check with --dry-run, then run it again with --yes: `komando -o json cache redis edit pcache --protected=false --yes`"},"meta":{"contract":2,"version":"V","duration_ms":0}}
 --- stderr
-### komando -o text conn edit pcache --protected=false (script text, gate inventory)
+### komando -o text cache redis edit pcache --protected=false (script text, gate inventory)
 exit 6
 --- stdout
 --- stderr
 Stopped: turning off protection of protected conn: pcache; nothing was changed
-Hint: check with --dry-run, then run it again with --yes: `komando -o text conn edit pcache --protected=false --yes`
+Hint: check with --dry-run, then run it again with --yes: `komando -o text cache redis edit pcache --protected=false --yes`
 (code PROTECTED_TARGET, exit 6)
 ### komando -o json vpn socks remove pvpn (agent json, gate inventory)
 exit 6
@@ -16718,24 +16550,24 @@ exit 2
 Error: "azure" cannot be a server name: `komando login azure` is the cloud login
 Hint: pick another name, for example azure-1
 (code USAGE, exit 2)
-### komando -o json conn add aws redis://127.0.0.1:1/0 (agent json, release note)
+### komando -o json cache redis add aws redis://127.0.0.1:1/0 (agent json, release note)
 exit 2
 --- stdout
-{"ok":false,"command":"conn.add","error":{"code":"USAGE","message":"\"aws\" cannot be a conn name: `komando login aws` is the cloud login","hint":"pick another name, for example aws-1"},"meta":{"contract":2,"version":"V","duration_ms":0}}
+{"ok":false,"command":"cache.redis.add","error":{"code":"USAGE","message":"\"aws\" cannot be a conn name: `komando login aws` is the cloud login","hint":"pick another name, for example aws-1"},"meta":{"contract":2,"version":"V","duration_ms":0}}
 --- stderr
-### komando -o text conn add aws redis://127.0.0.1:1/0 (agent text, release note)
+### komando -o text cache redis add aws redis://127.0.0.1:1/0 (agent text, release note)
 exit 2
 --- stdout
 --- stderr
 Error: "aws" cannot be a conn name: `komando login aws` is the cloud login
 Hint: pick another name, for example aws-1
 (code USAGE, exit 2)
-### komando -o json conn add aws redis://127.0.0.1:1/0 (script json, release note)
+### komando -o json cache redis add aws redis://127.0.0.1:1/0 (script json, release note)
 exit 2
 --- stdout
-{"ok":false,"command":"conn.add","error":{"code":"USAGE","message":"\"aws\" cannot be a conn name: `komando login aws` is the cloud login","hint":"pick another name, for example aws-1"},"meta":{"contract":2,"version":"V","duration_ms":0}}
+{"ok":false,"command":"cache.redis.add","error":{"code":"USAGE","message":"\"aws\" cannot be a conn name: `komando login aws` is the cloud login","hint":"pick another name, for example aws-1"},"meta":{"contract":2,"version":"V","duration_ms":0}}
 --- stderr
-### komando -o text conn add aws redis://127.0.0.1:1/0 (script text, release note)
+### komando -o text cache redis add aws redis://127.0.0.1:1/0 (script text, release note)
 exit 2
 --- stdout
 --- stderr
@@ -17184,19 +17016,19 @@ komando host ssh add kind=change confirm=[{"tier":"change"},{"flag":"--allow-dan
   --tag shorthand=t type=stringSlice default=[]
   --user type=string
   --via type=string
-### komando schema conn add (schema values)
+### komando schema database postgres add (schema values)
 exit 0
-komando conn add kind=change confirm=[{"tier":"change"}]
+komando database postgres add kind=change confirm=[{"tier":"change"}]
   --ask-password type=bool default=false
-  --group shorthand=g type=stringSlice default=[]
+  --credential type=string
+  --group type=stringSlice default=[]
   --label type=stringArray default=[]
   --login type=string
   --notes type=string
   --option type=stringArray default=[]
   --overwrite type=bool default=false
-  --password-ref type=string
   --protected type=bool default=false
-  --tag shorthand=t type=stringSlice default=[]
+  --tag type=stringSlice default=[]
   --via type=string
 ### komando schema registry oci image prune (schema values)
 exit 0

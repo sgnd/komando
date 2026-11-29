@@ -15,7 +15,7 @@ import (
 func TestDBQueryWriteOnProtectedAsks(t *testing.T) {
 	invHome(t)
 	path := filepath.Join(t.TempDir(), "app.db")
-	mustRun(t, "conn", "add", "lite", "sqlite://"+path, "--protected")
+	mustRun(t, "database", "sqlite", "add", "lite", "sqlite://"+path, "--protected")
 	mustRun(t, "database", "sqlite", "query", "lite", "--write", "--yes", "create table t (id int)")
 	for _, sql := range []string{"select 1", "select count(*) from t"} {
 		wantCode(t, "PROTECTED_TARGET", "database", "sqlite", "query", "lite", "--write", sql)
@@ -29,8 +29,8 @@ func TestDBQueryWriteOnProtectedAsks(t *testing.T) {
 func TestDBQueryDryRunBlockedRunsNothing(t *testing.T) {
 	invHome(t)
 	path := filepath.Join(t.TempDir(), "app.db")
-	mustRun(t, "conn", "add", "lite", "sqlite://"+path, "--protected")
-	mustRun(t, "conn", "add", "open", "sqlite://"+filepath.Join(t.TempDir(), "other.db"))
+	mustRun(t, "database", "sqlite", "add", "lite", "sqlite://"+path, "--protected")
+	mustRun(t, "database", "sqlite", "add", "open", "sqlite://"+filepath.Join(t.TempDir(), "other.db"))
 	mustRun(t, "database", "sqlite", "query", "lite", "--write", "--yes", "create table t (id int)")
 	mustRun(t, "database", "sqlite", "query", "open", "--write", "create table t (id int)")
 	for _, c := range []struct {
@@ -78,7 +78,7 @@ func TestQueryUserStatementsNeedApproval(t *testing.T) {
 	noAgent(t)
 	for _, c := range userStatements {
 		name := "c-" + c.kind
-		mustRun(t, "conn", "add", name, c.url, "--protected")
+		mustRun(t, "database", c.kind, "add", name, c.url, "--protected")
 		for _, text := range []string{c.privilege, c.dropUser} {
 			args := func(extra ...string) []string {
 				return slices.Concat([]string{"database", c.kind, "query", name, "--write"}, extra, []string{text})
@@ -98,7 +98,7 @@ func TestQueryUserStatementsNeedApproval(t *testing.T) {
 // An AI agent's --allow-dangerous opens the window, which names the rule.
 func TestQueryPrivilegeStatementAsksForAnAgent(t *testing.T) {
 	invHome(t)
-	mustRun(t, "conn", "add", "local", "postgres://app@127.0.0.1:1/app")
+	mustRun(t, "database", "postgres", "add", "local", "postgres://app@127.0.0.1:1/app")
 	texts := windowText(t, false)
 	_, e := invRun(t, "database", "postgres", "query", "local", "--write", "--allow-dangerous", "GRANT readers TO app_ro")
 	if e == nil || len(*texts) != 1 || !strings.Contains((*texts)[0], "sql-privileges") {
@@ -110,7 +110,7 @@ func TestQueryPrivilegeStatementAsksForAnAgent(t *testing.T) {
 // sql-kill rule: the real run needs an agent's --allow-dangerous.
 func TestQuerySessionControlDryRunWouldBeBlocked(t *testing.T) {
 	invHome(t)
-	mustRun(t, "conn", "add", "pg", "postgres://app@127.0.0.1:1/app", "--protected")
+	mustRun(t, "database", "postgres", "add", "pg", "postgres://app@127.0.0.1:1/app", "--protected")
 	_, _ = invRun(t, "database", "postgres", "query", "pg", "--write", "--dry-run", "select pg_terminate_backend(42)")
 	if b := tcl.out.Blocked(); b == nil || b.Code != "POLICY_BLOCKED" || !strings.Contains(b.Message, "sql-kill") {
 		t.Fatalf("would_be_blocked = %+v, want POLICY_BLOCKED by sql-kill", b)

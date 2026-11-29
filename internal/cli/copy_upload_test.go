@@ -13,7 +13,7 @@ import (
 func TestTransferOnePath(t *testing.T) {
 	invHome(t)
 	mustRun(t, "host", "ssh", "add", "web1", "u@10.0.0.1")
-	mustRun(t, "conn", "add", "bk", "s3://AKIAEXAMPLE@shop-dev/backups?region=eu-west-1")
+	mustRun(t, "storage", "s3", "add", "bk", "s3://AKIAEXAMPLE@shop-dev/backups?region=eu-west-1")
 	f := filepath.Join(t.TempDir(), "a.txt")
 	_ = os.WriteFile(f, []byte("hello\n"), 0o600)
 	for _, args := range [][]string{

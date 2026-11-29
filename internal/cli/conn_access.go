@@ -92,7 +92,7 @@ func resolvePassword(cl *call, st *store.State, c *store.Conn) (string, error) {
 	if err == nil {
 		return p, nil
 	}
-	hint := netx.SecretHint(c.PasswordRef) + ", or point the conn elsewhere: `komando conn edit " + c.Name + " --password-ref ...`"
+	hint := netx.SecretHint(c.PasswordRef) + ", or point the conn elsewhere: `" + entryCmd(entryWords(c), "edit", c.Name) + " --credential ...`"
 	if errors.Is(err, vault.ErrNotFound) {
 		return "", out.Errf(out.ExitNotFound, "SECRET_NOT_FOUND", hint, "password reference %s: %v", c.PasswordRef, err)
 	}

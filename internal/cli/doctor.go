@@ -193,13 +193,16 @@ func connHygiene(st *store.State, warn func(name, detail string, fix ...string))
 		key := c.Kind + "\x00" + c.URL + "\x00" + c.Via
 		if first, ok := same[key]; ok {
 			// no fix: only a person knows whether they are the same thing
-			warn(name, "has the same kind, URL and --via as conn "+first+"; if they are the same thing, keep one: `komando conn rm "+argQ(c.Name)+"`")
+			warn(name, "has the same kind, URL and --via as conn "+first+"; if they are the same thing, keep one: `"+entryCmd(entryWords(c), "remove", argQ(c.Name))+"`")
 		} else {
 			same[key] = c.Name
 		}
 		if h := st.Hosts[c.Labels["host"]]; h != nil && h.Protected && !c.Protected {
-			fix := withFlag(komandoFix("conn", "edit", c.Name), "--protected")
-			warn(name, "has the label host="+h.Name+", a protected server, but is not protected itself: `komando conn edit "+argQ(c.Name)+" --protected`", fix...)
+			var fix []string
+			if ew := entryWords(c); ew != nil {
+				fix = withFlag(komandoFix(ew[0], ew[1], "edit", c.Name), "--protected")
+			}
+			warn(name, "has the label host="+h.Name+", a protected server, but is not protected itself: `"+entryCmd(entryWords(c), "edit", argQ(c.Name))+" --protected`", fix...)
 		}
 	}
 }

@@ -31,7 +31,7 @@ func inventoryHints(typ, provider, noun, group, kindLabel string) map[string]for
 	return map[string]formHint{
 		typ + " " + provider: {},
 		cmd + "add": {form: func(cl *call) []formGroup { return formKindOnly(cl, group, kindLabel) },
-			next: []string{cmd + "test {}", cmd + "show {}"}},
+			next: []string{"test {}", cmd + "show {}"}},
 		cmd + "edit": edit,
 		cmd + "list": {args: []formArg{{ask: "Which " + formPlural(noun) + "? (leave empty for all)", pick: fam, free: true,
 			help: "Pick one, or type @group or several names separated by commas."}}},

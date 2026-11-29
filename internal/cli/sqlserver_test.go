@@ -20,7 +20,7 @@ func TestSQLServerConnsCheckTLS(t *testing.T) {
 		}
 		return st.Conns[name].URL
 	}
-	d := mustRun(t, "conn", "add", "sales", "sqlserver://app@db.example.com/sales")
+	d := mustRun(t, "database", "sqlserver", "add", "sales", "sqlserver://app@db.example.com/sales")
 	if url("sales") != "sqlserver://app@db.example.com/sales?encrypt=true" || !strings.Contains(fmt.Sprint(d["warnings"]), "added encrypt=true") {
 		t.Errorf("sqlserver: %s, %v", url("sales"), d)
 	}
@@ -29,12 +29,12 @@ func TestSQLServerConnsCheckTLS(t *testing.T) {
 		"s-plain": "sqlserver://app@db.example.com/sales?Encrypt=disable",
 		"s-local": "sqlserver://app@127.0.0.1/sales",
 	} {
-		mustRun(t, "conn", "add", name, raw)
+		mustRun(t, "database", "sqlserver", "add", name, raw)
 		if url(name) != raw {
 			t.Errorf("%s: saved %s", name, url(name))
 		}
 	}
-	mustRun(t, "conn", "add", "s-via", "mssql://app@10.0.0.5/sales", "--via", "jump")
+	mustRun(t, "database", "sqlserver", "add", "s-via", "mssql://app@10.0.0.5/sales", "--via", "jump")
 	if url("s-via") != "mssql://app@10.0.0.5/sales" {
 		t.Errorf("--via: %s", url("s-via"))
 	}
