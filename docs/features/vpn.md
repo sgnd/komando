@@ -94,7 +94,7 @@ komando vpn proxy add office --proxy-address proxy.corp.example:3128
   already, `vpn add` stops with `SECRET_EXISTS` and saves nothing, so it
   never replaces a secret that a server or a file uses. Pick another VPN
   name, or move the secret away first (`komando credential password rename`, or `komando
-  secret rm` if an earlier VPN of that name left it). `--overwrite` may
+  credential password remove` if an earlier VPN of that name left it). `--overwrite` may
   reuse the secrets of the VPN it replaces, when nothing else uses them,
   and a secret that nothing uses and that holds the same key already (the
   same file added again after `vpn KIND remove`) is reused too.

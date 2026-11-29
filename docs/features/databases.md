@@ -576,7 +576,7 @@ komando database postgres user edit prod-db app_ro --credential app-ro-pass-2 --
 komando database mysql user add staging-db app --credential app-pass --from-host '10.0.%' --allow-dangerous
 ```
 
-`user add` and `user edit` work on PostgreSQL, MySQL, SQL Server, Oracle and
+`database KIND user add` and `database KIND user edit` work on PostgreSQL, MySQL, SQL Server, Oracle and
 ClickHouse. PostgreSQL gets a SCRAM-SHA-256 verifier and ClickHouse a salted
 SHA-256 hash, both computed by komando, so the password never reaches those
 servers or their logs (`log_statement`, `pg_stat_activity`, `query_log`).
@@ -602,12 +602,12 @@ To change the password of the conn's own user, see [Rotate passwords](rotate.md)
   rights, and dropping a user are stopped for an AI agent or a script until
   a person agrees and it adds `--allow-dangerous` (`POLICY_BLOCKED` without
   it). On a protected conn it also needs `--yes`. At your terminal komando
-  asks you instead: you type the user's name for `user add`, `user edit`
+  asks you instead: you type the user's name for `database KIND user add`, `database KIND user edit`
   and a statement that drops users, and the conn's name for the others.
 - A password typed in a `query` statement (`create role ... password '...'`)
   is on the command line, and the server receives it in clear, where its
   statement log can keep it. komando hides it in the answer and in the audit
-  log (`[hidden]`), but use `user add` and `user edit` for a password.
+  log (`[hidden]`), but use `database KIND user add` and `database KIND user edit` for a password.
 - Rights follow each kind's SQL: PostgreSQL `grant ... on ... to`, MySQL
   `grant ... on shop.* to 'user'@'host'`, and for SQL Server, Oracle and
   ClickHouse see [SQL Server](#sql-server), [Oracle](#oracle) and

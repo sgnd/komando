@@ -27,10 +27,10 @@ docs/features/commands.md	command	komando reboot
 docs/features/commands.md	flag	--in-place
 docs/features/commands.md	flag	--qui
 docs/features/commands.md	flag	--quiet
-docs/features/commands.md	flag	--sudo-ref
 docs/features/commands.md	flag	komando test -v
 docs/features/databases.md	command	komando database bigquery backup
 docs/features/databases.md	command	komando database snowflake backup
+docs/features/databases.md	flag	--analyze
 docs/features/databases.md	flag	--create
 docs/features/databases.md	flag	--no-acl
 docs/features/databases.md	flag	--no-owner
@@ -43,8 +43,8 @@ docs/features/health.md	command	komando net
 docs/features/health.md	command	komando svc
 docs/features/health.md	flag	--only
 docs/features/install.md	command	komando completion
+docs/features/install.md	command	komando vault
 docs/features/output.md	command	komando facts
-docs/features/output.md	command	komando host rename
 docs/features/output.md	command	komando vpn add
 docs/features/registry.md	command	komando docker login
 docs/features/rotate.md	command	komando user
@@ -66,18 +66,9 @@ docs/features/safety.md	flag	komando audit --command
 docs/features/safety.md	flag	komando cluster -f
 docs/features/safety.md	flag	komando cluster kubernetes raw -f
 docs/features/safety.md	flag	komando ssh-gate --here
-docs/features/secrets.md	flag	--passphrase-ref
-docs/features/secrets.md	flag	--psk-ref
-docs/features/secrets.md	flag	--sudo-ref
-docs/features/servers.md	command	komando db shop
 docs/features/servers.md	command	komando facts
 docs/features/servers.md	command	komando host rename
 docs/features/servers.md	command	komando host trust
-docs/features/servers.md	command	komando secret run
-docs/features/servers.md	command	komando secret set
-docs/features/servers.md	flag	--passphrase-ref
-docs/features/servers.md	flag	--psk-ref
-docs/features/servers.md	flag	--sudo-ref
 docs/features/settings.md	command	komando safety
 docs/features/system.md	command	komando cron
 docs/features/system.md	command	komando docker run
@@ -92,7 +83,6 @@ docs/features/system.md	flag	--admin
 docs/features/system.md	flag	--pubkey
 docs/features/system.md	flag	--schedule
 docs/features/system.md	flag	--user-units
-docs/features/vpn.md	command	komando secret rm
 docs/features/vpn.md	command	komando vpn add
 docs/features/windows.md	command	komando cron
 docs/features/windows.md	command	komando facts
@@ -109,7 +99,6 @@ guide.md	command	komando database sqlserver backup
 guide.md	command	komando facts
 guide.md	command	komando host add
 guide.md	command	komando host rm
-guide.md	command	komando host show
 guide.md	command	komando host trust
 guide.md	command	komando net
 guide.md	command	komando reboot
