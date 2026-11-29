@@ -361,6 +361,26 @@ func planSync(src, dst map[string]syncFile, o syncOpts) []syncAction {
 	return acts
 }
 
+// cleanKeys refuses a source whose listing holds a key that does not name
+// one path the same way on both sides: an empty part (a//b), . or .., or
+// a slash at either end. A folder on this computer cannot hold such a
+// name, so a//b/x would be written as a/b/x and then deleted as a file
+// the source does not have.
+func cleanKeys(sf map[string]syncFile, srcName string) error {
+	var bad []string
+	for rel := range sf {
+		if !fs.ValidPath(rel) {
+			bad = append(bad, rel)
+		}
+	}
+	if len(bad) == 0 {
+		return nil
+	}
+	sort.Strings(bad)
+	return out.Errf(out.ExitRemote, "UNSAFE_PATH", "rename the object so its key has no empty part, . or .. (for example a/b/x, not a//b/x), or sync a prefix without it",
+		"%s holds the key %q, which sync cannot name the same way on both sides; nothing was copied or deleted", srcName, bad[0])
+}
+
 // runSync plans and (unless dry-run) carries out one sync.
 func runSync(cl *call, ctx context.Context, src, dst syncSide, srcName, dstName string, o syncOpts) (*syncResult, error) {
 	sf, err := src.list(ctx)
@@ -368,6 +388,9 @@ func runSync(cl *call, ctx context.Context, src, dst syncSide, srcName, dstName 
 		return nil, out.Errf(out.ExitNotFound, "PATH_NOT_FOUND", "check the source path", "%s does not exist (or holds no files); nothing was changed", srcName)
 	}
 	if err != nil {
+		return nil, err
+	}
+	if err := cleanKeys(sf, srcName); err != nil {
 		return nil, err
 	}
 	df, err := dst.list(ctx)
