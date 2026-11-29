@@ -39,6 +39,7 @@ internal/cli/import_securecrt.go:227:IT	the text is reset at each string or dwor
 internal/cli/import_securecrt.go:233:IT	the XML decoder is strict: a key end always follows a key start, so the stack holds more than the root
 
 # vault
+internal/vault/rename_many.go:46:IF	reachable only when another process swaps the store key between two opens of one call; needs failure injection, row C829
 internal/vault/rename_many.go:66:IF	crypto/rand.Read never returns an error (a reader failure is a fatal error, not a return value)
 internal/vault/sealed.go:55:IF	needs failure injection, row C829
 internal/vault/sealed.go:71:IF	needs failure injection, row C829
@@ -92,7 +93,10 @@ internal/vault/storekey.go:156:ER	needs failure injection, row C829
 internal/vault/storekey.go:159:ER	needs failure injection, row C829
 internal/vault/storekey.go:163:ER	needs failure injection, row C829
 internal/vault/vault.go:232:IF	needs failure injection, row C829
+internal/vault/vault.go:299:IF	reachable only when another process swaps the store key between two opens of one call; needs failure injection, row C829
 internal/vault/vault.go:306:IF	crypto/rand.Read never returns an error (a reader failure is a fatal error, not a return value)
+internal/vault/vault.go:347:IF	reachable only when another process swaps the store key between two opens of one call; needs failure injection, row C829
+internal/vault/vault.go:421:IF	reachable only when another process swaps the store key between two opens of one call; needs failure injection, row C829
 internal/vault/vault.go:431:IF	crypto/rand.Read never returns an error (a reader failure is a fatal error, not a return value)
 internal/vault/vault.go:548:IF	needs failure injection, row C829
 
