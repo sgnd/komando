@@ -363,6 +363,47 @@ func TestStartScriptTimeoutKeepsOutput(t *testing.T) {
 	}
 }
 
+// C734: once exit is there after a timeout, nothing of the session writes
+// into its folder, also when a process of the run ignores the TERM and
+// still prints into the output.
+func TestStartScriptTimeoutLeavesNoWriter(t *testing.T) {
+	home := t.TempDir()
+	run := startRun("(trap '' TERM; while :; do echo x; sleep 0.1; done) & sleep 30")
+	got, code := runStart(t, home, Start{ID: testID, Run: run, Timeout: time.Second, LogMax: 1 << 20}, "", fakeSetsid(t, "0", true))
+	if code != 0 {
+		t.Fatalf("exit %d, %q", code, got)
+	}
+	f, err := ParseFacts(got, testID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = syscall.Kill(-f.PGID, syscall.SIGKILL) })
+	waitFile(t, home, "exit")
+	before := folderSizes(t, home)
+	time.Sleep(time.Second)
+	if after := folderSizes(t, home); after != before {
+		t.Errorf("the folder changed after exit:\n%s\nthen\n%s", before, after)
+	}
+}
+
+// folderSizes lists the session folder's names and sizes, one per line.
+func folderSizes(t *testing.T, home string) string {
+	t.Helper()
+	es, err := os.ReadDir(sessionDir(home))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var b strings.Builder
+	for _, e := range es {
+		i, err := e.Info()
+		if err != nil {
+			continue
+		}
+		b.WriteString(e.Name() + " " + strconv.FormatInt(i.Size(), 10) + "\n")
+	}
+	return b.String()
+}
+
 // An unsafe folder refuses before anything is written or started.
 func TestStartScriptUnsafeFolder(t *testing.T) {
 	home := t.TempDir()
