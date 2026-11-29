@@ -140,7 +140,7 @@ func TestMacDebugLogExit(t *testing.T) {
 func TestMacPanelDebugNotes(t *testing.T) {
 	s := macAlertScript
 	for _, want := range []string{
-		"function run(argv) {\n  DEBUG = argv[11] === '1';\n",
+		"function run() {\n  var argv = stdinArgs();\n  DEBUG = argv[11] === '1';\n",
 		"function note(what) {\n  if (!DEBUG) return;\n  try { console.log('komando-debug +' + (Date.now() - T0) + ' ' + what + ' | first ' + who() + ' focus ' + (FOCUS || 'none')); } catch (x) {}\n}",
 		"if (DEBUG) note('key ' + keyName(e));",
 		"{ note('end: Deny, key'); CHOICE = 'Deny key';",
@@ -189,11 +189,11 @@ func nextNote(s string, i int) int {
 	return i + 1 + j
 }
 
-// C237: the debug run passes one more argument, "1" as argv[11]; a normal
+// C237: the debug run passes one more text, "1" as argv[11]; a normal
 // run passes none, so the panel notes nothing.
-func TestMacDebugArgs(t *testing.T) {
+func TestMacDebugInputs(t *testing.T) {
 	v := approvalView{raw: "t"}
-	got, plain := macDebugArgs(v), macArgs(v)
+	got, plain := macDebugInputs(v), macInputs(v)
 	if len(got) != len(plain)+1 || got[len(got)-1] != "1" || strings.Join(got[:len(plain)], "\x00") != strings.Join(plain, "\x00") {
 		t.Errorf("debug argv %q", got)
 	}

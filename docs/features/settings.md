@@ -83,6 +83,10 @@ opens an "Allow once" window on your screen (see
 [Safety](safety.md#when-you-are-at-the-terminal)). To need more than a
 click on Linux, BSD or Windows, turn on an approval code: the window then
 also asks for the 6-digit code from the authenticator app on your phone.
+On Linux and BSD the request shows in a window of its own, with a second
+window for the code; both carry the same request tag in their title,
+closing the request's window is a Deny, and a second request waits until
+the first one's windows have closed.
 On macOS the window asks for Touch ID, an Apple Watch or your login
 password after **Allow once** instead, and does not use the code. The code stays set for
 Linux, BSD and Windows when they use the same vault.

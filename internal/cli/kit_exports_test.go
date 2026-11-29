@@ -10,13 +10,13 @@ import (
 	"testing"
 )
 
-// kitFiles are the 58 program files that become the one package kit: the
+// kitFiles are the 59 program files that become the one package kit: the
 // call, argument and platform files (16), the guard, read-only and risk
-// files (22), the approval, confirm and ask files (19) and login_ask.go.
+// files (22), the approval, confirm and ask files (20) and login_ask.go.
 // They are listed by name so that a move of exactly these files changes
 // nothing here but the directory the test reads.
 var kitFiles = []string{
-	"approval.go", "approval_body.go", "approval_code.go", "approval_debug.go", "approval_encoded.go",
+	"approval.go", "approval_body.go", "approval_code.go", "approval_debug.go", "approval_dialog.go", "approval_encoded.go",
 	"approval_hint.go", "approval_lang.go", "approval_lang_other.go", "approval_lang_windows.go",
 	"approval_trust.go", "approval_view.go", "approval_win_other.go", "approval_win_windows.go",
 	"approval_words.go", "approval_words_id.go", "args_passthrough.go", "args_words.go",
@@ -40,8 +40,8 @@ var kitExports = []string{
 }
 
 func TestKitExports(t *testing.T) {
-	if len(kitFiles) != 58 {
-		t.Fatalf("kitFiles lists %d files, want 58", len(kitFiles))
+	if len(kitFiles) != 59 {
+		t.Fatalf("kitFiles lists %d files, want 59", len(kitFiles))
 	}
 	var got []string
 	fset := token.NewFileSet()

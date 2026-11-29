@@ -399,7 +399,7 @@ func TestMacPanelShortCases(t *testing.T) {
 			if v.Agent == "" {
 				t.Fatalf("no shot case %s", name)
 			}
-			shown := macArgs(v)[9]
+			shown := macInputs(v)[5]
 			if n := strings.Count(shown, "\n") + 1; n > 4 {
 				t.Errorf("%s shows %d lines: not a short case", name, n)
 			}
@@ -581,7 +581,7 @@ func TestMacPanelKeysLine(t *testing.T) {
 		t.Error("the keys line does not start hidden")
 	}
 	for lang, w := range map[string]approvalWords{"en": approvalWordsEN, "id": approvalWordsID} {
-		args := macArgs(approvalView{raw: "t", Lang: lang})
+		args := macInputs(approvalView{raw: "t", Lang: lang})
 		if i := slices.Index(args, macArgMarker); args[i+10] != w.keys || w.keys == "" {
 			t.Errorf("%s: argv[10] %q, want the keys line %q", lang, args[i+10], w.keys)
 		}

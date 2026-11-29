@@ -1,7 +1,6 @@
 package cli
 
 import (
-	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -44,7 +43,7 @@ func checkNewName(cl *call, s *store.State, kind, name string, overwrite bool) e
 		return out.Errf(out.ExitConflict, map[string]string{"host": "HOST_EXISTS", "conn": "CONN_EXISTS", "vpn": "VPN_EXISTS"}[kind], fmt.Sprintf("use `komando %s edit` or pass --overwrite to replace it", kind),
 			"%s %q already exists", out.KindWord(kind), name)
 	}
-	// replacing drops the protected mark, so it counts as changing it
+	// replacing a protected entry changes it (the mark itself stays: keptMarkWarning)
 	if h, ok := s.Hosts[name]; ok && h.Protected {
 		return guardProtection(cl, "host", "replacing", []string{name})
 	}
@@ -199,10 +198,13 @@ func connAddCmd() *cobra.Command {
 			now := time.Now().UTC()
 			cn.CreatedAt, cn.UpdatedAt = now, now
 			res := connResult{Conn: cn}
-			replaced, err := connAddSave(cl, name, force, cn, &res)
+			replaced, kept, err := connAddSave(cl, name, force, cn, &res)
 			if err != nil {
 				undoPw()
 				return err
+			}
+			if kept && cmd.Flags().Changed("protected") && !f.protected {
+				res.Warnings = append(res.Warnings, keptMarkWarning(name, entryCmd(entryWords(cn), "edit", name)))
 			}
 			res.Action = addVerb(cl, replaced)
 			res.Warnings = append(res.Warnings, missingSecretWarnings(cn.PasswordRef)...)
@@ -740,60 +742,4 @@ func connEditConflicts(fl *pflag.FlagSet, name string, f *connFlags, askPw bool)
 		return err
 	}
 	return connLoginConflict(fl, name, f.login, askPw, false)
-}
-
-// connAddAskFirst asks conn add's questions outside the store's lock,
-// about a copy of cn made as the step makes it (secureConnURL), so the step
-// asks the same questions and finds them answered; cn is not changed.
-func connAddAskFirst(cl *call, name string, force bool, cn *store.Conn) error {
-	return askFirst(cl, func(s *store.State) error {
-		if err := checkNewName(cl, s, "conn", name, force); err != nil {
-			return err
-		}
-		old := s.Conns[name]
-		if err := guardLostMasking(cl, old, cn); err != nil {
-			return err
-		}
-		c := *cn
-		c.Labels, c.Options = maps.Clone(cn.Labels), maps.Clone(cn.Options)
-		if err := secureConnURL(&c, &connResult{}); err != nil {
-			return err
-		}
-		return guardConnSends(cl, old, &c)
-	})
-}
-
-// connAddSave asks conn add's questions outside the store's lock, then
-// saves cn under it, checking again (the step finds the answers given).
-// replaced says whether a conn of that name was there.
-func connAddSave(cl *call, name string, force bool, cn *store.Conn, res *connResult) (replaced bool, err error) {
-	if err := connAddAskFirst(cl, name, force, cn); err != nil {
-		return false, err
-	}
-	err = storeUpdate(cl, func(s *store.State) error {
-		if err := checkNewName(cl, s, "conn", name, force); err != nil {
-			return err
-		}
-		old := s.Conns[name]
-		replaced = old != nil
-		if err := cmp.Or(checkConn(s, cn), guardLostMasking(cl, old, cn)); err != nil {
-			return err
-		}
-		if err := guardConnFile(cl, cn); err != nil {
-			return err
-		}
-		if err := secureConnURL(cn, res); err != nil {
-			return err
-		}
-		if err := guardConnSends(cl, old, cn); err != nil {
-			return err
-		}
-		if twin := protectedTwinConn(s, cn); twin != "" && !cn.Protected {
-			cn.Protected = true
-			res.Warnings = append(res.Warnings, sameTwinWarning(cn.Kind+" resource", name, twin))
-		}
-		s.Conns[name] = cn
-		return nil
-	})
-	return replaced, err
 }
