@@ -352,11 +352,3 @@ var (
 	// entryPlaceholder is the type or provider of an entry's path
 	entryPlaceholder = regexp.MustCompile("`komando (?:TYPE|[a-z]+ (?:KIND|PROVIDER))\\b")
 )
-
-// article is "a" or "an" for word, by its first letter.
-func article(word string) string {
-	if word != "" && strings.ContainsRune("aeiou", rune(word[0])) {
-		return "an"
-	}
-	return "a"
-}
