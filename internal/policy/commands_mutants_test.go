@@ -32,7 +32,7 @@ func TestSimpleCommandsUpstreamOnlyAcrossAPipe(t *testing.T) {
 }
 
 func TestRulesCommandLookupRunsNothing(t *testing.T) {
-	runCarried(t, []carriedCase{
+	runSteady(t, []carriedCase{
 		{"command -v", "command -v rm /srv/x", ""},
 		{"command -V", "command -V rm /srv/x", ""},
 		{"command -p still runs", "command -p rm /srv/x", "rm-files"},
@@ -41,7 +41,7 @@ func TestRulesCommandLookupRunsNothing(t *testing.T) {
 }
 
 func TestRulesK3sOnlyWrapsKubectl(t *testing.T) {
-	runCarried(t, []carriedCase{
+	runSteady(t, []carriedCase{
 		{"k3s with another word", "k3s rm /srv/x", ""},
 		{"k3s alone", "k3s", ""},
 		{"k3s kubectl exec", "k3s kubectl exec web -- rm /srv/x", "rm-files"},
@@ -51,7 +51,7 @@ func TestRulesK3sOnlyWrapsKubectl(t *testing.T) {
 
 // A wrapper with nothing left to wrap, or fewer words than it skips, runs nothing and is no panic.
 func TestRulesWrapperWithNothingToWrap(t *testing.T) {
-	runCarried(t, []carriedCase{
+	runSteady(t, []carriedCase{
 		{"sudo with only an option", "sudo -n", ""},
 		{"timeout alone", "timeout", ""},
 		{"timeout with only a duration", "timeout 30", ""},
@@ -64,7 +64,7 @@ func TestRulesWrapperWithNothingToWrap(t *testing.T) {
 
 // The options of docker exec and kubectl exec, with the value glued on or apart.
 func TestRulesExecOptionValues(t *testing.T) {
-	runCarried(t, []carriedCase{
+	runSteady(t, []carriedCase{
 		{"--user apart", "docker exec --user root web rm /srv/x", "rm-files"},
 		{"--user glued", "docker exec --user=root web rm /srv/x", "rm-files"},
 		{"-u apart", "docker exec -u root web rm /srv/x", "rm-files"},

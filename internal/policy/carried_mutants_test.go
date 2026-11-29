@@ -2,6 +2,7 @@ package policy
 
 import (
 	"regexp"
+	"slices"
 	"testing"
 )
 
@@ -9,9 +10,22 @@ import (
 // docs/design/mutation-testing.md) found alive in carried.go: code that
 // decides a rule and that no test noticed changing.
 
+// runSteady is runCarried, and a command may not crash the check either: a
+// check that panics is turned into a check-failed hit, which a table that only
+// looks for the carried rules would take for "nothing found".
+func runSteady(t *testing.T, cases []carriedCase) {
+	t.Helper()
+	runCarried(t, cases)
+	for _, c := range cases {
+		if slices.Contains(hitIDs(c.cmd), checkFailedID) {
+			t.Errorf("%q (%s): the check failed on it", c.cmd, c.name)
+		}
+	}
+}
+
 // find only counts -exec and its kin; a word that looks like a delete is no exec.
 func TestRuleRmFilesFindWordIsNoExec(t *testing.T) {
-	runCarried(t, []carriedCase{
+	runSteady(t, []carriedCase{
 		{"rm as a plain find word", "find /srv rm /srv/x", ""},
 		{"-execdir rm still stops", "find /srv -type f -execdir rm {} ;", "rm-files"},
 		{"-ok rm still stops", "find /srv -ok rm {} ;", "rm-files"},
@@ -21,7 +35,7 @@ func TestRuleRmFilesFindWordIsNoExec(t *testing.T) {
 // A package manager's install is not a removal, whatever it installs; only
 // the verb (or a trailing - on apt) removes.
 func TestRulePackagesOnlyRemovalsStop(t *testing.T) {
-	runCarried(t, []carriedCase{
+	runSteady(t, []carriedCase{
 		{"apt install essential", "apt-get install sudo", ""},
 		{"apt install with a plain name", "apt install openssh-server", ""},
 		{"apt trailing minus", "apt install nginx sudo-", "pkg-remove-essential"},
@@ -81,7 +95,7 @@ func TestEssentialPackagePatternIsTheRuleWords(t *testing.T) {
 
 // A client that is given its commands is no shell; one that waits for them is.
 func TestRuleContainerShellDatabaseClients(t *testing.T) {
-	runCarried(t, []carriedCase{
+	runSteady(t, []carriedCase{
 		{"redis-cli bare", "docker exec web redis-cli", "container-shell"},
 		{"redis-cli with host and port only", "docker exec web redis-cli -h db -p 6379", "container-shell"},
 		{"redis-cli with a command", "docker exec web redis-cli -h db GET key", ""},
@@ -94,7 +108,7 @@ func TestRuleContainerShellDatabaseClients(t *testing.T) {
 
 // kubectl scale stops only for a count of zero; other kubectl verbs never do.
 func TestRuleKubectlScaleZeroOnlyScale(t *testing.T) {
-	runCarried(t, []carriedCase{
+	runSteady(t, []carriedCase{
 		{"scale without a count", "kubectl scale deploy web", ""},
 		{"another verb with the option", "kubectl rollout restart deploy/web --replicas 0", ""},
 		{"scale to zero", "kubectl scale deploy web --replicas=0", "kubectl-scale-zero"},
@@ -104,7 +118,7 @@ func TestRuleKubectlScaleZeroOnlyScale(t *testing.T) {
 // An account tool komando does not read never locks; a letter that takes no
 // value does not swallow the letters after it.
 func TestRuleAccountLockOptionReading(t *testing.T) {
-	runCarried(t, []carriedCase{
+	runSteady(t, []carriedCase{
 		{"a tool it does not read", "useradd -L alice", ""},
 		{"a plain letter before the lock letter", "passwd -dl alice", "account-lock"},
 		{"lock after a value letter", "usermod -s /sbin/nologin alice", "account-lock"},

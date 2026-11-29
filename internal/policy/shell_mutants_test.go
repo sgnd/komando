@@ -46,7 +46,7 @@ func TestLexTrailingBackslash(t *testing.T) {
 
 // A redirect to a file is not a here-document: the lines after it are commands.
 func TestRedirectIsNotAHereDocument(t *testing.T) {
-	runCarried(t, []carriedCase{
+	runSteady(t, []carriedCase{
 		{"line after a redirect to a file", "echo hi > out\nrm /srv/x\nout", "rm-files"},
 		{"line after an append", "echo hi >> out\nrm /srv/x\nout", "rm-files"},
 		{"line after a here-string", "cat <<< word\nrm /srv/x\nword", "rm-files"},
@@ -55,7 +55,7 @@ func TestRedirectIsNotAHereDocument(t *testing.T) {
 
 // Leading tabs of the closing line go only for <<-.
 func TestHereDocumentTabsOnlyForDash(t *testing.T) {
-	runCarried(t, []carriedCase{
+	runSteady(t, []carriedCase{
 		{"<< needs the bare delimiter: the rm is body text", "cat <<EOF\n\tEOF\nrm /srv/x\nEOF", ""},
 		{"<<- takes tabs: the rm runs", "cat <<-EOF\n\tEOF\nrm /srv/x", "rm-files"},
 		{"<< closes on the bare delimiter: the rm runs", "cat <<EOF\nbody\nEOF\nrm /srv/x", "rm-files"},
@@ -250,7 +250,7 @@ func TestScriptsHandedToAShell(t *testing.T) {
 		t.Errorf("echo piped into sh: %q", got)
 	}
 	for _, line := range []string{`echo 'rm /srv/x' ; sh`, `echo 'rm /srv/x' && bash`, `echo 'rm /srv/x' > f | sh`, `echo | sh`, `printf | sh`} {
-		if got := found(line); slices.Contains(got, "rm /srv/x") {
+		if got := found(line); len(got) != 0 {
 			t.Errorf("%q: %q, want the echoed text not run", line, got)
 		}
 	}
