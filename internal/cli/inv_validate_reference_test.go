@@ -40,7 +40,7 @@ func TestOldReferenceSpellingRefused(t *testing.T) {
 // CLI-5, 2026-11-26: a passphrase reference takes credential:NAME; an outside
 // store (env:VAR, op://...) stops before anything is asked. The credential
 // options of the entries are the table's (rule R2): TestCredentialWordNotSavedRefused.
-func TestOutsideStoreOnCredentialFlagRefused(t *testing.T) {
+func TestOutsideStoreOnPassphraseRefRefused(t *testing.T) {
 	if err := checkPassphraseRef("env:KEY_PASS"); err == nil || !strings.Contains(err.Error(), "outside store") {
 		t.Fatalf("--passphrase-ref env:KEY_PASS: %v", err)
 	}
@@ -115,6 +115,9 @@ func TestCredentialWordNotSavedRefused(t *testing.T) {
 		setup, args []string // CRED in args is the word under test
 		show        []string
 	}{
+		{"database add", nil, []string{"database", "postgres", "add", "d1", "postgres://app@10.0.0.5/shop?sslmode=verify-full", "--credential", "CRED"}, []string{"database", "postgres", "show", "d1"}},
+		{"database add dry run", nil, []string{"database", "postgres", "add", "d1", "postgres://app@10.0.0.5/shop?sslmode=verify-full", "--credential", "CRED", "--dry-run"}, []string{"database", "postgres", "show", "d1"}},
+		{"queue add dry run", nil, []string{"queue", "kafka", "add", "q1", "kafka://10.0.0.8:9093?tls=true", "--credential", "CRED", "--dry-run"}, []string{"queue", "kafka", "show", "q1"}},
 		{"queue add", nil, []string{"queue", "kafka", "add", "q1", "kafka://10.0.0.8:9093?tls=true", "--credential", "CRED"}, []string{"queue", "kafka", "show", "q1"}},
 		{"queue edit", []string{"queue", "kafka", "add", "q1", "kafka://10.0.0.8:9093?tls=true"}, []string{"queue", "kafka", "edit", "q1", "--credential", "CRED"}, []string{"queue", "kafka", "show", "q1"}},
 		{"storage add", nil, []string{"storage", "s3", "add", "b1", "s3://AKIAEXAMPLE@media/db?region=eu-west-1", "--credential", "CRED"}, []string{"storage", "s3", "show", "b1"}},
