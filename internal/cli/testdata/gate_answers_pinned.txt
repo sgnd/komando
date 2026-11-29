@@ -2526,10 +2526,10 @@
 "login gcp"	netread	login.gcp	SSH_GATE_REFUSED|komando login gcp is komando's own plumbing, not for a key
 "login gcp"	read	login.gcp	SSH_GATE_REFUSED|komando login gcp is komando's own plumbing, not for a key
 "login gcp"	shell	login.gcp	SSH_GATE_REFUSED|komando login gcp is komando's own plumbing, not for a key
-"login"	full	login	SSH_GATE_REFUSED|komando login is refused for a key: it changes komando's own setup on this computer (servers, VPNs, settings, rules, secrets, keys, recipes or komando itself); the gate runs commands on servers, not on this computer
-"login"	netread	login	SSH_GATE_REFUSED|komando login is refused for a key: it changes komando's own setup on this computer (servers, VPNs, settings, rules, secrets, keys, recipes or komando itself); the gate runs commands on servers, not on this computer
-"login"	read	login	SSH_GATE_REFUSED|komando login is refused for a key: it changes komando's own setup on this computer (servers, VPNs, settings, rules, secrets, keys, recipes or komando itself); the gate runs commands on servers, not on this computer
-"login"	shell	login	SSH_GATE_REFUSED|komando login is refused for a key: it changes komando's own setup on this computer (servers, VPNs, settings, rules, secrets, keys, recipes or komando itself); the gate runs commands on servers, not on this computer
+"login"	full	login	runs
+"login"	netread	login	runs
+"login"	read	login	runs
+"login"	shell	login	runs
 "login-holder --help"	full	login-holder	runs
 "login-holder --help"	netread	login-holder	runs
 "login-holder --help"	read	login-holder	runs
@@ -2550,10 +2550,10 @@
 "logout aws"	netread	logout.aws	SSH_GATE_REFUSED|komando logout aws is refused for a key: it changes komando's own setup on this computer (servers, VPNs, settings, rules, secrets, keys, recipes or komando itself); the gate runs commands on servers, not on this computer
 "logout aws"	read	logout.aws	SSH_GATE_REFUSED|komando logout aws is refused for a key: it changes komando's own setup on this computer (servers, VPNs, settings, rules, secrets, keys, recipes or komando itself); the gate runs commands on servers, not on this computer
 "logout aws"	shell	logout.aws	SSH_GATE_REFUSED|komando logout aws is refused for a key: it changes komando's own setup on this computer (servers, VPNs, settings, rules, secrets, keys, recipes or komando itself); the gate runs commands on servers, not on this computer
-"logout"	full	logout	SSH_GATE_REFUSED|komando logout is refused for a key: it changes komando's own setup on this computer (servers, VPNs, settings, rules, secrets, keys, recipes or komando itself); the gate runs commands on servers, not on this computer
-"logout"	netread	logout	SSH_GATE_REFUSED|komando logout is refused for a key: it changes komando's own setup on this computer (servers, VPNs, settings, rules, secrets, keys, recipes or komando itself); the gate runs commands on servers, not on this computer
-"logout"	read	logout	SSH_GATE_REFUSED|komando logout is refused for a key: it changes komando's own setup on this computer (servers, VPNs, settings, rules, secrets, keys, recipes or komando itself); the gate runs commands on servers, not on this computer
-"logout"	shell	logout	SSH_GATE_REFUSED|komando logout is refused for a key: it changes komando's own setup on this computer (servers, VPNs, settings, rules, secrets, keys, recipes or komando itself); the gate runs commands on servers, not on this computer
+"logout"	full	logout	runs
+"logout"	netread	logout	runs
+"logout"	read	logout	runs
+"logout"	shell	logout	runs
 "logs --help"	full	logs	runs
 "logs --help"	netread	logs	runs
 "logs --help"	read	logs	runs

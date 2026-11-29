@@ -67,7 +67,7 @@ Each command has its own files in `internal/cli/`, named for its noun (`host.go`
 7. Add a unit test for pure logic and, when it touches SSH, a check in `test/e2e/checks/`, listed in the right area of `test/e2e/run.sh` (`make e2e AREA=NAME` runs that area alone). The e2e lab runs in CI or on Linux only; it does not start on macOS, and that refusal is not worked around; a failing e2e check is investigated from the CI logs. The lab runs komando on the machine that runs it and gives every call an empty home of its own, with no desktop keyring and no ssh-agent; on macOS an AI agent's checks would read your login keychain.
 8. **Say what it does**: add the command to `commandKinds` in [`internal/cli/kinds.go`](internal/cli/kinds.go) (`reads`, `changes` or `dependsOn("why")`). A test fails on a command without one.
 9. **Keep pieces small**: a function up to 100 lines, a file up to 800. Split instead of growing ([`internal/codesize`](internal/codesize/codesize_test.go) checks it).
-10. **Never break the JSON**: fields may be added, never renamed or removed. `TestOutputShapes` keeps the shape of the answers; after adding a field, run `go test ./internal/cli -run TestOutputShapes -update-shapes`.
+10. **Never break the JSON**: fields may be added, never renamed or removed. `TestOutputShapes` keeps the shape of the answers; after adding a field, run `go test ./internal/cli -run TestOutputShapes -update-shapes`. An entry whose key ends in ` (recorded)` is a recording of a real server's answer; the update keeps it as it is.
 
 A new command needs a form hint, so a person who leaves an argument out is asked for it well: add one in `internal/cli/form_hints_*.go` (which arguments come from a list, which flags to ask first, its `Next:` lines). `TestFormEveryCommandHasAHint` fails until you do, and `TestFormEveryCommandHasAnArea` fails when its first word is in no area of `formAreas` ([`internal/cli/form_cmd.go`](internal/cli/form_cmd.go)). A new kind of server or conn also needs an add form (`TestFormEveryKindHasAnAddForm`). What agents and scripts get must not change by accident: `TestAgentGolden` compares every command against a recording (`KOMANDO_GOLDEN_UPDATE=1` records it again, only on purpose).
 
@@ -97,6 +97,15 @@ A test also reads every `komando ...` example in the docs (`README.md`, `AGENTS.
 
 3. Add a line under `## [Unreleased]` in [`CHANGELOG.md`](CHANGELOG.md) if users will notice the change.
 4. Open the pull request. [GitHub](.github/workflows/ci.yml) runs lint, unit tests, the start time against `main`, the security check and the end-to-end tests again.
+
+### Recording the goldens again
+
+After a change on purpose to what a command prints, the recordings in `internal/cli/testdata`, the tier table and the error codes need to be written again. [`scripts/regenerate.sh`](scripts/regenerate.sh) does all of it, and the [Regenerate](.github/workflows/regenerate.yml) workflow runs it on GitHub (by hand only; it only reads the code and never pushes). It makes one patch:
+
+1. Push the branch, then `gh workflow run regenerate.yml --ref BRANCH`.
+2. Find the run with `gh run list --workflow regenerate.yml --branch BRANCH --limit 1 --json databaseId,headSha,event,conclusion` and wait for it with `gh run watch RUN_ID`. Download only when `headSha` is the head you pushed (`git rev-parse HEAD`), `event` is `workflow_dispatch` and `conclusion` is `success`: `gh run download RUN_ID --name regenerate --dir DIR`.
+3. In the branch's worktree: `git apply DIR/regenerate.patch`, then read every line of `git diff` (an empty patch means nothing changed; a changed safety pin is named in the run summary and in `DIR/safety-pins.txt`: read it twice).
+4. Commit the diff yourself; the workflow commits nothing.
 
 ## Merging outside pull requests
 
