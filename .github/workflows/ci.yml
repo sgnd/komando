@@ -143,43 +143,31 @@ jobs:
           $started = Join-Path $env:RUNNER_TEMP 'watchdog-started.txt'
           $proc = Start-Process -FilePath powershell.exe -WindowStyle Hidden -PassThru -ArgumentList @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $script, $deadline, $dump, $stop, $started)
           Set-Content -Path (Join-Path $env:RUNNER_TEMP 'watchdog-pid') -Value $proc.Id
+      # One temp folder for the whole job (C735): TEMP, TMP and GOTMPDIR
+      # name the same folder under RUNNER_TEMP before any Go step, so the
+      # go build files, each test's t.TempDir and the throwaway home
+      # (internal/testhome) share one drive. The folder gives this user
+      # full access, as the user's own Temp folder does, so a file a test
+      # makes there is not the administrators' alone.
+      - name: One temp folder for the job
+        shell: powershell
+        run: |
+          $tmp = Join-Path $env:RUNNER_TEMP 'tmp'
+          New-Item -ItemType Directory -Force -Path $tmp | Out-Null
+          $me = [Security.Principal.WindowsIdentity]::GetCurrent().User.Value
+          icacls $tmp /grant "*${me}:(OI)(CI)F"
+          if ($LASTEXITCODE -ne 0) {
+            Write-Host "::error::icacls could not give this user full access to $tmp"
+            exit 1
+          }
+          foreach ($name in 'TEMP', 'TMP', 'GOTMPDIR') {
+            Add-Content -Path $env:GITHUB_ENV -Value "$name=$tmp" -Encoding Ascii
+          }
+          Write-Host "TEMP, TMP and GOTMPDIR: $tmp"
+          icacls $tmp
       - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
         with:
           go-version-file: go.mod
-      # Test: does Defender scanning hold the start of the large internal/cli
-      # test binary (C735)? This runner is a throwaway machine: the step
-      # excludes the Go build cache, a Go temp folder (GOTMPDIR, where the
-      # test binaries are linked), the workspace and go.exe from Defender's
-      # real-time scan, for this job only. No check of ours is turned off.
-      # A failed cmdlet prints why and never fails the job.
-      - name: Defender exclusions and Go temp folder
-        shell: powershell
-        run: |
-          $ErrorActionPreference = 'Continue'
-          $tmp = Join-Path $env:RUNNER_TEMP 'gotmp'
-          New-Item -ItemType Directory -Force -Path $tmp | Out-Null
-          Add-Content -Path $env:GITHUB_ENV -Value "GOTMPDIR=$tmp" -Encoding Ascii
-          $cache = (go env GOCACHE | Out-String).Trim()
-          Write-Host "GOTMPDIR=$tmp GOCACHE=$cache workspace=$env:GITHUB_WORKSPACE"
-          try {
-            Add-MpPreference -ExclusionPath @($cache, $tmp, $env:GITHUB_WORKSPACE) -ExclusionProcess 'go.exe' -ErrorAction Stop
-            Write-Host 'defender: exclusions added'
-          } catch {
-            Write-Host "::warning::defender: exclusions not added: $($_.Exception.Message)"
-          }
-          try {
-            $m = Get-MpPreference -ErrorAction Stop
-            $m.ExclusionPath | ForEach-Object { Write-Host "defender: ExclusionPath $_" }
-            $m.ExclusionProcess | ForEach-Object { Write-Host "defender: ExclusionProcess $_" }
-          } catch {
-            Write-Host "::warning::defender: exclusions not readable: $($_.Exception.Message)"
-          }
-          try {
-            Write-Host ('defender: RealTimeProtectionEnabled=' + (Get-MpComputerStatus -ErrorAction Stop).RealTimeProtectionEnabled)
-          } catch {
-            Write-Host "::warning::defender: status not readable: $($_.Exception.Message)"
-          }
-          exit 0
       - run: go vet ./...
       - run: go build -o komando.exe ./cmd/komando
       - run: ./komando.exe --version
