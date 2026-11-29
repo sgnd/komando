@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"maps"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -30,9 +31,15 @@ type helperRun struct {
 	Mode  uint32   `json:"mode"` // its permission bits
 }
 
+// fakeViewEnv sets how the stand-in's text window ends: empty, it stays
+// open until komando closes it; "close" exits 0 at once (Continue pressed,
+// by a person or a program); "cancel" exits 1; "fail" exits 3.
+const fakeViewEnv = "KOMANDO_TEST_FAKE_VIEW"
+
 // fakeHelperChild runs as the window program when fakeHelperEnv is set:
 // it notes its arguments, its input and the --textbox file, and prints a
-// code for a hidden field. Called first in TestMain.
+// code for a hidden field once a text window has been noted. Called first
+// in TestMain.
 func fakeHelperChild() {
 	log := os.Getenv(fakeHelperEnv)
 	if log == "" {
@@ -41,6 +48,15 @@ func fakeHelperChild() {
 	r := helperRun{Args: os.Args[1:]}
 	b, _ := io.ReadAll(os.Stdin)
 	r.Stdin = string(b)
+	view := slices.Contains(os.Args, "--text-info") || slices.Contains(os.Args, "--textbox")
+	field := slices.Contains(os.Args, "--entry") || slices.Contains(os.Args, "--password")
+	if field {
+		// a person reads the text before typing; komando may close this window meanwhile
+		for i := 0; i < 500 && !viewNoted(log); i++ {
+			time.Sleep(20 * time.Millisecond)
+		}
+		time.Sleep(300 * time.Millisecond)
+	}
 	if i := slices.Index(os.Args, "--textbox"); i > 0 && i+1 < len(os.Args) {
 		r.Path = os.Args[i+1]
 		if fi, err := os.Stat(r.Path); err == nil {
@@ -57,10 +73,27 @@ func fakeHelperChild() {
 	}
 	f.Write(append(line, '\n'))
 	f.Close()
-	if slices.Contains(os.Args, "--entry") || slices.Contains(os.Args, "--password") {
+	if field {
 		fmt.Println("123456")
 	}
+	if view {
+		switch os.Getenv(fakeViewEnv) {
+		case "close":
+		case "cancel":
+			os.Exit(1)
+		case "fail":
+			os.Exit(3)
+		default:
+			time.Sleep(time.Minute)
+		}
+	}
 	os.Exit(0)
+}
+
+// viewNoted: a text window has noted its run in log.
+func viewNoted(log string) bool {
+	b, _ := os.ReadFile(log)
+	return strings.Contains(string(b), `"--text-info"`) || strings.Contains(string(b), `"--textbox"`)
 }
 
 // helperRuns reads and clears the stand-in's notes.
@@ -169,4 +202,139 @@ func TestWindowTextNotOnHelperCommandLine(t *testing.T) {
 			t.Errorf("the file is still there after the window: %v", err)
 		}
 	})
+}
+
+// dialogTools are the stand-in as zenity and as kdialog.
+func dialogTools(t *testing.T) map[string]dialogTool {
+	t.Helper()
+	self, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	return map[string]dialogTool{"zenity": {path: self}, "kdialog": {path: self, kde: true}}
+}
+
+// windowTitle is the title a run of the stand-in was given.
+func windowTitle(r helperRun) string {
+	for i, a := range r.Args {
+		if t, ok := strings.CutPrefix(a, "--title="); ok {
+			return t
+		}
+		if a == "--title" && i+1 < len(r.Args) {
+			return r.Args[i+1]
+		}
+	}
+	return ""
+}
+
+// isField: the run was the window with the hidden field.
+func isField(r helperRun) bool {
+	return slices.Contains(r.Args, "--entry") || slices.Contains(r.Args, "--password")
+}
+
+// The field's answer counts only while the text window is still open: a
+// text window that closes (Continue pressed by another program), is
+// cancelled or fails is a no, and the field window closes with it. The
+// stand-in runs on every system; zenity and kdialog themselves are Linux
+// and BSD only.
+func TestDialogAnswerNeedsTextWindow(t *testing.T) {
+	log := filepath.Join(t.TempDir(), "runs")
+	t.Setenv(fakeHelperEnv, log)
+	for tool, d := range dialogTools(t) {
+		for _, view := range []string{"close", "cancel", "fail"} {
+			t.Run(tool+" "+view, func(t *testing.T) {
+				t.Setenv(fakeViewEnv, view)
+				ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+				defer cancel()
+				b, err := d.ask(ctx, "komando: allow?", "the request", codePrompt, "Allow once", "Deny")
+				if err == nil || len(b) != 0 {
+					t.Errorf("text window %s: typed %q, %v; want a no", view, b, err)
+				}
+				time.Sleep(600 * time.Millisecond) // the field would answer by now if still open
+				for _, r := range helperRuns(t, log) {
+					if isField(r) {
+						t.Errorf("text window %s: the field window answered: %+v", view, r)
+					}
+				}
+			})
+		}
+	}
+}
+
+// Two requests at once get windows that cannot be mixed up: both windows
+// of one request carry the same request tag in their title, and the tags
+// of two requests differ.
+func TestDialogRequestTag(t *testing.T) {
+	log := filepath.Join(t.TempDir(), "runs")
+	t.Setenv(fakeHelperEnv, log)
+	for tool, d := range dialogTools(t) {
+		t.Run(tool, func(t *testing.T) {
+			ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+			defer cancel()
+			texts := []string{"request one", "request two"}
+			errs := make(chan error, len(texts))
+			for _, text := range texts {
+				go func() {
+					_, err := d.ask(ctx, "komando: allow?", text, codePrompt, "Allow once", "Deny")
+					errs <- err
+				}()
+			}
+			for range texts {
+				if err := <-errs; err != nil {
+					t.Fatal(err)
+				}
+			}
+			byTitle := map[string][]helperRun{}
+			for _, r := range helperRuns(t, log) {
+				byTitle[windowTitle(r)] = append(byTitle[windowTitle(r)], r)
+			}
+			if len(byTitle) != len(texts) {
+				t.Fatalf("want one title per request, got %q", slices.Collect(maps.Keys(byTitle)))
+			}
+			var shown []string
+			for title, runs := range byTitle {
+				if !strings.HasPrefix(title, "komando: allow? (request ") {
+					t.Errorf("title %q has no request tag", title)
+				}
+				if len(runs) != 2 || isField(runs[0]) == isField(runs[1]) {
+					t.Fatalf("title %q: want one text window and one field: %+v", title, runs)
+				}
+				for _, r := range runs {
+					if !isField(r) {
+						shown = append(shown, r.Stdin+r.File)
+					}
+				}
+			}
+			slices.Sort(shown)
+			if !slices.Equal(shown, texts) {
+				t.Errorf("text windows showed %q, want %q", shown, texts)
+			}
+		})
+	}
+}
+
+// On Linux and BSD the approval code's text window shows the request
+// alone: the code's prompt belongs to the field window.
+func TestCodeTextWindowHasNoPrompt(t *testing.T) {
+	log := filepath.Join(t.TempDir(), "runs")
+	t.Setenv(fakeHelperEnv, log)
+	for _, k := range []string{"KOMANDO_NO_DIALOG", "SSH_CONNECTION", "SSH_TTY", "WAYLAND_DISPLAY"} {
+		t.Setenv(k, "")
+	}
+	t.Setenv("DISPLAY", ":0")
+	savedOS, savedTool := desktopOS, findDialogTool
+	defer func() { desktopOS, findDialogTool = savedOS, savedTool }()
+	desktopOS = "linux"
+	d := dialogTools(t)["zenity"]
+	findDialogTool = func() (dialogTool, bool) { return d, true }
+	code, allowed, shown := askCodeOnScreen(testCall(), "the request")
+	if code != "123456" || !allowed || !shown {
+		t.Fatalf("typed %q, allowed %v, shown %v", code, allowed, shown)
+	}
+	tookGaveUp("the request")
+	for _, r := range helperRuns(t, log) {
+		if !isField(r) && r.Stdin != "the request" {
+			t.Errorf("the text window shows %q, want the request alone", r.Stdin)
+		}
+	}
 }

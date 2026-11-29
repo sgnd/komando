@@ -11,7 +11,6 @@ import (
 	"fmt"
 	"net/url"
 	"os"
-	"runtime"
 	"strings"
 	"time"
 
@@ -124,8 +123,7 @@ var askCodeOnScreen = func(cl *call, text string) (code string, allowed, shown b
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
 	defer cancel()
-	text += "\n\n" + codePrompt
-	switch runtime.GOOS {
+	switch desktopOS {
 	case "linux", "freebsd", "openbsd":
 		if cl.getenv("DISPLAY") == "" && cl.getenv("WAYLAND_DISPLAY") == "" {
 			return "", false, false
@@ -136,6 +134,7 @@ var askCodeOnScreen = func(cl *call, text string) (code string, allowed, shown b
 			return strings.TrimSpace(string(b)), err == nil, true
 		}
 	case "windows":
+		text += "\n\n" + codePrompt // one window holds the text and the field
 		code, allowed, gaveUp, shown := approvalWindow(approvalView{raw: text, Lang: approvalLang(cl)}, true)
 		noteGaveUp(text, gaveUp)
 		return code, allowed, shown
