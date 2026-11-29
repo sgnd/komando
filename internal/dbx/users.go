@@ -207,7 +207,7 @@ func userSQL(ctx context.Context, db *sql.DB, kind, action string, u UserSpec) (
 
 // UserChange creates the user or sets its password and returns the
 // statement as it may be shown. With dry, nothing runs. cmd gives the
-// command line of user VERB, for the hints.
+// words after komando of user VERB, for the hints.
 func UserChange(ctx context.Context, db *sql.DB, kind, action string, u UserSpec, dry bool, cmd func(verb string) string) (string, error) {
 	stmt, shown, err := userSQL(ctx, db, kind, action, u)
 	if err != nil || dry {
@@ -268,10 +268,10 @@ func userErr(err error, name string, cmd func(verb string) string, secrets userS
 	raw := firstLine(err.Error()) // read for the cause, never shown
 	msg := hideSecrets(raw, secrets)
 	exists := func() error {
-		return out.Errf(out.ExitConflict, "DB_USER_EXISTS", "set its password with `"+cmd("edit")+"`", "user %s already exists", name)
+		return out.Errf(out.ExitConflict, "DB_USER_EXISTS", "set its password with `komando "+cmd("edit")+"`", "user %s already exists", name)
 	}
 	missing := func() error {
-		return out.Errf(out.ExitNotFound, "DB_USER_NOT_FOUND", "create it with `"+cmd("add")+"`", "no database user named %q", name)
+		return out.Errf(out.ExitNotFound, "DB_USER_NOT_FOUND", "create it with `komando "+cmd("add")+"`", "no database user named %q", name)
 	}
 	privilege := func(need string) error {
 		return out.Errf(out.ExitRemote, "DB_PRIVILEGE", "the conn's user needs the right to manage users ("+need+")", "%s", msg)

@@ -21470,13 +21470,13 @@
         "code": "DB_USER_EXISTS",
         "exit": 8,
         "example": "user … already exists",
-        "hint": "set its password with `…`"
+        "hint": "set its password with `komando …`"
       },
       {
         "code": "DB_USER_NOT_FOUND",
         "exit": 3,
         "example": "no database user named …",
-        "hint": "create it with `…`"
+        "hint": "create it with `komando …`"
       },
       {
         "code": "DECLINED",

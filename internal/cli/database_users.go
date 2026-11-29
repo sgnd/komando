@@ -3,6 +3,7 @@ package cli
 import (
 	"context"
 	"database/sql"
+	"strings"
 
 	"github.com/sgnd/komando/internal/capability"
 	"github.com/sgnd/komando/internal/dbx"
@@ -91,7 +92,7 @@ func dbUserChange(cl *call, ctx context.Context, st *store.State, c *store.Conn,
 	// dbx names the two actions add and edit; the leaves' words may differ
 	act := map[string]string{capability.UserAdd: "add", capability.UserEdit: "edit"}[action]
 	hint := func(a string) string {
-		return capability.UserLine(provider, map[string]string{"add": capability.UserAdd, "edit": capability.UserEdit}[a], "CONN", user)
+		return strings.TrimPrefix(capability.UserLine(provider, map[string]string{"add": capability.UserAdd, "edit": capability.UserEdit}[a], "CONN", user), "komando ")
 	}
 	shown, err := dbx.UserChange(ctx, db, c.Kind, act, dbx.UserSpec{Name: user, Host: host, Password: pw}, cl.dryRun(), hint)
 	res := map[string]any{"conn": c.Name, "user": user, "sql": shown}
