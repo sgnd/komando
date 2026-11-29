@@ -105,7 +105,12 @@ func TestSSHGateAudit(t *testing.T) {
 		readOnly := readOnlyStore(t)
 		saved := gateLookup
 		t.Cleanup(func() { gateLookup = saved })
-		for _, line := range []string{"komando host ssh exec web -- uptime", "komando host ssh exec web --reveal -- uptime"} {
+		// one line the gate lets through, one it refuses after the lookup (a
+		// read key without --network)
+		for _, c := range []struct{ line, args string }{
+			{"komando host ssh exec web -- uptime", "--name=phone"},
+			{"komando host ssh exec web --read-only -- uptime", "--name=phone-read --read-only"},
+		} {
 			done := false
 			gateLookup = func(_ context.Context, host string) ([]net.IP, error) {
 				if host == "web.example" && !done {
@@ -114,9 +119,9 @@ func TestSSHGateAudit(t *testing.T) {
 				}
 				return ips("203.0.113.5"), nil
 			}
-			ran, e := gateRunFrom(t, "203.0.113.7 51000 10.0.0.2 22", line, "--name", "phone")
-			if ran != nil || e == nil || e.Code != "AUDIT_UNAVAILABLE" || !strings.Contains(e.Message, "so the key's command does not run") {
-				t.Errorf("%q: ran %q, error %+v, want the gate's AUDIT_UNAVAILABLE and nothing run", line, ran, e)
+			ran, e := gateRunFrom(t, "203.0.113.7 51000 10.0.0.2 22", c.line, strings.Fields(c.args)...)
+			if ran != nil || e == nil || e.Code != "AUDIT_UNAVAILABLE" || !strings.Contains(e.Message, "so the key's command does not run") || !done {
+				t.Errorf("%q: ran %q, error %+v, want the gate's AUDIT_UNAVAILABLE and nothing run", c.line, ran, e)
 			}
 			store.Close()
 			if err := filepath.WalkDir(os.Getenv("KOMANDO_HOME"), func(p string, d fs.DirEntry, err error) error {
