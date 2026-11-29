@@ -257,7 +257,7 @@ func TestStandardNextPerVerb(t *testing.T) {
 	}
 	for key, want := range map[string]string{
 		"host ssh add":           "komando test web1",
-		"database postgres add":  "komando database postgres test web1",
+		"database postgres add":  "komando test web1",
 		"database postgres edit": "komando database postgres show web1",
 		"cache redis rename":     "komando cache redis show web2",
 		"queue kafka remove":     "komando queue kafka list",
