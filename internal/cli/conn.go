@@ -178,8 +178,8 @@ func connAddCmd() *cobra.Command {
 			res.Action = addVerb(cl, replaced)
 			res.Warnings = append(res.Warnings, missingSecretWarnings(cn.PasswordRef)...)
 			res.Next = "komando test " + name
-			audit(cl, nil, "conn.add", nil, "", true, map[string]any{"conns": []string{name}, "action": res.Action})
-			cl.out.Print("conn.add", res, nil)
+			audit(cl, nil, runningLeaf(cl), nil, "", true, map[string]any{"conns": []string{name}, "action": res.Action})
+			cl.out.Print(runningLeaf(cl), res, nil)
 			return nil
 		}),
 	}
@@ -308,9 +308,9 @@ func connEditDone(cmd *cobra.Command, cl *call, res connResult) error {
 		res.Warnings = append(res.Warnings, missingSecretWarnings(res.PasswordRef)...)
 	}
 	if *res.Changed {
-		audit(cl, nil, "conn.edit", nil, "", true, map[string]any{"conns": []string{res.Name}, "flags": changedFlags(cmd)})
+		audit(cl, nil, runningLeaf(cl), nil, "", true, map[string]any{"conns": []string{res.Name}, "flags": changedFlags(cmd)})
 	}
-	cl.out.Print("conn.edit", res, nil)
+	cl.out.Print(runningLeaf(cl), res, nil)
 	return nil
 }
 
@@ -365,7 +365,7 @@ func connShowCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			cl.out.Print("conn.show", connView{Conn: c, Login: c.LoginMode()}, nil)
+			cl.out.Print(runningLeaf(cl), connView{Conn: c, Login: c.LoginMode()}, nil)
 			return nil
 		}),
 	}
@@ -411,8 +411,8 @@ func connRmCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			audit(cl, nil, "conn.rm", nil, "", true, map[string]any{"conns": names})
-			cl.out.Print("conn.rm", rmResult{Removed: names, SecretsUnused: unused, dryRun: cl.dryRun()}, nil)
+			audit(cl, nil, runningLeaf(cl), nil, "", true, map[string]any{"conns": names})
+			cl.out.Print(runningLeaf(cl), rmResult{Removed: names, SecretsUnused: unused, dryRun: cl.dryRun()}, nil)
 			return nil
 		}),
 	}
