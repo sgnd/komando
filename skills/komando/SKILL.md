@@ -122,7 +122,7 @@ not know? Set `KOMANDO_AGENT=1`.
    the human to run `komando vpn KIND start NAME`. A server that asks for a code
    (`AUTH_FAILED`, two-factor): ask them to run `komando test SERVER` once;
    your commands then use that login. A server or conn added with
-   `--login ask` (`host ssh show` or `conn show` says `login: ask`) has no
+   `--login ask` (`host ssh show` or its type's show says `login: ask`) has no
    stored password, so komando asks the human to type it in its own
    window, and you never see it. Every command that connects asks, even
    `komando test`. If that gives `NEEDS_PERSON` (no screen, or a first

@@ -155,7 +155,8 @@ Your list itself changes in bulk too, each with `--dry-run` first:
   many servers (one `--yes` and one approval window for the protected ones,
   which lists every server).
 - `komando host ssh rename OLD NEW` renames a server and every reference to it
-  (`conn rename`, `vpn KIND rename`, `credential key rename`, `group rename` likewise).
+  (`database PROVIDER rename` and each type's own, `vpn KIND rename`,
+  `credential key rename`, `group rename` likewise).
 - `komando rename --starts-with OLD NEW` renames every server, conn, VPN,
   secret, key and group that starts with OLD in one step (one `--yes` and
   one window for all the protected ones).
@@ -281,7 +282,7 @@ MODE` (SFTP only) change;
 `storage s3 object delete` deletes (needs `--allow-dangerous`): list first with
 `storage s3 object delete CONN --prefix FOLDER/ --older-than 30d --dry-run`. Object
 names are relative to the conn's folder. On a versioned bucket `rm` keeps the old
-versions. The conn itself: `komando test CONN`, `conn edit`, `conn rm`.
+versions. The conn itself: `komando test CONN`, `storage s3 edit`, `storage s3 remove`.
 
 **Clusters** (Kubernetes, Docker Swarm): `komando cluster kubernetes raw CONN --
 KUBECTL_ARGS...` runs the kubectl command itself (no kubectl needed) and only
@@ -437,7 +438,7 @@ session's own command: start it with `komando host ssh exec`, stop it with `--st
 | 5    | DB_ERROR                          | fix the SQL; check `db schema` |
 | 5    | REMOTE_WRITE_FAILED               | check that the folder is writable and has free space (`komando host ssh exec TARGET --read-only -- df -h`) |
 | 6    | CONFIRM_REQUIRED, DB_BYTES_LIMIT, DECLINED, EMPTY_FOLDER_CONFIRM_REQUIRED, NEEDS_PERSON, OPEN_BIND, POLICY_BLOCKED, PROTECTED_TARGET, READ_ONLY_VIOLATION, REVEAL_NEEDS_PERSON, REVEAL_NEEDS_TERMINAL, SAFETY_SETTING, SECRET_DESTINATION, SENSITIVE_FILE, SHORTER_SCRIPT_REQUIRED, SQL_SAFE_SETTINGS_REQUIRED, SQL_TX_CHECK_REQUIRED, SSH_GATE_NETWORK_REQUIRED, SSH_GATE_READ_ONLY, SSH_GATE_REFUSED, STORE_OLD_COPY, UNSAFE_BACKUP, WRITE_REQUIRES_FLAG | stop and ask the human; no flag clears NEEDS_PERSON, REVEAL_NEEDS_TERMINAL, SQL_SAFE_SETTINGS_REQUIRED, SQL_TX_CHECK_REQUIRED, SSH_GATE_* or STORE_OLD_COPY: a person runs those in their own terminal |
-| 6    | NEEDS_PERSON or DECLINED from a server or conn whose login is `ask` (`host show`/`conn show`: `login: ask`) | its password is typed by the human in komando's window, never by you; do not retry: ask them to run `komando test SERVER` (a conn: the command itself) in their own terminal. Adding one or changing where it goes (address, `--via`, a jump host or VPN on its way) is theirs too |
+| 6    | NEEDS_PERSON or DECLINED from a server or conn whose login is `ask` (`host ssh show`/`database PROVIDER show`: `login: ask`) | its password is typed by the human in komando's window, never by you; do not retry: ask them to run `komando test SERVER` (a conn: the command itself) in their own terminal. Adding one or changing where it goes (address, `--via`, a jump host or VPN on its way) is theirs too |
 | 7    | CONNECT_TIMEOUT                   | the server did not answer: check the address, `--via` or the VPN; on a slow link raise `--connect-timeout` |
 | 7    | TIMEOUT                           | raise `--timeout` (a run in a session goes on after `--wait`: `host ssh exec --attach ID` reads it) |
 | 8    | NO_MATCH, AMBIGUOUS_MATCH         | re-read the file; use exact, unique `--old` text |
