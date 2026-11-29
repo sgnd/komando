@@ -84,17 +84,20 @@ func StartScript(s Start) (string, error) {
 // child the run left still holds the output open), and after the input
 // files and the fifo are gone: a reader that sees exit sees them gone. It
 // is written also after a stop's killed mark, which a stop that signalled
-// nothing takes back (the run ended on its own meanwhile).
+// nothing takes back (the run ended on its own meanwhile). After a stop or
+// the timeout the capper still busy at that point is ended (KILL, it
+// ignores TERM): nothing writes into the folder once exit is there.
 func wrapper(s Start) string {
 	watch, end := watcher(s.Timeout, s.SudoGuard)
 	// the group's TERM (a stop, the timeout) ends the run, not its ending: the
 	// root traps it and hands it to the run (without setsid only the root gets
 	// it); the capper ignores it, so head writes what it holds
-	return `trap '[ -z "$w" ] || kill -TERM $w 2>/dev/null' TERM; echo $$ > "$d/.w"; i=0; while [ ! -e "$d/.go" ] && [ $i -lt 50 ]; do sleep 0.1 2>/dev/null || sleep 1; i=$((i+1)); done; ` +
+	return TreeScript + `; trap '[ -z "$w" ] || kill -TERM $w 2>/dev/null' TERM; echo $$ > "$d/.w"; i=0; while [ ! -e "$d/.go" ] && [ $i -lt 50 ]; do sleep 0.1 2>/dev/null || sleep 1; i=$((i+1)); done; ` +
 		`[ -e "$d/.go" ] || exit 0; rm -f "$d/.w" "$d/.go"; ` +
 		`{ trap '' TERM; head -c ` + strconv.FormatInt(s.LogMax, 10) + ` > "$d/out.log"; n=$(wc -c | tr -d ' '); [ "$n" = 0 ] || echo "$n" > "$d/truncated"; } < "$d/.o" & k=$!; ` +
 		`exec > "$d/.o" 2>&1; umask "$1"; ` + s.Run + `; umask 077; ` + watch + end +
 		`exec > /dev/null 2>&1; i=0; while kill -0 $k 2>/dev/null && [ $i -lt 3 ]; do sleep 1; i=$((i+1)); done; ` +
+		`[ ! -s "$d/killed" ] || ! kill -0 $k 2>/dev/null || { t=$(ks_tree $k); kill -KILL $k $t 2>/dev/null; wait $k 2>/dev/null; }; ` +
 		`rm -f "$d/env" "$d/in" "$d/pw" "$d/.o"; echo $c > "$d/exit.tmp" && mv "$d/exit.tmp" "$d/exit"`
 }
 
