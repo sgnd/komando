@@ -614,7 +614,7 @@ komando queue kafka remove prod-kafka          # komando forgets it; the topics 
 | Error | What it means and what to do |
 |---|---|
 | `QUEUE_CONNECT` | the brokers cannot be reached, or want TLS (`?tls=true`) or a login (`?sasl=`); with `--via`, the advertised addresses must be reachable from there |
-| `QUEUE_AUTH` | check the user, the `sasl=` mechanism and the password (`komando queue KIND show NAME`); SQS: the AWS profile or keys; Pub/Sub: the service account key, or `gcloud auth application-default login` |
+| `QUEUE_AUTH` | check the user, the `sasl=` mechanism and the password (`komando queue PROVIDER show NAME`); SQS: the AWS profile or keys; Pub/Sub: the service account key, or `gcloud auth application-default login` |
 | `AWS_LOGIN_REQUIRED`, `AWS_PROFILE_NOT_FOUND` | SQS: a person runs `komando login aws --profile NAME`, or fix the conn's `aws_profile` option |
 | `QUEUE_DENIED` | the user lacks a Kafka ACL for the topic, group or cluster, a RabbitMQ permission on the vhost or queue, a NATS permission on the subject or the JetStream API, an IAM permission for SQS (`sqs:ReceiveMessage`, ...), or a Pub/Sub role (`roles/pubsub.subscriber`, ...; or the Pub/Sub API is not enabled): ask the admin |
 | `TOPIC_NOT_FOUND`, `CONSUMER_GROUP_NOT_FOUND`, `PARTITION_NOT_FOUND` | check the name with `topic list`, `consumer list` or `topic show` |
