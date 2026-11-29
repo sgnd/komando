@@ -31,7 +31,7 @@ func windowSQLRun(t *testing.T, sql string) ([]string, *out.Error) {
 func windowSQLConn(t *testing.T) {
 	t.Helper()
 	invHome(t)
-	mustRun(t, "conn", "add", "lite", "sqlite://"+filepath.Join(t.TempDir(), "app.db"), "--protected")
+	mustRun(t, "database", "sqlite", "add", "lite", "sqlite://"+filepath.Join(t.TempDir(), "app.db"), "--protected")
 	mustRun(t, "database", "sqlite", "query", "lite", "--write", "--yes", "create table t (name text, token text)")
 	mustRun(t, "database", "sqlite", "query", "lite", "--write", "--yes", "insert into t values ('bob', 'old')")
 }
