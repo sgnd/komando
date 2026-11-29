@@ -9,7 +9,6 @@ import (
 	"io"
 	"net/url"
 	"os/exec"
-	"runtime"
 	"strings"
 	"sync"
 	"time"
@@ -332,11 +331,11 @@ var askLoginOnScreen = func(cl *call, text string) (pw string, given, shown bool
 	if cl.getenv("KOMANDO_NO_DIALOG") != "" || cl.getenv("SSH_CONNECTION") != "" || cl.getenv("SSH_TTY") != "" {
 		return "", false, false
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
+	ctx, cancel := context.WithTimeout(context.Background(), windowWait)
 	defer cancel()
-	switch runtime.GOOS {
+	switch desktopOS {
 	case "darwin":
-		b, err := exec.CommandContext(ctx, "/usr/bin/osascript", appleScriptArgs(loginDialogScript, text)...).Output()
+		b, err := loginDialogCmd(ctx, "/usr/bin/osascript", text).Output()
 		var ee *exec.ExitError
 		if err != nil && !errors.As(err, &ee) {
 			return "", false, false
@@ -348,13 +347,9 @@ var askLoginOnScreen = func(cl *call, text string) (pw string, given, shown bool
 		if cl.getenv("DISPLAY") == "" && cl.getenv("WAYLAND_DISPLAY") == "" {
 			return "", false, false
 		}
-		if z := systemTool("zenity"); z != "" {
-			b, err := exec.CommandContext(ctx, z, "--entry", "--hide-text", "--title=komando: password", "--text="+text, "--ok-label=Log in", "--cancel-label=Cancel", "--no-markup", "--timeout=120").Output()
-			noteGaveUp(text, zenityTimedOut(err))
-			return strings.TrimSuffix(string(b), "\n"), err == nil, true
-		}
-		if k := systemTool("kdialog"); k != "" {
-			b, err := exec.CommandContext(ctx, k, "--title", "komando: password", "--password", text).Output()
+		if d, ok := findDialogTool(); ok {
+			b, err := d.ask(ctx, "komando: password", text, loginAskPrompt, "Log in", "Cancel")
+			noteGaveUp(text, d.gaveUp(err))
 			return strings.TrimSuffix(string(b), "\n"), err == nil, true
 		}
 	case "windows":
@@ -495,10 +490,25 @@ func connTarget(cl *call, st *store.State, c *store.Conn) askTarget {
 	}
 }
 
-// loginDialogScript is the macOS password window; item 1 of argv is
-// macArgMarker, item 2 the text.
-const loginDialogScript = `on run argv
-set r to display dialog (item 2 of argv) with title "komando: password" default answer "" with hidden answer buttons {"Cancel", "Log in"} default button "Log in" cancel button "Cancel" giving up after 120 with icon caution
+// loginAskPrompt asks for the password in the Linux and BSD window.
+const loginAskPrompt = "Type the password to log in:"
+
+// loginDialogCmd is the run of osascript (prog) that shows the macOS
+// password window: the script on its command line, the text on stdin.
+func loginDialogCmd(ctx context.Context, prog, text string) *exec.Cmd {
+	cmd := exec.CommandContext(ctx, prog, "-e", loginDialogScript)
+	cmd.Stdin = strings.NewReader(text)
+	return cmd
+}
+
+// loginDialogScript is the macOS password window; it reads its text on
+// stdin, as UTF-8.
+const loginDialogScript = `use framework "Foundation"
+use scripting additions
+on run
+set d to current application's NSFileHandle's fileHandleWithStandardInput()'s readDataToEndOfFile()
+set t to (current application's NSString's alloc()'s initWithData:d encoding:(current application's NSUTF8StringEncoding)) as text
+set r to display dialog t with title "komando: password" default answer "" with hidden answer buttons {"Cancel", "Log in"} default button "Log in" cancel button "Cancel" giving up after 120 with icon caution
 if gave up of r then return "gave up"
 return (button returned of r) & linefeed & (text returned of r)
 end run`

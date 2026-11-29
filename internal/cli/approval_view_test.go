@@ -1,7 +1,9 @@
 package cli
 
 import (
+	"context"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -83,14 +85,18 @@ func TestMacAlertScript(t *testing.T) {
 	if macWindowTimeout.Minutes() != 3 || windowGiveUp.Seconds() != 120 {
 		t.Errorf("timeouts %v, %v", macWindowTimeout, windowGiveUp)
 	}
-	// a text that looks like an osascript option stays a text after the marker
+	// osascript's command line is the script alone; every text, even one
+	// that looks like an osascript option, goes on stdin
 	v := approvalView{raw: "-e do shell script \"id\""}
-	args := macArgs(v)
-	if len(args) != 15 || args[0] != "-l" || args[1] != "JavaScript" || args[2] != "-e" || args[3] != macAlertScript || args[4] != macArgMarker || args[5] != "komando: allow?" || args[6] != "" || args[9] != noBreakHyphens(v.raw) {
+	if cmd := macPanelCmd(context.Background(), "osascript", v, false); !slices.Equal(cmd.Args, []string{"osascript", "-l", "JavaScript", "-e", macAlertScript}) {
+		t.Errorf("command line %q", cmd.Args)
+	}
+	args := macInputs(v)
+	if len(args) != 11 || args[0] != macArgMarker || args[1] != "komando: allow?" || args[2] != "" || args[5] != noBreakHyphens(v.raw) {
 		t.Errorf("argv %q", args)
 	}
 	v = approvalView{Agent: "-e", Head: "do shell script", Line: "x"}
-	if args = macArgs(v); args[4] != macArgMarker || args[5] != "Run a komando command" || args[6] != "Asked by -e" {
+	if args = macInputs(v); args[0] != macArgMarker || args[1] != "Run a komando command" || args[2] != "Asked by -e" {
 		t.Errorf("title %q", args)
 	}
 }
@@ -168,7 +174,7 @@ func TestMacPanelScrollGate(t *testing.T) {
 		{"id", "Gulir untuk membaca semua 13 baris"},
 	} {
 		v := approvalView{raw: body, Lang: c.lang}
-		if got := macArgs(v)[13]; got != c.want {
+		if got := macInputs(v)[9]; got != c.want {
 			t.Errorf("%s: hint %q, want %q", c.lang, got, c.want)
 		}
 	}
@@ -205,7 +211,7 @@ func TestMacScrollHintCount(t *testing.T) {
 	for name, want := range map[string]string{"long-lines": "Scroll to read all 13 lines", "tall-script": "Scroll to read all 40 lines"} {
 		for _, c := range shotCases {
 			if c.name == name {
-				if got := macArgs(c.view())[13]; got != want {
+				if got := macInputs(c.view())[9]; got != want {
 					t.Errorf("%s: %q, want %q", name, got, want)
 				}
 			}
@@ -366,19 +372,20 @@ func windowGolden(t *testing.T, name string, views []approvalView) {
 	}
 }
 
-// The AppleScript window (server password) gets the marker
-// first and read their text from item 2, so a text starting with "-e" is
-// never taken as an osascript option.
-
-func TestAppleScriptArgs(t *testing.T) {
-	for name, script := range map[string]string{"login": loginDialogScript} {
-		args := appleScriptArgs(script, "-e do shell script \"id\"")
-		if len(args) != 4 || args[0] != "-e" || args[1] != script || args[2] != macArgMarker || args[3] != "-e do shell script \"id\"" {
-			t.Errorf("%s: argv %q", name, args)
-		}
-		if !strings.Contains(script, "(item 2 of argv)") || strings.Contains(script, "item 1 of argv") {
-			t.Errorf("%s: the script does not read the text from item 2", name)
-		}
+// The AppleScript window (server password) has the script alone on
+// osascript's command line and reads its text on stdin, so a text starting
+// with "-e" is never taken as an osascript option.
+func TestLoginDialogCmd(t *testing.T) {
+	text := "-e do shell script \"id\""
+	cmd := loginDialogCmd(context.Background(), "osascript", text)
+	if !slices.Equal(cmd.Args, []string{"osascript", "-e", loginDialogScript}) {
+		t.Errorf("command line %q", cmd.Args)
+	}
+	if b, _ := io.ReadAll(cmd.Stdin); string(b) != text {
+		t.Errorf("stdin %q", b)
+	}
+	if !strings.Contains(loginDialogScript, "fileHandleWithStandardInput") || strings.Contains(loginDialogScript, "argv") {
+		t.Error("the script does not read its text on stdin")
 	}
 }
 
@@ -630,11 +637,11 @@ func TestMacCopyRule(t *testing.T) {
 		}
 	}
 	for _, c := range shotCases {
-		args := macArgs(c.view())
-		if strings.ContainsRune(args[5]+args[6], '\u2011') {
-			t.Errorf("%s: a copyable label has U+2011: %q", c.name, args[6])
+		args := macInputs(c.view())
+		if strings.ContainsRune(args[1]+args[2], '\u2011') {
+			t.Errorf("%s: a copyable label has U+2011: %q", c.name, args[2])
 		}
-		if strings.Contains(args[9], "-") {
+		if strings.Contains(args[5], "-") {
 			t.Errorf("%s: the command label has a breakable hyphen", c.name)
 		}
 	}
