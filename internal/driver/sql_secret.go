@@ -1,10 +1,10 @@
 package driver
 
 import (
-	"regexp"
 	"slices"
 	"sort"
 	"strings"
+	"unicode"
 )
 
 // The statement window hides a password literal in user statements and a
@@ -13,14 +13,71 @@ import (
 // is a stored or compared value that cannot become code; anything komando
 // is not sure of shows in clear, so the window never hides text that runs.
 
-// secretColumn in a column name makes its value secret.
-var secretColumn = regexp.MustCompile(`(?i)password|passwd|pwd|secret|token|api_?key|passphrase|master_?key|access_?key|private_?key|account_?key`)
+// secretWords make a column secret-named when they are the last part of
+// its name: refresh_token, clientSecret, but not token_type. key counts
+// only after one of keyOwners: api_key and apiKey, but not public_key.
+var secretWords = map[string]bool{
+	"password": true, "passwd": true, "pwd": true, "secret": true, "token": true, "passphrase": true,
+	"apikey": true, "masterkey": true, "accesskey": true, "privatekey": true, "accountkey": true, "secretkey": true,
+}
+
+var keyOwners = map[string]bool{"api": true, "master": true, "access": true, "private": true, "account": true, "secret": true}
+
+// secretName reports whether the column name (as typed, quotes removed)
+// ends in a secret word. The name is cut into parts at _ and at changes of
+// case: apiKey and api_key end in key, token_type ends in type.
+func secretName(name string) bool {
+	var parts []string
+	var cur []rune
+	r := []rune(name)
+	for i, c := range r {
+		cut := i > 0 && unicode.IsUpper(c) && (unicode.IsLower(r[i-1]) || unicode.IsDigit(r[i-1]) ||
+			unicode.IsUpper(r[i-1]) && i+1 < len(r) && unicode.IsLower(r[i+1]))
+		if c == '_' || cut {
+			if len(cur) > 0 {
+				parts = append(parts, strings.ToLower(string(cur)))
+			}
+			cur = nil
+			if c == '_' {
+				continue
+			}
+		}
+		cur = append(cur, c)
+	}
+	if len(cur) > 0 {
+		parts = append(parts, strings.ToLower(string(cur)))
+	}
+	n := len(parts)
+	return n > 0 && secretWords[parts[n-1]] || n > 1 && parts[n-1] == "key" && keyOwners[parts[n-2]]
+}
+
+// passwordPlugins are the MySQL and MariaDB plugins whose AS or USING
+// value is a password hash; any other plugin's value (an OS user, a PAM
+// service or mapping, a directory name) shows in clear.
+var passwordPlugins = map[string]bool{
+	"mysql_native_password": true, "caching_sha2_password": true, "sha256_password": true,
+	"mysql_old_password": true, "ed25519": true, "parsec": true,
+}
+
+// unsure reports whether sql holds a character that servers may read as
+// the end of a line comment where komando does not: a control character
+// other than tab, \n and \r\n, or a Unicode line or paragraph separator.
+func unsure(sql string) bool {
+	for i, r := range sql {
+		switch {
+		case r == '\t', r == '\n', r == '\r' && i+1 < len(sql) && sql[i+1] == '\n':
+		case unicode.IsControl(r), r == 0x2028, r == 0x2029:
+			return true
+		}
+	}
+	return false
+}
 
 // HideSecrets is sql with the content of each literal in the two positions
 // replaced by mask; the quotes stay. Everything else is as typed.
 func HideSecrets(kind, sql, mask string) string {
 	d, ok := dialects[kind]
-	if !ok || strings.Contains(sql, `\`) || kind == "clickhouse" && strings.Contains(sql, "$") {
+	if !ok || strings.Contains(sql, `\`) || kind == "clickhouse" && strings.Contains(sql, "$") || unsure(sql) {
 		return sql
 	}
 	_, stmts, err := splitSQL(sql, d)
@@ -230,27 +287,36 @@ func (h *hider) setPassword(ts []token) bool {
 
 // identified hides the password of IDENTIFIED [WITH|VIA plugin]
 // BY|AS|USING [PASSWORD] 'x' [REPLACE 'old'] at k (MySQL, MariaDB and
-// ClickHouse; AS, USING, VIA and BY PASSWORD are MySQL's and MariaDB's).
+// ClickHouse; AS, USING, VIA and BY PASSWORD are MySQL's and MariaDB's,
+// and AS and USING only for a plugin of passwordPlugins), and in
+// ClickHouse each further , type BY 'x' of the list of methods.
 func (h *hider) identified(ts []token, k int) {
 	k++
-	plugin := false
+	plugin := ""
 	if k+1 < len(ts) && (ts[k].word == "WITH" || h.kind == "mysql" && ts[k].word == "VIA") && (ts[k+1].word != "" || h.quote(ts[k+1])) {
-		plugin = true
+		plugin = strings.ToLower(nameOf(ts[k+1]))
+		if ts[k+1].word == "" {
+			plugin = strings.ToLower(ts[k+1].str)
+		}
 		k += 2
 	}
 	switch {
 	case k >= len(ts):
 		return
 	case ts[k].word == "BY":
-	case plugin && h.kind == "mysql" && (ts[k].word == "AS" || ts[k].word == "USING"):
+	case passwordPlugins[plugin] && h.kind == "mysql" && (ts[k].word == "AS" || ts[k].word == "USING"):
 	default:
 		return
 	}
 	k++
-	if !plugin && h.kind == "mysql" && k < len(ts) && ts[k].word == "PASSWORD" {
+	if plugin == "" && h.kind == "mysql" && k < len(ts) && ts[k].word == "PASSWORD" {
 		k++
 	}
-	h.replaced(ts, h.mark(ts, k))
+	q := h.mark(ts, k)
+	h.replaced(ts, q)
+	for h.kind == "clickhouse" && q >= 0 && q+3 < len(ts) && ts[q+1].punct == ',' && wordTok(ts[q+2]) && ts[q+3].word == "BY" {
+		q = h.mark(ts, q+4)
+	}
 }
 
 // replaced hides the old password of MySQL's REPLACE 'old' after the
@@ -273,6 +339,8 @@ func (h *hider) options(ts []token, k int, secret ...string) int {
 			k++
 		case h.kind == "sqlserver" && (t.word == "HASHED" || t.word == "MUST_CHANGE" || t.word == "UNLOCK"):
 			k++
+		case h.kind == "snowflake" && t.word == "WITH" && k+2 < len(ts) && ts[k+1].word == "TAG" && ts[k+2].punct == '(':
+			k = group(ts, k+2)
 		case wordTok(t) && k+2 < len(ts) && ts[k+1].punct == '=':
 			if q := h.literal(ts, k+2); q >= 0 {
 				if slices.Contains(secret, t.word) {
@@ -281,6 +349,8 @@ func (h *hider) options(ts []token, k int, secret ...string) int {
 				k = q + 1
 			} else if v := ts[k+2]; v.word != "" || v.punct == '\'' {
 				k += 3
+			} else if h.kind == "snowflake" && v.punct == '(' {
+				k = group(ts, k+2)
 			} else {
 				return k
 			}
@@ -289,6 +359,16 @@ func (h *hider) options(ts []token, k int, secret ...string) int {
 		}
 	}
 	return k
+}
+
+// group is the index after the ) that closes the ( at k.
+func group(ts []token, k int) int {
+	for j := k + 1; j < len(ts); j++ {
+		if ts[j].punct == ')' && ts[j].depth == ts[k].depth {
+			return j + 1
+		}
+	}
+	return len(ts) + 1 // unclosed: the list does not run to its end
 }
 
 // wordTok is a word that is not a quoted name.
@@ -372,7 +452,7 @@ func (h *hider) columns(ts []token) {
 		return
 	}
 	for k := 1; k+1 < len(ts); k++ {
-		if ts[k].punct != '=' || ts[k-1].word == "" || !secretColumn.MatchString(nameOf(ts[k-1])) {
+		if ts[k].punct != '=' || ts[k-1].word == "" || !secretName(h.name(ts[k-1])) {
 			continue
 		}
 		c := k - 1
@@ -409,7 +489,7 @@ func (h *hider) values(ts []token) {
 		if k >= len(ts) || ts[k].word == "" {
 			return
 		}
-		secret = append(secret, secretColumn.MatchString(nameOf(ts[k])))
+		secret = append(secret, secretName(h.name(ts[k])))
 		if k++; k < len(ts) && ts[k].punct == ',' {
 			k++
 			continue
@@ -442,6 +522,14 @@ func (h *hider) values(ts []token) {
 			h.mark(ts, it[0])
 		}
 	}
+}
+
+// name is the name t as typed, without its quotes.
+func (h *hider) name(t token) string {
+	if t.word == "\x00ident" {
+		return h.src[t.at+1 : t.end-1]
+	}
+	return h.src[t.at:t.end]
 }
 
 // apply is the text with every hidden span replaced by mask.
