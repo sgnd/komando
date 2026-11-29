@@ -52,8 +52,8 @@ Inventory:
 
 Access:
   credential   Saved passwords, tokens, SSH keys and server CAs
-  login        Log in once to a server or a cloud account (person only)
-  logout       End server logins kept by `komando login` (--all for every one)
+  login        Log in to a cloud account (person only)
+  logout       End a cloud login
   secret       Check or copy a saved password or token
   vpn          VPNs komando connects when a path needs one: add, connect, check
 
@@ -1668,7 +1668,7 @@ Settings:
   mask_personal    protected | all | off
       where AI agents see email addresses, phone numbers, card numbers and IBANs hidden: on protected servers and conns (the default), on all, or nowhere (less needs --yes)
   login_for        duration
-      how long `komando login SERVER` keeps a server's login for later commands (an AI agent's too)
+      how long `komando test TARGET` keeps a server's login for later commands (an AI agent's too)
   approval_languageauto | en | id
       the language of the approval window: auto follows the system language (Indonesian when it is id, else English)
   vpn_idle         duration, 0 = never
@@ -9169,27 +9169,21 @@ Global Flags (all of them: komando --help):
 ### komando login --help
 exit 0
 --- stdout
-Type the password and code once; for 8 hours your commands and your AI
-agent reuse that login. The safety rules, approvals and history of each
-command stay the same.
+komando login aws logs in to AWS IAM Identity Center (SSO).
 
 Safety: only a person at a terminal can run it.
 
-`komando logout SERVER` ends it sooner, and `komando status` lists the kept
-logins. A login to a jump host covers every server behind it. The 8 hours
-come from the login_for setting.
-
-komando login aws logs in to AWS IAM Identity Center (SSO).
+A server's login is kept by `komando test TARGET`, and `komando test --end`
+ends it.
 
 Usage:
-  komando login [SERVER] [flags]
+  komando login [flags]
   komando login [command]
 
 Examples:
-  komando login web1      # answer the code once; AI agents can then use web1
-  komando login web1 --dry-run
-  komando logout web1
-  komando login aws --profile prod
+  komando login aws --profile prod       # opens the browser; confirm the code shown
+  komando login aws                      # the profile in AWS_PROFILE, else default
+  komando login aws --profile prod --dry-run   # which sign-in page, without logging in
 
 Available Commands:
   aws         Log in to AWS IAM Identity Center for a profile (person only)
@@ -9247,29 +9241,25 @@ Global Flags (all of them: komando --help):
 ### komando logout --help
 exit 0
 --- stdout
-Ends what `komando login SERVER` keeps: the connection closes, and later
-commands to that server log in again (a two-factor server asks a person).
-`komando status` lists the logins that are kept. `komando logout aws` ends
-an AWS IAM Identity Center (SSO) login.
+komando logout aws ends an AWS IAM Identity Center (SSO) login.
 
-Safety: a change; try it with --dry-run first; on a protected server or
-conn, a person's yes (--yes) as well.
+Safety: a change; try it with --dry-run first.
+
+A server's login ends with `komando test --end`.
 
 Usage:
-  komando logout [SERVER...] [flags]
+  komando logout [flags]
   komando logout [command]
 
 Examples:
-  komando logout web1
-  komando logout web1 --dry-run
-  komando logout --all
   komando logout aws --profile prod
+  komando logout aws --all
+  komando logout aws --profile prod --dry-run
 
 Available Commands:
   aws         End an AWS IAM Identity Center (SSO) login
 
 Flags:
-      --all[=true|false]    end every kept server login
   -h, --help[=true|false]   help for logout
 
 Global Flags (all of them: komando --help):
@@ -13759,7 +13749,7 @@ exit 0
 --- stdout
 Lists what still runs after the command that started it ended: VPN sessions
 (from vpn KIND start, or started by a command), server logins kept by
-`komando login SERVER`, AWS IAM Identity Center (SSO) logins of the profiles
+`komando test TARGET`, AWS IAM Identity Center (SSO) logins of the profiles
 in ~/.aws/config and when they end, tunnels, and the exec sessions started
 on servers. Nothing is contacted, so it is quick and works offline. An exec
 session is listed until `komando host ssh exec TARGET --attach ID --remove`
