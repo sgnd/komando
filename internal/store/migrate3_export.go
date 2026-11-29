@@ -19,13 +19,16 @@ import (
 // oldExportFields names each field of these format-2 entries that names a
 // vault secret the way format 2 did, as "host web1 password_ref". It reads
 // the fields the move maps (planner.host, conn, vpn and the key
-// passphrases) with the move's own reader (parseRef), so an import tells
-// an old file by what the move would rewrite (TestOldExportFieldsMatchMove).
-// It names fields, never values.
+// passphrases; TestOldExportFieldsMatchMove) with OldReference, the check a
+// v0.18 store refuses with: it matches every name v0.17 could save, and a
+// value it does not match ("secret:a b") is plain text this release stores
+// and exports. A server that logs in with a key and names an old password
+// counts too, though the move leaves that password unused. It names
+// fields, never values.
 func oldExportFields(hosts []*Host, conns []*Conn, vpns []*Vpn, keyPassphrases map[string]string) []string {
 	var fs []string
 	old := func(entry, field, ref string) {
-		if p, _ := parseRef(ref); p == "secret" {
+		if _, isOld := OldReference(ref); isOld {
 			fs = append(fs, entry+" "+field)
 		}
 	}
@@ -90,8 +93,11 @@ func RefuseOldExport(file string, hosts []*Host, conns []*Conn, vpns []*Vpn, key
 		return nil
 	}
 	which := strings.Join(fs, ", ")
-	if len(fs) > 3 {
-		which = fmt.Sprintf("%s and %d more fields", strings.Join(fs[:3], ", "), len(fs)-3)
+	switch more := len(fs) - 3; {
+	case more == 1:
+		which = strings.Join(fs[:3], ", ") + " and 1 more field"
+	case more > 1:
+		which = fmt.Sprintf("%s and %d more fields", strings.Join(fs[:3], ", "), more)
 	}
 	return out.Errf(out.ExitUsage, "REFERENCE_UNSUPPORTED", OldExportFix,
 		"%s was written by komando before v0.18.0 and names secrets in the old reference spelling (%s), which this komando cannot link; nothing was imported",

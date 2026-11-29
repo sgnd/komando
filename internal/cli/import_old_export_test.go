@@ -90,6 +90,23 @@ func TestImportNewExportKeepsReferences(t *testing.T) {
 	}
 }
 
+// A value of this release that only starts with "secret:" and holds no
+// name v0.17 could save is plain text: it exports and imports again.
+func TestImportNewExportPlainSecretText(t *testing.T) {
+	invHome(t)
+	mustRun(t, "host", "ssh", "add", "web9", "deploy@192.0.2.19", "--env", "MODE=secret:a b")
+	file := filepath.Join(t.TempDir(), "backup.json")
+	mustRun(t, "export", "--to", file)
+	invHome(t)
+	d := mustRun(t, "import", "komando", file)
+	if asJSON(d["hosts"]) != `["web9"]` {
+		t.Fatalf("%v", d)
+	}
+	if h := mustState(t).Hosts["web9"]; h == nil || h.Env["MODE"] != "secret:a b" {
+		t.Errorf("web9 %+v", h)
+	}
+}
+
 // One old reference among new ones refuses the whole file, wherever it
 // is: nothing is written.
 func TestImportMixedExportRefused(t *testing.T) {

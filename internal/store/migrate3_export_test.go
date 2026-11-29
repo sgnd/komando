@@ -61,13 +61,16 @@ func TestOldExportFieldsMatchMove(t *testing.T) {
 	}
 }
 
-// A field is old by the move's own reader: secret:NAME is, and so is a
-// name format 2's names could not hold (the move maps it too); the new
-// spelling, an outside store, plain text and an empty field are not.
+// A field is old by the check a v0.18 store refuses with (OldReference):
+// secret:NAME with a name v0.17 could save is. A value no v0.17 name could
+// match ("secret:a b") is plain text to v0.18, which stores and exports it,
+// so it is not; nor are the new spelling, an outside store, plain text and
+// an empty field.
 func TestOldExportFieldsReader(t *testing.T) {
 	for ref, want := range map[string]bool{
 		"secret:web1-pw":     true,
-		"secret:a b":         true,
+		"secret:a b":         false,
+		"secret:a/b":         false,
 		"credential:web1-pw": false,
 		"env:PW":             false,
 		"op://v/i/f":         false,
@@ -95,7 +98,7 @@ func TestRefuseOldExport(t *testing.T) {
 	if !errors.As(err, &oe) || oe.Code != "REFERENCE_UNSUPPORTED" || oe.Exit != out.ExitUsage {
 		t.Fatalf("want REFERENCE_UNSUPPORTED (exit 2), got %v", err)
 	}
-	for _, w := range []string{"old.json", "before v0.18.0", "host a password_ref", "and 1 more fields", "nothing was imported"} {
+	for _, w := range []string{"old.json", "before v0.18.0", "host a password_ref", "and 1 more field)", "nothing was imported"} {
 		if !strings.Contains(oe.Message, w) {
 			t.Errorf("message lacks %q: %s", w, oe.Message)
 		}
@@ -107,5 +110,30 @@ func TestRefuseOldExport(t *testing.T) {
 	}
 	if strings.Contains(oe.Message+oe.Hint, "p1") || strings.Contains(oe.Message+oe.Hint, "secret:") {
 		t.Errorf("the error names a secret: %s / %s", oe.Message, oe.Hint)
+	}
+}
+
+// Five fields or more: the count is plural.
+func TestRefuseOldExportCount(t *testing.T) {
+	var hosts []*Host
+	for _, n := range []string{"a", "b", "c", "d", "e"} {
+		hosts = append(hosts, &Host{Name: n, PasswordRef: "secret:p-" + n})
+	}
+	var oe *out.Error
+	if err := RefuseOldExport("old.json", hosts, nil, nil, nil); !errors.As(err, &oe) || !strings.Contains(oe.Message, "and 2 more fields)") {
+		t.Errorf("%v", err)
+	}
+}
+
+// A server that logs in with a key and still names an old password: the
+// move leaves that password unused (KeyAndPassword in its report), but the
+// import refuses the file all the same. Intended: the import refuses every
+// old name it cannot link, and the documented way in (the v0.17 release,
+// then doctor) takes it.
+func TestRefuseOldExportKeyHostPassword(t *testing.T) {
+	h := &Host{Name: "db1", Key: "deploy", PasswordRef: "secret:db1-pw"}
+	var oe *out.Error
+	if err := RefuseOldExport("old.json", []*Host{h}, nil, nil, nil); !errors.As(err, &oe) || !strings.Contains(oe.Message, "host db1 password_ref") {
+		t.Errorf("want the file refused, got %v", err)
 	}
 }

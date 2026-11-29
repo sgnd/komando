@@ -232,7 +232,10 @@ names: the store move turns each into a credential from the whole store (a
 password two users share becomes one credential for each), and one file
 does not hold that. So the import refuses such a file whole with
 `REFERENCE_UNSUPPORTED`. The error names the fields, never a value, and
-nothing is imported. A v0.17 file without such a name imports as usual.
+nothing is imported. Every such name counts, also the password of a server
+that logs in with a key, which the move would leave unused. A v0.17 file
+without such a name imports as usual, and so does a value of this release
+that only starts with `secret:` but holds no such name (`secret:a b`).
 
 To bring it in, import it with the last v0.17 release into a folder of its
 own, move that folder, and export it again:
