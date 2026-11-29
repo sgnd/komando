@@ -110,6 +110,45 @@ q() { local o; o=$("$@") || { echo "  step failed: ${*:2}"; echo "$o" | head -c 
 # wait_port PORT: until something listens on 127.0.0.1:PORT (at most 30s)
 wait_port() { for _ in $(seq 1 30); do nc -z 127.0.0.1 "$1" 2>/dev/null && return 0; sleep 1; done; }
 
+# wait_sshd PORT: until the sshd behind 127.0.0.1:PORT sends its banner (an open port is not enough: Docker accepts before sshd runs); at most 60s
+wait_sshd() {
+  local l
+  for _ in $(seq 1 30); do
+    l=$( { exec 3<>"/dev/tcp/127.0.0.1/$1" && read -r -t 2 l <&3 && echo "$l"; } 2>/dev/null ) || true
+    case "$l" in SSH-*) return 0 ;; esac
+    sleep 2
+  done
+  echo "  lab: no sshd banner on 127.0.0.1:$1 after 60s" >&2; return 1
+}
+
+# wait_k3s SERVICE: before the first dial: the node is Ready, the default ServiceAccount exists
+# (a new cluster makes no pod before it) and the bastion's sshd answers; at most 2 minutes each
+wait_k3s() {
+  local i
+  for i in $(seq 1 60); do
+    DC exec -T "$1" kubectl get nodes 2>/dev/null | grep -q " Ready" && break
+    if [ "$i" = 60 ]; then echo "  lab: the $1 node is not Ready after 120s" >&2; return 1; fi
+    sleep 2
+  done
+  for i in $(seq 1 60); do
+    DC exec -T "$1" kubectl get serviceaccount default >/dev/null 2>&1 && break
+    if [ "$i" = 60 ]; then echo "  lab: $1 has no default ServiceAccount after 120s" >&2; return 1; fi
+    sleep 2
+  done
+  wait_sshd "$E2E_SSH_BASTION"
+}
+
+# wait_k8s_via_bastion CONN: until komando reaches the cluster CONN through the bastion (6 tries, 5s apart)
+wait_k8s_via_bastion() {
+  local i o
+  for i in $(seq 1 6); do
+    o=$($K cluster kubernetes raw "$1" -- get nodes 2>&1) && return 0
+    sleep 5
+  done
+  echo "  lab: komando cannot reach $1 through the bastion after 6 tries; last output:" >&2
+  echo "$o" | head -c 600 >&2; echo >&2; return 1
+}
+
 lab_up() {
   [ "${#SERVICES[@]}" -gt 0 ] || return 0
   echo "==> start containers: ${SERVICES[*]}"
