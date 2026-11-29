@@ -18,10 +18,16 @@ const (
 // for the write, so the text was read.
 func checkHandedForms(t *testing.T, forms []string) {
 	t.Helper()
+	checkHandedWith(t, forms, handedHarmless, handedWrite)
+}
+
+// checkHandedWith is checkHandedForms with its own harmless text and write.
+func checkHandedWith(t *testing.T, forms []string, harmless, write string) {
+	t.Helper()
 	home, _ := guardLineHome(t)
 	for _, f := range forms {
-		checkLines(t, home, home, []string{strings.ReplaceAll(f, "CMD", handedHarmless)}, false)
-		checkRefusedBy(t, home, home, []string{strings.ReplaceAll(f, "CMD", handedWrite)}, keptAway)
+		checkLines(t, home, home, []string{strings.ReplaceAll(f, "CMD", harmless)}, false)
+		checkRefusedBy(t, home, home, []string{strings.ReplaceAll(f, "CMD", write)}, keptAway)
 	}
 }
 
@@ -81,4 +87,18 @@ func TestGuardProcessSubstitutionIsRead(t *testing.T) {
 		`source <(kubectl completion bash)`,
 		`diff <(sort /tmp/a) <(sort /tmp/b)`,
 	}, false)
+}
+
+// env -S splits its text into the program and its words: a writer there
+// is checked as on a line of its own, also glued to -S. (env -i is
+// refused on its own: it clears the variables the guard knows an agent by.)
+func TestGuardEnvSplitTextIsRead(t *testing.T) {
+	checkHandedWith(t, []string{
+		`env -S 'CMD'`,
+		`env -S'CMD'`,
+		`env -uX -S 'CMD'`,
+		`env -S 'CMD' /tmp/more`,
+		`/usr/bin/env -S "CMD"`,
+	}, `tee /tmp/out`, `tee ~/.komando/state.json`)
+	checkHandedWith(t, []string{`env -S 'CMD'`}, `cp /tmp/a /tmp/b`, `cp /tmp/a ~/.komando/state.json`)
 }
