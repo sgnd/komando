@@ -466,7 +466,7 @@ func ftpErr(err error, t driver.Target) error {
 	if errors.As(err, &te) {
 		switch te.Code {
 		case ftp.StatusNotLoggedIn:
-			return out.Errf(out.ExitConnect, "STORAGE_AUTH", "check the user in the conn URL and its --password-ref", "login refused: %s", te.Msg)
+			return out.Errf(out.ExitConnect, "STORAGE_AUTH", "check the user in the conn URL and its --credential", "login refused: %s", te.Msg)
 		case ftp.StatusFileUnavailable:
 			return out.Errf(out.ExitNotFound, "OBJECT_NOT_FOUND", "list files with `komando storage s3 object list NAME [PREFIX]`", "%s", te.Msg)
 		}

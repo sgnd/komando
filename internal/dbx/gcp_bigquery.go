@@ -35,7 +35,7 @@ func bqCredentials(key string, plain *http.Client, onGoogle bool) (*google.Crede
 	if key != "" {
 		creds, err := google.CredentialsFromJSONWithType(tctx, []byte(key), google.ServiceAccount, bqScope)
 		if err != nil {
-			return nil, out.Errf(out.ExitConnect, "DB_AUTH", "the --password-ref of a bigquery conn holds a service account key (the JSON file from the console), or leave it out to use gcloud's login",
+			return nil, out.Errf(out.ExitConnect, "DB_AUTH", "the --credential of a bigquery conn holds a service account key (the JSON file from the console), or leave it out to use gcloud's login",
 				"bigquery: the stored key is not a service account key: %v", err)
 		}
 		return creds, nil
@@ -49,7 +49,7 @@ func bqCredentials(key string, plain *http.Client, onGoogle bool) (*google.Crede
 	}
 	if err != nil {
 		return nil, out.Errf(out.ExitConnect, "DB_AUTH",
-			"log in with `gcloud auth application-default login`, or store a service account key with `komando credential token add NAME < key.json` and pass --password-ref credential:NAME",
+			"log in with `gcloud auth application-default login`, or store a service account key with `komando credential token add NAME < key.json` and pass --credential NAME",
 			"bigquery: no Google Cloud login: %v", err)
 	}
 	return creds, nil
@@ -167,7 +167,7 @@ func bigqueryErr(err error) error {
 	low := strings.ToLower(e.Msg)
 	switch {
 	case e.Status == http.StatusUnauthorized:
-		return out.Errf(out.ExitConnect, "DB_AUTH", "log in again with `gcloud auth application-default login`, or check the service account key in --password-ref", "%s", e)
+		return out.Errf(out.ExitConnect, "DB_AUTH", "log in again with `gcloud auth application-default login`, or check the service account key in --credential", "%s", e)
 	case e.Reason == "responseTooLarge": // sent with 403, so before the rights
 		return out.Errf(out.ExitRemote, "DB_ERROR", "the result is too large to return: add LIMIT, or select fewer columns", "%s", e)
 	case e.Reason == "billingNotEnabled": // 403 too

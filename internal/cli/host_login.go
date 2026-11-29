@@ -19,14 +19,14 @@ import (
 //   - ask: a person types the password at every connect; komando never
 //     stores it (login_ask.go)
 //   - password: a stored password, from --ask-password (typed now) or
-//     --password-ref; a server names no key then
+//     --credential; a server names no key then
 //   - key (servers): a key komando names (--key or --identity), with a
 //     stored password after it if the server has one
 //   - agent (servers): ssh-agent and the keys in ~/.ssh only
 //   - none (conns): komando sends no password of its own (the URL's own
 //     login, a cloud login, or none)
 //
-// The settings say it on their own too (--key gives key, --password-ref
+// The settings say it on their own too (--key gives key, --credential
 // gives password); --login makes it explicit and clears what would
 // contradict it. Only "ask" is stored as such (Login).
 
@@ -40,7 +40,7 @@ var (
 // loginFlagUsage is the one usage text of --login (command standard
 // S-5.11), on host add/edit and the add and edit of a type.
 const loginFlagUsage = "how komando logs in, as show names it: ask (a person types the password at every connect; never stored), " +
-	"password (a stored one: with --ask-password or --password-ref); a server also takes key (with --key or --identity) " +
+	"password (a stored one: with --ask-password or --credential); a server also takes key (with --key or --identity) " +
 	"and agent (ssh-agent and ~/.ssh only), a conn none (no password of komando's own)"
 
 // loginCompletions are loginModes with what each means, for the shell;
@@ -48,13 +48,13 @@ const loginFlagUsage = "how komando logs in, as show names it: ask (a person typ
 var (
 	loginCompletions = []string{
 		store.LoginModeAsk + "\ta person types the password at every connect; never stored",
-		store.LoginModePassword + "\ta stored password (--ask-password or --password-ref)",
+		store.LoginModePassword + "\ta stored password (--ask-password or --credential)",
 		store.LoginModeKey + "\ta key komando names (--key or --identity)",
 		store.LoginModeAgent + "\tssh-agent and the keys in ~/.ssh",
 	}
 	connLoginCompletions = []string{
 		store.LoginModeAsk + "\ta person types the password at every connect; never stored",
-		store.LoginModePassword + "\ta stored password (--ask-password or --password-ref)",
+		store.LoginModePassword + "\ta stored password (--ask-password or --credential)",
 		store.LoginModeNone + "\tno password of komando's own (the URL's login, a cloud login)",
 	}
 )
@@ -67,12 +67,8 @@ func loginUsage(hint, format string, a ...any) *out.Error {
 
 // errAskStored: --login ask with a stored password.
 func errAskStored(kind, name string) *out.Error {
-	flag, value := "--password-ref", "REF" // a server's flag; an entry of a type takes --credential
-	if kind == "conn" {
-		flag, value = "--credential", "NAME"
-	}
-	return loginUsage("keep one: `"+entryVerbCmd(nil, kind, name, "edit")+" --login ask` (nothing stored), or "+flag+" "+value+" / --ask-password without --login ask",
-		"--login ask keeps no password, so it cannot go with a stored one (%s, --ask-password)", flag)
+	return loginUsage("keep one: `"+entryVerbCmd(nil, kind, name, "edit")+" --login ask` (nothing stored), or --credential NAME / --ask-password without --login ask",
+		"--login ask keeps no password, so it cannot go with a stored one (--credential, --ask-password)")
 }
 
 // checkLogin refuses a stored login komando does not know, and a
@@ -128,7 +124,7 @@ func loginConflict(fl *pflag.FlagSet, name, login string, askPw, add bool) error
 				"--login password logs in with the stored password, no key")
 		}
 		if add && !stored {
-			return loginUsage("add --ask-password (type it now, hidden) or --password-ref REF", "--login password needs the password")
+			return loginUsage("add --ask-password (type it now, hidden) or --credential NAME", "--login password needs the password")
 		}
 	case store.LoginModeKey:
 		if add && !named {
@@ -136,7 +132,7 @@ func loginConflict(fl *pflag.FlagSet, name, login string, askPw, add bool) error
 		}
 	case store.LoginModeAgent:
 		if stored || named {
-			return loginUsage("leave out --key, --identity, --password-ref and --ask-password, or pick the --login they give",
+			return loginUsage("leave out --key, --identity, --credential and --ask-password, or pick the --login they give",
 				"--login agent logs in with ssh-agent and ~/.ssh only")
 		}
 	}
@@ -167,7 +163,7 @@ func applyLogin(h *store.Host, mode string) error {
 	case mode == store.LoginModeKey:
 		return loginUsage("add --key NAME (see `komando credential key list`) or --identity PATH", "%s has no key", h.Name)
 	case mode == store.LoginModePassword:
-		return loginUsage("add --ask-password (type it now, hidden) or --password-ref REF", "%s has no stored password", h.Name)
+		return loginUsage("add --ask-password (type it now, hidden) or --credential NAME", "%s has no stored password", h.Name)
 	default:
 		return fmt.Errorf("--login %s left %s logging in with %s", mode, h.Name, got) // a bug: applyLogin clears what contradicts mode
 	}

@@ -576,7 +576,7 @@ komando database postgres user edit prod-db app_ro --credential app-ro-pass-2 --
 komando database mysql user add staging-db app --credential app-pass --from-host '10.0.%' --allow-dangerous
 ```
 
-`user add` and `user edit` work on PostgreSQL, MySQL, SQL Server, Oracle and
+`database KIND user add` and `database KIND user edit` work on PostgreSQL, MySQL, SQL Server, Oracle and
 ClickHouse. PostgreSQL gets a SCRAM-SHA-256 verifier and ClickHouse a salted
 SHA-256 hash, both computed by komando, so the password never reaches those
 servers or their logs (`log_statement`, `pg_stat_activity`, `query_log`).
@@ -602,7 +602,7 @@ To change the password of the conn's own user, see [Rotate passwords](rotate.md)
   rights, and dropping a user are stopped for an AI agent or a script until
   a person agrees and it adds `--allow-dangerous` (`POLICY_BLOCKED` without
   it). On a protected conn it also needs `--yes`. At your terminal komando
-  asks you instead: you type the user's name for `user add`, `user edit`
+  asks you instead: you type the user's name for `database KIND user add`, `database KIND user edit`
   and a statement that drops users, and the conn's name for the others.
 - A password typed in a `query` statement (`create role ... password '...'`)
   is on the command line, and the server receives it in clear, where its
@@ -1017,7 +1017,7 @@ komando database snowflake query analytics --write --allow-dangerous "select sys
     Snowflake must know the public half: `ALTER USER APP_RO SET
     RSA_PUBLIC_KEY = '...'`. Store the key without a passphrase (the vault
     encrypts it): `openssl pkcs8 -topk8 -nocrypt -in rsa_key.p8 | komando
-    secret set analytics-key`. The key is an RSA key, PKCS#8
+    credential password add analytics-key`. The key is an RSA key, PKCS#8
     (`BEGIN PRIVATE KEY`) or PKCS#1 (`BEGIN RSA PRIVATE KEY`). A key with a
     passphrase is refused; the error shows the `openssl` line that removes
     it. When Snowflake refuses the key (`DB_AUTH`), the hint shows the
@@ -1215,7 +1215,7 @@ komando database bigquery query warehouse --write --allow-dangerous "call bq.job
 
 | Error | Exit | What it means | What to do |
 |-------|------|---------------|------------|
-| `DB_AUTH` | 4 | wrong user name or password | check them with `komando database KIND show CONN`; fix with `komando database postgres edit CONN --credential ...` |
+| `DB_AUTH` | 4 | wrong user name or password | check them with `komando database KIND show CONN`; fix with `komando database postgres edit CONN --credential NAME` |
 | `DB_NOT_FOUND` | 3 | the database does not exist | check the path in the conn URL |
 | `DB_PRIVILEGE` | 5 | the conn's user lacks a right (for example to read a server's session view, or to manage users) | ask the database admin for the right |
 | `DB_BYTES_LIMIT` | 6 | a BigQuery query would read more than `--max-bytes` (default 10GB), so it did not run | narrow the query, or raise `--max-bytes` after a person agrees |

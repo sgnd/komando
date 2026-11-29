@@ -579,7 +579,7 @@ func expand(p string) string {
 }
 
 // secretUnresolved is the error for a password reference that cannot be
-// read, with the step for its cause: the exact `secret set` for a missing
+// read, with the step for its cause: the exact `credential password add` for a missing
 // secret, the vault's own error for a locked or broken vault, what the
 // reference names otherwise.
 func secretUnresolved(h *store.Host, err error) *out.Error {

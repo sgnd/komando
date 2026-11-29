@@ -179,7 +179,7 @@ komando cache memcached raw prod-memcached -- stats slabs
   destructive.
 - A store command (`set`, `add`, `replace`, `append`, `cas`, ...) needs a data
   block, which raw does not send: komando cannot store a memcached value
-  (a known loss of the removal of `cache set`, row C496). Redis `SET` works.
+  (a known loss: the typed store commands are gone). Redis `SET` works.
 - The line is split at spaces the way memcached reads it, and the command
   word is sent in lower case.
 

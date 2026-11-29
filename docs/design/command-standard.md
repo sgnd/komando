@@ -199,11 +199,10 @@ other half exists or is listed as an exception]
 **S-3.3** Tool words. A verb used only in one area, named after that area's
 own tool, is allowed when this list names it:
 `docker ps/images/pull/compose/raw/inspect`,
-`registry inspect/copy` (crane, skopeo), `db user add` (useradd; hidden alias `create`),
-`db grant/revoke` (SQL), `pkg installed/upgradable/security`,
-`queue PROVIDER message list/message create/consumer show/consumer list`, `db activity/locks/sizes/explain/kill`,
+`registry oci image show/copy` (crane, skopeo), `pkg installed/upgradable/security`,
+`queue PROVIDER message list/message create/consumer show/consumer list`,
 `fs cat/stat/chmod/mkdir/write/replace/mv`, `storage mkdir/mv/chmod`,
-`cluster forward`,
+`cluster kubernetes tunnel start`,
 `credential key create/install`, `host ssh trust`, `ssh-gate line`,
 `audit check`, `config approval-code`, `config vault keychain/passphrase`.
 [schema: allow-list]
@@ -408,7 +407,7 @@ tree, compare every shorthand with this table]
 | `-y` | `--yes` | global; never after `--` (S-4.4) | apt, gcloud |
 | `-h` | `--help` | global | |
 | `-v` | `--version` | root only | |
-| `-a` | `--all` | read commands only (docker ps, fs ls, user list, db activity, guide); `docker prune -a` kept (docker's own) | ls, docker ps |
+| `-a` | `--all` | read commands only (docker ps, fs ls, guide); `docker prune -a` kept (docker's own) | ls, docker ps |
 | `-A` | `--all-namespaces` | cluster | kubectl |
 | `-c` | `--container` | any --container; `--cmd` only on exec | kubectl |
 | `-C` | `--dir` | any --dir; `--comment` only on key gen | git, make |

@@ -28,7 +28,7 @@ func TestRedactHidesVaultSecrets(t *testing.T) {
 	}
 	p.NoRedact = true
 	if p.Redact("tok-123456") != "tok-123456" {
-		t.Error("NoRedact (secret get --reveal) must print the value")
+		t.Error("NoRedact (--reveal) must print the value")
 	}
 }
 

@@ -15,7 +15,7 @@ import (
 //	bigquery://PROJECT[/DATASET]?location=EU
 //
 // The login is Google's, as for gs:// conns: a service account key (JSON)
-// in --password-ref, or else the application default credentials
+// in --credential, or else the application default credentials
 // (gcloud auth application-default login, or the metadata server).
 // ?endpoint= points it at an emulator or a Private Service Connect address.
 
@@ -43,7 +43,7 @@ func ParseBigQueryURL(raw string) (BigQueryConn, error) {
 		return BigQueryConn{}, out.Usage("komando cannot read the conn URL: %v", err)
 	}
 	if u.User != nil {
-		return BigQueryConn{}, out.Usage("bigquery URL has no user: the login is gcloud's, or a service account key in --password-ref (%s)", kinds["bigquery"].Example)
+		return BigQueryConn{}, out.Usage("bigquery URL has no user: the login is gcloud's, or a service account key in --credential (%s)", kinds["bigquery"].Example)
 	}
 	if u.Port() != "" || !bqProject.MatchString(u.Hostname()) {
 		return BigQueryConn{}, out.Errf(out.ExitUsage, "USAGE",

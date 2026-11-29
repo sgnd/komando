@@ -13,7 +13,7 @@ import (
 	"github.com/sgnd/komando/internal/vault"
 )
 
-// `secret set NAME --new` stores NAME only when it is not in the vault yet.
+// `credential password add NAME --new` stores NAME only when it is not in the vault yet.
 func TestSecretSetNew(t *testing.T) {
 	invHome(t)
 	setSecret(t, "taken", "first")
@@ -65,7 +65,7 @@ func TestSecretSetNew(t *testing.T) {
 	}
 }
 
-// Several komando processes running `secret set NAME --new` at once:
+// Several komando processes running `credential password add NAME --new` at once:
 // exactly one stores NAME, every other one stops with SECRET_EXISTS.
 func TestSecretSetNewRace(t *testing.T) {
 	invHome(t)

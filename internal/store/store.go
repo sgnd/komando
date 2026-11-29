@@ -72,7 +72,7 @@ const LoginAsk = "ask"
 const (
 	LoginModeAsk      = "ask"      // a person types the password at every connect
 	LoginModeKey      = "key"      // a key komando names (--key or --identity)
-	LoginModePassword = "password" // a stored password (--password-ref)
+	LoginModePassword = "password" // a stored password (--credential)
 	LoginModeAgent    = "agent"    // ssh-agent and the default keys in ~/.ssh
 )
 

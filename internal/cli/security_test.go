@@ -178,11 +178,11 @@ func TestAgentOutputIsMasked(t *testing.T) {
 	if b := tcl.out.Blocked(); b == nil || b.Code != "REVEAL_NEEDS_PERSON" {
 		t.Fatalf("would_be_blocked = %v", b)
 	}
-	// secret get --reveal stays for a person at a terminal: no window
+	// credential password show --reveal stays for a person at a terminal: no window
 	n = asAgent(t, true, true)
 	err := run("credential", "password", "show", "nope", "--reveal")
 	if *n != 0 || !tcl.out.Mask {
-		t.Fatalf("secret get --reveal opened a window (err %v)", err)
+		t.Fatalf("credential password show --reveal opened a window (err %v)", err)
 	}
 	tcl.out.Mask = false
 }

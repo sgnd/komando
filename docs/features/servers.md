@@ -47,7 +47,7 @@ The flags you will use most:
 | `-g`, `--group` / `-t`, `--tag` / `--label KEY=VALUE` | Sort servers so one [target](targets.md) can pick many. |
 | `--key NAME` / `--identity PATH` | Log in with a key from komando's key list (`komando credential key`), or with a key file. |
 | `--credential` / `--sudo-credential` | The saved credential that holds the login or sudo password (see [Use a password](#use-a-password)). |
-| `--login ask\|password\|key\|agent` | How komando logs in, in the same words `host ssh show` prints: `ask` (you type the password at every connect, never stored: see [Type the password each time](#type-the-password-each-time---login-ask)), `password` (a stored one, with `--ask-password` or `--password-ref`), `key` (with `--key` or `--identity`), `agent` (ssh-agent and `~/.ssh` only). |
+| `--login ask\|password\|key\|agent` | How komando logs in, in the same words `host ssh show` prints: `ask` (you type the password at every connect, never stored: see [Type the password each time](#type-the-password-each-time---login-ask)), `password` (a stored one, with `--ask-password` or `--credential`), `key` (with `--key` or `--identity`), `agent` (ssh-agent and `~/.ssh` only). |
 | `--via bastion` | Reach the server through other servers or a VPN first ([tunnels](tunnels.md)). |
 | `--protected` | Mark a production server (see [Protect a production server](#protect-a-production-server)). |
 | `-e`, `--env KEY=VALUE` | Export a variable before every command on this server. A value from the vault (`KEY=credential:NAME`) is left out of an AI agent's commands: the agent could read it back unmasked (`printenv KEY \| rev`). It goes to an agent's `exec` only when the agent adds `--yes` and you allow it in komando's window. |
@@ -184,7 +184,7 @@ approval window. See [Safety](safety.md) for the details.
 
 ## Rename a server
 
-`host rename` gives a server a new name and keeps everything else:
+`host ssh rename` gives a server a new name and keeps everything else:
 
 ```bash
 komando host ssh rename web1 web-01 --dry-run   # what would change
@@ -716,7 +716,7 @@ command for you to run. Without `--reset`, `host ssh trust` never adds a
 second key: a different key stops with `HOSTKEY_MISMATCH`, and a server
 that cannot be reached keeps its old key.
 
-After you rebuild a whole group (same addresses, new keys), give `host
+After you rebuild a whole group (same addresses, new keys), give `host ssh
 trust` the group instead of one name. It takes every kind of target, like
 `exec`: `@group`, `tag:`, `'web*'` or `a,b`.
 
@@ -733,7 +733,7 @@ its new fingerprint. Compare them with your cloud console first.
 `komando host ssh remove` does not forget a server's key. If you remove a server
 and add it again at the same address, it must still show the same key, so
 `rm` plus `add` is no way around `HOSTKEY_MISMATCH`. `host ssh remove` says which
-keys it kept (`host_keys_kept`); after a rebuild, replace them with `host
+keys it kept (`host_keys_kept`); after a rebuild, replace them with `host ssh
 trust --reset`.
 
 ### Pin a key before the first connection

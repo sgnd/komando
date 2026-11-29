@@ -160,8 +160,8 @@ with `komando host ssh exec win1 -- Copy-Item ...` ([Windows servers](windows.md
 Without `--backup` there is no copy: `komando audit list` says what changed, when
 and where (`komando audit list --target web1 --since 2h`), so you can change it
 back by hand. For a database change, restore from a dump (`database KIND backup` before
-the change, `database KIND restore` to go back); for a Kubernetes deployment, `cluster
-rollback`.
+the change, `database KIND restore` to go back); for a Kubernetes deployment,
+`cluster kubernetes raw NAME --write -- rollout undo deployment/NAME`.
 
 ## Move, remove and change files
 

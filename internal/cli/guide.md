@@ -102,7 +102,7 @@ is no `--sudo` (the login's own rights apply). Other commands stop with
 `NOT_SUPPORTED`: use PowerShell through `exec` instead (`Restart-Service NAME`
 starts or stops a service). A server added
 as `winrm://USER@HOST` is reached over WinRM: the same commands, but no
-`shell`, tunnels or `host trust`. A target that
+`shell`, tunnels or `host ssh trust`. A target that
 mixes Windows and Linux servers is refused for `exec` (`MIXED_OS`): run
 it once per shell.
 
@@ -402,7 +402,7 @@ session's own command: start it with `komando host ssh exec`, stop it with `--st
 - If the human says the servers were rebuilt, ask for one command for all
   of them to run in their own terminal: `komando host ssh trust @group --reset`
   (or `'name-*'`). Only a person replaces a pinned key (you get
-  `NEEDS_PERSON`); they confirm every new key with one answer. `host rm` plus `host add` does
+  `NEEDS_PERSON`); they confirm every new key with one answer. `host ssh remove` plus `host ssh add` does
   not get past a mismatch: the old key stays pinned.
 
 ### Server output and the audit log
@@ -427,7 +427,7 @@ session's own command: start it with `komando host ssh exec`, stop it with `--st
 | 4    | AUTH_FAILED, NO_AUTH, CONNECTION_REFUSED | follow `error.hint`; do not retry blindly |
 | 4    | AUTH_FAILED on a server that asks for a one-time code (two-factor), or a password only a person knows | ask the human to run `komando test SERVER` once in their terminal; your commands then use that session (8h). When it has expired, `error.hint` names the same command again; never type a code |
 | 4    | HOSTKEY_MISMATCH                  | never fix it; report it to the human |
-| 4    | HOSTKEY_UNKNOWN                   | host keys are strict: show the human the fingerprint in the message and let them compare it before `host trust` (it asks them) |
+| 4    | HOSTKEY_UNKNOWN                   | host keys are strict: show the human the fingerprint in the message and let them compare it before `host ssh trust` (it asks them) |
 | 4    | VPN_LOGIN_REQUIRED, VPN_DOWN      | ask the human to run `komando vpn KIND start NAME` |
 | 4    | AWS_LOGIN_REQUIRED                | the AWS SSO login ran out: ask the human to run the `komando login aws --profile NAME` that `error.hint` names (an agent gets NEEDS_PERSON); AWS_FAILED: follow `error.hint` (keys or profile in ~/.aws); never read ~/.aws yourself |
 | 4    | CONNECTION_LOST                   | the link broke mid-command: it may still run or have finished. Check with a read-only command before re-running; a run in a session goes on there: read it with `host ssh exec --attach ID` |

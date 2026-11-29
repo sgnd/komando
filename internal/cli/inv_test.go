@@ -310,7 +310,7 @@ func TestInvSecrets(t *testing.T) {
 	}
 	d := mustRun(t, "credential", "password", "show", "s1")
 	if _, ok := d["length"]; ok {
-		t.Error("secret get leaks the length")
+		t.Error("credential password show leaks the length")
 	}
 	e := wantCode(t, "SECRET_NOT_FOUND", "credential", "password", "show", "s3")
 	if e.Suggestion == "" || !strings.Contains(e.Hint, e.Suggestion) {

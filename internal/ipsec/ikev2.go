@@ -975,7 +975,7 @@ func (k *ikeV2) auth(ctx context.Context, msg1, msg2, ni, nr []byte) error {
 		method, data := au.body[0], au.body[4:]
 		if method == authPSK {
 			if secret == nil {
-				return &AuthError{Msg: "the server proves itself with a pre-shared key, but komando has none for it (add --psk-ref)"}
+				return &AuthError{Msg: "the server proves itself with a pre-shared key, but komando has none for it (add --psk-credential)"}
 			}
 			if !hmac.Equal(data, k.authKey(secret, octets)) {
 				return &AuthError{Msg: "the server's proof is wrong (a wrong pre-shared key, or not the right server)"}

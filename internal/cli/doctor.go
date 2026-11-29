@@ -101,7 +101,7 @@ func inventoryChecks(cl *call, st *store.State) []securityCheck {
 		case !vault.ValidRef(r):
 			fail(name, flag+" holds plain text instead of a reference: store it with `komando credential password add NAME` and use credential:NAME")
 		case strings.HasPrefix(r, "credential:") && !secrets[strings.TrimPrefix(r, "credential:")]:
-			// no fix: secret set asks for the value
+			// no fix: credential password add asks for the value
 			warn(name, flag+" names a secret that is not in the vault: `komando credential password add NAME`") // never the name: it may be a password
 		}
 	}

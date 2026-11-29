@@ -468,9 +468,9 @@ func TestNextLinkLineOnlyWhereTheLeafExists(t *testing.T) {
 
 // providerHint copies the error it changes and leaves a nil or foreign error alone.
 func TestProviderHintCopiesTheError(t *testing.T) {
-	in := out.Errf(out.ExitUsage, "USAGE", "try `komando storage s3 object list NAME`", "see komando storage s3 object read")
+	in := out.Errf(out.ExitUsage, "USAGE", "try `komando storage s3 object list NAME`, or `komando storage s3 remove NAME`", "see komando storage s3 object read")
 	got := providerHint(in, "sftp").(*out.Error)
-	if got.Hint != "try `komando storage sftp object list NAME`" || got.Message != "see komando storage sftp object read" {
+	if got.Hint != "try `komando storage sftp object list NAME`, or `komando storage sftp remove NAME`" || got.Message != "see komando storage sftp object read" {
 		t.Errorf("hint %q, message %q", got.Hint, got.Message)
 	}
 	if !strings.Contains(in.Hint, "storage s3 object") || !strings.Contains(in.Message, "storage s3 object") {

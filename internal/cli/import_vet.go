@@ -281,7 +281,7 @@ func importVpnOptIns(cl *call, st *store.State, v *store.Vpn) error {
 }
 
 // importHostSecrets records the passwords an import brings for its
-// servers (FileZilla), under the name each server's --password-ref points
+// servers (FileZilla), under the name each server's --credential points
 // at, so they go to the vault. A name already in the vault never gets
 // here: vetImportHosts drops that reference (dropForeignHostRefs).
 func importHostSecrets(hosts []*store.Host, plan *importPlan, res *importResult) []*store.Host {

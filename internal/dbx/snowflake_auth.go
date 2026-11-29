@@ -18,7 +18,7 @@ import (
 )
 
 // Snowflake's SQL API takes no passwords. The conn's secret
-// (--password-ref) is either a private key (PEM, unencrypted: the vault
+// (--credential) is either a private key (PEM, unencrypted: the vault
 // encrypts it) for key-pair login, from which komando signs a short-lived
 // token itself (a JWT, RS256), or a programmatic access token, which
 // Snowflake lets stand where a password goes.
@@ -42,7 +42,7 @@ func newSFAuth(secret string) (*sfAuth, error) {
 	switch {
 	case secret == "":
 		return nil, out.Errf(out.ExitConnect, "DB_AUTH", sfNoSecret,
-			"a Snowflake conn needs --password-ref: a programmatic access token, or a private key for key-pair login")
+			"a Snowflake conn needs --credential: a programmatic access token, or a private key for key-pair login")
 	case strings.HasPrefix(secret, "-----BEGIN"):
 		key, err := parseSFKey(secret)
 		if err != nil {

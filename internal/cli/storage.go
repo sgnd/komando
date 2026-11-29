@@ -645,8 +645,8 @@ func providerHint(err error, provider string) error {
 		return err
 	}
 	e := *oe
-	e.Hint = strings.ReplaceAll(e.Hint, "storage s3 object", "storage "+provider+" object")
-	e.Message = strings.ReplaceAll(e.Message, "storage s3 object", "storage "+provider+" object")
+	e.Hint = strings.ReplaceAll(e.Hint, "storage s3 ", "storage "+provider+" ")
+	e.Message = strings.ReplaceAll(e.Message, "storage s3 ", "storage "+provider+" ")
 	return &e
 }
 

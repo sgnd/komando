@@ -102,7 +102,7 @@ it ended), and a session with no input and no output for 30 minutes ends.`,
 	}
 	c.Flags().StringVar(&name, "name", "", "the key's name in the audit log (required)")
 	c.Flags().BoolVar(&readOnly, "read-only", false, "the key runs only commands that read")
-	c.Flags().BoolVar(&network, "network", false, "with --read-only: the key may also run reads that reach the network (net, exec --read-only)")
+	c.Flags().BoolVar(&network, "network", false, "with --read-only: the key may also run reads that reach the network (exec --read-only)")
 	c.Flags().BoolVar(&shellAccess, "shell-access", false, "the key may also open a login shell on one server (ssh -t HOST komando host ssh shell SERVER); not with --read-only")
 	_ = c.MarkFlagRequired("name")
 	return c

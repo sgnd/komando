@@ -122,14 +122,14 @@ func tokens(t driver.Target, key string, plain *http.Client) (oauth2.TokenSource
 	case key != "":
 		creds, err := google.CredentialsFromJSONWithType(tctx, []byte(key), google.ServiceAccount, scope)
 		if err != nil {
-			return nil, out.Errf(out.ExitConnect, "QUEUE_AUTH", "the --password-ref of a pubsub conn holds a service account key: the JSON file from the Google Cloud console (IAM, Service accounts, Keys)",
+			return nil, out.Errf(out.ExitConnect, "QUEUE_AUTH", "the --credential of a pubsub conn holds a service account key: the JSON file from the Google Cloud console (IAM, Service accounts, Keys)",
 				"pubsub: the stored login is not a service account key")
 		}
 		return creds.TokenSource, nil
 	case !onGoogle(t):
 		// an endpoint of its own gets no gcloud login: that token is good
 		// for the whole Google Cloud account, and a conn names any host. A
-		// login for it is a --password-ref, which a person allows
+		// login for it is a --credential, which a person allows
 		return nil, nil
 	}
 	creds, err := defaultCredentials(tctx)
@@ -138,7 +138,7 @@ func tokens(t driver.Target, key string, plain *http.Client) (oauth2.TokenSource
 	}
 	if err != nil {
 		return nil, out.Errf(out.ExitConnect, "QUEUE_AUTH",
-			"log in with `gcloud auth application-default login`, or store a service account key with `komando credential token add NAME < key.json` and pass --password-ref credential:NAME",
+			"log in with `gcloud auth application-default login`, or store a service account key with `komando credential token add NAME < key.json` and pass --credential NAME",
 			"pubsub: no Google Cloud login: %v", err)
 	}
 	return creds.TokenSource, nil

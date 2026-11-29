@@ -161,7 +161,7 @@ func TestPackagesListed(t *testing.T) {
 }
 
 // cliPrefix is the first word of a file name in internal/cli, after the
-// platform ending is taken off: db_dump_tls.go is db, term_unix.go is term.
+// platform ending is taken off: conn_tls.go is conn, term_unix.go is term.
 func cliPrefix(name string) string {
 	stem := strings.TrimSuffix(name, ".go")
 	parts := strings.Split(stem, "_")
@@ -182,7 +182,7 @@ func TestCLITopLevel(t *testing.T) {
 		rel  string
 		want bool
 	}{
-		{"internal/cli/db.go", true},
+		{"internal/cli/host.go", true},
 		{"internal/cli/kit/term/table.go", false},
 		{"internal/cli/kit/guard/guard.go", false},
 		{"internal/cli/other/x.go", false},
@@ -589,7 +589,7 @@ func TestPlatformRuleCatches(t *testing.T) {
 
 func TestCLIPrefix(t *testing.T) {
 	for name, want := range map[string]string{
-		"db_dump_tls.go":         "db",
+		"conn_tls.go":            "conn",
 		"term_unix.go":           "term",
 		"doctor_sec_windows.go":  "doctor",
 		"approval_win_other.go":  "approval",

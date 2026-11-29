@@ -54,12 +54,12 @@ func onlyOptions(q url.Values, kind string, known ...string) error {
 }
 
 // parseGCS reads gs://bucket/folder[?endpoint=URL][&ca=credential:NAME]. The login is a service
-// account key from --password-ref, or else gcloud's (application default
+// account key from --credential, or else gcloud's (application default
 // credentials).
 func parseGCS(u *url.URL, t Target) (Target, error) {
 	t.Bucket = u.Host
 	if t.Bucket == "" || strings.Contains(t.Bucket, ":") || u.User != nil {
-		return Target{}, out.Usage("gcs URL is gs://bucket/folder (no user: the login is gcloud's, or a key in --password-ref)")
+		return Target{}, out.Usage("gcs URL is gs://bucket/folder (no user: the login is gcloud's, or a key in --credential)")
 	}
 	t.Prefix = folderOf(u.Path)
 	q := u.Query()
@@ -73,7 +73,7 @@ func parseGCS(u *url.URL, t Target) (Target, error) {
 }
 
 // parseAzure reads azblob://ACCOUNT@container/folder[?endpoint=URL][&ca=credential:NAME]. The
-// account key or a SAS token comes from --password-ref.
+// account key or a SAS token comes from --credential.
 func parseAzure(u *url.URL, t Target) (Target, error) {
 	t.User, t.Bucket = u.User.Username(), u.Host
 	if t.User == "" || t.Bucket == "" || strings.Contains(t.Bucket, ":") {
@@ -84,7 +84,7 @@ func parseAzure(u *url.URL, t Target) (Target, error) {
 	if q.Has("sig") || q.Has("sv") {
 		// a SAS token pasted into the URL: it is a password
 		return Target{}, out.Errf(out.ExitUsage, "URL_HAS_PASSWORD",
-			"remove the SAS token from the URL, store it with `komando credential token add NAME`, then pass --password-ref credential:NAME",
+			"remove the SAS token from the URL, store it with `komando credential token add NAME`, then pass --credential NAME",
 			"a conn URL holds no password or token")
 	}
 	if err := onlyOptions(q, "azblob", "endpoint", "ca", "insecure"); err != nil {

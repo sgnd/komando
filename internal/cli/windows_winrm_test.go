@@ -156,8 +156,8 @@ func TestWinRMCAExportImport(t *testing.T) {
 }
 
 // A WinRM server's CA (winrm://...?ca=credential:NAME) is a reference like any
-// other: secret list names the server, secret rm refuses while it is used,
-// secret mv points it at the new name, and host rm reports it as unused.
+// other: credential list names the server, credential password remove refuses while it is used,
+// credential password rename points it at the new name, and host ssh remove reports it as unused.
 func TestSecretRefInWinRMCA(t *testing.T) {
 	invHome(t)
 	setSecret(t, "corp-ca", "-----BEGIN CERTIFICATE-----")
@@ -172,7 +172,7 @@ func TestSecretRefInWinRMCA(t *testing.T) {
 	d := mustRun(t, "credential", "list")
 	row := d["secrets"].([]any)[0].(map[string]any)
 	if u := row["used_by"].([]any); len(u) != 1 || u[0] != "host win2" {
-		t.Errorf("secret list used_by: %v", row)
+		t.Errorf("credential list used_by: %v", row)
 	}
 	wantCode(t, "SECRET_IN_USE", "credential", "password", "remove", "corp-ca")
 

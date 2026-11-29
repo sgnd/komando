@@ -67,8 +67,8 @@ Options go after `?`, joined with `&`:
 | `:PORT` | another port than 5986 (5985 with `tls=off`) |
 
 `auth=basic`, `tls=skip-verify` and `tls=off` give up a protection of the
-password or of the server check, so an AI agent that sets one (with `host
-add`, `host ssh edit --address` or `import`) needs your yes in komando's
+password or of the server check, so an AI agent that sets one (with `host ssh add`,
+`host ssh edit --address` or `import`) needs your yes in komando's
 window (`SAFETY_SETTING` without it). A server that has the setting
 already asks nothing again.
 

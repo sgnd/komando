@@ -41,7 +41,7 @@ var shapeCases = [][]string{
 	{"group", "list"},
 	{"credential", "list"},
 	{"credential", "password", "show", "pg-pass"},
-	// secret set --new: a taken name is SECRET_EXISTS, a free one a dry run
+	// credential password add --new: a taken name is SECRET_EXISTS, a free one a dry run
 	{"credential", "password", "add", "pg-pass", "--new", "--from-env", "PG_PASS"},
 	{"credential", "password", "add", "pg-new", "--new", "--from-env", "PG_PASS", "--dry-run"},
 	{"schema", "credential", "password", "add"},

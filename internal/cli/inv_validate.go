@@ -127,7 +127,7 @@ func viaNames(s *store.State) []string {
 
 // checkPassphraseRef refuses a passphrase typed where a reference belongs.
 func checkPassphraseRef(ref string) error {
-	if err := store.CredentialRef("--passphrase-ref", ref); err != nil {
+	if err := store.CredentialRef("--passphrase-credential", ref); err != nil {
 		return err
 	}
 	if ref != "" && !vault.ValidRef(ref) {

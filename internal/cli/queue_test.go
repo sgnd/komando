@@ -345,7 +345,7 @@ func TestQueueMessageDeleteNeedsAll(t *testing.T) {
 	}
 	for _, p := range slices.Sorted(maps.Keys(urls)) {
 		name := p + "-q"
-		mustRun(t, "conn", "add", name, urls[p])
+		mustRun(t, "queue", p, "add", name, urls[p])
 		for _, extra := range [][]string{nil, {"--dry-run"}} {
 			args := append([]string{"queue", p, "message", "delete", name, "t"}, extra...)
 			e := wantCode(t, "USAGE", args...)

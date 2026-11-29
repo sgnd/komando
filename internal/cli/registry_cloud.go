@@ -16,7 +16,7 @@ import (
 )
 
 // Cloud registries log in with the person's cloud login when the conn has
-// no --password-ref of its own: Amazon ECR and Azure Container Registry
+// no --credential of its own: Amazon ECR and Azure Container Registry
 // logins last hours, so komando gets a fresh one each time and keeps none.
 
 // azureToken gets an Azure AD access token, gcpToken a Google one and
@@ -62,7 +62,7 @@ func acrResource(host string) string {
 }
 
 // cloudRegistryLogin logs rc in with a cloud login when c is a cloud
-// registry without a --password-ref: Amazon ECR, Azure Container Registry,
+// registry without a --credential: Amazon ECR, Azure Container Registry,
 // or Google Artifact Registry and Container Registry. Without any Google
 // credentials, a Google registry is used without a login, so public
 // images there stay readable.
@@ -77,7 +77,7 @@ func cloudRegistryLogin(cl *call, ctx context.Context, c *store.Conn, host strin
 		// (?ca=) or another address (?resolve=) would hand the cloud login
 		// to whoever holds that CA's key there
 		if t, err := driver.Parse(c.URL); err == nil && (t.CA != "" || t.Resolve != "") {
-			return out.Usage("a cloud login goes to %s only at its own address, checked against the system's CAs: take ?ca= and ?resolve= out of the conn URL, or log in with a registry token and --password-ref", host)
+			return out.Usage("a cloud login goes to %s only at its own address, checked against the system's CAs: take ?ca= and ?resolve= out of the conn URL, or log in with a registry token and --credential", host)
 		}
 	}
 	if region := ecrRegion(host); region != "" {
@@ -134,7 +134,7 @@ func cloudRegistryLogin(cl *call, ctx context.Context, c *store.Conn, host strin
 // to a registry whose certificate is not checked (?tls=skip-verify): the
 // token is good for the whole cloud account, not only the registry.
 func uncheckedCloudLogin(what, host string) error {
-	return out.Usage("%s login goes to %s only over https with its certificate checked: take ?tls=false or ?tls=skip-verify out of the conn URL, or log in with a registry token and --password-ref", what, host)
+	return out.Usage("%s login goes to %s only over https with its certificate checked: take ?tls=false or ?tls=skip-verify out of the conn URL, or log in with a registry token and --credential", what, host)
 }
 
 // azureErr turns an Azure login error into komando's.
