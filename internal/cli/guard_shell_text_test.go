@@ -102,3 +102,15 @@ func TestGuardEnvSplitTextIsRead(t *testing.T) {
 	}, `tee /tmp/out`, `tee ~/.komando/state.json`)
 	checkHandedWith(t, []string{`env -S 'CMD'`}, `cp /tmp/a /tmp/b`, `cp /tmp/a ~/.komando/state.json`)
 }
+
+// PowerShell runs the text of Invoke-Expression (iex), also piped into
+// it, as commands.
+func TestGuardInvokeExpressionTextIsRead(t *testing.T) {
+	checkHandedForms(t, []string{
+		`iex 'CMD'`,
+		`Invoke-Expression 'CMD'`,
+		`Invoke-Expression -Command 'CMD'`,
+		`'CMD' | iex`,
+		"@'\nCMD\n'@ | Invoke-Expression",
+	})
+}
