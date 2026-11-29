@@ -203,7 +203,7 @@ func checkStringRules(ctx context.Context, db *sql.DB, t driver.Target) error {
 	}
 	if bad != "" {
 		return out.Errf(out.ExitPolicy, "SQL_SAFE_SETTINGS_REQUIRED",
-			"komando checks SQL with the default quoting rules and an ASCII-safe character set (UTF-8); use a database user or connection without this setting (`komando conn edit NAME --url URL`)",
+			"komando checks SQL with the default quoting rules and an ASCII-safe character set (UTF-8); use a database user or connection without this setting (`komando database PROVIDER edit NAME --url URL`)",
 			"this connection parses strings differently (%s)", bad).NoFlag()
 	}
 	return nil
@@ -576,7 +576,7 @@ func writeRequired(kw string) *out.Error {
 }
 
 // SQLitePath is the file a sqlite conn opens, with ~/ read as the home
-// folder (as `conn test` does).
+// folder (as `komando test` does).
 func SQLitePath(t driver.Target) string {
 	if strings.HasPrefix(t.Path, "~/") {
 		if home, err := os.UserHomeDir(); err == nil {
@@ -594,19 +594,19 @@ func connectErr(t driver.Target, err error) error {
 	}
 	var pe *pgconn.PgError
 	if errors.As(err, &pe) && (pe.Code == "28P01" || pe.Code == "28000") || isMySQLAuth(err) || isMSAuth(err) || isOraAuth(err) || isCHAuth(err) {
-		return out.Errf(out.ExitConnect, "DB_AUTH", "check the user in the URL and the password reference (`komando conn show NAME`)", "%v", err)
+		return out.Errf(out.ExitConnect, "DB_AUTH", "check the user in the URL and the password reference (`komando database PROVIDER show NAME`)", "%v", err)
 	}
 	if errors.As(err, &pe) && pe.Code == "3D000" || isMySQLNoDatabase(err) || isMSNoDatabase(err) || chCode(err) == 81 {
-		return out.Errf(out.ExitNotFound, "DB_NOT_FOUND", "check the database name at the end of the conn URL (`komando conn show NAME`)", "%v", err)
+		return out.Errf(out.ExitNotFound, "DB_NOT_FOUND", "check the database name at the end of the conn URL (`komando database PROVIDER show NAME`)", "%v", err)
 	}
 	if t.Kind.Name == "oracle" && isOraNoService(err) {
-		return out.Errf(out.ExitNotFound, "DB_NOT_FOUND", "check the service name at the end of the conn URL (`komando conn show NAME`); `lsnrctl status` on the server lists them", "%v", err)
+		return out.Errf(out.ExitNotFound, "DB_NOT_FOUND", "check the service name at the end of the conn URL (`komando database PROVIDER show NAME`); `lsnrctl status` on the server lists them", "%v", err)
 	}
 	if errors.Is(err, context.DeadlineExceeded) {
 		return out.Errf(out.ExitTimeout, "TIMEOUT", "the database did not answer in time; check the address or raise --connect-timeout", "connecting to %s timed out", t.Where())
 	}
 	if t.Kind.File {
-		return out.Errf(out.ExitConnect, "DB_CONNECT", "check the file path in the conn URL (`komando conn show NAME`)", "cannot open %s: %v", t.Path, err)
+		return out.Errf(out.ExitConnect, "DB_CONNECT", "check the file path in the conn URL (`komando database PROVIDER show NAME`)", "cannot open %s: %v", t.Path, err)
 	}
 	if t.Kind.Name == "oracle" && t.Secure && (errors.Is(err, io.EOF) || err.Error() == "EOF") {
 		// a listener without TCPS closes the connection on the TLS hello
@@ -636,7 +636,7 @@ func tlsHint(kind string, err error) string {
 	}
 	// through an SSH tunnel the plain connection is fine; a TLS check of a
 	// self-signed certificate would fail there too
-	via := "reach the server --via an SSH server and connect without TLS through it (`komando conn edit NAME --via HOST --url '..." + weak[1] + "'`)"
+	via := "reach the server --via an SSH server and connect without TLS through it (`komando database PROVIDER edit NAME --via HOST --url '..." + weak[1] + "'`)"
 	switch {
 	case strings.Contains(msg, "x509:") || strings.Contains(msg, "tls: failed to verify"):
 		ca := "give the CA that signed it with ?ca=credential:NAME (`komando credential token add NAME < ca.pem`)"

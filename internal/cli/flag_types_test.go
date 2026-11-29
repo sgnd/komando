@@ -178,7 +178,7 @@ func TestStandardKeyValue(t *testing.T) {
 			}
 		}
 	})
-	if n != 138 { // 98 (conn add and edit took 4 with them, C488), the 9 database providers add 34 (--label and --option on add and edit), host ssh and winrm add 6
+	if n != 138 { // 98 (the old noun's add and edit took 4 with them, C488), the 9 database providers add 34 (--label and --option on add and edit), host ssh and winrm add 6
 		t.Errorf("%d KEY=VALUE flags, want 138 (--env on exec, job start and each host exec, then --label and --option on the add and edit of each typed provider and VPN kind)", n)
 	}
 	var got []string
@@ -192,7 +192,7 @@ func TestStandardKeyValue(t *testing.T) {
 		t.Errorf("kept %q", got)
 	}
 	invHome(t)
-	e := mainErr(t, "conn", "add", "pg", "postgres://u@10.0.0.9/app", "--option", "sslmode=require,secret_pw=hunter2")
+	e := mainErr(t, "database", "postgres", "add", "pg", "postgres://u@10.0.0.9/app", "--option", "sslmode=require,secret_pw=hunter2")
 	if e.Code != "USAGE" || e.Exit != out.ExitUsage || !strings.Contains(e.Message, "repeat --option for each KEY=VALUE") ||
 		e.Message != "--option: sslmode=...,secret_pw=... holds 2 KEY=VALUE pairs; repeat --option for each KEY=VALUE" ||
 		e.Hint != "for example: --option sslmode=... --option secret_pw=..." {

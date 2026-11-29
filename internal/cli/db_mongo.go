@@ -159,7 +159,7 @@ func mongoDB(c *store.Conn) string {
 	return "admin"
 }
 
-// mongoLogin is `conn test`'s login check for a MongoDB conn, on the path
+// mongoLogin is `komando test`'s login check for a MongoDB conn, on the path
 // the test already opened.
 func mongoLogin(cl *call, ctx context.Context, c *store.Conn, a *access, r *connTestResult) error {
 	m, err := dbx.OpenMongo(ctx, c.URL, a.Target, a.Password, a.Dial, "komando/"+actor(cl), connTimeout(cl, c))

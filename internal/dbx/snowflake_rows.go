@@ -250,7 +250,7 @@ func snowflakeErr(err error) error {
 	low := strings.ToLower(e.Msg)
 	switch {
 	case e.Code == "000606" || strings.Contains(low, "no active warehouse"):
-		return out.Errf(out.ExitRemote, "DB_ERROR", "this needs a warehouse: add ?warehouse=NAME to the conn URL (`komando conn edit CONN --url ...`); SHOW WAREHOUSES lists them", "%s", e)
+		return out.Errf(out.ExitRemote, "DB_ERROR", "this needs a warehouse: add ?warehouse=NAME to the conn URL (`komando database snowflake edit CONN --url ...`); SHOW WAREHOUSES lists them", "%s", e)
 	case strings.Contains(low, "does not have a current database"):
 		return out.Errf(out.ExitRemote, "DB_ERROR", "add the database to the conn URL: snowflake://USER@ACCOUNT/DATABASE/SCHEMA", "%s", e)
 	case e.Code == "003001" || strings.Contains(low, "insufficient privileges"):
@@ -274,7 +274,7 @@ func snowflakeErr(err error) error {
 func sfConnectErr(err error) error {
 	var e *sfError
 	if errors.As(err, &e) && strings.Contains(strings.ToLower(e.Msg), "does not exist") {
-		return out.Errf(out.ExitNotFound, "DB_NOT_FOUND", "check the database, schema, warehouse and role in the conn URL (`komando conn show NAME`); names without \"quotes\" are upper case", "%s", e)
+		return out.Errf(out.ExitNotFound, "DB_NOT_FOUND", "check the database, schema, warehouse and role in the conn URL (`komando database snowflake show NAME`); names without \"quotes\" are upper case", "%s", e)
 	}
 	if e != nil {
 		return snowflakeErr(e)

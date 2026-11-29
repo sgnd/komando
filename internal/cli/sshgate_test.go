@@ -242,8 +242,8 @@ func TestGateCheck(t *testing.T) {
 		{"copy s3:a.txt -", "", ""},
 		{"export --to x.json", R, R},
 		{"export", "", ""},
-		{"conn add pg postgres://u@db/x", R, R},
-		{"conn rm pg", R, R},
+		{"database postgres add pg postgres://u@db/x", R, R},
+		{"database postgres remove pg", R, R},
 		{"host ssh edit web --port 2222", R, R},
 		{"host ssh rename web web2", R, R},
 		{"import komando x.json", R, R},
@@ -702,9 +702,9 @@ func TestSSHGateNoShellWithoutFlag(t *testing.T) {
 // hidden, as other records are.
 func TestSSHGateAuditHidesSecrets(t *testing.T) {
 	invHome(t)
-	gateRun(t, "komando conn add pg postgres://app:S3cretPw@db.lan/shop", "--name", "phone")
+	gateRun(t, "komando database postgres add pg postgres://app:S3cretPw@db.lan/shop", "--name", "phone")
 	a := lastAudit(t)
-	if s, _ := a["ssh_command"].(string); strings.Contains(s, "S3cretPw") || !strings.Contains(s, "conn add pg") {
+	if s, _ := a["ssh_command"].(string); strings.Contains(s, "S3cretPw") || !strings.Contains(s, "postgres add pg") {
 		t.Errorf("ssh_command %q", s)
 	}
 }

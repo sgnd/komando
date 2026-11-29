@@ -85,7 +85,7 @@ func promptAdd(st *store.State, cmd *cobra.Command) error {
 		}
 		_, _ = pickRunOne(cl, self, formDry(cmds))
 	}
-	code, reason, err := formRunAll(cl, self, cmds, func(imported []string) [][]string { return formAfter(st, sp, a, imported) })
+	code, reason, err := formRunSpec(cl, self, st, sp, a, cmds)
 	if err != nil {
 		return err
 	}

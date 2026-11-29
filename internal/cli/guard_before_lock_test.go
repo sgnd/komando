@@ -60,7 +60,7 @@ func TestAskBeforeStoreLockMore(t *testing.T) {
 		setup [][]string
 		run   []string
 	}{
-		{"conn rm", [][]string{{"conn", "add", "lite", "sqlite:///tmp/komando-ask-first.db", "--protected"}}, []string{"conn", "rm", "lite", "--yes"}},
+		{"remove", [][]string{{"database", "sqlite", "add", "lite", "sqlite:///tmp/komando-ask-first.db", "--protected"}}, []string{"database", "sqlite", "remove", "lite", "--yes"}},
 		{"host add over a protected one", [][]string{{"host", "ssh", "add", "web", "u@10.0.0.1", "--protected"}}, []string{"host", "ssh", "add", "web", "u@10.0.0.9", "--overwrite", "--yes"}},
 	} {
 		t.Run(c.name, func(t *testing.T) {

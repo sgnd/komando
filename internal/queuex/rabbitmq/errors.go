@@ -25,7 +25,7 @@ func connectErr(t driver.Target, err error) error {
 		return out.Errf(out.ExitRemote, "QUEUE_DENIED", "check the vhost in the URL's path (%2F is the default vhost \"/\") and that the user has permissions on it",
 			"the server refused the vhost %s: %s", t.Database, msg)
 	case errors.As(err, &ae) && ae.Code == amqp.AccessRefused, errors.Is(err, amqp.ErrSASL), errors.Is(err, amqp.ErrCredentials):
-		return out.Errf(out.ExitConnect, "QUEUE_AUTH", "check the user in the URL and the password reference (`komando conn show NAME`); a conn without a user logs in as guest, which RabbitMQ lets in only from the server itself",
+		return out.Errf(out.ExitConnect, "QUEUE_AUTH", "check the user in the URL and the password reference (`komando queue rabbitmq show NAME`); a conn without a user logs in as guest, which RabbitMQ lets in only from the server itself",
 			"the server refused the login: %s", msg)
 	case errors.Is(err, context.DeadlineExceeded) || isTimeout(err) || strings.Contains(msg, "i/o timeout"): // the library wraps a read timeout in its own error
 		return out.Errf(out.ExitTimeout, "TIMEOUT", "check the address and the port (5672, or 5671 for amqps://; not the management API's 15672), or raise --connect-timeout", "connecting to %s timed out", t.Address)

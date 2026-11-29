@@ -24,12 +24,13 @@ func TestMongoLive(t *testing.T) {
 	}
 	invHome(t)
 	withStdin(t, "rootpw\n", func() { mustRun(t, "credential", "password", "add", "mongo-pass") })
-	mustRun(t, "conn", "add", "shop", "mongodb://root@"+addr+"/shop_e2e?authSource=admin", "--password-ref", "credential:mongo-pass")
+	saveSecrets(t, "mongo-pass")
+	mustRun(t, "database", "mongodb", "add", "shop", "mongodb://root@"+addr+"/shop_e2e?authSource=admin", "--credential", "mongo-pass")
 	mustRun(t, "database", "mongodb", "query", "shop", "--write", "--allow-dangerous", `{"dropDatabase": 1}`)
 
-	r := mustRun(t, "conn", "test", "shop")["results"].([]any)[0].(map[string]any)
+	r := mustRun(t, "test", "shop")["results"].([]any)[0].(map[string]any)
 	if det, _ := r["detail"].(map[string]any); r["ok"] != true || det["check"] != "login" || !strings.Contains(fmt.Sprint(det["version"]), ".") {
-		t.Errorf("conn test logs in and reads the version: %v", r)
+		t.Errorf("test logs in and reads the version: %v", r)
 	}
 	ins := mustRun(t, "database", "mongodb", "query", "shop", "--write", `{"insert": "users", "documents": [{"name": "Ada", "plan": "pro"}, {"name": "Bob", "plan": "free", "address": {"city": "Oslo"}}]}`)
 	if ins["reply"].(map[string]any)["n"].(float64) != 2 || ins["risk"] != "write" {
@@ -100,7 +101,7 @@ func TestMongoLive(t *testing.T) {
 		t.Error("the read still runs after killOp")
 	}
 	mustRun(t, "database", "mongodb", "query", "shop", "--write", "--allow-dangerous", `{"dropDatabase": 1}`)
-	mustRun(t, "conn", "edit", "shop", "--protected")
+	mustRun(t, "database", "mongodb", "edit", "shop", "--protected")
 	wantCode(t, "PROTECTED_TARGET", "database", "mongodb", "query", "shop", "--write", `{"insert": "users", "documents": [{"name": "Eve"}]}`)
 	mustRun(t, "database", "mongodb", "query", "shop", `{"find": "users"}`) // reading stays allowed
 }

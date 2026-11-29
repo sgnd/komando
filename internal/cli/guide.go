@@ -443,7 +443,7 @@ type cmdSchema struct {
 	// Confirm is what a run needs, from the rule table (S-7.7): the tier it
 	// always has first, then each it reaches only sometimes
 	Confirm []confirmSchema `json:"confirm,omitempty"`
-	// AddKinds are the kinds an add command takes (vpn add, conn add, db
+	// AddKinds are the kinds an add command takes (vpn add, the add of a type, db
 	// add, ...), each with the flags that go with it (schema_kinds.go)
 	AddKinds any `json:"add_kinds,omitempty"`
 }

@@ -15,7 +15,7 @@ import (
 func TestDBQueryWriteOnProtectedAsks(t *testing.T) {
 	invHome(t)
 	path := filepath.Join(t.TempDir(), "app.db")
-	mustRun(t, "conn", "add", "lite", "sqlite://"+path, "--protected")
+	mustRun(t, "database", "sqlite", "add", "lite", "sqlite://"+path, "--protected")
 	mustRun(t, "database", "sqlite", "query", "lite", "--write", "--yes", "create table t (id int)")
 	for _, sql := range []string{"select 1", "select count(*) from t"} {
 		wantCode(t, "PROTECTED_TARGET", "database", "sqlite", "query", "lite", "--write", sql)
@@ -29,8 +29,8 @@ func TestDBQueryWriteOnProtectedAsks(t *testing.T) {
 func TestDBQueryDryRunBlockedRunsNothing(t *testing.T) {
 	invHome(t)
 	path := filepath.Join(t.TempDir(), "app.db")
-	mustRun(t, "conn", "add", "lite", "sqlite://"+path, "--protected")
-	mustRun(t, "conn", "add", "open", "sqlite://"+filepath.Join(t.TempDir(), "other.db"))
+	mustRun(t, "database", "sqlite", "add", "lite", "sqlite://"+path, "--protected")
+	mustRun(t, "database", "sqlite", "add", "open", "sqlite://"+filepath.Join(t.TempDir(), "other.db"))
 	mustRun(t, "database", "sqlite", "query", "lite", "--write", "--yes", "create table t (id int)")
 	mustRun(t, "database", "sqlite", "query", "open", "--write", "create table t (id int)")
 	for _, c := range []struct {

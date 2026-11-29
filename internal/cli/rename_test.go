@@ -28,7 +28,7 @@ func TestRenameAgentNeedsNoWindow(t *testing.T) {
 	}
 	mustRun(t, "vpn", "socks", "add", "lab-vpn", "--proxy-address", "127.0.0.1:1080")
 	mustRun(t, "host", "ssh", "add", "lab-a", "u@10.0.0.1", "--via", "lab-vpn", "--credential", "lab-pass", "--env", "P=credential:lab-pass")
-	mustRun(t, "conn", "add", "lab-db", "postgres://u@10.0.0.2/x", "--via", "lab-vpn,lab-a", "--password-ref", "credential:lab-pass")
+	mustRun(t, "database", "postgres", "add", "lab-db", "postgres://u@10.0.0.2/x", "--via", "lab-vpn,lab-a", "--credential", "lab-pass")
 	setCallerEnv(t, "CLAUDECODE", "1")
 	for _, a := range [][]string{
 		{"vpn", "socks", "rename", "lab-vpn", "test-vpn"},
@@ -128,7 +128,7 @@ func TestGroupMv(t *testing.T) {
 	invHome(t)
 	mustRun(t, "host", "ssh", "add", "a", "u@10.0.0.1", "-g", "web")
 	mustRun(t, "host", "ssh", "add", "b", "u@10.0.0.2", "-g", "Web", "--protected")
-	mustRun(t, "conn", "add", "c", "postgres://a@10.0.0.3/x", "-g", "web", "-g", "db")
+	mustRun(t, "database", "postgres", "add", "c", "postgres://a@10.0.0.3/x", "--group", "web", "--group", "db")
 	mustRun(t, "vpn", "socks", "add", "v", "--proxy-address", "127.0.0.1:1080", "--group", "web")
 
 	// a protected member: one yes

@@ -157,7 +157,7 @@ type Conn struct {
 	URL         string `json:"url"`
 	PasswordRef string `json:"password_ref,omitempty"` // credential:<name>, env:<VAR> or file:<path>
 	// Login is "ask" (LoginAsk) for a conn whose password is never
-	// stored: a person types it at every connect (conn add --login ask)
+	// stored: a person types it at every connect (add --login ask)
 	Login     string            `json:"login,omitempty"`
 	Via       string            `json:"via,omitempty"`     // host used to reach the resource
 	ViaIDs    []string          `json:"via_ids,omitempty"` // the record IDs of Via's steps (refs.go)

@@ -20,7 +20,7 @@ import (
 // agent such a query is refused. SELECT * shows the column as hidden.
 func TestHiddenColumnCannotBeRenamed(t *testing.T) {
 	personalDB(t)
-	mustRun(t, "conn", "edit", "dev", "--option", "mask_columns=Name card")
+	mustRun(t, "database", "sqlite", "edit", "dev", "--option", "mask_columns=Name card")
 	setCallerEnv(t, "KOMANDO_AGENT", "1")
 	for _, q := range []string{
 		"select name as customer from users",
@@ -56,15 +56,15 @@ func TestHiddenColumnCannotBeRenamed(t *testing.T) {
 // person's yes, as lowering the mask_personal setting does.
 func TestConnEditKeepsMasking(t *testing.T) {
 	personalDB(t)
-	mustRun(t, "conn", "edit", "dev", "--option", "mask_columns=name card", "--option", "mask_personal=on")
+	mustRun(t, "database", "sqlite", "edit", "dev", "--option", "mask_columns=name card", "--option", "mask_personal=on")
 	setCallerEnv(t, "KOMANDO_AGENT", "1")
 	for _, opt := range []string{"mask_columns=", "mask_columns=card", "mask_personal=", "mask_personal=off"} {
-		e := wantCode(t, "SAFETY_SETTING", "conn", "edit", "dev", "--option", opt)
+		e := wantCode(t, "SAFETY_SETTING", "database", "sqlite", "edit", "dev", "--option", opt)
 		if !strings.Contains(e.Message+e.Hint, "personal") && !strings.Contains(e.Message+e.Hint, "hidden") {
 			t.Errorf("%s: %+v", opt, e)
 		}
 	}
-	mustRun(t, "conn", "edit", "dev", "--option", "mask_columns=name card email") // more hiding needs no yes
+	mustRun(t, "database", "sqlite", "edit", "dev", "--option", "mask_columns=name card email") // more hiding needs no yes
 	if got := strs(customer(t, "dev")); got[1] != "[hidden: column]" || got[2] != "[hidden: column]" {
 		t.Errorf("still hidden: %v", got)
 	}
@@ -98,7 +98,7 @@ func TestDumpRefusedWherePersonalDataIsHidden(t *testing.T) {
 	wantCode(t, "NEEDS_PERSON", "database", "sqlite", "backup", "dev", "--to", filepath.Join(dir, "dev.db")) // nothing hidden there, still a dump (TestAgentDumpNeedsPersonOnEveryConn)
 	os.Unsetenv("KOMANDO_AGENT")
 	resetApproval()
-	mustRun(t, "conn", "edit", "dev", "--option", "mask_columns=name")
+	mustRun(t, "database", "sqlite", "edit", "dev", "--option", "mask_columns=name")
 	setCallerEnv(t, "KOMANDO_AGENT", "1")
 	wantCode(t, "NEEDS_PERSON", "database", "sqlite", "backup", "dev", "--to", filepath.Join(dir, "dev2.db"))
 	os.Unsetenv("KOMANDO_AGENT")
@@ -129,7 +129,7 @@ func TestCopiesHidePersonalData(t *testing.T) {
 // by its name.
 func TestStorageLinkForAgents(t *testing.T) {
 	invHome(t)
-	mustRun(t, "conn", "add", "s3l", "s3://AKIAEXAMPLE@bucket?region=eu-west-1&endpoint=http://127.0.0.1:9")
+	mustRun(t, "storage", "s3", "add", "s3l", "s3://AKIAEXAMPLE@bucket?region=eu-west-1&endpoint=http://127.0.0.1:9")
 	setCallerEnv(t, "KOMANDO_AGENT", "1")
 	e := wantCode(t, "SENSITIVE_FILE", "storage", "s3", "object", "link", "s3l", "reports/a.txt")
 	if !strings.Contains(e.Hint, "--reveal") {
@@ -224,17 +224,17 @@ func TestQueueBinaryValuesAreChecked(t *testing.T) {
 // conn, removing it or reaching the same database under another name.
 func TestMaskingSurvivesOtherWaysToTheConn(t *testing.T) {
 	personalDB(t)
-	mustRun(t, "conn", "edit", "dev", "--option", "mask_columns=name card")
-	d := mustRun(t, "conn", "show", "dev")
+	mustRun(t, "database", "sqlite", "edit", "dev", "--option", "mask_columns=name card")
+	d := mustRun(t, "database", "sqlite", "show", "dev")
 	url, _ := d["url"].(string)
 	if url == "" {
-		t.Fatalf("conn show: %v", d)
+		t.Fatalf("show: %v", d)
 	}
 	setCallerEnv(t, "KOMANDO_AGENT", "1")
-	wantCode(t, "SAFETY_SETTING", "conn", "add", "dev", url, "--overwrite")
-	wantCode(t, "SAFETY_SETTING", "conn", "rm", "dev")
+	wantCode(t, "SAFETY_SETTING", "database", "sqlite", "add", "dev", url, "--overwrite")
+	wantCode(t, "SAFETY_SETTING", "database", "sqlite", "remove", "dev")
 	// another name for the same database: the columns stay hidden
-	mustRun(t, "conn", "add", "dev2", url)
+	mustRun(t, "database", "sqlite", "add", "dev2", url)
 	if got := strs(customer(t, "dev2")); got[1] != "[hidden: column]" || got[2] != "[hidden: email]" {
 		t.Errorf("a second conn to the same database: %v", got)
 	}
@@ -325,8 +325,8 @@ func TestQueueKeysAndHeadersAreChecked(t *testing.T) {
 // lower case: anything else would hide nothing.
 func TestMaskOptionsAreChecked(t *testing.T) {
 	personalDB(t)
-	wantCode(t, "USAGE", "conn", "edit", "dev", "--option", "mask_columns=users.name")
-	wantCode(t, "USAGE", "conn", "edit", "dev", "--option", "Mask_Columns=name")
+	wantCode(t, "USAGE", "database", "sqlite", "edit", "dev", "--option", "mask_columns=users.name")
+	wantCode(t, "USAGE", "database", "sqlite", "edit", "dev", "--option", "Mask_Columns=name")
 }
 
 // Round 2 of the review.
@@ -445,7 +445,7 @@ func TestExecOnAMaskingConnsServerHidesPersonalData(t *testing.T) {
 	setGate(tcl, false, gateDryRun)
 	os.Unsetenv("KOMANDO_AGENT")
 	resetApproval()
-	mustRun(t, "conn", "add", "pg", "postgres://u@127.0.0.1:5432/app", "--via", "dev", "--option", "mask_personal=on")
+	mustRun(t, "database", "postgres", "add", "pg", "postgres://u@127.0.0.1:5432/app", "--via", "dev", "--option", "mask_personal=on")
 	setCallerEnv(t, "KOMANDO_AGENT", "1")
 	got := asJSON(mustRun(t, "host", "ssh", "exec", "dev", "--read-only", "--", "cat", "/tmp/x.csv"))
 	if strings.Contains(got, "ann@example.com") || !strings.Contains(got, "[hidden: email]") {

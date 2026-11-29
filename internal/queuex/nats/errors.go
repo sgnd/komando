@@ -24,7 +24,7 @@ func connectErr(t driver.Target, err error) error {
 	switch {
 	case errors.Is(err, natsgo.ErrAuthorization), errors.Is(err, natsgo.ErrAuthExpired), errors.Is(err, natsgo.ErrAuthRevoked),
 		strings.Contains(low, "authorization violation"), strings.Contains(low, "authentication"):
-		return out.Errf(out.ExitConnect, "QUEUE_AUTH", "check the user in the URL and the password reference (`komando conn show NAME`); a conn without a user sends its password reference as a token, and ?creds=credential:NAME logs in with a .creds file",
+		return out.Errf(out.ExitConnect, "QUEUE_AUTH", "check the user in the URL and the password reference (`komando queue nats show NAME`); a conn without a user sends its password reference as a token, and ?creds=credential:NAME logs in with a .creds file",
 			"the server refused the login: %s", msg)
 	case errors.Is(err, natsgo.ErrSecureConnWanted):
 		return out.Errf(out.ExitConnect, "QUEUE_CONNECT", "the server has no TLS on this port: use nats:// (--via an SSH server, or ?insecure=1)", "cannot connect to %s: %s", t.Address, msg)

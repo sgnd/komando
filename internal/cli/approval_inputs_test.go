@@ -39,9 +39,9 @@ func TestRecipeRunWindowShowsTheCommand(t *testing.T) {
 // write --from, a queue message.
 func TestApprovalWindowShowsFileInputs(t *testing.T) {
 	invHome(t)
-	mustRun(t, "conn", "add", "lite", "sqlite://"+filepath.Join(t.TempDir(), "app.db"), "--protected")
+	mustRun(t, "database", "sqlite", "add", "lite", "sqlite://"+filepath.Join(t.TempDir(), "app.db"), "--protected")
 	mustRun(t, "host", "ssh", "add", "web", "root@127.0.0.1", "--port", "2", "--protected")
-	mustRun(t, "conn", "add", "bus", "amqps://guest@127.0.0.1:2/", "--protected")
+	mustRun(t, "queue", "rabbitmq", "add", "bus", "amqps://guest@127.0.0.1:2/", "--protected")
 	sql := writeTemp(t, "fix.sql", "create table marker_tbl (id int);\n")
 	conf := writeTemp(t, "app.conf", "listen 8080\nmarker_conf on\n")
 	msg := writeTemp(t, "msg.json", `{"marker_msg": 1}`+"\n")

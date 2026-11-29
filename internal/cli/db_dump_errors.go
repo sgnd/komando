@@ -65,7 +65,7 @@ func toolHint(stderr, conn string) string {
 	case strings.Contains(stderr, "already exists"):
 		return "the database already has these tables; restore into an empty database, or drop them first (PostgreSQL restores run in one transaction, so nothing changed)"
 	case strings.Contains(stderr, "Access denied"), strings.Contains(stderr, "password authentication failed"):
-		return "check the user in the conn URL and its --password-ref (`komando conn show " + conn + "`)"
+		return "check the user in the conn URL and its --credential (`komando database PROVIDER show " + conn + "`)"
 	}
 	return "read the message; `komando test " + conn + "` checks reachability"
 }

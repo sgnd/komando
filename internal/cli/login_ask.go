@@ -444,7 +444,7 @@ func readLogins(cl *call, in *bufio.Reader) error {
 	return out.Errf(out.ExitUsage, "USAGE", serveByStart, "too many typed passwords on stdin")
 }
 
-// A conn whose login is "ask" (conn add --login ask) is asked as a
+// A conn whose login is "ask" (the add of a type with --login ask) is asked as a
 // server is, through the same questions (typedLogin): its password goes
 // to the conn's address, at the end of its --via path, for this command
 // only. A conn has no kept login, so the next step for an agent is

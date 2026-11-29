@@ -130,8 +130,9 @@ func namedHint(err error, conn string) error {
 	if !errors.As(err, &oe) || oe.Hint == "" {
 		return err
 	}
-	h := oe.Hint
-	cmds := []string{"conn test ", "conn show ", "conn edit ", "download ", "upload "}
+	p := providerOfEntry(conn)
+	h := strings.ReplaceAll(oe.Hint, "komando storage PROVIDER ", "komando storage "+p+" ")
+	cmds := []string{"test ", "storage " + p + " show ", "storage " + p + " edit ", "download ", "upload "}
 	for _, p := range []string{"s3", "gcs", "azblob", "sftp", "ftp", "smb", "webdav"} {
 		for _, v := range []string{"list", "move", "delete", "read", "create", "link"} {
 			cmds = append(cmds, "storage "+p+" object "+v+" ")
@@ -502,7 +503,7 @@ through --via, only people who can reach that address can use the link.
 					}
 					d := linkData{Conn: c.Name, Key: args[1], URL: u.String(), ExpiresAt: time.Now().Add(expires).UTC(), Warning: linkWarning(u, via)}
 					if temporaryKeys(s) {
-						w := "the link is signed with temporary AWS keys (profile " + awsProfile(c) + "), so it stops working when they expire, which can be before expires_at; for a link that lasts, give the conn an access key of its own (--password-ref)"
+						w := "the link is signed with temporary AWS keys (profile " + awsProfile(c) + "), so it stops working when they expire, which can be before expires_at; for a link that lasts, give the conn an access key of its own (--credential)"
 						d.Warning = strings.TrimPrefix(d.Warning+"; "+w, "; ")
 					}
 					if d.Warning != "" && cl.out.Format == "text" {
@@ -667,8 +668,8 @@ func init() {
 				err := runBody(cl, ctx, run(), in, nil)
 				var oe *out.Error
 				if errors.As(err, &oe) { // the bodies write the path of s3; this entry's provider is p
-					oe.Hint = strings.ReplaceAll(oe.Hint, "storage s3 object", "storage "+p+" object")
-					oe.Message = strings.ReplaceAll(oe.Message, "storage s3 object", "storage "+p+" object")
+					oe.Hint = strings.ReplaceAll(oe.Hint, "storage s3 ", "storage "+p+" ")
+					oe.Message = strings.ReplaceAll(oe.Message, "storage s3 ", "storage "+p+" ")
 				}
 				return err
 			}

@@ -503,7 +503,7 @@ func TestTextWidth(t *testing.T) {
 		}
 		return ""
 	})
-	cmd := "`komando conn edit prod-db --via bastion --url postgres://app@db.internal:5432/shop`"
+	cmd := "`komando database postgres edit prod-db --via bastion --url postgres://app@db.internal:5432/shop`"
 	w := out.Wrap(strings.Repeat("check the address and the port first, ", 4)+"then run "+cmd, len("Hint: "), 80)
 	for i, l := range strings.Split(w, "\n") {
 		n := utf8.RuneCountInString(l)

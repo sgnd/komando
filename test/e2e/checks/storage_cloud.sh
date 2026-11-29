@@ -14,11 +14,11 @@ check "azure blob against Azurite (signatures, blocks, SAS link)" 0 $?
 
 # Azurite's published development key (not a secret)
 echo -n 'Eby8vdM02xNOcqFlqUwJPLlmEtlCDXJ1OUzFT50uSRZ6IFsuFq2UVErCz4I6tq/K1SZFPTOtr/KBHBeksoGMGw==' | $K credential password add az-key >/dev/null
-q $K conn add cloud-az 'azblob://devstoreaccount1@media/e2e?endpoint=http://azurite:10000/devstoreaccount1' --via bastion --password-ref credential:az-key
-q $K conn add cloud-gcs 'gs://media/e2e?endpoint=http://gcs:4443' --via bastion
-q $K conn add cloud-dav 'webdav://deploy@webdav:8080/e2e?insecure=1' --via bastion --password-ref credential:files-pass
+q $K storage azblob add cloud-az 'azblob://devstoreaccount1@media/e2e?endpoint=http://azurite:10000/devstoreaccount1' --via bastion --credential az-key
+q $K storage gcs add cloud-gcs 'gs://media/e2e?endpoint=http://gcs:4443' --via bastion
+q $K storage webdav add cloud-dav 'webdav://deploy@webdav:8080/e2e?insecure=1' --via bastion --credential files-pass
 
-check "conn test reaches azure blob through --via" True "$($K conn test cloud-az | jget 'd["data"]["results"][0]["ok"]')"
+check "test reaches azure blob through --via" True "$($K test cloud-az | jget 'd["data"]["results"][0]["ok"]')"
 echo e2ecloud > "$TMP/e2ecloud.txt"
 for c in cloud-az cloud-gcs cloud-dav; do
   check "$c upload into a folder keeps the name" t-e2ecloud/dir/e2ecloud.txt "$($K copy "$TMP/e2ecloud.txt" "$c:t-e2ecloud/dir/" | jget 'd["data"]["key"]')"
@@ -43,6 +43,8 @@ check "azure link through --via warns" True "$($K copy "$TMP/e2ecloud.txt" cloud
 check "webdav has no link command" USAGE "$($K copy "$TMP/e2ecloud.txt" cloud-dav:t-e2ecloud/l.txt >/dev/null; $K storage webdav object link cloud-dav t-e2ecloud/l.txt | jget 'd["error"]["code"]')"
 for c in cloud-az cloud-dav; do q $K storage "$(sprov "$c")" object delete "$c" --prefix t-e2ecloud/ --allow-dangerous; done
 q $K storage webdav object delete cloud-dav --prefix t-e2ecopy/ --allow-dangerous
-q $K conn rm cloud-az cloud-gcs cloud-dav
+q $K storage azblob remove cloud-az
+q $K storage gcs remove cloud-gcs
+q $K storage webdav remove cloud-dav
 rm -f "$TMP/e2ecloud.txt" "$TMP/e2ecloud.part"
 set -e

@@ -117,12 +117,12 @@ func importRclone(cl *call, path string) (*importPlan, error) {
 				h.Port = port
 			}
 			if kv["pass"] != "" {
-				p.Notes = append(p.Notes, name+": rclone keeps the password obscured; set it with `komando credential password add "+n+"-pass` and `--password-ref`")
+				p.Notes = append(p.Notes, name+": rclone keeps the password obscured; set it with `komando credential password add "+n+"-pass` and `--credential`")
 			}
 			p.Hosts = append(p.Hosts, h)
 		case "":
 		default:
-			p.Notes = append(p.Notes, fmt.Sprintf("%s: rclone type %q is not imported (add it with `komando conn add`)", name, kv["type"]))
+			p.Notes = append(p.Notes, fmt.Sprintf("%s: rclone type %q is not imported (add it with `komando storage PROVIDER add`)", name, kv["type"]))
 		}
 	}
 	return p, nil
