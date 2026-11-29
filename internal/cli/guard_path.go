@@ -39,7 +39,7 @@ func kernelPath(p string) string {
 		}
 		next := filepath.Join(cur, e)
 		if !missing {
-			if r, err := filepath.EvalSymlinks(next); err == nil {
+			if r, err := evalLinks(next); err == nil {
 				cur = r
 				continue
 			}
@@ -69,18 +69,22 @@ func lexOrKernel(raw string) string {
 	return c
 }
 
-// onHomeDrive is p, a Windows path that starts at the root but names no
-// drive (/tmp, \Temp), on the drive of home (C:/tmp). Go reads such a
-// path as relative, so it was joined to the working folder: each `cd /tmp`
-// of a line went one folder deeper. Other paths stay as they are.
-func onHomeDrive(p, home string) string {
+// onDrive is p, a Windows path that starts at the root but names no
+// drive (/tmp, \Temp), on the drive of the working folder cwd (D:/tmp), as
+// the agent's file tools and Windows read it; on home's drive when cwd
+// names none (not known, or lostDir). Go reads such a path as relative,
+// so it was joined to the working folder: each `cd /tmp` of a line went
+// one folder deeper. Other paths stay as they are.
+func onDrive(p, cwd, home string) string {
 	if p == "" || p[0] != '/' && p[0] != '\\' || len(p) > 1 && (p[1] == '/' || p[1] == '\\') {
 		return p // relative, a drive, or a share (//server/share)
 	}
-	if len(home) < 2 || home[1] != ':' {
-		return p
+	for _, d := range []string{cwd, home} {
+		if len(d) >= 2 && d[1] == ':' && ('a' <= d[0]|0x20 && d[0]|0x20 <= 'z') {
+			return d[:2] + p
+		}
 	}
-	return home[:2] + p
+	return p
 }
 
 // underHome is p, a path that starts with the real path of home (home
@@ -132,7 +136,7 @@ func nextDir(cl *call, args []string, home, cwd string) string {
 		if wordHasGlob(a) {
 			return lostDir // the word is checked as a glob with the others
 		}
-		p := guardPath(cl, a, home)
+		p := guardPathOn(cl, a, home, cwd)
 		if filepath.IsAbs(p) {
 			return p
 		}

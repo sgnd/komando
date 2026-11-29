@@ -219,35 +219,25 @@ func secretWord(cl *call, w, home, cwd string, glob bool) string {
 }
 
 // realPath is p with its links followed, as far as the path exists, so
-// link/state.json counts when link leads to komando's folder. A running
-// check reads each path once (lookups).
+// link/state.json counts when link leads to komando's folder: the real
+// path of the deepest folder of p that exists, and the rest of p. A
+// running check reads each folder once (linkEndOf).
 func realPath(p string) string {
 	if !filepath.IsAbs(p) {
 		return p
 	}
-	return keptLookup(func(m *lookupMemo) map[string]string { return m.real }, p, followLinks)
-}
-
-// followLinks is realPath's reading of the absolute path p. A path that
-// does not exist is its folder's real path and its name: the folder goes
-// through realPath, so a check reads each folder once, also when a line
-// names ever deeper paths below one that does not exist.
-func followLinks(p string) string {
-	countRead()
-	if real, err := filepath.EvalSymlinks(p); err == nil {
-		return real
+	p = filepath.Clean(p)
+	e := linkEndOf(p)
+	if e.n == len(p) {
+		return e.real
 	}
-	dir := filepath.Dir(p)
-	if dir == p {
-		return p
-	}
-	return filepath.Join(realPath(dir), filepath.Base(p))
+	return filepath.Join(e.real, p[e.n:])
 }
 
 // guardPathAt is guardPath, with a relative path joined to cwd when cwd is
 // known (not "" or lostDir).
 func guardPathAt(cl *call, w, home, cwd string) string {
-	p := guardPath(cl, w, home)
+	p := guardPathOn(cl, w, home, cwd)
 	if !filepath.IsAbs(p) {
 		if cwd == "" || cwd == lostDir {
 			return filepath.Clean(p)
@@ -363,10 +353,15 @@ func globUnder(p, dir, home string) (string, bool) {
 	return filepath.Join(append([]string{dir}, pc[len(dc):]...)...), true
 }
 
-func guardPath(cl *call, p, home string) string {
+func guardPath(cl *call, p, home string) string { return guardPathOn(cl, p, home, "") }
+
+// guardPathOn is guardPath for a word read in the working folder cwd: on
+// Windows a path that starts at the root but names no drive is on cwd's
+// drive (onDrive).
+func guardPathOn(cl *call, p, home, cwd string) string {
 	p = strings.Trim(p, `"'`)
 	if runtime.GOOS == "windows" {
-		p = onHomeDrive(msysDrive(p), home)
+		p = onDrive(msysDrive(p), cwd, home)
 	}
 	kh := cl.getenv("KOMANDO_HOME")
 	if kh == "" {

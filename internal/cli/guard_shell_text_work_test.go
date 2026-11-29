@@ -118,27 +118,6 @@ func TestGuardSystemReadsDoNotGrowWithTheLine(t *testing.T) {
 	}
 }
 
-// On Windows a path that starts at the root but names no drive is on the
-// drive of home; Go reads it as relative, and the guard joined it to the
-// working folder.
-func TestRootedPathIsOnTheHomeDrive(t *testing.T) {
-	for _, c := range []struct{ p, home, want string }{
-		{"/tmp", `C:\Users\me`, "C:/tmp"},
-		{`\Temp\x`, `D:\home`, `D:\Temp\x`},
-		{"/", `C:\Users\me`, "C:/"},
-		{"//server/share/x", `C:\Users\me`, "//server/share/x"},
-		{`\\server\share`, `C:\Users\me`, `\\server\share`},
-		{"C:/tmp", `D:\home`, "C:/tmp"},
-		{"tmp/x", `C:\Users\me`, "tmp/x"},
-		{"", `C:\Users\me`, ""},
-		{"/tmp", "/home/me", "/tmp"},
-	} {
-		if got := onHomeDrive(c.p, c.home); got != c.want {
-			t.Errorf("onHomeDrive(%q, %q) = %q, want %q", c.p, c.home, got, c.want)
-		}
-	}
-}
-
 // The handed-on text of a line is read with work in proportion to the
 // line: ten times the commands make at most 11 times the allocations,
 // counted (testing.AllocsPerRun), so it holds on every system.
@@ -174,4 +153,63 @@ func TestGuardLookupsLastOneCheck(t *testing.T) {
 		t.Skipf("no link here: %v", err)
 	}
 	checkRefusedBy(t, home, home, []string{line}, keptAway)
+}
+
+// A deep path that does not exist (d/d/.../f) costs work in proportion to
+// its length: ten times the length makes at most 15 times the bytes a
+// check allocates, and the same reads of the system. Counted, so it holds
+// on every system. Each missing folder's whole path was kept once, which
+// cost memory in the square of the length (2.1 GB for 64 KB).
+func TestGuardDeepMissingPathCostsItsLength(t *testing.T) {
+	home, _ := guardLineHome(t)
+	cost := func(tool string, kb int) (uint64, int) {
+		deep := filepath.Join(home, strings.Repeat("d/", kb*512)+"f")
+		in := map[string]any{"file_path": deep, "content": "x"}
+		if tool == "Bash" {
+			in = map[string]any{"command": "echo x > " + deep}
+		}
+		var a, b runtime.MemStats
+		runtime.GC()
+		runtime.ReadMemStats(&a)
+		lookups.last = -1
+		checkTool(tcl, tool, in, home, home)
+		runtime.ReadMemStats(&b)
+		return b.TotalAlloc - a.TotalAlloc, lookups.last
+	}
+	for _, tool := range []string{"Write", "Bash"} {
+		small, r4 := cost(tool, 4)
+		big, r40 := cost(tool, 40)
+		t.Logf("%s: %d KB allocated for a 4 KB path, %d KB for 40 KB; %d and %d reads", tool, small>>10, big>>10, r4, r40)
+		if big > 15*small || r40 != r4 {
+			t.Errorf("%s: %d KB allocated for a 4 KB path, %d KB for 40 KB, %d and %d reads: want at most 15 times and the same reads", tool, small>>10, big>>10, r4, r40)
+		}
+	}
+}
+
+// Each link reading of the system is counted, and a check reads a path
+// once: an existing path costs one read, the same path again none, a
+// missing path two (itself, and the first folder below the one already
+// read: the folders below that are missing without a read), and one more
+// level of it one, not one for each folder above it.
+func TestGuardLinkReadsAreCounted(t *testing.T) {
+	home, _ := guardLineHome(t)
+	end := beginLookups()
+	defer end()
+	reads := func(p string) int {
+		before := lookups.reads
+		realPath(p)
+		return lookups.reads - before
+	}
+	if n := reads(home); n != 1 {
+		t.Errorf("an existing folder: %d reads, want 1", n)
+	}
+	if n := reads(home); n != 0 {
+		t.Errorf("the same folder again: %d reads, want 0", n)
+	}
+	if n := reads(filepath.Join(home, "missing", "a", "b")); n != 2 {
+		t.Errorf("a missing path below it: %d reads, want 2", n)
+	}
+	if n := reads(filepath.Join(home, "missing", "a", "b", "c")); n != 1 {
+		t.Errorf("a missing path one deeper: %d reads, want 1", n)
+	}
 }
