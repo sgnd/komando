@@ -55,7 +55,10 @@ check "upload --continue goes on" "2500000 $SUM" "$($K copy "$TMP/e2eops.bin" di
 cp "$TMP/e2eops.part" "$TMP/e2eops.down"
 check "download --continue goes on" "2500000 $SUM" "$($K copy direct:/tmp/e2eops/cont.bin "$TMP/e2eops.down" --continue | jget 'str(d["data"]["results"][0]["continued_from_bytes"]) + " " + d["data"]["results"][0]["sha256"]')"
 check "download --continue got the whole file" "$SUM" "$(shasum -a 256 "$TMP/e2eops.down" | cut -c1-64)"
-printf X | dd of="$TMP/e2eops.down" bs=1 seek=10 conv=notrunc 2>/dev/null
+# change byte 10 to a value it is not: the file is random, a fixed X is the byte 1 time in 256
+b10=$(dd if="$TMP/e2eops.down" bs=1 skip=10 count=1 2>/dev/null | od -An -tu1 | tr -d ' ')
+# shellcheck disable=SC2059
+printf "$(printf '\\%03o' $(( (b10 + 1) % 256 )))" | dd of="$TMP/e2eops.down" bs=1 seek=10 conv=notrunc 2>/dev/null
 check "download --continue refuses a file that differs" RESUME_CONFLICT "$($K copy direct:/tmp/e2eops/cont.bin "$TMP/e2eops.down" --continue | jget 'd["data"]["results"][0]["error"]["code"]')"
 q $K copy "$TMP/e2eops.part" files-sftp:t-e2eops/cont.bin
 check "storage upload --continue to sftp (no shell: read back)" 2500000 "$($K copy "$TMP/e2eops.bin" files-sftp:t-e2eops/cont.bin --continue | jget 'd["data"]["continued_from_bytes"]')"

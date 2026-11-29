@@ -2,6 +2,7 @@ package policy
 
 import (
 	"slices"
+	"strings"
 	"testing"
 )
 
@@ -271,5 +272,80 @@ func TestScriptsHandedToAShell(t *testing.T) {
 	}
 	if got := found(`printf 'rm /srv/x\n' | bash`); !slices.Contains(got, "rm /srv/x\n") {
 		t.Errorf("printf piped into bash: %q", got)
+	}
+}
+
+// The line reader (Plain) leaves out text the command reader refuses as
+// unreadable: text that grew past the budget is neither read in part nor
+// shown as the mark.
+func TestPlainLeavesOutTextPastTheReadingBudget(t *testing.T) {
+	cmd := "sh -c '" + strings.Repeat("$1", 2000) + "' _ " + strings.Repeat("u", 100)
+	if got := Plain(cmd); strings.Contains(got, "unreadable") {
+		t.Errorf("Plain of a script filled past the budget shows the mark: %.80q", got)
+	}
+}
+
+// Past the budget stays past it: arguments that are missing, and so empty,
+// later in the text do not bring the size back under the limit and let the
+// text through with parts left out.
+func TestFillParamsPastTheBudgetStaysRefused(t *testing.T) {
+	script := strings.Repeat("$1", 100) + strings.Repeat("${99}", 195)
+	if got := FillParams(script, []string{"_", strings.Repeat("u", 1000)}); got != unreadableMark {
+		t.Errorf("FillParams past the budget, then empty arguments: %d bytes, want the unreadable mark", len(got))
+	}
+}
+
+// bodyOf is the body Tokens gives the here-document of the first line.
+func bodyOf(t *testing.T, in string) string {
+	t.Helper()
+	toks := Tokens(in)[0]
+	for i, tok := range toks {
+		if tok.Op && tok.Text == "<<" && i+1 < len(toks) {
+			return toks[i+1].Body
+		}
+	}
+	t.Fatalf("%q: no here-document", in)
+	return ""
+}
+
+// The body of a here-document as its program reads it: tabs gone after
+// <<- (quoted or not), and in an unquoted body \$ \` \\ and a line join
+// undone; a quoted one is kept as written.
+func TestHereDocumentBodyAsItsProgramReadsIt(t *testing.T) {
+	for _, c := range []struct{ name, in, body string }{
+		{"<<- strips the tabs of every line", "cat <<-EOF\n\ta\n\t\tb\n\tEOF\n", "a\nb\n"},
+		{"<<- strips them in a quoted body too", "cat <<-'EOF'\n\ta\n\tEOF\n", "a\n"},
+		{"<< keeps the tabs", "cat <<EOF\n\ta\nEOF\n", "\ta\n"},
+		{"quoted body keeps backslashes", "cat <<'EOF'\na\\$b\\\\c\nEOF\n", "a\\$b\\\\c\n"},
+		{"unquoted body undoes \\$ and \\\\", "cat <<EOF\na\\$b\\\\c\nEOF\n", "a$b\\c\n"},
+		{"unquoted body keeps a \\ before another character", "cat <<EOF\n\\x\nEOF\n", "\\x\n"},
+		{"unquoted body joins a line", "cat <<EOF\nr\\\nm x\nEOF\n", "rm x\n"},
+	} {
+		if got := bodyOf(t, c.in); got != c.body {
+			t.Errorf("%s: Tokens(%q) body = %q, want %q", c.name, c.in, got, c.body)
+		}
+	}
+}
+
+// What the shell runs from a here-document body: a quoted body is not
+// unescaped, so a \$( in it stays text; an unquoted one is, and a line join
+// in it makes one word.
+func TestHereDocumentBodyIsRunAsItsProgramReadsIt(t *testing.T) {
+	checkPairs(t, []casePair{
+		{"bash <<'EOF'\necho \"\\$(rm /srv/app/x)\"\nEOF\n", "bash <<EOF\necho \"\\$(rm /srv/app/x)\"\nEOF\n", "rm-files"},
+		{"bash <<EOF\nuptime\nEOF\n", "bash <<EOF\nr\\\nm /srv/app/x\nEOF\n", "rm-files"},
+	})
+}
+
+// A \r between << and the delimiter word makes the end of the body unknown:
+// the body is the unreadable mark, whatever else checks the line for \r.
+func TestHereDocumentAfterACarriageReturnHasNoBody(t *testing.T) {
+	for _, in := range []string{"bash <<\rEOF\nuptime\nEOF\n", "cat << \rEOF\nuptime\nEOF\n"} {
+		if got := bodyOf(t, in); got != unreadableMark {
+			t.Errorf("Tokens(%q) body = %q, want the unreadable mark", in, got)
+		}
+	}
+	if got := bodyOf(t, "bash << EOF\nuptime\nEOF\n"); got != "uptime\n" {
+		t.Errorf("a blank before the delimiter: body = %q, want uptime", got)
 	}
 }

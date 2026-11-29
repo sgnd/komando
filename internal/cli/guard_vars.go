@@ -410,12 +410,12 @@ func runsTrusted(cl *call, name string) bool {
 			}
 		}
 	}
-	real, err := filepath.EvalSymlinks(p)
+	real, err := evalLinks(p)
 	if err != nil {
 		return false
 	}
 	for _, w := range want {
-		if r, err := filepath.EvalSymlinks(w); err == nil && r == real {
+		if r, err := evalLinks(w); err == nil && r == real {
 			return true
 		}
 	}

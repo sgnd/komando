@@ -44,6 +44,7 @@ func TestEmptiedFolders(t *testing.T) {
 		{"only excluded source files: still emptied", files("a/x", "b/s.log"), files("a/x", "b/z"), []string{"*.log"}, []emptiedFolder{{"b", 1}}},
 		{"only a skipped link: still emptied", map[string]syncFile{"a/x": {Size: 1}, "b/link": {Skip: true}}, files("a/x", "b/y"), nil, []emptiedFolder{{"b", 1}}},
 		{"first sync into an empty destination", files("a/x", "b/y"), files(), nil, nil},
+		{"double slash key copies: no folder", files("a//x"), files(), nil, nil},
 	} {
 		o := syncOpts{delete: true, exclude: c.exclude}
 		got := emptiedFolders(c.src, c.dst, planSync(c.src, c.dst, o), o.exclude)
@@ -162,6 +163,13 @@ func TestSyncEmptiedFolderPerson(t *testing.T) {
 		if (err == nil) != c.ok || exists(t, filepath.Join(dst, "b/y")) == c.ok {
 			t.Errorf("typed %q: %v", c.typed, err)
 		}
+		// the audit records a typed yes (confirm: tty), and only a yes
+		if yes := len(tcl.ttyYes) == 1 && strings.HasPrefix(tcl.ttyYes[0], "typed b: "); yes != c.ok || len(tcl.ttyYes) > 1 {
+			t.Errorf("typed %q: ttyYes %q", c.typed, tcl.ttyYes)
+		}
+		if tcl.sess.PersonSaidNo() == c.ok {
+			t.Errorf("typed %q: PersonSaidNo %v", c.typed, tcl.sess.PersonSaidNo())
+		}
 	}
 }
 
@@ -185,6 +193,11 @@ func TestSyncEmptiedFolderAgent(t *testing.T) {
 		}
 		if !c.ok && toErr(err).Code != "EMPTY_FOLDER_CONFIRM_REQUIRED" {
 			t.Errorf("flag=%v allow=%v: code %s", c.flag, c.allow, toErr(err).Code)
+		}
+		// an agent's hint is the approval one: --allow-dangerous and the
+		// window, never the script's --emptied
+		if e := toErr(err); e != nil && (!strings.Contains(e.Hint, "--allow-dangerous") || !strings.Contains(e.Hint, "window") || strings.Contains(e.Hint, "--emptied")) {
+			t.Errorf("flag=%v allow=%v: hint %q", c.flag, c.allow, e.Hint)
 		}
 	}
 }
@@ -331,5 +344,42 @@ func TestSyncEmptiedFolderAsksAgain(t *testing.T) {
 	_, err := runSync(tcl, context.Background(), localSide{tcl, src}, localSide{tcl, dst}, "src", "dst", syncOpts{delete: true})
 	if err == nil || !exists(t, filepath.Join(dst, long, "y")) {
 		t.Errorf("the earlier answer counted: %v", err)
+	}
+}
+
+// --delete asks first: a person types the destination, a script and CI
+// stop, --allow-dangerous lets it through, and a dry run notes the stop.
+func TestGuardDelete(t *testing.T) {
+	noAgent(t)
+	resetGuardFlags(t)
+	for _, c := range []struct {
+		name                string
+		del, terminal, flag bool
+		dryRun              bool
+		typed               string
+		ok, yes, saidNo     bool
+	}{
+		{name: "no --delete", ok: true},
+		{name: "person types the destination", del: true, terminal: true, typed: "dst", ok: true, yes: true},
+		{name: "person types no", del: true, terminal: true, typed: "no", saidNo: true},
+		{name: "script", del: true},
+		{name: "--allow-dangerous", del: true, flag: true, ok: true},
+		{name: "dry run", del: true, dryRun: true, ok: true},
+	} {
+		setGate(tcl, c.dryRun, gateDryRun)
+		setGate(tcl, c.flag, gateAllowDangerous)
+		resetApproval()
+		tcl.out.Reset()
+		tcl.terminal, tcl.stdin = c.terminal, strings.NewReader(c.typed+"\n")
+		err := guardDelete(tcl, syncOpts{delete: c.del}, "dst")
+		if e := toErr(err); (err == nil) != c.ok || (err != nil && (e.Code != "POLICY_BLOCKED" || e.Exit != out.ExitPolicy)) {
+			t.Errorf("%s: %v", c.name, err)
+		}
+		if (len(tcl.ttyYes) == 1) != c.yes || tcl.sess.PersonSaidNo() != c.saidNo {
+			t.Errorf("%s: ttyYes %q, PersonSaidNo %v", c.name, tcl.ttyYes, tcl.sess.PersonSaidNo())
+		}
+		if b := tcl.out.Blocked(); (b != nil && b.Code == "POLICY_BLOCKED") != c.dryRun {
+			t.Errorf("%s: would_be_blocked %+v", c.name, b)
+		}
 	}
 }

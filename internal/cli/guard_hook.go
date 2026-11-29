@@ -201,8 +201,12 @@ func guardSelfWhy(p string) string {
 }
 
 // guardPrograms are the komando programs a guard hook runs: this one and
-// the komando in PATH, each as named and as its link leads.
-func guardPrograms() []string {
+// the komando in PATH, each as named and as its link leads. A running
+// check finds them once (lookups).
+func guardPrograms() []string { return keptPrograms(findGuardPrograms) }
+
+func findGuardPrograms() []string {
+	countRead()
 	var l []string
 	if self, err := os.Executable(); err == nil {
 		l = withReal(l, self)
