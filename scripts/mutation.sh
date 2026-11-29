@@ -11,14 +11,15 @@
 # Environment:
 #   MUTATION_DIR    scratch copy of the tree (default: a new folder under $TMPDIR; kept)
 #   MUTATION_OUT    survivors file (default: dist/mutation-survivors.tsv)
-#   MUTATION_SLUGS  mutation slugs to run (default: the conditions, errors and boolean ones)
+#   MUTATION_SLUGS  mutation slugs to run (default ER,IF,IT,NR: every statement replaced by an error, every
+#                   condition forced both ways, every negation dropped; CR,DR,BL,LOS,COS are 17000 more mutants)
 #   MUTATION_WRAP   command put before the mewt run (for a heavy-run wrapper)
 set -euo pipefail
 
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 cd "$ROOT"
 
-SLUGS=${MUTATION_SLUGS:-ER,CR,IF,IT,NR,DR,BL,LOS,COS}
+SLUGS=${MUTATION_SLUGS:-ER,IF,IT,NR}
 OUT=${MUTATION_OUT:-$ROOT/dist/mutation-survivors.tsv}
 WRAP=${MUTATION_WRAP:-}
 TARGETS=test/mutation/targets.txt
@@ -26,7 +27,7 @@ ACCEPTED=test/mutation/accepted.txt
 
 die() { echo "mutation: $*" >&2; exit 2; }
 
-command -v mewt >/dev/null || die "mewt is not on PATH. Install it only after review and the owner's yes (see docs/mutation-testing.md)."
+command -v mewt >/dev/null || die "mewt is not on PATH. Install it only after review and the owner's yes (see docs/design/mutation-testing.md)."
 command -v jq >/dev/null || die "jq is not on PATH"
 command -v go >/dev/null || die "go is not on PATH"
 
@@ -72,7 +73,7 @@ while IFS='|' read -r family srcglob testglob pkg; do
   [ -n "$picked" ] || continue
   # shellcheck disable=SC2086
   regex=$(cd "$SCRATCH" && test_regex "$(ls $testglob)")
-  cmd="go test $pkg -run '$regex' -count=1 -timeout 10m"
+  cmd="go test $pkg -run '$regex' -count=1 -vet=off -timeout 10m"
   # A red baseline kills every mutant, so check the unmutated code first.
   (cd "$SCRATCH" && sh -c "$cmd" >/dev/null) || die "family $family: its tests fail without any mutation"
   for f in $picked; do

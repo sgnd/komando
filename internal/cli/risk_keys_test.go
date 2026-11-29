@@ -220,3 +220,34 @@ func probeLines(t *testing.T) []string {
 	}
 	return lines
 }
+
+// TestKeyIDNamesTheCommandOfAKey: keyID gives the command ID a key names,
+// "" for a key no command has, and the command earlier in the table when two
+// commands share a key. Found by mutation testing (a keyID that panics
+// passed every test of this family).
+func TestKeyIDNamesTheCommandOfAKey(t *testing.T) {
+	fakeKind(t, "zz-first", reads)
+	fakeKind(t, "zz-second", reads)
+	one := safetyKey{"test", "", "zz-first"}
+	if got := keyID(one); got != "zz-first" {
+		t.Errorf("keyID(%v) = %q, want zz-first", one, got)
+	}
+	if got := keyID(safetyKey{"test", "", "zz-nobody"}); got != "" {
+		t.Errorf("keyID of a key no command has = %q, want empty", got)
+	}
+	shared := safetyKey{"test", "", "zz-shared"}
+	cmdKeys["zz-b"], cmdKeys["zz-a"] = shared, shared
+	t.Cleanup(func() {
+		delete(cmdKeys, "zz-b")
+		delete(cmdKeys, "zz-a")
+		delete(providerOrder, "zz-b")
+		delete(providerOrder, "zz-a")
+	})
+	if got := keyID(shared); got != "zz-a" {
+		t.Errorf("two commands with the same key and no table order: keyID = %q, want zz-a (the lower ID)", got)
+	}
+	providerOrder["zz-b"], providerOrder["zz-a"] = 1, 2
+	if got := keyID(shared); got != "zz-b" {
+		t.Errorf("two commands with the same key: keyID = %q, want zz-b (earlier in the table)", got)
+	}
+}
