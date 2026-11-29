@@ -851,6 +851,13 @@ func moveJoinsTwoOldEntries(t *testing.T) {
 // and snippet show are hidden wrappers of the list commands (C8 review).
 var relaxedNewReads = map[string]bool{"group.show": true, "snippet.show": true}
 
+// relaxedV017Gone are the v0.17 IDs that had a gateNoNetwork entry and left
+// the source with the conn group (cut step D, adc5fddf): the list, show and
+// test of every type's entries, which inventoryHandlers sets again on the new
+// leaves because they read only entries of the inventory. Written here so the
+// check still sees where those entries came from.
+var relaxedV017Gone = map[string]bool{"conn.list": true, "conn.show": true, "conn.test": true}
+
 // relaxedEntryOK says whether leaf l may hold an entry in table name that is
 // the relaxed state (a local read, a command with no network): one of its
 // Today IDs had it, or it has no Today ID and every ID it carries had it, or
@@ -873,7 +880,10 @@ func relaxedEntryOK(name string, l capability.Leaf, had func(old string) bool) b
 // hold such an entry only where relaxedEntryOK says so. (row C535)
 func TestMovedLeavesGetRelaxedEntriesOnlyFromToday(t *testing.T) {
 	had := func(name string) func(string) bool {
-		return func(old string) bool { _, ok := idTablesAtStart[name][old]; return ok }
+		return func(old string) bool {
+			_, ok := idTablesAtStart[name][old]
+			return ok || name == "gateNoNetwork" && relaxedV017Gone[old]
+		}
 	}
 	for _, tb := range idTables() {
 		if tb.name != "localReads" && tb.name != "gateNoNetwork" {
