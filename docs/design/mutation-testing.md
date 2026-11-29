@@ -12,7 +12,7 @@ The files in `test/mutation/targets.txt`, one line per family:
 
 | Family | Code | Tests that must kill its mutants |
 |---|---|---|
-| guard-1 to guard-4 | the agent guard (`internal/cli/guard*.go`, `personal_guard.go`), in four parts so that no CI job runs over 350 minutes | `guard*_test.go`, `personal_guard_test.go` |
+| guard-1 to guard-5 | the agent guard (`internal/cli/guard*.go`, `personal_guard.go`), in five parts so that no CI job runs over 350 minutes | `guard*_test.go`, `personal_guard_test.go` |
 | approval-1, approval-2 | the approval window and its code (`approval*.go`), in two parts | `approval*_test.go` |
 | risk | the risk tiers and the policy switch | `policy_switch_test.go`, `risk*_test.go`, `cluster_manifest_risk_test.go` |
 | sshgate | the SSH gate (`sshgate*.go`) | `sshgate*_test.go` |
@@ -25,7 +25,13 @@ The files in `test/mutation/targets.txt`, one line per family:
 | copy-sync-guard | the copy and sync guard (`copy_sync_guard.go`) | `copy_sync_guard_test.go` |
 
 A file that is built for one system only (`*_windows.go`, `sync_darwin.go`) is on no
-line: the ubuntu job never compiles it, so every mutant of it would survive.
+line: the ubuntu job never compiles it, so every mutant of it would survive. Such a
+file is listed with its reason in `test/mutation/not-mutated.txt` (`PATH|REASON`).
+`TestMutationCoverage` (`internal/ci`) fails when a file with a refusal-code name
+(`guard*`, `approval*`, `risk*`, `policy*`, `import*`, `sshgate*`, `personal_guard*`,
+`copy_sync_guard`, `gate*` in `internal/cli`; every file of `internal/policy`,
+`internal/vault`, `internal/sealdb`, `internal/sealfile`, `internal/sealrow`,
+`internal/sealkey`) is on no line of `targets.txt` and not in `not-mutated.txt`.
 
 A mutant is tested only by the test files of its own family. A test of another
 family that happens to kill it does not count: move the test, or add one to
