@@ -335,6 +335,7 @@ func vetImportConns(cl *call, st *store.State, plan *importPlan, overwrite bool,
 	var sends, weak []string
 	for _, c := range plan.Conns {
 		c.URL = normConnURL(c.URL)
+		asFile := &store.Conn{Name: c.Name, URL: c.URL, Via: c.Via}
 		fileName, dropped := c.Name, dropForeignConnRefs(cl, c) // the source may be someone else's
 		// the TLS default the add of a type applies: verified TLS where the URL says
 		// nothing, and no password in clear text over the network unless
@@ -346,9 +347,13 @@ func vetImportConns(cl *call, st *store.State, plan *importPlan, overwrite bool,
 			continue
 		}
 		// the same database imported again is skipped; a different one that
-		// happens to share the name gets the next free name (shop-2)
+		// happens to share the name gets the next free name (shop-2). An
+		// earlier import of the same file stored the URL as the file wrote
+		// it (asFile, taken before the drop) when a secret it names was not
+		// here yet.
+		_ = secureConnURL(asFile, &connResult{}) // c passed, so this does too
 		name := c.Name
-		if old, ok := st.Conns[c.Name]; ok && old.URL != c.URL && !overwrite {
+		if old, ok := st.Conns[c.Name]; ok && old.URL != c.URL && old.URL != asFile.URL && !overwrite {
 			renameImported(st, plan, c)
 		}
 		for _, w := range tls.Warnings {

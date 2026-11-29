@@ -143,3 +143,28 @@ func TestImportEnvConnRefs(t *testing.T) {
 		t.Errorf("nats URL %q, want the first conn as it was", u)
 	}
 }
+
+// The same file imported again, after the person set a secret it names,
+// is the same database: the conn is skipped, not added again as q1-2
+// without its setting. The stored conn keeps the person's reference. pg1
+// was stored with the TLS default komando adds (sslmode=verify-full).
+func TestImportConnRefsSameFileAgain(t *testing.T) {
+	invHome(t)
+	file := writeTemp(t, "exp.json", `{"format":"komando-export/1","conns":[`+
+		`{"name":"q1","kind":"nats","url":"tls://192.0.2.30:4222?creds=credential:later"},`+
+		`{"name":"pg1","kind":"postgres","url":"postgres://app@192.0.2.32/app?ca=credential:later"}]}`)
+	mustRun(t, "import", "komando", file)
+	setSecret(t, "later", "value-set-later")
+	d := mustRun(t, "import", "komando", file)
+	if c := asJSON(d["conns"]); c != "[]" {
+		t.Errorf("conns %s, want none added", c)
+	}
+	for _, n := range []string{"q1-2", "pg1-2"} {
+		if u := connURL(t, n); u != "" {
+			t.Errorf("%s was added: %s", n, u)
+		}
+	}
+	if u := connURL(t, "q1"); !strings.Contains(u, "creds=credential:later") {
+		t.Errorf("q1 URL %q, want it as stored", u)
+	}
+}
