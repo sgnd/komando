@@ -32,8 +32,12 @@ jobs:
         with:
           go-version-file: go.mod
       - run: make lint
-      # the e2e lab's own build (internal/store/home_lab.go), which make lint never compiles
-      - run: go vet -tags e2elab ./internal/store/ ./cmd/komando && go test -timeout 20m -tags e2elab -run TestLabAccountHome ./internal/store/
+      # the e2e lab's own build (internal/store/home_lab.go, internal/releasesig/keys_lab.go),
+      # which make lint never compiles
+      - run: |
+          go vet -tags e2elab ./internal/store/ ./internal/releasesig/ ./cmd/komando
+          go test -timeout 20m -tags e2elab -run TestLabAccountHome ./internal/store/
+          go test -tags e2elab -run TestLabReleaseKey ./internal/releasesig/
       # the move to format 3 killed at each of its steps (internal/store/migrate3_hook.go),
       # which only a build with the migratehook tag has (Audit E1 M3)
       - run: go test -timeout 20m -tags migratehook -run '^(TestMigrate3CrashAtEachStep|TestMigrate3KilledBeforeCommit)$' ./internal/store/
