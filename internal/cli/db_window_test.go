@@ -59,38 +59,30 @@ func TestWindowHidesSQLSecrets(t *testing.T) {
 	}
 }
 
-// SQL whose secret the window cannot hide for sure gets no window.
-func TestWindowRefusesSQLItCannotHide(t *testing.T) {
+// SQL with a backslash is shown in clear: whether a backslash escapes a
+// quote depends on the server's settings, so komando masks nothing in it.
+// The audit record keeps it as before.
+func TestWindowShowsSQLWithABackslashInClear(t *testing.T) {
 	windowSQLConn(t)
-	texts, e := windowSQLRun(t, `UPDATE t SET token = 'a\b' WHERE name = 'bob'`)
-	if len(texts) != 0 {
-		t.Fatalf("a window showed:\n%s", texts[0])
+	texts, _ := windowSQLRun(t, `UPDATE t SET token = 'a\b' WHERE name = 'bob'`)
+	if len(texts) != 1 || !strings.Contains(texts[0], `token = '\''a\b'\''`) {
+		t.Fatalf("windows: %q", texts)
 	}
-	if e == nil {
-		t.Fatal("the command ran")
-	}
-	approvalHint(tcl, e) // as the root does with a command's error
-	if !strings.Contains(e.Hint, "run this exact command in their own terminal") || strings.Contains(e.Hint, "fs replace") {
-		t.Errorf("the advice for SQL the window cannot show: %s", e.Hint)
-	}
-	if w := tcl.sess.Window(); w.Why != "unshowable" || !strings.Contains(w.Unshown, "backslash") {
-		t.Errorf("why %q, unshown %q", w.Why, w.Unshown)
-	}
-	if a := lastAudit(t); a["sql"] != nil || a["sql_sha256"] == nil {
-		t.Errorf("the audit record keeps the SQL text: %v", a)
+	if a := lastAudit(t); a["sql"] != `UPDATE t SET token = 'a\b' WHERE name = 'bob'` {
+		t.Errorf("the audit record: %v", a)
 	}
 }
 
 // A window that cannot find the argument it shows in another form shows
-// nothing, rather than the command line with a secret as typed.
+// the command line as typed.
 func TestWindowLineNeedsItsArgument(t *testing.T) {
 	cl := &call{args: []string{"komando", "database", "postgres", "query", "db", "--yes", "ALTER ROLE app PASSWORD 'other'"}}
 	noteWindowSQL(cl, "postgres", "ALTER ROLE app PASSWORD 'Zq8'")
-	if line, why := windowLine(cl); why == "" || strings.Contains(line, "other") {
-		t.Errorf("line %q, why %q", line, why)
+	if line := windowLine(cl); !strings.Contains(line, "'\\''other'\\''") {
+		t.Errorf("line %q", line)
 	}
 	cl.args[6] = "ALTER ROLE app PASSWORD 'Zq8'"
-	if line, why := windowLine(cl); why != "" || !strings.Contains(line, "PASSWORD '\\''[hidden]'\\''") || strings.Contains(line, "Zq8") {
-		t.Errorf("line %q, why %q", line, why)
+	if line := windowLine(cl); !strings.Contains(line, "PASSWORD '\\''[hidden]'\\''") || strings.Contains(line, "Zq8") {
+		t.Errorf("line %q", line)
 	}
 }

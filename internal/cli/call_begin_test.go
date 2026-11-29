@@ -34,7 +34,7 @@ func TestBeginResetsBetweenCalls(t *testing.T) {
 	cl.typed = &typedSpec{}
 	cl.typedProt = []string{"web1"}
 	cl.body = &approvalBody{}
-	cl.windowArg = windowArg{typed: "a", unshown: "not shown"}
+	cl.windowArg = windowArg{typed: "a", shown: "b"}
 	cl.manifests = map[string]manifestRead{"deploy.yaml": {}}
 	cl.askedInStep = true
 	cl.logins.keep("web1", "secret")
