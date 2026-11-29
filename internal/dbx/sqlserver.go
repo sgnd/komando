@@ -140,6 +140,15 @@ func stillInTx(ctx context.Context, tx *sql.Tx, kind string, write bool) error {
 		}
 		return nil
 	}
+	if kind == "mysql" && !write {
+		// Nothing in a read-only transaction writes, so ROLLBACK TO undoes
+		// nothing, fails (error 1305) when the savepoint is gone, and keeps
+		// it otherwise. RELEASE then SAVEPOINT does not work after a read of
+		// a table in a non-transactional engine (MariaDB's mysql.user is
+		// Aria): the new SAVEPOINT fails with error 1178 (row C771).
+		_, err := tx.ExecContext(ctx, "ROLLBACK TO SAVEPOINT "+txMark)
+		return err
+	}
 	// RELEASE fails when the savepoint is gone; set it again for the next statement
 	if _, err := tx.ExecContext(ctx, "RELEASE SAVEPOINT "+txMark); err != nil {
 		return err
