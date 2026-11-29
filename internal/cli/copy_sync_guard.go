@@ -57,7 +57,9 @@ func emptiedFolders(src, dst map[string]syncFile, acts []syncAction, exclude []s
 		if f.Skip || excluded(rel, exclude) {
 			continue // a link or an excluded file does not show the folder was listed whole
 		}
-		for d := path.Dir(rel); d != "."; d = path.Dir(d) {
+		// path.Dir ends at "." for a relative path but at "/" for one
+		// that starts with a slash (it never gives ""): stop at either, so no key loops
+		for d := path.Dir(rel); d != "." && d != "/"; d = path.Dir(d) {
 			listed[d] = true
 		}
 	}
@@ -87,7 +89,8 @@ func emptiedFolders(src, dst map[string]syncFile, acts []syncAction, exclude []s
 // folder, an AI agent's person allows it in the window (--allow-dangerous),
 // a script names each folder with --emptied. --allow-dangerous alone does
 // not do for a script: an unattended run is the one that loses files
-// without anyone seeing.
+// without anyone seeing. --emptied does not do for an AI agent: its
+// person sees the folders in the window either way.
 func guardEmptied(cl *call, found []emptiedFolder, named []string, multi bool, srcName, dstName string) error {
 	byPath := map[string]bool{}
 	for _, f := range found {
@@ -99,7 +102,8 @@ func guardEmptied(cl *call, found []emptiedFolder, named []string, multi bool, s
 		if !byPath[p] && !multi {
 			return out.Usage("--emptied %s: this sync empties no folder by that name (folders are named from the top of the sync, as the error lists them)", n)
 		}
-		ok[p] = true // on several servers a folder may be gone on some already
+		// on several servers a folder may be gone on some already
+		ok[p] = !cl.isAgent()
 	}
 	var left []emptiedFolder
 	var names []string

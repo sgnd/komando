@@ -229,6 +229,33 @@ func TestSyncEmptiedFolderPlainFTP(t *testing.T) {
 	}
 }
 
+// An AI agent that names the folders with --emptied still gets the
+// window, and the window names them: --emptied is a script's answer, not
+// an agent's.
+func TestSyncEmptiedFolderAgentNamed(t *testing.T) {
+	resetGuardFlags(t)
+	for _, c := range []struct{ flag, allow, ok bool }{{false, true, false}, {true, false, false}, {true, true, true}} {
+		asAgent(t, c.allow, true)
+		var texts []string
+		saved := askOnScreen
+		askOnScreen = func(_ *call, text string) (bool, bool) { texts = append(texts, text); return c.allow, true }
+		t.Cleanup(func() { askOnScreen = saved })
+		setGate(tcl, c.flag, gateAllowDangerous)
+		src, dst := guardTrees(t)
+		_, err := runSync(tcl, context.Background(), localSide{tcl, src}, localSide{tcl, dst}, "src", "dst", syncOpts{delete: true, emptied: []string{"b", "c"}})
+		if (err == nil) != c.ok || exists(t, filepath.Join(dst, "b/y")) == c.ok {
+			t.Errorf("flag=%v allow=%v: %v", c.flag, c.allow, err)
+		}
+		if e := toErr(err); e != nil && e.Code != "EMPTY_FOLDER_CONFIRM_REQUIRED" {
+			t.Errorf("flag=%v allow=%v: code %s", c.flag, c.allow, e.Code)
+		}
+		if named := len(texts) == 1 && strings.Contains(texts[0], "lists no files in b and c"); named != c.flag {
+			t.Errorf("flag=%v allow=%v: windows %q", c.flag, c.allow, texts)
+		}
+		askOnScreen = saved
+	}
+}
+
 // --emptied is checked before anything is listed.
 func TestCheckEmptied(t *testing.T) {
 	for _, c := range []struct {
@@ -249,6 +276,24 @@ func TestCheckEmptied(t *testing.T) {
 	}
 	if emptiedName(`b\c`) != "b/c" {
 		t.Error(`--emptied b\c is not b/c`)
+	}
+}
+
+// emptiedFolders ends for any key, also one that sync refuses before it
+// gets here (a slash at the start, an empty part, ..).
+func TestEmptiedFoldersEnds(t *testing.T) {
+	for _, key := range []string{"/x", "/a/x", "a//x", "a/../x", "../x", "./x", "a/"} {
+		src, dst := files(key, "b/y"), files("c/z", "/d/z")
+		done := make(chan []emptiedFolder, 1)
+		go func() {
+			o := syncOpts{delete: true}
+			done <- emptiedFolders(src, dst, planSync(src, dst, o), nil)
+		}()
+		select {
+		case <-done:
+		case <-time.After(5 * time.Second):
+			t.Fatalf("key %q: emptiedFolders did not end in 5 s", key)
+		}
 	}
 }
 

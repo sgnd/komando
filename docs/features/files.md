@@ -454,6 +454,10 @@ komando copy backups:2026/ ./restore --sync                               # from
 - A source that does not exist is an error (`PATH_NOT_FOUND`, exit 3), and
   `--delete` never runs from an empty source, so a typo cannot wipe the
   destination.
+- A source key that this computer cannot hold as the same path (an empty
+  part such as `a//b/x`, `.` or `..`, a slash at either end) stops the
+  whole sync before anything is copied or deleted (`UNSAFE_PATH`, exit
+  5). Rename the object, or sync a prefix without it.
 - `--delete` also stops before it empties a folder that the source lists
   as empty while the destination still has files in it
   (`EMPTY_FOLDER_CONFIRM_REQUIRED`, exit 6): a listing cut short, for
@@ -462,7 +466,8 @@ komando copy backups:2026/ ./restore --sync                               # from
   in JSON).
   - At your terminal, komando asks you to type the folder.
   - An AI agent adds `--allow-dangerous` after a person agrees; komando
-    then names the folders in its window.
+    then names the folders in its window. `--emptied` does not replace
+    the window for an agent.
   - A script names each folder it empties on purpose:
     `--emptied old-assets` (repeatable). `--allow-dangerous` alone does
     not do here: an unattended run is the one that would lose files with
