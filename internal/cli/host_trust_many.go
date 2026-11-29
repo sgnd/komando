@@ -338,8 +338,8 @@ func init() {
 		}
 		on("exec", execCmd, first)
 		handlers[key("shell")] = func(cl *call, ctx context.Context, in leafInput) error {
-			if in.Changed("attach") {
-				return out.Usage("--attach comes with shell sessions, which this build does not have yet")
+			if in.Changed("resume") {
+				return out.Usage("--resume comes with shell sessions, which this build does not have yet")
 			}
 			if err := withHostTargets(cl, in.Args, p, "shell"); err != nil {
 				return err
