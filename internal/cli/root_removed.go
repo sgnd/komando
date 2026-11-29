@@ -15,7 +15,6 @@ var removedIDs = []string{
 	"cluster.helm", "cluster.helm.history", "cluster.helm.list", "cluster.helm.status", "cluster.helm.values",
 	"cluster.history", "cluster.list", "cluster.logs", "cluster.restart", "cluster.rm", "cluster.rollback",
 	"cluster.scale", "cluster.status",
-	"conn.kinds",
 	"db", "db.activity", "db.explain", "db.grant", "db.info", "db.kill", "db.locks", "db.revoke", "db.schema", "db.sizes",
 	"db.user", "db.user.list", "db.user.rm", "db.user.show",
 	"cron", "cron.list", "cron.rm", "cron.set", "environment", "exit-codes", "facts", "help",
@@ -27,6 +26,9 @@ var removedIDs = []string{
 	"svc.restart", "svc.start", "svc.status", "svc.stop",
 	"user", "user.add", "user.list", "user.lock", "user.rm", "user.unlock",
 	"recipe", // the noun is snippet now (cut step C8)
+	// the conn group: its verbs went with the last type that carries them
+	// (moveWhere), kinds moved to each provider's --help and schema (C488)
+	"conn", "conn.kinds",
 }
 
 func init() { dropRemoved(removedIDs) }

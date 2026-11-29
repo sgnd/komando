@@ -71,9 +71,6 @@ var tierRuns = []tierRun{
 	{"storage edit --protected=false safety", "storage.s3.edit", []string{"s3-prot", "--protected=false"}, false},
 	{"registry edit --protected=false safety", "registry.oci.edit", []string{"reg-prot", "--protected=false"}, false},
 	{"cluster edit --protected=false safety", "cluster.kubernetes.edit", []string{"k8s-prot", "--protected=false"}, false},
-	{"floor", "conn.edit", []string{"pg", "--notes", "x"}, false},
-	{"floor", "conn.rm", []string{"pg"}, false},
-	{"floor", "conn.rename", []string{"pg", "pg9"}, false},
 	{"credential password remove dangerous", "credential.password.remove", []string{"pw"}, false},
 	{"credential token remove dangerous", "credential.token.remove", []string{"pw"}, false},
 	{"floor", "credential.password.rename", []string{"pw", "pw2"}, false},
@@ -218,7 +215,7 @@ func init() {
 			tierRun{"floor", id + "remove", []string{d.name}, false},
 			tierRun{"floor", id + "rename", []string{d.name, d.name + "9"}, false},
 		)
-		tierDisagree[id+"edit "+d.name+"-prot --protected=false"] = "PROTECTED_TARGET" // as conn edit (C429)
+		tierDisagree[id+"edit "+d.name+"-prot --protected=false"] = "PROTECTED_TARGET" // as the other edits (C429)
 		built := func(verb string) bool {
 			l, ok := capability.Find(capability.Key{Type: "database", Provider: d.provider, Verb: verb})
 			return ok && l.State == capability.Built
@@ -251,7 +248,6 @@ func init() {
 var tierDisagree = map[string]string{
 	// the same strength under another code (C429: one code later)
 	"host.ssh.edit prod --protected=false":               "PROTECTED_TARGET", // vpn edit gives SAFETY_SETTING
-	"conn.edit pg-prot --protected=false":                "PROTECTED_TARGET",
 	"cache.redis.edit r-prot --protected=false":          "PROTECTED_TARGET",
 	"storage.s3.edit s3-prot --protected=false":          "PROTECTED_TARGET",
 	"registry.oci.edit reg-prot --protected=false":       "PROTECTED_TARGET",
@@ -294,9 +290,6 @@ func TestTierMatchesRuntime(t *testing.T) {
 	needed := tierNeeded()
 	tierProofsExist(t)
 	for _, r := range tierRuns {
-		if slices.Contains(connVerbsUntilStepD, r.id) {
-			continue // a conn verb kept until step D is still run as it was (C488)
-		}
 		if _, ok := needed[r.row+" | "+r.id]; !ok {
 			t.Errorf("run %q | %s proves no row the table has for that command: remove or rename it", r.row, r.id)
 		}

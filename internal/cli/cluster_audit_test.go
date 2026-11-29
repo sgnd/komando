@@ -194,7 +194,7 @@ contexts:
 		!strings.Contains(string(b), "contexts prod and Prod both make the conn name prod; context Prod is the conn prod-2") {
 		t.Errorf("import: %s", b)
 	}
-	if _, e := invRun(t, "conn", "show", "prod"); e == nil {
+	if _, e := invRun(t, "cluster", "kubernetes", "show", "prod"); e == nil {
 		t.Error("no conn may be called prod: its context was not imported")
 	}
 }
@@ -266,8 +266,8 @@ func TestClusterKubernetesSelectorsCheckProvider(t *testing.T) {
 	invHome(t)
 	mustRun(t, "import", "kubeconfig", kubeconfigAt(t, "https://"+closedAddr(t)))
 	mustRun(t, "cache", "redis", "add", "r1", "redis://127.0.0.1:6379")
-	mustRun(t, "conn", "edit", "r1", "--add-group", "mixed", "--label", "tier=db")
-	mustRun(t, "conn", "edit", "prod", "--add-group", "mixed")
+	mustRun(t, "cache", "redis", "edit", "r1", "--add-group", "mixed", "--label", "tier=db")
+	mustRun(t, "cluster", "kubernetes", "edit", "prod", "--add-group", "mixed")
 	for _, args := range [][]string{
 		{"cluster", "kubernetes", "test", "r1"}, {"cluster", "kubernetes", "test", "@mixed"}, {"cluster", "kubernetes", "test", "label:tier=db"},
 		{"cluster", "kubernetes", "remove", "@mixed"}, {"cluster", "kubernetes", "remove", "label:tier=db"},

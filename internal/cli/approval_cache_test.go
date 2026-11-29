@@ -105,7 +105,7 @@ func TestYesIsForTheFlagItsWindowNamed(t *testing.T) {
 
 	*texts = nil
 	resetApproval()
-	mustRun(t, "conn", "add", "lite", "sqlite://"+filepath.Join(t.TempDir(), "app.db"), "--protected")
+	mustRun(t, "database", "sqlite", "add", "lite", "sqlite://"+filepath.Join(t.TempDir(), "app.db"), "--protected")
 	*texts = nil
 	resetApproval()
 	mustRun(t, "database", "sqlite", "query", "lite", "--write", "--yes", "--allow-dangerous", "drop table if exists t")

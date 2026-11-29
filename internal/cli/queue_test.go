@@ -33,9 +33,9 @@ func TestQueueKafka(t *testing.T) {
 	}
 	defer c.Close()
 	addr := c.ListenAddrs()[0]
-	mustRun(t, "conn", "add", "events", "kafka://"+addr)
-	if d := mustRun(t, "conn", "test", "events"); !strings.Contains(jsonOf(d), `"check":"login"`) {
-		t.Errorf("conn test: %v", d)
+	mustRun(t, "queue", "kafka", "add", "events", "kafka://"+addr)
+	if d := mustRun(t, "test", "events"); !strings.Contains(jsonOf(d), `"check":"login"`) {
+		t.Errorf("test: %v", d)
 	}
 
 	if d := mustRun(t, "--dry-run", "queue", "kafka", "topic", "create", "events", "orders", "--partitions", "2", "--replicas", "1"); d["dry_run"] != true {
@@ -128,11 +128,11 @@ func TestQueueKafka(t *testing.T) {
 // or ?insecure=1, like redis://; doctor flags the weak ones.
 func TestQueueConnTLS(t *testing.T) {
 	invHome(t)
-	wantCode(t, "INSECURE_PROTOCOL", "conn", "add", "k", "kafka://broker.example.com:9092")
-	mustRun(t, "conn", "add", "k", "kafka://app@broker.example.com:9093,b2.example.com:9093?tls=true&sasl=scram-sha-512")
+	wantCode(t, "INSECURE_PROTOCOL", "queue", "kafka", "add", "k", "kafka://broker.example.com:9092")
+	mustRun(t, "queue", "kafka", "add", "k", "kafka://app@broker.example.com:9093,b2.example.com:9093?tls=true&sasl=scram-sha-512")
 	mustRun(t, "host", "ssh", "add", "office", "u@10.0.0.1")
-	mustRun(t, "conn", "add", "k-via", "kafka://broker.internal:9092", "--via", "office")
-	mustRun(t, "conn", "add", "k-plain", "kafka://broker.example.com:9092?insecure=1")
+	mustRun(t, "queue", "kafka", "add", "k-via", "kafka://broker.internal:9092", "--via", "office")
+	mustRun(t, "queue", "kafka", "add", "k-plain", "kafka://broker.example.com:9092?insecure=1")
 	if got := plainConn(&store.Conn{Name: "k-plain", URL: "kafka://broker.example.com:9092?insecure=1"}); !strings.Contains(got, "tls=true") {
 		t.Errorf("doctor: %q", got)
 	}

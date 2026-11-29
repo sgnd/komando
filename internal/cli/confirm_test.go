@@ -84,7 +84,7 @@ func TestWouldNeedEveryFlag(t *testing.T) {
 // a dry run, which should not happen: it is a usage error, exit 2.
 func TestDryRunNotSimulated(t *testing.T) {
 	invHome(t)
-	mustRun(t, "conn", "add", "lite", "sqlite://"+filepath.Join(t.TempDir(), "app.db"))
+	mustRun(t, "database", "sqlite", "add", "lite", "sqlite://"+filepath.Join(t.TempDir(), "app.db"))
 	mustRun(t, "database", "sqlite", "query", "lite", "--write", "CREATE TABLE a (x int)") // the file is there
 	_, text := runMain(t, "--dry-run", "database", "sqlite", "query", "lite", "--write", "VACUUM")
 	if !strings.Contains(text, `"not_simulated":["VACUUM statement: this statement cannot be rolled back, so it was not executed"]`) {

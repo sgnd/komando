@@ -10,7 +10,7 @@ import (
 )
 
 // A new conn checks the server's certificate unless its URL says otherwise
-// (docs/features/databases.md). When conn add, or conn edit --url, saves a
+// (docs/features/databases.md). When the add of a type, or its edit --url, saves a
 // conn that crosses the network on its own (no --via, not this computer;
 // overNetwork):
 //

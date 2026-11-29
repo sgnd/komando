@@ -48,7 +48,6 @@ var gateNoNetwork = map[string]func(c *cobra.Command) string{
 	"queue": nil, "queue.describe": nil, "queue.groups": nil, "queue.info": nil, "queue.lag": nil, "queue.list": nil, "queue.peek": nil,
 	"cluster": nil, "cluster.run": nil,
 	"config": nil, "config.get": nil, "config.show": nil,
-	"conn": nil, "conn.list": nil, "conn.show": nil, "conn.test": nil,
 	"db.dump": nil, "db.query": nil,
 	"docker": nil, "docker.images": nil, "docker.inspect": nil, "docker.logs": nil, "docker.ps": nil, "docker.stats": nil,
 	"fs": nil, "fs.cat": nil, "fs.list": nil, "fs.stat": nil,

@@ -80,7 +80,7 @@ func TestSwarmServicePersonalThroughManager(t *testing.T) {
 	invHome(t)
 	addSwarm(t, "swarm1")
 	addSwarm(t, "swarm2")
-	mustRun(t, "conn", "add", "pg", "postgres://u@10.9.9.9:5432/app", "--via", "swarm1", "--option", "mask_personal=on")
+	mustRun(t, "database", "postgres", "add", "pg", "postgres://u@10.9.9.9:5432/app", "--via", "swarm1", "--option", "mask_personal=on")
 	setCallerEnv(t, "KOMANDO_AGENT", "1")
 	for target, want := range map[string]bool{"swarm1-swarm": true, "swarm1": true, "swarm2-swarm": false} {
 		resetApproval()

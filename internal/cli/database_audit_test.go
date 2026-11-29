@@ -13,7 +13,7 @@ import (
 func TestDBDumpToFolder(t *testing.T) {
 	invHome(t)
 	dir := t.TempDir()
-	mustRun(t, "conn", "add", "lite", "sqlite://"+filepath.Join(dir, "app.db"))
+	mustRun(t, "database", "sqlite", "add", "lite", "sqlite://"+filepath.Join(dir, "app.db"))
 	mustRun(t, "database", "sqlite", "query", "lite", "--write", "create table t (id int)")
 	backups := filepath.Join(dir, "backups")
 	if err := os.Mkdir(backups, 0o700); err != nil {
@@ -37,7 +37,7 @@ func TestDBDumpToFolder(t *testing.T) {
 // not run: the test applies it the same way.
 func TestDBHintNamesConn(t *testing.T) {
 	invHome(t)
-	mustRun(t, "conn", "add", "lite", "sqlite://"+filepath.Join(t.TempDir(), "app.db"))
+	mustRun(t, "database", "sqlite", "add", "lite", "sqlite://"+filepath.Join(t.TempDir(), "app.db"))
 	mustRun(t, "database", "sqlite", "query", "lite", "--write", "create table t (id int)")
 	e := wantCode(t, "DB_ERROR", "database", "sqlite", "query", "lite", "select * from nosuch")
 	if !strings.Contains(e.Hint, "`komando database KIND query NAME`") {

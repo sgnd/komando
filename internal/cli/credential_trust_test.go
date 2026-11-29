@@ -111,7 +111,7 @@ func TestCASecretNeedsAPerson(t *testing.T) {
 	}
 	mustRun(t, "host", "winrm", "add", "win1", "winrm://Administrator@10.0.0.9?ca=credential:win-ca", "--credential", "win-pass")
 	mustRun(t, "host", "winrm", "add", "win2", "winrm://Administrator@10.0.0.10?ca=credential:later-ca")
-	mustRun(t, "conn", "add", "shop", "postgres://app@10.0.0.5/app?sslmode=verify-full&ca=credential:db-ca")
+	mustRun(t, "database", "postgres", "add", "shop", "postgres://app@10.0.0.5/app?sslmode=verify-full&ca=credential:db-ca")
 	texts := windowText(t, true)
 	t.Setenv("V", "PEM-AGENT")
 	wantCode(t, "SAFETY_SETTING", "credential", "password", "add", "win-ca", "--from-env", "V")
@@ -179,7 +179,8 @@ func TestMovedHopNeedsAPerson(t *testing.T) {
 	mustRun(t, "host", "ssh", "add", "jump", "u@10.0.0.3")
 	mustRun(t, "host", "ssh", "add", "edge", "u@10.0.0.4")
 	mustRun(t, "host", "ssh", "add", "inner", "u@10.0.1.1", "--via", "edge,jump", "--sudo-credential", "db-pass")
-	mustRun(t, "conn", "add", "shop", "postgres://app@10.0.0.5/app", "--password-ref", "credential:db-pass", "--via", "jump")
+	saveSecrets(t, "db-pass")
+	mustRun(t, "database", "postgres", "add", "shop", "postgres://app@10.0.0.5/app", "--credential", "db-pass", "--via", "jump")
 	mustRun(t, "host", "ssh", "add", "lone", "u@10.0.0.8")
 	texts := windowText(t, true)
 	wantCode(t, "SECRET_DESTINATION", "host", "ssh", "edit", "jump", "--address", "10.6.6.6")
@@ -271,7 +272,8 @@ func TestMovedHopReachesEverythingBehindIt(t *testing.T) {
 	mustRun(t, "host", "ssh", "add", "jump", "u@10.0.0.3", "--port", "2222")
 	mustRun(t, "host", "ssh", "add", "inner", "u@10.0.1.1", "--via", "jump", "--sudo-credential", "db-pass")
 	mustRun(t, "host", "ssh", "add", "mid", "u@10.0.1.2", "--via", "jump")
-	mustRun(t, "conn", "add", "shop", "postgres://app@10.0.0.5/app", "--password-ref", "credential:db-pass", "--via", "mid")
+	saveSecrets(t, "db-pass")
+	mustRun(t, "database", "postgres", "add", "shop", "postgres://app@10.0.0.5/app", "--credential", "db-pass", "--via", "mid")
 	texts := windowText(t, true)
 	wantCode(t, "SECRET_DESTINATION", "host", "ssh", "edit", "jump,inner", "--port", "22")
 	if e := wantCode(t, "SECRET_DESTINATION", "host", "ssh", "edit", "jump", "--address", "10.6.6.6"); !strings.Contains(e.Message, "conn shop") {

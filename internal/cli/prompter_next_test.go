@@ -81,7 +81,7 @@ func TestSuggestedCommandsParse(t *testing.T) {
 	}
 }
 
-// A query komando suggests after `conn show` runs as it is: it reads, so it
+// A query komando suggests after an entry's show runs as it is: it reads, so it
 // needs no --write.
 func TestSuggestedQueriesRead(t *testing.T) {
 	n := 0
@@ -150,12 +150,12 @@ func TestPersonHelp(t *testing.T) {
 func TestPromptNext(t *testing.T) {
 	invHome(t)
 	tcl.nextNow = nil
-	mustRun(t, "conn", "add", "app-db", "postgres://app@10.0.0.9/app")
+	mustRun(t, "database", "postgres", "add", "app-db", "postgres://app@10.0.0.9/app")
 	drawn := promptFake(t)
 	tcl.fillSeen = fillInfo{person: true, key: "database postgres add", first: "app-db", prompted: true, line: []string{"database", "postgres", "add", "app-db", "postgres://app@10.0.0.9/app"}}
 	defer func() { tcl.fillSeen = fillInfo{} }()
 	promptNext(tcl)
-	for _, want := range []string{"Next time: komando database postgres add app-db postgres://app@10.0.0.9/app", "Next: komando database postgres test app-db · komando database postgres show app-db"} {
+	for _, want := range []string{"Next time: komando database postgres add app-db postgres://app@10.0.0.9/app", "Next: komando test app-db · komando database postgres show app-db"} {
 		if !strings.Contains(drawn.String(), want) {
 			t.Errorf("%q not in:\n%s", want, drawn)
 		}
@@ -167,14 +167,14 @@ func TestPromptNext(t *testing.T) {
 		t.Errorf("show: %s", drawn)
 	}
 	// a sqlite conn gets its own list, a key its own, and both end there
-	mustRun(t, "conn", "add", "notes", "sqlite:///tmp/notes.db")
+	mustRun(t, "database", "sqlite", "add", "notes", "sqlite:///tmp/notes.db")
 	for _, c := range []struct{ key, first, want, not string }{
 		{"database sqlite show", "notes", "komando database sqlite backup notes --to backup.db", "pg_stat_activity"},
 		{"database sqlite show", "notes", `komando database sqlite query notes "select name from sqlite_master where type = 'table'"`, "pg_roles"},
 		{"database postgres show", "app-db", `komando database postgres query app-db "select pid, usename, state, query from pg_stat_activity"`, "sqlite_master"},
 		{"database sqlite show", "notes", "komando database sqlite remove notes", "db activity"},
-		{"database sqlite show", "notes", "komando database sqlite rename notes NEW", "komando conn"},
-		{"database sqlite show", "notes", "komando test notes", "komando conn"},
+		{"database sqlite show", "notes", "komando database sqlite rename notes NEW", "komando " + "conn"},
+		{"database sqlite show", "notes", "komando test notes", "komando " + "conn"},
 		{"credential key show", "deploy", "komando credential key install deploy TARGET", "db "},
 		{"group remove", "old", "Next: komando group create old TARGET...", "group remove"},
 		{"snippet show", "health", "komando snippet exec health TARGET", "conn "},
@@ -290,7 +290,7 @@ func TestStandardNextPerVerb(t *testing.T) {
 	}
 	for key, want := range map[string]string{
 		"host ssh add":           "komando test web1",
-		"conn add":               "komando test web1",
+		"database postgres add":  "komando test web1",
 		"database postgres edit": "komando database postgres show web1",
 		"cache redis rename":     "komando cache redis show web2",
 		"queue kafka remove":     "komando queue kafka list",

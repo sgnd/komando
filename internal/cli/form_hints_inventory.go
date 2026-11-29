@@ -20,10 +20,6 @@ var (
 		help: "Pick one from your list."}
 	invServers = formArg{ask: "Which servers?", pick: "host", free: true,
 		help: "Pick one from your list, or type @group, tag:prod or several names separated by spaces or commas."}
-	invConn = formArg{ask: "Which conn?", pick: "conn",
-		help: "A database, cache, queue, file storage, cluster or registry in your list."}
-	invConns = formArg{ask: "Which conns?", pick: "conn", free: true,
-		help: "Pick one from your list, or type @group, tag:prod or several names separated by commas."}
 	invTargets = formArg{ask: "Which ones?", pick: "target", free: true,
 		help: "A server, conn or VPN from your list, or @group, tag:prod, or several names separated by spaces or commas."}
 	invTargetsAll = formArg{ask: "Which ones? (pick all for everything)", pick: "target", free: true,
@@ -98,7 +94,6 @@ var invHostHints = map[string]formHint{
 // invEntryEdit is the questions of every edit of an entry kept as a conn
 // (inventoryHints gives it the entry to pick).
 var invEntryEdit = formHint{
-	args: []formArg{invConn},
 	flags: []formFlag{
 		{name: "url", ask: "New address (URL)?", example: "postgres://app@10.0.0.5:5432/shop",
 			help: "Like the one you added it with, without the password. Leave empty to keep it."},
