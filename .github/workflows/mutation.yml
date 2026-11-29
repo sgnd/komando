@@ -1,0 +1,147 @@
+# Mutation testing of the guard, approval, policy, risk and ssh-gate code (docs/design/mutation-testing.md).
+# Started by hand from the Actions tab ("Run workflow"); nothing starts it. It reads the code, builds nothing
+# that is released, uses no secret and never pushes. One job per line of test/mutation/targets.txt, each
+# under the 6-hour job limit; the last job joins the survivor lists into one report. scripts/mutation.sh is
+# the one entry: `make mutation MUTATION_FAMILY=...` on a Mac runs the same thing as a job here.
+name: Mutation
+
+on:
+  workflow_dispatch:
+    inputs:
+      family:
+        description: "One line of test/mutation/targets.txt (for example guard-1), or all"
+        type: string
+        default: all
+
+# least privilege: the campaign only reads the code (OpenSSF Scorecard: Token-Permissions)
+permissions:
+  contents: read
+
+# two campaigns never run at once, and a running one is never cancelled
+concurrency:
+  group: mutation
+  cancel-in-progress: false
+
+env:
+  # mewt is pinned by version and checksum (a release more than 14 days old; the same version the Mac uses)
+  MEWT_VERSION: "4.0.0"
+  MEWT_SHA256: "0e30678a7d090d112b9cf4d2d620053ca9da7c458ed5c2d94010304edded728b" # mewt-x86_64-unknown-linux-gnu.tar.xz
+
+jobs:
+  # The families to run: every line of targets.txt, or the one named in the input.
+  plan:
+    name: Families
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      families: ${{ steps.pick.outputs.families }}
+    steps:
+      # actions are pinned to a commit, not a tag that can move (Pinned-Dependencies)
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: pick
+        env:
+          FAMILY_INPUT: ${{ inputs.family }}
+        run: |
+          set -Eeuo pipefail
+          all=$(grep -v '^#' test/mutation/targets.txt | grep -v '^$' | cut -d'|' -f1 | jq -R -s -c 'split("\n") | map(select(length > 0))')
+          if [ "$FAMILY_INPUT" != "all" ]; then
+            jq -e --arg f "$FAMILY_INPUT" 'index($f)' <<<"$all" >/dev/null || { echo "no family $FAMILY_INPUT in test/mutation/targets.txt"; exit 1; }
+            all=$(jq -c -n --arg f "$FAMILY_INPUT" '[$f]')
+          fi
+          echo "families=$all" >>"$GITHUB_OUTPUT"
+          echo "families: $all"
+
+  campaign:
+    name: Mutants of ${{ matrix.family }}
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      matrix:
+        family: ${{ fromJSON(needs.plan.outputs.families) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: go.mod
+      - name: Install mewt
+        run: |
+          set -Eeuo pipefail
+          url="https://github.com/trailofbits/mewt/releases/download/v${MEWT_VERSION}/mewt-x86_64-unknown-linux-gnu.tar.xz"
+          curl --proto '=https' --tlsv1.2 -fsSL --retry 3 -o "$RUNNER_TEMP/mewt.tar.xz" "$url"
+          echo "${MEWT_SHA256}  $RUNNER_TEMP/mewt.tar.xz" | sha256sum -c -
+          mkdir -p "$RUNNER_TEMP/mewt"
+          tar -xJf "$RUNNER_TEMP/mewt.tar.xz" -C "$RUNNER_TEMP/mewt" --strip-components=1
+          echo "$RUNNER_TEMP/mewt" >>"$GITHUB_PATH"
+          "$RUNNER_TEMP/mewt/mewt" --version
+      - name: Mutate and test
+        env:
+          MUTATION_FAMILY: ${{ matrix.family }}
+          # the run log is public: counts per file only, no survivor line (the list is in the artifact)
+          MUTATION_QUIET: "1"
+          MUTATION_DIR: ${{ runner.temp }}/mutation-scratch
+          MUTATION_OUT: ${{ github.workspace }}/dist/mutation-survivors-${{ matrix.family }}.tsv
+          KOMANDO_REQUIRE_PWSH: "1"
+        run: make mutation
+      # the survivor list and the mewt database (every outcome; `mewt print mutant --id N`) are kept even when a mutant survived
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: mutation-${{ matrix.family }}
+          path: |
+            dist/mutation-survivors-${{ matrix.family }}.tsv
+            ${{ runner.temp }}/mutation-scratch/mewt.sqlite
+            ${{ runner.temp }}/mutation-scratch/mewt.toml
+          if-no-files-found: warn
+          retention-days: 14
+
+  # One report from the survivor lists of every job; red when a job was red.
+  report:
+    name: Report
+    needs: [plan, campaign]
+    if: always() && needs.plan.result == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: mutation-*
+          path: parts
+      - name: Join the survivor lists
+        env:
+          CAMPAIGN_RESULT: ${{ needs.campaign.result }}
+        run: |
+          set -Eeuo pipefail
+          mkdir -p report
+          find parts -name 'mutation-survivors-*.tsv' -print0 | sort -z | xargs -0 -r cat | sort -t$'\t' -k1,1 -k2,2n >report/mutation-survivors.tsv
+          # the job summary is public on a public run page: counts only, never a line or a mutation
+          # (the survivor list is a map of what no test notices); the full list stays in the artifacts
+          {
+            echo "## Mutation survivors"
+            echo
+            echo "Jobs: $CAMPAIGN_RESULT. Survivors (before the list in test/mutation/accepted.txt): $(wc -l <report/mutation-survivors.tsv | tr -d ' ')"
+            echo
+            echo '| Family | Survivors |'
+            echo '|---|---|'
+            for f in $(find parts -name 'mutation-survivors-*.tsv' | sort); do
+              fam=${f##*/mutation-survivors-}
+              printf '| %s | %s |\n' "${fam%.tsv}" "$(wc -l <"$f" | tr -d ' ')"
+            done
+            echo
+            echo '| File | Survivors |'
+            echo '|---|---|'
+            cut -f1 report/mutation-survivors.tsv | sort | uniq -c | awk '{printf "| %s | %s |\n", $2, $1}'
+          } >>"$GITHUB_STEP_SUMMARY"
+          [ "$CAMPAIGN_RESULT" = "success" ]
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: mutation-report
+          path: report/mutation-survivors.tsv
+          if-no-files-found: warn
+          retention-days: 14

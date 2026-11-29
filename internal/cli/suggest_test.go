@@ -4,6 +4,8 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/spf13/cobra"
 )
 
 // TestUnknownCommandWords: an unknown word gets a foreign word's komando
@@ -59,6 +61,36 @@ func TestUnknownCommandWords(t *testing.T) {
 // TestSwappedLine: the suggested word replaces the wrong one, also inside
 // a list or after =, never after --; the words after -- are not repeated
 // (they may hold a password: audit A1).
+// C686 F6: the leaf is found by its command id when a command word on the way
+// is an alias, with or without a global flag between the words. No command of
+// the real tree has an alias on the way to a secret's value any more (train A
+// removed the vault and secrets words), so the tree here is a small one.
+func TestSwappedLineThroughAnAlias(t *testing.T) {
+	saved := commandTree
+	t.Cleanup(func() { commandTree = saved })
+	commandTree = func([]string) *cobra.Command {
+		root := &cobra.Command{Use: "komando"}
+		root.PersistentFlags().StringP("output", "o", "", "")
+		cred := &cobra.Command{Use: "credential", Aliases: []string{"vault"}}
+		pw := &cobra.Command{Use: "password"}
+		pw.AddCommand(&cobra.Command{Use: "add NAME", Run: func(*cobra.Command, []string) {}})
+		cred.AddCommand(pw)
+		root.AddCommand(cred)
+		return root
+	}
+	for _, c := range []struct {
+		args []string
+		want string
+	}{
+		{[]string{"vault", "password", "ad", "db-pass", "hunter22"}, "komando vault password add NAME"},
+		{[]string{"vault", "-o", "json", "password", "ad", "db-pass", "hunter22"}, "komando vault -o json password add NAME"},
+	} {
+		if got, ok := swappedLine(c.args, "ad", "add"); !ok || got != c.want {
+			t.Errorf("%v: %q, want %q", c.args, got, c.want)
+		}
+	}
+}
+
 func TestSwappedLine(t *testing.T) {
 	for _, c := range []struct {
 		args        []string
@@ -71,14 +103,30 @@ func TestSwappedLine(t *testing.T) {
 		// value may come first)
 		{[]string{"-o", "json", "credentail", "password", "add", "db-pass", "hunter22"}, "credentail", "komando -o json credential password add NAME"},
 		{[]string{"credential", "password", "ad", "hunter22", "db-pass"}, "ad", "komando credential password add NAME"},
+		// C686 F6: the leaf is found by its command id, also with a global
+		// flag between the command words (through an alias: see
+		// TestSwappedLineThroughAnAlias)
+		{[]string{"credential", "-o", "json", "password", "ad", "db-pass", "hunter22"}, "ad", "komando credential -o json password add NAME"},
 	} {
-		right := map[string]string{"exce": "exec", "wbe1": "web1", "--limt": "--limit", "credentail": "credential", "ad": "add"}[c.wrong]
+		right := map[string]string{"exce": "exec", "wbe1": "web1", "--limt": "--limit", "credentail": "credential", "ad": "add", "chek": "check"}[c.wrong]
 		if got, ok := swappedLine(c.args, c.wrong, right); !ok || got != c.want {
 			t.Errorf("%v: %q", c.args, got)
 		}
 	}
 	if _, ok := swappedLine([]string{"host", "ssh", "exec", "web1", "--", "exce"}, "exce", "exec"); ok {
 		t.Error("a word after -- was swapped")
+	}
+	// C686 L3: a walk that cannot place a word (here a flag it does not know
+	// takes the next command word as its value) gives no line at all while a
+	// command below where it stopped reads a secret's value
+	for _, args := range [][]string{
+		{"credential", "password", "--bogus", "ad", "db-pass", "hunter22"},
+	} {
+		wrong := args[len(args)-3]
+		right := map[string]string{"ad": "add"}[wrong]
+		if got, ok := swappedLine(args, wrong, right); ok || strings.Contains(got, "hunter22") {
+			t.Errorf("%v: a line %q from a walk that stopped above a secret's command", args, got)
+		}
 	}
 }
 
