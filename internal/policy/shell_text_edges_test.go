@@ -227,3 +227,28 @@ func TestOutputIsPipedUnlessClosed(t *testing.T) {
 		{"", "{ echo 'rm /srv/app/x'; } 2>/dev/null | sh", "rm-files"},
 	})
 }
+
+// A carriage return that printf or echo makes from an escape (\r, \x0d,
+// \015, \u000d) reaches the shell after the pipe as a real one: the text
+// is refused there as a lone \r would be. Printed text that no shell runs
+// is not.
+func TestCarriageReturnPrintedIntoAShellIsRefused(t *testing.T) {
+	for _, cmd := range []string{
+		`printf 'cat <<E\rOF\nE\rOF\nrm -rf /srv/app\nE\r\n' | sh`,
+		`echo -e 'cat <<E\rOF\nE\rOF\nrm -rf /srv/app\nE\r' | sh`,
+		`echo 'echo\r#; rm -rf /srv/app' | dash`,
+		`printf 'echo\x0d#; rm -rf /srv/app' | sh`,
+		`printf 'echo\015#; rm -rf /srv/app' | sh`,
+		`printf 'echo\u000d#; rm -rf /srv/app' | bash`,
+		`printf '%b' 'echo\r#; rm -rf /srv/app' | sh`,
+	} {
+		if hits := Check(cmd, nil); !refusedUnreadable(hits) {
+			t.Errorf("%s: hits %v, want the unreadable refusal", cmd, hits)
+		}
+	}
+	for _, cmd := range []string{`printf 'a\rb\n' | grep a`, `printf 'echo %s\n' a b | sh`, `echo -e 'uptime\n' | sh`} {
+		if hits := Check(cmd, nil); len(hits) != 0 {
+			t.Errorf("%s: hits %v, want none", cmd, hits)
+		}
+	}
+}
