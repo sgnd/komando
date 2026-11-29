@@ -21,12 +21,12 @@ check "dry-run says would_add" would_add "$($K host ssh add t-e2einv1 agent@10.9
 # the same server under another spelling is protected too
 check "trailing dot alias is protected" True "$($K host ssh add t-e2einv1 agent@TARGET. --via bastion | jget 'd["data"]["protected"]')"
 q $K host ssh remove t-e2einv1 --yes
-check "conn alias is protected" True "$($K conn add t-e2einv2 'mysql://shop@maria.:3306/shop' --via bastion | jget 'd["data"]["protected"]')"
-q $K conn rm t-e2einv2 --yes
+check "conn alias is protected" True "$($K database mysql add t-e2einv2 'mysql://shop@maria.:3306/shop' --via bastion | jget 'd["data"]["protected"]')"
+q $K database mysql remove t-e2einv2 --yes
 
 # protected entries cannot be re-pointed without --yes
 check "re-point protected host" PROTECTED_TARGET "$($K host ssh edit target --via direct | code)"
-check "re-point protected conn" PROTECTED_TARGET "$($K conn edit maria --via direct | code)"
+check "re-point protected conn" PROTECTED_TARGET "$($K database mysql edit maria --via direct | code)"
 check "dry-run shows that stop" PROTECTED_TARGET "$($K host ssh edit target --via direct --dry-run | jget 'd["meta"]["would_be_blocked"]["code"]')"
 check "edit without changes" USAGE "$($K host ssh edit direct | code)"
 check "conflicting edit" USAGE "$($K host ssh edit direct --add-tag x --rm-tag x | code)"
@@ -135,13 +135,13 @@ check "the rebuilt server works again" direct "$($K host ssh exec direct --read-
 # host ssh remove names every user of a --via server at once
 q $K host ssh add t-e2einv8 agent@10.9.9.8
 q $K host ssh add t-e2einv9 agent@10.9.9.9 --via t-e2einv8
-q $K conn add t-e2einva redis://10.9.9.10:6379/0 --via t-e2einv8
+q $K cache redis add t-e2einva redis://10.9.9.10:6379/0 --via t-e2einv8
 check "rm a via host names every user" "True True" \
   "$($K host ssh remove t-e2einv8 | jget 'str("t-e2einv9" in d["error"]["message"]) + " " + str("conn edit t-e2einva --unset via" in d["error"]["hint"])' || true)"
 # group create/rm take several names
 check "group create takes several names" ok "$($K group create t-e2einvg t-e2einv8 t-e2einv9 | code)"
 check "group remove takes several names" ok "$($K group remove t-e2einvg t-e2einv8 t-e2einv9 | code)"
-q $K conn rm t-e2einva
+q $K cache redis remove t-e2einva
 q $K host ssh remove t-e2einv8 t-e2einv9
 # import: the TLS default of conn add, a next step, a protected conn skipped in the dry run too
 printf 'REDIS_URL=redis://:pw@t-e2einv.example:6379/0\nDATABASE_URL=postgres://app:pw@t-e2einv.example:5432/shop\n' >"$TMP/inv.env"

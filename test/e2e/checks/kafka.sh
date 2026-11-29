@@ -8,9 +8,9 @@ for _ in $(seq 1 60); do
   KDC exec -T kafka /opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server localhost:9092 >/dev/null 2>&1 && break
   sleep 1
 done
-q $K conn add events kafka://kafka:9092 --via bastion
-for _ in $(seq 1 30); do [ "$($K conn test events | jget 'd["data"]["results"][0]["ok"]' 2>/dev/null)" = True ] && break; sleep 1; done
-check "kafka conn test logs in through --via" login "$($K conn test events | jget 'd["data"]["results"][0]["detail"]["check"]')"
+q $K queue kafka add events kafka://kafka:9092 --via bastion
+for _ in $(seq 1 30); do [ "$($K test events | jget 'd["data"]["results"][0]["ok"]' 2>/dev/null)" = True ] && break; sleep 1; done
+check "kafka conn test logs in through --via" login "$($K test events | jget 'd["data"]["results"][0]["detail"]["check"]')"
 check "kafka info lists the advertised broker" kafka:9092 "$($K queue kafka info events | jget 'd["data"]["brokers"][0]["address"]')"
 check "kafka create --dry-run makes nothing" True "$($K --dry-run queue kafka topic create events e2e-orders --partitions 2 --replicas 1 | jget 'd["data"]["dry_run"]')"
 check "kafka ls is empty after the dry run" 0 "$($K queue kafka topic list events 'e2e-*' | jget 'd["data"]["count"]')"
@@ -50,5 +50,5 @@ check "kafka person: the right name purges" 0 "$($K queue kafka topic show event
 pty 'e2e-audit\n' queue kafka topic delete events e2e-audit >/dev/null
 check "kafka person: the right name removes the topic" TOPIC_NOT_FOUND "$($K queue kafka topic show events e2e-audit | jget 'd["error"]["code"]')"
 q $K queue kafka topic delete events e2e-orders --allow-dangerous
-q $K conn rm events
+q $K queue kafka remove events
 set -e

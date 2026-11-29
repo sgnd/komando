@@ -3,7 +3,7 @@
 # bastion), and one with HTTPS from a private CA.
 echo "==> registry"
 docker pull -q busybox:1.37 >/dev/null && docker tag busybox:1.37 "127.0.0.1:$E2E_REGISTRY"/tools/busybox:1.37 && docker push -q "127.0.0.1:$E2E_REGISTRY"/tools/busybox:1.37 >/dev/null
-q $K conn add reg 'registry://e2e@registry:5000?tls=false' --via bastion
+q $K registry oci add reg 'registry://e2e@registry:5000?tls=false' --via bastion
 check "registry catalog" True "$($K registry oci image list reg | jget '"tools/busybox" in d["data"]["repositories"]')"
 check "registry tags" 1.37 "$($K registry oci image list reg tools/busybox | jget 'd["data"]["tags"][0]')"
 check "registry oci image show digest" True "$($K registry oci image show reg tools/busybox:1.37 | jget 'd["data"]["digest"].startswith("sha256:")')"
@@ -43,16 +43,16 @@ check "registry oci image prune --dry-run: only v2 goes (v1 is keepme's image)" 
 q $K registry oci image prune reg prune/app --keep 1 --match '^v' --allow-dangerous
 check "registry oci image prune deleted v2 and kept the rest" "['keepme', 'v1', 'v3']" "$($K registry oci image list reg prune/app | jget 'sorted(d["data"]["tags"])')"
 # registry TLS: HTTPS with a private CA, at a name only bastion can look up
-q $K conn add regtls 'registry://e2e@registry.lab.test' --via bastion
+q $K registry oci add regtls 'registry://e2e@registry.lab.test' --via bastion
 check "registry: a private CA is refused by default" REGISTRY_TLS "$($K registry oci image list regtls | jget 'd["error"]["code"]' || true)"
 check "registry: the refusal points at ca= first" True "$($K registry oci image list regtls | jget '"?ca=credential:NAME" in d["error"]["hint"]' || true)"
 docker compose -p "$PROJECT" -f "$E2E/compose.yml" exec -T regtls cat /certs/ca.crt | $K credential token add regtls-ca >/dev/null
-q $K conn edit regtls --url 'registry://e2e@registry.lab.test?ca=credential:regtls-ca'
+q $K registry oci edit regtls --url 'registry://e2e@registry.lab.test?ca=credential:regtls-ca'
 check "registry: ?ca=credential:NAME trusts the private CA (name looked up on bastion)" True "$($K registry oci image list regtls | jget 'd["ok"]')"
-check "registry: conn test logs in with ca=" login "$($K conn test regtls | jget 'd["data"]["results"][0]["detail"]["check"]')"
+check "registry: conn test logs in with ca=" login "$($K test regtls | jget 'd["data"]["results"][0]["detail"]["check"]')"
 check "registry: ca= is not a doctor warning" False "$($K doctor | jget 'any(c["name"] == "security:conn:regtls" for c in d["data"]["security"])')"
-q $K conn edit regtls --url 'registry://e2e@registry.lab.test?tls=skip-verify'
+q $K registry oci edit regtls --url 'registry://e2e@registry.lab.test?tls=skip-verify'
 check "registry: ?tls=skip-verify works without the CA" True "$($K registry oci image list regtls | jget 'd["ok"]')"
 check "registry: doctor warns about tls=skip-verify, --via too" True "$($K doctor | jget 'any(c["name"] == "security:conn:regtls" and c["warning"] for c in d["data"]["security"])')"
-check "registry: an unknown tls value is refused" USAGE "$($K conn edit regtls --url 'registry://e2e@registry.lab.test?tls=insecure' | jget 'd["error"]["code"]' || true)"
-q $K conn rm regtls
+check "registry: an unknown tls value is refused" USAGE "$($K registry oci edit regtls --url 'registry://e2e@registry.lab.test?tls=insecure' | jget 'd["error"]["code"]' || true)"
+q $K registry oci remove regtls

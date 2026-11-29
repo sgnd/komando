@@ -18,8 +18,8 @@ if ! BQC exec -T bigquery test -s /e2e/sa.json 2>/dev/null; then
 fi
 BQC exec -T bigquery cat /e2e/ca.crt | $K credential token add bq-ca >/dev/null
 BQC exec -T bigquery cat /e2e/sa.json | $K credential password add bq-sa >/dev/null
-q $K conn add bq 'bigquery://e2e-project/shop?location=EU&endpoint=https://bigquery.e2e.internal&ca=credential:bq-ca' --via bastion --password-ref credential:bq-sa
-check "bigquery conn test logs in with a service account key through --via" login "$($K conn test bq | jget 'd["data"]["results"][0]["detail"]["check"]')"
+q $K database bigquery add bq 'bigquery://e2e-project/shop?location=EU&endpoint=https://bigquery.e2e.internal&ca=credential:bq-ca' --via bastion --credential bq-sa
+check "bigquery conn test logs in with a service account key through --via" login "$($K test bq | jget 'd["data"]["results"][0]["detail"]["check"]')"
 check "bigquery reads with a ? placeholder" "['hi', 42]" "$($K database bigquery query bq 'select ? as greeting, 42 as n' --arg hi | jget 'd["data"]["results"][0]["rows"][0]')"
 check "bigquery insert needs --write" WRITE_REQUIRES_FLAG "$($K database bigquery query bq "insert into shop.orders values (1, 'pen')" | jget 'd["error"]["code"]')"
 check "bigquery a dry run is BigQuery's dry run" 1024 "$($K database bigquery query bq --write --dry-run "insert into shop.orders values (1, 'pen')" | jget 'd["data"]["results"][0]["bytes_processed"]')"
@@ -38,10 +38,10 @@ check "bigquery schema lists the dataset's tables" orders "$($K db schema bq | j
 check "bigquery schema shows a table's columns" INT64 "$($K db schema bq shop.orders | jget 'd["data"]["tables"][0]["columns"][0]["type"]')"
 check "bigquery has no backup command" USAGE "$($K database bigquery backup bq | jget 'd["error"]["code"]')"
 check "bigquery user add is not supported" NOT_SUPPORTED "$($K db user add bq bob --password-ref credential:bq-ca | jget 'd["error"]["code"]')"
-q $K conn add bq-noca 'bigquery://e2e-project/shop?endpoint=https://bigquery.e2e.internal' --via bastion --password-ref credential:bq-sa
+q $K database bigquery add bq-noca 'bigquery://e2e-project/shop?endpoint=https://bigquery.e2e.internal' --via bastion --credential bq-sa
 check "bigquery: a certificate from an unknown CA is refused" DB_CONNECT "$($K database bigquery query bq-noca 'select 1' | jget 'd["error"]["code"]')"
 check "no bigquery key in the audit log" 0 "$(audit_text | grep -c 'PRIVATE KEY' || true)"
-q $K conn rm bq
-q $K conn rm bq-noca
+q $K database bigquery remove bq
+q $K database bigquery remove bq-noca
 $K credential password remove bq-ca bq-sa --allow-dangerous >/dev/null 2>&1 || true
 set -e

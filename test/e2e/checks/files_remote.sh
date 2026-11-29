@@ -4,8 +4,8 @@
 # a bucket, and two conns; --continue on upload, download and cp. Uses
 # t-e2eops/ keys and /tmp/e2eops paths, and removes them at the end.
 set +e
-q $K conn add files-sftp 'sftp://deploy@sftp/uploads' --via bastion --password-ref credential:files-pass
-q $K conn add files-ftps 'ftps://deploy@ftps/www?tls=skip-verify' --via bastion --password-ref credential:files-pass
+q $K storage sftp add files-sftp 'sftp://deploy@sftp/uploads' --via bastion --credential files-pass
+q $K storage ftp add files-ftps 'ftps://deploy@ftps/www?tls=skip-verify' --via bastion --credential files-pass
 echo e2eops > "$TMP/e2eops.txt"
 
 echo "==> storage s3 object create, mv, chmod"
@@ -90,6 +90,7 @@ check "an agent's stream shows secret values as [hidden]" True "$(printf 'API_TO
 for c in bucket files-sftp files-ftps; do q $K storage "$(sprov "$c")" object delete "$c" --prefix t-e2eops/ --allow-dangerous; done
 q $K host ssh exec direct --allow-dangerous -- rm -rf /tmp/e2eops
 q $K host ssh exec bastion --allow-dangerous -- rm -rf /tmp/e2eops
-q $K conn rm files-sftp files-ftps
+q $K storage sftp remove files-sftp
+q $K storage ftp remove files-ftps
 rm -rf "$TMP"/e2eops*
 set -e

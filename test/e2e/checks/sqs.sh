@@ -7,11 +7,11 @@ set +e
 echo -n test | $K credential password add sqs-secret >/dev/null
 printf '[e2e-sqs]\naws_access_key_id = test\naws_secret_access_key = test\n' > "$TMP/aws-sqs-credentials"
 SQSENV=(env AWS_SHARED_CREDENTIALS_FILE="$TMP/aws-sqs-credentials" AWS_CONFIG_FILE=/dev/null AWS_EC2_METADATA_DISABLED=true)
-q $K conn add sqs 'sqs://test@us-east-1?endpoint=http://moto:5000' --via bastion --password-ref credential:sqs-secret
-q $K conn add sqs-profile 'sqs://us-east-1?endpoint=http://moto:5000' --via bastion --option aws_profile=e2e-sqs
-check "sqs conn test logs in with keys through --via" login "$($K conn test sqs | jget 'd["data"]["results"][0]["detail"]["check"]')"
-check "sqs conn test logs in with an AWS profile" login "$("${SQSENV[@]}" $K conn test sqs-profile | jget 'd["data"]["results"][0]["detail"]["check"]')"
-check "sqs http endpoint across the network is refused" INSECURE_PROTOCOL "$($K conn add sqs-plain 'sqs://us-east-1?endpoint=http://sqs.example.com' | jget 'd["error"]["code"]')"
+q $K queue sqs add sqs 'sqs://test@us-east-1?endpoint=http://moto:5000' --via bastion --credential sqs-secret
+q $K queue sqs add sqs-profile 'sqs://us-east-1?endpoint=http://moto:5000' --via bastion --option aws_profile=e2e-sqs
+check "sqs conn test logs in with keys through --via" login "$($K test sqs | jget 'd["data"]["results"][0]["detail"]["check"]')"
+check "sqs conn test logs in with an AWS profile" login "$("${SQSENV[@]}" $K test sqs-profile | jget 'd["data"]["results"][0]["detail"]["check"]')"
+check "sqs http endpoint across the network is refused" INSECURE_PROTOCOL "$($K queue sqs add sqs-plain 'sqs://us-east-1?endpoint=http://sqs.example.com' | jget 'd["error"]["code"]')"
 check "sqs info names the region" us-east-1 "$($K queue sqs info sqs | jget 'd["data"]["region"]')"
 check "sqs create --dry-run makes nothing" QUEUE_NOT_FOUND "$($K --dry-run queue sqs topic create sqs e2e-orders >/dev/null; $K queue sqs topic show sqs e2e-orders | jget 'd["error"]["code"]')"
 check "sqs create" False "$($K queue sqs topic create sqs e2e-orders --config VisibilityTimeout=60 | jget 'd["data"]["fifo"]')"
@@ -31,6 +31,6 @@ check "sqs purge needs --allow-dangerous" POLICY_BLOCKED "$($K queue sqs message
 check "sqs rm needs --allow-dangerous" POLICY_BLOCKED "$($K queue sqs topic delete sqs e2e-orders | jget 'd["error"]["code"]')"
 check "sqs purge --dry-run counts" 2 "$($K --dry-run queue sqs message delete --all sqs e2e-orders | jget 'd["data"]["messages"]')"
 q $K queue sqs topic delete sqs e2e-orders e2e-orders.fifo --allow-dangerous
-q $K conn rm sqs
-q $K conn rm sqs-profile
+q $K queue sqs remove sqs
+q $K queue sqs remove sqs-profile
 set -e

@@ -4,10 +4,10 @@
 # messages go in, peek pulls them and gives every one back, and purge and
 # rm need --allow-dangerous.
 set +e
-q $K conn add pubsub1 'pubsub://test-project?endpoint=http://pubsub:8085' --via bastion
-for _ in $(seq 1 60); do [ "$($K conn test pubsub1 | jget 'd["data"]["results"][0]["ok"]' 2>/dev/null)" = True ] && break; sleep 1; done
-check "pubsub conn test through --via" login "$($K conn test pubsub1 | jget 'd["data"]["results"][0]["detail"]["check"]')"
-check "pubsub http endpoint across the network is refused" INSECURE_PROTOCOL "$($K conn add gcp-plain 'pubsub://test-project?endpoint=http://pubsub.example.com:8085' | jget 'd["error"]["code"]')"
+q $K queue pubsub add pubsub1 'pubsub://test-project?endpoint=http://pubsub:8085' --via bastion
+for _ in $(seq 1 60); do [ "$($K test pubsub1 | jget 'd["data"]["results"][0]["ok"]' 2>/dev/null)" = True ] && break; sleep 1; done
+check "pubsub conn test through --via" login "$($K test pubsub1 | jget 'd["data"]["results"][0]["detail"]["check"]')"
+check "pubsub http endpoint across the network is refused" INSECURE_PROTOCOL "$($K queue pubsub add gcp-plain 'pubsub://test-project?endpoint=http://pubsub.example.com:8085' | jget 'd["error"]["code"]')"
 check "pubsub info names the project" test-project "$($K queue pubsub info pubsub1 | jget 'd["data"]["project"]')"
 check "pubsub create --dry-run makes nothing" TOPIC_NOT_FOUND "$($K --dry-run queue pubsub topic create pubsub1 e2e-orders >/dev/null; $K queue pubsub topic show pubsub1 e2e-orders | jget 'd["error"]["code"]')"
 check "pubsub create topic" projects/test-project/topics/e2e-orders "$($K queue pubsub topic create pubsub1 e2e-orders | jget 'd["data"]["full_name"]')"
@@ -29,5 +29,5 @@ check "pubsub purge empties the subscription" 0 "$($K queue pubsub message delet
 q $K queue pubsub topic delete pubsub1 subscriptions/e2e-billing e2e-orders --allow-dangerous
 O=$(ptyrun 'e2e-zz\n' env NO_COLOR=1 TERM=dumb "$K" -o text queue pubsub topic delete pubsub1 e2e-zz | tr -d '\r')
 check "pubsub person: rm names the topic and removes it" "1 TOPIC_NOT_FOUND" "$(grep -c 'deletes e2e-zz and every message in it' <<<"$O") $($K queue pubsub topic show pubsub1 e2e-zz | jget 'd["error"]["code"]')"
-q $K conn rm pubsub1
+q $K queue pubsub remove pubsub1
 set -e

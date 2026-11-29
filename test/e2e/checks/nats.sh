@@ -10,9 +10,9 @@ for _ in $(seq 1 60); do
   sleep 1
 done
 echo -n natspass | $K credential password add nats-pass >/dev/null
-q $K conn add stream 'nats://app@nats:4222' --via bastion --password-ref credential:nats-pass
-for _ in $(seq 1 30); do [ "$($K conn test stream | jget 'd["data"]["results"][0]["ok"]' 2>/dev/null)" = True ] && break; sleep 1; done
-check "nats conn test logs in through --via" login "$($K conn test stream | jget 'd["data"]["results"][0]["detail"]["check"]')"
+q $K queue nats add stream 'nats://app@nats:4222' --via bastion --credential nats-pass
+for _ in $(seq 1 30); do [ "$($K test stream | jget 'd["data"]["results"][0]["ok"]' 2>/dev/null)" = True ] && break; sleep 1; done
+check "nats conn test logs in through --via" login "$($K test stream | jget 'd["data"]["results"][0]["detail"]["check"]')"
 check "nats info sees JetStream" True "$($K queue nats info stream | jget 'd["data"]["jetstream"]')"
 check "nats create --dry-run makes nothing" STREAM_NOT_FOUND "$($K --dry-run queue nats topic create stream E2E_ORDERS --config 'subjects=e2e.orders.>' >/dev/null; $K queue nats topic show stream E2E_ORDERS | jget 'd["error"]["code"]')"
 check "nats create" workqueue "$($K queue nats topic create stream E2E_ORDERS --config 'subjects=e2e.orders.>' --config retention=workqueue | jget 'd["data"]["retention"]')"
@@ -37,5 +37,5 @@ check "nats person: the right name purges" 0 "$($K queue nats topic show stream 
 pty 'E2E_ZZ\n' queue nats topic delete stream E2E_ZZ >/dev/null
 check "nats person: the right name removes the stream" STREAM_NOT_FOUND "$($K queue nats topic show stream E2E_ZZ | jget 'd["error"]["code"]')"
 q $K queue nats topic delete stream E2E_ORDERS --allow-dangerous
-q $K conn rm stream
+q $K queue nats remove stream
 set -e

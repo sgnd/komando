@@ -13,7 +13,7 @@ echo -n agentpass | $K credential password add "$R-pass" >/dev/null
 q $K host ssh add "$R-jump" "agent@127.0.0.1:$E2E_SSH_BASTION" --credential "$R-pass" -g "$R" -g "$R-edge"
 q $K host ssh add "$R-target" agent@target --via "$R-jump" --credential "$R-pass" -g "$R" --protected
 q $K credential key create "$R-key"
-q $K conn add "$R-db" "postgres://agent@10.9.9.9/shop?sslmode=disable" --via "$R-jump" --password-ref "credential:$R-pass" # one login user per credential
+q $K database postgres add "$R-db" "postgres://agent@10.9.9.9/shop?sslmode=disable" --via "$R-jump" --credential "$R-pass" # one login user per credential
 check "rename: the project answers before" True "$($K test "$R-target" | jget 'd["ok"]')"
 
 # the dry run lists everything and changes nothing
@@ -62,7 +62,7 @@ q $K credential password remove "$N-pass" --allow-dangerous
 # the user in a conn URL stay, and are listed in "kept" with the reason.
 echo -n x | $K credential password add "$R-ro" >/dev/null
 q $K host ssh add "$R-app" agent@10.9.9.7 -g "$R" --notes "db $R as role $R-ro on $R-db; nodes $R-app*; group @$R"
-q $K conn add "$R-db" "postgres://$R-ro@10.9.9.9/$R" --via "$R-app" --password-ref "credential:$R-ro" --label "host=$R-app" --label "team=$R"
+q $K database postgres add "$R-db" "postgres://$R-ro@10.9.9.9/$R" --via "$R-app" --credential "$R-ro" --label "host=$R-app" --label "team=$R"
 DRY=$($K rename --starts-with "$R-" "$N-" --dry-run)
 check "rename: a label naming an old entry is listed" "$N-app" "$(echo "$DRY" | jget '[k["to"] for k in d["data"]["kept"] if k["entry"] == "conn '"$N"'-db" and k["field"] == "label host"][0]')"
 check "rename: notes stay without --in-notes, with a warning" True "$(echo "$DRY" | jget 'any("--in-notes replaces them" in w for w in d["data"]["warnings"])')"

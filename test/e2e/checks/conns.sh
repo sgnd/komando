@@ -9,7 +9,7 @@ curl -sf -H "X-Vault-Token: e2e-root" -d '{"data":{"pgpass":"apppass"}}' "http:/
 # store on the field is refused. The logins through OpenBao and Vaultwarden
 # come back with C485 (`komando credential`), which adds store items.
 check "a conn's password in OpenBao is refused" REFERENCE_UNSUPPORTED "$($K conn add pg-bao 'postgres://app@pg:5432/app?sslmode=disable' --via bastion --password-ref 'vault:secret/pg#pgpass' 2>&1 | jget 'd["error"]["code"]' || true)"
-check "the refusal wrote no conn" False "$($K conn list | jget '"pg-bao" in json.dumps(d)')"
+check "the refusal wrote no conn" False "$($K list | jget '"pg-bao" in json.dumps(d)')"
 # Bitwarden (Vaultwarden): an account made the way a Bitwarden client makes it, read by komando
 for _ in $(seq 1 30); do curl -sf "http://127.0.0.1:$E2E_VW/alive" >/dev/null && break; sleep 1; done
 (cd "$ROOT" && go run ./test/e2e/bwseed "http://127.0.0.1:$E2E_VW" e2e@example.com 'e2e master pw' shop-pg apppass) >/dev/null
@@ -19,15 +19,15 @@ check "database postgres shell on PostgreSQL" 42 "$(ptyrun 'select 41 + 1 as ans
 check "database postgres shell is read-only" True "$(ptyrun 'create table nope(x int);\n\q\n' env PATH=/usr/bin:/bin "$K" database postgres shell pg | grep -q 'the shell is read-only' && echo True)"
 check "database postgres shell \\write allows changes after a yes" True "$(ptyrun '\write\ny\ncreate temporary table t_e2e(x int);\ninsert into t_e2e values (1);\n\q\n' env PATH=/usr/bin:/bin "$K" database postgres shell pg --yes | tr -d '\r' | grep -q '1 row affected' && echo True)"
 check "database postgres shell \\d lists tables" True "$(ptyrun '\d\n\q\n' env PATH=/usr/bin:/bin "$K" database postgres shell pg | grep -q 'table\|relation' && echo True)"
-check "conn test via bastion" 4 "$($K conn test all | jget 'd["data"]["summary"]["ok"]')"
-check "conn test logs in" login "$($K conn test pg | jget 'd["data"]["results"][0]["detail"]["check"]')"
+check "conn test via bastion" 4 "$($K test all | jget 'd["data"]["summary"]["ok"]')"
+check "conn test logs in" login "$($K test pg | jget 'd["data"]["results"][0]["detail"]["check"]')"
 echo -n wrongpass | $K credential password add pg-wrong >/dev/null
-q $K conn add pg-wrong 'postgres://app@pg:5432/app?sslmode=disable' --via bastion --password-ref credential:pg-wrong
-check "conn test catches a wrong password" False "$($K conn test pg-wrong | jget 'd["data"]["results"][0]["ok"]' || true)"
-q $K conn rm pg-wrong
-q $K conn edit pg --option statement_timeout=1s
+q $K database postgres add pg-wrong 'postgres://app@pg:5432/app?sslmode=disable' --via bastion --credential pg-wrong
+check "conn test catches a wrong password" False "$($K test pg-wrong | jget 'd["data"]["results"][0]["ok"]' || true)"
+q $K database postgres remove pg-wrong
+q $K database postgres edit pg --option statement_timeout=1s
 check "conn statement_timeout option is used" TIMEOUT "$($K database postgres query pg 'select pg_sleep(3)' | jget 'd["error"]["code"]' || true)"
-q $K conn edit pg --option statement_timeout=
+q $K database postgres edit pg --option statement_timeout=
 
 # postgres: write, read-only enforcement, dump, destroy, restore
 q $K database postgres query pg --write "create table t(id int primary key, name text); create sequence s; insert into t values (1, 'a'), (2, 'b')"
@@ -68,7 +68,7 @@ check "pg_restore brings the table back" 1 "$($K database postgres query pg 'sel
 q $K database postgres backup pg --to "$TMP/schema.sql" --schema-only
 check "schema-only dump has no rows" 0 "$(grep -c "COPY public.t " "$TMP/schema.sql" || true)"
 # --run-on HOST: pg_dump/pg_restore run on a chosen server, whatever the conn's own path
-q $K conn add pg-on 'postgres://app@pg:5432/app?sslmode=disable' --password-ref credential:pg-pass
+q $K database postgres add pg-on 'postgres://app@pg:5432/app?sslmode=disable' --credential pg-pass
 check "custom dump without a server names --run-on" True "$($K database postgres backup pg-on --to "$TMP/on0.dump" --format custom | jget '"--run-on HOST" in d["error"]["message"]' || true)"
 check "dump --run-on dry run says where and how" "bastion True" "$($K database postgres backup pg-on --to "$TMP/on.dump" --format custom --run-on bastion --dry-run | jget 'd["data"]["runs_on"] + " " + str(d["data"]["low_priority"])')"
 q $K database postgres backup pg-on --to "$TMP/on.dump" --format custom --table public.t2 --run-on bastion
@@ -79,7 +79,7 @@ check "restore --run-on needs --allow-dangerous" POLICY_BLOCKED "$($K database p
 q $K database postgres restore pg-on --from "$TMP/on.dump" --run-on bastion --allow-dangerous
 check "pg_restore --run-on brings the table back" 1 "$($K database postgres query pg 'select count(*) from t2' | jget 'd["data"]["results"][0]["rows"][0][0]')"
 check "audit names where the dump ran" bastion "$($K audit list -n 50 | jget '" ".join(sorted({e.get("runs_on", "") for e in d["data"]["entries"] if e.get("command") == "database.postgres.backup" and str(e.get("file", "")).endswith("/on.dump")}))')"
-q $K conn rm pg-on
+q $K database postgres remove pg-on
 
 # mariadb (protected): --yes, dump and restore through bastion
 set +e; $K database mysql query maria --write "create table p(id int primary key)" >/dev/null; check "protected conn needs --yes" 6 $?; set -e
@@ -104,7 +104,7 @@ set -e
 
 # memcached (with a login), through the bastion
 printf mcpass | $K credential password add mc-pass >/dev/null
-q $K conn add mc 'memcached://e2e@memcached:11211' --password-ref credential:mc-pass --via bastion
+q $K cache memcached add mc 'memcached://e2e@memcached:11211' --credential mc-pass --via bastion
 check "memcached run reads" True "$($K cache memcached raw mc -- stats | jget 'any("curr_items" in l for l in d["data"]["reply"])')"
 set +e
 $K cache memcached raw mc -- flush_all >/dev/null; check "memcached flush_all blocked" 6 $?
@@ -116,7 +116,7 @@ set -e
 check "memcached run takes GET in capitals" "[]" "$($K cache memcached raw mc -- GET greeting | jget 'd["data"]["reply"]')"
 check "memcached stats reset needs --write" WRITE_REQUIRES_FLAG "$($K cache memcached raw mc -- stats reset | jget 'd["error"]["code"]' || true)"
 printf wrong | $K credential password add mc-pass >/dev/null
-q $K conn rm mc
+q $K cache memcached remove mc
 
 # storage
 echo backup-data > "$TMP/obj.txt"
@@ -127,11 +127,11 @@ check "storage round trip" backup-data "$(cat "$TMP/obj-back.txt")"
 # aws_profile: komando reads ~/.aws itself; no aws CLI on PATH
 printf '[e2e]\naws_access_key_id = %s\naws_secret_access_key = %s\n' "$S3ID" "$(awk '/Secret key/{printf "%s", $3}' "$TMP/s3key")" > "$TMP/aws-credentials"
 AWSENV=(env PATH=/usr/bin:/bin AWS_SHARED_CREDENTIALS_FILE="$TMP/aws-credentials" AWS_CONFIG_FILE=/dev/null AWS_EC2_METADATA_DISABLED=true)
-q $K conn add bucket-aws "s3://backups/e2e?endpoint=http://s3:3900&region=garage" --via bastion --option aws_profile=e2e
+q $K storage s3 add bucket-aws "s3://backups/e2e?endpoint=http://s3:3900&region=garage" --via bastion --option aws_profile=e2e
 check "s3 with aws_profile, no aws CLI" 2026/obj.txt "$("${AWSENV[@]}" $K storage s3 object list bucket-aws --recursive | jget 'd["data"]["objects"][0]["key"]')"
-q $K conn edit bucket-aws --option aws_profile=nope
+q $K storage s3 edit bucket-aws --option aws_profile=nope
 check "unknown aws_profile is named" AWS_PROFILE_NOT_FOUND "$("${AWSENV[@]}" $K storage s3 object list bucket-aws | jget 'd["error"]["code"]' || true)"
-q $K conn rm bucket-aws
+q $K storage s3 remove bucket-aws
 mkdir -p "$TMP/tree/sub" && echo one > "$TMP/tree/a.txt" && echo two > "$TMP/tree/sub/b.txt" && echo skip > "$TMP/tree/c.tmp"
 check "upload -r to storage" 3 "$($K copy "$TMP/tree" bucket:tree -r | jget 'd["data"]["copied"]')"
 check "sync to storage sends nothing new" 0 "$($K copy "$TMP/tree" bucket:tree --sync --exclude '*.tmp' | jget 'd["data"]["copied"] + d["data"]["updated"]')"
@@ -146,8 +146,8 @@ check "rm --prefix removes them" True "$($K storage s3 object delete bucket --pr
 
 # file servers through the bastion: SFTP (shell-less account) and FTPS (TLS required)
 echo -n deploypass | $K credential password add files-pass >/dev/null
-q $K conn add files-sftp 'sftp://deploy@sftp/uploads' --via bastion --password-ref credential:files-pass
-q $K conn add files-ftps 'ftps://deploy@ftps/www?tls=skip-verify' --via bastion --password-ref credential:files-pass
+q $K storage sftp add files-sftp 'sftp://deploy@sftp/uploads' --via bastion --credential files-pass
+q $K storage ftp add files-ftps 'ftps://deploy@ftps/www?tls=skip-verify' --via bastion --credential files-pass
 for c in files-sftp files-ftps; do
   # check the upload itself, so a failed upload shows its own error instead of an empty listing below
   check "$c upload" True "$($K copy "$TMP/obj.txt" "$c:2026/11/obj.txt" | jget 'd["ok"] or "%s: %s" % (d["error"]["code"], d["error"]["message"])' || true)"

@@ -5,10 +5,10 @@
 # removes them at the end.
 set +e
 echo -n deploypass | $K credential password add smb-pass >/dev/null
-q $K conn add smb-files 'smb://WORKGROUP;deploy@samba/files/e2e' --via bastion --password-ref credential:smb-pass
-q $K conn add smb-noshare 'smb://WORKGROUP;deploy@samba/nope' --via bastion --password-ref credential:smb-pass # the same login as smb-files
-for _ in $(seq 1 30); do [ "$($K conn test smb-files | jget 'd["data"]["results"][0]["ok"]' 2>/dev/null)" = True ] && break; sleep 1; done
-check "smb conn test reaches the share through --via" True "$($K conn test smb-files | jget 'd["data"]["results"][0]["ok"]')"
+q $K storage smb add smb-files 'smb://WORKGROUP;deploy@samba/files/e2e' --via bastion --credential smb-pass
+q $K storage smb add smb-noshare 'smb://WORKGROUP;deploy@samba/nope' --via bastion --credential smb-pass # the same login as smb-files
+for _ in $(seq 1 30); do [ "$($K test smb-files | jget 'd["data"]["results"][0]["ok"]' 2>/dev/null)" = True ] && break; sleep 1; done
+check "smb conn test reaches the share through --via" True "$($K test smb-files | jget 'd["data"]["results"][0]["ok"]')"
 echo e2esmb > "$TMP/e2esmb.txt"
 check "smb upload into a folder keeps the name" t-e2esmb/dir/e2esmb.txt "$($K copy "$TMP/e2esmb.txt" smb-files:t-e2esmb/dir/ | jget 'd["data"]["key"]')"
 check "smb upload again replaces" True "$($K copy "$TMP/e2esmb.txt" smb-files:t-e2esmb/dir/ | jget 'd["data"]["replaced"]')"
@@ -29,6 +29,6 @@ check "smb rm needs --allow-dangerous" POLICY_BLOCKED "$($K storage smb object d
 q $K storage smb object delete smb-files --prefix t-e2esmb/ --allow-dangerous
 check "smb rm emptied the folder" 0 "$($K storage smb object list smb-files --recursive | jget 'len([o for o in d["data"]["objects"] if o["key"].startswith("t-e2esmb/") and not o.get("dir")])')"
 check "smb missing share" BUCKET_NOT_FOUND "$($K storage smb object list smb-noshare | jget 'd["error"]["code"]')"
-q $K conn rm smb-files smb-noshare
+q $K storage smb remove smb-files smb-noshare
 rm -f "$TMP/e2esmb.txt" "$TMP/e2esmb.part" "$TMP/e2esmb.down"
 set -e
