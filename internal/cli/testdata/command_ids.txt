@@ -56,7 +56,6 @@ config.vault.passphrase
 conn
 conn.add
 conn.edit
-conn.kinds
 conn.list
 conn.rename
 conn.rm
@@ -238,10 +237,7 @@ group.show
 guide
 guide.guard
 host
-host.ca
-host.ca.revoke
 host.ssh
-host.ssh-command
 host.ssh.add
 host.ssh.edit
 host.ssh.exec
@@ -406,11 +402,7 @@ registry.oci.remove
 registry.oci.rename
 registry.oci.show
 registry.oci.test
-rename
 schema
-secret
-secret.check
-secret.cp
 snippet
 snippet.create
 snippet.exec

@@ -56,7 +56,6 @@ config.vault.passphrase	plain=person	highest=person
 conn	plain=read	highest=read
 conn.add	plain=change	highest=read
 conn.edit	plain=change	highest=safety
-conn.kinds	plain=read	highest=read
 conn.list	plain=read	highest=read
 conn.rename	plain=change	highest=read
 conn.rm	plain=change	highest=read
@@ -238,10 +237,7 @@ group.show	plain=read	highest=read
 guide	plain=read	highest=read
 guide.guard	plain=change	highest=read
 host	plain=read	highest=read
-host.ca	plain=read	highest=read
-host.ca.revoke	plain=change	highest=read
 host.ssh	plain=read	highest=read
-host.ssh-command	plain=person	highest=person
 host.ssh.add	plain=dangerous	highest=safety
 host.ssh.edit	plain=dangerous	highest=safety
 host.ssh.exec	plain=dangerous	highest=dangerous
@@ -433,11 +429,7 @@ registry.oci.remove	plain=change	highest=read
 registry.oci.rename	plain=change	highest=read
 registry.oci.show	plain=read	highest=read
 registry.oci.test	plain=read	highest=read
-rename	plain=change	highest=read
 schema	plain=read	highest=read
-secret	plain=read	highest=read
-secret.check	plain=person	highest=person
-secret.cp	plain=change	highest=read
 snippet	plain=read	highest=read
 snippet.create	plain=change	highest=safety
 snippet.exec	plain=dangerous	highest=dangerous

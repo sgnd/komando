@@ -263,7 +263,6 @@ func TestStandardNextPerVerb(t *testing.T) {
 		"queue kafka remove":     "komando queue kafka list",
 		"host ssh rename":        "komando host ssh show web2",
 		"credential key rename":  "komando credential key show web2",
-		"rename":                 "komando list web2",
 		"host ssh remove":        "komando host ssh list",
 		"vpn wireguard edit":     "komando vpn wireguard show web1",
 	} {

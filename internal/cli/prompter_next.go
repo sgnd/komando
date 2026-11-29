@@ -108,9 +108,6 @@ func nextLines(key, first string, args []string) []string {
 func verbNext(key string) []string {
 	w := strings.Fields(key)
 	if len(w) < 2 {
-		if key == "rename" {
-			return []string{"list NEW"}
-		}
 		return nil
 	}
 	noun, verb := strings.Join(w[:len(w)-1], " "), w[len(w)-1]

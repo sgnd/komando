@@ -26,8 +26,15 @@ func TestReservedCloudNames(t *testing.T) {
 		}
 	}
 	mustRun(t, "conn", "add", "c1", "redis://127.0.0.1:1/0")
-	wantCode(t, "USAGE", "conn", "rename", "c1", "aws")
-	wantCode(t, "USAGE", "rename", "c1", "gcp")
+	for _, args := range [][]string{
+		{"conn", "rename", "c1", "aws"},
+		{"conn", "rename", "c1", "gcp"},
+	} {
+		e := wantCode(t, "USAGE", args...)
+		if !strings.Contains(e.Message, "cloud login") {
+			t.Errorf("%v: %+v", args, e)
+		}
+	}
 
 	// an entry from before the names were reserved
 	if err := store.Update(store.Save(), func(s *store.State) error {
