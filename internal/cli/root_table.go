@@ -118,9 +118,6 @@ func hideCarried(root *cobra.Command, leaves []capability.Leaf, hs map[capabilit
 	for _, r := range capability.Replacements() {
 		delete(carriers, r.Today)
 	}
-	for _, id := range connVerbsUntilStepD {
-		delete(carriers, id)
-	}
 	hide := map[string]bool{}
 	for id, keys := range carriers {
 		hide[id] = !slices.ContainsFunc(keys, func(k capability.Key) bool { return hs[k] == nil })
@@ -645,9 +642,14 @@ func targetsAreOf(cl *call, st *store.State, targets []string, typ, provider, ve
 
 // inventoryHandlers registers the seven inventory verbs of an entry type
 // for each provider; the type's own verbs (raw, query, ...) are its own.
+// list, show and test read only entries in the inventory, so a read key
+// without --network runs them (gateLocalTarget refuses any other target).
 func inventoryHandlers(typ string, providers ...string) {
 	for _, p := range providers {
 		p := p
+		for _, verb := range []string{"list", "show", "test"} {
+			gateNoNetwork[strings.Join(capability.Key{Type: typ, Provider: p, Verb: verb}.Path(), ".")] = nil
+		}
 		key := func(verb string) capability.Key { return capability.Key{Type: typ, Provider: p, Verb: verb} }
 		leafBodies[key("add")] = func() *cobra.Command { return connAddCmdFor(familyOfType(typ)) }
 		handlers[key("add")] = func(cl *call, ctx context.Context, in leafInput) error {

@@ -79,9 +79,6 @@ func applyConventions(c *cobra.Command) {
 			if e.Suggestion == "" {
 				e.Hint = groupHas(cmd)
 			}
-			if h := inventoryVerbHint(cmd, args[0]); h != "" {
-				e.Hint = h + "; " + groupHas(cmd)
-			}
 			return e
 		}
 		if c.Annotations == nil {

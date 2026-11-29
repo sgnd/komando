@@ -25,7 +25,6 @@ var (
 	// S-5.11: flags whose usage text still differs per command
 	allowSharedUsage = []string{
 		"--no-sudo",
-		"--protected",
 		"--since",
 		"--sudo",
 		"--until",
@@ -42,7 +41,6 @@ var (
 	}
 	// S-6.6, S-6.7: commands with fewer examples than S-6.6 asks (a second one is still to write)
 	allowExamples = []string{
-		"conn show",
 		"docker compose",
 		"docker images",
 		"docker inspect",
@@ -59,7 +57,6 @@ var (
 	allowSampleNames = []string{
 		"app1",
 		"bastion",
-		"shop-2",
 		"web3",
 	}
 	// S-6.10: group rename's Long shows a merge with the old and the new name;

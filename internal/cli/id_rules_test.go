@@ -53,7 +53,7 @@ func TestReplacedIDsNameTheirRules(t *testing.T) {
 			continue
 		}
 		for _, why := range replacedGaps(r, leaves, rules, sqlRules, funcs) {
-			t.Errorf("%s (highest row today %s): %s", r.Today, todayTier(cmdKeys[r.Today]), why)
+			t.Errorf("%s (highest row today %s): %s", r.Today, todayTierOf(r.Today), why)
 		}
 	}
 	for id := range carriers {
@@ -141,7 +141,7 @@ func replacedGaps(r capability.Replaced, leaves []capability.Key, rules, sqlRule
 	case !hasRule && strings.TrimSpace(r.NoRule) == "":
 		out = append(out, "names no rule and does not say why (NoRule)")
 	}
-	if int(todayTier(cmdKeys[r.Today])) >= int(capability.Dangerous) && int(strongest) < int(capability.Dangerous) {
+	if int(todayTierOf(r.Today)) >= int(capability.Dangerous) && int(strongest) < int(capability.Dangerous) {
 		out = append(out, "dangerous today, but its strongest carrier is "+tier(strongest).String())
 	}
 	return out

@@ -125,23 +125,6 @@ func checkConn(s *store.State, c *store.Conn) error {
 	return inventory.CheckLabels(c.Groups, c.Tags, c.Labels)
 }
 
-func connCmd() *cobra.Command {
-	c := &cobra.Command{
-		Use:     "conn",
-		Aliases: []string{"conns"},
-		Short:   "Conns (databases, caches, queues, ...): add, change, remove",
-		Long: `A conn is a database, cache, message queue, file storage, cluster or registry
-komando talks to directly. The kind comes from the URL scheme (` + "`komando schema`" + `
-lists them). Passwords never go in the URL: store them with
-` + "`komando credential password add`" + ` and pass --password-ref. Use --via HOST when the
-conn is only reachable from a server.
-
-Conns share names and selectors (@group, tag:x, glob, all) with servers.`,
-	}
-	c.AddCommand(connAddCmd(), connEditCmd(), connMvCmd(), connListCmd(), connShowCmd(), connRmCmd(), alias(testCmdFor("conn"), "test", "Check that conns answer and let you in"))
-	return c
-}
-
 func connAddCmd() *cobra.Command {
 	var f connFlags
 	var force, askPw bool

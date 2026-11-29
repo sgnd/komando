@@ -70,7 +70,7 @@ func TestStandardTopLevel(t *testing.T) {
 	root := newRoot(tcl)
 	want := []string{
 		// nouns (S-2.1)
-		"host", "conn", "vpn", "group", "credential", "snippet", "policy", "config",
+		"host", "vpn", "group", "credential", "snippet", "policy", "config",
 		"fs", "pkg", "docker", "database", "cache", "queue", "storage", "cluster", "registry",
 		// shortcuts
 		"list", "test", "logs", "copy", "status",
@@ -130,7 +130,7 @@ func TestStandardPathShape(t *testing.T) {
 func TestStandardNounAliases(t *testing.T) {
 	root := newRoot(tcl)
 	for noun, aliases := range map[string][]string{
-		"host": {"hosts", "server", "servers"}, "conn": {"conns"}, "vpn": {"vpns"}, "group": {"groups"},
+		"host": {"hosts", "server", "servers"}, "vpn": {"vpns"}, "group": {"groups"},
 		"snippet": {"snippets"}, "policy": {"policies"},
 		"fs": {"files"}, "pkg": {"package", "packages"},
 		"docker":   {"container", "containers"},
@@ -650,13 +650,13 @@ func TestStandardReferences(t *testing.T) {
 func TestStandardJourneys(t *testing.T) {
 	root := newRoot(tcl)
 	for kind, verbs := range map[string][]string{
-		"host ssh":        {"add", "test", "show", "list", "edit", "rename", "remove"},
-		"conn":            {"add", "test", "show", "list", "edit", "rename", "rm"},
-		"vpn wireguard":   {"add", "test", "show", "list", "edit", "rename", "remove"},
-		"group":           {"create", "show", "list", "rename", "remove"},
-		"snippet":         {"create", "show", "list", "remove"},
-		"policy":          {"create", "check", "list", "remove"},
-		"host ssh tunnel": {"start", "list", "stop"},
+		"host ssh":          {"add", "test", "show", "list", "edit", "rename", "remove"},
+		"database postgres": {"add", "test", "show", "list", "edit", "rename", "remove"},
+		"vpn wireguard":     {"add", "test", "show", "list", "edit", "rename", "remove"},
+		"group":             {"create", "show", "list", "rename", "remove"},
+		"snippet":           {"create", "show", "list", "remove"},
+		"policy":            {"create", "check", "list", "remove"},
+		"host ssh tunnel":   {"start", "list", "stop"},
 	} {
 		noun := findCmd(t, root, strings.Fields(kind)...)
 		for _, v := range verbs {

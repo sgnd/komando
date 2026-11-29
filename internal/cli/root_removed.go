@@ -27,6 +27,9 @@ var removedIDs = []string{
 	"svc.restart", "svc.start", "svc.status", "svc.stop",
 	"user", "user.add", "user.list", "user.lock", "user.rm", "user.unlock",
 	"recipe", // the noun is snippet now (cut step C8)
+	// the conn group: its verbs went with the last type that carries them
+	// (moveWhere), kinds moved to each provider's --help and schema (C488)
+	"conn", "conn.kinds",
 }
 
 func init() { dropRemoved(removedIDs) }
