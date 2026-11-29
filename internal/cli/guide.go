@@ -575,7 +575,7 @@ func schemaCmd(root *cobra.Command) *cobra.Command {
 					"@GROUP":         "everything in a group (servers and conns)",
 					"tag:TAG":        "everything with a tag",
 					"label:KEY=VAL":  "everything with a label (label:KEY = any value)",
-					"kind:KIND":      "by type: host, conn, vpn, a conn kind (postgres, redis, s3, ...), a command family (db, cache, queue, storage, cluster, registry) or a VPN kind",
+					"kind:KIND":      "by type: host, vpn, a type (database, cache, queue, storage, cluster, registry), a kind (postgres, redis, s3, ...; the KIND column of `komando list`) or a VPN kind",
 					"os:OS":          "servers by system: os:windows or os:linux",
 					"all":            "everything in your list",
 					"user@addr:port": "ad-hoc server not in your list",

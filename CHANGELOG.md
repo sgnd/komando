@@ -61,6 +61,7 @@ its highlights; the sections below them give the details. Versions follow
 ### Security
 
 - Hardening of the agent guard (`komando guide guard`). Update every computer where an AI agent works with komando. The guard may now refuse a few command lines it let through before; run such a line in your own terminal.
+- **Breaking:** the selector `kind:conn` is gone, and it is no longer offered by completion. Before, `komando list kind:conn`, `komando test kind:conn` and `komando export kind:conn` picked every conn at once; now a selector with it is a `USAGE` error (exit 2). No one selector picks every conn. Name the type instead: `kind:database`, `kind:cache`, `kind:queue`, `kind:storage`, `kind:cluster` or `kind:registry` (`kind:db` and the other family words still work), or a kind such as `kind:postgres`, or a group, a tag or a glob. `kind:host` and `kind:vpn` are unchanged.
 
 ### Fixed
 
