@@ -10,7 +10,15 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+
+	"github.com/sgnd/komando/internal/store"
 )
+
+// formRunSpec runs the commands the form built for sp, with the spec's own
+// step for what an import returned (protecting a cluster it added).
+func formRunSpec(cl *call, self string, st *store.State, sp formSpec, a formAnswers, cmds [][]string) (int, string, error) {
+	return formRunAll(cl, self, cmds, func(imported []string) [][]string { return formAfter(st, sp, a, imported) })
+}
 
 // formRunAll runs the commands here, each shown first, until one fails:
 // its exit code and, when the one that failed is the check after an add
@@ -47,6 +55,9 @@ func formRunAll(cl *call, self string, cmds [][]string, after func(imported []st
 				return 0, "", err
 			}
 			continue
+		}
+		if left := formUnprotected(cmds[i:]); left != "" {
+			fmt.Fprintln(cl.out.Err, left)
 		}
 		reason := ""
 		if i == len(cmds)-1 && i > 0 && formIsCheck(c) {
@@ -109,4 +120,20 @@ func formLastLine(s string) string {
 		}
 	}
 	return ""
+}
+
+// formUnprotected names the clusters the protect step has not protected, from
+// the commands that were still to run when one stopped, and the command that
+// protects each. "" when none of them is a protect edit.
+func formUnprotected(cmds [][]string) string {
+	var names []string
+	for _, c := range cmds {
+		if len(c) == 5 && c[0] == "cluster" && c[1] == "kubernetes" && c[2] == "edit" && c[4] == "--protected" {
+			names = append(names, c[3])
+		}
+	}
+	if len(names) == 0 {
+		return ""
+	}
+	return "not protected yet: run `komando cluster kubernetes edit NAME --protected` for each of: " + strings.Join(names, ", ")
 }
