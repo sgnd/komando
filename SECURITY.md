@@ -9,7 +9,9 @@ Please don't open a public issue for a security problem. Report it privately ins
 1. Open the [Security tab](https://github.com/sgnd/komando/security) of this repo.
 2. Click **Report a vulnerability**.
 
-Include what you found, how to reproduce it, and what an attacker could do with it. You get an answer within a week. Once it is fixed, a new release says what changed.
+If the Security tab is not available to you, write to hi@efolusi.com instead. Put the details in the mail, never in a public issue.
+
+Include what you found, how to reproduce it, and what an attacker could do with it. We read every report. Once it is fixed, a new release says what changed.
 
 ## What counts
 
