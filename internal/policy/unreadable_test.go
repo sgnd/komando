@@ -27,7 +27,8 @@ func nestShell(n int, text string) string {
 var nests = []struct {
 	name string
 	nest func(n int, text string) string
-}{{"eval", nestEval}, {"bash -c", nestShell}}
+}{{"eval", nestEval}, {"bash -c", nestShell}, {"here-document", nestHereDoc}, {"here-string", nestHereString},
+	{"echo | bash", nestPipe}}
 
 // wrapIn puts cmd behind n wrappers of one kind.
 func wrapIn(n int, wrapper, cmd string) string { return strings.Repeat(wrapper+" ", n) + cmd }
@@ -76,8 +77,11 @@ func TestNestedTextAtTheReadingLimitIsReadWhole(t *testing.T) {
 func TestBothReadersStopAtTheSameLevel(t *testing.T) {
 	for _, k := range nests {
 		at, past := k.nest(readingDepth, "uptime --marker"), k.nest(readingDepth+1, "uptime --marker")
-		// the inner text is a line of Plain's only when Plain read it
-		readByPlain := func(cmd string) bool { return slices.Contains(strings.Split(Plain(cmd), " ; "), "uptime --marker") }
+		// the inner text is a line of Plain's only when Plain read it (a
+		// line that ends in a here-document ends in its own ;)
+		readByPlain := func(cmd string) bool {
+			return slices.ContainsFunc(strings.Split(Plain(cmd), ";"), func(l string) bool { return strings.TrimSpace(l) == "uptime --marker" })
+		}
 		if !readByPlain(at) {
 			t.Errorf("%s: Plain does not read the text at the limit", k.name)
 		}

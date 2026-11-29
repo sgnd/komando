@@ -160,7 +160,7 @@ var wrappers = map[string]wrapper{
 	"stdbuf":   {valued: "ioe", long: []string{"--input", "--output", "--error"}},
 	"xargs":    {valued: "IiEeLlnPsdaR", long: []string{"--arg-file", "--delimiter", "--max-lines", "--max-args", "--max-procs", "--max-chars", "--replace", "--eof", "--process-slot-var"}},
 	"chroot":   {long: []string{"--userspec", "--groups"}, operands: 1},
-	"flock":    {valued: "wEn", long: []string{"--timeout", "--conflict-exit-code"}, operands: 1},
+	"flock":    {valued: "wE", long: []string{"--timeout", "--wait", "--conflict-exit-code"}, operands: 1},
 	"nohup":    {},
 	"setsid":   {},
 	"time":     {valued: "fo", long: []string{"--format", "--output"}},
