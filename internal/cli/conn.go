@@ -139,7 +139,9 @@ conn is only reachable from a server.
 
 Conns share names and selectors (@group, tag:x, glob, all) with servers.`,
 	}
-	c.AddCommand(connAddCmd(), connEditCmd(), connMvCmd(), alias(listCmdFor("conn"), "list kind:conn", "List conns"), connShowCmd(), connRmCmd(), alias(testCmdFor("conn"), "test", "Check that conns answer and let you in"), connKindsCmd())
+	connList := alias(listCmdFor("conn"), "list", "List conns")
+	connList.Long = "Lists your conns. `komando list` lists servers, conns and VPNs."
+	c.AddCommand(connAddCmd(), connEditCmd(), connMvCmd(), connList, connShowCmd(), connRmCmd(), alias(testCmdFor("conn"), "test", "Check that conns answer and let you in"), connKindsCmd())
 	return c
 }
 
