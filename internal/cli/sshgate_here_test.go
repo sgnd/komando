@@ -114,6 +114,7 @@ func TestGateServerRules(t *testing.T) {
 		"komando cache redis raw r1 -- INFO":                "shell",
 		"komando credential key list":                       "only",
 		"komando fs write localhost ~/work/x --from -":      "only",
+		"komando copy - localhost:~/work/x":                 "only", // a write to a path rule a does not guard
 		"komando database postgres query pg 'select 1'":     "only",
 		"komando pkg installed web1":                        "not this server",
 		"komando pkg rm localhost openssh-server":           "dangerous",
@@ -252,9 +253,11 @@ func TestGateServerRefusesRoot(t *testing.T) {
 // TestGateHereKeysNameTheTree holds rule d's lists (kit/gatehere) to the
 // command tree: every key the server mode runs or refuses as a shell is
 // the key of a command, so a key left behind by a removed command cannot
-// open a later command that takes its words; and every command that hands
-// words to another program (a passthrough command, args_passthrough.go)
-// is in the shell list, refused as a shell whatever runs says. Mutants: a
+// open a later command that takes its words; and every passthrough
+// command (a Use with `-- COMMAND...`, args_passthrough.go) is in the
+// shell list, refused as a shell whatever runs says. The shells without
+// that form (snippet exec, database KIND shell) are pinned by key in
+// TestRunsOnlyTheTypedCommands (kit/gatehere). Mutants: a
 // key of a removed command (host service restart) in runs, or credential
 // run dropped from shells, turn it red.
 func TestGateHereKeysNameTheTree(t *testing.T) {

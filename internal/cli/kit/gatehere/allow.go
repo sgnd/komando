@@ -6,8 +6,9 @@ package gatehere
 // take a program to run are a shell on this server: refused in phase 1,
 // whatever the key's line says. The dangerous tier is refused by the cli,
 // which reads the command's words (risk table). Every key here is a
-// command's key in the tree, and every command that hands words to another
-// program is in shells (TestGateHereKeysNameTheTree in internal/cli).
+// command's key in the tree, and every passthrough command (a Use with
+// `-- COMMAND...`) is in shells (TestGateHereKeysNameTheTree in
+// internal/cli); the other shells are listed by hand.
 
 type key struct{ typ, area, verb string }
 

@@ -19,7 +19,8 @@ func TestMain(m *testing.M) {
 // TestRunsOnlyTheTypedCommands pins rule d: in server mode exec and every
 // other shell is refused, and only readings and the typed package and
 // file-read commands run. Mutant: Runs answering true for an
-// unknown key, or dropping host exec from shells, turns a line red.
+// unknown key, dropping host exec from shells, or copy in runs, turns a
+// line red.
 func TestRunsOnlyTheTypedCommands(t *testing.T) {
 	for _, k := range [][3]string{
 		{"host", "", "logs"},
@@ -39,15 +40,12 @@ func TestRunsOnlyTheTypedCommands(t *testing.T) {
 		{"host", "docker", "exec"}:     "shell",
 		{"host", "docker", "raw"}:      "shell",
 		{"snippet", "", "exec"}:        "shell",
+		{"database", "", "shell"}:      "shell",
 		{"host", "", "shell"}:          "shell",
 		{"host", "file", "write"}:      "only",
 		{"host", "file", "mv"}:         "only",
 		{"host", "file", "chmod"}:      "only",
-		{"", "upload", "copy"}:         "only",
-		{"", "cp", "copy"}:             "only",
-		{"", "download", "copy"}:       "only",
-		{"host", "user", "add"}:        "only",
-		{"host", "cron", "set"}:        "only",
+		{"", "", "copy"}:               "only",
 		{"credential", "key", "list"}:  "only",
 		{"database", "", "query"}:      "only",
 		{"", "", "list"}:               "only",
