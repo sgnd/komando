@@ -10,9 +10,15 @@ import (
 	"testing"
 )
 
+// startedWithEnv says whether this test binary was started with an
+// environment. It is read when the package is initialised, before TestMain
+// (main_test.go) has put the throwaway home variables in place; read later,
+// the helper below would always see a variable and skip.
+var startedWithEnv = len(os.Environ()) > 0
+
 // The helper is this test binary run again with no environment at all.
 func TestAncestorHelper(t *testing.T) {
-	if len(os.Environ()) > 0 {
+	if startedWithEnv {
 		t.Skip("run by TestAncestorAgentRealProcesses")
 	}
 	// only the shell directly above counts: the processes above the test

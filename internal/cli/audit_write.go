@@ -6,6 +6,7 @@ import (
 	"slices"
 	"time"
 
+	"github.com/sgnd/komando/internal/engine"
 	"github.com/sgnd/komando/internal/out"
 	"github.com/sgnd/komando/internal/store"
 )
@@ -82,7 +83,7 @@ func auditRecord(cl *call, st *store.State, command, event string, hosts []strin
 		if cl.getenv("KOMANDO_ACTOR") != "" {
 			rec["actor_claimed"] = true
 		}
-		rec["os_user"] = osUser()
+		rec["os_user"] = engine.OSUser()
 	}
 	if c := cl; len(c.ttyYes) > 0 || cl.promptConfirmed != "" {
 		rec["confirm"] = "tty" // a person said yes at the terminal

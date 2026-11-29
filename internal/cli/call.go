@@ -445,6 +445,7 @@ func processCall() engine.Call {
 		Stderr:    os.Stderr,
 		Terminal:  term.IsTerminal(int(os.Stdin.Fd())) && term.IsTerminal(int(os.Stderr.Fd())),
 		Ancestors: func() string { return ancestorAgent() },
+		Account:   engine.OSUser,
 	}
 }
 

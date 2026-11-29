@@ -22188,7 +22188,7 @@
         "code": "SESSION_STILL_BUSY",
         "exit": 8,
         "example": "session … on …: the signal was sent, and the run still runs",
-        "hint": "the run traps or ignores TERM; stop it hard with `komando host ssh exec TARGET --attach ID --stop --signal KILL`"
+        "hint": "it may still be ending: `komando host ssh exec TARGET --attach ID --wait 1m` waits for its end; stop it hard with `komando host ssh exec TARGET --attach ID --stop --signal KILL` only when it traps or ignores TERM"
       },
       {
         "code": "SESSION_STOP_FAILED",

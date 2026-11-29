@@ -23,7 +23,7 @@ func stopServer(t *testing.T, code int) *sessionServer {
 		case strings.Contains(cmd, "kill -") && code == 0 && strings.Contains(cmd, "echo 'signalled group'"):
 			return "signalled group\n", 0
 		case strings.Contains(cmd, "kill -") && code == 0:
-			return "signalled pid\n", 0
+			return "signalled tree\n", 0
 		case strings.Contains(cmd, "kill -"), strings.Contains(cmd, `rm -rf "$d"`):
 			return "", code
 		}
@@ -98,19 +98,20 @@ func TestExecSessionStop(t *testing.T) {
 	}
 }
 
-// A-C324-3: a run that does not lead its own group is signalled by PID
-// alone, and the result says so; --signal picks the signal.
-func TestExecSessionStopPidAndSignal(t *testing.T) {
+// A-C324-3, C686 F3: a run that does not lead its own group is signalled
+// with every process below it, never the group it shares, and the result
+// says so; --signal picks the signal.
+func TestExecSessionStopTreeAndSignal(t *testing.T) {
 	srv := stopServer(t, 0)
 	putExecSession(t, &store.ExecSession{ID: attachID, Host: "dev", PID: 4242, PGID: 4000, ProcStart: "proc 99"})
 	res, err := runChange(t, "host", "ssh", "exec", "dev", "--attach", attachID, "--stop", "--signal", "KILL", "--yes")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if res.Data.Signal != "KILL" || res.Data.Signalled != "pid" {
+	if res.Data.Signal != "KILL" || res.Data.Signalled != "tree" {
 		t.Fatalf("result %+v", res.Data)
 	}
-	if e := srv.take(); len(e) != 1 || !strings.Contains(e[0].cmd, "kill -KILL 4242 ") || strings.Contains(e[0].cmd, "-4000") {
+	if e := srv.take(); len(e) != 1 || !strings.Contains(e[0].cmd, "t=$(ks_tree 4242); kill -KILL 4242 ") || strings.Contains(e[0].cmd, "-4000") {
 		t.Fatalf("execs %+v", e)
 	}
 }
