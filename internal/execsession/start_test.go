@@ -10,6 +10,7 @@ import (
 	"runtime"
 	"strconv"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 
@@ -228,6 +229,222 @@ func TestStartScriptTimeout(t *testing.T) {
 	}
 }
 
+// sudoRun is Start for a run under sudo, as exec builds it for --sudo.
+func sudoRun(inner string, timeout time.Duration) string {
+	return Feed(false) + " | sudo -n " + SudoGuard(inner, timeout) + " & w=$!"
+}
+
+// C686 F1b: --timeout on a --sudo run stops what the login user cannot
+// signal too: the root-owned child of the run's root-owned shell.
+func TestStartScriptTimeoutSudo(t *testing.T) {
+	if os.Getuid() == 0 || exec.Command("sudo", "-n", "true").Run() != nil {
+		t.Skip("needs a login user with sudo without a password")
+	}
+	if _, err := exec.LookPath("setsid"); err != nil {
+		t.Skip("no setsid: the run has no group of its own")
+	}
+	home := t.TempDir()
+	got, code := runStart(t, home, Start{ID: testID, Run: sudoRun("echo started; sleep 317; echo late", time.Second), SudoGuard: true, Timeout: time.Second, LogMax: 1 << 20}, "")
+	if code != 0 {
+		t.Fatalf("exit %d, %q", code, got)
+	}
+	f, err := ParseFacts(got, testID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	group := func(sig string) error {
+		return exec.Command("sudo", "-n", "sh", "-c", `kill -`+sig+` -"$1" 2>/dev/null`, "sh", strconv.Itoa(f.PGID)).Run()
+	}
+	t.Cleanup(func() { _ = group("KILL") })
+	if k := strings.TrimSpace(waitFile(t, home, "killed")); k != "TERM timeout" {
+		t.Errorf("killed %q", k)
+	}
+	waitFile(t, home, "exit")
+	if o, _ := os.ReadFile(filepath.Join(sessionDir(home), "out.log")); string(o) != "started\n" {
+		t.Errorf("out.log %q", o)
+	}
+	for range 30 {
+		if group("0") != nil {
+			return
+		}
+		time.Sleep(100 * time.Millisecond)
+	}
+	t.Error("a process of the run lives on after its timeout")
+}
+
+// guardRun is Start for a run inside SudoGuard, without sudo.
+func guardRun(inner string, timeout time.Duration) string {
+	return Feed(false) + " | " + SudoGuard(inner, timeout) + " & w=$!"
+}
+
+// The guard hands the run its input and gives back its exit code, and
+// prints nothing of its own.
+func TestGuardKeepsInputAndExit(t *testing.T) {
+	home := t.TempDir()
+	if got, code := runStart(t, home, Start{ID: testID, Run: guardRun("cat; exit 7", 0), Input: true, SudoGuard: true, LogMax: 1 << 20}, "hi\n"); code != 0 {
+		t.Fatalf("exit %d, %q", code, got)
+	}
+	if e := strings.TrimSpace(waitFile(t, home, "exit")); e != "7" {
+		t.Errorf("exit %q, want 7", e)
+	}
+	if o := waitFile(t, home, "out.log"); o != "hi\n" {
+		t.Errorf("out.log %q", o)
+	}
+}
+
+// The timeout of a guarded run fires the guard's own timer (USR1), which
+// TERMs the whole group: the run's background child too, and no line of its
+// own. The watcher only writes the mark.
+func TestStartScriptTimeoutGuarded(t *testing.T) {
+	home := t.TempDir()
+	got, code := runStart(t, home, Start{ID: testID, Run: guardRun("echo started; sleep 31 & sleep 32; echo late", time.Second), SudoGuard: true, Timeout: time.Second, LogMax: 1 << 20}, "", fakeSetsid(t, "0", true))
+	if code != 0 {
+		t.Fatalf("exit %d, %q", code, got)
+	}
+	f, err := ParseFacts(got, testID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = syscall.Kill(-f.PGID, syscall.SIGKILL) })
+	if k := strings.TrimSpace(waitFile(t, home, "killed")); k != "TERM timeout" {
+		t.Errorf("killed %q", k)
+	}
+	if e := strings.TrimSpace(waitFile(t, home, "exit")); e != "143" {
+		t.Errorf("exit %q, want 143", e)
+	}
+	if o, _ := os.ReadFile(filepath.Join(sessionDir(home), "out.log")); string(o) != "started\n" {
+		t.Errorf("out.log %q", o)
+	}
+	for range 30 {
+		if syscall.Kill(-f.PGID, 0) != nil {
+			return
+		}
+		time.Sleep(100 * time.Millisecond)
+	}
+	t.Error("a process of the run lives on after its timeout")
+}
+
+// startGuard starts SudoGuard's script for inner with a timeout of secs,
+// in a group of its own, with stdout out (nil: /dev/null). It runs under
+// bash with the builtin kill turned off, so every kill of the guard and its
+// timer goes through a kill on PATH that writes its words into the file it
+// gives back. The guard's group argument names no group: it stops a tree.
+// It returns once the run has started, and with it the timer (macOS can
+// take a second over the first start of a new script).
+func startGuard(t *testing.T, inner string, secs int, out *os.File) (*exec.Cmd, string) {
+	t.Helper()
+	if _, err := exec.LookPath("bash"); err != nil {
+		t.Skip("no bash to turn the builtin kill off")
+	}
+	dir := t.TempDir()
+	kills := filepath.Join(dir, "kills")
+	fake := "#!/bin/sh\necho \"$*\" >> " + sshx.Q(kills) + "\nexec sh -c 'kill \"$@\"' sh \"$@\"\n"
+	if err := os.WriteFile(filepath.Join(dir, "kill"), []byte(fake), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	ready := filepath.Join(dir, "ready")
+	inner = "sleep 0.2; : > " + sshx.Q(ready) + "; " + inner
+	cmd := exec.Command("bash", "-c", "enable -n kill; "+guardScript, "sh", "999999999", inner, strconv.Itoa(secs))
+	cmd.Env = []string{"PATH=" + dir + ":" + os.Getenv("PATH")}
+	if out != nil {
+		cmd.Stdout = out
+	}
+	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
+	if err := cmd.Start(); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL); _ = cmd.Wait() })
+	for range 150 {
+		if _, err := os.Stat(ready); err == nil {
+			return cmd, kills
+		}
+		time.Sleep(100 * time.Millisecond)
+	}
+	t.Fatal("the guard's run did not start in 15 s")
+	return nil, ""
+}
+
+// The guard's timer sends USR1 only to its own guard: while the guard
+// lives it fires; once the guard died alone (its PID may then be another
+// process's) it signals nothing.
+func TestGuardTimerSignalsOnlyItsGuard(t *testing.T) {
+	t.Run("guard lives", func(t *testing.T) {
+		g, kills := startGuard(t, "sleep 6", 1, nil)
+		want := "-USR1 " + strconv.Itoa(g.Process.Pid)
+		for range 100 {
+			if b, _ := os.ReadFile(kills); strings.Contains(string(b), want) {
+				return
+			}
+			time.Sleep(100 * time.Millisecond)
+		}
+		b, _ := os.ReadFile(kills)
+		t.Errorf("no %q after 10 s; kills:\n%s", want, b)
+	})
+	t.Run("guard died alone", func(t *testing.T) {
+		g, kills := startGuard(t, "sleep 6", 1, nil)
+		_ = g.Process.Kill()
+		_, _ = g.Process.Wait()
+		// the timer fires 2 s after the start
+		time.Sleep(4 * time.Second)
+		if b, _ := os.ReadFile(kills); strings.Contains(string(b), "-USR1") {
+			t.Errorf("the timer of a dead guard sent USR1; kills:\n%s", b)
+		}
+	})
+}
+
+// The guard's timer does not hold the run's output: when the guard died
+// alone, the output ends with the run, not with the timer's sleep.
+func TestGuardTimerLeavesTheOutput(t *testing.T) {
+	r, w, err := os.Pipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer r.Close()
+	g, _ := startGuard(t, "sleep 1", 30, w)
+	w.Close()
+	done := make(chan struct{})
+	go func() {
+		b := make([]byte, 512)
+		for {
+			if _, err := r.Read(b); err != nil {
+				close(done)
+				return
+			}
+		}
+	}()
+	_ = g.Process.Kill()
+	_, _ = g.Process.Wait()
+	select {
+	case <-done:
+	case <-time.After(8 * time.Second):
+		t.Error("the output was still open 8 s after the run ended")
+	}
+}
+
+// C686 F3: without setsid the timeout TERMs the run and every process below
+// it, never the group the run shares with others; a guarded run's guard
+// does the same as sudo's user.
+func TestStartScriptTimeoutWithoutGroup(t *testing.T) {
+	for name, s := range map[string]Start{
+		"plain":   {Run: startRun(treeRun), Timeout: time.Second},
+		"guarded": {Run: guardRun(treeRun, time.Second), SudoGuard: true, Timeout: time.Second},
+	} {
+		t.Run(name, func(t *testing.T) {
+			home := t.TempDir()
+			_, run, kid := startNoSetsid(t, home, s)
+			if k := strings.TrimSpace(waitFile(t, home, "killed")); k != "TERM timeout" {
+				t.Errorf("killed %q", k)
+			}
+			if e := strings.TrimSpace(waitFile(t, home, "exit")); e != "143" {
+				t.Errorf("exit %q, want 143", e)
+			}
+			if !gone(run) || !gone(kid) {
+				t.Errorf("run gone %v, its child gone %v; want both", gone(run), gone(kid))
+			}
+		})
+	}
+}
+
 // C652: a run its --timeout stopped keeps the output it printed before:
 // the capper outlives the group's TERM and empties what it holds.
 func TestStartScriptTimeoutKeepsOutput(t *testing.T) {
@@ -241,6 +458,102 @@ func TestStartScriptTimeoutKeepsOutput(t *testing.T) {
 	if o, _ := os.ReadFile(filepath.Join(sessionDir(home), "out.log")); string(o) != "a\n" {
 		t.Errorf("out.log %q, want the output before the timeout", o)
 	}
+}
+
+// C734: once exit is there after a timeout, nothing of the session writes
+// into its folder, also when a process of the run ignores the TERM and
+// still prints into the output.
+func TestStartScriptTimeoutLeavesNoWriter(t *testing.T) {
+	home := t.TempDir()
+	// 8 KiB a line: BSD head buffers what it writes to out.log by 4 KiB
+	run := startRun("(trap '' TERM; while :; do printf '%8192s\\n' x; sleep 0.1; done) & sleep 30")
+	got, code := runStart(t, home, Start{ID: testID, Run: run, Timeout: time.Second, LogMax: 1 << 20}, "", fakeSetsid(t, "0", true))
+	if code != 0 {
+		t.Fatalf("exit %d, %q", code, got)
+	}
+	f, err := ParseFacts(got, testID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = syscall.Kill(-f.PGID, syscall.SIGKILL) })
+	waitFile(t, home, "exit")
+	before := folderSizes(t, home)
+	time.Sleep(time.Second)
+	if after := folderSizes(t, home); after != before {
+		t.Errorf("the folder changed after exit:\n%s\nthen\n%s", before, after)
+	}
+}
+
+// C734: when the stop's KILL ends the capper after head reached the cap
+// (wc still counts, a process of the run holds the output), the cap is
+// still noted.
+func TestStartScriptTimeoutNotesTheCap(t *testing.T) {
+	home := t.TempDir()
+	run := startRun("printf abcdefgh; (trap '' TERM; exec sleep 30) & sleep 30")
+	got, code := runStart(t, home, Start{ID: testID, Run: run, Timeout: time.Second, LogMax: 4}, "", fakeSetsid(t, "0", true))
+	if code != 0 {
+		t.Fatalf("exit %d, %q", code, got)
+	}
+	f, err := ParseFacts(got, testID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = syscall.Kill(-f.PGID, syscall.SIGKILL) })
+	waitFile(t, home, "exit")
+	if o, _ := os.ReadFile(filepath.Join(sessionDir(home), "out.log")); string(o) != "abcd" {
+		t.Errorf("out.log %q, want the first 4 bytes", o)
+	}
+	if _, err := os.Stat(filepath.Join(sessionDir(home), "truncated")); err != nil {
+		t.Errorf("no truncated after the cap: %v", err)
+	}
+}
+
+// C734: a run that ends on its own never reaches the stop's KILL: a writer
+// it left still fills out.log after exit.
+func TestStartScriptNormalEndKeepsTheCapper(t *testing.T) {
+	home := t.TempDir()
+	// 8 KiB a line: head buffers what it writes to out.log by 4 KiB
+	run := startRun("(while :; do printf '%8192s\\n' x; sleep 0.1; done) & exit 0")
+	got, code := runStart(t, home, Start{ID: testID, Run: run, LogMax: 1 << 20}, "", fakeSetsid(t, "0", true))
+	if code != 0 {
+		t.Fatalf("exit %d, %q", code, got)
+	}
+	f, err := ParseFacts(got, testID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = syscall.Kill(-f.PGID, syscall.SIGKILL) })
+	waitFile(t, home, "exit")
+	size := func() int64 {
+		i, err := os.Stat(filepath.Join(sessionDir(home), "out.log"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return i.Size()
+	}
+	before := size()
+	time.Sleep(time.Second)
+	if after := size(); after <= before {
+		t.Errorf("out.log stayed at %d bytes after exit: the capper of a normal end was ended", before)
+	}
+}
+
+// folderSizes lists the session folder's names and sizes, one per line.
+func folderSizes(t *testing.T, home string) string {
+	t.Helper()
+	es, err := os.ReadDir(sessionDir(home))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var b strings.Builder
+	for _, e := range es {
+		i, err := e.Info()
+		if err != nil {
+			continue
+		}
+		b.WriteString(e.Name() + " " + strconv.FormatInt(i.Size(), 10) + "\n")
+	}
+	return b.String()
 }
 
 // An unsafe folder refuses before anything is written or started.
@@ -351,7 +664,7 @@ func TestWrapperWaitsForGo(t *testing.T) {
 		t.Fatal(err)
 	}
 	mark := filepath.Join(home, "ran")
-	cmd := exec.Command("sh", "-c", wrapper(startRun("touch "+sshx.Q(mark)), 0, 1<<20), "sh", "022")
+	cmd := exec.Command("sh", "-c", wrapper(Start{Run: startRun("touch " + sshx.Q(mark)), LogMax: 1 << 20}), "sh", "022")
 	cmd.Env = []string{"HOME=" + home, "PATH=" + os.Getenv("PATH"), "d=" + d}
 	if b, err := cmd.CombinedOutput(); err != nil {
 		t.Fatalf("%v: %s", err, b)

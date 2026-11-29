@@ -50,8 +50,10 @@ func ForStop(rt *store.Runtime, host, id string) (*store.ExecSession, error) {
 // StopScript is the shell text that sends sig to a run, built from its
 // record alone: it checks that the live process started when the record
 // says (exit ExitNotRunning when not), then signals the whole group when
-// the run leads its own group (PGID equal to PID) and only the PID
-// otherwise, and prints which ("signalled group" or "signalled pid").
+// the run leads its own group (PGID equal to PID), and otherwise the PID
+// and every process below it (ks_tree, read before the first signal; never
+// the group the run shares), and prints which ("signalled group" or
+// "signalled tree").
 func StopScript(rec *store.ExecSession, sig string) (string, error) {
 	if err := CheckSignal(sig); err != nil {
 		return "", err
@@ -60,7 +62,7 @@ func StopScript(rec *store.ExecSession, sig string) (string, error) {
 		return "", fmt.Errorf("session %s: the record has no usable pid, group or start", rec.ID)
 	}
 	p := strconv.Itoa(rec.PID)
-	kill := `kill -` + sig + ` ` + p + ` && echo 'signalled pid'`
+	kill := TreeScript + `; t=$(ks_tree ` + p + `); kill -` + sig + ` ` + p + ` && { [ -z "$t" ] || kill -` + sig + ` $t 2>/dev/null; echo 'signalled tree'; }`
 	if rec.PGID == rec.PID {
 		kill = `kill -` + sig + ` -` + p + ` && echo 'signalled group'`
 	}
@@ -114,14 +116,15 @@ func markStopped(id, sig string) string {
 // awaitEnding waits up to 5 s for the run's root to end (it ends after the
 // capper wrote the log), so a read right after the stop has the whole
 // output. A root still alive then goes on despite the signal: the stop
-// takes its mark back and exits ExitStillRunning. KILL leaves the root no ending.
+// takes its mark back (when it wrote one: the timeout's may be there) and
+// exits ExitStillRunning. KILL leaves the root no ending.
 func awaitEnding(rec *store.ExecSession, sig string) string {
 	if sig == "KILL" {
 		return `exit 0`
 	}
-	alive := `[ -n "$m" ] && [ "$(ks_start ` + strconv.Itoa(rec.PID) + `)" = ` + sshx.Q(rec.ProcStart) + ` ]`
+	alive := `[ "$(ks_start ` + strconv.Itoa(rec.PID) + `)" = ` + sshx.Q(rec.ProcStart) + ` ]`
 	return FactsScript + `; i=0; while ` + alive + ` && [ $i -lt 50 ]; do sleep 0.1 2>/dev/null || { sleep 1; i=$((i+9)); }; i=$((i+1)); done; ` +
-		`if ` + alive + `; then rm -f "$d/killed"; echo 'signal sent; the run still runs'; exit ` + strconv.Itoa(ExitStillRunning) + `; fi; exit 0`
+		`if ` + alive + `; then [ -z "$m" ] || rm -f "$d/killed"; echo 'signal sent; the run still runs'; exit ` + strconv.Itoa(ExitStillRunning) + `; fi; exit 0`
 }
 
 // StopExit is the error for a stop's exit code: nil for 0. ExitNotRunning
@@ -139,7 +142,7 @@ func StopExit(host, id string, exit int, stderr string) error {
 			"session %s on %s is not running: its process ended, or its PID belongs to another process now", id, host)
 	case ExitStillRunning:
 		return out.Errf(out.ExitConflict, "SESSION_STILL_BUSY",
-			"the run traps or ignores TERM; stop it hard with `komando host ssh exec TARGET --attach ID --stop --signal KILL`",
+			"it may still be ending: `komando host ssh exec TARGET --attach ID --wait 1m` waits for its end; stop it hard with `komando host ssh exec TARGET --attach ID --stop --signal KILL` only when it traps or ignores TERM",
 			"session %s on %s: the signal was sent, and the run still runs", id, host)
 	}
 	return out.Errf(out.ExitRemote, "SESSION_STOP_FAILED",
@@ -147,15 +150,15 @@ func StopExit(host, id string, exit int, stderr string) error {
 		"%s: session %s was not stopped (exit %d): %s", host, id, exit, strings.TrimSpace(stderr))
 }
 
-// Signalled reads which a stop signalled: "group" or "pid", or "" when it
+// Signalled reads which a stop signalled: "group" or "tree", or "" when it
 // printed neither.
 func Signalled(stdout string) string {
 	for _, line := range strings.Split(stdout, "\n") {
 		switch strings.TrimSpace(line) {
 		case "signalled group":
 			return "group"
-		case "signalled pid":
-			return "pid"
+		case "signalled tree":
+			return "tree"
 		}
 	}
 	return ""

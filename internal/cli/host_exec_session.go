@@ -22,15 +22,15 @@ import (
 )
 
 // sessionRunner is what starts the run: the feed piped into sudo (as root,
-// or sudoUser) or sh, in the background, its pid in w. With the server's
-// sudo password (pw, sent to the run as input), sudo is first asked
-// whether it needs one: when it does not, the password is deleted unread,
-// so it can never reach the command.
-func sessionRunner(c *sshx.Client, sudo bool, sudoUser, inner string) (start string, pw []byte, err error) {
-	sh := "sh -c " + sshx.Q(inner)
+// or sudoUser, inside execsession.SudoGuard) or sh, in the background, its pid
+// in w. With the server's sudo password (pw, sent to the run as input),
+// sudo is first asked whether it needs one: when it does not, the password
+// is deleted unread, so it can never reach the command.
+func sessionRunner(c *sshx.Client, sudo bool, sudoUser, inner string, timeout time.Duration) (start string, pw []byte, err error) {
 	if !sudo && sudoUser == "" {
-		return execsession.Feed(false) + " | " + sh + " & w=$!", nil, nil
+		return execsession.Feed(false) + " | sh -c " + sshx.Q(inner) + " & w=$!", nil, nil
 	}
+	sh := execsession.SudoGuard(inner, timeout)
 	user := ""
 	if sudoUser != "" {
 		user = "-u " + sshx.Q(sudoUser) + " "
@@ -170,12 +170,12 @@ func (s *sessionRun) run(cl *call, ctx context.Context, c *sshx.Client, r sshx.R
 	if exports != "" {
 		inner = `eval "$(dd bs=1 count=` + strconv.Itoa(len(exports)) + ` 2>/dev/null)"; ` + inner
 	}
-	start, pw, err := sessionRunner(c, r.Sudo, r.SudoUser, inner)
+	start, pw, err := sessionRunner(c, r.Sudo, r.SudoUser, inner, r.Timeout)
 	if err != nil {
 		return nil, err
 	}
 	script, err := execsession.BeginScript(execsession.Start{ID: id, Shown: s.shown, Run: start, Env: len(exports),
-		Password: len(pw), Input: r.Stdin != nil, Timeout: r.Timeout, LogMax: s.opts.logMax}, hostSessions(host))
+		Password: len(pw), Input: r.Stdin != nil, SudoGuard: r.Sudo || r.SudoUser != "", Timeout: r.Timeout, LogMax: s.opts.logMax}, hostSessions(host))
 	if err != nil {
 		return nil, err
 	}
@@ -417,7 +417,7 @@ type sessionChange struct {
 	Session   string `json:"session"`
 	Host      string `json:"host"`
 	Signal    string `json:"signal,omitempty"`
-	Signalled string `json:"signalled,omitempty"` // group | pid: what the signal went to
+	Signalled string `json:"signalled,omitempty"` // group | tree: what the signal went to
 	PID       int    `json:"pid,omitempty"`
 	Removed   bool   `json:"removed,omitempty"`
 }

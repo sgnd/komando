@@ -7,7 +7,6 @@ import (
 	"os"
 	"strconv"
 	"strings"
-	"testing"
 	"time"
 	"unicode/utf8"
 
@@ -71,11 +70,13 @@ func promptLineIdle(cl *call, label string, idle time.Duration) (string, error) 
 	}
 }
 
+// promptWithoutPersonBug is told of a question asked with no person at a
+// terminal: TestMain makes it panic, so the bug is found under test.
+var promptWithoutPersonBug = func() {}
+
 func promptLine(cl *call, label string) (string, error) {
 	if !cl.promptOn {
-		if testing.Testing() {
-			panic("a question was asked without a person at a terminal")
-		}
+		promptWithoutPersonBug()
 		return "", out.Usage("komando cannot ask here: give every argument on the command line")
 	}
 	read := promptRead

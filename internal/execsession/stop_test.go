@@ -89,23 +89,21 @@ func TestStopScriptGroup(t *testing.T) {
 	}
 }
 
-// U8 (no setsid): a PGID that differs from the PID signals the PID only,
-// and the output says so.
-func TestStopScriptPIDOnly(t *testing.T) {
+// U8 (no setsid), C686 F3: a PGID that differs from the PID signals the
+// PID and every process below it (never the group it shares), and the
+// output says so.
+func TestStopScriptTree(t *testing.T) {
 	leader, child := startGroup(t, false)
 	f := facts(t, leader)
 	if f.PGID == f.PID {
 		t.Fatalf("the test process is its own group: %+v", f)
 	}
 	got, code := runStop(t, &store.ExecSession{ID: testID, PID: f.PID, PGID: f.PGID, ProcStart: f.Start}, "KILL")
-	if code != 0 || strings.TrimSpace(got) != "signalled pid" {
+	if code != 0 || strings.TrimSpace(got) != "signalled tree" {
 		t.Fatalf("exit %d, %q", code, got)
 	}
-	if !gone(leader) {
-		t.Error("the PID is still there")
-	}
-	if !alive(child) {
-		t.Error("the child got the signal: only the PID should")
+	if !gone(leader) || !gone(child) {
+		t.Errorf("leader gone %v, child gone %v; want both", gone(leader), gone(child))
 	}
 }
 
@@ -227,10 +225,24 @@ func TestStopExit(t *testing.T) {
 	}
 }
 
+// C686 F4: a run past the 5 s wait may still be ending cleanly; the hint
+// sends an agent to wait first and to KILL only a run that ignores TERM.
+func TestStopExitStillBusyHint(t *testing.T) {
+	var oe *out.Error
+	if !errors.As(StopExit("web", testID, ExitStillRunning, ""), &oe) {
+		t.Fatal("no out.Error")
+	}
+	for _, want := range []string{"may still be ending", "--attach ID --wait 1m", "--signal KILL` only when it traps or ignores TERM"} {
+		if !strings.Contains(oe.Hint, want) {
+			t.Errorf("hint %q lacks %q", oe.Hint, want)
+		}
+	}
+}
+
 func TestSignalled(t *testing.T) {
 	for in, want := range map[string]string{
 		"signalled group\n":             "group",
-		"banner\nsignalled pid\n":       "pid",
+		"banner\nsignalled tree\n":      "tree",
 		"":                              "",
 		"signalled groups\nsignalled\n": "",
 	} {
@@ -416,13 +428,46 @@ func TestStopKeepsTheRootWhileTheRunIgnoresTERM(t *testing.T) {
 	}
 }
 
+// C686 F2: the timeout of a run that ignores TERM leaves no killed mark
+// while the run goes on, and a TERM stop meanwhile (its own mark refused,
+// the timeout's still there) says the run still runs.
+func TestTimeoutOfARunThatIgnoresTERM(t *testing.T) {
+	home := t.TempDir()
+	got, code := runStart(t, home, Start{ID: testID, Shown: "x", Run: startRun(`trap '' TERM; sleep 30`), Timeout: time.Second, LogMax: 1 << 20}, "", fakeSetsid(t, "0", true))
+	f, _, err := ReadStart("dev", code, got, testID)
+	if err != nil {
+		t.Fatalf("start: %v (exit %d) %q", err, code, got)
+	}
+	t.Cleanup(func() { _ = syscall.Kill(-f.PGID, syscall.SIGKILL) })
+	rec := &store.ExecSession{ID: testID, PID: f.PID, PGID: f.PGID, ProcStart: f.Start}
+	if k := strings.TrimSpace(waitFile(t, home, "killed")); k != "TERM timeout" {
+		t.Fatalf("killed %q", k)
+	}
+	if got, code := runStopIn(t, home, rec, "TERM"); code != ExitStillRunning {
+		t.Errorf("TERM stop exit %d, %q; want %d", code, got, ExitStillRunning)
+	}
+	killed := filepath.Join(sessionDir(home), "killed")
+	for i := 0; ; i++ {
+		if _, err := os.Lstat(killed); errors.Is(err, os.ErrNotExist) {
+			break
+		}
+		if i == 40 {
+			t.Fatal("the timeout's killed mark stayed while the run goes on")
+		}
+		time.Sleep(100 * time.Millisecond)
+	}
+	if st, _ := readSession(t, home); st.Ended() || syscall.Kill(rec.PID, 0) != nil {
+		t.Errorf("status %+v, want the run going on", st)
+	}
+}
+
 // T3: the run ends on its own after the stop wrote its mark and before
 // its start check (a slow ps or sed here): the stop finds no process and
 // takes its mark back, and the run's exit code is still there, so the
 // session reads as ended with it, not as lost.
 func TestStopRaceKeepsTheExitCode(t *testing.T) {
 	home := t.TempDir()
-	rec := startStoppable(t, home, `sleep 2`)
+	rec := startStoppable(t, home, `sleep 2; exit 7`)
 	slow := t.TempDir()
 	for _, tool := range []string{"ps", "sed"} {
 		real, err := exec.LookPath(tool)
@@ -444,8 +489,8 @@ func TestStopRaceKeepsTheExitCode(t *testing.T) {
 		t.Fatalf("stop exit %d, %q; want %d", exitOf(err), got, ExitNotRunning)
 	}
 	st, _ := readSession(t, home)
-	if !st.Ended() || st.Lost || st.Killed != "" || st.Exit != 0 {
-		t.Errorf("status %+v, want ended with exit 0, no killed mark, not lost", st)
+	if !st.Ended() || st.Lost || st.Killed != "" || st.Exit != 7 {
+		t.Errorf("status %+v, want ended with exit 7 (not the zero value), no killed mark, not lost", st)
 	}
 	if _, err := os.Lstat(filepath.Join(sessionDir(home), "exit")); err != nil {
 		t.Errorf("no exit file: %v", err)
@@ -468,12 +513,13 @@ func noSetsidPath(t *testing.T) string {
 	return dir
 }
 
-// C652: without setsid the run has no group of its own and a stop signals
-// the root alone; the root, which traps the signal for its ending, hands it
-// to the run, so the run ends and the session says it was stopped.
-func TestStopCommandWithoutSetsidEndsTheRun(t *testing.T) {
-	home := t.TempDir()
-	text, err := StartScript(Start{ID: testID, Shown: "x", Run: startRun(`echo $$ > "$HOME/run.pid"; echo a; sleep 30; echo late`), LogMax: 1 << 20})
+// startNoSetsid starts inner in a session on a server without setsid (the
+// run has no group of its own) and gives the record and the PIDs the run
+// wrote to run.pid and kid.pid in home, once it had a second to write them.
+func startNoSetsid(t *testing.T, home string, s Start) (*store.ExecSession, int, int) {
+	t.Helper()
+	s.ID, s.Shown, s.LogMax = testID, "x", 1<<20
+	text, err := StartScript(s)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -484,26 +530,66 @@ func TestStopCommandWithoutSetsidEndsTheRun(t *testing.T) {
 	if ferr != nil {
 		t.Fatalf("start: %v (%v) %q", ferr, err, got)
 	}
+	if f.PGID == f.PID {
+		t.Fatalf("the run leads a group without setsid: %+v", f)
+	}
 	time.Sleep(time.Second)
-	b, err := os.ReadFile(filepath.Join(home, "run.pid"))
-	if err != nil {
-		t.Fatal(err)
+	pid := func(name string) int {
+		b, _ := os.ReadFile(filepath.Join(home, name))
+		p, _ := strconv.Atoi(strings.TrimSpace(string(b)))
+		if p <= 1 {
+			t.Fatalf("no %s: %q", name, b)
+		}
+		return p
 	}
-	run, _ := strconv.Atoi(strings.TrimSpace(string(b)))
-	t.Cleanup(func() { _ = syscall.Kill(run, syscall.SIGKILL); _ = syscall.Kill(f.PID, syscall.SIGKILL) })
-	rec := &store.ExecSession{ID: testID, PID: f.PID, PGID: f.PGID, ProcStart: f.Start}
-	if out, code := runStopIn(t, home, rec, "TERM"); code != 0 || !strings.Contains(out, "signalled pid") {
-		t.Fatalf("stop exit %d, %q", code, out)
-	}
-	if !gone(run) {
-		t.Error("the run goes on after the stop")
-	}
-	// the run's own children are out of reach here and may keep the output
-	// open, so the log is not checked
-	if st, _ := readSession(t, home); st.Killed != "TERM stop" {
-		t.Errorf("status %+v, want killed TERM stop", st)
+	run, kid := pid("run.pid"), pid("kid.pid")
+	t.Cleanup(func() {
+		for _, p := range []int{kid, run, f.PID} {
+			_ = syscall.Kill(p, syscall.SIGKILL)
+		}
+	})
+	return &store.ExecSession{ID: testID, PID: f.PID, PGID: f.PGID, ProcStart: f.Start}, run, kid
+}
+
+// treeRun is a run with a child of its own in the background: run.pid and
+// kid.pid in $HOME name them.
+const treeRun = `echo $$ > "$HOME/run.pid"; sleep 30 & echo $! > "$HOME/kid.pid"; echo a; wait`
+
+// C686 F3: without setsid the run has no group of its own, and a stop
+// signals the root and every process below it: TERM (the root, which traps
+// it for its ending, hands it on too) and KILL alike end the run and its
+// child, and the session says how it was stopped.
+func TestStopCommandWithoutSetsidEndsTheTree(t *testing.T) {
+	for _, sig := range Signals {
+		t.Run(sig, func(t *testing.T) {
+			home := t.TempDir()
+			run := treeRun
+			if sig == "KILL" {
+				// C686 W2: a child that ignores TERM dies only of the KILL itself
+				run = treeRunIgnoringTERM
+			}
+			rec, root, kid := startNoSetsid(t, home, Start{Run: startRun(run)})
+			if out, code := runStopIn(t, home, rec, sig); code != 0 || !strings.Contains(out, "signalled tree") {
+				t.Fatalf("stop exit %d, %q", code, out)
+			}
+			if !gone(root) || !gone(kid) {
+				t.Errorf("run gone %v, its child gone %v; want both", gone(root), gone(kid))
+			}
+			st, data := readSession(t, home)
+			if st.Killed != sig+" stop" {
+				t.Errorf("status %+v, want killed %s stop", st, sig)
+			}
+			// C686 W2: TERM, not KILL, reached the run and the capper: the run's
+			// code and the output up to the stop stay
+			if sig == "TERM" && (st.Exit != 143 || data != "a\n") {
+				t.Errorf("status %+v, log %q; want exit 143 and the output up to the stop", st, data)
+			}
+		})
 	}
 }
+
+// treeRunIgnoringTERM is treeRun whose child ignores TERM.
+const treeRunIgnoringTERM = `echo $$ > "$HOME/run.pid"; (trap '' TERM; exec sleep 30) & echo $! > "$HOME/kid.pid"; echo a; wait`
 
 // exitOf is the exit code of a command's error: 0 for none.
 func exitOf(err error) int {

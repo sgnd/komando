@@ -72,7 +72,8 @@ func RemoveScript(id string, rec *store.ExecSession) (string, error) {
 // user's and not links; a running session is never swept. A folder with a
 // record in recs (this host's records on this computer) is decided by its
 // process alone: a live one is skipped whatever files the run wrote, and a
-// gone one is marked lost when it wrote no end, so counts as ended. The
+// gone one is marked lost when it wrote no exit and no KILL stop mark (a
+// TERM mark is no end: Status.Ended), so counts as ended. The
 // files alone decide only for folders without a record. A sessions folder
 // that is missing, a link or not the login user's: nothing is swept.
 func Sweep(recs []*store.ExecSession) string {
@@ -80,7 +81,7 @@ func Sweep(recs []*store.ExecSession) string {
 	for _, rec := range recs {
 		if CheckID(rec.ID) == nil && usable(rec.ID, rec) {
 			known += rec.ID + `) ` + lostCheck(rec.ID, rec) + ` || continue; ` +
-				`{ [ -f "$d/exit" ] || [ -f "$d/killed" ]; } || ` + markLost + `;; `
+				`{ [ -f "$d/exit" ] || { [ -f "$d/killed" ] && [ ! -L "$d/killed" ] && [ "$(head -c 64 "$d/killed" | tr -d '\r\n')" = '` + killStopMark + `' ]; }; } || ` + markLost + `;; `
 		}
 	}
 	return FactsScript + `; s="$HOME/.komando/sessions"; ` +
