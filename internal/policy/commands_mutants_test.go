@@ -23,7 +23,7 @@ func TestSimpleCommandsUpstreamOnlyAcrossAPipe(t *testing.T) {
 		{"cat f || docker exec web sh", nil},
 		{"cat f | grep x && docker exec web sh", nil},
 	} {
-		cmds := simpleCommands(c.line)
+		cmds, _ := simpleCommands(c.line)
 		last := cmds[len(cmds)-1]
 		if !slices.EqualFunc(last.upstream, c.up, slices.Equal[[]string]) || len(last.upstream) != len(c.up) {
 			t.Errorf("%q: upstream = %v, want %v", c.line, last.upstream, c.up)
