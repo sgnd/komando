@@ -50,7 +50,7 @@ var notHosts = map[string]string{
 }
 
 // komandoOwned says whether addr points at a place komando's makers run:
-// a host with "komando" in its name (komando.dev, relay.komando.example),
+// a host with "komando" in its name (komando.example.com, relay.komando.example),
 // or a shared code host under the project's own account. addr may have any
 // scheme (https://, wss://, grpc://) or none. Everyone else's hosts (cloud
 // providers, docs, GitHub's download servers) are not komando-owned.
@@ -105,8 +105,8 @@ const stop = `\s"'` + "`" + `<>()\[\]{}`
 var schemeURL = regexp.MustCompile(`(?i)\b[a-z][a-z0-9+.-]*://[^` + stop + `]+`)
 
 // bareHost finds a dotted name with no scheme, with what follows it up to
-// a stop: relay.komando.dev, github.com/sgnd/komando-sync. It must start
-// a word: the "komando.dev" in "x_komando.dev" is not taken.
+// a stop: relay.komando.example.com, github.com/sgnd/komando-sync. It must start
+// a word: the "komando.example.com" in "x_komando.example.com" is not taken.
 var bareHost = regexp.MustCompile(`(?i)(?:^|[^a-z0-9._-])((?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z](?:[a-z0-9-]*[a-z0-9])?)([:/?#][^` + stop + `]*)?`)
 
 // badAddresses returns the komando-owned addresses in s other than the
@@ -198,11 +198,11 @@ func TestNoKomandoHosts(t *testing.T) {
 func TestKomandoOwned(t *testing.T) {
 	for u, want := range map[string]bool{
 		"https://cloud.komando.example/v1":                     true,
-		"https://komando.dev":                                  true,
-		"https://api.Komando-Cloud.com:443/sync":               true,
-		"wss://relay.komando.dev/v1":                           true,
-		"relay.komando.dev":                                    true,
-		"user@relay.komando.dev:22":                            true,
+		"https://komando.example.com":                          true,
+		"https://api.Komando-Cloud.example.com:443/sync":       true,
+		"wss://relay.komando.example.com/v1":                   true,
+		"relay.komando.example.com":                            true,
+		"user@relay.komando.example.com:22":                    true,
 		"https://github.com/sgnd/komando-sync":                 true,
 		"github.com/sgnd/komando-sync":                         true,
 		"https://api.github.com/repos/sgnd/komando/releases":   true,
@@ -243,11 +243,11 @@ func TestKomandoOwned(t *testing.T) {
 // and leaves file names, keys and everyone else's hosts alone.
 func TestBadAddresses(t *testing.T) {
 	for s, want := range map[string]string{
-		"wss://relay.komando.dev/v1":                         "wss://relay.komando.dev/v1",
-		"grpc://sync.komando.app:443":                        "grpc://sync.komando.app:443",
-		"relay.komando.dev":                                  "relay.komando.dev",
-		"dial relay.komando.dev:443 now":                     "relay.komando.dev:443",
-		"addr=api.komando.cloud/v1":                          "api.komando.cloud/v1",
+		"wss://relay.komando.example.com/v1":                 "wss://relay.komando.example.com/v1",
+		"grpc://sync.komando.example.org:443":                "grpc://sync.komando.example.org:443",
+		"relay.komando.example.com":                          "relay.komando.example.com",
+		"dial relay.komando.example.com:443 now":             "relay.komando.example.com:443",
+		"addr=api.komando.example.net/v1":                    "api.komando.example.net/v1",
 		"go get github.com/sgnd/komando-sync":                "github.com/sgnd/komando-sync",
 		"https://komando.id":                                 "https://komando.id",
 		"see https://github.com/sgnd/komando/releases":       "",
