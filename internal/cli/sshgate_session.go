@@ -4,6 +4,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/sgnd/komando/internal/engine"
 	"github.com/sgnd/komando/internal/out"
 	"github.com/sgnd/komando/internal/store"
 )
@@ -52,7 +53,7 @@ func gateSessionRecord(cl *call, key, server, session string) map[string]any {
 		"ok":           true,
 		"dry_run":      false,
 		"actor":        actor(cl),
-		"os_user":      osUser(),
+		"os_user":      engine.OSUser(),
 		"agent":        "ssh-gate key " + key,
 		"ssh_gate":     key,
 		"hosts":        []string{server},

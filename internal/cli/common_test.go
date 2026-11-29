@@ -17,15 +17,6 @@ import (
 	"github.com/sgnd/komando/internal/store"
 )
 
-// The audit log's os_user is the account komando runs as, on every
-// system: Windows has no uid (os.Getuid is -1 there), so it must not read
-// "uid -1".
-func TestOSUser(t *testing.T) {
-	if u := osUser(); u == "" || u == "unknown" || strings.HasPrefix(u, "uid -") {
-		t.Fatalf("osUser() = %q", u)
-	}
-}
-
 // A protected mark taken off with the row key alone (no policy key) stops
 // every command with POLICY_MAC_FAILED naming the server: a load, and a
 // read of the vault, which reaches the store without a load (toErr).
