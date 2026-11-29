@@ -195,8 +195,8 @@ The address, login, references, protected mark, groups, tags and labels
 stay. Servers, conns and tunnels that go through it (`--via`), and its exec
 sessions and tunnels, follow the new name in the same step. Pinned host keys belong
 to the address, so `host ssh trust` is not needed again. Renaming a protected
-server asks first. `conn rename` and `vpn KIND rename` do the same for conns and
-VPNs, `credential key rename` for a key, and `group rename` for a group.
+server asks first. `database KIND rename` (and the same on each other type) and
+`vpn KIND rename` do the same for conns and VPNs, `credential key rename` for a key, and `group rename` for a group.
 
 `komando rename OLD NEW` finds the kind for you: it renames the one
 server, conn, VPN, secret, key or group named OLD with that kind's own
@@ -277,7 +277,8 @@ komando host ssh remove 'tmp-*'
 
 A protected server asks first. A server that another server still reaches
 through `--via` is kept (`HOST_IN_USE`, which lists every one of them).
-`conn rm` works the same way for databases, caches and storage.
+`database KIND remove` works the same way for databases, and so do `cache`
+and `storage`.
 
 `host ssh remove` does not forget a server's pinned host key (see
 [Server keys](#server-keys-host-keys)).
@@ -706,7 +707,7 @@ address, `%p` the port, `%r` the user):
 komando host ssh add web1 ec2-user@i-0abc123 --ssm     # AWS Systems Manager: the address is the instance ID
 komando host ssh add web2 me@web2 --proxy-command 'gcloud compute start-iap-tunnel %h %p --listen-on-stdin --zone europe-west1-b'
 komando host ssh add db1 me@ssh.example.com --proxy-command 'cloudflared access ssh --hostname %h'
-komando conn add prod-db postgres://app@mydb.xyz.rds.amazonaws.com/app --via web1   # a database behind it
+komando database postgres add prod-db postgres://app@mydb.xyz.rds.amazonaws.com/app --via web1 # a database behind it
 ```
 
 A `--proxy-command` tool must be installed and logged in on this computer.

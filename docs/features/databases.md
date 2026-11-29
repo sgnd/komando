@@ -36,8 +36,9 @@ The kind comes from the start of the URL:
 | SQLite | `sqlite:///var/lib/app.db` (a file on this computer; on Windows `sqlite://C:\data\app.db`) |
 | MongoDB | `mongodb://app@db1.internal:27017,db2.internal/shop?replicaSet=rs0&authSource=admin` (Atlas: `mongodb+srv://app@cluster0.abcde.mongodb.net/shop`). See [MongoDB](#mongodb). |
 
-`komando conn kinds` lists every kind, including caches, queues, storage,
-clusters and registries.
+`komando schema database postgres add` lists the kinds that add takes, with
+their URL schemes and an example (the other types have their own
+`add`: `komando schema cache redis add`, and so on).
 
 Never put the password in the URL; komando refuses it. `--ask-password`
 asks for it (hidden) and keeps it in the vault as `credential:prod-db-pass`.
@@ -70,11 +71,11 @@ time instead, with `--login ask`:
 
 ```bash
 komando database postgres add prod-db postgres://app@10.0.0.5:5432/app --via web1 --login ask
-komando conn edit prod-db --login ask        # stop using the stored password
-komando conn edit prod-db --login password --ask-password   # back to a stored one
+komando database postgres edit prod-db --login ask   # stop using the stored password
+komando database postgres edit prod-db --login password --ask-password   # back to a stored one
 ```
 
-`--login` takes the words `conn show` and `list` print in their `login`
+`--login` takes the words `database postgres show` and `list` print in their `login`
 field: `ask` (a person types the password at every connect; never
 stored), `password` (a stored one: `--ask-password` or `--password-ref`)
 or `none` (komando sends no password of its own: the URL's own login, a
@@ -115,11 +116,11 @@ ends with a hint that names the next command to run, with your conn in it.
 ```bash
 komando list kind:db                         # your databases
 komando test kind:db                         # reachable? does the password work?
-komando conn show prod-db                    # its settings (passwords stay references)
-komando conn edit prod-db --add-tag critical
-komando conn edit prod-db --protected        # every change then needs a person's yes
-komando conn rename prod-db shop-db          # every reference follows
-komando conn rm staging-db                   # komando forgets it; the database is untouched
+komando database postgres show prod-db      # its settings (passwords stay references)
+komando database postgres edit prod-db --add-tag critical
+komando database postgres edit prod-db --protected # every change then needs a person's yes
+komando database postgres rename prod-db shop-db # every reference follows
+komando database postgres remove staging-db # komando forgets it; the database is untouched
 ```
 
 - Conns use the same targets as servers (`@group`, `tag:prod`, `*-db`,
@@ -210,7 +211,7 @@ and `--max-output` bytes. A cut result says which cap it hit:
 more, or give one conn its own limit:
 
 ```bash
-komando conn edit prod-db --option statement_timeout=10s
+komando database postgres edit prod-db --option statement_timeout=10s
 ```
 
 `--timeout` on the command line always wins.
@@ -221,7 +222,7 @@ columns that hold other personal data (names, addresses) to hide them
 whole, for the agent: see [Personal data](safety.md#personal-data).
 
 ```bash
-komando conn edit prod-db --option 'mask_columns=full_name address birth_date'
+komando database postgres edit prod-db --option 'mask_columns=full_name address birth_date'
 ```
 
 An AI agent's query that names such a column (to rename it, compute from
@@ -703,7 +704,7 @@ giving them the password:
   without `tls=true` uses no TLS; Oracle's own network encryption, when the
   server turns it on, encrypts but does not prove who the server is. A
   ClickHouse conn without `tls=true` is plain HTTP.
-- komando checks by default. When `database KIND add` (or `conn edit --url`) saves
+- komando checks by default. When `database KIND add` (or `database KIND edit --url`) saves
   such a conn and its URL does not say how to use TLS, komando adds
   `sslmode=verify-full` (Postgres), `tls=true` (MySQL, Oracle, ClickHouse,
   whose port 8123 becomes 8443) or `encrypt=true` (SQL Server) and says so in
@@ -713,7 +714,7 @@ giving them the password:
   to do (the rows below).
 - A conn whose URL turns the check off keeps working. `komando doctor`
   warns about every conn without checked TLS and prints the
-  `komando conn edit NAME --url ...` line that fixes it.
+  `komando database postgres edit NAME --url ...` line that fixes it.
 - A server whose certificate comes from a private CA (your company's, or a
   cloud's own, such as Amazon RDS or Azure Database): store the CA and name
   it with `?ca=`, for Postgres, MySQL, SQL Server, Oracle, ClickHouse,
@@ -1259,7 +1260,7 @@ komando db kill warehouse 4387013457812345          # the pid db activity shows
 
 | Error | Exit | What it means | What to do |
 |-------|------|---------------|------------|
-| `DB_AUTH` | 4 | wrong user name or password | check them with `komando conn show CONN`; fix with `komando conn edit CONN --password-ref ...` |
+| `DB_AUTH` | 4 | wrong user name or password | check them with `komando database KIND show CONN`; fix with `komando database postgres edit CONN --credential ...` |
 | `DB_NOT_FOUND` | 3 | the database does not exist | check the path in the conn URL |
 | `DB_PRIVILEGE` | 5 | the conn's user lacks a right (for example to see lock waits in `db locks`, or to manage users) | ask the database admin for the right |
 | `DB_BYTES_LIMIT` | 6 | a BigQuery query would read more than `--max-bytes` (default 10GB), so it did not run | narrow the query, or raise `--max-bytes` after a person agrees |
