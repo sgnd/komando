@@ -70,7 +70,7 @@ komando registry oci image show dockerhub nginx        # an official image: libr
 ### Amazon ECR
 
 ECR logins last 12 hours, so komando gets a fresh one from AWS each time,
-with your usual AWS login (no aws CLI needed). Leave out `--password-ref`
+with your usual AWS login (no aws CLI needed). Leave out `--credential`
 and name the AWS profile:
 
 ```bash
@@ -84,12 +84,12 @@ The ECR login is good for every repository your AWS login reaches, so
 komando sends it only over https to a registry whose certificate is
 checked. A conn with `?tls=false` or `?tls=skip-verify` stops with a usage
 error. So does a cloud registry conn (ECR, Google, Azure) with `?ca=` or
-`?resolve=` and no `--password-ref`: the cloud's registry has a certificate
+`?resolve=` and no `--credential`: the cloud's registry has a certificate
 every computer trusts, at its own address.
 
 ### Azure Container Registry
 
-Leave out `--password-ref` and komando logs in with your Azure login, the
+Leave out `--credential` and komando logs in with your Azure login, the
 way `az acr login` does: it gets an Azure token and trades it with the
 registry for a registry login that lasts a few hours. It does this each
 time, keeps nothing, and needs no `az` program:
@@ -115,19 +115,19 @@ The login needs the `AcrPull` role on the registry to look, `AcrPush` to
 copy images into it and `AcrDelete` to delete. Without a login the error
 is `AZURE_LOGIN_REQUIRED`; a missing role gives `REGISTRY_AUTH`. A registry
 token or the admin user works too: put the user in the URL and give
-`--password-ref`, as for any registry.
+`--credential`, as for any registry.
 
 The Azure token is good for your whole subscription, not only the
 registry, so komando sends it only over https to a registry whose
 certificate is checked. A conn with `?tls=false` or `?tls=skip-verify`
 stops with a usage error; use a registry token
-with `--password-ref`.
+with `--credential`.
 
 ### Google Artifact Registry and Container Registry
 
 Hosts like `europe-west1-docker.pkg.dev`, `gcr.io`, `eu.gcr.io`, `us.gcr.io` and
 `asia.gcr.io` log in with your Google login when the conn has no
-`--password-ref`, as `gcloud auth configure-docker` sets up: komando gets a
+`--credential`, as `gcloud auth configure-docker` sets up: komando gets a
 Google access token (it lasts an hour) each time and logs in as
 `oauth2accesstoken`. The login is the one komando uses for `gs://` storage
 and `gcp-sm:`: `GOOGLE_APPLICATION_CREDENTIALS` (a service account key
@@ -357,7 +357,7 @@ any image.
 
 | Code | What it means | What to do |
 |------|---------------|------------|
-| `REGISTRY_AUTH` (exit 4) | the registry refused the login, or the token lacks a right | check the user in the conn URL and its `--password-ref` (a token with the right scopes or role) |
+| `REGISTRY_AUTH` (exit 4) | the registry refused the login, or the token lacks a right | check the user in the conn URL and its `--credential` (a token with the right scopes or role) |
 | `REPOSITORY_NOT_FOUND` (exit 3) | no such repository | `komando registry oci image list harbor` shows the repositories |
 | `REGISTRY_UNSUPPORTED` (exit 5) | the registry does not allow it: no list of every repository, or deletes turned off | name the repository; turn deletes on in the registry |
 | `REGISTRY_RATE_LIMIT` (exit 5) | too many requests (Docker Hub's pull limit) | wait the time the hint says, or log in |

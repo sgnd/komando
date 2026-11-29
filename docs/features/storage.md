@@ -36,8 +36,8 @@ full example in the hint.
 | Kind | URL example | Notes |
 |------|-------------|-------|
 | S3 and compatible | `s3://ACCESS_KEY_ID@my-bucket/backups?endpoint=https://minio.internal:9000&region=us-east-1` | AWS S3, MinIO, Cloudflare R2, Wasabi, DigitalOcean Spaces, Backblaze B2, Garage. Leave out `endpoint` for AWS. If the endpoint's DNS is wrong or missing, add `&resolve=IP` (or `IP:PORT`): komando connects to that address and still checks the certificate against the endpoint's name. |
-| Google Cloud Storage | `gs://my-bucket/backups` | Logs in like gcloud (application default credentials), or with a service account key in `--password-ref`. See [Google Cloud and Azure](#add-a-google-cloud-or-azure-bucket). |
-| Azure Blob Storage | `azblob://ACCOUNT@my-container/backups` | The storage account's key, or a SAS token, in `--password-ref`. |
+| Google Cloud Storage | `gs://my-bucket/backups` | Logs in like gcloud (application default credentials), or with a service account key in `--credential`. See [Google Cloud and Azure](#add-a-google-cloud-or-azure-bucket). |
+| Azure Blob Storage | `azblob://ACCOUNT@my-container/backups` | The storage account's key, or a SAS token, in `--credential`. |
 | WebDAV | `webdavs://alice@cloud.example.com/remote.php/dav/files/alice` | Nextcloud, ownCloud, a NAS, Apache or nginx. Add `?tls=skip-verify` only for a self-signed certificate you trust. `webdav://` (no encryption) is refused without `?insecure=1`. |
 | FTPS | `ftps://deploy@files.example.com/public_html` | FTP with TLS. Add `?tls=skip-verify` only for a self-signed certificate you trust. |
 | SFTP | `sftp://deploy@files.example.com/uploads` | File access over SSH, for accounts without a shell. The path starts at the server's root (on hosting, often your home folder). |
@@ -299,7 +299,7 @@ komando credential password add files-key                                      #
 komando storage azblob add files azblob://mystorageacct@uploads/2026 --credential files-key
 ```
 
-- Google Cloud Storage without `--password-ref` uses the login gcloud
+- Google Cloud Storage without `--credential` uses the login gcloud
   keeps (`gcloud auth application-default login`), the
   `GOOGLE_APPLICATION_CREDENTIALS` file, or the server's own account on
   Google Cloud. `STORAGE_AUTH` says when there is none. A service account
@@ -371,7 +371,7 @@ komando copy ./q3.pdf team:2026/q3.pdf
 - **A domain account** (`CORP\alice`): add `?domain=CORP`. The usual SMB
   form `smb://CORP;alice@host/share` works too; use one of them, not both.
   A local account on the server needs no domain.
-- **The password** goes in the vault (`--password-ref`), never in the URL.
+- **The password** goes in the vault (`--credential`), never in the URL.
   komando logs in with NTLMv2.
 - **Safe on the wire:** komando speaks SMB 2 and 3 and signs every message,
   so nobody on the way can change what the server sends. The traffic is

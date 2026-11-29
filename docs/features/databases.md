@@ -77,7 +77,7 @@ komando database postgres edit prod-db --login password --ask-password   # back 
 
 `--login` takes the words `database postgres show` and `list` print in their `login`
 field: `ask` (a person types the password at every connect; never
-stored), `password` (a stored one: `--ask-password` or `--password-ref`)
+stored), `password` (a stored one: `--ask-password` or `--credential`)
 or `none` (komando sends no password of its own: the URL's own login, a
 cloud login, or none). A login-ask conn asks as a
 [login-ask server](servers.md#type-the-password-each-time---login-ask)
@@ -1038,7 +1038,7 @@ komando db user show analytics APP_RO              # its roles, and what each ro
   works too). The path is `/DATABASE/SCHEMA`, both optional; the options
   are `warehouse=`, `role=` and `ca=credential:NAME` (a proxy that inspects
   TLS). It is always HTTPS on port 443 with the certificate checked.
-- **Login.** Snowflake's SQL API takes no passwords, so `--password-ref`
+- **Login.** Snowflake's SQL API takes no passwords, so `--credential`
   holds one of two things:
   - **A private key** (PEM, `-----BEGIN PRIVATE KEY-----`) for key-pair
     login. komando signs a short-lived token with it for each hour of use.
@@ -1133,7 +1133,7 @@ komando db kill warehouse 4387013457812345          # the pid db activity shows
 - **Login.** The same as for `gs://` conns: gcloud's login (`gcloud auth
   application-default login`, `GOOGLE_APPLICATION_CREDENTIALS`, or the
   metadata server on Google Cloud), or a service account key (the JSON
-  file) in `--password-ref`:
+  file) in `--credential`:
 
   ```bash
   komando credential password add warehouse-key < key.json

@@ -60,7 +60,7 @@ komando storage s3 edit backups --option aws_profile=staging                    
   and ECR), not from the profile.
 - `aws_profile=default` uses the usual AWS chain: the `AWS_*` variables,
   the default profile, or the role of the machine komando runs on.
-- Secrets from AWS Secrets Manager (`--password-ref aws-sm:NAME`) use the
+- Secrets from AWS Secrets Manager (`aws-sm:NAME` in `--env` or `db user add`) use the
   usual chain too (`AWS_PROFILE` picks the profile).
 
 See [Storage](storage.md#aws-logins-sso-roles-temporary-keys),
@@ -119,7 +119,7 @@ Google Cloud and Azure sign-in are not available yet. What works instead:
   ```
 
 - **Azure**: an Azure blob conn takes the storage account key or a SAS
-  token. Key Vault secrets (`--password-ref azure-kv:VAULT/NAME`) use a
+  token. Key Vault secrets (`azure-kv:VAULT/NAME` in `--env` or `db user add`) use a
   service principal (`AZURE_TENANT_ID`, `AZURE_CLIENT_ID`,
   `AZURE_CLIENT_SECRET`), a token the Azure CLI saved, or the machine's
   managed identity.
