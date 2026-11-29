@@ -541,7 +541,7 @@ func systemTool(name string) string {
 func commandLine(cl *call) string { return commandLineOf(cl.args[1:]) }
 
 // windowArg is an argument the window shows in another form: the SQL of
-// database KIND query with its secret literals masked (noteWindowSQL).
+// database KIND query with some literals hidden (noteWindowSQL).
 type windowArg struct{ typed, shown string }
 
 // noteWindowArg tells the window of this command to show the argument
@@ -550,18 +550,17 @@ func noteWindowArg(cl *call, typed, shown string) {
 	cl.windowArg = windowArg{typed: typed, shown: shown}
 }
 
-// windowLine is the command line as the window shows it: the argument
-// noted by noteWindowArg in its other form. When the window cannot find
-// that argument, the command line shows as typed.
+// windowLine is the command line as the window shows it: each argument
+// equal to the one noted by noteWindowArg in its other form. Without that
+// argument, the command line shows as typed.
 func windowLine(cl *call) string {
 	a, args := cl.windowArg, cl.args[1:]
-	if a.typed == a.shown || !slices.Contains(args, a.typed) {
-		return commandLineOf(args)
-	}
-	args = slices.Clone(args)
-	for i, arg := range args {
-		if arg == a.typed {
-			args[i] = a.shown
+	if a.typed != a.shown {
+		args = slices.Clone(args)
+		for i, arg := range args {
+			if arg == a.typed {
+				args[i] = a.shown
+			}
 		}
 	}
 	return commandLineOf(args)

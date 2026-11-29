@@ -61,7 +61,7 @@ its highlights; the sections below them give the details. Versions follow
 ### Security
 
 - The approval and password windows pass their text to their helper program on standard input, or in a file of komando's own.
-- The approval window hides two kinds of secret literal in the SQL of `database KIND query` and `explain`: the password of a user statement (`ALTER ROLE ... PASSWORD '...'`, `IDENTIFIED BY '...'`, `SET PASSWORD = '...'`, `WITH PASSWORD = '...'`) and the whole value of a column named like a password, secret, token, API key or passphrase (`token = '...'`, an `INSERT ... VALUES` item), where the statement has no function call, `CASE`, subquery or variable. They show as `[hidden]`; the rest of the SQL shows in clear and runs as typed. The audit log keeps those values as `***`.
+- The approval window hides two kinds of literal in the SQL of `database KIND query` and `explain`: the password of a user, role or login statement (`PASSWORD '...'`, `IDENTIFIED BY '...'`, `SET PASSWORD = '...'`, `WITH PASSWORD = '...'`), and a plain literal that is the whole value of a column named like a password, secret, token, API key or passphrase (`token = '...'`, an `INSERT ... VALUES` item) when each statement is a user statement or an `UPDATE`, `DELETE`, `SELECT` or `INSERT` with no function call, `CASE`, subquery or variable. They show as `[hidden]`; everything else shows in clear, and the statement runs as typed. The audit log keeps those values as `***`.
 - Hardening of the agent guard (`komando guide guard`). Update every computer where an AI agent works with komando. The guard may now refuse a few command lines it let through before; run such a line in your own terminal.
 
 ### Fixed

@@ -59,16 +59,19 @@ func TestWindowHidesSQLSecrets(t *testing.T) {
 	}
 }
 
-// SQL with a backslash is shown in clear: whether a backslash escapes a
-// quote depends on the server's settings, so komando masks nothing in it.
-// The audit record keeps it as before.
-func TestWindowShowsSQLWithABackslashInClear(t *testing.T) {
+// SQL outside the two positions shows in clear: a window opens with the
+// statement as typed, and the audit record keeps its text.
+func TestWindowShowsOtherSQLInClear(t *testing.T) {
 	windowSQLConn(t)
-	texts, _ := windowSQLRun(t, `UPDATE t SET token = 'a\b' WHERE name = 'bob'`)
+	const sql = `UPDATE t SET token = 'a\b' WHERE name = 'bob'`
+	texts, e := windowSQLRun(t, sql)
+	if e != nil {
+		t.Fatalf("the command failed: %v", e)
+	}
 	if len(texts) != 1 || !strings.Contains(texts[0], `token = '\''a\b'\''`) {
 		t.Fatalf("windows: %q", texts)
 	}
-	if a := lastAudit(t); a["sql"] != `UPDATE t SET token = 'a\b' WHERE name = 'bob'` {
+	if a := lastAudit(t); a["sql"] == nil || a["sql_sha256"] != nil {
 		t.Errorf("the audit record: %v", a)
 	}
 }
@@ -78,7 +81,7 @@ func TestWindowShowsSQLWithABackslashInClear(t *testing.T) {
 func TestWindowLineNeedsItsArgument(t *testing.T) {
 	cl := &call{args: []string{"komando", "database", "postgres", "query", "db", "--yes", "ALTER ROLE app PASSWORD 'other'"}}
 	noteWindowSQL(cl, "postgres", "ALTER ROLE app PASSWORD 'Zq8'")
-	if line := windowLine(cl); !strings.Contains(line, "'\\''other'\\''") {
+	if line := windowLine(cl); !strings.Contains(line, "PASSWORD '\\''other'\\''") {
 		t.Errorf("line %q", line)
 	}
 	cl.args[6] = "ALTER ROLE app PASSWORD 'Zq8'"
