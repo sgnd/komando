@@ -11,6 +11,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/sgnd/komando/internal/out"
 	"github.com/sgnd/komando/internal/store"
 )
 
@@ -40,14 +41,24 @@ func formRunAll(cl *call, self string, cmds [][]string, after func(imported []st
 		x.Stderr = io.MultiWriter(cl.out.Err, &buf)
 		code, err := formExitCode(x.Run())
 		if imp {
-			if res, e, ok := formImportResult(got.Bytes()); ok && e == nil {
+			res, e, ok := formImportResult(got.Bytes())
+			switch {
+			case ok && e != nil:
+				fmt.Fprintf(cl.out.Err, "%s\n", cmp.Or(strings.TrimSpace(e.Message+" "+e.Hint), e.Code))
+				formSayImportUnread(cl, after)
+				if err == nil && code == 0 {
+					return out.ExitError, "", nil
+				}
+			case ok && res.Action == "added":
 				fmt.Fprint(cl.out.W, res.Text())
 				cmds = slices.Insert(cmds, i+1, after(res.Conns)...)
-			} else if ok {
-				fmt.Fprintf(cl.out.Err, "%s\n", cmp.Or(strings.TrimSpace(e.Message+" "+e.Hint), e.Code))
-			} else {
-				// TODO(C729 P1): fail closed here (after the main merge): with protected=yes an unreadable result must stop non-zero and name `komando cluster kubernetes edit NAME --protected`.
+			default:
+				// fail closed: without the names the protect step cannot run
 				_, _ = cl.out.W.Write(got.Bytes())
+				if err == nil && code == 0 {
+					formSayImportUnread(cl, after)
+					return out.ExitError, "", nil
+				}
 			}
 		}
 		if err != nil || code == 0 {
@@ -69,6 +80,19 @@ func formRunAll(cl *call, self string, cmds [][]string, after func(imported []st
 		return code, reason, nil
 	}
 	return 0, "", nil
+}
+
+// formImportUnread is what the form says when it cannot read what an import
+// added: no result, a result that did not add, or an error.
+const formImportUnread = "komando could not read what the import added, so the form stops here: it did not protect or test what came in. See what came in with `komando list`."
+
+// formSayImportUnread says formImportUnread and, when the form has a protect
+// step, the command that protects each entry the import added.
+func formSayImportUnread(cl *call, after func(imported []string) [][]string) {
+	fmt.Fprintln(cl.out.Err, formImportUnread)
+	if steps := after([]string{"NAME"}); len(steps) > 0 {
+		fmt.Fprintf(cl.out.Err, "Protect each one it added with `komando %s`.\n", strings.Join(steps[0], " "))
+	}
 }
 
 func formExitCode(err error) (int, error) {

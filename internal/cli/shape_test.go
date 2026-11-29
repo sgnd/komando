@@ -141,6 +141,12 @@ func TestOutputShapes(t *testing.T) {
 	}
 	path := filepath.Join("testdata", "shapes.json")
 	if *updateShapes {
+		if old, err := os.ReadFile(path); err == nil {
+			var prev map[string]any
+			if json.Unmarshal(old, &prev) == nil {
+				keepRecordedShapes(got, prev)
+			}
+		}
 		b, _ := json.MarshalIndent(got, "", "  ")
 		if err := os.WriteFile(path, append(b, '\n'), 0o644); err != nil {
 			t.Fatal(err)
@@ -189,6 +195,23 @@ func runShape(t *testing.T, args []string) string {
 		tcl.out.Fail(commandName(cmd), toErr(err))
 	}
 	return b.String()
+}
+
+// recordedShapeSuffix ends the key of an entry in shapes.json that comes from
+// a recording of a real server's answer, written by hand: no case above runs
+// it, so -update-shapes cannot make it again (on a CI runner there is no
+// server). The update keeps such an entry as it is; a key without the suffix
+// that no case makes any more is dropped.
+const recordedShapeSuffix = " (recorded)"
+
+// keepRecordedShapes copies every recorded entry of prev that the run did not
+// make into got.
+func keepRecordedShapes(got, prev map[string]any) {
+	for k, v := range prev {
+		if _, made := got[k]; !made && strings.HasSuffix(k, recordedShapeSuffix) {
+			got[k] = v
+		}
+	}
 }
 
 // dataKeyed are fields whose keys are data, not field names: `recipe
@@ -317,4 +340,36 @@ func kindName(v any) string {
 		return "list"
 	}
 	return fmt.Sprint(v)
+}
+
+// TestShapeUpdateKeepsRecorded: -update-shapes on a runner made the file
+// without "facts web (recorded)" (regenerate.yml, run 46228028643). An entry
+// the update cannot make again stays; one a removed case made goes.
+func TestShapeUpdateKeepsRecorded(t *testing.T) {
+	got := map[string]any{"version": "new", "status": "new"}
+	prev := map[string]any{
+		"version":                "old",
+		"facts web (recorded)":   map[string]any{"ok": "bool"},
+		"gone case":              "old",
+		"status (recorded)":      "old",
+		"also gone (recorded)x":  "old",
+		"status":                 "old",
+		"config show (recorded)": "old",
+	}
+	keepRecordedShapes(got, prev)
+	want := map[string]any{
+		"version":                "new",
+		"status":                 "new",
+		"facts web (recorded)":   map[string]any{"ok": "bool"},
+		"status (recorded)":      "old",
+		"config show (recorded)": "old",
+	}
+	if len(got) != len(want) {
+		t.Fatalf("kept %v, want %v", got, want)
+	}
+	for k, w := range want {
+		if fmt.Sprint(got[k]) != fmt.Sprint(w) {
+			t.Errorf("%q: got %v, want %v", k, got[k], w)
+		}
+	}
 }

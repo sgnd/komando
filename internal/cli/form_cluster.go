@@ -156,7 +156,6 @@ func kubeconfigAddsAs(st *store.State, name string, overwrite bool) bool {
 // under the name it chose (prod-2 for a taken prod). A cluster it skipped is
 // not in the list and is left as it is.
 func kubeconfigAfter(a formAnswers, imported []string) [][]string {
-	// TODO(C729 P1): refuse a result whose Action is not "added" (after the main merge), on this cluster kubernetes edit path.
 	if a["protected"] != "yes" {
 		return nil
 	}
