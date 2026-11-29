@@ -63,11 +63,12 @@ func TestChangeKeyRefusals(t *testing.T) {
 		keyfileHome(t)
 		mustSet(t, someSecrets)
 		damageStore(t)
-		if err := Opens(""); err == nil {
-			t.Fatal("opens a damaged store")
+		// the store file's own read error, not a key mode read from nothing
+		if err := Opens(""); err == nil || errors.Is(err, ErrKey) {
+			t.Fatalf("opens a damaged store: %v", err)
 		}
-		if _, err := ChangeKey(store.Save(), "", newPass); err == nil {
-			t.Fatal("changed the key of a damaged store")
+		if _, err := ChangeKey(store.Save(), "", newPass); err == nil || errors.Is(err, ErrKey) {
+			t.Fatalf("changed the key of a damaged store: %v", err)
 		}
 	})
 	t.Run("a locked passphrase store", func(t *testing.T) {

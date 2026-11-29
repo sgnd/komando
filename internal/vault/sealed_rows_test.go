@@ -213,6 +213,19 @@ func TestVaultApprovalSeedRow(t *testing.T) {
 		if k := kindOf(t, seed); k != "" {
 			t.Fatalf("the seed has a credential kind %q", k)
 		}
+		// a key change seals the seed again in its own record
+		n := PassphraseN
+		PassphraseN = 1 << 10
+		t.Cleanup(func() { PassphraseN = n })
+		if _, err := ChangeKey(store.Save(), "", "a new passphrase, long enough"); err != nil {
+			t.Fatal(err)
+		}
+		if got, err := Get(seed); err != nil || got != "seed two" {
+			t.Fatalf("after a key change: %q %v", got, err)
+		}
+		if n := len(records(t, store.KindApprovalSeed)); n != 1 {
+			t.Fatalf("%d seed records after a key change", n)
+		}
 		if err := Delete(store.Save(), seed); err != nil {
 			t.Fatal(err)
 		}
