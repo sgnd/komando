@@ -26,7 +26,6 @@ func internal/dbx/dump_pg.go dumpPostgres 313
 func internal/driver/restore.go CheckRestore 105
 func internal/driver/restore.go Lexer.Next 106
 func internal/driver/sql.go classifyStatement 155
-func internal/driver/sql.go splitSQL 159
 func internal/ipsec/ikev2.go ikeV2.auth 166
 func internal/openvpn/client.go Client.handshake 107
 func internal/openvpn/config.go Parse 201

@@ -60,8 +60,6 @@ func TestClassifyTSQL(t *testing.T) {
 		{"select 1 end conversation @h", RiskWrite, ""},
 		{"select 1 move conversation @h to @g", RiskWrite, ""},
 		{"select 1 get conversation group @g from dbo.q", RiskWrite, ""},
-		{"select 1 --x\vdrop table t", RiskDestructive, "sql-drop"},
-		{"select 1 --x\fdrop table t", RiskDestructive, "sql-drop"},
 		{"sp_who", RiskDestructive, "sql-opaque"},
 		{"explain select 1", RiskDestructive, "sql-opaque"},
 		{"exec sp_who2", RiskDestructive, "sql-opaque"},
@@ -121,6 +119,11 @@ func TestClassifyTSQLRefuses(t *testing.T) {
 		"select 1　drop table t":                    "SQL_HIDDEN_CODE",
 		"select 1 -- x drop table t":               "SQL_HIDDEN_CODE",
 		"select 1 -- x\u0085drop table t":          "SQL_HIDDEN_CODE",
+		"select 1 --x\vdrop table t":               "SQL_HIDDEN_CODE",
+		"select 1 --x\fdrop table t":               "SQL_HIDDEN_CODE",
+		"select 1 -- a\x01b\nselect 2":             "SQL_HIDDEN_CODE",
+		"select 1 -- a\x7fb\nselect 2":             "SQL_HIDDEN_CODE",
+		"select 1 -- a\rselect 2":                  "SQL_HIDDEN_CODE",
 		"select /* /* */ 1":                        "USAGE",
 		"select [unterminated":                     "USAGE",
 	} {
@@ -131,6 +134,10 @@ func TestClassifyTSQLRefuses(t *testing.T) {
 	}
 	// non-ASCII inside quotes and comments is fine
 	if _, err := ClassifySQL("sqlserver", "select N'café', [naïve] from t -- é\n/* ü */"); err != nil {
+		t.Error(err)
+	}
+	// a -- comment ends at a line break, \r\n too
+	if _, err := ClassifySQL("sqlserver", "select 1 -- a\r\nselect 2 -- b\tc"); err != nil {
 		t.Error(err)
 	}
 }

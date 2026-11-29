@@ -364,7 +364,7 @@ func (s *sqlShell) exec(ctx context.Context, text string, expanded bool) {
 		rec["sql_sha256"] = hex.EncodeToString(sum[:])
 	case "off":
 	default:
-		rec["sql"] = redactSQL(text)
+		recordSQL(rec, s.kind, text)
 	}
 	start := time.Now()
 	res, err := dbx.Run(ctx, s.db, s.kind, plan, dbx.Options{Write: s.write, Limit: 10000, MaxBytes: 64 << 20, Timeout: connTimeout(s.cl, s.conn)})

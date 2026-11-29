@@ -23,6 +23,8 @@ func TestClassifySQLLexerMatchesServer(t *testing.T) {
 		{"postgres", "select $1, $q$ ; drop table x $q$", RiskRead, "", 1},
 		{"postgres", "select 1$$ ; drop table x $$", RiskRead, "", 1}, // 1 then a dollar quote, as the server reads it
 		{"mysql", "select x$$ from t; drop table users", RiskDestructive, "sql-drop", 2},
+		{"mysql", "SELECT /*+ MAX_EXECUTION_TIME(1000) */ id FROM t", RiskRead, "", 1},
+		{"postgres", "SELECT /*+ SeqScan(t) 'x' */ id FROM t", RiskRead, "", 1},
 		// R2: a Postgres -- comment ends at \r too
 		{"postgres", "UPDATE t SET x = 1 WHERE id = 1 -- c\r; DROP TABLE users", RiskDestructive, "sql-drop", 2},
 		{"postgres", "SET application_name = 'a' -- c\r; select pg_terminate_backend(1)", RiskDestructive, "sql-kill", 2},
@@ -193,6 +195,12 @@ func TestClassifySQLRefusesHiddenNames(t *testing.T) {
 		// depends on the character set
 		{"mysql", "SELECT 1 --\x80 '\nINTO OUTFILE '/tmp/x' -- '", "SQL_HIDDEN_CODE"},
 		{"mysql", "SELECT 1 --\xc2\xa0 '\nINTO OUTFILE '/tmp/x' -- '", "SQL_HIDDEN_CODE"},
+		// MySQL reads quoted text inside an optimizer hint, so a */ there
+		// does not end it
+		{"mysql", "SELECT /*+ SET_VAR(sql_mode='*/ ') */ 1 INTO OUTFILE '/tmp/x' -- '", "SQL_HIDDEN_CODE"},
+		{"mysql", "UPDATE /*+ SET_VAR(sql_mode='*/ t, token = ') */ t SET is_admin = 1 WHERE b = 'WHERE id = 1 -- '", "SQL_HIDDEN_CODE"},
+		{"mysql", "SELECT /*+ SET_VAR(sort_buffer_size=\"16M\") */ 1", "SQL_HIDDEN_CODE"},
+		{"mysql", "SELECT /*+ QB_NAME(`q`) */ 1", "SQL_HIDDEN_CODE"},
 		// D1: the client character set decides how the server reads a backslash
 		{"postgres", "SET client_encoding = 'SJIS'", "SQL_STRING_RULES"},
 		{"postgres", "SET client_encoding TO 'GBK'", "SQL_STRING_RULES"},
