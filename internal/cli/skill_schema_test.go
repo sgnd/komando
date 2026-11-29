@@ -433,7 +433,7 @@ func TestSchemaCheckFindsWrongNames(t *testing.T) {
 	good := []string{
 		"Run `komando host ssh exec web1 --read-only -o text -- cat FILE`.",
 		"`komando database KIND query NAME --write` and `komando database KIND backup NAME --to FILE`",
-		"```\nkomando list kind:conn   # a comment --nope\nkomando test web1 --wait 5m\n```",
+		"```\nkomando list kind:host   # a comment --nope\nkomando test web1 --wait 5m\n```",
 		"`komando schema COMMAND` and `--dry-run`, `--attach ID --stop` and `curl --proto '=https' --nope`",
 		"`komando update` then `sudo komando update` and the words komando frobnicate in prose",
 		"`komando fs replace TARGET PATH --old '--nope' --new 'x' --backup`",
