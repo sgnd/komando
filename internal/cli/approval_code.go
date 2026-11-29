@@ -121,7 +121,7 @@ var askCodeOnScreen = func(cl *call, text string) (code string, allowed, shown b
 	if cl.getenv("KOMANDO_NO_DIALOG") != "" || cl.getenv("SSH_CONNECTION") != "" || cl.getenv("SSH_TTY") != "" {
 		return "", false, false
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
+	ctx, cancel := context.WithTimeout(context.Background(), windowWait)
 	defer cancel()
 	switch desktopOS {
 	case "linux", "freebsd", "openbsd":

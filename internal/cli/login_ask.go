@@ -9,7 +9,6 @@ import (
 	"io"
 	"net/url"
 	"os/exec"
-	"runtime"
 	"strings"
 	"sync"
 	"time"
@@ -332,9 +331,9 @@ var askLoginOnScreen = func(cl *call, text string) (pw string, given, shown bool
 	if cl.getenv("KOMANDO_NO_DIALOG") != "" || cl.getenv("SSH_CONNECTION") != "" || cl.getenv("SSH_TTY") != "" {
 		return "", false, false
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
+	ctx, cancel := context.WithTimeout(context.Background(), windowWait)
 	defer cancel()
-	switch runtime.GOOS {
+	switch desktopOS {
 	case "darwin":
 		b, err := loginDialogCmd(ctx, "/usr/bin/osascript", text).Output()
 		var ee *exec.ExitError

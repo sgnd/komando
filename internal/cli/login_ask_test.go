@@ -750,6 +750,35 @@ func TestLoginAskAgentStops(t *testing.T) {
 	}
 }
 
+// On Linux and BSD a password request that waited for its turn gets the
+// windows' whole time; when nobody answers them the agent is told nobody
+// answered, and no cool-down starts. Cancel in the window still starts it.
+func TestLoginAskWindowTimeAfterTheTurn(t *testing.T) {
+	invHome(t)
+	port, tries, key := passwordSSHD(t, "right-password")
+	mustRun(t, "host", "ssh", "add", "web1", "u@127.0.0.1:"+port, "--login", "ask")
+	trustSSHD(t, "web1", port, key)
+	setCallerEnv(t, "CLAUDECODE", "1")
+	linuxDialog(t)
+	shortWindows(t, time.Second, 700*time.Millisecond)
+	run := []string{"host", "ssh", "exec", "web1", "--read-only", "--", "uptime"}
+
+	holdTurnFor(t, 800*time.Millisecond)
+	if e := wantCode(t, "NEEDS_PERSON", run...); !strings.Contains(e.Message, "nobody answered") {
+		t.Errorf("windows nobody answered: %+v", e)
+	}
+	t.Setenv(fakeViewEnv, "cancel")
+	if e := wantCode(t, "DECLINED", run...); !strings.Contains(e.Message, "cancelled the password window: nothing was run") {
+		t.Errorf("a cool-down started after windows nobody answered: %+v", e)
+	}
+	if e := wantCode(t, "DECLINED", run...); !strings.Contains(e.Message, "less than a minute ago") {
+		t.Errorf("Cancel started no cool-down: %+v", e)
+	}
+	if n := tries.Load(); n != 0 {
+		t.Errorf("the server got %d passwords", n)
+	}
+}
+
 // ssh-gate runs commands as an agent with no window: NEEDS_PERSON.
 func TestLoginAskGateNeedsPerson(t *testing.T) {
 	invHome(t)

@@ -343,7 +343,9 @@ func TestDialogOneRequestAtATime(t *testing.T) {
 func TestDialogWaitsForTheOpenRequest(t *testing.T) {
 	log := filepath.Join(t.TempDir(), "runs")
 	t.Setenv(fakeHelperEnv, log)
-	release, err := windowTurn(context.Background())
+	hold, stop := context.WithTimeout(context.Background(), 10*time.Second)
+	defer stop()
+	release, err := windowTurn(hold)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -363,20 +365,78 @@ func TestDialogWaitsForTheOpenRequest(t *testing.T) {
 	}
 }
 
-// On Linux and BSD the approval code's text window shows the request
-// alone: the code's prompt belongs to the field window.
-func TestCodeTextWindowHasNoPrompt(t *testing.T) {
-	log := filepath.Join(t.TempDir(), "runs")
+// linuxDialog makes this test a Linux desktop whose window program is the
+// stand-in as zenity; it returns the file the stand-in notes its runs in.
+func linuxDialog(t *testing.T) (log string) {
+	t.Helper()
+	log = filepath.Join(t.TempDir(), "runs")
 	t.Setenv(fakeHelperEnv, log)
 	for _, k := range []string{"KOMANDO_NO_DIALOG", "SSH_CONNECTION", "SSH_TTY", "WAYLAND_DISPLAY"} {
 		t.Setenv(k, "")
 	}
 	t.Setenv("DISPLAY", ":0")
 	savedOS, savedTool := desktopOS, findDialogTool
-	defer func() { desktopOS, findDialogTool = savedOS, savedTool }()
+	t.Cleanup(func() { desktopOS, findDialogTool = savedOS, savedTool })
 	desktopOS = "linux"
 	d := dialogTools(t)["zenity"]
 	findDialogTool = func() (dialogTool, bool) { return d, true }
+	return log
+}
+
+// shortWindows sets the wait for a turn and the windows' own time for one
+// test.
+func shortWindows(t *testing.T, wait, open time.Duration) {
+	t.Helper()
+	savedWait, savedTime := windowWait, windowTime
+	t.Cleanup(func() { windowWait, windowTime = savedWait, savedTime })
+	windowWait, windowTime = wait, open
+}
+
+// holdTurnFor takes the windows' turn, as another request showing its
+// windows would, and gives it back after d.
+func holdTurnFor(t *testing.T, d time.Duration) {
+	t.Helper()
+	hold, stop := context.WithTimeout(context.Background(), 10*time.Second)
+	defer stop()
+	release, err := windowTurn(hold)
+	if err != nil {
+		t.Fatal(err)
+	}
+	given := make(chan struct{})
+	go func() { time.Sleep(d); release(); close(given) }()
+	t.Cleanup(func() { <-given })
+}
+
+// A request that waited for its turn still gets the windows' whole time:
+// the end of the wait does not close them, and windows nobody answers in
+// their time count as nobody answering, not as a no.
+func TestDialogWindowsGetTheirOwnTime(t *testing.T) {
+	log := filepath.Join(t.TempDir(), "runs")
+	t.Setenv(fakeHelperEnv, log)
+	shortWindows(t, time.Second, 700*time.Millisecond)
+	for tool, d := range dialogTools(t) {
+		t.Run(tool, func(t *testing.T) {
+			holdTurnFor(t, 800*time.Millisecond)
+			ctx, cancel := context.WithTimeout(context.Background(), windowWait)
+			defer cancel()
+			start := time.Now()
+			b, err := d.ask(ctx, "komando: allow?", "the request", codePrompt, "Allow once", "Deny")
+			took := time.Since(start)
+			if len(b) != 0 || !d.gaveUp(err) {
+				t.Errorf("typed %q, %v, gave up %v; want nobody answering", b, err, d.gaveUp(err))
+			}
+			if took < 1400*time.Millisecond {
+				t.Errorf("the windows closed %v after the request, before their own time ran out", took)
+			}
+			os.Remove(log)
+		})
+	}
+}
+
+// On Linux and BSD the approval code's text window shows the request
+// alone: the code's prompt belongs to the field window.
+func TestCodeTextWindowHasNoPrompt(t *testing.T) {
+	log := linuxDialog(t)
 	code, allowed, shown := askCodeOnScreen(testCall(), "the request")
 	if code != "123456" || !allowed || !shown {
 		t.Fatalf("typed %q, allowed %v, shown %v", code, allowed, shown)

@@ -7,7 +7,6 @@ import (
 	"errors"
 	"os"
 	"os/exec"
-	"path/filepath"
 	"strings"
 	"time"
 
@@ -32,8 +31,17 @@ var findDialogTool = func() (dialogTool, bool) {
 	return dialogTool{}, false
 }
 
+// windowWait bounds a request on screen: on Linux and BSD, the wait for
+// its turn (windowTurn). windowTime is how long the Linux and BSD windows
+// stay open once the request has its turn, however long it waited. Tests
+// set shorter ones.
+var windowWait, windowTime = 3 * time.Minute, 2 * time.Minute
+
 // errTextClosed: the text window closed before the field was answered.
 var errTextClosed = errors.New("the window with the request was closed")
+
+// errWindowsTimedOut: nobody answered the windows within windowTime.
+var errWindowsTimedOut = errors.New("nobody answered the windows in their time")
 
 // ask shows text in a window of its own and, in a second window, a hidden
 // field under prompt, and returns what was typed. Neither program reads a
@@ -43,8 +51,10 @@ var errTextClosed = errors.New("the window with the request was closed")
 // so a program that closes it (or presses its button) cannot skip the
 // text; both windows carry the same random request tag in their title,
 // and they open only on this request's turn (windowTurn), so no other
-// request's windows are on screen beside them. Cancel in either window,
-// or a window that fails, is a no.
+// request's windows are on screen beside them. The windows' own time
+// (windowTime) starts with the turn; ctx bounds only the wait for it.
+// Cancel in either window, or a window that fails, is a no; windows
+// nobody answers in their time are errWindowsTimedOut.
 func (d dialogTool) ask(ctx context.Context, title, text, prompt, okLabel, cancelLabel string) ([]byte, error) {
 	title += " (request " + rand.Text()[:4] + ")"
 	release, err := windowTurn(ctx)
@@ -52,8 +62,14 @@ func (d dialogTool) ask(ctx context.Context, title, text, prompt, okLabel, cance
 		return nil, err
 	}
 	defer release()
-	ctx, stop := context.WithCancel(ctx)
+	ctx, stop := context.WithTimeout(context.WithoutCancel(ctx), windowTime)
 	defer stop()
+	timedOut := func(err error) error {
+		if errors.Is(ctx.Err(), context.DeadlineExceeded) {
+			return errWindowsTimedOut
+		}
+		return err
+	}
 	view, cleanup, err := d.textWindow(ctx, title, text, cancelLabel)
 	if err != nil {
 		return nil, err
@@ -83,7 +99,7 @@ func (d dialogTool) ask(ctx context.Context, title, text, prompt, okLabel, cance
 
 	textClosed := func() error {
 		if viewErr != nil {
-			return viewErr
+			return timedOut(viewErr)
 		}
 		return errTextClosed
 	}
@@ -94,7 +110,7 @@ func (d dialogTool) ask(ctx context.Context, title, text, prompt, okLabel, cance
 		return nil, textClosed()
 	case err := <-fieldErr:
 		if err != nil {
-			return nil, err
+			return nil, timedOut(err)
 		}
 		select {
 		case <-viewEnded:
@@ -141,10 +157,11 @@ func (d dialogTool) showFile(ctx context.Context, title, text string) (*exec.Cmd
 	return exec.CommandContext(ctx, d.path, "--title", title, "--textbox", f.Name(), "560", "420"), cleanup, nil
 }
 
-// gaveUp: zenity's --timeout ran out, or the time ran out while another
-// request's windows were open.
+// gaveUp: nobody answered: the windows' time or zenity's --timeout ran
+// out, or the wait for the turn did while another request's windows were
+// open.
 func (d dialogTool) gaveUp(err error) bool {
-	return errors.Is(err, errOtherRequestOpen) || !d.kde && zenityTimedOut(err)
+	return errors.Is(err, errWindowsTimedOut) || errors.Is(err, errOtherRequestOpen) || !d.kde && zenityTimedOut(err)
 }
 
 // errOtherRequestOpen: another request's windows stayed open until this
@@ -160,7 +177,7 @@ func windowTurn(ctx context.Context) (func(), error) {
 	if err != nil {
 		return nil, err
 	}
-	f, err := os.OpenFile(filepath.Join(dir, "window.lock"), os.O_CREATE|os.O_RDWR, 0o600)
+	f, err := rundir.Open(dir, "window.lock")
 	if err != nil {
 		return nil, err
 	}
