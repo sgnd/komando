@@ -33,7 +33,10 @@ func (s sftpSide) list(context.Context) (map[string]syncFile, error) {
 	} else if !fi.IsDir() {
 		return nil, out.Errf(out.ExitConflict, "NOT_A_FOLDER", "sync works on folders; for one file use `komando copy` without --sync", "%s is a file, not a folder", s.root)
 	}
-	w := s.sc.Walk(s.root)
+	// the folder as one spelling (no /./, // or trailing /. or /): the
+	// walk names each file from it, and keys are relative to it
+	root := path.Clean(s.root)
+	w := s.sc.Walk(root)
 	for w.Step() {
 		if w.Err() != nil {
 			return nil, fsErrHint(w.Path(), w.Err(), syncPermHint)
@@ -41,7 +44,13 @@ func (s sftpSide) list(context.Context) (map[string]syncFile, error) {
 		if w.Stat().IsDir() {
 			continue
 		}
-		rel := strings.TrimPrefix(strings.TrimPrefix(w.Path(), s.root), "/")
+		rel, ok := sftpRel(root, w.Path())
+		if !ok {
+			// --delete never runs from a listing whose names carry the
+			// whole path: it would remove files the server has
+			return nil, out.Errf(out.ExitRemote, "UNSAFE_PATH", "check the folder on the server, or sync it by another spelling of its path",
+				"the server listed %q, which is not inside %s; nothing was copied or deleted", w.Path(), s.root)
+		}
 		if !w.Stat().Mode().IsRegular() {
 			files[rel] = syncFile{Skip: true}
 			continue
@@ -49,6 +58,16 @@ func (s sftpSide) list(context.Context) (map[string]syncFile, error) {
 		files[rel] = syncFile{Size: w.Stat().Size(), Mtime: w.Stat().ModTime(), Mode: w.Stat().Mode().Perm()}
 	}
 	return files, nil
+}
+
+// sftpRel names p, a path the walk of the cleaned folder root gave, from
+// root; false when p is not inside root.
+func sftpRel(root, p string) (string, bool) {
+	pre := strings.TrimSuffix(root, "/") + "/"
+	if !strings.HasPrefix(p, pre) {
+		return "", false
+	}
+	return p[len(pre):], true
 }
 
 const syncPermHint = "sync reads and writes as the SSH user; fix the owner or permissions, or --exclude it"

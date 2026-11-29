@@ -458,6 +458,10 @@ komando copy backups:2026/ ./restore --sync                               # from
   part such as `a//b/x`, `.` or `..`, a slash at either end) stops the
   whole sync before anything is copied or deleted (`UNSAFE_PATH`, exit
   5). Rename the object, or sync a prefix without it.
+- A server folder may be written with `/./`, `//` or a trailing `/` or
+  `/.`: it is the same folder, and its files are named from it. A listing
+  that still names a file outside the folder stops the sync before
+  anything is copied or deleted (`UNSAFE_PATH`).
 - `--delete` also stops before it empties a folder that the source lists
   as empty while the destination still has files in it
   (`EMPTY_FOLDER_CONFIRM_REQUIRED`, exit 6): a listing cut short, for

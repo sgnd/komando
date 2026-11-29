@@ -182,3 +182,81 @@ func TestSyncRefusesUncleanSourceKey(t *testing.T) {
 		t.Fatalf("up beside a key with a double slash: %+v %v", r, err)
 	}
 }
+
+// syncPaths is the plan of a sync as "op path" lines.
+func syncPaths(r *syncResult) []string {
+	var acts []string
+	if r != nil {
+		for _, a := range r.Actions {
+			acts = append(acts, a.Op+" "+a.Path)
+		}
+	}
+	return acts
+}
+
+// A server folder spelled with /./, // or a slash or /. at the end is
+// the same folder: its files are named from it, so --delete removes only
+// files the server does not have. Down (and as a dry run), and up to
+// several servers, where the server is the destination.
+func TestSyncSFTPFolderSpelling(t *testing.T) {
+	noAgent(t)
+	resetGuardFlags(t)
+	setGate(tcl, true, gateAllowDangerous)
+	sc := localSFTP(t)
+	ctx := context.Background()
+	base := t.TempDir()
+	writeTree(t, filepath.Join(base, "site"), map[string]string{"a.txt": "a", "b/c.txt": "c"})
+	spellings := []string{base + "/./site", base + "//site", base + "/site/.", base + "/site/", base + "/site"}
+	for _, root := range spellings {
+		for _, dry := range []bool{true, false} {
+			setGate(tcl, dry, gateDryRun)
+			dst := t.TempDir()
+			writeTree(t, dst, map[string]string{"a.txt": "a", "old.txt": "o"})
+			os.Chtimes(filepath.Join(dst, "a.txt"), time.Now().Add(time.Hour), time.Now().Add(time.Hour))
+			r, err := runSync(tcl, ctx, sftpSide{cl: tcl, sc: sc, root: root}, localSide{tcl, dst}, "web1:"+root, dst, syncOpts{delete: true})
+			if got := strings.Join(syncPaths(r), ", "); err != nil || got != "copy b/c.txt, delete old.txt" {
+				t.Errorf("down from %s (dry %v): %s %v", root, dry, got, err)
+				continue
+			}
+			if !exists(t, filepath.Join(dst, "a.txt")) || exists(t, filepath.Join(dst, "old.txt")) == !dry {
+				t.Errorf("down from %s (dry %v): a.txt or old.txt wrong after the run", root, dry)
+			}
+		}
+	}
+	setGate(tcl, false, gateDryRun)
+	src := t.TempDir()
+	writeTree(t, src, map[string]string{"a.txt": "a"})
+	os.Chtimes(filepath.Join(src, "a.txt"), time.Now().Add(-time.Hour), time.Now().Add(-time.Hour))
+	for _, root := range spellings {
+		root = base + strings.Replace(strings.TrimPrefix(root, base), "site", "up", 1)
+		writeTree(t, filepath.Join(base, "up"), map[string]string{"a.txt": "a", "old.txt": "o"})
+		r, err := runSync(tcl, ctx, localSide{tcl, src}, sftpSide{cl: tcl, sc: sc, root: root}, src, "web1:"+root, syncOpts{delete: true, multi: true})
+		if got := strings.Join(syncPaths(r), ", "); err != nil || got != "delete old.txt" {
+			t.Errorf("up to %s: %s %v", root, got, err)
+		}
+		if !exists(t, filepath.Join(base, "up", "a.txt")) || exists(t, filepath.Join(base, "up", "old.txt")) {
+			t.Errorf("up to %s: a.txt or old.txt wrong after the run", root)
+		}
+	}
+}
+
+// A path the walk gives is named from the folder, and one outside it is
+// refused.
+func TestSFTPRel(t *testing.T) {
+	for _, c := range []struct {
+		root, p, rel string
+		ok           bool
+	}{
+		{"/srv/site", "/srv/site/a.txt", "a.txt", true},
+		{"/srv/site", "/srv/site/b/c.txt", "b/c.txt", true},
+		{"/", "/a.txt", "a.txt", true},
+		{"site", "site/a.txt", "a.txt", true},
+		{"/srv/site", "/srv/sites/a.txt", "", false},
+		{"/srv/site", "/srv/other/a.txt", "", false},
+		{"/srv/site", "srv/site/a.txt", "", false},
+	} {
+		if rel, ok := sftpRel(c.root, c.p); rel != c.rel || ok != c.ok {
+			t.Errorf("sftpRel(%q, %q) = %q, %v", c.root, c.p, rel, ok)
+		}
+	}
+}
