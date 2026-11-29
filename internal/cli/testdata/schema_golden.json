@@ -21159,7 +21159,7 @@
         "code": "CONN_UNREACHABLE",
         "exit": 4,
         "example": "cannot reach …: …",
-        "hint": "check the address and port; if it is only reachable from a server, set --via SERVER with `…`"
+        "hint": "check the address and port with `komando test …`; if it is only reachable from a server, set --via SERVER with `…`"
       },
       {
         "code": "CONSUMER_GROUP_NOT_FOUND",
