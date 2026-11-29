@@ -190,7 +190,10 @@ check "--attach reads the output and the exit code" "a b 0" "$(echo "$O" | jget 
 O=$($K host ssh exec direct --wait 0 -- 'echo a; sleep 31; echo late' || true); JT=$(echo "$O" | sess_id)
 q $K host ssh exec direct --attach "$JT" --stop
 check "--stop ends the run" 0 "$($K host ssh exec direct --read-only -o text -- 'pgrep -fxc "sleep 31" || true')"
-check "a stopped session does not run on" "a" "$($K host ssh exec direct --attach "$JT" --wait 1m | jget 'd["data"]["results"][0]["stdout"].strip()' || true)"
+# The stop ends the run's shell and its sleep together. When the sleep dies first, the run's own dash
+# reaps it and writes "Terminated" to the output before the same TERM reaches it: that line is the
+# run's, not komando's. What the check holds is that the run printed "a" and never reached "late".
+check "a stopped session does not run on" "a" "$($K host ssh exec direct --attach "$JT" --wait 1m | jget '(lambda s: s if "late" in s else s.split("\n")[0])(d["data"]["results"][0]["stdout"])' || true)"
 check "the starter's read to its end removes the session's folder" False "$($K fs stat direct "$(SDIR "$JT")" | jget 'd["data"]["exists"]')"
 O=$($K host ssh exec direct -- 'exit 3' || true)
 check "a failed run in a session says its exit code" 3 "$(echo "$O" | jget 'd["data"]["results"][0]["exit_code"]')"
