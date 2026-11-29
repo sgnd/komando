@@ -267,7 +267,7 @@ func TestLoginAskSchemaNotHidden(t *testing.T) {
 	t.Setenv("PW", "s3cret-in-env")
 	mustRun(t, "credential", "password", "add", "web1-pass", "--from-env", "PW")
 	mustRun(t, "host", "ssh", "add", "web1", "u@10.0.0.1", "--credential", "web1-pass")
-	for _, cmd := range [][]string{{"host", "ssh", "add"}, {"host", "ssh", "edit"}, {"conn", "add"}, {"conn", "edit"}} {
+	for _, cmd := range [][]string{{"host", "ssh", "add"}, {"host", "ssh", "edit"}, {"database", "postgres", "add"}, {"database", "postgres", "edit"}} {
 		s, err := runCache(t, append([]string{"-o", "json", "schema"}, cmd...)...)
 		if err != nil {
 			t.Fatal(err)

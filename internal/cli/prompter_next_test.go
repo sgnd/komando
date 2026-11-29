@@ -119,7 +119,7 @@ func TestPersonHelp(t *testing.T) {
 func TestPromptNext(t *testing.T) {
 	invHome(t)
 	tcl.nextNow = nil
-	mustRun(t, "conn", "add", "app-db", "postgres://app@10.0.0.9/app")
+	mustRun(t, "database", "postgres", "add", "app-db", "postgres://app@10.0.0.9/app")
 	drawn := promptFake(t)
 	tcl.fillSeen = fillInfo{person: true, key: "database postgres add", first: "app-db", prompted: true, line: []string{"database", "postgres", "add", "app-db", "postgres://app@10.0.0.9/app"}}
 	defer func() { tcl.fillSeen = fillInfo{} }()
@@ -136,7 +136,7 @@ func TestPromptNext(t *testing.T) {
 		t.Errorf("show: %s", drawn)
 	}
 	// a sqlite conn gets its own list, a key its own, and both end there
-	mustRun(t, "conn", "add", "notes", "sqlite:///tmp/notes.db")
+	mustRun(t, "database", "sqlite", "add", "notes", "sqlite:///tmp/notes.db")
 	for _, c := range []struct{ key, first, want, not string }{
 		{"database sqlite show", "notes", "komando database sqlite backup notes --to backup.db", "db user list"},
 		{"database sqlite show", "notes", "komando database sqlite remove notes", "db activity"},
@@ -257,7 +257,7 @@ func TestStandardNextPerVerb(t *testing.T) {
 	}
 	for key, want := range map[string]string{
 		"host ssh add":           "komando test web1",
-		"conn add":               "komando test web1",
+		"database postgres add":  "komando test web1",
 		"database postgres edit": "komando database postgres show web1",
 		"cache redis rename":     "komando cache redis show web2",
 		"queue kafka remove":     "komando queue kafka list",

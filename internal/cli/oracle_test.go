@@ -19,7 +19,7 @@ func TestOracleConnsCheckTLS(t *testing.T) {
 		}
 		return st.Conns[name].URL
 	}
-	d := mustRun(t, "conn", "add", "erp", "oracle://app@db.example.com/ERP")
+	d := mustRun(t, "database", "oracle", "add", "erp", "oracle://app@db.example.com/ERP")
 	if url("erp") != "oracle://app@db.example.com/ERP?tls=true" || !strings.Contains(fmt.Sprint(d["warnings"]), "added tls=true") {
 		t.Errorf("oracle: %s, %v", url("erp"), d)
 	}
@@ -28,12 +28,12 @@ func TestOracleConnsCheckTLS(t *testing.T) {
 		"o-plain": "oracle://app@db.example.com/ERP?tls=false",
 		"o-local": "oracle://app@127.0.0.1/FREEPDB1",
 	} {
-		mustRun(t, "conn", "add", name, raw)
+		mustRun(t, "database", "oracle", "add", name, raw)
 		if url(name) != raw {
 			t.Errorf("%s: saved %s", name, url(name))
 		}
 	}
-	mustRun(t, "conn", "add", "o-via", "oracle://app@10.0.0.5/ERP", "--via", "jump")
+	mustRun(t, "database", "oracle", "add", "o-via", "oracle://app@10.0.0.5/ERP", "--via", "jump")
 	if url("o-via") != "oracle://app@10.0.0.5/ERP" {
 		t.Errorf("--via: %s", url("o-via"))
 	}
