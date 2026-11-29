@@ -289,8 +289,8 @@ reads unless you add `--write`; `delete`, `drain` and scaling to 0 also need
 `--allow-dangerous`. `komando cluster swarm raw MANAGER -- DOCKER_ARGS...` does
 the same for a Swarm. Pick a namespace with `--namespace` (`-n`); how many is
 `--limit` (a number after `-n` is refused). Read Helm releases with the
-built-in snippets `komando snippet exec helm-list CLUSTER` and `komando snippet
-exec helm-release CLUSTER --var release=NAME` (no helm needed; install and
+built-in snippets `komando snippet exec helm-list TARGET` and `komando snippet
+exec helm-release TARGET --var release=NAME` (no helm needed; install and
 upgrade stay with helm).
 
 **Registries**: `komando registry oci image list|inspect CONN` read, `registry oci image copy`
