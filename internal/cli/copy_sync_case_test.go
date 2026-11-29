@@ -1,0 +1,92 @@
+package cli
+
+import (
+	"context"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/sgnd/komando/internal/out"
+)
+
+// foldsAt makes the destination folder fold case (true) or not, for the
+// rest of the test, whatever this computer's file system does.
+func foldsAt(t *testing.T, fold bool) {
+	t.Helper()
+	saved := caseFoldsAt
+	caseFoldsAt = func(string) bool { return fold }
+	t.Cleanup(func() { caseFoldsAt = saved })
+}
+
+// --delete never removes a destination file whose name is a source
+// file's in another case: on a folder that folds case it is the file the
+// copy just wrote. Kept on every system.
+func TestSyncDeleteKeepsCaseVariant(t *testing.T) {
+	noAgent(t)
+	resetGuardFlags(t)
+	setGate(tcl, true, gateAllowDangerous)
+	for _, fold := range []bool{false, true} {
+		foldsAt(t, fold)
+		dst := t.TempDir()
+		writeTree(t, dst, map[string]string{"dir/x.txt": "old", "dir/y": "y", "dir/old": "o"})
+		r, err := runSync(tcl, context.Background(), newMemSide("dir/X.txt", "dir/y"), localSide{tcl, dst}, "files-s3:", dst, syncOpts{delete: true})
+		if got := strings.Join(syncPaths(r), ", "); err != nil || strings.Contains(got, "delete dir/x.txt") || !strings.Contains(got, "delete dir/old") {
+			t.Errorf("fold=%v: %s %v", fold, got, err)
+		}
+		if !exists(t, filepath.Join(dst, "dir", "x.txt")) {
+			t.Errorf("fold=%v: dir/x.txt was deleted", fold)
+		}
+	}
+}
+
+// Two source files whose names differ only by case cannot both land in a
+// folder that folds case: the sync stops before it copies or deletes
+// anything (also as a dry run). Where the folder tells them apart, both
+// are copied.
+func TestSyncRefusesCaseTwins(t *testing.T) {
+	noAgent(t)
+	resetGuardFlags(t)
+	setGate(tcl, true, gateAllowDangerous)
+	for _, dry := range []bool{false, true} {
+		setGate(tcl, dry, gateDryRun)
+		foldsAt(t, true)
+		dst := t.TempDir()
+		writeTree(t, dst, map[string]string{"a/keep": "k", "old": "o"})
+		r, err := runSync(tcl, context.Background(), newMemSide("a/X.txt", "a/x.txt", "a/keep"), localSide{tcl, dst}, "files-s3:", dst, syncOpts{delete: true})
+		e := toErr(err)
+		if e == nil || e.Code != "CASE_NAME_CONFLICT" || e.Exit != out.ExitConflict || !strings.Contains(e.Message, `"a/X.txt" and "a/x.txt"`) || r != nil {
+			t.Errorf("dry=%v: %+v %v", dry, r, err)
+		}
+		if !exists(t, filepath.Join(dst, "old")) || exists(t, filepath.Join(dst, "a", "x.txt")) {
+			t.Errorf("dry=%v: the destination changed", dry)
+		}
+	}
+	setGate(tcl, false, gateDryRun)
+	// excluded and skipped files are not copied, so they do not collide
+	foldsAt(t, true)
+	src := newMemSide("a/X.log", "a/x.log", "a/y")
+	src.files["a/Y"] = syncFile{Skip: true}
+	if _, err := runSync(tcl, context.Background(), src, localSide{tcl, t.TempDir()}, "files-s3:", "dst", syncOpts{exclude: []string{"*.log"}}); err != nil {
+		t.Errorf("excluded and skipped twins: %v", err)
+	}
+	// a folder that tells them apart takes both
+	foldsAt(t, false)
+	if r, err := runSync(tcl, context.Background(), newMemSide("a/X.txt", "a/x.txt"), localSide{tcl, t.TempDir()}, "files-s3:", "dst", syncOpts{}); err != nil || r.Copied != 2 {
+		t.Errorf("case-sensitive folder: %+v %v", r, err)
+	}
+}
+
+// macOS and Windows fold case by default; Linux and the BSDs do not. On
+// this computer the test logs whether the temp folder folds case.
+func TestSystemFoldsCase(t *testing.T) {
+	for goos, want := range map[string]bool{"darwin": true, "windows": true, "linux": false, "freebsd": false} {
+		if systemFoldsCase(goos) != want {
+			t.Errorf("%s: %v", goos, !want)
+		}
+	}
+	dir := t.TempDir()
+	writeTree(t, dir, map[string]string{"x": "x"})
+	_, err := os.Stat(filepath.Join(dir, "X"))
+	t.Logf("this temp folder folds case: %v; komando takes it as %v", err == nil, caseFoldsAt(dir))
+}

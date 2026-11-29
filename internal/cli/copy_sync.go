@@ -257,8 +257,14 @@ func planSync(src, dst map[string]syncFile, o syncOpts) []syncAction {
 		}
 	}
 	if o.delete {
+		// a destination name that is a source name in another case is
+		// kept: where the folder folds case it is the file the copy writes
+		folded := make(map[string]bool, len(src))
+		for rel := range src {
+			folded[strings.ToLower(rel)] = true
+		}
 		for rel, d := range dst {
-			if _, ok := src[rel]; !ok && !d.Skip && !excluded(rel, o.exclude) {
+			if _, ok := src[rel]; !ok && !d.Skip && !excluded(rel, o.exclude) && !folded[strings.ToLower(rel)] {
 				acts = append(acts, syncAction{Op: "delete", Path: rel})
 			}
 		}
@@ -298,6 +304,11 @@ func runSync(cl *call, ctx context.Context, src, dst syncSide, srcName, dstName 
 	}
 	if err := cleanKeys(sf, srcName); err != nil {
 		return nil, err
+	}
+	if l, ok := dst.(localSide); ok && caseFoldsAt(l.root) {
+		if err := caseTwins(sf, o.exclude, srcName, dstName); err != nil {
+			return nil, err
+		}
 	}
 	df, err := dst.list(ctx)
 	newFolder := errors.Is(err, errSideMissing)
