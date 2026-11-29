@@ -65,6 +65,16 @@ func loginUsage(hint, format string, a ...any) *out.Error {
 	return out.Errf(out.ExitUsage, "USAGE", hint, format, a...)
 }
 
+// kindEditCmd is the command that edits the record called name: a conn's is
+// its own type and provider (fillHint fills them), a server's or a VPN's
+// is the noun's.
+func kindEditCmd(kind, name string) string {
+	if kind == "conn" {
+		return entryCmd(nil, "edit", name)
+	}
+	return "komando " + kind + " edit " + name
+}
+
 // errAskStored: --login ask with a stored password.
 func errAskStored(kind, name string) *out.Error {
 	flag, value := "--password-ref", "REF" // a server's flag; an entry of a type takes --credential

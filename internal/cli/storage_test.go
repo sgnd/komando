@@ -253,9 +253,18 @@ func TestStorageHintNamesTheConn(t *testing.T) {
 	if e.Hint != "list objects with `komando storage s3 object list bk [PREFIX]`" {
 		t.Errorf("hint: %q", e.Hint)
 	}
-	in := out.Errf(out.ExitConnect, "STORAGE_AUTH", "store a key with `komando credential password add NAME` and pass --credential NAME; then `komando test NAME`", "x")
-	if got := namedHint(in, "bk").(*out.Error).Hint; got != "store a key with `komando credential password add NAME` and pass --credential NAME; then `komando test bk`" {
-		t.Errorf("only commands of the entry change: %q", got)
+	bk := &store.Conn{Name: "bk", URL: "s3://bucket"}
+	for _, tc := range []struct{ hint, want string }{
+		{"store a key with `komando credential password add NAME` and pass --credential NAME; then `komando test NAME`",
+			"store a key with `komando credential password add NAME` and pass --credential NAME; then `komando test bk`"},
+		// the conn's own type and provider are filled, another type's words are not
+		{"check `komando storage PROVIDER show NAME`, then `komando storage s3 edit NAME --url URL`, not `komando cache PROVIDER show NAME`",
+			"check `komando storage s3 show bk`, then `komando storage s3 edit bk --url URL`, not `komando cache PROVIDER show NAME`"},
+	} {
+		in := out.Errf(out.ExitConnect, "STORAGE_AUTH", tc.hint, "x")
+		if got := namedHint(in, bk).(*out.Error).Hint; got != tc.want {
+			t.Errorf("namedHint(%q) = %q, want %q", tc.hint, got, tc.want)
+		}
 	}
 }
 

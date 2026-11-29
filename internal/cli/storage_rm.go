@@ -187,12 +187,12 @@ func storageRmPrefix(cl *call, ctx context.Context, connExpr, prefix string, age
 	}
 	b, err := openBucket(cl, ctx, st, c)
 	if err != nil {
-		return namedHint(err, c.Name)
+		return namedHint(err, c)
 	}
 	defer b.Close()
 	objs, more, err := b.List(ctx, prefix, true, 1_000_000)
 	if err != nil {
-		return namedHint(err, c.Name)
+		return namedHint(err, c)
 	}
 	if more {
 		return out.Usage("more than a million objects under %q; use a narrower --prefix", prefix)
@@ -237,7 +237,7 @@ func storageRmPrefix(cl *call, ctx context.Context, connExpr, prefix string, age
 	rec["conns"], rec["deleted"] = []string{c.Name}, len(done)
 	audit(cl, st, "storage.rm", nil, "", err == nil, rec)
 	if err != nil {
-		return namedHint(err, c.Name)
+		return namedHint(err, c)
 	}
 	p.Deleted = done
 	cl.out.Print("storage.rm", p, nil)
