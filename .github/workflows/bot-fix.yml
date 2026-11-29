@@ -37,7 +37,8 @@ jobs:
       - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
         with:
           go-version-file: go.mod
-      - uses: anthropics/claude-code-action@f3b070c88125d33dbae5653df5f143101d4ea9dc # v1.0.276
+      - id: claude
+        uses: anthropics/claude-code-action@f3b070c88125d33dbae5653df5f143101d4ea9dc # v1.0.276
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           label_trigger: bot-fix
@@ -60,3 +61,13 @@ jobs:
             --model claude-sonnet-5-5
             --max-turns 60
             --allowedTools "Read,Edit,Write,Glob,Grep,Bash(go test:*),Bash(go vet:*),Bash(gofmt:*),Bash(go build:*),Bash(git status:*),Bash(git diff:*),Bash(git log:*),Bash(git add:*),Bash(git commit:*),Bash(git push origin bot/*),Bash(gh issue view:*),Bash(gh issue comment:*),Bash(gh pr create --draft:*)"
+      # The action hides Claude's output in this public log. This prints only the last result
+      # (its kind, the turn count and its closing message), so a failed run names its reason.
+      - name: Why the run ended
+        if: always()
+        env:
+          EXECUTION_FILE: ${{ steps.claude.outputs.execution_file }}
+        run: |
+          [ -s "$EXECUTION_FILE" ] || EXECUTION_FILE="$RUNNER_TEMP/claude-execution-output.json"
+          [ -s "$EXECUTION_FILE" ] || { echo "no execution file"; exit 0; }
+          jq -r '[.[] | select(.type == "result")] | last | "subtype: \(.subtype)  is_error: \(.is_error)  turns: \(.num_turns)\n\(.result // "" | tostring | .[0:600])"' "$EXECUTION_FILE"
