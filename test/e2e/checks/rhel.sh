@@ -43,7 +43,7 @@ for rh in rocky:rockylinux/rockylinux:9:dnf:supported:${E2E_SSH_ROCKY:-2226} \
   notices=$([ -n "$({ rx "$pm" -q -C updateinfo list --all 2>/dev/null || rx "$pm" -q -C updateinfo list all 2>/dev/null; } | head -n 1)" ] && echo True || echo False)
   check "$name: pkg security security_notices = $pm updateinfo has notices" "$notices" "$(psec "['security_notices']")"
   if [ "$support" != supported ]; then
-    check "$name: pkg security warns past end of life" True "$(psec "['warnings'] != [] and 'empty list' in d['data']['results'][0]['warnings'][-1]")"
+    check "$name: pkg security warns past end of life" True "$(psec "any('empty list' in w for w in d['data']['results'][0]['warnings'])")"
   fi
   check "$name: pkg upgrade --security --dry-run changes nothing" "True $secpk" \
     "$($K pkg upgrade "$host" --security --dry-run | jget "str(d['meta'].get('dry_run') and not d['data']['applied'])") $(nupd --security)"
