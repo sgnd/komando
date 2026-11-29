@@ -67,12 +67,12 @@ func loginUsage(hint, format string, a ...any) *out.Error {
 
 // errAskStored: --login ask with a stored password.
 func errAskStored(kind, name string) *out.Error {
-	ref := "--password-ref" // a server's flag; an entry of a type takes --credential
+	flag, value := "--password-ref", "REF" // a server's flag; an entry of a type takes --credential
 	if kind == "conn" {
-		ref = "--credential"
+		flag, value = "--credential", "NAME"
 	}
-	return loginUsage("keep one: `"+entryVerbCmd(nil, kind, name, "edit")+" --login ask` (nothing stored), or "+ref+" NAME / --ask-password without --login ask",
-		"--login ask keeps no password, so it cannot go with a stored one ("+ref+", --ask-password)")
+	return loginUsage("keep one: `"+entryVerbCmd(nil, kind, name, "edit")+" --login ask` (nothing stored), or "+flag+" "+value+" / --ask-password without --login ask",
+		"--login ask keeps no password, so it cannot go with a stored one (%s, --ask-password)", flag)
 }
 
 // checkLogin refuses a stored login komando does not know, and a

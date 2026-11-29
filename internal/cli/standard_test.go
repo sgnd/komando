@@ -207,14 +207,30 @@ func TestStandardPairs(t *testing.T) {
 	allowCheck(t, "S-3.2", got, allowPairs)
 }
 
-// S-3.4: in a family noun the only conn-level verb is add.
+// S-3.4: a family noun holds providers only; the verbs on the entry itself
+// (add, edit, show, rename, remove) sit on each provider. The data group db
+// holds no verb on the entry either.
 func TestStandardFamilyVerbs(t *testing.T) {
 	root := newRoot(tcl)
-	for _, fam := range []string{"db", "cache", "queue", "storage", "cluster", "registry"} {
-		for _, s := range findCmd(t, root, fam).Commands() {
-			if !s.Hidden && slices.Contains([]string{"edit", "rename", "test", "show"}, s.Name()) {
-				t.Errorf("S-3.4: %s %s acts on the conn itself; that is conn %s", fam, s.Name(), s.Name())
+	for _, fam := range []string{"database", "cache", "queue", "storage", "cluster", "registry"} {
+		for _, p := range findCmd(t, root, fam).Commands() {
+			if p.Hidden {
+				continue
 			}
+			if !p.HasSubCommands() {
+				t.Errorf("S-3.4: %s %s is a verb of the noun; a family noun holds providers only", fam, p.Name())
+				continue
+			}
+			for _, v := range []string{"add", "edit", "show", "rename", "remove"} {
+				if c, _, err := p.Find([]string{v}); err != nil || c == p {
+					t.Errorf("S-3.4: %s %s has no %s; the verbs on the entry sit on the provider", fam, p.Name(), v)
+				}
+			}
+		}
+	}
+	for _, s := range findCmd(t, root, "db").Commands() {
+		if !s.Hidden && slices.Contains([]string{"add", "edit", "rename", "test", "show", "remove"}, s.Name()) {
+			t.Errorf("S-3.4: db %s acts on the entry itself; that is database PROVIDER %s", s.Name(), s.Name())
 		}
 	}
 }
