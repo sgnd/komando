@@ -168,8 +168,10 @@ func TestRemovedRelFindsAllowedFilesOnEveryOS(t *testing.T) {
 
 // longerPath is the end of a line that already holds a lowercase argument
 // word before the match: `"database", "user", "add"` is another command's
-// path, not `"user", "add"`. An uppercase word (an error code) is no path.
-var longerPath = regexp.MustCompile(`"[a-z][a-z0-9-]*", *$`)
+// path, not `"user", "add"`. A variable between the words (`"database", p,
+// "user", "add"`) leaves it a longer path. An uppercase word (an error code)
+// or a variable alone (`t, "user", "add"`) is no path.
+var longerPath = regexp.MustCompile(`"[a-z][a-z0-9-]*", *([A-Za-z_][A-Za-z0-9_]*, *)*$`)
 
 // matchesAtStart says whether re matches line at the start of a command path.
 func matchesAtStart(re *regexp.Regexp, line string) bool {
@@ -195,6 +197,26 @@ func TestHelpIsOnlyTheFlag(t *testing.T) {
 	for _, c := range root.Commands() {
 		if c.Name() == "help" {
 			t.Errorf("the tree has a help command")
+		}
+	}
+}
+
+// A command path can hold a variable (the provider of a loop) after its first
+// word; that is still a longer path, so it does not name the removed command
+// its tail spells. A variable with no word before it does not make a path.
+func TestRemovedLongerPathAllowsVariables(t *testing.T) {
+	re := regexp.MustCompile(`"user", *"add"`)
+	for line, want := range map[string]bool{
+		`"user", "add"`:                                   true,
+		`root.Find([]string{"user", "add"})`:              true,
+		`wantCode(t, "user", "add")`:                      true,
+		`wantCode(t, "USAGE", "user", "add")`:             true,
+		`[]string{"database", "postgres", "user", "add"}`: false,
+		`[]string{"database", p, "user", "add"}`:          false,
+		`[]string{"database", p, q, "user", "add"}`:       false,
+	} {
+		if got := matchesAtStart(re, line); got != want {
+			t.Errorf("matchesAtStart(%q) = %v, want %v", line, got, want)
 		}
 	}
 }
