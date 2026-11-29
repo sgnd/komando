@@ -42,7 +42,7 @@ func TestCacheRunScriptsNeedApproval(t *testing.T) {
 	setHome(t, t.TempDir())
 	t.Setenv("KOMANDO_VAULT_PASS", "test")
 	defer func() { setGate(tcl, false, gateDryRun) }()
-	if _, err := runCache(t, "-o", "json", "conn", "add", "c", "redis://127.0.0.1:1/0"); err != nil {
+	if _, err := runCache(t, "-o", "json", "cache", "redis", "add", "c", "redis://127.0.0.1:1/0"); err != nil {
 		t.Fatal(err)
 	}
 	code := func(err error) string {
@@ -92,7 +92,7 @@ func TestCacheRunHidesPasswordsLive(t *testing.T) {
 	}
 	setHome(t, t.TempDir())
 	t.Setenv("KOMANDO_VAULT_PASS", "test")
-	if _, err := runCache(t, "-o", "json", "conn", "add", "c", "redis://"+addr+"/0", "--password-ref", savedRef(t, "c-pw", pw)); err != nil {
+	if _, err := runCache(t, "-o", "json", "cache", "redis", "add", "c", "redis://"+addr+"/0", "--credential", savedName(t, "c-pw", pw)); err != nil {
 		t.Fatal(err)
 	}
 	asAgent(t, false, true)
@@ -117,7 +117,7 @@ func TestCacheRunQuotedCommand(t *testing.T) {
 	setHome(t, t.TempDir())
 	t.Setenv("KOMANDO_VAULT_PASS", "test")
 	defer func() { setGate(tcl, false, gateDryRun) }()
-	if _, err := runCache(t, "-o", "json", "conn", "add", "c", "redis://127.0.0.1:1/0"); err != nil {
+	if _, err := runCache(t, "-o", "json", "cache", "redis", "add", "c", "redis://127.0.0.1:1/0"); err != nil {
 		t.Fatal(err)
 	}
 	code := func(err error) string {
@@ -211,7 +211,7 @@ func TestCacheRunMemcachedLineInjection(t *testing.T) {
 	t.Setenv("KOMANDO_VAULT_PASS", "test")
 	defer func() { setGate(tcl, false, gateDryRun) }()
 	addr, lines := fakeMemcached(t)
-	if _, err := runCache(t, "-o", "json", "conn", "add", "m", "memcached://"+addr); err != nil {
+	if _, err := runCache(t, "-o", "json", "cache", "memcached", "add", "m", "memcached://"+addr); err != nil {
 		t.Fatal(err)
 	}
 	code := func(err error) string {
@@ -257,7 +257,7 @@ func TestCacheRunClusterWide(t *testing.T) {
 	setHome(t, t.TempDir())
 	t.Setenv("KOMANDO_VAULT_PASS", "test")
 	defer func() { setGate(tcl, false, gateDryRun) }()
-	if _, err := runCache(t, "-o", "json", "conn", "add", "cl", "redis://127.0.0.1:1?cluster=1"); err != nil {
+	if _, err := runCache(t, "-o", "json", "cache", "redis", "add", "cl", "redis://127.0.0.1:1?cluster=1"); err != nil {
 		t.Fatal(err)
 	}
 	for _, args := range [][]string{{"--write", "--", "FLUSHALL"}, {"--", "scan", "0"}, {"--", "RANDOMKEY"}} {
@@ -408,7 +408,7 @@ func TestCacheRawHidesPersonalDataForEveryProvider(t *testing.T) {
 		t.Fatalf("want every built provider of cache, got %v", asks)
 	}
 	for _, a := range asks {
-		mustRun(t, "conn", "add", a.provider+"-c", a.url, "--protected")
+		mustRun(t, "cache", a.provider, "add", a.provider+"-c", a.url, "--protected")
 	}
 	setCallerEnv(t, "KOMANDO_AGENT", "1")
 	hidden := map[string]int{}

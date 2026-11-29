@@ -25,7 +25,7 @@ func TestClickHouseConnsCheckTLS(t *testing.T) {
 		"ch-b": {"clickhouse://app@ch.example.com:8123/analytics", "clickhouse://app@ch.example.com:8443/analytics?tls=true", "added tls=true and port 8443"},
 		"ch-c": {"clickhouse://app@ch.example.com:9443/analytics", "clickhouse://app@ch.example.com:9443/analytics?tls=true", "added tls=true:"},
 	} {
-		d := mustRun(t, "conn", "add", name, c.raw)
+		d := mustRun(t, "database", "clickhouse", "add", name, c.raw)
 		if url(name) != c.saved || !strings.Contains(fmt.Sprint(d["warnings"]), c.note) {
 			t.Errorf("%s: %s, %v", name, url(name), d["warnings"])
 		}
@@ -35,12 +35,12 @@ func TestClickHouseConnsCheckTLS(t *testing.T) {
 		"c-plain": "clickhouse://app@ch.example.com/db?tls=false",
 		"c-local": "clickhouse://app@127.0.0.1/default",
 	} {
-		mustRun(t, "conn", "add", name, raw)
+		mustRun(t, "database", "clickhouse", "add", name, raw)
 		if url(name) != raw {
 			t.Errorf("%s: saved %s", name, url(name))
 		}
 	}
-	mustRun(t, "conn", "add", "c-via", "clickhouse://app@10.0.0.5:8123/db", "--via", "jump")
+	mustRun(t, "database", "clickhouse", "add", "c-via", "clickhouse://app@10.0.0.5:8123/db", "--via", "jump")
 	if url("c-via") != "clickhouse://app@10.0.0.5:8123/db" {
 		t.Errorf("--via: %s", url("c-via"))
 	}
@@ -69,7 +69,7 @@ func TestClickHouseConnsCheckTLS(t *testing.T) {
 	wantCode(t, "USAGE", "database", "clickhouse", "restore", "c-local") // no restore leaf
 	wantCode(t, "NOT_SUPPORTED", "db", "explain", "c-local", "select 1", "--analyze")
 	wantCode(t, "NOT_SUPPORTED", "db", "kill", "c-local", "42", "--session")
-	wantCode(t, "USAGE", "conn", "add", "c-native", "clickhouse://app@ch.example.com:9000/db")
+	wantCode(t, "USAGE", "database", "clickhouse", "add", "c-native", "clickhouse://app@ch.example.com:9000/db")
 }
 
 func TestClickHouseRedactAndImport(t *testing.T) {

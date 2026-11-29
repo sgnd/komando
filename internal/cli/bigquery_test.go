@@ -16,9 +16,9 @@ import (
 func TestBigQueryConns(t *testing.T) {
 	invHome(t)
 	raw := "bigquery://my-project/shop?location=EU"
-	d := mustRun(t, "conn", "add", "bq", raw)
-	mustRun(t, "conn", "add", "bq-emu", "bigquery://my-project/shop?endpoint=http://127.0.0.1:9050")
-	mustRun(t, "conn", "add", "bq-plain", "bigquery://my-project/shop?endpoint=http://bq.internal:9050")
+	d := mustRun(t, "database", "bigquery", "add", "bq", raw)
+	mustRun(t, "database", "bigquery", "add", "bq-emu", "bigquery://my-project/shop?endpoint=http://127.0.0.1:9050")
+	mustRun(t, "database", "bigquery", "add", "bq-plain", "bigquery://my-project/shop?endpoint=http://bq.internal:9050")
 	st, err := store.Load()
 	if err != nil {
 		t.Fatal(err)
@@ -32,8 +32,8 @@ func TestBigQueryConns(t *testing.T) {
 	if got := plainConn(st.Conns["bq-plain"]); !strings.Contains(got, "plain HTTP") {
 		t.Errorf("plainConn of an http endpoint: %q", got)
 	}
-	wantCode(t, "USAGE", "conn", "add", "bq-tls", "bigquery://my-project?tls=false")
-	wantCode(t, "USAGE", "conn", "add", "bq-user", "bigquery://me@my-project")
+	wantCode(t, "USAGE", "database", "bigquery", "add", "bq-tls", "bigquery://my-project?tls=false")
+	wantCode(t, "USAGE", "database", "bigquery", "add", "bq-user", "bigquery://me@my-project")
 	wantCode(t, "USAGE", "database", "bigquery", "backup", "bq") // BigQuery has no backup leaf
 	wantCode(t, "USAGE", "database", "bigquery", "restore", "bq")
 	wantCode(t, "NOT_SUPPORTED", "db", "explain", "bq", "select 1", "--analyze")
@@ -50,7 +50,7 @@ func TestBigQueryConns(t *testing.T) {
 		t.Errorf("policy check: %v %+v", p, e)
 	}
 	// --max-bytes is BigQuery's
-	mustRun(t, "conn", "add", "lite", "sqlite://"+t.TempDir()+"/x.db")
+	mustRun(t, "database", "sqlite", "add", "lite", "sqlite://"+t.TempDir()+"/x.db")
 	wantCode(t, "USAGE", "database", "sqlite", "query", "lite", "select 1", "--max-bytes", "1GB")
 }
 
