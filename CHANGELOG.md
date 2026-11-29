@@ -4156,7 +4156,7 @@ instead.
   v3.0 (AGPL-3.0)** instead of MIT. You can still use it for free, for any
   purpose. If you change komando and give it to others, or let them use it
   over a network, you must share your version's source code under the same
-  license. A [commercial license](COMMERCIAL-LICENSE.md) is available for
+  license. A [commercial license](COMMERCIAL_LICENSE.md) is available for
   closed-source use. Contributors now sign a short
   [Contributor License Agreement](CLA.md) once. v0.1.0 and v0.2.0 stay
   under MIT.
