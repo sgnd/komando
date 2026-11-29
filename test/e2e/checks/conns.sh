@@ -20,7 +20,8 @@ check "database postgres shell on PostgreSQL" 42 "$(ptyrun 'select 41 + 1 as ans
 check "database postgres shell is read-only" True "$(ptyrun 'create table nope(x int);\n\q\n' env PATH=/usr/bin:/bin "$K" database postgres shell pg | grep -q 'the shell is read-only' && echo True)"
 check "database postgres shell \\write allows changes after a yes" True "$(ptyrun '\write\ny\ncreate temporary table t_e2e(x int);\ninsert into t_e2e values (1);\n\q\n' env PATH=/usr/bin:/bin "$K" database postgres shell pg --yes | tr -d '\r' | grep -q '1 row affected' && echo True)"
 check "database postgres shell \\d lists tables" True "$(ptyrun '\d\n\q\n' env PATH=/usr/bin:/bin "$K" database postgres shell pg | grep -q 'table\|relation' && echo True)"
-check "test via bastion" 4 "$($K test all | jget 'd["data"]["summary"]["ok"]')"
+# test all checks servers, conns and VPNs (the old conn test all kept to conns): the three lab servers and the four conns
+check "test all checks every server and conn, through the bastion" "bastion,bucket,cache,direct,maria,pg,target ok 7 of 7" "$($K test all | jget '",".join(sorted(r["host"] for r in d["data"]["results"]))+" ok "+str(d["data"]["summary"]["ok"])+" of "+str(d["data"]["summary"]["total"])')"
 check "test logs in" login "$($K test pg | jget 'd["data"]["results"][0]["detail"]["check"]')"
 echo -n wrongpass | $K credential password add pg-wrong >/dev/null
 q $K database postgres add pg-wrong 'postgres://app@pg:5432/app?sslmode=disable' --via bastion --credential pg-wrong
