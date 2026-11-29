@@ -49,7 +49,8 @@ func (c simpleCommand) name() string { return strings.ToLower(path.Base(c.args[0
 func simpleCommands(cmd string) (cmds []simpleCommand, whole bool) {
 	at := folder{known: !setsCompose(cmd)}
 	whole = true
-	return commandsIn(cmd, 0, &at, &whole), whole
+	budget := readBudget(len(cmd))
+	return commandsIn(cmd, 0, &at, &whole, &budget), whole
 }
 
 // readingDepth is how many levels of text handed to a shell (sh -c, eval,
@@ -88,7 +89,10 @@ func setsCompose(cmd string) bool {
 	return true
 }
 
-func commandsIn(cmd string, depth int, at *folder, whole *bool) []simpleCommand {
+// commandsIn reads the commands of cmd at depth. Text handed on that it
+// cannot read (unreadableMark, past readingDepth, past the budget) makes
+// the line not whole.
+func commandsIn(cmd string, depth int, at *folder, whole *bool, budget *int) []simpleCommand {
 	var out []simpleCommand
 	for _, line := range Tokens(cmd) {
 		var cur simpleCommand
@@ -113,6 +117,9 @@ func commandsIn(cmd string, depth int, at *folder, whole *bool) []simpleCommand 
 				cur.args = append(cur.args, t.Text)
 			case isRedirect(t.Text):
 				cur.stdin = cur.stdin || t.Text[0] == '<'
+				if t.Text == "<<" && i+1 < len(line) && line[i+1].Body == unreadableMark {
+					*whole = false // the shell may end this here-document elsewhere
+				}
 				i++ // a redirect's file is not an argument
 			default:
 				flush()
@@ -127,8 +134,12 @@ func commandsIn(cmd string, depth int, at *folder, whole *bool) []simpleCommand 
 		flush()
 		for _, s := range scripts(line) {
 			switch {
+			case strings.Contains(s, unreadableMark):
+				*whole = false
+			case depth < readingDepth && spend(budget, s):
+				out = append(out, commandsIn(s, depth+1, at, whole, budget)...)
 			case depth < readingDepth:
-				out = append(out, commandsIn(s, depth+1, at, whole)...)
+				*whole = false // past the budget of text read for this line
 			case strings.TrimSpace(s) != "":
 				*whole = false // text handed to a shell, past the level the readers follow
 			}

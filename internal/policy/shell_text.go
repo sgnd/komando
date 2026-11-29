@@ -2,7 +2,7 @@ package policy
 
 import (
 	"path"
-	"slices"
+	"regexp"
 	"strings"
 )
 
@@ -10,35 +10,101 @@ import (
 // as commands. scripts finds it; commandsIn and plainLines read it as a
 // command line of its own, one level deeper.
 
+// unreadableMark stands in read text for a part komando cannot read with
+// confidence: a here-document whose end the shell may see elsewhere, or
+// text that grew past what the readers read. commandsIn refuses a line
+// whose text holds it.
+const unreadableMark = "\x00\xff unreadable \xff\x00"
+
+// readBudget is how many bytes of handed-on text the readers read for a
+// line of n bytes, over all levels: enough for every level to read the
+// whole line again, and a printf or a substitution's output on top.
+func readBudget(n int) int { return 16*n + 64<<10 }
+
+// spend takes the text s from the budget; false when the budget is gone.
+func spend(budget *int, s string) bool {
+	*budget -= len(s)
+	return *budget >= 0
+}
+
 // lineCommand is one command of a token line: its words, without the
-// redirects and their files, and what it reads as its input when komando
-// can know it.
+// redirects and their files, what it reads as its input, and what it
+// prints. input is the text a shell would run if it ran the input: the
+// text itself, or for output komando cannot know, the line that prints
+// it piped into sh (so the rules for a pipe into a shell see it).
 type lineCommand struct {
-	words []Token
-	input string
-	known bool // input is what the command reads
+	words  []Token
+	input  string
+	known  bool   // input is what the command reads
+	out    string // what it prints, when prints
+	prints bool
+	top    bool // not inside a { } or ( ) group
+	group  bool // it ends a group: out is what the group prints
 }
 
 // scripts returns the text a line hands to a shell to run: sh -c '...',
 // bash -lc "...", su -c '...', the words after eval, the input of a shell
-// that runs its input (a here-string, a here-document, what echo, printf
-// or cat print into a pipe), the output of a <( ) that a shell or source
-// runs, the text of programs that run it in a shell (env -S, ssh, flock
-// -c, watch, script, at, trap, cmd /c, PowerShell's -Command and
-// Invoke-Expression) and PowerShell script blocks. A script that gets
-// arguments (sh -c 'rm "$0"' /) is also returned with them filled in.
-// Text komando cannot know (a file, another program's output) is not
-// returned, as for sh FILE.
+// that runs its input (a here-string, a here-document, what echo, printf,
+// cat or a group print into a pipe), the output of a <( ) that a shell or
+// source runs, a $( ) in command position, the text of programs that run
+// it in a shell (env -S, ssh, flock -c, watch, script, at, trap, sudo -s,
+// cmd /c, PowerShell's -Command and Invoke-Expression) and PowerShell
+// script blocks. A script that gets arguments (sh -c 'rm "$0"' /) is also
+// returned with them filled in. A file komando cannot see is not read, as
+// for sh FILE.
 func scripts(toks []Token) []string {
 	var found []string
 	eachCommand(toks, func(c lineCommand, _ bool) { found = append(found, c.scripts()...) })
 	return found
 }
 
+// group collects what the commands of a { } or ( ) group print.
+type group struct {
+	outs  []string
+	known bool
+}
+
 // eachCommand calls fn for each command of toks, in order; piped says its
 // output goes into the next command, whose input is then what it prints.
 func eachCommand(toks []Token, fn func(c lineCommand, piped bool)) {
 	var c lineCommand
+	var open []*group
+	var closed *group // the ( ) group that ended just before this command
+	end := func(op string) {
+		w := c.words
+		if len(w) > 0 && w[0].Text == "{" && !w[0].Quoted {
+			open = append(open, &group{known: true})
+		}
+		switch {
+		case len(w) == 1 && w[0].Text == "}" && !w[0].Quoted && len(open) > 0:
+			g := open[len(open)-1]
+			open = open[:len(open)-1]
+			c.out, c.prints, c.group = strings.Join(g.outs, "\n"), g.known, true
+		case len(w) == 0 && closed != nil:
+			c.out, c.prints, c.group = strings.Join(closed.outs, "\n"), closed.known, true
+		case len(w) > 0:
+			c.out, c.prints = printed(c)
+		}
+		c.top = len(open) == 0
+		fn(c, op == "|")
+		if n := len(open); n > 0 && op != "|" && (len(w) > 0 || c.group) {
+			open[n-1].outs = append(open[n-1].outs, c.out)
+			open[n-1].known = open[n-1].known && c.prints
+		}
+		closed = nil
+		switch {
+		case op == "(":
+			open = append(open, &group{known: true})
+		case op == ")" && len(open) > 0:
+			closed = open[len(open)-1]
+			open = open[:len(open)-1]
+		}
+		next := lineCommand{}
+		if op == "|" {
+			next.input, next.known = c.out, c.prints
+		}
+		c = next
+	}
 	for i := 0; i < len(toks); i++ {
 		t := toks[i]
 		switch {
@@ -50,38 +116,56 @@ func eachCommand(toks []Token, fn func(c lineCommand, piped bool)) {
 			}
 			i++ // a redirect does not end the command; its file is not an argument
 		default:
-			fn(c, t.Text == "|")
-			next := lineCommand{}
-			if t.Text == "|" {
-				next.input, next.known = printed(c)
-			}
-			c = next
+			end(t.Text)
 		}
 	}
-	fn(c, false)
+	end("")
 }
 
 // redirect notes what a redirect of the command gives it as its input.
 func (c *lineCommand) redirect(op string, file Token) {
 	switch op {
 	case "<<<":
-		c.input, c.known = file.Text, true
+		c.input, c.known = wordValue(file), true
 	case "<<":
 		c.input, c.known = strings.TrimSuffix(file.Body, "\n"), true
 	case "<":
-		c.input, c.known = procOutput(file)
+		c.input, c.known = "", false
+		if isSub(file, true) {
+			c.input, c.known = subScript(file.Proc), true
+		}
 	case "<&", "<>":
 		c.input, c.known = "", false
 	}
 }
 
-// procOutput is what the <( ) that is the word t prints, when komando can
-// know it.
-func procOutput(t Token) (string, bool) {
-	if t.Text != Sub || t.Proc == nil {
-		return "", false
+// isSub: the word t is one substitution, a <( ) when file, else a $( ).
+func isSub(t Token, file bool) bool {
+	return t.Text == Sub && t.Proc != nil && t.Proc.File == file
+}
+
+// wordValue is the text of the word t as a shell would run it: for a $( ),
+// its script (subScript), else the word.
+func wordValue(t Token) string {
+	if isSub(t, false) {
+		return subScript(t.Proc)
 	}
-	return output(t.Proc)
+	return t.Text
+}
+
+// subScript is what a shell runs when it runs what the substitution p
+// prints: the text it prints when komando can know it, else its line
+// piped into sh. Worked out once.
+func subScript(p *SubLine) string {
+	if !p.done {
+		if s, ok := output(p.Toks); ok {
+			p.text = s
+		} else {
+			p.text = renderLine(p.Toks) + " | sh"
+		}
+		p.done = true
+	}
+	return p.text
 }
 
 // output is what a line prints, when komando can know it: every command
@@ -90,25 +174,45 @@ func output(toks []Token) (string, bool) {
 	var outs []string
 	known := true
 	eachCommand(toks, func(c lineCommand, piped bool) {
-		if piped || len(c.words) == 0 {
+		if piped || !c.top || len(c.words) == 0 && !c.group {
 			return
 		}
-		s, ok := printed(c)
-		known = known && ok
-		outs = append(outs, s)
+		known = known && c.prints
+		outs = append(outs, c.out)
 	})
 	return strings.Join(outs, "\n"), known && len(outs) > 0
+}
+
+// plainWordRe is a word that needs no quotes on a command line.
+var plainWordRe = regexp.MustCompile(`^[A-Za-z0-9_./:=@%+,^-]+$`)
+
+// renderLine writes a token line back as a command line.
+func renderLine(toks []Token) string {
+	parts := make([]string, len(toks))
+	for i, t := range toks {
+		switch {
+		case t.Op || plainWordRe.MatchString(t.Text):
+			parts[i] = t.Text
+		default:
+			parts[i] = quoteWords([]string{t.Text})
+		}
+	}
+	return strings.Join(parts, " ")
 }
 
 // printed is what the command c prints, when komando can know it: the
 // words of echo or printf, the input cat (with no file) and tee pass on,
 // and a string that stands alone, which PowerShell prints.
 func printed(c lineCommand) (string, bool) {
-	if len(c.words) == 0 {
+	if len(c.words) == 1 && c.words[0].Quoted {
+		return strings.TrimSuffix(strings.TrimPrefix(c.words[0].Text, "@\n"), "\n@"), true // 'text', or @' here-string '@
+	}
+	args, _, _ := unwrap(wordTexts(c.words))
+	if len(args) == 0 {
 		return "", false
 	}
-	words := wordTexts(c.words[1:])
-	switch strings.ToLower(path.Base(c.words[0].Text)) {
+	words := args[1:]
+	switch strings.ToLower(path.Base(args[0])) {
 	case "echo":
 		for len(words) > 0 && (words[0] == "-n" || words[0] == "-e" || words[0] == "-E" || words[0] == "-ne" || words[0] == "-en") {
 			words = words[1:]
@@ -117,14 +221,11 @@ func printed(c lineCommand) (string, bool) {
 	case "printf":
 		return printfOutput(words), true
 	case "cat":
-		if len(operands(words)) == 0 || len(operands(words)) == 1 && operands(words)[0] == "-" {
+		if ops := operands(words); len(ops) == 0 || len(ops) == 1 && ops[0] == "-" {
 			return c.input, c.known
 		}
 	case "tee":
 		return c.input, c.known
-	}
-	if len(c.words) == 1 && c.words[0].Quoted {
-		return strings.TrimSuffix(strings.TrimPrefix(c.words[0].Text, "@\n"), "\n@"), true // 'text', or @' here-string '@
 	}
 	return "", false
 }
@@ -132,11 +233,13 @@ func printed(c lineCommand) (string, bool) {
 // printfOutput is what printf FORMAT ARGS prints, closely enough to read
 // it: \n and \t in the format, each % conversion an argument as written
 // (%b with its \n too), and the format again while arguments are left.
+// Output that grows past twice its words and 64 KiB is unreadableMark.
 func printfOutput(words []string) string {
 	if len(words) == 0 {
 		return ""
 	}
 	format, args := words[0], words[1:]
+	limit := 64<<10 + 2*len(strings.Join(words, " "))
 	var b strings.Builder
 	for {
 		used := false
@@ -169,6 +272,9 @@ func printfOutput(words []string) string {
 				b.WriteByte(c)
 			}
 		}
+		if b.Len() > limit {
+			return unreadableMark
+		}
 		if len(args) == 0 || !used {
 			return b.String()
 		}
@@ -187,33 +293,50 @@ func (c lineCommand) scripts() []string {
 			eval = i
 		}
 	}
-	if eval >= 0 && len(c.words) > eval+1 {
-		found = append(found, strings.Join(wordTexts(c.words[eval+1:]), " "))
+	switch rest := c.words[min(eval+1, len(c.words)):]; {
+	case eval < 0 || len(rest) == 0:
+	case len(rest) == 1:
+		found = append(found, wordValue(rest[0]))
+	default:
+		found = append(found, strings.Join(wordTexts(rest), " "))
 	}
-	if shell >= 0 {
-		found = append(found, c.shellText(path.Base(c.words[shell].Text), c.words[shell+1:])...)
+	if shell >= 0 { // sh -c, also after xargs or find -exec
+		found = append(found, c.shellScript(path.Base(c.words[shell].Text), c.words[shell+1:])...)
 	}
-	for i := 0; i+1 < len(c.words); i++ { // source FILE, . FILE
-		if w := c.words[i]; !w.Quoted && (w.Text == "source" || w.Text == ".") {
-			found = append(found, c.fileText(c.words[i+1])...)
-		}
-	}
-	if s, ok := c.runText(); ok {
-		found = append(found, s)
+	found = append(found, c.runText()...)
+	if len(c.words) > 0 && isSub(c.words[0], false) { // $( ) in command position runs what it prints
+		found = append(found, subScript(c.words[0].Proc))
 	}
 	return append(found, scriptBlocks(c.words)...)
 }
 
-// shellText is the text the shell name runs with the words args: the text
-// after -c (and with its arguments filled in), else its input or the file
-// it runs, when komando can know them.
-func (c lineCommand) shellText(name string, args []Token) []string {
-	words := wordTexts(args)
-	if s, params, ok := ShellScript(name, words); ok {
-		if len(params) > 0 {
-			return []string{s, FillParams(s, params)}
+// shellScript is the text after -c of the shell name with the words args,
+// and with its arguments filled in. A -c text that is one $( ) is its
+// script (subScript).
+func (c lineCommand) shellScript(name string, args []Token) []string {
+	s, params, ok := ShellScript(name, wordTexts(args))
+	if !ok {
+		return nil
+	}
+	if s == Sub {
+		for _, a := range args {
+			if isSub(a, false) {
+				return []string{subScript(a.Proc)}
+			}
 		}
-		return []string{s}
+	}
+	if len(params) > 0 {
+		return []string{s, FillParams(s, params)}
+	}
+	return []string{s}
+}
+
+// shellFeed is what the shell name, as the program of a command, runs
+// from the words args without -c: the file it runs, or its input.
+func (c lineCommand) shellFeed(name string, args []Token) []string {
+	words := wordTexts(args)
+	if _, _, ok := ShellScript(name, words); ok {
+		return nil // the -c text is read by scripts
 	}
 	if f := shellFile(name, words); f >= 0 {
 		return c.fileText(args[f])
@@ -224,13 +347,16 @@ func (c lineCommand) shellText(name string, args []Token) []string {
 	return nil
 }
 
+// stdinNames are the names of a command's own input as a file.
+var stdinNames = map[string]bool{"/dev/stdin": true, "/dev/fd/0": true, "/proc/self/fd/0": true}
+
 // fileText is the text of the file f a shell or source runs: the output
-// of a <( ), or the command's input when f is /dev/stdin.
+// of a <( ), or the command's input when f names it.
 func (c lineCommand) fileText(f Token) []string {
-	if s, ok := procOutput(f); ok {
-		return []string{s}
+	if isSub(f, true) {
+		return []string{subScript(f.Proc)}
 	}
-	if f.Text == "/dev/stdin" && c.known {
+	if stdinNames[f.Text] && c.known {
 		return []string{c.input}
 	}
 	return nil
@@ -263,28 +389,36 @@ func shellFile(name string, args []string) int {
 	return -1
 }
 
-// scriptBlocks are the PowerShell script blocks among the words of a
-// command after its program ({ Remove-Item $_ }, {Get-Item x}): code that
-// ForEach-Object, Invoke-Command and others run. A { after a keyword or
-// another { is a shell's group, read as words already.
+// psBlockPrograms are PowerShell's short names that take a script block.
+var psBlockPrograms = map[string]bool{"%": true, "?": true, "foreach": true, "where": true, "icm": true}
+
+// cmdletName: a PowerShell command, Verb-Noun, or a short name above.
+var cmdletName = regexp.MustCompile(`^[A-Za-z]+-[A-Za-z]+$`)
+
+// scriptBlocks are the script blocks among the words of a PowerShell
+// command ({ Remove-Item $_ }, {Get-Item x}): code that ForEach-Object,
+// Invoke-Command and others run. One pass: a block runs from a word that
+// starts with { to the next that ends with }; one never closed is text.
 func scriptBlocks(words []Token) []string {
+	if len(words) < 2 || !psBlockPrograms[strings.ToLower(words[0].Text)] && !cmdletName.MatchString(words[0].Text) {
+		return nil
+	}
 	var found []string
+	start := -1
 	for i := 1; i < len(words); i++ {
-		if w := words[i]; w.Quoted || w.Brace || !strings.HasPrefix(w.Text, "{") || cmdKeywords[words[i-1].Text] {
+		w := words[i]
+		if start < 0 && (w.Quoted || w.Brace || !strings.HasPrefix(w.Text, "{")) {
 			continue
 		}
-		var block []string
-		for j := i; j < len(words); j++ {
-			t := words[j].Text
-			if j == i {
-				t = t[1:]
-			}
-			block = append(block, strings.TrimSuffix(t, "}"))
-			if strings.HasSuffix(t, "}") { // a block that is not closed is not code
-				found = append(found, strings.Join(block, " "))
-				i = j
-				break
-			}
+		if start < 0 {
+			start = i
+		}
+		if t := w.Text; strings.HasSuffix(t, "}") && (i > start || len(t) > 1) {
+			block := wordTexts(words[start : i+1])
+			block[0] = block[0][1:]
+			block[len(block)-1] = strings.TrimSuffix(block[len(block)-1], "}")
+			found = append(found, strings.Join(block, " "))
+			start = -1
 		}
 	}
 	return found
@@ -296,237 +430,4 @@ func wordTexts(toks []Token) []string {
 		out[i] = t.Text
 	}
 	return out
-}
-
-// runText is the text the program of c, wrappers taken off, runs in a
-// shell, cmd or PowerShell: env -S, ssh, flock -c, watch, script, at,
-// trap, cmd /c, powershell -Command and Invoke-Expression.
-func (c lineCommand) runText() (string, bool) {
-	args := wordTexts(c.words)
-	for range wrapperLimit + 1 {
-		for len(args) > 0 && isAssignment(args[0]) {
-			args = args[1:]
-		}
-		if len(args) == 0 {
-			return "", false
-		}
-		if s, ok := c.programText(strings.ToLower(path.Base(args[0])), args[1:]); ok {
-			return s, true
-		}
-		inner, _, wrapped := unwrapOne(args)
-		if !wrapped {
-			return "", false
-		}
-		args = inner
-	}
-	return "", false
-}
-
-// programText is the text the program name runs with the words args, as
-// a command line; ok is false for any other program.
-func (c lineCommand) programText(name string, args []string) (string, bool) {
-	switch name {
-	case "env":
-		return envSplit(args)
-	case "ssh":
-		return sshText(args, c.input, c.known)
-	case "flock":
-		return flockText(args)
-	case "watch":
-		return watchText(args)
-	case "script":
-		return scriptText(args)
-	case "at", "batch": // they run their input in sh later, unless -f names a file
-		if !slices.ContainsFunc(args, func(a string) bool { return strings.HasPrefix(a, "-") && strings.Contains(a, "f") }) {
-			return c.input, c.known
-		}
-	case "trap": // trap TEXT SIGNALS runs TEXT when a signal comes
-		if len(args) > 1 && !strings.HasPrefix(args[0], "-") {
-			return args[0], true
-		}
-	case "cmd", "cmd.exe":
-		rest := cmdScript(args)
-		return strings.Join(rest, " "), len(rest) > 0
-	case "powershell", "powershell.exe", "pwsh", "pwsh.exe":
-		for i, a := range args {
-			if psParam(a, "command") {
-				return c.psText(args[i+1:])
-			}
-		}
-	case "iex", "invoke-expression":
-		if len(args) > 0 && psParam(args[0], "command") {
-			args = args[1:]
-		}
-		return c.psText(args)
-	}
-	return "", false
-}
-
-// psText is the text PowerShell runs from the words args of -Command or
-// Invoke-Expression: their words, or its input for - or none.
-func (c lineCommand) psText(args []string) (string, bool) {
-	if len(args) == 0 || len(args) == 1 && args[0] == "-" {
-		return c.input, c.known
-	}
-	return strings.Join(args, " "), true
-}
-
-// psParam: a is the PowerShell parameter name, or a start of it (-c,
-// -com), in any case.
-func psParam(a, name string) bool {
-	return len(a) > 1 && a[0] == '-' && strings.HasPrefix(name, strings.ToLower(a[1:]))
-}
-
-// optionGroup reads a group of short options (-iS, -p22, -uNAME): the
-// first letter in valued takes a value, glued to it or the next word. has
-// says that letter is want; next that its value is the next word.
-func optionGroup(group, valued string, want byte) (value string, has, next bool) {
-	for j := 1; j < len(group); j++ {
-		if strings.IndexByte(valued, group[j]) < 0 {
-			continue
-		}
-		rest := group[j+1:]
-		return rest, group[j] == want, rest == ""
-	}
-	return "", false, false
-}
-
-// envSplit: env -S TEXT (-STEXT, --split-string=TEXT) splits TEXT into
-// words and runs them, with env's words after it. The text is env with
-// those words, so its settings and options come off as usual.
-func envSplit(args []string) (string, bool) {
-	for i := 0; i < len(args); i++ {
-		a := args[i]
-		s, found := "", false
-		switch {
-		case a == "--":
-			return "", false
-		case a == "--split-string" && i+1 < len(args):
-			s, found, i = args[i+1], true, i+1
-		case strings.HasPrefix(a, "--split-string="):
-			s, found = strings.TrimPrefix(a, "--split-string="), true
-		case a == "--unset" || a == "--chdir":
-			i++
-		case strings.HasPrefix(a, "--") || isAssignment(a):
-		case len(a) > 1 && a[0] == '-':
-			v, has, next := optionGroup(a, "uCS", 'S')
-			if next && i+1 < len(args) {
-				i++
-				v = args[i]
-			}
-			s, found = v, has
-		default:
-			return "", false
-		}
-		if found {
-			return "env " + s + " " + quoteWords(args[i+1:]), true
-		}
-	}
-	return "", false
-}
-
-// quoteWords puts each word in single quotes, for a command line.
-func quoteWords(words []string) string {
-	q := make([]string, len(words))
-	for i, w := range words {
-		q[i] = "'" + strings.ReplaceAll(w, "'", `'\''`) + "'"
-	}
-	return strings.Join(q, " ")
-}
-
-// sshValued are ssh's options that take a value.
-const sshValued = "BbcDEeFIiJLlmOoPpQRSWw"
-
-// sshText: ssh [OPTIONS] HOST WORDS runs WORDS, joined, in the server's
-// shell; with no words, the server's shell runs ssh's input.
-func sshText(args []string, input string, known bool) (string, bool) {
-	for i := 0; i < len(args); i++ {
-		a := args[i]
-		switch {
-		case a == "--" && i+1 < len(args):
-			return sshCommand(args[i+2:], input, known)
-		case len(a) > 1 && a[0] == '-':
-			if _, _, next := optionGroup(a, sshValued, 0); next {
-				i++
-			}
-		default:
-			return sshCommand(args[i+1:], input, known)
-		}
-	}
-	return "", false
-}
-
-func sshCommand(words []string, input string, known bool) (string, bool) {
-	if len(words) == 0 {
-		return input, known
-	}
-	return strings.Join(words, " "), true
-}
-
-// flockText: flock [OPTIONS] FILE -c TEXT runs TEXT in sh.
-func flockText(args []string) (string, bool) {
-	for i := 0; i < len(args); i++ {
-		a := args[i]
-		switch {
-		case a == "--timeout" || a == "--wait" || a == "--conflict-exit-code":
-			i++
-		case a == "--":
-			return flockCommand(args[i+1:])
-		case strings.HasPrefix(a, "-") && len(a) > 1:
-			if _, _, next := optionGroup(a, "wE", 0); next && a[1] != '-' {
-				i++
-			}
-		default:
-			return flockCommand(args[i:])
-		}
-	}
-	return "", false
-}
-
-// flockCommand reads FILE -c TEXT.
-func flockCommand(args []string) (string, bool) {
-	if len(args) > 2 && (args[1] == "-c" || args[1] == "--command") {
-		return args[2], true
-	}
-	return "", false
-}
-
-// watchText: watch [OPTIONS] WORDS runs WORDS, joined, in sh.
-func watchText(args []string) (string, bool) {
-	for i := 0; i < len(args); i++ {
-		a := args[i]
-		switch {
-		case a == "--":
-			return strings.Join(args[i+1:], " "), i+1 < len(args)
-		case a == "--interval" || a == "--equexit":
-			i++
-		case strings.HasPrefix(a, "--"):
-		case len(a) > 1 && a[0] == '-':
-			if _, _, next := optionGroup(a, "nq", 0); next {
-				i++
-			}
-		default:
-			return strings.Join(args[i:], " "), true
-		}
-	}
-	return "", false
-}
-
-// scriptText: script -c TEXT (--command) runs TEXT in a shell, and BSD's
-// script [OPTIONS] FILE WORDS runs WORDS.
-func scriptText(args []string) (string, bool) {
-	for i, a := range args {
-		switch {
-		case (a == "-c" || a == "--command") && i+1 < len(args):
-			return args[i+1], true
-		case strings.HasPrefix(a, "--command="):
-			return strings.TrimPrefix(a, "--command="), true
-		}
-	}
-	for i, a := range args {
-		if !strings.HasPrefix(a, "-") {
-			return strings.Join(args[i+1:], " "), i+1 < len(args)
-		}
-	}
-	return "", false
 }
