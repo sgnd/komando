@@ -23,6 +23,13 @@ func foldCase(s string) string {
 // l -> ~/.ssh/sub is ~/.ssh/x), not from proj as filepath.Clean says. The
 // parts that do not exist yet are added as they are written.
 func kernelPath(p string) string {
+	hops := maxLinkHops
+	return kernelPathHops(p, &hops)
+}
+
+// kernelPathHops is kernelPath with the links to places not made yet it
+// may still follow (realPathHops).
+func kernelPathHops(p string, hops *int) string {
 	if !filepath.IsAbs(p) {
 		return filepath.Clean(p)
 	}
@@ -41,6 +48,10 @@ func kernelPath(p string) string {
 		if !missing {
 			if r, err := evalLinks(next); err == nil {
 				cur = r
+				continue
+			}
+			if r := realPathHops(next, hops); r != next {
+				cur = r // a link to a place not made yet (realPath)
 				continue
 			}
 			missing = true
@@ -150,9 +161,25 @@ func nextDir(cl *call, args []string, home, cwd string) string {
 
 // cdTarget is the folder cd ARGS, words of a line with vars, moves to from
 // cwd (nextDir). A word with more than one value or one the guard cannot
-// read, and a relative name CDPATH can send elsewhere, give lostDir.
+// read, and a relative name CDPATH can send elsewhere, give lostDir; so do
+// two folder words (zsh's cd OLD NEW puts NEW for OLD in the folder's
+// name) and +N or -N (a folder on the stack). cd alone goes to the HOME
+// the line gave it (cdHome).
 func cdTarget(cl *call, args []string, vars lineVars, home, cwd string) string {
-	dirs := slices.Clone(args)
+	dirs := cdDirs(args)
+	switch {
+	case len(dirs) > 1, len(dirs) == 1 && stackWord.MatchString(dirs[0]):
+		return lostDir
+	case len(dirs) == 0:
+		h, ok := cdHome(cl, vars, home, cwd)
+		switch {
+		case !ok:
+			return lostDir
+		case h == "":
+			return cwd // an empty HOME: cd stays
+		}
+		return nextDir(cl, []string{h}, home, cwd)
+	}
 	_, cdpath := vars["CDPATH"]
 	cdpath = cdpath || cl.getenv("CDPATH") != ""
 	for k, a := range dirs {
@@ -166,6 +193,110 @@ func cdTarget(cl *call, args []string, vars lineVars, home, cwd string) string {
 		}
 	}
 	return nextDir(cl, dirs, home, cwd)
+}
+
+// cdOption is an option word of cd or pushd: -L, -P, -e, -@ (bash), -q,
+// -s (zsh) and pushd's -n.
+var cdOption = regexp.MustCompile(`^-[LPe@qsn]+$`)
+
+// stackWord is cd's or pushd's +N or -N: a folder on the stack.
+var stackWord = regexp.MustCompile(`^[+-][0-9]+$`)
+
+// cdDirs are the folder words of cd ARGS (or pushd's): the words after its
+// options and --.
+func cdDirs(args []string) []string {
+	var dirs []string
+	opts := true
+	for _, a := range args {
+		switch {
+		case opts && a == "--":
+			opts = false
+		case opts && cdOption.MatchString(a):
+		default:
+			dirs = append(dirs, a)
+		}
+	}
+	return dirs
+}
+
+// cdHome is the folder cd alone goes to, and whether the guard knows it:
+// the HOME in front of the cd (cdHomeVar), else the HOME the line set,
+// else the account's home folder.
+func cdHome(cl *call, vars lineVars, home, cwd string) (string, bool) {
+	vals, ok := vars[cdHomeVar]
+	if ok {
+		ok = vals != nil
+	} else {
+		vals, ok = vars.values(cl, "HOME", home, cwd)
+	}
+	if !ok || len(vals) != 1 {
+		return "", false
+	}
+	return vals[0], true
+}
+
+// prefixValue is the value the NAME=value words in front of a program
+// (words, up to and with the program) give name, and whether they set it.
+// NAME+=value adds to the value before.
+func prefixValue(words []string, name string) (string, bool) {
+	val, set := "", false
+	for _, w := range words {
+		if !envAssign.MatchString(w) {
+			continue
+		}
+		if v, ok := strings.CutPrefix(w, name+"="); ok {
+			val, set = v, true
+		} else if v, ok := strings.CutPrefix(w, name+"+="); ok {
+			if !set {
+				val = "${" + name + "}"
+			}
+			val, set = val+v, true
+		}
+	}
+	return val, set
+}
+
+// tilde is the word w with each ~ the shell reads as the home folder (at
+// its start, after the = of NAME=, after a : of NAME=a:b) written as
+// ${HOME}, when the line set HOME or ran code that can set any variable.
+// Else w stays, and guardPathOn reads ~ as the account's home folder.
+func (v lineVars) tilde(w string) string {
+	_, set := v["HOME"]
+	_, any := v[anyVar]
+	if !set && !any {
+		return w
+	}
+	starts := []int{0}
+	if m := nameEquals.FindStringIndex(w); m != nil {
+		starts = append(starts, m[1])
+		for i := m[1]; i < len(w); i++ {
+			if w[i] == ':' {
+				starts = append(starts, i+1)
+			}
+		}
+	}
+	for k := len(starts) - 1; k >= 0; k-- { // from the end: the starts before stay where they are
+		i := starts[k]
+		if i < len(w) && w[i] == '~' && (i+1 == len(w) || w[i+1] == '/' || k > 0 && w[i+1] == ':') {
+			w = w[:i] + "${HOME}" + w[i+1:]
+		}
+	}
+	return w
+}
+
+// nameEquals is the NAME= or NAME+= at the start of a word.
+var nameEquals = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*\+?=`)
+
+// homeReadings are the ways the guard reads the word w's ~: as the HOME
+// the line set (tilde) and as the account's home folder. bash 5.3 reads a
+// ~ in a command of the shell itself with the HOME the shell started
+// with, even after the line set HOME; sh, zsh and bash 3.2 read it with
+// the new one. One reading when w has no such ~ or the line kept HOME.
+func (v lineVars) homeReadings(w string) []string {
+	if t := v.tilde(w); t != w {
+		return []string{t, w}
+	}
+	return []string{w}
 }
 
 // lineVars are the values the variables a shell line sets may have for its
@@ -193,6 +324,10 @@ const (
 	aliasVar     = "\x00alias"
 	aliasFrom    = "\x00alias-from"
 	inUseVar     = "\x00in-use"
+	// cdHomeVar holds the HOME a NAME=value word gives the program in
+	// front of which it stands (HOME=DIR cd): cd alone goes there, and a
+	// shell's script has it as its HOME
+	cdHomeVar = "\x00cd-home"
 )
 
 // aliasAt notes that the command of a line that ends at end can make a
@@ -257,6 +392,24 @@ const maxValues = 64
 // and as empty. A variable's value also gives the fields the shell may
 // split it into.
 func (v lineVars) expand(cl *call, w, home, cwd string) (words []string, known bool) {
+	known = true
+	for _, r := range v.homeReadings(w) {
+		x, k := v.expandWord(cl, r, home, cwd)
+		known = known && k
+		for _, y := range x {
+			if !slices.Contains(words, y) {
+				words = append(words, y)
+			}
+		}
+	}
+	if len(words) > maxValues {
+		words, known = words[:maxValues], false
+	}
+	return words, known
+}
+
+// expandWord is expand for a word whose ~ is read one way (homeReadings).
+func (v lineVars) expandWord(cl *call, w, home, cwd string) (words []string, known bool) {
 	known = !strings.Contains(w, unknownOutput)
 	w = strings.ReplaceAll(w, unknownOutput, "")
 	for rest := w; known; {
@@ -309,6 +462,21 @@ func (v lineVars) expand(cl *call, w, home, cwd string) (words []string, known b
 // when it cannot say where those parts are (a ${ it does not read to its },
 // a zsh value form, an IFS it cannot know, too many values).
 func (v lineVars) shapes(cl *call, w, home, cwd string) (shapes []string, ok bool) {
+	ok = true
+	for _, r := range v.homeReadings(w) {
+		x, k := v.shapesWord(cl, r, home, cwd)
+		ok = ok && k
+		for _, y := range x {
+			if !slices.Contains(shapes, y) {
+				shapes = append(shapes, y)
+			}
+		}
+	}
+	return shapes, ok
+}
+
+// shapesWord is shapes for a word whose ~ is read one way (homeReadings).
+func (v lineVars) shapesWord(cl *call, w, home, cwd string) (shapes []string, ok bool) {
 	for rest := w; ; {
 		j := strings.Index(rest, "${")
 		if j < 0 {
