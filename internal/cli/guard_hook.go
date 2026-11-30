@@ -633,7 +633,9 @@ func checkSelfWrite(cl *call, line, seg, base string, args []string, home, cwd, 
 			why = guardGlobWhy(cl, a, home, cwd)
 		}
 		if why != "" && !(why == komandoNamedWhy && komandoWordHarmless(line, p)) {
-			return refuseSelf(a, why)
+			d := refuseSelf(a, why)
+			d.Reason += valueHint(line, why)
+			return d
 		}
 	}
 	return allow()
@@ -671,6 +673,19 @@ func checkWholeLine(line string) guardDecision {
 
 // komandoNamedWhy is guardSelfWhy's reason for a file named komando.
 const komandoNamedWhy = "a program named komando, which a guard hook could run in place of komando"
+
+// komandoValueHint tells an agent what to do when a variable on the line
+// keeps harmlessKomandoLine from clearing a word named komando.
+const komandoValueHint = " A variable on the line is read as written: write its value out in place of the variable."
+
+// valueHint is komandoValueHint when why is komandoNamedWhy and the line
+// holds a variable or an expansion, else "".
+func valueHint(line, why string) string {
+	if why == komandoNamedWhy && strings.Contains(line, "$") {
+		return komandoValueHint
+	}
+	return ""
+}
 
 // selfWayOut is what an AI agent does instead of changing a guard file:
 // a program it builds gets another name; anything else is the user's.
@@ -710,7 +725,7 @@ var namesGuardFile = regexp.MustCompile(`(?i)\.claude[/\\]settings[^/\\\s'"]*\.j
 
 // komandoPathWord is a word of a line that ends in /komando or
 // /komando.exe (or \komando on Windows).
-var komandoPathWord = regexp.MustCompile(`(?i)([^\s'"=;&|()<>,]*[/\\]komando(\.exe)?)(["'\s;&|)<>,]|$)`)
+var komandoPathWord = regexp.MustCompile(`(?i)([^\s'"=;&|()<>,]*[/\\]komando(\.exe)?)(["'\s;&|)<>,}\]` + "`" + `]|$)`)
 
 var komandoWord = regexp.MustCompile(`(?i)\bkomando\b`)
 
@@ -762,7 +777,9 @@ func checkGuardFileNamed(cl *call, line, base string, args []string, home, cwd s
 		}
 		p := guardPathAt(cl, w, home, cwd)
 		if why := guardSelfWhy(p); why != "" && !(why == komandoNamedWhy && komandoWordHarmless(line, p)) {
-			return refuse(m[1], why)
+			d := refuse(m[1], why)
+			d.Reason += valueHint(line, why)
+			return d
 		}
 	}
 	if b := strings.TrimSuffix(strings.ToLower(base), ".exe"); inlineCode[b] || strings.HasPrefix(b, "python3.") {

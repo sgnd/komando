@@ -20,6 +20,7 @@ its highlights; the sections below them give the details. Versions follow
 
 ### Changed
 
+- The guard no longer clears a line that names a file called `komando` when the line holds a variable or an expansion (a `for` loop over plain words is the one exception), sets a variable with `printf -v`, or names the file inside `${...}` or backticks. The refusal tells the agent to write the value out in place of the variable.
 - **Breaking:** `host ssh shell` comes back to a shell session with `--resume ID`, not `--attach`: `--attach` is now only `host ssh exec`'s (a list of session IDs), so one flag name has one type. No alias is kept; shell sessions are not built yet, so nothing ran with the old flag.
 - On Linux and BSD the approval window and the password window of a `--login ask` server show their text in a window of its own, with a second window for the approval code or the password. Both windows carry the same request tag in their title, and a second request opens its windows only after the first has closed both of its own. The answer counts only while the text window is still open: closing it, or Deny or Cancel in either window, is a no.
 - komando starts faster as commands are added: a run prepares only the commands its line names (and lists their sub-commands), not every command. `komando schema` still reads every command. A command that was not prepared runs nothing and stops with `PREPARE_FAILED`, a bug to report.

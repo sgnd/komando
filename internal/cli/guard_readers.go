@@ -394,26 +394,37 @@ func komandoWordHarmless(line, p string) bool {
 }
 
 // harmlessKomandoLine is a line that creates no file by a name it holds:
-// no redirect, no command or process substitution, no variable set, and
-// every command a reader, a for loop's list, or gh or git in a form that
-// only reads (ghReadsOnly, gitReadsOnly).
+// no redirect, no command or process substitution, no variable set, no
+// word that holds an expansion (the guard reads a word as written, so a
+// flag or a command group could hide in it), and every command a reader,
+// a for loop's list, or gh or git in a form that only reads (ghReadsOnly,
+// gitReadsOnly). A for loop over plain words may stand for each of them
+// in a later word (for n in 1 2; do gh pr view $n -R sgnd/komando; done).
 func harmlessKomandoLine(line string) bool {
 	if len(redirectFiles(line)) > 0 || strings.ContainsAny(line, "`") || strings.Contains(line, "$(") ||
 		strings.Contains(line, "<(") || strings.Contains(line, ">(") {
 		return false
 	}
+	loopVars := map[string]bool{}
 	for _, seg := range splitShell(line) {
 		words := shellWords(dropRedirects(seg)) // <in may stand before the program
 		if len(words) > 0 && words[0] == "for" {
-			continue // for NAME in WORDS: a list, not a command
+			// for NAME in WORDS: a list, not a command
+			if !noteLoop(words, loopVars) {
+				return false
+			}
+			continue
 		}
 		for _, w := range words {
-			if envAssign.MatchString(w) {
+			if envAssign.MatchString(w) || !expandsOnly(w, loopVars) {
 				return false
 			}
 		}
 		prog, args := program(words)
 		base := filepath.Base(prog)
+		if len(setNames(base, args)) > 0 {
+			return false // printf -v NAME, read, mapfile: a later word reads the value
+		}
 		switch {
 		case prog == "" || readsOnly(base, args):
 		case base == "gh" && ghReadsOnly(args):
@@ -422,6 +433,53 @@ func harmlessKomandoLine(line string) bool {
 		default:
 			return false
 		}
+	}
+	return true
+}
+
+// noteLoop reads the words of a for loop's head (for NAME in WORDS) and
+// notes NAME as a variable of plain words when every word of the list is
+// plain (plainLoopWord). It is false when the list holds an expansion.
+func noteLoop(words []string, loopVars map[string]bool) bool {
+	if len(words) < 4 || words[2] != "in" || !varName.MatchString(words[1]) {
+		return !slices.ContainsFunc(words, func(w string) bool { return strings.Contains(w, "$") })
+	}
+	plain := true
+	for _, w := range words[3:] {
+		if strings.Contains(w, "$") {
+			return false
+		}
+		plain = plain && plainLoopWord(w)
+	}
+	if plain {
+		loopVars[words[1]] = true
+	}
+	return true
+}
+
+// plainLoopWord is a word of a for loop's list that cannot stand for a
+// flag, a path or a gh form that writes a file: one word (no space, so the
+// shell cannot split it), no glob, brace or ~, no leading -, and not a
+// word ghReadsOnly refuses.
+func plainLoopWord(w string) bool {
+	return w != "" && !strings.ContainsAny(w, "*?[{~ \t\n") && !strings.HasPrefix(w, "-") && !ghWritesLocal(w)
+}
+
+// loopRef is a plain reference to a variable: $NAME or ${NAME}.
+var loopRef = regexp.MustCompile(`^\$(?:([A-Za-z_][A-Za-z0-9_]*)|\{([A-Za-z_][A-Za-z0-9_]*)\})`)
+
+// expandsOnly says whether every expansion in the word w is a plain
+// reference to a variable of loopVars; a word with no $ passes.
+func expandsOnly(w string, loopVars map[string]bool) bool {
+	for i := 0; i < len(w); i++ {
+		if w[i] != '$' {
+			continue
+		}
+		m := loopRef.FindStringSubmatch(w[i:])
+		if m == nil || !loopVars[m[1]+m[2]] {
+			return false
+		}
+		i += len(m[0]) - 1
 	}
 	return true
 }
@@ -546,12 +604,17 @@ func ghReadsOnly(args []string) bool {
 		return false
 	}
 	for _, a := range args[1:] {
-		switch {
-		case writesOutput(a), a == "download", a == "checkout", a == "cp", strings.Contains(a, "clone"):
+		if writesOutput(a) || ghWritesLocal(a) {
 			return false
 		}
 	}
 	return true
+}
+
+// ghWritesLocal is a gh word that makes a command write a local file:
+// download, checkout, cp, and any clone.
+func ghWritesLocal(a string) bool {
+	return a == "download" || a == "checkout" || a == "cp" || strings.Contains(a, "clone")
 }
 
 // gitReadOnlyCommands only read the repository and the remote.
