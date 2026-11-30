@@ -21,9 +21,12 @@ Rules that cannot change because of the contract:
   `komando schema` output is part of this: a change to a `flags[].type`,
   `default`, `kind`, `path` or `usage` value is listed in the release note
   (S-9.8), even when no field name changes.
-- **Error codes and exit codes stay** within an output contract
-  (`meta.contract`, 2 since one code each, C79). A removed or renamed code
-  raises the contract. Every new exit-code path on an existing command is
+- **Error codes, exit codes and command IDs stay** within an output
+  contract (`meta.contract`). A release that removes or renames one raises
+  the contract by one, in a minor release; `TestContractNumber`
+  (`internal/cli/contract_test.go`) fails until it does. The rule is in
+  [output.md](../features/output.md#will-my-scripts-keep-working). [code]
+  Every new exit-code path on an existing command is
   listed in the release note with a TestAgentGolden row.
 - **One command, one ID** (S-1.6). The success envelope, the error
   envelope, the audit log and every name-keyed table use the same string.
