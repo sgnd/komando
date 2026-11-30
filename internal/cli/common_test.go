@@ -61,7 +61,7 @@ func TestPolicyMACStopsCommands(t *testing.T) {
 func TestGuardScriptCallers(t *testing.T) {
 	// code lines only: common.go defines GuardScript, the others call it
 	// with lines komando wrote; runOps (modules_run.go) uses Guard
-	want := map[string]int{"common.go": 1, "pkg_security.go": 1, "docker_prune.go": 2}
+	want := map[string]int{"common.go": 1, "pkg_security.go": 1}
 	wantCheckScript := map[string]int{"common.go": 1}
 	files, err := filepath.Glob("*.go")
 	if err != nil {

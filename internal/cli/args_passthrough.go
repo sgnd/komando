@@ -9,7 +9,7 @@ import (
 )
 
 // Passthrough commands hand words to another program: host ssh exec,
-// docker exec/compose/raw, cluster kubernetes exec/shell/raw and cache redis raw and cache memcached raw (every
+// cluster kubernetes exec/shell/raw and cache redis raw and cache memcached raw (every
 // command whose Use has `-- COMMAND...` or `-- ARGS...`). komando reads its
 // own flags anywhere before `--`, so every word for the other program must
 // come after `--`: without it, `komando host ssh exec web1 apt-get install -y nginx`
