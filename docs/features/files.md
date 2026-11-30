@@ -460,7 +460,8 @@ komando copy backups:2026/ ./restore --sync                               # from
   5). Rename the object, or sync a prefix without it.
 - On a storage conn that keeps files in folders (SFTP, FTP), a prefix
   written with `/./` or `//` stops the sync before anything is copied or
-  deleted (`UNSAFE_PATH`). Write it as `a/b`.
+  deleted (`UNSAFE_PATH`). Write it as `a/b`. The folder in such a
+  conn's URL is read as one spelling (`srv//site` is `srv/site`).
 - A server folder may be written with `/./`, `//` or a trailing `/` or
   `/.`, and the SSH user's working folder as `.` or `./`: it is the same
   folder, and its files are named from it. A listing
