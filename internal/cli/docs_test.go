@@ -62,6 +62,58 @@ func checkRemovedCommands(t *testing.T, source, text string) {
 	}
 }
 
+// goneInDocs are old spellings that removedIDs does not cover, because the
+// word still exists elsewhere in the tree: `komando guide install` and
+// `komando guide uninstall` (now `komando agent skill install` and
+// `komando agent skill uninstall`; `guide` itself still prints the playbook),
+// and `dump` as a command (now `komando database KIND backup`). The first form
+// reads across a line break, as a wrapped sentence has it.
+var goneInDocs = []struct {
+	re  *regexp.Regexp
+	use string
+}{
+	{regexp.MustCompile(`(?:komando|\$K)\s+guide\s+(?:un)?install\b`), "komando agent skill install or uninstall"},
+	{regexp.MustCompile("`dump`|" + `(?:komando|\$K)\s+(?:db|database\s+\S+)\s+dump\b`), "komando database KIND backup"},
+}
+
+// checkGoneInDocs fails on every spelling of goneInDocs in text.
+func checkGoneInDocs(t *testing.T, source, text string) {
+	t.Helper()
+	for _, g := range goneInDocs {
+		for _, loc := range g.re.FindAllStringIndex(text, -1) {
+			line := strings.Count(text[:loc[0]], "\n") + 1
+			t.Errorf("%s:%d names a command that is gone (%q); the command is %s", source, line, strings.Join(strings.Fields(text[loc[0]:loc[1]]), " "), g.use)
+		}
+	}
+}
+
+// TestGoneInDocsPatternsCatch keeps checkGoneInDocs from passing empty: each
+// old spelling is caught, also wrapped over a line, and the new spelling is not.
+func TestGoneInDocsPatternsCatch(t *testing.T) {
+	for _, bad := range []string{
+		"run `komando guide install` once", "run `komando guide uninstall`", "komando guide\n  install sets it up",
+		"`dump` copies the file", strings.Join([]string{"komando", "db", "dump", "prod"}, " "), "komando database postgres dump prod",
+	} {
+		hit := false
+		for _, g := range goneInDocs {
+			hit = hit || g.re.MatchString(bad)
+		}
+		if !hit {
+			t.Errorf("no pattern catches %q", bad)
+		}
+	}
+	for _, good := range []string{
+		"komando agent skill install", "komando guide prints the playbook", "komando database sqlite backup --to a.db",
+		"the dump tool gets the password", "pg_dump runs on the server",
+	} {
+		for _, g := range goneInDocs {
+			if g.re.MatchString(good) {
+				t.Errorf("%q is read as a gone command", good)
+			}
+		}
+	}
+}
+
 // TestDocsNameNoRemovedCommand: no text an agent or a reader follows names a
 // removed command: the embedded guide and skill (and the skill in the
 // repository), AGENTS.md, README.md, CONTRIBUTING.md, SECURITY.md and every
@@ -86,6 +138,7 @@ func TestDocsNameNoRemovedCommand(t *testing.T) {
 			t.Fatal(err)
 		}
 		checkRemovedCommands(t, strings.TrimPrefix(filepath.ToSlash(f), "../../"), string(b))
+		checkGoneInDocs(t, strings.TrimPrefix(filepath.ToSlash(f), "../../"), string(b))
 	}
 }
 
