@@ -13,11 +13,49 @@ its highlights; the sections below them give the details. Versions follow
 ### Fixed
 
 - The refusals of `--ask-password` and `--ask-psk` no longer name a flag that does not exist (`--password-ref`, `--psk-ref`) or a `credential:NAME` form the flag does not take: given together with the flag that takes a saved secret, on an edit, the refusal names `--credential` or `--psk-credential`; the hints of the refusals when nobody can type the password and when the secret's name is already taken name the same flag and the name alone. A refusal of `--credential` together with `--unset credential` (and of the other credential flags) names the flags as typed.
+## [0.18.1] - 2026-12-01
+
+- The refusals of `--ask-password` and `--ask-psk` no longer name a flag that does not exist (`--password-ref`, `--psk-ref`) or a `credential:NAME` form the flag does not take: given together with the flag that takes a saved secret, on an edit, the refusal names `--credential` or `--psk-credential`; the hints of the refusals when nobody can type the password and when the secret's name is already taken name the same flag and the name alone. A refusal of `--credential` together with `--unset credential` (and of the other credential flags) names the flags as typed.
+### Added
+
+- The audit record of a command carries `asked: "lines"` when komando's own questions filled in the line. A line typed in full has no `asked` field.
+### Highlights
+
+- **Update every computer where an AI agent works with komando.** This patch closes more of what v0.18.0 named under Known issues for the agent guard: the guard follows each form of a directory command, and refuses komando run through `sudo` or `doas` without the variables that mark an AI agent. The guard is still a seatbelt against the mistakes of an AI agent, not a wall against an agent that works against you ([Safety](docs/features/safety.md#what-the-guard-is-for)). What it does not stop yet is listed under Known issues below.
+- **A patch release.** No command is renamed and the store stays in format 3. Update with `komando update` ([Update to v0.18.1](docs/features/install.md#update-to-v0181)).
+- Do not use `--delete` with a sync from object storage or SFTP, or between names that differ only by case on macOS and Windows, until a later patch: see Known issues.
 
 ### Security
 
-- Hardening of the agent guard (`komando guide guard`). Update every computer where an AI agent works with komando. The guard treats a run of komando through `sudo` or `doas` (directly, or through a shell or another program `sudo` or `doas` starts) as running without the variables that mark an AI agent, unless it can prove they are kept: `sudo -E` or `sudo --preserve-env` with no list, and no `-i`. It also reads the word after `env -P`, `-L` and `-U` (macOS) as that option's value, not as the program. It may refuse a few command lines it let through before; run komando without `sudo`, which it does not need on this computer.
-- The agent guard reads a relative name from the folder the shell is really in after each form of a directory command, also one with an option or a program in front of it. After a directory command whose folder it cannot know, it refuses a relative name with a protected part that a command reads, as it already did for one a command writes.
+- The agent guard treats komando run through `sudo` or `doas` (directly, or through a shell or another program that `sudo` or `doas` starts) as run without the variables that mark an AI agent, and refuses it, unless it can prove the variables are kept: `sudo -E` or `sudo --preserve-env` with no list, and no `-i`. A program the guard cannot name (`$K`) behind `sudo` is refused too. The guard also reads the word after `env -P`, `-L` and `-U` (macOS) as that option's value, not as the program. It may refuse a few command lines it let through before; run komando without `sudo`, which it does not need on this computer.
+- The agent guard reads a relative name from the folder the shell is really in after each form of a directory command. `pushd -n` only adds to the folder stack, so the shell stays where it was; so does `cd`, `chdir`, `pushd` or `popd` behind a program that runs outside the shell (`env`, `nohup`, `nice`, `timeout` and the other wrappers). An option no shell knows for the command, `command` before `cd`, and a `CDPATH` set in front of `cd` make the folder unknown. After a directory command whose folder it cannot know, the guard refuses a relative name that a command reads when a part of it names a protected folder or file, as it already did for a name a command writes; a recursive read there is also refused for the folder itself or one above it. The guard may refuse a few command lines it let through before; run such a line in your own terminal.
+
+### Fixed
+
+- The refusals of `--ask-password` and `--ask-psk` no longer name a flag that does not exist (`--password-ref`, `--psk-ref`) or a `credential:NAME` form the flag does not take: given together with the flag that takes a saved secret, on an edit, the refusal names `--credential` or `--psk-credential`; the hints of the refusals when nobody can type the password and when the secret's name is already taken name the same flag and the name alone. A refusal of `--credential` together with `--unset credential` (and of the other credential flags) names the flags as typed.
+- The docs no longer name commands that do not exist: `dump` where the command is `komando database KIND backup` (the databases page and the table of verbs), and `komando guide install` and `komando guide uninstall` where the commands are `komando agent skill install` and `komando agent skill uninstall`. A test now catches these spellings.
+
+### Corrected in the notes of 0.18.0
+
+- The notes of 0.18.0 named the built-in snippets `fs-cat` and `fs-list`. They do not exist. The 15 built-in snippets are `facts`, `facts-only`, `svc-list`, `svc-status`, `docker-ps`, `docker-images`, `docker-stats`, `docker-prune-preview`, `logs`, `docker-logs`, `pkg-upgradable`, `pkg-security`, `pkg-security-refresh`, `helm-list` and `helm-release`; `komando snippet list` shows them.
+- The Breaking lines of 0.18.0 did not list `fs`, `pkg`, `docker` and `logs`, and they were not removed: all four still answer in v0.18.0 and in v0.18.1. See Known issues.
+- The Known issues of 0.18.0 said the next patch closes four things. v0.18.1 closes one of them, the folder `pushd -n` leaves the shell in. The other three are not closed and are listed under Known issues below: a path that holds a space, an agent's settings folder moved by a variable, and a recursive read aimed directly at a credential folder. The two lines on `copy --sync` with `--delete` are not closed either.
+
+### Known issues
+
+- An AI agent's settings folder that a variable moves (`CLAUDE_CONFIG_DIR`, `CODEX_HOME`, `GEMINI_CLI_HOME`, `CURSOR_CONFIG_DIR`) is not protected: the guard, `komando agent skill install`, `komando doctor` and `komando update` know the default folder only.
+- The guard does not check a path that holds a space; on Windows this includes every path under a home folder whose name holds a space.
+- A recursive read aimed directly at a credential folder (the ssh folder, docker's folder, the GitHub CLI's folder) is not stopped.
+- Program text an agent gives to an interpreter on the command line (`python3 -c`, `perl -e`, `node -e`), and a script an agent writes and then runs, are not read as a write.
+- The commands that print a stored token (`gh auth token`, `git credential fill`, `kubectl config view --raw` and the like) are not stopped.
+- A hard link to a protected file is not always read as that file.
+- Command lines that go through a shell start file, through a `sudo` form the guard does not read, or through a word that is only put together while the line runs are not all stopped.
+- Do not use `copy --sync` with `--delete` from an SFTP source folder written with a double slash or a dot part (`//`, `/./`, a trailing `/.`) until a later patch.
+- Do not use `copy --sync` with `--delete` between names that differ only by case on macOS and Windows until a later patch.
+- `komando fs` (files on servers) still answers in v0.18.x. v0.19.0 removes it, with every caller, doc and test; a removal is a breaking change and does not come in a patch.
+- `komando pkg` (packages on servers) still answers in v0.18.x. v0.19.0 removes it, with every caller, doc and test.
+- `komando docker` still answers in v0.18.x. v0.19.0 removes it, with every caller, doc and test.
+- `komando logs` still answers in v0.18.x. v0.19.0 removes it, with every caller, doc and test.
 
 ## [0.18.0] - 2026-11-30
 
@@ -34,7 +72,7 @@ its highlights; the sections below them give the details. Versions follow
 - `komando credential key install SERVER --user NAME --public-key-file FILE [--from-address ADDRESS]` installs a phone's key for that user on one server, always behind komando's gate there (`restrict`, `command=` to the server's own `komando ssh-gate --here`, `from=` when given). A person at a terminal only. komando checks the key file, the user (never uid 0), and that the server's komando is owned by root, not writable by others, outside the home and has the server mode (`KEY_USER_INVALID`, `KOMANDO_MISSING`, `GATE_BINARY_INVALID`, `GATE_UNSUPPORTED`, `KEY_LINE_CONFLICT`).
 - `ssh-gate --here`, the gate's server mode for such a key: no write to the gate, `~/.ssh`, a shell start file or komando's own files by any name (`SSH_GATE_REFUSED`, naming the path), only readings and the package and file-read commands, no `exec` or other command that runs a program of your choosing, no dangerous command, no `--sudo`, no read of another user's home, and nothing at all as root. `ssh-gate status` reports `here`. Each record also goes to the server's system log. This version answers `ssh-gate status` only in server mode; the commands follow in a later release.
 - `komando policy edit RULE --off` switches a rule off, everywhere or with `--add-server` and `--add-group` only on those servers (a group as its servers are when you switch it); `--off=false` switches it on again everywhere, and `--rm-server` and `--rm-group` on those servers. komando asks first, naming the rule, the servers and what it will no longer stop; an AI agent's request opens the approval window, and for a rule that keeps the others working (such as `check-failed`, `decode-run` or `rm-root`) you type its name at a terminal. `policy show RULE`, `policy list`, `policy check` and `komando doctor` show every rule that is off, and the audit log keeps each switch with the servers before and after.
-- Built-in snippets for what some removed commands read are on by default: `facts`, `svc-list`, `svc-status`, `pkg-upgradable`, `pkg-security`, `fs-cat`, `fs-list`, `docker-ps` and more. `komando snippet list` shows all of them and what each runs.
+- Built-in snippets for what some removed commands read are on by default: `facts`, `svc-list`, `svc-status`, `pkg-upgradable`, `pkg-security`, `docker-ps` and more. `komando snippet list` shows all of them and what each runs.
 
 ### Changed
 
@@ -93,13 +131,11 @@ its highlights; the sections below them give the details. Versions follow
 
 - The approval and password windows pass their text to their helper program on standard input, or in a file of komando's own.
 - In the SQL of `database KIND query`, the approval window hides a password literal in user statements (`PASSWORD '...'`, `IDENTIFIED BY '...'`, `SET PASSWORD = '...'`, `WITH PASSWORD = '...'`) and a plain literal for a column whose name ends in a secret word (`token = '...'`, `api_key = '...'`, an `INSERT ... VALUES` item; `token_type` shows in clear), when each statement is a user statement or an `UPDATE`, `DELETE`, `SELECT` or `INSERT` with no function call, `CASE`, subquery or variable. They show as `[hidden]`; the rest shows in clear, and the statement runs as typed. The audit log keeps those literals as `***`.
-- Hardening of the agent guard (`komando guide guard`). Update every computer where an AI agent works with komando. The guard now reads the text a command line hands to a shell or to another program to run, with the same reader as the check of destructive commands, and refuses a line whose such text it cannot read to the end. It may refuse a few command lines it let through before; run such a line in your own terminal.
-- The agent guard (`komando guide guard`) refuses every spelling that prints the whole environment, and follows a folder word that holds a variable. Update every computer where an AI agent works with komando.
-- Hardening of the agent guard (`komando guide guard`). Update every computer where an AI agent works with komando. The guard reads a relative name of a line from the folder the shell is really in: after a `cd` that may fail or not run, it reads the name from each folder the shell may be in, and `~` and `cd` alone go to the `HOME` the line set. It may refuse a few command lines it let through before; run such a line in your own terminal.
+- The agent guard (`komando guide guard`) refuses the shell's own ways to print every variable (`env`, `printenv`, `set`, `export`, `declare`, `typeset`, and `ps` with the environment flag), and follows a folder word that holds a variable. A program an agent writes, or a value hidden on purpose, is not stopped. Update every computer where an AI agent works with komando.
 - Hardening of the check of destructive commands (`komando policy`). Update every computer where komando runs commands on servers. komando now reads more of the text a command line hands to a shell or to another program to run, so a rule may stop a few command lines it let through before; a line it cannot read to the end is refused (`check-failed`): run such a line in your own terminal.
 - A replace keeps the protected mark: a protected server, conn or VPN replaced by `import ... --overwrite` or `add --overwrite` (after a yes) stays protected. Before, it came back unprotected. Only its `edit` with `--protected=false` takes the mark away; `add --overwrite --protected=false` says so in a warning that names that edit.
 - The agent guard and komando's own writers check a protected folder or file by where it really is, not only by its name: when `~/.aws`, `~/.ssh`, `~/.config`, an agent's settings folder or its hook settings file is a link (a dotfiles manager makes such links), or a file ssh, kubectl, gpg, docker or the cloud tools read in such a folder is one (`~/.ssh/config` a link into a dotfiles repo), a write where it leads is refused as a write to the name is, also when that place is not made yet, and a read there of a file with credentials (the kube config, the aws credentials, docker's `config.json`), also a recursive read of a folder that holds it, is refused as a read by the name is. If your protected folders are links, update every computer where an AI agent works with komando.
-- The agent guard refuses an AI agent's write to any file in the ssh folder, docker's folder, komando's folder and the credential stores, files it may read there (an ssh config, `known_hosts`, `authorized_keys`, a public key) too, and to an agent's hook scripts (the `hooks` folder in its settings folder). It keeps the GitHub CLI's hosts file from an agent's reads. komando's own writers also keep the home's secret dot files (`.npmrc`, `.pgpass`, `.my.cnf`, `.pypirc`, `.env`).
+- The agent guard refuses an AI agent's write, by the ordinary commands that write (an edit, a redirect, `tee`, `cp`, `mv`, `ln`, `sed -i`, `rm`) and by its Write and Edit tools, to any file in the ssh folder, docker's folder, komando's folder and the credential stores, files it may read there (an ssh config, `known_hosts`, `authorized_keys`, a public key) too, and to an agent's hook scripts (the `hooks` folder in its settings folder). Program text an agent gives to an interpreter on the same line (`python3 -c`, `perl -e`, `node -e`) is not read as a write yet. It keeps the GitHub CLI's hosts file from an agent's reads by name; a recursive read of its folder, and the commands that print a stored token (`gh auth token` and the like), are not stopped yet. komando's own writers also keep the home's secret dot files (`.npmrc`, `.pgpass`, `.my.cnf`, `.pypirc`, `.env`).
 - `import komando` refuses a sealed file whose scrypt settings ask for more than 256 MiB of memory (`SEALED_FILE_UNSUPPORTED`). The limit was 4 GiB. Files komando makes take 128 MiB and open as before.
 
 ### Fixed
@@ -130,6 +166,9 @@ its highlights; the sections below them give the details. Versions follow
 - Do not use `copy --sync` with `--delete` between names that differ only by case on macOS and Windows until the next patch.
 - The guard protects an AI agent's settings in its default folder. Where the agent is started with its settings folder moved by a variable (for example by a session manager), or the path holds a space, the settings are not protected yet; the next patch closes this.
 - The guard does not check a path that holds a space; on Windows this includes every path under a home folder whose name holds a space; the next patch closes this.
+- The guard reads a relative name after `pushd` with the `-n` option from the wrong folder: one option form of a directory command that does not change folder is still read as a change; the next patch closes this.
+- Program text an agent gives to an interpreter on the command line (`python3 -c` and the like) is not read as a write yet.
+- A recursive read aimed directly at a credential folder is not stopped yet; the next patch closes this.
 
 ## [0.17.5] - 2026-11-28
 
@@ -5581,7 +5620,8 @@ First release.
 - Safety: dangerous-command filter, protected servers, dry run, server identity check, audit log
 - Readable text in a terminal, JSON for AI agents
 
-[Unreleased]: https://github.com/sgnd/komando/compare/v0.18.0...HEAD
+[Unreleased]: https://github.com/sgnd/komando/compare/v0.18.1...HEAD
+[0.18.1]: https://github.com/sgnd/komando/compare/v0.18.0...v0.18.1
 [0.18.0]: https://github.com/sgnd/komando/compare/v0.17.5...v0.18.0
 [0.17.5]: https://github.com/sgnd/komando/compare/v0.17.4...v0.17.5
 [0.17.4]: https://github.com/sgnd/komando/compare/v0.17.3...v0.17.4

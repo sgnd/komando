@@ -183,7 +183,7 @@ tool-word list S-3.3]
 | `query` | SQL or MongoDB | psql -c |
 | `shell` | an interactive session, person only (`host ssh shell`) | |
 | `copy` | files between this computer, servers and file storage; `--sync` sends only what changed | cp, scp, rsync, aws s3 cp |
-| `dump`, `restore` | back up and load | pg_dump |
+| `backup`, `restore` | back up and load | pg_dump |
 | `up`, `down` | a VPN session | wg-quick, tailscale |
 | `login`, `logout` | a kept login | gh auth, docker login |
 | `install`, `uninstall` | put files in, take them out | helm, apt |
