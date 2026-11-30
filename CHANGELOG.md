@@ -18,6 +18,13 @@ its highlights; the sections below them give the details. Versions follow
 - A restore's private copy of the backup has no name while the restore reads it (Linux, macOS, BSD), and the restore checks every part of the copy against the backup's fingerprint again as it reads it, on every system: another program that writes into the copy stops the restore with `FILE_CHANGED` at that part, and no byte that was not checked reaches the database.
 - On Linux and BSD with kdialog, the approval window's text file is checked before an answer counts: a file another program changed while it was on screen (even one changed back) makes the answer a no. On Linux the file has no name while it is shown; kdialog reads it through a descriptor it inherits. zenity, macOS and Windows do not show the text from a file and are unchanged.
 - komando's run folder (a restore's copy, the approval window's text and lock) is in the account's home folder from the system's user database, on every system: no variable moves it (`HOME`, `USERPROFILE`, `XDG_RUNTIME_DIR`, `XDG_STATE_HOME`, `LOCALAPPDATA`). Linux and BSD: `~/.local/state/komando/run`; Windows: `C:\Users\NAME\AppData\Local\komando\run` (your profile folder); macOS unchanged.
+### Fixed
+
+- The guard now does what the v0.18.0 notes said: a line that names a file called `komando` that does not exist is cleared only when no word of it holds an expansion: a variable, a glob or a `{a,b}` list (a `$` in single quotes is plain text, and a `for` loop over plain words is the one exception, and its variable counts only as a whole word: `$n`, `${n}` or `"$n"`, not `down$n`), a variable set with `printf -v`, `read` or `mapfile`, or the file named inside `${...}` or backticks. The refusal tells the agent to write the words out in full. A repository given to `gh` with `-R` or `--repo`, written out as `OWNER/REPO` or `HOST/OWNER/REPO` in a `gh` command that writes no local file, names no file, so `gh pr view $PR -R OWNER/komando` is not refused.
+
+### Corrected in the notes of 0.18.0
+
+- The notes of 0.18.0 said the guard no longer clears a line that names a file called `komando` when the line holds an expansion. The code of 0.18.0 did not do this; this release does.
 
 ## [0.18.1] - 2026-12-01
 

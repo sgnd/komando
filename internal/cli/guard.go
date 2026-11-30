@@ -24,6 +24,10 @@ import (
 type guardDecision struct {
 	Deny   bool
 	Reason string
+	// named is set when the refusal is for a word that names a file called
+	// komando (komandoNamedWhy), so a caller that knows the line holds an
+	// expansion the check could not see can add komandoValueHint.
+	named bool
 }
 
 func allow() guardDecision { return guardDecision{} }
