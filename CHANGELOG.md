@@ -113,6 +113,8 @@ its highlights; the sections below them give the details. Versions follow
 
 - Do not use `copy --sync` with `--delete` from an SFTP source folder written with a double slash or a dot part (`//`, `/./`, a trailing `/.`) until the next patch.
 - Do not use `copy --sync` with `--delete` between names that differ only by case on macOS and Windows until the next patch.
+- The guard protects an AI agent's settings in its default folder. Where the agent is started with its settings folder moved by a variable (for example by a session manager), or the path holds a space, the settings are not protected yet; the next patch closes this.
+- The guard does not check a path that holds a space; on Windows this includes every path under a home folder whose name holds a space; the next patch closes this.
 
 ## [0.17.5] - 2026-11-28
 
