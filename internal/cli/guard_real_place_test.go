@@ -26,6 +26,7 @@ func placeHome(t *testing.T) string {
 		t.Fatal(err)
 	}
 	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home) // os.UserHomeDir reads USERPROFILE on Windows
 	setHome(t, filepath.Join(t.TempDir(), "kh"))
 	return home
 }

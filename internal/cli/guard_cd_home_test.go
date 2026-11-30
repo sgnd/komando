@@ -34,8 +34,12 @@ func cdHomeFixture(t *testing.T) (home, proj string, names *strings.Replacer) {
 	}
 	os.Symlink(agent, filepath.Join(home, "link"))
 	os.Symlink(filepath.Join(agent, "x"), filepath.Join(home, "deeplink"))
+	// HOME=/ sets the line's home to the root of the home's drive (D:/ on
+	// Windows), and HOMEREST is the home below that root, with / as a shell
+	// line names it on every system
+	root := filepath.ToSlash(filepath.VolumeName(home)) + "/"
 	names = strings.NewReplacer("~/A", "~/.claude", "$HOME/A", "$HOME/.claude", " A;", " .claude;",
-		"HOMEREST", strings.TrimPrefix(filepath.ToSlash(home), "/"))
+		"HOME=/;", "HOME="+root+";", "HOMEREST", strings.TrimPrefix(filepath.ToSlash(home), root))
 	return home, proj, names
 }
 
