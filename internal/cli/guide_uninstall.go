@@ -65,6 +65,9 @@ func guideUninstallCmd() *cobra.Command {
 			for _, h := range agentHooks {
 				hookFiles = append(hookFiles, filepath.Join(base, h.dir, h.file))
 			}
+			if !project {
+				hookFiles = homeHookFiles(base)
+			}
 			var guards []skillFile
 			for _, p := range hookFiles {
 				f, err := removeGuard(cl, p, true)
@@ -111,6 +114,7 @@ func guideUninstallCmd() *cobra.Command {
 // komando folder when nothing else is in it. Action is "" when there was
 // none.
 func removeSkill(path string, dryRun bool) (skillFile, error) {
+	agentFileReached(path)
 	f := skillFile{Path: path}
 	if _, err := os.Stat(path); errors.Is(err, fs.ErrNotExist) {
 		return f, nil
@@ -132,6 +136,7 @@ func removeSkill(path string, dryRun bool) (skillFile, error) {
 // removeGuard takes komando's guard entries out of a hooks file, keeping
 // everything else. check: only say whether there is one (Action updated).
 func removeGuard(cl *call, path string, check bool) (skillFile, error) {
+	agentFileReached(path)
 	f := skillFile{Path: path, Action: "unchanged"}
 	old, err := os.ReadFile(path)
 	if errors.Is(err, fs.ErrNotExist) || err == nil && len(bytes.TrimSpace(old)) == 0 {

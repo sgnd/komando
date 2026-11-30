@@ -402,7 +402,7 @@ func checkSimple(cl *call, rline, seg string, vars lineVars, home, cwd string, d
 	_, margs := program(mwords)
 	rseg := strings.ReplaceAll(seg, unknownOutput, "")
 	words, globs := shellWordsGlob(dropRedirects(rseg))
-	if d := checkShellVars(words, depth); d.Deny {
+	if d := checkShellVars(words, rline, depth); d.Deny {
 		return cwd, d
 	}
 	prog, args := program(words)
@@ -604,7 +604,7 @@ func checkReadWords(cl *call, base string, words []string, globs []bool, args []
 			}
 			glob := globs[j] && !strings.HasPrefix(w, "-") || v != w && wordHasGlob(v)
 			operand := wcwd == lostDir && j >= first && operands != nil && operands[j-first]
-			if !looksLikePath(v) && !glob && v != "environ" && !operand { // environ: /proc/PID/environ from a cd
+			if !wordIsPath(cl, v, home, wcwd) && !glob && v != "environ" && !operand { // environ: /proc/PID/environ from a cd
 				continue
 			}
 			// read from a folder the guard cannot know, as checkWritten reads a write there
@@ -612,10 +612,10 @@ func checkReadWords(cl *call, base string, words []string, globs []bool, args []
 				return deny("%s names a file in the folder a cd on this line moved to, which komando's guard cannot know before the line runs; read it by its full path", w)
 			}
 			if why := secretWord(cl, v, home, wcwd, glob); why != "" {
-				return deny("%s is %s. komando keeps it away from AI agents; ask the user if you need something from it%s", w, why, viaKomando(why))
+				return deny("%s is %s. komando keeps it away from AI agents; ask the user if you need something from it%s%s", w, why, spaceTextHint(v), viaKomando(why))
 			}
 			if recursive && j >= first && !glob && !strings.HasPrefix(v, "-") && holdsProtected(cl, guardPathAt(cl, v, home, wcwd), home) {
-				return deny("%s holds komando's data and private keys, and %s reads all of it; work on a project folder instead", w, base)
+				return heldDeny(cl, w, guardPathAt(cl, v, home, wcwd), home, base+" reads all of it", "work on a project folder instead")
 			}
 		}
 	}

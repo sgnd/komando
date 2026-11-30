@@ -194,6 +194,9 @@ func guardSelfWhy(p string) string {
 		if why := hookPlaceWhy(c); why != "" {
 			return why
 		}
+		if why := movedAgentWhy(c); why != "" {
+			return why
+		}
 		if lb := strings.ToLower(base); (lb == "komando" || lb == "komando.exe") && !komandoFolderOK(c) {
 			return komandoNamedWhy
 		}
@@ -593,11 +596,11 @@ func checkWrittenThen(cl *call, w string, glob, redirect, homeLater bool, vars l
 				return deny("%s names the file this line writes with a value komando's guard cannot read before the line runs; write to a file named on the line", shown), allow()
 			}
 			g := glob || c != w && wordHasGlob(c)
-			if !redirect && !g && !looksLikePath(c) {
+			if !redirect && !g && !wordIsPath(cl, c, home, cwd) {
 				continue
 			}
 			if why := secretWord(cl, c, home, cwd, g); why != "" {
-				return deny("%s is %s. komando keeps it away from AI agents; ask the user if you need something from it%s", shown, why, viaKomando(why)), allow()
+				return deny("%s is %s. komando keeps it away from AI agents; ask the user if you need something from it%s%s", shown, why, spaceTextHint(c), viaKomando(why)), allow()
 			}
 			if why := homeWriteWhy(cl, c, home, cwd, g); why != "" {
 				if !homeLater {
@@ -767,13 +770,13 @@ func checkGuardFiles(cl *call, line, seg, prog string, args []string, home, cwd,
 // line names a guard file anywhere, not only as its own argument: in code
 // given to an interpreter (python3 -c "open('~/.claude/settings.json','w')"),
 // or in a variable a later command uses (f=~/.claude/settings.json; rm "$f").
-// Code given to an interpreter may not name komando at all: it can find the
-// program by name (shutil.which).
+// Code given to an interpreter may not name komando at all (it can find the
+// program by name, shutil.which), nor an agent's settings variable.
 func checkGuardFileNamed(cl *call, line, base string, args []string, home, cwd string) guardDecision {
 	refuse := func(what, why string) guardDecision {
 		return deny("the line names %s and runs %s, which can change it; an AI agent does not change komando's guard: %s", what, base, selfWayOut(why))
 	}
-	if m := namesGuardFile.FindString(line); m != "" {
+	if m := guardFileNamedIn(line); m != "" {
 		return refuse(strings.TrimRight(m, "\"' ;&|)"), "")
 	}
 	for _, m := range komandoPathWord.FindAllStringSubmatch(line, -1) {
@@ -788,8 +791,8 @@ func checkGuardFileNamed(cl *call, line, base string, args []string, home, cwd s
 	}
 	if b := strings.TrimSuffix(strings.ToLower(base), ".exe"); inlineCode[b] || strings.HasPrefix(b, "python3.") {
 		for _, a := range args {
-			if (a == "-c" || a == "-e" || a == "-E" || a == "--eval" || a == "-Command" || a == "-command") && komandoWord.MatchString(line) {
-				return refuse("komando", komandoNamedWhy)
+			if what, why := inlineCodeNames(a, line, args); what != "" {
+				return refuse(what, why)
 			}
 		}
 	}

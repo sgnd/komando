@@ -73,6 +73,7 @@ func localWriteProtected(cl *call, p string) string {
 			}
 		}
 	}
+	otherDirs, idDirs = withMovedAgentFolders(otherDirs, idDirs, entryOf)
 	otherWhy := func(d string) string {
 		if named, ok := entryOf[d]; ok {
 			return "in " + d + " (where " + named + " leads), which holds keys, credentials, what runs at login or an AI agent's settings"
@@ -84,8 +85,8 @@ func localWriteProtected(cl *call, p string) string {
 	}
 	cands := withReal([]string{clean}, kernel)
 	for _, c := range cands {
-		if isProcEnviron(c) {
-			return procEnv
+		if why := environOrRunWhy(c); why != "" {
+			return why
 		}
 		for _, d := range komandoDirs {
 			if in(c, d) {
@@ -366,7 +367,8 @@ func touchesProtected(cl *call, p, home string, vars lineVars) bool {
 // holdsGuardFiles says whether the folder p is an AI agent's settings
 // folder or the worktrees folder in it (Claude Code's .claude/worktrees,
 // whose worktrees hold their own), holds the agent's own (the home
-// folder's, or one of the project in use: agentFoldersInUse), or holds a
+// folder's, the one its variable names, or one of the project in use:
+// agentFoldersInUse), or holds a
 // komando program the guard hook runs. Another clone or worktree that
 // holds its own is a project like any other; where the project in use is
 // not known, every folder that holds one right in it counts. A folder
@@ -405,6 +407,9 @@ func holdsGuardFiles(p, home string, vars lineVars) bool {
 		if _, err := os.Lstat(filepath.Join(p, dir)); err == nil && !known {
 			return true
 		}
+	}
+	for _, m := range movedAgentPlaces() {
+		inUse = append(slices.Clip(inUse), m.place.forms()...)
 	}
 	for _, d := range inUse {
 		if pathIn(fold(d), fold(p)) {

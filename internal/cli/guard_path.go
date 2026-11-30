@@ -120,7 +120,9 @@ func underHome(p, home string) string {
 func looksLikePath(w string) bool {
 	w = strings.Trim(w, `"'`)
 	if strings.ContainsAny(w, " \t") {
-		return false // a sentence, e.g. a commit message
+		// a sentence (a commit message), unless it is a path from its first
+		// letter: "/Users/First Last/.ssh/id_rsa"
+		return pathFromStart(w)
 	}
 	if i := strings.Index(w, "="); i >= 0 && strings.HasPrefix(w, "-") {
 		w = w[i+1:]
@@ -136,6 +138,26 @@ func looksLikePath(w string) bool {
 		return true
 	}
 	return strings.ContainsAny(w, "/~.") || w == "credentials" || strings.HasPrefix(w, "id_")
+}
+
+// pathStart is the start of a word that is a path from its first letter: a
+// root, the home (~, $HOME), the working folder, a drive or a share.
+var pathStart = regexp.MustCompile(`^(/|~(/|\\|$)|\$\{?HOME\}?(/|\\|$)|\$\{?KOMANDO_HOME\}?(/|\\|$)|\.\.?(/|\\)|[A-Za-z]:(/|\\)|\\\\)`)
+
+// pathFromStart says whether w, a word with a space, is a path from its
+// first letter on one line: text that only names a path starts with a
+// word.
+func pathFromStart(w string) bool {
+	return !strings.ContainsAny(w, "\n\r") && pathStart.MatchString(w)
+}
+
+// spaceTextHint is the end of a refusal of a word with a space, which may
+// be text rather than a file: how to write it as text.
+func spaceTextHint(w string) string {
+	if !strings.ContainsAny(w, " \t") {
+		return ""
+	}
+	return "; if it is text and not a file, put a word before the path"
 }
 
 // nextDir is the folder `cd ARGS` moves to from cwd: lostDir when the guard

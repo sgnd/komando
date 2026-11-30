@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"maps"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -158,10 +159,25 @@ func homeStop(cl *call, msg, hint string) error {
 // (`unset $V`, `${!CLAUDE*}`) or a pattern (`CLAUDE*`,
 // `CLAUDE{CODE,_CODE_ENTRYPOINT}`) that could be one counts as that name.
 func checkAgentVars(words []string, depth int) guardDecision {
-	why := varChangeDenied
-	cleared := func(how string) guardDecision {
-		return deny("%s clears the variables komando knows an AI agent by, which would switch off komando's safety stops for agents", how)
-	}
+	return checkVarChanges(words, depth, agentWatch)
+}
+
+// varWatch is what checkVarChanges refuses: a change to a variable in reports
+// (and which), why one is refused, and why clearing them all is.
+type varWatch struct {
+	in      func(string) (string, bool)
+	why     func(string) guardDecision
+	cleared func(string) guardDecision
+}
+
+// agentWatch is checkAgentVars': the agent variables and homeVar.
+var agentWatch = varWatch{agentVarIn, varChangeDenied, func(how string) guardDecision {
+	return deny("%s clears the variables komando knows an AI agent by, which would switch off komando's safety stops for agents", how)
+}}
+
+// checkVarChanges is checkAgentVars for the variables watch names.
+func checkVarChanges(words []string, depth int, watch varWatch) guardDecision {
+	why, cleared, agentVarIn := watch.why, watch.cleared, watch.in
 	// the words up to the program: shell keywords, NAME=value words and
 	// wrappers (sudo, env, ...) with their flags; and the arguments of the
 	// shell's own commands that set or remove variables
@@ -213,34 +229,15 @@ func checkAgentVars(words []string, depth int) guardDecision {
 					return why(name)
 				}
 			case "--split-string":
-				return checkEnvSplit(val, words[i+1:], depth)
+				return checkEnvSplit(val, words[i+1:], depth, watch)
 			}
 		case wrapper == "env" && w == "-":
 			return cleared("`env -`")
 		case wrapper == "env" && len(w) > 1 && w[0] == '-' && w[1] != '-':
-			// a cluster of short flags: -i, -vu NAME, -uNAME, -S 'words'
-			for j := 1; j < len(w); j++ {
-				c := w[j]
-				if c == 'i' {
-					return cleared("`env " + w + "`")
-				}
-				if !wrapperValue["env"]["-"+string(c)] {
-					continue
-				}
-				val := w[j+1:]
-				if val == "" && i+1 < len(words) {
-					i++
-					val = words[i]
-				}
-				if c == 'u' {
-					if name, ok := agentVarIn(val); ok {
-						return why(name)
-					}
-				}
-				if c == 'S' {
-					return checkEnvSplit(val, words[i+1:], depth)
-				}
-				break
+			var d guardDecision
+			var done bool
+			if i, d, done = envShortFlags(words, i, depth, watch); done {
+				return d
 			}
 		case wrapper == "exec" && len(w) > 1 && w[0] == '-' && w[1] != '-' && strings.ContainsRune(w, 'c'):
 			return cleared("`exec -c`")
@@ -267,6 +264,37 @@ func checkAgentVars(words []string, depth int) guardDecision {
 		}
 	}
 	return allow()
+}
+
+// envShortFlags reads env's cluster of short flags words[i] (-i, -vu NAME,
+// -uNAME, -S 'words') for checkVarChanges: the index of its last word, and
+// the decision when the cluster decides the line.
+func envShortFlags(words []string, i, depth int, watch varWatch) (int, guardDecision, bool) {
+	w := words[i]
+	for j := 1; j < len(w); j++ {
+		c := w[j]
+		if c == 'i' {
+			return i, watch.cleared("`env " + w + "`"), true
+		}
+		if !wrapperValue["env"]["-"+string(c)] {
+			continue
+		}
+		val := w[j+1:]
+		if val == "" && i+1 < len(words) {
+			i++
+			val = words[i]
+		}
+		if c == 'u' {
+			if name, ok := watch.in(val); ok {
+				return i, watch.why(name), true
+			}
+		}
+		if c == 'S' {
+			return i, checkEnvSplit(val, words[i+1:], depth, watch), true
+		}
+		break
+	}
+	return i, allow(), false
 }
 
 // sudoChain reads the sudo and doas words in front of a program: prog is
@@ -361,13 +389,13 @@ func sudoResets(by, prog string, args []string) guardDecision {
 	return allow()
 }
 
-// checkEnvSplit is checkAgentVars for env -S WORDS REST: env runs WORDS as
-// its own words.
-func checkEnvSplit(words string, rest []string, depth int) guardDecision {
+// checkEnvSplit is checkVarChanges for env -S WORDS REST: env runs WORDS as its
+// own words.
+func checkEnvSplit(words string, rest []string, depth int, watch varWatch) guardDecision {
 	if depth >= guardDepth {
 		return tooDeep()
 	}
-	return checkAgentVars(append(append([]string{"env"}, shellWords(words)...), rest...), depth+1)
+	return checkVarChanges(append(append([]string{"env"}, shellWords(words)...), rest...), depth+1, watch)
 }
 
 // homeVar moves komando's data folder. An agent's shell line must not
@@ -376,27 +404,79 @@ func checkEnvSplit(words string, rest []string, depth int) guardDecision {
 // (guardHome stops the command when it happens anyway).
 const homeVar = "KOMANDO_HOME"
 
-// homeVars are the home folder's variables. Setting them in front of
-// komando is refused; elsewhere they are the agent's own business (a test
-// run with its own HOME).
-var homeVars = map[string]bool{"HOME": true, "USERPROFILE": true}
+// placeVars move where komando and the agents keep their files: the home
+// folder, komando's run folder (rundir) and an agent's settings folder
+// (agentFolderVars). A line that runs komando may not set, clear or unset
+// one; elsewhere they are the agent's own business (a test run with its
+// own HOME).
+func placeVars() []string {
+	l := []string{"HOME", "USERPROFILE", "XDG_RUNTIME_DIR", "XDG_STATE_HOME", "XDG_CONFIG_HOME", "LOCALAPPDATA", "APPDATA"}
+	for _, dir := range slices.Sorted(maps.Keys(agentFolderVars)) {
+		l = append(l, agentFolderVars[dir].env)
+	}
+	return l
+}
 
-// checkShellVars is checkAgentVars, and refuses HOME= or USERPROFILE= among
-// the words in front of komando (its NAME=value words and wrappers).
-func checkShellVars(words []string, depth int) guardDecision {
+// placeWatch is checkVarChanges' watch for placeVars.
+var placeWatch = varWatch{
+	in: func(w string) (string, bool) {
+		return varIn(w, placeVars(), "a variable that moves komando's or an agent's folders")
+	},
+	why: func(name string) guardDecision {
+		if name == "HOME" || name == "USERPROFILE" {
+			return deny("%s=... in front of komando would move its data folder away from the user's protected servers, deny rules, host keys and audit log (komando keeps an agent's data in the account's own home folder all the same). Run komando without it", name)
+		}
+		return deny("%s changed on a line that runs komando moves komando's run folder or an AI agent's settings folder away from where komando's guard keeps it. Run komando without changing it", name)
+	},
+	cleared: func(how string) guardDecision {
+		return deny("%s clears the variables that say where komando and the AI agents keep their files. Run komando without it", how)
+	},
+}
+
+// shellVarBuiltins change the shell's own variables, which a later komando
+// on the line inherits.
+var shellVarBuiltins = map[string]bool{"unset": true, "export": true, "declare": true, "typeset": true, "local": true, "readonly": true,
+	"integer": true, "float": true, "read": true, "mapfile": true, "readarray": true, "printf": true, "print": true, "getopts": true, "for": true, "select": true}
+
+// checkShellVars is checkAgentVars, and on a line rline that runs komando
+// checkVarChanges for placeVars: the words in front of komando (NAME=value,
+// env -u, env -i), and a segment that only sets variables or is a shell
+// builtin that changes them (unset, export).
+func checkShellVars(words []string, rline string, depth int) guardDecision {
 	if d := checkAgentVars(words, depth); d.Deny {
 		return d
 	}
 	prog, args := program(words)
-	if filepath.Base(prog) != "komando" {
-		return allow()
-	}
-	for _, w := range words[:len(words)-len(args)-1] {
-		if envAssign.MatchString(w) && homeVars[assignName(w)] {
-			return deny("%s=... in front of komando would move its data folder away from the user's protected servers, deny rules, host keys and audit log (komando keeps an agent's data in the account's own home folder all the same). Run komando without it", assignName(w))
-		}
+	switch base := filepath.Base(prog); {
+	case base == "komando":
+		return checkVarChanges(words[:len(words)-len(args)], depth, placeWatch)
+	case (prog == "" || shellVarBuiltins[base]) && (lineRunsKomando(rline) || komandoRunWord.MatchString(rline)):
+		return checkVarChanges(words, depth, placeWatch)
+	case komandoRunWord.MatchString(rline):
+		// komando run by another program (sh -c 'komando ...', a function,
+		// eval): the variables in front of that program are komando's
+		return checkVarChanges(words[:len(words)-len(args)], depth, placeWatch)
 	}
 	return allow()
+}
+
+// komandoRunWord finds komando as a word of its own in a line, also inside
+// the quotes of sh -c or in a function: the line may run it there. A path
+// that ends in komando (./cmd/komando) and a name that goes on
+// (komando-dev) are no such word.
+var komandoRunWord = regexp.MustCompile("(^|[\\s;&|(){}'\"`])komando([\\s;&|(){}'\"`]|$)")
+
+// lineRunsKomando says whether a segment of line runs komando.
+func lineRunsKomando(line string) bool {
+	if !strings.Contains(line, "komando") {
+		return false
+	}
+	for _, seg := range splitShell(line) {
+		if prog, _ := program(shellWords(dropRedirects(seg))); filepath.Base(prog) == "komando" {
+			return true
+		}
+	}
+	return false
 }
 
 // watchedVars are the variables the guard keeps an agent's shell lines
@@ -428,24 +508,30 @@ func assignName(w string) string {
 // (zsh `unset -m`), or any when the name is not known until the shell runs
 // ($V, ${!P*}, `...`).
 func agentVarIn(w string) (string, bool) {
+	return varIn(w, watchedVars(), agentVars[0].env+" (or another agent variable)")
+}
+
+// varIn is agentVarIn for the names names; unknown names a name the guard
+// cannot read before the line runs.
+func varIn(w string, names []string, unknown string) (string, bool) {
 	if strings.ContainsAny(w, "$`") {
-		for _, env := range watchedVars() {
+		for _, env := range names {
 			if strings.Contains(w, env) {
 				return env, true
 			}
 		}
-		return agentVars[0].env + " (or another agent variable)", true
+		return unknown, true
 	}
 	xs, whole := expandBraces(w)
 	if !whole {
-		return agentVars[0].env + " (or another agent variable)", true
+		return unknown, true
 	}
 	for _, x := range xs {
 		elem := x
 		if i := strings.IndexByte(x, '['); i > 0 && strings.HasSuffix(x, "]") {
 			elem = x[:i] // NAME[i]: an element of the variable NAME
 		}
-		for _, env := range watchedVars() {
+		for _, env := range names {
 			if x == env || elem == env {
 				return env, true
 			}
