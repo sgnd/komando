@@ -118,8 +118,7 @@ komando host ssh exec web1 --sudo -- docker ps                       # your user
   name; an AI agent or a script adds `--allow-dangerous` after a person
   agrees ([Safety](safety.md)).
 - `docker exec` runs a command in a container: komando checks the command it
-  runs too, and `--read-only` is checked as for `exec`: only commands komando
-  knows only read run.
+  runs as well, so a destructive command inside the container stops too.
 - On a Swarm manager use `komando cluster swarm raw NAME -- ...`, under the
   same rules.
 
