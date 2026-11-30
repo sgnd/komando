@@ -89,6 +89,36 @@ func TestImportKomandoRefusesNullListEntry(t *testing.T) {
 	}
 }
 
+// A list key in another case ("Hosts", "HOSTS") fills the same list when
+// the file is read, so its null entry is refused the same way, also when a
+// key in the usual case comes first with an empty list.
+func TestImportKomandoRefusesNullEntryAnyKeyCase(t *testing.T) {
+	for _, form := range []string{"plain", "envelope", "sealed"} {
+		for _, lists := range []string{`"Hosts":[null]`, `"hosts":[],"HOSTS":[null]`, `"Recipes":[{"name":"my-df","command":"df -h"},null]`} {
+			t.Run(form+" "+lists, func(t *testing.T) {
+				invHome(t)
+				noAgent(t)
+				doc := `{"format":"komando-export/1",` + lists + `}`
+				file := writeTemp(t, "exp.json", doc)
+				switch form {
+				case "envelope":
+					file = writeTemp(t, "exp.json", `{"data":`+doc+`}`)
+				case "sealed":
+					file = sealedExport(t, doc)
+					sealPerson(t, sealPass)
+				}
+				_, e := nullEntryRun(t, file)
+				if e == nil || e.Code != "USAGE" || !strings.Contains(e.Message, "] is null") {
+					t.Fatalf("want USAGE naming the null entry, got %+v", e)
+				}
+				if n := nullEntryStored(t); n != 0 {
+					t.Errorf("%d entries came in", n)
+				}
+			})
+		}
+	}
+}
+
 // A list that is null as a whole, or an entry that is only empty, is not
 // a null entry: komando writes `null` for a list with nothing in it. The
 // paired case of TestImportKomandoRefusesNullListEntry, so its check can
@@ -212,6 +242,9 @@ func FuzzImportExportShape(f *testing.F) {
 		`{"format":"komando-export/1","hosts":[{"name":"w","address":"10.0.0.5","proxy_command":"nc %h"}],"settings":{"audit":null}}`,
 		`{"format":"komando-export/1","hosts":{}}`,
 		`{"format":"komando-export/1","hosts":[[null]]}`,
+		`{"format":"komando-export/1","Hosts":[null]}`,
+		`{"format":"komando-export/1","hosts":[],"HOSTS":[null]}`,
+		`{"format":"komando-export/1","Recipes":[{"name":"r","command":"df"},null]}`,
 		`[null]`,
 		`null`,
 	} {

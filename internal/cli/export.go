@@ -91,24 +91,24 @@ func importKomando(cl *call, path string) (*importPlan, error) {
 // never writes) refuses the whole file, naming the list and the position.
 // A list that is null as a whole is empty, as komando writes it. The lists
 // are the slice fields of exportFile, so a new list is checked at once.
+// The document is decoded into a struct with the same fields and tags,
+// each list as raw entries, so a key is matched the way the decode into
+// exportFile matches it ("Hosts" and "HOSTS" fill hosts; the last key wins).
 func refuseNullEntries(path string, doc []byte) error {
-	var top map[string]json.RawMessage
-	if json.Unmarshal(doc, &top) != nil {
-		return nil // the decode of the document says what is wrong with it
-	}
 	t := reflect.TypeFor[exportFile]()
+	var lists []reflect.StructField
 	for i := range t.NumField() {
 		field := t.Field(i)
-		name, _, _ := strings.Cut(field.Tag.Get("json"), ",")
-		if field.Type.Kind() != reflect.Slice || name == "" {
-			continue
+		if field.Type.Kind() == reflect.Slice && field.IsExported() && !field.Anonymous {
+			lists = append(lists, reflect.StructField{Name: field.Name, Type: reflect.TypeFor[[]json.RawMessage](), Tag: field.Tag})
 		}
-		var entries []json.RawMessage
-		if json.Unmarshal(top[name], &entries) != nil {
-			continue
-		}
-		for at, e := range entries {
+	}
+	raw := reflect.New(reflect.StructOf(lists))
+	_ = json.Unmarshal(doc, raw.Interface()) // the decode of the document says what is wrong with it
+	for i, field := range lists {
+		for at, e := range raw.Elem().Field(i).Interface().([]json.RawMessage) {
 			if string(bytes.TrimSpace(e)) == "null" {
+				name, _, _ := strings.Cut(field.Tag.Get("json"), ",")
 				return out.Errf(out.ExitUsage, "USAGE", "make the file again with `komando export --to FILE`, or take the null entry out of it",
 					"%s is not a file komando wrote: %s[%d] is null; nothing was imported", path, name, at)
 			}
