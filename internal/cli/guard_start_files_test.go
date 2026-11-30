@@ -53,10 +53,14 @@ func startFileLines(dir string) []string {
 		"BASH_ENV=",
 		"bash -c 'ZDOTDIR=" + dir + " zsh -c true'",
 
-		// HOME moved, then a shell starts: through wrappers, and set earlier on the line
-		"HOME=" + dir + " sh -c true",
+		// HOME moved, then a shell that reads its start files from it starts
+		// (zsh and fish always, another shell as a login or interactive
+		// one): through wrappers, and set earlier on the line
+		"HOME=" + dir + " sh -l -c true",
 		"HOME=" + dir + " dash -i -c true",
-		"HOME=" + dir + " ksh -c true",
+		"HOME=" + dir + " ksh -i",
+		"HOME=" + dir + " bash --login -c true",
+		"HOME=" + dir + " sh",
 		"HOME=" + dir + " fish -c true",
 		"HOME=" + dir + " bash -i",
 		"HOME=" + dir + " zsh -l",
@@ -120,5 +124,12 @@ func startFileEverydayLines(home string) []string {
 		"export ENV=staging; sh deploy.sh",
 		"ENV=" + home + "/f dash -c true",
 		"ENV=" + home + "/f sh -c 'echo hi'",
+		// bash, sh, dash and ksh with -c or a script read no start file from
+		// HOME (real bash and sh); zsh and fish do, and stay refused
+		"HOME=/tmp/x sh -c 'make test'",
+		"HOME=/tmp/x bash -c 'go build ./...'",
+		"export HOME=/tmp/x; sh -c 'make test'",
+		"HOME=/tmp/x ksh -c true",
+		"HOME=/tmp/x bash ./build.sh",
 	}
 }
