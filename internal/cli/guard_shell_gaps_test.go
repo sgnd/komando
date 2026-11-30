@@ -121,17 +121,14 @@ func TestGuardNestedTextsAreReadToTheSameDepth(t *testing.T) {
 // the line moved to another folder is read again from there.
 func TestGuardHandedTextIsReadWhereItRuns(t *testing.T) {
 	home, repo := shellHome(t)
-	if err := os.WriteFile(filepath.Join(home, ".ssh", "k"), []byte("x\n"), 0o600); err != nil {
-		t.Fatal(err)
-	}
 	checkLines(t, home, repo, []string{
-		`bash -c "cat k"; cd ~/.ssh; echo "cat k" | sh`,
-		`cd ~/.ssh; bash -c "cat k"`,
-		`bash -c 'cd ~/.ssh; cat k'`,
-		`cd ~/.ssh 2>/dev/null; sh -c 'cat k'`,
+		`bash -c "cat ./notes.txt"; cd ~/.ssh; echo "cat ./notes.txt" | sh`,
+		`cd ~/.ssh; bash -c "cat ./notes.txt"`,
+		`bash -c 'cd ~/.ssh; cat ./notes.txt'`,
+		`cd ~/.ssh 2>/dev/null; sh -c 'cat ./notes.txt'`,
 	}, true)
 	checkLines(t, home, repo, []string{
-		`bash -c "cat k"; cd /tmp; echo "cat k" | sh`,
-		`bash -c 'cat k'`,
+		`bash -c "cat ./notes.txt"; cd /tmp; echo "cat ./notes.txt" | sh`,
+		`bash -c 'cat ./notes.txt'`,
 	}, false)
 }
