@@ -18,16 +18,20 @@ import (
 )
 
 // Base is where the folder goes; tests point it elsewhere. It lies in the
-// home folder komando's own data starts from (store.UserHome: for an AI
-// agent the account's home from the user database, which its command line
-// cannot move; HOME= or USERPROFILE= in front of komando is refused by the
-// guard). Variables a command line can set in front of komando
-// (XDG_RUNTIME_DIR, XDG_STATE_HOME, LOCALAPPDATA) do not move it: the
-// folder holds a restore's checked copy and the approval window's text.
+// account's home folder from the system's user database
+// (store.AccountHome), for every caller: no variable moves it, not HOME
+// or USERPROFILE and not XDG_RUNTIME_DIR, XDG_STATE_HOME or LOCALAPPDATA,
+// whether set in front of komando or in front of a shell that runs it.
+// The folder holds a restore's checked copy and the approval window's
+// text. Only when the user database has no entry for the account (a
+// container's made-up uid) is it store.UserHome; the cli then stops an
+// AI agent's commands until a person allows it (guardHome).
 var Base = func() (string, error) {
-	home, err := store.UserHome()
+	home, err := store.AccountHome()
 	if err != nil {
-		return "", err
+		if home, err = store.UserHome(); err != nil {
+			return "", err
+		}
 	}
 	return inHome(runtime.GOOS, home), nil
 }

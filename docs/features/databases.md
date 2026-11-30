@@ -473,9 +473,9 @@ Plain SQL that psql and mysql can also read:
   copy that matched the check whole, so it is never cut in two: a change
   anywhere in the file leaves the database untouched. Run the restore
   again: komando checks the file as it is now.
-- That copy goes to komando's own run folder in your home folder (Linux and
+- That copy goes to komando's own run folder in your account's home folder (Linux and
   BSD: `~/.local/state/komando/run`; macOS: `~/Library/Application Support/komando/run`;
-  Windows: `%USERPROFILE%\AppData\Local\komando\run`; no variable moves it),
+  Windows: `C:\Users\NAME\AppData\Local\komando\run` (your profile folder); no variable moves it),
   mode 0600, and is removed when the restore ends, whatever the end. On
   Linux, macOS and BSD it has no name while the restore reads it. The
   restore checks each part of the copy again as it reads it: if another
