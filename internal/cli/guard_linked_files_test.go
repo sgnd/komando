@@ -159,14 +159,16 @@ func TestGuardPlainProtectedFilesKeepTheirAnswers(t *testing.T) {
 // person at the next ssh).
 func TestGuardShellWriteFormsIntoTheSSHFolder(t *testing.T) {
 	home := placeHome(t)
-	ssh := filepath.Join(home, ".ssh")
-	mustMkdir(t, ssh)
+	mustMkdir(t, filepath.Join(home, ".ssh"))
 	file(t, filepath.Join(home, "k.pub"))
+	// a shell line names a path with / on every system: a \ there is an
+	// escape (D:\a reads D:a)
+	ssh, h := filepath.ToSlash(filepath.Join(home, ".ssh")), filepath.ToSlash(home)
 	for _, line := range []string{
-		"sort -o " + ssh + "/authorized_keys " + home + "/k.pub",
+		"sort -o " + ssh + "/authorized_keys " + h + "/k.pub",
 		"curl -o " + ssh + "/config https://example.com/c",
-		"cp " + home + "/k.pub " + ssh + "/authorized_keys",
-		"ln -t " + ssh + " " + home + "/k.pub",
+		"cp " + h + "/k.pub " + ssh + "/authorized_keys",
+		"ln -t " + ssh + " " + h + "/k.pub",
 		"echo x > " + ssh + "/rc",
 		"echo x >> " + ssh + "/config",
 	} {
@@ -180,7 +182,7 @@ func TestGuardShellWriteFormsIntoTheSSHFolder(t *testing.T) {
 // with -p or -v; with a mode, or a path in it, refused.
 func TestGuardMkdirOfTheSSHFolderItself(t *testing.T) {
 	home := placeHome(t)
-	ssh := filepath.Join(home, ".ssh")
+	ssh := filepath.ToSlash(filepath.Join(home, ".ssh")) // / in a shell line on every system
 	for line, refused := range map[string]bool{
 		"mkdir -p " + ssh:               false,
 		"mkdir " + ssh:                  false,

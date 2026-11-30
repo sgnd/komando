@@ -130,6 +130,11 @@ func looksLikePath(w string) bool {
 			return true
 		}
 	}
+	// on Windows a path may name its parts with \ alone and start at a
+	// drive (D:\a\kh\config): a path too
+	if filepath.Separator == '\\' && (filepath.IsAbs(w) || strings.ContainsRune(w, '\\')) {
+		return true
+	}
 	return strings.ContainsAny(w, "/~.") || w == "credentials" || strings.HasPrefix(w, "id_")
 }
 

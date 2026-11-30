@@ -72,6 +72,9 @@ func TestGuardFolderOptionThroughAVariable(t *testing.T) {
 // Everyday lines with a folder option that holds a variable stay allowed.
 func TestGuardFolderOptionEverydayLines(t *testing.T) {
 	home, repo := guardLineHome(t)
+	// $TMP is an empty folder: Windows sets TMP to the temp folder, which
+	// holds this test's home and komando's data, and tar of it reads them
+	t.Setenv("TMP", t.TempDir())
 	checkLines(t, home, repo, []string{
 		`tar -C "$TMP" -cf /tmp/x.tar .`,
 		`T=/tmp/build; tar -C "$T" -xf /tmp/a.tar`,
