@@ -2,6 +2,7 @@ package cli
 
 import (
 	"maps"
+	"path"
 	"path/filepath"
 	"regexp"
 	"slices"
@@ -224,18 +225,21 @@ var stackWord = regexp.MustCompile(`^[+-][0-9]+$`)
 // cdArgs reads ARGS of the directory command base: its folder words (those
 // after its options and --), whether an option leaves the shell where it
 // is (pushd -n), and whether an option has a letter no shell knows for
-// base, after which the guard cannot know the folder.
+// base, after which the guard cannot know the folder. So does a word like
+// an option after the first folder word: bash 3.2 and sh leave it and
+// move (pushd .. -n goes to ..), bash 5.3 and zsh refuse the line.
 func cdArgs(base string, args []string) (dirs []string, stays, unknown bool) {
 	opts := true
 	for _, a := range args {
 		switch {
 		case opts && a == "--":
 			opts = false
-		case opts && len(a) > 1 && a[0] == '-' && !stackWord.MatchString(a):
-			unknown = unknown || strings.Trim(a[1:], cdLetters[base]) != ""
+		case len(a) > 1 && a[0] == '-' && !stackWord.MatchString(a):
+			unknown = unknown || !opts || strings.Trim(a[1:], cdLetters[base]) != ""
 			stays = stays || base == "pushd" && strings.Contains(a, "n")
 		default:
 			dirs = append(dirs, a)
+			opts = false
 		}
 	}
 	return dirs, stays, unknown
@@ -339,4 +343,57 @@ func (v lineVars) homeReadings(w string) []string {
 		return []string{t, w}
 	}
 	return []string{w}
+}
+
+// lostRead says whether v, a relative name a command reads from a folder
+// the guard cannot know, may name a protected file: a part names a
+// protected folder or file, where config counts only as the last part (a
+// project's src/config is its own). With recursive, the folder itself or
+// one above it counts too.
+func lostRead(cl *call, v, home string, recursive bool) bool {
+	parts := strings.Split(path.Clean(filepath.ToSlash(v)), "/")
+	above := true
+	for i, p := range parts {
+		if p == "." || p == ".." {
+			continue
+		}
+		above = false
+		if protectedName(cl, p, home) && (p != "config" || i == len(parts)-1) {
+			return true
+		}
+	}
+	return recursive && above
+}
+
+// fileReaders read the words that are no option as files; patternFirst
+// take a pattern or a script before them (grep PATTERN FILE...).
+var (
+	fileReaders = map[string]bool{"cat": true, "tac": true, "less": true, "more": true, "head": true, "tail": true, "nl": true,
+		"wc": true, "cut": true, "sort": true, "uniq": true, "diff": true, "cmp": true, "od": true, "xxd": true, "hexdump": true,
+		"strings": true, "base64": true, "md5": true, "md5sum": true, "shasum": true, "sha1sum": true, "sha256sum": true,
+		"file": true, "cp": true, "jq": true, "grep": true, "egrep": true, "fgrep": true, "rg": true, "awk": true, "gawk": true, "sed": true}
+	patternFirst = map[string]bool{"jq": true, "grep": true, "egrep": true, "fgrep": true, "rg": true, "awk": true, "gawk": true, "sed": true}
+)
+
+// fileOperands marks the words of args the program base reads as files:
+// for a fileReaders program the words that are no option, after its
+// pattern. A bare name among them (cat config) is a file name too.
+func fileOperands(base string, args []string) []bool {
+	if !fileReaders[base] {
+		return nil
+	}
+	out := make([]bool, len(args))
+	pattern, opts := patternFirst[base], true
+	for i, a := range args {
+		switch {
+		case opts && a == "--":
+			opts = false
+		case opts && len(a) > 1 && a[0] == '-':
+		case pattern:
+			pattern = false
+		default:
+			out[i] = true
+		}
+	}
+	return out
 }

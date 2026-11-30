@@ -567,6 +567,7 @@ func checkReadWords(cl *call, base string, words []string, globs []bool, args []
 	}
 	recursive := recursiveReader(base, args)
 	first := len(words) - len(args) // where the arguments start
+	operands := fileOperands(base, args)
 	wcwd := cwd
 	for j := 0; j < len(words); j++ {
 		w := words[j]
@@ -602,14 +603,13 @@ func checkReadWords(cl *call, base string, words []string, globs []bool, args []
 				v = val // git --work-tree=DIR names DIR
 			}
 			glob := globs[j] && !strings.HasPrefix(w, "-") || v != w && wordHasGlob(v)
-			if !looksLikePath(v) && !glob && v != "environ" { // environ: /proc/PID/environ from a cd
+			operand := wcwd == lostDir && j >= first && operands != nil && operands[j-first]
+			if !looksLikePath(v) && !glob && v != "environ" && !operand { // environ: /proc/PID/environ from a cd
 				continue
 			}
-			if wcwd == lostDir && !filepath.IsAbs(guardPath(cl, v, home)) {
-				// read from a folder the guard cannot know, as checkWritten reads a write there
-				if why := unknownWhy(cl, unknownOutput+"/"+v, home); why == protectedInUnknown || why != "" && recursive {
-					return deny("%s names a file in the folder a cd on this line moved to, which komando's guard cannot know before the line runs; read it by its full path", w)
-				}
+			// read from a folder the guard cannot know, as checkWritten reads a write there
+			if wcwd == lostDir && !filepath.IsAbs(guardPath(cl, v, home)) && lostRead(cl, v, home, recursive) {
+				return deny("%s names a file in the folder a cd on this line moved to, which komando's guard cannot know before the line runs; read it by its full path", w)
 			}
 			if why := secretWord(cl, v, home, wcwd, glob); why != "" {
 				return deny("%s is %s. komando keeps it away from AI agents; ask the user if you need something from it%s", w, why, viaKomando(why))

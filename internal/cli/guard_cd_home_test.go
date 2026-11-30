@@ -267,7 +267,8 @@ func TestGuardDirCommandFormsAllowed(t *testing.T) {
 		"cd \"$X\" && grep -n foo src/a.go",
 		"cd - && cat $HOME/proj/docs/.kube/notes.md", // a full path is read as it is
 		"cd \"$X\" && cat Makefile",
-		"cd \"$X\" && grep config notes.txt", // grep's pattern
+		"cd \"$X\" && grep -i config notes.txt", // grep's pattern
+		"cd \"$X\" && stat ..",
 		"cd \"$X\" && git config user.name",
 		"cd \"$X\" && find . -name '*.go'",
 		"cd \"$X\" && grep -rn foo src/",
