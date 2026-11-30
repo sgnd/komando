@@ -3,6 +3,7 @@ package cli
 import (
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 
@@ -152,10 +153,10 @@ func homeStop(cl *call, msg, hint string) error {
 // komando ...`, `KOMANDO_HOME=/tmp/x komando ...`, `unset`, `export`,
 // `read`, `env -u`, `env -i` and `exec -c` would make komando treat the
 // agent as a script and skip the person's window, masking and the
-// secret-file stops. So would `sudo komando`, which starts komando with a
-// clean environment. A name komando cannot read (`unset $V`, `${!CLAUDE*}`)
-// or a pattern (`CLAUDE*`, `CLAUDE{CODE,_CODE_ENTRYPOINT}`) that could be
-// one counts as that name.
+// secret-file stops. So would komando under sudo or doas, which start the
+// program with a fresh environment (sudoResets). A name komando cannot read
+// (`unset $V`, `${!CLAUDE*}`) or a pattern (`CLAUDE*`,
+// `CLAUDE{CODE,_CODE_ENTRYPOINT}`) that could be one counts as that name.
 func checkAgentVars(words []string, depth int) guardDecision {
 	why := varChangeDenied
 	cleared := func(how string) guardDecision {
@@ -165,7 +166,7 @@ func checkAgentVars(words []string, depth int) guardDecision {
 	// wrappers (sudo, env, ...) with their flags; and the arguments of the
 	// shell's own commands that set or remove variables
 	wrapper, pos := "", 0
-	sudo, keepsEnv := "", false
+	var su sudoChain
 	for i := 0; i < len(words); i++ {
 		w := words[i]
 		base := filepath.Base(w)
@@ -223,7 +224,7 @@ func checkAgentVars(words []string, depth int) guardDecision {
 				if c == 'i' {
 					return cleared("`env " + w + "`")
 				}
-				if c != 'u' && c != 'C' && c != 'S' && c != 'a' {
+				if !wrapperValue["env"]["-"+string(c)] {
 					continue
 				}
 				val := w[j+1:]
@@ -244,26 +245,118 @@ func checkAgentVars(words []string, depth int) guardDecision {
 		case wrapper == "exec" && len(w) > 1 && w[0] == '-' && w[1] != '-' && strings.ContainsRune(w, 'c'):
 			return cleared("`exec -c`")
 		case isWrapper(base):
+			su.start(base)
 			wrapper, pos = base, 0
-			if base == "sudo" || base == "doas" {
-				sudo = base
-			}
 		case strings.HasPrefix(w, "-") && wrapper != "":
-			if wrapper == "sudo" && (strings.HasPrefix(w, "--preserve-env") || len(w) > 1 && w[1] != '-' && strings.ContainsRune(w, 'E')) {
-				keepsEnv = true
+			if wrapper == "sudo" {
+				su.option(w)
 			}
-			if wrapperValue[wrapper][w] {
+			// a value option, also at the end of a cluster (sudo -nu root):
+			// its value is not the program
+			if _, _, next, _ := wrapperOption(wrapper, w); next {
 				i++
 			}
 		case pos < wrapperPositional[wrapper]:
 			pos++ // timeout 10, taskset 0x1
 		default:
 			// the program: its arguments are its own
-			if base == "komando" && (sudo == "doas" || sudo == "sudo" && !keepsEnv) {
-				return deny("%s starts komando with a clean environment, so komando would not know that an AI agent runs it; run komando without %s (it does not need root on this computer)", sudo, sudo)
+			if by := su.start(""); by != "" {
+				return sudoResets(by, w, words[i+1:])
 			}
 			return allow()
 		}
+	}
+	return allow()
+}
+
+// sudoChain reads the sudo and doas words in front of a program: prog is
+// the one whose options are being read, keeps and resets what they say of
+// the environment (sudoEnv), resetBy the first one that does not keep it.
+// After that no later -E brings the agent variables back.
+type sudoChain struct {
+	prog, resetBy string
+	keeps, resets bool
+}
+
+// start ends the options of the sudo or doas before, and begins the next
+// wrapper (base), or the program (""). It gives resetBy.
+func (s *sudoChain) start(base string) string {
+	if s.resetBy == "" && (s.prog == "doas" || s.prog == "sudo" && (!s.keeps || s.resets)) {
+		s.resetBy = s.prog
+	}
+	s.prog, s.keeps, s.resets = "", false, false
+	if base == "sudo" || base == "doas" {
+		s.prog = base
+	}
+	return s.resetBy
+}
+
+// option reads the option word w of sudo.
+func (s *sudoChain) option(w string) {
+	k, r := sudoEnv(w)
+	s.keeps, s.resets = s.keeps || k, s.resets || r
+}
+
+// sudoEnv reads one option word of sudo: whether it asks sudo to keep the
+// caller's whole environment (-E, or --preserve-env with no list), and
+// whether it makes sudo set up a fresh one all the same (-i, --login). Only
+// those prove the agent variables are kept: sudo then keeps them, or
+// refuses to run when its policy does not allow it; a sudoers env_delete
+// list is the machine owner's, not the line's. --preserve-env=LIST keeps
+// only LIST, and an E inside an option's value (-pE: the prompt "E",
+// -uEve: the user "Eve") or after an option sudo does not know is no -E.
+func sudoEnv(w string) (keep, reset bool) {
+	if strings.HasPrefix(w, "--") {
+		n, _, list := strings.Cut(w, "=")
+		return n == "--preserve-env" && !list, len(n) > 2 && strings.HasPrefix("--login", n)
+	}
+	for k := 1; k < len(w); k++ {
+		o := "-" + w[k:k+1]
+		switch {
+		case wrapperValue["sudo"][o]:
+			return keep, reset // the rest of w is that option's value
+		case !wrapperFlag["sudo"][o]:
+			return false, reset
+		case o == "-E":
+			keep = true
+		case o == "-i":
+			reset = true
+		}
+	}
+	return keep, reset
+}
+
+// sudoFileUse are programs that only handle the files they are given: under
+// sudo they may name komando's program file (to fetch, install, inspect or
+// remove it), which does not run it.
+var sudoFileUse = map[string]bool{"cp": true, "mv": true, "install": true, "rm": true, "ln": true, "chmod": true, "chown": true,
+	"chgrp": true, "xattr": true, "codesign": true, "ls": true, "stat": true, "file": true, "cat": true, "head": true, "tail": true,
+	"grep": true, "shasum": true, "sha256sum": true, "touch": true, "mkdir": true, "which": true, "curl": true, "wget": true,
+	"tee": true, "dd": true}
+
+// komandoCommand finds komando as a command inside a word: a word of its own
+// (find -exec komando, watch komando), a path to it, or a command of a
+// shell's script or python -c's code. A name in quotes, such as a file
+// name in code (open('/tmp/komando')), is not a command.
+var komandoCommand = regexp.MustCompile("(^|[\\s;&|(){}<>'\"`=/])komando([\\s;&|(){}<>`]|$)")
+
+// sudoResets refuses komando run through by, a sudo or doas that starts
+// prog with a fresh environment: komando as prog, komando named in prog's
+// words (sh -c 'komando ...', find -exec komando, python -c), or a prog
+// the guard cannot name ($K). Without the agent variables komando would
+// take the agent for a person at the keyboard. The guard refuses by
+// default: what proves the variables kept is in sudoEnv. A line that needs
+// sudo asks for a password, so a person is there, or runs where sudo needs
+// none, where the machine is already open; this keeps honest lines honest.
+func sudoResets(by, prog string, args []string) guardDecision {
+	base := filepath.Base(prog)
+	switch {
+	case base == "komando":
+		return deny("%s starts komando with a clean environment, so komando would not know that an AI agent runs it; run komando without %s (it does not need root on this computer)", by, by)
+	case strings.ContainsAny(prog, "$`") || strings.Contains(prog, unknownOutput):
+		return deny("%s starts a program the guard cannot name with a clean environment; if it is komando, komando would not know that an AI agent runs it. Name the program, and run komando without %s (it does not need root on this computer)", by, by)
+	case !sudoFileUse[base] && slices.ContainsFunc(args, komandoCommand.MatchString):
+		return deny("%s starts %s with a clean environment, and komando run through it would not know that an AI agent runs it; run komando without %s (it does not need root on this computer)", by, base, by)
 	}
 	return allow()
 }
