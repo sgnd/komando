@@ -151,27 +151,26 @@ func TestRefreshSnippetStillRefreshes(t *testing.T) {
 }
 
 // A server with no package cache says so: index_age never and the warning
-// that points at --refresh, an empty list and no failure.
+// that points at the refresh snippet, an empty list and no failure.
 func TestNoPackageCacheIsIndexNever(t *testing.T) {
 	for _, pm := range []string{"dnf", "yum"} {
 		up := runPkgText(t, pm, snippetText(t, "pkg-upgradable"), "NOCACHE=1")
 		if up.rr.ExitCode != 0 || !strings.Contains(up.rr.Stderr, "# index-age: never") {
 			t.Errorf("%s pkg-upgradable: exit %d, stderr %q", pm, up.rr.ExitCode, up.rr.Stderr)
 		}
-		d, e := pkgUpgradableResult(up.rr, false)
+		d, e := pkgUpgradableResult(up.rr)
 		w, ok := d.(opsWarnings)
-		if e != nil || !ok || w.data.(pkgUpgradable).IndexAge != "never" || len(w.warnings) != 1 || !strings.Contains(w.warnings[0], "--refresh") {
+		if e != nil || !ok || w.data.(pkgUpgradable).IndexAge != "never" || len(w.warnings) != 1 || !strings.Contains(w.warnings[0], "pkg-security-refresh") {
 			t.Errorf("%s pkg-upgradable result: %+v, %v", pm, d, e)
 		}
 		sec := runPkgText(t, pm, snippetText(t, "pkg-security"), "NOCACHE=1")
-		if row := pkgSecParse(nil, "", sec.rr, false, false); row.IndexAge != "never" || row.Error != nil {
+		if row := pkgSecParse("", sec.rr, false); row.IndexAge != "never" || row.Error != nil {
 			t.Errorf("%s pkg-security: index age %q, error %v", pm, row.IndexAge, row.Error)
 		}
 	}
 }
 
-// An error that is not a missing cache still fails, and a dry run of an
-// upgrade has no cache to read: it fails too, never "nothing to upgrade".
+// An error that is not a missing cache still fails.
 func TestPackageListFailuresStayFailures(t *testing.T) {
 	up := "ACTION=upgradable PKGS=''; " + pkgShell
 	if r := runPkgText(t, "dnf", up); r.rr.ExitCode != 0 || !strings.Contains(r.rr.Stdout, "bash.x86_64") {
@@ -179,15 +178,6 @@ func TestPackageListFailuresStayFailures(t *testing.T) {
 	}
 	if r := runPkgText(t, "dnf", up, "BROKEN=1"); r.rr.ExitCode == 0 || strings.Contains(r.rr.Stderr, "index-age: never") {
 		t.Errorf("a failing repository: exit %d, stderr %q", r.rr.ExitCode, r.rr.Stderr)
-	}
-	sim := runPkgText(t, "dnf", "ACTION=simulate PKGS=''; "+pkgShell, "NOCACHE=1")
-	if sim.rr.ExitCode == 0 {
-		t.Errorf("pkg upgrade --dry-run without a cache exits 0: %q", sim.rr.Stderr)
-	}
-	for _, call := range sim.log {
-		if !strings.Contains(call, " -C ") {
-			t.Errorf("the dry run refreshes the index: %q", call)
-		}
 	}
 }
 
@@ -198,7 +188,7 @@ func inRoot(root, text string) string {
 }
 
 // dnf, yum and zypper read the cache, so they say how old it is: the newest
-// repository metadata file. An old one earns the --refresh warning (C720).
+// repository metadata file. An old one earns the refresh warning.
 func TestPackageCacheAgeFromRepoMetadata(t *testing.T) {
 	old := time.Now().Add(-10 * 24 * time.Hour)
 	for pm, meta := range map[string]string{
@@ -218,13 +208,13 @@ func TestPackageCacheAgeFromRepoMetadata(t *testing.T) {
 			t.Fatal(err)
 		}
 		up := runPkgText(t, pm, inRoot(root, snippetText(t, "pkg-upgradable")))
-		d, e := pkgUpgradableResult(up.rr, false)
+		d, e := pkgUpgradableResult(up.rr)
 		w, ok := d.(opsWarnings)
 		if e != nil || !ok || w.data.(pkgUpgradable).IndexAge != "10d" || len(w.warnings) != 1 || !strings.Contains(w.warnings[0], "10d old") {
 			t.Errorf("%s pkg-upgradable: %+v, %v (stderr %q)", pm, d, e, up.rr.Stderr)
 		}
 		sec := runPkgText(t, pm, inRoot(root, snippetText(t, "pkg-security")))
-		row := pkgSecParse(nil, "", sec.rr, false, false)
+		row := pkgSecParse("", sec.rr, false)
 		if row.IndexAge != "10d" || !slices.ContainsFunc(row.Warnings, func(s string) bool { return strings.Contains(s, "10d old") }) {
 			t.Errorf("%s pkg-security: index age %q, warnings %q (stderr %q)", pm, row.IndexAge, row.Warnings, sec.rr.Stderr)
 		}
@@ -236,11 +226,11 @@ func TestPackageCacheAgeFromRepoMetadata(t *testing.T) {
 func TestZypperWithoutMetadataIsIndexNever(t *testing.T) {
 	root := t.TempDir()
 	up := runPkgText(t, "zypper", inRoot(root, snippetText(t, "pkg-upgradable")))
-	if d, _ := pkgUpgradableResult(up.rr, false); d == nil || !strings.Contains(up.rr.Stderr, "# index-age: never") {
+	if d, _ := pkgUpgradableResult(up.rr); d == nil || !strings.Contains(up.rr.Stderr, "# index-age: never") {
 		t.Errorf("pkg-upgradable: %+v (stderr %q)", d, up.rr.Stderr)
 	}
 	sec := runPkgText(t, "zypper", inRoot(root, snippetText(t, "pkg-security")))
-	if row := pkgSecParse(nil, "", sec.rr, false, false); row.IndexAge != "never" {
+	if row := pkgSecParse("", sec.rr, false); row.IndexAge != "never" {
 		t.Errorf("pkg-security: index age %q", row.IndexAge)
 	}
 }
@@ -251,7 +241,7 @@ func TestZypperWithoutMetadataIsIndexNever(t *testing.T) {
 func TestNoCacheSaysNothingAboutNotices(t *testing.T) {
 	for _, pm := range []string{"dnf", "yum"} {
 		sec := runPkgText(t, pm, snippetText(t, "pkg-security"), "NOCACHE=1")
-		row := pkgSecParse(nil, "", sec.rr, false, false)
+		row := pkgSecParse("", sec.rr, false)
 		if slices.ContainsFunc(row.Warnings, func(s string) bool { return strings.Contains(s, "security notices") }) {
 			t.Errorf("%s: a warning about notices next to index age never: %q", pm, row.Warnings)
 		}
@@ -270,7 +260,7 @@ func TestYum3NoCacheIsIndexNever(t *testing.T) {
 		t.Errorf("pkg-upgradable: exit %d, stderr %q", up.rr.ExitCode, up.rr.Stderr)
 	}
 	sec := runPkgText(t, "yum", snippetText(t, "pkg-security"), "NOCACHE=yum3")
-	if row := pkgSecParse(nil, "", sec.rr, false, false); row.IndexAge != "never" || row.Error != nil {
+	if row := pkgSecParse("", sec.rr, false); row.IndexAge != "never" || row.Error != nil {
 		t.Errorf("pkg-security: index age %q, error %v", row.IndexAge, row.Error)
 	}
 }

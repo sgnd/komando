@@ -4,7 +4,6 @@ package cli
 
 func init() {
 	addFormHints(withWinRM(srvRunHints))
-	addFormHints(srvPkgHints)
 	addFormHints(srvDockerHints)
 }
 
@@ -30,10 +29,6 @@ var (
 		help: "Big and small letters count the same. Several words: error|fail. Leave empty for every line.", example: "error"}
 	srvLogSudo = formFlag{name: "sudo", ask: "Read with sudo (as root)?",
 		help: "Say yes for the whole system journal or a log file only root may read."}
-	srvPkgs = formArg{ask: "Which packages?", example: "htop jq",
-		help: "Their names as the server's package manager (apt, dnf, apk ...) knows them. Several: separate them with spaces."}
-	srvPkgsAll = formArg{ask: "Which packages? (leave empty for all)", example: "nginx openssl",
-		help: "Several: separate them with spaces."}
 	srvDockerSudo = formFlag{name: "sudo", ask: "Run docker with sudo?",
 		help: "Say yes when docker says permission denied (your login user is not in the docker group)."}
 	srvContainer = formArg{ask: "Which container?", example: "api",
@@ -91,22 +86,6 @@ var srvRunHints = map[string]formHint{
 	},
 }
 
-var srvPkgHints = map[string]formHint{
-	"pkg install":   {args: []formArg{srvServers, srvPkgs}},
-	"pkg installed": {args: []formArg{srvServers, srvPkgsAll}},
-	"pkg rm":        {args: []formArg{srvServers, srvPkgs}},
-	"pkg security": {args: []formArg{srvServers}, flags: []formFlag{
-		{name: "refresh", ask: "Refresh the package list first?",
-			help: "Yes asks the package sources what is new, so the list is current."}}},
-	"pkg update": {args: []formArg{srvServers}},
-	"pkg upgradable": {args: []formArg{srvServers, srvPkgsAll}, flags: []formFlag{
-		{name: "refresh", ask: "Refresh the package list first?",
-			help: "Yes asks the package sources what is new, so the list is current."}}},
-	"pkg upgrade": {args: []formArg{srvServers, srvPkgsAll}, flags: []formFlag{
-		{name: "security", ask: "Only the security updates, one server at a time?",
-			help: "Yes installs only security fixes and stops when a server comes out of it different. Leave the packages empty then."}}},
-}
-
 var srvDockerHints = map[string]formHint{
 	"docker compose": {
 		args: []formArg{srvServers, {ask: "What should docker compose do?", example: "up -d",
@@ -156,11 +135,6 @@ func init() {
 		"host ssh exec":   {next: []string{"host ssh exec {} --attach ID", "logs {}"}},
 		"host winrm exec": {next: []string{"logs {}"}},
 		"logs":            {next: []string{"logs {} --unit UNIT --follow"}},
-		"pkg upgradable":  {next: []string{"pkg upgrade {} --dry-run", "pkg security {}"}},
-		"pkg security":    {next: []string{"pkg upgrade {} --security --dry-run"}},
-		"pkg update":      {next: []string{"pkg upgradable {}"}},
-		"pkg install":     {next: []string{"pkg installed {} PACKAGE"}},
-		"pkg rm":          {next: []string{"pkg installed {} PACKAGE"}},
 		"docker ps":       {next: []string{"docker logs {} CONTAINER --since 10m", "docker restart {} CONTAINER", "docker stats {}"}},
 		"docker logs":     {next: []string{"docker restart {} CONTAINER", "docker inspect {} CONTAINER"}},
 		"docker prune":    {next: []string{"snippet exec disk {}"}},

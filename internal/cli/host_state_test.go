@@ -42,7 +42,7 @@ func TestHostStateLines(t *testing.T) {
 }
 
 // facts on a dnf server: needs-restarting -s lists the services, like
-// pkg security does.
+// the pkg-security snippets do.
 func TestFactsHostStateDnf(t *testing.T) {
 	f := map[string]any{}
 	hostStateFacts(f, readHostState("reboot=yes\nrestart_checked=yes\nsvc=sshd.service\n"))
@@ -56,7 +56,7 @@ func TestFactsHostStateDnf(t *testing.T) {
 	}
 }
 
-// pkg security on an OS past end of life warns that an empty list is not
+// pkg-security on an OS past end of life warns that an empty list is not
 // safety; on a supported one it says nothing.
 func TestPkgSecSupport(t *testing.T) {
 	now := time.Date(2026, 11, 7, 0, 0, 0, 0, time.UTC)
@@ -68,7 +68,7 @@ func TestPkgSecSupport(t *testing.T) {
 		t.Errorf("rocky 9: %+v %q", sup, w)
 	}
 	out := "#komando:pm\nyum\n#komando:os\nos=amzn\nos_version=2\nos_pretty=Amazon Linux 2\n#komando:before\npending=0\nsecurity=0\n#komando:security\n"
-	r := pkgSecParse(tcl, "al2", &sshx.RunResult{Stdout: out}, false, false)
+	r := pkgSecParse("al2", &sshx.RunResult{Stdout: out}, false)
 	if !r.OK || r.OSSupport == nil || r.OSSupport.Status != "unsupported" || len(r.Warnings) != 1 {
 		t.Errorf("row: %+v", r)
 	}
@@ -81,7 +81,7 @@ func TestHostStateShellParses(t *testing.T) {
 	if err != nil {
 		t.Skip("no sh")
 	}
-	for name, s := range map[string]string{"facts": factsScript, "pkg security": pkgSecScript(true, true, true)} {
+	for name, s := range map[string]string{"facts": factsScript, "pkg security": pkgSecScript(true)} {
 		if o, err := exec.Command(sh, "-n", "-c", s).CombinedOutput(); err != nil {
 			t.Errorf("%s: %v\n%s", name, err, o)
 		}

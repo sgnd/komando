@@ -7,6 +7,10 @@ its highlights; the sections below them give the details. Versions follow
 
 ## [Unreleased]
 
+### Breaking
+
+- `komando pkg` is removed, with `pkg install`, `pkg installed`, `pkg rm`, `pkg update`, `pkg upgrade` (and its `--security`, `--dry-run` and `--keep-going`), `pkg upgradable` and `pkg security`, and the words `package` and `packages`. Run the package manager through `komando host ssh exec SERVER --sudo -- ...`; the rules that stop removing a package the server needs and an upgrade that removes packages it does not name stay. Read what is pending with the snippets `pkg-upgradable`, `pkg-security` and `pkg-security-refresh`. The error codes `PACKAGE_NOT_FOUND` and `UNEXPECTED_CHANGE` are gone. Gone with the command: the list of what an install or removal changed, the check of what else a removal takes with it, and the one-server-at-a-time security rollout with its check before and after. The warnings of the snippets now name `pkg-security-refresh` where they named `--refresh`.
+
 ### Added
 
 - The menu of the interactive mode, which is not on yet, shows komando's name and what it does above numbered rows, moves by the arrow keys or by a digit, and has one key line that says how to leave (Esc, Ctrl-C).

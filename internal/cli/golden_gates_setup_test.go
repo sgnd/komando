@@ -107,7 +107,6 @@ var goldenGates = [][]string{
 	{"host", "ssh", "exec", "prod1", "--", "reboot"},
 	{"host", "ssh", "exec", "web1", "--", "systemctl", "stop", "sshd"},
 	{"host", "ssh", "exec", "web1", "--", "userdel", "bob"},
-	{"pkg", "rm", "web1", "openssh-server"},
 	{"fs", "rm", "web1", "/tmp/x", "--recursive"},
 	{"fs", "rm", "web1", "/"},
 	{"copy", "testdata", "web1:/tmp/x", "--sync", "--delete"},
@@ -128,7 +127,6 @@ var goldenGates = [][]string{
 	{"docker", "raw", "web1", "--", "system", "prune", "-af"},
 	// PROTECTED_TARGET: a change on a protected server (--yes)
 	{"host", "ssh", "exec", "prod1", "--", "touch", "/tmp/x"},
-	{"pkg", "install", "prod1", "vim"},
 	{"fs", "write", "prod1", "/tmp/x", "--content", "hi"},
 	{"fs", "rm", "prod1", "/tmp/x"},
 	{"docker", "stop", "prod1", "c1"},
@@ -181,7 +179,6 @@ var goldenNotes = [][]string{
 	{"kubectl", "get", "pods"},
 	{"psql"},
 	{"exce", "web1", "--", "uptime"},
-	{"pkg", "instal", "web1", "nginx"},
 	// login ask: a server whose password a person types at every connect;
 	// a script or an agent with no window gets NEEDS_PERSON (tunnel start
 	// asks before it connects, so it shows without a server)

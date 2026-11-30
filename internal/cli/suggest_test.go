@@ -17,7 +17,7 @@ func TestUnknownCommandWords(t *testing.T) {
 	root := newRoot(tcl)
 	for word, want := range map[string]string{
 		"ps": "docker ps TARGET", "get": "list", "kubectl": "cluster kubernetes raw NAME -- ...", "psql": "database postgres query NAME",
-		"mysql": "database mysql query NAME", "apt": "pkg", "yum": "pkg", "systemctl": "host ssh exec SERVER -- systemctl",
+		"mysql": "database mysql query NAME", "apt": "host ssh exec SERVER -- apt", "yum": "host ssh exec SERVER -- yum", "systemctl": "host ssh exec SERVER -- systemctl",
 		"exec": "host ssh exec SERVER -- ...",
 	} {
 		e := unknownCommandErr(tcl, root, word, nil)
@@ -37,7 +37,7 @@ func TestUnknownCommandWords(t *testing.T) {
 	if e := unknownCommandErr(tcl, root, "delete", []string{"fs", "x"}); e.Suggestion != "fs rm x" {
 		t.Errorf("delete fs x: %+v", e)
 	}
-	// a short word: distance 1 only, so `ps` never matched cp, db, fs, pkg
+	// a short word: distance 1 only, so `ps` never matched cp, db, fs
 	// and vpn, nor `lst` fs and host
 	if got := nearWords("lst", commandNames(root)); !slices.Equal(got, []string{"list"}) {
 		t.Errorf("lst: %v", got)

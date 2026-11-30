@@ -37,15 +37,6 @@ func TestDockerLogsSudo(t *testing.T) {
 	}
 }
 
-func TestPkgUpdateTakesNoPackages(t *testing.T) {
-	devopsHome(t)
-	e := wantCode(t, "USAGE", "pkg", "update", "web1", "nginx", "--dry-run")
-	if !strings.Contains(e.Hint, "pkg upgrade web1 nginx") {
-		t.Errorf("hint %q", e.Hint)
-	}
-	mustRun(t, "pkg", "update", "web1", "--dry-run")
-}
-
 func TestWaitTakesDurations(t *testing.T) {
 	for in, want := range map[string]time.Duration{"10s": 10 * time.Second, "2m": 2 * time.Minute, "1d": 24 * time.Hour} {
 		var d time.Duration

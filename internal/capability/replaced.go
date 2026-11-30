@@ -36,6 +36,8 @@ const (
 	cronNoRule  = "Audit K1: no rule, change tier"
 	valueNoRule = "the leaf rates the text itself (by value): dangerous"
 
+	pkgRmLost        = "the dependents check: `pkg rm` asked apt what else the removal takes (libssl3 takes openssh-server) and stopped before anything changed; exec checks the names the line gives, so a library that takes an essential package with it is not stopped (found when pkg was removed, v0.19.0)"
+	pkgUpgradeLost   = "`--security` (one server at a time, a look before and after at containers and units, a stop on an unexpected change) and the list of what `--dry-run` would upgrade: install through `host ssh exec` one server at a time and read the pkg-security snippet between steps (found when pkg was removed, v0.19.0)"
 	readLost         = "read it with `host ssh exec`; text output, no shape (no built-in snippet, Audit point 1)"
 	o24Lost          = "validate, back up and undo, O-24 (Audit K4); accepted as a loss at v0.18.0: nothing writes a credential reference into a config line and an agent cannot change a [hidden] line; a ready-made change snippet is planned after v0.18.0 (row C374)"
 	keyLost          = "the safe key write of --key: the key went in as the user, so a link in their home could not point the write at a root file; write authorized_keys as the user (`su USER -c ...`)"
@@ -112,11 +114,11 @@ var execReplaced = []Replaced{
 
 	execPlain("pkg.install", ""),
 	execPlain("pkg.installed", readLost),
-	execRule("pkg.rm", names("pkg-remove-essential"), names("TestRulePackages")),
+	{Today: "pkg.rm", Rows: execRows, Rules: names("pkg-remove-essential"), Tests: names("TestRulePackages"), Stops: execStops, Lost: pkgRmLost},
 	execPlain("pkg.security", ""),
 	execPlain("pkg.update", ""),
 	execPlain("pkg.upgradable", readLost),
-	execRule("pkg.upgrade", names("pkg-implicit-remove"), names("TestRulePkgImplicitRemove")),
+	{Today: "pkg.upgrade", Rows: execRows, Rules: names("pkg-implicit-remove"), Tests: names("TestRulePkgImplicitRemove"), Stops: execStops, Lost: pkgUpgradeLost},
 
 	{Today: "reboot", Rows: execRows, Rules: names("power", "power-systemctl", "win-power"),
 		Tests: names("TestCheck", "TestWindowsRules", "TestRulePower"), Stops: execStops,

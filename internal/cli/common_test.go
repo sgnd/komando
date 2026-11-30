@@ -61,7 +61,7 @@ func TestPolicyMACStopsCommands(t *testing.T) {
 func TestGuardScriptCallers(t *testing.T) {
 	// code lines only: common.go defines GuardScript, the others call it
 	// with lines komando wrote; runOps (modules_run.go) uses Guard
-	want := map[string]int{"common.go": 1, "pkg_security.go": 1, "docker_prune.go": 2}
+	want := map[string]int{"common.go": 1, "docker_prune.go": 2}
 	wantCheckScript := map[string]int{"common.go": 1}
 	files, err := filepath.Glob("*.go")
 	if err != nil {
@@ -94,13 +94,12 @@ func TestGuardScriptCallers(t *testing.T) {
 	}
 }
 
-// The scripts komando writes for pkg security and docker prune still stop
-// on the carried rules when the same text comes through exec.
+// The script komando writes for docker prune still stops on the carried
+// rule when the same text comes through exec.
 func TestOwnScriptsThroughExecHitCarriedRules(t *testing.T) {
 	srv := startFakeServer(t)
 	tmp := t.TempDir()
 	for name, c := range map[string]struct{ script, rule string }{
-		"pkg security": {pkgSecScript(true, true, true), "rm-files"},
 		"docker prune": {"docker system prune -f", "docker-prune"},
 	} {
 		p := filepath.Join(tmp, strings.ReplaceAll(name, " ", "-")+".sh")

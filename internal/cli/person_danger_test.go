@@ -41,7 +41,6 @@ func TestDangerousAsksAPerson(t *testing.T) {
 		{"fs rm --recursive", "/srv/app/old", []string{"fs", "rm", "web1", "/srv/app/old", "-r"}},
 		{"fs rm of a top-level path", "/srv", []string{"fs", "rm", "web1", "/srv"}},
 		{"fs rm of one file", "/srv/app/x.log", []string{"fs", "rm", "web1", "/srv/app/x.log"}},
-		{"pkg rm of an essential package", "openssh-server", []string{"pkg", "rm", "web1", "openssh-server"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			invHome(t)

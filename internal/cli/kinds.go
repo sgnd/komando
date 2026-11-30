@@ -198,15 +198,6 @@ var commandKinds = map[safetyKey]cmdKind{
 	{"logout", "", "aws"}: changes,
 	{"host", "", "logs"}:  reads,
 
-	{"host", "package", ""}:           reads,
-	{"host", "package", "install"}:    changes,
-	{"host", "package", "installed"}:  reads,
-	{"host", "package", "rm"}:         changes,
-	{"host", "package", "security"}:   dependsOn("only reads, unless --refresh updates the package index first"),
-	{"host", "package", "update"}:     changes,
-	{"host", "package", "upgradable"}: dependsOn("only reads, unless --refresh updates the package index first"),
-	{"host", "package", "upgrade"}:    changes,
-
 	{"policy", "", ""}:       reads,
 	{"policy", "", "remove"}: changes,
 	{"policy", "", "check"}:  reads,

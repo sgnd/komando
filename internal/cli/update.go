@@ -212,7 +212,7 @@ func platform() string { return runtime.GOOS + "/" + runtime.GOARCH }
 
 // updateNotATarget refuses a server, conn or selector given as the
 // version (S-3.6): `komando update web1` means the server's packages, which
-// `pkg upgrade` updates, never a komando version named web1. A name in the
+// the server's package manager updates, never a komando version named web1. A name in the
 // inventory counts first, even one shaped like a version.
 func updateNotATarget(want string) error {
 	if want == "" || want == "latest" {
@@ -234,8 +234,8 @@ func updateNotATarget(want string) error {
 	if what == "" {
 		return nil
 	}
-	return out.Errf(out.ExitUsage, "USAGE", "komando pkg upgrade "+want,
-		"%q is the %s, not a komando version: `komando update` updates komando itself; `komando pkg upgrade %s` updates the packages there", want, what, want)
+	return out.Errf(out.ExitUsage, "USAGE", "komando host ssh exec "+want+" --sudo -- COMMAND",
+		"%q is the %s, not a komando version: `komando update` updates komando itself; to update the packages there, run the server's package manager with `komando host ssh exec %s --sudo -- COMMAND`", want, what, want)
 }
 
 // pickVersion is the version asked for (v added when missing), or the
