@@ -2,7 +2,6 @@ package cli
 
 import (
 	"errors"
-	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -20,34 +19,6 @@ import (
 // vault, inventory and audit log; one into ~/.ssh adds an authorized key.
 // Every writer checks its destination with guardLocalWrite, through links,
 // first and again just before the file is put in place.
-
-// writeProtectedDirs are the folders and files in a home folder an
-// agent's command writes nothing into, besides komando's own: ssh's (keys,
-// authorized_keys, config); the credential stores and settings of the
-// cloud, cluster, git and secret tools; what runs at the next login (shell
-// start files, LaunchAgents, systemd user units: one that runs komando
-// without the agent's variables would pass every stop for agents); and the
-// AI agents' own folders, where komando's guard hooks live.
-var writeProtectedDirs = []string{
-	".ssh", ".aws", ".config/gcloud", ".azure", ".kube", ".docker", ".gnupg", ".password-store", "Library/Keychains",
-	".gitconfig", ".config/git", ".netrc", ".config/gh", ".git-credentials",
-	".zshrc", ".zshenv", ".zprofile", ".zlogin", ".bashrc", ".bash_profile", ".bash_login", ".profile",
-	"Library/LaunchAgents", ".config/systemd/user", ".config/autostart",
-	".claude", ".codex", ".gemini", ".cursor", ".agents",
-}
-
-// writeProtectedEntries are writeProtectedDirs and the AI agents' hook
-// settings files in them: a hook settings file that is a link on its own
-// (a dotfiles repo) leads out of its agent's folder.
-func writeProtectedEntries() []string {
-	entries := slices.Clone(writeProtectedDirs)
-	for _, dir := range slices.Sorted(maps.Keys(hookSettingFiles)) {
-		for _, f := range hookSettingFiles[dir] {
-			entries = append(entries, dir+"/"+f)
-		}
-	}
-	return entries
-}
 
 // dotDotThroughLink is localWriteProtected's reason for a path whose ..
 // comes after a link: the system goes up from where the link leads, while
@@ -147,21 +118,6 @@ func localWriteProtected(cl *call, p string) string {
 			return ""
 		}
 	}
-}
-
-// withReal adds each non-empty path to l, and the path its links lead to
-// when that is another one.
-func withReal(l []string, paths ...string) []string {
-	for _, p := range paths {
-		if p == "" {
-			continue
-		}
-		l = append(l, p)
-		if r := realPath(p); r != p {
-			l = append(l, r)
-		}
-	}
-	return l
 }
 
 // guardLocalWrite stops an AI agent's command from writing p on this

@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
-	"maps"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -198,49 +197,6 @@ func guardSelfWhy(p string) string {
 		for _, prog := range guardPrograms() {
 			if samePath(c, prog) {
 				return "the komando program the guard hook runs"
-			}
-		}
-	}
-	return ""
-}
-
-// agentFolderWhy and hookFileWhy are guardSelfWhy's reasons for an AI
-// agent's settings folder and for a file that holds its hooks.
-const (
-	agentFolderWhy = "an AI agent's settings folder, which holds komando's guard hook"
-	hookFileWhy    = "an AI agent's hook settings, which run komando's guard"
-)
-
-// hookPlaceWhy says why c is an AI agent's settings folder of a home
-// folder, or a file that holds its hooks, where that folder or file really
-// is (homePlace): ~/dotfiles/claude when the agent's folder in the home
-// is a link to it, made yet or not. "" for any other path.
-func hookPlaceWhy(c string) string {
-	same := func(a, b string) bool {
-		return a == b || caseFoldFS && foldCase(a) == foldCase(b)
-	}
-	for _, home := range guardHomes() {
-		for _, dir := range slices.Sorted(maps.Keys(hookSettingFiles)) {
-			files := hookSettingFiles[dir]
-			folder := homePlaces(home, dir)[0]
-			for _, d := range folder.forms()[1:] {
-				if same(c, d) {
-					return folder.why(agentFolderWhy, d)
-				}
-				if same(filepath.Dir(c), d) && slices.ContainsFunc(files, func(f string) bool { return same(filepath.Base(c), f) }) {
-					return folder.why(hookFileWhy, d)
-				}
-			}
-			rels := make([]string, len(files))
-			for i, f := range files {
-				rels[i] = dir + "/" + f
-			}
-			for _, file := range homePlaces(home, rels...) {
-				for _, d := range file.forms()[1:] {
-					if same(c, d) {
-						return file.why(hookFileWhy, d)
-					}
-				}
 			}
 		}
 	}

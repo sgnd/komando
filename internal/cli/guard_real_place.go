@@ -1,0 +1,174 @@
+package cli
+
+import (
+	"maps"
+	"path/filepath"
+	"slices"
+)
+
+// The guard checks a protected folder or file of a home folder by where it
+// really is, not only by its name: a dotfiles manager makes ~/.aws a link
+// to ~/dotfiles/aws, and a write there changes the credential store as
+// much as a write to ~/.aws does. realPath follows each link, one whose
+// target is not made yet too, so the protected entries and the written
+// path are both read where they really are.
+
+// homePlace is a protected entry of a home folder, as named and where it
+// really is: real is realPath of the entry, and home is the entry's path
+// written from home again (underHome), "" for each that is the named path.
+// A dotfiles manager makes ~/.aws a link to ~/dotfiles/aws, and a link to
+// a place not made yet leads there too: the guard checks the entry at each.
+type homePlace struct {
+	named, real, home string
+}
+
+// homePlaces are the entries rels (with /, under home) as homePlaces; a
+// running check resolves each set once (realPlaces).
+func homePlaces(home string, rels ...string) []homePlace {
+	named := make([]string, len(rels))
+	for i, r := range rels {
+		named[i] = filepath.Join(home, filepath.FromSlash(r))
+	}
+	reals := realPlaces(named)
+	places := make([]homePlace, len(rels))
+	for i, n := range named {
+		pl := homePlace{named: n}
+		// an entry is a link when it leads elsewhere than its name; a home
+		// that is a link on its own (/var is /private/var on macOS) is not
+		if r, h := reals[i], underHome(reals[i], home); r != n && h != n {
+			pl.real = r
+			if h != r {
+				pl.home = h
+			}
+		}
+		places[i] = pl
+	}
+	return places
+}
+
+// forms are the paths the entry is checked at: named, and where it really
+// is.
+func (pl homePlace) forms() []string {
+	f := []string{pl.named}
+	for _, r := range []string{pl.real, pl.home} {
+		if r != "" {
+			f = append(f, r)
+		}
+	}
+	return f
+}
+
+// why is the reason what for a path matched at the form d of the entry:
+// at the entry's name the reason alone, else with where the named entry
+// leads, so the refusal names the protected entry.
+func (pl homePlace) why(what, d string) string {
+	if d == pl.named || caseFoldFS && foldCase(d) == foldCase(pl.named) {
+		return what
+	}
+	return what + ": " + pl.named + " leads to " + d
+}
+
+// protectedPlaces are protectedDirs, each as named and where it really is
+// (realPath, and that written from home again): a folder that holds where
+// ~/.aws leads holds the credential store. A running check resolves them
+// once (realPlaces).
+func protectedPlaces(cl *call, home string) []string {
+	dirs := protectedDirs(cl, home)
+	out := slices.Clone(dirs)
+	for i, r := range realPlaces(dirs) {
+		if h := underHome(r, home); r != dirs[i] && h != dirs[i] {
+			for _, f := range []string{r, h} {
+				if !slices.Contains(out, f) {
+					out = append(out, f)
+				}
+			}
+		}
+	}
+	return out
+}
+
+// agentFolderWhy and hookFileWhy are guardSelfWhy's reasons for an AI
+// agent's settings folder and for a file that holds its hooks.
+const (
+	agentFolderWhy = "an AI agent's settings folder, which holds komando's guard hook"
+	hookFileWhy    = "an AI agent's hook settings, which run komando's guard"
+)
+
+// hookPlaceWhy says why c is an AI agent's settings folder of a home
+// folder, or a file that holds its hooks, where that folder or file really
+// is (homePlace): ~/dotfiles/claude when the agent's folder in the home
+// is a link to it, made yet or not. "" for any other path.
+func hookPlaceWhy(c string) string {
+	same := func(a, b string) bool {
+		return a == b || caseFoldFS && foldCase(a) == foldCase(b)
+	}
+	for _, home := range guardHomes() {
+		for _, dir := range slices.Sorted(maps.Keys(hookSettingFiles)) {
+			files := hookSettingFiles[dir]
+			folder := homePlaces(home, dir)[0]
+			for _, d := range folder.forms()[1:] {
+				if same(c, d) {
+					return folder.why(agentFolderWhy, d)
+				}
+				if same(filepath.Dir(c), d) && slices.ContainsFunc(files, func(f string) bool { return same(filepath.Base(c), f) }) {
+					return folder.why(hookFileWhy, d)
+				}
+			}
+			rels := make([]string, len(files))
+			for i, f := range files {
+				rels[i] = dir + "/" + f
+			}
+			for _, file := range homePlaces(home, rels...) {
+				for _, d := range file.forms()[1:] {
+					if same(c, d) {
+						return file.why(hookFileWhy, d)
+					}
+				}
+			}
+		}
+	}
+	return ""
+}
+
+// writeProtectedDirs are the folders and files in a home folder an
+// agent's command writes nothing into, besides komando's own: ssh's (keys,
+// authorized_keys, config); the credential stores and settings of the
+// cloud, cluster, git and secret tools; what runs at the next login (shell
+// start files, LaunchAgents, systemd user units: one that runs komando
+// without the agent's variables would pass every stop for agents); and the
+// AI agents' own folders, where komando's guard hooks live.
+var writeProtectedDirs = []string{
+	".ssh", ".aws", ".config/gcloud", ".azure", ".kube", ".docker", ".gnupg", ".password-store", "Library/Keychains",
+	".gitconfig", ".config/git", ".netrc", ".config/gh", ".git-credentials",
+	".zshrc", ".zshenv", ".zprofile", ".zlogin", ".bashrc", ".bash_profile", ".bash_login", ".profile",
+	"Library/LaunchAgents", ".config/systemd/user", ".config/autostart",
+	".claude", ".codex", ".gemini", ".cursor", ".agents",
+}
+
+// writeProtectedEntries are writeProtectedDirs and the AI agents' hook
+// settings files in them: a hook settings file that is a link on its own
+// (a dotfiles repo) leads out of its agent's folder.
+func writeProtectedEntries() []string {
+	entries := slices.Clone(writeProtectedDirs)
+	for _, dir := range slices.Sorted(maps.Keys(hookSettingFiles)) {
+		for _, f := range hookSettingFiles[dir] {
+			entries = append(entries, dir+"/"+f)
+		}
+	}
+	return entries
+}
+
+// withReal adds each non-empty path to l, and the path its links lead to
+// when that is another one.
+func withReal(l []string, paths ...string) []string {
+	for _, p := range paths {
+		if p == "" {
+			continue
+		}
+		l = append(l, p)
+		if r := realPath(p); r != p {
+			l = append(l, r)
+		}
+	}
+	return l
+}

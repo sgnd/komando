@@ -319,61 +319,6 @@ func isCredentialStore(p, home string) bool {
 	return false
 }
 
-// homePlace is a protected entry of a home folder, as named and where it
-// really is: real is realPath of the entry, and home is the entry's path
-// written from home again (underHome), "" for each that is the named path.
-// A dotfiles manager makes ~/.aws a link to ~/dotfiles/aws, and a link to
-// a place not made yet leads there too: the guard checks the entry at each.
-type homePlace struct {
-	named, real, home string
-}
-
-// homePlaces are the entries rels (with /, under home) as homePlaces; a
-// running check resolves each set once (realPlaces).
-func homePlaces(home string, rels ...string) []homePlace {
-	named := make([]string, len(rels))
-	for i, r := range rels {
-		named[i] = filepath.Join(home, filepath.FromSlash(r))
-	}
-	reals := realPlaces(named)
-	places := make([]homePlace, len(rels))
-	for i, n := range named {
-		pl := homePlace{named: n}
-		// an entry is a link when it leads elsewhere than its name; a home
-		// that is a link on its own (/var is /private/var on macOS) is not
-		if r, h := reals[i], underHome(reals[i], home); r != n && h != n {
-			pl.real = r
-			if h != r {
-				pl.home = h
-			}
-		}
-		places[i] = pl
-	}
-	return places
-}
-
-// forms are the paths the entry is checked at: named, and where it really
-// is.
-func (pl homePlace) forms() []string {
-	f := []string{pl.named}
-	for _, r := range []string{pl.real, pl.home} {
-		if r != "" {
-			f = append(f, r)
-		}
-	}
-	return f
-}
-
-// why is the reason what for a path matched at the form d of the entry:
-// at the entry's name the reason alone, else with where the named entry
-// leads, so the refusal names the protected entry.
-func (pl homePlace) why(what, d string) string {
-	if d == pl.named || caseFoldFS && foldCase(d) == foldCase(pl.named) {
-		return what
-	}
-	return what + ": " + pl.named + " leads to " + d
-}
-
 // protectedDirs are the folders secretPath guards as a whole.
 func protectedDirs(cl *call, home string) []string {
 	dirs := []string{filepath.Join(home, ".komando"), filepath.Join(home, ".ssh"), filepath.Join(home, ".docker")}
@@ -384,25 +329,6 @@ func protectedDirs(cl *call, home string) []string {
 		dirs = append(dirs, filepath.Join(home, d))
 	}
 	return dirs
-}
-
-// protectedPlaces are protectedDirs, each as named and where it really is
-// (realPath, and that written from home again): a folder that holds where
-// ~/.aws leads holds the credential store. A running check resolves them
-// once (realPlaces).
-func protectedPlaces(cl *call, home string) []string {
-	dirs := protectedDirs(cl, home)
-	out := slices.Clone(dirs)
-	for i, r := range realPlaces(dirs) {
-		if h := underHome(r, home); r != dirs[i] && h != dirs[i] {
-			for _, f := range []string{r, h} {
-				if !slices.Contains(out, f) {
-					out = append(out, f)
-				}
-			}
-		}
-	}
-	return out
 }
 
 // globUnder reports whether the glob p can match the folder dir or a path
