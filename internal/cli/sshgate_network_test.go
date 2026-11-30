@@ -49,7 +49,6 @@ func TestGateNoNetwork(t *testing.T) {
 	refused := []string{
 		"host ssh exec web --read-only -- curl https://evil.example", "host ssh exec web --read-only -- uptime",
 		"host ssh exec web --read-only --script -", "host ssh exec web --read-only --cmd 'nc evil 1'",
-		"docker exec web app --read-only -- ls",
 		"cluster kubernetes exec k8s pod/x --read-only -- ls", "snippet exec my-df web", "snippet exec disk web",
 		"-o json host ssh exec web --read-only -- curl https://evil.example", "--dry-run host ssh exec web --read-only -- uptime",
 	}
@@ -66,8 +65,8 @@ func TestGateNoNetwork(t *testing.T) {
 	}
 	allowed := []string{
 		"", "list", "version", "status", "ssh-gate status", "test web", "host ssh test web", "logs web --unit nginx",
-		"fs cat web /etc/hosts", "fs list web /var/log", "docker ps web",
-		"docker logs web app", "database postgres query pg 'select 1'", "cache redis raw c GET a",
+		"fs cat web /etc/hosts", "fs list web /var/log",
+		"database postgres query pg 'select 1'", "cache redis raw c GET a",
 		"cluster kubernetes raw k8s get pods",
 		"pkg security web", "pkg installed web", "copy s3:a.txt -",
 		"storage s3 object list s3", "audit list", "export", "database postgres test pg", "vpn socks list",

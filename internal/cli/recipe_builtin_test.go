@@ -700,50 +700,75 @@ func likeTheCommand(t *testing.T, step replayStep, command []string, snip []stri
 	}
 }
 
-// docker-ps, docker-images and docker-stats fail as today's commands do:
-// docker missing, no access to its socket, another docker error; and they
-// sort as today.
-func TestSnippetDockerLikeTheCommand(t *testing.T) {
+// docker-ps, docker-images and docker-stats fail with docker's own errors
+// (docker missing, no access to its socket, another docker error), and sort
+// their rows by name.
+func TestSnippetDockerReads(t *testing.T) {
 	withSnippets(t, registered()...)
 	steps := map[string]replayStep{
 		"missing":    {exit: 127},
 		"permission": {exit: 1, stderr: "permission denied while trying to connect to the Docker daemon socket at unix:///var/run/docker.sock: Get ...: dial unix /var/run/docker.sock: connect: permission denied"},
 		"error":      {exit: 1, stderr: "Error response from daemon: something broke"},
-		// each sort key gives another order: Names api db web, Name x y z
-		// (db api web), Repository and Tag alpine:3 shop:1 shop:2
-		"unsorted": {stdout: `{"Names":"web","Name":"z","Repository":"shop","Tag":"2"}` + "\n" + `{"Names":"api","Name":"y","Repository":"shop","Tag":"1"}` + "\n" +
-			`{"Names":"db","Name":"x","Repository":"alpine","Tag":"3"}` + "\n"},
 	}
-	for _, c := range [][]string{{"docker", "ps"}, {"docker", "images"}, {"docker", "stats"}} {
-		for name, step := range steps {
-			t.Run(strings.Join(c, "-")+"/"+name, func(t *testing.T) {
-				likeTheCommand(t, step, append(slices.Clone(c), "dev"), []string{strings.Join(c, "-"), "dev"})
+	wantCode := map[string]string{"missing": "DOCKER_MISSING", "permission": "DOCKER_PERMISSION", "error": "DOCKER_ERROR"}
+	// each sort key gives another order: Names api db web, Name x y z
+	// (db api web), Repository and Tag alpine:3 shop:1 shop:2
+	unsorted := replayStep{stdout: `{"Names":"web","Name":"z","Repository":"shop","Tag":"2"}` + "\n" + `{"Names":"api","Name":"y","Repository":"shop","Tag":"1"}` + "\n" +
+		`{"Names":"db","Name":"x","Repository":"alpine","Tag":"3"}` + "\n"}
+	sortedBy := map[string][]string{
+		"docker-ps": {"Names", "api", "db", "web"}, "docker-stats": {"Name", "x", "y", "z"}, "docker-images": {"Tag", "3", "1", "2"},
+	}
+	for _, name := range []string{"docker-ps", "docker-images", "docker-stats"} {
+		for step, rs := range steps {
+			t.Run(name+"/"+step, func(t *testing.T) {
+				startReplayServerWith(t, nil, rs)
+				raw, e := snippetData(t, name, "dev")
+				if e == nil || e.Code != wantCode[step] || strings.Contains(string(raw), `"result"`) {
+					t.Fatalf("got %v %s, want %s and no result", e, raw, wantCode[step])
+				}
 			})
 		}
-		// today's command shows a line that is not JSON as text; a snippet
-		// has no shape for it and shows no text (design 5.1)
-		t.Run(strings.Join(c, "-")+"/not json", func(t *testing.T) {
+		t.Run(name+"/sorted", func(t *testing.T) {
+			startReplayServerWith(t, nil, unsorted)
+			raw, e := snippetData(t, name, "dev")
+			if e != nil {
+				t.Fatal(e)
+			}
+			var d struct {
+				Result []map[string]string `json:"result"`
+			}
+			if err := json.Unmarshal(raw, &d); err != nil || len(d.Result) != 3 {
+				t.Fatalf("%v %s", err, raw)
+			}
+			key, want := sortedBy[name][0], sortedBy[name][1:]
+			for i, r := range d.Result {
+				if r[key] != want[i] {
+					t.Errorf("row %d: %s = %q, want %q", i, key, r[key], want[i])
+				}
+			}
+		})
+		// a line that is not JSON gives a snippet no shape and no text (design 5.1)
+		t.Run(name+"/not json", func(t *testing.T) {
 			startReplayServerWith(t, nil, replayStep{stdout: "WARNING: something\n" + `{"Names":"web"}` + "\n"})
-			raw, e := snippetData(t, strings.Join(c, "-"), "dev")
+			raw, e := snippetData(t, name, "dev")
 			if e == nil || e.Code != "SNIPPET_PARSE_FAILED" || strings.Contains(string(raw), "WARNING") || strings.Contains(string(raw), `"result"`) {
 				t.Fatalf("got %v %s, want SNIPPET_PARSE_FAILED and no text", e, raw)
 			}
 		})
-		// snippet exec has no --sudo: the hint names the command, which asks
-		// as today, and never steers to the docker group (root on that
-		// server)
-		t.Run(strings.Join(c, "-")+"/permission hint", func(t *testing.T) {
+		// snippet exec has no --sudo: the hint names host ssh exec with --sudo
+		// and never steers to the docker group (root on that server)
+		t.Run(name+"/permission hint", func(t *testing.T) {
 			startReplayServerWith(t, nil, steps["permission"])
-			_, e := snippetData(t, strings.Join(c, "-"), "dev")
-			want := "the login user cannot use docker on this server; run `komando " + strings.Join(c, " ") + " TARGET --sudo` (the command, which asks as it does today), or ask the person whether this user should have docker access"
+			_, e := snippetData(t, name, "dev")
+			want := "the login user cannot use docker on this server; run `komando host ssh exec TARGET --sudo -- docker " + strings.TrimPrefix(name, "docker-") + "`, or ask the person whether this user should have docker access"
 			if e == nil || e.Code != "DOCKER_PERMISSION" || e.Hint != want {
 				t.Fatalf("got %+v, want DOCKER_PERMISSION with the hint %q (Audit A-455-1)", e, want)
 			}
 		})
-		// a failed docker that printed text keeps today's error, not the text
-		t.Run(strings.Join(c, "-")+"/failed with text", func(t *testing.T) {
+		// a failed docker that printed text keeps docker's error, not the text
+		t.Run(name+"/failed with text", func(t *testing.T) {
 			startReplayServerWith(t, nil, replayStep{exit: 1, stdout: "Cannot connect\n", stderr: "Error response from daemon: something broke"})
-			raw, e := snippetData(t, strings.Join(c, "-"), "dev")
+			raw, e := snippetData(t, name, "dev")
 			if e == nil || e.Code != "DOCKER_ERROR" || strings.Contains(string(raw), "Cannot connect") {
 				t.Fatalf("got %v %s, want DOCKER_ERROR and no text", e, raw)
 			}
@@ -830,7 +855,7 @@ func TestSnippetDockerPrunePreviewFails(t *testing.T) {
 	}
 	startReplayServerWith(t, nil, replayStep{exit: 1, stderr: "permission denied while trying to connect to the Docker daemon socket at unix:///var/run/docker.sock"})
 	_, e = snippetData(t, "docker-prune-preview", "dev")
-	want := "the login user cannot use docker on this server; run `komando docker prune TARGET --dry-run --sudo` (the command, which asks as it does today), or ask the person whether this user should have docker access"
+	want := "the login user cannot use docker on this server; run `komando host ssh exec TARGET --sudo -- docker system df`, or ask the person whether this user should have docker access"
 	if e == nil || e.Code != "DOCKER_PERMISSION" || e.Hint != want {
 		t.Fatalf("got %+v, want the hint %q", e, want)
 	}
@@ -939,7 +964,11 @@ func TestSnippetLogsLikeTheCommand(t *testing.T) {
 		}
 	})
 	t.Run("docker-logs failed", func(t *testing.T) {
-		likeTheCommand(t, replayStep{exit: 1, stdout: "Error: No such container: api\n"}, []string{"docker", "logs", "dev", "api"}, []string{"docker-logs", "dev", "--var", "container=api"})
+		startReplayServerWith(t, nil, replayStep{exit: 1, stdout: "Error: No such container: api\n"})
+		raw, e := snippetData(t, "docker-logs", "dev", "--var", "container=api")
+		if e == nil || e.Code != "DOCKER_ERROR" || strings.Contains(string(raw), `"result"`) {
+			t.Fatalf("got %v %s, want DOCKER_ERROR and no result", e, raw)
+		}
 	})
 }
 

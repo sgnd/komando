@@ -33,8 +33,6 @@ var t3Cases = []struct {
 	{"database.postgres.query", "the name db1", []string{"database", "postgres", "query", "db1", "--write", "select pg_terminate_backend(42)"}},
 	{"fs.rm", "the name /tmp/x", []string{"fs", "rm", "web1", "/tmp/x"}},
 	{"fs.rm", "the name /tmp/x", []string{"fs", "rm", "web1", "/tmp/x", "--recursive"}},
-	{"docker.rm", "the name c1", []string{"docker", "rm", "web1", "c1"}},
-	{"docker.prune", "the name web1", []string{"docker", "prune", "web1"}},
 	{"credential.password.remove", "the name gsec", []string{"credential", "password", "remove", "gsec"}},
 	{"credential.token.remove", "the name gsec", []string{"credential", "token", "remove", "gsec"}}, // one saved value for both kinds until step E
 	{"credential.key.remove", "the name gkey", []string{"credential", "key", "remove", "gkey", "--delete-file"}},

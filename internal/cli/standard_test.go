@@ -71,7 +71,7 @@ func TestStandardTopLevel(t *testing.T) {
 	want := []string{
 		// nouns (S-2.1)
 		"host", "vpn", "group", "credential", "snippet", "policy", "config",
-		"fs", "pkg", "docker", "database", "cache", "queue", "storage", "cluster", "registry",
+		"fs", "pkg", "database", "cache", "queue", "storage", "cluster", "registry",
 		// shortcuts
 		"list", "test", "logs", "copy", "status",
 		"login", "logout", "import", "export",
@@ -133,7 +133,6 @@ func TestStandardNounAliases(t *testing.T) {
 		"host": {"hosts", "server", "servers"}, "vpn": {"vpns"}, "group": {"groups"},
 		"snippet": {"snippets"}, "policy": {"policies"},
 		"fs": {"files"}, "pkg": {"package", "packages"},
-		"docker":   {"container", "containers"},
 		"database": {"databases"}, "cache": {"caches"}, "queue": {"queues"},
 		"cluster": {"clusters"}, "registry": {"registries"},
 	} {
@@ -155,8 +154,7 @@ var (
 		"login", "logout", "install", "uninstall", "update", "upgrade",
 		"grant", "revoke", "deploy", "gen", "trust", "lock", "unlock", "passwd",
 		"remove", "raw", "copy", "delete", "read", "move", "link"} // the v2.7 verbs join as their type moves (step C)
-	toolWords = []string{"docker ps", "docker images", "docker pull", "docker compose", "docker raw", "docker inspect",
-		"registry oci image show", "registry oci image copy",
+	toolWords = []string{"registry oci image show", "registry oci image copy",
 		"pkg installed", "pkg upgradable", "pkg security",
 		"fs cat", "fs stat", "fs chmod", "fs mkdir", "fs write", "fs replace", "fs mv",
 		"cluster kubernetes tunnel start",
@@ -243,7 +241,7 @@ func TestStandardReadNoWriteFlag(t *testing.T) {
 			t.Errorf("S-5.9: %s shows --apply; use --write", c.CommandPath())
 		}
 		k, ok := kindOf(c)
-		if !ok || k.Kind != kindDepends || slices.Contains([]string{"docker raw", "docker compose", "cluster kubernetes shell"}, cmdPathOf(c)) {
+		if !ok || k.Kind != kindDepends || slices.Contains([]string{"cluster kubernetes shell"}, cmdPathOf(c)) {
 			continue
 		}
 		w, r := c.Flags().Lookup("write") != nil, c.Flags().Lookup("read-only") != nil

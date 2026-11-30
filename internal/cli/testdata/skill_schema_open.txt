@@ -5,7 +5,6 @@
 README.md	command	komando facts
 README.md	command	komando reboot
 docs/features/cluster.md	command	komando config view
-docs/features/cluster.md	command	komando docker run
 docs/features/cluster.md	flag	--cap-add
 docs/features/cluster.md	flag	--from-file
 docs/features/cluster.md	flag	--kustomize
@@ -29,7 +28,6 @@ docs/features/install.md	command	komando completion
 docs/features/install.md	command	komando vault
 docs/features/output.md	command	komando facts
 docs/features/output.md	command	komando vpn add
-docs/features/registry.md	command	komando docker login
 docs/features/safety.md	command	komando cluster cp
 docs/features/safety.md	command	komando reboot
 docs/features/safety.md	command	komando safety
@@ -38,9 +36,6 @@ docs/features/safety.md	flag	--from-file
 docs/features/safety.md	flag	komando cluster kubernetes raw -f
 docs/features/safety.md	flag	komando ssh-gate --here
 docs/features/settings.md	command	komando safety
-docs/features/system.md	command	komando docker run
-docs/features/system.md	command	komando docker system
-docs/features/system.md	command	komando docker volume
 docs/features/system.md	command	komando facts
 docs/features/windows.md	command	komando facts
 guide.md	command	komando database bigquery backup

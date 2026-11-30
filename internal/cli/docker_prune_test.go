@@ -2,13 +2,9 @@ package cli
 
 import (
 	"encoding/json"
-	"io"
-	"os"
 	"strings"
 	"testing"
 	"time"
-
-	"github.com/sgnd/komando/internal/store"
 )
 
 // recorded from docker 27 (API 1.47), trimmed
@@ -124,111 +120,6 @@ func TestDockerSize(t *testing.T) {
 	}
 }
 
-func TestDockerPruneCommand(t *testing.T) {
-	srv := startFakeServer(t)
-	srv.reply(prunePreviewOut)
-	pre := []string{"--host-key-policy", "accept-new"}
-
-	// the dry run reads, sums up and says the real run needs a person
-	d, e := invRun(t, append(pre, "docker", "prune", "dev", "--older-than", "30d", "--all", "--dry-run")...)
-	if e != nil {
-		t.Fatalf("%+v", e)
-	}
-	r := d["results"].([]any)[0].(map[string]any)
-	if r["would_run"] != "docker system prune -f -a --filter until=720h" || r["total_bytes"].(float64) <= 0 {
-		t.Errorf("preview %v", r)
-	}
-	if b, _ := d["would_be_blocked"].(map[string]any); b["code"] != "POLICY_BLOCKED" {
-		t.Errorf("would_be_blocked %v", d["would_be_blocked"])
-	}
-	execs := srv.take()
-	if len(execs) != 1 {
-		t.Fatalf("execs %d", len(execs))
-	}
-	for _, bad := range []string{"prune", " rm ", "rmi"} {
-		if strings.Contains(execs[0].cmd, bad) {
-			t.Errorf("the preview ran %q: %s", bad, execs[0].cmd)
-		}
-	}
-
-	// the real run deletes: it needs --allow-dangerous, and nothing runs
-	wantCode(t, "POLICY_BLOCKED", append(pre, "docker", "prune", "dev")...)
-	if n := len(srv.take()); n != 0 {
-		t.Errorf("%d commands ran", n)
-	}
-
-	// --volumes --older-than: the dry run lists the old anonymous volume
-	d, e = invRun(t, append(pre, "docker", "prune", "dev", "--volumes", "--older-than", "30d", "--dry-run")...)
-	if e != nil {
-		t.Fatalf("%+v", e)
-	}
-	r = d["results"].([]any)[0].(map[string]any)
-	if !strings.Contains(r["would_run"].(string), "docker system prune -f --filter until=720h; docker volume rm") || len(r["volumes"].([]any)) != 1 {
-		t.Errorf("preview %v", r)
-	}
-	if ex := srv.take(); len(ex) != 1 || !strings.Contains(ex[0].cmd, "volume inspect") || strings.Contains(ex[0].cmd, " rm ") {
-		t.Errorf("the preview: %v", ex)
-	}
-	// the real run: prune with the age filter (docker refuses --volumes
-	// with it), then the volumes read again and removed by name
-	if _, e := invRun(t, append(pre, "docker", "prune", "dev", "--volumes", "--older-than", "30d", "--allow-dangerous", "--yes")...); e != nil {
-		t.Fatalf("%+v", e)
-	}
-	ex := srv.take()
-	if len(ex) != 3 || !strings.Contains(ex[0].cmd, "docker system prune -f --filter until=720h") || strings.Contains(ex[0].cmd, "--volumes") ||
-		!strings.Contains(ex[1].cmd, "volume inspect") || !strings.Contains(ex[2].cmd, "docker volume rm 3f9a0anon") || strings.Contains(ex[2].cmd, "pgdata") {
-		t.Errorf("the real run: %v", ex)
-	}
-	wantCode(t, "USAGE", append(pre, "docker", "prune", "dev", "--older-than", "-3d")...)
-}
-
-// A person confirms a docker delete by typing the server's name, as for
-// any other destructive command, and only once: the server guard that
-// runs next takes the same answer (a prune --all used to ask "Type yes"
-// and then the name again).
-func TestDockerDeleteConfirmsWithTheServerName(t *testing.T) {
-	setHome(t, t.TempDir())
-	t.Setenv("KOMANDO_VAULT_PASS", "test")
-	if err := store.Update(store.Save(), func(st *store.State) error {
-		st.Hosts["web1"] = &store.Host{Name: "web1", Address: "10.255.255.1", User: "deploy"}
-		return nil
-	}); err != nil {
-		t.Fatal(err)
-	}
-	savedInteractive, savedStdin, savedErr := tcl.terminal, tcl.stdin, tcl.out.Err
-	t.Cleanup(func() { tcl.terminal, tcl.stdin, tcl.out.Err = savedInteractive, savedStdin, savedErr; resetApproval() })
-	tcl.terminal = true
-	answer := func(typed string, args ...string) (string, error) {
-		resetApproval()
-		in, w, _ := os.Pipe()
-		_, _ = w.WriteString(typed + "\n")
-		_ = w.Close()
-		er, ew, _ := os.Pipe()
-		tcl.stdin, tcl.out.Err = in, ew
-		_, err := guardDocker(tcl, "web1", args)
-		var asked string
-		if err == nil {
-			// the server guard of the same command: no second question
-			st, _ := store.Load()
-			hosts, _ := resolveTargets(tcl, st, "web1")
-			err = Guard(tcl, st, hosts, "docker "+strings.Join(args, " "), true)
-		}
-		_ = ew.Close()
-		b, _ := io.ReadAll(er)
-		asked = string(b)
-		tcl.stdin, tcl.out.Err = savedStdin, savedErr
-		return asked, err
-	}
-	asked, err := answer("web1", "system", "prune", "-f", "-a")
-	if err != nil || strings.Count(asked, "Type the name web1") != 1 || strings.Contains(asked, "Type yes") {
-		t.Errorf("prune --all with the name: err %v, asked %q", err, asked)
-	}
-	asked, err = answer("yes", "rm", "old-api")
-	if e := toErr(err); e == nil || e.Code != "POLICY_BLOCKED" || !strings.Contains(asked, "Type the name web1") {
-		t.Errorf("docker rm answered yes: err %v, asked %q", err, asked)
-	}
-}
-
 // A dry run with --volumes has "volumes" even when no volume would go;
 // without --volumes the key is absent.
 func TestPrunePreviewEmptyVolumes(t *testing.T) {
@@ -240,15 +131,5 @@ func TestPrunePreviewEmptyVolumes(t *testing.T) {
 		if got := strings.Contains(string(b), `"volumes":[]`); got != volumes {
 			t.Errorf("--volumes=%v: %s", volumes, b)
 		}
-	}
-}
-
-// C136: an unknown target stops the rating with its error, before a
-// compose file check that would find no server to read it from.
-func TestGuardDockerUnknownTarget(t *testing.T) {
-	setHome(t, t.TempDir())
-	t.Setenv("KOMANDO_VAULT_PASS", "test")
-	if _, err := guardDocker(tcl, "nosuch", []string{"compose", "up", "-d"}); err == nil {
-		t.Error("an unknown target was rated without an error")
 	}
 }

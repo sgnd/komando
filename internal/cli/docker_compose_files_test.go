@@ -66,23 +66,6 @@ func TestComposeFilesRisk(t *testing.T) {
 	}
 }
 
-// `komando docker compose --dir D --file F` reads F in D, as compose does.
-func TestComposeGuardArgs(t *testing.T) {
-	for _, c := range []struct {
-		dir, file string
-		want      [][]string
-	}{
-		{"/srv/shop", "", [][]string{composeDefaultNames("/srv/shop")}},
-		{"/srv/shop", "prod.yml", [][]string{{"/srv/shop/prod.yml"}}},
-		{"/srv/shop", "/etc/x.yml", [][]string{{"/etc/x.yml"}}},
-		{"", "x.yml", [][]string{{"x.yml"}}},
-	} {
-		if got := serverComposeFiles(composeGuardArgs(c.dir, c.file, []string{"up", "-d"})); !reflect.DeepEqual(got, c.want) {
-			t.Errorf("%q %q: got %v, want %v", c.dir, c.file, got, c.want)
-		}
-	}
-}
-
 // Review round: the glued -cFILE form, compose's override files and a
 // COMPOSE_FILE in the folder's .env.
 func TestComposeFilesReviewRound(t *testing.T) {
@@ -143,7 +126,7 @@ func TestComposeEnvForms(t *testing.T) {
 }
 
 // Exec text that starts containers from a compose file reads the file
-// from the folder the text cd'd into, as `komando docker compose --dir`
+// from the folder the text cd'd into, as the compose guard of `cluster swarm raw`
 // does; a folder komando cannot tell stops the command.
 func TestExecComposeFiles(t *testing.T) {
 	cases := []struct {
@@ -187,7 +170,7 @@ func TestDockerLineFolderKnown(t *testing.T) {
 	}
 }
 
-// The lab's stack files at unit level: a `cluster kubernetes raw` or `docker raw`
+// The lab's stack files at unit level: a `cluster swarm raw`
 // stack deploy line, as komando builds it, reads its file and rates it. A
 // plain file stays a write; a privileged, missing or unreadable file, or
 // one from standard input, stops.

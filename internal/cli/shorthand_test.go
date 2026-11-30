@@ -43,7 +43,6 @@ func TestShorthandDidYouMean(t *testing.T) {
 		want string
 	}{
 		{[]string{"fs", "ls", "web1", "/", "-n", "5"}, ""}, // fs ls has no --limit yet
-		{[]string{"docker", "exec", "web1", "api", "-it", "--", "sh"}, "`komando host ssh shell TARGET`"},
 		{[]string{"cluster", "kubernetes", "exec", "k", "api", "-it", "--", "sh"}, "`komando cluster kubernetes shell NAME POD`"},
 		{[]string{"host", "ssh", "exec", "web1", "-L", "8080:localhost:80", "--", "true"}, "`komando host ssh tunnel start TARGET -L SPEC`"},
 		{[]string{"fs", "replace", "web1", "/etc/x", "-b"}, "did you mean --backup?"},
@@ -86,13 +85,13 @@ func TestStandardShorthands(t *testing.T) {
 		n := path[strings.LastIndex(path, " ")+1:]
 		return n == "add" || n == "edit" || n == "import"
 	}
-	logStreamers := []string{"logs", "docker logs"}
+	logStreamers := []string{"logs"}
 	// letter -> long flag -> where it may be (nil: everywhere)
 	table := map[string]map[string]func(path string) bool{
 		"o": {"output": nil}, "P": {"parallel": nil}, "y": {"yes": nil}, "h": {"help": nil},
 		"v": {"version": func(p string) bool { return p == "komando" }},
 		"a": {"all": func(p string) bool {
-			return in(p, "docker ps", "docker prune", "fs list", "guide")
+			return in(p, "fs list", "guide")
 		}},
 		"A": {"all-namespaces": cluster},
 		"c": {"container": nil, "cmd": func(p string) bool { return in(p, "host ssh exec", "host winrm exec") }},
@@ -103,10 +102,10 @@ func TestStandardShorthands(t *testing.T) {
 		"l": {"selector": cluster},
 		"n": {"namespace": cluster, "limit": func(p string) bool { return !cluster(p) && !in(p, "storage s3 object delete") }},
 		"p": {"parents": func(p string) bool { return in(p, "copy", "fs write", "fs replace", "fs mkdir") },
-			"priority": func(p string) bool { return in(p, "logs", "docker logs") }},
+			"priority": func(p string) bool { return in(p, "logs") }},
 		"r": {"recursive": nil}, "s": {"sudo": nil},
 		"t": {"tag": editOrAdd},
-		"u": {"unit": func(p string) bool { return in(p, "logs", "docker logs") }}, // the logs family
+		"u": {"unit": func(p string) bool { return in(p, "logs") }}, // the logs family
 		"b": {"bits": func(p string) bool { return in(p, "credential key create") }},
 		"D": {"dynamic": func(p string) bool { return in(p, "host ssh tunnel start") }},
 		"L": {"local": func(p string) bool { return in(p, "host ssh tunnel start") }},
@@ -121,7 +120,7 @@ func TestStandardShorthands(t *testing.T) {
 		if slices.Contains(never, f.Name) {
 			t.Errorf("%s --%s has -%s; it must be typed in full (S-5.15)", path, f.Name, f.Shorthand)
 		}
-		if f.Name == "all" && c != nil && !in(path, "docker prune") { // docker prune -a: docker's own
+		if f.Name == "all" && c != nil {
 			if k, ok := kindOf(c); ok && k.Kind == "change" {
 				t.Errorf("%s --all has -a on a change command (S-5.15)", path)
 			}

@@ -94,14 +94,13 @@ func TestGuardScriptCallers(t *testing.T) {
 	}
 }
 
-// The scripts komando writes for pkg security and docker prune still stop
+// The script komando writes for pkg security still stops
 // on the carried rules when the same text comes through exec.
 func TestOwnScriptsThroughExecHitCarriedRules(t *testing.T) {
 	srv := startFakeServer(t)
 	tmp := t.TempDir()
 	for name, c := range map[string]struct{ script, rule string }{
 		"pkg security": {pkgSecScript(true, true, true), "rm-files"},
-		"docker prune": {"docker system prune -f", "docker-prune"},
 	} {
 		p := filepath.Join(tmp, strings.ReplaceAll(name, " ", "-")+".sh")
 		if err := os.WriteFile(p, []byte(c.script), 0o600); err != nil {

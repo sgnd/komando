@@ -6,7 +6,6 @@ package cli
 var (
 	// S-3.1: verbs neither table names yet
 	allowVerbs = []string{
-		"docker stats",
 		"login aws",
 		"logout aws", // login aws's other half: aws names the cloud, not a verb
 	}
@@ -47,11 +46,6 @@ var (
 	}
 	// S-6.6, S-6.7: commands with fewer examples than S-6.6 asks (a second one is still to write)
 	allowExamples = []string{
-		"docker compose",
-		"docker images",
-		"docker inspect",
-		"docker raw",
-		"docker stats",
 		"doctor",
 		"fs replace dry-run",
 		"fs stat",

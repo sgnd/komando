@@ -86,7 +86,6 @@ func TestWindowsRefusals(t *testing.T) {
 		}
 	}
 	for _, args := range [][]string{
-		{"docker", "ps", "win"},
 		{"fs", "rm", "win", `C:\x`},
 		{"pkg", "upgrade", "win"},
 		{"host", "ssh", "exec", "win", "--sudo", "--", "Get-Date"},

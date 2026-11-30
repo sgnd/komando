@@ -24,19 +24,6 @@ func devopsHome(t *testing.T) {
 	}
 }
 
-func TestDockerLogsSudo(t *testing.T) {
-	devopsHome(t)
-	for _, args := range [][]string{
-		{"docker", "logs", "web1", "api", "--sudo"},
-		{"docker", "--sudo", "logs", "web1", "api"},
-	} {
-		d := mustRun(t, append(args, "--dry-run")...)
-		if plan := d["would_run"].([]any)[0].(map[string]any); plan["sudo"] != true {
-			t.Errorf("%v: sudo %v", args, plan["sudo"])
-		}
-	}
-}
-
 func TestPkgUpdateTakesNoPackages(t *testing.T) {
 	devopsHome(t)
 	e := wantCode(t, "USAGE", "pkg", "update", "web1", "nginx", "--dry-run")

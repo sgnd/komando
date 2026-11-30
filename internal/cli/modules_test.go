@@ -56,8 +56,7 @@ func TestLogOptsCheck(t *testing.T) {
 	}
 }
 
-// docker logs only turns its second word into --container: the flags are
-// the ones of logs, --sudo included.
+// logs --container takes the flags of logs, --sudo included.
 func TestLogsAliases(t *testing.T) {
 	invHome(t)
 	run := func(args ...string) map[string]any {
@@ -74,9 +73,7 @@ func TestLogsAliases(t *testing.T) {
 		cmd  string
 		sudo bool
 	}{
-		{[]string{"docker", "logs", "u@10.9.9.9", "api", "--sudo", "-n", "5"}, "docker logs --tail 5 'api' 2>&1", true},
 		{[]string{"logs", "u@10.9.9.9", "--container", "api", "--sudo", "-n", "5"}, "docker logs --tail 5 'api' 2>&1", true},
-		{[]string{"docker", "logs", "u@10.9.9.9", "api", "--timestamps", "-n", "5"}, "docker logs --timestamps --tail 5 'api' 2>&1", false},
 		{[]string{"logs", "u@10.9.9.9", "--unit", "nginx", "-p", "err"}, "journalctl --no-pager -o short-iso -u 'nginx' -p 'err' -n 200", false},
 	} {
 		w := run(c.args...)
@@ -84,7 +81,6 @@ func TestLogsAliases(t *testing.T) {
 			t.Errorf("%v: %v", c.args, w)
 		}
 	}
-	wantCode(t, "USAGE", "docker", "logs", "u@10.9.9.9", "api", "-p", "err")
 }
 
 func TestLogsPreflightAndResult(t *testing.T) {
@@ -362,30 +358,6 @@ func TestSudoProblem(t *testing.T) {
 	}
 }
 
-// docker ps, stats and images (probes) and the other docker commands name a
-// sudo refusal under --sudo like the modules do; as root, the fix is to
-// leave out --sudo (docker has no --no-sudo). Without --sudo the same
-// stderr is docker's own error.
-func TestDockerSudoRefusal(t *testing.T) {
-	refused := &sshx.RunResult{Stderr: "sudo: a password is required\n", ExitCode: 1}
-	e := dockerExit("web1", true, refused)
-	if e == nil || e.Code != "PERMISSION_DENIED" || !strings.Contains(e.Hint, "leave out --sudo") || strings.Contains(e.Hint, "--no-sudo") {
-		t.Errorf("refused: %+v", e)
-	}
-	if e := dockerExit("web1", true, &sshx.RunResult{Stderr: "sh: 1: sudo: not found", ExitCode: 127}); e == nil || e.Code != "TOOL_MISSING" || !strings.Contains(e.Hint, "leave out --sudo") {
-		t.Errorf("no sudo: %+v", e)
-	}
-	if e := dockerExit("web1", false, &sshx.RunResult{ExitCode: 127}); e == nil || e.Code != "DOCKER_MISSING" {
-		t.Errorf("no docker: %+v", e)
-	}
-	if e := dockerExit("web1", true, &sshx.RunResult{Stderr: "Error: No such container: x", ExitCode: 1}); e == nil || e.Code != "DOCKER_OBJECT_NOT_FOUND" {
-		t.Errorf("docker error under --sudo: %+v", e)
-	}
-	if e := dockerExit("web1", true, &sshx.RunResult{}); e != nil {
-		t.Errorf("worked: %+v", e)
-	}
-}
-
 // pkg rm is pkg.rm everywhere (envelope, audit, Windows refusal), not the
 // package managers' "remove", and a missing package is the usual usage
 // error that names the Use line.
@@ -413,26 +385,9 @@ func TestPkgRmIsPkgRm(t *testing.T) {
 	}
 }
 
-// The Use lines name what each argument is, so help, usage errors and the
-// prompter's pickers can tell a container from an image.
-func TestDockerUseNamesTheArgument(t *testing.T) {
-	root := newRoot(tcl)
-	for path, word := range map[string]string{"start": "CONTAINER...", "stop": "CONTAINER...", "restart": "CONTAINER...",
-		"rm": "CONTAINER...", "pull": "IMAGE...", "logs": "CONTAINER", "exec": "CONTAINER"} {
-		c, _, err := root.Find([]string{"docker", path})
-		if err != nil {
-			t.Fatal(err)
-		}
-		if f := strings.Fields(c.Use); len(f) < 3 || f[2] != word {
-			t.Errorf("docker %s: Use %q, want %s second", path, c.Use, word)
-		}
-	}
-}
-
-// A CONTAINER that starts with - would be an option of docker itself:
-// docker exec --privileged gets the server's devices and capabilities,
-// past the check of the command.
-func TestDockerContainerIsNeverAnOption(t *testing.T) {
+// A --container that starts with - would be an option of docker itself
+// (docker logs --details): it is refused as a name.
+func TestLogsContainerIsNeverAnOption(t *testing.T) {
 	setHome(t, t.TempDir())
 	t.Setenv("KOMANDO_VAULT_PASS", "test")
 	if err := store.Update(store.Save(), func(st *store.State) error {
@@ -443,21 +398,12 @@ func TestDockerContainerIsNeverAnOption(t *testing.T) {
 	}
 	defer func() { setGate(tcl, false, gateDryRun) }()
 	for _, args := range [][]string{
-		{"--dry-run", "docker", "exec", "web1", "--", "--privileged", "-u", "root", "api", "sh"},
-		{"--dry-run", "docker", "exec", "web1", "--", "-e", "X=1", "api", "id"},
 		{"--dry-run", "logs", "web1", "--container=--details"},
-		{"--dry-run", "docker", "logs", "web1", "--", "--since=1h"},
 	} {
 		if e := toErr(runRoot(t, append([]string{"-o", "json"}, args...)...)); e == nil || e.Code != "USAGE" || !strings.Contains(e.Message, "is not a container name or ID") {
 			t.Errorf("%v: %v", args, e)
 		}
 		setGate(tcl, false, gateDryRun)
-	}
-	o := captureOutput(t, func() error {
-		return runRoot(t, "-o", "json", "--dry-run", "docker", "exec", "web1", "shop_api.1", "--", "id")
-	})
-	if !strings.Contains(o, `docker exec -i 'shop_api.1' 'id'`) {
-		t.Errorf("a real name: %s", o)
 	}
 }
 
