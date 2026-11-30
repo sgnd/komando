@@ -3,8 +3,11 @@ package cli
 import (
 	"maps"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
+
+	"github.com/sgnd/komando/internal/rundir"
 )
 
 // The guard checks a protected folder or file of a home folder by where it
@@ -336,4 +339,34 @@ func withReal(l []string, paths ...string) []string {
 		}
 	}
 	return l
+}
+
+// runFolderWhy is secretPath's reason for komando's run folder: an agent
+// that rewrites a restore's checked copy or an approval window's text
+// there gets past the check.
+const runFolderWhy = "komando's run folder (approval windows, a restore's checked copy)"
+
+// runDirs are komando's run folders (rundir) for home: macOS's in that
+// home, and the one this process uses.
+func runDirs(home string) []string {
+	var l []string
+	if runtime.GOOS == "darwin" {
+		l = append(l, filepath.Join(home, "Library", "Application Support", "komando", "run"))
+	}
+	if d, err := rundir.Base(); err == nil && !slices.Contains(l, d) {
+		l = append(l, d)
+	}
+	return l
+}
+
+// runPlaces are runDirs as named and where their links lead; a running
+// check builds them once.
+func runPlaces(home string) []string {
+	return slices.Clip(keptFor(keptKey{"run folders", home, "", ""}, func() []string {
+		var l []string
+		for _, pl := range placesOf(home, runDirs(home)...) {
+			l = append(l, pl.forms()...)
+		}
+		return l
+	}))
 }

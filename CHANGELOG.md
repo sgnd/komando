@@ -7,6 +7,10 @@ its highlights; the sections below them give the details. Versions follow
 
 ## [Unreleased]
 
+### Security
+
+- A fix in the command guard (`komando guide guard`) and in `komando agent skill install`: the guard knows an agent's settings folder the same way the installer does. Update every computer where an AI agent works with komando.
+
 ## [0.18.0] - 2026-11-30
 
 ### Highlights
