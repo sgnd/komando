@@ -402,7 +402,7 @@ func checkSimple(cl *call, rline, seg string, vars lineVars, home, cwd string, d
 	_, margs := program(mwords)
 	rseg := strings.ReplaceAll(seg, unknownOutput, "")
 	words, globs := shellWordsGlob(dropRedirects(rseg))
-	if d := checkShellVars(words, depth); d.Deny {
+	if d := checkShellVars(words, rline, depth); d.Deny {
 		return cwd, d
 	}
 	prog, args := program(words)

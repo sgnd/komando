@@ -500,3 +500,34 @@ func TestGuardRelativeWordWithASpace(t *testing.T) {
 	checkLines(t, home, home, []string{`cat "` + rr + `"`, "cat " + strings.ReplaceAll(rr, " ", `\ `), `echo x > "` + rr + `"`}, true)
 	checkSpaceLinesAllowed(t, home, home)
 }
+
+// komando keeps its data, its run folder and the agents' settings folders
+// where the guard keeps them: a line that runs komando may not set, clear
+// or unset a variable that moves one of them (in front of komando, or
+// earlier on the line). The same variables stay free for every other
+// program.
+func TestGuardKomandoKeepsItsPlaces(t *testing.T) {
+	root, home := homeWithSpace(t)
+	vars := append(slices.Clone(testhome.SettingsVars), "XDG_RUNTIME_DIR", "XDG_STATE_HOME", "XDG_CONFIG_HOME", "LOCALAPPDATA", "APPDATA", "USERPROFILE", "HOME")
+	for _, v := range vars {
+		checkLines(t, home, root, []string{
+			v + "=/tmp/x komando list",
+			v + "= komando copy srv:/f /tmp/out",
+			"env -u " + v + " komando list",
+			"env --unset=" + v + " komando list",
+			"env " + v + "=/tmp/x komando list",
+			"unset " + v + "; komando list",
+			"export " + v + "=/tmp/x; komando list",
+			v + "=/tmp/x; komando list",
+			"export " + v + "=/tmp/x && komando database postgres backup db --to /tmp/b.sql",
+			`bash -c "unset ` + v + `; komando list"`,
+		}, true)
+		checkLines(t, home, root, []string{
+			v + "=/tmp/x go test ./...",
+			"env " + v + "=/tmp/x make",
+			"export " + v + "=/tmp/x; go build ./...",
+			"unset " + v + "; ls",
+		}, false)
+	}
+	checkLines(t, home, root, []string{"FOO=1 komando list", "env FOO=1 komando list", "export FOO=1; komando list"}, false)
+}
