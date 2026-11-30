@@ -152,6 +152,27 @@ func TestFolderDownloadKeepsExistingFiles(t *testing.T) {
 	}
 }
 
+// A server folder written as . or ./ (the SSH user's working folder) is
+// copied by its own names: .hidden at its top keeps its dot and never
+// lands on, or replaces, a local file named hidden.
+func TestFolderDownloadDotFolder(t *testing.T) {
+	sc := localSFTP(t)
+	src := t.TempDir()
+	writeTree(t, src, map[string]string{".hidden": "dot", "a.txt": "a", "b/c.txt": "c"})
+	t.Chdir(src)
+	for _, root := range []string{"./", "./."} {
+		dst := t.TempDir()
+		writeTree(t, dst, map[string]string{"hidden": "mine"})
+		st, err := download(tcl, context.Background(), nil, sc, root, dst, cpOpts{recursive: true, overwrite: true})
+		if err != nil || st.Files != 3 {
+			t.Errorf("%s: %+v %v", root, st, err)
+		}
+		if !exists(t, filepath.Join(dst, ".hidden")) || read(t, filepath.Join(dst, "hidden")) != "mine" || read(t, filepath.Join(dst, "b", "c.txt")) != "c" {
+			t.Errorf("%s: .hidden missing, or hidden here replaced", root)
+		}
+	}
+}
+
 // A folder given as a symbolic link (./current -> releases/42) is copied
 // as the folder it names; it used to send nothing ("skipped 1 file: .")
 // and still say ok.
