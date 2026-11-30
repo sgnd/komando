@@ -260,12 +260,13 @@ folder, a hardware key), not by the guard alone.
 
 If a protected folder is a link, upgrade. A dotfiles manager (stow, chezmoi, a
 synced folder) often makes `~/.aws`, `~/.ssh`, an agent's settings folder or
-its hook settings file a link to a folder in a dotfiles repo. v0.15.0 to
-v0.17.5 checked the `~/.aws` and `~/.ssh` stores by name only, and so did
-v0.17.2 to v0.17.5 for an agent's settings folder and hook settings files
-(they were not protected before v0.17.2), so a write or a read where such a
-link leads was not stopped. Update every computer where an AI agent works with
-komando to v0.18.0.
+its hook settings file a link to a folder in a dotfiles repo. Every release
+from v0.15.0 up to the last 0.17 release checked the `~/.aws` and `~/.ssh`
+stores by name only, and so did every release from v0.17.2 up to the last 0.17
+release for an agent's settings folder and hook settings files (they were not
+protected before v0.17.2), so a write or a read where such a link leads was
+not stopped. Update every computer where an AI agent works with komando to
+v0.18.0.
 
 ### What the guard cannot do on Windows
 
