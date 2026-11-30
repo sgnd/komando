@@ -245,6 +245,31 @@ terminal are not affected by them.
 | **Protected folders that are links** | The guard and komando's own writers check a protected folder or file by where it really is, not only by its name. When a dotfiles manager (stow, chezmoi, a synced folder) makes `~/.aws`, `~/.ssh`, `~/.config`, an agent's settings folder or its hook settings file a link, a write where the link leads is refused as a write to the protected name is, also when the place the link leads to is not made yet, and the refusal names the protected folder (`~/.aws leads to ~/dotfiles/aws`). The same holds for a file of such a folder that is a link on its own while the folder is a plain one (`~/.ssh/config`, `authorized_keys`, `authorized_keys2`, `rc`, `environment`, `known_hosts`, `~/.kube/config`, `~/.aws/config` and `credentials`, gpg's `gpg-agent.conf`, `gpg.conf`, `dirmngr.conf` and `scdaemon.conf`, docker's `config.json`): a write where it leads is refused. A read there gets the answer a read by its name gets, except for the settings files that hold no secret (gpg's conf files and the aws config, like ssh's config), which stay readable where they lead. A recursive read of a folder that holds where a file with credentials leads (the kube config, the aws credentials, docker's `config.json`) is refused: `grep -r`, `tar` or `cp -r` of `~/clusters` when `~/.kube/config` leads there. A written path that is itself a link is read where it leads, made yet or not. Other files in the same dotfiles repo stay open. The hook reads the links once, when it checks the line: a link that something other than the checked line makes or changes afterwards (a program the line runs, a background job) is not seen; komando's own writers check again just before they write. On Windows a junction is not followed (see below). |
 | **No writes where the guard keeps secrets** | An agent may read an ssh config, `known_hosts`, `authorized_keys`, a public key or docker's settings, but writes nothing in `~/.ssh`, `~/.docker`, komando's folder or a credential store, in any form (an edit, a redirect, `tee`, `cp`, `mv`, `ln`, `sed -i`, `rm`): what ssh, docker and komando trust there runs later as you. An agent's hook scripts (the `hooks` folder in its settings folder, the home's or a project's) are kept like its hook settings file; its notes, skills and memory there stay open. The GitHub CLI's hosts file (`~/.config/gh/hosts.yml`, its login token when no keychain keeps it) is kept from reads too, also where `GH_CONFIG_DIR` or `XDG_CONFIG_HOME` of the agent tool moves it; a value an agent sets only on its own command line is not seen. |
 
+### What the guard is for
+
+The guard is a seatbelt against the mistakes of an AI agent: a command that
+reaches for a credential, the vault or an agent's hook settings by accident,
+or because a web page or a file told it to. It stops the ordinary command
+lines that would touch a protected place. It does not stop a script an agent
+writes and then runs, because it reads the command line and not the file, and
+it does not stop a value hidden on purpose, such as a name put together while
+the line runs in a way the guard cannot follow. It is not a wall against an
+agent that works against you: an agent runs as your own user (see
+[Limits](#limits)). The patch after this release, v0.18.1, closes more of that
+second kind. Until then, keep what must never be read or changed by an agent
+out of reach with the means your system gives you (another user, a locked
+folder, a hardware key), not by the guard alone.
+
+If a protected folder is a link, upgrade. A dotfiles manager (stow, chezmoi, a
+synced folder) often makes `~/.aws`, `~/.ssh`, an agent's settings folder or
+its hook settings file a link to a folder in a dotfiles repo. Every release
+from v0.15.0 up to the last 0.17 release checked the `~/.aws` and `~/.ssh`
+stores by name only, and so did every release from v0.17.2 up to the last 0.17
+release for an agent's settings folder and hook settings files (they were not
+protected before v0.17.2), so a write or a read where such a link leads was
+not stopped. Update every computer where an AI agent works with komando to
+v0.18.0.
+
 ### What the guard cannot do on Windows
 
 On Windows there is no `/bin/sh` for the hook line, so the guard runs as in 0.17.1. An AI agent there can still do three things it cannot do on macOS and Linux:
