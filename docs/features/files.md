@@ -494,8 +494,8 @@ komando copy backups:2026/ ./restore --sync                               # from
     (`komando fs rm web1 /var/www/site/old-assets --recursive`, or
     `komando storage s3 object delete CONN --prefix old-assets/`), then sync.
 - Symbolic links inside the folder are not copied; they are listed as
-  `skipped`. A source folder given as a link is synced as the folder it
-  names.
+  `skipped`. A folder given as a link, on this computer or on a server
+  (`current -> releases/42`), is synced as the folder it names.
 - Ctrl-C stops it within a moment; files already copied stay, and the
   next run sends the rest.
 - `--sudo` writes on the servers as root, for a folder the SSH user cannot

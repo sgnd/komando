@@ -338,3 +338,45 @@ func TestSyncStoragePrefixSpelling(t *testing.T) {
 		}
 	}
 }
+
+// A server folder that is a symbolic link (current -> releases/42, as
+// deploy tools make it) is the folder it names, as a local one is: its
+// files are synced down from it, and up into it, however it is written.
+func TestSyncSFTPFolderThroughSymlink(t *testing.T) {
+	noAgent(t)
+	resetGuardFlags(t)
+	setGate(tcl, true, gateAllowDangerous)
+	sc := localSFTP(t)
+	ctx := context.Background()
+	base := t.TempDir()
+	real := filepath.Join(base, "releases", "42")
+	writeTree(t, real, map[string]string{"a.txt": "a", "b/c.txt": "c"})
+	if err := os.Symlink(real, filepath.Join(base, "current")); err != nil {
+		t.Fatal(err)
+	}
+	later, earlier := time.Now().Add(time.Hour), time.Now().Add(-time.Hour)
+	spellings := []string{base + "/current", base + "/current/", base + "/current/."}
+	for _, root := range spellings {
+		dst := t.TempDir()
+		writeTree(t, dst, map[string]string{"a.txt": "a", "old.txt": "o"})
+		os.Chtimes(filepath.Join(dst, "a.txt"), later, later)
+		r, err := runSync(tcl, ctx, sftpSide{cl: tcl, sc: sc, root: root}, localSide{tcl, dst}, "web1:"+root, dst, syncOpts{delete: true})
+		if got := strings.Join(syncPaths(r), ", "); err != nil || got != "copy b/c.txt, delete old.txt" {
+			t.Errorf("down from %s: %s %v", root, got, err)
+		}
+	}
+	src := t.TempDir()
+	writeTree(t, src, map[string]string{"a.txt": "a", "b/c.txt": "c"})
+	os.Chtimes(filepath.Join(src, "a.txt"), earlier, earlier)
+	os.Chtimes(filepath.Join(src, "b", "c.txt"), earlier, earlier)
+	for _, root := range spellings {
+		writeTree(t, real, map[string]string{"old.txt": "o"})
+		r, err := runSync(tcl, ctx, localSide{tcl, src}, sftpSide{cl: tcl, sc: sc, root: root}, src, "web1:"+root, syncOpts{delete: true})
+		if got := strings.Join(syncPaths(r), ", "); err != nil || got != "delete old.txt" {
+			t.Errorf("up to %s: %s %v", root, got, err)
+		}
+		if exists(t, filepath.Join(real, "old.txt")) || !exists(t, filepath.Join(real, "a.txt")) {
+			t.Errorf("up to %s: old.txt kept or a.txt gone", root)
+		}
+	}
+}

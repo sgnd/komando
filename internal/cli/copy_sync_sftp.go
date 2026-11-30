@@ -37,12 +37,16 @@ func (s sftpSide) list(context.Context) (map[string]syncFile, error) {
 	// the folder as one spelling (no /./, // or trailing /. or /): the
 	// walk names each file from it, and keys are relative to it
 	root := path.Clean(s.root)
-	w := s.sc.Walk(root)
+	// walked as root/.: a folder that is a symbolic link (current ->
+	// releases/42) is walked as the folder it names, as Stat found it;
+	// the walk still names each file root/name
+	top := strings.TrimSuffix(root, "/") + "/."
+	w := s.sc.Walk(top)
 	for w.Step() {
 		if w.Err() != nil {
 			return nil, fsErrHint(w.Path(), w.Err(), syncPermHint)
 		}
-		if w.Stat().IsDir() {
+		if w.Path() == top || w.Stat().IsDir() {
 			continue
 		}
 		rel, ok := sftpRel(root, w.Path())
