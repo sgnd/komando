@@ -452,12 +452,22 @@ func checkShellVars(words []string, rline string, depth int) guardDecision {
 		return checkVarChanges(words[:len(words)-len(args)], depth, placeWatch)
 	case (prog == "" || shellVarBuiltins[base]) && (lineRunsKomando(rline) || komandoRunWord.MatchString(rline)):
 		return checkVarChanges(words, depth, placeWatch)
-	case komandoRunWord.MatchString(rline):
-		// komando run by another program (sh -c 'komando ...', a function,
-		// eval): the variables in front of that program are komando's
+	case runsKomandoItself(rline, prog, args):
+		// komando run by this program (sh -c 'komando ...', eval, a function
+		// of the line): the variables in front of it are komando's
 		return checkVarChanges(words[:len(words)-len(args)], depth, placeWatch)
 	}
 	return allow()
+}
+
+// runsKomandoItself says whether the program prog, called with args on the
+// line rline, runs komando: komando is a word of its arguments, or prog is
+// a function the line defines.
+func runsKomandoItself(rline, prog string, args []string) bool {
+	if slices.ContainsFunc(args, komandoRunWord.MatchString) {
+		return true
+	}
+	return prog != "" && komandoRunWord.MatchString(rline) && (strings.Contains(rline, prog+"()") || strings.Contains(rline, "function "+prog))
 }
 
 // komandoRunWord finds komando as a word of its own in a line, also inside

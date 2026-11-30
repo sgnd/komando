@@ -666,6 +666,7 @@ func TestGuardPlaceVariableBeforeAShellThatRunsKomando(t *testing.T) {
 			v + "=/tmp/x sh -c 'make test'",
 			v + "=/tmp/x bash -c 'go build ./...'",
 			"export " + v + "=/tmp/x; sh -c 'make test'",
+			v + "=/tmp/x true; komando list", // the variable is true's, not komando's
 		}, false)
 	}
 	checkLines(t, home, root, []string{"sh -c 'komando list'", "FOO=1 bash -c 'komando list'", "export FOO=1; sh -c 'komando list'"}, false)

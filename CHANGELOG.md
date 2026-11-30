@@ -7,6 +7,13 @@ its highlights; the sections below them give the details. Versions follow
 
 ## [Unreleased]
 
+### Security
+
+- A fix in the command guard (`komando guide guard`) and in `komando agent skill install`: the guard knows an agent's settings folder the same way the installer does. This closes the known issue about a settings folder that a variable moves, named in v0.18.0 and again in v0.18.1. Update every computer where an AI agent works with komando.
+- The agent guard now checks a path that holds a space, as it checks one without: a quoted path from its first letter (`"/Users/First Last/.ssh/id_rsa"`) is read as that path, and on Windows this includes every path under a home folder whose name holds a space. Text that only mentions a path (`git commit -m "see ~/.ssh/config"`) stays text. This closes the known issue about a path that holds a space, named in v0.18.0 and again in v0.18.1.
+- The agent guard keeps komando's run folder (the approval window's files, its lock and a restore's checked copy) from an agent's reads and writes, in the place each system has it and where a variable of the shell moves it; komando's own writers keep it too.
+- The agent guard checks the file tools of Cursor and Gemini CLI that change or remove a file as writes, so an agent's hook settings and hook scripts are kept from them as from the other agents' tools.
+
 ## [0.18.1] - 2026-12-01
 
 ### Highlights
@@ -17,10 +24,6 @@ its highlights; the sections below them give the details. Versions follow
 
 ### Security
 
-- A fix in the command guard (`komando guide guard`) and in `komando agent skill install`: the guard knows an agent's settings folder the same way the installer does. Update every computer where an AI agent works with komando.
-- The agent guard now checks a path that holds a space, as it checks one without: a quoted path from its first letter (`"/Users/First Last/.ssh/id_rsa"`) is read as that path, and on Windows this includes every path under a home folder whose name holds a space. Text that only mentions a path (`git commit -m "see ~/.ssh/config"`) stays text. This closes the known issue of v0.18.0 about a path that holds a space.
-- The agent guard keeps komando's run folder (the approval window's files, its lock and a restore's checked copy) from an agent's reads and writes, in the place each system has it and where a variable of the shell moves it; komando's own writers keep it too.
-- The agent guard checks the file tools of Cursor and Gemini CLI that change or remove a file as writes, so an agent's hook settings and hook scripts are kept from them as from the other agents' tools.
 - Hardening of the agent guard (`komando guide guard`). Update every computer where an AI agent works with komando. The guard treats a run of komando through `sudo` or `doas` (directly, or through a shell or another program `sudo` or `doas` starts) as running without the variables that mark an AI agent, unless it can prove they are kept: `sudo -E` or `sudo --preserve-env` with no list, and no `-i`. It also reads the word after `env -P`, `-L` and `-U` (macOS) as that option's value, not as the program. It may refuse a few command lines it let through before; run komando without `sudo`, which it does not need on this computer.
 - The agent guard reads a relative name from the folder the shell is really in after each form of a directory command, also one with an option or a program in front of it. After a directory command whose folder it cannot know, it refuses a relative name with a protected part that a command reads, as it already did for one a command writes.
 - The agent guard treats komando run through `sudo` or `doas` (directly, or through a shell or another program that `sudo` or `doas` starts) as run without the variables that mark an AI agent, and refuses it, unless it can prove the variables are kept: `sudo -E` or `sudo --preserve-env` with no list, and no `-i`. A program the guard cannot name (`$K`) behind `sudo` is refused too. The guard also reads the word after `env -P`, `-L` and `-U` (macOS) as that option's value, not as the program. It may refuse a few command lines it let through before; run komando without `sudo`, which it does not need on this computer.
