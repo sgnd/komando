@@ -2,8 +2,11 @@ package cli
 
 import (
 	"errors"
+	"io"
+	"strings"
 	"testing"
 
+	"github.com/sgnd/komando/internal/cli/kit/term"
 	"github.com/sgnd/komando/internal/store"
 )
 
