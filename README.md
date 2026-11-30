@@ -122,7 +122,7 @@ you a window to allow it once. The agent never sees your passwords.
 | Run commands on one or many servers | `host ssh exec` (long tasks run in sessions), `host ssh shell` |
 | Read, edit and copy files | `fs`, `copy` |
 | Check health, services, users, schedules and the network | `snippet` (ready-made reads such as `facts` and `svc-status`, and your own) |
-| Logs, Docker, packages | `logs`, `docker`, `pkg` |
+| Logs, Docker, packages | `snippet` (the `logs` and `docker-logs` snippets), `host ssh exec`, `docker`, `pkg` |
 | Reach private servers | `tunnel`, `--via` |
 | Reach things behind a VPN | `vpn` |
 | Databases: query, back up, restore | `db` |

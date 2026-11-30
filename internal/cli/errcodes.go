@@ -169,7 +169,7 @@ var errorCodes = []errorCode{
 	{"QUEUE_EXISTS", 8, "queue … already exists", "pick another name, or see it with `komando queue rabbitmq topic show NAME …`"},
 	{"QUEUE_NOT_FOUND", 3, "no queue named …", "list queues with `komando queue rabbitmq topic list NAME` (it needs ?management=PORT in the conn's URL); the vhost is the URL's path"},
 	{"READ_FAILED", 5, "cannot read …: …", "run it again; the output was cut (raise --max-output?)"},
-	{"READ_ONLY_VIOLATION", 6, "--read-only, but the command is not known to only read (…)", "--read-only runs only what komando knows only reads: for a server's state use fs cat, a snippet such as snippet exec logs, or exec --read-only with a read command; otherwise tell the user what the command does, then run it without --read-only (a protected server also needs --yes)"},
+	{"READ_ONLY_VIOLATION", 6, "--read-only, but the command is not known to only read (…)", "--read-only runs only what komando knows only reads: for a server's state use exec --read-only with a read command; otherwise tell the user what the command does, then run it without --read-only (a protected server also needs --yes)"},
 	{"REFERENCE_UNSUPPORTED", 2, "… holds the old marker of a secret, which komando no longer reads; nothing was written", "write … instead; `komando credential list` names the saved credentials"},
 	{"REGISTRY_AUTH", 4, "the registry refused to list its repositories: …", "the login may read images but not list every repository: name one with `komando registry oci image list NAME REPO`; else check the user in the conn URL and its --credential"},
 	{"REGISTRY_ERROR", 5, "the registry did not say the image's digest", "run it again; if it keeps failing, the registry may not support this image format"},

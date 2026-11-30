@@ -74,6 +74,11 @@ komando host ssh exec @web --sudo -- tail -n 50 /var/log/nginx/error.log
 komando host ssh exec web1 -- docker logs --since 10m --timestamps api
 ```
 
+`host ssh exec --sudo -- tail` opens the file as root and follows a link.
+The removed command refused a log file that another user on the server had
+replaced with a link (for example to `/etc/shadow`); komando no longer checks
+this, so do not read as root a file that a user other than root can replace.
+
 To watch a log as it grows, open a shell with `komando host ssh shell web1`
 and run `journalctl -f` or `tail -F` there.
 
