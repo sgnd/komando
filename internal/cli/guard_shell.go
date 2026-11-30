@@ -4,6 +4,7 @@ import (
 	"maps"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 )
 
@@ -406,6 +407,10 @@ func checkShellIn(cl *call, line, home, cwd string, depth int, outer lineVars) g
 	if vars == nil {
 		vars = lineVars{}
 	}
+	if h, ok := vars[cdHomeVar]; ok { // HOME=DIR bash -c '...': the script's HOME is DIR
+		vars["HOME"] = h
+		delete(vars, cdHomeVar)
+	}
 	vars.aliasesFrom(line, -1) // this code is read after the alias was made
 	if redefines.MatchString(line) || namesTrusted(line) {
 		vars[redefinedVar] = nil
@@ -423,37 +428,128 @@ func checkShellIn(cl *call, line, home, cwd string, depth int, outer lineVars) g
 	// the checks of reads look at the words a command output names
 	rline := strings.ReplaceAll(line, unknownOutput, "")
 	start, startCwd, moved, own := maps.Clone(vars), cwd, false, ownTexts{}
+	// After a cd that is not proven to have run, the folder is not known:
+	// the cd may fail, be skipped, or run in a subshell, a pipe or the
+	// background, and the shell stays where it was. dirs holds every folder
+	// the shell may be in, and each command is checked in each of them, so
+	// a relative name is refused when either reading leads to a protected
+	// place. A cd is proven only when it surely runs and && joins it to the
+	// commands after it (cdProven): those run in the new folder alone, and
+	// the old folder comes back (failed) after the && chain. A line that can
+	// run a cd more than once (a loop, a function, a trap, zsh's repeat)
+	// has the unknown folder among its readings from the start.
+	dirs, failed := []string{cwd}, []string(nil)
+	if cdMayRepeat(line) {
+		dirs = addDir(dirs, lostDir)
+	}
 	end := 0
 	for _, seg := range splitShell(line) {
+		if len(dirs) > maxDirs { // a command runs after them: one check for each folder is too many
+			return deny("the line moves between folders in more ways than komando's guard follows (more than %d); run its commands as separate lines", maxDirs)
+		}
 		if at := strings.Index(line[end:], seg); at >= 0 {
 			end += at + len(seg)
 		}
 		mwords, _ := shellWordsGlob(dropRedirects(seg))
 		vars.aliasesFrom(line, end-len(seg))
-		vars.learn(cl, line, seg, end, home, cwd, mwords)
+		vars.learn(cl, line, seg, end, home, oneDir(dirs), mwords)
 		segs, ok := wrapperReadings(seg)
 		if !ok {
 			return deny("komando's guard cannot tell which word is the program: a wrapper on the line has options it does not know (more than %d ways to read them); write each as --name=value, or run the program without the wrapper", maxReadings)
 		}
-		after := cwd
-		for i, s := range segs {
-			next, d := checkSimple(cl, rline, s, vars, home, cwd, depth, own)
-			if d.Deny {
-				return d
+		var next []string
+		for _, cwd := range dirs {
+			after := cwd
+			for i, s := range segs {
+				n, d := checkSimple(cl, rline, s, vars, home, cwd, depth, own)
+				if d.Deny {
+					return d
+				}
+				if i > 0 && n != after {
+					n = lostDir
+				}
+				after = n
 			}
-			if i > 0 && next != after {
-				next = lostDir
+			next = addDir(next, after)
+			switch {
+			case after == cwd:
+			case cdProven(line, seg, end):
+				failed = addDir(failed, cwd)
+			default:
+				next = addDir(next, cwd)
 			}
-			after = next
 		}
-		cwd = after
-		moved = moved || cwd != startCwd
+		if strings.TrimSpace(seg) != "" && !andFollows(line, end) {
+			for _, d := range failed {
+				next = addDir(next, d)
+			}
+			failed = nil
+		}
+		dirs = next
+		moved = moved || slices.ContainsFunc(dirs, func(d string) bool { return d != startCwd })
 	}
 	if moved || !sameVars(start, vars) {
 		own = nil // read where it runs, the guard's text may differ: read it again
 	}
 	hcwd, hvars := handedContext(cl, start, vars, home, startCwd, moved)
 	return checkHandedText(cl, raw, home, hcwd, depth, hvars, own)
+}
+
+// maxDirs is the most folders the guard follows a shell line in; a line
+// whose cds give more is refused.
+const maxDirs = 16
+
+// addDir is dirs with d added, once.
+func addDir(dirs []string, d string) []string {
+	if slices.Contains(dirs, d) {
+		return dirs
+	}
+	return append(dirs, d)
+}
+
+// oneDir is the folder of dirs when there is one, else lostDir: the
+// value of $PWD is not known.
+func oneDir(dirs []string) string {
+	if len(dirs) == 1 {
+		return dirs[0]
+	}
+	return lostDir
+}
+
+// andFollows says whether && follows the command of line that ends at end.
+func andFollows(line string, end int) bool {
+	return strings.HasPrefix(strings.TrimLeft(line[min(end, len(line)):], " \t"), "&&")
+}
+
+// cdProven says whether the commands after the cd seg, which ends at end
+// of line, run only once it moved: && joins it to them, ! does not turn its
+// status round, || does not stand right before it (true || cd X && cmd runs
+// cmd where the shell was), and nothing before it puts it in a subshell, a
+// group, a pipe or a compound command (mayNotRun, with the && and || of
+// the lists before it taken out: L && cd X && cmd runs cmd only when the cd
+// ran and moved).
+func cdProven(line, seg string, end int) bool {
+	words := shellWords(seg)
+	before := line[:max(0, end-len(seg))]
+	lists := strings.NewReplacer("&&", " ", "||", " ").Replace(before)
+	return len(words) > 0 && words[0] != "!" && andFollows(line, end) &&
+		!strings.HasSuffix(strings.TrimRight(before, " \t"), "||") && !mayNotRun.MatchString(lists)
+}
+
+var (
+	// repeatsCode finds what can run a command of a line more than once,
+	// or later than where it stands: a loop, a function, a trap, zsh's
+	// repeat
+	repeatsCode = regexp.MustCompile(`(^|[\s;&|(){}!])(for|while|until|select|repeat|trap|function)(\s|$)|[\w.:-]+\s*\(\s*\)`)
+	// cdWord finds a command that moves the shell
+	cdWord = regexp.MustCompile(`(^|[^\w./-])(cd|chdir|pushd|popd)([^\w./-]|$)`)
+)
+
+// cdMayRepeat says whether a cd of line can run more than once, or before
+// a command written ahead of it: the folder a command runs in is then not
+// known from the line's order.
+func cdMayRepeat(line string) bool {
+	return cdWord.MatchString(line) && repeatsCode.MatchString(line)
 }
 
 // checkSimple checks the simple command seg, read one way its wrappers may
@@ -493,7 +589,19 @@ func checkSimple(cl *call, rline, seg string, vars lineVars, home, cwd string, d
 	if run != cwd {
 		own = nil
 	}
-	next, d := checkProgram(cl, base, args, margs, mglobs, vars, home, run, depth, own)
+	pvars := vars
+	if h, ok := prefixValue(mwords[:len(mwords)-len(margs)], "HOME"); ok {
+		// the program's HOME is the one in front of it: cd alone goes
+		// there (HOME=DIR cd), a shell's script reads ~ there; a ~ in the
+		// command's own words was read with the HOME before (cdHomeVar)
+		vals, known := vars.expand(cl, h, home, cwd)
+		if !known {
+			vals = nil
+		}
+		pvars = maps.Clone(vars)
+		pvars[cdHomeVar] = vals
+	}
+	next, d := checkProgram(cl, base, args, margs, mglobs, pvars, home, run, depth, own)
 	if d.Deny {
 		return cwd, d
 	}
@@ -514,8 +622,12 @@ func checkSimple(cl *call, rline, seg string, vars lineVars, home, cwd string, d
 // after it, and adds each text it reads as a line to own (nil: none).
 func checkProgram(cl *call, base string, args, margs []string, mglobs []bool, vars lineVars, home, cwd string, depth int, own ownTexts) (string, guardDecision) {
 	switch {
-	case base == "cd" || base == "pushd":
-		cwd = cdTarget(cl, margs, vars, home, cwd)
+	case base == "cd" || base == "chdir" || base == "pushd": // chdir is zsh's cd
+		if base == "pushd" && len(cdDirs(margs)) == 0 {
+			cwd = lostDir // pushd alone swaps the two folders on top of the stack
+		} else {
+			cwd = cdTarget(cl, margs, vars, home, cwd)
+		}
 		if why := secretPath(cl, cwd, home); cwd != "" && why != "" {
 			return cwd, deny("%s is %s. komando keeps it away from AI agents; ask the user if you need something from it%s", cwd, why, viaKomando(why))
 		}
@@ -620,14 +732,14 @@ func checkReadWords(cl *call, base string, words []string, globs []bool, args []
 			case (base == "tar" || base == "git" || base == "make") && (w == "-C" || w == "--directory") && j+1 < len(words):
 				// tar -C DIR and git -C DIR: the words after it are read from DIR
 				j++
-				if wcwd = nextDir(cl, words[j:j+1], home, wcwd); wcwd != "" {
+				if wcwd = optionDir(cl, words[j], vars, home, wcwd); wcwd != "" {
 					if why := secretPath(cl, wcwd, home); why != "" {
 						return deny("%s is %s. komando keeps it away from AI agents; ask the user if you need something from it%s", wcwd, why, viaKomando(why))
 					}
 				}
 				continue
 			case (base == "tar" || base == "git" || base == "make") && strings.HasPrefix(w, "--directory="):
-				if wcwd = nextDir(cl, []string{strings.TrimPrefix(w, "--directory=")}, home, wcwd); wcwd != "" {
+				if wcwd = optionDir(cl, strings.TrimPrefix(w, "--directory="), vars, home, wcwd); wcwd != "" {
 					if why := secretPath(cl, wcwd, home); why != "" {
 						return deny("%s is %s. komando keeps it away from AI agents; ask the user if you need something from it%s", wcwd, why, viaKomando(why))
 					}
@@ -653,6 +765,17 @@ func checkReadWords(cl *call, base string, words []string, globs []bool, args []
 		}
 	}
 	return allow()
+}
+
+// optionDir is the folder an option such as tar -C DIR names, read from
+// cwd with the line's variables (a ~ with its HOME): lostDir when the guard
+// cannot know it.
+func optionDir(cl *call, w string, vars lineVars, home, cwd string) string {
+	x, known := vars.expand(cl, w, home, cwd)
+	if !known || len(x) != 1 {
+		return lostDir
+	}
+	return nextDir(cl, x, home, cwd)
 }
 
 // findPattern are find's tests that take a name pattern.

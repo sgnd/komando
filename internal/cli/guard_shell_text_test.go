@@ -75,14 +75,18 @@ func TestGuardEchoPipedIntoAShellIsRead(t *testing.T) {
 func TestGuardProcessSubstitutionIsRead(t *testing.T) {
 	checkHandedForms(t, []string{
 		`bash <(echo 'CMD')`,
-		`source <(echo 'CMD')`,
-		`. <(printf '%s\n' 'CMD')`,
 		`sh < <(echo 'CMD')`,
 		`bash /dev/stdin < <(echo 'CMD')`,
 	})
+	// source runs code that can set HOME: a ~ in its text is in a folder
+	// the guard cannot know, as $HOME is
+	home, _ := guardLineHome(t)
+	for _, f := range []string{`source <(echo 'CMD')`, `. <(printf '%s\n' 'CMD')`} {
+		checkLines(t, home, home, []string{strings.ReplaceAll(f, "CMD", handedHarmless)}, false)
+		checkRefusedBy(t, home, home, []string{strings.ReplaceAll(f, "CMD", handedWrite)}, "cannot know before the line runs")
+	}
 	// a program's output komando cannot know is read as that program
 	// piped into a shell: nothing here names a protected file
-	home, _ := guardLineHome(t)
 	checkLines(t, home, home, []string{
 		`source <(kubectl completion bash)`,
 		`diff <(sort /tmp/a) <(sort /tmp/b)`,
