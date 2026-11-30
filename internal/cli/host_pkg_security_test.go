@@ -109,7 +109,7 @@ func TestPkgSecScript(t *testing.T) {
 	if !strings.HasPrefix(s, "REFRESH=1\n") || !strings.HasPrefix(pkgSecScript(false), "REFRESH=0\n") {
 		t.Error("the refresh setting is in front of the script")
 	}
-	for _, not := range []string{"ACTION", "GUARD", "ESSENTIAL", "setsid", "nohup", "unattended-upgrade", "--only-upgrade", "rmdir", "mktemp"} {
+	for _, not := range []string{"ACTION", "GUARD", "ESSENTIAL", "setsid", "nohup", "unattended-upgrade", "install -y", "rmdir", "mktemp"} {
 		if strings.Contains(s, not) {
 			t.Errorf("the list script holds %q", not)
 		}
