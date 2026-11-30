@@ -10,12 +10,15 @@ import (
 	"io/fs"
 	"maps"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"runtime"
 	"slices"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/sgnd/komando/internal/rundir"
 )
 
 // fakeHelperEnv: when set, this test binary stands in for osascript,
@@ -36,7 +39,8 @@ type helperRun struct {
 
 // fakeViewEnv sets how the stand-in's text window ends: empty, it stays
 // open until komando closes it; "close" exits 0 at once (Continue pressed,
-// by a person or a program); "cancel" exits 1; "fail" exits 3.
+// by a person or a program); "cancel" exits 1; "fail" exits 3; "timeout"
+// exits 5, zenity's code for its --timeout.
 const fakeViewEnv = "KOMANDO_TEST_FAKE_VIEW"
 
 // fakeHelperChild runs as the window program when fakeHelperEnv is set:
@@ -87,6 +91,8 @@ func fakeHelperChild() {
 			os.Exit(1)
 		case "fail":
 			os.Exit(3)
+		case "timeout":
+			os.Exit(5)
 		default:
 			time.Sleep(time.Minute)
 		}
@@ -455,4 +461,116 @@ func TestCodeTextWindowHasNoPrompt(t *testing.T) {
 	if views != 1 {
 		t.Errorf("%d text windows, want 1", views)
 	}
+}
+
+// The dialog tools' ends: no tool in a system folder is none; a text
+// window that fails is a no with its own error, not windows nobody
+// answered; exit code 5 is a time-out for zenity only (kdialog has no
+// --timeout); a tool that cannot start is a no and opens nothing.
+func TestDialogTools(t *testing.T) {
+	t.Run("no tool", func(t *testing.T) {
+		if systemTool("zenity") != "" || systemTool("kdialog") != "" {
+			t.Skip("this system has a dialog tool")
+		}
+		if d, ok := findDialogTool(); ok || d != (dialogTool{}) {
+			t.Errorf("found %+v, %v; want none", d, ok)
+		}
+	})
+
+	log := filepath.Join(t.TempDir(), "runs")
+	t.Setenv(fakeHelperEnv, log)
+	ask := func(t *testing.T, d dialogTool, view string) error {
+		t.Helper()
+		t.Setenv(fakeViewEnv, view)
+		ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+		defer cancel()
+		b, err := d.ask(ctx, "komando: allow?", "the request", codePrompt, "Allow once", "Deny")
+		os.Remove(log)
+		if err == nil || len(b) != 0 {
+			t.Fatalf("typed %q, %v; want a no", b, err)
+		}
+		return err
+	}
+	for tool, d := range dialogTools(t) {
+		t.Run(tool+" window fails", func(t *testing.T) {
+			err := ask(t, d, "fail")
+			var ee *exec.ExitError
+			if errors.Is(err, errWindowsTimedOut) || d.gaveUp(err) || !errors.As(err, &ee) || ee.ExitCode() != 3 {
+				t.Errorf("%v, gave up %v; want the window's exit 3, not nobody answering", err, d.gaveUp(err))
+			}
+		})
+		t.Run(tool+" exit 5", func(t *testing.T) {
+			if err := ask(t, d, "timeout"); d.gaveUp(err) != !d.kde {
+				t.Errorf("%v: gave up %v; want %v (zenity's time-out code)", err, d.gaveUp(err), !d.kde)
+			}
+		})
+	}
+	t.Run("tool cannot start", func(t *testing.T) {
+		for _, kde := range []bool{false, true} {
+			d := dialogTool{path: filepath.Join(t.TempDir(), "no-such-tool"), kde: kde}
+			if err := ask(t, d, ""); d.gaveUp(err) {
+				t.Errorf("kde %v: %v counted as nobody answering", kde, err)
+			}
+		}
+	})
+}
+
+// A run folder komando cannot use is an error, never a window: no turn
+// when the folder or its lock cannot be had, no kdialog file without the
+// folder.
+func TestDialogRunFolder(t *testing.T) {
+	useBase := func(t *testing.T, base func() (string, error)) {
+		t.Helper()
+		saved := rundir.Base
+		rundir.Base = base
+		t.Cleanup(func() { rundir.Base = saved })
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+
+	t.Run("no run folder", func(t *testing.T) {
+		useBase(t, func() (string, error) { return "", errors.New("no run folder here") })
+		if release, err := windowTurn(ctx); err == nil {
+			release()
+			t.Error("a turn without a run folder")
+		}
+		if c, cleanup, err := (dialogTool{kde: true}).showFile(ctx, "t", "the request"); err == nil {
+			cleanup()
+			t.Errorf("a kdialog window without a run folder: %v", c.Args)
+		}
+	})
+
+	t.Run("run folder gone after the turn", func(t *testing.T) {
+		log := filepath.Join(t.TempDir(), "runs")
+		t.Setenv(fakeHelperEnv, log)
+		dir, calls := filepath.Join(t.TempDir(), "run"), 0
+		useBase(t, func() (string, error) {
+			if calls++; calls > 1 {
+				return "", errors.New("the run folder went away")
+			}
+			return dir, nil
+		})
+		d := dialogTools(t)["kdialog"]
+		if b, err := d.ask(ctx, "komando: allow?", "the request", codePrompt, "Allow once", "Deny"); err == nil || len(b) != 0 {
+			t.Errorf("typed %q, %v; want a no", b, err)
+		}
+		if _, err := os.Stat(log); !errors.Is(err, fs.ErrNotExist) {
+			t.Errorf("a window opened without its text: %v", err)
+		}
+	})
+
+	t.Run("lock is not a file", func(t *testing.T) {
+		dir := filepath.Join(t.TempDir(), "run")
+		if err := os.MkdirAll(filepath.Join(dir, "window.lock"), 0o700); err != nil {
+			t.Fatal(err)
+		}
+		useBase(t, func() (string, error) { return dir, nil })
+		release, err := windowTurn(ctx)
+		if err == nil {
+			release()
+		}
+		if err == nil || !strings.Contains(err.Error(), "window.lock") {
+			t.Errorf("%v; want the lock file's own error", err)
+		}
+	})
 }

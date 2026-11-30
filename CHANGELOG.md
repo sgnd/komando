@@ -153,6 +153,7 @@ its highlights; the sections below them give the details. Versions follow
 
 - The agent guard (`komando guide guard`) answers every tool call within 3 seconds: a check that takes longer, or stops with an internal error, refuses the call.
 - The agent guard refuses a tool call larger than 4 MiB, which it cannot check whole, in each agent tool's own format.
+- `import komando` on a file with a `null` entry in one of its lists (`hosts`, `conns`, `vpns`, `recipes`, `secrets_needed`, `keys_needed`, `deny_rules`) no longer stops with a crash: plain or sealed, the file is refused whole with `USAGE` naming the list and the position (`hosts[1] is null`), and nothing is imported. A list that is `null` as a whole still means an empty list.
 
 ## [0.17.0] - 2026-11-22
 

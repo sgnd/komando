@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/sgnd/komando/internal/out"
 	"github.com/sgnd/komando/internal/store"
 )
 
@@ -206,4 +207,54 @@ func TestGateShellHangupEnds(t *testing.T) {
 		t.Fatalf("records %v", recs)
 	}
 	wantRecord(t, recs[1], map[string]any{"session": "end", "end": "hangup", "ok": false})
+}
+
+// TestSSHGateSessionAudit pins the session records, one rule per case:
+// no start record, no shell; an end that is not an exit has no exit code;
+// no client address, no client field.
+func TestSSHGateSessionAudit(t *testing.T) {
+	t.Run("no start record, no shell", func(t *testing.T) {
+		conn, _ := gateSessionLab(t)
+		conn.end <- nil
+		st, err := store.Load()
+		if err != nil {
+			t.Fatal(err)
+		}
+		readOnlyStore(t)()
+		dialed := false
+		shellDial = func(_ *call, _ context.Context, _ *store.State, _ *store.Host, fn func(shellConn) error) error {
+			dialed = true
+			return fn(conn)
+		}
+		err = openShell(tcl, context.Background(), st, st.Hosts["web"], "ops")
+		var oe *out.Error
+		if !errors.As(err, &oe) || oe.Code != "AUDIT_UNAVAILABLE" || dialed {
+			t.Errorf("start record not written: %v, dialed %v; want AUDIT_UNAVAILABLE and no connection", err, dialed)
+		}
+	})
+	t.Run("an end that is not an exit has no exit code", func(t *testing.T) {
+		conn, _ := gateSessionLab(t)
+		conn.end <- errors.New("connection reset")
+		_ = gateOpenShell(t, "web")
+		recs := sessionRecords(t)
+		if len(recs) != 2 {
+			t.Fatalf("records %v", recs)
+		}
+		if v, has := recs[1]["exit_code"]; has || recs[1]["end"] != sessionLost {
+			t.Errorf("a lost session's end record has exit_code %v: %v", v, recs[1])
+		}
+	})
+	t.Run("no client address, no client field", func(t *testing.T) {
+		conn, _ := gateSessionLab(t)
+		t.Setenv("SSH_CONNECTION", "")
+		conn.end <- nil
+		if err := gateOpenShell(t, "web"); err != nil {
+			t.Fatal(err)
+		}
+		for _, r := range sessionRecords(t) {
+			if v, has := r["client"]; has {
+				t.Errorf("a session without SSH_CONNECTION has client %v", v)
+			}
+		}
+	})
 }
