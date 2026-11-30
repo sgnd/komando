@@ -214,7 +214,7 @@ func TestSnippetSamplesMatchGoldens(t *testing.T) {
 // in Audit's delta read), and a command whose tier depends on a flag
 // without it (rule 3.1: --refresh makes pkg upgradable and pkg security a
 // change, and pkg-security-refresh keeps the change).
-var previewReads = map[string]bool{"docker prune --dry-run": true, "fs write --dry-run": true,
+var previewReads = map[string]bool{"fs write --dry-run": true,
 	"pkg upgradable": true, "pkg security": true}
 
 // notWeaker says why b is weaker than the command it replaces, or "".
@@ -304,20 +304,10 @@ func TestSnippetNotWeaker(t *testing.T) {
 	if notWeaker(none) == "" {
 		t.Error("a snippet replacing no command passed")
 	}
-	prune := production("docker-prune-preview")
-	prune.Replaces = "docker prune"
-	if notWeaker(prune) == "" {
-		t.Error("a read snippet replacing docker prune (no --dry-run) passed")
-	}
 	refresh := production("pkg-security-refresh")
 	refresh.Tier = capability.Read
 	if notWeaker(refresh) == "" {
 		t.Error("pkg-security-refresh at read tier passed: --refresh is a change")
-	}
-	prune = production("docker-prune-preview")
-	prune.Tier = capability.Change
-	if notWeaker(prune) == "" {
-		t.Error("a preview at change tier passed: rule 3.8 makes it a read")
 	}
 	bare := sampleSvcList
 	bare.Checks = nil

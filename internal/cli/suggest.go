@@ -214,7 +214,7 @@ func commandNames(cmd *cobra.Command) []string {
 // level, and the komando command that does that job (S-5.17).
 var foreignWords = map[string]string{
 	"get":        "list",
-	"ps":         "snippet exec docker-ps TARGET",
+	"ps":         "host ssh exec SERVER --read-only -- docker ps",
 	"docker":     "host ssh exec SERVER -- docker ...",
 	"kubectl":    "cluster kubernetes raw NAME -- ...",
 	"psql":       "database postgres query NAME",
