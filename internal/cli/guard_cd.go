@@ -22,18 +22,7 @@ func checkShellIn(cl *call, line, home, cwd string, depth int, outer lineVars) g
 	if d := checkGlobForms(line); d.Deny {
 		return d
 	}
-	vars := maps.Clone(outer)
-	if vars == nil {
-		vars = lineVars{}
-	}
-	if h, ok := vars[cdHomeVar]; ok { // HOME=DIR bash -c '...': the script's HOME is DIR
-		vars["HOME"] = h
-		delete(vars, cdHomeVar)
-	}
-	vars.aliasesFrom(line, -1) // this code is read after the alias was made
-	if redefines.MatchString(line) || namesTrusted(line) {
-		vars[redefinedVar] = nil
-	}
+	vars := startVars(line, outer)
 	// each word with a command output in it is checked whole: splitShell
 	// below cuts it where the command starts
 	if in := withCommandOutput(cl, line, vars); in != line {
@@ -115,6 +104,27 @@ func checkShellIn(cl *call, line, home, cwd string, depth int, outer lineVars) g
 	}
 	hcwd, hvars := handedContext(cl, start, vars, home, startCwd, moved)
 	return checkHandedText(cl, raw, home, hcwd, depth, hvars, own)
+}
+
+// startVars are the variables checkShellIn starts line with: a copy of
+// outer, with the HOME a caller set for the script (HOME=DIR bash -c '...')
+// in place, the aliases line makes (this code is read after the alias was
+// made), and redefinedVar when line redefines a command or names a trusted
+// program.
+func startVars(line string, outer lineVars) lineVars {
+	vars := maps.Clone(outer)
+	if vars == nil {
+		vars = lineVars{}
+	}
+	if h, ok := vars[cdHomeVar]; ok {
+		vars["HOME"] = h
+		delete(vars, cdHomeVar)
+	}
+	vars.aliasesFrom(line, -1)
+	if redefines.MatchString(line) || namesTrusted(line) {
+		vars[redefinedVar] = nil
+	}
+	return vars
 }
 
 // maxDirs is the most folders the guard follows a shell line in; a line
