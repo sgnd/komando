@@ -25,9 +25,10 @@ func komandoWordHarmless(line, p string) bool {
 // guard reads a word as written, so a flag or a command group could hide
 // in it), and every command a reader, a for loop's list, or gh or git in
 // a form that only reads (ghReadsOnly, gitReadsOnly). A for loop over
-// plain words may stand for each of them in a later word (for n in 1 2;
-// do gh pr view $n -R sgnd/komando; done), but not in the program of sed
-// or awk, which the guard reads as code.
+// plain words may stand for each of them as a whole later word (for n in
+// 1 2; do gh pr view $n -R sgnd/komando; done; not down$n, which can spell
+// a word the guard refuses), but not in the program of sed or awk, which
+// the guard reads as code.
 func harmlessKomandoLine(line string) bool {
 	if len(redirectFiles(line)) > 0 || strings.ContainsAny(line, "`") || strings.Contains(line, "$(") ||
 		strings.Contains(line, "<(") || strings.Contains(line, ">(") {
@@ -102,7 +103,8 @@ var loopRef = regexp.MustCompile(`^\$(?:([A-Za-z_][A-Za-z0-9_]*)|\{([A-Za-z_][A-
 
 // wordExpands says whether the shell changes the word w, written with its
 // quotes, before its program sees it: a $ outside single quotes that is
-// not a plain reference to a name of loopVars (loopRef), or outside quotes
+// not a plain reference to a name of loopVars (loopRef) that is the whole
+// word (wholeWord), or outside quotes
 // a glob (*, ?, a [ ] list) or a {a,b} or {a..b} list. A lone [ (the test
 // command) and a $ that ends a word or a double quote stay as written. The
 // output of a command (unknownOutput, which stands in a line for what the
@@ -126,7 +128,7 @@ func wordExpands(w string, loopVars map[string]bool) bool {
 				continue
 			}
 			m := loopRef.FindStringSubmatch(w[i:])
-			if m == nil || !loopVars[m[1]+m[2]] {
+			if m == nil || !loopVars[m[1]+m[2]] || !wholeWord(w[:i], w[i+len(m[0]):]) {
 				return true
 			}
 			i += len(m[0]) - 1
@@ -148,6 +150,13 @@ func wordExpands(w string, loopVars map[string]bool) bool {
 		}
 	}
 	return false
+}
+
+// wholeWord says whether a reference with before and after around it is the
+// whole word, alone or in one pair of double quotes. Stuck to other text a
+// loop variable can spell a word the guard refuses (down$n, -$m).
+func wholeWord(before, after string) bool {
+	return before == "" && after == "" || before == `"` && after == `"`
 }
 
 // dollarExpands says whether a $ followed by rest starts an expansion: a

@@ -9,7 +9,7 @@ its highlights; the sections below them give the details. Versions follow
 
 ### Fixed
 
-- The guard now does what the v0.18.0 notes said: a line that names a file called `komando` that does not exist is cleared only when no word of it holds an expansion: a variable, a glob or a `{a,b}` list (a `$` in single quotes is plain text, and a `for` loop over plain words is the one exception), a variable set with `printf -v`, `read` or `mapfile`, or the file named inside `${...}` or backticks. The refusal tells the agent to write the words out in full. A repository given to `gh` with `-R` or `--repo`, written out as `OWNER/REPO` or `HOST/OWNER/REPO` in a `gh` command that only reads, names no file, so `gh pr view $PR -R OWNER/komando` is not refused.
+- The guard now does what the v0.18.0 notes said: a line that names a file called `komando` that does not exist is cleared only when no word of it holds an expansion: a variable, a glob or a `{a,b}` list (a `$` in single quotes is plain text, and a `for` loop over plain words is the one exception, and its variable counts only as a whole word: `$n`, `${n}` or `"$n"`, not `down$n`), a variable set with `printf -v`, `read` or `mapfile`, or the file named inside `${...}` or backticks. The refusal tells the agent to write the words out in full. A repository given to `gh` with `-R` or `--repo`, written out as `OWNER/REPO` or `HOST/OWNER/REPO` in a `gh` command that writes no local file, names no file, so `gh pr view $PR -R OWNER/komando` is not refused.
 
 ### Corrected in the notes of 0.18.0
 
