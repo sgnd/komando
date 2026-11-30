@@ -24,6 +24,16 @@ its highlights; the sections below them give the details. Versions follow
 - The agent guard refuses a recursive read aimed directly at a credential folder (the ssh folder, docker's folder, the GitHub CLI's folder and the other stores the guard keeps), and a glob that holds one. The files where the agent tools keep their own login are kept from an agent's reads by name. A recursive read of a folder that holds a protected file was already refused when a link led there; now the folder itself is enough.
 - The agent guard reads `pushd -n` and the other option forms of a directory command that do not change the folder as no move, so a relative name after them is read from the folder the shell is really in. An option it does not know makes the folder unknown. A relative read after a folder the guard cannot follow is now checked like a write: it must stay clear of every protected place. The guard may refuse a few command lines it let through before; run such a line in your own terminal.
 
+### Fixed
+
+- A hint no longer names a flag that does not exist or a reference word that is no longer spelled that way (TO CONFIRM WHEN THE TRAIN LANDS: name the hint and the replacement as the train gives them).
+- The docs no longer name commands that do not exist: `dump` where the command is `komando database KIND backup` (the databases page and the table of verbs), and `komando guide install` and `komando guide uninstall` where the commands are `komando agent skill install` and `komando agent skill uninstall`. A test now catches these spellings.
+
+### Corrected in the notes of 0.18.0
+
+- The notes of 0.18.0 named the built-in snippets `fs-cat` and `fs-list`. They do not exist. The 15 built-in snippets are `facts`, `facts-only`, `svc-list`, `svc-status`, `docker-ps`, `docker-images`, `docker-stats`, `docker-prune-preview`, `logs`, `docker-logs`, `pkg-upgradable`, `pkg-security`, `pkg-security-refresh`, `helm-list` and `helm-release`; `komando snippet list` shows them.
+- The Breaking lines of 0.18.0 did not list `fs`, `pkg`, `docker` and `logs`, and they were not removed: all four still answer in v0.18.0 and in v0.18.1. See Known issues.
+
 ### Known issues
 
 - Program text an agent gives to an interpreter on the command line (`python3 -c`, `perl -e`, `node -e`), and a script an agent writes and then runs, are not read as a write.
@@ -33,6 +43,10 @@ its highlights; the sections below them give the details. Versions follow
 - Command lines that go through a shell start file, through a `sudo` form the guard does not read, or through a word that is only put together while the line runs are not all stopped.
 - Do not use `copy --sync` with `--delete` from an SFTP source folder written with a double slash or a dot part (`//`, `/./`, a trailing `/.`) until a later patch.
 - Do not use `copy --sync` with `--delete` between names that differ only by case on macOS and Windows until a later patch.
+- `komando fs` (files on servers) still answers in v0.18.x. v0.19.0 removes it, with every caller, doc and test; a removal is a breaking change and does not come in a patch.
+- `komando pkg` (packages on servers) still answers in v0.18.x. v0.19.0 removes it, with every caller, doc and test.
+- `komando docker` still answers in v0.18.x. v0.19.0 removes it, with every caller, doc and test.
+- `komando logs` still answers in v0.18.x. v0.19.0 removes it, with every caller, doc and test.
 
 ## [0.18.0] - 2026-11-30
 
@@ -49,7 +63,7 @@ its highlights; the sections below them give the details. Versions follow
 - `komando credential key install SERVER --user NAME --public-key-file FILE [--from-address ADDRESS]` installs a phone's key for that user on one server, always behind komando's gate there (`restrict`, `command=` to the server's own `komando ssh-gate --here`, `from=` when given). A person at a terminal only. komando checks the key file, the user (never uid 0), and that the server's komando is owned by root, not writable by others, outside the home and has the server mode (`KEY_USER_INVALID`, `KOMANDO_MISSING`, `GATE_BINARY_INVALID`, `GATE_UNSUPPORTED`, `KEY_LINE_CONFLICT`).
 - `ssh-gate --here`, the gate's server mode for such a key: no write to the gate, `~/.ssh`, a shell start file or komando's own files by any name (`SSH_GATE_REFUSED`, naming the path), only readings and the package and file-read commands, no `exec` or other command that runs a program of your choosing, no dangerous command, no `--sudo`, no read of another user's home, and nothing at all as root. `ssh-gate status` reports `here`. Each record also goes to the server's system log. This version answers `ssh-gate status` only in server mode; the commands follow in a later release.
 - `komando policy edit RULE --off` switches a rule off, everywhere or with `--add-server` and `--add-group` only on those servers (a group as its servers are when you switch it); `--off=false` switches it on again everywhere, and `--rm-server` and `--rm-group` on those servers. komando asks first, naming the rule, the servers and what it will no longer stop; an AI agent's request opens the approval window, and for a rule that keeps the others working (such as `check-failed`, `decode-run` or `rm-root`) you type its name at a terminal. `policy show RULE`, `policy list`, `policy check` and `komando doctor` show every rule that is off, and the audit log keeps each switch with the servers before and after.
-- Built-in snippets for what some removed commands read are on by default: `facts`, `svc-list`, `svc-status`, `pkg-upgradable`, `pkg-security`, `fs-cat`, `fs-list`, `docker-ps` and more. `komando snippet list` shows all of them and what each runs.
+- Built-in snippets for what some removed commands read are on by default: `facts`, `svc-list`, `svc-status`, `pkg-upgradable`, `pkg-security`, `docker-ps` and more. `komando snippet list` shows all of them and what each runs.
 
 ### Changed
 
