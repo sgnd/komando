@@ -4,6 +4,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/sgnd/komando/internal/capability"
 	"github.com/sgnd/komando/internal/policy"
 	"github.com/sgnd/komando/internal/sshx"
 	"github.com/sgnd/komando/internal/store"
@@ -135,6 +136,27 @@ func TestPkgRefreshIsAChange(t *testing.T) {
 	for _, name := range []string{"pkg-security", "pkg-upgradable"} {
 		if _, e := snippetData(t, name, "dev"); e != nil && e.Code == "PROTECTED_TARGET" {
 			t.Errorf("%s only lists: %+v", name, e)
+		}
+	}
+}
+
+// The tier of each package snippet is what its text does: the text that
+// refreshes the package index is a change, the others read from the index as
+// it is. The command that used to rate this is gone; the tier is all there is.
+func TestPkgSnippetTierFollowsItsText(t *testing.T) {
+	withSnippets(t, registered()...)
+	for _, c := range []struct {
+		name string
+		want capability.Tier
+	}{{"pkg-security-refresh", capability.Change}, {"pkg-security", capability.Read}, {"pkg-upgradable", capability.Read}} {
+		b := production(c.name)
+		if b.Tier != c.want {
+			t.Errorf("%s is %v, want %v", c.name, b.Tier, c.want)
+		}
+		for _, text := range b.Text {
+			if got := refreshesFirst(text); got != (c.want == capability.Change) {
+				t.Errorf("%s: its text refreshes the index = %v, but its tier is %v", c.name, got, b.Tier)
+			}
 		}
 	}
 }

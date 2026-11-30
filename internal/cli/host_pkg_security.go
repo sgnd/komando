@@ -126,7 +126,13 @@ type pkgSecResult struct {
 // today's --refresh is rated. They move with the host commands' package
 // (M11).
 func pkgSecSnippets() []snippet.Builtin {
-	list := func(name, replaces string, tier capability.Tier, refresh bool) snippet.Builtin {
+	// the tier follows the text: a script that refreshes the package index is
+	// a change (rule 3.1), one that lists from the index as it is, a read
+	list := func(name, replaces string, refresh bool) snippet.Builtin {
+		tier := capability.Read
+		if refresh {
+			tier = capability.Change
+		}
 		return snippet.Builtin{
 			Name: name, Type: "host", Replaces: replaces, Reader: "UpdatesTab.swift:252,309; KomandoCall+Packages.swift:8-9",
 			Tier: tier, Shape: name + "/1", Sudo: true,
@@ -142,8 +148,8 @@ func pkgSecSnippets() []snippet.Builtin {
 		}
 	}
 	return []snippet.Builtin{
-		list("pkg-security", "pkg security", capability.Read, false),
-		list("pkg-security-refresh", "pkg security --refresh", capability.Change, true),
+		list("pkg-security", "pkg security", false),
+		list("pkg-security-refresh", "pkg security --refresh", true),
 	}
 }
 
