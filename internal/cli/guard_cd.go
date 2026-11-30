@@ -371,29 +371,153 @@ var (
 	fileReaders = map[string]bool{"cat": true, "tac": true, "less": true, "more": true, "head": true, "tail": true, "nl": true,
 		"wc": true, "cut": true, "sort": true, "uniq": true, "diff": true, "cmp": true, "od": true, "xxd": true, "hexdump": true,
 		"strings": true, "base64": true, "md5": true, "md5sum": true, "shasum": true, "sha1sum": true, "sha256sum": true,
-		"file": true, "cp": true, "jq": true, "grep": true, "egrep": true, "fgrep": true, "rg": true, "awk": true, "gawk": true, "sed": true}
-	patternFirst = map[string]bool{"jq": true, "grep": true, "egrep": true, "fgrep": true, "rg": true, "awk": true, "gawk": true, "sed": true}
+		"file": true, "cp": true, "jq": true, "grep": true, "egrep": true, "fgrep": true, "rg": true, "awk": true, "gawk": true, "sed": true,
+		"ugrep": true, "ag": true, "ack": true, "ack-grep": true, "look": true, "paste": true, "rev": true, "fold": true, "pr": true,
+		"expand": true, "unexpand": true, "fmt": true, "column": true, "comm": true, "join": true, "iconv": true, "split": true,
+		"csplit": true, "shuf": true, "tsort": true, "ptx": true, "sum": true, "cksum": true, "b2sum": true, "sha224sum": true,
+		"sha384sum": true, "sha512sum": true, "base32": true, "basenc": true, "hd": true, "vis": true, "dd": true, "tar": true,
+		"bsdtar": true, "gtar": true, "zip": true, "zcat": true, "gzcat": true, "bzcat": true, "xzcat": true, "zstdcat": true,
+		"zless": true, "zmore": true, "gzip": true, "bzip2": true, "xz": true, "zstd": true, "lz4": true, "bat": true, "batcat": true,
+		"view": true, "vi": true, "vim": true, "nvim": true, "nano": true, "emacs": true, "ed": true, "ex": true}
+	patternFirst = map[string]bool{"jq": true, "grep": true, "egrep": true, "fgrep": true, "rg": true, "awk": true, "gawk": true, "sed": true,
+		"ugrep": true, "ag": true, "ack": true, "ack-grep": true, "look": true}
 )
+
+// valueAny, valuePattern and valueFile are what an option's value is: any
+// value, the program's pattern or script (grep -e), or a file it reads
+// (grep -f).
+const (
+	valueAny = iota + 1
+	valuePattern
+	valueFile
+)
+
+// readerOptions are the options of patternFirst programs that take a
+// value, by letter or long name. Only options that take one in every
+// version are listed: a listed option hides its value word from the file
+// check. A pattern or file option gives the pattern, so the first word
+// that is no option is a file then.
+var readerOptions = func() map[string]map[string]int {
+	grep := map[string]int{"e": valuePattern, "regexp": valuePattern, "f": valueFile, "file": valueFile, "exclude-from": valueFile,
+		"A": valueAny, "B": valueAny, "C": valueAny, "m": valueAny, "d": valueAny, "D": valueAny, "after-context": valueAny,
+		"before-context": valueAny, "context": valueAny, "max-count": valueAny, "directories": valueAny, "devices": valueAny,
+		"include": valueAny, "exclude": valueAny, "exclude-dir": valueAny, "label": valueAny, "binary-files": valueAny}
+	awk := map[string]int{"f": valueFile, "file": valueFile, "v": valueAny, "assign": valueAny, "F": valueAny, "field-separator": valueAny}
+	return map[string]map[string]int{"grep": grep, "egrep": grep, "fgrep": grep, "ugrep": grep,
+		"rg": {"e": valuePattern, "regexp": valuePattern, "f": valueFile, "file": valueFile, "ignore-file": valueFile, "g": valueAny,
+			"glob": valueAny, "iglob": valueAny, "t": valueAny, "type": valueAny, "T": valueAny, "type-not": valueAny,
+			"A": valueAny, "B": valueAny, "C": valueAny, "after-context": valueAny, "before-context": valueAny, "context": valueAny,
+			"m": valueAny, "max-count": valueAny, "M": valueAny, "max-columns": valueAny, "j": valueAny, "threads": valueAny,
+			"E": valueAny, "encoding": valueAny, "r": valueAny, "replace": valueAny, "d": valueAny, "max-depth": valueAny},
+		"sed": {"e": valuePattern, "expression": valuePattern, "f": valueFile, "file": valueFile},
+		"awk": awk, "gawk": awk, "jq": {"f": valueFile, "from-file": valueFile}}
+}()
 
 // fileOperands marks the words of args the program base reads as files:
 // for a fileReaders program the words that are no option, after its
-// pattern. A bare name among them (cat config) is a file name too.
-func fileOperands(base string, args []string) []bool {
+// pattern, and the file an option names (grep -f FILE, dd if=FILE). Each
+// mark is where the name starts in the word (-1: no file; 2 in -fFILE).
+// paths says whether a word that is no option names a file: without one,
+// a recursive grep or rg reads the folder it runs in.
+func fileOperands(base string, args []string) (marks []int, paths bool) {
 	if !fileReaders[base] {
-		return nil
+		return nil, false
 	}
-	out := make([]bool, len(args))
-	pattern, opts := patternFirst[base], true
-	for i, a := range args {
+	marks = make([]int, len(args))
+	for i := range marks {
+		marks[i] = -1
+	}
+	opts := readerOptions[base]
+	pattern, end := patternFirst[base], false
+	// value is the option kind's mark on the value word i+1 when the
+	// option word i holds no value (at is past its end)
+	value := func(i, at, kind int) int {
+		pattern = pattern && kind == valueAny
 		switch {
-		case opts && a == "--":
-			opts = false
-		case opts && len(a) > 1 && a[0] == '-':
+		case at < len(args[i]):
+			if kind == valueFile {
+				marks[i] = at
+			}
+		case i+1 < len(args):
+			if kind == valueFile {
+				marks[i+1] = 0
+			}
+			return i + 1
+		}
+		return i
+	}
+	for i := 0; i < len(args); i++ {
+		a := args[i]
+		switch {
+		case !end && a == "--":
+			end = true
+		case !end && strings.HasPrefix(a, "--"):
+			name, _, joined := strings.Cut(a[2:], "=")
+			if kind := opts[name]; kind != 0 && joined {
+				value(i, 0, kind) // checkReadWords reads --file=FILE as FILE
+			} else if kind != 0 {
+				i = value(i, len(a), kind)
+			}
+		case !end && len(a) > 1 && a[0] == '-':
+			for k := 1; k < len(a); k++ {
+				if kind := opts[a[k:k+1]]; kind != 0 {
+					i = value(i, k+1, kind)
+					break
+				}
+			}
+		case base == "dd":
+			if strings.HasPrefix(a, "if=") {
+				marks[i] = 3
+			}
 		case pattern:
 			pattern = false
 		default:
-			out[i] = true
+			marks[i], paths = 0, true
 		}
 	}
-	return out
+	return marks, paths
+}
+
+// lostReadWhy is the refusal of a relative name read from a folder the
+// guard cannot know.
+const lostReadWhy = "%s names a file in the folder a cd on this line moved to, which komando's guard cannot know before the line runs; read it by its full path"
+
+// lostOperand is the name v (the value of the word w, argument k) gives a
+// file a program reads in the folder cwd, and whether it is a file
+// operand (fileOperands' marks) there: only in a folder the guard cannot
+// know (lostDir), where a bare name may be a protected file. A name after
+// an option's letters (-fFILE, dd if=FILE) starts at its mark; checkReadWords
+// already read --file=FILE as FILE.
+func lostOperand(v, w, cwd string, k int, marks []int) (string, bool) {
+	if cwd != lostDir || k < 0 || k >= len(marks) || marks[k] < 0 {
+		return v, false
+	}
+	if at := marks[k]; at > 0 && !strings.HasPrefix(w, "--") && at <= len(v) {
+		return v[at:], true
+	}
+	return v, true
+}
+
+// readsHere are the recursive readers that read the folder they run in
+// when no word names a file or folder (grep -r PATTERN, rg PATTERN).
+var readsHere = map[string]bool{"grep": true, "egrep": true, "fgrep": true, "ugrep": true, "rg": true, "ag": true, "ack": true, "ack-grep": true}
+
+// checkLostRedirects refuses a redirect's word with a protected name in a
+// folder the guard cannot know (lostDir): the shell opens the file there
+// (cat < config after cd ~/.kube), and a program may read a here-string's
+// word as a file name (xargs cat <<< config). A write there is refused
+// before, by checkWritten.
+func checkLostRedirects(cl *call, words []string, vars lineVars, home, cwd string) guardDecision {
+	if cwd != lostDir {
+		return allow()
+	}
+	for _, w := range words {
+		values, _ := vars.expand(cl, w, home, cwd)
+		for _, v := range values {
+			if !filepath.IsAbs(guardPath(cl, v, home)) && lostRead(cl, v, home, false) {
+				return deny(lostReadWhy, w)
+			}
+		}
+	}
+	return allow()
 }

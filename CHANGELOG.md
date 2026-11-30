@@ -10,6 +10,7 @@ its highlights; the sections below them give the details. Versions follow
 ### Security
 
 - The agent guard reads a relative name from the folder the shell is really in after each form of a directory command, also one with an option or a program in front of it. After a directory command whose folder it cannot know, it refuses a relative name with a protected part that a command reads, as it already did for one a command writes.
+- After such a directory command, the agent guard also refuses a bare protected name read through a pattern option (`grep -e PATTERN`, `sed -e SCRIPT`), a file option (`grep -f FILE`), an input redirect or a here-string, or by more reading programs (`paste`, `rev`, `fold`, `pr`, `dd if=`, `tar` and others). It refuses a recursive `grep` or `rg` that names no folder, and a bare `authorized_keys` or `authorized_keys2` written there.
 
 ## [0.18.0] - 2026-11-30
 

@@ -441,10 +441,10 @@ var sensitiveSamples = []string{".env", ".env.local", "a.env", ".pgpass", ".my.c
 // know, may be a file or folder of komando, a key or an agent's guard: one
 // of komandoDataNames, the komando program, an agent's folder or hook
 // settings, a folder secretPath guards or one that holds it (.config,
-// Library), a credential store's config, a name sensitiveName counts, or a
-// glob that can match one of them.
+// Library), a credential store's config, the keys files sshd reads, a name
+// sensitiveName counts, or a glob that can match one of them.
 func protectedName(cl *call, name, home string) bool {
-	names := append(slices.Clone(komandoDataNames), "komando", "komando.exe", "config", "config.json")
+	names := append(slices.Clone(komandoDataNames), "komando", "komando.exe", "config", "config.json", "authorized_keys", "authorized_keys2")
 	for dir, files := range hookSettingFiles {
 		names = append(append(names, dir), files...)
 	}
