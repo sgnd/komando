@@ -56,7 +56,7 @@ func RenameMany(w store.Write, pairs map[string]string) error {
 			e := f.Entries[from]
 			pt, err := a.Open(nil, e.Nonce, e.Data, []byte(from))
 			if err != nil {
-				return fmt.Errorf("cannot decrypt secret %q (wrong KOMANDO_VAULT_PASS or store.key?)", from)
+				return fmt.Errorf("%w %q (wrong KOMANDO_VAULT_PASS or store.key?)", ErrDecrypt, from)
 			}
 			plain[from] = pt
 		}

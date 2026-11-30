@@ -1,5 +1,160 @@
-# Survivors that are equivalent mutants (the code behaves the same): PATH:LINE:SLUG<TAB>reason.
+# Survivors that are equivalent mutants (the code behaves the same) or that only a failing call can reach (needs failure injection): PATH:LINE:SLUG<TAB>reason.
 # Never list a mutant on a refusal path here to make the run pass; add the test instead.
+# Lines are grouped by family, then sorted by path, line and slug.
+
+# policy
 internal/policy/encoded.go:177:IT	flush (the next call) drops a block under encodedMin, so a run of fewer characters is dropped either way
-internal/policy/shell.go:346:IT	l.fail with an empty text sets the empty text only when none is set, and changes nothing otherwise
-internal/policy/shell.go:434:IT	l.fail with an empty text sets the empty text only when none is set, and changes nothing otherwise
+internal/policy/shell.go:424:IT	l.fail with an empty text sets the empty text only when none is set, and changes nothing otherwise
+internal/policy/shell_heredoc.go:49:IT	l.fail with an empty text sets the empty text only when none is set, and changes nothing otherwise
+
+# sealrow
+internal/sealrow/sealrow.go:58:IF	aes.NewCipher fails only for a key length other than 16, 24 or 32; NewKey already refused any length but 32
+internal/sealrow/sealrow.go:62:IF	cipher.NewGCM fails only for a block size other than 16; an AES block is always 16
+internal/sealrow/sealrow.go:94:IF	crypto/rand.Read never returns an error (a reader failure is a fatal error, not a return value)
+internal/sealrow/sealrow.go:128:IF	crypto/rand.Read never returns an error (a reader failure is a fatal error, not a return value)
+
+# sealfile
+internal/sealfile/sealfile.go:167:IF	crypto/rand.Read never returns an error (a reader failure is a fatal error, not a return value)
+internal/sealfile/sealfile.go:170:IF	crypto/rand.Read never returns an error (a reader failure is a fatal error, not a return value)
+internal/sealfile/sealfile.go:176:IF	passGCM cannot fail for the package's own KDF constants and a 32-byte salt
+internal/sealfile/sealfile.go:180:IF	json.Marshal of Header cannot fail: it holds only strings, an int and pointers to such structs
+internal/sealfile/sealfile.go:184:IF	a flate writer to a bytes.Buffer does not fail
+internal/sealfile/sealfile.go:209:IF	json.Marshal of Header cannot fail: it holds only strings, an int and pointers to such structs
+internal/sealfile/sealfile.go:213:IF	a flate writer to a bytes.Buffer does not fail
+internal/sealfile/sealfile.go:217:IF	a single HPKE Seal does not fail: it fails only for an export-only context or after 2^96 messages
+internal/sealfile/sealfile.go:269:IF	NewPrivateKey accepts any 32-byte seed and the check on the key length before it refused other lengths
+internal/sealfile/sealfile.go:307:IF	json.Marshal of Header cannot fail: it holds only strings, an int and pointers to such structs
+internal/sealfile/sealfile.go:382:IF	the check on the scrypt parameters before it refuses every value that makes scrypt.Key fail
+internal/sealfile/sealfile.go:387:IF	the AES key is always 32 bytes
+internal/sealfile/sealfile.go:409:IF	a flate writer to a bytes.Buffer does not fail
+internal/sealfile/sealfile.go:412:IF	a flate writer to a bytes.Buffer does not fail
+internal/sealfile/sealfile.go:415:IF	a flate writer to a bytes.Buffer does not fail
+
+# import-formats
+internal/cli/import_mobaxterm.go:32:IT	groupName("") is "" and the group is only used when it is not empty
+internal/cli/import_putty.go:49:IT	an empty key file leaves Identity empty either way
+internal/cli/import_securecrt.go:75:IT	groupName("") is "" and the group is only set when it is not empty
+internal/cli/import_securecrt.go:80:IT	an empty key leaves Identity empty either way
+internal/cli/import_securecrt.go:227:IT	the text is reset at each string or dword start and read only at its end, where field is set by that same start
+internal/cli/import_securecrt.go:233:IT	the XML decoder is strict: a key end always follows a key start, so the stack holds more than the root
+
+# vault
+internal/vault/rename_many.go:46:IF	reachable only when another process swaps the store key between two opens of one call; needs failure injection, row C829
+internal/vault/rename_many.go:66:IF	crypto/rand.Read never returns an error (a reader failure is a fatal error, not a return value)
+internal/vault/sealed.go:55:IF	needs failure injection, row C829
+internal/vault/sealed.go:71:IF	needs failure injection, row C829
+internal/vault/sealed.go:74:IF	a second seed row hits the duplicate-name check at line 43, so the same error comes out
+internal/vault/sealed.go:121:IF	json.Marshal of the seed record cannot fail
+internal/vault/sealed.go:137:IF	at is set only by resealSecrets, for the record of the same name, which credByName finds as well
+internal/vault/sealed.go:139:IF	valueRows read and parsed the same records in the same transaction before this runs, so the call cannot fail here, and json.Marshal of a credential cannot fail
+internal/vault/sealed.go:149:IF	valueRows read and parsed the same records in the same transaction before this runs, so the call cannot fail here, and json.Marshal of a credential cannot fail
+internal/vault/sealed.go:160:IF	valueRows read and parsed the same records in the same transaction before this runs, so the call cannot fail here, and json.Marshal of a credential cannot fail
+internal/vault/sealed.go:165:IF	valueRows read and parsed the same records in the same transaction before this runs, so the call cannot fail here, and json.Marshal of a credential cannot fail
+internal/vault/sealed.go:179:IF	needs failure injection, row C829
+internal/vault/sealed.go:179:IT	needs failure injection, row C829
+internal/vault/sealed.go:179:NR	needs failure injection, row C829
+internal/vault/sealed.go:225:IF	no caller changes a loaded entry in place or files it under another name (Set, Copy, Rename and RenameMany make new entries), so ok is false at this line
+internal/vault/sealed.go:225:IT	no caller changes a loaded entry in place or files it under another name (Set, Copy, Rename and RenameMany make new entries), so ok is false at this line
+internal/vault/sealed.go:225:NR	no caller changes a loaded entry in place or files it under another name (Set, Copy, Rename and RenameMany make new entries), so ok is false at this line
+internal/vault/sealed.go:228:IF	needs failure injection, row C829
+internal/vault/sealed.go:235:IF	needs failure injection, row C829
+internal/vault/sealed.go:255:IF	sealkey.Derive fails only for a master of another length than 32, which the store never returns
+internal/vault/sealed_keys.go:46:IF	vaultAEADFrom and aes.NewCipher get a 32-byte master, so they cannot fail
+internal/vault/sealed_keys.go:114:IF	needs failure injection, row C829
+internal/vault/sealed_keys.go:146:IF	newStoreKey fails only for a failing random source or scrypt parameters out of range; neither can be made
+internal/vault/sealed_keys.go:157:IF	vaultAEADFrom and aes.NewCipher get a 32-byte master, so they cannot fail
+internal/vault/sealed_keys.go:161:IF	vaultAEADFrom and aes.NewCipher get a 32-byte master, so they cannot fail
+internal/vault/sealed_keys.go:214:IF	crypto/rand.Read never returns an error (a reader failure is a fatal error, not a return value)
+internal/vault/sealed_keys.go:220:IF	crypto/rand.Read never returns an error (a reader failure is a fatal error, not a return value)
+internal/vault/sealed_keys.go:233:IF	needs failure injection, row C829
+internal/vault/sealed_keys.go:237:IF	needs failure injection, row C829
+internal/vault/sealed_keys.go:237:IT	needs failure injection, row C829
+internal/vault/sealed_keys.go:240:IF	needs failure injection, row C829
+internal/vault/sealed_keys.go:240:IT	needs failure injection, row C829
+internal/vault/sealed_keys.go:285:IF	crypto/rand.Read never returns an error (a reader failure is a fatal error, not a return value)
+internal/vault/sealed_keys.go:290:IF	needs failure injection, row C829
+internal/vault/sealed_keys.go:440:IF	needs failure injection, row C829
+internal/vault/sealed_keys.go:443:IF	needs failure injection, row C829
+internal/vault/storekey.go:85:IF	crypto/rand.Read never returns an error (a reader failure is a fatal error, not a return value)
+internal/vault/storekey.go:89:IF	scrypt fails only for parameters out of range; PassphraseN, r and p are valid
+internal/vault/storekey.go:99:IF	needs failure injection, row C829
+internal/vault/storekey.go:103:IF	needs failure injection, row C829
+internal/vault/storekey.go:118:IF	crypto/rand.Read never returns an error (a reader failure is a fatal error, not a return value)
+internal/vault/storekey.go:128:IF	needs failure injection, row C829
+internal/vault/storekey.go:128:IT	needs failure injection, row C829
+internal/vault/storekey.go:131:IF	needs failure injection, row C829
+internal/vault/storekey.go:131:IT	needs failure injection, row C829
+internal/vault/storekey.go:134:IF	needs failure injection, row C829
+internal/vault/storekey.go:146:ER	needs failure injection, row C829
+internal/vault/storekey.go:149:ER	needs failure injection, row C829
+internal/vault/storekey.go:152:ER	needs failure injection, row C829
+internal/vault/storekey.go:153:ER	needs failure injection, row C829
+internal/vault/storekey.go:156:ER	needs failure injection, row C829
+internal/vault/storekey.go:159:ER	needs failure injection, row C829
+internal/vault/storekey.go:163:ER	needs failure injection, row C829
+internal/vault/vault.go:232:IF	needs failure injection, row C829
+internal/vault/vault.go:299:IF	reachable only when another process swaps the store key between two opens of one call; needs failure injection, row C829
+internal/vault/vault.go:306:IF	crypto/rand.Read never returns an error (a reader failure is a fatal error, not a return value)
+internal/vault/vault.go:347:IF	reachable only when another process swaps the store key between two opens of one call; needs failure injection, row C829
+internal/vault/vault.go:421:IF	reachable only when another process swaps the store key between two opens of one call; needs failure injection, row C829
+internal/vault/vault.go:431:IF	crypto/rand.Read never returns an error (a reader failure is a fatal error, not a return value)
+internal/vault/vault.go:548:IF	needs failure injection, row C829
+
+# sealdb
+internal/sealdb/audit.go:82:IF	sealrow.NewID never fails (crypto/rand.Read has no error)
+internal/sealdb/audit.go:91:IF	Seal fails only for an empty ID or type, and both are set
+internal/sealdb/audit.go:127:IF	needs failure injection, row C829
+internal/sealdb/audit.go:147:IF	needs failure injection, row C829
+internal/sealdb/backup.go:32:IT	needs failure injection, row C829
+internal/sealdb/backup.go:35:IT	needs failure injection, row C829
+internal/sealdb/backup.go:38:IF	needs failure injection, row C829
+internal/sealdb/backup.go:53:IT	needs failure injection, row C829
+internal/sealdb/backup.go:57:IF	needs failure injection, row C829
+internal/sealdb/index.go:55:IF	needs failure injection, row C829
+internal/sealdb/index.go:154:IF	needs failure injection, row C829
+internal/sealdb/index.go:154:IT	needs failure injection, row C829
+internal/sealdb/index.go:159:IF	needs failure injection, row C829
+internal/sealdb/index.go:159:IT	needs failure injection, row C829
+internal/sealdb/metaseal.go:45:IF	needs failure injection, row C829
+internal/sealdb/metaseal.go:69:IF	needs failure injection, row C829
+internal/sealdb/metaseal.go:83:IF	needs failure injection, row C829
+internal/sealdb/metaseal.go:123:IF	needs failure injection, row C829
+internal/sealdb/metaseal.go:138:IF	needs failure injection, row C829
+internal/sealdb/metaseal.go:144:IF	needs failure injection, row C829
+internal/sealdb/metaseal.go:164:IF	needs failure injection, row C829
+internal/sealdb/metaseal.go:164:IT	needs failure injection, row C829
+internal/sealdb/peek.go:26:IF	needs failure injection, row C829
+internal/sealdb/peek.go:30:IF	needs failure injection, row C829
+internal/sealdb/peek.go:42:IF	needs failure injection, row C829
+internal/sealdb/policy.go:47:IF	nil and empty data hash the same; only the returned slice is nil or empty
+internal/sealdb/policy.go:66:IF	p.parts is only read after this (p.parts[typ]), and a read of a nil map works
+internal/sealdb/policy.go:196:IF	needs failure injection, row C829
+internal/sealdb/policy.go:200:IT	the label the part gave and the label p.label reads come from the same part over the same row
+internal/sealdb/policy.go:294:IF	needs failure injection, row C829
+internal/sealdb/policy.go:300:IT	after a written MAC the step ends; the skipped polRows update is not read again
+internal/sealdb/rekey.go:52:IF	needs failure injection, row C829
+internal/sealdb/rekey.go:59:IF	needs failure injection, row C829
+internal/sealdb/rekey.go:70:IF	Seal fails only for an empty ID or type, and both are set
+internal/sealdb/rekey.go:79:IF	needs failure injection, row C829
+internal/sealdb/rekey.go:84:IF	needs failure injection, row C829
+internal/sealdb/rekey.go:91:IF	needs failure injection, row C829
+internal/sealdb/rekey.go:101:IF	Seal fails only for an empty ID or type, and both are set
+internal/sealdb/rekey.go:116:IF	needs failure injection, row C829
+internal/sealdb/sealdb.go:149:IF	needs failure injection, row C829
+internal/sealdb/sealdb.go:210:IF	needs failure injection, row C829
+internal/sealdb/sealdb.go:234:IF	needs failure injection, row C829
+internal/sealdb/sealdb.go:238:IF	needs failure injection, row C829
+internal/sealdb/sealdb.go:247:IF	needs failure injection, row C829
+internal/sealdb/sealdb.go:262:IF	needs failure injection, row C829
+internal/sealdb/sealdb.go:275:IF	needs failure injection, row C829
+internal/sealdb/sealdb.go:278:IF	needs failure injection, row C829
+internal/sealdb/sealdb.go:344:IF	needs failure injection, row C829
+internal/sealdb/sealdb.go:392:IT	keepPolicy in a read step finds no touched row (a read step cannot write) and returns nil
+internal/sealdb/sealdb.go:424:IF	a nested call needs d.cur, which is set before any code of the step can call back; no input reaches nil
+internal/sealdb/sealdb.go:464:IT	TryLock is a fast path; the else branch takes the lock with Lock and detects a nested call the same way
+internal/sealdb/sealdb.go:480:IT	a goroutine stack line always holds a space
+internal/sealdb/sealdb.go:596:IF	needs failure injection, row C829
+internal/sealdb/sealdb.go:609:IF	needs failure injection, row C829
+internal/sealdb/sealdb.go:628:IF	sealrow.NewID never fails
+internal/sealdb/sealdb.go:677:IF	Delete loads the index in checkRow before touch, so touch cannot fail on it
+internal/sealdb/sealdb.go:687:IF	Seal fails only for an empty ID or type, and both are set

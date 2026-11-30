@@ -1,9 +1,13 @@
 package sealdb
 
 import (
+	"bytes"
 	"errors"
 	"strconv"
+	"strings"
 	"testing"
+
+	"github.com/sgnd/komando/internal/sealrow"
 )
 
 // migrateStore is policyStore with three audit entries.
@@ -174,6 +178,133 @@ func TestMigrateWrongFrom(t *testing.T) {
 	path, d, p := migrateStore(t)
 	if err := d.Migrate(ctx, Format-1, Format+1, key(t, 2), p, func(*Tx) error { return nil }, func(*Tx) error { return nil }); err == nil {
 		t.Fatal("a store migrated from a format it is not of")
+	}
+	if f := formatOf(t, path); f != strconv.Itoa(Format) {
+		t.Errorf("format %s", f)
+	}
+}
+
+// Migrate refuses before it changes anything, and a refusal keeps the
+// store as it was: its format, the old row key, the damaged row's bytes.
+func TestMigrateRefusals(t *testing.T) {
+	nop := func(*Tx) error { return nil }
+	failing, err := NewPolicy(bytes.Repeat([]byte{6}, 32), map[string]Part{
+		"server": func([]byte) ([]byte, string, error) { return nil, "", errBoom },
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	tests := []struct {
+		name   string
+		setup  func(t *testing.T, path string)
+		rowKey bool // false: no new row key
+		policy func(p *Policy) *Policy
+		change func(*Tx) error
+		want   error  // nil: any error
+		names  string // the error names this row
+	}{
+		{name: "no new row key", change: nop},
+		{name: "no policy", rowKey: true, policy: func(*Policy) *Policy { return nil }, change: nop},
+		{name: "a record the old key does not open", rowKey: true, change: nop, want: sealrow.ErrOpen, names: "record n1",
+			setup: func(t *testing.T, path string) { foreignRecord(t, path, "n1") }},
+		{name: "the change fails", rowKey: true, change: func(*Tx) error { return errBoom }, want: errBoom},
+		{name: "the new policy cannot be sealed", rowKey: true, policy: func(*Policy) *Policy { return failing }, change: nop, want: errBoom},
+		{name: "the change cuts the audit chain", rowKey: true, want: ErrTampered, change: func(tx *Tx) error {
+			_, err := tx.c.ExecContext(tx.ctx, `DELETE FROM audit WHERE seq=2`)
+			return err
+		}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			path, d, p := migrateStore(t)
+			if tt.setup != nil {
+				tt.setup(t, path)
+			}
+			n1 := rawBytes(t, path, `SELECT data FROM records WHERE id='n1'`)
+			var rk *sealrow.Key
+			if tt.rowKey {
+				rk = key(t, 2)
+			}
+			if tt.policy != nil {
+				p = tt.policy(p)
+			}
+			err := d.Migrate(ctx, Format, Format+1, rk, p, tt.change, nop)
+			if err == nil || tt.want != nil && !errors.Is(err, tt.want) {
+				t.Fatalf("want %v, got %v", tt.want, err)
+			}
+			if !strings.Contains(err.Error(), tt.names) {
+				t.Errorf("the error does not name %q: %v", tt.names, err)
+			}
+			if f := formatOf(t, path); f != strconv.Itoa(Format) {
+				t.Errorf("format %s after a refused migration", f)
+			}
+			if !bytes.Equal(n1, rawBytes(t, path, `SELECT data FROM records WHERE id='n1'`)) {
+				t.Error("a record was sealed again")
+			}
+			if err := rowKeyHandle(t, path).View(ctx, func(tx *Tx) error { _, err := tx.Get("s1"); return err }); err != nil {
+				t.Errorf("the old row key after a refused migration: %v", err)
+			}
+		})
+	}
+	t.Run("the meta table changed after the handle opened", func(t *testing.T) {
+		path, d, p := migrateStore(t)
+		rawMeta(t, path, `INSERT INTO meta(k,v) VALUES('note','x')`)
+		n1 := rawBytes(t, path, `SELECT data FROM records WHERE id='n1'`)
+		if err := d.Migrate(ctx, Format, Format+1, key(t, 2), p, nop, nop); !errors.Is(err, ErrMetaTampered) {
+			t.Fatalf("got %v, want ErrMetaTampered", err)
+		}
+		if f := formatOf(t, path); f != strconv.Itoa(Format) {
+			t.Errorf("format %s", f)
+		}
+		if !bytes.Equal(n1, rawBytes(t, path, `SELECT data FROM records WHERE id='n1'`)) {
+			t.Error("a record was sealed again")
+		}
+	})
+	t.Run("a cut audit chain stops it before the change runs", func(t *testing.T) {
+		path, d, p := migrateStore(t)
+		if _, err := rawDB(t, path).Exec(`DELETE FROM audit WHERE seq=2`); err != nil {
+			t.Fatal(err)
+		}
+		ran := false
+		err := d.Migrate(ctx, Format, Format+1, key(t, 2), p, func(*Tx) error { ran = true; return nil }, nop)
+		if !errors.Is(err, ErrTampered) || ran {
+			t.Fatalf("err %v, change ran %v", err, ran)
+		}
+	})
+	t.Run("once kept the handle reads under the new key and takes no writes", func(t *testing.T) {
+		_, d, p := migrateStore(t)
+		if err := d.Migrate(ctx, Format, Format+1, key(t, 2), p, nop, nop); err != nil {
+			t.Fatal(err)
+		}
+		if err := d.WritesStopped(); !errors.Is(err, ErrNewerFormat) {
+			t.Errorf("writes stopped with %v", err)
+		}
+		if err := d.View(ctx, func(tx *Tx) error { _, err := tx.Get("s1"); return err }); err != nil {
+			t.Errorf("a read after the migration: %v", err)
+		}
+	})
+}
+
+// The chain check reads the whole audit log, page by page: a gap past the
+// first page stops the migration too.
+func TestMigrateLongAudit(t *testing.T) {
+	path, d, p := migrateStore(t)
+	if err := d.Update(ctx, func(tx *Tx) error {
+		for range auditPage + 10 {
+			if err := tx.AppendAudit(nil); err != nil {
+				return err
+			}
+		}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := rawDB(t, path).Exec(`DELETE FROM audit WHERE seq=?`, auditPage+5); err != nil {
+		t.Fatal(err)
+	}
+	nop := func(*Tx) error { return nil }
+	if err := d.Migrate(ctx, Format, Format+1, key(t, 2), p, nop, nop); !errors.Is(err, ErrTampered) {
+		t.Fatalf("a gap in the second page: %v", err)
 	}
 	if f := formatOf(t, path); f != strconv.Itoa(Format) {
 		t.Errorf("format %s", f)
