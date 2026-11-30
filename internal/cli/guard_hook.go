@@ -596,7 +596,7 @@ func checkWrittenThen(cl *call, w string, glob, redirect, homeLater bool, vars l
 				return deny("%s names the file this line writes with a value komando's guard cannot read before the line runs; write to a file named on the line", shown), allow()
 			}
 			g := glob || c != w && wordHasGlob(c)
-			if !redirect && !g && !looksLikePath(c) {
+			if !redirect && !g && !wordIsPath(cl, c, home, cwd) {
 				continue
 			}
 			if why := secretWord(cl, c, home, cwd, g); why != "" {

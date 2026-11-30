@@ -599,7 +599,7 @@ func checkReadWords(cl *call, base string, words []string, globs []bool, args []
 				v = val // git --work-tree=DIR names DIR
 			}
 			glob := globs[j] && !strings.HasPrefix(w, "-") || v != w && wordHasGlob(v)
-			if !looksLikePath(v) && !glob && v != "environ" { // environ: /proc/PID/environ from a cd
+			if !wordIsPath(cl, v, home, wcwd) && !glob && v != "environ" { // environ: /proc/PID/environ from a cd
 				continue
 			}
 			if why := secretWord(cl, v, home, wcwd, glob); why != "" {

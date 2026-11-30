@@ -403,3 +403,37 @@ func runPlaces(home string) []string {
 		return l
 	}))
 }
+
+// wordIsPath is looksLikePath, and for a word with a space that is not a
+// path from its first letter (quoted, or with an escaped space): whether,
+// read from the known working folder cwd, it lies in or holds a place the
+// guard keeps. Text never lies there; a file name does
+// ("Application Support/komando/run/x" from ~/Library).
+func wordIsPath(cl *call, w, home, cwd string) bool {
+	if looksLikePath(w) {
+		return true
+	}
+	if !strings.ContainsAny(w, " \t") || strings.ContainsAny(w, "\n\r") || cwd == "" || cwd == lostDir {
+		return false
+	}
+	p := guardPathAt(cl, w, home, cwd)
+	if !filepath.IsAbs(p) {
+		return false
+	}
+	if holdsProtected(cl, p, home) || guardSelfWhy(p) != "" {
+		return true
+	}
+	places := append(protectedPlaces(cl, home), runPlaces(home)...)
+	for _, pl := range append(linkedPlaces(home), homePlaces(home, slices.Sorted(maps.Keys(hookSettingFiles))...)...) {
+		places = append(places, pl.forms()...)
+	}
+	for _, f := range secretHomeFiles(cl, home) {
+		places = append(places, f.place.forms()...)
+	}
+	for _, d := range places {
+		if pathIn(p, d) || caseFoldFS && pathIn(foldCase(p), foldCase(d)) {
+			return true
+		}
+	}
+	return false
+}

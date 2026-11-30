@@ -467,3 +467,36 @@ func TestE2ELabClearsTheAgentSettingsVariables(t *testing.T) {
 		}
 	}
 }
+
+// A relative word with a space (quoted or with an escaped space) that,
+// read from the working folder, leads into a protected place is that
+// path: text never lies there. The everyday lines stay allowed from the
+// home too.
+func TestGuardRelativeWordWithASpace(t *testing.T) {
+	root, home := homeWithSpace(t)
+	t.Setenv("LOCALAPPDATA", filepath.Join(home, "AppData", "Local"))
+	t.Setenv("XDG_STATE_HOME", filepath.Join(home, "state dir"))
+	t.Setenv("XDG_RUNTIME_DIR", "")
+	makeFiles(t, filepath.Join(home, ".ssh"), "id_rsa", "authorized_keys")
+	makeFiles(t, root, "k.pub")
+	run, err := rundir.Base()
+	if err != nil {
+		t.Fatal(err)
+	}
+	makeFiles(t, run, "restore-x.tmp")
+	relRun, err := filepath.Rel(home, filepath.Join(run, "restore-x.tmp"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	rr := filepath.ToSlash(relRun)
+	words := []string{`"First Last/.ssh/id_rsa"`, `First\ Last/.ssh/id_rsa`}
+	if runtime.GOOS == "windows" {
+		words = append(words, `'First Last\.ssh\id_rsa'`)
+	}
+	for _, w := range words {
+		checkLines(t, home, root, []string{"cat " + w, "head -c 10 " + w, "cp k.pub " + strings.Replace(w, "id_rsa", "authorized_keys", 1)}, true)
+	}
+	checkLines(t, home, root, []string{`grep -r x "First Last"`, `cd "` + filepath.ToSlash(root) + `" && cat "First Last/.ssh/id_rsa"`}, true)
+	checkLines(t, home, home, []string{`cat "` + rr + `"`, "cat " + strings.ReplaceAll(rr, " ", `\ `), `echo x > "` + rr + `"`}, true)
+	checkSpaceLinesAllowed(t, home, home)
+}
