@@ -24,7 +24,8 @@ import (
 // and compared with testdata/contract_baseline.txt, the same keys of the
 // last release.
 //
-// After each release, record the baseline from that release's schema:
+// The release commit records the baseline from the schema it releases
+// (CONTRIBUTING.md, "Release a version", step 1):
 //
 //	KOMANDO_CONTRACT_RECORD=v0.19.0 go test ./internal/cli -run '^TestContractNumber$'
 //
