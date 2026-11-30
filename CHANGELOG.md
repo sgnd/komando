@@ -7,6 +7,10 @@ its highlights; the sections below them give the details. Versions follow
 
 ## [Unreleased]
 
+### Security
+
+- After a directory command whose folder it cannot know (`cd "$(...)"`, `popd`), the agent guard also refuses a bare protected name read through a pattern option (`grep -e PATTERN`, `sed -e SCRIPT`), a file option (`grep -f FILE`), an input redirect or a here-string, or by more reading programs (`paste`, `rev`, `fold`, `pr`, `dd if=`, `tar` and others). It refuses a recursive `grep` or `rg` that names no folder, and a bare name written there of a file that runs at the next login or ssh session: `authorized_keys`, `authorized_keys2`, ssh's `rc` and `environment`, a shell start file (`.zshenv`, `.bashrc` and the like) or `.gitconfig`. Reading those stays open. [Safety](docs/features/safety.md#limits) describes the rule.
+
 ## [0.18.1] - 2026-12-01
 
 ### Highlights
@@ -17,9 +21,6 @@ its highlights; the sections below them give the details. Versions follow
 
 ### Security
 
-- Hardening of the agent guard (`komando guide guard`). Update every computer where an AI agent works with komando. The guard treats a run of komando through `sudo` or `doas` (directly, or through a shell or another program `sudo` or `doas` starts) as running without the variables that mark an AI agent, unless it can prove they are kept: `sudo -E` or `sudo --preserve-env` with no list, and no `-i`. It also reads the word after `env -P`, `-L` and `-U` (macOS) as that option's value, not as the program. It may refuse a few command lines it let through before; run komando without `sudo`, which it does not need on this computer.
-- The agent guard reads a relative name from the folder the shell is really in after each form of a directory command, also one with an option or a program in front of it. After a directory command whose folder it cannot know, it refuses a relative name with a protected part that a command reads, as it already did for one a command writes.
-- After such a directory command, the agent guard also refuses a bare protected name read through a pattern option (`grep -e PATTERN`, `sed -e SCRIPT`), a file option (`grep -f FILE`), an input redirect or a here-string, or by more reading programs (`paste`, `rev`, `fold`, `pr`, `dd if=`, `tar` and others). It refuses a recursive `grep` or `rg` that names no folder, and a bare name written there of a file that runs at the next login or ssh session: `authorized_keys`, `authorized_keys2`, ssh's `rc` and `environment`, a shell start file (`.zshenv`, `.bashrc` and the like) or `.gitconfig`. Reading those stays open. [Safety](docs/features/safety.md#limits) describes the rule.
 - The agent guard treats komando run through `sudo` or `doas` (directly, or through a shell or another program that `sudo` or `doas` starts) as run without the variables that mark an AI agent, and refuses it, unless it can prove the variables are kept: `sudo -E` or `sudo --preserve-env` with no list, and no `-i`. A program the guard cannot name (`$K`) behind `sudo` is refused too. The guard also reads the word after `env -P`, `-L` and `-U` (macOS) as that option's value, not as the program. It may refuse a few command lines it let through before; run komando without `sudo`, which it does not need on this computer.
 - The agent guard reads a relative name from the folder the shell is really in after each form of a directory command. `pushd -n` only adds to the folder stack, so the shell stays where it was; so does `cd`, `chdir`, `pushd` or `popd` behind a program that runs outside the shell (`env`, `nohup`, `nice`, `timeout` and the other wrappers). An option no shell knows for the command, `command` before `cd`, and a `CDPATH` set in front of `cd` make the folder unknown. After a directory command whose folder it cannot know, the guard refuses a relative name that a command reads when a part of it names a protected folder or file, as it already did for a name a command writes; a recursive read there is also refused for the folder itself or one above it. The guard may refuse a few command lines it let through before; run such a line in your own terminal.
 
