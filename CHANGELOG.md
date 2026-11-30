@@ -7,12 +7,14 @@ its highlights; the sections below them give the details. Versions follow
 
 ## [Unreleased]
 
-## [0.18.1] - 2026-12-01
+### Fixed
 
 - A restore's private copy of the backup has no name while the restore reads it (Linux, macOS, BSD), and the restore checks every part of the copy against the backup's fingerprint again as it reads it, on every system: another program that writes into the copy stops the restore with `FILE_CHANGED` at that part, and no byte that was not checked reaches the database.
 - On Linux and BSD with kdialog, the approval window's text file is checked before an answer counts: a file another program changed while it was on screen (even one changed back) makes the answer a no. On Linux the file has no name while it is shown; kdialog reads it through a descriptor it inherits. zenity, macOS and Windows do not show the text from a file and are unchanged.
 - komando's run folder (a restore's copy, the approval window's text and lock) is in the account's home folder from the system's user database, on every system: no variable moves it (`HOME`, `USERPROFILE`, `XDG_RUNTIME_DIR`, `XDG_STATE_HOME`, `LOCALAPPDATA`). Linux and BSD: `~/.local/state/komando/run`; Windows: `C:\Users\NAME\AppData\Local\komando\run` (your profile folder); macOS unchanged.
-- The refusals of `--ask-password` and `--ask-psk` no longer name a flag that does not exist (`--password-ref`, `--psk-ref`) or a `credential:NAME` form the flag does not take: given together with the flag that takes a saved secret, on an edit, the refusal names `--credential` or `--psk-credential`; the hints of the refusals when nobody can type the password and when the secret's name is already taken name the same flag and the name alone. A refusal of `--credential` together with `--unset credential` (and of the other credential flags) names the flags as typed.
+
+## [0.18.1] - 2026-12-01
+
 ### Highlights
 
 - **Update every computer where an AI agent works with komando.** This patch closes more of what v0.18.0 named under Known issues for the agent guard: the guard follows each form of a directory command, and refuses komando run through `sudo` or `doas` without the variables that mark an AI agent. The guard is still a seatbelt against the mistakes of an AI agent, not a wall against an agent that works against you ([Safety](docs/features/safety.md#what-the-guard-is-for)). What it does not stop yet is listed under Known issues below.
