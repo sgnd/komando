@@ -46,6 +46,14 @@ func (s sftpSide) list(context.Context) (map[string]syncFile, error) {
 		if w.Err() != nil {
 			return nil, fsErrHint(w.Path(), w.Err(), syncPermHint)
 		}
+		if w.Path() == top && !w.Stat().IsDir() {
+			// a server that cleans each path (pkg/sftp's request server,
+			// SFTPGo) answers root/. for the link itself, and the walk
+			// would list nothing: an empty source, or a destination whose
+			// newer files the copy writes over
+			return nil, out.Errf(out.ExitRemote, "UNSAFE_PATH", "sync the folder by the path the link names (for example releases/42, not current)",
+				"the server answered for %s as a link, not as the folder it names; nothing was copied or deleted", s.root)
+		}
 		if w.Path() == top || w.Stat().IsDir() {
 			continue
 		}
