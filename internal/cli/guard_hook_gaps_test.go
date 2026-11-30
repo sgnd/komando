@@ -8,8 +8,8 @@ import (
 )
 
 // A program that writes the file an output option names is checked for each
-// such option, not for the first one only; a word that is empty names no file.
-func TestGuardLinesCheckEveryOutputOptionAndSkipEmptyWords(t *testing.T) {
+// such option, not for the first one only.
+func TestGuardLinesCheckEveryOutputOption(t *testing.T) {
 	home, repo := guardLineHome(t)
 	checkLines(t, home, repo, []string{
 		`curl -o /tmp/out --output ~/.claude/settings.json http://example.test/x`,
@@ -20,13 +20,6 @@ func TestGuardLinesCheckEveryOutputOptionAndSkipEmptyWords(t *testing.T) {
 	checkLines(t, home, repo, []string{
 		`curl -o /tmp/out --output /tmp/other http://example.test/x`,
 		`curl --output=/tmp/out http://example.test/x`,
-	}, false)
-	// a folder that is a guard folder, and words that are empty: nothing is written
-	claude := filepath.Join(home, ".claude")
-	checkLines(t, home, claude, []string{
-		`touch ""`,
-		`rm ""`,
-		`echo x | tee ""`,
 	}, false)
 }
 

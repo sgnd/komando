@@ -26,8 +26,9 @@ func shellHome(t *testing.T) (home, repo string) {
 func TestGuardLinesReadTheFolderACommandMovesTo(t *testing.T) {
 	home, repo := shellHome(t)
 	checkLines(t, home, repo, []string{
-		`cd ~/.ssh`,
-		`pushd ~/.ssh`,
+		`cd ~/.komando`,
+		`pushd ~/.komando`,
+		`cd ~/.ssh/sub`,
 		`cd ~/.aws && ls`,
 		`tar -x -C ~/.ssh`,
 		`tar -C ~/.ssh -x`,
@@ -35,7 +36,7 @@ func TestGuardLinesReadTheFolderACommandMovesTo(t *testing.T) {
 		`tar --directory ~/.ssh -x`,
 		`tar -xf a.tar -C ~/.aws`,
 		`git -C ~/.aws status`,
-		`git -C ~/.ssh log`,
+		`git -C ~/.komando log`,
 	}, true)
 	checkLines(t, home, repo, []string{
 		`cd /tmp`,

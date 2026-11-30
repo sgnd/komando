@@ -12,7 +12,7 @@ import (
 func TestPlacesAreReadInAnyCaseWhereTheFileSystemFolds(t *testing.T) {
 	home, _ := gapHome(t)
 	komando := filepath.Join(home, ".KOMANDO", "state.json")
-	ssh := filepath.Join(home, ".SSH", "id_ed25519")
+	ssh := filepath.Join(home, ".SSH", "notes.txt")
 	docker := filepath.Join(home, ".DOCKER", "CONFIG.JSON")
 	hook := filepath.Join(home, ".CLAUDE", "SETTINGS.JSON")
 
