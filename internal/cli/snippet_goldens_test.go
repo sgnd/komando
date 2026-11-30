@@ -204,18 +204,6 @@ type snippetCase struct {
 	volatile []*regexp.Regexp
 }
 
-// appTree is the file tree the SFTP cases read.
-var appTree = map[string]string{
-	"/srv/":                  "",
-	"/srv/app/":              "",
-	"/srv/app/env.conf":      "PORT=8080\nMODE=prod\n",
-	"/srv/app/b.txt":         "bee\n",
-	"/srv/app/a.txt":         "ay\n",
-	"/srv/app/.hidden":       "x\n",
-	"/srv/app/sub/":          "",
-	"/srv/app/sub/inner.txt": "in\n",
-}
-
 var snippetCases = []snippetCase{
 	{snippet: "docker-ps", family: "docker", args: []string{"docker", "ps", "dev"}, steps: []string{"docker.in"}},
 	{snippet: "docker-images", family: "docker", args: []string{"docker", "images", "dev"}, steps: []string{"docker.in"}},
@@ -225,12 +213,6 @@ var snippetCases = []snippetCase{
 	{snippet: "logs", family: "journal", args: []string{"logs", "dev", "--unit", "nginx", "--limit", "3"}, steps: []string{"journal.in"}},
 	{snippet: "docker-logs", family: "docker", args: []string{"docker", "logs", "dev", "api", "--limit", "3"}, steps: []string{"docker.in"}},
 	{snippet: "docker-prune-preview", family: "docker", args: []string{"docker", "prune", "dev", "--dry-run"}, steps: []string{"docker.in"}},
-	{snippet: "fs-list", family: "sftp", args: []string{"fs", "list", "dev", "/srv/app"}, files: appTree},
-	{snippet: "fs-list", family: "sftp-all", args: []string{"fs", "list", "dev", "/srv/app", "--all", "--limit", "3"}, files: appTree},
-	{snippet: "fs-cat", family: "sftp", args: []string{"fs", "cat", "dev", "/srv/app/env.conf"}, files: appTree},
-	{snippet: "fs-write-preview", family: "sftp", args: []string{"fs", "write", "dev", "/srv/app/env.conf", "--content", "PORT=9090\nMODE=prod\n", "--dry-run"}, files: appTree},
-	{snippet: "fs-write-preview", family: "sftp-same", args: []string{"fs", "write", "dev", "/srv/app/env.conf", "--content", "PORT=8080\nMODE=prod\n", "--dry-run"}, files: appTree},
-	{snippet: "fs-write-preview", family: "sftp-new", args: []string{"fs", "write", "dev", "/srv/app/new.conf", "--content", "A=1\n", "--dry-run"}, files: appTree},
 	{snippet: "pkg-security-refresh", family: "apt", args: []string{"pkg", "security", "dev", "--refresh"}, steps: []string{"apt.in"}},
 	{snippet: "security-upgrade", family: "apt", args: []string{"pkg", "upgrade", "dev", "--security", "--allow-dangerous"}, steps: []string{"apt.in"}},
 	{snippet: "pkg-upgradable", family: "apk", args: []string{"pkg", "upgradable", "dev"}, steps: []string{"apk.in"}},

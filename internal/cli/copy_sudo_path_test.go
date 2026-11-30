@@ -189,7 +189,7 @@ func TestSudoWriteRefusesSharedFolder(t *testing.T) {
 	}
 }
 
-// O5: fs cat --sudo (and every read as root) does not read through a link
+// O5: a read as root (and every read as root) does not read through a link
 // another user made, nor a file swapped while root opens it.
 func TestSudoReadFollowsNoOtherUsersLink(t *testing.T) {
 	d, _ := filepath.EvalSymlinks(t.TempDir())
@@ -227,7 +227,7 @@ func TestSudoReadFollowsNoOtherUsersLink(t *testing.T) {
 }
 
 // O5: logs --file F --sudo reads F as root through the same check as
-// fs cat --sudo: not through a link another server user made.
+// a read as root: not through a link another server user made.
 func TestLogsFileSudoFollowsNoOtherUsersLink(t *testing.T) {
 	d, _ := filepath.EvalSymlinks(t.TempDir())
 	secret := filepath.Join(d, "shadow")

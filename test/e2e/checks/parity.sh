@@ -26,10 +26,10 @@ check "download = the same bytes" "$(shasum -a 256 "$TMP/$V.bin" | cut -d' ' -f1
 
 # editing a file (sed -i): only the line asked for changes
 printf 'a=1\nb=2\nc=3\n' | nativeas agent direct sh -c "cat > /tmp/$V.conf"
-q $K fs replace direct "/tmp/$V.conf" --old 'b=2' --new 'b=20'
-check "fs replace = sed -i result" "$(printf 'a=1\nb=20\nc=3\n')" "$(native direct cat "/tmp/$V.conf")"
-check "fs cat = cat" "$(native direct cat "/tmp/$V.conf")" "$($K fs cat direct "/tmp/$V.conf" | jget 'd["data"]["content"].rstrip("\n")')"
-check "fs ls = ls" "$(native direct ls -A /tmp | grep -c "^$V")" "$($K fs ls direct /tmp | jget 'str(sum(1 for e in d["data"]["entries"] if e["name"].startswith("'"$V"'")))')"
+q $K host ssh exec direct -- sed -i "s/b=2/b=20/" "/tmp/$V.conf"
+check "exec sed -i result" "$(printf 'a=1\nb=20\nc=3\n')" "$(native direct cat "/tmp/$V.conf")"
+check "exec cat = cat" "$(native direct cat "/tmp/$V.conf")" "$($K host ssh exec direct --read-only -- cat "/tmp/$V.conf" | jget 'd["data"]["results"][0]["stdout"].rstrip("\n")')"
+check "exec ls = ls" "$(native direct ls -A /tmp | grep -c "^$V")" "$($K host ssh exec direct --read-only -- ls -A /tmp | jget 'str(sum(1 for n in d["data"]["results"][0]["stdout"].split() if n.startswith("'"$V"'")))')"
 
 # PostgreSQL (psql -At -c)
 check "database postgres query = psql" "$(native pg psql -U app -d app -At -c 'select 6*7, current_user')" \

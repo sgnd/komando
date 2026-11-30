@@ -115,9 +115,9 @@ func blockedCode(d map[string]any) string {
 }
 
 // Every command that copies a target's data to this computer hides
-// personal data as copy does; fs replace shows the file too.
+// personal data as copy does.
 func TestCopiesHidePersonalData(t *testing.T) {
-	for _, id := range []string{"copy", "fs replace"} {
+	for _, id := range []string{"copy"} {
 		if !personalCmds[id] {
 			t.Errorf("%s shows or saves a target's data, but personal data is never hidden for it", id)
 		}
@@ -299,7 +299,7 @@ func TestMongoCommandIsSearchedDecoded(t *testing.T) {
 // Commands that show a file's content in a dry run or a diff hide
 // personal data too.
 func TestMoreCommandsHidePersonalData(t *testing.T) {
-	for _, id := range []string{"fs write", "fs restore", "docker compose"} {
+	for _, id := range []string{"docker compose"} {
 		if !personalCmds[id] {
 			t.Errorf("%s shows a target's data, but personal data is never hidden for it", id)
 		}

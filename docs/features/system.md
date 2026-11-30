@@ -300,14 +300,12 @@ komando host ssh exec db1 -- crontab -l                     # the login user's c
 komando host ssh exec db1 --sudo -- crontab -l -u www-data  # another user's crontab
 ```
 
-To add one, write a file in `/etc/cron.d` with `fs write`. `--if-changed`
-makes it safe to run again, and `--backup` keeps the old copy:
+To add one, put a file in `/etc/cron.d` with `komando copy`. Run it again
+to change it; the file is written whole, never half:
 
 ```bash
-komando fs write db1 /etc/cron.d/nightly-backup --sudo --mode 0644 --if-changed \
-  --content '0 2 * * * root /usr/local/bin/backup.sh >> /var/log/backup.log 2>&1
-'
-komando fs rm db1 /etc/cron.d/nightly-backup --sudo         # remove it again (a delete: a person confirms)
+komando copy ./nightly-backup db1:/etc/cron.d/nightly-backup --sudo --mode 0644
+komando host ssh exec db1 --sudo -- rm /etc/cron.d/nightly-backup   # remove it again (a delete: a person confirms)
 ```
 
 - A file in `/etc/cron.d` has a user field after the five time fields and
@@ -339,7 +337,7 @@ Every step is a command; a person and an AI agent type the same ones.
 # a service misbehaves
 komando snippet exec svc-list web1                   # what is broken?
 komando logs web1 --unit nginx --since 30m --grep error
-komando fs replace web1 /etc/nginx/nginx.conf --old A --new B --backup --dry-run
+komando host ssh exec web1 --sudo --dry-run -- sed -i.bak 's/A/B/' /etc/nginx/nginx.conf
 komando host ssh exec web1 --sudo --dry-run -- systemctl restart nginx
 komando host ssh exec web1 --sudo -- systemctl restart nginx
 komando snippet exec svc-status web1 --var unit=nginx   # active again?
@@ -356,10 +354,9 @@ komando host ssh exec web1 --sudo -- usermod --lock --expiredate 1 alice   # sto
 komando host ssh exec web1 --sudo --dry-run -- userdel --remove alice
 
 # a nightly job
-komando fs write db1 /etc/cron.d/nightly-backup --sudo --mode 0644 --if-changed --content '0 2 * * * root /usr/local/bin/backup.sh
-'
+komando copy ./nightly-backup db1:/etc/cron.d/nightly-backup --sudo --mode 0644
 komando snippet exec cron-all db1
-komando fs rm db1 /etc/cron.d/nightly-backup --sudo
+komando host ssh exec db1 --sudo -- rm /etc/cron.d/nightly-backup
 
 # a full disk on a Docker server
 komando snippet exec disk web1

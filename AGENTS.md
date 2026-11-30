@@ -39,8 +39,9 @@ under a pseudo-terminal and komando does not know your agent, set
    program (`exec`, `docker exec`, `cluster kubernetes raw`, `cache redis raw`
    ...) takes them only after `--`, its own flags before it:
    `komando host ssh exec web1 --read-only -- df -h`.
-5. Edit files with `komando fs replace ... --backup`, never with `sed -i`
-   over `exec`. Query databases with `komando database KIND query`, never `psql` or
+5. Read files with `komando host ssh exec TARGET --read-only -- cat PATH`,
+   put a whole file with `komando copy`, and change a line with a small
+   command that keeps a copy (`sed -i.bak ...`) over `exec`. Query databases with `komando database KIND query`, never `psql` or
    `mysql` over `exec`.
 6. Run anything that may take more than about 2 minutes or runs over a
    shaky link with `komando host ssh exec` on one server: it runs in a session that
@@ -77,9 +78,9 @@ under a pseudo-terminal and komando does not know your agent, set
    `[credential:NAME]`, and personal data on protected targets shows as
    `[hidden: email]` (or phone, card, iban, column). Never write such a
    value back; ask the human if a task needs the real one.
-   - Change such a line with `fs replace --old 'NAME=[hidden]' --new
-     'NAME={{credential:VAULT_NAME}}'`. Sending a secret anywhere stops with
-     `SECRET_DESTINATION` until the human agrees and you add `--yes`.
+   - You cannot change a line whose value is hidden; ask the human to set
+     it. Sending a secret anywhere stops with `SECRET_DESTINATION` until the
+     human agrees and you add `--yes`.
    - `credential password show --reveal` and `credential key show --reveal` work only for a person.
    - Do not read `~/.komando`, private keys or `.env` files on this
      computer, and do not change `KOMANDO_HOME`.

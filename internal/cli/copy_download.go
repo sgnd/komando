@@ -231,7 +231,7 @@ func sudoDownload(cl *call, ctx context.Context, c *sshx.Client, src, dst string
 }
 
 // fetchFile saves in as dst. For an AI agent a text file is saved the way
-// fs cat shows it, secret values as [hidden] (masked; the sum is then left
+// a read through host ssh exec shows it, secret values as [hidden] (masked; the sum is then left
 // out: it would let a weak hidden value be guessed). The real file never
 // reaches dst: the temporary file is masked before it is moved there.
 // watch, when not nil, sees every byte (a progress line).

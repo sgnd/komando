@@ -473,7 +473,7 @@ Who types it, and where:
   and the command (or says the command is hidden), and you type the
   password there. The
   agent never sees it. Every command that connects asks, even one that
-  only looks (`komando test`, `fs ls`). If you press Cancel the command
+  only looks (`komando test`, `komando host ssh exec --read-only`). If you press Cancel the command
   stops with `DECLINED`, and the window stays shut for that server for a
   minute (a rename does not reopen it) (later commands get `DECLINED` at once), so an agent cannot ask
   again and again. With no screen (an SSH session, `KOMANDO_NO_DIALOG=1`,

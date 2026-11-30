@@ -51,7 +51,7 @@ func TestApprovalWindowShowsFileInputs(t *testing.T) {
 		want string
 	}{
 		{[]string{"database", "sqlite", "query", "lite", "--file", sql, "--write", "--yes"}, "create table marker_tbl (id int);"},
-		{[]string{"fs", "write", "web", "/etc/app.conf", "--from", conf, "--yes"}, "marker_conf on"},
+		{[]string{"copy", conf, "web:/etc/app.conf", "--yes"}, "marker_conf on"},
 		{[]string{"queue", "rabbitmq", "message", "create", "bus", "orders", "--from", msg, "--yes"}, `{"marker_msg": 1}`},
 	} {
 		*texts = nil
@@ -79,7 +79,7 @@ func TestApprovalWindowShowsFileInputs(t *testing.T) {
 	big := writeTemp(t, "big.conf", strings.Repeat("line of config\n", bodyMaxLines+5))
 	*texts = nil
 	resetApproval()
-	wantCode(t, "PROTECTED_TARGET", "fs", "write", "web", "/etc/app.conf", "--from", big, "--yes")
+	wantCode(t, "PROTECTED_TARGET", "copy", big, "web:/etc/app.conf", "--yes")
 	if len(*texts) != 1 || !strings.Contains((*texts)[0], "SHA-256") || !strings.Contains((*texts)[0], "not shown here") || strings.Contains((*texts)[0], "line of config") {
 		t.Errorf("a long file: %q", *texts)
 	}
@@ -98,7 +98,7 @@ func TestUnshowableContentIsRefused(t *testing.T) {
 	for _, f := range []string{secretish, hidden} {
 		*texts = nil
 		resetApproval()
-		wantCode(t, "PROTECTED_TARGET", "fs", "write", "web", "/etc/cron.d/x", "--from", f, "--yes")
+		wantCode(t, "PROTECTED_TARGET", "copy", f, "web:/etc/cron.d/x", "--yes")
 		if len(*texts) != 0 {
 			t.Errorf("%s: a window that does not show the content: %q", f, *texts)
 		}

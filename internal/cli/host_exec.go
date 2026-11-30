@@ -93,7 +93,7 @@ type execOpts struct {
 	// follow: a log follow (logs --follow). Reaching --timeout is how it
 	// ends, not a failure.
 	follow bool
-	// exitMap turns a failed run into a typed error (fs commands: exit
+	// exitMap turns a failed run into a typed error (exit
 	// 83 = no such file; user add/rm: a #komando: marker on stdout); nil
 	// keeps the plain "exit N".
 	exitMap func(rr *sshx.RunResult) *out.Error

@@ -228,22 +228,6 @@ func TestTunnelChecks(t *testing.T) {
 	}
 }
 
-func TestFsChecks(t *testing.T) {
-	dir := auditHome(t)
-	if _, e := invRun(t, "fs", "write", "web2", "/tmp/x", "--content", "a", "--from", filepath.Join(dir, "x"), "--dry-run"); e == nil || e.Code != "USAGE" {
-		t.Errorf("--content and --from: %+v", e)
-	}
-	for flag, want := range map[string]string{"": "mv -n -- '/a' '/b'", "--overwrite": "mv -f -- '/a' '/b'"} {
-		args := []string{"fs", "mv", "web2", "/a", "/b", "--dry-run"}
-		if flag != "" {
-			args = append(args, flag)
-		}
-		if cmd := wouldRun(t, mustRun(t, args...))["remote_command"]; cmd != want {
-			t.Errorf("fs mv %s: %v", flag, cmd)
-		}
-	}
-}
-
 func TestRecipeRunNameAndOrder(t *testing.T) {
 	auditHome(t)
 	env := rawRun(t, "snippet", "exec", "disk", "web2", "--dry-run")

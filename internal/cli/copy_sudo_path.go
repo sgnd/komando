@@ -124,7 +124,7 @@ func unsafeFolder(p, stderr string) error {
 		group = "(unknown)"
 	}
 	dir = out.SafeText(out.NoCR(dir))
-	if p == "" { // fs mv --sudo: the folder it moves into
+	if p == "" { // the folder the file goes into
 		p = dir
 	}
 	by, as := "user "+owner, owner

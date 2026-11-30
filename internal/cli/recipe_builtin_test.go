@@ -214,7 +214,7 @@ func TestSnippetSamplesMatchGoldens(t *testing.T) {
 // in Audit's delta read), and a command whose tier depends on a flag
 // without it (rule 3.1: --refresh makes pkg upgradable and pkg security a
 // change, and pkg-security-refresh keeps the change).
-var previewReads = map[string]bool{"docker prune --dry-run": true, "fs write --dry-run": true,
+var previewReads = map[string]bool{"docker prune --dry-run": true,
 	"pkg upgradable": true, "pkg security": true}
 
 // notWeaker says why b is weaker than the command it replaces, or "".

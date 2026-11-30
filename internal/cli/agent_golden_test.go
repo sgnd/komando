@@ -189,9 +189,8 @@ var goldenGateKeys = []string{
 var goldenSchema = [][]string{
 	{"storage", "s3", "object", "link"}, {"cluster", "kubernetes", "tunnel", "start"}, // C-C08: kind read -> change
 	{"host", "ssh", "add"}, {"database", "postgres", "add"}, // C-F02: --env, --option stringArray
-	{"registry", "oci", "image", "prune"},  // C-F04: duration
-	{"fs", "list"},                         // C-F08: --limit int
-	{"fs", "cat"}, {"host", "ssh", "exec"}, // C-F09: bytes
+	{"registry", "oci", "image", "prune"},                                                                                 // C-F04: duration
+	{"host", "ssh", "exec"},                                                                                               // C-F09: bytes
 	{"queue", "kafka", "topic", "create"}, {"queue", "rabbitmq", "topic", "create"}, {"queue", "nats", "topic", "create"}, // C-F22: no -1 default
 	{"queue", "sqs", "topic", "create"}, {"queue", "pubsub", "topic", "create"},
 }
@@ -313,7 +312,7 @@ func TestAgentGoldenPTY(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, args := range [][]string{{"logs"}, {"database", "postgres", "query"}, {"host", "ssh", "show"}, {"host", "ssh", "exec"}, {"host", "ssh", "add"}, {"database", "postgres", "add"}, {"fs", "replace"}} {
+	for _, args := range [][]string{{"logs"}, {"database", "postgres", "query"}, {"host", "ssh", "show"}, {"host", "ssh", "exec"}, {"host", "ssh", "add"}, {"database", "postgres", "add"}} {
 		head := "### komando -o text " + strings.Join(args, " ") + " (agent text)\n"
 		i := strings.Index(string(rec), head)
 		if i < 0 {

@@ -43,9 +43,9 @@ aok "snippet list" snippet list
 # servers
 aok "host ssh exec --read-only" host ssh exec direct --read-only -- uname -a
 aok "snippet exec health" snippet exec health direct
-aok "fs ls" fs ls direct /etc
-aok "fs stat" fs stat direct /etc/hostname
-aok "fs cat" fs cat direct /etc/hostname
+aok "exec ls" host ssh exec direct --read-only -- ls /etc
+aok "exec stat" host ssh exec direct --read-only -- stat /etc/hostname
+aok "exec cat" host ssh exec direct --read-only -- cat /etc/hostname
 aok "logs from a file" logs direct --file /etc/hostname
 aok "host ssh tunnel list" host ssh tunnel list
 aok "pkg installed" pkg installed direct curl

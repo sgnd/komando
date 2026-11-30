@@ -120,7 +120,7 @@ you a window to allow it once. The agent never sees your passwords.
 | Keep your list of servers and how to log in | `host`, `group`, `key`, `secret`, `test` |
 | Bring in what you already have, or move to another computer | `import`, `export` |
 | Run commands on one or many servers | `host ssh exec` (long tasks run in sessions), `host ssh shell` |
-| Read, edit and copy files | `fs`, `copy` |
+| Copy files | `copy` |
 | Check health, services, users, schedules and the network | `snippet` (ready-made reads such as `facts` and `svc-status`, and your own) |
 | Logs, Docker, packages | `logs`, `docker`, `pkg` |
 | Reach private servers | `tunnel`, `--via` |

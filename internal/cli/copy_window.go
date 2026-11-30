@@ -18,7 +18,7 @@ import (
 )
 
 // noteUpload tells an AI agent's approval window what an upload sends
-// (C111): one file as fs write --from content is (shown, or named by its
+// (C111): one file as an upload's content is (shown, or named by its
 // size and SHA-256), a folder as the list of its files, each with its size
 // and SHA-256. The list is shown whole or there is no window, as for a
 // script: a list cut short could leave out the file that matters. exclude

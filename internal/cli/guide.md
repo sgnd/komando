@@ -97,7 +97,7 @@ runs itself is not connected): ask the human to run `komando vpn KIND start NAME
 Windows servers (`"os": "windows"` in `komando host ssh show`, pick them with
 `os:windows`): commands run in PowerShell, not sh. `exec` (also
 `--script`), the snippets `facts`, `svc-list` and `svc-status`,
-`fs list/stat/cat/write` and `copy` work; there
+and `copy` work; there
 is no `--sudo` (the login's own rights apply). Other commands stop with
 `NOT_SUPPORTED`: use PowerShell through `exec` instead (`Restart-Service NAME`
 starts or stops a service). A server added
@@ -119,7 +119,7 @@ stops with USAGE and runs nothing (komando would read `-y` as `--yes`).
 | Any read-only shell command  | `komando host ssh exec TARGET --read-only -- 'COMMAND'` |
 | Logs                         | `komando logs TARGET --unit nginx --since 30m --grep 'error'` |
 | Service state (structured)   | `komando snippet exec svc-status TARGET --var unit=nginx` · all services: `komando snippet exec svc-list TARGET` |
-| File content                 | `komando fs cat TARGET /etc/nginx/nginx.conf --line-numbers` |
+| File content                 | `komando host ssh exec TARGET --read-only -- cat /etc/nginx/nginx.conf` |
 | Ports / connectivity         | `komando host ssh exec TARGET --read-only -- ss -tln` · `komando host ssh exec TARGET -- nc -z -w 3 db 5432` |
 | Containers                   | `komando docker ps TARGET` · `komando logs TARGET --container api --since 10m` |
 | Docker disk space            | `komando docker prune TARGET --older-than 30d --dry-run` (lists what goes, with sizes) |
@@ -134,9 +134,9 @@ stops with USAGE and runs nothing (komando would read `-y` as `--yes`).
    the plan before asking. One exception: with `KOMANDO_HOME` set to
    another folder every command stops, a dry run too (`NEEDS_PERSON`),
    and no flag clears it.
-2. **Edit** config with `fs replace` and `--backup`. It needs an exact match
-   and fails on 0 or more than 1 matches:
-   `komando fs replace web1 /etc/nginx/nginx.conf --old '...' --new '...' --sudo --backup`
+2. **Edit** config with a small command that keeps a copy, over
+   `host ssh exec`, or put a whole edited file with `komando copy`:
+   `komando host ssh exec web1 --sudo -- sed -i.bak 's/old/new/' /etc/nginx/nginx.conf`
 3. **Validate** before reloading: `komando snippet exec nginx-test web1` (or
    `sshd -t`, `apachectl configtest`).
 4. **Apply:** `komando host ssh exec web1 --sudo -- systemctl reload nginx`, then run
@@ -147,8 +147,7 @@ stops with USAGE and runs nothing (komando would read `-y` as `--yes`).
 6. **Roll out** to many servers gradually: one host first, then small batches
    with `--parallel` and `--fail-fast`.
 
-Writes are atomic (temporary file, then rename). `fs write --if-changed` is
-idempotent, so retries are safe. To copy a whole folder, use
+A copy to a server is atomic (temporary file, then rename). To copy a whole folder, use
 `komando copy SOURCE DESTINATION --sync --dry-run` first: it sends only new and changed files.
 
 Your list itself changes in bulk too, each with `--dry-run` first:
@@ -348,7 +347,7 @@ session's own command: start it with `komando host ssh exec`, stop it with `--st
   `tls=skip-verify`, a `KOMANDO_HOME` other than `~/.komando`). Ask the
   human; never do it to get around a block.
 - `SECRET_DESTINATION` (exit 6): you asked komando to send a secret somewhere
-  new: `{{credential:NAME}}` in `fs write`/`fs replace`, `--env K=credential:NAME`,
+  new: `--env K=credential:NAME`,
   `database KIND user add --credential NAME`, or a password reference on a
   new or moved server, conn or VPN. Tell the human which secret goes where and why; when
   they agree, re-run with `--yes` (komando's window names the secret and the
@@ -380,12 +379,11 @@ session's own command: start it with `komando host ssh exec`, stop it with `--st
   fix the value: ask them to run `komando credential password add NAME` in their
   own terminal.
 - For an AI agent, passwords, keys and tokens in output show as `[hidden]`
-  (and vault values as `[credential:NAME]`). Change such a line with
-  `fs replace --old 'NAME=[hidden]' --new 'NAME={{credential:VAULT_NAME}}'`,
-  after the human agrees, with `--yes` (`SECRET_DESTINATION` without it).
-  Text that still holds `[hidden]` is never written (`HIDDEN_VALUE`).
+  (and vault values as `[credential:NAME]`). Text that still holds `[hidden]`
+  is never written (`HIDDEN_VALUE`): change only the lines you need, and ask
+  the human to set a secret.
 - Files that are secrets by name (.env, private keys, credentials) are not
-  copied to the agent's computer (`SENSITIVE_FILE`); read them with `fs cat`.
+  copied to the agent's computer (`SENSITIVE_FILE`); read them with `host ssh exec TARGET --read-only -- cat PATH`.
 - On protected targets, personal data in what you read shows as
   `[hidden: email]`, `[hidden: phone]`, `[hidden: card]`, `[hidden: iban]`
   or `[hidden: column]`. That is expected: work with ids and counts instead,
@@ -419,7 +417,7 @@ session's own command: start it with `komando host ssh exec`, stop it with `--st
 |------|-----------------------------------|------------|
 | 1    | ERROR, FILE_ERROR, WRITE_FAILED (a file on this computer) | read `error.message` and `error.hint` |
 | 2    | USAGE                             | fix the flags (`komando schema COMMAND`); a group alone (`komando host`) is USAGE and the hint lists its sub-commands |
-| 2    | HIDDEN_VALUE                      | never write `[hidden]` text back; put `{{credential:NAME}}` in its place (fs replace) or leave hidden entries out, as `error.hint` says |
+| 2    | HIDDEN_VALUE                      | never write `[hidden]` text back; change only the lines you need, or leave hidden entries out, as `error.hint` says |
 | 3    | TARGET_NOT_FOUND, TARGET_EMPTY, PATH_NOT_FOUND | `komando list`; for a typo, `error.suggestion` is the closest name and the hint the command line with it |
 | 3    | SECRET_NOT_FOUND, SECRET_UNRESOLVED | `komando credential list`; ask the human to store the secret |
 | 3    | NO_MATCHING_TARGETS               | use the command the hint names (for example `db` for a database) |

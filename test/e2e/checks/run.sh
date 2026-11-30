@@ -18,26 +18,15 @@ check "exec --script --arg reaches perl" hello "$($K host ssh exec direct --scri
 set +e; $K host ssh exec direct --stdin-file "$L/nofile" -- cat >/dev/null; check "missing --stdin-file -> 3" 3 $?; set -e
 check "logs --follow ends at --timeout" 0 "$($K logs direct --file $R/dl/ok --follow --timeout 2s >/dev/null; echo $?)"
 
-# fs
-q $K fs write direct $R/enabled/site --content 'new'
-check "fs write through a link keeps the link" "symlink new" "$($K fs stat direct $R/enabled/site | jget 'd["data"]["info"]["type"]') $($K fs cat direct $R/avail/site | jget 'd["data"]["content"]')"
-check "fs write --no-follow refuses a link" IS_A_SYMLINK "$($K fs write direct $R/enabled/site --content x --no-follow | jget 'd["error"]["code"]' || true)"
-check "fs write into a missing folder" FOLDER_NOT_FOUND "$($K fs write direct $R/none/f --content x | jget 'd["error"]["code"]' || true)"
-set +e; $K fs write direct $R/o --content x --owner nobody >/dev/null; check "--owner needs --sudo" 2 $?; set -e
-q $K fs write direct $R/b --content b
-set +e; $K fs mv direct $R/dl/ok $R/b >/dev/null; check "fs mv never replaces a file" 8 $?; set -e
-set +e; $K fs mv direct $R/nope $R/c >/dev/null; check "fs mv of a missing path -> 3" 3 $?; set -e
-set +e; $K fs rm direct $R/avail --allow-dangerous >/dev/null; check "fs rm of a folder needs -r -> 2" 2 $?; set -e
-check "fs rm of a missing path says so" True "$($K fs rm direct $R/nope -o text --allow-dangerous | grep -q 'not found' && echo True || echo False)"
-check "fs cat of a folder" IS_A_DIRECTORY "$($K fs cat direct $R/avail | jget 'd["error"]["code"]' || true)"
-set +e; $K fs chmod direct $R/b 0644 >/dev/null; check "fs chmod with swapped args -> 2" 2 $?; set -e
-check "fs replace dry-run says would_change" True "$($K fs replace direct $R/b --old b --new c --dry-run | jget 'd["data"]["results"][0]["would_change"]')"
-check "diff has real hunk headers" True "$($K fs write direct $R/b --content c --dry-run | jget 'd["data"]["diff"].startswith("@@ -1 +1 @@")')"
+# files
+echo new | $K copy - direct:$R/enabled/site >/dev/null
+check "copy through a link keeps the link" "True new" "$($K host ssh exec direct --read-only -- stat -c %F $R/enabled/site | jget '"symbolic link" in d["data"]["results"][0]["stdout"]') $($K host ssh exec direct --read-only -- cat $R/avail/site | jget 'd["data"]["results"][0]["stdout"].strip()')"
+echo b | $K copy - direct:$R/b >/dev/null
 
 # transfers
 q $K copy -r "$L/site" direct:$R/up/site -p
 q $K copy -r "$L/site" direct:$R/up/site
-check "cp -r twice does not nest" "False True" "$($K fs stat direct $R/up/site/site | jget 'd["data"]["exists"]') $($K fs stat direct $R/up/site/sub/b.txt | jget 'd["data"]["exists"]')"
+check "cp -r twice does not nest" "False True" "$(xhas direct $R/up/site/site) $(xhas direct $R/up/site/sub/b.txt)"
 check "upload -r lists skipped links" link "$($K copy "$L/site" direct:$R/up/site -r | jget 'd["data"]["results"][0]["skipped"][0]')"
 check "upload into a missing folder" FOLDER_NOT_FOUND "$($K copy "$L/site/a.txt" direct:$R/missing/a.txt | jget 'd["error"]["code"]' || true)"
 check "~ is the home folder" True "$($K copy "$L/site/a.txt" 'direct:~/t-e2erun-a.txt' | jget 'd["data"]["results"][0]["dest"].startswith("/home/")')"

@@ -113,31 +113,8 @@ check "import aws: a conn per bucket of each profile (moto S3)" ok "$(grep -q --
 check "sudo works" root "$($K host ssh exec direct --sudo -- whoami | jget 'd["data"]["results"][0]["stdout"].strip()')"
 check "dry-run reports block" PROTECTED_TARGET "$($K host ssh exec @lab --dry-run -- 'touch x' | jget 'd["data"]["would_be_blocked"]["code"]')"
 
-echo "==> fs"
-$K fs replace direct /etc/app/app.conf --old 'worker_connections 768;' --new 'worker_connections 4096;' --sudo --backup >/dev/null
-check "fs replace applied" "worker_connections 4096;" "$($K fs cat direct /etc/app/app.conf | jget 'd["data"]["content"].strip()')"
-set +e; $K fs replace direct /etc/app/app.conf --old 'missing' --new 'x' --sudo >/dev/null; check "fs replace no match -> 8" 8 $?; set -e
-# fs replace and fs restore on a group: each server has its own result
-q $K group create t-fsg bastion direct
-q $K host ssh exec @t-fsg -- 'printf "a=1\n" > /tmp/e2efsg.conf'
-check "fs replace @group dry run shows each server" "2 True" "$($K fs replace @t-fsg /tmp/e2efsg.conf --old a=1 --new a=2 --dry-run | jget 'str(len(d["data"]["results"]))+" "+str(all(r["would_change"] for r in d["data"]["results"]))')"
-check "fs replace @group changes every server" "2 0" "$($K fs replace @t-fsg /tmp/e2efsg.conf --old a=1 --new a=2 --backup | jget 'str(d["data"]["summary"]["ok"])+" "+str(d["data"]["summary"]["failed"])')"
-check "fs replace @group wrote both files" "a=2 a=2" "$($K host ssh exec @t-fsg --read-only -o text -- cat /tmp/e2efsg.conf | grep -o 'a=2' | tr '\n' ' ' | sed 's/ $//')"
-check "fs restore @group puts both back" "a=1 a=1" "$($K fs restore @t-fsg /tmp/e2efsg.conf >/dev/null; $K host ssh exec @t-fsg --read-only -o text -- cat /tmp/e2efsg.conf | grep -o 'a=1' | tr '\n' ' ' | sed 's/ $//')"
-q $K host ssh exec bastion -- 'printf "b=1\n" > /tmp/e2efsg.conf'
-set +e
-out=$($K fs replace @t-fsg /tmp/e2efsg.conf --old a=1 --new a=3); rc=$?
-set -e
-check "fs replace @group: a server without the text fails alone (8)" "8 PARTIAL_FAILURE NO_MATCH" "$rc $(echo "$out" | jget 'd["error"]["code"]+" "+[r for r in d["data"]["results"] if r["host"]=="bastion"][0]["error"]["code"]')"
-check "fs replace @group: the other server was changed" a=3 "$($K fs cat direct /tmp/e2efsg.conf | jget 'd["data"]["content"].strip()')"
-q $K host ssh exec @t-fsg --allow-dangerous -- 'rm -f /tmp/e2efsg.conf*'
-q $K group remove t-fsg
-$K fs write direct /home/agent/t/x.txt --content hello -p >/dev/null
-check "fs write idempotent" False "$($K fs write direct /home/agent/t/x.txt --content hello --if-changed | jget 'd["data"]["changed"]')"
-check "fs write dry-run shows the diff" True "$($K fs write direct /home/agent/t/x.txt --content hello2 --dry-run | jget '"+hello2" in d["data"]["diff"]')"
-check "fs write --validate refuses bad content" VALIDATION_FAILED "$($K fs write direct /home/agent/t/v.txt --content bad --validate 'grep -q good %s' | jget 'd["error"]["code"]' || true)"
-check "refused file was not written" False "$($K fs stat direct /home/agent/t/v.txt | jget 'd["data"]["exists"]')"
-check "fs write --sudo --validate (visudo)" VALIDATION_FAILED "$($K fs write direct /etc/sudoers.d/e2e --content 'not a sudoers line' --sudo --validate 'visudo -cf %s' | jget 'd["error"]["code"]' || true)"
+echo "==> files"
+echo hello | $K copy - direct:/home/agent/t/x.txt -p >/dev/null
 check "sudo still works after refused edit" root "$($K host ssh exec direct --sudo -- whoami | jget 'd["data"]["results"][0]["stdout"].strip()')"
 
 echo "==> cp"
@@ -152,17 +129,17 @@ check "sudo password then stdin" payload "$($K host ssh exec ops --sudo --stdin-
 check "script with sudo password" root "$($K host ssh exec ops --script "$TMP/who.sh" --sudo | jget 'd["data"]["results"][0]["stdout"].strip()')"
 O=$($K host ssh exec ops --sudo -- 'whoami; cat; echo end'); SJ=$(echo "$O" | sess_id)
 check "session with sudo password runs as root" "root end" "$(echo "$O" | jget '" ".join(d["data"]["results"][0]["stdout"].split())')"
-check "session sudo password file is deleted" False "$($K fs stat ops "$(SDIR "$SJ")/pw" | jget 'd["data"]["exists"]')"
+check "session sudo password file is deleted" False "$(xhas ops "$(SDIR "$SJ")/pw")"
 # a long script from this computer in a session: exec --script
 O=$($K host ssh exec ops --sudo --script "$TMP/who.sh"); SJ=$(echo "$O" | sess_id)
 check "exec --script runs in a session as root" root "$(echo "$O" | jget 'd["data"]["results"][0]["stdout"].strip()')"
-check "exec --script leaves no copy on the server" False "$($K fs stat ops "$(SDIR "$SJ")/script" | jget 'd["data"]["exists"]')"
+check "exec --script leaves no copy on the server" False "$(xhas ops "$(SDIR "$SJ")/script")"
 # exec --sudo-user and --stdin-file, with a sudo password: the env and
 # the input reach a command that runs as another user
 O=$($K host ssh exec ops --sudo-user agent -e GREETING=hi --stdin-file "$TMP/f" -- 'echo "$(whoami) $GREETING $(cat)"'); SJ=$(echo "$O" | sess_id)
 check "exec --sudo-user gets the env and the input" "agent hi payload" "$(echo "$O" | jget 'd["data"]["results"][0]["stdout"].strip()')"
-check "exec --stdin-file leaves no copy on the server" False "$($K fs stat ops "$(SDIR "$SJ")/in" | jget 'd["data"]["exists"]')"
-check "exec --sudo-user deletes the sudo password" False "$($K fs stat ops "$(SDIR "$SJ")/pw" | jget 'd["data"]["exists"]')"
+check "exec --stdin-file leaves no copy on the server" False "$(xhas ops "$(SDIR "$SJ")/in")"
+check "exec --sudo-user deletes the sudo password" False "$(xhas ops "$(SDIR "$SJ")/pw")"
 printf '#!/usr/bin/env bash\necho "got:$1:$2"\n' > "$TMP/args.sh"
 check "exec --script --arg" "got:a b:c" "$($K host ssh exec direct --script "$TMP/args.sh" --arg 'a b' --arg c | jget 'd["data"]["results"][0]["stdout"].strip()')"
 # sudo never asks on a NOPASSWD host, so the password must not reach the command
@@ -171,12 +148,12 @@ check "unasked sudo password not leaked" False "$($K host ssh exec direct --scri
 check "unasked sudo password not in stdin" payload "$($K host ssh exec direct --sudo --stdin-file "$TMP/f" -- cat | jget 'd["data"]["results"][0]["stdout"].strip()')"
 O=$($K host ssh exec direct --sudo --stdin-file "$TMP/f" -- 'cat'); SJ=$(echo "$O" | sess_id)
 check "session: unasked sudo password not in its input" payload "$(echo "$O" | jget 'd["data"]["results"][0]["stdout"].strip()')"
-check "session: unasked sudo password is deleted unread" False "$($K fs stat direct "$(SDIR "$SJ")/pw" | jget 'd["data"]["exists"]')"
+check "session: unasked sudo password is deleted unread" False "$(xhas direct "$(SDIR "$SJ")/pw")"
 $K host ssh edit direct --unset sudo-credential >/dev/null
 $K host ssh remove ops >/dev/null
 $K host ssh exec direct --sudo -- 'mkdir -m 700 /etc/private && install -m 600 /dev/null /etc/private/token' >/dev/null
-$K fs write direct /etc/private/token --content s3cret --sudo >/dev/null
-check "fs write --sudo keeps a mode the user cannot see" 600 "$($K host ssh exec direct --sudo -- stat -c %a /etc/private/token | jget 'd["data"]["results"][0]["stdout"].strip()')"
+echo s3cret | $K copy - direct:/etc/private/token --sudo >/dev/null
+check "copy --sudo keeps a mode the user cannot see" 600 "$($K host ssh exec direct --sudo -- stat -c %a /etc/private/token | jget 'd["data"]["results"][0]["stdout"].strip()')"
 check "upload to group" 3 "$($K copy "$TMP/f" @lab:/tmp/f --yes | jget 'd["data"]["summary"]["ok"]')"
 $K copy '@lab:/tmp/f' "$TMP/down" >/dev/null
 check "download per host" payload "$(cat "$TMP/down/target/f")"
@@ -194,15 +171,15 @@ check "--stop ends the run" 0 "$($K host ssh exec direct --read-only -o text -- 
 # reaps it and writes "Terminated" to the output before the same TERM reaches it: that line is the
 # run's, not komando's. What the check holds is that the run printed "a" and never reached "late".
 check "a stopped session does not run on" "a" "$($K host ssh exec direct --attach "$JT" --wait 1m | jget '(lambda s: s if "late" in s else s.split("\n")[0])(d["data"]["results"][0]["stdout"])' || true)"
-check "the starter's read to its end removes the session's folder" False "$($K fs stat direct "$(SDIR "$JT")" | jget 'd["data"]["exists"]')"
+check "the starter's read to its end removes the session's folder" False "$(xhas direct "$(SDIR "$JT")")"
 O=$($K host ssh exec direct -- 'exit 3' || true)
 check "a failed run in a session says its exit code" 3 "$(echo "$O" | jget 'd["data"]["results"][0]["exit_code"]')"
 check "exec gets a vault secret as env" match "$($K host ssh exec direct -e P=credential:agent-pass -- 'test "$P" = agentpass && echo match' | jget 'd["data"]["results"][0]["stdout"].strip()')"
 O=$($K host ssh exec direct --wait 0 -e P=credential:agent-pass -- 'sleep 1; test "$P" = agentpass && echo session-match' || true); JID=$(echo "$O" | sess_id)
 check "a session gets a vault secret as env" True "$($K host ssh exec direct --attach "$JID" --wait 1m | jget '"session-match" in d["data"]["results"][0]["stdout"]')"
-check "the session's env file is deleted" False "$($K fs stat direct "$(SDIR "$JID")/env" | jget 'd["data"]["exists"]')"
-$K fs write direct /home/agent/t/app.env --content 'DB_PASSWORD=agentpass' >/dev/null
-check "secret values hidden in output" "DB_PASSWORD=[credential:agent-pass]" "$($K fs cat direct /home/agent/t/app.env | jget 'd["data"]["content"].strip()')"
+check "the session's env file is deleted" False "$(xhas direct "$(SDIR "$JID")/env")"
+echo 'DB_PASSWORD=agentpass' | $K copy - direct:/home/agent/t/app.env >/dev/null
+check "secret values hidden in output" "DB_PASSWORD=[credential:agent-pass]" "$($K host ssh exec direct --read-only -- cat /home/agent/t/app.env | jget 'd["data"]["results"][0]["stdout"].strip()')"
 
 echo "==> keys"
 $K credential key create deploy >/dev/null

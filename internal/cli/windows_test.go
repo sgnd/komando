@@ -86,11 +86,9 @@ func TestWindowsRefusals(t *testing.T) {
 	}
 	for _, args := range [][]string{
 		{"docker", "ps", "win"},
-		{"fs", "rm", "win", `C:\x`},
 		{"pkg", "upgrade", "win"},
 		{"host", "ssh", "exec", "win", "--sudo", "--", "Get-Date"},
 		{"host", "ssh", "exec", "win", "--pty", "--", "Get-Date"},
-		{"fs", "write", "win", `C:\x`, "--content", "a", "--sudo"},
 		{"copy", "./windows_test.go", "win:" + `C:\x`, "--mode", "0644"},
 	} {
 		if got := runCode(t, args...); got != "NOT_SUPPORTED" {
@@ -160,29 +158,6 @@ func TestWindowsScriptArgs(t *testing.T) {
 	}
 	if got := errCode(runRoot(t, "host", "ssh", "exec", "win", "--script", f, "--interpreter", "python3")); got != "NOT_SUPPORTED" {
 		t.Errorf("--interpreter python3 on Windows: %s", got)
-	}
-}
-
-func TestWindowsFsLsAndCat(t *testing.T) {
-	srv := startWindowsServer(t)
-	srv.reply(`#komando:path=C:\app` + "\n" + `#komando:json=[{"name":"web.config","path":"C:\\app\\web.config","dir":false,"size":12,"mode":"-a----","mtime":"2026-11-01T10:00:00.0000000Z","link":"","linktype":""}]` + "\n")
-	got := captureOutput(t, func() error { return runRoot(t, "fs", "ls", "win", `C:\app`) })
-	if !strings.Contains(got, `"name":"web.config"`) || !strings.Contains(got, `"mode":"-a----"`) {
-		t.Errorf("fs ls = %s", got)
-	}
-	if s := psScript(t, srv.take()[0]); !strings.Contains(s, `$p = 'C:\app'`) || !strings.Contains(s, "-Force:$false") {
-		t.Errorf("fs ls script:\n%s", s)
-	}
-	data := base64.StdEncoding.EncodeToString([]byte("line1\nline2\n"))
-	srv.reply("#komando:size=12\n#komando:path=C:\\app\\a.txt\n#komando:data=" + data + "\n")
-	got = captureOutput(t, func() error { return runRoot(t, "fs", "cat", "win", `C:\app\a.txt`, "--tail", "1") })
-	if !strings.Contains(got, `"content":"line2\n"`) {
-		t.Errorf("fs cat = %s", got)
-	}
-	srv.take()
-	srv.reply("#komando:not-found\n")
-	if code := errCode(runRoot(t, "fs", "cat", "win", `C:\nope`)); code != "PATH_NOT_FOUND" {
-		t.Errorf("missing file: %s", code)
 	}
 }
 

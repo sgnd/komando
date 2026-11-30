@@ -60,7 +60,7 @@ messages.
 | Field | Meaning |
 |-------|---------|
 | `ok` | `true` only when everything succeeded |
-| `command` | the command's ID: its words joined by dots (`exec`, `db.query`, `fs.list`, `secret.show`). `komando audit list --command` takes the same IDs, and those of v0.17 |
+| `command` | the command's ID: its words joined by dots (`exec`, `db.query`, `copy`, `secret.show`). `komando audit list --command` takes the same IDs, and those of v0.17 |
 | `data` | the result. Commands that run on many servers use `data.results[]` (one per server) and `data.summary`. Each result names its server in `host` (`exec`, `test`, `copy` ...) |
 | `error` | `{code, message, hint}` when `ok` is false. `data` can still be there when servers failed (`PARTIAL_FAILURE`) |
 | `error.suggestion` | for a typo: the name komando thinks you meant (a command, a server, a flag). The hint is then the whole command line with it in place. A word from another tool (`ps`, `kubectl`, `psql`) gets the komando command that does that job. Left out otherwise |
@@ -80,7 +80,7 @@ messages.
 | 5 | the command failed on the server | `FAILED`, `ROLLOUT_FAILED` |
 | 6 | blocked for safety | `POLICY_BLOCKED`, `PROTECTED_TARGET`, `WRITE_REQUIRES_FLAG`, `DECLINED` |
 | 7 | timed out | `TIMEOUT`, `CONNECT_TIMEOUT` (the server did not answer within `--connect-timeout`), `ROLLOUT_TIMEOUT` |
-| 8 | a precondition failed or something is in the way | `NO_MATCH` and `AMBIGUOUS_MATCH` (`fs replace` text not found or not unique), `PORT_IN_USE`, `FILE_TOO_LARGE`, `KEY_EXISTS` |
+| 8 | a precondition failed or something is in the way | `PORT_IN_USE`, `FILE_TOO_LARGE`, `KEY_EXISTS` |
 
 When several servers fail, the exit code is the worst one. The full
 machine-readable reference is `komando schema`.
@@ -173,8 +173,8 @@ agrees. See [Safety](safety.md#when-you-are-at-the-terminal).
 | `NEEDS_PERSON` | something only a person can do: type a password (`credential password add`, `--ask-password`, a `--login ask` server), log in (`komando test NAME`), set the approval code. An AI agent and a script get it alike | ask the user to run the command in their own terminal; no flag lets a program do it |
 | `DECLINED` | a person answered no to komando's question | nothing was changed; run it again to be asked again |
 | `WRITE_REQUIRES_FLAG` | a database, cache or cluster command that changes data | `--write --dry-run`, then `--write` |
-| `SENSITIVE_FILE` | an AI agent tried to copy a secret file (`.env`, a private key) here | read it with `komando fs cat` (values hidden); a person may allow `--reveal` |
-| `HIDDEN_VALUE` | the text holds `[hidden]` or `[credential:NAME]` | change one line with `fs replace`; set a secret with `{{credential:NAME}}` |
+| `SENSITIVE_FILE` | an AI agent tried to copy a secret file (`.env`, a private key) here | read it with `komando host ssh exec TARGET --read-only -- cat PATH` (values hidden); a person may allow `--reveal` |
+| `HIDDEN_VALUE` | the text holds `[hidden]` or `[credential:NAME]` | change only the lines you need; a person sets a secret |
 | `NO_MATCHING_TARGETS` | the target picked only things this command can't use | follow the hint (for example, use `komando database KIND` for a database) |
 | `TARGET_NOT_FOUND` | a typo in a server, conn or VPN name, whatever the command | the hint suggests the closest match; `komando list` |
 | `TARGET_EMPTY` | a group, tag or pattern picked nothing | `komando list GROUP` shows what it picks |

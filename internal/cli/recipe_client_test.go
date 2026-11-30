@@ -18,7 +18,7 @@ import (
 // clientSnippet is a client built-in of one type, at one tier, whose call
 // is fn (nil: it only answers). Its one variable is a plain word.
 func clientSnippet(typ string, tier capability.Tier, fn func(c snippet.Client, v snippet.Values) (any, error)) snippet.Builtin {
-	name := map[string]string{"host": "fs-list", "database": "db-info", "cache": "cache-info", "cluster": "cluster-status"}[typ]
+	name := map[string]string{"host": "host-read", "database": "db-info", "cache": "cache-info", "cluster": "cluster-status"}[typ]
 	if fn == nil {
 		fn = func(snippet.Client, snippet.Values) (any, error) { return map[string]any{"ok": true}, nil }
 	}

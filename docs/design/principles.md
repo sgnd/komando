@@ -54,7 +54,7 @@ risk     = read | write | destructive  ->  the same guard for all
 
 | Command | Family |
 |---|---|
-| `host ssh exec`, `fs`, `docker`, ... | host (Linux; Windows over SSH or WinRM) |
+| `host ssh exec`, `docker`, ... | host (Linux; Windows over SSH or WinRM) |
 | `db` | sql and document databases |
 | `cache` | key-value |
 | `queue` | message queues |

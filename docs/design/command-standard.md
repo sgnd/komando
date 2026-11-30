@@ -119,14 +119,13 @@ uses for a noun (S-2.3) always resolves as that noun.
 | `policy` | your own block rules | policies |
 | `tunnel` | a port forward komando keeps running | tunnels, pf |
 | `config` | komando settings | |
-| `fs` | files on servers | files |
 | `pkg` | packages | package, packages |
 | `docker` | containers on servers | container, containers, ctr |
 | `db` | databases | dbs, database, databases, sql |
 | `cache`, `queue`, `storage`, `cluster`, `registry` | conn families | caches, queues, clusters, registries, plus product aliases (redis, kafka, s3, k8s) |
 
 **S-2.2** A noun is a category in human words. Product names are aliases.
-Accepted exceptions: the abbreviations `fs`, `pkg`
+Accepted exceptions: the abbreviation `pkg`
 (standard in kubectl and gh), each with its human word as an alias. [review]
 
 **S-2.3** Words in help text. "server" for a host, "conn" for a non-SSH

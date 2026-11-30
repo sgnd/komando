@@ -108,8 +108,8 @@ var goldenGates = [][]string{
 	{"host", "ssh", "exec", "web1", "--", "systemctl", "stop", "sshd"},
 	{"host", "ssh", "exec", "web1", "--", "userdel", "bob"},
 	{"pkg", "rm", "web1", "openssh-server"},
-	{"fs", "rm", "web1", "/tmp/x", "--recursive"},
-	{"fs", "rm", "web1", "/"},
+	{"host", "ssh", "exec", "web1", "--", "rm", "-r", "/tmp/x"},
+	{"host", "ssh", "exec", "web1", "--", "rm", "-rf", "/"},
 	{"copy", "testdata", "web1:/tmp/x", "--sync", "--delete"},
 	{"cache", "redis", "raw", "cache1", "--write", "--", "DEL", "k"},
 	{"cache", "redis", "raw", "cache1", "--write", "--", "FLUSHALL"},
@@ -129,8 +129,7 @@ var goldenGates = [][]string{
 	// PROTECTED_TARGET: a change on a protected server (--yes)
 	{"host", "ssh", "exec", "prod1", "--", "touch", "/tmp/x"},
 	{"pkg", "install", "prod1", "vim"},
-	{"fs", "write", "prod1", "/tmp/x", "--content", "hi"},
-	{"fs", "rm", "prod1", "/tmp/x"},
+	{"host", "ssh", "exec", "prod1", "--", "rm", "/tmp/x"},
 	{"docker", "stop", "prod1", "c1"},
 	{"copy", "testdata/golden_restore.sql", "prod1:/tmp/h"},
 	{"host", "ssh", "remove", "prod1"},
@@ -168,7 +167,7 @@ var goldenNotes = [][]string{
 	// C-C03, C-C06 (OD-7): deletes that leave no copy are dangerous
 	{"credential", "password", "remove", "gsec"},
 	{"credential", "key", "remove", "gkey", "--delete-file"},
-	{"fs", "rm", "web1", "/tmp/x"},
+	{"host", "ssh", "exec", "web1", "--", "rm", "/tmp/x"},
 	// C-C13 (OD-9): replacing a pinned host key is for a person only; with
 	// a key pinned, the real run stops before it connects
 	{"host", "ssh", "trust", "prod1", "--reset", "--dry-run"},

@@ -23,7 +23,7 @@ var (
 		"pkg install/uninstall",
 	}
 	// S-5.1 exceptions: --config a file on vpn add, KEY=VALUE on queue create;
-	// --new a bool on credential password add (create only), the replacement text on fs replace
+	// --new a bool on credential password add (create only)
 	allowFlagTypes = []string{
 		"--config",
 		"--new",
@@ -53,8 +53,6 @@ var (
 		"docker raw",
 		"docker stats",
 		"doctor",
-		"fs replace dry-run",
-		"fs stat",
 		"pkg installed",
 		"ssh-gate",
 		"version",

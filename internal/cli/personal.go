@@ -29,7 +29,6 @@ var personalCmds = map[string]bool{
 	"db query":       true,
 	"docker compose": true, "docker exec": true, "docker inspect": true, "docker logs": true, "docker raw": true,
 	"cp": true, "download": true, "exec": true, "recipe run": true, "sync": true,
-	"fs cat": true, "fs list": true, "fs replace": true, "fs restore": true, "fs write": true,
 	"logs":        true,
 	"queue peek":  true,
 	"storage cat": true, "storage download": true, "storage list": true,

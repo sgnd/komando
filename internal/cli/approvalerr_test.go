@@ -44,12 +44,10 @@ func TestApprovalHintHidesSecrets(t *testing.T) {
 		line string // the line the hint repeats, or "" for none
 	}{
 		{[]string{"docker", "prune", "web1"}, "`komando docker prune web1 --allow-dangerous`"},
-		{[]string{"-o", "json", "fs", "rm", "web1", "/tmp/x"}, "`komando -o json fs rm web1 /tmp/x --allow-dangerous`"},
+		{[]string{"-o", "json", "host", "ssh", "remove", "web1"}, "`komando -o json host ssh remove web1 --allow-dangerous`"},
 		{[]string{"host", "ssh", "exec", "web1", "--", "mysql", "-pS3cret", "-e", "drop table x"}, ""},
 		{[]string{"host", "ssh", "exec", "web1", "--", "sshpass", "-p", "S3cret", "ssh", "x"}, ""},
 		{[]string{"database", "postgres", "query", "db1", "--write", "UPDATE u SET pw='S3cret'"}, ""},
-		{[]string{"fs", "write", "prod1", "/tmp/x", "--content", "S3cret"}, ""},
-		{[]string{"fs", "write", "prod1", "/tmp/x", "--content=S3cret"}, ""},
 		{[]string{"host", "ssh", "add", "x", "u@h", "--env", "DB_PASSWORD=S3cret"}, ""},
 	} {
 		tcl.args = append([]string{"komando"}, c.args...)

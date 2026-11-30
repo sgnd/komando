@@ -71,7 +71,7 @@ func TestStandardTopLevel(t *testing.T) {
 	want := []string{
 		// nouns (S-2.1)
 		"host", "vpn", "group", "credential", "snippet", "policy", "config",
-		"fs", "pkg", "docker", "database", "cache", "queue", "storage", "cluster", "registry",
+		"pkg", "docker", "database", "cache", "queue", "storage", "cluster", "registry",
 		// shortcuts
 		"list", "test", "logs", "copy", "status",
 		"login", "logout", "import", "export",
@@ -132,7 +132,7 @@ func TestStandardNounAliases(t *testing.T) {
 	for noun, aliases := range map[string][]string{
 		"host": {"hosts", "server", "servers"}, "vpn": {"vpns"}, "group": {"groups"},
 		"snippet": {"snippets"}, "policy": {"policies"},
-		"fs": {"files"}, "pkg": {"package", "packages"},
+		"pkg":      {"package", "packages"},
 		"docker":   {"container", "containers"},
 		"database": {"databases"}, "cache": {"caches"}, "queue": {"queues"},
 		"cluster": {"clusters"}, "registry": {"registries"},
@@ -158,7 +158,6 @@ var (
 	toolWords = []string{"docker ps", "docker images", "docker pull", "docker compose", "docker raw", "docker inspect",
 		"registry oci image show", "registry oci image copy",
 		"pkg installed", "pkg upgradable", "pkg security",
-		"fs cat", "fs stat", "fs chmod", "fs mkdir", "fs write", "fs replace", "fs mv",
 		"cluster kubernetes tunnel start",
 		"credential key create", "credential key install", "host trust",
 		"ssh-gate line", "audit check", "config approval-code", "config vault keychain", "config vault passphrase"}
@@ -324,8 +323,7 @@ func TestStandardRequiredInUse(t *testing.T) {
 
 // requiredByCode are flags a command requires with its own check (a USAGE
 // error that says how), not cobra's.
-var requiredByCode = []string{"database postgres restore --from", "database mysql restore --from",
-	"fs replace --old", "fs replace --new"}
+var requiredByCode = []string{"database postgres restore --from", "database mysql restore --from"}
 
 // S-5.1, S-5.6: one type per flag name, except the S-5.1 exceptions.
 func TestStandardFlagTypes(t *testing.T) {

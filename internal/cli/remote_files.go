@@ -47,10 +47,6 @@ func oneServer(cl *call, st *store.State, target, manyHint string) (*store.Host,
 	return hs[0], nil
 }
 
-// fs list.
-
-// fs write and fs replace.
-
 // resolveLink follows a symlink chain to the file it names (which may not
 // exist yet), so a write changes the target and keeps the link.
 func resolveLink(cl *call, sc *sftp.Client, p string) (string, error) {

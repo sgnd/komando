@@ -94,8 +94,10 @@ except Exception as e:
 
 # sess_id: the session ID, from the first JSON line of an exec's output on stdin
 sess_id() { python3 -c "import json,sys; print(json.loads(sys.stdin.readline())['session'])"; }
-# SDIR ID: the session's folder on the server, as fs stat takes it
+# SDIR ID: the session's folder on the server, as xhas takes it
 SDIR() { echo ".komando/sessions/$1"; }
+# xhas HOST PATH: True when the file or folder is there (read with host ssh exec)
+xhas() { "$K" host ssh exec "$1" --read-only -- stat "$2" | jget 'd["data"]["results"][0]["exit_code"] == 0'; }
 
 check() { # check "name" expected actual
   if [ "$2" = "$3" ]; then PASS=$((PASS+1)); echo "  ok   $1"

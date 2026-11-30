@@ -209,7 +209,7 @@ func TestAgentOtherHome(t *testing.T) {
 	// real run, and it would read servers with none of the person's pins
 	wantCode(t, "NEEDS_PERSON", "list", "--dry-run")
 	wantCode(t, "NEEDS_PERSON", "list", "--dry-run", "--yes")
-	wantCode(t, "NEEDS_PERSON", "fs", "replace", "u@127.0.0.1:1", "/etc/x", "--old", "a", "--new", "b", "--dry-run")
+	wantCode(t, "NEEDS_PERSON", "host", "ssh", "exec", "u@127.0.0.1:1", "--dry-run", "--", "uptime")
 	if len(*texts) != 0 {
 		t.Fatalf("no flag, no window: %q", *texts)
 	}

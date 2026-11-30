@@ -30,7 +30,7 @@ Unsure about a word? See the [glossary](glossary.md).
 | [Targets](targets.md) | pick what a command works on: one name, a group, a tag, everything | `list`, `test`, `group` |
 | [Running commands](commands.md) | run commands and scripts, long tasks, saved commands, what komando asks at your terminal | `host ssh exec`, `snippet`, `host ssh shell` |
 | [Health and network checks](health.md) | what is this server, is it healthy, what can it reach | `snippet`, `host ssh exec` |
-| [Files](files.md) | read, edit and copy files safely; copy whole folders | `fs`, `copy` |
+| [Files](files.md) | read and change files over `host ssh exec`; copy whole folders | `copy` |
 | [Services, logs, Docker, packages, users](system.md) | day-to-day administration, security updates, restarts | `logs`, `docker`, `pkg`, `host ssh exec` |
 | [Private servers and tunnels](tunnels.md) | reach servers and services that are not on the internet | `--via`, `tunnel` |
 | [VPNs](vpn.md) | reach targets behind WireGuard, OpenVPN, Tailscale, AnyConnect, IPsec and other VPNs, several at once | `vpn`, `--via` |

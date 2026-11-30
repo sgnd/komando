@@ -14,13 +14,13 @@ var flagInText = regexp.MustCompile(`--[a-z][a-z0-9]*(?:-[a-z0-9]+)*`)
 
 // Every --flag a copy hint or error names is a flag of `komando copy` (or
 // one every command has), so a removed flag such as --to never comes back
-// in a hint. --old belongs to `komando fs replace`, named in the same text.
+// in a hint.
 func TestCopyHintsNameOnlyFlagsOfCopy(t *testing.T) {
 	c, _, err := newRoot(tcl).Find([]string{"copy"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	known := map[string]bool{"--old": true}
+	known := map[string]bool{}
 	add := func(f *pflag.Flag) { known["--"+f.Name] = true }
 	c.Flags().VisitAll(add)
 	c.InheritedFlags().VisitAll(add)

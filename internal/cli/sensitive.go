@@ -33,7 +33,7 @@ func hiddenValueErr() error {
 const hiddenScanMax = 16 << 20
 
 // hiddenInLocal refuses to upload a local file, or a folder's files, that
-// holds a value komando hid: it is a masked copy (saved from fs cat), and
+// holds a value komando hid: it is a masked copy (saved from a read), and
 // sending it would put [hidden] where the real value is.
 func hiddenInLocal(p string) error {
 	return filepath.WalkDir(p, func(f string, d fs.DirEntry, err error) error {
@@ -233,7 +233,7 @@ func protectedFilesOf(cl *call, home string) []protectedFile {
 
 // guardLocalRead stops komando from reading a secret file on this computer
 // for an AI agent: what komando reads it sends to a server (--stdin-file,
-// script FILE, uploads, fs write --from, db --file, cluster -f), and a
+// script FILE, uploads, db --file, cluster -f), and a
 // server can send it back where masking does not see it (base64 of a key).
 // The guard keeps the agent's own tools from the same files, so komando
 // must not be the way around it. A person allows a project secret (.env,

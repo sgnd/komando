@@ -29,7 +29,6 @@ func TestStandardRenamedIDs(t *testing.T) {
 	}{
 		{[]string{"vpn", "wireguard", "list"}, []string{"vpn", "wireguard", "ls"}, "vpn.wireguard.list"},
 		{[]string{"group", "rename"}, []string{"group", "mv"}, "group.rename"},
-		{[]string{"fs", "list"}, []string{"fs", "ls"}, "fs.list"},
 		{[]string{"queue", "kafka", "topic", "list"}, []string{"queue", "kafka", "topic", "ls"}, "queue.kafka.topic.list"},
 		{[]string{"queue", "kafka", "topic", "show"}, []string{"queue", "kafka", "topic", "describe"}, "queue.kafka.topic.show"},
 		{[]string{"registry", "oci", "image", "list"}, []string{"registry", "oci", "image", "ls"}, "registry.oci.image.list"},
@@ -100,7 +99,7 @@ func TestStandardSynonyms(t *testing.T) {
 		id   string
 	}{
 		{[]string{"servers"}, "host"}, {[]string{"server", "ssh", "list"}, "host.ssh.list"},
-		{[]string{"databases", "postgres", "query"}, "database.postgres.query"}, {[]string{"files", "cat"}, "fs.cat"},
+		{[]string{"databases", "postgres", "query"}, "database.postgres.query"},
 		{[]string{"policies", "list"}, "policy.list"},
 		{[]string{"group", "show"}, "group.show"},
 		{[]string{"snippet", "show"}, "snippet.show"},
@@ -139,8 +138,6 @@ func TestSchemaResolvesNames(t *testing.T) {
 		args []string
 		path string
 	}{
-		{[]string{"fs.list"}, "komando fs list"},
-		{[]string{"fs", "ls"}, "komando fs list"},
 		{[]string{"credential", "password", "show"}, "komando credential password show"},
 		{[]string{"credential.password.show"}, "komando credential password show"},
 		{[]string{"host.ssh.rename"}, "komando host ssh rename"},

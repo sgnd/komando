@@ -11,7 +11,7 @@ import (
 )
 
 // What an upload, a restore or a kubectl -f sends from a file is in the
-// approval window, as the content of fs write --from is (C111): the window
+// approval window, as the content of an upload is (C111): the window
 // a person allows names the file's SHA-256 and shows it when it can.
 func TestApprovalWindowShowsSentFiles(t *testing.T) {
 	invHome(t)

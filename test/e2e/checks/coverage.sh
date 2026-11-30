@@ -47,13 +47,13 @@ check "policy create applies" True "$($K policy check "curl https://$C" | has cu
 q $K policy remove "curl .*$C" --yes
 
 # files and jobs
-q $K fs mkdir direct "/tmp/$C/sub"
-q $K fs write direct "/tmp/$C/a.txt" --content one
-check "fs ls" True "$($K fs ls direct "/tmp/$C" | has a.txt)"
-q $K fs chmod direct 640 "/tmp/$C/a.txt"
-check "fs chmod" 640 "$($K host ssh exec direct --read-only -- stat -c %a "/tmp/$C/a.txt" | jget 'd["data"]["results"][0]["stdout"].strip()')"
-q $K fs mv direct "/tmp/$C/a.txt" "/tmp/$C/sub/b.txt"
-check "fs mv" True "$($K fs stat direct "/tmp/$C/sub/b.txt" | jget 'd["data"]["exists"]')"
+q $K host ssh exec direct -- mkdir -p "/tmp/$C/sub"
+echo one | $K copy - "direct:/tmp/$C/a.txt" >/dev/null
+check "exec ls" True "$($K host ssh exec direct --read-only -- ls "/tmp/$C" | jget '"a.txt" in d["data"]["results"][0]["stdout"]')"
+q $K host ssh exec direct -- chmod 640 "/tmp/$C/a.txt"
+check "exec chmod" 640 "$($K host ssh exec direct --read-only -- stat -c %a "/tmp/$C/a.txt" | jget 'd["data"]["results"][0]["stdout"].strip()')"
+q $K host ssh exec direct -- mv "/tmp/$C/a.txt" "/tmp/$C/sub/b.txt"
+check "exec mv" True "$(xhas direct "/tmp/$C/sub/b.txt")"
 JID=$($K host ssh exec direct --wait 0 -- 'sleep 30' | sess_id || true)
 check "status lists the session" True "$($K status | has "$JID")"
 check "exec --attach" True "$($K host ssh exec direct --attach "$JID" --wait 0 | jget 'd["data"]["results"][0]["session"] == "'"$JID"'"')"
