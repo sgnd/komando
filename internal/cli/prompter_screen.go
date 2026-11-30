@@ -78,9 +78,10 @@ var openScreen = func(in *os.File, w io.Writer, opt kitterm.ScreenOptions) (inte
 // interactiveLeaves are the commands the menu offers. Tests stand in for it.
 var interactiveLeaves = treeLeaves
 
-// screenBanner is the name and what komando does, above the first menu:
-// the same words as `komando` alone says.
-var screenBanner = []string{"komando", "one safe command line for " + tagline}
+// screenBanner is the name and one plain line of what komando does, above
+// the first menu. Each line fits the smallest window (screenMin), so none
+// is cut.
+var screenBanner = []string{"komando", "one safe command line for servers and data"}
 
 // screenMin is the smallest window the screen is drawn in (design note
 // 2.4): a smaller one gets what komando printed before.
