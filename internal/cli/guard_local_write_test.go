@@ -430,8 +430,8 @@ func TestGuardLocalWriteMissingFolderUnderHomeLink(t *testing.T) {
 }
 
 // A copy whose destination is a secret file is refused for what it
-// writes, though the source is no secret; each later file of perl -i is
-// checked, not only the first.
+// writes, though the source is no secret; -t names the destination; each
+// later file of perl -i is checked, not only the first.
 func TestGuardLocalWriteSecretDestination(t *testing.T) {
 	home, _ := guardLineHome(t)
 	cwd := filepath.Join(home, "proj")
@@ -447,6 +447,16 @@ func TestGuardLocalWriteSecretDestination(t *testing.T) {
 		d := checkCopyInto(tcl, c.base, c.args, make([]bool, len(c.args)), lineVars{}, home, cwd)
 		if !d.Deny || !strings.Contains(d.Reason, c.why) {
 			t.Errorf("%s %q: deny=%v %q, want a refusal as %s", c.base, c.args, d.Deny, d.Reason, c.why)
+		}
+	}
+	// -t DIR names the destination, as its own word or glued: the last
+	// operand is then a source
+	for _, args := range [][]string{
+		{"-t", filepath.Join(home, ".claude"), "/tmp/settings.json"},
+		{"-at" + filepath.Join(home, ".claude"), "/tmp/settings.json"},
+	} {
+		if d := checkCopyInto(tcl, "cp", args, make([]bool, len(args)), lineVars{}, home, cwd); !d.Deny {
+			t.Errorf("cp %q into the agent's settings folder: allowed", args)
 		}
 	}
 	args := []string{"-i", "-pe", "s/a/b/", "/tmp/ok.txt", filepath.Join(home, ".claude", "settings.json")}
