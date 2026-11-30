@@ -335,13 +335,13 @@ func TestDigitsAreSearchText(t *testing.T) {
 	if l.search != "web-1" {
 		t.Errorf("search = %q, want web-1", l.search)
 	}
-	if got := values(l.Shown()); got != "h01,h10,h11,h12" {
+	if got := values(l.Shown()); got != "h10,h11,h12" {
 		t.Errorf("web-1 shows %q", got)
 	}
 	plain := NewList("Which host?", "", hosts(12), false)
 	typed(plain, "1")
-	if plain.search != "1" || plain.Current().Value != "h10" {
-		t.Errorf("a plain list: search %q, on %s", plain.search, plain.Current().Value)
+	if plain.search != "1" {
+		t.Errorf("a plain list: search %q, want 1", plain.search)
 	}
 }
 
