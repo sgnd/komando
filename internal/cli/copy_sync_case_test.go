@@ -126,3 +126,35 @@ func TestSyncDeleteKeepsUnicodeSpelling(t *testing.T) {
 		t.Errorf("two spellings in one source: %+v %v", r, err)
 	}
 }
+
+// macOS folds case as Unicode does in full, not only to lower case: ſ is
+// s, ς is σ, ß is ss and ﬁ is fi there (checked on APFS), while İ and i
+// stay two names. --delete keeps such a name, and two of them in one
+// source stop a sync into a folder that folds case.
+func TestSyncDeleteKeepsFullCaseFold(t *testing.T) {
+	noAgent(t)
+	resetGuardFlags(t)
+	setGate(tcl, true, gateAllowDangerous)
+	foldsAt(t, true)
+	for _, p := range [][2]string{{"dir/s.txt", "dir/ſ.txt"}, {"dir/σ.txt", "dir/ς.txt"}, {"dir/ss.txt", "dir/ß.txt"}, {"dir/fi.txt", "dir/ﬁ.txt"}, {"dir/STRASSE.txt", "dir/straße.txt"}} {
+		for _, names := range [][2]string{p, {p[1], p[0]}} {
+			srcName, dstName := names[0], names[1]
+			dst := t.TempDir()
+			writeTree(t, dst, map[string]string{dstName: "local", "dir/old": "o"})
+			r, err := runSync(tcl, context.Background(), newMemSide(srcName), localSide{tcl, dst}, "files-s3:", dst, syncOpts{delete: true})
+			if got := strings.Join(syncPaths(r), ", "); err != nil || strings.Contains(got, "delete "+dstName) || !strings.Contains(got, "delete dir/old") {
+				t.Errorf("source %+q beside %+q: %s %v", srcName, dstName, got, err)
+			}
+			if !exists(t, filepath.Join(dst, filepath.FromSlash(dstName))) {
+				t.Errorf("source %+q beside %+q: the file was deleted", srcName, dstName)
+			}
+		}
+		r, err := runSync(tcl, context.Background(), newMemSide(p[0], p[1]), localSide{tcl, t.TempDir()}, "files-s3:", "dst", syncOpts{delete: true})
+		if e := toErr(err); e == nil || e.Code != "CASE_NAME_CONFLICT" || r != nil {
+			t.Errorf("%+q and %+q in one source: %+v %v", p[0], p[1], r, err)
+		}
+	}
+	if r, err := runSync(tcl, context.Background(), newMemSide("dir/i", "dir/İ"), localSide{tcl, t.TempDir()}, "files-s3:", "dst", syncOpts{}); err != nil || r.Copied != 2 {
+		t.Errorf("i and İ are two names: %+v %v", r, err)
+	}
+}

@@ -3,8 +3,8 @@ package cli
 import (
 	"runtime"
 	"sort"
-	"strings"
 
+	"golang.org/x/text/cases"
 	"golang.org/x/text/unicode/norm"
 
 	"github.com/sgnd/komando/internal/out"
@@ -22,9 +22,12 @@ var caseFoldsAt = func(string) bool { return systemFoldsCase(runtime.GOOS) }
 
 func systemFoldsCase(goos string) bool { return goos == "darwin" || goos == "windows" }
 
-// foldName is rel as a folder that folds names compares it: in lower
-// case, with each accented letter written one way (NFC).
-func foldName(rel string) string { return norm.NFC.String(strings.ToLower(rel)) }
+// foldName is rel as a folder that folds names compares it: case folded
+// as Unicode does in full, as APFS does (ſ is s, ß is ss, ﬁ is fi; İ
+// stays apart from i), with each accented letter written one way (NFC).
+// Windows folds fewer letters (ß and ss are two names there): it keeps a
+// few more files and refuses a few more twins than it must.
+func foldName(rel string) string { return norm.NFC.String(cases.Fold().String(rel)) }
 
 // caseTwins refuses a source with two files whose names differ only by
 // case or accent spelling, for a destination folder that folds case: one

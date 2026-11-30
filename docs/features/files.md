@@ -467,7 +467,8 @@ komando copy backups:2026/ ./restore --sync                               # from
   that still names a file outside the folder stops the sync before
   anything is copied or deleted (`UNSAFE_PATH`).
 - `--delete` keeps a destination file whose name is a source file's in
-  another case (`dir/x.txt` beside the source's `dir/X.txt`), or with an
+  another case (`dir/x.txt` beside the source's `dir/X.txt`, `strasse`
+  beside `Straße`, as macOS folds them), or with an
   accent written another way (`é` as one letter or as `e` and an accent):
   on macOS and Windows that is the file the copy writes.
 - A source with two files whose names differ only by case (`a/X.txt` and
