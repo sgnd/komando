@@ -33,6 +33,14 @@ func TestGuardFolderOptionThroughAVariable(t *testing.T) {
 		"D=AWS; git --git-dir=$D/x log",
 		"D=GPG; tar --cd $D -cf /tmp/x.tar pubring",
 		"git --work-tree=AWS status",
+		// the folder attached to the short option (tar and make read -CDIR
+		// as -C DIR): tar archived and make ran the secret folder (bash 3.2,
+		// bash 5, zsh -f; 2026-11-30)
+		"D=GPG; tar -C$D -cf /tmp/x.tar pubring.kbx",
+		"tar -C$HOME/.gnupg -cf - pubring.kbx",
+		"tar -cf /tmp/x.tar -C\"$HOME/.gnupg\" pubring.kbx",
+		"make -C$HOME/.aws",
+		"D=AWS; make -C$D all",
 	}
 	r := strings.NewReplacer("GPG", gpg, "AWS", aws, "SSH", ssh)
 	for i, l := range lines {
@@ -54,5 +62,8 @@ func TestGuardFolderOptionEverydayLines(t *testing.T) {
 		`D=/tmp; find $D -name x`,
 		`D=/tmp/out; cp -t $D a b`,
 		`xargs -a /tmp/list echo`,
+		`make -Cbuild`,
+		`B=/tmp/b; make -C$B all`,
+		`tar -C/tmp -cf /tmp/x.tar .`,
 	}, false)
 }

@@ -622,15 +622,16 @@ func checkReadWords(cl *call, base string, words []string, globs []bool, args []
 		}
 		if j >= first {
 			switch {
-			case dirOption[base][w] && j+1 < len(words), dirOption[base][strings.SplitN(w, "=", 2)[0]] && strings.Contains(w, "="):
-				// tar -C DIR, git -C DIR, make --directory=DIR: the words
-				// after it are read from DIR
-				dw := w
-				if !strings.Contains(w, "=") {
+			case dirOptionWord(base, w) != "":
+				// tar -C DIR, git -C DIR, make --directory=DIR, tar -CDIR: the
+				// words after it are read from DIR
+				dw, ok := dirOptionValue(base, w)
+				if !ok {
+					if j+1 == len(words) {
+						continue
+					}
 					j++
 					dw = words[j]
-				} else {
-					_, dw, _ = strings.Cut(w, "=")
 				}
 				var why string
 				if wcwd, why = optionDir(cl, dw, vars, home, wcwd); why != "" {

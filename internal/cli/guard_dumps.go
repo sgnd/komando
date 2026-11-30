@@ -134,6 +134,30 @@ var dirOption = map[string]map[string]bool{
 	"make": {"-C": true, "--directory": true},
 }
 
+// dirOptionWord is the dirOption of base that the word w is, alone or with
+// its folder in it (--directory=DIR; tar and make read -CDIR as -C DIR, git
+// does not), or "".
+func dirOptionWord(base, w string) string {
+	name, _, _ := strings.Cut(w, "=")
+	switch {
+	case dirOption[base][name]:
+		return name
+	case base != "git" && len(w) > 2 && !strings.HasPrefix(w, "--") && dirOption[base][w[:2]]:
+		return w[:2]
+	}
+	return ""
+}
+
+// dirOptionValue is the folder the dirOption word w holds, and false when
+// the folder is the next word.
+func dirOptionValue(base, w string) (string, bool) {
+	name := dirOptionWord(base, w)
+	if w == name {
+		return "", false
+	}
+	return strings.TrimPrefix(strings.TrimPrefix(w, name), "="), true
+}
+
 // optionDir is the folder that the word w of a dirOption names, run in
 // cwd, read through the line's variables like any other word: lostDir when
 // the guard cannot know it (a value it does not know, or more than one),
