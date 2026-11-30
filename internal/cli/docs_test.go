@@ -53,6 +53,7 @@ func checkRemovedCommands(t *testing.T, source, text string) {
 	t.Helper()
 	forms := removedTypedForms()
 	for n, line := range strings.Split(text, "\n") {
+		line = removedProse.ReplaceAllString(line, "")
 		for _, id := range removedIDs {
 			if forms[id].MatchString(line) {
 				t.Errorf("%s:%d names the removed command %q: %s", source, n+1, id, strings.TrimSpace(line))

@@ -96,7 +96,7 @@ var errorCodes = []errorCode{
 	{"INSECURE_PROTOCOL", 2, "…:// crosses the network to … without TLS, so the password and the data travel unencrypted", "use the URL's TLS form if the server has TLS (rediss://, memcacheds://, amqps://, nats tls://, kafka tls=true, an https:// endpoint, ftps://, webdavs://), or reach it --via an SSH server (`--via HOST`); otherwise add ?insecure=1 to accept that the login and the data travel unencrypted"},
 	{"IS_A_DIRECTORY", 2, "…:… is a folder, not a file", "copy the folder and everything in it with -r: `komando copy -r … …`"},
 	{"IS_A_SYMLINK", 8, "… is a symbolic link (--no-follow)", "drop --no-follow to write the file it points to"},
-	{"JOURNAL_PERMISSION", 5, "this user may not read the system journal", "add --sudo, or add the login user to the systemd-journal group"},
+	{"JOURNAL_PERMISSION", 5, "this user may not read the system journal", "read it as root with `komando host ssh exec TARGET --sudo -- journalctl -u UNIT`, or ask the person whether this user should read the whole journal"},
 	{"K8S_CONFLICT", 8, "the object changed or exists already (the cluster's words follow)", "the object changed meanwhile or exists already: look at it with `komando cluster kubernetes raw NAME -- get TYPE/NAME -o yaml`, then run it again"},
 	{"K8S_CONTAINER_NOT_FOUND", 3, "", "see the pod's containers with `komando cluster kubernetes raw NAME -- describe pod NAME`"},
 	{"K8S_ERROR", 5, "the Kubernetes API answered with an error (its words follow)", "read the cluster's words; `komando cluster kubernetes raw NAME -- get events` shows what went wrong lately"},

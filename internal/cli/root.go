@@ -710,7 +710,7 @@ func personHelp() string {
 	}
 	for _, g := range [][2]string{
 		{"START", "host ssh add · database postgres add · import ssh-config · list · test TARGET · agent skill install"},
-		{"SERVERS", "logs  fs  docker  pkg"},
+		{"SERVERS", "fs  docker  pkg"},
 		{"DATA", "database  cache  queue  storage"},
 		{"PLATFORM", "cluster  registry"},
 		{"INVENTORY", "host  group  import  export  rename"},

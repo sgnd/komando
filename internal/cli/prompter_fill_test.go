@@ -34,7 +34,7 @@ func TestPromptFill(t *testing.T) {
 		want          string   // the filled line
 		shows         []string // on the screen
 	}{
-		{[]string{"host", "ssh", "show"}, []string{"web1"}, "host ssh show web1", []string{"TARGET: ", "web1", "prod1"}},
+		{[]string{"host", "ssh", "show"}, []string{"web1"}, "host ssh show web1", []string{"NAME: ", "web1", "prod1"}},
 		{[]string{"host", "ssh", "show", "--dry-run"}, []string{"1"}, "host ssh show --dry-run prod1", nil},
 		{[]string{"database", "postgres", "query"}, []string{"select 1"}, "database postgres query app-db 'select 1'", []string{"Using app-db (the only one of your databases)", "SQL: "}},
 		{[]string{"database", "postgres", "query", "app-db", "--file", "q.sql"}, nil, "database postgres query app-db --file q.sql", nil}, // typed in full
