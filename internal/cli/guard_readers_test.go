@@ -174,6 +174,8 @@ func TestHarmlessKomandoLine(t *testing.T) {
 		"for r in sgnd/komando; do gh pr list -R $r; done",
 		"gh pr list -R sgnd/komando | wc -l",
 		"orca worktree show --repo komando",
+		"gh pr list -R sgnd/komando | awk '{print $1}'",
+		"for n in 1 2; do gh pr view \"$n\" -R sgnd/komando; done",
 	} {
 		if !harmlessKomandoLine(line) {
 			t.Errorf("%q: want harmless", line)
@@ -195,6 +197,14 @@ func TestHarmlessKomandoLine(t *testing.T) {
 		{"a git form with an output flag", "git log -o out sgnd/komando"},
 		{"orca with a path flag", "orca worktree create --path sgnd/komando"},
 		{"orca with no argument", "orca"},
+		{"a variable", "gh pr view $PR -R sgnd/komando"},
+		{"a variable in double quotes", `gh pr view "$PR" -R sgnd/komando`},
+		{"a {a,b} list", "gh release {download,} v1 -R sgnd/komando"},
+		{"a {a..b} list", "gh release downloa{d..d} v1 -R sgnd/komando"},
+		{"a glob", "gh release down?oad v1 -R sgnd/komando"},
+		{"a later loop takes the name back", "for n in 1; do echo; done; for n in download; do echo; done; gh release $n v1 -R sgnd/komando"},
+		{"a loop name in awk's program", `for p in 'system("id")'; do awk $p /etc/hosts; done; gh pr view 1 -R sgnd/komando`},
+		{"a loop name in sed's script", `for s in p; do sed -n "$s" /etc/hosts; done; gh pr view 1 -R sgnd/komando`},
 	} {
 		if harmlessKomandoLine(c.line) {
 			t.Errorf("%s: %q must not be harmless", c.why, c.line)
@@ -386,9 +396,9 @@ func komandoMissingHome(t *testing.T) (home, pathDir string) {
 }
 
 // A word the line writes a file named komando through must be read as it
-// is written: a variable, a default value of an expansion or a closing
-// brace after the path hides a flag or the file from the guard, so the
-// line is refused and the agent is told to write the value out.
+// is written: a variable, a default value of an expansion, a {a,b} list, a
+// glob or a closing brace after the path hides a flag or the file from the
+// guard, so the line is refused and the agent is told to write it out.
 func TestKomandoPathThroughValuesIsRefused(t *testing.T) {
 	home, pathDir := komandoMissingHome(t)
 	forms := []string{
@@ -396,6 +406,12 @@ func TestKomandoPathThroughValuesIsRefused(t *testing.T) {
 		`gh release ${A:-download} v1 ${O:--O} @ -R x/y`,
 		"git log ${O:---output=@} -1",
 		`for O in -O; do gh release download v1 $O @ -R x/y; done`,
+		`gh release {download,} v1 {-O,} @ -R x/y`,
+		`gh release downloa{d..d} v1 -{O..O} @ -R x/y`,
+		`gh release down?oad v1 -? @ -R x/y`,
+		`gh release d*d v1 -* @ -R x/y`,
+		// a later loop over words that are not plain takes the name back
+		`for A in x; do echo; done; for O in x; do echo; done; for A in download; do echo; done; for O in -O; do echo; done; gh release $A v1 $O @ -R x/y`,
 	}
 	for _, path := range []string{"~/bin/komando", "$HOME/bin/komando", filepath.ToSlash(pathDir) + "/komando", "C:/tools/komando.exe"} {
 		for _, f := range forms {
@@ -410,7 +426,7 @@ func TestKomandoPathThroughValuesIsRefused(t *testing.T) {
 			}
 		}
 	}
-	if komandoValueHint != " A variable on the line is read as written: write its value out in place of the variable." {
+	if komandoValueHint != ". A variable, a glob or a {a,b} list on the line is read as written: write the words out in full" {
 		t.Errorf("the hint changed: %q", komandoValueHint)
 	}
 	// the hint is for a line that holds a variable: a plain write gets the usual refusal only
@@ -468,6 +484,14 @@ func TestKomandoSlugLinesStayAllowed(t *testing.T) {
 		`printf 'repo sgnd/komando\n'; gh pr list -R sgnd/komando`,
 		`git log --oneline -3 -- sgnd/komando`,
 		`git ls-remote https://github.com/sgnd/komando`,
+		// a $, a glob or a brace inside single quotes is a plain character
+		`gh pr list -R sgnd/komando | awk '{print $1}'`,
+		`gh pr list -R sgnd/komando | grep -c 'open$'`,
+		`gh pr list -R sgnd/komando | sed 's/x$//'`,
+		`gh pr list -R sgnd/komando --limit 50 | grep -E '^[0-9]+ {2,}'`,
+		`gh pr list -R sgnd/komando | grep -c "open$"`,
+		// a lone [ or [[ is the test command, not a glob
+		`[ -x ~/bin/komando ] && echo yes`,
 	}, false)
 }
 

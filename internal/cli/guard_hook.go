@@ -674,14 +674,14 @@ func checkWholeLine(line string) guardDecision {
 // komandoNamedWhy is guardSelfWhy's reason for a file named komando.
 const komandoNamedWhy = "a program named komando, which a guard hook could run in place of komando"
 
-// komandoValueHint tells an agent what to do when a variable on the line
-// keeps harmlessKomandoLine from clearing a word named komando.
-const komandoValueHint = " A variable on the line is read as written: write its value out in place of the variable."
+// komandoValueHint tells an agent what to do when a word the shell changes
+// (lineExpands) keeps harmlessKomandoLine from clearing a word named komando.
+const komandoValueHint = ". A variable, a glob or a {a,b} list on the line is read as written: write the words out in full"
 
-// valueHint is komandoValueHint when why is komandoNamedWhy and the line
-// holds a variable or an expansion, else "".
+// valueHint is komandoValueHint when why is komandoNamedWhy and a word of
+// the line changes before its program sees it (lineExpands), else "".
 func valueHint(line, why string) string {
-	if why == komandoNamedWhy && strings.Contains(line, "$") {
+	if why == komandoNamedWhy && lineExpands(line) {
 		return komandoValueHint
 	}
 	return ""
@@ -750,11 +750,12 @@ func checkGuardFiles(cl *call, line, seg, prog string, args []string, home, cwd,
 	if d := checkSelfWrite(cl, line, seg, base, args, home, cwd, run); d.Deny || prog == "" || readOnlyPrograms[base] {
 		return d
 	}
+	whole := line
 	line = lineForOthers(line, seg)
 	if _, ok := readerArgs(base, args); ok {
-		return checkGuardFileNamed(cl, lineWithoutReadFiles(line), base, args, home, run)
+		return checkGuardFileNamed(cl, lineWithoutReadFiles(line), whole, base, args, home, run)
 	}
-	return checkGuardFileNamed(cl, line, base, args, home, run)
+	return checkGuardFileNamed(cl, line, whole, base, args, home, run)
 }
 
 // checkGuardFileNamed refuses a command that is not only a reader when its
@@ -762,8 +763,9 @@ func checkGuardFiles(cl *call, line, seg, prog string, args []string, home, cwd,
 // given to an interpreter (python3 -c "open('~/.claude/settings.json','w')"),
 // or in a variable a later command uses (f=~/.claude/settings.json; rm "$f").
 // Code given to an interpreter may not name komando at all: it can find the
-// program by name (shutil.which).
-func checkGuardFileNamed(cl *call, line, base string, args []string, home, cwd string) guardDecision {
+// program by name (shutil.which). Whether a word named komando that names no
+// file may stay is read from whole, the line as written with its quotes.
+func checkGuardFileNamed(cl *call, line, whole, base string, args []string, home, cwd string) guardDecision {
 	refuse := func(what, why string) guardDecision {
 		return deny("the line names %s and runs %s, which can change it; an AI agent does not change komando's guard: %s", what, base, selfWayOut(why))
 	}
@@ -776,9 +778,9 @@ func checkGuardFileNamed(cl *call, line, base string, args []string, home, cwd s
 			w = strings.ReplaceAll(w, `\`, "/")
 		}
 		p := guardPathAt(cl, w, home, cwd)
-		if why := guardSelfWhy(p); why != "" && !(why == komandoNamedWhy && komandoWordHarmless(line, p)) {
+		if why := guardSelfWhy(p); why != "" && !(why == komandoNamedWhy && komandoWordHarmless(whole, p)) {
 			d := refuse(m[1], why)
-			d.Reason += valueHint(line, why)
+			d.Reason += valueHint(whole, why)
 			return d
 		}
 	}
