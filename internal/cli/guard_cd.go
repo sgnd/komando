@@ -482,17 +482,17 @@ func fileOperands(base string, args []string) (marks []int, paths bool) {
 // guard cannot know.
 const lostReadWhy = "%s names a file in the folder a cd on this line moved to, which komando's guard cannot know before the line runs; read it by its full path"
 
-// lostOperand is the name v (the value of the word w, argument k) gives a
-// file a program reads in the folder cwd, and whether it is a file
-// operand (fileOperands' marks) there: only in a folder the guard cannot
-// know (lostDir), where a bare name may be a protected file. A name after
-// an option's letters (-fFILE, dd if=FILE) starts at its mark; checkReadWords
-// already read --file=FILE as FILE.
-func lostOperand(v, w, cwd string, k int, marks []int) (string, bool) {
+// lostOperand is the name v (the value of argument k) gives a file a
+// program reads in the folder cwd, and whether it is a file operand
+// (fileOperands' marks) there: only in a folder the guard cannot know
+// (lostDir), where a bare name may be a protected file. A name after an
+// option's letters (-fFILE, dd if=FILE) starts at its mark; a long
+// option's (--file=FILE) has mark 0, as checkReadWords reads it as FILE.
+func lostOperand(v, cwd string, k int, marks []int) (string, bool) {
 	if cwd != lostDir || k < 0 || k >= len(marks) || marks[k] < 0 {
 		return v, false
 	}
-	if at := marks[k]; at > 0 && !strings.HasPrefix(w, "--") && at <= len(v) {
+	if at := marks[k]; at > 0 && at <= len(v) {
 		return v[at:], true
 	}
 	return v, true

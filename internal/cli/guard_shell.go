@@ -606,7 +606,7 @@ func checkReadWords(cl *call, base string, words []string, globs []bool, args []
 				v = val // git --work-tree=DIR names DIR
 			}
 			glob := globs[j] && !strings.HasPrefix(w, "-") || v != w && wordHasGlob(v)
-			name, operand := lostOperand(v, w, wcwd, j-first, operands)
+			name, operand := lostOperand(v, wcwd, j-first, operands)
 			if !looksLikePath(v) && !glob && v != "environ" && !operand { // environ: /proc/PID/environ from a cd
 				continue
 			}
