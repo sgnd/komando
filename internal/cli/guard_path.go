@@ -391,7 +391,7 @@ func (v lineVars) shapesWord(cl *call, w, home, cwd string) (shapes []string, ok
 // protectedInUnknown are unknownWhy's reasons.
 const (
 	unknownName        = "names the file this line writes with a value komando's guard cannot read before the line runs; write to a file named on the line"
-	protectedInUnknown = "names a file of komando, a key or an AI agent's guard in a folder komando's guard cannot know before the line runs; write to a full path"
+	protectedInUnknown = "names a file of komando, a key, an AI agent's guard or one that runs at login in a folder komando's guard cannot know before the line runs; write to a full path"
 )
 
 // unknownWhy says why the written name s, its unknown parts written as
@@ -403,7 +403,7 @@ func unknownWhy(cl *call, s, home string) string {
 	}
 	parts := strings.Split(s[first:], "/")
 	for _, p := range parts[1:] {
-		if !strings.Contains(p, unknownOutput) && protectedName(cl, p, home) {
+		if !strings.Contains(p, unknownOutput) && writtenProtected(cl, p, home) {
 			return protectedInUnknown
 		}
 	}
@@ -419,7 +419,7 @@ func unknownWhy(cl *call, s, home string) string {
 	if end == "" {
 		return unknownName
 	}
-	if protectedName(cl, "*"+end, home) {
+	if writtenProtected(cl, "*"+end, home) {
 		return protectedInUnknown
 	}
 	return ""
