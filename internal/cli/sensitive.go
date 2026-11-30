@@ -132,13 +132,20 @@ func hiddenPattern(s string) string {
 	return strings.Join(parts, `[^\s"'\\,;&}]+`)
 }
 
+// dotSecretNames are the dot files sensitiveName counts by name; a home
+// folder's own (~/.netrc) are checked where they really are too
+// (secretPath).
+var dotSecretNames = []string{".env", ".pgpass", ".my.cnf", ".netrc", ".git-credentials", ".htpasswd", ".npmrc", ".pypirc"}
+
 // sensitiveName reports whether a file is a secret by its name: env files,
 // private keys, certificates' keys, password and credential stores.
 func sensitiveName(p string) bool {
 	b := foldCase(path.Base(strings.ReplaceAll(p, `\`, "/")))
+	if slices.Contains(dotSecretNames, b) {
+		return true
+	}
 	switch b {
-	case ".env", ".pgpass", ".my.cnf", ".netrc", ".git-credentials", ".htpasswd", ".npmrc", ".pypirc",
-		"credentials", "credentials.json", "credentials.yml", "credentials.yaml", "master.key",
+	case "credentials", "credentials.json", "credentials.yml", "credentials.yaml", "master.key",
 		"shadow", "gshadow", "shadow-", "id_rsa", "id_dsa", "id_ecdsa", "id_ed25519", "id_ecdsa_sk", "id_ed25519_sk",
 		"secrets.yml", "secrets.yaml", "secrets.json", "secret.yml", "secret.yaml", "vault.key", "vault.json", "wp-config.php":
 		return true
@@ -249,7 +256,7 @@ var protectedFiles struct {
 }
 
 func protectedFilesOf(cl *call, home string) []protectedFile {
-	dirs := protectedDirs(cl, home)
+	dirs := protectedPlaces(cl, home)
 	key := home + "\x00" + strings.Join(dirs, "\x00")
 	protectedFiles.Lock()
 	defer protectedFiles.Unlock()

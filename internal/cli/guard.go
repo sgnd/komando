@@ -99,6 +99,8 @@ func secretPath(cl *call, p, home string) string {
 	if isProcEnviron(p) {
 		return procEnv
 	}
+	stores, ssh, docker := homePlaces(home, credentialStores...), homePlaces(home, ".ssh")[0], homePlaces(home, ".docker/config.json")[0]
+	secretFiles := homePlaces(home, dotSecretNames...)
 	komandoDirs := []string{filepath.Join(home, ".komando"), store.Home()}
 	if h := cl.getenv("KOMANDO_HOME"); h != "" {
 		komandoDirs = append(komandoDirs, h)
@@ -129,21 +131,40 @@ func secretPath(cl *call, p, home string) string {
 			return komandoData
 		}
 	}
-	for _, d := range credentialStores {
-		if in(filepath.Join(home, d)) {
-			return "a credential store"
+	same := func(a, b string) bool {
+		if caseFoldFS {
+			b = foldCase(b)
+		}
+		return a == b
+	}
+	for _, st := range stores {
+		for _, d := range st.forms() {
+			if in(d) {
+				return st.why("a credential store", d)
+			}
 		}
 	}
 	base := filepath.Base(p)
-	if in(filepath.Join(home, ".ssh")) && filepath.Clean(p) != filepath.Join(home, ".ssh") {
-		switch {
-		case strings.HasSuffix(base, ".pub"), strings.HasPrefix(base, "known_hosts"), base == "config", base == "authorized_keys":
-			return ""
+	for _, d := range ssh.forms() {
+		if in(d) && !same(filepath.Clean(p), d) {
+			switch {
+			case strings.HasSuffix(base, ".pub"), strings.HasPrefix(base, "known_hosts"), base == "config", base == "authorized_keys":
+				return ""
+			}
+			return ssh.why("a private key", d)
 		}
-		return "a private key"
 	}
-	if p == filepath.Join(home, ".docker", "config.json") {
-		return "a credential store"
+	for _, d := range docker.forms() {
+		if same(p, d) {
+			return docker.why("a credential store", d)
+		}
+	}
+	for _, f := range secretFiles {
+		for _, d := range f.forms()[1:] {
+			if same(p, d) {
+				return f.why("a file that holds secrets", d) // ~/.netrc that is a link
+			}
+		}
 	}
 	if sensitiveName(p) {
 		return "a file that holds secrets"
@@ -179,7 +200,7 @@ func holdsProtected(cl *call, p, home string) bool {
 		return false
 	}
 	for _, q := range []string{filepath.Clean(p), realPath(p)} {
-		for _, d := range protectedDirs(cl, home) {
+		for _, d := range protectedPlaces(cl, home) {
 			if caseFoldFS {
 				q, d = foldCase(q), foldCase(d)
 			}
@@ -216,22 +237,6 @@ func secretWord(cl *call, w, home, cwd string, glob bool) string {
 		return hardLinkSecret(cl, p, home)
 	}
 	return ""
-}
-
-// realPath is p with its links followed, as far as the path exists, so
-// link/state.json counts when link leads to komando's folder: the real
-// path of the deepest folder of p that exists, and the rest of p. A
-// running check reads each folder once (linkEndOf).
-func realPath(p string) string {
-	if !filepath.IsAbs(p) {
-		return p
-	}
-	p = filepath.Clean(p)
-	e := linkEndOf(p)
-	if e.n == len(p) {
-		return e.real
-	}
-	return filepath.Join(e.real, p[e.n:])
 }
 
 // guardPathAt is guardPath, with a relative path joined to cwd when cwd is
@@ -286,7 +291,7 @@ func secretGlob(cl *call, w, home, cwd string) string {
 				}
 			}
 		}
-		for _, d := range protectedDirs(cl, home) {
+		for _, d := range protectedPlaces(cl, home) {
 			for _, q := range []string{p, realPath(p)} {
 				if c, ok := globUnder(q, d, home); ok {
 					if why := secretPath(cl, c, home); why != "" {
@@ -304,12 +309,69 @@ func secretGlob(cl *call, w, home, cwd string) string {
 var credentialStores = []string{".gnupg", ".password-store", ".aws", ".config/gcloud", ".azure", ".kube", "Library/Keychains"}
 
 func isCredentialStore(p, home string) bool {
-	for _, d := range credentialStores {
-		if d := filepath.Join(home, d); p == d || caseFoldFS && foldCase(p) == foldCase(d) {
-			return true
+	for _, st := range homePlaces(home, credentialStores...) {
+		for _, d := range st.forms() {
+			if p == d || caseFoldFS && foldCase(p) == foldCase(d) {
+				return true
+			}
 		}
 	}
 	return false
+}
+
+// homePlace is a protected entry of a home folder, as named and where it
+// really is: real is realPath of the entry, and home is the entry's path
+// written from home again (underHome), "" for each that is the named path.
+// A dotfiles manager makes ~/.aws a link to ~/dotfiles/aws, and a link to
+// a place not made yet leads there too: the guard checks the entry at each.
+type homePlace struct {
+	named, real, home string
+}
+
+// homePlaces are the entries rels (with /, under home) as homePlaces; a
+// running check resolves each set once (realPlaces).
+func homePlaces(home string, rels ...string) []homePlace {
+	named := make([]string, len(rels))
+	for i, r := range rels {
+		named[i] = filepath.Join(home, filepath.FromSlash(r))
+	}
+	reals := realPlaces(named)
+	places := make([]homePlace, len(rels))
+	for i, n := range named {
+		pl := homePlace{named: n}
+		// an entry is a link when it leads elsewhere than its name; a home
+		// that is a link on its own (/var is /private/var on macOS) is not
+		if r, h := reals[i], underHome(reals[i], home); r != n && h != n {
+			pl.real = r
+			if h != r {
+				pl.home = h
+			}
+		}
+		places[i] = pl
+	}
+	return places
+}
+
+// forms are the paths the entry is checked at: named, and where it really
+// is.
+func (pl homePlace) forms() []string {
+	f := []string{pl.named}
+	for _, r := range []string{pl.real, pl.home} {
+		if r != "" {
+			f = append(f, r)
+		}
+	}
+	return f
+}
+
+// why is the reason what for a path matched at the form d of the entry:
+// at the entry's name the reason alone, else with where the named entry
+// leads, so the refusal names the protected entry.
+func (pl homePlace) why(what, d string) string {
+	if d == pl.named || caseFoldFS && foldCase(d) == foldCase(pl.named) {
+		return what
+	}
+	return what + ": " + pl.named + " leads to " + d
 }
 
 // protectedDirs are the folders secretPath guards as a whole.
@@ -322,6 +384,25 @@ func protectedDirs(cl *call, home string) []string {
 		dirs = append(dirs, filepath.Join(home, d))
 	}
 	return dirs
+}
+
+// protectedPlaces are protectedDirs, each as named and where it really is
+// (realPath, and that written from home again): a folder that holds where
+// ~/.aws leads holds the credential store. A running check resolves them
+// once (realPlaces).
+func protectedPlaces(cl *call, home string) []string {
+	dirs := protectedDirs(cl, home)
+	out := slices.Clone(dirs)
+	for i, r := range realPlaces(dirs) {
+		if h := underHome(r, home); r != dirs[i] && h != dirs[i] {
+			for _, f := range []string{r, h} {
+				if !slices.Contains(out, f) {
+					out = append(out, f)
+				}
+			}
+		}
+	}
+	return out
 }
 
 // globUnder reports whether the glob p can match the folder dir or a path
@@ -613,12 +694,12 @@ func guardNameGlob(p string) string {
 	}
 	for dir, files := range hookSettingFiles {
 		if globName(base, dir) {
-			return "an AI agent's settings folder, which holds komando's guard hook"
+			return agentFolderWhy
 		}
 		if globName(parent, dir) {
 			for _, f := range files {
 				if globName(base, f) {
-					return "an AI agent's hook settings, which run komando's guard"
+					return hookFileWhy
 				}
 			}
 		}

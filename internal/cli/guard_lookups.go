@@ -10,8 +10,9 @@ import (
 
 // lookups keeps, while a guard check runs (beginLookups), what the check
 // reads from the system: where the existing part of a path ends and its
-// links lead (linkEndOf), a file's identity (statOf) and the komando
-// programs (guardPrograms). A
+// links lead (linkEndOf), what a link says (linkTextOf), where the
+// protected places really are (realPlaces), a file's identity (statOf)
+// and the komando programs (guardPrograms). A
 // check reads the same few paths again for every word of a line, and on
 // Windows each read is slow: following links opens every part of the
 // path, and the search for komando tries every PATH folder with every
@@ -29,6 +30,8 @@ var lookups struct {
 // lookupMemo is what the running checks read from the system.
 type lookupMemo struct {
 	ends     map[string]linkEnd
+	links    map[string]linkText
+	places   map[string][]string
 	stat     map[string]os.FileInfo
 	progs    []string
 	progsSet bool
@@ -39,7 +42,7 @@ type lookupMemo struct {
 func beginLookups() (end func()) {
 	lookups.mu.Lock()
 	if lookups.users == 0 {
-		lookups.memo = &lookupMemo{ends: map[string]linkEnd{}, stat: map[string]os.FileInfo{}}
+		lookups.memo = &lookupMemo{ends: map[string]linkEnd{}, links: map[string]linkText{}, places: map[string][]string{}, stat: map[string]os.FileInfo{}}
 		lookups.reads = 0
 	}
 	lookups.users++
@@ -177,7 +180,7 @@ func linkEndOf(p string) linkEnd {
 		}
 		q := p[:end]
 		if e.n == i && end < len(p) { // the folder above q exists; p itself was read above
-			if real, err := evalLinks(q); err == nil {
+			if real, ok := readPart(q); ok {
 				e = linkEnd{real, end}
 			}
 		}
@@ -199,4 +202,112 @@ func parentPath(p string) string {
 		return p[:root]
 	}
 	return p[:k]
+}
+
+// readPart is the real path of q, a path whose folder exists, and whether
+// q exists. A missing q costs one read, which also tells whether it is a
+// link to a place not made yet (linkTextOf).
+func readPart(q string) (string, bool) {
+	if !linkTextOf(q).exists {
+		return "", false
+	}
+	real, err := evalLinks(q)
+	return real, err == nil
+}
+
+// linkText is what the system holds at a path: whether anything is there,
+// and, for a symbolic link, the path it leads to as written in it.
+type linkText struct {
+	exists bool
+	to     string
+}
+
+// linkTextOf is the linkText of the clean absolute path p; a running check
+// reads each path once.
+func linkTextOf(p string) linkText {
+	return keptLookup(func(m *lookupMemo) map[string]linkText { return m.links }, p, readLinkText)
+}
+
+func readLinkText(p string) linkText {
+	countRead()
+	fi, err := os.Lstat(p)
+	if err != nil {
+		return linkText{}
+	}
+	if fi.Mode()&os.ModeSymlink == 0 {
+		return linkText{exists: true}
+	}
+	countRead()
+	to, err := os.Readlink(p)
+	if err != nil {
+		return linkText{exists: true}
+	}
+	return linkText{exists: true, to: to}
+}
+
+// maxLinkHops is how many links realPath follows to places not made yet
+// in one path, as Linux follows links (macOS stops at 32): a loop of links
+// ends there.
+const maxLinkHops = 40
+
+// realPath is p with its links followed as the system follows them when
+// it writes p, so link/state.json counts when link leads to komando's
+// folder: the real path of the deepest folder of p that exists, and the
+// rest of p. A link whose target is not there yet still leads to its
+// target, which writing through the link makes: the guard reads it there.
+// A running check reads each folder once (linkEndOf, linkTextOf).
+func realPath(p string) string {
+	hops := maxLinkHops
+	return realPathHops(p, &hops)
+}
+
+// realPathHops is realPath with the links it may still follow to places
+// not made yet; kernelPathHops shares them, so a link that leads through
+// itself ends too.
+func realPathHops(p string, hops *int) string {
+	if !filepath.IsAbs(p) {
+		return p
+	}
+	p = filepath.Clean(p)
+	for *hops > 0 {
+		*hops--
+		e := linkEndOf(p)
+		if e.n == len(p) {
+			return e.real
+		}
+		// the first part of p that is missing may be a link to a place not
+		// made yet
+		from := e.n
+		if from < len(p) && p[from] == filepath.Separator {
+			from++
+		}
+		end := len(p)
+		if k := strings.IndexByte(p[from:], filepath.Separator); k >= 0 {
+			end = from + k
+		}
+		to := linkTextOf(p[:end]).to
+		if to == "" {
+			return filepath.Join(e.real, p[e.n:])
+		}
+		if !filepath.IsAbs(to) {
+			to = e.real + string(filepath.Separator) + to
+		}
+		if hasDotDot(to) {
+			to = kernelPathHops(to, hops) // a .. goes up from where a link before it leads
+		}
+		p = filepath.Clean(to + p[end:])
+	}
+	return p
+}
+
+// realPlaces are the places paths really are (realPath), one for each
+// path in its order; a running check reads a set once.
+func realPlaces(paths []string) []string {
+	return keptLookup(func(m *lookupMemo) map[string][]string { return m.places }, strings.Join(paths, "\x00"), func(string) []string {
+		reals := make([]string, len(paths))
+		for i, p := range paths {
+			reals[i] = realPath(p)
+		}
+		return reals
+	})
 }

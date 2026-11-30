@@ -2,6 +2,7 @@ package cli
 
 import (
 	"errors"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -33,6 +34,19 @@ var writeProtectedDirs = []string{
 	".zshrc", ".zshenv", ".zprofile", ".zlogin", ".bashrc", ".bash_profile", ".bash_login", ".profile",
 	"Library/LaunchAgents", ".config/systemd/user", ".config/autostart",
 	".claude", ".codex", ".gemini", ".cursor", ".agents",
+}
+
+// writeProtectedEntries are writeProtectedDirs and the AI agents' hook
+// settings files in them: a hook settings file that is a link on its own
+// (a dotfiles repo) leads out of its agent's folder.
+func writeProtectedEntries() []string {
+	entries := slices.Clone(writeProtectedDirs)
+	for _, dir := range slices.Sorted(maps.Keys(hookSettingFiles)) {
+		for _, f := range hookSettingFiles[dir] {
+			entries = append(entries, dir+"/"+f)
+		}
+	}
+	return entries
 }
 
 // dotDotThroughLink is localWriteProtected's reason for a path whose ..
@@ -67,13 +81,22 @@ func localWriteProtected(cl *call, p string) string {
 	}
 	var komandoDirs, otherDirs []string
 	komandoDirs = withReal(komandoDirs, store.Home(), cl.getenv("KOMANDO_HOME"))
+	entryOf := map[string]string{} // a place a protected entry really is, and the entry
 	for _, home := range guardHomes() {
 		komandoDirs = withReal(komandoDirs, filepath.Join(home, ".komando"))
-		for _, d := range writeProtectedDirs {
-			otherDirs = withReal(otherDirs, filepath.Join(home, filepath.FromSlash(d)))
+		for _, pl := range homePlaces(home, writeProtectedEntries()...) {
+			for _, d := range pl.forms() {
+				otherDirs = append(otherDirs, d)
+				if d != pl.named {
+					entryOf[d] = pl.named
+				}
+			}
 		}
 	}
 	otherWhy := func(d string) string {
+		if named, ok := entryOf[d]; ok {
+			return "in " + d + " (where " + named + " leads), which holds keys, credentials, what runs at login or an AI agent's settings"
+		}
 		return "in " + d + ", which holds keys, credentials, what runs at login or an AI agent's settings"
 	}
 	in := func(p, d string) bool {
@@ -366,7 +389,7 @@ func touchesProtected(cl *call, p, home string, vars lineVars) bool {
 		if secretPath(cl, q, home) != "" || holdsProtected(cl, q, home) || holdsGuardFiles(q, home, vars) || guardSelfWhy(q) != "" {
 			return true
 		}
-		for _, d := range protectedDirs(cl, home) {
+		for _, d := range protectedPlaces(cl, home) {
 			if q == d || caseFoldFS && foldCase(q) == foldCase(d) {
 				return true
 			}
@@ -402,9 +425,17 @@ func holdsGuardFiles(p, home string, vars lineVars) bool {
 		}
 	}
 	inUse, known := vars.agentFolders()
-	for dir := range hookSettingFiles {
-		if pathIn(fold(filepath.Join(home, dir)), fold(p)) {
-			return true
+	for dir, files := range hookSettingFiles {
+		rels := []string{dir}
+		for _, f := range files {
+			rels = append(rels, dir+"/"+f)
+		}
+		for _, pl := range homePlaces(home, rels...) {
+			for _, d := range pl.forms() {
+				if pathIn(fold(d), fold(p)) {
+					return true // the agent's folder or hook file, where it really is too
+				}
+			}
 		}
 		if _, err := os.Lstat(filepath.Join(p, dir)); err == nil && !known {
 			return true

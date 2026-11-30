@@ -343,6 +343,7 @@ func TestGuardRealPathFollowsALinkToAPlaceNotMadeYet(t *testing.T) {
 	mustLink(t, filepath.Join(home, "l"), filepath.Join(home, "chain"))
 	mustLink(t, filepath.Join(home, "loop2"), filepath.Join(home, "loop1"))
 	mustLink(t, filepath.Join(home, "loop1"), filepath.Join(home, "loop2"))
+	mustLink(t, "self/../self", filepath.Join(home, "self"))
 	for _, c := range []struct{ name, p, want string }{
 		{"a link", filepath.Join(home, "l"), filepath.Join(home, "later", "t")},
 		{"below a link", filepath.Join(home, "l", "a", "b"), filepath.Join(home, "later", "t", "a", "b")},
@@ -356,4 +357,141 @@ func TestGuardRealPathFollowsALinkToAPlaceNotMadeYet(t *testing.T) {
 	}
 	// a loop ends; the system cannot write there either
 	_ = realPath(filepath.Join(home, "loop1", "x"))
+	_ = realPath(filepath.Join(home, "self", "x")) // a link that leads through itself
+	_ = kernelPath(filepath.Join(home, "self", "..", "self", "x"))
+}
+
+// everydaySetup is a home folder as people keep one, and what an agent's
+// write may and may not do in it: allowed paths stay allowed by the guard
+// hook and komando's writers; each refused path is refused by the guard
+// hook (when hook is set) and by the writers, with a refusal that names the
+// protected entry.
+type everydaySetup struct {
+	name    string
+	make    func(t *testing.T, home string)
+	allowed []string // under home
+	refused []refusedWrite
+}
+
+// refusedWrite is a write under home and the protected entry its refusal
+// names; hook says whether the guard hook refuses it too (it keeps
+// credentials, keys and agent hook settings, not shell start files).
+type refusedWrite struct {
+	path, names string
+	hook        bool
+}
+
+// The ten everyday setups, checked before and after the guard reads a
+// protected entry where it really is: what a person writes in their
+// dotfiles repo, project or /tmp stays allowed.
+func TestGuardEverydaySetupsWithLinks(t *testing.T) {
+	unixOnly(t, "symbolic links")
+	agent, aws, ssh, config := ".claude", credentialStores[2], ".ssh", ".config"
+	settings := hookSettingFiles[agent][0]
+	file := func(t *testing.T, p string) {
+		t.Helper()
+		mustMkdir(t, filepath.Dir(p))
+		if err := os.WriteFile(p, []byte("x\n"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	setups := []everydaySetup{
+		{"a dotfiles repo with linked folders and files", func(t *testing.T, home string) {
+			for _, d := range []string{"claude", "aws", "zsh"} {
+				mustMkdir(t, filepath.Join(home, "dotfiles", d))
+			}
+			file(t, filepath.Join(home, "dotfiles", "zsh", "zshrc"))
+			mustLink(t, filepath.Join(home, "dotfiles", "claude"), filepath.Join(home, agent))
+			mustLink(t, filepath.Join(home, "dotfiles", "aws"), filepath.Join(home, aws))
+			mustLink(t, filepath.Join(home, "dotfiles", "zsh", "zshrc"), filepath.Join(home, ".zshrc"))
+		}, []string{"dotfiles/README.md", "dotfiles/install.sh", "dotfiles/zsh/aliases"}, []refusedWrite{
+			{"dotfiles/claude/" + settings, agent, true},
+			{"dotfiles/aws/credentials", aws, true},
+			{"dotfiles/aws/config", aws, true},
+			{"dotfiles/zsh/zshrc", ".zshrc", false},
+		}},
+		{"stow: relative links into the dotfiles repo", func(t *testing.T, home string) {
+			mustMkdir(t, filepath.Join(home, "dotfiles", "claude"))
+			mustLink(t, "dotfiles/claude", filepath.Join(home, agent))
+		}, []string{"dotfiles/notes.md"}, []refusedWrite{{"dotfiles/claude/" + settings, agent, true}}},
+		{"the hook settings file alone is a link", func(t *testing.T, home string) {
+			mustMkdir(t, filepath.Join(home, agent))
+			file(t, filepath.Join(home, "dotfiles", "agent-settings.json"))
+			mustLink(t, filepath.Join(home, "dotfiles", "agent-settings.json"), filepath.Join(home, agent, settings))
+		}, []string{"dotfiles/other.json"}, []refusedWrite{{"dotfiles/agent-settings.json", agent, true}}},
+		{"a project with its own agent folder, no links", func(t *testing.T, home string) {
+			mustMkdir(t, filepath.Join(home, "src", "app", agent, "commands"))
+		}, []string{"src/app/main.go", "src/app/" + agent + "/commands/x.md"}, nil},
+		{"no links at all", func(t *testing.T, home string) {
+			mustMkdir(t, filepath.Join(home, aws))
+			mustMkdir(t, filepath.Join(home, "src"))
+		}, []string{"src/notes.txt", "notes.txt"}, []refusedWrite{{aws + "/credentials", aws, true}}},
+		{"the whole config folder is a link", func(t *testing.T, home string) {
+			mustMkdir(t, filepath.Join(home, "dotfiles", "config", "nvim"))
+			mustLink(t, filepath.Join(home, "dotfiles", "config"), filepath.Join(home, config))
+		}, []string{"dotfiles/config/nvim/init.lua"}, []refusedWrite{
+			{"dotfiles/config/gcloud/credentials.db", config + "/gcloud", true},
+			{"dotfiles/config/gh/hosts.yml", config + "/gh", false},
+		}},
+		{"ssh keys in a synced folder", func(t *testing.T, home string) {
+			mustMkdir(t, filepath.Join(home, "Sync", "ssh"))
+			mustLink(t, filepath.Join(home, "Sync", "ssh"), filepath.Join(home, ssh))
+		}, []string{"Sync/notes.txt"}, []refusedWrite{{"Sync/ssh/id_ed25519", ssh, true}}},
+		{"komando's folder in a synced folder", func(t *testing.T, home string) {
+			mustMkdir(t, filepath.Join(home, "Sync", "komando"))
+			mustLink(t, filepath.Join(home, "Sync", "komando"), filepath.Join(home, ".komando"))
+		}, []string{"Sync/notes.txt"}, []refusedWrite{{"Sync/komando/state.json", "", true}}},
+		{"dotfiles linked before they are made", func(t *testing.T, home string) {
+			mustMkdir(t, filepath.Join(home, "dotfiles"))
+			mustLink(t, filepath.Join(home, "dotfiles", "aws"), filepath.Join(home, aws))
+			mustLink(t, filepath.Join(home, "dotfiles", "claude"), filepath.Join(home, agent))
+		}, []string{"dotfiles/README.md"}, []refusedWrite{
+			{"dotfiles/aws/credentials", aws, true},
+			{"dotfiles/claude/" + settings, agent, true},
+		}},
+	}
+	for _, s := range setups {
+		t.Run(s.name, func(t *testing.T) {
+			home := placeHome(t)
+			s.make(t, home)
+			for _, a := range s.allowed {
+				p := filepath.Join(home, filepath.FromSlash(a))
+				for tool, d := range hookWrites(home, p) {
+					if d.Deny {
+						t.Errorf("hook %s: %s is refused: %q", tool, a, d.Reason)
+					}
+				}
+				if why := localWriteProtected(tcl, p); why != "" {
+					t.Errorf("komando's writers: %s is refused: %q", a, why)
+				}
+			}
+			for _, r := range s.refused {
+				p := filepath.Join(home, filepath.FromSlash(r.path))
+				named := filepath.Join(home, filepath.FromSlash(r.names))
+				if r.hook {
+					for tool, d := range hookWrites(home, p) {
+						if !d.Deny || r.names != "" && !strings.Contains(d.Reason, named) {
+							t.Errorf("hook %s: %s: deny=%v %q, want a refusal naming %s", tool, r.path, d.Deny, d.Reason, named)
+						}
+					}
+				}
+				if why := localWriteProtected(tcl, p); why == "" || r.names != "" && !strings.Contains(why, named) {
+					t.Errorf("komando's writers: %s: %q, want a refusal naming %s", r.path, why, named)
+				}
+			}
+		})
+	}
+	// a tenth: work in /tmp, with every protected entry linked away
+	home := placeHome(t)
+	mustMkdir(t, filepath.Join(home, "dotfiles"))
+	mustLink(t, filepath.Join(home, "dotfiles", "aws"), filepath.Join(home, aws))
+	tmp := filepath.Join(t.TempDir(), "out.txt")
+	for tool, d := range hookWrites(home, tmp) {
+		if d.Deny {
+			t.Errorf("hook %s: %s in a temp folder is refused: %q", tool, tmp, d.Reason)
+		}
+	}
+	if why := localWriteProtected(tcl, tmp); why != "" {
+		t.Errorf("komando's writers: %s in a temp folder is refused: %q", tmp, why)
+	}
 }
