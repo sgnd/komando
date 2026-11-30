@@ -2,8 +2,10 @@ package term
 
 import (
 	"errors"
+	"os"
 	"testing"
 	"time"
+	"unicode/utf16"
 )
 
 // The tests below run the Windows console input logic against a fake
@@ -13,13 +15,15 @@ import (
 // fakeEvent is one record in the fake console's input queue.
 type fakeEvent struct {
 	kind consoleEventKind
-	b    byte // for a character: the byte the console would give a read
+	u    uint16 // for a character: the UTF-16 unit the console gives a read
 }
 
+// chars are the records of typing s: one per UTF-16 unit, as the console
+// makes them (a character outside the basic plane is two).
 func chars(s string) []fakeEvent {
 	var evs []fakeEvent
-	for i := 0; i < len(s); i++ {
-		evs = append(evs, fakeEvent{kind: eventChar, b: s[i]})
+	for _, u := range utf16.Encode([]rune(s)) {
+		evs = append(evs, fakeEvent{kind: eventChar, u: u})
 	}
 	return evs
 }
@@ -30,7 +34,6 @@ func chars(s string) []fakeEvent {
 type fakeConsole struct {
 	t        *testing.T
 	mode     uint32
-	cp       uint32
 	queue    []fakeEvent
 	arrivals [][]fakeEvent // what the next waits bring, in order
 	size     [2]int
@@ -38,15 +41,18 @@ type fakeConsole struct {
 
 	modeErr   error // GetConsoleMode fails: not a console
 	setErr    func(mode uint32) error
-	cpSetErr  error
 	modeSets  []uint32
-	cpSets    []uint32
 	waits     []time.Duration
 	waitDelay time.Duration
 	reads     int
 	drops     []int
-	readEmpty bool // a read gives no bytes and no error: the console closed
+	readEmpty bool // a read gives no characters and no error: the console closed
+	readMax   int  // most units one read gives; 0 means all that wait
+	outBack   int  // how often the output mode was put back
+	stuck     int  // waits in a row that found records still in the queue
 }
+
+func (f *fakeConsole) restoreOut() { f.outBack++ }
 
 func (f *fakeConsole) InputMode() (uint32, error) { return f.mode, f.modeErr }
 
@@ -58,17 +64,6 @@ func (f *fakeConsole) SetInputMode(m uint32) error {
 	}
 	f.mode = m
 	f.modeSets = append(f.modeSets, m)
-	return nil
-}
-
-func (f *fakeConsole) CodePage() (uint32, error) { return f.cp, nil }
-
-func (f *fakeConsole) SetCodePage(cp uint32) error {
-	if f.cpSetErr != nil {
-		return f.cpSetErr
-	}
-	f.cp = cp
-	f.cpSets = append(f.cpSets, cp)
 	return nil
 }
 
@@ -92,8 +87,15 @@ func (f *fakeConsole) WaitInput(d time.Duration) (bool, error) {
 		time.Sleep(f.waitDelay)
 	}
 	if len(f.queue) > 0 {
+		// the logic took every record it could before it waited: a wait
+		// that finds some means a record was not taken. The real console
+		// would wake at once, for ever; fail here instead of hanging.
+		if f.stuck++; f.stuck > 3 {
+			f.t.Fatalf("waited %d times in a row with records still in the queue: the logic does not take them", f.stuck)
+		}
 		return true, nil
 	}
+	f.stuck = 0
 	if len(f.arrivals) > 0 {
 		f.queue = append(f.queue, f.arrivals[0]...)
 		f.arrivals = f.arrivals[1:]
@@ -102,7 +104,7 @@ func (f *fakeConsole) WaitInput(d time.Duration) (bool, error) {
 	return false, nil // time ran out
 }
 
-func (f *fakeConsole) ReadInput(b []byte) (int, error) {
+func (f *fakeConsole) ReadChars(u []uint16) (int, error) {
 	f.reads++
 	if f.readEmpty {
 		return 0, nil
@@ -111,9 +113,13 @@ func (f *fakeConsole) ReadInput(b []byte) (int, error) {
 		f.t.Errorf("read with no character first in the queue: on a console this read blocks")
 		return 0, errors.New("would block")
 	}
+	limit := len(u)
+	if f.readMax > 0 {
+		limit = min(limit, f.readMax)
+	}
 	n := 0
-	for n < len(b) && len(f.queue) > 0 && f.queue[0].kind == eventChar {
-		b[n] = f.queue[0].b
+	for n < limit && len(f.queue) > 0 && f.queue[0].kind == eventChar {
+		u[n] = f.queue[0].u
 		f.queue = f.queue[1:]
 		n++
 	}
@@ -125,8 +131,10 @@ func (f *fakeConsole) WindowSize() (int, int, error) { return f.size[0], f.size[
 const cookedMode = consProcessedInput | consLineInput | consEchoInput | consQuickEdit | consInsertMode | 0x100
 
 func newFake(t *testing.T) *fakeConsole {
-	return &fakeConsole{t: t, mode: cookedMode, cp: 437, size: [2]int{80, 24}}
+	return &fakeConsole{t: t, mode: cookedMode, size: [2]int{80, 24}}
 }
+
+func (f *fakeConsole) open() (*winConsole, error) { return openWinConsole(f, f.restoreOut) }
 
 // Raw mode: no line editing, no echo, no Ctrl-C handling by the console
 // (Ctrl-C arrives as a key), no mouse, no quick-edit selection; escape
@@ -153,42 +161,28 @@ func TestRawInputMode(t *testing.T) {
 
 func TestWinConsoleRawAndRestore(t *testing.T) {
 	f := newFake(t)
-	c, err := openWinConsole(f)
+	c, err := f.open()
 	if err != nil {
 		t.Fatal(err)
 	}
 	if f.mode != rawInputMode(cookedMode) {
 		t.Errorf("mode after open = %#x, want raw %#x", f.mode, rawInputMode(cookedMode))
 	}
-	if f.cp != cpUTF8 {
-		t.Errorf("code page after open = %d, want %d: typed text would be mangled", f.cp, cpUTF8)
-	}
 	c.restore()
 	c.restore()
-	if f.mode != cookedMode || f.cp != 437 {
-		t.Errorf("after restore mode %#x code page %d, want %#x and 437", f.mode, f.cp, cookedMode)
+	if f.mode != cookedMode {
+		t.Errorf("after restore mode %#x, want %#x", f.mode, cookedMode)
 	}
 	if len(f.modeSets) != 2 {
 		t.Errorf("mode set %d times, want 2 (raw, then back once): %#x", len(f.modeSets), f.modeSets)
 	}
-}
-
-// A console already on UTF-8 keeps its code page: nothing to put back.
-func TestWinConsoleKeepsUTF8CodePage(t *testing.T) {
-	f := newFake(t)
-	f.cp = cpUTF8
-	c, err := openWinConsole(f)
-	if err != nil {
-		t.Fatal(err)
-	}
-	c.restore()
-	if len(f.cpSets) != 0 {
-		t.Errorf("code page set %v on a console already on UTF-8", f.cpSets)
+	if f.outBack != 1 {
+		t.Errorf("the output mode was put back %d times, want once: escape sequences would stay on", f.outBack)
 	}
 }
 
 // What cannot be turned on says ErrNoScreen and leaves the console as it
-// was: komando then asks in lines.
+// was, input and output: komando then asks in lines.
 func TestWinConsoleOpenRefusals(t *testing.T) {
 	notConsole := newFake(t)
 	notConsole.modeErr = errors.New("the handle is not a console")
@@ -201,18 +195,150 @@ func TestWinConsoleOpenRefusals(t *testing.T) {
 		return nil
 	}
 
-	noUTF8 := newFake(t)
-	noUTF8.cpSetErr = errors.New("code page refused")
-
-	for name, f := range map[string]*fakeConsole{"not a console": notConsole, "old console": oldConsole, "no UTF-8": noUTF8} {
+	for name, f := range map[string]*fakeConsole{"not a console": notConsole, "old console": oldConsole} {
 		saved := f.mode
-		c, err := openWinConsole(f)
+		c, err := f.open()
 		if !errors.Is(err, ErrNoScreen) || c != nil {
 			t.Errorf("%s: got %v, %v, want ErrNoScreen", name, c, err)
 		}
 		if f.mode != saved {
 			t.Errorf("%s: mode left at %#x, was %#x", name, f.mode, saved)
 		}
+		if f.outBack != 1 {
+			t.Errorf("%s: the output mode was put back %d times, want once", name, f.outBack)
+		}
+	}
+}
+
+// Text outside ASCII reaches the decoder as UTF-8: the console gives
+// UTF-16 and the logic converts it. A character outside the basic plane is
+// two units; if the two come in separate reads, the first waits for the
+// second; if the second never comes, the half is a replacement character,
+// never an end of the screen.
+func TestWinConsoleText(t *testing.T) {
+	const replacement = "\ufffd"
+	for _, tc := range []struct {
+		name    string
+		queue   []fakeEvent
+		arrival []fakeEvent // what comes during the wait after the first read
+		readMax int
+		want    string
+	}{
+		{"two-byte letter", chars("é"), nil, 0, "é"},
+		{"three-byte character", chars("世"), nil, 0, "世"},
+		{"emoji, both units in one read", chars("😀"), nil, 0, "😀"},
+		{"emoji, units in separate reads", chars("😀"), nil, 1, "😀"},
+		{"emoji, second unit comes later", chars("😀")[:1], chars("😀")[1:], 0, "😀"},
+		{"a lone high half is a replacement", chars("😀")[:1], nil, 0, replacement},
+		{"a lone low half is a replacement", chars("😀")[1:], nil, 0, replacement},
+		// the half waits for the next read, where it turns into a replacement
+		{"a high half that ends a read waits for the next one", append(chars("a"), chars("😀")[0]), chars("b"), 0, "a" + replacement + "b"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			f := newFake(t)
+			f.queue = tc.queue
+			f.readMax = tc.readMax
+			if tc.arrival != nil {
+				f.arrivals = [][]fakeEvent{tc.arrival}
+			}
+			c, _ := f.open()
+			var got []byte
+			for range 6 {
+				ready, _, err := c.wait(EscWait)
+				if err != nil {
+					t.Fatal(err)
+				}
+				if !ready {
+					break
+				}
+				buf := make([]byte, 64)
+				n, err := c.read(buf)
+				if err != nil {
+					t.Fatalf("read: %v: a half of a character must not end the screen", err)
+				}
+				got = append(got, buf[:n]...)
+			}
+			if string(got) != tc.want {
+				t.Errorf("read %q, want %q", got, tc.want)
+			}
+		})
+	}
+}
+
+// Through the decoder: a person types a letter with an accent, a
+// character of another script, and an emoji; each is one key.
+func TestWinConsoleTextKeys(t *testing.T) {
+	for _, r := range []rune{'é', '世', '😀'} {
+		f := newFake(t)
+		f.queue = chars(string(r))
+		f.readMax = 1
+		c, _ := f.open()
+		if got := nextKey(t, c); got != (Key{Kind: KeyRune, Rune: r}) {
+			t.Errorf("%q gave %+v", string(r), got)
+		}
+	}
+}
+
+// A zero read with no error is a console that closed: the screen ends.
+func TestWinConsoleClosedConsoleReadsNothing(t *testing.T) {
+	f := newFake(t)
+	f.queue = chars("x")
+	f.readEmpty = true
+	c, _ := f.open()
+	n, err := c.read(make([]byte, 16))
+	if n != 0 || err != nil {
+		t.Errorf("read = %d, %v, want 0, nil (Screen.ReadKey turns that into io.EOF)", n, err)
+	}
+}
+
+// A resize that comes while a half of a character waits for its other
+// half is not lost: the next wait reports it.
+func TestWinConsoleResizeDuringHalfCharacter(t *testing.T) {
+	f := newFake(t)
+	f.queue = chars("😀")[:1]
+	f.arrivals = [][]fakeEvent{{{kind: eventResize}}, chars("😀")[1:]}
+	c, _ := f.open()
+	if ready, _, _ := c.wait(EscWait); !ready {
+		t.Fatal("no character")
+	}
+	buf := make([]byte, 16)
+	n, _ := c.read(buf)
+	if string(buf[:n]) != "😀" {
+		t.Errorf("read %q, want the emoji", buf[:n])
+	}
+	if _, resized, _ := c.wait(0); !resized {
+		t.Error("the resize that came during the read was lost")
+	}
+}
+
+// What the signal watcher does: on a signal the console is put back first,
+// then the process ends; with no signal, a stop ends the watcher and
+// nothing is put back or ended.
+func TestWatchEnd(t *testing.T) {
+	sigs := make(chan os.Signal, 1)
+	stop := make(chan struct{})
+	var order []string
+	done := make(chan struct{})
+	go func() {
+		watchEnd(sigs, stop, func() { order = append(order, "restore") }, func(os.Signal) { order = append(order, "end") })
+		close(done)
+	}()
+	sigs <- os.Interrupt
+	<-done
+	if len(order) != 2 || order[0] != "restore" || order[1] != "end" {
+		t.Errorf("on a signal: %v, want restore then end", order)
+	}
+
+	order = nil
+	done = make(chan struct{})
+	go func() {
+		watchEnd(sigs, stop, func() { order = append(order, "restore") }, func(os.Signal) { order = append(order, "end") })
+		close(done)
+	}()
+	close(stop)
+	<-done
+	if len(order) != 0 {
+		t.Errorf("on stop: %v, want nothing", order)
 	}
 }
 
@@ -222,7 +348,7 @@ func TestWinConsoleOpenRefusals(t *testing.T) {
 func TestWinConsoleWaitIgnoresFocusAndMouse(t *testing.T) {
 	f := newFake(t)
 	f.queue = []fakeEvent{{kind: eventOther}, {kind: eventOther}}
-	c, _ := openWinConsole(f)
+	c, _ := f.open()
 	ready, resized, err := c.wait(0)
 	if ready || resized || err != nil {
 		t.Fatalf("wait = %v %v %v, want nothing ready", ready, resized, err)
@@ -238,7 +364,7 @@ func TestWinConsoleWaitIgnoresFocusAndMouse(t *testing.T) {
 func TestWinConsoleWaitThenRead(t *testing.T) {
 	f := newFake(t)
 	f.queue = append([]fakeEvent{{kind: eventOther}}, chars("\x1b[A")...)
-	c, _ := openWinConsole(f)
+	c, _ := f.open()
 	ready, resized, err := c.wait(time.Second)
 	if !ready || resized || err != nil {
 		t.Fatalf("wait = %v %v %v, want ready", ready, resized, err)
@@ -254,7 +380,7 @@ func TestWinConsoleWaitThenRead(t *testing.T) {
 func TestWinConsoleWaitKeepsWaitingAfterFocus(t *testing.T) {
 	f := newFake(t)
 	f.arrivals = [][]fakeEvent{{{kind: eventOther}}, chars("x")}
-	c, _ := openWinConsole(f)
+	c, _ := f.open()
 	ready, _, err := c.wait(-1)
 	if !ready || err != nil {
 		t.Fatalf("wait = %v, %v, want ready", ready, err)
@@ -272,7 +398,7 @@ func TestWinConsoleWaitKeepsWaitingAfterFocus(t *testing.T) {
 func TestWinConsoleResize(t *testing.T) {
 	f := newFake(t)
 	f.queue = []fakeEvent{{kind: eventResize}, {kind: eventResize}}
-	c, _ := openWinConsole(f)
+	c, _ := f.open()
 	ready, resized, err := c.wait(time.Second)
 	if ready || !resized || err != nil {
 		t.Fatalf("wait = %v %v %v, want resized only", ready, resized, err)
@@ -297,7 +423,7 @@ func TestWinConsoleResize(t *testing.T) {
 // idle limit work).
 func TestWinConsoleWaitTimesOut(t *testing.T) {
 	f := newFake(t)
-	c, _ := openWinConsole(f)
+	c, _ := f.open()
 	ready, resized, err := c.wait(50 * time.Millisecond)
 	if ready || resized || err != nil {
 		t.Errorf("wait = %v %v %v, want a time-out", ready, resized, err)
@@ -312,7 +438,7 @@ func TestWinConsoleWaitLimitHoldsAmongFocusRecords(t *testing.T) {
 	for range 50 {
 		f.arrivals = append(f.arrivals, []fakeEvent{{kind: eventOther}})
 	}
-	c, _ := openWinConsole(f)
+	c, _ := f.open()
 	start := time.Now()
 	ready, resized, err := c.wait(100 * time.Millisecond)
 	if ready || resized || err != nil {
@@ -331,7 +457,7 @@ func TestWinConsoleWaitLimitHoldsAmongFocusRecords(t *testing.T) {
 func TestWinConsoleSize(t *testing.T) {
 	f := newFake(t)
 	f.size = [2]int{100, 30}
-	c, _ := openWinConsole(f)
+	c, _ := f.open()
 	if w, h := c.size(); w != 100 || h != 30 {
 		t.Errorf("size = %d, %d, want 100, 30", w, h)
 	}
@@ -373,7 +499,7 @@ func TestWinConsoleKeys(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			f := newFake(t)
 			f.queue = chars(tc.input)
-			c, _ := openWinConsole(f)
+			c, _ := f.open()
 			got := nextKey(t, c)
 			if got != tc.want {
 				t.Errorf("%q gave %+v, want %+v", tc.input, got, tc.want)
@@ -386,7 +512,7 @@ func TestWinConsoleKeys(t *testing.T) {
 func TestWinConsoleKeysBetweenFocusRecords(t *testing.T) {
 	f := newFake(t)
 	f.queue = append(append([]fakeEvent{{kind: eventOther}}, chars("\x1b[B")...), fakeEvent{kind: eventOther})
-	c, _ := openWinConsole(f)
+	c, _ := f.open()
 	if got := nextKey(t, c); got.Kind != KeyDown {
 		t.Errorf("got %+v, want KeyDown", got)
 	}

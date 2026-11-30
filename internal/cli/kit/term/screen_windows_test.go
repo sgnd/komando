@@ -18,13 +18,13 @@ import (
 
 func fakeScreen(t *testing.T, f *fakeConsole, opt ScreenOptions) (*Screen, *bytes.Buffer) {
 	t.Helper()
-	c, err := openWinConsole(f)
+	c, err := f.open()
 	if err != nil {
 		t.Fatal(err)
 	}
 	out := &bytes.Buffer{}
 	s := &Screen{out: out, opt: opt, raw: true}
-	s.sys = screenSys{con: c, restoreOut: func() {}, sigs: make(chan os.Signal, 1), stop: make(chan struct{})}
+	s.sys = screenSys{con: c, sigs: make(chan os.Signal, 1), stop: make(chan struct{})}
 	return s, out
 }
 
@@ -88,6 +88,9 @@ func TestScreenWindowsRestoreOnceAndNoReadAfter(t *testing.T) {
 	}
 	if f.reads != 0 {
 		t.Errorf("%d reads on the console, want none after the screen closed", f.reads)
+	}
+	if f.outBack != 1 {
+		t.Errorf("the output mode was put back %d times, want once", f.outBack)
 	}
 }
 
