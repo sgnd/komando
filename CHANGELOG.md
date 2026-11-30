@@ -7,6 +7,11 @@ its highlights; the sections below them give the details. Versions follow
 
 ## [Unreleased]
 
+### Added
+
+- The menu of the interactive mode, which is not on yet, shows komando's name and what it does above numbered rows, moves by the arrow keys or by a digit, and has one key line that says how to leave (Esc, Ctrl-C).
+- The audit record of a command carries `asked: "lines"` when komando's own questions filled in the line. A line typed in full has no `asked` field.
+
 ### Security
 
 - Hardening of the agent guard (`komando guide guard`). Update every computer where an AI agent works with komando. An agent no longer writes what runs later as you, without the agent: the shell start files, git's and the GitHub CLI's settings, LaunchAgents, systemd user units and autostart entries. Refused are its Write and Edit tools, a redirect, `tee`, `sed -i`, and `cp`, `mv`, `install` or `ln` to such a file or into the folder it is in (`cp dotfiles/.zshrc ~/`), also where a link leads; a copy from such a file stays open. It gives you the exact line or command instead, so it can no longer add a `PATH` line to `~/.zshrc` itself. `git config` with `--global` or `--system` written out in full, or with `--file` naming such a file, and `gh config set` take only plain settings; one that may name a program (an alias, `core.editor`, `credential.helper`) is yours to set, and so is a `gh alias` that runs a shell. Other ways to reach git's settings (an abbreviated option, `GIT_CONFIG_GLOBAL` on the line) are not read yet. The guard also refuses a line that sets `ZDOTDIR` or `BASH_ENV`, sets `ENV` for an interactive shell it starts, or moves `HOME` for a shell that reads its start files from it (zsh, fish, a login or interactive shell), and it reads a quoted here-document that a line writes to a file and then runs by that name like the line's own commands. The guard stays a seatbelt against an agent's mistakes, not a wall against an agent working against you; a script an agent wrote in an earlier step and then runs is still outside it. The server mode of `ssh-gate` also keeps `.shrc` and `.xsessionrc`.
@@ -15,6 +20,7 @@ its highlights; the sections below them give the details. Versions follow
 - The agent guard keeps komando's run folder (the approval window's files, its lock and a restore's checked copy) from an agent's reads and writes, in the place each system has it and also in the places a variable of the shell would name (komando's own run folder is not moved by a variable, see Fixed below).
 - The agent guard checks the file tools of Cursor and Gemini CLI that change or remove a file as writes, so an agent's hook settings and hook scripts are kept from them as from the other agents' tools.
 - The agent guard reads a redirect that writes even when noclobber is set (`>|`, and zsh's `>!`, `>>|`, `&>|` and `>&|`) as a write, as it reads `>` and `>>`: the file it names is checked like every other file a line writes.
+- After a directory command whose folder it cannot know (`cd "$(...)"`, `popd`), the agent guard also refuses a bare protected name read through a pattern option (`grep -e PATTERN`, `sed -e SCRIPT`), a file option (`grep -f FILE`), an input redirect or a here-string, or by more reading programs (`paste`, `rev`, `fold`, `pr`, `dd if=`, `tar` and others). It refuses a recursive `grep` or `rg` that names no folder, and a bare name written there of a file that runs at the next login or ssh session: `authorized_keys`, `authorized_keys2`, ssh's `rc` and `environment`, a shell start file (`.zshenv`, `.bashrc` and the like) or `.gitconfig`. Reading those stays open. [Safety](docs/features/safety.md#limits) describes the rule.
 
 ### Fixed
 
@@ -22,31 +28,6 @@ its highlights; the sections below them give the details. Versions follow
 - On Linux and BSD with kdialog, the approval window's text file is checked before an answer counts: a file another program changed while it was on screen (even one changed back) makes the answer a no. On Linux the file has no name while it is shown; kdialog reads it through a descriptor it inherits. zenity, macOS and Windows do not show the text from a file and are unchanged.
 - komando's run folder (a restore's copy, the approval window's text and lock) is in the account's home folder from the system's user database, on every system: no variable moves it (`HOME`, `USERPROFILE`, `XDG_RUNTIME_DIR`, `XDG_STATE_HOME`, `LOCALAPPDATA`). Linux and BSD: `~/.local/state/komando/run`; Windows: `C:\Users\NAME\AppData\Local\komando\run` (your profile folder); macOS unchanged.
 - The guard now does what the v0.18.0 notes said: a line that names a file called `komando` that does not exist is cleared only when no word of it holds an expansion: a variable, a glob or a `{a,b}` list (a `$` in single quotes is plain text, and a `for` loop over plain words is the one exception, and its variable counts only as a whole word: `$n`, `${n}` or `"$n"`, not `down$n`), a variable set with `printf -v`, `read` or `mapfile`, or the file named inside `${...}` or backticks. The refusal tells the agent to write the words out in full. A repository given to `gh` with `-R` or `--repo`, written out as `OWNER/REPO` or `HOST/OWNER/REPO` in a `gh` command that writes no local file, names no file, so `gh pr view $PR -R OWNER/komando` is not refused.
-
-### Corrected in the notes of 0.18.0
-
-- The notes of 0.18.0 said the guard no longer clears a line that names a file called `komando` when the line holds an expansion. The code of 0.18.0 did not do this; this release does.
-- After a directory command whose folder it cannot know (`cd "$(...)"`, `popd`), the agent guard also refuses a bare protected name read through a pattern option (`grep -e PATTERN`, `sed -e SCRIPT`), a file option (`grep -f FILE`), an input redirect or a here-string, or by more reading programs (`paste`, `rev`, `fold`, `pr`, `dd if=`, `tar` and others). It refuses a recursive `grep` or `rg` that names no folder, and a bare name written there of a file that runs at the next login or ssh session: `authorized_keys`, `authorized_keys2`, ssh's `rc` and `environment`, a shell start file (`.zshenv`, `.bashrc` and the like) or `.gitconfig`. Reading those stays open. [Safety](docs/features/safety.md#limits) describes the rule.
-
-### Changed
-
-- The mutation workflow (`.github/workflows/mutation.yml`) takes a `timeout` input, the seconds one mutant may take before it counts as a Timeout (a whole number from 1 to 3600; the default stays 120), so a dispatch can repeat the mutants that ran out of time.
-- More tests of the guard: how it reads paths, links, globs and `~` words, the folder a command moves to, the options of `cp`, `mv`, `tar`, `git` and others, the hook's refusals, and the calls each agent harness sends. No guard code changes.
-### Added
-
-- The menu of the interactive mode, which is not on yet, shows komando's name and what it does above numbered rows, moves by the arrow keys or by a digit, and has one key line that says how to leave (Esc, Ctrl-C).
-
-## [0.18.1] - 2026-12-01
-
-- The refusals of `--ask-password` and `--ask-psk` no longer name a flag that does not exist (`--password-ref`, `--psk-ref`) or a `credential:NAME` form the flag does not take: given together with the flag that takes a saved secret, on an edit, the refusal names `--credential` or `--psk-credential`; the hints of the refusals when nobody can type the password and when the secret's name is already taken name the same flag and the name alone. A refusal of `--credential` together with `--unset credential` (and of the other credential flags) names the flags as typed.
-### Added
-
-- The audit record of a command carries `asked: "lines"` when komando's own questions filled in the line. A line typed in full has no `asked` field.
-### Highlights
-
-- **Update every computer where an AI agent works with komando.** This patch closes more of what v0.18.0 named under Known issues for the agent guard: the guard follows each form of a directory command, and refuses komando run through `sudo` or `doas` without the variables that mark an AI agent. The guard is still a seatbelt against the mistakes of an AI agent, not a wall against an agent that works against you ([Safety](docs/features/safety.md#what-the-guard-is-for)). What it does not stop yet is listed under Known issues below.
-- **A patch release.** No command is renamed and the store stays in format 3. Update with `komando update` ([Update to v0.18.1](docs/features/install.md#update-to-v0181)).
-- Do not use `--delete` with a sync from object storage or SFTP, or between names that differ only by case on macOS and Windows, until a later patch: see Known issues.
 - `copy --sync --delete` on macOS could delete the file it had just written when a source name and a local name put U+0345 (the combining iota subscript) and an accent in a different order (`α` then U+0345 then an acute accent, beside `α` then the accent then U+0345): macOS takes them as one file, and komando took them as two. Names are now put in one spelling before case is folded.
 - On Windows, `copy --sync --delete` could delete the file it had just written when a source name had a dot or space at the end of a part (`dir./x.txt` is written as `dir/x.txt`). `--delete` now keeps a file whose name is a source name that way, on every system, and a source with two such names stops a sync into a folder on Windows (`CASE_NAME_CONFLICT`) before anything is copied or deleted.
 - `copy --sync` from a server folder written with `/./`, `//` or a trailing `/.` named each file by its whole path, so `--delete` removed a local file the server has and the copy then failed. The folder is now read as one spelling and its files are named from it; a listing that still names a file outside the folder stops the sync before anything is copied or deleted (`UNSAFE_PATH`). This was so in v0.17.5 too.
@@ -57,12 +38,26 @@ its highlights; the sections below them give the details. Versions follow
 - A storage conn on an SFTP, FTP or SMB server whose folder in its URL held `//` or `/./` (`sftp://deploy@host/srv//site`) named each file by its whole path, so `copy --sync --delete` from the whole conn removed the local files the conn has and the copy then failed. The conn's folder is now read as one spelling. This was so in v0.17.5 too.
 - On macOS and Windows, `copy --sync --delete` could delete the file it had just written when a source name differed from a local name only by case (`dir/X.txt` beside `dir/x.txt`, or `straße` beside `STRASSE`, which macOS also takes as one name). `--delete` now keeps a file whose name is a source name in another case, on every system, and a source with two names that differ only by case stops a sync into a folder on macOS or Windows, which do not tell them apart by default, before anything is copied or deleted (`CASE_NAME_CONFLICT`). This was so in v0.17.5 too.
 - On macOS, `copy --sync --delete` could delete the file it had just written when a source name and a local name wrote an accented letter two ways (`é` as one letter, or as `e` and an accent). `--delete` now keeps such a file too, and a source with two such names stops a sync into a folder on macOS or Windows before anything is copied or deleted (`CASE_NAME_CONFLICT`). This was so in v0.17.5 too.
-- The refusals of `--ask-password` and `--ask-psk` no longer name a flag that does not exist (`--password-ref`, `--psk-ref`) or a `credential:NAME` form the flag does not take: given together with the flag that takes a saved secret, on an edit, the refusal names `--credential` or `--psk-credential`; the hints of the refusals when nobody can type the password and when the secret's name is already taken name the same flag and the name alone. A refusal of `--credential` together with `--unset credential` (and of the other credential flags) names the flags as typed.
+
+### Corrected in the notes of 0.18.0
+
+- The notes of 0.18.0 said the guard no longer clears a line that names a file called `komando` when the line holds an expansion. The code of 0.18.0 did not do this; this release does.
+
+### Changed
+
+- The mutation workflow (`.github/workflows/mutation.yml`) takes a `timeout` input, the seconds one mutant may take before it counts as a Timeout (a whole number from 1 to 3600; the default stays 120), so a dispatch can repeat the mutants that ran out of time.
+- More tests of the guard: how it reads paths, links, globs and `~` words, the folder a command moves to, the options of `cp`, `mv`, `tar`, `git` and others, the hook's refusals, and the calls each agent harness sends. No guard code changes.
+
+## [0.18.1] - 2026-12-01
+
+### Highlights
+
+- **Update every computer where an AI agent works with komando.** This patch closes more of what v0.18.0 named under Known issues for the agent guard: the guard follows each form of a directory command, and refuses komando run through `sudo` or `doas` without the variables that mark an AI agent. The guard is still a seatbelt against the mistakes of an AI agent, not a wall against an agent that works against you ([Safety](docs/features/safety.md#what-the-guard-is-for)). What it does not stop yet is listed under Known issues below.
+- **A patch release.** No command is renamed and the store stays in format 3. Update with `komando update` ([Update to v0.18.1](docs/features/install.md#update-to-v0181)).
+- Do not use `--delete` with a sync from object storage or SFTP, or between names that differ only by case on macOS and Windows, until a later patch: see Known issues.
 
 ### Security
 
-- Hardening of the agent guard (`komando guide guard`). Update every computer where an AI agent works with komando. The guard treats a run of komando through `sudo` or `doas` (directly, or through a shell or another program `sudo` or `doas` starts) as running without the variables that mark an AI agent, unless it can prove they are kept: `sudo -E` or `sudo --preserve-env` with no list, and no `-i`. It also reads the word after `env -P`, `-L` and `-U` (macOS) as that option's value, not as the program. It may refuse a few command lines it let through before; run komando without `sudo`, which it does not need on this computer.
-- The agent guard reads a relative name from the folder the shell is really in after each form of a directory command, also one with an option or a program in front of it. After a directory command whose folder it cannot know, it refuses a relative name with a protected part that a command reads, as it already did for one a command writes.
 - The agent guard treats komando run through `sudo` or `doas` (directly, or through a shell or another program that `sudo` or `doas` starts) as run without the variables that mark an AI agent, and refuses it, unless it can prove the variables are kept: `sudo -E` or `sudo --preserve-env` with no list, and no `-i`. A program the guard cannot name (`$K`) behind `sudo` is refused too. The guard also reads the word after `env -P`, `-L` and `-U` (macOS) as that option's value, not as the program. It may refuse a few command lines it let through before; run komando without `sudo`, which it does not need on this computer.
 - The agent guard reads a relative name from the folder the shell is really in after each form of a directory command. `pushd -n` only adds to the folder stack, so the shell stays where it was; so does `cd`, `chdir`, `pushd` or `popd` behind a program that runs outside the shell (`env`, `nohup`, `nice`, `timeout` and the other wrappers). An option no shell knows for the command, `command` before `cd`, and a `CDPATH` set in front of `cd` make the folder unknown. After a directory command whose folder it cannot know, the guard refuses a relative name that a command reads when a part of it names a protected folder or file, as it already did for a name a command writes; a recursive read there is also refused for the folder itself or one above it. The guard may refuse a few command lines it let through before; run such a line in your own terminal.
 
