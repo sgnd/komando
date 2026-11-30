@@ -121,31 +121,59 @@ wait_sshd() {
   echo "  lab: no sshd banner on 127.0.0.1:$1 after 60s" >&2; return 1
 }
 
-# wait_k3s SERVICE: before the first dial: the node is Ready, the default ServiceAccount exists
-# (a new cluster makes no pod before it) and the bastion's sshd answers; at most 2 minutes each
+# k3s_unready SERVICE [DEPLOYMENT...]: what the cluster still lacks, one line; nothing when it has settled:
+# the node has its pod CIDR (the network is set up) and each named kube-system deployment has all its replicas ready
+k3s_unready() {
+  local s=$1 d o; shift
+  o=$(DC exec -T "$s" kubectl get nodes -o 'jsonpath={.items[0].spec.podCIDR}' 2>&1) || { echo "kubectl get nodes said: ${o:0:300}"; return 0; }
+  [ -n "$o" ] || { echo "the node has no pod CIDR yet"; return 0; }
+  for d in "$@"; do
+    o=$(DC exec -T "$s" kubectl -n kube-system get deploy "$d" -o 'jsonpath={.status.readyReplicas}/{.spec.replicas}' 2>&1) || { echo "deployment $d: ${o:0:300}"; return 0; }
+    [ -n "${o%/*}" ] && [ "${o%/*}" = "${o#*/}" ] || { echo "deployment $d has ${o:-nothing} replicas ready"; return 0; }
+  done
+}
+
+# wait_k3s SERVICE [DEPLOYMENT...]: before the first dial: the node is Ready, the default ServiceAccount exists
+# (a new cluster makes no pod before it), the cluster has settled (k3s_unready: the network and the named
+# kube-system deployments, which a komando login to the bastion must not race) and the bastion's sshd
+# answers; at most 2 minutes each
 wait_k3s() {
-  local i
+  local i s=$1 w
+  shift
   for i in $(seq 1 60); do
-    DC exec -T "$1" kubectl get nodes 2>/dev/null | grep -q " Ready" && break
-    if [ "$i" = 60 ]; then echo "  lab: the $1 node is not Ready after 120s" >&2; return 1; fi
+    DC exec -T "$s" kubectl get nodes 2>/dev/null | grep -q " Ready" && break
+    if [ "$i" = 60 ]; then echo "  lab: the $s node is not Ready after 120s" >&2; return 1; fi
     sleep 2
   done
   for i in $(seq 1 60); do
-    DC exec -T "$1" kubectl get serviceaccount default >/dev/null 2>&1 && break
-    if [ "$i" = 60 ]; then echo "  lab: $1 has no default ServiceAccount after 120s" >&2; return 1; fi
+    DC exec -T "$s" kubectl get serviceaccount default >/dev/null 2>&1 && break
+    if [ "$i" = 60 ]; then echo "  lab: $s has no default ServiceAccount after 120s" >&2; return 1; fi
+    sleep 2
+  done
+  for i in $(seq 1 60); do
+    w=$(k3s_unready "$s" "$@")
+    [ -z "$w" ] && break
+    if [ "$i" = 60 ]; then echo "  lab: $s has not settled after 120s: $w" >&2; return 1; fi
     sleep 2
   done
   wait_sshd "$E2E_SSH_BASTION"
 }
 
-# wait_k8s_via_bastion CONN: until komando reaches the cluster CONN through the bastion (6 tries, 5s apart)
+# wait_k8s_via_bastion CONN: until komando reaches the cluster CONN through the bastion three times in a row
+# (one login that works is not a path that holds); at most 2 minutes
 wait_k8s_via_bastion() {
-  local i o
-  for i in $(seq 1 6); do
-    o=$($K cluster kubernetes raw "$1" -- get nodes 2>&1) && return 0
-    sleep 5
+  local i ok=0 o
+  for i in $(seq 1 60); do
+    if o=$($K cluster kubernetes raw "$1" -- get nodes 2>&1); then
+      ok=$((ok+1))
+      [ "$ok" -ge 3 ] && return 0
+      sleep 1
+    else
+      ok=0
+      sleep 2
+    fi
   done
-  echo "  lab: komando cannot reach $1 through the bastion after 6 tries; last output:" >&2
+  echo "  lab: komando did not reach $1 through the bastion three times in a row within 2 minutes; last output:" >&2
   echo "$o" | head -c 600 >&2; echo >&2; return 1
 }
 

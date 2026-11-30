@@ -2,8 +2,8 @@
 # Kubernetes (k3s on the private network, reached through the bastion).
 # Kubernetes (k3s on the private network, reached through the bastion)
 echo "==> cluster (k3s through the bastion)"
-# before the first dial: node Ready, default ServiceAccount, bastion sshd (lib.sh)
-wait_k3s k3s
+# before the first dial: node Ready, default ServiceAccount, network and system deployments settled, bastion sshd (lib.sh)
+wait_k3s k3s coredns local-path-provisioner
 docker compose -p "$PROJECT" -f "$E2E/compose.yml" exec -T k3s cat /etc/rancher/k3s/k3s.yaml | sed 's#https://127.0.0.1:6443#https://k3s:6443#; s#: default$#: lab-k3s#' > "$TMP/kubeconfig"
 q $K import kubeconfig "$TMP/kubeconfig"
 q $K cluster kubernetes edit lab-k3s --via bastion
