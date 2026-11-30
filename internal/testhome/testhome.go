@@ -51,7 +51,7 @@ func Dir() string { return dir }
 // are taken out. A test about agents sets one itself, and then answers
 // for store.AccountHome too.
 func Use() (done func()) {
-	for _, v := range engine.AgentVars() {
+	for _, v := range append(engine.AgentVars(), SettingsVars...) {
 		os.Unsetenv(v)
 	}
 	if d := os.Getenv(childEnv); ours(d) {
@@ -72,6 +72,31 @@ func Use() (done func()) {
 	setHome(d)
 	os.Setenv(childEnv, d)
 	return func() { os.RemoveAll(d) }
+}
+
+// SettingsVars move an AI agent's settings folder out of the home: with
+// one set, `agent skill install` in a test would write the hook into the
+// real folder it names. Use takes them out.
+var SettingsVars = []string{"CLAUDE_CONFIG_DIR", "CODEX_HOME", "GEMINI_CLI_HOME", "CURSOR_CONFIG_DIR"}
+
+// InTemp says whether p lies in the throwaway home or in the system's temp
+// folder, where its links lead: the only places a test may write.
+func InTemp(p string) bool {
+	abs, err := filepath.Abs(p)
+	if err != nil {
+		return false
+	}
+	roots := []string{os.TempDir()}
+	if dir != "" {
+		roots = append(roots, dir)
+	}
+	where := resolved(abs)
+	for _, r := range roots {
+		if rel, err := filepath.Rel(resolved(r), where); err == nil && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator)) && !filepath.IsAbs(rel) {
+			return true
+		}
+	}
+	return false
 }
 
 // ours reports whether d is a throwaway home a parent test binary made:
@@ -134,20 +159,8 @@ type TB interface {
 // it, so a test started without Use cannot reach the real home.
 func Path(t TB, p string) string {
 	t.Helper()
-	abs, err := filepath.Abs(p)
-	if err != nil {
-		t.Fatalf("testhome: %v", err)
+	if InTemp(p) {
 		return p
-	}
-	roots := []string{os.TempDir()}
-	if dir != "" {
-		roots = append(roots, dir)
-	}
-	where := resolved(abs)
-	for _, r := range roots {
-		if rel, err := filepath.Rel(resolved(r), where); err == nil && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator)) && !filepath.IsAbs(rel) {
-			return p
-		}
 	}
 	t.Fatalf("testhome: %s is outside the throwaway home (%s) and the temp folder: a test must not write there", p, dir)
 	return p

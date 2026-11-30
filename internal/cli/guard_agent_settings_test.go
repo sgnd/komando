@@ -1,13 +1,16 @@
 package cli
 
 import (
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"testing"
 
 	"github.com/sgnd/komando/internal/rundir"
+	"github.com/sgnd/komando/internal/testhome"
 )
 
 // settingsVars are the agents whose settings folder a variable moves: the
@@ -300,4 +303,41 @@ func TestGuideInstallFollowsTheSettingsVariable(t *testing.T) {
 	if ok, _ := doctorGuard(); ok {
 		t.Error("doctor: the variable's folder has no hook, want agent_guard not ok")
 	}
+	if hookOS != "windows" { // the old line is no problem on Windows
+		if err := os.WriteFile(filepath.Join(home, ".claude", "settings.json"), []byte("{}\n"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		prog, err := os.Executable()
+		if err != nil {
+			t.Fatal(err)
+		}
+		line, _ := json.Marshal(shellQuote(prog) + " guide guard")
+		if err := os.WriteFile(filepath.Join(cfg, "settings.json"), []byte(`{"hooks":{"PreToolUse":[{"hooks":[{"type":"command","command":`+string(line)+`}]}]}}`), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if !oldGuardHooks() {
+			t.Error("update: the old hook line in the variable's folder is not seen")
+		}
+	}
+}
+
+// Every variable that moves an agent's settings folder is taken out for
+// the tests (testhome.Use), so no install in a test reaches a real one.
+func TestTestsClearEveryAgentSettingsVariable(t *testing.T) {
+	for dir, v := range agentFolderVars {
+		if !slices.Contains(testhome.SettingsVars, v.env) {
+			t.Errorf("%s (%s): not in testhome.SettingsVars", v.env, dir)
+		}
+	}
+}
+
+// An install that would reach a settings file outside the throwaway home
+// stops the test.
+func TestInstallOutsideTheThrowawayHomeStops(t *testing.T) {
+	defer func() {
+		if recover() == nil {
+			t.Error("an install into a real folder went on")
+		}
+	}()
+	installGuardHook(filepath.Join(testhome.Real(), "."+"claude", "settings.json"), "komando", true)
 }

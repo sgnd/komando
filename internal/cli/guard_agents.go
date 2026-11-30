@@ -208,6 +208,34 @@ func agentSettingsDir(dir, home string) string {
 	return filepath.Join(home, dir)
 }
 
+// hookFolder is the agent folder dir that `agent skill install` sets the
+// guard up in: in a project by its name, for the home where the agent
+// reads it (agentSettingsDir).
+func hookFolder(dir, base string, project bool) string {
+	if project {
+		return filepath.Join(base, dir)
+	}
+	return agentSettingsDir(dir, base)
+}
+
+// homeHookFiles are the files of home that `agent skill install` puts the
+// guard hook in, in each agent's folder as named and where the agent reads
+// it: an uninstall and an update look in both.
+func homeHookFiles(home string) []string {
+	files := map[string]string{".claude": "settings.json"}
+	for _, h := range agentHooks {
+		files[h.dir] = h.file
+	}
+	var l []string
+	for _, dir := range slices.Sorted(maps.Keys(files)) {
+		l = append(l, filepath.Join(home, dir, files[dir]))
+		if d := agentSettingsDir(dir, home); d != filepath.Join(home, dir) {
+			l = append(l, filepath.Join(d, files[dir]))
+		}
+	}
+	return l
+}
+
 // movedAgentPlace is an agent's settings folder its variable moves, as
 // named and where its links lead, with the folder name it stands for.
 type movedAgentPlace struct {
@@ -320,6 +348,7 @@ func withoutGuard(v any) []any {
 // installAgentHook adds the guard to one harness's settings file, keeping
 // everything else in it, like installGuardHook does for Claude Code.
 func installAgentHook(path string, add func(map[string]any, string), command string, dryRun bool) (skillFile, error) {
+	agentFileReached(path)
 	f := skillFile{Path: path, Action: "created"}
 	settings := map[string]any{}
 	old, err := os.ReadFile(path)
@@ -363,12 +392,18 @@ func installAgentHook(path string, add func(map[string]any, string), command str
 	return f, store.WriteFileAtomic(path, buf.Bytes(), 0o600)
 }
 
+// agentFileReached sees each agent file `agent skill install` and
+// uninstall are about to write or remove; the tests stop one outside their
+// throwaway home, so no test reaches a real agent's settings.
+var agentFileReached = func(string) {}
+
 // guardHookTools are the Claude Code tools the guard looks at.
 const guardHookTools = "Bash|Read|Edit|Write|MultiEdit|NotebookEdit|Grep|Glob"
 
 // installGuardHook adds the guard to a Claude Code settings file, keeping
 // everything else in it. It returns the action like installSkill.
 func installGuardHook(path, komandoPath string, dryRun bool) (skillFile, error) {
+	agentFileReached(path)
 	f := skillFile{Path: path, Action: "created"}
 	settings := map[string]any{}
 	old, err := os.ReadFile(path)
