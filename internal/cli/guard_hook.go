@@ -458,6 +458,12 @@ func checkRun(cl *call, r programRun, vars lineVars, home, cwd string) guardDeci
 	for i, b := range writers {
 		texts[i] = scriptWords(b, r.words)
 	}
+	// cp and install read what they copy from; checkCopyInto reads where
+	// it lands
+	var sources map[int]bool
+	if len(writers) == 1 {
+		sources = copySources(writers[0], r.words, r.globs)
+	}
 	for j, w := range r.words {
 		_, known := vars.expand(cl, w, home, cwd)
 		if !known && !slices.ContainsFunc(texts, func(text map[int]bool) bool { return !text[j] }) {
@@ -470,7 +476,7 @@ func checkRun(cl *call, r programRun, vars lineVars, home, cwd string) guardDeci
 		if d.Deny {
 			return d
 		}
-		if hw.Deny && !later.Deny && !(slices.Equal(writers, []string{"mkdir"}) && plainMkdir(r.words) && !r.globs[j] && homeFolderItself(cl, w, home, cwd)) {
+		if hw.Deny && !later.Deny && !sources[j] && !(slices.Equal(writers, []string{"mkdir"}) && plainMkdir(r.words) && !r.globs[j] && homeFolderItself(cl, w, home, cwd)) {
 			later = hw // mkdir of the folder itself makes it and writes nothing in it
 		}
 	}

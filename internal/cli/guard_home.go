@@ -649,8 +649,8 @@ func envLongOption(w string) (opt, val string, hasVal bool) {
 // file BASH_ENV names. The guard never sees what such a file runs, so an
 // agent's line may not set them at all (checkAgentVars reads every way a
 // line sets one). ENV, the file an interactive sh, dash or ksh runs, is
-// a common name for other things (ENV=production): it counts only for a
-// shell the line starts (checkStartFiles).
+// a common name for other things (ENV=production): it counts only for an
+// interactive shell the line starts (checkStartFiles).
 var startFileVars = []string{"ZDOTDIR", "BASH_ENV"}
 
 // startFilesHint is what an agent does instead.
@@ -676,7 +676,7 @@ func checkStartFiles(cl *call, words []string, vars lineVars, home, cwd string) 
 		return allow()
 	}
 	shell := filepath.Base(words[at])
-	if _, set := vars["ENV"]; set || slices.ContainsFunc(words[:at], func(w string) bool { return envAssign.MatchString(w) && assignName(w) == "ENV" }) {
+	if _, set := vars["ENV"]; (set || slices.ContainsFunc(words[:at], func(w string) bool { return envAssign.MatchString(w) && assignName(w) == "ENV" })) && interactiveShell(words[at+1:]) {
 		return deny("ENV names a file %s runs when it starts, code komando's guard does not see; %s", shell, startFilesHint)
 	}
 	// HOME as the line set it; code the guard does not read (source, eval)
@@ -740,4 +740,30 @@ func tildeHome(v, home string) string {
 		return filepath.Join(home, filepath.FromSlash(rest))
 	}
 	return v
+}
+
+// interactiveShell says whether a shell started with args may be
+// interactive, the only kind that runs the file ENV names: -i (alone or
+// in a cluster) or --interactive, or no -c and no script file (it reads
+// its commands from its input, a terminal when there is one).
+func interactiveShell(args []string) bool {
+	for _, a := range args {
+		switch {
+		case a == "--interactive":
+			return true
+		case a == "-":
+			return true // the end of the options; it reads its input
+		case strings.HasPrefix(a, "--"): // -- ends the options: a word after it is a script file
+		case len(a) > 1 && (a[0] == '-' || a[0] == '+'):
+			if a[0] == '-' && strings.ContainsRune(a[1:], 'i') {
+				return true
+			}
+			if strings.ContainsRune(a[1:], 'c') {
+				return false
+			}
+		default:
+			return false // a script file
+		}
+	}
+	return true
 }

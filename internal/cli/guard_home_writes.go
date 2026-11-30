@@ -1,7 +1,9 @@
 package cli
 
 import (
+	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 
@@ -450,3 +452,152 @@ func checkGhSettings(cl *call, args []string, vars lineVars, home, cwd string) g
 	}
 	return allow()
 }
+
+// copyArgs are the operands of cp, mv, install, rsync, ln or link: the
+// sources (ops, with their globs and their indexes in args) and the
+// destination, a folder when intoDir (-t DIR); recursive for -r, -a and
+// mv.
+type copyArgs struct {
+	ops                []string
+	oglobs             []bool
+	opIdx              []int
+	dest               string
+	intoDir, recursive bool
+}
+
+// copyArgsOf reads ARGS of base (one of copyPrograms) as copyArgs. With no
+// -t, the last of two or more operands is the destination.
+func copyArgsOf(base string, args []string, globs []bool) copyArgs {
+	ca := copyArgs{recursive: base == "mv"}
+	op := func(i int) {
+		ca.ops, ca.oglobs, ca.opIdx = append(ca.ops, args[i]), append(ca.oglobs, globs[i]), append(ca.opIdx, i)
+	}
+	for i := 0; i < len(args); i++ {
+		a := args[i]
+		switch {
+		case a == "--":
+			for k := i + 1; k < len(args); k++ {
+				op(k)
+			}
+			i = len(args)
+		case a == "--target-directory":
+			if i+1 < len(args) {
+				i++
+				ca.dest, ca.intoDir = args[i], true
+			}
+		case strings.HasPrefix(a, "--target-directory="):
+			ca.dest, ca.intoDir = strings.TrimPrefix(a, "--target-directory="), true
+		case a == "--recursive" || a == "--archive":
+			ca.recursive = true
+		case base == "rsync" && len(a) > 1 && a[0] == '-' && a[1] != '-':
+			ca.recursive = ca.recursive || strings.ContainsAny(a[1:], "ra")
+		case len(a) > 1 && a[0] == '-' && a[1] != '-':
+			// a cluster of short options: -a, -rf, -t DIR, -atDIR, install's -m MODE
+			for k := 1; k < len(a); k++ {
+				c := a[k]
+				ca.recursive = ca.recursive || base == "cp" && strings.IndexByte("rRa", c) >= 0
+				if c != 't' && !(c == 'S' || base == "install" && strings.IndexByte("mog", c) >= 0) {
+					continue
+				}
+				val := a[k+1:]
+				if val == "" && i+1 < len(args) {
+					i++
+					val = args[i]
+				}
+				if c == 't' {
+					ca.dest, ca.intoDir = val, true
+				}
+				break
+			}
+		case strings.HasPrefix(a, "-"):
+		default:
+			op(i)
+		}
+	}
+	if n := len(ca.ops); ca.dest == "" && n > 1 {
+		ca.dest = ca.ops[n-1]
+		ca.ops, ca.oglobs, ca.opIdx = ca.ops[:n-1], ca.oglobs[:n-1], ca.opIdx[:n-1]
+	}
+	return ca
+}
+
+// copySources are the indexes in args of what cp or install copy FROM: a
+// read of each, not a write (an empty set for every other program, and
+// for an operand alone, which may be the destination).
+func copySources(base string, args []string, globs []bool) map[int]bool {
+	src := map[int]bool{}
+	if base != "cp" && base != "install" {
+		return src
+	}
+	if ca := copyArgsOf(base, args, globs); ca.dest != "" {
+		for _, i := range ca.opIdx {
+			src[i] = true
+		}
+	}
+	return src
+}
+
+// checkLinkPaths refuses ln or link OPS when the link it makes in a folder
+// (DEST/NAME, or NAME in cwd for ln with one operand) is a place
+// homeWriteWhy keeps.
+func checkLinkPaths(cl *call, base string, args, ops []string, dest string, intoDir bool, vars lineVars, home, cwd string) guardDecision {
+	dirs := []string{cwd}
+	if dest != "" {
+		dirs = nil
+		dvals, _ := vars.expand(cl, dest, home, cwd)
+		for _, d := range dvals {
+			dp := guardPathAt(cl, d, home, cwd)
+			if fi, err := os.Stat(dp); filepath.IsAbs(dp) && (intoDir || err == nil && fi.IsDir() || strings.HasSuffix(d, "/")) {
+				dirs = append(dirs, dp)
+			}
+		}
+	}
+	for _, s := range ops {
+		svals, _ := vars.expand(cl, s, home, cwd)
+		for _, v := range svals {
+			for _, d := range dirs {
+				t := filepath.Join(d, filepath.Base(v))
+				if why := homeWriteWhy(cl, t, home, cwd, false); why != "" && filepath.IsAbs(d) {
+					return refuseCopyInto(base, args, t, why, cwd)
+				}
+			}
+		}
+	}
+	return allow()
+}
+
+// refuseCopyInto is the guard's answer to base ARGS that writes t in its
+// destination folder, where homeWriteWhy gave why: for a place whose code
+// runs later, with the command for the person to run.
+func refuseCopyInto(base string, args []string, t, why, cwd string) guardDecision {
+	where, later := strings.CutPrefix(why, runLaterMark)
+	if !later {
+		return refuseHomeWrite(t, why)
+	}
+	return deny("%s writes %s, %s: what it holds runs later as the user, outside this agent, where komando's guard does not see it. An AI agent writes nothing there: give the user this command to run in their own terminal: %s", base, t, where, personCommand(base, args, cwd))
+}
+
+// personCommand is base ARGS as a line a person can paste: each word as
+// one shell word, a ~ or $NAME word as typed so their shell expands it,
+// and a cd to cwd first when a word is a relative name.
+func personCommand(base string, args []string, cwd string) string {
+	words := []string{base}
+	relative := false
+	for _, a := range args {
+		if typedWord.MatchString(a) {
+			words = append(words, a)
+		} else {
+			words = append(words, shellQuote(a))
+		}
+		relative = relative || !strings.HasPrefix(a, "-") && !filepath.IsAbs(a) && !strings.HasPrefix(a, "~") && !strings.HasPrefix(a, "$")
+	}
+	line := strings.Join(words, " ")
+	if relative && filepath.IsAbs(cwd) {
+		line = "cd " + shellQuote(cwd) + " && " + line
+	}
+	return line
+}
+
+// typedWord is a word personCommand keeps as typed: ~ or $NAME in front of
+// plain characters.
+var typedWord = regexp.MustCompile(`^(~|\$[A-Za-z_][A-Za-z0-9_]*|\$\{[A-Za-z_][A-Za-z0-9_]*\})[A-Za-z0-9_./:=@%+,-]*$`)
