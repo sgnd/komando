@@ -7,9 +7,14 @@ its highlights; the sections below them give the details. Versions follow
 
 ## [Unreleased]
 
+### Fixed
+
+- The refusals of `--ask-password` and `--ask-psk` no longer name a flag that does not exist (`--password-ref`, `--psk-ref`) or a `credential:NAME` form the flag does not take: given together with the flag that takes a saved secret, on an edit, the refusal names `--credential` or `--psk-credential`; the hints of the refusals when nobody can type the password and when the secret's name is already taken name the same flag and the name alone. A refusal of `--credential` together with `--unset credential` (and of the other credential flags) names the flags as typed.
+
 ### Security
 
 - Hardening of the agent guard (`komando guide guard`). Update every computer where an AI agent works with komando. An agent no longer writes what runs later as you, without the agent: the shell start files, git's and the GitHub CLI's settings, LaunchAgents, systemd user units and autostart entries (an edit, a redirect, `tee`, `cp`, `mv`, `sed -i`, also where a link leads). It gives you the exact line to add instead, so it can no longer add a `PATH` line to `~/.zshrc` itself. `git config --global` and `gh config set` take only plain settings; one that may name a program (an alias, `core.editor`, `credential.helper`) is yours to set. The guard also refuses a line that changes where a shell reads its start files, and reads a here-document that a line writes to a file and then runs like the line's own commands. The guard stays a seatbelt against an agent's mistakes, not a wall against an agent working against you; a script an agent wrote in an earlier step and then runs is still outside it. The server mode of `ssh-gate` also keeps `.shrc` and `.xsessionrc`.
+- Hardening of the agent guard (`komando guide guard`). Update every computer where an AI agent works with komando. The guard treats a run of komando through `sudo` or `doas` (directly, or through a shell or another program `sudo` or `doas` starts) as running without the variables that mark an AI agent, unless it can prove they are kept: `sudo -E` or `sudo --preserve-env` with no list, and no `-i`. It also reads the word after `env -P`, `-L` and `-U` (macOS) as that option's value, not as the program. It may refuse a few command lines it let through before; run komando without `sudo`, which it does not need on this computer.
 - The agent guard reads a relative name from the folder the shell is really in after each form of a directory command, also one with an option or a program in front of it. After a directory command whose folder it cannot know, it refuses a relative name with a protected part that a command reads, as it already did for one a command writes.
 
 ## [0.18.0] - 2026-11-30

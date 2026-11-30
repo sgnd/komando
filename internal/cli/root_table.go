@@ -761,3 +761,14 @@ func providerOfEntry(name string) string {
 	}
 	return "PROVIDER"
 }
+
+// tableFlagWord is a flag of today's commands as the table spells it: a
+// refusal names this, never the body's *-ref flag the person cannot type.
+func tableFlagWord(flag string) string {
+	for table, body := range credentialFlags {
+		if body == flag {
+			return table
+		}
+	}
+	return flag
+}
