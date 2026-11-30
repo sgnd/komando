@@ -11,6 +11,7 @@ its highlights; the sections below them give the details. Versions follow
 
 - A restore's private copy of the backup has no name while the restore reads it (Linux, macOS, BSD), and the restore checks every part of the copy against the backup's fingerprint again as it reads it, on every system: another program that writes into the copy stops the restore with `FILE_CHANGED` at that part, and no byte that was not checked reaches the database.
 - On Linux and BSD with kdialog, the approval window's text file is checked before an answer counts: a file another program changed while it was on screen (even one changed back) makes the answer a no. zenity, macOS and Windows do not show the text from a file and are unchanged.
+- komando's run folder (a restore's copy, the approval window's text and lock) is in the home folder komando's own data uses, on every system: `XDG_RUNTIME_DIR`, `XDG_STATE_HOME` and `LOCALAPPDATA` no longer move it. Linux and BSD: `~/.local/state/komando/run`; Windows: `%USERPROFILE%\AppData\Local\komando\run`; macOS unchanged.
 
 ## [0.18.0] - 2026-11-30
 

@@ -473,10 +473,15 @@ Plain SQL that psql and mysql can also read:
   copy that matched the check whole, so it is never cut in two: a change
   anywhere in the file leaves the database untouched. Run the restore
   again: komando checks the file as it is now.
-- That copy goes to komando's own run folder (Linux: `$XDG_RUNTIME_DIR/komando`
-  or `~/.local/state/komando/run`; macOS: `~/Library/Application Support/komando/run`;
-  Windows: `%LOCALAPPDATA%\komando\run`), mode 0600, and is removed when
-  the restore ends, whatever the end. Too little free space there stops
+- That copy goes to komando's own run folder in your home folder (Linux and
+  BSD: `~/.local/state/komando/run`; macOS: `~/Library/Application Support/komando/run`;
+  Windows: `%USERPROFILE%\AppData\Local\komando\run`; no variable moves it),
+  mode 0600, and is removed when the restore ends, whatever the end. On
+  Linux, macOS and BSD it has no name while the restore reads it. The
+  restore checks each part of the copy again as it reads it: if another
+  program writes into the copy meanwhile, the restore stops at that part
+  with `FILE_CHANGED`, and no byte that was not checked is sent (PostgreSQL
+  then rolls back; MySQL keeps the statements before that part). Too little free space there stops
   the restore before it starts (`RESTORE_SPACE_MISSING`).
 - A MySQL `DELIMITER` after a statement on the same line is refused
   (`UNSAFE_BACKUP`); mysqldump writes it on a line of its own.
