@@ -201,6 +201,13 @@ komando snippet exec pkg-security @web           # the same, from the package in
   end of life the list can be empty while the server is not safe: the
   repositories publish no new fixes for it. komando then says so in
   `warnings`.
+- `would_remove` lists the packages the security updates would take with
+  them (apt only, from a simulated install of the listed updates). When
+  one of them is a package the server needs (openssh-server, sudo, systemd,
+  libc and the like), `warnings` says so. komando does not stop that
+  install through `host ssh exec`: its rules read only the names on the
+  line, not what an upgrade removes. Do not install those updates
+  without a person.
 - Install the updates with the server's package manager through
   `komando host ssh exec TARGET --sudo -- ...`, one server at a time, and
   read `pkg-security` again after each. Restart the services in

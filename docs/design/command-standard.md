@@ -57,7 +57,7 @@ One more line for every review:
 
 **S-1.2** The noun's own item comes first, then TARGET:
 `credential key install NAME TARGET`, `snippet exec NAME TARGET`, `group create GROUP TARGET...`.
-Commands without an item start with TARGET: `pkg install TARGET PACKAGE...`.
+Commands without an item start with TARGET: `host ssh exec TARGET -- COMMAND`.
 [review]
 
 **S-1.3** One need, one command. Two commands may not do the same job.
@@ -88,7 +88,7 @@ named `install` or `uninstall`. [schema: no subcommand name equals a guide
 topic; code: validName refuses the reserved words]
 
 **S-1.6** Every command carries an ID: its dotted path by primary names
-(`fs.list`, `secret.show`, `host.rename`, `pkg.security`). A rename
+(`fs.list`, `secret.show`, `host.rename`, `host.exec`). A rename
 changes the ID with the name, in the same change.
 `commandName` returns it. The success envelope, the error envelope, the
 audit log, `audit --command`, `commandKinds`, the gate tables
@@ -125,14 +125,13 @@ uses for a noun (S-2.3) always resolves as that noun.
 | `tunnel` | a port forward komando keeps running | tunnels, pf |
 | `config` | komando settings | |
 | `fs` | files on servers | files |
-| `pkg` | packages | package, packages |
 | `docker` | containers on servers | container, containers, ctr |
 | `db` | databases | dbs, database, databases, sql |
 | `cache`, `queue`, `storage`, `cluster`, `registry` | conn families | caches, queues, clusters, registries, plus product aliases (redis, kafka, s3, k8s) |
 
 **S-2.2** A noun is a category in human words. Product names are aliases.
-Accepted exceptions: the abbreviations `fs`, `pkg`
-(standard in kubectl and gh), each with its human word as an alias. [review]
+Accepted exception: the abbreviation `fs`
+(standard in kubectl and gh), with its human word as an alias. [review]
 
 **S-2.3** Words in help text. "server" for a host, "conn" for a non-SSH
 target (first mention: "conn (database, cache, queue, storage, cluster or
@@ -192,8 +191,8 @@ tool-word list S-3.3]
 | `up`, `down` | a VPN session | wg-quick, tailscale |
 | `login`, `logout` | a kept login | gh auth, docker login |
 | `install`, `uninstall` | put files in, take them out | helm, apt |
-| `update` | refresh an index (`pkg update`); komando itself at top level | apt update |
-| `upgrade` | install newer packages (`--security`: only security fixes, one server at a time) | apt upgrade, dnf upgrade --security |
+| `update` | refresh an index; komando itself at top level | apt update |
+| `upgrade` | install newer packages | apt upgrade, dnf upgrade --security |
 | `grant`, `revoke`, `deploy`, `gen`, `trust`, `lock`, `unlock`, `passwd` | rights and keys | GRANT, ssh-keygen, passwd |
 
 **S-3.2** Pairs that must stay pairs: add/rm (inventory), create/rm (on a
@@ -204,7 +203,7 @@ other half exists or is listed as an exception]
 **S-3.3** Tool words. A verb used only in one area, named after that area's
 own tool, is allowed when this list names it:
 `docker ps/images/pull/compose/raw/inspect`,
-`registry oci image show/copy` (crane, skopeo), `pkg installed/upgradable/security`,
+`registry oci image show/copy` (crane, skopeo),
 `queue PROVIDER message list/message create/consumer show/consumer list`,
 `fs cat/stat/chmod/mkdir/write/replace/mv`, `storage mkdir/mv/chmod`,
 `cluster kubernetes tunnel start`,
@@ -380,9 +379,7 @@ and `docker compose` take docker's own verbs, which include `exec` and
 `docker raw`, `docker compose` and `cluster kubernetes shell` has exactly one of
 --write / --read-only]
 
-**S-5.10** Multi-target runs continue after a failure (`--fail-fast` stops).
-One-at-a-time rollouts (`pkg upgrade --security`) stop on a regression
-(`--keep-going` continues). [review]
+**S-5.10** Multi-target runs continue after a failure (`--fail-fast` stops). [review]
 
 **S-5.11** Each flag has one usage text template per name. Shared texts
 (`--sudo`, `--no-sudo`, `--*-ref`, `--since`, `--until`, `--protected`,

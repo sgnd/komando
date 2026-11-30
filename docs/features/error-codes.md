@@ -155,7 +155,7 @@ This page is made from the code (`komando schema` lists the same under
 | `PATH_NOT_FOUND` | 3 | … does not exist; nothing was changed | check the source path |
 | `PERMISSION_DENIED` | 5 | cannot read … | add --sudo |
 | `PHONE_KEY_INVALID` | 2 | the key does not match the key check the phone shows; nothing was written | check that the key file came from the phone, then run `komando export --for-phone --to FILE` again and type the key check it shows |
-| `PKG_FAILED` | 5 | pkg … failed (exit …) | read the error output (stderr) for the package manager's message |
+| `PKG_FAILED` | 5 | … failed (exit …) | read the error output (stderr) for the package manager's message |
 | `POLICY_BLOCKED` | 6 | the command matches destructive rules [rm-rf]: deletes files recursively | check with --dry-run, ask the user; once they agree, run it again with --allow-dangerous (komando then asks them in a window on their screen) |
 | `POLICY_MAC_FAILED` | 1 | …: …, so komando does not run (the safety rows no longer match their policy MAC) | something other than komando changed a protection, rule, setting or pinned host key; a person finds out what, then restores the komando folder from a backup made before it (`komando doctor` then says whether that copy is older than the keychain remembers) |
 | `PORT_IN_USE` | 8 | cannot listen on 127.0.0.1:…: … | pick another LOCAL port (`komando host ssh tunnel list` shows the ones komando holds) |

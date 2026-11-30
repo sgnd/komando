@@ -233,7 +233,7 @@ are PowerShell through `exec`.
 
 | Works | Not yet |
 |-------|--------------------------------------|
-| `test`, `exec` (also `--script`), `shell`, the snippets `facts`, `svc-list` and `svc-status` | `pkg`, `logs`, `docker`, the other snippets |
+| `test`, `exec` (also `--script`), `shell`, the snippets `facts`, `svc-list` and `svc-status` | `logs`, `docker`, the other snippets |
 | `fs list`, `stat`, `cat`, `write` | `fs replace`, `fs restore`, `fs rm`, `mkdir`, `mv`, `chmod`, `copy --sync` |
 | `copy` (single files) | exec sessions (a run on Windows has none), `copy -r` |
 | PowerShell through `exec` for services (`Start-Service`, `Stop-Service`, `Restart-Service`, `Set-Service`) | `--sudo`, `--pty`, `--mode`, `--owner` |
