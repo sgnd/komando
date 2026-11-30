@@ -259,9 +259,9 @@ func TestPolicyEditOffAtATerminal(t *testing.T) {
 	unixOnly(t, "drives a terminal")
 	invHome(t)
 	// a rule that is asked about another way than written here fails the
-	// test in seconds: the mutation run gives a test two minutes, the
-	// pty helpers wait for two (ptyWait)
-	const wait = 30 * time.Second
+	// test inside a minute: the mutation run gives a test two minutes, the
+	// pty helpers wait for two (ptyWait); a loaded runner needs the room
+	const wait = 60 * time.Second
 	ask := func(q, typed string, args ...string) *ptyRun {
 		t.Helper()
 		p := startPTYEnv(t, []string{"KOMANDO_PTY_AS=person"}, args...)
