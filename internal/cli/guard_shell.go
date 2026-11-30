@@ -410,8 +410,14 @@ func checkSimple(cl *call, rline, seg string, vars lineVars, home, cwd string, d
 	if d := checkShellVars(words, rline, depth); d.Deny {
 		return cwd, d
 	}
+	if d := checkStartFiles(cl, words, vars, home, cwd); d.Deny {
+		return cwd, d
+	}
 	prog, args := program(words)
 	base := filepath.Base(prog)
+	if d := checkRunLaterSettings(cl, base, margs, vars, home, cwd); d.Deny {
+		return cwd, d
+	}
 	// env -C DIR and sudo -D DIR run the program in DIR; the shell stays
 	run, chdir := wrapperCwd(cl, shellWords(dropRedirects(seg)), vars, home, cwd)
 	if d := checkGuardFiles(cl, rline, rseg, prog, args, home, cwd, run); d.Deny {

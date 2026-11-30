@@ -331,7 +331,7 @@ var writingPrograms = map[string]bool{"cp": true, "mv": true, "ln": true, "link"
 // form that writes (readerArgs), or less with a log file.
 func writesFiles(base string, args []string) bool {
 	if writingPrograms[base] {
-		return true
+		return !plutilReads(base, args)
 	}
 	if base == "less" {
 		return slices.ContainsFunc(args, func(a string) bool {
@@ -455,6 +455,7 @@ func checkRun(cl *call, r programRun, vars lineVars, home, cwd string) guardDeci
 	for i, b := range writers {
 		texts[i] = scriptWords(b, r.words)
 	}
+	fromLater := runLaterSources(cl, writers, r.words, r.globs, vars, home, cwd) // copied from, not written
 	for j, w := range r.words {
 		_, known := vars.expand(cl, w, home, cwd)
 		if !known && !slices.ContainsFunc(texts, func(text map[int]bool) bool { return !text[j] }) {
@@ -467,7 +468,7 @@ func checkRun(cl *call, r programRun, vars lineVars, home, cwd string) guardDeci
 		if d.Deny {
 			return d
 		}
-		if hw.Deny && !later.Deny && !(slices.Equal(writers, []string{"mkdir"}) && plainMkdir(r.words) && !r.globs[j] && homeFolderItself(cl, w, home, cwd)) {
+		if hw.Deny && !later.Deny && !fromLater[j] && !(slices.Equal(writers, []string{"mkdir"}) && plainMkdir(r.words) && !r.globs[j] && homeFolderItself(cl, w, home, cwd)) {
 			later = hw // mkdir of the folder itself makes it and writes nothing in it
 		}
 	}

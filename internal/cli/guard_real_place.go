@@ -300,17 +300,16 @@ func hookPlaceWhy(c string) string {
 // writeProtectedDirs are the folders and files in a home folder an
 // agent's command writes nothing into, besides komando's own: ssh's (keys,
 // authorized_keys, config); the credential stores and settings of the
-// cloud, cluster, git and secret tools; what runs at the next login (shell
-// start files, LaunchAgents, systemd user units: one that runs komando
-// without the agent's variables would pass every stop for agents); and the
+// cloud, cluster, git and secret tools; what runs later as the person
+// (runLaterEntries: one that runs komando without the agent's variables
+// would pass every stop for agents); and the
 // AI agents' own folders, where komando's guard hooks live.
-var writeProtectedDirs = []string{
+var writeProtectedDirs = slices.Concat([]string{
 	".ssh", ".aws", ".config/gcloud", ".azure", ".kube", ".docker", ".gnupg", ".password-store", "Library/Keychains",
-	".gitconfig", ".config/git", ".netrc", ".config/gh", ".git-credentials",
-	".zshrc", ".zshenv", ".zprofile", ".zlogin", ".bashrc", ".bash_profile", ".bash_login", ".profile",
-	"Library/LaunchAgents", ".config/systemd/user", ".config/autostart",
+	".netrc", ".git-credentials",
+}, runLaterEntries, []string{
 	".claude", ".codex", ".gemini", ".cursor", ".agents",
-}
+})
 
 // writeProtectedEntries are writeProtectedDirs, the home's secret dot files
 // (~/.npmrc holds a registry token), linkedFiles and the AI agents' hook

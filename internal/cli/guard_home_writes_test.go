@@ -98,11 +98,12 @@ func TestGuardHookStillReadsTheReadExceptions(t *testing.T) {
 }
 
 // Writes the guard leaves open for now, pinned so a later change makes
-// them on purpose: an agent's own notes, skills and memory in its folder,
-// a project's example env file, git's config and a shell start file.
+// them on purpose: an agent's own notes, skills and memory in its folder
+// and a project's example env file. git's config and a shell start file
+// are refused (TestGuardHookRefusesWritesToRunLaterFiles).
 func TestGuardHookWritesLeftOpen(t *testing.T) {
 	home := placeHome(t)
-	open := []string{".gitconfig", ".zshrc", "src/app/.env.example"}
+	open := []string{"src/app/.env.example"}
 	for dir := range hookSettingFiles {
 		for _, f := range []string{"CLAUDE.md", "skills/x/SKILL.md", "projects/p/memory/m.md"} {
 			open = append(open, dir+"/"+f)

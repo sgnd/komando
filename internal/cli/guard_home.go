@@ -490,9 +490,9 @@ func lineRunsKomando(line string) bool {
 }
 
 // watchedVars are the variables the guard keeps an agent's shell lines
-// from changing: the agent variables and homeVar.
+// from changing: the agent variables, homeVar and startFileVars.
 func watchedVars() []string {
-	names := []string{homeVar}
+	names := append([]string{homeVar}, startFileVars...)
 	for _, a := range agentVars {
 		names = append(names, a.env)
 	}
@@ -501,6 +501,9 @@ func watchedVars() []string {
 
 // varChangeDenied is the guard's answer to a line that changes name.
 func varChangeDenied(name string) guardDecision {
+	if slices.Contains(startFileVars, name) {
+		return startFileVarDenied(name)
+	}
 	if name == homeVar {
 		return deny("%s moves komando's data folder: komando would use another list of servers, without the user's protected servers, deny rules, host keys and audit log. Leave it as it is; ask the user if komando should use another folder", name)
 	}
@@ -639,4 +642,147 @@ func envLongOption(w string) (opt, val string, hasVal bool) {
 		return match[0], val, hasVal
 	}
 	return name, val, hasVal
+}
+
+// startFileVars move the start files a shell reads before its first
+// command: zsh reads all of its own from ZDOTDIR, and bash -c runs the
+// file BASH_ENV names. The guard never sees what such a file runs, so an
+// agent's line may not set them at all (checkAgentVars reads every way a
+// line sets one). ENV, the file an interactive sh, dash or ksh runs, is
+// a common name for other things (ENV=production): it counts only for an
+// interactive shell the line starts (checkStartFiles).
+var startFileVars = []string{"ZDOTDIR", "BASH_ENV"}
+
+// startFilesHint is what an agent does instead.
+const startFilesHint = "start the shell without changing where it reads its start files"
+
+// startFileVarDenied is the guard's answer to a line that sets name, one
+// of startFileVars.
+func startFileVarDenied(name string) guardDecision {
+	return deny("%s changes where a shell reads its start files, which run code komando's guard does not see; %s", name, startFilesHint)
+}
+
+// checkStartFiles refuses a shell that reads its start files from HOME
+// (readsHomeStartFiles: zsh's .zshenv even for zsh -c, bash's
+// .bash_profile for bash -l) started with HOME moved, and an interactive
+// shell started with ENV set (sh, dash and ksh run the file it names). Either may be set in front of the shell
+// (HOME=DIR zsh, env HOME=DIR zsh, HOME=DIR sudo -E zsh, env -S '...') or
+// earlier on the line (export HOME=DIR; zsh), which vars holds. HOME set
+// to the real home as written ($HOME, ~, the home's own path) is no move.
+func checkStartFiles(cl *call, words []string, vars lineVars, home, cwd string) guardDecision {
+	words = envSplitWords(words)
+	at := readWrappers(words, nil).at
+	if at < 0 || !isShell(filepath.Base(words[at])) {
+		return allow()
+	}
+	shell := filepath.Base(words[at])
+	if _, set := vars["ENV"]; (set || slices.ContainsFunc(words[:at], func(w string) bool { return envAssign.MatchString(w) && assignName(w) == "ENV" })) && interactiveShell(words[at+1:]) {
+		return deny("ENV names a file %s runs when it starts, code komando's guard does not see; %s", shell, startFilesHint)
+	}
+	// HOME as the line set it; code the guard does not read (source, eval)
+	// is outside it, as its limits say
+	vals, moved := vars["HOME"]
+	known := vals != nil
+	for _, w := range words[:at] {
+		if envAssign.MatchString(w) && assignName(w) == "HOME" {
+			_, val, _ := strings.Cut(w, "=")
+			vals, known = vars.expand(cl, val, home, cwd)
+			moved = true
+		}
+	}
+	if moved && readsHomeStartFiles(shell, words[at+1:]) && (!known || slices.ContainsFunc(vals, func(v string) bool { return !realHome(tildeHome(v, home), home) })) {
+		return deny("HOME moved to another folder makes %s read its start files there, which run code komando's guard does not see; %s", shell, startFilesHint)
+	}
+	return allow()
+}
+
+// envSplitWords is words with env's -S WORDS (--split-string) split into
+// the words env runs.
+func envSplitWords(words []string) []string {
+	for i, w := range words {
+		if filepath.Base(w) != "env" {
+			continue
+		}
+		for j := i + 1; j < len(words); j++ {
+			a := words[j]
+			val, ok := strings.CutPrefix(a, "--split-string=")
+			if !ok && (a == "-S" || a == "--split-string") && j+1 < len(words) {
+				val, ok = words[j+1], true
+				j++
+			}
+			if ok {
+				return slices.Concat(words[:i+1], shellWords(val), words[j+1:])
+			}
+			if !strings.HasPrefix(a, "-") {
+				break
+			}
+		}
+	}
+	return words
+}
+
+// realHome says whether v is the home folder by its full path: the
+// guard's home or one of guardHomes.
+func realHome(v, home string) bool {
+	if !filepath.IsAbs(v) {
+		return false
+	}
+	return sameDir(v, home) || slices.ContainsFunc(guardHomes(), func(h string) bool { return sameDir(v, h) })
+}
+
+// tildeHome is v with a leading ~ or ~/ as home: the shell expands it in
+// an assignment's value.
+func tildeHome(v, home string) string {
+	if v == "~" {
+		return home
+	}
+	if rest, ok := strings.CutPrefix(v, "~/"); ok {
+		return filepath.Join(home, filepath.FromSlash(rest))
+	}
+	return v
+}
+
+// interactiveShell says whether a shell started with args may be
+// interactive, the only kind that runs the file ENV names: -i (alone or
+// in a cluster) or --interactive, or no -c and no script file (it reads
+// its commands from its input, a terminal when there is one).
+func interactiveShell(args []string) bool {
+	for _, a := range args {
+		switch {
+		case a == "--interactive":
+			return true
+		case a == "-":
+			return true // the end of the options; it reads its input
+		case strings.HasPrefix(a, "--"): // -- ends the options: a word after it is a script file
+		case len(a) > 1 && (a[0] == '-' || a[0] == '+'):
+			if a[0] == '-' && strings.ContainsRune(a[1:], 'i') {
+				return true
+			}
+			if strings.ContainsRune(a[1:], 'c') {
+				return false
+			}
+		default:
+			return false // a script file
+		}
+	}
+	return true
+}
+
+// readsHomeStartFiles says whether shell, started with args, reads start
+// files from HOME: zsh (.zshenv, for -c too) and fish always, another
+// shell as a login shell (-l, --login) or an interactive one (bash's
+// .bashrc). bash, sh, dash and ksh with -c or a script read none.
+func readsHomeStartFiles(shell string, args []string) bool {
+	if base := strings.TrimSuffix(shell, ".exe"); base == "zsh" || base == "fish" {
+		return true
+	}
+	for _, a := range args {
+		if a == "--login" || len(a) > 1 && a[0] == '-' && a[1] != '-' && strings.ContainsRune(a[1:], 'l') {
+			return true
+		}
+		if !strings.HasPrefix(a, "-") && !strings.HasPrefix(a, "+") {
+			break // a script file or -c's text: the options are over
+		}
+	}
+	return interactiveShell(args)
 }
