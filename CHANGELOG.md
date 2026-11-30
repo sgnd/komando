@@ -7,6 +7,33 @@ its highlights; the sections below them give the details. Versions follow
 
 ## [Unreleased]
 
+## [0.18.1] - 2026-12-01
+
+### Highlights
+
+- **Update every computer where an AI agent works with komando.** This patch closes more of what v0.18.0 named under Known issues for the agent guard. The guard is still a seatbelt against the mistakes of an AI agent, not a wall against an agent that works against you ([Safety](docs/features/safety.md#what-the-guard-is-for)). What it does not stop yet is listed under Known issues below.
+- **An agent's settings folder that a variable moves is protected.** Where Claude Code, Codex, Gemini CLI or Cursor is started with its settings folder moved by `CLAUDE_CONFIG_DIR`, `CODEX_HOME`, `GEMINI_CLI_HOME` or `CURSOR_CONFIG_DIR`, the guard protects the folder the variable names, as it protects the default one.
+- **A patch release.** No command is renamed and the store stays in format 3. Update with `komando update` ([Update to v0.18.1](docs/features/install.md#update-to-v0181)).
+- Do not use `--delete` with a sync from object storage or SFTP, or between names that differ only by case on macOS and Windows, until a later patch: see Known issues.
+
+### Security
+
+- The agent guard (`komando guide guard`) knows an agent's settings folder when a variable moves it: `CLAUDE_CONFIG_DIR` for Claude Code, `CODEX_HOME` for Codex, `GEMINI_CLI_HOME` for Gemini CLI and `CURSOR_CONFIG_DIR` for Cursor. The moved folder, its hook settings file and its hook scripts are kept as the default folder's are. `komando agent skill install`, `komando agent skill uninstall`, `komando doctor` and `komando update` follow the variable too: they set up, remove and check the guard hook in the folder it names. Before, the settings of an agent started this way were not protected.
+- The agent guard checks a path that holds a space when the word starts as a path. Before, such a path was not checked.
+- komando's run folder is protected like the rest of komando's folder.
+- The agent guard refuses a recursive read aimed directly at a credential folder (the ssh folder, docker's folder, the GitHub CLI's folder and the other stores the guard keeps), and a glob that holds one. The files where the agent tools keep their own login are kept from an agent's reads by name. A recursive read of a folder that holds a protected file was already refused when a link led there; now the folder itself is enough.
+- The agent guard reads `pushd -n` and the other option forms of a directory command that do not change the folder as no move, so a relative name after them is read from the folder the shell is really in. An option it does not know makes the folder unknown. A relative read after a folder the guard cannot follow is now checked like a write: it must stay clear of every protected place. The guard may refuse a few command lines it let through before; run such a line in your own terminal.
+
+### Known issues
+
+- Program text an agent gives to an interpreter on the command line (`python3 -c`, `perl -e`, `node -e`), and a script an agent writes and then runs, are not read as a write.
+- The commands that print a stored token (`gh auth token`, `git credential fill`, `kubectl config view --raw` and the like) are not stopped.
+- An agent's memory files in a settings folder that a variable moved are not kept.
+- A hard link to a protected file is not always read as that file.
+- Command lines that go through a shell start file, through a `sudo` form the guard does not read, or through a word that is only put together while the line runs are not all stopped.
+- Do not use `copy --sync` with `--delete` from an SFTP source folder written with a double slash or a dot part (`//`, `/./`, a trailing `/.`) until a later patch.
+- Do not use `copy --sync` with `--delete` between names that differ only by case on macOS and Windows until a later patch.
+
 ## [0.18.0] - 2026-11-30
 
 ### Highlights
@@ -82,12 +109,12 @@ its highlights; the sections below them give the details. Versions follow
 - The approval and password windows pass their text to their helper program on standard input, or in a file of komando's own.
 - In the SQL of `database KIND query`, the approval window hides a password literal in user statements (`PASSWORD '...'`, `IDENTIFIED BY '...'`, `SET PASSWORD = '...'`, `WITH PASSWORD = '...'`) and a plain literal for a column whose name ends in a secret word (`token = '...'`, `api_key = '...'`, an `INSERT ... VALUES` item; `token_type` shows in clear), when each statement is a user statement or an `UPDATE`, `DELETE`, `SELECT` or `INSERT` with no function call, `CASE`, subquery or variable. They show as `[hidden]`; the rest shows in clear, and the statement runs as typed. The audit log keeps those literals as `***`.
 - Hardening of the agent guard (`komando guide guard`). Update every computer where an AI agent works with komando. The guard now reads the text a command line hands to a shell or to another program to run, with the same reader as the check of destructive commands, and refuses a line whose such text it cannot read to the end. It may refuse a few command lines it let through before; run such a line in your own terminal.
-- The agent guard (`komando guide guard`) refuses every spelling that prints the whole environment, and follows a folder word that holds a variable. Update every computer where an AI agent works with komando.
+- The agent guard (`komando guide guard`) refuses the shell's own ways to print every variable (`env`, `printenv`, `set`, `export`, `declare`, `typeset`, and `ps` with the environment flag), and follows a folder word that holds a variable. A program an agent writes, or a value hidden on purpose, is not stopped. Update every computer where an AI agent works with komando.
 - Hardening of the agent guard (`komando guide guard`). Update every computer where an AI agent works with komando. The guard reads a relative name of a line from the folder the shell is really in: after a `cd` that may fail or not run, it reads the name from each folder the shell may be in, and `~` and `cd` alone go to the `HOME` the line set. It may refuse a few command lines it let through before; run such a line in your own terminal.
 - Hardening of the check of destructive commands (`komando policy`). Update every computer where komando runs commands on servers. komando now reads more of the text a command line hands to a shell or to another program to run, so a rule may stop a few command lines it let through before; a line it cannot read to the end is refused (`check-failed`): run such a line in your own terminal.
 - A replace keeps the protected mark: a protected server, conn or VPN replaced by `import ... --overwrite` or `add --overwrite` (after a yes) stays protected. Before, it came back unprotected. Only its `edit` with `--protected=false` takes the mark away; `add --overwrite --protected=false` says so in a warning that names that edit.
 - The agent guard and komando's own writers check a protected folder or file by where it really is, not only by its name: when `~/.aws`, `~/.ssh`, `~/.config`, an agent's settings folder or its hook settings file is a link (a dotfiles manager makes such links), or a file ssh, kubectl, gpg, docker or the cloud tools read in such a folder is one (`~/.ssh/config` a link into a dotfiles repo), a write where it leads is refused as a write to the name is, also when that place is not made yet, and a read there of a file with credentials (the kube config, the aws credentials, docker's `config.json`), also a recursive read of a folder that holds it, is refused as a read by the name is. If your protected folders are links, update every computer where an AI agent works with komando.
-- The agent guard refuses an AI agent's write to any file in the ssh folder, docker's folder, komando's folder and the credential stores, files it may read there (an ssh config, `known_hosts`, `authorized_keys`, a public key) too, and to an agent's hook scripts (the `hooks` folder in its settings folder). It keeps the GitHub CLI's hosts file from an agent's reads. komando's own writers also keep the home's secret dot files (`.npmrc`, `.pgpass`, `.my.cnf`, `.pypirc`, `.env`).
+- The agent guard refuses an AI agent's write, by the ordinary commands that write (an edit, a redirect, `tee`, `cp`, `mv`, `ln`, `sed -i`, `rm`) and by its Write and Edit tools, to any file in the ssh folder, docker's folder, komando's folder and the credential stores, files it may read there (an ssh config, `known_hosts`, `authorized_keys`, a public key) too, and to an agent's hook scripts (the `hooks` folder in its settings folder). Program text an agent gives to an interpreter on the same line (`python3 -c`, `perl -e`, `node -e`) is not read as a write yet. It keeps the GitHub CLI's hosts file from an agent's reads by name; a recursive read of its folder, and the commands that print a stored token (`gh auth token` and the like), are not stopped yet. komando's own writers also keep the home's secret dot files (`.npmrc`, `.pgpass`, `.my.cnf`, `.pypirc`, `.env`).
 - `import komando` refuses a sealed file whose scrypt settings ask for more than 256 MiB of memory (`SEALED_FILE_UNSUPPORTED`). The limit was 4 GiB. Files komando makes take 128 MiB and open as before.
 
 ### Fixed
@@ -118,6 +145,9 @@ its highlights; the sections below them give the details. Versions follow
 - Do not use `copy --sync` with `--delete` between names that differ only by case on macOS and Windows until the next patch.
 - The guard protects an AI agent's settings in its default folder. Where the agent is started with its settings folder moved by a variable (for example by a session manager), or the path holds a space, the settings are not protected yet; the next patch closes this.
 - The guard does not check a path that holds a space; on Windows this includes every path under a home folder whose name holds a space; the next patch closes this.
+- The guard reads a relative name after `pushd` with the `-n` option from the wrong folder: one option form of a directory command that does not change folder is still read as a change; the next patch closes this.
+- Program text an agent gives to an interpreter on the command line (`python3 -c` and the like) is not read as a write yet.
+- A recursive read aimed directly at a credential folder is not stopped yet; the next patch closes this.
 
 ## [0.17.5] - 2026-11-28
 
@@ -5569,7 +5599,8 @@ First release.
 - Safety: dangerous-command filter, protected servers, dry run, server identity check, audit log
 - Readable text in a terminal, JSON for AI agents
 
-[Unreleased]: https://github.com/sgnd/komando/compare/v0.18.0...HEAD
+[Unreleased]: https://github.com/sgnd/komando/compare/v0.18.1...HEAD
+[0.18.1]: https://github.com/sgnd/komando/compare/v0.18.0...v0.18.1
 [0.18.0]: https://github.com/sgnd/komando/compare/v0.17.5...v0.18.0
 [0.17.5]: https://github.com/sgnd/komando/compare/v0.17.4...v0.17.5
 [0.17.4]: https://github.com/sgnd/komando/compare/v0.17.3...v0.17.4
