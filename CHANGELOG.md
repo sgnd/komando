@@ -7,10 +7,16 @@ its highlights; the sections below them give the details. Versions follow
 
 ## [Unreleased]
 
-## [0.18.1] - 2026-12-01
+### Fixed
 
 - The guard now does what the v0.18.0 notes said: a line that names a file called `komando` that does not exist is cleared only when no word of it holds an expansion: a variable, a glob or a `{a,b}` list (a `$` in single quotes is plain text, and a `for` loop over plain words is the one exception), a variable set with `printf -v`, `read` or `mapfile`, or the file named inside `${...}` or backticks. The refusal tells the agent to write the words out in full. A repository given to `gh` with `-R` or `--repo`, written out as `OWNER/REPO` or `HOST/OWNER/REPO` in a `gh` command that only reads, names no file, so `gh pr view $PR -R OWNER/komando` is not refused.
-- The refusals of `--ask-password` and `--ask-psk` no longer name a flag that does not exist (`--password-ref`, `--psk-ref`) or a `credential:NAME` form the flag does not take: given together with the flag that takes a saved secret, on an edit, the refusal names `--credential` or `--psk-credential`; the hints of the refusals when nobody can type the password and when the secret's name is already taken name the same flag and the name alone. A refusal of `--credential` together with `--unset credential` (and of the other credential flags) names the flags as typed.
+
+### Corrected in the notes of 0.18.0
+
+- The notes of 0.18.0 said the guard no longer clears a line that names a file called `komando` when the line holds an expansion. The code of 0.18.0 did not do this; this release does.
+
+## [0.18.1] - 2026-12-01
+
 ### Highlights
 
 - **Update every computer where an AI agent works with komando.** This patch closes more of what v0.18.0 named under Known issues for the agent guard: the guard follows each form of a directory command, and refuses komando run through `sudo` or `doas` without the variables that mark an AI agent. The guard is still a seatbelt against the mistakes of an AI agent, not a wall against an agent that works against you ([Safety](docs/features/safety.md#what-the-guard-is-for)). What it does not stop yet is listed under Known issues below.
@@ -48,10 +54,6 @@ its highlights; the sections below them give the details. Versions follow
 - `komando pkg` (packages on servers) still answers in v0.18.x. v0.19.0 removes it, with every caller, doc and test.
 - `komando docker` still answers in v0.18.x. v0.19.0 removes it, with every caller, doc and test.
 - `komando logs` still answers in v0.18.x. v0.19.0 removes it, with every caller, doc and test.
-
-### Corrected in the notes of 0.18.0
-
-- The notes of 0.18.0 said the guard no longer clears a line that names a file called `komando` when the line holds an expansion. The code of 0.18.0 did not do this; this release does.
 
 ## [0.18.0] - 2026-11-30
 
