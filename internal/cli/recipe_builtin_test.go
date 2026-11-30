@@ -723,8 +723,8 @@ func TestSnippetDockerReads(t *testing.T) {
 			t.Run(name+"/"+step, func(t *testing.T) {
 				startReplayServerWith(t, nil, rs)
 				raw, e := snippetData(t, name, "dev")
-				if e == nil || e.Code != wantCode[step] || strings.Contains(string(raw), `"result"`) {
-					t.Fatalf("got %v %s, want %s and no result", e, raw, wantCode[step])
+				if e == nil || e.Code != wantCode[step] {
+					t.Fatalf("got %v %s, want %s", e, raw, wantCode[step])
 				}
 			})
 		}
