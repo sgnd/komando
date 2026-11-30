@@ -2,9 +2,13 @@ package cli
 
 import (
 	"maps"
+	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
+
+	"github.com/sgnd/komando/internal/rundir"
 )
 
 // The guard checks a protected folder or file of a home folder by where it
@@ -207,7 +211,8 @@ func whyIs(why, kind string) bool {
 	return why == kind || strings.HasPrefix(why, kind+": ")
 }
 
-// protectedPlaces are protectedDirs, each as named and where it really is
+// protectedPlaces are protectedDirs and komando's run folders (runDirs),
+// each as named and where it really is
 // (realPath, and that written from home again): a folder that holds where
 // ~/.aws leads holds the credential store. A running check resolves them
 // once (realPlaces).
@@ -219,7 +224,7 @@ func protectedPlaces(cl *call, home string) []string {
 
 func buildProtectedPlaces(cl *call, home string) []string {
 	var out []string
-	for _, pl := range protectedDirPlaces(cl, home) {
+	for _, pl := range append(protectedDirPlaces(cl, home), placesOf(home, runDirs(home)...)...) {
 		for _, f := range pl.forms() {
 			if !slices.Contains(out, f) {
 				out = append(out, f)
@@ -334,4 +339,163 @@ func withReal(l []string, paths ...string) []string {
 		}
 	}
 	return l
+}
+
+// runFolderWhy is secretPath's reason for komando's run folder: an agent
+// that rewrites a restore's checked copy or an approval window's text
+// there gets past the check.
+const runFolderWhy = "komando's run folder (approval windows, a restore's checked copy)"
+
+// runDirs are komando's run folders (rundir) for home: the usual one of
+// each system in that home, and where this process's XDG_RUNTIME_DIR,
+// XDG_STATE_HOME or LOCALAPPDATA move it (a variable in front of komando
+// does).
+func runDirs(home string) []string {
+	l := []string{filepath.Join(home, ".local", "state", "komando", "run")}
+	switch runtime.GOOS {
+	case "darwin":
+		l = []string{filepath.Join(home, "Library", "Application Support", "komando", "run")}
+	case "windows":
+		l = []string{filepath.Join(home, "AppData", "Local", "komando", "run")}
+		if d := os.Getenv("LOCALAPPDATA"); filepath.IsAbs(d) {
+			l = append(l, filepath.Join(d, "komando", "run"))
+		}
+	default:
+		if d := os.Getenv("XDG_RUNTIME_DIR"); filepath.IsAbs(d) {
+			l = append(l, filepath.Join(d, "komando"))
+		}
+		if d := os.Getenv("XDG_STATE_HOME"); filepath.IsAbs(d) {
+			l = append(l, filepath.Join(d, "komando", "run"))
+		}
+	}
+	if d, err := rundir.Base(); err == nil && !slices.Contains(l, d) {
+		l = append(l, d)
+	}
+	return l
+}
+
+// environOrRunWhy is localWriteProtected's reason for c, a path an
+// agent's command would save to, when it is a process's environment or in
+// komando's run folder of a home the guard keeps, or "".
+func environOrRunWhy(c string) string {
+	if isProcEnviron(c) {
+		return procEnv
+	}
+	for _, home := range guardHomes() {
+		for _, d := range runPlaces(home) {
+			if pathIn(c, d) || caseFoldFS && pathIn(foldCase(c), foldCase(d)) {
+				return runFolderWhy
+			}
+		}
+	}
+	return ""
+}
+
+// runPlaces are runDirs as named and where their links lead; a running
+// check builds them once.
+func runPlaces(home string) []string {
+	return slices.Clip(keptFor(keptKey{"run folders", home, "", ""}, func() []string {
+		var l []string
+		for _, pl := range placesOf(home, runDirs(home)...) {
+			l = append(l, pl.forms()...)
+		}
+		return l
+	}))
+}
+
+// wordIsPath is looksLikePath, and for a word with a space that is not a
+// path from its first letter (quoted, or with an escaped space): whether,
+// read from the known working folder cwd, it lies in or holds a place the
+// guard keeps. Text never lies there; a file name does
+// ("Application Support/komando/run/x" from ~/Library).
+func wordIsPath(cl *call, w, home, cwd string) bool {
+	if looksLikePath(w) {
+		return true
+	}
+	if !strings.ContainsAny(w, " \t") || strings.ContainsAny(w, "\n\r") || cwd == "" || cwd == lostDir {
+		return false
+	}
+	p := guardPathAt(cl, w, home, cwd)
+	if !filepath.IsAbs(p) {
+		return false
+	}
+	if holdsProtected(cl, p, home) || guardSelfWhy(p) != "" {
+		return true
+	}
+	places := append(protectedPlaces(cl, home), runPlaces(home)...)
+	for _, pl := range append(linkedPlaces(home), homePlaces(home, slices.Sorted(maps.Keys(hookSettingFiles))...)...) {
+		places = append(places, pl.forms()...)
+	}
+	for _, f := range secretHomeFiles(cl, home) {
+		places = append(places, f.place.forms()...)
+	}
+	for _, d := range places {
+		if pathIn(p, d) || caseFoldFS && pathIn(foldCase(p), foldCase(d)) {
+			return true
+		}
+	}
+	return false
+}
+
+// holdsWhat says what a recursive read of the folder p reads that the guard
+// keeps, and what to do instead: komando's data and private keys, and
+// generic (the caller's advice); when p holds komando's run folder and no
+// other place it keeps, the run folder alone and a folder inside p.
+func holdsWhat(cl *call, p, home, generic string) (what, instead string) {
+	what, instead = "komando's data and private keys", generic
+	runs := runPlaces(home)
+	var others []string
+	for _, d := range append(protectedPlaces(cl, home), linkedSecretPlaces(home)...) {
+		if !slices.Contains(runs, d) {
+			others = append(others, d)
+		}
+	}
+	for _, q := range []string{filepath.Clean(p), realPath(p)} {
+		for _, d := range others {
+			if q != d && (pathIn(d, q) || caseFoldFS && pathIn(foldCase(d), foldCase(q))) {
+				return what, instead
+			}
+		}
+	}
+	return "komando's run folder (approval windows, a restore's checked copy)", "search a folder inside it instead"
+}
+
+// heldDeny is the refusal of a read of the folder p (name as written) that
+// holds what holdsWhat says; reads says what the read does, generic is the
+// advice for the usual case.
+func heldDeny(cl *call, name, p, home, reads, generic string) guardDecision {
+	what, instead := holdsWhat(cl, p, home, generic)
+	return deny("%s holds %s, and %s; %s", name, what, reads, instead)
+}
+
+// writtenProtected is protectedName for a name a command writes in a folder
+// the guard cannot know. It also counts a file that runs at the next login
+// or ssh session: the one-part entries of writeProtectedDirs (the shell
+// start files, .gitconfig) and ssh's rc and environment, which ~/.ssh may
+// be. Reading them stays open.
+func writtenProtected(cl *call, name, home string) bool {
+	if protectedName(cl, name, home) {
+		return true
+	}
+	names := []string{"rc", "environment"}
+	for _, e := range writeProtectedDirs {
+		if !strings.Contains(e, "/") {
+			names = append(names, e)
+		}
+	}
+	fold := func(s string) string {
+		if caseFoldFS {
+			return foldCase(s)
+		}
+		return s
+	}
+	pats, _ := expandBraces(name) // protectedName refused a list past the limit
+	for _, pat := range pats {
+		for _, n := range names {
+			if ok, _ := filepath.Match(fold(pat), fold(n)); fold(pat) == fold(n) || wordHasGlob(pat) && ok {
+				return true
+			}
+		}
+	}
+	return false
 }

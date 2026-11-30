@@ -3,6 +3,7 @@ package driver
 import (
 	"net"
 	"net/url"
+	"path"
 	"strconv"
 	"strings"
 
@@ -18,6 +19,13 @@ func folderOf(p string) string {
 	}
 	return p
 }
+
+// cleanFolder is folderOf for a conn that keeps files in folders (SFTP,
+// FTP, SMB): the folder as one spelling, without //, /./ or /../, as the
+// server names the files it lists. A sync names each file from the
+// folder: a spelling the listing does not repeat would name every file
+// by its whole path, and --delete would remove the local copies.
+func cleanFolder(p string) string { return folderOf(path.Clean("/" + p)) }
 
 // endpointOf reads an ?endpoint= URL (an emulator, another cloud) into
 // t.Address and t.Secure, with def when there is none.
@@ -167,6 +175,6 @@ func parseSMB(u *url.URL, t Target) (Target, error) {
 	}
 	// Secure stays false: it means TLS (cert check, doctor), and SMB signs
 	// its messages instead; storex.OpenSMB always asks for that
-	t.Bucket, t.Prefix = share, folderOf(folder)
+	t.Bucket, t.Prefix = share, cleanFolder(folder)
 	return t, nil
 }

@@ -734,8 +734,9 @@ func unknownFolderReaches(cl *call, s, home string, vars lineVars) bool {
 
 // holderFolders are the folders the folder rule refuses by what they are
 // or hold (touchesProtected): the protected folders, komando's data, the
-// agent's own settings folders, the komando programs the guard hook runs,
-// and each folder above them, as named and as their links lead.
+// agent's own settings folders (where their variables move them too), the
+// komando programs the guard hook runs, and each folder above them, as
+// named and as their links lead.
 func holderFolders(cl *call, home string, vars lineVars) []string {
 	roots := append(protectedDirs(cl, home), store.Home())
 	for dir, files := range hookSettingFiles {
@@ -743,6 +744,9 @@ func holderFolders(cl *call, home string, vars lineVars) []string {
 		for _, f := range files {
 			roots = append(roots, filepath.Join(home, dir, f)) // a hook file that is a link leads elsewhere
 		}
+	}
+	for _, m := range movedAgentPlaces() {
+		roots = append(roots, m.place.named)
 	}
 	inUse, _ := vars.agentFolders()
 	roots = append(append(roots, inUse...), guardPrograms()...)

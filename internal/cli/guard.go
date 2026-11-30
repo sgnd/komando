@@ -24,6 +24,10 @@ import (
 type guardDecision struct {
 	Deny   bool
 	Reason string
+	// named is set when the refusal is for a word that names a file called
+	// komando (komandoNamedWhy), so a caller that knows the line holds an
+	// expansion the check could not see can add komandoValueHint.
+	named bool
 }
 
 func allow() guardDecision { return guardDecision{} }
@@ -74,7 +78,7 @@ func checkTool(cl *call, tool string, in map[string]any, home, cwd string) guard
 			break
 		}
 		if p := guardPathAt(cl, dir, home, cwd); holdsProtected(cl, p, home) {
-			return deny("%s holds komando's data and private keys, and a search of it reads them; search a project folder instead", dir)
+			return heldDeny(cl, dir, p, home, "a search of it reads them", "search a project folder instead")
 		}
 		if g := str("glob"); g != "" && !filepath.IsAbs(g) {
 			// Grep reads what the glob picks: path/.komando/* reads komando's data
@@ -133,6 +137,11 @@ func secretPath(cl *call, p, home string) string {
 				return "" // a public key is meant to be shared
 			}
 			return komandoData
+		}
+	}
+	for _, d := range runPlaces(home) {
+		if in(d) {
+			return runFolderWhy
 		}
 	}
 	same := func(a, b string) bool {

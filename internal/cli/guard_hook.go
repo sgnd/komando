@@ -194,6 +194,9 @@ func guardSelfWhy(p string) string {
 		if why := hookPlaceWhy(c); why != "" {
 			return why
 		}
+		if why := movedAgentWhy(c); why != "" {
+			return why
+		}
 		if lb := strings.ToLower(base); (lb == "komando" || lb == "komando.exe") && !komandoFolderOK(c) {
 			return komandoNamedWhy
 		}
@@ -596,11 +599,11 @@ func checkWrittenThen(cl *call, w string, glob, redirect, homeLater bool, vars l
 				return deny("%s names the file this line writes with a value komando's guard cannot read before the line runs; write to a file named on the line", shown), allow()
 			}
 			g := glob || c != w && wordHasGlob(c)
-			if !redirect && !g && !looksLikePath(c) {
+			if !redirect && !g && !wordIsPath(cl, c, home, cwd) {
 				continue
 			}
 			if why := secretWord(cl, c, home, cwd, g); why != "" {
-				return deny("%s is %s. komando keeps it away from AI agents; ask the user if you need something from it%s", shown, why, viaKomando(why)), allow()
+				return deny("%s is %s. komando keeps it away from AI agents; ask the user if you need something from it%s%s", shown, why, spaceTextHint(c), viaKomando(why)), allow()
 			}
 			if why := homeWriteWhy(cl, c, home, cwd, g); why != "" {
 				if !homeLater {
@@ -652,7 +655,10 @@ func checkSelfWrite(cl *call, line, seg, base string, args []string, home, cwd, 
 			if why == komandoNamedWhy && ghRepoValue(line, a) {
 				return deny("%s is %s; an AI agent does not change it: %s", a, komandoSlugWhy, selfWayOut(why))
 			}
-			return refuseSelf(a, why)
+			d := refuseSelf(a, why)
+			d.Reason += valueHint(line, why)
+			d.named = why == komandoNamedWhy
+			return d
 		}
 	}
 	return allow()
@@ -696,6 +702,19 @@ func checkWholeLine(line string) guardDecision {
 // komandoNamedWhy is guardSelfWhy's reason for a file named komando.
 const komandoNamedWhy = "a program named komando, which a guard hook could run in place of komando"
 
+// komandoValueHint tells an agent what to do when a word the shell changes
+// (lineExpands) keeps harmlessKomandoLine from clearing a word named komando.
+const komandoValueHint = ". A variable, a glob or a {a,b} list on the line is read as written: write the words out in full"
+
+// valueHint is komandoValueHint when why is komandoNamedWhy and a word of
+// the line changes before its program sees it (lineExpands), else "".
+func valueHint(line, why string) string {
+	if why == komandoNamedWhy && lineExpands(line) {
+		return komandoValueHint
+	}
+	return ""
+}
+
 // selfWayOut is what an AI agent does instead of changing a guard file:
 // a program it builds gets another name; anything else is the user's.
 func selfWayOut(why string) string {
@@ -734,7 +753,7 @@ var namesGuardFile = regexp.MustCompile(`(?i)\.claude[/\\]settings[^/\\\s'"]*\.j
 
 // komandoPathWord is a word of a line that ends in /komando or
 // /komando.exe (or \komando on Windows).
-var komandoPathWord = regexp.MustCompile(`(?i)([^\s'"=;&|()<>,]*[/\\]komando(\.exe)?)(["'\s;&|)<>,]|$)`)
+var komandoPathWord = regexp.MustCompile(`(?i)([^\s'"=;&|()<>,]*[/\\]komando(\.exe)?)(["'\s;&|)<>,}\]` + "`" + `]|$)`)
 
 var komandoWord = regexp.MustCompile(`(?i)\bkomando\b`)
 
@@ -759,24 +778,27 @@ func checkGuardFiles(cl *call, line, seg, prog string, args []string, home, cwd,
 	if d := checkSelfWrite(cl, line, seg, base, args, home, cwd, run); d.Deny || prog == "" || readOnlyPrograms[base] {
 		return d
 	}
+	whole := line
 	line = lineForOthers(line, seg)
 	if _, ok := readerArgs(base, args); ok {
-		return checkGuardFileNamed(cl, lineWithoutReadFiles(line), base, args, home, run)
+		return checkGuardFileNamed(cl, lineWithoutReadFiles(line), whole, base, args, home, run)
 	}
-	return checkGuardFileNamed(cl, line, base, args, home, run)
+	return checkGuardFileNamed(cl, line, whole, base, args, home, run)
 }
 
 // checkGuardFileNamed refuses a command that is not only a reader when its
 // line names a guard file anywhere, not only as its own argument: in code
 // given to an interpreter (python3 -c "open('~/.claude/settings.json','w')"),
 // or in a variable a later command uses (f=~/.claude/settings.json; rm "$f").
-// Code given to an interpreter may not name komando at all: it can find the
-// program by name (shutil.which).
-func checkGuardFileNamed(cl *call, line, base string, args []string, home, cwd string) guardDecision {
+// Code given to an interpreter may not name komando at all (it can find the
+// program by name, shutil.which), nor an agent's settings variable. Whether a
+// word named komando that names no file may stay is read from whole, the
+// line as written with its quotes.
+func checkGuardFileNamed(cl *call, line, whole, base string, args []string, home, cwd string) guardDecision {
 	refuse := func(what, why string) guardDecision {
 		return deny("the line names %s and runs %s, which can change it; an AI agent does not change komando's guard: %s", what, base, selfWayOut(why))
 	}
-	if m := namesGuardFile.FindString(line); m != "" {
+	if m := guardFileNamedIn(line); m != "" {
 		return refuse(strings.TrimRight(m, "\"' ;&|)"), "")
 	}
 	for _, m := range komandoPathWord.FindAllStringSubmatch(line, -1) {
@@ -785,14 +807,17 @@ func checkGuardFileNamed(cl *call, line, base string, args []string, home, cwd s
 			w = strings.ReplaceAll(w, `\`, "/")
 		}
 		p := guardPathAt(cl, w, home, cwd)
-		if why := guardSelfWhy(p); why != "" && !(why == komandoNamedWhy && (komandoWordHarmless(line, p) || ghSlugOnly(line, m[1]))) {
-			return refuse(m[1], why)
+		if why := guardSelfWhy(p); why != "" && !(why == komandoNamedWhy && (komandoWordHarmless(whole, p) || ghSlugOnly(whole, m[1]))) {
+			d := refuse(m[1], why)
+			d.Reason += valueHint(whole, why)
+			d.named = why == komandoNamedWhy
+			return d
 		}
 	}
 	if b := strings.TrimSuffix(strings.ToLower(base), ".exe"); inlineCode[b] || strings.HasPrefix(b, "python3.") {
 		for _, a := range args {
-			if (a == "-c" || a == "-e" || a == "-E" || a == "--eval" || a == "-Command" || a == "-command") && komandoWord.MatchString(line) {
-				return refuse("komando", komandoNamedWhy)
+			if what, why := inlineCodeNames(a, line, args); what != "" {
+				return refuse(what, why)
 			}
 		}
 	}

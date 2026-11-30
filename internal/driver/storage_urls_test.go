@@ -54,6 +54,7 @@ func TestSMBURLs(t *testing.T) {
 		"cifs://CORP;alice@fs.corp.lan:1445/team":               "smb alice CORP team  fs.corp.lan:1445 fs.corp.lan:1445/team",
 		"smb://corp;alice@fs/team/?domain=CORP":                 "smb alice corp team  fs:445 fs:445/team",
 		"smb://bob@10.0.0.5/Public":                             "smb bob  Public  10.0.0.5:445 10.0.0.5:445/Public",
+		"smb://bob@10.0.0.5/Public/a//b/./c":                    "smb bob  Public a/b/c/ 10.0.0.5:445 10.0.0.5:445/Public/a/b/c",
 	} {
 		tg, err := Parse(raw)
 		if err != nil {
