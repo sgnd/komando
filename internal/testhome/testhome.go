@@ -94,7 +94,7 @@ func setHome(d string) {
 		"APPDATA": filepath.Join(d, "AppData", "Roaming"), "LOCALAPPDATA": filepath.Join(d, "AppData", "Local"),
 		"XDG_CONFIG_HOME": filepath.Join(d, ".config"), "XDG_DATA_HOME": filepath.Join(d, ".local", "share"),
 		"XDG_CACHE_HOME": filepath.Join(d, ".cache"), "XDG_STATE_HOME": filepath.Join(d, ".local", "state"),
-		"XDG_RUNTIME_DIR": "", // no test sees the real one (komando's run folder is under HOME)
+		"XDG_RUNTIME_DIR": "", // no test sees the real one (komando's run folder is in store.AccountHome)
 	} {
 		os.Setenv(k, v)
 	}
