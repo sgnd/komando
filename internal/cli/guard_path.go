@@ -161,9 +161,25 @@ func nextDir(cl *call, args []string, home, cwd string) string {
 
 // cdTarget is the folder cd ARGS, words of a line with vars, moves to from
 // cwd (nextDir). A word with more than one value or one the guard cannot
-// read, and a relative name CDPATH can send elsewhere, give lostDir.
+// read, and a relative name CDPATH can send elsewhere, give lostDir; so do
+// two folder words (zsh's cd OLD NEW puts NEW for OLD in the folder's
+// name) and +N or -N (a folder on the stack). cd alone goes to the HOME
+// the line gave it (cdHome).
 func cdTarget(cl *call, args []string, vars lineVars, home, cwd string) string {
-	dirs := slices.Clone(args)
+	dirs := cdDirs(args)
+	switch {
+	case len(dirs) > 1, len(dirs) == 1 && stackWord.MatchString(dirs[0]):
+		return lostDir
+	case len(dirs) == 0:
+		h, ok := cdHome(cl, vars, home, cwd)
+		switch {
+		case !ok:
+			return lostDir
+		case h == "":
+			return cwd // an empty HOME: cd stays
+		}
+		return nextDir(cl, []string{h}, home, cwd)
+	}
 	_, cdpath := vars["CDPATH"]
 	cdpath = cdpath || cl.getenv("CDPATH") != ""
 	for k, a := range dirs {
@@ -177,6 +193,83 @@ func cdTarget(cl *call, args []string, vars lineVars, home, cwd string) string {
 		}
 	}
 	return nextDir(cl, dirs, home, cwd)
+}
+
+// cdOption is an option word of cd or pushd: -L, -P, -e, -@ (bash), -q,
+// -s (zsh) and pushd's -n.
+var cdOption = regexp.MustCompile(`^-[LPe@qsn]+$`)
+
+// stackWord is cd's or pushd's +N or -N: a folder on the stack.
+var stackWord = regexp.MustCompile(`^[+-][0-9]+$`)
+
+// cdDirs are the folder words of cd ARGS (or pushd's): the words after its
+// options and --.
+func cdDirs(args []string) []string {
+	var dirs []string
+	opts := true
+	for _, a := range args {
+		switch {
+		case opts && a == "--":
+			opts = false
+		case opts && cdOption.MatchString(a):
+		default:
+			dirs = append(dirs, a)
+		}
+	}
+	return dirs
+}
+
+// cdHome is the folder cd alone goes to, and whether the guard knows it:
+// the HOME in front of the cd (cdHomeVar), else the HOME the line set,
+// else the account's home folder.
+func cdHome(cl *call, vars lineVars, home, cwd string) (string, bool) {
+	vals, ok := vars[cdHomeVar]
+	if ok {
+		ok = vals != nil
+	} else {
+		vals, ok = vars.values(cl, "HOME", home, cwd)
+	}
+	if !ok || len(vals) != 1 {
+		return "", false
+	}
+	return vals[0], true
+}
+
+// prefixValue is the value the NAME=value words in front of a program
+// (words, up to and with the program) give name, and whether they set it.
+// NAME+=value adds to the value before.
+func prefixValue(words []string, name string) (string, bool) {
+	val, set := "", false
+	for _, w := range words {
+		if !envAssign.MatchString(w) {
+			continue
+		}
+		if v, ok := strings.CutPrefix(w, name+"="); ok {
+			val, set = v, true
+		} else if v, ok := strings.CutPrefix(w, name+"+="); ok {
+			if !set {
+				val = "${" + name + "}"
+			}
+			val, set = val+v, true
+		}
+	}
+	return val, set
+}
+
+// tilde is the word w with its leading ~ (~ alone, or ~/...) written as
+// ${HOME} when the line set HOME, or ran code that can set any variable:
+// the shell reads ~ from the HOME it has then. Else w stays, and
+// guardPathOn reads ~ as the account's home folder.
+func (v lineVars) tilde(w string) string {
+	if w != "~" && !strings.HasPrefix(w, "~/") {
+		return w
+	}
+	_, set := v["HOME"]
+	_, any := v[anyVar]
+	if !set && !any {
+		return w
+	}
+	return "${HOME}" + w[1:]
 }
 
 // lineVars are the values the variables a shell line sets may have for its
@@ -204,6 +297,10 @@ const (
 	aliasVar     = "\x00alias"
 	aliasFrom    = "\x00alias-from"
 	inUseVar     = "\x00in-use"
+	// cdHomeVar holds the HOME a NAME=value word gives the program in
+	// front of which it stands (HOME=DIR cd): cd alone goes there, and a
+	// shell's script has it as its HOME
+	cdHomeVar = "\x00cd-home"
 )
 
 // aliasAt notes that the command of a line that ends at end can make a
@@ -268,6 +365,7 @@ const maxValues = 64
 // and as empty. A variable's value also gives the fields the shell may
 // split it into.
 func (v lineVars) expand(cl *call, w, home, cwd string) (words []string, known bool) {
+	w = v.tilde(w)
 	known = !strings.Contains(w, unknownOutput)
 	w = strings.ReplaceAll(w, unknownOutput, "")
 	for rest := w; known; {
@@ -320,6 +418,7 @@ func (v lineVars) expand(cl *call, w, home, cwd string) (words []string, known b
 // when it cannot say where those parts are (a ${ it does not read to its },
 // a zsh value form, an IFS it cannot know, too many values).
 func (v lineVars) shapes(cl *call, w, home, cwd string) (shapes []string, ok bool) {
+	w = v.tilde(w)
 	for rest := w; ; {
 		j := strings.Index(rest, "${")
 		if j < 0 {
