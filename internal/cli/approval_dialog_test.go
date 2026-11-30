@@ -234,7 +234,12 @@ func TestHelperCommandLineIsFixed(t *testing.T) {
 		if fileOutlivesHandle && runs[0].Mode != 0o600 {
 			t.Errorf("the file was %o, want 600", runs[0].Mode)
 		}
-		if _, err := os.Stat(runs[0].Path); !errors.Is(err, fs.ErrNotExist) {
+		// Linux: the file has no name, kdialog reads its inherited descriptor
+		if runtime.GOOS == "linux" {
+			if runs[0].Path != "/dev/fd/3" {
+				t.Errorf("kdialog was given %q, want its inherited descriptor /dev/fd/3", runs[0].Path)
+			}
+		} else if _, err := os.Stat(runs[0].Path); !errors.Is(err, fs.ErrNotExist) {
 			t.Errorf("the file is still there after the window: %v", err)
 		}
 	})
@@ -592,11 +597,12 @@ func TestDialogRunFolder(t *testing.T) {
 	})
 }
 
-// kdialog shows a file: a process of the same user that rewrites it by
-// its name while it is on screen (and even puts the first text back once
-// the window has read it) makes the answer a no, so the person never
-// approves a text other than komando's. kdialog runs on Linux and BSD
-// only; on Windows rundir.Create lets no other handle write the file.
+// kdialog shows a file: a process of the same user that rewrites it
+// while it is on screen (by its name, or on Linux through /proc), and even
+// puts the first text back once the window has read it, makes the answer
+// a no, so the person never approves a text other than komando's. kdialog
+// runs on Linux and BSD only; on Windows rundir.Create lets no other
+// handle write the file.
 func TestDialogFileRewrittenIsANo(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("kdialog runs on Linux and BSD; no other handle may write the file on Windows")

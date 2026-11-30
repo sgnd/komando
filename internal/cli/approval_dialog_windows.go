@@ -5,9 +5,9 @@ import "os"
 // holdWindowFile closes f at once, as before: kdialog runs on Linux and
 // BSD only, and on Windows no other handle may write the file
 // (rundir.Create), which goes with its handle.
-func holdWindowFile(f *os.File, _ string) (check func() error, done func(), err error) {
+func holdWindowFile(f *os.File, _ string) (show string, extra []*os.File, check func() error, done func(), err error) {
 	if err := f.Close(); err != nil {
-		return nil, nil, err
+		return "", nil, nil, nil, err
 	}
-	return func() error { return nil }, func() {}, nil
+	return f.Name(), nil, func() error { return nil }, func() {}, nil
 }

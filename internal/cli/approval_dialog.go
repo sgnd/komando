@@ -144,8 +144,8 @@ func (d dialogTool) textWindow(ctx context.Context, title, text, cancelLabel str
 
 // showFile is kdialog's text box for text, from a 0600 file in komando's
 // own folder (rundir); cleanup removes the file once the box has closed.
-// kdialog reads the text by the file's name, which another process of the
-// same user could write meanwhile: unchanged is holdWindowFile's check.
+// Another process of the same user could write that file while it is on
+// screen: unchanged is holdWindowFile's check.
 func (d dialogTool) showFile(ctx context.Context, title, text string) (*exec.Cmd, func(), func() error, error) {
 	dir, err := rundir.Dir()
 	if err != nil {
@@ -162,13 +162,15 @@ func (d dialogTool) showFile(ctx context.Context, title, text string) (*exec.Cmd
 		os.Remove(name)
 		return nil, nil, nil, err
 	}
-	unchanged, done, err := holdWindowFile(f, text)
+	show, extra, unchanged, done, err := holdWindowFile(f, text)
 	if err != nil {
 		os.Remove(name)
 		return nil, nil, nil, err
 	}
 	cleanup := func() { done(); os.Remove(name) }
-	return exec.CommandContext(ctx, d.path, "--title", title, "--textbox", name, "560", "420"), cleanup, unchanged, nil
+	c := exec.CommandContext(ctx, d.path, "--title", title, "--textbox", show, "560", "420")
+	c.ExtraFiles = extra
+	return c, cleanup, unchanged, nil
 }
 
 // gaveUp: nobody answered: the windows' time or zenity's --timeout ran
