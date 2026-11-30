@@ -40,8 +40,8 @@ var kitExports = []string{
 }
 
 func TestKitExports(t *testing.T) {
-	if len(kitFiles) != 66 {
-		t.Fatalf("kitFiles lists %d files, want 66", len(kitFiles))
+	if len(kitFiles) != 68 {
+		t.Fatalf("kitFiles lists %d files, want 68", len(kitFiles))
 	}
 	var got []string
 	fset := token.NewFileSet()
