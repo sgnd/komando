@@ -75,7 +75,7 @@ func serverAnswer(t *testing.T, line string, key gateKey) (code, msg string) {
 func TestGateServerRules(t *testing.T) {
 	serverHome(t)
 	for _, line := range []string{
-		"komando ssh-gate status -o json", "komando version",
+		"komando ssh-gate status -o json", "komando version", "komando ssh-gate status --help",
 	} {
 		if code, msg := serverAnswer(t, line, hereKey); code != "" {
 			t.Errorf("%q: refused %s (%s), want it allowed in server mode", line, code, msg)
@@ -145,7 +145,7 @@ func TestGateServerProtectsTheRealSSHFolder(t *testing.T) {
 // for a command its rules allow; every answer is audited with here.
 func TestGateServerRunsNothingYet(t *testing.T) {
 	serverHome(t)
-	ran, _, e := gateRun(t, "komando logs localhost", "--name", "komando-phone-anna", "--here")
+	ran, _, e := gateRun(t, "komando version", "--name", "komando-phone-anna", "--here")
 	if ran != nil || e == nil || e.Code != "SSH_GATE_REFUSED" || !strings.Contains(e.Message, "own server yet") {
 		t.Errorf("ran %q, %+v", ran, e)
 	}

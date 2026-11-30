@@ -214,6 +214,22 @@ func TestSnippetSamplesMatchGoldens(t *testing.T) {
 // in Audit's delta read).
 var previewReads = map[string]bool{"docker prune --dry-run": true}
 
+// removedRatings are the tiers the lines of removed commands had, for the
+// snippets that replace them: the rating itself left with the command, so
+// the floor is written here. The lines the static rating gave a worst case
+// are the ones a written rule rates as reads (previewReads, above).
+var removedRatings = map[string]capability.Tier{
+	"pkg upgradable":         capability.Read,
+	"pkg security":           capability.Read,
+	"pkg security --refresh": capability.Change, // a new package index is a change (rule 3.1)
+	"logs --unit":            capability.Read,   // the lowest tier: no snippet can be weaker, the line keeps the table whole
+	"docker logs":            capability.Read,
+}
+
+// refreshesFirst says whether a text asks the package index to be refreshed
+// before it lists (the REFRESH=1 setting of the pkg-security script).
+func refreshesFirst(text string) bool { return strings.HasPrefix(text, "REFRESH=1\n") }
+
 // notWeaker says why b is weaker than the command it replaces, or "".
 func notWeaker(b snippet.Builtin) string {
 	// the command's words, the target, then its flags: "facts --only x"
@@ -223,30 +239,34 @@ func notWeaker(b snippet.Builtin) string {
 	if n < 0 {
 		n = len(words)
 	}
-	// a command step D removed has no rating left to compare with: exec
-	// carries it, and TestReplacedIDsNameTheirRules pins what protects it
+	// a command a cut removed has no rating left to compare with: exec carries
+	// it, and TestReplacedIDsNameTheirRules pins what protects it. The tier
+	// it had is kept in removedRatings, and the text checks below still run.
 	if n > 0 && slices.Contains(removedIDs, strings.Join(words[:n], ".")) {
-		if len(b.Checks) == 0 {
-			return "carries no checks"
+		if want, ok := removedRatings[b.Replaces]; ok && int(b.Tier) < int(want) {
+			return fmt.Sprintf("is %v, weaker than the removed %q at %v", b.Tier, b.Replaces, want)
 		}
-		return ""
-	}
-	line := append(append(slices.Clone(words[:n]), "dev"), words[n:]...)
-	for _, v := range b.Vars {
-		line = append(line, strings.Split(snippet.LongestValue(v), ",")...)
-	}
-	if c, _, _ := lineWords(line); n == 0 || c == nil || c.Name() != words[n-1] {
-		return fmt.Sprintf("replaces %q, which is not a command", b.Replaces)
-	}
-	if previewReads[b.Replaces] {
-		if b.Tier != capability.Read {
-			return fmt.Sprintf("is %v; this line is a read by its written rule (3.1 or 3.8)", b.Tier)
+	} else {
+		line := append(append(slices.Clone(words[:n]), "dev"), words[n:]...)
+		for _, v := range b.Vars {
+			line = append(line, strings.Split(snippet.LongestValue(v), ",")...)
 		}
-	} else if today := riskOfLine(line); int(b.Tier) < int(today.tier) {
-		return fmt.Sprintf("is %v, weaker than %q at %v", b.Tier, b.Replaces, today.tier)
+		if c, _, _ := lineWords(line); n == 0 || c == nil || c.Name() != words[n-1] {
+			return fmt.Sprintf("replaces %q, which is not a command", b.Replaces)
+		}
+		if previewReads[b.Replaces] {
+			if b.Tier != capability.Read {
+				return fmt.Sprintf("is %v; this line is a read by its written rule (3.1 or 3.8)", b.Tier)
+			}
+		} else if today := riskOfLine(line); int(b.Tier) < int(today.tier) {
+			return fmt.Sprintf("is %v, weaker than %q at %v", b.Tier, b.Replaces, today.tier)
+		}
 	}
 	if b.Tier == capability.Read {
 		for _, text := range b.Text {
+			if refreshesFirst(text) {
+				return "is Read, but its text refreshes the package index first (rule 3.1: a new package index is a change)"
+			}
 			if why := listsWithoutTheCache(text); why != "" {
 				return "is Read, but its text " + why
 			}
@@ -306,10 +326,26 @@ func TestSnippetNotWeaker(t *testing.T) {
 	if notWeaker(prune) == "" {
 		t.Error("a read snippet replacing docker prune (no --dry-run) passed")
 	}
-	// pkg is gone, so no rating is left to compare with: the refresh stays a
-	// change by its own tier (TestPkgRefreshIsAChange holds what that does)
+	// pkg is gone, but the tier its lines had is kept (removedRatings): the
+	// refresh at read tier is refused, and so is a read-tier snippet whose text
+	// refreshes the index
 	if got := production("pkg-security-refresh").Tier; got != capability.Change {
 		t.Errorf("pkg-security-refresh is %v: --refresh is a change", got)
+	}
+	refresh := production("pkg-security-refresh")
+	refresh.Tier = capability.Read
+	if notWeaker(refresh) == "" {
+		t.Error("pkg-security-refresh at read tier passed: --refresh is a change")
+	}
+	sneaky := production("pkg-security")
+	sneaky.Text = map[snippet.Family]string{snippet.Unix: pkgSecScript(true)}
+	if notWeaker(sneaky) == "" {
+		t.Error("a read-tier snippet whose text refreshes the package index passed")
+	}
+	for _, name := range []string{"pkg-upgradable", "pkg-security"} {
+		if b := production(name); b.Tier != capability.Read {
+			t.Errorf("%s is %v: it only reads from the package index as it is", name, b.Tier)
+		}
 	}
 	prune = production("docker-prune-preview")
 	prune.Tier = capability.Change
