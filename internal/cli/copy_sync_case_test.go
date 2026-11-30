@@ -158,3 +158,29 @@ func TestSyncDeleteKeepsFullCaseFold(t *testing.T) {
 		t.Errorf("i and İ are two names: %+v %v", r, err)
 	}
 }
+
+// Cherokee has small and capital letters (ꭰ U+AB70, Ꭰ U+13A0; ᏸ U+13F8,
+// Ᏸ U+13F0), and APFS takes each pair as one name (checked on this Mac).
+// Unicode case folding maps them to the capital, but x/text's cases.Fold
+// swaps them instead of folding them to one form: the two names must
+// still fold the same, or --delete removes the file the copy just wrote.
+func TestSyncDeleteKeepsCherokeeCase(t *testing.T) {
+	noAgent(t)
+	resetGuardFlags(t)
+	setGate(tcl, true, gateAllowDangerous)
+	foldsAt(t, true)
+	for _, p := range [][2]string{{"dir/ꭰ.txt", "dir/Ꭰ.txt"}, {"dir/ᏸ.txt", "dir/Ᏸ.txt"}} {
+		if foldName(p[0]) != foldName(p[1]) {
+			t.Errorf("%+q and %+q fold apart: %+q, %+q", p[0], p[1], foldName(p[0]), foldName(p[1]))
+		}
+		for _, names := range [][2]string{p, {p[1], p[0]}} {
+			srcName, dstName := names[0], names[1]
+			dst := t.TempDir()
+			writeTree(t, dst, map[string]string{dstName: "local", "dir/old": "o"})
+			r, err := runSync(tcl, context.Background(), newMemSide(srcName), localSide{tcl, dst}, "files-s3:", dst, syncOpts{delete: true})
+			if got := strings.Join(syncPaths(r), ", "); err != nil || strings.Contains(got, "delete "+dstName) {
+				t.Errorf("source %+q beside %+q: %s %v", srcName, dstName, got, err)
+			}
+		}
+	}
+}

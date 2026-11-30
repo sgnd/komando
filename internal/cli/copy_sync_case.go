@@ -3,6 +3,7 @@ package cli
 import (
 	"runtime"
 	"sort"
+	"strings"
 
 	"golang.org/x/text/cases"
 	"golang.org/x/text/unicode/norm"
@@ -26,8 +27,12 @@ func systemFoldsCase(goos string) bool { return goos == "darwin" || goos == "win
 // as Unicode does in full, as APFS does (ſ is s, ß is ss, ﬁ is fi; İ
 // stays apart from i), with each accented letter written one way (NFC).
 // Windows folds fewer letters (ß and ss are two names there): it keeps a
-// few more files and refuses a few more twins than it must.
-func foldName(rel string) string { return norm.NFC.String(cases.Fold().String(rel)) }
+// few more files and refuses a few more twins than it must. Lower case
+// after the fold: x/text folds Cherokee by swapping case (ꭰ to Ꭰ, Ꭰ to
+// ꭰ), not to one form, and APFS takes each pair as one name.
+func foldName(rel string) string {
+	return norm.NFC.String(strings.ToLower(cases.Fold().String(rel)))
+}
 
 // caseTwins refuses a source with two files whose names differ only by
 // case or accent spelling, for a destination folder that folds case: one
