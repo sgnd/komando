@@ -125,3 +125,35 @@ func psShowsEnvironment(args []string) bool {
 	}
 	return false
 }
+
+// dirOption are the options after which a program reads the words that
+// follow from another folder: tar -C DIR, git -C DIR, make -C DIR.
+var dirOption = map[string]map[string]bool{
+	"tar":  {"-C": true, "--directory": true, "--cd": true},
+	"git":  {"-C": true},
+	"make": {"-C": true, "--directory": true},
+}
+
+// optionDir is the folder that the word w of a dirOption names, run in
+// cwd, read through the line's variables like any other word: lostDir when
+// the guard cannot know it (a value it does not know, or more than one),
+// and why when one of its values is a secret path.
+func optionDir(cl *call, w string, vars lineVars, home, cwd string) (dir, why string) {
+	values, known := vars.expand(cl, w, home, cwd)
+	for i, v := range values {
+		d := nextDir(cl, []string{v}, home, cwd)
+		if d != "" && d != lostDir {
+			if why := secretPath(cl, d, home); why != "" {
+				return d, why
+			}
+		}
+		if i > 0 && d != dir {
+			d = lostDir
+		}
+		dir = d
+	}
+	if !known {
+		dir = lostDir
+	}
+	return dir, ""
+}

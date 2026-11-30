@@ -21,7 +21,7 @@ var kitFiles = []string{
 	"approval_trust.go", "approval_view.go", "approval_win_other.go", "approval_win_windows.go",
 	"approval_words.go", "approval_words_id.go", "args_passthrough.go", "args_words.go",
 	"ask_password.go", "ask_ssh.go", "call.go", "call_hooks.go", "common.go", "confirm_tty.go",
-	"confirm_typed.go", "guard.go", "guard_agents.go", "guard_before_lock.go",
+	"confirm_typed.go", "guard.go", "guard_agents.go", "guard_before_lock.go", "guard_dumps.go",
 	"guard_home.go", "guard_hook.go", "guard_local_write.go", "guard_lookups.go", "guard_path.go", "guard_protected.go", "guard_readers.go",
 	"guard_shell.go", "guard_shell_text.go", "guard_spawn.go", "guard_vars.go", "guard_wrappers.go", "localtool.go", "localtool_unix.go", "localtool_windows.go",
 	"login_ask.go", "personal.go", "personal_guard.go", "platform_nopeek_linux.go",

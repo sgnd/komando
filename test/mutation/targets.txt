@@ -16,7 +16,7 @@ guard-1|internal/cli/guard.go internal/cli/guard_hook.go internal/cli/guard_befo
 guard-2|internal/cli/guard_local_write.go internal/cli/guard_path.go internal/cli/guard_protected.go internal/cli/guard_wrappers.go|internal/cli/guard*_test.go internal/cli/personal_guard_test.go|./internal/cli
 guard-3|internal/cli/guard_agents.go internal/cli/guard_readers.go internal/cli/guard_shell.go|internal/cli/guard*_test.go internal/cli/personal_guard_test.go|./internal/cli
 guard-4|internal/cli/guard_home.go internal/cli/guard_vars.go internal/cli/personal_guard.go|internal/cli/guard*_test.go internal/cli/personal_guard_test.go|./internal/cli
-guard-5|internal/cli/guard_shell_text.go internal/cli/guard_lookups.go|internal/cli/guard*_test.go internal/cli/personal_guard_test.go|./internal/cli
+guard-5|internal/cli/guard_shell_text.go internal/cli/guard_lookups.go internal/cli/guard_dumps.go|internal/cli/guard*_test.go internal/cli/personal_guard_test.go|./internal/cli
 approval-1|internal/cli/approval.go internal/cli/approval_body.go internal/cli/approval_code.go internal/cli/approval_encoded.go internal/cli/approval_trust.go internal/cli/approval_hint.go internal/cli/approval_lang.go internal/cli/approval_lang_other.go internal/cli/approval_win_other.go|internal/cli/approval*_test.go|./internal/cli
 approval-2|internal/cli/approval_view.go internal/cli/approval_dialog.go internal/cli/approval_debug.go internal/cli/approval_words.go internal/cli/approval_words_id.go|internal/cli/approval*_test.go|./internal/cli
 risk|internal/cli/policy.go internal/cli/risk.go internal/cli/risk_keys.go internal/cli/cluster_manifest_risk.go|internal/cli/policy_switch_test.go internal/cli/risk*_test.go internal/cli/cluster_manifest_risk_test.go|./internal/cli
