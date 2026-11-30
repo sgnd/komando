@@ -487,6 +487,9 @@ func checkSimple(cl *call, rline, seg string, vars lineVars, home, cwd string, d
 			return cwd, d
 		}
 	}
+	if prog == "" && envWithoutProgram(words) {
+		return cwd, dumpRefusal()
+	}
 	if prog == "" || base == "komando" {
 		return cwd, allow()
 	}
@@ -583,15 +586,8 @@ func checkProgram(cl *call, base string, args, margs []string, mglobs []bool, va
 				return cwd, deny("use `komando copy` for servers, not rsync")
 			}
 		}
-	case base == "printenv" || base == "env" || base == "set" || base == "export" || base == "declare" || base == "typeset":
-		// only the forms that list every variable: `set -e` is fine
-		dump := len(args) == 0
-		if (base == "export" || base == "declare" || base == "typeset") && len(args) == 1 && (args[0] == "-p" || args[0] == "-x" || args[0] == "-px") {
-			dump = true
-		}
-		if dump {
-			return cwd, deny("listing every environment variable shows tokens and passwords; read only the variable you need (`echo \"$NAME\"`)")
-		}
+	case listsVariables(base, args):
+		return cwd, dumpRefusal()
 	case base == "security":
 		for _, a := range args {
 			if a == "-w" || a == "-g" || a == "dump-keychain" || a == "export" {
@@ -606,31 +602,40 @@ func checkProgram(cl *call, base string, args, margs []string, mglobs []bool, va
 // reads all of a folder holding one (recursiveReader): words and globs are
 // the command's, args its arguments.
 func checkReadWords(cl *call, base string, words []string, globs []bool, args []string, vars lineVars, home, cwd string) guardDecision {
+	names := false
 	switch base {
 	case "echo", "printf", "touch", "mkdir", "ls", "test", "[":
-		return allow() // they name files without reading them
+		// they name files without reading them; a wrapper before them
+		// may read one (xargs -a FILE echo)
+		if args == nil {
+			return allow()
+		}
+		names = true
 	}
 	recursive := recursiveReader(base, args)
 	first := len(words) - len(args) // where the arguments start
 	wcwd := cwd
 	for j := 0; j < len(words); j++ {
 		w := words[j]
+		if names && j >= first {
+			break
+		}
 		if j >= first {
 			switch {
-			case (base == "tar" || base == "git" || base == "make") && (w == "-C" || w == "--directory") && j+1 < len(words):
-				// tar -C DIR and git -C DIR: the words after it are read from DIR
-				j++
-				if wcwd = nextDir(cl, words[j:j+1], home, wcwd); wcwd != "" {
-					if why := secretPath(cl, wcwd, home); why != "" {
-						return deny("%s is %s. komando keeps it away from AI agents; ask the user if you need something from it%s", wcwd, why, viaKomando(why))
+			case dirOptionWord(base, w) != "":
+				// tar -C DIR, git -C DIR, make --directory=DIR, tar -CDIR: the
+				// words after it are read from DIR
+				dw, ok := dirOptionValue(base, w)
+				if !ok {
+					if j+1 == len(words) {
+						continue
 					}
+					j++
+					dw = words[j]
 				}
-				continue
-			case (base == "tar" || base == "git" || base == "make") && strings.HasPrefix(w, "--directory="):
-				if wcwd = nextDir(cl, []string{strings.TrimPrefix(w, "--directory=")}, home, wcwd); wcwd != "" {
-					if why := secretPath(cl, wcwd, home); why != "" {
-						return deny("%s is %s. komando keeps it away from AI agents; ask the user if you need something from it%s", wcwd, why, viaKomando(why))
-					}
+				var why string
+				if wcwd, why = optionDir(cl, dw, vars, home, wcwd); why != "" {
+					return deny("%s is %s. komando keeps it away from AI agents; ask the user if you need something from it%s", dw, why, viaKomando(why))
 				}
 				continue
 			case base == "find" && findPattern[w]:
@@ -640,8 +645,11 @@ func checkReadWords(cl *call, base string, words []string, globs []bool, args []
 		}
 		values, _ := vars.expand(cl, w, home, wcwd)
 		for _, v := range values {
+			if _, val, ok := strings.Cut(v, "="); ok && j >= first && strings.HasPrefix(v, "--") {
+				v = val // git --work-tree=DIR names DIR
+			}
 			glob := globs[j] && !strings.HasPrefix(w, "-") || v != w && wordHasGlob(v)
-			if !looksLikePath(v) && !glob {
+			if !looksLikePath(v) && !glob && v != "environ" { // environ: /proc/PID/environ from a cd
 				continue
 			}
 			if why := secretWord(cl, v, home, wcwd, glob); why != "" {
