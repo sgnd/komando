@@ -140,7 +140,7 @@ func secretPath(cl *call, p, home string) string {
 	for _, st := range stores {
 		for _, d := range st.forms() {
 			if in(d) {
-				return st.why("a credential store", d)
+				return st.why(credentialStoreWhy, d)
 			}
 		}
 	}
@@ -151,23 +151,23 @@ func secretPath(cl *call, p, home string) string {
 			case strings.HasSuffix(base, ".pub"), strings.HasPrefix(base, "known_hosts"), base == "config", base == "authorized_keys":
 				return ""
 			}
-			return ssh.why("a private key", d)
+			return ssh.why(privateKeyWhy, d)
 		}
 	}
 	for _, d := range docker.forms() {
 		if same(p, d) {
-			return docker.why("a credential store", d)
+			return docker.why(credentialStoreWhy, d)
 		}
 	}
 	for _, f := range secretFiles {
 		for _, d := range f.forms()[1:] {
 			if same(p, d) {
-				return f.why("a file that holds secrets", d) // ~/.netrc that is a link
+				return f.why(secretFileWhy, d) // ~/.netrc that is a link
 			}
 		}
 	}
 	if sensitiveName(p) {
-		return "a file that holds secrets"
+		return secretFileWhy
 	}
 	return ""
 }
@@ -267,7 +267,7 @@ func secretGlob(cl *call, w, home, cwd string) string {
 		if last := filepath.Base(p); strings.HasPrefix(last, ".") {
 			for _, n := range []string{".env", ".env.local", ".env.production", ".pgpass", ".my.cnf", ".netrc", ".git-credentials", ".htpasswd", ".npmrc", ".pypirc"} {
 				if ok, _ := filepath.Match(last, n); ok {
-					return "a file that holds secrets"
+					return secretFileWhy
 				}
 			}
 		}

@@ -5,6 +5,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/sgnd/komando/internal/engine"
 )
 
 // The guard checks a protected folder by where it really is, not only by
@@ -388,13 +390,6 @@ func TestGuardEverydaySetupsWithLinks(t *testing.T) {
 	unixOnly(t, "symbolic links")
 	agent, aws, ssh, config := ".claude", credentialStores[2], ".ssh", ".config"
 	settings := hookSettingFiles[agent][0]
-	file := func(t *testing.T, p string) {
-		t.Helper()
-		mustMkdir(t, filepath.Dir(p))
-		if err := os.WriteFile(p, []byte("x\n"), 0o600); err != nil {
-			t.Fatal(err)
-		}
-	}
 	setups := []everydaySetup{
 		{"a dotfiles repo with linked folders and files", func(t *testing.T, home string) {
 			for _, d := range []string{"claude", "aws", "zsh"} {
@@ -493,5 +488,46 @@ func TestGuardEverydaySetupsWithLinks(t *testing.T) {
 	}
 	if why := localWriteProtected(tcl, tmp); why != "" {
 		t.Errorf("komando's writers: %s in a temp folder is refused: %q", tmp, why)
+	}
+}
+
+// The readers that act on the kind of a secretPath reason act the same on
+// a protected entry where it really is: a kubeconfig's key in a linked
+// ~/.ssh is refused, one in a linked ~/.kube is not, and a file: reference
+// to a linked ~/.netrc is a secret file like ~/.netrc.
+func TestGuardReadersKeepTheKindWhereItReallyIs(t *testing.T) {
+	unixOnly(t, "symbolic links")
+	home := placeHome(t)
+	kube := credentialStores[5]
+	for _, d := range []string{"ssh", "kube"} {
+		mustMkdir(t, filepath.Join(home, "dotfiles", d))
+		file(t, filepath.Join(home, "dotfiles", d, "client.key"))
+	}
+	file(t, filepath.Join(home, "dotfiles", "netrc"))
+	mustLink(t, filepath.Join(home, "dotfiles", "ssh"), filepath.Join(home, ".ssh"))
+	mustLink(t, filepath.Join(home, "dotfiles", "kube"), filepath.Join(home, kube))
+	mustLink(t, filepath.Join(home, "dotfiles", "netrc"), filepath.Join(home, dotSecretNames[3]))
+	if why := kubeRefSecret(tcl, filepath.Join(home, "dotfiles", "ssh", "client.key")); why == "" {
+		t.Errorf("a kubeconfig's key in the folder ~/.ssh leads to: allowed")
+	}
+	if why := kubeRefSecret(tcl, filepath.Join(home, "dotfiles", "kube", "client.key")); why != "" {
+		t.Errorf("a kubeconfig's key in the folder ~/.kube leads to: %q", why)
+	}
+	ag := testCall()
+	setTestCaller(ag, engine.Caller{Kind: engine.Agent, Agent: "Claude Code"})
+	if err := refGuard(ag, "file", filepath.Join(home, "dotfiles", "netrc")); err != nil {
+		t.Errorf("a file: reference to where ~/.netrc leads: %v; want it as for ~/.netrc", err)
+	}
+	if err := refGuard(ag, "file", filepath.Join(home, "dotfiles", "ssh", "client.key")); err == nil {
+		t.Errorf("a file: reference to a private key where ~/.ssh leads: allowed")
+	}
+}
+
+// file writes a small file at p, with its folders.
+func file(t *testing.T, p string) {
+	t.Helper()
+	mustMkdir(t, filepath.Dir(p))
+	if err := os.WriteFile(p, []byte("x\n"), 0o600); err != nil {
+		t.Fatal(err)
 	}
 }

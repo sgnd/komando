@@ -380,9 +380,9 @@ func kubeRefSecret(cl *call, p string) string {
 	for _, home := range guardHomes() {
 		for _, why := range []string{secretPath(cl, real, home), hardLinkSecret(cl, real, home), secretPath(cl, abs, home)} {
 			switch {
-			case why == komandoData || why == procEnv || why == "a private key":
+			case why == komandoData || why == procEnv || whyIs(why, privateKeyWhy):
 				return why
-			case why == "a credential store" && !inKubeDir(real, home):
+			case whyIs(why, credentialStoreWhy) && !inKubeDir(real, home):
 				return why
 			}
 		}
@@ -390,12 +390,13 @@ func kubeRefSecret(cl *call, p string) string {
 	return ""
 }
 
-// inKubeDir: p is in home's ~/.kube, compared without ASCII case where the
-// file system ignores it (~/.KUBE/config on macOS). It lets a credential
+// inKubeDir: p is in home's ~/.kube, or where it really is (a link to
+// ~/dotfiles/kube), compared without ASCII case where the file system
+// ignores it (~/.KUBE/config on macOS). It lets a credential
 // store through, so only ASCII is folded: a lookalike such as the Kelvin
 // sign (~/.\u212Aube) is not let through.
 func inKubeDir(p, home string) bool {
-	for _, d := range []string{filepath.Join(realPath(home), ".kube"), filepath.Join(home, ".kube")} {
+	for _, d := range []string{filepath.Join(realPath(home), ".kube"), filepath.Join(home, ".kube"), realPath(filepath.Join(home, ".kube"))} {
 		if caseFoldFS {
 			// byte for byte after lowering ASCII: filepath.Rel (pathIn) folds
 			// Unicode on Windows, which turns the Kelvin sign into k again
@@ -456,7 +457,7 @@ func refGuard(cl *call, kind, name string) error {
 	}
 	switch kind {
 	case "file":
-		if why := localSecret(cl, name); why != "" && why != "a file that holds secrets" {
+		if why := localSecret(cl, name); why != "" && !whyIs(why, secretFileWhy) {
 			return out.Errf(out.ExitPolicy, "SENSITIVE_FILE", "store the password in komando's vault and use credential:NAME; the user sets it up in their own terminal",
 				"the reference file:%s points at %s; komando does not send it for an AI agent", name, why).NoFlag()
 		}

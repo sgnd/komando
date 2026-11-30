@@ -4,6 +4,7 @@ import (
 	"maps"
 	"path/filepath"
 	"slices"
+	"strings"
 )
 
 // The guard checks a protected folder or file of a home folder by where it
@@ -66,6 +67,21 @@ func (pl homePlace) why(what, d string) string {
 		return what
 	}
 	return what + ": " + pl.named + " leads to " + d
+}
+
+// The kinds of secretPath's reasons that readers act on. A reason for an
+// entry matched where it really is adds where it leads (homePlace.why):
+// whyIs reads the kind of either.
+const (
+	credentialStoreWhy = "a credential store"
+	privateKeyWhy      = "a private key"
+	secretFileWhy      = "a file that holds secrets"
+)
+
+// whyIs says whether the reason why is of the kind kind, at the entry's
+// name or where it really is.
+func whyIs(why, kind string) bool {
+	return why == kind || strings.HasPrefix(why, kind+": ")
 }
 
 // protectedPlaces are protectedDirs, each as named and where it really is
