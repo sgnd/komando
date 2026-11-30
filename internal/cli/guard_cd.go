@@ -2,6 +2,7 @@ package cli
 
 import (
 	"maps"
+	"path"
 	"path/filepath"
 	"regexp"
 	"slices"
@@ -172,16 +173,22 @@ func cdMayRepeat(line string) bool {
 	return cdWord.MatchString(line) && repeatsCode.MatchString(line)
 }
 
-// cdTarget is the folder cd ARGS, words of a line with vars, moves to from
-// cwd (nextDir). A word with more than one value or one the guard cannot
-// read, and a relative name CDPATH can send elsewhere, give lostDir; so do
-// two folder words (zsh's cd OLD NEW puts NEW for OLD in the folder's
-// name) and +N or -N (a folder on the stack). cd alone goes to the HOME
-// the line gave it (cdHome).
-func cdTarget(cl *call, args []string, vars lineVars, home, cwd string) string {
-	dirs := cdDirs(args)
+// cdTarget is the folder the directory command base (cd, chdir, pushd)
+// with ARGS, words of a line with vars, moves to from cwd (nextDir). An
+// option no shell knows for base, a word with more than one value or one
+// the guard cannot read, and a relative name CDPATH can send elsewhere,
+// give lostDir; so do two folder words (zsh's cd OLD NEW puts NEW for OLD
+// in the folder's name), +N or -N (a folder on the stack) and pushd alone.
+// pushd -n stays: it only adds to the stack. cd alone goes to the HOME the
+// line gave it (cdHome).
+func cdTarget(cl *call, base string, args []string, vars lineVars, home, cwd string) string {
+	dirs, stays, unknown := cdArgs(base, args)
 	switch {
-	case len(dirs) > 1, len(dirs) == 1 && stackWord.MatchString(dirs[0]):
+	case unknown:
+		return lostDir
+	case stays:
+		return cwd
+	case len(dirs) > 1, len(dirs) == 1 && stackWord.MatchString(dirs[0]), len(dirs) == 0 && base == "pushd":
 		return lostDir
 	case len(dirs) == 0:
 		h, ok := cdHome(cl, vars, home, cwd)
@@ -208,28 +215,54 @@ func cdTarget(cl *call, args []string, vars lineVars, home, cwd string) string {
 	return nextDir(cl, dirs, home, cwd)
 }
 
-// cdOption is an option word of cd or pushd: -L, -P, -e, -@ (bash), -q,
-// -s (zsh) and pushd's -n.
-var cdOption = regexp.MustCompile(`^-[LPe@qsn]+$`)
+// cdLetters are the option letters some shell knows for each directory
+// command: -L, -P, -e, -@ (bash) and -q, -s (zsh), and pushd's -n (bash).
+var cdLetters = map[string]string{"cd": "LPe@qs", "chdir": "LPe@qs", "pushd": "LPnqs"}
 
 // stackWord is cd's or pushd's +N or -N: a folder on the stack.
 var stackWord = regexp.MustCompile(`^[+-][0-9]+$`)
 
-// cdDirs are the folder words of cd ARGS (or pushd's): the words after its
-// options and --.
-func cdDirs(args []string) []string {
-	var dirs []string
+// cdArgs reads ARGS of the directory command base: its folder words (those
+// after its options and --), whether an option leaves the shell where it
+// is (pushd -n), and whether an option has a letter no shell knows for
+// base, after which the guard cannot know the folder. So does a word like
+// an option after the first folder word: bash 3.2 and sh leave it and
+// move (pushd .. -n goes to ..), bash 5.3 and zsh refuse the line.
+func cdArgs(base string, args []string) (dirs []string, stays, unknown bool) {
 	opts := true
 	for _, a := range args {
 		switch {
 		case opts && a == "--":
 			opts = false
-		case opts && cdOption.MatchString(a):
+		case len(a) > 1 && a[0] == '-' && !stackWord.MatchString(a):
+			unknown = unknown || !opts || strings.Trim(a[1:], cdLetters[base]) != ""
+			stays = stays || base == "pushd" && strings.Contains(a, "n")
 		default:
 			dirs = append(dirs, a)
+			opts = false
 		}
 	}
-	return dirs
+	return dirs, stays, unknown
+}
+
+// shellDirCommands are the commands that move the shell itself.
+var shellDirCommands = map[string]bool{"cd": true, "chdir": true, "pushd": true, "popd": true}
+
+// wrappedDir is the folder the shell is in after the directory command at
+// words[at], when wrappers stand before it: an outside program (env,
+// nohup, nice, sudo, exec and the others) cannot move the shell, so it
+// stays in cwd; command runs cd in bash and an outside program in zsh, so
+// the folder is not known (lostDir). time and builtin run it in the shell.
+func wrappedDir(words []string, at int, next, cwd string) string {
+	for _, w := range words[:at] {
+		switch {
+		case w == "command":
+			next = lostDir
+		case w != "time" && isWrapper(filepath.Base(w)):
+			return cwd
+		}
+	}
+	return next
 }
 
 // cdHome is the folder cd alone goes to, and whether the guard knows it:
@@ -310,4 +343,57 @@ func (v lineVars) homeReadings(w string) []string {
 		return []string{t, w}
 	}
 	return []string{w}
+}
+
+// lostRead says whether v, a relative name a command reads from a folder
+// the guard cannot know, may name a protected file: a part names a
+// protected folder or file, where config counts only as the last part (a
+// project's src/config is its own). With recursive, the folder itself or
+// one above it counts too.
+func lostRead(cl *call, v, home string, recursive bool) bool {
+	parts := strings.Split(path.Clean(filepath.ToSlash(v)), "/")
+	above := true
+	for i, p := range parts {
+		if p == "." || p == ".." {
+			continue
+		}
+		above = false
+		if protectedName(cl, p, home) && (p != "config" || i == len(parts)-1) {
+			return true
+		}
+	}
+	return recursive && above
+}
+
+// fileReaders read the words that are no option as files; patternFirst
+// take a pattern or a script before them (grep PATTERN FILE...).
+var (
+	fileReaders = map[string]bool{"cat": true, "tac": true, "less": true, "more": true, "head": true, "tail": true, "nl": true,
+		"wc": true, "cut": true, "sort": true, "uniq": true, "diff": true, "cmp": true, "od": true, "xxd": true, "hexdump": true,
+		"strings": true, "base64": true, "md5": true, "md5sum": true, "shasum": true, "sha1sum": true, "sha256sum": true,
+		"file": true, "cp": true, "jq": true, "grep": true, "egrep": true, "fgrep": true, "rg": true, "awk": true, "gawk": true, "sed": true}
+	patternFirst = map[string]bool{"jq": true, "grep": true, "egrep": true, "fgrep": true, "rg": true, "awk": true, "gawk": true, "sed": true}
+)
+
+// fileOperands marks the words of args the program base reads as files:
+// for a fileReaders program the words that are no option, after its
+// pattern. A bare name among them (cat config) is a file name too.
+func fileOperands(base string, args []string) []bool {
+	if !fileReaders[base] {
+		return nil
+	}
+	out := make([]bool, len(args))
+	pattern, opts := patternFirst[base], true
+	for i, a := range args {
+		switch {
+		case opts && a == "--":
+			opts = false
+		case opts && len(a) > 1 && a[0] == '-':
+		case pattern:
+			pattern = false
+		default:
+			out[i] = true
+		}
+	}
+	return out
 }
