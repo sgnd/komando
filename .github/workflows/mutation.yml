@@ -12,6 +12,10 @@ on:
         description: "One line of test/mutation/targets.txt (for example guard-1), or all"
         type: string
         default: all
+      timeout:
+        description: "Seconds one mutant may take before it counts as a Timeout (MUTATION_TIMEOUT of scripts/mutation.sh; a whole number)"
+        type: string
+        default: "120"
 
 # least privilege: the campaign only reads the code (OpenSSF Scorecard: Token-Permissions)
 permissions:
@@ -43,8 +47,11 @@ jobs:
       - id: pick
         env:
           FAMILY_INPUT: ${{ inputs.family }}
+          TIMEOUT_INPUT: ${{ inputs.timeout }}
         run: |
           set -Eeuo pipefail
+          # the value goes into the mewt config as a number: a whole number of seconds, 1 to 3600
+          [[ "$TIMEOUT_INPUT" =~ ^[1-9][0-9]{0,3}$ ]] && [ "$TIMEOUT_INPUT" -ge 1 ] && [ "$TIMEOUT_INPUT" -le 3600 ] || { echo "timeout must be a whole number of seconds from 1 to 3600, no leading zero"; exit 1; }
           all=$(grep -v '^#' test/mutation/targets.txt | grep -v '^$' | cut -d'|' -f1 | jq -R -s -c 'split("\n") | map(select(length > 0))')
           if [ "$FAMILY_INPUT" != "all" ]; then
             jq -e --arg f "$FAMILY_INPUT" 'index($f)' <<<"$all" >/dev/null || { echo "no family $FAMILY_INPUT in test/mutation/targets.txt"; exit 1; }
@@ -82,6 +89,7 @@ jobs:
       - name: Mutate and test
         env:
           MUTATION_FAMILY: ${{ matrix.family }}
+          MUTATION_TIMEOUT: ${{ inputs.timeout }}
           # the run log is public: counts per file only, no survivor line (the list is in the artifact)
           MUTATION_QUIET: "1"
           MUTATION_DIR: ${{ runner.temp }}/mutation-scratch
