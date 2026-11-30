@@ -618,3 +618,25 @@ func TestGuardOtherAgentsFileToolsKeepTheHookFiles(t *testing.T) {
 		t.Setenv(a.env, "")
 	}
 }
+
+// Text that only mentions a settings folder's hooks folder (a commit
+// message, a tag, a heredoc) stays text where the variable moves the
+// folder, as it does for the default folder; a file written in it is not.
+func TestGuardProseNamingAMovedHooksFolderStaysAllowed(t *testing.T) {
+	root, home := homeWithSpace(t)
+	for _, a := range settingsVars {
+		for _, value := range []string{filepath.Join(root, "cfg-"+a.agent), filepath.Join(root, "Application Support", "x y", a.agent)} {
+			t.Setenv(a.env, value)
+			for _, dir := range []string{filepath.Join(value, a.sub), filepath.Join(home, "."+a.agent)} {
+				h := filepath.ToSlash(filepath.Join(dir, "hooks"))
+				checkLines(t, home, root, []string{
+					`git commit -m "move ` + h + ` aside"`,
+					`git tag -a v1 -m "` + h + ` moved"`,
+					"git commit -F - <<'EOF'\nmove " + h + " aside\nEOF",
+				}, false)
+				checkLines(t, home, root, []string{`python3 -c "open('` + h + `/x.sh','w')"`}, true)
+			}
+			t.Setenv(a.env, "")
+		}
+	}
+}

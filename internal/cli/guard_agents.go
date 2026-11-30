@@ -291,9 +291,11 @@ func withMovedAgentFolders(otherDirs, idDirs []string, entryOf map[string]string
 }
 
 // guardFileNamedIn is what namesGuardFile finds in line, or else a
-// settings folder an agent's variable names, a hook file in it or its
-// hooks folder, as the line writes it anywhere (in code, in a variable),
-// with / or \; "" when the line names none.
+// settings folder an agent's variable names, a hook file in it or a file
+// in its hooks folder, as the line writes it anywhere (in code, in a
+// variable), with / or \; "" when the line names none. The hooks folder
+// alone is no name: text that mentions it stays text, as for the default
+// folder.
 func guardFileNamedIn(line string) string {
 	if m := namesGuardFile.FindString(line); m != "" {
 		return m
@@ -328,7 +330,7 @@ func movedGuardFileRes() []*regexp.Regexp {
 				if caseFoldFS {
 					fold = "(?i)"
 				}
-				l = append(l, regexp.MustCompile(fold+dq+"("+sep+"("+strings.Join(files, "|")+")|"+sep+"hooks("+sep+"|"+end+")|"+sep+"?"+end+")"))
+				l = append(l, regexp.MustCompile(fold+dq+"("+sep+"("+strings.Join(files, "|")+")|"+sep+"hooks"+sep+"|"+sep+"?"+end+")"))
 			}
 		}
 		return l
