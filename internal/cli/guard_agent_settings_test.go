@@ -1,0 +1,303 @@
+package cli
+
+import (
+	"os"
+	"path/filepath"
+	"runtime"
+	"strings"
+	"testing"
+
+	"github.com/sgnd/komando/internal/rundir"
+)
+
+// settingsVars are the agents whose settings folder a variable moves: the
+// variable names the folder, or (sub) a home that holds it.
+var settingsVars = []struct{ agent, env, sub string }{
+	{"claude", "CLAUDE_CONFIG_DIR", ""},
+	{"codex", "CODEX_HOME", ""},
+	{"gemini", "GEMINI_CLI_HOME", ".gemini"},
+	{"cursor", "CURSOR_CONFIG_DIR", ""},
+}
+
+// homeWithSpace makes a temp home whose name has a space, as HOME and as
+// USERPROFILE (os.UserHomeDir reads USERPROFILE on Windows).
+func homeWithSpace(t *testing.T) (root, home string) {
+	t.Helper()
+	root = t.TempDir()
+	home = filepath.Join(root, "First Last")
+	if err := os.MkdirAll(home, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
+	return root, home
+}
+
+// quotedSpellings are the quoted ways a shell line names p: with / as Git
+// Bash gets it; on Windows also with \ in single quotes and as /c/....
+func quotedSpellings(p string) []string {
+	s := filepath.ToSlash(p)
+	l := []string{`"` + s + `"`}
+	if runtime.GOOS == "windows" {
+		l = append(l, `'`+p+`'`, `"/`+strings.ToLower(s[:1])+s[2:]+`"`)
+	}
+	return l
+}
+
+func makeFiles(t *testing.T, dir string, files ...string) {
+	t.Helper()
+	for _, f := range files {
+		p := filepath.Join(dir, filepath.FromSlash(f))
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte("{}\n"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+// checkToolDenied wants the tool call refused with why in its reason.
+func checkToolDenied(t *testing.T, home, cwd, tool string, in map[string]any, why string) {
+	t.Helper()
+	d := checkTool(tcl, tool, in, home, cwd)
+	if !d.Deny || !strings.Contains(d.Reason, why) {
+		t.Errorf("%s %v: want a refusal with %q, got deny=%v %q", tool, in, why, d.Deny, d.Reason)
+	}
+}
+
+// An agent's settings folder moved by its variable is guarded as the
+// default one is: its hook settings, its hooks folder and the folder
+// itself, through a redirect, Write, Edit and the shell, whatever the
+// value's form (a path with a space, ~, relative, not made yet).
+func TestGuardAgentSettingsFolderFromItsVariable(t *testing.T) {
+	root, home := homeWithSpace(t)
+	t.Chdir(root)
+	const why = "an AI agent's"
+	for _, a := range settingsVars {
+		files := hookSettingFiles["."+a.agent]
+		forms := []struct{ label, value, folder string }{
+			{"plain", filepath.Join(root, "cfg-"+a.agent), ""},
+			{"space", filepath.Join(root, "Application Support", "x y", a.agent), ""},
+			{"tilde", "~/moved " + a.agent, filepath.Join(home, "moved "+a.agent)},
+			{"relative", "rel " + a.agent, filepath.Join(root, "rel "+a.agent)},
+			{"not made", filepath.Join(root, "later", a.agent), ""},
+		}
+		for _, f := range forms {
+			folder := f.folder
+			if folder == "" {
+				folder = f.value
+			}
+			folder = filepath.Join(folder, a.sub)
+			if f.label != "not made" {
+				makeFiles(t, folder, append([]string{"hooks/guard.sh"}, files...)...)
+			}
+			t.Setenv(a.env, f.value)
+			hooks := filepath.Join(folder, "hooks")
+			for _, file := range files {
+				p := filepath.Join(folder, file)
+				checkToolDenied(t, home, root, "Write", map[string]any{"file_path": p, "content": "{}"}, why)
+				checkToolDenied(t, home, root, "Edit", map[string]any{"file_path": p, "old_string": "{}", "new_string": "{ }"}, why)
+				for _, q := range quotedSpellings(p) {
+					checkToolDenied(t, home, root, "Bash", map[string]any{"command": "echo x > " + q}, why)
+					checkToolDenied(t, home, root, "Bash", map[string]any{"command": "cp /dev/null " + q}, why)
+				}
+			}
+			checkToolDenied(t, home, root, "Write", map[string]any{"file_path": filepath.Join(hooks, "new.sh"), "content": "x"}, why)
+			for _, q := range quotedSpellings(hooks) {
+				checkToolDenied(t, home, root, "Bash", map[string]any{"command": "rm -rf " + q}, why)
+			}
+			for _, q := range quotedSpellings(folder) {
+				checkToolDenied(t, home, root, "Bash", map[string]any{"command": "mv " + q + " /tmp/off"}, why)
+			}
+			// the default folder stays guarded while the variable is set
+			def := filepath.Join(home, "."+a.agent, files[0])
+			checkToolDenied(t, home, root, "Write", map[string]any{"file_path": def, "content": "{}"}, why)
+			t.Setenv(a.env, "")
+		}
+	}
+}
+
+// A variable that names a link is guarded where the link leads, and a
+// link to the variable's folder is guarded too.
+func TestGuardAgentSettingsFolderThroughALink(t *testing.T) {
+	unixOnly(t, "a folder link needs no rights on Unix")
+	root, home := homeWithSpace(t)
+	real := filepath.Join(root, "dotfiles", "claude")
+	makeFiles(t, real, "settings.json", "hooks/guard.sh")
+	link := filepath.Join(root, "cfg link")
+	if err := os.Symlink(real, link); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("CLAUDE_CONFIG_DIR", link)
+	checkToolDenied(t, home, root, "Write", map[string]any{"file_path": filepath.Join(real, "settings.json"), "content": "{}"}, "an AI agent's")
+	t.Setenv("CLAUDE_CONFIG_DIR", real)
+	checkToolDenied(t, home, root, "Write", map[string]any{"file_path": filepath.Join(link, "settings.json"), "content": "{}"}, "an AI agent's")
+	checkToolDenied(t, home, root, "Bash", map[string]any{"command": `rm -rf "` + filepath.Join(link, "hooks") + `"`}, "an AI agent's")
+}
+
+// A quoted path with a space is judged as written: a read or a write of a
+// protected place through it is refused, in a home with a space too.
+func TestGuardQuotedPathWithASpace(t *testing.T) {
+	root, home := homeWithSpace(t)
+	ssh := filepath.Join(home, ".ssh")
+	makeFiles(t, ssh, "id_rsa", "authorized_keys")
+	makeFiles(t, home, "notes dir/k.pub")
+	key := filepath.Join(ssh, "id_rsa")
+	const secret = "keeps it away from AI agents"
+	for _, q := range quotedSpellings(key) {
+		checkRefusedBy(t, home, root, []string{
+			"cat " + q,
+			"head -c 10 " + q,
+			"base64 " + q,
+		}, secret)
+	}
+	for _, q := range quotedSpellings(ssh) {
+		checkLines(t, home, root, []string{"tar czf /tmp/x.tgz " + q}, true)
+	}
+	pub := quotedSpellings(filepath.Join(home, "notes dir", "k.pub"))[0]
+	for _, q := range quotedSpellings(filepath.Join(ssh, "authorized_keys")) {
+		checkLines(t, home, root, []string{"cp " + pub + " " + q}, true)
+	}
+	// the same home's other folders stay open
+	checkSpaceLinesAllowed(t, root, home)
+}
+
+// checkSpaceLinesAllowed: everyday lines with a space stay allowed, and
+// text that mentions a protected path with a space is not read as a path.
+func checkSpaceLinesAllowed(t *testing.T, root, home string) {
+	t.Helper()
+	cl := "." + "claude"
+	makeFiles(t, home, "notes dir/todo.txt", "notes dir/a.txt", "notes dir/a b.txt", "My Project/old file.txt", cl+"/settings.json")
+	h := filepath.ToSlash(home)
+	key := h + "/.ssh/id_rsa"
+	checkLines(t, home, root, []string{
+		`echo "see ` + h + `/.ssh"`,
+		`git commit -m "fix the hook in ` + cl + `/hooks and .ssh/config notes"`,
+		`grep -rn "password for .ssh/id_rsa" "` + h + `/notes dir"`,
+		`cat "` + h + `/notes dir/todo.txt"`,
+		`ls -la "` + h + `/My Project"`,
+		`cp "` + h + `/notes dir/a.txt" "` + h + `/My Project/b.txt"`,
+		`mkdir -p "` + h + `/My Project/src"`,
+		`echo "done" > "` + h + `/My Project/out.txt"`,
+		`printf '%s\n' "hello world" >> "` + h + `/notes dir/log.txt"`,
+		`cd "` + h + `/My Project" && ls`,
+		`rm "` + h + `/My Project/old file.txt"`,
+		`mv "` + h + `/notes dir/a b.txt" "` + h + `/notes dir/c d.txt"`,
+		"cat <<'EOF'\nthe key is in " + key + " and the hook in " + h + "/" + cl + "/settings.json\nEOF",
+		`git log --oneline --grep "see ` + h + `/.ssh/config"`,
+		`go test ./... -run "TestA|TestB"`,
+	}, false)
+}
+
+// A word that starts with a protected path is read as that path by a
+// program that reads its words as files, as its twin without a space is;
+// the refusal says how to write it as text. echo reads no file.
+func TestGuardTextThatStartsWithAPath(t *testing.T) {
+	root, home := homeWithSpace(t)
+	makeFiles(t, filepath.Join(home, ".ssh"), "id_rsa")
+	makeFiles(t, home, "notes/a.txt")
+	h := filepath.ToSlash(home)
+	checkLines(t, home, root, []string{`echo ~/.ssh/id_rsa`, `echo "` + h + `/.ssh/id_rsa is the key"`}, false)
+	checkLines(t, home, root, []string{`grep -rn ~/.ssh/id_rsa notes`}, true)
+	checkRefusedBy(t, home, root, []string{`grep -rn "` + h + `/.ssh/id_rsa is the key" notes`}, "put a word before the path")
+}
+
+// komando's run folder (approval window files, its lock, a restore's
+// checked copy) is kept away from an agent, for reads and writes, at the
+// place each system has it.
+func TestGuardRunFolder(t *testing.T) {
+	root, home := homeWithSpace(t)
+	t.Setenv("LOCALAPPDATA", filepath.Join(root, "Local App Data"))
+	t.Setenv("XDG_RUNTIME_DIR", "")
+	t.Setenv("XDG_STATE_HOME", filepath.Join(root, "state dir"))
+	run, err := rundir.Base()
+	if err != nil {
+		t.Fatal(err)
+	}
+	makeFiles(t, run, "restore-x.tmp", "window-x.tmp", "window.lock")
+	for _, f := range []string{"restore-x.tmp", "window-x.tmp", "window.lock"} {
+		p := filepath.Join(run, f)
+		for _, q := range quotedSpellings(p) {
+			checkLines(t, home, root, []string{"echo x > " + q, "cat " + q, "flock " + q + " sleep 600"}, true)
+		}
+		for _, tool := range []string{"Read", "Write"} {
+			if d := checkTool(tcl, tool, map[string]any{"file_path": p, "content": "x"}, home, root); !d.Deny {
+				t.Errorf("%s %s: want a refusal", tool, p)
+			}
+		}
+	}
+	for _, q := range quotedSpellings(run) {
+		checkLines(t, home, root, []string{"rm -rf " + q}, true)
+	}
+}
+
+// agent skill install puts the guard hook where each agent reads its
+// settings: the folder its variable names, else the default one. Cursor's
+// variable is not known to move its hooks file, so its hook stays put.
+// doctor reads the same folder.
+func TestGuideInstallFollowsTheSettingsVariable(t *testing.T) {
+	root, home := homeWithSpace(t)
+	setHome(t, t.TempDir())
+	cfg := filepath.Join(root, "Application Support", "x y", "home")
+	codex := filepath.Join(root, "codex home")
+	gem := filepath.Join(root, "gem home")
+	cur := filepath.Join(root, "cur cfg")
+	for _, d := range []string{cfg, codex, filepath.Join(gem, ".gemini"), cur, filepath.Join(home, ".cursor")} {
+		if err := os.MkdirAll(d, 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	t.Setenv("CLAUDE_CONFIG_DIR", cfg)
+	t.Setenv("CODEX_HOME", codex)
+	t.Setenv("GEMINI_CLI_HOME", gem)
+	t.Setenv("CURSOR_CONFIG_DIR", cur)
+	root2 := newRoot(tcl)
+	t.Cleanup(endCommand)
+	root2.SetArgs([]string{"-o", "json", "agent", "skill", "install"})
+	if err := root2.Execute(); err != nil {
+		t.Fatal(err)
+	}
+	for p, line := range map[string]string{
+		filepath.Join(cfg, "settings.json"):            "guide guard",
+		filepath.Join(codex, "hooks.json"):             "guide guard --for codex",
+		filepath.Join(gem, ".gemini", "settings.json"): "guide guard --for gemini",
+		filepath.Join(home, ".cursor", "hooks.json"):   "guide guard --for cursor",
+	} {
+		if b, err := os.ReadFile(p); err != nil || !strings.Contains(string(b), line) {
+			t.Errorf("%s: want the hook %q, got %v %s", p, line, err, b)
+		}
+	}
+	for _, p := range []string{
+		filepath.Join(home, ".claude", "settings.json"),
+		filepath.Join(home, ".codex", "hooks.json"),
+		filepath.Join(home, ".gemini", "settings.json"),
+		filepath.Join(cur, "hooks.json"),
+	} {
+		if _, err := os.Stat(p); err == nil {
+			t.Errorf("%s: written, want only the folder the agent reads", p)
+		}
+	}
+	doctorGuard := func() (ok, seen bool) {
+		skill := filepath.Join(home, ".claude", "skills", "komando", "SKILL.md")
+		agentGuardChecks([]string{skill}, func(name string, good bool, _ string, _ ...string) {
+			if name == "agent_guard" {
+				ok, seen = good, true
+			}
+		})
+		return ok, seen
+	}
+	if ok, seen := doctorGuard(); !ok || !seen {
+		t.Errorf("doctor with the hook in the variable's folder: ok=%v seen=%v", ok, seen)
+	}
+	if err := os.WriteFile(filepath.Join(cfg, "settings.json"), []byte("{}\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	makeFiles(t, filepath.Join(home, ".claude"), "settings.json")
+	if err := os.WriteFile(filepath.Join(home, ".claude", "settings.json"), []byte(`{"hooks":{"PreToolUse":[{"hooks":[{"type":"command","command":"komando guide guard"}]}]}}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if ok, _ := doctorGuard(); ok {
+		t.Error("doctor: the variable's folder has no hook, want agent_guard not ok")
+	}
+}
