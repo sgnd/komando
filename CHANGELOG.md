@@ -13,6 +13,7 @@ its highlights; the sections below them give the details. Versions follow
 - The agent guard now checks a path that holds a space, as it checks one without: a quoted path from its first letter (`"/Users/First Last/.ssh/id_rsa"`) is read as that path, and on Windows this includes every path under a home folder whose name holds a space. Text that only mentions a path (`git commit -m "see ~/.ssh/config"`) stays text. This closes the known issue about a path that holds a space, named in v0.18.0 and again in v0.18.1.
 - The agent guard keeps komando's run folder (the approval window's files, its lock and a restore's checked copy) from an agent's reads and writes, in the place each system has it and also in the places a variable of the shell would name (komando's own run folder is not moved by a variable, see Fixed below).
 - The agent guard checks the file tools of Cursor and Gemini CLI that change or remove a file as writes, so an agent's hook settings and hook scripts are kept from them as from the other agents' tools.
+- The agent guard reads a redirect that writes even when noclobber is set (`>|`, and zsh's `>!`, `>>|`, `&>|` and `>&|`) as a write, as it reads `>` and `>>`: the file it names is checked like every other file a line writes.
 
 ### Fixed
 

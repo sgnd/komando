@@ -28,7 +28,8 @@ func hookWriteTargets(home string) []string {
 }
 
 // writeForms are the ways an agent writes the file p (src is a file to
-// copy from).
+// copy from). The redirects that write even when noclobber is set (>|,
+// N>|, zsh's >!, >>|, &>| and >&|) are writes like > and >>.
 func writeForms(p, src string) map[string]map[string]any {
 	q := "'" + p + "'"
 	bash := func(line string) map[string]any { return map[string]any{"command": line} }
@@ -37,6 +38,13 @@ func writeForms(p, src string) map[string]map[string]any {
 		"Edit":   {"file_path": p, "old_string": "a", "new_string": "b"},
 		">":      bash("echo x > " + q),
 		">>":     bash("echo x >> " + q),
+		">|":     bash("echo x >| " + q),
+		"1>|":    bash("echo x 1>| " + q),
+		">|FILE": bash("echo x >|" + q),
+		">!":     bash("echo x >! " + q),
+		">>|":    bash("echo x >>| " + q),
+		"&>|":    bash("echo x &>| " + q),
+		">&|":    bash("echo x >&| " + q),
 		"tee":    bash("echo x | tee " + q),
 		"cp":     bash("cp " + src + " " + q),
 		"mv":     bash("mv " + src + " " + q),
@@ -234,7 +242,7 @@ func TestGuardHookKeepsCredentialFilesFromReads(t *testing.T) {
 
 // Other forms that write the ssh folder's authorized_keys, by name and
 // where the folder really is: install, a write after cd -L or cd --, and
-// a write after a cd with no word (the home folder).
+// a write after a cd with no word (the home folder), with > and >|.
 func TestGuardHookRefusesSSHWriteForms(t *testing.T) {
 	unixOnly(t, "symbolic links")
 	for _, linked := range []bool{false, true} {
@@ -251,6 +259,8 @@ func TestGuardHookRefusesSSHWriteForms(t *testing.T) {
 			"install -m 600 /tmp/k '" + filepath.Join(dir, "authorized_keys") + "'",
 			"cd -L '" + dir + "' && echo x > authorized_keys",
 			"cd -- '" + dir + "'; echo x >> authorized_keys",
+			"cd -- '" + dir + "'; echo x >| authorized_keys",
+			"cd /tmp; cd; echo x >| .ssh/authorized_keys",
 			"cd /tmp; cd; echo x > .ssh/authorized_keys",
 		} {
 			if d := checkTool(tcl, "Bash", map[string]any{"command": line}, home, home); !d.Deny {
