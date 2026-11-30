@@ -90,3 +90,39 @@ func TestSystemFoldsCase(t *testing.T) {
 	_, err := os.Stat(filepath.Join(dir, "X"))
 	t.Logf("this temp folder folds case: %v; komando takes it as %v", err == nil, caseFoldsAt(dir))
 }
+
+// An accented name can be spelled two ways in Unicode: é as one letter
+// (NFC, as Linux servers and storage keys usually hold it) or as e and an
+// accent (NFD, as older Mac disks wrote it). macOS takes both spellings as
+// one file, like names that differ only by case: --delete keeps the
+// other spelling, and two spellings in one source stop a sync into a
+// folder that folds them.
+func TestSyncDeleteKeepsUnicodeSpelling(t *testing.T) {
+	noAgent(t)
+	resetGuardFlags(t)
+	setGate(tcl, true, gateAllowDangerous)
+	const nfc, nfd = "dir/café.txt", "dir/café.txt"
+	// the NFD name sorts first: a source in NFD is copied before the local
+	// NFC name would be deleted, which on macOS is the file just written
+	for _, names := range [][2]string{{nfd, nfc}, {nfc, nfd}} {
+		srcName, dstName := names[0], names[1]
+		for _, fold := range []bool{false, true} {
+			foldsAt(t, fold)
+			dst := t.TempDir()
+			writeTree(t, dst, map[string]string{dstName: "local", "dir/old": "o"})
+			r, err := runSync(tcl, context.Background(), newMemSide(srcName), localSide{tcl, dst}, "files-s3:", dst, syncOpts{delete: true})
+			if got := strings.Join(syncPaths(r), ", "); err != nil || strings.Contains(got, "delete "+dstName) || !strings.Contains(got, "delete dir/old") {
+				t.Errorf("source %+q, fold=%v: %s %v", srcName, fold, got, err)
+			}
+			if !exists(t, filepath.Join(dst, filepath.FromSlash(dstName))) {
+				t.Errorf("source %+q, fold=%v: the file was deleted", srcName, fold)
+			}
+		}
+	}
+	foldsAt(t, true)
+	dst := t.TempDir()
+	r, err := runSync(tcl, context.Background(), newMemSide(nfc, nfd), localSide{tcl, dst}, "files-s3:", dst, syncOpts{delete: true})
+	if e := toErr(err); e == nil || e.Code != "CASE_NAME_CONFLICT" || r != nil {
+		t.Errorf("two spellings in one source: %+v %v", r, err)
+	}
+}
