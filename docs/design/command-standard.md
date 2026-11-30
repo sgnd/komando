@@ -22,10 +22,12 @@ Rules that cannot change because of the contract:
   `default`, `kind`, `path` or `usage` value is listed in the release note
   (S-9.8), even when no field name changes.
 - **Error codes, exit codes and command IDs stay** within an output
-  contract (`meta.contract`). A release that removes or renames one raises
-  the contract by one, in a minor release; `TestContractNumber`
-  (`internal/cli/contract_test.go`) fails until it does. The rule is in
-  [output.md](../features/output.md#will-my-scripts-keep-working). [code]
+  contract (`meta.contract`). A release that removes or renames one, or a
+  field name of the rule above, raises the contract by one;
+  `TestContractNumber` (`internal/cli/contract_test.go`) fails until it
+  does, and fails when the release commit did not record its own list.
+  [code] The number moves only in a minor release. [review] The rule is in
+  [output.md](../features/output.md#will-my-scripts-keep-working).
   Every new exit-code path on an existing command is
   listed in the release note with a TestAgentGolden row.
 - **One command, one ID** (S-1.6). The success envelope, the error

@@ -100,7 +100,7 @@ it never renames or removes:
 
 | Part of the contract | Where it shows |
 |---|---|
-| The fields of the envelope and of `meta` | every JSON answer |
+| The fields of the envelope, of `meta` and of `error` | every JSON answer |
 | The field names inside `data` | every JSON answer |
 | Error codes and exit codes | `error.code`, the process exit code, `komando schema` |
 | Command IDs | `command` in every answer, `commands[].path` in `komando schema` |
@@ -121,8 +121,12 @@ The rule for the number:
   its replacement.
 - A part may go without a new number only when it never worked; the test
   that holds the number lists it with that reason.
-- A test compares `komando schema` with the last release's and fails when
-  something it had is gone and the number did not move
+- A test holds the number against the newest release: what `komando schema`
+  lists, the fields of `meta` and `error`, and the field names inside `data`
+  of the answers the shape test records (about 50 commands). It fails when
+  something the release had is gone and the number did not move, and when
+  the release did not record its own list. The fields inside `data` of the
+  other commands are checked in review
   ([command standard](../design/command-standard.md)).
 
 A script or app checks `meta.contract` against the number it was written

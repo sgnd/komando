@@ -168,8 +168,9 @@ type Envelope struct {
 // field names, the error and exit codes and the command IDs. Within one
 // contract they are only added, never renamed or removed; a release that
 // removes or renames one raises it by one (docs/features/output.md, "Will my
-// scripts keep working?"). TestContractNumber holds it against the last
-// release (testdata/contract_baseline.txt).
+// scripts keep working?"). TestContractNumber holds it against the newest
+// release (internal/cli/testdata/contract_baseline.txt): the schema, the
+// fields of Meta and Error, and the data fields of the recorded answers.
 const Contract = 3
 
 type Meta struct {
