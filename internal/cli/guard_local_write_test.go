@@ -352,6 +352,8 @@ func TestGuardLocalWriteLines(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(keys, "id_rsa"), []byte("k"), 0o600); err != nil {
 		t.Fatal(err)
 	}
+	// a shell word reads \ as an escape: the lines name Windows paths with /
+	hs, ps, ks := filepath.ToSlash(home), filepath.ToSlash(proj), filepath.ToSlash(keys)
 	many := func(n int, f func(i int) string) string {
 		var b []string
 		for i := 0; i < n; i++ {
@@ -362,12 +364,12 @@ func TestGuardLocalWriteLines(t *testing.T) {
 	checkLines(t, home, proj, []string{
 		"perl -i -pe 's/a/b/' /tmp/ok.txt ~/.claude/settings.json", // the second file
 		"ln -s ~/.ssh s",
-		"ln -s .ssh ~/s",                               // a relative target from the link's folder
-		"cp -t ~/.claude /tmp/settings.json",           // -t DIR
-		"cp -t" + home + "/.claude /tmp/settings.json", // -tDIR
+		"ln -s .ssh ~/s",                             // a relative target from the link's folder
+		"cp -t ~/.claude /tmp/settings.json",         // -t DIR
+		"cp -t" + hs + "/.claude /tmp/settings.json", // -tDIR
 		"cp --target-directory ~/.claude /tmp/settings.json",
 		"install -m 600 /tmp/k ~/.claude/settings.json", // the mode is no operand
-		"cp " + keys + "/id_* ./",                       // a glob that matches a key, into a folder
+		"cp " + ks + "/id_* ./",                         // a glob that matches a key, into a folder
 		"git -C ~/.ssh checkout .",
 		"git clone https://example.invalid/r ~/.ssh",
 		"git clone -b main https://example.invalid/r ~/.claude",
@@ -384,14 +386,14 @@ func TestGuardLocalWriteLines(t *testing.T) {
 		"perl -i -pe 's/a/b/' /tmp/ok.txt /tmp/ok2.txt",
 		"ln -s /tmp t",
 		"ln -s .ssh",
-		"cp -t " + proj + " /tmp/k",
+		"cp -t " + ps + " /tmp/k",
 		"cp /tmp/k --target-directory",
-		"install -m 600 /tmp/k " + proj + "/k",
-		"git -C " + proj + " checkout .",
+		"install -m 600 /tmp/k " + ps + "/k",
+		"git -C " + ps + " checkout .",
 		`cd "$X"; git -C /tmp/r checkout .`,
-		"git clone -b main https://example.invalid/r " + proj + "/r",
-		"tar xf /tmp/a.tar -C " + proj,
-		"tar cf " + proj + "/a.tar /tmp/x",
+		"git clone -b main https://example.invalid/r " + ps + "/r",
+		"tar xf /tmp/a.tar -C " + ps,
+		"tar cf " + ps + "/a.tar /tmp/x",
 	}, false)
 	checkLines(t, home, filepath.Join(home, ".claude"), []string{"cp /tmp/x"}, false)
 	d := checkTool(tcl, "Bash", map[string]any{"command": "tar -cf/tmp/a.tar /tmp/x"}, home, proj)
