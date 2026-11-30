@@ -306,10 +306,10 @@ func TestSnippetNotWeaker(t *testing.T) {
 	if notWeaker(prune) == "" {
 		t.Error("a read snippet replacing docker prune (no --dry-run) passed")
 	}
-	refresh := production("pkg-security-refresh")
-	refresh.Tier = capability.Read
-	if notWeaker(refresh) == "" {
-		t.Error("pkg-security-refresh at read tier passed: --refresh is a change")
+	// pkg is gone, so no rating is left to compare with: the refresh stays a
+	// change by its own tier (TestPkgRefreshIsAChange holds what that does)
+	if got := production("pkg-security-refresh").Tier; got != capability.Change {
+		t.Errorf("pkg-security-refresh is %v: --refresh is a change", got)
 	}
 	prune = production("docker-prune-preview")
 	prune.Tier = capability.Change
