@@ -232,7 +232,11 @@ func TestGuardReadFromALostFolder(t *testing.T) {
 		"cd ~/proj/sub; popd && cat ../.komando/state.json",
 		"cd \"$X\" && grep -n vault ../.komando/state.json",
 		"cd \"$X\" && head ../.komando/keys/a",
+		// -C ~/pl has two readings (bash 5.3 reads ~ with the HOME it
+		// started with): a folder the guard cannot know
+		"HOME=$HOME/proj; git -C ~/pl diff --no-index /dev/null state.json",
 	}
+	os.Symlink(filepath.Join(home, ".komando"), filepath.Join(home, "pl"))
 	for i, l := range lines {
 		lines[i] = names.Replace(l)
 	}

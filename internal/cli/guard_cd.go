@@ -172,16 +172,22 @@ func cdMayRepeat(line string) bool {
 	return cdWord.MatchString(line) && repeatsCode.MatchString(line)
 }
 
-// cdTarget is the folder cd ARGS, words of a line with vars, moves to from
-// cwd (nextDir). A word with more than one value or one the guard cannot
-// read, and a relative name CDPATH can send elsewhere, give lostDir; so do
-// two folder words (zsh's cd OLD NEW puts NEW for OLD in the folder's
-// name) and +N or -N (a folder on the stack). cd alone goes to the HOME
-// the line gave it (cdHome).
-func cdTarget(cl *call, args []string, vars lineVars, home, cwd string) string {
-	dirs := cdDirs(args)
+// cdTarget is the folder the directory command base (cd, chdir, pushd)
+// with ARGS, words of a line with vars, moves to from cwd (nextDir). An
+// option no shell knows for base, a word with more than one value or one
+// the guard cannot read, and a relative name CDPATH can send elsewhere,
+// give lostDir; so do two folder words (zsh's cd OLD NEW puts NEW for OLD
+// in the folder's name), +N or -N (a folder on the stack) and pushd alone.
+// pushd -n stays: it only adds to the stack. cd alone goes to the HOME the
+// line gave it (cdHome).
+func cdTarget(cl *call, base string, args []string, vars lineVars, home, cwd string) string {
+	dirs, stays, unknown := cdArgs(base, args)
 	switch {
-	case len(dirs) > 1, len(dirs) == 1 && stackWord.MatchString(dirs[0]):
+	case unknown:
+		return lostDir
+	case stays:
+		return cwd
+	case len(dirs) > 1, len(dirs) == 1 && stackWord.MatchString(dirs[0]), len(dirs) == 0 && base == "pushd":
 		return lostDir
 	case len(dirs) == 0:
 		h, ok := cdHome(cl, vars, home, cwd)
@@ -208,28 +214,51 @@ func cdTarget(cl *call, args []string, vars lineVars, home, cwd string) string {
 	return nextDir(cl, dirs, home, cwd)
 }
 
-// cdOption is an option word of cd or pushd: -L, -P, -e, -@ (bash), -q,
-// -s (zsh) and pushd's -n.
-var cdOption = regexp.MustCompile(`^-[LPe@qsn]+$`)
+// cdLetters are the option letters some shell knows for each directory
+// command: -L, -P, -e, -@ (bash) and -q, -s (zsh), and pushd's -n (bash).
+var cdLetters = map[string]string{"cd": "LPe@qs", "chdir": "LPe@qs", "pushd": "LPnqs"}
 
 // stackWord is cd's or pushd's +N or -N: a folder on the stack.
 var stackWord = regexp.MustCompile(`^[+-][0-9]+$`)
 
-// cdDirs are the folder words of cd ARGS (or pushd's): the words after its
-// options and --.
-func cdDirs(args []string) []string {
-	var dirs []string
+// cdArgs reads ARGS of the directory command base: its folder words (those
+// after its options and --), whether an option leaves the shell where it
+// is (pushd -n), and whether an option has a letter no shell knows for
+// base, after which the guard cannot know the folder.
+func cdArgs(base string, args []string) (dirs []string, stays, unknown bool) {
 	opts := true
 	for _, a := range args {
 		switch {
 		case opts && a == "--":
 			opts = false
-		case opts && cdOption.MatchString(a):
+		case opts && len(a) > 1 && a[0] == '-' && !stackWord.MatchString(a):
+			unknown = unknown || strings.Trim(a[1:], cdLetters[base]) != ""
+			stays = stays || base == "pushd" && strings.Contains(a, "n")
 		default:
 			dirs = append(dirs, a)
 		}
 	}
-	return dirs
+	return dirs, stays, unknown
+}
+
+// shellDirCommands are the commands that move the shell itself.
+var shellDirCommands = map[string]bool{"cd": true, "chdir": true, "pushd": true, "popd": true}
+
+// wrappedDir is the folder the shell is in after the directory command at
+// words[at], when wrappers stand before it: an outside program (env,
+// nohup, nice, sudo, exec and the others) cannot move the shell, so it
+// stays in cwd; command runs cd in bash and an outside program in zsh, so
+// the folder is not known (lostDir). time and builtin run it in the shell.
+func wrappedDir(words []string, at int, next, cwd string) string {
+	for _, w := range words[:at] {
+		switch {
+		case w == "command":
+			next = lostDir
+		case w != "time" && isWrapper(filepath.Base(w)):
+			return cwd
+		}
+	}
+	return next
 }
 
 // cdHome is the folder cd alone goes to, and whether the guard knows it:

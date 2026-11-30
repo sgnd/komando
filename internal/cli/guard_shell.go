@@ -431,6 +431,10 @@ func checkSimple(cl *call, rline, seg string, vars lineVars, home, cwd string, d
 		own = nil
 	}
 	pvars := vars
+	if _, ok := prefixValue(mwords[:len(mwords)-len(margs)], "CDPATH"); ok {
+		pvars = maps.Clone(vars) // CDPATH=DIR cd NAME looks for NAME in DIR
+		pvars["CDPATH"] = nil
+	}
 	if h, ok := prefixValue(mwords[:len(mwords)-len(margs)], "HOME"); ok {
 		// the program's HOME is the one in front of it: cd alone goes
 		// there (HOME=DIR cd), a shell's script reads ~ there; a ~ in the
@@ -439,12 +443,15 @@ func checkSimple(cl *call, rline, seg string, vars lineVars, home, cwd string, d
 		if !known {
 			vals = nil
 		}
-		pvars = maps.Clone(vars)
+		pvars = maps.Clone(pvars)
 		pvars[cdHomeVar] = vals
 	}
 	next, d := checkProgram(cl, base, args, margs, mglobs, pvars, home, run, depth, own)
 	if d.Deny {
 		return cwd, d
+	}
+	if shellDirCommands[base] {
+		next = wrappedDir(words, len(words)-len(args)-1, next, cwd)
 	}
 	if d := checkReadWords(cl, base, words, globs, args, vars, home, next); d.Deny {
 		return cwd, d
@@ -464,11 +471,7 @@ func checkSimple(cl *call, rline, seg string, vars lineVars, home, cwd string, d
 func checkProgram(cl *call, base string, args, margs []string, mglobs []bool, vars lineVars, home, cwd string, depth int, own ownTexts) (string, guardDecision) {
 	switch {
 	case base == "cd" || base == "chdir" || base == "pushd": // chdir is zsh's cd
-		if base == "pushd" && len(cdDirs(margs)) == 0 {
-			cwd = lostDir // pushd alone swaps the two folders on top of the stack
-		} else {
-			cwd = cdTarget(cl, margs, vars, home, cwd)
-		}
+		cwd = cdTarget(cl, base, margs, vars, home, cwd)
 		if why := secretPath(cl, cwd, home); cwd != "" && why != "" {
 			return cwd, deny("%s is %s. komando keeps it away from AI agents; ask the user if you need something from it%s", cwd, why, viaKomando(why))
 		}
@@ -601,6 +604,12 @@ func checkReadWords(cl *call, base string, words []string, globs []bool, args []
 			glob := globs[j] && !strings.HasPrefix(w, "-") || v != w && wordHasGlob(v)
 			if !looksLikePath(v) && !glob && v != "environ" { // environ: /proc/PID/environ from a cd
 				continue
+			}
+			if wcwd == lostDir && !strings.HasPrefix(v, "-") && !filepath.IsAbs(guardPath(cl, v, home)) {
+				// read from a folder the guard cannot know, as checkWritten reads a write there
+				if why := unknownWhy(cl, unknownOutput+"/"+v, home); why == protectedInUnknown || why != "" && recursive {
+					return deny("%s names a file in the folder a cd on this line moved to, which komando's guard cannot know before the line runs; read it by its full path", w)
+				}
 			}
 			if why := secretWord(cl, v, home, wcwd, glob); why != "" {
 				return deny("%s is %s. komando keeps it away from AI agents; ask the user if you need something from it%s", w, why, viaKomando(why))
