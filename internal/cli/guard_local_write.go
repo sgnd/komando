@@ -85,8 +85,8 @@ func localWriteProtected(cl *call, p string) string {
 	}
 	cands := withReal([]string{clean}, kernel)
 	for _, c := range cands {
-		if isProcEnviron(c) {
-			return procEnv
+		if why := environOrRunWhy(c); why != "" {
+			return why
 		}
 		for _, d := range komandoDirs {
 			if in(c, d) {

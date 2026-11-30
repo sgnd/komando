@@ -2,6 +2,7 @@ package cli
 
 import (
 	"maps"
+	"os"
 	"path/filepath"
 	"runtime"
 	"slices"
@@ -346,17 +347,49 @@ func withReal(l []string, paths ...string) []string {
 // there gets past the check.
 const runFolderWhy = "komando's run folder (approval windows, a restore's checked copy)"
 
-// runDirs are komando's run folders (rundir) for home: macOS's in that
-// home, and the one this process uses.
+// runDirs are komando's run folders (rundir) for home: the usual one of
+// each system in that home, and where this process's XDG_RUNTIME_DIR,
+// XDG_STATE_HOME or LOCALAPPDATA move it (a variable in front of komando
+// does).
 func runDirs(home string) []string {
-	var l []string
-	if runtime.GOOS == "darwin" {
-		l = append(l, filepath.Join(home, "Library", "Application Support", "komando", "run"))
+	l := []string{filepath.Join(home, ".local", "state", "komando", "run")}
+	switch runtime.GOOS {
+	case "darwin":
+		l = []string{filepath.Join(home, "Library", "Application Support", "komando", "run")}
+	case "windows":
+		l = []string{filepath.Join(home, "AppData", "Local", "komando", "run")}
+		if d := os.Getenv("LOCALAPPDATA"); filepath.IsAbs(d) {
+			l = append(l, filepath.Join(d, "komando", "run"))
+		}
+	default:
+		if d := os.Getenv("XDG_RUNTIME_DIR"); filepath.IsAbs(d) {
+			l = append(l, filepath.Join(d, "komando"))
+		}
+		if d := os.Getenv("XDG_STATE_HOME"); filepath.IsAbs(d) {
+			l = append(l, filepath.Join(d, "komando", "run"))
+		}
 	}
 	if d, err := rundir.Base(); err == nil && !slices.Contains(l, d) {
 		l = append(l, d)
 	}
 	return l
+}
+
+// environOrRunWhy is localWriteProtected's reason for c, a path an
+// agent's command would save to, when it is a process's environment or in
+// komando's run folder of a home the guard keeps, or "".
+func environOrRunWhy(c string) string {
+	if isProcEnviron(c) {
+		return procEnv
+	}
+	for _, home := range guardHomes() {
+		for _, d := range runPlaces(home) {
+			if pathIn(c, d) || caseFoldFS && pathIn(foldCase(c), foldCase(d)) {
+				return runFolderWhy
+			}
+		}
+	}
+	return ""
 }
 
 // runPlaces are runDirs as named and where their links lead; a running

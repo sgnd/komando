@@ -382,3 +382,50 @@ func TestMovedSettingsFolderIsKeptAsTheDefaultOne(t *testing.T) {
 		}
 	}
 }
+
+// komando's own writers (a download, backup --to or copy an agent saves on
+// this computer) keep the run folder as the guard does: in the home's
+// usual place and where XDG_STATE_HOME, XDG_RUNTIME_DIR or LOCALAPPDATA
+// move it, which a variable in front of komando can do.
+func TestRunFolderKeptFromKomandosWriters(t *testing.T) {
+	root, home := homeWithSpace(t)
+	usual := filepath.Join(home, ".local", "state", "komando", "run")
+	switch runtime.GOOS {
+	case "darwin":
+		usual = filepath.Join(home, "Library", "Application Support", "komando", "run")
+	case "windows":
+		usual = filepath.Join(home, "AppData", "Local", "komando", "run")
+	}
+	refused := func(label string, dirs ...string) {
+		t.Helper()
+		for _, d := range dirs {
+			for _, f := range []string{"restore-x.tmp", "window.lock"} {
+				if p := filepath.Join(d, f); localWriteProtected(tcl, p) == "" {
+					t.Errorf("%s: komando's writer would write %s", label, p)
+				}
+			}
+		}
+	}
+	t.Setenv("LOCALAPPDATA", filepath.Join(home, "AppData", "Local"))
+	t.Setenv("XDG_STATE_HOME", "")
+	t.Setenv("XDG_RUNTIME_DIR", "")
+	refused("usual place", usual)
+	t.Setenv("LOCALAPPDATA", filepath.Join(root, "Local App Data"))
+	t.Setenv("XDG_STATE_HOME", filepath.Join(root, "state dir"))
+	moved, err := rundir.Base()
+	if err != nil {
+		t.Fatal(err)
+	}
+	refused("moved by a variable", moved, usual)
+	if runtime.GOOS != "darwin" && runtime.GOOS != "windows" {
+		rt := filepath.Join(root, "runtime")
+		if err := os.MkdirAll(rt, 0o700); err != nil {
+			t.Fatal(err)
+		}
+		t.Setenv("XDG_RUNTIME_DIR", rt)
+		refused("XDG_RUNTIME_DIR", filepath.Join(rt, "komando"), usual)
+	}
+	if p := filepath.Join(filepath.Dir(usual), "notes.txt"); localWriteProtected(tcl, p) != "" {
+		t.Errorf("%s: refused, want only the run folder kept", p)
+	}
+}
