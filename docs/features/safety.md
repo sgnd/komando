@@ -629,7 +629,16 @@ The guard reads the text of a line and does not run it, so it judges the
 line as written. A value held in a variable, a file that the line writes
 and then runs, and the output of a command that is used as a command are
 read as written: the guard does not follow them to what they would run.
-So a line that names a file called `komando` that does not exist is cleared only when it holds no variable or expansion (a `for` loop over plain words is the one exception): write the value out in place of the variable.
+So a line that names a file called `komando` that does not exist is
+cleared only when no word of it holds a variable, a glob or a `{a,b}`
+list outside single quotes (a `for` loop over plain words is the one
+exception): write the words out in full. A repository given to `gh` with
+`-R` or `--repo`, written out as `OWNER/REPO` or `HOST/OWNER/REPO` in a
+`gh` command whose group and verb are written out and that only reads,
+names no file, so a variable on that line is read as written like any
+other value (a flag it holds, as in `gh issue develop 1 $X`, is not
+followed); a `gh` command that writes files (`download`, `clone`,
+`checkout`, `-O`, `-D`) keeps the word a path.
 komando itself sees every command it is given, so keep production marked
 `--protected`, which asks a person, and give an agent `--read-only` where
 it only needs to look.
