@@ -94,16 +94,17 @@ func execute(cl *call, ctx context.Context, args []string) int {
 	if f, ok := outputFormat(cl, cl.getenv("KOMANDO_OUTPUT")); ok {
 		cl.out.Format = f
 	}
+	// komando alone at a terminal may pick a command from the menu (prompter_screen.go)
+	if built, err := interactiveStart(cl, args); err != nil {
+		return fillStop(cl, err)
+	} else if built != nil {
+		args = built
+	}
 	// a person at a terminal who left something out is asked for it first
 	// (prompter_fill.go); everyone else gets args as they are
 	filled, err := promptFill(cl, args)
 	if err != nil {
-		var done fillDone
-		if errors.As(err, &done) {
-			return done.code
-		}
-		cl.out.Format = "text"
-		return cl.out.Fail("komando", promptStopped(err))
+		return fillStop(cl, err)
 	}
 	if !slices.Equal(filled, args) {
 		args = filled
