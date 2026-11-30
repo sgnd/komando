@@ -651,6 +651,7 @@ func checkSelfWrite(cl *call, line, seg, base string, args []string, home, cwd, 
 			}
 			d := refuseSelf(a, why)
 			d.Reason += valueHint(line, why)
+			d.named = why == komandoNamedWhy
 			return d
 		}
 	}
@@ -802,6 +803,7 @@ func checkGuardFileNamed(cl *call, line, whole, base string, args []string, home
 		if why := guardSelfWhy(p); why != "" && !(why == komandoNamedWhy && (komandoWordHarmless(whole, p) || ghSlugOnly(whole, m[1]))) {
 			d := refuse(m[1], why)
 			d.Reason += valueHint(whole, why)
+			d.named = why == komandoNamedWhy
 			return d
 		}
 	}
