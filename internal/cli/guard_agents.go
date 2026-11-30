@@ -278,6 +278,51 @@ func withMovedAgentFolders(otherDirs, idDirs []string, entryOf map[string]string
 	return otherDirs, idDirs
 }
 
+// guardFileNamedIn is what namesGuardFile finds in line, or else a
+// settings folder an agent's variable names, a hook file in it or its
+// hooks folder, as the line writes it anywhere (in code, in a variable),
+// with / or \; "" when the line names none.
+func guardFileNamedIn(line string) string {
+	if m := namesGuardFile.FindString(line); m != "" {
+		return m
+	}
+	for _, re := range movedGuardFileRes() {
+		if m := re.FindString(line); m != "" {
+			return m
+		}
+	}
+	return ""
+}
+
+// movedGuardFileRes are guardFileNamedIn's patterns for the moved settings
+// folders, as named and where they lead; a running check makes them once.
+func movedGuardFileRes() []*regexp.Regexp {
+	places := movedAgentPlaces()
+	var key []string
+	for _, m := range places {
+		key = append(key, m.place.forms()...)
+	}
+	return slices.Clip(keptFor(keptKey{"moved guard file patterns", "", strings.Join(key, "\x00"), ""}, func() []*regexp.Regexp {
+		const sep, end = `[/\\]`, `(["'\s;&|)]|$)`
+		var l []*regexp.Regexp
+		for _, m := range places {
+			files := make([]string, len(hookSettingFiles[m.dir]))
+			for i, f := range hookSettingFiles[m.dir] {
+				files[i] = regexp.QuoteMeta(f)
+			}
+			for _, d := range m.place.forms() {
+				dq := strings.ReplaceAll(regexp.QuoteMeta(filepath.ToSlash(d)), "/", sep)
+				fold := ""
+				if caseFoldFS {
+					fold = "(?i)"
+				}
+				l = append(l, regexp.MustCompile(fold+dq+"("+sep+"("+strings.Join(files, "|")+")|"+sep+"hooks("+sep+"|"+end+")|"+sep+"?"+end+")"))
+			}
+		}
+		return l
+	}))
+}
+
 // movedAgentWhy says why c is an agent's settings folder its variable
 // moves, a hook file in it or its hooks folder, or "".
 func movedAgentWhy(c string) string {

@@ -776,7 +776,7 @@ func checkGuardFileNamed(cl *call, line, base string, args []string, home, cwd s
 	refuse := func(what, why string) guardDecision {
 		return deny("the line names %s and runs %s, which can change it; an AI agent does not change komando's guard: %s", what, base, selfWayOut(why))
 	}
-	if m := namesGuardFile.FindString(line); m != "" {
+	if m := guardFileNamedIn(line); m != "" {
 		return refuse(strings.TrimRight(m, "\"' ;&|)"), "")
 	}
 	for _, m := range komandoPathWord.FindAllStringSubmatch(line, -1) {

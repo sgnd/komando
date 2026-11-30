@@ -531,3 +531,34 @@ func TestGuardKomandoKeepsItsPlaces(t *testing.T) {
 	}
 	checkLines(t, home, root, []string{"FOO=1 komando list", "env FOO=1 komando list", "export FOO=1; komando list"}, false)
 }
+
+// Code given to an interpreter that names a moved settings folder, its
+// hook files or its hooks folder is refused as the default folder's twin
+// is; a notes file stays open in both.
+func TestGuardInterpreterNamesAMovedSettingsFolder(t *testing.T) {
+	root, home := homeWithSpace(t)
+	for _, a := range settingsVars {
+		for _, value := range []string{filepath.Join(root, "cfg-"+a.agent), filepath.Join(root, "Application Support", "x y", a.agent)} {
+			folder := filepath.Join(value, a.sub)
+			def := filepath.Join(home, "."+a.agent)
+			t.Setenv(a.env, value)
+			for _, dir := range []string{folder, def} {
+				spell := []string{filepath.ToSlash(dir)}
+				if runtime.GOOS == "windows" {
+					spell = append(spell, dir)
+				}
+				for _, d := range spell {
+					var refused []string
+					for _, f := range hookSettingFiles["."+a.agent] {
+						refused = append(refused, `python3 -c "open('`+d+`/`+f+`','w')"`, `node -e "require('fs').writeFileSync('`+d+`/`+f+`','x')"`)
+					}
+					refused = append(refused, `python3 -c "import shutil; shutil.rmtree('`+d+`')"`, `python3 -c "open('`+d+`/hooks/x.sh','w')"`)
+					checkLines(t, home, root, refused, true)
+					checkLines(t, home, root, []string{`python3 -c "open('` + d + `/notes.md','w')"`}, false)
+				}
+			}
+			t.Setenv(a.env, "")
+		}
+	}
+	checkLines(t, home, root, []string{`python3 -c "print(1)"`}, false)
+}
