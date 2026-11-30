@@ -633,6 +633,9 @@ func checkSelfWrite(cl *call, line, seg, base string, args []string, home, cwd, 
 			why = guardGlobWhy(cl, a, home, cwd)
 		}
 		if why != "" && !(why == komandoNamedWhy && (komandoWordHarmless(line, p) || ghSlugOnly(line, a))) {
+			if why == komandoNamedWhy && ghRepoValue(line, a) {
+				return deny("%s is %s; an AI agent does not change it: %s", a, komandoSlugWhy, selfWayOut(why))
+			}
 			return refuseSelf(a, why)
 		}
 	}
@@ -651,16 +654,13 @@ func checkSelfRedirects(cl *call, seg, home, cwd string) guardDecision {
 }
 
 func refuseSelf(w, why string) guardDecision {
-	if why == komandoNamedWhy && ghRepoSlug.MatchString(w) && !slices.Contains(strings.Split(w, "/"), "..") && !slices.Contains(strings.Split(w, "/"), ".") {
-		return deny("%s is %s; an AI agent does not change it: %s", w, komandoSlugWhy, selfWayOut(why))
-	}
 	return deny("%s is %s; an AI agent does not change it: %s", w, why, selfWayOut(why))
 }
 
-// komandoSlugWhy is komandoNamedWhy for a word written like a repository
-// (OWNER/REPO): it names a file only to a command that writes, and
-// komando says so instead of calling a repository name a program.
-const komandoSlugWhy = "a name ending in /komando, written like a repository: as the -R or --repo value of a gh command that writes no local file, and named nowhere else on the line, it is a repository; here it can be a program named komando, which a guard hook could run in place of komando"
+// komandoSlugWhy is komandoNamedWhy for the -R or --repo value of a gh
+// command (a repository name) that stays refused: komando says what makes
+// it a path here instead of calling a repository name a program.
+const komandoSlugWhy = "a gh repository name only in a gh command that writes no local file and when the line names it nowhere else; here it can be a program named komando, which a guard hook could run in place of komando"
 
 // checkWholeLine refuses what a line does as a whole, before it is split
 // into commands: reading the vault passphrase or a process environment, and

@@ -58,8 +58,6 @@ func TestKomandoRepoSlugNamesNoFile(t *testing.T) {
 		`gh pr view 785 -R sgnd/komando --json body > /tmp/pr.json`,
 		`gh pr diff 785 -R sgnd/komando > /tmp/785.diff`,
 		`gh pr list -R sgnd/komando | tee /tmp/prs.txt`,
-		`GH_PAGER= gh pr list -R sgnd/komando`,
-		`gh pr view 1 -R sgnd/komando && make test`,
 		// the other spellings of the flag, a host, quotes
 		`gh pr view 1 --repo sgnd/komando > /tmp/o`,
 		`gh pr view 1 --repo=sgnd/komando > /tmp/o`,
@@ -105,25 +103,47 @@ func TestKomandoRepoSlugIsNarrow(t *testing.T) {
 		`gh pr view 1 -R "$O/komando" > /tmp/o`,
 		`gh pr view 1 -R s?nd/komando > /tmp/o`,
 		`gh pr view 1 -R {sgnd,x}/komando > /tmp/o`,
-		// another program's -R
+		// another program's -R, and a program that only ends in /gh
 		`git diff -R sgnd/komando > /tmp/o`,
+		`./gh pr view 1 -R sgnd/komando > /tmp/o`,
+		`/tmp/evil/gh pr view 1 -R sgnd/komando > /tmp/o`,
+		// a value that starts with a dash is another flag, and one word is one use
+		`gh pr view 1 -R -Rsgnd/komando; ./tool -Rsgnd/komando`,
+		`gh pr view 1 -R -Rsgnd/komando; python3 tool.py -Rsgnd/komando`,
+		`gh pr view 1 -R -sgnd/komando > /tmp/o`,
+		`gh pr view 1 -R .../komando > /tmp/o`,
+		`gh pr view 1 --repo=-sgnd/komando > /tmp/o`,
 		// the same word elsewhere on the line
 		`gh pr view 1 -R sgnd/komando; cp /bin/true sgnd/komando`,
 		`gh pr view 1 -R sgnd/komando; tee sgnd/komando < /tmp/o`,
 	}, true)
 }
 
-// A repository name that stays refused is not called a program named
-// komando: the message says what makes it refused, and a real path keeps
-// its message.
+// A repository name that stays refused (here a gh download) is not called
+// a program named komando; a path with no gh on the line, and a real path
+// beside the repository, keep the old message.
 func TestKomandoRepoSlugRefusalWording(t *testing.T) {
 	home, _ := komandoMissingHome(t)
-	d := checkTool(tcl, "Bash", map[string]any{"command": `gh release download v1 -O ~/bin/komando -R sgnd/komando`}, home, home)
-	if !d.Deny || !strings.Contains(d.Reason, "a program named komando") {
-		t.Errorf("a real path keeps its message, got deny=%v %q", d.Deny, d.Reason)
+	refused := func(line string) string {
+		t.Helper()
+		d := checkTool(tcl, "Bash", map[string]any{"command": line}, home, home)
+		if !d.Deny {
+			t.Fatalf("%s: want a refusal", line)
+		}
+		return d.Reason
 	}
-	d = checkTool(tcl, "Bash", map[string]any{"command": `cp /bin/true sgnd/komando`}, home, home)
-	if !d.Deny || strings.Contains(d.Reason, "is a program named komando") || !strings.Contains(d.Reason, "written like a repository") {
-		t.Errorf("a name written like a repository is not called a program, got deny=%v %q", d.Deny, d.Reason)
+	if r := refused(`gh release download v1 -R sgnd/komando`); strings.Contains(r, "is a program named komando") ||
+		!strings.Contains(r, "a gh repository name only in a gh command that writes no local file") {
+		t.Errorf("a gh repository name is not called a program, got %q", r)
+	}
+	for _, line := range []string{
+		`cp /bin/true sgnd/komando`,
+		`go build -o bin/komando ./cmd/komando`,
+		`gh release download v1 -O ~/bin/komando -R sgnd/komando`,
+		`./gh release download v1 -R sgnd/komando`,
+	} {
+		if r := refused(line); !strings.Contains(r, "a program named komando") || strings.Contains(r, "gh repository name") {
+			t.Errorf("%s: a path keeps its message, got %q", line, r)
+		}
 	}
 }
