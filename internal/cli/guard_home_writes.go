@@ -12,7 +12,8 @@ import "path/filepath"
 
 // homeWriteWhy says why an AI agent may not write w, a path or glob as a
 // line names it (read from cwd), or "": it is in a folder secretPath
-// guards (protectedDirs), as named or where the folder really is.
+// guards (protectedDirs), as named or where the folder really is, or it is
+// where one of linkedFiles really is.
 func homeWriteWhy(cl *call, w, home, cwd string, glob bool) string {
 	if w == "" {
 		return ""
@@ -24,7 +25,7 @@ func homeWriteWhy(cl *call, w, home, cwd string, glob bool) string {
 			return braceLimitWhy
 		}
 	}
-	places := placesOf(home, protectedDirs(cl, home)...)
+	places := append(placesOf(home, protectedDirs(cl, home)...), homePlaces(home, linkedFileRels()...)...)
 	for _, pat := range pats {
 		p := guardPathAt(cl, pat, home, cwd)
 		if !filepath.IsAbs(p) {

@@ -116,7 +116,7 @@ func secretPath(cl *call, p, home string) string {
 	}
 	if caseFoldFS {
 		// ~/.KOMANDO/state.json is the same file on these systems
-		p, home = foldCase(p), foldCase(home)
+		p = foldCase(p)
 		for i, d := range komandoDirs {
 			komandoDirs[i] = foldCase(d)
 		}
