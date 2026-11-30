@@ -163,11 +163,14 @@ Selectors pick everything: servers and conns alike.
 
 ### Output contract
 
-The output shape is **contract version 1** (`meta.contract` in every
-answer, `contract` in `komando schema`). Within one version, the envelope
-(`ok`, `command`, `data`, `error`, `meta`), field names, error codes and
-exit codes are never renamed or removed: only added. A breaking change raises the contract
-number and is written in the CHANGELOG.
+The output shape has a number, the contract (`meta.contract` in every
+answer, `contract` in `komando schema`). Within one contract, the envelope
+(`ok`, `command`, `data`, `error`, `meta`), field names, error codes, exit
+codes and command IDs are never renamed or removed: only added. A release
+that removes or renames one raises the number by one, in a minor release,
+and the CHANGELOG lists it under Breaking. What is in the contract, the
+rule and the list of numbers are in
+[output.md](../features/output.md#will-my-scripts-keep-working).
 
 ## 6. Errors
 
@@ -492,4 +495,4 @@ Use this list for every feature and every review.
 **Moving in and versions**
 - `~/.ssh/config` with `Include`, `Match` and wildcards; kubeconfig with many contexts
 - Importing again, clashing names, fields komando does not take
-- Output contract: new fields are allowed, old fields stay until a major version
+- Output contract: new fields are allowed, old fields stay until the contract number goes up

@@ -10,6 +10,9 @@ its highlights; the sections below them give the details. Versions follow
 ### Breaking
 
 - `komando pkg` is removed, with `pkg install`, `pkg installed`, `pkg rm`, `pkg update`, `pkg upgrade` (and its `--security`, `--dry-run` and `--keep-going`), `pkg upgradable` and `pkg security`, and the words `package` and `packages`. Run the package manager through `komando host ssh exec SERVER --sudo -- ...`; the rules that stop removing a package the server needs and an upgrade that removes packages it does not name stay. Read what is pending with the snippets `pkg-upgradable`, `pkg-security` and `pkg-security-refresh`. The error codes `PACKAGE_NOT_FOUND` and `UNEXPECTED_CHANGE` are gone. Gone with the command: the list of what an install or removal changed, the check of what else a removal takes with it, and the one-server-at-a-time security rollout with its check before and after. The warnings of the snippets now name `pkg-security-refresh` where they named `--refresh`.
+### Changed
+
+- **Output contract 3.** `meta.contract` and the `contract` of `komando schema` are 3: this release removes commands, and a removed or renamed command ID, field, error code or exit code now raises the number by one, in a minor release. The docs say what is in the contract and list each number ([Will my scripts keep working?](docs/features/output.md#will-my-scripts-keep-working)); a test compares `komando schema`, the fields of `meta` and `error` and the `data` fields of the recorded answers with the newest release, and fails when something is gone and the number did not move, or when a release did not record its own list.
 
 ### Added
 
