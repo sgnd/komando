@@ -437,3 +437,34 @@ func wordIsPath(cl *call, w, home, cwd string) bool {
 	}
 	return false
 }
+
+// holdsWhat says what a recursive read of the folder p reads that the guard
+// keeps, and what to do instead: komando's data and private keys, and
+// generic (the caller's advice); when p holds komando's run folder and no
+// other place it keeps, the run folder alone and a folder inside p.
+func holdsWhat(cl *call, p, home, generic string) (what, instead string) {
+	what, instead = "komando's data and private keys", generic
+	runs := runPlaces(home)
+	var others []string
+	for _, d := range append(protectedPlaces(cl, home), linkedSecretPlaces(home)...) {
+		if !slices.Contains(runs, d) {
+			others = append(others, d)
+		}
+	}
+	for _, q := range []string{filepath.Clean(p), realPath(p)} {
+		for _, d := range others {
+			if q != d && (pathIn(d, q) || caseFoldFS && pathIn(foldCase(d), foldCase(q))) {
+				return what, instead
+			}
+		}
+	}
+	return "komando's run folder (approval windows, a restore's checked copy)", "search a folder inside it instead"
+}
+
+// heldDeny is the refusal of a read of the folder p (name as written) that
+// holds what holdsWhat says; reads says what the read does, generic is the
+// advice for the usual case.
+func heldDeny(cl *call, name, p, home, reads, generic string) guardDecision {
+	what, instead := holdsWhat(cl, p, home, generic)
+	return deny("%s holds %s, and %s; %s", name, what, reads, instead)
+}

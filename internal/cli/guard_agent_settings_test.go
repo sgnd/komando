@@ -552,7 +552,12 @@ func TestGuardInterpreterNamesAMovedSettingsFolder(t *testing.T) {
 					for _, f := range hookSettingFiles["."+a.agent] {
 						refused = append(refused, `python3 -c "open('`+d+`/`+f+`','w')"`, `node -e "require('fs').writeFileSync('`+d+`/`+f+`','x')"`)
 					}
-					refused = append(refused, `python3 -c "import shutil; shutil.rmtree('`+d+`')"`, `python3 -c "open('`+d+`/hooks/x.sh','w')"`)
+					refused = append(refused, `python3 -c "import shutil; shutil.rmtree('`+d+`')"`)
+					// the default folder's name pattern knows no hooks script
+					// written with \ (the moved folder's does)
+					if dir != def || d == filepath.ToSlash(dir) {
+						refused = append(refused, `python3 -c "open('`+d+`/hooks/x.sh','w')"`)
+					}
 					checkLines(t, home, root, refused, true)
 					checkLines(t, home, root, []string{`python3 -c "open('` + d + `/notes.md','w')"`}, false)
 				}
@@ -639,4 +644,70 @@ func TestGuardProseNamingAMovedHooksFolderStaysAllowed(t *testing.T) {
 			t.Setenv(a.env, "")
 		}
 	}
+}
+
+// A variable that moves komando's or an agent's folders, set in front of a
+// shell, a function or `env` that then runs komando, moves them for komando
+// all the same: the line is refused as the direct form is. The same
+// variable stays free for a program that does not run komando.
+func TestGuardPlaceVariableBeforeAShellThatRunsKomando(t *testing.T) {
+	root, home := homeWithSpace(t)
+	vars := append(slices.Clone(testhome.SettingsVars), "XDG_RUNTIME_DIR", "XDG_STATE_HOME", "LOCALAPPDATA", "HOME", "USERPROFILE")
+	for _, v := range vars {
+		checkLines(t, home, root, []string{
+			v + "=/tmp/x sh -c 'exec komando list'",
+			v + "=/tmp/x bash -c 'komando list'",
+			"f(){ komando list; }; " + v + "=/tmp/x f",
+			"env " + v + "=/tmp/x sh -c 'komando list'",
+			"export " + v + "=/tmp/x; sh -c 'komando list'",
+			v + "=/tmp/x eval 'komando list'",
+		}, true)
+		checkLines(t, home, root, []string{
+			v + "=/tmp/x sh -c 'make test'",
+			v + "=/tmp/x bash -c 'go build ./...'",
+			"export " + v + "=/tmp/x; sh -c 'make test'",
+		}, false)
+	}
+	checkLines(t, home, root, []string{"sh -c 'komando list'", "FOO=1 bash -c 'komando list'", "export FOO=1; sh -c 'komando list'"}, false)
+}
+
+// Code given to an interpreter that names the variable that moves an
+// agent's settings folder is refused, as code that names komando is: it
+// can reach the hook settings through the variable without writing a name
+// of the folder. The variable set for another program stays free.
+func TestGuardInterpreterCodeNamingASettingsVariable(t *testing.T) {
+	root, home := homeWithSpace(t)
+	for _, v := range testhome.SettingsVars {
+		checkLines(t, home, root, []string{
+			`python3 -c "import os; open(os.environ['` + v + `']+'/settings.json','w')"`,
+			`node -e "require('fs').writeFileSync(process.env.` + v + `+'/hooks.json','x')"`,
+			`ruby -e "File.write(ENV['` + v + `']+'/settings.json','x')"`,
+		}, true)
+		checkLines(t, home, root, []string{
+			v + "=/tmp/x python3 -c \"print(1)\"",
+			"export " + v + "=/tmp/x; node -e \"console.log(1)\"",
+		}, false)
+	}
+	checkLines(t, home, root, []string{`python3 -c "import os; print(os.environ['HOME'])"`}, false)
+}
+
+// A recursive read of the folder that holds komando's run folder (and
+// nothing else it keeps) is refused with a reason that says so: it names
+// the run folder and sends the agent one folder lower, not to a project.
+func TestGuardRecursiveReadAboveTheRunFolderSaysSo(t *testing.T) {
+	root, home := homeWithSpace(t)
+	t.Setenv("LOCALAPPDATA", filepath.Join(home, "AppData", "Local"))
+	t.Setenv("XDG_STATE_HOME", "")
+	t.Setenv("XDG_RUNTIME_DIR", "")
+	run, err := rundir.Base()
+	if err != nil {
+		t.Fatal(err)
+	}
+	above := filepath.Dir(filepath.Dir(run))
+	for _, q := range quotedSpellings(above) {
+		checkRefusedBy(t, home, root, []string{"grep -rn theme " + q}, "komando's run folder")
+	}
+	checkToolDenied(t, home, root, "Grep", map[string]any{"pattern": "theme", "path": above}, "komando's run folder")
+	// the home folder holds the keys too: its reason stays
+	checkRefusedBy(t, home, root, []string{"grep -rn theme " + quotedSpellings(home)[0]}, "private keys")
 }

@@ -337,6 +337,32 @@ func movedGuardFileRes() []*regexp.Regexp {
 	}))
 }
 
+// settingsVarWhy is the reason code that names a settings variable is refused.
+const settingsVarWhy = "the variable that moves an AI agent's settings folder, which holds komando's guard hook"
+
+// inlineCodeNames says what code given to an interpreter (flag is its -c or
+// -e word, args the program's words) names that an agent may not reach
+// that way: komando, which the code can find by name, or the variable that
+// moves an agent's settings folder, through which it reaches the hook
+// settings without writing a folder name; and why. "" when it names none.
+func inlineCodeNames(flag, line string, args []string) (what, why string) {
+	switch flag {
+	case "-c", "-e", "-E", "--eval", "-Command", "-command":
+	default:
+		return "", ""
+	}
+	if komandoWord.MatchString(line) {
+		return "komando", komandoNamedWhy
+	}
+	for _, dir := range slices.Sorted(maps.Keys(agentFolderVars)) {
+		env := agentFolderVars[dir].env
+		if slices.ContainsFunc(args, func(a string) bool { return strings.Contains(a, env) }) {
+			return env, settingsVarWhy
+		}
+	}
+	return "", ""
+}
+
 // movedAgentWhy says why c is an agent's settings folder its variable
 // moves, a hook file in it or its hooks folder, or "".
 func movedAgentWhy(c string) string {

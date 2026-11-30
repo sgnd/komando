@@ -74,7 +74,7 @@ func checkTool(cl *call, tool string, in map[string]any, home, cwd string) guard
 			break
 		}
 		if p := guardPathAt(cl, dir, home, cwd); holdsProtected(cl, p, home) {
-			return deny("%s holds komando's data and private keys, and a search of it reads them; search a project folder instead", dir)
+			return heldDeny(cl, dir, p, home, "a search of it reads them", "search a project folder instead")
 		}
 		if g := str("glob"); g != "" && !filepath.IsAbs(g) {
 			// Grep reads what the glob picks: path/.komando/* reads komando's data

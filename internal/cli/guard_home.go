@@ -450,11 +450,21 @@ func checkShellVars(words []string, rline string, depth int) guardDecision {
 	switch base := filepath.Base(prog); {
 	case base == "komando":
 		return checkVarChanges(words[:len(words)-len(args)], depth, placeWatch)
-	case (prog == "" || shellVarBuiltins[base]) && lineRunsKomando(rline):
+	case (prog == "" || shellVarBuiltins[base]) && (lineRunsKomando(rline) || komandoRunWord.MatchString(rline)):
 		return checkVarChanges(words, depth, placeWatch)
+	case komandoRunWord.MatchString(rline):
+		// komando run by another program (sh -c 'komando ...', a function,
+		// eval): the variables in front of that program are komando's
+		return checkVarChanges(words[:len(words)-len(args)], depth, placeWatch)
 	}
 	return allow()
 }
+
+// komandoRunWord finds komando as a word of its own in a line, also inside
+// the quotes of sh -c or in a function: the line may run it there. A path
+// that ends in komando (./cmd/komando) and a name that goes on
+// (komando-dev) are no such word.
+var komandoRunWord = regexp.MustCompile("(^|[\\s;&|(){}'\"`])komando([\\s;&|(){}'\"`]|$)")
 
 // lineRunsKomando says whether a segment of line runs komando.
 func lineRunsKomando(line string) bool {
