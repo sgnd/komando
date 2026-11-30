@@ -104,7 +104,7 @@ func secretPath(cl *call, p, home string) string {
 	if isProcEnviron(p) {
 		return procEnv
 	}
-	stores, ssh, files := homePlaces(home, credentialStores...), homePlaces(home, ".ssh")[0], secretHomeFiles(cl, home)
+	stores, ssh, files := storePlaces(home), sshPlace(home), secretHomeFiles(cl, home)
 	komandoDirs := []string{filepath.Join(home, ".komando"), store.Home()}
 	if h := cl.getenv("KOMANDO_HOME"); h != "" {
 		komandoDirs = append(komandoDirs, h)
@@ -310,7 +310,7 @@ func secretGlob(cl *call, w, home, cwd string) string {
 var credentialStores = []string{".gnupg", ".password-store", ".aws", ".config/gcloud", ".azure", ".kube", "Library/Keychains"}
 
 func isCredentialStore(p, home string) bool {
-	for _, st := range homePlaces(home, credentialStores...) {
+	for _, st := range storePlaces(home) {
 		for _, d := range st.forms() {
 			if p == d || caseFoldFS && foldCase(p) == foldCase(d) {
 				return true

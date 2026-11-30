@@ -55,8 +55,9 @@ func localWriteProtected(cl *call, p string) string {
 	entryOf := map[string]string{} // a place a protected entry really is, and the entry
 	for _, home := range guardHomes() {
 		komandoDirs = withReal(komandoDirs, filepath.Join(home, ".komando"))
-		linked := homePlaces(home, linkedFileRels()...)
-		for _, pl := range homePlaces(home, writeProtectedEntries()...) {
+		linked := linkedPlaces(home)
+		entries := keptPlaces(keptKey{"write protected entries", home, "", ""}, func() []homePlace { return homePlaces(home, writeProtectedEntries()...) })
+		for _, pl := range entries {
 			// a linked file (ssh's authorized_keys) is matched by name and
 			// where it leads, not by identity: a writer puts a new file in
 			// place, so a hard link to it at the destination is replaced

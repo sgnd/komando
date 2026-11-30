@@ -2,6 +2,7 @@ package cli
 
 import (
 	"path/filepath"
+	"slices"
 	"strings"
 )
 
@@ -28,7 +29,7 @@ func homeWriteWhy(cl *call, w, home, cwd string, glob bool) string {
 			return braceLimitWhy
 		}
 	}
-	places := append(placesOf(home, protectedDirs(cl, home)...), homePlaces(home, linkedFileRels()...)...)
+	forms := homeWriteForms(cl, home)
 	for _, pat := range pats {
 		p := guardPathAt(cl, pat, home, cwd)
 		if !filepath.IsAbs(p) {
@@ -41,13 +42,22 @@ func homeWriteWhy(cl *call, w, home, cwd string, glob bool) string {
 		}
 		for _, q := range cands {
 			for _, c := range []string{q, underHome(q, home)} {
-				for _, pl := range places {
-					for _, d := range pl.forms() {
-						if pathInFolded(c, d) {
-							return pl.in(d)
-						}
-						if _, ok := globUnder(c, d, home); glob && ok {
-							return pl.in(d)
+				// c in f.d, with names folded where the file system folds
+				// them: c is folded once for every form, each form once per
+				// check (homeWriteForms)
+				fc := c
+				if caseFoldFS {
+					fc = foldCase(c)
+				}
+				for _, f := range forms {
+					if pathIn(c, f.d) || caseFoldFS && pathIn(fc, f.folded) {
+						return f.pl.in(f.d)
+					}
+					// globUnder's answer counts only for a glob, and it
+					// changes nothing (it only reads), so it runs only then
+					if glob {
+						if _, ok := globUnder(c, f.d, home); ok {
+							return f.pl.in(f.d)
 						}
 					}
 				}
@@ -57,12 +67,40 @@ func homeWriteWhy(cl *call, w, home, cwd string, glob bool) string {
 	return ""
 }
 
+// homeWriteForm is a form d of a place homeWriteWhy checks (homePlace.forms),
+// with d folded by foldCase where the file system folds names
+// (caseFoldFS), else d itself.
+type homeWriteForm struct {
+	pl        homePlace
+	d, folded string
+}
+
+// homeWriteForms are the forms of protectedDirPlaces and linkedPlaces, in
+// their order, each folded once per check: kept (keptFor) on the same
+// inputs as those places, the home folder and KOMANDO_HOME.
+func homeWriteForms(cl *call, home string) []homeWriteForm {
+	key := keptKey{"home write forms", home, cl.getenv("KOMANDO_HOME"), ""}
+	return slices.Clip(keptFor(key, func() []homeWriteForm {
+		var l []homeWriteForm
+		for _, pl := range append(protectedDirPlaces(cl, home), linkedPlaces(home)...) {
+			for _, d := range pl.forms() {
+				f := homeWriteForm{pl: pl, d: d, folded: d}
+				if caseFoldFS {
+					f.folded = foldCase(d)
+				}
+				l = append(l, f)
+			}
+		}
+		return l
+	}))
+}
+
 // homeFolderItself says whether w (read from cwd) names a folder
 // homeWriteWhy guards itself, as named or where it really is, not a path
 // in it: mkdir -p ~/.ssh makes the folder and writes nothing in it.
 func homeFolderItself(cl *call, w, home, cwd string) bool {
 	p := guardPathAt(cl, w, home, cwd)
-	for _, pl := range placesOf(home, protectedDirs(cl, home)...) {
+	for _, pl := range protectedDirPlaces(cl, home) {
 		for _, d := range pl.forms() {
 			if p == d || caseFoldFS && foldCase(p) == foldCase(d) {
 				return true
@@ -70,12 +108,6 @@ func homeFolderItself(cl *call, w, home, cwd string) bool {
 		}
 	}
 	return false
-}
-
-// pathInFolded is pathIn, with names folded where the file system folds
-// them.
-func pathInFolded(p, dir string) bool {
-	return pathIn(p, dir) || caseFoldFS && pathIn(foldCase(p), foldCase(dir))
 }
 
 func refuseHomeWrite(w, why string) guardDecision {

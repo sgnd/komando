@@ -35,6 +35,52 @@ type lookupMemo struct {
 	stat     map[string]os.FileInfo
 	progs    []string
 	progsSet bool
+	kept     map[keptKey]any
+}
+
+// keptKey names a value a running check builds once for a home folder
+// (keptFor). It holds everything such a value depends on besides the files
+// themselves (whose links are read once per check, as every lookup here):
+// name says which set, home is the home folder it is built for (each HOME
+// value of a line has its own), and a and b are the variables of the call
+// the set reads: KOMANDO_HOME for the protected folders, GH_CONFIG_DIR and
+// XDG_CONFIG_HOME for the GitHub CLI's hosts file, an agent's folder name
+// for its hook files; "" when the set reads none. No set reads another
+// variable or the working folder.
+type keptKey struct{ name, home, a, b string }
+
+// keptFor is build's answer for key in the running checks, built the first
+// time (and every time when no check runs). It lives as long as the check
+// (beginLookups, one hook call): nothing is kept between calls or lines.
+// The protected places of a home folder are joined and resolved once per
+// check, not for every word of a line. The answer is shared: a caller never
+// changes it (keptPlaces clips).
+func keptFor[V any](key keptKey, build func() V) V {
+	lookups.mu.Lock()
+	m := lookups.memo
+	if m != nil {
+		if v, ok := m.kept[key]; ok {
+			lookups.mu.Unlock()
+			return v.(V)
+		}
+	}
+	lookups.mu.Unlock()
+	v := build()
+	if m != nil {
+		lookups.mu.Lock()
+		if m.kept == nil {
+			m.kept = map[keptKey]any{}
+		}
+		m.kept[key] = v
+		lookups.mu.Unlock()
+	}
+	return v
+}
+
+// keptPlaces is keptFor for a list of homePlaces, clipped so that an
+// append by a caller makes a new list.
+func keptPlaces(key keptKey, build func() []homePlace) []homePlace {
+	return slices.Clip(keptFor(key, build))
 }
 
 // beginLookups starts keeping lookups for a check; the function it returns

@@ -98,6 +98,11 @@ type secretHomeFile struct {
 // GitHub CLI's folder moves with GH_CONFIG_DIR or XDG_CONFIG_HOME of this
 // process; a value only an agent's line sets is not seen.
 func secretHomeFiles(cl *call, home string) []secretHomeFile {
+	key := keptKey{"secret home files", home, cl.getenv("GH_CONFIG_DIR"), cl.getenv("XDG_CONFIG_HOME")}
+	return slices.Clip(keptFor(key, func() []secretHomeFile { return buildSecretHomeFiles(cl, home) }))
+}
+
+func buildSecretHomeFiles(cl *call, home string) []secretHomeFile {
 	var l []secretHomeFile // docker's config.json is one of linkedFiles
 	gh := []string{filepath.Join(home, ".config", "gh", "hosts.yml")}
 	if d := cl.getenv("GH_CONFIG_DIR"); filepath.IsAbs(d) {
@@ -112,7 +117,7 @@ func secretHomeFiles(cl *call, home string) []secretHomeFile {
 	for _, pl := range homePlaces(home, dotSecretNames...) {
 		l = append(l, secretHomeFile{pl, secretFileWhy}) // by name too (sensitiveName), and where a link leads
 	}
-	places := homePlaces(home, linkedFileRels()...)
+	places := linkedPlaces(home)
 	for i, f := range linkedFiles {
 		if f.readWhy != "" {
 			l = append(l, secretHomeFile{places[i], f.readWhy})
@@ -143,13 +148,39 @@ var linkedFiles = []struct{ rel, readWhy string }{
 // folder that holds one holds a secret (holdsProtected). A dotfiles repo
 // that holds only settings files stays open to recursive reads.
 func linkedSecretPlaces(home string) []string {
+	return slices.Clip(keptFor(keptKey{"linked secret places", home, "", ""}, func() []string { return buildLinkedSecretPlaces(home) }))
+}
+
+func buildLinkedSecretPlaces(home string) []string {
 	var out []string
-	for i, pl := range homePlaces(home, linkedFileRels()...) {
+	for i, pl := range linkedPlaces(home) {
 		if linkedFiles[i].readWhy == credentialStoreWhy {
 			out = append(out, pl.forms()[1:]...)
 		}
 	}
 	return out
+}
+
+// linkedPlaces are linkedFiles of home as homePlaces, in their order.
+func linkedPlaces(home string) []homePlace {
+	return keptPlaces(keptKey{"linked files", home, "", ""}, func() []homePlace { return homePlaces(home, linkedFileRels()...) })
+}
+
+// protectedDirPlaces are protectedDirs as homePlaces.
+func protectedDirPlaces(cl *call, home string) []homePlace {
+	return keptPlaces(keptKey{"protected dirs", home, cl.getenv("KOMANDO_HOME"), ""}, func() []homePlace {
+		return placesOf(home, protectedDirs(cl, home)...)
+	})
+}
+
+// storePlaces are credentialStores of home as homePlaces.
+func storePlaces(home string) []homePlace {
+	return keptPlaces(keptKey{"credential stores", home, "", ""}, func() []homePlace { return homePlaces(home, credentialStores...) })
+}
+
+// sshPlace is ssh's folder of home as a homePlace.
+func sshPlace(home string) homePlace {
+	return keptPlaces(keptKey{"ssh", home, "", ""}, func() []homePlace { return homePlaces(home, ".ssh") })[0]
 }
 
 // linkedFileRels are the rels of linkedFiles.
@@ -181,8 +212,14 @@ func whyIs(why, kind string) bool {
 // ~/.aws leads holds the credential store. A running check resolves them
 // once (realPlaces).
 func protectedPlaces(cl *call, home string) []string {
+	return slices.Clip(keptFor(keptKey{"protected places", home, cl.getenv("KOMANDO_HOME"), ""}, func() []string {
+		return buildProtectedPlaces(cl, home)
+	}))
+}
+
+func buildProtectedPlaces(cl *call, home string) []string {
 	var out []string
-	for _, pl := range placesOf(home, protectedDirs(cl, home)...) {
+	for _, pl := range protectedDirPlaces(cl, home) {
 		for _, f := range pl.forms() {
 			if !slices.Contains(out, f) {
 				out = append(out, f)
@@ -224,7 +261,7 @@ func hookPlaceWhy(c string) string {
 	for _, home := range guardHomes() {
 		for _, dir := range slices.Sorted(maps.Keys(hookSettingFiles)) {
 			files := hookSettingFiles[dir]
-			folder := homePlaces(home, dir)[0]
+			folder := keptPlaces(keptKey{"agent folder", home, dir, ""}, func() []homePlace { return homePlaces(home, dir) })[0]
 			for _, d := range folder.forms()[1:] {
 				if same(c, d) {
 					return folder.why(agentFolderWhy, d)
@@ -236,11 +273,14 @@ func hookPlaceWhy(c string) string {
 					return folder.why(hookFileWhy, d)
 				}
 			}
-			rels := make([]string, len(files))
-			for i, f := range files {
-				rels[i] = dir + "/" + f
-			}
-			for _, file := range homePlaces(home, rels...) {
+			hookFiles := keptPlaces(keptKey{"agent hook files", home, dir, ""}, func() []homePlace {
+				rels := make([]string, len(files))
+				for i, f := range files {
+					rels[i] = dir + "/" + f
+				}
+				return homePlaces(home, rels...)
+			})
+			for _, file := range hookFiles {
 				for _, d := range file.forms()[1:] {
 					if same(c, d) {
 						return file.why(hookFileWhy, d)
