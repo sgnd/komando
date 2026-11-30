@@ -7,6 +7,10 @@ its highlights; the sections below them give the details. Versions follow
 
 ## [Unreleased]
 
+### Fixed
+
+- `--ask-password` given together with `--credential` on an edit is refused with a hint that no longer names a flag that does not exist (`--password-ref`): it names `--credential`.
+
 ## [0.18.0] - 2026-11-30
 
 ### Highlights

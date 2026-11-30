@@ -133,26 +133,15 @@ func vpnEditTakes(kind, flag string) bool {
 	if !ok {
 		return false
 	}
-	_, has := l.Option(vpnFlagWord(flag))
+	_, has := l.Option(tableFlagWord(flag))
 	return has
 }
 
-// vpnFlagWord is a flag of today's commands as the table spells it.
-func vpnFlagWord(flag string) string {
-	switch flag {
-	case "password-ref":
-		return "credential"
-	case "psk-ref":
-		return "psk-credential"
-	}
-	return flag
-}
-
-// vpnFlagWords is vpnFlagWord for a list, as one line.
+// vpnFlagWords is tableFlagWord for a list, as one line.
 func vpnFlagWords(flags []string) string {
 	words := make([]string, len(flags))
 	for i, f := range flags {
-		words[i] = vpnFlagWord(f)
+		words[i] = tableFlagWord(f)
 	}
 	return strings.Join(words, ", ")
 }
