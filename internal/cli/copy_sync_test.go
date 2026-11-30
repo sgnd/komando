@@ -254,9 +254,58 @@ func TestSFTPRel(t *testing.T) {
 		{"/srv/site", "/srv/sites/a.txt", "", false},
 		{"/srv/site", "/srv/other/a.txt", "", false},
 		{"/srv/site", "srv/site/a.txt", "", false},
+		{".", "a.txt", "a.txt", true},
+		{".", "b/c.txt", "b/c.txt", true},
+		{".", ".hidden", ".hidden", true},
+		{".", "..", "", false},
+		{".", "../a.txt", "", false},
+		{".", "/a.txt", "", false},
 	} {
 		if rel, ok := sftpRel(c.root, c.p); rel != c.rel || ok != c.ok {
 			t.Errorf("sftpRel(%q, %q) = %q, %v", c.root, c.p, rel, ok)
+		}
+	}
+}
+
+// A server folder written as . (or ./, ./. or b/..) is the SSH user's
+// working folder: the walk names its files without a ./ in front, and a
+// name that starts with a dot keeps it. Down with --delete, and up.
+func TestSyncSFTPFolderDot(t *testing.T) {
+	noAgent(t)
+	resetGuardFlags(t)
+	setGate(tcl, true, gateAllowDangerous)
+	sc := localSFTP(t)
+	ctx := context.Background()
+	base := t.TempDir()
+	later, earlier := time.Now().Add(time.Hour), time.Now().Add(-time.Hour)
+	writeTree(t, filepath.Join(base, "site"), map[string]string{"a.txt": "a", "b/c.txt": "c", ".hidden": "h"})
+	t.Chdir(filepath.Join(base, "site"))
+	for _, root := range []string{".", "./", "./.", "b/.."} {
+		dst := t.TempDir()
+		writeTree(t, dst, map[string]string{"a.txt": "a", ".hidden": "h", "old.txt": "o"})
+		os.Chtimes(filepath.Join(dst, "a.txt"), later, later)
+		os.Chtimes(filepath.Join(dst, ".hidden"), later, later)
+		r, err := runSync(tcl, ctx, sftpSide{cl: tcl, sc: sc, root: root}, localSide{tcl, dst}, "web1:"+root, dst, syncOpts{delete: true})
+		if got := strings.Join(syncPaths(r), ", "); err != nil || got != "copy b/c.txt, delete old.txt" {
+			t.Errorf("down from %s: %s %v", root, got, err)
+		}
+		if !exists(t, filepath.Join(dst, ".hidden")) || exists(t, filepath.Join(dst, "hidden")) {
+			t.Errorf("down from %s: .hidden was not kept by its name", root)
+		}
+	}
+	src := t.TempDir()
+	writeTree(t, src, map[string]string{"a.txt": "a", ".keep": "k"})
+	os.Chtimes(filepath.Join(src, "a.txt"), earlier, earlier)
+	os.Chtimes(filepath.Join(src, ".keep"), earlier, earlier)
+	if err := os.Mkdir(filepath.Join(base, "up"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Chdir(filepath.Join(base, "up"))
+	for _, root := range []string{".", "./"} {
+		writeTree(t, filepath.Join(base, "up"), map[string]string{"a.txt": "a", ".keep": "k", "old.txt": "o"})
+		r, err := runSync(tcl, ctx, localSide{tcl, src}, sftpSide{cl: tcl, sc: sc, root: root}, src, "web1:"+root, syncOpts{delete: true})
+		if got := strings.Join(syncPaths(r), ", "); err != nil || got != "delete old.txt" {
+			t.Errorf("up to %s: %s %v", root, got, err)
 		}
 	}
 }

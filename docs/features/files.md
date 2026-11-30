@@ -459,7 +459,8 @@ komando copy backups:2026/ ./restore --sync                               # from
   whole sync before anything is copied or deleted (`UNSAFE_PATH`, exit
   5). Rename the object, or sync a prefix without it.
 - A server folder may be written with `/./`, `//` or a trailing `/` or
-  `/.`: it is the same folder, and its files are named from it. A listing
+  `/.`, and the SSH user's working folder as `.` or `./`: it is the same
+  folder, and its files are named from it. A listing
   that still names a file outside the folder stops the sync before
   anything is copied or deleted (`UNSAFE_PATH`).
 - `--delete` keeps a destination file whose name is a source file's in

@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"io"
+	"io/fs"
 	"os"
 	"path"
 	"strings"
@@ -61,8 +62,15 @@ func (s sftpSide) list(context.Context) (map[string]syncFile, error) {
 }
 
 // sftpRel names p, a path the walk of the cleaned folder root gave, from
-// root; false when p is not inside root.
+// root; false when p is not inside root. The walk of . (the SSH user's
+// working folder) gives each path without a ./ in front.
 func sftpRel(root, p string) (string, bool) {
+	if root == "." {
+		if p == "." || !fs.ValidPath(p) {
+			return "", false
+		}
+		return p, true
+	}
 	pre := strings.TrimSuffix(root, "/") + "/"
 	if !strings.HasPrefix(p, pre) {
 		return "", false
