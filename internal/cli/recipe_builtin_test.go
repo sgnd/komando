@@ -222,8 +222,6 @@ var removedRatings = map[string]capability.Tier{
 	"pkg upgradable":         capability.Read,
 	"pkg security":           capability.Read,
 	"pkg security --refresh": capability.Change, // a new package index is a change (rule 3.1)
-	"logs --unit":            capability.Read,   // the lowest tier: no snippet can be weaker, the line keeps the table whole
-	"docker logs":            capability.Read,
 }
 
 // refreshesFirst says whether a text asks the package index to be refreshed
