@@ -101,29 +101,25 @@ q $K host ssh tunnel stop "$TUN"
 fi
 
 if in_area swarm; then
-# docker on swarm1
-q $K docker raw swarm1 --allow-dangerous -- run -d --name "$C-c" busybox sleep 300
-check "docker ps" True "$($K docker ps swarm1 | has "$C-c")"
-check "docker images" True "$($K docker images swarm1 | has busybox)"
-check "docker inspect" True "$($K docker inspect swarm1 "$C-c" | ok)"
-check "docker exec" hi "$($K docker exec swarm1 "$C-c" -- echo hi | jget 'd["data"]["results"][0]["stdout"].strip()')"
-check "docker logs" True "$($K docker logs swarm1 "$C-c" | ok)"
+# docker on swarm1: the ready-made snippets read, host ssh exec changes
+q $K host ssh exec swarm1 --allow-dangerous -- docker run -d --name "$C-c" busybox sleep 300
+check "snippet docker-ps" True "$($K snippet exec docker-ps swarm1 | has "$C-c")"
+check "snippet docker-images" True "$($K snippet exec docker-images swarm1 | has busybox)"
+check "docker inspect through exec" True "$($K host ssh exec swarm1 --read-only -- docker inspect "$C-c" | ok)"
+check "docker exec through exec" hi "$($K host ssh exec swarm1 -- docker exec "$C-c" echo hi | jget 'd["data"]["results"][0]["stdout"].strip()')"
+check "snippet docker-logs" True "$($K snippet exec docker-logs swarm1 --var container="$C-c" | ok)"
 check "logs --container --since today (busybox date)" True "$($K logs swarm1 --container "$C-c" --since today | ok)"
 check "logs --container --since yesterday --until today" True "$($K logs swarm1 --container "$C-c" --since yesterday --until today | ok)"
-check "docker stats" True "$($K docker stats swarm1 | ok)"
-q $K docker restart swarm1 "$C-c"
-q $K docker stop swarm1 "$C-c"
-q $K docker start swarm1 "$C-c"
-q $K docker stop swarm1 "$C-c"
-check "docker pull (dry run)" True "$($K docker pull swarm1 busybox --dry-run | ok)"
-check "docker compose (dry run)" True "$($K docker compose swarm1 --dry-run -- ps | ok)"
-# prune only as a dry run: a real one would also remove other checks' stopped containers
-PRUNE=$($K docker prune swarm1 --dry-run)
-check "docker prune (dry run) lists the stopped container" True "$(echo "$PRUNE" | jget "'$C-c' in [c['name'] for c in d['data']['results'][0]['containers']]")"
-check "docker prune (dry run) says the real run needs --allow-dangerous" POLICY_BLOCKED "$(echo "$PRUNE" | jget 'd["data"]["would_be_blocked"]["code"]')"
-check "docker prune --older-than keeps what is new" False "$($K docker prune swarm1 --older-than 30d --dry-run | jget "'$C-c' in [c['name'] for c in d['data']['results'][0]['containers']]")"
-PRUNEV=$($K docker prune swarm1 --volumes --older-than 30d --dry-run)
-check "docker prune --volumes --older-than (dry run) prunes, then removes old volumes by name" True "$(echo "$PRUNEV" | jget '"until=720h; docker volume rm" in d["data"]["results"][0]["would_run"]')"
-check "docker prune --volumes --older-than (dry run) keeps the lab's new volumes" 0 "$(echo "$PRUNEV" | jget 'len(d["data"]["results"][0]["volumes"])')"
-q $K docker rm swarm1 "$C-c" --allow-dangerous
+check "snippet docker-stats" True "$($K snippet exec docker-stats swarm1 | ok)"
+q $K host ssh exec swarm1 -- docker restart "$C-c"
+q $K host ssh exec swarm1 -- docker stop "$C-c"
+q $K host ssh exec swarm1 -- docker start "$C-c"
+q $K host ssh exec swarm1 -- docker stop "$C-c"
+check "docker pull through exec (dry run)" True "$($K host ssh exec swarm1 --dry-run -- docker pull busybox | ok)"
+check "docker compose through exec (dry run)" True "$($K host ssh exec swarm1 --dry-run -- docker compose ps | ok)"
+# prune only as a preview: a real one would also remove other checks' stopped containers
+PRUNE=$($K snippet exec docker-prune-preview swarm1)
+check "snippet docker-prune-preview lists the stopped container" True "$(echo "$PRUNE" | jget "'$C-c' in [c['name'] for c in d['data']['result']['containers']]")"
+check "docker system prune through exec says it needs --allow-dangerous" POLICY_BLOCKED "$($K host ssh exec swarm1 --dry-run -- docker system prune -f | jget 'd["meta"]["would_be_blocked"]["code"]')"
+q $K host ssh exec swarm1 --allow-dangerous -- docker rm "$C-c"
 fi

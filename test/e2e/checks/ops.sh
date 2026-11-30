@@ -25,10 +25,6 @@ q $K host ssh exec direct --sudo -- "useradd -m -s /bin/sh t-fixopsns && mkdir -
 q $K host ssh add t-fixops-ns "t-fixopsns@127.0.0.1:$E2E_SSH_DIRECT" --key t-fixops-k
 q $K host ssh trust t-fixops-ns
 check "pkg install without sudo rights names the next command" True "$($K pkg install t-fixops-ns tree | jget "'--sudo-credential t-fixops-ns-sudo' in ${r0}['error']['hint'] or '--user OTHER' in ${r0}['error']['hint']" || true)"
-for sub in ps stats images; do
-  check "docker $sub --sudo without sudo rights names PERMISSION_DENIED" PERMISSION_DENIED "$($K docker $sub t-fixops-ns --sudo | jget "${r0}['error']['code']" || true)"
-done
-check "docker ps --sudo refused says to leave out --sudo as root" True "$($K docker ps t-fixops-ns --sudo | jget "'--user OTHER' in ${r0}['error']['hint'] or 'leave out --sudo' in ${r0}['error']['hint']" || true)"
 q $K host ssh remove t-fixops-ns
 $K host ssh exec direct --sudo --allow-dangerous -- 'userdel -r t-fixopsns' >/dev/null 2>&1 || true
 q $K credential key remove t-fixops-k
@@ -56,11 +52,6 @@ $K pkg upgrade direct --keep-going >/dev/null; check "pkg upgrade --keep-going n
 set -e
 check "pkg output shows the short command" "pkg install tree" "$($K pkg install direct tree --dry-run | jget 'd["data"]["would_run"][0]["remote_command"]')"
 
-# docker: a container name is never an option of docker
-set +e
-$K docker exec swarm1 -- --privileged -u root t-fixops id >/dev/null; check "docker exec refuses a container that is a docker option" 2 $?
-set -e
-
 # vpn: status sees a working SOCKS proxy, dry-run makes the real checks
 set +e
 $K vpn socks remove lab --dry-run >/dev/null; check "vpn rm --dry-run sees VPN_IN_USE" 8 $?
@@ -81,10 +72,10 @@ q $K vpn system edit corp --notes ''
 # name changes nothing (komando's own questions, no flags)
 tty() { ptyrun "$1" env NO_COLOR=1 TERM=dumb "$K" -o text "${@:2}" | tr -d '\r'; } # tty ANSWER ARGS...
 set +e
-O=$(tty 'wrong\n' docker prune swarm1); RC=$?
-check "person: docker prune asks for the server's name" 1 "$(grep -c 'Type the name swarm1 to continue' <<<"$O")"
-check "person: docker prune never asks a bare yes" 0 "$(grep -c 'Type yes' <<<"$O")"
-check "person: a wrong name stops docker prune (6)" 6 "$RC"
+O=$(tty 'wrong\n' host ssh exec swarm1 -- docker system prune -f); RC=$?
+check "person: docker system prune through exec asks for the server's name" 1 "$(grep -c 'Type the name swarm1 to continue' <<<"$O")"
+check "person: docker system prune through exec never asks a bare yes" 0 "$(grep -c 'Type yes' <<<"$O")"
+check "person: a wrong name stops docker system prune (6)" 6 "$RC"
 O=$(tty 'wrong\n' pkg rm direct openssh-server); RC=$?
 check "person: removing an essential package asks for its name" 1 "$(grep -c 'Type the name openssh-server to continue' <<<"$O")"
 check "person: a wrong name keeps the package (6)" "6 True" "$RC $($K pkg installed direct openssh-server | jget "${r0}['data'][0]['installed']")"

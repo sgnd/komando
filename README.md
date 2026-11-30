@@ -60,7 +60,7 @@ komando: one safe command line for servers, databases, caches, queues, storage, 
 Nothing added yet: komando host ssh add  or  komando import ssh-config
 
 START        host ssh add · database postgres add · import ssh-config · list · test TARGET · agent skill install
-SERVERS      logs  fs  docker  pkg
+SERVERS      logs  fs  pkg
 DATA         db  cache  queue  storage
 ...
 ```
@@ -122,7 +122,7 @@ you a window to allow it once. The agent never sees your passwords.
 | Run commands on one or many servers | `host ssh exec` (long tasks run in sessions), `host ssh shell` |
 | Read, edit and copy files | `fs`, `copy` |
 | Check health, services, users, schedules and the network | `snippet` (ready-made reads such as `facts` and `svc-status`, and your own) |
-| Logs, Docker, packages | `logs`, `docker`, `pkg` |
+| Logs, packages | `logs`, `pkg` |
 | Reach private servers | `tunnel`, `--via` |
 | Reach things behind a VPN | `vpn` |
 | Databases: query, back up, restore | `db` |

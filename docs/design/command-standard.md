@@ -121,7 +121,6 @@ uses for a noun (S-2.3) always resolves as that noun.
 | `config` | komando settings | |
 | `fs` | files on servers | files |
 | `pkg` | packages | package, packages |
-| `docker` | containers on servers | container, containers, ctr |
 | `db` | databases | dbs, database, databases, sql |
 | `cache`, `queue`, `storage`, `cluster`, `registry` | conn families | caches, queues, clusters, registries, plus product aliases (redis, kafka, s3, k8s) |
 
@@ -198,7 +197,6 @@ other half exists or is listed as an exception]
 
 **S-3.3** Tool words. A verb used only in one area, named after that area's
 own tool, is allowed when this list names it:
-`docker ps/images/pull/compose/raw/inspect`,
 `registry oci image show/copy` (crane, skopeo), `pkg installed/upgradable/security`,
 `queue PROVIDER message list/message create/consumer show/consumer list`,
 `fs cat/stat/chmod/mkdir/write/replace/mv`, `storage mkdir/mv/chmod`,
@@ -262,8 +260,7 @@ words; the completion and picker map has one entry per word]
 is in parentheses: `host ssh tunnel start TARGET (-L SPEC | -R SPEC | -D SPEC)`.
 [schema: required flag ⇔ present in Use]
 
-**S-4.4** Passthrough commands: `host ssh exec`, `docker exec`,
-`docker compose`, `docker raw`, `cluster kubernetes exec`, `cluster kubernetes shell`,
+**S-4.4** Passthrough commands: `host ssh exec`, `cluster kubernetes exec`, `cluster kubernetes shell`,
 `cluster kubernetes raw`, `cache redis raw` (every command whose Use has `-- COMMAND...` or
 `-- ARGS...`). komando flags are read anywhere before `--`
 (`exec @web -P 20 --read-only -- df -h`). Any word after the fixed positionals (TARGET, CONTAINER,
@@ -303,7 +300,7 @@ group has one type; meanings checked by usage-text template where one exists]
 | `--since`, `--until` | | when | a point in time | `30m`, `7d`, `today`, `yesterday`, `2026-11-07 14:30`, RFC3339 |
 | `--from` | | string | a local input file, the pair of `--to` (`database KIND restore`, `fs write`, `queue PROVIDER message create`) | `-` = stdin |
 | `--to` | | string | a local output file | `-` = stdout |
-| `--file` | `-f` (not on log streamers) | string | a manifest or input file a tool reads (`docker compose`, `database KIND query`); *exception*: `logs --file PATH` is a log file on the server | `-` = stdin where the tool allows it |
+| `--file` | `-f` (not on log streamers) | string | a manifest or input file a tool reads (`database KIND query`); *exception*: `logs --file PATH` is a log file on the server | `-` = stdin where the tool allows it |
 | `--content` | | string | inline file content (`fs write`) | |
 | `--config` | | tool word | *exception*: `queue PROVIDER topic create --config KEY=VALUE` (kafka-topics), `vpn KIND add --config FILE` (OpenVPN, WireGuard) | |
 | `--key` | | string | *exception*: `queue PROVIDER message create --key` is the message key (Kafka); elsewhere an SSH key file | |
@@ -368,11 +365,9 @@ code: truncation sets the field]
 
 **S-5.9** Read-first or change-first. Text in a language komando parses
 (SQL, Redis, kubectl text through `run`) is read only unless `--write`.
-Shell text is a change unless `--read-only`. No third switch. `docker raw`
-and `docker compose` take docker's own verbs, which include `exec` and
-`run`; they have no read form and are always gated as a change.
+Shell text is a change unless `--read-only`. No third switch.
 [schema: no flag named `--apply`; every `kind: depends` command except
-`docker raw`, `docker compose` and `cluster kubernetes shell` has exactly one of
+`cluster kubernetes shell` has exactly one of
 --write / --read-only]
 
 **S-5.10** Multi-target runs continue after a failure (`--fail-fast` stops).
@@ -407,7 +402,7 @@ tree, compare every shorthand with this table]
 | `-y` | `--yes` | global; never after `--` (S-4.4) | apt, gcloud |
 | `-h` | `--help` | global | |
 | `-v` | `--version` | root only | |
-| `-a` | `--all` | read commands only (docker ps, fs ls, guide); `docker prune -a` kept (docker's own) | ls, docker ps |
+| `-a` | `--all` | read commands only (fs ls, guide) | ls, docker ps |
 | `-A` | `--all-namespaces` | cluster | kubectl |
 | `-c` | `--container` | any --container; `--cmd` only on exec | kubectl |
 | `-C` | `--dir` | any --dir; `--comment` only on key gen | git, make |
@@ -438,7 +433,7 @@ including common foreign shorthands (`-n` outside its scope, `-it`, `-L`,
 (1) a curated table of foreign words, each mapped to a full command for
 `error.hint`: `server` (alias), `delete`/`remove` → `komando host ssh remove NAME`
 (or the noun in the next word), `get` → `komando list`,
-`ps` → `komando docker ps TARGET`, `kubectl` → `komando cluster kubernetes raw NAME -- ...`,
+`ps` → `komando snippet exec docker-ps TARGET`, `kubectl` → `komando cluster kubernetes raw NAME -- ...`,
 `psql`/`mysql` → `komando database KIND query NAME`, `apt`/`yum` → `komando pkg`,
 `systemctl` → `komando host ssh exec SERVER -- systemctl`; (2) edit distance 1 for words of 4 letters or
 fewer, 2 otherwise, at most 2 suggestions; (3) the hint names a command only

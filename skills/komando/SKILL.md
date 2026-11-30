@@ -61,7 +61,7 @@ not know? Set `KOMANDO_AGENT=1`.
    `cache redis raw` and `cluster kubernetes raw` are the other way round: they only read
    unless you add `--write`.
    Every command that hands words to another program (`host ssh exec`,
-   `docker exec`, `docker compose`, `docker raw`, `cluster kubernetes exec`,
+   `cluster kubernetes exec`,
    `cluster kubernetes shell`, `cluster kubernetes raw`, `cache redis raw`) takes them only after `--`, and
    komando's own flags go before it. Without `--` it stops with `USAGE`
    and runs nothing.
@@ -87,8 +87,8 @@ not know? Set `KOMANDO_AGENT=1`.
    - Patches: `komando pkg upgrade TARGET --security` installs security
      updates only, one server at a time, checked before and after. It never
      reboots.
-   - Docker disk space: `komando docker prune TARGET --dry-run` first; it
-     lists what would be removed and how much space that frees.
+   - Docker disk space: `komando snippet exec docker-prune-preview TARGET` first;
+     it lists what would be removed and how much space that frees.
    - Your list in bulk: `komando host ssh edit TARGET --sudo-credential NAME`
      (one approval for every server), `komando host ssh rename OLD NEW` (updates
      every reference; `credential key rename` and `group rename` likewise),
