@@ -447,6 +447,7 @@ func checkRun(cl *call, r programRun, vars lineVars, home, cwd string) guardDeci
 	if r.xargs {
 		return deny("xargs gives %s names of files to change that komando's guard cannot read before the line runs; name the files on the line", strings.Join(writers, " or "))
 	}
+	var later guardDecision // the write rule's refusal, given after the folder rule's
 	texts := make([]map[int]bool, len(writers))
 	for i, b := range writers {
 		texts[i] = scriptWords(b, r.words)
@@ -459,12 +460,21 @@ func checkRun(cl *call, r programRun, vars lineVars, home, cwd string) guardDeci
 		if r.bare[j] && !known {
 			return deny("%s names files this line writes with a value komando's guard cannot read before the line runs, outside quotes, where the shell can make more names of it; name the files on the line", strings.ReplaceAll(w, unknownOutput, "$(...)"))
 		}
-		if d := checkWritten(cl, w, r.globs[j], false, vars, home, cwd); d.Deny {
+		d, hw := checkWrittenThen(cl, w, r.globs[j], false, true, vars, home, cwd)
+		if d.Deny {
 			return d
 		}
+		if hw.Deny && !later.Deny && !(slices.Equal(writers, []string{"mkdir"}) && plainMkdir(r.words) && !r.globs[j] && homeFolderItself(cl, w, home, cwd)) {
+			later = hw // mkdir of the folder itself makes it and writes nothing in it
+		}
 	}
+	// the folder rule's reason before the write rule's: rm, mv or chmod of
+	// a whole protected folder changes it and everything under it
 	if d := checkTreeChange(cl, r.bases, r.words, r.globs, vars, home, cwd); d.Deny {
 		return d
+	}
+	if later.Deny {
+		return later
 	}
 	for _, b := range writers {
 		if !copyPrograms[b] {
@@ -545,17 +555,42 @@ func unreadName(cl *call, w string, vars lineVars, home string) bool {
 // program reads it too: after = (dd of=FILE, --target-directory=DIR) and
 // after a short option's letters (-tDIR).
 func checkWritten(cl *call, w string, glob, redirect bool, vars lineVars, home, cwd string) guardDecision {
+	d, _ := checkWrittenThen(cl, w, glob, redirect, false, vars, home, cwd)
+	return d
+}
+
+// plainMkdir says whether a mkdir's options are only -p and -v: -m 777
+// would make a new folder that others can write to.
+func plainMkdir(words []string) bool {
+	for _, w := range words {
+		switch w {
+		case "-p", "-v", "-pv", "-vp", "--parents", "--verbose", "--":
+		default:
+			if strings.HasPrefix(w, "-") {
+				return false
+			}
+		}
+	}
+	return true
+}
+
+// checkWrittenThen is checkWritten. With homeLater, a refusal by the write
+// rule for protected home folders (homeWriteWhy) is not given at once but
+// as later, after every other reason of w: checkRun gives the folder
+// rule's reason before it (rm -rf ~/.ssh removes the folder and everything
+// under it).
+func checkWrittenThen(cl *call, w string, glob, redirect, homeLater bool, vars lineVars, home, cwd string) (d, later guardDecision) {
 	shown := strings.ReplaceAll(w, unknownOutput, "$(...)")
 	values, known := vars.expand(cl, w, home, cwd)
 	if !known {
 		shapes, ok := vars.shapes(cl, w, home, cwd)
 		if !ok {
-			return deny("%s %s", shown, unknownName)
+			return deny("%s %s", shown, unknownName), allow()
 		}
 		for _, s := range shapes {
 			for _, c := range writtenNames(s, redirect) {
 				if why := unknownWhy(cl, c, home); why != "" {
-					return deny("%s %s", shown, why)
+					return deny("%s %s", shown, why), allow()
 				}
 			}
 		}
@@ -563,35 +598,41 @@ func checkWritten(cl *call, w string, glob, redirect bool, vars lineVars, home, 
 	for _, v := range values {
 		if cwd == lostDir && v != "" && !strings.HasPrefix(v, "-") && !fdNumber.MatchString(v) && !filepath.IsAbs(guardPath(cl, v, home)) &&
 			unknownWhy(cl, unknownOutput+"/"+v, home) != "" {
-			return deny("%s names a file in the folder a cd on this line moved to, which komando's guard cannot know before the line runs; write to a full path", shown)
+			return deny("%s names a file in the folder a cd on this line moved to, which komando's guard cannot know before the line runs; write to a full path", shown), allow()
 		}
 		for _, c := range writtenNames(v, redirect) {
 			if c == "" {
 				continue
 			}
 			if unreadName(cl, c, vars, home) {
-				return deny("%s names the file this line writes with a value komando's guard cannot read before the line runs; write to a file named on the line", shown)
+				return deny("%s names the file this line writes with a value komando's guard cannot read before the line runs; write to a file named on the line", shown), allow()
 			}
 			g := glob || c != w && wordHasGlob(c)
 			if !redirect && !g && !looksLikePath(c) {
 				continue
 			}
 			if why := secretWord(cl, c, home, cwd, g); why != "" {
-				return deny("%s is %s. komando keeps it away from AI agents; ask the user if you need something from it%s", shown, why, viaKomando(why))
+				return deny("%s is %s. komando keeps it away from AI agents; ask the user if you need something from it%s", shown, why, viaKomando(why)), allow()
 			}
 			if why := homeWriteWhy(cl, c, home, cwd, g); why != "" {
-				return refuseHomeWrite(shown, why)
+				if !homeLater {
+					return refuseHomeWrite(shown, why), allow()
+				}
+				if !later.Deny {
+					later = refuseHomeWrite(shown, why)
+				}
+				continue
 			}
 			why := guardSelfWhy(guardPathAt(cl, c, home, cwd))
 			if g {
 				why = guardGlobWhy(cl, c, home, cwd)
 			}
 			if why != "" {
-				return refuseSelf(shown, why)
+				return refuseSelf(shown, why), allow()
 			}
 		}
 	}
-	return allow()
+	return allow(), later
 }
 
 // writtenNames are the file names a value that names a written file can

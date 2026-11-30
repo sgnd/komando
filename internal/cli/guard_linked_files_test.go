@@ -171,3 +171,23 @@ func TestGuardShellWriteFormsIntoTheSSHFolder(t *testing.T) {
 		}
 	}
 }
+
+// mkdir of the ssh folder itself makes it and writes nothing in it: allowed
+// with -p or -v; with a mode, or a path in it, refused.
+func TestGuardMkdirOfTheSSHFolderItself(t *testing.T) {
+	home := placeHome(t)
+	ssh := filepath.Join(home, ".ssh")
+	for line, refused := range map[string]bool{
+		"mkdir -p " + ssh:               false,
+		"mkdir " + ssh:                  false,
+		"mkdir -m 777 " + ssh:           true,
+		"mkdir --mode=777 " + ssh:       true,
+		"mkdir -p " + ssh + "/x":        true,
+		"mkdir -p " + ssh + " /tmp/k":   false,
+		"mkdir -p /tmp/k " + ssh + "/x": true,
+	} {
+		if d := checkTool(tcl, "Bash", map[string]any{"command": line}, home, home); d.Deny != refused {
+			t.Errorf("%q: deny=%v %q, want %v", line, d.Deny, d.Reason, refused)
+		}
+	}
+}
