@@ -221,7 +221,7 @@ func wrapperCwd(cl *call, words []string, vars lineVars, home, cwd string) (stri
 	case r.dir == "" || r.dir == lostDir:
 		return lostDir, true
 	}
-	return cdTarget(cl, []string{r.dir}, vars, home, cwd), true
+	return cdTarget(cl, "cd", []string{r.dir}, vars, home, cwd), true
 }
 
 // programRun is what a simple command may run: the base names of the
