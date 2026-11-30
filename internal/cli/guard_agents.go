@@ -263,6 +263,21 @@ func movedAgentPlaces() []movedAgentPlace {
 	}))
 }
 
+// withMovedAgentFolders adds the settings folders the agents' variables
+// name to localWriteProtected's folders, as named and where they lead
+// (entryOf), kept as the home's own agent folders are.
+func withMovedAgentFolders(otherDirs, idDirs []string, entryOf map[string]string) ([]string, []string) {
+	for _, m := range movedAgentPlaces() {
+		for _, d := range m.place.forms() {
+			otherDirs, idDirs = append(otherDirs, d), append(idDirs, d)
+			if d != m.place.named {
+				entryOf[d] = m.place.named
+			}
+		}
+	}
+	return otherDirs, idDirs
+}
+
 // movedAgentWhy says why c is an agent's settings folder its variable
 // moves, a hook file in it or its hooks folder, or "".
 func movedAgentWhy(c string) string {

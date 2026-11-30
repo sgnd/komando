@@ -73,6 +73,7 @@ func localWriteProtected(cl *call, p string) string {
 			}
 		}
 	}
+	otherDirs, idDirs = withMovedAgentFolders(otherDirs, idDirs, entryOf)
 	otherWhy := func(d string) string {
 		if named, ok := entryOf[d]; ok {
 			return "in " + d + " (where " + named + " leads), which holds keys, credentials, what runs at login or an AI agent's settings"

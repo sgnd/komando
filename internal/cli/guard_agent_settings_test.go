@@ -341,3 +341,44 @@ func TestInstallOutsideTheThrowawayHomeStops(t *testing.T) {
 	}()
 	installGuardHook(filepath.Join(testhome.Real(), "."+"claude", "settings.json"), "komando", true)
 }
+
+// A settings folder moved by the agent's variable is kept exactly as the
+// default one: each path in it gets the default's answer, no weaker and
+// no stricter, from the guard (Write, a redirect) and from komando's own
+// writers (a download or backup an agent saves on this computer).
+func TestMovedSettingsFolderIsKeptAsTheDefaultOne(t *testing.T) {
+	root, home := homeWithSpace(t)
+	t.Chdir(root)
+	answers := func(dir, rel string) [3]bool {
+		p := filepath.Join(dir, filepath.FromSlash(rel))
+		w := checkTool(tcl, "Write", map[string]any{"file_path": p, "content": "x"}, home, root)
+		r := checkTool(tcl, "Bash", map[string]any{"command": "echo x > " + quotedSpellings(p)[0]}, home, root)
+		return [3]bool{w.Deny, r.Deny, localWriteProtected(tcl, p) != ""}
+	}
+	for _, a := range settingsVars {
+		rels := append([]string{"hooks/guard.sh", "notes.md", "projects/p/memory/m.md", "skills/s/SKILL.md", "x.txt"}, hookSettingFiles["."+a.agent]...)
+		def := filepath.Join(home, "."+a.agent)
+		makeFiles(t, def, rels...)
+		forms := []struct{ value, folder string }{
+			{filepath.Join(root, "cfg-"+a.agent), ""},
+			{filepath.Join(root, "Application Support", "x y", a.agent), ""},
+			{"~/moved " + a.agent, filepath.Join(home, "moved "+a.agent)},
+			{"rel " + a.agent, filepath.Join(root, "rel "+a.agent)},
+		}
+		for _, f := range forms {
+			folder := f.folder
+			if folder == "" {
+				folder = f.value
+			}
+			folder = filepath.Join(folder, a.sub)
+			makeFiles(t, folder, rels...)
+			t.Setenv(a.env, f.value)
+			for _, rel := range rels {
+				if got, want := answers(folder, rel), answers(def, rel); got != want {
+					t.Errorf("%s=%q, %s: moved folder %v, default folder %v (Write, redirect, komando's writer)", a.env, f.value, rel, got, want)
+				}
+			}
+			t.Setenv(a.env, "")
+		}
+	}
+}
