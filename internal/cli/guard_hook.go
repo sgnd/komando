@@ -188,6 +188,9 @@ func guardSelfWhy(p string) string {
 		if slices.Contains(hookSettingFiles[parent], base) {
 			return hookFileWhy
 		}
+		if inAgentHooks(name) {
+			return hookScriptWhy
+		}
 		if why := hookPlaceWhy(c); why != "" {
 			return why
 		}
@@ -575,6 +578,9 @@ func checkWritten(cl *call, w string, glob, redirect bool, vars lineVars, home, 
 			}
 			if why := secretWord(cl, c, home, cwd, g); why != "" {
 				return deny("%s is %s. komando keeps it away from AI agents; ask the user if you need something from it%s", shown, why, viaKomando(why))
+			}
+			if why := homeWriteWhy(cl, c, home, cwd, g); why != "" {
+				return refuseHomeWrite(shown, why)
 			}
 			why := guardSelfWhy(guardPathAt(cl, c, home, cwd))
 			if g {

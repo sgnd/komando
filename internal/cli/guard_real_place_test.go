@@ -50,6 +50,9 @@ func protectedEntries() []string {
 func entryFiles(entry string) []string {
 	names := []string{"f"}
 	names = append(names, hookSettingFiles[entry]...)
+	if _, ok := hookSettingFiles[entry]; ok {
+		names = append(names, "hooks/x.sh")
+	}
 	switch entry {
 	case ".ssh":
 		names = append(names, "id_ed25519")

@@ -30,8 +30,14 @@ func homePlaces(home string, rels ...string) []homePlace {
 	for i, r := range rels {
 		named[i] = filepath.Join(home, filepath.FromSlash(r))
 	}
+	return placesOf(home, named...)
+}
+
+// placesOf are the paths named (absolute) as homePlaces of home; a running
+// check resolves each set once (realPlaces).
+func placesOf(home string, named ...string) []homePlace {
 	reals := realPlaces(named)
-	places := make([]homePlace, len(rels))
+	places := make([]homePlace, len(named))
 	for i, n := range named {
 		pl := homePlace{named: n}
 		// an entry is a link when it leads elsewhere than its name; a home
@@ -59,6 +65,15 @@ func (pl homePlace) forms() []string {
 	return f
 }
 
+// in says where a path matched at the form d of the entry is: in the
+// entry, or in where it leads, named.
+func (pl homePlace) in(d string) string {
+	if d == pl.named {
+		return "in " + d
+	}
+	return "in " + d + " (where " + pl.named + " leads)"
+}
+
 // why is the reason what for a path matched at the form d of the entry:
 // at the entry's name the reason alone, else with where the named entry
 // leads, so the refusal names the protected entry.
@@ -67,6 +82,37 @@ func (pl homePlace) why(what, d string) string {
 		return what
 	}
 	return what + ": " + pl.named + " leads to " + d
+}
+
+// secretHomeFile is a file of a home folder that holds secrets, and the
+// kind of reason secretPath gives for it.
+type secretHomeFile struct {
+	place homePlace
+	what  string
+}
+
+// secretHomeFiles are the files of home that hold secrets, besides the
+// folders secretPath keeps whole: docker's config.json, the GitHub CLI's
+// hosts file (its login token, when no keychain keeps it) and the dot
+// files sensitiveName counts, each as named and where it really is. The
+// GitHub CLI's folder moves with GH_CONFIG_DIR or XDG_CONFIG_HOME of this
+// process; a value only an agent's line sets is not seen.
+func secretHomeFiles(cl *call, home string) []secretHomeFile {
+	l := []secretHomeFile{{homePlaces(home, ".docker/config.json")[0], credentialStoreWhy}}
+	gh := []string{filepath.Join(home, ".config", "gh", "hosts.yml")}
+	if d := cl.getenv("GH_CONFIG_DIR"); filepath.IsAbs(d) {
+		gh = append(gh, filepath.Join(d, "hosts.yml"))
+	}
+	if d := cl.getenv("XDG_CONFIG_HOME"); filepath.IsAbs(d) {
+		gh = append(gh, filepath.Join(d, "gh", "hosts.yml"))
+	}
+	for _, pl := range placesOf(home, gh...) {
+		l = append(l, secretHomeFile{pl, credentialStoreWhy})
+	}
+	for _, pl := range homePlaces(home, dotSecretNames...) {
+		l = append(l, secretHomeFile{pl, secretFileWhy}) // by name too (sensitiveName), and where a link leads
+	}
+	return l
 }
 
 // The kinds of secretPath's reasons that readers act on. A reason for an
@@ -89,14 +135,11 @@ func whyIs(why, kind string) bool {
 // ~/.aws leads holds the credential store. A running check resolves them
 // once (realPlaces).
 func protectedPlaces(cl *call, home string) []string {
-	dirs := protectedDirs(cl, home)
-	out := slices.Clone(dirs)
-	for i, r := range realPlaces(dirs) {
-		if h := underHome(r, home); r != dirs[i] && h != dirs[i] {
-			for _, f := range []string{r, h} {
-				if !slices.Contains(out, f) {
-					out = append(out, f)
-				}
+	var out []string
+	for _, pl := range placesOf(home, protectedDirs(cl, home)...) {
+		for _, f := range pl.forms() {
+			if !slices.Contains(out, f) {
+				out = append(out, f)
 			}
 		}
 	}
@@ -108,7 +151,21 @@ func protectedPlaces(cl *call, home string) []string {
 const (
 	agentFolderWhy = "an AI agent's settings folder, which holds komando's guard hook"
 	hookFileWhy    = "an AI agent's hook settings, which run komando's guard"
+	hookScriptWhy  = "an AI agent's hook script, which its hook settings run"
 )
+
+// inAgentHooks says whether the path name (folded where the file system
+// folds names) is an AI agent's hooks folder in its settings folder, or in
+// it: .claude/hooks/x.sh, the home's or a project's.
+func inAgentHooks(name string) bool {
+	parts := strings.Split(filepath.ToSlash(name), "/")
+	for i := 0; i+1 < len(parts); i++ {
+		if _, ok := hookSettingFiles[parts[i]]; ok && parts[i+1] == "hooks" {
+			return true
+		}
+	}
+	return false
+}
 
 // hookPlaceWhy says why c is an AI agent's settings folder of a home
 // folder, or a file that holds its hooks, where that folder or file really
@@ -125,6 +182,9 @@ func hookPlaceWhy(c string) string {
 			for _, d := range folder.forms()[1:] {
 				if same(c, d) {
 					return folder.why(agentFolderWhy, d)
+				}
+				if h := filepath.Join(d, "hooks"); same(c, h) || pathIn(c, h) || caseFoldFS && pathIn(foldCase(c), foldCase(h)) {
+					return folder.why(hookScriptWhy, d)
 				}
 				if same(filepath.Dir(c), d) && slices.ContainsFunc(files, func(f string) bool { return same(filepath.Base(c), f) }) {
 					return folder.why(hookFileWhy, d)
@@ -161,11 +221,12 @@ var writeProtectedDirs = []string{
 	".claude", ".codex", ".gemini", ".cursor", ".agents",
 }
 
-// writeProtectedEntries are writeProtectedDirs and the AI agents' hook
-// settings files in them: a hook settings file that is a link on its own
-// (a dotfiles repo) leads out of its agent's folder.
+// writeProtectedEntries are writeProtectedDirs, the home's secret dot files
+// (~/.npmrc holds a registry token) and the AI agents' hook settings files:
+// a hook settings file that is a link on its own (a dotfiles repo) leads
+// out of its agent's folder.
 func writeProtectedEntries() []string {
-	entries := slices.Clone(writeProtectedDirs)
+	entries := append(slices.Clone(writeProtectedDirs), dotSecretNames...)
 	for _, dir := range slices.Sorted(maps.Keys(hookSettingFiles)) {
 		for _, f := range hookSettingFiles[dir] {
 			entries = append(entries, dir+"/"+f)

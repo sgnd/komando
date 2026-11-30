@@ -51,6 +51,9 @@ func checkTool(cl *call, tool string, in map[string]any, home, cwd string) guard
 		if why := guardSelfWhy(guardPathAt(cl, p, home, cwd)); tool != "Read" && why != "" {
 			return deny("%s is %s; an AI agent does not change it: %s", p, why, selfWayOut(why))
 		}
+		if why := homeWriteWhy(cl, p, home, cwd, false); tool != "Read" && why != "" {
+			return refuseHomeWrite(p, why)
+		}
 	case "Grep", "Glob":
 		if why := secretWord(cl, str("path"), home, cwd, false); why != "" {
 			return deny("%s is %s; ask the user if you need something from it", str("path"), why)
@@ -99,8 +102,7 @@ func secretPath(cl *call, p, home string) string {
 	if isProcEnviron(p) {
 		return procEnv
 	}
-	stores, ssh, docker := homePlaces(home, credentialStores...), homePlaces(home, ".ssh")[0], homePlaces(home, ".docker/config.json")[0]
-	secretFiles := homePlaces(home, dotSecretNames...)
+	stores, ssh, files := homePlaces(home, credentialStores...), homePlaces(home, ".ssh")[0], secretHomeFiles(cl, home)
 	komandoDirs := []string{filepath.Join(home, ".komando"), store.Home()}
 	if h := cl.getenv("KOMANDO_HOME"); h != "" {
 		komandoDirs = append(komandoDirs, h)
@@ -154,15 +156,10 @@ func secretPath(cl *call, p, home string) string {
 			return ssh.why(privateKeyWhy, d)
 		}
 	}
-	for _, d := range docker.forms() {
-		if same(p, d) {
-			return docker.why(credentialStoreWhy, d)
-		}
-	}
-	for _, f := range secretFiles {
-		for _, d := range f.forms()[1:] {
+	for _, f := range files {
+		for _, d := range f.place.forms() {
 			if same(p, d) {
-				return f.why(secretFileWhy, d) // ~/.netrc that is a link
+				return f.place.why(f.what, d)
 			}
 		}
 	}
