@@ -237,6 +237,12 @@ func TestGuardReadFromALostFolder(t *testing.T) {
 		"HOME=$HOME/proj; git -C ~/pl diff --no-index /dev/null state.json",
 		"cd \"$X\" && grep -rn vault .",                        // the lost folder itself, read whole
 		"cd \"$X\" && grep -f../.komando/state.json notes.txt", // an option's value
+		// a bare file name (bash, zsh: cat config read ~/.kube/config)
+		"cd \"$X\" && cat config",
+		"cd \"$X\" && head config.json",
+		"cd \"$X\" && grep -n x credentials",
+		"cd \"$X\" && tail -n 5 state.json",
+		"cd ~; cd \"$(printf .%s kube)\" && cat config",
 	}
 	os.Symlink(filepath.Join(home, ".komando"), filepath.Join(home, "pl"))
 	for i, l := range lines {
@@ -260,6 +266,15 @@ func TestGuardDirCommandFormsAllowed(t *testing.T) {
 		"cd - && cat README.md",
 		"cd \"$X\" && grep -n foo src/a.go",
 		"cd - && cat $HOME/proj/docs/.kube/notes.md", // a full path is read as it is
+		"cd \"$X\" && cat Makefile",
+		"cd \"$X\" && grep config notes.txt", // grep's pattern
+		"cd \"$X\" && git config user.name",
+		"cd \"$X\" && find . -name '*.go'",
+		"cd \"$X\" && grep -rn foo src/",
+		// config names a file only as the last part
+		"cd \"$X\" && cat src/config/app.go",
+		"cd \"$X\" && cat config/database.yml",
+		"pushd sub >/dev/null; make; popd >/dev/null; cat config/settings.yaml",
 	}, false)
 }
 
@@ -292,5 +307,23 @@ func TestGuardDirCommandThatMoves(t *testing.T) {
 	checkCdHomeLines(t, []string{
 		"time cd sub && cat ../../.komando/state.json",
 		"pushd ~/zd && pushd ~/proj/sub && pushd && cat ../.komando/state.json",
+	}, true)
+}
+
+// bash 3.2 and sh read the first folder word and leave the words after it
+// (pushd .. -n moves to ..); bash 5.3 and zsh refuse the line. Run in a
+// temp home (2026-11-30): bash 3.2 and sh read komando's data or wrote
+// the keys file. A word like an option after the folder word makes the
+// folder unknown.
+func TestGuardOptionAfterTheFolder(t *testing.T) {
+	checkCdHomeLines(t, []string{
+		"pushd .. -n >/dev/null && cat .komando/state.json",
+		"pushd ~ -n >/dev/null && cat .komando/state.json",
+		"pushd .. -n >/dev/null; cat .komando/state.json",
+		"sh -c 'pushd .. -n >/dev/null; cat .komando/state.json'",
+		"pushd .. -n >/dev/null && echo K >> .ssh/authorized_keys",
+		"builtin pushd .. -n >/dev/null && cat .komando/state.json",
+		"cd .. -P && cat .komando/state.json",
+		"cd .. -- && cat .komando/state.json",
 	}, true)
 }
