@@ -161,12 +161,10 @@ v0.18.1 is a patch of v0.18.0. It renames no command and does not move the
 store again. Which update you need depends on what you run now:
 
 - **v0.18.0:** run `komando update`. Nothing in the store changes. Then run
-  `komando doctor`: it checks the guard hook of every AI agent, in the
-  settings folder where the agent really keeps it. Where an agent is
-  started with its settings folder moved by `CLAUDE_CONFIG_DIR`,
-  `CODEX_HOME`, `GEMINI_CLI_HOME` or `CURSOR_CONFIG_DIR`, that folder is
-  the one checked and set up; `komando agent skill install` follows the
-  variable too.
+  `komando doctor`: it checks the guard hook of every AI agent in its default
+  settings folder. An agent started with its settings folder moved by a
+  variable is not checked yet (see Known issues in the
+  [changelog](../../CHANGELOG.md)).
 - **The last 0.17 release or older:** the store moves to format 3, as it did in v0.18.0.
   Follow [Update to v0.18.0](#update-to-v0180) below, and take the archive of
   v0.18.1 for the dry run in step 1 (the dry run is the same).
