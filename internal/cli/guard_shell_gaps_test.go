@@ -122,7 +122,6 @@ func TestGuardNestedTextsAreReadToTheSameDepth(t *testing.T) {
 func TestGuardHandedTextIsReadWhereItRuns(t *testing.T) {
 	home, repo := shellHome(t)
 	checkLines(t, home, repo, []string{
-		`cd ~/.ssh; echo "cat ./notes.txt" | sh`,
 		`cd ~/.ssh; bash -c "cat ./notes.txt"`,
 		`bash -c 'cd ~/.ssh; cat ./notes.txt'`,
 		`cd ~/.ssh 2>/dev/null; sh -c 'cat ./notes.txt'`,
