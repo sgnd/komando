@@ -1,7 +1,6 @@
 package cli
 
 import (
-	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -57,23 +56,6 @@ func TestHarmlessKomandoLine(t *testing.T) {
 			t.Errorf("%s: %q must not be harmless", c.why, c.line)
 		}
 	}
-}
-
-// komandoMissingHome is a test home where the program named komando is not
-// there (so a line that creates it is the question), with a PATH folder of
-// its own that holds none either.
-func komandoMissingHome(t *testing.T) (home, pathDir string) {
-	t.Helper()
-	home, _ = guardLineHome(t)
-	if err := os.Remove(filepath.Join(home, "bin", "komando")); err != nil {
-		t.Fatal(err)
-	}
-	pathDir = filepath.Join(home, "pathbin")
-	if err := os.MkdirAll(pathDir, 0o755); err != nil {
-		t.Fatal(err)
-	}
-	t.Setenv("PATH", pathDir+string(os.PathListSeparator)+os.Getenv("PATH"))
-	return home, pathDir
 }
 
 // A word the line writes a file named komando through must be read as it
@@ -199,10 +181,10 @@ func TestKomandoLoopExceptionIsNarrow(t *testing.T) {
 	checkLines(t, home, home, []string{`for n in 1 2; do gh pr view $n -R sgnd/sso` + named + `; done`}, false)
 }
 
-// A repository given to gh with -R or --repo, written out as OWNER/REPO or
-// HOST/OWNER/REPO, names no file: a line that holds one and a variable is
-// read like any other line. These are lines agents run every day.
-func TestKomandoRepoSlugNamesNoFile(t *testing.T) {
+// A repository given to gh with -R or --repo names no file: a line that
+// holds one and a variable stays allowed in every spelling of the flag
+// (the lines main pins with a redirect are in TestKomandoRepoSlugNamesNoFile).
+func TestKomandoRepoSlugWithVariablesNamesNoFile(t *testing.T) {
 	home, _ := komandoMissingHome(t)
 	checkLines(t, home, home, []string{
 		`gh pr view $PR -R sgnd/komando`,
@@ -231,7 +213,7 @@ func TestKomandoRepoSlugNamesNoFile(t *testing.T) {
 // verb are written out and that only reads, and only when the line names
 // the word nowhere else. Every other line that names a file called komando
 // is judged as before.
-func TestKomandoRepoSlugIsNarrow(t *testing.T) {
+func TestKomandoRepoSlugWithExpansionsIsNarrow(t *testing.T) {
 	home, _ := komandoMissingHome(t)
 	checkLines(t, home, home, []string{
 		// a gh form that writes keeps the word a path

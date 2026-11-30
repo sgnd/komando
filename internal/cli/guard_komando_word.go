@@ -79,7 +79,7 @@ func noteLoop(words []string, loopVars map[string]bool) bool {
 	if len(words) > 1 {
 		delete(loopVars, words[1])
 	}
-	if slices.ContainsFunc(words, func(w string) bool { return strings.Contains(w, "$") }) {
+	if slices.ContainsFunc(words, func(w string) bool { return strings.Contains(w, "$") || strings.Contains(w, unknownOutput) }) {
 		return false
 	}
 	if len(words) >= 4 && words[2] == "in" && varName.MatchString(words[1]) &&
@@ -104,8 +104,13 @@ var loopRef = regexp.MustCompile(`^\$(?:([A-Za-z_][A-Za-z0-9_]*)|\{([A-Za-z_][A-
 // quotes, before its program sees it: a $ outside single quotes that is
 // not a plain reference to a name of loopVars (loopRef), or outside quotes
 // a glob (*, ?, a [ ] list) or a {a,b} or {a..b} list. A lone [ (the test
-// command) and a $ that ends a word or a double quote stay as written.
+// command) and a $ that ends a word or a double quote stay as written. The
+// output of a command (unknownOutput, which stands in a line for what the
+// guard cannot read) changes the word too.
 func wordExpands(w string, loopVars map[string]bool) bool {
+	if strings.Contains(w, unknownOutput) {
+		return true // the output of a command: the guard does not know what it is
+	}
 	var q byte
 	for i := 0; i < len(w); i++ {
 		c := w[i]
@@ -171,68 +176,4 @@ func lineExpands(line string) bool {
 		}
 	}
 	return false
-}
-
-// ghRepoSlug is a repository as gh's -R takes it, written out:
-// [HOST/]OWNER/REPO in letters, digits, dot, dash and underscore.
-var ghRepoSlug = regexp.MustCompile(`^([A-Za-z0-9._-]+/){1,2}[A-Za-z0-9._-]+$`)
-
-// ghSlugWords are the words of line, as komandoPathWord finds them, that
-// are the value of gh's -R or --repo (-R V, -RV, -R=V, --repo V,
-// --repo=V) and name a repository, not a file: written out as ghRepoSlug
-// with no . or .. part, in a gh command whose group and verb are written
-// out and that only reads (ghReadsOnly). Another program's -R is a flag of
-// its own.
-func ghSlugWords(line string) []string {
-	var found []string
-	for _, seg := range splitShell(line) {
-		raw := rawWords(seg)
-		words := shellWords(strings.Join(raw, " "))
-		if len(raw) != len(words) {
-			continue
-		}
-		prog, args := program(words)
-		first := len(words) - len(args)
-		if prog != "gh" && !strings.HasSuffix(prog, "/gh") || wordExpands(raw[first-1], nil) ||
-			len(args) < 2 || wordExpands(raw[first], nil) || wordExpands(raw[first+1], nil) || !ghReadsOnly(args) {
-			continue
-		}
-		for i, a := range args {
-			at, v := -1, ""
-			switch {
-			case (a == "-R" || a == "--repo") && i+1 < len(args):
-				at, v = first+i+1, args[i+1]
-			case strings.HasPrefix(a, "--repo="):
-				at, v = first+i, a[len("--repo="):]
-			case strings.HasPrefix(a, "-R") && len(a) > 2:
-				at, v = first+i, strings.TrimPrefix(a[2:], "=")
-			}
-			if at < 0 || wordExpands(raw[at], nil) || !ghRepoSlug.MatchString(v) ||
-				slices.ContainsFunc(strings.Split(v, "/"), func(p string) bool { return p == "." || p == ".." }) {
-				continue
-			}
-			for _, m := range komandoPathWord.FindAllStringSubmatch(raw[at], -1) {
-				found = append(found, m[1])
-			}
-		}
-	}
-	return found
-}
-
-// ghSlugOnly says whether every word w of line that komandoPathWord finds
-// is a repository given to gh (ghSlugWords), so w names no file.
-func ghSlugOnly(line, w string) bool {
-	slugs := 0
-	for _, s := range ghSlugWords(line) {
-		if s == w {
-			slugs++
-		}
-	}
-	named := 0
-	for _, m := range komandoPathWord.FindAllStringSubmatch(line, -1) {
-		if m[1] == w {
-			named++
-		}
-	}
-	return slugs > 0 && named <= slugs
 }
