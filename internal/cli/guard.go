@@ -51,6 +51,11 @@ func checkTool(cl *call, tool string, in map[string]any, home, cwd string) guard
 		if why := guardSelfWhy(guardPathAt(cl, p, home, cwd)); tool != "Read" && why != "" {
 			return deny("%s is %s; an AI agent does not change it: %s", p, why, selfWayOut(why))
 		}
+		if tool != "Read" {
+			if why := homeWriteWhy(cl, p, home, cwd, false); why != "" {
+				return refuseHomeWrite(p, why)
+			}
+		}
 	case "Grep", "Glob":
 		if why := secretWord(cl, str("path"), home, cwd, false); why != "" {
 			return deny("%s is %s; ask the user if you need something from it", str("path"), why)
@@ -99,6 +104,7 @@ func secretPath(cl *call, p, home string) string {
 	if isProcEnviron(p) {
 		return procEnv
 	}
+	stores, ssh, files := storePlaces(home), sshPlace(home), secretHomeFiles(cl, home)
 	komandoDirs := []string{filepath.Join(home, ".komando"), store.Home()}
 	if h := cl.getenv("KOMANDO_HOME"); h != "" {
 		komandoDirs = append(komandoDirs, h)
@@ -110,7 +116,7 @@ func secretPath(cl *call, p, home string) string {
 	}
 	if caseFoldFS {
 		// ~/.KOMANDO/state.json is the same file on these systems
-		p, home = foldCase(p), foldCase(home)
+		p = foldCase(p)
 		for i, d := range komandoDirs {
 			komandoDirs[i] = foldCase(d)
 		}
@@ -129,24 +135,38 @@ func secretPath(cl *call, p, home string) string {
 			return komandoData
 		}
 	}
-	for _, d := range credentialStores {
-		if in(filepath.Join(home, d)) {
-			return "a credential store"
+	same := func(a, b string) bool {
+		if caseFoldFS {
+			b = foldCase(b)
+		}
+		return a == b
+	}
+	for _, st := range stores {
+		for _, d := range st.forms() {
+			if in(d) {
+				return st.why(credentialStoreWhy, d)
+			}
 		}
 	}
 	base := filepath.Base(p)
-	if in(filepath.Join(home, ".ssh")) && filepath.Clean(p) != filepath.Join(home, ".ssh") {
-		switch {
-		case strings.HasSuffix(base, ".pub"), strings.HasPrefix(base, "known_hosts"), base == "config", base == "authorized_keys":
-			return ""
+	for _, d := range ssh.forms() {
+		if in(d) && !same(filepath.Clean(p), d) {
+			switch {
+			case strings.HasSuffix(base, ".pub"), strings.HasPrefix(base, "known_hosts"), base == "config", base == "authorized_keys":
+				return ""
+			}
+			return ssh.why(privateKeyWhy, d)
 		}
-		return "a private key"
 	}
-	if p == filepath.Join(home, ".docker", "config.json") {
-		return "a credential store"
+	for _, f := range files {
+		for _, d := range f.place.forms() {
+			if same(p, d) {
+				return f.place.why(f.what, d)
+			}
+		}
 	}
 	if sensitiveName(p) {
-		return "a file that holds secrets"
+		return secretFileWhy
 	}
 	return ""
 }
@@ -172,14 +192,16 @@ func isProcEnviron(p string) bool {
 }
 
 // holdsProtected reports whether the folder p holds one of the folders
-// secretPath guards (p is the home folder, /Users or /): a recursive read
-// of p reads them too.
+// secretPath guards (p is the home folder, /Users or /), or where a linked
+// file that may not be read really is (~/clusters holds the kube config
+// ~/.kube/config leads to): a recursive read of p reads them too.
 func holdsProtected(cl *call, p, home string) bool {
 	if !filepath.IsAbs(p) {
 		return false
 	}
+	places := append(protectedPlaces(cl, home), linkedSecretPlaces(home)...)
 	for _, q := range []string{filepath.Clean(p), realPath(p)} {
-		for _, d := range protectedDirs(cl, home) {
+		for _, d := range places {
 			if caseFoldFS {
 				q, d = foldCase(q), foldCase(d)
 			}
@@ -218,22 +240,6 @@ func secretWord(cl *call, w, home, cwd string, glob bool) string {
 	return ""
 }
 
-// realPath is p with its links followed, as far as the path exists, so
-// link/state.json counts when link leads to komando's folder: the real
-// path of the deepest folder of p that exists, and the rest of p. A
-// running check reads each folder once (linkEndOf).
-func realPath(p string) string {
-	if !filepath.IsAbs(p) {
-		return p
-	}
-	p = filepath.Clean(p)
-	e := linkEndOf(p)
-	if e.n == len(p) {
-		return e.real
-	}
-	return filepath.Join(e.real, p[e.n:])
-}
-
 // guardPathAt is guardPath, with a relative path joined to cwd when cwd is
 // known (not "" or lostDir).
 func guardPathAt(cl *call, w, home, cwd string) string {
@@ -262,7 +268,7 @@ func secretGlob(cl *call, w, home, cwd string) string {
 		if last := filepath.Base(p); strings.HasPrefix(last, ".") {
 			for _, n := range []string{".env", ".env.local", ".env.production", ".pgpass", ".my.cnf", ".netrc", ".git-credentials", ".htpasswd", ".npmrc", ".pypirc"} {
 				if ok, _ := filepath.Match(last, n); ok {
-					return "a file that holds secrets"
+					return secretFileWhy
 				}
 			}
 		}
@@ -286,7 +292,7 @@ func secretGlob(cl *call, w, home, cwd string) string {
 				}
 			}
 		}
-		for _, d := range protectedDirs(cl, home) {
+		for _, d := range protectedPlaces(cl, home) {
 			for _, q := range []string{p, realPath(p)} {
 				if c, ok := globUnder(q, d, home); ok {
 					if why := secretPath(cl, c, home); why != "" {
@@ -304,9 +310,11 @@ func secretGlob(cl *call, w, home, cwd string) string {
 var credentialStores = []string{".gnupg", ".password-store", ".aws", ".config/gcloud", ".azure", ".kube", "Library/Keychains"}
 
 func isCredentialStore(p, home string) bool {
-	for _, d := range credentialStores {
-		if d := filepath.Join(home, d); p == d || caseFoldFS && foldCase(p) == foldCase(d) {
-			return true
+	for _, st := range storePlaces(home) {
+		for _, d := range st.forms() {
+			if p == d || caseFoldFS && foldCase(p) == foldCase(d) {
+				return true
+			}
 		}
 	}
 	return false
@@ -613,12 +621,12 @@ func guardNameGlob(p string) string {
 	}
 	for dir, files := range hookSettingFiles {
 		if globName(base, dir) {
-			return "an AI agent's settings folder, which holds komando's guard hook"
+			return agentFolderWhy
 		}
 		if globName(parent, dir) {
 			for _, f := range files {
 				if globName(base, f) {
-					return "an AI agent's hook settings, which run komando's guard"
+					return hookFileWhy
 				}
 			}
 		}

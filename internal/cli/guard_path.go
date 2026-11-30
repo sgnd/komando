@@ -23,6 +23,13 @@ func foldCase(s string) string {
 // l -> ~/.ssh/sub is ~/.ssh/x), not from proj as filepath.Clean says. The
 // parts that do not exist yet are added as they are written.
 func kernelPath(p string) string {
+	hops := maxLinkHops
+	return kernelPathHops(p, &hops)
+}
+
+// kernelPathHops is kernelPath with the links to places not made yet it
+// may still follow (realPathHops).
+func kernelPathHops(p string, hops *int) string {
 	if !filepath.IsAbs(p) {
 		return filepath.Clean(p)
 	}
@@ -41,6 +48,10 @@ func kernelPath(p string) string {
 		if !missing {
 			if r, err := evalLinks(next); err == nil {
 				cur = r
+				continue
+			}
+			if r := realPathHops(next, hops); r != next {
+				cur = r // a link to a place not made yet (realPath)
 				continue
 			}
 			missing = true
@@ -119,6 +130,11 @@ func looksLikePath(w string) bool {
 			return true
 		}
 	}
+	// on Windows a path may name its parts with \ alone and start at a
+	// drive (D:\a\kh\config): a path too
+	if filepath.Separator == '\\' && (filepath.IsAbs(w) || strings.ContainsRune(w, '\\')) {
+		return true
+	}
 	return strings.ContainsAny(w, "/~.") || w == "credentials" || strings.HasPrefix(w, "id_")
 }
 
@@ -148,26 +164,6 @@ func nextDir(cl *call, args []string, home, cwd string) string {
 	return home
 }
 
-// cdTarget is the folder cd ARGS, words of a line with vars, moves to from
-// cwd (nextDir). A word with more than one value or one the guard cannot
-// read, and a relative name CDPATH can send elsewhere, give lostDir.
-func cdTarget(cl *call, args []string, vars lineVars, home, cwd string) string {
-	dirs := slices.Clone(args)
-	_, cdpath := vars["CDPATH"]
-	cdpath = cdpath || cl.getenv("CDPATH") != ""
-	for k, a := range dirs {
-		x, known := vars.expand(cl, a, home, cwd)
-		if !known || len(x) != 1 {
-			return lostDir
-		}
-		dirs[k] = x[0]
-		if d := x[0]; cdpath && !strings.HasPrefix(d, "-") && d != "." && d != ".." && !strings.HasPrefix(d, "./") && !strings.HasPrefix(d, "../") && !filepath.IsAbs(guardPath(cl, d, home)) {
-			return lostDir
-		}
-	}
-	return nextDir(cl, dirs, home, cwd)
-}
-
 // lineVars are the values the variables a shell line sets may have for its
 // later commands. A name whose value the guard cannot know (read NAME,
 // NAME=$(command)) maps to nil. redefinedVar, anyVar and aliasVar are keys
@@ -193,6 +189,10 @@ const (
 	aliasVar     = "\x00alias"
 	aliasFrom    = "\x00alias-from"
 	inUseVar     = "\x00in-use"
+	// cdHomeVar holds the HOME a NAME=value word gives the program in
+	// front of which it stands (HOME=DIR cd): cd alone goes there, and a
+	// shell's script has it as its HOME
+	cdHomeVar = "\x00cd-home"
 )
 
 // aliasAt notes that the command of a line that ends at end can make a
@@ -257,6 +257,24 @@ const maxValues = 64
 // and as empty. A variable's value also gives the fields the shell may
 // split it into.
 func (v lineVars) expand(cl *call, w, home, cwd string) (words []string, known bool) {
+	known = true
+	for _, r := range v.homeReadings(w) {
+		x, k := v.expandWord(cl, r, home, cwd)
+		known = known && k
+		for _, y := range x {
+			if !slices.Contains(words, y) {
+				words = append(words, y)
+			}
+		}
+	}
+	if len(words) > maxValues {
+		words, known = words[:maxValues], false
+	}
+	return words, known
+}
+
+// expandWord is expand for a word whose ~ is read one way (homeReadings).
+func (v lineVars) expandWord(cl *call, w, home, cwd string) (words []string, known bool) {
 	known = !strings.Contains(w, unknownOutput)
 	w = strings.ReplaceAll(w, unknownOutput, "")
 	for rest := w; known; {
@@ -309,6 +327,21 @@ func (v lineVars) expand(cl *call, w, home, cwd string) (words []string, known b
 // when it cannot say where those parts are (a ${ it does not read to its },
 // a zsh value form, an IFS it cannot know, too many values).
 func (v lineVars) shapes(cl *call, w, home, cwd string) (shapes []string, ok bool) {
+	ok = true
+	for _, r := range v.homeReadings(w) {
+		x, k := v.shapesWord(cl, r, home, cwd)
+		ok = ok && k
+		for _, y := range x {
+			if !slices.Contains(shapes, y) {
+				shapes = append(shapes, y)
+			}
+		}
+	}
+	return shapes, ok
+}
+
+// shapesWord is shapes for a word whose ~ is read one way (homeReadings).
+func (v lineVars) shapesWord(cl *call, w, home, cwd string) (shapes []string, ok bool) {
 	for rest := w; ; {
 		j := strings.Index(rest, "${")
 		if j < 0 {

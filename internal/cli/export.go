@@ -1,11 +1,13 @@
 package cli
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
 	"maps"
 	"os"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"sort"
 	"strings"
@@ -54,18 +56,23 @@ func importKomando(cl *call, path string) (*importPlan, error) {
 		return importSealed(cl, path, b)
 	}
 	var f exportFile
+	doc := b // the JSON text the export document is in
 	if err := json.Unmarshal(b, &f); err != nil || f.Format == "" {
 		var env struct {
-			Data exportFile `json:"data"`
+			Data json.RawMessage `json:"data"`
 		}
-		if err2 := json.Unmarshal(b, &env); err2 == nil && env.Data.Format != "" {
-			f = env.Data
+		f = exportFile{}
+		if err2 := json.Unmarshal(b, &env); err2 == nil && json.Unmarshal(env.Data, &f) == nil && f.Format != "" {
+			doc = env.Data
 		} else {
 			return nil, out.Errf(out.ExitUsage, "USAGE", "give a file made by `komando export --to FILE`", "%s is not a komando export file", path)
 		}
 	}
 	if f.Format != exportFormat {
 		return nil, out.Usage("%s has format %q; this komando reads %s", path, f.Format, exportFormat)
+	}
+	if err := refuseNullEntries(path, doc); err != nil {
+		return nil, err
 	}
 	// a file from before v0.18.0 has the same format; its references in the
 	// old spelling tell it, and it is refused whole
@@ -77,6 +84,37 @@ func importKomando(cl *call, path string) (*importPlan, error) {
 		p.Notes = append(p.Notes, "passwords are not in export files; set them with `komando credential password add NAME` for: "+strings.Join(f.Secrets, ", "))
 	}
 	return p, nil
+}
+
+// refuseNullEntries is the one check of an export document, for a plain
+// file and a sealed one: a null entry in any of its lists (a file komando
+// never writes) refuses the whole file, naming the list and the position.
+// A list that is null as a whole is empty, as komando writes it. The lists
+// are the slice fields of exportFile, so a new list is checked at once.
+// The document is decoded into a struct with the same fields and tags,
+// each list as raw entries, so a key is matched the way the decode into
+// exportFile matches it ("Hosts" and "HOSTS" fill hosts; the last key wins).
+func refuseNullEntries(path string, doc []byte) error {
+	t := reflect.TypeFor[exportFile]()
+	var lists []reflect.StructField
+	for i := range t.NumField() {
+		field := t.Field(i)
+		if field.Type.Kind() == reflect.Slice && field.IsExported() && !field.Anonymous {
+			lists = append(lists, reflect.StructField{Name: field.Name, Type: reflect.TypeFor[[]json.RawMessage](), Tag: field.Tag})
+		}
+	}
+	raw := reflect.New(reflect.StructOf(lists))
+	_ = json.Unmarshal(doc, raw.Interface()) // the decode of the document says what is wrong with it
+	for i, field := range lists {
+		for at, e := range raw.Elem().Field(i).Interface().([]json.RawMessage) {
+			if string(bytes.TrimSpace(e)) == "null" {
+				name, _, _ := strings.Cut(field.Tag.Get("json"), ",")
+				return out.Errf(out.ExitUsage, "USAGE", "make the file again with `komando export --to FILE`, or take the null entry out of it",
+					"%s is not a file komando wrote: %s[%d] is null; nothing was imported", path, name, at)
+			}
+		}
+	}
+	return nil
 }
 
 // planFromExport is what an export document adds, with the limits for a
