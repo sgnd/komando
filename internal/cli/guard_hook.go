@@ -183,10 +183,16 @@ func guardSelfWhy(p string) string {
 		}
 		base, parent := filepath.Base(name), filepath.Base(filepath.Dir(name))
 		if _, ok := hookSettingFiles[base]; ok {
-			return "an AI agent's settings folder, which holds komando's guard hook"
+			return agentFolderWhy
 		}
 		if slices.Contains(hookSettingFiles[parent], base) {
-			return "an AI agent's hook settings, which run komando's guard"
+			return hookFileWhy
+		}
+		if inAgentHooks(name) {
+			return hookScriptWhy
+		}
+		if why := hookPlaceWhy(c); why != "" {
+			return why
 		}
 		if lb := strings.ToLower(base); (lb == "komando" || lb == "komando.exe") && !komandoFolderOK(c) {
 			return komandoNamedWhy
@@ -441,6 +447,7 @@ func checkRun(cl *call, r programRun, vars lineVars, home, cwd string) guardDeci
 	if r.xargs {
 		return deny("xargs gives %s names of files to change that komando's guard cannot read before the line runs; name the files on the line", strings.Join(writers, " or "))
 	}
+	var later guardDecision // the write rule's refusal, given after the folder rule's
 	texts := make([]map[int]bool, len(writers))
 	for i, b := range writers {
 		texts[i] = scriptWords(b, r.words)
@@ -453,12 +460,21 @@ func checkRun(cl *call, r programRun, vars lineVars, home, cwd string) guardDeci
 		if r.bare[j] && !known {
 			return deny("%s names files this line writes with a value komando's guard cannot read before the line runs, outside quotes, where the shell can make more names of it; name the files on the line", strings.ReplaceAll(w, unknownOutput, "$(...)"))
 		}
-		if d := checkWritten(cl, w, r.globs[j], false, vars, home, cwd); d.Deny {
+		d, hw := checkWrittenThen(cl, w, r.globs[j], false, true, vars, home, cwd)
+		if d.Deny {
 			return d
 		}
+		if hw.Deny && !later.Deny && !(slices.Equal(writers, []string{"mkdir"}) && plainMkdir(r.words) && !r.globs[j] && homeFolderItself(cl, w, home, cwd)) {
+			later = hw // mkdir of the folder itself makes it and writes nothing in it
+		}
 	}
+	// the folder rule's reason before the write rule's: rm, mv or chmod of
+	// a whole protected folder changes it and everything under it
 	if d := checkTreeChange(cl, r.bases, r.words, r.globs, vars, home, cwd); d.Deny {
 		return d
+	}
+	if later.Deny {
+		return later
 	}
 	for _, b := range writers {
 		if !copyPrograms[b] {
@@ -539,17 +555,27 @@ func unreadName(cl *call, w string, vars lineVars, home string) bool {
 // program reads it too: after = (dd of=FILE, --target-directory=DIR) and
 // after a short option's letters (-tDIR).
 func checkWritten(cl *call, w string, glob, redirect bool, vars lineVars, home, cwd string) guardDecision {
+	d, _ := checkWrittenThen(cl, w, glob, redirect, false, vars, home, cwd)
+	return d
+}
+
+// checkWrittenThen is checkWritten. With homeLater, a refusal by the write
+// rule for protected home folders (homeWriteWhy) is not given at once but
+// as later, after every other reason of w: checkRun gives the folder
+// rule's reason before it (rm -rf ~/.ssh removes the folder and everything
+// under it).
+func checkWrittenThen(cl *call, w string, glob, redirect, homeLater bool, vars lineVars, home, cwd string) (d, later guardDecision) {
 	shown := strings.ReplaceAll(w, unknownOutput, "$(...)")
 	values, known := vars.expand(cl, w, home, cwd)
 	if !known {
 		shapes, ok := vars.shapes(cl, w, home, cwd)
 		if !ok {
-			return deny("%s %s", shown, unknownName)
+			return deny("%s %s", shown, unknownName), allow()
 		}
 		for _, s := range shapes {
 			for _, c := range writtenNames(s, redirect) {
 				if why := unknownWhy(cl, c, home); why != "" {
-					return deny("%s %s", shown, why)
+					return deny("%s %s", shown, why), allow()
 				}
 			}
 		}
@@ -557,54 +583,41 @@ func checkWritten(cl *call, w string, glob, redirect bool, vars lineVars, home, 
 	for _, v := range values {
 		if cwd == lostDir && v != "" && !strings.HasPrefix(v, "-") && !fdNumber.MatchString(v) && !filepath.IsAbs(guardPath(cl, v, home)) &&
 			unknownWhy(cl, unknownOutput+"/"+v, home) != "" {
-			return deny("%s names a file in the folder a cd on this line moved to, which komando's guard cannot know before the line runs; write to a full path", shown)
+			return deny("%s names a file in the folder a cd on this line moved to, which komando's guard cannot know before the line runs; write to a full path", shown), allow()
 		}
 		for _, c := range writtenNames(v, redirect) {
 			if c == "" {
 				continue
 			}
 			if unreadName(cl, c, vars, home) {
-				return deny("%s names the file this line writes with a value komando's guard cannot read before the line runs; write to a file named on the line", shown)
+				return deny("%s names the file this line writes with a value komando's guard cannot read before the line runs; write to a file named on the line", shown), allow()
 			}
 			g := glob || c != w && wordHasGlob(c)
 			if !redirect && !g && !looksLikePath(c) {
 				continue
 			}
 			if why := secretWord(cl, c, home, cwd, g); why != "" {
-				return deny("%s is %s. komando keeps it away from AI agents; ask the user if you need something from it%s", shown, why, viaKomando(why))
+				return deny("%s is %s. komando keeps it away from AI agents; ask the user if you need something from it%s", shown, why, viaKomando(why)), allow()
+			}
+			if why := homeWriteWhy(cl, c, home, cwd, g); why != "" {
+				if !homeLater {
+					return refuseHomeWrite(shown, why), allow()
+				}
+				if !later.Deny {
+					later = refuseHomeWrite(shown, why)
+				}
+				continue
 			}
 			why := guardSelfWhy(guardPathAt(cl, c, home, cwd))
 			if g {
 				why = guardGlobWhy(cl, c, home, cwd)
 			}
 			if why != "" {
-				return refuseSelf(shown, why)
+				return refuseSelf(shown, why), allow()
 			}
 		}
 	}
-	return allow()
-}
-
-// writtenNames are the file names a value that names a written file can
-// give: the value, and for a program's argument the part after = and each
-// part after a short option's letters (-ft/x gives t/x and /x).
-func writtenNames(v string, redirect bool) []string {
-	names := []string{v}
-	if redirect {
-		return names
-	}
-	if i := strings.IndexByte(v, '='); i > 0 {
-		names = append(names, v[i+1:])
-	}
-	if len(v) > 2 && v[0] == '-' && v[1] != '-' {
-		for k := 2; k < len(v); k++ {
-			names = append(names, v[k:])
-			if c := v[k]; !('a' <= c && c <= 'z' || 'A' <= c && c <= 'Z') {
-				break
-			}
-		}
-	}
-	return names
+	return allow(), later
 }
 
 // writesKomandoByName is a shell line whose program changes a file named by
@@ -632,7 +645,10 @@ func checkSelfWrite(cl *call, line, seg, base string, args []string, home, cwd, 
 		if off >= 0 && globs[off+i] {
 			why = guardGlobWhy(cl, a, home, cwd)
 		}
-		if why != "" && !(why == komandoNamedWhy && komandoWordHarmless(line, p)) {
+		if why != "" && !(why == komandoNamedWhy && (komandoWordHarmless(line, p) || ghSlugOnly(line, a))) {
+			if why == komandoNamedWhy && ghRepoValue(line, a) {
+				return deny("%s is %s; an AI agent does not change it: %s", a, komandoSlugWhy, selfWayOut(why))
+			}
 			return refuseSelf(a, why)
 		}
 	}
@@ -653,6 +669,11 @@ func checkSelfRedirects(cl *call, seg, home, cwd string) guardDecision {
 func refuseSelf(w, why string) guardDecision {
 	return deny("%s is %s; an AI agent does not change it: %s", w, why, selfWayOut(why))
 }
+
+// komandoSlugWhy is komandoNamedWhy for the -R or --repo value of a gh
+// command (a repository name) that stays refused: komando says what makes
+// it a path here instead of calling a repository name a program.
+const komandoSlugWhy = "a gh repository name only in a gh command that writes no local file and when the line names it nowhere else; here it can be a program named komando, which a guard hook could run in place of komando"
 
 // checkWholeLine refuses what a line does as a whole, before it is split
 // into commands: reading the vault passphrase or a process environment, and
@@ -761,7 +782,7 @@ func checkGuardFileNamed(cl *call, line, base string, args []string, home, cwd s
 			w = strings.ReplaceAll(w, `\`, "/")
 		}
 		p := guardPathAt(cl, w, home, cwd)
-		if why := guardSelfWhy(p); why != "" && !(why == komandoNamedWhy && komandoWordHarmless(line, p)) {
+		if why := guardSelfWhy(p); why != "" && !(why == komandoNamedWhy && (komandoWordHarmless(line, p) || ghSlugOnly(line, m[1]))) {
 			return refuse(m[1], why)
 		}
 	}

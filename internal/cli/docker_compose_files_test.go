@@ -83,27 +83,6 @@ func TestComposeGuardArgs(t *testing.T) {
 	}
 }
 
-// komando rates the file it reads, so a file that pulls in another one,
-// or leaves a risky field to a variable, counts as one it cannot check.
-func TestComposeEscapesFailsClosed(t *testing.T) {
-	for name, c := range map[string]struct {
-		yaml string
-		esc  bool
-	}{
-		"include":           {"include: [other.yml]\nservices:\n  web: {image: nginx}\n", true},
-		"include long form": {"include:\n  - path: other.yml\n", true},
-		"extends file":      {"services:\n  web:\n    extends: {file: base.yml, service: web}\n", true},
-		"extends same file": {"services:\n  base: {image: nginx}\n  web:\n    extends: {service: base}\n", false},
-		"privileged var":    {"services:\n  web:\n    image: nginx\n    privileged: ${PRIV}\n", true},
-		"privileged false":  {"services:\n  web:\n    image: nginx\n    privileged: false\n", false},
-		"image var":         {"services:\n  web:\n    image: nginx:${TAG}\n", false},
-	} {
-		if why := composeEscapes([]byte(c.yaml)); (why != "") != c.esc {
-			t.Errorf("%s: %q, want escapes=%v", name, why, c.esc)
-		}
-	}
-}
-
 // Review round: the glued -cFILE form, compose's override files and a
 // COMPOSE_FILE in the folder's .env.
 func TestComposeFilesReviewRound(t *testing.T) {

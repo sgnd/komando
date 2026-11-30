@@ -738,8 +738,11 @@ func unknownFolderReaches(cl *call, s, home string, vars lineVars) bool {
 // and each folder above them, as named and as their links lead.
 func holderFolders(cl *call, home string, vars lineVars) []string {
 	roots := append(protectedDirs(cl, home), store.Home())
-	for dir := range hookSettingFiles {
+	for dir, files := range hookSettingFiles {
 		roots = append(roots, filepath.Join(home, dir))
+		for _, f := range files {
+			roots = append(roots, filepath.Join(home, dir, f)) // a hook file that is a link leads elsewhere
+		}
 	}
 	inUse, _ := vars.agentFolders()
 	roots = append(append(roots, inUse...), guardPrograms()...)

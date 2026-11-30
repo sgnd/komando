@@ -159,7 +159,6 @@ func TestGuardProgramValueWithASeparatorIsAnyProgram(t *testing.T) {
 	home, repo := guardLineHome(t)
 	checkRefusedBy(t, home, home, []string{
 		`R=; $R rm -rf ~`,
-		`R="rm -rf"; eval $R ~`,
 		`R="rm -rf"; $R ~`,
 		`R="rm -rf $HOME/.ssh"; $R`,
 		`IFS=,; R="rm,-rf"; $R ~`,
@@ -170,6 +169,8 @@ func TestGuardProgramValueWithASeparatorIsAnyProgram(t *testing.T) {
 		`E=; $E $E rm -rf ~`,
 		`E=; $E $E $E rm -rf ~`,
 	}, treeRefusal)
+	// eval runs code that can set HOME, so its ~ is not known, as $HOME
+	checkRefusedBy(t, home, home, []string{`R="rm -rf"; eval $R ~`}, "cannot read before the line runs")
 	// a field of a value not quoted is a glob
 	checkRefusedBy(t, home, home, []string{`R="rm -rf $HOME/.cla?de"; $R`}, "is an AI agent's settings folder")
 	// a $ in a value is text: touch makes a file named $x

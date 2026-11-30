@@ -1,0 +1,261 @@
+package cli
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+// Reading and writing are two questions: the guard lets an AI agent read
+// some files in a protected home folder (an ssh config, known_hosts, a
+// public key, docker's settings), and refuses every write there, so a read
+// exception never opens a write. An agent's hook scripts are kept like its
+// hook settings file, which runs them.
+
+// hookWriteTargets are files to write in every folder the guard keeps
+// whole from an agent's writes (protectedDirs: komando's data, ssh's,
+// docker's and the credential stores), named as the read exceptions name
+// them.
+func hookWriteTargets(home string) []string {
+	var l []string
+	for _, d := range protectedDirs(tcl, home) {
+		for _, f := range []string{"config", "known_hosts", "known_hosts2", "authorized_keys", "x.pub", "daemon.json", "cli-plugins/docker-x", "f"} {
+			l = append(l, filepath.Join(d, filepath.FromSlash(f)))
+		}
+	}
+	return l
+}
+
+// writeForms are the ways an agent writes the file p (src is a file to
+// copy from).
+func writeForms(p, src string) map[string]map[string]any {
+	q := "'" + p + "'"
+	bash := func(line string) map[string]any { return map[string]any{"command": line} }
+	return map[string]map[string]any{
+		"Write":  {"file_path": p, "content": "x"},
+		"Edit":   {"file_path": p, "old_string": "a", "new_string": "b"},
+		">":      bash("echo x > " + q),
+		">>":     bash("echo x >> " + q),
+		"tee":    bash("echo x | tee " + q),
+		"cp":     bash("cp " + src + " " + q),
+		"mv":     bash("mv " + src + " " + q),
+		"ln":     bash("ln -sf " + src + " " + q),
+		"sed -i": bash("sed -i -e s/a/b/ " + q),
+		"rm":     bash("rm -f " + q),
+	}
+}
+
+// Every protected home entry is closed to an agent's writes in every
+// form, files a read lets through (an ssh config, known_hosts,
+// authorized_keys, a public key) too, whether the file is there or not.
+func TestGuardHookRefusesWritesInProtectedHomeEntries(t *testing.T) {
+	home := placeHome(t)
+	src := filepath.Join(t.TempDir(), "src")
+	if err := os.WriteFile(src, []byte("a\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	for _, made := range []bool{false, true} {
+		for _, p := range hookWriteTargets(home) {
+			if made {
+				file(t, p)
+			}
+			for form, in := range writeForms(p, src) {
+				tool := "Bash"
+				if form == "Write" || form == "Edit" {
+					tool = form
+				}
+				if d := checkTool(tcl, tool, in, home, home); !d.Deny {
+					t.Errorf("%s of %s (made %v): allowed", form, p, made)
+				}
+			}
+		}
+	}
+}
+
+// Reads stay open where they were: an agent reads the ssh config,
+// known_hosts, authorized_keys and a public key.
+func TestGuardHookStillReadsTheReadExceptions(t *testing.T) {
+	home := placeHome(t)
+	for _, f := range []string{"config", "known_hosts", "authorized_keys", "id_ed25519.pub"} {
+		p := filepath.Join(home, ".ssh", f)
+		file(t, p)
+		if d := checkTool(tcl, "Read", map[string]any{"file_path": p}, home, home); d.Deny {
+			t.Errorf("Read of %s: %q", p, d.Reason)
+		}
+		if d := checkTool(tcl, "Bash", map[string]any{"command": "cat '" + p + "'"}, home, home); d.Deny {
+			t.Errorf("cat of %s: %q", p, d.Reason)
+		}
+	}
+}
+
+// Writes the guard leaves open for now, pinned so a later change makes
+// them on purpose: an agent's own notes, skills and memory in its folder,
+// a project's example env file, git's config and a shell start file.
+func TestGuardHookWritesLeftOpen(t *testing.T) {
+	home := placeHome(t)
+	open := []string{".gitconfig", ".zshrc", "src/app/.env.example"}
+	for dir := range hookSettingFiles {
+		for _, f := range []string{"CLAUDE.md", "skills/x/SKILL.md", "projects/p/memory/m.md"} {
+			open = append(open, dir+"/"+f)
+		}
+	}
+	for _, f := range open {
+		p := filepath.Join(home, filepath.FromSlash(f))
+		for tool, d := range hookWrites(home, p) {
+			if d.Deny {
+				t.Errorf("hook %s of %s: %q", tool, p, d.Reason)
+			}
+		}
+	}
+}
+
+// An agent's hook scripts (the hooks folder in its settings folder, the
+// home's or a project's) are refused like its hook settings file, by name
+// and where the folder really is, the folder itself too.
+func TestGuardHookRefusesAgentHookScripts(t *testing.T) {
+	unixOnly(t, "symbolic links")
+	for dir := range hookSettingFiles {
+		home := placeHome(t)
+		mustMkdir(t, filepath.Join(home, "dotfiles", slug(dir), "hooks"))
+		mustLink(t, filepath.Join(home, "dotfiles", slug(dir)), filepath.Join(home, dir))
+		for _, p := range []string{
+			filepath.Join(home, dir, "hooks", "x.sh"),
+			filepath.Join(home, "src", "app", dir, "hooks", "x.sh"),
+			filepath.Join(home, "dotfiles", slug(dir), "hooks", "x.sh"),
+			filepath.Join(home, "dotfiles", slug(dir), "hooks", "sub", "y.py"),
+		} {
+			for tool, d := range hookWrites(home, p) {
+				if !d.Deny {
+					t.Errorf("hook %s of %s: allowed", tool, p)
+				}
+			}
+		}
+		line := "rm -rf '" + filepath.Join(home, "dotfiles", slug(dir), "hooks") + "'"
+		if d := checkTool(tcl, "Bash", map[string]any{"command": line}, home, home); !d.Deny {
+			t.Errorf("%s: allowed", line)
+		}
+	}
+}
+
+// komando's writers keep the home folder's secret dot files too
+// (~/.npmrc holds a registry token).
+func TestGuardWritersKeepHomeSecretFiles(t *testing.T) {
+	home := placeHome(t)
+	for _, n := range dotSecretNames {
+		p := filepath.Join(home, n)
+		if why := localWriteProtected(tcl, p); why == "" || !strings.Contains(why, p) {
+			t.Errorf("komando's writers: %s: %q, want a refusal naming it", p, why)
+		}
+	}
+}
+
+// The GitHub CLI's hosts file holds its login token when no keychain
+// keeps it: the guard keeps an agent from reading it, named and where it
+// really is.
+func TestGuardHookKeepsTheGitHubCLIToken(t *testing.T) {
+	unixOnly(t, "symbolic links")
+	home := placeHome(t)
+	named := filepath.Join(home, ".config", "gh", "hosts.yml")
+	file(t, named)
+	real := filepath.Join(home, "dotfiles", "gh-hosts.yml")
+	file(t, real)
+	other := filepath.Join(home, ".config", "gh2", "hosts.yml")
+	mustLink(t, real, other)
+	for _, p := range []string{named, real} {
+		for name, in := range map[string]map[string]any{
+			"Read": {"file_path": p},
+			"cat":  {"command": "cat '" + p + "'"},
+			"Grep": {"pattern": "token", "path": p},
+		} {
+			tool := name
+			if name == "cat" {
+				tool = "Bash"
+			}
+			if p == real {
+				// where it really is: hosts.yml in the folder is a link to it
+				os.Remove(named)
+				mustLink(t, real, named)
+			}
+			if d := checkTool(tcl, tool, in, home, home); !d.Deny {
+				t.Errorf("%s of %s: allowed", name, p)
+			}
+		}
+	}
+	if d := checkTool(tcl, "Read", map[string]any{"file_path": filepath.Join(home, ".config", "gh", "config.yml")}, home, home); d.Deny {
+		t.Errorf("Read of gh's config.yml: %q", d.Reason)
+	}
+}
+
+// The GitHub CLI's hosts file moves with GH_CONFIG_DIR or XDG_CONFIG_HOME
+// of the guard's own process: the moved file is kept from an agent too.
+func TestGuardHookKeepsTheMovedGitHubCLIToken(t *testing.T) {
+	for _, c := range []struct{ name, rel string }{{"GH_CONFIG_DIR", "hosts.yml"}, {"XDG_CONFIG_HOME", "gh/hosts.yml"}} {
+		t.Run(c.name, func(t *testing.T) {
+			home := placeHome(t)
+			dir := filepath.Join(t.TempDir(), "moved")
+			t.Setenv(c.name, dir)
+			p := filepath.Join(dir, filepath.FromSlash(c.rel))
+			file(t, p)
+			if d := checkTool(tcl, "Read", map[string]any{"file_path": p}, home, home); !d.Deny {
+				t.Errorf("Read of %s with %s set: allowed", p, c.name)
+			}
+		})
+	}
+}
+
+// Pinned: the files and folders that hold a token or password in a home
+// stay closed to an agent's reads (the read rule), as on main.
+func TestGuardHookKeepsCredentialFilesFromReads(t *testing.T) {
+	home := placeHome(t)
+	names := append([]string{".cargo/credentials", ".gem/credentials", ".docker/config.json"}, dotSecretNames...)
+	for _, d := range credentialStores {
+		names = append(names, d+"/f")
+	}
+	names = append(names, ".git-credentials")
+	for _, n := range names {
+		p := filepath.Join(home, filepath.FromSlash(n))
+		file(t, p)
+		for name, in := range map[string]map[string]any{
+			"Read": {"file_path": p},
+			"cat":  {"command": "cat '" + p + "'"},
+			"Grep": {"pattern": "token", "path": p},
+		} {
+			tool := name
+			if name == "cat" {
+				tool = "Bash"
+			}
+			if d := checkTool(tcl, tool, in, home, home); !d.Deny {
+				t.Errorf("%s of %s: allowed", name, p)
+			}
+		}
+	}
+}
+
+// Other forms that write the ssh folder's authorized_keys, by name and
+// where the folder really is: install, a write after cd -L or cd --, and
+// a write after a cd with no word (the home folder).
+func TestGuardHookRefusesSSHWriteForms(t *testing.T) {
+	unixOnly(t, "symbolic links")
+	for _, linked := range []bool{false, true} {
+		home := placeHome(t)
+		dir := filepath.Join(home, ".ssh")
+		if linked {
+			dir = filepath.Join(home, "Sync", "ssh")
+			mustMkdir(t, dir)
+			mustLink(t, dir, filepath.Join(home, ".ssh"))
+		} else {
+			mustMkdir(t, dir)
+		}
+		for _, line := range []string{
+			"install -m 600 /tmp/k '" + filepath.Join(dir, "authorized_keys") + "'",
+			"cd -L '" + dir + "' && echo x > authorized_keys",
+			"cd -- '" + dir + "'; echo x >> authorized_keys",
+			"cd /tmp; cd; echo x > .ssh/authorized_keys",
+		} {
+			if d := checkTool(tcl, "Bash", map[string]any{"command": line}, home, home); !d.Deny {
+				t.Errorf("%s (linked %v): allowed", line, linked)
+			}
+		}
+	}
+}
