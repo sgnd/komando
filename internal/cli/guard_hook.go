@@ -632,7 +632,7 @@ func checkSelfWrite(cl *call, line, seg, base string, args []string, home, cwd, 
 		if off >= 0 && globs[off+i] {
 			why = guardGlobWhy(cl, a, home, cwd)
 		}
-		if why != "" && !(why == komandoNamedWhy && komandoWordHarmless(line, p)) {
+		if why != "" && !(why == komandoNamedWhy && (komandoWordHarmless(line, p) || ghSlugOnly(line, a))) {
 			return refuseSelf(a, why)
 		}
 	}
@@ -651,8 +651,16 @@ func checkSelfRedirects(cl *call, seg, home, cwd string) guardDecision {
 }
 
 func refuseSelf(w, why string) guardDecision {
+	if why == komandoNamedWhy && ghRepoSlug.MatchString(w) && !slices.Contains(strings.Split(w, "/"), "..") && !slices.Contains(strings.Split(w, "/"), ".") {
+		return deny("%s is %s; an AI agent does not change it: %s", w, komandoSlugWhy, selfWayOut(why))
+	}
 	return deny("%s is %s; an AI agent does not change it: %s", w, why, selfWayOut(why))
 }
+
+// komandoSlugWhy is komandoNamedWhy for a word written like a repository
+// (OWNER/REPO): it names a file only to a command that writes, and
+// komando says so instead of calling a repository name a program.
+const komandoSlugWhy = "a name ending in /komando, written like a repository: as the -R or --repo value of a gh command that writes no local file, and named nowhere else on the line, it is a repository; here it can be a program named komando, which a guard hook could run in place of komando"
 
 // checkWholeLine refuses what a line does as a whole, before it is split
 // into commands: reading the vault passphrase or a process environment, and
@@ -761,7 +769,7 @@ func checkGuardFileNamed(cl *call, line, base string, args []string, home, cwd s
 			w = strings.ReplaceAll(w, `\`, "/")
 		}
 		p := guardPathAt(cl, w, home, cwd)
-		if why := guardSelfWhy(p); why != "" && !(why == komandoNamedWhy && komandoWordHarmless(line, p)) {
+		if why := guardSelfWhy(p); why != "" && !(why == komandoNamedWhy && (komandoWordHarmless(line, p) || ghSlugOnly(line, m[1]))) {
 			return refuse(m[1], why)
 		}
 	}
