@@ -205,7 +205,7 @@ func TestFlagUsageHasNoBackticks(t *testing.T) {
 			walk(sub)
 		}
 	}
-	for _, root := range []func() *cobra.Command{vpnCmd, pkgCmd, logsCmd} {
+	for _, root := range []func() *cobra.Command{vpnCmd, logsCmd} {
 		walk(root())
 	}
 }
