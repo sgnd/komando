@@ -203,6 +203,12 @@ func TestInteractiveStartTakesTheMenu(t *testing.T) {
 	if !tcl.askedScreen {
 		t.Error("the call does not say the screen built the line")
 	}
+	// the owner's look: the name and what komando does, numbered rows, one key line
+	for _, want := range []string{"komando\r\n", "one safe command line for " + tagline, "> 1  host", "number jumps"} {
+		if !strings.Contains(s.out.String(), want) {
+			t.Errorf("the first screen has no %q:\n%q", want, s.out.String())
+		}
+	}
 	if want := "$ komando host ssh list\n"; !strings.HasSuffix(errBuf.String(), want) {
 		t.Errorf("stderr = %q, want it to end with %q", errBuf.String(), want)
 	}

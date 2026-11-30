@@ -43,12 +43,23 @@ type List struct {
 	Help     string
 	Rows     []Row
 	Free     bool
+	// Banner is drawn above the question: the first screen's name and what
+	// the tool does.
+	Banner []string
+	// Numbered draws the number of each row, and a digit typed on an empty
+	// search jumps to that row (more digits make a longer number). Text a
+	// person types in a list of names is search, so only the menu is numbered.
+	Numbered bool
+	// EscQuits says Esc leaves the screen instead of going back: the top
+	// level of the menu.
+	EscQuits bool
 
 	search string
 	help   bool // the help line is shown
 	cur    int  // the highlighted row, in Shown
 	top    int  // the first row of the page, in Shown
 	page   int  // rows on a page
+	num    int  // the number being typed on a numbered list
 }
 
 // NewList is a list of rows with nothing typed, the first row highlighted.
@@ -59,7 +70,7 @@ func NewList(question, help string, rows []Row, free bool) *List {
 // Fit sets the page to a window of height rows: at most MaxRows, at
 // least one.
 func (l *List) Fit(height int) {
-	l.page = max(1, min(MaxRows, height-reserved))
+	l.page = max(1, min(MaxRows, height-reserved-len(l.Banner)))
 	l.scroll()
 }
 
@@ -90,8 +101,16 @@ func (l *List) Current() Row {
 // Key applies one key. Take comes with the value taken.
 func (l *List) Key(k term.Key) (Result, string) {
 	n := len(l.Shown())
+	digit := k.Kind == term.KeyRune && l.Numbered && l.search == "" && k.Rune >= '0' && k.Rune <= '9'
+	if !digit {
+		l.num = 0 // any other key ends the number
+	}
 	switch k.Kind {
 	case term.KeyRune:
+		if digit {
+			l.jump(int(k.Rune-'0'), n)
+			return Stay, ""
+		}
 		if k.Rune == '?' && l.search == "" {
 			l.help = !l.help
 			return Stay, ""
@@ -138,6 +157,20 @@ func (l *List) Key(k term.Key) (Result, string) {
 // setSearch narrows the list to s and starts again at its first row.
 func (l *List) setSearch(s string) {
 	l.search, l.cur, l.top = s, 0, 0
+}
+
+// jump adds digit d to the number being typed and moves to that row. A
+// number past the last row starts again with d alone; row 0 does not
+// exist, so nothing moves for it.
+func (l *List) jump(d, n int) {
+	l.num = l.num*10 + d
+	if l.num > n {
+		l.num = d
+	}
+	if l.num >= 1 && l.num <= n {
+		l.cur = l.num - 1
+		l.scroll()
+	}
 }
 
 // move moves the highlight by d rows, never past either end.

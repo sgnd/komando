@@ -31,7 +31,11 @@ func Draw(l *List, s Style) []string {
 	if l.search != "" {
 		q += " " + l.search
 	}
-	lines := []string{term.TruncateWidth(q, w)}
+	var lines []string
+	for _, b := range l.Banner {
+		lines = append(lines, term.TruncateWidth(b, w))
+	}
+	lines = append(lines, term.TruncateWidth(q, w))
 	if l.help {
 		help := l.Help
 		if help == "" {
@@ -47,11 +51,19 @@ func Draw(l *List, s Style) []string {
 	for _, r := range shown {
 		labelW = max(labelW, term.DisplayWidth(term.CleanText(r.Label)))
 	}
-	labelW = min(labelW, max(1, (w-4)/2))
+	numW, prefixW := 0, 2 // the digits of the largest number; the columns before the label
+	if l.Numbered {
+		numW = len(fmt.Sprint(len(shown)))
+		prefixW += numW + 2
+	}
+	labelW = min(labelW, max(1, (w-prefixW-2)/2))
 	for i, r := range page {
 		mark := "  "
 		if l.top+i == l.cur {
 			mark = "> "
+		}
+		if l.Numbered {
+			mark += fmt.Sprintf("%*d  ", numW, l.top+i+1)
 		}
 		label := term.TruncateWidth(term.CleanText(r.Label), labelW)
 		line := mark + label
@@ -59,7 +71,7 @@ func Draw(l *List, s Style) []string {
 			line += strings.Repeat(" ", labelW-term.DisplayWidth(label)+2) + d
 		}
 		line = term.TruncateWidth(line, w)
-		if mark == "> " && s.Color {
+		if l.top+i == l.cur && s.Color {
 			line = reverse + line + reset
 		}
 		lines = append(lines, line)
@@ -68,8 +80,14 @@ func Draw(l *List, s Style) []string {
 		lines = append(lines, term.TruncateWidth(under, w))
 	}
 	esc := "Esc back"
+	if l.EscQuits {
+		esc = "Esc quit"
+	}
 	if l.search != "" {
 		esc = "Esc clear"
+	}
+	if l.Numbered {
+		return append(lines, keyLine(w, "Enter open", esc, "arrows move", "number jumps", "type to search", "? help", "Ctrl-C stop"))
 	}
 	return append(lines, keyLine(w, "Enter take", esc, "type to search", "? help", "Ctrl-C stop"))
 }

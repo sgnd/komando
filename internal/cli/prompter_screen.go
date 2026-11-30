@@ -78,6 +78,10 @@ var openScreen = func(in *os.File, w io.Writer, opt kitterm.ScreenOptions) (inte
 // interactiveLeaves are the commands the menu offers. Tests stand in for it.
 var interactiveLeaves = treeLeaves
 
+// screenBanner is the name and what komando does, above the first menu:
+// the same words as `komando` alone says.
+var screenBanner = []string{"komando", "one safe command line for " + tagline}
+
 // screenMin is the smallest window the screen is drawn in (design note
 // 2.4): a smaller one gets what komando printed before.
 var screenMin = kitterm.ScreenOptions{MinWidth: 60, MinHeight: 12, Idle: promptIdle}
@@ -99,7 +103,7 @@ func interactiveStart(cl *call, args []string) ([]string, error) {
 		return nil, nil // this terminal cannot carry it: today's output
 	}
 	defer restore()
-	words, err := interactive.Build(scr, interactiveLeaves(cl), cl.getenv("NO_COLOR") == "")
+	words, err := interactive.Build(scr, interactiveLeaves(cl), interactive.Options{Color: cl.getenv("NO_COLOR") == "", Banner: screenBanner})
 	restore()
 	switch {
 	case err == nil:

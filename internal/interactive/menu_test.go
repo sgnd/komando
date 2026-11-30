@@ -213,3 +213,65 @@ func TestMenuReachesEveryBuiltLeaf(t *testing.T) {
 	}
 	walk(0)
 }
+
+// The first screen has the name and what komando does above the question,
+// numbered rows, and Esc says quit; below the top the banner is gone and
+// Esc says back.
+func TestMenuBannerAndNumbers(t *testing.T) {
+	m := NewMenu(testLeaves())
+	m.SetBanner("komando", "one safe command line")
+	got := Draw(m.List(), Style{Width: 80})
+	want := []string{"komando", "one safe command line", "Which command?", "> 1  database  postgres", "  2  host      ssh"}
+	if !slices.Equal(got[:len(want)], want) {
+		t.Fatalf("top screen:\n%s", strings.Join(got, "\n"))
+	}
+	if last := got[len(got)-1]; !strings.Contains(last, "Esc quit") || !strings.Contains(last, "number jumps") {
+		t.Errorf("key line %q", last)
+	}
+	pick(t, m, "host")
+	got = Draw(m.List(), Style{Width: 80})
+	if got[0] != "komando host:" || !strings.HasPrefix(got[1], "> 1  ssh") {
+		t.Errorf("below the top:\n%s", strings.Join(got, "\n"))
+	}
+	if last := got[len(got)-1]; !strings.Contains(last, "Esc back") {
+		t.Errorf("key line %q", last)
+	}
+	m.Key(term.Key{Kind: term.KeyEsc})
+	if got := Draw(m.List(), Style{Width: 80}); got[0] != "komando" {
+		t.Errorf("back at the top lost the banner:\n%s", strings.Join(got, "\n"))
+	}
+}
+
+// A digit opens the row it names on Enter: the menu is moved by number
+// as well as by arrows.
+func TestMenuNumberThenEnter(t *testing.T) {
+	m := NewMenu(testLeaves())
+	m.Key(term.Key{Kind: term.KeyRune, Rune: '2'})
+	m.Key(term.Key{Kind: term.KeyEnter})
+	if got := labels(m.List()); got != "ssh" {
+		t.Fatalf("2 then Enter opened %q, want the words of host", got)
+	}
+}
+
+// The banner takes rows from the page, so the key line stays in the
+// window; the page is kept when a level opens or closes.
+func TestMenuBannerFitsTheWindow(t *testing.T) {
+	var leaves []capability.Leaf
+	for _, w := range []string{"a", "b", "c", "d", "e", "f", "g", "h", "i", "j"} {
+		leaves = append(leaves, leaf(capability.Built, "x", "type"+w, "list"))
+	}
+	m := NewMenu(leaves)
+	m.SetBanner("komando", "one safe command line")
+	m.Fit(12)
+	if n := len(Draw(m.List(), Style{Width: 80})); n > 12 {
+		t.Errorf("the top screen is %d lines in a window of 12", n)
+	}
+	pick(t, m, "typea")
+	if n := len(Draw(m.List(), Style{Width: 80})); n > 12 {
+		t.Errorf("the level below is %d lines in a window of 12", n)
+	}
+	m.Key(term.Key{Kind: term.KeyEsc})
+	if n := len(Draw(m.List(), Style{Width: 80})); n > 12 {
+		t.Errorf("back at the top is %d lines in a window of 12", n)
+	}
+}

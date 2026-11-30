@@ -238,3 +238,127 @@ func TestListEmpty(t *testing.T) {
 		}
 	}
 }
+
+func numbered(n int) *List {
+	l := NewList("Which command?", "", hosts(n), false)
+	l.Numbered = true
+	return l
+}
+
+// A numbered list draws the number of each row after the pointer; the
+// number is the row's place in what is shown, so a search renumbers.
+func TestNumberedListDraws(t *testing.T) {
+	l := NewList("Which command?", "", []Row{
+		{Value: "a", Label: "database", Detail: "postgres"},
+		{Value: "b", Label: "host", Detail: "ssh"},
+	}, false)
+	l.Numbered = true
+	got := Draw(l, Style{Width: 80})
+	want := []string{
+		"Which command?",
+		"> 1  database  postgres",
+		"  2  host      ssh",
+	}
+	if len(got) != len(want)+1 {
+		t.Fatalf("drew %d lines, want %d:\n%s", len(got), len(want)+1, strings.Join(got, "\n"))
+	}
+	for i, w := range want {
+		if got[i] != w {
+			t.Errorf("line %d = %q, want %q", i, got[i], w)
+		}
+	}
+	typed(l, "host")
+	if got := Draw(l, Style{Width: 80}); got[1] != "> 1  host  ssh" {
+		t.Errorf("after a search the row reads %q, want %q", got[1], "> 1  host  ssh")
+	}
+}
+
+// Numbers are as wide as the largest one, right-aligned, so the words
+// stay in a column.
+func TestNumberedListAlignsWideNumbers(t *testing.T) {
+	l := numbered(12)
+	got := Draw(l, Style{Width: 80})
+	if !strings.HasPrefix(got[1], ">  1  web-01") || !strings.HasPrefix(got[10], "  10  web-10") {
+		t.Errorf("rows 1 and 10 read %q and %q", got[1], got[10])
+	}
+}
+
+// A digit on an empty search jumps to its row; more digits make a longer
+// number; one that is past the last row starts again with the last digit.
+func TestNumberedListDigitsJump(t *testing.T) {
+	steps := []struct {
+		typed string
+		want  string
+	}{
+		{"3", "h03"},
+		{"1", "h01"},
+		{"12", "h12"},
+		{"15", "h05"}, // 15 is past the last row: the 5 starts again
+		{"0", "h01"},  // there is no row 0: nothing moves
+		{"20", "h02"}, // 2 jumps, then 20 is past the end and the 0 alone is no row
+	}
+	for _, s := range steps {
+		l := numbered(12)
+		typed(l, s.typed)
+		if got := l.Current().Value; got != s.want {
+			t.Errorf("typed %q: on %s, want %s", s.typed, got, s.want)
+		}
+	}
+}
+
+// Any other key ends a number: 1, Down, 2 is row 2, not row 12.
+func TestNumberedListOtherKeyEndsTheNumber(t *testing.T) {
+	l := numbered(12)
+	typed(l, "1")
+	key(l, term.KeyDown)
+	typed(l, "2")
+	if got := l.Current().Value; got != "h02" {
+		t.Errorf("on %s, want h02", got)
+	}
+}
+
+// A jump moves the highlight into the page that is drawn.
+func TestNumberedListJumpScrolls(t *testing.T) {
+	l := numbered(40)
+	l.Fit(14)
+	typed(l, "35")
+	if l.cur != 34 || l.cur < l.top || l.cur >= l.top+l.page {
+		t.Errorf("row %d is outside the page %d..%d", l.cur, l.top, l.top+l.page-1)
+	}
+}
+
+// Digits are part of a search once a letter was typed, and in a list that
+// is not numbered they are always text.
+func TestDigitsAreSearchText(t *testing.T) {
+	l := numbered(12)
+	typed(l, "web-1")
+	if l.search != "web-1" {
+		t.Errorf("search = %q, want web-1", l.search)
+	}
+	if got := values(l.Shown()); got != "h01,h10,h11,h12" {
+		t.Errorf("web-1 shows %q", got)
+	}
+	plain := NewList("Which host?", "", hosts(12), false)
+	typed(plain, "1")
+	if plain.search != "1" || plain.Current().Value != "h10" {
+		t.Errorf("a plain list: search %q, on %s", plain.search, plain.Current().Value)
+	}
+}
+
+// The key line of a numbered list says the number jumps; Esc says what it
+// does (quit at the top, back below, clear while something is typed).
+func TestNumberedKeyLine(t *testing.T) {
+	l := numbered(3)
+	last := func() string { g := Draw(l, Style{Width: 80}); return g[len(g)-1] }
+	if !strings.Contains(last(), "number jumps") || !strings.Contains(last(), "Enter open") {
+		t.Errorf("key line %q", last())
+	}
+	l.EscQuits = true
+	if !strings.Contains(last(), "Esc quit") {
+		t.Errorf("top level key line %q has no Esc quit", last())
+	}
+	typed(l, "w")
+	if !strings.Contains(last(), "Esc clear") {
+		t.Errorf("key line %q has no Esc clear", last())
+	}
+}

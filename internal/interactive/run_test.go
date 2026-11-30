@@ -75,7 +75,7 @@ func join(parts ...[]term.Key) []term.Key {
 func TestBuildReturnsTheWordsOfTheCommand(t *testing.T) {
 	// top level: database, host. Down to host, then ssh, then exec.
 	f := newFake(kinds(term.KeyDown, term.KeyEnter, term.KeyEnter, term.KeyEnter)...)
-	got, err := Build(f, testLeaves(), false)
+	got, err := Build(f, testLeaves(), Options{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -87,7 +87,7 @@ func TestBuildReturnsTheWordsOfTheCommand(t *testing.T) {
 // Typing narrows the list, as it does in every list.
 func TestBuildTypeToSearch(t *testing.T) {
 	f := newFake(join(text("datab"), kinds(term.KeyEnter, term.KeyEnter, term.KeyEnter))...)
-	got, err := Build(f, testLeaves(), false)
+	got, err := Build(f, testLeaves(), Options{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -99,7 +99,7 @@ func TestBuildTypeToSearch(t *testing.T) {
 // Esc goes up one level; Esc at the top leaves the menu: nothing runs.
 func TestBuildEscGoesUpThenLeaves(t *testing.T) {
 	f := newFake(kinds(term.KeyEnter, term.KeyEsc, term.KeyEsc)...)
-	got, err := Build(f, testLeaves(), false)
+	got, err := Build(f, testLeaves(), Options{})
 	if !errors.Is(err, ErrQuit) || got != nil {
 		t.Fatalf("got %q, %v; want ErrQuit and no words", got, err)
 	}
@@ -111,7 +111,7 @@ func TestBuildEscGoesUpThenLeaves(t *testing.T) {
 // Ctrl-C stops at once, at any level: nothing runs.
 func TestBuildCtrlCStops(t *testing.T) {
 	f := newFake(kinds(term.KeyEnter, term.KeyInterrupt)...)
-	got, err := Build(f, testLeaves(), false)
+	got, err := Build(f, testLeaves(), Options{})
 	if !errors.Is(err, ErrStop) || got != nil {
 		t.Fatalf("got %q, %v; want ErrStop and no words", got, err)
 	}
@@ -123,7 +123,7 @@ func TestBuildPassesTheScreensErrors(t *testing.T) {
 	for _, want := range []error{term.ErrIdle, term.ErrTooSmall, io.EOF} {
 		f := newFake()
 		f.end = want
-		got, err := Build(f, testLeaves(), false)
+		got, err := Build(f, testLeaves(), Options{})
 		if !errors.Is(err, want) || got != nil {
 			t.Errorf("end %v: got %q, %v", want, got, err)
 		}
@@ -138,7 +138,7 @@ func TestBuildPassesTheScreensErrors(t *testing.T) {
 // is at the start of the line the menu began on.
 func TestBuildDrawsInPlaceAndLeavesNothing(t *testing.T) {
 	f := newFake(kinds(term.KeyDown, term.KeyEnter, term.KeyEnter, term.KeyEnter)...)
-	if _, err := Build(f, testLeaves(), false); err != nil {
+	if _, err := Build(f, testLeaves(), Options{}); err != nil {
 		t.Fatal(err)
 	}
 	s := f.out.String()
@@ -170,11 +170,11 @@ func TestBuildResizeFitsThePage(t *testing.T) {
 	}
 	f := newFake(kinds(term.KeyResize, term.KeyInterrupt)...)
 	f.sizeAt = map[int][2]int{1: {80, 8}}
-	if _, err := Build(f, leaves, false); !errors.Is(err, ErrStop) {
+	if _, err := Build(f, leaves, Options{}); !errors.Is(err, ErrStop) {
 		t.Fatal(err)
 	}
 	m := NewMenu(leaves)
-	m.List().Fit(8)
+	m.Fit(8)
 	want := Draw(m.List(), Style{Width: 80})
 	if !strings.Contains(f.out.String(), strings.Join(want, "\r\n")) {
 		t.Errorf("no draw for a window 8 rows high:\n%q", f.out.String())
@@ -185,7 +185,7 @@ func TestBuildResizeFitsThePage(t *testing.T) {
 // the next line when it comes back.
 func TestBuildSuspendRedraws(t *testing.T) {
 	f := newFake(kinds(term.KeySuspend, term.KeyInterrupt)...)
-	if _, err := Build(f, testLeaves(), false); !errors.Is(err, ErrStop) {
+	if _, err := Build(f, testLeaves(), Options{}); !errors.Is(err, ErrStop) {
 		t.Fatal(err)
 	}
 	if f.suspended != 1 {
@@ -202,8 +202,27 @@ func TestBuildOffersBuiltLeavesOnly(t *testing.T) {
 	leaves := []capability.Leaf{leaf(capability.New, "later", "host", "ssh", "plan")}
 	f := newFake(kinds(term.KeyEnter)...)
 	f.end = io.EOF
-	got, err := Build(f, leaves, false)
+	got, err := Build(f, leaves, Options{})
 	if got != nil || !errors.Is(err, io.EOF) {
 		t.Fatalf("got %q, %v: a planned leaf was taken", got, err)
+	}
+}
+
+// The first draw has the banner above the menu, as the owner's reference
+// shows it, and every redraw goes up over the banner too.
+func TestBuildDrawsTheBanner(t *testing.T) {
+	banner := []string{"komando", "one safe command line"}
+	f := newFake(kinds(term.KeyDown, term.KeyInterrupt)...)
+	if _, err := Build(f, testLeaves(), Options{Banner: banner}); !errors.Is(err, ErrStop) {
+		t.Fatal(err)
+	}
+	m := NewMenu(testLeaves())
+	m.SetBanner(banner...)
+	first := Draw(m.List(), Style{Width: 80})
+	if !strings.HasPrefix(f.out.String(), strings.Join(first, "\r\n")) || first[0] != "komando" {
+		t.Errorf("the first draw has no banner:\n%q", f.out.String())
+	}
+	if up := "\x1b[" + fmt.Sprint(len(first)-1) + "A\r\x1b[J"; !strings.Contains(f.out.String(), up) {
+		t.Errorf("a redraw does not go up over the banner (%q)", up)
 	}
 }
