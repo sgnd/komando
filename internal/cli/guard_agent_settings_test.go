@@ -3,6 +3,7 @@ package cli
 import (
 	"encoding/json"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"runtime"
 	"slices"
@@ -427,5 +428,42 @@ func TestRunFolderKeptFromKomandosWriters(t *testing.T) {
 	}
 	if p := filepath.Join(filepath.Dir(usual), "notes.txt"); localWriteProtected(tcl, p) != "" {
 		t.Errorf("%s: refused, want only the run folder kept", p)
+	}
+}
+
+// The e2e lab runs agent skill install, uninstall and doctor on this
+// computer with only HOME moved: lib.sh takes out every variable that
+// moves an agent's settings folder, and run.sh stops before a check when
+// one is set again, so no check reaches a real settings folder.
+func TestE2ELabClearsTheAgentSettingsVariables(t *testing.T) {
+	read := func(name string) string {
+		b, err := os.ReadFile(filepath.Join("..", "..", "test", "e2e", name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(b)
+	}
+	lib, run := read("lib.sh"), read("run.sh")
+	for _, v := range testhome.SettingsVars {
+		if !strings.Contains(lib, "AGENT_SETTINGS_VARS=") || !strings.Contains(lib[strings.Index(lib, "AGENT_SETTINGS_VARS="):], v) {
+			t.Errorf("test/e2e/lib.sh: %s is not in AGENT_SETTINGS_VARS", v)
+		}
+	}
+	if !strings.Contains(run, "settings_vars_clear\n") || strings.Index(run, "settings_vars_clear") > strings.Index(run, `. "$E2E/checks/$s.sh"`) {
+		t.Error("test/e2e/run.sh: settings_vars_clear does not run before each check")
+	}
+	unixOnly(t, "the stop runs in bash")
+	start := strings.Index(lib, "AGENT_SETTINGS_VARS=")
+	end := strings.Index(lib[start:], "\n}\n")
+	if end < 0 || !strings.Contains(lib[start:start+end], "settings_vars_clear()") {
+		t.Fatal("test/e2e/lib.sh: no AGENT_SETTINGS_VARS and settings_vars_clear")
+	}
+	end += start
+	for _, v := range testhome.SettingsVars {
+		script := lib[start:end+3] + "export " + v + "=/tmp/x\nsettings_vars_clear\necho went-on\n"
+		out, err := exec.Command("bash", "-c", script).CombinedOutput()
+		if err == nil || strings.Contains(string(out), "went-on") {
+			t.Errorf("%s set before a check: the e2e run went on (%v): %s", v, err, out)
+		}
 	}
 }
