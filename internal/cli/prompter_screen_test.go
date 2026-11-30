@@ -207,7 +207,7 @@ func TestInteractiveStartTakesTheMenu(t *testing.T) {
 		t.Errorf("the call names %q, want %q", tcl.args, want)
 	}
 	// the owner's look: the name and what komando does, numbered rows, one key line
-	for _, want := range []string{"komando\r\n", screenBanner[1], "> 1  host", "number jumps"} {
+	for _, want := range []string{"komando\r\n", screenBanner[1], "> 1  host", "digits jump"} {
 		if !strings.Contains(s.out.String(), want) {
 			t.Errorf("the first screen has no %q:\n%q", want, s.out.String())
 		}

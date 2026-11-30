@@ -225,7 +225,7 @@ func TestMenuBannerAndNumbers(t *testing.T) {
 	if !slices.Equal(got[:len(want)], want) {
 		t.Fatalf("top screen:\n%s", strings.Join(got, "\n"))
 	}
-	if last := got[len(got)-1]; !strings.Contains(last, "Esc quit") || !strings.Contains(last, "number jumps") {
+	if last := got[len(got)-1]; !strings.Contains(last, "Esc quit") || !strings.Contains(last, "digits jump") {
 		t.Errorf("key line %q", last)
 	}
 	pick(t, m, "host")
@@ -263,15 +263,15 @@ func TestMenuBannerFitsTheWindow(t *testing.T) {
 	m := NewMenu(leaves)
 	m.SetBanner("komando", "one safe command line")
 	m.Fit(12)
-	if n := len(Draw(m.List(), Style{Width: 80})); n > 12 {
-		t.Errorf("the top screen is %d lines in a window of 12", n)
+	if n := len(Draw(m.List(), Style{Width: 80})); n > 11 {
+		t.Errorf("the top screen is %d lines in a window of 12 (11 and the line typed above)", n)
 	}
 	pick(t, m, "typea")
-	if n := len(Draw(m.List(), Style{Width: 80})); n > 12 {
-		t.Errorf("the level below is %d lines in a window of 12", n)
+	if n := len(Draw(m.List(), Style{Width: 80})); n > 11 {
+		t.Errorf("the level below is %d lines in a window of 12 (11 and the line typed above)", n)
 	}
 	m.Key(term.Key{Kind: term.KeyEsc})
-	if n := len(Draw(m.List(), Style{Width: 80})); n > 12 {
-		t.Errorf("back at the top is %d lines in a window of 12", n)
+	if n := len(Draw(m.List(), Style{Width: 80})); n > 11 {
+		t.Errorf("back at the top is %d lines in a window of 12 (11 and the line typed above)", n)
 	}
 }

@@ -246,7 +246,7 @@ func numbered(n int) *List {
 }
 
 // A numbered list draws the number of each row after the pointer; the
-// number is the row's place in what is shown, so a search renumbers.
+// numbers go while something is typed: a digit is then search text.
 func TestNumberedListDraws(t *testing.T) {
 	l := NewList("Which command?", "", []Row{
 		{Value: "a", Label: "database", Detail: "postgres"},
@@ -268,8 +268,9 @@ func TestNumberedListDraws(t *testing.T) {
 		}
 	}
 	typed(l, "host")
-	if got := Draw(l, Style{Width: 80}); got[1] != "> 1  host  ssh" {
-		t.Errorf("after a search the row reads %q, want %q", got[1], "> 1  host  ssh")
+	// a digit is search text from now on, so no number is drawn for it
+	if got := Draw(l, Style{Width: 80}); got[1] != "> host  ssh" {
+		t.Errorf("after a search the row reads %q, want %q", got[1], "> host  ssh")
 	}
 }
 
@@ -345,27 +346,34 @@ func TestDigitsAreSearchText(t *testing.T) {
 	}
 }
 
-// The key line of a numbered list says the number jumps; Esc says what it
-// does (quit at the top, back below, clear while something is typed).
+// The key line of a numbered list puts the keys that leave first, and says
+// that the arrows move and a digit jumps: Esc says what it does (quit at
+// the top, back below, clear while something is typed).
 func TestNumberedKeyLine(t *testing.T) {
 	l := numbered(3)
-	last := func() string { g := Draw(l, Style{Width: 80}); return g[len(g)-1] }
-	if !strings.Contains(last(), "number jumps") || !strings.Contains(last(), "Enter open") {
-		t.Errorf("key line %q", last())
+	last := func(w int) string { g := Draw(l, Style{Width: w}); return g[len(g)-1] }
+	cases := []struct {
+		name string
+		w    int
+		want string
+	}{
+		{"below the top, 80", 80, "Esc back · Ctrl-C quit · Enter open · arrows move · digits jump · type to search"},
+		{"below the top, 60", 60, "Esc back · Ctrl-C quit · Enter open · arrows move"},
+		{"narrower than most hints", 30, "Esc back · Ctrl-C quit"},
+	}
+	for _, c := range cases {
+		if got := last(c.w); got != c.want && got != strings.ReplaceAll(c.want, " · ", " - ") {
+			t.Errorf("%s: key line %q, want %q", c.name, got, c.want)
+		}
 	}
 	l.EscQuits = true
-	if !strings.Contains(last(), "Esc quit") {
-		t.Errorf("top level key line %q has no Esc quit", last())
-	}
-	// how to leave is always said, in the smallest window the screen opens in
 	for _, w := range []int{60, 80} {
-		g := Draw(l, Style{Width: w})
-		if line := g[len(g)-1]; !strings.Contains(line, "Esc quit") || !strings.Contains(line, "Ctrl-C quit") {
-			t.Errorf("width %d: key line %q does not say how to leave", w, line)
+		if line := last(w); !strings.HasPrefix(line, "Esc quit") || !strings.Contains(line, "Ctrl-C quit") || !strings.Contains(line, "arrows move") {
+			t.Errorf("width %d: key line %q does not lead with how to leave and say the arrows move", w, line)
 		}
 	}
 	typed(l, "w")
-	if !strings.Contains(last(), "Esc clear") {
-		t.Errorf("key line %q has no Esc clear", last())
+	if line := last(80); !strings.HasPrefix(line, "Esc clear") || strings.Contains(line, "digits jump") || !strings.Contains(line, "Ctrl-C quit") {
+		t.Errorf("with something typed: key line %q", line)
 	}
 }

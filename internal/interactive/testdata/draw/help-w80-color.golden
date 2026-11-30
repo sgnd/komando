@@ -4,4 +4,4 @@ Which host?
 ^[[7m> web-01  10.0.0.1^[[0m
   web-02  10.0.0.2
   web-03  10.0.0.3
-Enter take · Esc back · type to search · ? help · Ctrl-C stop
+Enter take · Esc back · type to search · ? help · Ctrl-C quit
