@@ -50,14 +50,22 @@ func localWriteProtected(cl *call, p string) string {
 	if hasDotDot(raw) && kernel != realPath(clean) {
 		return dotDotThroughLink
 	}
-	var komandoDirs, otherDirs []string
+	var komandoDirs, otherDirs, idDirs []string
 	komandoDirs = withReal(komandoDirs, store.Home(), cl.getenv("KOMANDO_HOME"))
 	entryOf := map[string]string{} // a place a protected entry really is, and the entry
 	for _, home := range guardHomes() {
 		komandoDirs = withReal(komandoDirs, filepath.Join(home, ".komando"))
+		linked := homePlaces(home, linkedFileRels()...)
 		for _, pl := range homePlaces(home, writeProtectedEntries()...) {
+			// a linked file (ssh's authorized_keys) is matched by name and
+			// where it leads, not by identity: a writer puts a new file in
+			// place, so a hard link to it at the destination is replaced
+			byID := !slices.Contains(linked, pl)
 			for _, d := range pl.forms() {
 				otherDirs = append(otherDirs, d)
+				if byID {
+					idDirs = append(idDirs, d)
+				}
 				if d != pl.named {
 					entryOf[d] = pl.named
 				}
@@ -100,7 +108,7 @@ func localWriteProtected(cl *call, p string) string {
 		}
 		return l
 	}
-	kIDs, oIDs := ids(komandoDirs), ids(otherDirs)
+	kIDs, oIDs := ids(komandoDirs), ids(idDirs)
 	for dir := kernel; ; dir = filepath.Dir(dir) {
 		if fi, err := os.Stat(dir); err == nil {
 			for _, k := range kIDs {

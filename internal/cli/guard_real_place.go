@@ -127,22 +127,25 @@ func secretHomeFiles(cl *call, home string) []secretHomeFile {
 // them on its own (~/.ssh a plain folder, ~/.ssh/config a link into
 // ~/dotfiles): the guard checks each where it really is too, for writes
 // always and for reads with readWhy, the reason secretPath gives for a read
-// by its name ("" when an agent may read it).
+// by its name, or "" when an agent may read it where it leads: a settings
+// file that holds no secret (gpg.conf, the aws config, as ssh's config).
 var linkedFiles = []struct{ rel, readWhy string }{
 	{".ssh/config", ""}, {".ssh/known_hosts", ""}, {".ssh/authorized_keys", ""},
 	{".ssh/authorized_keys2", privateKeyWhy}, {".ssh/rc", privateKeyWhy}, {".ssh/environment", privateKeyWhy},
-	{".kube/config", credentialStoreWhy}, {".aws/config", credentialStoreWhy}, {".aws/credentials", credentialStoreWhy},
-	{".gnupg/gpg-agent.conf", credentialStoreWhy}, {".gnupg/gpg.conf", credentialStoreWhy}, {".gnupg/dirmngr.conf", credentialStoreWhy},
-	{".gnupg/scdaemon.conf", credentialStoreWhy}, {".docker/config.json", credentialStoreWhy},
+	{".kube/config", credentialStoreWhy}, {".aws/config", ""}, {".aws/credentials", credentialStoreWhy},
+	{".gnupg/gpg-agent.conf", ""}, {".gnupg/gpg.conf", ""}, {".gnupg/dirmngr.conf", ""},
+	{".gnupg/scdaemon.conf", ""}, {".docker/config.json", credentialStoreWhy},
 }
 
-// linkedSecretPlaces are where the linkedFiles that may not be read really
-// are, when that is elsewhere than their names (a link to ~/clusters/prod.yaml):
-// a folder that holds one holds a secret (holdsProtected).
+// linkedSecretPlaces are where the linkedFiles that hold credentials (the
+// kube config, the aws credentials, docker's config.json) really are, when
+// that is elsewhere than their names (a link to ~/clusters/prod.yaml): a
+// folder that holds one holds a secret (holdsProtected). A dotfiles repo
+// that holds only settings files stays open to recursive reads.
 func linkedSecretPlaces(home string) []string {
 	var out []string
 	for i, pl := range homePlaces(home, linkedFileRels()...) {
-		if linkedFiles[i].readWhy != "" {
+		if linkedFiles[i].readWhy == credentialStoreWhy {
 			out = append(out, pl.forms()[1:]...)
 		}
 	}

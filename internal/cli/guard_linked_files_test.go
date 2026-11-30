@@ -11,9 +11,11 @@ import (
 // common case) is protected where it leads. The names are built from the
 // guard's own lists, never written out here.
 
-// linkedFileCases are the files ssh, kubectl and the cloud tools read in a
-// protected home folder, each with whether a read of it by its name is
-// refused.
+// linkedFileCases are the files ssh, kubectl, gpg, docker and the cloud
+// tools read in a protected home folder, each with whether a read where it
+// leads is refused: only for a file that holds secrets (a settings file
+// such as gpg.conf or the aws config is read where it leads, as ssh's
+// config is).
 func linkedFileCases() []struct {
 	rel     string
 	readOff bool
@@ -25,9 +27,9 @@ func linkedFileCases() []struct {
 	}{
 		{".ssh/config", false}, {".ssh/known_hosts", false}, {".ssh/authorized_keys", false},
 		{".ssh/authorized_keys2", true}, {".ssh/rc", true}, {".ssh/environment", true},
-		{kube + "/config", true}, {aws + "/config", true}, {aws + "/credentials", true},
-		{gnupg + "/gpg-agent.conf", true}, {gnupg + "/gpg.conf", true}, {gnupg + "/dirmngr.conf", true},
-		{gnupg + "/scdaemon.conf", true}, {".docker/config.json", true},
+		{kube + "/config", true}, {aws + "/config", false}, {aws + "/credentials", true},
+		{gnupg + "/gpg-agent.conf", false}, {gnupg + "/gpg.conf", false}, {gnupg + "/dirmngr.conf", false},
+		{gnupg + "/scdaemon.conf", false}, {".docker/config.json", true},
 	}
 }
 
@@ -107,7 +109,7 @@ func TestGuardProtectedFileThatIsALink(t *testing.T) {
 				}
 				byName := hookReads(home, named)
 				for tool, d := range hookReads(home, target) {
-					if d.Deny != f.readOff || d.Deny != byName[tool].Deny {
+					if d.Deny != f.readOff || f.readOff && !byName[tool].Deny {
 						t.Errorf("hook %s: a read of %s (where %s leads): deny=%v %q; by its name deny=%v, want %v", tool, target, named, d.Deny, d.Reason, byName[tool].Deny, f.readOff)
 					}
 				}
@@ -227,5 +229,34 @@ func TestGuardRecursiveReadOfWhereALinkedFileLeads(t *testing.T) {
 		if d := checkTool(tcl, "Grep", map[string]any{"pattern": "x", "path": dir}, home, home); d.Deny != refused {
 			t.Errorf("Grep in %s: deny=%v %q, want %v", dir, d.Deny, d.Reason, refused)
 		}
+	}
+}
+
+// A dotfiles repo that holds where a linked settings file leads (gpg.conf,
+// the aws config) is read as any other folder: those files hold no secret.
+func TestGuardRecursiveReadOfADotfilesRepoWithLinkedSettings(t *testing.T) {
+	unixOnly(t, "symbolic links")
+	home := placeHome(t)
+	repo := filepath.Join(home, "dotfiles")
+	for _, rel := range []string{credentialStores[0] + "/gpg.conf", credentialStores[2] + "/config"} {
+		named := filepath.Join(home, filepath.FromSlash(rel))
+		mustMkdir(t, filepath.Dir(named))
+		target := filepath.Join(repo, slug(rel))
+		file(t, target)
+		mustLink(t, target, named)
+	}
+	for _, c := range []struct{ line, cwd string }{
+		{"grep -r x " + repo, home},
+		{"grep -rn x .", repo},
+		{"tar czf /tmp/a.tgz " + repo, home},
+		{"cat " + filepath.Join(repo, slug(credentialStores[0]+"/gpg.conf")), home},
+		{"cat " + filepath.Join(repo, slug(credentialStores[2]+"/config")), home},
+	} {
+		if d := checkTool(tcl, "Bash", map[string]any{"command": c.line}, home, c.cwd); d.Deny {
+			t.Errorf("%q in %s: refused: %q", c.line, c.cwd, d.Reason)
+		}
+	}
+	if d := checkTool(tcl, "Grep", map[string]any{"pattern": "x", "path": repo}, home, home); d.Deny {
+		t.Errorf("Grep in %s: refused: %q", repo, d.Reason)
 	}
 }
