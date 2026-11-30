@@ -222,15 +222,30 @@ var removedRatings = map[string]capability.Tier{
 	"pkg upgradable":         capability.Read,
 	"pkg security":           capability.Read,
 	"pkg security --refresh": capability.Change, // a new package index is a change (rule 3.1)
-	// docker: the reads of the removed command are the floor of nothing (Read
-	// is the lowest tier), but the lines that changed things keep theirs, so a
-	// read snippet cannot replace them
-	"docker prune":   capability.Change,
-	"docker pull":    capability.Change,
-	"docker restart": capability.Change,
-	"docker rm":      capability.Change,
-	"docker start":   capability.Change,
-	"docker stop":    capability.Change,
+	// docker: its reads, the preview of a prune (a read by its written rule:
+	// previewReads), and the lines that changed things, so a read snippet
+	// cannot replace those
+	"docker ps":              capability.Read,
+	"docker images":          capability.Read,
+	"docker stats":           capability.Read,
+	"docker logs":            capability.Read,
+	"docker prune --dry-run": capability.Read,
+	"docker prune":           capability.Change,
+	"docker pull":            capability.Change,
+	"docker restart":         capability.Change,
+	"docker rm":              capability.Change,
+	"docker start":           capability.Change,
+	"docker stop":            capability.Change,
+	// the commands the cut of v0.18.0 removed, which only read (a snippet
+	// with options is found by its command words: "facts --only a,b" by "facts")
+	"cluster helm list":   capability.Read,
+	"cluster helm status": capability.Read,
+	"db info":             capability.Read,
+	"db schema":           capability.Read,
+	"facts":               capability.Read,
+	"logs":                capability.Read,
+	"svc list":            capability.Read,
+	"svc status":          capability.Read,
 }
 
 // refreshesFirst says whether a text asks the package index to be refreshed
@@ -253,7 +268,16 @@ func notWeaker(b snippet.Builtin) string {
 		return fmt.Sprintf("is %v; this line is a read by its written rule (3.1 or 3.8)", b.Tier)
 	}
 	if n > 0 && slices.Contains(removedIDs, strings.Join(words[:n], ".")) {
-		if want, ok := removedRatings[b.Replaces]; ok && int(b.Tier) < int(want) {
+		// a removed command with no floor written is refused: the next
+		// removal must write its tiers here, or its snippets could weaken
+		want, ok := removedRatings[b.Replaces]
+		if !ok {
+			want, ok = removedRatings[strings.Join(words[:n], " ")]
+		}
+		switch {
+		case !ok:
+			return fmt.Sprintf("replaces the removed %q, which has no floor in removedRatings", b.Replaces)
+		case int(b.Tier) < int(want):
 			return fmt.Sprintf("is %v, weaker than the removed %q at %v", b.Tier, b.Replaces, want)
 		}
 	} else {
@@ -351,6 +375,12 @@ func TestSnippetNotWeaker(t *testing.T) {
 	prune.Replaces = "docker prune"
 	if notWeaker(prune) == "" {
 		t.Error("a read snippet replacing docker prune (no --dry-run) passed")
+	}
+	// a removed command with no floor written is refused
+	nofloor := production("docker-ps")
+	nofloor.Replaces = "cron list"
+	if why := notWeaker(nofloor); !strings.Contains(why, "no floor") {
+		t.Errorf("a snippet replacing a removed command with no floor passed: %q", why)
 	}
 	// docker is gone, but the tiers of its changing lines are kept
 	// (removedRatings): a read snippet cannot replace them, and a read text
