@@ -40,7 +40,6 @@ func TestExecTimeoutNamesExec(t *testing.T) {
 		"stdin":   {"exec", web, []byte("x"), execOpts{stdinFile: "-"}},
 		"pty":     {"exec", web, nil, execOpts{pty: true}},
 		"windows": {"exec", &store.Host{Name: "w", OS: store.OSWindows}, nil, execOpts{}},
-		"pkg":     {"pkg.update", web, nil, execOpts{}},
 		"script":  {"exec", web, nil, execOpts{display: "./deploy.sh"}},
 	} {
 		if got := execLine(c.name, c.host, "uptime", c.stdin, c.o); got != "" {

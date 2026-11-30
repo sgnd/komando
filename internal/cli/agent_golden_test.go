@@ -312,7 +312,7 @@ func TestAgentGoldenPTY(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, args := range [][]string{{"logs"}, {"database", "postgres", "query"}, {"host", "ssh", "show"}, {"host", "ssh", "exec"}, {"host", "ssh", "add"}, {"database", "postgres", "add"}} {
+	for _, args := range [][]string{{"database", "postgres", "query"}, {"host", "ssh", "show"}, {"host", "ssh", "exec"}, {"host", "ssh", "add"}, {"database", "postgres", "add"}} {
 		head := "### komando -o text " + strings.Join(args, " ") + " (agent text)\n"
 		i := strings.Index(string(rec), head)
 		if i < 0 {

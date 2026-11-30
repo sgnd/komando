@@ -12,14 +12,9 @@ package gatehere
 
 type key struct{ typ, area, verb string }
 
-// runs are the commands a key runs on this server: readings, the typed
-// package commands and the file reads.
+// runs are the commands a key runs on this server: the gate's own status
+// and the version.
 var runs = map[key]bool{
-	{"host", "", "logs"}:    true,
-	{"host", "file", "cat"}: true, {"host", "file", "list"}: true, {"host", "file", "stat"}: true,
-	{"host", "package", "installed"}: true, {"host", "package", "upgradable"}: true, {"host", "package", "security"}: true,
-	{"host", "package", "install"}: true, {"host", "package", "update"}: true, {"host", "package", "upgrade"}: true,
-	{"host", "package", "rm"}:  true,
 	{"ssh-gate", "", "status"}: true, {"", "", "version"}: true,
 }
 
@@ -55,7 +50,7 @@ func Runs(typ, area, verb string) (bool, string) {
 	case runs[k]:
 		return true, ""
 	}
-	return false, "a phone's key runs only readings and the package and file-read commands on this server"
+	return false, "a phone's key runs only the gate's status and the version on this server"
 }
 
 // ThisServer is how a command through the server mode names the server

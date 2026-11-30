@@ -17,15 +17,12 @@ func TestMain(m *testing.M) {
 }
 
 // TestRunsOnlyTheTypedCommands pins rule d: in server mode exec and every
-// other shell is refused, and only readings and the typed package and
-// file-read commands run. Mutant: Runs answering true for an
+// other shell is refused, and only the gate's status and the version
+// run. Mutant: Runs answering true for an
 // unknown key, dropping host exec from shells, or copy in runs, turns a
 // line red.
 func TestRunsOnlyTheTypedCommands(t *testing.T) {
 	for _, k := range [][3]string{
-		{"host", "", "logs"},
-		{"host", "file", "cat"}, {"host", "file", "list"}, {"host", "file", "stat"},
-		{"host", "package", "installed"}, {"host", "package", "upgradable"}, {"host", "package", "install"},
 		{"ssh-gate", "", "status"}, {"", "", "version"},
 	} {
 		if ok, why := Runs(k[0], k[1], k[2]); !ok {
@@ -42,6 +39,9 @@ func TestRunsOnlyTheTypedCommands(t *testing.T) {
 		{"snippet", "", "exec"}:        "shell",
 		{"database", "", "shell"}:      "shell",
 		{"host", "", "shell"}:          "shell",
+		{"host", "file", "cat"}:        "only", // the fs commands are gone: their keys open nothing
+		{"host", "file", "list"}:       "only",
+		{"host", "file", "stat"}:       "only",
 		{"host", "file", "write"}:      "only",
 		{"host", "file", "mv"}:         "only",
 		{"host", "file", "chmod"}:      "only",

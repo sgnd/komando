@@ -5,8 +5,9 @@ look before you act, and make the smallest change that works.
 
 When its output is piped (as when you run it), every komando command prints
 exactly one JSON object on stdout; `-o json` makes that explicit. Branch on
-`ok`, `error.code` and the process exit code. `meta.contract` (now 1) changes
-only when a field or code is renamed or removed; new ones may appear at any time.
+`ok`, `error.code` and the process exit code. `meta.contract` (3 since v0.19.0)
+goes up by one when a release renames or removes a field, an error or exit
+code, or a command; new ones may appear at any time.
 
 To read what a command printed on a server, add `-o text` instead of
 pulling `stdout` out of the JSON with python or jq:
@@ -117,11 +118,11 @@ stops with USAGE and runs nothing (komando would read `-y` as `--yes`).
 |------------------------------|---------|
 | Quick health                 | `komando snippet exec health TARGET` |
 | Any read-only shell command  | `komando host ssh exec TARGET --read-only -- 'COMMAND'` |
-| Logs                         | `komando logs TARGET --unit nginx --since 30m --grep 'error'` |
+| Logs                         | `komando snippet exec logs TARGET --var unit=nginx` · other logs: `komando host ssh exec TARGET --sudo -- journalctl --no-pager -u nginx --since '30m ago'` |
 | Service state (structured)   | `komando snippet exec svc-status TARGET --var unit=nginx` · all services: `komando snippet exec svc-list TARGET` |
 | File content                 | `komando host ssh exec TARGET --read-only -- cat /etc/nginx/nginx.conf` |
 | Ports / connectivity         | `komando host ssh exec TARGET --read-only -- ss -tln` · `komando host ssh exec TARGET -- nc -z -w 3 db 5432` |
-| Containers                   | `komando docker ps TARGET` · `komando logs TARGET --container api --since 10m` |
+| Containers                   | `komando docker ps TARGET` · `komando snippet exec docker-logs TARGET --var container=api` |
 | Docker disk space            | `komando docker prune TARGET --older-than 30d --dry-run` (lists what goes, with sizes) |
 | Clusters                     | `komando cluster kubernetes raw CONN -- get pods -A` · `komando cluster kubernetes raw CONN -- logs deploy/api` |
 | More diagnostics             | `komando snippet list`, then `komando snippet exec NAME TARGET` |
@@ -318,14 +319,13 @@ server. A run on several servers (`@web`), with `--pty` or on Windows is not in
 a session: run it once per server, or without `--pty`, to get one. A session
 that dropped with the connection is read on with `--attach`, never run again.
 
-Security patching is the exception: `komando pkg upgrade TARGET --security`
-(after `pkg security TARGET --refresh` and a `--dry-run`) installs only
-security updates, one server at a time, compares running containers,
-failed units, pending updates and reboot state before and after, and stops
-the round on an unexpected change (`UNEXPECTED_CHANGE`). The upgrade runs
-detached on the server and komando waits up to 30 minutes per server, so do
-not wrap it in a session. It never reboots: report `reboot_required` and
-`services_need_restart` to the human.
+Security patching is two steps: read what is pending with
+`komando snippet exec pkg-security-refresh TARGET` (the security updates and
+the server's state: running containers, failed units, pending updates and
+reboot state), then install them with the server's package manager through
+`komando host ssh exec TARGET --sudo -- ...`, one server at a time, and read
+`pkg-security` again after each. komando never reboots: report
+`reboot_required` and `services_need_restart` to the human.
 
 A process started with `&` inside `komando host ssh exec` ends with that command.
 Anything that must keep running (a temporary web server, a watcher) is the

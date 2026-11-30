@@ -1,7 +1,6 @@
 package cli
 
 import (
-	"context"
 	"net"
 	"strings"
 	"testing"
@@ -29,98 +28,28 @@ func TestSvcStatusFindsMissingUnitsAndNoSystemd(t *testing.T) {
 	}
 }
 
-func TestLogOptsCheck(t *testing.T) {
-	bad := []logOpts{
-		{unit: "a", file: "/b"},
-		{file: "/b", container: "c"},
-		{lines: -1},
-		{file: "/b", since: "-1h"},
-		{priority: "loud"},
-		{priority: "err..loud"},
-		{file: "/b", priority: "err"},
-		{follow: true, until: "now"},
-		{timestamps: true},                // the journal has its own times
-		{unit: "nginx", timestamps: true}, // --timestamps is for containers
-		{file: "/b", timestamps: true},
+// The journal snippet turns the preflight marker and journalctl's own
+// words into typed errors.
+func TestJournalResult(t *testing.T) {
+	if _, e := journalResult(&sshx.RunResult{Stdout: "#komando:no-systemd\n"}); e == nil || e.Code != "NO_SYSTEMD" {
+		t.Errorf("no systemd: %v", e)
 	}
-	for _, o := range bad {
-		if err := o.check(); err == nil || !strings.Contains(err.Error(), "USAGE") {
-			t.Errorf("%+v must be a usage error, got %v", o, err)
-		}
-	}
-	good := []logOpts{{unit: "nginx", priority: "err"}, {priority: "3"}, {priority: "err..warning"}, {container: "api", since: "10m", follow: true}, {lines: 0}}
-	for _, o := range good {
-		if err := o.check(); err != nil {
-			t.Errorf("%+v: %v", o, err)
-		}
-	}
-}
-
-// docker logs only turns its second word into --container: the flags are
-// the ones of logs, --sudo included.
-func TestLogsAliases(t *testing.T) {
-	invHome(t)
-	run := func(args ...string) map[string]any {
-		t.Helper()
-		d := mustRun(t, append(args, "--dry-run")...)
-		w, _ := d["would_run"].([]any)
-		if len(w) != 1 {
-			t.Fatalf("%v: %v", args, d)
-		}
-		return w[0].(map[string]any)
-	}
-	for _, c := range []struct {
-		args []string
-		cmd  string
-		sudo bool
-	}{
-		{[]string{"docker", "logs", "u@10.9.9.9", "api", "--sudo", "-n", "5"}, "docker logs --tail 5 'api' 2>&1", true},
-		{[]string{"logs", "u@10.9.9.9", "--container", "api", "--sudo", "-n", "5"}, "docker logs --tail 5 'api' 2>&1", true},
-		{[]string{"docker", "logs", "u@10.9.9.9", "api", "--timestamps", "-n", "5"}, "docker logs --timestamps --tail 5 'api' 2>&1", false},
-		{[]string{"logs", "u@10.9.9.9", "--unit", "nginx", "-p", "err"}, "journalctl --no-pager -o short-iso -u 'nginx' -p 'err' -n 200", false},
-	} {
-		w := run(c.args...)
-		if !strings.HasSuffix(w["remote_command"].(string), c.cmd) || w["sudo"] != c.sudo {
-			t.Errorf("%v: %v", c.args, w)
-		}
-	}
-	wantCode(t, "USAGE", "docker", "logs", "u@10.9.9.9", "api", "-p", "err")
-}
-
-func TestLogsPreflightAndResult(t *testing.T) {
-	o := &logOpts{file: "/var/log/x.log", lines: 5}
-	c, err := o.build()
-	if err != nil || !strings.HasPrefix(c, "[ -e '/var/log/x.log' ]") || !strings.Contains(c, "tail -n 5") {
-		t.Fatalf("file command: %q %v", c, err)
-	}
-	for m, want := range map[string]string{"no-file": "FILE_NOT_FOUND", "no-read": "PERMISSION_DENIED", "no-systemd": "NO_SYSTEMD"} {
-		if _, e := o.result(&sshx.RunResult{Stdout: "#komando:" + m + "\n"}); e == nil || e.Code != want {
-			t.Errorf("%s: %v", m, e)
-		}
-	}
-	j := &logOpts{unit: "ssh", lines: 10}
-	if _, e := j.result(&sshx.RunResult{Stderr: "No journal files were found.\n"}); e == nil || e.Code != "NO_JOURNAL" || e.Exit != 3 {
+	if _, e := journalResult(&sshx.RunResult{Stderr: "No journal files were found.\n"}); e == nil || e.Code != "NO_JOURNAL" || e.Exit != 3 {
 		t.Fatalf("empty journal: %v", e)
 	}
-	d, e := j.result(&sshx.RunResult{Stdout: "line\n", Stderr: "Hint: You are currently not seeing messages from other users and the system."})
+	d, e := journalResult(&sshx.RunResult{Stdout: "line\n", Stderr: "Hint: You are currently not seeing messages from other users and the system."})
 	if w, ok := d.(opsWarnings); e != nil || !ok || len(w.warnings) != 1 {
 		t.Fatalf("journal without sudo must warn: %v %v", d, e)
 	}
-	f := &logOpts{unit: "ssh", lines: 10, follow: true, since: "-5m"}
-	if c, _ := f.build(); !strings.Contains(c, "-f --since '-5m'") && !strings.Contains(c, "--since '-5m'") {
-		t.Fatalf("--since with -f: %q", c)
-	}
-	if c, _ := f.build(); strings.Contains(c, "#komando:") {
-		t.Fatalf("a followed stream is checked before, not inside: %q", c)
+	if d, e := journalResult(&sshx.RunResult{Stdout: "line\n"}); e != nil || d != "line\n" {
+		t.Fatalf("a plain journal: %v %v", d, e)
 	}
 }
 
 func TestParseUpgrades(t *testing.T) {
 	cases := []struct{ pm, in, name, from, to string }{
 		{"apt", "tzdata/stable 2026f-0 all [upgradable from: 2026e-0]", "tzdata", "2026e-0", "2026f-0"},
-		{"apt", "Inst tzdata [2026e-0] (2026f-0 Debian:13/stable [all])", "tzdata", "2026e-0", "2026f-0"},
 		{"apk", "busybox-1.37.0-r20 x86_64 {busybox} (GPL-2.0-only) [upgradable from: busybox-1.37.0-r19]", "busybox", "1.37.0-r19", "1.37.0-r20"},
-		{"apk", "(1/2) Upgrading musl (1.2.5-r10 -> 1.2.5-r13)", "musl", "1.2.5-r10", "1.2.5-r13"},
 		{"dnf", "openssl.x86_64    1:3.0.7-28.el9    baseos", "openssl", "", "1:3.0.7-28.el9"},
 		{"zypper", "v | Main | curl | 8.0-1 | 8.1-1 | x86_64", "curl", "8.0-1", "8.1-1"},
 		{"pacman", "curl 8.0-1 -> 8.1-1", "curl", "8.0-1", "8.1-1"},
@@ -134,42 +63,16 @@ func TestParseUpgrades(t *testing.T) {
 }
 
 func TestPkgUpgradableIndexAge(t *testing.T) {
-	d, e := pkgUpgradableResult(&sshx.RunResult{Stderr: "# package-manager: apt\n# index-age: 259200\n"}, false)
+	d, e := pkgUpgradableResult(&sshx.RunResult{Stderr: "# package-manager: apt\n# index-age: 259200\n"})
 	w, ok := d.(opsWarnings)
-	if e != nil || !ok || !strings.Contains(w.warnings[0], "--refresh") || w.data.(pkgUpgradable).IndexAge != "3d" {
+	if e != nil || !ok || !strings.Contains(w.warnings[0], "pkg-security-refresh") || w.data.(pkgUpgradable).IndexAge != "3d" {
 		t.Fatalf("stale index: %+v %v", d, e)
 	}
-	if d, _ := pkgUpgradableResult(&sshx.RunResult{Stderr: "# index-age: 259200\n"}, true); func() bool { _, ok := d.(opsWarnings); return ok }() {
-		t.Fatal("no warning right after --refresh")
+	if d, _ := pkgUpgradableResult(&sshx.RunResult{Stderr: "# index-age: 3600\n"}); func() bool { _, ok := d.(opsWarnings); return ok }() {
+		t.Fatal("no warning for a fresh index")
 	}
-	if d, _ := pkgUpgradableResult(&sshx.RunResult{Stderr: "# index-age: never\n"}, false); func() bool { _, ok := d.(opsWarnings); return !ok }() {
+	if d, _ := pkgUpgradableResult(&sshx.RunResult{Stderr: "# index-age: never\n"}); func() bool { _, ok := d.(opsWarnings); return !ok }() {
 		t.Fatal("a never refreshed index must warn")
-	}
-}
-
-func TestPkgChangeResult(t *testing.T) {
-	out := "#komando:before\ntree\t-\nbash\t5.2\n#komando:after\ntree\t2.1\nbash\t5.2\n"
-	d, e := pkgChangeResult(tcl, "install", []string{"tree", "bash"}, &sshx.RunResult{Stdout: out})
-	res := d.(pkgChange)
-	if e != nil || !res.Changed || res.Packages[0].State != "installed" || res.Packages[1].State != "already installed" {
-		t.Fatalf("install: %+v %v", res, e)
-	}
-	none := "#komando:before\nnope\t-\n#komando:after\nnope\t-\n"
-	_, e = pkgChangeResult(tcl, "install", []string{"nope"}, &sshx.RunResult{Stdout: none, ExitCode: 100, Stderr: "E: Unable to locate package nope"})
-	if e == nil || e.Code != "PACKAGE_NOT_FOUND" || e.Exit != 3 || !strings.Contains(e.Message, "nope") {
-		t.Fatalf("unknown package: %v", e)
-	}
-	d, e = pkgChangeResult(tcl, "remove", []string{"nope"}, &sshx.RunResult{Stdout: none})
-	if e != nil || d.(pkgChange).Changed || d.(pkgChange).Packages[0].State != "not installed" {
-		t.Fatalf("removing a missing package is a no-op: %+v %v", d, e)
-	}
-	up := "#komando:before\na\t1\nb\t1\n#komando:after\na\t2\nb\t1\n"
-	d, _ = pkgChangeResult(tcl, "upgrade", nil, &sshx.RunResult{Stdout: up})
-	if p := d.(pkgChange).Packages; len(p) != 1 || p[0].Name != "a" || p[0].From != "1" || p[0].Version != "2" {
-		t.Fatalf("upgrade diff: %+v", p)
-	}
-	if s := pkgChangeScript("remove", []string{"tree"}, true); !strings.Contains(s, `$2 != "-"`) || !strings.Contains(s, "#komando:after") {
-		t.Fatalf("remove script: %s", s)
 	}
 }
 
@@ -233,14 +136,13 @@ func TestFlagUsageHasNoBackticks(t *testing.T) {
 			walk(sub)
 		}
 	}
-	for _, root := range []func() *cobra.Command{vpnCmd, pkgCmd, logsCmd} {
+	for _, root := range []func() *cobra.Command{vpnCmd} {
 		walk(root())
 	}
 }
 
 func TestJournalWithoutPermissionSaysSudo(t *testing.T) {
-	j := &logOpts{unit: "t-svc"}
-	_, e := j.result(&sshx.RunResult{ExitCode: 1, Stderr: "Hint: You are currently not seeing messages from other users and the system.\nNo journal files were opened due to insufficient permissions.\n"})
+	_, e := journalResult(&sshx.RunResult{ExitCode: 1, Stderr: "Hint: You are currently not seeing messages from other users and the system.\nNo journal files were opened due to insufficient permissions.\n"})
 	if e == nil || e.Code != "JOURNAL_PERMISSION" || !strings.Contains(e.Hint, "--sudo") {
 		t.Fatalf("got %+v", e)
 	}
@@ -386,39 +288,12 @@ func TestDockerSudoRefusal(t *testing.T) {
 	}
 }
 
-// pkg rm is pkg.rm everywhere (envelope, audit, Windows refusal), not the
-// package managers' "remove", and a missing package is the usual usage
-// error that names the Use line.
-func TestPkgRmIsPkgRm(t *testing.T) {
-	setHome(t, t.TempDir())
-	t.Setenv("KOMANDO_VAULT_PASS", "test")
-	if err := store.Update(store.Save(), func(st *store.State) error {
-		st.Hosts["web1"] = &store.Host{Name: "web1", Address: "10.255.255.1", User: "deploy"}
-		st.Hosts["win1"] = &store.Host{Name: "win1", Address: "10.255.255.4", User: "admin", OS: "windows"}
-		return nil
-	}); err != nil {
-		t.Fatal(err)
-	}
-	defer func() { setGate(tcl, false, gateDryRun) }()
-	o := captureOutput(t, func() error { return runRoot(t, "-o", "json", "--dry-run", "pkg", "rm", "web1", "telnet") })
-	if !strings.Contains(o, `"command":"pkg.rm"`) || !strings.Contains(o, `"remote_command":"pkg rm telnet"`) {
-		t.Errorf("dry run: %s", o)
-	}
-	setGate(tcl, false, gateDryRun)
-	if e := toErr(runRoot(t, "-o", "json", "pkg", "rm", "win1", "telnet")); e == nil || !strings.Contains(e.Message, "pkg rm does not work on Windows") {
-		t.Errorf("windows: %v", e)
-	}
-	if e := toErr(runRoot(t, "-o", "json", "pkg", "install", "web1")); e == nil || e.Code != "USAGE" || !strings.Contains(e.Message, "usage: komando pkg install TARGET PACKAGE...") {
-		t.Errorf("missing package: %v", e)
-	}
-}
-
 // The Use lines name what each argument is, so help, usage errors and the
 // prompter's pickers can tell a container from an image.
 func TestDockerUseNamesTheArgument(t *testing.T) {
 	root := newRoot(tcl)
 	for path, word := range map[string]string{"start": "CONTAINER...", "stop": "CONTAINER...", "restart": "CONTAINER...",
-		"rm": "CONTAINER...", "pull": "IMAGE...", "logs": "CONTAINER", "exec": "CONTAINER"} {
+		"rm": "CONTAINER...", "pull": "IMAGE...", "exec": "CONTAINER"} {
 		c, _, err := root.Find([]string{"docker", path})
 		if err != nil {
 			t.Fatal(err)
@@ -445,8 +320,6 @@ func TestDockerContainerIsNeverAnOption(t *testing.T) {
 	for _, args := range [][]string{
 		{"--dry-run", "docker", "exec", "web1", "--", "--privileged", "-u", "root", "api", "sh"},
 		{"--dry-run", "docker", "exec", "web1", "--", "-e", "X=1", "api", "id"},
-		{"--dry-run", "logs", "web1", "--container=--details"},
-		{"--dry-run", "docker", "logs", "web1", "--", "--since=1h"},
 	} {
 		if e := toErr(runRoot(t, append([]string{"-o", "json"}, args...)...)); e == nil || e.Code != "USAGE" || !strings.Contains(e.Message, "is not a container name or ID") {
 			t.Errorf("%v: %v", args, e)
@@ -461,33 +334,14 @@ func TestDockerContainerIsNeverAnOption(t *testing.T) {
 	}
 }
 
-// Ctrl-C ends logs --follow: the lines so far are the result, exit 0,
-// not CANCELLED (it is how a person stops a follow, like --timeout).
-func TestFollowEndsCleanlyOnCtrlC(t *testing.T) {
-	s := startFakeServer(t)
-	lines := make([]string, 60)
-	for i := range lines {
-		lines[i] = "line\n"
-	}
-	s.reply(lines...)
-	// a command's context carries its call (a new server's key is pinned
-	// only for one)
-	ctx, cancel := context.WithCancel(withCall(context.Background(), tcl))
-	time.AfterFunc(400*time.Millisecond, cancel)
-	defer cancel()
-	err := runFleet(tcl, ctx, "logs", "dev", "tail -n 200 -F -- '/var/log/x'", nil, execOpts{stream: true, follow: true}, false)
-	if err != nil {
-		t.Fatalf("Ctrl-C on a follow: %v", err)
-	}
-}
-
-// pkg upgradable reads the system's package index (as root when sudo needs
-// no password), like facts and pkg security: dnf keeps a cache per user,
+// pkg-upgradable reads the system's package index (as root when sudo needs
+// no password), like facts and pkg-security: dnf keeps a cache per user,
 // and the login user's own listed 48 updates where root's listed 4.
 func TestPkgUpgradableReadsAsRootWhenItCan(t *testing.T) {
 	s := startFakeServer(t)
 	s.reply("")
-	_ = runRoot(t, "-o", "json", "pkg", "upgradable", "dev")
+	withSnippets(t, registered()...)
+	_, _ = snippetData(t, "pkg-upgradable", "dev")
 	ex := s.take()
 	if len(ex) == 0 || !strings.Contains(ex[0].cmd, `sudo -n true 2>/dev/null; then exec sudo -n sh -c `) {
 		t.Fatalf("upgradable: %v", ex)

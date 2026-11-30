@@ -20,7 +20,7 @@ var removedTyped = map[string]string{
 
 // removedCodes are the error codes only a removed command gave: no doc,
 // test or program text keeps one.
-var removedCodes = []string{"CERT_PROBLEMS", "NO_CERTIFICATE", "TLS_HANDSHAKE_FAILED", "NOTHING_TO_RENAME", "SECRET_MISMATCH", "SSH_AGENT_NEEDED", "SSH_AGENT_REFUSED", "VPN_NOT_FOR_OPENSSH", "DB_USER_IN_USE", "KILL_FAILED",
+var removedCodes = []string{"CERT_PROBLEMS", "NO_CERTIFICATE", "TLS_HANDSHAKE_FAILED", "NOTHING_TO_RENAME", "SECRET_MISMATCH", "SSH_AGENT_NEEDED", "SSH_AGENT_REFUSED", "VPN_NOT_FOR_OPENSSH", "DB_USER_IN_USE", "KILL_FAILED", "PACKAGE_NOT_FOUND", "UNEXPECTED_CHANGE",
 	"AMBIGUOUS_MATCH", "NO_MATCH", "BINARY_FILE", "VALIDATION_FAILED", "BACKUP_FAILED", "BACKUP_NOT_FOUND"}
 
 // removedGoneAllowed are the files that may still name a removed command: the
@@ -40,11 +40,17 @@ var removedGoneAllowed = map[string]bool{
 	"internal/cli/root_removed.go":                true,
 	"internal/cli/root_removed_test.go":           true,
 	"internal/cli/testdata/skill_schema_open.txt": true, // the names the text still owes (C698), as data
+	"internal/cli/testdata/contract_baseline.txt": true, // the keys of the last release, removed ones too (TestContractNumber)
 }
 
 // removedGoneRoots are the places that tell people or programs how to run
 // komando: program, tests, e2e scripts, docs, skills and goldens.
 var removedGoneRoots = []string{"cmd", "internal", "test", "docs", "skills", "README.md", "AGENTS.md", "CONTRIBUTING.md", "SECURITY.md", "CHANGELOG.md"}
+
+// removedProse is plain English that spells a removed command: "komando
+// logs in to a server" and "the stand-in komando logs its arguments" are
+// not the command logs. Those words are cut from a line before it is read.
+var removedProse = regexp.MustCompile(`komando logs (in|its)\b`)
 
 // removedForms are the two spellings of a removed command in text:
 // `komando net dns` or `$K net dns` (typed), and "net", "dns" (an argument
@@ -104,6 +110,7 @@ func TestRemovedGone(t *testing.T) {
 				return err
 			}
 			for n, line := range strings.Split(string(b), "\n") {
+				line = removedProse.ReplaceAllString(line, "")
 				for id, res := range forms {
 					for _, re := range res {
 						if matchesAtStart(re, line) {

@@ -164,11 +164,14 @@ type Envelope struct {
 	Meta    Meta   `json:"meta"`
 }
 
-// Contract is the version of komando's output contract: the envelope,
-// field names, error codes and exit codes. Within one contract, fields
-// and codes are only added, never renamed or removed; a breaking change
-// raises it (docs/design/principles.md, section 5).
-const Contract = 2
+// Contract is the version of komando's output contract: the envelope, the
+// field names, the error and exit codes and the command IDs. Within one
+// contract they are only added, never renamed or removed; a release that
+// removes or renames one raises it by one (docs/features/output.md, "Will my
+// scripts keep working?"). TestContractNumber holds it against the newest
+// release (internal/cli/testdata/contract_baseline.txt): the schema, the
+// fields of Meta and Error, and the data fields of the recorded answers.
+const Contract = 3
 
 type Meta struct {
 	Contract   int    `json:"contract"`

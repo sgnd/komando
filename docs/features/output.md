@@ -53,7 +53,7 @@ messages.
     "summary": { "total": 1, "ok": 0, "failed": 1, "failed_hosts": ["web1"] }
   },
   "error": { "code": "FAILED", "message": "server web1 failed", "hint": "…" },
-  "meta": { "contract": 2, "version": "…", "duration_ms": 211 }
+  "meta": { "contract": 3, "version": "…", "duration_ms": 211 }
 }
 ```
 
@@ -94,13 +94,50 @@ and the line komando prints before `shell` and similar commands is in
 
 ## Will my scripts keep working?
 
-Every JSON answer has `meta.contract`. Within a contract, komando only adds
-fields, error codes and exit codes to the JSON envelope; it never renames or
-removes them. Command and flag names are not part of the contract: komando
-is used internally for now, so a renamed command or flag keeps no old name,
-and the changelog lists each one. If the envelope ever has to change,
-`meta.contract` goes up and the
-[changelog](../../CHANGELOG.md) says what changed.
+Every JSON answer has `meta.contract`, and `komando schema` has it as
+`contract`. It is 3 since v0.19.0. Within one contract, komando only adds;
+it never renames or removes:
+
+| Part of the contract | Where it shows |
+|---|---|
+| The fields of the envelope, of `meta` and of `error` | every JSON answer |
+| The field names inside `data` | every JSON answer |
+| Error codes and exit codes | `error.code`, the process exit code, `komando schema` |
+| Command IDs | `command` in every answer, `commands[].path` in `komando schema` |
+| Global flags (`--dry-run`, `-o`, `--allow-dangerous`, …) | `global_flags` in `komando schema` |
+| The field names of `komando schema` itself | `komando schema` |
+
+Not part of it: the flags of a single command (read them from `komando schema`
+each time), text output, and the values in a field. komando is used
+internally for now, so a renamed command or flag keeps no old name, and the
+changelog lists each one.
+
+The rule for the number:
+
+- A release that removes or renames any part of the contract raises
+  `meta.contract` by one. A rename counts: the old name is gone.
+- The number moves only in a minor release (such as v0.19.0), never in a patch.
+- The changelog lists each removed or renamed part under Breaking, with
+  its replacement.
+- A part may go without a new number only when it never worked; the test
+  that holds the number lists it with that reason.
+- A test holds the number against the newest release: what `komando schema`
+  lists, the fields of `meta` and `error`, and the field names inside `data`
+  of the answers the shape test records (about 50 commands). It fails when
+  something the release had is gone and the number did not move, and when
+  the release did not record its own list. The fields inside `data` of the
+  other commands are checked in review
+  ([command standard](../design/command-standard.md)).
+
+A script or app checks `meta.contract` against the number it was written
+for: the same number means everything it reads is still there; a higher one
+means read the changelog first.
+
+| Contract | Since | What changed |
+|---|---|---|
+| 3 | v0.19.0 | the commands `fs`, `pkg`, `docker` and `logs` are gone |
+| 2 | v0.15.0 | one error code each; `error.thing` is gone |
+| 1 | v0.2.0 | the first contract |
 
 ## Reference: `komando schema`
 

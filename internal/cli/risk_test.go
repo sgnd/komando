@@ -168,14 +168,14 @@ var agentStops = []agentStop{
 func TestRiskPersonGains(t *testing.T) {
 	for _, line := range []string{
 		"copy ./site web1:/var/www --sync --delete",
-		"credential password remove db-pass", "pkg rm web1 nginx",
+		"credential password remove db-pass",
 	} {
 		if riskOfLine(strings.Fields(line)).typedWhat() == "" {
 			t.Errorf("%s: no typed name", line)
 		}
 	}
 	for _, line := range []string{
-		"copy ./site web1:/var/www --sync", "host ssh exec web1 -- uptime", "pkg upgrade web1 --security",
+		"copy ./site web1:/var/www --sync", "host ssh exec web1 -- uptime",
 		"host ssh edit web1 --port 2222", "group remove web web1",
 	} {
 		if r := riskOfLine(strings.Fields(line)); r.typedWhat() != "" {

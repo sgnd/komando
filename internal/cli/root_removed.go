@@ -2,7 +2,7 @@ package cli
 
 import "slices"
 
-// removedIDs are the commands step D of the v0.18.0 cut took out of the
+// removedIDs are the commands the cuts of v0.18.0 and v0.19.0 took out of the
 // tree (exec carries their jobs: capability.Replacements). Their entries
 // leave cmdKeys and every table keyed by command ID, and the rows of their
 // keys leave riskRows, so no table names a command that is gone
@@ -26,10 +26,14 @@ var removedIDs = []string{
 	"svc", "svc.daemon-reload", "svc.disable", "svc.enable", "svc.list", "svc.logs", "svc.reload",
 	"svc.restart", "svc.start", "svc.status", "svc.stop",
 	"user", "user.add", "user.list", "user.lock", "user.rm", "user.unlock",
+	"pkg", "pkg.install", "pkg.installed", "pkg.rm", "pkg.security", "pkg.update", "pkg.upgradable", "pkg.upgrade",
 	"recipe", // the noun is snippet now (cut step C8)
 	// the conn group: its verbs went with the last type that carries them
 	// (moveWhere), kinds moved to each provider's --help and schema (C488)
 	"conn", "conn.kinds",
+	// the logs command and its docker alias (v0.19.0): the logs and
+	// docker-logs snippets read what they read
+	"logs", "docker.logs",
 }
 
 func init() { dropRemoved(removedIDs) }

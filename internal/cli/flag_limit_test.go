@@ -11,11 +11,8 @@ import (
 // (S-3.3): each has --limit like every list/ls (S-5.8).
 var listToolWords = map[string]bool{
 	"komando docker ps": true, "komando docker images": true, "komando docker stats": true,
-	"komando pkg installed": true, "komando pkg upgradable": true,
 	"komando queue kafka consumer list": true, "komando queue nats consumer list": true, "komando queue pubsub consumer list": true,
 	"komando audit list": true,
-	// the log readers: the last N lines
-	"komando logs": true, "komando docker logs": true,
 }
 
 // TestStandardListLimit: every list command has --limit (S-5.8), the log

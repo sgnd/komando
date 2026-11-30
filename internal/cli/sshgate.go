@@ -64,16 +64,14 @@ var gateExec = syscall.Exec
 // change something, or "". The checks read flag values, which an old
 // spelling of a flag shares (flag_alias.go), so every spelling counts.
 var gateReadForm = map[safetyKey]func(c *cobra.Command) string{
-	{"host", "", "exec"}:              gateExecRead,
-	{"host", "docker", "exec"}:        needFlag("read-only"),
-	{"cluster", "", "exec"}:           needFlag("read-only"),
-	{"database", "", "query"}:         noFlag("write"),
-	{"cache", "", "raw"}:              noFlag("write"),
-	{"cluster", "", "raw"}:            noFlag("write"),
-	{"host", "package", "upgradable"}: noFlag("refresh"), // refreshes the package index
-	{"host", "package", "security"}:   noFlag("refresh"),
-	{"snippet", "", "exec"}:           gateRecipeWrites,
-	{"", "", "copy"}:                  gateCopyWrites,
+	{"host", "", "exec"}:       gateExecRead,
+	{"host", "docker", "exec"}: needFlag("read-only"),
+	{"cluster", "", "exec"}:    needFlag("read-only"),
+	{"database", "", "query"}:  noFlag("write"),
+	{"cache", "", "raw"}:       noFlag("write"),
+	{"cluster", "", "raw"}:     noFlag("write"),
+	{"snippet", "", "exec"}:    gateRecipeWrites,
+	{"", "", "copy"}:           gateCopyWrites,
 }
 
 // gateCopyWrites: copy reads only when it streams a file to the key's own
@@ -111,9 +109,7 @@ var gateNotForReadKey = map[safetyKey]string{
 // knows. A func says why the command as given writes here, or "".
 var gateOnServers = map[safetyKey]func(c *cobra.Command) string{
 	{"host", "", "exec"}: nil, {"snippet", "", "exec"}: nil,
-	{"", "", "copy"}:          gateLocalDst,
-	{"host", "file", "chmod"}: nil, {"host", "file", "mkdir"}: nil, {"host", "file", "mv"}: nil, {"host", "file", "replace"}: nil, {"host", "file", "restore"}: nil, {"host", "file", "rm"}: nil, {"host", "file", "write"}: nil,
-	{"host", "package", "install"}: nil, {"host", "package", "rm"}: nil, {"host", "package", "security"}: nil, {"host", "package", "update"}: nil, {"host", "package", "upgradable"}: nil, {"host", "package", "upgrade"}: nil,
+	{"", "", "copy"}:                 gateLocalDst,
 	{"credential", "key", "install"}: gateSetDefault, {"credential", "key", "uninstall"}: nil,
 	{"database", "", "query"}: nil, {"database", "", "restore"}: nil,
 	{"database", "user", "add"}: nil, {"database", "user", "edit"}: nil,

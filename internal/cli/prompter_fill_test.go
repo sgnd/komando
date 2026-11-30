@@ -34,25 +34,18 @@ func TestPromptFill(t *testing.T) {
 		want          string   // the filled line
 		shows         []string // on the screen
 	}{
-		{[]string{"logs"}, []string{"web1"}, "logs web1", []string{"TARGET: ", "web1", "prod1"}},
-		{[]string{"logs", "--since", "1h"}, []string{"1"}, "logs --since 1h prod1", nil},
+		{[]string{"host", "ssh", "show"}, []string{"web1"}, "host ssh show web1", []string{"NAME: ", "web1", "prod1"}},
+		{[]string{"host", "ssh", "show", "--dry-run"}, []string{"1"}, "host ssh show --dry-run prod1", nil},
 		{[]string{"database", "postgres", "query"}, []string{"select 1"}, "database postgres query app-db 'select 1'", []string{"Using app-db (the only one of your databases)", "SQL: "}},
 		{[]string{"database", "postgres", "query", "app-db", "--file", "q.sql"}, nil, "database postgres query app-db --file q.sql", nil}, // typed in full
 		{[]string{"host", "ssh", "exec", "--", "uptime"}, []string{"web1", "y"}, "host ssh exec web1 -- uptime", []string{"Run it? [y/N, d = --dry-run first]"}},
 		{[]string{"host", "ssh", "exec", "web1"}, []string{"df -h", "y"}, "host ssh exec web1 -- 'df -h'", []string{"COMMAND: "}},
-		{[]string{"pkg", "install", "prod1"}, []string{"htop"}, "pkg install prod1 htop", nil},                    // protected: the command asks, not Run it?
 		{[]string{"host", "ssh", "remove", "--dry-run"}, []string{"web1"}, "host ssh remove --dry-run web1", nil}, // a dry run runs at once
-		// easy to redo, no agent stop (OD-7), yet a person types what goes
-		{[]string{"pkg", "rm", "web1"}, []string{"nginx curl", "2"}, "pkg rm web1 nginx curl", []string{"This removes the packages.", "Type 2 (packages on web1) to continue"}},
 		// komando and csv have no usual file, so FILE is asked; the other
 		// sources read their usual file
 		{[]string{"import", "komando"}, []string{"backup.json", "y"}, "import komando backup.json", []string{"FILE: "}},
 		{[]string{"import", "csv"}, []string{"servers.csv", "y"}, "import csv servers.csv", []string{"FILE: "}},
 		{[]string{"import", "ssh-config"}, nil, "import ssh-config", nil},
-		// an alias, a plural noun or a global flag before the command is
-		// not counted as what goes
-		{[]string{"-o", "text", "pkg", "rm", "web1"}, []string{"nginx curl", "2"}, "-o text pkg rm web1 nginx curl", []string{"Type 2 (packages on web1) to continue"}},
-		{[]string{"packages", "rm", "web1"}, []string{"nginx curl", "2"}, "packages rm web1 nginx curl", []string{"Type 2 (packages on web1) to continue"}},
 	} {
 		drawn := promptFake(t, c.answers...)
 		got, err := promptFill(tcl, c.args)
@@ -84,8 +77,7 @@ func TestPromptFillCancel(t *testing.T) {
 	for _, c := range []struct{ args, answers []string }{
 		{[]string{"host", "ssh", "exec", "web1"}, []string{"reboot", "n"}},
 		{[]string{"host", "ssh", "exec", "web1"}, []string{"reboot", ""}}, // Enter is No
-		{[]string{"pkg", "rm", "web1"}, []string{"nginx", "web1"}},        // the wrong name
-		{[]string{"logs"}, nil}, // Ctrl-C at the first question
+		{[]string{"host", "ssh", "show"}, nil},                            // Ctrl-C at the first question
 	} {
 		promptFake(t, c.answers...)
 		got, err := promptFill(tcl, c.args)
@@ -111,8 +103,8 @@ func TestPromptFillPicks(t *testing.T) {
 	promptable = func(*call, string) bool { return true }
 	defer func() { promptable = saved }()
 	drawn := promptFake(t, "1")
-	got, err := promptFill(tcl, []string{"pkg", "installed"})
-	if err != nil || pickCommandLine(got) != "pkg installed prod1" || strings.Contains(drawn.String(), "Using") {
+	got, err := promptFill(tcl, []string{"test"})
+	if err != nil || pickCommandLine(got) != "test prod1" || strings.Contains(drawn.String(), "Using") {
 		t.Errorf("%v %v\n%s", got, err, drawn)
 	}
 	drawn = promptFake(t)
@@ -127,7 +119,7 @@ func TestPromptFillOnlyForAPerson(t *testing.T) {
 	saved := promptable
 	promptable = func(*call, string) bool { return false }
 	defer func() { promptable = saved }()
-	if got, err := promptFill(tcl, []string{"logs"}); err != nil || !slices.Equal(got, []string{"logs"}) {
+	if got, err := promptFill(tcl, []string{"host", "ssh", "show"}); err != nil || !slices.Equal(got, []string{"host", "ssh", "show"}) {
 		t.Errorf("%v %v", got, err)
 	}
 }

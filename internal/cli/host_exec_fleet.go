@@ -6,7 +6,6 @@ import (
 
 	"github.com/sgnd/komando/internal/cli/kit/term"
 	"github.com/sgnd/komando/internal/out"
-	"github.com/sgnd/komando/internal/store"
 )
 
 // The closing lines of a command that ran on servers. A person reads the
@@ -149,16 +148,4 @@ func withHost(host, msg string) string {
 		}
 	}
 	return host + ": " + msg
-}
-
-// followStatus is the status line of a log follow.
-func followStatus(cl *call, st *store.State, hosts []*store.Host) {
-	s := statusLine{What: "following logs", Target: strings.Join(hostNames(hosts), ", "), Tail: "Ctrl-C stops"}
-	if len(hosts) == 1 {
-		s.Route = hostRoute(st, hosts[0])
-	}
-	for _, h := range hosts {
-		s.Protected = s.Protected || protectedHost(st, h)
-	}
-	showStatus(cl, s)
 }

@@ -298,7 +298,7 @@ func TestSessionForOneUnixServer(t *testing.T) {
 		{"windows", "exec", []*store.Host{win}, o, false},
 		{"two servers", "exec", []*store.Host{unix, unix}, o, false},
 		{"pty", "exec", []*store.Host{unix}, pty, false},
-		{"not exec", "logs", []*store.Host{unix}, o, false},
+		{"not exec", "fs.cat", []*store.Host{unix}, o, false},
 		{"no session flags", "exec", []*store.Host{unix}, execOpts{}, false},
 	} {
 		if got := sessionFor(nil, tc.cmd, tc.hosts, tc.o, "x") != nil; got != tc.want {

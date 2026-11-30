@@ -3,7 +3,6 @@ package cli
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"sort"
 	"strings"
@@ -373,7 +372,7 @@ func systemdMissing(stdout string) *out.Error {
 }
 
 func errNoSystemd() *out.Error {
-	return out.Errf(out.ExitNotFound, "NO_SYSTEMD", "this server runs without systemd (a container?); read logs with `komando logs TARGET --file PATH` or `komando docker logs`",
+	return out.Errf(out.ExitNotFound, "NO_SYSTEMD", "this server runs without systemd (a container?); read logs with `komando host ssh exec TARGET -- tail -n 200 /var/log/...` or the docker-logs snippet",
 		"systemd is not running on this server")
 }
 
@@ -440,25 +439,4 @@ func soleHost(cl *call, target string) string {
 		return hosts[0].Name
 	}
 	return ""
-}
-
-// followEnded: Ctrl-C is how a person ends logs --follow, like --timeout,
-// so a follow cancelled that way is no error: what came so far is the
-// result, exit 0.
-func followEnded(ctx context.Context, follow bool, res []outcome) []outcome {
-	if !follow || !errors.Is(ctx.Err(), context.Canceled) {
-		return res
-	}
-	for i, r := range res {
-		if r.Err == nil {
-			continue
-		}
-		rr, _ := r.Value.(*sshx.RunResult)
-		if rr == nil {
-			rr = &sshx.RunResult{}
-		}
-		rr.ExitCode, rr.TimedOut = 0, false
-		res[i].Value, res[i].Err = rr, nil
-	}
-	return res
 }

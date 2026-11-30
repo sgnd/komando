@@ -229,7 +229,7 @@ are PowerShell through `exec`.
 
 | Works | Not yet |
 |-------|--------------------------------------|
-| `test`, `exec` (also `--script`), `shell`, the snippets `facts`, `svc-list` and `svc-status` | `pkg`, `logs`, `docker`, the other snippets |
+| `test`, `exec` (also `--script`), `shell`, the snippets `facts`, `svc-list` and `svc-status` | `docker`, the other snippets |
 | reading and changing files with PowerShell through `exec` (`Get-Content`, `Copy-Item`, `Remove-Item`) | `copy --sync` |
 | `copy` (single files) | exec sessions (a run on Windows has none), `copy -r` |
 | PowerShell through `exec` for services (`Start-Service`, `Stop-Service`, `Restart-Service`, `Set-Service`) | `--sudo`, `--pty`, `--mode`, `--owner` |

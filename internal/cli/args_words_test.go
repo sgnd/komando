@@ -15,8 +15,8 @@ func TestTargetKinds(t *testing.T) {
 	mustRun(t, "cluster", "kubernetes", "add", "prod-k8s", "kubernetes://10.0.0.20:6443", "--credential", "prod-k8s-kubeconfig")
 	root := newRoot(tcl)
 	for line, want := range map[string]string{
-		"host ssh exec": "Target (servers)", "pkg install": "Target (servers)",
-		"copy": "Source", "database postgres remove": "Target", "test": "Target",
+		"host ssh exec": "Target (servers)",
+		"copy":          "Source", "database postgres remove": "Target", "test": "Target",
 	} {
 		c, _, err := root.Find(shellWords(line))
 		if err != nil {

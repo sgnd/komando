@@ -36,7 +36,6 @@ var t3Cases = []struct {
 	{"credential.password.remove", "the name gsec", []string{"credential", "password", "remove", "gsec"}},
 	{"credential.token.remove", "the name gsec", []string{"credential", "token", "remove", "gsec"}}, // one saved value for both kinds until step E
 	{"credential.key.remove", "the name gkey", []string{"credential", "key", "remove", "gkey", "--delete-file"}},
-	{"pkg.rm", "the name openssh-server", []string{"pkg", "rm", "web1", "openssh-server"}},
 	{"copy", "the name web1", []string{"copy", "testdata", "web1:/tmp/x", "--sync", "--delete"}},
 	// what user rm, svc stop and user lock asked before the cut (D1): exec
 	// on a server that is not protected asks for its name

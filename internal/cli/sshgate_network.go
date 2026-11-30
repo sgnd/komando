@@ -43,17 +43,16 @@ type gateKey struct {
 // reaches a place the key names, or "".
 var gateNoNetwork = map[string]func(c *cobra.Command) string{
 	"audit": nil, "audit.verify": nil, "version": nil, "status": nil, "schema": nil, "guide": nil, "doctor": nil,
-	"list": nil, "test": nil, "logs": nil, "export": nil, "copy": nil, "ssh-gate.status": nil,
+	"list": nil, "test": nil, "export": nil, "copy": nil, "ssh-gate.status": nil,
 	"cache": nil, "cache.run": nil,
 	"queue": nil, "queue.describe": nil, "queue.groups": nil, "queue.info": nil, "queue.lag": nil, "queue.list": nil, "queue.peek": nil,
 	"cluster": nil, "cluster.run": nil,
 	"config": nil, "config.get": nil, "config.show": nil,
 	"db.dump": nil, "db.query": nil,
-	"docker": nil, "docker.images": nil, "docker.inspect": nil, "docker.logs": nil, "docker.ps": nil, "docker.stats": nil,
+	"docker": nil, "docker.images": nil, "docker.inspect": nil, "docker.ps": nil, "docker.stats": nil,
 	"group": nil, "group.list": nil, "group.show": nil,
 	"host": nil, "host.ca.list": nil, "host.list": nil, "host.show": nil, "host.test": nil,
 	"key": nil, "key.list": nil, "key.show": nil,
-	"pkg": nil, "pkg.installed": nil, "pkg.security": nil, "pkg.upgradable": nil,
 	"policy": nil, "policy.check": nil, "policy.list": nil, "policy.show": nil,
 	"snippet": nil, "recipe.list": nil, "snippet.show": nil,
 	"registry": nil, "registry.inspect": nil, "registry.list": nil,
@@ -146,7 +145,7 @@ komando computer, it says the command did not come through a key.`,
 // refuses (gateLocalTarget). Its rules, lettered as in the U107 note, are
 // in internal/cli/kit/gatehere: (a) nothing through the gate writes the
 // gate, the key files, a start file or komando's own files, by any name;
-// (d) only readings and the typed package and file-read commands
+// (d) only the gate's status and the version
 // run, exec is a shell and the dangerous tier is refused; (e) the system
 // log copy of each record; (f) nothing runs as root. Beside them, the read
 // limit: no read of another user's home, of ~/.ssh or of komando's own

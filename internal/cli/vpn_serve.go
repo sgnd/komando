@@ -154,7 +154,7 @@ func acceptLoop(ln net.Listener, logger *log.Logger, serve func(net.Conn)) {
 
 // sessionUse is how a session's server tells it is idle: no client that
 // logged in has a connection open, and none has for the vpn_idle setting.
-// A long connection (a shell, logs --follow, a tunnel) is use for as long
+// A long connection (a shell, a tunnel) is use for as long
 // as it stays open; counting only new logins cut it at vpn_idle.
 type sessionUse struct {
 	last   atomic.Int64 // unix seconds of the last login or close

@@ -38,7 +38,7 @@ func TestDangerousAsksAPerson(t *testing.T) {
 		name, answer string
 		args         []string
 	}{
-		{"pkg rm of an essential package", "openssh-server", []string{"pkg", "rm", "web1", "openssh-server"}},
+		{"host ssh exec rm -r", "web1", []string{"host", "ssh", "exec", "web1", "--", "rm", "-r", "/srv/app/old"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			invHome(t)

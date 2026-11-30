@@ -54,15 +54,14 @@ check "no VACUUM INTO a file here" SSH_GATE_REFUSED "$(kssh gate-rw "komando dat
 check "no change on a server at 127.0.0.1" SSH_GATE_REFUSED "$(kssh gate-rw komando host ssh exec gme -o json -- id | code || true)"
 # --read-only checks the words of a command, it is not a sandbox: no key, read-only or not, runs exec here
 check "no read-only exec on a server at 127.0.0.1" SSH_GATE_REFUSED "$(kssh gate-ro komando host ssh exec gme --read-only -o json -- id | code || true)"
-# nor a read there: logs --file would read any file here, a private key too
-check "no logs --file on a server at 127.0.0.1" SSH_GATE_REFUSED "$(kssh gate-ro "komando logs gme --file .ssh/authorized_keys --grep '^ssh' -o json" | code || true)"
+# nor a read there: a copy from the server would read any file here, a private key too
 check "no copy from a server at 127.0.0.1" SSH_GATE_REFUSED "$(kssh gate-ro komando copy gme:/etc/hostname - -o json | code || true)"
 gx komando database postgres add gxpg 'postgres://agent@db.example.com/app?host=127.0.0.1' -o json >/dev/null
 check "no change on a conn whose ?host= is 127.0.0.1" SSH_GATE_REFUSED "$(kssh gate-rw "komando database postgres query gxpg --write 'SELECT 1' -o json" | code || true)"
 check "no authorized_keys2" False "$(gx sh -c 'test -e /home/agent/.ssh/authorized_keys2 && echo True || echo False')"
 check "authorized_keys is as it was" "$AK0" "$(gx sha256sum /home/agent/.ssh/authorized_keys)"
 check "a read-only key reads" True "$(kssh gate-ro komando list -o json | mentions gx)"
-check "a read-only key changes nothing" SSH_GATE_READ_ONLY "$(kssh gate-ro komando pkg install gx htop -o json | code || true)"
+check "a read-only key changes nothing" SSH_GATE_READ_ONLY "$(kssh gate-ro komando group create gx-grp gx -o json | code || true)"
 check "exec without --read-only is not a read" SSH_GATE_READ_ONLY "$(kssh gate-ro komando host ssh exec gx -o json -- uptime | code || true)"
 # a read key stays off the network unless its line has --network
 check "ssh-gate status: a read key without network" "True False" "$(kssh gate-ro komando ssh-gate status -o json | jget 'str(d["data"]["read_only"]) + " " + str(d["data"]["network"])')"

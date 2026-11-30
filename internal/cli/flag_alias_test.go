@@ -96,11 +96,11 @@ func spellingAnswer(t *testing.T, id, flag, alias string) string {
 }
 
 // A new hidden spelling of a gate-read flag is refused by a read-only key
-// as the flag itself is: pkg upgradable --refresh under another name.
+// as the flag itself is: database query --write under another name.
 func TestAliasSpellingReachesGate(t *testing.T) {
 	for _, c := range []struct{ id, flag string }{
-		{"pkg.upgradable", "--refresh"}, {"database.postgres.query", "--write"}, {"cache.redis.raw", "--write"},
-		{"cluster.kubernetes.raw", "--write"}, {"pkg.security", "--refresh"},
+		{"database.postgres.query", "--write"}, {"cache.redis.raw", "--write"},
+		{"cluster.kubernetes.raw", "--write"},
 	} {
 		if got := spellingAnswer(t, c.id, c.flag, "old-spelling"); got != "SSH_GATE_READ_ONLY" {
 			t.Errorf("%s under a hidden spelling of %s: %q, want SSH_GATE_READ_ONLY", c.id, c.flag, got)
@@ -129,3 +129,17 @@ func TestFlagAliasSharesValue(t *testing.T) {
 		t.Errorf("spellings %v", got)
 	}
 }
+
+// flagAlias adds synonym as a hidden spelling of c's local flag now, sharing
+// its value. It panics when now is not a flag of c: that is a bug in
+// komando, found by every test that builds the command tree.
+func flagAlias(c *cobra.Command, synonym, now string) {
+	f := c.Flags().Lookup(now)
+	if f == nil {
+		panic("flagAlias: " + c.CommandPath() + " has no --" + now)
+	}
+	a := &pflag.Flag{Name: synonym, Usage: "same as --" + now, Value: f.Value, DefValue: f.DefValue,
+		NoOptDefVal: f.NoOptDefVal, Hidden: true, Annotations: map[string][]string{flagAliasOf: {now}}}
+	c.Flags().AddFlag(a)
+}
+
