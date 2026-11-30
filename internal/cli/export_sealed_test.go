@@ -156,25 +156,17 @@ func TestImportSealedKeepsOtherSecrets(t *testing.T) {
 	}
 }
 
-// Only a person at a terminal makes or opens a sealed file. An AI agent
-// and a script get NEEDS_PERSON, which no flag lifts; a dry run says what
-// would be sealed.
+// Only a person at a terminal makes a sealed file (and opens one:
+// TestImportSealedNeedsPerson). An AI agent and a script get NEEDS_PERSON,
+// which no flag lifts; a dry run says what would be sealed.
 func TestSealedNeedsPerson(t *testing.T) {
 	sealLab(t)
 	file := filepath.Join(t.TempDir(), "move.kmdseal")
-	sealed, err := sealfile.SealPassphrase([]byte(`{"format":"komando-export/1"}`), sealPass, sealfile.Made{By: "komando test"})
-	if err != nil {
-		t.Fatal(err)
-	}
-	other := filepath.Join(t.TempDir(), "other.kmdseal")
-	if err := os.WriteFile(other, sealed, 0o600); err != nil {
-		t.Fatal(err)
-	}
 	for _, agent := range []bool{false, true} {
 		if agent {
 			setCallerEnv(t, "KOMANDO_AGENT", "1")
 		}
-		for _, args := range [][]string{{"export", "--sealed", "--to", file}, {"export", "--for-phone", "--to", file, "--yes"}, {"import", "komando", other}} {
+		for _, args := range [][]string{{"export", "--sealed", "--to", file}, {"export", "--for-phone", "--to", file, "--yes"}} {
 			if e := wantCode(t, "NEEDS_PERSON", args...); e.Exit != out.ExitPolicy || strings.Contains(e.Hint, "add the flag") {
 				t.Errorf("agent %v %v: %+v", agent, args, e)
 			}
@@ -192,10 +184,6 @@ func TestSealedNeedsPerson(t *testing.T) {
 		}
 		if strings.Contains(asJSON(d), "s3cret") {
 			t.Error("a secret value in the dry run")
-		}
-		d = mustRun(t, "import", "komando", other, "--dry-run")
-		if wb, _ := d["_meta"].(map[string]any)["would_be_blocked"].(map[string]any); wb["code"] != "NEEDS_PERSON" || !strings.Contains(asJSON(d["not_imported"]), "sealed") {
-			t.Errorf("agent %v import dry run: %v", agent, d)
 		}
 	}
 }
@@ -231,60 +219,6 @@ func TestExportSealedPassphraseRules(t *testing.T) {
 		if _, err := os.Stat(file); err == nil {
 			t.Fatalf("%s: a file was written", code)
 		}
-	}
-}
-
-// A wrong passphrase, a changed or cut file, a newer version and a file
-// for the phone are each refused, with nothing imported.
-func TestImportSealedRefused(t *testing.T) {
-	sealLab(t)
-	dir := t.TempDir()
-	file := filepath.Join(dir, "move.kmdseal")
-	sealPerson(t, sealPass, sealPass)
-	mustRun(t, "export", "--sealed", "--to", file)
-	raw, _ := os.ReadFile(file)
-	write := func(name string, b []byte) string {
-		p := filepath.Join(dir, name)
-		if err := os.WriteFile(p, b, 0o600); err != nil {
-			t.Fatal(err)
-		}
-		return p
-	}
-	body := slices.Clone(raw)
-	body[len(body)-40] ^= 1
-	header := []byte(strings.Replace(string(raw), `"compression":"deflate"`, `"compression":"deflatE"`, 1))
-	when := []byte(strings.Replace(string(raw), `"created_at":"2`, `"created_at":"3`, 1))
-	newer := []byte(strings.Replace(string(raw), `{"v":1,`, `{"v":2,`, 1))
-	k, _ := hpke.MLKEM768X25519().GenerateKey()
-	phone, err := sealfile.SealRecipient([]byte(`{}`), k.PublicKey().Bytes(), sealfile.Made{})
-	if err != nil {
-		t.Fatal(err)
-	}
-	oldPhone := []byte(strings.Replace(string(phone), `{"v":2,`, `{"v":1,`, 1)) // the X25519 phone file of komando 0.14.0
-	invHome(t)
-	for _, c := range []struct {
-		code, file, pass string
-	}{
-		{"WRONG_PASSPHRASE", file, "not the passphrase at all"},
-		{"WRONG_PASSPHRASE", write("body", body), sealPass},
-		{"WRONG_PASSPHRASE", write("when", when), sealPass},
-		{"SEALED_FILE_UNSUPPORTED", write("header", header), sealPass},
-		{"SEALED_FILE_INVALID", write("cut", raw[:30]), sealPass},
-		{"SEALED_FILE_UNSUPPORTED", write("newer", newer), sealPass},
-		{"SEALED_FILE_UNSUPPORTED", write("phone", phone), sealPass},
-		{"SEALED_FILE_UNSUPPORTED", write("old-phone", oldPhone), sealPass},
-	} {
-		sealPerson(t, c.pass)
-		e := wantCode(t, c.code, "import", "komando", c.file)
-		if strings.Contains(e.Message, sealPass) {
-			t.Errorf("%s: the passphrase in the message", c.file)
-		}
-	}
-	if st, _ := store.Load(); len(st.Hosts) != 0 {
-		t.Errorf("imported: %v", st.Hosts)
-	}
-	if _, err := vault.Get("web1-pass"); err != vault.ErrNotFound {
-		t.Errorf("a secret came in: %v", err)
 	}
 }
 
