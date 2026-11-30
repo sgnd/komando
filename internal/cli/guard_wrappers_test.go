@@ -218,19 +218,21 @@ func TestGuardWrapperUnnamedProgram(t *testing.T) {
 func TestGuardWrapperLines(t *testing.T) {
 	home, _ := guardLineHome(t)
 	checkLines(t, home, home, []string{
-		`"$P" 'echo hi' 'cat ~/.ssh/id_ed25519'`,           // the second text of an unnamed program
-		`$(printf sh) -c 'cat ~/.ssh/id_ed25519'`,          // a program from a command output
-		"`printf sh` -c 'cat ~/.ssh/id_ed25519'",           // the same in backticks
-		"for p in echo cat; do $p ~/.ssh/id_ed25519; done", // the second program of a value
-		"sh -c -- 'cat ~/.ssh/id_ed25519'",                 // -- after -c
-		"sh -ec 'cat ~/.ssh/id_ed25519'",                   // -c in a cluster
-		"bash -o pipefail -c 'cat ~/.ssh/id_ed25519'",      // an option with a value before -c
-		"bash --rcfile /tmp/r -c 'cat ~/.ssh/id_ed25519'",  // a long option with a value
-		"script /tmp/log cat ~/.ssh/id_ed25519",            // BSD script FILE COMMAND
-		"script -q /tmp/log cat ~/.ssh/id_ed25519",         // its options first
-		"script -c 'cat ~/.ssh/id_ed25519' /tmp/log",       // script -c
-		"watch -n 1 cat ~/.ssh/id_ed25519",                 // watch's command
-		"watch -- cat ~/.ssh/id_ed25519",                   // after --
+		`"$P" 'echo hi' 'cat ~/.ssh/id_ed25519'`,            // the second text of an unnamed program
+		`$(printf sh) -c 'cat ~/.ssh/id_ed25519'`,           // a program from a command output
+		"`printf sh` -c 'cat ~/.ssh/id_ed25519'",            // the same in backticks
+		"for p in echo cat; do $p ~/.ssh/id_ed25519; done",  // the second program of a value
+		"sh -c -- 'cat ~/.ssh/id_ed25519'",                  // -- after -c
+		"sh -ec 'cat ~/.ssh/id_ed25519'",                    // -c in a cluster
+		"bash -o pipefail -c 'cat ~/.ssh/id_ed25519'",       // an option with a value before -c
+		"bash --rcfile /tmp/r -c 'cat ~/.ssh/id_ed25519'",   // a long option with a value
+		"script /tmp/log cat ~/.ssh/id_ed25519",             // BSD script FILE COMMAND
+		"script -q /tmp/log cat ~/.ssh/id_ed25519",          // its options first
+		"script -c 'cat ~/.ssh/id_ed25519' /tmp/log",        // script -c
+		"watch -n 1 cat ~/.ssh/id_ed25519",                  // watch's command
+		"watch -- cat ~/.ssh/id_ed25519",                    // after --
+		"watch -x sh -c 'cat ~/.ssh/id_ed25519'",            // -x runs the words, the text stays one word
+		"watch -n 1 --exec bash -c 'cat ~/.ssh/id_ed25519'", // --exec after an option with a value
 	}, true)
 	checkLines(t, home, home, []string{
 		`"$P" 'echo hi' 'echo there'`,
@@ -240,4 +242,23 @@ func TestGuardWrapperLines(t *testing.T) {
 		"bash -c 'echo hi'",
 		"watch -n 1 date",
 	}, false)
+}
+
+// A program word with several values runs each: one that reads a key is
+// refused though an earlier one (echo) reads nothing.
+func TestGuardWrapperEveryValueProgram(t *testing.T) {
+	home, _ := guardLineHome(t)
+	for _, c := range []struct {
+		progs []string
+		deny  bool
+	}{
+		{[]string{"echo", "cat"}, true},
+		{[]string{"cat", "echo"}, true},
+		{[]string{"echo", "printf"}, false},
+	} {
+		_, d := checkValuePrograms(tcl, "$p ~/.ssh/id_ed25519", lineVars{"p": c.progs}, home, home, 0)
+		if d.Deny != c.deny {
+			t.Errorf("$p as %q: deny=%v %q, want %v", c.progs, d.Deny, d.Reason, c.deny)
+		}
+	}
 }

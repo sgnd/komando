@@ -405,3 +405,52 @@ func TestGuardLocalWriteLines(t *testing.T) {
 		t.Errorf("tar into a lost folder: %q", d.Reason)
 	}
 }
+
+// A protected folder that does not exist yet is still protected when the
+// home is reached through a link and the path names the link's target:
+// neither the name nor the identity of a missing folder gives it away,
+// only the folder's real path.
+func TestGuardLocalWriteMissingFolderUnderHomeLink(t *testing.T) {
+	unixOnly(t, "symbolic links")
+	real := realPath(t.TempDir())
+	link := filepath.Join(t.TempDir(), "home")
+	if err := os.Symlink(real, link); err != nil {
+		t.Fatal(err)
+	}
+	accountHomeAt(t, link)
+	for _, p := range []string{
+		filepath.Join(real, ".azure", "config"),
+		filepath.Join(real, ".komando", "state.json"),
+		filepath.Join(link, ".azure", "config"),
+	} {
+		if got := localWriteProtected(tcl, p); got == "" {
+			t.Errorf("localWriteProtected(%s): allowed, want a refusal", p)
+		}
+	}
+}
+
+// A copy whose destination is a secret file is refused for what it
+// writes, though the source is no secret; each later file of perl -i is
+// checked, not only the first.
+func TestGuardLocalWriteSecretDestination(t *testing.T) {
+	home, _ := guardLineHome(t)
+	cwd := filepath.Join(home, "proj")
+	for _, c := range []struct {
+		base, why string
+		args      []string
+	}{
+		{"cp", "a private key", []string{"/tmp/notes", "~/.ssh/id_rsa"}},
+		{"cp", "a file that holds secrets", []string{"/tmp/notes", "/srv/app/.env"}},
+		{"install", "a credential store", []string{"-m", "600", "/tmp/notes", "~/.aws/credentials"}},
+		{"mv", "a file that holds secrets", []string{"/tmp/notes", "./.env"}},
+	} {
+		d := checkCopyInto(tcl, c.base, c.args, make([]bool, len(c.args)), lineVars{}, home, cwd)
+		if !d.Deny || !strings.Contains(d.Reason, c.why) {
+			t.Errorf("%s %q: deny=%v %q, want a refusal as %s", c.base, c.args, d.Deny, d.Reason, c.why)
+		}
+	}
+	args := []string{"-i", "-pe", "s/a/b/", "/tmp/ok.txt", filepath.Join(home, ".claude", "settings.json")}
+	if d := checkPartWriters(tcl, "perl", args, make([]bool, len(args)), lineVars{}, home, cwd); !d.Deny {
+		t.Errorf("perl -i with the hook settings as its second file: allowed")
+	}
+}
