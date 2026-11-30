@@ -112,7 +112,34 @@ func secretHomeFiles(cl *call, home string) []secretHomeFile {
 	for _, pl := range homePlaces(home, dotSecretNames...) {
 		l = append(l, secretHomeFile{pl, secretFileWhy}) // by name too (sensitiveName), and where a link leads
 	}
+	places := homePlaces(home, linkedFileRels()...)
+	for i, f := range linkedFiles {
+		if f.readWhy != "" {
+			l = append(l, secretHomeFile{places[i], f.readWhy})
+		}
+	}
 	return l
+}
+
+// linkedFiles are the files ssh, kubectl and the cloud tools read in a
+// protected folder of a home folder. A dotfiles repo often links one of
+// them on its own (~/.ssh a plain folder, ~/.ssh/config a link into
+// ~/dotfiles): the guard checks each where it really is too, for writes
+// always and for reads with readWhy, the reason secretPath gives for a read
+// by its name ("" when an agent may read it).
+var linkedFiles = []struct{ rel, readWhy string }{
+	{".ssh/config", ""}, {".ssh/known_hosts", ""}, {".ssh/authorized_keys", ""},
+	{".ssh/authorized_keys2", privateKeyWhy}, {".ssh/rc", privateKeyWhy}, {".ssh/environment", privateKeyWhy},
+	{".kube/config", credentialStoreWhy}, {".aws/config", credentialStoreWhy}, {".aws/credentials", credentialStoreWhy},
+}
+
+// linkedFileRels are the rels of linkedFiles.
+func linkedFileRels() []string {
+	rels := make([]string, len(linkedFiles))
+	for i, f := range linkedFiles {
+		rels[i] = f.rel
+	}
+	return rels
 }
 
 // The kinds of secretPath's reasons that readers act on. A reason for an
@@ -222,11 +249,12 @@ var writeProtectedDirs = []string{
 }
 
 // writeProtectedEntries are writeProtectedDirs, the home's secret dot files
-// (~/.npmrc holds a registry token) and the AI agents' hook settings files:
-// a hook settings file that is a link on its own (a dotfiles repo) leads
-// out of its agent's folder.
+// (~/.npmrc holds a registry token), linkedFiles and the AI agents' hook
+// settings files: a file that is a link on its own (a dotfiles repo) leads
+// out of its protected folder.
 func writeProtectedEntries() []string {
 	entries := append(slices.Clone(writeProtectedDirs), dotSecretNames...)
+	entries = append(entries, linkedFileRels()...)
 	for _, dir := range slices.Sorted(maps.Keys(hookSettingFiles)) {
 		for _, f := range hookSettingFiles[dir] {
 			entries = append(entries, dir+"/"+f)

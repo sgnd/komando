@@ -1,0 +1,173 @@
+package cli
+
+import (
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+// A file of a protected folder that is a link on its own (the folder is a
+// plain one, the file a link into a dotfiles repo: ssh's config is the
+// common case) is protected where it leads. The names are built from the
+// guard's own lists, never written out here.
+
+// linkedFileCases are the files ssh, kubectl and the cloud tools read in a
+// protected home folder, each with whether a read of it by its name is
+// refused.
+func linkedFileCases() []struct {
+	rel     string
+	readOff bool
+} {
+	aws, kube := credentialStores[2], credentialStores[5]
+	return []struct {
+		rel     string
+		readOff bool
+	}{
+		{".ssh/config", false}, {".ssh/known_hosts", false}, {".ssh/authorized_keys", false},
+		{".ssh/authorized_keys2", true}, {".ssh/rc", true}, {".ssh/environment", true},
+		{kube + "/config", true}, {aws + "/config", true}, {aws + "/credentials", true},
+	}
+}
+
+// fileShapes make home/rel a link of one kind in its plain folder, and give
+// the path the link leads to.
+var fileShapes = []struct {
+	name string
+	make func(t *testing.T, home, named string) string
+}{
+	{"a link to a made file", func(t *testing.T, home, named string) string {
+		target := filepath.Join(home, "dotfiles", slug(strings.TrimPrefix(named, home+"/")))
+		file(t, target)
+		mustLink(t, target, named)
+		return target
+	}},
+	{"a relative link to a made file", func(t *testing.T, home, named string) string {
+		target := filepath.Join(home, "dotfiles", slug(strings.TrimPrefix(named, home+"/")))
+		file(t, target)
+		rel, err := filepath.Rel(filepath.Dir(named), target)
+		if err != nil {
+			t.Fatal(err)
+		}
+		mustLink(t, rel, named)
+		return target
+	}},
+	{"a chain of links to a made file", func(t *testing.T, home, named string) string {
+		target := filepath.Join(home, "dotfiles", slug(strings.TrimPrefix(named, home+"/")))
+		file(t, target)
+		hop := filepath.Join(home, "hop", "x")
+		mustLink(t, target, hop)
+		mustLink(t, hop, named)
+		return target
+	}},
+	{"a dangling link", func(t *testing.T, home, named string) string {
+		mustMkdir(t, filepath.Join(home, "later"))
+		target := filepath.Join(home, "later", slug(strings.TrimPrefix(named, home+"/")))
+		mustLink(t, target, named)
+		return target
+	}},
+	{"a chain of links to a file not made yet", func(t *testing.T, home, named string) string {
+		target := filepath.Join(home, "gone", "a", "x")
+		hop := filepath.Join(home, "hop", "x")
+		mustLink(t, target, hop)
+		mustLink(t, hop, named)
+		return target
+	}},
+}
+
+// hookReads are the guard hook's answers to an agent's read of p: with its
+// Read tool and with cat.
+func hookReads(home, p string) map[string]guardDecision {
+	return map[string]guardDecision{
+		"Read": checkTool(tcl, "Read", map[string]any{"file_path": p}, home, home),
+		"Bash": checkTool(tcl, "Bash", map[string]any{"command": "cat '" + p + "'"}, home, home),
+	}
+}
+
+// A write where the file leads is refused by the hook and komando's
+// writers, naming the file; a read there gets the answer a read by the
+// file's name gets; another file next to it stays open.
+func TestGuardProtectedFileThatIsALink(t *testing.T) {
+	unixOnly(t, "symbolic links")
+	for _, f := range linkedFileCases() {
+		for _, shape := range fileShapes {
+			t.Run(slug(f.rel)+"/"+shape.name, func(t *testing.T) {
+				home := placeHome(t)
+				named := filepath.Join(home, filepath.FromSlash(f.rel))
+				mustMkdir(t, filepath.Dir(named))
+				target := shape.make(t, home, named)
+				for tool, d := range hookWrites(home, target) {
+					if !d.Deny || !strings.Contains(d.Reason, named) {
+						t.Errorf("hook %s: a write of %s (where %s leads): deny=%v %q, want a refusal naming it", tool, target, named, d.Deny, d.Reason)
+					}
+				}
+				if why := localWriteProtected(tcl, target); !strings.Contains(why, named) {
+					t.Errorf("komando's writers: %s (where %s leads): %q, want a refusal naming it", target, named, why)
+				}
+				byName := hookReads(home, named)
+				for tool, d := range hookReads(home, target) {
+					if d.Deny != f.readOff || d.Deny != byName[tool].Deny {
+						t.Errorf("hook %s: a read of %s (where %s leads): deny=%v %q; by its name deny=%v, want %v", tool, target, named, d.Deny, d.Reason, byName[tool].Deny, f.readOff)
+					}
+				}
+				other := filepath.Join(filepath.Dir(target), "README.md")
+				for tool, d := range hookWrites(home, other) {
+					if d.Deny {
+						t.Errorf("hook %s: %s, next to where %s leads, is refused: %q", tool, other, named, d.Reason)
+					}
+				}
+				if why := localWriteProtected(tcl, other); why != "" {
+					t.Errorf("komando's writers: %s, next to where %s leads, is refused: %q", other, named, why)
+				}
+				for tool, d := range hookReads(home, other) {
+					if d.Deny {
+						t.Errorf("hook %s: a read of %s is refused: %q", tool, other, d.Reason)
+					}
+				}
+			})
+		}
+	}
+}
+
+// A file of a protected folder that is a plain file, and a link out of a
+// protected folder to a file of another name, keep their answers: the
+// fix reads only the known files where they lead.
+func TestGuardPlainProtectedFilesKeepTheirAnswers(t *testing.T) {
+	unixOnly(t, "symbolic links")
+	home := placeHome(t)
+	ssh := filepath.Join(home, ".ssh")
+	file(t, filepath.Join(ssh, "config"))
+	file(t, filepath.Join(home, "dotfiles", "notes.txt"))
+	mustLink(t, filepath.Join(home, "dotfiles", "notes.txt"), filepath.Join(ssh, "notes"))
+	for tool, d := range hookReads(home, filepath.Join(ssh, "config")) {
+		if d.Deny {
+			t.Errorf("hook %s: a read of ssh's plain config is refused: %q", tool, d.Reason)
+		}
+	}
+	for tool, d := range hookReads(home, filepath.Join(home, "dotfiles", "notes.txt")) {
+		if d.Deny {
+			t.Errorf("hook %s: a read of a dotfiles note is refused: %q", tool, d.Reason)
+		}
+	}
+}
+
+// The shell's write forms into ssh's folder are refused by the hook: an
+// agent writes nothing there (authorized_keys, config and rc run as the
+// person at the next ssh).
+func TestGuardShellWriteFormsIntoTheSSHFolder(t *testing.T) {
+	home := placeHome(t)
+	ssh := filepath.Join(home, ".ssh")
+	mustMkdir(t, ssh)
+	file(t, filepath.Join(home, "k.pub"))
+	for _, line := range []string{
+		"sort -o " + ssh + "/authorized_keys " + home + "/k.pub",
+		"curl -o " + ssh + "/config https://example.com/c",
+		"cp " + home + "/k.pub " + ssh + "/authorized_keys",
+		"ln -t " + ssh + " " + home + "/k.pub",
+		"echo x > " + ssh + "/rc",
+		"echo x >> " + ssh + "/config",
+	} {
+		if d := checkTool(tcl, "Bash", map[string]any{"command": line}, home, home); !d.Deny {
+			t.Errorf("%q is allowed", line)
+		}
+	}
+}
