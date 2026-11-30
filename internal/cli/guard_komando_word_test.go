@@ -181,6 +181,31 @@ func TestKomandoLoopExceptionIsNarrow(t *testing.T) {
 	checkLines(t, home, home, []string{`for n in 1 2; do gh pr view $n -R sgnd/sso` + named + `; done`}, false)
 }
 
+// A loop variable stands for its word only as a whole word ($n, ${n},
+// "$n"): stuck to other text it can spell a word the guard refuses
+// (down$n with n=load is download, -$m with m=O is -O), so the line is read
+// as one with an expansion and refused.
+func TestKomandoLoopVariableStuckToTextIsRefused(t *testing.T) {
+	home, _ := komandoMissingHome(t)
+	const loops = `for n in load; do echo; done; for m in O; do echo; done; `
+	checkLines(t, home, home, []string{
+		loops + `gh release down$n v1 -$m ~/bin/komando -R x/y`,
+		loops + `gh release down${n} v1 -${m} ~/bin/komando -R x/y`,
+		loops + `gh release "down$n" v1 "-$m" ~/bin/komando -R x/y`,
+		loops + `gh release down"$n" v1 -"$m" ~/bin/komando -R x/y`,
+		`for n in ownload; do gh release d$n v1 -O ~/bin/komando -R x/y; done`,
+		`for m in O; do gh release download v1 -$m ~/bin/komando -R x/y; done`,
+		`for n in 1 2; do gh pr view x$n -R sgnd/sso; cat /tmp/x/komando; done`,
+	}, true)
+	// the whole-word forms stay allowed
+	checkLines(t, home, home, []string{
+		`for n in 1 2; do gh pr view $n -R sgnd/komando; done`,
+		`for n in 1 2; do gh pr view ${n} -R sgnd/komando; done`,
+		`for n in 1 2; do gh pr view "$n" -R sgnd/komando; done`,
+		`for n in 1 2; do gh pr view "${n}" -R sgnd/komando; done`,
+	}, false)
+}
+
 // A repository given to gh with -R or --repo names no file: a line that
 // holds one and a variable stays allowed in every spelling of the flag
 // (the lines main pins with a redirect are in TestKomandoRepoSlugNamesNoFile).
