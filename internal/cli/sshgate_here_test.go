@@ -75,10 +75,9 @@ func serverAnswer(t *testing.T, line string, key gateKey) (code, msg string) {
 func TestGateServerRules(t *testing.T) {
 	serverHome(t)
 	for _, line := range []string{
-		"komando pkg installed localhost", "komando pkg upgradable localhost", "komando pkg upgrade localhost", "komando logs localhost",
 		"komando fs cat localhost /etc/os-release", "komando fs list localhost ~/work", "komando fs stat localhost work/notes.txt",
 		"komando fs cat localhost ~/.profile", // a read of a start file changes nothing
-		"komando ssh-gate status -o json", "komando version", "komando pkg installed localhost --help",
+		"komando ssh-gate status -o json", "komando version", "komando logs localhost --help",
 	} {
 		if code, msg := serverAnswer(t, line, hereKey); code != "" {
 			t.Errorf("%q: refused %s (%s), want it allowed in server mode", line, code, msg)
@@ -116,21 +115,16 @@ func TestGateServerRules(t *testing.T) {
 		"komando fs write localhost ~/work/x --from -":      "only",
 		"komando copy - localhost:~/work/x":                 "only", // a write to a path rule a does not guard
 		"komando database postgres query pg 'select 1'":     "only",
-		"komando pkg installed web1":                        "not this server",
-		"komando pkg rm localhost openssh-server":           "dangerous",
+		"komando logs web1":                                 "not this server",
 		"komando fs cat localhost /etc/shadow --sudo":       "sudo",
 		// the read limit: no read of another home, ~/.ssh or komando's own folder
-		"komando fs cat localhost ~budi/.bash_history":    "budi",
-		"komando fs cat localhost ~/.ssh/id_ed25519":      ".ssh",
-		"komando logs localhost --file ~/.ssh/id_ed25519": ".ssh",
+		"komando fs cat localhost ~budi/.bash_history": "budi",
+		"komando fs cat localhost ~/.ssh/id_ed25519":   ".ssh",
 	} {
 		code, msg := serverAnswer(t, line, hereKey)
 		if code != "SSH_GATE_REFUSED" || !strings.Contains(msg, word) {
 			t.Errorf("%q: %s %q, want SSH_GATE_REFUSED naming %q", line, code, msg, word)
 		}
-	}
-	if code, _ := serverAnswer(t, "komando pkg upgrade localhost", hereReadKey); code != "SSH_GATE_READ_ONLY" {
-		t.Errorf("a read-only key upgrades packages: %s", code)
 	}
 }
 
@@ -165,7 +159,7 @@ func TestGateServerProtectsTheRealSSHFolder(t *testing.T) {
 // for a command its rules allow; every answer is audited with here.
 func TestGateServerRunsNothingYet(t *testing.T) {
 	serverHome(t)
-	ran, _, e := gateRun(t, "komando pkg installed localhost", "--name", "komando-phone-anna", "--here")
+	ran, _, e := gateRun(t, "komando logs localhost", "--name", "komando-phone-anna", "--here")
 	if ran != nil || e == nil || e.Code != "SSH_GATE_REFUSED" || !strings.Contains(e.Message, "own server yet") {
 		t.Errorf("ran %q, %+v", ran, e)
 	}

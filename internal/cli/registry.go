@@ -440,8 +440,8 @@ registry's garbage collection.`,
 // importDocker reads ~/.docker/config.json: inline auths, and credential
 // helpers (docker-credential-*) when the config names one. A cloud
 // registry whose docker login is a short-lived token (Amazon ECR, Google
-// with gcloud, Azure with az acr login) is added without it: komando logs
-// in with the cloud login each time, so the conn does not die in hours.
+// with gcloud, Azure with az acr login) is added without it: komando
+// logs in with the cloud login each time, so the conn does not die in hours.
 func importDocker(cl *call, path string) (*importPlan, error) {
 	b, err := readSource(cl, path)
 	if err != nil {

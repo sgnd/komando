@@ -9,7 +9,7 @@ var (
 		"login aws",
 		"logout aws", // login aws's other half: aws names the cloud, not a verb
 	}
-	// S-3.2: key revoke pairs with key deploy, pkg rm with pkg install
+	// S-3.2: key revoke pairs with key deploy
 	allowPairs = []string{
 		"cluster kubernetes tunnel start/stop", // tunnel list and stop are new code (State New): not mounted yet
 		// a database user is removed with SQL through query --write, not a
@@ -19,7 +19,6 @@ var (
 		"database oracle user add|create/rm",
 		"database postgres user add|create/rm",
 		"database sqlserver user add|create/rm",
-		"pkg install/uninstall",
 	}
 	// S-5.1 exceptions: --config a file on vpn add, KEY=VALUE on queue create;
 	// --new a bool on credential password add (create only), the replacement text on fs replace
@@ -30,9 +29,7 @@ var (
 	// S-5.11: flags whose usage text still differs per command
 	allowSharedUsage = []string{
 		"--no-sudo",
-		"--since",
 		"--sudo",
-		"--until",
 	}
 	// S-5.5
 	allowNegatives = []string{}
@@ -49,7 +46,6 @@ var (
 		"doctor",
 		"fs replace dry-run",
 		"fs stat",
-		"pkg installed",
 		"ssh-gate",
 		"version",
 	}
@@ -71,8 +67,6 @@ var (
 		"copy",
 		"host ssh shell",
 		"host winrm shell",
-		"pkg security",
-		"pkg upgradable",
 		"snippet exec",
 		"credential run",
 	}

@@ -85,7 +85,6 @@ func TestStandardShorthands(t *testing.T) {
 		n := path[strings.LastIndex(path, " ")+1:]
 		return n == "add" || n == "edit" || n == "import"
 	}
-	logStreamers := []string{"logs"}
 	// letter -> long flag -> where it may be (nil: everywhere)
 	table := map[string]map[string]func(path string) bool{
 		"o": {"output": nil}, "P": {"parallel": nil}, "y": {"yes": nil}, "h": {"help": nil},
@@ -97,15 +96,13 @@ func TestStandardShorthands(t *testing.T) {
 		"c": {"container": nil, "cmd": func(p string) bool { return in(p, "host ssh exec", "host winrm exec") }},
 		"C": {"dir": nil, "comment": func(p string) bool { return in(p, "credential key create") }},
 		"e": {"env": nil},
-		"f": {"follow": func(p string) bool { return in(p, logStreamers...) }, "file": func(p string) bool { return !in(p, logStreamers...) }},
+		"f": {"file": nil},
 		"g": {"group": editOrAdd},
 		"l": {"selector": cluster},
 		"n": {"namespace": cluster, "limit": func(p string) bool { return !cluster(p) && !in(p, "storage s3 object delete") }},
-		"p": {"parents": func(p string) bool { return in(p, "copy", "fs write", "fs replace", "fs mkdir") },
-			"priority": func(p string) bool { return in(p, "logs") }},
+		"p": {"parents": func(p string) bool { return in(p, "copy", "fs write", "fs replace", "fs mkdir") }},
 		"r": {"recursive": nil}, "s": {"sudo": nil},
 		"t": {"tag": editOrAdd},
-		"u": {"unit": func(p string) bool { return in(p, "logs") }}, // the logs family
 		"b": {"bits": func(p string) bool { return in(p, "credential key create") }},
 		"D": {"dynamic": func(p string) bool { return in(p, "host ssh tunnel start") }},
 		"L": {"local": func(p string) bool { return in(p, "host ssh tunnel start") }},

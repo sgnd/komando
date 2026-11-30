@@ -211,11 +211,8 @@ func TestSnippetSamplesMatchGoldens(t *testing.T) {
 // previewReads are the command lines a written rule rates as reads where
 // the static rating of a line gives the worst case: a dry-run preview
 // that only reads (rule 3.8, decided by the chief with apps N9, accepted
-// in Audit's delta read), and a command whose tier depends on a flag
-// without it (rule 3.1: --refresh makes pkg upgradable and pkg security a
-// change, and pkg-security-refresh keeps the change).
-var previewReads = map[string]bool{"fs write --dry-run": true,
-	"pkg upgradable": true, "pkg security": true}
+// in Audit's delta read).
+var previewReads = map[string]bool{"fs write --dry-run": true}
 
 // notWeaker says why b is weaker than the command it replaces, or "".
 func notWeaker(b snippet.Builtin) string {
@@ -291,23 +288,23 @@ func TestSnippetNotWeaker(t *testing.T) {
 		}
 	}
 	install := sampleSvcStatus
-	install.Replaces = "pkg install"
+	install.Replaces = "host ssh remove"
 	if notWeaker(install) == "" {
-		t.Error("a read snippet replacing pkg install passed")
+		t.Error("a read snippet replacing host ssh remove passed")
 	}
 	install.Tier = capability.Change
 	if why := notWeaker(install); why != "" {
-		t.Errorf("a change snippet replacing pkg install: %s", why)
+		t.Errorf("a change snippet replacing host ssh remove: %s", why)
 	}
 	none := sampleSvcList
 	none.Replaces = "svc nosuchverb"
 	if notWeaker(none) == "" {
 		t.Error("a snippet replacing no command passed")
 	}
-	refresh := production("pkg-security-refresh")
-	refresh.Tier = capability.Read
-	if notWeaker(refresh) == "" {
-		t.Error("pkg-security-refresh at read tier passed: --refresh is a change")
+	// pkg is gone, so no rating is left to compare with: the refresh stays a
+	// change by its own tier (TestPkgRefreshIsAChange holds what that does)
+	if got := production("pkg-security-refresh").Tier; got != capability.Change {
+		t.Errorf("pkg-security-refresh is %v: --refresh is a change", got)
 	}
 	bare := sampleSvcList
 	bare.Checks = nil
@@ -917,26 +914,32 @@ func TestSnippetLogsGoldens(t *testing.T) {
 	}
 }
 
-// logs fails as today's command does on the same server answer, and its
-// permission hint points to the command, never to a group that reads every
-// log (as A-455-1 for docker).
-func TestSnippetLogsLikeTheCommand(t *testing.T) {
+// logs fails with a typed error on each answer a server gives, and its
+// permission hint points to a read as root with exec, never to a group
+// that reads every log (as A-455-1 for docker).
+func TestSnippetLogsErrors(t *testing.T) {
 	withSnippets(t, registered()...)
-	for name, step := range map[string]replayStep{
-		"no systemd": {stdout: "#komando:no-systemd\n"},
-		"permission": {stderr: "Hint: You are currently not seeing messages from other users and the system.\n      Users in groups 'adm', 'systemd-journal' can see all messages.\n      Pass -q to turn off this notice.\nNo journal files were opened due to insufficient permissions."},
-		"no journal": {stderr: "No journal files were found.\n"},
-		"empty":      {},
-		"failed":     {exit: 1, stdout: "a line\n"},
+	for name, c := range map[string]struct {
+		step replayStep
+		code string // "" is an answer without an error
+	}{
+		"no systemd": {replayStep{stdout: "#komando:no-systemd\n"}, "NO_SYSTEMD"},
+		"permission": {replayStep{stderr: "Hint: You are currently not seeing messages from other users and the system.\n      Users in groups 'adm', 'systemd-journal' can see all messages.\n      Pass -q to turn off this notice.\nNo journal files were opened due to insufficient permissions."}, "JOURNAL_PERMISSION"},
+		"no journal": {replayStep{stderr: "No journal files were found.\n"}, "NO_JOURNAL"},
+		"empty":      {replayStep{}, ""},
 	} {
 		t.Run(name, func(t *testing.T) {
-			likeTheCommand(t, step, []string{"logs", "dev", "--unit", "nginx"}, []string{"logs", "dev", "--var", "unit=nginx"})
+			startReplayServerWith(t, nil, c.step)
+			_, e := snippetData(t, "logs", "dev", "--var", "unit=nginx")
+			if c.code == "" && e != nil || c.code != "" && (e == nil || e.Code != c.code) {
+				t.Fatalf("got %+v, want code %q", e, c.code)
+			}
 		})
 	}
 	t.Run("permission hint", func(t *testing.T) {
 		startReplayServerWith(t, nil, replayStep{stderr: "No journal files were opened due to insufficient permissions."})
 		_, e := snippetData(t, "logs", "dev", "--var", "unit=nginx")
-		want := "the login user cannot read the system journal; run `komando logs TARGET --unit UNIT --sudo` (the command, which asks as it does today), or ask the person whether this user should read the whole journal"
+		want := "read it as root with `komando host ssh exec TARGET --sudo -- journalctl -u UNIT`, or ask the person whether this user should read the whole journal"
 		if e == nil || e.Code != "JOURNAL_PERMISSION" || e.Hint != want {
 			t.Fatalf("got %+v, want JOURNAL_PERMISSION with the hint %q (as Audit A-455-1)", e, want)
 		}
@@ -951,6 +954,12 @@ func TestSnippetLogsLikeTheCommand(t *testing.T) {
 		_ = json.Unmarshal(raw, &d)
 		if e != nil || len(d.Warnings) != 1 || !strings.Contains(d.Warnings[0], "only your own journal entries") || len(d.Result.Lines) != 1 {
 			t.Fatalf("got %v %s, want one line and the own-entries warning", e, raw)
+		}
+	})
+	t.Run("failed", func(t *testing.T) {
+		startReplayServerWith(t, nil, replayStep{exit: 1, stdout: "a line\n"})
+		if _, e := snippetData(t, "logs", "dev", "--var", "unit=nginx"); e == nil {
+			t.Fatal("a journal read that exits 1 must fail")
 		}
 	})
 	// a failed docker is COMMAND_FAILED, and what docker printed stays as the
@@ -1008,8 +1017,8 @@ func TestSnippetLogsValues(t *testing.T) {
 	}
 }
 
-// pkg-security and pkg-security-refresh run today's script cut before its
-// apply branch, and give today's row without host, ok and the apply fields.
+// pkg-security and pkg-security-refresh only list, and give today's row
+// without host, ok and the apply fields.
 func TestSnippetPkgSecurity(t *testing.T) {
 	withSnippets(t, registered()...)
 	for _, c := range []struct{ name, family string }{
@@ -1082,24 +1091,10 @@ func TestSnippetPkgSecurity(t *testing.T) {
 				t.Errorf("sent the apply branch or without sudo:\n%s", sent)
 			}
 			refresh := map[bool]string{true: "REFRESH=1", false: "REFRESH=0"}[c.name == "pkg-security-refresh"]
-			if !strings.HasPrefix(sent, "sudo -n sh -c 'ACTION=list "+refresh+" ") {
+			if !strings.HasPrefix(sent, "sudo -n sh -c '"+refresh+"\n") {
 				t.Errorf("sent without %s:\n%.80s", refresh, sent)
 			}
 		})
-	}
-}
-
-// The list script is today's script up to its apply branch, which it ends.
-func TestPkgSecListScriptIsTodaysUpToApply(t *testing.T) {
-	for _, refresh := range []bool{false, true} {
-		today, mine := pkgSecScript(false, refresh, true), pkgSecListScript(refresh)
-		cut := strings.TrimSuffix(mine, "exit 0\n")
-		if !strings.HasPrefix(today, cut) || cut == mine || !strings.HasPrefix(today[len(cut):], pkgSecApplyLine) {
-			t.Errorf("refresh=%v: the list script is not today's script cut at its apply line", refresh)
-		}
-		if hits := policy.Check(mine, nil); len(hits) > 0 {
-			t.Errorf("refresh=%v: the list script hits %v", refresh, hits)
-		}
 	}
 }
 
@@ -1113,7 +1108,7 @@ func TestSnippetPkgSecurityUnsupported(t *testing.T) {
 	}
 }
 
-// pkg-security fails as today's command does, and warns as it does when
+// pkg-security fails as it did, and warns (without promising a stop exec does not give) when
 // the updates would remove a package the server needs.
 func TestSnippetPkgSecurityFailsAndWarns(t *testing.T) {
 	withSnippets(t, registered()...)
@@ -1135,8 +1130,9 @@ func TestSnippetPkgSecurityFailsAndWarns(t *testing.T) {
 		Result pkgSecResult `json:"result"`
 	}
 	_ = json.Unmarshal(raw, &d)
-	if e != nil || len(d.Result.Warnings) != 1 || !strings.Contains(d.Result.Warnings[0], "libc6") || !slices.Contains(d.Result.WouldRemove, "libc6") {
-		t.Fatalf("got %v %s, want the libc6 warning", e, raw)
+	const want = "these updates would remove libc6; komando does not stop an install that removes them (exec checks only the names on the line), so do not install them without a person"
+	if e != nil || len(d.Result.Warnings) != 1 || d.Result.Warnings[0] != want || !slices.Contains(d.Result.WouldRemove, "libc6") {
+		t.Fatalf("got %v %s, want the libc6 warning: %s", e, raw, want)
 	}
 }
 

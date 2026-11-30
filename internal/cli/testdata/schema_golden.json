@@ -20918,7 +20918,7 @@
         ]
       }
     ],
-    "contract": 2,
+    "contract": 3,
     "env": {
       "KOMANDO_ACTOR": "name recorded in the audit log (for example claude-agent)",
       "KOMANDO_HOME": "state directory (default ~/.komando)",
@@ -22905,7 +22905,7 @@
     "version": "V"
   },
   "meta": {
-    "contract": 2,
+    "contract": 3,
     "version": "V",
     "duration_ms": 0
   }

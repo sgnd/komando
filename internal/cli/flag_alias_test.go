@@ -96,11 +96,11 @@ func spellingAnswer(t *testing.T, id, flag, alias string) string {
 }
 
 // A new hidden spelling of a gate-read flag is refused by a read-only key
-// as the flag itself is: pkg upgradable --refresh under another name.
+// as the flag itself is: database query --write under another name.
 func TestAliasSpellingReachesGate(t *testing.T) {
 	for _, c := range []struct{ id, flag string }{
-		{"pkg.upgradable", "--refresh"}, {"database.postgres.query", "--write"}, {"cache.redis.raw", "--write"},
-		{"cluster.kubernetes.raw", "--write"}, {"pkg.security", "--refresh"},
+		{"database.postgres.query", "--write"}, {"cache.redis.raw", "--write"},
+		{"cluster.kubernetes.raw", "--write"},
 	} {
 		if got := spellingAnswer(t, c.id, c.flag, "old-spelling"); got != "SSH_GATE_READ_ONLY" {
 			t.Errorf("%s under a hidden spelling of %s: %q, want SSH_GATE_READ_ONLY", c.id, c.flag, got)

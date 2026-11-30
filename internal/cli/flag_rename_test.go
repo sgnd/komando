@@ -28,13 +28,3 @@ func TestFlagSynonyms(t *testing.T) {
 		}
 	}
 }
-
-// logs keeps --priority and --timestamps.
-func TestLogsIdleFlagsGone(t *testing.T) {
-	root := newRoot(tcl)
-	for _, flag := range []string{"priority", "timestamps"} {
-		if f := findCmd(t, root, "logs").Flags().Lookup(flag); f == nil || f.Hidden {
-			t.Errorf("logs --%s stays visible", flag)
-		}
-	}
-}

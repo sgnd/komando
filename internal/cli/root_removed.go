@@ -2,7 +2,7 @@ package cli
 
 import "slices"
 
-// removedIDs are the commands step D of the v0.18.0 cut took out of the
+// removedIDs are the commands the cuts of v0.18.0 and v0.19.0 took out of the
 // tree (exec carries their jobs: capability.Replacements). Their entries
 // leave cmdKeys and every table keyed by command ID, and the rows of their
 // keys leave riskRows, so no table names a command that is gone
@@ -17,8 +17,6 @@ var removedIDs = []string{
 	"cluster.scale", "cluster.status",
 	"db", "db.activity", "db.explain", "db.grant", "db.info", "db.kill", "db.locks", "db.revoke", "db.schema", "db.sizes",
 	"db.user", "db.user.list", "db.user.rm", "db.user.show",
-	"docker", "docker.compose", "docker.exec", "docker.images", "docker.inspect", "docker.logs", "docker.prune",
-	"docker.ps", "docker.pull", "docker.raw", "docker.restart", "docker.rm", "docker.start", "docker.stats", "docker.stop",
 	"cron", "cron.list", "cron.rm", "cron.set", "environment", "exit-codes", "facts", "help",
 	"host.ca", "host.ca.revoke", "host.ssh-command",
 	"job", "job.kill", "job.list", "job.logs", "job.rm", "job.start", "job.status", "job.wait",
@@ -27,10 +25,19 @@ var removedIDs = []string{
 	"svc", "svc.daemon-reload", "svc.disable", "svc.enable", "svc.list", "svc.logs", "svc.reload",
 	"svc.restart", "svc.start", "svc.status", "svc.stop",
 	"user", "user.add", "user.list", "user.lock", "user.rm", "user.unlock",
+	"pkg", "pkg.install", "pkg.installed", "pkg.rm", "pkg.security", "pkg.update", "pkg.upgradable", "pkg.upgrade",
 	"recipe", // the noun is snippet now (cut step C8)
 	// the conn group: its verbs went with the last type that carries them
 	// (moveWhere), kinds moved to each provider's --help and schema (C488)
 	"conn", "conn.kinds",
+	// the logs command and its docker alias (v0.19.0): the logs and
+	// docker-logs snippets read what they read
+	"logs", "docker.logs",
+	// the docker command and its verbs (v0.19.0): the docker-ps, docker-images,
+	// docker-stats, docker-prune-preview and docker-logs snippets read what
+	// they read; the rest runs through host ssh exec
+	"docker", "docker.compose", "docker.exec", "docker.images", "docker.inspect", "docker.prune",
+	"docker.ps", "docker.pull", "docker.raw", "docker.restart", "docker.rm", "docker.start", "docker.stats", "docker.stop",
 }
 
 func init() { dropRemoved(removedIDs) }

@@ -36,11 +36,6 @@ var examples = map[string]string{
 		"  komando cluster kubernetes tunnel start prod-k8s svc/api 8080:80 --namespace shop\n" +
 		"  komando cluster kubernetes tunnel start prod-k8s deploy/db 15432:5432 --namespace shop",
 	// the groups: the usual journey, in order
-	"komando pkg": "  komando pkg upgradable @web --refresh\n" +
-		"  komando pkg upgrade @web --security --dry-run\n" +
-		"  komando pkg upgrade web1 --dry-run\n" +
-		"  komando pkg install web1 htop jq\n" +
-		"  komando pkg rm web1 telnet",
 	"komando config": "  komando config show\n" +
 		"  komando config get default_timeout\n" +
 		"  komando config set default_timeout 10m --dry-run\n" +
@@ -131,12 +126,6 @@ var examples = map[string]string{
 	"komando fs rm":    "  komando fs rm web1 /tmp/upload.tar.gz\n  komando fs rm web1 /srv/app/releases/old --recursive --allow-dangerous",
 	"komando fs stat":  "  komando fs stat web1 /etc/nginx/nginx.conf --sha256",
 
-	"komando pkg install":    "  komando pkg install web1 htop jq",
-	"komando pkg installed":  "  komando pkg installed @web nginx openssl",
-	"komando pkg rm":         "  komando pkg rm web1 telnet",
-	"komando pkg update":     "  komando pkg update @web",
-	"komando pkg upgradable": "  komando pkg upgradable @web\n  komando pkg upgradable web1 --refresh",
-
 	"komando version": "  komando version",
 }
 
@@ -149,8 +138,6 @@ var details = map[string]string{
 	"komando guide":           "Playbook for AI agents: workflow, safety rules, recipes (read this first).",
 	"komando host ssh remove": "Remove servers from your list. The servers are not touched, and their pinned host keys stay.",
 	"komando list":            "List servers, conns (databases, caches, queues, storage, clusters and\nregistries) and VPNs together: everything, or what TARGET picks.",
-	"komando logs":            "Read logs from journald (--unit), a file (--file) or a container (--container).",
-	"komando pkg":             "Packages on servers through apt, dnf, yum, apk, zypper or pacman (komando finds which one the server has).",
 	"komando policy check":    "Test whether a shell command would be blocked (exit 6), or rate SQL, Redis or memcached commands with --conn-kind KIND.",
 	"komando snippet":         "Ready-made and saved commands: health, disk, oom, ... plus your own ({{blank}} to fill in).",
 	"komando schema":          "Machine-readable reference of every command, flag, exit code and selector.",

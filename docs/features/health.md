@@ -24,7 +24,7 @@ these fields:
 | Field | Meaning |
 |-------|---------|
 | `os_support` | `status` (`supported`, `extended`, `unsupported` or `unknown`: `extended` is Ubuntu Pro ESM or Debian LTS), `standard_support_until`, `extended_support_until`, `extended_by` (`ubuntu-pro-esm`, `debian-lts`), `past_standard_support`, `esm_enabled` (Ubuntu), `dates_checked` |
-| `updates` | `total`, `security`, `source`, `index_age_days`: pending updates, read from the server's package index as it is (komando does not refresh it; `komando pkg update` does) |
+| `updates` | `total`, `security`, `source`, `index_age_days`: pending updates, read from the server's package index as it is (komando does not refresh it; the `pkg-security-refresh` snippet does) |
 | `reboot_required`, `reboot_packages` | a reboot is needed, and for which packages (Debian and Ubuntu; `kernel` when needrestart sees a newer kernel than the running one); on dnf/yum from `needs-restarting -r` |
 | `services_need_restart` | services that run old code, from `needrestart` (or `needs-restarting -s` on dnf/yum); `null` without either, or without sudo |
 | `sudo_nopasswd`, `login_user` | the login user, and whether sudo works without a password: the same check as `komando test` |
@@ -115,9 +115,9 @@ Checks that have their own command are not in the table above:
 | a URL answers | `komando host ssh exec TARGET -- curl -sS -o /dev/null -w '%{http_code}\n' URL` |
 | services, failed units | `komando snippet exec svc-list TARGET` |
 | one service | `komando snippet exec svc-status TARGET --var unit=nginx` |
-| journal errors | `komando logs TARGET -p err --since 1h --sudo` |
-| pending updates | `komando pkg upgradable TARGET` |
-| security updates | `komando pkg security TARGET` |
+| journal errors | `komando host ssh exec TARGET --sudo -- journalctl --no-pager -p err --since '1h ago'` |
+| pending updates | `komando snippet exec pkg-upgradable TARGET` |
+| security updates | `komando snippet exec pkg-security TARGET` |
 | containers | `komando snippet exec docker-ps TARGET` |
 | a Kubernetes cluster | `komando test CLUSTER` |
 | database sessions | `komando database KIND query NAME` on the server's session view |

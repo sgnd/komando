@@ -47,9 +47,10 @@ func TestOneCodeEach(t *testing.T) {
 	for _, m := range mixed {
 		t.Error(m)
 	}
-	// removing codes is a change of the JSON envelope: the contract goes up
-	if out.Contract != 2 {
-		t.Errorf("meta.contract is %d, want 2", out.Contract)
+	// removing codes was a change of the JSON envelope: the contract went to 2
+	// (TestContractNumber holds the number from there)
+	if out.Contract < 2 {
+		t.Errorf("meta.contract is %d, want 2 or more", out.Contract)
 	}
 	// error.thing told shared codes apart; with one code each it is gone
 	if _, ok := reflect.TypeOf(out.Error{}).FieldByName("Thing"); ok {

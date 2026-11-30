@@ -632,7 +632,7 @@ var formAreas = []struct {
 	label, detail string
 	words         []string
 }{
-	{"Servers", "run commands, logs, packages", []string{"exec", "shell", "logs", "pkg"}},
+	{"Servers", "run commands", []string{"exec", "shell"}},
 	{"Files", "read, edit, copy and move files on servers", []string{"fs", "copy"}},
 	{"Databases", "queries, shells, backups, users", []string{"db", "database"}},
 	{"Cache", "Redis and Memcached keys", []string{"cache"}},

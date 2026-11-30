@@ -19,15 +19,8 @@ import (
 
 // containerNameRe is a container's name or ID as docker makes them. A name
 // that starts with - would reach docker as an option of its own
-// (docker logs --details ...), past the checks of the command.
+// (docker logs --details ...), past the checks of the snippet.
 var containerNameRe = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_.-]{0,254}$`)
-
-func checkContainerName(name string) error {
-	if !containerNameRe.MatchString(name) {
-		return out.Usage("%q is not a container name or ID: give it as `komando host ssh exec TARGET --read-only -- docker ps -a` lists it", name)
-	}
-	return nil
-}
 
 // dockerMissing is a shell or sudo saying docker is not installed: bash
 // says "docker: command not found", zsh "command not found: docker",

@@ -21,9 +21,14 @@ Rules that cannot change because of the contract:
   `komando schema` output is part of this: a change to a `flags[].type`,
   `default`, `kind`, `path` or `usage` value is listed in the release note
   (S-9.8), even when no field name changes.
-- **Error codes and exit codes stay** within an output contract
-  (`meta.contract`, 2 since one code each, C79). A removed or renamed code
-  raises the contract. Every new exit-code path on an existing command is
+- **Error codes, exit codes and command IDs stay** within an output
+  contract (`meta.contract`). A release that removes or renames one, or a
+  field name of the rule above, raises the contract by one;
+  `TestContractNumber` (`internal/cli/contract_test.go`) fails until it
+  does, and fails when the release commit did not record its own list.
+  [code] The number moves only in a minor release. [review] The rule is in
+  [output.md](../features/output.md#will-my-scripts-keep-working).
+  Every new exit-code path on an existing command is
   listed in the release note with a TestAgentGolden row.
 - **One command, one ID** (S-1.6). The success envelope, the error
   envelope, the audit log and every name-keyed table use the same string.
@@ -52,7 +57,7 @@ One more line for every review:
 
 **S-1.2** The noun's own item comes first, then TARGET:
 `credential key install NAME TARGET`, `snippet exec NAME TARGET`, `group create GROUP TARGET...`.
-Commands without an item start with TARGET: `pkg install TARGET PACKAGE...`.
+Commands without an item start with TARGET: `host ssh exec TARGET -- COMMAND`.
 [review]
 
 **S-1.3** One need, one command. Two commands may not do the same job.
@@ -66,7 +71,7 @@ nouns]
 | Kind | Top-level commands |
 |---|---|
 | Nouns | every noun in S-2.1 |
-| Shortcuts | `list`, `test`, `logs`, `copy`, `status`, `login`, `logout`, `import`, `export`, `rename` |
+| Shortcuts | `list`, `test`, `copy`, `status`, `login`, `logout`, `import`, `export`, `rename` |
 | About komando | `audit`, `doctor`, `schema`, `guide`, `update`, `version`, `seal`, `completion`, `ssh-gate` |
 
 **S-1.4a** Frozen forever: `ssh-gate` and its flags `--name`,
@@ -83,7 +88,7 @@ named `install` or `uninstall`. [schema: no subcommand name equals a guide
 topic; code: validName refuses the reserved words]
 
 **S-1.6** Every command carries an ID: its dotted path by primary names
-(`fs.list`, `secret.show`, `host.rename`, `pkg.security`). A rename
+(`fs.list`, `secret.show`, `host.rename`, `host.exec`). A rename
 changes the ID with the name, in the same change.
 `commandName` returns it. The success envelope, the error envelope, the
 audit log, `audit --command`, `commandKinds`, the gate tables
@@ -120,13 +125,12 @@ uses for a noun (S-2.3) always resolves as that noun.
 | `tunnel` | a port forward komando keeps running | tunnels, pf |
 | `config` | komando settings | |
 | `fs` | files on servers | files |
-| `pkg` | packages | package, packages |
 | `db` | databases | dbs, database, databases, sql |
 | `cache`, `queue`, `storage`, `cluster`, `registry` | conn families | caches, queues, clusters, registries, plus product aliases (redis, kafka, s3, k8s) |
 
 **S-2.2** A noun is a category in human words. Product names are aliases.
-Accepted exceptions: the abbreviations `fs`, `pkg`
-(standard in kubectl and gh), each with its human word as an alias. [review]
+Accepted exception: the abbreviation `fs`
+(standard in kubectl and gh), with its human word as an alias. [review]
 
 **S-2.3** Words in help text. "server" for a host, "conn" for a non-SSH
 target (first mention: "conn (database, cache, queue, storage, cluster or
@@ -186,8 +190,8 @@ tool-word list S-3.3]
 | `up`, `down` | a VPN session | wg-quick, tailscale |
 | `login`, `logout` | a kept login | gh auth, docker login |
 | `install`, `uninstall` | put files in, take them out | helm, apt |
-| `update` | refresh an index (`pkg update`); komando itself at top level | apt update |
-| `upgrade` | install newer packages (`--security`: only security fixes, one server at a time) | apt upgrade, dnf upgrade --security |
+| `update` | refresh an index; komando itself at top level | apt update |
+| `upgrade` | install newer packages | apt upgrade, dnf upgrade --security |
 | `grant`, `revoke`, `deploy`, `gen`, `trust`, `lock`, `unlock`, `passwd` | rights and keys | GRANT, ssh-keygen, passwd |
 
 **S-3.2** Pairs that must stay pairs: add/rm (inventory), create/rm (on a
@@ -197,7 +201,7 @@ other half exists or is listed as an exception]
 
 **S-3.3** Tool words. A verb used only in one area, named after that area's
 own tool, is allowed when this list names it:
-`registry oci image show/copy` (crane, skopeo), `pkg installed/upgradable/security`,
+`registry oci image show/copy` (crane, skopeo),
 `queue PROVIDER message list/message create/consumer show/consumer list`,
 `fs cat/stat/chmod/mkdir/write/replace/mv`, `storage mkdir/mv/chmod`,
 `cluster kubernetes tunnel start`,
@@ -224,7 +228,7 @@ has a flag whose usage says "installs", "deletes" or "changes"]
 
 **S-3.6** `update` at the top level takes only a version. A word that
 matches a server or conn name is a USAGE error with the hint
-`komando pkg upgrade NAME`. [code]
+`komando host ssh exec NAME --sudo -- COMMAND`. [code]
 
 ## 4. Arguments
 
@@ -300,7 +304,7 @@ group has one type; meanings checked by usage-text template where one exists]
 | `--since`, `--until` | | when | a point in time | `30m`, `7d`, `today`, `yesterday`, `2026-11-07 14:30`, RFC3339 |
 | `--from` | | string | a local input file, the pair of `--to` (`database KIND restore`, `fs write`, `queue PROVIDER message create`) | `-` = stdin |
 | `--to` | | string | a local output file | `-` = stdout |
-| `--file` | `-f` (not on log streamers) | string | a manifest or input file a tool reads (`database KIND query`); *exception*: `logs --file PATH` is a log file on the server | `-` = stdin where the tool allows it |
+| `--file` | `-f` | string | a manifest or input file a tool reads (`database KIND query`) | `-` = stdin where the tool allows it |
 | `--content` | | string | inline file content (`fs write`) | |
 | `--config` | | tool word | *exception*: `queue PROVIDER topic create --config KEY=VALUE` (kafka-topics), `vpn KIND add --config FILE` (OpenVPN, WireGuard) | |
 | `--key` | | string | *exception*: `queue PROVIDER message create --key` is the message key (Kafka); elsewhere an SSH key file | |
@@ -317,7 +321,6 @@ group has one type; meanings checked by usage-text template where one exists]
 | `--new` | | bool | *exception*: `credential password add --new` = only store a new item, stop with SECRET_EXISTS when it is there (`set` replaces by default, so the opposite of `--overwrite`); on `fs replace` a string, the text to put in place of `--old` | false |
 | `--backup` | | bool | keep the previous version as PATH.bak | false |
 | `--recursive` | `-r` | bool | include everything under a folder | false |
-| `--follow` | `-f` (log streamers) | bool | stream new lines until Ctrl-C or `--timeout` | false |
 | `--write` | | bool | let a read-first command (SQL, Redis, kubectl text) change things | false |
 | `--read-only` | | bool | declare shell text as read only | false |
 | `--dry-run` | | bool (global) | show the plan, change nothing; never blocked (but S-7.5's one exception) | false |
@@ -370,9 +373,7 @@ Shell text is a change unless `--read-only`. No third switch.
 `cluster kubernetes shell` has exactly one of
 --write / --read-only]
 
-**S-5.10** Multi-target runs continue after a failure (`--fail-fast` stops).
-One-at-a-time rollouts (`pkg upgrade --security`) stop on a regression
-(`--keep-going` continues). [review]
+**S-5.10** Multi-target runs continue after a failure (`--fail-fast` stops). [review]
 
 **S-5.11** Each flag has one usage text template per name. Shared texts
 (`--sudo`, `--no-sudo`, `--*-ref`, `--since`, `--until`, `--protected`,
@@ -407,15 +408,14 @@ tree, compare every shorthand with this table]
 | `-c` | `--container` | any --container; `--cmd` only on exec | kubectl |
 | `-C` | `--dir` | any --dir; `--comment` only on key gen | git, make |
 | `-e` | `--env` | any --env | docker |
-| `-f` | `--follow` on log streamers; `--file` elsewhere | | tail, kubectl apply |
+| `-f` | `--file` | | kubectl apply |
 | `-g` | `--group` | add and import | |
 | `-l` | `--selector` | cluster | kubectl |
 | `-n` | `--namespace` in cluster (digits refused); `--limit` elsewhere; none on `storage rm` | | kubectl, head |
-| `-p` | `--parents` on writers; `--priority` on journal readers | | mkdir, journalctl |
+| `-p` | `--parents` on writers | | mkdir |
 | `-r` | `--recursive` | everywhere | cp |
 | `-s` | `--sudo` | everywhere | |
 | `-t` | `--tag` | add (hidden on edit) | |
-| `-u` | `--unit` | logs | journalctl |
 | `-b`, `-D`, `-L`, `-R` | bits; dynamic, local, remote | key gen; tunnel start | ssh-keygen, ssh |
 
 `storage rm` has no `-n`: its cap is `--max-remove`, never `--limit`.
@@ -434,7 +434,7 @@ including common foreign shorthands (`-n` outside its scope, `-it`, `-L`,
 `error.hint`: `server` (alias), `delete`/`remove` → `komando host ssh remove NAME`
 (or the noun in the next word), `get` → `komando list`,
 `ps` → `komando host ssh exec SERVER --read-only -- docker ps`, `kubectl` → `komando cluster kubernetes raw NAME -- ...`,
-`psql`/`mysql` → `komando database KIND query NAME`, `apt`/`yum` → `komando pkg`,
+`psql`/`mysql` → `komando database KIND query NAME`, `apt`/`yum` → `komando host ssh exec SERVER -- apt`,
 `systemctl` → `komando host ssh exec SERVER -- systemctl`; (2) edit distance 1 for words of 4 letters or
 fewer, 2 otherwise, at most 2 suggestions; (3) the hint names a command only
 when there is exactly one suggestion. [code: TestAgentGolden rows for
@@ -453,7 +453,7 @@ plain verbs, never a partial list of command names:
 names no sibling command unless it names all of them]
 
 **S-6.3** A Short never says "Same as". The alias goes in Long's first
-line: `Same as komando logs TARGET --unit UNIT.` [schema]
+line: `Same as komando snippet exec svc-status TARGET.` [schema]
 
 **S-6.4** Person-only commands end their Short with `(person only)`,
 generated from the same table that produces NEEDS_PERSON. [schema]

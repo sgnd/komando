@@ -23,7 +23,7 @@ import (
 )
 
 // A command on a target that is this computer runs here: exec on localhost
-// is a shell, `logs --file`, `fs cat` and `fs list` read any file here (a
+// is a shell, `fs cat` and `fs list` read any file here (a
 // private key whose lines MaskSecrets cannot tell from data), a sqlite conn
 // is a file here (VACUUM INTO, ATTACH and db restore write any file), and a
 // database, cache or cluster at 127.0.0.1 runs programs or reads and writes
@@ -64,7 +64,7 @@ func gateRemoteSides(cl *call, args []string) []string {
 }
 
 // gateUseTargets are the arguments c's Use line names TARGET, SERVER or
-// CONN, alone or as one choice (`logs TARGET`, `cat SERVER PATH`,
+// CONN, alone or as one choice (`show TARGET`, `cat SERVER PATH`,
 // `[TARGET]`, `rm TARGET...`). It stops at the
 // first flag in the line: the words after it are no position.
 func gateUseTargets(c *cobra.Command, args []string) []string {

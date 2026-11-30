@@ -193,10 +193,6 @@ func TestGateCheck(t *testing.T) {
 		{"database postgres query pg --write 'delete from t'", "", "SSH_GATE_READ_ONLY"},
 		{"cache redis raw c --write SET a b", "", "SSH_GATE_READ_ONLY"},
 		{"cluster kubernetes raw k8s --write delete pod x", "", "SSH_GATE_READ_ONLY"},
-		{"pkg upgradable web --refresh", "", "SSH_GATE_READ_ONLY"},
-		{"pkg security web --refresh", "", "SSH_GATE_READ_ONLY"},
-		{"pkg upgrade web --security", "", "SSH_GATE_READ_ONLY"},
-		{"pkg security web", "", ""},
 		{"snippet exec my-df web", "", ""},
 		{"snippet exec my-clean web", "", "SSH_GATE_READ_ONLY"},
 		{"snippet exec drop-caches web", "", "SSH_GATE_READ_ONLY"},
@@ -319,7 +315,7 @@ func TestGateSnippetBlanksAreReadAsTyped(t *testing.T) {
 }
 
 // A command on a target that is this computer runs here: exec on localhost
-// is a shell, logs --file and fs cat read any file here, a sqlite conn is a
+// is a shell, fs cat reads any file here, a sqlite conn is a
 // file here (VACUUM INTO writes any file), a database, cache or cluster at
 // 127.0.0.1 runs programs here. Reads are refused too, for every key.
 func TestGateLocalTargets(t *testing.T) {

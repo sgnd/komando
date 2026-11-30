@@ -162,9 +162,7 @@ func fakeKind(t *testing.T, id string, kind cmdKind) {
 var whenProbes = []string{
 	"cluster kubernetes raw c1 -- scale deploy/web --replicas=0",
 	"credential key remove k1 --delete-file",
-	"pkg rm web1 openssh-server",
 	"copy ./site web1:/srv --sync --delete",
-	"pkg upgrade web1 --security",
 	"host ssh edit web1 --protected=false",
 	"cache redis edit prod-redis --protected=false",
 	"registry oci edit ghcr --protected=false",

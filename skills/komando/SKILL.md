@@ -84,9 +84,9 @@ not know? Set `KOMANDO_AGENT=1`.
      service with `komando snippet exec svc-status TARGET --var unit=NAME`.
      Restart a server only through `host ssh exec` (`-- systemctl reboot`): the
      power rule stops it with `POLICY_BLOCKED`, so it needs the human.
-   - Patches: `komando pkg upgrade TARGET --security` installs security
-     updates only, one server at a time, checked before and after. It never
-     reboots.
+   - Patches: `komando snippet exec pkg-security TARGET` lists the security
+     updates and the server's state; install them one server at a time
+     through `host ssh exec`. Never reboot: tell the human.
    - Docker disk space: `komando snippet exec docker-prune-preview TARGET` first;
      it lists what would be removed and how much space that frees.
    - Your list in bulk: `komando host ssh edit TARGET --sudo-credential NAME`

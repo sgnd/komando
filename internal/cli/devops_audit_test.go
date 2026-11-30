@@ -1,7 +1,6 @@
 package cli
 
 import (
-	"strings"
 	"testing"
 	"time"
 
@@ -24,15 +23,6 @@ func devopsHome(t *testing.T) {
 	}
 }
 
-func TestPkgUpdateTakesNoPackages(t *testing.T) {
-	devopsHome(t)
-	e := wantCode(t, "USAGE", "pkg", "update", "web1", "nginx", "--dry-run")
-	if !strings.Contains(e.Hint, "pkg upgrade web1 nginx") {
-		t.Errorf("hint %q", e.Hint)
-	}
-	mustRun(t, "pkg", "update", "web1", "--dry-run")
-}
-
 func TestWaitTakesDurations(t *testing.T) {
 	for in, want := range map[string]time.Duration{"10s": 10 * time.Second, "2m": 2 * time.Minute, "1d": 24 * time.Hour} {
 		var d time.Duration
@@ -44,66 +34,5 @@ func TestWaitTakesDurations(t *testing.T) {
 		if got := (&durFlag{d: &d}).String(); got != want {
 			t.Errorf("%v shows as %s, want %s", d, got, want)
 		}
-	}
-}
-
-func TestLogsFlagsChecked(t *testing.T) {
-	devopsHome(t)
-	for _, args := range [][]string{
-		{"logs", "web1", "--unit", "nginx", "--timestamps"},
-		{"logs", "web1", "--file", "rel/path"},
-		{"logs", "web1", "--unit", "nginx", "--since", "bogus"},
-		{"logs", "web1", "--container", "api", "--since", "2 hours ago"},
-	} {
-		wantCode(t, "USAGE", append(args, "--dry-run")...)
-	}
-	cases := []struct {
-		o    logOpts
-		want string
-	}{
-		{logOpts{unit: "nginx", since: "2h"}, "--since '-2h'"},
-		{logOpts{unit: "nginx", since: "-30min"}, "--since '-30min'"},
-		{logOpts{since: "2026-01-02T10:00"}, "--since '2026-01-02 10:00'"},
-		{logOpts{since: "2026-01-02T10:00:00Z"}, "--since '2026-01-02 10:00:00 UTC'"},
-		{logOpts{since: "today", until: "1 hour ago"}, "--until '1 hour ago'"},
-		{logOpts{container: "api", since: "-7d"}, "--since '168h'"},
-		{logOpts{container: "api", since: "2026-01-02 10:00"}, "--since '2026-01-02T10:00'"},
-	}
-	for _, c := range cases {
-		if err := c.o.check(); err != nil {
-			t.Errorf("%+v: %v", c.o, err)
-			continue
-		}
-		if got := c.o.source(); !strings.Contains(got, c.want) {
-			t.Errorf("%+v: %s lacks %s", c.o, got, c.want)
-		}
-	}
-}
-
-// A container's --since takes every journal-style time back from now and
-// gets it as a Go duration, which docker reads.
-func TestLogTimeForContainers(t *testing.T) {
-	for in, want := range map[string]string{"30m": "30m", "2h": "2h", "7d": "168h", "1w": "168h", "90min": "90m", "1d2h": "26h", "-10m": "10m", "45secs": "45s"} {
-		if got, err := logTime("--since", in, true); err != nil || got != want {
-			t.Errorf("%s: got %q %v, want %q", in, got, err, want)
-		}
-	}
-	if got, _ := logTime("--since", "1w", false); got != "-1w" {
-		t.Errorf("journal: got %q", got)
-	}
-	// today, yesterday and now are the server's own midnight or time
-	for _, v := range []string{"today", "yesterday", "now"} {
-		if got, err := logTime("--since", v, true); err != nil || got != v {
-			t.Errorf("%s for a container: %q %v", v, got, err)
-		}
-	}
-	src := (&logOpts{container: "api", lines: 50, since: "yesterday", until: "today"}).source()
-	for _, want := range []string{`--since "$(y=$(( $(date +%s) - 86400 ))`, `--until "$(date +%Y-%m-%dT00:00:00)"`} {
-		if !strings.Contains(src, want) {
-			t.Errorf("docker logs line lacks %q:\n%s", want, src)
-		}
-	}
-	if _, err := logTime("--since", "2 hours ago", true); err == nil {
-		t.Error("an \"ago\" time is the journal's only")
 	}
 }
