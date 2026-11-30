@@ -77,7 +77,7 @@ func TestGateServerRules(t *testing.T) {
 	for _, line := range []string{
 		"komando fs cat localhost /etc/os-release", "komando fs list localhost ~/work", "komando fs stat localhost work/notes.txt",
 		"komando fs cat localhost ~/.profile", // a read of a start file changes nothing
-		"komando ssh-gate status -o json", "komando version", "komando logs localhost --help",
+		"komando ssh-gate status -o json", "komando version", "komando ssh-gate status --help",
 	} {
 		if code, msg := serverAnswer(t, line, hereKey); code != "" {
 			t.Errorf("%q: refused %s (%s), want it allowed in server mode", line, code, msg)
@@ -115,7 +115,7 @@ func TestGateServerRules(t *testing.T) {
 		"komando fs write localhost ~/work/x --from -":      "only",
 		"komando copy - localhost:~/work/x":                 "only", // a write to a path rule a does not guard
 		"komando database postgres query pg 'select 1'":     "only",
-		"komando logs web1":                                 "not this server",
+		"komando fs cat web1 /etc/hosts":                    "not this server",
 		"komando fs cat localhost /etc/shadow --sudo":       "sudo",
 		// the read limit: no read of another home, ~/.ssh or komando's own folder
 		"komando fs cat localhost ~budi/.bash_history": "budi",
@@ -159,7 +159,7 @@ func TestGateServerProtectsTheRealSSHFolder(t *testing.T) {
 // for a command its rules allow; every answer is audited with here.
 func TestGateServerRunsNothingYet(t *testing.T) {
 	serverHome(t)
-	ran, _, e := gateRun(t, "komando logs localhost", "--name", "komando-phone-anna", "--here")
+	ran, _, e := gateRun(t, "komando version", "--name", "komando-phone-anna", "--here")
 	if ran != nil || e == nil || e.Code != "SSH_GATE_REFUSED" || !strings.Contains(e.Message, "own server yet") {
 		t.Errorf("ran %q, %+v", ran, e)
 	}
