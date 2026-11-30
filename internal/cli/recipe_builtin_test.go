@@ -963,11 +963,17 @@ func TestSnippetLogsLikeTheCommand(t *testing.T) {
 			t.Fatalf("got %v %s, want one line and the own-entries warning", e, raw)
 		}
 	})
+	// docker-logs reads whatever docker printed as the log, as the command
+	// did: a failed docker shows its message as the one line
 	t.Run("docker-logs failed", func(t *testing.T) {
 		startReplayServerWith(t, nil, replayStep{exit: 1, stdout: "Error: No such container: api\n"})
 		raw, e := snippetData(t, "docker-logs", "dev", "--var", "container=api")
-		if e == nil || e.Code != "DOCKER_ERROR" || strings.Contains(string(raw), `"result"`) {
-			t.Fatalf("got %v %s, want DOCKER_ERROR and no result", e, raw)
+		var d struct {
+			Result logResult `json:"result"`
+		}
+		_ = json.Unmarshal(raw, &d)
+		if e != nil || len(d.Result.Lines) != 1 || d.Result.Lines[0].Text != "Error: No such container: api" {
+			t.Fatalf("got %v %s, want the message as one line", e, raw)
 		}
 	})
 }
