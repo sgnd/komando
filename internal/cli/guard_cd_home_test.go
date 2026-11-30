@@ -328,3 +328,111 @@ func TestGuardOptionAfterTheFolder(t *testing.T) {
 		"cd .. -- && cat .komando/state.json",
 	}, true)
 }
+
+// A bare protected name read from a folder the guard cannot know, in the
+// forms the first-word reading missed: the pattern given by an option, a
+// file opened by a redirect or named after <<<, and readers beyond cat and
+// grep. Run in a temp home (2026-11-30): bash 3.2, bash 5.3 and zsh -f read
+// ~/.kube/config with each of the forms after cd ~/.kube.
+func TestGuardReadFromALostFolderMoreForms(t *testing.T) {
+	checkCdHomeRefused(t, []string{
+		"cd ~; cd \"$(printf .%s kube)\" && grep -e. config",
+		"cd \"$X\" && grep -e. config",
+		"cd \"$X\" && grep -e . config",
+		"cd \"$X\" && grep -ie . config",
+		"cd \"$X\" && grep --regexp=. config",
+		"cd \"$X\" && grep --regexp . config",
+		"cd \"$X\" && grep -f config notes.txt",
+		"cd \"$X\" && grep -fconfig notes.txt",
+		"cd \"$X\" && grep --file=config notes.txt",
+		"cd \"$X\" && sed -ep config",
+		"cd \"$X\" && sed -n -e p config",
+		"cd \"$X\" && sed --expression=p config",
+		"cd \"$X\" && rg -e. config",
+		"cd \"$X\" && awk -f prog.awk config",
+		"cd \"$X\" && jq -f filter.jq config.json",
+		"cd \"$X\" && cat < config",
+		"cd \"$X\" && < config cat",
+		"cd \"$X\" && tee < config",
+		"cd \"$X\" && cat 0< state.json",
+		"cd \"$X\" && xargs cat <<< config",
+		"cd \"$X\" && paste config",
+		"cd \"$X\" && rev config | rev",
+		"cd \"$X\" && fold config",
+		"cd \"$X\" && pr -t config",
+		"cd \"$X\" && dd if=config",
+		"cd \"$X\" && tar cf - config",
+		"cd \"$X\" && expand credentials",
+		"cd \"$X\" && column state.json",
+	})
+}
+
+// grep -r and rg with no folder word read the folder they run in: after a
+// cd the guard cannot follow, that may be ~/.kube or komando's data. Run
+// in a temp home (2026-11-30): bash 3.2, bash 5.3 and zsh -f printed
+// ~/.kube/config with grep -r M after cd ~/.kube.
+func TestGuardRecursiveReadOfALostFolder(t *testing.T) {
+	checkCdHomeRefused(t, []string{
+		"cd ~; cd \"$(printf .%s kube)\" && grep -r M",
+		"cd \"$X\" && grep -rh M",
+		"cd \"$X\" && grep -rn foo",
+		"cd \"$X\" && grep -r -e foo",
+		"cd \"$X\" && grep -R --file=pats.txt",
+		"cd \"$X\" && rg foo",
+		"cd \"$X\" && rg -e foo",
+	})
+}
+
+// sshd reads authorized_keys and authorized_keys2 by default: written by a
+// bare name in a folder the guard cannot know, which may be ~/.ssh. Run in
+// a temp home (2026-11-30): bash 3.2, bash 5.3 and zsh -f wrote both.
+func TestGuardKeysFileWrittenInALostFolder(t *testing.T) {
+	checkCdHomeRefused(t, []string{
+		"cd ~; cd \"$(printf .%s ssh)\" && echo K >> authorized_keys",
+		"cd \"$X\" && tee -a authorized_keys <<< K",
+		"cd \"$X\" && echo K > authorized_keys2",
+	})
+}
+
+// Everyday lines after a cd the guard cannot follow stay allowed: an
+// option's value is no file (grep -m 1, rg -t config), a program with a
+// subcommand names no file first, a recursive read names its folder, and
+// a redirect opens a plain file.
+func TestGuardLostFolderEverydayLines(t *testing.T) {
+	checkCdHomeLines(t, []string{
+		"cd \"$X\" && grep -e config main.go",
+		"cd \"$X\" && grep -m 1 config notes.txt",
+		"cd \"$X\" && grep -A 3 config notes.txt",
+		"cd \"$X\" && rg -t config foo src",
+		"cd \"$X\" && sed -n -e '/config/p' main.go",
+		"cd \"$X\" && awk -F : '{print $1}' notes.txt",
+		"cd \"$X\" && jq -f filter.jq data.json",
+		"cd \"$X\" && grep -rn foo src/",
+		"cd \"$X\" && grep -rn foo -",
+		"cd \"$X\" && rg config src",
+		"cd \"$X\" && wc -l < notes.txt",
+		"cd \"$X\" && sort < input.txt > out.txt",
+		"cd \"$X\" && paste a.txt b.txt",
+		"cd \"$X\" && dd if=disk.img of=/dev/null bs=1m",
+		"cd \"$X\" && tar cf - src | wc -c",
+		"cd \"$X\" && git config user.name",
+		"cd \"$X\" && go env GOPATH",
+		"cd \"$X\" && go test -run Config ./...",
+		"cd \"$X\" && kubectl config view",
+		"cd \"$X\" && docker compose config",
+		"cd \"$X\" && make config",
+		"cd \"$X\" && cat README.md",
+		"cd \"$X\" && echo K >> notes.txt",
+	}, false)
+}
+
+// checkCdHomeRefused is checkCdHomeLines for lines the lost-folder rule
+// refuses.
+func checkCdHomeRefused(t *testing.T, lines []string) {
+	t.Helper()
+	home, proj, names := cdHomeFixture(t)
+	for i, l := range lines {
+		lines[i] = names.Replace(l)
+	}
+	checkRefusedBy(t, home, proj, lines, "folder a cd on this line moved to")
+}
