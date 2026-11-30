@@ -206,6 +206,12 @@ func TestInteractiveStartTakesTheMenu(t *testing.T) {
 	if want := []string{"komando", "host", "ssh", "list"}; !slices.Equal(tcl.args, want) {
 		t.Errorf("the call names %q, want %q", tcl.args, want)
 	}
+	// the owner's look: the name and what komando does, numbered rows, one key line
+	for _, want := range []string{"komando\r\n", screenBanner[1], "> 1  host", "digits jump"} {
+		if !strings.Contains(s.out.String(), want) {
+			t.Errorf("the first screen has no %q:\n%q", want, s.out.String())
+		}
+	}
 	if want := "$ komando host ssh list\n"; !strings.HasSuffix(errBuf.String(), want) {
 		t.Errorf("stderr = %q, want it to end with %q", errBuf.String(), want)
 	}
@@ -479,5 +485,15 @@ func TestAuditSaysHowTheLineWasBuilt(t *testing.T) {
 	cl.askedScreen = true
 	if got := askedHow(cl); got != "screen" {
 		t.Errorf("the screen says %q, want screen", got)
+	}
+}
+
+// The banner is drawn whole in the smallest window the screen opens in:
+// a line wider than it would be cut in the middle of a word.
+func TestInteractiveBannerFitsTheSmallestWindow(t *testing.T) {
+	for _, line := range screenBanner {
+		if w := term.DisplayWidth(line); w > screenMin.MinWidth {
+			t.Errorf("banner line %q is %d columns, the window is %d", line, w, screenMin.MinWidth)
+		}
 	}
 }

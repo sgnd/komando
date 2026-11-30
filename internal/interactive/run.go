@@ -26,6 +26,14 @@ type Terminal interface {
 	Suspend() error
 }
 
+// Options are how Build draws the first screen: Color shows the highlighted
+// row in reverse video too (never by colour alone: it starts with > either
+// way), and Banner is the name and what komando does, above the question.
+type Options struct {
+	Color  bool
+	Banner []string
+}
+
 // Build shows the menu of the command tree and returns the words of the
 // command a person took, as they would have typed them. It only builds a
 // line: it runs nothing, and a value is never part of it (a command's
@@ -33,14 +41,15 @@ type Terminal interface {
 // line). ErrQuit is Esc at the top, ErrStop Ctrl-C; any other error is
 // the terminal's (term.ErrIdle, term.ErrTooSmall, io.EOF), which has put
 // the terminal back already. On every way out the rows drawn are cleared.
-func Build(t Terminal, leaves []capability.Leaf, color bool) ([]string, error) {
+func Build(t Terminal, leaves []capability.Leaf, o Options) ([]string, error) {
 	m := NewMenu(leaves)
+	m.SetBanner(o.Banner...)
 	f := &frame{t: t}
 	defer f.clear()
 	w, h := t.Size()
-	m.List().Fit(h)
+	m.Fit(h)
 	for {
-		f.draw(Draw(m.List(), Style{Width: w, Color: color}))
+		f.draw(Draw(m.List(), Style{Width: w, Color: o.Color}))
 		k, err := t.ReadKey()
 		if err != nil {
 			return nil, err
@@ -48,7 +57,7 @@ func Build(t Terminal, leaves []capability.Leaf, color bool) ([]string, error) {
 		switch k.Kind {
 		case term.KeyResize:
 			w, h = t.Size()
-			m.List().Fit(h)
+			m.Fit(h)
 			continue
 		case term.KeySuspend:
 			f.clear()
@@ -56,7 +65,7 @@ func Build(t Terminal, leaves []capability.Leaf, color bool) ([]string, error) {
 				return nil, err
 			}
 			w, h = t.Size() // the window may have changed while it was stopped
-			m.List().Fit(h)
+			m.Fit(h)
 			continue
 		}
 		switch r, l := m.Key(k); r {

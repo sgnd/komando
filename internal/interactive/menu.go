@@ -12,8 +12,10 @@ import (
 // nested lists, one level per word a person types. Enter on a word opens
 // the words after it; Enter on a whole command takes it.
 type Menu struct {
-	open []*node // the opened words, from the top
-	list *List   // the level shown
+	open   []*node  // the opened words, from the top
+	list   *List    // the level shown
+	banner []string // drawn above the top level only
+	height int      // the window's height, when it is known (Fit)
 }
 
 // node is one word of the tree: a whole command (leaf), or words after it.
@@ -49,6 +51,20 @@ func (n *node) child(word string) *node {
 	k := &node{word: word}
 	n.kids = append(n.kids, k)
 	return k
+}
+
+// SetBanner puts the name and what komando does above the top level, in
+// the order given.
+func (m *Menu) SetBanner(lines ...string) {
+	m.banner = lines
+	m.show()
+}
+
+// Fit fits the level shown, and every level after it, to a window of
+// height rows.
+func (m *Menu) Fit(height int) {
+	m.height = height
+	m.list.Fit(height)
 }
 
 // List is the level shown, for Draw.
@@ -122,6 +138,13 @@ func (m *Menu) show() {
 	}
 	m.list = NewList(q, "", rows, false)
 	m.list.page = page
+	m.list.Numbered = true
+	if len(m.open) == 1 {
+		m.list.EscQuits, m.list.Banner = true, m.banner
+	}
+	if m.height > 0 {
+		m.list.Fit(m.height)
+	}
 }
 
 // detail is what a row says beside its word: a command's Short, or the

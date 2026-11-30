@@ -31,7 +31,11 @@ func Draw(l *List, s Style) []string {
 	if l.search != "" {
 		q += " " + l.search
 	}
-	lines := []string{term.TruncateWidth(q, w)}
+	var lines []string
+	for _, b := range l.Banner {
+		lines = append(lines, term.TruncateWidth(b, w))
+	}
+	lines = append(lines, term.TruncateWidth(q, w))
 	if l.help {
 		help := l.Help
 		if help == "" {
@@ -47,11 +51,22 @@ func Draw(l *List, s Style) []string {
 	for _, r := range shown {
 		labelW = max(labelW, term.DisplayWidth(term.CleanText(r.Label)))
 	}
-	labelW = min(labelW, max(1, (w-4)/2))
+	// the rows are numbered until something is typed: from then on a digit is
+	// search text, so no number is drawn that a digit would not reach
+	numbered := l.Numbered && l.search == ""
+	numW, prefixW := 0, 2 // the digits of the largest number; the columns before the label
+	if numbered {
+		numW = len(fmt.Sprint(len(shown)))
+		prefixW += numW + 2
+	}
+	labelW = min(labelW, max(1, (w-prefixW-2)/2))
 	for i, r := range page {
 		mark := "  "
 		if l.top+i == l.cur {
 			mark = "> "
+		}
+		if numbered {
+			mark += fmt.Sprintf("%*d  ", numW, l.top+i+1)
 		}
 		label := term.TruncateWidth(term.CleanText(r.Label), labelW)
 		line := mark + label
@@ -59,7 +74,7 @@ func Draw(l *List, s Style) []string {
 			line += strings.Repeat(" ", labelW-term.DisplayWidth(label)+2) + d
 		}
 		line = term.TruncateWidth(line, w)
-		if mark == "> " && s.Color {
+		if l.top+i == l.cur && s.Color {
 			line = reverse + line + reset
 		}
 		lines = append(lines, line)
@@ -68,10 +83,33 @@ func Draw(l *List, s Style) []string {
 		lines = append(lines, term.TruncateWidth(under, w))
 	}
 	esc := "Esc back"
+	if l.EscQuits {
+		esc = "Esc quit"
+	}
 	if l.search != "" {
 		esc = "Esc clear"
 	}
-	return append(lines, keyLine(w, "Enter take", esc, "type to search", "? help", "Ctrl-C stop"))
+	if l.Numbered {
+		// the keys that leave come first and always stay; the rest drop from the end
+		hints := []string{esc, "Ctrl-C quit", "Enter open", "arrows move"}
+		if l.search == "" {
+			hints = append(hints, "digits jump", "type to search")
+		}
+		return append(lines, keyLineKeep(w, 2, hints...))
+	}
+	return append(lines, keyLine(w, "Enter take", esc, "type to search", "? help", "Ctrl-C quit"))
+}
+
+// keyLineKeep joins the key hints with " · " in at most w columns, as
+// keyLine does, but drops from the end: the first keep hints always stay,
+// and the hints after them go last to first until the line fits.
+func keyLineKeep(w, keep int, hints ...string) string {
+	for n := len(hints); ; n-- {
+		line := out.Marks(strings.Join(hints[:n], " · "))
+		if n <= keep || term.DisplayWidth(line) <= w {
+			return term.TruncateWidth(line, w)
+		}
+	}
 }
 
 // keyLine joins the key hints with " · " in at most w columns. A narrow
@@ -155,7 +193,7 @@ func DrawForm(f *Form, s Style) []string {
 	if t != "" {
 		esc = "Esc clear"
 	}
-	return append(lines, keyLine(w, "Enter next", esc, "Tab skip", "? help", "Ctrl-C stop"))
+	return append(lines, keyLine(w, "Enter next", esc, "Tab skip", "? help", "Ctrl-C quit"))
 }
 
 // DrawReview is the review as lines: the question, the whole line with a
@@ -171,7 +209,7 @@ func DrawReview(r *Review, s Style) []string {
 		}
 		lines = append(lines, prefix+part)
 	}
-	return append(lines, keyLine(w, "Enter run", "Esc back to the form", "Ctrl-C stop"))
+	return append(lines, keyLine(w, "Enter run", "Esc back to the form", "Ctrl-C quit"))
 }
 
 // hideTyped draws a password still being typed into an address as ***:

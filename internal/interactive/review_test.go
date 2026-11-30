@@ -31,7 +31,7 @@ func TestDrawReview(t *testing.T) {
 	want := []string{
 		"Run this?",
 		"  $ komando host ssh exec web-1 -- uptime",
-		"Enter run · Esc back to the form · Ctrl-C stop",
+		"Enter run · Esc back to the form · Ctrl-C quit",
 	}
 	if strings.Join(lines, "\n") != strings.Join(want, "\n") {
 		t.Errorf("review screen:\n%s\nwant:\n%s", strings.Join(lines, "\n"), strings.Join(want, "\n"))
