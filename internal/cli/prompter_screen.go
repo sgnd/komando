@@ -99,6 +99,9 @@ func interactiveStart(cl *call, args []string) ([]string, error) {
 	if len(args) != 0 || !file || !screenGate(interactiveEnabled(), cl.terminal, stdoutIsTerminal(cl), cl.isAgent(), cl.getenv("CI"), cl.getenv("TERM"), outputFlag(cl), args) {
 		return nil, nil
 	}
+	if screenWantsLines(cl) { // prompt_style lines, or a setting that cannot be read
+		return nil, nil
+	}
 	scr, restore, err := openScreen(in, cl.out.Err, screenMin)
 	if err != nil {
 		return nil, nil // this terminal cannot carry it: today's output
