@@ -3,6 +3,7 @@ package cli
 import (
 	"errors"
 	"io"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -38,15 +39,15 @@ func TestPromptStyleSetting(t *testing.T) {
 // them too (Audit I-3), so a screen is never drawn on a guess.
 func TestScreenWantsLines(t *testing.T) {
 	invHome(t)
-	if screenWantsLines(tcl) {
+	if screenWantsLines() {
 		t.Error("auto asks for plain lines")
 	}
 	mustRun(t, "config", "set", "prompt_style", "lines")
-	if !screenWantsLines(tcl) {
+	if !screenWantsLines() {
 		t.Error("lines does not ask for plain lines")
 	}
 	mustRun(t, "config", "set", "prompt_style", "auto")
-	if screenWantsLines(tcl) {
+	if screenWantsLines() {
 		t.Error("auto asks for plain lines after lines")
 	}
 	old := screenStyleOf
@@ -56,12 +57,12 @@ func TestScreenWantsLines(t *testing.T) {
 		"the value is one nobody sets": func() (string, error) { return "fancy", nil },
 	} {
 		screenStyleOf = style
-		if !screenWantsLines(tcl) {
+		if !screenWantsLines() {
 			t.Errorf("%s: the screen may open", name)
 		}
 	}
 	screenStyleOf = func() (string, error) { return "", nil } // a store from before the setting
-	if screenWantsLines(tcl) {
+	if screenWantsLines() {
 		t.Error("an unset value asks for plain lines")
 	}
 }
@@ -128,6 +129,9 @@ func TestInteractiveStartReadsTheStoredStyle(t *testing.T) {
 
 // NO_COLOR keeps the screen and takes the colour off it: the highlighted
 // row still starts with > and is marked by the mark, not by reverse video.
+// colourEscape is a colour setting (SGR 30 to 37); a cursor move such as ESC[3A is not one.
+var colourEscape = regexp.MustCompile("\x1b\\[3[0-7]m")
+
 func TestInteractiveStartNoColor(t *testing.T) {
 	const reverse = "\x1b[7m"
 	for _, c := range []struct {
@@ -149,7 +153,7 @@ func TestInteractiveStartNoColor(t *testing.T) {
 			if got := strings.Contains(drawn, reverse); got != c.colour {
 				t.Errorf("reverse video drawn = %v, want %v:\n%q", got, c.colour, drawn)
 			}
-			if !c.colour && strings.Contains(drawn, "\x1b[3") {
+			if !c.colour && colourEscape.MatchString(drawn) {
 				t.Errorf("a colour escape with NO_COLOR set:\n%q", drawn)
 			}
 		})

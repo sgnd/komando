@@ -12,6 +12,7 @@ import (
 	kitterm "github.com/sgnd/komando/internal/cli/kit/term"
 	"github.com/sgnd/komando/internal/interactive"
 	"github.com/sgnd/komando/internal/out"
+	"github.com/sgnd/komando/internal/store"
 )
 
 // The interactive mode (C162) is a keyboard screen for a person at a
@@ -31,6 +32,32 @@ const interactiveOn = false
 // Whatever fails, nobody sees the screen.
 func screenGate(on, terminal, stdoutTerminal, agent bool, ci, termName, format string, args []string) bool {
 	return on && terminal && stdoutTerminal && promptGate(format, agent, ci, termName) && !carriesApproval(args)
+}
+
+// The prompt_style setting (design note 2026-11-25, sections 2.4 and 4.1):
+// how komando asks a person. auto lets the keyboard screen open where the
+// terminal can carry it; lines keeps the questions komando asks one line
+// at a time, which a screen reader reads in order.
+
+// promptStyles is what the prompt_style setting takes.
+var promptStyles = []string{"auto", "lines"}
+
+// screenStyleOf reads the setting from the store. Tests stand in for it.
+var screenStyleOf = func() (string, error) {
+	st, err := store.Load()
+	if err != nil {
+		return "", err
+	}
+	return st.Settings.PromptStyle, nil
+}
+
+// screenWantsLines says the screen must not open: the person asked for
+// lines, or the setting cannot be read (a locked or damaged store), or it
+// holds a value nobody can set. Only auto, or no value from before the
+// setting existed, lets the screen open (Audit I-3: never on a guess).
+func screenWantsLines() bool {
+	style, err := screenStyleOf()
+	return err != nil || style != "" && style != "auto"
 }
 
 // carriesApproval says whether args hold --yes, --allow-dangerous or
@@ -99,7 +126,7 @@ func interactiveStart(cl *call, args []string) ([]string, error) {
 	if len(args) != 0 || !file || !screenGate(interactiveEnabled(), cl.terminal, stdoutIsTerminal(cl), cl.isAgent(), cl.getenv("CI"), cl.getenv("TERM"), outputFlag(cl), args) {
 		return nil, nil
 	}
-	if screenWantsLines(cl) { // prompt_style lines, or a setting that cannot be read
+	if screenWantsLines() { // prompt_style lines, or a setting that cannot be read
 		return nil, nil
 	}
 	scr, restore, err := openScreen(in, cl.out.Err, screenMin)
