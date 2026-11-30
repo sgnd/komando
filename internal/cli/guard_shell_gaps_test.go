@@ -66,11 +66,25 @@ func TestGuardLinesRefuseAListOfEveryVariable(t *testing.T) {
 	}, false)
 }
 
-// An unclosed quote cannot be read: the line is refused, not let through.
-func TestGuardLineWithAnUnclosedQuoteIsRefused(t *testing.T) {
+// An unclosed quote is read strictly: every part of the line is looked at as if
+// the quote were not there, so a read of a secret after it is refused. A line
+// with only an unclosed quote is not refused for that.
+func TestGuardLineWithAnUnclosedQuoteIsReadStrictly(t *testing.T) {
 	home, repo := shellHome(t)
-	checkLines(t, home, repo, []string{`echo "abc`, `echo 'abc`, "cat <<EOF\n$(cat"}, true)
-	checkLines(t, home, repo, []string{`echo "abc"`, `echo 'abc'`, `echo "it's"`, `echo 'say "hi"'`}, false)
+	checkLines(t, home, repo, []string{
+		`echo "x; cat ~/.komando/vault.key`,
+		`echo 'x; cat ~/.komando/vault.key`,
+		`echo "x | cat ~/.komando/vault.key`,
+	}, true)
+	checkLines(t, home, repo, []string{
+		`echo "abc`,
+		`echo 'abc`,
+		`echo "abc"`,
+		`echo 'abc'`,
+		`echo "it's"`,
+		`echo 'say "hi"'`,
+		`echo "x; cat ~/.komando/vault.key"`,
+	}, false)
 }
 
 // The text a command runs as a shell line counts as a level, whatever the
