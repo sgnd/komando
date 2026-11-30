@@ -1,5 +1,6 @@
 # shellcheck shell=bash
-# pkg security and pkg on dnf and yum servers (test/e2e/rhel):
+# the pkg-security and pkg-upgradable snippets and the package managers
+# through exec on dnf and yum servers (test/e2e/rhel):
 # Rocky Linux 9 (dnf) and Amazon Linux 2 (yum), against the native
 # package manager on the same server. The checks start those containers
 # themselves and remove them at the end.
@@ -22,9 +23,6 @@ for rh in rocky:rockylinux/rockylinux:9:dnf:supported:${E2E_SSH_ROCKY:-2226} \
   for _ in $(seq 1 30); do nc -z 127.0.0.1 "$rhel_port" 2>/dev/null && break; sleep 1; done
   q $K host ssh add "$host" "agent@127.0.0.1:$rhel_port" --credential agent-pass
   q $K host ssh trust "$host"
-  # rd EXPR: EXPR on the server's data (x), or "error CODE" when it failed
-  # (a dnf mirror that times out shows as that, not as a Python traceback)
-  rd() { jget "(lambda r: (lambda x: $1)(r['data']) if 'data' in r else 'error ' + r['error']['code'])(d['data']['results'][0])"; }
   # one version back, so there is always a security update to apply, even
   # once the base image is fully patched
   rx "$pm" -q -y downgrade curl libcurl >/dev/null 2>&1 || true
@@ -36,39 +34,29 @@ for rh in rocky:rockylinux/rockylinux:9:dnf:supported:${E2E_SSH_ROCKY:-2226} \
   secpk=$(nupd --security)
   echo "  ($name: $upd pending, $secpk security updates before the patch)"
 
-  psec() { $K pkg security "$host" | jget "d['data']['results'][0]$1"; }
-  check "$name: pkg security uses $pm" "$pm" "$(psec "['package_manager']")"
-  check "$name: pkg security = $pm check-update --security" "$secpk" "$(psec "['count']")"
-  check "$name: pkg security state pending = $pm check-update" "$upd" "$(psec "['state']['pending_updates']")"
+  psec() { $K snippet exec pkg-security "$host" | jget "d['data']['results'][0]['result']$1"; }
+  check "$name: pkg-security uses $pm" "$pm" "$(psec "['package_manager']")"
+  check "$name: pkg-security = $pm check-update --security" "$secpk" "$(psec "['count']")"
+  check "$name: pkg-security state pending = $pm check-update" "$upd" "$(psec "['state']['pending_updates']")"
   notices=$([ -n "$({ rx "$pm" -q -C updateinfo list --all 2>/dev/null || rx "$pm" -q -C updateinfo list all 2>/dev/null; } | head -n 1)" ] && echo True || echo False)
-  check "$name: pkg security security_notices = $pm updateinfo has notices" "$notices" "$(psec "['security_notices']")"
+  check "$name: pkg-security security_notices = $pm updateinfo has notices" "$notices" "$(psec "['security_notices']")"
   if [ "$support" != supported ]; then
-    check "$name: pkg security warns past end of life" True "$($K pkg security "$host" | jget "any('empty list' in w for w in d['data']['results'][0]['warnings'])")"
+    check "$name: pkg-security warns past end of life" True "$($K snippet exec pkg-security "$host" | jget "any('empty list' in w for w in d['data']['results'][0]['result']['warnings'])")"
   fi
-  check "$name: pkg upgrade --security --dry-run changes nothing" "True $secpk" \
-    "$($K pkg upgrade "$host" --security --dry-run | jget "str(d['meta'].get('dry_run') and not d['data']['applied'])") $(nupd --security)"
-  # the real run: installs only the security updates; afterwards rpm agrees and none are left
-  o=$($K pkg upgrade "$host" --security --timeout 15m || true)
-  check "$name: pkg upgrade --security works" True "$(jget "d['ok']" <<<"$o")"
-  if [ "$secpk" -gt 0 ]; then
-    first=$(jget "d['data']['results'][0]['upgraded'][0]['name'] + ' ' + d['data']['results'][0]['upgraded'][0]['version']" <<<"$o")
-    pkgname=${first% *}
-    check "$name: an upgraded package = rpm -q" "${first#* }" "$(rx rpm -q --qf '%{EPOCHNUM}:%{VERSION}-%{RELEASE}\n' "${pkgname%.*}" | sed 's/^0://' | sort -V | tail -n 1)"
-  else
-    check "$name: nothing to patch says so" "" "$(jget "d['data']['results'][0].get('method', '')" <<<"$o")"
-  fi
+  # the security updates are installed through exec; afterwards none are left
+  o=$($K host ssh exec "$host" --sudo --timeout 15m -- "$pm upgrade --security -y" || true)
+  check "$name: the security upgrade through exec works" True "$(jget "d['ok']" <<<"$o")"
   check "$name: no security updates left (native)" 0 "$(nupd --security)"
   check "$name: no security updates left (komando)" 0 "$(psec "['count']")"
 
-  # plain pkg on dnf/yum
-  check "$name: pkg installed = rpm -q" "True False" "$($K pkg installed "$host" bash t-norpm | rd "' '.join(str(p['installed']) for p in x)")"
-  check "$name: pkg install" installed "$($K pkg install "$host" tree | rd "x['packages'][0]['state']")"
+  # plain package commands through exec on dnf/yum
+  q $K host ssh exec "$host" --sudo -- "$pm install -y tree"
   check "$name: rpm -q sees it" tree "$(rx rpm -q --qf '%{NAME}\n' tree)"
-  check "$name: pkg install again changes nothing" False "$($K pkg install "$host" tree | rd "x['changed']")"
-  check "$name: pkg rm" removed "$($K pkg rm "$host" tree | rd "x['packages'][0]['state']")"
-  set +e; $K pkg rm "$host" openssh-server >/dev/null; check "$name: removing an essential package is blocked" 6 $?; set -e
-  check "$name: pkg upgradable = $pm check-update" "$(nupd)" \
-    "$($K pkg upgradable "$host" | rd "len(x['packages'])")"
+  q $K host ssh exec "$host" --sudo -- "$pm remove -y tree"
+  check "$name: the package is removed" False "$(rx rpm -q tree >/dev/null 2>&1 && echo True || echo False)"
+  set +e; $K host ssh exec "$host" --sudo -- "$pm remove -y openssh-server" >/dev/null; check "$name: removing an essential package is blocked" 6 $?; set -e
+  check "$name: pkg-upgradable = $pm check-update" "$(nupd)" \
+    "$($K snippet exec pkg-upgradable "$host" | jget "len(d['data']['results'][0]['result']['packages'])")"
 
   q $K host ssh remove "$host"
   docker rm -f "$box" >/dev/null 2>&1 || true
