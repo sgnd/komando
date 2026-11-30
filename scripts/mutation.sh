@@ -87,7 +87,14 @@ while IFS='|' read -r family srcglob testglob pkg; do
   regex=$(cd "$SCRATCH" && test_regex "$(ls $testglob)")
   cmd="go test $pkg -run '$regex' -count=1 -vet=off -timeout 5m"
   # A red baseline kills every mutant, so check the unmutated code first.
-  (cd "$SCRATCH" && sh -c "$cmd" >/dev/null) || die "family $family: its tests fail without any mutation"
+  # Its output is kept and the last 40 lines are printed when it is red, so the failure explains itself
+  # (test output holds only what the repo's own tests say, not a survivor).
+  base_out="$SCRATCH/baseline-$family.log"
+  if ! (cd "$SCRATCH" && sh -c "$cmd") >"$base_out" 2>&1; then
+    echo "mutation: family $family: last 40 lines of the baseline output ($base_out):" >&2
+    tail -n 40 "$base_out" >&2
+    die "family $family: its tests fail without any mutation"
+  fi
   for f in $picked; do
     {
       echo '[[per_target]]'
