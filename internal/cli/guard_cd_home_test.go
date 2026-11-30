@@ -466,3 +466,26 @@ func TestGuardStartFilesWrittenInALostFolder(t *testing.T) {
 		"cd \"$X\" && echo x > src/environment.ts",
 	}, false)
 }
+
+// A redirect that writes even when noclobber is set (>|, N>|, zsh's >!,
+// >>|, &>| and >&|) writes a bare name in a folder the guard cannot know
+// as > does. Run in a temp home (2026-12-01): bash 3.2, bash 5.3 and
+// zsh -f wrote the keys file with >| and N>|, zsh -f with the other forms.
+func TestGuardClobberWriteInALostFolder(t *testing.T) {
+	checkCdHomeRefused(t, []string{
+		"cd ~; cd \"$(printf .%s ssh)\" && echo K >| authorized_keys",
+		"cd \"$X\" && echo K 1>| authorized_keys",
+		"cd \"$X\" && echo K >|authorized_keys",
+		"cd \"$X\" && echo K >! authorized_keys",
+		"cd \"$X\" && echo K >>| authorized_keys2",
+		"cd \"$X\" && echo K &>| authorized_keys",
+		"cd \"$X\" && echo K >&| authorized_keys",
+		"cd \"$X\" && echo x >| rc",
+		"cd \"$X\" && echo x >| .zshenv",
+		"cd \"$X\" && echo x >| .gitconfig",
+	})
+	checkCdHomeLines(t, []string{
+		"cd \"$X\" && echo K >| notes.txt",
+		"cd \"$X\" && set -C; echo K >| notes.txt",
+	}, false)
+}
