@@ -1,6 +1,9 @@
 package cli
 
-import "testing"
+import (
+	"testing"
+	"time"
+)
 
 // The pseudo-terminal tests need a Unix pty; on Windows they are skipped.
 type ptyRun struct{}
@@ -15,10 +18,11 @@ func startPTY(t *testing.T, _ ...string) *ptyRun {
 	return &ptyRun{}
 }
 
-func (p *ptyRun) shown() string      { return "" }
-func (p *ptyRun) waitFor(string)     {}
-func (p *ptyRun) answer(_, _ string) {}
-func (p *ptyRun) exit() int          { return 0 }
+func (p *ptyRun) shown() string                { return "" }
+func (p *ptyRun) waitFor(string)               {}
+func (p *ptyRun) answer(_, _ string)           {}
+func (p *ptyRun) exit() int                    { return 0 }
+func (p *ptyRun) exitWithin(time.Duration) int { return 0 }
 
 func startPTYEnv(t *testing.T, _ []string, _ ...string) *ptyRun { return startPTY(t) }
 

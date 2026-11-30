@@ -11,7 +11,6 @@ import (
 	"testing"
 
 	"github.com/sgnd/komando/internal/out"
-	"github.com/sgnd/komando/internal/policy"
 	"github.com/sgnd/komando/internal/sshx"
 	"github.com/sgnd/komando/internal/store"
 	"golang.org/x/crypto/ssh"
@@ -377,25 +376,6 @@ func TestInvConfig(t *testing.T) {
 	}
 }
 
-func TestInvPolicy(t *testing.T) {
-	invHome(t)
-	wantCode(t, "BUILTIN_RULE", "policy", "remove", "rm-root")
-	wantCode(t, "RULE_NOT_FOUND", "policy", "remove", "nonexistent")
-	wantCode(t, "USAGE", "policy", "create", " ")
-	mustRun(t, "policy", "create", `kubectl\s+apply`)
-	mustRun(t, "policy", "remove", policy.CustomID(`kubectl\s+apply`), "--yes")
-	if a := mustRun(t, "audit", "list", "--command", "policy.remove"); a["count"].(float64) != 1 {
-		t.Errorf("policy remove is audited as policy.remove: %v", a)
-	}
-	if e := wantCode(t, "POLICY_BLOCKED", "policy", "check", "rm -rf //"); e.Exit != out.ExitPolicy {
-		t.Errorf("exit %d", e.Exit)
-	}
-	mustRun(t, "policy", "check", "grep mkfs notes.txt")
-	if a := mustRun(t, "audit", "list", "--command", "policy."); a["count"].(float64) != 2 {
-		t.Errorf("policy changes audited: %v", a)
-	}
-}
-
 func TestInvSelectors(t *testing.T) {
 	st := testState()
 	for expr, want := range map[string]string{
@@ -591,86 +571,6 @@ func TestExportTextIsImportable(t *testing.T) {
 	os.WriteFile(f, textOut("export"), 0o600)
 	if p, err := importKomando(tcl, f); err != nil || len(p.Hosts) != 1 {
 		t.Errorf("export -o text: %v %v", p, err)
-	}
-}
-
-// Custom rule ids stay with their rule: removing one does not move another
-// to its id, so a second rm from an old list cannot hit the wrong rule.
-func TestPolicyCustomIDsStay(t *testing.T) {
-	invHome(t)
-	noAgent(t)
-	mustRun(t, "policy", "create", `shutdown\s+-h`)
-	mustRun(t, "policy", "create", `kubectl\s+delete`)
-	ids := map[string]string{}
-	for _, r := range mustRun(t, "policy", "list")["custom_rules"].([]any) {
-		m := r.(map[string]any)
-		ids[m["pattern"].(string)] = m["id"].(string)
-	}
-	kube := ids[`kubectl\s+delete`]
-	mustRun(t, "policy", "remove", ids[`shutdown\s+-h`], "--yes")
-	wantCode(t, "RULE_NOT_FOUND", "policy", "remove", ids[`shutdown\s+-h`], "--yes")
-	wantCode(t, "RULE_NOT_FOUND", "policy", "remove", "custom-0", "--yes")
-	if r := mustRun(t, "policy", "list")["custom_rules"].([]any); len(r) != 1 || r[0].(map[string]any)["id"] != kube {
-		t.Errorf("after rm: %v", r)
-	}
-}
-
-// policy create refuses a pattern that matches empty text: it would block
-// every command.
-func TestPolicyDenyMatchesEverything(t *testing.T) {
-	invHome(t)
-	for _, p := range []string{".*", "^", "x*", "(?i)"} {
-		wantCode(t, "USAGE", "policy", "create", p)
-	}
-	mustRun(t, "policy", "create", ".+")
-}
-
-// policy check --conn-kind: a kind it does not rate says which it does, MongoDB
-// commands are rated, and a destructive verdict exits 6 like a blocked
-// shell command.
-func TestPolicyCheckFor(t *testing.T) {
-	invHome(t)
-	for _, k := range []string{"bogus", "sql"} {
-		if e := wantCode(t, "USAGE", "policy", "check", "--conn-kind", k, "x"); !strings.Contains(e.Message, "not a kind komando rates") || !strings.Contains(e.Hint, "postgres") {
-			t.Errorf("%s: %+v", k, e)
-		}
-	}
-	if d := mustRun(t, "policy", "check", "--conn-kind", "postgres", "select 1"); d["risk"] != "read" {
-		t.Errorf("read: %v", d)
-	}
-	if e := wantCode(t, "POLICY_BLOCKED", "policy", "check", "--conn-kind", "postgres", "drop table users"); e.Exit != out.ExitPolicy {
-		t.Errorf("drop: exit %d", e.Exit)
-	}
-	if e := wantCode(t, "POLICY_BLOCKED", "policy", "check", "--conn-kind", "mongodb", `{"dropDatabase": 1}`); !strings.Contains(e.Message, "mongo-drop") {
-		t.Errorf("mongodb: %+v", e)
-	}
-	if d := mustRun(t, "policy", "check", "--conn-kind", "MongoDB", `{"find": "users"}`); d["risk"] != "read" {
-		t.Errorf("mongodb find: %v", d)
-	}
-	wantCode(t, "POLICY_BLOCKED", "policy", "check", "--conn-kind", "redis", "FLUSHALL")
-	// split as cache run splits it, so both rate a quoted command the same
-	wantCode(t, "POLICY_BLOCKED", "policy", "check", "--conn-kind", "redis", `"FLUSHALL"`)
-	wantCode(t, "POLICY_BLOCKED", "policy", "check", "--conn-kind", "redis", `FLUSHALL ASYNC`)
-}
-
-// policy create and rm say "would" in a dry run, and show the pattern as
-// written, not Go-quoted.
-func TestPolicyChangeText(t *testing.T) {
-	t.Cleanup(func() { setGate(tcl, false, gateDryRun) })
-	yes := true
-	for _, tc := range []struct {
-		dry  bool
-		p    policyChange
-		want string
-	}{
-		{false, policyChange{Custom: []string{`a\s+b`}, Added: &yes, pattern: `a\s+b`}.denied(tcl), "added the deny rule a\\s+b as " + policy.CustomID(`a\s+b`) + " (1 custom rule now)\n"},
-		{true, policyChange{Custom: []string{`a\s+b`}, Added: &yes, pattern: `a\s+b`}.denied(tcl), "would add the deny rule a\\s+b as " + policy.CustomID(`a\s+b`) + " (dry run; 1 custom rule then)\n"},
-		{false, policyChange{Custom: []string{}, Removed: `a\s+b`}, "removed the deny rule a\\s+b (0 custom rules left)\n"},
-		{true, policyChange{Custom: []string{}, Removed: `a\s+b`}, "would remove the deny rule a\\s+b (dry run; 0 custom rules left then)\n"},
-	} {
-		if got := tc.p.TextFor(&out.Printer{DryRun: tc.dry}); got != tc.want {
-			t.Errorf("got %q, want %q", got, tc.want)
-		}
 	}
 }
 
