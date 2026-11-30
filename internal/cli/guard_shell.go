@@ -17,8 +17,9 @@ func splitShell(line string) []string {
 
 // shellCuts is splitShell, and for each command the byte that ended it:
 // ; | & a newline ( ) ` $ (for $(), or 0 at the end of the line. The & of
-// >& and <& (2>&1, >&FILE) is part of a redirect, not a command's end.
-// ends is nil when a quote is left open.
+// >& and <& (2>&1, >&FILE) is part of a redirect, not a command's end, and
+// so is the | of >| (a write even when noclobber is set) and of zsh's >>|
+// and >&|. ends is nil when a quote is left open.
 func shellCuts(line string) (segs []string, ends []byte) {
 	var cur strings.Builder
 	cut := func(end byte) {
@@ -29,10 +30,11 @@ func shellCuts(line string) (segs []string, ends []byte) {
 	var q byte
 	subst := 0        // open $( inside double quotes
 	redirect := false // the byte before was an unquoted, unescaped > or <
+	output := false   // ... and it was > or the & of >&
 	for i := 0; i < len(line); i++ {
 		c := line[i]
-		after := redirect
-		redirect = false
+		after, afterOut := redirect, output
+		redirect, output = false, false
 		switch {
 		case q == '\'':
 			if c == '\'' {
@@ -63,11 +65,14 @@ func shellCuts(line string) (segs []string, ends []byte) {
 			q = c
 			cur.WriteByte(c)
 		case c == '&' && after:
+			output = afterOut
+			cur.WriteByte(c)
+		case c == '|' && afterOut:
 			cur.WriteByte(c)
 		case c == ';' || c == '|' || c == '&' || c == '\n' || c == '(' || c == ')':
 			cut(c)
 		default:
-			redirect = c == '>' || c == '<'
+			redirect, output = c == '>' || c == '<', c == '>'
 			cur.WriteByte(c)
 		}
 	}
