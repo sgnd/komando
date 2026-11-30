@@ -7,8 +7,9 @@ import (
 
 // Each harness sends its own hook input; guardCalls turns it into the Claude
 // Code tool calls the guard checks, so a call of any harness is held to the
-// same rules. Input it does not know gives none (it is let through).
-func TestGuardCallsPerAgent(t *testing.T) {
+// same rules. Input it does not know gives none (it is let through). The
+// file tools that change or remove a file give a Read and a Write call.
+func TestGuardCallsPerAgentGaps(t *testing.T) {
 	for _, c := range []struct {
 		name, agent, in string
 		want            []agentCall
@@ -20,11 +21,11 @@ func TestGuardCallsPerAgent(t *testing.T) {
 		{"cursor pre-tool Shell", "cursor", `{"tool_name":"Shell","tool_input":{"command":"ls -la"}}`,
 			[]agentCall{{"Bash", map[string]any{"command": "ls -la"}}}},
 		{"cursor pre-tool Write by path", "cursor", `{"tool_name":"Write","tool_input":{"path":"/a/p"}}`,
-			[]agentCall{{"Read", map[string]any{"file_path": "/a/p"}}}},
+			[]agentCall{{"Read", map[string]any{"file_path": "/a/p"}}, {"Write", map[string]any{"file_path": "/a/p"}}}},
 		{"cursor pre-tool Read by target_file", "cursor", `{"tool_name":"Read","tool_input":{"target_file":"/a/t"}}`,
 			[]agentCall{{"Read", map[string]any{"file_path": "/a/t"}}}},
 		{"cursor pre-tool Delete by file_path", "cursor", `{"tool_name":"Delete","tool_input":{"file_path":"/a/f","path":"/a/other"}}`,
-			[]agentCall{{"Read", map[string]any{"file_path": "/a/f"}}}},
+			[]agentCall{{"Read", map[string]any{"file_path": "/a/f"}}, {"Write", map[string]any{"file_path": "/a/f"}}}},
 		{"cursor pre-tool Grep", "cursor", `{"tool_name":"Grep","tool_input":{"path":"/a","glob":"*.go"}}`,
 			[]agentCall{{"Grep", map[string]any{"path": "/a", "glob": "*.go"}}}},
 		{"cursor unknown tool", "cursor", `{"tool_name":"Other","tool_input":{}}`, nil},
@@ -34,7 +35,7 @@ func TestGuardCallsPerAgent(t *testing.T) {
 		{"gemini read", "gemini", `{"tool_name":"read_file","tool_input":{"file_path":"/a/b"}}`,
 			[]agentCall{{"Read", map[string]any{"file_path": "/a/b"}}}},
 		{"gemini write", "gemini", `{"tool_name":"write_file","tool_input":{"file_path":"/a/b"}}`,
-			[]agentCall{{"Read", map[string]any{"file_path": "/a/b"}}}},
+			[]agentCall{{"Read", map[string]any{"file_path": "/a/b"}}, {"Write", map[string]any{"file_path": "/a/b"}}}},
 		{"gemini read many", "gemini", `{"tool_name":"read_many_files","tool_input":{"paths":["/a","/b"],"include":["*.go"]}}`,
 			[]agentCall{{"Grep", map[string]any{"path": "/a", "glob": "/a"}}, {"Grep", map[string]any{"path": "/b", "glob": "/b"}}, {"Grep", map[string]any{"path": "*.go", "glob": "*.go"}}}},
 		{"gemini glob", "gemini", `{"tool_name":"glob","tool_input":{"path":"/a","pattern":"*.go"}}`,
