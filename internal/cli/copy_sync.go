@@ -257,15 +257,15 @@ func planSync(src, dst map[string]syncFile, o syncOpts) []syncAction {
 		}
 	}
 	if o.delete {
-		// a destination name that is a source name in another case or
-		// accent spelling is kept: where the folder folds names it is the
-		// file the copy writes
+		// a destination name that is a source name in another case, accent
+		// spelling or with a dot or space at the end of a part is kept:
+		// where the folder folds names it is the file the copy writes
 		folded := make(map[string]bool, len(src))
 		for rel := range src {
-			folded[foldName(rel)] = true
+			folded[keepName(rel)] = true
 		}
 		for rel, d := range dst {
-			if _, ok := src[rel]; !ok && !d.Skip && !excluded(rel, o.exclude) && !folded[foldName(rel)] {
+			if _, ok := src[rel]; !ok && !d.Skip && !excluded(rel, o.exclude) && !folded[keepName(rel)] {
 				acts = append(acts, syncAction{Op: "delete", Path: rel})
 			}
 		}

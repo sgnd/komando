@@ -7,6 +7,9 @@ its highlights; the sections below them give the details. Versions follow
 
 ## [Unreleased]
 
+- `copy --sync --delete` on macOS could delete the file it had just written when a source name and a local name put U+0345 (the combining iota subscript) and an accent in a different order (`α` then U+0345 then an acute accent, beside `α` then the accent then U+0345): macOS takes them as one file, and komando took them as two. Names are now put in one spelling before case is folded.
+- On Windows, `copy --sync --delete` could delete the file it had just written when a source name had a dot or space at the end of a part (`dir./x.txt` is written as `dir/x.txt`). `--delete` now keeps a file whose name is a source name that way, on every system, and a source with two such names stops a sync into a folder on Windows (`CASE_NAME_CONFLICT`) before anything is copied or deleted.
+
 ## [0.18.0] - 2026-11-30
 
 ### Highlights

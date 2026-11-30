@@ -136,7 +136,7 @@ func TestSyncDeleteKeepsFullCaseFold(t *testing.T) {
 	resetGuardFlags(t)
 	setGate(tcl, true, gateAllowDangerous)
 	foldsAt(t, true)
-	for _, p := range [][2]string{{"dir/s.txt", "dir/ſ.txt"}, {"dir/σ.txt", "dir/ς.txt"}, {"dir/ss.txt", "dir/ß.txt"}, {"dir/fi.txt", "dir/ﬁ.txt"}, {"dir/STRASSE.txt", "dir/straße.txt"}} {
+	for _, p := range [][2]string{{"dir/s.txt", "dir/ſ.txt"}, {"dir/σ.txt", "dir/ς.txt"}, {"dir/ss.txt", "dir/ß.txt"}, {"dir/fi.txt", "dir/ﬁ.txt"}, {"dir/k.txt", "dir/\u212a.txt"}, {"dir/STRASSE.txt", "dir/straße.txt"}} {
 		for _, names := range [][2]string{p, {p[1], p[0]}} {
 			srcName, dstName := names[0], names[1]
 			dst := t.TempDir()
@@ -183,4 +183,82 @@ func TestSyncDeleteKeepsCherokeeCase(t *testing.T) {
 			}
 		}
 	}
+}
+
+// U+0345 (iota subscript) is a combining mark that case folding turns
+// into the letter ι. A name with it before an accent and a name with it
+// after the accent are one name in NFC and on APFS, so they must fold the
+// same: the name is put in one spelling first, then folded.
+func TestSyncDeleteKeepsIotaSubscriptSpelling(t *testing.T) {
+	noAgent(t)
+	resetGuardFlags(t)
+	setGate(tcl, true, gateAllowDangerous)
+	foldsAt(t, true)
+	const before, after = "dir/ᾴ.txt", "dir/ᾴ.txt"
+	if foldName(before) != foldName(after) {
+		t.Errorf("%+q and %+q fold apart: %+q, %+q", before, after, foldName(before), foldName(after))
+	}
+	// a fake destination that lists the other spelling: no file system
+	// decides the result, so it holds on every system
+	for _, names := range [][2]string{{before, after}, {after, before}} {
+		srcName, dstName := names[0], names[1]
+		dst := newMemSide(dstName, "dir/old")
+		r, err := runSync(tcl, context.Background(), newMemSide(srcName), dst, "files-s3:", "fake", syncOpts{delete: true})
+		if got := strings.Join(syncPaths(r), ", "); err != nil || strings.Contains(got, "delete "+dstName) || !strings.Contains(got, "delete dir/old") {
+			t.Errorf("source %+q beside %+q: %s %v", srcName, dstName, got, err)
+		}
+		for _, rm := range dst.removed {
+			if rm == dstName {
+				t.Errorf("source %+q beside %+q: the file was deleted", srcName, dstName)
+			}
+		}
+	}
+	r, err := runSync(tcl, context.Background(), newMemSide(before, after), localSide{tcl, t.TempDir()}, "files-s3:", "dst", syncOpts{delete: true})
+	if e := toErr(err); e == nil || e.Code != "CASE_NAME_CONFLICT" || r != nil {
+		t.Errorf("two spellings in one source: %+v %v", r, err)
+	}
+}
+
+// Windows drops a dot or a space at the end of each part of a name, so a
+// file written as dir./x.txt is dir/x.txt there. --delete keeps a
+// destination name that is a source name that way on every system, and a
+// source with two such names stops a sync into a folder on Windows (and
+// not into a folder that keeps them apart).
+func TestSyncDeleteKeepsWindowsTrailingDot(t *testing.T) {
+	noAgent(t)
+	resetGuardFlags(t)
+	setGate(tcl, true, gateAllowDangerous)
+	foldsAt(t, true)
+	for _, p := range [][2]string{{"dir./x.txt", "dir/x.txt"}, {"dir /x.txt", "dir/x.txt"}, {"dir/x.txt.", "dir/x.txt"}, {"dir/x.txt ", "dir/x.txt"}} {
+		for _, names := range [][2]string{p, {p[1], p[0]}} {
+			srcName, dstName := names[0], names[1]
+			// a file at the top keeps every folder from looking emptied
+			dst := newMemSide(dstName, "top", "old")
+			r, err := runSync(tcl, context.Background(), newMemSide(srcName, "top"), dst, "files-s3:", "fake", syncOpts{delete: true})
+			if got := strings.Join(syncPaths(r), ", "); err != nil || strings.Contains(got, "delete "+dstName) || !strings.Contains(got, "delete old") {
+				t.Errorf("source %+q beside %+q: %s %v", srcName, dstName, got, err)
+			}
+			for _, rm := range dst.removed {
+				if rm == dstName {
+					t.Errorf("source %+q beside %+q: the file was deleted", srcName, dstName)
+				}
+			}
+		}
+	}
+	stripsDotsAt(t, true)
+	r, err := runSync(tcl, context.Background(), newMemSide("dir./x.txt", "dir/x.txt"), localSide{tcl, t.TempDir()}, "files-s3:", "dst", syncOpts{delete: true})
+	if e := toErr(err); e == nil || e.Code != "CASE_NAME_CONFLICT" || r != nil {
+		t.Errorf("two such names in one source, for Windows: %+v %v", r, err)
+	}
+	stripsDotsAt(t, false)
+	if r, err := runSync(tcl, context.Background(), newMemSide("dir./x.txt", "dir/x.txt"), localSide{tcl, t.TempDir()}, "files-s3:", "dst", syncOpts{}); err != nil || r.Copied != 2 {
+		t.Errorf("a folder that keeps them apart takes both: %+v %v", r, err)
+	}
+}
+
+func stripsDotsAt(t *testing.T, strips bool) {
+	t.Helper()
+	saved := dropsTrailingDots
+	dropsTrailingDots = func() bool { return strips }
+	t.Cleanup(func() { dropsTrailingDots = saved })
 }
