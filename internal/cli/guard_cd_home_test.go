@@ -235,6 +235,8 @@ func TestGuardReadFromALostFolder(t *testing.T) {
 		// -C ~/pl has two readings (bash 5.3 reads ~ with the HOME it
 		// started with): a folder the guard cannot know
 		"HOME=$HOME/proj; git -C ~/pl diff --no-index /dev/null state.json",
+		"cd \"$X\" && grep -rn vault .",                        // the lost folder itself, read whole
+		"cd \"$X\" && grep -f../.komando/state.json notes.txt", // an option's value
 	}
 	os.Symlink(filepath.Join(home, ".komando"), filepath.Join(home, "pl"))
 	for i, l := range lines {
@@ -257,6 +259,7 @@ func TestGuardDirCommandFormsAllowed(t *testing.T) {
 		"pushd sub >/dev/null && make && popd >/dev/null",
 		"cd - && cat README.md",
 		"cd \"$X\" && grep -n foo src/a.go",
+		"cd - && cat $HOME/proj/docs/.kube/notes.md", // a full path is read as it is
 	}, false)
 }
 

@@ -605,7 +605,7 @@ func checkReadWords(cl *call, base string, words []string, globs []bool, args []
 			if !looksLikePath(v) && !glob && v != "environ" { // environ: /proc/PID/environ from a cd
 				continue
 			}
-			if wcwd == lostDir && !strings.HasPrefix(v, "-") && !filepath.IsAbs(guardPath(cl, v, home)) {
+			if wcwd == lostDir && !filepath.IsAbs(guardPath(cl, v, home)) {
 				// read from a folder the guard cannot know, as checkWritten reads a write there
 				if why := unknownWhy(cl, unknownOutput+"/"+v, home); why == protectedInUnknown || why != "" && recursive {
 					return deny("%s names a file in the folder a cd on this line moved to, which komando's guard cannot know before the line runs; read it by its full path", w)
