@@ -23,14 +23,22 @@ var nullEntryLists = []struct{ list, valid string }{
 
 // nullEntryRun is `import komando FILE` that reports a panic as a failure
 // of the test, not a crash of the whole run.
-func nullEntryRun(t *testing.T, file string) (d map[string]any, e *out.Error) {
+func nullEntryRun(t *testing.T, file string) (map[string]any, *out.Error) {
+	t.Helper()
+	return nullEntryRunSource(t, "komando", file)
+}
+
+// nullEntryRunSource is `import SOURCE FILE --dry-run` for a source other
+// than komando (a dry run reads the file and plans, which is where an
+// entry that is null or empty is met).
+func nullEntryRunSource(t *testing.T, source, file string, flags ...string) (d map[string]any, e *out.Error) {
 	t.Helper()
 	defer func() {
 		if r := recover(); r != nil {
-			t.Fatalf("import komando panicked: %v", r)
+			t.Fatalf("import %s panicked: %v", source, r)
 		}
 	}()
-	return invRun(t, "import", "komando", file)
+	return invRun(t, append([]string{"import", source, file}, flags...)...)
 }
 
 // nullEntryStored is how many servers, conns, VPNs and recipes the store holds.
@@ -98,6 +106,55 @@ func TestImportKomandoAcceptsNullList(t *testing.T) {
 			}
 			if _, e := nullEntryRun(t, file); e != nil {
 				t.Fatalf("%+v", e)
+			}
+		})
+	}
+}
+
+// Every other importer meets a null, empty or half-written entry in its
+// file (a kubeconfig list entry that is null, a registry or connection
+// that is null, an empty row, a section with nothing in it) without a
+// crash: it takes what it can and leaves the rest, or refuses the file
+// with USAGE. Each case says which. These pin what was probed; none of
+// them found a defect.
+func TestImportOtherSourcesTakeNullAndEmptyEntries(t *testing.T) {
+	for _, c := range []struct{ src, name, body, usage string }{
+		{"kubeconfig", "kubeconfig", "apiVersion: v1\nkind: Config\nclusters: [null]\nusers: [null]\ncontexts: [null]\ncurrent-context: a\n", "no contexts"},
+		{"kubeconfig", "kubeconfig", "apiVersion: v1\nkind: Config\nclusters:\n- name: c\n  cluster: null\nusers:\n- name: u\n  user: null\ncontexts:\n- name: a\n  context: null\n", ""},
+		{"kubeconfig", "kubeconfig", "clusters:\n- null\nusers:\n- {}\ncontexts:\n- {}\n", ""},
+		{"kubeconfig", "kubeconfig", "null\n", "no contexts"},
+		{"docker", "config.json", `{"auths":{"r.example.com":null},"credHelpers":{"x.example.com":null}}`, ""},
+		{"docker", "config.json", `{"auths":null,"credHelpers":null,"credsStore":null}`, ""},
+		{"docker", "config.json", `{"auths":{"":{}}}`, ""},
+		{"dbeaver", "data-sources.json", `{"connections":{"a":null,"b":{"name":"B","provider":"postgresql","configuration":null}}}`, ""},
+		{"dbeaver", "data-sources.json", `{"connections":null}`, ""},
+		{"dbeaver", "data-sources.json", `{"connections":{"a":{}}}`, ""},
+		{"filezilla", "sitemanager.xml", `<FileZilla3><Servers><Server/><Folder/><Folder><Server/></Folder></Servers></FileZilla3>`, ""},
+		{"filezilla", "sitemanager.xml", `<FileZilla3><Servers><Server><Host/><Port/><Protocol/></Server></Servers></FileZilla3>`, ""},
+		{"securecrt", "export.xml", `<?xml version="1.0"?><VanDyke><key name="Sessions"><key name="a"/><key/></key></VanDyke>`, ""},
+		{"securecrt", "export.xml", `<?xml version="1.0"?><VanDyke><key name="Sessions"><key name="a"><dword name="[SSH2] Port"/><string name="Hostname"/></key></key></VanDyke>`, ""},
+		{"csv", "servers.csv", "name,address\n,\n", "no name"},
+		{"csv", "servers.csv", "name\n", "needs a name and an address column"},
+		{"csv", "servers.csv", "", "the file is empty"},
+		{"mobaxterm", "s.mxtsessions", "[Bookmarks]\nSubRep=\nImgNum=42\nx=\n", ""},
+		{"mobaxterm", "s.mxtsessions", "", ""},
+		{"putty", "putty.reg", "Windows Registry Editor Version 5.00\n\n[HKEY_CURRENT_USER\\Software\\SimonTatham\\PuTTY\\Sessions\\a]\n\"HostName\"=\"\"\n\"PortNumber\"=dword:\n", ""},
+		{"ssh-config", "config", "Host\n", ""},
+		{"ssh-config", "config", "Host *\nHost a\n  HostName\n  ProxyCommand\n  ProxyJump\n  Include\n", ""},
+		{"pgpass", ".pgpass", ":::::\n::::\n\\:\\:\\:\\:\\:\n", ""},
+		{"mycnf", ".my.cnf", "[client]\nhost=\nuser=\nport=x\npassword=\n[mysql]\n[", ""},
+		{"env", ".env", "DATABASE_URL=\nREDIS_URL=\n=x\nX\n", ""},
+		{"rclone", "rclone.conf", "[a]\ntype = sftp\n[b]\n[c]\ntype=sftp\nhost=\n", ""},
+		{"aws", "config", "[profile]\n[profile a]\n[default]\n", ""},
+	} {
+		t.Run(fmt.Sprintf("%s %.30q", c.src, c.body), func(t *testing.T) {
+			invHome(t)
+			_, e := nullEntryRunSource(t, c.src, writeTemp(t, c.name, c.body), "--dry-run")
+			switch {
+			case c.usage == "" && e != nil:
+				t.Fatalf("want the file taken, got %s: %s", e.Code, e.Message)
+			case c.usage != "" && (e == nil || e.Code != "USAGE" || !strings.Contains(e.Message, c.usage)):
+				t.Fatalf("want USAGE with %q, got %+v", c.usage, e)
 			}
 		})
 	}
