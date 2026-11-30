@@ -92,7 +92,7 @@ Next time you can type that line yourself. A production server is
 ```bash
 komando test web1                 # can komando reach it and log in?
 komando snippet exec facts web1   # what is this server?
-komando logs web1 --unit nginx    # read a service's logs
+komando snippet exec logs web1 --var unit=nginx   # read a service's logs
 komando host ssh exec web1 -- uptime       # run any command (words for the server go after --)
 ```
 

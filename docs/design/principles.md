@@ -80,7 +80,7 @@ komando copy ./dump.sql.gz backups:
 - **A verb has one meaning everywhere.** `list` lists, `show` shows one
   item, `rename` renames, `rm` removes. Words an area's own tool uses
   stay (`scale`, `apply`, `peek`, `purge`), from a fixed list.
-- **A few shortcuts live at the top level** (`exec`, `logs`, `copy`, `list`,
+- **A few shortcuts live at the top level** (`exec`, `copy`, `list`,
   `test`), with the same shape as the long form.
 - **Words for a server go after `--`** on every command that passes them
   on (`host ssh exec web1 -- uptime`), so komando never reads them as its own flags.
@@ -307,7 +307,7 @@ If so, extend that one.
   code.
 
 Examples in place: `test` (`host ssh test` calls it), `list`,
-`logs` (`docker logs` calls it), `snippet`, `copy`,
+`snippet`, `copy`,
 `host ssh exec --script`, `import` / `export`, `status --short`.
 
 ## 13. Everything the native tool can do

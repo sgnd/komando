@@ -26,7 +26,7 @@ komando host ssh exec web1 --sudo -- systemctl enable --now nginx
 komando host ssh exec web1 --sudo -- systemctl stop old-worker
 komando host ssh exec web1 --sudo -- systemctl start worker
 komando host ssh exec web1 --sudo -- systemctl disable --now old-worker
-komando logs web1 --unit nginx                                 # the unit's journal (see Logs)
+komando snippet exec logs web1 --var unit=nginx                # the unit's journal (see Logs)
 ```
 
 - `systemctl` runs as the server's own program, so there is no `--wait`:
@@ -56,34 +56,34 @@ on the server.
 
 ## Logs
 
-`logs` reads one source: the systemd journal (`--unit`), a file (`--file`)
-or a Docker container (`--container`).
+Two snippets read logs: the systemd journal of a service (`logs`) and the log
+of a Docker container (`docker-logs`). Both give the last lines, 200 unless
+`--var limit=N` says otherwise.
 
 ```bash
-komando logs web1 --unit nginx --since 30m --grep 'error|crit'
+komando snippet exec logs web1 --var unit=nginx
+komando snippet exec docker-logs web1 --var container=api --var limit=50
 ```
 
-Typed alone, `komando logs` asks for the server, then which log and from
-how long ago.
+Every other read of a log goes through `host ssh exec`, with the options of
+the tool itself:
 
 ```bash
-komando logs web1 --unit nginx --follow                 # keep watching; Ctrl-C to stop
-komando logs web1 --unit nginx -p err --since today     # errors and worse
-komando logs @web --file /var/log/nginx/error.log -n 50 --sudo
-komando logs web1 --container api --since 10m --timestamps
+komando host ssh exec web1 --sudo -- journalctl --no-pager -u nginx --since '30m ago' -p err
+komando host ssh exec @web --sudo -- tail -n 50 /var/log/nginx/error.log
+komando host ssh exec web1 -- docker logs --since 10m --timestamps api
 ```
 
-`komando docker logs TARGET CONTAINER` reads the same as `logs --container`. The flags are under
-[Reference](#reference).
+To watch a log as it grows, open a shell with `komando host ssh shell web1`
+and run `journalctl -f` or `tail -F` there.
 
 Without `--sudo`, the journal shows only your own entries, and komando warns
-you. A log file that does not exist exits 3.
+you. A server without a journal gives `NO_SYSTEMD` or `NO_JOURNAL` (exit 3).
 
 ## Docker
 
 ```bash
 komando docker ps web1                         # running containers (--all for stopped ones too)
-komando docker logs web1 api -n 100
 komando docker restart web1 api
 ```
 
@@ -98,7 +98,7 @@ komando docker exec web1 api -- php artisan migrate:status
 komando docker compose web1 --dir /srv/shop -- up -d --pull always
 ```
 
-- Reading (`ps`, `stats`, `images`, `inspect`, `logs`) needs nothing extra.
+- Reading (`ps`, `stats`, `images`, `inspect`) needs nothing extra.
 - `start`, `stop`, `restart`, `pull`, `compose up` and a `docker run`
   through `docker raw` change things, so a protected server asks first.
 - Before `compose up` (or `create`, `run`, `start`, `restart`, `pull`,
@@ -321,7 +321,7 @@ komando fs rm db1 /etc/cron.d/nightly-backup --sudo         # remove it again (a
 Commands that change something use sudo unless you add `--no-sudo` (`pkg`,
 `snippet exec`): add it when you log in as root. `host ssh exec` and the
 commands that read use sudo only when you ask: `--sudo` for `host ssh exec`,
-`logs` and `docker`.
+`docker`.
 
 When sudo wants a password komando does not have, or the login user may not
 use sudo, the command stops with `PERMISSION_DENIED` and a hint that names
@@ -338,7 +338,7 @@ Every step is a command; a person and an AI agent type the same ones.
 ```bash
 # a service misbehaves
 komando snippet exec svc-list web1                   # what is broken?
-komando logs web1 --unit nginx --since 30m --grep error
+komando host ssh exec web1 --sudo -- journalctl --no-pager -u nginx --since '30m ago'
 komando fs replace web1 /etc/nginx/nginx.conf --old A --new B --backup --dry-run
 komando host ssh exec web1 --sudo --dry-run -- systemctl restart nginx
 komando host ssh exec web1 --sudo -- systemctl restart nginx
@@ -368,7 +368,7 @@ komando docker prune web1 --older-than 30d --dry-run # what would go, and how mu
 
 ## Limits
 
-- The `svc-list` and `svc-status` snippets and `logs --unit` need systemd; a
+- The `svc-list`, `svc-status` and `logs` snippets need systemd; a
   server without it (most containers) stops with `NO_SYSTEMD`.
 - On apt servers only, `pkg rm` and `pkg upgrade --security` check whether
   an essential package would go with another one; other package managers
@@ -380,34 +380,17 @@ komando docker prune web1 --older-than 30d --dry-run # what would go, and how mu
   `copy` and `exec`.
 - komando never reboots as part of a patch round.
 - On Alpine, `useradd`, `usermod` and `userdel` need the `shadow` package.
-- `logs --unit` reads the system journal, not a user's own units.
+- The `logs` snippet reads the system journal, not a user's own units.
 
 ## Troubleshooting
 
 | Error code | What it means | What to do |
 |------------|---------------|------------|
 | `UNIT_NOT_FOUND` | no service of that name (exit 3) | check the name with `komando host ssh exec TARGET -- systemctl list-units` |
-| `NO_SYSTEMD` | the server runs without systemd (exit 3) | read its logs with `--file` or `komando docker logs` |
+| `NO_SYSTEMD` | the server runs without systemd (exit 3) | read its logs with `komando host ssh exec TARGET -- tail -n 200 PATH` or the `docker-logs` snippet |
 | `PERMISSION_DENIED` | sudo wants a password komando does not have, or the user may not use sudo | store the sudo password: `komando host ssh edit SERVER --sudo-credential NAME` |
 | `TOOL_MISSING` | sudo, or a tool the command needs, is not installed (exit 3) | as root add `--no-sudo`; on Alpine, `komando pkg install TARGET shadow` for `useradd` |
 | `PACKAGE_NOT_FOUND` | no such package in the server's package index | check the name; `komando pkg update TARGET` if the package is new |
 | `UNEXPECTED_CHANGE` | a server changed after patching (exit 8); the rest were not patched | check it with `komando docker ps` and `komando host ssh exec TARGET -- systemctl --failed`, then run again or add `--keep-going` |
 | `TIMEOUT` | a `--security` upgrade ran longer than `--timeout`; it goes on | run `komando pkg security` later to see what is left |
 | `POLICY_BLOCKED` | a delete, a reboot or removing an essential package without `--allow-dangerous` | check with `--dry-run`, ask a person, then add `--allow-dangerous` |
-
-## Reference
-
-`logs` flags (also for `docker logs`, where they fit):
-
-| Flag | What it does |
-|------|--------------|
-| `-u`, `--unit UNIT` | Read the systemd journal of this service. |
-| `--file PATH` | Read this log file. |
-| `-c`, `--container NAME` | Read this Docker container's log. |
-| `-n`, `--limit N` | The last N lines (default 200). |
-| `--grep REGEX` | Only lines that match (extended regex, any case). |
-| `--since` / `--until` | A time range: a time back from now (`30m`, `2h`, `7d`), `today`, `yesterday`, or a date (`'2026-01-02 10:00'`). For a container, `today` and `yesterday` are the server's own midnight. |
-| `-p`, `--priority` | Journal priority and worse: `emerg` to `debug`, or 0-7. |
-| `-f`, `--follow` | Keep printing new lines until Ctrl-C. |
-| `-s`, `--sudo` | Read the whole journal or a protected file. As root, komando does not read a file through a link another server user made (`IS_A_SYMLINK`), and `--follow` keeps reading the file it opened. |
-| `--timestamps` | Show when each container log line was written (with `--container` only; journal lines have their time already). |

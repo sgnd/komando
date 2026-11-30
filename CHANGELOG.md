@@ -7,6 +7,10 @@ its highlights; the sections below them give the details. Versions follow
 
 ## [Unreleased]
 
+### Breaking
+
+- The `logs` command and `docker logs` are gone, with their flags (`--unit`, `--file`, `--container`, `--since`, `--until`, `--grep`, `--priority`, `--follow`, `--timestamps`). A service's journal and a container's log are read with the snippets `logs` and `docker-logs` (`komando snippet exec logs TARGET --var unit=NAME`, `komando snippet exec docker-logs TARGET --var container=NAME`, `--var limit=N` for the line count); every other log is read with `komando host ssh exec`, with the options of `journalctl`, `tail` or `docker logs` themselves. To watch a log as it grows, run `journalctl -f` or `tail -F` in `komando host ssh shell`.
+
 ### Added
 
 - The menu of the interactive mode, which is not on yet, shows komando's name and what it does above numbered rows, moves by the arrow keys or by a digit, and has one key line that says how to leave (Esc, Ctrl-C).

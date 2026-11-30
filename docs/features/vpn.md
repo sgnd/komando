@@ -160,7 +160,7 @@ How long a VPN stays up depends on its kind:
   only uses them.
 
 A session that is unused for 30 minutes is closed. Use means a
-connection through it: one that stays open (a `shell`, `logs --follow`, a
+connection through it: one that stays open (a `shell`, a
 tunnel) counts for as long as it is open. To change that:
 `komando config set vpn_idle 1h` (`0` keeps it up until you stop it).
 

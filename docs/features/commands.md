@@ -156,7 +156,7 @@ Use a name with a lower-case letter (`-e dir=/var/log -- 'du -sh $dir'`);
 cannot check. A value with `*`, `?`, `[`, `{`, `~` or a backslash is refused:
 bash would expand it into names komando cannot see. `kubectl config view --raw` is refused too: it prints the
 kubeconfig's credentials. For a server's state, komando's
-own reads need no shell command at all: `komando logs`, `fs cat`,
+own reads need no shell command at all: `komando snippet exec logs`, `fs cat`,
 `docker ps`. `docker exec` and
 `cluster kubernetes exec` check their `--read-only` the same way.
 
@@ -337,13 +337,13 @@ At your own terminal, leave something out and komando asks for it, one line
 at a time, in the normal screen (your scrollback keeps it):
 
 ```text
-$ komando logs
+$ komando host ssh show
    1  web1  ubuntu@10.0.0.5
    2  web2  ubuntu@10.0.0.6
 TARGET: 1
-$ komando logs web1
+$ komando host ssh show web1
 ...
-Next time: komando logs web1
+Next time: komando host ssh show web1
 ```
 
 - It asks only what the command needs: missing arguments, required flags,
@@ -403,7 +403,7 @@ get `NEEDS_TERMINAL` and use `exec` instead.
 When you type a command yourself, komando prints one line saying where you
 are working, before it connects. It does this for the commands you stay
 inside: `shell`, `database KIND shell`, `cluster kubernetes shell`, `cluster kubernetes tunnel start`,
-`logs --follow` and `cluster kubernetes raw -- logs -f`.
+and `cluster kubernetes raw -- logs -f`.
 
 ```text
 komando: shell on web1 (deploy@10.0.1.5) via vpn office → bastion

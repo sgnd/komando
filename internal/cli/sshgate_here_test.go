@@ -75,7 +75,7 @@ func serverAnswer(t *testing.T, line string, key gateKey) (code, msg string) {
 func TestGateServerRules(t *testing.T) {
 	serverHome(t)
 	for _, line := range []string{
-		"komando pkg installed localhost", "komando pkg upgradable localhost", "komando pkg upgrade localhost", "komando logs localhost",
+		"komando pkg installed localhost", "komando pkg upgradable localhost", "komando pkg upgrade localhost",
 		"komando fs cat localhost /etc/os-release", "komando fs list localhost ~/work", "komando fs stat localhost work/notes.txt",
 		"komando fs cat localhost ~/.profile", // a read of a start file changes nothing
 		"komando ssh-gate status -o json", "komando version", "komando pkg installed localhost --help",
@@ -120,9 +120,8 @@ func TestGateServerRules(t *testing.T) {
 		"komando pkg rm localhost openssh-server":           "dangerous",
 		"komando fs cat localhost /etc/shadow --sudo":       "sudo",
 		// the read limit: no read of another home, ~/.ssh or komando's own folder
-		"komando fs cat localhost ~budi/.bash_history":    "budi",
-		"komando fs cat localhost ~/.ssh/id_ed25519":      ".ssh",
-		"komando logs localhost --file ~/.ssh/id_ed25519": ".ssh",
+		"komando fs cat localhost ~budi/.bash_history": "budi",
+		"komando fs cat localhost ~/.ssh/id_ed25519":   ".ssh",
 	} {
 		code, msg := serverAnswer(t, line, hereKey)
 		if code != "SSH_GATE_REFUSED" || !strings.Contains(msg, word) {

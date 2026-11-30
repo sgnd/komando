@@ -62,9 +62,6 @@ check "pkg installed = dpkg-query" "$(native direct dpkg-query -W -f='${Version}
 check "exec --read-only keeps ssh's exit code" "$(nativeas agent direct sh -c 'ls /nope-missing >/dev/null 2>&1; echo $?') 5" \
   "$(rc=0; $K host ssh exec direct --read-only -- 'ls /nope-missing' >"$TMP/ro.json" || rc=$?; echo "$(jget 'd["data"]["results"][0]["exit_code"]' <"$TMP/ro.json") $rc")"
 
-# logs = tail
-check "logs --file = tail" "$(native direct tail -n 5 /etc/passwd)" "$($K logs direct --file /etc/passwd -n 5 | jget 'd["data"]["results"][0]["stdout"].rstrip("\n")')"
-
 # sync = diff -r afterwards; a session's output = the command's own output
 mkdir -p "$TMP/$V.src/sub" && echo one >"$TMP/$V.src/a.txt" && echo two >"$TMP/$V.src/sub/b.txt"
 q $K copy "$TMP/$V.src" "direct:/tmp/$V.sync" --sync

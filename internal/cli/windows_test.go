@@ -75,7 +75,6 @@ func runCode(t *testing.T, args ...string) string {
 func TestWindowsRefusals(t *testing.T) {
 	startWindowsServer(t)
 	cases := map[string][]string{
-		"NOT_SUPPORTED":       {"logs", "win"},
 		"MIXED_OS":            {"host", "ssh", "exec", "all", "--", "hostname"},
 		"POLICY_BLOCKED":      {"host", "ssh", "exec", "win", "--", `Remove-Item -Recurse -Force C:\`},
 		"READ_ONLY_VIOLATION": {"host", "ssh", "exec", "win", "--read-only", "--", `Get-Item C:\x | Remove-Item`},

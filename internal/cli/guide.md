@@ -117,11 +117,11 @@ stops with USAGE and runs nothing (komando would read `-y` as `--yes`).
 |------------------------------|---------|
 | Quick health                 | `komando snippet exec health TARGET` |
 | Any read-only shell command  | `komando host ssh exec TARGET --read-only -- 'COMMAND'` |
-| Logs                         | `komando logs TARGET --unit nginx --since 30m --grep 'error'` |
+| Logs                         | `komando snippet exec logs TARGET --var unit=nginx` · other logs: `komando host ssh exec TARGET --sudo -- journalctl --no-pager -u nginx --since '30m ago'` |
 | Service state (structured)   | `komando snippet exec svc-status TARGET --var unit=nginx` · all services: `komando snippet exec svc-list TARGET` |
 | File content                 | `komando fs cat TARGET /etc/nginx/nginx.conf --line-numbers` |
 | Ports / connectivity         | `komando host ssh exec TARGET --read-only -- ss -tln` · `komando host ssh exec TARGET -- nc -z -w 3 db 5432` |
-| Containers                   | `komando docker ps TARGET` · `komando logs TARGET --container api --since 10m` |
+| Containers                   | `komando docker ps TARGET` · `komando snippet exec docker-logs TARGET --var container=api` |
 | Docker disk space            | `komando docker prune TARGET --older-than 30d --dry-run` (lists what goes, with sizes) |
 | Clusters                     | `komando cluster kubernetes raw CONN -- get pods -A` · `komando cluster kubernetes raw CONN -- logs deploy/api` |
 | More diagnostics             | `komando snippet list`, then `komando snippet exec NAME TARGET` |

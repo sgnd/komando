@@ -15,7 +15,6 @@ type key struct{ typ, area, verb string }
 // runs are the commands a key runs on this server: readings, the typed
 // package commands and the file reads.
 var runs = map[key]bool{
-	{"host", "", "logs"}:    true,
 	{"host", "file", "cat"}: true, {"host", "file", "list"}: true, {"host", "file", "stat"}: true,
 	{"host", "package", "installed"}: true, {"host", "package", "upgradable"}: true, {"host", "package", "security"}: true,
 	{"host", "package", "install"}: true, {"host", "package", "update"}: true, {"host", "package", "upgrade"}: true,

@@ -134,13 +134,13 @@ This page is made from the code (`komando schema` lists the same under
 | `NOT_WRITABLE` | 8 | cannot replace …: …: …; nothing was changed | make … writable, or install komando in another folder with the install line (KOMANDO_INSTALL_DIR=DIR) |
 | `NO_AUTH` | 4 | no authentication method available for …: it has no key or password, and … | start ssh-agent, then run … |
 | `NO_FOLDER` | 1 | cannot find the folder: … | set HOME, or run it from the project folder |
-| `NO_JOURNAL` | 3 | journald has no log files on this server | the service may log to a file: `komando logs TARGET --file /var/log/...` |
+| `NO_JOURNAL` | 3 | journald has no log files on this server | the service may log to a file: read it with `komando host ssh exec TARGET -- tail -n 200 /var/log/...` |
 | `NO_MATCH` | 8 | --old text not found in … | read the file with `komando fs cat TARGET …` and copy the exact text (whitespace matters) |
 | `NO_MATCHING_TARGETS` | 3 | target … picked no …, only: … | check the name; `komando list` shows the servers, conns and VPNs komando knows |
 | `NO_PACKAGE_MANAGER` | 3 | no supported package manager on this server | komando knows apt, dnf, yum, apk, zypper and pacman |
 | `NO_PASSPHRASE` | 2 | the vault has no passphrase to take away | the vault keeps its key in store.key or the OS keychain already; the hint says which |
 | `NO_PUBLIC_KEY` | 2 | komando does not have the public key of … | place ….pub next to the key, then `komando credential key remove …` and add it again |
-| `NO_SYSTEMD` | 3 | systemd is not running on this server | this server runs without systemd (a container?); read logs with `komando logs TARGET --file PATH` or `komando docker logs` |
+| `NO_SYSTEMD` | 3 | systemd is not running on this server | this server runs without systemd (a container?); read logs with `komando host ssh exec TARGET -- tail -n 200 /var/log/...` or the docker-logs snippet |
 | `NO_TUNNEL_NEEDED` | 2 | … has no --via, so it is reachable without a tunnel | connect to … directly |
 | `NO_USER_MANAGER` | 3 | the login user has no systemd user manager running on this server | the login user's systemd manager runs only while they are logged in, unless lingering is on: a person with sudo runs `komando host ssh exec TARGET --sudo -- loginctl enable-linger USER` |
 | `OBJECT_NOT_FOUND` | 3 | … not found | list files with `komando storage s3 object list NAME [PREFIX]` |
@@ -172,7 +172,7 @@ This page is made from the code (`komando schema` lists the same under
 | `QUEUE_EXISTS` | 8 | queue … already exists | pick another name, or see it with `komando queue rabbitmq topic show NAME …` |
 | `QUEUE_NOT_FOUND` | 3 | no queue named … | list queues with `komando queue rabbitmq topic list NAME` (it needs ?management=PORT in the conn's URL); the vhost is the URL's path |
 | `READ_FAILED` | 5 | cannot read …: … | run it again; the output was cut (raise --max-output?) |
-| `READ_ONLY_VIOLATION` | 6 | --read-only, but the command is not known to only read (…) | --read-only runs only what komando knows only reads: for a server's state use komando logs, fs cat, or exec --read-only with a read command; otherwise tell the user what the command does, then run it without --read-only (a protected server also needs --yes) |
+| `READ_ONLY_VIOLATION` | 6 | --read-only, but the command is not known to only read (…) | --read-only runs only what komando knows only reads: for a server's state use fs cat, a snippet such as snippet exec logs, or exec --read-only with a read command; otherwise tell the user what the command does, then run it without --read-only (a protected server also needs --yes) |
 | `REFERENCE_UNSUPPORTED` | 2 | … holds the old marker of a secret, which komando no longer reads; nothing was written | write … instead; `komando credential list` names the saved credentials |
 | `REGISTRY_AUTH` | 4 | the registry refused to list its repositories: … | the login may read images but not list every repository: name one with `komando registry oci image list NAME REPO`; else check the user in the conn URL and its --credential |
 | `REGISTRY_ERROR` | 5 | the registry did not say the image's digest | run it again; if it keeps failing, the registry may not support this image format |

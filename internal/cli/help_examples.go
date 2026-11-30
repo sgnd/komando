@@ -42,7 +42,6 @@ var examples = map[string]string{
 		"  komando pkg install web1 htop jq\n" +
 		"  komando pkg rm web1 telnet",
 	"komando docker": "  komando docker ps web1 --all\n" +
-		"  komando docker logs web1 api --since 10m\n" +
 		"  komando docker restart web1 api\n" +
 		"  komando docker compose web1 --dir /srv/shop -- up -d\n" +
 		"  komando docker prune web1 --dry-run               # what would be freed",
@@ -128,7 +127,6 @@ var examples = map[string]string{
 
 	"komando docker images":  "  komando docker images web1",
 	"komando docker inspect": "  komando docker inspect web1 api",
-	"komando docker logs":    "  komando docker logs web1 api --since 10m\n  komando docker logs web1 api --follow",
 	"komando docker ps":      "  komando docker ps web1\n  komando docker ps @web --all   # stopped containers too",
 	"komando docker pull":    "  komando docker pull web1 nginx:1.27",
 	"komando docker raw":     "  komando docker raw web1 -- network ls",
@@ -166,7 +164,6 @@ var details = map[string]string{
 	"komando guide":           "Playbook for AI agents: workflow, safety rules, recipes (read this first).",
 	"komando host ssh remove": "Remove servers from your list. The servers are not touched, and their pinned host keys stay.",
 	"komando list":            "List servers, conns (databases, caches, queues, storage, clusters and\nregistries) and VPNs together: everything, or what TARGET picks.",
-	"komando logs":            "Read logs from journald (--unit), a file (--file) or a container (--container).",
 	"komando pkg":             "Packages on servers through apt, dnf, yum, apk, zypper or pacman (komando finds which one the server has).",
 	"komando policy check":    "Test whether a shell command would be blocked (exit 6), or rate SQL, Redis or memcached commands with --conn-kind KIND.",
 	"komando snippet":         "Ready-made and saved commands: health, disk, oom, ... plus your own ({{blank}} to fill in).",

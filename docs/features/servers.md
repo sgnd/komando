@@ -25,8 +25,8 @@ web1  host  ok      48ms     ubuntu  yes   -
 ```
 
 Typed alone at your terminal, `komando host ssh add` asks for each part, one
-line at a time: a name, the address, the user, the port, how komando logs
-in, and whether it is production. Any command typed with an argument
+line at a time: a name, the address, the user, the port, how
+komando logs in, and whether it is production. Any command typed with an argument
 missing asks for it the same way (see
 [Running commands](commands.md#at-your-terminal-komando-asks-for-what-is-missing));
 scripts and AI agents get a usage error with an example.

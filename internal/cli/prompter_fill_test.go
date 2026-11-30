@@ -34,8 +34,8 @@ func TestPromptFill(t *testing.T) {
 		want          string   // the filled line
 		shows         []string // on the screen
 	}{
-		{[]string{"logs"}, []string{"web1"}, "logs web1", []string{"TARGET: ", "web1", "prod1"}},
-		{[]string{"logs", "--since", "1h"}, []string{"1"}, "logs --since 1h prod1", nil},
+		{[]string{"host", "ssh", "show"}, []string{"web1"}, "host ssh show web1", []string{"TARGET: ", "web1", "prod1"}},
+		{[]string{"host", "ssh", "show", "--dry-run"}, []string{"1"}, "host ssh show --dry-run prod1", nil},
 		{[]string{"database", "postgres", "query"}, []string{"select 1"}, "database postgres query app-db 'select 1'", []string{"Using app-db (the only one of your databases)", "SQL: "}},
 		{[]string{"database", "postgres", "query", "app-db", "--file", "q.sql"}, nil, "database postgres query app-db --file q.sql", nil}, // typed in full
 		{[]string{"host", "ssh", "exec", "--", "uptime"}, []string{"web1", "y"}, "host ssh exec web1 -- uptime", []string{"Run it? [y/N, d = --dry-run first]"}},
@@ -86,7 +86,7 @@ func TestPromptFillCancel(t *testing.T) {
 		{[]string{"host", "ssh", "exec", "web1"}, []string{"reboot", "n"}},
 		{[]string{"host", "ssh", "exec", "web1"}, []string{"reboot", ""}}, // Enter is No
 		{[]string{"pkg", "rm", "web1"}, []string{"nginx", "web1"}},        // the wrong name
-		{[]string{"logs"}, nil}, // Ctrl-C at the first question
+		{[]string{"host", "ssh", "show"}, nil},                            // Ctrl-C at the first question
 	} {
 		promptFake(t, c.answers...)
 		got, err := promptFill(tcl, c.args)
@@ -128,7 +128,7 @@ func TestPromptFillOnlyForAPerson(t *testing.T) {
 	saved := promptable
 	promptable = func(*call, string) bool { return false }
 	defer func() { promptable = saved }()
-	if got, err := promptFill(tcl, []string{"logs"}); err != nil || !slices.Equal(got, []string{"logs"}) {
+	if got, err := promptFill(tcl, []string{"host", "ssh", "show"}); err != nil || !slices.Equal(got, []string{"host", "ssh", "show"}) {
 		t.Errorf("%v %v", got, err)
 	}
 }

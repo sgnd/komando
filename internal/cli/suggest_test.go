@@ -52,9 +52,9 @@ func TestUnknownCommandWords(t *testing.T) {
 	if got := nearWords("cash", []string{"cache", "cast", "cask"}); len(got) != 2 {
 		t.Errorf("at most two: %v", got)
 	}
-	e := unknownCommandErr(tcl, root, "logz", nil)
-	if e.Suggestion != "logs" {
-		t.Errorf("logz: %+v", e)
+	e := unknownCommandErr(tcl, root, "gruop", nil)
+	if e.Suggestion != "group" {
+		t.Errorf("gruop: %+v", e)
 	}
 }
 

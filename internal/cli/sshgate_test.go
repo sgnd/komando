@@ -322,7 +322,7 @@ func TestGateSnippetBlanksAreReadAsTyped(t *testing.T) {
 }
 
 // A command on a target that is this computer runs here: exec on localhost
-// is a shell, logs --file and fs cat read any file here, a sqlite conn is a
+// is a shell, fs cat reads any file here, a sqlite conn is a
 // file here (VACUUM INTO writes any file), a database, cache or cluster at
 // 127.0.0.1 runs programs here. Reads are refused too, for every key.
 func TestGateLocalTargets(t *testing.T) {

@@ -23,7 +23,6 @@ func TestMain(m *testing.M) {
 // line red.
 func TestRunsOnlyTheTypedCommands(t *testing.T) {
 	for _, k := range [][3]string{
-		{"host", "", "logs"},
 		{"host", "file", "cat"}, {"host", "file", "list"}, {"host", "file", "stat"},
 		{"host", "package", "installed"}, {"host", "package", "upgradable"}, {"host", "package", "install"},
 		{"ssh-gate", "", "status"}, {"", "", "version"},

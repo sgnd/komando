@@ -166,7 +166,7 @@ func TestPersonAtTerminalOnlyDoctorMoves(t *testing.T) {
 		{nil, false, "komando needs a command"},                       // stdout here is no terminal: the USAGE envelope
 		{[]string{"__complete", "host", "ssh", "show", ""}, true, ""}, // the shell's helper, typed by hand
 		{[]string{"list"}, false, "only `komando doctor`"},
-		{[]string{"logs"}, false, "nothing is asked: the store is still to move to format 3"},
+		{[]string{"host", "ssh", "show"}, false, "nothing is asked: the store is still to move to format 3"},
 		{[]string{"lsit"}, false, ""},
 	} {
 		name := strings.Join(c.args, " ")
