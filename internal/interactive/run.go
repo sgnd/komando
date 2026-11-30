@@ -1,0 +1,108 @@
+package interactive
+
+import (
+	"errors"
+	"fmt"
+	"strings"
+
+	"github.com/sgnd/komando/internal/capability"
+	"github.com/sgnd/komando/internal/cli/kit/term"
+)
+
+var (
+	// ErrQuit: Esc at the top of the menu. Nothing runs, nothing is said.
+	ErrQuit = errors.New("left the menu")
+	// ErrStop: Ctrl-C. Nothing runs.
+	ErrStop = errors.New("stopped at the menu")
+)
+
+// Terminal is the screen session Build drives. *term.Screen is one; tests
+// use a fake with no terminal behind it. Build never opens or restores
+// the terminal: whoever opened it restores it, on every way out.
+type Terminal interface {
+	ReadKey() (term.Key, error)
+	Write(p []byte) (int, error)
+	Size() (w, h int)
+	Suspend() error
+}
+
+// Build shows the menu of the command tree and returns the words of the
+// command a person took, as they would have typed them. It only builds a
+// line: it runs nothing, and a value is never part of it (a command's
+// arguments are asked for by the line prompts that follow, as for a typed
+// line). ErrQuit is Esc at the top, ErrStop Ctrl-C; any other error is
+// the terminal's (term.ErrIdle, term.ErrTooSmall, io.EOF), which has put
+// the terminal back already. On every way out the rows drawn are cleared.
+func Build(t Terminal, leaves []capability.Leaf, color bool) ([]string, error) {
+	m := NewMenu(leaves)
+	f := &frame{t: t}
+	defer f.clear()
+	w, h := t.Size()
+	m.List().Fit(h)
+	for {
+		f.draw(Draw(m.List(), Style{Width: w, Color: color}))
+		k, err := t.ReadKey()
+		if err != nil {
+			return nil, err
+		}
+		switch k.Kind {
+		case term.KeyResize:
+			w, h = t.Size()
+			m.List().Fit(h)
+			continue
+		case term.KeySuspend:
+			f.clear()
+			if err := t.Suspend(); err != nil {
+				return nil, err
+			}
+			w, h = t.Size() // the window may have changed while it was stopped
+			m.List().Fit(h)
+			continue
+		}
+		switch r, l := m.Key(k); r {
+		case Take:
+			return l.Key.Path(), nil
+		case Back:
+			return nil, ErrQuit
+		case Quit:
+			return nil, ErrStop
+		}
+	}
+}
+
+// frame is the rows drawn so far, so a redraw goes up over them and
+// replaces them in place, below the line the person typed. Raw mode does
+// not turn a line feed into a return, so rows are joined by both.
+type frame struct {
+	t Terminal
+	n int // rows on the screen now
+}
+
+// draw replaces the rows on the screen with lines.
+func (f *frame) draw(lines []string) {
+	var b strings.Builder
+	f.erase(&b)
+	b.WriteString(strings.Join(lines, "\r\n"))
+	f.n = len(lines)
+	_, _ = f.t.Write([]byte(b.String()))
+}
+
+// clear takes the rows off the screen and leaves the cursor at the start
+// of the line they began on.
+func (f *frame) clear() {
+	var b strings.Builder
+	if f.erase(&b); b.Len() > 0 {
+		_, _ = f.t.Write([]byte(b.String()))
+	}
+}
+
+func (f *frame) erase(b *strings.Builder) {
+	if f.n == 0 {
+		return
+	}
+	if f.n > 1 {
+		fmt.Fprintf(b, "\x1b[%dA", f.n-1)
+	}
+	b.WriteString("\r\x1b[J")
+	f.n = 0
+}
