@@ -468,3 +468,35 @@ func heldDeny(cl *call, name, p, home, reads, generic string) guardDecision {
 	what, instead := holdsWhat(cl, p, home, generic)
 	return deny("%s holds %s, and %s; %s", name, what, reads, instead)
 }
+
+// writtenProtected is protectedName for a name a command writes in a folder
+// the guard cannot know. It also counts a file that runs at the next login
+// or ssh session: the one-part entries of writeProtectedDirs (the shell
+// start files, .gitconfig) and ssh's rc and environment, which ~/.ssh may
+// be. Reading them stays open.
+func writtenProtected(cl *call, name, home string) bool {
+	if protectedName(cl, name, home) {
+		return true
+	}
+	names := []string{"rc", "environment"}
+	for _, e := range writeProtectedDirs {
+		if !strings.Contains(e, "/") {
+			names = append(names, e)
+		}
+	}
+	fold := func(s string) string {
+		if caseFoldFS {
+			return foldCase(s)
+		}
+		return s
+	}
+	pats, _ := expandBraces(name) // protectedName refused a list past the limit
+	for _, pat := range pats {
+		for _, n := range names {
+			if ok, _ := filepath.Match(fold(pat), fold(n)); fold(pat) == fold(n) || wordHasGlob(pat) && ok {
+				return true
+			}
+		}
+	}
+	return false
+}

@@ -672,6 +672,20 @@ those of the project it works in; another clone or worktree that holds its
 own is not refused. `chmod` or `chown` of such a folder without `-R`
 changes the folder alone and is not refused; `rmdir` removes only an empty
 folder.
+After a directory command whose folder the guard cannot know before the
+line runs (`cd "$(...)"`, `cd "$dir"` with a value it cannot read, `popd`),
+the commands after it run in a folder that may be the home folder, `~/.ssh`
+or a credential store. A relative name a command there reads is refused
+when one of its parts is a protected name, also a bare one (`cat config`,
+`grep -e . config`, `cat < config`); `config` counts only as the last part,
+so `src/config/app.go` stays allowed. A recursive `grep` or `rg` that names
+no folder reads all of that folder and is refused too (`rg foo -` reads a
+pipe). A relative name written there is refused for the same names and for
+a file that runs at the next login or ssh session (`.zshenv`, `.bashrc`,
+`.gitconfig`, `authorized_keys`, `~/.ssh/rc`). Name such a file by its full
+path. The guard knows by name the programs that read the files they are
+given (`cat`, `grep`, `sed`, `jq`, `tar` and more); another program that
+reads a bare name in that folder is outside it.
 The guard reads a glob with the shell's default options, and a range such
 as `[a-z]` in character-code order, as zsh, bash 5 and macOS do. A glob
 option set in the shell's startup files (`dotglob`, `GLOB_DOTS`,

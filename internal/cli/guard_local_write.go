@@ -338,8 +338,8 @@ func checkCopyIntoUnknown(cl *call, base string, ops []string, oglobs []bool, re
 	for k, s := range ops {
 		svals, _ := vars.expand(cl, s, home, cwd)
 		for _, v := range svals {
-			if wholeCopy(base, v, recursive, oglobs[k]) || protectedName(cl, filepath.Base(v), home) {
-				return deny("%s copies %s into %s, a folder komando's guard cannot know before the line runs, and the names that land there are not all on the line or are komando's, a key's or an agent's; copy into a full path", base, s, dest)
+			if wholeCopy(base, v, recursive, oglobs[k]) || writtenProtected(cl, filepath.Base(v), home) {
+				return deny("%s copies %s into %s, a folder komando's guard cannot know before the line runs, and the names that land there are not all on the line or are komando's, a key's, an agent's or run at login; copy into a full path", base, s, dest)
 			}
 		}
 	}

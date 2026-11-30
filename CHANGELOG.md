@@ -25,6 +25,7 @@ its highlights; the sections below them give the details. Versions follow
 ### Corrected in the notes of 0.18.0
 
 - The notes of 0.18.0 said the guard no longer clears a line that names a file called `komando` when the line holds an expansion. The code of 0.18.0 did not do this; this release does.
+- After a directory command whose folder it cannot know (`cd "$(...)"`, `popd`), the agent guard also refuses a bare protected name read through a pattern option (`grep -e PATTERN`, `sed -e SCRIPT`), a file option (`grep -f FILE`), an input redirect or a here-string, or by more reading programs (`paste`, `rev`, `fold`, `pr`, `dd if=`, `tar` and others). It refuses a recursive `grep` or `rg` that names no folder, and a bare name written there of a file that runs at the next login or ssh session: `authorized_keys`, `authorized_keys2`, ssh's `rc` and `environment`, a shell start file (`.zshenv`, `.bashrc` and the like) or `.gitconfig`. Reading those stays open. [Safety](docs/features/safety.md#limits) describes the rule.
 
 ## [0.18.1] - 2026-12-01
 
