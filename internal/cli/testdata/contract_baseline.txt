@@ -1,0 +1,1050 @@
+# The documented keys of komando's JSON output at the last release.
+# TestContractNumber (contract_test.go) compares the schema golden with it.
+# Recorded, never edited by hand: see the comment above TestContractNumber.
+release v0.18.1
+contract 2
+command agent
+command agent skill
+command agent skill install
+command agent skill uninstall
+command audit
+command audit check
+command audit list
+command cache
+command cache memcached
+command cache memcached add
+command cache memcached edit
+command cache memcached list
+command cache memcached raw
+command cache memcached remove
+command cache memcached rename
+command cache memcached show
+command cache memcached test
+command cache redis
+command cache redis add
+command cache redis edit
+command cache redis list
+command cache redis raw
+command cache redis remove
+command cache redis rename
+command cache redis show
+command cache redis test
+command cluster
+command cluster kubernetes
+command cluster kubernetes add
+command cluster kubernetes edit
+command cluster kubernetes exec
+command cluster kubernetes list
+command cluster kubernetes raw
+command cluster kubernetes remove
+command cluster kubernetes rename
+command cluster kubernetes shell
+command cluster kubernetes show
+command cluster kubernetes test
+command cluster kubernetes tunnel
+command cluster kubernetes tunnel start
+command cluster swarm
+command cluster swarm raw
+command config
+command config approval-code
+command config get
+command config set
+command config show
+command config vault
+command config vault keychain
+command config vault passphrase
+command copy
+command credential
+command credential certificate
+command credential certificate add
+command credential certificate list
+command credential certificate remove
+command credential key
+command credential key add
+command credential key create
+command credential key edit
+command credential key install
+command credential key list
+command credential key remove
+command credential key rename
+command credential key show
+command credential key uninstall
+command credential list
+command credential password
+command credential password add
+command credential password remove
+command credential password rename
+command credential password show
+command credential run
+command credential token
+command credential token add
+command credential token remove
+command credential token rename
+command credential token show
+command database
+command database bigquery
+command database bigquery add
+command database bigquery edit
+command database bigquery list
+command database bigquery query
+command database bigquery remove
+command database bigquery rename
+command database bigquery shell
+command database bigquery show
+command database bigquery test
+command database clickhouse
+command database clickhouse add
+command database clickhouse edit
+command database clickhouse list
+command database clickhouse query
+command database clickhouse remove
+command database clickhouse rename
+command database clickhouse shell
+command database clickhouse show
+command database clickhouse test
+command database clickhouse user
+command database clickhouse user add
+command database clickhouse user edit
+command database mongodb
+command database mongodb add
+command database mongodb edit
+command database mongodb list
+command database mongodb query
+command database mongodb remove
+command database mongodb rename
+command database mongodb show
+command database mongodb test
+command database mysql
+command database mysql add
+command database mysql backup
+command database mysql edit
+command database mysql list
+command database mysql query
+command database mysql remove
+command database mysql rename
+command database mysql restore
+command database mysql shell
+command database mysql show
+command database mysql test
+command database mysql user
+command database mysql user add
+command database mysql user edit
+command database oracle
+command database oracle add
+command database oracle edit
+command database oracle list
+command database oracle query
+command database oracle remove
+command database oracle rename
+command database oracle shell
+command database oracle show
+command database oracle test
+command database oracle user
+command database oracle user add
+command database oracle user edit
+command database postgres
+command database postgres add
+command database postgres backup
+command database postgres edit
+command database postgres list
+command database postgres query
+command database postgres remove
+command database postgres rename
+command database postgres restore
+command database postgres shell
+command database postgres show
+command database postgres test
+command database postgres user
+command database postgres user add
+command database postgres user edit
+command database snowflake
+command database snowflake add
+command database snowflake edit
+command database snowflake list
+command database snowflake query
+command database snowflake remove
+command database snowflake rename
+command database snowflake shell
+command database snowflake show
+command database snowflake test
+command database sqlite
+command database sqlite add
+command database sqlite backup
+command database sqlite edit
+command database sqlite list
+command database sqlite query
+command database sqlite remove
+command database sqlite rename
+command database sqlite shell
+command database sqlite show
+command database sqlite test
+command database sqlserver
+command database sqlserver add
+command database sqlserver edit
+command database sqlserver list
+command database sqlserver query
+command database sqlserver remove
+command database sqlserver rename
+command database sqlserver shell
+command database sqlserver show
+command database sqlserver test
+command database sqlserver user
+command database sqlserver user add
+command database sqlserver user edit
+command docker
+command docker compose
+command docker exec
+command docker images
+command docker inspect
+command docker logs
+command docker prune
+command docker ps
+command docker pull
+command docker raw
+command docker restart
+command docker rm
+command docker start
+command docker stats
+command docker stop
+command doctor
+command export
+command fs
+command fs cat
+command fs chmod
+command fs list
+command fs mkdir
+command fs mv
+command fs replace
+command fs restore
+command fs rm
+command fs stat
+command fs write
+command group
+command group create
+command group list
+command group remove
+command group rename
+command group show
+command guide
+command host
+command host ssh
+command host ssh add
+command host ssh edit
+command host ssh exec
+command host ssh list
+command host ssh remove
+command host ssh rename
+command host ssh shell
+command host ssh show
+command host ssh test
+command host ssh trust
+command host ssh tunnel
+command host ssh tunnel list
+command host ssh tunnel start
+command host ssh tunnel stop
+command host winrm
+command host winrm add
+command host winrm edit
+command host winrm exec
+command host winrm list
+command host winrm remove
+command host winrm rename
+command host winrm shell
+command host winrm show
+command host winrm test
+command import
+command list
+command login
+command login aws
+command logout
+command logout aws
+command logs
+command pkg
+command pkg install
+command pkg installed
+command pkg rm
+command pkg security
+command pkg update
+command pkg upgradable
+command pkg upgrade
+command policy
+command policy check
+command policy create
+command policy edit
+command policy list
+command policy remove
+command policy show
+command queue
+command queue kafka
+command queue kafka add
+command queue kafka consumer
+command queue kafka consumer list
+command queue kafka consumer show
+command queue kafka edit
+command queue kafka info
+command queue kafka list
+command queue kafka message
+command queue kafka message create
+command queue kafka message delete
+command queue kafka message list
+command queue kafka remove
+command queue kafka rename
+command queue kafka show
+command queue kafka test
+command queue kafka topic
+command queue kafka topic create
+command queue kafka topic delete
+command queue kafka topic list
+command queue kafka topic show
+command queue nats
+command queue nats add
+command queue nats consumer
+command queue nats consumer list
+command queue nats consumer show
+command queue nats edit
+command queue nats info
+command queue nats list
+command queue nats message
+command queue nats message create
+command queue nats message delete
+command queue nats message list
+command queue nats remove
+command queue nats rename
+command queue nats show
+command queue nats test
+command queue nats topic
+command queue nats topic create
+command queue nats topic delete
+command queue nats topic list
+command queue nats topic show
+command queue pubsub
+command queue pubsub add
+command queue pubsub consumer
+command queue pubsub consumer list
+command queue pubsub edit
+command queue pubsub info
+command queue pubsub list
+command queue pubsub message
+command queue pubsub message create
+command queue pubsub message delete
+command queue pubsub message list
+command queue pubsub remove
+command queue pubsub rename
+command queue pubsub show
+command queue pubsub test
+command queue pubsub topic
+command queue pubsub topic create
+command queue pubsub topic delete
+command queue pubsub topic list
+command queue pubsub topic show
+command queue rabbitmq
+command queue rabbitmq add
+command queue rabbitmq edit
+command queue rabbitmq info
+command queue rabbitmq list
+command queue rabbitmq message
+command queue rabbitmq message create
+command queue rabbitmq message delete
+command queue rabbitmq message list
+command queue rabbitmq remove
+command queue rabbitmq rename
+command queue rabbitmq show
+command queue rabbitmq test
+command queue rabbitmq topic
+command queue rabbitmq topic create
+command queue rabbitmq topic delete
+command queue rabbitmq topic list
+command queue rabbitmq topic show
+command queue sqs
+command queue sqs add
+command queue sqs edit
+command queue sqs info
+command queue sqs list
+command queue sqs message
+command queue sqs message create
+command queue sqs message delete
+command queue sqs message list
+command queue sqs remove
+command queue sqs rename
+command queue sqs show
+command queue sqs test
+command queue sqs topic
+command queue sqs topic create
+command queue sqs topic delete
+command queue sqs topic list
+command queue sqs topic show
+command registry
+command registry oci
+command registry oci add
+command registry oci edit
+command registry oci image
+command registry oci image copy
+command registry oci image delete
+command registry oci image list
+command registry oci image prune
+command registry oci image show
+command registry oci list
+command registry oci remove
+command registry oci rename
+command registry oci show
+command registry oci test
+command schema
+command snippet
+command snippet create
+command snippet exec
+command snippet list
+command snippet remove
+command snippet show
+command ssh-gate
+command ssh-gate line
+command ssh-gate status
+command status
+command storage
+command storage azblob
+command storage azblob add
+command storage azblob edit
+command storage azblob list
+command storage azblob object
+command storage azblob object create
+command storage azblob object delete
+command storage azblob object link
+command storage azblob object list
+command storage azblob object move
+command storage azblob object read
+command storage azblob remove
+command storage azblob rename
+command storage azblob show
+command storage azblob test
+command storage ftp
+command storage ftp add
+command storage ftp edit
+command storage ftp list
+command storage ftp object
+command storage ftp object create
+command storage ftp object delete
+command storage ftp object list
+command storage ftp object move
+command storage ftp object read
+command storage ftp remove
+command storage ftp rename
+command storage ftp show
+command storage ftp test
+command storage gcs
+command storage gcs add
+command storage gcs edit
+command storage gcs list
+command storage gcs object
+command storage gcs object create
+command storage gcs object delete
+command storage gcs object link
+command storage gcs object list
+command storage gcs object move
+command storage gcs object read
+command storage gcs remove
+command storage gcs rename
+command storage gcs show
+command storage gcs test
+command storage s3
+command storage s3 add
+command storage s3 edit
+command storage s3 list
+command storage s3 object
+command storage s3 object create
+command storage s3 object delete
+command storage s3 object link
+command storage s3 object list
+command storage s3 object move
+command storage s3 object read
+command storage s3 remove
+command storage s3 rename
+command storage s3 show
+command storage s3 test
+command storage sftp
+command storage sftp add
+command storage sftp edit
+command storage sftp list
+command storage sftp object
+command storage sftp object create
+command storage sftp object delete
+command storage sftp object list
+command storage sftp object move
+command storage sftp object read
+command storage sftp remove
+command storage sftp rename
+command storage sftp show
+command storage sftp test
+command storage smb
+command storage smb add
+command storage smb edit
+command storage smb list
+command storage smb object
+command storage smb object create
+command storage smb object delete
+command storage smb object list
+command storage smb object move
+command storage smb object read
+command storage smb remove
+command storage smb rename
+command storage smb show
+command storage smb test
+command storage webdav
+command storage webdav add
+command storage webdav edit
+command storage webdav list
+command storage webdav object
+command storage webdav object create
+command storage webdav object delete
+command storage webdav object list
+command storage webdav object move
+command storage webdav object read
+command storage webdav remove
+command storage webdav rename
+command storage webdav show
+command storage webdav test
+command test
+command update
+command version
+command vpn
+command vpn anyconnect
+command vpn anyconnect add
+command vpn anyconnect edit
+command vpn anyconnect list
+command vpn anyconnect remove
+command vpn anyconnect rename
+command vpn anyconnect show
+command vpn anyconnect start
+command vpn anyconnect status
+command vpn anyconnect stop
+command vpn anyconnect test
+command vpn f5
+command vpn f5 add
+command vpn f5 edit
+command vpn f5 list
+command vpn f5 remove
+command vpn f5 rename
+command vpn f5 show
+command vpn f5 start
+command vpn f5 status
+command vpn f5 stop
+command vpn f5 test
+command vpn fortinet
+command vpn fortinet add
+command vpn fortinet edit
+command vpn fortinet list
+command vpn fortinet remove
+command vpn fortinet rename
+command vpn fortinet show
+command vpn fortinet start
+command vpn fortinet status
+command vpn fortinet stop
+command vpn fortinet test
+command vpn globalprotect
+command vpn globalprotect add
+command vpn globalprotect edit
+command vpn globalprotect list
+command vpn globalprotect remove
+command vpn globalprotect rename
+command vpn globalprotect show
+command vpn globalprotect start
+command vpn globalprotect status
+command vpn globalprotect stop
+command vpn globalprotect test
+command vpn ikev2
+command vpn ikev2 add
+command vpn ikev2 edit
+command vpn ikev2 list
+command vpn ikev2 remove
+command vpn ikev2 rename
+command vpn ikev2 show
+command vpn ikev2 start
+command vpn ikev2 status
+command vpn ikev2 stop
+command vpn ikev2 test
+command vpn ipsec
+command vpn ipsec add
+command vpn ipsec edit
+command vpn ipsec list
+command vpn ipsec remove
+command vpn ipsec rename
+command vpn ipsec show
+command vpn ipsec start
+command vpn ipsec status
+command vpn ipsec stop
+command vpn ipsec test
+command vpn l2tp
+command vpn l2tp add
+command vpn l2tp edit
+command vpn l2tp list
+command vpn l2tp remove
+command vpn l2tp rename
+command vpn l2tp show
+command vpn l2tp start
+command vpn l2tp status
+command vpn l2tp stop
+command vpn l2tp test
+command vpn openvpn
+command vpn openvpn add
+command vpn openvpn edit
+command vpn openvpn list
+command vpn openvpn remove
+command vpn openvpn rename
+command vpn openvpn show
+command vpn openvpn start
+command vpn openvpn status
+command vpn openvpn stop
+command vpn openvpn test
+command vpn proxy
+command vpn proxy add
+command vpn proxy edit
+command vpn proxy list
+command vpn proxy remove
+command vpn proxy rename
+command vpn proxy show
+command vpn proxy start
+command vpn proxy status
+command vpn proxy stop
+command vpn proxy test
+command vpn pulse
+command vpn pulse add
+command vpn pulse edit
+command vpn pulse list
+command vpn pulse remove
+command vpn pulse rename
+command vpn pulse show
+command vpn pulse start
+command vpn pulse status
+command vpn pulse stop
+command vpn pulse test
+command vpn socks
+command vpn socks add
+command vpn socks edit
+command vpn socks list
+command vpn socks remove
+command vpn socks rename
+command vpn socks show
+command vpn socks start
+command vpn socks status
+command vpn socks stop
+command vpn socks test
+command vpn system
+command vpn system add
+command vpn system edit
+command vpn system list
+command vpn system remove
+command vpn system rename
+command vpn system show
+command vpn system start
+command vpn system status
+command vpn system stop
+command vpn system test
+command vpn tailscale
+command vpn tailscale add
+command vpn tailscale edit
+command vpn tailscale list
+command vpn tailscale remove
+command vpn tailscale rename
+command vpn tailscale show
+command vpn tailscale start
+command vpn tailscale status
+command vpn tailscale stop
+command vpn tailscale test
+command vpn wireguard
+command vpn wireguard add
+command vpn wireguard edit
+command vpn wireguard list
+command vpn wireguard remove
+command vpn wireguard rename
+command vpn wireguard show
+command vpn wireguard start
+command vpn wireguard status
+command vpn wireguard stop
+command vpn wireguard test
+envelope command
+envelope data
+envelope error
+envelope meta
+envelope ok
+error_code AMBIGUOUS_MATCH
+error_code APPROVAL_WINDOW_FAILED
+error_code AUDIT_TAMPERED
+error_code AUDIT_UNAVAILABLE
+error_code AUTH_FAILED
+error_code AWS_FAILED
+error_code AWS_LOGIN_REQUIRED
+error_code AWS_PROFILE_NOT_FOUND
+error_code AZURE_FAILED
+error_code AZURE_LOGIN_REQUIRED
+error_code BACKUP_FAILED
+error_code BACKUP_NOT_FOUND
+error_code BAD_CA
+error_code BAD_FILE
+error_code BAD_RELEASE
+error_code BAD_SECRET
+error_code BINARY_FILE
+error_code BUCKET_NOT_FOUND
+error_code BUILTIN_RULE
+error_code CACHE_AUTH
+error_code CACHE_CONNECT
+error_code CACHE_ERROR
+error_code CACHE_KEY_NOT_FOUND
+error_code CANCELLED
+error_code CA_EXISTS
+error_code CA_HOSTS_INVALID
+error_code CA_NOT_FOUND
+error_code CHECKSUM_MISMATCH
+error_code CHMOD_FAILED
+error_code CODE_WRONG
+error_code COMMAND_FAILED
+error_code COMMAND_NOT_FOUND
+error_code CONFIRM_REQUIRED
+error_code CONNECTION_LOST
+error_code CONNECTION_REFUSED
+error_code CONNECT_TIMEOUT
+error_code CONN_EXISTS
+error_code CONN_UNREACHABLE
+error_code CONSUMER_GROUP_NOT_FOUND
+error_code CONSUMER_NOT_FOUND
+error_code CREDENTIAL_IN_USE
+error_code DB_AUTH
+error_code DB_BYTES_LIMIT
+error_code DB_CONNECT
+error_code DB_ERROR
+error_code DB_NOT_FOUND
+error_code DB_PRIVILEGE
+error_code DB_USER_EXISTS
+error_code DB_USER_NOT_FOUND
+error_code DECLINED
+error_code DELETE_FAILED
+error_code DELIVERY_LIMIT_NEAR
+error_code DEPLOY_FAILED
+error_code DNS_ERROR
+error_code DOCKER_ERROR
+error_code DOCKER_MISSING
+error_code DOCKER_OBJECT_NOT_FOUND
+error_code DOCKER_PERMISSION
+error_code DOCTOR_FAILED
+error_code DRY_RUN_UNSUPPORTED
+error_code DUMP_FAILED
+error_code DUMP_UNSUPPORTED
+error_code EMPTY_FOLDER_CONFIRM_REQUIRED
+error_code ENCODED_SECRET_INVALID
+error_code ERROR
+error_code FILE_CHANGED
+error_code FILE_ERROR
+error_code FILE_EXISTS
+error_code FILE_NOT_FOUND
+error_code FILE_TOO_LARGE
+error_code FOLDER_NOT_FOUND
+error_code GATE_BINARY_INVALID
+error_code GATE_UNSUPPORTED
+error_code GCP_LOGIN_REQUIRED
+error_code GROUP_EXISTS
+error_code GROUP_NOT_FOUND
+error_code GUARD_PATH_MISSING
+error_code HELM_RELEASE_NOT_FOUND
+error_code HELM_REVISION_NOT_FOUND
+error_code HIDDEN_VALUE
+error_code HOSTKEY_MISMATCH
+error_code HOSTKEY_REVOKED
+error_code HOSTKEY_UNKNOWN
+error_code HOSTKEY_UNREADABLE
+error_code HOST_EXISTS
+error_code HOST_IN_USE
+error_code IMAGE_TAG_NOT_FOUND
+error_code IMPORT_INCOMPLETE
+error_code INSECURE_PROTOCOL
+error_code IS_A_DIRECTORY
+error_code IS_A_SYMLINK
+error_code JOURNAL_PERMISSION
+error_code K8S_CONFLICT
+error_code K8S_CONTAINER_NOT_FOUND
+error_code K8S_ERROR
+error_code K8S_FORBIDDEN
+error_code K8S_INVALID
+error_code K8S_NOT_FOUND
+error_code K8S_POD_NOT_FOUND
+error_code KEYCHAIN_FAILED
+error_code KEYCHAIN_SLOW
+error_code KEYCHAIN_TAKEN
+error_code KEYSCAN_FAILED
+error_code KEY_EXISTS
+error_code KEY_FAILED
+error_code KEY_INVALID
+error_code KEY_IN_USE
+error_code KEY_LINE_CONFLICT
+error_code KEY_PASSPHRASE_REQUIRED
+error_code KEY_UNREADABLE
+error_code KEY_USER_INVALID
+error_code KIND_UNSUPPORTED
+error_code KOMANDO_MISSING
+error_code KUBECONFIG
+error_code LOGIN_FAILED
+error_code MIXED_OS
+error_code MOVE_FAILED
+error_code NAME_TAKEN
+error_code NEEDS_PERSON
+error_code NEEDS_TERMINAL
+error_code NOT_A_FOLDER
+error_code NOT_SUPPORTED
+error_code NOT_TEXT
+error_code NOT_WRITABLE
+error_code NO_AUTH
+error_code NO_FOLDER
+error_code NO_JOURNAL
+error_code NO_MATCH
+error_code NO_MATCHING_TARGETS
+error_code NO_PACKAGE_MANAGER
+error_code NO_PASSPHRASE
+error_code NO_PUBLIC_KEY
+error_code NO_SYSTEMD
+error_code NO_TUNNEL_NEEDED
+error_code NO_USER_MANAGER
+error_code OBJECT_NOT_FOUND
+error_code OPEN_BIND
+error_code OPTION_LIKE_VAR
+error_code OUTPUT_TRUNCATED
+error_code OVPN_UNSUPPORTED
+error_code PACKAGE_NOT_FOUND
+error_code PARTIAL_FAILURE
+error_code PARTIAL_TRANSFER
+error_code PARTITION_NOT_FOUND
+error_code PASSPHRASE_MISMATCH
+error_code PATH_NOT_FOUND
+error_code PERMISSION_DENIED
+error_code PHONE_KEY_INVALID
+error_code PKG_FAILED
+error_code POLICY_BLOCKED
+error_code POLICY_MAC_FAILED
+error_code PORT_IN_USE
+error_code POWERSHELL_FAILED
+error_code PREPARE_FAILED
+error_code PROTECTED_TARGET
+error_code PROXY_FAILED
+error_code PROXY_NOT_FIRST
+error_code QUEUE_AUTH
+error_code QUEUE_CONNECT
+error_code QUEUE_DENIED
+error_code QUEUE_ERROR
+error_code QUEUE_EXISTS
+error_code QUEUE_NOT_FOUND
+error_code READ_FAILED
+error_code READ_ONLY_VIOLATION
+error_code REFERENCE_UNSUPPORTED
+error_code REGISTRY_AUTH
+error_code REGISTRY_ERROR
+error_code REGISTRY_RATE_LIMIT
+error_code REGISTRY_TLS
+error_code REGISTRY_UNSUPPORTED
+error_code RELEASE_SIGNATURE_INVALID
+error_code RELEASE_SIGNATURE_NOT_FOUND
+error_code REMOTE_ERROR
+error_code REMOTE_WRITE_FAILED
+error_code RENAME_FAILED
+error_code REPOSITORY_NOT_FOUND
+error_code RESERVED_SECRET
+error_code RESTORE_FAILED
+error_code RESTORE_SPACE_MISSING
+error_code RESTORE_UNSUPPORTED
+error_code RESUME_CONFLICT
+error_code RESUME_UNSUPPORTED
+error_code REVEAL_NEEDS_PERSON
+error_code REVEAL_NEEDS_TERMINAL
+error_code REVISION_NOT_FOUND
+error_code REVOKE_FAILED
+error_code ROLLOUT_FAILED
+error_code ROLLOUT_TIMEOUT
+error_code RULE_NOT_FOUND
+error_code SAFETY_SETTING
+error_code SEALED_FILE_INVALID
+error_code SEALED_FILE_UNSUPPORTED
+error_code SECRET_DESTINATION
+error_code SECRET_EXISTS
+error_code SECRET_IN_ARGS
+error_code SECRET_IN_USE
+error_code SECRET_NOT_FOUND
+error_code SECRET_UNRESOLVED
+error_code SECURITY_UNSUPPORTED
+error_code SELF_NOT_FOUND
+error_code SENSITIVE_FILE
+error_code SESSION_BUSY
+error_code SESSION_FOLDER_DENIED
+error_code SESSION_FOLDER_MISSING
+error_code SESSION_PROCESS_MISSING
+error_code SESSION_RECORD_MISSING
+error_code SESSION_SPACE_DENIED
+error_code SESSION_START_FAILED
+error_code SESSION_STILL_BUSY
+error_code SESSION_STOP_FAILED
+error_code SESSION_WAIT_TIMEOUT
+error_code SFTP_UNAVAILABLE
+error_code SHARED_FOLDER_CONFLICT
+error_code SHELL_IDLE_TIMEOUT
+error_code SHORTER_SCRIPT_REQUIRED
+error_code SIZE_CONFLICT
+error_code SKIPPED
+error_code SNIPPET_BUILTIN
+error_code SNIPPET_CHANGED
+error_code SNIPPET_EXISTS
+error_code SNIPPET_NAME_CONFLICT
+error_code SNIPPET_NOT_FOUND
+error_code SNIPPET_OS_UNSUPPORTED
+error_code SNIPPET_PARSE_FAILED
+error_code SNIPPET_TYPE_UNSUPPORTED
+error_code SOURCE_BUILD
+error_code SOURCE_EMPTY
+error_code SQL_HIDDEN_CODE
+error_code SQL_SAFE_SETTINGS_REQUIRED
+error_code SQL_STRING_RULES
+error_code SQL_TX_CHECK_REQUIRED
+error_code SQL_TX_CONTROL
+error_code SSH_GATE_NETWORK_REQUIRED
+error_code SSH_GATE_PATH
+error_code SSH_GATE_READ_ONLY
+error_code SSH_GATE_REFUSED
+error_code SSH_GATE_SYNTAX
+error_code SSH_KEY_NOT_FOUND
+error_code SSM_FAILED
+error_code STATE_CORRUPT
+error_code STORAGE_AUTH
+error_code STORAGE_CONNECT
+error_code STORAGE_ERROR
+error_code STORAGE_TLS
+error_code STORAGE_UNSUPPORTED
+error_code STORE_BUSY
+error_code STORE_CONFLICT
+error_code STORE_IN_USE
+error_code STORE_KEY_CHANGED
+error_code STORE_MIGRATION_FAILED
+error_code STORE_NEWER
+error_code STORE_OLD_COPY
+error_code STORE_REFERENCE_UNSUPPORTED
+error_code STREAM_EXISTS
+error_code STREAM_NOT_FOUND
+error_code SUBSCRIPTION_EXISTS
+error_code SUBSCRIPTION_NOT_FOUND
+error_code SWARM_MANAGER_NOT_FOUND
+error_code SYMLINK_LOOP
+error_code TABLE_NOT_FOUND
+error_code TARGET_EMPTY
+error_code TARGET_NOT_FOUND
+error_code TIMEOUT
+error_code TOOL_FAILED
+error_code TOOL_MISSING
+error_code TOOL_TOO_OLD
+error_code TOO_MANY
+error_code TOO_MANY_TAGS
+error_code TOPIC_EXISTS
+error_code TOPIC_NOT_FOUND
+error_code TUNNEL_FAILED
+error_code TUNNEL_NOT_FOUND
+error_code TUNNEL_TIMEOUT
+error_code UNEXPECTED_CHANGE
+error_code UNIT_NOT_FOUND
+error_code UNKNOWN_SETTING
+error_code UNKNOWN_VAR
+error_code UNSAFE_BACKUP
+error_code UNSAFE_PATH
+error_code UNSUPPORTED_PLATFORM
+error_code UPLOAD_NOT_RENAMED
+error_code URL_HAS_PASSWORD
+error_code USAGE
+error_code VALIDATION_FAILED
+error_code VAULT_CHANGED
+error_code VAULT_DECRYPT
+error_code VAULT_KEY
+error_code VAULT_LOCKED
+error_code VERSION_NOT_FOUND
+error_code VIA_CYCLE
+error_code VIA_NOT_FOUND
+error_code VIA_ORDER
+error_code VPN_CLIENT_MISSING
+error_code VPN_CONFIG
+error_code VPN_DOWN
+error_code VPN_EXISTS
+error_code VPN_IN_USE
+error_code VPN_KEY_IN_USE
+error_code VPN_LOGIN_REQUIRED
+error_code VPN_STOP_FAILED
+error_code WEAK_PASSPHRASE
+error_code WINRM_ERROR
+error_code WINRM_INSECURE
+error_code WINRM_NOT_HTTPS
+error_code WINRM_TLS
+error_code WRITE_FAILED
+error_code WRITE_REQUIRES_FLAG
+error_code WRONG_KIND
+error_code WRONG_PASSPHRASE
+exit_code 0
+exit_code 1
+exit_code 2
+exit_code 3
+exit_code 4
+exit_code 5
+exit_code 6
+exit_code 7
+exit_code 8
+global_flag allow-dangerous
+global_flag connect-timeout
+global_flag dry-run
+global_flag host-key-policy
+global_flag max-output
+global_flag output
+global_flag parallel
+global_flag pretty
+global_flag reveal
+global_flag timeout
+global_flag yes
+schema_field commands
+schema_field commands[].add_kinds
+schema_field commands[].add_kinds[].default_port
+schema_field commands[].add_kinds[].display_name
+schema_field commands[].add_kinds[].family
+schema_field commands[].add_kinds[].file
+schema_field commands[].add_kinds[].id
+schema_field commands[].add_kinds[].one_of
+schema_field commands[].add_kinds[].optional
+schema_field commands[].add_kinds[].required
+schema_field commands[].add_kinds[].url_example
+schema_field commands[].add_kinds[].url_note
+schema_field commands[].add_kinds[].url_schemes
+schema_field commands[].aliases
+schema_field commands[].confirm
+schema_field commands[].confirm[].flag
+schema_field commands[].confirm[].tier
+schema_field commands[].confirm[].when
+schema_field commands[].example
+schema_field commands[].flags
+schema_field commands[].flags[].default
+schema_field commands[].flags[].name
+schema_field commands[].flags[].shorthand
+schema_field commands[].flags[].type
+schema_field commands[].flags[].usage
+schema_field commands[].kind
+schema_field commands[].kind_note
+schema_field commands[].long
+schema_field commands[].path
+schema_field commands[].runnable
+schema_field commands[].short
+schema_field commands[].usage
+schema_field contract
+schema_field env
+schema_field envelope
+schema_field error_codes
+schema_field error_codes[].code
+schema_field error_codes[].example
+schema_field error_codes[].exit
+schema_field error_codes[].hint
+schema_field exit_codes
+schema_field global_flags
+schema_field global_flags[].default
+schema_field global_flags[].default_from
+schema_field global_flags[].name
+schema_field global_flags[].shorthand
+schema_field global_flags[].type
+schema_field global_flags[].usage
+schema_field name
+schema_field secret_ref_list
+schema_field secret_refs
+schema_field selector_note
+schema_field target_selectors
+schema_field version
