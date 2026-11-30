@@ -7,6 +7,10 @@ its highlights; the sections below them give the details. Versions follow
 
 ## [Unreleased]
 
+### Changed
+
+- **Output contract 3.** `meta.contract` and the `contract` of `komando schema` are 3: this release removes commands, and a removed or renamed command ID, field, error code or exit code now raises the number by one, in a minor release. The docs say what is in the contract and list each number ([Will my scripts keep working?](docs/features/output.md#will-my-scripts-keep-working)); a test compares `komando schema` with the last release's and fails when something is gone and the number did not move.
+
 ### Added
 
 - The menu of the interactive mode, which is not on yet, shows komando's name and what it does above numbered rows, moves by the arrow keys or by a digit, and has one key line that says how to leave (Esc, Ctrl-C).
