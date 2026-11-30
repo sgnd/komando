@@ -7,19 +7,17 @@ import (
 	"strings"
 )
 
-// checkRunBodies refuses a line that writes a quoted here-document naming
-// a guard file (namesGuardFile) to a file and later runs that file: as a
+// ranBodies are the bodies of the quoted here-documents of the shell line
+// raw that a command writes to a file which the line then runs: as a
 // shell's script file, with source or ., as the program itself, or as a
-// shell's input. The guard reads a quoted body as data (stripQuotedHeredocs),
-// which it is until the line runs it. A file written by an earlier tool
-// call is outside the guard, as its limits say.
-func checkRunBodies(raw string) guardDecision {
+// shell's input. The guard reads a quoted body as data
+// (stripQuotedHeredocs), which it is until the line runs it; then it is a
+// shell line one level deeper (checkHandedText). A file written by an
+// earlier tool call is outside the guard, as its limits say.
+func ranBodies(raw string) []string {
+	var out []string
 	for _, h := range heredocs(raw) {
 		if !h.quoted || h.script || h.body < 1 {
-			continue
-		}
-		named := namesGuardFile.FindString(raw[h.body:h.end])
-		if named == "" {
 			continue
 		}
 		// the command with the <<: from the start of its line to the body
@@ -27,12 +25,12 @@ func checkRunBodies(raw string) guardDecision {
 		rest := dropHeredocs(raw[h.end:], false)
 		for _, f := range bodyTargets(raw[start : h.body-1]) {
 			if runsFile(rest, f) {
-				return deny("the line writes text that names %s to %s and then runs it; an AI agent does not change komando's guard: %s",
-					strings.TrimRight(named, "\"' ;&|)"), f, selfWayOut(""))
+				out = append(out, raw[h.body:h.end])
+				break
 			}
 		}
 	}
-	return allow()
+	return out
 }
 
 // bodyTargets are the files the command cmd writes its here-document to:
@@ -57,9 +55,9 @@ func bodyTargets(cmd string) []string {
 var inputFile = regexp.MustCompile(`(?:^|[^<])<\s*([^\s;&|<>()]+)`)
 
 // runsFile says whether the shell line rest runs the file f: names it as
-// the program, as a shell's, source's, .'s or eval's word (in a command
-// output too: sh -c "$(cat f)"), or gives it to a shell that reads its
-// input (sh < f, cat f | sh).
+// the program, as a shell's, source's, .'s or eval's word, in a command
+// output of the line with such a program (sh -c "$(cat f)"), or gives it
+// to a shell that reads its input (sh < f, cat f | sh).
 func runsFile(rest, f string) bool {
 	same := func(w string) bool {
 		w = strings.Trim(w, `"'`)
@@ -68,6 +66,12 @@ func runsFile(rest, f string) bool {
 	inWord := func(w string) bool {
 		return same(w) || slices.ContainsFunc(strings.FieldsFunc(w, func(r rune) bool { return strings.ContainsRune(" \t$()`\"'", r) }), same)
 	}
+	// a command output that names f, handed to a shell, eval, source or .
+	// (sh -c "$(cat f)", eval `cat f`): splitShell cuts the output away
+	// from the program, so the line is read whole for it
+	inOutput := slices.ContainsFunc(bodyOutputs(rest), func(o string) bool {
+		return slices.ContainsFunc(strings.FieldsFunc(o, func(r rune) bool { return strings.ContainsRune(" \t$()`\"'<", r) }), same)
+	})
 	named := false // an earlier command of rest names f (cat f | sh)
 	for _, seg := range splitShell(rest) {
 		words := shellWords(dropRedirects(seg))
@@ -78,7 +82,7 @@ func runsFile(rest, f string) bool {
 		case same(prog):
 			return true
 		case isShell(base) || base == "source" || base == "." || base == "eval":
-			if slices.ContainsFunc(args, inWord) {
+			if inOutput || slices.ContainsFunc(args, inWord) {
 				return true
 			}
 			if isShell(base) && shellScript(args) == "" && !slices.ContainsFunc(args, func(a string) bool { return !strings.HasPrefix(a, "-") }) {

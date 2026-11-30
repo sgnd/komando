@@ -52,7 +52,7 @@ func checkStartFiles(cl *call, words []string, vars lineVars, home, cwd string) 
 			moved = true
 		}
 	}
-	if moved && (!known || slices.ContainsFunc(vals, func(v string) bool { return !realHome(v, home) })) {
+	if moved && (!known || slices.ContainsFunc(vals, func(v string) bool { return !realHome(tildeHome(v, home), home) })) {
 		return deny("HOME moved to another folder makes %s read its start files there, which run code komando's guard does not see; %s", shell, startFilesHint)
 	}
 	return allow()
@@ -90,4 +90,16 @@ func realHome(v, home string) bool {
 		return false
 	}
 	return sameDir(v, home) || slices.ContainsFunc(guardHomes(), func(h string) bool { return sameDir(v, h) })
+}
+
+// tildeHome is v with a leading ~ or ~/ as home: the shell expands it in
+// an assignment's value.
+func tildeHome(v, home string) string {
+	if v == "~" {
+		return home
+	}
+	if rest, ok := strings.CutPrefix(v, "~/"); ok {
+		return filepath.Join(home, filepath.FromSlash(rest))
+	}
+	return v
 }

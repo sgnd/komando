@@ -327,6 +327,9 @@ var writingPrograms = map[string]bool{"cp": true, "mv": true, "ln": true, "link"
 // files its arguments name: a writing program, sed, sort, uniq or awk in a
 // form that writes (readerArgs), or less with a log file.
 func writesFiles(base string, args []string) bool {
+	if base == "plutil" && len(args) > 0 && (args[0] == "-p" || args[0] == "-lint" || args[0] == "-help") {
+		return false // it prints or checks the files
+	}
 	if writingPrograms[base] {
 		return true
 	}

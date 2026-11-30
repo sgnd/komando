@@ -22,6 +22,7 @@ func checkHandedText(cl *call, raw, home, cwd string, depth int, vars lineVars, 
 	if !ok {
 		return deny("komando's guard cannot read the text this line hands to a shell to run (a lone carriage return, a here-document whose end is unclear, or text that grows past what it reads); write the commands on the line itself")
 	}
+	texts = append(texts, ranBodies(raw)...)
 	for _, t := range texts {
 		if own[t] {
 			continue

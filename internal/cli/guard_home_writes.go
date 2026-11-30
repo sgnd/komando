@@ -51,13 +51,13 @@ func homeWriteWhy(cl *call, w, home, cwd string, glob bool) string {
 				}
 				for _, f := range forms {
 					if pathIn(c, f.d) || caseFoldFS && pathIn(fc, f.folded) {
-						return f.pl.in(f.d)
+						return f.why()
 					}
 					// globUnder's answer counts only for a glob, and it
 					// changes nothing (it only reads), so it runs only then
 					if glob {
 						if _, ok := globUnder(c, f.d, home); ok {
-							return f.pl.in(f.d)
+							return f.why()
 						}
 					}
 				}
@@ -73,18 +73,30 @@ func homeWriteWhy(cl *call, w, home, cwd string, glob bool) string {
 type homeWriteForm struct {
 	pl        homePlace
 	d, folded string
+	later     bool // pl is one of runLaterPlaces
 }
 
-// homeWriteForms are the forms of protectedDirPlaces and linkedPlaces, in
-// their order, each folded once per check: kept (keptFor) on the same
-// inputs as those places, the home folder and KOMANDO_HOME.
+// why is homeWriteWhy's answer for a path at f: where it is, after
+// runLaterMark for runLaterPlaces.
+func (f homeWriteForm) why() string {
+	if f.later {
+		return runLaterMark + f.pl.in(f.d)
+	}
+	return f.pl.in(f.d)
+}
+
+// homeWriteForms are the forms of protectedDirPlaces, linkedPlaces and
+// runLaterPlaces, in their order, each folded once per check: kept
+// (keptFor) on the same inputs as those places, the home folder,
+// KOMANDO_HOME and runLaterKey.
 func homeWriteForms(cl *call, home string) []homeWriteForm {
-	key := keptKey{"home write forms", home, cl.getenv("KOMANDO_HOME"), ""}
+	key := keptKey{"home write forms", home, cl.getenv("KOMANDO_HOME"), runLaterKey(cl)}
 	return slices.Clip(keptFor(key, func() []homeWriteForm {
 		var l []homeWriteForm
-		for _, pl := range append(protectedDirPlaces(cl, home), linkedPlaces(home)...) {
+		kept := append(protectedDirPlaces(cl, home), linkedPlaces(home)...)
+		for i, pl := range append(kept, runLaterPlaces(cl, home)...) {
 			for _, d := range pl.forms() {
-				f := homeWriteForm{pl: pl, d: d, folded: d}
+				f := homeWriteForm{pl: pl, d: d, folded: d, later: i >= len(kept)}
 				if caseFoldFS {
 					f.folded = foldCase(d)
 				}
@@ -97,10 +109,11 @@ func homeWriteForms(cl *call, home string) []homeWriteForm {
 
 // homeFolderItself says whether w (read from cwd) names a folder
 // homeWriteWhy guards itself, as named or where it really is, not a path
-// in it: mkdir -p ~/.ssh makes the folder and writes nothing in it.
+// in it: mkdir -p ~/.ssh or ~/Library/LaunchAgents makes the folder and
+// writes nothing in it.
 func homeFolderItself(cl *call, w, home, cwd string) bool {
 	p := guardPathAt(cl, w, home, cwd)
-	for _, pl := range protectedDirPlaces(cl, home) {
+	for _, pl := range append(protectedDirPlaces(cl, home), runLaterPlaces(cl, home)...) {
 		for _, d := range pl.forms() {
 			if p == d || caseFoldFS && foldCase(p) == foldCase(d) {
 				return true
@@ -111,6 +124,9 @@ func homeFolderItself(cl *call, w, home, cwd string) bool {
 }
 
 func refuseHomeWrite(w, why string) guardDecision {
+	if where, ok := strings.CutPrefix(why, runLaterMark); ok {
+		return refuseRunLaterWrite(w, where)
+	}
 	return deny("%s is %s, where an AI agent writes nothing: it holds keys, credentials or settings that ssh, docker, cloud tools or komando trust; ask the user to do it", w, why)
 }
 
