@@ -96,8 +96,8 @@ What komando does not cover:
 - The approval window is one click unless you turn on an approval code
   (`komando config approval-code`): then it also needs the 6-digit code from
   your authenticator app.
-- The guard runs only where the agent's harness asks for it. `komando guide
-  install` sets it up for Claude Code, Cursor, Gemini CLI (v0.26+) and Codex
+- The guard runs only where the agent's harness asks for it. `komando agent
+  skill install` sets it up for Claude Code, Cursor, Gemini CLI (v0.26+) and Codex
   (approve it once in `/hooks`). It is tested with each one's documented hook
   input. An agent without hooks gets only the approval window and the masking,
   and only when komando recognises it: Claude Code, Codex, Cursor, Gemini
