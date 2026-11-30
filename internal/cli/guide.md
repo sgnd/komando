@@ -5,8 +5,9 @@ look before you act, and make the smallest change that works.
 
 When its output is piped (as when you run it), every komando command prints
 exactly one JSON object on stdout; `-o json` makes that explicit. Branch on
-`ok`, `error.code` and the process exit code. `meta.contract` (now 1) changes
-only when a field or code is renamed or removed; new ones may appear at any time.
+`ok`, `error.code` and the process exit code. `meta.contract` (3 since v0.19.0)
+goes up by one when a release renames or removes a field, an error or exit
+code, or a command; new ones may appear at any time.
 
 To read what a command printed on a server, add `-o text` instead of
 pulling `stdout` out of the JSON with python or jq:
