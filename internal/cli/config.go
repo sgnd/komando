@@ -200,6 +200,17 @@ var settings = []setting{
 			st.Settings.ApprovalLanguage = v
 			return nil
 		}},
+	{"prompt_style", "auto | lines", "how komando asks a person: auto shows a keyboard screen where the terminal can carry it, lines always asks one question at a time (for a screen reader)",
+		func(s *store.Settings) string { return s.PromptStyle },
+		func(cl *call, st *store.State, v string) error {
+			// how a question is shown, not what it allows: no yes needed
+			v = strings.ToLower(v)
+			if !slices.Contains(promptStyles, v) {
+				return out.Errf(out.ExitUsage, "USAGE", "use auto (the default) or lines", "prompt_style %q is not auto or lines", v)
+			}
+			st.Settings.PromptStyle = v
+			return nil
+		}},
 	{"vpn_idle", "duration, 0 = never", "a VPN kept up with `vpn KIND start` is closed after this long unused",
 		func(s *store.Settings) string { return s.VpnIdle },
 		func(cl *call, st *store.State, v string) (err error) {
