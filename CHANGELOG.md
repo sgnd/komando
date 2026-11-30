@@ -10,8 +10,11 @@ its highlights; the sections below them give the details. Versions follow
 ### Fixed
 
 - The guard now does what the v0.18.0 notes said: a line that names a file called `komando` that does not exist is cleared only when no word of it holds an expansion: a variable, a glob or a `{a,b}` list (a `$` in single quotes is plain text, and a `for` loop over plain words is the one exception), a variable set with `printf -v`, `read` or `mapfile`, or the file named inside `${...}` or backticks. The refusal tells the agent to write the words out in full. A repository given to `gh` with `-R` or `--repo`, written out as `OWNER/REPO` or `HOST/OWNER/REPO` in a `gh` command that only reads, names no file, so `gh pr view $PR -R OWNER/komando` is not refused.
+- The refusals of `--ask-password` and `--ask-psk` no longer name a flag that does not exist (`--password-ref`, `--psk-ref`) or a `credential:NAME` form the flag does not take: given together with the flag that takes a saved secret, on an edit, the refusal names `--credential` or `--psk-credential`; the hints of the refusals when nobody can type the password and when the secret's name is already taken name the same flag and the name alone. A refusal of `--credential` together with `--unset credential` (and of the other credential flags) names the flags as typed.
+
 ### Security
 
+- Hardening of the agent guard (`komando guide guard`). Update every computer where an AI agent works with komando. The guard treats a run of komando through `sudo` or `doas` (directly, or through a shell or another program `sudo` or `doas` starts) as running without the variables that mark an AI agent, unless it can prove they are kept: `sudo -E` or `sudo --preserve-env` with no list, and no `-i`. It also reads the word after `env -P`, `-L` and `-U` (macOS) as that option's value, not as the program. It may refuse a few command lines it let through before; run komando without `sudo`, which it does not need on this computer.
 - The agent guard reads a relative name from the folder the shell is really in after each form of a directory command, also one with an option or a program in front of it. After a directory command whose folder it cannot know, it refuses a relative name with a protected part that a command reads, as it already did for one a command writes.
 
 ## [0.18.0] - 2026-11-30
