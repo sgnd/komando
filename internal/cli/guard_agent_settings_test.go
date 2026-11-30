@@ -153,7 +153,7 @@ func TestGuardQuotedPathWithASpace(t *testing.T) {
 		}, secret)
 	}
 	for _, q := range quotedSpellings(ssh) {
-		checkLines(t, home, root, []string{"tar czf /tmp/x.tgz " + q}, true)
+		checkLines(t, home, root, []string{"cp -r " + q + " /tmp/s", "zip -r /tmp/s.zip " + q}, true)
 	}
 	pub := quotedSpellings(filepath.Join(home, "notes dir", "k.pub"))[0]
 	for _, q := range quotedSpellings(filepath.Join(ssh, "authorized_keys")) {

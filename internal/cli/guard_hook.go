@@ -194,6 +194,9 @@ func guardSelfWhy(p string) string {
 		if why := hookPlaceWhy(c); why != "" {
 			return why
 		}
+		if why := movedAgentWhy(c); why != "" {
+			return why
+		}
 		if lb := strings.ToLower(base); (lb == "komando" || lb == "komando.exe") && !komandoFolderOK(c) {
 			return komandoNamedWhy
 		}
@@ -597,7 +600,7 @@ func checkWrittenThen(cl *call, w string, glob, redirect, homeLater bool, vars l
 				continue
 			}
 			if why := secretWord(cl, c, home, cwd, g); why != "" {
-				return deny("%s is %s. komando keeps it away from AI agents; ask the user if you need something from it%s", shown, why, viaKomando(why)), allow()
+				return deny("%s is %s. komando keeps it away from AI agents; ask the user if you need something from it%s%s", shown, why, spaceTextHint(c), viaKomando(why)), allow()
 			}
 			if why := homeWriteWhy(cl, c, home, cwd, g); why != "" {
 				if !homeLater {

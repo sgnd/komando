@@ -366,7 +366,8 @@ func touchesProtected(cl *call, p, home string, vars lineVars) bool {
 // holdsGuardFiles says whether the folder p is an AI agent's settings
 // folder or the worktrees folder in it (Claude Code's .claude/worktrees,
 // whose worktrees hold their own), holds the agent's own (the home
-// folder's, or one of the project in use: agentFoldersInUse), or holds a
+// folder's, the one its variable names, or one of the project in use:
+// agentFoldersInUse), or holds a
 // komando program the guard hook runs. Another clone or worktree that
 // holds its own is a project like any other; where the project in use is
 // not known, every folder that holds one right in it counts. A folder
@@ -405,6 +406,9 @@ func holdsGuardFiles(p, home string, vars lineVars) bool {
 		if _, err := os.Lstat(filepath.Join(p, dir)); err == nil && !known {
 			return true
 		}
+	}
+	for _, m := range movedAgentPlaces() {
+		inUse = append(slices.Clip(inUse), m.place.forms()...)
 	}
 	for _, d := range inUse {
 		if pathIn(fold(d), fold(p)) {

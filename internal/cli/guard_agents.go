@@ -159,6 +159,103 @@ func guardAgent(cl *call, agent string, b []byte, home string) guardDecision {
 	return allow()
 }
 
+// agentFolderVars are, per AI agent folder name, the variable that moves
+// that folder out of the home: its value is the folder, or (sub) a home
+// that holds it. hooksMove: the agent reads its hook file there too;
+// Cursor documents its variable for its CLI config only.
+var agentFolderVars = map[string]struct {
+	env, sub  string
+	hooksMove bool
+}{
+	".claude": {"CLAUDE_CONFIG_DIR", "", true},
+	".codex":  {"CODEX_HOME", "", true},
+	".gemini": {"GEMINI_CLI_HOME", ".gemini", true},
+	".cursor": {"CURSOR_CONFIG_DIR", "", false},
+}
+
+// movedAgentFolder is the settings folder the variable of the agent folder
+// dir names now, read as the agent reads it (~ is the home, a relative
+// value is from the working folder), or "" when it is not set.
+func movedAgentFolder(dir string) string {
+	v, ok := agentFolderVars[dir]
+	val := os.Getenv(v.env)
+	if !ok || val == "" {
+		return ""
+	}
+	if val == "~" || strings.HasPrefix(val, "~/") || strings.HasPrefix(val, `~\`) {
+		home, err := os.UserHomeDir()
+		if err != nil {
+			return ""
+		}
+		val = filepath.Join(home, val[1:])
+	}
+	abs, err := filepath.Abs(val)
+	if err != nil {
+		return ""
+	}
+	return filepath.Join(abs, v.sub)
+}
+
+// agentSettingsDir is the folder the agent of the folder name dir reads its
+// hook settings from, for the home folder home: where its variable moves
+// it, else home/dir. The guard keeps both (movedAgentPlaces).
+func agentSettingsDir(dir, home string) string {
+	if agentFolderVars[dir].hooksMove {
+		if d := movedAgentFolder(dir); d != "" {
+			return d
+		}
+	}
+	return filepath.Join(home, dir)
+}
+
+// movedAgentPlace is an agent's settings folder its variable moves, as
+// named and where its links lead, with the folder name it stands for.
+type movedAgentPlace struct {
+	dir   string
+	place homePlace
+}
+
+// movedAgentPlaces are the settings folders the agents' variables name, as
+// homePlaces of the home; a running check builds them once.
+func movedAgentPlaces() []movedAgentPlace {
+	var vals []string
+	for _, dir := range slices.Sorted(maps.Keys(agentFolderVars)) {
+		vals = append(vals, movedAgentFolder(dir))
+	}
+	home, _ := os.UserHomeDir()
+	key := keptKey{"moved agent folders", home, strings.Join(vals, "\x00"), ""}
+	return slices.Clip(keptFor(key, func() []movedAgentPlace {
+		var l []movedAgentPlace
+		for i, dir := range slices.Sorted(maps.Keys(agentFolderVars)) {
+			if vals[i] != "" {
+				l = append(l, movedAgentPlace{dir, placesOf(home, vals[i])[0]})
+			}
+		}
+		return l
+	}))
+}
+
+// movedAgentWhy says why c is an agent's settings folder its variable
+// moves, a hook file in it or its hooks folder, or "".
+func movedAgentWhy(c string) string {
+	same := func(a, b string) bool {
+		return a == b || caseFoldFS && foldCase(a) == foldCase(b)
+	}
+	for _, m := range movedAgentPlaces() {
+		for _, d := range m.place.forms() {
+			switch h := filepath.Join(d, "hooks"); {
+			case same(c, d):
+				return m.place.why(agentFolderWhy, d)
+			case same(c, h) || pathIn(c, h) || caseFoldFS && pathIn(foldCase(c), foldCase(h)):
+				return m.place.why(hookScriptWhy, d)
+			case same(filepath.Dir(c), d) && slices.ContainsFunc(hookSettingFiles[m.dir], func(f string) bool { return same(filepath.Base(c), f) }):
+				return m.place.why(hookFileWhy, d)
+			}
+		}
+	}
+	return ""
+}
+
 // agentHooks are the harnesses `agent skill install` sets the guard up for, when
 // the person uses them (their folder exists).
 var agentHooks = []struct {

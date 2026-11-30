@@ -207,7 +207,8 @@ func whyIs(why, kind string) bool {
 	return why == kind || strings.HasPrefix(why, kind+": ")
 }
 
-// protectedPlaces are protectedDirs, each as named and where it really is
+// protectedPlaces are protectedDirs and komando's run folders (runDirs),
+// each as named and where it really is
 // (realPath, and that written from home again): a folder that holds where
 // ~/.aws leads holds the credential store. A running check resolves them
 // once (realPlaces).
@@ -219,7 +220,7 @@ func protectedPlaces(cl *call, home string) []string {
 
 func buildProtectedPlaces(cl *call, home string) []string {
 	var out []string
-	for _, pl := range protectedDirPlaces(cl, home) {
+	for _, pl := range append(protectedDirPlaces(cl, home), placesOf(home, runDirs(home)...)...) {
 		for _, f := range pl.forms() {
 			if !slices.Contains(out, f) {
 				out = append(out, f)
