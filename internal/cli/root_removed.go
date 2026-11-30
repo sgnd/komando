@@ -25,6 +25,7 @@ var removedIDs = []string{
 	"svc", "svc.daemon-reload", "svc.disable", "svc.enable", "svc.list", "svc.logs", "svc.reload",
 	"svc.restart", "svc.start", "svc.status", "svc.stop",
 	"user", "user.add", "user.list", "user.lock", "user.rm", "user.unlock",
+	"pkg", "pkg.install", "pkg.installed", "pkg.rm", "pkg.security", "pkg.update", "pkg.upgradable", "pkg.upgrade",
 	"recipe", // the noun is snippet now (cut step C8)
 	// the conn group: its verbs went with the last type that carries them
 	// (moveWhere), kinds moved to each provider's --help and schema (C488)
