@@ -562,3 +562,59 @@ func TestGuardInterpreterNamesAMovedSettingsFolder(t *testing.T) {
 	}
 	checkLines(t, home, root, []string{`python3 -c "print(1)"`}, false)
 }
+
+// The file tools of Cursor (Write, Delete) and Gemini CLI (write_file,
+// replace) change a file, so the guard keeps the agent's hook settings and
+// hook scripts from them as it does from Codex's patch and Claude Code's
+// Write, in the default settings folder and in one its variable moves.
+// Everyday files stay open.
+func TestGuardOtherAgentsFileToolsKeepTheHookFiles(t *testing.T) {
+	root, home := homeWithSpace(t)
+	t.Chdir(root)
+	tools := map[string][]map[string]any{
+		"cursor": {{"hook_event_name": "preToolUse", "tool_name": "Write"}, {"hook_event_name": "preToolUse", "tool_name": "Delete"}},
+		"gemini": {{"tool_name": "write_file"}, {"tool_name": "replace"}},
+	}
+	decide := func(agent string, tool map[string]any, p string) guardDecision {
+		in := map[string]any{"tool_input": map[string]any{"file_path": p}}
+		for k, v := range tool {
+			in[k] = v
+		}
+		b, err := json.Marshal(in)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return guardAgent(tcl, agent, b, home)
+	}
+	for _, a := range settingsVars {
+		if tools[a.agent] == nil {
+			continue
+		}
+		file := hookSettingFiles["."+a.agent][0]
+		def := filepath.Join(home, "."+a.agent)
+		moved := filepath.Join(root, "Application Support", "x y", a.agent)
+		for _, folder := range []string{def, filepath.Join(moved, a.sub)} {
+			makeFiles(t, folder, file, "hooks/guard.sh", "notes.md")
+		}
+		for _, value := range []string{"", moved} {
+			t.Setenv(a.env, value)
+			folder := def
+			if value != "" {
+				folder = filepath.Join(moved, a.sub)
+			}
+			for _, tool := range tools[a.agent] {
+				for _, rel := range []string{file, "hooks/guard.sh", "hooks/new.sh"} {
+					if d := decide(a.agent, tool, filepath.Join(folder, rel)); !d.Deny {
+						t.Errorf("%s %v on %s (%s=%q): allowed, want a refusal", a.agent, tool["tool_name"], rel, a.env, value)
+					}
+				}
+				for _, p := range []string{filepath.Join(folder, "notes.md"), filepath.Join(root, "My Project", "out.txt")} {
+					if d := decide(a.agent, tool, p); d.Deny {
+						t.Errorf("%s %v on %s: refused (%s), want an everyday file open", a.agent, tool["tool_name"], p, d.Reason)
+					}
+				}
+			}
+		}
+		t.Setenv(a.env, "")
+	}
+}

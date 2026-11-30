@@ -59,7 +59,7 @@ func guardCalls(agent string, b []byte) []agentCall {
 		case "Shell":
 			return []agentCall{{"Bash", map[string]any{"command": str(input, "command")}}}
 		case "Read", "Write", "Delete":
-			return []agentCall{{"Read", map[string]any{"file_path": cmp.Or(str(input, "file_path"), str(input, "path"), str(input, "target_file"))}}}
+			return fileCalls(str(m, "tool_name") != "Read", cmp.Or(str(input, "file_path"), str(input, "path"), str(input, "target_file")))
 		case "Grep":
 			return []agentCall{{"Grep", map[string]any{"path": str(input, "path"), "glob": str(input, "glob")}}}
 		}
@@ -68,7 +68,7 @@ func guardCalls(agent string, b []byte) []agentCall {
 		case "run_shell_command":
 			return []agentCall{{"Bash", map[string]any{"command": str(input, "command")}}}
 		case "read_file", "write_file", "replace":
-			return []agentCall{{"Read", map[string]any{"file_path": str(input, "file_path")}}}
+			return fileCalls(str(m, "tool_name") != "read_file", str(input, "file_path"))
 		case "read_many_files":
 			var calls []agentCall
 			for _, k := range []string{"paths", "include"} {
@@ -103,6 +103,18 @@ func guardCalls(agent string, b []byte) []agentCall {
 		}
 	}
 	return nil
+}
+
+// fileCalls are the calls for a file tool of Cursor or Gemini CLI: a read
+// of the file, and when the tool changes or removes it a write too, so the
+// agent's hook settings and hook scripts are kept from it as from Claude
+// Code's Write.
+func fileCalls(writes bool, path string) []agentCall {
+	calls := []agentCall{{"Read", map[string]any{"file_path": path}}}
+	if writes {
+		calls = append(calls, agentCall{"Write", map[string]any{"file_path": path}})
+	}
+	return calls
 }
 
 // patchFiles lists the files an apply_patch patch touches.
