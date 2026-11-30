@@ -233,29 +233,10 @@ func checkVarChanges(words []string, depth int, watch varWatch) guardDecision {
 		case wrapper == "env" && w == "-":
 			return cleared("`env -`")
 		case wrapper == "env" && len(w) > 1 && w[0] == '-' && w[1] != '-':
-			// a cluster of short flags: -i, -vu NAME, -uNAME, -S 'words'
-			for j := 1; j < len(w); j++ {
-				c := w[j]
-				if c == 'i' {
-					return cleared("`env " + w + "`")
-				}
-				if c != 'u' && c != 'C' && c != 'S' && c != 'a' {
-					continue
-				}
-				val := w[j+1:]
-				if val == "" && i+1 < len(words) {
-					i++
-					val = words[i]
-				}
-				if c == 'u' {
-					if name, ok := agentVarIn(val); ok {
-						return why(name)
-					}
-				}
-				if c == 'S' {
-					return checkEnvSplit(val, words[i+1:], depth, watch)
-				}
-				break
+			var d guardDecision
+			var done bool
+			if i, d, done = envShortFlags(words, i, depth, watch); done {
+				return d
 			}
 		case wrapper == "exec" && len(w) > 1 && w[0] == '-' && w[1] != '-' && strings.ContainsRune(w, 'c'):
 			return cleared("`exec -c`")
@@ -282,6 +263,37 @@ func checkVarChanges(words []string, depth int, watch varWatch) guardDecision {
 		}
 	}
 	return allow()
+}
+
+// envShortFlags reads env's cluster of short flags words[i] (-i, -vu NAME,
+// -uNAME, -S 'words') for checkVarChanges: the index of its last word, and
+// the decision when the cluster decides the line.
+func envShortFlags(words []string, i, depth int, watch varWatch) (int, guardDecision, bool) {
+	w := words[i]
+	for j := 1; j < len(w); j++ {
+		c := w[j]
+		if c == 'i' {
+			return i, watch.cleared("`env " + w + "`"), true
+		}
+		if c != 'u' && c != 'C' && c != 'S' && c != 'a' {
+			continue
+		}
+		val := w[j+1:]
+		if val == "" && i+1 < len(words) {
+			i++
+			val = words[i]
+		}
+		if c == 'u' {
+			if name, ok := watch.in(val); ok {
+				return i, watch.why(name), true
+			}
+		}
+		if c == 'S' {
+			return i, checkEnvSplit(val, words[i+1:], depth, watch), true
+		}
+		break
+	}
+	return i, allow(), false
 }
 
 // checkEnvSplit is checkVarChanges for env -S WORDS REST: env runs WORDS as its
