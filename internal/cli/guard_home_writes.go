@@ -54,6 +54,21 @@ func homeWriteWhy(cl *call, w, home, cwd string, glob bool) string {
 	return ""
 }
 
+// homeFolderItself says whether w (read from cwd) names a folder
+// homeWriteWhy guards itself, as named or where it really is, not a path
+// in it: mkdir -p ~/.ssh makes the folder and writes nothing in it.
+func homeFolderItself(cl *call, w, home, cwd string) bool {
+	p := guardPathAt(cl, w, home, cwd)
+	for _, pl := range placesOf(home, protectedDirs(cl, home)...) {
+		for _, d := range pl.forms() {
+			if p == d || caseFoldFS && foldCase(p) == foldCase(d) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
 // pathInFolded is pathIn, with names folded where the file system folds
 // them.
 func pathInFolded(p, dir string) bool {
