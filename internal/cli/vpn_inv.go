@@ -222,11 +222,11 @@ func vpnEditChecks(cmd *cobra.Command, e *vpnEditFlags) error {
 		}
 	}
 	for flag, ref := range map[string]string{"password-ref": e.passwordRef, "psk-ref": e.pskRef} {
-		if err := store.CredentialRef("--"+vpnFlagWord(flag), ref); err != nil {
+		if err := store.CredentialRef("--"+tableFlagWord(flag), ref); err != nil {
 			return err
 		}
 		if ref != "" && !vault.ValidRef(ref) {
-			return out.Usage("--%s takes the name of a saved secret, not the secret itself: store it with `komando credential password add NAME`, then pass --%s NAME", vpnFlagWord(flag), vpnFlagWord(flag))
+			return out.Usage("--%s takes the name of a saved secret, not the secret itself: store it with `komando credential password add NAME`, then pass --%s NAME", tableFlagWord(flag), tableFlagWord(flag))
 		}
 	}
 	_, err := parseKV(e.labels)
@@ -242,7 +242,7 @@ func applyVpnEdit(cmd *cobra.Command, e *vpnEditFlags, v *store.Vpn) error {
 	f := cmd.Flags()
 	for _, flag := range vpnKindFlags {
 		if (flagChanged(cmd, flag) || flag != "proxy-address" && slices.Contains(e.unset, flag)) && !vpnEditTakes(v.Kind, flag) {
-			return out.Usage("--%s is not used by %s VPNs", vpnFlagWord(flag), v.Kind)
+			return out.Usage("--%s is not used by %s VPNs", tableFlagWord(flag), v.Kind)
 		}
 	}
 	if v.Kind == "wireguard" && (f.Changed("password-ref") || f.Changed("user") || slices.Contains(e.unset, "password-ref") || slices.Contains(e.unset, "user")) {
