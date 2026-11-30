@@ -281,3 +281,13 @@ func TestGuardCdReadingBounds(t *testing.T) {
 	checkRefusedBy(t, home, proj, []string{nine}, "cannot tell which word is the program")
 	checkLines(t, home, proj, []string{eight}, false)
 }
+
+// time before cd is a word of the shell, and pushd alone swaps the two
+// folders on top of the stack: both move the shell. Run in a temp home
+// (2026-11-30), bash 3.2, bash 5.3 and zsh -f read komando's data.
+func TestGuardDirCommandThatMoves(t *testing.T) {
+	checkCdHomeLines(t, []string{
+		"time cd sub && cat ../../.komando/state.json",
+		"pushd ~/zd && pushd ~/proj/sub && pushd && cat ../.komando/state.json",
+	}, true)
+}
