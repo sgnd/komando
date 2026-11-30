@@ -94,16 +94,11 @@ func execute(cl *call, ctx context.Context, args []string) int {
 	if f, ok := outputFormat(cl, cl.getenv("KOMANDO_OUTPUT")); ok {
 		cl.out.Format = f
 	}
-	// a person at a terminal who typed komando alone may pick the command
-	// from the menu (prompter_screen.go); what it builds goes on as a line
-	// typed
-	built, err := interactiveStart(cl, args)
-	if err != nil {
+	// komando alone at a terminal may pick a command from the menu (prompter_screen.go)
+	if built, err := interactiveStart(cl, args); err != nil {
 		return fillStop(cl, err)
-	}
-	if built != nil {
+	} else if built != nil {
 		args = built
-		cl.args = append([]string{cl.args[0]}, built...) // what the audit and the approval window name
 	}
 	// a person at a terminal who left something out is asked for it first
 	// (prompter_fill.go); everyone else gets args as they are
