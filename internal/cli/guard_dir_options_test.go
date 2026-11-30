@@ -52,6 +52,15 @@ func TestGuardFolderOptionThroughAVariable(t *testing.T) {
 		"D=AWS; gmake -C$D all",
 		"D=AWS; gmake -sC$D all",
 		"D=GPG; bsdtar --directory=$D -cf - pubring.kbx",
+		// a letter that is a flag in one tar and takes a value in the other
+		// (bsdtar -L, -H: flags) does not end the cluster: bsdtar archived
+		// the secret folder in all three shells (2026-11-30)
+		"tar -cLC$HOME/.gnupg -f - pubring.kbx",
+		"tar -cHC$HOME/.gnupg -f - pubring.kbx",
+		"tar -csC$HOME/.gnupg -f - pubring.kbx",
+		"bsdtar -cLC$HOME/.gnupg -f - pubring.kbx",
+		"gtar -cHC$HOME/.gnupg -f - pubring.kbx",
+		"gtar -csC$HOME/.gnupg -f - pubring.kbx",
 	}
 	r := strings.NewReplacer("GPG", gpg, "AWS", aws, "SSH", ssh)
 	for i, l := range lines {
@@ -80,6 +89,8 @@ func TestGuardFolderOptionEverydayLines(t *testing.T) {
 		`make -j4 -Cbuild test`,
 		`make -sCbuild test`,
 		`tar -czf /tmp/C.tgz .`,
+		`tar -cvzf /tmp/C.tgz build`,
+		`tar -cTC.list -f /tmp/x.tar`,
 		`gmake -Cbuild`,
 		`bsdtar -C/tmp -cf /tmp/x.tar .`,
 	}, false)
