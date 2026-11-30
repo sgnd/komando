@@ -31,12 +31,12 @@ var SSHFiles = []string{"authorized_keys", "authorized_keys2", "config", "rc", "
 var StartFiles = []string{
 	".profile", ".bash_profile", ".bash_login", ".bashrc", ".bash_logout",
 	".zshenv", ".zprofile", ".zshrc", ".zlogin", ".zlogout",
-	".kshrc", ".mkshrc", ".cshrc", ".tcshrc", ".login", ".logout",
-	".xprofile", ".xsession", ".xinitrc", ".pam_environment",
+	".shrc", ".kshrc", ".mkshrc", ".cshrc", ".tcshrc", ".login", ".logout",
+	".xprofile", ".xsession", ".xsessionrc", ".xinitrc", ".pam_environment",
 }
 
-// startDirs are folders in the home whose files a shell or a login reads.
-var startDirs = []string{".config/fish", ".config/environment.d", ".config/systemd", ".config/autostart"}
+// StartDirs are folders in the home whose files a shell or a login reads.
+var StartDirs = []string{".config/fish", ".config/environment.d", ".config/systemd", ".config/autostart"}
 
 // guardDirs are the AI agents' setting folders, where komando's guard hook
 // lives (guide install): a change there switches the guard off.
@@ -66,7 +66,7 @@ func (p Paths) list() []protected {
 	for _, f := range StartFiles {
 		add(filepath.Join(p.Home, f), "the start file ~/"+f, false)
 	}
-	for _, d := range startDirs {
+	for _, d := range StartDirs {
 		add(filepath.Join(p.Home, d), "~/"+d+", whose files run at login", true)
 	}
 	for _, d := range guardDirs {

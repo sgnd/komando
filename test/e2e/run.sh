@@ -99,6 +99,7 @@ if [ "${E2E_AREA_RUN:-0}" = 1 ]; then
     case "$s" in
       +*) "setup_${s#+}" ;;
       *) echo "==> $s"
+         settings_vars_clear
          # shellcheck source=/dev/null
          . "$E2E/checks/$s.sh" ;;
     esac

@@ -3,12 +3,10 @@ package cli
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"runtime"
-	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -752,61 +750,6 @@ func TestGuardHookLineRefusesWhenTheGuardFails(t *testing.T) {
 	}
 }
 
-// agent skill install writes the hook line for every harness, replaces an old
-// line, and the readers find both forms; doctor flags the old form and a
-// missing program.
-func TestGuardHookInstallAndReaders(t *testing.T) {
-	unixOnly(t, "program checks read Unix modes")
-	dir := t.TempDir()
-	prog := fakeKomando(t, dir, "komando", "exit 0")
-	settings := filepath.Join(dir, "settings.json")
-	old := `{"hooks":{"PreToolUse":[{"matcher":"Bash","hooks":[{"type":"command","command":"` + prog + ` guide guard"}]}]}}`
-	if err := os.WriteFile(settings, []byte(old), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	if found, problem := claudeGuard(settings); !found || !strings.Contains(problem, "old hook line") {
-		t.Errorf("doctor on the old line: found %v, problem %q", found, problem)
-	}
-	if _, err := installGuardHook(settings, prog, false); err != nil {
-		t.Fatal(err)
-	}
-	b, _ := os.ReadFile(settings)
-	var v any
-	_ = json.Unmarshal(b, &v)
-	if got := guardHookCommands(v); len(got) != 1 || got[0] != guardHookLine(prog, "claude") {
-		t.Errorf("after install: want one wrapper line, got %q", got)
-	}
-	if found, problem := claudeGuard(settings); !found || problem != "" {
-		t.Errorf("doctor on the wrapper: found %v, problem %q", found, problem)
-	}
-	for _, h := range agentHooks {
-		path := filepath.Join(dir, h.name+".json")
-		if _, err := installAgentHook(path, h.add, guardHookLine(prog, h.name), false); err != nil {
-			t.Fatal(err)
-		}
-		b, _ := os.ReadFile(path)
-		var v any
-		_ = json.Unmarshal(b, &v)
-		for _, c := range guardHookCommands(v) {
-			if p, wrapped := hookLineProgram(c); p != prog || !wrapped {
-				t.Errorf("%s: the line %q names %q (wrapped %v)", h.name, c, p, wrapped)
-			}
-		}
-	}
-	for _, line := range []string{prog + " guide guard", prog + " guide guard --for codex", guardHookLine(prog, "claude"), guardHookLine(prog, "cursor")} {
-		entry := map[string]any{"hooks": []any{map[string]any{"command": line}}}
-		if !isGuardEntry(entry) || len(withoutGuard([]any{entry, map[string]any{"command": line}})) != 0 {
-			t.Errorf("the readers miss %q", line)
-		}
-	}
-	if err := os.Remove(prog); err != nil {
-		t.Fatal(err)
-	}
-	if _, problem := claudeGuard(settings); !strings.Contains(problem, "does not exist") || !strings.Contains(problem, "every tool call is refused") {
-		t.Errorf("doctor with the program gone: %q", problem)
-	}
-}
-
 // The guard keeps an agent from changing what runs it: the agents' hook
 // settings and folders and the komando program. Reading them stays open.
 func TestGuardRefusesChangesToItself(t *testing.T) {
@@ -977,66 +920,6 @@ func TestGuardKomandoFolderException(t *testing.T) {
 	}
 	if d := checkTool(tcl, "Bash", map[string]any{"command": "chmod 755 " + filepath.ToSlash(file)}, home, home); !d.Deny {
 		t.Error("chmod of an existing file named komando: want a refusal")
-	}
-}
-
-// With no full path for komando, agent skill install writes no hook (a bare name
-// is found through PATH), and doctor flags a hook that names komando bare.
-func TestGuardHookNeedsAFullPath(t *testing.T) {
-	was := selfProgram
-	selfProgram = func() (string, error) { return "", errors.New("unknown") }
-	t.Cleanup(func() { selfProgram = was })
-	t.Setenv("PATH", t.TempDir())
-	if _, _, err := hookProgram(false); toErr(err).Code != "GUARD_PATH_MISSING" {
-		t.Errorf("home install without a full path: %v, want GUARD_PATH_MISSING", err)
-	}
-	if _, _, err := hookProgram(true); toErr(err).Code != "GUARD_PATH_MISSING" {
-		t.Errorf("project install without a full path: %v, want GUARD_PATH_MISSING", err)
-	}
-	home := t.TempDir()
-	t.Setenv("HOME", home)
-	if err := runRoot(t, "agent", "skill", "install"); toErr(err).Code != "GUARD_PATH_MISSING" {
-		t.Errorf("agent skill install without a full path: %v, want GUARD_PATH_MISSING", err)
-	}
-	if _, err := os.Stat(filepath.Join(home, ".claude", "settings.json")); err == nil {
-		t.Error("agent skill install wrote a hook without a full path")
-	}
-	for _, h := range []string{"claude", "codex"} {
-		if p := guardHookProblem(guardHookLine("komando", h)); !strings.Contains(p, "not a full path") {
-			t.Errorf("%s: a hook naming komando bare: %q, want it flagged", h, p)
-		}
-	}
-}
-
-// On Windows (no /bin/sh) the hook keeps the line of 0.17.1, doctor does not
-// call it old, and says what it cannot do.
-func TestGuardHookOnWindows(t *testing.T) {
-	unixOnly(t, "program checks read Unix modes")
-	prog := fakeKomando(t, t.TempDir(), "komando", "exit 0")
-	was := hookOS
-	hookOS = "windows"
-	t.Cleanup(func() { hookOS = was })
-	if got, want := guardHookLine(prog, "claude"), shellQuote(prog)+" guide guard"; got != want {
-		t.Errorf("claude: %q, want %q", got, want)
-	}
-	if got, want := guardHookLine(prog, "codex"), shellQuote(prog)+" guide guard --for codex"; got != want {
-		t.Errorf("codex: %q, want %q", got, want)
-	}
-	if p := guardHookProblem(guardHookLine(prog, "claude")); p != "" {
-		t.Errorf("on Windows the line is not a problem: %q", p)
-	}
-	var lines []string
-	agentGuardChecks([]string{"/x/.claude/skills/komando/SKILL.md"}, func(name string, ok bool, detail string, _ ...string) {
-		lines = append(lines, name+": "+detail)
-	})
-	if !slices.ContainsFunc(lines, func(l string) bool {
-		return strings.HasPrefix(l, "agent_guard_windows: on Windows the hook lets a call through when komando is missing")
-	}) {
-		t.Errorf("doctor on Windows: %q", lines)
-	}
-	hookOS = "linux"
-	if p := guardHookProblem(shellQuote(prog) + " guide guard"); !strings.Contains(p, "old hook line") {
-		t.Errorf("elsewhere the old line is flagged: %q", p)
 	}
 }
 

@@ -100,12 +100,17 @@ func downloadFolder(cl *call, ctx context.Context, sc *sftp.Client, src, dst str
 		if err := ctx.Err(); err != nil {
 			return st, err // Ctrl-C: the files saved so far stay
 		}
-		rel := strings.TrimPrefix(strings.TrimPrefix(w.Path(), src), "/")
+		// named from the folder, as a sync names them (sftpRel): the
+		// folder itself is ""
+		rel, inside := "", true
+		if w.Path() != src {
+			rel, inside = sftpRel(src, w.Path())
+		}
 		if w.Err() != nil {
 			st.Errors = append(st.Errors, xferErr{Path: w.Path(), Message: toErr(fsErrHint(w.Path(), w.Err(), downloadPermHint)).Message})
 			continue
 		}
-		if rel != "" && !filepath.IsLocal(filepath.FromSlash(rel)) {
+		if !inside || rel != "" && !filepath.IsLocal(filepath.FromSlash(rel)) {
 			// names come from the server: never let one point outside dst
 			return st, out.Errf(out.ExitRemote, "UNSAFE_PATH", "check the server for odd file names", "server sent the path %q, which leads outside %s; nothing outside the folder was written", w.Path(), dst)
 		}

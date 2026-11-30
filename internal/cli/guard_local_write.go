@@ -73,6 +73,7 @@ func localWriteProtected(cl *call, p string) string {
 			}
 		}
 	}
+	otherDirs, idDirs = withMovedAgentFolders(otherDirs, idDirs, entryOf)
 	otherWhy := func(d string) string {
 		if named, ok := entryOf[d]; ok {
 			return "in " + d + " (where " + named + " leads), which holds keys, credentials, what runs at login or an AI agent's settings"
@@ -84,8 +85,8 @@ func localWriteProtected(cl *call, p string) string {
 	}
 	cands := withReal([]string{clean}, kernel)
 	for _, c := range cands {
-		if isProcEnviron(c) {
-			return procEnv
+		if why := environOrRunWhy(c); why != "" {
+			return why
 		}
 		for _, d := range komandoDirs {
 			if in(c, d) {
@@ -213,54 +214,13 @@ func writeAtomic(cl *call, path string, fill func(tmp string) error) error {
 // destination is, or holds, a protected file or a guard file
 // (touchesProtected), or when ln links to a folder that holds one.
 func checkCopyInto(cl *call, base string, args []string, globs []bool, vars lineVars, home, cwd string) guardDecision {
-	var ops []string
-	var oglobs []bool
-	dest, intoDir, recursive := "", false, base == "mv"
-	for i := 0; i < len(args); i++ {
-		a := args[i]
-		switch {
-		case a == "--":
-			ops, oglobs = append(ops, args[i+1:]...), append(oglobs, globs[i+1:]...)
-			i = len(args)
-		case a == "--target-directory":
-			if i+1 < len(args) {
-				i++
-				dest, intoDir = args[i], true
-			}
-		case strings.HasPrefix(a, "--target-directory="):
-			dest, intoDir = strings.TrimPrefix(a, "--target-directory="), true
-		case a == "--recursive" || a == "--archive":
-			recursive = true
-		case base == "rsync" && len(a) > 1 && a[0] == '-' && a[1] != '-':
-			recursive = recursive || strings.ContainsAny(a[1:], "ra")
-		case len(a) > 1 && a[0] == '-' && a[1] != '-':
-			// a cluster of short options: -a, -rf, -t DIR, -atDIR, install's -m MODE
-			for k := 1; k < len(a); k++ {
-				c := a[k]
-				recursive = recursive || base == "cp" && strings.IndexByte("rRa", c) >= 0
-				if c != 't' && !(c == 'S' || base == "install" && strings.IndexByte("mog", c) >= 0) {
-					continue
-				}
-				val := a[k+1:]
-				if val == "" && i+1 < len(args) {
-					i++
-					val = args[i]
-				}
-				if c == 't' {
-					dest, intoDir = val, true
-				}
-				break
-			}
-		case strings.HasPrefix(a, "-"):
-		default:
-			ops, oglobs = append(ops, a), append(oglobs, globs[i])
-		}
-	}
-	if dest == "" && len(ops) > 1 {
-		dest, ops, oglobs = ops[len(ops)-1], ops[:len(ops)-1], oglobs[:len(oglobs)-1]
-	}
+	ca := copyArgsOf(base, args, globs)
+	ops, oglobs, dest, intoDir, recursive := ca.ops, ca.oglobs, ca.dest, ca.intoDir, ca.recursive
 	dvals, _ := vars.expand(cl, dest, home, cwd)
 	if base == "ln" || base == "link" {
+		if d := checkLinkPaths(cl, base, args, ops, dest, intoDir, vars, home, cwd); d.Deny {
+			return d
+		}
 		return checkLinkTargets(cl, ops, dvals, vars, home, cwd)
 	}
 	if dest == "" {
@@ -287,6 +247,11 @@ func checkCopyInto(cl *call, base string, args []string, globs []bool, vars line
 				}
 				if why := secretWord(cl, t, home, cwd, oglobs[k] && !whole); why != "" {
 					return deny("%s writes %s, which is %s. komando keeps it away from AI agents; ask the user if you need something from it%s", base, t, why, viaKomando(why))
+				}
+				if intoDir && !whole {
+					if why := homeWriteWhy(cl, t, home, cwd, false); why != "" {
+						return refuseCopyInto(base, args, t, why, cwd)
+					}
 				}
 				if (recursive || whole) && touchesProtected(cl, t, home, vars) || guardSelfWhy(t) != "" {
 					return deny("%s writes into %s, which is or holds komando's data, private keys or guard files; copy into a project folder instead", base, t)
@@ -337,8 +302,8 @@ func checkCopyIntoUnknown(cl *call, base string, ops []string, oglobs []bool, re
 	for k, s := range ops {
 		svals, _ := vars.expand(cl, s, home, cwd)
 		for _, v := range svals {
-			if wholeCopy(base, v, recursive, oglobs[k]) || protectedName(cl, filepath.Base(v), home) {
-				return deny("%s copies %s into %s, a folder komando's guard cannot know before the line runs, and the names that land there are not all on the line or are komando's, a key's or an agent's; copy into a full path", base, s, dest)
+			if wholeCopy(base, v, recursive, oglobs[k]) || writtenProtected(cl, filepath.Base(v), home) {
+				return deny("%s copies %s into %s, a folder komando's guard cannot know before the line runs, and the names that land there are not all on the line or are komando's, a key's, an agent's or run at login; copy into a full path", base, s, dest)
 			}
 		}
 	}
@@ -366,7 +331,8 @@ func touchesProtected(cl *call, p, home string, vars lineVars) bool {
 // holdsGuardFiles says whether the folder p is an AI agent's settings
 // folder or the worktrees folder in it (Claude Code's .claude/worktrees,
 // whose worktrees hold their own), holds the agent's own (the home
-// folder's, or one of the project in use: agentFoldersInUse), or holds a
+// folder's, the one its variable names, or one of the project in use:
+// agentFoldersInUse), or holds a
 // komando program the guard hook runs. Another clone or worktree that
 // holds its own is a project like any other; where the project in use is
 // not known, every folder that holds one right in it counts. A folder
@@ -405,6 +371,9 @@ func holdsGuardFiles(p, home string, vars lineVars) bool {
 		if _, err := os.Lstat(filepath.Join(p, dir)); err == nil && !known {
 			return true
 		}
+	}
+	for _, m := range movedAgentPlaces() {
+		inUse = append(slices.Clip(inUse), m.place.forms()...)
 	}
 	for _, d := range inUse {
 		if pathIn(fold(d), fold(p)) {

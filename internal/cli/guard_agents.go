@@ -59,7 +59,7 @@ func guardCalls(agent string, b []byte) []agentCall {
 		case "Shell":
 			return []agentCall{{"Bash", map[string]any{"command": str(input, "command")}}}
 		case "Read", "Write", "Delete":
-			return []agentCall{{"Read", map[string]any{"file_path": cmp.Or(str(input, "file_path"), str(input, "path"), str(input, "target_file"))}}}
+			return fileCalls(str(m, "tool_name") != "Read", cmp.Or(str(input, "file_path"), str(input, "path"), str(input, "target_file")))
 		case "Grep":
 			return []agentCall{{"Grep", map[string]any{"path": str(input, "path"), "glob": str(input, "glob")}}}
 		}
@@ -68,7 +68,7 @@ func guardCalls(agent string, b []byte) []agentCall {
 		case "run_shell_command":
 			return []agentCall{{"Bash", map[string]any{"command": str(input, "command")}}}
 		case "read_file", "write_file", "replace":
-			return []agentCall{{"Read", map[string]any{"file_path": str(input, "file_path")}}}
+			return fileCalls(str(m, "tool_name") != "read_file", str(input, "file_path"))
 		case "read_many_files":
 			var calls []agentCall
 			for _, k := range []string{"paths", "include"} {
@@ -103,6 +103,18 @@ func guardCalls(agent string, b []byte) []agentCall {
 		}
 	}
 	return nil
+}
+
+// fileCalls are the calls for a file tool of Cursor or Gemini CLI: a read
+// of the file, and when the tool changes or removes it a write too, so the
+// agent's hook settings and hook scripts are kept from it as from Claude
+// Code's Write.
+func fileCalls(writes bool, path string) []agentCall {
+	calls := []agentCall{{"Read", map[string]any{"file_path": path}}}
+	if writes {
+		calls = append(calls, agentCall{"Write", map[string]any{"file_path": path}})
+	}
+	return calls
 }
 
 // patchFiles lists the files an apply_patch patch touches.
@@ -157,6 +169,219 @@ func guardAgent(cl *call, agent string, b []byte, home string) guardDecision {
 		}
 	}
 	return allow()
+}
+
+// agentFolderVars are, per AI agent folder name, the variable that moves
+// that folder out of the home: its value is the folder, or (sub) a home
+// that holds it. hooksMove: the agent reads its hook file there too;
+// Cursor documents its variable for its CLI config only.
+var agentFolderVars = map[string]struct {
+	env, sub  string
+	hooksMove bool
+}{
+	".claude": {"CLAUDE_CONFIG_DIR", "", true},
+	".codex":  {"CODEX_HOME", "", true},
+	".gemini": {"GEMINI_CLI_HOME", ".gemini", true},
+	".cursor": {"CURSOR_CONFIG_DIR", "", false},
+}
+
+// movedAgentFolder is the settings folder the variable of the agent folder
+// dir names now, read as the agent reads it (~ is the home, a relative
+// value is from the working folder), or "" when it is not set.
+func movedAgentFolder(dir string) string {
+	v, ok := agentFolderVars[dir]
+	val := os.Getenv(v.env)
+	if !ok || val == "" {
+		return ""
+	}
+	if val == "~" || strings.HasPrefix(val, "~/") || strings.HasPrefix(val, `~\`) {
+		home, err := os.UserHomeDir()
+		if err != nil {
+			return ""
+		}
+		val = filepath.Join(home, val[1:])
+	}
+	abs, err := filepath.Abs(val)
+	if err != nil {
+		return ""
+	}
+	return filepath.Join(abs, v.sub)
+}
+
+// agentSettingsDir is the folder the agent of the folder name dir reads its
+// hook settings from, for the home folder home: where its variable moves
+// it, else home/dir. The guard keeps both (movedAgentPlaces).
+func agentSettingsDir(dir, home string) string {
+	if agentFolderVars[dir].hooksMove {
+		if d := movedAgentFolder(dir); d != "" {
+			return d
+		}
+	}
+	return filepath.Join(home, dir)
+}
+
+// hookFolder is the agent folder dir that `agent skill install` sets the
+// guard up in: in a project by its name, for the home where the agent
+// reads it (agentSettingsDir).
+func hookFolder(dir, base string, project bool) string {
+	if project {
+		return filepath.Join(base, dir)
+	}
+	return agentSettingsDir(dir, base)
+}
+
+// homeHookFiles are the files of home that `agent skill install` puts the
+// guard hook in, in each agent's folder as named and where the agent reads
+// it: an uninstall and an update look in both.
+func homeHookFiles(home string) []string {
+	files := map[string]string{".claude": "settings.json"}
+	for _, h := range agentHooks {
+		files[h.dir] = h.file
+	}
+	var l []string
+	for _, dir := range slices.Sorted(maps.Keys(files)) {
+		l = append(l, filepath.Join(home, dir, files[dir]))
+		if d := agentSettingsDir(dir, home); d != filepath.Join(home, dir) {
+			l = append(l, filepath.Join(d, files[dir]))
+		}
+	}
+	return l
+}
+
+// movedAgentPlace is an agent's settings folder its variable moves, as
+// named and where its links lead, with the folder name it stands for.
+type movedAgentPlace struct {
+	dir   string
+	place homePlace
+}
+
+// movedAgentPlaces are the settings folders the agents' variables name, as
+// homePlaces of the home; a running check builds them once.
+func movedAgentPlaces() []movedAgentPlace {
+	var vals []string
+	for _, dir := range slices.Sorted(maps.Keys(agentFolderVars)) {
+		vals = append(vals, movedAgentFolder(dir))
+	}
+	home, _ := os.UserHomeDir()
+	key := keptKey{"moved agent folders", home, strings.Join(vals, "\x00"), ""}
+	return slices.Clip(keptFor(key, func() []movedAgentPlace {
+		var l []movedAgentPlace
+		for i, dir := range slices.Sorted(maps.Keys(agentFolderVars)) {
+			if vals[i] != "" {
+				l = append(l, movedAgentPlace{dir, placesOf(home, vals[i])[0]})
+			}
+		}
+		return l
+	}))
+}
+
+// withMovedAgentFolders adds the settings folders the agents' variables
+// name to localWriteProtected's folders, as named and where they lead
+// (entryOf), kept as the home's own agent folders are.
+func withMovedAgentFolders(otherDirs, idDirs []string, entryOf map[string]string) ([]string, []string) {
+	for _, m := range movedAgentPlaces() {
+		for _, d := range m.place.forms() {
+			otherDirs, idDirs = append(otherDirs, d), append(idDirs, d)
+			if d != m.place.named {
+				entryOf[d] = m.place.named
+			}
+		}
+	}
+	return otherDirs, idDirs
+}
+
+// guardFileNamedIn is what namesGuardFile finds in line, or else a
+// settings folder an agent's variable names, a hook file in it or a file
+// in its hooks folder, as the line writes it anywhere (in code, in a
+// variable), with / or \; "" when the line names none. The hooks folder
+// alone is no name: text that mentions it stays text, as for the default
+// folder.
+func guardFileNamedIn(line string) string {
+	if m := namesGuardFile.FindString(line); m != "" {
+		return m
+	}
+	for _, re := range movedGuardFileRes() {
+		if m := re.FindString(line); m != "" {
+			return m
+		}
+	}
+	return ""
+}
+
+// movedGuardFileRes are guardFileNamedIn's patterns for the moved settings
+// folders, as named and where they lead; a running check makes them once.
+func movedGuardFileRes() []*regexp.Regexp {
+	places := movedAgentPlaces()
+	var key []string
+	for _, m := range places {
+		key = append(key, m.place.forms()...)
+	}
+	return slices.Clip(keptFor(keptKey{"moved guard file patterns", "", strings.Join(key, "\x00"), ""}, func() []*regexp.Regexp {
+		const sep, end = `[/\\]`, `(["'\s;&|)]|$)`
+		var l []*regexp.Regexp
+		for _, m := range places {
+			files := make([]string, len(hookSettingFiles[m.dir]))
+			for i, f := range hookSettingFiles[m.dir] {
+				files[i] = regexp.QuoteMeta(f)
+			}
+			for _, d := range m.place.forms() {
+				dq := strings.ReplaceAll(regexp.QuoteMeta(filepath.ToSlash(d)), "/", sep)
+				fold := ""
+				if caseFoldFS {
+					fold = "(?i)"
+				}
+				l = append(l, regexp.MustCompile(fold+dq+"("+sep+"("+strings.Join(files, "|")+")|"+sep+"hooks"+sep+"|"+sep+"?"+end+")"))
+			}
+		}
+		return l
+	}))
+}
+
+// settingsVarWhy is the reason code that names a settings variable is refused.
+const settingsVarWhy = "the variable that moves an AI agent's settings folder, which holds komando's guard hook"
+
+// inlineCodeNames says what code given to an interpreter (flag is its -c or
+// -e word, args the program's words) names that an agent may not reach
+// that way: komando, which the code can find by name, or the variable that
+// moves an agent's settings folder, through which it reaches the hook
+// settings without writing a folder name; and why. "" when it names none.
+func inlineCodeNames(flag, line string, args []string) (what, why string) {
+	switch flag {
+	case "-c", "-e", "-E", "--eval", "-Command", "-command":
+	default:
+		return "", ""
+	}
+	if komandoWord.MatchString(line) {
+		return "komando", komandoNamedWhy
+	}
+	for _, dir := range slices.Sorted(maps.Keys(agentFolderVars)) {
+		env := agentFolderVars[dir].env
+		if slices.ContainsFunc(args, func(a string) bool { return strings.Contains(a, env) }) {
+			return env, settingsVarWhy
+		}
+	}
+	return "", ""
+}
+
+// movedAgentWhy says why c is an agent's settings folder its variable
+// moves, a hook file in it or its hooks folder, or "".
+func movedAgentWhy(c string) string {
+	same := func(a, b string) bool {
+		return a == b || caseFoldFS && foldCase(a) == foldCase(b)
+	}
+	for _, m := range movedAgentPlaces() {
+		for _, d := range m.place.forms() {
+			switch h := filepath.Join(d, "hooks"); {
+			case same(c, d):
+				return m.place.why(agentFolderWhy, d)
+			case same(c, h) || pathIn(c, h) || caseFoldFS && pathIn(foldCase(c), foldCase(h)):
+				return m.place.why(hookScriptWhy, d)
+			case same(filepath.Dir(c), d) && slices.ContainsFunc(hookSettingFiles[m.dir], func(f string) bool { return same(filepath.Base(c), f) }):
+				return m.place.why(hookFileWhy, d)
+			}
+		}
+	}
+	return ""
 }
 
 // agentHooks are the harnesses `agent skill install` sets the guard up for, when
@@ -223,6 +448,7 @@ func withoutGuard(v any) []any {
 // installAgentHook adds the guard to one harness's settings file, keeping
 // everything else in it, like installGuardHook does for Claude Code.
 func installAgentHook(path string, add func(map[string]any, string), command string, dryRun bool) (skillFile, error) {
+	agentFileReached(path)
 	f := skillFile{Path: path, Action: "created"}
 	settings := map[string]any{}
 	old, err := os.ReadFile(path)
@@ -266,12 +492,18 @@ func installAgentHook(path string, add func(map[string]any, string), command str
 	return f, store.WriteFileAtomic(path, buf.Bytes(), 0o600)
 }
 
+// agentFileReached sees each agent file `agent skill install` and
+// uninstall are about to write or remove; the tests stop one outside their
+// throwaway home, so no test reaches a real agent's settings.
+var agentFileReached = func(string) {}
+
 // guardHookTools are the Claude Code tools the guard looks at.
 const guardHookTools = "Bash|Read|Edit|Write|MultiEdit|NotebookEdit|Grep|Glob"
 
 // installGuardHook adds the guard to a Claude Code settings file, keeping
 // everything else in it. It returns the action like installSkill.
 func installGuardHook(path, komandoPath string, dryRun bool) (skillFile, error) {
+	agentFileReached(path)
 	f := skillFile{Path: path, Action: "created"}
 	settings := map[string]any{}
 	old, err := os.ReadFile(path)

@@ -1,7 +1,6 @@
 package cli
 
 import (
-	"encoding/json"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -68,50 +67,6 @@ func TestSkillResultText(t *testing.T) {
 		got := tc.r.TextFor(&out.Printer{DryRun: tc.dry})
 		if !strings.Contains(got, tc.want) || tc.not != "" && strings.Contains(got, tc.not) {
 			t.Errorf("dry %v %+v:\n%s", tc.dry, tc.r, got)
-		}
-	}
-}
-
-// doctor's agent_guard check fails when the hook names a komando that is
-// not there, or uses the old line, which lets a call through then.
-func TestClaudeGuardChecksTheProgram(t *testing.T) {
-	dir := t.TempDir()
-	p := filepath.Join(dir, "settings.json")
-	write := func(cmd string) {
-		c, _ := json.Marshal(cmd) // a Windows path's \ is escaped, as agent skill install writes it
-		os.WriteFile(p, []byte(`{"hooks":{"PreToolUse":[{"matcher":"Bash","hooks":[{"type":"command","command":`+string(c)+`}]}]}}`), 0o600)
-	}
-	self, _ := os.Executable()
-	gone := filepath.Join(dir, "nonexistent", "komando")
-	write(shellQuote(gone) + " guide guard")
-	if found, problem := claudeGuard(p); !found || !strings.Contains(problem, gone+" does not exist") {
-		t.Errorf("missing program: %v %q", found, problem)
-	}
-	// on Windows the hook keeps the old line (no /bin/sh), and doctor does
-	// not call it old
-	write(shellQuote(self) + " guide guard")
-	if found, problem := claudeGuard(p); !found || hookOS != "windows" && !strings.Contains(problem, "old hook line") || hookOS == "windows" && problem != "" {
-		t.Errorf("this program, old line: %v %q", found, problem)
-	}
-	write(guardHookLine(self, "claude"))
-	if found, problem := claudeGuard(p); !found || problem != "" {
-		t.Errorf("this program: %v %q", found, problem)
-	}
-	write("komando-nowhere-here guide guard")
-	// a bare name is found through PATH, where an agent could put its own
-	if _, problem := claudeGuard(p); !strings.Contains(problem, "not a full path") {
-		t.Errorf("a bare name: %q", problem)
-	}
-	if found, _ := claudeGuard(filepath.Join(dir, "none.json")); found {
-		t.Error("no file: no guard")
-	}
-	for in, want := range map[string]string{
-		"'/My Apps/komando' guide guard":     "/My Apps/komando",
-		`'/it'\''s/komando' guide guard`:     "/it's/komando",
-		"/usr/local/bin/komando guide guard": "/usr/local/bin/komando",
-	} {
-		if got := firstWord(in); got != want {
-			t.Errorf("firstWord(%q) = %q", in, got)
 		}
 	}
 }

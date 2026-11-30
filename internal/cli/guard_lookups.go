@@ -45,8 +45,10 @@ type lookupMemo struct {
 // value of a line has its own), and a and b are the variables of the call
 // the set reads: KOMANDO_HOME for the protected folders, GH_CONFIG_DIR and
 // XDG_CONFIG_HOME for the GitHub CLI's hosts file, an agent's folder name
-// for its hook files; "" when the set reads none. No set reads another
-// variable or the working folder.
+// for its hook files, the folders the agents' variables name; "" when the
+// set reads none. The run folders read the variables of this process,
+// which stay the same through a check. No set reads the working folder
+// but the moved agent folders, whose relative value it resolves.
 type keptKey struct{ name, home, a, b string }
 
 // keptFor is build's answer for key in the running checks, built the first
