@@ -10,7 +10,7 @@ its highlights; the sections below them give the details. Versions follow
 ### Added
 
 - The menu of the interactive mode, which is not on yet, shows komando's name and what it does above numbered rows, moves by the arrow keys or by a digit, and has one key line that says how to leave (Esc, Ctrl-C).
-- The interactive mode, which is not on yet, opens only for a person at a terminal: a program that logs in over ssh from this computer, a terminal with no `TERM` (outside Windows) and a `TERM` komando does not know keep the line questions.
+- The interactive mode, which is not on yet, opens only for a person at a terminal: an ssh login from a loopback address (`ssh localhost`), a terminal with no `TERM` (outside Windows) and a `TERM` komando does not know keep the line questions.
 
 ## [0.18.1] - 2026-12-01
 

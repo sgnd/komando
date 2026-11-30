@@ -29,7 +29,7 @@ const interactiveOn = false
 // screenGate is the start rule of the interactive mode, conditions 1 to 8
 // of the design note: the switch is on, stdin, stderr (terminal) and
 // stdout are terminals, the caller is a person (engine.Person: no AI
-// agent, and no program that logged in over ssh from this computer),
+// agent, and no ssh login from a loopback address),
 // promptGate lets komando ask (not CI, not TERM=dumb, text output), the
 // terminal TERM names can carry the screen (screenTerm; windows: this is
 // Windows), and the line carries no approval flag. Whatever fails, nobody
