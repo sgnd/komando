@@ -592,6 +592,14 @@ the same user could change a link between that check and the command.
 
 ## Limits
 
+The guard is a seatbelt against an agent's mistakes, not a wall against
+an agent working against it. It stops ordinary command lines that would
+touch protected places, also a line that changes where a shell reads its
+start files and a line that writes a script naming a protected file and
+then runs it. It does not stop a script an agent wrote in an earlier step
+and then runs, or a value hidden on purpose (a name split by quotes, code
+kept in a variable); the next patch release closes more of these.
+
 An AI agent runs as your own user on your computer. The approval window,
 the masking and the guard stop mistakes and prompt injection (a web page or
 a file telling the agent to leak something). They do not stop a program

@@ -471,6 +471,9 @@ func checkSimple(cl *call, rline, seg string, vars lineVars, home, cwd string, d
 	if d := checkShellVars(words, depth); d.Deny {
 		return cwd, d
 	}
+	if d := checkStartFiles(cl, words, vars, home, cwd); d.Deny {
+		return cwd, d
+	}
 	prog, args := program(words)
 	base := filepath.Base(prog)
 	// env -C DIR and sudo -D DIR run the program in DIR; the shell stays

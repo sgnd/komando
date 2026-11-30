@@ -307,9 +307,9 @@ func checkShellVars(words []string, depth int) guardDecision {
 }
 
 // watchedVars are the variables the guard keeps an agent's shell lines
-// from changing: the agent variables and homeVar.
+// from changing: the agent variables, homeVar and startFileVars.
 func watchedVars() []string {
-	names := []string{homeVar}
+	names := append([]string{homeVar}, startFileVars...)
 	for _, a := range agentVars {
 		names = append(names, a.env)
 	}
@@ -318,6 +318,9 @@ func watchedVars() []string {
 
 // varChangeDenied is the guard's answer to a line that changes name.
 func varChangeDenied(name string) guardDecision {
+	if slices.Contains(startFileVars, name) {
+		return startFileVarDenied(name)
+	}
 	if name == homeVar {
 		return deny("%s moves komando's data folder: komando would use another list of servers, without the user's protected servers, deny rules, host keys and audit log. Leave it as it is; ask the user if komando should use another folder", name)
 	}
