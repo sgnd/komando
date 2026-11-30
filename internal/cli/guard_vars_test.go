@@ -239,7 +239,8 @@ func TestGuardWritingProgramArgumentIsReadAsTheProgramReadsIt(t *testing.T) {
 // After a cd the guard cannot follow (cd -, a folder it cannot read, popd,
 // eval or source), a relative name a command writes is read as a fixed name
 // in an unknown folder: refused when it is a protected name, the folder
-// itself, a glob or unknown; reads and full paths stay allowed.
+// itself, a glob or unknown; full paths stay allowed. A read is refused
+// when the name has a protected part (TestGuardReadFromALostFolder).
 func TestGuardWriteAfterAnUnknownFolderChangeIsRefused(t *testing.T) {
 	home, _ := guardLineHome(t)
 	checkLines(t, home, home, []string{
@@ -256,9 +257,10 @@ func TestGuardWriteAfterAnUnknownFolderChangeIsRefused(t *testing.T) {
 		`cd - && rm -f *`,
 		`read n < /tmp/n; cd -; echo x > "$n"`,
 		`cd -; cp /tmp/a .ssh/rc`,
+		`cd - && cat state.json`,
 	}, true)
 	checkLines(t, home, home, []string{
-		`cd - && cat state.json`,
+		`cd - && cat notes.txt`,
 		`cd -; echo x > /tmp/out.txt`,
 		`cd /tmp && echo x > out.txt`,
 		`cd "$(mktemp -d)" && echo x > out.txt`,
