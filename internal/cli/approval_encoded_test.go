@@ -4,6 +4,7 @@ import (
 	"encoding/base64"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -86,5 +87,27 @@ func TestDecodeRunBlocksAScript(t *testing.T) {
 	}
 	if n := len(srv.take()); n != 0 {
 		t.Error("the server ran it")
+	}
+}
+
+// TestApprovalEncoded: one risk line per kind of encoded data, with its
+// sizes summed and each place named once: the command (only the words
+// for the server, after a --) and the body's lines.
+func TestApprovalEncoded(t *testing.T) {
+	blob := strings.Join(encLines(60, 200), "")
+	blob2 := strings.Join(encLines(60, 200), "")
+	for _, c := range []struct {
+		name, line, body string
+		want             []string
+	}{
+		{"no --", "komando fs write web1 /tmp/x " + blob, "", []string{"Encoded data (base64), 80 bytes (about 60 decoded) in the command; it cannot be reviewed here"}},
+		{"before the --", "komando host ssh exec web1 --note " + blob + " -- uptime", "", nil},
+		{"two in the command", "komando host ssh exec web1 -- echo " + blob + " > /a; echo " + blob2 + " > /b", "", []string{"Encoded data (base64), 160 bytes (about 120 decoded) in the command; it cannot be reviewed here"}},
+		{"one line of the body", "komando host ssh exec web1 --script ./a.sh", "echo hi\n" + blob + "\n", []string{"Encoded data (base64), 80 bytes (about 60 decoded) in line 2; it cannot be reviewed here"}},
+		{"the command and the body", "komando host ssh exec web1 -- echo " + blob, "echo hi\n" + blob + "\n", []string{"Encoded data (base64), 160 bytes (about 120 decoded) in the command, line 2; it cannot be reviewed here"}},
+	} {
+		if got := encodedRisks(c.line, c.body, "en"); !slices.Equal(got, c.want) {
+			t.Errorf("%s:\n got %q\nwant %q", c.name, got, c.want)
+		}
 	}
 }
