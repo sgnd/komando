@@ -409,6 +409,8 @@ func TestGuardLostFolderEverydayLines(t *testing.T) {
 		"cd \"$X\" && jq -f filter.jq data.json",
 		"cd \"$X\" && grep -rn foo src/",
 		"cd \"$X\" && grep -rn foo -",
+		"cd \"$X\" && git log --oneline | rg fix -",
+		"cd \"$X\" && git log --oneline | grep fix",
 		"cd \"$X\" && rg config src",
 		"cd \"$X\" && wc -l < notes.txt",
 		"cd \"$X\" && sort < input.txt > out.txt",

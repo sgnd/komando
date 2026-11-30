@@ -623,7 +623,7 @@ func checkReadWords(cl *call, base string, words []string, globs []bool, args []
 		}
 	}
 	if recursive && args != nil && !paths && wcwd == lostDir && readsHere[base] {
-		return deny("%s with no folder word reads all of the folder a cd on this line moved to, which komando's guard cannot know before the line runs; name the folder by its full path", base)
+		return deny("%s with no folder word reads all of the folder a cd on this line moved to, which komando's guard cannot know before the line runs; name the folder by its full path, or - to read a pipe", base)
 	}
 	return allow()
 }
