@@ -318,7 +318,7 @@ Which kinds komando can back up itself:
 |------|--------------------------|---------|
 | PostgreSQL | yes | |
 | MySQL / MariaDB | yes | |
-| SQLite | `dump` copies the database file; no `restore` | stop the app, then copy the file back |
+| SQLite | `database sqlite backup` copies the database file; no `restore` | stop the app, then copy the file back |
 | MongoDB | no | `mongodump` on a server, with `komando host ssh exec` |
 | SQL Server | no | `BACKUP DATABASE ... TO DISK` with `database sqlserver query --write`, then `komando copy` the `.bak` file |
 | Oracle | no | Data Pump (`expdp`, `impdp`) or RMAN with `komando host ssh exec`, then `komando copy` |
@@ -454,7 +454,7 @@ Plain SQL that psql and mysql can also read:
   left out silently.
 - `--format custom` needs `pg_dump` on a server (`--run-on HOST`, or the conn's
   `--via` server).
-- For SQLite, `dump` copies the database file (`--to backup.db`); a `.gz`
+- For SQLite, `database sqlite backup` copies the database file (`--to backup.db`); a `.gz`
   name, `--format`, `--schema-only`, `--table` and `--run-on` are refused.
 
 ### Restore safely
@@ -521,7 +521,7 @@ Plain SQL that psql and mysql can also read:
   refused.
 - `database KIND restore` does not take a SQLite file: stop the programs that use the
   database, then copy the backup over the database file.
-- Big databases take time: `dump` and `restore` have no timeout unless you
+- Big databases take time: `backup` and `restore` have no timeout unless you
   pass `--timeout`.
 
 ## Check on a database
@@ -1220,7 +1220,7 @@ komando database bigquery query warehouse --write --allow-dangerous "call bq.job
 | `DB_NOT_FOUND` | 3 | the database does not exist | check the path in the conn URL |
 | `DB_PRIVILEGE` | 5 | the conn's user lacks a right (for example to read a server's session view, or to manage users) | ask the database admin for the right |
 | `DB_BYTES_LIMIT` | 6 | a BigQuery query would read more than `--max-bytes` (default 10GB), so it did not run | narrow the query, or raise `--max-bytes` after a person agrees |
-| `NOT_SUPPORTED` | 2 | the command does not work for this kind: `dump` and `restore` on SQL Server, Oracle, ClickHouse, Snowflake, BigQuery and MongoDB; `--analyze` on Oracle, ClickHouse, Snowflake and BigQuery; SQL commands on MongoDB | the hint says what to use instead |
+| `NOT_SUPPORTED` | 2 | the command does not work for this kind: `backup` and `restore` on SQL Server, Oracle, ClickHouse, Snowflake, BigQuery and MongoDB; `--analyze` on Oracle, ClickHouse, Snowflake and BigQuery; SQL commands on MongoDB | the hint says what to use instead |
 | `OUTPUT_TRUNCATED` | 1 | a CSV or TSV export is bigger than `--max-output`; nothing was printed | raise `--max-output`, narrow the SQL, or use `komando database KIND backup` |
 | `SQL_HIDDEN_CODE` | 2 | SQL komando cannot read the way the server does | rewrite it as the hint says |
 | `DUMP_UNSUPPORTED` | 2 | komando's own dump cannot write an object; the message names it | dump with `--run-on HOST` (pg_dump), or dump the other tables with `--table` |
