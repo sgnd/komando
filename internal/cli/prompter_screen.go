@@ -5,11 +5,13 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"runtime"
 	"slices"
 	"strings"
 
 	"github.com/sgnd/komando/internal/capability"
 	kitterm "github.com/sgnd/komando/internal/cli/kit/term"
+	"github.com/sgnd/komando/internal/engine"
 	"github.com/sgnd/komando/internal/interactive"
 	"github.com/sgnd/komando/internal/out"
 )
@@ -26,11 +28,39 @@ const interactiveOn = false
 
 // screenGate is the start rule of the interactive mode, conditions 1 to 8
 // of the design note: the switch is on, stdin, stderr (terminal) and
-// stdout are terminals, promptGate lets komando ask (no AI agent, not CI,
-// not TERM=dumb, text output), and the line carries no approval flag.
-// Whatever fails, nobody sees the screen.
-func screenGate(on, terminal, stdoutTerminal, agent bool, ci, termName, format string, args []string) bool {
-	return on && terminal && stdoutTerminal && promptGate(format, agent, ci, termName) && !carriesApproval(args)
+// stdout are terminals, the caller is a person (engine.Person: no AI
+// agent, and no program that logged in over ssh from this computer),
+// promptGate lets komando ask (not CI, not TERM=dumb, text output), the
+// terminal TERM names can carry the screen (screenTerm; windows: this is
+// Windows), and the line carries no approval flag. Whatever fails, nobody
+// sees the screen.
+func screenGate(on, terminal, stdoutTerminal, person bool, ci, termName, format string, windows bool, args []string) bool {
+	return on && terminal && stdoutTerminal && person && promptGate(format, !person, ci, termName) &&
+		screenTerm(termName, windows) && !carriesApproval(args)
+}
+
+// screenTerms are the terminal families (TERM up to its first - or .)
+// the screen is drawn for: each takes the few escape sequences it uses
+// (reverse video, cursor up, clear to the end, bracketed paste). Any other
+// TERM gets what komando did before (design note 2.4).
+var screenTerms = []string{
+	"alacritty", "ansi", "contour", "cygwin", "eterm", "foot", "ghostty", "gnome", "iterm2", "kitty",
+	"konsole", "linux", "mintty", "mlterm", "nsterm", "putty", "rio", "rxvt", "screen", "st", "tmux",
+	"vt100", "vt102", "vt220", "vt320", "vt420", "vt520", "wezterm", "xterm",
+}
+
+// screenTerm says whether the terminal TERM names (name) can carry the
+// screen. An empty TERM can on Windows only: its console sets none, and
+// the console check (kitterm.VTOK) decides there.
+func screenTerm(name string, windows bool) bool {
+	if name == "" {
+		return windows
+	}
+	family := strings.ToLower(name)
+	if i := strings.IndexAny(family, "-."); i >= 0 {
+		family = family[:i]
+	}
+	return slices.Contains(screenTerms, family)
 }
 
 // carriesApproval says whether args hold --yes, --allow-dangerous or
@@ -96,7 +126,8 @@ var screenMin = kitterm.ScreenOptions{MinWidth: 60, MinHeight: 12, Idle: promptI
 func interactiveStart(cl *call, args []string) ([]string, error) {
 	cl.askedScreen = false
 	in, file := cl.stdin.(*os.File)
-	if len(args) != 0 || !file || !screenGate(interactiveEnabled(), cl.terminal, stdoutIsTerminal(cl), cl.isAgent(), cl.getenv("CI"), cl.getenv("TERM"), outputFlag(cl), args) {
+	if len(args) != 0 || !file || !screenGate(interactiveEnabled(), cl.terminal, stdoutIsTerminal(cl), cl.caller().Kind == engine.Person,
+		cl.getenv("CI"), cl.getenv("TERM"), outputFlag(cl), runtime.GOOS == "windows", args) {
 		return nil, nil
 	}
 	scr, restore, err := openScreen(in, cl.out.Err, screenMin)

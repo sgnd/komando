@@ -9,6 +9,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"regexp"
 	"runtime"
 	"slices"
 	"strings"
@@ -32,16 +33,20 @@ func TestInteractiveSwitchOff(t *testing.T) {
 // whatever its value, so an agent told to clear it still gets no screen.
 func TestInteractiveGate(t *testing.T) {
 	type in struct {
-		on, terminal, stdout, agent bool
-		ci, term, format            string
-		args                        []string
+		on, terminal, stdout, person bool
+		ci, term, format             string
+		windows                      bool
+		args                         []string
 	}
-	ok := in{on: true, terminal: true, stdout: true, term: "xterm-256color", format: "text", args: []string{"host", "ssh", "exec"}}
-	if !screenGate(ok.on, ok.terminal, ok.stdout, ok.agent, ok.ci, ok.term, ok.format, ok.args) {
+	ok := in{on: true, terminal: true, stdout: true, person: true, term: "xterm-256color", format: "text", args: []string{"host", "ssh", "exec"}}
+	gate := func(c in) bool {
+		return screenGate(c.on, c.terminal, c.stdout, c.person, c.ci, c.term, c.format, c.windows, c.args)
+	}
+	if !gate(ok) {
 		t.Fatal("a person at a terminal with the switch on gets no screen")
 	}
 	for _, f := range []string{"", "auto", "text"} {
-		if !screenGate(true, true, true, false, "", "xterm", f, nil) {
+		if !screenGate(true, true, true, true, "", "xterm", f, false, nil) {
 			t.Errorf("format %q gives no screen", f)
 		}
 	}
@@ -52,10 +57,14 @@ func TestInteractiveGate(t *testing.T) {
 		{"switch off", func(c *in) { c.on = false }},
 		{"stdin or stderr not a terminal", func(c *in) { c.terminal = false }},
 		{"stdout not a terminal (a pipe)", func(c *in) { c.stdout = false }},
-		{"an AI agent", func(c *in) { c.agent = true }},
+		{"not a person (an AI agent, a script)", func(c *in) { c.person = false }},
 		{"CI=1", func(c *in) { c.ci = "1" }},
 		{"CI=true", func(c *in) { c.ci = "true" }},
 		{"TERM=dumb", func(c *in) { c.term = "dumb" }},
+		{"TERM=dumb on Windows", func(c *in) { c.term, c.windows = "dumb", true }},
+		{"TERM empty outside Windows", func(c *in) { c.term = "" }},
+		{"TERM unknown", func(c *in) { c.term = "teletype-33" }},
+		{"TERM unknown on Windows", func(c *in) { c.term, c.windows = "teletype-33", true }},
 		{"-o json", func(c *in) { c.format = "json" }},
 		{"-o yaml", func(c *in) { c.format = "yaml" }},
 		{"--yes", func(c *in) { c.args = append(c.args, "--yes") }},
@@ -74,13 +83,13 @@ func TestInteractiveGate(t *testing.T) {
 			c := ok
 			c.args = append([]string(nil), ok.args...)
 			tt.mod(&c)
-			if screenGate(c.on, c.terminal, c.stdout, c.agent, c.ci, c.term, c.format, c.args) {
+			if gate(c) {
 				t.Errorf("%s: the screen would start", tt.name)
 			}
 		})
 	}
 	for _, ci := range []string{"", "0", "false"} {
-		if !screenGate(true, true, true, false, ci, "xterm", "text", nil) {
+		if !screenGate(true, true, true, true, ci, "xterm", "text", false, nil) {
 			t.Errorf("CI=%q counts as CI", ci)
 		}
 	}
@@ -93,24 +102,57 @@ func TestInteractiveGate(t *testing.T) {
 }
 
 // Every agent variable, set to anything (also empty, 0 and false), makes
-// the caller an agent, so the screen never starts for it.
+// the caller an agent, and an ssh login from this computer makes it a
+// script: neither is a person, so the screen never starts for it.
 func TestInteractiveGateAgentVars(t *testing.T) {
+	person := func(env map[string]string) bool {
+		lookup := func(k string) (string, bool) { v, ok := env[k]; return v, ok }
+		return engine.CallerFrom(lookup, true).Kind == engine.Person
+	}
+	if !person(nil) || !person(map[string]string{"SSH_CONNECTION": "192.0.2.7 50022 192.0.2.1 22"}) {
+		t.Fatal("a person at a terminal is not a person")
+	}
 	for _, v := range engine.AgentVars() {
 		for _, val := range []string{"", "0", "false", "1"} {
-			lookup := func(k string) (string, bool) {
-				if k == v {
-					return val, true
-				}
-				return "", false
-			}
-			agent := engine.AgentName(lookup) != ""
-			if !agent {
-				t.Errorf("%s=%q is not an agent", v, val)
-				continue
-			}
-			if screenGate(true, true, true, agent, "", "xterm", "text", nil) {
+			if p := person(map[string]string{v: val}); p || screenGate(true, true, true, p, "", "xterm", "text", false, nil) {
 				t.Errorf("%s=%q gets the screen", v, val)
 			}
+		}
+	}
+	for _, conn := range []string{"127.0.0.1 50022 127.0.0.1 22", "::1 50022 ::1 22"} {
+		if p := person(map[string]string{"SSH_CONNECTION": conn}); p || screenGate(true, true, true, p, "", "xterm", "text", false, nil) {
+			t.Errorf("a program logged in over ssh from this computer (%s) gets the screen", conn)
+		}
+	}
+}
+
+// The screen is drawn only in a terminal komando knows; an empty TERM is
+// one only on Windows, where the console check decides.
+func TestScreenTerm(t *testing.T) {
+	for _, c := range []struct {
+		name    string
+		windows bool
+		want    bool
+	}{
+		{"xterm-256color", false, true},
+		{"xterm", false, true},
+		{"screen.xterm-256color", false, true},
+		{"tmux-256color", false, true},
+		{"rxvt-unicode-256color", false, true},
+		{"linux", false, true},
+		{"vt100", false, true},
+		{"XTERM-256COLOR", false, true},
+		{"xterm-256color", true, true},
+		{"", true, true},
+		{"", false, false},
+		{"dumb", false, false},
+		{"vt52", false, false},
+		{"teletype-33", false, false},
+		{"teletype-33", true, false},
+		{"xtermish", false, false},
+	} {
+		if got := screenTerm(c.name, c.windows); got != c.want {
+			t.Errorf("screenTerm(%q, windows %v) = %v, want %v", c.name, c.windows, got, c.want)
 		}
 	}
 }
@@ -347,7 +389,8 @@ func TestInteractiveAgentPTY(t *testing.T) {
 		tcl.out.W = &stdout
 		interactiveEnabled = func() bool { return on }
 		code := executeArgs(args)
-		return result{code, stdout.String(), errBuf.String(), s.opened, s.restored}
+		// the envelope's time is the one field two runs may differ in
+		return result{code, durationMS.ReplaceAllString(stdout.String(), `"duration_ms":0`), errBuf.String(), s.opened, s.restored}
 	}
 	agents := []struct {
 		name string
@@ -386,6 +429,9 @@ func TestInteractiveAgentPTY(t *testing.T) {
 		}
 	}
 }
+
+// durationMS is the time field of an envelope.
+var durationMS = regexp.MustCompile(`"duration_ms":\d+`)
 
 // What the screen ends with decides what komando does next: a stop or an
 // idle screen cancels, Esc at the top leaves quietly, and a terminal that
