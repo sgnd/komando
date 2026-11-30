@@ -64,6 +64,9 @@ func importSealed(cl *call, path string, b []byte) (*importPlan, error) {
 	if err := json.Unmarshal(raw, &c); err != nil || c.Format != exportFormat {
 		return nil, sealedFileErr(path, sealfile.ErrUnsupported)
 	}
+	if err := refuseNullEntries(path, raw); err != nil {
+		return nil, err
+	}
 	// a sealed backup from before v0.18.0 is refused before a secret is stored
 	if err := store.RefuseOldExport(path, c.Hosts, c.Conns, c.Vpns, c.KeyPassphraseRefs); err != nil {
 		return nil, err

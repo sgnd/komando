@@ -110,8 +110,9 @@ func TestGuardSystemReadsDoNotGrowWithTheLine(t *testing.T) {
 	}
 	// each cd goes one folder deeper, below one that does not exist: each
 	// new folder is read once, not with every folder above it again (as
-	// `cd /tmp` was read on Windows, where /tmp names no drive)
-	deeper := func(n int) string { return strings.Repeat("cd ./tmp; x=1; ", n) }
+	// `cd /tmp` was read on Windows, where /tmp names no drive). && joins
+	// them: after a cd joined by ; the guard reads both folders
+	deeper := func(n int) string { return strings.Repeat("cd ./tmp && x=1 && ", n) + "true" }
 	d1, d2, d100 := systemReads(t, home, deeper(1)), systemReads(t, home, deeper(2)), systemReads(t, home, deeper(100))
 	if per := d2 - d1; d100 != d1+99*per {
 		t.Errorf("reads for 1, 2 and 100 cd into a new folder: %d, %d, %d; want %d for 100 (%d for each)", d1, d2, d100, d1+99*per, per)
