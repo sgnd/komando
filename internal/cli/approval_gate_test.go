@@ -242,8 +242,8 @@ func TestApprovalGate(t *testing.T) {
 			args []string
 			why  string
 		}{
-			{"bidi override", []string{"host", "ssh", "exec", "web1", "--", "echo ‮olleh"}, "U+202E"},
-			{"zero width", []string{"host", "ssh", "exec", "web1", "--", "rm​ -rf /"}, "U+200B"},
+			{"bidi override", []string{"host", "ssh", "exec", "web1", "--", "echo \u202eolleh"}, "U+202E"},
+			{"zero width", []string{"host", "ssh", "exec", "web1", "--", "rm\u200b -rf /"}, "U+200B"},
 			{"too long", []string{"host", "ssh", "exec", "web1", "--", strings.Repeat("x", approvalMaxLen)}, "more than the 500"},
 			{"not text", []string{"host", "ssh", "exec", "web1", "--", "echo \xff"}, "not valid text"},
 		} {
