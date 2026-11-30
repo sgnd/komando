@@ -208,17 +208,6 @@ docker.stats
 docker.stop
 doctor
 export
-fs
-fs.cat
-fs.chmod
-fs.list
-fs.mkdir
-fs.mv
-fs.replace
-fs.restore
-fs.rm
-fs.stat
-fs.write
 group
 group.create
 group.list

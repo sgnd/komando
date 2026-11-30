@@ -4670,462 +4670,6 @@ exit 2
 Error: missing arguments; usage: komando docker stop TARGET CONTAINER...
 Hint: for example: komando docker stop web1 api
 (code USAGE, exit 2)
-### komando -o json fs cat (agent json)
-exit 2
---- stdout
-{"ok":false,"command":"fs.cat","error":{"code":"USAGE","message":"missing arguments; usage: komando fs cat SERVER PATH","hint":"for example: komando fs cat web1 /etc/nginx/nginx.conf"},"meta":{"contract":2,"version":"V","duration_ms":0}}
---- stderr
-### komando -o text fs cat (agent text)
-exit 2
---- stdout
---- stderr
-Error: missing arguments; usage: komando fs cat SERVER PATH
-Hint: for example: komando fs cat web1 /etc/nginx/nginx.conf
-(code USAGE, exit 2)
-### komando -o json fs cat (script json)
-exit 2
---- stdout
-{"ok":false,"command":"fs.cat","error":{"code":"USAGE","message":"missing arguments; usage: komando fs cat SERVER PATH","hint":"for example: komando fs cat web1 /etc/nginx/nginx.conf"},"meta":{"contract":2,"version":"V","duration_ms":0}}
---- stderr
-### komando -o text fs cat (script text)
-exit 2
---- stdout
---- stderr
-Error: missing arguments; usage: komando fs cat SERVER PATH
-Hint: for example: komando fs cat web1 /etc/nginx/nginx.conf
-(code USAGE, exit 2)
-### komando -o json fs cat x1 (agent json)
-exit 2
---- stdout
-{"ok":false,"command":"fs.cat","error":{"code":"USAGE","message":"missing arguments; usage: komando fs cat SERVER PATH","hint":"for example: komando fs cat web1 /etc/nginx/nginx.conf"},"meta":{"contract":2,"version":"V","duration_ms":0}}
---- stderr
-### komando -o text fs cat x1 (agent text)
-exit 2
---- stdout
---- stderr
-Error: missing arguments; usage: komando fs cat SERVER PATH
-Hint: for example: komando fs cat web1 /etc/nginx/nginx.conf
-(code USAGE, exit 2)
-### komando -o json fs cat x1 (script json)
-exit 2
---- stdout
-{"ok":false,"command":"fs.cat","error":{"code":"USAGE","message":"missing arguments; usage: komando fs cat SERVER PATH","hint":"for example: komando fs cat web1 /etc/nginx/nginx.conf"},"meta":{"contract":2,"version":"V","duration_ms":0}}
---- stderr
-### komando -o text fs cat x1 (script text)
-exit 2
---- stdout
---- stderr
-Error: missing arguments; usage: komando fs cat SERVER PATH
-Hint: for example: komando fs cat web1 /etc/nginx/nginx.conf
-(code USAGE, exit 2)
-### komando -o json fs chmod (agent json)
-exit 2
---- stdout
-{"ok":false,"command":"fs.chmod","error":{"code":"USAGE","message":"missing arguments; usage: komando fs chmod TARGET MODE PATH...","hint":"for example: komando fs chmod web1 640 /etc/app/config.yml"},"meta":{"contract":2,"version":"V","duration_ms":0}}
---- stderr
-### komando -o text fs chmod (agent text)
-exit 2
---- stdout
---- stderr
-Error: missing arguments; usage: komando fs chmod TARGET MODE PATH...
-Hint: for example: komando fs chmod web1 640 /etc/app/config.yml
-(code USAGE, exit 2)
-### komando -o json fs chmod (script json)
-exit 2
---- stdout
-{"ok":false,"command":"fs.chmod","error":{"code":"USAGE","message":"missing arguments; usage: komando fs chmod TARGET MODE PATH...","hint":"for example: komando fs chmod web1 640 /etc/app/config.yml"},"meta":{"contract":2,"version":"V","duration_ms":0}}
---- stderr
-### komando -o text fs chmod (script text)
-exit 2
---- stdout
---- stderr
-Error: missing arguments; usage: komando fs chmod TARGET MODE PATH...
-Hint: for example: komando fs chmod web1 640 /etc/app/config.yml
-(code USAGE, exit 2)
-### komando -o json fs chmod x1 x1 (agent json)
-exit 2
---- stdout
-{"ok":false,"command":"fs.chmod","error":{"code":"USAGE","message":"missing arguments; usage: komando fs chmod TARGET MODE PATH...","hint":"for example: komando fs chmod web1 640 /etc/app/config.yml"},"meta":{"contract":2,"version":"V","duration_ms":0}}
---- stderr
-### komando -o text fs chmod x1 x1 (agent text)
-exit 2
---- stdout
---- stderr
-Error: missing arguments; usage: komando fs chmod TARGET MODE PATH...
-Hint: for example: komando fs chmod web1 640 /etc/app/config.yml
-(code USAGE, exit 2)
-### komando -o json fs chmod x1 x1 (script json)
-exit 2
---- stdout
-{"ok":false,"command":"fs.chmod","error":{"code":"USAGE","message":"missing arguments; usage: komando fs chmod TARGET MODE PATH...","hint":"for example: komando fs chmod web1 640 /etc/app/config.yml"},"meta":{"contract":2,"version":"V","duration_ms":0}}
---- stderr
-### komando -o text fs chmod x1 x1 (script text)
-exit 2
---- stdout
---- stderr
-Error: missing arguments; usage: komando fs chmod TARGET MODE PATH...
-Hint: for example: komando fs chmod web1 640 /etc/app/config.yml
-(code USAGE, exit 2)
-### komando -o json fs list (agent json)
-exit 2
---- stdout
-{"ok":false,"command":"fs.list","error":{"code":"USAGE","message":"missing arguments; usage: komando fs list SERVER [PATH]","hint":"for example: komando fs list web1 /var/www"},"meta":{"contract":2,"version":"V","duration_ms":0}}
---- stderr
-### komando -o text fs list (agent text)
-exit 2
---- stdout
---- stderr
-Error: missing arguments; usage: komando fs list SERVER [PATH]
-Hint: for example: komando fs list web1 /var/www
-(code USAGE, exit 2)
-### komando -o json fs list (script json)
-exit 2
---- stdout
-{"ok":false,"command":"fs.list","error":{"code":"USAGE","message":"missing arguments; usage: komando fs list SERVER [PATH]","hint":"for example: komando fs list web1 /var/www"},"meta":{"contract":2,"version":"V","duration_ms":0}}
---- stderr
-### komando -o text fs list (script text)
-exit 2
---- stdout
---- stderr
-Error: missing arguments; usage: komando fs list SERVER [PATH]
-Hint: for example: komando fs list web1 /var/www
-(code USAGE, exit 2)
-### komando -o json fs mkdir (agent json)
-exit 2
---- stdout
-{"ok":false,"command":"fs.mkdir","error":{"code":"USAGE","message":"missing arguments; usage: komando fs mkdir TARGET PATH...","hint":"for example: komando fs mkdir web1 /srv/app/releases"},"meta":{"contract":2,"version":"V","duration_ms":0}}
---- stderr
-### komando -o text fs mkdir (agent text)
-exit 2
---- stdout
---- stderr
-Error: missing arguments; usage: komando fs mkdir TARGET PATH...
-Hint: for example: komando fs mkdir web1 /srv/app/releases
-(code USAGE, exit 2)
-### komando -o json fs mkdir (script json)
-exit 2
---- stdout
-{"ok":false,"command":"fs.mkdir","error":{"code":"USAGE","message":"missing arguments; usage: komando fs mkdir TARGET PATH...","hint":"for example: komando fs mkdir web1 /srv/app/releases"},"meta":{"contract":2,"version":"V","duration_ms":0}}
---- stderr
-### komando -o text fs mkdir (script text)
-exit 2
---- stdout
---- stderr
-Error: missing arguments; usage: komando fs mkdir TARGET PATH...
-Hint: for example: komando fs mkdir web1 /srv/app/releases
-(code USAGE, exit 2)
-### komando -o json fs mkdir x1 (agent json)
-exit 2
---- stdout
-{"ok":false,"command":"fs.mkdir","error":{"code":"USAGE","message":"missing arguments; usage: komando fs mkdir TARGET PATH...","hint":"for example: komando fs mkdir web1 /srv/app/releases"},"meta":{"contract":2,"version":"V","duration_ms":0}}
---- stderr
-### komando -o text fs mkdir x1 (agent text)
-exit 2
---- stdout
---- stderr
-Error: missing arguments; usage: komando fs mkdir TARGET PATH...
-Hint: for example: komando fs mkdir web1 /srv/app/releases
-(code USAGE, exit 2)
-### komando -o json fs mkdir x1 (script json)
-exit 2
---- stdout
-{"ok":false,"command":"fs.mkdir","error":{"code":"USAGE","message":"missing arguments; usage: komando fs mkdir TARGET PATH...","hint":"for example: komando fs mkdir web1 /srv/app/releases"},"meta":{"contract":2,"version":"V","duration_ms":0}}
---- stderr
-### komando -o text fs mkdir x1 (script text)
-exit 2
---- stdout
---- stderr
-Error: missing arguments; usage: komando fs mkdir TARGET PATH...
-Hint: for example: komando fs mkdir web1 /srv/app/releases
-(code USAGE, exit 2)
-### komando -o json fs mv (agent json)
-exit 2
---- stdout
-{"ok":false,"command":"fs.mv","error":{"code":"USAGE","message":"missing arguments; usage: komando fs mv TARGET SRC DST","hint":"for example: komando fs mv web1 /srv/app/current /srv/app/previous"},"meta":{"contract":2,"version":"V","duration_ms":0}}
---- stderr
-### komando -o text fs mv (agent text)
-exit 2
---- stdout
---- stderr
-Error: missing arguments; usage: komando fs mv TARGET SRC DST
-Hint: for example: komando fs mv web1 /srv/app/current /srv/app/previous
-(code USAGE, exit 2)
-### komando -o json fs mv (script json)
-exit 2
---- stdout
-{"ok":false,"command":"fs.mv","error":{"code":"USAGE","message":"missing arguments; usage: komando fs mv TARGET SRC DST","hint":"for example: komando fs mv web1 /srv/app/current /srv/app/previous"},"meta":{"contract":2,"version":"V","duration_ms":0}}
---- stderr
-### komando -o text fs mv (script text)
-exit 2
---- stdout
---- stderr
-Error: missing arguments; usage: komando fs mv TARGET SRC DST
-Hint: for example: komando fs mv web1 /srv/app/current /srv/app/previous
-(code USAGE, exit 2)
-### komando -o json fs mv x1 x1 (agent json)
-exit 2
---- stdout
-{"ok":false,"command":"fs.mv","error":{"code":"USAGE","message":"missing arguments; usage: komando fs mv TARGET SRC DST","hint":"for example: komando fs mv web1 /srv/app/current /srv/app/previous"},"meta":{"contract":2,"version":"V","duration_ms":0}}
---- stderr
-### komando -o text fs mv x1 x1 (agent text)
-exit 2
---- stdout
---- stderr
-Error: missing arguments; usage: komando fs mv TARGET SRC DST
-Hint: for example: komando fs mv web1 /srv/app/current /srv/app/previous
-(code USAGE, exit 2)
-### komando -o json fs mv x1 x1 (script json)
-exit 2
---- stdout
-{"ok":false,"command":"fs.mv","error":{"code":"USAGE","message":"missing arguments; usage: komando fs mv TARGET SRC DST","hint":"for example: komando fs mv web1 /srv/app/current /srv/app/previous"},"meta":{"contract":2,"version":"V","duration_ms":0}}
---- stderr
-### komando -o text fs mv x1 x1 (script text)
-exit 2
---- stdout
---- stderr
-Error: missing arguments; usage: komando fs mv TARGET SRC DST
-Hint: for example: komando fs mv web1 /srv/app/current /srv/app/previous
-(code USAGE, exit 2)
-### komando -o json fs replace (agent json)
-exit 2
---- stdout
-{"ok":false,"command":"fs.replace","error":{"code":"USAGE","message":"missing arguments; usage: komando fs replace TARGET PATH --old TEXT --new TEXT","hint":"for example: komando fs replace web1 /etc/nginx/nginx.conf --old 'worker_connections 768;' --new 'worker_connections 4096;' --sudo --backup"},"meta":{"contract":2,"version":"V","duration_ms":0}}
---- stderr
-### komando -o text fs replace (agent text)
-exit 2
---- stdout
---- stderr
-Error: missing arguments; usage: komando fs replace TARGET PATH --old TEXT --new TEXT
-Hint: for example: komando fs replace web1 /etc/nginx/nginx.conf --old 'worker_connections 768;' --new 'worker_connections 4096;' --sudo --backup
-(code USAGE, exit 2)
-### komando -o json fs replace (script json)
-exit 2
---- stdout
-{"ok":false,"command":"fs.replace","error":{"code":"USAGE","message":"missing arguments; usage: komando fs replace TARGET PATH --old TEXT --new TEXT","hint":"for example: komando fs replace web1 /etc/nginx/nginx.conf --old 'worker_connections 768;' --new 'worker_connections 4096;' --sudo --backup"},"meta":{"contract":2,"version":"V","duration_ms":0}}
---- stderr
-### komando -o text fs replace (script text)
-exit 2
---- stdout
---- stderr
-Error: missing arguments; usage: komando fs replace TARGET PATH --old TEXT --new TEXT
-Hint: for example: komando fs replace web1 /etc/nginx/nginx.conf --old 'worker_connections 768;' --new 'worker_connections 4096;' --sudo --backup
-(code USAGE, exit 2)
-### komando -o json fs replace x1 (agent json)
-exit 2
---- stdout
-{"ok":false,"command":"fs.replace","error":{"code":"USAGE","message":"missing arguments; usage: komando fs replace TARGET PATH --old TEXT --new TEXT","hint":"for example: komando fs replace web1 /etc/nginx/nginx.conf --old 'worker_connections 768;' --new 'worker_connections 4096;' --sudo --backup"},"meta":{"contract":2,"version":"V","duration_ms":0}}
---- stderr
-### komando -o text fs replace x1 (agent text)
-exit 2
---- stdout
---- stderr
-Error: missing arguments; usage: komando fs replace TARGET PATH --old TEXT --new TEXT
-Hint: for example: komando fs replace web1 /etc/nginx/nginx.conf --old 'worker_connections 768;' --new 'worker_connections 4096;' --sudo --backup
-(code USAGE, exit 2)
-### komando -o json fs replace x1 (script json)
-exit 2
---- stdout
-{"ok":false,"command":"fs.replace","error":{"code":"USAGE","message":"missing arguments; usage: komando fs replace TARGET PATH --old TEXT --new TEXT","hint":"for example: komando fs replace web1 /etc/nginx/nginx.conf --old 'worker_connections 768;' --new 'worker_connections 4096;' --sudo --backup"},"meta":{"contract":2,"version":"V","duration_ms":0}}
---- stderr
-### komando -o text fs replace x1 (script text)
-exit 2
---- stdout
---- stderr
-Error: missing arguments; usage: komando fs replace TARGET PATH --old TEXT --new TEXT
-Hint: for example: komando fs replace web1 /etc/nginx/nginx.conf --old 'worker_connections 768;' --new 'worker_connections 4096;' --sudo --backup
-(code USAGE, exit 2)
-### komando -o json fs restore (agent json)
-exit 2
---- stdout
-{"ok":false,"command":"fs.restore","error":{"code":"USAGE","message":"missing arguments; usage: komando fs restore TARGET PATH","hint":"for example: komando fs restore web1 /etc/nginx/nginx.conf --sudo --dry-run"},"meta":{"contract":2,"version":"V","duration_ms":0}}
---- stderr
-### komando -o text fs restore (agent text)
-exit 2
---- stdout
---- stderr
-Error: missing arguments; usage: komando fs restore TARGET PATH
-Hint: for example: komando fs restore web1 /etc/nginx/nginx.conf --sudo --dry-run
-(code USAGE, exit 2)
-### komando -o json fs restore (script json)
-exit 2
---- stdout
-{"ok":false,"command":"fs.restore","error":{"code":"USAGE","message":"missing arguments; usage: komando fs restore TARGET PATH","hint":"for example: komando fs restore web1 /etc/nginx/nginx.conf --sudo --dry-run"},"meta":{"contract":2,"version":"V","duration_ms":0}}
---- stderr
-### komando -o text fs restore (script text)
-exit 2
---- stdout
---- stderr
-Error: missing arguments; usage: komando fs restore TARGET PATH
-Hint: for example: komando fs restore web1 /etc/nginx/nginx.conf --sudo --dry-run
-(code USAGE, exit 2)
-### komando -o json fs restore x1 (agent json)
-exit 2
---- stdout
-{"ok":false,"command":"fs.restore","error":{"code":"USAGE","message":"missing arguments; usage: komando fs restore TARGET PATH","hint":"for example: komando fs restore web1 /etc/nginx/nginx.conf --sudo --dry-run"},"meta":{"contract":2,"version":"V","duration_ms":0}}
---- stderr
-### komando -o text fs restore x1 (agent text)
-exit 2
---- stdout
---- stderr
-Error: missing arguments; usage: komando fs restore TARGET PATH
-Hint: for example: komando fs restore web1 /etc/nginx/nginx.conf --sudo --dry-run
-(code USAGE, exit 2)
-### komando -o json fs restore x1 (script json)
-exit 2
---- stdout
-{"ok":false,"command":"fs.restore","error":{"code":"USAGE","message":"missing arguments; usage: komando fs restore TARGET PATH","hint":"for example: komando fs restore web1 /etc/nginx/nginx.conf --sudo --dry-run"},"meta":{"contract":2,"version":"V","duration_ms":0}}
---- stderr
-### komando -o text fs restore x1 (script text)
-exit 2
---- stdout
---- stderr
-Error: missing arguments; usage: komando fs restore TARGET PATH
-Hint: for example: komando fs restore web1 /etc/nginx/nginx.conf --sudo --dry-run
-(code USAGE, exit 2)
-### komando -o json fs rm (agent json)
-exit 2
---- stdout
-{"ok":false,"command":"fs.rm","error":{"code":"USAGE","message":"missing arguments; usage: komando fs rm TARGET PATH...","hint":"for example: komando fs rm web1 /tmp/upload.tar.gz"},"meta":{"contract":2,"version":"V","duration_ms":0}}
---- stderr
-### komando -o text fs rm (agent text)
-exit 2
---- stdout
---- stderr
-Error: missing arguments; usage: komando fs rm TARGET PATH...
-Hint: for example: komando fs rm web1 /tmp/upload.tar.gz
-(code USAGE, exit 2)
-### komando -o json fs rm (script json)
-exit 2
---- stdout
-{"ok":false,"command":"fs.rm","error":{"code":"USAGE","message":"missing arguments; usage: komando fs rm TARGET PATH...","hint":"for example: komando fs rm web1 /tmp/upload.tar.gz"},"meta":{"contract":2,"version":"V","duration_ms":0}}
---- stderr
-### komando -o text fs rm (script text)
-exit 2
---- stdout
---- stderr
-Error: missing arguments; usage: komando fs rm TARGET PATH...
-Hint: for example: komando fs rm web1 /tmp/upload.tar.gz
-(code USAGE, exit 2)
-### komando -o json fs rm x1 (agent json)
-exit 2
---- stdout
-{"ok":false,"command":"fs.rm","error":{"code":"USAGE","message":"missing arguments; usage: komando fs rm TARGET PATH...","hint":"for example: komando fs rm web1 /tmp/upload.tar.gz"},"meta":{"contract":2,"version":"V","duration_ms":0}}
---- stderr
-### komando -o text fs rm x1 (agent text)
-exit 2
---- stdout
---- stderr
-Error: missing arguments; usage: komando fs rm TARGET PATH...
-Hint: for example: komando fs rm web1 /tmp/upload.tar.gz
-(code USAGE, exit 2)
-### komando -o json fs rm x1 (script json)
-exit 2
---- stdout
-{"ok":false,"command":"fs.rm","error":{"code":"USAGE","message":"missing arguments; usage: komando fs rm TARGET PATH...","hint":"for example: komando fs rm web1 /tmp/upload.tar.gz"},"meta":{"contract":2,"version":"V","duration_ms":0}}
---- stderr
-### komando -o text fs rm x1 (script text)
-exit 2
---- stdout
---- stderr
-Error: missing arguments; usage: komando fs rm TARGET PATH...
-Hint: for example: komando fs rm web1 /tmp/upload.tar.gz
-(code USAGE, exit 2)
-### komando -o json fs stat (agent json)
-exit 2
---- stdout
-{"ok":false,"command":"fs.stat","error":{"code":"USAGE","message":"missing arguments; usage: komando fs stat SERVER PATH","hint":"for example: komando fs stat web1 /etc/nginx/nginx.conf --sha256"},"meta":{"contract":2,"version":"V","duration_ms":0}}
---- stderr
-### komando -o text fs stat (agent text)
-exit 2
---- stdout
---- stderr
-Error: missing arguments; usage: komando fs stat SERVER PATH
-Hint: for example: komando fs stat web1 /etc/nginx/nginx.conf --sha256
-(code USAGE, exit 2)
-### komando -o json fs stat (script json)
-exit 2
---- stdout
-{"ok":false,"command":"fs.stat","error":{"code":"USAGE","message":"missing arguments; usage: komando fs stat SERVER PATH","hint":"for example: komando fs stat web1 /etc/nginx/nginx.conf --sha256"},"meta":{"contract":2,"version":"V","duration_ms":0}}
---- stderr
-### komando -o text fs stat (script text)
-exit 2
---- stdout
---- stderr
-Error: missing arguments; usage: komando fs stat SERVER PATH
-Hint: for example: komando fs stat web1 /etc/nginx/nginx.conf --sha256
-(code USAGE, exit 2)
-### komando -o json fs stat x1 (agent json)
-exit 2
---- stdout
-{"ok":false,"command":"fs.stat","error":{"code":"USAGE","message":"missing arguments; usage: komando fs stat SERVER PATH","hint":"for example: komando fs stat web1 /etc/nginx/nginx.conf --sha256"},"meta":{"contract":2,"version":"V","duration_ms":0}}
---- stderr
-### komando -o text fs stat x1 (agent text)
-exit 2
---- stdout
---- stderr
-Error: missing arguments; usage: komando fs stat SERVER PATH
-Hint: for example: komando fs stat web1 /etc/nginx/nginx.conf --sha256
-(code USAGE, exit 2)
-### komando -o json fs stat x1 (script json)
-exit 2
---- stdout
-{"ok":false,"command":"fs.stat","error":{"code":"USAGE","message":"missing arguments; usage: komando fs stat SERVER PATH","hint":"for example: komando fs stat web1 /etc/nginx/nginx.conf --sha256"},"meta":{"contract":2,"version":"V","duration_ms":0}}
---- stderr
-### komando -o text fs stat x1 (script text)
-exit 2
---- stdout
---- stderr
-Error: missing arguments; usage: komando fs stat SERVER PATH
-Hint: for example: komando fs stat web1 /etc/nginx/nginx.conf --sha256
-(code USAGE, exit 2)
-### komando -o json fs write (agent json)
-exit 2
---- stdout
-{"ok":false,"command":"fs.write","error":{"code":"USAGE","message":"missing arguments; usage: komando fs write SERVER PATH","hint":"for example: komando fs write web1 /etc/app/env --content 'PORT=8080' --sudo --backup"},"meta":{"contract":2,"version":"V","duration_ms":0}}
---- stderr
-### komando -o text fs write (agent text)
-exit 2
---- stdout
---- stderr
-Error: missing arguments; usage: komando fs write SERVER PATH
-Hint: for example: komando fs write web1 /etc/app/env --content 'PORT=8080' --sudo --backup
-(code USAGE, exit 2)
-### komando -o json fs write (script json)
-exit 2
---- stdout
-{"ok":false,"command":"fs.write","error":{"code":"USAGE","message":"missing arguments; usage: komando fs write SERVER PATH","hint":"for example: komando fs write web1 /etc/app/env --content 'PORT=8080' --sudo --backup"},"meta":{"contract":2,"version":"V","duration_ms":0}}
---- stderr
-### komando -o text fs write (script text)
-exit 2
---- stdout
---- stderr
-Error: missing arguments; usage: komando fs write SERVER PATH
-Hint: for example: komando fs write web1 /etc/app/env --content 'PORT=8080' --sudo --backup
-(code USAGE, exit 2)
-### komando -o json fs write x1 (agent json)
-exit 2
---- stdout
-{"ok":false,"command":"fs.write","error":{"code":"USAGE","message":"missing arguments; usage: komando fs write SERVER PATH","hint":"for example: komando fs write web1 /etc/app/env --content 'PORT=8080' --sudo --backup"},"meta":{"contract":2,"version":"V","duration_ms":0}}
---- stderr
-### komando -o text fs write x1 (agent text)
-exit 2
---- stdout
---- stderr
-Error: missing arguments; usage: komando fs write SERVER PATH
-Hint: for example: komando fs write web1 /etc/app/env --content 'PORT=8080' --sudo --backup
-(code USAGE, exit 2)
-### komando -o json fs write x1 (script json)
-exit 2
---- stdout
-{"ok":false,"command":"fs.write","error":{"code":"USAGE","message":"missing arguments; usage: komando fs write SERVER PATH","hint":"for example: komando fs write web1 /etc/app/env --content 'PORT=8080' --sudo --backup"},"meta":{"contract":2,"version":"V","duration_ms":0}}
---- stderr
-### komando -o text fs write x1 (script text)
-exit 2
---- stdout
---- stderr
-Error: missing arguments; usage: komando fs write SERVER PATH
-Hint: for example: komando fs write web1 /etc/app/env --content 'PORT=8080' --sudo --backup
-(code USAGE, exit 2)
 ### komando -o json group create (agent json)
 exit 2
 --- stdout
@@ -15566,52 +15110,52 @@ exit 6
 Stopped: removing openssh-server can lock you out of the server or break it; nothing was changed
 Hint: check with --dry-run, then run it again with --allow-dangerous: `komando -o text pkg rm web1 openssh-server --allow-dangerous`
 (code POLICY_BLOCKED, exit 6)
-### komando -o json fs rm web1 /tmp/x --recursive (agent json, gate inventory)
+### komando -o json host ssh exec web1 -- rm -r /tmp/x (agent json, gate inventory)
 exit 6
 --- stdout
-{"ok":false,"command":"fs.rm","error":{"code":"POLICY_BLOCKED","message":"rm --recursive deletes whole folders","hint":"check with --dry-run, ask the user; once they agree, run it again with --allow-dangerous (komando then asks them in a window on their screen)"},"meta":{"contract":2,"version":"V","duration_ms":0}}
+{"ok":false,"command":"host.ssh.exec","error":{"code":"POLICY_BLOCKED","message":"the command matches destructive rules [rm-files]: deletes files","hint":"check with --dry-run, ask the user; once they agree, run it again with --allow-dangerous (komando then asks them in a window on their screen)"},"meta":{"contract":2,"version":"V","duration_ms":0}}
 --- stderr
-### komando -o text fs rm web1 /tmp/x --recursive (agent text, gate inventory)
+### komando -o text host ssh exec web1 -- rm -r /tmp/x (agent text, gate inventory)
 exit 6
 --- stdout
 --- stderr
-Stopped: this can delete or break things (deletes whole folders and everything in them (rm --recursive)), so komando asks first; nothing was changed
+Stopped: this can delete or break things (deletes files), so komando asks first; nothing was changed
 Hint: check with --dry-run, ask the user; once they agree, run it again with --allow-dangerous (komando then asks them in a window on their screen)
 (code POLICY_BLOCKED, exit 6)
-### komando -o json fs rm web1 /tmp/x --recursive (script json, gate inventory)
+### komando -o json host ssh exec web1 -- rm -r /tmp/x (script json, gate inventory)
 exit 6
 --- stdout
-{"ok":false,"command":"fs.rm","error":{"code":"POLICY_BLOCKED","message":"rm --recursive deletes whole folders","hint":"check with --dry-run, then run it again with --allow-dangerous: `komando -o json fs rm web1 /tmp/x --recursive --allow-dangerous`"},"meta":{"contract":2,"version":"V","duration_ms":0}}
+{"ok":false,"command":"host.ssh.exec","error":{"code":"POLICY_BLOCKED","message":"the command matches destructive rules [rm-files]: deletes files","hint":"check with --dry-run, then run it again with --allow-dangerous (before the --)"},"meta":{"contract":2,"version":"V","duration_ms":0}}
 --- stderr
-### komando -o text fs rm web1 /tmp/x --recursive (script text, gate inventory)
+### komando -o text host ssh exec web1 -- rm -r /tmp/x (script text, gate inventory)
 exit 6
 --- stdout
 --- stderr
-Stopped: this can delete or break things (deletes whole folders and everything in them (rm --recursive)), so komando asks first; nothing was changed
+Stopped: this can delete or break things (deletes files), so komando asks first; nothing was changed
 Hint: If you mean it, run it again in a terminal and type the name to confirm, or add --allow-dangerous in a script. Try --dry-run first.
 (code POLICY_BLOCKED, exit 6)
-### komando -o json fs rm web1 / (agent json, gate inventory)
+### komando -o json host ssh exec web1 -- rm -rf / (agent json, gate inventory)
 exit 6
 --- stdout
-{"ok":false,"command":"fs.rm","error":{"code":"POLICY_BLOCKED","message":"\"/\" is a top-level path; komando does not remove it without --allow-dangerous","hint":"check with --dry-run, ask the user; once they agree, run it again with --allow-dangerous (komando then asks them in a window on their screen)"},"meta":{"contract":2,"version":"V","duration_ms":0}}
+{"ok":false,"command":"host.ssh.exec","error":{"code":"POLICY_BLOCKED","message":"the command matches destructive rules [rm-root,rm-files]: deletes / or the home folder recursively; deletes files","hint":"check with --dry-run, ask the user; once they agree, run it again with --allow-dangerous (komando then asks them in a window on their screen)"},"meta":{"contract":2,"version":"V","duration_ms":0}}
 --- stderr
-### komando -o text fs rm web1 / (agent text, gate inventory)
+### komando -o text host ssh exec web1 -- rm -rf / (agent text, gate inventory)
 exit 6
 --- stdout
 --- stderr
-Stopped: this can delete or break things (removes the top-level path /), so komando asks first; nothing was changed
+Stopped: this can delete or break things (deletes / or the home folder recursively; deletes files), so komando asks first; nothing was changed
 Hint: check with --dry-run, ask the user; once they agree, run it again with --allow-dangerous (komando then asks them in a window on their screen)
 (code POLICY_BLOCKED, exit 6)
-### komando -o json fs rm web1 / (script json, gate inventory)
+### komando -o json host ssh exec web1 -- rm -rf / (script json, gate inventory)
 exit 6
 --- stdout
-{"ok":false,"command":"fs.rm","error":{"code":"POLICY_BLOCKED","message":"\"/\" is a top-level path; komando does not remove it without --allow-dangerous","hint":"check with --dry-run, then run it again with --allow-dangerous: `komando -o json fs rm web1 / --allow-dangerous`"},"meta":{"contract":2,"version":"V","duration_ms":0}}
+{"ok":false,"command":"host.ssh.exec","error":{"code":"POLICY_BLOCKED","message":"the command matches destructive rules [rm-root,rm-files]: deletes / or the home folder recursively; deletes files","hint":"check with --dry-run, then run it again with --allow-dangerous (before the --)"},"meta":{"contract":2,"version":"V","duration_ms":0}}
 --- stderr
-### komando -o text fs rm web1 / (script text, gate inventory)
+### komando -o text host ssh exec web1 -- rm -rf / (script text, gate inventory)
 exit 6
 --- stdout
 --- stderr
-Stopped: this can delete or break things (removes the top-level path /), so komando asks first; nothing was changed
+Stopped: this can delete or break things (deletes / or the home folder recursively; deletes files), so komando asks first; nothing was changed
 Hint: If you mean it, run it again in a terminal and type the name to confirm, or add --allow-dangerous in a script. Try --dry-run first.
 (code POLICY_BLOCKED, exit 6)
 ### komando -o json copy testdata web1:/tmp/x --sync --delete (agent json, gate inventory)
@@ -16046,52 +15590,28 @@ exit 6
 Stopped: prod1 is a protected server (production), so komando asks before changing it; nothing was changed
 Hint: Run it again in a terminal to answer the question, or add --yes in a script if you are sure. Try --dry-run first to see what it would do.
 (code PROTECTED_TARGET, exit 6)
-### komando -o json fs write prod1 /tmp/x --content hi (agent json, gate inventory)
+### komando -o json host ssh exec prod1 -- rm /tmp/x (agent json, gate inventory)
 exit 6
 --- stdout
-{"ok":false,"command":"fs.write","error":{"code":"PROTECTED_TARGET","message":"this changes protected server: prod1","hint":"check with --dry-run, ask the user; once they agree, run it again with --yes (komando then asks them in a window on their screen)"},"meta":{"contract":2,"version":"V","duration_ms":0}}
+{"ok":false,"command":"host.ssh.exec","error":{"code":"POLICY_BLOCKED","message":"the command matches destructive rules [rm-files]: deletes files","hint":"check with --dry-run, ask the user; once they agree, run it again with --allow-dangerous and --yes (komando then asks them in a window on their screen)"},"meta":{"contract":2,"version":"V","duration_ms":0}}
 --- stderr
-### komando -o text fs write prod1 /tmp/x --content hi (agent text, gate inventory)
-exit 6
---- stdout
---- stderr
-Stopped: prod1 is a protected server (production), so komando asks before changing it; nothing was changed
-Hint: check with --dry-run, ask the user; once they agree, run it again with --yes (komando then asks them in a window on their screen)
-(code PROTECTED_TARGET, exit 6)
-### komando -o json fs write prod1 /tmp/x --content hi (script json, gate inventory)
-exit 6
---- stdout
-{"ok":false,"command":"fs.write","error":{"code":"PROTECTED_TARGET","message":"this changes protected server: prod1","hint":"check with --dry-run, then run it again with --yes"},"meta":{"contract":2,"version":"V","duration_ms":0}}
---- stderr
-### komando -o text fs write prod1 /tmp/x --content hi (script text, gate inventory)
+### komando -o text host ssh exec prod1 -- rm /tmp/x (agent text, gate inventory)
 exit 6
 --- stdout
 --- stderr
-Stopped: prod1 is a protected server (production), so komando asks before changing it; nothing was changed
-Hint: Run it again in a terminal to answer the question, or add --yes in a script if you are sure. Try --dry-run first to see what it would do.
-(code PROTECTED_TARGET, exit 6)
-### komando -o json fs rm prod1 /tmp/x (agent json, gate inventory)
-exit 6
---- stdout
-{"ok":false,"command":"fs.rm","error":{"code":"POLICY_BLOCKED","message":"fs rm deletes /tmp/x on prod1 for good","hint":"check with --dry-run, ask the user; once they agree, run it again with --allow-dangerous and --yes (komando then asks them in a window on their screen)"},"meta":{"contract":2,"version":"V","duration_ms":0}}
---- stderr
-### komando -o text fs rm prod1 /tmp/x (agent text, gate inventory)
-exit 6
---- stdout
---- stderr
-Stopped: this can delete or break things (deletes /tmp/x on prod1 for good), so komando asks first; nothing was changed
+Stopped: this can delete or break things (deletes files), so komando asks first; nothing was changed
 Hint: check with --dry-run, ask the user; once they agree, run it again with --allow-dangerous and --yes (komando then asks them in a window on their screen)
 (code POLICY_BLOCKED, exit 6)
-### komando -o json fs rm prod1 /tmp/x (script json, gate inventory)
+### komando -o json host ssh exec prod1 -- rm /tmp/x (script json, gate inventory)
 exit 6
 --- stdout
-{"ok":false,"command":"fs.rm","error":{"code":"POLICY_BLOCKED","message":"fs rm deletes /tmp/x on prod1 for good","hint":"check with --dry-run, then run it again with --allow-dangerous and --yes: `komando -o json fs rm prod1 /tmp/x --allow-dangerous --yes`"},"meta":{"contract":2,"version":"V","duration_ms":0}}
+{"ok":false,"command":"host.ssh.exec","error":{"code":"POLICY_BLOCKED","message":"the command matches destructive rules [rm-files]: deletes files","hint":"check with --dry-run, then run it again with --allow-dangerous and --yes (before the --)"},"meta":{"contract":2,"version":"V","duration_ms":0}}
 --- stderr
-### komando -o text fs rm prod1 /tmp/x (script text, gate inventory)
+### komando -o text host ssh exec prod1 -- rm /tmp/x (script text, gate inventory)
 exit 6
 --- stdout
 --- stderr
-Stopped: this can delete or break things (deletes /tmp/x on prod1 for good), so komando asks first; nothing was changed
+Stopped: this can delete or break things (deletes files), so komando asks first; nothing was changed
 Hint: If you mean it, run it again in a terminal and type the name to confirm, or add --allow-dangerous in a script. Try --dry-run first.
 (code POLICY_BLOCKED, exit 6)
 ### komando -o json docker stop prod1 c1 (agent json, gate inventory)
@@ -16646,28 +16166,28 @@ exit 6
 Stopped: this can delete or break things (deletes the private key of gkey for good), so komando asks first; nothing was changed
 Hint: If you mean it, run it again in a terminal and type the name to confirm, or add --allow-dangerous in a script. Try --dry-run first.
 (code POLICY_BLOCKED, exit 6)
-### komando -o json fs rm web1 /tmp/x (agent json, release note)
+### komando -o json host ssh exec web1 -- rm /tmp/x (agent json, release note)
 exit 6
 --- stdout
-{"ok":false,"command":"fs.rm","error":{"code":"POLICY_BLOCKED","message":"fs rm deletes /tmp/x on web1 for good","hint":"check with --dry-run, ask the user; once they agree, run it again with --allow-dangerous (komando then asks them in a window on their screen)"},"meta":{"contract":2,"version":"V","duration_ms":0}}
+{"ok":false,"command":"host.ssh.exec","error":{"code":"POLICY_BLOCKED","message":"the command matches destructive rules [rm-files]: deletes files","hint":"check with --dry-run, ask the user; once they agree, run it again with --allow-dangerous (komando then asks them in a window on their screen)"},"meta":{"contract":2,"version":"V","duration_ms":0}}
 --- stderr
-### komando -o text fs rm web1 /tmp/x (agent text, release note)
+### komando -o text host ssh exec web1 -- rm /tmp/x (agent text, release note)
 exit 6
 --- stdout
 --- stderr
-Stopped: this can delete or break things (deletes /tmp/x on web1 for good), so komando asks first; nothing was changed
+Stopped: this can delete or break things (deletes files), so komando asks first; nothing was changed
 Hint: check with --dry-run, ask the user; once they agree, run it again with --allow-dangerous (komando then asks them in a window on their screen)
 (code POLICY_BLOCKED, exit 6)
-### komando -o json fs rm web1 /tmp/x (script json, release note)
+### komando -o json host ssh exec web1 -- rm /tmp/x (script json, release note)
 exit 6
 --- stdout
-{"ok":false,"command":"fs.rm","error":{"code":"POLICY_BLOCKED","message":"fs rm deletes /tmp/x on web1 for good","hint":"check with --dry-run, then run it again with --allow-dangerous: `komando -o json fs rm web1 /tmp/x --allow-dangerous`"},"meta":{"contract":2,"version":"V","duration_ms":0}}
+{"ok":false,"command":"host.ssh.exec","error":{"code":"POLICY_BLOCKED","message":"the command matches destructive rules [rm-files]: deletes files","hint":"check with --dry-run, then run it again with --allow-dangerous (before the --)"},"meta":{"contract":2,"version":"V","duration_ms":0}}
 --- stderr
-### komando -o text fs rm web1 /tmp/x (script text, release note)
+### komando -o text host ssh exec web1 -- rm /tmp/x (script text, release note)
 exit 6
 --- stdout
 --- stderr
-Stopped: this can delete or break things (deletes /tmp/x on web1 for good), so komando asks first; nothing was changed
+Stopped: this can delete or break things (deletes files), so komando asks first; nothing was changed
 Hint: If you mean it, run it again in a terminal and type the name to confirm, or add --allow-dangerous in a script. Try --dry-run first.
 (code POLICY_BLOCKED, exit 6)
 ### komando -o json host ssh trust prod1 --reset --dry-run (agent json, release note)
@@ -17036,20 +16556,6 @@ komando registry oci image prune kind=change confirm=[{"flag":"--allow-dangerous
   --keep type=int default=0
   --match type=string
   --older-than type=duration default=0
-### komando schema fs list (schema values)
-exit 0
-komando fs list kind=read confirm=[{"tier":"read"}]
-  --all shorthand=a type=bool default=false
-  --limit shorthand=n type=int default=1000
-  --recursive shorthand=r type=bool default=false
-### komando schema fs cat (schema values)
-exit 0
-komando fs cat kind=read confirm=[{"tier":"read"}]
-  --head type=int default=0
-  --line-numbers type=bool default=false
-  --max-bytes type=bytes default=1048576
-  --sudo shorthand=s type=bool default=false
-  --tail type=int default=0
 ### komando schema host ssh exec (schema values)
 exit 0
 komando host ssh exec kind=depends confirm=[{"tier":"change"},{"flag":"--allow-dangerous","tier":"dangerous","when":"when the command matches a destructive rule"}]

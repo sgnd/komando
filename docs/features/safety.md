@@ -131,7 +131,6 @@ kind's tier: read, or change. "when the ..." rows are decided at run time.
 | Command | When | Tier | Flag |
 |---|---|---|---|
 | `queue kafka message delete` | always | dangerous | `--allow-dangerous` |
-| `fs rm` | always | dangerous | `--allow-dangerous` |
 | `docker rm` | always | dangerous | `--allow-dangerous` |
 | `docker prune` | always | dangerous | `--allow-dangerous` |
 | `pkg rm` | a package the server needs (openssh-server, sudo, systemd, ...) | dangerous | `--allow-dangerous` |

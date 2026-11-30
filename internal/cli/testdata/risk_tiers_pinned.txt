@@ -208,17 +208,6 @@ docker.stats	plain=read	highest=read
 docker.stop	plain=change	highest=read
 doctor	plain=read	highest=read
 export	plain=read	highest=person
-fs	plain=read	highest=read
-fs.cat	plain=read	highest=read
-fs.chmod	plain=change	highest=read
-fs.list	plain=read	highest=read
-fs.mkdir	plain=change	highest=read
-fs.mv	plain=change	highest=read
-fs.replace	plain=change	highest=read
-fs.restore	plain=change	highest=read
-fs.rm	plain=dangerous	highest=dangerous
-fs.stat	plain=read	highest=read
-fs.write	plain=change	highest=read
 group	plain=read	highest=read
 group.create	plain=change	highest=read
 group.list	plain=read	highest=read

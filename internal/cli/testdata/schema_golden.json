@@ -6655,436 +6655,6 @@
         ]
       },
       {
-        "path": "komando fs",
-        "usage": "komando fs [flags]",
-        "short": "Files on servers: read, edit, undo an edit, move, remove",
-        "long": "Reads and changes files on servers over SFTP and returns structured results.\nUse --sudo for files that root owns: a read runs `sudo cat`, a write goes to\na temporary file first and then into place with `sudo install`.\n\nFor an agent, `fs replace` is the way to edit a config file: it fails unless\nthe old text matches exactly once (or --all), and --backup keeps a .bak\ncopy.",
-        "aliases": [
-          "files"
-        ],
-        "example": "  komando fs list web1 /etc/nginx\n  komando fs cat web1 /etc/nginx/nginx.conf\n  komando fs replace web1 /etc/nginx/nginx.conf --old 'worker_connections 512' --new 'worker_connections 1024' --backup --dry-run\n  komando fs replace web1 /etc/nginx/nginx.conf --old 'worker_connections 512' --new 'worker_connections 1024' --backup\n  komando fs restore web1 /etc/nginx/nginx.conf     # undo the edit",
-        "runnable": true,
-        "kind": "read",
-        "confirm": [
-          {
-            "tier": "read"
-          }
-        ]
-      },
-      {
-        "path": "komando fs cat",
-        "usage": "komando fs cat SERVER PATH [flags]",
-        "short": "Read a file on one server",
-        "aliases": [
-          "read"
-        ],
-        "example": "  komando fs cat web1 /etc/nginx/nginx.conf\n  komando fs cat web1 /var/log/syslog --tail 50",
-        "flags": [
-          {
-            "name": "head",
-            "type": "int",
-            "default": "0",
-            "usage": "only the first N lines"
-          },
-          {
-            "name": "line-numbers",
-            "type": "bool",
-            "default": "false",
-            "usage": "start each line with its number"
-          },
-          {
-            "name": "max-bytes",
-            "type": "bytes",
-            "default": "1048576",
-            "usage": "the most bytes to read, like 4MiB"
-          },
-          {
-            "name": "sudo",
-            "shorthand": "s",
-            "type": "bool",
-            "default": "false",
-            "usage": "read with sudo"
-          },
-          {
-            "name": "tail",
-            "type": "int",
-            "default": "0",
-            "usage": "only the last N lines"
-          }
-        ],
-        "runnable": true,
-        "kind": "read",
-        "confirm": [
-          {
-            "tier": "read"
-          }
-        ]
-      },
-      {
-        "path": "komando fs chmod",
-        "usage": "komando fs chmod TARGET MODE PATH... [flags]",
-        "short": "Change the mode of paths on servers",
-        "long": "Change the mode of paths on servers.\n\nSafety: a change; try it with --dry-run first; on a protected server or\nconn, a person's yes (--yes) as well.",
-        "example": "  komando fs chmod web1 640 /etc/app/config.yml\n  komando fs chmod web1 640 /etc/app/config.yml --dry-run",
-        "flags": [
-          {
-            "name": "recursive",
-            "shorthand": "r",
-            "type": "bool",
-            "default": "false",
-            "usage": "change folders and everything in them"
-          },
-          {
-            "name": "sudo",
-            "shorthand": "s",
-            "type": "bool",
-            "default": "false",
-            "usage": "run with sudo"
-          }
-        ],
-        "runnable": true,
-        "kind": "change",
-        "confirm": [
-          {
-            "tier": "change"
-          }
-        ]
-      },
-      {
-        "path": "komando fs list",
-        "usage": "komando fs list SERVER [PATH] [flags]",
-        "short": "List a folder on one server (default: the login user's home)",
-        "aliases": [
-          "ls"
-        ],
-        "example": "  komando fs list web1 /var/www\n  komando fs list web1 /etc/nginx --recursive",
-        "flags": [
-          {
-            "name": "all",
-            "shorthand": "a",
-            "type": "bool",
-            "default": "false",
-            "usage": "include dotfiles"
-          },
-          {
-            "name": "limit",
-            "shorthand": "n",
-            "type": "int",
-            "default": "1000",
-            "usage": "show at most this many entries (0 = all)"
-          },
-          {
-            "name": "recursive",
-            "shorthand": "r",
-            "type": "bool",
-            "default": "false",
-            "usage": "list the folders inside too"
-          }
-        ],
-        "runnable": true,
-        "kind": "read",
-        "confirm": [
-          {
-            "tier": "read"
-          }
-        ]
-      },
-      {
-        "path": "komando fs mkdir",
-        "usage": "komando fs mkdir TARGET PATH... [flags]",
-        "short": "Create folders on servers, with any missing parents",
-        "long": "Create folders on servers, with any missing parents.\n\nSafety: a change; try it with --dry-run first; on a protected server or\nconn, a person's yes (--yes) as well.",
-        "example": "  komando fs mkdir web1 /srv/app/releases\n  komando fs mkdir web1 /srv/app/releases --dry-run",
-        "flags": [
-          {
-            "name": "sudo",
-            "shorthand": "s",
-            "type": "bool",
-            "default": "false",
-            "usage": "run with sudo"
-          }
-        ],
-        "runnable": true,
-        "kind": "change",
-        "confirm": [
-          {
-            "tier": "change"
-          }
-        ]
-      },
-      {
-        "path": "komando fs mv",
-        "usage": "komando fs mv TARGET SRC DST [flags]",
-        "short": "Move or rename a path on servers",
-        "long": "Moves SRC to DST. When DST is an existing folder, SRC moves into it (like\nmv). An existing file at the destination is never replaced unless\n--overwrite (FILE_EXISTS, exit 8).\n\nSafety: a change; try it with --dry-run first; on a protected server or\nconn, a person's yes (--yes) as well.",
-        "example": "  komando fs mv web1 /srv/app/current /srv/app/previous\n  komando fs mv web1 /srv/app/current /srv/app/previous --dry-run",
-        "flags": [
-          {
-            "name": "overwrite",
-            "type": "bool",
-            "default": "false",
-            "usage": "replace DST if it exists"
-          },
-          {
-            "name": "sudo",
-            "shorthand": "s",
-            "type": "bool",
-            "default": "false",
-            "usage": "run with sudo"
-          }
-        ],
-        "runnable": true,
-        "kind": "change",
-        "confirm": [
-          {
-            "tier": "change"
-          }
-        ]
-      },
-      {
-        "path": "komando fs replace",
-        "usage": "komando fs replace TARGET PATH --old TEXT --new TEXT [flags]",
-        "short": "Edit a file on servers by replacing exact text",
-        "long": "Replaces --old with --new in PATH. On a group (@web) every server gets the\nsame edit; each server's result says what changed there, and a server where\n--old is not found fails on its own (NO_MATCH) while the others are changed.\nRun it with --dry-run first to see each server's diff.\n\nSafety: a change; try it with --dry-run first; on a protected server or\nconn, a person's yes (--yes) as well.",
-        "example": "  komando fs replace web1 /etc/nginx/nginx.conf --old 'worker_connections 768;' --new 'worker_connections 4096;' --sudo --backup\n  komando fs replace @web /etc/nginx/nginx.conf --old 'worker_connections 768;' --new 'worker_connections 4096;' --sudo --backup --dry-run\n  komando fs replace web1 /etc/ssh/sshd_config --regex --old '(?m)^#?PasswordAuthentication .*$' --new 'PasswordAuthentication no' --sudo",
-        "flags": [
-          {
-            "name": "all",
-            "type": "bool",
-            "default": "false",
-            "usage": "replace every occurrence"
-          },
-          {
-            "name": "backup",
-            "type": "bool",
-            "default": "false",
-            "usage": "keep the previous version as PATH.bak (PATH.bak.<UTC time> when that exists; a backup is never overwritten)"
-          },
-          {
-            "name": "mode",
-            "type": "string",
-            "usage": "file mode, like 0640 (default: keep existing or 0644)"
-          },
-          {
-            "name": "new",
-            "type": "string",
-            "usage": "the text to put in its place ($1 for a group with --regex)"
-          },
-          {
-            "name": "no-follow",
-            "type": "bool",
-            "default": "false",
-            "usage": "refuse to write through a symbolic link (by default the file it points to is written and the link stays)"
-          },
-          {
-            "name": "old",
-            "type": "string",
-            "usage": "the text to find (a regular expression with --regex)"
-          },
-          {
-            "name": "owner",
-            "type": "string",
-            "usage": "owner[:group] (needs --sudo)"
-          },
-          {
-            "name": "parents",
-            "shorthand": "p",
-            "type": "bool",
-            "default": "false",
-            "usage": "create missing parent folders"
-          },
-          {
-            "name": "regex",
-            "type": "bool",
-            "default": "false",
-            "usage": "treat --old as a Go regular expression"
-          },
-          {
-            "name": "sudo",
-            "shorthand": "s",
-            "type": "bool",
-            "default": "false",
-            "usage": "write with sudo (for files root owns)"
-          },
-          {
-            "name": "validate",
-            "type": "string",
-            "usage": "check the new file before it goes into place; %s is its path (like 'visudo -cf %s', 'nginx -t -c %s')"
-          }
-        ],
-        "runnable": true,
-        "kind": "change",
-        "confirm": [
-          {
-            "tier": "change"
-          }
-        ]
-      },
-      {
-        "path": "komando fs restore",
-        "usage": "komando fs restore TARGET PATH [flags]",
-        "short": "Undo a file edit by putting back its backup copy",
-        "long": "Puts back the newest backup of PATH that fs write or fs replace --backup\nmade (PATH.bak, or PATH.bak.<UTC time> when there are several). The file as\nit is now is kept as a new backup first, so you can undo the restore too.\nOn a group (@web) each server puts back its own newest backup. Add --dry-run\nto see the change without making it.\n\nSafety: a change; try it with --dry-run first; on a protected server or\nconn, a person's yes (--yes) as well.",
-        "example": "  komando fs restore web1 /etc/nginx/nginx.conf --sudo --dry-run\n  komando fs restore web1 /etc/nginx/nginx.conf --sudo\n  komando fs restore @web /etc/nginx/nginx.conf --sudo --dry-run\n  komando fs restore web1 /etc/nginx/nginx.conf --copy /etc/nginx/nginx.conf.bak --sudo",
-        "flags": [
-          {
-            "name": "copy",
-            "type": "string",
-            "usage": "the backup copy to put back, a path on the server (default: the newest PATH.bak)"
-          },
-          {
-            "name": "sudo",
-            "shorthand": "s",
-            "type": "bool",
-            "default": "false",
-            "usage": "read and write with sudo (for files root owns)"
-          }
-        ],
-        "runnable": true,
-        "kind": "change",
-        "confirm": [
-          {
-            "tier": "change"
-          }
-        ]
-      },
-      {
-        "path": "komando fs rm",
-        "usage": "komando fs rm TARGET PATH... [flags]",
-        "short": "Remove files on servers",
-        "long": "Removes files like rm -f: a path that does not exist is reported (\"not\nfound\") and the command still succeeds. A folder needs --recursive, which\nalso needs --allow-dangerous. Paths are taken literally: '*.log' is not a\npattern (use komando host ssh exec for that).\n\nSafety: dangerous, it cannot be undone: a person types the name to go on,\nand an AI agent or a script needs --allow-dangerous; on a protected server\nor conn, a person's yes (--yes) as well.",
-        "aliases": [
-          "remove",
-          "delete",
-          "del"
-        ],
-        "example": "  komando fs rm web1 /tmp/upload.tar.gz\n  komando fs rm web1 /tmp/upload.tar.gz --dry-run\n  komando fs rm web1 /srv/app/releases/old --recursive --dry-run\n  komando fs rm web1 /srv/app/releases/old --recursive --allow-dangerous   # after a person's yes",
-        "flags": [
-          {
-            "name": "recursive",
-            "shorthand": "r",
-            "type": "bool",
-            "default": "false",
-            "usage": "remove folders and everything in them"
-          },
-          {
-            "name": "sudo",
-            "shorthand": "s",
-            "type": "bool",
-            "default": "false",
-            "usage": "run with sudo"
-          }
-        ],
-        "runnable": true,
-        "kind": "change",
-        "confirm": [
-          {
-            "tier": "dangerous",
-            "flag": "--allow-dangerous"
-          }
-        ]
-      },
-      {
-        "path": "komando fs stat",
-        "usage": "komando fs stat SERVER PATH [flags]",
-        "short": "Look up a path on one server (exists:false, not an error, when missing)",
-        "example": "  komando fs stat web1 /etc/nginx/nginx.conf --sha256",
-        "flags": [
-          {
-            "name": "sha256",
-            "type": "bool",
-            "default": "false",
-            "usage": "also compute sha256"
-          }
-        ],
-        "runnable": true,
-        "kind": "read",
-        "confirm": [
-          {
-            "tier": "read"
-          }
-        ]
-      },
-      {
-        "path": "komando fs write",
-        "usage": "komando fs write SERVER PATH [flags]",
-        "short": "Write a file on one server, all or nothing",
-        "long": "Write a file on one server, all or nothing.\n\nSafety: a change; try it with --dry-run first; on a protected server or\nconn, a person's yes (--yes) as well.",
-        "example": "  komando fs write web1 /etc/app/env --content 'PORT=8080' --sudo --backup\n  komando fs write web1 /etc/app/env --content 'PORT=8080' --sudo --backup --dry-run\n  komando fs write web1 /srv/app/config.yml --from ./config.yml --if-changed",
-        "flags": [
-          {
-            "name": "append",
-            "type": "bool",
-            "default": "false",
-            "usage": "add to the end instead of replacing the file"
-          },
-          {
-            "name": "backup",
-            "type": "bool",
-            "default": "false",
-            "usage": "keep the previous version as PATH.bak (PATH.bak.<UTC time> when that exists; a backup is never overwritten)"
-          },
-          {
-            "name": "content",
-            "type": "string",
-            "usage": "the content, written as given"
-          },
-          {
-            "name": "from",
-            "type": "string",
-            "usage": "file on this computer to send ('-' = stdin)"
-          },
-          {
-            "name": "if-changed",
-            "type": "bool",
-            "default": "false",
-            "usage": "skip the write when the content is the same (safe to run again)"
-          },
-          {
-            "name": "mode",
-            "type": "string",
-            "usage": "file mode, like 0640 (default: keep existing or 0644)"
-          },
-          {
-            "name": "no-follow",
-            "type": "bool",
-            "default": "false",
-            "usage": "refuse to write through a symbolic link (by default the file it points to is written and the link stays)"
-          },
-          {
-            "name": "owner",
-            "type": "string",
-            "usage": "owner[:group] (needs --sudo)"
-          },
-          {
-            "name": "parents",
-            "shorthand": "p",
-            "type": "bool",
-            "default": "false",
-            "usage": "create missing parent folders"
-          },
-          {
-            "name": "sudo",
-            "shorthand": "s",
-            "type": "bool",
-            "default": "false",
-            "usage": "write with sudo (for files root owns)"
-          },
-          {
-            "name": "validate",
-            "type": "string",
-            "usage": "check the new file before it goes into place; %s is its path (like 'visudo -cf %s', 'nginx -t -c %s')"
-          }
-        ],
-        "runnable": true,
-        "kind": "change",
-        "confirm": [
-          {
-            "tier": "change"
-          }
-        ]
-      },
-      {
         "path": "komando group",
         "usage": "komando group [flags]",
         "short": "Groups of servers, conns and VPNs: see and change who is in them",
@@ -20935,12 +20505,6 @@
     },
     "error_codes": [
       {
-        "code": "AMBIGUOUS_MATCH",
-        "exit": 8,
-        "example": "--old matches … times in …",
-        "hint": "add surrounding context to --old so it is unique (read the file with `komando fs cat SERVER PATH`), or pass --all"
-      },
-      {
         "code": "APPROVAL_WINDOW_FAILED",
         "exit": 1,
         "hint": "read the message; `komando doctor` checks this computer's setup"
@@ -20994,18 +20558,6 @@
         "hint": "set AZURE_TENANT_ID, AZURE_CLIENT_ID and AZURE_CLIENT_SECRET for a service principal, run komando on Azure with a managed identity, or a person runs `az login`"
       },
       {
-        "code": "BACKUP_FAILED",
-        "exit": 5,
-        "example": "could not make a backup of …: …; the file was not changed",
-        "hint": "check free space with `komando host ssh exec TARGET --read-only -- df -h`, or run without --backup"
-      },
-      {
-        "code": "BACKUP_NOT_FOUND",
-        "exit": 3,
-        "example": "no backup of … found (looked for ….bak)",
-        "hint": "komando keeps a backup only when you edit with --backup; give another copy with --copy PATH"
-      },
-      {
         "code": "BAD_CA",
         "exit": 2,
         "example": "registry CA …: …",
@@ -21028,12 +20580,6 @@
         "exit": 2,
         "example": "the password for … contains a line break",
         "hint": "store the password again without line breaks (`komando credential password add NAME`)"
-      },
-      {
-        "code": "BINARY_FILE",
-        "exit": 1,
-        "example": "… is a binary file; fs cat shows text only",
-        "hint": "save it with `komando copy …:… .`"
       },
       {
         "code": "BUCKET_NOT_FOUND",
@@ -21410,7 +20956,7 @@
         "code": "HIDDEN_VALUE",
         "exit": 2,
         "example": "stdin holds a value komando hid ([hidden] or [credential:NAME]); uploading it would destroy the real value",
-        "hint": "edit the file on the server with `komando fs replace` (an --old with [hidden] in it matches the hidden value), and put a secret in with {{credential:NAME}}"
+        "hint": "change only the lines you need on the server with `komando host ssh exec`, and never send [hidden] back; a person puts a secret into a file"
       },
       {
         "code": "HOSTKEY_MISMATCH",
@@ -21475,8 +21021,8 @@
       {
         "code": "IS_A_SYMLINK",
         "exit": 8,
-        "example": "… is a symbolic link (--no-follow)",
-        "hint": "drop --no-follow to write the file it points to"
+        "example": "… is, or leads through, a link made by another user than root, or one that leads into a folder root does not own: as root, komando does not follow it",
+        "hint": "look at where it leads (`komando host ssh exec TARGET --read-only -- stat PATH`), then write that file by its own path, or write without --sudo"
       },
       {
         "code": "JOURNAL_PERMISSION",
@@ -21693,12 +21239,6 @@
         "hint": "the service may log to a file: `komando logs TARGET --file /var/log/...`"
       },
       {
-        "code": "NO_MATCH",
-        "exit": 8,
-        "example": "--old text not found in …",
-        "hint": "read the file with `komando fs cat TARGET …` and copy the exact text (whitespace matters)"
-      },
-      {
         "code": "NO_MATCHING_TARGETS",
         "exit": 3,
         "example": "target … picked no …, only: …",
@@ -21912,19 +21452,19 @@
         "code": "READ_FAILED",
         "exit": 5,
         "example": "cannot read …: …",
-        "hint": "run it again; the output was cut (raise --max-output?)"
+        "hint": "check the path with `komando host ssh exec … --read-only -- Get-Item PATH`"
       },
       {
         "code": "READ_ONLY_VIOLATION",
         "exit": 6,
         "example": "--read-only, but the command is not known to only read (…)",
-        "hint": "--read-only runs only what komando knows only reads: for a server's state use komando logs, fs cat, or exec --read-only with a read command; otherwise tell the user what the command does, then run it without --read-only (a protected server also needs --yes)"
+        "hint": "--read-only runs only what komando knows only reads: for a server's state use komando logs, or exec --read-only with a read command; otherwise tell the user what the command does, then run it without --read-only (a protected server also needs --yes)"
       },
       {
         "code": "REFERENCE_UNSUPPORTED",
         "exit": 2,
-        "example": "… holds the old marker of a secret, which komando no longer reads; nothing was written",
-        "hint": "write … instead; `komando credential list` names the saved credentials"
+        "example": "… uses the old reference spelling, which komando no longer reads",
+        "hint": "write …: komando reads a reference only as credential:NAME"
       },
       {
         "code": "REGISTRY_AUTH",
@@ -21978,7 +21518,7 @@
         "code": "REMOTE_WRITE_FAILED",
         "exit": 5,
         "example": "cannot write …: …; the file was not changed",
-        "hint": "check that the user may write to the folder and the disk has free space: `komando fs stat SERVER PATH`"
+        "hint": "check that the user may write to the folder and the disk has free space: `komando host ssh exec SERVER --read-only -- Get-PSDrive`"
       },
       {
         "code": "RENAME_FAILED",
@@ -22050,7 +21590,7 @@
         "code": "REVOKE_FAILED",
         "exit": 5,
         "example": "the key could not be removed from a server's authorized_keys",
-        "hint": "run it again; to look at the file: `komando fs cat SERVER ~/.ssh/authorized_keys`"
+        "hint": "run it again; to look at the file: `komando host ssh exec SERVER --read-only -- cat ~/.ssh/authorized_keys`"
       },
       {
         "code": "ROLLOUT_FAILED",
@@ -22487,7 +22027,7 @@
         "code": "SYMLINK_LOOP",
         "exit": 8,
         "example": "…: too many levels of symbolic links",
-        "hint": "a link points back to itself; look at it with `komando fs stat SERVER PATH`"
+        "hint": "a link points back to itself; look at it with `komando host ssh exec SERVER --read-only -- stat PATH`"
       },
       {
         "code": "TABLE_NOT_FOUND",
@@ -22632,12 +22172,6 @@
         "exit": 2,
         "example": "--… and --unset … contradict each other",
         "hint": "pass one of them"
-      },
-      {
-        "code": "VALIDATION_FAILED",
-        "exit": 8,
-        "example": "--validate rejected the new file: …; the file was not changed",
-        "hint": "fix the content and run it again"
       },
       {
         "code": "VAULT_CHANGED",
