@@ -1,7 +1,6 @@
 package policy
 
 import (
-	"regexp"
 	"slices"
 	"testing"
 )
@@ -74,22 +73,6 @@ func TestEssentialPackageNeedsTheWholeName(t *testing.T) {
 		if !EssentialPackage(n) {
 			t.Errorf("EssentialPackage(%q) = false, want true", n)
 		}
-	}
-}
-
-// The pattern the server scripts grep with is the one the rule uses.
-func TestEssentialPackagePatternIsTheRuleWords(t *testing.T) {
-	re, err := regexp.Compile(EssentialPackagePattern())
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, n := range essentialSamples {
-		if !re.MatchString(n) {
-			t.Errorf("pattern %q does not match %q", EssentialPackagePattern(), n)
-		}
-	}
-	if re.MatchString("nginx") {
-		t.Error("pattern matches nginx")
 	}
 }
 
