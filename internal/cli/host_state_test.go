@@ -2,6 +2,7 @@ package cli
 
 import (
 	"os/exec"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -23,7 +24,7 @@ func TestHostStateLines(t *testing.T) {
 	// needrestart says a newer kernel waits: that is a reboot, even when
 	// /var/run/reboot-required is not there
 	hs := readHostState("failed_checked=yes\nreboot=no\nrestart_checked=yes\nsvc=nginx.service\nsvc=nginx.service\nksta=3\n")
-	if hs.Reboot == nil || !*hs.Reboot || !slicesHas(hs.RebootPackages, "kernel") {
+	if hs.Reboot == nil || !*hs.Reboot || !slices.Contains(hs.RebootPackages, "kernel") {
 		t.Errorf("ksta=3: %+v", hs)
 	}
 	if !hs.FailedChecked || len(hs.Failed) != 0 || !hs.RestartChecked || len(hs.NeedRestart) != 1 {
