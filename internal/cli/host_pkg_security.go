@@ -105,9 +105,8 @@ func pkgSecScript(refresh bool) string {
 	return "REFRESH=" + r + "\n" + pkgSecShell
 }
 
-// pkgSecResult is one host's list as the pkg-security snippets give it:
-// pkgSecRow's fields before a change, in its order, without host, ok,
-// stderr, duration and error, which the snippet's answer carries itself.
+// pkgSecResult is one host's list as the pkg-security snippets give it. The
+// snippet's answer carries the host, ok and the error itself.
 type pkgSecResult struct {
 	PackageManager  string        `json:"package_manager,omitempty"`
 	IndexAge        string        `json:"index_age,omitempty"`
@@ -134,17 +133,11 @@ func pkgSecSnippets() []snippet.Builtin {
 			Checks: []string{"TestPkgSecAptList", "TestPkgSecFailures", "TestPkgSecDnf", "TestPkgRefreshIsAChange", "TestSnippetPkgSecurity", "TestSnippetPkgSecurityUnsupported"},
 			Text:   map[snippet.Family]string{snippet.Unix: pkgSecScript(refresh)},
 			Parse: func(o snippet.Output, _ snippet.Family) (any, error) {
-				r := pkgSecParse("", snippetRun(o), refresh) // a list does not read the host
-				switch {
-				case r.unsupported != "":
-					return nil, out.Errf(out.ExitNotFound, "SECURITY_UNSUPPORTED", "komando knows apt, dnf, yum, zypper, apk and pacman; see what the server has with `komando host ssh exec TARGET -- cat /etc/os-release`",
-						"no package manager komando knows on %s", "this server (it has "+r.unsupported+")") // the catalog's message
-				case r.Error != nil:
-					return nil, r.Error
+				r, e := pkgSecParse(snippetRun(o), refresh)
+				if e != nil {
+					return nil, e
 				}
-				return pkgSecResult{PackageManager: r.PackageManager, IndexAge: r.IndexAge, OSSupport: r.OSSupport, Security: r.Security, Count: r.Count,
-					SecurityNotices: r.SecurityNotices, Unclassified: r.Unclassified, WouldRemove: r.WouldRemove, State: r.State,
-					RebootRequired: r.RebootRequired, Warnings: r.Warnings}, nil
+				return r, nil
 			},
 		}
 	}
@@ -196,34 +189,10 @@ func parseSnapshot(s string) hostSnapshot {
 	return snap
 }
 
-type pkgSecRow struct {
-	Host           string       `json:"host"`
-	OK             bool         `json:"ok"`
-	PackageManager string       `json:"package_manager,omitempty"`
-	IndexAge       string       `json:"index_age,omitempty"`
-	OSSupport      *osSupport   `json:"os_support,omitempty"`
-	Security       []pkgUpgrade `json:"security_updates"`
-	Count          int          `json:"count"`
-	// SecurityNotices is false where the repositories say nothing about
-	// which update fixes what (apk, pacman without arch-audit, dnf/yum
-	// repositories without updateinfo): Unclassified then lists every
-	// pending update
-	SecurityNotices bool          `json:"security_notices"`
-	Unclassified    []pkgUpgrade  `json:"unclassified_updates,omitempty"`
-	WouldRemove     []string      `json:"would_remove,omitempty"`
-	State           *hostSnapshot `json:"state,omitempty"`
-	RebootRequired  bool          `json:"reboot_required"`
-	Warnings        []string      `json:"warnings,omitempty"`
-	Stderr          string        `json:"stderr,omitempty"`
-	DurationMS      int64         `json:"duration_ms,omitempty"`
-	Error           *out.Error    `json:"error,omitempty"`
-	unsupported     string        // the package manager komando does not pick security updates on
-}
-
 // pkgSecLists fills in what the script found before any change: the
 // package manager, the OS's support, the security updates, what they would
 // remove and how old the package index is.
-func pkgSecLists(r *pkgSecRow, sec map[string]string, refreshed bool) {
+func pkgSecLists(r *pkgSecResult, sec map[string]string, refreshed bool) {
 	r.PackageManager = strings.TrimSpace(sec["pm"])
 	if o, ok := sec["os"]; ok {
 		sup, w := pkgSecSupport(o, time.Now())
@@ -278,23 +247,21 @@ func pkgSecLists(r *pkgSecRow, sec map[string]string, refreshed bool) {
 	}
 }
 
-// pkgSecParse reads one server's script output.
-func pkgSecParse(host string, rr *sshx.RunResult, refreshed bool) pkgSecRow {
-	r := pkgSecRow{Host: host, Security: []pkgUpgrade{}, DurationMS: rr.DurationMS}
+// pkgSecParse reads one server's script output: the list, or the error the
+// script's answer comes to (a failed run, a timeout, a package manager komando
+// does not pick security updates on).
+func pkgSecParse(rr *sshx.RunResult, refreshed bool) (pkgSecResult, *out.Error) {
+	r := pkgSecResult{Security: []pkgUpgrade{}}
 	sec := sections(rr.Stdout)
-	fail := func(e *out.Error) pkgSecRow {
-		r.Error, r.Stderr = e, strings.TrimSpace(rr.Stderr)
-		return r
-	}
 	if pm, ok := sec["unsupported"]; ok {
-		r.unsupported = strings.TrimSpace(pm)
-		return r
+		return r, out.Errf(out.ExitNotFound, "SECURITY_UNSUPPORTED", "komando knows apt, dnf, yum, zypper, apk and pacman; see what the server has with `komando host ssh exec TARGET -- cat /etc/os-release`",
+			"no package manager komando knows on %s", "this server (it has "+strings.TrimSpace(pm)+")") // the catalog's message
 	}
 	if _, ok := sec["pm"]; !ok {
 		if rr.TimedOut {
-			return fail(out.Errf(out.ExitTimeout, "TIMEOUT", "raise --timeout", "pkg security timed out before it started"))
+			return r, out.Errf(out.ExitTimeout, "TIMEOUT", "raise --timeout", "pkg-security timed out before it started")
 		}
-		return fail(out.Errf(out.ExitRemote, "PKG_FAILED", "read the error output (stderr) for the reason", "pkg security failed (exit %d)", rr.ExitCode))
+		return r, pkgListFailed("pkg-security", rr.ExitCode)
 	}
 	pkgSecLists(&r, sec, refreshed)
 	var ess []string
@@ -307,10 +274,16 @@ func pkgSecParse(host string, rr *sshx.RunResult, refreshed bool) pkgSecRow {
 	r.State = &before
 	r.RebootRequired = before.RebootRequired
 	if len(ess) > 0 {
-		r.Warnings = append(r.Warnings, "these updates would remove "+strings.Join(ess, ", ")+"; installing them takes --allow-dangerous")
+		r.Warnings = append(r.Warnings, pkgSecEssentialWarning(ess))
 	}
-	r.OK = true
-	return r
+	return r, nil
+}
+
+// pkgSecEssentialWarning says that the security updates would take packages
+// the server needs with them, and that nothing stops the install: exec's rules
+// read the names on the line, not what an upgrade removes.
+func pkgSecEssentialWarning(ess []string) string {
+	return "these updates would remove " + strings.Join(ess, ", ") + "; komando does not stop an install that removes them (exec checks only the names on the line), so do not install them without a person"
 }
 
 // pkgSecSupport judges the OS support from the script's os section, and

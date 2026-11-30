@@ -1071,7 +1071,7 @@ func TestSnippetPkgSecurityUnsupported(t *testing.T) {
 	}
 }
 
-// pkg-security fails as it did, and warns as it did when
+// pkg-security fails as it did, and warns (without promising a stop exec does not give) when
 // the updates would remove a package the server needs.
 func TestSnippetPkgSecurityFailsAndWarns(t *testing.T) {
 	withSnippets(t, registered()...)
@@ -1093,8 +1093,9 @@ func TestSnippetPkgSecurityFailsAndWarns(t *testing.T) {
 		Result pkgSecResult `json:"result"`
 	}
 	_ = json.Unmarshal(raw, &d)
-	if e != nil || len(d.Result.Warnings) != 1 || !strings.Contains(d.Result.Warnings[0], "libc6") || !slices.Contains(d.Result.WouldRemove, "libc6") {
-		t.Fatalf("got %v %s, want the libc6 warning", e, raw)
+	const want = "these updates would remove libc6; komando does not stop an install that removes them (exec checks only the names on the line), so do not install them without a person"
+	if e != nil || len(d.Result.Warnings) != 1 || d.Result.Warnings[0] != want || !slices.Contains(d.Result.WouldRemove, "libc6") {
+		t.Fatalf("got %v %s, want the libc6 warning: %s", e, raw, want)
 	}
 }
 

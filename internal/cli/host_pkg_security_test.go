@@ -27,9 +27,9 @@ libc6/jammy-updates,jammy-security 2.35-0ubuntu3.15 arm64 [upgradable from: 2.35
 `
 
 func TestPkgSecAptList(t *testing.T) {
-	r := pkgSecParse("web1", &sshx.RunResult{Stdout: aptSecList}, false)
-	if !r.OK || r.PackageManager != "apt" || r.Count != 3 || r.Security[1].Name != "bash" || r.Security[1].From != "5.1-6ubuntu1" || r.Security[1].Version != "5.1-6ubuntu1.1" {
-		t.Fatalf("row: %+v", r)
+	r, e := pkgSecParse(&sshx.RunResult{Stdout: aptSecList}, false)
+	if e != nil || r.PackageManager != "apt" || r.Count != 3 || r.Security[1].Name != "bash" || r.Security[1].From != "5.1-6ubuntu1" || r.Security[1].Version != "5.1-6ubuntu1.1" {
+		t.Fatalf("row: %+v %v", r, e)
 	}
 	if r.State == nil || r.State.PendingUpdates != 61 || r.State.PendingSecurity != 3 || r.State.ContainersRunning != nil {
 		t.Errorf("state: %+v", r.State)
@@ -38,24 +38,39 @@ func TestPkgSecAptList(t *testing.T) {
 		t.Errorf("index age %q, warnings %v", r.IndexAge, r.Warnings)
 	}
 	stale := strings.Replace(aptSecList, "2557", "200000", 1)
-	if r := pkgSecParse("web1", &sshx.RunResult{Stdout: stale}, false); len(r.Warnings) != 1 || !strings.Contains(r.Warnings[0], "pkg-security-refresh") {
+	if r, _ := pkgSecParse(&sshx.RunResult{Stdout: stale}, false); len(r.Warnings) != 1 || !strings.Contains(r.Warnings[0], "pkg-security-refresh") {
 		t.Errorf("stale index: %v", r.Warnings)
 	}
+}
+
+// The warning for updates that would remove a package the server needs says
+// what is true: nothing stops the install through exec, which reads only the
+// names on the line. It must not promise the old stop (--allow-dangerous).
+func TestPkgSecEssentialRemovalWarning(t *testing.T) {
 	withRm := strings.Replace(aptSecList, "#komando:removes\n", "#komando:removes\nopenssh-server\n", 1)
-	if r := pkgSecParse("web1", &sshx.RunResult{Stdout: withRm}, false); len(r.Warnings) != 1 || !strings.Contains(r.Warnings[0], "openssh-server") {
-		t.Errorf("essential removal: %v", r.Warnings)
+	r, _ := pkgSecParse(&sshx.RunResult{Stdout: withRm}, false)
+	const want = "these updates would remove openssh-server; komando does not stop an install that removes them (exec checks only the names on the line), so do not install them without a person"
+	if len(r.Warnings) != 1 || r.Warnings[0] != want {
+		t.Errorf("warnings %q, want %q", r.Warnings, want)
+	}
+	if strings.Contains(r.Warnings[0], "allow-dangerous") {
+		t.Error("the warning promises a stop that exec does not give")
+	}
+	nginx := strings.Replace(aptSecList, "#komando:removes\n", "#komando:removes\nnginx\n", 1)
+	if r, _ := pkgSecParse(&sshx.RunResult{Stdout: nginx}, false); len(r.Warnings) != 0 {
+		t.Errorf("a package the server does not need warns: %q", r.Warnings)
 	}
 }
 
 func TestPkgSecFailures(t *testing.T) {
-	if r := pkgSecParse("web1", &sshx.RunResult{Stdout: "#komando:unsupported\nnone\n"}, false); r.unsupported != "none" {
-		t.Errorf("unsupported: %+v", r)
+	if _, e := pkgSecParse(&sshx.RunResult{Stdout: "#komando:unsupported\nnone\n"}, false); e == nil || e.Code != "SECURITY_UNSUPPORTED" || !strings.Contains(e.Message, "it has none") {
+		t.Errorf("unsupported: %+v", e)
 	}
-	if r := pkgSecParse("web1", &sshx.RunResult{ExitCode: 1, Stderr: "sudo: a password is required"}, false); r.Error == nil || r.Error.Code != "PKG_FAILED" {
-		t.Errorf("no output: %+v", r.Error)
+	if _, e := pkgSecParse(&sshx.RunResult{ExitCode: 1, Stderr: "sudo: a password is required"}, false); e == nil || e.Code != "PKG_FAILED" || e.Message != "pkg-security failed (exit 1)" {
+		t.Errorf("no output: %+v", e)
 	}
-	if r := pkgSecParse("web1", &sshx.RunResult{TimedOut: true}, false); r.Error == nil || r.Error.Code != "TIMEOUT" {
-		t.Errorf("timeout before it started: %+v", r.Error)
+	if _, e := pkgSecParse(&sshx.RunResult{TimedOut: true}, false); e == nil || e.Code != "TIMEOUT" {
+		t.Errorf("timeout before it started: %+v", e)
 	}
 }
 
@@ -71,9 +86,9 @@ reboot=yes
 openssl-libs.x86_64          1:3.0.7-18.el9_2          baseos
 curl.x86_64                  7.76.1-26.el9_3.2         baseos
 `
-	r := pkgSecParse("rh1", &sshx.RunResult{Stdout: s}, false)
-	if !r.OK || r.Count != 2 || r.Security[0].Name != "openssl-libs" || !r.RebootRequired || r.IndexAge != "" {
-		t.Fatalf("row: %+v", r)
+	r, e := pkgSecParse(&sshx.RunResult{Stdout: s}, false)
+	if e != nil || r.Count != 2 || r.Security[0].Name != "openssl-libs" || !r.RebootRequired || r.IndexAge != "" {
+		t.Fatalf("row: %+v %v", r, e)
 	}
 }
 
@@ -142,20 +157,20 @@ ca-certificates-bundle-20261020-r0 x86_64 {ca-certificates} (MPL-2.0 AND MIT) [u
 // Where the repositories keep no security notices, pkg-security says so
 // and lists every pending update instead of an empty list.
 func TestPkgSecNoNotices(t *testing.T) {
-	r := pkgSecParse("a1", &sshx.RunResult{Stdout: apkSecList}, false)
-	if !r.OK || r.SecurityNotices || r.Count != 0 || len(r.Unclassified) != 3 || r.Unclassified[1].Name != "musl" || r.Unclassified[1].From != "1.2.5-r3" {
+	r, e := pkgSecParse(&sshx.RunResult{Stdout: apkSecList}, false)
+	if e != nil || r.SecurityNotices || r.Count != 0 || len(r.Unclassified) != 3 || r.Unclassified[1].Name != "musl" || r.Unclassified[1].From != "1.2.5-r3" {
 		t.Fatalf("%+v", r)
 	}
 	if len(r.Warnings) == 0 || !strings.Contains(r.Warnings[0], "all 3 pending updates") {
 		t.Errorf("warnings %v", r.Warnings)
 	}
 	dnf := "#komando:pm\ndnf\n#komando:notices\nno\n#komando:before\npending=1\n#komando:security\n#komando:unclassified\nopenssl.x86_64  1:3.0.7-28.el9  baseos\n"
-	if r := pkgSecParse("c1", &sshx.RunResult{Stdout: dnf}, false); r.SecurityNotices || len(r.Unclassified) != 1 || r.Unclassified[0].Name != "openssl" {
+	if r, _ := pkgSecParse(&sshx.RunResult{Stdout: dnf}, false); r.SecurityNotices || len(r.Unclassified) != 1 || r.Unclassified[0].Name != "openssl" {
 		t.Errorf("dnf without notices: %+v", r)
 	}
 	// zypper: security patches by name; pacman: arch-audit's package names
 	zy := "#komando:pm\nzypper\n#komando:notices\nyes\n#komando:before\npending=2\n#komando:security\nopenSUSE-SLE-15.6-2026-4101\nopenSUSE-SLE-15.6-2026-4120\n"
-	if r := pkgSecParse("s1", &sshx.RunResult{Stdout: zy}, false); !r.SecurityNotices || r.Count != 2 || r.Security[0].Name != "openSUSE-SLE-15.6-2026-4101" || len(r.Warnings) != 0 {
+	if r, _ := pkgSecParse(&sshx.RunResult{Stdout: zy}, false); !r.SecurityNotices || r.Count != 2 || r.Security[0].Name != "openSUSE-SLE-15.6-2026-4101" || len(r.Warnings) != 0 {
 		t.Errorf("zypper: %+v", r)
 	}
 }
