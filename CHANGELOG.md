@@ -9,6 +9,14 @@ its highlights; the sections below them give the details. Versions follow
 
 - `copy --sync --delete` on macOS could delete the file it had just written when a source name and a local name put U+0345 (the combining iota subscript) and an accent in a different order (`α` then U+0345 then an acute accent, beside `α` then the accent then U+0345): macOS takes them as one file, and komando took them as two. Names are now put in one spelling before case is folded.
 - On Windows, `copy --sync --delete` could delete the file it had just written when a source name had a dot or space at the end of a part (`dir./x.txt` is written as `dir/x.txt`). `--delete` now keeps a file whose name is a source name that way, on every system, and a source with two such names stops a sync into a folder on Windows (`CASE_NAME_CONFLICT`) before anything is copied or deleted.
+### Fixed
+
+- The refusals of `--ask-password` and `--ask-psk` no longer name a flag that does not exist (`--password-ref`, `--psk-ref`) or a `credential:NAME` form the flag does not take: given together with the flag that takes a saved secret, on an edit, the refusal names `--credential` or `--psk-credential`; the hints of the refusals when nobody can type the password and when the secret's name is already taken name the same flag and the name alone. A refusal of `--credential` together with `--unset credential` (and of the other credential flags) names the flags as typed.
+
+### Security
+
+- Hardening of the agent guard (`komando guide guard`). Update every computer where an AI agent works with komando. The guard treats a run of komando through `sudo` or `doas` (directly, or through a shell or another program `sudo` or `doas` starts) as running without the variables that mark an AI agent, unless it can prove they are kept: `sudo -E` or `sudo --preserve-env` with no list, and no `-i`. It also reads the word after `env -P`, `-L` and `-U` (macOS) as that option's value, not as the program. It may refuse a few command lines it let through before; run komando without `sudo`, which it does not need on this computer.
+- The agent guard reads a relative name from the folder the shell is really in after each form of a directory command, also one with an option or a program in front of it. After a directory command whose folder it cannot know, it refuses a relative name with a protected part that a command reads, as it already did for one a command writes.
 
 ## [0.18.0] - 2026-11-30
 

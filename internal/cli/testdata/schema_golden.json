@@ -22104,7 +22104,7 @@
         "code": "SECRET_EXISTS",
         "exit": 8,
         "example": "secret … is used by … already; --ask-password and --ask-psk do not replace it",
-        "hint": "use it with --… …, or store this one under another name: `komando credential password add NAME`, then --… credential:NAME"
+        "hint": "use it with …, or store this one under another name: `komando credential password add NAME`, then …"
       },
       {
         "code": "SECRET_IN_ARGS",

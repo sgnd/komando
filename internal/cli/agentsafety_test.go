@@ -251,12 +251,13 @@ func TestGuardCwdAndGlobs(t *testing.T) {
 		{"Bash", "", map[string]any{"command": "cat .e*"}, true},
 		{"Bash", "", map[string]any{"command": "cat ~/.{komando,x}/state.json"}, true},
 		{"Bash", "", map[string]any{"command": "cat ${HOME}/.komando/state.json"}, true},
+		{"Bash", "", map[string]any{"command": "cd - && cat state.json"}, true}, // komando's data, if cd - leads to it
 		// not secrets
 		{"Bash", "", map[string]any{"command": "cat ~/.ssh/*.pub"}, false},
 		{"Bash", "", map[string]any{"command": "cat ~/.komando/keys/*.pub"}, false},
 		{"Bash", "/Users/me/code/app", map[string]any{"command": "cat *.go && grep -rn TODO *"}, false},
 		{"Bash", "/Users/me/code/app", map[string]any{"command": "cd src && cat main.go"}, false},
-		{"Bash", "", map[string]any{"command": "cd - && cat state.json"}, false},
+		{"Bash", "", map[string]any{"command": "cd - && cat main.go"}, false},
 		{"Bash", "", map[string]any{"command": "grep -E 'a.*b' notes.txt"}, false},
 		{"Grep", "", map[string]any{"path": "/Users/me/code", "glob": "*.go"}, false},
 	}
