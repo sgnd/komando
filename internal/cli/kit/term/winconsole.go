@@ -1,6 +1,10 @@
 package term
 
-import "time"
+import (
+	"os"
+	"time"
+	"unicode/utf16"
+)
 
 // The input of the interactive screen on a Windows console. The logic is
 // here and has no Windows code in it, so a fake console tests it on every
@@ -18,6 +22,10 @@ import "time"
 // in the queue. That keeps the promise of the screen: no read is left on
 // the console after Restore, and the question a command asks next gets
 // every key typed after the screen closed.
+//
+// Text is read as UTF-16 (ReadConsoleW) and converted here, so it does not
+// depend on the console's code page: a character outside the basic plane
+// is two units, joined before the decoder sees it.
 
 // The console input mode flags (the values of the Windows console API).
 const (
@@ -31,9 +39,6 @@ const (
 	consExtendedFlags  = 0x0080 // needed for quick edit to be set off
 	consVTInput        = 0x0200 // keys come as escape sequences
 )
-
-// cpUTF8 is the code page the screen reads text in.
-const cpUTF8 = 65001
 
 // rawInputMode is the input mode of the screen, from the mode the console
 // had: no line editing, no echo, no Ctrl-C handling by the console (Ctrl-C
@@ -60,8 +65,6 @@ const (
 type consoleDevice interface {
 	InputMode() (uint32, error)
 	SetInputMode(uint32) error
-	CodePage() (uint32, error)
-	SetCodePage(uint32) error
 	// Pending is the kind of each record in the input queue, first first,
 	// without taking any (it may give only the first records).
 	Pending() ([]consoleEventKind, error)
@@ -70,47 +73,40 @@ type consoleDevice interface {
 	// WaitInput waits until the queue holds a record of any kind, for at
 	// most d (d < 0: no limit). False means the time ran out.
 	WaitInput(d time.Duration) (bool, error)
-	// ReadInput reads waiting characters. It blocks when the first record
-	// in the queue is not a character: callers check first.
-	ReadInput(b []byte) (int, error)
+	// ReadChars reads waiting characters as UTF-16 units. It blocks when
+	// the first record in the queue is not a character: callers check
+	// first. Zero units and no error: the console closed.
+	ReadChars(u []uint16) (int, error)
 	WindowSize() (w, h int, err error)
 }
 
 // winConsole is a console held in raw mode for the screen.
 type winConsole struct {
-	dev       consoleDevice
-	savedMode uint32
-	savedCP   uint32
-	cpChanged bool
-	done      bool
+	dev        consoleDevice
+	savedMode  uint32
+	restoreOut func() // puts the output mode back
+	done       bool
+
+	held      uint16 // a high half of a pair, read, whose other half has not come
+	lateRsize bool   // a resize that came while a pair was completed
 }
 
-// openWinConsole puts the console in raw mode and reads text in UTF-8.
-// ErrNoScreen says the console cannot carry the screen (not a console, an
-// old one without escape sequences in, no UTF-8); it leaves the console as
-// it was, and komando asks in lines.
-func openWinConsole(dev consoleDevice) (*winConsole, error) {
+// openWinConsole puts the console in raw mode. restoreOut puts back what
+// the caller changed on the output side; it is called once, on restore,
+// and at once if the console cannot carry the screen. ErrNoScreen says it
+// cannot (not a console, an old one without escape sequences in); the
+// console is then as it was, and komando asks in lines.
+func openWinConsole(dev consoleDevice, restoreOut func()) (*winConsole, error) {
 	mode, err := dev.InputMode()
 	if err != nil {
+		restoreOut()
 		return nil, ErrNoScreen
 	}
 	if err := dev.SetInputMode(rawInputMode(mode)); err != nil {
+		restoreOut()
 		return nil, ErrNoScreen
 	}
-	c := &winConsole{dev: dev, savedMode: mode}
-	cp, err := dev.CodePage()
-	if err != nil {
-		c.restore()
-		return nil, ErrNoScreen
-	}
-	if cp != cpUTF8 {
-		if err := dev.SetCodePage(cpUTF8); err != nil {
-			c.restore()
-			return nil, ErrNoScreen
-		}
-		c.savedCP, c.cpChanged = cp, true
-	}
-	return c, nil
+	return &winConsole{dev: dev, savedMode: mode, restoreOut: restoreOut}, nil
 }
 
 // restore puts the console back as it was. The second call does nothing.
@@ -120,9 +116,7 @@ func (c *winConsole) restore() {
 	}
 	c.done = true
 	_ = c.dev.SetInputMode(c.savedMode)
-	if c.cpChanged {
-		_ = c.dev.SetCodePage(c.savedCP)
-	}
+	c.restoreOut()
 }
 
 // wait waits until a character can be read or the window changed size, for
@@ -131,6 +125,15 @@ func (c *winConsole) restore() {
 // resize is reported before the characters behind it, which stay in the
 // queue for the next wait.
 func (c *winConsole) wait(d time.Duration) (ready, resized bool, err error) {
+	if c.lateRsize {
+		c.lateRsize = false
+		return false, true, nil
+	}
+	return c.poll(d)
+}
+
+// poll is wait without the resize kept from a read.
+func (c *winConsole) poll(d time.Duration) (ready, resized bool, err error) {
 	var deadline time.Time
 	if d >= 0 {
 		deadline = time.Now().Add(d)
@@ -164,14 +167,68 @@ func (c *winConsole) wait(d time.Duration) (ready, resized bool, err error) {
 				return false, false, nil
 			}
 		}
-		if _, err := c.dev.WaitInput(left); err != nil {
+		woke, err := c.dev.WaitInput(left)
+		if err != nil {
 			return false, false, err
+		}
+		if !woke {
+			return false, false, nil // the time ran out
 		}
 	}
 }
 
-// read reads the characters that wait. Call it only after wait said ready.
-func (c *winConsole) read(b []byte) (int, error) { return c.dev.ReadInput(b) }
+// read reads the characters that wait, as UTF-8. Call it only after wait
+// said ready. Zero bytes and no error: the console closed. A high half of
+// a pair at the end of a read waits for its other half (a short time: it
+// comes with the same key); if it does not come, it is a replacement
+// character, so the screen never ends on half a character.
+func (c *winConsole) read(b []byte) (int, error) {
+	units := make([]uint16, max(len(b)/3, 2))
+	for {
+		n, err := c.dev.ReadChars(units)
+		if err != nil || n == 0 {
+			return 0, err
+		}
+		u := units[:n]
+		if c.held != 0 {
+			u = append([]uint16{c.held}, u...)
+			c.held = 0
+		}
+		if last := u[len(u)-1]; utf16.IsSurrogate(rune(last)) && last < 0xdc00 {
+			c.held, u = last, u[:len(u)-1]
+		}
+		if len(u) > 0 {
+			return copy(b, string(utf16.Decode(u))), nil
+		}
+		// only a high half so far: wait for the other half
+		ready, err := c.charWaiting(EscWait)
+		if err != nil {
+			return 0, err
+		}
+		if !ready {
+			c.held = 0
+			return copy(b, "\ufffd"), nil
+		}
+	}
+}
+
+// charWaiting waits up to d for a character, keeping a resize that comes
+// meanwhile for the next wait.
+func (c *winConsole) charWaiting(d time.Duration) (bool, error) {
+	deadline := time.Now().Add(d)
+	for {
+		ready, resized, err := c.poll(max(time.Until(deadline), 0))
+		if resized {
+			c.lateRsize = true
+		}
+		if err != nil || ready {
+			return ready, err
+		}
+		if !resized || time.Now().After(deadline) {
+			return false, nil
+		}
+	}
+}
 
 // size is the window's width and height; 0, 0 when it cannot be read.
 func (c *winConsole) size() (w, h int) {
@@ -180,4 +237,15 @@ func (c *winConsole) size() (w, h int) {
 		return 0, 0
 	}
 	return w, h
+}
+
+// watchEnd ends the screen on a signal: restore puts the console back
+// first, then end ends the process. A stop ends the watcher with neither.
+func watchEnd(sigs <-chan os.Signal, stop <-chan struct{}, restore func(), end func(os.Signal)) {
+	select {
+	case <-stop:
+	case sig := <-sigs:
+		restore()
+		end(sig)
+	}
 }

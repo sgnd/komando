@@ -16,10 +16,9 @@ import (
 // logic is in winconsole.go), what puts the output mode back, and the
 // signals it watches.
 type screenSys struct {
-	con        *winConsole
-	restoreOut func()
-	sigs       chan os.Signal
-	stop       chan struct{}
+	con  *winConsole // it also puts the output mode back
+	sigs chan os.Signal
+	stop chan struct{}
 }
 
 // outFile is the file the screen draws on: out when it is a file, else
@@ -48,12 +47,11 @@ func (s *Screen) open() error {
 	if !ok {
 		return ErrNoScreen
 	}
-	con, err := openWinConsole(&realConsole{in: windows.Handle(s.in.Fd()), out: windows.Handle(out.Fd())})
+	con, err := openWinConsole(&realConsole{in: windows.Handle(s.in.Fd()), out: windows.Handle(out.Fd())}, restoreOut)
 	if err != nil {
-		restoreOut()
 		return err
 	}
-	s.sys = screenSys{con: con, restoreOut: restoreOut, sigs: make(chan os.Signal, 4), stop: make(chan struct{})}
+	s.sys = screenSys{con: con, sigs: make(chan os.Signal, 4), stop: make(chan struct{})}
 	s.raw = true
 	_, _ = io.WriteString(s.out, screenOn)
 	signal.Notify(s.sys.sigs, os.Interrupt, syscall.SIGTERM)
@@ -63,14 +61,7 @@ func (s *Screen) open() error {
 
 // watch ends the screen on a signal: the console is put back first, then
 // the process ends.
-func (sys *screenSys) watch(s *Screen) {
-	select {
-	case <-sys.stop:
-	case sig := <-sys.sigs:
-		s.Restore()
-		endOnSignal(sig)
-	}
-}
+func (sys *screenSys) watch(s *Screen) { watchEnd(sys.sigs, sys.stop, s.Restore, endOnSignal) }
 
 // restore puts the console back and stops watching signals. Called with
 // s.mu held, once.
@@ -78,7 +69,6 @@ func (sys *screenSys) restore(s *Screen) {
 	signal.Stop(sys.sigs)
 	close(sys.stop)
 	sys.con.restore()
-	sys.restoreOut()
 }
 
 func (sys *screenSys) wait(s *Screen, d time.Duration) (ready, resized bool, err error) {

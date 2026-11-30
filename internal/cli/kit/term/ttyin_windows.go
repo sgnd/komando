@@ -11,6 +11,7 @@ import (
 // The console calls golang.org/x/sys/windows does not wrap.
 var (
 	procPeekConsoleInputW = windows.NewLazySystemDLL("kernel32.dll").NewProc("PeekConsoleInputW")
+	procReadConsoleInputW = windows.NewLazySystemDLL("kernel32.dll").NewProc("ReadConsoleInputW")
 )
 
 // inputRecord is the console's INPUT_RECORD with its KEY_EVENT_RECORD.
@@ -44,7 +45,7 @@ func TypedAhead(fd int) int {
 	}
 	n := 0
 	for _, e := range recs[:got] {
-		if e.eventType == keyEvent && e.keyDown != 0 && e.char != 0 {
+		if classify(e) == eventChar {
 			n += max(int(e.repeatCount), 1)
 		}
 	}

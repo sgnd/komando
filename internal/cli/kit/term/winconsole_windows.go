@@ -9,8 +9,6 @@ import (
 	"golang.org/x/sys/windows"
 )
 
-var procReadConsoleInputW = windows.NewLazySystemDLL("kernel32.dll").NewProc("ReadConsoleInputW")
-
 const (
 	windowBufferSizeEvent = 0x0004
 	waitTimeout           = 0x00000102
@@ -32,10 +30,6 @@ func (c *realConsole) InputMode() (uint32, error) {
 }
 
 func (c *realConsole) SetInputMode(m uint32) error { return windows.SetConsoleMode(c.in, m) }
-
-func (c *realConsole) CodePage() (uint32, error) { return windows.GetConsoleCP() }
-
-func (c *realConsole) SetCodePage(cp uint32) error { return windows.SetConsoleCP(cp) }
 
 func (c *realConsole) Pending() ([]consoleEventKind, error) {
 	var total uint32
@@ -99,9 +93,12 @@ func (c *realConsole) WaitInput(d time.Duration) (bool, error) {
 	return ev != waitTimeout, nil
 }
 
-func (c *realConsole) ReadInput(b []byte) (int, error) {
+// ReadChars reads waiting characters as UTF-16 units. ReadConsoleW, not
+// ReadFile: the units do not depend on the console's code page, and a
+// character outside the basic plane is not cut.
+func (c *realConsole) ReadChars(u []uint16) (int, error) {
 	var n uint32
-	err := windows.ReadFile(c.in, b, &n, nil)
+	err := windows.ReadConsole(c.in, &u[0], uint32(len(u)), &n, nil)
 	return int(n), err
 }
 
