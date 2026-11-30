@@ -9,7 +9,7 @@ its highlights; the sections below them give the details. Versions follow
 
 ### Fixed
 
-- `--ask-password` given together with `--credential` on an edit is refused with a hint that no longer names a flag that does not exist (`--password-ref`): it names `--credential`.
+- The refusals of `--ask-password` and `--ask-psk` no longer name a flag that does not exist (`--password-ref`, `--psk-ref`) or a `credential:NAME` form the flag does not take: given together with the flag that takes a saved secret, on an edit, the refusal names `--credential` or `--psk-credential`; the hints of the refusals when nobody can type the password and when the secret's name is already taken name the same flag and the name alone. A refusal of `--credential` together with `--unset credential` (and of the other credential flags) names the flags as typed.
 
 ## [0.18.0] - 2026-11-30
 
