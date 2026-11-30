@@ -703,7 +703,7 @@ exception, and its variable counts only as a whole word: `$n`, `${n}`
 or `"$n"`, not `down$n`) and no command sets a variable (`printf -v`, `read`,
 `mapfile`): write the words out in full. A name inside `${...}` or
 backticks counts as named on the line. A repository given to `gh` with
-`-R` or `--repo`, written out as `OWNER/REPO` or `HOST/OWNER/REPO` in a
+`-R` (or its long form), written out as `OWNER/REPO` or `HOST/OWNER/REPO` in a
 `gh` command whose group and verb are written out and that writes no
 local file, names no file, so a variable on that line is read as written like any
 other value (a flag it holds, as in `gh issue develop 1 $X`, is not
