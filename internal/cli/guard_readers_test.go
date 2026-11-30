@@ -497,18 +497,91 @@ func TestKomandoSlugLinesStayAllowed(t *testing.T) {
 
 // The loop exception is narrow: only a plain $n or ${n} of a loop over
 // plain words. Everything else with a $ is read as written and refused
-// for a line that names komando.
+// for a line that names a file called komando (/tmp/x/komando; a repo
+// slug names no file, TestKomandoRepoSlugNamesNoFile).
 func TestKomandoLoopExceptionIsNarrow(t *testing.T) {
 	home, _ := komandoMissingHome(t)
+	const named = `; cat /tmp/x/komando`
 	checkLines(t, home, home, []string{
-		`for O in -O; do gh release download v1 $O ~/bin/komando; done`, // a flag in the list
-		`for O in $FLAGS; do gh pr view 1 -R sgnd/komando $O; done`,     // an expansion in the list
-		`for O in 'download -O'; do gh release $O ~/bin/komando; done`,  // a list word with a space is split by the shell
-		`for n in 1 2; do gh pr view ${n:-3} -R sgnd/komando; done`,     // a modifier
-		`for n in 1 2; do gh pr view $m -R sgnd/komando; done`,          // another variable
-		`for n in 1 2; do gh pr view $n$m -R sgnd/komando; done`,        // a nested expansion
-		`for n in download; do gh release $n v1 -R sgnd/komando; done`,  // a gh word that writes
-		`for n in 'a*'; do gh pr view $n -R sgnd/komando; done`,         // a glob
-		`gh pr view $PR -R sgnd/komando`,                                // no loop at all
+		`for O in -O; do gh release download v1 $O ~/bin/komando; done`,      // a flag in the list
+		`for O in $FLAGS; do gh pr view 1 -R sgnd/sso $O` + named + `; done`, // an expansion in the list
+		`for O in 'download -O'; do gh release $O ~/bin/komando; done`,       // a list word with a space is split by the shell
+		`for n in 1 2; do gh pr view ${n:-3} -R sgnd/sso` + named + `; done`, // a modifier
+		`for n in 1 2; do gh pr view $m -R sgnd/sso` + named + `; done`,      // another variable
+		`for n in 1 2; do gh pr view $n$m -R sgnd/sso` + named + `; done`,    // a nested expansion
+		`for n in download; do gh release $n v1 -R sgnd/komando; done`,       // a gh word that writes
+		`for n in 'a*'; do gh pr view $n -R sgnd/sso` + named + `; done`,     // a glob
+		`gh pr view $PR -R sgnd/sso` + named,                                 // no loop at all
+	}, true)
+	// the same line with a plain loop stays allowed: the refusals above are the expansions'
+	checkLines(t, home, home, []string{`for n in 1 2; do gh pr view $n -R sgnd/sso` + named + `; done`}, false)
+}
+
+// A repository given to gh with -R or --repo, written out as OWNER/REPO or
+// HOST/OWNER/REPO, names no file: a line that holds one and a variable is
+// read like any other line. These are lines agents run every day.
+func TestKomandoRepoSlugNamesNoFile(t *testing.T) {
+	home, _ := komandoMissingHome(t)
+	checkLines(t, home, home, []string{
+		`gh pr view $PR -R sgnd/komando`,
+		`gh pr checks "$PR" -R sgnd/komando`,
+		`gh pr view "${PR}" -R sgnd/komando --json state`,
+		`gh run view $RUN_ID --log-failed -R sgnd/komando`,
+		`gh pr list -R sgnd/komando --search "author:$USER"`,
+		`gh release view v$VER -R sgnd/komando`,
+		`gh workflow run ci.yml -R sgnd/komando --ref $BRANCH`,
+		`gh pr diff $N -R sgnd/komando | head -50`,
+		`echo $HOME; gh pr list -R sgnd/komando`,
+		`gh pr view ${PR:-785} -R sgnd/komando`,
+		// the other spellings of the flag, a host, quotes
+		`gh pr view $PR --repo sgnd/komando`,
+		`gh pr view $PR --repo=sgnd/komando`,
+		`gh pr view $PR -Rsgnd/komando`,
+		`gh pr view $PR -R=sgnd/komando`,
+		`gh pr view $PR -R github.com/sgnd/komando`,
+		`gh pr view $PR -R 'sgnd/komando'`,
+		`gh pr list -R sgnd/komando --json number; gh pr view $PR -R sgnd/komando`,
+	}, false)
+}
+
+// The slug rule is narrow: only gh's own -R and --repo, only a value
+// written out as [HOST/]OWNER/REPO, only in a gh command whose group and
+// verb are written out and that only reads, and only when the line names
+// the word nowhere else. Every other line that names a file called komando
+// is judged as before.
+func TestKomandoRepoSlugIsNarrow(t *testing.T) {
+	home, _ := komandoMissingHome(t)
+	checkLines(t, home, home, []string{
+		// a gh form that writes keeps the word a path
+		`gh release download v1 -O $D/komando -R sgnd/komando`,
+		`gh release download v1 -O ~/bin/komando -R sgnd/komando`,
+		`gh release download v1 -D ~/bin -R sgnd/komando`,
+		`gh release download v1 -D $D -R sgnd/komando`,
+		`gh release download v1 --dir=$D -R sgnd/komando`,
+		`gh release download v1 $V -R sgnd/komando`, // $V may hold -O and a path
+		`gh run download $RUN -R sgnd/komando`,
+		// a group or a verb in a variable
+		`gh release $A v1 -R sgnd/komando`,
+		`gh $G view 1 -R sgnd/komando`,
+		// not a slug
+		`gh pr view $PR -R ./sgnd/komando`,
+		`gh pr view $PR -R /sgnd/komando`,
+		`gh pr view $PR -R ../sgnd/komando`,
+		`gh pr view $PR -R a/b/sgnd/komando`,
+		`gh pr view $PR -R ~/sgnd/komando`,
+		`gh pr view $PR -R $O/komando`,
+		`gh pr view $PR -R "$O/komando"`,
+		`gh pr view $PR -R s?nd/komando`,
+		`gh pr view $PR -R {sgnd,x}/komando`,
+		// another program's -R
+		`git diff -R sgnd/komando $X`,
+		// the same word elsewhere on the line
+		`gh pr view $PR -R sgnd/komando; cp /bin/true sgnd/komando`,
+		// the five forms, with a slug on the line
+		`printf -v A %s download; printf -v O %s -O; gh release $A v1 $O ~/bin/komando -R sgnd/komando`,
+		`gh release ${A:-download} v1 ${O:--O} ~/bin/komando -R sgnd/komando`,
+		`git log ${O:---output=~/bin/komando} -1; gh pr view 1 -R sgnd/komando`,
+		`gh release {download,} v1 {-O,} ~/bin/komando -R sgnd/komando`,
+		`gh release down?oad v1 -? ~/bin/komando -R sgnd/komando`,
 	}, true)
 }

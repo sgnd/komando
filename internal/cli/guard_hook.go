@@ -632,7 +632,7 @@ func checkSelfWrite(cl *call, line, seg, base string, args []string, home, cwd, 
 		if off >= 0 && globs[off+i] {
 			why = guardGlobWhy(cl, a, home, cwd)
 		}
-		if why != "" && !(why == komandoNamedWhy && komandoWordHarmless(line, p)) {
+		if why != "" && !(why == komandoNamedWhy && (komandoWordHarmless(line, p) || ghSlugOnly(line, a))) {
 			d := refuseSelf(a, why)
 			d.Reason += valueHint(line, why)
 			return d
@@ -778,7 +778,7 @@ func checkGuardFileNamed(cl *call, line, whole, base string, args []string, home
 			w = strings.ReplaceAll(w, `\`, "/")
 		}
 		p := guardPathAt(cl, w, home, cwd)
-		if why := guardSelfWhy(p); why != "" && !(why == komandoNamedWhy && komandoWordHarmless(whole, p)) {
+		if why := guardSelfWhy(p); why != "" && !(why == komandoNamedWhy && (komandoWordHarmless(whole, p) || ghSlugOnly(whole, m[1]))) {
 			d := refuse(m[1], why)
 			d.Reason += valueHint(whole, why)
 			return d
