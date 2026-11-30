@@ -51,8 +51,10 @@ func checkTool(cl *call, tool string, in map[string]any, home, cwd string) guard
 		if why := guardSelfWhy(guardPathAt(cl, p, home, cwd)); tool != "Read" && why != "" {
 			return deny("%s is %s; an AI agent does not change it: %s", p, why, selfWayOut(why))
 		}
-		if why := homeWriteWhy(cl, p, home, cwd, false); tool != "Read" && why != "" {
-			return refuseHomeWrite(p, why)
+		if tool != "Read" {
+			if why := homeWriteWhy(cl, p, home, cwd, false); why != "" {
+				return refuseHomeWrite(p, why)
+			}
 		}
 	case "Grep", "Glob":
 		if why := secretWord(cl, str("path"), home, cwd, false); why != "" {
