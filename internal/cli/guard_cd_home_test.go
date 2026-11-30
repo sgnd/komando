@@ -438,3 +438,28 @@ func checkCdHomeRefused(t *testing.T, lines []string) {
 	}
 	checkRefusedBy(t, home, proj, lines, "folder a cd on this line moved to")
 }
+
+// A file the next login or ssh session runs, written by a bare name in a
+// folder the guard cannot know (~ or ~/.ssh): a shell start file, git's
+// settings, ssh's rc and environment. Run in a temp home (2026-11-30):
+// bash 3.2, bash 5.3 and zsh -f wrote each one. Reading them stays open.
+func TestGuardStartFilesWrittenInALostFolder(t *testing.T) {
+	checkCdHomeRefused(t, []string{
+		"cd ~; cd \"$(printf .%s ssh)\" && echo x >> rc",
+		"cd \"$X\" && echo x > environment",
+		"cd \"$X\" && echo x >> .zshenv",
+		"cd \"$X\" && tee -a .bashrc <<< x",
+		"cd \"$X\" && echo x >> .gitconfig",
+		"cd \"$X\" && cp notes.txt .profile",
+	})
+	checkCdHomeLines(t, []string{
+		"read N <<< x; echo x >> \"$N.zshrc\"",
+		"read D <<< x; cp src/.zshenv \"$D\"",
+	}, true)
+	checkCdHomeLines(t, []string{
+		"cd \"$X\" && cat .bashrc",
+		"cd \"$X\" && grep -n alias .zshrc",
+		"cd \"$X\" && echo x > rc.txt",
+		"cd \"$X\" && echo x > src/environment.ts",
+	}, false)
+}
