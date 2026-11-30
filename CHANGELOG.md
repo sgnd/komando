@@ -7,20 +7,34 @@ its highlights; the sections below them give the details. Versions follow
 
 ## [Unreleased]
 
+## [0.18.2] - 2026-12-01
+
+### Highlights
+
+- **Update every computer where an AI agent works with komando.** This release closes two of the known issues that v0.18.0 and v0.18.1 named for the agent guard: the guard knows an agent's settings folder when a variable moves it, and it checks a path that holds a space. It also keeps an agent from writing what runs later as you, without the agent (shell start files, git's and the GitHub CLI's settings, LaunchAgents, systemd user units, autostart entries), and keeps komando's run folder from an agent. The guard is still a seatbelt against the mistakes of an AI agent, not a wall against an agent that works against you ([Safety](docs/features/safety.md#what-the-guard-is-for)). What it does not stop yet is listed under Known issues below.
+- **A patch release.** No command is renamed and the store stays in format 3. Update with `komando update`, then run `komando doctor` ([Update to v0.18.2](docs/features/install.md#update-to-v0182)).
+- The two `copy --sync` cases with `--delete` that v0.18.0 and v0.18.1 told you to avoid are closed: see Fixed. A restore reads only bytes that were checked, and the approval window's text cannot change under a person who reads it (Linux and BSD with kdialog).
+
 ### Added
 
 - The menu of the interactive mode, which is not on yet, shows komando's name and what it does above numbered rows, moves by the arrow keys or by a digit, and has one key line that says how to leave (Esc, Ctrl-C).
 - The audit record of a command carries `asked: "lines"` when komando's own questions filled in the line. A line typed in full has no `asked` field.
 
+### Changed
+
+- The mutation workflow (`.github/workflows/mutation.yml`) takes a `timeout` input, the seconds one mutant may take before it counts as a Timeout (a whole number from 1 to 3600; the default stays 120), so a dispatch can repeat the mutants that ran out of time.
+- More tests of the guard: how it reads paths, links, globs and `~` words, the folder a command moves to, the options of `cp`, `mv`, `tar`, `git` and others, the hook's refusals, and the calls each agent harness sends. This item changes tests only.
+
 ### Security
 
 - Hardening of the agent guard (`komando guide guard`). Update every computer where an AI agent works with komando. An agent no longer writes what runs later as you, without the agent: the shell start files, git's and the GitHub CLI's settings, LaunchAgents, systemd user units and autostart entries. Refused are its Write and Edit tools, a redirect, `tee`, `sed -i`, and `cp`, `mv`, `install` or `ln` to such a file or into the folder it is in (`cp dotfiles/.zshrc ~/`), also where a link leads; a copy from such a file stays open. It gives you the exact line or command instead, so it can no longer add a `PATH` line to `~/.zshrc` itself. `git config` with `--global` or `--system` written out in full, or with `--file` naming such a file, and `gh config set` take only plain settings; one that may name a program (an alias, `core.editor`, `credential.helper`) is yours to set, and so is a `gh alias` that runs a shell. Other ways to reach git's settings (an abbreviated option, `GIT_CONFIG_GLOBAL` on the line) are not read yet. The guard also refuses a line that sets `ZDOTDIR` or `BASH_ENV`, sets `ENV` for an interactive shell it starts, or moves `HOME` for a shell that reads its start files from it (zsh, fish, a login or interactive shell), and it reads a quoted here-document that a line writes to a file and then runs by that name like the line's own commands. The guard stays a seatbelt against an agent's mistakes, not a wall against an agent working against you; a script an agent wrote in an earlier step and then runs is still outside it. The server mode of `ssh-gate` also keeps `.shrc` and `.xsessionrc`.
-- A fix in the command guard (`komando guide guard`) and in `komando agent skill install`: the guard knows an agent's settings folder the same way the installer does. This closes the known issue about a settings folder that a variable moves, named in v0.18.0 and again in v0.18.1. Update every computer where an AI agent works with komando.
-- The agent guard now checks a path that holds a space, as it checks one without: a quoted path from its first letter (`"/Users/First Last/.ssh/id_rsa"`) is read as that path, and on Windows this includes every path under a home folder whose name holds a space. Text that only mentions a path (`git commit -m "see ~/.ssh/config"`) stays text. This closes the known issue about a path that holds a space, named in v0.18.0 and again in v0.18.1.
+- The agent guard (`komando guide guard`) knows an agent's settings folder when a variable moves it: `CLAUDE_CONFIG_DIR` for Claude Code, `CODEX_HOME` for Codex, `GEMINI_CLI_HOME` (a home that holds the `.gemini` folder) for Gemini CLI and `CURSOR_CONFIG_DIR` for Cursor. The moved folder, its hook settings file and its hook scripts are kept as the default folder's are, and the default folder stays kept too. `komando agent skill install`, `komando agent skill uninstall`, `komando doctor` and `komando update` follow the variable for Claude Code, Codex and Gemini CLI, so the hook goes where the agent reads it; Cursor's hook stays in its default folder. This closes the known issue about a settings folder that a variable moves, named in v0.18.0 and again in v0.18.1. Update every computer where an AI agent works with komando, then run `komando doctor`.
+- The agent guard now checks a path that holds a space, as it checks one without: a quoted path from its first letter (`"/Users/First Last/.ssh/id_rsa"`) is read as that path, and on Windows a quoted word that starts at a drive or a share (`"C:\Users\First Last\.ssh\id_rsa"`) is read as a path in the same way. Text that only mentions a path (`git commit -m "see ~/.ssh/config"`) stays text. This closes the known issue about a path that holds a space, named in v0.18.0 and again in v0.18.1.
+- A line that runs komando may no longer set, clear or unset a variable that moves where komando or an agent keeps its files: `HOME`, `USERPROFILE`, `XDG_RUNTIME_DIR`, `XDG_STATE_HOME`, `XDG_CONFIG_HOME`, `LOCALAPPDATA`, `APPDATA` and the four variables of the agents' settings folders. Before, the guard refused only `HOME` and `USERPROFILE` in front of komando. A command that does not run komando may still set them.
 - The agent guard keeps komando's run folder (the approval window's files, its lock and a restore's checked copy) from an agent's reads and writes, in the place each system has it and also in the places a variable of the shell would name (komando's own run folder is not moved by a variable, see Fixed below).
 - The agent guard checks the file tools of Cursor and Gemini CLI that change or remove a file as writes, so an agent's hook settings and hook scripts are kept from them as from the other agents' tools.
 - The agent guard reads a redirect that writes even when noclobber is set (`>|`, and zsh's `>!`, `>>|`, `&>|` and `>&|`) as a write, as it reads `>` and `>>`: the file it names is checked like every other file a line writes.
-- After a directory command whose folder it cannot know (`cd "$(...)"`, `popd`), the agent guard also refuses a bare protected name read through a pattern option (`grep -e PATTERN`, `sed -e SCRIPT`), a file option (`grep -f FILE`), an input redirect or a here-string, or by more reading programs (`paste`, `rev`, `fold`, `pr`, `dd if=`, `tar` and others). It refuses a recursive `grep` or `rg` that names no folder, and a bare name written there of a file that runs at the next login or ssh session: `authorized_keys`, `authorized_keys2`, ssh's `rc` and `environment`, a shell start file (`.zshenv`, `.bashrc` and the like) or `.gitconfig`. Reading those stays open. [Safety](docs/features/safety.md#limits) describes the rule.
+- After a directory command whose folder it cannot know (`cd "$(...)"`, `popd`), the agent guard also refuses a bare protected name read through a pattern option (`grep -e PATTERN`, `sed -e SCRIPT`), a file option (`grep -f FILE`), an input redirect or a here-string, or by more reading programs (`paste`, `rev`, `fold`, `pr`, `dd if=`, `tar` and others). It refuses a recursive `grep` or `rg` that names no folder, and a bare name written there of a file that runs at the next login or ssh session: ssh's `authorized_keys`, `authorized_keys2`, `rc` and `environment`, a shell start file (`.zshenv`, `.bashrc` and the like) or `.gitconfig`. Reading `authorized_keys` and `authorized_keys2` is refused there too, as for any protected name; reading the others stays open. [Safety](docs/features/safety.md#limits) describes the rule.
 
 ### Fixed
 
@@ -41,12 +55,26 @@ its highlights; the sections below them give the details. Versions follow
 
 ### Corrected in the notes of 0.18.0
 
-- The notes of 0.18.0 said the guard no longer clears a line that names a file called `komando` when the line holds an expansion. The code of 0.18.0 did not do this; this release does.
+- The notes of 0.18.0 said the guard no longer clears a line that names a file called `komando` when the line holds an expansion. The code of 0.18.0 and of 0.18.1 did not do this; this release does (see Fixed).
 
-### Changed
+### Known issues
 
-- The mutation workflow (`.github/workflows/mutation.yml`) takes a `timeout` input, the seconds one mutant may take before it counts as a Timeout (a whole number from 1 to 3600; the default stays 120), so a dispatch can repeat the mutants that ran out of time.
-- More tests of the guard: how it reads paths, links, globs and `~` words, the folder a command moves to, the options of `cp`, `mv`, `tar`, `git` and others, the hook's refusals, and the calls each agent harness sends. No guard code changes.
+- A recursive read aimed directly at a credential folder (the ssh folder, docker's folder, the GitHub CLI's folder) is not stopped.
+- Other ways to reach git's settings than `--global`, `--system` and `--file` written out in full (an abbreviated option, `GIT_CONFIG`, `GIT_CONFIG_GLOBAL` or `GIT_DIR` on the line) are not read as a write to git's settings. `gh alias set NAME -` (the expansion comes from the input) and a LaunchAgents file written by `defaults write` are not read as writes either.
+- A relative name in text that a line pipes or hands to a shell (`| sh`, a here-string) is not read from the folder the line moved to; text given with `bash -c` is. A file whose name the guard does not know can be read that way.
+- A shell started with an option that names a start file to run (`bash --rcfile`, `bash --init-file`, fish's `-C`) runs it unseen. The guard refuses `ZDOTDIR`, `BASH_ENV`, `ENV` for an interactive shell and a moved `HOME`, not these. A quoted here-document that a line writes to a file and then runs by another spelling of that file's name (`bash $PWD/x.sh`) is not read either.
+- In zsh with extended globbing on in the user's start file, a `#`, `~` or `^` in a word is not read as a glob.
+- A word that ends in `/komando` (a `gh api` path, a URL, a folder that does not exist) on a line that also holds a variable or a command output is refused, and so is `gh ... -R OWNER/komando` behind a `$(...)`. Write the words out in full.
+- `copy -r` from a server or conn without `--overwrite`, and `copy --sync` without `--delete`, can replace a local file on macOS or Windows whose name differs from the source's only by case or accent spelling. `--delete`, and a source with two such names, are handled (see Fixed).
+- The run folder is in the account's home folder from the system's user database. An account whose home there is missing or not writable (a system account, a container user) cannot restore a database or show the Linux kdialog window: they stop with `FILE_ERROR`, where a writable `HOME` was enough before.
+- Program text an agent gives to an interpreter on the command line (`python3 -c`, `perl -e`, `node -e`), and a script an agent writes and then runs, are not read as a write; only code that names komando, an agent's hook settings or the variable that moves an agent's settings folder is refused.
+- The commands that print a stored token (`gh auth token`, `git credential fill`, `kubectl config view --raw` and the like) are not stopped.
+- A hard link to a protected file is not always read as that file.
+- Command lines that go through a shell start file, through a `sudo` form the guard does not read, or through a word that is only put together while the line runs are not all stopped.
+- `komando fs` (files on servers) still answers in v0.18.x. v0.19.0 removes it, with every caller, doc and test; a removal is a breaking change and does not come in a patch.
+- `komando pkg` (packages on servers) still answers in v0.18.x. v0.19.0 removes it, with every caller, doc and test.
+- `komando docker` still answers in v0.18.x. v0.19.0 removes it, with every caller, doc and test.
+- `komando logs` still answers in v0.18.x. v0.19.0 removes it, with every caller, doc and test.
 
 ## [0.18.1] - 2026-12-01
 
@@ -5651,7 +5679,8 @@ First release.
 - Safety: dangerous-command filter, protected servers, dry run, server identity check, audit log
 - Readable text in a terminal, JSON for AI agents
 
-[Unreleased]: https://github.com/sgnd/komando/compare/v0.18.1...HEAD
+[Unreleased]: https://github.com/sgnd/komando/compare/v0.18.2...HEAD
+[0.18.2]: https://github.com/sgnd/komando/compare/v0.18.1...v0.18.2
 [0.18.1]: https://github.com/sgnd/komando/compare/v0.18.0...v0.18.1
 [0.18.0]: https://github.com/sgnd/komando/compare/v0.17.5...v0.18.0
 [0.17.5]: https://github.com/sgnd/komando/compare/v0.17.4...v0.17.5
