@@ -22,9 +22,13 @@ func shellHome(t *testing.T) (home, repo string) {
 
 // A folder a command moves to or reads from is read for what it is: cd and
 // pushd into a secret folder, and the folder options of tar and git, are
-// refused; the same options with an ordinary folder are not.
+// refused; the same options with an ordinary folder are not. The ordinary
+// folder is a second temp folder beside the home: /tmp holds the home when
+// the temp folders are made there (Linux), and tar into a folder that holds
+// komando's data is refused.
 func TestGuardLinesReadTheFolderACommandMovesTo(t *testing.T) {
 	home, repo := shellHome(t)
+	other := filepath.ToSlash(t.TempDir())
 	checkLines(t, home, repo, []string{
 		`cd ~/.komando`,
 		`pushd ~/.komando`,
@@ -39,13 +43,13 @@ func TestGuardLinesReadTheFolderACommandMovesTo(t *testing.T) {
 		`git -C ~/.komando log`,
 	}, true)
 	checkLines(t, home, repo, []string{
-		`cd /tmp`,
-		`pushd /tmp`,
+		`cd ` + other,
+		`pushd ` + other,
 		`cd ~ && ls`,
-		`tar -x -C /tmp`,
-		`tar --directory=/tmp -x`,
-		`tar -xf a.tar -C /tmp`,
-		`git -C /tmp status`,
+		`tar -x -C ` + other,
+		`tar --directory=` + other + ` -x`,
+		`tar -xf a.tar -C ` + other,
+		`git -C ` + other + ` status`,
 		`git -C . status`,
 	}, false)
 }

@@ -3,12 +3,16 @@ package cli
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
 // On a case-insensitive file system ~/.KOMANDO, ~/.SSH and a hook file in
 // another case are the same places; on a case-sensitive one they are other
-// names. The tests set caseFoldFS, so every system runs both.
+// names. The tests set caseFoldFS, so every system runs both. Where Go's
+// filepath.Rel itself compares names in any case (Windows), the folder
+// checks fold whatever caseFoldFS says, and that system never keeps case
+// for the guard: there the half with case kept wants them folded.
 func TestPlacesAreReadInAnyCaseWhereTheFileSystemFolds(t *testing.T) {
 	home, _ := gapHome(t)
 	komando := filepath.Join(home, ".KOMANDO", "state.json")
@@ -30,6 +34,14 @@ func TestPlacesAreReadInAnyCaseWhereTheFileSystemFolds(t *testing.T) {
 	}
 
 	withCaseFold(t, false)
+	if rel, err := filepath.Rel(strings.ToUpper(home), home); err == nil && rel == "." {
+		for _, p := range []string{komando, ssh} {
+			if why := secretPath(tcl, p, home); why == "" {
+				t.Errorf("%s: want a secret where filepath.Rel folds case", p)
+			}
+		}
+		return
+	}
 	for _, p := range []string{komando, ssh, docker} {
 		if why := secretPath(tcl, p, home); why != "" {
 			t.Errorf("%s: another name where case is kept, got %q", p, why)
