@@ -334,11 +334,11 @@ var sudoFileUse = map[string]bool{"cp": true, "mv": true, "install": true, "rm":
 	"grep": true, "shasum": true, "sha256sum": true, "touch": true, "mkdir": true, "which": true, "curl": true, "wget": true,
 	"tee": true, "dd": true}
 
-// komandoWord finds komando as a command inside a word: a word of its own
+// komandoCommand finds komando as a command inside a word: a word of its own
 // (find -exec komando, watch komando), a path to it, or a command of a
 // shell's script or python -c's code. A name in quotes, such as a file
 // name in code (open('/tmp/komando')), is not a command.
-var komandoWord = regexp.MustCompile("(^|[\\s;&|(){}<>'\"`=/])komando([\\s;&|(){}<>`]|$)")
+var komandoCommand = regexp.MustCompile("(^|[\\s;&|(){}<>'\"`=/])komando([\\s;&|(){}<>`]|$)")
 
 // sudoResets refuses komando run through by, a sudo or doas that starts
 // prog with a fresh environment: komando as prog, komando named in prog's
@@ -355,7 +355,7 @@ func sudoResets(by, prog string, args []string) guardDecision {
 		return deny("%s starts komando with a clean environment, so komando would not know that an AI agent runs it; run komando without %s (it does not need root on this computer)", by, by)
 	case strings.ContainsAny(prog, "$`") || strings.Contains(prog, unknownOutput):
 		return deny("%s starts a program the guard cannot name with a clean environment; if it is komando, komando would not know that an AI agent runs it. Name the program, and run komando without %s (it does not need root on this computer)", by, by)
-	case !sudoFileUse[base] && slices.ContainsFunc(args, komandoWord.MatchString):
+	case !sudoFileUse[base] && slices.ContainsFunc(args, komandoCommand.MatchString):
 		return deny("%s starts %s with a clean environment, and komando run through it would not know that an AI agent runs it; run komando without %s (it does not need root on this computer)", by, base, by)
 	}
 	return allow()
