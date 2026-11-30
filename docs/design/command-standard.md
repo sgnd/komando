@@ -226,7 +226,7 @@ has a flag whose usage says "installs", "deletes" or "changes"]
 
 **S-3.6** `update` at the top level takes only a version. A word that
 matches a server or conn name is a USAGE error with the hint
-`komando pkg upgrade NAME`. [code]
+`komando host ssh exec NAME --sudo -- COMMAND`. [code]
 
 ## 4. Arguments
 
@@ -439,7 +439,7 @@ including common foreign shorthands (`-n` outside its scope, `-it`, `-L`,
 `error.hint`: `server` (alias), `delete`/`remove` → `komando host ssh remove NAME`
 (or the noun in the next word), `get` → `komando list`,
 `ps` → `komando docker ps TARGET`, `kubectl` → `komando cluster kubernetes raw NAME -- ...`,
-`psql`/`mysql` → `komando database KIND query NAME`, `apt`/`yum` → `komando pkg`,
+`psql`/`mysql` → `komando database KIND query NAME`, `apt`/`yum` → `komando host ssh exec SERVER -- apt`,
 `systemctl` → `komando host ssh exec SERVER -- systemctl`; (2) edit distance 1 for words of 4 letters or
 fewer, 2 otherwise, at most 2 suggestions; (3) the hint names a command only
 when there is exactly one suggestion. [code: TestAgentGolden rows for

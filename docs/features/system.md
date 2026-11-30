@@ -152,60 +152,46 @@ dangling images, unused networks and build cache.
 
 ## Packages
 
-`pkg` works with apt, dnf, yum, apk, zypper and pacman; komando finds out
-which one each server uses.
+komando has no command for packages. Ready-made snippets read the pending
+upgrades and the security updates (they know apt, dnf, yum, apk, zypper and
+pacman, and find out which one each server uses), and the package manager
+runs through `host ssh exec`.
 
 ```bash
-komando pkg upgradable all --refresh            # refresh the package index first
-komando pkg install @web htop
+komando snippet exec pkg-upgradable web1                  # pending upgrades, and how old the package index is
+komando snippet exec pkg-security @web                    # pending security updates and each server's state
+komando snippet exec pkg-security-refresh @web            # the same, with a refreshed package index (a change)
+komando host ssh exec web1 --sudo -- apt-get install -y htop      # the server's own package manager
+komando host ssh exec web1 --sudo -- apt-get remove -y htop
 ```
 
-Typed alone, `komando pkg install` asks for the server, then the packages.
-
-```bash
-komando pkg rm web1 htop
-komando pkg installed web1 nginx openssl        # installed versions (all without names)
-komando pkg upgrade web1 --dry-run              # what would be upgraded
-komando pkg upgrade web1                        # everything, or name the packages
-komando pkg update web1                         # only refresh the package index
-```
-
-- `install` and `rm` report what changed (`changed: false` when there was
-  nothing to do). An unknown package exits 3 (`PACKAGE_NOT_FOUND`).
-- `upgradable` says how old the package index is, and suggests `--refresh`
-  when it is more than a day old. `--refresh` rewrites the server's package
-  index as root, so it is a change: on a protected server `pkg upgradable
-  --refresh` and `pkg security --refresh` need a yes, and a dry run never
-  refreshes.
+- `pkg-upgradable` says how old the package index is, and warns when it is
+  more than a day old. `pkg-security-refresh` rewrites the server's package
+  index as root, so it is a change: on a protected server it needs a yes.
 - Removing packages a server needs (openssh-server, sudo, systemd, libc
-  and the like) needs `--allow-dangerous`, however the name is written
-  (`openssh-server:amd64`, `sudo.x86_64`, `openssh.server`). On apt
-  servers, removing a package that would take one of them with it
-  (`libssl3` takes openssh-server) stops with `POLICY_BLOCKED` before
-  anything is removed.
-- Package names are exact names: no options, patterns or a trailing `-`.
-  For a local `.deb` or `.rpm`, use `komando copy` and `komando host ssh exec`.
+  and the like), or an upgrade that removes packages it does not name
+  (`dist-upgrade`, `autoremove`), stops with `POLICY_BLOCKED` until a person
+  adds `--allow-dangerous`.
+- The snippets take no package names. For a local `.deb` or `.rpm`, use
+  `komando copy` and `komando host ssh exec`.
 
 ### Security updates
 
-`pkg security` and `pkg upgrade --security` handle a patch round: only
-security updates, one server at a time, with a look at each server before
-and after.
+`pkg-security` is the first step of a patch round: it lists only the
+security updates and looks at each server. It only looks.
 
 ```bash
-komando pkg security @web --refresh              # what is pending, and each server's state
-komando pkg upgrade @web --security --dry-run    # the plan, and any stop it would hit
-komando pkg upgrade @web --security              # patch, one server at a time
-komando pkg upgrade @web --security --keep-going # do not stop at a server that changed
+komando snippet exec pkg-security-refresh @web   # what is pending, and each server's state
+komando snippet exec pkg-security @web           # the same, from the package index as it is
 ```
 
-- `pkg security` only looks. It lists the security updates (apt:
-  packages from the `-security` pocket; dnf and yum: updates with a
-  security notice; zypper: security patches; pacman: what `arch-audit`
-  names, when it is installed) and the server's state: running containers, failed
-  units, pending updates, whether a reboot is required, and services that
-  still run old code (from `needrestart` or `needs-restarting`). These
-  come from the same check as the `facts` snippet, so both say the same.
+- It lists the security updates (apt: packages from the `-security` pocket;
+  dnf and yum: updates with a security notice; zypper: security patches;
+  pacman: what `arch-audit` names, when it is installed) and the server's
+  state: running containers, failed units, pending updates, whether a reboot
+  is required, and services that still run old code (from `needrestart` or
+  `needs-restarting`). These come from the same check as the `facts`
+  snippet, so both say the same.
 - Some repositories say nothing about which update fixes a security hole:
   apk, pacman without `arch-audit`, and dnf/yum repositories without
   security notices (for example CentOS). There `security_notices` is
@@ -215,36 +201,15 @@ komando pkg upgrade @web --security --keep-going # do not stop at a server that 
   end of life the list can be empty while the server is not safe: the
   repositories publish no new fixes for it. komando then says so in
   `warnings`.
-- `pkg upgrade --security` installs only those updates. On apt servers komando uses
-  `unattended-upgrade` when it is installed (it picks security origins and
-  follows the server's own settings), otherwise `apt-get install
-  --only-upgrade` of the listed packages; changed config files are kept.
-  If the server's unattended-upgrades is set to reboot by itself, komando
-  uses apt-get instead. dnf and yum run `upgrade --security`, zypper
-  `patch --category security`. On a server without security notices, and
-  on pacman (Arch supports no partial upgrades), it stops with
-  `SECURITY_UNSUPPORTED` and changes nothing: use `komando pkg upgrade`.
-- needrestart does not restart services during the run. The result lists
-  the services that need a restart (`services_need_restart`): restart them
-  with `komando host ssh exec TARGET --sudo -- systemctl restart UNIT` when
-  it suits you.
-- After each server komando compares its state with the one before. Fewer
-  running containers, a newly failed unit or a removed essential package
-  stop the round with `UNEXPECTED_CHANGE` (exit 8); the other servers stay
-  as they are and are listed in `not_run`. komando waits up to a minute for
-  containers to come back first. `--keep-going` goes on after a failure or
-  a change.
-- komando never reboots. `reboot_required` says when a server needs one;
-  see [Reboot](#reboot).
-- The upgrade runs detached on the server, so a dropped connection does not
-  break it halfway. `--security` waits up to 30 minutes per server; `--timeout`
-  changes that. After a `TIMEOUT` the upgrade goes on: run `pkg security`
-  again later to see what is left.
-- It is a change like `pkg upgrade`: a protected server asks first. An
-  update that would remove an essential package stops with
-  `POLICY_BLOCKED` before anything changes (apt servers).
+- Install the updates with the server's package manager through
+  `komando host ssh exec TARGET --sudo -- ...`, one server at a time, and
+  read `pkg-security` again after each. Restart the services in
+  `services_need_restart` with `komando host ssh exec TARGET --sudo --
+  systemctl restart UNIT` when it suits you.
+- komando never reboots by itself. `reboot_required` says when a server needs
+  one; see [Reboot](#reboot).
 - A stale package index hides new fixes: komando warns when it is more than
-  a day old; add `--refresh`.
+  a day old; use `pkg-security-refresh`.
 
 ## Reboot
 
@@ -318,8 +283,7 @@ komando fs rm db1 /etc/cron.d/nightly-backup --sudo         # remove it again (a
 
 ## Sudo
 
-Commands that change something use sudo unless you add `--no-sudo` (`pkg`,
-`snippet exec`): add it when you log in as root. `host ssh exec` and the
+Commands that change something use sudo unless you add `--no-sudo` (`snippet exec`): add it when you log in as root. `host ssh exec` and the
 commands that read use sudo only when you ask: `--sudo` for `host ssh exec`,
 `logs` and `docker`.
 
@@ -328,7 +292,7 @@ use sudo, the command stops with `PERMISSION_DENIED` and a hint that names
 the fix (`komando host ssh edit web1 --sudo-credential web1-sudo`, see
 [Sudo passwords](servers.md#sudo-passwords-and-the-vault)). A server with
 no sudo at all gives `TOOL_MISSING` (add `--no-sudo` as root). The same
-holds for `pkg`, every `docker` command with `--sudo` (as root, leave out
+holds for every `docker` command with `--sudo` (as root, leave out
 `--sudo`), and snippets that use sudo.
 
 ## Whole jobs, step by step
@@ -345,9 +309,9 @@ komando host ssh exec web1 --sudo -- systemctl restart nginx
 komando snippet exec svc-status web1 --var unit=nginx   # active again?
 
 # a patch round
-komando pkg security @web --refresh                  # what is pending, and each server's state
-komando pkg upgrade @web --security --dry-run
-komando pkg upgrade @web --security                  # one server at a time
+komando snippet exec pkg-security-refresh @web       # what is pending, and each server's state
+komando host ssh exec web1 --sudo -- apt-get install -y --only-upgrade openssl   # one server at a time
+komando snippet exec pkg-security web1               # what is left
 komando host ssh exec web1 --sudo --dry-run -- systemctl reboot   # when reboot_required says so
 
 # a person joins, then leaves
@@ -370,14 +334,9 @@ komando docker prune web1 --older-than 30d --dry-run # what would go, and how mu
 
 - The `svc-list` and `svc-status` snippets and `logs --unit` need systemd; a
   server without it (most containers) stops with `NO_SYSTEMD`.
-- On apt servers only, `pkg rm` and `pkg upgrade --security` check whether
-  an essential package would go with another one; other package managers
-  are not checked this way.
-- `pkg upgrade --security` does not run on apk, pacman, or dnf/yum
-  repositories without security notices: komando cannot pick only the
-  security updates there.
-- `pkg` takes exact package names only; for a local `.deb` or `.rpm`, use
-  `copy` and `exec`.
+- `pkg-security` cannot pick only the security updates on apk, pacman, or
+  dnf/yum repositories without security notices: it lists every pending
+  update as unclassified.
 - komando never reboots as part of a patch round.
 - On Alpine, `useradd`, `usermod` and `userdel` need the `shadow` package.
 - `logs --unit` reads the system journal, not a user's own units.
@@ -389,10 +348,7 @@ komando docker prune web1 --older-than 30d --dry-run # what would go, and how mu
 | `UNIT_NOT_FOUND` | no service of that name (exit 3) | check the name with `komando host ssh exec TARGET -- systemctl list-units` |
 | `NO_SYSTEMD` | the server runs without systemd (exit 3) | read its logs with `--file` or `komando docker logs` |
 | `PERMISSION_DENIED` | sudo wants a password komando does not have, or the user may not use sudo | store the sudo password: `komando host ssh edit SERVER --sudo-credential NAME` |
-| `TOOL_MISSING` | sudo, or a tool the command needs, is not installed (exit 3) | as root add `--no-sudo`; on Alpine, `komando pkg install TARGET shadow` for `useradd` |
-| `PACKAGE_NOT_FOUND` | no such package in the server's package index | check the name; `komando pkg update TARGET` if the package is new |
-| `UNEXPECTED_CHANGE` | a server changed after patching (exit 8); the rest were not patched | check it with `komando docker ps` and `komando host ssh exec TARGET -- systemctl --failed`, then run again or add `--keep-going` |
-| `TIMEOUT` | a `--security` upgrade ran longer than `--timeout`; it goes on | run `komando pkg security` later to see what is left |
+| `TOOL_MISSING` | sudo, or a tool the command needs, is not installed (exit 3) | as root add `--no-sudo`; on Alpine, `komando host ssh exec TARGET --sudo -- apk add shadow` for `useradd` |
 | `POLICY_BLOCKED` | a delete, a reboot or removing an essential package without `--allow-dangerous` | check with `--dry-run`, ask a person, then add `--allow-dangerous` |
 
 ## Reference
