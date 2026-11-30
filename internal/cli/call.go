@@ -105,6 +105,7 @@ type call struct {
 	promptOn        bool                // promptable said yes for this command (prompter.go)
 	promptMask      func(string) string // the answer being typed is drawn through it (askMasked)
 	promptConfirmed string              // what the person said yes to before the command ran (Run it?)
+	askedScreen     bool                // the interactive menu chose the command (prompter_screen.go)
 	fillSeen        fillInfo            // what promptFill asked (prompter_next.go)
 	nextNow         []string            // the Next: lines the command worked out as it ran
 	liveMu          sync.Mutex          // one followed line at a time on stdout (printLogLine)
