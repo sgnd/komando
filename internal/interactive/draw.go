@@ -87,7 +87,7 @@ func Draw(l *List, s Style) []string {
 		esc = "Esc clear"
 	}
 	if l.Numbered {
-		return append(lines, keyLine(w, "Enter open", esc, "arrows move", "number jumps", "type to search", "? help", "Ctrl-C stop"))
+		return append(lines, keyLine(w, "Enter open", esc, "arrows move", "number jumps", "type to search", "? help", "Ctrl-C quit"))
 	}
 	return append(lines, keyLine(w, "Enter take", esc, "type to search", "? help", "Ctrl-C stop"))
 }

@@ -357,6 +357,13 @@ func TestNumberedKeyLine(t *testing.T) {
 	if !strings.Contains(last(), "Esc quit") {
 		t.Errorf("top level key line %q has no Esc quit", last())
 	}
+	// how to leave is always said, in the smallest window the screen opens in
+	for _, w := range []int{60, 80} {
+		g := Draw(l, Style{Width: w})
+		if line := g[len(g)-1]; !strings.Contains(line, "Esc quit") || !strings.Contains(line, "Ctrl-C quit") {
+			t.Errorf("width %d: key line %q does not say how to leave", w, line)
+		}
+	}
 	typed(l, "w")
 	if !strings.Contains(last(), "Esc clear") {
 		t.Errorf("key line %q has no Esc clear", last())
