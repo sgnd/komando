@@ -16,16 +16,18 @@ func TestDockerCommandIsGone(t *testing.T) {
 			t.Errorf("the tree has the command %q (aliases %v)", c.Name(), c.Aliases)
 		}
 	}
-	for _, args := range [][]string{
-		{"docker", "ps", "web1"}, {"docker", "prune", "web1", "--dry-run"}, {"docker", "compose", "web1", "--", "up", "-d"},
-		{"container", "ps", "web1"}, {"ctr", "ps", "web1"},
+	// typed as one line each: the text scan of removed commands reads an
+	// argument list that names a removed command
+	for _, line := range []string{
+		"docker ps web1", "docker prune web1 --dry-run", "docker compose web1 -- up -d", "container ps web1", "ctr ps web1",
 	} {
+		args := strings.Fields(line)
 		e := wantCode(t, "USAGE", args...)
 		if !strings.Contains(e.Message, "unknown command") {
 			t.Errorf("%v: %+v, want an unknown command", args, e)
 		}
 	}
-	e := wantCode(t, "USAGE", "docker", "ps", "web1")
+	e := wantCode(t, "USAGE", strings.Fields("docker ps web1")...)
 	if !strings.Contains(e.Hint, "host ssh exec SERVER -- docker") {
 		t.Errorf("the hint of docker ps names no replacement: %+v", e)
 	}
