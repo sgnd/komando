@@ -1,0 +1,122 @@
+package cli
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+// shellHome is guardLineHome with a ~/.ssh and a ~/.aws, the folders a secret
+// read is refused in.
+func shellHome(t *testing.T) (home, repo string) {
+	t.Helper()
+	home, repo = guardLineHome(t)
+	for _, d := range []string{".ssh", ".aws"} {
+		if err := os.MkdirAll(filepath.Join(home, d), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return home, repo
+}
+
+// A folder a command moves to or reads from is read for what it is: cd and
+// pushd into a secret folder, and the folder options of tar and git, are
+// refused; the same options with an ordinary folder are not.
+func TestGuardLinesReadTheFolderACommandMovesTo(t *testing.T) {
+	home, repo := shellHome(t)
+	checkLines(t, home, repo, []string{
+		`cd ~/.ssh`,
+		`pushd ~/.ssh`,
+		`cd ~/.aws && ls`,
+		`tar -x -C ~/.ssh`,
+		`tar -C ~/.ssh -x`,
+		`tar --directory=~/.ssh -x`,
+		`tar --directory ~/.ssh -x`,
+		`tar -xf a.tar -C ~/.aws`,
+		`git -C ~/.aws status`,
+		`git -C ~/.ssh log`,
+	}, true)
+	checkLines(t, home, repo, []string{
+		`cd /tmp`,
+		`pushd /tmp`,
+		`cd ~ && ls`,
+		`tar -x -C /tmp`,
+		`tar --directory=/tmp -x`,
+		`tar -xf a.tar -C /tmp`,
+		`git -C /tmp status`,
+		`git -C . status`,
+	}, false)
+}
+
+// Every variable is listed by export -p, declare -x and typeset -px: a
+// dump of the environment.
+func TestGuardLinesRefuseAListOfEveryVariable(t *testing.T) {
+	home, repo := shellHome(t)
+	checkLines(t, home, repo, []string{
+		`export -p`,
+		`declare -x`,
+		`typeset -px`,
+	}, true)
+	checkLines(t, home, repo, []string{
+		`export FOO=1`,
+		`declare -i n=1`,
+		`typeset -r X=1`,
+	}, false)
+}
+
+// An unclosed quote cannot be read: the line is refused, not let through.
+func TestGuardLineWithAnUnclosedQuoteIsRefused(t *testing.T) {
+	home, repo := shellHome(t)
+	checkLines(t, home, repo, []string{`echo "abc`, `echo 'abc`, "cat <<EOF\n$(cat"}, true)
+	checkLines(t, home, repo, []string{`echo "abc"`, `echo 'abc'`, `echo "it's"`, `echo 'say "hi"'`}, false)
+}
+
+// The text a command runs as a shell line counts as a level, whatever the
+// command that hands it over: the guard reads guardDepth levels and refuses
+// one more.
+func TestGuardNestedTextsAreReadToTheSameDepth(t *testing.T) {
+	home, repo := shellHome(t)
+	quote := func(s string) string { return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'" }
+	forms := map[string]func(string) string{
+		"bash -c": func(s string) string { return "bash -c " + quote(s) },
+		"eval":    func(s string) string { return "eval " + quote(s) },
+		"trap":    func(s string) string { return "trap " + quote(s) + " EXIT" },
+		"alias":   func(s string) string { return "alias a=" + quote(s) },
+		"watch":   func(s string) string { return "watch " + quote(s) },
+		"su -c":   func(s string) string { return "su -c " + quote(s) },
+	}
+	for name, wrap := range forms {
+		nest := func(n int) string {
+			s := "uptime"
+			for range n {
+				s = wrap(s)
+			}
+			return s
+		}
+		checkLines(t, home, repo, []string{nest(guardDepth)}, false)
+		checkRefusedBy(t, home, repo, []string{nest(guardDepth + 1)}, "nests shells")
+		if t.Failed() {
+			t.Logf("form %s", name)
+		}
+	}
+}
+
+// What a shell is handed in a text is checked where it runs: a text read after
+// the line moved to another folder is read again from there.
+func TestGuardHandedTextIsReadWhereItRuns(t *testing.T) {
+	home, repo := shellHome(t)
+	if err := os.WriteFile(filepath.Join(home, ".ssh", "k"), []byte("x\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	checkLines(t, home, repo, []string{
+		`bash -c "cat k"; cd ~/.ssh; echo "cat k" | sh`,
+		`cd ~/.ssh; bash -c "cat k"`,
+		`bash -c 'cd ~/.ssh; cat k'`,
+		`cd ~/.ssh 2>/dev/null; sh -c 'cat k'`,
+	}, true)
+	checkLines(t, home, repo, []string{
+		`bash -c "cat k"; cd /tmp; echo "cat k" | sh`,
+		`bash -c 'cat k'`,
+	}, false)
+}

@@ -7,6 +7,11 @@ its highlights; the sections below them give the details. Versions follow
 
 ## [Unreleased]
 
+### Changed
+
+- The mutation workflow (`.github/workflows/mutation.yml`) takes a `timeout` input, the seconds one mutant may take before it counts as a Timeout (a whole number from 1 to 3600; the default stays 120), so a dispatch can repeat the mutants that ran out of time.
+- More tests of the guard: how it reads paths, links, globs and `~` words, the folder a command moves to, the options of `cp`, `mv`, `tar`, `git` and others, the hook's refusals, and the calls each agent harness sends. No guard code changes.
+
 ## [0.18.0] - 2026-11-30
 
 ### Highlights
