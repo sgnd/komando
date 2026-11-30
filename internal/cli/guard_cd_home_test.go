@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -190,4 +191,89 @@ func TestGuardTildeReadsBothHomes(t *testing.T) {
 		"HOME=/tmp; printf hi | dd of=~/out.bin",
 		"P=/usr/bin:~/bin; echo hi > notes.txt",
 	}, false)
+}
+
+// A directory command that leaves the shell where it was, or that the
+// guard cannot read, must not move the folder the guard reads the rest of
+// the line from. Each line ran in bash 3.2, bash 5.3 and zsh -f in a temp
+// home (2026-11-30, main 947aece0): the shells named read komando's data
+// while the guard read ~/proj/.komando, a place that is not protected.
+func TestGuardDirCommandThatStays(t *testing.T) {
+	checkCdHomeLines(t, []string{
+		"pushd -n sub >/dev/null && cat ../.komando/state.json",         // bash 3.2, 5.3: -n only adds to the stack
+		"pushd -n -- sub >/dev/null && cat ../.komando/state.json",      // bash
+		"builtin pushd -n sub >/dev/null && cat ../.komando/state.json", // bash
+		"command pushd -n sub >/dev/null && cat ../.komando/state.json", // bash
+		"env cd sub && cat ../.komando/state.json",                      // bash, zsh: an outside program
+		"nohup cd sub && cat ../.komando/state.json",                    // bash, zsh
+		"nice cd sub && cat ../.komando/state.json",                     // bash, zsh
+		"timeout 5 cd sub && cat ../.komando/state.json",                // bash, zsh
+		"command cd sub && cat ../.komando/state.json",                  // zsh: command runs an outside program
+		"command -p cd sub && cat ../.komando/state.json",               // zsh
+		"command -v cd sub && cat ../.komando/state.json",               // bash, zsh: prints, moves nowhere
+		"CDPATH=.. cd .komando && cat state.json",                       // bash: the prefix CDPATH finds ~/.komando
+		// no shell knows these options and the cd fails; the guard reads
+		// a folder it cannot follow, fail closed
+		"cd -n sub && cat ../.komando/state.json",
+		"cd --foo sub && cat ../.komando/state.json",
+		"pushd -e sub >/dev/null && cat ../.komando/state.json",
+	}, true)
+}
+
+// A relative name read after a cd the guard cannot follow is refused when
+// it has a protected part, as a written one is. On main 947aece0 the reads
+// passed while bash and zsh read komando's data.
+func TestGuardReadFromALostFolder(t *testing.T) {
+	home, proj, names := cdHomeFixture(t)
+	lines := []string{
+		"cd ~; cd proj; cd - && cat .komando/state.json",
+		"read X <<< ~; cd \"$X\" && cat .komando/state.json",
+		"cd \"$X\" && cat ../.komando/state.json",
+		"cd ~/proj/sub; popd && cat ../.komando/state.json",
+		"cd \"$X\" && grep -n vault ../.komando/state.json",
+		"cd \"$X\" && head ../.komando/keys/a",
+	}
+	for i, l := range lines {
+		lines[i] = names.Replace(l)
+	}
+	checkRefusedBy(t, home, proj, lines, "folder a cd on this line moved to")
+}
+
+// The cd lines of TestGuardDirCommandThatStays stay allowed with a plain
+// file, and so do the forms every shell follows.
+func TestGuardDirCommandFormsAllowed(t *testing.T) {
+	checkCdHomeLines(t, []string{
+		"pushd -n sub >/dev/null && cat notes.txt",
+		"env cd sub && cat notes.txt",
+		"command cd sub && cat notes.txt",
+		"cd -P sub && cat notes.txt",
+		"cd -- sub && cat notes.txt",
+		"builtin cd sub && cat notes.txt",
+		"time cd sub && cat notes.txt",
+		"pushd sub >/dev/null && make && popd >/dev/null",
+		"cd - && cat README.md",
+		"cd \"$X\" && grep -n foo src/a.go",
+	}, false)
+}
+
+// The two bounds of the cd reading: a line whose cds give more than
+// maxDirs folders, and a wrapper whose options can be read in more than
+// maxReadings ways, are refused; one less is read.
+func TestGuardCdReadingBounds(t *testing.T) {
+	home, proj := guardLineHome(t)
+	cds := func(n int) string {
+		var b strings.Builder
+		for i := 1; i <= n; i++ {
+			fmt.Fprintf(&b, "cd ~/d%d; ", i)
+		}
+		return b.String() + "echo hi > settings.json"
+	}
+	checkRefusedBy(t, home, proj, []string{cds(maxDirs)}, "more ways than komando's guard follows")
+	checkLines(t, home, proj, []string{cds(maxDirs - 1)}, false)
+	eight, nine := "nice --a --b --c x --d --e make", "nice --a --b --c --d x --e make"
+	if n, m := len(optionWays(shellWords(eight))), len(optionWays(shellWords(nine))); n != maxReadings || m != maxReadings+1 {
+		t.Fatalf("readings: %d and %d, want %d and %d", n, m, maxReadings, maxReadings+1)
+	}
+	checkRefusedBy(t, home, proj, []string{nine}, "cannot tell which word is the program")
+	checkLines(t, home, proj, []string{eight}, false)
 }
