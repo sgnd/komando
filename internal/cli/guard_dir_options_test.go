@@ -41,6 +41,17 @@ func TestGuardFolderOptionThroughAVariable(t *testing.T) {
 		"tar -cf /tmp/x.tar -C\"$HOME/.gnupg\" pubring.kbx",
 		"make -C$HOME/.aws",
 		"D=AWS; make -C$D all",
+		// -C at the end of a cluster of short options, and the other names
+		// of tar and make (macOS bsdtar, Homebrew gtar and gmake): all three
+		// shells ran them in the secret folder (2026-11-30)
+		"make -sC$HOME/.aws",
+		"tar -cvC$HOME/.gnupg -f - pubring.kbx",
+		"D=GPG; tar -cvC \"$D\" -f - pubring.kbx",
+		"D=GPG; bsdtar -C$D -cf - pubring.kbx",
+		"D=GPG; gtar -C$D -cf - pubring.kbx",
+		"D=AWS; gmake -C$D all",
+		"D=AWS; gmake -sC$D all",
+		"D=GPG; bsdtar --directory=$D -cf - pubring.kbx",
 	}
 	r := strings.NewReplacer("GPG", gpg, "AWS", aws, "SSH", ssh)
 	for i, l := range lines {
@@ -65,5 +76,11 @@ func TestGuardFolderOptionEverydayLines(t *testing.T) {
 		`make -Cbuild`,
 		`B=/tmp/b; make -C$B all`,
 		`tar -C/tmp -cf /tmp/x.tar .`,
+		`tar -czf x -Cbuild .`,
+		`make -j4 -Cbuild test`,
+		`make -sCbuild test`,
+		`tar -czf /tmp/C.tgz .`,
+		`gmake -Cbuild`,
+		`bsdtar -C/tmp -cf /tmp/x.tar .`,
 	}, false)
 }
