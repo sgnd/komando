@@ -111,6 +111,7 @@ func interactiveStart(cl *call, args []string) ([]string, error) {
 		return nil, errPromptCancel
 	}
 	cl.askedScreen = true
+	cl.args = append([]string{cl.args[0]}, words...) // what the audit and the approval window name
 	fmt.Fprintln(promptW(cl), "$ komando "+out.MaskSecrets(strings.Join(words, " ")))
 	return words, nil
 }

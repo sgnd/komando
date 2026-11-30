@@ -203,6 +203,9 @@ func TestInteractiveStartTakesTheMenu(t *testing.T) {
 	if !tcl.askedScreen {
 		t.Error("the call does not say the screen built the line")
 	}
+	if want := []string{"komando", "host", "ssh", "list"}; !slices.Equal(tcl.args, want) {
+		t.Errorf("the call names %q, want %q", tcl.args, want)
+	}
 	if want := "$ komando host ssh list\n"; !strings.HasSuffix(errBuf.String(), want) {
 		t.Errorf("stderr = %q, want it to end with %q", errBuf.String(), want)
 	}
