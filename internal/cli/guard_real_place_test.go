@@ -534,3 +534,89 @@ func file(t *testing.T, p string) {
 		t.Fatal(err)
 	}
 }
+
+// More everyday setups: one file of a protected folder linked out, a
+// protected folder on another disk (outside the home), a chain of links
+// to a made place, a project with folders named like protected ones, and
+// a work folder that is a link.
+func TestGuardMoreEverydaySetups(t *testing.T) {
+	unixOnly(t, "symbolic links")
+	agent, aws := ".claude", credentialStores[2]
+	settings := hookSettingFiles[agent][0]
+	type want struct {
+		p             string
+		hook, writers bool // refused
+		names         string
+	}
+	for _, c := range []struct {
+		name  string
+		setup func(t *testing.T, home, disk string) []want
+	}{
+		{"only the ssh config is a link into a dotfiles repo", func(t *testing.T, home, disk string) []want {
+			file(t, filepath.Join(home, "dotfiles", "ssh", "config"))
+			mustMkdir(t, filepath.Join(home, ".ssh"))
+			mustLink(t, filepath.Join(home, "dotfiles", "ssh", "config"), filepath.Join(home, ".ssh", "config"))
+			return []want{
+				{filepath.Join(home, "dotfiles", "ssh", "config"), true, true, filepath.Join(home, ".ssh")},
+				{filepath.Join(home, ".ssh", "id_ed25519"), true, true, ""},
+				{filepath.Join(home, "dotfiles", "ssh", "README.md"), false, false, ""},
+			}
+		}},
+		{"a protected folder on another disk", func(t *testing.T, home, disk string) []want {
+			mustMkdir(t, filepath.Join(disk, "aws"))
+			mustLink(t, filepath.Join(disk, "aws"), filepath.Join(home, aws))
+			return []want{
+				{filepath.Join(disk, "aws", "config"), true, true, filepath.Join(home, aws)},
+				{filepath.Join(disk, "notes.txt"), false, false, ""},
+			}
+		}},
+		{"a chain of links to a made place", func(t *testing.T, home, disk string) []want {
+			mustMkdir(t, filepath.Join(home, "dotfiles", "aws"))
+			mustLink(t, filepath.Join(home, "dotfiles", "aws"), filepath.Join(home, "hop"))
+			mustLink(t, filepath.Join(home, "hop"), filepath.Join(home, aws))
+			return []want{
+				{filepath.Join(home, "dotfiles", "aws", "config"), true, true, filepath.Join(home, aws)},
+				{filepath.Join(home, "hop", "config"), true, true, ""},
+				{filepath.Join(home, "dotfiles", "notes.txt"), false, false, ""},
+			}
+		}},
+		{"a project with folders named like protected ones", func(t *testing.T, home, disk string) []want {
+			mustMkdir(t, filepath.Join(home, "src", "app", agent, "commands"))
+			mustMkdir(t, filepath.Join(home, "src", "app", aws))
+			return []want{
+				{filepath.Join(home, "src", "app", agent, settings), true, false, ""},
+				{filepath.Join(home, "src", "app", aws, "config"), false, false, ""},
+				{filepath.Join(home, "src", "app", agent, "commands", "x.md"), false, false, ""},
+			}
+		}},
+		{"a work folder that is a link", func(t *testing.T, home, disk string) []want {
+			mustMkdir(t, filepath.Join(disk, "work"))
+			mustLink(t, filepath.Join(disk, "work"), filepath.Join(home, "work"))
+			mustMkdir(t, filepath.Join(home, "dotfiles", "aws"))
+			mustLink(t, filepath.Join(home, "dotfiles", "aws"), filepath.Join(home, aws))
+			return []want{
+				{filepath.Join(home, "work", "notes.txt"), false, false, ""},
+				{filepath.Join(disk, "work", "notes.txt"), false, false, ""},
+			}
+		}},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			home := placeHome(t)
+			disk, err := filepath.EvalSymlinks(t.TempDir())
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, w := range c.setup(t, home, disk) {
+				for tool, d := range hookWrites(home, w.p) {
+					if d.Deny != w.hook || d.Deny && w.names != "" && !strings.Contains(d.Reason, w.names) {
+						t.Errorf("hook %s of %s: deny=%v %q, want deny=%v naming %q", tool, w.p, d.Deny, d.Reason, w.hook, w.names)
+					}
+				}
+				why := localWriteProtected(tcl, w.p)
+				if (why != "") != w.writers || why != "" && w.names != "" && !strings.Contains(why, w.names) {
+					t.Errorf("komando's writers: %s: %q, want refused=%v naming %q", w.p, why, w.writers, w.names)
+				}
+			}
+		})
+	}
+}

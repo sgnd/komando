@@ -203,3 +203,31 @@ func TestGuardHookKeepsTheMovedGitHubCLIToken(t *testing.T) {
 		})
 	}
 }
+
+// Pinned: the files and folders that hold a token or password in a home
+// stay closed to an agent's reads (the read rule), as on main.
+func TestGuardHookKeepsCredentialFilesFromReads(t *testing.T) {
+	home := placeHome(t)
+	names := append([]string{".cargo/credentials", ".gem/credentials", ".docker/config.json"}, dotSecretNames...)
+	for _, d := range credentialStores {
+		names = append(names, d+"/f")
+	}
+	names = append(names, ".git-credentials")
+	for _, n := range names {
+		p := filepath.Join(home, filepath.FromSlash(n))
+		file(t, p)
+		for name, in := range map[string]map[string]any{
+			"Read": {"file_path": p},
+			"cat":  {"command": "cat '" + p + "'"},
+			"Grep": {"pattern": "token", "path": p},
+		} {
+			tool := name
+			if name == "cat" {
+				tool = "Bash"
+			}
+			if d := checkTool(tcl, tool, in, home, home); !d.Deny {
+				t.Errorf("%s of %s: allowed", name, p)
+			}
+		}
+	}
+}
