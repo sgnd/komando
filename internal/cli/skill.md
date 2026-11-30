@@ -139,8 +139,10 @@ not know? Set `KOMANDO_AGENT=1`.
    - Passwords, keys and tokens in any output show as `[hidden]` or
      `[credential:NAME]`. That is expected; do not work around it.
    - You cannot change a line whose value is hidden: text that still holds
-     `[hidden]` is never written (`HIDDEN_VALUE`). Change only the lines you
-     need, and ask the human to set a secret.
+     `[hidden]` is never written (`HIDDEN_VALUE`) by `copy`, or by `exec` with
+     `--script` or `--stdin-file`; `exec` does not read the words after `--`,
+     so never type `[hidden]` there. Change only the lines you need, and ask
+     the human to set a secret.
    - Sending a secret somewhere (`--env K=credential:NAME`,
      `komando credential run --env K=credential:NAME -- COMMAND` on this computer,
      a password reference on a new or moved server, conn or VPN) stops with

@@ -380,8 +380,10 @@ session's own command: start it with `komando host ssh exec`, stop it with `--st
   own terminal.
 - For an AI agent, passwords, keys and tokens in output show as `[hidden]`
   (and vault values as `[credential:NAME]`). Text that still holds `[hidden]`
-  is never written (`HIDDEN_VALUE`): change only the lines you need, and ask
-  the human to set a secret.
+  is never written (`HIDDEN_VALUE`) by `copy`, or by `exec` with `--script` or
+  `--stdin-file`; `exec` does not read the words after `--`, so never type
+  `[hidden]` there. Change only the lines you need, and ask the human to set
+  a secret.
 - Files that are secrets by name (.env, private keys, credentials) are not
   copied to the agent's computer (`SENSITIVE_FILE`); read them with `host ssh exec TARGET --read-only -- cat PATH`.
 - On protected targets, personal data in what you read shows as

@@ -201,22 +201,6 @@ func OldRefError(what, ref string) error {
 		"%s uses the old reference spelling, which komando no longer reads", what)
 }
 
-// oldMarkerRe is the marker format 2 used for a vault value in text for a
-// file ({{secret:NAME}}).
-var oldMarkerRe = regexp.MustCompile(`\{\{\s*secret:([A-Za-z0-9_.@/-]+)\s*\}\}`)
-
-// OldMarker reports whether text holds the marker of format 2 for a vault
-// value and returns the marker that replaced the first one
-// ({{credential:NAME}}). Text for a file that holds one is refused (Audit
-// E1-3): it is never written as it is.
-func OldMarker(text string) (string, bool) {
-	m := oldMarkerRe.FindStringSubmatch(text)
-	if m == nil {
-		return "", false
-	}
-	return "{{credential:" + m[1] + "}}", true
-}
-
 // refFor is the reference that reads item from an outside store of
 // provider; "" for komando's own vault or a provider it does not know.
 func refFor(provider, item string) string {

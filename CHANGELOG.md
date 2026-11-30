@@ -15,6 +15,16 @@ its highlights; the sections below them give the details. Versions follow
   - the check of what else a removal takes with it (libssl3 takes openssh-server): `pkg-security` lists `would_remove` for the security updates on apt, and nothing checks a removal
   - the list of what `--dry-run` would upgrade: `pkg-upgradable`
   - the one-server-at-a-time `--security` rollout with its check before and after and its stop on a change: install through `host ssh exec` one server at a time and read `pkg-security` between steps
+- `komando fs` is removed, with `fs cat`, `fs list`, `fs stat`, `fs write`, `fs replace`, `fs restore`, `fs rm`, `fs mkdir`, `fs mv` and `fs chmod`, their flags, and the word `files`. The apps must move first: the Files page of the Mac app calls `fs list`, `fs cat`, `fs write`, `fs mkdir`, `fs rm`, `fs mv` and `fs chmod`, and keeps working only on a komando older than this one. Use these instead:
+  - read a file, a log or a range: `komando host ssh exec SERVER --read-only -- cat PATH` (`tail -n 50 PATH`, `sed -n 1,40p PATH`); add `--sudo` for a file only root can read
+  - list a folder, or read owner, mode, size and hash: `komando host ssh exec SERVER --read-only -- ls -la PATH` (`stat PATH`, `sha256sum PATH`)
+  - write a whole file: `komando copy ./FILE SERVER:PATH` (`--sudo`, `--mode`, `-p`), or `komando copy - SERVER:PATH < FILE` from standard input
+  - change a line: `komando host ssh exec SERVER --sudo -- sed -i.bak 's/OLD/NEW/' PATH`; add `--dry-run` to see the command first, and `sed --follow-symlinks` where the path is a link
+  - make a folder, move, change the mode: `komando host ssh exec SERVER --sudo -- mkdir -p PATH` (`mv -n`, `chmod 0640`)
+  - remove: `komando host ssh exec SERVER -- rm PATH`; the rule `rm-files` still needs `--allow-dangerous` after a person agrees, and a protected server also needs `--yes`
+  - The error codes `AMBIGUOUS_MATCH`, `NO_MATCH`, `BINARY_FILE`, `VALIDATION_FAILED`, `BACKUP_FAILED` and `BACKUP_NOT_FOUND` are gone, and `IS_A_SYMLINK` no longer names `--no-follow`. The phone key (`ssh-gate` server mode) runs `ssh-gate status` and `version` only: its file reads went with the command.
+  - Lost with the command, with no stand-in: a change to a line whose value is hidden (`fs replace --old 'X=[hidden]'`) and `{{credential:NAME}}` put into a file on a server; a backup that never overwrites an earlier one and `fs restore`; `--validate`, `--if-changed`, `--owner` and `--no-follow`; the diff preview of a write under `--dry-run`; one command on a group with a result per server; the structured output of list, stat and cat; list, stat and cat on a Windows server in komando's own shape; `fs cat` masking the whole file before `--head` or `--tail` cut it (a read of a range through exec masks only what it prints).
+  - Narrower than before: `komando copy`, and `exec` with `--script` or `--stdin-file`, refuse text that holds `[hidden]` or `[credential:NAME]` (`HIDDEN_VALUE`). `exec` does not read the words typed after `--`, so a command that writes such text itself (`printf`, `sed`) is not stopped; the docs and the agent texts say so.
 
 ### Changed
 

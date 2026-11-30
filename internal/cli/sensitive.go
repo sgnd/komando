@@ -18,8 +18,9 @@ import (
 
 // Secrets an AI agent never sees, but can still use (docs/features/safety.md):
 //   - output shows [hidden] or [credential:NAME] instead of the value;
-//   - text holding those markers is never written over a real file;
-//   - {{credential:NAME}} in written text becomes the vault value on the server;
+//   - text holding those markers is refused by copy and by exec --script and
+//     --stdin-file; exec does not read the words typed after -- (the row that
+//     would stop a printf or sed that writes one is still open);
 //   - files that are secrets by name (.env, private keys, ...) are not
 //     copied to this computer for an agent without a person's yes.
 

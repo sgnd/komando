@@ -32,17 +32,23 @@ Things to know:
   file and then moved into place, so a server never sees half a file.
   `--mode` sets the mode; a file there keeps its own. A copy to a folder that
   does not exist stops with `FOLDER_NOT_FOUND`: add `-p` (`--parents`).
-- A change with `sed -i.bak` keeps the old file as `PATH.bak`. Check a change
-  before it goes live with `--dry-run` (it shows the command and runs nothing),
-  and a config file with the program's own check
+- A change with `sed -i.bak` keeps the old file as `PATH.bak` (a second change
+  overwrites it). GNU `sed -i` replaces a link with a plain file: add
+  `--follow-symlinks` where the path is a link, and as root (`--sudo`) it
+  follows a link another user made, which `komando copy --sudo` refuses.
+  Check a change before it goes live with `--dry-run` (it shows the command
+  and runs nothing), and a config file with the program's own check
   (`nginx -t`, `sshd -t`, `visudo -cf`).
 - `rm` deletes for good: an AI agent or a script adds `--allow-dangerous`
   after a person agrees (`POLICY_BLOCKED` otherwise; `--dry-run` shows the
   command). See [Safety](safety.md).
 - For an AI agent a file read through `exec` shows each secret as `[hidden]`.
-  komando refuses to send text that holds `[hidden]` or `[credential:NAME]`
-  back to a server (`HIDDEN_VALUE`), because it would destroy the real
-  value: change only the lines you need, and ask a person to set a secret.
+  `komando copy`, and `exec` with `--script` or `--stdin-file`, refuse text
+  that holds `[hidden]` or `[credential:NAME]` (`HIDDEN_VALUE`), because it
+  would destroy the real value. `exec` does not read the words you type after
+  `--`: a command that writes such text itself, for example with `printf` or
+  `sed`, is not stopped. Change only the lines you need, never type
+  `[hidden]` into a command, and ask a person to set a secret.
 - To put one file on many servers use `komando copy`.
 
 ## Copy files
