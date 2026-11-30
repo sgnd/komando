@@ -183,10 +183,16 @@ func guardSelfWhy(p string) string {
 		}
 		base, parent := filepath.Base(name), filepath.Base(filepath.Dir(name))
 		if _, ok := hookSettingFiles[base]; ok {
-			return "an AI agent's settings folder, which holds komando's guard hook"
+			return agentFolderWhy
 		}
 		if slices.Contains(hookSettingFiles[parent], base) {
-			return "an AI agent's hook settings, which run komando's guard"
+			return hookFileWhy
+		}
+		if inAgentHooks(name) {
+			return hookScriptWhy
+		}
+		if why := hookPlaceWhy(c); why != "" {
+			return why
 		}
 		if lb := strings.ToLower(base); (lb == "komando" || lb == "komando.exe") && !komandoFolderOK(c) {
 			return komandoNamedWhy
@@ -572,6 +578,9 @@ func checkWritten(cl *call, w string, glob, redirect bool, vars lineVars, home, 
 			}
 			if why := secretWord(cl, c, home, cwd, g); why != "" {
 				return deny("%s is %s. komando keeps it away from AI agents; ask the user if you need something from it%s", shown, why, viaKomando(why))
+			}
+			if why := homeWriteWhy(cl, c, home, cwd, g); why != "" {
+				return refuseHomeWrite(shown, why)
 			}
 			why := guardSelfWhy(guardPathAt(cl, c, home, cwd))
 			if g {

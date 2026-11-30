@@ -1,0 +1,64 @@
+package cli
+
+import "path/filepath"
+
+// Reading and writing are two questions. The guard lets an AI agent read a
+// few files in a folder it keeps (an ssh config, known_hosts, a public
+// key, docker's settings): secretPath answers whether an agent may read a
+// path, with those exceptions. homeWriteWhy answers whether it may write
+// one, without any: an agent writes nothing in those folders, so a read
+// exception never opens a write. What ssh, docker or komando trust there
+// runs later as the person, without the agent's marker.
+
+// homeWriteWhy says why an AI agent may not write w, a path or glob as a
+// line names it (read from cwd), or "": it is in a folder secretPath
+// guards (protectedDirs), as named or where the folder really is.
+func homeWriteWhy(cl *call, w, home, cwd string, glob bool) string {
+	if w == "" {
+		return ""
+	}
+	pats := []string{w}
+	if glob {
+		var whole bool
+		if pats, whole = expandBraces(w); !whole {
+			return braceLimitWhy
+		}
+	}
+	places := placesOf(home, protectedDirs(cl, home)...)
+	for _, pat := range pats {
+		p := guardPathAt(cl, pat, home, cwd)
+		if !filepath.IsAbs(p) {
+			continue
+		}
+		cands := withReal(nil, p)
+		if glob {
+			m, _ := filepath.Glob(p)
+			cands = withReal(cands, m[:min(len(m), 500)]...)
+		}
+		for _, q := range cands {
+			for _, c := range []string{q, underHome(q, home)} {
+				for _, pl := range places {
+					for _, d := range pl.forms() {
+						if pathInFolded(c, d) {
+							return pl.in(d)
+						}
+						if _, ok := globUnder(c, d, home); glob && ok {
+							return pl.in(d)
+						}
+					}
+				}
+			}
+		}
+	}
+	return ""
+}
+
+// pathInFolded is pathIn, with names folded where the file system folds
+// them.
+func pathInFolded(p, dir string) bool {
+	return pathIn(p, dir) || caseFoldFS && pathIn(foldCase(p), foldCase(dir))
+}
+
+func refuseHomeWrite(w, why string) guardDecision {
+	return deny("%s is %s, where an AI agent writes nothing: it holds keys, credentials or settings that ssh, docker, cloud tools or komando trust; ask the user to do it", w, why)
+}

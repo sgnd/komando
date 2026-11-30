@@ -23,6 +23,13 @@ func foldCase(s string) string {
 // l -> ~/.ssh/sub is ~/.ssh/x), not from proj as filepath.Clean says. The
 // parts that do not exist yet are added as they are written.
 func kernelPath(p string) string {
+	hops := maxLinkHops
+	return kernelPathHops(p, &hops)
+}
+
+// kernelPathHops is kernelPath with the links to places not made yet it
+// may still follow (realPathHops).
+func kernelPathHops(p string, hops *int) string {
 	if !filepath.IsAbs(p) {
 		return filepath.Clean(p)
 	}
@@ -41,6 +48,10 @@ func kernelPath(p string) string {
 		if !missing {
 			if r, err := evalLinks(next); err == nil {
 				cur = r
+				continue
+			}
+			if r := realPathHops(next, hops); r != next {
+				cur = r // a link to a place not made yet (realPath)
 				continue
 			}
 			missing = true
