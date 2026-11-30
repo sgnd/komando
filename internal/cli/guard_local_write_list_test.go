@@ -30,6 +30,7 @@ var writesOwnFiles = map[string]string{
 	"placeNew":             "fetchFile's last step, after its guardLocalWrite",
 	"restoreStaged":        "a restore's private copy (O_EXCL, 0600) in komando's checked run folder, removed afterwards",
 	"dialogTool.showFile":  "kdialog's text in a private file (O_EXCL, 0600) in komando's checked run folder, removed once the window has closed",
+	"holdWindowFile":       "removes the name of showFile's own new file (Linux), which kdialog then reads through its inherited descriptor",
 	"freshHome":            "a new empty temporary folder (os.MkdirTemp) for an agent program's HOME, removed afterwards",
 	"ticketLine":           "a spawn ticket in komando's own spawn folder, named by komando",
 	"checkTicket":          "removes that ticket once it is used",
