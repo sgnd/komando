@@ -487,6 +487,9 @@ func checkSimple(cl *call, rline, seg string, vars lineVars, home, cwd string, d
 			return cwd, d
 		}
 	}
+	if prog == "" && envWithoutProgram(words) {
+		return cwd, dumpRefusal()
+	}
 	if prog == "" || base == "komando" {
 		return cwd, allow()
 	}
@@ -583,15 +586,8 @@ func checkProgram(cl *call, base string, args, margs []string, mglobs []bool, va
 				return cwd, deny("use `komando copy` for servers, not rsync")
 			}
 		}
-	case base == "printenv" || base == "env" || base == "set" || base == "export" || base == "declare" || base == "typeset":
-		// only the forms that list every variable: `set -e` is fine
-		dump := len(args) == 0
-		if (base == "export" || base == "declare" || base == "typeset") && len(args) == 1 && (args[0] == "-p" || args[0] == "-x" || args[0] == "-px") {
-			dump = true
-		}
-		if dump {
-			return cwd, deny("listing every environment variable shows tokens and passwords; read only the variable you need (`echo \"$NAME\"`)")
-		}
+	case listsVariables(base, args):
+		return cwd, dumpRefusal()
 	case base == "security":
 		for _, a := range args {
 			if a == "-w" || a == "-g" || a == "dump-keychain" || a == "export" {
@@ -641,7 +637,7 @@ func checkReadWords(cl *call, base string, words []string, globs []bool, args []
 		values, _ := vars.expand(cl, w, home, wcwd)
 		for _, v := range values {
 			glob := globs[j] && !strings.HasPrefix(w, "-") || v != w && wordHasGlob(v)
-			if !looksLikePath(v) && !glob {
+			if !looksLikePath(v) && !glob && v != "environ" { // environ: /proc/PID/environ from a cd
 				continue
 			}
 			if why := secretWord(cl, v, home, wcwd, glob); why != "" {
