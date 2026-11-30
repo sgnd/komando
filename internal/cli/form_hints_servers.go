@@ -4,7 +4,6 @@ package cli
 
 func init() {
 	addFormHints(withWinRM(srvRunHints))
-	addFormHints(srvPkgHints)
 	addFormHints(srvDockerHints)
 }
 
@@ -18,10 +17,6 @@ var (
 		help: "Not sure? Say no. Yes is only for commands that read, like df -h or cat."}
 	srvDir = formFlag{name: "dir", ask: "In which folder on the server should it run?",
 		help: "Leave empty for the login user's home folder.", example: "/srv/app"}
-	srvPkgs = formArg{ask: "Which packages?", example: "htop jq",
-		help: "Their names as the server's package manager (apt, dnf, apk ...) knows them. Several: separate them with spaces."}
-	srvPkgsAll = formArg{ask: "Which packages? (leave empty for all)", example: "nginx openssl",
-		help: "Several: separate them with spaces."}
 	srvDockerSudo = formFlag{name: "sudo", ask: "Run docker with sudo?",
 		help: "Say yes when docker says permission denied (your login user is not in the docker group)."}
 	srvContainer = formArg{ask: "Which container?", example: "api",
@@ -53,22 +48,6 @@ var srvRunHints = map[string]formHint{
 		args: []formArg{{ask: "Which server?", pick: "server",
 			help: "One server. You type on it as if you were there; type exit to come back."}},
 	},
-}
-
-var srvPkgHints = map[string]formHint{
-	"pkg install":   {args: []formArg{srvServers, srvPkgs}},
-	"pkg installed": {args: []formArg{srvServers, srvPkgsAll}},
-	"pkg rm":        {args: []formArg{srvServers, srvPkgs}},
-	"pkg security": {args: []formArg{srvServers}, flags: []formFlag{
-		{name: "refresh", ask: "Refresh the package list first?",
-			help: "Yes asks the package sources what is new, so the list is current."}}},
-	"pkg update": {args: []formArg{srvServers}},
-	"pkg upgradable": {args: []formArg{srvServers, srvPkgsAll}, flags: []formFlag{
-		{name: "refresh", ask: "Refresh the package list first?",
-			help: "Yes asks the package sources what is new, so the list is current."}}},
-	"pkg upgrade": {args: []formArg{srvServers, srvPkgsAll}, flags: []formFlag{
-		{name: "security", ask: "Only the security updates, one server at a time?",
-			help: "Yes installs only security fixes and stops when a server comes out of it different. Leave the packages empty then."}}},
 }
 
 var srvDockerHints = map[string]formHint{
@@ -117,11 +96,6 @@ func init() {
 	addFormHints(map[string]formHint{
 		"docker rm":      {next: []string{"docker ps {} --all"}},
 		"host ssh exec":  {next: []string{"host ssh exec {} --attach ID"}},
-		"pkg upgradable": {next: []string{"pkg upgrade {} --dry-run", "pkg security {}"}},
-		"pkg security":   {next: []string{"pkg upgrade {} --security --dry-run"}},
-		"pkg update":     {next: []string{"pkg upgradable {}"}},
-		"pkg install":    {next: []string{"pkg installed {} PACKAGE"}},
-		"pkg rm":         {next: []string{"pkg installed {} PACKAGE"}},
 		"docker ps":      {next: []string{"snippet exec docker-logs {} --var container=CONTAINER", "docker restart {} CONTAINER", "docker stats {}"}},
 		"docker prune":   {next: []string{"snippet exec disk {}"}},
 		"snippet list":   {next: []string{"snippet exec NAME TARGET"}},

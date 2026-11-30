@@ -73,14 +73,12 @@ U=$($K storage s3 object link bucket "$C/hosts.json" --endpoint http://s3:3900 |
 check "a link signed for an address works there" True "$($K host ssh exec bastion -- "curl -sf '$U'" | has direct)"
 
 # system modules
-check "pkg installed" True "$($K pkg installed direct curl | jget 'd["data"]["results"][0]["data"][0]["installed"]')"
-check "pkg upgradable" True "$($K pkg upgradable direct | ok)"
-check "pkg update (dry run)" True "$($K pkg update direct --dry-run | ok)"
-check "pkg upgrade (dry run)" True "$($K pkg upgrade direct --dry-run | ok)"
-q $K pkg install direct tree
-check "pkg install" True "$($K pkg installed direct tree | jget 'd["data"]["results"][0]["data"][0]["installed"]')"
-q $K pkg rm direct tree
-check "pkg rm" False "$($K pkg installed direct tree | jget 'd["data"]["results"][0]["data"][0]["installed"]')"
+check "pkg-upgradable" True "$($K snippet exec pkg-upgradable direct | ok)"
+check "pkg-security" True "$($K snippet exec pkg-security direct | ok)"
+q $K host ssh exec direct --sudo -- apt-get install -y tree
+check "package install through exec" tree "$($K host ssh exec direct -- 'command -v tree >/dev/null && echo tree' | jget 'd["data"]["results"][0]["stdout"].strip()')"
+q $K host ssh exec direct --sudo -- apt-get remove -y tree
+check "package removal through exec" gone "$($K host ssh exec direct -- 'command -v tree >/dev/null || echo gone' | jget 'd["data"]["results"][0]["stdout"].strip()')"
 
 # VPNs
 check "vpn list" True "$($K vpn system list | has corp)"

@@ -49,9 +49,7 @@ func TestJournalResult(t *testing.T) {
 func TestParseUpgrades(t *testing.T) {
 	cases := []struct{ pm, in, name, from, to string }{
 		{"apt", "tzdata/stable 2026f-0 all [upgradable from: 2026e-0]", "tzdata", "2026e-0", "2026f-0"},
-		{"apt", "Inst tzdata [2026e-0] (2026f-0 Debian:13/stable [all])", "tzdata", "2026e-0", "2026f-0"},
 		{"apk", "busybox-1.37.0-r20 x86_64 {busybox} (GPL-2.0-only) [upgradable from: busybox-1.37.0-r19]", "busybox", "1.37.0-r19", "1.37.0-r20"},
-		{"apk", "(1/2) Upgrading musl (1.2.5-r10 -> 1.2.5-r13)", "musl", "1.2.5-r10", "1.2.5-r13"},
 		{"dnf", "openssl.x86_64    1:3.0.7-28.el9    baseos", "openssl", "", "1:3.0.7-28.el9"},
 		{"zypper", "v | Main | curl | 8.0-1 | 8.1-1 | x86_64", "curl", "8.0-1", "8.1-1"},
 		{"pacman", "curl 8.0-1 -> 8.1-1", "curl", "8.0-1", "8.1-1"},
@@ -65,42 +63,16 @@ func TestParseUpgrades(t *testing.T) {
 }
 
 func TestPkgUpgradableIndexAge(t *testing.T) {
-	d, e := pkgUpgradableResult(&sshx.RunResult{Stderr: "# package-manager: apt\n# index-age: 259200\n"}, false)
+	d, e := pkgUpgradableResult(&sshx.RunResult{Stderr: "# package-manager: apt\n# index-age: 259200\n"})
 	w, ok := d.(opsWarnings)
-	if e != nil || !ok || !strings.Contains(w.warnings[0], "--refresh") || w.data.(pkgUpgradable).IndexAge != "3d" {
+	if e != nil || !ok || !strings.Contains(w.warnings[0], "pkg-security-refresh") || w.data.(pkgUpgradable).IndexAge != "3d" {
 		t.Fatalf("stale index: %+v %v", d, e)
 	}
-	if d, _ := pkgUpgradableResult(&sshx.RunResult{Stderr: "# index-age: 259200\n"}, true); func() bool { _, ok := d.(opsWarnings); return ok }() {
-		t.Fatal("no warning right after --refresh")
+	if d, _ := pkgUpgradableResult(&sshx.RunResult{Stderr: "# index-age: 3600\n"}); func() bool { _, ok := d.(opsWarnings); return ok }() {
+		t.Fatal("no warning for a fresh index")
 	}
-	if d, _ := pkgUpgradableResult(&sshx.RunResult{Stderr: "# index-age: never\n"}, false); func() bool { _, ok := d.(opsWarnings); return !ok }() {
+	if d, _ := pkgUpgradableResult(&sshx.RunResult{Stderr: "# index-age: never\n"}); func() bool { _, ok := d.(opsWarnings); return !ok }() {
 		t.Fatal("a never refreshed index must warn")
-	}
-}
-
-func TestPkgChangeResult(t *testing.T) {
-	out := "#komando:before\ntree\t-\nbash\t5.2\n#komando:after\ntree\t2.1\nbash\t5.2\n"
-	d, e := pkgChangeResult(tcl, "install", []string{"tree", "bash"}, &sshx.RunResult{Stdout: out})
-	res := d.(pkgChange)
-	if e != nil || !res.Changed || res.Packages[0].State != "installed" || res.Packages[1].State != "already installed" {
-		t.Fatalf("install: %+v %v", res, e)
-	}
-	none := "#komando:before\nnope\t-\n#komando:after\nnope\t-\n"
-	_, e = pkgChangeResult(tcl, "install", []string{"nope"}, &sshx.RunResult{Stdout: none, ExitCode: 100, Stderr: "E: Unable to locate package nope"})
-	if e == nil || e.Code != "PACKAGE_NOT_FOUND" || e.Exit != 3 || !strings.Contains(e.Message, "nope") {
-		t.Fatalf("unknown package: %v", e)
-	}
-	d, e = pkgChangeResult(tcl, "remove", []string{"nope"}, &sshx.RunResult{Stdout: none})
-	if e != nil || d.(pkgChange).Changed || d.(pkgChange).Packages[0].State != "not installed" {
-		t.Fatalf("removing a missing package is a no-op: %+v %v", d, e)
-	}
-	up := "#komando:before\na\t1\nb\t1\n#komando:after\na\t2\nb\t1\n"
-	d, _ = pkgChangeResult(tcl, "upgrade", nil, &sshx.RunResult{Stdout: up})
-	if p := d.(pkgChange).Packages; len(p) != 1 || p[0].Name != "a" || p[0].From != "1" || p[0].Version != "2" {
-		t.Fatalf("upgrade diff: %+v", p)
-	}
-	if s := pkgChangeScript("remove", []string{"tree"}, true); !strings.Contains(s, `$2 != "-"`) || !strings.Contains(s, "#komando:after") {
-		t.Fatalf("remove script: %s", s)
 	}
 }
 
@@ -164,7 +136,7 @@ func TestFlagUsageHasNoBackticks(t *testing.T) {
 			walk(sub)
 		}
 	}
-	for _, root := range []func() *cobra.Command{vpnCmd, pkgCmd} {
+	for _, root := range []func() *cobra.Command{vpnCmd} {
 		walk(root())
 	}
 }
@@ -316,33 +288,6 @@ func TestDockerSudoRefusal(t *testing.T) {
 	}
 }
 
-// pkg rm is pkg.rm everywhere (envelope, audit, Windows refusal), not the
-// package managers' "remove", and a missing package is the usual usage
-// error that names the Use line.
-func TestPkgRmIsPkgRm(t *testing.T) {
-	setHome(t, t.TempDir())
-	t.Setenv("KOMANDO_VAULT_PASS", "test")
-	if err := store.Update(store.Save(), func(st *store.State) error {
-		st.Hosts["web1"] = &store.Host{Name: "web1", Address: "10.255.255.1", User: "deploy"}
-		st.Hosts["win1"] = &store.Host{Name: "win1", Address: "10.255.255.4", User: "admin", OS: "windows"}
-		return nil
-	}); err != nil {
-		t.Fatal(err)
-	}
-	defer func() { setGate(tcl, false, gateDryRun) }()
-	o := captureOutput(t, func() error { return runRoot(t, "-o", "json", "--dry-run", "pkg", "rm", "web1", "telnet") })
-	if !strings.Contains(o, `"command":"pkg.rm"`) || !strings.Contains(o, `"remote_command":"pkg rm telnet"`) {
-		t.Errorf("dry run: %s", o)
-	}
-	setGate(tcl, false, gateDryRun)
-	if e := toErr(runRoot(t, "-o", "json", "pkg", "rm", "win1", "telnet")); e == nil || !strings.Contains(e.Message, "pkg rm does not work on Windows") {
-		t.Errorf("windows: %v", e)
-	}
-	if e := toErr(runRoot(t, "-o", "json", "pkg", "install", "web1")); e == nil || e.Code != "USAGE" || !strings.Contains(e.Message, "usage: komando pkg install TARGET PACKAGE...") {
-		t.Errorf("missing package: %v", e)
-	}
-}
-
 // The Use lines name what each argument is, so help, usage errors and the
 // prompter's pickers can tell a container from an image.
 func TestDockerUseNamesTheArgument(t *testing.T) {
@@ -389,13 +334,14 @@ func TestDockerContainerIsNeverAnOption(t *testing.T) {
 	}
 }
 
-// pkg upgradable reads the system's package index (as root when sudo needs
-// no password), like facts and pkg security: dnf keeps a cache per user,
+// pkg-upgradable reads the system's package index (as root when sudo needs
+// no password), like facts and pkg-security: dnf keeps a cache per user,
 // and the login user's own listed 48 updates where root's listed 4.
 func TestPkgUpgradableReadsAsRootWhenItCan(t *testing.T) {
 	s := startFakeServer(t)
 	s.reply("")
-	_ = runRoot(t, "-o", "json", "pkg", "upgradable", "dev")
+	withSnippets(t, registered()...)
+	_, _ = snippetData(t, "pkg-upgradable", "dev")
 	ex := s.take()
 	if len(ex) == 0 || !strings.Contains(ex[0].cmd, `sudo -n true 2>/dev/null; then exec sudo -n sh -c `) {
 		t.Fatalf("upgradable: %v", ex)

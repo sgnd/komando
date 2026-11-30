@@ -148,7 +148,6 @@ This page is made from the code (`komando schema` lists the same under
 | `OPTION_LIKE_VAR` | 2 | the value of … may not start with '-' (… would be read as an option) | for a path that starts with -, write ./… |
 | `OUTPUT_TRUNCATED` | 1 | the rows are more than the output size cap (--max-output) allows; nothing was printed | raise --max-output (bytes, for example --max-output 104857600), or narrow the SQL with WHERE or LIMIT; a whole database copies with `komando database … backup …` |
 | `OVPN_UNSUPPORTED` | 2 | the OpenVPN profile has an option komando's own client does not support (the message names it) | change the profile, or report the option you need at …/issues |
-| `PACKAGE_NOT_FOUND` | 3 | …: no such package in the server's package index | check the name; refresh the index with `komando pkg update TARGET` if the package is new |
 | `PARTIAL_FAILURE` | 1 | some targets failed and some worked (see each result) | each server's result has its own exit code and error output (data.results in -o json) |
 | `PARTIAL_TRANSFER` | 5 | … could not be copied; the other files were copied | fix the listed ones (permissions?) and run it again |
 | `PARTITION_NOT_FOUND` | 3 | topic … has no partition … (it has …) | partitions are numbered from 0; see them with `komando queue kafka topic show NAME …` |
@@ -156,7 +155,7 @@ This page is made from the code (`komando schema` lists the same under
 | `PATH_NOT_FOUND` | 3 | … does not exist; nothing was changed | check the source path |
 | `PERMISSION_DENIED` | 5 | cannot read … | add --sudo |
 | `PHONE_KEY_INVALID` | 2 | the key does not match the key check the phone shows; nothing was written | check that the key file came from the phone, then run `komando export --for-phone --to FILE` again and type the key check it shows |
-| `PKG_FAILED` | 5 | pkg … failed (exit …) | read the error output (stderr) for the package manager's message |
+| `PKG_FAILED` | 5 | … failed (exit …) | read the error output (stderr) for the package manager's message |
 | `POLICY_BLOCKED` | 6 | the command matches destructive rules [rm-rf]: deletes files recursively | check with --dry-run, ask the user; once they agree, run it again with --allow-dangerous (komando then asks them in a window on their screen) |
 | `POLICY_MAC_FAILED` | 1 | …: …, so komando does not run (the safety rows no longer match their policy MAC) | something other than komando changed a protection, rule, setting or pinned host key; a person finds out what, then restores the komando folder from a backup made before it (`komando doctor` then says whether that copy is older than the keychain remembers) |
 | `PORT_IN_USE` | 8 | cannot listen on 127.0.0.1:…: … | pick another LOCAL port (`komando host ssh tunnel list` shows the ones komando holds) |
@@ -282,7 +281,6 @@ This page is made from the code (`komando schema` lists the same under
 | `TUNNEL_FAILED` | 4 | the server refused the port forwarding (AllowTcpForwarding, address) | check that the server allows forwarding (AllowTcpForwarding in sshd_config) and that the address is right |
 | `TUNNEL_NOT_FOUND` | 3 | no tunnel named … | see them with `komando host ssh tunnel list` |
 | `TUNNEL_TIMEOUT` | 7 | tunnel did not become ready… | check that … answers: `komando test …`; a person reads the whole log in … |
-| `UNEXPECTED_CHANGE` | 8 | … changed after patching: … | check the server (`komando docker ps …`, `komando host ssh exec … -- systemctl --failed`); servers after it were not patched: run it again with --keep-going to patch them anyway |
 | `UNIT_NOT_FOUND` | 3 | no unit named … | check the name with `komando host ssh exec TARGET -- systemctl list-units` |
 | `UNKNOWN_SETTING` | 2 | komando has no setting named … | see the settings with `komando config show`: … |
 | `UNKNOWN_VAR` | 2 | recipe … has no blank named … (…) | see the recipe with `komando snippet list` |

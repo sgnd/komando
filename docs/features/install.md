@@ -109,8 +109,8 @@ your AI agents get the skill of the new version. Until then
   version asks you first, because an older komando may lack safety checks
   the newer one has. An AI agent needs `--yes` and your "Allow once".
 - `update` takes only a komando version. `komando update web1` is an
-  error that points at `komando pkg upgrade web1`, which updates the
-  packages on that server.
+  error that points at `komando host ssh exec web1 --sudo -- COMMAND`, which
+  runs the package manager on that server.
 - Without a version, `update` never goes back, even when the newest
   release is older than the komando you run.
 - A komando you built yourself from a commit between releases is not

@@ -264,14 +264,6 @@ login.gcp
 logout
 logout.aws
 logs
-pkg
-pkg.install
-pkg.installed
-pkg.rm
-pkg.security
-pkg.update
-pkg.upgradable
-pkg.upgrade
 policy
 policy.check
 policy.create

@@ -621,7 +621,7 @@ func addCommands(cl *call, root *cobra.Command) {
 		}
 	}
 	add("servers", fsCmd(), uploadCmd(), downloadCmd(), cpCmd(), syncCmd(),
-		dockerCmd(), pkgCmd(), snippetCmd())
+		dockerCmd(), snippetCmd())
 	add("data", cacheCmd(), queueCmd(), storageCmd())
 	add("platform", clusterCmd(), registryCmd())
 	add("access", vpnCmd(), loginCmd(cl), logoutCmd(cl), loginHolderCmd(), tunnelCmd())

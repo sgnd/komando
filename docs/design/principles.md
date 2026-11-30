@@ -137,7 +137,7 @@ Selectors pick everything: servers and conns alike.
   Redis, kubectl) is read-only unless `--write`. Shell text counts as a
   change unless `--read-only`. A command with a clear verb (`storage
   upload`, `docker restart`) needs neither.
-- **sudo.** System commands (`pkg`, `snippet exec`) use sudo when
+- **sudo.** System commands (`snippet exec`) use sudo when
   needed; `--no-sudo` turns it off. Other commands use it only with
   `--sudo`.
 

@@ -54,7 +54,6 @@ var gateNoNetwork = map[string]func(c *cobra.Command) string{
 	"group": nil, "group.list": nil, "group.show": nil,
 	"host": nil, "host.ca.list": nil, "host.list": nil, "host.show": nil, "host.test": nil,
 	"key": nil, "key.list": nil, "key.show": nil,
-	"pkg": nil, "pkg.installed": nil, "pkg.security": nil, "pkg.upgradable": nil,
 	"policy": nil, "policy.check": nil, "policy.list": nil, "policy.show": nil,
 	"snippet": nil, "recipe.list": nil, "snippet.show": nil,
 	"registry": nil, "registry.inspect": nil, "registry.list": nil,

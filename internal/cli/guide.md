@@ -320,14 +320,13 @@ server. A run on several servers (`@web`), with `--pty` or on Windows is not in
 a session: run it once per server, or without `--pty`, to get one. A session
 that dropped with the connection is read on with `--attach`, never run again.
 
-Security patching is the exception: `komando pkg upgrade TARGET --security`
-(after `pkg security TARGET --refresh` and a `--dry-run`) installs only
-security updates, one server at a time, compares running containers,
-failed units, pending updates and reboot state before and after, and stops
-the round on an unexpected change (`UNEXPECTED_CHANGE`). The upgrade runs
-detached on the server and komando waits up to 30 minutes per server, so do
-not wrap it in a session. It never reboots: report `reboot_required` and
-`services_need_restart` to the human.
+Security patching is two steps: read what is pending with
+`komando snippet exec pkg-security-refresh TARGET` (the security updates and
+the server's state: running containers, failed units, pending updates and
+reboot state), then install them with the server's package manager through
+`komando host ssh exec TARGET --sudo -- ...`, one server at a time, and read
+`pkg-security` again after each. komando never reboots: report
+`reboot_required` and `services_need_restart` to the human.
 
 A process started with `&` inside `komando host ssh exec` ends with that command.
 Anything that must keep running (a temporary web server, a watcher) is the

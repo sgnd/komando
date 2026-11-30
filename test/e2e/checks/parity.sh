@@ -55,8 +55,8 @@ check "docker images = docker image ls" "$(native swarm docker image ls --format
 fi
 
 if in_area data; then
-# packages (dpkg-query)
-check "pkg installed = dpkg-query" "$(native direct dpkg-query -W -f='${Version}' curl)" "$($K pkg installed direct curl | jget 'd["data"]["results"][0]["data"][0]["version"]')"
+# packages (apt list)
+check "pkg-upgradable = apt list --upgradable" "$(native direct sh -c 'apt list --upgradable 2>/dev/null | tail -n +2 | wc -l' | tr -d ' ')" "$($K snippet exec pkg-upgradable direct | jget 'len(d["data"]["results"][0]["result"]["packages"])')"
 
 # a read that exits non-zero fails, as with ssh: the exit code is the result
 check "exec --read-only keeps ssh's exit code" "$(nativeas agent direct sh -c 'ls /nope-missing >/dev/null 2>&1; echo $?') 5" \

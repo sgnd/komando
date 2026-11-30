@@ -652,7 +652,6 @@ var (
 	// M-5: the Swarm and Kubernetes Service, command words, and URL or
 	// account placeholders
 	allowTerms = []string{
-		"cli/pkg_security.go: This only looks: the pending security updates of each server",
 		"cli/select.go: unknown kind %q: use host, vpn, a type (%s) or a kind from t",
 		"dbx/users.go: host %q: a name, an address, or a pattern with %%",
 		"driver/driver.go: %s URL needs a user name, for example %s://deploy@host/folde",

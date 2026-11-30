@@ -7,7 +7,7 @@ import (
 	"time"
 )
 
-// What the facts snippet and `komando pkg security` both read on a server:
+// What the facts snippet and the pkg-security snippets both read on a server:
 // the OS and its support dates, failed units, whether a reboot is needed
 // and which services run old code. One shell fragment and one parser, so
 // the two give the same answer on the same server.

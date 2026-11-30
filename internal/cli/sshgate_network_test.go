@@ -69,7 +69,7 @@ func TestGateNoNetwork(t *testing.T) {
 		"fs cat web /etc/hosts", "fs list web /var/log", "docker ps web",
 		"docker logs web app", "database postgres query pg 'select 1'", "cache redis raw c GET a",
 		"cluster kubernetes raw k8s get pods",
-		"pkg security web", "pkg installed web", "copy s3:a.txt -",
+		"copy s3:a.txt -",
 		"storage s3 object list s3", "audit list", "export", "database postgres test pg", "vpn socks list",
 		"host ssh exec --help", "registry oci image list reg",
 		"group show web", "group list", "snippet show disk", "snippet list", // a read key keeps the reads of groups and snippets

@@ -211,11 +211,8 @@ func TestSnippetSamplesMatchGoldens(t *testing.T) {
 // previewReads are the command lines a written rule rates as reads where
 // the static rating of a line gives the worst case: a dry-run preview
 // that only reads (rule 3.8, decided by the chief with apps N9, accepted
-// in Audit's delta read), and a command whose tier depends on a flag
-// without it (rule 3.1: --refresh makes pkg upgradable and pkg security a
-// change, and pkg-security-refresh keeps the change).
-var previewReads = map[string]bool{"docker prune --dry-run": true, "fs write --dry-run": true,
-	"pkg upgradable": true, "pkg security": true}
+// in Audit's delta read).
+var previewReads = map[string]bool{"docker prune --dry-run": true, "fs write --dry-run": true}
 
 // notWeaker says why b is weaker than the command it replaces, or "".
 func notWeaker(b snippet.Builtin) string {
@@ -291,13 +288,13 @@ func TestSnippetNotWeaker(t *testing.T) {
 		}
 	}
 	install := sampleSvcStatus
-	install.Replaces = "pkg install"
+	install.Replaces = "host ssh remove"
 	if notWeaker(install) == "" {
-		t.Error("a read snippet replacing pkg install passed")
+		t.Error("a read snippet replacing host ssh remove passed")
 	}
 	install.Tier = capability.Change
 	if why := notWeaker(install); why != "" {
-		t.Errorf("a change snippet replacing pkg install: %s", why)
+		t.Errorf("a change snippet replacing host ssh remove: %s", why)
 	}
 	none := sampleSvcList
 	none.Replaces = "svc nosuchverb"
@@ -998,8 +995,8 @@ func TestSnippetLogsValues(t *testing.T) {
 	}
 }
 
-// pkg-security and pkg-security-refresh run today's script cut before its
-// apply branch, and give today's row without host, ok and the apply fields.
+// pkg-security and pkg-security-refresh only list, and give today's row
+// without host, ok and the apply fields.
 func TestSnippetPkgSecurity(t *testing.T) {
 	withSnippets(t, registered()...)
 	for _, c := range []struct{ name, family string }{
@@ -1072,24 +1069,10 @@ func TestSnippetPkgSecurity(t *testing.T) {
 				t.Errorf("sent the apply branch or without sudo:\n%s", sent)
 			}
 			refresh := map[bool]string{true: "REFRESH=1", false: "REFRESH=0"}[c.name == "pkg-security-refresh"]
-			if !strings.HasPrefix(sent, "sudo -n sh -c 'ACTION=list "+refresh+" ") {
+			if !strings.HasPrefix(sent, "sudo -n sh -c '"+refresh+"\n") {
 				t.Errorf("sent without %s:\n%.80s", refresh, sent)
 			}
 		})
-	}
-}
-
-// The list script is today's script up to its apply branch, which it ends.
-func TestPkgSecListScriptIsTodaysUpToApply(t *testing.T) {
-	for _, refresh := range []bool{false, true} {
-		today, mine := pkgSecScript(false, refresh, true), pkgSecListScript(refresh)
-		cut := strings.TrimSuffix(mine, "exit 0\n")
-		if !strings.HasPrefix(today, cut) || cut == mine || !strings.HasPrefix(today[len(cut):], pkgSecApplyLine) {
-			t.Errorf("refresh=%v: the list script is not today's script cut at its apply line", refresh)
-		}
-		if hits := policy.Check(mine, nil); len(hits) > 0 {
-			t.Errorf("refresh=%v: the list script hits %v", refresh, hits)
-		}
 	}
 }
 
@@ -1103,7 +1086,7 @@ func TestSnippetPkgSecurityUnsupported(t *testing.T) {
 	}
 }
 
-// pkg-security fails as today's command does, and warns as it does when
+// pkg-security fails as it did, and warns (without promising a stop exec does not give) when
 // the updates would remove a package the server needs.
 func TestSnippetPkgSecurityFailsAndWarns(t *testing.T) {
 	withSnippets(t, registered()...)
@@ -1125,8 +1108,9 @@ func TestSnippetPkgSecurityFailsAndWarns(t *testing.T) {
 		Result pkgSecResult `json:"result"`
 	}
 	_ = json.Unmarshal(raw, &d)
-	if e != nil || len(d.Result.Warnings) != 1 || !strings.Contains(d.Result.Warnings[0], "libc6") || !slices.Contains(d.Result.WouldRemove, "libc6") {
-		t.Fatalf("got %v %s, want the libc6 warning", e, raw)
+	const want = "these updates would remove libc6; komando does not stop an install that removes them (exec checks only the names on the line), so do not install them without a person"
+	if e != nil || len(d.Result.Warnings) != 1 || d.Result.Warnings[0] != want || !slices.Contains(d.Result.WouldRemove, "libc6") {
+		t.Fatalf("got %v %s, want the libc6 warning: %s", e, raw, want)
 	}
 }
 

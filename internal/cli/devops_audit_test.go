@@ -1,7 +1,6 @@
 package cli
 
 import (
-	"strings"
 	"testing"
 	"time"
 
@@ -22,15 +21,6 @@ func devopsHome(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-}
-
-func TestPkgUpdateTakesNoPackages(t *testing.T) {
-	devopsHome(t)
-	e := wantCode(t, "USAGE", "pkg", "update", "web1", "nginx", "--dry-run")
-	if !strings.Contains(e.Hint, "pkg upgrade web1 nginx") {
-		t.Errorf("hint %q", e.Hint)
-	}
-	mustRun(t, "pkg", "update", "web1", "--dry-run")
 }
 
 func TestWaitTakesDurations(t *testing.T) {

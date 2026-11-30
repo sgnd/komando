@@ -290,7 +290,7 @@ func parseFactsAt(s string, now time.Time) map[string]any {
 		warnings = append(warnings, w)
 	}
 	if updates.IndexAgeDays != nil && *updates.IndexAgeDays > staleIndexDays {
-		warnings = append(warnings, fmt.Sprintf("the package index is %d days old, so the update counts may be too low; refresh it with `komando pkg update TARGET` (a change)", *updates.IndexAgeDays))
+		warnings = append(warnings, fmt.Sprintf("the package index is %d days old, so the update counts may be too low; refresh it with the pkg-security-refresh snippet (a change)", *updates.IndexAgeDays))
 	}
 	f["updates"] = updates
 	f["docker"] = dockerFrom(tools, set["docker_version"], dockerInfo)

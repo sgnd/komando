@@ -61,7 +61,7 @@ check "no change on a conn whose ?host= is 127.0.0.1" SSH_GATE_REFUSED "$(kssh g
 check "no authorized_keys2" False "$(gx sh -c 'test -e /home/agent/.ssh/authorized_keys2 && echo True || echo False')"
 check "authorized_keys is as it was" "$AK0" "$(gx sha256sum /home/agent/.ssh/authorized_keys)"
 check "a read-only key reads" True "$(kssh gate-ro komando list -o json | mentions gx)"
-check "a read-only key changes nothing" SSH_GATE_READ_ONLY "$(kssh gate-ro komando pkg install gx htop -o json | code || true)"
+check "a read-only key changes nothing" SSH_GATE_READ_ONLY "$(kssh gate-ro komando group create gx-grp gx -o json | code || true)"
 check "exec without --read-only is not a read" SSH_GATE_READ_ONLY "$(kssh gate-ro komando host ssh exec gx -o json -- uptime | code || true)"
 # a read key stays off the network unless its line has --network
 check "ssh-gate status: a read key without network" "True False" "$(kssh gate-ro komando ssh-gate status -o json | jget 'str(d["data"]["read_only"]) + " " + str(d["data"]["network"])')"
