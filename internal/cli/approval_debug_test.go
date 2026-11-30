@@ -2,6 +2,7 @@ package cli
 
 import (
 	"bytes"
+	"errors"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -200,5 +201,66 @@ func TestMacDebugInputs(t *testing.T) {
 	// the script's argv[0] is the marker
 	if i := len(got) - 1 - slices.Index(got, macArgMarker); i != 11 {
 		t.Errorf("the flag is argv[%d], want argv[11]", i)
+	}
+}
+
+// The debug log's own lines: blank lines of osascript's error output are
+// dropped; a run that showed no window says so; one run's lines stop at
+// macDebugMaxLines with a count of the rest; a text with no parts is named
+// as one; and a log that cannot open is a warning and no log, whether the
+// run folder or the file is at fault.
+func TestApprovalDebugLog(t *testing.T) {
+	logOf := func(v approvalView, r macRun) string {
+		var b bytes.Buffer
+		macDebugLog(&b, v, r)
+		return b.String()
+	}
+	raw := approvalView{raw: "t", Lang: "en"}
+
+	log := logOf(raw, macRun{errOut: []byte("komando-debug +0 shown\n\n\r\nhello\n"), shown: true})
+	if strings.Contains(log, "stderr: \n") || !strings.Contains(log, "stderr: hello\n") || !strings.Contains(log, "js +0 shown\n") {
+		t.Errorf("blank lines are kept or lines are lost:\n%s", log)
+	}
+	if !strings.Contains(log, ", a text with no parts\n") {
+		t.Errorf("the view is not named a text with no parts:\n%s", log)
+	}
+	if log := logOf(raw, macRun{err: exec.ErrNotFound, ans: macDenied}); !strings.Contains(log, "outcome: no window\n") {
+		t.Errorf("a run with no window:\n%s", log)
+	}
+
+	notes := strings.Repeat(macDebugMark+"key\n", macDebugMaxLines+1)
+	log = logOf(raw, macRun{errOut: []byte(notes), shown: true})
+	if n := strings.Count(log, "js key\n"); n != macDebugMaxLines || !strings.Contains(log, "(1 more lines left out)\n") {
+		t.Errorf("%d note lines; want %d and the count of the one left out", n, macDebugMaxLines)
+	}
+
+	t.Setenv(approvalDebugEnv, "1")
+	for name, base := range map[string]func(t *testing.T) func() (string, error){
+		"run folder": func(*testing.T) func() (string, error) {
+			return func() (string, error) { return "", errors.New("no run folder here") }
+		},
+		"log file": func(t *testing.T) func() (string, error) {
+			dir := filepath.Join(t.TempDir(), "run")
+			if err := os.MkdirAll(filepath.Join(dir, approvalDebugFile), 0o700); err != nil {
+				t.Fatal(err)
+			}
+			return func() (string, error) { return dir, nil }
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			saved := rundir.Base
+			rundir.Base = base(t)
+			t.Cleanup(func() { rundir.Base = saved })
+			cl := testCall()
+			var errOut bytes.Buffer
+			cl.out.Err = &errOut
+			if w := openApprovalDebug(cl); w != nil {
+				w.Close()
+				t.Fatal("a debug log opened")
+			}
+			if !strings.Contains(errOut.String(), approvalDebugEnv+" is set, but komando could not open its debug log") {
+				t.Errorf("no warning: %q", errOut.String())
+			}
+		})
 	}
 }
