@@ -590,7 +590,7 @@ func hostConnChanged(a, b *store.Host) bool {
 func editConflicts(fl *pflag.FlagSet, unset []string, fields map[string]string, addRm [][2][]string) error {
 	for flag, word := range fields {
 		if fl.Lookup(flag) != nil && fl.Changed(flag) && slices.Contains(unset, word) {
-			return out.Errf(out.ExitUsage, "USAGE", "pass one of them", "--%s and --unset %s contradict each other", flag, word)
+			return out.Errf(out.ExitUsage, "USAGE", "pass one of them", "--%s and --unset %s contradict each other", tableFlagWord(flag), tableFlagWord(word))
 		}
 	}
 	for _, p := range addRm {
