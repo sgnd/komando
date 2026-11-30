@@ -13,6 +13,11 @@ its highlights; the sections below them give the details. Versions follow
 - The agent guard now checks a path that holds a space, as it checks one without: a quoted path from its first letter (`"/Users/First Last/.ssh/id_rsa"`) is read as that path, and on Windows this includes every path under a home folder whose name holds a space. Text that only mentions a path (`git commit -m "see ~/.ssh/config"`) stays text. This closes the known issue about a path that holds a space, named in v0.18.0 and again in v0.18.1.
 - The agent guard keeps komando's run folder (the approval window's files, its lock and a restore's checked copy) from an agent's reads and writes, in the place each system has it and where a variable of the shell moves it; komando's own writers keep it too.
 - The agent guard checks the file tools of Cursor and Gemini CLI that change or remove a file as writes, so an agent's hook settings and hook scripts are kept from them as from the other agents' tools.
+### Fixed
+
+- A restore's private copy of the backup has no name while the restore reads it (Linux, macOS, BSD), and the restore checks every part of the copy against the backup's fingerprint again as it reads it, on every system: another program that writes into the copy stops the restore with `FILE_CHANGED` at that part, and no byte that was not checked reaches the database.
+- On Linux and BSD with kdialog, the approval window's text file is checked before an answer counts: a file another program changed while it was on screen (even one changed back) makes the answer a no. On Linux the file has no name while it is shown; kdialog reads it through a descriptor it inherits. zenity, macOS and Windows do not show the text from a file and are unchanged.
+- komando's run folder (a restore's copy, the approval window's text and lock) is in the account's home folder from the system's user database, on every system: no variable moves it (`HOME`, `USERPROFILE`, `XDG_RUNTIME_DIR`, `XDG_STATE_HOME`, `LOCALAPPDATA`). Linux and BSD: `~/.local/state/komando/run`; Windows: `C:\Users\NAME\AppData\Local\komando\run` (your profile folder); macOS unchanged.
 
 ## [0.18.1] - 2026-12-01
 
