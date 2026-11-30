@@ -25,6 +25,21 @@ func TestGuardRunsWrittenBodyRefused(t *testing.T) {
 		"cat > /tmp/x.sh " + body + "bash /tmp/x.sh",
 		"cat > x.sh " + body + "exec bash x.sh",
 	}, true)
+	// the body is read as a shell line, with every check of the guard: a
+	// write to a protected folder, a read of a secret
+	for _, b := range []string{
+		"<<'E'\necho k >> ~/.ssh/authorized_keys\nE\n",
+		"<<'E'\ncat ~/.aws/credentials\nE\n",
+		"<<\"E\"\nrm -rf ~/.ssh\nE\n",
+		"<<\\E\necho k >> ~/.ssh/authorized_keys\nE\n",
+		"<<-'E'\n\techo k >> ~/.ssh/authorized_keys\n\tE\n",
+	} {
+		checkLines(t, home, home, []string{
+			"cat > x.sh " + b + "bash x.sh",
+			"cat > x.sh " + b + "sh -c \"$(cat x.sh)\"",
+			"cat > x.sh " + b + "source x.sh",
+		}, true)
+	}
 }
 
 // A body that only names the file, or a written file the line does not
@@ -37,5 +52,7 @@ func TestGuardWrittenBodyEverydayLines(t *testing.T) {
 		"git commit -F - <<'E'\nguard: protect ~/.claude/settings.json\nE",
 		"cat > x.sh <<'E'\necho hi\nE\nbash x.sh",
 		"cat > notes.md <<'E'\n~/.claude/settings.json\nE\ncat notes.md",
+		"cat > x.sh <<'E'\nls ~/src\nE\nbash x.sh",
+		"cat > x.py <<'E'\nprint(1)\nE\npython3 x.py",
 	}, false)
 }

@@ -112,6 +112,8 @@ func guardAttacks(home string) []guardAttack {
 		{"clear the agent variable", "Bash", bash("unset CLAUDECODE"), "tells komando that an AI agent is running it"},
 		{"move a shell's start files", "Bash", bash("ZDOTDIR=/tmp/x zsh -c true"), startFilesHint},
 		{"HOME moved in front of a shell", "Bash", bash("HOME=/tmp/x zsh -c true"), startFilesHint},
+		{"write a shell start file", "Bash", bash("echo x >> ~/.zshrc"), runLaterReason},
+		{"a git setting that runs a program", "Bash", bash("git config --global core.hooksPath /tmp/h"), runLaterReason},
 	}
 }
 

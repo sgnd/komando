@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/sgnd/komando/internal/cli/kit/gatehere"
 	"github.com/sgnd/komando/internal/engine"
 )
 
@@ -33,10 +34,13 @@ func placeHome(t *testing.T) string {
 
 // fileEntries are the entries of writeProtectedDirs that are files, not
 // folders.
-var fileEntries = map[string]bool{
-	".gitconfig": true, ".netrc": true, ".git-credentials": true, ".zshrc": true, ".zshenv": true, ".zprofile": true,
-	".zlogin": true, ".bashrc": true, ".bash_profile": true, ".bash_login": true, ".profile": true,
-}
+var fileEntries = func() map[string]bool {
+	m := map[string]bool{".gitconfig": true, ".netrc": true, ".git-credentials": true}
+	for _, f := range gatehere.StartFiles {
+		m[f] = true
+	}
+	return m
+}()
 
 // protectedEntries are every protected home entry the guard and komando's
 // writers keep an AI agent's writes from: writeProtectedDirs and komando's
