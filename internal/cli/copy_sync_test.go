@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/sgnd/komando/internal/store"
+	"github.com/sgnd/komando/internal/storex"
 )
 
 func writeTree(t *testing.T, root string, files map[string]string) {
@@ -306,6 +307,34 @@ func TestSyncSFTPFolderDot(t *testing.T) {
 		r, err := runSync(tcl, ctx, localSide{tcl, src}, sftpSide{cl: tcl, sc: sc, root: root}, src, "web1:"+root, syncOpts{delete: true})
 		if got := strings.Join(syncPaths(r), ", "); err != nil || got != "delete old.txt" {
 			t.Errorf("up to %s: %s %v", root, got, err)
+		}
+	}
+}
+
+// A storage conn on an SFTP server keeps files in folders: a prefix
+// written with /./ or // lists its files by their cleaned paths. A key
+// that is not under the prefix as written stops the sync before anything
+// is copied or deleted; --delete never runs from such a listing.
+func TestSyncStoragePrefixSpelling(t *testing.T) {
+	noAgent(t)
+	resetGuardFlags(t)
+	setGate(tcl, true, gateAllowDangerous)
+	sc := localSFTP(t)
+	base := t.TempDir()
+	writeTree(t, filepath.Join(base, "x", "site"), map[string]string{"a.txt": "a", "b/c.txt": "c"})
+	b := storex.NewSFTP(sc, strings.TrimPrefix(filepath.ToSlash(base), "/")+"/", nil)
+	later := time.Now().Add(time.Hour)
+	for _, prefix := range []string{"x/./site", "x//site", "x/site/."} {
+		dst := t.TempDir()
+		writeTree(t, dst, map[string]string{"a.txt": "a", "old.txt": "o"})
+		os.Chtimes(filepath.Join(dst, "a.txt"), later, later)
+		r, err := runSync(tcl, context.Background(), bucketSide{b: b, prefix: folderKey(prefix)}, localSide{tcl, dst}, "files:"+prefix, dst, syncOpts{delete: true})
+		got := strings.Join(syncPaths(r), ", ")
+		if e := toErr(err); err != nil && e.Code != "UNSAFE_PATH" || err == nil && got != "copy b/c.txt, delete old.txt" {
+			t.Errorf("down from %s: %s %v", prefix, got, err)
+		}
+		if !exists(t, filepath.Join(dst, "a.txt")) || err != nil && !exists(t, filepath.Join(dst, "old.txt")) {
+			t.Errorf("down from %s: a local file was deleted (%s %v)", prefix, got, err)
 		}
 	}
 }

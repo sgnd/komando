@@ -458,6 +458,9 @@ komando copy backups:2026/ ./restore --sync                               # from
   part such as `a//b/x`, `.` or `..`, a slash at either end) stops the
   whole sync before anything is copied or deleted (`UNSAFE_PATH`, exit
   5). Rename the object, or sync a prefix without it.
+- On a storage conn that keeps files in folders (SFTP, FTP), a prefix
+  written with `/./` or `//` stops the sync before anything is copied or
+  deleted (`UNSAFE_PATH`). Write it as `a/b`.
 - A server folder may be written with `/./`, `//` or a trailing `/` or
   `/.`, and the SSH user's working folder as `.` or `./`: it is the same
   folder, and its files are named from it. A listing
