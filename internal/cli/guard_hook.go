@@ -559,21 +559,6 @@ func checkWritten(cl *call, w string, glob, redirect bool, vars lineVars, home, 
 	return d
 }
 
-// plainMkdir says whether a mkdir's options are only -p and -v: -m 777
-// would make a new folder that others can write to.
-func plainMkdir(words []string) bool {
-	for _, w := range words {
-		switch w {
-		case "-p", "-v", "-pv", "-vp", "--parents", "--verbose", "--":
-		default:
-			if strings.HasPrefix(w, "-") {
-				return false
-			}
-		}
-	}
-	return true
-}
-
 // checkWrittenThen is checkWritten. With homeLater, a refusal by the write
 // rule for protected home folders (homeWriteWhy) is not given at once but
 // as later, after every other reason of w: checkRun gives the folder
@@ -633,28 +618,6 @@ func checkWrittenThen(cl *call, w string, glob, redirect, homeLater bool, vars l
 		}
 	}
 	return allow(), later
-}
-
-// writtenNames are the file names a value that names a written file can
-// give: the value, and for a program's argument the part after = and each
-// part after a short option's letters (-ft/x gives t/x and /x).
-func writtenNames(v string, redirect bool) []string {
-	names := []string{v}
-	if redirect {
-		return names
-	}
-	if i := strings.IndexByte(v, '='); i > 0 {
-		names = append(names, v[i+1:])
-	}
-	if len(v) > 2 && v[0] == '-' && v[1] != '-' {
-		for k := 2; k < len(v); k++ {
-			names = append(names, v[k:])
-			if c := v[k]; !('a' <= c && c <= 'z' || 'A' <= c && c <= 'Z') {
-				break
-			}
-		}
-	}
-	return names
 }
 
 // writesKomandoByName is a shell line whose program changes a file named by

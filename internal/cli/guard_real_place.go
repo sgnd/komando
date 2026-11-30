@@ -92,13 +92,13 @@ type secretHomeFile struct {
 }
 
 // secretHomeFiles are the files of home that hold secrets, besides the
-// folders secretPath keeps whole: docker's config.json, the GitHub CLI's
-// hosts file (its login token, when no keychain keeps it) and the dot
-// files sensitiveName counts, each as named and where it really is. The
+// folders secretPath keeps whole: the GitHub CLI's hosts file (its login
+// token, when no keychain keeps it), the dot files sensitiveName counts
+// and linkedFiles that may not be read (docker's config.json among them), each as named and where it really is. The
 // GitHub CLI's folder moves with GH_CONFIG_DIR or XDG_CONFIG_HOME of this
 // process; a value only an agent's line sets is not seen.
 func secretHomeFiles(cl *call, home string) []secretHomeFile {
-	l := []secretHomeFile{{homePlaces(home, ".docker/config.json")[0], credentialStoreWhy}}
+	var l []secretHomeFile // docker's config.json is one of linkedFiles
 	gh := []string{filepath.Join(home, ".config", "gh", "hosts.yml")}
 	if d := cl.getenv("GH_CONFIG_DIR"); filepath.IsAbs(d) {
 		gh = append(gh, filepath.Join(d, "hosts.yml"))
@@ -121,8 +121,9 @@ func secretHomeFiles(cl *call, home string) []secretHomeFile {
 	return l
 }
 
-// linkedFiles are the files ssh, kubectl and the cloud tools read in a
-// protected folder of a home folder. A dotfiles repo often links one of
+// linkedFiles are the files ssh, kubectl, gpg, docker and the cloud tools
+// read in a protected folder of a home folder (gpg-agent.conf names a
+// program gpg runs, docker's config.json its credential helpers). A dotfiles repo often links one of
 // them on its own (~/.ssh a plain folder, ~/.ssh/config a link into
 // ~/dotfiles): the guard checks each where it really is too, for writes
 // always and for reads with readWhy, the reason secretPath gives for a read
@@ -131,6 +132,21 @@ var linkedFiles = []struct{ rel, readWhy string }{
 	{".ssh/config", ""}, {".ssh/known_hosts", ""}, {".ssh/authorized_keys", ""},
 	{".ssh/authorized_keys2", privateKeyWhy}, {".ssh/rc", privateKeyWhy}, {".ssh/environment", privateKeyWhy},
 	{".kube/config", credentialStoreWhy}, {".aws/config", credentialStoreWhy}, {".aws/credentials", credentialStoreWhy},
+	{".gnupg/gpg-agent.conf", credentialStoreWhy}, {".gnupg/gpg.conf", credentialStoreWhy}, {".gnupg/dirmngr.conf", credentialStoreWhy},
+	{".gnupg/scdaemon.conf", credentialStoreWhy}, {".docker/config.json", credentialStoreWhy},
+}
+
+// linkedSecretPlaces are where the linkedFiles that may not be read really
+// are, when that is elsewhere than their names (a link to ~/clusters/prod.yaml):
+// a folder that holds one holds a secret (holdsProtected).
+func linkedSecretPlaces(home string) []string {
+	var out []string
+	for i, pl := range homePlaces(home, linkedFileRels()...) {
+		if linkedFiles[i].readWhy != "" {
+			out = append(out, pl.forms()[1:]...)
+		}
+	}
+	return out
 }
 
 // linkedFileRels are the rels of linkedFiles.

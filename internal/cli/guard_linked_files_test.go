@@ -18,7 +18,7 @@ func linkedFileCases() []struct {
 	rel     string
 	readOff bool
 } {
-	aws, kube := credentialStores[2], credentialStores[5]
+	gnupg, aws, kube := credentialStores[0], credentialStores[2], credentialStores[5]
 	return []struct {
 		rel     string
 		readOff bool
@@ -26,6 +26,8 @@ func linkedFileCases() []struct {
 		{".ssh/config", false}, {".ssh/known_hosts", false}, {".ssh/authorized_keys", false},
 		{".ssh/authorized_keys2", true}, {".ssh/rc", true}, {".ssh/environment", true},
 		{kube + "/config", true}, {aws + "/config", true}, {aws + "/credentials", true},
+		{gnupg + "/gpg-agent.conf", true}, {gnupg + "/gpg.conf", true}, {gnupg + "/dirmngr.conf", true},
+		{gnupg + "/scdaemon.conf", true}, {".docker/config.json", true},
 	}
 }
 
@@ -188,6 +190,42 @@ func TestGuardMkdirOfTheSSHFolderItself(t *testing.T) {
 	} {
 		if d := checkTool(tcl, "Bash", map[string]any{"command": line}, home, home); d.Deny != refused {
 			t.Errorf("%q: deny=%v %q, want %v", line, d.Deny, d.Reason, refused)
+		}
+	}
+}
+
+// A folder that holds where a linked credential file leads is read whole
+// by a recursive read: refused, as a read of the home folder is. A folder
+// that holds where a linked readable file leads (ssh's config) stays open.
+func TestGuardRecursiveReadOfWhereALinkedFileLeads(t *testing.T) {
+	unixOnly(t, "symbolic links")
+	home := placeHome(t)
+	kube := filepath.Join(home, credentialStores[5])
+	mustMkdir(t, kube)
+	file(t, filepath.Join(home, "clusters", "prod.yaml"))
+	mustLink(t, filepath.Join(home, "clusters", "prod.yaml"), filepath.Join(kube, "config"))
+	mustMkdir(t, filepath.Join(home, ".ssh"))
+	file(t, filepath.Join(home, "dotfiles", "ssh", "config"))
+	mustLink(t, filepath.Join(home, "dotfiles", "ssh", "config"), filepath.Join(home, ".ssh", "config"))
+	file(t, filepath.Join(home, "notes", "a.txt"))
+	clusters := filepath.Join(home, "clusters")
+	for line, refused := range map[string]bool{
+		"grep -r x " + clusters:                        true,
+		"rg x " + clusters:                             true,
+		"tar czf /tmp/a.tgz " + clusters:               true,
+		"cp -r " + clusters + " /tmp/c":                true,
+		"find " + clusters + " -exec cat {} +":         true,
+		"grep -r x " + filepath.Join(home, "notes"):    false,
+		"grep -r x " + filepath.Join(home, "dotfiles"): false,
+		"ls " + clusters:                               false,
+	} {
+		if d := checkTool(tcl, "Bash", map[string]any{"command": line}, home, home); d.Deny != refused {
+			t.Errorf("%q: deny=%v %q, want %v", line, d.Deny, d.Reason, refused)
+		}
+	}
+	for dir, refused := range map[string]bool{clusters: true, filepath.Join(home, "notes"): false} {
+		if d := checkTool(tcl, "Grep", map[string]any{"pattern": "x", "path": dir}, home, home); d.Deny != refused {
+			t.Errorf("Grep in %s: deny=%v %q, want %v", dir, d.Deny, d.Reason, refused)
 		}
 	}
 }

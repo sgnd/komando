@@ -1,6 +1,9 @@
 package cli
 
-import "path/filepath"
+import (
+	"path/filepath"
+	"strings"
+)
 
 // Reading and writing are two questions. The guard lets an AI agent read a
 // few files in a folder it keeps (an ssh config, known_hosts, a public
@@ -77,4 +80,41 @@ func pathInFolded(p, dir string) bool {
 
 func refuseHomeWrite(w, why string) guardDecision {
 	return deny("%s is %s, where an AI agent writes nothing: it holds keys, credentials or settings that ssh, docker, cloud tools or komando trust; ask the user to do it", w, why)
+}
+
+// plainMkdir says whether a mkdir's options are only -p and -v: -m 777
+// would make a new folder that others can write to.
+func plainMkdir(words []string) bool {
+	for _, w := range words {
+		switch w {
+		case "-p", "-v", "-pv", "-vp", "--parents", "--verbose", "--":
+		default:
+			if strings.HasPrefix(w, "-") {
+				return false
+			}
+		}
+	}
+	return true
+}
+
+// writtenNames are the file names a value that names a written file can
+// give: the value, and for a program's argument the part after = and each
+// part after a short option's letters (-ft/x gives t/x and /x).
+func writtenNames(v string, redirect bool) []string {
+	names := []string{v}
+	if redirect {
+		return names
+	}
+	if i := strings.IndexByte(v, '='); i > 0 {
+		names = append(names, v[i+1:])
+	}
+	if len(v) > 2 && v[0] == '-' && v[1] != '-' {
+		for k := 2; k < len(v); k++ {
+			names = append(names, v[k:])
+			if c := v[k]; !('a' <= c && c <= 'z' || 'A' <= c && c <= 'Z') {
+				break
+			}
+		}
+	}
+	return names
 }

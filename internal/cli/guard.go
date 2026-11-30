@@ -192,14 +192,16 @@ func isProcEnviron(p string) bool {
 }
 
 // holdsProtected reports whether the folder p holds one of the folders
-// secretPath guards (p is the home folder, /Users or /): a recursive read
-// of p reads them too.
+// secretPath guards (p is the home folder, /Users or /), or where a linked
+// file that may not be read really is (~/clusters holds the kube config
+// ~/.kube/config leads to): a recursive read of p reads them too.
 func holdsProtected(cl *call, p, home string) bool {
 	if !filepath.IsAbs(p) {
 		return false
 	}
+	places := append(protectedPlaces(cl, home), linkedSecretPlaces(home)...)
 	for _, q := range []string{filepath.Clean(p), realPath(p)} {
-		for _, d := range protectedPlaces(cl, home) {
+		for _, d := range places {
 			if caseFoldFS {
 				q, d = foldCase(q), foldCase(d)
 			}
