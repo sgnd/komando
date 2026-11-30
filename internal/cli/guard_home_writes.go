@@ -521,20 +521,33 @@ func copyArgsOf(base string, args []string, globs []bool) copyArgs {
 	return ca
 }
 
-// copySources are the indexes in args of what cp or install copy FROM: a
-// read of each, not a write (an empty set for every other program, and
-// for an operand alone, which may be the destination).
-func copySources(base string, args []string, globs []bool) map[int]bool {
+// runLaterSources are the indexes in args of what cp or install (the only
+// writer) copy FROM when each value is a runLaterPlaces file: a read of
+// it, not a write. Every other source keeps the write rule (main's answer
+// for the folders the guard keeps), and so does what mv moves and what a
+// hard link names again.
+func runLaterSources(cl *call, writers, args []string, globs []bool, vars lineVars, home, cwd string) map[int]bool {
 	src := map[int]bool{}
-	if base != "cp" && base != "install" {
+	if len(writers) != 1 || writers[0] != "cp" && writers[0] != "install" {
 		return src
 	}
-	if ca := copyArgsOf(base, args, globs); ca.dest != "" {
-		for _, i := range ca.opIdx {
-			src[i] = true
-		}
+	ca := copyArgsOf(writers[0], args, globs)
+	if ca.dest == "" {
+		return src
+	}
+	for k, i := range ca.opIdx {
+		vals, known := vars.expand(cl, ca.ops[k], home, cwd)
+		src[i] = known && !ca.oglobs[k] && len(vals) > 0 && !slices.ContainsFunc(vals, func(v string) bool {
+			return !strings.HasPrefix(homeWriteWhy(cl, v, home, cwd, false), runLaterMark)
+		})
 	}
 	return src
+}
+
+// plutilReads says whether plutil with args only prints or checks its
+// files (-p, -lint, -help).
+func plutilReads(base string, args []string) bool {
+	return base == "plutil" && len(args) > 0 && (args[0] == "-p" || args[0] == "-lint" || args[0] == "-help")
 }
 
 // checkLinkPaths refuses ln or link OPS when the link it makes in a folder

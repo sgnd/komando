@@ -662,10 +662,10 @@ func startFileVarDenied(name string) guardDecision {
 	return deny("%s changes where a shell reads its start files, which run code komando's guard does not see; %s", name, startFilesHint)
 }
 
-// checkStartFiles refuses a shell started with HOME moved, or with ENV
-// set: every shell reads its start files from HOME (zsh's .zshenv even for
-// zsh -c, bash's .bash_profile for bash -l), and an interactive sh, dash
-// or ksh runs the file ENV names. Either may be set in front of the shell
+// checkStartFiles refuses a shell that reads its start files from HOME
+// (readsHomeStartFiles: zsh's .zshenv even for zsh -c, bash's
+// .bash_profile for bash -l) started with HOME moved, and an interactive
+// shell started with ENV set (sh, dash and ksh run the file it names). Either may be set in front of the shell
 // (HOME=DIR zsh, env HOME=DIR zsh, HOME=DIR sudo -E zsh, env -S '...') or
 // earlier on the line (export HOME=DIR; zsh), which vars holds. HOME set
 // to the real home as written ($HOME, ~, the home's own path) is no move.
@@ -690,7 +690,7 @@ func checkStartFiles(cl *call, words []string, vars lineVars, home, cwd string) 
 			moved = true
 		}
 	}
-	if moved && (!known || slices.ContainsFunc(vals, func(v string) bool { return !realHome(tildeHome(v, home), home) })) {
+	if moved && readsHomeStartFiles(shell, words[at+1:]) && (!known || slices.ContainsFunc(vals, func(v string) bool { return !realHome(tildeHome(v, home), home) })) {
 		return deny("HOME moved to another folder makes %s read its start files there, which run code komando's guard does not see; %s", shell, startFilesHint)
 	}
 	return allow()
@@ -766,4 +766,23 @@ func interactiveShell(args []string) bool {
 		}
 	}
 	return true
+}
+
+// readsHomeStartFiles says whether shell, started with args, reads start
+// files from HOME: zsh (.zshenv, for -c too) and fish always, another
+// shell as a login shell (-l, --login) or an interactive one (bash's
+// .bashrc). bash, sh, dash and ksh with -c or a script read none.
+func readsHomeStartFiles(shell string, args []string) bool {
+	if base := strings.TrimSuffix(shell, ".exe"); base == "zsh" || base == "fish" {
+		return true
+	}
+	for _, a := range args {
+		if a == "--login" || len(a) > 1 && a[0] == '-' && a[1] != '-' && strings.ContainsRune(a[1:], 'l') {
+			return true
+		}
+		if !strings.HasPrefix(a, "-") && !strings.HasPrefix(a, "+") {
+			break // a script file or -c's text: the options are over
+		}
+	}
+	return interactiveShell(args)
 }
