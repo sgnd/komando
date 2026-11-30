@@ -733,12 +733,12 @@ func checkReadWords(cl *call, base string, words []string, globs []bool, args []
 			break
 		}
 		if j >= first {
+			isDir, dw := dirOptionAt(base, w)
 			switch {
-			case dirOptionWord(base, w) != "":
+			case isDir:
 				// tar -C DIR, git -C DIR, make --directory=DIR, tar -CDIR: the
 				// words after it are read from DIR
-				dw, ok := dirOptionValue(base, w)
-				if !ok {
+				if dw == "" {
 					if j+1 == len(words) {
 						continue
 					}

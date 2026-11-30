@@ -127,35 +127,40 @@ func psShowsEnvironment(args []string) bool {
 }
 
 // dirOption are the options after which a program reads the words that
-// follow from another folder: tar -C DIR, git -C DIR, make -C DIR.
-var dirOption = map[string]map[string]bool{
-	"tar":  {"-C": true, "--directory": true, "--cd": true},
-	"git":  {"-C": true},
-	"make": {"-C": true, "--directory": true},
-}
+// follow from another folder: tar -C DIR, git -C DIR, make -C DIR. Each
+// name of a program (bsdtar, gtar, gmake) has the table of its kind.
+var dirOption = func() map[string]map[string]bool {
+	tar := map[string]bool{"-C": true, "--directory": true, "--cd": true}
+	mk := map[string]bool{"-C": true, "--directory": true}
+	return map[string]map[string]bool{"tar": tar, "bsdtar": tar, "gtar": tar, "git": {"-C": true}, "make": mk, "gmake": mk}
+}()
 
-// dirOptionWord is the dirOption of base that the word w is, alone or with
-// its folder in it (--directory=DIR; tar and make read -CDIR as -C DIR, git
-// does not), or "".
-func dirOptionWord(base, w string) string {
-	name, _, _ := strings.Cut(w, "=")
-	switch {
-	case dirOption[base][name]:
-		return name
-	case base != "git" && len(w) > 2 && !strings.HasPrefix(w, "--") && dirOption[base][w[:2]]:
-		return w[:2]
-	}
-	return ""
-}
+// clusterValued are the short options of tar and make that take the rest
+// of a cluster as their value: in tar -fC.tar the C is part of the file name.
+var clusterValued = map[string]string{"tar": "bfgHIKLNsTVX", "bsdtar": "bfgHIKLNsTVX", "gtar": "bfgHIKLNsTVX",
+	"make": "fIjlOoWE", "gmake": "fIjlOoWE"}
 
-// dirOptionValue is the folder the dirOption word w holds, and false when
-// the folder is the next word.
-func dirOptionValue(base, w string) (string, bool) {
-	name := dirOptionWord(base, w)
-	if w == name {
-		return "", false
+// dirOptionAt reads the word w of base as a dirOption: whether it is one,
+// and the folder it holds when attached (--directory=DIR; -CDIR and a
+// cluster ending in C, -sCDIR, for tar and make; git takes neither). An
+// empty folder means the next word is the folder.
+func dirOptionAt(base, w string) (bool, string) {
+	name, value, eq := strings.Cut(w, "=")
+	if dirOption[base][name] {
+		return true, value
 	}
-	return strings.TrimPrefix(strings.TrimPrefix(w, name), "="), true
+	if base == "git" || eq || !strings.HasPrefix(w, "-") || strings.HasPrefix(w, "--") {
+		return false, ""
+	}
+	for k := 1; k < len(w); k++ {
+		switch c := w[k]; {
+		case c == 'C' && dirOption[base]["-C"]:
+			return true, w[k+1:]
+		case strings.IndexByte(clusterValued[base], c) >= 0 || (c < 'a' || c > 'z') && (c < 'A' || c > 'Z') && (c < '0' || c > '9'):
+			return false, "" // the rest is this option's value
+		}
+	}
+	return false, ""
 }
 
 // optionDir is the folder that the word w of a dirOption names, run in
