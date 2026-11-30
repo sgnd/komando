@@ -213,7 +213,7 @@ var showKinds = map[string]string{
 // list, then the entry list.
 var itemCommands = map[string][]string{
 	"server": {"logs {} --since 30m", "host ssh exec {} -- uptime", "host ssh shell {}",
-		"pkg upgradable {}", "docker ps {}", "fs list {} /etc", "copy ./FILE {}:/tmp/FILE",
+		"pkg upgradable {}", "snippet exec docker-ps {}", "fs list {} /etc", "copy ./FILE {}:/tmp/FILE",
 		"copy {}:/var/log/syslog ./", "host ssh tunnel start {} -L 8080:localhost:80",
 		"credential key install KEY {}", "audit list --target {}", "host ssh edit {}", "host ssh rename {} NEW", "host ssh remove {}", "test {}"},
 	"server:windows": {"host winrm exec {} -- Get-Date", "audit list --target {}", "host winrm edit {}", "host winrm rename {} NEW", "host winrm remove {}", "test {}"},

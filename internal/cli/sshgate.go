@@ -65,7 +65,6 @@ var gateExec = syscall.Exec
 // spelling of a flag shares (flag_alias.go), so every spelling counts.
 var gateReadForm = map[safetyKey]func(c *cobra.Command) string{
 	{"host", "", "exec"}:              gateExecRead,
-	{"host", "docker", "exec"}:        needFlag("read-only"),
 	{"cluster", "", "exec"}:           needFlag("read-only"),
 	{"database", "", "query"}:         noFlag("write"),
 	{"cache", "", "raw"}:              noFlag("write"),
@@ -119,8 +118,6 @@ var gateOnServers = map[safetyKey]func(c *cobra.Command) string{
 	{"database", "user", "add"}: nil, {"database", "user", "edit"}: nil,
 	{"cache", "", "raw"}: nil, {"storage", "object", "create"}: nil, {"storage", "object", "move"}: nil, {"storage", "object", "delete"}: nil,
 	{"registry", "image", "copy"}: nil, {"registry", "image", "prune"}: nil, {"registry", "image", "delete"}: nil,
-	{"host", "docker", "compose"}: nil, {"host", "docker", "exec"}: nil, {"host", "docker", "prune"}: nil, {"host", "docker", "pull"}: nil, {"host", "docker", "raw"}: nil,
-	{"host", "docker", "restart"}: nil, {"host", "docker", "rm"}: nil, {"host", "docker", "start"}: nil, {"host", "docker", "stop"}: nil,
 	{"cluster", "", "exec"}: nil, {"cluster", "", "raw"}: gateKubectlCp,
 	{"cluster", "tunnel", "start"}: nil, {"storage", "object", "link"}: nil, // hand out access; as before OD-13 made them changes
 	{"vpn", "", "start"}: nil, {"vpn", "", "stop"}: nil,
@@ -699,7 +696,7 @@ the key's own output), no change to servers, VPNs, settings, rules, secrets, key
 recipes in komando, no update, no change on a sqlite file or a target at
 localhost or 127.x. With --read-only only commands that read run (database
 KIND query and cache redis raw without --write), and only those that stay on the
-servers and conns in your list: no exec, docker exec, cluster
+servers and conns in your list: no exec, cluster
 kubernetes exec or snippet exec, unless the line also has --network. ` + "`komando ssh-gate status`" + ` tells a key which it is. Every command a key
 runs or is refused is in ` + "`komando audit list`" + `, with --name, even when the
 audit setting is off.`,

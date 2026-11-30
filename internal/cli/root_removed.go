@@ -17,6 +17,8 @@ var removedIDs = []string{
 	"cluster.scale", "cluster.status",
 	"db", "db.activity", "db.explain", "db.grant", "db.info", "db.kill", "db.locks", "db.revoke", "db.schema", "db.sizes",
 	"db.user", "db.user.list", "db.user.rm", "db.user.show",
+	"docker", "docker.compose", "docker.exec", "docker.images", "docker.inspect", "docker.logs", "docker.prune",
+	"docker.ps", "docker.pull", "docker.raw", "docker.restart", "docker.rm", "docker.start", "docker.stats", "docker.stop",
 	"cron", "cron.list", "cron.rm", "cron.set", "environment", "exit-codes", "facts", "help",
 	"host.ca", "host.ca.revoke", "host.ssh-command",
 	"job", "job.kill", "job.list", "job.logs", "job.rm", "job.start", "job.status", "job.wait",

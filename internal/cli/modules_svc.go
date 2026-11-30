@@ -9,8 +9,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/spf13/cobra"
-
 	"github.com/sgnd/komando/internal/capability"
 	"github.com/sgnd/komando/internal/out"
 	"github.com/sgnd/komando/internal/snippet"
@@ -67,35 +65,6 @@ func svcListResult(rr *sshx.RunResult) (any, *out.Error) {
 }
 
 // logs.
-
-// logsAlias is `docker logs TARGET CONTAINER`:
-// it only turns the second word into --container and runs
-// `logs`, so it takes exactly the flags of `logs` (ux.md section 11: one
-// implementation).
-func logsAlias(use, name, source string) *cobra.Command {
-	// the logs flag that does nothing for this source is not there: a
-	// journal unit has no --timestamps choice, a container log no priority
-	idle := map[string]string{"unit": "timestamps", "container": "priority"}
-	var lo logOpts
-	c := &cobra.Command{
-		Use:   use,
-		Short: map[string]string{"unit": "Read a service unit's logs", "container": "Read a container's logs"}[source],
-		Long:  "Same as `komando logs TARGET --" + source + " " + strings.ToUpper(source) + "`.",
-		Args:  cobra.ExactArgs(2),
-		RunE: inCall(func(cl *call, cmd *cobra.Command, args []string) error {
-			if cmd.Flags().Changed(source) {
-				return out.Usage("give the %s once: as the second word or with --%s, not both", source, source)
-			}
-			_ = cmd.Flags().Set(source, args[1])
-			return runLogs(cl, cmd.Context(), name, args[0], &lo, lo.sudo)
-		}),
-	}
-	lo.bind(c, idle[source])
-	for _, f := range []string{"unit", "file", "container"} {
-		_ = c.Flags().MarkHidden(f)
-	}
-	return c
-}
 
 // journalPriorities are the names journalctl -p takes (also 0-7 and FROM..TO).
 var journalPriorities = map[string]bool{"emerg": true, "alert": true, "crit": true, "err": true, "warning": true, "notice": true, "info": true, "debug": true,

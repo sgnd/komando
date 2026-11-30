@@ -36,7 +36,6 @@ func dependsOn(why string) cmdKind { return cmdKind{Kind: kindDepends, Note: why
 const (
 	unlessReadOnly = "changes things unless --read-only says the command only reads (the policy checks it either way)"
 	unlessWrite    = "only reads unless --write"
-	bySubcommand   = "decided by the docker subcommand: ps/logs/inspect read, up/down/rm change"
 	localProgram   = "decided by the program it starts on this computer"
 	shellNote      = "an shellNote shell for a person: whatever they type"
 )
@@ -119,22 +118,6 @@ var commandKinds = map[safetyKey]cmdKind{
 	{"database", "user", ""}:     reads,
 	{"database", "user", "add"}:  changes,
 	{"database", "user", "edit"}: changes,
-
-	{"host", "docker", ""}:        reads,
-	{"host", "docker", "compose"}: dependsOn(bySubcommand),
-	{"host", "docker", "exec"}:    dependsOn(unlessReadOnly),
-	{"host", "docker", "images"}:  reads,
-	{"host", "docker", "inspect"}: reads,
-	{"host", "docker", "logs"}:    reads,
-	{"host", "docker", "prune"}:   changes,
-	{"host", "docker", "ps"}:      reads,
-	{"host", "docker", "pull"}:    changes,
-	{"host", "docker", "raw"}:     dependsOn(bySubcommand),
-	{"host", "docker", "restart"}: changes,
-	{"host", "docker", "rm"}:      changes,
-	{"host", "docker", "start"}:   changes,
-	{"host", "docker", "stats"}:   reads,
-	{"host", "docker", "stop"}:    changes,
 
 	{"", "", "doctor"}:   reads,
 	{"host", "", "exec"}: dependsOn(unlessReadOnly),

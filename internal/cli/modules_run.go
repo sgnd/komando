@@ -373,7 +373,7 @@ func systemdMissing(stdout string) *out.Error {
 }
 
 func errNoSystemd() *out.Error {
-	return out.Errf(out.ExitNotFound, "NO_SYSTEMD", "this server runs without systemd (a container?); read logs with `komando logs TARGET --file PATH` or `komando docker logs`",
+	return out.Errf(out.ExitNotFound, "NO_SYSTEMD", "this server runs without systemd (a container?); read logs with `komando logs TARGET --file PATH` or `komando snippet exec docker-logs TARGET --var container=NAME`",
 		"systemd is not running on this server")
 }
 

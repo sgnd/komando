@@ -26,7 +26,6 @@ var runs = map[key]bool{
 // shells take a program or a script to run: on this server that is a shell.
 var shells = map[key]bool{
 	{"host", "", "exec"}: true, {"host", "", "shell"}: true,
-	{"host", "docker", "exec"}: true, {"host", "docker", "raw"}: true, {"host", "docker", "compose"}: true,
 	{"snippet", "", "exec"}: true, {"credential", "", "run"}: true,
 	{"cluster", "", "exec"}: true, {"cluster", "", "shell"}: true, {"cluster", "", "raw"}: true,
 	{"cache", "", "raw"}: true, {"database", "", "shell"}: true,

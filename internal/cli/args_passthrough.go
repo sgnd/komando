@@ -84,8 +84,6 @@ func dashExample(cmd *cobra.Command) string {
 // dashWho is what gets the words after --.
 func dashWho(cmd *cobra.Command) string {
 	switch strings.Fields(strings.TrimPrefix(cmd.CommandPath(), "komando "))[0] {
-	case "docker":
-		return "docker"
 	case "cluster":
 		return "the cluster"
 	case "cache":

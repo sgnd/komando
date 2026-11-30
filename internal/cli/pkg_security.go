@@ -508,7 +508,7 @@ func pkgSecParse(cl *call, host string, rr *sshx.RunResult, apply, refreshed boo
 	case rc != "0":
 		return fail(out.Errf(out.ExitRemote, "PKG_FAILED", "read the error output (stderr) for the package manager's message", "the security upgrade failed (exit %s)", rc))
 	case len(r.Unexpected) > 0:
-		return fail(out.Errf(out.ExitConflict, "UNEXPECTED_CHANGE", "check the server (`komando docker ps "+host+"`, `komando host ssh exec "+host+" -- systemctl --failed`); servers after it were not patched: run it again with --keep-going to patch them anyway",
+		return fail(out.Errf(out.ExitConflict, "UNEXPECTED_CHANGE", "check the server (`komando snippet exec docker-ps "+host+"`, `komando host ssh exec "+host+" -- systemctl --failed`); servers after it were not patched: run it again with --keep-going to patch them anyway",
 			"%s changed after patching: %s", host, strings.Join(r.Unexpected, "; ")))
 	}
 	r.OK = true
