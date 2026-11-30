@@ -39,6 +39,7 @@ var removedGoneAllowed = map[string]bool{
 	"internal/cli/root_removed.go":                true,
 	"internal/cli/root_removed_test.go":           true,
 	"internal/cli/testdata/skill_schema_open.txt": true, // the names the text still owes (C698), as data
+	"internal/cli/testdata/contract_baseline.txt": true, // the keys of the last release, removed ones too (TestContractNumber)
 }
 
 // removedGoneRoots are the places that tell people or programs how to run
