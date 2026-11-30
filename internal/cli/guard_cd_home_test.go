@@ -345,6 +345,8 @@ func TestGuardReadFromALostFolderMoreForms(t *testing.T) {
 		"cd \"$X\" && grep -f config notes.txt",
 		"cd \"$X\" && grep -fconfig notes.txt",
 		"cd \"$X\" && grep --file=config notes.txt",
+		// macOS grep takes --context's value only joined: M is the pattern
+		"cd \"$X\" && grep --context M config",
 		"cd \"$X\" && sed -ep config",
 		"cd \"$X\" && sed -n -e p config",
 		"cd \"$X\" && sed --expression=p config",
@@ -403,6 +405,7 @@ func TestGuardLostFolderEverydayLines(t *testing.T) {
 		"cd \"$X\" && grep -e config main.go",
 		"cd \"$X\" && grep -m 1 config notes.txt",
 		"cd \"$X\" && grep -A 3 config notes.txt",
+		"cd \"$X\" && grep --context=3 config notes.txt",
 		"cd \"$X\" && rg -t config foo src",
 		"cd \"$X\" && sed -n -e '/config/p' main.go",
 		"cd \"$X\" && awk -F : '{print $1}' notes.txt",
