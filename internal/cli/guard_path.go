@@ -245,20 +245,47 @@ func prefixValue(words []string, name string) (string, bool) {
 	return val, set
 }
 
-// tilde is the word w with its leading ~ (~ alone, or ~/...) written as
-// ${HOME} when the line set HOME, or ran code that can set any variable:
-// the shell reads ~ from the HOME it has then. Else w stays, and
-// guardPathOn reads ~ as the account's home folder.
+// tilde is the word w with each ~ the shell reads as the home folder (at
+// its start, after the = of NAME=, after a : of NAME=a:b) written as
+// ${HOME}, when the line set HOME or ran code that can set any variable.
+// Else w stays, and guardPathOn reads ~ as the account's home folder.
 func (v lineVars) tilde(w string) string {
-	if w != "~" && !strings.HasPrefix(w, "~/") {
-		return w
-	}
 	_, set := v["HOME"]
 	_, any := v[anyVar]
 	if !set && !any {
 		return w
 	}
-	return "${HOME}" + w[1:]
+	starts := []int{0}
+	if m := nameEquals.FindStringIndex(w); m != nil {
+		starts = append(starts, m[1])
+		for i := m[1]; i < len(w); i++ {
+			if w[i] == ':' {
+				starts = append(starts, i+1)
+			}
+		}
+	}
+	for k := len(starts) - 1; k >= 0; k-- { // from the end: the starts before stay where they are
+		i := starts[k]
+		if i < len(w) && w[i] == '~' && (i+1 == len(w) || w[i+1] == '/' || k > 0 && w[i+1] == ':') {
+			w = w[:i] + "${HOME}" + w[i+1:]
+		}
+	}
+	return w
+}
+
+// nameEquals is the NAME= or NAME+= at the start of a word.
+var nameEquals = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*\+?=`)
+
+// homeReadings are the ways the guard reads the word w's ~: as the HOME
+// the line set (tilde) and as the account's home folder. bash 5.3 reads a
+// ~ in a command of the shell itself with the HOME the shell started
+// with, even after the line set HOME; sh, zsh and bash 3.2 read it with
+// the new one. One reading when w has no such ~ or the line kept HOME.
+func (v lineVars) homeReadings(w string) []string {
+	if t := v.tilde(w); t != w {
+		return []string{t, w}
+	}
+	return []string{w}
 }
 
 // lineVars are the values the variables a shell line sets may have for its
@@ -354,7 +381,24 @@ const maxValues = 64
 // and as empty. A variable's value also gives the fields the shell may
 // split it into.
 func (v lineVars) expand(cl *call, w, home, cwd string) (words []string, known bool) {
-	w = v.tilde(w)
+	known = true
+	for _, r := range v.homeReadings(w) {
+		x, k := v.expandWord(cl, r, home, cwd)
+		known = known && k
+		for _, y := range x {
+			if !slices.Contains(words, y) {
+				words = append(words, y)
+			}
+		}
+	}
+	if len(words) > maxValues {
+		words, known = words[:maxValues], false
+	}
+	return words, known
+}
+
+// expandWord is expand for a word whose ~ is read one way (homeReadings).
+func (v lineVars) expandWord(cl *call, w, home, cwd string) (words []string, known bool) {
 	known = !strings.Contains(w, unknownOutput)
 	w = strings.ReplaceAll(w, unknownOutput, "")
 	for rest := w; known; {
@@ -407,7 +451,21 @@ func (v lineVars) expand(cl *call, w, home, cwd string) (words []string, known b
 // when it cannot say where those parts are (a ${ it does not read to its },
 // a zsh value form, an IFS it cannot know, too many values).
 func (v lineVars) shapes(cl *call, w, home, cwd string) (shapes []string, ok bool) {
-	w = v.tilde(w)
+	ok = true
+	for _, r := range v.homeReadings(w) {
+		x, k := v.shapesWord(cl, r, home, cwd)
+		ok = ok && k
+		for _, y := range x {
+			if !slices.Contains(shapes, y) {
+				shapes = append(shapes, y)
+			}
+		}
+	}
+	return shapes, ok
+}
+
+// shapesWord is shapes for a word whose ~ is read one way (homeReadings).
+func (v lineVars) shapesWord(cl *call, w, home, cwd string) (shapes []string, ok bool) {
 	for rest := w; ; {
 		j := strings.Index(rest, "${")
 		if j < 0 {

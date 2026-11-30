@@ -6,6 +6,7 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"unicode"
 )
 
 // splitShell cuts a shell line into simple commands at ; | & && || newlines
@@ -523,8 +524,9 @@ func andFollows(line string, end int) bool {
 
 // cdProven says whether the commands after the cd seg, which ends at end
 // of line, run only once it moved: && joins it to them, ! does not turn its
-// status round, || does not stand right before it (true || cd X && cmd runs
-// cmd where the shell was), and nothing before it puts it in a subshell, a
+// status round, || does not stand right before it, also across blanks,
+// newlines and a backslash-newline (true || cd X && cmd runs cmd where the
+// shell was), and nothing before it puts it in a subshell, a
 // group, a pipe or a compound command (mayNotRun, with the && and || of
 // the lists before it taken out: L && cd X && cmd runs cmd only when the cd
 // ran and moved).
@@ -533,7 +535,8 @@ func cdProven(line, seg string, end int) bool {
 	before := line[:max(0, end-len(seg))]
 	lists := strings.NewReplacer("&&", " ", "||", " ").Replace(before)
 	return len(words) > 0 && words[0] != "!" && andFollows(line, end) &&
-		!strings.HasSuffix(strings.TrimRight(before, " \t"), "||") && !mayNotRun.MatchString(lists)
+		!strings.HasSuffix(strings.TrimRightFunc(strings.ReplaceAll(before, "\\\n", ""), unicode.IsSpace), "||") &&
+		!mayNotRun.MatchString(lists)
 }
 
 var (
@@ -769,13 +772,22 @@ func checkReadWords(cl *call, base string, words []string, globs []bool, args []
 
 // optionDir is the folder an option such as tar -C DIR names, read from
 // cwd with the line's variables (a ~ with its HOME): lostDir when the guard
-// cannot know it.
+// cannot know it. Of more than one value, the first that is a secret
+// place (secretPath), so the caller refuses it.
 func optionDir(cl *call, w string, vars lineVars, home, cwd string) string {
 	x, known := vars.expand(cl, w, home, cwd)
-	if !known || len(x) != 1 {
+	if !known || len(x) == 0 {
 		return lostDir
 	}
-	return nextDir(cl, x, home, cwd)
+	if len(x) == 1 {
+		return nextDir(cl, x, home, cwd)
+	}
+	for _, v := range x {
+		if d := nextDir(cl, []string{v}, home, cwd); secretPath(cl, d, home) != "" {
+			return d
+		}
+	}
+	return lostDir
 }
 
 // findPattern are find's tests that take a name pattern.

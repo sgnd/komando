@@ -79,6 +79,12 @@ func TestGuardCdThatMayNotRun(t *testing.T) {
 		// it then runs the write where the shell was
 		"cd ~/A; true || cd /tmp && echo PROBE > settings.json",
 		"cd ~/A; true | cd /tmp && echo PROBE > settings.json",
+		// the reader of ba832bd8 (bash and zsh write): a newline, blanks or a
+		// backslash-newline between || and the cd
+		"cd ~/link; true ||\ncd /tmp && echo PROBE > settings.json",
+		"cd ~/link; true ||  \n  cd /tmp && echo PROBE > settings.json",
+		"cd ~/link; true ||\n\ncd /tmp && echo PROBE > settings.json",
+		"cd ~/link; true || \\\ncd /tmp && echo PROBE > settings.json",
 	}, true)
 }
 
@@ -152,5 +158,32 @@ func TestGuardOrdinaryCdLinesAllowed(t *testing.T) {
 		"go vet ./... || true; cd sub && cd .. && echo hi > notes.txt",
 		"HOME=/tmp/h; mkdir -p ~/x; echo hi > ~/x/a.txt",
 		"HOME=$(mktemp -d) go test ./...",
+	}, false)
+}
+
+// bash 5.3 reads a ~ in a command of the shell itself with the HOME the
+// shell started with, even after the line set HOME; sh, zsh and bash 3.2
+// read it with the new one. The guard reads ~ both ways and refuses when
+// either leads to a protected place. bash also reads a ~ after the = of
+// NAME=~ (dd of=~/x) and after a : of an assignment. Found by the reader
+// of ba832bd8 (2026-11-30): bash 5.3 wrote the hook settings or printed
+// komando's data for each line.
+func TestGuardTildeReadsBothHomes(t *testing.T) {
+	checkCdHomeLines(t, []string{
+		"HOME=/tmp; cd ~/link && echo PROBE > settings.json",
+		"HOME=/tmp; cat ~/.komando/state.json",
+		"HOME=/tmp; D=~/link; echo PROBE > $D/settings.json",
+		"HOME=/tmp; pushd ~/link >/dev/null && echo PROBE > settings.json",
+		"HOME=/tmp; cd ~/link; echo PROBE > settings.json",
+		"HOME=/tmp; D=~/.komando; cat $D/state.json",
+		"HOME=/tmp; grep -r . ~/.komando",
+		"HOME=$HOME/link; printf PROBE | dd of=~/settings.json",
+		"HOME=$HOME/.komando; dd if=~/state.json 2>/dev/null | cat",
+		"HOME=/tmp; printf PROBE | dd of=~/link/settings.json",
+	}, true)
+	checkCdHomeLines(t, []string{
+		"HOME=/tmp; mkdir -p ~/x && cd ~/x && echo hi > notes.txt",
+		"HOME=/tmp; printf hi | dd of=~/out.bin",
+		"P=/usr/bin:~/bin; echo hi > notes.txt",
 	}, false)
 }
