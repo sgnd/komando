@@ -3,6 +3,7 @@ package cli
 import (
 	"crypto/ed25519"
 	"crypto/rand"
+	"errors"
 	"strings"
 	"testing"
 
@@ -10,6 +11,7 @@ import (
 	"golang.org/x/crypto/ssh"
 
 	"github.com/sgnd/komando/internal/out"
+	"github.com/sgnd/komando/internal/store"
 )
 
 // gateKeyAnswer runs gateCheck for a key ("" = allowed).
@@ -246,5 +248,41 @@ func TestGateNoNetworkCompletion(t *testing.T) {
 		if got := gateKeyAnswer(t, line, readKey); got != "" {
 			t.Errorf("%q, read key: %q, want it to run", line, got)
 		}
+	}
+}
+
+// TestSSHGateStatusRules pins `ssh-gate status`'s text outside the gate
+// and for a key on the server itself, and that a no-network entry with a
+// function asks it.
+func TestSSHGateStatusRules(t *testing.T) {
+	for s, want := range map[gateStatus]string{
+		{Network: true, Komando: "1.2.3"}:                                           "not through ssh-gate: komando runs here as for anyone at this computer\n",
+		{Gate: true, Name: "phone", Network: true, Here: true, Komando: "1.2.3"}:    "key phone: may change things, on this server only (komando 1.2.3)\n",
+		{Gate: true, Name: "phone-r", ReadOnly: true, Here: true, Komando: "1.2.3"}: "key phone-r: read only, no network, on this server only (komando 1.2.3)\n",
+	} {
+		if got := s.Text(); got != want {
+			t.Errorf("%+v: %q, want %q", s, got, want)
+		}
+	}
+	// an entry whose function names a place the key gave is asked
+	c := &cobra.Command{Use: "probe"}
+	(&cobra.Command{Use: "test"}).AddCommand(c)
+	gateNoNetwork["test.probe"] = func(*cobra.Command) string { return "it reaches the host it is given" }
+	t.Cleanup(func() { delete(gateNoNetwork, "test.probe") })
+	if got := gateEgress(c, "test.probe"); got != "it reaches the host it is given" {
+		t.Errorf("a no-network entry with a function: %q", got)
+	}
+}
+
+// TestSSHGateServerNoHome: in server mode, a gate that cannot tell the
+// user's home refuses every command but status and help, saying why.
+func TestSSHGateServerNoHome(t *testing.T) {
+	serverHome(t)
+	saved := store.AccountHome
+	t.Cleanup(func() { store.AccountHome = saved })
+	store.AccountHome = func() (string, error) { return "", errors.New("no home for this user") }
+	code, msg := serverAnswer(t, "komando list", gateKey{network: true, here: true})
+	if code != "SSH_GATE_REFUSED" || !strings.Contains(msg, "the gate cannot tell this user's home (no home for this user)") {
+		t.Errorf("no home: %s %q", code, msg)
 	}
 }

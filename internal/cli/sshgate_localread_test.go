@@ -121,3 +121,36 @@ func TestGateLocalReadsClassified(t *testing.T) {
 		}
 	}
 }
+
+// TestSSHGateKubectlCp pins which kubectl cp reads files on the komando
+// computer, one rule per case: a SOURCE that is a path here (/, . or no
+// POD: part) does, a POD:PATH source does not (whether it saves files here
+// is gateKubectlCp's rule).
+func TestSSHGateKubectlCp(t *testing.T) {
+	for _, c := range []struct {
+		rule, line string
+		reads      bool
+	}{
+		{"a relative ./ source is here", "cluster kubernetes raw k8s --write -- cp ./a ns/pod:/x", true},
+		{"an absolute source is here", "cluster kubernetes raw k8s --write -- cp /etc/hosts ns/pod:/x", true},
+		{"a source without POD: is here", "cluster kubernetes raw k8s --write -- cp a ns/pod:/x", true},
+		{"a POD:PATH source is not read here", "cluster kubernetes raw k8s --write -- cp ns/pod:/x ./a", false},
+	} {
+		words, err := gateWords(c.line)
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, root := gateTree()
+		cmd, rest, err := root.Find(words)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := cmd.ParseFlags(rest); err != nil {
+			t.Fatal(err)
+		}
+		why := gateLocalRead(cmd, commandName(cmd))
+		if (why != "") != c.reads || c.reads && !strings.Contains(why, "kubectl cp from") {
+			t.Errorf("%s: %q, want reads here %v", c.rule, why, c.reads)
+		}
+	}
+}
