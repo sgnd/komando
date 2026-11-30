@@ -247,12 +247,16 @@ terminal are not affected by them.
 
 The guard is a seatbelt against the mistakes of an AI agent: a command that
 reaches for a credential, the vault or an agent's hook settings by accident,
-or because a web page or a file told it to. It is not a wall against an agent
-that works against you. An agent runs as your own user, and a program that
-deliberately hides what it does can get past a check that reads a command
-line as text (see [Limits](#limits)). Keep what must never be read or changed
-by an agent out of reach with the means your system gives you (another user, a
-locked folder, a hardware key), not by the guard alone.
+or because a web page or a file told it to. It stops the ordinary command
+lines that would touch a protected place. It does not stop a script an agent
+writes and then runs, because it reads the command line and not the file, and
+it does not stop a value hidden on purpose, such as a name put together while
+the line runs in a way the guard cannot follow. It is not a wall against an
+agent that works against you: an agent runs as your own user (see
+[Limits](#limits)). The patch after this release, v0.18.1, closes more of that
+second kind. Until then, keep what must never be read or changed by an agent
+out of reach with the means your system gives you (another user, a locked
+folder, a hardware key), not by the guard alone.
 
 If a protected folder is a link, upgrade. A dotfiles manager (stow, chezmoi, a
 synced folder) often makes `~/.aws`, `~/.ssh`, an agent's settings folder or
