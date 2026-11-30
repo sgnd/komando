@@ -9,6 +9,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -168,18 +169,24 @@ func useScreen(t *testing.T, s *screenStub) *bytes.Buffer {
 	interactiveLeaves = func(*call) []capability.Leaf {
 		return []capability.Leaf{{Key: capability.Key{Type: "host", Provider: "ssh", Verb: "list"}, Short: "list hosts", State: capability.Built}}
 	}
+	oldIOTerm := tcl.io.Terminal
 	tcl.terminal, tcl.stdin, tcl.out.Err = true, os.Stdin, &errBuf
+	tcl.io.Terminal = true // the caller is read from it: a person at a terminal
 	tcl.args = []string{"komando"}
 	t.Cleanup(func() {
 		interactiveEnabled, stdoutIsTerminal, openScreen, interactiveLeaves = oldOn, oldTTY, oldOpen, oldLeaves
 		tcl.terminal, tcl.stdin, tcl.out.Err, tcl.out.W = oldTerm, oldIn, oldErr, oldW
+		tcl.io.Terminal = oldIOTerm
 		tcl.args = oldArgs
 		tcl.askedScreen = false
+		resetApproval()
 	})
 	tcl.askedScreen = false
 	t.Setenv("TERM", "xterm-256color") // a case changes one of these
 	t.Setenv("KOMANDO_OUTPUT", "")
 	t.Setenv("CI", "")
+	t.Setenv("SSH_CONNECTION", "") // a test run over ssh is still a person here
+	resetApproval()
 	return &errBuf
 }
 
@@ -232,6 +239,19 @@ func TestInteractiveStartNeverOpensFor(t *testing.T) {
 		{"CI=1", func(t *testing.T) { t.Setenv("CI", "1") }, nil},
 		{"CI=true", func(t *testing.T) { t.Setenv("CI", "true") }, nil},
 		{"TERM=dumb", func(t *testing.T) { t.Setenv("TERM", "dumb") }, nil},
+		{"TERM names a terminal komando does not know", func(t *testing.T) { t.Setenv("TERM", "teletype-33") }, nil},
+		{"TERM is empty outside Windows", func(t *testing.T) {
+			if runtime.GOOS == "windows" {
+				t.Skip("a Windows console sets no TERM: the console check decides there")
+			}
+			t.Setenv("TERM", "")
+		}, nil},
+		{"a program logged in over ssh from this computer", func(t *testing.T) {
+			setCallerEnv(t, "SSH_CONNECTION", "127.0.0.1 50022 127.0.0.1 22")
+		}, nil},
+		{"a program logged in over ssh from this computer (IPv6)", func(t *testing.T) {
+			setCallerEnv(t, "SSH_CONNECTION", "::1 50022 ::1 22")
+		}, nil},
 		{"KOMANDO_OUTPUT=json", func(t *testing.T) { t.Setenv("KOMANDO_OUTPUT", "json") }, nil},
 		{"KOMANDO_OUTPUT=yaml", func(t *testing.T) { t.Setenv("KOMANDO_OUTPUT", "yaml") }, nil},
 		{"a command was typed", func(t *testing.T) {}, []string{"host", "ssh", "list"}},
@@ -268,8 +288,18 @@ func TestInteractiveStartOpensForAPersonOnly(t *testing.T) {
 	t.Setenv("TERM", "xterm-256color")
 	t.Setenv("KOMANDO_OUTPUT", "")
 	resetApproval()
+	if k := tcl.caller().Kind; k != engine.Person {
+		t.Fatalf("the caller is %v, want a person", k)
+	}
 	if _, err := interactiveStart(tcl, nil); err != nil || s.opened != 1 {
 		t.Fatalf("a person at a terminal: opened %d times, %v", s.opened, err)
+	}
+	// a person who logged in over ssh from another computer still gets it
+	s2 := &screenStub{keys: keys(term.KeyEnter, term.KeyEnter, term.KeyEnter), end: io.EOF}
+	useScreen(t, s2)
+	setCallerEnv(t, "SSH_CONNECTION", "192.0.2.7 50022 192.0.2.1 22")
+	if _, err := interactiveStart(tcl, nil); err != nil || s2.opened != 1 {
+		t.Fatalf("a person over ssh: opened %d times, %v", s2.opened, err)
 	}
 }
 
@@ -296,34 +326,64 @@ func TestInteractiveStartNeverOpensForAnAgent(t *testing.T) {
 	}
 }
 
-// komando alone, as an agent at a terminal runs it with the switch on,
-// ends as it does with the switch off, and no screen opens.
-func TestInteractiveAgentGetsTodaysOutcome(t *testing.T) {
-	run := func(t *testing.T, on bool) (int, int) {
+// TestInteractiveAgentPTY (design note, 1.3): an AI agent that opens a pty
+// of its own gives komando a terminal on stdin, stdout and stderr. With its
+// variables set, or cleared so that only the processes above name it,
+// komando alone and a command with its target left out end as they do with
+// the switch off: the screen is never opened (so raw mode is never
+// entered and the terminal is left as it was), no escape byte the screen
+// draws with is written, and the exit code and the output are today's.
+// The terminal is a stand-in: no test puts a real one in raw mode.
+func TestInteractiveAgentPTY(t *testing.T) {
+	type result struct {
+		code             int
+		stdout, stderr   string
+		opened, restored int
+	}
+	run := func(t *testing.T, on bool, args []string) result {
 		s := &screenStub{keys: keys(term.KeyEnter, term.KeyEnter, term.KeyEnter), end: io.EOF}
-		useScreen(t, s)
+		errBuf := useScreen(t, s)
 		var stdout bytes.Buffer
 		tcl.out.W = &stdout
 		interactiveEnabled = func() bool { return on }
-		code := executeArgs(nil)
-		return code, s.opened
+		code := executeArgs(args)
+		return result{code, stdout.String(), errBuf.String(), s.opened, s.restored}
 	}
-	// the whole command, through execute, for the variables agents set most;
-	// TestInteractiveStartNeverOpensForAnAgent covers every one of them
-	for _, v := range []string{"CLAUDECODE", "KOMANDO_AGENT", "AI_AGENT"} {
-		t.Run(v, func(t *testing.T) {
-			setCallerEnv(t, v, "1")
-			t.Setenv("TERM", "xterm-256color")
-			t.Setenv("KOMANDO_OUTPUT", "")
-			off, _ := run(t, false)
-			on, opened := run(t, true)
-			if opened != 0 {
-				t.Fatalf("%s: the screen opened for an agent", v)
-			}
-			if on != off {
-				t.Errorf("%s: exit code %d with the switch on, %d with it off", v, on, off)
-			}
-		})
+	agents := []struct {
+		name string
+		set  func(t *testing.T)
+	}{
+		{"CLAUDECODE=1", func(t *testing.T) { setCallerEnv(t, "CLAUDECODE", "1") }},
+		{"KOMANDO_AGENT=1", func(t *testing.T) { setCallerEnv(t, "KOMANDO_AGENT", "1") }},
+		{"AI_AGENT=1", func(t *testing.T) { setCallerEnv(t, "AI_AGENT", "1") }},
+		{"variables cleared, an agent above", agentAbove},
+	}
+	lines := [][]string{nil, {"host", "ssh", "exec"}}
+	for _, a := range agents {
+		for _, args := range lines {
+			t.Run(a.name+" "+strings.Join(append([]string{"komando"}, args...), " "), func(t *testing.T) {
+				a.set(t)
+				if !tcl.isAgent() {
+					t.Fatalf("%s is not an agent", a.name)
+				}
+				off := run(t, false, args)
+				on := run(t, true, args)
+				if !tcl.isAgent() || tcl.caller().Kind == engine.Person {
+					t.Fatalf("the caller became %+v during the run", tcl.caller())
+				}
+				if on.opened != 0 || on.restored != 0 {
+					t.Fatalf("the screen opened %d times (restored %d) for an agent", on.opened, on.restored)
+				}
+				for _, out := range []string{on.stdout, on.stderr} {
+					if strings.ContainsRune(out, 0x1b) {
+						t.Errorf("an escape byte was written for an agent: %q", out)
+					}
+				}
+				if on != off {
+					t.Errorf("with the switch on: %+v\nwith it off: %+v", on, off)
+				}
+			})
+		}
 	}
 }
 
@@ -469,6 +529,36 @@ func TestInteractiveOneEntry(t *testing.T) {
 	if !gateBeforeOpen {
 		t.Error("interactiveStart opens the screen before it asks screenGate")
 	}
+	// no other package of the module reaches the screen: the one
+	// importer of internal/interactive is this file
+	var importers []string
+	err = filepath.WalkDir(filepath.Join("..", ".."), func(path string, d os.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if d.IsDir() && (d.Name() == "testdata" || d.Name() == "vendor" || strings.HasPrefix(d.Name(), ".")) && path != filepath.Join("..", "..") {
+			return filepath.SkipDir
+		}
+		if d.IsDir() || !strings.HasSuffix(path, ".go") || strings.HasSuffix(path, "_test.go") {
+			return nil
+		}
+		f, err := parser.ParseFile(token.NewFileSet(), path, nil, parser.ImportsOnly)
+		if err != nil {
+			return err
+		}
+		for _, im := range f.Imports {
+			if strings.Trim(im.Path.Value, "`\"") == "github.com/sgnd/komando/internal/interactive" {
+				importers = append(importers, filepath.ToSlash(path))
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := []string{"../../internal/cli/prompter_screen.go"}; !slices.Equal(importers, want) {
+		t.Errorf("internal/interactive is imported by %q, want only %q", importers, want)
+	}
 }
 
 // The audit record says how the line was built: by the screen, or by the
@@ -485,6 +575,34 @@ func TestAuditSaysHowTheLineWasBuilt(t *testing.T) {
 	cl.askedScreen = true
 	if got := askedHow(cl); got != "screen" {
 		t.Errorf("the screen says %q, want screen", got)
+	}
+}
+
+// The audit record of a command carries how its line was built: the
+// field is written, for the menu, for line questions that filled the line,
+// and for a line question that only confirmed it; a typed line has none.
+func TestAuditRecordSaysHowTheLineWasBuilt(t *testing.T) {
+	invHome(t)
+	t.Cleanup(func() { tcl.askedScreen, tcl.fillSeen.prompted, tcl.promptConfirmed = false, false, "" })
+	cases := []struct {
+		name string
+		set  func()
+		want any
+	}{
+		{"a typed line", func() {}, nil},
+		{"line questions filled it", func() { tcl.fillSeen.prompted = true }, "lines"},
+		{"a line question confirmed it", func() { tcl.promptConfirmed = "host ssh list" }, "lines"},
+		{"the menu built it", func() { tcl.askedScreen = true }, "screen"},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			tcl.askedScreen, tcl.fillSeen.prompted, tcl.promptConfirmed = false, false, ""
+			c.set()
+			auditRecord(tcl, nil, "host.list", "", nil, "", true, nil)
+			if got := lastAudit(t)["asked"]; got != c.want {
+				t.Errorf("asked = %v, want %v", got, c.want)
+			}
+		})
 	}
 }
 
