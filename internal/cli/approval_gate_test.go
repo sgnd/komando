@@ -222,14 +222,32 @@ func TestApprovalGate(t *testing.T) {
 	})
 
 	t.Run("a gate with nobody to ask", func(t *testing.T) {
+		// a call that never stored a gate reads one without hooks (noGate);
+		// the helpers change a copy of it
+		noHooks := func() *call {
+			c := &call{}
+			if c.gate().hooks != nil {
+				t.Fatal("the call's gate has hooks")
+			}
+			return c
+		}
 		agent := engine.Caller{Kind: engine.Agent, Agent: "Claude Code"}
-		if g := (&gate{who: agent, yes: true, allowDangerous: true}); g.yesOK() || g.dangerOK() || g.personAllows("--yes") {
+		c := noHooks()
+		setTestCaller(c, agent)
+		setGate(c, true, gateYes, gateAllowDangerous)
+		if g := c.gate(); g.yesOK() || g.dangerOK() || g.personAllows("--yes") {
 			t.Error("an agent's gate without hooks allowed")
 		}
-		if g := (&gate{yes: true}); !g.yesOK() {
+		c = noHooks()
+		setTestCaller(c, engine.Caller{Kind: engine.Script})
+		setGate(c, true, gateYes)
+		if !c.gate().yesOK() {
 			t.Error("a script's --yes did not count")
 		}
-		if g := (&gate{who: agent, yes: true, dryRun: true}); !g.yesOK() {
+		c = noHooks()
+		setTestCaller(c, agent)
+		setGate(c, true, gateYes, gateDryRun)
+		if !c.gate().yesOK() {
 			t.Error("a dry run asked")
 		}
 	})
@@ -287,7 +305,9 @@ func TestApprovalGate(t *testing.T) {
 		if err := tcl.policyStop(e); err != e {
 			t.Errorf("a real run did not stop: %v", err)
 		}
-		if g := (&gate{dryRun: true}); g.policyStop(e) != e {
+		nowhere := &call{}
+		setGate(nowhere, true, gateDryRun)
+		if nowhere.gate().hooks != nil || nowhere.gate().policyStop(e) != e {
 			t.Error("a gate without hooks has nowhere to record a stop")
 		}
 	})

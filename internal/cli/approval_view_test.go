@@ -703,9 +703,9 @@ func TestApprovalViewParts(t *testing.T) {
 	})
 
 	t.Run("also lets through", func(t *testing.T) {
-		v := testView("Codex", []string{"--yes"}, "a change to the protected conn db1", nil, "komando conn edit db1 --yes", "")
+		v := testView("Codex", []string{"--yes"}, "a change to the protected database db1", nil, "komando database postgres edit db1 --yes", "")
 		text := v.text()
-		part := "This also lets through:\n\na change to the protected conn db1\n\n"
+		part := "This also lets through:\n\na change to the protected database db1\n\n"
 		if i, j := strings.Index(text, part), strings.Index(text, "Allow this once?"); i < 0 || j < i {
 			t.Errorf("the request lacks %q before the question:\n%s", part, text)
 		}
