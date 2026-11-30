@@ -1,5 +1,5 @@
-# The documented keys of komando's JSON output at the last release.
-# TestContractNumber (contract_test.go) compares the schema golden with it.
+# The documented keys of komando's JSON output at the newest release.
+# TestContractNumber (contract_test.go) compares this tree with it.
 # Recorded, never edited by hand: see the comment above TestContractNumber.
 release v0.18.1
 contract 2
@@ -659,11 +659,452 @@ command vpn wireguard start
 command vpn wireguard status
 command vpn wireguard stop
 command vpn wireguard test
+data_field audit list --limit 5: count
+data_field audit list --limit 5: entries
+data_field audit list --limit 5: entries[].action
+data_field audit list --limit 5: entries[].actor
+data_field audit list --limit 5: entries[].command
+data_field audit list --limit 5: entries[].conns
+data_field audit list --limit 5: entries[].dry_run
+data_field audit list --limit 5: entries[].hosts
+data_field audit list --limit 5: entries[].ok
+data_field audit list --limit 5: entries[].read_only
+data_field audit list --limit 5: entries[].recipe
+data_field audit list --limit 5: entries[].remote
+data_field audit list --limit 5: entries[].replaced
+data_field audit list --limit 5: entries[].safety_key
+data_field audit list --limit 5: entries[].safety_key.area
+data_field audit list --limit 5: entries[].safety_key.type
+data_field audit list --limit 5: entries[].safety_key.verb
+data_field audit list --limit 5: entries[].secret
+data_field audit list --limit 5: entries[].ts
+data_field config get parallel: default
+data_field config get parallel: key
+data_field config get parallel: value
+data_field config show: approval_code
+data_field config show: files
+data_field config show: files.audit
+data_field config show: files.known_hosts
+data_field config show: files.runtime
+data_field config show: files.state
+data_field config show: files.vault
+data_field config show: home
+data_field config show: keys
+data_field config show: keys[].default
+data_field config show: keys[].key
+data_field config show: keys[].value
+data_field config show: keys[].values
+data_field config show: settings
+data_field config show: settings.approval_language
+data_field config show: settings.audit
+data_field config show: settings.audit_sql
+data_field config show: settings.connect_timeout
+data_field config show: settings.default_timeout
+data_field config show: settings.host_key_policy
+data_field config show: settings.login_for
+data_field config show: settings.mask_personal
+data_field config show: settings.max_output_bytes
+data_field config show: settings.parallel
+data_field config show: settings.vpn_idle
+data_field copy - web:/tmp/motd --size 12 --dry-run: direction
+data_field copy - web:/tmp/motd --size 12 --dry-run: dst
+data_field copy - web:/tmp/motd --size 12 --dry-run: hosts
+data_field copy - web:/tmp/motd --size 12 --dry-run: src
+data_field copy web:/etc/hosts - --dry-run: direction
+data_field copy web:/etc/hosts - --dry-run: dst
+data_field copy web:/etc/hosts - --dry-run: hosts
+data_field copy web:/etc/hosts - --dry-run: src
+data_field copy web:/etc/hosts web:/tmp/hosts --dry-run: direction
+data_field copy web:/etc/hosts web:/tmp/hosts --dry-run: dst
+data_field copy web:/etc/hosts web:/tmp/hosts --dry-run: hosts
+data_field copy web:/etc/hosts web:/tmp/hosts --dry-run: src
+data_field credential key list: count
+data_field credential key list: keys
+data_field credential list: count
+data_field credential list: credentials
+data_field credential list: credentials[].kind
+data_field credential list: credentials[].name
+data_field credential list: credentials[].updated_at
+data_field credential list: credentials[].used_by
+data_field credential password add pg-new --new --from-env PG_PASS --dry-run: action
+data_field credential password add pg-new --new --from-env PG_PASS --dry-run: name
+data_field credential password add pg-new --new --from-env PG_PASS --dry-run: ref
+data_field credential password add pg-new --new --from-env PG_PASS --dry-run: replaced
+data_field credential password add pg-new --new --from-env PG_PASS --dry-run: would_set
+data_field credential password show pg-pass: exists
+data_field credential password show pg-pass: name
+data_field credential password show pg-pass: ref
+data_field credential password show pg-pass: used_by
+data_field database postgres remove pg --dry-run: secrets_unused
+data_field database postgres remove pg --dry-run: would_remove
+data_field database postgres show pg: created_at
+data_field database postgres show pg: kind
+data_field database postgres show pg: login
+data_field database postgres show pg: name
+data_field database postgres show pg: password_ref
+data_field database postgres show pg: updated_at
+data_field database postgres show pg: url
+data_field export --sealed --to never-written.kmdseal --dry-run: conns
+data_field export --sealed --to never-written.kmdseal --dry-run: deny_rules
+data_field export --sealed --to never-written.kmdseal --dry-run: dry_run
+data_field export --sealed --to never-written.kmdseal --dry-run: file
+data_field export --sealed --to never-written.kmdseal --dry-run: hosts
+data_field export --sealed --to never-written.kmdseal --dry-run: keys_needed
+data_field export --sealed --to never-written.kmdseal --dry-run: recipes
+data_field export --sealed --to never-written.kmdseal --dry-run: sealed
+data_field export --sealed --to never-written.kmdseal --dry-run: secrets_in_file
+data_field export --sealed --to never-written.kmdseal --dry-run: secrets_needed
+data_field export --sealed --to never-written.kmdseal --dry-run: settings
+data_field export --sealed --to never-written.kmdseal --dry-run: vpns
+data_field export: conns
+data_field export: conns[].created_at
+data_field export: conns[].kind
+data_field export: conns[].name
+data_field export: conns[].password_ref
+data_field export: conns[].updated_at
+data_field export: conns[].url
+data_field export: format
+data_field export: hosts
+data_field export: hosts[].address
+data_field export: hosts[].created_at
+data_field export: hosts[].groups
+data_field export: hosts[].name
+data_field export: hosts[].tags
+data_field export: hosts[].updated_at
+data_field export: hosts[].user
+data_field export: keys_needed
+data_field export: recipes
+data_field export: recipes[].command
+data_field export: recipes[].created_at
+data_field export: recipes[].name
+data_field export: secrets_needed
+data_field export: settings
+data_field export: settings.approval_language
+data_field export: settings.audit
+data_field export: settings.audit_sql
+data_field export: settings.audit_syslog
+data_field export: settings.connect_timeout
+data_field export: settings.default_timeout
+data_field export: settings.default_user
+data_field export: settings.host_key_policy
+data_field export: settings.login_for
+data_field export: settings.mask_personal
+data_field export: settings.max_output_bytes
+data_field export: settings.parallel
+data_field export: settings.vpn_idle
+data_field export: vpns
+data_field facts web (recorded): results
+data_field facts web (recorded): results[].data
+data_field facts web (recorded): results[].data.arch
+data_field facts web (recorded): results[].data.cpus
+data_field facts web (recorded): results[].data.custom_units
+data_field facts web (recorded): results[].data.custom_units[].active
+data_field facts web (recorded): results[].data.custom_units[].enabled
+data_field facts web (recorded): results[].data.custom_units[].unit
+data_field facts web (recorded): results[].data.disk_root_total_gb
+data_field facts web (recorded): results[].data.disk_root_used_pct
+data_field facts web (recorded): results[].data.disks
+data_field facts web (recorded): results[].data.disks[].avail_mb
+data_field facts web (recorded): results[].data.disks[].device
+data_field facts web (recorded): results[].data.disks[].mount
+data_field facts web (recorded): results[].data.disks[].size_mb
+data_field facts web (recorded): results[].data.disks[].used_mb
+data_field facts web (recorded): results[].data.disks[].used_pct
+data_field facts web (recorded): results[].data.docker
+data_field facts web (recorded): results[].data.docker.containers_running
+data_field facts web (recorded): results[].data.docker.daemon_reachable
+data_field facts web (recorded): results[].data.docker.installed
+data_field facts web (recorded): results[].data.docker.server_version
+data_field facts web (recorded): results[].data.docker.swarm
+data_field facts web (recorded): results[].data.docker.version
+data_field facts web (recorded): results[].data.failed_units
+data_field facts web (recorded): results[].data.hostname
+data_field facts web (recorded): results[].data.init
+data_field facts web (recorded): results[].data.ips
+data_field facts web (recorded): results[].data.kernel
+data_field facts web (recorded): results[].data.listening
+data_field facts web (recorded): results[].data.listening.ports
+data_field facts web (recorded): results[].data.listening.ports[].address
+data_field facts web (recorded): results[].data.listening.ports[].pid
+data_field facts web (recorded): results[].data.listening.ports[].port
+data_field facts web (recorded): results[].data.listening.ports[].process
+data_field facts web (recorded): results[].data.listening.ports[].proto
+data_field facts web (recorded): results[].data.listening.process_names
+data_field facts web (recorded): results[].data.listening.source
+data_field facts web (recorded): results[].data.load
+data_field facts web (recorded): results[].data.login_user
+data_field facts web (recorded): results[].data.mem_available_mb
+data_field facts web (recorded): results[].data.mem_total_mb
+data_field facts web (recorded): results[].data.os
+data_field facts web (recorded): results[].data.os_pretty
+data_field facts web (recorded): results[].data.os_support
+data_field facts web (recorded): results[].data.os_support.dates_checked
+data_field facts web (recorded): results[].data.os_support.esm_enabled
+data_field facts web (recorded): results[].data.os_support.extended_by
+data_field facts web (recorded): results[].data.os_support.extended_support_until
+data_field facts web (recorded): results[].data.os_support.past_standard_support
+data_field facts web (recorded): results[].data.os_support.standard_support_until
+data_field facts web (recorded): results[].data.os_support.status
+data_field facts web (recorded): results[].data.os_version
+data_field facts web (recorded): results[].data.pkg_manager
+data_field facts web (recorded): results[].data.pm2
+data_field facts web (recorded): results[].data.pm2.apps
+data_field facts web (recorded): results[].data.pm2.apps[].cpu_pct
+data_field facts web (recorded): results[].data.pm2.apps[].memory_mb
+data_field facts web (recorded): results[].data.pm2.apps[].mode
+data_field facts web (recorded): results[].data.pm2.apps[].name
+data_field facts web (recorded): results[].data.pm2.apps[].pid
+data_field facts web (recorded): results[].data.pm2.apps[].restarts
+data_field facts web (recorded): results[].data.pm2.apps[].status
+data_field facts web (recorded): results[].data.pm2.apps_of
+data_field facts web (recorded): results[].data.pm2.daemon_users
+data_field facts web (recorded): results[].data.pm2.pm2_in_path
+data_field facts web (recorded): results[].data.reboot_packages
+data_field facts web (recorded): results[].data.reboot_required
+data_field facts web (recorded): results[].data.services_need_restart
+data_field facts web (recorded): results[].data.sudo_nopasswd
+data_field facts web (recorded): results[].data.time_utc
+data_field facts web (recorded): results[].data.timezone
+data_field facts web (recorded): results[].data.tools
+data_field facts web (recorded): results[].data.updates
+data_field facts web (recorded): results[].data.updates.index_age_days
+data_field facts web (recorded): results[].data.updates.security
+data_field facts web (recorded): results[].data.updates.source
+data_field facts web (recorded): results[].data.updates.total
+data_field facts web (recorded): results[].data.uptime_sec
+data_field facts web (recorded): results[].data.users_logged_in
+data_field facts web (recorded): results[].data.virt
+data_field facts web (recorded): results[].data.warnings
+data_field facts web (recorded): results[].exit_code
+data_field facts web (recorded): results[].host
+data_field facts web (recorded): results[].ok
+data_field facts web (recorded): summary
+data_field facts web (recorded): summary.failed
+data_field facts web (recorded): summary.ok
+data_field facts web (recorded): summary.total
+data_field group list: groups
+data_field group list: groups.lab
+data_field group list: tags
+data_field group list: tags.prod
+data_field host ssh edit web --port 2222 --dry-run: address
+data_field host ssh edit web --port 2222 --dry-run: changed
+data_field host ssh edit web --port 2222 --dry-run: created_at
+data_field host ssh edit web --port 2222 --dry-run: groups
+data_field host ssh edit web --port 2222 --dry-run: login
+data_field host ssh edit web --port 2222 --dry-run: name
+data_field host ssh edit web --port 2222 --dry-run: port
+data_field host ssh edit web --port 2222 --dry-run: tags
+data_field host ssh edit web --port 2222 --dry-run: updated_at
+data_field host ssh edit web --port 2222 --dry-run: user
+data_field host ssh exec web --dry-run -- uptime: would_run
+data_field host ssh exec web --dry-run -- uptime: would_run[].address
+data_field host ssh exec web --dry-run -- uptime: would_run[].host
+data_field host ssh exec web --dry-run -- uptime: would_run[].remote_command
+data_field host ssh exec web --dry-run -- uptime: would_run[].stdin_bytes
+data_field host ssh list: count
+data_field host ssh list: targets
+data_field host ssh list: targets[].groups
+data_field host ssh list: targets[].kind
+data_field host ssh list: targets[].login
+data_field host ssh list: targets[].name
+data_field host ssh list: targets[].protected
+data_field host ssh list: targets[].tags
+data_field host ssh list: targets[].where
+data_field host ssh remove web --dry-run: would_remove
+data_field host ssh show web: address
+data_field host ssh show web: created_at
+data_field host ssh show web: groups
+data_field host ssh show web: login
+data_field host ssh show web: name
+data_field host ssh show web: tags
+data_field host ssh show web: updated_at
+data_field host ssh show web: user
+data_field host ssh trust web --dry-run: results
+data_field host ssh trust web --dry-run: results[].address
+data_field host ssh trust web --dry-run: results[].host
+data_field host ssh trust web --dry-run: results[].would_fetch_from
+data_field host ssh trust web --fingerprint SHA256:pVt2Cc0dD2Q8dVqf7aNzK7TQzWm0yXcQe3uUe0t1abc --dry-run: results
+data_field host ssh trust web --fingerprint SHA256:pVt2Cc0dD2Q8dVqf7aNzK7TQzWm0yXcQe3uUe0t1abc --dry-run: results[].address
+data_field host ssh trust web --fingerprint SHA256:pVt2Cc0dD2Q8dVqf7aNzK7TQzWm0yXcQe3uUe0t1abc --dry-run: results[].expected_fingerprint
+data_field host ssh trust web --fingerprint SHA256:pVt2Cc0dD2Q8dVqf7aNzK7TQzWm0yXcQe3uUe0t1abc --dry-run: results[].host
+data_field host ssh trust web --fingerprint SHA256:pVt2Cc0dD2Q8dVqf7aNzK7TQzWm0yXcQe3uUe0t1abc --dry-run: results[].would_fetch_from
+data_field host ssh tunnel list: count
+data_field host ssh tunnel list: tunnels
+data_field list: count
+data_field list: targets
+data_field list: targets[].groups
+data_field list: targets[].kind
+data_field list: targets[].login
+data_field list: targets[].name
+data_field list: targets[].protected
+data_field list: targets[].tags
+data_field list: targets[].where
+data_field policy check rm -rf /: blocked
+data_field policy check rm -rf /: matches
+data_field policy check rm -rf /: matches[].id
+data_field policy check rm -rf /: matches[].reason
+data_field policy check rm -rf /: off
+data_field policy check uptime: blocked
+data_field policy check uptime: matches
+data_field policy check uptime: off
+data_field policy list: builtin
+data_field policy list: builtin[].id
+data_field policy list: builtin[].off
+data_field policy list: builtin[].pattern
+data_field policy list: builtin[].reason
+data_field policy list: custom
+data_field policy list: custom_rules
+data_field policy list: data
+data_field policy list: data[].id
+data_field policy list: data[].reason
+data_field policy list: memcached
+data_field policy list: memcached[].id
+data_field policy list: memcached[].reason
+data_field policy list: mongodb
+data_field policy list: mongodb[].id
+data_field policy list: mongodb[].reason
+data_field policy list: note
+data_field policy list: queue
+data_field policy list: queue[].id
+data_field policy list: queue[].reason
+data_field policy list: redis
+data_field policy list: redis[].id
+data_field policy list: redis[].reason
+data_field policy list: sql
+data_field policy list: sql[].id
+data_field policy list: sql[].reason
+data_field schema credential password add: commands
+data_field schema credential password add: commands[].confirm
+data_field schema credential password add: commands[].confirm[].tier
+data_field schema credential password add: commands[].example
+data_field schema credential password add: commands[].flags
+data_field schema credential password add: commands[].flags[].default
+data_field schema credential password add: commands[].flags[].name
+data_field schema credential password add: commands[].flags[].type
+data_field schema credential password add: commands[].flags[].usage
+data_field schema credential password add: commands[].kind
+data_field schema credential password add: commands[].long
+data_field schema credential password add: commands[].path
+data_field schema credential password add: commands[].runnable
+data_field schema credential password add: commands[].short
+data_field schema credential password add: commands[].usage
+data_field schema credential password add: contract
+data_field schema credential password add: name
+data_field schema credential password add: version
+data_field schema database postgres add: commands
+data_field schema database postgres add: commands[].add_kinds
+data_field schema database postgres add: commands[].add_kinds[].default_port
+data_field schema database postgres add: commands[].add_kinds[].display_name
+data_field schema database postgres add: commands[].add_kinds[].family
+data_field schema database postgres add: commands[].add_kinds[].file
+data_field schema database postgres add: commands[].add_kinds[].id
+data_field schema database postgres add: commands[].add_kinds[].one_of
+data_field schema database postgres add: commands[].add_kinds[].optional
+data_field schema database postgres add: commands[].add_kinds[].required
+data_field schema database postgres add: commands[].add_kinds[].url_example
+data_field schema database postgres add: commands[].add_kinds[].url_schemes
+data_field schema database postgres add: commands[].confirm
+data_field schema database postgres add: commands[].confirm[].tier
+data_field schema database postgres add: commands[].example
+data_field schema database postgres add: commands[].flags
+data_field schema database postgres add: commands[].flags[].default
+data_field schema database postgres add: commands[].flags[].name
+data_field schema database postgres add: commands[].flags[].type
+data_field schema database postgres add: commands[].flags[].usage
+data_field schema database postgres add: commands[].kind
+data_field schema database postgres add: commands[].long
+data_field schema database postgres add: commands[].path
+data_field schema database postgres add: commands[].runnable
+data_field schema database postgres add: commands[].short
+data_field schema database postgres add: commands[].usage
+data_field schema database postgres add: contract
+data_field schema database postgres add: name
+data_field schema database postgres add: version
+data_field schema vpn socks add: commands
+data_field schema vpn socks add: commands[].confirm
+data_field schema vpn socks add: commands[].confirm[].tier
+data_field schema vpn socks add: commands[].example
+data_field schema vpn socks add: commands[].flags
+data_field schema vpn socks add: commands[].flags[].default
+data_field schema vpn socks add: commands[].flags[].name
+data_field schema vpn socks add: commands[].flags[].type
+data_field schema vpn socks add: commands[].flags[].usage
+data_field schema vpn socks add: commands[].kind
+data_field schema vpn socks add: commands[].long
+data_field schema vpn socks add: commands[].path
+data_field schema vpn socks add: commands[].runnable
+data_field schema vpn socks add: commands[].short
+data_field schema vpn socks add: commands[].usage
+data_field schema vpn socks add: contract
+data_field schema vpn socks add: name
+data_field schema vpn socks add: version
+data_field snippet list: count
+data_field snippet list: recipes
+data_field snippet list: recipes[].builtin
+data_field snippet list: recipes[].category
+data_field snippet list: recipes[].command
+data_field snippet list: recipes[].description
+data_field snippet list: recipes[].name
+data_field snippet list: recipes[].params
+data_field snippet list: recipes[].params.*
+data_field snippet list: recipes[].read_only
+data_field snippet list: recipes[].sudo
+data_field ssh-gate status: gate
+data_field ssh-gate status: here
+data_field ssh-gate status: komando
+data_field ssh-gate status: name
+data_field ssh-gate status: network
+data_field ssh-gate status: read_only
+data_field ssh-gate status: shell_access
+data_field status: aws_logins
+data_field status: exec_sessions
+data_field status: logins
+data_field status: tunnels
+data_field status: vpns
+data_field storage s3 object create bk reports/2026 --dry-run: conn
+data_field storage s3 object create bk reports/2026 --dry-run: created
+data_field storage s3 object create bk reports/2026 --dry-run: dry_run
+data_field storage s3 object create bk reports/2026 --dry-run: path
+data_field storage s3 object create bk reports/2026: conn
+data_field storage s3 object create bk reports/2026: created
+data_field storage s3 object create bk reports/2026: path
+data_field storage s3 object move bk a.txt archive/ --dry-run: conn
+data_field storage s3 object move bk a.txt archive/ --dry-run: dry_run
+data_field storage s3 object move bk a.txt archive/ --dry-run: dst
+data_field storage s3 object move bk a.txt archive/ --dry-run: method
+data_field storage s3 object move bk a.txt archive/ --dry-run: replaced
+data_field storage s3 object move bk a.txt archive/ --dry-run: size_bytes
+data_field storage s3 object move bk a.txt archive/ --dry-run: src
+data_field storage s3 object move bk a.txt archive/: conn
+data_field storage s3 object move bk a.txt archive/: dst
+data_field storage s3 object move bk a.txt archive/: method
+data_field storage s3 object move bk a.txt archive/: replaced
+data_field storage s3 object move bk a.txt archive/: size_bytes
+data_field storage s3 object move bk a.txt archive/: src
+data_field version: home
+data_field version: version
+data_field vpn socks add lab --proxy-address 127.0.0.1:1080: next
+data_field vpn socks add lab --proxy-address 127.0.0.1:1080: notes
+data_field vpn socks add lab --proxy-address 127.0.0.1:1080: vpn
+data_field vpn socks add lab --proxy-address 127.0.0.1:1080: vpn.address
+data_field vpn socks add lab --proxy-address 127.0.0.1:1080: vpn.created_at
+data_field vpn socks add lab --proxy-address 127.0.0.1:1080: vpn.kind
+data_field vpn socks add lab --proxy-address 127.0.0.1:1080: vpn.name
+data_field vpn socks add lab --proxy-address 127.0.0.1:1080: vpn.updated_at
+data_field vpn socks remove lab --dry-run: would_remove
+data_field vpn socks remove lab: removed
+data_field vpn wireguard list: count
+data_field vpn wireguard list: targets
 envelope command
 envelope data
 envelope error
 envelope meta
 envelope ok
+error code
+error details
+error hint
+error message
+error suggestion
 error_code AMBIGUOUS_MATCH
 error_code APPROVAL_WINDOW_FAILED
 error_code AUDIT_TAMPERED
@@ -994,6 +1435,30 @@ global_flag pretty
 global_flag reveal
 global_flag timeout
 global_flag yes
+meta body_sha256
+meta contract
+meta dry_run
+meta duration_ms
+meta host_keys_pinned
+meta host_keys_pinned[].address
+meta host_keys_pinned[].fingerprint
+meta host_keys_pinned[].host
+meta host_keys_pinned[].key_type
+meta not_simulated
+meta skipped
+meta skipped[].kind
+meta skipped[].name
+meta skipped[].reason
+meta truncated
+meta version
+meta warnings
+meta would_be_blocked
+meta would_be_blocked.code
+meta would_be_blocked.details
+meta would_be_blocked.hint
+meta would_be_blocked.message
+meta would_be_blocked.suggestion
+meta would_need
 schema_field commands
 schema_field commands[].add_kinds
 schema_field commands[].add_kinds[].default_port
@@ -1048,3 +1513,50 @@ schema_field secret_refs
 schema_field selector_note
 schema_field target_selectors
 schema_field version
+shape_case audit list --limit 5
+shape_case config get parallel
+shape_case config show
+shape_case copy - web:/tmp/motd --size 12 --dry-run
+shape_case copy web:/etc/hosts - --dry-run
+shape_case copy web:/etc/hosts web:/tmp/hosts --dry-run
+shape_case credential key list
+shape_case credential list
+shape_case credential password add pg-new --new --from-env PG_PASS --dry-run
+shape_case credential password add pg-pass --new --from-env PG_PASS
+shape_case credential password show pg-pass
+shape_case database postgres remove pg --dry-run
+shape_case database postgres show pg
+shape_case export
+shape_case export --sealed --to never-written.kmdseal --dry-run
+shape_case facts web (recorded)
+shape_case group list
+shape_case host ssh edit web --port 2222 --dry-run
+shape_case host ssh exec web -- rm -rf /
+shape_case host ssh exec web --dry-run -- uptime
+shape_case host ssh list
+shape_case host ssh remove web --dry-run
+shape_case host ssh show nope
+shape_case host ssh show web
+shape_case host ssh trust web --dry-run
+shape_case host ssh trust web --fingerprint SHA256:pVt2Cc0dD2Q8dVqf7aNzK7TQzWm0yXcQe3uUe0t1abc --dry-run
+shape_case host ssh tunnel list
+shape_case list
+shape_case policy check rm -rf /
+shape_case policy check uptime
+shape_case policy list
+shape_case schema credential password add
+shape_case schema database postgres add
+shape_case schema vpn socks add
+shape_case snippet list
+shape_case ssh-gate status
+shape_case status
+shape_case storage s3 object create bk reports/2026
+shape_case storage s3 object create bk reports/2026 --dry-run
+shape_case storage s3 object move bk a.txt archive/
+shape_case storage s3 object move bk a.txt archive/ --dry-run
+shape_case storage s3 object move bk archive/a.txt --mode 0640
+shape_case version
+shape_case vpn socks add lab --proxy-address 127.0.0.1:1080
+shape_case vpn socks remove lab
+shape_case vpn socks remove lab --dry-run
+shape_case vpn wireguard list
