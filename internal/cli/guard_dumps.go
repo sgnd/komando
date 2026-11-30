@@ -137,7 +137,12 @@ var dirOption = func() map[string]map[string]bool {
 
 // clusterValued are the short options of tar and make that take the rest
 // of a cluster as their value: in tar -fC.tar the C is part of the file name.
-var clusterValued = map[string]string{"tar": "bfgHIKLNsTVX", "bsdtar": "bfgHIKLNsTVX", "gtar": "bfgHIKLNsTVX",
+// For tar only the letters that take a value in both bsdtar and GNU tar
+// end the cluster (b, f, I, T, X); a letter that takes one in only one of
+// them (bsdtar -s, GNU -L, -H, -K, -N, -V, -g) does not, so a cluster such
+// as -cLCDIR is read as -C DIR. Worst case a rare cluster is refused that
+// the other tar reads another way: the guard fails closed.
+var clusterValued = map[string]string{"tar": "bfITX", "bsdtar": "bfITX", "gtar": "bfITX",
 	"make": "fIjlOoWE", "gmake": "fIjlOoWE"}
 
 // dirOptionAt reads the word w of base as a dirOption: whether it is one,
