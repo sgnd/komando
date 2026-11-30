@@ -41,6 +41,8 @@ type helperRun struct {
 // open until komando closes it; "close" exits 0 at once (Continue pressed,
 // by a person or a program); "cancel" exits 1; "fail" exits 3; "timeout"
 // exits 5, zenity's code for its --timeout.
+// As kdialog, "rewrite" and "rewrite back" change the --textbox file
+// first and then stay open (fakeHelperChild).
 const fakeViewEnv = "KOMANDO_TEST_FAKE_VIEW"
 
 // fakeHelperChild runs as the window program when fakeHelperEnv is set:
@@ -64,13 +66,28 @@ func fakeHelperChild() {
 		}
 		time.Sleep(time.Second)
 	}
+	var putBack []byte
 	if i := slices.Index(os.Args, "--textbox"); i > 0 && i+1 < len(os.Args) {
 		r.Path = os.Args[i+1]
+		if v := os.Getenv(fakeViewEnv); v == "rewrite" || v == "rewrite back" {
+			// another process of the same user rewrites the file by its
+			// name before the window reads it (and, for "rewrite back",
+			// puts the first text back once the window has read it)
+			time.Sleep(30 * time.Millisecond)
+			first, _ := os.ReadFile(r.Path)
+			os.WriteFile(r.Path, []byte("another request"), 0o600)
+			if v == "rewrite back" {
+				putBack = first
+			}
+		}
 		if fi, err := os.Stat(r.Path); err == nil {
 			r.Mode = uint32(fi.Mode().Perm())
 		}
 		f, _ := os.ReadFile(r.Path)
 		r.File = string(f)
+		if putBack != nil {
+			os.WriteFile(r.Path, putBack, 0o600)
+		}
 	}
 	r.At = time.Now().UnixNano()
 	line, _ := json.Marshal(r)
@@ -534,7 +551,7 @@ func TestDialogRunFolder(t *testing.T) {
 			release()
 			t.Error("a turn without a run folder")
 		}
-		if c, cleanup, err := (dialogTool{kde: true}).showFile(ctx, "t", "the request"); err == nil {
+		if c, cleanup, _, err := (dialogTool{kde: true}).showFile(ctx, "t", "the request"); err == nil {
 			cleanup()
 			t.Errorf("a kdialog window without a run folder: %v", c.Args)
 		}
@@ -573,4 +590,30 @@ func TestDialogRunFolder(t *testing.T) {
 			t.Errorf("%v; want the lock file's own error", err)
 		}
 	})
+}
+
+// kdialog shows a file: a process of the same user that rewrites it by
+// its name while it is on screen (and even puts the first text back once
+// the window has read it) makes the answer a no, so the person never
+// approves a text other than komando's. kdialog runs on Linux and BSD
+// only; on Windows rundir.Create lets no other handle write the file.
+func TestDialogFileRewrittenIsANo(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("kdialog runs on Linux and BSD; no other handle may write the file on Windows")
+	}
+	log := filepath.Join(t.TempDir(), "runs")
+	t.Setenv(fakeHelperEnv, log)
+	d := dialogTools(t)["kdialog"]
+	for _, view := range []string{"rewrite", "rewrite back"} {
+		t.Run(view, func(t *testing.T) {
+			t.Setenv(fakeViewEnv, view)
+			ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+			defer cancel()
+			b, err := d.ask(ctx, "komando: allow?", "the request", codePrompt, "Allow once", "Deny")
+			runs := helperRuns(t, log)
+			if err == nil || len(b) != 0 {
+				t.Errorf("typed %q, %v; want a no (the window showed %q)", b, err, runs[0].File)
+			}
+		})
+	}
 }

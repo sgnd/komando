@@ -40,6 +40,10 @@ var windowWait, windowTime = 3 * time.Minute, 2 * time.Minute
 // errTextClosed: the text window closed before the field was answered.
 var errTextClosed = errors.New("the window with the request was closed")
 
+// errTextChanged: the file the text window shows was changed while it was
+// on screen, so what the person read may not be komando's text (kdialog).
+var errTextChanged = errors.New("another program changed the request's text while it was on screen")
+
 // errWindowsTimedOut: nobody answered the windows within windowTime.
 var errWindowsTimedOut = errors.New("nobody answered the windows in their time")
 
@@ -70,7 +74,7 @@ func (d dialogTool) ask(ctx context.Context, title, text, prompt, okLabel, cance
 		}
 		return err
 	}
-	view, cleanup, err := d.textWindow(ctx, title, text, cancelLabel)
+	view, cleanup, unchanged, err := d.textWindow(ctx, title, text, cancelLabel)
 	if err != nil {
 		return nil, err
 	}
@@ -116,45 +120,55 @@ func (d dialogTool) ask(ctx context.Context, title, text, prompt, okLabel, cance
 		case <-viewEnded:
 			return nil, textClosed()
 		default:
+			if err := unchanged(); err != nil {
+				return nil, err
+			}
 			return typed.Bytes(), nil
 		}
 	}
 }
 
 // textWindow is the window that shows text, with only a button that closes
-// it (a no); cleanup removes what it needs once it has ended.
-func (d dialogTool) textWindow(ctx context.Context, title, text, cancelLabel string) (*exec.Cmd, func(), error) {
+// it (a no); cleanup removes what it needs once it has ended. unchanged
+// tells, before an answer counts, whether the window still shows komando's
+// text: zenity reads it on its input, which no other program writes.
+func (d dialogTool) textWindow(ctx context.Context, title, text, cancelLabel string) (view *exec.Cmd, cleanup func(), unchanged func() error, err error) {
 	if d.kde {
 		return d.showFile(ctx, title, text)
 	}
 	c := exec.CommandContext(ctx, d.path, "--text-info", "--title="+title, "--width=560", "--height=420",
 		"--ok-label="+cancelLabel, "--cancel-label="+cancelLabel, "--timeout=120")
 	c.Stdin = strings.NewReader(text)
-	return c, func() {}, nil
+	return c, func() {}, func() error { return nil }, nil
 }
 
 // showFile is kdialog's text box for text, from a 0600 file in komando's
 // own folder (rundir); cleanup removes the file once the box has closed.
-func (d dialogTool) showFile(ctx context.Context, title, text string) (*exec.Cmd, func(), error) {
+// kdialog reads the text by the file's name, which another process of the
+// same user could write meanwhile: unchanged is holdWindowFile's check.
+func (d dialogTool) showFile(ctx context.Context, title, text string) (*exec.Cmd, func(), func() error, error) {
 	dir, err := rundir.Dir()
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, nil, err
 	}
 	rundir.Sweep(dir, "window")
 	f, err := rundir.Create(dir, "window")
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, nil, err
 	}
-	cleanup := func() { os.Remove(f.Name()) }
-	_, err = f.WriteString(text)
-	if cerr := f.Close(); err == nil {
-		err = cerr
+	name := f.Name()
+	if _, err := f.WriteString(text); err != nil {
+		f.Close()
+		os.Remove(name)
+		return nil, nil, nil, err
 	}
+	unchanged, done, err := holdWindowFile(f, text)
 	if err != nil {
-		cleanup()
-		return nil, nil, err
+		os.Remove(name)
+		return nil, nil, nil, err
 	}
-	return exec.CommandContext(ctx, d.path, "--title", title, "--textbox", f.Name(), "560", "420"), cleanup, nil
+	cleanup := func() { done(); os.Remove(name) }
+	return exec.CommandContext(ctx, d.path, "--title", title, "--textbox", name, "560", "420"), cleanup, unchanged, nil
 }
 
 // gaveUp: nobody answered: the windows' time or zenity's --timeout ran
