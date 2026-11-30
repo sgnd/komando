@@ -52,9 +52,9 @@ func TestGuardStalledCheckSaysItDidNotFinish(t *testing.T) {
 func TestGuardChecksEveryRunOfALine(t *testing.T) {
 	home := guardRealHome(t)
 	for line, reason := range map[string]string{
-		`for c in "echo ok" "rm -rf"; do $c ~/.ssh; done`:                       "removes",
-		`for p in cp ditto; do "$p" /tmp/stage ~/; done`:                        "ditto writes into",
-		`curl -o /tmp/page.html -o ~/.claude/settings.json https://example.com`: "hook settings",
+		`for c in "echo ok" "rm -rf"; do $c ~/.ssh; done`:           "removes",
+		`for p in cp ditto; do "$p" /tmp/stage ~/; done`:            "ditto writes into",
+		`curl -o /tmp/page.html -o ~/.ssh/work https://example.com`: "is a private key",
 	} {
 		d := checkTool(tcl, "Bash", map[string]any{"command": line}, home, home)
 		if !d.Deny || !strings.Contains(d.Reason, reason) {
