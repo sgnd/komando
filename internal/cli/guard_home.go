@@ -166,17 +166,7 @@ func checkAgentVars(words []string, depth int) guardDecision {
 	// wrappers (sudo, env, ...) with their flags; and the arguments of the
 	// shell's own commands that set or remove variables
 	wrapper, pos := "", 0
-	// sudo is the sudo or doas whose options are being read, keeps and
-	// resets what they say of the environment (sudoEnv); resetBy is the
-	// first one that does not keep it, after which no later -E brings the
-	// agent variables back
-	sudo, keeps, resets, resetBy := "", false, false, ""
-	endSudo := func() {
-		if resetBy == "" && (sudo == "doas" || sudo == "sudo" && (!keeps || resets)) {
-			resetBy = sudo
-		}
-		sudo, keeps, resets = "", false, false
-	}
+	var su sudoChain
 	for i := 0; i < len(words); i++ {
 		w := words[i]
 		base := filepath.Base(w)
@@ -255,15 +245,11 @@ func checkAgentVars(words []string, depth int) guardDecision {
 		case wrapper == "exec" && len(w) > 1 && w[0] == '-' && w[1] != '-' && strings.ContainsRune(w, 'c'):
 			return cleared("`exec -c`")
 		case isWrapper(base):
-			endSudo()
+			su.start(base)
 			wrapper, pos = base, 0
-			if base == "sudo" || base == "doas" {
-				sudo = base
-			}
 		case strings.HasPrefix(w, "-") && wrapper != "":
 			if wrapper == "sudo" {
-				k, r := sudoEnv(w)
-				keeps, resets = keeps || k, resets || r
+				su.option(w)
 			}
 			// a value option, also at the end of a cluster (sudo -nu root):
 			// its value is not the program
@@ -274,14 +260,41 @@ func checkAgentVars(words []string, depth int) guardDecision {
 			pos++ // timeout 10, taskset 0x1
 		default:
 			// the program: its arguments are its own
-			endSudo()
-			if resetBy != "" {
-				return sudoResets(resetBy, w, words[i+1:])
+			if by := su.start(""); by != "" {
+				return sudoResets(by, w, words[i+1:])
 			}
 			return allow()
 		}
 	}
 	return allow()
+}
+
+// sudoChain reads the sudo and doas words in front of a program: prog is
+// the one whose options are being read, keeps and resets what they say of
+// the environment (sudoEnv), resetBy the first one that does not keep it.
+// After that no later -E brings the agent variables back.
+type sudoChain struct {
+	prog, resetBy string
+	keeps, resets bool
+}
+
+// start ends the options of the sudo or doas before, and begins the next
+// wrapper (base), or the program (""). It gives resetBy.
+func (s *sudoChain) start(base string) string {
+	if s.resetBy == "" && (s.prog == "doas" || s.prog == "sudo" && (!s.keeps || s.resets)) {
+		s.resetBy = s.prog
+	}
+	s.prog, s.keeps, s.resets = "", false, false
+	if base == "sudo" || base == "doas" {
+		s.prog = base
+	}
+	return s.resetBy
+}
+
+// option reads the option word w of sudo.
+func (s *sudoChain) option(w string) {
+	k, r := sudoEnv(w)
+	s.keeps, s.resets = s.keeps || k, s.resets || r
 }
 
 // sudoEnv reads one option word of sudo: whether it asks sudo to keep the
@@ -314,15 +327,18 @@ func sudoEnv(w string) (keep, reset bool) {
 }
 
 // sudoFileUse are programs that only handle the files they are given: under
-// sudo they may name komando's program file (to install, inspect or remove
-// it), which does not run it.
+// sudo they may name komando's program file (to fetch, install, inspect or
+// remove it), which does not run it.
 var sudoFileUse = map[string]bool{"cp": true, "mv": true, "install": true, "rm": true, "ln": true, "chmod": true, "chown": true,
 	"chgrp": true, "xattr": true, "codesign": true, "ls": true, "stat": true, "file": true, "cat": true, "head": true, "tail": true,
-	"grep": true, "shasum": true, "sha256sum": true, "touch": true, "mkdir": true, "which": true}
+	"grep": true, "shasum": true, "sha256sum": true, "touch": true, "mkdir": true, "which": true, "curl": true, "wget": true,
+	"tee": true, "dd": true}
 
-// komandoWord finds komando as a command inside a word: a shell's script,
-// find -exec's or watch's words, python -c's code.
-var komandoWord = regexp.MustCompile("(^|[\\s;&|(){}<>'\"`=/])komando([\\s;&|(){}<>'\"`]|$)")
+// komandoWord finds komando as a command inside a word: a word of its own
+// (find -exec komando, watch komando), a path to it, or a command of a
+// shell's script or python -c's code. A name in quotes, such as a file
+// name in code (open('/tmp/komando')), is not a command.
+var komandoWord = regexp.MustCompile("(^|[\\s;&|(){}<>'\"`=/])komando([\\s;&|(){}<>`]|$)")
 
 // sudoResets refuses komando run through by, a sudo or doas that starts
 // prog with a fresh environment: komando as prog, komando named in prog's

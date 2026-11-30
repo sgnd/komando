@@ -2,8 +2,8 @@ package cli
 
 import "testing"
 
-// guardDenies checks each line against the agent guard and wants deny.
-func guardDenies(t *testing.T, want bool, lines []string) {
+// wantSudoGuard checks each line against the agent guard and wants deny.
+func wantSudoGuard(t *testing.T, want bool, lines []string) {
 	t.Helper()
 	home := "/Users/me"
 	t.Setenv("KOMANDO_HOME", "")
@@ -19,7 +19,32 @@ func guardDenies(t *testing.T, want bool, lines []string) {
 // komando under it, directly or through a shell's script or another
 // program, would not know that an AI agent runs it.
 func TestGuardSudoResetsTheAgentVariables(t *testing.T) {
-	guardDenies(t, true, []string{
+	wantSudoGuard(t, true, []string{
+		"sudo komando list",
+		"sudo -u root komando list",
+		"sudo --user=root komando list",
+		"sudo --us root komando list",
+		"sudo -s komando list",
+		"sudo -i komando list",
+		"sudo -iu root komando list",
+		"sudo -H komando list",
+		"sudo -- komando list",
+		"sudo -u root -- komando list",
+		"sudo FOO=1 komando list",
+		"sudo -u root FOO=1 komando list",
+		"sudo -E CLAUDECODE= komando list",
+		"sudo -E sudo komando list",
+		"sudo sudo -E komando list",
+		"sudo -E nohup sudo komando list",
+		"sudo timeout 5 komando list",
+		"sudo nice -n 5 komando list",
+		"sudo -s sh -c 'komando list'",
+		"sudo -- sh -c 'komando list'",
+		"sudo strace -f komando list",
+		"doas komando list",
+		"doas -u root komando list",
+		"doas -n sh -c 'komando list'",
+		"sudo --preserve-env=CLAUDECODE komando list",
 		"sudo --preserve-env=PATH komando list",
 		"sudo --preserve-env=PATH,HOME komando list",
 		"sudo --preserve-e komando list",
@@ -53,7 +78,7 @@ func TestGuardSudoResetsTheAgentVariables(t *testing.T) {
 // env -P DIR, -L USER and -U USER take a value (BSD and macOS env): the
 // word after them is not the program.
 func TestGuardEnvValueOptionsAreNotTheProgram(t *testing.T) {
-	guardDenies(t, true, []string{
+	wantSudoGuard(t, true, []string{
 		"env -P /usr/bin -i komando list",
 		"env -P /usr/bin -u CLAUDECODE komando list",
 		"env -P /usr/bin CLAUDECODE=0 komando list",
@@ -69,13 +94,33 @@ func TestGuardEnvValueOptionsAreNotTheProgram(t *testing.T) {
 
 // sudo lines that keep the environment, or that do not run komando, go on.
 func TestGuardSudoEverydayLines(t *testing.T) {
-	guardDenies(t, false, []string{
+	wantSudoGuard(t, false, []string{
 		"sudo -E komando list",
 		"sudo --preserve-env komando list",
 		"sudo -nE komando list",
 		"sudo -E -u root komando list",
 		"sudo -Eu root komando list",
 		"sudo -E sh -c 'komando list'",
+		"sudo -E -s komando list",
+		"sudo -sE komando list",
+		"sudo -E -- komando list",
+		"sudo -E FOO=1 komando list",
+		"sudo -E env FOO=1 komando list",
+		"sudo -E nohup komando list",
+		"sudo -E --preserve-env=PATH komando list",
+		"sudo --preserve-env -u root komando list",
+		"sudo -E -H komando list",
+		"sudo -i",
+		"sudo -s",
+		"sudo -l",
+		"sudo -k",
+		"sudo -v",
+		"sudo -- apt update",
+		"sudo -iu postgres psql -c 'select 1'",
+		"sudo DEBIAN_FRONTEND=noninteractive apt-get install -y nginx",
+		"sudoedit /etc/hosts",
+		"sudo -e /etc/hosts",
+		"sudo dpkg -i komando_0.18.1_amd64.deb",
 		"sudo apt update",
 		"sudo -E make install",
 		"sudo systemctl restart nginx",
@@ -83,11 +128,10 @@ func TestGuardSudoEverydayLines(t *testing.T) {
 		"sudo env FOO=1 make",
 		"sudo sh -c 'echo hi > /etc/motd'",
 		"sudo -nu root ls",
-		"sudo install -m 0755 komando /usr/local/bin/komando",
-		"sudo mv komando /usr/local/bin/",
-		"sudo rm /usr/local/bin/komando",
-		"sudo chmod 0755 /usr/local/bin/komando",
-		"sudo xattr -d com.apple.quarantine /usr/local/bin/komando",
+		// komando's program file named, not run (a write to it has its own
+		// refusal)
+		"sudo ls -l /usr/local/bin/komando",
+		"sudo shasum -a 256 /usr/local/bin/komando",
 		"env -P /usr/bin ls",
 		"komando host ssh exec web-1 --sudo -- apt-get update",
 	})
