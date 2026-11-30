@@ -77,6 +77,9 @@ func startFileLines(dir string) []string {
 		"export ENV=" + dir + "/f; sh -i",
 		"typeset -x ENV=" + dir + "/f; dash -i </dev/null",
 		"env ENV=" + dir + "/f ksh -i",
+		"ENV=" + dir + "/f sh -ic true",
+		"ENV=" + dir + "/f zsh --interactive",
+		"export ENV=" + dir + "/f; sh",
 		"env -S 'HOME=" + dir + " zsh -c true'",
 	}
 }
@@ -111,5 +114,11 @@ func startFileEverydayLines(home string) []string {
 		"ENV=production npm run build",
 		"export ENV=staging; make deploy-check",
 		"typeset -x ENV=" + home + "/f",
+		// only an interactive sh, dash or ksh runs the file ENV names: a
+		// shell with -c or a script never reads it (real sh, dash, bash)
+		"ENV=production bash -c 'echo $ENV'",
+		"export ENV=staging; sh deploy.sh",
+		"ENV=" + home + "/f dash -c true",
+		"ENV=" + home + "/f sh -c 'echo hi'",
 	}
 }

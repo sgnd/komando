@@ -199,3 +199,77 @@ func TestGuardHookReadsRunLaterFiles(t *testing.T) {
 		}
 	}
 }
+
+// A start file copied, moved, linked or installed INTO the home folder
+// lands at its own name there: the guard reads DEST/NAME, and its reason
+// hands the person the command to run.
+func TestGuardRunLaterFileCopiedIntoTheHome(t *testing.T) {
+	home := placeHome(t)
+	for _, f := range []string{"stage/.zshrc", "stage/.shrc", "dotfiles/.zshrc", "proj/x"} {
+		file(t, filepath.Join(home, filepath.FromSlash(f)))
+	}
+	for _, line := range []string{
+		"cp ~/stage/.zshrc ~/",
+		"cp ~/stage/.zshrc ~",
+		"cp -t ~ ~/stage/.zshrc",
+		"cp --target-directory=~ ~/stage/.zshrc",
+		"mv ~/stage/.zshrc ~",
+		"cd ~/stage && mv .zshrc ~",
+		"ln -s ~/stage/.zshrc ~",
+		"ln -sf ~/stage/.zshrc ~/",
+		"install -t ~ ~/stage/.zshrc",
+		"install -m 644 ~/stage/.zshrc ~/",
+		"cp ~/stage/.shrc ~/",
+		"cp ~/stage/.zshrc ~/proj/../",
+		"cp dotfiles/.zshrc ~/",
+		"cp ~/proj/x ~/stage/.zshrc ~/",
+	} {
+		d := checkTool(tcl, "Bash", map[string]any{"command": line}, home, home)
+		if !d.Deny || !strings.Contains(d.Reason, runLaterReason) {
+			t.Errorf("%s: want the run-later refusal, got deny=%v %q", line, d.Deny, d.Reason)
+			continue
+		}
+		if !strings.Contains(d.Reason, "run in their own terminal") {
+			t.Errorf("%s: want the command for the user, got %q", line, d.Reason)
+		}
+	}
+}
+
+// A copy FROM a run-later file only reads it; a hard link or a move
+// changes it.
+func TestGuardRunLaterFileCopiedFrom(t *testing.T) {
+	home := placeHome(t)
+	for _, f := range []string{".zshrc", ".gitconfig", "proj/keep"} {
+		file(t, filepath.Join(home, filepath.FromSlash(f)))
+	}
+	checkLines(t, home, home, []string{
+		"cp ~/.zshrc /tmp/zshrc.bak",
+		"cp ~/.zshrc ~/.zshrc.bak",
+		"cp -p ~/.gitconfig ~/proj/gitconfig.bak",
+		"install -m 644 ~/.zshrc /tmp/zshrc.copy",
+		"cp ~/.zshrc ~/.bashrc /tmp/",
+	}, false)
+	checkLines(t, home, home, []string{
+		"mv ~/.zshrc /tmp/zshrc.bak",
+		"ln ~/.zshrc ~/proj/zshrc",
+		"cp ~/.zshrc ~/.bashrc",
+		"cp ~/proj/keep ~/.zshrc",
+	}, true)
+}
+
+// The command the reason hands the person runs in their shell as typed:
+// ~ stays unquoted, and a relative name gets a cd to the agent's folder.
+func TestGuardRunLaterCopyHandsTheCommand(t *testing.T) {
+	home := placeHome(t)
+	file(t, filepath.Join(home, "dotfiles", ".zshrc"))
+	for line, want := range map[string]string{
+		"cp dotfiles/.zshrc ~/":         "cd " + shellQuote(home) + " && cp dotfiles/.zshrc ~/",
+		"cp -t ~ ~/dotfiles/.zshrc":     "cp -t ~ ~/dotfiles/.zshrc",
+		"ln -s $HOME/dotfiles/.zshrc ~": "ln -s $HOME/dotfiles/.zshrc ~",
+	} {
+		d := checkTool(tcl, "Bash", map[string]any{"command": line}, home, home)
+		if !d.Deny || !strings.HasSuffix(d.Reason, ": "+want) {
+			t.Errorf("%s: want the reason to end with %q, got %q", line, want, d.Reason)
+		}
+	}
+}
