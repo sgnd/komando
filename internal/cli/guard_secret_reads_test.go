@@ -315,21 +315,28 @@ func TestSecretGlobReadsWhatTheGlobCouldMatch(t *testing.T) {
 		t.Error("without the variable that folder is an ordinary one")
 	}
 	// a glob that ends in a bare * at a credential store names the folder
-	// among others (du -sh ~/*/*); it does not read it, there or not
-	other := filepath.Join(filepath.Dir(home), "h3")
-	if err := os.MkdirAll(other, 0o755); err != nil {
+	// among others (du -sh ~/*/*); it does not read it, there or not. The
+	// stores are in the home the glob is read for (another home's are not
+	// this home's stores, and the call would be allowed with or without the rule)
+	h3 := filepath.Join(filepath.Dir(home), "h3")
+	if err := os.MkdirAll(h3, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if deny(tcl, filepath.Join(other, "*", "*"), other) {
+	denyIn := func(h, w string) bool { return secretWord(tcl, w, h, h, true) != "" }
+	if denyIn(h3, filepath.Join(h3, "*", "*")) {
 		t.Error("~/*/* of a home with no stores names the credential stores among others and reads none")
 	}
 	for _, d := range []string{filepath.Join("Library", "Keychains"), filepath.Join(".config", "gcloud")} {
-		if err := os.MkdirAll(filepath.Join(other, d), 0o755); err != nil {
+		if err := os.MkdirAll(filepath.Join(h3, d), 0o755); err != nil {
 			t.Fatal(err)
 		}
 	}
-	if deny(tcl, filepath.Join(other, "*", "*"), other) {
+	if denyIn(h3, filepath.Join(h3, "*", "*")) {
 		t.Error("~/*/* of a home with stores names them among others and reads none")
+	}
+	// a glob that names inside a store is a read of it
+	if !denyIn(h3, filepath.Join(h3, ".config", "gcloud", "*")) {
+		t.Error("a glob inside a credential store must be refused")
 	}
 	// a relative glob with no working folder is not read
 	if deny(tcl, "*.txt", "") {
