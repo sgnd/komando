@@ -138,3 +138,16 @@ func TestCancelledErrorUnchanged(t *testing.T) {
 		}
 	}
 }
+
+func TestArgQ(t *testing.T) {
+	for in, want := range map[string]string{
+		"/etc/nginx/nginx.conf": "/etc/nginx/nginx.conf",
+		"/srv/my file":          "'/srv/my file'",
+		"a;rm":                  "'a;rm'",
+		"":                      "''",
+	} {
+		if got := argQ(in); got != want {
+			t.Errorf("argQ(%q) = %q, want %q", in, got, want)
+		}
+	}
+}

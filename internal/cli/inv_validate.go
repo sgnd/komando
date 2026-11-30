@@ -402,14 +402,3 @@ func oldEnvRefs(env map[string]string) error {
 	}
 	return nil
 }
-
-// oldMarker stops text for a file that holds the marker of format 2
-// (Audit E1-3): it is never written as it is.
-func oldMarker(what, text string) error {
-	if m, old := store.OldMarker(text); old {
-		return out.Errf(out.ExitUsage, "REFERENCE_UNSUPPORTED",
-			"write "+m+" instead; `komando credential list` names the saved credentials",
-			"%s holds the old marker of a secret, which komando no longer reads; nothing was written", what)
-	}
-	return nil
-}

@@ -25,7 +25,7 @@ import (
 
 func hiddenValueErr() error {
 	return out.Errf(out.ExitUsage, "HIDDEN_VALUE",
-		"change only the lines you need with `komando fs replace` (an --old with [hidden] in it matches the hidden value), and put a secret in with {{credential:NAME}}",
+		"change only the lines you need on the server with `komando host ssh exec`, and never send [hidden] back; a person puts a secret into a file",
 		"the text holds a value komando hid ([hidden] or [credential:NAME]); writing it would destroy the real value")
 }
 
@@ -47,7 +47,7 @@ func hiddenInLocal(p string) error {
 		b, err := os.ReadFile(f)
 		if err == nil && out.HasHidden(string(b)) {
 			return out.Errf(out.ExitUsage, "HIDDEN_VALUE",
-				"edit the file on the server with `komando fs replace` (an --old with [hidden] in it matches the hidden value), and put a secret in with {{credential:NAME}}",
+				"change only the lines you need on the server with `komando host ssh exec`, and never send [hidden] back; a person puts a secret into a file",
 				"%s holds a value komando hid ([hidden] or [credential:NAME]); uploading it would destroy the real value", f)
 		}
 		return nil
@@ -63,63 +63,8 @@ func hiddenInInput(cl *call, what string, b []byte) error {
 		return nil
 	}
 	return out.Errf(out.ExitUsage, "HIDDEN_VALUE",
-		"edit files on the server with `komando fs replace` (an --old with [hidden] in it matches the hidden value), and put a secret in with {{credential:NAME}}",
+		"change only the lines you need on the server with `komando host ssh exec`, and never send [hidden] back; a person puts a secret into a file",
 		"%s holds a value komando hid ([hidden] or [credential:NAME]); sending it would put that marker where the real value is", what)
-}
-
-var secretRef = regexp.MustCompile(`\{\{\s*credential:([A-Za-z0-9_.@/-]+)\s*\}\}`)
-
-// expandSecretRefs puts vault values in place of {{credential:NAME}} in text
-// that goes to where (a server's file). A secret komando keeps for itself
-// never goes, and for an AI agent each secret needs a person's yes, since
-// on the server the value can come back in a form masking does not know
-// (guardSecretUse). An agent's dry run reads no secret, since it never
-// asks the person: its preview keeps {{credential:NAME}} as it is. With
-// dollars set, the values are written for a regexp replacement ($ as $$).
-func expandSecretRefs(cl *call, s, where string, dollars bool) (string, error) {
-	if err := oldMarker("the text for "+where, s); err != nil {
-		return "", err
-	}
-	var refs []string
-	for _, m := range secretRef.FindAllStringSubmatch(s, -1) {
-		refs = append(refs, "credential:"+m[1])
-	}
-	if len(refs) == 0 {
-		return s, nil
-	}
-	if err := guardSecretUse(cl, refs, where); err != nil {
-		return "", err
-	}
-	var err error
-	r := secretRef.ReplaceAllStringFunc(s, func(m string) string {
-		name := secretRef.FindStringSubmatch(m)[1]
-		if cl.isAgent() && cl.dryRun() {
-			return m
-		}
-		v, e := vault.Get(name)
-		if e != nil && err == nil {
-			if e == vault.ErrNotFound {
-				e = out.NotFound("secret", name)
-			}
-			err = e
-		}
-		if dollars {
-			v = strings.ReplaceAll(v, "$", "$$")
-		}
-		return v
-	})
-	return r, err
-}
-
-func expandSecretRefsBytes(cl *call, b []byte, where string) ([]byte, error) {
-	if err := oldMarker("the text for "+where, string(b)); err != nil {
-		return nil, err
-	}
-	if !secretRef.Match(b) {
-		return b, nil
-	}
-	s, err := expandSecretRefs(cl, string(b), where, false)
-	return []byte(s), err
 }
 
 // hiddenPattern turns text with [hidden] in it into a regexp in which each
@@ -179,7 +124,7 @@ func guardSensitiveCopy(cl *call, remotePath string) error {
 		return nil
 	}
 	return out.Errf(out.ExitPolicy, "SENSITIVE_FILE",
-		revealHint(cl, "read it with `komando fs cat` instead (passwords, keys and tokens show as [hidden]); if the user wants the real file on this computer, run it again with --reveal"),
+		revealHint(cl, "read it with `komando host ssh exec SERVER --read-only -- cat PATH` instead (passwords, keys and tokens show as [hidden]); if the user wants the real file on this computer, run it again with --reveal"),
 		"%s holds secrets; komando does not copy it to this computer for an AI agent", remotePath)
 }
 

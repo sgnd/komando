@@ -708,3 +708,11 @@ func checkRegex(s string) error {
 
 // oneOf says whether v is one of in.
 func oneOf(v string, in ...string) bool { return slices.Contains(in, v) }
+
+// argQ quotes s for a shell only when it needs it, so a plain path reads plainly.
+func argQ(s string) string {
+	if s != "" && strings.Trim(s, "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789/._-+:@=,%") == "" {
+		return s
+	}
+	return sshx.Q(s)
+}

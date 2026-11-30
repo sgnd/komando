@@ -18,6 +18,7 @@ var removedIDs = []string{
 	"db", "db.activity", "db.explain", "db.grant", "db.info", "db.kill", "db.locks", "db.revoke", "db.schema", "db.sizes",
 	"db.user", "db.user.list", "db.user.rm", "db.user.show",
 	"cron", "cron.list", "cron.rm", "cron.set", "environment", "exit-codes", "facts", "help",
+	"fs", "fs.cat", "fs.chmod", "fs.list", "fs.mkdir", "fs.mv", "fs.replace", "fs.restore", "fs.rm", "fs.stat", "fs.write",
 	"host.ca", "host.ca.revoke", "host.ssh-command",
 	"job", "job.kill", "job.list", "job.logs", "job.rm", "job.start", "job.status", "job.wait",
 	"net", "net.check", "net.dns", "net.http", "net.ports", "output", "reboot", "rename", "safety",

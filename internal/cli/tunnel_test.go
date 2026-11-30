@@ -61,15 +61,6 @@ func TestPlaceNewNeverReplaces(t *testing.T) {
 	}
 }
 
-func TestCheckValidate(t *testing.T) {
-	if checkValidate("visudo -cf %s") != nil || checkValidate("") != nil {
-		t.Error("valid --validate refused")
-	}
-	if checkValidate("nginx -t") == nil {
-		t.Errorf("--validate without a %%s placeholder must be refused")
-	}
-}
-
 // TestTunnelStartCtrlC: Ctrl-C while tunnel start waits for its background
 // process stops that process and forgets the tunnel; it used to wait on and
 // could still bring the tunnel up after the person cancelled.

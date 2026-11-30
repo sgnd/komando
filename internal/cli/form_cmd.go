@@ -633,7 +633,7 @@ var formAreas = []struct {
 	words         []string
 }{
 	{"Servers", "run commands, logs, packages, Docker", []string{"exec", "shell", "logs", "pkg", "docker"}},
-	{"Files", "read, edit, copy and move files on servers", []string{"fs", "copy"}},
+	{"Files", "copy files between this computer and servers", []string{"copy"}},
 	{"Databases", "queries, shells, backups, users", []string{"db", "database"}},
 	{"Cache", "Redis and Memcached keys", []string{"cache"}},
 	{"Message queues", "Kafka, RabbitMQ, NATS, SQS, Pub/Sub", []string{"queue"}},

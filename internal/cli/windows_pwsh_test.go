@@ -11,7 +11,6 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
-	"time"
 
 	"golang.org/x/crypto/ssh"
 
@@ -230,11 +229,10 @@ func TestPwshRealParse(t *testing.T) {
 	if box == "" {
 		t.Skip("set KOMANDO_PWSH_CONTAINER to a container with pwsh to run this")
 	}
-	now := time.Now()
 	scripts := map[string]string{
 		"facts":    winFactsScript,
 		"svc list": winSvcListScript,
-		"write":    winWriteScript(`C:\a b\it's.txt`, winWriteOpts{backup: true, mkdirs: true, noFollow: true, validate: "Test-Path %s", intoDir: "x.txt"}, now),
+		"write":    winWriteScript(`C:\a b\it's.txt`, winWriteOpts{mkdirs: true, intoDir: "x.txt"}),
 		"ls":       winPath("~/x") + winCatch("Get-ChildItem -LiteralPath $p"),
 	}
 	for name, s := range scripts {

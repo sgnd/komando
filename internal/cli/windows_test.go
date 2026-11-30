@@ -3,7 +3,6 @@ package cli
 import (
 	"bytes"
 	"encoding/base64"
-	"encoding/json"
 	"io"
 	"os"
 	"path/filepath"
@@ -306,11 +305,6 @@ func TestB64LinesAndSink(t *testing.T) {
 	res, err := sink.close(nil)
 	if err != nil || res.Bytes != int64(len(data)) || !bytes.Equal(got.Bytes(), data) {
 		t.Errorf("round trip: %d bytes, %v", res.Bytes, err)
-	}
-	var e winEntry
-	_ = json.Unmarshal([]byte(`{"name":"l","path":"C:\\l","linktype":"Junction","link":"D:\\x","mtime":"2026-01-02T03:04:05.1234567Z"}`), &e)
-	if inf := e.info(); inf.Type != "symlink" || inf.Link != `D:\x` || inf.ModTime.Year() != 2026 {
-		t.Errorf("info = %+v", inf)
 	}
 	if winBase(`C:\a\b.txt`) != "b.txt" || winBase("C:/a/b/") != "b" {
 		t.Error("winBase")

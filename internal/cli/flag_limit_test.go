@@ -93,12 +93,3 @@ func TestListLimitTruncated(t *testing.T) {
 		t.Errorf("group list web -n 1: %v", d)
 	}
 }
-
-// fs list: -n/--limit keeps its default of 1000; --limit 0 lists
-// everything.
-func TestFsLsLimitSpelling(t *testing.T) {
-	f := fsLsCmd().Flags().Lookup("limit")
-	if f == nil || f.Shorthand != "n" || f.DefValue != "1000" {
-		t.Fatalf("fs list --limit: %+v", f)
-	}
-}
