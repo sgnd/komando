@@ -35,6 +35,12 @@ var (
 	askPSKSecret      = askSecret{"ask-psk", "psk-ref", "psk", "pre-shared key"}
 )
 
+// pass is the flag and the name of a saved secret as a person types them:
+// the table's flag takes the name alone, never credential:NAME.
+func (a askSecret) pass(name string) string {
+	return "--" + tableFlagWord(a.refFlag) + " " + name
+}
+
 // askPassword asks for kind name's password and stores it. It returns the
 // reference and undo, which removes a secret it created when the add or
 // edit that follows fails. A dry run asks nothing; an AI agent gets
@@ -48,7 +54,7 @@ func askSecretNow(cmd *cobra.Command, kind, name string, a askSecret) (ref strin
 	cl := callOf(cmd)
 	undo = func() {}
 	if cmd.Flags().Changed(a.refFlag) {
-		return "", undo, out.Usage("use --%s or --%s, not both", a.flag, a.refFlag)
+		return "", undo, out.Usage("use --%s or --%s, not both", a.flag, tableFlagWord(a.refFlag))
 	}
 	if err := inventory.ValidName(kind, name); err != nil {
 		return "", undo, out.Errf(out.ExitUsage, "USAGE", fmt.Sprintf("give one %s by its name, for example %s --%s", map[string]string{"host": "server", "conn": "conn", "vpn": "VPN"}[kind],
@@ -66,7 +72,7 @@ func askSecretNow(cmd *cobra.Command, kind, name string, a askSecret) (ref strin
 				"ask the user to run `"+commandLine(cl)+"` in their own terminal; never ask for a "+a.what+" in the chat",
 				"--%s needs the user to type the %s, so it never passes through an AI agent", a.flag, a.what)
 		}
-		hint := fmt.Sprintf("store it with `komando credential password add %s` (it reads stdin too), then pass --%s %s", sec, a.refFlag, ref)
+		hint := fmt.Sprintf("store it with `komando credential password add %s` (it reads stdin too), then pass %s", sec, a.pass(sec))
 		if a.flag == askPasswordSecret.flag {
 			return "", undo, out.Errf(out.ExitPolicy, "NEEDS_PERSON", hint, "--ask-password asks at a terminal, and there is none").NoFlag()
 		}
@@ -82,7 +88,7 @@ func askSecretNow(cmd *cobra.Command, kind, name string, a askSecret) (ref strin
 	existed := getErr == nil
 	if existed && len(others) > 0 {
 		return "", undo, out.Errf(out.ExitConflict, "SECRET_EXISTS",
-			fmt.Sprintf("use it with --%s %s, or store this one under another name: `komando credential password add NAME`, then --%s credential:NAME", a.refFlag, ref, a.refFlag),
+			fmt.Sprintf("use it with %s, or store this one under another name: `komando credential password add NAME`, then %s", a.pass(sec), a.pass("NAME")),
 			"secret %s is used by %s already; --ask-password and --ask-psk do not replace it", sec, strings.Join(others, ", "))
 	}
 	// a new password for a protected server or conn changes how komando
@@ -111,7 +117,7 @@ func askSecretNow(cmd *cobra.Command, kind, name string, a askSecret) (ref strin
 	if err := put(cl.storeWrite(), sec, v); err != nil {
 		if errors.Is(err, vault.ErrExists) {
 			return "", undo, out.Errf(out.ExitConflict, "SECRET_EXISTS",
-				fmt.Sprintf("use it with --%s %s, or store yours under another name: `komando credential password add NAME`, then --%s credential:NAME", a.refFlag, ref, a.refFlag),
+				fmt.Sprintf("use it with %s, or store yours under another name: `komando credential password add NAME`, then %s", a.pass(sec), a.pass("NAME")),
 				"secret %s was stored by something else while you typed; nothing was replaced", sec)
 		}
 		return "", undo, err
