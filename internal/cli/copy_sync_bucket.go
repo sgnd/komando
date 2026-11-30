@@ -33,6 +33,13 @@ func (b bucketSide) list(ctx context.Context) (map[string]syncFile, error) {
 	}
 	files := map[string]syncFile{}
 	for _, o := range objs {
+		if !o.Dir && !strings.HasPrefix(o.Key, b.prefix) && o.Key+"/" != b.prefix {
+			// a conn on an SFTP or FTP server lists a prefix written with
+			// /./ or // by its cleaned path: --delete never runs from a
+			// listing whose names carry the whole key
+			return nil, out.Errf(out.ExitRemote, "UNSAFE_PATH", "write the prefix without /./ or // (for example a/b, not a/./b), then sync again",
+				"the conn listed %q, which is not under %s; nothing was copied or deleted", o.Key, b.prefix)
+		}
 		rel := strings.TrimPrefix(o.Key, b.prefix)
 		// folder markers: the prefix itself, or a key ending in / (S3
 		// consoles create them); they hold no file
