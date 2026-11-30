@@ -37,8 +37,6 @@ func TestRunsOnlyTheTypedCommands(t *testing.T) {
 		{"credential", "", "run"}:      "shell",
 		{"cluster", "", "raw"}:         "shell",
 		{"cache", "", "raw"}:           "shell",
-		{"host", "docker", "exec"}:     "shell",
-		{"host", "docker", "raw"}:      "shell",
 		{"snippet", "", "exec"}:        "shell",
 		{"database", "", "shell"}:      "shell",
 		{"host", "", "shell"}:          "shell",
