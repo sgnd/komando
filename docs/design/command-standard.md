@@ -71,7 +71,7 @@ nouns]
 | Kind | Top-level commands |
 |---|---|
 | Nouns | every noun in S-2.1 |
-| Shortcuts | `list`, `test`, `logs`, `copy`, `status`, `login`, `logout`, `import`, `export`, `rename` |
+| Shortcuts | `list`, `test`, `copy`, `status`, `login`, `logout`, `import`, `export`, `rename` |
 | About komando | `audit`, `doctor`, `schema`, `guide`, `update`, `version`, `seal`, `completion`, `ssh-gate` |
 
 **S-1.4a** Frozen forever: `ssh-gate` and its flags `--name`,
@@ -308,7 +308,7 @@ group has one type; meanings checked by usage-text template where one exists]
 | `--since`, `--until` | | when | a point in time | `30m`, `7d`, `today`, `yesterday`, `2026-11-07 14:30`, RFC3339 |
 | `--from` | | string | a local input file, the pair of `--to` (`database KIND restore`, `fs write`, `queue PROVIDER message create`) | `-` = stdin |
 | `--to` | | string | a local output file | `-` = stdout |
-| `--file` | `-f` (not on log streamers) | string | a manifest or input file a tool reads (`docker compose`, `database KIND query`); *exception*: `logs --file PATH` is a log file on the server | `-` = stdin where the tool allows it |
+| `--file` | `-f` | string | a manifest or input file a tool reads (`docker compose`, `database KIND query`) | `-` = stdin where the tool allows it |
 | `--content` | | string | inline file content (`fs write`) | |
 | `--config` | | tool word | *exception*: `queue PROVIDER topic create --config KEY=VALUE` (kafka-topics), `vpn KIND add --config FILE` (OpenVPN, WireGuard) | |
 | `--key` | | string | *exception*: `queue PROVIDER message create --key` is the message key (Kafka); elsewhere an SSH key file | |
@@ -325,7 +325,6 @@ group has one type; meanings checked by usage-text template where one exists]
 | `--new` | | bool | *exception*: `credential password add --new` = only store a new item, stop with SECRET_EXISTS when it is there (`set` replaces by default, so the opposite of `--overwrite`); on `fs replace` a string, the text to put in place of `--old` | false |
 | `--backup` | | bool | keep the previous version as PATH.bak | false |
 | `--recursive` | `-r` | bool | include everything under a folder | false |
-| `--follow` | `-f` (log streamers) | bool | stream new lines until Ctrl-C or `--timeout` | false |
 | `--write` | | bool | let a read-first command (SQL, Redis, kubectl text) change things | false |
 | `--read-only` | | bool | declare shell text as read only | false |
 | `--dry-run` | | bool (global) | show the plan, change nothing; never blocked (but S-7.5's one exception) | false |
@@ -417,15 +416,14 @@ tree, compare every shorthand with this table]
 | `-c` | `--container` | any --container; `--cmd` only on exec | kubectl |
 | `-C` | `--dir` | any --dir; `--comment` only on key gen | git, make |
 | `-e` | `--env` | any --env | docker |
-| `-f` | `--follow` on log streamers; `--file` elsewhere | | tail, kubectl apply |
+| `-f` | `--file` | | kubectl apply |
 | `-g` | `--group` | add and import | |
 | `-l` | `--selector` | cluster | kubectl |
 | `-n` | `--namespace` in cluster (digits refused); `--limit` elsewhere; none on `storage rm` | | kubectl, head |
-| `-p` | `--parents` on writers; `--priority` on journal readers | | mkdir, journalctl |
+| `-p` | `--parents` on writers | | mkdir |
 | `-r` | `--recursive` | everywhere | cp |
 | `-s` | `--sudo` | everywhere | |
 | `-t` | `--tag` | add (hidden on edit) | |
-| `-u` | `--unit` | logs | journalctl |
 | `-b`, `-D`, `-L`, `-R` | bits; dynamic, local, remote | key gen; tunnel start | ssh-keygen, ssh |
 
 `storage rm` has no `-n`: its cap is `--max-remove`, never `--limit`.
@@ -463,7 +461,7 @@ plain verbs, never a partial list of command names:
 names no sibling command unless it names all of them]
 
 **S-6.3** A Short never says "Same as". The alias goes in Long's first
-line: `Same as komando logs TARGET --unit UNIT.` [schema]
+line: `Same as komando snippet exec svc-status TARGET.` [schema]
 
 **S-6.4** Person-only commands end their Short with `(person only)`,
 generated from the same table that produces NEEDS_PERSON. [schema]

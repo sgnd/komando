@@ -7,6 +7,9 @@ its highlights; the sections below them give the details. Versions follow
 
 ## [Unreleased]
 
+### Breaking
+
+- The `logs` command and `docker logs` are gone, with their flags (`--unit`, `--file`, `--container`, `--since`, `--until`, `--grep`, `--priority`, `--follow`, `--timestamps`). A service's journal and a container's log are read with the snippets `logs` and `docker-logs` (`komando snippet exec logs TARGET --var unit=NAME`, `komando snippet exec docker-logs TARGET --var container=NAME`, `--var limit=N` for the line count); every other log is read with `komando host ssh exec`, with the options of `journalctl`, `tail` or `docker logs` themselves. To watch a log as it grows, run `journalctl -f` or `tail -F` in `komando host ssh shell`. Two things have no replacement: a `--read-only` ssh-gate key without `--network` and a phone key can no longer read logs at all (the command was their only way; `snippet exec` and `host ssh exec` are refused to them; add `--network` to the line for a read key that must read logs), and `logs --file F --sudo` refused a file another server user had replaced with a link, which `host ssh exec --sudo -- tail` does not check. The hint of `READ_ONLY_VIOLATION` no longer names `fs cat` or `logs`.
 ### Changed
 
 - **Output contract 3.** `meta.contract` and the `contract` of `komando schema` are 3: this release removes commands, and a removed or renamed command ID, field, error code or exit code now raises the number by one, in a minor release. The docs say what is in the contract and list each number ([Will my scripts keep working?](docs/features/output.md#will-my-scripts-keep-working)); a test compares `komando schema`, the fields of `meta` and `error` and the `data` fields of the recorded answers with the newest release, and fails when something is gone and the number did not move, or when a release did not record its own list.

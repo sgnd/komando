@@ -115,7 +115,7 @@ Checks that have their own command are not in the table above:
 | a URL answers | `komando host ssh exec TARGET -- curl -sS -o /dev/null -w '%{http_code}\n' URL` |
 | services, failed units | `komando snippet exec svc-list TARGET` |
 | one service | `komando snippet exec svc-status TARGET --var unit=nginx` |
-| journal errors | `komando logs TARGET -p err --since 1h --sudo` |
+| journal errors | `komando host ssh exec TARGET --sudo -- journalctl --no-pager -p err --since '1h ago'` |
 | pending updates | `komando pkg upgradable TARGET` |
 | security updates | `komando pkg security TARGET` |
 | containers | `komando docker ps TARGET --all` |

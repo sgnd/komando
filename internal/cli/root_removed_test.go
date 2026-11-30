@@ -46,6 +46,11 @@ var removedGoneAllowed = map[string]bool{
 // komando: program, tests, e2e scripts, docs, skills and goldens.
 var removedGoneRoots = []string{"cmd", "internal", "test", "docs", "skills", "README.md", "AGENTS.md", "CONTRIBUTING.md", "SECURITY.md", "CHANGELOG.md"}
 
+// removedProse is plain English that spells a removed command: "komando
+// logs in to a server" and "the stand-in komando logs its arguments" are
+// not the command logs. Those words are cut from a line before it is read.
+var removedProse = regexp.MustCompile(`komando logs (in|its)\b`)
+
 // removedForms are the two spellings of a removed command in text:
 // `komando net dns` or `$K net dns` (typed), and "net", "dns" (an argument
 // list). A one-word ID has no argument-list form: "user" alone is a word.
@@ -104,6 +109,7 @@ func TestRemovedGone(t *testing.T) {
 				return err
 			}
 			for n, line := range strings.Split(string(b), "\n") {
+				line = removedProse.ReplaceAllString(line, "")
 				for id, res := range forms {
 					for _, re := range res {
 						if matchesAtStart(re, line) {

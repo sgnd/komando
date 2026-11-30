@@ -1,7 +1,6 @@
 package cli
 
 import (
-	"context"
 	"net"
 	"strings"
 	"testing"
@@ -29,89 +28,21 @@ func TestSvcStatusFindsMissingUnitsAndNoSystemd(t *testing.T) {
 	}
 }
 
-func TestLogOptsCheck(t *testing.T) {
-	bad := []logOpts{
-		{unit: "a", file: "/b"},
-		{file: "/b", container: "c"},
-		{lines: -1},
-		{file: "/b", since: "-1h"},
-		{priority: "loud"},
-		{priority: "err..loud"},
-		{file: "/b", priority: "err"},
-		{follow: true, until: "now"},
-		{timestamps: true},                // the journal has its own times
-		{unit: "nginx", timestamps: true}, // --timestamps is for containers
-		{file: "/b", timestamps: true},
+// The journal snippet turns the preflight marker and journalctl's own
+// words into typed errors.
+func TestJournalResult(t *testing.T) {
+	if _, e := journalResult(&sshx.RunResult{Stdout: "#komando:no-systemd\n"}); e == nil || e.Code != "NO_SYSTEMD" {
+		t.Errorf("no systemd: %v", e)
 	}
-	for _, o := range bad {
-		if err := o.check(); err == nil || !strings.Contains(err.Error(), "USAGE") {
-			t.Errorf("%+v must be a usage error, got %v", o, err)
-		}
-	}
-	good := []logOpts{{unit: "nginx", priority: "err"}, {priority: "3"}, {priority: "err..warning"}, {container: "api", since: "10m", follow: true}, {lines: 0}}
-	for _, o := range good {
-		if err := o.check(); err != nil {
-			t.Errorf("%+v: %v", o, err)
-		}
-	}
-}
-
-// docker logs only turns its second word into --container: the flags are
-// the ones of logs, --sudo included.
-func TestLogsAliases(t *testing.T) {
-	invHome(t)
-	run := func(args ...string) map[string]any {
-		t.Helper()
-		d := mustRun(t, append(args, "--dry-run")...)
-		w, _ := d["would_run"].([]any)
-		if len(w) != 1 {
-			t.Fatalf("%v: %v", args, d)
-		}
-		return w[0].(map[string]any)
-	}
-	for _, c := range []struct {
-		args []string
-		cmd  string
-		sudo bool
-	}{
-		{[]string{"docker", "logs", "u@10.9.9.9", "api", "--sudo", "-n", "5"}, "docker logs --tail 5 'api' 2>&1", true},
-		{[]string{"logs", "u@10.9.9.9", "--container", "api", "--sudo", "-n", "5"}, "docker logs --tail 5 'api' 2>&1", true},
-		{[]string{"docker", "logs", "u@10.9.9.9", "api", "--timestamps", "-n", "5"}, "docker logs --timestamps --tail 5 'api' 2>&1", false},
-		{[]string{"logs", "u@10.9.9.9", "--unit", "nginx", "-p", "err"}, "journalctl --no-pager -o short-iso -u 'nginx' -p 'err' -n 200", false},
-	} {
-		w := run(c.args...)
-		if !strings.HasSuffix(w["remote_command"].(string), c.cmd) || w["sudo"] != c.sudo {
-			t.Errorf("%v: %v", c.args, w)
-		}
-	}
-	wantCode(t, "USAGE", "docker", "logs", "u@10.9.9.9", "api", "-p", "err")
-}
-
-func TestLogsPreflightAndResult(t *testing.T) {
-	o := &logOpts{file: "/var/log/x.log", lines: 5}
-	c, err := o.build()
-	if err != nil || !strings.HasPrefix(c, "[ -e '/var/log/x.log' ]") || !strings.Contains(c, "tail -n 5") {
-		t.Fatalf("file command: %q %v", c, err)
-	}
-	for m, want := range map[string]string{"no-file": "FILE_NOT_FOUND", "no-read": "PERMISSION_DENIED", "no-systemd": "NO_SYSTEMD"} {
-		if _, e := o.result(&sshx.RunResult{Stdout: "#komando:" + m + "\n"}); e == nil || e.Code != want {
-			t.Errorf("%s: %v", m, e)
-		}
-	}
-	j := &logOpts{unit: "ssh", lines: 10}
-	if _, e := j.result(&sshx.RunResult{Stderr: "No journal files were found.\n"}); e == nil || e.Code != "NO_JOURNAL" || e.Exit != 3 {
+	if _, e := journalResult(&sshx.RunResult{Stderr: "No journal files were found.\n"}); e == nil || e.Code != "NO_JOURNAL" || e.Exit != 3 {
 		t.Fatalf("empty journal: %v", e)
 	}
-	d, e := j.result(&sshx.RunResult{Stdout: "line\n", Stderr: "Hint: You are currently not seeing messages from other users and the system."})
+	d, e := journalResult(&sshx.RunResult{Stdout: "line\n", Stderr: "Hint: You are currently not seeing messages from other users and the system."})
 	if w, ok := d.(opsWarnings); e != nil || !ok || len(w.warnings) != 1 {
 		t.Fatalf("journal without sudo must warn: %v %v", d, e)
 	}
-	f := &logOpts{unit: "ssh", lines: 10, follow: true, since: "-5m"}
-	if c, _ := f.build(); !strings.Contains(c, "-f --since '-5m'") && !strings.Contains(c, "--since '-5m'") {
-		t.Fatalf("--since with -f: %q", c)
-	}
-	if c, _ := f.build(); strings.Contains(c, "#komando:") {
-		t.Fatalf("a followed stream is checked before, not inside: %q", c)
+	if d, e := journalResult(&sshx.RunResult{Stdout: "line\n"}); e != nil || d != "line\n" {
+		t.Fatalf("a plain journal: %v %v", d, e)
 	}
 }
 
@@ -233,14 +164,13 @@ func TestFlagUsageHasNoBackticks(t *testing.T) {
 			walk(sub)
 		}
 	}
-	for _, root := range []func() *cobra.Command{vpnCmd, pkgCmd, logsCmd} {
+	for _, root := range []func() *cobra.Command{vpnCmd, pkgCmd} {
 		walk(root())
 	}
 }
 
 func TestJournalWithoutPermissionSaysSudo(t *testing.T) {
-	j := &logOpts{unit: "t-svc"}
-	_, e := j.result(&sshx.RunResult{ExitCode: 1, Stderr: "Hint: You are currently not seeing messages from other users and the system.\nNo journal files were opened due to insufficient permissions.\n"})
+	_, e := journalResult(&sshx.RunResult{ExitCode: 1, Stderr: "Hint: You are currently not seeing messages from other users and the system.\nNo journal files were opened due to insufficient permissions.\n"})
 	if e == nil || e.Code != "JOURNAL_PERMISSION" || !strings.Contains(e.Hint, "--sudo") {
 		t.Fatalf("got %+v", e)
 	}
@@ -418,7 +348,7 @@ func TestPkgRmIsPkgRm(t *testing.T) {
 func TestDockerUseNamesTheArgument(t *testing.T) {
 	root := newRoot(tcl)
 	for path, word := range map[string]string{"start": "CONTAINER...", "stop": "CONTAINER...", "restart": "CONTAINER...",
-		"rm": "CONTAINER...", "pull": "IMAGE...", "logs": "CONTAINER", "exec": "CONTAINER"} {
+		"rm": "CONTAINER...", "pull": "IMAGE...", "exec": "CONTAINER"} {
 		c, _, err := root.Find([]string{"docker", path})
 		if err != nil {
 			t.Fatal(err)
@@ -445,8 +375,6 @@ func TestDockerContainerIsNeverAnOption(t *testing.T) {
 	for _, args := range [][]string{
 		{"--dry-run", "docker", "exec", "web1", "--", "--privileged", "-u", "root", "api", "sh"},
 		{"--dry-run", "docker", "exec", "web1", "--", "-e", "X=1", "api", "id"},
-		{"--dry-run", "logs", "web1", "--container=--details"},
-		{"--dry-run", "docker", "logs", "web1", "--", "--since=1h"},
 	} {
 		if e := toErr(runRoot(t, append([]string{"-o", "json"}, args...)...)); e == nil || e.Code != "USAGE" || !strings.Contains(e.Message, "is not a container name or ID") {
 			t.Errorf("%v: %v", args, e)
@@ -458,26 +386,6 @@ func TestDockerContainerIsNeverAnOption(t *testing.T) {
 	})
 	if !strings.Contains(o, `docker exec -i 'shop_api.1' 'id'`) {
 		t.Errorf("a real name: %s", o)
-	}
-}
-
-// Ctrl-C ends logs --follow: the lines so far are the result, exit 0,
-// not CANCELLED (it is how a person stops a follow, like --timeout).
-func TestFollowEndsCleanlyOnCtrlC(t *testing.T) {
-	s := startFakeServer(t)
-	lines := make([]string, 60)
-	for i := range lines {
-		lines[i] = "line\n"
-	}
-	s.reply(lines...)
-	// a command's context carries its call (a new server's key is pinned
-	// only for one)
-	ctx, cancel := context.WithCancel(withCall(context.Background(), tcl))
-	time.AfterFunc(400*time.Millisecond, cancel)
-	defer cancel()
-	err := runFleet(tcl, ctx, "logs", "dev", "tail -n 200 -F -- '/var/log/x'", nil, execOpts{stream: true, follow: true}, false)
-	if err != nil {
-		t.Fatalf("Ctrl-C on a follow: %v", err)
 	}
 }
 

@@ -90,9 +90,6 @@ type execOpts struct {
 	// scriptFlags: exec --script's flags (--script FILE ...), so a timeout
 	// can name the exec that runs the same script
 	scriptFlags string
-	// follow: a log follow (logs --follow). Reaching --timeout is how it
-	// ends, not a failure.
-	follow bool
 	// exitMap turns a failed run into a typed error (fs commands: exit
 	// 83 = no such file; user add/rm: a #komando: marker on stdout); nil
 	// keeps the plain "exit N".
@@ -307,10 +304,6 @@ func runFleet(cl *call, ctx context.Context, name, target, command string, stdin
 		return fleetDryRun(cl, name, hosts, req, o, len(stdin), guardErr)
 	}
 
-	follow := o.follow || (o.stream && name == "logs") // logs --follow
-	if follow {
-		followStatus(cl, st, hosts)
-	}
 	sess := sessionFor(st, name, hosts, o, shown)
 	var mu sync.Mutex
 	var failed bool
@@ -389,7 +382,7 @@ func runFleet(cl *call, ctx context.Context, name, target, command string, stdin
 			}
 		}
 	} else {
-		results = followEnded(ctx, follow, fanout(cl, ctx, st, hosts, run))
+		results = fanout(cl, ctx, st, hosts, run)
 	}
 
 	data := execData{Recipe: o.recipe, Command: shown, Results: make([]execHostResult, 0, len(results)), streamed: o.stream && cl.out.Format == "text"}
@@ -413,10 +406,6 @@ func runFleet(cl *call, ctx context.Context, name, target, command string, stdin
 			fails = append(fails, hostFail{host: hr.Host, reason: failReason(0, hr.Error), err: hr.Error})
 		} else {
 			hr.RunResult = r.Value.(*sshx.RunResult)
-			if hr.TimedOut && follow {
-				// --timeout is how a follow ends: what came so far is the result
-				hr.TimedOut, hr.ExitCode = false, 0
-			}
 			hr.OK = hr.ExitCode == 0 && !hr.TimedOut
 			switch {
 			case hr.TimedOut:

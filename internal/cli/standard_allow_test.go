@@ -31,9 +31,7 @@ var (
 	// S-5.11: flags whose usage text still differs per command
 	allowSharedUsage = []string{
 		"--no-sudo",
-		"--since",
 		"--sudo",
-		"--until",
 	}
 	// S-5.5
 	allowNegatives = []string{}

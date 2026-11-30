@@ -125,7 +125,6 @@ var commandKinds = map[safetyKey]cmdKind{
 	{"host", "docker", "exec"}:    dependsOn(unlessReadOnly),
 	{"host", "docker", "images"}:  reads,
 	{"host", "docker", "inspect"}: reads,
-	{"host", "docker", "logs"}:    reads,
 	{"host", "docker", "prune"}:   changes,
 	{"host", "docker", "ps"}:      reads,
 	{"host", "docker", "pull"}:    changes,
@@ -196,7 +195,6 @@ var commandKinds = map[safetyKey]cmdKind{
 	{"login", "", "aws"}:  changes,
 	{"", "", "logout"}:    changes,
 	{"logout", "", "aws"}: changes,
-	{"host", "", "logs"}:  reads,
 
 	{"host", "package", ""}:           reads,
 	{"host", "package", "install"}:    changes,

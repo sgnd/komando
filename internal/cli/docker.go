@@ -30,7 +30,7 @@ func dockerCmd() *cobra.Command {
 	c := &cobra.Command{
 		Use:     "docker",
 		Aliases: []string{"container", "ctr"},
-		Short:   "Docker on servers: check, read logs, run compose, clean up",
+		Short:   "Docker on servers: check, run compose, clean up",
 		Long: `Docker on a server over SSH. Reads need nothing; start, stop, restart, pull,
 compose up and a docker run through ` + "`docker raw`" + ` change things (protected
 servers need --yes); rm, prune, compose down -v and other deletes need
@@ -55,10 +55,6 @@ servers need --yes); rm, prune, compose down -v and other deletes need
 			}),
 		})
 	}
-	logs := logsAlias("logs TARGET CONTAINER", "docker.logs", "container")
-	logs.Long = `The last lines of a container's log (-n, default 200), or new lines as they
-come with -f. --since and --until take a time back from now (10m, 2h, 7d)
-or a date (2026-01-02T10:00:00). --sudo runs docker with sudo.`
 	inspect := &cobra.Command{
 		Use:     "inspect TARGET CONTAINER|IMAGE",
 		Aliases: []string{"describe"},
@@ -120,7 +116,7 @@ or a date (2026-01-02T10:00:00). --sudo runs docker with sudo.`
 			return runDocker(cl, cmd.Context(), "docker.raw", args[0], dockerLine(args[1:]), sudo, mutating)
 		}),
 	}
-	c.AddCommand(logs, inspect, execC, compose, raw, dockerPruneCmd(&sudo))
+	c.AddCommand(inspect, execC, compose, raw, dockerPruneCmd(&sudo))
 	return c
 }
 

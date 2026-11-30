@@ -16,7 +16,6 @@ check "--fail-fast reports skipped hosts" 1 "$($K host ssh exec bastion,direct -
 check "--stream text prints output once" 1 "$($K host ssh exec direct --stream -o text -- 'echo once' | grep -c once)"
 check "exec --script --arg reaches perl" hello "$($K host ssh exec direct --script /dev/stdin --interpreter perl --arg hello <<< 'print $ARGV[0];' | jget 'd["data"]["results"][0]["stdout"]')"
 set +e; $K host ssh exec direct --stdin-file "$L/nofile" -- cat >/dev/null; check "missing --stdin-file -> 3" 3 $?; set -e
-check "logs --follow ends at --timeout" 0 "$($K logs direct --file $R/dl/ok --follow --timeout 2s >/dev/null; echo $?)"
 
 # fs
 q $K fs write direct $R/enabled/site --content 'new'

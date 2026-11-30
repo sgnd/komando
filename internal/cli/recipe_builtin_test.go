@@ -902,26 +902,32 @@ func TestSnippetLogsGoldens(t *testing.T) {
 	}
 }
 
-// logs fails as today's command does on the same server answer, and its
-// permission hint points to the command, never to a group that reads every
-// log (as A-455-1 for docker).
-func TestSnippetLogsLikeTheCommand(t *testing.T) {
+// logs fails with a typed error on each answer a server gives, and its
+// permission hint points to a read as root with exec, never to a group
+// that reads every log (as A-455-1 for docker).
+func TestSnippetLogsErrors(t *testing.T) {
 	withSnippets(t, registered()...)
-	for name, step := range map[string]replayStep{
-		"no systemd": {stdout: "#komando:no-systemd\n"},
-		"permission": {stderr: "Hint: You are currently not seeing messages from other users and the system.\n      Users in groups 'adm', 'systemd-journal' can see all messages.\n      Pass -q to turn off this notice.\nNo journal files were opened due to insufficient permissions."},
-		"no journal": {stderr: "No journal files were found.\n"},
-		"empty":      {},
-		"failed":     {exit: 1, stdout: "a line\n"},
+	for name, c := range map[string]struct {
+		step replayStep
+		code string // "" is an answer without an error
+	}{
+		"no systemd": {replayStep{stdout: "#komando:no-systemd\n"}, "NO_SYSTEMD"},
+		"permission": {replayStep{stderr: "Hint: You are currently not seeing messages from other users and the system.\n      Users in groups 'adm', 'systemd-journal' can see all messages.\n      Pass -q to turn off this notice.\nNo journal files were opened due to insufficient permissions."}, "JOURNAL_PERMISSION"},
+		"no journal": {replayStep{stderr: "No journal files were found.\n"}, "NO_JOURNAL"},
+		"empty":      {replayStep{}, ""},
 	} {
 		t.Run(name, func(t *testing.T) {
-			likeTheCommand(t, step, []string{"logs", "dev", "--unit", "nginx"}, []string{"logs", "dev", "--var", "unit=nginx"})
+			startReplayServerWith(t, nil, c.step)
+			_, e := snippetData(t, "logs", "dev", "--var", "unit=nginx")
+			if c.code == "" && e != nil || c.code != "" && (e == nil || e.Code != c.code) {
+				t.Fatalf("got %+v, want code %q", e, c.code)
+			}
 		})
 	}
 	t.Run("permission hint", func(t *testing.T) {
 		startReplayServerWith(t, nil, replayStep{stderr: "No journal files were opened due to insufficient permissions."})
 		_, e := snippetData(t, "logs", "dev", "--var", "unit=nginx")
-		want := "the login user cannot read the system journal; run `komando logs TARGET --unit UNIT --sudo` (the command, which asks as it does today), or ask the person whether this user should read the whole journal"
+		want := "read it as root with `komando host ssh exec TARGET --sudo -- journalctl -u UNIT`, or ask the person whether this user should read the whole journal"
 		if e == nil || e.Code != "JOURNAL_PERMISSION" || e.Hint != want {
 			t.Fatalf("got %+v, want JOURNAL_PERMISSION with the hint %q (as Audit A-455-1)", e, want)
 		}
@@ -938,8 +944,17 @@ func TestSnippetLogsLikeTheCommand(t *testing.T) {
 			t.Fatalf("got %v %s, want one line and the own-entries warning", e, raw)
 		}
 	})
+	t.Run("failed", func(t *testing.T) {
+		startReplayServerWith(t, nil, replayStep{exit: 1, stdout: "a line\n"})
+		if _, e := snippetData(t, "logs", "dev", "--var", "unit=nginx"); e == nil {
+			t.Fatal("a journal read that exits 1 must fail")
+		}
+	})
 	t.Run("docker-logs failed", func(t *testing.T) {
-		likeTheCommand(t, replayStep{exit: 1, stdout: "Error: No such container: api\n"}, []string{"docker", "logs", "dev", "api"}, []string{"docker-logs", "dev", "--var", "container=api"})
+		startReplayServerWith(t, nil, replayStep{exit: 1, stdout: "Error: No such container: api\n"})
+		if _, e := snippetData(t, "docker-logs", "dev", "--var", "container=api"); e == nil {
+			t.Fatal("a container log read that exits 1 must fail")
+		}
 	})
 }
 

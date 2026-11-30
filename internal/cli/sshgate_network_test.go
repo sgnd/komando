@@ -166,9 +166,6 @@ func TestSSHGateNoNetwork(t *testing.T) {
 	if a := lastAudit(t); a["ok"] != true || a["network"] != true {
 		t.Errorf("audit %v", a)
 	}
-	if ran, _, e := gateRun(t, "komando logs web", "--name", "phone-read", "--read-only"); ran == nil {
-		t.Errorf("logs on a known server: %+v", e)
-	}
 }
 
 // ssh-gate status says which key the caller holds and what it may do;

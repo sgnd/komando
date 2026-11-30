@@ -73,7 +73,7 @@ func TestStandardTopLevel(t *testing.T) {
 		"host", "vpn", "group", "credential", "snippet", "policy", "config",
 		"fs", "pkg", "docker", "database", "cache", "queue", "storage", "cluster", "registry",
 		// shortcuts
-		"list", "test", "logs", "copy", "status",
+		"list", "test", "copy", "status",
 		"login", "logout", "import", "export",
 		// about komando
 		"audit", "doctor", "schema", "guide", "agent", "update", "version", "completion", "ssh-gate",

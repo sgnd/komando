@@ -225,7 +225,7 @@ var foreignWords = map[string]string{
 	"dnf":        "pkg",
 	"systemctl":  "host ssh exec SERVER -- systemctl",
 	"exec":       "host ssh exec SERVER -- ...",
-	"journalctl": "logs TARGET",
+	"journalctl": "host ssh exec SERVER -- journalctl",
 	"ssh":        "host ssh shell SERVER",
 	"scp":        "copy",
 	"rsync":      "copy --sync",
