@@ -10,13 +10,13 @@ import (
 	"testing"
 )
 
-// kitFiles are the 66 program files that become the one package kit: the
+// kitFiles are the 68 program files that become the one package kit: the
 // call, argument and platform files (14), the guard, read-only and risk
-// files (29), the approval, confirm and ask files (20) and login_ask.go.
+// files (29), the approval, confirm and ask files (22) and login_ask.go.
 // They are listed by name so that a move of exactly these files changes
 // nothing here but the directory the test reads.
 var kitFiles = []string{
-	"approval.go", "approval_body.go", "approval_code.go", "approval_debug.go", "approval_dialog.go", "approval_encoded.go",
+	"approval.go", "approval_body.go", "approval_code.go", "approval_debug.go", "approval_dialog.go", "approval_dialog_unix.go", "approval_dialog_windows.go", "approval_encoded.go",
 	"approval_hint.go", "approval_lang.go", "approval_lang_other.go", "approval_lang_windows.go",
 	"approval_trust.go", "approval_view.go", "approval_win_other.go", "approval_win_windows.go",
 	"approval_words.go", "approval_words_id.go", "args_passthrough.go", "args_words.go",
