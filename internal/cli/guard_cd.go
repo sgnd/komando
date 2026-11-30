@@ -396,11 +396,13 @@ const (
 // value, by letter or long name. Only options that take one in every
 // version are listed: a listed option hides its value word from the file
 // check. A pattern or file option gives the pattern, so the first word
-// that is no option is a file then.
+// that is no option is a file then. grep's --context is not listed: macOS
+// grep takes its value only joined (--context=3), and the next word is the
+// pattern there.
 var readerOptions = func() map[string]map[string]int {
 	grep := map[string]int{"e": valuePattern, "regexp": valuePattern, "f": valueFile, "file": valueFile, "exclude-from": valueFile,
 		"A": valueAny, "B": valueAny, "C": valueAny, "m": valueAny, "d": valueAny, "D": valueAny, "after-context": valueAny,
-		"before-context": valueAny, "context": valueAny, "max-count": valueAny, "directories": valueAny, "devices": valueAny,
+		"before-context": valueAny, "max-count": valueAny, "directories": valueAny, "devices": valueAny,
 		"include": valueAny, "exclude": valueAny, "exclude-dir": valueAny, "label": valueAny, "binary-files": valueAny}
 	awk := map[string]int{"f": valueFile, "file": valueFile, "v": valueAny, "assign": valueAny, "F": valueAny, "field-separator": valueAny}
 	return map[string]map[string]int{"grep": grep, "egrep": grep, "fgrep": grep, "ugrep": grep,
