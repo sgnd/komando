@@ -89,6 +89,9 @@ func auditRecord(cl *call, st *store.State, command, event string, hosts []strin
 		rec["confirm"] = "tty" // a person said yes at the terminal
 		rec["confirmed"] = append(slices.Clone(c.ttyYes), slices.DeleteFunc([]string{cl.promptConfirmed}, func(s string) bool { return s == "" })...)
 	}
+	if how := askedHow(cl); how != "" {
+		rec["asked"] = how // how the line was built: the menu, or the line questions
+	}
 	if cl.body != nil {
 		rec["body_sha256"] = cl.body.sha256() // the window shows its first 16
 	}

@@ -238,3 +238,142 @@ func TestListEmpty(t *testing.T) {
 		}
 	}
 }
+
+func numbered(n int) *List {
+	l := NewList("Which command?", "", hosts(n), false)
+	l.Numbered = true
+	return l
+}
+
+// A numbered list draws the number of each row after the pointer; the
+// numbers go while something is typed: a digit is then search text.
+func TestNumberedListDraws(t *testing.T) {
+	l := NewList("Which command?", "", []Row{
+		{Value: "a", Label: "database", Detail: "postgres"},
+		{Value: "b", Label: "host", Detail: "ssh"},
+	}, false)
+	l.Numbered = true
+	got := Draw(l, Style{Width: 80})
+	want := []string{
+		"Which command?",
+		"> 1  database  postgres",
+		"  2  host      ssh",
+	}
+	if len(got) != len(want)+1 {
+		t.Fatalf("drew %d lines, want %d:\n%s", len(got), len(want)+1, strings.Join(got, "\n"))
+	}
+	for i, w := range want {
+		if got[i] != w {
+			t.Errorf("line %d = %q, want %q", i, got[i], w)
+		}
+	}
+	typed(l, "host")
+	// a digit is search text from now on, so no number is drawn for it
+	if got := Draw(l, Style{Width: 80}); got[1] != "> host  ssh" {
+		t.Errorf("after a search the row reads %q, want %q", got[1], "> host  ssh")
+	}
+}
+
+// Numbers are as wide as the largest one, right-aligned, so the words
+// stay in a column.
+func TestNumberedListAlignsWideNumbers(t *testing.T) {
+	l := numbered(12)
+	got := Draw(l, Style{Width: 80})
+	if !strings.HasPrefix(got[1], ">  1  web-01") || !strings.HasPrefix(got[10], "  10  web-10") {
+		t.Errorf("rows 1 and 10 read %q and %q", got[1], got[10])
+	}
+}
+
+// A digit on an empty search jumps to its row; more digits make a longer
+// number; one that is past the last row starts again with the last digit.
+func TestNumberedListDigitsJump(t *testing.T) {
+	steps := []struct {
+		typed string
+		want  string
+	}{
+		{"3", "h03"},
+		{"1", "h01"},
+		{"12", "h12"},
+		{"15", "h05"}, // 15 is past the last row: the 5 starts again
+		{"0", "h01"},  // there is no row 0: nothing moves
+		{"20", "h02"}, // 2 jumps, then 20 is past the end and the 0 alone is no row
+	}
+	for _, s := range steps {
+		l := numbered(12)
+		typed(l, s.typed)
+		if got := l.Current().Value; got != s.want {
+			t.Errorf("typed %q: on %s, want %s", s.typed, got, s.want)
+		}
+	}
+}
+
+// Any other key ends a number: 1, Down, 2 is row 2, not row 12.
+func TestNumberedListOtherKeyEndsTheNumber(t *testing.T) {
+	l := numbered(12)
+	typed(l, "1")
+	key(l, term.KeyDown)
+	typed(l, "2")
+	if got := l.Current().Value; got != "h02" {
+		t.Errorf("on %s, want h02", got)
+	}
+}
+
+// A jump moves the highlight into the page that is drawn.
+func TestNumberedListJumpScrolls(t *testing.T) {
+	l := numbered(40)
+	l.Fit(14)
+	typed(l, "35")
+	if l.cur != 34 || l.cur < l.top || l.cur >= l.top+l.page {
+		t.Errorf("row %d is outside the page %d..%d", l.cur, l.top, l.top+l.page-1)
+	}
+}
+
+// Digits are part of a search once a letter was typed, and in a list that
+// is not numbered they are always text.
+func TestDigitsAreSearchText(t *testing.T) {
+	l := numbered(12)
+	typed(l, "web-1")
+	if l.search != "web-1" {
+		t.Errorf("search = %q, want web-1", l.search)
+	}
+	if got := values(l.Shown()); got != "h10,h11,h12" {
+		t.Errorf("web-1 shows %q", got)
+	}
+	plain := NewList("Which host?", "", hosts(12), false)
+	typed(plain, "1")
+	if plain.search != "1" {
+		t.Errorf("a plain list: search %q, want 1", plain.search)
+	}
+}
+
+// The key line of a numbered list puts the keys that leave first, and says
+// that the arrows move and a digit jumps: Esc says what it does (quit at
+// the top, back below, clear while something is typed).
+func TestNumberedKeyLine(t *testing.T) {
+	l := numbered(3)
+	last := func(w int) string { g := Draw(l, Style{Width: w}); return g[len(g)-1] }
+	cases := []struct {
+		name string
+		w    int
+		want string
+	}{
+		{"below the top, 80", 80, "Esc back · Ctrl-C quit · Enter open · arrows move · digits jump · type to search"},
+		{"below the top, 60", 60, "Esc back · Ctrl-C quit · Enter open · arrows move"},
+		{"narrower than most hints", 30, "Esc back · Ctrl-C quit"},
+	}
+	for _, c := range cases {
+		if got := last(c.w); got != c.want && got != strings.ReplaceAll(c.want, " · ", " - ") {
+			t.Errorf("%s: key line %q, want %q", c.name, got, c.want)
+		}
+	}
+	l.EscQuits = true
+	for _, w := range []int{60, 80} {
+		if line := last(w); !strings.HasPrefix(line, "Esc quit") || !strings.Contains(line, "Ctrl-C quit") || !strings.Contains(line, "arrows move") {
+			t.Errorf("width %d: key line %q does not lead with how to leave and say the arrows move", w, line)
+		}
+	}
+	typed(l, "w")
+	if line := last(80); !strings.HasPrefix(line, "Esc clear") || strings.Contains(line, "digits jump") || !strings.Contains(line, "Ctrl-C quit") {
+		t.Errorf("with something typed: key line %q", line)
+	}
+}

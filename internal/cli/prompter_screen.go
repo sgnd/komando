@@ -1,11 +1,23 @@
 package cli
 
-import "strings"
+import (
+	"errors"
+	"fmt"
+	"io"
+	"os"
+	"slices"
+	"strings"
+
+	"github.com/sgnd/komando/internal/capability"
+	kitterm "github.com/sgnd/komando/internal/cli/kit/term"
+	"github.com/sgnd/komando/internal/interactive"
+	"github.com/sgnd/komando/internal/out"
+)
 
 // The interactive mode (C162) is a keyboard screen for a person at a
 // terminal: it only builds a command line, which then runs like a typed
-// one (design note 2026-11-25). This file is its start rule, before any
-// screen code exists. Nothing calls it yet.
+// one (design note 2026-11-25). This file is its start rule; its one
+// caller is interactiveStart (prompter_screen.go).
 
 // interactiveOn is the switch of the interactive mode. It stays false
 // until the v0.18.0 cut turns it on in code: no environment variable or
@@ -34,4 +46,126 @@ func carriesApproval(args []string) bool {
 		}
 	}
 	return false
+}
+
+// The one way into the interactive screen (C162, design note 2026-11-25,
+// section 3.1): execute calls interactiveStart once, before it fills in a
+// typed line. The screen returns the words of a command, never a value;
+// execute then runs them like a typed line, so the line questions, guard,
+// policy, tiers, typed confirms and the audit all apply as they do today.
+// TestInteractiveOneEntry keeps it so.
+
+// interactiveEnabled says whether the switch is on. Tests stand in for it:
+// the switch is a constant (interactiveOn, above), so no flag or environment
+// variable can turn it on.
+var interactiveEnabled = func() bool { return interactiveOn }
+
+// stdoutIsTerminal says whether the call's stdout is a terminal of this
+// process. Tests stand in for it.
+var stdoutIsTerminal = func(cl *call) bool { return isTerminal(cl.out.W) }
+
+// openScreen opens the raw-mode screen on in, drawing on w, and returns it
+// with the function that puts the terminal back (safe to call twice).
+// Tests stand in for it: no test opens a real screen.
+var openScreen = func(in *os.File, w io.Writer, opt kitterm.ScreenOptions) (interactive.Terminal, func(), error) {
+	s, err := kitterm.OpenScreen(in, w, opt)
+	if err != nil {
+		return nil, nil, err
+	}
+	return s, s.Restore, nil
+}
+
+// interactiveLeaves are the commands the menu offers. Tests stand in for it.
+var interactiveLeaves = treeLeaves
+
+// screenBanner is the name and one plain line of what komando does, above
+// the first menu. Each line fits the smallest window (screenMin), so none
+// is cut.
+var screenBanner = []string{"komando", "one safe command line for servers and data"}
+
+// screenMin is the smallest window the screen is drawn in (design note
+// 2.4): a smaller one gets what komando printed before.
+var screenMin = kitterm.ScreenOptions{MinWidth: 60, MinHeight: 12, Idle: promptIdle}
+
+// interactiveStart shows the menu of commands to a person who typed
+// komando alone, when the start rule says yes, and returns the words of
+// the command they took. No words and no error: no screen, go on with args
+// as they are (the rule said no, or this terminal cannot carry the screen).
+// An error is the end of the run: Ctrl-C, an idle screen or a closed
+// terminal cancel; Esc at the top leaves quietly (fillDone with code 0).
+func interactiveStart(cl *call, args []string) ([]string, error) {
+	cl.askedScreen = false
+	in, file := cl.stdin.(*os.File)
+	if len(args) != 0 || !file || !screenGate(interactiveEnabled(), cl.terminal, stdoutIsTerminal(cl), cl.isAgent(), cl.getenv("CI"), cl.getenv("TERM"), outputFlag(cl), args) {
+		return nil, nil
+	}
+	scr, restore, err := openScreen(in, cl.out.Err, screenMin)
+	if err != nil {
+		return nil, nil // this terminal cannot carry it: today's output
+	}
+	defer restore()
+	words, err := interactive.Build(scr, interactiveLeaves(cl), interactive.Options{Color: cl.getenv("NO_COLOR") == "", Banner: screenBanner})
+	restore()
+	switch {
+	case err == nil:
+	case errors.Is(err, interactive.ErrQuit):
+		return nil, fillDone{code: 0}
+	case errors.Is(err, kitterm.ErrTooSmall), errors.Is(err, kitterm.ErrNoScreen):
+		return nil, nil
+	default: // Ctrl-C, nobody pressed a key, the terminal closed
+		return nil, errPromptCancel
+	}
+	cl.askedScreen = true
+	cl.args = append([]string{cl.args[0]}, words...) // what the audit and the approval window name
+	fmt.Fprintln(promptW(cl), "$ komando "+out.MaskSecrets(strings.Join(words, " ")))
+	return words, nil
+}
+
+// treeLeaves are the built leaves of the capability table that the
+// command tree has today, each runnable, not hidden and under exactly the
+// words the table gives, and no command nobody is filled in for
+// (promptSkip). The menu offers no command that would end in "unknown
+// command".
+func treeLeaves(cl *call) []capability.Leaf {
+	root := treeOf(cl)
+	var leaves []capability.Leaf
+	for _, l := range capability.All() {
+		path := l.Key.Path()
+		if l.State != capability.Built || len(path) == 0 || slices.Contains(promptSkip, path[0]) {
+			continue
+		}
+		openPath(root, path) // a run prepares only the commands its line names
+		cmd, rest, err := root.Find(path)
+		if err != nil || len(rest) != 0 || cmd == root || !cmd.Runnable() || cmd.Hidden ||
+			cmd.CommandPath() != root.Name()+" "+strings.Join(path, " ") {
+			continue
+		}
+		leaves = append(leaves, l)
+	}
+	return leaves
+}
+
+// askedHow says how the line of this call was built, for the audit record:
+// "screen" when the menu chose the command (the line questions may have
+// added to it), "lines" when only the line questions did, and "" for a
+// line that was typed in full.
+func askedHow(cl *call) string {
+	switch {
+	case cl.askedScreen:
+		return "screen"
+	case cl.fillSeen.prompted || cl.promptConfirmed != "":
+		return "lines"
+	}
+	return ""
+}
+
+// fillStop ends the run for an error of the screen or the line questions:
+// a command they handled gives its exit code, anything else is a cancel.
+func fillStop(cl *call, err error) int {
+	var done fillDone
+	if errors.As(err, &done) {
+		return done.code
+	}
+	cl.out.Format = "text"
+	return cl.out.Fail("komando", promptStopped(err))
 }
