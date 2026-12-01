@@ -25,8 +25,8 @@ its highlights; the sections below them give the details. Versions follow
 
 ### Changed
 
-- The mutation workflow (`.github/workflows/mutation.yml`) takes a `timeout` input, the seconds one mutant may take before it counts as a Timeout (a whole number from 1 to 3600; the default stays 120), so a dispatch can repeat the mutants that ran out of time. When the tests of a family fail before any mutation, `scripts/mutation.sh` now prints the last 40 lines of that run, so the failure explains itself.
-- More tests of the guard: how it reads paths, links, globs and `~` words, the folder a command moves to, the options of `cp`, `mv`, `tar`, `git` and others, the hook's refusals, and the calls each agent harness sends. This item changes tests only.
+- The mutation workflow (`.github/workflows/mutation.yml`) takes a `timeout` input, the seconds one mutant may take before it counts as a Timeout (a whole number from 1 to 3600; the default stays 120), so a dispatch can repeat the mutants that ran out of time, and a `limit` input, the minutes after which a job stops its mutants (a whole number from 1 to 130; the default is 130). A stopped job still writes the survivor list of the mutants that finished, and the report shows that family as stopped and fails: a stopped family is never read as clean. The guard files are spread over 23 lines of `test/mutation/targets.txt`, a large file over several lines by kind of mutation, so no job runs over about 90 minutes; `internal/cli/sensitive.go` has its own line with the command-level tests that read a secret file. When the tests of a family fail before any mutation, `scripts/mutation.sh` prints the last 40 lines of that run, so the failure explains itself.
+- More tests of the guard: how it reads paths, links, globs and `~` words, the folder a command moves to, the options of `cp`, `mv`, `tar`, `git` and others, the hook's refusals, the calls each agent harness sends, how it keeps its place in quotes, command outputs, continued lines and here-documents, and the refusals that mutation testing found without a test. This item changes tests only.
 
 ### Security
 
