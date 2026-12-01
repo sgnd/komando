@@ -410,7 +410,7 @@ func checkSimple(cl *call, rline, seg string, vars lineVars, home, cwd string, d
 	// a redirect can stand before the program (>out bash -c ...): the
 	// program and its arguments are the words without the redirects
 	mwords, mglobs := shellWordsGlob(dropRedirects(seg))
-	_, margs := program(mwords)
+	mprog, margs := program(mwords)
 	rseg := strings.ReplaceAll(seg, unknownOutput, "")
 	words, globs := shellWordsGlob(dropRedirects(rseg))
 	if d := checkShellVars(words, rline, depth); d.Deny {
@@ -444,7 +444,7 @@ func checkSimple(cl *call, rline, seg string, vars lineVars, home, cwd string, d
 	if prog == "" && envWithoutProgram(words) {
 		return cwd, dumpRefusal()
 	}
-	if prog == "" || base == "komando" {
+	if prog == "" && mprog == "" || base == "komando" { // "$(...)": a program the guard cannot name
 		// the wrappers' own words, whatever they run: xargs -a FILE gives
 		// FILE's words to komando, or prints them with no program; an
 		// assignment reads no file, an option's value shaped NAME=value does
@@ -475,7 +475,7 @@ func checkSimple(cl *call, rline, seg string, vars lineVars, home, cwd string, d
 	if d := checkReadWords(cl, base, words, globs, args, vars, home, next); d.Deny {
 		return cwd, d
 	}
-	next, d = checkValuePrograms(cl, seg, vars, home, next, depth)
+	next, d = checkValuePrograms(cl, seg, vars, child, home, next, depth)
 	if d.Deny || chdir {
 		return cwd, d
 	}

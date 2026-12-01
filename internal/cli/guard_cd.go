@@ -63,6 +63,9 @@ func checkShellIn(cl *call, line, home, cwd string, depth int, outer lineVars) g
 		}
 		mwords, _ := shellWordsGlob(dropRedirects(seg))
 		inFront.addShellPrefix(cl, mwords, vars, home, oneDir(dirs))
+		if d := checkHiddenFeed(cl, line, seg, end, mwords, vars, home, oneDir(dirs)); d.Deny {
+			return d
+		}
 		vars.aliasesFrom(line, end-len(seg))
 		vars.learn(cl, line, seg, end, home, oneDir(dirs), mwords)
 		segs, ok := wrapperReadings(seg)

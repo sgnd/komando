@@ -65,10 +65,8 @@ func handedContext(cl *call, start, end, inFront lineVars, home, cwd string, mov
 	for k, vals := range inFront {
 		vars.set(cl, k, vals, vals != nil, false, home, cwd)
 	}
-	for k, vals := range vars {
-		if varName.MatchString(k) && vals != nil && !slices.Contains(vals, "") && !vars.exported(cl, k) {
-			vars[k] = append(slices.Clone(vals), "")
-		}
+	for k, vals := range vars.childDiffers(cl, home, cwd) {
+		vars[k] = vals
 	}
 	if moved {
 		cwd = lostDir
@@ -219,8 +217,12 @@ func runsFile(rest, f string) bool {
 const outerName = "__komando_guard_outer_"
 
 // exportedVar holds the names the line surely exported (export NAME,
-// declare -x NAME and the like).
-const exportedVar = "\x00exported"
+// declare -x NAME and the like); unexportedVar the names whose export it
+// may have taken back, which wins over the environment.
+const (
+	exportedVar   = "\x00exported"
+	unexportedVar = "\x00unexported"
+)
 
 // prefixVars are the variables the NAME=value words of words give the
 // program (wrapperRead.assigns), by name, as lineVars holds them: nil when
@@ -275,9 +277,10 @@ func prefixVars(cl *call, words []string, vars lineVars, home, cwd string) map[s
 }
 
 // addShellPrefix adds to v (handedContext's inFront) the values the
-// NAME=value words of words give a shell they stand in front of.
+// NAME=value words of words give a program that runs a script now
+// (runsScriptNow) they stand in front of.
 func (v lineVars) addShellPrefix(cl *call, words []string, vars lineVars, home, cwd string) {
-	if prog, _ := program(words); !isShell(filepath.Base(prog)) {
+	if runs, _, _ := vars.runsScriptNow(cl, words, home, cwd); !runs {
 		return
 	}
 	for name, vals := range prefixVars(cl, words, vars, home, cwd) {
@@ -334,11 +337,110 @@ func runsScript(base string) (runs, child bool) {
 	return false, false
 }
 
+// runsScriptNow is the one decision whether the simple command words runs
+// a script now (runsScript), and in another process (child): by its
+// program's name, or by the values of a program named by a variable or a
+// command output ($SHELL, $S, "$(command -v bash)"); a value the guard
+// cannot know may be any shell. hidden says the shell is one komando's
+// reader of handed text does not see as one: named by a value, or behind
+// busybox or toybox.
+func (v lineVars) runsScriptNow(cl *call, words []string, home, cwd string) (runs, child, hidden bool) {
+	r := readWrappers(words, nil)
+	if r.at < 0 {
+		return false, false, false
+	}
+	for _, w := range words[:r.at] {
+		if b := filepath.Base(w); b == "busybox" || b == "toybox" {
+			hidden = true
+		}
+	}
+	prog := words[r.at]
+	if !strings.ContainsAny(prog, "$`") && !strings.Contains(prog, unknownOutput) {
+		runs, child = runsScript(filepath.Base(prog))
+		return runs, child, hidden && runs
+	}
+	progs, known := v.expand(cl, prog, home, cwd)
+	if !known {
+		return true, true, true
+	}
+	for _, p := range progs {
+		if f := strings.Fields(p); len(f) > 0 {
+			r, c := runsScript(filepath.Base(f[0]))
+			runs, child = runs || r, child || c
+		}
+	}
+	return runs, child, runs
+}
+
+// checkHiddenFeed refuses a shell komando's reader of handed text does not
+// see as one (runsScriptNow's hidden) that reads its script from its input
+// while the line hands it text there (a here-document, a here-string, a
+// pipe): that text is not read at all. seg is the command of line that
+// ends at line[end:], words its words.
+func checkHiddenFeed(cl *call, line, seg string, end int, words []string, vars lineVars, home, cwd string) guardDecision {
+	_, _, hidden := vars.runsScriptNow(cl, words, home, cwd)
+	if !hidden {
+		return allow()
+	}
+	if _, args := program(words); !interactiveShell(args) {
+		return allow() // a -c text or a script file: read as such
+	}
+	before := strings.TrimRight(line[:max(0, end-len(seg))], " \t")
+	piped := strings.HasSuffix(before, "|") && !strings.HasSuffix(before, "||")
+	if !piped && !strings.Contains(seg, "<<") {
+		return allow()
+	}
+	return deny("the line hands text to a shell that komando's guard does not read as one (behind busybox or toybox, or named by a variable or a command output); run the shell by its name, or give the text with -c")
+}
+
 // exported says whether the child of a command gets name's line value as
 // it is: the line surely exported it, or it was in the environment before
 // (the shell exports such a name itself).
 func (v lineVars) exported(cl *call, name string) bool {
+	if slices.Contains(v[unexportedVar], name) {
+		return false
+	}
 	return slices.Contains(v[exportedVar], name) || cl.getenv(name) != ""
+}
+
+// unexport notes that the line may have taken name's export back (export
+// -n, +x, unset, zsh's local NAME=value): from here on a child gets its
+// value or nothing.
+func (v lineVars) unexport(name string) {
+	v[exportedVar] = slices.DeleteFunc(slices.Clone(v[exportedVar]), func(e string) bool { return e == name })
+	if !slices.Contains(v[unexportedVar], name) {
+		v[unexportedVar] = append(slices.Clone(v[unexportedVar]), name)
+	}
+}
+
+// childDiffers are the variables whose value a child process may not
+// share with the line, with the values it may have: a name the line set
+// or took the export back of, not proven exported, holds its value and
+// empty.
+func (v lineVars) childDiffers(cl *call, home, cwd string) map[string][]string {
+	out := map[string][]string{}
+	add := func(k string) {
+		vals, known := v.values(cl, k, home, cwd)
+		if !known || vals == nil {
+			out[k] = nil
+			return
+		}
+		if !slices.Contains(vals, "") {
+			vals = append(slices.Clone(vals), "")
+		}
+		out[k] = vals
+	}
+	for k, vals := range v {
+		if varName.MatchString(k) && vals != nil && !v.exported(cl, k) && !slices.Contains(vals, "") {
+			add(k)
+		}
+	}
+	for _, k := range v[unexportedVar] {
+		if _, done := out[k]; !done {
+			add(k)
+		}
+	}
+	return out
 }
 
 // commandView is the view of the simple command seg whose program runs a
@@ -354,7 +456,7 @@ func commandView(cl *call, seg string, vars lineVars, home, cwd string) (string,
 	words := shellWords(dropRedirects(seg))
 	prog, _ := program(words)
 	base := filepath.Base(prog)
-	runs, isChild := runsScript(base)
+	runs, isChild, _ := vars.runsScriptNow(cl, words, home, cwd)
 	if !runs {
 		return seg, vars, nil
 	}
@@ -366,11 +468,9 @@ func commandView(cl *call, seg string, vars lineVars, home, cwd string) (string,
 	delete(child, cdHomeVar)
 	differ := map[string]bool{}
 	if isChild {
-		for k, vals := range vars {
-			if varName.MatchString(k) && vals != nil && !vars.exported(cl, k) && !slices.Contains(vals, "") {
-				child[k] = append(slices.Clone(vals), "")
-				differ[k] = true
-			}
+		for k, vals := range vars.childDiffers(cl, home, cwd) {
+			child[k] = vals
+			differ[k] = true
 		}
 	}
 	for name, vals := range pre {
@@ -407,10 +507,11 @@ func commandView(cl *call, seg string, vars lineVars, home, cwd string) (string,
 	return renamed, outer, child
 }
 
-// renameOuterRefs is seg with each $NAME and ${NAME} of a name in names
-// that this shell expands (outside single quotes, not written \$) renamed
-// to ${outerName+NAME}, except in the assignments in front of the program,
-// which the shell expands from left to right itself (prefixVars).
+// renameOuterRefs is seg with each $NAME and ${...NAME...} of a name in
+// names that this shell expands (outside single quotes, not written \$)
+// renamed to outerName+NAME, the operators kept, except in the
+// assignments in front of the program, which the shell expands from left
+// to right itself (prefixVars).
 func renameOuterRefs(seg string, names map[string]bool) string {
 	var b strings.Builder
 	var q byte
@@ -448,8 +549,12 @@ func renameOuterRefs(seg string, names map[string]bool) string {
 		case q == 0 && (c == '\'' || c == '"'):
 			q = c
 		case c == '$' && !assign:
-			if name, end := refAt(seg, i); names[name] {
-				b.WriteString("${" + outerName + name + "}")
+			if name, op, brace, end := refAt(seg, i); names[name] {
+				if brace { // the rest of the braces follows as it is: ${HOME?}, ${X:-d}
+					b.WriteString("${" + op + outerName + name)
+				} else {
+					b.WriteString("${" + outerName + name + "}")
+				}
 				i = end - 1
 				continue
 			}
@@ -468,29 +573,34 @@ func opensCommand(s string) bool {
 	return w == "time" || w == "-p" || shellKeyword[w] && w != "builtin" && w != "noglob" && w != "nocorrect" && w != "coproc"
 }
 
-// refAt is the name of the $NAME or ${NAME} at s[i] and where it ends; ""
-// for any other form ($1, ${NAME:-x}).
-func refAt(s string, i int) (string, int) {
+// refAt reads the $NAME or ${...NAME...} at s[i]: the name, the operator
+// in front of it in braces (# for the length, ! for indirection), whether
+// braces open it, and where the name ends; "" for any other form ($1, $#).
+// Every ${...} form is a use of NAME by the shell that expands it: a
+// default, an alternate, an error, a substring, a pattern removal.
+func refAt(s string, i int) (name, op string, brace bool, end int) {
 	j := i + 1
-	brace := j < len(s) && s[j] == '{'
+	brace = j < len(s) && s[j] == '{'
 	if brace {
 		j++
+		if j+1 < len(s) && (s[j] == '#' || s[j] == '!') && isNameStart(s[j+1]) {
+			op = s[j : j+1]
+			j++
+		}
 	}
 	k := j
-	for k < len(s) && (s[k] == '_' || s[k] >= 'a' && s[k] <= 'z' || s[k] >= 'A' && s[k] <= 'Z' || k > j && s[k] >= '0' && s[k] <= '9') {
+	for k < len(s) && (isNameStart(s[k]) || k > j && s[k] >= '0' && s[k] <= '9') {
 		k++
 	}
 	if k == j {
-		return "", i + 1
+		return "", "", false, i + 1
 	}
-	if brace {
-		if k >= len(s) || s[k] != '}' {
-			return "", i + 1
-		}
-		k++
-		return s[j : k-1], k
-	}
-	return s[j:k], k
+	return s[j:k], op, brace, k
+}
+
+// isNameStart says whether c may start a variable name.
+func isNameStart(c byte) bool {
+	return c == '_' || c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z'
 }
 
 // assignExpansion is ${NAME:=VALUE}, ${NAME=VALUE} or zsh's ${NAME::=VALUE}:
@@ -602,17 +712,20 @@ func (v lineVars) learn(cl *call, line, seg string, end int, home, cwd string, w
 // keeps them. assign sets one.
 func (v lineVars) learnOwn(cl *call, words []string, prog, home, cwd string, assign func(string, bool)) {
 	r := readWrappers(words, nil)
-	if r.wrapAt >= 0 {
+	if r.wrapAt >= 0 && !(prog == "" && words[r.wrapAt] == "exec") {
 		return
 	}
-	keeps := prog != "" && (posixKeeps[prog] || hasNote(v, redefinedVar))
+	// exec with no program is the special builtin: sh keeps the values in
+	// front of it, and zsh too when nothing follows
+	keeps := prog != "" && (posixKeeps[prog] || hasNote(v, redefinedVar)) || r.wrapAt >= 0
 	for _, i := range r.assigns {
 		switch {
-		case prog == "" && (r.timeAt >= 0 || slices.Contains(r.unsure, i)):
+		case r.wrapAt >= 0 && i > r.wrapAt:
+		case prog == "" && r.wrapAt < 0 && (r.timeAt >= 0 || slices.Contains(r.unsure, i)):
 			if n := setName(assignName(words[i])); n != "" {
 				v.set(cl, n, nil, false, false, home, cwd)
 			}
-		case prog == "":
+		case prog == "" && r.wrapAt < 0:
 			assign(words[i], i == len(words)-1)
 		case keeps:
 			if n := setName(assignName(words[i])); n != "" {
@@ -635,10 +748,11 @@ func hasNote(v lineVars, key string) bool {
 // one (both); export and -x prove a name exported when the command surely
 // runs, export -n and +x take that back.
 func (v lineVars) declare(cl *call, prog string, args []string, sure bool, home, cwd string, assign func(string, bool)) {
-	exports, unexports, prints := prog == "export", false, false
+	exports, unexports, prints, xflag := prog == "export", false, false, false
 	for _, a := range args {
 		switch {
 		case strings.HasPrefix(a, "-") && a != "--":
+			xflag = xflag || strings.ContainsRune(a, 'x')
 			exports = exports && !strings.ContainsRune(a, 'n') || strings.ContainsRune(a, 'x')
 			unexports = unexports || prog == "export" && strings.ContainsRune(a, 'n')
 			prints = prints || strings.ContainsAny(a, "pfF")
@@ -646,6 +760,9 @@ func (v lineVars) declare(cl *call, prog string, args []string, sure bool, home,
 			unexports = unexports || strings.ContainsRune(a, 'x')
 		}
 	}
+	// zsh's local, typeset and declare NAME=value in a function make a new
+	// variable that is not exported
+	scoped := (prog == "local" || prog == "typeset" || prog == "declare") && !xflag
 	for i, a := range args {
 		if strings.HasPrefix(a, "-") || strings.HasPrefix(a, "+") {
 			continue
@@ -658,10 +775,13 @@ func (v lineVars) declare(cl *call, prog string, args []string, sure bool, home,
 		n := setName(assignName(a))
 		switch {
 		case n == "" || prints:
-		case unexports:
-			v[exportedVar] = slices.DeleteFunc(slices.Clone(v[exportedVar]), func(e string) bool { return e == n })
-		case exports && sure && !slices.Contains(v[exportedVar], n):
-			v[exportedVar] = append(slices.Clone(v[exportedVar]), n)
+		case unexports || scoped && envAssign.MatchString(a):
+			v.unexport(n)
+		case exports && sure:
+			v[unexportedVar] = slices.DeleteFunc(slices.Clone(v[unexportedVar]), func(e string) bool { return e == n })
+			if !slices.Contains(v[exportedVar], n) {
+				v[exportedVar] = append(slices.Clone(v[exportedVar]), n)
+			}
 		}
 	}
 }
@@ -692,6 +812,7 @@ func (v lineVars) unset(cl *call, args []string, sure bool, home, cwd string) {
 			v.set(cl, setName(a), nil, false, false, home, cwd)
 		default:
 			v.set(cl, setName(a), []string{""}, true, sure, home, cwd)
+			v.unexport(setName(a)) // a new value after unset is not exported
 		}
 	}
 }

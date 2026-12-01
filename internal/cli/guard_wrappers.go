@@ -365,7 +365,7 @@ func valueRuns(progs, words []string, globs, bare []bool, split bool, seps strin
 // with its own words (valueRuns), and each word with a blank given to a
 // program the guard cannot name is read as a shell line, as that program may
 // be eval or a shell. It gives the working folder after the command.
-func checkValuePrograms(cl *call, seg string, vars lineVars, home, cwd string, depth int) (string, guardDecision) {
+func checkValuePrograms(cl *call, seg string, vars, child lineVars, home, cwd string, depth int) (string, guardDecision) {
 	if !strings.ContainsAny(seg, "$`") && !strings.Contains(seg, unknownOutput) {
 		return cwd, allow()
 	}
@@ -385,7 +385,7 @@ func checkValuePrograms(cl *call, seg string, vars lineVars, home, cwd string, d
 	after, set := cwd, false
 	for _, r := range runs {
 		for _, b := range r.bases {
-			next, d := checkValueProgram(cl, b, r, vars, home, cwd, depth)
+			next, d := checkValueProgram(cl, b, r, vars, child, home, cwd, depth)
 			if d.Deny {
 				return cwd, d
 			}
@@ -399,7 +399,10 @@ func checkValuePrograms(cl *call, seg string, vars lineVars, home, cwd string, d
 }
 
 // checkValueProgram is checkValuePrograms for one program b of the run r.
-func checkValueProgram(cl *call, b string, r programRun, vars lineVars, home, cwd string, depth int) (string, guardDecision) {
+func checkValueProgram(cl *call, b string, r programRun, vars, child lineVars, home, cwd string, depth int) (string, guardDecision) {
+	if child == nil {
+		child = vars
+	}
 	switch b {
 	case "komando":
 		return cwd, allow()
@@ -411,7 +414,7 @@ func checkValueProgram(cl *call, b string, r programRun, vars lineVars, home, cw
 			if depth >= guardDepth {
 				return cwd, tooDeep()
 			}
-			if d := checkShellIn(cl, w, home, cwd, depth+1, vars); d.Deny {
+			if d := checkShellIn(cl, w, home, cwd, depth+1, child); d.Deny {
 				return cwd, d
 			}
 		}
@@ -419,7 +422,7 @@ func checkValueProgram(cl *call, b string, r programRun, vars lineVars, home, cw
 	}
 	// a script runner reads its script again: a $ in it is a value there
 	words := unmarked(r.words)
-	next, d := checkProgram(cl, b, words, words, r.globs, vars, nil, home, cwd, depth, nil)
+	next, d := checkProgram(cl, b, words, words, r.globs, vars, child, home, cwd, depth, nil)
 	if d.Deny {
 		return cwd, d
 	}

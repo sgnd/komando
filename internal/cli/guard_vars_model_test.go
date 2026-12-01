@@ -108,6 +108,51 @@ var varsModelRows = []varsModelRow{
 	{`X=/tmp; f(){ local X; rm -rf ~/"$X"; }; f`, "empty", true},
 	{`X=/tmp; wait -p X; rm -rf ~/"$X"`, "unknown", true},
 	{`X=/tmp; readonly X; rm -rf ~/"$X"`, "/tmp", false},
+	// exec with no program is sh's special builtin (zsh too when alone)
+	{`X=/tmp; X= exec 2>/dev/null; rm -rf ~/"$X"`, "sh empty, bash and zsh /tmp", true},
+	{`X=/tmp; X= exec >/dev/null; rm -rf ~/"$X"`, "sh empty, bash and zsh /tmp", true},
+	{`X=/tmp; X= exec; rm -rf ~/"$X"`, "sh and zsh empty, bash /tmp", true},
+	// a shell started through busybox, or named by a value
+	{`GIT_DIR=~/.ssh busybox sh <<< 'git init'`, "~/.ssh", true},
+	{`echo 'git init' | GIT_DIR=~/.ssh busybox sh`, "~/.ssh", true},
+	{`X=/tmp; $SHELL -c 'rm -rf ~/"$X"'`, "empty", true},
+	{`X=/tmp; S=sh; $S -c 'rm -rf ~/"$X"'`, "empty", true},
+	{`X=/tmp; "$(command -v bash)" -c 'rm -rf ~/"$X"'`, "empty", true},
+	{`S=bash; KZQ= $S -c 'rm -rf ~/"$KZQ"'`, "empty", true},
+	{`S=bash; GIT_DIR=~/.ssh $S -c 'git init'`, "~/.ssh", true},
+	{`GIT_DIR=~/.ssh $SHELL -c 'git init'`, "~/.ssh", true},
+	{`GIT_DIR=~/.ssh $SHELL <<< 'git init'`, "~/.ssh", true},
+	{`S=bash; X=/tmp/x $S -c 'rm -rf "$X"'`, "/tmp/x", false},
+	{`$SHELL -c 'echo hi'`, "-", false},
+	{`"$(command -v bash)" -c 'rm -rf ~/.ssh'`, "-", true},
+	{`"$(command -v go)" version`, "-", false},
+	{`"$(git rev-parse --show-toplevel)/scripts/test.sh"`, "-", false},
+	{`busybox sh <<< 'rm -rf ~/.ssh'`, "-", true},
+	{`echo 'rm -rf ~/.ssh' | toybox sh`, "-", true},
+	{`echo ls | $SHELL`, "-", true},
+	{`echo hi | "$(command -v cat)"`, "a program the guard cannot name, fed text", true},
+	{`$SHELL < script.sh`, "-", false},
+	{`X=1 "$(command -v bash)" -c 'echo $X'`, "1", false},
+	// a name from the environment (KZP=/tmp here) whose export the line takes back
+	{`bash -c 'rm -rf ~/"$KZP"'`, "/tmp", false},
+	{`export -n KZP; bash -c 'rm -rf ~/"$KZP"'`, "bash, sh empty; zsh /tmp", true},
+	{`export -n KZP; KZP=/tmp; bash -c 'rm -rf ~/"$KZP"'`, "bash, sh empty", true},
+	{`declare +x KZP; bash -c 'rm -rf ~/"$KZP"'`, "empty", true},
+	{`typeset +x KZP; sh -c 'rm -rf ~/"$KZP"'`, "empty", true},
+	{`export -n KZP; echo 'rm -rf ~/$KZP' | bash`, "bash, sh empty", true},
+	{`unset KZP; KZP=/tmp; bash -c 'rm -rf ~/"$KZP"'`, "empty", true},
+	{`f(){ local KZP=/tmp; bash -c 'rm -rf ~/"$KZP"'; }; f`, "zsh empty, bash and sh /tmp", true},
+	{`f(){ typeset KZP=/tmp; sh -c 'rm -rf ~/"$KZP"'; }; f`, "zsh empty", true},
+	{`f(){ declare KZP=/tmp; bash -c 'rm -rf ~/"$KZP"'; }; f`, "zsh empty", true},
+	{`f(){ local -x KZP=/tmp; bash -c 'rm -rf ~/"$KZP"'; }; f`, "/tmp", false},
+	// every ${...} form of a name this shell expands is its own
+	{`HOME=/tmp/h bash -c "rm -rf ${HOME?}/.ssh"`, "the home", true},
+	{`HOME=/tmp/h bash -c "rm -rf ${HOME:?}/.ssh"`, "the home", true},
+	{`HOME=/tmp/h bash -c "rm -rf ${HOME?x}/.ssh"`, "the home", true},
+	{`HOME=/tmp/h watch "rm -rf ${HOME?}/.ssh"`, "the home", true},
+	{`X=/tmp bash -c "rm -rf ~/${X:-}"`, "empty", true},
+	{`X=/tmp bash -c "rm -rf ~/${X%/}"`, "empty", true},
+	{`X=/tmp bash -c 'rm -rf ~/"${X?}"'`, "/tmp", false},
 	// ordinary lines
 	{`FOO=1 make build`, "1", false},
 	{`CGO_ENABLED=0 go build ./...`, "0", false},
@@ -123,6 +168,8 @@ var varsModelRows = []varsModelRow{
 func TestGuardVariablesFollowTheModel(t *testing.T) {
 	home, repo := shellHome(t)
 	writeSecretFile(t, filepath.Join(home, ".ssh", "id_ed25519"))
+	t.Setenv("KZP", "/tmp") // a name the environment holds, as TMPDIR or USER
+	t.Setenv("SHELL", "/bin/zsh")
 	for _, r := range varsModelRows {
 		d := checkTool(tcl, "Bash", map[string]any{"command": r.line}, home, repo)
 		switch {
