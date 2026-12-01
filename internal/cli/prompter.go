@@ -38,6 +38,31 @@ func promptGate(format string, agent bool, ci, termName string) bool {
 	return !agent && !ciOn && termName != "dumb" && (format == "" || format == "auto" || format == "text")
 }
 
+// promptProblem says why an answer was not taken, after "  ! ", wrapped at
+// spaces to the window with the next lines under the text, so no word is cut
+// in two at the edge. Nothing is wrapped when the window is unknown (a pipe,
+// an AI agent), so a reader gets the reason on one line.
+func promptProblem(cl *call, problem string) {
+	fmt.Fprintln(promptW(cl), problemLine(problem, cl.width()))
+}
+
+// problemLine is "  ! " and the reason, in at most width columns where it can
+// be wrapped (a word wider than the window gets a line of its own).
+func problemLine(problem string, width int) string {
+	if width <= 0 {
+		return "  ! " + problem
+	}
+	lines := strings.Split(out.Wrap(problem, 0, max(width-4, 1)), "\n")
+	for i, l := range lines {
+		if i == 0 {
+			lines[i] = "  ! " + l
+		} else {
+			lines[i] = "    " + strings.TrimPrefix(l, "  ")
+		}
+	}
+	return strings.Join(lines, "\n")
+}
+
 // promptW is where cl's questions are drawn: the call's stderr.
 // promptRead reads one answer. Tests stand in for both.
 var (
@@ -144,7 +169,7 @@ func askText(cl *call, q promptQ) (string, error) {
 		if problem == "" {
 			return v, nil
 		}
-		fmt.Fprintln(promptW(cl), "  ! "+problem)
+		promptProblem(cl, problem)
 		try++
 	}
 	return "", errPromptCancel
@@ -192,7 +217,7 @@ func askPick(cl *call, q promptQ, rows []pickRow, free bool) (string, error) {
 			if free {
 				if q.check != nil {
 					if p := q.check(v); p != "" {
-						fmt.Fprintln(promptW(cl), "  ! "+p)
+						promptProblem(cl, p)
 						try++
 						continue
 					}
@@ -214,7 +239,7 @@ func askPick(cl *call, q promptQ, rows []pickRow, free bool) (string, error) {
 				continue
 			}
 		}
-		fmt.Fprintln(promptW(cl), "  ! type a number from the list (? explains it, Ctrl-C stops)")
+		promptProblem(cl, "type a number from the list (? explains it, Ctrl-C stops)")
 		try++
 	}
 	return "", errPromptCancel

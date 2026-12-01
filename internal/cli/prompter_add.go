@@ -65,7 +65,7 @@ func promptAdd(st *store.State, cmd *cobra.Command) error {
 		fmt.Fprintln(promptW(cl), "$ komando "+pickCommandLine(c))
 	}
 	for _, n := range formNotes(st, sp, a) {
-		fmt.Fprintln(promptW(cl), "  ! "+n)
+		promptProblem(cl, n)
 	}
 	self, err := os.Executable()
 	if err != nil {
