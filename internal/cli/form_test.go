@@ -226,6 +226,12 @@ func TestPastedSecret(t *testing.T) {
 		"https://minio.internal:9000":        "",
 		"deploy@[2001:db8::1]":               "",
 		"user:/pw@host":                      "user@host",
+		"app:pa/ss@db.example.com":           "app@db.example.com",
+		"deploy:pa?ss@db.example.com":        "deploy@db.example.com",
+		"deploy:pa#ss@db.example.com":        "deploy@db.example.com",
+		"alice@corp.example.com:pw@host":     "alice@corp.example.com@host",
+		"ssh://u:p/w@h:22":                   "ssh://u@h:22",
+		"Owner: alice@corp.com":              "",
 		"user:pa ss@host:22":                 "user@host:22",
 		"https://example.com:8443/a@b":       "",
 		"registry.example.com:5000/a@sha256": "",
@@ -280,6 +286,23 @@ func TestFormHostAddAtATerminal(t *testing.T) {
 	}
 	if _, err := invRun(t, "host", "ssh", "show", "web1"); err == nil {
 		t.Error("web1 was added after No")
+	}
+}
+
+// D1 of the delta read: a secret with a / in it, pasted into an address
+// question, is taken out and never drawn, as main's line questions did.
+func TestFormHostAddAddressWithASlashInThePassword(t *testing.T) {
+	if testing.Short() {
+		t.Skip("starts a process")
+	}
+	invHome(t)
+	p := startPTYEnv(t, []string{"KOMANDO_PTY_AS=person"}, "host", "ssh", "add")
+	p.answer("Name, like web1: ", "web1\r")
+	p.answer("Address, like", "app:zQ9/x?y@203.0.113.20\r")
+	p.answer("a password was in it", "\x03")
+	p.exit()
+	if strings.Contains(p.shown(), "zQ9") || strings.Contains(p.shown(), "x?y") {
+		t.Errorf("the pasted password was drawn:\n%s", p.shown())
 	}
 }
 

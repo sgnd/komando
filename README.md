@@ -55,6 +55,7 @@ komando
 At your terminal it opens a menu with six groups, each with one line of what
 it is for:
 
+<!-- A pre block, not a fenced one: TestTextNamesAreInSchema reads every fenced line as a command, and this picture is output ("what komando knows" is no command). -->
 <pre>
 ██  ██  ██     ██   ██  ██████  ███    ███  █████  ███    ██ ██████   ██████
  ██  ██  ██    ██  ██  ██    ██ ████  ████ ██   ██ ████   ██ ██   ██ ██    ██

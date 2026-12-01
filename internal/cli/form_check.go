@@ -279,32 +279,38 @@ var schemeWord = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9+.-]*$`)
 var portStart = regexp.MustCompile(`^[0-9]+([/?#]|$)`)
 
 // splitCredential reads a value shaped USER:SECRET@HOST, or
-// SCHEME://USER:SECRET@HOST (a port or a path may follow the host). It
-// returns what stands in front of the @ without the secret (the scheme and
-// the user), and what follows the @ (the host, a port, a path). ok is false
-// for anything else, and in particular for HOST:PORT/PATH, where an @ later
-// in the path (`registry.example.com:5000/org/app@sha256:abc`) is not a
-// login. The secret may hold spaces, @ and a first character of / (the
-// text up to the last @ of the part before the first / that follows it);
-// a / later in the secret ends the host there, as in a URL.
+// SCHEME://USER:SECRET@HOST (a port or a path may follow the host), as main's
+// clean-up of an address always did: the secret runs up to the LAST @ of the
+// whole value, so it may hold / ? # @ and spaces (`app:pa/ss@db.example.com`,
+// `alice@corp.example.com:pw@host`). It returns what stands in front of the @
+// without the secret (the scheme and the user), and what follows the @ (the
+// host, a port, a path). ok is false for anything else:
+//   - no secret, or one that starts with a space (`Owner: alice@corp.com`:
+//     a secret never starts with a space, a sentence does);
+//   - HOST:PORT/PATH, where an @ later in the path
+//     (`registry.example.com:5000/org/app@sha256:abc`) is not a login (portStart);
+//   - a user part that holds a space, a / or a [ (an image name, a SQL text,
+//     an IPv6 address): not a user.
 func splitCredential(v string) (prefix, host string, ok bool) {
 	scheme := ""
 	if i := strings.Index(v, "://"); i > 0 && schemeWord.MatchString(v[:i]) {
 		scheme, v = v[:i+3], v[i+3:]
 	}
-	user, after, found := strings.Cut(v, ":")
-	if !found || user == "" || strings.ContainsAny(user, " \t@/[") || after == "" || portStart.MatchString(after) {
+	at := strings.LastIndex(v, "@")
+	if at < 0 {
 		return "", "", false
 	}
-	end := len(after)
-	if i := strings.IndexAny(after[1:], "/?#"); i >= 0 { // a secret may start with /
-		end = i + 1
-	}
-	at := strings.LastIndex(after[:end], "@")
-	if at <= 0 || at == end-1 || strings.ContainsAny(after[at+1:], " \t") {
+	user, rest, found := strings.Cut(v[:at], ":")
+	secret := rest
+	if !found || user == "" || strings.ContainsAny(user, " \t/[") || secret == "" || secret[0] == ' ' || secret[0] == '\t' ||
+		portStart.MatchString(v[len(user)+1:]) {
 		return "", "", false
 	}
-	return scheme + user, after[at+1:], true
+	host = v[at+1:]
+	if host == "" || strings.ContainsAny(host, " \t") {
+		return "", "", false
+	}
+	return scheme + user, host, true
 }
 
 // credentialShaped says whether v, the whole value, has that shape.

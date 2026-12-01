@@ -864,8 +864,13 @@ func TestScreenSecretCheckOnlyOnLogins(t *testing.T) {
 	for v, want := range map[string]bool{
 		"root:hunter2@10.0.0.7": true, "postgres://app:pw@db:5432/shop": true, "ssh://u:p@h": true,
 		"user:/pw@host": true, "user:pa ss@host": true, "user:p@ss@host": true, "user:12345@host": true,
-		"https://user:/pw@host/path": true, "user: pw@host:22": true, "ftp://u:a b c@files.example.com:21/pub": true,
-		"root@10.0.0.7": false, "10.0.0.7:22": false, "Owner: alice@corp.com": false, "select a::text, 'b@c'": false,
+		"https://user:/pw@host/path": true, "ftp://u:a b c@files.example.com:21/pub": true,
+		// D1 of the delta read: / ? # and @ inside the secret; D2: a secret never starts with a space
+		"app:pa/ss@db.example.com": true, "app:pa?ss@db.example.com": true, "deploy:pa#ss@db.example.com": true,
+		"ssh://u:p/w@h:22": true, "https://u:pa/ss@example.com": true, "alice@corp.example.com:pw@host": true,
+		"app:pa/ss/more?x=1#y@db.example.com:5432": true, "postgres://app:pa/ss@db:5432/shop": true,
+		"user: pw@host:22": false, "Owner: alice@corp.com": false,
+		"root@10.0.0.7": false, "10.0.0.7:22": false, "select a::text, 'b@c'": false,
 		"myorg/api:1.4@sha256:01": false, "postgres://app@db:5432/shop": false,
 		"https://registry.example.com:5000/org/app@sha256:abc": false, "https://example.com:8443/a@b": false,
 		"host.example.com:8080/path@v1": false, "localhost:5432/db?user=a@b": false, "db.example.com:5432": false,
@@ -927,5 +932,70 @@ func TestScreenTierSaysWhatACloudLoginDoes(t *testing.T) {
 	logout := screenTier([]string{"logout", "aws", "--all"})
 	if !strings.Contains(logout, "komando login aws") || !strings.Contains(logout, "Ends the AWS login") {
 		t.Errorf("logout aws says %q: it should say the login ends and login aws is needed again", logout)
+	}
+}
+
+// D1 of the delta read at c66905dd: a typed value with a secret in it (a
+// secret may hold / ? # @ and spaces) never appears in the review text or in
+// the words of what runs, in any login field of any form of the menu: not
+// after the clean-up the screen runs when the field is left, and not when the
+// value comes in whatever other way (a default, an answer set by a test).
+// The first run of this walk at c66905dd found 192 lines that carried one.
+func TestScreenNoSecretInAnyLoginFieldOfAnyForm(t *testing.T) {
+	fillTest(t)
+	secrets := []string{
+		"app:zQ9/x@db.example.com", "app:zQ9?x@db.example.com", "app:zQ9#x@db.example.com", "app:zQ9 x@db.example.com",
+		"deploy:zQ9?x@db.example.com:5432", "alice@corp.example.com:zQ9@host", "ssh://u:zQ9/x@h:22", "user:/zQ9@host",
+		"https://u:zQ9/x@example.com/path", "root:zQ9@10.0.0.7",
+	}
+	s := &screenForms{cl: tcl}
+	fields, built := 0, 0
+	for _, l := range treeLeaves(tcl) {
+		spec, ok := s.form(l.Key.Path())
+		if !ok {
+			continue
+		}
+		for _, f := range spec.Fields {
+			if f.Clean == nil { // not a login field: the password check does not read it
+				continue
+			}
+			fields++
+			base := interactive.Answers{}
+			for _, o := range spec.Fields {
+				base[o.Key] = "x1"
+			}
+			base[f.Key] = "app@db.example.com"
+			if line := spec.Line(base); line.Problem == "" {
+				built++ // a value with no secret does build a line: the walk reaches the line
+			}
+			for _, v := range secrets {
+				// as the screen takes it: cleaned when the field is left, then checked
+				got := v
+				if clean, found := f.Clean(v); found {
+					got = clean
+				}
+				a := interactive.Answers{}
+				for k, x := range base {
+					a[k] = x
+				}
+				a[f.Key] = got
+				if f.Check != nil && f.Check(a, got) != "" {
+					continue // the field refuses it
+				}
+				line := spec.Line(a)
+				if text := strings.Join(line.Shown, "\n") + "\n" + strings.Join(line.Words, "\x00"); strings.Contains(text, "zQ9") {
+					t.Errorf("%s field %s: %q reached the line: %q", strings.Join(l.Key.Path(), " "), f.Key, v, line.Shown)
+				}
+				// whatever other way the value came in: the line is refused or has no secret
+				a[f.Key] = v
+				line = spec.Line(a)
+				if text := strings.Join(line.Shown, "\n") + "\n" + strings.Join(line.Words, "\x00"); line.Problem == "" && strings.Contains(text, "zQ9") {
+					t.Errorf("%s field %s: %q came in raw and reached the line: %q", strings.Join(l.Key.Path(), " "), f.Key, v, line.Shown)
+				}
+			}
+		}
+	}
+	if fields < 100 || built < 50 {
+		t.Fatalf("the walk read %d login fields and built %d control lines: it did not reach the forms", fields, built)
 	}
 }
