@@ -112,7 +112,7 @@ func formViaQ(what string, advanced bool) formQ {
 		def:  func(*store.State, formAnswers) string { return "" },
 		choices: func(st *store.State, _ formAnswers) []pickRow {
 			rows := []pickRow{{label: "Directly", detail: "it answers on the network from here", value: ""}}
-			for _, n := range pickNames(st.Hosts, "host") {
+			for _, n := range pickViaHosts(st) {
 				rows = append(rows, pickRow{label: "Through " + n, detail: "the server " + n, value: n})
 			}
 			for _, n := range pickNames(st.Vpns, "vpn") {
@@ -123,7 +123,7 @@ func formViaQ(what string, advanced bool) formQ {
 }
 
 // formHasVia: komando knows a server or VPN to go through.
-func formHasVia(st *store.State) bool { return len(st.Hosts)+len(st.Vpns) > 0 }
+func formHasVia(st *store.State) bool { return len(pickViaHosts(st))+len(st.Vpns) > 0 }
 
 // formYesNoQ is a question answered with yes or no.
 func formYesNoQ(key, label, ask, help, def, yes, no string) formQ {

@@ -49,6 +49,13 @@ func pickHostRows(st *store.State) []pickRow {
 	return rows
 }
 
+// pickViaHosts are the servers a service or another server can be reached
+// through: a WinRM server carries commands only, no tunnel (sshx/winrm.go),
+// so it is never offered as a way there.
+func pickViaHosts(st *store.State) []string {
+	return slices.DeleteFunc(pickNames(st.Hosts, "host"), func(n string) bool { return st.Hosts[n].WinRM() })
+}
+
 // pickConnRows is the conns of one family ("db"), or all with "".
 func pickConnRows(st *store.State, family string) []pickRow {
 	var rows []pickRow

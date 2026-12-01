@@ -295,7 +295,12 @@ func formPickRows(st *store.State, pick string) []pickRow {
 			rows = append(rows, pickRow{label: n, value: n})
 		}
 	case "via": // what a server or service is reached through
-		rows = append(pickHostRows(st), pickVpnRows(st)...)
+		for _, r := range pickHostRows(st) {
+			if !st.Hosts[r.value].WinRM() { // WinRM carries commands only, no tunnel
+				rows = append(rows, r)
+			}
+		}
+		rows = append(rows, pickVpnRows(st)...)
 	case "setting":
 		for _, n := range settingKeys() {
 			rows = append(rows, pickRow{label: n, value: n})

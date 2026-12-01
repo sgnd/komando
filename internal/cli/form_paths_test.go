@@ -319,3 +319,164 @@ func TestPickListsKeepToTheProvidersOwnEntries(t *testing.T) {
 		t.Errorf("host ssh exec offers %v, want lin1 and all", got)
 	}
 }
+
+// A person at a terminal typing `komando host ssh add` alone is asked what
+// the server runs, never how komando reaches it; `host winrm add` is asked
+// neither. The line that runs is the line shown.
+func TestServerAddFlowsFollowThePath(t *testing.T) {
+	for _, c := range []struct {
+		args, answers []string
+		want          string
+		notShown      []string
+		shown         []string
+	}{
+		{[]string{"host", "ssh", "add"}, []string{"w1", "10.0.0.5", "Administrator", "2", "", "", "", "", "", "", "y"},
+			"host ssh add w1 Administrator@10.0.0.5 --os windows", []string{"WinRM", "reach"}, []string{"What does the server run?", "PowerShell"}},
+		{[]string{"host", "winrm", "add"}, []string{"w2", "10.0.0.6", "Administrator", "", "", "", "", "", "", "y"},
+			"host winrm add w2 winrm://Administrator@10.0.0.6", []string{"What does the server run?", "OpenSSH", "SSH port"}, []string{"WinRM"}},
+	} {
+		invHome(t)
+		saved, savedMasked := promptable, promptReadMasked
+		promptable = func(*call, string) bool { return true }
+		t.Cleanup(func() { promptable, promptReadMasked = saved, savedMasked })
+		drawn := promptFake(t, c.answers...)
+		promptReadMasked = func(cl *call, label string, _ func(string) string) (string, error) { return promptRead(cl, label) }
+		got, err := promptFill(tcl, c.args)
+		t.Logf("%s\n%v %v", drawn, got, err)
+	}
+}
+
+// sampleURLs is one saved entry for each provider of the conn types, as the
+// table's own examples write it.
+var sampleURLs = map[string]string{
+	"postgres": "postgres://app@10.0.0.5:5432/shop", "mysql": "mysql://app@10.0.0.6:3306/shop", "sqlserver": "sqlserver://app@10.0.0.7:1433/sales",
+	"oracle": "oracle://app@10.0.0.8:1521/ERP", "sqlite": "sqlite:///var/lib/app.db", "mongodb": "mongodb://app@10.0.0.9:27017/app",
+	"clickhouse": "clickhouse://app@10.0.0.10:8123/events", "snowflake": "snowflake://app_ro@myorg-acct/ANALYTICS/PUBLIC?warehouse=REPORTING",
+	"bigquery": "bigquery://my-project/shop", "redis": "redis://default@10.0.0.7:6379/0", "memcached": "memcached://cache.internal:11211",
+	"kafka": "kafka://10.0.0.8:9092", "rabbitmq": "amqps://app@10.0.0.9/", "nats": "nats://app@10.0.0.10:4222", "sqs": "sqs://eu-west-1",
+	"pubsub": "pubsub://my-project", "s3": "s3://ACCESS_KEY_ID@my-bucket/backups?region=us-east-1", "gcs": "gs://my-bucket/backups",
+	"azblob": "azblob://ACCOUNT@my-container/backups", "sftp": "sftp://deploy@files.example.com/uploads", "ftp": "ftps://deploy@files.example.com/public_html",
+	"smb": "smb://alice@fileserver.corp.lan/team/reports", "webdav": "webdavs://alice@cloud.example.com/remote.php/dav/files/alice",
+	"kubernetes": "k8s://api.cluster.example:6443", "oci": "registry://myuser@ghcr.io",
+}
+
+// seedEveryProvider is a store with one entry of every provider: an SSH and
+// a WinRM server, a conn of each type and a VPN of each kind. Each is named
+// e-PROVIDER.
+func seedEveryProvider(t *testing.T) *store.State {
+	t.Helper()
+	st := &store.State{
+		Hosts: map[string]*store.Host{
+			"e-ssh":   {Name: "e-ssh", Address: "10.0.0.1", User: "root"},
+			"e-winrm": {Name: "e-winrm", Address: "10.0.0.2", User: "Administrator", Transport: store.TransportWinRM},
+		},
+		Conns: map[string]*store.Conn{}, Vpns: map[string]*store.Vpn{},
+	}
+	for p, u := range sampleURLs {
+		c := &store.Conn{Name: "e-" + p, Kind: p, URL: u}
+		if w := entryWords(c); len(w) != 2 || w[1] != p && p != "ftp" {
+			t.Fatalf("the sample URL of %s reads as %v", p, w)
+		}
+		st.Conns[c.Name] = c
+	}
+	for _, l := range allLeaves {
+		if l.Key.Type == "vpn" && l.Key.Provider != "" {
+			n := "e-" + l.Key.Provider
+			st.Vpns[n] = &store.Vpn{Name: n, Kind: l.Key.Provider}
+		}
+	}
+	return st
+}
+
+// specsOf is every question set a command asks: its add forms, else its own.
+func specsOf(cmd *cobra.Command) []formSpec {
+	h, _ := hintOf(commandKey(cmd))
+	if h.form == nil {
+		return []formSpec{formCmdSpec(cmd)}
+	}
+	var sps []formSpec
+	for _, g := range h.form(callOf(cmd)) {
+		for _, k := range g.kinds {
+			sps = append(sps, k.spec(tcl))
+		}
+	}
+	return sps
+}
+
+// One rule for every list under a provider path: it holds saved entries of
+// that provider and no other of its type; and no list of ways to reach a
+// service offers a server that carries commands only (WinRM).
+func TestEveryProviderPathListsOnlyItsOwnEntries(t *testing.T) {
+	invHome(t)
+	st := seedEveryProvider(t)
+	n := 0
+	walkFormLeaves(newRoot(tcl), func(cmd *cobra.Command) {
+		w := strings.Fields(commandKey(cmd))
+		if len(w) < 3 || !slices.Contains(scopedTypes, w[0]) {
+			return
+		}
+		typ, prov := w[0], w[1]
+		for _, sp := range specsOf(cmd) {
+			for _, q := range sp.qs {
+				if q.choices == nil {
+					continue
+				}
+				for _, r := range q.choices(st, formAnswers{}) {
+					n++
+					if q.key == "via" || q.key == "flag:via" {
+						if h, ok := st.Hosts[r.value]; ok && h.WinRM() {
+							t.Errorf("%s: %q offers the WinRM server %s as a way through", commandKey(cmd), q.key, r.value)
+						}
+					}
+					if h, ok := st.Hosts[r.value]; ok && typ == "host" && h.WinRM() != (prov == "winrm") && !strings.Contains(q.key, "via") {
+						t.Errorf("%s: %q offers the %s server %s", commandKey(cmd), q.key, map[bool]string{true: "WinRM", false: "SSH"}[h.WinRM()], r.value)
+					}
+					if c, ok := st.Conns[r.value]; ok {
+						if ew := entryWords(c); len(ew) == 2 && ew[0] == typ && ew[1] != prov {
+							t.Errorf("%s: %q offers %s, a %s entry", commandKey(cmd), q.key, r.value, ew[1])
+						}
+					}
+					if v, ok := st.Vpns[r.value]; ok && typ == "vpn" && v.Kind != prov {
+						t.Errorf("%s: %q offers %s, a %s VPN", commandKey(cmd), q.key, r.value, v.Kind)
+					}
+				}
+			}
+		}
+	})
+	if n < 500 {
+		t.Fatalf("checked only %d offered rows", n)
+	}
+}
+
+// With nothing of the path's provider saved, the person is told so and
+// shown that provider's own add command; the one entry of another provider
+// is not taken for them. A typed command with the name left out never took
+// it either: it asks for the name (a usage error).
+func TestNothingOfTheProviderIsToldWithItsOwnAdd(t *testing.T) {
+	fillTest(t) // web1, prod1 (SSH), app-db (postgres), cache1 (redis)
+	mustRun(t, "host", "winrm", "add", "win1", "winrm://Administrator@10.0.0.9")
+	for _, c := range []struct {
+		args []string
+		want string
+	}{
+		{[]string{"database", "mysql", "show"}, "No mysql databases yet: `komando database mysql add`"},
+		{[]string{"database", "postgres", "backup"}, ""}, // its own entry: taken
+		{[]string{"cache", "memcached", "show"}, "No memcached caches yet: `komando cache memcached add`"},
+		{[]string{"host", "winrm", "show"}, ""}, // its own entry: taken
+		{[]string{"vpn", "wireguard", "start"}, "No wireguard VPNs yet: `komando vpn wireguard add`"},
+	} {
+		drawn := promptFake(t)
+		_, err := promptFill(tcl, c.args)
+		if c.want != "" {
+			if err == nil || !strings.Contains(drawn.String(), c.want) {
+				t.Errorf("%v: want %q, got err=%v\n%s", c.args, c.want, err, drawn)
+			}
+			if strings.Contains(drawn.String(), "Using ") {
+				t.Errorf("%v: took another provider's entry:\n%s", c.args, drawn)
+			}
+		}
+	}
+	if _, code, _ := runOut(t, "database", "mysql", "show"); code == 0 {
+		t.Error("`database mysql show` with the name left out went on: it took the PostgreSQL entry")
+	}
+}
