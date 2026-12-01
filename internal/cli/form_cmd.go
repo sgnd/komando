@@ -36,6 +36,9 @@ type formHint struct {
 	// next are the commands that usually follow, {} the first argument:
 	// shown on stderr as Next: after it ends well for a person at a terminal
 	next []string
+	// says: the command only says it cannot do what it is named for (host
+	// winrm shell): a person at a terminal is told this and nothing is asked
+	says string
 }
 
 // formArg is how one argument is asked.
@@ -56,6 +59,9 @@ type formArg struct {
 	// at a person's terminal while this says true (db query's SQL, unless
 	// --file gives it)
 	need func(a formAnswers) bool
+	// required: asked at a person's terminal although its Use line marks it
+	// optional, and not answered with nothing (a move's destination)
+	required bool
 }
 
 // formFlag is how one flag is asked, when it is asked before More options.
@@ -134,6 +140,8 @@ func winrmWording(verb string, h formHint) formHint {
 				h.flags[i].help = "Not sure? Say no. Yes is only for commands that read, like Get-Date or Get-Service."
 			}
 		}
+	case "shell":
+		h.says = "A Windows server has no interactive shell over WinRM. Run a command with `komando host winrm exec NAME -- COMMAND`, or turn on OpenSSH on the server and use `komando host ssh shell NAME`."
 	case "edit":
 		for i, f := range h.flags {
 			if f.name == "port" {
@@ -438,7 +446,7 @@ func formArgQ(i int, u formUseArg, h formHint) formQ {
 	if ah.pick == "" && ah.ask == "" {
 		ah.pick, ah.free = formArgPick(u.name)
 	}
-	q := formQ{key: "arg" + strconv.Itoa(i), label: cmp.Or(ah.label, formWords(u.name)), optional: u.optional,
+	q := formQ{key: "arg" + strconv.Itoa(i), label: cmp.Or(ah.label, formWords(u.name)), optional: u.optional && !ah.required,
 		ask: ah.ask, help: ah.help, example: ah.example}
 	if q.ask == "" {
 		q.ask = formWords(u.name) + "?"
@@ -735,7 +743,7 @@ var formAreas = []struct {
 	{"Container registries", "images and tags", []string{"registry"}},
 	{"VPNs, logins and tunnels", "connect, log in to a cloud, forward ports", []string{"vpn", "tunnel", "login", "logout"}},
 	{"Secrets and keys", "the vault and SSH keys", []string{"credential"}},
-	{"Your list", "servers, conns, groups: add, change, import", []string{"host", "group", "list", "import", "export", "test"}},
+	{"Your list", "servers, services, groups: add, change, import", []string{"host", "group", "list", "import", "export", "test"}},
 	{"Snippets", "saved commands", []string{"snippet"}},
 	{"Safety and audit", "what happened, rules, checks", []string{"audit", "policy", "doctor", "status", "config", "ssh-gate"}},
 	{"Setup", "AI agents, updates", []string{"guide", "agent", "update", "version", "schema", "completion"}},

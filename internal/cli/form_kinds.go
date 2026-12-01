@@ -270,7 +270,7 @@ func serverSSHForm(cl *call) formSpec {
 				return "22"
 			}, check: formPortProblem},
 		{key: "login", label: "Login", ask: "How do you log in?", def: func(st *store.State, a formAnswers) string { return serverLoginDefault(cl, st, a) }, choices: serverLoginChoices,
-			help: "Not sure? Pick the first: komando tries your keys and asks for a password if none works."},
+			help: "Not sure? Keep the one shown. It is My SSH key when this computer has a key, and A password when it has none."},
 		{key: "identity", label: "Key file", ask: "Where is the key file?",
 			help:    "The private key file, often ending in .pem. Not the .pub file.",
 			example: "~/Downloads/my-vps.pem", show: func(a formAnswers) bool { return a["login"] == "file" },
@@ -554,7 +554,7 @@ func mongoForm(_ *call) formSpec {
 	self := func(a formAnswers) bool { return !atlas(a) }
 	return formSpec{title: "Add a MongoDB database", qs: []formQ{
 		formNameQ("conn", "database", "shop-db"),
-		{key: "flavor", label: "Kind", ask: "Where does it run?",
+		{key: "flavor", label: "Runs on", ask: "Where does it run?",
 			def: func(*store.State, formAnswers) string { return "self" },
 			choices: func(*store.State, formAnswers) []pickRow {
 				return []pickRow{{label: "On a server", detail: "your own MongoDB, or one in Docker", value: "self"},

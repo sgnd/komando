@@ -21,16 +21,16 @@ var (
 	invServers = formArg{ask: "Which servers?", pick: "host", free: true,
 		help: "Pick one from your list, or type @group, tag:prod or several names separated by spaces or commas."}
 	invTargets = formArg{ask: "Which ones?", pick: "target", free: true,
-		help: "A server, conn or VPN from your list, or @group, tag:prod, or several names separated by spaces or commas."}
+		help: "A server, service or VPN from your list, or @group, tag:prod, or several names separated by spaces or commas."}
 	invTargetsAll = formArg{ask: "Which ones? (pick all for everything)", pick: "target", free: true,
-		help: "A server, conn or VPN from your list, or @group, tag:prod, or several names separated by spaces or commas."}
+		help: "A server, service or VPN from your list, or @group, tag:prod, or several names separated by spaces or commas."}
 	invNewName = formArg{ask: "What should the new name be?", example: "web2",
 		help: "Letters, digits, dot, dash and underscore, starting with a letter or digit."}
 	invGroupNew = formArg{ask: "Which group?", pick: "group", free: true, example: "web",
 		help: "Pick one, or type a new name to make a new group."}
 	invGroup = formArg{ask: "Which group?", pick: "group",
-		help: "A group is a name you give to several servers, conns and VPNs, like web or prod."}
-	invRecipe = formArg{ask: "Which recipe?", example: "health",
+		help: "A group is a name you give to several servers, services and VPNs, like web or prod."}
+	invRecipe = formArg{ask: "Which snippet?", example: "health",
 		help: "Its name. `komando snippet list` shows the built-in ones (health, disk, memory ...) and yours."}
 	invSudo = formFlag{name: "sudo", ask: "Run it with sudo (as root)?",
 		help: "Say yes when it needs admin rights, like changing system files or services."}
@@ -139,7 +139,7 @@ var invListHints = map[string]formHint{
 	},
 	"group": {},
 	"group create": {args: []formArg{invGroupNew, {ask: "What goes in it?", pick: "target", free: true,
-		help: "A server, conn or VPN, or tag:prod or several names separated by spaces or commas."}}},
+		help: "A server, service or VPN, or tag:prod or several names separated by spaces or commas."}}},
 	"group list": {args: []formArg{{ask: "Which group? (leave empty for all)", pick: "group", free: true,
 		help: "Empty lists every group and tag with what is in it."}}},
 	"group show": {args: []formArg{invGroup}},
@@ -147,7 +147,7 @@ var invListHints = map[string]formHint{
 		help: "Letters, digits, dot, dash and underscore."}}},
 	"group remove": {args: []formArg{invGroup, {ask: "What should come out of it? (leave empty to delete the group)",
 		pick: "target", free: true,
-		help: "Empty deletes the group itself; the servers, conns and VPNs in it stay in your list."}}},
+		help: "Empty deletes the group itself; the servers, services and VPNs in it stay in your list."}}},
 }
 
 var invRecipeHints = map[string]formHint{
@@ -158,14 +158,14 @@ var invRecipeHints = map[string]formHint{
 		args: []formArg{invRecipe, invServers},
 		flags: []formFlag{
 			{name: "var", ask: "Fill in a blank?", example: "path=/var",
-				help: "Some recipes have blanks, like path for big-dirs: NAME=VALUE. `komando snippet list` shows them. Leave empty for the defaults."},
+				help: "Some snippets have blanks, like path for big-dirs: NAME=VALUE. `komando snippet list` shows them. Leave empty for the defaults."},
 			{name: "no-sudo", ask: "Run it without sudo?",
-				help: "Yes when the recipe asks for sudo but you may not use it there."},
+				help: "Yes when the snippet asks for sudo but you may not use it there."},
 		},
 	},
 	"snippet create": {
 		args: []formArg{
-			{ask: "What do you want to call this recipe?", example: "app-logs",
+			{ask: "What do you want to call this snippet?", example: "app-logs",
 				help: "A short name you run later, like komando snippet exec app-logs web1."},
 			{ask: "What command should it run?", example: "tail -n {{lines=100}} /srv/app/app.log",
 				help: "Type it as you would on the server. {{name}} is a blank you fill in when you run it; {{name=100}} has a default."},
@@ -176,15 +176,15 @@ var invRecipeHints = map[string]formHint{
 			invReadOnly,
 		},
 	},
-	"snippet remove": {args: []formArg{{ask: "Which of your saved recipes should go?", example: "app-logs",
-		help: "Built-in recipes cannot be removed. `komando snippet list --category saved` shows yours."}}},
+	"snippet remove": {args: []formArg{{ask: "Which of your saved snippets should go?", example: "app-logs",
+		help: "Built-in snippets cannot be removed. `komando snippet list --category saved` shows yours."}}},
 }
 
 var invSafetyHints = map[string]formHint{
 	"audit list": {flags: []formFlag{
 		{name: "since", ask: "From when?", example: "today",
 			help: "Like 2h, 7d, today or 2026-11-07. Leave empty for the newest entries."},
-		{name: "target", ask: "Only for which servers or conns?", pick: "target",
+		{name: "target", ask: "Only for which servers or services?", pick: "target",
 			help: "Leave empty for everything."},
 		{name: "failed", ask: "Only what failed or was blocked?"},
 		{name: "actor", ask: "Only what one person or AI agent did?", example: "claude",

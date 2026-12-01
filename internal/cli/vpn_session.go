@@ -741,7 +741,7 @@ runs; a SOCKS proxy is up when its address answers, a system VPN when its
 			if len(args) == 1 && len(vpns) == 0 {
 				return out.NotFound("vpn", args[0])
 			}
-			cl.out.Print("vpn.status", vpnStatusData{Vpns: vpnStatusRows(st, vpns)}, nil)
+			cl.out.Print("vpn.status", vpnStatusData{Vpns: vpnStatusRows(st, vpns), kind: kind}, nil)
 			return nil
 		}),
 	}

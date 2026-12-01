@@ -480,3 +480,66 @@ func TestNothingOfTheProviderIsToldWithItsOwnAdd(t *testing.T) {
 		t.Error("`database mysql show` with the name left out went on: it took the PostgreSQL entry")
 	}
 }
+
+// A provider's list and status with none saved name that provider's own add
+// command, not the placeholder `vpn KIND add`.
+func TestEmptyVPNListNamesTheProvidersAdd(t *testing.T) {
+	for name, got := range map[string]string{
+		"list":   targetList{Targets: []targetRow{}, only: "vpn", kind: "wireguard"}.Text(),
+		"status": vpnStatusData{kind: "wireguard"}.Text(),
+	} {
+		if !strings.Contains(got, "komando vpn wireguard add NAME") || strings.Contains(got, "KIND") {
+			t.Errorf("%s: %q", name, got)
+		}
+	}
+}
+
+// `storage PROVIDER object move` asks where the object goes: a move with no
+// destination is refused by the command. On SFTP, --mode is chmod and takes
+// no destination: typed with it, the line is complete and nothing is asked.
+func TestObjectMoveAsksTheDestination(t *testing.T) {
+	fillTest(t)
+	mustRun(t, "storage", "sftp", "add", "files", "sftp://deploy@files.example.com/uploads")
+	mustRun(t, "storage", "webdav", "add", "dav", "webdavs://alice@cloud.example.com/remote.php/dav/files/alice")
+	for _, c := range []struct {
+		args, answers []string
+		want          string
+	}{
+		{[]string{"storage", "webdav", "object", "move"}, []string{"old.txt", "new.txt", "y"}, "storage webdav object move dav old.txt new.txt"},
+		{[]string{"storage", "sftp", "object", "move"}, []string{"a.txt", "b/", "y"}, "storage sftp object move files a.txt b/"},
+		{[]string{"storage", "sftp", "object", "move", "files", "a.txt", "--mode", "0640"}, nil, "storage sftp object move files a.txt --mode 0640"}, // chmod: typed in full, nothing asked
+	} {
+		drawn := promptFake(t, c.answers...)
+		got, err := promptFill(tcl, c.args)
+		if err != nil {
+			t.Errorf("%v: %v\n%s", c.args, err, drawn)
+			continue
+		}
+		if line := pickCommandLine(got); line != c.want {
+			t.Errorf("%v: %s, want %s\n%s", c.args, line, c.want, drawn)
+		}
+	}
+	// WebDAV has no modes: the move without a destination is not accepted
+	drawn := promptFake(t, "old.txt", "", "")
+	if _, err := promptFill(tcl, []string{"storage", "webdav", "object", "move"}); err == nil {
+		t.Errorf("an empty destination was taken:\n%s", drawn)
+	}
+}
+
+// `host winrm shell` only says there is no shell over WinRM: a person is told
+// so and what to do instead, with no server list and no Run it?.
+func TestWinRMShellSaysSoAtOnce(t *testing.T) {
+	fillTest(t)
+	drawn := promptFake(t)
+	if _, err := promptFill(tcl, []string{"host", "winrm", "shell"}); err == nil {
+		t.Errorf("went on:\n%s", drawn)
+	}
+	for _, want := range []string{"no interactive shell over WinRM", "komando host winrm exec NAME -- COMMAND", "komando host ssh shell NAME"} {
+		if !strings.Contains(drawn.String(), want) {
+			t.Errorf("%q not said:\n%s", want, drawn)
+		}
+	}
+	if strings.Contains(drawn.String(), "SERVER") || strings.Contains(drawn.String(), "Run it?") {
+		t.Errorf("asked something:\n%s", drawn)
+	}
+}

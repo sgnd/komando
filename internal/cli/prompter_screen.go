@@ -282,7 +282,7 @@ var menuGroups = []menuGroup{
 	{"servers", "Servers", "Add servers, copy files, run saved commands", []string{"host", "copy", "snippet"}},
 	{"data", "Data", "Databases, caches, queues and buckets", []string{"database", "cache", "queue", "storage"}},
 	{"platform", "Platform", "Kubernetes, Docker Swarm and container registries", []string{"cluster", "registry"}},
-	{"access", "Access", "Passwords, keys, tokens, VPNs and cloud logins", []string{"credential", "vpn", "login", "logout"}},
+	{"access", "Access", "Passwords, keys, tokens and VPNs", []string{"credential", "vpn"}},
 	{"inventory", "Inventory", "See, group, bring in and save what komando knows", []string{"list", "group", "import", "export"}},
 	{"overview", "Overview", "Check that things answer, are safe and what was done", []string{"test", "status", "doctor", "audit"}},
 	{"setup", "Setup", "Settings, safety rules, AI agents and updates", []string{"config", "policy", "agent", "update"}},

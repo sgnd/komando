@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"cmp"
 	"fmt"
 	"os"
 	"slices"
@@ -127,7 +128,7 @@ func promptAddKind(cl *call, groups []formGroup) (formSpec, error) {
 	for _, k := range g.kinds {
 		rows = append(rows, pickRow{label: k.label, detail: k.detail, value: k.label})
 	}
-	v, err := askPick(cl, promptQ{label: "KIND", help: g.ask}, rows, false)
+	v, err := askPick(cl, promptQ{label: cmp.Or(strings.TrimSuffix(g.ask, "?"), "Which kind"), help: g.ask}, rows, false)
 	if err != nil {
 		return formSpec{}, err
 	}

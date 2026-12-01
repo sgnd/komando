@@ -136,10 +136,10 @@ func vpnPassQ(def string, canType bool) formQ {
 		}}
 }
 
-// vpnRefQ asks which saved secret holds it, after the answer "ref" to the
+// vpnRefQ asks which saved credential holds it, after the answer "ref" to the
 // question from.
 func vpnRefQ(key, from string) formQ {
-	return formQ{key: key, label: "Saved secret", ask: "Which saved secret holds it?", free: true,
+	return formQ{key: key, label: "Saved credential", ask: "Which saved credential holds it?", free: true,
 		help:    "A name from komando credential list, or credential:NAME.",
 		show:    func(a formAnswers) bool { return a[from] == "ref" },
 		choices: cacheSecretRows, check: cacheSecretProblem}

@@ -85,7 +85,7 @@ func queueHints(p string) map[string]formHint {
 			help: join(consumerHelp[p], onlyFor(p, "As consumer list shows.", "nats"))}}},
 		"message list": {args: []formArg{conn, {ask: "Which " + noun + " to look into?", example: "orders",
 			help: join("Shows messages without taking them away.", onlyFor(p, "A subscription, not a topic.", "pubsub"),
-				onlyFor(p, "The conn needs the management port.", "rabbitmq"))}},
+				onlyFor(p, "The queue needs the management port.", "rabbitmq"))}},
 			flags: []formFlag{
 				{name: "limit", ask: "Show at most how many messages?", help: "A few is enough for a first look.", def: "10"},
 				{name: "oldest", ask: "The oldest messages still kept, not the newest?",

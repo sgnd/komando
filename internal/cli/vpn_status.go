@@ -58,10 +58,14 @@ func vpnReachable(v *store.Vpn) (up bool, detail string) {
 
 type vpnStatusData struct {
 	Vpns []vpnStatusRow `json:"vpns"`
+	kind string         // a provider's status: its own add command when none is saved
 }
 
 func (d vpnStatusData) Text() string {
 	if len(d.Vpns) == 0 {
+		if d.kind != "" {
+			return term.NoneYet(d.kind+" VPNs", "vpn "+d.kind+" add NAME")
+		}
 		return term.NoneYet("VPNs", "vpn KIND add NAME", "kinds in `komando vpn --help`")
 	}
 	rows := [][]string{}

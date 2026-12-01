@@ -300,7 +300,7 @@ func natsForm(_ *call) formSpec {
 		formWhen(formQ{key: "user", label: "User", ask: "Which user do you log in as?", example: "app", check: cacheUserProblem}, login("user")),
 		queuePasswordQ(pw),
 		cacheSecretQ(false),
-		formWhen(formQ{key: "creds", label: "Creds file", ask: "Which saved secret holds the .creds file?", free: true,
+		formWhen(formQ{key: "creds", label: "Creds file", ask: "Which saved credential holds the .creds file?", free: true,
 			help:    "Save it first with komando credential token add NAME < user.creds, then pick it here.",
 			choices: cacheSecretRows, check: natsCredsProblem}, login("creds")),
 		formProtectQ("NATS server"),

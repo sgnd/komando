@@ -91,6 +91,10 @@ func promptFill(cl *call, args []string) ([]string, error) {
 	if len(f.missing) == 0 {
 		return args, nil
 	}
+	if f.h.says != "" { // the command only says it cannot: no server to pick, no Run it?
+		fmt.Fprintln(promptW(cl), f.h.says)
+		return nil, errPromptCancel
+	}
 	for _, i := range f.missing {
 		v, err := f.ask(i)
 		if err != nil {
@@ -179,6 +183,9 @@ func (f *fill) needed(q formQ) bool {
 		if n < len(f.h.args) && f.h.args[n].need != nil {
 			return f.h.args[n].need(f.a)
 		}
+		if n < len(f.h.args) && f.h.args[n].required {
+			return true
+		}
 		return !f.uses[n].optional
 	}
 	name := strings.TrimPrefix(q.key, "flag:")
@@ -215,12 +222,12 @@ func (f *fill) pick(key string) string {
 // and how one is added; only these are ever picked for the person.
 var promptKinds = map[string]struct{ noun, add string }{
 	"server": {"servers", "komando host ssh add"}, "host": {"servers", "komando host ssh add"},
-	"target": {"servers or conns", "komando host ssh add"}, "files": {"servers or file storage", "komando host ssh add"},
+	"target": {"servers or services", "komando host ssh add"}, "files": {"servers or file storage", "komando host ssh add"},
 	"db":    {"databases", "komando database postgres add"},
 	"cache": {"caches", "komando cache redis add"}, "queue": {"message queues", "komando queue kafka add"},
 	"storage": {"file storages", "komando storage s3 add"}, "cluster": {"clusters", "komando cluster kubernetes add"},
 	"registry": {"registries", "komando registry oci add"}, "vpn": {"VPNs", "komando vpn KIND add"},
-	"tunnel": {"tunnels", "komando host ssh tunnel start"}, "conn": {"conns", "komando database postgres add"},
+	"tunnel": {"tunnels", "komando host ssh tunnel start"}, "conn": {"services", "komando database postgres add"},
 }
 
 // label is a question's name as the command spells it: CONN (database),

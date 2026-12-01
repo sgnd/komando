@@ -57,6 +57,9 @@ func (l targetList) Text() string {
 		case "conn":
 			return term.NoneYet("conns", connAddHint(l.kind))
 		case "vpn":
+			if l.kind != "" { // a provider's list: its own add
+				return term.NoneYet(l.kind+" VPNs", "vpn "+l.kind+" add NAME")
+			}
 			return term.NoneYet("VPNs", "vpn KIND add NAME")
 		}
 	}

@@ -202,7 +202,7 @@ func s3Form(_ *call) formSpec {
 	is := func(p string) func(formAnswers) bool { return func(a formAnswers) bool { return a["provider"] == p } }
 	return formSpec{title: "Add an S3 bucket", qs: []formQ{
 		formNameQ("conn", "bucket", "backups"),
-		{key: "provider", label: "Service", ask: "Which service is the bucket on?", choices: s3Providers,
+		{key: "provider", label: "S3 service", ask: "Which service is the bucket on?", choices: s3Providers,
 			help: "Any service that says it is S3 compatible works: pick the last one when yours is not listed.",
 			def:  func(*store.State, formAnswers) string { return "aws" }},
 		formWhen(formQ{key: "endpoint", label: "Address", ask: "What is the service's address?", example: "https://minio.example.com:9000",
@@ -656,7 +656,7 @@ func init() {
 			key("Which folder should be made?", "Its path inside the storage; missing folders on the way are made too.", "reports/2026")}},
 		"storage mv": {args: []formArg{conn,
 			key("Which file (or folder) do you want to move or rename?", "Its name inside the storage, as object list shows it.{ONE}", "db/old.sql.gz"),
-			key("Where to? (the new name)", "A new name, or a folder ending in / to move it into with its own name.", "archive/")},
+			formArg{ask: "Where to? (the new name)", help: "A new name, or a folder ending in / to move it into with its own name.", example: "archive/", required: true}},
 			flags: []formFlag{{name: "overwrite", ask: "Replace a file that is already there?"}}},
 		"storage link": {args: []formArg{conn,
 			key("Which file to share?", "Its name inside the storage. Anyone with the link can download it until it ends.", "reports/q3.pdf")},
@@ -673,11 +673,10 @@ func init() {
 		hints["storage "+p+" object"] = formHint{}
 		for old, nw := range oldToNew {
 			if h, ok := hints["storage "+old]; ok && (old != "link" || p == "s3" || p == "gcs" || p == "azblob") {
-				if p == "sftp" && old == "mv" { // only an SFTP server has modes: move --mode is chmod
-					h.flags = append(slices.Clone(h.flags), formFlag{name: "mode", ask: "Change its permissions instead? (as a number)",
-						help: "Like 0644 or 0750. Then the file is not moved.", example: "0640"})
-				}
 				h.args = slices.Clone(h.args)
+				if p == "sftp" && old == "mv" { // move --mode is chmod and takes no destination: typed in full it asks nothing more
+					h.args[2].need = func(a formAnswers) bool { return a["flag:mode"] == "" }
+				}
 				one := ""
 				if slices.Contains([]string{"s3", "gcs", "azblob"}, p) {
 					one = " Only one file at a time."
