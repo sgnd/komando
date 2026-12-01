@@ -260,13 +260,15 @@ func TestInteractiveStartTakesTheMenu(t *testing.T) {
 	if want := []string{"komando", "host", "ssh", "list"}; !slices.Equal(tcl.args, want) {
 		t.Errorf("the call names %q, want %q", tcl.args, want)
 	}
-	// the owner's look: the word komando drawn whole with what komando does
-	// beside it (wrapped in the room beside the logo), numbered rows, one
-	// key line, no question
-	for _, want := range []string{"| |/ / / _ \\", "One safe command line", "for servers and data.", "1. Servers  Add servers, copy files, run saved commands", "Enter open", "Q quit"} {
+	// the owner's look: the three chevrons and the name as a block, numbered
+	// rows, one key line, no question and no tagline
+	for _, want := range []string{"██  ██  ██     ██   ██  ██████", "1. Servers  Servers and clusters: add them, run commands, copy files", "Enter open", "Q quit"} {
 		if !strings.Contains(s.out.String(), want) {
 			t.Errorf("the first screen has no %q:\n%q", want, s.out.String())
 		}
+	}
+	if strings.Contains(s.out.String(), "One safe command line") {
+		t.Errorf("the first screen has a tagline:\n%q", s.out.String())
 	}
 	if strings.Contains(s.out.String(), "Which command?") {
 		t.Errorf("the first screen still asks Which command?:\n%q", s.out.String())
@@ -662,12 +664,11 @@ func TestAuditRecordSaysHowTheLineWasBuilt(t *testing.T) {
 	}
 }
 
-// The banner is drawn whole in the smallest window the screen opens in:
-// there the logo gives way to the plain name and the line under it, and no
-// line is wider than the window, so none is cut.
+// The banner is drawn whole in the smallest window the screen opens in: the
+// mark and the name are narrower than it, so nothing is cut.
 func TestInteractiveBannerFitsTheSmallestWindow(t *testing.T) {
 	for _, line := range screenBanner {
-		if w := term.DisplayWidth(line); w > screenMin.MinWidth {
+		if w := term.DisplayWidth(line) + 4; w > screenMin.MinWidth { // the three chevrons and a space
 			t.Errorf("banner line %q is %d columns, the window is %d", line, w, screenMin.MinWidth)
 		}
 	}

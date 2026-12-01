@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"fmt"
 	"slices"
 	"strings"
 	"testing"
@@ -127,4 +128,33 @@ func TestMenuRowsAreNotCutAt80(t *testing.T) {
 		check("group " + screenGroups()[i].Name)
 		m.Key(term.Key{Kind: term.KeyEsc})
 	}
+}
+
+// The first screen and every group's screen as the real tree draws them at
+// 80 and 120 columns, without colour: the real group list, the real group
+// sentences and the commands' own short help, so a changed sentence or a
+// command moved between groups shows here (the golden screens of
+// internal/interactive draw a copy of the list in their tests).
+func TestMenuScreensGolden(t *testing.T) {
+	was := out.UnicodeOK
+	out.UnicodeOK = func() bool { return true }
+	t.Cleanup(func() { out.UnicodeOK = was })
+	var b strings.Builder
+	for _, w := range []int{80, 120} {
+		draw := func(name string, m *interactive.Menu) {
+			fmt.Fprintf(&b, "### %s at %d columns\n%s\n\n", name, w, strings.Join(interactive.Draw(m.List(), interactive.Style{Width: w}), "\n"))
+		}
+		m := realGroupMenu(w, 24)
+		draw("first screen", m)
+		for i, g := range screenGroups() {
+			m.Key(term.Key{Kind: term.KeyHome})
+			for range i {
+				m.Key(term.Key{Kind: term.KeyDown})
+			}
+			m.Key(term.Key{Kind: term.KeyEnter})
+			draw(g.Name, m)
+			m.Key(term.Key{Kind: term.KeyEsc})
+		}
+	}
+	matchGolden(t, "testdata/menu_screens_golden.txt", b.String())
 }

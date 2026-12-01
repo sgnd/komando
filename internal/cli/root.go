@@ -609,9 +609,9 @@ func addCommands(cl *call, root *cobra.Command) {
 	add("servers", logsCmd(), fsCmd(), uploadCmd(), downloadCmd(), cpCmd(), syncCmd(),
 		dockerCmd(), pkgCmd(), snippetCmd())
 	add("data", cacheCmd(), queueCmd(), storageCmd())
-	add("platform", clusterCmd(), registryCmd())
+	add("servers", clusterCmd(), registryCmd())
 	add("access", vpnCmd(), loginCmd(cl), logoutCmd(cl), loginHolderCmd(), tunnelCmd())
-	add("overview", statusCmd(), auditCmd(), testCmd(), doctorCmd())
+	add("check", statusCmd(), auditCmd(), testCmd(), doctorCmd())
 	add("inventory", listCmd(), groupCmd(), importCmd(), exportCmd())
 	add("setup", policyCmd(), guideCmd(), agentCmd(), schemaCmd(root), updateCmd(), versionCmd(), sshGateCmd())
 	addNounAliases(root)
@@ -694,24 +694,16 @@ func personHelp() string {
 	if st, err := loadState(); err == nil && len(st.Hosts) == 0 && len(st.Conns) == 0 && len(st.Vpns) == 0 {
 		b.WriteString("Nothing added yet: komando host ssh add  or  komando import ssh-config\n\n")
 	}
-	for _, g := range [][2]string{
-		{"START", "host ssh add · database postgres add · import ssh-config · list · test TARGET · agent skill install"},
-		{"SERVERS", "host  copy  snippet  logs  fs  docker  pkg"},
-		{"DATA", "database  cache  queue  storage"},
-		{"PLATFORM", "cluster  registry"},
-		{"INVENTORY", "list  group  import  export  rename"},
-		{"ACCESS", "vpn  login  credential"},
-		{"OVERVIEW", "status  audit  test  doctor"},
-		{"SETUP", "config  policy  guide  schema  completion"},
-	} {
-		fmt.Fprintf(&b, "%-12s %s\n", g[0], g[1])
+	fmt.Fprintf(&b, "%-12s %s\n", "START", "host ssh add · database postgres add · import ssh-config · list · test TARGET · agent skill install")
+	for _, g := range menuGroups { // the same groups, order and commands as --help and the first screen
+		fmt.Fprintf(&b, "%-12s %s\n", strings.ToUpper(g.title), strings.Join(g.words, "  "))
 	}
 	b.WriteString(`
 EXAMPLES
   $ komando host ssh add web1 deploy@10.0.0.5
-  $ komando logs web1 --unit nginx --since 30m
+  $ komando host ssh exec web1 -- uptime
   $ komando database postgres query prod-db "select now()"
-  $ komando fs replace web1 /etc/nginx/nginx.conf --old A --new B --backup --dry-run
+  $ komando test web1
 
 Leave out an argument at a terminal and komando asks for it.
 LEARN MORE   komando <command> --help · komando guide

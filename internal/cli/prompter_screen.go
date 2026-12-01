@@ -142,10 +142,10 @@ var interactiveLeaves = treeLeaves
 // Tests stand in for it.
 var interactiveText = treeText
 
-// screenBanner is the name and one plain line of what komando does, shown
-// with the logo above the first menu. Each line fits the smallest window
-// (screenMin) beside the logo, so none is cut.
-var screenBanner = []string{"komando", "One safe command line for servers and data."}
+// screenBanner is the name, shown with the three chevrons of the mark above
+// the first menu. It fits the smallest window (screenMin), so it is never
+// cut. There is no line about what komando does: `komando --help` has it.
+var screenBanner = []string{"komando"}
 
 // screenMin is the smallest window the screen is drawn in (design note
 // 2.4): a smaller one gets what komando printed before.
@@ -279,12 +279,11 @@ type menuGroup struct {
 }
 
 var menuGroups = []menuGroup{
-	{"servers", "Servers", "Add servers, copy files, run saved commands", []string{"host", "copy", "snippet"}},
+	{"servers", "Servers", "Servers and clusters: add them, run commands, copy files", []string{"host", "cluster", "registry", "copy", "snippet"}},
 	{"data", "Data", "Databases, caches, queues and buckets", []string{"database", "cache", "queue", "storage"}},
-	{"platform", "Platform", "Kubernetes, Docker Swarm and container registries", []string{"cluster", "registry"}},
 	{"access", "Access", "Passwords, keys, tokens, VPNs and cloud logins", []string{"credential", "vpn", "login", "logout"}},
-	{"inventory", "Inventory", "See, group, bring in and save what komando knows", []string{"list", "group", "import", "export"}},
-	{"overview", "Overview", "Check that things answer, are safe and what was done", []string{"test", "status", "doctor", "audit"}},
+	{"check", "Check", "Test connections, see what is running, read the audit log", []string{"test", "status", "doctor", "audit"}},
+	{"inventory", "Inventory", "List, group, import and export what komando knows", []string{"list", "group", "import", "export"}},
 	{"setup", "Setup", "Settings, safety rules, AI agents and updates", []string{"config", "policy", "agent", "update"}},
 }
 
