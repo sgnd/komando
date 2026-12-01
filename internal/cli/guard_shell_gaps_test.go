@@ -329,3 +329,23 @@ func TestEnvSplitWordsAfterAnyOption(t *testing.T) {
 		}
 	}
 }
+
+// A NAME=value word in front of komando, or alone, reads no file: a kept
+// path in it is passed on as the literal path is (komando checks the files
+// its own words name). The file a wrapper reads stays checked.
+func TestGuardAssignmentOfAKeptPathReadsNothing(t *testing.T) {
+	home, repo := shellHome(t)
+	checkLines(t, home, repo, []string{
+		`KEY=~/.ssh/id_ed25519; komando host add web1 --key "$KEY"`,
+		`SSH_KEY=~/.ssh/id_ed25519 komando list`,
+		`K=~/.ssh/id_ed25519`,
+		`K=~/.aws/credentials; echo done`,
+		`X=~/.komando/vault.key komando list`,
+		`komando host add web1 --key ~/.ssh/id_ed25519`,
+	}, false)
+	checkLines(t, home, repo, []string{
+		`K=~/.ssh/id_ed25519; xargs -a "$K" komando list`,
+		`K=~/.ssh/id_ed25519; cat "$K"`,
+		`K=~/.ssh/id_ed25519 xargs -a ~/.ssh/id_ed25519 komando list`,
+	}, true)
+}

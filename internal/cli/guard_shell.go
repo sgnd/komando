@@ -440,9 +440,16 @@ func checkSimple(cl *call, rline, seg string, vars lineVars, home, cwd string, d
 	}
 	if prog == "" || base == "komando" {
 		// the wrappers' own words, whatever they run: xargs -a FILE gives
-		// FILE's words to komando, or prints them with no program
-		n := len(words) - len(args)
-		if d := checkReadWords(cl, base, words[:n], globs[:n], nil, vars, home, run); d.Deny {
+		// FILE's words to komando, or prints them with no program; a
+		// NAME=value word reads no file
+		var ww []string
+		var wg []bool
+		for j, w := range words[:len(words)-len(args)] {
+			if !envAssign.MatchString(w) {
+				ww, wg = append(ww, w), append(wg, globs[j])
+			}
+		}
+		if d := checkReadWords(cl, base, ww, wg, nil, vars, home, run); d.Deny {
 			return cwd, d
 		}
 		return cwd, allow()
