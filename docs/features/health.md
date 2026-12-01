@@ -124,7 +124,7 @@ Checks that have their own command are not in the table above:
 | a cache | `komando test CONN` |
 | Docker clean-up | `komando snippet exec docker-prune-preview TARGET` |
 
-To save your own checks, see [Snippets](commands.md#recipes-ready-made-and-saved-commands).
+To save your own checks, see [Snippets](commands.md#snippets-ready-made-and-saved-commands).
 
 ## Check the network from a server
 
@@ -159,7 +159,7 @@ komando host ssh exec web1 -- dig +short MX example.com   # MX, TXT, CNAME, NS .
   and Amazon Linux; any other release is `unknown`.
 - `facts` keeps only names, never command lines or environments.
 - Snippets with blanks refuse a `--var` value that starts with `-`, except a
-  number or a time back from now (see [Snippets](commands.md#recipes-ready-made-and-saved-commands)).
+  number or a time back from now (see [Snippets](commands.md#snippets-ready-made-and-saved-commands)).
 
 ## Troubleshooting
 

@@ -81,7 +81,7 @@ it another way; tell the human.
 
 ## 2. Targets
 
-`web1` · `web-*` · `@group` · `tag:prod` · `label:dc=jkt` · `kind:host|db|cache|queue|storage|postgres|...` ·
+`web1` · `web-*` · `@group` · `tag:prod` · `label:dc=jkt` · `kind:host|database|cache|queue|storage|postgres|...` ·
 `all` · `user@1.2.3.4:22` (ad-hoc server). Combine with commas and exclude
 with `!`: `@web,!web-3`.
 
@@ -297,7 +297,7 @@ upgrade stay with helm).
 changes, `registry oci image delete` and `registry oci image prune` delete (need
 `--allow-dangerous`; `prune --dry-run` shows which tags would go).
 
-`--dry-run` never changes anything. In `db` it runs the SQL inside a
+`--dry-run` never changes anything. In `database` it runs the SQL inside a
 transaction and rolls it back (sequences still advance); in `cache`,
 `queue` and `storage` nothing is sent.
 
@@ -360,7 +360,7 @@ session's own command: start it with `komando host ssh exec`, stop it with `--st
   click "Allow once". No screen (an SSH session, a server): the hint asks the
   human to run the command in their own terminal. Deny: do not retry.
 - Read-only work needs no confirmation: declare it with `--read-only`.
-  Saved recipes count as changes unless saved with `--read-only`.
+  Saved snippets count as changes unless saved with `--read-only`.
 - Never change `KOMANDO_HOME`: komando would use another list of servers,
   without the human's protected servers, deny rules, host keys and audit log.
 
@@ -425,7 +425,7 @@ session's own command: start it with `komando host ssh exec`, stop it with `--st
 | 2    | HIDDEN_VALUE                      | never write `[hidden]` text back; change only the lines you need, or leave hidden entries out, as `error.hint` says |
 | 3    | TARGET_NOT_FOUND, TARGET_EMPTY, PATH_NOT_FOUND | `komando list`; for a typo, `error.suggestion` is the closest name and the hint the command line with it |
 | 3    | SECRET_NOT_FOUND, SECRET_UNRESOLVED | `komando credential list`; ask the human to store the secret |
-| 3    | NO_MATCHING_TARGETS               | use the command the hint names (for example `db` for a database) |
+| 3    | NO_MATCHING_TARGETS               | use the command the hint names (for example `database KIND query` for a database) |
 | 3    | AWS_PROFILE_NOT_FOUND             | follow `error.hint` (add the profile to ~/.aws/config); never read ~/.aws yourself |
 | 4    | AUTH_FAILED, NO_AUTH, CONNECTION_REFUSED | follow `error.hint`; do not retry blindly |
 | 4    | AUTH_FAILED on a server that asks for a one-time code (two-factor), or a password only a person knows | ask the human to run `komando test SERVER` once in their terminal; your commands then use that session (8h). When it has expired, `error.hint` names the same command again; never type a code |

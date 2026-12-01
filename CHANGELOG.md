@@ -7,6 +7,23 @@ its highlights; the sections below them give the details. Versions follow
 
 ## [Unreleased]
 
+### Changed
+
+- One word for a saved command: **snippet**. The help, the questions, the error texts (`SNIPPET_BUILTIN`, `SNIPPET_CHANGED`, `SNIPPET_EXISTS`, `SNIPPET_NAME_CONFLICT`, `SNIPPET_NOT_FOUND`, `UNKNOWN_VAR`), the glossary and the docs said "recipe" in places. Error codes, JSON fields (`recipes` in `snippet list` and in an export file, `recipe` in an audit record) and exit codes are unchanged.
+- `komando import` says in one wording what it does: it brings in a komando file, or the files of other tools. The help line, the verb table (`internal/capability/verbs.go`), the command standard and `import.md` use it.
+- The help lines of `database mysql backup`, `database postgres backup` and `database sqlite backup` end with `(not for agents)` where they said `(person only)`: a person or a script runs a backup, and an AI agent stops with `NEEDS_PERSON`. A command that only a person at a terminal can run keeps `(person only)`.
+- The help and the docs write `kind:database` and `database ...` (not `kind:db` and `db`). `kind:db` still picks databases, as in 0.18.0.
+- The table "Every feature" in `docs/features/README.md` lists commands that exist in the tree (`credential` for `key` and `secret`, `host ssh tunnel` for `tunnel`), and its text no longer names the removed verbs `peek`, `lag`, `status`, `logs`, `apply`, `restart` and `scale`. A test keeps it so.
+- The command standard (`docs/design/command-standard.md`), sections 2 and 3, lists the nouns of the tree and the verbs of `verbs.go`; a test keeps the verb table equal to `verbs.go`.
+- The docs call the folders of other tools that hold secrets (`~/.kube`, `~/.aws`, the keychain) "other tools' secret folders", not "credential stores": `credential store` is the name of a planned command.
+- The guard list in `safety.md` said "As of v0.18.2"; it says v0.19.0, which is the release whose Known issues it repeats.
+- Every removed command in `internal/capability/fate.go` has a Lost text, or `none`; a test keeps it so and checks that this changelog names each one.
+
+### Corrected in the notes of 0.18.0
+
+- The notes of 0.18.0 gave `@revoked` lines in a `known_hosts` file, read by `credential certificate add --from FILE`, as the stand-in for `host ca revoke`. The way works, but the owner recorded the removal as a loss (2026-11-24, "Catat hilang"): `host ca revoke` is gone and no command of its own replaces it.
+- The notes of 0.18.0 gave `credential password rename` as the stand-in for `secret cp`. It moves a saved value to a new name; no command copies one to a second name, and that is a loss.
+
 ## [0.19.0] - 2026-12-01
 
 ### Highlights

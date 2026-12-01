@@ -11,7 +11,8 @@ import (
 // The parts of every command's help that come from one table, so they
 // cannot drift from what the command does (S-6.4, S-6.5, S-6.7):
 //   - a person-only command's Short ends with "(person only)", from the
-//     rule table's T4 rows;
+//     rule table's T4 rows; a command that stops only an AI agent (a T4 row
+//     that holds when an AI agent runs it) ends with "(not for agents)";
 //   - a change command's Long has a "Safety:" line after its first
 //     paragraph, from the same rows `komando schema` shows as confirm;
 //   - Long is wrapped at 76 columns;
@@ -25,15 +26,34 @@ const helpWidth = 76
 // personOnlyMark ends a person-only command's Short (S-6.4).
 const personOnlyMark = "(person only)"
 
+// notForAgentsMark ends the Short of a command that a person or a script may
+// run but an AI agent may not (S-6.4): its T4 row holds only when an AI agent
+// runs it.
+const notForAgentsMark = "(not for agents)"
+
 // approvalComment ends an example line with an approval flag (S-6.7).
 const approvalComment = "# after a person's yes"
 
 // markPersonOnly ends the Short of a person-only command with its mark: the
 // part of the help standard a list of commands shows.
 func markPersonOnly(c *cobra.Command) {
-	if c.Runnable() && c.HasParent() && personOnly(c) && !strings.HasSuffix(c.Short, personOnlyMark) {
-		c.Short += " " + personOnlyMark
+	if !c.Runnable() || !c.HasParent() {
+		return
 	}
+	if mark := personMark(c); mark != "" && !strings.HasSuffix(c.Short, mark) {
+		c.Short += " " + mark
+	}
+}
+
+// personMark is the mark that ends c's Short, or "".
+func personMark(c *cobra.Command) string {
+	switch {
+	case personOnly(c):
+		return personOnlyMark
+	case notForAgents(c):
+		return notForAgentsMark
+	}
+	return ""
 }
 
 // applyHelpStandard writes the generated parts of c's help into c. It runs
@@ -49,9 +69,20 @@ func applyHelpStandard(c *cobra.Command) {
 	c.Example = standardExamples(c)
 }
 
-// personOnly: only a person at a terminal can run c, whatever its words.
+// personOnly: only a person at a terminal can run c, whatever its words. A
+// row that holds only when something is so (dynamic) does not say that.
 func personOnly(c *cobra.Command) bool {
-	return slices.ContainsFunc(rowsFor(c), func(r riskRow) bool { return r.tier == tierPerson && r.when == nil })
+	return slices.ContainsFunc(rowsFor(c), func(r riskRow) bool {
+		return r.tier == tierPerson && r.when == nil && r.dynamic == ""
+	})
+}
+
+// notForAgents: c needs a person only when an AI agent runs it; a person or
+// a script runs it without one.
+func notForAgents(c *cobra.Command) bool {
+	return !personOnly(c) && slices.ContainsFunc(rowsFor(c), func(r riskRow) bool {
+		return r.tier == tierPerson && r.when == nil && strings.HasPrefix(r.dynamic, "an AI agent runs it")
+	})
 }
 
 // safetyLine is the "Safety:" line of c's Long, from its rule rows
@@ -114,7 +145,7 @@ func actsOnTargets(c *cobra.Command) bool {
 // starts with the Short as a sentence.
 func withSafety(long, short, line string) string {
 	if strings.TrimSpace(long) == "" {
-		s := strings.TrimSuffix(strings.TrimSuffix(short, " "+personOnlyMark), ".")
+		s := strings.TrimSuffix(strings.TrimSuffix(strings.TrimSuffix(short, " "+personOnlyMark), " "+notForAgentsMark), ".")
 		return s + ".\n\n" + line
 	}
 	first, rest, ok := strings.Cut(long, "\n\n")

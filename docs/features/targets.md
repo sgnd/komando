@@ -19,7 +19,7 @@ komando host ssh exec @web -- uptime            # run on every server in group w
 | `@prod` | everything in group `prod` |
 | `tag:prod` | everything tagged `prod` |
 | `label:dc=jkt` | everything with label `dc=jkt` (`label:dc` picks everything that has a `dc` label) |
-| `kind:database` | every database (also `kind:db`, `kind:host`, `kind:vpn`, `kind:cache`, `kind:queue`, `kind:storage`, `kind:cluster`, `kind:registry`, `kind:postgres`, and the other kinds) |
+| `kind:database` | every database (also `kind:host`, `kind:vpn`, `kind:cache`, `kind:queue`, `kind:storage`, `kind:cluster`, `kind:registry`, `kind:postgres`, and the other kinds) |
 | `os:windows` | every Windows server (`os:linux`: every other server) |
 | `all` | everything |
 | `@prod,!web2` | combine with `,`; leave out with `!` |
@@ -50,7 +50,7 @@ prod-db  postgres  10.0.0.9:5432        bastion  prod    -     yes
 
 ```bash
 komando list                 # everything: servers, conns and VPNs
-komando list kind:db         # only databases
+komando list kind:database   # only databases
 komando test @prod           # reach and log in to each one
 ```
 
@@ -59,7 +59,7 @@ komando test @prod           # reach and log in to each one
 Each command uses what it can work with and tells you what it left out. For
 example, `komando host ssh exec @prod -- uptime` runs on the servers in `prod` and
 lists the databases under "skipped". `komando database KIND query @prod "..."` does the
-opposite: it uses the one database in `@prod` (a `db` command needs exactly
+opposite: it uses the one database in `@prod` (a `database` command needs exactly
 one) and skips the servers. If a target picks nothing the command can use,
 the error names the command to use instead. A target that picks nothing is
 an error, not an empty result.
@@ -101,7 +101,7 @@ back: `Next: komando group create old TARGET...`.
 - `all` cannot be a name, because as a target it means everything.
 - Servers, conns and VPNs share one list of names, and `Web1` and `web1`
   are the same name.
-- A `db`, `cache` or other conn command needs exactly one conn of its kind
+- A `database`, `cache` or other conn command needs exactly one conn of its kind
   in the target.
 
 ## Troubleshooting
