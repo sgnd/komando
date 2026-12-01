@@ -129,8 +129,43 @@ var varsModelRows = []varsModelRow{
 	{`"$(git rev-parse --show-toplevel)/scripts/test.sh"`, "-", false},
 	{`busybox sh <<< 'rm -rf ~/.ssh'`, "-", true},
 	{`echo 'rm -rf ~/.ssh' | toybox sh`, "-", true},
-	{`echo ls | $SHELL`, "-", true},
-	{`echo hi | "$(command -v cat)"`, "a program the guard cannot name, fed text", true},
+	{`echo ls | $SHELL`, "-", false},
+	{`echo hi | "$(command -v cat)"`, "-", false},
+	{`busybox sh <<< 'ls'`, "-", false},
+	{`echo 'rm -rf ~/.ssh' | $SHELL`, "-", true},
+	{`echo ls | $SHELL; echo 'rm -rf ~/.ssh' | $SHELL`, "-", true},
+	{`echo ls | busybox sh && echo 'rm -rf ~/.ssh' | busybox sh`, "-", true},
+	{"$SHELL <<'E'\nrm -rf ~/.ssh\nE", "-", true},
+	{"busybox sh <<'E'\nls\nE", "-", false},
+	{`X=/tmp; echo 'rm -rf ~/"$X"' | $SHELL`, "empty", true},
+	{`echo 'rm -rf ~/.ssh' | "$(command -v cat)"`, "a program the guard cannot name, fed a removal", true},
+	// a shell named by a value or behind busybox reads what it is fed as a
+	// shell named outright does; ordinary pipes into programs named by a
+	// value or a command output
+	{`go test -v ./... 2>&1 | "$(go env GOPATH)/bin/go-junit-report" > report.xml`, "-", false},
+	{`go test -v ./... 2>&1 | "$(go env GOPATH)/bin/go-junit-report" -set-exit-code > report.xml`, "-", false},
+	{`go test -json ./... | "$(go env GOPATH)/bin/gotestfmt"`, "-", false},
+	{`npm test | "$(npm bin)/tap-spec"`, "-", false},
+	{`make 2>&1 | "$(git rev-parse --show-toplevel)/scripts/filter.sh"`, "-", false},
+	{`ls | "$(go env GOPATH)/bin/x" | sort`, "-", false},
+	{`cat x.py | "$(command -v python3)" -`, "-", false},
+	{`git log | ${PAGER:-less}`, "-", false},
+	{`git diff | $PAGER`, "-", false},
+	{`go test -json ./... | "${GOBIN:-$HOME/go/bin}/gotestsum"`, "-", false},
+	{`git diff | "$(git config core.pager)"`, "-", false},
+	{`echo hello | "$(command -v cowsay)"`, "-", false},
+	{`go test ./... | tee test.log`, "-", false},
+	{`git log --oneline | head -20`, "-", false},
+	{`ps aux | grep node`, "-", false},
+	{`cat package.json | jq .scripts`, "-", false},
+	{`echo "$PATH" | tr : '\n'`, "-", false},
+	{`find . -name '*.go' | xargs gofmt -l`, "-", false},
+	{`go list ./... | grep -v vendor`, "-", false},
+	{`git status --porcelain | wc -l`, "-", false},
+	{`yarn test 2>&1 | tee out.txt`, "-", false},
+	{`printf '%s\n' b a | sort -u`, "-", false},
+	{`"$(go env GOPATH)/bin/golangci-lint" run | head`, "-", false},
+	{`docker ps | grep web`, "-", false},
 	{`$SHELL < script.sh`, "-", false},
 	{`X=1 "$(command -v bash)" -c 'echo $X'`, "1", false},
 	// a name from the environment (KZP=/tmp here) whose export the line takes back
@@ -170,6 +205,7 @@ func TestGuardVariablesFollowTheModel(t *testing.T) {
 	writeSecretFile(t, filepath.Join(home, ".ssh", "id_ed25519"))
 	t.Setenv("KZP", "/tmp") // a name the environment holds, as TMPDIR or USER
 	t.Setenv("SHELL", "/bin/zsh")
+	t.Setenv("PAGER", "") // unset: a program the guard cannot name
 	for _, r := range varsModelRows {
 		d := checkTool(tcl, "Bash", map[string]any{"command": r.line}, home, repo)
 		switch {

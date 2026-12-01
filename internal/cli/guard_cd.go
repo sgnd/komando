@@ -53,7 +53,8 @@ func checkShellIn(cl *call, line, home, cwd string, depth int, outer lineVars) g
 	if cdMayRepeat(line) {
 		dirs = addDir(dirs, lostDir)
 	}
-	end := 0
+	end, rawEnd := 0, 0
+	var feeds []feedEdit // the hidden shells fed text, read as sh at the end (hiddenFeed)
 	for _, seg := range splitShell(line) {
 		if len(dirs) > maxDirs { // a command runs after them: one check for each folder is too many
 			return deny("the line moves between folders in more ways than komando's guard follows (more than %d); run its commands as separate lines", maxDirs)
@@ -63,8 +64,16 @@ func checkShellIn(cl *call, line, home, cwd string, depth int, outer lineVars) g
 		}
 		mwords, _ := shellWordsGlob(dropRedirects(seg))
 		inFront.addShellPrefix(cl, mwords, vars, home, oneDir(dirs))
-		if d := checkHiddenFeed(cl, line, seg, end, mwords, vars, home, oneDir(dirs)); d.Deny {
-			return d
+		rawAt := strings.Index(raw[rawEnd:], seg)
+		if rawAt >= 0 {
+			rawAt += rawEnd
+			rawEnd = rawAt + len(seg)
+		}
+		if fed, ok := hiddenFeed(cl, line, seg, end, mwords, vars, home, oneDir(dirs)); ok {
+			if fed == "" || rawAt < 0 {
+				return deny("the line hands text to a shell that komando's guard does not read as one (behind busybox or toybox, or named by a variable or a command output), in a form it cannot place; run the shell by its name, or give the text with -c")
+			}
+			feeds = append(feeds, feedEdit{rawAt, rawAt + len(seg), fed})
 		}
 		vars.aliasesFrom(line, end-len(seg))
 		vars.learn(cl, line, seg, end, home, oneDir(dirs), mwords)
@@ -107,6 +116,11 @@ func checkShellIn(cl *call, line, home, cwd string, depth int, outer lineVars) g
 		own = nil // read where it runs, the guard's text may differ: read it again
 	}
 	hcwd, hvars := handedContext(cl, start, vars, inFront, home, startCwd, moved)
+	if feeds != nil {
+		if d := checkHandedText(cl, feedsAsShell(raw, feeds), home, hcwd, depth, hvars, own); d.Deny {
+			return d
+		}
+	}
 	return checkHandedText(cl, raw, home, hcwd, depth, hvars, own)
 }
 
