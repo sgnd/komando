@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 )
@@ -488,4 +489,58 @@ func TestGuardClobberWriteInALostFolder(t *testing.T) {
 		"cd \"$X\" && echo K >| notes.txt",
 		"cd \"$X\" && set -C; echo K >| notes.txt",
 	}, false)
+}
+
+// fileOperands: after -- every word is a file operand, even one that starts
+// with a dash; an option word that holds no value takes the next word as its
+// value, so that word is no pattern and no file operand of its own.
+func TestFileOperandsAfterTheEndOfOptions(t *testing.T) {
+	for _, c := range []struct {
+		name  string
+		base  string
+		args  []string
+		marks []int
+		paths bool
+	}{
+		{"a dash word after --", "cat", []string{"--", "-config"}, []int{-1, 0}, true},
+		{"an option letter after --", "grep", []string{"pat", "--", "-fconfig"}, []int{-1, -1, 0}, true},
+		{"a dash word before --", "cat", []string{"-config", "--"}, []int{-1, -1}, false},
+		{"a long option value word", "grep", []string{"--max-count", "5", "foo"}, []int{-1, -1, -1}, false},
+		{"a long option value word then a file", "grep", []string{"--max-count", "5", "foo", "config"}, []int{-1, -1, -1, 0}, true},
+		{"dd operands that are no input file", "dd", []string{"count=5", "of=x"}, []int{-1, -1}, false},
+		{"dd input file", "dd", []string{"if=config", "of=x"}, []int{3, -1}, false},
+		{"a file option joined", "grep", []string{"--file=f", "pat"}, []int{0, 0}, true},
+		{"a file option value word", "grep", []string{"--file", "pats", "config"}, []int{-1, 0, 0}, true},
+	} {
+		marks, paths := fileOperands(c.base, c.args)
+		if !reflect.DeepEqual(marks, c.marks) || paths != c.paths {
+			t.Errorf("%s: fileOperands(%s, %q) = %v, %v; want %v, %v", c.name, c.base, c.args, marks, paths, c.marks, c.paths)
+		}
+	}
+}
+
+// A cd with only option letters a shell knows (zsh's -q and -s, a cluster
+// such as -LP) goes to the home as cd alone does: the option is no folder
+// word. Run in a temp home (2026-12-01): zsh -f went home after cd -q, cd -s
+// and cd -qs, bash 3.2 and bash 5 after cd -LP.
+func TestGuardCdWithOnlyOptionsGoesHome(t *testing.T) {
+	checkCdHomeLines(t, []string{
+		"cd -q && cat .komando/state.json",
+		"cd -s && cat .komando/state.json",
+		"cd -qs && cat .komando/state.json",
+		"cd -LP && cat .komando/state.json",
+	}, true)
+	checkCdHomeLines(t, []string{"cd -q && cat file.txt", "cd -LP && cat file.txt"}, false)
+}
+
+// A long option the guard has no value for (--count, --line-number) is a
+// flag: the word after it is still a file the reader opens, in a folder the
+// guard cannot know a protected one. Run in a temp folder (2026-12-01):
+// macOS grep and rg read config with -e. --count config.
+func TestGuardReadFromALostFolderAfterALongFlag(t *testing.T) {
+	checkCdHomeRefused(t, []string{
+		"cd \"$X\" && grep -e. --count config",
+		"cd \"$X\" && grep -e. --line-number state.json",
+		"cd \"$X\" && rg -e. --count config",
+	})
 }
