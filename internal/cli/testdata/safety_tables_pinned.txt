@@ -385,7 +385,7 @@ registry.oci.test	kind=read|	target=""
 schema	kind=read|	target=""	
 snippet	kind=read|	target="servers"	
 snippet.create	kind=change|	target="servers"	safety|with --overwrite --read-only||it makes an existing snippet read-only|||
-snippet.exec	kind=depends|decided by the recipe's command, like exec	target="servers"	dangerous|||a step matches a destructive rule|||
+snippet.exec	kind=depends|decided by the snippet's command, like exec	target="servers"	dangerous|||a step matches a destructive rule|||
 snippet.list	kind=read|	target="servers"	
 snippet.remove	kind=change|	target="servers"	
 snippet.show	kind=read|	target="servers"	
