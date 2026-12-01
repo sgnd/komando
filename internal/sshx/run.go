@@ -423,11 +423,7 @@ func runPOSIX(ctx context.Context, c *Client, r RunRequest) (*RunResult, error) 
 		gate.flush()
 	}
 	res.Stdout, res.Stderr = stdout.buf.String(), stderr.buf.String()
-	if res.ExitCode != 0 {
-		if hint := sudoStderrHint(c.Host, res.Stderr); hint != "" {
-			res.Stderr += "\n[komando] hint: " + hint
-		}
-	}
+	res.Stderr = withSudoHint(c.Host, res.ExitCode, res.Stderr)
 	res.StdoutTruncated, res.StderrTruncated = stdout.truncated, stderr.truncated
 	res.DurationMS = time.Since(start).Milliseconds()
 	return res, nil
@@ -618,6 +614,17 @@ func Pipe(ctx context.Context, c *Client, cmd string, stdin io.Reader, stdout io
 		return ee.ExitStatus(), stderr.buf.String(), nil
 	}
 	return -1, stderr.buf.String(), err
+}
+
+// withSudoHint is stderr of a failed command with sudo's hint after it.
+func withSudoHint(h *store.Host, exit int, stderr string) string {
+	if exit == 0 {
+		return stderr
+	}
+	if hint := sudoStderrHint(h, stderr); hint != "" {
+		return stderr + "\n[komando] hint: " + hint
+	}
+	return stderr
 }
 
 // sudoStderrHint is the hint for what sudo said on stderr, or "": a
