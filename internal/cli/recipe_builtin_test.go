@@ -269,12 +269,6 @@ func notWeaker(b snippet.Builtin) string {
 		return fmt.Sprintf("is %v; this line is a read by its written rule (3.1 or 3.8)", b.Tier)
 	}
 	if n > 0 && slices.Contains(removedIDs, strings.Join(words[:n], ".")) {
-		// a flag the exact line does not name gets no floor of the bare command
-		flagged := production("docker-ps")
-		flagged.Replaces = "docker ps --all"
-		if why := notWeaker(flagged); !strings.Contains(why, "no floor") {
-			t.Errorf("a snippet replacing a flagged removed line with no entry passed: %q", why)
-		}
 		// a removed command with no floor written is refused: the next
 		// removal must write its tiers here, or its snippets could weaken.
 		// The line is looked up as it is, flags included: a flag can raise
@@ -386,6 +380,12 @@ func TestSnippetNotWeaker(t *testing.T) {
 	prune.Replaces = "docker prune"
 	if notWeaker(prune) == "" {
 		t.Error("a read snippet replacing docker prune (no --dry-run) passed")
+	}
+	// a flag the exact line does not name gets no floor of the bare command
+	flagged := production("docker-ps")
+	flagged.Replaces = "docker ps --all"
+	if why := notWeaker(flagged); !strings.Contains(why, "no floor") {
+		t.Errorf("a snippet replacing a flagged removed line with no entry passed: %q", why)
 	}
 	// a removed command with no floor written is refused
 	nofloor := production("docker-ps")
