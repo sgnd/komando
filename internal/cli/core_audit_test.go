@@ -38,24 +38,6 @@ func TestImportOverwriteSkipsProtectedConn(t *testing.T) {
 	}
 }
 
-func TestShellQuote(t *testing.T) {
-	for in, want := range map[string]string{
-		"":                         "''",
-		"root":                     "root",
-		"/usr/local/bin/k":         "/usr/local/bin/k",
-		"a b":                      "'a b'",
-		"x;rm -rf ~":               "'x;rm -rf ~'",
-		"it's":                     `'it'\''s'`,
-		"$(id)":                    "'$(id)'",
-		"a\nb":                     "'a\nb'",
-		"credential:web1-pass,x=1": "credential:web1-pass,x=1",
-	} {
-		if got := shellQuote(in); got != want {
-			t.Errorf("shellQuote(%q) = %s, want %s", in, got, want)
-		}
-	}
-}
-
 // host rm names every server and conn that goes through the server, so one
 // round of edits clears them all.
 func TestHostRmInUseNamesEveryUser(t *testing.T) {

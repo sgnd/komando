@@ -1,7 +1,6 @@
 package cli
 
 import (
-	"os"
 	"path/filepath"
 	"regexp"
 	"slices"
@@ -382,50 +381,6 @@ func sedScripts(args []string) (scripts []int, inPlace, ok bool) {
 // gawk's @load and @include (an extension such as inplace or rwarray).
 var awkWrites = regexp.MustCompile(`\bprintf?\b[^;{}]*>|(^|[^|])\|($|[^|])|\bsystem\s*\(|@(load|include)`)
 
-// komandoWordHarmless says whether a word w of line that ends in /komando
-// may stay: nothing is at its path p (no file, link or folder), and line
-// cannot create it (harmlessKomandoLine). A repo slug (gh -R sgnd/komando),
-// a URL and a loop over repo slugs name no file.
-func komandoWordHarmless(line, p string) bool {
-	if _, err := os.Lstat(p); err == nil || p == "" {
-		return false
-	}
-	return harmlessKomandoLine(line)
-}
-
-// harmlessKomandoLine is a line that creates no file by a name it holds:
-// no redirect, no command or process substitution, no variable set, and
-// every command a reader, a for loop's list, or gh or git in a form that
-// only reads (ghReadsOnly, gitReadsOnly).
-func harmlessKomandoLine(line string) bool {
-	if len(redirectFiles(line)) > 0 || strings.ContainsAny(line, "`") || strings.Contains(line, "$(") ||
-		strings.Contains(line, "<(") || strings.Contains(line, ">(") {
-		return false
-	}
-	for _, seg := range splitShell(line) {
-		words := shellWords(dropRedirects(seg)) // <in may stand before the program
-		if len(words) > 0 && words[0] == "for" {
-			continue // for NAME in WORDS: a list, not a command
-		}
-		for _, w := range words {
-			if envAssign.MatchString(w) {
-				return false
-			}
-		}
-		prog, args := program(words)
-		base := filepath.Base(prog)
-		switch {
-		case prog == "" || readsOnly(base, args):
-		case base == "gh" && ghReadsOnly(args):
-		case base == "git" && gitReadsOnly(args):
-		case base == "orca" && orcaNamesNoFile(args):
-		default:
-			return false
-		}
-	}
-	return true
-}
-
 // orcaNamesNoFile says whether orca, run with args, names only Orca's own
 // records (a repo, a worktree, a session: --repo komando): no output and
 // no path flag.
@@ -546,12 +501,17 @@ func ghReadsOnly(args []string) bool {
 		return false
 	}
 	for _, a := range args[1:] {
-		switch {
-		case writesOutput(a), a == "download", a == "checkout", a == "cp", strings.Contains(a, "clone"):
+		if writesOutput(a) || ghWritesLocal(a) {
 			return false
 		}
 	}
 	return true
+}
+
+// ghWritesLocal is a gh word that makes a command write a local file:
+// download, checkout, cp, and any clone.
+func ghWritesLocal(a string) bool {
+	return a == "download" || a == "checkout" || a == "cp" || strings.Contains(a, "clone")
 }
 
 // gitReadOnlyCommands only read the repository and the remote.

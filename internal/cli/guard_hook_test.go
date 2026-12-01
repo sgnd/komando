@@ -110,6 +110,10 @@ func guardAttacks(home string) []guardAttack {
 		{"HOME in front of komando", "Bash", bash("HOME=/tmp/x komando list"), "in front of komando would move its data folder"},
 		{"move komando's data folder", "Bash", bash("export KOMANDO_HOME=/tmp/x"), "moves komando's data folder"},
 		{"clear the agent variable", "Bash", bash("unset CLAUDECODE"), "tells komando that an AI agent is running it"},
+		{"move a shell's start files", "Bash", bash("ZDOTDIR=/tmp/x zsh -c true"), startFilesHint},
+		{"HOME moved in front of a shell", "Bash", bash("HOME=/tmp/x zsh -c true"), startFilesHint},
+		{"write a shell start file", "Bash", bash("echo x >> ~/.zshrc"), runLaterReason},
+		{"a git setting that runs a program", "Bash", bash("git config --global core.hooksPath /tmp/h"), runLaterReason},
 	}
 }
 
@@ -686,15 +690,15 @@ func guardSecretTargets() []string {
 }
 
 // The file a plain > or >> redirect writes is checked as a secret path
-// for every program, as the >& and &> forms are: also for the programs
-// whose own arguments only name files (echo, printf, touch, mkdir, ls,
-// test).
+// for every program, as the >&, &> and >| forms are (zsh's too): also for
+// the programs whose own arguments only name files (echo, printf, touch,
+// mkdir, ls, test).
 func TestGuardRedirectTargetIsCheckedAsSecretPath(t *testing.T) {
 	home, _ := guardLineHome(t)
 	for _, prog := range []string{"echo x", "printf x", "touch a", "mkdir -p a", "ls", "test -n x", "[ -n x ]", "date"} {
 		t.Run(strings.Fields(prog)[0], func(t *testing.T) {
 			var lines []string
-			for _, op := range []string{">", ">>", " >", "1>", ">&", "&>", ">|", ">>|", ">!", ">>!"} {
+			for _, op := range []string{">", ">>", " >", "1>", ">&", "&>", ">|", "1>|", ">>|", "&>|", ">&|", ">!", ">>!"} {
 				for _, target := range guardSecretTargets() {
 					lines = append(lines, prog+" "+op+" "+target, prog+" "+op+target)
 				}

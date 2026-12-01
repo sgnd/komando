@@ -12,7 +12,7 @@
 # them would survive without a test being at fault. They are listed with that reason in
 # test/mutation/not-mutated.txt. A file of refusal code (internal/ci/mutation_targets_test.go holds the
 # name patterns) that is on neither a line here nor that list fails the test.
-guard-1|internal/cli/guard.go internal/cli/guard_hook.go internal/cli/guard_before_lock.go internal/cli/guard_spawn.go|internal/cli/guard*_test.go internal/cli/personal_guard_test.go internal/cli/security_test.go|./internal/cli
+guard-1|internal/cli/guard.go internal/cli/guard_glob.go internal/cli/guard_hook.go internal/cli/guard_self.go internal/cli/guard_before_lock.go internal/cli/guard_spawn.go|internal/cli/guard*_test.go internal/cli/personal_guard_test.go internal/cli/security_test.go|./internal/cli
 guard-2|internal/cli/guard_local_write.go internal/cli/guard_path.go internal/cli/guard_protected.go internal/cli/guard_wrappers.go internal/cli/guard_real_place.go|internal/cli/guard*_test.go internal/cli/personal_guard_test.go internal/cli/security_test.go|./internal/cli
 guard-3|internal/cli/guard_agents.go internal/cli/guard_readers.go internal/cli/guard_shell.go internal/cli/guard_cd.go internal/cli/guard_gh_repo.go|internal/cli/guard*_test.go internal/cli/personal_guard_test.go internal/cli/security_test.go|./internal/cli
 guard-4|internal/cli/guard_home.go internal/cli/guard_home_writes.go internal/cli/guard_vars.go internal/cli/personal_guard.go|internal/cli/guard*_test.go internal/cli/personal_guard_test.go internal/cli/security_test.go|./internal/cli

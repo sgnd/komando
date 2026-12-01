@@ -7,48 +7,47 @@ package rundir
 import (
 	"crypto/rand"
 	"encoding/hex"
-	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
 	"runtime"
 	"strings"
 	"time"
+
+	"github.com/sgnd/komando/internal/store"
 )
 
-// Base is where the folder goes; tests point it elsewhere.
-//   - Linux and BSD: $XDG_RUNTIME_DIR/komando when that folder is this
-//     user's and 0700, else $XDG_STATE_HOME/komando/run
-//     (~/.local/state/komando/run);
-//   - macOS: ~/Library/Application Support/komando/run;
-//   - Windows: %LOCALAPPDATA%\komando\run.
+// Base is where the folder goes; tests point it elsewhere. It lies in the
+// account's home folder from the system's user database
+// (store.AccountHome), for every caller: no variable moves it, not HOME
+// or USERPROFILE and not XDG_RUNTIME_DIR, XDG_STATE_HOME or LOCALAPPDATA,
+// whether set in front of komando or in front of a shell that runs it.
+// The folder holds a restore's checked copy and the approval window's
+// text. Only when the user database has no entry for the account (a
+// container's made-up uid) is it store.UserHome; the cli then stops an
+// AI agent's commands until a person allows it (guardHome).
 var Base = func() (string, error) {
-	switch runtime.GOOS {
+	home, err := store.AccountHome()
+	if err != nil {
+		if home, err = store.UserHome(); err != nil {
+			return "", err
+		}
+	}
+	return inHome(runtime.GOOS, home), nil
+}
+
+// inHome is the folder in home on goos:
+//   - Linux and BSD: ~/.local/state/komando/run;
+//   - macOS: ~/Library/Application Support/komando/run;
+//   - Windows: ~\AppData\Local\komando\run.
+func inHome(goos, home string) string {
+	switch goos {
 	case "darwin":
-		home, err := os.UserHomeDir()
-		if err != nil {
-			return "", err
-		}
-		return filepath.Join(home, "Library", "Application Support", "komando", "run"), nil
+		return filepath.Join(home, "Library", "Application Support", "komando", "run")
 	case "windows":
-		d := os.Getenv("LOCALAPPDATA")
-		if d == "" {
-			return "", errors.New("LOCALAPPDATA is not set")
-		}
-		return filepath.Join(d, "komando", "run"), nil
+		return filepath.Join(home, "AppData", "Local", "komando", "run")
 	}
-	if x := os.Getenv("XDG_RUNTIME_DIR"); filepath.IsAbs(x) && Check(x) == nil {
-		return filepath.Join(x, "komando"), nil
-	}
-	state := os.Getenv("XDG_STATE_HOME")
-	if !filepath.IsAbs(state) {
-		home, err := os.UserHomeDir()
-		if err != nil {
-			return "", err
-		}
-		state = filepath.Join(home, ".local", "state")
-	}
-	return filepath.Join(state, "komando", "run"), nil
+	return filepath.Join(home, ".local", "state", "komando", "run")
 }
 
 // Dir returns the folder, made 0700 when missing, after Check: a link, a

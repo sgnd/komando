@@ -340,7 +340,7 @@ func agentGuardChecks(installed []string, add func(name string, ok bool, detail 
 		add("agent_guard_windows", false, "on Windows the hook lets a call through when komando is missing, and doctor cannot tell whether other users may change the komando program: keep komando where the hook names it, in a folder only you can change")
 	}
 	if home, err := os.UserHomeDir(); err == nil && len(installed) > 0 && slices.ContainsFunc(installed, func(p string) bool { return strings.Contains(p, ".claude") }) {
-		switch found, problem := claudeGuard(filepath.Join(home, ".claude", "settings.json")); {
+		switch found, problem := claudeGuard(filepath.Join(agentSettingsDir(".claude", home), "settings.json")); {
 		case !found:
 			add("agent_guard", false, "Claude Code runs without komando's guard, which keeps it away from secret files: `komando agent skill install` adds it", komandoFix("agent", "skill", "install")...)
 		case problem != "":
@@ -351,7 +351,7 @@ func agentGuardChecks(installed []string, add func(name string, ok bool, detail 
 	}
 	if home, err := os.UserHomeDir(); err == nil {
 		for _, h := range agentHooks {
-			if found, problem := claudeGuard(filepath.Join(home, h.dir, h.file)); found && problem != "" {
+			if found, problem := claudeGuard(filepath.Join(agentSettingsDir(h.dir, home), h.file)); found && problem != "" {
 				add("agent_guard_"+h.name, false, "komando's guard for "+h.name+" needs fixing: "+problem+"; `komando agent skill install` sets it up again", komandoFix("agent", "skill", "install")...)
 			}
 		}
