@@ -146,8 +146,10 @@ func (s *session) fill(spec FormSpec) ([]string, error) {
 	form := NewForm(spec.Title, spec.Fields)
 	s.fit = func() { form.Resize(s.w, s.h) }
 	s.fit()
+	// nothing to ask: no field, or none shown with no answers yet
+	empty := form.Field().Key == "" && !form.AtMore()
 	var a Answers
-	if len(spec.Fields) == 0 {
+	if empty {
 		a = Answers{}
 	}
 	for {
@@ -181,7 +183,7 @@ func (s *session) fill(spec FormSpec) ([]string, error) {
 			case Take:
 				return line.Words, nil
 			case Back:
-				if len(spec.Fields) == 0 {
+				if empty {
 					return nil, errBack
 				}
 				form.Reopen("")

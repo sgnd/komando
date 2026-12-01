@@ -126,8 +126,9 @@ func TestFormFreePick(t *testing.T) {
 	}
 }
 
-// Esc clears what is typed first; on an empty field it is Back (to the
-// menu); Ctrl-C quits at once.
+// Esc clears what is typed first; on an empty field it goes to the field
+// before, its answer kept; on the first field it is Back (to the menu);
+// Ctrl-C quits at once.
 func TestFormEscAndInterrupt(t *testing.T) {
 	f := NewForm("komando database postgres query", testFields())
 	fkey(f, term.KeyEnter)
@@ -135,8 +136,11 @@ func TestFormEscAndInterrupt(t *testing.T) {
 	if r, _ := fkey(f, term.KeyEsc); r != Stay || f.Text() != "" {
 		t.Fatalf("Esc with text gave %v and %q", r, f.Text())
 	}
+	if r, _ := fkey(f, term.KeyEsc); r != Stay || f.Field().Key != "arg0" {
+		t.Errorf("Esc on an empty field gave %v on %s, want the field before", r, f.Field().Key)
+	}
 	if r, _ := fkey(f, term.KeyEsc); r != Back {
-		t.Errorf("Esc on an empty field gave %v, want Back", r)
+		t.Errorf("Esc on the first field gave %v, want Back (out of the form)", r)
 	}
 	if r, _ := fkey(f, term.KeyInterrupt); r != Quit {
 		t.Errorf("Ctrl-C gave %v, want Quit", r)

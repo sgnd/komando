@@ -195,3 +195,20 @@ func TestFormListFitsTheWindow(t *testing.T) {
 		}
 	}
 }
+
+// A form whose fields are all hidden with no answers asks nothing: the
+// review comes at once, and Esc there goes back to the menu.
+func TestBuildHiddenFieldsGoToTheReview(t *testing.T) {
+	hidden := func(path []string) (FormSpec, bool) {
+		return FormSpec{Title: "komando x", Fields: []Field{{Key: "arg0", Ask: "Name?", Show: func(Answers) bool { return false }}},
+			Line: func(Answers) Line { return Line{Words: path, Shown: []string{strings.Join(path, " ")}} }}, true
+	}
+	keys := join(text("datab"), kinds(term.KeyEnter, term.KeyEnter, term.KeyEnter), kinds(term.KeyEsc, term.KeyEnter, term.KeyEnter))
+	got, err := Build(newFake(keys...), testLeaves(), Options{Form: hidden})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := []string{"database", "postgres", "list"}; !slices.Equal(got, want) {
+		t.Fatalf("words = %q, want %q", got, want)
+	}
+}

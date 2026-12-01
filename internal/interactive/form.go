@@ -121,7 +121,9 @@ func (f *Form) Key(k term.Key) (Result, Answers) {
 			}
 			f.taken[x.Key] = v
 			return f.step(1)
-		case Back, Quit:
+		case Back:
+			return f.escBack(), nil
+		case Quit:
 			return r, nil
 		}
 		return Stay, nil
@@ -176,7 +178,7 @@ func (f *Form) textKey(k term.Key) (Result, Answers) {
 		return f.step(1)
 	case term.KeyEsc:
 		if t == "" {
-			return Back, nil
+			return f.escBack(), nil
 		}
 		f.text[key] = ""
 	}
@@ -221,6 +223,18 @@ func (f *Form) step(d int) (Result, Answers) {
 		return Stay, nil
 	}
 	return f.finish()
+}
+
+// escBack is Esc on an empty field: the field before, its answer kept;
+// on the first field, Back (out of the form).
+func (f *Form) escBack() Result {
+	for i := f.cur - 1; i >= 0; i-- {
+		if f.shown(i) {
+			f.back()
+			return Stay
+		}
+	}
+	return Back
 }
 
 // back goes to the shown field before; from more options, to the last.
