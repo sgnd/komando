@@ -70,7 +70,7 @@ func TestGuardHomeMovedBeforeKomandoByPath(t *testing.T) {
 		"HOME=/tmp/x; ./komando list",
 		"export HOME=/tmp/x; ./komando list",
 		"export HOME=/tmp/x; /usr/local/bin/komando list",
-		"export HOME=/tmp/x; " + filepath.Join(home, "bin", "komando") + " list",
+		"export HOME=/tmp/x; " + filepath.ToSlash(filepath.Join(home, "bin", "komando")) + " list",
 	}, "would move its data folder")
 }
 
@@ -86,7 +86,7 @@ func TestGuardHomeRelativeIsNotTheRealHome(t *testing.T) {
 			t.Errorf("%s: want the start-files refusal, got deny=%v %q", line, d.Deny, d.Reason)
 		}
 	}
-	checkLines(t, home, home, []string{"HOME=" + home + " zsh -c id", "HOME=~ zsh -c id"}, false)
+	checkLines(t, home, home, []string{"HOME=" + filepath.ToSlash(home) + " zsh -c id", "HOME=~ zsh -c id"}, false)
 }
 
 // A shell started with no -c and no script reads its commands from its
