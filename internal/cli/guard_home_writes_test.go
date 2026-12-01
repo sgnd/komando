@@ -369,3 +369,47 @@ func TestGuardGitReadersSkipEveryGitOption(t *testing.T) {
 		}
 	}
 }
+
+// git clone takes its options after the folder too (git 2.56, run on
+// 2026-12-01): each of clone's options that takes a value takes the next
+// word, and every word after the address may be the folder.
+func TestGuardGitCloneFolderBeforeAnyOption(t *testing.T) {
+	home, repo := guardLineHome(t)
+	var refused []string
+	for _, opt := range []string{"--template /tmp/t", "--jobs 2", "-j 2", "--filter blob:none", "--shallow-since 2020-01-01",
+		"--shallow-exclude main", "--bundle-uri x", "--server-option x", "--ref-format files", "--reference-if-able x",
+		"--revision x", "--depth 1", "--unknown-option x"} {
+		refused = append(refused, "git clone https://example.com/r ~/.ssh "+opt)
+	}
+	checkLines(t, home, repo, refused, true)
+	checkLines(t, home, repo, []string{
+		`git clone https://example.com/r out --depth 1 --jobs 2`,
+		`git clone https://example.com/r --template /tmp/t`,
+		`git clone --filter blob:none https://example.com/r out`,
+	}, false)
+}
+
+// git init writes the folder it is given, and --template DIR copies all
+// of DIR into the new .git (git 2.56, run on 2026-12-01): a kept folder as
+// either is refused.
+func TestGuardGitInitFolderAndTemplate(t *testing.T) {
+	home, repo := shellHome(t)
+	writeSecretFile(t, filepath.Join(home, ".ssh", "id_ed25519"))
+	checkLines(t, home, repo, []string{
+		`git init ~/.ssh`,
+		`git init --template /tmp/t ~/.ssh`,
+		`git init ~/.ssh --template /tmp/t`,
+		`git init -b main ~/.ssh`,
+		`git init --template ~/.ssh /tmp/out`,
+		`git init --template=~/.ssh /tmp/out`,
+		`git clone https://example.com/r out --template ~/.ssh`,
+		`git clone --template ~/.aws https://example.com/r out`,
+	}, true)
+	checkLines(t, home, repo, []string{
+		`git init`,
+		`git init out`,
+		`git init -b main out`,
+		`git init --template /tmp/t out`,
+		`git clone --template /tmp/t https://example.com/r out`,
+	}, false)
+}

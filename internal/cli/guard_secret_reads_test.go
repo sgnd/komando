@@ -354,3 +354,24 @@ func TestSecretGlobReadsWhatTheGlobCouldMatch(t *testing.T) {
 		t.Error("* does not match .env")
 	}
 }
+
+// A program that reads all of a folder, given a kept folder itself
+// (~/.ssh, whose own name is no secret so that ls ~/.ssh stays open),
+// reads the keys in it: refused as for a folder that holds one.
+func TestGuardReadsAllOfAKeptFolderItself(t *testing.T) {
+	home, repo := shellHome(t)
+	writeSecretFile(t, filepath.Join(home, ".ssh", "id_ed25519"))
+	checkLines(t, home, repo, []string{
+		`grep -r x ~/.ssh`,
+		`grep -r x ~/.ssh/`,
+		`rg x ~/.ssh`,
+		`tar cf /tmp/a.tar ~/.ssh`,
+		`git init --template ~/.ssh /tmp/out`,
+	}, true)
+	checkLines(t, home, repo, []string{
+		`ls ~/.ssh`,
+		`ls -la ~/.ssh/`,
+		`cat ~/.ssh/config`,
+		`grep -r x src`,
+	}, false)
+}

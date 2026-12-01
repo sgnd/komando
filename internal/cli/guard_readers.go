@@ -730,6 +730,8 @@ func recursiveReader(base string, args []string) bool {
 		return len(args) == 0 || strings.HasPrefix(args[0], "-") || !strings.ContainsAny(args[0], "xtd")
 	case "find":
 		return has("-exec", "-execdir", "-ok", "-okdir")
+	case "git":
+		return has("--template") // init and clone copy all of the folder into .git
 	}
 	return false
 }

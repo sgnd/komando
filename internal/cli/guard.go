@@ -222,6 +222,26 @@ func holdsProtected(cl *call, p, home string) bool {
 	return false
 }
 
+// readsProtected says whether reading all of the folder p reads a
+// protected place: p holds one (holdsProtected) or is one (~/.ssh, whose
+// own name is no secret so that ls ~/.ssh stays open).
+func readsProtected(cl *call, p, home string) bool {
+	if holdsProtected(cl, p, home) {
+		return true
+	}
+	if !filepath.IsAbs(p) {
+		return false
+	}
+	for _, q := range []string{filepath.Clean(p), realPath(p)} {
+		for _, d := range protectedPlaces(cl, home) {
+			if q == d || caseFoldFS && foldCase(q) == foldCase(d) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
 // secretWord is secretPath for a word as the agent wrote it: a relative path
 // is read from cwd, and links and hard links are followed. glob says the
 // shell expands the word (it has unquoted *, ?, [ or {): it is then off
