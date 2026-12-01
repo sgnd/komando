@@ -53,8 +53,7 @@ func checkShellIn(cl *call, line, home, cwd string, depth int, outer lineVars) g
 	if cdMayRepeat(line) {
 		dirs = addDir(dirs, lostDir)
 	}
-	end, rawEnd := 0, 0
-	var feeds []feedEdit // the hidden shells fed text, read as sh at the end (hiddenFeed)
+	end, feeds := 0, &feedReader{raw: raw} // the hidden shells fed text, read as sh at the end
 	for _, seg := range splitShell(line) {
 		if len(dirs) > maxDirs { // a command runs after them: one check for each folder is too many
 			return deny("the line moves between folders in more ways than komando's guard follows (more than %d); run its commands as separate lines", maxDirs)
@@ -64,16 +63,8 @@ func checkShellIn(cl *call, line, home, cwd string, depth int, outer lineVars) g
 		}
 		mwords, _ := shellWordsGlob(dropRedirects(seg))
 		inFront.addShellPrefix(cl, mwords, vars, home, oneDir(dirs))
-		rawAt := strings.Index(raw[rawEnd:], seg)
-		if rawAt >= 0 {
-			rawAt += rawEnd
-			rawEnd = rawAt + len(seg)
-		}
-		if fed, ok := hiddenFeed(cl, line, seg, end, mwords, vars, home, oneDir(dirs)); ok {
-			if fed == "" || rawAt < 0 {
-				return deny("the line hands text to a shell that komando's guard does not read as one (behind busybox or toybox, or named by a variable or a command output), in a form it cannot place; run the shell by its name, or give the text with -c")
-			}
-			feeds = append(feeds, feedEdit{rawAt, rawAt + len(seg), fed})
+		if d := feeds.add(cl, line, seg, end, mwords, vars, home, oneDir(dirs)); d.Deny {
+			return d
 		}
 		vars.aliasesFrom(line, end-len(seg))
 		vars.learn(cl, line, seg, end, home, oneDir(dirs), mwords)
@@ -116,10 +107,8 @@ func checkShellIn(cl *call, line, home, cwd string, depth int, outer lineVars) g
 		own = nil // read where it runs, the guard's text may differ: read it again
 	}
 	hcwd, hvars := handedContext(cl, start, vars, inFront, home, startCwd, moved)
-	if feeds != nil {
-		if d := checkHandedText(cl, feedsAsShell(raw, feeds), home, hcwd, depth, hvars, own); d.Deny {
-			return d
-		}
+	if d := feeds.check(cl, home, hcwd, depth, hvars, own); d.Deny {
+		return d
 	}
 	return checkHandedText(cl, raw, home, hcwd, depth, hvars, own)
 }
@@ -621,4 +610,101 @@ func runsFile(rest, f string) bool {
 		named = named || slices.ContainsFunc(words, inWord)
 	}
 	return false
+}
+
+// hiddenFeed is seg, a shell komando's reader of handed text does not see
+// as one (runsScriptNow's hidden: named by a value, or behind busybox or
+// toybox) that reads its script from its input while the line hands it
+// text there (a here-document, a here-string, a pipe), with its program
+// written as sh and busybox or toybox left out: the text it is fed is then
+// read as for a shell named outright (feedReader). ok is false for any
+// other command; fed is "" when the guard cannot place the words in seg.
+// seg is the command of line that ends at line[end:], words its words.
+func hiddenFeed(cl *call, line, seg string, end int, words []string, vars lineVars, home, cwd string) (fed string, ok bool) {
+	_, _, hidden := vars.runsScriptNow(cl, words, home, cwd)
+	if !hidden {
+		return "", false
+	}
+	if _, args := program(words); !interactiveShell(args) {
+		return "", false // a -c text or a script file: read as such
+	}
+	before := strings.TrimRight(line[:max(0, end-len(seg))], " \t")
+	piped := strings.HasSuffix(before, "|") && !strings.HasSuffix(before, "||")
+	if !piped && !strings.Contains(seg, "<<") {
+		return "", false
+	}
+	raw := rawWords(dropRedirects(seg))
+	at := readWrappers(words, nil).at
+	if len(raw) != len(words) || at < 0 {
+		return "", true
+	}
+	var b strings.Builder
+	cur := 0
+	for i, tok := range raw {
+		k := strings.Index(seg[cur:], tok)
+		if k < 0 {
+			return "", true
+		}
+		b.WriteString(seg[cur : cur+k])
+		switch base := filepath.Base(words[i]); {
+		case i == at:
+			b.WriteString("sh")
+		case i < at && (base == "busybox" || base == "toybox"):
+		default:
+			b.WriteString(tok)
+		}
+		cur += k + len(tok)
+	}
+	b.WriteString(seg[cur:])
+	return b.String(), true
+}
+
+// feedEdit is where a hidden shell's command stands in a raw line, and
+// its text as hiddenFeed gives it.
+type feedEdit struct {
+	start, end int
+	text       string
+}
+
+// feedReader collects the hidden shells of the raw line raw that the line
+// feeds text (hiddenFeed), each placed in raw after the one before, and
+// reads the line with them written as sh (check).
+type feedReader struct {
+	raw    string
+	rawEnd int
+	edits  []feedEdit
+}
+
+// add places the command seg of line (ending at line[end:], words its
+// words) in raw, and keeps it when it is a hidden shell fed text; one the
+// guard cannot place is refused.
+func (f *feedReader) add(cl *call, line, seg string, end int, words []string, vars lineVars, home, cwd string) guardDecision {
+	at := strings.Index(f.raw[f.rawEnd:], seg)
+	if at >= 0 {
+		at += f.rawEnd
+		f.rawEnd = at + len(seg)
+	}
+	fed, ok := hiddenFeed(cl, line, seg, end, words, vars, home, cwd)
+	switch {
+	case !ok:
+	case fed == "" || at < 0:
+		return deny("the line hands text to a shell that komando's guard does not read as one (behind busybox or toybox, or named by a variable or a command output), in a form it cannot place; run the shell by its name, or give the text with -c")
+	default:
+		f.edits = append(f.edits, feedEdit{at, at + len(seg), fed})
+	}
+	return allow()
+}
+
+// check reads the text handed on by raw with each kept command written as
+// sh, as checkHandedText reads a line.
+func (f *feedReader) check(cl *call, home, cwd string, depth int, vars lineVars, own ownTexts) guardDecision {
+	if f.edits == nil {
+		return allow()
+	}
+	line := f.raw
+	for i := len(f.edits) - 1; i >= 0; i-- {
+		e := f.edits[i]
+		line = line[:e.start] + e.text + line[e.end:]
+	}
+	return checkHandedText(cl, line, home, cwd, depth, vars, own)
 }

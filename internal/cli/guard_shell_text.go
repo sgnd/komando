@@ -282,69 +282,6 @@ func (v lineVars) runsScriptNow(cl *call, words []string, home, cwd string) (run
 	return runs, child, runs
 }
 
-// hiddenFeed is seg, a shell komando's reader of handed text does not see
-// as one (runsScriptNow's hidden: named by a value, or behind busybox or
-// toybox) that reads its script from its input while the line hands it
-// text there (a here-document, a here-string, a pipe), with its program
-// written as sh and busybox or toybox left out: the text it is fed is then
-// read as for a shell named outright (feedsAsShell). ok is false for any
-// other command; fed is "" when the guard cannot place the words in seg.
-// seg is the command of line that ends at line[end:], words its words.
-func hiddenFeed(cl *call, line, seg string, end int, words []string, vars lineVars, home, cwd string) (fed string, ok bool) {
-	_, _, hidden := vars.runsScriptNow(cl, words, home, cwd)
-	if !hidden {
-		return "", false
-	}
-	if _, args := program(words); !interactiveShell(args) {
-		return "", false // a -c text or a script file: read as such
-	}
-	before := strings.TrimRight(line[:max(0, end-len(seg))], " \t")
-	piped := strings.HasSuffix(before, "|") && !strings.HasSuffix(before, "||")
-	if !piped && !strings.Contains(seg, "<<") {
-		return "", false
-	}
-	raw := rawWords(dropRedirects(seg))
-	at := readWrappers(words, nil).at
-	if len(raw) != len(words) || at < 0 {
-		return "", true
-	}
-	var b strings.Builder
-	cur := 0
-	for i, tok := range raw {
-		k := strings.Index(seg[cur:], tok)
-		if k < 0 {
-			return "", true
-		}
-		b.WriteString(seg[cur : cur+k])
-		switch base := filepath.Base(words[i]); {
-		case i == at:
-			b.WriteString("sh")
-		case i < at && (base == "busybox" || base == "toybox"):
-		default:
-			b.WriteString(tok)
-		}
-		cur += k + len(tok)
-	}
-	b.WriteString(seg[cur:])
-	return b.String(), true
-}
-
-// feedEdit is where a hidden shell's command stands in a raw line, and
-// its text as hiddenFeed gives it.
-type feedEdit struct {
-	start, end int
-	text       string
-}
-
-// feedsAsShell is raw with each edit's command written as its text.
-func feedsAsShell(raw string, edits []feedEdit) string {
-	for i := len(edits) - 1; i >= 0; i-- {
-		e := edits[i]
-		raw = raw[:e.start] + e.text + raw[e.end:]
-	}
-	return raw
-}
-
 // exported says whether the child of a command gets name's line value as
 // it is: the line surely exported it, or it was in the environment before
 // (the shell exports such a name itself).
