@@ -422,7 +422,9 @@ func TestSnippetNotWeaker(t *testing.T) {
 		"docker node rm n2", "docker node update --label-add a=b n2", "docker secret rm s", "docker config rm c", "docker context use x",
 		"docker trust sign img:1", "docker manifest push img:1", "docker image tag a b", "docker image load -i x.tar", "docker image import x.tar",
 		"docker container update --restart no web", "docker container rename a b", "docker container pause web", "docker container commit web img",
-		"docker container cp web:/x /tmp/x", "echo $(docker rm web)", "docker network create n"} {
+		"docker container cp web:/x /tmp/x", "echo $(docker rm web)", "docker network create n",
+		"sudo -u root docker rm x", "nice -n 10 docker rm x", "xargs -n 1 docker rm", "FOO=1 docker rm x", "timeout 5 docker rm x",
+		"/usr/bin/docker rm x", "docker-compose up -d", "sh -c 'docker rm x'", "command docker rm x", "env -i docker rm x"} {
 		b := production("docker-ps")
 		b.Text = map[snippet.Family]string{snippet.Unix: text}
 		if notWeaker(b) == "" {
