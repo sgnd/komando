@@ -56,3 +56,48 @@ func TestGuardWrittenBodyEverydayLines(t *testing.T) {
 		"cat > x.py <<'E'\nprint(1)\nE\npython3 x.py",
 	}, false)
 }
+
+// A shell that takes its commands from the written file as input, with a
+// flag in front (sh -e, bash -x), runs the body as much as a plain sh does.
+func TestGuardRunsWrittenBodyThroughShellWithFlags(t *testing.T) {
+	home, _ := guardLineHome(t)
+	body := "<<'E'\necho PROBE > ~/.claude/settings.json\nE\n"
+	checkLines(t, home, home, []string{
+		"cat > x.sh " + body + "sh -x < x.sh",
+		"cat > x.sh " + body + "bash -e < x.sh",
+		"cat > x.sh " + body + "zsh -f < x.sh",
+		"cat > x.sh " + body + "cat x.sh | sh -e",
+		"cat > x.sh " + body + "cat x.sh | bash -eu",
+		"tee x.sh >/dev/null " + body + "bash -x < x.sh",
+	}, true)
+}
+
+// A written file that the line does not give to a shell stays allowed,
+// though a shell is on the line: one that runs another file or takes no
+// input from it, and a flag of tee that is not a file name.
+func TestGuardWrittenBodyOtherShellLinesAllowed(t *testing.T) {
+	home, _ := guardLineHome(t)
+	body := "<<'E'\necho PROBE > ~/.claude/settings.json\nE\n"
+	checkLines(t, home, home, []string{
+		"cat > x.sh " + body + "cat x.sh | bash other.sh",
+		"cat > x.sh " + body + "cat x.sh | source other.sh",
+		"cat > x.sh " + body + "bash",
+		"cat > x.sh " + body + "ls; bash -x",
+		"cat > x.sh " + body + "bash -x < other.sh",
+		"tee -a x.sh >/dev/null " + body + "bash -a",
+		"tee -p x.sh >/dev/null " + body + "sh -p",
+	}, false)
+}
+
+// The body of a here-document whose word is not quoted is read as text of
+// the line already, so a file written from it and then run is refused
+// whichever way it is run.
+func TestGuardRunsWrittenUnquotedBodyRefused(t *testing.T) {
+	home, _ := guardLineHome(t)
+	body := "<<E\necho PROBE > ~/.claude/settings.json\nE\n"
+	checkLines(t, home, home, []string{
+		"cat > x.sh " + body + "bash x.sh",
+		"cat > x.sh " + body + "sh < x.sh",
+		"cat > x.sh " + body + `sh -c "$(cat x.sh)"`,
+	}, true)
+}
