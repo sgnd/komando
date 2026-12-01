@@ -467,10 +467,85 @@ func TestFormAnsweredLinesScroll(t *testing.T) {
 		fkey(f, term.KeyEnter)
 	}
 	got := DrawForm(f, Style{Width: 80})
-	if len(got) > 6 || got[1] != "  6 more above" || got[2] != "Field 6, like x: a6" || got[len(got)-2] != "Field 8, like x:" {
+	// at most h-1 lines, as every screen: one row of the window stays free
+	if len(got) > 5 || got[1] != "  7 more above" || got[2] != "Field 7, like x: a7" || got[len(got)-2] != "Field 8, like x:" {
 		t.Fatalf("got %d lines:\n%s", len(got), strings.Join(got, "\n"))
 	}
 	if c := DrawForm(f, Style{Width: 80, Color: true}); !strings.Contains(c[1], dim) {
 		t.Errorf("the above line is not dim: %q", c[1])
+	}
+}
+
+// checkedFields are one field of each kind a form has: typed with a check,
+// typed with a clean-up (a password pasted into an address), a list, and
+// a last typed field.
+func checkedFields() []Field {
+	noColon := func(_ Answers, v string) string {
+		if strings.Contains(v, ":") {
+			return "type only the user name"
+		}
+		return ""
+	}
+	clean := func(v string) (string, bool) {
+		if at := strings.LastIndex(v, "@"); at > 0 {
+			if u, _, ok := strings.Cut(v[:at], ":"); ok {
+				return u + v[at:], true
+			}
+		}
+		return v, false
+	}
+	return []Field{
+		{Key: "name", Ask: "Name", Example: "web1"},
+		{Key: "user", Ask: "User", Example: "root", Check: noColon},
+		{Key: "address", Ask: "Address", Example: "10.0.0.5", Clean: clean},
+		{Key: "os", Ask: "System", Rows: rows(Row{Value: "linux", Label: "Linux"})},
+		{Key: "notes", Ask: "Notes", Example: "x", Check: noColon},
+	}
+}
+
+// N1 (second read, 2026-12-01): no way out of a field skips its check or
+// its clean-up. Every key that leaves a field, from a field with a check
+// and from one with a clean-up: a refused value stays on its field, and a
+// pasted password is taken out whichever key leaves.
+func TestFormEveryWayOutRunsTheCheck(t *testing.T) {
+	leave := map[string]term.Key{"Enter": {Kind: term.KeyEnter}, "Tab": {Kind: term.KeyTab}, "Down": {Kind: term.KeyDown},
+		"Up": {Kind: term.KeyUp}, "Shift-Tab": {Kind: term.KeyBackTab}}
+	for name, k := range leave {
+		f := NewForm("komando host ssh add", checkedFields())
+		ftyped(f, "web1")
+		fkey(f, term.KeyEnter)
+		ftyped(f, "deploy:hunter2")
+		if r, _ := f.Key(k); r != Stay || f.Field().Key != "user" || f.problem == "" {
+			t.Errorf("%s left a refused value: on %s, problem %q", name, f.Field().Key, f.problem)
+		}
+		fkey(f, term.KeyClear)
+		ftyped(f, "deploy")
+		fkey(f, term.KeyEnter)
+		ftyped(f, "u:hunter2@10.0.0.5")
+		f.Key(k)
+		if got := f.text["address"]; strings.Contains(got, "hunter2") {
+			t.Errorf("%s left the pasted password in the address: %q", name, got)
+		}
+	}
+	// a paste is text in the field, never a way out of it
+	f := NewForm("komando host ssh add", checkedFields())
+	f.Key(term.Key{Kind: term.KeyPaste, Text: "web1\r"})
+	if f.Field().Key != "name" {
+		t.Errorf("a paste with a line break left the field: on %s", f.Field().Key)
+	}
+}
+
+// The jump to the review checks every answer again: a value that got
+// past its field by any way is refused there, and the form stays on it.
+func TestFormFinishChecksEveryAnswer(t *testing.T) {
+	f := NewForm("komando host ssh add", checkedFields())
+	f.text["name"], f.text["user"], f.text["notes"] = "web1", "deploy:hunter2", "x"
+	f.taken["os"] = "linux"
+	if r, a := f.finish(); r == Take || f.Field().Key != "user" || f.problem == "" {
+		t.Fatalf("finish took %v (%v), on %s", r, a, f.Field().Key)
+	}
+	f.text["user"], f.text["address"] = "deploy", "u:hunter2@10.0.0.5"
+	if r, a := f.finish(); r != Take || strings.Contains(a["address"], "hunter2") {
+		t.Fatalf("finish %v with %v", r, a)
 	}
 }
