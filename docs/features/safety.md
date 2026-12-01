@@ -247,9 +247,10 @@ writes and then runs, because it reads the command line and not the file, and
 it does not stop a value hidden on purpose, such as a name put together while
 the line runs in a way the guard cannot follow. It is not a wall against an
 agent that works against you: an agent runs as your own user (see
-[Limits](#limits)). v0.18.1 follows each form of a directory command more
-exactly, and the [limits](#what-the-guard-does-not-stop-yet) below name what
-is still open.
+[Limits](#limits)). Since v0.18.1 it follows each form of a directory
+command, and v0.18.2 knows an agent's settings folder when a variable moves
+it; the [limits](#what-the-guard-does-not-stop-yet) below name what is still
+open.
 Keep what must never be read or changed by an agent out of reach with the
 means your system gives you (another user, a locked folder, a hardware key),
 not by the guard alone.
@@ -266,7 +267,7 @@ v0.18.0.
 
 ### What the guard does not stop yet
 
-As of v0.18.1 these are not stopped, and each stays on that list until a
+As of v0.18.2 these are not stopped, and each stays on that list until a
 release says it is closed:
 
 - Program text an agent gives to an interpreter on the command line
@@ -280,10 +281,36 @@ release says it is closed:
   docker's folder, the GitHub CLI's folder).
 - A hard link to a protected file is not always read as that file.
 - Command lines that go through a shell start file, through a `sudo` form the
-  guard does not read, or through a word that is only put together while the
-  line runs are not all stopped.
-- `copy --sync` with `--delete`: see the Known issues of the
-  [changelog](../../CHANGELOG.md).
+  guard does not read (a program given by a command's output, a shell fed by
+  its input), through `su` or `pkexec`, or through a word that is only put
+  together while the line runs are not all stopped.
+- After a directory command whose folder the guard cannot know, a recursive
+  `grep` or `rg` whose folder is a variable or a command's output, a redirect
+  on a compound command or inside a loop, `find ... -exec` and a file of a
+  folder that runs at login written from inside that folder's parent are not
+  read as the plain forms are.
+- The ways to reach git's settings other than its global or system option
+  written out in full, or its file option naming such a file (an abbreviated
+  option, `GIT_CONFIG`, `GIT_CONFIG_GLOBAL`, `GIT_DIR`), a gh alias whose
+  expansion comes from the input, and a LaunchAgents file written by
+  `defaults write`.
+- A relative name in text that a line pipes or hands to a shell (`| sh`, a
+  here-string) is not read from the folder the line moved to; `bash -c` text
+  is. A shell started with an option that names a start file to run, and a
+  here-document that a line writes to a file and runs by another spelling of
+  the file's name, are not read. `HOME` or `ENV` set in front of `bash -c`
+  for a shell that its text starts, the value of `-o`, `+o` or `-O` before
+  `-i` or `-l`, and `csh` and `tcsh` (not read as shells) are not read
+  either.
+- On Linux, a folder on a file system that ignores case (ext4 with casefold)
+  is read in the case it is written: `~/.SSH` is not read as `~/.ssh`. On
+  macOS and Windows every case is read.
+- In zsh with extended globbing on in the user's start file, `#`, `~` and `^`
+  in a word are not read as globs.
+- `copy -r` from a server or conn without `--overwrite`, and `copy --sync`
+  without `--delete`, can replace a local file whose name differs from the
+  source's only by case or accent spelling on macOS and Windows (the
+  [changelog](../../CHANGELOG.md) lists it under Known issues).
 
 ### What the guard cannot do on Windows
 
