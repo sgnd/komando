@@ -695,7 +695,12 @@ func (v lineVars) learn(cl *call, line, seg string, end int, home, cwd string, w
 	}
 	switch {
 	case prog == "":
+		// the shell's own, in front of any wrapper: nice X=1 runs X=1 as
+		// a program, env X=1 sets X for env alone
 		for i, w := range words {
+			if !envAssign.MatchString(w) && !shellKeyword[w] {
+				break
+			}
 			if envAssign.MatchString(w) {
 				assign(w, i == len(words)-1)
 			}

@@ -494,7 +494,9 @@ func TestGuardGitFoldersFromOptionsAndVariables(t *testing.T) {
 // names there is checked as it is in front of git. A wrapper that starts
 // the program with the variables reset (sudo, env -i) leaves the value
 // before it unknown, and so does su, which sets the HOME of the account it
-// starts. The command's own words keep the value from before
+// starts. A GIT_ variable in front of a shell that reads its script from
+// its input (a here-document, a pipe) is refused: the guard reads that
+// script as text of the line. The command's own words keep the value from before
 // the line: X=DIR cd "$X" does not go to DIR.
 func TestGuardVariablesInFrontOfAScriptAreItsOwn(t *testing.T) {
 	home, repo := shellHome(t)
@@ -520,11 +522,17 @@ func TestGuardVariablesInFrontOfAScriptAreItsOwn(t *testing.T) {
 		`HOME=/tmp/h su -c 'rm -rf ~/.ssh'`,
 		`HOME=/tmp/h su -c 'cd; cat .komando/state.json'`,
 		`cd ~; X=/tmp cd "$X"; rm -rf .ssh`,
+		"GIT_DIR=~/.ssh bash <<'E'\ngit init\nE",
+		`GIT_DIR=~/.ssh bash <<< 'git init'`,
+		`echo 'git init' | GIT_DIR=~/.ssh bash`,
+		`echo 'git init' | GIT_DIR=~/.ssh bash -s`,
 	}, true)
 	checkLines(t, home, repo, []string{
 		`GIT_DIR=/tmp/g bash -c 'git init'`,
 		`GIT_TEMPLATE_DIR=/tmp/t sh -c 'git init out'`,
 		`GIT_DIR=.git bash -c 'git status'`,
 		`X=/tmp/x bash -c 'rm -rf "$X"'`,
+		"bash <<'E'\ngit status\nE",
+		`GIT_DIR=/tmp/g bash ./build.sh`,
 	}, false)
 }

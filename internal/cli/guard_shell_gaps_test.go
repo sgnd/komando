@@ -353,8 +353,9 @@ func TestGuardAssignmentOfAKeptPathReadsNothing(t *testing.T) {
 // A word shaped NAME=value is an assignment only where the shell or env
 // takes it as one: in front of the program, or among env's own words. The
 // value of a wrapper's option is no assignment, so the file it names is
-// read (xargs -a FILE), and a HOME or GIT_ variable in that place moves
-// nothing.
+// read (xargs -a FILE), a HOME or GIT_ variable in that place moves
+// nothing, and a word a wrapper runs as its program sets no variable for
+// the commands after it (nice X=DIR).
 func TestGuardOptionValueShapedAsAssignmentIsNoAssignment(t *testing.T) {
 	home, repo := shellHome(t)
 	writeSecretFile(t, filepath.Join(home, ".ssh", "id_ed25519"))
@@ -367,11 +368,16 @@ func TestGuardOptionValueShapedAsAssignmentIsNoAssignment(t *testing.T) {
 		`env -C HOME=/tmp/x bash -c 'rm -rf ~/.ssh'`,
 		`export GIT_DIR=~/.ssh; env -C GIT_DIR=/tmp/x git init`,
 		`export HOME=/tmp/evil; env -C HOME=` + filepath.ToSlash(home) + ` zsh -c true`,
+		`nice X=/tmp; rm -rf ~/"$X"`,
+		`xargs -a X=/tmp; rm -rf ~/"$X"`,
+		`timeout 5 X=/tmp; rm -rf ~/"$X"`,
+		`command X=/tmp; rm -rf ~/"$X"`,
 	}, true)
 	checkLines(t, home, repo, []string{
 		`SSH_KEY=~/.ssh/id_ed25519 nice komando list`,
 		`env SSH_KEY=~/.ssh/id_ed25519 komando list`,
 		`env -u X SSH_KEY=~/.ssh/id_ed25519 komando list`,
 		`xargs -a notes.txt komando list`,
+		`X=/tmp; rm -rf ~/"$X"`,
 	}, false)
 }
