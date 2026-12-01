@@ -113,6 +113,13 @@ func TestGuardFindsByThePlaceNotByTheText(t *testing.T) {
 		"function  f { komando list; }; HOME=/tmp/x f":                             true,
 		"eval 'f () { komando list; }'; HOME=/tmp/x f":                             true,
 		"f () { go test ./...; }; HOME=/tmp/x f":                                   false,
+		"\\f(){ komando list; }; HOME=/tmp/x f":                                    true,
+		"\\f(){ komando list; }; XDG_CONFIG_HOME=/tmp/x f":                         true,
+		"'f'(){ komando list; }; HOME=/tmp/x f":                                    true,
+		"\"f\"(){ komando list; }; HOME=/tmp/x f":                                  true,
+		"\\f () { komando list; }; HOME=/tmp/x f":                                  true,
+		"function \\f { komando list; }; HOME=/tmp/x f":                            true,
+		"function 'f' { komando list; }; HOME=/tmp/x f":                            true,
 	} {
 		d := checkTool(tcl, "Bash", map[string]any{"command": line}, home, repo)
 		if d.Deny != refused {

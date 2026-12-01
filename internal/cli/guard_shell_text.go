@@ -251,9 +251,10 @@ func runsScript(base string) (runs, child bool) {
 // a script now (runsScript), and in another process (child): by its
 // program's name, or by the values of a program named by a variable or a
 // command output ($SHELL, $S, "$(command -v bash)"); a value the guard
-// cannot know may be any shell. hidden says the shell is one komando's
-// reader of handed text does not see as one: named by a value, or behind
-// busybox or toybox.
+// cannot know may be any shell, but a lookup of an ownLanguage program
+// ("$(command -v python3)": lookedUp) is that program. hidden says the
+// shell is one komando's reader of handed text does not see as one: named
+// by a value, or behind busybox or toybox.
 func (v lineVars) runsScriptNow(cl *call, words []string, home, cwd string) (runs, child, hidden bool) {
 	r := readWrappers(words, nil)
 	if r.at < 0 {
@@ -268,6 +269,9 @@ func (v lineVars) runsScriptNow(cl *call, words []string, home, cwd string) (run
 	if !strings.ContainsAny(prog, "$`") && !strings.Contains(prog, unknownOutput) {
 		runs, child = runsScript(filepath.Base(prog))
 		return runs, child, hidden && runs
+	}
+	if name, ok := lookedUp(prog); ok && ownLanguage[name] {
+		return false, false, false
 	}
 	progs, known := v.expand(cl, prog, home, cwd)
 	if !known {
@@ -284,17 +288,25 @@ func (v lineVars) runsScriptNow(cl *call, words []string, home, cwd string) (run
 
 // fedShell says whether the simple command words runs a hidden shell
 // (runsScriptNow) that the guard can show to be a shell: by its name
-// behind busybox or toybox, by the values of the variable that names it,
-// or by the name its word ends in after the last /, before an unknown end
-// ("$(command -v bash)" ends in /bash: lookup). Only such a shell has the
-// text the line feeds it read as a shell's. A program the guard cannot
-// know is not: what it is fed is read as for any program komando's policy
-// does not see as a shell (python3 reading its own script on its input).
+// behind busybox or toybox, by the values of the variable that names it
+// (with a default, ${SHELL:-bash}: either one), or by the name its word
+// ends in after the last /, before an unknown end ("$(command -v bash)"
+// ends in /bash: lookup). Only such a shell has the text the line feeds it
+// read as a shell's. A program the guard cannot know is not: what it is
+// fed is read as for any program komando's policy does not see as a
+// shell (python3 reading its own script on its input).
 func (v lineVars) fedShell(cl *call, words []string, home, cwd string) bool {
 	if _, _, hidden := v.runsScriptNow(cl, words, home, cwd); !hidden {
 		return false
 	}
 	prog := words[readWrappers(words, nil).at]
+	if m := withDefault.FindStringSubmatch(prog); m != nil {
+		vals, known := v.expand(cl, "$"+m[1], home, cwd)
+		return known && slices.ContainsFunc(append(slices.Clone(vals), m[2]), func(p string) bool {
+			f := strings.Fields(p)
+			return len(f) > 0 && isShell(filepath.Base(f[0]))
+		})
+	}
 	if progs, known := v.expand(cl, prog, home, cwd); known {
 		return slices.ContainsFunc(progs, func(p string) bool {
 			f := strings.Fields(p)
@@ -304,6 +316,23 @@ func (v lineVars) fedShell(cl *call, words []string, home, cwd string) bool {
 	last := strings.TrimSuffix(prog[strings.LastIndexByte(prog, '/')+1:], unknownOutput)
 	return !strings.ContainsAny(last, "$`"+unknownOutput) && isShell(last)
 }
+
+// ownLanguage are the programs whose -c, -e or -r text is in a language
+// of their own, never a shell's: a lookup that names one runs no shell
+// text, as when it is named outright.
+var ownLanguage = map[string]bool{"python": true, "python2": true, "python3": true, "node": true, "nodejs": true, "ruby": true, "perl": true, "php": true}
+
+// lookedUp is the name of the program a word made of one lookup names
+// (outputText writes it so), and whether the word is one.
+func lookedUp(w string) (string, bool) {
+	name, ok := strings.CutPrefix(w, unknownOutput+"/")
+	name, end := strings.CutSuffix(name, unknownOutput)
+	return name, ok && end && name != "" && !strings.ContainsAny(name, "/$`"+unknownOutput)
+}
+
+// withDefault is a program word ${NAME:-WORD} or ${NAME-WORD} with a plain
+// WORD: NAME's value, or WORD when NAME is empty or unset.
+var withDefault = regexp.MustCompile(`^\$\{([A-Za-z_][A-Za-z0-9_]*):?-([^}$` + "`" + `'"\\]*)\}$`)
 
 // exported says whether the child of a command gets name's line value as
 // it is: the line surely exported it, or it was in the environment before

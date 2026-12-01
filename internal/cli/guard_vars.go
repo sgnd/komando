@@ -313,7 +313,7 @@ func outputText(cl *call, line string, s span, vars lineVars, depth int) string 
 		return v
 	}
 	if m := lookup.FindStringSubmatch(body); m != nil {
-		return unknownOutput + "/" + m[2] + unknownOutput
+		return unknownOutput + "/" + filepath.Base(m[3]) + unknownOutput
 	}
 	return unknownOutput + namedWords(body)
 }
@@ -323,7 +323,7 @@ func outputText(cl *call, line string, s span, vars lineVars, depth int) string 
 // a folder it cannot know, /NAME and an unknown end: a program word made
 // of it is known by its name ("$(command -v bash)" is bash: fedShell), and
 // a file it names stays one the guard cannot know (a write replaces NAME).
-var lookup = regexp.MustCompile(`^\s*(command\s+-v|which|type\s+-[pP]|whence\s+-p)\s+([A-Za-z0-9_.+-]+)\s*$`)
+var lookup = regexp.MustCompile(`^\s*(command\s+-v|which|type\s+-[pP]|whence\s+-p)(\s+--)?\s+([A-Za-z0-9_.+/-]+)\s*$`)
 
 // assignBefore is a line that ends in NAME=, where a command output that
 // follows is assigned, not split into words.

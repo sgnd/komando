@@ -170,6 +170,28 @@ var varsModelRows = []varsModelRow{
 	{`"$(cat interpreter.txt)" - <<< 'print(1)'`, "-", false},
 	{`P=python3; $P - <<< 'print(1)'`, "-", false},
 	{`S=bash; $S <<< '(rm -rf ~/.ssh)'`, "-", true},
+	// a variable with a shell for its default, and lookups written with --
+	// or a path, are shells the guard can name
+	{`${SHELL:-bash} <<< 'rm -rf ~/.ssh'`, "-", true},
+	{`"${SHELL:-/bin/sh}" <<< 'rm -rf ~/.ssh'`, "-", true},
+	{`${SHELL:-bash} <<< 'ls'`, "-", false},
+	{`${PYTHON:-python3} - <<< 'print(1)'`, "-", false},
+	{"\"$(command -v -- bash)\" <<'E'\nrm -rf ~/.ssh\nE", "-", true},
+	{`"$(command -v /bin/bash)" <<< 'rm -rf ~/.ssh'`, "-", true},
+	{`echo 'rm -rf ~/.ssh' | "$(type -p bash)"`, "-", true},
+	// -c and -e text of a lookup the guard shows is no shell is that
+	// program's own; a lookup it cannot place may be any shell
+	{`"$(command -v python3)" -c 'import sys; print(sys.version)'`, "-", false},
+	{`cat data.csv | "$(command -v python3)" -c 'import sys; print(len(sys.stdin.read()))'`, "-", false},
+	{`"$(command -v -- python3)" -c 'import sys; print(sys.version)'`, "-", false},
+	{`"$(which node)" -e 'console.log(process.version)'`, "-", false},
+	{`"$(command -v ruby)" -e 'puts(RUBY_VERSION)'`, "-", false},
+	{`"$(command -v perl)" -e 'print(join(",", @ARGV))' a b`, "-", false},
+	{`"$(command -v php)" -r 'echo(PHP_VERSION);'`, "-", false},
+	{`"$(command -v "$S")" -c 'rm -rf ~/.ssh'`, "-", true},
+	{`"$(command -v python3 | head -1)" -c 'rm -rf ~/.ssh'`, "-", true},
+	{`"$(command -v nice)" bash -c 'rm -rf ~/.ssh'`, "-", true},
+	{`"$(command -v bash)" -c '(rm -rf ~/.ssh)'`, "-", true},
 	// a shell named by a value or behind busybox reads what it is fed as a
 	// shell named outright does; ordinary pipes into programs named by a
 	// value or a command output

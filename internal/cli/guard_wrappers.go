@@ -356,6 +356,9 @@ func checkValuePrograms(cl *call, seg string, vars, child lineVars, home, cwd st
 	}
 	first := len(words) - len(args)
 	runs := []programRun{{[]string{anyProgram}, args, globs[first:], bare[first:], false}}
+	if name, ok := lookedUp(prog); ok && ownLanguage[name] {
+		runs[0].bases = []string{name} // "$(command -v python3)": python3's own words
+	}
 	progs, known := vars.expand(cl, prog, home, cwd)
 	if _, aliased := vars[aliasVar]; known && !aliased {
 		seps, _ := vars.separators()
