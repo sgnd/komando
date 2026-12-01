@@ -4,6 +4,7 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"unicode/utf8"
 )
 
 // globOptions are shell options that change what a glob matches: hidden
@@ -146,4 +147,149 @@ func arithEnd(line string, i int) int {
 		}
 	}
 	return len(line) - 1
+}
+
+// shellWords splits a simple command into words, removing quotes and
+// redirections' operators.
+func shellWords(s string) []string {
+	w, _ := shellWordsGlob(s)
+	return w
+}
+
+// shellWordsGlob is shellWords, and for each word whether the shell expands
+// it as a glob: it has *, ?, [ or a {a,b} list outside quotes. `cat .e*`
+// does, `grep -o '.*' f` and `cat ${HOME}/notes` do not.
+func shellWordsGlob(s string) ([]string, []bool) {
+	words, globs, _ := shellWordsFlags(s)
+	return words, globs
+}
+
+// shellWordsFlags is shellWordsGlob, and for each word whether it has a $,
+// a backquote or a command output outside quotes: the shell splits such a
+// value into more words.
+func shellWordsFlags(s string) (words []string, globs, bare []bool) {
+	var cur strings.Builder
+	var q rune
+	glob, brace, inWord, expands := false, false, false, false
+	flush := func() {
+		if cur.Len() > 0 || inWord {
+			words = append(words, cur.String())
+			globs = append(globs, glob || brace && strings.Contains(cur.String(), ","))
+			bare = append(bare, expands)
+			cur.Reset()
+		}
+		glob, brace, inWord, expands = false, false, false, false
+	}
+	escaped, redirect := false, false
+	for _, r := range s {
+		after := redirect
+		redirect = false
+		switch {
+		case escaped: // \x is a plain x, as in the shell: \" opens no quote
+			cur.WriteRune(r)
+			escaped = false
+		case r == '\\' && q != '\'':
+			escaped = true
+			inWord = true
+		case q != 0:
+			if r == q {
+				q = 0
+			} else {
+				cur.WriteRune(r)
+			}
+		case r == '\'' || r == '"':
+			q = r
+			inWord = true
+		case r == '&' && after: // >&FILE writes FILE; 2>&1 names no file
+		case r == ' ' || r == '\t' || r == '<' || r == '>':
+			redirect = r != ' ' && r != '\t'
+			flush()
+		default:
+			if strings.ContainsRune("*?[", r) {
+				glob = true
+			}
+			if r == '{' {
+				brace = true
+			}
+			expands = expands || r == '$' || r == '`' || string(r) == unknownOutput
+			cur.WriteRune(r)
+			inWord = true
+		}
+	}
+	flush()
+	return words, globs, bare
+}
+
+// dropRedirects is the simple command seg without its redirects (2>/dev/null,
+// >out, <in, <<<text, <<EOF): the words its program is given. A file
+// descriptor written right before the operator goes with it. No blank
+// follows the last word: in NAME="$(...) the segment ends inside a quote.
+func dropRedirects(seg string) string {
+	return strings.Join(rawWords(seg), " ")
+}
+
+// rawWords are the words of dropRedirects, quotes and all.
+func rawWords(seg string) []string {
+	spans := rawWordSpans(seg)
+	words := make([]string, len(spans))
+	for i, sp := range spans {
+		words[i] = seg[sp[0]:sp[1]]
+		if !utf8.ValidString(words[i]) {
+			words[i] = string([]rune(words[i])) // read rune by rune, as before
+		}
+	}
+	return words
+}
+
+// rawWordSpans are where the words of rawWords stand in seg, as the lexer
+// reads them: a word is placed in the line by these positions, never by a
+// search for its text, which a redirect's word may hold too.
+func rawWordSpans(seg string) [][2]int {
+	var spans [][2]int
+	var q byte
+	start := -1 // where the word being read starts; -1 before one does
+	escaped, skip, quoted := false, false, false
+	end := func(at int) {
+		if !skip && start >= 0 {
+			spans = append(spans, [2]int{start, at})
+		}
+		start, skip, quoted = -1, false, false
+	}
+	for i := 0; i < len(seg); i++ {
+		c, cur := seg[i], ""
+		if start >= 0 {
+			cur = seg[start:i]
+		} else if !strings.ContainsRune(" \t<>", rune(c)) {
+			start = i // a byte of the word: every case below but these keeps it
+		}
+		switch {
+		case escaped:
+			escaped = false
+		case c == '\\' && q != '\'':
+			escaped = true
+		case q != 0:
+			if c == q {
+				q = 0
+			}
+		case c == '\'' || c == '"':
+			q, quoted = c, true
+		case c == '<' || c == '>':
+			if !quoted && strings.Trim(cur, "0123456789") == "" || cur == "&" {
+				start = -1 // 2>, &>: part of the operator
+			} else {
+				end(i)
+			}
+			for i+1 < len(seg) && strings.IndexByte("<>&|!-", seg[i+1]) >= 0 {
+				i++
+			}
+			for i+1 < len(seg) && (seg[i+1] == ' ' || seg[i+1] == '\t') {
+				i++
+			}
+			skip = true // the operator's word
+		case c == ' ' || c == '\t':
+			end(i)
+		}
+	}
+	end(len(seg))
+	return spans
 }

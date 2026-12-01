@@ -24,15 +24,20 @@ import (
 // leaves them as they are, and so does this; a $(...) or `...` in "..."
 // starts over.
 func decodeDollarQuotes(line string) string {
+	return applyEdits(line, dollarQuotes(line))
+}
+
+// dollarQuotes are the edits of decodeDollarQuotes.
+func dollarQuotes(line string) []textEdit {
 	if !strings.Contains(line, "$'") && !strings.Contains(line, `$"`) {
-		return line
+		return nil
 	}
 	type frame struct {
 		q     byte
 		paren int
 		tick  bool
 	}
-	var b strings.Builder
+	var out []textEdit
 	var stack []frame
 	var q byte
 	paren := 0
@@ -47,15 +52,11 @@ func decodeDollarQuotes(line string) string {
 			if c == '\'' {
 				q = 0
 			}
-			b.WriteByte(c)
 		case c == '\\' && next != 0:
-			b.WriteByte(c)
-			b.WriteByte(next)
 			i++
 		case c == '$' && next == '(':
 			stack = append(stack, frame{q: q, paren: paren})
 			q, paren = 0, 0
-			b.WriteString("$(")
 			i++
 		case c == '`':
 			if n := len(stack); n > 0 && stack[n-1].tick && q == 0 {
@@ -64,18 +65,16 @@ func decodeDollarQuotes(line string) string {
 				stack = append(stack, frame{q: q, paren: paren, tick: true})
 				q, paren = 0, 0
 			}
-			b.WriteByte(c)
 		case q == '"':
 			if c == '"' {
 				q = 0
 			}
-			b.WriteByte(c)
 		case c == '$' && next == '\'':
 			dec, end := ansiC(line, i+2)
-			b.WriteString(shellQuote1(dec))
+			out = append(out, textEdit{start: i, end: end + 1, with: shellQuote1(dec)})
 			i = end
 		case c == '$' && next == '"':
-			// $"..." is "..."
+			out = append(out, textEdit{start: i, end: i + 1}) // $"..." is "..."
 		default:
 			switch c {
 			case '\'', '"':
@@ -89,10 +88,9 @@ func decodeDollarQuotes(line string) string {
 					q, paren, stack = stack[n-1].q, stack[n-1].paren, stack[:n-1]
 				}
 			}
-			b.WriteByte(c)
 		}
 	}
-	return b.String()
+	return out
 }
 
 // shellQuote1 is s in single quotes, always.
@@ -287,38 +285,44 @@ func outputEnd(line string, i int) (end, bodyEnd int) {
 // (outputValue), or else unknownOutput and the words the command names.
 // `cat $(echo ~)/.komando/state.json` reads ~/.komando/state.json.
 func withCommandOutput(cl *call, line string, vars lineVars) string {
-	return outputsIn(cl, line, vars, 0)
+	return applyEdits(line, outputEdits(cl, line, vars, 0))
 }
 
-func outputsIn(cl *call, line string, vars lineVars, depth int) string {
-	spans := commandOutputs(line)
-	if len(spans) == 0 {
-		return line
-	}
-	var b strings.Builder
-	at := 0
-	for _, s := range spans {
-		b.WriteString(line[at:s.start])
-		at = s.end
-		if depth >= 8 {
-			b.WriteString(unknownOutput)
-			continue
+// outputEdits are the edits of withCommandOutput, depth outputs deep.
+func outputEdits(cl *call, line string, vars lineVars, depth int) []textEdit {
+	var out []textEdit
+	for _, s := range commandOutputs(line) {
+		e := textEdit{start: s.start, end: s.end, with: unknownOutput}
+		if depth < 8 {
+			e.with = outputText(cl, line, s, vars, depth)
 		}
-		body := outputsIn(cl, s.body, vars, depth+1)
-		// NAME=$(...) is one word, however many blanks the output holds
-		assigned := !s.quoted && assignBefore.MatchString(line[:s.start])
-		if v, ok := outputValue(cl, body, s.quoted || assigned, vars); ok {
-			if assigned {
-				v = `"` + v + `"`
-			}
-			b.WriteString(v)
-			continue
-		}
-		b.WriteString(unknownOutput + namedWords(body))
+		out = append(out, e)
 	}
-	b.WriteString(line[at:])
-	return b.String()
+	return out
 }
+
+// outputText is what withCommandOutput writes for the output s of line.
+func outputText(cl *call, line string, s span, vars lineVars, depth int) string {
+	body := applyEdits(s.body, outputEdits(cl, s.body, vars, depth+1))
+	// NAME=$(...) is one word, however many blanks the output holds
+	assigned := !s.quoted && assignBefore.MatchString(line[:s.start])
+	if v, ok := outputValue(cl, body, s.quoted || assigned, vars); ok {
+		if assigned {
+			v = `"` + v + `"`
+		}
+		return v
+	}
+	if m := lookup.FindStringSubmatch(body); m != nil {
+		return unknownOutput + "/" + m[2]
+	}
+	return unknownOutput + namedWords(body)
+}
+
+// lookup is a command that prints where the program it names is: its path,
+// or for a builtin or a function its name. The guard writes its output as
+// a path in a folder it cannot know that ends in /NAME, so a program word
+// made of it is known by its name ("$(command -v bash)" is bash).
+var lookup = regexp.MustCompile(`^\s*(command\s+-v|which|type\s+-[pP]|whence\s+-p)\s+([A-Za-z0-9_.+-]+)\s*$`)
 
 // assignBefore is a line that ends in NAME=, where a command output that
 // follows is assigned, not split into words.

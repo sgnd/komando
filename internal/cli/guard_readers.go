@@ -397,7 +397,7 @@ func orcaNamesNoFile(args []string) bool {
 // that only print (printsOnly) and hand no word on through a pipe. Only a
 // plain line (plainShellLine) is narrowed; any other is returned whole.
 func lineForOthers(line, seg string) string {
-	segs, ends := shellCuts(line)
+	segs, ends, _ := shellCuts(line)
 	if !plainShellLine(line, segs, ends) {
 		return line
 	}

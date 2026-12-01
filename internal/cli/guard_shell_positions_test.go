@@ -1,0 +1,93 @@
+package cli
+
+import (
+	"math/rand"
+	"slices"
+	"strings"
+	"testing"
+)
+
+// positionLines are lines built from the bytes the guard's lexers read:
+// quotes, \, line breaks, $( and `, the command ends, redirects, $'...'
+// and here-documents.
+func positionLines(n int) []string {
+	parts := []string{"a", "b", " ", "'", `"`, `\`, "\n", "$(", ")", "`", ";", "|", "&", "<", ">", "<<<", "<<'E'\nx\nE\n", "<<E\n$(y)\nE\n", "$'\\x41'", `$"z"`, "2>", "\\\n", "é", "\xff"}
+	r := rand.New(rand.NewSource(8))
+	lines := make([]string, n)
+	for i := range lines {
+		var b strings.Builder
+		for k := r.Intn(14); k >= 0; k-- {
+			b.WriteString(parts[r.Intn(len(parts))])
+		}
+		lines[i] = b.String()
+	}
+	return lines
+}
+
+// Each command shellCuts gives stands in the line where it says it starts,
+// so a command is placed by that position and never by a search for its
+// text, which an earlier command or a redirect's word may hold too.
+func TestGuardShellCutsPlaceEachCommand(t *testing.T) {
+	for _, line := range append(positionLines(3000), "<<< 'x # $S' $S", "a && a", "a 'b", "$((1+2))") {
+		segs, _, starts := shellCuts(line)
+		if len(starts) != len(segs) {
+			t.Fatalf("shellCuts(%q): %d starts for %d commands", line, len(starts), len(segs))
+		}
+		for k, seg := range segs {
+			if s := starts[k]; s < 0 || s+len(seg) > len(line) || line[s:s+len(seg)] != seg {
+				t.Errorf("shellCuts(%q): command %d %q is not at %d", line, k, seg, starts[k])
+			}
+		}
+	}
+}
+
+// Each word rawWords gives stands in the command where rawWordSpans says,
+// and a redirect's word is no word: a here-string before the program that
+// holds a copy of the program's word is not taken for it.
+func TestGuardRawWordsPlaceEachWord(t *testing.T) {
+	for _, seg := range positionLines(3000) {
+		words, spans := rawWords(seg), rawWordSpans(seg)
+		if len(words) != len(spans) {
+			t.Fatalf("rawWords(%q) = %q, %d spans", seg, words, len(spans))
+		}
+		for i, sp := range spans {
+			if w := seg[sp[0]:sp[1]]; w != words[i] && string([]rune(w)) != words[i] {
+				t.Errorf("rawWords(%q)[%d] = %q, at %v stands %q", seg, i, words[i], sp, w)
+			}
+		}
+	}
+	seg := "<<< 'rm -rf ~ # $SHELL' $SHELL"
+	if got := rawWordSpans(seg); !slices.Equal(got, [][2]int{{24, 30}}) {
+		t.Errorf("rawWordSpans(%q) = %v, want the program at [24 30]", seg, got)
+	}
+}
+
+// A span of the line the guard reads (prepareLine) is placed in the raw
+// line by the edits that made it: across a line join, a decoded $'...',
+// and a quoted here-document body before it.
+func TestGuardPreparedLinePlacesASpanInTheRawLine(t *testing.T) {
+	for _, c := range []struct {
+		raw, word, want string
+	}{
+		{"echo x | $SH\\\nELL -s", "$SHELL", "$SH\\\nELL"},
+		{"git log | \"${PAGER:-less}\" \\\n-R", "-R", "-R"},
+		{"$'\\x62ash' <<< x", "'bash'", "$'\\x62ash'"},
+		{"cat <<'E'\n$SHELL\nE\n$SHELL <<< x", "$SHELL", "$SHELL"},
+		{"<<'E' $SHELL\nrm -rf ~ # $SHELL\nE", "$SHELL", "$SHELL"},
+		{`echo $"a" $SHELL`, "$SHELL", "$SHELL"},
+	} {
+		p := prepareLine(c.raw)
+		if want := decodeDollarQuotes(joinContinuedLines(stripQuotedHeredocs(c.raw))); p.text != want {
+			t.Fatalf("prepareLine(%q) = %q, want %q", c.raw, p.text, want)
+		}
+		at := strings.LastIndex(p.text, c.word) // the last copy: the word the case is about
+		s, e := p.rawSpan(at, at+len(c.word))
+		if c.raw[s:e] != c.want {
+			t.Errorf("prepareLine(%q): %q at %d stands at %d:%d, %q in the raw line; want %q", c.raw, c.word, at, s, e, c.raw[s:e], c.want)
+		}
+		// the raw line with the word written as sh reads as the line with it written so
+		if got, want := prepareLine(applyEdits(c.raw, p.rawEdits([]textEdit{{at, at + len(c.word), "sh"}}))).text, p.text[:at]+"sh"+p.text[at+len(c.word):]; got != want {
+			t.Errorf("prepareLine(%q) with %q as sh = %q, want %q", c.raw, c.word, got, want)
+		}
+	}
+}

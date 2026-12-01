@@ -139,7 +139,37 @@ var varsModelRows = []varsModelRow{
 	{"$SHELL <<'E'\nrm -rf ~/.ssh\nE", "-", true},
 	{"busybox sh <<'E'\nls\nE", "-", false},
 	{`X=/tmp; echo 'rm -rf ~/"$X"' | $SHELL`, "empty", true},
-	{`echo 'rm -rf ~/.ssh' | "$(command -v cat)"`, "a program the guard cannot name, fed a removal", true},
+	{`echo 'rm -rf ~/.ssh' | "$(command -v cat)"`, "cat prints it", false},
+	{`echo 'rm -rf ~/.ssh' | "$(command -v bash)"`, "-", true},
+	// each word of a hidden shell is placed by the lexer's positions: a
+	// here-string or here-document before the program, or one holding a
+	// copy of its word, is the text it is fed; a line join inside the
+	// command moves nothing
+	{`<<< 'rm -rf ~/.ssh # $SHELL' $SHELL`, "-", true},
+	{`<<< 'rm -rf ~/.ssh; $SHELL' $SHELL`, "-", true},
+	{`<<< 'rm -rf ~ # $SHELL' $SHELL`, "-", true},
+	{`<<< 'rm -rf ~/.ssh # busybox sh' busybox sh`, "-", true},
+	{`<<< 'ls # $SHELL' $SHELL`, "-", false},
+	{"<<'E' $SHELL\nrm -rf ~/.ssh # $SHELL\nE", "-", true},
+	{"echo 'rm -rf ~/.ssh' | $SHELL \\\n-s", "-", true},
+	{"echo ls | $SHELL \\\n-s", "-", false},
+	{"git log | \"${PAGER:-less}\" \\\n-R", "-", false},
+	// a shell named by a command output that looks it up is that shell,
+	// and its quoted here-document is read
+	{"\"$(command -v bash)\" <<'E'\nrm -rf ~\nE", "-", true},
+	{"\"$(which bash)\" <<'E'\nrm -rf ~/.ssh\nE", "-", true},
+	{"$(command -v bash) <<'E'\nrm -rf ~\nE", "-", true},
+	{"\"$(command -v bash)\" <<'E'\nls\nE", "-", false},
+	{`"$(command -v bash)" <<< '(rm -rf ~/.ssh)'`, "-", true},
+	// only a program the guard can show to be a shell has its fed text read
+	// as a shell's: python3, and a program it cannot know, are not
+	{`"$(command -v python3)" - <<< 'print(1)'`, "-", false},
+	{"\"$(command -v python3)\" - <<EOF\nprint(\"$HOME\")\nEOF", "-", false},
+	{"$PYTHON - <<'EOF'\nprint(1)\nEOF", "-", false},
+	{`$PYTHON - <<< 'print(1)'`, "-", false},
+	{`"$(cat interpreter.txt)" - <<< 'print(1)'`, "-", false},
+	{`P=python3; $P - <<< 'print(1)'`, "-", false},
+	{`S=bash; $S <<< '(rm -rf ~/.ssh)'`, "-", true},
 	// a shell named by a value or behind busybox reads what it is fed as a
 	// shell named outright does; ordinary pipes into programs named by a
 	// value or a command output
@@ -207,6 +237,7 @@ func TestGuardVariablesFollowTheModel(t *testing.T) {
 	t.Setenv("KZP", "/tmp") // a name the environment holds, as TMPDIR or USER
 	t.Setenv("SHELL", "/bin/zsh")
 	t.Setenv("PAGER", "") // unset: a program the guard cannot name
+	t.Setenv("PYTHON", "")
 	for _, r := range varsModelRows {
 		d := checkTool(tcl, "Bash", map[string]any{"command": r.line}, home, repo)
 		switch {

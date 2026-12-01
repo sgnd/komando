@@ -13,9 +13,9 @@ import (
 // checkShellIn is checkShell for a line run depth shells, evals or command
 // outputs deep, where outer's variables are set: a shell's -c script, or
 // eval's.
-func checkShellIn(cl *call, line, home, cwd string, depth int, outer lineVars) guardDecision {
-	raw := line
-	line = decodeDollarQuotes(joinContinuedLines(stripQuotedHeredocs(line)))
+func checkShellIn(cl *call, raw, home, cwd string, depth int, outer lineVars) guardDecision {
+	prep := prepareLine(raw)
+	line := prep.text
 	if d := checkWholeLine(line); d.Deny {
 		return d
 	}
@@ -24,12 +24,13 @@ func checkShellIn(cl *call, line, home, cwd string, depth int, outer lineVars) g
 	}
 	vars := startVars(line, outer)
 	// each word with a command output in it is checked whole: splitShell
-	// below cuts it where the command starts
-	if in := withCommandOutput(cl, line, vars); in != line {
+	// below cuts it where the command starts. The copy is made in the raw
+	// line, so the bodies of its quoted here-documents go with it.
+	if outs := outputEdits(cl, line, vars, 0); applyEdits(line, outs) != line {
 		if depth >= guardDepth {
 			return tooDeep()
 		}
-		if d := checkShellIn(cl, in, home, cwd, depth+1, vars); d.Deny {
+		if d := checkShellIn(cl, applyEdits(raw, prep.rawEdits(outs)), home, cwd, depth+1, vars); d.Deny {
 			if d.named && !strings.Contains(d.Reason, komandoValueHint) {
 				d.Reason += komandoValueHint // the command output is an expansion the nested check cannot see
 			}
@@ -53,17 +54,16 @@ func checkShellIn(cl *call, line, home, cwd string, depth int, outer lineVars) g
 	if cdMayRepeat(line) {
 		dirs = addDir(dirs, lostDir)
 	}
-	end, feeds := 0, &feedReader{raw: raw} // the hidden shells fed text, read as sh at the end
-	for _, seg := range splitShell(line) {
+	feeds := &feedReader{prep: prep, raw: raw} // the hidden shells fed text, read as sh at the end
+	segs, _, starts := shellCuts(line)
+	for k, seg := range segs {
 		if len(dirs) > maxDirs { // a command runs after them: one check for each folder is too many
 			return deny("the line moves between folders in more ways than komando's guard follows (more than %d); run its commands as separate lines", maxDirs)
 		}
-		if at := strings.Index(line[end:], seg); at >= 0 {
-			end += at + len(seg)
-		}
+		end := starts[k] + len(seg)
 		mwords, _ := shellWordsGlob(dropRedirects(seg))
 		inFront.addShellPrefix(cl, mwords, vars, home, oneDir(dirs))
-		if d := feeds.add(cl, line, seg, end, mwords, vars, home, oneDir(dirs)); d.Deny {
+		if d := feeds.add(cl, line, seg, starts[k], mwords, vars, home, oneDir(dirs)); d.Deny {
 			return d
 		}
 		vars.aliasesFrom(line, end-len(seg))
@@ -612,85 +612,62 @@ func runsFile(rest, f string) bool {
 	return false
 }
 
-// hiddenFeed is seg, a shell komando's reader of handed text does not see
-// as one (runsScriptNow's hidden: named by a value, or behind busybox or
-// toybox) that reads its script from its input while the line hands it
-// text there (a here-document, a here-string, a pipe), with its program
-// written as sh and busybox or toybox left out: the text it is fed is then
-// read as for a shell named outright (feedReader). ok is false for any
-// other command; fed is "" when the guard cannot place the words in seg.
-// seg is the command of line that ends at line[end:], words its words.
-func hiddenFeed(cl *call, line, seg string, end int, words []string, vars lineVars, home, cwd string) (fed string, ok bool) {
-	_, _, hidden := vars.runsScriptNow(cl, words, home, cwd)
-	if !hidden {
-		return "", false
+// hiddenFeed reads the command seg, which starts at line[start:] and has
+// the words words: when it is a hidden shell the guard can show to be a
+// shell (fedShell) that reads its script from its input while the line
+// hands it text there (a here-document, a here-string, a pipe), edits are
+// the edits of seg that write its program as sh and leave busybox and
+// toybox out: the text it is fed is then read as for a shell named
+// outright (feedReader). Each word is placed by the lexer's positions
+// (rawWordSpans). ok is false for any other command; edits is nil when the
+// guard cannot place its words.
+func hiddenFeed(cl *call, line, seg string, start int, words []string, vars lineVars, home, cwd string) (edits []textEdit, ok bool) {
+	if !vars.fedShell(cl, words, home, cwd) {
+		return nil, false
 	}
 	if _, args := program(words); !interactiveShell(args) {
-		return "", false // a -c text or a script file: read as such
+		return nil, false // a -c text or a script file: read as such
 	}
-	before := strings.TrimRight(line[:max(0, end-len(seg))], " \t")
+	before := strings.TrimRight(line[:start], " \t")
 	piped := strings.HasSuffix(before, "|") && !strings.HasSuffix(before, "||")
 	if !piped && !strings.Contains(seg, "<<") {
-		return "", false
+		return nil, false
 	}
-	raw := rawWords(dropRedirects(seg))
+	spans := rawWordSpans(seg)
 	at := readWrappers(words, nil).at
-	if len(raw) != len(words) || at < 0 {
-		return "", true
+	if len(spans) != len(words) || at < 0 {
+		return nil, true
 	}
-	var b strings.Builder
-	cur := 0
-	for i, tok := range raw {
-		k := strings.Index(seg[cur:], tok)
-		if k < 0 {
-			return "", true
-		}
-		b.WriteString(seg[cur : cur+k])
+	for i, sp := range spans[:at+1] {
 		switch base := filepath.Base(words[i]); {
 		case i == at:
-			b.WriteString("sh")
-		case i < at && (base == "busybox" || base == "toybox"):
-		default:
-			b.WriteString(tok)
+			edits = append(edits, textEdit{start: sp[0], end: sp[1], with: "sh"})
+		case base == "busybox" || base == "toybox":
+			edits = append(edits, textEdit{start: sp[0], end: sp[1]})
 		}
-		cur += k + len(tok)
 	}
-	b.WriteString(seg[cur:])
-	return b.String(), true
+	return edits, true
 }
 
-// feedEdit is where a hidden shell's command stands in a raw line, and
-// its text as hiddenFeed gives it.
-type feedEdit struct {
-	start, end int
-	text       string
-}
-
-// feedReader collects the hidden shells of the raw line raw that the line
-// feeds text (hiddenFeed), each placed in raw after the one before, and
-// reads the line with them written as sh (check).
+// feedReader collects the hidden shells of a line that it feeds text
+// (hiddenFeed) and reads the raw line raw with each written as sh (check).
+// prep places each edit of the line read (prep.text) in raw.
 type feedReader struct {
-	raw    string
-	rawEnd int
-	edits  []feedEdit
+	prep  preparedLine
+	raw   string
+	edits []textEdit
 }
 
-// add places the command seg of line (ending at line[end:], words its
-// words) in raw, and keeps it when it is a hidden shell fed text; one the
+// add keeps the edits of the command seg of line, which starts at
+// line[start:], when it is a hidden shell fed text; one whose words the
 // guard cannot place is refused.
-func (f *feedReader) add(cl *call, line, seg string, end int, words []string, vars lineVars, home, cwd string) guardDecision {
-	at := strings.Index(f.raw[f.rawEnd:], seg)
-	if at >= 0 {
-		at += f.rawEnd
-		f.rawEnd = at + len(seg)
-	}
-	fed, ok := hiddenFeed(cl, line, seg, end, words, vars, home, cwd)
-	switch {
-	case !ok:
-	case fed == "" || at < 0:
+func (f *feedReader) add(cl *call, line, seg string, start int, words []string, vars lineVars, home, cwd string) guardDecision {
+	edits, ok := hiddenFeed(cl, line, seg, start, words, vars, home, cwd)
+	if ok && edits == nil {
 		return deny("the line hands text to a shell that komando's guard does not read as one (behind busybox or toybox, or named by a variable or a command output), in a form it cannot place; run the shell by its name, or give the text with -c")
-	default:
-		f.edits = append(f.edits, feedEdit{at, at + len(seg), fed})
+	}
+	for _, e := range edits {
+		f.edits = append(f.edits, textEdit{start: start + e.start, end: start + e.end, with: e.with})
 	}
 	return allow()
 }
@@ -701,10 +678,5 @@ func (f *feedReader) check(cl *call, home, cwd string, depth int, vars lineVars,
 	if f.edits == nil {
 		return allow()
 	}
-	line := f.raw
-	for i := len(f.edits) - 1; i >= 0; i-- {
-		e := f.edits[i]
-		line = line[:e.start] + e.text + line[e.end:]
-	}
-	return checkHandedText(cl, line, home, cwd, depth, vars, own)
+	return checkHandedText(cl, applyEdits(f.raw, f.prep.rawEdits(f.edits)), home, cwd, depth, vars, own)
 }

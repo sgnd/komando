@@ -282,6 +282,29 @@ func (v lineVars) runsScriptNow(cl *call, words []string, home, cwd string) (run
 	return runs, child, runs
 }
 
+// fedShell says whether the simple command words runs a hidden shell
+// (runsScriptNow) that the guard can show to be a shell: by its name
+// behind busybox or toybox, by the values of the variable that names it,
+// or by the name its word ends in after the last / ("$(command -v bash)"
+// ends in /bash: lookup). Only such a shell has the text the line feeds it
+// read as a shell's. A program the guard cannot know is not: what it is
+// fed is read as for any program komando's policy does not see as a
+// shell (python3 reading its own script on its input).
+func (v lineVars) fedShell(cl *call, words []string, home, cwd string) bool {
+	if _, _, hidden := v.runsScriptNow(cl, words, home, cwd); !hidden {
+		return false
+	}
+	prog := words[readWrappers(words, nil).at]
+	if progs, known := v.expand(cl, prog, home, cwd); known {
+		return slices.ContainsFunc(progs, func(p string) bool {
+			f := strings.Fields(p)
+			return len(f) > 0 && isShell(filepath.Base(f[0]))
+		})
+	}
+	last := prog[strings.LastIndexByte(prog, '/')+1:]
+	return !strings.ContainsAny(last, "$`"+unknownOutput) && isShell(last)
+}
+
 // exported says whether the child of a command gets name's line value as
 // it is: the line surely exported it, or it was in the environment before
 // (the shell exports such a name itself).

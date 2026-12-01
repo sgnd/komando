@@ -23,7 +23,7 @@ func TestGuardShellCutsAtACommandOutput(t *testing.T) {
 		// a $( outside quotes leaves no open one behind for a later "..."
 		{`echo $(a) "b)c"`, []string{"echo ", "a", ` "b)c"`}, "$)\x00"},
 	} {
-		segs, ends := shellCuts(c.line)
+		segs, ends, _ := shellCuts(c.line)
 		if !slices.Equal(segs, c.segs) || string(ends) != c.ends {
 			t.Errorf("shellCuts(%q) = %q, %q; want %q, %q", c.line, segs, string(ends), c.segs, c.ends)
 		}
