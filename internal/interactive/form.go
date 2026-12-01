@@ -123,9 +123,14 @@ func (f *Form) Key(k term.Key) (Result, Answers) {
 		if x := f.Field(); f.more == nil && x.Rows == nil && x.Key != "" && f.text[x.Key] == "" && x.Default != nil {
 			f.text[x.Key] = x.Default(f.answers(f.cur)) // Tab keeps the default, as Enter on an empty field does
 		}
+		if !f.leave() {
+			return Stay, nil
+		}
 		return f.step(1)
 	case term.KeyBackTab:
-		f.back()
+		if f.leave() {
+			f.back()
+		}
 		return Stay, nil
 	}
 	if f.more != nil {
@@ -205,8 +210,13 @@ func (f *Form) textKey(k term.Key) (Result, Answers) {
 	case term.KeyClear:
 		f.text[key] = ""
 	case term.KeyUp:
-		f.back()
+		if f.leave() {
+			f.back()
+		}
 	case term.KeyDown:
+		if !f.leave() {
+			return Stay, nil
+		}
 		return f.step(1)
 	case term.KeyEnter:
 		x := f.Field()
@@ -323,7 +333,7 @@ func (f *Form) Resize(width, height int) {
 // (the newest, or how many are above it).
 func (f *Form) fit(l *List) {
 	if f.h > 0 {
-		l.Resize(f.w, f.h-2)
+		l.Resize(f.w, f.h-3) // the heading, one row free, one line of the answers above
 	}
 }
 
@@ -404,6 +414,17 @@ func (f *Form) offerMore() {
 // finish ends the form, unless a shown required field has no answer:
 // then it goes back to that field.
 func (f *Form) finish() (Result, Answers) {
+	for i := range f.fields { // every answer again, whatever way it came in
+		if !f.shown(i) {
+			continue
+		}
+		if p := f.settle(i); p != "" {
+			f.more = nil
+			f.enter(i)
+			f.problem = p
+			return Stay, nil
+		}
+	}
 	for i, x := range f.fields {
 		if f.needs(i) && f.shown(i) && f.value(x) == "" {
 			f.more = nil
@@ -484,4 +505,40 @@ func rowLabel(rows []Row, v string) string {
 		}
 	}
 	return v
+}
+
+// leave runs the clean-up and the check of the typed field being left, as
+// Enter does, before any key moves away from it (Tab, Down, Shift-Tab,
+// Up): false keeps the person on it, with the reason. No way out of a
+// field skips them (second read, N1).
+func (f *Form) leave() bool {
+	if f.more != nil || f.cur >= len(f.fields) {
+		return true
+	}
+	if p := f.settle(f.cur); p != "" {
+		f.problem = p
+		return false
+	}
+	return true
+}
+
+// settle cleans field i's typed answer (a password pasted into an address
+// comes out) and says why the answer is refused, or "". A picked row was
+// checked when it was taken.
+func (f *Form) settle(i int) string {
+	x := f.fields[i]
+	if x.Rows != nil {
+		return ""
+	}
+	t := f.text[x.Key]
+	if x.Clean != nil {
+		if c, found := x.Clean(t); found {
+			t, f.text[x.Key] = c, c
+			f.notice = "a password was in it: komando took it out and kept nothing"
+		}
+	}
+	if t == "" || x.Check == nil {
+		return ""
+	}
+	return x.Check(f.answers(i), t)
 }

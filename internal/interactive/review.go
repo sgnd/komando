@@ -8,7 +8,14 @@ import "github.com/sgnd/komando/internal/cli/kit/term"
 type Review struct {
 	lines []string
 	tier  string
+	h     int // the window's rows, once Resize said it; 0: not known
+	top   int // the first line shown of a line too tall for the window
 }
+
+// Resize says how many rows the window has: a review taller than that
+// scrolls its middle, and Run this?, the command's first words and the
+// keys stay on the screen.
+func (r *Review) Resize(_, height int) { r.h = height }
 
 // NewReview shows lines, each the words after komando (an add form has
 // the add, then the test), and tier, what running them does in words
@@ -25,6 +32,10 @@ func (r *Review) Key(k term.Key) Result {
 		return Back
 	case term.KeyInterrupt:
 		return Quit
+	case term.KeyDown, term.KeyPageDown:
+		r.top++
+	case term.KeyUp, term.KeyPageUp:
+		r.top = max(0, r.top-1)
 	}
 	return Stay
 }

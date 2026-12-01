@@ -209,6 +209,8 @@ func (s *session) fill(spec FormSpec) ([]string, error) {
 			continue
 		}
 		rv := NewReview(line.Tier, line.Shown...)
+		s.fit = func() { rv.Resize(s.w, s.h) }
+		s.fit()
 		for a != nil {
 			k, err := s.key(func() []string { return DrawReview(rv, s.style()) })
 			if err != nil {
@@ -222,6 +224,8 @@ func (s *session) fill(spec FormSpec) ([]string, error) {
 					return nil, errBack
 				}
 				form.Reopen("")
+				s.fit = func() { form.Resize(s.w, s.h) }
+				s.fit()
 				a = nil
 			case Quit:
 				return nil, ErrStop

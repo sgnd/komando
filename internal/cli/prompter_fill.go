@@ -97,6 +97,10 @@ func promptFill(cl *call, args []string) ([]string, error) {
 	if len(f.missing) == 0 {
 		return args, nil
 	}
+	// something is still asked: that line was not the one on the review, so
+	// the review is no yes for it; Run it? is asked, and the audit says so
+	// (second read, N2)
+	cl.screenReviewed = false
 	if f.h.says != "" { // the command only says it cannot: no server to pick, no Run it?
 		fmt.Fprintln(promptW(cl), f.h.says)
 		return nil, errPromptCancel

@@ -1,0 +1,11 @@
+Run this?
+  $ komando database postgres query app-db 'select orders.customer_id, 
+    orders.customer_id, orders.customer_id, orders.customer_id, 
+    orders.customer_id, orders.customer_id, orders.customer_id, 
+    orders.customer_id, orders.customer_id, orders.customer_id, 
+    orders.customer_id, orders.customer_id, orders.customer_id, 
+    orders.customer_id, orders.customer_id, orders.customer_id, 
+    orders.customer_id, orders.customer_id, orders.customer_id, 
+    orders.customer_id, orders.customer_id, orders.customer_id, 
+^[[2m  2 more lines below: ↓ to read them^[[0m
+↑↓ read | Enter run | Esc back to the form | Ctrl-C quit

@@ -11,6 +11,9 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/spf13/cobra"
+	"github.com/spf13/pflag"
+
 	"github.com/sgnd/komando/internal/out"
 	"github.com/sgnd/komando/internal/store"
 )
@@ -160,4 +163,119 @@ func formUnprotected(cmds [][]string) string {
 		return ""
 	}
 	return "not protected yet: run `komando cluster kubernetes edit NAME --protected` for each of: " + strings.Join(names, ", ")
+}
+
+// The checks a line built on the interactive screen passes before the
+// review draws it and a child process gets it: no approval flag, no value
+// read as a flag, no password (design note 3.1 and 3.3).
+
+// screenFlagProblem checks the words before --: none is an approval flag
+// (a decision a screen never makes, S-7.6), and each that starts with - is
+// --name=value or --name, one flag. A value read from a server (a database
+// named --allow-dangerous) is never a word of its own.
+func screenFlagProblem(words []string) string {
+	head := screenHead(words)
+	if carriesApproval(head) {
+		return "komando never adds --yes, --allow-dangerous or --reveal here: the command asks you itself"
+	}
+	for _, w := range head {
+		if strings.HasPrefix(w, "-") && !strings.HasPrefix(w, "--") {
+			return w + " would be read as a flag"
+		}
+	}
+	return ""
+}
+
+// screenJoinFlags writes each flag value of an add form's line inside its
+// flag's word (--via=jump1, not --via jump1), as the command forms do, and
+// says why the line cannot be shown when a word before -- that starts with
+// - is not a flag of its command. A value typed or picked on the form
+// (notes that read --yes, a saved name that starts with -) is then never a
+// word of its own, so it can never be read as a flag (Audit I-1).
+func screenJoinFlags(cl *call, words []string) ([]string, string) {
+	root := newRootFor(cl, words)
+	cmd, _, err := root.Find(words)
+	if err != nil || cmd == root {
+		return nil, "these answers make no command"
+	}
+	head := screenHead(words)
+	joined := make([]string, 0, len(words))
+	for i := 0; i < len(head); i++ {
+		w := head[i]
+		if !strings.HasPrefix(w, "-") {
+			joined = append(joined, w)
+			continue
+		}
+		f, value, hasValue := screenFlagOf(cmd, w)
+		if f == nil {
+			return nil, w + " would be read as a flag"
+		}
+		w = "--" + f.Name
+		switch {
+		case hasValue:
+			w += "=" + value
+		case f.NoOptDefVal == "": // a flag that takes a value: the next word is it
+			if i+1 >= len(head) {
+				return nil, w + " has no value"
+			}
+			i++
+			w += "=" + head[i]
+		}
+		joined = append(joined, w)
+	}
+	return append(joined, words[len(head):]...), ""
+}
+
+// screenFlagOf is the flag of cmd that the word w names (--name,
+// --name=value, or the one letter -n), with the value written in the word.
+// nil: w is no flag of cmd.
+func screenFlagOf(cmd *cobra.Command, w string) (f *pflag.Flag, value string, hasValue bool) {
+	lookup := func(long string, short bool) *pflag.Flag {
+		for _, fs := range []*pflag.FlagSet{cmd.Flags(), cmd.InheritedFlags()} {
+			if short {
+				if f := fs.ShorthandLookup(long); f != nil {
+					return f
+				}
+			} else if f := fs.Lookup(long); f != nil {
+				return f
+			}
+		}
+		return nil
+	}
+	if long, ok := strings.CutPrefix(w, "--"); ok {
+		name, value, hasValue := strings.Cut(long, "=")
+		return lookup(name, false), value, hasValue
+	}
+	short := strings.TrimPrefix(w, "-")
+	if len(short) != 1 { // -abc: letters run together, never written by a form
+		return nil, "", false
+	}
+	return lookup(short, true), "", false
+}
+
+// screenSecretWord says why words cannot be shown or run when one before
+// -- holds a password (user:password@host, or a URL with one), or "". A
+// secret is refused at its field; this is the last check before the
+// review draws the line and a child process gets it (second read, N1).
+func screenSecretWord(words []string) string {
+	for _, w := range screenHead(words) {
+		v := w
+		if strings.HasPrefix(w, "--") {
+			if _, val, ok := strings.Cut(w, "="); ok {
+				v = val
+			}
+		}
+		if _, found := pastedSecret(v); found {
+			return "a password is in it: komando asks for it itself, hidden, and never puts it on a line"
+		}
+	}
+	return ""
+}
+
+// screenHead is the words before --: the rest is another program's.
+func screenHead(words []string) []string {
+	if i := slices.Index(words, "--"); i >= 0 {
+		return words[:i]
+	}
+	return words
 }
