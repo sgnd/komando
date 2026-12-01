@@ -270,3 +270,18 @@ func TestGuardHookRefusesSSHWriteForms(t *testing.T) {
 		}
 	}
 }
+
+// A git option that takes a value, written as the last word, has no value:
+// the check reads no word past the end and lets the line through (git itself
+// stops with a usage error).
+func TestGuardGitOptionAsTheLastWord(t *testing.T) {
+	home, repo := guardLineHome(t)
+	var lines []string
+	for _, o := range []string{"-C", "-c", "--git-dir", "--work-tree", "--namespace", "--config-env", "--super-prefix"} {
+		lines = append(lines, "git "+o, "git --no-pager "+o)
+		if got := gitSubcommand([]string{o}); got != 1 {
+			t.Errorf("gitSubcommand([%s]) = %d, want 1", o, got)
+		}
+	}
+	checkLines(t, home, repo, lines, false)
+}

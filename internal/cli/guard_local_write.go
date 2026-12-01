@@ -560,7 +560,7 @@ func gitWrites(args []string) (files, dirs []int) {
 			dirs = append(dirs, i)
 		case strings.HasPrefix(a, "--work-tree="):
 			tree = append(tree, i)
-		case a == "-c" || a == "--namespace":
+		case (a == "-c" || a == "--namespace") && i+1 < len(args):
 			i++
 		}
 	}

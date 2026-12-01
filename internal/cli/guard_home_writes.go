@@ -258,7 +258,7 @@ func gitSubcommand(args []string) int {
 			i++
 		}
 	}
-	return i
+	return min(i, len(args)) // an option with its value missing is the last word
 }
 
 // gitConfigValued are git config's options that take the next word.
