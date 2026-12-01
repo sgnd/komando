@@ -8,10 +8,10 @@ import (
 	"github.com/sgnd/komando/internal/policy"
 )
 
-// The exec rules for docker text stop on the same condition as the docker
-// area's own rating, until that area is removed. Exec is left out on
-// purpose: through exec, the command it runs in the container is checked.
-func TestDockerRatingMatchesDockerArea(t *testing.T) {
+// The exec rules for docker text stop on the same condition as the rating
+// of `cluster swarm raw` (classifyDocker). Exec is left out on purpose:
+// through exec, the command it runs in the container is checked.
+func TestDockerRatingMatchesSwarmRaw(t *testing.T) {
 	for _, c := range []string{
 		"rm web", "rm -f web api", "rmi nginx", "container rm web", "image rm x", "volume rm d", "network rm n",
 		"service rm a", "stack rm s", "node rm n", "secret rm s", "config rm c", "plugin rm p", "start rm",
@@ -35,7 +35,7 @@ func TestDockerRatingMatchesDockerArea(t *testing.T) {
 		area := classifyDocker(args) == driver.RiskDestructive
 		rated := policy.DockerRating(args) != ""
 		if area != rated {
-			t.Errorf("docker %s: docker area destructive=%v, exec rule %q", c, area, policy.DockerRating(args))
+			t.Errorf("docker %s: swarm raw destructive=%v, exec rule %q", c, area, policy.DockerRating(args))
 		}
 	}
 }

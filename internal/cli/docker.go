@@ -57,7 +57,7 @@ func dockerErr(msg string, code int) *out.Error {
 	case dockerNotFound.MatchString(msg):
 		return out.Errf(out.ExitNotFound, "DOCKER_OBJECT_NOT_FOUND", "list what exists with `komando host ssh exec TARGET --read-only -- docker ps -a` or `komando cluster swarm raw NAME -- service ls`", "%s", firstLine(msg))
 	case strings.Contains(msg, "permission denied") && strings.Contains(msg, "docker.sock"):
-		return out.Errf(out.ExitRemote, "DOCKER_PERMISSION", "add --sudo, or add the login user to the docker group", "%s", firstLine(msg))
+		return out.Errf(out.ExitRemote, "DOCKER_PERMISSION", "run it as root with `komando host ssh exec TARGET --sudo -- docker ...`, or ask the person whether this user should have docker access", "%s", firstLine(msg))
 	case msg == "":
 		msg = "docker exited " + strconv.Itoa(code)
 	}
@@ -147,8 +147,8 @@ func dockerVerbArgs(args []string) ([]string, error) {
 }
 
 // classifyDocker rates a docker command by verb, subcommand and flags. It
-// is the one rule set for docker raw, docker compose, the docker verbs and
-// a Swarm manager's raw command.
+// is the rule set for a Swarm manager's raw command, and the one the exec
+// rules for docker text are kept equal to.
 func classifyDocker(args []string) driver.Risk {
 	args, err := dockerVerbArgs(args)
 	if err != nil {
@@ -171,7 +171,7 @@ func classifyDocker(args []string) driver.Risk {
 	switch {
 	case !group && oneOf(verb, "ps", "images", "info", "version", "inspect", "logs", "stats", "top", "events", "port", "diff", "history", "search", "help"):
 		return driver.RiskRead
-	case group && oneOf(sub, "ls", "ps", "inspect", "logs", "services", "df", "info", "events", "list", "history", "top", "port", "diff", "help"):
+	case group && oneOf(sub, "ls", "ps", "inspect", "logs", "services", "df", "du", "info", "events", "list", "history", "top", "port", "diff", "help"):
 		return driver.RiskRead
 	case oneOf(verb, "run", "create") && !group && runEscapesHost(args),
 		verb == "service" && oneOf(sub, "create", "update") && runEscapesHost(args):

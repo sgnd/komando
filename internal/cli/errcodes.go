@@ -63,7 +63,7 @@ var errorCodes = []errorCode{
 	{"DOCKER_ERROR", 5, "docker on the server answered with an error", "check that Docker runs there: `komando host ssh exec TARGET --read-only -- docker info`"},
 	{"DOCKER_MISSING", 3, "docker not found", "install Docker on the server, or pick another server"},
 	{"DOCKER_OBJECT_NOT_FOUND", 3, "", "list what exists with `komando host ssh exec TARGET --read-only -- docker ps -a` or `komando cluster swarm raw NAME -- service ls`"},
-	{"DOCKER_PERMISSION", 5, "the login user may not use docker on the server (add --sudo, or the docker group)", "add --sudo, or add the login user to the docker group"},
+	{"DOCKER_PERMISSION", 5, "the login user may not use docker on the server", "run it as root with `komando host ssh exec TARGET --sudo -- docker ...`, or ask the person whether this user should have docker access"},
 	{"DOCTOR_FAILED", 1, "some checks failed", "fix the checks marked ✗ (ok: false in -o json), then run `komando doctor` again"},
 	{"DRY_RUN_UNSUPPORTED", 2, "this change cannot be previewed; run it without --dry-run to make it", "run it again without --dry-run to make the change"},
 	{"DUMP_FAILED", 5, "the backup stopped before the end; no partial file is left", "check the conn with `komando test …`; with --run-on HOST, pg_dump or mysqldump on that server runs instead"},

@@ -20,7 +20,7 @@ import (
 var reviewedCallSites = map[string]int{
 	"guard":      18, // -1 dockerExec (the docker command, removed): `host ssh exec` guards its text; -1 reboot (C493): exec rule power, TestRulePower; +1 deviceKeyInstall (credential_key_uninstall.go): a phone's key on one server, C372; -3 job start/kill/rm (D2): exec runFleet and changeSession guard them
 	"guardConns": 21, // +1 snippetTierStop (snippet.go): a dangerous built-in snippet, C368 S1-1; -3 withKubeWhy, swarmApply, swarmDo (D4, C496): the raw leaf is guarded by capability/build.go, pinned by TestRawProtectedYes; -2 dbKillCmd, changeDB (D3, C495): kill, grant and user changes are SQL given to `database KIND query`, guarded by runSQL, pinned by TestQueryUserStatementsNeedApproval; +1 dbUserChange (M2 of the D3 review): user add and user edit set a password from a saved credential, pinned by TestDatabaseUserPasswordNeedsAPerson
-	"dangerOK":   11, // -3 with the pkg and logs commands (v0.19.0); 15 commands (-2 guardDocker, the docker command removed; -1 reboot, C493: TestRulePower; -1 swarmDo, D4 C496: TestRawScaleToZeroDangerous), and (*call).dangerOK forwarding to (*gate).dangerOK (C468)
+	"dangerOK":   11, // 16 before v0.19.0 (15 commands, after -1 reboot, C493: TestRulePower, and -1 swarmDo, D4 C496: TestRawScaleToZeroDangerous; and (*call).dangerOK forwarding to (*gate).dangerOK, C468); -2 guardDocker (the docker command, removed); -3 with the pkg and logs commands
 	"askPerson":  4,  // the third: the window of the move to format 3 (migrateCallFor); the fourth: marking v0.17 jobs ended before it (doctorOldJobs, R3)
 }
 

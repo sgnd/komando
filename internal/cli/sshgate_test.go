@@ -263,7 +263,6 @@ func TestGateCheck(t *testing.T) {
 		{"host ssh tunnel start web -L 8080:localhost:80", R, R},
 		{"host ssh exec web --dry-run -- systemctl restart nginx", "", "SSH_GATE_READ_ONLY"},
 		{"snippet exec my-clean web", "", "SSH_GATE_READ_ONLY"},
-		{"logs web --unit nginx", "", ""},
 		{"update", "SSH_GATE_REFUSED", "SSH_GATE_REFUSED"},
 	}
 	for _, c := range cases {

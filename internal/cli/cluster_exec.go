@@ -182,7 +182,7 @@ Anything can be typed inside, so a protected cluster asks first.`,
 				return err
 			}
 			if t.host != nil {
-				return out.Usage("on Swarm, use `komando host ssh exec NODE -- docker exec -it CONTAINER sh` on the node that runs the task")
+				return out.Usage("on Swarm, open a shell on the node that runs the task with `komando host ssh shell NODE`, then run `docker exec -it CONTAINER sh` there")
 			}
 			command := args[2:]
 			if len(command) == 0 {
