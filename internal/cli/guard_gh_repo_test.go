@@ -147,3 +147,100 @@ func TestKomandoRepoSlugRefusalWording(t *testing.T) {
 		}
 	}
 }
+
+// A line that sets a variable (printf -v, read) is no line that creates no
+// file: a later word can hold the value, so the repository name stays a path.
+func TestHarmlessKomandoLineRefusesASetVariable(t *testing.T) {
+	for _, line := range []string{
+		`printf -v N 1; gh pr view 1 -R sgnd/komando`,
+		`read -r N; gh pr view 1 -R sgnd/komando`,
+		`mapfile -t N < /dev/null; gh pr view 1 -R sgnd/komando`,
+		`for n in 1 2; do read n; gh pr view $n -R sgnd/komando; done`,
+		`for n in 1; do printf -v n -- -O; gh pr view $n -R sgnd/komando; done`,
+	} {
+		if harmlessKomandoLine(line) {
+			t.Errorf("%s: harmless, want a line that sets a variable refused", line)
+		}
+	}
+	if !harmlessKomandoLine(`printf %s 1; gh pr view 1 -R sgnd/komando`) {
+		t.Errorf("printf with no -v is a reader: want it harmless")
+	}
+}
+
+// What the shell changes before its program sees a word: a $ or a glob
+// after a quote that closed (single or double) still counts, and so does the
+// $" of a locale string; a $ before the " that closes a double quote does not.
+func TestWordExpandsAfterAClosedQuote(t *testing.T) {
+	for w, want := range map[string]bool{
+		`'a'$V`:      true,
+		`'a'*`:       true,
+		`'a'b'c'*`:   true,
+		`"a"*`:       true,
+		`"a"?`:       true,
+		`"a"b"c"*`:   true,
+		`"a"$V`:      true,
+		`$"abc"`:     true,
+		`x$"abc"`:    true,
+		`"a$"`:       false,
+		`"a"`:        false,
+		`'a*'`:       false,
+		`"a*"`:       false,
+		`'a'"b"c`:    false,
+		`'$V'"$"`:    false,
+		`'$V'"b"'c'`: false,
+	} {
+		if got := wordExpands(w, nil); got != want {
+			t.Errorf("wordExpands(%s) = %v, want %v", w, got, want)
+		}
+	}
+	for _, c := range []struct {
+		rest string
+		q    byte
+		want bool
+	}{
+		{`"abc"`, 0, true},
+		{`"`, '"', false},
+		{`"`, 0, true},
+		{`abc`, 0, true},
+		{``, 0, false},
+	} {
+		if got := dollarExpands(c.rest, c.q); got != c.want {
+			t.Errorf("dollarExpands(%q, %q) = %v, want %v", c.rest, c.q, got, c.want)
+		}
+	}
+}
+
+// A backquote on a line is an expansion of its own, though no word of the
+// line holds a $ or a glob.
+func TestLineExpandsForABackquote(t *testing.T) {
+	for line, want := range map[string]bool{
+		"gh pr view 1 -R sgnd/komando `date`": true,
+		"echo `date`":                         true,
+		"echo plain":                          false,
+		"echo $":                              false,
+		"echo $HOME":                          true,
+	} {
+		if got := lineExpands(line); got != want {
+			t.Errorf("lineExpands(%s) = %v, want %v", line, got, want)
+		}
+	}
+}
+
+// harmlessKomandoLine on whole lines: a word the shell changes after a
+// closed quote or by $" keeps the repository name a path, and words that
+// only look like expansions (a glob inside quotes, a $ that ends a word, a
+// for with no list) leave the line harmless.
+func TestHarmlessKomandoLineWordsTheShellChanges(t *testing.T) {
+	for line, want := range map[string]bool{
+		`gh pr view 'x'$PR -R sgnd/komando`: false,
+		`gh pr view "x"* -R sgnd/komando`:   false,
+		`gh pr view $"x" -R sgnd/komando`:   false,
+		`gh pr view "a*b" -R sgnd/komando`:  true,
+		`gh pr view 5$ -R sgnd/komando`:     true,
+		`gh pr list -R sgnd/komando; for`:   true,
+	} {
+		if got := harmlessKomandoLine(line); got != want {
+			t.Errorf("harmlessKomandoLine(%s) = %v, want %v", line, got, want)
+		}
+	}
+}
