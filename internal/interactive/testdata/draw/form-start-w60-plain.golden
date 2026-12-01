@@ -1,5 +1,5 @@
 komando database postgres query
-Which database?
-➤ orders
-  users
+Database:
+➤ 1. orders
+  2. users
 Enter take | Esc back | ? help | Ctrl-C quit

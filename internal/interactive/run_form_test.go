@@ -23,8 +23,8 @@ func queryForm(lines *int) func(path []string) (FormSpec, bool) {
 		return FormSpec{
 			Title: "komando database postgres query",
 			Fields: []Field{
-				{Key: "arg0", Ask: "Which database?", Rows: rows(dbRows...), Required: true},
-				{Key: "arg1", Ask: "Which SQL?", Required: true},
+				{Key: "arg0", Ask: "Database", Rows: rows(dbRows...), Required: true},
+				{Key: "arg1", Ask: "Query", Example: "select 1", Required: true},
 			},
 			Line: func(a Answers) Line {
 				if lines != nil {
@@ -53,7 +53,7 @@ func TestBuildFormThenReview(t *testing.T) {
 		t.Fatalf("words = %q, want %q", got, want)
 	}
 	s := f.out.String()
-	for _, want := range []string{"Which database?", "Which SQL?", "Run this?", "$ komando database postgres query users select 1", "This only reads."} {
+	for _, want := range []string{"Database:", "Query, like select 1:", "Run this?", "$ komando database postgres query users select 1", "This only reads."} {
 		if !strings.Contains(s, want) {
 			t.Errorf("never drawn: %q\n%q", want, s)
 		}

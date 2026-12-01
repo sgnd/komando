@@ -14,9 +14,13 @@ type Answers = map[string]string
 // field: internal/cli leaves those out. The functions read the answers
 // given so far and nothing else may change through them.
 type Field struct {
-	Key      string // the answer's key: arg0, arg1 ... or flag:NAME
-	Ask      string // the question
-	Help     string
+	Key string // the answer's key: arg0, arg1 ... or flag:NAME
+	// Ask is the field's short label, a noun ("Name", "Address"): the field
+	// is one line, "Name, like web1:" (owner, 2026-12-01: the one-line form
+	// of the old add questions). The question sentence goes in Help.
+	Ask      string
+	Example  string // drawn as ", like EXAMPLE" while there is no default; "" none
+	Help     string // shown only after ?
 	Required bool
 	Free     bool // with Rows: other text may be typed (tag:prod)
 	Advanced bool // asked only after "more options"
@@ -41,18 +45,18 @@ type Field struct {
 // asks for more options. Its answers go back to internal/cli, which builds
 // the line.
 type Form struct {
-	Title    string
-	fields   []Field // asked, in order
-	rest     []Field // the advanced fields, until more options
-	cur      int
-	text     map[string]string // typed answers, by key
-	taken    map[string]string // answers picked from a list, by key
-	lists    map[string]*List  // the list of a field, made when it is entered
-	more     *List             // the more-options step, while on it
-	hideHelp bool              // ? hid the help line of a typed field, which shows on first sight (flow audit F12)
-	problem  string            // why the last Enter did not go on
-	notice   string            // said once, on the next screen
-	w, h     int               // the window, once Resize said it; 0: not known
+	Title   string
+	fields  []Field // asked, in order
+	rest    []Field // the advanced fields, until more options
+	cur     int
+	text    map[string]string // typed answers, by key
+	taken   map[string]string // answers picked from a list, by key
+	lists   map[string]*List  // the list of a field, made when it is entered
+	more    *List             // the more-options step, while on it
+	help    bool              // ? shows the help line of the field; ? again hides it
+	problem string            // why the last Enter did not go on
+	notice  string            // said once, on the next screen
+	w, h    int               // the window, once Resize said it; 0: not known
 }
 
 // NewForm is a form on its first field.
@@ -137,7 +141,7 @@ func (f *Form) textKey(k term.Key) (Result, Answers) {
 	switch k.Kind {
 	case term.KeyRune:
 		if k.Rune == '?' && t == "" {
-			f.hideHelp = !f.hideHelp
+			f.help = !f.help
 			return Stay, nil
 		}
 		f.text[key], f.problem = t+string(k.Rune), ""
@@ -208,7 +212,7 @@ func (f *Form) step(d int) (Result, Answers) {
 	if f.more != nil {
 		return Stay, nil
 	}
-	f.hideHelp, f.problem = false, ""
+	f.help, f.problem = false, ""
 	for i := f.cur + d; i >= 0 && i < len(f.fields); i += d {
 		if f.shown(i) {
 			f.enter(i)
@@ -299,7 +303,8 @@ func (f *Form) enter(i int) {
 	if want == "" && x.Default != nil {
 		want = x.Default(a)
 	}
-	l := NewList(x.Ask, x.Help, rows, x.Free)
+	l := NewList(fieldLine(x, rowLabel(rows, want), false), x.Help, rows, x.Free)
+	l.Digits = !x.Free // numbered rows, as the line lists were; a free list takes digits as text
 	f.fit(l)
 	for j, r := range rows {
 		if r.Value == want && want != "" {
@@ -396,4 +401,29 @@ type Line struct {
 	Shown   []string
 	Tier    string
 	Problem string
+}
+
+// fieldLine is a field as its one line: the label, ", like EXAMPLE" while
+// a typed field has no default, the default in square brackets, a colon
+// ("Name, like web1:", "System [Linux]:"), as the old add questions read.
+func fieldLine(x Field, def string, typed bool) string {
+	line := x.Ask
+	if typed && def == "" && x.Example != "" {
+		line += ", like " + x.Example
+	}
+	if def != "" {
+		line += " [" + def + "]"
+	}
+	return line + ":"
+}
+
+// rowLabel is the label of the row whose value is v (what a default
+// names), else v.
+func rowLabel(rows []Row, v string) string {
+	for _, r := range rows {
+		if r.Value == v && v != "" {
+			return r.Label
+		}
+	}
+	return v
 }

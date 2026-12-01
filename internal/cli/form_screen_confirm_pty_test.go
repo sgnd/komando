@@ -100,15 +100,15 @@ func TestScreenFormPTYTabShiftTabAndHelp(t *testing.T) {
 		p.settle(press)
 		return p.shown()[was:]
 	}
-	if s := p.shown(); !strings.Contains(s[strings.LastIndex(s, "komando group create"):], "Which group?") {
+	if s := p.shown(); !strings.Contains(s[strings.LastIndex(s, "komando group create"):], "Group:") {
 		t.Fatalf("the form does not start at its first question:\n%s", s)
 	}
 	next := since(func() { p.key("\t") })
-	if strings.Contains(next, "Which group?") || !strings.Contains(next, "komando group create") {
+	if strings.Contains(next, "Group:") || !strings.Contains(next, "komando group create") {
 		t.Errorf("Tab did not go to the next field:\n%q", next)
 	}
 	back := since(func() { p.key("\x1b[Z") })
-	if !strings.Contains(back, "Which group?") {
+	if !strings.Contains(back, "Group:") {
 		t.Errorf("Shift-Tab did not go back to the first field:\n%q", back)
 	}
 	help := since(func() { p.key("?") })

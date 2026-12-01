@@ -8,8 +8,8 @@ import (
 	"io"
 	"os"
 	"path/filepath"
-	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -639,17 +639,14 @@ func TestScreenTierSaysWhenItHolds(t *testing.T) {
 	}
 }
 
-// placeholderAsk is a question that only repeats the Use line's word:
-// "NAME?", "Target?", "SQL? (several: ...)", "--credential".
-var placeholderAsk = regexp.MustCompile(`^(--[a-z-]+|[A-Za-z_]+\??( \(several: separate them with spaces\))?|[A-Z_]+( [A-Z_]+)*:?)$`)
-
-// Every field of every form has a worded question (never only the Use
-// line's word), a help line, and, where it is typed, an example (flow
-// audit F12, 2026-12-01). The words come from the command's own text: the
-// capability table's option, else the form hint, else the flag's help.
+// Every field of every form is one line in the old add questions' form
+// (owner, 2026-12-01: "Name, like web1:"): a short noun label, never the
+// Use line's upper-case word or a flag's name, never a question, at most
+// about 40 characters, with nothing more drawn until ? (flow audit F12).
+// Its question and help sit behind ?, and a typed field has an example.
 func TestScreenFormFieldsAreWorded(t *testing.T) {
 	fillTest(t)
-	var bare, noHelp, noExample []string
+	var bad []string
 	for _, l := range treeLeaves(tcl) {
 		s := &screenForms{cl: tcl}
 		spec, ok := s.form(l.Key.Path())
@@ -657,25 +654,45 @@ func TestScreenFormFieldsAreWorded(t *testing.T) {
 			continue
 		}
 		for _, f := range spec.Fields {
-			if f.Key == "kind" {
-				continue
-			}
 			at := strings.Join(l.Key.Path(), " ") + " " + f.Key + " (" + f.Ask + ")"
-			if placeholderAsk.MatchString(strings.TrimSpace(f.Ask)) {
-				bare = append(bare, at)
+			label := strings.TrimSpace(f.Ask)
+			use := ""
+			if i, ok := strings.CutPrefix(f.Key, "arg"); ok {
+				if n, err := strconv.Atoi(i); err == nil && n < len(l.Args) {
+					use = l.Args[n].Name
+				}
+			}
+			switch {
+			case label == "" || label == use || strings.HasPrefix(label, "-"):
+				bad = append(bad, at+": the bare placeholder")
+			case strings.HasSuffix(label, "?"):
+				bad = append(bad, at+": a question, not a label")
+			case len([]rune(label)) > 40:
+				bad = append(bad, at+": longer than 40 characters")
 			}
 			if strings.TrimSpace(f.Help) == "" {
-				noHelp = append(noHelp, at)
+				bad = append(bad, at+": no help behind ?")
 			}
-			if f.Rows == nil && !strings.Contains(f.Help, "For example") {
-				noExample = append(noExample, at)
+			if f.Rows == nil && f.Example == "" {
+				bad = append(bad, at+": typed with no example")
+			}
+			one := f
+			one.Show, one.Advanced, one.Needed = nil, false, nil
+			form := interactive.NewForm(spec.Title, []interactive.Field{one})
+			drawn := interactive.DrawForm(form, interactive.Style{Width: 80})
+			help := strings.Join(strings.Fields(f.Help), " ")
+			for _, line := range drawn[1:] {
+				if len(help) > 20 && strings.Contains(strings.Join(strings.Fields(line), " "), help[:20]) {
+					bad = append(bad, at+": the help is drawn before ?")
+				}
+			}
+			if f.Rows == nil && len(drawn) != 3 {
+				bad = append(bad, at+fmt.Sprintf(": %d lines before ?", len(drawn)-2))
 			}
 		}
 	}
-	for name, list := range map[string][]string{"only the placeholder": bare, "no help line": noHelp, "no example": noExample} {
-		if len(list) > 0 {
-			t.Errorf("%d fields with %s:\n%s", len(list), name, strings.Join(list, "\n"))
-		}
+	if len(bad) > 0 {
+		t.Errorf("%d fields:\n%s", len(bad), strings.Join(bad, "\n"))
 	}
 }
 
