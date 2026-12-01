@@ -20,6 +20,8 @@ its highlights; the sections below them give the details. Versions follow
 ### Changed
 
 - **Output contract 3.** `meta.contract` and the `contract` of `komando schema` are 3: this release removes commands, and a removed or renamed command ID, field, error code or exit code now raises the number by one, in a minor release. The docs say what is in the contract and list each number ([Will my scripts keep working?](docs/features/output.md#will-my-scripts-keep-working)); a test compares `komando schema`, the fields of `meta` and `error` and the `data` fields of the recorded answers with the newest release, and fails when something is gone and the number did not move, or when a release did not record its own list.
+- The mutation workflow (`.github/workflows/mutation.yml`) takes a `timeout` input, the seconds one mutant may take before it counts as a Timeout (a whole number from 1 to 3600; the default stays 120), so a dispatch can repeat the mutants that ran out of time.
+- More tests of the guard: how it reads paths, links, globs and `~` words, the folder a command moves to, the options of `cp`, `mv`, `tar`, `git` and others, the hook's refusals, and the calls each agent harness sends. No guard code changes.
 
 ### Added
 
@@ -56,11 +58,6 @@ its highlights; the sections below them give the details. Versions follow
 ### Corrected in the notes of 0.18.0
 
 - The notes of 0.18.0 said the guard no longer clears a line that names a file called `komando` when the line holds an expansion. The code of 0.18.0 did not do this; this release does.
-
-### Changed
-
-- The mutation workflow (`.github/workflows/mutation.yml`) takes a `timeout` input, the seconds one mutant may take before it counts as a Timeout (a whole number from 1 to 3600; the default stays 120), so a dispatch can repeat the mutants that ran out of time.
-- More tests of the guard: how it reads paths, links, globs and `~` words, the folder a command moves to, the options of `cp`, `mv`, `tar`, `git` and others, the hook's refusals, and the calls each agent harness sends. No guard code changes.
 
 ## [0.18.1] - 2026-12-01
 
