@@ -1,0 +1,6 @@
+Run this?
+  $ komando host ssh add web1 --address=10.0.0.5 --user=depl
+    oy --protected
+  $ komando test web1
+  This changes something.
+Enter run · Esc back to the form · Ctrl-C quit

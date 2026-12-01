@@ -15,7 +15,6 @@ import (
 	kitterm "github.com/sgnd/komando/internal/cli/kit/term"
 	"github.com/sgnd/komando/internal/engine"
 	"github.com/sgnd/komando/internal/interactive"
-	"github.com/sgnd/komando/internal/out"
 	"github.com/sgnd/komando/internal/store"
 )
 
@@ -212,13 +211,13 @@ func interactiveStart(cl *call, args []string) ([]string, error) {
 }
 
 // interactiveForm is the form of each command for the menu: its own
-// fields (prompter_screen_form.go). Tests stand in for it.
+// fields (form.go). Tests stand in for it.
 var interactiveForm = func(s *screenForms) func(path []string) (interactive.FormSpec, bool) {
 	return s.form
 }
 
 // interactiveTyped is the form of a command typed with something missing
-// (prompter_screen_form.go). Tests stand in for it.
+// (form.go). Tests stand in for it.
 var interactiveTyped = func(s *screenForms, args []string) (interactive.FormSpec, bool) {
 	return s.typed(args)
 }

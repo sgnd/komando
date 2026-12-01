@@ -135,3 +135,57 @@ func TestScreenFormPTYEscBackToTheMenu(t *testing.T) {
 		t.Errorf("something was reviewed or printed:\n%s", p.shown())
 	}
 }
+
+// typedPTY is a person at a real pseudo-terminal with the switch on, one
+// saved server, and a command typed with something missing.
+func typedPTY(t *testing.T, args ...string) *ptyRun {
+	t.Helper()
+	if testing.Short() {
+		t.Skip("starts processes")
+	}
+	invHome(t)
+	mustRun(t, "host", "ssh", "add", "web1", "root@10.0.0.5")
+	return startPTYEnv(t, []string{"TERM=xterm-256color", "SSH_CONNECTION=", "KOMANDO_PTY_AS=person", "KOMANDO_PTY_SCREEN=on"}, args...)
+}
+
+// A command typed with something missing opens its form at once, the
+// typed words kept; Enter on the review runs the line, printed once and
+// not asked again.
+func TestScreenFormPTYTypedCommand(t *testing.T) {
+	p := typedPTY(t, "group", "create", "web")
+	p.waitFor("komando group create")
+	p.reviewOf(0)
+	p.waitFor("$ komando group create web web1")
+	p.key("\r")
+	if code := p.exit(); code != 0 {
+		t.Fatalf("exit %d:\n%s", code, p.shown())
+	}
+	if echo, _ := p.leftTerminal(); !echo {
+		t.Error("the terminal was not put back")
+	}
+	if s := p.shown(); strings.Contains(s, menuGroups[0].text) || strings.Contains(s, "Run it?") {
+		t.Errorf("the menu was drawn, or Run it? asked after the review:\n%s", s)
+	}
+	if _, e := invRun(t, "group", "show", "web"); e != nil {
+		t.Errorf("the group was not made: %s", e.Message)
+	}
+}
+
+// Esc out of a typed command's form stops: nothing runs, exit 1.
+func TestScreenFormPTYTypedEscStops(t *testing.T) {
+	p := typedPTY(t, "group", "create", "web")
+	p.waitFor("komando group create")
+	p.key("\x1b")
+	if code := p.exit(); code != 1 {
+		t.Fatalf("exit %d, want 1:\n%s", code, p.shown())
+	}
+	if echo, _ := p.leftTerminal(); !echo {
+		t.Error("the terminal was not put back")
+	}
+	if !strings.Contains(p.shown(), "Stopped. Nothing was run.") {
+		t.Errorf("no stop line:\n%s", p.shown())
+	}
+	if _, e := invRun(t, "group", "show", "web"); e == nil {
+		t.Error("a group was made")
+	}
+}

@@ -197,7 +197,7 @@ func useScreen(t *testing.T, s *screenStub) *bytes.Buffer {
 	t.Helper()
 	oldOn, oldTTY, oldOpen, oldLeaves, oldText := interactiveEnabled, stdoutIsTerminal, openScreen, interactiveLeaves, interactiveText
 	oldForm := interactiveForm
-	// the menu's tests take the command's words: no form (prompter_screen_form_test.go has the forms)
+	// the menu's tests take the command's words: no form (form_screen_test.go has the forms)
 	interactiveForm = func(*screenForms) func([]string) (interactive.FormSpec, bool) {
 		return func([]string) (interactive.FormSpec, bool) { return interactive.FormSpec{}, false }
 	}
@@ -418,7 +418,7 @@ func TestInteractiveAgentPTY(t *testing.T) {
 		{"AI_AGENT=1", func(t *testing.T) { setCallerEnv(t, "AI_AGENT", "1") }},
 		{"variables cleared, an agent above", agentAbove},
 	}
-	lines := [][]string{nil, {"host", "ssh", "exec"}}
+	lines := [][]string{nil, {"host", "ssh", "exec"}, {"group", "create"}, {"database", "postgres", "query"}, {"host", "ssh", "add"}}
 	for _, a := range agents {
 		for _, args := range lines {
 			t.Run(a.name+" "+strings.Join(append([]string{"komando"}, args...), " "), func(t *testing.T) {

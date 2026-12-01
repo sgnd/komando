@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"fmt"
 	"go/ast"
 	"go/parser"
 	"go/token"
@@ -13,6 +14,7 @@ import (
 	"github.com/sgnd/komando/internal/capability"
 	"github.com/sgnd/komando/internal/cli/kit/term"
 	"github.com/sgnd/komando/internal/interactive"
+	"github.com/sgnd/komando/internal/out"
 )
 
 // screenFormOf is the form the menu opens for path, on fillTest's
@@ -374,11 +376,11 @@ func TestInteractiveStartFormAndReview(t *testing.T) {
 // The forms only make fields and lines: the file runs nothing, starts no
 // process, opens no vault and writes nothing (design note 3.1).
 func TestScreenFormRunsNothing(t *testing.T) {
-	src, err := os.ReadFile("prompter_screen_form.go")
+	src, err := os.ReadFile("form.go")
 	if err != nil {
 		t.Fatal(err)
 	}
-	f, err := parser.ParseFile(token.NewFileSet(), "prompter_screen_form.go", src, 0)
+	f, err := parser.ParseFile(token.NewFileSet(), "form.go", src, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -395,11 +397,11 @@ func TestScreenFormRunsNothing(t *testing.T) {
 		case *ast.SelectorExpr:
 			name = fn.Sel.Name
 			if x, ok := fn.X.(*ast.Ident); ok && (x.Name == "exec" || x.Name == "os" && fn.Sel.Name != "ReadFile") {
-				t.Errorf("prompter_screen_form.go calls %s.%s", x.Name, name)
+				t.Errorf("form.go calls %s.%s", x.Name, name)
 			}
 		}
 		if slices.Contains(banned, name) {
-			t.Errorf("prompter_screen_form.go calls %s", name)
+			t.Errorf("form.go calls %s", name)
 		}
 		return true
 	})
@@ -435,5 +437,117 @@ func TestScreenFormTyped(t *testing.T) {
 	}
 	if line := spec.Line(interactive.Answers{"arg0": "--yes", "arg1": "select 1"}); line.Problem == "" {
 		t.Errorf("a database named --yes made the line %q", line.Words)
+	}
+}
+
+// TestScreenFormsGolden pins the real screens of a few commands: the first
+// screen of the form and the review of a line, at 80 and 120 columns,
+// with colour and without. The forms are made from the commands
+// themselves, so a changed question or flag text shows here.
+func TestScreenFormsGolden(t *testing.T) {
+	fillTest(t)
+	was := out.UnicodeOK
+	out.UnicodeOK = func() bool { return true }
+	t.Cleanup(func() { out.UnicodeOK = was })
+	var b strings.Builder
+	for _, c := range []struct {
+		path []string
+		a    interactive.Answers
+	}{
+		{[]string{"database", "postgres", "query"}, interactive.Answers{"arg0": "app-db", "arg1": "select * from orders"}},
+		{[]string{"host", "ssh", "exec"}, interactive.Answers{"arg0": "web1", "arg1": "systemctl restart nginx"}},
+		{[]string{"group", "create"}, interactive.Answers{"arg0": "web", "arg1": "web1"}},
+		{[]string{"host", "ssh", "add"}, interactive.Answers{"name": "web2", "address": "10.0.0.7"}},
+	} {
+		spec, _ := screenFormOf(t, c.path...)
+		line := spec.Line(c.a)
+		for _, st := range []struct {
+			name string
+			s    interactive.Style
+		}{{"w80-plain", interactive.Style{Width: 80}}, {"w80-color", interactive.Style{Width: 80, Color: true}},
+			{"w120-plain", interactive.Style{Width: 120}}, {"w120-color", interactive.Style{Width: 120, Color: true}}} {
+			form := interactive.NewForm(spec.Title, spec.Fields)
+			form.Resize(st.s.Width, 24)
+			fmt.Fprintf(&b, "### %s form %s\n%s\n", strings.Join(c.path, " "), st.name, strings.Join(interactive.DrawForm(form, st.s), "\n"))
+			if line.Problem != "" {
+				fmt.Fprintf(&b, "### %s review %s\nproblem: %s\n", strings.Join(c.path, " "), st.name, line.Problem)
+				continue
+			}
+			fmt.Fprintf(&b, "### %s review %s\n%s\n", strings.Join(c.path, " "), st.name,
+				strings.Join(interactive.DrawReview(interactive.NewReview(line.Tier, line.Shown...), st.s), "\n"))
+		}
+	}
+	matchGolden(t, "testdata/screen_forms_golden.txt", strings.ReplaceAll(b.String(), "\x1b", "^["))
+}
+
+// An add form's typed or picked value never becomes a word of its own
+// (Audit I-1): notes that read --yes stay inside --notes=, and the line
+// still parses as the add command's. A word before -- that is no flag of
+// the command makes no line.
+func TestScreenAddFormValueNeverAFlag(t *testing.T) {
+	fillTest(t)
+	spec, s := screenFormOf(t, "host", "ssh", "add")
+	for _, bad := range []string{"--yes", "--allow-dangerous", "-y", "--reveal=true"} {
+		line := spec.Line(interactive.Answers{"name": "new1", "address": "10.0.0.7", "user": "deploy", "notes": bad})
+		if line.Problem != "" {
+			t.Errorf("notes %q: %s", bad, line.Problem)
+			continue
+		}
+		if !slices.Contains(line.Words, "--notes="+bad) || carriesApproval(line.Words) {
+			t.Errorf("notes %q: the line is %q", bad, line.Words)
+		}
+		if s.add == nil || !slices.Equal(s.add.cmds[0], line.Words) {
+			t.Errorf("notes %q: the line run is not the line shown", bad)
+		}
+	}
+	for _, words := range [][]string{
+		{"host", "ssh", "add", "new1", "deploy@10.0.0.7", "--bogus", "x"},
+		{"host", "ssh", "add", "new1", "-y"},
+		{"host", "ssh", "add", "new1", "deploy@10.0.0.7", "--port"},
+	} {
+		if _, p := screenJoinFlags(tcl, words); p == "" {
+			t.Errorf("%q passes", words)
+		}
+	}
+	got, p := screenJoinFlags(tcl, []string{"host", "ssh", "add", "new1", "deploy@10.0.0.7", "--port", "2222", "--protected", "--notes", "--yes"})
+	if want := []string{"host", "ssh", "add", "new1", "deploy@10.0.0.7", "--port=2222", "--protected", "--notes=--yes"}; p != "" || !slices.Equal(got, want) {
+		t.Errorf("got %q %q, want %q", got, p, want)
+	}
+}
+
+// Which commands of the menu open a form, and which leave the questions
+// to the line prompts (the fallback of design note 2.4), named so a leaf
+// that loses its form shows here.
+func TestScreenFormLeavesWithoutAForm(t *testing.T) {
+	fillTest(t)
+	var none []string
+	for _, l := range treeLeaves(tcl) {
+		s := &screenForms{cl: tcl}
+		if _, ok := s.form(l.Key.Path()); !ok {
+			none = append(none, strings.Join(l.Key.Path(), " "))
+		}
+	}
+	t.Logf("no form (%d): %s", len(none), strings.Join(none, ", "))
+}
+
+// The review says what running the line does in words. A tier that holds
+// only when the command finds something (a query that deletes data, a
+// command that matches a destructive rule) is said with its condition,
+// never as a certainty: a select is not "cannot be undone".
+func TestScreenTierSaysWhenItHolds(t *testing.T) {
+	fillTest(t)
+	for _, c := range []struct {
+		words      []string
+		want, deny string
+	}{
+		{[]string{"database", "postgres", "query", "app-db", "select 1"}, "If the query deletes data", "This cannot be undone."},
+		{[]string{"host", "ssh", "exec", "web1", "--", "systemctl", "restart", "nginx"}, "If the command matches a destructive rule", "This cannot be undone."},
+		{[]string{"group", "create", "web", "web1"}, "This changes something.", "If "},
+		{[]string{"audit", "list"}, "This only reads", "If "},
+	} {
+		got := screenTier(c.words)
+		if !strings.Contains(got, c.want) || strings.Contains(got, c.deny) {
+			t.Errorf("%q: %q, want %q and no %q", c.words, got, c.want, c.deny)
+		}
 	}
 }
