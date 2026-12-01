@@ -420,6 +420,9 @@ func checkSimple(cl *call, rline, seg string, vars lineVars, home, cwd string, d
 		return cwd, d
 	}
 	prog, args := program(words)
+	if prog == "" && mprog != "" {
+		prog = unknownOutput // "$(...)": a program the guard cannot name
+	}
 	base := filepath.Base(prog)
 	if d := checkRunLaterSettings(cl, base, margs, vars, home, cwd); d.Deny {
 		return cwd, d
@@ -444,7 +447,7 @@ func checkSimple(cl *call, rline, seg string, vars lineVars, home, cwd string, d
 	if prog == "" && envWithoutProgram(words) {
 		return cwd, dumpRefusal()
 	}
-	if prog == "" && mprog == "" || base == "komando" { // "$(...)": a program the guard cannot name
+	if prog == "" || base == "komando" {
 		// the wrappers' own words, whatever they run: xargs -a FILE gives
 		// FILE's words to komando, or prints them with no program; an
 		// assignment reads no file, an option's value shaped NAME=value does
