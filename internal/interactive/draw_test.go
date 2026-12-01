@@ -123,7 +123,7 @@ func menuStates() map[string]*List {
 		"menu-nomatch":   build(24, keysOf("zzz")...),
 		"menu-help":      build(24, keysOf("?")...),
 		"menu-sub":       build(24, append(keysOf("3"), term.Key{Kind: term.KeyEnter})...),
-		"menu-sub-redis": build(24, append(keysOf("3"), term.Key{Kind: term.KeyEnter}, term.Key{Kind: term.KeyDown}, term.Key{Kind: term.KeyEnter})...),
+		"menu-sub-redis": build(24, append(keysOf("3"), term.Key{Kind: term.KeyEnter}, term.Key{Kind: term.KeyDown}, term.Key{Kind: term.KeyDown}, term.Key{Kind: term.KeyEnter})...),
 		"menu-scrolled":  build(14, term.Key{Kind: term.KeyEnd}),
 	}
 }
@@ -140,7 +140,7 @@ func menuText(path []string) string {
 		"group": "Named sets of servers, conns and VPNs", "host": "Servers: log in, run commands, copy files", "import": "Bring in what you have: ssh config, .pgpass, my.cnf, .env",
 		"list": "List servers, conns and VPNs", "policy": "Your own block rules", "queue": "Message queues: peek, send, list", "registry": "Container registries",
 		"status": "What komando left running: VPNs, logins, tunnels, exec sessions", "test": "Check that servers, conns and VPNs answer and let you in",
-		"update": "Update komando to the newest release", "cache redis": "Redis and Valkey caches", "cache memcached": "Memcached caches",
+		"update": "Update komando to the newest release", "cache redis": "Redis and Valkey caches", "cache memcached": "Memcached caches", "cache list": "List the saved caches", "cache memcached list": "List the saved memcached caches",
 		"cache redis add": "Save a Redis cache", "cache redis raw": "Send one Redis command and show the reply",
 	}[strings.Join(path, " ")]
 }
