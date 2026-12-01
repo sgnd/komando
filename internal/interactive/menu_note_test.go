@@ -7,7 +7,7 @@ import (
 	"github.com/sgnd/komando/internal/cli/kit/term"
 )
 
-const firstRunNote = "Nothing saved yet: press 1 to add your first server, or type / to search."
+const firstRunNote = "Nothing saved yet: open Servers to add your first server, or press / to search."
 
 // noteMenu is the first screen of an empty data folder.
 func noteMenu(width, height int) *Menu {
@@ -79,7 +79,7 @@ func TestFirstRunNoteFitsTheWindow(t *testing.T) {
 				t.Errorf("%dx%d: %d lines, want at most %d:\n%s", w, h, len(lines), h-1, strings.Join(lines, "\n"))
 			}
 			joined := strings.Join(lines, "\n")
-			if h >= 19 && !strings.Contains(strings.Join(strings.Fields(joined), " "), "Nothing saved yet: press 1 to add your first server, or type / to search.") {
+			if h >= 19 && !strings.Contains(strings.Join(strings.Fields(joined), " "), "Nothing saved yet: open Servers to add your first server, or press / to search.") {
 				t.Errorf("%dx%d: the note is cut or missing:\n%s", w, h, joined)
 			}
 			for i, line := range lines {

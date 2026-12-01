@@ -12,7 +12,7 @@ import (
 // With an empty data folder the first screen has one more line under the
 // groups; it is gone once anything is saved (UX pass 1, item 3).
 func TestFirstScreenFirstRunNote(t *testing.T) {
-	const note = "Nothing saved yet: press 1 to add your first server, or type / to search."
+	const note = "Nothing saved yet: open Servers to add your first server, or press / to search."
 	invHome(t)
 	s := &screenStub{keys: keys(term.KeyEsc), end: io.EOF}
 	useScreen(t, s)

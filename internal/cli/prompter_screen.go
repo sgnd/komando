@@ -215,7 +215,7 @@ func interactiveStart(cl *call, args []string) ([]string, error) {
 
 // screenFirstRun is the line under the groups of the first screen while
 // nothing is saved yet.
-const screenFirstRun = "Nothing saved yet: press 1 to add your first server, or type / to search."
+const screenFirstRun = "Nothing saved yet: open Servers to add your first server, or press / to search."
 
 // savedNothing says the data folder holds nothing a person saved: no server,
 // service, VPN, key or recipe.

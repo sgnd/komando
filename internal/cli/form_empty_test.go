@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/sgnd/komando/internal/capability"
+	"github.com/sgnd/komando/internal/cli/kit/term"
 	"github.com/sgnd/komando/internal/interactive"
 )
 
@@ -116,5 +117,27 @@ func TestScreenFormEveryPickHasAnOfferWhenEmpty(t *testing.T) {
 	}
 	if len(fams) == 0 {
 		t.Fatal("no form offers anything on an empty data folder")
+	}
+}
+
+// On the real tree, typing post on the first screen finds database postgres
+// (UX pass 1, item 1), with the command's own short help beside it.
+func TestFirstScreenSearchFindsDatabasePostgres(t *testing.T) {
+	invHome(t)
+	m := interactive.NewMenu(treeLeaves(tcl))
+	m.SetText(treeText(tcl))
+	m.SetGroups(screenGroups(), menuOutside)
+	for _, r := range "/post" {
+		m.Key(term.Key{Kind: term.KeyRune, Rune: r})
+	}
+	var labels []string
+	for _, r := range m.List().Shown() {
+		labels = append(labels, r.Label)
+	}
+	if len(labels) < 3 || labels[0] != "database › postgres" || !slices.Contains(labels, "database › postgres › add") {
+		t.Fatalf("a search for post shows %q, want database › postgres first and its commands after", labels)
+	}
+	if m.List().Shown()[0].Detail == "" {
+		t.Error("the row of database postgres has no text beside it")
 	}
 }
