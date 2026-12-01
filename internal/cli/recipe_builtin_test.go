@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"maps"
 	"os"
+	"path"
 	"path/filepath"
 	"regexp"
 	"slices"
@@ -324,31 +325,42 @@ var (
 
 // dockerChangeCall says which call of a text changes docker, or "": every
 // docker call is rated by classifyDocker, the rating of the product itself,
-// and anything above Read counts (so a verb nobody listed is a change). The
-// word docker is a call where a command can start: first in the call, or
-// after a wrapper (xargs, sudo, exec, env, nice, a keyword) and its options;
-// `grep docker x` and `command -v docker` only name it.
+// and anything above Read counts (so a verb nobody listed is a change). It
+// fails closed: every word that is docker (also by a path, /usr/bin/docker,
+// or as docker-compose) is a call wherever it stands, behind sudo -u root,
+// nice -n 10, FOO=1, timeout 5, xargs -n 1 or sh -c '...'. Only a word that
+// names docker without running it is left out: after grep, which, type,
+// after command -v, and in the words of a for list, echo or printf.
 func dockerChangeCall(text string) string {
-	wrappers := []string{"xargs", "sudo", "exec", "env", "nice", "time", "then", "do", "else", "if", "!", "{", "command", "builtin"}
 	for _, call := range callSep.Split(text, -1) {
 		f := strings.Fields(call)
-		for i, w := range f {
-			if strings.TrimLeft(w, "$(`") != "docker" {
+		for i, raw := range f {
+			// a list of words (for b in curl docker ...) and a message only
+			// name docker; a substitution inside them still runs it
+			if len(f) > 0 && slices.Contains([]string{"for", "echo", "printf"}, f[0]) && !strings.HasPrefix(raw, "$(") && !strings.HasPrefix(raw, "`") {
+				continue
+			}
+			w := strings.Trim(raw, "$(`\"'")
+			compose := path.Base(w) == "docker-compose"
+			if path.Base(w) != "docker" && !compose {
 				continue
 			}
 			j := i - 1
 			for j >= 0 && strings.HasPrefix(f[j], "-") {
 				j--
 			}
-			if w == "docker" && j >= 0 && !slices.Contains(wrappers, f[j]) {
-				continue // an argument of another command
+			if j >= 0 && slices.Contains([]string{"grep", "egrep", "fgrep", "which", "type"}, f[j]) {
+				continue // a name searched for
 			}
-			if j < i-1 && j >= 0 && f[j] == "command" {
+			if j >= 0 && j < i-1 && f[j] == "command" && (f[j+1] == "-v" || f[j+1] == "-V") {
 				continue // command -v docker: a lookup
 			}
 			args := make([]string, 0, len(f)-i)
+			if compose {
+				args = append(args, "compose")
+			}
 			for _, a := range f[i+1:] {
-				args = append(args, strings.Trim(a, ")`\"'"))
+				args = append(args, strings.Trim(a, ")`\"';"))
 			}
 			if classifyDocker(args) != driver.RiskRead {
 				return strings.TrimSpace(call)
@@ -422,7 +434,9 @@ func TestSnippetNotWeaker(t *testing.T) {
 		"docker node rm n2", "docker node update --label-add a=b n2", "docker secret rm s", "docker config rm c", "docker context use x",
 		"docker trust sign img:1", "docker manifest push img:1", "docker image tag a b", "docker image load -i x.tar", "docker image import x.tar",
 		"docker container update --restart no web", "docker container rename a b", "docker container pause web", "docker container commit web img",
-		"docker container cp web:/x /tmp/x", "echo $(docker rm web)", "docker network create n"} {
+		"docker container cp web:/x /tmp/x", "echo $(docker rm web)", "docker network create n",
+		"sudo -u root docker rm x", "nice -n 10 docker rm x", "xargs -n 1 docker rm", "FOO=1 docker rm x", "timeout 5 docker rm x",
+		"/usr/bin/docker rm x", "docker-compose up -d", "sh -c 'docker rm x'", "command docker rm x", "env -i docker rm x"} {
 		b := production("docker-ps")
 		b.Text = map[snippet.Family]string{snippet.Unix: text}
 		if notWeaker(b) == "" {
