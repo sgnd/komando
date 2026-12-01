@@ -68,6 +68,12 @@ func reviewStates() map[string]*Review {
 		"review-read":   NewReview("This only reads.", "database postgres query orders 'select 1'"),
 		"review-change": NewReview("This changes something.", "host ssh exec web-1,web-2 -- systemctl restart nginx && journalctl -u nginx --since '5 minutes ago' --no-pager"),
 		"review-add":    NewReview("This changes something.", "host ssh add web1 --address=10.0.0.5 --user=deploy --protected", "test web1"),
+		"review-long-60x12": func() *Review {
+			r := NewReview("This changes something. If the query deletes data, it cannot be undone.",
+				"database postgres query app-db 'select "+strings.Repeat("orders.customer_id, ", 24)+"1 from orders'")
+			r.Resize(60, 12)
+			return r
+		}(),
 	}
 }
 
@@ -100,5 +106,40 @@ func TestDrawReviewEveryLine(t *testing.T) {
 		if !strings.Contains(got, want) {
 			t.Errorf("no %q in\n%s", want, got)
 		}
+	}
+}
+
+// N3 (second read, 2026-12-01): a line too long for the window keeps
+// Run this?, the command's first words and the keys on the screen; the
+// rest scrolls in the middle, every character of it reachable, at 60x12
+// and 80x24.
+func TestDrawReviewFitsTheWindow(t *testing.T) {
+	unicodeMarks(t, true)
+	sql := "select " + strings.Repeat("orders.customer_id, ", 24) + "1 from orders"
+	for _, size := range [][2]int{{60, 12}, {80, 24}} {
+		w, h := size[0], size[1]
+		r := NewReview("This changes something. If the query deletes data, it cannot be undone.", "database postgres query app-db '"+sql+"'")
+		r.Resize(w, h)
+		var seen strings.Builder
+		for step := range 200 {
+			lines := DrawReview(r, Style{Width: w})
+			if len(lines) > h-1 || lines[0] != "Run this?" || !strings.HasPrefix(lines[1], "  $ komando database postgres query app-db") ||
+				!strings.Contains(lines[len(lines)-1], "Enter run") {
+				t.Fatalf("%dx%d step %d: %d lines:\n%s", w, h, step, len(lines), strings.Join(lines, "\n"))
+			}
+			for _, l := range lines[2 : len(lines)-2] {
+				seen.WriteString(strings.TrimPrefix(strings.TrimPrefix(l, "    "), "  "))
+			}
+			r.Key(term.Key{Kind: term.KeyDown})
+		}
+		if !strings.Contains(strings.ReplaceAll(seen.String(), " ", ""), strings.ReplaceAll("1 from orders'", " ", "")) {
+			t.Errorf("%dx%d: the end of the line is never shown", w, h)
+		}
+	}
+	// a short line in a tall window: the plain review, no more line
+	r := NewReview("This only reads.", "host ssh list")
+	r.Resize(80, 24)
+	if lines := DrawReview(r, Style{Width: 80}); len(lines) != 4 {
+		t.Errorf("a short review: %q", lines)
 	}
 }

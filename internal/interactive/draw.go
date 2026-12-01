@@ -350,10 +350,14 @@ func (f *Form) answered(s Style, w, taken int) []string {
 			lines = append(lines, term.TruncateWidth(f.answeredLine(i), w))
 		}
 	}
-	if f.h <= 0 || taken+len(lines) <= f.h {
+	limit := f.h - 1 // every screen keeps one row of the window free
+	if f.h <= 0 || taken+len(lines) <= limit {
 		return lines
 	}
-	room := max(0, f.h-taken-1) // one line says how many are above
+	room := limit - taken - 1 // one line says how many are above
+	if room < 0 {
+		return nil // no row left even for that line: the field being asked goes first
+	}
 	above := len(lines) - room
 	return append([]string{s.paint(dim, term.TruncateWidth(fmt.Sprintf("  %d more above", above), w))}, lines[above:]...)
 }
@@ -435,22 +439,44 @@ func (f *Form) activeLines(s Style, w int) []string {
 // the window wraps; no part of it is cut, so what runs is what was shown.
 func DrawReview(r *Review, s Style) []string {
 	w := min(s.Width, maxWidth)
-	lines := []string{"Run this?"}
+	var body []string // the lines of the commands, then what running them does
 	for _, line := range r.lines {
 		for i, part := range hardWrap("komando "+line, max(1, w-4)) {
 			prefix := "    "
 			if i == 0 {
 				prefix = "  $ "
 			}
-			lines = append(lines, prefix+part)
+			body = append(body, prefix+part)
 		}
 	}
 	for _, t := range wrap(r.tier, w-2) {
 		if t != "" {
-			lines = append(lines, "  "+t)
+			body = append(body, "  "+t)
 		}
 	}
-	return append(lines, keyLine(w, "Enter run", "Esc back to the form", "Ctrl-C quit"))
+	keys := []string{"Enter run", "Esc back to the form", "Ctrl-C quit"}
+	room := r.h - 1 - 2 // the window keeps one row free; Run this? and the keys
+	if r.h <= 0 || len(body) <= room {
+		r.top = 0
+		return append(append([]string{"Run this?"}, body...), keyLine(w, keys...))
+	}
+	// too tall: Run this?, the command's first words and the keys stay;
+	// the rest scrolls in the middle under a line that says how much more
+	// there is (second read, N3)
+	room = max(1, room-2) // the first words, and the more line
+	rest := body[1:]
+	r.top = max(0, min(r.top, len(rest)-room))
+	shown := rest[r.top:min(len(rest), r.top+room)]
+	more := fmt.Sprintf("  %d more lines above and below: ↑↓ to read them", len(rest)-len(shown))
+	switch {
+	case r.top == 0:
+		more = fmt.Sprintf("  %d more lines below: ↓ to read them", len(rest)-len(shown))
+	case r.top+room >= len(rest):
+		more = fmt.Sprintf("  %d more lines above: ↑ to read them", len(rest)-len(shown))
+	}
+	lines := append([]string{"Run this?", body[0]}, shown...)
+	lines = append(lines, s.paint(dim, term.TruncateWidth(more, w)))
+	return append(lines, keyLine(w, append([]string{"↑↓ read"}, keys...)...))
 }
 
 // hideTyped draws a password still being typed into an address as ***:

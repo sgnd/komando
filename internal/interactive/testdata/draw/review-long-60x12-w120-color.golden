@@ -1,0 +1,10 @@
+Run this?
+  $ komando database postgres query app-db 'select orders.customer_id, orders.customer_id, 
+    orders.customer_id, orders.customer_id, orders.customer_id, orders.customer_id, 
+    orders.customer_id, orders.customer_id, orders.customer_id, orders.customer_id, 
+    orders.customer_id, orders.customer_id, orders.customer_id, orders.customer_id, 
+    orders.customer_id, orders.customer_id, orders.customer_id, orders.customer_id, 
+    orders.customer_id, orders.customer_id, orders.customer_id, orders.customer_id, 
+    orders.customer_id, orders.customer_id, 1 from orders'
+  This changes something. If the query deletes data, it cannot be undone.
+Enter run | Esc back to the form | Ctrl-C quit

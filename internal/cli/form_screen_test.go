@@ -509,24 +509,18 @@ func TestScreenFormsGolden(t *testing.T) {
 	matchGolden(t, "testdata/screen_forms_golden.txt", strings.ReplaceAll(b.String(), "\x1b", "^["))
 }
 
-// An add form's typed or picked value never becomes a word of its own
-// (Audit I-1): notes that read --yes stay inside --notes=, and the line
-// still parses as the add command's. A word before -- that is no flag of
-// the command makes no line.
+// An add form's typed or picked value never becomes a flag (Audit I-1):
+// a typed value that starts with - makes no line (second read, N1: it is
+// refused whatever way it came in), and the joining of flags is the last
+// line of defence: a word before -- that is no flag of the command makes
+// no line.
 func TestScreenAddFormValueNeverAFlag(t *testing.T) {
 	fillTest(t)
 	spec, s := screenFormOf(t, "host", "ssh", "add")
 	for _, bad := range []string{"--yes", "--allow-dangerous", "-y", "--reveal=true"} {
 		line := spec.Line(interactive.Answers{"name": "new1", "address": "10.0.0.7", "user": "deploy", "notes": bad})
-		if line.Problem != "" {
-			t.Errorf("notes %q: %s", bad, line.Problem)
-			continue
-		}
-		if !slices.Contains(line.Words, "--notes="+bad) || carriesApproval(line.Words) {
-			t.Errorf("notes %q: the line is %q", bad, line.Words)
-		}
-		if s.add == nil || !slices.Equal(s.add.cmds[0], line.Words) {
-			t.Errorf("notes %q: the line run is not the line shown", bad)
+		if line.Problem == "" || line.Words != nil || s.add != nil {
+			t.Errorf("notes %q: the line %q was made", bad, line.Words)
 		}
 	}
 	for _, words := range [][]string{
@@ -712,5 +706,103 @@ func TestScreenFormObjectMoveAsksTheDestination(t *testing.T) {
 				t.Errorf("sftp: the destination is still needed with --mode")
 			}
 		}
+	}
+}
+
+// N1 (second read, 2026-12-01): a password typed into host ssh add's user
+// never leaves its field by any key, never reaches the review and never
+// reaches the argument list of the child processes the add runs; a value
+// shaped like a flag never becomes one.
+func TestScreenFormSecretNeverReachesTheLine(t *testing.T) {
+	fillTest(t)
+	spec, s := screenFormOf(t, "host", "ssh", "add")
+	keys := map[string]term.Key{"Enter": {Kind: term.KeyEnter}, "Tab": {Kind: term.KeyTab}, "Down": {Kind: term.KeyDown},
+		"Up": {Kind: term.KeyUp}, "Shift-Tab": {Kind: term.KeyBackTab}}
+	for _, bad := range []string{"deploy:hunter2", "--group=x"} {
+		for name, k := range keys {
+			form := interactive.NewForm(spec.Title, spec.Fields)
+			for _, v := range []string{"new1", "10.0.0.7"} {
+				for _, r := range v {
+					form.Key(term.Key{Kind: term.KeyRune, Rune: r})
+				}
+				form.Key(term.Key{Kind: term.KeyEnter})
+			}
+			if form.Field().Key != "user" {
+				t.Fatalf("the third field is %s", form.Field().Key)
+			}
+			form.Key(term.Key{Kind: term.KeyClear})
+			for _, r := range bad {
+				form.Key(term.Key{Kind: term.KeyRune, Rune: r})
+			}
+			if r, _ := form.Key(k); r != interactive.Stay || form.Field().Key != "user" {
+				t.Errorf("%q then %s left the user field (now %s)", bad, name, form.Field().Key)
+			}
+		}
+		// the last check, whatever way a value comes in: no line, nothing kept to run
+		line := spec.Line(interactive.Answers{"name": "new1", "address": "10.0.0.7", "user": bad})
+		if line.Problem == "" || s.add != nil || s.last != nil {
+			t.Errorf("user %q: line %q, kept %v", bad, line.Words, s.add)
+		}
+	}
+	// a good line: the arguments every child gets hold no planted secret
+	line := spec.Line(interactive.Answers{"name": "new1", "address": "root:hunter2@10.0.0.7", "user": "deploy"})
+	if line.Problem != "" || s.add == nil {
+		t.Fatalf("a good line: %s", line.Problem)
+	}
+	for _, c := range append(s.add.cmds, line.Words, line.Shown) {
+		if strings.Contains(strings.Join(c, " "), "hunter2") {
+			t.Errorf("the planted secret is in %q", c)
+		}
+	}
+}
+
+// N2 (second read): a typed command with a word missing gathers every
+// answer on its form, the ones an answer makes needed too (import, then
+// csv, needs the file), and its review is of the whole line only.
+func TestScreenFormTypedAsksWhatAnAnswerMakesNeeded(t *testing.T) {
+	fillTest(t)
+	s := &screenForms{cl: tcl}
+	spec, ok := s.typed([]string{"import"})
+	if !ok {
+		t.Fatal("import typed alone has no form")
+	}
+	file := fieldOf(t, spec, "arg1")
+	if file.Needed == nil || !file.Needed(interactive.Answers{"arg0": "csv"}) {
+		t.Fatal("the file is not needed on the form once csv is picked")
+	}
+	if line := spec.Line(interactive.Answers{"arg0": "csv"}); line.Problem == "" || s.reviewed(line.Words) {
+		t.Errorf("a half-built line went to the review: %q", line.Words)
+	}
+	if line := spec.Line(interactive.Answers{"arg0": "csv", "arg1": "./x.csv"}); line.Problem != "" || !s.reviewed(line.Words) {
+		t.Errorf("the whole line: %q %s", line.Words, line.Problem)
+	}
+}
+
+// N2: a question still asked on a line after the review makes the review
+// no yes for it: Run it? is asked, and the audit records that yes.
+func TestPromptFillAsksRunItAfterALateQuestion(t *testing.T) {
+	fillTest(t)
+	t.Cleanup(func() { tcl.screenReviewed, tcl.askedScreen = false, false })
+	tcl.screenReviewed, tcl.askedScreen = true, true
+	drawn := promptFake(t, "./x.csv", "n")
+	if _, err := promptFill(tcl, []string{"import", "csv"}); err == nil {
+		t.Fatalf("it ran with no yes:\n%s", drawn)
+	}
+	if !strings.Contains(drawn.String(), "Run it?") || tcl.promptConfirmed == screenYes {
+		t.Errorf("Run it? was not asked (confirmed %q):\n%s", tcl.promptConfirmed, drawn)
+	}
+}
+
+// N7 (second read): reviewed is true only for the very words the review
+// showed last.
+func TestScreenReviewedIsTheSameWords(t *testing.T) {
+	s := &screenForms{last: []string{"group", "create", "web", "web1"}}
+	for _, words := range [][]string{{"group", "create", "web", "web2"}, {"group", "create", "web"}, {"group", "create", "web", "web1", "web2"}, nil} {
+		if s.reviewed(words) {
+			t.Errorf("%q counted as reviewed", words)
+		}
+	}
+	if !s.reviewed([]string{"group", "create", "web", "web1"}) {
+		t.Error("the words shown are not reviewed")
 	}
 }

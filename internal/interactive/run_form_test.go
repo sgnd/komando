@@ -2,6 +2,7 @@ package interactive
 
 import (
 	"errors"
+	"fmt"
 	"slices"
 	"strings"
 	"testing"
@@ -232,5 +233,41 @@ func TestBuildPathOpensTheFormAtOnce(t *testing.T) {
 	got, err = Build(newFake(kinds(term.KeyEsc)...), nil, Options{Form: queryForm(nil), Path: path})
 	if !errors.Is(err, ErrQuit) || got != nil {
 		t.Errorf("Esc on the form: %q, %v; want ErrQuit", got, err)
+	}
+}
+
+// N6 (second read): a list field below answered lines stays inside the
+// window too, at its last field, with a refusal and with ?, at 80x12,
+// 80x19 and 80x24: at most h-1 lines, the rule of every screen.
+func TestFormListAfterAnswersFitsTheWindow(t *testing.T) {
+	many := make([]Row, 40)
+	for i := range many {
+		many[i] = Row{Value: fmt.Sprint("db", i), Label: fmt.Sprint("db", i), Detail: "postgres"}
+	}
+	for _, h := range []int{12, 19, 24} {
+		for _, extra := range []string{"", "refused", "?"} {
+			fields := []Field{{Key: "name", Ask: "Name", Example: "x"}, {Key: "user", Ask: "User", Example: "x"}, {Key: "address", Ask: "Address", Example: "x"},
+				{Key: "db", Ask: "Database", Rows: rows(many...), Check: func(_ Answers, v string) string {
+					if v == "db0" {
+						return "db0 is not offered here"
+					}
+					return ""
+				}}}
+			f := NewForm("komando x", fields)
+			f.Resize(80, h)
+			for _, a := range []string{"a", "b", "c"} {
+				ftyped(f, a)
+				fkey(f, term.KeyEnter)
+			}
+			switch extra {
+			case "refused":
+				fkey(f, term.KeyEnter) // db0
+			case "?":
+				ftyped(f, "?")
+			}
+			if lines := DrawForm(f, Style{Width: 80}); len(lines) > h-1 {
+				t.Errorf("80x%d %s: %d lines:\n%s", h, extra, len(lines), strings.Join(lines, "\n"))
+			}
+		}
 	}
 }
