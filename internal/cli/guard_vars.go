@@ -313,15 +313,16 @@ func outputText(cl *call, line string, s span, vars lineVars, depth int) string 
 		return v
 	}
 	if m := lookup.FindStringSubmatch(body); m != nil {
-		return unknownOutput + "/" + m[2]
+		return unknownOutput + "/" + m[2] + unknownOutput
 	}
 	return unknownOutput + namedWords(body)
 }
 
 // lookup is a command that prints where the program it names is: its path,
 // or for a builtin or a function its name. The guard writes its output as
-// a path in a folder it cannot know that ends in /NAME, so a program word
-// made of it is known by its name ("$(command -v bash)" is bash).
+// a folder it cannot know, /NAME and an unknown end: a program word made
+// of it is known by its name ("$(command -v bash)" is bash: fedShell), and
+// a file it names stays one the guard cannot know (a write replaces NAME).
 var lookup = regexp.MustCompile(`^\s*(command\s+-v|which|type\s+-[pP]|whence\s+-p)\s+([A-Za-z0-9_.+-]+)\s*$`)
 
 // assignBefore is a line that ends in NAME=, where a command output that
