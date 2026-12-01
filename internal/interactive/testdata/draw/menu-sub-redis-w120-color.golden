@@ -1,4 +1,5 @@
-komando cache redis:
-^[[1;32m➤ 1. add  Save a Redis cache^[[0m
-  2. raw  Send one Redis command and show the reply
-^[[2mEnter open · Esc back · ↑↓ move · / search · number jumps · Ctrl-C quit^[[0m
+^[[32mkomando^[[0m^[[2m › ^[[0mData^[[2m › ^[[0mcache^[[2m › ^[[0m^[[1mmemcached^[[0m
+
+^[[1;36m➤ 1. list^[[0m  List the saved memcached caches
+
+^[[2m↑↓ | Enter open | / search | Esc back | Q quit^[[0m

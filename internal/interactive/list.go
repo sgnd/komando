@@ -15,16 +15,20 @@ import (
 // a detail beside it.
 type Row struct {
 	Value, Label, Detail string
+	// Tag is a short word drawn dim after the detail when the line has room
+	// for it: the group a command found by search belongs to.
+	Tag string
 }
 
 // Result is what a key did to a screen.
 type Result int
 
 const (
-	Stay Result = iota // nothing ends: draw again
-	Take               // a value was taken
-	Back               // Esc on an empty search: one level back
-	Quit               // Ctrl-C: nothing runs
+	Stay  Result = iota // nothing ends: draw again
+	Take                // a value was taken
+	Back                // Esc on an empty search: one level back
+	Leave               // q on an empty search: the whole menu closes, nothing runs
+	Quit                // Ctrl-C: nothing runs
 )
 
 // MaxRows is how many rows a list shows at once, as the line prompts do
@@ -32,9 +36,9 @@ const (
 const MaxRows = 30
 
 // reserved is the lines of a window a list does not use for rows: the
-// question, the help, the line under the rows, the key line, and the line
-// the person typed above the screen.
-const reserved = 5
+// question or the heading, the help, the line under the rows, the blank
+// line and the key line, and the line the person typed above the screen.
+const reserved = 6
 
 // List is a list with type-to-search. Free: when no row matches, Enter
 // takes the typed text as it is (a selector such as @web or tag:prod).
@@ -47,19 +51,28 @@ type List struct {
 	// order: drawn above the rows as a small logo block with the two lines
 	// beside it, or as the two lines alone in a short window (Fit).
 	Banner []string
+	// Crumbs is the heading of a level below the first: the words from the
+	// top ("komando", a group, a command), drawn as one line with a blank
+	// line after it instead of a question.
+	Crumbs []string
+	// SearchRows, when set, are the rows a search looks through instead of
+	// Rows: the first screen lists groups, and a search there finds every
+	// command of every group.
+	SearchRows []Row
 	// Numbered draws the number of each row, and a digit typed on an empty
 	// search jumps to that row (more digits make a longer number). It makes
-	// the list a menu: / starts the search, and (with EscQuits) q leaves.
+	// the list a menu: / starts the search, and q leaves.
 	// Text a person types in a list of names is search, so only the menu is
 	// numbered.
 	Numbered bool
-	// EscQuits says Esc and q leave the screen instead of going back: the
-	// top level of the menu.
+	// EscQuits says Esc leaves the screen instead of going back: the top
+	// level of the menu.
 	EscQuits bool
 
 	search    string
 	searching bool // a menu's search was started with /: every key is text now
-	compact   bool // the window is too short for the logo (Fit)
+	compact   bool // the window is too short for the logo (Resize)
+	width     int  // the window's width, when it is known (Resize); 0 is wide enough
 	help      bool // the help line is shown
 	cur       int  // the highlighted row, in Shown
 	top       int  // the first row of the page, in Shown
@@ -74,7 +87,13 @@ func NewList(question, help string, rows []Row, free bool) *List {
 
 // Fit sets the page to a window of height rows: at most MaxRows, at
 // least one.
-func (l *List) Fit(height int) {
+func (l *List) Fit(height int) { l.Resize(0, height) }
+
+// Resize sets the page to a window of width columns and height rows, and
+// with them the shape of the banner: the logo block when the window has
+// the room for it, the name and the line alone when it has not.
+func (l *List) Resize(width, height int) {
+	l.width = width
 	l.compact = height < fullLogoHeight
 	l.page = max(1, min(MaxRows, height-reserved-l.bannerRows()))
 	l.scroll()
@@ -87,9 +106,13 @@ func (l *List) Shown() []Row {
 		return l.Rows
 	}
 	want := strings.ToLower(l.search)
+	rows := l.Rows
+	if l.SearchRows != nil {
+		rows = l.SearchRows
+	}
 	var out []Row
-	for _, r := range l.Rows {
-		if strings.Contains(strings.ToLower(r.Label+" "+r.Detail), want) {
+	for _, r := range rows {
+		if strings.Contains(strings.ToLower(r.Label+" "+r.Detail+" "+r.Tag), want) {
 			out = append(out, r)
 		}
 	}
@@ -125,8 +148,8 @@ func (l *List) Key(k term.Key) (Result, string) {
 		case k.Rune == '/' && fresh && l.Numbered:
 			l.searching = true
 			return Stay, ""
-		case k.Rune == 'q' && fresh && l.Numbered && l.EscQuits:
-			return Back, "" // leave, as Esc at the top does
+		case k.Rune == 'q' && fresh && l.Numbered:
+			return Leave, "" // close the menu; after / or a letter, q is text
 		}
 		l.setSearch(l.search + string(k.Rune))
 	case term.KeyPaste:

@@ -1,7 +1,7 @@
 Which host?
   The host the command runs on. Type part of its name or address to narrow the
   list; Enter takes the highlighted row.
-^[[1;32m➤ web-01  10.0.0.1^[[0m
+^[[1;36m➤ web-01^[[0m  10.0.0.1
   web-02  10.0.0.2
   web-03  10.0.0.3
 ^[[2mEnter take · Esc back · type to search · ? help · Ctrl-C quit^[[0m

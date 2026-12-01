@@ -194,16 +194,16 @@ func TestMenuInterrupt(t *testing.T) {
 	}
 }
 
-// The first screen has no question line; below it the line names where the
-// person is.
+// The first screen has no heading; below it a heading names where the
+// person is, from komando down to the word opened.
 func TestMenuQuestion(t *testing.T) {
 	m := NewMenu(testLeaves())
-	if got := m.List().Question; got != "" {
-		t.Errorf("top question %q, want none", got)
+	if got := m.List().Question; got != "" || len(m.List().Crumbs) != 0 {
+		t.Errorf("top question %q, heading %q, want none", got, m.List().Crumbs)
 	}
 	pick(t, m, "database")
-	if got := m.List().Question; got != "komando database:" {
-		t.Errorf("database question %q, want komando database:", got)
+	if got := strings.Join(m.List().Crumbs, " > "); got != "komando > database" || m.List().Question != "" {
+		t.Errorf("database heading %q, want komando > database", got)
 	}
 }
 
@@ -252,39 +252,34 @@ func TestMenuReachesEveryBuiltLeaf(t *testing.T) {
 	walk(0)
 }
 
-// The first screen has the logo block with the name and what komando does,
-// then the numbered rows with their text and no question; the key line says
-// q quits. Below the top the logo is gone and Esc says back.
+// The first screen has the whole word komando with what komando does beside
+// it, then the numbered rows with their text and no question; the key line
+// says Q quits. Below the top the logo is gone, a heading shows the way and
+// Esc says back.
 func TestMenuBannerAndNumbers(t *testing.T) {
 	unicodeMarks(t, true)
 	m := textMenu()
 	m.SetBanner("komando", "one safe command line")
 	got := Draw(m.List(), Style{Width: 80})
-	want := []string{
-		" _  __",
-		"| |/ /",
-		"| ' <    komando",
-		"|_|\\_\\   one safe command line",
-		"",
+	want := append(slices.Clone(logo[:4]), logo[4]+strings.Repeat(" ", logoWidth-len(logo[4])+logoGap)+"one safe command line", "",
 		"\u27a4 1. database  Databases: run SQL, list them",
-		"  2. host      Servers: log in, run commands",
-	}
+		"  2. host      Servers: log in, run commands")
 	if len(got) < len(want) || !slices.Equal(got[:len(want)], want) {
 		t.Fatalf("top screen:\n%s", strings.Join(got, "\n"))
 	}
-	if last := got[len(got)-1]; !strings.Contains(last, "q quit") || !strings.Contains(last, "number jumps") {
+	if last := got[len(got)-1]; last != "\u2191\u2193 | Enter open | / search | 1-2 jump | Q quit" {
 		t.Errorf("key line %q", last)
 	}
 	pick(t, m, "host")
 	got = Draw(m.List(), Style{Width: 80})
-	if got[0] != "komando host:" || !strings.HasPrefix(got[1], "\u27a4 1. ssh") {
+	if got[0] != "komando \u203a host" || got[1] != "" || !strings.HasPrefix(got[2], "\u27a4 1. ssh") {
 		t.Errorf("below the top:\n%s", strings.Join(got, "\n"))
 	}
 	if last := got[len(got)-1]; !strings.Contains(last, "Esc back") {
 		t.Errorf("key line %q", last)
 	}
 	m.Key(term.Key{Kind: term.KeyEsc})
-	if got := Draw(m.List(), Style{Width: 80}); got[0] != " _  __" {
+	if got := Draw(m.List(), Style{Width: 80}); got[0] != logo[0] {
 		t.Errorf("back at the top lost the logo:\n%s", strings.Join(got, "\n"))
 	}
 }
@@ -296,7 +291,7 @@ func TestMenuLogoGivesWayInAShortWindow(t *testing.T) {
 	m := textMenu()
 	m.SetBanner("komando", "one safe command line")
 	m.Fit(fullLogoHeight)
-	if got := Draw(m.List(), Style{Width: 80}); got[0] != " _  __" {
+	if got := Draw(m.List(), Style{Width: 80}); got[0] != logo[0] {
 		t.Errorf("a window of %d rows lost the logo: %q", fullLogoHeight, got[0])
 	}
 	m.Fit(fullLogoHeight - 1)

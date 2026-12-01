@@ -1,11 +1,11 @@
 komando
-one safe command line for servers and data
-  14. list        List servers, conns and VPNs
-  15. policy      Your own block rules
-  16. queue       Message queues: peek, send, list
-  17. registry    Container registries
-  18. status      What komando left running: VPNs, logins, tunnels, exec sessions
-  19. test        Check that servers, conns and VPNs answer and let you in
-➤ 20. update      Update komando to the newest release
-  ... 13 more: type part of a name to narrow the list
-Enter open · q quit · ↑↓ move · / search · number jumps · Ctrl-C quit
+One safe command line for servers and data.
+
+  3. Platform   Kubernetes, Docker Swarm and container registries
+  4. Access     Passwords, keys, tokens, VPNs and cloud logins
+  5. Inventory  See, group, bring in and save what komando knows
+  6. Overview   Check that things answer, are safe and what was done
+➤ 7. Setup      Settings, safety rules, AI agents and updates
+  ... 2 more: type part of a name to narrow the list
+
+↑↓ | Enter open | / search | 1-7 jump | Q quit

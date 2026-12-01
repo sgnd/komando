@@ -86,44 +86,76 @@ func unicodeMarks(t *testing.T, ok bool) {
 	t.Cleanup(func() { out.UnicodeOK = was })
 }
 
-// menuStates are the screens of the real menu shape the golden screens
-// show: the first screen with its logo, a search, no match, help, a level
-// below the top, a window too short for the logo, and a long list that
-// scrolls.
-func menuStates() map[string]*List {
+// testGroups are the first screen's groups, as the real menu has them
+// (internal/cli menuGroups).
+var testGroups = []Group{
+	{Name: "Servers", Text: "Add servers, copy files, run saved commands", Words: []string{"host", "copy", "snippet"}},
+	{Name: "Data", Text: "Databases, caches, queues and buckets", Words: []string{"database", "cache", "queue", "storage"}},
+	{Name: "Platform", Text: "Kubernetes, Docker Swarm and container registries", Words: []string{"cluster", "registry"}},
+	{Name: "Access", Text: "Passwords, keys, tokens, VPNs and cloud logins", Words: []string{"credential", "vpn", "login", "logout"}},
+	{Name: "Inventory", Text: "See, group, bring in and save what komando knows", Words: []string{"list", "group", "import", "export"}},
+	{Name: "Overview", Text: "Check that things answer, are safe and what was done", Words: []string{"test", "status", "doctor", "audit"}},
+	{Name: "Setup", Text: "Settings, safety rules, AI agents and updates", Words: []string{"config", "policy", "agent", "update"}},
+}
+
+// testOutside are the commands in no group, found by search.
+var testOutside = []string{"completion", "guide", "schema", "ssh-gate", "version"}
+
+// groupMenu is a menu of the real shape: every command of testGroups, four
+// that are in no group, a window of the given size.
+func groupMenu(width, height int) *Menu {
 	var leaves []capability.Leaf
-	for _, w := range []string{"agent", "audit", "cache", "cluster", "config", "copy", "credential", "database", "doctor", "export", "group", "host", "import", "list", "policy", "queue", "registry", "status", "test", "update"} {
+	for _, g := range testGroups {
+		for _, w := range g.Words {
+			leaves = append(leaves, leaf(capability.Built, "", w, "list"))
+		}
+	}
+	for _, w := range []string{"docker", "fs", "logs", "pkg"} {
 		leaves = append(leaves, leaf(capability.Built, "", w, "list"))
 	}
 	leaves = append(leaves, leaf(capability.Built, "", "cache", "redis", "add"), leaf(capability.Built, "", "cache", "redis", "raw"), leaf(capability.Built, "", "cache", "memcached", "list"))
+	m := NewMenu(leaves)
+	m.SetText(menuText)
+	m.SetBanner("komando", "One safe command line for servers and data.")
+	m.SetGroups(testGroups, testOutside)
+	m.Resize(width, height)
+	return m
+}
+
+func runeKeys(s string) []term.Key {
+	var ks []term.Key
+	for _, r := range s {
+		ks = append(ks, term.Key{Kind: term.KeyRune, Rune: r})
+	}
+	return ks
+}
+
+// menuStates are the screens of the real menu shape the golden screens
+// show: the first screen with its logo, a search, no match, help, the
+// levels below it with their heading, a window too short for the logo, and
+// a list that scrolls.
+func menuStates() map[string]*List {
+	enter, down := term.Key{Kind: term.KeyEnter}, term.Key{Kind: term.KeyDown}
 	build := func(height int, keys ...term.Key) *List {
-		m := NewMenu(leaves)
-		m.SetText(menuText)
-		m.SetBanner("komando", "one safe command line for servers and data")
-		m.Fit(height)
+		m := groupMenu(0, height)
 		for _, k := range keys {
 			m.Key(k)
 		}
 		return m.List()
 	}
-	keysOf := func(s string) []term.Key {
-		var ks []term.Key
-		for _, r := range s {
-			ks = append(ks, term.Key{Kind: term.KeyRune, Rune: r})
-		}
-		return ks
-	}
 	return map[string]*List{
 		"menu-top":       build(24),
 		"menu-short":     build(16),
-		"menu-digit":     build(24, keysOf("5")...),
-		"menu-slash":     build(24, keysOf("/")...),
-		"menu-search":    build(24, keysOf("/dat")...),
-		"menu-type":      build(24, keysOf("ca")...),
-		"menu-nomatch":   build(24, keysOf("zzz")...),
-		"menu-help":      build(24, keysOf("?")...),
-		"menu-sub":       build(24, append(keysOf("3"), term.Key{Kind: term.KeyEnter})...),
-		"menu-sub-redis": build(24, append(keysOf("3"), term.Key{Kind: term.KeyEnter}, term.Key{Kind: term.KeyDown}, term.Key{Kind: term.KeyDown}, term.Key{Kind: term.KeyEnter})...),
+		"menu-digit":     build(24, runeKeys("5")...),
+		"menu-slash":     build(24, runeKeys("/")...),
+		"menu-search":    build(24, runeKeys("/dat")...),
+		"menu-type":      build(24, runeKeys("ca")...),
+		"menu-nomatch":   build(24, runeKeys("zzz")...),
+		"menu-help":      build(24, runeKeys("?")...),
+		"menu-outside":   build(24, runeKeys("/sch")...),
+		"menu-group":     build(24, append(runeKeys("1"), enter)...),
+		"menu-sub":       build(24, append(runeKeys("2"), enter, down, enter)...),
+		"menu-sub-redis": build(24, append(runeKeys("2"), enter, down, enter, down, enter)...),
 		"menu-scrolled":  build(14, term.Key{Kind: term.KeyEnd}),
 	}
 }
@@ -131,17 +163,26 @@ func menuStates() map[string]*List {
 // menuText is the text the golden menus show beside a word: a short
 // sentence of what it does, as the commands' own short help reads.
 func menuText(path []string) string {
-	long := "Servers, databases, caches, queues, storage, clusters and VPNs: a long text that has to be cut at the edge of the window"
 	return map[string]string{
-		"agent": "AI agents: the komando skill and the guard that protects secrets", "audit": "Show the audit log: who did what, where, and the result",
-		"cache": "Caches (Redis, Valkey, memcached): save them, run commands", "cluster": "Kubernetes and Swarm clusters: status, logs, deploys",
-		"config": "komando's settings", "copy": "Copy files between this computer, servers and file storage", "credential": "Passwords, tokens, keys and certificates",
-		"database": long, "doctor": "Check komando's setup, your list and its security", "export": "Save servers, conns, VPNs, recipes and settings to a file",
-		"group": "Named sets of servers, conns and VPNs", "host": "Servers: log in, run commands, copy files", "import": "Bring in what you have: ssh config, .pgpass, my.cnf, .env",
-		"list": "List servers, conns and VPNs", "policy": "Your own block rules", "queue": "Message queues: peek, send, list", "registry": "Container registries",
-		"status": "What komando left running: VPNs, logins, tunnels, exec sessions", "test": "Check that servers, conns and VPNs answer and let you in",
-		"update": "Update komando to the newest release", "cache redis": "Redis and Valkey caches", "cache memcached": "Memcached caches", "cache list": "List the saved caches", "cache memcached list": "List the saved memcached caches",
-		"cache redis add": "Save a Redis cache", "cache redis raw": "Send one Redis command and show the reply",
+		"host": "Servers in komando's list: SSH and Windows over WinRM", "copy": "Copy files between this computer, servers and file storage",
+		"snippet": "Ready-made and saved commands: run them, save your own", "database": "Databases: save them, query them, back them up and restore them",
+		"cache": "Caches (Redis, Valkey, memcached): save them, run commands", "queue": "Queues (Kafka, RabbitMQ, NATS, SQS, Pub/Sub): read, send, manage",
+		"storage": "Buckets (S3, GCS, Azure) and file servers: browse, copy, remove", "cluster": "Kubernetes and Docker Swarm: save clusters, run commands",
+		"registry": "Container registries: see images, copy them, clean up", "credential": "Saved passwords, tokens, SSH keys and server CAs",
+		"vpn": "VPNs komando connects when a path needs one: add, connect, check", "login": "Log in to a cloud account (person only)", "logout": "End a cloud login",
+		"list": "List servers, conns and VPNs", "group": "Groups of servers, conns and VPNs: see and change who is in them",
+		"import": "Bring in what you have: ssh config, .pgpass, my.cnf, .env", "export": "Save servers, conns, VPNs, recipes and settings to a file",
+		"test": "Check that servers, conns and VPNs answer and let you in", "status": "What komando left running: VPNs, logins, tunnels, exec sessions",
+		"doctor": "Check komando's setup, your list and its security", "audit": "The audit log: see what was done, check it was not changed",
+		"config": "Settings: read and change timeouts, host keys, the audit", "policy": "Rules that block destructive commands: see, test, add, remove",
+		"agent": "AI agents: the komando skill and the guard that protects secrets", "update": "Update komando to the newest release",
+		"docker": "Docker on servers: check, read logs, run compose, clean up", "fs": "Files on servers: read, edit, undo an edit, move, remove",
+		"logs": "Read logs from journald, a file or a container", "pkg": "Packages on servers: install, update, remove, check for updates",
+		"completion": "Print a tab-completion script for your shell", "guide": "The rules for AI agents, and how komando works (read first)",
+		"schema": "Every command, flag and exit code, machine-readable", "ssh-gate": "Let an SSH key run komando here and nothing else (person only)",
+		"version":     "Print the komando version and its home folder",
+		"cache redis": "Redis caches: save them, and send them a command", "cache memcached": "Memcached caches: save them, and send them a command",
+		"cache redis add": "Save a Redis cache", "cache redis raw": "Send one Redis command and show the reply", "cache memcached list": "List the saved memcached caches",
 	}[strings.Join(path, " ")]
 }
 

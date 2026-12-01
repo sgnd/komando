@@ -1,5 +1,5 @@
 komando database postgres query
 Which database?
-^[[1;32m➤ orders^[[0m
+^[[1;36m➤ orders^[[0m
   users
 ^[[2mEnter take · Esc back · type to search · ? help · Ctrl-C quit^[[0m

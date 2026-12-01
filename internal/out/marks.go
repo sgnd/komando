@@ -20,6 +20,7 @@ var asciiMarks = strings.NewReplacer(
 	"↑↓", "up/down",
 	"⚠", "!",
 	"➤", ">",
+	"›", ">",
 )
 
 // UnicodeOK reports whether the terminal can show non-ASCII marks. TERM=dumb

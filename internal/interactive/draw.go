@@ -2,6 +2,7 @@ package interactive
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/sgnd/komando/internal/cli/kit/term"
@@ -23,12 +24,15 @@ type Style struct {
 const maxWidth = 100
 
 // The colours read on a light and a dark terminal alike (the status line's
-// note on colorOK): bold green for the highlighted row and the logo, bold
-// for the name, dim for the key line. Whether to use them is decided once,
-// by the caller (internal/cli colorOK: not with NO_COLOR, not off a
-// terminal).
+// note on colorOK): bold cyan is the accent, for the arrow and the number
+// and name of the row you are on; green is the second colour, for the logo,
+// the one line beside it and the first word of a heading; the key line is
+// dim. Whether to use them is decided once, by the caller (internal/cli
+// colorOK: not with NO_COLOR, not off a terminal), and the screen reads the
+// same without them: the arrow, the numbers and the words carry it.
 const (
-	accent = "\x1b[1;32m"
+	accent = "\x1b[1;36m"
+	second = "\x1b[32m"
 	bold   = "\x1b[1m"
 	dim    = "\x1b[2m"
 	reset  = "\x1b[0m"
@@ -43,57 +47,126 @@ func (s Style) paint(c, text string) string {
 }
 
 // fullLogoHeight is the window height from which the first screen draws the
-// logo block; a shorter window gets the name and the one line only, so the
-// rows keep their room.
-const fullLogoHeight = 24
+// logo block (the logo, a blank line, seven group rows, a blank line and the
+// key line fit from here); a shorter window gets the name and the one line
+// only, so the rows keep their room.
+const fullLogoHeight = 19
 
-// logo is the small block on the first screen: a K, four rows, with the name
-// and what komando does beside its last two rows.
+// logo is the name on the first screen, five rows, with the one line
+// beside its last two rows.
 var logo = [...]string{
-	` _  __`,
-	`| |/ /`,
-	`| ' < `,
-	`|_|\_\`,
+	` _                                          _`,
+	`| | __  ___   _ __ ___    __ _  _ __    __| |  ___`,
+	`| |/ / / _ \ | '_ ` + "`" + ` _ \  / _` + "`" + ` || '_ \  / _` + "`" + ` | / _ \`,
+	`|   < | (_) || | | | | || (_| || | | || (_| || (_) |`,
+	`|_|\_\ \___/ |_| |_| |_| \__,_||_| |_| \__,_| \___/`,
 }
 
-// logoGap is the columns between the logo and the words beside it.
-const logoGap = 3
+// logoGap is the columns between the logo and the line beside it.
+const logoGap = 4
 
-// bannerRows is how many lines the banner takes: none without one, two in
-// a short window, the logo block and a blank line otherwise.
+// logoWidth is the widest row of the logo.
+var logoWidth = func() int {
+	w := 0
+	for _, r := range logo {
+		w = max(w, term.DisplayWidth(r))
+	}
+	return w
+}()
+
+// wide is the width the banner is shaped for when the window's is not known.
+func (l *List) wide() int {
+	if l.width <= 0 {
+		return maxWidth
+	}
+	return min(l.width, maxWidth)
+}
+
+// beside is the one line of the banner wrapped into the room beside the logo
+// (at most two rows, the last two of it), and whether the logo fits at all:
+// not in a short window, and not where the line would need more than two
+// rows or a word would be cut.
+func (l *List) beside(w int) (lines []string, ok bool) {
+	if len(l.Banner) == 0 || l.compact {
+		return nil, false
+	}
+	if len(l.Banner) < 2 || l.Banner[1] == "" {
+		return nil, w >= logoWidth
+	}
+	room := w - logoWidth - logoGap
+	if room < 1 {
+		return nil, false
+	}
+	lines = wrap(l.Banner[1], room)
+	for _, ln := range lines {
+		if term.DisplayWidth(ln) > room {
+			return nil, false
+		}
+	}
+	return lines, len(lines) <= 2
+}
+
+// bannerRows is how many lines the banner takes: none without one, the
+// name and the line and a blank line in a window too small for the logo,
+// the logo block and a blank line otherwise.
 func (l *List) bannerRows() int {
 	switch {
 	case len(l.Banner) == 0:
 		return 0
-	case l.compact:
-		return len(l.Banner)
+	}
+	if _, ok := l.beside(l.wide()); !ok {
+		return len(l.Banner) + 1
 	}
 	return len(logo) + 1
 }
 
-// banner is the lines above the rows: the name and the line, beside the
-// logo or alone. An empty banner is none.
+// banner is the lines above the rows: the name drawn big with the line
+// beside it, or the plain name and the line where there is no room for the
+// logo. An empty banner is none.
 func (l *List) banner(s Style, w int) []string {
 	if len(l.Banner) == 0 {
 		return nil
 	}
-	name, line := l.Banner[0], ""
-	if len(l.Banner) > 1 {
-		line = l.Banner[1]
+	besideLines, ok := l.beside(w)
+	if !ok {
+		lines := []string{s.paint(bold, term.TruncateWidth(l.Banner[0], w))}
+		if len(l.Banner) > 1 {
+			lines = append(lines, s.paint(second, term.TruncateWidth(l.Banner[1], w)))
+		}
+		return append(lines, "")
 	}
-	if l.compact {
-		return []string{s.paint(bold, term.TruncateWidth(name, w)), term.TruncateWidth(line, w)}
-	}
-	beside := []string{"", "", s.paint(bold, term.TruncateWidth(name, max(0, w-len(logo[0])-logoGap))), term.TruncateWidth(line, max(0, w-len(logo[0])-logoGap))}
 	var lines []string
 	for i, art := range logo {
-		row := s.paint(accent, art)
-		if beside[i] != "" {
-			row += strings.Repeat(" ", logoGap) + beside[i]
+		row := s.paint(second, art)
+		// the line sits beside the last rows, in a column of its own
+		if j := i - (len(logo) - len(besideLines)); j >= 0 && j < len(besideLines) {
+			row += strings.Repeat(" ", logoWidth-term.DisplayWidth(art)+logoGap) + s.paint(second, besideLines[j])
 		}
 		lines = append(lines, row)
 	}
 	return append(lines, "")
+}
+
+// crumbs is the heading of a level below the first: komando, then each word
+// opened, with the last in bold and the first in the second colour.
+func (s Style) crumbs(words []string, w int) string {
+	sep := out.Marks(" › ")
+	plain := strings.Join(words, sep)
+	if !s.Color || term.DisplayWidth(plain) > w {
+		return term.TruncateWidth(plain, w)
+	}
+	parts := make([]string, len(words))
+	for i, c := range words {
+		switch {
+		case i == len(words)-1:
+			parts[i] = s.paint(bold, c)
+		case i == 0:
+			parts[i] = s.paint(second, c)
+		default:
+			parts[i] = c
+		}
+	}
+	return strings.Join(parts, s.paint(dim, sep))
 }
 
 // pointer is the arrow of the highlighted row; a terminal that cannot show
@@ -101,12 +174,16 @@ func (l *List) banner(s Style, w int) []string {
 func pointer() string { return out.Marks("➤") }
 
 // Draw is the list as lines, top to bottom, in an order that never
-// changes: the banner (first screen only), the question or the search being
-// typed, the help when asked for, the rows of the page, a line under them
-// when there is something to say, and the key line. It only reads l.
+// changes: the banner (first screen only) or the heading of a level, the
+// question or the search being typed, the help when asked for, the rows of
+// the page, a line under them when there is something to say, and the key
+// line (after a blank line, on a menu). It only reads l.
 func Draw(l *List, s Style) []string {
 	w := min(s.Width, maxWidth)
 	lines := l.banner(s, w)
+	if len(l.Crumbs) > 0 {
+		lines = append(lines, s.crumbs(l.Crumbs, w), "")
+	}
 	if l.Question != "" || !l.Numbered {
 		q := l.Question
 		if l.search != "" {
@@ -150,54 +227,79 @@ func Draw(l *List, s Style) []string {
 			mark += fmt.Sprintf("%*d. ", numW, l.top+i+1)
 		}
 		label := term.TruncateWidth(term.CleanText(r.Label), labelW)
-		line := mark + label
-		if d := term.CleanText(r.Detail); d != "" {
-			line += strings.Repeat(" ", labelW-term.DisplayWidth(label)+2) + d
+		head := mark + label
+		pad, detail := "", term.CleanText(r.Detail)
+		if detail != "" {
+			pad = strings.Repeat(" ", labelW-term.DisplayWidth(label)+2)
+			detail = term.TruncateWidth(detail, max(0, w-term.DisplayWidth(head)-term.DisplayWidth(pad)))
 		}
-		line = term.TruncateWidth(line, w)
-		if on {
-			line = s.paint(accent, line)
+		line := head
+		if on { // the arrow, the number and the name: the row you are on
+			line = s.paint(accent, head)
+		}
+		line += pad + detail
+		if tag := term.CleanText(r.Tag); tag != "" && detail != "" && term.DisplayWidth(head+pad+detail)+2+term.DisplayWidth(tag) <= w {
+			line += "  " + s.paint(dim, tag)
 		}
 		lines = append(lines, line)
 	}
 	if under := l.under(len(shown)); under != "" {
 		lines = append(lines, term.TruncateWidth(under, w))
 	}
-	return append(lines, s.paint(dim, l.keys(w)))
+	if l.Numbered {
+		lines = append(lines, "") // the keys stand apart from the rows
+	}
+	return append(lines, s.paint(dim, l.keys(w, len(shown))))
 }
 
 // keys is the key line of the list: the words of what each key does, in
-// at most w columns, the keys that matter most first.
-func (l *List) keys(w int) string {
+// at most w columns, the keys that matter most first. n is how many rows
+// are shown.
+func (l *List) keys(w, n int) string {
+	if l.Numbered {
+		return l.menuKeys(w, n)
+	}
 	esc := "Esc back"
 	switch {
 	case l.search != "" || l.searching:
 		esc = "Esc clear"
-	case l.EscQuits && l.Numbered:
-		esc = "q quit"
 	case l.EscQuits:
 		esc = "Esc quit"
 	}
-	if !l.Numbered {
-		return keyLine(w, "Enter take", esc, "type to search", "? help", "Ctrl-C quit")
-	}
-	// the keys that leave come first and always stay; the rest drop from the end
-	hints := []string{"Enter open", esc, "↑↓ move"}
-	if l.search == "" && !l.searching {
-		hints = append(hints, "/ search", "number jumps")
-	}
-	return keyLineKeep(w, 2, append(hints, "Ctrl-C quit")...)
+	return keyLine(w, "Enter take", esc, "type to search", "? help", "Ctrl-C quit")
 }
 
-// keyLineKeep joins the key hints with " · " in at most w columns, as
-// keyLine does, but drops from the end: the first keep hints always stay,
-// and the hints after them go last to first until the line fits.
-func keyLineKeep(w, keep int, hints ...string) string {
-	for n := len(hints); ; n-- {
-		line := out.Marks(strings.Join(hints[:n], " · "))
-		if n <= keep || term.DisplayWidth(line) <= w {
+// menuKeys is the key line of a menu, short and separated by bars, in the
+// order of use: the arrows, Enter, the search, the number, then how to go
+// back and how to leave. With something typed q is a letter, so the line
+// says how to clear it and that Ctrl-C stops. A narrow window drops the
+// number, then the search, then the arrows; Enter and the keys that leave
+// stay.
+func (l *List) menuKeys(w, n int) string {
+	if l.search != "" || l.searching {
+		return keyBar(w, []string{"↑↓", "Enter open", "Esc clear", "Ctrl-C quit"}, "↑↓")
+	}
+	hints, jump := []string{"↑↓", "Enter open", "/ search"}, fmt.Sprintf("1-%d jump", n)
+	if n > 1 {
+		hints = append(hints, jump)
+	}
+	if !l.EscQuits {
+		hints = append(hints, "Esc back")
+	}
+	return keyBar(w, append(hints, "Q quit"), jump, "/ search", "↑↓")
+}
+
+// keyBar joins the key hints with " | " in at most w columns. While the
+// line is too wide it drops the hints named in drop, one by one in that
+// order; what is left is cut at w.
+func keyBar(w int, hints []string, drop ...string) string {
+	for {
+		line := out.Marks(strings.Join(hints, " | "))
+		if term.DisplayWidth(line) <= w || len(drop) == 0 {
 			return term.TruncateWidth(line, w)
 		}
+		hints = slices.DeleteFunc(hints, func(h string) bool { return h == drop[0] })
+		drop = drop[1:]
 	}
 }
 

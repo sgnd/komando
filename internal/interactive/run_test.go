@@ -218,9 +218,9 @@ func TestBuildDrawsTheBanner(t *testing.T) {
 	}
 	m := NewMenu(testLeaves())
 	m.SetBanner(banner...)
-	m.Fit(24)
+	m.Resize(80, 24)
 	first := Draw(m.List(), Style{Width: 80})
-	if !strings.HasPrefix(f.out.String(), strings.Join(first, "\r\n")) || first[0] != " _  __" {
+	if !strings.HasPrefix(f.out.String(), strings.Join(first, "\r\n")) || first[0] != logo[0] {
 		t.Errorf("the first draw has no banner:\n%q", f.out.String())
 	}
 	if up := "\x1b[" + fmt.Sprint(len(first)-1) + "A\r\x1b[J"; !strings.Contains(f.out.String(), up) {
@@ -240,8 +240,9 @@ func TestBuildResizeNarrower(t *testing.T) {
 	}
 	m := NewMenu(testLeaves())
 	m.SetBanner(banner...)
-	m.Fit(24)
+	m.Resize(80, 24)
 	first := Draw(m.List(), Style{Width: 80})
+	m.Resize(60, 24)
 	narrow := Draw(m.List(), Style{Width: 60})
 	for _, l := range narrow {
 		if term.DisplayWidth(l) > 60 {

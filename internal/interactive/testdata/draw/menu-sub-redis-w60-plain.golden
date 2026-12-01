@@ -1,4 +1,5 @@
-komando cache redis:
-➤ 1. add  Save a Redis cache
-  2. raw  Send one Redis command and show the reply
-Enter open · Esc back · ↑↓ move · / search · number jumps
+komando › Data › cache › memcached
+
+➤ 1. list  List the saved memcached caches
+
+↑↓ | Enter open | / search | Esc back | Q quit

@@ -82,16 +82,16 @@ func TestListSearchEdit(t *testing.T) {
 // to the ends; never past them.
 func TestListMoves(t *testing.T) {
 	l := NewList("Which host?", "", hosts(50), false)
-	l.Fit(14) // a window of 14 rows leaves a page of 9
+	l.Fit(14) // a window of 14 rows leaves a page of 8
 	steps := []struct {
 		k    term.KeyKind
 		want string
 	}{
 		{term.KeyUp, "h01"},
 		{term.KeyDown, "h02"},
-		{term.KeyPageDown, "h11"},
-		{term.KeyPageDown, "h20"},
-		{term.KeyPageUp, "h11"},
+		{term.KeyPageDown, "h10"},
+		{term.KeyPageDown, "h18"},
+		{term.KeyPageUp, "h10"},
 		{term.KeyEnd, "h50"},
 		{term.KeyDown, "h50"},
 		{term.KeyPageDown, "h50"},
@@ -260,8 +260,11 @@ func TestNumberedListDraws(t *testing.T) {
 		"\u27a4 1. database  postgres",
 		"  2. host      ssh",
 	}
-	if len(got) != len(want)+1 {
-		t.Fatalf("drew %d lines, want %d:\n%s", len(got), len(want)+1, strings.Join(got, "\n"))
+	if len(got) != len(want)+2 { // the rows, a blank line, the key line
+		t.Fatalf("drew %d lines, want %d:\n%s", len(got), len(want)+2, strings.Join(got, "\n"))
+	}
+	if got[len(want)] != "" {
+		t.Errorf("the line before the key line is %q, want it blank", got[len(want)])
 	}
 	for i, w := range want {
 		if got[i] != w {
@@ -283,14 +286,19 @@ func TestPointerInASCII(t *testing.T) {
 	}
 }
 
-// The highlighted row is the one in colour (bold green), never by colour
-// alone: the arrow stays. Without colour no escape sequence is drawn.
+// The arrow and the number and name of the row you are on are in the
+// accent colour (bold cyan), the sentence beside them is in the normal
+// colour, never by colour alone: the arrow stays. Without colour no escape
+// sequence is drawn.
 func TestPointerRowIsColoured(t *testing.T) {
 	unicodeMarks(t, true)
 	l := numbered(3)
 	got := Draw(l, Style{Width: 80, Color: true})
-	if !strings.HasPrefix(got[0], accent+"\u27a4 1. web-01") || !strings.HasSuffix(got[0], reset) {
-		t.Errorf("highlighted row %q is not drawn in the accent colour", got[0])
+	if want := accent + "\u27a4 1. web-01" + reset + "  10.0.0.1"; got[0] != want {
+		t.Errorf("highlighted row %q, want the arrow, number and name in the accent colour and the detail plain: %q", got[0], want)
+	}
+	if accent != "\x1b[1;36m" {
+		t.Errorf("the accent is %q, want bold cyan", accent)
 	}
 	if strings.Contains(got[1], "\x1b") {
 		t.Errorf("a row that is not highlighted has an escape sequence: %q", got[1])
@@ -391,9 +399,11 @@ func TestNumberedKeyLine(t *testing.T) {
 		w    int
 		want string
 	}{
-		{"below the top, 80", 80, "Enter open \u00b7 Esc back \u00b7 \u2191\u2193 move \u00b7 / search \u00b7 number jumps \u00b7 Ctrl-C quit"},
-		{"below the top, 60", 60, "Enter open \u00b7 Esc back \u00b7 \u2191\u2193 move \u00b7 / search \u00b7 number jumps"},
-		{"narrower than most hints", 21, "Enter open \u00b7 Esc back"},
+		{"below the top, 80", 80, "\u2191\u2193 | Enter open | / search | 1-3 jump | Esc back | Q quit"},
+		{"below the top, 50", 50, "\u2191\u2193 | Enter open | / search | Esc back | Q quit"},
+		{"below the top, 40", 40, "\u2191\u2193 | Enter open | Esc back | Q quit"},
+		{"below the top, 30", 30, "Enter open | Esc back | Q quit"},
+		{"narrower than all", 12, "Enter open …"},
 	}
 	for _, c := range cases {
 		if got := last(c.w); got != c.want {
@@ -401,11 +411,11 @@ func TestNumberedKeyLine(t *testing.T) {
 		}
 	}
 	l.EscQuits = true
-	if got, want := last(80), "Enter open \u00b7 q quit \u00b7 \u2191\u2193 move \u00b7 / search \u00b7 number jumps \u00b7 Ctrl-C quit"; got != want {
+	if got, want := last(80), "\u2191\u2193 | Enter open | / search | 1-3 jump | Q quit"; got != want {
 		t.Errorf("at the top: key line %q, want %q", got, want)
 	}
 	typed(l, "w")
-	if line := last(80); line != "Enter open \u00b7 Esc clear \u00b7 \u2191\u2193 move \u00b7 Ctrl-C quit" {
+	if line := last(80); line != "\u2191\u2193 | Enter open | Esc clear | Ctrl-C quit" {
 		t.Errorf("with something typed: key line %q", line)
 	}
 }
@@ -421,24 +431,26 @@ func TestKeyLineIsDim(t *testing.T) {
 	}
 }
 
-// q on an empty search leaves at the top of the menu, quietly, as Esc
-// does; so does nothing else. A letter still narrows, q included once
-// something is typed, and below the top q is a letter like any other.
+// q on an empty search closes the menu, quietly, at every level; so does
+// nothing else. A letter still narrows, q included once something is typed
+// or after /, and in a list that is not a menu q is a letter.
 func TestQuitKey(t *testing.T) {
-	top := numbered(12)
-	top.EscQuits = true
-	if r, _ := top.Key(term.Key{Kind: term.KeyRune, Rune: 'q'}); r != Back {
-		t.Errorf("q at the top gave %v, want Back (leave)", r)
+	for _, top := range []bool{true, false} {
+		l := numbered(12)
+		l.EscQuits = top
+		if r, _ := l.Key(term.Key{Kind: term.KeyRune, Rune: 'q'}); r != Leave {
+			t.Errorf("q (top %v) gave %v, want Leave", top, r)
+		}
 	}
-	top = numbered(12)
-	top.EscQuits = true
-	typed(top, "w")
-	if r, _ := top.Key(term.Key{Kind: term.KeyRune, Rune: 'q'}); r != Stay || top.search != "wq" {
-		t.Errorf("q after w gave %v, search %q, want Stay and wq", r, top.search)
+	l := numbered(12)
+	typed(l, "w")
+	if r, _ := l.Key(term.Key{Kind: term.KeyRune, Rune: 'q'}); r != Stay || l.search != "wq" {
+		t.Errorf("q after w gave %v, search %q, want Stay and wq", r, l.search)
 	}
-	below := numbered(12)
-	if r, _ := below.Key(term.Key{Kind: term.KeyRune, Rune: 'q'}); r != Stay || below.search != "q" {
-		t.Errorf("q below the top gave %v, search %q, want Stay and q", r, below.search)
+	l = numbered(12)
+	typed(l, "/")
+	if r, _ := l.Key(term.Key{Kind: term.KeyRune, Rune: 'q'}); r != Stay || l.search != "q" {
+		t.Errorf("q after / gave %v, search %q, want Stay and q", r, l.search)
 	}
 	plain := NewList("Which host?", "", hosts(3), false)
 	plain.EscQuits = true
@@ -477,8 +489,8 @@ func TestSlashStartsTheSearch(t *testing.T) {
 	if l.searching {
 		t.Error("Esc did not leave the search")
 	}
-	if r, _ := l.Key(term.Key{Kind: term.KeyRune, Rune: 'q'}); r != Back {
-		t.Errorf("q after leaving the search gave %v, want Back", r)
+	if r, _ := l.Key(term.Key{Kind: term.KeyRune, Rune: 'q'}); r != Leave {
+		t.Errorf("q after leaving the search gave %v, want Leave", r)
 	}
 	// a list that is not numbered keeps / as text
 	plain := NewList("Which host?", "", hosts(3), true)

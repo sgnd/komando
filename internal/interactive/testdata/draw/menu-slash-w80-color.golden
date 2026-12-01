@@ -1,22 +1,16 @@
-^[[1;32m _  __^[[0m
-^[[1;32m| |/ /^[[0m
-^[[1;32m| ' < ^[[0m   ^[[1mkomando^[[0m
-^[[1;32m|_|\_\^[[0m   one safe command line for servers and data
+^[[32m _                                          _^[[0m
+^[[32m| | __  ___   _ __ ___    __ _  _ __    __| |  ___^[[0m
+^[[32m| |/ / / _ \ | '_ ` _ \  / _` || '_ \  / _` | / _ \^[[0m
+^[[32m|   < | (_) || | | | | || (_| || | | || (_| || (_) |^[[0m    ^[[32mOne safe command line^[[0m
+^[[32m|_|\_\ \___/ |_| |_| |_| \__,_||_| |_| \__,_| \___/^[[0m     ^[[32mfor servers and data.^[[0m
 
 Search:
-^[[1;32m➤ agent       AI agents: the komando skill and the guard that protects secrets^[[0m
-  audit       Show the audit log: who did what, where, and the result
-  cache       Caches (Redis, Valkey, memcached): save them, run commands
-  cluster     Kubernetes and Swarm clusters: status, logs, deploys
-  config      komando's settings
-  copy        Copy files between this computer, servers and file storage
-  credential  Passwords, tokens, keys and certificates
-  database    Servers, databases, caches, queues, storage, clusters and VPNs: a…
-  doctor      Check komando's setup, your list and its security
-  export      Save servers, conns, VPNs, recipes and settings to a file
-  group       Named sets of servers, conns and VPNs
-  host        Servers: log in, run commands, copy files
-  import      Bring in what you have: ssh config, .pgpass, my.cnf, .env
-  list        List servers, conns and VPNs
-  ... 6 more: type part of a name to narrow the list
-^[[2mEnter open · Esc clear · ↑↓ move · Ctrl-C quit^[[0m
+^[[1;36m➤ Servers^[[0m    Add servers, copy files, run saved commands
+  Data       Databases, caches, queues and buckets
+  Platform   Kubernetes, Docker Swarm and container registries
+  Access     Passwords, keys, tokens, VPNs and cloud logins
+  Inventory  See, group, bring in and save what komando knows
+  Overview   Check that things answer, are safe and what was done
+  Setup      Settings, safety rules, AI agents and updates
+
+^[[2m↑↓ | Enter open | Esc clear | Ctrl-C quit^[[0m
