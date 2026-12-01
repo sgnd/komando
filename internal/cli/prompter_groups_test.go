@@ -6,8 +6,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/spf13/cobra"
-
 	"github.com/sgnd/komando/internal/cli/kit/term"
 	"github.com/sgnd/komando/internal/interactive"
 	"github.com/sgnd/komando/internal/out"
@@ -261,11 +259,11 @@ func TestEveryVisibleLeafOfTheTreeIsAMenuRow(t *testing.T) {
 	for _, l := range treeLeaves(tcl) {
 		rows[strings.Join(l.Key.Path(), " ")] = true
 	}
-	var walk func(c *cobra.Command, path []string)
+	var walk func(path []string)
 	count := 0
-	walk = func(c *cobra.Command, path []string) {
+	walk = func(path []string) {
 		openPath(root, path)
-		c, _, _ = root.Find(path)
+		c, _, _ := root.Find(path)
 		for _, sub := range c.Commands() {
 			p := append(slices.Clone(path), sub.Name())
 			if sub.Hidden || sub.Name() == helpCommandName || slices.Contains(promptSkip, p[0]) {
@@ -274,7 +272,7 @@ func TestEveryVisibleLeafOfTheTreeIsAMenuRow(t *testing.T) {
 			openPath(root, p)
 			sub, _, _ = root.Find(p)
 			if len(sub.Commands()) > 0 {
-				walk(sub, p)
+				walk(p)
 			}
 			if sub.Runnable() && sub.Annotations[groupOnly] != "true" && !sub.HasAvailableSubCommands() {
 				count++
@@ -284,7 +282,7 @@ func TestEveryVisibleLeafOfTheTreeIsAMenuRow(t *testing.T) {
 			}
 		}
 	}
-	walk(root, nil)
+	walk(nil)
 	if count < 300 {
 		t.Fatalf("only %d leaves were walked: the walk did not reach the tree", count)
 	}

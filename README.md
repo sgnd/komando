@@ -55,7 +55,7 @@ komando
 At your terminal it opens a menu with six groups, each with one line of what
 it is for:
 
-```text
+<pre>
 ██  ██  ██     ██   ██  ██████  ███    ███  █████  ███    ██ ██████   ██████
  ██  ██  ██    ██  ██  ██    ██ ████  ████ ██   ██ ████   ██ ██   ██ ██    ██
   ██  ██  ██   █████   ██    ██ ██ ████ ██ ███████ ██ ██  ██ ██   ██ ██    ██
@@ -70,7 +70,7 @@ it is for:
   6. Setup      Settings, safety rules, AI agents and updates
 
 ↑↓ | Enter open | / search | 1-6 jump | Q quit
-```
+</pre>
 
 The arrow keys or a number move, Enter opens, `/` searches every command,
 Esc goes back, and Q (or Esc on the first screen) leaves without running

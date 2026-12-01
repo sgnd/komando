@@ -240,8 +240,8 @@ var removedWords = []string{"conn", "db", "key", "secret", "recipe", "guide", "c
 var komandoCmdWord = regexp.MustCompile("komando ([a-z][a-z-]*)")
 
 // A form's text, in a command of the v2.7 tree, names only commands of
-// that tree: no `komando fs`, `komando pkg`, `komando docker`, `komando
-// logs`, and no Next: line that starts with one.
+// that tree: no command that has left (removedWords), and no Next: line
+// that starts with one.
 func TestFormsNameOnlyTreeCommands(t *testing.T) {
 	invHome(t)
 	for kind, lines := range itemCommands {

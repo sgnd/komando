@@ -1080,15 +1080,15 @@ title: List groups and tags with their members, or one group's members
 - flag:limit | --limit | Show at most this many groups and tags each, or members of GROUP (0 = all) |  |  | optional,advanced,check
 ### komando group remove
 title: Take entries out of a group, or delete the group (from komando only)
-- arg0 | Group | Which group? | A group is a name you give to several servers, services and VPNs, like web or prod. |  | choices,check
-- arg1 | Target | What should come out of it? (leave empty to delete the group) | Empty deletes the group itself; the servers, services and VPNs in it stay in your list. |  | optional,free,choices,check
+- arg0 | Group | Which group? | A group is a name you give to several servers, conns and VPNs, like web or prod. |  | choices,check
+- arg1 | Target | What should come out of it? (leave empty to delete the group) | Empty deletes the group itself; the servers, conns and VPNs in it stay in your list. |  | optional,free,choices,check
 ### komando group rename
 title: Rename a group on every server, conn and VPN in it
-- arg0 | Old | Which group? | A group is a name you give to several servers, services and VPNs, like web or prod. |  | choices,check
+- arg0 | Old | Which group? | A group is a name you give to several servers, conns and VPNs, like web or prod. |  | choices,check
 - arg1 | New | What should the new name be? | Letters, digits, dot, dash and underscore. | web-prod | check
 ### komando group show
 title: Show the members of one group
-- arg0 | Group | Which group? | A group is a name you give to several servers, services and VPNs, like web or prod. |  | choices,check
+- arg0 | Group | Which group? | A group is a name you give to several servers, conns and VPNs, like web or prod. |  | choices,check
 ### komando guide
 title: The rules for AI agents, and how komando works (read first)
 - arg0 | Topic | Topic? |  |  | optional,check

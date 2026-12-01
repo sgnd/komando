@@ -468,10 +468,7 @@ func (f *Form) activeLines(s Style, w int) []string {
 		if f.nothing.Path != nil {
 			keys = append([]string{"Enter add one"}, keys...)
 		}
-		var lines []string
-		for _, line := range wrap(f.nothing.Text, w) {
-			lines = append(lines, line)
-		}
+		lines := slices.Clone(wrap(f.nothing.Text, w))
 		return append(lines, keyLine(w, keys...))
 	}
 	if l := f.list(); l != nil {

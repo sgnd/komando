@@ -29,7 +29,7 @@ var (
 	invGroupNew = formArg{ask: "Which group?", example: "web",
 		help: "Type a new name to make a group, or the name of one you have to put more in it (komando group list shows them)."}
 	invGroup = formArg{ask: "Which group?", pick: "group",
-		help: "A group is a name you give to several servers, services and VPNs, like web or prod."}
+		help: "A group is a name you give to several servers, conns and VPNs, like web or prod."}
 	invRecipe = formArg{ask: "Which snippet?", example: "health",
 		help: "Its name. `komando snippet list` shows the built-in ones (health, disk, memory ...) and yours."}
 	invSudo = formFlag{name: "sudo", ask: "Run it with sudo (as root)?",
@@ -154,7 +154,7 @@ var invListHints = map[string]formHint{
 		help: "Letters, digits, dot, dash and underscore."}}},
 	"group remove": {args: []formArg{invGroup, {ask: "What should come out of it? (leave empty to delete the group)",
 		pick: "target", free: true,
-		help: "Empty deletes the group itself; the servers, services and VPNs in it stay in your list."}}},
+		help: "Empty deletes the group itself; the servers, conns and VPNs in it stay in your list."}}},
 }
 
 var invRecipeHints = map[string]formHint{

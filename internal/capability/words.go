@@ -165,7 +165,7 @@ var words = map[string]Words{
 	"snippet overwrite": {Ask: "Replace a snippet with the same name?", Help: "The saved snippet of that name is replaced by this one."},
 
 	// check, inventory, setup
-	"command":         {Ask: "Only commands that start with which words?", Example: "host.ssh"},
+	"command":         {Ask: "Only commands that start with which words?", Example: "database.postgres"},
 	"until":           {Ask: "Only entries before when?", Example: "2026-12-01"},
 	"short":           {Ask: "One short line for your shell prompt?"},
 	"for-phone":       {Ask: "Seal the file to the iPhone app's key, passwords in it?"},
