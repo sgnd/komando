@@ -1,7 +1,7 @@
 # The documented keys of komando's JSON output at the newest release.
 # TestContractNumber (contract_test.go) compares this tree with it.
 # Recorded, never edited by hand: see the comment above TestContractNumber.
-release v0.18.1
+release v0.18.2
 contract 2
 command agent
 command agent skill
@@ -705,6 +705,7 @@ data_field config show: settings.login_for
 data_field config show: settings.mask_personal
 data_field config show: settings.max_output_bytes
 data_field config show: settings.parallel
+data_field config show: settings.prompt_style
 data_field config show: settings.vpn_idle
 data_field copy - web:/tmp/motd --size 12 --dry-run: direction
 data_field copy - web:/tmp/motd --size 12 --dry-run: dst
@@ -791,6 +792,7 @@ data_field export: settings.login_for
 data_field export: settings.mask_personal
 data_field export: settings.max_output_bytes
 data_field export: settings.parallel
+data_field export: settings.prompt_style
 data_field export: settings.vpn_idle
 data_field export: vpns
 data_field facts web (recorded): results
@@ -1129,6 +1131,7 @@ error_code CACHE_CONNECT
 error_code CACHE_ERROR
 error_code CACHE_KEY_NOT_FOUND
 error_code CANCELLED
+error_code CASE_NAME_CONFLICT
 error_code CA_EXISTS
 error_code CA_HOSTS_INVALID
 error_code CA_NOT_FOUND
