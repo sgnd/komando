@@ -530,7 +530,7 @@ func gitReadsOnly(args []string) bool {
 			i++
 		}
 	}
-	if i == len(args) || !gitReadOnlyCommands[args[i]] {
+	if i >= len(args) || !gitReadOnlyCommands[args[i]] { // past the end: an option's value is missing
 		return false
 	}
 	for _, a := range args[i+1:] {
