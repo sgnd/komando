@@ -347,7 +347,12 @@ func formCmdSpec(cmd *cobra.Command) formSpec {
 			continue // a hint never brings in --yes, --allow-dangerous or --reveal
 		}
 		if f := cmd.Flags().Lookup(ff.name); f != nil {
-			sp.qs = append(sp.qs, formFlagQ(f, ff, false))
+			u, ok := providerUsage(key, f.Name, f.Usage)
+			if !ok {
+				asked[ff.name] = true // another provider's option: not asked
+				continue
+			}
+			sp.qs = append(sp.qs, formFlagQ(withUsage(f, u), ff, false))
 			asked[ff.name] = true
 		}
 	}
@@ -357,7 +362,11 @@ func formCmdSpec(cmd *cobra.Command) formSpec {
 			slices.Contains(h.hide, f.Name) || globals.Lookup(f.Name) != nil {
 			return
 		}
-		sp.qs = append(sp.qs, formFlagQ(f, formFlag{name: f.Name}, true))
+		u, ok := providerUsage(key, f.Name, f.Usage)
+		if !ok {
+			return
+		}
+		sp.qs = append(sp.qs, formFlagQ(withUsage(f, u), formFlag{name: f.Name}, true))
 	})
 	sp.build = func(_ *store.State, a formAnswers) [][]string { return [][]string{formCmdArgs(cmd, uses, h, a)} }
 	scopeChoices(commandKey(cmd), sp.qs)

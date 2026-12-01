@@ -92,14 +92,28 @@ var invHostHints = map[string]formHint{
 }
 
 // invEntryEdit is the questions of every edit of an entry kept as a conn
-// (inventoryHints gives it the entry to pick).
-var invEntryEdit = formHint{
-	flags: []formFlag{
-		{name: "url", ask: "New address (URL)?", example: "postgres://app@10.0.0.5:5432/shop",
-			help: "Like the one you added it with, without the password. Leave empty to keep it."},
-		invAskPassword, invProtected,
-		invVia, invAddGroup, invNotes,
-	},
+// (inventoryHints gives it the entry to pick). The address example is the
+// provider's own: a PostgreSQL address under `database mysql edit` would be
+// another provider's.
+func invEntryEdit(typ, provider string) formHint {
+	return formHint{
+		flags: []formFlag{
+			{name: "url", ask: "New address (URL)?", example: entryURLExamples[typ+" "+provider],
+				help: "Like the one you added it with, without the password. Leave empty to keep it."},
+			invAskPassword, invProtected,
+			invVia, invAddGroup, invNotes,
+		},
+	}
+}
+
+// entryURLExamples are addresses as the providers that have one write them.
+var entryURLExamples = map[string]string{
+	"database postgres":  "postgres://app@10.0.0.5:5432/shop",
+	"database mysql":     "mysql://shop@db.internal:3306/shop",
+	"database sqlserver": "sqlserver://app@db.internal:1433/sales",
+	"database mongodb":   "mongodb://app@db1.internal:27017/shop",
+	"cache redis":        "redis://default@10.0.0.7:6379/0",
+	"cache memcached":    "memcached://cache.internal:11211",
 }
 
 var invListHints = map[string]formHint{

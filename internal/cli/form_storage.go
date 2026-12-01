@@ -474,7 +474,7 @@ func ftpForm(_ *call) formSpec {
 		storeHostQ("ftp", "ftp.example.com"),
 		storeUserQ("The FTP user from your hosting panel; anonymous for a public server. The password is asked hidden when the command runs."),
 		{key: "encryption", label: "Encryption", ask: "Does the server support encryption (FTPS)?",
-			help: "Encryption keeps your password and files private on the way. If SFTP is offered too, prefer it.",
+			help: "Encryption keeps your password and files private on the way. Pick it when the server offers it.",
 			def:  func(*store.State, formAnswers) string { return "ftps" },
 			choices: func(*store.State, formAnswers) []pickRow {
 				return []pickRow{

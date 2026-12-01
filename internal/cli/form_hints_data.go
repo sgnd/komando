@@ -26,7 +26,7 @@ func inventoryHints(typ, provider, noun, group, kindLabel string) map[string]for
 	fam := familyOfType(typ)
 	pick := formArg{ask: "Which " + noun + "?", pick: fam, help: "A " + noun + " from your list. Add one first: komando " + typ + " " + provider + " add."}
 	cmd := typ + " " + provider + " "
-	edit := invEntryEdit
+	edit := invEntryEdit(typ, provider)
 	edit.args = []formArg{pick}
 	return map[string]formHint{
 		typ + " " + provider: {},

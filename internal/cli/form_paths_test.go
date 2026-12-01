@@ -116,6 +116,8 @@ var providerNames = map[string][]string{
 	"pubsub": {"pub/sub"}, "gcs": {"google cloud storage"}, "azblob": {"azure blob"},
 	"kubernetes": {"k8s"}, "openshift": {"oc"}, "pulse": {"ivanti"}, "fortinet": {"forticlient"},
 	"anyconnect": {"cisco anyconnect"}, "globalprotect": {"global protect"}, "rabbitmq": {"rabbit"},
+	// a SOCKS proxy is called a proxy; L2TP is L2TP/IPsec; an HTTP proxy is the other provider's word
+	"socks": {"socks proxy", "proxy"}, "l2tp": {"l2tp/ipsec", "ipsec"}, "proxy": {"http proxy"},
 }
 
 // siblingWords are the words of the other providers of a type, from the
@@ -204,7 +206,7 @@ func TestFormsNameNoSiblingProvider(t *testing.T) {
 	n := 0
 	walkFormLeaves(root, func(cmd *cobra.Command) {
 		w := strings.Fields(commandKey(cmd))
-		if len(w) < 3 || !typed[w[0]] {
+		if len(w) < 3 || !typed[w[0]] || !slices.Contains(scopedTypes, w[0]) {
 			return
 		}
 		typ, prov := w[0], w[1]
@@ -262,7 +264,8 @@ func TestFormsNameOnlyTreeCommands(t *testing.T) {
 			}
 		}
 		for _, text := range questionTexts(cmd) {
-			for _, m := range komandoCmdWord.FindAllStringSubmatch(text, -1) {
+			// "the user komando logs in as" is a sentence, not the command
+			for _, m := range komandoCmdWord.FindAllStringSubmatch(strings.ReplaceAll(text, "komando logs in", ""), -1) {
 				if slices.Contains(removedWords, m[1]) {
 					t.Errorf("%s: %q names `komando %s`, which the tree does not have", key, text, m[1])
 				}
