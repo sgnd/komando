@@ -705,7 +705,7 @@ func (v lineVars) learn(cl *call, line, seg string, end int, home, cwd string, w
 				assign(a, i == len(args)-1)
 			}
 		}
-	case (prog == "for" || prog == "select") && len(args) > 2 && args[1] == "in":
+	case (prog == "for" || prog == "select") && len(args) > 2 && args[1] == "in" && varName.MatchString(args[0]):
 		var vals []string
 		known, literal := !cut, true
 		for _, a := range args[2:] {
@@ -728,10 +728,24 @@ func (v lineVars) learn(cl *call, line, seg string, end int, home, cwd string, w
 	case prog == "alias" && slices.ContainsFunc(args, func(a string) bool { return strings.Contains(a, "=") }):
 		v.aliasAt(end)
 	default:
-		for _, n := range setNames(prog, args) {
-			v.set(cl, n, nil, false, false, home, cwd)
+		for _, w := range setNames(prog, args) {
+			if n := setName(w); n != "" {
+				v.set(cl, n, nil, false, false, home, cwd)
+			}
 		}
 	}
+}
+
+// setName is the variable w sets where for, select, read and the like
+// take a name: NAME, also of NAME[i] (element 0 of a plain variable is the
+// variable itself), or "" for a word that is no name, which the shell
+// refuses. The guard's own notes (redefinedVar and the like) are no name.
+func setName(w string) string {
+	name, _, _ := strings.Cut(w, "[")
+	if !varName.MatchString(name) {
+		return ""
+	}
+	return name
 }
 
 // aliasInText finds the word alias in code an eval runs.
