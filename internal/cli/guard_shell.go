@@ -404,8 +404,7 @@ func tooDeep() guardDecision {
 // program runs that checkProgram reads where the line is (not in another
 // folder: env -C DIR).
 func checkSimple(cl *call, rline, seg string, vars lineVars, home, cwd string, depth int, own ownTexts) (string, guardDecision) {
-	// a script the program runs has its own variables; this shell's $NAME
-	// for such a name is renamed in seg (commandView)
+	// a script the program runs has its own variables (commandView)
 	seg, vars, child := commandView(cl, seg, vars, home, cwd)
 	// a redirect can stand before the program (>out bash -c ...): the
 	// program and its arguments are the words without the redirects
