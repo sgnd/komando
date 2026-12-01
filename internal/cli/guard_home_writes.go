@@ -678,6 +678,13 @@ func gitWrites(args []string) (files, dirs []int) {
 		}
 		return idx
 	}
+	for j, a := range rest { // the git folder clone and init make elsewhere
+		if (sub == "clone" || sub == "init") && a == "--separate-git-dir" && j+1 < len(rest) {
+			dirs = append(dirs, at+j+1)
+		} else if (sub == "clone" || sub == "init") && strings.HasPrefix(a, "--separate-git-dir=") {
+			dirs = append(dirs, at+j)
+		}
+	}
 	switch {
 	case sub == "clone":
 		// git takes clone's options after the folder too, and every word

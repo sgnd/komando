@@ -2,9 +2,11 @@ package cli
 
 import (
 	"errors"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/sgnd/komando/internal/out"
@@ -487,6 +489,117 @@ func checkPartWriters(cl *call, base string, args []string, globs []bool, vars l
 	for _, c := range cwds {
 		if d := at(c); d.Deny {
 			return d
+		}
+	}
+	return allow()
+}
+
+// gitMovedPlaces are the variables that move a folder or file git writes,
+// with the option that moves it too; GIT_INDEX_FILE, a file, has none.
+var gitMovedPlaces = map[string]string{"GIT_DIR": "--git-dir", "GIT_COMMON_DIR": "--git-dir", "GIT_OBJECT_DIRECTORY": "--git-dir",
+	"GIT_WORK_TREE": "--work-tree", "GIT_INDEX_FILE": ""}
+
+// checkGitPlaces checks git run with args, after the words prefix (NAME=
+// value words, env): the git folder, work folder, object folder and index
+// the GIT_ variables move are written as the options that move them, and
+// the template init and clone copy into the new repository (-c
+// init.templateDir, --config-env, GIT_TEMPLATE_DIR, GIT_CONFIG_KEY_n) is
+// read as a whole folder. A variable set earlier on the line counts too.
+func checkGitPlaces(cl *call, prefix, args []string, vars lineVars, home, cwd string) guardDecision {
+	value := func(name string) (string, bool) {
+		v, ok := "", false
+		for _, w := range prefix {
+			if envAssign.MatchString(w) && assignName(w) == name {
+				_, v, _ = strings.Cut(w, "=")
+				ok = true
+			}
+		}
+		if _, set := vars[name]; set && !ok {
+			return "$" + name, true
+		}
+		return v, ok
+	}
+	ref := func(name string) string { // the value of name as a word
+		if v, ok := value(name); ok {
+			return v
+		}
+		return "$" + name
+	}
+	i := gitSubcommand(args)
+	sub := ""
+	if i < len(args) {
+		sub = args[i]
+	}
+	var moved []string
+	for _, name := range slices.Sorted(maps.Keys(gitMovedPlaces)) {
+		v, ok := value(name)
+		switch opt := gitMovedPlaces[name]; {
+		case !ok:
+		case opt != "":
+			moved = append(moved, opt, v)
+		case !gitReadOnlyCommands[sub]:
+			if d := checkWritten(cl, v, false, true, vars, home, cwd); d.Deny {
+				return d
+			}
+		}
+	}
+	if moved != nil {
+		all := append(moved, args...)
+		if d := checkPartWriters(cl, "git", all, make([]bool, len(all)), vars, home, cwd); d.Deny {
+			return d
+		}
+	}
+	if sub != "init" && sub != "clone" {
+		return allow()
+	}
+	var sources []string
+	if v, ok := value("GIT_TEMPLATE_DIR"); ok {
+		sources = append(sources, v)
+	}
+	for j := 0; j < i; j++ {
+		kv, env := "", false
+		switch a := args[j]; {
+		case a == "-c" && j+1 < i:
+			kv, j = args[j+1], j+1
+		case a == "--config-env" && j+1 < i:
+			kv, env, j = args[j+1], true, j+1
+		case strings.HasPrefix(a, "--config-env="):
+			kv, env = strings.TrimPrefix(a, "--config-env="), true
+		}
+		if key, v, _ := strings.Cut(kv, "="); strings.EqualFold(key, "init.templateDir") {
+			if env {
+				v = ref(v)
+			}
+			sources = append(sources, v)
+		}
+	}
+	for k := 0; ; k++ {
+		key, ok := value("GIT_CONFIG_KEY_" + strconv.Itoa(k))
+		if !ok || k > 64 {
+			break
+		}
+		if strings.EqualFold(key, "init.templateDir") || strings.ContainsAny(key, "$`") {
+			sources = append(sources, ref("GIT_CONFIG_VALUE_"+strconv.Itoa(k)))
+		}
+	}
+	if p, ok := value("GIT_CONFIG_PARAMETERS"); ok && strings.Contains(strings.ToLower(p), "templatedir") {
+		return deny("GIT_CONFIG_PARAMETERS sets the template folder git copies into the new repository, in a form komando's guard does not read; use -c init.templateDir=DIR with a project folder")
+	}
+	for _, src := range sources {
+		vals, known := vars.expand(cl, src, home, cwd)
+		if !known {
+			return deny("git copies the template folder %s names into the new repository, a value komando's guard cannot read before the line runs; name the folder on the line", src)
+		}
+		for _, v := range vals {
+			p := guardPathAt(cl, v, home, cwd)
+			switch {
+			case wordHasGlob(v) && readsProtectedGlob(cl, v, home, cwd):
+				return keptReadDeny(src, "git", true)
+			case isProtectedPlace(cl, p, home) || secretPath(cl, p, home) != "":
+				return keptReadDeny(src, "git", false)
+			case holdsProtected(cl, p, home):
+				return heldDeny(cl, src, p, home, "git copies all of it into the new repository", "use a project folder as the template")
+			}
 		}
 	}
 	return allow()

@@ -436,3 +436,55 @@ func TestGuardGitCloneFolderNamedAfterTheAddress(t *testing.T) {
 		`cd /tmp && git clone https://example.com/x/.ssh`,
 	}, false)
 }
+
+// The other folders git init, clone and the rest write are written folders
+// like the work folder: --separate-git-dir, and the git folder, work
+// folder, object folder and index the GIT_ variables move. A template git
+// copies into the new repository (-c init.templateDir, --config-env,
+// GIT_TEMPLATE_DIR, GIT_CONFIG_KEY_n) is read as a whole folder. Checked on
+// git 2.56: each kept folder below received git's files.
+func TestGuardGitFoldersFromOptionsAndVariables(t *testing.T) {
+	home, repo := shellHome(t)
+	writeSecretFile(t, filepath.Join(home, ".ssh", "id_ed25519"))
+	checkLines(t, home, repo, []string{
+		`git init --separate-git-dir ~/.ssh out`,
+		`git init --separate-git-dir=~/.ssh out`,
+		`git clone --separate-git-dir ~/.ssh https://example.com/r out`,
+		`git clone https://example.com/r out --separate-git-dir ~/.ssh`,
+		`git clone --separate-git-dir=~/.ssh https://example.com/r out`,
+		`git -c init.templateDir=/tmp/t init --separate-git-dir ~/.ssh out`,
+		`GIT_TEMPLATE_DIR=/tmp/t git init --separate-git-dir ~/.ssh out`,
+		`git -c init.templateDir=~/.ssh init /tmp/out`,
+		`git -c init.templatedir=~/.ssh init /tmp/out`,
+		`export T=~/.ssh; git --config-env init.templateDir=T init /tmp/out`,
+		`GIT_TEMPLATE_DIR=~/.ssh git init /tmp/out`,
+		`GIT_TEMPLATE_DIR=~/.ssh git clone https://example.com/r /tmp/out`,
+		`export GIT_TEMPLATE_DIR=~/.ssh; git init /tmp/out`,
+		`GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=init.templateDir GIT_CONFIG_VALUE_0=~/.ssh git init /tmp/out`,
+		`GIT_DIR=~/.ssh git init`,
+		`env GIT_DIR=~/.ssh git init`,
+		`export GIT_DIR=~/.ssh; git init`,
+		`GIT_DIR=~/.ssh git add .`,
+		`GIT_WORK_TREE=~/.ssh git checkout -- .`,
+		`GIT_COMMON_DIR=~/.ssh git add .`,
+		`GIT_OBJECT_DIRECTORY=~/.ssh git add .`,
+		`GIT_INDEX_FILE=~/.bashrc git add .`,
+	}, true)
+	checkLines(t, home, repo, []string{
+		`git init --separate-git-dir /tmp/g out`,
+		`git clone --separate-git-dir /tmp/g https://example.com/r out`,
+		`git -c init.templateDir=/tmp/t init out`,
+		`GIT_TEMPLATE_DIR=/tmp/t git init out`,
+		`GIT_DIR=/tmp/g git init`,
+		`GIT_DIR=.git git status`,
+		`GIT_INDEX_FILE=/tmp/i git add .`,
+		`git init --template /tmp/t out`,
+		`GIT_TEMPLATE_DIR=~/.ssh git status`,
+	}, false)
+	checkRefusedBy(t, home, repo, []string{
+		`git -c init.templateDir=~/.ssh init /tmp/out`,
+		`export T=~/.ssh; git --config-env init.templateDir=T init /tmp/out`,
+		`GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=init.templateDir GIT_CONFIG_VALUE_0=~/.ssh git init /tmp/out`,
+		`GIT_TEMPLATE_DIR=~/.ssh git init /tmp/out`,
+	}, "keeps away from AI agents")
+}
