@@ -174,6 +174,9 @@ func interactiveStart(cl *call, args []string) ([]string, error) {
 		return nil, nil
 	}
 	forms := &screenForms{cl: cl}
+	if forms.state() == nil { // a store that cannot be read: the line questions say why (a lock or damage between the two reads would leave every row without a form)
+		return nil, nil
+	}
 	o := interactive.Options{Color: colorOK(cl), Banner: screenBanner, Text: interactiveText(cl), Groups: screenGroups(),
 		Outside: menuOutside, Form: interactiveForm(forms)}
 	if place, ok := cl.screenResume.(*interactive.Place); ok && len(args) == 0 { // back from a command: where the person left the menu
@@ -208,6 +211,9 @@ func interactiveStart(cl *call, args []string) ([]string, error) {
 		return nil, nil
 	default: // Ctrl-C, nobody pressed a key, the terminal closed
 		return nil, errPromptCancel
+	}
+	if len(words) == 1 && words[0] == "ssh-gate" { // sshd's own entry: a person who finds it by search gets its help, not a refused row in the audit log
+		words = []string{"ssh-gate", "--help"}
 	}
 	cl.askedScreen = true
 	cl.screenReviewed = forms.reviewed(words)
@@ -350,7 +356,7 @@ func keyOfPath(p []string) capability.Key {
 
 // treeText is what each row of the menu says: the Short of the command at
 // the words (a leaf or a group), taken from the command tree itself, so
-// `komando help` and the menu say it the same way and no second copy of it
+// the help and the menu say it the same way and no second copy of it
 // exists. A word the tree has no command for says nothing. The tree is
 // built when the first row asks.
 func treeText(cl *call) func(path []string) string {
@@ -367,6 +373,35 @@ func treeText(cl *call) func(path []string) string {
 		// a row of the menu does not carry "(person only)": everyone on this
 		// screen is a person, and the review says it where it matters
 		return strings.TrimSuffix(cmd.Short, " "+personOnlyMark)
+	}
+}
+
+// screenAskedEnv is how the add form of the screen tells the komando
+// commands it runs (the add, then its test) that a person built the line on
+// the screen and pressed Enter on its review, so their audit rows say
+// `asked: screen` and `confirmed: Run this?` like every other line from the
+// menu. A child believes it only when it is itself a person's call at a
+// terminal on both sides, as the screen is: an AI agent, a pipe or CI that
+// sets it gets nothing from it.
+const screenAskedEnv = "KOMANDO_SCREEN_ASKED"
+
+// screenChildEnv is what the parent adds to a child's environment: the
+// variable, only once the review was the yes to the lines.
+func screenChildEnv(cl *call) []string {
+	if cl.askedScreen && cl.promptConfirmed == screenYes {
+		return []string{screenAskedEnv + "=1"}
+	}
+	return nil
+}
+
+// inheritScreenAsk is the child's side: after the questions, a call that a
+// screen's add form started carries what the review said. The variable is
+// taken out of the process, so nothing the call starts inherits it.
+func inheritScreenAsk(cl *call) {
+	v := cl.getenv(screenAskedEnv)
+	_ = os.Unsetenv(screenAskedEnv)
+	if v == "1" && cl.terminal && cl.caller().Kind == engine.Person {
+		cl.askedScreen, cl.promptConfirmed = true, screenYes
 	}
 }
 

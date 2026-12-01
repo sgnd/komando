@@ -158,21 +158,15 @@ func formEmptyRow(st *store.State, q formQ, a formAnswers) bool {
 
 // pastedSecret takes the password out of user:password@host or
 // scheme://user:password@host, as people paste them from a hosting email.
+// It reads what credentialShaped reads, so a value the check refuses is a
+// value this cleans, and a URL with a port and an @ in its path is left as
+// it is.
 func pastedSecret(s string) (string, bool) {
-	at := strings.LastIndex(s, "@")
-	if at < 0 {
+	prefix, host, ok := splitCredential(strings.TrimSpace(s))
+	if !ok {
 		return s, false
 	}
-	start := 0
-	if i := strings.Index(s[:at], "://"); i >= 0 {
-		start = i + 3
-	}
-	user := s[start:at]
-	c := strings.Index(user, ":")
-	if c < 0 {
-		return s, false
-	}
-	return s[:start] + user[:c] + s[at:], true
+	return prefix + "@" + host, true
 }
 
 // formArgs lets an add command take no arguments, for the questions; with
@@ -580,10 +574,8 @@ func screenField(st *store.State, q formQ, leaf capability.Leaf, given formAnswe
 	if q.check != nil {
 		x.Check = func(a interactive.Answers, v string) string { return q.check(st, with(a), v) }
 	}
-	if q.addr {
+	if loginField(screenWordName(q.key, leaf), q.addr) { // a password pasted into a login is taken out, and refused if it stays
 		x.Clean = pastedSecret
-	}
-	if loginField(screenWordName(q.key, leaf), q.addr) { // a password typed into a login is refused at once
 		check := x.Check
 		x.Check = func(a interactive.Answers, v string) string {
 			if credentialShaped(v) {

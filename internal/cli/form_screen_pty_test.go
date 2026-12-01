@@ -90,7 +90,7 @@ func TestScreenFormPTYRunsTheReviewedLine(t *testing.T) {
 	n := p.reviewOf(0)
 	p.waitFor("$ komando group create web web1")
 	p.key("\x1b") // back to the form
-	n = p.reviewOf(n)
+	p.reviewOf(n)
 	if !strings.Contains(p.shown()[strings.LastIndex(p.shown(), "Run this?"):], "group create web web1") {
 		t.Fatalf("the answers were not kept after Esc:\n%s", p.shown())
 	}
@@ -295,5 +295,59 @@ func TestScreenFormPTYEscOnAListFieldGoesBackToTheMenu(t *testing.T) {
 	p.key("\x03")
 	if code := p.exit(); code != 1 {
 		t.Fatalf("exit %d, want 1 after Ctrl-C at the menu:\n%s", code, p.shown())
+	}
+}
+
+// Ctrl-D on the first screen leaves, as Q and Esc do: nothing runs, nothing
+// is said, the terminal is put back, exit 0 (T3 of the read at c819272a).
+func TestScreenPTYCtrlDLeaves(t *testing.T) {
+	p := screenPTY(t)
+	p.key("\x04")
+	if code := p.exit(); code != 0 {
+		t.Fatalf("exit %d:\n%s", code, p.shown())
+	}
+	if echo, _ := p.leftTerminal(); !echo {
+		t.Error("the terminal was not put back")
+	}
+	if s := p.shown(); strings.Contains(s, "Stopped") || strings.Contains(s, "Run this?") {
+		t.Errorf("Ctrl-D stopped or ran something:\n%s", s)
+	}
+}
+
+// An add form from the screen runs its lines as commands of their own; their
+// audit rows say what the screen's review said (L3). The child believes the
+// variable only as a person at a terminal: here it is one, and the typed
+// command's row says `asked: screen` and `confirmed: Run this?`; without the
+// variable the same command says neither.
+func TestScreenAskedReachesTheChildRow(t *testing.T) {
+	if testing.Short() {
+		t.Skip("starts processes")
+	}
+	invHome(t)
+	run := func(name, who string, env ...string) string {
+		t.Helper()
+		p := startPTYEnv(t, append([]string{"TERM=xterm-256color", "SSH_CONNECTION=", "KOMANDO_PTY_AS=" + who}, env...), "host", "ssh", "add", name, "root@10.0.0.9")
+		if code := p.exit(); code != 0 {
+			t.Fatalf("exit %d:\n%s", code, p.shown())
+		}
+		b, _ := json.Marshal(mustRun(t, "audit", "list", "--limit", "1"))
+		return string(b)
+	}
+	for _, c := range []struct {
+		name, who string
+		env       []string
+		asked     bool
+	}{
+		{"w1", "person", nil, false},                            // typed: the row says neither
+		{"w2", "person", []string{screenAskedEnv + "=1"}, true}, // a child of the screen's add form
+		{"w3", "agent", []string{screenAskedEnv + "=1"}, false}, // an AI agent sets it: not believed
+	} {
+		row := run(c.name, c.who, c.env...)
+		if got := strings.Contains(row, `"asked":"screen"`) && strings.Contains(row, `"confirmed":["Run this?"]`); got != c.asked {
+			t.Errorf("%s (%s, %v): the row says the screen asked = %v, want %v: %s", c.name, c.who, c.env, got, c.asked, row)
+		}
+		if !c.asked && (strings.Contains(row, `"asked":"screen"`) || strings.Contains(row, "Run this?")) {
+			t.Errorf("%s: a row that no screen built says it did: %s", c.name, row)
+		}
 	}
 }

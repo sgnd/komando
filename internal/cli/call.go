@@ -428,7 +428,8 @@ func Execute() int {
 	// the store is closed when the program ends
 	defer store.Close()
 	var resume any
-	for { // a command from the interactive menu, then the menu again: each is a call of its own with one command
+	failed := 0 // the code of the last command the menu gave: leaving the menu with Q or Esc keeps it (0 when it worked)
+	for {       // a command from the interactive menu, then the menu again: each is a call of its own with one command
 		cl := newCall(processCall(), os.Args[1:])
 		if cl.isAgent() {
 			transport.DistrustEnv() // its HTTPS_PROXY is the agent's: no proxy from it
@@ -436,7 +437,13 @@ func Execute() int {
 		cl.signals = signalContext
 		cl.screenResume = resume
 		code := runCall(cl, context.Background(), os.Args[1:])
+		if cl.screenLeft != nil { // a command the menu gave: its code is the one to keep
+			failed = code
+		}
 		if len(os.Args) > 1 || !menuReturn(cl) {
+			if code == 0 {
+				return failed
+			}
 			return code
 		}
 		resume = cl.screenLeft

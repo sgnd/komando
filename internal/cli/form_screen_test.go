@@ -858,12 +858,35 @@ func TestScreenSecretCheckOnlyOnLogins(t *testing.T) {
 			t.Errorf("%s %v: refused as a password: %s", strings.Join(c.path, " "), c.answers, line.Problem)
 		}
 	}
-	// the shape, one value at a time
-	for v, want := range map[string]bool{"root:hunter2@10.0.0.7": true, "postgres://app:pw@db:5432/shop": true, "ssh://u:p@h": true,
+	// the shape, one value at a time (L4 of the read at c819272a: a port with
+	// an @ later in the path is a URL, and a secret that starts with / or
+	// holds a space is still a secret)
+	for v, want := range map[string]bool{
+		"root:hunter2@10.0.0.7": true, "postgres://app:pw@db:5432/shop": true, "ssh://u:p@h": true,
+		"user:/pw@host": true, "user:pa ss@host": true, "user:p@ss@host": true, "user:12345@host": true,
+		"https://user:/pw@host/path": true, "user: pw@host:22": true, "ftp://u:a b c@files.example.com:21/pub": true,
 		"root@10.0.0.7": false, "10.0.0.7:22": false, "Owner: alice@corp.com": false, "select a::text, 'b@c'": false,
-		"myorg/api:1.4@sha256:01": false, "postgres://app@db:5432/shop": false} {
+		"myorg/api:1.4@sha256:01": false, "postgres://app@db:5432/shop": false,
+		"https://registry.example.com:5000/org/app@sha256:abc": false, "https://example.com:8443/a@b": false,
+		"host.example.com:8080/path@v1": false, "localhost:5432/db?user=a@b": false, "db.example.com:5432": false,
+		"git@github.com:org/repo.git": false, "user:@host": false, "user:pw@": false, "https://example.com/a@b:c": false,
+		"https://[::1]:8080/a@b": false, "": false,
+	} {
 		if got := credentialShaped(v); got != want {
 			t.Errorf("credentialShaped(%q) = %v, want %v", v, got, want)
+		}
+	}
+	// what is shaped like one never reaches the line: the add form refuses
+	// it, whichever login field it was typed in, and the line is not built
+	for _, v := range []string{"user:/pw@host", "user:pa ss@host", "root:hunter2@10.0.0.7"} {
+		for _, field := range []string{"address", "user"} {
+			spec, s := screenFormOf(t, "host", "ssh", "add")
+			a := interactive.Answers{"name": "new1", "address": "10.0.0.7", "user": "deploy"}
+			a[field] = v
+			line := spec.Line(a)
+			if line.Problem == "" || s.last != nil || strings.Contains(strings.Join(line.Shown, " "), "pw") || strings.Contains(strings.Join(line.Words, " "), "hunter2") {
+				t.Errorf("%s=%q reached the line: %q (%s)", field, v, line.Shown, line.Problem)
+			}
 		}
 	}
 }

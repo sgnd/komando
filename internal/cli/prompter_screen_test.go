@@ -289,6 +289,30 @@ func TestInteractiveStartTakesTheMenu(t *testing.T) {
 	}
 }
 
+// ssh-gate is sshd's entry for a restricted key. A person who finds it by
+// search and presses Enter gets its help, not a refused row in the audit log
+// (T1 of the read at c819272a).
+func TestInteractiveStartSshGateShowsHelp(t *testing.T) {
+	s := &screenStub{end: io.EOF}
+	for _, r := range "ssh-gate" { // found by search: it is in no group
+		s.keys = append(s.keys, term.Key{Kind: term.KeyRune, Rune: r})
+	}
+	s.keys = append(s.keys, term.Key{Kind: term.KeyEnter})
+	useScreen(t, s)
+	interactiveLeaves = func(*call) []capability.Leaf {
+		return []capability.Leaf{{Key: capability.Key{Type: "ssh-gate"}, Short: "sshd's entry", State: capability.Built}}
+	}
+	interactiveText = func(*call) func([]string) string { return func([]string) string { return "sshd's entry" } }
+	resetApproval()
+	got, err := interactiveStart(tcl, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := []string{"ssh-gate", "--help"}; !slices.Equal(got, want) {
+		t.Errorf("words = %q, want %q", got, want)
+	}
+}
+
 // Whoever is not a person at a terminal with every condition holding never
 // gets the screen: it is not even opened, and nothing is returned.
 func TestInteractiveStartNeverOpensFor(t *testing.T) {

@@ -110,6 +110,7 @@ func execute(cl *call, ctx context.Context, args []string) int {
 		args = filled
 		cl.args = append([]string{cl.args[0]}, filled...) // what the audit and the approval window name
 	}
+	inheritScreenAsk(cl)
 	// Ctrl-C stops the command only once the questions are answered: one
 	// at a question (or at a preview it offers) stops just that
 	if cl.signals != nil {

@@ -225,6 +225,10 @@ func TestPastedSecret(t *testing.T) {
 		"10.0.0.5:2222":                      "",
 		"https://minio.internal:9000":        "",
 		"deploy@[2001:db8::1]":               "",
+		"user:/pw@host":                      "user@host",
+		"user:pa ss@host:22":                 "user@host:22",
+		"https://example.com:8443/a@b":       "",
+		"registry.example.com:5000/a@sha256": "",
 	}
 	for in, want := range cases {
 		got, found := pastedSecret(in)

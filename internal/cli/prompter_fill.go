@@ -25,8 +25,15 @@ import (
 // was shown. A command typed in full runs as it always did; nobody else is
 // ever asked (promptable).
 
-// promptSkip are the commands never filled in: they are for shells,
-// scripts and agents, or print help.
+// promptSkip are the commands never filled in, each for its own reason:
+//
+//	completion    prints a shell script for the shell to read
+//	schema        prints the command tree for a program to read
+//	guide         prints the guide for an AI agent
+//	ssh-gate      sshd's entry for a restricted key; a person who picks it on
+//	              the menu gets its help (interactiveStart)
+//	login-holder  komando's own background process, never typed
+//	version       prints one line, nothing to ask
 var promptSkip = []string{"completion", "schema", "guide", "ssh-gate", "login-holder", "version"}
 
 // fillDone: the command was handled while filling in (an add form ran its

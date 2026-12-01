@@ -354,6 +354,15 @@ func (l *List) key(k term.Key) (Result, string) {
 		}
 		l.setSearch("")
 		l.searching = false
+	case term.KeyEOF:
+		// Ctrl-D, as in a shell: on nothing typed it leaves, as Q and Esc do
+		// (the menu closes; a list of a form goes back); with text it does nothing
+		if l.search == "" && !l.searching {
+			if l.Numbered {
+				return Leave, ""
+			}
+			return Back, ""
+		}
 	case term.KeyInterrupt:
 		return Quit, ""
 	}

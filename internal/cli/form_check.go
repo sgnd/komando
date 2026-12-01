@@ -41,6 +41,7 @@ func formRunAll(cl *call, self string, cmds [][]string, after func(imported []st
 			x = pickCommand(cl, self, append(slices.Clone(c), "-o", "json"))
 			x.Stdout = &got
 		}
+		x.Env = append(x.Env, screenChildEnv(cl)...) // the audit rows of an add from the screen say so
 		x.Stderr = io.MultiWriter(cl.out.Err, &buf)
 		code, err := formExitCode(x.Run())
 		if imp {
@@ -270,13 +271,47 @@ func loginField(key string, addr bool) bool {
 	return addr || slices.Contains(loginFields, strings.ToLower(name))
 }
 
-// credentialShape is a value that carries a password: USER:SECRET@HOST,
-// or SCHEME://USER:SECRET@HOST (with a port or a path after the host). A
-// secret never starts with /, so scheme:// alone is never read as one.
-var credentialShape = regexp.MustCompile(`^([A-Za-z][A-Za-z0-9+.-]*://)?[^\s:@/]+:[^\s/]\S*@[^\s@/]+(/\S*)?$`)
+// schemeWord is the scheme of a URL, in front of ://.
+var schemeWord = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9+.-]*$`)
+
+// portStart is what follows the colon of HOST:PORT: digits, then the end,
+// a path, a query or a fragment. It is a port, not a password.
+var portStart = regexp.MustCompile(`^[0-9]+([/?#]|$)`)
+
+// splitCredential reads a value shaped USER:SECRET@HOST, or
+// SCHEME://USER:SECRET@HOST (a port or a path may follow the host). It
+// returns what stands in front of the @ without the secret (the scheme and
+// the user), and what follows the @ (the host, a port, a path). ok is false
+// for anything else, and in particular for HOST:PORT/PATH, where an @ later
+// in the path (`registry.example.com:5000/org/app@sha256:abc`) is not a
+// login. The secret may hold spaces, @ and a first character of / (the
+// text up to the last @ of the part before the first / that follows it);
+// a / later in the secret ends the host there, as in a URL.
+func splitCredential(v string) (prefix, host string, ok bool) {
+	scheme := ""
+	if i := strings.Index(v, "://"); i > 0 && schemeWord.MatchString(v[:i]) {
+		scheme, v = v[:i+3], v[i+3:]
+	}
+	user, after, found := strings.Cut(v, ":")
+	if !found || user == "" || strings.ContainsAny(user, " \t@/[") || after == "" || portStart.MatchString(after) {
+		return "", "", false
+	}
+	end := len(after)
+	if i := strings.IndexAny(after[1:], "/?#"); i >= 0 { // a secret may start with /
+		end = i + 1
+	}
+	at := strings.LastIndex(after[:end], "@")
+	if at <= 0 || at == end-1 || strings.ContainsAny(after[at+1:], " \t") {
+		return "", "", false
+	}
+	return scheme + user, after[at+1:], true
+}
 
 // credentialShaped says whether v, the whole value, has that shape.
-func credentialShaped(v string) bool { return credentialShape.MatchString(strings.TrimSpace(v)) }
+func credentialShaped(v string) bool {
+	_, _, ok := splitCredential(strings.TrimSpace(v))
+	return ok
+}
 
 // secretProblem is why a login or address answer, or the word of the line
 // it went into, cannot be shown or run, or "".

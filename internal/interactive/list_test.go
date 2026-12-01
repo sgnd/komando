@@ -216,13 +216,31 @@ func TestListPaste(t *testing.T) {
 func TestListIgnoredKeys(t *testing.T) {
 	l := NewList("Which host?", "", hosts(3), false)
 	key(l, term.KeyDown)
-	for _, k := range []term.KeyKind{term.KeyNone, term.KeyLeft, term.KeyRight, term.KeyTab, term.KeyBackTab, term.KeyDelete, term.KeyEOF, term.KeyResize, term.KeySuspend} {
+	for _, k := range []term.KeyKind{term.KeyNone, term.KeyLeft, term.KeyRight, term.KeyTab, term.KeyBackTab, term.KeyDelete, term.KeyResize, term.KeySuspend} {
 		if r, v := key(l, k); r != Stay || v != "" {
 			t.Errorf("key %d gave %v %q, want Stay", k, r, v)
 		}
 	}
 	if got := l.Current().Value; got != "h02" {
 		t.Errorf("ignored keys moved the highlight to %s", got)
+	}
+}
+
+// Ctrl-D leaves like Q and Esc where nothing is typed, and does nothing in
+// the middle of a search.
+func TestListCtrlD(t *testing.T) {
+	menu := NewList("Which?", "", hosts(3), true)
+	menu.Numbered = true
+	if r, _ := key(menu, term.KeyEOF); r != Leave {
+		t.Errorf("Ctrl-D on the menu gave %v, want Leave", r)
+	}
+	pick := NewList("Which host?", "", hosts(3), false)
+	if r, _ := key(pick, term.KeyEOF); r != Back {
+		t.Errorf("Ctrl-D on a list of a form gave %v, want Back", r)
+	}
+	menu.Key(term.Key{Kind: term.KeyRune, Rune: '/'})
+	if r, _ := key(menu, term.KeyEOF); r != Stay {
+		t.Errorf("Ctrl-D in a search gave %v, want Stay", r)
 	}
 }
 
