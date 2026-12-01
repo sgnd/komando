@@ -125,7 +125,7 @@ groups=
 for ((i = 0; i < ${#E_FILE[@]}; i++)); do
   case " $groups " in *" ${E_KINDS[$i]} "*) ;; *) groups="$groups ${E_KINDS[$i]}" ;; esac
 done
-ngroups=$(echo $groups | wc -w | tr -d ' ')
+ngroups=$(echo "$groups" | wc -w | tr -d ' ')
 # the name of a group's config and database: mewt when there is one group (the CI artifact paths), mewt-SLUGS otherwise
 conf_name() { if [ "$ngroups" -eq 1 ]; then echo mewt; else echo "mewt-${1//,/_}"; fi; }
 
@@ -158,7 +158,7 @@ for g in $groups; do
     } >>"$CONF"
     gfiles="$gfiles $f"
   done
-  echo "mutation: slugs $g: $(echo $gfiles | wc -w | tr -d ' ') files, scratch $SCRATCH, config $name.toml" >&2
+  echo "mutation: slugs $g: $(echo "$gfiles" | wc -w | tr -d ' ') files, scratch $SCRATCH, config $name.toml" >&2
   # shellcheck disable=SC2086
   $WRAP mewt run --config "$CONF" $gfiles
   mewt results --config "$CONF" --all --format json |

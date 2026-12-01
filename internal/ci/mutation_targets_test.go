@@ -126,6 +126,7 @@ func builtOnCI(t *testing.T, rel string) bool {
 // mutationLine is one line of targets.txt.
 type mutationLine struct {
 	files []string // the source files of the line
+	tests string   // the test file globs and the package: every line of one file keeps the same
 	kinds []string // the mutation slugs of the line (mutationKinds when the fifth field is absent)
 }
 
@@ -184,7 +185,7 @@ func mutationLines(t *testing.T) map[string]mutationLine {
 				}
 			}
 		}
-		fams[f[0]] = mutationLine{files: srcs, kinds: kinds}
+		fams[f[0]] = mutationLine{files: srcs, tests: f[2] + "|" + f[3], kinds: kinds}
 	}
 	if len(fams) == 0 {
 		t.Fatalf("%s holds no family", mutationTargets)
@@ -238,11 +239,16 @@ func TestMutationCoverage(t *testing.T) {
 	// file -> mutation kind -> the line that runs it. A file may be on several
 	// lines only to split its kinds; each kind runs exactly once.
 	onLine := map[string]map[string]string{}
+	testsOf := map[string]string{}
 	for fam, line := range fams {
 		for _, f := range line.files {
 			if onLine[f] == nil {
 				onLine[f] = map[string]string{}
 			}
+			if prev, ok := testsOf[f]; ok && prev != line.tests {
+				t.Errorf("%s is on lines with different test files or package (line %s differs): a mutant would be killed by one set and not the other", f, fam)
+			}
+			testsOf[f] = line.tests
 			for _, k := range line.kinds {
 				if prev, dup := onLine[f][k]; dup {
 					t.Errorf("%s: kind %s runs on two lines: %s and %s", f, k, prev, fam)

@@ -12,7 +12,8 @@ The files in `test/mutation/targets.txt`, one line per family:
 
 | Family | Code | Tests that must kill its mutants |
 |---|---|---|
-| guard-1 to guard-5 | the agent guard (`internal/cli/guard*.go`, `personal_guard.go`), in five parts so that no CI job runs over 350 minutes | `guard*_test.go`, `personal_guard_test.go` |
+| guard-1 to guard-22 | the agent guard (`internal/cli/guard*.go`, `personal_guard.go`), in 22 parts of about 90 minutes each; ten big files are split by mutation kind over three lines each (see "Split a big file" below) | `guard*_test.go`, `personal_guard_test.go`, `security_test.go` |
+| guard-23 | `sensitive.go`, with the command-level tests that read a secret file | the test files named on its line |
 | approval-1, approval-2 | the approval window and its code (`approval*.go`), in two parts | `approval*_test.go` |
 | risk | the risk tiers and the policy switch | `policy_switch_test.go`, `risk*_test.go`, `cluster_manifest_risk_test.go` |
 | sshgate | the SSH gate (`sshgate*.go`) | `sshgate*_test.go` |
@@ -56,6 +57,39 @@ FILES=internal/cli/guard_path.go`).
 The tests run with `go test -vet=off`, so a mutant that only vet dislikes is
 not counted as killed. A mutant that does not compile counts as killed.
 
+## Split a big file
+
+A job should end in about 90 minutes (the job limit of 350 is only the backstop). A line is estimated
+as the sum of its mutants times the measured seconds per kind for `internal/cli`:
+
+| Kind | Seconds per mutant | Why |
+|---|---|---|
+| `ER` | 13 | most of them fail at the first test that reaches the statement |
+| `IF`, `IT` | 29 | a survivor runs the whole family test set (35 to 47 seconds) |
+| `NR` | 39 | |
+
+(Measured in run 46515681517; set-up and the baseline test run add about 5 minutes.)
+A file that alone is over 90 minutes is on several lines. A line of `targets.txt` may end with a fifth
+field, the mutation kinds that line runs (`ER,NR`, `IF`, `IT`); without it the line runs all four. Rules,
+checked by `TestMutationCoverage`:
+
+- every kind of a file is on exactly one line (no kind missing, none twice);
+- every line of one file has the same test files and package;
+- the fifth field names some, not all, of `ER,IF,IT,NR`.
+
+Today `guard.go`, `guard_home.go`, `guard_vars.go`, `guard_shell.go`, `guard_path.go`,
+`guard_local_write.go`, `guard_hook.go`, `guard_home_writes.go`, `guard_agents.go` and
+`guard_readers.go` are split in three: `ER,NR` on guard-8 to guard-12, `IF` on guard-13 to guard-17,
+`IT` on guard-18 to guard-22. To split another file, add it to the `ER,NR`, `IF` and `IT` lines with the
+most room. Re-measure with the mewt database of a finished job (`mutants` joined to `outcomes`:
+`duration_ms` per file and `mutation_slug`).
+
+mewt skips a less severe mutant on a line where a more severe one survived. Lines of different kinds do not
+see each other, so a split file can list more survivors than the same file in one job; each is a real untested mutant.
+
+`MUTATION_PLAN=1 scripts/mutation.sh` prints `FAMILY`, kinds and file of every entry and stops, with
+no mewt, jq, go or scratch copy (`TestMutationPlan` runs it).
+
 ## Run it
 
 ```bash
@@ -63,6 +97,10 @@ make mutation                                   # every file in targets.txt (a d
 make mutation FILES=internal/cli/risk_keys.go   # one file or a few
 make mutation MUTATION_FAMILY=approval          # one line of targets.txt
 ```
+
+A run with lines of different kinds (several lines, or one file with `FILES=`) makes one mewt run, config and
+database for each set of kinds: `mewt-ER_NR.toml`, `mewt-IF.sqlite` and so on. A run with one set (every
+CI job) keeps `mewt.toml` and `mewt.sqlite`. `MUTATION_SLUGS` replaces the fifth field of every line.
 
 It needs `mewt`, `jq`, `rsync` and `go` on the path. One mutant costs one
 test-binary build and one family test run (10 to 40 seconds for `internal/cli`,
@@ -74,7 +112,7 @@ Output:
 
 | Where | What |
 |---|---|
-| `dist/mutation-survivors.tsv` | one line per survivor: file, line, slug, status, old text, new text, mutant id |
+| `dist/mutation-survivors.tsv` | one line per survivor: file, line, slug, status, old text, new text, mutant id, mewt config (the id belongs to that config's database) |
 | `test/mutation/accepted.txt` | survivors that are the same program (equivalent mutants): `PATH:LINE:SLUG`, a tab, the reason |
 
 A `Timeout` (a mutant that takes over `MUTATION_TIMEOUT` seconds, default 120) counts as a survivor: it says nothing about the tests.
@@ -98,9 +136,8 @@ The survivor list is a map of the lines no test notices, and the repository is p
 Dispatch the first campaign only after every open fix of a survivor on a refusal path is on main, and never while such a survivor is still open, because any signed-in GitHub user can download the artifacts of a public repository for as long as they are kept.
 
 mewt is installed in the job at the pinned version, checked against the sha256
-in the workflow. A job must end in under 350 minutes (the job limit in the workflow): when a
-family of `internal/cli` grows past about 800 mutants, split its line in
-`targets.txt`.
+in the workflow. A job must end in under 350 minutes (the job limit in the workflow), and should end in about 90:
+when a line grows past about 90 estimated minutes, split it (see "Split a big file").
 
 On a Mac run one family at a time to see a result turn red or green (for
 example after you added the test for a survivor).
