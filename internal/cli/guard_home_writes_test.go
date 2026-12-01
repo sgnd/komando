@@ -493,7 +493,8 @@ func TestGuardGitFoldersFromOptionsAndVariables(t *testing.T) {
 // script is the script's too: the git folder or template a GIT_ variable
 // names there is checked as it is in front of git. A wrapper that starts
 // the program with the variables reset (sudo, env -i) leaves the value
-// before it unknown. The command's own words keep the value from before
+// before it unknown, and so does su, which sets the HOME of the account it
+// starts. The command's own words keep the value from before
 // the line: X=DIR cd "$X" does not go to DIR.
 func TestGuardVariablesInFrontOfAScriptAreItsOwn(t *testing.T) {
 	home, repo := shellHome(t)
@@ -516,6 +517,8 @@ func TestGuardVariablesInFrontOfAScriptAreItsOwn(t *testing.T) {
 		`GIT_DIR=~/.ssh sudo -E bash -c 'git init'`,
 		`X=~/.ssh bash -c 'cat "$X/id_ed25519"'`,
 		`HOME=/tmp/h sudo -E bash -c 'rm -rf ~/.ssh'`,
+		`HOME=/tmp/h su -c 'rm -rf ~/.ssh'`,
+		`HOME=/tmp/h su -c 'cd; cat .komando/state.json'`,
 		`cd ~; X=/tmp cd "$X"; rm -rf .ssh`,
 	}, true)
 	checkLines(t, home, repo, []string{

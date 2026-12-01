@@ -97,13 +97,12 @@ func TestGuardHeredocWordStartsAfterTheOperator(t *testing.T) {
 }
 
 // The program a line runs reads a script with the HOME in front of it (HOME=DIR
-// su -c '...'), not the one the line before set: ~ and a bare cd in the script
-// go to DIR. A shell run with another HOME reads start files there, which
+// flock FILE -c '...'), not the one the line before set: ~ and a bare cd in the
+// script go to DIR. A shell run with another HOME reads start files there, which
 // run code. cd alone goes to that HOME, and a known HOME is a known folder.
 func TestGuardProgramHomeInFrontIsTheScriptsHome(t *testing.T) {
 	home, repo := shellHome(t)
 	checkLines(t, home, repo, []string{
-		`HOME=/tmp su -c 'cd; cat .komando/state.json'`,
 		`HOME=/tmp flock /tmp/l -c 'cd; cat .komando/state.json'`,
 		`HOME=/tmp bash -c 'cd; cat .komando/state.json'`,
 		`HOME=/tmp cd; cat config`,
