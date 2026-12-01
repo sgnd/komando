@@ -161,6 +161,32 @@ func TestGuardNothingToReadAtTheDeepestLevelIsNotTooDeep(t *testing.T) {
 	}
 }
 
+// A shell with no -c text (bash FILE, bash alone), eval alone and trap
+// alone read no text as a line, so own (the texts the guard read on the
+// line already) gets none. An empty text there would make checkHandedText
+// skip the empty body of a here-document the line then runs.
+func TestGuardProgramWithoutScriptAddsNoOwnText(t *testing.T) {
+	home, repo := shellHome(t)
+	for _, line := range []string{"bash f", "sh -x f", "bash", "eval", "trap"} {
+		words := shellWords(line)
+		own := ownTexts{}
+		if _, d := checkProgram(tcl, words[0], words[1:], words[1:], make([]bool, len(words)), lineVars{}, home, repo, 0, own); d.Deny {
+			t.Errorf("%s: want it allowed, got %q", line, d.Reason)
+		}
+		if len(own) != 0 {
+			t.Errorf("%s: own texts %v, want none", line, own)
+		}
+	}
+	// at the deepest level the empty body the line runs is still a text one
+	// level deeper: a bare shell before it changes nothing
+	body := "cat > f <<'EOF'\nEOF\nbash f"
+	for _, before := range []string{"", "bash; ", "bash f; ", "trap; "} {
+		if d := checkShellIn(tcl, before+body, home, repo, guardDepth, lineVars{}); !d.Deny || !strings.Contains(d.Reason, "deep") {
+			t.Errorf("%q: want the too-deep refusal, got deny=%v %q", before+body, d.Deny, d.Reason)
+		}
+	}
+}
+
 // echo, printf, touch, mkdir, ls and test name files without reading them,
 // so a redirect from a protected file into one of them reads nothing; a
 // reader of that file is refused.
