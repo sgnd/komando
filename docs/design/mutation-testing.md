@@ -13,6 +13,7 @@ The files in `test/mutation/targets.txt`, one line per family:
 | Family | Code | Tests that must kill its mutants |
 |---|---|---|
 | guard-1 to guard-5 | the agent guard (`internal/cli/guard*.go`, `personal_guard.go`), in five parts so that no CI job runs over 350 minutes | `guard*_test.go`, `personal_guard_test.go` |
+| guard-6 | the secret-file reader (`internal/cli/sensitive.go`), on its own line because its tests are the command-level ones (`agentsafety_test.go`, `credential_*_test.go`, the kubeconfig tests and others) as well as the guard's | the files listed on its line of `targets.txt` |
 | approval-1, approval-2 | the approval window and its code (`approval*.go`), in two parts | `approval*_test.go` |
 | risk | the risk tiers and the policy switch | `policy_switch_test.go`, `risk*_test.go`, `cluster_manifest_risk_test.go` |
 | sshgate | the SSH gate (`sshgate*.go`) | `sshgate*_test.go` |
