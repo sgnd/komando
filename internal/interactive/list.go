@@ -19,6 +19,29 @@ type Row struct {
 	// Tag is a short word drawn dim after the detail when the line has room
 	// for it: the group a command found by search belongs to.
 	Tag string
+	// Path, when set, is the words of a command found by search from the top
+	// of the tree (database postgres add), with a space between them: the row
+	// is ranked on its own words, the last one its name. Label is the same
+	// words with › between them.
+	Path string
+}
+
+// name is the word a search ranks a row by: the last word of its path, else
+// its label.
+func (r Row) name() string {
+	if f := strings.Fields(r.Path); len(f) > 0 {
+		return f[len(f)-1]
+	}
+	return r.Label
+}
+
+// words is the text a search looks through for the name and the path of a
+// row, lower case: the path's words with a space between them.
+func (r Row) words() string {
+	if r.Path != "" {
+		return strings.ToLower(r.Path)
+	}
+	return strings.ToLower(r.Label)
 }
 
 // Result is what a key did to a screen.
@@ -55,6 +78,9 @@ type List struct {
 	// Rows: the first screen lists groups, and a search there finds every
 	// command of every group.
 	SearchRows []Row
+	// SearchFunc makes SearchRows the first time a search needs them, for a
+	// tree too large to list before anyone types.
+	SearchFunc func() []Row
 	// Numbered draws the number of each row, and a digit typed on an empty
 	// search jumps to that row (more digits make a longer number). It makes
 	// the list a menu: / starts the search, and q leaves.
@@ -165,26 +191,49 @@ func (l *List) Shown() []Row {
 	}
 	want := strings.ToLower(l.search)
 	rows := l.Rows
+	if l.SearchRows == nil && l.SearchFunc != nil {
+		l.SearchRows = l.SearchFunc()
+	}
 	if l.SearchRows != nil {
 		rows = l.SearchRows
 	}
 	// a row whose name is the typed text comes first, then the names that
-	// start with it, then the rest, each in the order the rows have
-	var exact, prefix, rest []Row
+	// start with it, then the rows whose path starts with it (a word of a
+	// level above), then the rest, each in the order the rows have
+	var exact, prefix, onPath, rest []Row
 	for _, r := range rows {
-		if !strings.Contains(strings.ToLower(r.Label+" "+r.Detail+" "+r.Tag), want) {
+		if !strings.Contains(r.words()+" "+strings.ToLower(r.Detail+" "+r.Tag), want) {
 			continue
 		}
-		switch name := strings.ToLower(r.Label); {
-		case name == want:
+		switch name := strings.ToLower(r.name()); {
+		case name == want || r.Path != "" && r.words() == want:
 			exact = append(exact, r)
 		case strings.HasPrefix(name, want):
 			prefix = append(prefix, r)
+		case r.Path != "" && pathHas(strings.Fields(r.Path), want):
+			onPath = append(onPath, r)
 		default:
 			rest = append(rest, r)
 		}
 	}
-	return slices.Concat(exact, prefix, rest)
+	// in a kind that names what was typed the words nearer the top come first
+	// (list before host list), and rows at the same depth keep the order the
+	// rows have; the rest stay in the order of the tree
+	for _, kind := range [][]Row{exact, prefix, onPath} {
+		slices.SortStableFunc(kind, func(a, b Row) int { return len(strings.Fields(a.Path)) - len(strings.Fields(b.Path)) })
+	}
+	return slices.Concat(exact, prefix, onPath, rest)
+}
+
+// pathHas says whether a word of the path starts with want, or the words of
+// the path from some word on start with it (database post).
+func pathHas(path []string, want string) bool {
+	for i := range path {
+		if strings.HasPrefix(strings.ToLower(strings.Join(path[i:], " ")), want) {
+			return true
+		}
+	}
+	return false
 }
 
 // Current is the highlighted row; the zero Row when nothing is shown.

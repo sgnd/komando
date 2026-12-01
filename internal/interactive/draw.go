@@ -191,7 +191,7 @@ func Draw(l *List, s Style) []string {
 	page := shown[min(l.top, len(shown)):min(l.top+l.page, len(shown))]
 	labelW := 0
 	for _, r := range shown {
-		labelW = max(labelW, term.DisplayWidth(term.CleanText(r.Label)))
+		labelW = max(labelW, term.DisplayWidth(term.CleanText(r.shown())))
 	}
 	// the rows are numbered until something is typed: from then on a digit is
 	// search text, so no number is drawn that a digit would not reach
@@ -210,7 +210,7 @@ func Draw(l *List, s Style) []string {
 		if numbered {
 			mark += fmt.Sprintf("%*d. ", numW, l.top+i+1)
 		}
-		label := term.TruncateWidth(term.CleanText(r.Label), labelW)
+		label := term.TruncateWidth(term.CleanText(r.shown()), labelW)
 		head := mark + label
 		pad, detail := "", term.CleanText(r.Detail)
 		if detail != "" {
@@ -234,6 +234,15 @@ func Draw(l *List, s Style) []string {
 		lines = append(lines, "") // the keys stand apart from the rows
 	}
 	return append(lines, l.keys(w, len(shown)))
+}
+
+// shown is the label as it is drawn: the words of a path with › between
+// them, or > where the terminal has no ›.
+func (r Row) shown() string {
+	if r.Path != "" {
+		return out.Marks(r.Label)
+	}
+	return r.Label
 }
 
 // keys is the key line of the list: the words of what each key does, in
