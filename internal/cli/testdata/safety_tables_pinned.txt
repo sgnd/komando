@@ -191,20 +191,6 @@ database.sqlserver.test	kind=read|	target=""
 database.sqlserver.user	kind=read|	target=""	
 database.sqlserver.user.add	kind=change|	target=""	dangerous||creates a database user that can log in||||
 database.sqlserver.user.edit	kind=change|	target=""	dangerous||changes a database user's password||||
-docker	kind=read|	target="servers"	
-docker.compose	kind=depends|decided by the docker subcommand: ps/logs/inspect read, up/down/rm change	target="servers"	dangerous|||the compose command deletes or stops something|||
-docker.exec	kind=depends|changes things unless --read-only says the command only reads (the policy checks it either way)	target="servers"	dangerous|||the command matches a destructive rule|||
-docker.images	kind=read|	target="servers"	
-docker.inspect	kind=read|	target="servers"	
-docker.prune	kind=change|	target="servers"	dangerous||deletes stopped containers and unused images||||
-docker.ps	kind=read|	target="servers"	
-docker.pull	kind=change|	target="servers"	
-docker.raw	kind=depends|decided by the docker subcommand: ps/logs/inspect read, up/down/rm change	target="servers"	dangerous|||the docker command deletes or stops something|||
-docker.restart	kind=change|	target="servers"	
-docker.rm	kind=change|	target="servers"	dangerous||deletes the containers||||
-docker.start	kind=change|	target="servers"	
-docker.stats	kind=read|	target="servers"	
-docker.stop	kind=change|	target="servers"	
 doctor	kind=read|	target=""	
 export	kind=read|	target=""	person|with --sealed||||| ; person|with --for-phone|||||
 group	kind=read|	target=""	
