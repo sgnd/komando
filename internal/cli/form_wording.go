@@ -19,36 +19,36 @@ var helpLabels = map[string]string{
 	"kafka": "Kafka", "rabbitmq": "RabbitMQ", "nats": "NATS", "sqs": "SQS", "pubsub": "Pub/Sub", "s3": "S3",
 }
 
-// optionWords are the options whose help does not follow the "Label: text"
+// optionWords are, by type and name, the options whose help does not follow the "Label: text"
 // shape: the words for each provider that has the option. A provider that is
 // not listed is not asked it, unless keep is set (then it keeps the help).
 var optionWords = map[string]struct {
 	by   map[string]string
 	keep bool
 }{
-	"replicas": {by: map[string]string{
+	"queue replicas": {by: map[string]string{
 		"kafka": "How many copies of each partition (default: the broker's)",
 		"nats":  "How many copies of the stream (default: 1)"}},
-	"config": {by: map[string]string{
+	"queue config": {by: map[string]string{
 		"kafka":    "A setting KEY=VALUE, like retention.ms=86400000 (repeatable)",
 		"rabbitmq": "A setting KEY=VALUE, like x-max-length=1000 (repeatable)",
 		"nats":     "A setting KEY=VALUE, like max_age=7d (repeatable)",
 		"sqs":      "A setting KEY=VALUE, like VisibilityTimeout=60 (repeatable)",
 		"pubsub":   "A setting KEY=VALUE, like ackDeadlineSeconds=60 (repeatable)"}},
-	"mode": {by: map[string]string{"sftp": "Change the mode of PATH, as chmod does; no DST then"}},
-	"id": {by: map[string]string{
+	"storage mode": {by: map[string]string{"sftp": "Change the mode of PATH, as chmod does; no DST then"}},
+	"vpn id": {by: map[string]string{
 		"ipsec": "The group name",
 		"ikev2": "Your identity (default: --user)"}},
-	"psk-credential": {by: map[string]string{
+	"vpn psk-credential": {by: map[string]string{
 		"l2tp":  "The credential holding the pre-shared key",
 		"ikev2": "The credential holding the pre-shared key",
 		"ipsec": "The credential holding the pre-shared key (the group password)"}},
-	"psk-ref": {by: map[string]string{
+	"vpn psk-ref": {by: map[string]string{
 		"l2tp":  "The pre-shared key, as a reference like --credential",
 		"ikev2": "The pre-shared key, as a reference like --credential",
 		"ipsec": "The pre-shared key (the group password), as a reference like --credential"}},
-	"login":         {by: map[string]string{"winrm": "How komando logs in, as show names it: ask (a person types the password at every connect; never stored) or password (a stored one)"}, keep: true},
-	"proxy-address": {by: map[string]string{"socks": "Host:port of the proxy"}, keep: true},
+	"host login":        {by: map[string]string{"winrm": "How komando logs in, as show names it: ask (a person types the password at every connect; never stored) or password (a stored one)"}, keep: true},
+	"vpn proxy-address": {by: map[string]string{"socks": "Host:port of the proxy"}, keep: true},
 }
 
 // providerUsage words option name's usage for the provider the command key
@@ -59,7 +59,7 @@ func providerUsage(key, name, usage string) (string, bool) {
 		return usage, true
 	}
 	prov := w[1]
-	if ow, ok := optionWords[name]; ok {
+	if ow, ok := optionWords[w[0]+" "+name]; ok {
 		if t, ok := ow.by[prov]; ok {
 			return t, true
 		}

@@ -13497,7 +13497,6 @@ Aliases:
 Examples:
   komando storage azblob object move backups old.txt new.txt --dry-run
   komando storage azblob object move backups old.txt archive/old.txt
-  komando storage azblob object move backups config/app.yml --mode 0640
 
 Flags:
   -h, --help[=true|false]        help for move
@@ -13915,7 +13914,6 @@ Aliases:
 Examples:
   komando storage ftp object move backups old.txt new.txt --dry-run
   komando storage ftp object move backups old.txt archive/old.txt
-  komando storage ftp object move backups config/app.yml --mode 0640
 
 Flags:
   -h, --help[=true|false]        help for move
@@ -14363,7 +14361,6 @@ Aliases:
 Examples:
   komando storage gcs object move backups old.txt new.txt --dry-run
   komando storage gcs object move backups old.txt archive/old.txt
-  komando storage gcs object move backups config/app.yml --mode 0640
 
 Flags:
   -h, --help[=true|false]        help for move
@@ -14811,7 +14808,6 @@ Aliases:
 Examples:
   komando storage s3 object move backups old.txt new.txt --dry-run
   komando storage s3 object move backups old.txt archive/old.txt
-  komando storage s3 object move backups config/app.yml --mode 0640
 
 Flags:
   -h, --help[=true|false]        help for move
@@ -15647,7 +15643,6 @@ Aliases:
 Examples:
   komando storage smb object move backups old.txt new.txt --dry-run
   komando storage smb object move backups old.txt archive/old.txt
-  komando storage smb object move backups config/app.yml --mode 0640
 
 Flags:
   -h, --help[=true|false]        help for move
@@ -16065,7 +16060,6 @@ Aliases:
 Examples:
   komando storage webdav object move backups old.txt new.txt --dry-run
   komando storage webdav object move backups old.txt archive/old.txt
-  komando storage webdav object move backups config/app.yml --mode 0640
 
 Flags:
   -h, --help[=true|false]        help for move

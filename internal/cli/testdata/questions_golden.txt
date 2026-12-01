@@ -43,7 +43,7 @@ title: Save a memcached cache under a short name
 ### komando cache memcached edit
 title: Change a saved memcached cache (only the flags you pass change)
 - arg0 | Name | Which cache? | A cache from your list. Add one first: komando cache memcached add. |  | choices,check
-- flag:url | --url | New address (URL)? | Like the one you added it with, without the password. Leave empty to keep it. | postgres://app@10.0.0.5:5432/shop | optional,check
+- flag:url | --url | New address (URL)? | Like the one you added it with, without the password. Leave empty to keep it. | memcached://cache.internal:11211 | optional,check
 - flag:ask-password | --ask-password | Change the password? | Yes makes the command ask for it, hidden, when it runs. It is saved as a saved password, never on the command line. |  | default,choices
 - flag:protected | --protected | Can a mistake on it hurt real users or real data? | Yes means komando asks you before every change there, also changes an AI agent wants to make. No takes that away. |  | optional,choices
 - flag:via | --via | Reach it through which server or VPN? | The name of a server or VPN in your list, when it only answers inside that network. Leave empty to keep how it is reached now. | bastion | optional,free,choices
@@ -63,9 +63,9 @@ title: List the saved memcached caches
 - flag:limit | --limit | Show at most this many (0 = all) |  |  | optional,advanced,check
 ### komando cache memcached raw
 title: Send one memcached command and show the reply
-- arg0 | Name | Which cache? | A cache from your list. Add one first: komando cache redis add or komando cache memcached add. |  | choices,check
-- arg1 | Command | Which Memcached command? | One word, like GET, HGETALL, TTL or EXPIRE. Its arguments come next. | HGETALL | 
-- flag:write | --write | May it change data? | No sends only commands known to just read, so nothing can change. Say yes only for SET, DEL, EXPIRE and the like. |  | default,choices
+- arg0 | Name | Which cache? | A cache from your list. Add one first: komando cache memcached add. |  | choices,check
+- arg1 | Command | Which Memcached command? | One word, like get, gets, stats or version. Its arguments come next. | stats | 
+- flag:write | --write | May it change data? | No sends only commands known to just read, so nothing can change. Say yes only for set, delete, flush_all and the like. |  | default,choices
 ### komando cache memcached remove
 title: Forget a saved memcached cache (the cache is not touched)
 - arg0 | Target | Which caches should come off your list? | Only komando's list changes; the cache itself is not touched. |  | free,choices,check
@@ -101,7 +101,7 @@ title: Save a redis cache under a short name
 ### komando cache redis edit
 title: Change a saved redis cache (only the flags you pass change)
 - arg0 | Name | Which cache? | A cache from your list. Add one first: komando cache redis add. |  | choices,check
-- flag:url | --url | New address (URL)? | Like the one you added it with, without the password. Leave empty to keep it. | postgres://app@10.0.0.5:5432/shop | optional,check
+- flag:url | --url | New address (URL)? | Like the one you added it with, without the password. Leave empty to keep it. | redis://default@10.0.0.7:6379/0 | optional,check
 - flag:ask-password | --ask-password | Change the password? | Yes makes the command ask for it, hidden, when it runs. It is saved as a saved password, never on the command line. |  | default,choices
 - flag:protected | --protected | Can a mistake on it hurt real users or real data? | Yes means komando asks you before every change there, also changes an AI agent wants to make. No takes that away. |  | optional,choices
 - flag:via | --via | Reach it through which server or VPN? | The name of a server or VPN in your list, when it only answers inside that network. Leave empty to keep how it is reached now. | bastion | optional,free,choices
@@ -121,7 +121,7 @@ title: List the saved redis caches
 - flag:limit | --limit | Show at most this many (0 = all) |  |  | optional,advanced,check
 ### komando cache redis raw
 title: Send one redis command and show the reply
-- arg0 | Name | Which cache? | A cache from your list. Add one first: komando cache redis add or komando cache memcached add. |  | choices,check
+- arg0 | Name | Which cache? | A cache from your list. Add one first: komando cache redis add. |  | choices,check
 - arg1 | Command | Which Redis command? | One word, like GET, HGETALL, TTL or EXPIRE. Its arguments come next. | HGETALL | 
 - flag:write | --write | May it change data? | No sends only commands known to just read, so nothing can change. Say yes only for SET, DEL, EXPIRE and the like. |  | default,choices
 ### komando cache redis remove
@@ -161,7 +161,7 @@ title: Save a kubernetes cluster under a short name
 ### komando cluster kubernetes edit
 title: Change a saved kubernetes cluster (only the flags you pass change)
 - arg0 | Name | Which cluster? | A cluster from your list. Add one first: komando cluster kubernetes add. |  | choices,check
-- flag:url | --url | New address (URL)? | Like the one you added it with, without the password. Leave empty to keep it. | postgres://app@10.0.0.5:5432/shop | optional,check
+- flag:url | --url | New address (URL)? | Like the one you added it with, without the password. Leave empty to keep it. |  | optional,check
 - flag:ask-password | --ask-password | Change the password? | Yes makes the command ask for it, hidden, when it runs. It is saved as a saved password, never on the command line. |  | default,choices
 - flag:protected | --protected | Can a mistake on it hurt real users or real data? | Yes means komando asks you before every change there, also changes an AI agent wants to make. No takes that away. |  | optional,choices
 - flag:via | --via | Reach it through which server or VPN? | The name of a server or VPN in your list, when it only answers inside that network. Leave empty to keep how it is reached now. | bastion | optional,free,choices
@@ -177,7 +177,7 @@ title: Change a saved kubernetes cluster (only the flags you pass change)
 - flag:unset | --unset | Clear these settings: via, credential, notes, protected |  |  | optional,advanced,check
 ### komando cluster kubernetes exec
 title: Run a command in a pod, checked by the policy
-- arg0 | Name | Which cluster? | A Kubernetes cluster from your list. For a Docker Swarm, type its manager server's name. @group reaches several. |  | free,choices,check
+- arg0 | Name | Which cluster? | A cluster from your list. @group reaches several. |  | free,choices,check
 - arg1 | Pod | Which pod or workload? | A pod's name, or a kind and name like deployment/api (komando picks one of its pods). | deployment/api or api-7d9f8c6b5-x2k4q | check
 - arg2 | Command | Which command should run in the pod? |  | env | 
 - flag:read-only | --read-only | Does the command only look, changing nothing? | The command only reads (the policy checks it either way) |  | default,choices
@@ -189,8 +189,8 @@ title: List the saved kubernetes clusters
 - flag:limit | --limit | Show at most this many (0 = all) |  |  | optional,advanced,check
 ### komando cluster kubernetes raw
 title: Run one kubectl command and show the result
-- arg0 | Name | Which cluster? | A Kubernetes cluster from your list. For a Docker Swarm, type its manager server's name. @group reaches several. |  | free,choices,check
-- arg1 | Command | Which kubectl or docker command? (without kubectl or docker in front) | It runs as the cluster's own tool would run it. | get pods -o wide | 
+- arg0 | Name | Which cluster? | A cluster from your list. @group reaches several. |  | free,choices,check
+- arg1 | Command | Which kubectl command? (without kubectl in front) | It runs as kubectl would run it against the cluster. | get pods -o wide | 
 - flag:write | --write | Does it change the cluster? | No: komando refuses a command that would change something. |  | default,choices
 ### komando cluster kubernetes remove
 title: Forget a saved kubernetes cluster (the cluster is not touched)
@@ -201,7 +201,7 @@ title: Rename a saved kubernetes cluster and every reference to it
 - arg1 | New | What should the new name be? | Letters, digits, dot, dash and underscore, starting with a letter or digit. | web2 | check
 ### komando cluster kubernetes shell
 title: Open a shell in a pod, like kubectl exec (person only)
-- arg0 | Name | Which cluster? | A Kubernetes cluster from your list. For a Docker Swarm, type its manager server's name. @group reaches several. |  | free,choices,check
+- arg0 | Name | Which cluster? | A cluster from your list. @group reaches several. |  | free,choices,check
 - arg1 | Pod | Which pod or workload? | A pod's name, or a kind and name like deployment/api (komando picks one of its pods). | deployment/api or api-7d9f8c6b5-x2k4q | check
 - arg2 | Command | A command instead of a shell? (leave empty for the usual shell) | Empty: the usual shell of the container. | bash | optional
 - flag:container | --container | Container in the pod |  |  | optional,advanced,check
@@ -218,7 +218,7 @@ title: Check that a saved kubernetes cluster answers and lets you in
 title: Reach a port of a pod or service from this computer: start
 ### komando cluster kubernetes tunnel start
 title: Reach a pod or service port from this computer (127.0.0.1) until Ctrl-C
-- arg0 | Name | Which cluster? | A Kubernetes cluster from your list. For a Docker Swarm, type its manager server's name. @group reaches several. |  | free,choices,check
+- arg0 | Name | Which cluster? | A cluster from your list. @group reaches several. |  | free,choices,check
 - arg1 | Object | Which pod or service? | A kind and name, like service/web or deployment/api. | service/web | check
 - arg2 | Port | Which port of it? | The port it listens on. LOCAL:REMOTE picks the port on this computer too; you then open 127.0.0.1:LOCAL. | 80 or 9000:80 | default,check
 - flag:namespace | --namespace | Kubernetes namespace (default: the context's, else default) |  |  | optional,advanced,check
@@ -407,7 +407,7 @@ title: Save a bigquery database under a short name
 ### komando database bigquery edit
 title: Change a saved bigquery database (only the flags you pass change)
 - arg0 | Name | Which database? | A database from your list. Add one first: komando database bigquery add. |  | choices,check
-- flag:url | --url | New address (URL)? | Like the one you added it with, without the password. Leave empty to keep it. | postgres://app@10.0.0.5:5432/shop | optional,check
+- flag:url | --url | New address (URL)? | Like the one you added it with, without the password. Leave empty to keep it. |  | optional,check
 - flag:ask-password | --ask-password | Change the password? | Yes makes the command ask for it, hidden, when it runs. It is saved as a saved password, never on the command line. |  | default,choices
 - flag:protected | --protected | Can a mistake on it hurt real users or real data? | Yes means komando asks you before every change there, also changes an AI agent wants to make. No takes that away. |  | optional,choices
 - flag:via | --via | Reach it through which server or VPN? | The name of a server or VPN in your list, when it only answers inside that network. Leave empty to keep how it is reached now. | bastion | optional,free,choices
@@ -427,11 +427,11 @@ title: List the saved bigquery databases
 - flag:limit | --limit | Show at most this many (0 = all) |  |  | optional,advanced,check
 ### komando database bigquery query
 title: Run a query on a BigQuery database (read only by default)
-- arg0 | Name | Which database? | A database from your list (`komando list kind:db`). Add one with `komando database KIND add` (postgres, mysql, sqlite ...). |  | choices,check
-- arg1 | SQL | Which SQL should it run? (leave empty to read it from a file) | One or more statements, ending with ; when there are several. On MongoDB: a JSON command like {"find": "users"}. | select id, email from users order by id desc limit 10 | optional,check
+- arg0 | Name | Which database? | A database from your list (`komando list kind:db`). Add one with `komando database bigquery add`. |  | choices,check
+- arg1 | SQL | Which SQL should it run? (leave empty to read it from a file) | One or more statements, ending with ; when there are several. | select id, email from users order by id desc limit 10 | optional,check
 - flag:write | --write | May it change data? | No runs it read-only, so nothing can change. Say yes only for insert, update, delete or create. |  | default,choices
-- flag:file | --file | Or read the SQL from which file on this computer? | Only when you left the SQL empty. A .sql file on this computer. | ./migration.sql | optional,check
-- flag:arg | --arg | A value for a placeholder in the SQL? | When the SQL has a placeholder ($1 PostgreSQL; ? MySQL, SQLite, Snowflake, BigQuery; @p1 SQL Server; :1 Oracle; {p1:UInt64} ClickHouse), its value goes here, so you never paste it into the SQL. Leave empty when there is none. | bob@example.com | optional,check
+- flag:file | --file | Or read the SQL from which file on this computer? | Only when you left the SQL empty. A file on this computer. | ./migration.sql | optional,check
+- flag:arg | --arg | A value for a placeholder in the SQL? | When the SQL has a placeholder (?), its value goes here, so you never paste it into the SQL. Leave empty when there is none. | bob@example.com | optional,check
 - flag:limit | --limit | Show at most how many rows? | 0 shows every row. Big results are cut anyway, so keep it small for a first look. | 100 | optional,default,check
 - flag:max-bytes | --max-bytes | The most a query may read, which BigQuery bills by, like 50GB (default 10GB; 0 = no cap) |  |  | optional,advanced,check
 ### komando database bigquery remove
@@ -473,7 +473,7 @@ title: Save a clickhouse database under a short name
 ### komando database clickhouse edit
 title: Change a saved clickhouse database (only the flags you pass change)
 - arg0 | Name | Which database? | A database from your list. Add one first: komando database clickhouse add. |  | choices,check
-- flag:url | --url | New address (URL)? | Like the one you added it with, without the password. Leave empty to keep it. | postgres://app@10.0.0.5:5432/shop | optional,check
+- flag:url | --url | New address (URL)? | Like the one you added it with, without the password. Leave empty to keep it. |  | optional,check
 - flag:ask-password | --ask-password | Change the password? | Yes makes the command ask for it, hidden, when it runs. It is saved as a saved password, never on the command line. |  | default,choices
 - flag:protected | --protected | Can a mistake on it hurt real users or real data? | Yes means komando asks you before every change there, also changes an AI agent wants to make. No takes that away. |  | optional,choices
 - flag:via | --via | Reach it through which server or VPN? | The name of a server or VPN in your list, when it only answers inside that network. Leave empty to keep how it is reached now. | bastion | optional,free,choices
@@ -493,11 +493,11 @@ title: List the saved clickhouse databases
 - flag:limit | --limit | Show at most this many (0 = all) |  |  | optional,advanced,check
 ### komando database clickhouse query
 title: Run a query on a ClickHouse database (read only by default)
-- arg0 | Name | Which database? | A database from your list (`komando list kind:db`). Add one with `komando database KIND add` (postgres, mysql, sqlite ...). |  | choices,check
-- arg1 | SQL | Which SQL should it run? (leave empty to read it from a file) | One or more statements, ending with ; when there are several. On MongoDB: a JSON command like {"find": "users"}. | select id, email from users order by id desc limit 10 | optional,check
+- arg0 | Name | Which database? | A database from your list (`komando list kind:db`). Add one with `komando database clickhouse add`. |  | choices,check
+- arg1 | SQL | Which SQL should it run? (leave empty to read it from a file) | One or more statements, ending with ; when there are several. | select id, email from users order by id desc limit 10 | optional,check
 - flag:write | --write | May it change data? | No runs it read-only, so nothing can change. Say yes only for insert, update, delete or create. |  | default,choices
-- flag:file | --file | Or read the SQL from which file on this computer? | Only when you left the SQL empty. A .sql file on this computer. | ./migration.sql | optional,check
-- flag:arg | --arg | A value for a placeholder in the SQL? | When the SQL has a placeholder ($1 PostgreSQL; ? MySQL, SQLite, Snowflake, BigQuery; @p1 SQL Server; :1 Oracle; {p1:UInt64} ClickHouse), its value goes here, so you never paste it into the SQL. Leave empty when there is none. | bob@example.com | optional,check
+- flag:file | --file | Or read the SQL from which file on this computer? | Only when you left the SQL empty. A file on this computer. | ./migration.sql | optional,check
+- flag:arg | --arg | A value for a placeholder in the SQL? | When the SQL has a placeholder ({p1:UInt64}), its value goes here, so you never paste it into the SQL. Leave empty when there is none. | bob@example.com | optional,check
 - flag:limit | --limit | Show at most how many rows? | 0 shows every row. Big results are cut anyway, so keep it small for a first look. | 100 | optional,default,check
 ### komando database clickhouse remove
 title: Forget a saved clickhouse database (the database is not touched)
@@ -522,12 +522,12 @@ title: Check that a saved clickhouse database answers and lets you in
 title: Database users: create one or set its password from a saved credential
 ### komando database clickhouse user add
 title: Create a ClickHouse user with a saved password
-- arg0 | Name | Which database? | A database from your list (`komando list kind:db`). Add one with `komando database KIND add` (postgres, mysql, sqlite ...). |  | choices,check
+- arg0 | Name | Which database? | A database from your list (`komando list kind:db`). Add one with `komando database clickhouse add`. |  | choices,check
 - arg1 | User | Which user should it create? | A new user's name on the database server. It can log in once it exists; grant its rights with query --write. | app_ro | check
 - flag:credential | --credential | Which saved password should the user get? | A password saved with `komando credential password add NAME`. komando reads it from the vault, so it is never typed or shown. | app-ro-pass | free,choices
 ### komando database clickhouse user edit
 title: Set a ClickHouse user's password from a saved credential
-- arg0 | Name | Which database? | A database from your list (`komando list kind:db`). Add one with `komando database KIND add` (postgres, mysql, sqlite ...). |  | choices,check
+- arg0 | Name | Which database? | A database from your list (`komando list kind:db`). Add one with `komando database clickhouse add`. |  | choices,check
 - arg1 | User | Whose password should it set? | A user that exists on the database server. Its old password stops working. | app_ro | check
 - flag:credential | --credential | Which saved password should the user get? | A password saved with `komando credential password add NAME`. komando reads it from the vault, so it is never typed or shown. | app-ro-pass | free,choices
 ### komando database mongodb
@@ -550,7 +550,7 @@ title: Save a mongodb database under a short name
 ### komando database mongodb edit
 title: Change a saved mongodb database (only the flags you pass change)
 - arg0 | Name | Which database? | A database from your list. Add one first: komando database mongodb add. |  | choices,check
-- flag:url | --url | New address (URL)? | Like the one you added it with, without the password. Leave empty to keep it. | postgres://app@10.0.0.5:5432/shop | optional,check
+- flag:url | --url | New address (URL)? | Like the one you added it with, without the password. Leave empty to keep it. | mongodb://app@db1.internal:27017/shop | optional,check
 - flag:ask-password | --ask-password | Change the password? | Yes makes the command ask for it, hidden, when it runs. It is saved as a saved password, never on the command line. |  | default,choices
 - flag:protected | --protected | Can a mistake on it hurt real users or real data? | Yes means komando asks you before every change there, also changes an AI agent wants to make. No takes that away. |  | optional,choices
 - flag:via | --via | Reach it through which server or VPN? | The name of a server or VPN in your list, when it only answers inside that network. Leave empty to keep how it is reached now. | bastion | optional,free,choices
@@ -570,11 +570,10 @@ title: List the saved mongodb databases
 - flag:limit | --limit | Show at most this many (0 = all) |  |  | optional,advanced,check
 ### komando database mongodb query
 title: Run a query on a MongoDB database (read only by default)
-- arg0 | Name | Which database? | A database from your list (`komando list kind:db`). Add one with `komando database KIND add` (postgres, mysql, sqlite ...). |  | choices,check
-- arg1 | SQL | Which SQL should it run? (leave empty to read it from a file) | One or more statements, ending with ; when there are several. On MongoDB: a JSON command like {"find": "users"}. | select id, email from users order by id desc limit 10 | optional,check
+- arg0 | Name | Which database? | A database from your list (`komando list kind:db`). Add one with `komando database mongodb add`. |  | choices,check
+- arg1 | SQL | Which command should it run? (leave empty to read it from a file) | A JSON command, like {"find": "users"}. | {"find": "users", "limit": 10} | optional,check
 - flag:write | --write | May it change data? | No runs it read-only, so nothing can change. Say yes only for insert, update, delete or create. |  | default,choices
-- flag:file | --file | Or read the SQL from which file on this computer? | Only when you left the SQL empty. A .sql file on this computer. | ./migration.sql | optional,check
-- flag:arg | --arg | A value for a placeholder in the SQL? | When the SQL has a placeholder ($1 PostgreSQL; ? MySQL, SQLite, Snowflake, BigQuery; @p1 SQL Server; :1 Oracle; {p1:UInt64} ClickHouse), its value goes here, so you never paste it into the SQL. Leave empty when there is none. | bob@example.com | optional,check
+- flag:file | --file | Or read the command from which file on this computer? | Only when you left the command empty. A file on this computer. | ./migration.sql | optional,check
 - flag:limit | --limit | Show at most how many rows? | 0 shows every row. Big results are cut anyway, so keep it small for a first look. | 100 | optional,default,check
 ### komando database mongodb remove
 title: Forget a saved mongodb database (the database is not touched)
@@ -613,12 +612,12 @@ title: Copy a MySQL database to a file on this computer (person only)
 - arg0 | Name | Which database should it back up? | A database you added to komando. |  | choices,check
 - flag:to | --to | Save the backup to which file on this computer? | A new file; it never overwrites one. Ending in .gz makes it smaller. Only you can read it. Left out: NAME-<date>.sql.gz in this folder. | ./prod-2026-11-10.sql.gz | optional,check
 - flag:schema-only | --schema-only | Only the tables' shape, without the rows? | Yes saves tables, indexes and functions but no data. |  | default,choices
-- flag:table | --table | Only one table? | Leave empty for the whole database. On PostgreSQL write schema.table. | public.orders | optional,check
-- flag:run-on | --run-on | Which server should run the backup tool? | A server that has pg_dump or mysqldump and can reach the database. Leave empty to use the server the database is reached through. |  | optional,free,choices
+- flag:table | --table | Only one table? | Leave empty for the whole database. | public.orders | optional,check
+- flag:run-on | --run-on | Which server should run the backup tool? | A server that has mysqldump and can reach the database. Leave empty to use the server the database is reached through. |  | optional,free,choices
 ### komando database mysql edit
 title: Change a saved mysql database (only the flags you pass change)
 - arg0 | Name | Which database? | A database from your list. Add one first: komando database mysql add. |  | choices,check
-- flag:url | --url | New address (URL)? | Like the one you added it with, without the password. Leave empty to keep it. | postgres://app@10.0.0.5:5432/shop | optional,check
+- flag:url | --url | New address (URL)? | Like the one you added it with, without the password. Leave empty to keep it. | mysql://shop@db.internal:3306/shop | optional,check
 - flag:ask-password | --ask-password | Change the password? | Yes makes the command ask for it, hidden, when it runs. It is saved as a saved password, never on the command line. |  | default,choices
 - flag:protected | --protected | Can a mistake on it hurt real users or real data? | Yes means komando asks you before every change there, also changes an AI agent wants to make. No takes that away. |  | optional,choices
 - flag:via | --via | Reach it through which server or VPN? | The name of a server or VPN in your list, when it only answers inside that network. Leave empty to keep how it is reached now. | bastion | optional,free,choices
@@ -638,11 +637,11 @@ title: List the saved mysql databases
 - flag:limit | --limit | Show at most this many (0 = all) |  |  | optional,advanced,check
 ### komando database mysql query
 title: Run a query on a MySQL database (read only by default)
-- arg0 | Name | Which database? | A database from your list (`komando list kind:db`). Add one with `komando database KIND add` (postgres, mysql, sqlite ...). |  | choices,check
-- arg1 | SQL | Which SQL should it run? (leave empty to read it from a file) | One or more statements, ending with ; when there are several. On MongoDB: a JSON command like {"find": "users"}. | select id, email from users order by id desc limit 10 | optional,check
+- arg0 | Name | Which database? | A database from your list (`komando list kind:db`). Add one with `komando database mysql add`. |  | choices,check
+- arg1 | SQL | Which SQL should it run? (leave empty to read it from a file) | One or more statements, ending with ; when there are several. | select id, email from users order by id desc limit 10 | optional,check
 - flag:write | --write | May it change data? | No runs it read-only, so nothing can change. Say yes only for insert, update, delete or create. |  | default,choices
-- flag:file | --file | Or read the SQL from which file on this computer? | Only when you left the SQL empty. A .sql file on this computer. | ./migration.sql | optional,check
-- flag:arg | --arg | A value for a placeholder in the SQL? | When the SQL has a placeholder ($1 PostgreSQL; ? MySQL, SQLite, Snowflake, BigQuery; @p1 SQL Server; :1 Oracle; {p1:UInt64} ClickHouse), its value goes here, so you never paste it into the SQL. Leave empty when there is none. | bob@example.com | optional,check
+- flag:file | --file | Or read the SQL from which file on this computer? | Only when you left the SQL empty. A file on this computer. | ./migration.sql | optional,check
+- flag:arg | --arg | A value for a placeholder in the SQL? | When the SQL has a placeholder (?), its value goes here, so you never paste it into the SQL. Leave empty when there is none. | bob@example.com | optional,check
 - flag:limit | --limit | Show at most how many rows? | 0 shows every row. Big results are cut anyway, so keep it small for a first look. | 100 | optional,default,check
 ### komando database mysql remove
 title: Forget a saved mysql database (the database is not touched)
@@ -653,8 +652,8 @@ title: Rename a saved mysql database and every reference to it
 - arg1 | New | What should the new name be? | Letters, digits, dot, dash and underscore, starting with a letter or digit. | web2 | check
 ### komando database mysql restore
 title: Load a backup into a MySQL database
-- arg0 | Name | Which database should it load the backup into? | What is in it now is replaced. Back it up first with `komando database KIND backup`, or pick a test copy when you only want to try. |  | choices,check
-- flag:from | --from | Which backup file on this computer? | A file from `komando database KIND backup`, pg_dump or mysqldump. A .gz file is read as it is. | ./prod-2026-11-10.sql.gz | check
+- arg0 | Name | Which database should it load the backup into? | What is in it now is replaced. Back it up first with `komando database mysql backup`, or pick a test copy when you only want to try. |  | choices,check
+- flag:from | --from | Which backup file on this computer? | A file from `komando database mysql backup`. A .gz file is read as it is. | ./prod-2026-11-10.sql.gz | check
 ### komando database mysql shell
 title: Open komando's SQL shell on a MySQL database (person only)
 - arg0 | Name | Which database? | You type SQL in it and see the rows. \q leaves, \? lists what else it knows. |  | choices,check
@@ -671,13 +670,13 @@ title: Check that a saved mysql database answers and lets you in
 title: Database users: create one or set its password from a saved credential
 ### komando database mysql user add
 title: Create a MySQL user with a saved password
-- arg0 | Name | Which database? | A database from your list (`komando list kind:db`). Add one with `komando database KIND add` (postgres, mysql, sqlite ...). |  | choices,check
+- arg0 | Name | Which database? | A database from your list (`komando list kind:db`). Add one with `komando database mysql add`. |  | choices,check
 - arg1 | User | Which user should it create? | A new user's name on the database server. It can log in once it exists; grant its rights with query --write. | app_ro | check
 - flag:credential | --credential | Which saved password should the user get? | A password saved with `komando credential password add NAME`. komando reads it from the vault, so it is never typed or shown. | app-ro-pass | free,choices
 - flag:from-host | --from-host | Where may the user connect from? | The MySQL account host: a name, an address, or a pattern with %. Leave empty for anywhere (%). | 10.0.0.% | optional,check
 ### komando database mysql user edit
 title: Set a MySQL user's password from a saved credential
-- arg0 | Name | Which database? | A database from your list (`komando list kind:db`). Add one with `komando database KIND add` (postgres, mysql, sqlite ...). |  | choices,check
+- arg0 | Name | Which database? | A database from your list (`komando list kind:db`). Add one with `komando database mysql add`. |  | choices,check
 - arg1 | User | Whose password should it set? | A user that exists on the database server. Its old password stops working. | app_ro | check
 - flag:credential | --credential | Which saved password should the user get? | A password saved with `komando credential password add NAME`. komando reads it from the vault, so it is never typed or shown. | app-ro-pass | free,choices
 - flag:from-host | --from-host | Where may the user connect from? | The MySQL account host: a name, an address, or a pattern with %. Leave empty for anywhere (%). | 10.0.0.% | optional,check
@@ -701,7 +700,7 @@ title: Save a oracle database under a short name
 ### komando database oracle edit
 title: Change a saved oracle database (only the flags you pass change)
 - arg0 | Name | Which database? | A database from your list. Add one first: komando database oracle add. |  | choices,check
-- flag:url | --url | New address (URL)? | Like the one you added it with, without the password. Leave empty to keep it. | postgres://app@10.0.0.5:5432/shop | optional,check
+- flag:url | --url | New address (URL)? | Like the one you added it with, without the password. Leave empty to keep it. |  | optional,check
 - flag:ask-password | --ask-password | Change the password? | Yes makes the command ask for it, hidden, when it runs. It is saved as a saved password, never on the command line. |  | default,choices
 - flag:protected | --protected | Can a mistake on it hurt real users or real data? | Yes means komando asks you before every change there, also changes an AI agent wants to make. No takes that away. |  | optional,choices
 - flag:via | --via | Reach it through which server or VPN? | The name of a server or VPN in your list, when it only answers inside that network. Leave empty to keep how it is reached now. | bastion | optional,free,choices
@@ -721,11 +720,11 @@ title: List the saved oracle databases
 - flag:limit | --limit | Show at most this many (0 = all) |  |  | optional,advanced,check
 ### komando database oracle query
 title: Run a query on an Oracle database (read only by default)
-- arg0 | Name | Which database? | A database from your list (`komando list kind:db`). Add one with `komando database KIND add` (postgres, mysql, sqlite ...). |  | choices,check
-- arg1 | SQL | Which SQL should it run? (leave empty to read it from a file) | One or more statements, ending with ; when there are several. On MongoDB: a JSON command like {"find": "users"}. | select id, email from users order by id desc limit 10 | optional,check
+- arg0 | Name | Which database? | A database from your list (`komando list kind:db`). Add one with `komando database oracle add`. |  | choices,check
+- arg1 | SQL | Which SQL should it run? (leave empty to read it from a file) | One or more statements, ending with ; when there are several. | select id, email from users order by id desc limit 10 | optional,check
 - flag:write | --write | May it change data? | No runs it read-only, so nothing can change. Say yes only for insert, update, delete or create. |  | default,choices
-- flag:file | --file | Or read the SQL from which file on this computer? | Only when you left the SQL empty. A .sql file on this computer. | ./migration.sql | optional,check
-- flag:arg | --arg | A value for a placeholder in the SQL? | When the SQL has a placeholder ($1 PostgreSQL; ? MySQL, SQLite, Snowflake, BigQuery; @p1 SQL Server; :1 Oracle; {p1:UInt64} ClickHouse), its value goes here, so you never paste it into the SQL. Leave empty when there is none. | bob@example.com | optional,check
+- flag:file | --file | Or read the SQL from which file on this computer? | Only when you left the SQL empty. A file on this computer. | ./migration.sql | optional,check
+- flag:arg | --arg | A value for a placeholder in the SQL? | When the SQL has a placeholder (:1), its value goes here, so you never paste it into the SQL. Leave empty when there is none. | bob@example.com | optional,check
 - flag:limit | --limit | Show at most how many rows? | 0 shows every row. Big results are cut anyway, so keep it small for a first look. | 100 | optional,default,check
 ### komando database oracle remove
 title: Forget a saved oracle database (the database is not touched)
@@ -750,12 +749,12 @@ title: Check that a saved oracle database answers and lets you in
 title: Database users: create one or set its password from a saved credential
 ### komando database oracle user add
 title: Create an Oracle user with a saved password
-- arg0 | Name | Which database? | A database from your list (`komando list kind:db`). Add one with `komando database KIND add` (postgres, mysql, sqlite ...). |  | choices,check
+- arg0 | Name | Which database? | A database from your list (`komando list kind:db`). Add one with `komando database oracle add`. |  | choices,check
 - arg1 | User | Which user should it create? | A new user's name on the database server. It can log in once it exists; grant its rights with query --write. | app_ro | check
 - flag:credential | --credential | Which saved password should the user get? | A password saved with `komando credential password add NAME`. komando reads it from the vault, so it is never typed or shown. | app-ro-pass | free,choices
 ### komando database oracle user edit
 title: Set an Oracle user's password from a saved credential
-- arg0 | Name | Which database? | A database from your list (`komando list kind:db`). Add one with `komando database KIND add` (postgres, mysql, sqlite ...). |  | choices,check
+- arg0 | Name | Which database? | A database from your list (`komando list kind:db`). Add one with `komando database oracle add`. |  | choices,check
 - arg1 | User | Whose password should it set? | A user that exists on the database server. Its old password stops working. | app_ro | check
 - flag:credential | --credential | Which saved password should the user get? | A password saved with `komando credential password add NAME`. komando reads it from the vault, so it is never typed or shown. | app-ro-pass | free,choices
 ### komando database postgres
@@ -781,8 +780,8 @@ title: Copy a PostgreSQL database to a file on this computer (person only)
 - flag:to | --to | Save the backup to which file on this computer? | A new file; it never overwrites one. Ending in .gz makes it smaller. Only you can read it. Left out: NAME-<date>.sql.gz in this folder. | ./prod-2026-11-10.sql.gz | optional,check
 - flag:format | --format | Which kind of backup? | plain is SQL any database tool reads. custom is PostgreSQL's own archive (needs pg_dump on a server; no .gz then). |  | optional,default,choices
 - flag:schema-only | --schema-only | Only the tables' shape, without the rows? | Yes saves tables, indexes and functions but no data. |  | default,choices
-- flag:table | --table | Only one table? | Leave empty for the whole database. On PostgreSQL write schema.table. | public.orders | optional,check
-- flag:run-on | --run-on | Which server should run the backup tool? | A server that has pg_dump or mysqldump and can reach the database. Leave empty to use the server the database is reached through. |  | optional,free,choices
+- flag:table | --table | Only one table? | Leave empty for the whole database. Write schema.table. | public.orders | optional,check
+- flag:run-on | --run-on | Which server should run the backup tool? | A server that has pg_dump and can reach the database. Leave empty to use the server the database is reached through. |  | optional,free,choices
 ### komando database postgres edit
 title: Change a saved postgres database (only the flags you pass change)
 - arg0 | Name | Which database? | A database from your list. Add one first: komando database postgres add. |  | choices,check
@@ -806,11 +805,11 @@ title: List the saved postgres databases
 - flag:limit | --limit | Show at most this many (0 = all) |  |  | optional,advanced,check
 ### komando database postgres query
 title: Run a query on a PostgreSQL database (read only by default)
-- arg0 | Name | Which database? | A database from your list (`komando list kind:db`). Add one with `komando database KIND add` (postgres, mysql, sqlite ...). |  | choices,check
-- arg1 | SQL | Which SQL should it run? (leave empty to read it from a file) | One or more statements, ending with ; when there are several. On MongoDB: a JSON command like {"find": "users"}. | select id, email from users order by id desc limit 10 | optional,check
+- arg0 | Name | Which database? | A database from your list (`komando list kind:db`). Add one with `komando database postgres add`. |  | choices,check
+- arg1 | SQL | Which SQL should it run? (leave empty to read it from a file) | One or more statements, ending with ; when there are several. | select id, email from users order by id desc limit 10 | optional,check
 - flag:write | --write | May it change data? | No runs it read-only, so nothing can change. Say yes only for insert, update, delete or create. |  | default,choices
-- flag:file | --file | Or read the SQL from which file on this computer? | Only when you left the SQL empty. A .sql file on this computer. | ./migration.sql | optional,check
-- flag:arg | --arg | A value for a placeholder in the SQL? | When the SQL has a placeholder ($1 PostgreSQL; ? MySQL, SQLite, Snowflake, BigQuery; @p1 SQL Server; :1 Oracle; {p1:UInt64} ClickHouse), its value goes here, so you never paste it into the SQL. Leave empty when there is none. | bob@example.com | optional,check
+- flag:file | --file | Or read the SQL from which file on this computer? | Only when you left the SQL empty. A file on this computer. | ./migration.sql | optional,check
+- flag:arg | --arg | A value for a placeholder in the SQL? | When the SQL has a placeholder ($1), its value goes here, so you never paste it into the SQL. Leave empty when there is none. | bob@example.com | optional,check
 - flag:limit | --limit | Show at most how many rows? | 0 shows every row. Big results are cut anyway, so keep it small for a first look. | 100 | optional,default,check
 ### komando database postgres remove
 title: Forget a saved postgres database (the database is not touched)
@@ -821,8 +820,8 @@ title: Rename a saved postgres database and every reference to it
 - arg1 | New | What should the new name be? | Letters, digits, dot, dash and underscore, starting with a letter or digit. | web2 | check
 ### komando database postgres restore
 title: Load a backup into a PostgreSQL database
-- arg0 | Name | Which database should it load the backup into? | What is in it now is replaced. Back it up first with `komando database KIND backup`, or pick a test copy when you only want to try. |  | choices,check
-- flag:from | --from | Which backup file on this computer? | A file from `komando database KIND backup`, pg_dump or mysqldump. A .gz file is read as it is. | ./prod-2026-11-10.sql.gz | check
+- arg0 | Name | Which database should it load the backup into? | What is in it now is replaced. Back it up first with `komando database postgres backup`, or pick a test copy when you only want to try. |  | choices,check
+- flag:from | --from | Which backup file on this computer? | A file from `komando database postgres backup`. A .gz file is read as it is. | ./prod-2026-11-10.sql.gz | check
 - flag:run-on | --run-on | Which server should run pg_restore? | Only for a PostgreSQL custom archive. Leave empty to use the server the database is reached through. |  | optional,free,choices
 ### komando database postgres shell
 title: Open komando's SQL shell on a PostgreSQL database (person only)
@@ -840,12 +839,12 @@ title: Check that a saved postgres database answers and lets you in
 title: Database users: create one or set its password from a saved credential
 ### komando database postgres user add
 title: Create a PostgreSQL user with a saved password
-- arg0 | Name | Which database? | A database from your list (`komando list kind:db`). Add one with `komando database KIND add` (postgres, mysql, sqlite ...). |  | choices,check
+- arg0 | Name | Which database? | A database from your list (`komando list kind:db`). Add one with `komando database postgres add`. |  | choices,check
 - arg1 | User | Which user should it create? | A new user's name on the database server. It can log in once it exists; grant its rights with query --write. | app_ro | check
 - flag:credential | --credential | Which saved password should the user get? | A password saved with `komando credential password add NAME`. komando reads it from the vault, so it is never typed or shown. | app-ro-pass | free,choices
 ### komando database postgres user edit
 title: Set a PostgreSQL user's password from a saved credential
-- arg0 | Name | Which database? | A database from your list (`komando list kind:db`). Add one with `komando database KIND add` (postgres, mysql, sqlite ...). |  | choices,check
+- arg0 | Name | Which database? | A database from your list (`komando list kind:db`). Add one with `komando database postgres add`. |  | choices,check
 - arg1 | User | Whose password should it set? | A user that exists on the database server. Its old password stops working. | app_ro | check
 - flag:credential | --credential | Which saved password should the user get? | A password saved with `komando credential password add NAME`. komando reads it from the vault, so it is never typed or shown. | app-ro-pass | free,choices
 ### komando database snowflake
@@ -868,7 +867,7 @@ title: Save a snowflake database under a short name
 ### komando database snowflake edit
 title: Change a saved snowflake database (only the flags you pass change)
 - arg0 | Name | Which database? | A database from your list. Add one first: komando database snowflake add. |  | choices,check
-- flag:url | --url | New address (URL)? | Like the one you added it with, without the password. Leave empty to keep it. | postgres://app@10.0.0.5:5432/shop | optional,check
+- flag:url | --url | New address (URL)? | Like the one you added it with, without the password. Leave empty to keep it. |  | optional,check
 - flag:ask-password | --ask-password | Change the password? | Yes makes the command ask for it, hidden, when it runs. It is saved as a saved password, never on the command line. |  | default,choices
 - flag:protected | --protected | Can a mistake on it hurt real users or real data? | Yes means komando asks you before every change there, also changes an AI agent wants to make. No takes that away. |  | optional,choices
 - flag:via | --via | Reach it through which server or VPN? | The name of a server or VPN in your list, when it only answers inside that network. Leave empty to keep how it is reached now. | bastion | optional,free,choices
@@ -888,11 +887,11 @@ title: List the saved snowflake databases
 - flag:limit | --limit | Show at most this many (0 = all) |  |  | optional,advanced,check
 ### komando database snowflake query
 title: Run a query on a Snowflake database (read only by default)
-- arg0 | Name | Which database? | A database from your list (`komando list kind:db`). Add one with `komando database KIND add` (postgres, mysql, sqlite ...). |  | choices,check
-- arg1 | SQL | Which SQL should it run? (leave empty to read it from a file) | One or more statements, ending with ; when there are several. On MongoDB: a JSON command like {"find": "users"}. | select id, email from users order by id desc limit 10 | optional,check
+- arg0 | Name | Which database? | A database from your list (`komando list kind:db`). Add one with `komando database snowflake add`. |  | choices,check
+- arg1 | SQL | Which SQL should it run? (leave empty to read it from a file) | One or more statements, ending with ; when there are several. | select id, email from users order by id desc limit 10 | optional,check
 - flag:write | --write | May it change data? | No runs it read-only, so nothing can change. Say yes only for insert, update, delete or create. |  | default,choices
-- flag:file | --file | Or read the SQL from which file on this computer? | Only when you left the SQL empty. A .sql file on this computer. | ./migration.sql | optional,check
-- flag:arg | --arg | A value for a placeholder in the SQL? | When the SQL has a placeholder ($1 PostgreSQL; ? MySQL, SQLite, Snowflake, BigQuery; @p1 SQL Server; :1 Oracle; {p1:UInt64} ClickHouse), its value goes here, so you never paste it into the SQL. Leave empty when there is none. | bob@example.com | optional,check
+- flag:file | --file | Or read the SQL from which file on this computer? | Only when you left the SQL empty. A file on this computer. | ./migration.sql | optional,check
+- flag:arg | --arg | A value for a placeholder in the SQL? | When the SQL has a placeholder (?), its value goes here, so you never paste it into the SQL. Leave empty when there is none. | bob@example.com | optional,check
 - flag:limit | --limit | Show at most how many rows? | 0 shows every row. Big results are cut anyway, so keep it small for a first look. | 100 | optional,default,check
 ### komando database snowflake remove
 title: Forget a saved snowflake database (the database is not touched)
@@ -936,7 +935,7 @@ title: Copy a SQLite database to a file on this computer (person only)
 ### komando database sqlite edit
 title: Change a saved sqlite database (only the flags you pass change)
 - arg0 | Name | Which database? | A database from your list. Add one first: komando database sqlite add. |  | choices,check
-- flag:url | --url | New address (URL)? | Like the one you added it with, without the password. Leave empty to keep it. | postgres://app@10.0.0.5:5432/shop | optional,check
+- flag:url | --url | New address (URL)? | Like the one you added it with, without the password. Leave empty to keep it. |  | optional,check
 - flag:ask-password | --ask-password | Change the password? | Yes makes the command ask for it, hidden, when it runs. It is saved as a saved password, never on the command line. |  | default,choices
 - flag:protected | --protected | Can a mistake on it hurt real users or real data? | Yes means komando asks you before every change there, also changes an AI agent wants to make. No takes that away. |  | optional,choices
 - flag:via | --via | Reach it through which server or VPN? | The name of a server or VPN in your list, when it only answers inside that network. Leave empty to keep how it is reached now. | bastion | optional,free,choices
@@ -955,11 +954,11 @@ title: List the saved sqlite databases
 - flag:limit | --limit | Show at most this many (0 = all) |  |  | optional,advanced,check
 ### komando database sqlite query
 title: Run a query on a SQLite database (read only by default)
-- arg0 | Name | Which database? | A database from your list (`komando list kind:db`). Add one with `komando database KIND add` (postgres, mysql, sqlite ...). |  | choices,check
-- arg1 | SQL | Which SQL should it run? (leave empty to read it from a file) | One or more statements, ending with ; when there are several. On MongoDB: a JSON command like {"find": "users"}. | select id, email from users order by id desc limit 10 | optional,check
+- arg0 | Name | Which database? | A database from your list (`komando list kind:db`). Add one with `komando database sqlite add`. |  | choices,check
+- arg1 | SQL | Which SQL should it run? (leave empty to read it from a file) | One or more statements, ending with ; when there are several. | select id, email from users order by id desc limit 10 | optional,check
 - flag:write | --write | May it change data? | No runs it read-only, so nothing can change. Say yes only for insert, update, delete or create. |  | default,choices
-- flag:file | --file | Or read the SQL from which file on this computer? | Only when you left the SQL empty. A .sql file on this computer. | ./migration.sql | optional,check
-- flag:arg | --arg | A value for a placeholder in the SQL? | When the SQL has a placeholder ($1 PostgreSQL; ? MySQL, SQLite, Snowflake, BigQuery; @p1 SQL Server; :1 Oracle; {p1:UInt64} ClickHouse), its value goes here, so you never paste it into the SQL. Leave empty when there is none. | bob@example.com | optional,check
+- flag:file | --file | Or read the SQL from which file on this computer? | Only when you left the SQL empty. A file on this computer. | ./migration.sql | optional,check
+- flag:arg | --arg | A value for a placeholder in the SQL? | When the SQL has a placeholder (?), its value goes here, so you never paste it into the SQL. Leave empty when there is none. | bob@example.com | optional,check
 - flag:limit | --limit | Show at most how many rows? | 0 shows every row. Big results are cut anyway, so keep it small for a first look. | 100 | optional,default,check
 ### komando database sqlite remove
 title: Forget a saved sqlite database (the database is not touched)
@@ -1000,7 +999,7 @@ title: Save a sqlserver database under a short name
 ### komando database sqlserver edit
 title: Change a saved sqlserver database (only the flags you pass change)
 - arg0 | Name | Which database? | A database from your list. Add one first: komando database sqlserver add. |  | choices,check
-- flag:url | --url | New address (URL)? | Like the one you added it with, without the password. Leave empty to keep it. | postgres://app@10.0.0.5:5432/shop | optional,check
+- flag:url | --url | New address (URL)? | Like the one you added it with, without the password. Leave empty to keep it. | sqlserver://app@db.internal:1433/sales | optional,check
 - flag:ask-password | --ask-password | Change the password? | Yes makes the command ask for it, hidden, when it runs. It is saved as a saved password, never on the command line. |  | default,choices
 - flag:protected | --protected | Can a mistake on it hurt real users or real data? | Yes means komando asks you before every change there, also changes an AI agent wants to make. No takes that away. |  | optional,choices
 - flag:via | --via | Reach it through which server or VPN? | The name of a server or VPN in your list, when it only answers inside that network. Leave empty to keep how it is reached now. | bastion | optional,free,choices
@@ -1020,11 +1019,11 @@ title: List the saved sqlserver databases
 - flag:limit | --limit | Show at most this many (0 = all) |  |  | optional,advanced,check
 ### komando database sqlserver query
 title: Run a query on a SQL Server database (read only by default)
-- arg0 | Name | Which database? | A database from your list (`komando list kind:db`). Add one with `komando database KIND add` (postgres, mysql, sqlite ...). |  | choices,check
-- arg1 | SQL | Which SQL should it run? (leave empty to read it from a file) | One or more statements, ending with ; when there are several. On MongoDB: a JSON command like {"find": "users"}. | select id, email from users order by id desc limit 10 | optional,check
+- arg0 | Name | Which database? | A database from your list (`komando list kind:db`). Add one with `komando database sqlserver add`. |  | choices,check
+- arg1 | SQL | Which SQL should it run? (leave empty to read it from a file) | One or more statements, ending with ; when there are several. | select id, email from users order by id desc limit 10 | optional,check
 - flag:write | --write | May it change data? | No runs it read-only, so nothing can change. Say yes only for insert, update, delete or create. |  | default,choices
-- flag:file | --file | Or read the SQL from which file on this computer? | Only when you left the SQL empty. A .sql file on this computer. | ./migration.sql | optional,check
-- flag:arg | --arg | A value for a placeholder in the SQL? | When the SQL has a placeholder ($1 PostgreSQL; ? MySQL, SQLite, Snowflake, BigQuery; @p1 SQL Server; :1 Oracle; {p1:UInt64} ClickHouse), its value goes here, so you never paste it into the SQL. Leave empty when there is none. | bob@example.com | optional,check
+- flag:file | --file | Or read the SQL from which file on this computer? | Only when you left the SQL empty. A file on this computer. | ./migration.sql | optional,check
+- flag:arg | --arg | A value for a placeholder in the SQL? | When the SQL has a placeholder (@p1), its value goes here, so you never paste it into the SQL. Leave empty when there is none. | bob@example.com | optional,check
 - flag:limit | --limit | Show at most how many rows? | 0 shows every row. Big results are cut anyway, so keep it small for a first look. | 100 | optional,default,check
 ### komando database sqlserver remove
 title: Forget a saved sqlserver database (the database is not touched)
@@ -1049,12 +1048,12 @@ title: Check that a saved sqlserver database answers and lets you in
 title: Database users: create one or set its password from a saved credential
 ### komando database sqlserver user add
 title: Create a SQL Server user with a saved password
-- arg0 | Name | Which database? | A database from your list (`komando list kind:db`). Add one with `komando database KIND add` (postgres, mysql, sqlite ...). |  | choices,check
+- arg0 | Name | Which database? | A database from your list (`komando list kind:db`). Add one with `komando database sqlserver add`. |  | choices,check
 - arg1 | User | Which user should it create? | A new user's name on the database server. It can log in once it exists; grant its rights with query --write. | app_ro | check
 - flag:credential | --credential | Which saved password should the user get? | A password saved with `komando credential password add NAME`. komando reads it from the vault, so it is never typed or shown. | app-ro-pass | free,choices
 ### komando database sqlserver user edit
 title: Set a SQL Server user's password from a saved credential
-- arg0 | Name | Which database? | A database from your list (`komando list kind:db`). Add one with `komando database KIND add` (postgres, mysql, sqlite ...). |  | choices,check
+- arg0 | Name | Which database? | A database from your list (`komando list kind:db`). Add one with `komando database sqlserver add`. |  | choices,check
 - arg1 | User | Whose password should it set? | A user that exists on the database server. Its old password stops working. | app_ro | check
 - flag:credential | --credential | Which saved password should the user get? | A password saved with `komando credential password add NAME`. komando reads it from the vault, so it is never typed or shown. | app-ro-pass | free,choices
 ### komando docker
@@ -1397,7 +1396,7 @@ title: Save a Windows server over WinRM under a short name
 - flag:env | --env | Env KEY=VALUE exported before every command |  |  | optional,advanced,check
 - flag:group | --group | Put it in these groups |  |  | optional,advanced,check
 - flag:label | --label | Label KEY=VALUE |  |  | optional,advanced,check
-- flag:login | --login | How komando logs in, as show names it: ask (a person types the password at every connect; never stored), password (a stored one), key (with --key or --identity) or agent (ssh-agent and ~/.ssh only) |  |  | optional,advanced,check
+- flag:login | --login | How komando logs in, as show names it: ask (a person types the password at every connect; never stored) or password (a stored one) |  |  | optional,advanced,check
 - flag:notes | --notes | Free-form notes, shown to people and agents |  |  | optional,advanced,check
 - flag:overwrite | --overwrite | Replace an entry that has the same name |  |  | advanced,default,choices
 - flag:port | --port | The port |  |  | optional,advanced,check
@@ -1410,7 +1409,7 @@ title: Change saved WinRM servers (only the flags you pass change)
 - arg0 | Target (servers) | Which servers? | Pick one from your list, or type @group, tag:prod or several names separated by spaces or commas. |  | free,choices,check
 - flag:address | --address | New address? | The server's IP address or host name. Leave empty to keep it. | 203.0.113.20 | optional,check
 - flag:user | --user | New login user? | The user name you log in with. Leave empty to keep it. | deploy | optional,check
-- flag:port | --port | New SSH port? | Usually 22. Leave empty to keep it. | 2222 | optional,check
+- flag:port | --port | New WinRM port? | Usually 5986 (HTTPS) or 5985 (HTTP). Leave empty to keep it. | 5986 | optional,check
 - flag:ask-password | --ask-password | Change the password? | Yes makes the command ask for it, hidden, when it runs. It is saved as a saved password, never on the command line. |  | default,choices
 - flag:protected | --protected | Can a mistake on it hurt real users or real data? | Yes means komando asks you before every change there, also changes an AI agent wants to make. No takes that away. |  | optional,choices
 - flag:via | --via | Reach it through which server or VPN? | The name of a server or VPN in your list, when it only answers inside that network. Leave empty to keep how it is reached now. | bastion | optional,free,choices
@@ -1420,17 +1419,17 @@ title: Change saved WinRM servers (only the flags you pass change)
 - flag:credential | --credential | What it logs in with |  |  | optional,advanced,check
 - flag:env | --env | Env KEY=VALUE exported before every command |  |  | optional,advanced,check
 - flag:label | --label | Label KEY=VALUE |  |  | optional,advanced,check
-- flag:login | --login | How komando logs in, as show names it: ask (a person types the password at every connect; never stored), password (a stored one), key (with --key or --identity) or agent (ssh-agent and ~/.ssh only) |  |  | optional,advanced,check
+- flag:login | --login | How komando logs in, as show names it: ask (a person types the password at every connect; never stored) or password (a stored one) |  |  | optional,advanced,check
 - flag:rm-group | --rm-group | Take it out of these groups |  |  | optional,advanced,check
 - flag:rm-tag | --rm-tag | Remove these tags |  |  | optional,advanced,check
 - flag:unset | --unset | Clear these settings: user, credential, via, notes, port, protected, transport |  |  | optional,advanced,check
 ### komando host winrm exec
 title: Run a command on saved servers, in parallel (PowerShell)
 - arg0 | Target (servers) | Which server? | Pick one from your list, or type @group, tag:prod or several names separated by spaces or commas. |  | free,choices,check
-- arg1 | Command | What command should it run? | Type it as you would on the server itself, pipes and all. Leave it empty to run a script file from this computer instead. | df -h / | optional
+- arg1 | Command | What command should it run? | Type it as you would in PowerShell on the server itself, pipes and all. Leave it empty to run a script file from this computer instead. | Get-PSDrive C | optional
 - flag:script | --script | Which script on this computer? | A file on this computer. komando sends it to the server and runs it there; nothing is left on disk. | ./deploy.sh | optional,show,check
 - flag:arg | --arg | Anything to pass to the script? | One value the script gets as its first argument. Leave empty for none. | v1.2.3 | optional,show,check
-- flag:read-only | --read-only | Does it only look, and change nothing on the server? | Not sure? Say no. Yes is only for commands that read, like df -h or cat. |  | default,choices
+- flag:read-only | --read-only | Does it only look, and change nothing on the server? | Not sure? Say no. Yes is only for commands that read, like Get-Date or Get-Service. |  | default,choices
 - flag:dir | --dir | In which folder on the server should it run? | Leave empty for the login user's home folder. | /srv/app | optional,check
 - flag:env | --env | Export KEY=VALUE before the command |  |  | optional,advanced,check
 - flag:fail-fast | --fail-fast | Start no more servers after the first failure |  |  | advanced,default,choices
@@ -1592,12 +1591,12 @@ title: List the consumer groups of a Kafka cluster
 - flag:limit | --limit | Show at most this many groups, consumers or subscriptions (0 = all) |  |  | optional,advanced,check
 ### komando queue kafka consumer show
 title: Show how far one consumer is behind of a Kafka cluster
-- arg0 | Name | Which message queue? | A Kafka, RabbitMQ, NATS, SQS or Pub/Sub queue from your list. Add one with komando queue PROVIDER add. |  | choices,check
-- arg1 | Consumer | Which consumer group? | Kafka: a consumer group, as consumer list shows. NATS: STREAM/CONSUMER, or the consumer's name alone. | billing | check
+- arg0 | Name | Which message queue? | A Kafka queue from your list. Add one with komando queue kafka add. |  | choices,check
+- arg1 | Consumer | Which consumer group? | A consumer group, as consumer list shows. | billing | check
 ### komando queue kafka edit
 title: Change a saved kafka queue (only the flags you pass change)
 - arg0 | Name | Which queue? | A queue from your list. Add one first: komando queue kafka add. |  | choices,check
-- flag:url | --url | New address (URL)? | Like the one you added it with, without the password. Leave empty to keep it. | postgres://app@10.0.0.5:5432/shop | optional,check
+- flag:url | --url | New address (URL)? | Like the one you added it with, without the password. Leave empty to keep it. |  | optional,check
 - flag:ask-password | --ask-password | Change the password? | Yes makes the command ask for it, hidden, when it runs. It is saved as a saved password, never on the command line. |  | default,choices
 - flag:protected | --protected | Can a mistake on it hurt real users or real data? | Yes means komando asks you before every change there, also changes an AI agent wants to make. No takes that away. |  | optional,choices
 - flag:via | --via | Reach it through which server or VPN? | The name of a server or VPN in your list, when it only answers inside that network. Leave empty to keep how it is reached now. | bastion | optional,free,choices
@@ -1613,7 +1612,7 @@ title: Change a saved kafka queue (only the flags you pass change)
 - flag:unset | --unset | Clear these settings: via, credential, notes, protected |  |  | optional,advanced,check
 ### komando queue kafka info
 title: Show the version and size of a Kafka cluster
-- arg0 | Name | Which message queue? | A Kafka, RabbitMQ, NATS, SQS or Pub/Sub queue from your list. Add one with komando queue PROVIDER add. |  | choices,check
+- arg0 | Name | Which message queue? | A Kafka queue from your list. Add one with komando queue kafka add. |  | choices,check
 ### komando queue kafka list
 title: List the saved kafka queues
 - arg0 | Target | Which queues? (leave empty for all) | Pick one, or type @group or several names separated by commas. |  | optional,free,choices,check
@@ -1626,8 +1625,8 @@ title: Publish one message to a topic of a Kafka cluster
 - arg1 | Topic | Topic? |  |  | check
 - flag:from | --from | Read the message from this file ('-' for stdin) |  |  | optional,advanced,check
 - flag:header | --header | A message header KEY=VALUE (repeatable) |  |  | optional,advanced,check
-- flag:key | --key | Kafka: the message key (picks the partition); SQS: the message group of a FIFO queue; Pub/Sub: the ordering key |  |  | optional,advanced,free,choices
-- flag:partition | --partition | Kafka: send to this partition, numbered from 0 (default: the broker's choice) |  |  | optional,advanced,check
+- flag:key | --key | The message key (picks the partition) |  |  | optional,advanced,free,choices
+- flag:partition | --partition | Send to this partition, numbered from 0 (default: the broker's choice) |  |  | optional,advanced,check
 - flag:value | --value | The message |  |  | optional,advanced,check
 ### komando queue kafka message delete
 title: Empty a topic of a Kafka cluster and keep it
@@ -1638,10 +1637,10 @@ title: Empty a topic of a Kafka cluster and keep it
 title: Read the newest (or oldest) messages of a Kafka cluster, removing none
 - arg0 | Name | Name? |  |  | check
 - arg1 | Topic | Topic? |  |  | check
-- flag:idle | --idle | Kafka: stop when no message came for this long |  |  | optional,advanced,default,check
+- flag:idle | --idle | Stop when no message came for this long |  |  | optional,advanced,default,check
 - flag:limit | --limit | How many messages |  |  | optional,advanced,default,check
 - flag:oldest | --oldest | The first messages still kept, not the newest |  |  | advanced,default,choices
-- flag:partition | --partition | Kafka: only this partition, numbered from 0 (default: every partition) |  |  | optional,advanced,check
+- flag:partition | --partition | Only this partition, numbered from 0 (default: every partition) |  |  | optional,advanced,check
 ### komando queue kafka remove
 title: Forget a saved kafka queue (the queue is not touched)
 - arg0 | Target | Which queues should come off your list? | Only komando's list changes; the queue itself is not touched. |  | free,choices,check
@@ -1663,10 +1662,9 @@ title: The topics (queues, streams) of a broker: list, show, create, delete
 title: Create a topic of a Kafka cluster
 - arg0 | Name | Name? |  |  | check
 - arg1 | Topic | Topic? |  |  | check
-- flag:config | --config | A setting KEY=VALUE, like retention.ms=86400000 (Kafka), x-max-length=1000 (RabbitMQ), max_age=7d (NATS), VisibilityTimeout=60 (SQS) or ackDeadlineSeconds=60 (Pub/Sub) (repeatable) |  |  | optional,advanced,check
-- flag:partitions | --partitions | Kafka: how many partitions (default: the broker's) |  |  | optional,advanced,check
-- flag:replicas | --replicas | Copies of each message. Kafka: copies of each partition; NATS: copies of the stream (default: the broker's; NATS: 1) |  |  | optional,advanced,check
-- flag:type | --type | RabbitMQ: the queue type, classic, quorum or stream (default: the server's) |  |  | optional,advanced,check
+- flag:config | --config | A setting KEY=VALUE, like retention.ms=86400000 (repeatable) |  |  | optional,advanced,check
+- flag:partitions | --partitions | How many partitions (default: the broker's) |  |  | optional,advanced,check
+- flag:replicas | --replicas | How many copies of each partition (default: the broker's) |  |  | optional,advanced,check
 ### komando queue kafka topic delete
 title: Delete topics of a Kafka cluster with their messages
 - arg0 | Name | Name? |  |  | check
@@ -1675,7 +1673,7 @@ title: Delete topics of a Kafka cluster with their messages
 title: List the topics of a Kafka cluster with their message counts
 - arg0 | Name | Name? |  |  | check
 - arg1 | Pattern | Pattern? |  |  | optional,check
-- flag:internal | --internal | Kafka: also list its own topics (__consumer_offsets, ...) |  |  | advanced,default,choices
+- flag:internal | --internal | Also list its own topics (__consumer_offsets, ...) |  |  | advanced,default,choices
 - flag:limit | --limit | The most topics (or queues, or streams) to show, the first by name |  |  | optional,advanced,default,check
 ### komando queue kafka topic show
 title: Show one topic of a Kafka cluster: messages, settings, readers
@@ -1706,12 +1704,12 @@ title: List the consumers of a NATS server
 - flag:limit | --limit | Show at most this many groups, consumers or subscriptions (0 = all) |  |  | optional,advanced,check
 ### komando queue nats consumer show
 title: Show how far one consumer is behind of a NATS server
-- arg0 | Name | Which message queue? | A Kafka, RabbitMQ, NATS, SQS or Pub/Sub queue from your list. Add one with komando queue PROVIDER add. |  | choices,check
-- arg1 | Consumer | Which consumer group? | Kafka: a consumer group, as consumer list shows. NATS: STREAM/CONSUMER, or the consumer's name alone. | billing | check
+- arg0 | Name | Which message queue? | A NATS queue from your list. Add one with komando queue nats add. |  | choices,check
+- arg1 | Consumer | Which consumer? | STREAM/CONSUMER, or the consumer's name alone. As consumer list shows. | billing | check
 ### komando queue nats edit
 title: Change a saved nats queue (only the flags you pass change)
 - arg0 | Name | Which queue? | A queue from your list. Add one first: komando queue nats add. |  | choices,check
-- flag:url | --url | New address (URL)? | Like the one you added it with, without the password. Leave empty to keep it. | postgres://app@10.0.0.5:5432/shop | optional,check
+- flag:url | --url | New address (URL)? | Like the one you added it with, without the password. Leave empty to keep it. |  | optional,check
 - flag:ask-password | --ask-password | Change the password? | Yes makes the command ask for it, hidden, when it runs. It is saved as a saved password, never on the command line. |  | default,choices
 - flag:protected | --protected | Can a mistake on it hurt real users or real data? | Yes means komando asks you before every change there, also changes an AI agent wants to make. No takes that away. |  | optional,choices
 - flag:via | --via | Reach it through which server or VPN? | The name of a server or VPN in your list, when it only answers inside that network. Leave empty to keep how it is reached now. | bastion | optional,free,choices
@@ -1727,7 +1725,7 @@ title: Change a saved nats queue (only the flags you pass change)
 - flag:unset | --unset | Clear these settings: via, credential, notes, protected |  |  | optional,advanced,check
 ### komando queue nats info
 title: Show the version and size of a NATS server
-- arg0 | Name | Which message queue? | A Kafka, RabbitMQ, NATS, SQS or Pub/Sub queue from your list. Add one with komando queue PROVIDER add. |  | choices,check
+- arg0 | Name | Which message queue? | A NATS queue from your list. Add one with komando queue nats add. |  | choices,check
 ### komando queue nats list
 title: List the saved nats queues
 - arg0 | Target | Which queues? (leave empty for all) | Pick one, or type @group or several names separated by commas. |  | optional,free,choices,check
@@ -1740,8 +1738,6 @@ title: Publish one message to a topic of a NATS server
 - arg1 | Topic | Topic? |  |  | check
 - flag:from | --from | Read the message from this file ('-' for stdin) |  |  | optional,advanced,check
 - flag:header | --header | A message header KEY=VALUE (repeatable) |  |  | optional,advanced,check
-- flag:key | --key | Kafka: the message key (picks the partition); SQS: the message group of a FIFO queue; Pub/Sub: the ordering key |  |  | optional,advanced,free,choices
-- flag:partition | --partition | Kafka: send to this partition, numbered from 0 (default: the broker's choice) |  |  | optional,advanced,check
 - flag:value | --value | The message |  |  | optional,advanced,check
 ### komando queue nats message delete
 title: Empty a topic of a NATS server and keep it
@@ -1752,10 +1748,8 @@ title: Empty a topic of a NATS server and keep it
 title: Read the newest (or oldest) messages of a NATS server, removing none
 - arg0 | Name | Name? |  |  | check
 - arg1 | Topic | Topic? |  |  | check
-- flag:idle | --idle | Kafka: stop when no message came for this long |  |  | optional,advanced,default,check
 - flag:limit | --limit | How many messages |  |  | optional,advanced,default,check
 - flag:oldest | --oldest | The first messages still kept, not the newest |  |  | advanced,default,choices
-- flag:partition | --partition | Kafka: only this partition, numbered from 0 (default: every partition) |  |  | optional,advanced,check
 ### komando queue nats remove
 title: Forget a saved nats queue (the queue is not touched)
 - arg0 | Target | Which queues should come off your list? | Only komando's list changes; the queue itself is not touched. |  | free,choices,check
@@ -1777,10 +1771,8 @@ title: The topics (queues, streams) of a broker: list, show, create, delete
 title: Create a topic of a NATS server
 - arg0 | Name | Name? |  |  | check
 - arg1 | Topic | Topic? |  |  | check
-- flag:config | --config | A setting KEY=VALUE, like retention.ms=86400000 (Kafka), x-max-length=1000 (RabbitMQ), max_age=7d (NATS), VisibilityTimeout=60 (SQS) or ackDeadlineSeconds=60 (Pub/Sub) (repeatable) |  |  | optional,advanced,check
-- flag:partitions | --partitions | Kafka: how many partitions (default: the broker's) |  |  | optional,advanced,check
-- flag:replicas | --replicas | Copies of each message. Kafka: copies of each partition; NATS: copies of the stream (default: the broker's; NATS: 1) |  |  | optional,advanced,check
-- flag:type | --type | RabbitMQ: the queue type, classic, quorum or stream (default: the server's) |  |  | optional,advanced,check
+- flag:config | --config | A setting KEY=VALUE, like max_age=7d (repeatable) |  |  | optional,advanced,check
+- flag:replicas | --replicas | How many copies of the stream (default: 1) |  |  | optional,advanced,check
 ### komando queue nats topic delete
 title: Delete topics of a NATS server with their messages
 - arg0 | Name | Name? |  |  | check
@@ -1789,7 +1781,6 @@ title: Delete topics of a NATS server with their messages
 title: List the topics of a NATS server with their message counts
 - arg0 | Name | Name? |  |  | check
 - arg1 | Pattern | Pattern? |  |  | optional,check
-- flag:internal | --internal | Kafka: also list its own topics (__consumer_offsets, ...) |  |  | advanced,default,choices
 - flag:limit | --limit | The most topics (or queues, or streams) to show, the first by name |  |  | optional,advanced,default,check
 ### komando queue nats topic show
 title: Show one topic of a NATS server: messages, settings, readers
@@ -1816,12 +1807,12 @@ title: Save a pubsub queue under a short name
 title: Consumer groups, consumers or subscriptions: list, show
 ### komando queue pubsub consumer list
 title: List the subscriptions of a Pub/Sub project
-- arg0 | Name | Which message queue? | A Kafka, RabbitMQ, NATS, SQS or Pub/Sub queue from your list. Add one with komando queue PROVIDER add. |  | choices,check
+- arg0 | Name | Which message queue? | A Pub/Sub queue from your list. Add one with komando queue pubsub add. |  | choices,check
 - flag:limit | --limit | Show at most this many groups, consumers or subscriptions (0 = all) |  |  | optional,advanced,check
 ### komando queue pubsub edit
 title: Change a saved pubsub queue (only the flags you pass change)
 - arg0 | Name | Which queue? | A queue from your list. Add one first: komando queue pubsub add. |  | choices,check
-- flag:url | --url | New address (URL)? | Like the one you added it with, without the password. Leave empty to keep it. | postgres://app@10.0.0.5:5432/shop | optional,check
+- flag:url | --url | New address (URL)? | Like the one you added it with, without the password. Leave empty to keep it. |  | optional,check
 - flag:ask-password | --ask-password | Change the password? | Yes makes the command ask for it, hidden, when it runs. It is saved as a saved password, never on the command line. |  | default,choices
 - flag:protected | --protected | Can a mistake on it hurt real users or real data? | Yes means komando asks you before every change there, also changes an AI agent wants to make. No takes that away. |  | optional,choices
 - flag:via | --via | Reach it through which server or VPN? | The name of a server or VPN in your list, when it only answers inside that network. Leave empty to keep how it is reached now. | bastion | optional,free,choices
@@ -1837,7 +1828,7 @@ title: Change a saved pubsub queue (only the flags you pass change)
 - flag:unset | --unset | Clear these settings: via, credential, notes, protected |  |  | optional,advanced,check
 ### komando queue pubsub info
 title: Show the version and size of a Pub/Sub project
-- arg0 | Name | Which message queue? | A Kafka, RabbitMQ, NATS, SQS or Pub/Sub queue from your list. Add one with komando queue PROVIDER add. |  | choices,check
+- arg0 | Name | Which message queue? | A Pub/Sub queue from your list. Add one with komando queue pubsub add. |  | choices,check
 ### komando queue pubsub list
 title: List the saved pubsub queues
 - arg0 | Target | Which queues? (leave empty for all) | Pick one, or type @group or several names separated by commas. |  | optional,free,choices,check
@@ -1850,8 +1841,7 @@ title: Publish one message to a topic of a Pub/Sub project
 - arg1 | Topic | Topic? |  |  | check
 - flag:from | --from | Read the message from this file ('-' for stdin) |  |  | optional,advanced,check
 - flag:header | --header | A message header KEY=VALUE (repeatable) |  |  | optional,advanced,check
-- flag:key | --key | Kafka: the message key (picks the partition); SQS: the message group of a FIFO queue; Pub/Sub: the ordering key |  |  | optional,advanced,free,choices
-- flag:partition | --partition | Kafka: send to this partition, numbered from 0 (default: the broker's choice) |  |  | optional,advanced,check
+- flag:key | --key | The ordering key |  |  | optional,advanced,free,choices
 - flag:value | --value | The message |  |  | optional,advanced,check
 ### komando queue pubsub message delete
 title: Empty a topic of a Pub/Sub project and keep it
@@ -1862,10 +1852,8 @@ title: Empty a topic of a Pub/Sub project and keep it
 title: Read the newest (or oldest) messages of a Pub/Sub project, removing none
 - arg0 | Name | Name? |  |  | check
 - arg1 | Topic | Topic? |  |  | check
-- flag:idle | --idle | Kafka: stop when no message came for this long |  |  | optional,advanced,default,check
 - flag:limit | --limit | How many messages |  |  | optional,advanced,default,check
 - flag:oldest | --oldest | The first messages still kept, not the newest |  |  | advanced,default,choices
-- flag:partition | --partition | Kafka: only this partition, numbered from 0 (default: every partition) |  |  | optional,advanced,check
 ### komando queue pubsub remove
 title: Forget a saved pubsub queue (the queue is not touched)
 - arg0 | Target | Which queues should come off your list? | Only komando's list changes; the queue itself is not touched. |  | free,choices,check
@@ -1887,10 +1875,7 @@ title: The topics (queues, streams) of a broker: list, show, create, delete
 title: Create a topic of a Pub/Sub project
 - arg0 | Name | Name? |  |  | check
 - arg1 | Topic | Topic? |  |  | check
-- flag:config | --config | A setting KEY=VALUE, like retention.ms=86400000 (Kafka), x-max-length=1000 (RabbitMQ), max_age=7d (NATS), VisibilityTimeout=60 (SQS) or ackDeadlineSeconds=60 (Pub/Sub) (repeatable) |  |  | optional,advanced,check
-- flag:partitions | --partitions | Kafka: how many partitions (default: the broker's) |  |  | optional,advanced,check
-- flag:replicas | --replicas | Copies of each message. Kafka: copies of each partition; NATS: copies of the stream (default: the broker's; NATS: 1) |  |  | optional,advanced,check
-- flag:type | --type | RabbitMQ: the queue type, classic, quorum or stream (default: the server's) |  |  | optional,advanced,check
+- flag:config | --config | A setting KEY=VALUE, like ackDeadlineSeconds=60 (repeatable) |  |  | optional,advanced,check
 ### komando queue pubsub topic delete
 title: Delete topics of a Pub/Sub project with their messages
 - arg0 | Name | Name? |  |  | check
@@ -1899,7 +1884,6 @@ title: Delete topics of a Pub/Sub project with their messages
 title: List the topics of a Pub/Sub project with their message counts
 - arg0 | Name | Name? |  |  | check
 - arg1 | Pattern | Pattern? |  |  | optional,check
-- flag:internal | --internal | Kafka: also list its own topics (__consumer_offsets, ...) |  |  | advanced,default,choices
 - flag:limit | --limit | The most topics (or queues, or streams) to show, the first by name |  |  | optional,advanced,default,check
 ### komando queue pubsub topic show
 title: Show one topic of a Pub/Sub project: messages, settings, readers
@@ -1925,7 +1909,7 @@ title: Save a rabbitmq queue under a short name
 ### komando queue rabbitmq edit
 title: Change a saved rabbitmq queue (only the flags you pass change)
 - arg0 | Name | Which queue? | A queue from your list. Add one first: komando queue rabbitmq add. |  | choices,check
-- flag:url | --url | New address (URL)? | Like the one you added it with, without the password. Leave empty to keep it. | postgres://app@10.0.0.5:5432/shop | optional,check
+- flag:url | --url | New address (URL)? | Like the one you added it with, without the password. Leave empty to keep it. |  | optional,check
 - flag:ask-password | --ask-password | Change the password? | Yes makes the command ask for it, hidden, when it runs. It is saved as a saved password, never on the command line. |  | default,choices
 - flag:protected | --protected | Can a mistake on it hurt real users or real data? | Yes means komando asks you before every change there, also changes an AI agent wants to make. No takes that away. |  | optional,choices
 - flag:via | --via | Reach it through which server or VPN? | The name of a server or VPN in your list, when it only answers inside that network. Leave empty to keep how it is reached now. | bastion | optional,free,choices
@@ -1941,7 +1925,7 @@ title: Change a saved rabbitmq queue (only the flags you pass change)
 - flag:unset | --unset | Clear these settings: via, credential, notes, protected |  |  | optional,advanced,check
 ### komando queue rabbitmq info
 title: Show the version and size of a RabbitMQ broker
-- arg0 | Name | Which message queue? | A Kafka, RabbitMQ, NATS, SQS or Pub/Sub queue from your list. Add one with komando queue PROVIDER add. |  | choices,check
+- arg0 | Name | Which message queue? | A RabbitMQ queue from your list. Add one with komando queue rabbitmq add. |  | choices,check
 ### komando queue rabbitmq list
 title: List the saved rabbitmq queues
 - arg0 | Target | Which queues? (leave empty for all) | Pick one, or type @group or several names separated by commas. |  | optional,free,choices,check
@@ -1954,8 +1938,6 @@ title: Publish one message to a topic of a RabbitMQ broker
 - arg1 | Topic | Topic? |  |  | check
 - flag:from | --from | Read the message from this file ('-' for stdin) |  |  | optional,advanced,check
 - flag:header | --header | A message header KEY=VALUE (repeatable) |  |  | optional,advanced,check
-- flag:key | --key | Kafka: the message key (picks the partition); SQS: the message group of a FIFO queue; Pub/Sub: the ordering key |  |  | optional,advanced,free,choices
-- flag:partition | --partition | Kafka: send to this partition, numbered from 0 (default: the broker's choice) |  |  | optional,advanced,check
 - flag:value | --value | The message |  |  | optional,advanced,check
 ### komando queue rabbitmq message delete
 title: Empty a topic of a RabbitMQ broker and keep it
@@ -1966,10 +1948,8 @@ title: Empty a topic of a RabbitMQ broker and keep it
 title: Read the newest (or oldest) messages of a RabbitMQ broker, removing none
 - arg0 | Name | Name? |  |  | check
 - arg1 | Topic | Topic? |  |  | check
-- flag:idle | --idle | Kafka: stop when no message came for this long |  |  | optional,advanced,default,check
 - flag:limit | --limit | How many messages |  |  | optional,advanced,default,check
 - flag:oldest | --oldest | The first messages still kept, not the newest |  |  | advanced,default,choices
-- flag:partition | --partition | Kafka: only this partition, numbered from 0 (default: every partition) |  |  | optional,advanced,check
 ### komando queue rabbitmq remove
 title: Forget a saved rabbitmq queue (the queue is not touched)
 - arg0 | Target | Which queues should come off your list? | Only komando's list changes; the queue itself is not touched. |  | free,choices,check
@@ -1991,10 +1971,8 @@ title: The topics (queues, streams) of a broker: list, show, create, delete
 title: Create a topic of a RabbitMQ broker
 - arg0 | Name | Name? |  |  | check
 - arg1 | Topic | Topic? |  |  | check
-- flag:config | --config | A setting KEY=VALUE, like retention.ms=86400000 (Kafka), x-max-length=1000 (RabbitMQ), max_age=7d (NATS), VisibilityTimeout=60 (SQS) or ackDeadlineSeconds=60 (Pub/Sub) (repeatable) |  |  | optional,advanced,check
-- flag:partitions | --partitions | Kafka: how many partitions (default: the broker's) |  |  | optional,advanced,check
-- flag:replicas | --replicas | Copies of each message. Kafka: copies of each partition; NATS: copies of the stream (default: the broker's; NATS: 1) |  |  | optional,advanced,check
-- flag:type | --type | RabbitMQ: the queue type, classic, quorum or stream (default: the server's) |  |  | optional,advanced,check
+- flag:config | --config | A setting KEY=VALUE, like x-max-length=1000 (repeatable) |  |  | optional,advanced,check
+- flag:type | --type | The queue type, classic, quorum or stream (default: the server's) |  |  | optional,advanced,check
 ### komando queue rabbitmq topic delete
 title: Delete topics of a RabbitMQ broker with their messages
 - arg0 | Name | Name? |  |  | check
@@ -2003,7 +1981,6 @@ title: Delete topics of a RabbitMQ broker with their messages
 title: List the topics of a RabbitMQ broker with their message counts
 - arg0 | Name | Name? |  |  | check
 - arg1 | Pattern | Pattern? |  |  | optional,check
-- flag:internal | --internal | Kafka: also list its own topics (__consumer_offsets, ...) |  |  | advanced,default,choices
 - flag:limit | --limit | The most topics (or queues, or streams) to show, the first by name |  |  | optional,advanced,default,check
 ### komando queue rabbitmq topic show
 title: Show one topic of a RabbitMQ broker: messages, settings, readers
@@ -2029,7 +2006,7 @@ title: Save a sqs queue under a short name
 ### komando queue sqs edit
 title: Change a saved sqs queue (only the flags you pass change)
 - arg0 | Name | Which queue? | A queue from your list. Add one first: komando queue sqs add. |  | choices,check
-- flag:url | --url | New address (URL)? | Like the one you added it with, without the password. Leave empty to keep it. | postgres://app@10.0.0.5:5432/shop | optional,check
+- flag:url | --url | New address (URL)? | Like the one you added it with, without the password. Leave empty to keep it. |  | optional,check
 - flag:ask-password | --ask-password | Change the password? | Yes makes the command ask for it, hidden, when it runs. It is saved as a saved password, never on the command line. |  | default,choices
 - flag:protected | --protected | Can a mistake on it hurt real users or real data? | Yes means komando asks you before every change there, also changes an AI agent wants to make. No takes that away. |  | optional,choices
 - flag:via | --via | Reach it through which server or VPN? | The name of a server or VPN in your list, when it only answers inside that network. Leave empty to keep how it is reached now. | bastion | optional,free,choices
@@ -2045,7 +2022,7 @@ title: Change a saved sqs queue (only the flags you pass change)
 - flag:unset | --unset | Clear these settings: via, credential, notes, protected |  |  | optional,advanced,check
 ### komando queue sqs info
 title: Show the version and size of a SQS account
-- arg0 | Name | Which message queue? | A Kafka, RabbitMQ, NATS, SQS or Pub/Sub queue from your list. Add one with komando queue PROVIDER add. |  | choices,check
+- arg0 | Name | Which message queue? | A SQS queue from your list. Add one with komando queue sqs add. |  | choices,check
 ### komando queue sqs list
 title: List the saved sqs queues
 - arg0 | Target | Which queues? (leave empty for all) | Pick one, or type @group or several names separated by commas. |  | optional,free,choices,check
@@ -2058,8 +2035,7 @@ title: Publish one message to a topic of a SQS account
 - arg1 | Topic | Topic? |  |  | check
 - flag:from | --from | Read the message from this file ('-' for stdin) |  |  | optional,advanced,check
 - flag:header | --header | A message header KEY=VALUE (repeatable) |  |  | optional,advanced,check
-- flag:key | --key | Kafka: the message key (picks the partition); SQS: the message group of a FIFO queue; Pub/Sub: the ordering key |  |  | optional,advanced,free,choices
-- flag:partition | --partition | Kafka: send to this partition, numbered from 0 (default: the broker's choice) |  |  | optional,advanced,check
+- flag:key | --key | The message group of a FIFO queue |  |  | optional,advanced,free,choices
 - flag:value | --value | The message |  |  | optional,advanced,check
 ### komando queue sqs message delete
 title: Empty a topic of a SQS account and keep it
@@ -2070,10 +2046,8 @@ title: Empty a topic of a SQS account and keep it
 title: Read the newest (or oldest) messages of a SQS account, removing none
 - arg0 | Name | Name? |  |  | check
 - arg1 | Topic | Topic? |  |  | check
-- flag:idle | --idle | Kafka: stop when no message came for this long |  |  | optional,advanced,default,check
 - flag:limit | --limit | How many messages |  |  | optional,advanced,default,check
 - flag:oldest | --oldest | The first messages still kept, not the newest |  |  | advanced,default,choices
-- flag:partition | --partition | Kafka: only this partition, numbered from 0 (default: every partition) |  |  | optional,advanced,check
 ### komando queue sqs remove
 title: Forget a saved sqs queue (the queue is not touched)
 - arg0 | Target | Which queues should come off your list? | Only komando's list changes; the queue itself is not touched. |  | free,choices,check
@@ -2095,10 +2069,7 @@ title: The topics (queues, streams) of a broker: list, show, create, delete
 title: Create a topic of a SQS account
 - arg0 | Name | Name? |  |  | check
 - arg1 | Topic | Topic? |  |  | check
-- flag:config | --config | A setting KEY=VALUE, like retention.ms=86400000 (Kafka), x-max-length=1000 (RabbitMQ), max_age=7d (NATS), VisibilityTimeout=60 (SQS) or ackDeadlineSeconds=60 (Pub/Sub) (repeatable) |  |  | optional,advanced,check
-- flag:partitions | --partitions | Kafka: how many partitions (default: the broker's) |  |  | optional,advanced,check
-- flag:replicas | --replicas | Copies of each message. Kafka: copies of each partition; NATS: copies of the stream (default: the broker's; NATS: 1) |  |  | optional,advanced,check
-- flag:type | --type | RabbitMQ: the queue type, classic, quorum or stream (default: the server's) |  |  | optional,advanced,check
+- flag:config | --config | A setting KEY=VALUE, like VisibilityTimeout=60 (repeatable) |  |  | optional,advanced,check
 ### komando queue sqs topic delete
 title: Delete topics of a SQS account with their messages
 - arg0 | Name | Name? |  |  | check
@@ -2107,7 +2078,6 @@ title: Delete topics of a SQS account with their messages
 title: List the topics of a SQS account with their message counts
 - arg0 | Name | Name? |  |  | check
 - arg1 | Pattern | Pattern? |  |  | optional,check
-- flag:internal | --internal | Kafka: also list its own topics (__consumer_offsets, ...) |  |  | advanced,default,choices
 - flag:limit | --limit | The most topics (or queues, or streams) to show, the first by name |  |  | optional,advanced,default,check
 ### komando queue sqs topic show
 title: Show one topic of a SQS account: messages, settings, readers
@@ -2135,7 +2105,7 @@ title: Save a oci registry under a short name
 ### komando registry oci edit
 title: Change a saved oci registry (only the flags you pass change)
 - arg0 | Name | Which registry? | A registry from your list. Add one first: komando registry oci add. |  | choices,check
-- flag:url | --url | New address (URL)? | Like the one you added it with, without the password. Leave empty to keep it. | postgres://app@10.0.0.5:5432/shop | optional,check
+- flag:url | --url | New address (URL)? | Like the one you added it with, without the password. Leave empty to keep it. |  | optional,check
 - flag:ask-password | --ask-password | Change the password? | Yes makes the command ask for it, hidden, when it runs. It is saved as a saved password, never on the command line. |  | default,choices
 - flag:protected | --protected | Can a mistake on it hurt real users or real data? | Yes means komando asks you before every change there, also changes an AI agent wants to make. No takes that away. |  | optional,choices
 - flag:via | --via | Reach it through which server or VPN? | The name of a server or VPN in your list, when it only answers inside that network. Leave empty to keep how it is reached now. | bastion | optional,free,choices
@@ -2157,23 +2127,23 @@ title: Copy an image from one registry to another
 - arg1 | Copy to | Copy it where? Type the registry, a colon, then the new name | Like harbor:shop/api:1.4.3. Type only harbor: to keep the same name. | harbor:shop/api:1.4.3 | check
 ### komando registry oci image delete
 title: Delete an image from a registry
-- arg0 | Name | Which registry? | A registry from your list. Add one first with Add, Images (registries). |  | choices,check
+- arg0 | Name | Which registry? | A registry from your list. Add one first with komando registry oci add. |  | choices,check
 - arg1 | Image | Which image to delete? | Every tag that points at the same image goes too, and it cannot be undone. komando asks a person first. | acme/api:1.4.3 | check
 ### komando registry oci image list
 title: List the repositories of a registry, or the tags of one
-- arg0 | Name | Which registry? | A registry from your list. Add one first with Add, Images (registries). |  | choices,check
+- arg0 | Name | Which registry? | A registry from your list. Add one first with komando registry oci add. |  | choices,check
 - arg1 | Repo | Which repository? (leave empty to list them all) | Empty: every repository. A repository: its tags. Docker Hub cannot list every repository, give one. | acme/api | optional,check
 - flag:limit | --limit | Show at most this many (0 = all) |  |  | optional,advanced,default,check
 ### komando registry oci image prune
 title: Delete old tags of a repository, keeping the newest
-- arg0 | Name | Which registry? | A registry from your list. Add one first with Add, Images (registries). |  | choices,check
+- arg0 | Name | Which registry? | A registry from your list. Add one first with komando registry oci add. |  | choices,check
 - arg1 | Repo | In which repository? | Old images of this repository are deleted for good; Try it first shows which. komando asks a person first. | acme/api | check
 - flag:keep | --keep | Keep how many of the newest images? | Keep the newest N tags | 10 | optional,check
 - flag:older-than | --older-than | Or delete only images older than? (leave empty for any age) | Only tags older than this, like 30d | 30d or 12h | optional,check
 - flag:match | --match | Only tags that match this pattern |  |  | optional,advanced,check
 ### komando registry oci image show
 title: Show an image: its digest, size, platforms and tags
-- arg0 | Name | Which registry? | A registry from your list. Add one first with Add, Images (registries). |  | choices,check
+- arg0 | Name | Which registry? | A registry from your list. Add one first with komando registry oci add. |  | choices,check
 - arg1 | Image | Which image? | The repository and its tag, without the registry's address. komando registry oci image list shows them. | acme/api:1.4.3 | check
 ### komando registry oci list
 title: List the saved oci registrys
@@ -2260,7 +2230,7 @@ title: Save a azblob storage under a short name
 ### komando storage azblob edit
 title: Change a saved azblob storage (only the flags you pass change)
 - arg0 | Name | Which storage? | A storage from your list. Add one first: komando storage azblob add. |  | choices,check
-- flag:url | --url | New address (URL)? | Like the one you added it with, without the password. Leave empty to keep it. | postgres://app@10.0.0.5:5432/shop | optional,check
+- flag:url | --url | New address (URL)? | Like the one you added it with, without the password. Leave empty to keep it. |  | optional,check
 - flag:ask-password | --ask-password | Change the password? | Yes makes the command ask for it, hidden, when it runs. It is saved as a saved password, never on the command line. |  | default,choices
 - flag:protected | --protected | Can a mistake on it hurt real users or real data? | Yes means komando asks you before every change there, also changes an AI agent wants to make. No takes that away. |  | optional,choices
 - flag:via | --via | Reach it through which server or VPN? | The name of a server or VPN in your list, when it only answers inside that network. Leave empty to keep how it is reached now. | bastion | optional,free,choices
@@ -2282,39 +2252,36 @@ title: List the saved azblob storages
 title: Files and folders of azblob storage
 ### komando storage azblob object create
 title: Make a folder in an azblob storage
-- arg0 | Name | Which file storage? | A bucket or file server from your list (komando list kind:storage). Add one first with komando storage s3 add. |  | choices,check
+- arg0 | Name | Which file storage? | A bucket or file server from your list (komando list kind:storage). Add one first with komando storage azblob add. |  | choices,check
 - arg1 | Path | Which folder should be made? | Its path inside the storage; missing folders on the way are made too. | reports/2026 | check
 ### komando storage azblob object delete
 title: Delete objects from an azblob storage
-- arg0 | Name | Which file storage? | A bucket or file server from your list (komando list kind:storage). Add one first with komando storage s3 add. |  | choices,check
+- arg0 | Name | Which file storage? | A bucket or file server from your list (komando list kind:storage). Add one first with komando storage azblob add. |  | choices,check
 - arg1 | Object | Which files to delete? (several: separate them with spaces) | Exact names as object list shows them. Empty to delete a whole folder with the next question. Deleted files cannot be brought back: try it first. | tmp/old.sql.gz | optional,check
 - flag:prefix | --prefix | Delete everything in a folder? | Empty when you named the files above. A folder ends in /, like daily/. | daily/ | optional,check
 - flag:older-than | --older-than | Only files older than? | With a folder: newer ones are kept. Like 30d (days) or 12h (hours). | 30d | optional,check
-- flag:all-versions | --all-versions | S3: also remove every old version and delete marker |  |  | advanced,default,choices
 - flag:max-remove | --max-remove | Refuse when more than this many objects would be removed |  |  | optional,advanced,default,check
 ### komando storage azblob object link
 title: Make a time-limited link to an object in an azblob storage
-- arg0 | Name | Which file storage? | A bucket or file server from your list (komando list kind:storage). Add one first with komando storage s3 add. |  | choices,check
+- arg0 | Name | Which file storage? | A bucket or file server from your list (komando list kind:storage). Add one first with komando storage azblob add. |  | choices,check
 - arg1 | Object | Which file to share? | Its name inside the storage. Anyone with the link can download it until it ends. | reports/q3.pdf | check
 - flag:expires | --expires | How long should the link work? | Like 30m or 24h; at most 168h (7 days). |  | optional,default,check
 - flag:endpoint | --endpoint | Sign the link for this address, like https://files.example.com |  |  | optional,advanced,check
 ### komando storage azblob object list
 title: List the objects under a folder of a azblob storage
-- arg0 | Name | Which file storage? | A bucket or file server from your list (komando list kind:storage). Add one first with komando storage s3 add. |  | choices,check
+- arg0 | Name | Which file storage? | A bucket or file server from your list (komando list kind:storage). Add one first with komando storage azblob add. |  | choices,check
 - arg1 | Prefix | Which folder inside it? | Empty lists the top. A folder ends in /, like db/2026-11/. | db/ | optional,check
 - flag:recursive | --recursive | List everything below it too, not only one level? | Include everything below the prefix, not just one level |  | default,choices
-- flag:all-versions | --all-versions | S3: every version and delete marker under the prefix |  |  | advanced,default,choices
 - flag:limit | --limit | The most entries to show |  |  | optional,advanced,default,check
 ### komando storage azblob object move
 title: Move or rename an object in an azblob storage
-- arg0 | Name | Which file storage? | A bucket or file server from your list (komando list kind:storage). Add one first with komando storage s3 add. |  | choices,check
-- arg1 | Src | Which file (or folder) do you want to move or rename? | Its name inside the storage, as object list shows it. On S3, Google Cloud and Azure only one file at a time. | db/old.sql.gz | check
+- arg0 | Name | Which file storage? | A bucket or file server from your list (komando list kind:storage). Add one first with komando storage azblob add. |  | choices,check
+- arg1 | Src | Which file (or folder) do you want to move or rename? | Its name inside the storage, as object list shows it. Only one file at a time. | db/old.sql.gz | check
 - arg2 | Dst | Where to? (the new name) | A new name, or a folder ending in / to move it into with its own name. | archive/ | optional,check
 - flag:overwrite | --overwrite | Replace a file that is already there? | Replace a file already at DST (never a folder) |  | default,choices
-- flag:mode | --mode | Change the mode of PATH, as chmod does (SFTP only); no DST then |  |  | optional,advanced,check
 ### komando storage azblob object read
 title: Show the text of an object in an azblob storage
-- arg0 | Name | Which file storage? | A bucket or file server from your list (komando list kind:storage). Add one first with komando storage s3 add. |  | choices,check
+- arg0 | Name | Which file storage? | A bucket or file server from your list (komando list kind:storage). Add one first with komando storage azblob add. |  | choices,check
 - arg1 | Object | Which file? | Its name inside the storage, as object list shows it. | logs/app.log | check
 - flag:tail | --tail | Show only the last how many lines? | Empty shows the whole file, up to 1 MiB. | 50 | optional,check
 - flag:head | --head | Only the first N lines |  |  | optional,advanced,check
@@ -2354,7 +2321,7 @@ title: Save a ftp storage under a short name
 ### komando storage ftp edit
 title: Change a saved ftp storage (only the flags you pass change)
 - arg0 | Name | Which storage? | A storage from your list. Add one first: komando storage ftp add. |  | choices,check
-- flag:url | --url | New address (URL)? | Like the one you added it with, without the password. Leave empty to keep it. | postgres://app@10.0.0.5:5432/shop | optional,check
+- flag:url | --url | New address (URL)? | Like the one you added it with, without the password. Leave empty to keep it. |  | optional,check
 - flag:ask-password | --ask-password | Change the password? | Yes makes the command ask for it, hidden, when it runs. It is saved as a saved password, never on the command line. |  | default,choices
 - flag:protected | --protected | Can a mistake on it hurt real users or real data? | Yes means komando asks you before every change there, also changes an AI agent wants to make. No takes that away. |  | optional,choices
 - flag:via | --via | Reach it through which server or VPN? | The name of a server or VPN in your list, when it only answers inside that network. Leave empty to keep how it is reached now. | bastion | optional,free,choices
@@ -2376,33 +2343,30 @@ title: List the saved ftp storages
 title: Files and folders of ftp storage
 ### komando storage ftp object create
 title: Make a folder in a ftp storage
-- arg0 | Name | Which file storage? | A bucket or file server from your list (komando list kind:storage). Add one first with komando storage s3 add. |  | choices,check
+- arg0 | Name | Which file storage? | A bucket or file server from your list (komando list kind:storage). Add one first with komando storage ftp add. |  | choices,check
 - arg1 | Path | Which folder should be made? | Its path inside the storage; missing folders on the way are made too. | reports/2026 | check
 ### komando storage ftp object delete
 title: Delete objects from a ftp storage
-- arg0 | Name | Which file storage? | A bucket or file server from your list (komando list kind:storage). Add one first with komando storage s3 add. |  | choices,check
+- arg0 | Name | Which file storage? | A bucket or file server from your list (komando list kind:storage). Add one first with komando storage ftp add. |  | choices,check
 - arg1 | Object | Which files to delete? (several: separate them with spaces) | Exact names as object list shows them. Empty to delete a whole folder with the next question. Deleted files cannot be brought back: try it first. | tmp/old.sql.gz | optional,check
 - flag:prefix | --prefix | Delete everything in a folder? | Empty when you named the files above. A folder ends in /, like daily/. | daily/ | optional,check
 - flag:older-than | --older-than | Only files older than? | With a folder: newer ones are kept. Like 30d (days) or 12h (hours). | 30d | optional,check
-- flag:all-versions | --all-versions | S3: also remove every old version and delete marker |  |  | advanced,default,choices
 - flag:max-remove | --max-remove | Refuse when more than this many objects would be removed |  |  | optional,advanced,default,check
 ### komando storage ftp object list
 title: List the objects under a folder of a ftp storage
-- arg0 | Name | Which file storage? | A bucket or file server from your list (komando list kind:storage). Add one first with komando storage s3 add. |  | choices,check
+- arg0 | Name | Which file storage? | A bucket or file server from your list (komando list kind:storage). Add one first with komando storage ftp add. |  | choices,check
 - arg1 | Prefix | Which folder inside it? | Empty lists the top. A folder ends in /, like db/2026-11/. | db/ | optional,check
 - flag:recursive | --recursive | List everything below it too, not only one level? | Include everything below the prefix, not just one level |  | default,choices
-- flag:all-versions | --all-versions | S3: every version and delete marker under the prefix |  |  | advanced,default,choices
 - flag:limit | --limit | The most entries to show |  |  | optional,advanced,default,check
 ### komando storage ftp object move
 title: Move or rename an object in a ftp storage
-- arg0 | Name | Which file storage? | A bucket or file server from your list (komando list kind:storage). Add one first with komando storage s3 add. |  | choices,check
-- arg1 | Src | Which file (or folder) do you want to move or rename? | Its name inside the storage, as object list shows it. On S3, Google Cloud and Azure only one file at a time. | db/old.sql.gz | check
+- arg0 | Name | Which file storage? | A bucket or file server from your list (komando list kind:storage). Add one first with komando storage ftp add. |  | choices,check
+- arg1 | Src | Which file (or folder) do you want to move or rename? | Its name inside the storage, as object list shows it. | db/old.sql.gz | check
 - arg2 | Dst | Where to? (the new name) | A new name, or a folder ending in / to move it into with its own name. | archive/ | optional,check
 - flag:overwrite | --overwrite | Replace a file that is already there? | Replace a file already at DST (never a folder) |  | default,choices
-- flag:mode | --mode | Change the mode of PATH, as chmod does (SFTP only); no DST then |  |  | optional,advanced,check
 ### komando storage ftp object read
 title: Show the text of an object in a ftp storage
-- arg0 | Name | Which file storage? | A bucket or file server from your list (komando list kind:storage). Add one first with komando storage s3 add. |  | choices,check
+- arg0 | Name | Which file storage? | A bucket or file server from your list (komando list kind:storage). Add one first with komando storage ftp add. |  | choices,check
 - arg1 | Object | Which file? | Its name inside the storage, as object list shows it. | logs/app.log | check
 - flag:tail | --tail | Show only the last how many lines? | Empty shows the whole file, up to 1 MiB. | 50 | optional,check
 - flag:head | --head | Only the first N lines |  |  | optional,advanced,check
@@ -2442,7 +2406,7 @@ title: Save a gcs storage under a short name
 ### komando storage gcs edit
 title: Change a saved gcs storage (only the flags you pass change)
 - arg0 | Name | Which storage? | A storage from your list. Add one first: komando storage gcs add. |  | choices,check
-- flag:url | --url | New address (URL)? | Like the one you added it with, without the password. Leave empty to keep it. | postgres://app@10.0.0.5:5432/shop | optional,check
+- flag:url | --url | New address (URL)? | Like the one you added it with, without the password. Leave empty to keep it. |  | optional,check
 - flag:ask-password | --ask-password | Change the password? | Yes makes the command ask for it, hidden, when it runs. It is saved as a saved password, never on the command line. |  | default,choices
 - flag:protected | --protected | Can a mistake on it hurt real users or real data? | Yes means komando asks you before every change there, also changes an AI agent wants to make. No takes that away. |  | optional,choices
 - flag:via | --via | Reach it through which server or VPN? | The name of a server or VPN in your list, when it only answers inside that network. Leave empty to keep how it is reached now. | bastion | optional,free,choices
@@ -2464,39 +2428,36 @@ title: List the saved gcs storages
 title: Files and folders of gcs storage
 ### komando storage gcs object create
 title: Make a folder in a gcs storage
-- arg0 | Name | Which file storage? | A bucket or file server from your list (komando list kind:storage). Add one first with komando storage s3 add. |  | choices,check
+- arg0 | Name | Which file storage? | A bucket or file server from your list (komando list kind:storage). Add one first with komando storage gcs add. |  | choices,check
 - arg1 | Path | Which folder should be made? | Its path inside the storage; missing folders on the way are made too. | reports/2026 | check
 ### komando storage gcs object delete
 title: Delete objects from a gcs storage
-- arg0 | Name | Which file storage? | A bucket or file server from your list (komando list kind:storage). Add one first with komando storage s3 add. |  | choices,check
+- arg0 | Name | Which file storage? | A bucket or file server from your list (komando list kind:storage). Add one first with komando storage gcs add. |  | choices,check
 - arg1 | Object | Which files to delete? (several: separate them with spaces) | Exact names as object list shows them. Empty to delete a whole folder with the next question. Deleted files cannot be brought back: try it first. | tmp/old.sql.gz | optional,check
 - flag:prefix | --prefix | Delete everything in a folder? | Empty when you named the files above. A folder ends in /, like daily/. | daily/ | optional,check
 - flag:older-than | --older-than | Only files older than? | With a folder: newer ones are kept. Like 30d (days) or 12h (hours). | 30d | optional,check
-- flag:all-versions | --all-versions | S3: also remove every old version and delete marker |  |  | advanced,default,choices
 - flag:max-remove | --max-remove | Refuse when more than this many objects would be removed |  |  | optional,advanced,default,check
 ### komando storage gcs object link
 title: Make a time-limited link to an object in a gcs storage
-- arg0 | Name | Which file storage? | A bucket or file server from your list (komando list kind:storage). Add one first with komando storage s3 add. |  | choices,check
+- arg0 | Name | Which file storage? | A bucket or file server from your list (komando list kind:storage). Add one first with komando storage gcs add. |  | choices,check
 - arg1 | Object | Which file to share? | Its name inside the storage. Anyone with the link can download it until it ends. | reports/q3.pdf | check
 - flag:expires | --expires | How long should the link work? | Like 30m or 24h; at most 168h (7 days). |  | optional,default,check
 - flag:endpoint | --endpoint | Sign the link for this address, like https://files.example.com |  |  | optional,advanced,check
 ### komando storage gcs object list
 title: List the objects under a folder of a gcs storage
-- arg0 | Name | Which file storage? | A bucket or file server from your list (komando list kind:storage). Add one first with komando storage s3 add. |  | choices,check
+- arg0 | Name | Which file storage? | A bucket or file server from your list (komando list kind:storage). Add one first with komando storage gcs add. |  | choices,check
 - arg1 | Prefix | Which folder inside it? | Empty lists the top. A folder ends in /, like db/2026-11/. | db/ | optional,check
 - flag:recursive | --recursive | List everything below it too, not only one level? | Include everything below the prefix, not just one level |  | default,choices
-- flag:all-versions | --all-versions | S3: every version and delete marker under the prefix |  |  | advanced,default,choices
 - flag:limit | --limit | The most entries to show |  |  | optional,advanced,default,check
 ### komando storage gcs object move
 title: Move or rename an object in a gcs storage
-- arg0 | Name | Which file storage? | A bucket or file server from your list (komando list kind:storage). Add one first with komando storage s3 add. |  | choices,check
-- arg1 | Src | Which file (or folder) do you want to move or rename? | Its name inside the storage, as object list shows it. On S3, Google Cloud and Azure only one file at a time. | db/old.sql.gz | check
+- arg0 | Name | Which file storage? | A bucket or file server from your list (komando list kind:storage). Add one first with komando storage gcs add. |  | choices,check
+- arg1 | Src | Which file (or folder) do you want to move or rename? | Its name inside the storage, as object list shows it. Only one file at a time. | db/old.sql.gz | check
 - arg2 | Dst | Where to? (the new name) | A new name, or a folder ending in / to move it into with its own name. | archive/ | optional,check
 - flag:overwrite | --overwrite | Replace a file that is already there? | Replace a file already at DST (never a folder) |  | default,choices
-- flag:mode | --mode | Change the mode of PATH, as chmod does (SFTP only); no DST then |  |  | optional,advanced,check
 ### komando storage gcs object read
 title: Show the text of an object in a gcs storage
-- arg0 | Name | Which file storage? | A bucket or file server from your list (komando list kind:storage). Add one first with komando storage s3 add. |  | choices,check
+- arg0 | Name | Which file storage? | A bucket or file server from your list (komando list kind:storage). Add one first with komando storage gcs add. |  | choices,check
 - arg1 | Object | Which file? | Its name inside the storage, as object list shows it. | logs/app.log | check
 - flag:tail | --tail | Show only the last how many lines? | Empty shows the whole file, up to 1 MiB. | 50 | optional,check
 - flag:head | --head | Only the first N lines |  |  | optional,advanced,check
@@ -2536,7 +2497,7 @@ title: Save a s3 storage under a short name
 ### komando storage s3 edit
 title: Change a saved s3 storage (only the flags you pass change)
 - arg0 | Name | Which storage? | A storage from your list. Add one first: komando storage s3 add. |  | choices,check
-- flag:url | --url | New address (URL)? | Like the one you added it with, without the password. Leave empty to keep it. | postgres://app@10.0.0.5:5432/shop | optional,check
+- flag:url | --url | New address (URL)? | Like the one you added it with, without the password. Leave empty to keep it. |  | optional,check
 - flag:ask-password | --ask-password | Change the password? | Yes makes the command ask for it, hidden, when it runs. It is saved as a saved password, never on the command line. |  | default,choices
 - flag:protected | --protected | Can a mistake on it hurt real users or real data? | Yes means komando asks you before every change there, also changes an AI agent wants to make. No takes that away. |  | optional,choices
 - flag:via | --via | Reach it through which server or VPN? | The name of a server or VPN in your list, when it only answers inside that network. Leave empty to keep how it is reached now. | bastion | optional,free,choices
@@ -2566,7 +2527,7 @@ title: Delete objects from a s3 storage
 - arg1 | Object | Which files to delete? (several: separate them with spaces) | Exact names as object list shows them. Empty to delete a whole folder with the next question. Deleted files cannot be brought back: try it first. | tmp/old.sql.gz | optional,check
 - flag:prefix | --prefix | Delete everything in a folder? | Empty when you named the files above. A folder ends in /, like daily/. | daily/ | optional,check
 - flag:older-than | --older-than | Only files older than? | With a folder: newer ones are kept. Like 30d (days) or 12h (hours). | 30d | optional,check
-- flag:all-versions | --all-versions | S3: also remove every old version and delete marker |  |  | advanced,default,choices
+- flag:all-versions | --all-versions | Also remove every old version and delete marker |  |  | advanced,default,choices
 - flag:max-remove | --max-remove | Refuse when more than this many objects would be removed |  |  | optional,advanced,default,check
 ### komando storage s3 object link
 title: Make a time-limited link to an object in a s3 storage
@@ -2579,15 +2540,14 @@ title: List the objects under a folder of a s3 storage
 - arg0 | Name | Which file storage? | A bucket or file server from your list (komando list kind:storage). Add one first with komando storage s3 add. |  | choices,check
 - arg1 | Prefix | Which folder inside it? | Empty lists the top. A folder ends in /, like db/2026-11/. | db/ | optional,check
 - flag:recursive | --recursive | List everything below it too, not only one level? | Include everything below the prefix, not just one level |  | default,choices
-- flag:all-versions | --all-versions | S3: every version and delete marker under the prefix |  |  | advanced,default,choices
+- flag:all-versions | --all-versions | Every version and delete marker under the prefix |  |  | advanced,default,choices
 - flag:limit | --limit | The most entries to show |  |  | optional,advanced,default,check
 ### komando storage s3 object move
 title: Move or rename an object in a s3 storage
 - arg0 | Name | Which file storage? | A bucket or file server from your list (komando list kind:storage). Add one first with komando storage s3 add. |  | choices,check
-- arg1 | Src | Which file (or folder) do you want to move or rename? | Its name inside the storage, as object list shows it. On S3, Google Cloud and Azure only one file at a time. | db/old.sql.gz | check
+- arg1 | Src | Which file (or folder) do you want to move or rename? | Its name inside the storage, as object list shows it. Only one file at a time. | db/old.sql.gz | check
 - arg2 | Dst | Where to? (the new name) | A new name, or a folder ending in / to move it into with its own name. | archive/ | optional,check
 - flag:overwrite | --overwrite | Replace a file that is already there? | Replace a file already at DST (never a folder) |  | default,choices
-- flag:mode | --mode | Change the mode of PATH, as chmod does (SFTP only); no DST then |  |  | optional,advanced,check
 ### komando storage s3 object read
 title: Show the text of an object in a s3 storage
 - arg0 | Name | Which file storage? | A bucket or file server from your list (komando list kind:storage). Add one first with komando storage s3 add. |  | choices,check
@@ -2630,7 +2590,7 @@ title: Save a sftp storage under a short name
 ### komando storage sftp edit
 title: Change a saved sftp storage (only the flags you pass change)
 - arg0 | Name | Which storage? | A storage from your list. Add one first: komando storage sftp add. |  | choices,check
-- flag:url | --url | New address (URL)? | Like the one you added it with, without the password. Leave empty to keep it. | postgres://app@10.0.0.5:5432/shop | optional,check
+- flag:url | --url | New address (URL)? | Like the one you added it with, without the password. Leave empty to keep it. |  | optional,check
 - flag:ask-password | --ask-password | Change the password? | Yes makes the command ask for it, hidden, when it runs. It is saved as a saved password, never on the command line. |  | default,choices
 - flag:protected | --protected | Can a mistake on it hurt real users or real data? | Yes means komando asks you before every change there, also changes an AI agent wants to make. No takes that away. |  | optional,choices
 - flag:via | --via | Reach it through which server or VPN? | The name of a server or VPN in your list, when it only answers inside that network. Leave empty to keep how it is reached now. | bastion | optional,free,choices
@@ -2652,33 +2612,31 @@ title: List the saved sftp storages
 title: Files and folders of sftp storage
 ### komando storage sftp object create
 title: Make a folder in a sftp storage
-- arg0 | Name | Which file storage? | A bucket or file server from your list (komando list kind:storage). Add one first with komando storage s3 add. |  | choices,check
+- arg0 | Name | Which file storage? | A bucket or file server from your list (komando list kind:storage). Add one first with komando storage sftp add. |  | choices,check
 - arg1 | Path | Which folder should be made? | Its path inside the storage; missing folders on the way are made too. | reports/2026 | check
 ### komando storage sftp object delete
 title: Delete objects from a sftp storage
-- arg0 | Name | Which file storage? | A bucket or file server from your list (komando list kind:storage). Add one first with komando storage s3 add. |  | choices,check
+- arg0 | Name | Which file storage? | A bucket or file server from your list (komando list kind:storage). Add one first with komando storage sftp add. |  | choices,check
 - arg1 | Object | Which files to delete? (several: separate them with spaces) | Exact names as object list shows them. Empty to delete a whole folder with the next question. Deleted files cannot be brought back: try it first. | tmp/old.sql.gz | optional,check
 - flag:prefix | --prefix | Delete everything in a folder? | Empty when you named the files above. A folder ends in /, like daily/. | daily/ | optional,check
 - flag:older-than | --older-than | Only files older than? | With a folder: newer ones are kept. Like 30d (days) or 12h (hours). | 30d | optional,check
-- flag:all-versions | --all-versions | S3: also remove every old version and delete marker |  |  | advanced,default,choices
 - flag:max-remove | --max-remove | Refuse when more than this many objects would be removed |  |  | optional,advanced,default,check
 ### komando storage sftp object list
 title: List the objects under a folder of a sftp storage
-- arg0 | Name | Which file storage? | A bucket or file server from your list (komando list kind:storage). Add one first with komando storage s3 add. |  | choices,check
+- arg0 | Name | Which file storage? | A bucket or file server from your list (komando list kind:storage). Add one first with komando storage sftp add. |  | choices,check
 - arg1 | Prefix | Which folder inside it? | Empty lists the top. A folder ends in /, like db/2026-11/. | db/ | optional,check
 - flag:recursive | --recursive | List everything below it too, not only one level? | Include everything below the prefix, not just one level |  | default,choices
-- flag:all-versions | --all-versions | S3: every version and delete marker under the prefix |  |  | advanced,default,choices
 - flag:limit | --limit | The most entries to show |  |  | optional,advanced,default,check
 ### komando storage sftp object move
 title: Move or rename an object in a sftp storage
-- arg0 | Name | Which file storage? | A bucket or file server from your list (komando list kind:storage). Add one first with komando storage s3 add. |  | choices,check
-- arg1 | Src | Which file (or folder) do you want to move or rename? | Its name inside the storage, as object list shows it. On S3, Google Cloud and Azure only one file at a time. | db/old.sql.gz | check
+- arg0 | Name | Which file storage? | A bucket or file server from your list (komando list kind:storage). Add one first with komando storage sftp add. |  | choices,check
+- arg1 | Src | Which file (or folder) do you want to move or rename? | Its name inside the storage, as object list shows it. | db/old.sql.gz | check
 - arg2 | Dst | Where to? (the new name) | A new name, or a folder ending in / to move it into with its own name. | archive/ | optional,check
 - flag:overwrite | --overwrite | Replace a file that is already there? | Replace a file already at DST (never a folder) |  | default,choices
 - flag:mode | --mode | Change its permissions instead? (as a number) | Like 0644 or 0750. Then the file is not moved. | 0640 | optional,check
 ### komando storage sftp object read
 title: Show the text of an object in a sftp storage
-- arg0 | Name | Which file storage? | A bucket or file server from your list (komando list kind:storage). Add one first with komando storage s3 add. |  | choices,check
+- arg0 | Name | Which file storage? | A bucket or file server from your list (komando list kind:storage). Add one first with komando storage sftp add. |  | choices,check
 - arg1 | Object | Which file? | Its name inside the storage, as object list shows it. | logs/app.log | check
 - flag:tail | --tail | Show only the last how many lines? | Empty shows the whole file, up to 1 MiB. | 50 | optional,check
 - flag:head | --head | Only the first N lines |  |  | optional,advanced,check
@@ -2718,7 +2676,7 @@ title: Save a smb storage under a short name
 ### komando storage smb edit
 title: Change a saved smb storage (only the flags you pass change)
 - arg0 | Name | Which storage? | A storage from your list. Add one first: komando storage smb add. |  | choices,check
-- flag:url | --url | New address (URL)? | Like the one you added it with, without the password. Leave empty to keep it. | postgres://app@10.0.0.5:5432/shop | optional,check
+- flag:url | --url | New address (URL)? | Like the one you added it with, without the password. Leave empty to keep it. |  | optional,check
 - flag:ask-password | --ask-password | Change the password? | Yes makes the command ask for it, hidden, when it runs. It is saved as a saved password, never on the command line. |  | default,choices
 - flag:protected | --protected | Can a mistake on it hurt real users or real data? | Yes means komando asks you before every change there, also changes an AI agent wants to make. No takes that away. |  | optional,choices
 - flag:via | --via | Reach it through which server or VPN? | The name of a server or VPN in your list, when it only answers inside that network. Leave empty to keep how it is reached now. | bastion | optional,free,choices
@@ -2740,33 +2698,30 @@ title: List the saved smb storages
 title: Files and folders of smb storage
 ### komando storage smb object create
 title: Make a folder in a smb storage
-- arg0 | Name | Which file storage? | A bucket or file server from your list (komando list kind:storage). Add one first with komando storage s3 add. |  | choices,check
+- arg0 | Name | Which file storage? | A bucket or file server from your list (komando list kind:storage). Add one first with komando storage smb add. |  | choices,check
 - arg1 | Path | Which folder should be made? | Its path inside the storage; missing folders on the way are made too. | reports/2026 | check
 ### komando storage smb object delete
 title: Delete objects from a smb storage
-- arg0 | Name | Which file storage? | A bucket or file server from your list (komando list kind:storage). Add one first with komando storage s3 add. |  | choices,check
+- arg0 | Name | Which file storage? | A bucket or file server from your list (komando list kind:storage). Add one first with komando storage smb add. |  | choices,check
 - arg1 | Object | Which files to delete? (several: separate them with spaces) | Exact names as object list shows them. Empty to delete a whole folder with the next question. Deleted files cannot be brought back: try it first. | tmp/old.sql.gz | optional,check
 - flag:prefix | --prefix | Delete everything in a folder? | Empty when you named the files above. A folder ends in /, like daily/. | daily/ | optional,check
 - flag:older-than | --older-than | Only files older than? | With a folder: newer ones are kept. Like 30d (days) or 12h (hours). | 30d | optional,check
-- flag:all-versions | --all-versions | S3: also remove every old version and delete marker |  |  | advanced,default,choices
 - flag:max-remove | --max-remove | Refuse when more than this many objects would be removed |  |  | optional,advanced,default,check
 ### komando storage smb object list
 title: List the objects under a folder of a smb storage
-- arg0 | Name | Which file storage? | A bucket or file server from your list (komando list kind:storage). Add one first with komando storage s3 add. |  | choices,check
+- arg0 | Name | Which file storage? | A bucket or file server from your list (komando list kind:storage). Add one first with komando storage smb add. |  | choices,check
 - arg1 | Prefix | Which folder inside it? | Empty lists the top. A folder ends in /, like db/2026-11/. | db/ | optional,check
 - flag:recursive | --recursive | List everything below it too, not only one level? | Include everything below the prefix, not just one level |  | default,choices
-- flag:all-versions | --all-versions | S3: every version and delete marker under the prefix |  |  | advanced,default,choices
 - flag:limit | --limit | The most entries to show |  |  | optional,advanced,default,check
 ### komando storage smb object move
 title: Move or rename an object in a smb storage
-- arg0 | Name | Which file storage? | A bucket or file server from your list (komando list kind:storage). Add one first with komando storage s3 add. |  | choices,check
-- arg1 | Src | Which file (or folder) do you want to move or rename? | Its name inside the storage, as object list shows it. On S3, Google Cloud and Azure only one file at a time. | db/old.sql.gz | check
+- arg0 | Name | Which file storage? | A bucket or file server from your list (komando list kind:storage). Add one first with komando storage smb add. |  | choices,check
+- arg1 | Src | Which file (or folder) do you want to move or rename? | Its name inside the storage, as object list shows it. | db/old.sql.gz | check
 - arg2 | Dst | Where to? (the new name) | A new name, or a folder ending in / to move it into with its own name. | archive/ | optional,check
 - flag:overwrite | --overwrite | Replace a file that is already there? | Replace a file already at DST (never a folder) |  | default,choices
-- flag:mode | --mode | Change the mode of PATH, as chmod does (SFTP only); no DST then |  |  | optional,advanced,check
 ### komando storage smb object read
 title: Show the text of an object in a smb storage
-- arg0 | Name | Which file storage? | A bucket or file server from your list (komando list kind:storage). Add one first with komando storage s3 add. |  | choices,check
+- arg0 | Name | Which file storage? | A bucket or file server from your list (komando list kind:storage). Add one first with komando storage smb add. |  | choices,check
 - arg1 | Object | Which file? | Its name inside the storage, as object list shows it. | logs/app.log | check
 - flag:tail | --tail | Show only the last how many lines? | Empty shows the whole file, up to 1 MiB. | 50 | optional,check
 - flag:head | --head | Only the first N lines |  |  | optional,advanced,check
@@ -2806,7 +2761,7 @@ title: Save a webdav storage under a short name
 ### komando storage webdav edit
 title: Change a saved webdav storage (only the flags you pass change)
 - arg0 | Name | Which storage? | A storage from your list. Add one first: komando storage webdav add. |  | choices,check
-- flag:url | --url | New address (URL)? | Like the one you added it with, without the password. Leave empty to keep it. | postgres://app@10.0.0.5:5432/shop | optional,check
+- flag:url | --url | New address (URL)? | Like the one you added it with, without the password. Leave empty to keep it. |  | optional,check
 - flag:ask-password | --ask-password | Change the password? | Yes makes the command ask for it, hidden, when it runs. It is saved as a saved password, never on the command line. |  | default,choices
 - flag:protected | --protected | Can a mistake on it hurt real users or real data? | Yes means komando asks you before every change there, also changes an AI agent wants to make. No takes that away. |  | optional,choices
 - flag:via | --via | Reach it through which server or VPN? | The name of a server or VPN in your list, when it only answers inside that network. Leave empty to keep how it is reached now. | bastion | optional,free,choices
@@ -2828,33 +2783,30 @@ title: List the saved webdav storages
 title: Files and folders of webdav storage
 ### komando storage webdav object create
 title: Make a folder in a webdav storage
-- arg0 | Name | Which file storage? | A bucket or file server from your list (komando list kind:storage). Add one first with komando storage s3 add. |  | choices,check
+- arg0 | Name | Which file storage? | A bucket or file server from your list (komando list kind:storage). Add one first with komando storage webdav add. |  | choices,check
 - arg1 | Path | Which folder should be made? | Its path inside the storage; missing folders on the way are made too. | reports/2026 | check
 ### komando storage webdav object delete
 title: Delete objects from a webdav storage
-- arg0 | Name | Which file storage? | A bucket or file server from your list (komando list kind:storage). Add one first with komando storage s3 add. |  | choices,check
+- arg0 | Name | Which file storage? | A bucket or file server from your list (komando list kind:storage). Add one first with komando storage webdav add. |  | choices,check
 - arg1 | Object | Which files to delete? (several: separate them with spaces) | Exact names as object list shows them. Empty to delete a whole folder with the next question. Deleted files cannot be brought back: try it first. | tmp/old.sql.gz | optional,check
 - flag:prefix | --prefix | Delete everything in a folder? | Empty when you named the files above. A folder ends in /, like daily/. | daily/ | optional,check
 - flag:older-than | --older-than | Only files older than? | With a folder: newer ones are kept. Like 30d (days) or 12h (hours). | 30d | optional,check
-- flag:all-versions | --all-versions | S3: also remove every old version and delete marker |  |  | advanced,default,choices
 - flag:max-remove | --max-remove | Refuse when more than this many objects would be removed |  |  | optional,advanced,default,check
 ### komando storage webdav object list
 title: List the objects under a folder of a webdav storage
-- arg0 | Name | Which file storage? | A bucket or file server from your list (komando list kind:storage). Add one first with komando storage s3 add. |  | choices,check
+- arg0 | Name | Which file storage? | A bucket or file server from your list (komando list kind:storage). Add one first with komando storage webdav add. |  | choices,check
 - arg1 | Prefix | Which folder inside it? | Empty lists the top. A folder ends in /, like db/2026-11/. | db/ | optional,check
 - flag:recursive | --recursive | List everything below it too, not only one level? | Include everything below the prefix, not just one level |  | default,choices
-- flag:all-versions | --all-versions | S3: every version and delete marker under the prefix |  |  | advanced,default,choices
 - flag:limit | --limit | The most entries to show |  |  | optional,advanced,default,check
 ### komando storage webdav object move
 title: Move or rename an object in a webdav storage
-- arg0 | Name | Which file storage? | A bucket or file server from your list (komando list kind:storage). Add one first with komando storage s3 add. |  | choices,check
-- arg1 | Src | Which file (or folder) do you want to move or rename? | Its name inside the storage, as object list shows it. On S3, Google Cloud and Azure only one file at a time. | db/old.sql.gz | check
+- arg0 | Name | Which file storage? | A bucket or file server from your list (komando list kind:storage). Add one first with komando storage webdav add. |  | choices,check
+- arg1 | Src | Which file (or folder) do you want to move or rename? | Its name inside the storage, as object list shows it. | db/old.sql.gz | check
 - arg2 | Dst | Where to? (the new name) | A new name, or a folder ending in / to move it into with its own name. | archive/ | optional,check
 - flag:overwrite | --overwrite | Replace a file that is already there? | Replace a file already at DST (never a folder) |  | default,choices
-- flag:mode | --mode | Change the mode of PATH, as chmod does (SFTP only); no DST then |  |  | optional,advanced,check
 ### komando storage webdav object read
 title: Show the text of an object in a webdav storage
-- arg0 | Name | Which file storage? | A bucket or file server from your list (komando list kind:storage). Add one first with komando storage s3 add. |  | choices,check
+- arg0 | Name | Which file storage? | A bucket or file server from your list (komando list kind:storage). Add one first with komando storage webdav add. |  | choices,check
 - arg1 | Object | Which file? | Its name inside the storage, as object list shows it. | logs/app.log | check
 - flag:tail | --tail | Show only the last how many lines? | Empty shows the whole file, up to 1 MiB. | 50 | optional,check
 - flag:head | --head | Only the first N lines |  |  | optional,advanced,check
@@ -3141,13 +3093,13 @@ title: Save an IKEv2 VPN under a short name
 - flag:check | --check | Host:port reachable only through this VPN (start and test connect to it) |  |  | optional,advanced,check
 - flag:credential | --credential | The credential holding the login password |  |  | optional,advanced,check
 - flag:group | --group | Put it in these groups |  |  | optional,advanced,check
-- flag:id | --id | The group name (IPsec) or your identity (IKEv2; default: --user) |  |  | optional,advanced,check
+- flag:id | --id | Your identity (default: --user) |  |  | optional,advanced,check
 - flag:label | --label | Label KEY=VALUE |  |  | optional,advanced,check
 - flag:mfa | --mfa | A person answers the second factor at each connect |  |  | advanced,default,choices
 - flag:notes | --notes | Free-form notes, shown to people and agents |  |  | optional,advanced,check
 - flag:overwrite | --overwrite | Replace an entry that has the same name |  |  | advanced,default,choices
 - flag:protected | --protected | Changes need a person's yes |  |  | advanced,default,choices
-- flag:psk-credential | --psk-credential | The credential holding the pre-shared key (IPsec: the group password) |  |  | optional,advanced,check
+- flag:psk-credential | --psk-credential | The credential holding the pre-shared key |  |  | optional,advanced,check
 - flag:remote-id | --remote-id | The server's identity, if not its --server name |  |  | optional,advanced,check
 - flag:server | --server | The VPN server (host or host:port) |  |  | optional,advanced,check
 - flag:tag | --tag | Tags, like prod |  |  | optional,advanced,check
@@ -3162,11 +3114,11 @@ title: Change saved IKEv2 VPNs (only the flags you give)
 - flag:add-group | --add-group | Put it in these groups |  |  | optional,advanced,check
 - flag:add-tag | --add-tag | Add these tags |  |  | optional,advanced,check
 - flag:ca | --ca | The CA certificate (PEM) that signed the server's certificate, if not a public one |  |  | optional,advanced,check
-- flag:id | --id | The group name (IPsec) or your identity (IKEv2; default: --user) |  |  | optional,advanced,check
+- flag:id | --id | Your identity (default: --user) |  |  | optional,advanced,check
 - flag:label | --label | Label KEY=VALUE |  |  | optional,advanced,check
 - flag:mfa | --mfa | A person answers the second factor at each connect |  |  | advanced,default,choices
 - flag:protected | --protected | Changes need a person's yes |  |  | advanced,default,choices
-- flag:psk-credential | --psk-credential | The credential holding the pre-shared key (IPsec: the group password) |  |  | optional,advanced,check
+- flag:psk-credential | --psk-credential | The credential holding the pre-shared key |  |  | optional,advanced,check
 - flag:remote-id | --remote-id | The server's identity, if not its --server name |  |  | optional,advanced,check
 - flag:rm-group | --rm-group | Take it out of these groups |  |  | optional,advanced,check
 - flag:rm-tag | --rm-tag | Remove these tags |  |  | optional,advanced,check
@@ -3210,14 +3162,14 @@ title: Save a Cisco IPsec VPN under a short name
 - flag:check | --check | Host:port reachable only through this VPN (start and test connect to it) |  |  | optional,advanced,check
 - flag:credential | --credential | The credential holding the login password |  |  | optional,advanced,check
 - flag:group | --group | Put it in these groups |  |  | optional,advanced,check
-- flag:id | --id | The group name (IPsec) or your identity (IKEv2; default: --user) |  |  | optional,advanced,check
+- flag:id | --id | The group name |  |  | optional,advanced,check
 - flag:label | --label | Label KEY=VALUE |  |  | optional,advanced,check
 - flag:legacy-crypto | --legacy-crypto | Also offer 3DES and DH groups 2 and 5, for old servers (weak; needs a person's yes) |  |  | advanced,default,choices
 - flag:mfa | --mfa | A person answers the second factor at each connect |  |  | advanced,default,choices
 - flag:notes | --notes | Free-form notes, shown to people and agents |  |  | optional,advanced,check
 - flag:overwrite | --overwrite | Replace an entry that has the same name |  |  | advanced,default,choices
 - flag:protected | --protected | Changes need a person's yes |  |  | advanced,default,choices
-- flag:psk-credential | --psk-credential | The credential holding the pre-shared key (IPsec: the group password) |  |  | optional,advanced,check
+- flag:psk-credential | --psk-credential | The credential holding the pre-shared key (the group password) |  |  | optional,advanced,check
 - flag:server | --server | The VPN server (host or host:port) |  |  | optional,advanced,check
 - flag:tag | --tag | Tags, like prod |  |  | optional,advanced,check
 - flag:user | --user | User name for the VPN login |  |  | optional,advanced,check
@@ -3230,12 +3182,12 @@ title: Change saved Cisco IPsec VPNs (only the flags you give)
 - flag:notes | --notes | Notes about this VPN? | Anything to remember. Leave empty to keep them. | office in Jakarta, ask Budi for access | optional,check
 - flag:add-group | --add-group | Put it in these groups |  |  | optional,advanced,check
 - flag:add-tag | --add-tag | Add these tags |  |  | optional,advanced,check
-- flag:id | --id | The group name (IPsec) or your identity (IKEv2; default: --user) |  |  | optional,advanced,check
+- flag:id | --id | The group name |  |  | optional,advanced,check
 - flag:label | --label | Label KEY=VALUE |  |  | optional,advanced,check
 - flag:legacy-crypto | --legacy-crypto | Also offer 3DES and DH groups 2 and 5, for old servers (weak; needs a person's yes) |  |  | advanced,default,choices
 - flag:mfa | --mfa | A person answers the second factor at each connect |  |  | advanced,default,choices
 - flag:protected | --protected | Changes need a person's yes |  |  | advanced,default,choices
-- flag:psk-credential | --psk-credential | The credential holding the pre-shared key (IPsec: the group password) |  |  | optional,advanced,check
+- flag:psk-credential | --psk-credential | The credential holding the pre-shared key (the group password) |  |  | optional,advanced,check
 - flag:rm-group | --rm-group | Take it out of these groups |  |  | optional,advanced,check
 - flag:rm-tag | --rm-tag | Remove these tags |  |  | optional,advanced,check
 - flag:server | --server | The VPN server (host or host:port) |  |  | optional,advanced,check
@@ -3285,7 +3237,7 @@ title: Save an L2TP/IPsec VPN under a short name
 - flag:notes | --notes | Free-form notes, shown to people and agents |  |  | optional,advanced,check
 - flag:overwrite | --overwrite | Replace an entry that has the same name |  |  | advanced,default,choices
 - flag:protected | --protected | Changes need a person's yes |  |  | advanced,default,choices
-- flag:psk-credential | --psk-credential | The credential holding the pre-shared key (IPsec: the group password) |  |  | optional,advanced,check
+- flag:psk-credential | --psk-credential | The credential holding the pre-shared key |  |  | optional,advanced,check
 - flag:server | --server | The VPN server (host or host:port) |  |  | optional,advanced,check
 - flag:tag | --tag | Tags, like prod |  |  | optional,advanced,check
 - flag:user | --user | User name for the VPN login |  |  | optional,advanced,check
@@ -3303,7 +3255,7 @@ title: Change saved L2TP/IPsec VPNs (only the flags you give)
 - flag:legacy-crypto | --legacy-crypto | Also offer 3DES and DH groups 2 and 5, for old servers (weak; needs a person's yes) |  |  | advanced,default,choices
 - flag:mfa | --mfa | A person answers the second factor at each connect |  |  | advanced,default,choices
 - flag:protected | --protected | Changes need a person's yes |  |  | advanced,default,choices
-- flag:psk-credential | --psk-credential | The credential holding the pre-shared key (IPsec: the group password) |  |  | optional,advanced,check
+- flag:psk-credential | --psk-credential | The credential holding the pre-shared key |  |  | optional,advanced,check
 - flag:rm-group | --rm-group | Take it out of these groups |  |  | optional,advanced,check
 - flag:rm-tag | --rm-tag | Remove these tags |  |  | optional,advanced,check
 - flag:server | --server | The VPN server (host or host:port) |  |  | optional,advanced,check
@@ -3532,7 +3484,7 @@ title: Save a SOCKS proxy under a short name
 - flag:notes | --notes | Free-form notes, shown to people and agents |  |  | optional,advanced,check
 - flag:overwrite | --overwrite | Replace an entry that has the same name |  |  | advanced,default,choices
 - flag:protected | --protected | Changes need a person's yes |  |  | advanced,default,choices
-- flag:proxy-address | --proxy-address | Host:port of the proxy; an HTTP proxy also takes http(s)://host:port |  |  | optional,advanced,check
+- flag:proxy-address | --proxy-address | Host:port of the proxy |  |  | optional,advanced,check
 - flag:tag | --tag | Tags, like prod |  |  | optional,advanced,check
 - flag:user | --user | User name for the VPN login |  |  | optional,advanced,check
 ### komando vpn socks edit
@@ -3547,7 +3499,7 @@ title: Change saved SOCKS proxies (only the flags you give)
 - flag:label | --label | Label KEY=VALUE |  |  | optional,advanced,check
 - flag:mfa | --mfa | A person answers the second factor at each connect |  |  | advanced,default,choices
 - flag:protected | --protected | Changes need a person's yes |  |  | advanced,default,choices
-- flag:proxy-address | --proxy-address | Host:port of the proxy; an HTTP proxy also takes http(s)://host:port |  |  | optional,advanced,check
+- flag:proxy-address | --proxy-address | Host:port of the proxy |  |  | optional,advanced,check
 - flag:rm-group | --rm-group | Take it out of these groups |  |  | optional,advanced,check
 - flag:rm-tag | --rm-tag | Remove these tags |  |  | optional,advanced,check
 - flag:unset | --unset | Clear these settings: check, user, credential, notes |  |  | optional,advanced,check
@@ -3748,22 +3700,30 @@ title: Check that a saved WireGuard VPN connects
 - arg0 | Target (VPNs) | Which VPN should be tested? | komando connects through it and says whether it works. |  | choices,check
 - flag:wait | --wait | Keep trying for how long? | Like 30s or 5m: it tests again every few seconds until it works. Leave empty to test once. | 5m | optional,check
 - flag:end | --end | End the session a person's login keeps open |  |  | advanced,default,choices
-### add form: Server / Server
+### add form: Server / Server over SSH
 title: Add a server
 - name | Name | What do you want to call this server? | A short name you type later, like komando test web1. Letters, digits, dot, dash, underscore. | web1 | check
 - address | Address | What is the server's address? | Its IP address or host name, from your hosting panel or cloud console. | 203.0.113.20 or vps.example.com | addr,check
 - user | User | Which user do you log in as? | The login name on the server. Many VPS use root; Ubuntu cloud servers use ubuntu; Windows uses Administrator, or user@domain for a domain user. | root | default,check
-- os | System | What does the server run? | Windows servers run commands in PowerShell; everything else is treated like Linux. |  | default,choices
-- transport | Connection | How does komando reach this Windows server? | Not sure? Ask whoever runs it. WinRM is often on already, as Ansible uses it; OpenSSH also gives shell and tunnels. |  | default,choices,show
-- port | Port | Which SSH port does it use? | Almost always 22. Change it only if your provider gave you another number. |  | default,show,check
-- winrmtls | Encryption | How does WinRM encrypt the connection? | Pick the first unless komando test says the certificate is not trusted. A certificate from your company's CA: keep the first and see https://github.com/sgnd/komando/blob/main/docs/features/windows.md. |  | default,choices,show
-- winrmport | Port | Which WinRM port does it use? | Almost always 5986 for HTTPS and 5985 for HTTP. |  | default,show,check
-- login | Login | How do you log in? | Not sure? Pick the first: komando tries your keys and asks for a password if none works. |  | default,choices,show
+- os | System | What does the server run? | komando runs commands in PowerShell on Windows and in a shell on everything else. |  | default,choices
+- port | Port | Which SSH port does it use? | Almost always 22. Change it only if your provider gave you another number. |  | default,check
+- login | Login | How do you log in? | Not sure? Pick the first: komando tries your keys and asks for a password if none works. |  | default,choices
 - identity | Key file | Where is the key file? | The private key file, often ending in .pem. Not the .pub file. | ~/Downloads/my-vps.pem | show,check
 - key | Key | Which of your komando keys? |  |  | choices,show
 - protected | Production | Can a mistake on this server hurt real users or real data? | Production: komando asks you before every change, and an AI agent needs your yes in a window. |  | default,choices
 - via | Jump host | Through another server (a jump host)? | Pick a server or VPN when this server only answers from inside that network. |  | advanced,default,choices
-- code | One-time code | Does it also ask for a one-time code when you log in? | A 6-digit code from an app like Google Authenticator. Most servers do not. |  | advanced,default,choices,show
+- code | One-time code | Does it also ask for a one-time code when you log in? | A 6-digit code from an app like Google Authenticator. Most servers do not. |  | advanced,default,choices
+- group | Group | Put it in a group? | A group lets one command reach many, like komando test @web. Empty for none. | web | optional,advanced,check
+- notes | Notes | Any notes for later? | Free text, shown in komando show and to AI agents. Never put a password here. |  | optional,advanced
+### add form: Server / Windows server over WinRM
+title: Add a Windows server
+- name | Name | What do you want to call this server? | A short name you type later, like komando test win1. Letters, digits, dot, dash, underscore. | win1 | check
+- address | Address | What is the server's address? | Its IP address or host name, from your hosting panel or cloud console. | 203.0.113.20 or vps.example.com | addr,check
+- user | User | Which user do you log in as? | The Windows login name: Administrator, or user@domain for a domain user. | Administrator | default,check
+- winrmtls | Encryption | How does WinRM encrypt the connection? | Pick the first unless komando test says the certificate is not trusted. A certificate from your company's CA: keep the first and see https://github.com/sgnd/komando/blob/main/docs/features/windows.md. |  | default,choices
+- winrmport | Port | Which WinRM port does it use? | Almost always 5986 for HTTPS and 5985 for HTTP. |  | default,check
+- protected | Production | Can a mistake on this server hurt real users or real data? | Production: komando asks you before every change, and an AI agent needs your yes in a window. |  | default,choices
+- via | Jump host | Through another server (a jump host)? | Pick a server or VPN when this server only answers from inside that network. |  | advanced,default,choices
 - group | Group | Put it in a group? | A group lets one command reach many, like komando test @web. Empty for none. | web | optional,advanced,check
 - notes | Notes | Any notes for later? | Free text, shown in komando show and to AI agents. Never put a password here. |  | optional,advanced
 ### add form: Databases / PostgreSQL
@@ -4051,7 +4011,7 @@ title: Add an FTP file server
 - name | Name | What do you want to call this file server? | A short name you type later, like komando test site. Letters, digits, dot, dash, underscore. | site | check
 - host | Address | What is the server's address? | The host name or IP address from your hosting panel, without ftp://. | ftp.example.com | addr,check
 - user | User | What is your user name? | The FTP user from your hosting panel; anonymous for a public server. The password is asked hidden when the command runs. | deploy | check
-- encryption | Encryption | Does the server support encryption (FTPS)? | Encryption keeps your password and files private on the way. If SFTP is offered too, prefer it. |  | default,choices
+- encryption | Encryption | Does the server support encryption (FTPS)? | Encryption keeps your password and files private on the way. Pick it when the server offers it. |  | default,choices
 - plain | Plain FTP | Send your password and files unencrypted? | Anyone on the network between you and the server can read them. Use it only when the server offers nothing else. |  | default,choices,show
 - folder | Folder | Start in a folder inside the server? | Empty for the folder you land in after login. | public_html | optional,check
 - protected | Production | Can a mistake on this file server hurt real users or real data? | Production: komando asks you before every change, and an AI agent needs your yes in a window. |  | default,choices
@@ -4095,17 +4055,14 @@ title: Add a Docker Swarm
 - name | Name | What do you want to call this swarm manager? | A short name you type later, like komando test swarm1. Letters, digits, dot, dash, underscore. | swarm1 | check
 - address | Address | What is the address of a manager server of the swarm? | A server where docker node ls works. Its IP address or host name, from your hosting panel. | 203.0.113.20 or vps.example.com | addr,check
 - user | User | Which user do you log in as? | The login name on the server. Many VPS use root; Ubuntu cloud servers use ubuntu; Windows uses Administrator, or user@domain for a domain user. | root | default,check
-- os | System | What does the server run? | Windows servers run commands in PowerShell; everything else is treated like Linux. |  | default,choices
-- transport | Connection | How does komando reach this Windows server? | Not sure? Ask whoever runs it. WinRM is often on already, as Ansible uses it; OpenSSH also gives shell and tunnels. |  | default,choices,show
-- port | Port | Which SSH port does it use? | Almost always 22. Change it only if your provider gave you another number. |  | default,show,check
-- winrmtls | Encryption | How does WinRM encrypt the connection? | Pick the first unless komando test says the certificate is not trusted. A certificate from your company's CA: keep the first and see https://github.com/sgnd/komando/blob/main/docs/features/windows.md. |  | default,choices,show
-- winrmport | Port | Which WinRM port does it use? | Almost always 5986 for HTTPS and 5985 for HTTP. |  | default,show,check
-- login | Login | How do you log in? | Not sure? Pick the first: komando tries your keys and asks for a password if none works. |  | default,choices,show
+- os | System | What does the server run? | komando runs commands in PowerShell on Windows and in a shell on everything else. |  | default,choices
+- port | Port | Which SSH port does it use? | Almost always 22. Change it only if your provider gave you another number. |  | default,check
+- login | Login | How do you log in? | Not sure? Pick the first: komando tries your keys and asks for a password if none works. |  | default,choices
 - identity | Key file | Where is the key file? | The private key file, often ending in .pem. Not the .pub file. | ~/Downloads/my-vps.pem | show,check
 - key | Key | Which of your komando keys? |  |  | choices,show
 - protected | Production | Can a mistake on this server hurt real users or real data? | Production: komando asks you before every change, and an AI agent needs your yes in a window. |  | default,choices
 - via | Jump host | Through another server (a jump host)? | Pick a server or VPN when this server only answers from inside that network. |  | advanced,default,choices
-- code | One-time code | Does it also ask for a one-time code when you log in? | A 6-digit code from an app like Google Authenticator. Most servers do not. |  | advanced,default,choices,show
+- code | One-time code | Does it also ask for a one-time code when you log in? | A 6-digit code from an app like Google Authenticator. Most servers do not. |  | advanced,default,choices
 - group | Group | Put it in a group? | A group lets one command reach many, like komando test @web. Empty for none. | web | optional,advanced,check
 - notes | Notes | Any notes for later? | Free text, shown in komando show and to AI agents. Never put a password here. |  | optional,advanced
 ### add form: Images (registries) / Docker Hub

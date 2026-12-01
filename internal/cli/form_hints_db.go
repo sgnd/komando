@@ -60,14 +60,21 @@ func databaseVerbHints(p string) map[string]formHint {
 	if p == "postgres" {
 		tableHelp += " Write schema.table."
 	}
+	queryFlags := []formFlag{write,
+		{name: "file", ask: "Or read the " + what + " from which file on this computer?", example: "./migration.sql", local: true,
+			help: "Only when you left the " + what + " empty. A file on this computer."}}
+	var queryHide []string
+	if dbPlaceholder[p] != "" { // MongoDB's commands have none: --arg is not asked
+		queryFlags = append(queryFlags, arg)
+	} else {
+		queryHide = []string{"arg"}
+	}
 	return map[string]formHint{
 		"query": {
 			args: []formArg{conn, {ask: "Which " + what + " should it run? (leave empty to read it from a file)",
 				example: example, help: sqlHelp, need: func(a formAnswers) bool { return a["flag:file"] == "" }}},
-			flags: []formFlag{write,
-				{name: "file", ask: "Or read the " + what + " from which file on this computer?", example: "./migration.sql", local: true,
-					help: "Only when you left the " + what + " empty. A file on this computer."},
-				arg, limit},
+			flags: append(queryFlags, limit),
+			hide:  queryHide,
 		},
 		"shell": {
 			args: []formArg{{ask: "Which database?", pick: "db",

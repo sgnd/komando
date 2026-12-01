@@ -13083,7 +13083,7 @@
         "aliases": [
           "mv"
         ],
-        "example": "  komando storage azblob object move backups old.txt new.txt --dry-run\n  komando storage azblob object move backups old.txt archive/old.txt\n  komando storage azblob object move backups config/app.yml --mode 0640",
+        "example": "  komando storage azblob object move backups old.txt new.txt --dry-run\n  komando storage azblob object move backups old.txt archive/old.txt",
         "flags": [
           {
             "name": "mode",
@@ -13591,7 +13591,7 @@
         "aliases": [
           "mv"
         ],
-        "example": "  komando storage ftp object move backups old.txt new.txt --dry-run\n  komando storage ftp object move backups old.txt archive/old.txt\n  komando storage ftp object move backups config/app.yml --mode 0640",
+        "example": "  komando storage ftp object move backups old.txt new.txt --dry-run\n  komando storage ftp object move backups old.txt archive/old.txt",
         "flags": [
           {
             "name": "mode",
@@ -14105,7 +14105,7 @@
         "aliases": [
           "mv"
         ],
-        "example": "  komando storage gcs object move backups old.txt new.txt --dry-run\n  komando storage gcs object move backups old.txt archive/old.txt\n  komando storage gcs object move backups config/app.yml --mode 0640",
+        "example": "  komando storage gcs object move backups old.txt new.txt --dry-run\n  komando storage gcs object move backups old.txt archive/old.txt",
         "flags": [
           {
             "name": "mode",
@@ -14617,7 +14617,7 @@
         "aliases": [
           "mv"
         ],
-        "example": "  komando storage s3 object move backups old.txt new.txt --dry-run\n  komando storage s3 object move backups old.txt archive/old.txt\n  komando storage s3 object move backups config/app.yml --mode 0640",
+        "example": "  komando storage s3 object move backups old.txt new.txt --dry-run\n  komando storage s3 object move backups old.txt archive/old.txt",
         "flags": [
           {
             "name": "mode",
@@ -15580,7 +15580,7 @@
         "aliases": [
           "mv"
         ],
-        "example": "  komando storage smb object move backups old.txt new.txt --dry-run\n  komando storage smb object move backups old.txt archive/old.txt\n  komando storage smb object move backups config/app.yml --mode 0640",
+        "example": "  komando storage smb object move backups old.txt new.txt --dry-run\n  komando storage smb object move backups old.txt archive/old.txt",
         "flags": [
           {
             "name": "mode",
@@ -16062,7 +16062,7 @@
         "aliases": [
           "mv"
         ],
-        "example": "  komando storage webdav object move backups old.txt new.txt --dry-run\n  komando storage webdav object move backups old.txt archive/old.txt\n  komando storage webdav object move backups config/app.yml --mode 0640",
+        "example": "  komando storage webdav object move backups old.txt new.txt --dry-run\n  komando storage webdav object move backups old.txt archive/old.txt",
         "flags": [
           {
             "name": "mode",
