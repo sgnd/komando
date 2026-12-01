@@ -450,7 +450,7 @@ func checkShellVars(words []string, rline string, depth int) guardDecision {
 	switch base := filepath.Base(prog); {
 	case base == "komando":
 		return checkVarChanges(words[:len(words)-len(args)], depth, placeWatch)
-	case (prog == "" || shellVarBuiltins[base]) && (lineRunsKomando(rline) || komandoRunWord.MatchString(rline)):
+	case (prog == "" || shellVarBuiltins[base]) && komandoInLine(rline):
 		return checkVarChanges(words, depth, placeWatch)
 	case runsKomandoItself(rline, prog, args):
 		// komando run by this program (sh -c 'komando ...', eval, a function
@@ -467,7 +467,7 @@ func runsKomandoItself(rline, prog string, args []string) bool {
 	if slices.ContainsFunc(args, komandoRunWord.MatchString) {
 		return true
 	}
-	return prog != "" && komandoRunWord.MatchString(rline) && (strings.Contains(rline, prog+"()") || strings.Contains(rline, "function "+prog))
+	return prog != "" && (strings.Contains(rline, prog+"()") || strings.Contains(rline, "function "+prog)) && komandoWordInLine(rline)
 }
 
 // komandoRunWord finds komando as a word of its own in a line, also inside

@@ -38,8 +38,22 @@ func TestPTYChild(t *testing.T) {
 		promptable = func(cl *call, f string) bool { return promptGate(f, cl.isAgent(), "", "xterm") }
 	case "agent": // TestMain took the agent variables away
 		os.Setenv("KOMANDO_AGENT", "1")
+	case "agent-above": // no agent variable, an AI agent among the processes above
+		ancestorAgent = func() string { return "Claude Code" }
 	}
-	os.Args = append([]string{"komando"}, strings.Split(args, "\x1f")...)
+	// the interactive mode's switch (off in the program), on or off, in a
+	// window of 80 by 24: a new pty has no size, a terminal window has one,
+	// and the screen needs at least 60 by 12
+	if sw := os.Getenv("KOMANDO_PTY_SCREEN"); sw != "" {
+		interactiveEnabled = func() bool { return sw == "on" }
+		if err := unix.IoctlSetWinsize(int(os.Stdin.Fd()), unix.TIOCSWINSZ, &unix.Winsize{Row: 24, Col: 80}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	os.Args = []string{"komando"}
+	if args != "" { // none: komando alone
+		os.Args = append(os.Args, strings.Split(args, "\x1f")...)
+	}
 	// as in the komando program, its call is the only one running
 	// (TestMain counted tcl in for the other tests)
 	tcl.leave()

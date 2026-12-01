@@ -18,6 +18,9 @@ its highlights; the sections below them give the details. Versions follow
 ### Added
 
 - The menu of the interactive mode, which is not on yet, shows komando's name and what it does above numbered rows, moves by the arrow keys or by a digit, and has one key line that says how to leave (Esc, Ctrl-C).
+- The `prompt_style` setting (`auto`, the default, or `lines`) says how komando asks a person: `lines` keeps the questions one line at a time, which a screen reader reads in order, and `auto` lets the keyboard screen of the interactive mode (not on yet) open where the terminal can carry it. A setting that cannot be read gives lines. No change for anyone today.
+- The interactive mode, which is not on yet, can read the keys of a Windows console: the arrow keys, Enter, Esc, Ctrl-C, digits and window resizes. A console that cannot take escape sequences as input still gets komando's questions as lines.
+- The interactive mode, which is not on yet, opens only for a person at a terminal: an ssh login from a loopback address (`ssh localhost`), a terminal with no `TERM` (outside Windows) and a `TERM` komando does not know keep the line questions.
 - The audit record of a command carries `asked: "lines"` when komando's own questions filled in the line. A line typed in full has no `asked` field.
 
 ### Changed
@@ -38,6 +41,7 @@ its highlights; the sections below them give the details. Versions follow
 
 ### Fixed
 
+- The agent guard checks a long line of many short commands about as fast as in v0.18.1 (within 10 percent): after the hardening of this release it read the whole line again for every command, which took up to three times as long, and a check that is not done in 3 seconds is refused.
 - A restore's private copy of the backup has no name while the restore reads it (Linux, macOS, BSD), and the restore checks every part of the copy against the backup's fingerprint again as it reads it, on every system: another program that writes into the copy stops the restore with `FILE_CHANGED` at that part, and no byte that was not checked reaches the database.
 - On Linux and BSD with kdialog, the approval window's text file is checked before an answer counts: a file another program changed while it was on screen (even one changed back) makes the answer a no. On Linux the file has no name while it is shown; kdialog reads it through a descriptor it inherits. zenity, macOS and Windows do not show the text from a file and are unchanged.
 - komando's run folder (a restore's copy, the approval window's text and lock) is in the account's home folder from the system's user database, on every system: no variable moves it (`HOME`, `USERPROFILE`, `XDG_RUNTIME_DIR`, `XDG_STATE_HOME`, `LOCALAPPDATA`). Linux and BSD: `~/.local/state/komando/run`; Windows: `C:\Users\NAME\AppData\Local\komando\run` (your profile folder); macOS unchanged.

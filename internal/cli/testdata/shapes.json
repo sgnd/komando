@@ -82,6 +82,7 @@
         "mask_personal": "string",
         "max_output_bytes": "number",
         "parallel": "number",
+        "prompt_style": "string",
         "vpn_idle": "string"
       }
     },
@@ -318,6 +319,7 @@
         "mask_personal": "string",
         "max_output_bytes": "string",
         "parallel": "string",
+        "prompt_style": "string",
         "vpn_idle": "string"
       },
       "vpns": []
