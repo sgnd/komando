@@ -41,7 +41,7 @@ var (
 func init() {
 	addFormHints(map[string]formHint{
 		// Tunnels
-		"host ssh tunnel start": {area: "VPNs, logins and tunnels", args: []formArg{{ask: "To which server or conn?", pick: "target", free: true,
+		"host ssh tunnel start": {args: []formArg{{ask: "To which server or conn?", pick: "target", free: true,
 			help: "Pick a conn (a database, a cache) to reach it from this computer, or a server to forward a port through it."}},
 			flags: []formFlag{
 				{name: "port", ask: "Which port on this computer? (for a conn)", example: "15432",
@@ -49,8 +49,8 @@ func init() {
 				{name: "local", ask: "What should it forward? (for a server)", example: "8080:localhost:80",
 					help: "LOCALPORT:ADDRESS:PORT: localhost:8080 here reaches localhost:80 as the server sees it. Leave empty for a conn."},
 			}},
-		"host ssh tunnel list": {area: "VPNs, logins and tunnels"},
-		"host ssh tunnel stop": {area: "VPNs, logins and tunnels", args: []formArg{{ask: "Which tunnels should stop? (leave empty with --all)", pick: "tunnel", free: true,
+		"host ssh tunnel list": {},
+		"host ssh tunnel stop": {args: []formArg{{ask: "Which tunnels should stop? (leave empty with --all)", pick: "tunnel", free: true,
 			help: "Their IDs: `komando host ssh tunnel list` shows them. Several: separate them with spaces."}},
 			flags: []formFlag{{name: "all", ask: "Stop every tunnel instead?"}}},
 

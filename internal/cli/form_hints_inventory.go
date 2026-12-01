@@ -63,7 +63,7 @@ var invHostHints = map[string]formHint{
 	"host ssh edit": {
 		args: []formArg{invServers},
 		flags: []formFlag{
-			{name: "address", ask: "New address?", example: "203.0.113.20",
+			{name: "address", ask: "What is its new address?", example: "203.0.113.20",
 				help: "The server's IP address or host name. Leave empty to keep it."},
 			{name: "user", ask: "New login user?", example: "deploy",
 				help: "The user name you log in with. Leave empty to keep it."},

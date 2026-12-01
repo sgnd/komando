@@ -27,15 +27,19 @@ type formAnswers map[string]string
 
 // formQ is one question.
 type formQ struct {
-	key      string // the answer's key
-	label    string // its short name in the answers and the review ("Address")
-	ask      string // the question ("What is the server's address?")
-	help     string // one dim line under it: what it is, where to find it
-	example  string // shown while nothing is typed: "for example: 10.0.0.5"
-	optional bool   // an empty answer is fine
-	advanced bool   // asked only under More options on the review
-	addr     bool   // a pasted user:password@ is taken out at once
-	free     bool   // with choices: an answer not in the list may be typed
+	key     string // the answer's key
+	label   string // its short name in the answers and the review ("Address")
+	ask     string // the question ("What is the server's address?")
+	help    string // one dim line under it: what it is, where to find it
+	example string // shown while nothing is typed: "for example: 10.0.0.5"
+	// bare: ask is only made from the Use word or the flag's usage (no
+	// hand-written question); usage is the flag's own help text
+	bare     bool
+	usage    string
+	optional bool // an empty answer is fine
+	advanced bool // asked only under More options on the review
+	addr     bool // a pasted user:password@ is taken out at once
+	free     bool // with choices: an answer not in the list may be typed
 	// def is what Enter takes when nothing is typed (nil: nothing)
 	def func(st *store.State, a formAnswers) string
 	// choices makes it a list to pick from instead of a line to type
@@ -521,15 +525,10 @@ func screenAddDefaults(st *store.State, sp formSpec, a formAnswers) formAnswers 
 // reads them with the form's own.
 func screenField(st *store.State, q formQ, leaf capability.Leaf, given formAnswers) interactive.Field {
 	with := func(a interactive.Answers) formAnswers { return withGiven(given, a) }
-	x := interactive.Field{Key: q.key, Ask: q.ask, Help: q.help, Free: q.free, Advanced: q.advanced}
-	if q.example != "" {
-		x.Help = strings.TrimSpace(x.Help + " For example: " + q.example)
-	}
+	x := interactive.Field{Key: q.key, Free: q.free, Advanced: q.advanced}
+	x.Ask, x.Help = screenWords(q, leaf)
 	name, isFlag := strings.CutPrefix(q.key, "flag:")
 	o, hasOpt := leaf.Option(name)
-	if isFlag && hasOpt && o.Ask != "" {
-		x.Ask = o.Ask
-	}
 	if q.def != nil {
 		x.Default = func(a interactive.Answers) string { return q.def(st, with(a)) }
 	}

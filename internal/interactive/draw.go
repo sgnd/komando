@@ -368,12 +368,8 @@ func DrawForm(f *Form, s Style) []string {
 		q = x.Ask
 	}
 	lines = append(lines, term.TruncateWidth(q, w))
-	if f.help {
-		help := x.Help
-		if help == "" {
-			help = "no help for this question"
-		}
-		for _, h := range wrap(help, w-2) {
+	if !f.hideHelp && x.Help != "" { // the reason and the example on first sight; ? hides them
+		for _, h := range wrap(x.Help, w-2) {
 			lines = append(lines, "  "+h)
 		}
 	}

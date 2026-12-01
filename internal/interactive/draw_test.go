@@ -294,7 +294,7 @@ func formStates() map[string]*Form {
 	fkey(def, term.KeyDown)
 	fkey(def, term.KeyEnter)
 
-	return map[string]*Form{"form-start": start, "form-typed": typedSQL, "form-needed": needed, "form-help": help, "form-more": more, "form-default": def}
+	return map[string]*Form{"form-start": start, "form-typed": typedSQL, "form-needed": needed, "form-help-hidden": help, "form-more": more, "form-default": def}
 }
 
 // Each form state at width 80 with colour and at width 60 without.

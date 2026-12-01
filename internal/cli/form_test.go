@@ -141,32 +141,14 @@ func TestFormHintCannotApprove(t *testing.T) {
 	}
 }
 
-// Every command is in an area of formAreas.
-func TestFormEveryCommandHasAnArea(t *testing.T) {
+// Every hint names a command of the tree and flags it has.
+func TestFormHintsNameRealCommands(t *testing.T) {
 	root := newRoot(tcl)
-	var walk func(c *cobra.Command)
-	walk = func(c *cobra.Command) {
-		for _, s := range c.Commands() {
-			walk(s)
-			if s.Runnable() && !s.Hidden && s.Name() != "help" && formAreaOf(s) < 0 {
-				t.Errorf("%s is in no area of formAreas", commandKey(s))
-			}
-		}
-	}
-	walk(root)
 	for p, h := range formHints {
 		c, _, err := root.Find(strings.Fields(p))
 		if err != nil || commandKey(c) != p {
 			t.Errorf("hint for %q: no such command", p)
 			continue
-		}
-		if h.area != "" && !slices.ContainsFunc(formAreas, func(a struct {
-			label, detail string
-			words         []string
-		}) bool {
-			return a.label == h.area
-		}) {
-			t.Errorf("hint for %q: no area %q", p, h.area)
 		}
 		for _, f := range h.flags {
 			if c.Flags().Lookup(f.name) == nil {
