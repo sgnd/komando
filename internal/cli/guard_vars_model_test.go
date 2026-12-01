@@ -88,7 +88,8 @@ var varsModelRows = []varsModelRow{
 	{`export X=/tmp; export -n X; bash -c 'rm -rf ~/"$X"'`, "empty", true},
 	{`X=/tmp; false && export X; bash -c 'rm -rf ~/"$X"'`, "empty", true},
 	{`X=/tmp; bash -c "rm -rf ~/$X"`, "/tmp", true},
-	{`D=/tmp; D=~/.ssh bash -c "rm -rf $D/x"`, "/tmp", true},
+	// the values in front of a -c shell are not its handed text's
+	{`D=/tmp; D=~/.ssh bash -c "rm -rf $D/x"`, "/tmp", false},
 	{`X=build; bash -c 'mkdir -p "$X"; rm -rf "$X"'`, "empty", false},
 	{`X=/tmp; echo 'rm -rf ~/$X' | bash`, "empty", true},
 	{"X=/tmp; bash <<'E'\nrm -rf ~/\"$X\"\nE", "empty", true},

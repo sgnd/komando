@@ -184,10 +184,14 @@ func prefixVars(cl *call, words []string, vars lineVars, home, cwd string) map[s
 
 // addShellPrefix adds to v (handedContext's inFront) the values the
 // NAME=value words of words give a program that runs a script now
-// (runsScriptNow) they stand in front of.
+// (runsScriptNow) and reads it from its input, which they stand in front
+// of.
 func (v lineVars) addShellPrefix(cl *call, words []string, vars lineVars, home, cwd string) {
 	if runs, _, _ := vars.runsScriptNow(cl, words, home, cwd); !runs {
 		return
+	}
+	if _, args := program(words); !interactiveShell(args) {
+		return // a -c text is read with the child's values where it stands
 	}
 	for name, vals := range prefixVars(cl, words, vars, home, cwd) {
 		if old, ok := v[name]; ok && (old == nil || vals == nil) {
