@@ -41,3 +41,18 @@ func TestGuardWholeLineReadsAreMadeOnce(t *testing.T) {
 		}
 	}
 }
+
+// A command whose program is a function the line defines asks whether the
+// line names komando as a word (runsKomandoItself): that read of the whole
+// line is made once too, for one call of the function and for 700.
+func TestGuardFunctionCallsReadTheLineOnce(t *testing.T) {
+	home, _ := guardLineHome(t)
+	for _, def := range []string{"f() { echo a; }; ", "function f { echo a; }; "} {
+		for _, tail := range []string{"echo komando", "komando version"} {
+			one, many := lineScans(t, home, def+"f; "+tail), lineScans(t, home, def+strings.Repeat("f; ", 700)+tail)
+			if one != many {
+				t.Errorf("%q then %q: %d reads of the line for one call, %d for 700: want the same", def, tail, one, many)
+			}
+		}
+	}
+}
