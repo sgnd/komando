@@ -46,7 +46,7 @@ func redirectWords(seg string, words []string) ([]string, []bool) {
 // program's index (-1 for none), the wrapper options the guard does not
 // know, the folder a wrapper runs the program in when chdir is set (env -C
 // DIR, sudo -D DIR; lostDir or "" when the guard cannot read it), and where
-// the NAME=value words stand (the model in guard_child_vars.go): assigns
+// the NAME=value words stand (the model in guard_shell_text.go): assigns
 // are the ones the program gets as variables (in front of it, after the
 // keyword time, env's and sudo's own; never an option's value or the word
 // a wrapper runs), unsure those of them where shells differ (after zsh's

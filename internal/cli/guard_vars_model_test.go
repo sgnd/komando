@@ -6,7 +6,7 @@ import (
 )
 
 // varsModelRow is one line of the guard's model of variables
-// (guard_child_vars.go): the value its last use of the variable sees in
+// (guard_shell_text.go): the value its last use of the variable sees in
 // bash (and in sh or zsh where they differ), and whether the guard refuses
 // the line. A use rm -rf ~/"$X" removes the home when X is empty.
 type varsModelRow struct {
