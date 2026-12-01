@@ -325,7 +325,7 @@ var (
 // dockerChange is a docker call that changes something: the verbs docker
 // has for starting, stopping, removing, pulling or building, and the
 // prune of each object. A Read text holds none of them.
-var dockerChange = regexp.MustCompile(`(^|[\s;&|(])docker\s+(-\S+\s+)*(` +
+var dockerChange = regexp.MustCompile(`(^|[\s;&|(])docker((\s+(-H|--host|-c|--context|--config|-l|--log-level|--tlscacert|--tlscert|--tlskey)(\s+|=)\S+)|(\s+-\S+))*\s+(` +
 	`(rm|rmi|kill|stop|start|restart|pause|unpause|prune|pull|push|run|exec|create|build|commit|cp|tag|load|save|import|update|rename|attach|login|logout|compose|swarm|service|stack|plugin)` +
 	`|((container|image|volume|network|builder|system|buildx)\s+(rm|prune|create|pull|push|build|stop|start|restart|kill|run|exec|connect|disconnect)))\b`)
 
