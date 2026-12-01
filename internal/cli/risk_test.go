@@ -188,8 +188,8 @@ func TestRiskPersonGains(t *testing.T) {
 	if r := riskOfLine(strings.Fields("group remove big")); r.bulk == "" {
 		t.Errorf("group remove GROUP: no bulk confirm")
 	}
-	if r := riskOfLine(strings.Fields("logs web1")); r.tier != tierRead {
-		t.Errorf("logs: %s", r.tier)
+	if r := riskOfLine(strings.Fields("host ssh list")); r.tier != tierRead {
+		t.Errorf("host ssh list: %s", r.tier)
 	}
 }
 

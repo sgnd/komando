@@ -352,7 +352,7 @@ func TestGateLocalTargets(t *testing.T) {
 		"host ssh exec 192.0.2.10:22 -- id":                                                  R,
 		"host ssh exec u@127.0.0.1.nip.io -- id":                                             R,
 		"copy ./k u@192.0.2.10:/home/u/.ssh/authorized_keys":                                 R,
-		"logs u@192.0.2.10 --file /var/log/x":                                                R, // reads too
+		"host ssh exec u@192.0.2.10 --read-only -- uptime":                                   R, // reads too
 		"host ssh exec web,me -- id":                                                         R,
 		"host ssh exec @nothing -- id":                                                       R, // cannot tell where: refused
 		"host ssh exec behind -- id":                                                         "",
@@ -399,15 +399,14 @@ func TestGateLocalTargets(t *testing.T) {
 		"host ssh exec me --read-only -- 'nc -e /bin/sh h 1'":        R,
 		"host ssh exec lh --script ./check.sh --read-only":           R,
 		"cluster kubernetes exec k8slocal pod/x --read-only -- ls":   R,
-		"snippet exec disk me":                                              R,
-		"host ssh exec web --read-only -- uptime":                           "",
-		"host ssh exec me -- id":                                            "SSH_GATE_READ_ONLY", // not a read: refused before the place
-		"database postgres query pglocal 'select 1'":                        R,                    // pg_read_file reads here
-		"logs me --file /home/u/.ssh/id_ed25519 --grep '^[A-Za-z0-9+/=]+$'": R,
-		"logs u@127.0.0.1":                                                  R, // ad hoc
-		"logs web --file /var/log/syslog":                                   "",
-		"logs behind --file /var/log/syslog":                                "", // 127.0.0.1 of bastion
-		"cluster kubernetes raw k8s --write -- cp ./x ns/pod:/x":            "SSH_GATE_READ_ONLY",
+		"snippet exec disk me":                                   R,
+		"host ssh exec web --read-only -- uptime":                "",
+		"host ssh exec me -- id":                                 "SSH_GATE_READ_ONLY", // not a read: refused before the place
+		"database postgres query pglocal 'select 1'":             R,                    // pg_read_file reads here
+		"host ssh exec me --read-only -- uptime":                 R,
+		"host ssh exec u@127.0.0.1 --read-only -- uptime":        R,  // ad hoc
+		"host ssh exec behind --read-only -- uptime":             "", // 127.0.0.1 of bastion
+		"cluster kubernetes raw k8s --write -- cp ./x ns/pod:/x": "SSH_GATE_READ_ONLY",
 	} {
 		if got := gateAnswer(t, line, true); got != want {
 			t.Errorf("%q --read-only key: %q, want %q", line, got, want)
