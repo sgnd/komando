@@ -1,0 +1,5 @@
+Run this?
+  $ komando host ssh exec web-1,web-2 -- systemctl restart nginx && journalctl 
+    -u nginx --since '5 minutes ago' --no-pager
+  This changes something.
+Enter run · Esc back to the form · Ctrl-C quit

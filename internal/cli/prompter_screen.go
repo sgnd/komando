@@ -15,7 +15,6 @@ import (
 	kitterm "github.com/sgnd/komando/internal/cli/kit/term"
 	"github.com/sgnd/komando/internal/engine"
 	"github.com/sgnd/komando/internal/interactive"
-	"github.com/sgnd/komando/internal/out"
 	"github.com/sgnd/komando/internal/store"
 )
 
@@ -152,30 +151,48 @@ var screenBanner = []string{"komando"}
 var screenMin = kitterm.ScreenOptions{MinWidth: 60, MinHeight: 12, Idle: promptIdle}
 
 // interactiveStart shows the menu of commands to a person who typed
-// komando alone, when the start rule says yes, and returns the words of
-// the command they took. No words and no error: no screen, go on with args
-// as they are (the rule said no, or this terminal cannot carry the screen).
-// An error is the end of the run: Ctrl-C, an idle screen or a closed
-// terminal cancel; Esc at the top leaves quietly (fillDone with code 0).
+// komando alone, when the start rule says yes, then the form of the
+// command they took and the review of its line, and returns the words of
+// that line. A command typed with something missing opens its form at
+// once, the typed words kept. No words and no error: no screen, go on with
+// args as they are (the rule said no, nothing is missing, or this terminal
+// cannot carry the screen: the line questions ask). An error is the end of
+// the run: Ctrl-C, an idle screen, a closed terminal or Esc out of a typed
+// command's form cancel; Esc at the top of the menu leaves quietly
+// (fillDone with code 0). An add
+// form's lines (the add, then the test) run here once the screen is gone,
+// as promptAdd runs them, and end with fillDone.
 func interactiveStart(cl *call, args []string) ([]string, error) {
-	cl.askedScreen = false
+	cl.askedScreen, cl.screenReviewed = false, false
 	in, file := cl.stdin.(*os.File)
-	if len(args) != 0 || !file || !screenGate(interactiveEnabled(), cl.terminal, stdoutIsTerminal(cl), cl.caller().Kind == engine.Person,
+	if !file || !screenGate(interactiveEnabled(), cl.terminal, stdoutIsTerminal(cl), cl.caller().Kind == engine.Person,
 		cl.getenv("CI"), cl.getenv("TERM"), outputFlag(cl), runtime.GOOS == "windows", args) {
 		return nil, nil
 	}
 	if screenWantsLines() { // prompt_style lines, or a setting that cannot be read
 		return nil, nil
 	}
+	forms := &screenForms{cl: cl}
+	o := interactive.Options{Color: colorOK(cl), Banner: screenBanner, Text: interactiveText(cl), Groups: screenGroups(),
+		Outside: menuOutside, Form: interactiveForm(forms)}
+	if len(args) != 0 { // a typed command: its form, when something is missing
+		spec, ok := interactiveTyped(forms, args)
+		if !ok {
+			return nil, nil
+		}
+		o.Path, o.Form = args, func([]string) (interactive.FormSpec, bool) { return spec, true }
+	}
 	scr, restore, err := openScreen(in, cl.out.Err, screenMin)
 	if err != nil {
 		return nil, nil // this terminal cannot carry it: today's output
 	}
 	defer restore()
-	words, err := interactive.Build(scr, interactiveLeaves(cl), interactive.Options{Color: colorOK(cl), Banner: screenBanner, Text: interactiveText(cl), Groups: screenGroups(), Outside: menuOutside})
+	words, err := interactive.Build(scr, interactiveLeaves(cl), o)
 	restore()
 	switch {
 	case err == nil:
+	case errors.Is(err, interactive.ErrQuit) && len(args) != 0:
+		return nil, errPromptCancel // out of a typed command's form: nothing runs
 	case errors.Is(err, interactive.ErrQuit):
 		return nil, fillDone{code: 0}
 	case errors.Is(err, kitterm.ErrTooSmall), errors.Is(err, kitterm.ErrNoScreen):
@@ -184,9 +201,25 @@ func interactiveStart(cl *call, args []string) ([]string, error) {
 		return nil, errPromptCancel
 	}
 	cl.askedScreen = true
+	cl.screenReviewed = forms.reviewed(words)
+	if add := forms.add; add != nil && cl.screenReviewed {
+		return nil, promptAddRun(cl, add.st, add.sp, add.a, add.cmds, true)
+	}
 	cl.args = append([]string{cl.args[0]}, words...) // what the audit and the approval window name
-	fmt.Fprintln(promptW(cl), "$ komando "+out.MaskSecrets(strings.Join(words, " ")))
+	fmt.Fprintln(promptW(cl), "$ komando "+screenShown(words))
 	return words, nil
+}
+
+// interactiveForm is the form of each command for the menu: its own
+// fields (form.go). Tests stand in for it.
+var interactiveForm = func(s *screenForms) func(path []string) (interactive.FormSpec, bool) {
+	return s.form
+}
+
+// interactiveTyped is the form of a command typed with something missing
+// (form.go). Tests stand in for it.
+var interactiveTyped = func(s *screenForms, args []string) (interactive.FormSpec, bool) {
+	return s.typed(args)
 }
 
 // treeLeaves are the built leaves of the capability table that the

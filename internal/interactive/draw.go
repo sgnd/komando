@@ -368,18 +368,25 @@ func DrawForm(f *Form, s Style) []string {
 	return append(lines, keyLine(w, "Enter next", esc, "Tab skip", "? help", "Ctrl-C quit"))
 }
 
-// DrawReview is the review as lines: the question, the whole line with a
-// $ first, then its keys. A line wider than the window wraps; no part of
-// it is cut, so what runs is what was shown.
+// DrawReview is the review as lines: the question, each whole line with a
+// $ first, what running it does in words, then its keys. A line wider than
+// the window wraps; no part of it is cut, so what runs is what was shown.
 func DrawReview(r *Review, s Style) []string {
 	w := min(s.Width, maxWidth)
 	lines := []string{"Run this?"}
-	for i, part := range hardWrap("komando "+r.line, max(1, w-4)) {
-		prefix := "    "
-		if i == 0 {
-			prefix = "  $ "
+	for _, line := range r.lines {
+		for i, part := range hardWrap("komando "+line, max(1, w-4)) {
+			prefix := "    "
+			if i == 0 {
+				prefix = "  $ "
+			}
+			lines = append(lines, prefix+part)
 		}
-		lines = append(lines, prefix+part)
+	}
+	for _, t := range wrap(r.tier, w-2) {
+		if t != "" {
+			lines = append(lines, "  "+t)
+		}
 	}
 	return append(lines, keyLine(w, "Enter run", "Esc back to the form", "Ctrl-C quit"))
 }
@@ -405,17 +412,24 @@ func hideTyped(s string) string {
 }
 
 // hardWrap breaks s into parts of at most w columns, keeping every
-// character.
+// character: after the last space that fits, or inside a word wider than
+// w. Put back together, the parts are s.
 func hardWrap(s string, w int) []string {
 	var parts []string
-	part, used := []rune{}, 0
+	var part []rune
 	for _, r := range s {
-		rw := term.DisplayWidth(string(r))
-		if used+rw > w && len(part) > 0 {
-			parts = append(parts, string(part))
-			part, used = nil, 0
+		part = append(part, r)
+		for len(part) > 1 && term.DisplayWidth(string(part)) > w {
+			cut := len(part) - 1 // the rune that does not fit starts the next part
+			for i := cut - 1; i > 0; i-- {
+				if part[i] == ' ' {
+					cut = i + 1
+					break
+				}
+			}
+			parts = append(parts, string(part[:cut]))
+			part = append([]rune(nil), part[cut:]...)
 		}
-		part, used = append(part, r), used+rw
 	}
 	return append(parts, string(part))
 }

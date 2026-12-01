@@ -106,6 +106,7 @@ type call struct {
 	promptMask      func(string) string // the answer being typed is drawn through it (askMasked)
 	promptConfirmed string              // what the person said yes to before the command ran (Run it?)
 	askedScreen     bool                // the interactive menu chose the command (prompter_screen.go)
+	screenReviewed  bool                // the person saw the whole line on the screen's review and pressed Enter
 	fillSeen        fillInfo            // what promptFill asked (prompter_next.go)
 	nextNow         []string            // the Next: lines the command worked out as it ran
 	liveMu          sync.Mutex          // one followed line at a time on stdout (printLogLine)

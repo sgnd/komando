@@ -1,0 +1,236 @@
+package interactive
+
+import (
+	"errors"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/sgnd/komando/internal/cli/kit/term"
+)
+
+// queryForm is the form internal/cli would make for database postgres
+// query: a database picked from the saved names, the SQL typed. Its line
+// is the command's words with the answers after them; lines counts the
+// lines it was asked for.
+func queryForm(lines *int) func(path []string) (FormSpec, bool) {
+	return func(path []string) (FormSpec, bool) {
+		if strings.Join(path, " ") != "database postgres query" {
+			return FormSpec{Title: "komando " + strings.Join(path, " "), Line: func(Answers) Line {
+				return Line{Words: path, Shown: []string{strings.Join(path, " ")}}
+			}}, path[len(path)-1] != "exec"
+		}
+		return FormSpec{
+			Title: "komando database postgres query",
+			Fields: []Field{
+				{Key: "arg0", Ask: "Which database?", Rows: rows(dbRows...), Required: true},
+				{Key: "arg1", Ask: "Which SQL?", Required: true},
+			},
+			Line: func(a Answers) Line {
+				if lines != nil {
+					*lines++
+				}
+				w := append(slices.Clone(path), a["arg0"], a["arg1"])
+				return Line{Words: w, Shown: []string{strings.Join(w, " ")}, Tier: "This only reads."}
+			},
+		}, true
+	}
+}
+
+// The leaf opens its form, then the review; Enter on the review returns
+// the whole line, with the answers, as the person would have typed it.
+func TestBuildFormThenReview(t *testing.T) {
+	// postgres opens; its leaves are list, query: down to query
+	keys := join(text("datab"), kinds(term.KeyEnter, term.KeyEnter, term.KeyDown, term.KeyEnter),
+		kinds(term.KeyDown, term.KeyEnter), text("select 1"), kinds(term.KeyEnter), // the form
+		kinds(term.KeyEnter)) // the review
+	f := newFake(keys...)
+	got, err := Build(f, testLeaves(), Options{Form: queryForm(nil)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := []string{"database", "postgres", "query", "users", "select 1"}; !slices.Equal(got, want) {
+		t.Fatalf("words = %q, want %q", got, want)
+	}
+	s := f.out.String()
+	for _, want := range []string{"Which database?", "Which SQL?", "Run this?", "$ komando database postgres query users select 1", "This only reads."} {
+		if !strings.Contains(s, want) {
+			t.Errorf("never drawn: %q\n%q", want, s)
+		}
+	}
+	if !strings.HasSuffix(s, "\r\x1b[J") {
+		t.Errorf("the rows stay on the screen: %q", s)
+	}
+}
+
+// Esc on the review goes back to the form with every answer kept: Enter
+// at once shows the review of the same line again.
+func TestBuildReviewEscKeepsTheAnswers(t *testing.T) {
+	n := 0
+	keys := join(text("datab"), kinds(term.KeyEnter, term.KeyEnter, term.KeyDown, term.KeyEnter),
+		kinds(term.KeyDown, term.KeyEnter), text("select 1"), kinds(term.KeyEnter),
+		kinds(term.KeyEsc),   // back to the form, on its last field
+		kinds(term.KeyEnter), // the SQL kept: the review again
+		kinds(term.KeyEnter))
+	got, err := Build(newFake(keys...), testLeaves(), Options{Form: queryForm(&n)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := []string{"database", "postgres", "query", "users", "select 1"}; !slices.Equal(got, want) {
+		t.Fatalf("words = %q, want %q", got, want)
+	}
+	if n != 2 {
+		t.Errorf("the line was built %d times, want 2 (once per review)", n)
+	}
+}
+
+// Esc on the form's first field, with nothing typed, goes back to the menu
+// where it was; Ctrl-C on the form or the review stops: nothing runs.
+func TestBuildFormEscAndCtrlC(t *testing.T) {
+	open := join(text("datab"), kinds(term.KeyEnter, term.KeyEnter, term.KeyDown, term.KeyEnter))
+	// Esc on the database list: the menu of postgres again; Enter on list
+	f := newFake(join(open, kinds(term.KeyEsc, term.KeyUp, term.KeyEnter, term.KeyEnter))...)
+	got, err := Build(f, testLeaves(), Options{Form: queryForm(nil)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := []string{"database", "postgres", "list"}; !slices.Equal(got, want) {
+		t.Fatalf("after Esc on the form: words = %q, want %q", got, want)
+	}
+	for name, ks := range map[string][]term.Key{
+		"form":   join(open, kinds(term.KeyInterrupt)),
+		"review": join(open, kinds(term.KeyEnter), text("x"), kinds(term.KeyEnter, term.KeyInterrupt)),
+	} {
+		got, err := Build(newFake(ks...), testLeaves(), Options{Form: queryForm(nil)})
+		if !errors.Is(err, ErrStop) || got != nil {
+			t.Errorf("Ctrl-C on the %s: got %q, %v; want ErrStop", name, got, err)
+		}
+	}
+}
+
+// A command with nothing to ask goes straight to the review; Esc there
+// goes back to the menu.
+func TestBuildNoFieldsGoesToTheReview(t *testing.T) {
+	// database postgres list: no fields. Esc on the review, Esc (menu up), then
+	// database again, list, Enter on the review.
+	keys := join(text("datab"), kinds(term.KeyEnter, term.KeyEnter, term.KeyEnter), // list
+		kinds(term.KeyEsc), // the review of list: back to the postgres menu
+		kinds(term.KeyEnter, term.KeyEnter))
+	got, err := Build(newFake(keys...), testLeaves(), Options{Form: func(path []string) (FormSpec, bool) {
+		return FormSpec{Title: "komando " + strings.Join(path, " "), Line: func(Answers) Line {
+			return Line{Words: path, Shown: []string{strings.Join(path, " ")}}
+		}}, true
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := []string{"database", "postgres", "list"}; !slices.Equal(got, want) {
+		t.Fatalf("words = %q, want %q", got, want)
+	}
+}
+
+// A form internal/cli cannot make (false) gives the words of the command,
+// as before: the line questions ask the rest.
+func TestBuildNoFormGivesTheWords(t *testing.T) {
+	keys := kinds(term.KeyDown, term.KeyEnter, term.KeyEnter, term.KeyEnter) // host ssh exec
+	got, err := Build(newFake(keys...), testLeaves(), Options{Form: queryForm(nil)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := []string{"host", "ssh", "exec"}; !slices.Equal(got, want) {
+		t.Fatalf("words = %q, want %q", got, want)
+	}
+}
+
+// Answers that make no line keep the form open and say why; nothing is
+// reviewed or returned.
+func TestBuildLineProblemStaysOnTheForm(t *testing.T) {
+	spec := func(path []string) (FormSpec, bool) {
+		return FormSpec{Title: "komando x", Fields: []Field{{Key: "arg0", Ask: "Name?", Required: true}},
+			Line: func(Answers) Line { return Line{Problem: "a name here cannot start with -"} }}, true
+	}
+	keys := join(text("datab"), kinds(term.KeyEnter, term.KeyEnter, term.KeyEnter), text("-x"), kinds(term.KeyEnter, term.KeyInterrupt))
+	f := newFake(keys...)
+	if got, err := Build(f, testLeaves(), Options{Form: spec}); !errors.Is(err, ErrStop) || got != nil {
+		t.Fatalf("got %q, %v; want the form to stay until Ctrl-C", got, err)
+	}
+	if s := f.out.String(); !strings.Contains(s, "! a name here cannot start with -") || strings.Contains(s, "Run this?") {
+		t.Errorf("the problem is not on the form, or a review was drawn:\n%q", s)
+	}
+}
+
+// A field that is needed only with some answers stops Enter while it is
+// empty, as a required one does.
+func TestFormNeededField(t *testing.T) {
+	f := NewForm("komando x", []Field{
+		{Key: "flag:file", Ask: "File?"},
+		{Key: "arg0", Ask: "SQL?", Needed: func(a Answers) bool { return a["flag:file"] == "" }},
+	})
+	fkey(f, term.KeyEnter) // no file
+	if r, _ := fkey(f, term.KeyEnter); r != Stay || f.problem == "" {
+		t.Fatalf("an empty needed field gave %v, problem %q", r, f.problem)
+	}
+	g := NewForm("komando x", []Field{
+		{Key: "flag:file", Ask: "File?"},
+		{Key: "arg0", Ask: "SQL?", Needed: func(a Answers) bool { return a["flag:file"] == "" }},
+	})
+	ftyped(g, "q.sql")
+	fkey(g, term.KeyEnter)
+	if r, a := fkey(g, term.KeyEnter); r != Take || a["flag:file"] != "q.sql" {
+		t.Fatalf("with a file the SQL is not needed: %v %v", r, a)
+	}
+}
+
+// A list in the form fits the window it is drawn in.
+func TestFormListFitsTheWindow(t *testing.T) {
+	var many []Row
+	for i := range 40 {
+		many = append(many, Row{Value: string(rune('a' + i%26)), Label: strings.Repeat("x", i%7+1)})
+	}
+	f := NewForm("komando x", []Field{{Key: "arg0", Ask: "Which?", Help: "one of them", Rows: rows(many...)}})
+	for _, h := range []int{12, 19, 24} {
+		f.Resize(80, h)
+		if n := len(DrawForm(f, Style{Width: 80})); n > h-1 {
+			t.Errorf("height %d: %d lines drawn", h, n)
+		}
+	}
+}
+
+// A form whose fields are all hidden with no answers asks nothing: the
+// review comes at once, and Esc there goes back to the menu.
+func TestBuildHiddenFieldsGoToTheReview(t *testing.T) {
+	hidden := func(path []string) (FormSpec, bool) {
+		return FormSpec{Title: "komando x", Fields: []Field{{Key: "arg0", Ask: "Name?", Show: func(Answers) bool { return false }}},
+			Line: func(Answers) Line { return Line{Words: path, Shown: []string{strings.Join(path, " ")}} }}, true
+	}
+	keys := join(text("datab"), kinds(term.KeyEnter, term.KeyEnter, term.KeyEnter), kinds(term.KeyEsc, term.KeyEnter, term.KeyEnter))
+	got, err := Build(newFake(keys...), testLeaves(), Options{Form: hidden})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := []string{"database", "postgres", "list"}; !slices.Equal(got, want) {
+		t.Fatalf("words = %q, want %q", got, want)
+	}
+}
+
+// A command typed with something missing opens its form at once, with no
+// menu; Esc out of it leaves, nothing runs.
+func TestBuildPathOpensTheFormAtOnce(t *testing.T) {
+	path := []string{"database", "postgres", "query"}
+	keys := join(kinds(term.KeyEnter), text("select 1"), kinds(term.KeyEnter, term.KeyEnter))
+	f := newFake(keys...)
+	got, err := Build(f, nil, Options{Form: queryForm(nil), Path: path})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := []string{"database", "postgres", "query", "orders", "select 1"}; !slices.Equal(got, want) {
+		t.Fatalf("words = %q, want %q", got, want)
+	}
+	if strings.Contains(f.out.String(), "Enter open") {
+		t.Errorf("the menu was drawn:\n%q", f.out.String())
+	}
+	got, err = Build(newFake(kinds(term.KeyEsc)...), nil, Options{Form: queryForm(nil), Path: path})
+	if !errors.Is(err, ErrQuit) || got != nil {
+		t.Errorf("Esc on the form: %q, %v; want ErrQuit", got, err)
+	}
+}

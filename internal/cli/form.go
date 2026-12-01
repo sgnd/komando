@@ -2,10 +2,14 @@ package cli
 
 import (
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/spf13/cobra"
+	"github.com/spf13/pflag"
 
+	"github.com/sgnd/komando/internal/capability"
+	"github.com/sgnd/komando/internal/interactive"
 	"github.com/sgnd/komando/internal/out"
 	"github.com/sgnd/komando/internal/store"
 )
@@ -178,4 +182,600 @@ func formOrUsage(cmd *cobra.Command, kind, example string) error {
 	return out.Errf(out.ExitUsage, "USAGE",
 		"for example: "+example+". A person can type `komando "+kind+" add` alone at a terminal to be asked step by step",
 		"komando %s add needs a name and what to add", kind)
+}
+
+// The forms of the interactive mode (design note 2026-11-25, sections 2.1
+// and 3): the command a person took from the menu is asked on one screen,
+// its fields made from the command itself, the same questions the line
+// prompts ask (formCmdSpec, or the add form its hint carries). The answers
+// make an ordinary command line, shown on the review before it runs. This
+// file only makes the fields and the line: nothing here runs, opens the
+// vault or writes the store (TestScreenFormRunsNothing).
+
+// screenYes is what the audit says the person said yes to when Enter on
+// the review ran the line: the review's own question.
+const screenYes = "Run this?"
+
+// screenForms makes the form of each command the menu offers. The store
+// is read once, when the first form is made, as promptFill reads it.
+type screenForms struct {
+	cl     *call
+	st     *store.State
+	loaded bool
+	// add is the add form whose line was reviewed last: once the screen is
+	// gone its lines run as promptAdd runs them (the add, then the test).
+	// nil when the last line reviewed was a command's own.
+	add *screenAdd
+	// last is the line the review showed last; nil after a form was made
+	// or answered with no line since
+	last []string
+}
+
+// reviewed says whether words are the line the review showed last: the
+// person saw it whole and pressed Enter. Words from a command with no
+// form (the line questions ask the rest) were not reviewed.
+func (s *screenForms) reviewed(words []string) bool {
+	return s.last != nil && slices.Equal(words, s.last)
+}
+
+// screenAdd is an add form's answers, for promptAddRun.
+type screenAdd struct {
+	st   *store.State
+	sp   formSpec
+	a    formAnswers
+	cmds [][]string
+}
+
+// state is the store as the questions read it: the move to format 3 is
+// not made here (promptFill does the same). nil when it cannot be read:
+// then no form is made and the line questions say why.
+func (s *screenForms) state() *store.State {
+	if !s.loaded {
+		s.loaded = true
+		s.cl.noMove.Store(true)
+		st, err := loadState()
+		s.cl.noMove.Store(false)
+		if err == nil {
+			s.st = st
+		}
+	}
+	return s.st
+}
+
+// form is Options.Form of interactive.Build: the form of the command at
+// path. false gives the command's words alone, and the line questions ask
+// the rest, as before: a command the line questions skip or hide, a store
+// that cannot be read, or an add command that would ask which kind first.
+func (s *screenForms) form(path []string) (interactive.FormSpec, bool) {
+	s.add, s.last = nil, nil
+	st := s.state()
+	if st == nil || len(path) == 0 || slices.Contains(promptSkip, path[0]) {
+		return interactive.FormSpec{}, false
+	}
+	root := newRootFor(s.cl, path)
+	cmd, rest, err := root.Find(path)
+	if err != nil || len(rest) != 0 || cmd == root || !cmd.Runnable() || cmd.Hidden || cmd.ParseFlags(nil) != nil {
+		return interactive.FormSpec{}, false
+	}
+	leaf, _ := leafAt(path)
+	if formAddCmd(cmd) {
+		return s.addForm(st, cmd, leaf)
+	}
+	return s.cmdForm(st, cmd, leaf), true
+}
+
+// typed is the form of a command a person typed with something missing
+// (design note 1.2): what promptFill would ask, on one screen, the rest of
+// the line kept as typed. An add command typed alone is its add form.
+// false: nothing is missing, or the command is one the line questions
+// skip; the line goes on as it is.
+func (s *screenForms) typed(args []string) (interactive.FormSpec, bool) {
+	s.add, s.last = nil, nil
+	st := s.state()
+	if st == nil {
+		return interactive.FormSpec{}, false
+	}
+	root := newRootFor(s.cl, args)
+	cmd, rest, err := root.Find(args)
+	if err != nil || cmd == root || !cmd.Runnable() || cmd.Hidden || slices.Contains(promptSkip, strings.Fields(commandKey(cmd))[0]) ||
+		cmd.ParseFlags(rest) != nil {
+		return interactive.FormSpec{}, false
+	}
+	if h, _ := cmd.Flags().GetBool("help"); h {
+		return interactive.FormSpec{}, false
+	}
+	leaf, _ := leafAt(strings.Fields(commandKey(cmd)))
+	if formAddCmd(cmd) {
+		local := false
+		cmd.LocalFlags().Visit(func(*pflag.Flag) { local = true })
+		if len(cmd.Flags().Args()) > 0 || local {
+			return interactive.FormSpec{}, false // part typed: the usage error says what is missing
+		}
+		return s.addForm(st, cmd, leaf)
+	}
+	f := newFill(st, cmd)
+	if len(f.missing) == 0 {
+		return interactive.FormSpec{}, false
+	}
+	given := formAnswers{}
+	for k, v := range f.a {
+		given[k] = v
+	}
+	var fields []interactive.Field
+	for _, i := range f.missing {
+		q := f.sp.qs[i]
+		if screenSecret(leaf, q.key) {
+			return interactive.FormSpec{}, false // the command reads it hidden: never on a screen
+		}
+		x := screenField(st, q, leaf, given)
+		x.Required, x.Advanced = true, false // missing: the command cannot do without it
+		fields = append(fields, x)
+	}
+	return interactive.FormSpec{Title: "komando " + f.key, Fields: fields, Line: func(a interactive.Answers) interactive.Line {
+		s.last = nil
+		f.a = withGiven(given, a)
+		words := f.argv(args)
+		if p := screenLineProblem(s.cl, f, f.a, words, false); p != "" {
+			return interactive.Line{Problem: p}
+		}
+		s.last = words
+		return interactive.Line{Words: words, Shown: []string{screenShown(words)}, Tier: screenTier(words)}
+	}}, true
+}
+
+// leafAt is the capability leaf at path.
+func leafAt(path []string) (capability.Leaf, bool) {
+	for _, l := range capability.All() {
+		if slices.Equal(l.Key.Path(), path) {
+			return l, true
+		}
+	}
+	return capability.Leaf{}, false
+}
+
+// cmdForm is the form of a command's own arguments and flags: the
+// questions promptFill asks when one is missing, all of them, the ones a
+// command cannot do without marked so.
+func (s *screenForms) cmdForm(st *store.State, cmd *cobra.Command, leaf capability.Leaf) interactive.FormSpec {
+	f := newFill(st, cmd)
+	var fields []interactive.Field
+	for _, q := range f.sp.qs {
+		if screenSecret(leaf, q.key) {
+			continue // a secret is never a field: the command reads it hidden (design 3.3)
+		}
+		x := screenField(st, q, leaf, nil)
+		if need, dynamic := f.needOf(q); dynamic {
+			x.Needed = func(a interactive.Answers) bool { return need(formAnswers(a)) }
+		} else {
+			x.Required = need(formAnswers{})
+		}
+		if q.choices != nil && (x.Required || x.Needed != nil) {
+			rows := x.Rows
+			x.Rows = func(a interactive.Answers) []interactive.Row { // no row for "no answer"
+				return slices.DeleteFunc(rows(a), func(r interactive.Row) bool { return r.Value == "" })
+			}
+		}
+		fields = append(fields, x)
+	}
+	return interactive.FormSpec{Title: "komando " + f.key, Fields: fields, Line: func(a interactive.Answers) interactive.Line {
+		s.add, s.last = nil, nil
+		words := formBuild(st, f.sp, formAnswers(a))[0]
+		if p := screenLineProblem(s.cl, f, formAnswers(a), words, true); p != "" {
+			return interactive.Line{Problem: p}
+		}
+		s.last = words
+		return interactive.Line{Words: words, Shown: []string{screenShown(words)}, Tier: screenTier(words)}
+	}}
+}
+
+// addForm is the add form a hint carries (a server, a conn type, a VPN),
+// when the path already says which kind: v2.7 paths do (host ssh add,
+// database postgres add), so the form never asks it. Where the path names
+// the command and the hint still offers several forms of it (registry oci
+// add: Docker Hub, GitHub, GitLab, ... are all OCI registries), the first
+// field picks one and the questions of that one follow.
+func (s *screenForms) addForm(st *store.State, cmd *cobra.Command, leaf capability.Leaf) (interactive.FormSpec, bool) {
+	groups := formAddGroups(cmd)
+	if len(groups) != 1 || len(groups[0].kinds) == 0 {
+		return interactive.FormSpec{}, false
+	}
+	title := "komando " + commandKey(cmd)
+	kinds := groups[0].kinds
+	if len(kinds) == 1 {
+		sp := kinds[0].spec(s.cl)
+		return interactive.FormSpec{Title: title, Fields: screenAddFields(st, sp, leaf, ""), Line: func(a interactive.Answers) interactive.Line {
+			return s.addLine(st, sp, formAnswers(a))
+		}}, true
+	}
+	specs := make([]formSpec, len(kinds))
+	rows := make([]interactive.Row, len(kinds))
+	for i, k := range kinds {
+		specs[i] = k.spec(s.cl)
+		rows[i] = interactive.Row{Value: strconv.Itoa(i), Label: k.label, Detail: k.detail}
+	}
+	fields := []interactive.Field{{Key: "kind", Ask: groups[0].ask, Required: true,
+		Rows: func(interactive.Answers) []interactive.Row { return rows }}}
+	for i, sp := range specs {
+		fields = append(fields, screenAddFields(st, sp, leaf, strconv.Itoa(i))...)
+	}
+	return interactive.FormSpec{Title: title, Fields: fields, Line: func(a interactive.Answers) interactive.Line {
+		i, err := strconv.Atoi(a["kind"])
+		if err != nil || i < 0 || i >= len(specs) {
+			s.add, s.last = nil, nil
+			return interactive.Line{Problem: "pick one from the list"}
+		}
+		return s.addLine(st, specs[i], formAnswers(screenKindAnswers(a, i)))
+	}}, true
+}
+
+// screenAddFields are the questions of an add form as fields; kind is ""
+// for the only form of a path, else the number of the form the first
+// field picks, and each field then shows only while that one is picked.
+func screenAddFields(st *store.State, sp formSpec, leaf capability.Leaf, kind string) []interactive.Field {
+	var fields []interactive.Field
+	for _, q := range sp.qs {
+		if screenSecret(leaf, q.key) {
+			continue
+		}
+		x := screenField(st, q, leaf, nil)
+		x.Required = !q.optional && !formEmptyRow(st, q, formAnswers{})
+		if kind != "" {
+			x = screenKindField(x, kind)
+		}
+		fields = append(fields, x)
+	}
+	return fields
+}
+
+// screenKindField is a field of one of several add forms on one screen:
+// its key carries the form's number (k2:user), it shows only while the
+// first field picked that form, and its own functions read that form's
+// answers alone, under their own keys.
+func screenKindField(x interactive.Field, kind string) interactive.Field {
+	n, _ := strconv.Atoi(kind)
+	view := func(a interactive.Answers) interactive.Answers { return screenKindAnswers(a, n) }
+	x.Key = "k" + kind + ":" + x.Key
+	show := x.Show
+	x.Show = func(a interactive.Answers) bool { return a["kind"] == kind && (show == nil || show(view(a))) }
+	if def := x.Default; def != nil {
+		x.Default = func(a interactive.Answers) string { return def(view(a)) }
+	}
+	if rows := x.Rows; rows != nil {
+		x.Rows = func(a interactive.Answers) []interactive.Row { return rows(view(a)) }
+	}
+	if need := x.Needed; need != nil {
+		x.Needed = func(a interactive.Answers) bool { return need(view(a)) }
+	}
+	if check := x.Check; check != nil {
+		x.Check = func(a interactive.Answers, v string) string { return check(view(a), v) }
+	}
+	return x
+}
+
+// screenKindAnswers are the answers of form n of a screen with several,
+// under their own keys.
+func screenKindAnswers(a interactive.Answers, n int) interactive.Answers {
+	prefix := "k" + strconv.Itoa(n) + ":"
+	out := interactive.Answers{}
+	for k, v := range a {
+		if rest, ok := strings.CutPrefix(k, prefix); ok {
+			out[rest] = v
+		}
+	}
+	return out
+}
+
+// addLine is the line an add form's answers make: the add, then the
+// test, each with its values inside their flags, kept to run once the
+// screen is gone.
+func (s *screenForms) addLine(st *store.State, sp formSpec, a formAnswers) interactive.Line {
+	s.add, s.last = nil, nil
+	answers := screenAddDefaults(st, sp, a)
+	cmds := formBuild(st, sp, answers)
+	if len(cmds) == 0 {
+		return interactive.Line{Problem: "these answers make no command"}
+	}
+	var shown []string
+	for i, c := range cmds {
+		c, p := screenJoinFlags(s.cl, c)
+		if p == "" {
+			p = screenFlagProblem(c)
+		}
+		if p != "" {
+			return interactive.Line{Problem: p}
+		}
+		cmds[i] = c
+		shown = append(shown, screenShown(c))
+	}
+	tier := screenTier(cmds[0])
+	if notes := formNotes(st, sp, answers); len(notes) > 0 {
+		tier += " " + strings.Join(notes, " ")
+	}
+	s.add, s.last = &screenAdd{st: st, sp: sp, a: answers, cmds: cmds}, cmds[0]
+	return interactive.Line{Words: cmds[0], Shown: shown, Tier: tier}
+}
+
+// screenAddDefaults are the answers with the default of every shown
+// question left empty filled in, as promptAdd takes the default of a rarer
+// option it does not ask.
+func screenAddDefaults(st *store.State, sp formSpec, a formAnswers) formAnswers {
+	all := formAnswers{}
+	for k, v := range a {
+		all[k] = v
+	}
+	for _, q := range sp.qs {
+		if _, ok := all[q.key]; !ok && q.visible(st, all) {
+			if d := formDefault(st, q, all); d != "" {
+				all[q.key] = d
+			}
+		}
+	}
+	return all
+}
+
+// screenField is one question as a field of the screen. The question and
+// its help are the command's own words: the option's Ask in the capability
+// table when it has one, else the form hint's, else the flag's help.
+//
+// given are answers typed on the command line: each function of the field
+// reads them with the form's own.
+func screenField(st *store.State, q formQ, leaf capability.Leaf, given formAnswers) interactive.Field {
+	with := func(a interactive.Answers) formAnswers { return withGiven(given, a) }
+	x := interactive.Field{Key: q.key, Ask: q.ask, Help: q.help, Free: q.free, Advanced: q.advanced}
+	if q.example != "" {
+		x.Help = strings.TrimSpace(x.Help + " For example: " + q.example)
+	}
+	name, isFlag := strings.CutPrefix(q.key, "flag:")
+	o, hasOpt := leaf.Option(name)
+	if isFlag && hasOpt && o.Ask != "" {
+		x.Ask = o.Ask
+	}
+	if q.def != nil {
+		x.Default = func(a interactive.Answers) string { return q.def(st, with(a)) }
+	}
+	switch {
+	case q.choices != nil:
+		x.Rows = func(a interactive.Answers) []interactive.Row { return screenRows(q.choices(st, with(a))) }
+	case isFlag && hasOpt && o.Kind == capability.Enum && len(o.Enum) > 0:
+		x.Rows = func(interactive.Answers) []interactive.Row {
+			return screenRows(formValueRows(o.Enum)(st, nil))
+		}
+	}
+	x.Show = func(a interactive.Answers) bool { return q.visible(st, with(a)) }
+	if q.check != nil {
+		x.Check = func(a interactive.Answers, v string) string { return q.check(st, with(a), v) }
+	}
+	if q.addr {
+		x.Clean = pastedSecret
+	}
+	return x
+}
+
+// withGiven is the answers typed on the command line with the form's.
+func withGiven(given formAnswers, a interactive.Answers) formAnswers {
+	all := formAnswers{}
+	for k, v := range given {
+		all[k] = v
+	}
+	for k, v := range a {
+		all[k] = v
+	}
+	return all
+}
+
+// screenRows are pick rows as the screen's rows.
+func screenRows(rows []pickRow) []interactive.Row {
+	out := make([]interactive.Row, 0, len(rows))
+	for _, r := range rows {
+		out = append(out, interactive.Row{Value: r.value, Label: r.label, Detail: r.detail})
+	}
+	return out
+}
+
+// screenSecret says whether the question with this key asks a value the
+// capability table marks sensitive. A secret never goes on a command line:
+// it is not a field, and the command reads it hidden once the screen is
+// gone (design note 3.3).
+func screenSecret(leaf capability.Leaf, key string) bool {
+	name, ok := strings.CutPrefix(key, "flag:")
+	if !ok {
+		return false
+	}
+	o, found := leaf.Option(name)
+	return found && (o.Sensitive || o.Generated)
+}
+
+// needOf says whether q must have an answer: from the answers when the
+// hint makes it depend on them (dynamic), else always or never.
+func (f *fill) needOf(q formQ) (need func(formAnswers) bool, dynamic bool) {
+	if i, ok := strings.CutPrefix(q.key, "arg"); ok {
+		n, _ := strconv.Atoi(i)
+		dynamic = n < len(f.h.args) && f.h.args[n].need != nil
+	} else {
+		dynamic = formFlagHint(f.h, strings.TrimPrefix(q.key, "flag:")).need != nil
+	}
+	return func(a formAnswers) bool {
+		old := f.a
+		f.a = a
+		defer func() { f.a = old }()
+		return f.needed(q)
+	}, dynamic
+}
+
+// screenLineProblem is why the words the form built cannot run as they
+// are, or "". A picked or typed value never becomes a flag (Audit I-1):
+// an argument that starts with - is refused, no approval flag is in the
+// line, and, when the form built the whole line (whole), every word before
+// -- that starts with - is a flag the form chose (a typed line keeps the
+// person's own -o text). The line must parse as its command's line.
+func screenLineProblem(cl *call, f *fill, a formAnswers, words []string, whole bool) string {
+	for n, u := range f.uses {
+		v := a["arg"+strconv.Itoa(n)]
+		if v == "" || u.dashes {
+			continue
+		}
+		for _, w := range f.argWords(n, v) {
+			if strings.HasPrefix(w, "-") {
+				return f.uses[n].name + " cannot start with -: it would be read as a flag"
+			}
+		}
+	}
+	if p := screenFlagProblem(words); p != "" && (whole || carriesApproval(screenHead(words))) {
+		return p
+	}
+	root := newRootFor(cl, words)
+	cmd, rest, err := root.Find(words)
+	if err != nil || cmd == root {
+		return "these answers make no command"
+	}
+	if err := cmd.ParseFlags(rest); err != nil {
+		return "these answers make no command: " + err.Error()
+	}
+	return ""
+}
+
+// screenFlagProblem checks the words before --: none is an approval flag
+// (a decision a screen never makes, S-7.6), and each that starts with - is
+// --name=value or --name, one flag. A value read from a server (a database
+// named --allow-dangerous) is never a word of its own.
+func screenFlagProblem(words []string) string {
+	head := screenHead(words)
+	if carriesApproval(head) {
+		return "komando never adds --yes, --allow-dangerous or --reveal here: the command asks you itself"
+	}
+	for _, w := range head {
+		if strings.HasPrefix(w, "-") && !strings.HasPrefix(w, "--") {
+			return w + " would be read as a flag"
+		}
+	}
+	return ""
+}
+
+// screenJoinFlags writes each flag value of an add form's line inside its
+// flag's word (--via=jump1, not --via jump1), as the command forms do, and
+// says why the line cannot be shown when a word before -- that starts with
+// - is not a flag of its command. A value typed or picked on the form
+// (notes that read --yes, a saved name that starts with -) is then never a
+// word of its own, so it can never be read as a flag (Audit I-1).
+func screenJoinFlags(cl *call, words []string) ([]string, string) {
+	root := newRootFor(cl, words)
+	cmd, _, err := root.Find(words)
+	if err != nil || cmd == root {
+		return nil, "these answers make no command"
+	}
+	head := screenHead(words)
+	joined := make([]string, 0, len(words))
+	for i := 0; i < len(head); i++ {
+		w := head[i]
+		if !strings.HasPrefix(w, "-") {
+			joined = append(joined, w)
+			continue
+		}
+		f, value, hasValue := screenFlagOf(cmd, w)
+		if f == nil {
+			return nil, w + " would be read as a flag"
+		}
+		w = "--" + f.Name
+		switch {
+		case hasValue:
+			w += "=" + value
+		case f.NoOptDefVal == "": // a flag that takes a value: the next word is it
+			if i+1 >= len(head) {
+				return nil, w + " has no value"
+			}
+			i++
+			w += "=" + head[i]
+		}
+		joined = append(joined, w)
+	}
+	return append(joined, words[len(head):]...), ""
+}
+
+// screenFlagOf is the flag of cmd that the word w names (--name,
+// --name=value, or the one letter -n), with the value written in the word.
+// nil: w is no flag of cmd.
+func screenFlagOf(cmd *cobra.Command, w string) (f *pflag.Flag, value string, hasValue bool) {
+	lookup := func(long string, short bool) *pflag.Flag {
+		for _, fs := range []*pflag.FlagSet{cmd.Flags(), cmd.InheritedFlags()} {
+			if short {
+				if f := fs.ShorthandLookup(long); f != nil {
+					return f
+				}
+			} else if f := fs.Lookup(long); f != nil {
+				return f
+			}
+		}
+		return nil
+	}
+	if long, ok := strings.CutPrefix(w, "--"); ok {
+		name, value, hasValue := strings.Cut(long, "=")
+		return lookup(name, false), value, hasValue
+	}
+	short := strings.TrimPrefix(w, "-")
+	if len(short) != 1 { // -abc: letters run together, never written by a form
+		return nil, "", false
+	}
+	return lookup(short, true), "", false
+}
+
+// screenHead is the words before --: the rest is another program's.
+func screenHead(words []string) []string {
+	if i := slices.Index(words, "--"); i >= 0 {
+		return words[:i]
+	}
+	return words
+}
+
+// screenShown is a line as the review shows it and komando prints it:
+// quoted as a person would type it, secrets masked.
+func screenShown(words []string) string {
+	return out.MaskSecrets(pickCommandLine(words))
+}
+
+// screenTier says in words what running the line does, from the rule
+// table the run itself applies (riskOfLine). It is information only: the
+// command's own question decides.
+func screenTier(words []string) string {
+	r := riskOfLine(words)
+	if r.dynamic != "" && (r.tier == tierDangerous || r.tier == tierSafety) {
+		return screenTierIf(words, r)
+	}
+	switch r.tier {
+	case tierRead:
+		return "This only reads: nothing changes."
+	case tierChange:
+		return "This changes something."
+	case tierProtected:
+		return "This changes something; a protected target asks you first."
+	case tierDangerous:
+		if r.what != "" {
+			return "This " + r.what + ". It cannot be undone."
+		}
+		return "This cannot be undone."
+	case tierSafety:
+		return "This weakens komando's own safety checks."
+	}
+	return "Only a person at a terminal can run this."
+}
+
+// screenTierIf is the words for a tier that holds only when the command
+// finds something as it runs (the row's dynamic condition): what it does
+// otherwise, then the condition and what komando does then.
+func screenTierIf(words []string, r riskRow) string {
+	base := "This changes something."
+	c, w, _ := lineWords(words)
+	if c != nil {
+		if k, ok := kindOf(c); ok && k.Kind == kindRead {
+			base = "This reads."
+		}
+	}
+	// a condition on a flag the line does not give cannot hold
+	if flag, ok := strings.CutPrefix(strings.Fields(r.dynamic)[0], "--"); ok && !givesOption(flag)(w) {
+		return base
+	}
+	worse := "it cannot be undone, and komando asks you first."
+	if r.tier == tierSafety {
+		worse = "it weakens komando's own safety checks, and komando asks you first."
+	}
+	return base + " If " + r.dynamic + ", " + worse
 }
