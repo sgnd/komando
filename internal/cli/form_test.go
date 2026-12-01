@@ -561,6 +561,7 @@ var formHides = map[string]string{
 	"credential key install public-key-file": "a phone's key takes the server alone, not a key and servers: a person types that line",
 	"credential key install user":            "goes with --public-key-file, which the menu does not ask",
 	"credential key install from-address":    "goes with --public-key-file, which the menu does not ask",
+	"database mongodb query arg":             "a MongoDB command has no placeholder to give a value to",
 }
 
 func TestFormHidesHaveAReason(t *testing.T) {
