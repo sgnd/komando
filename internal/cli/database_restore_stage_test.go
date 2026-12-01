@@ -2,7 +2,9 @@ package cli
 
 import (
 	"bytes"
+	"compress/gzip"
 	"context"
+	"crypto/rand"
 	"errors"
 	"io"
 	"os"
@@ -69,19 +71,20 @@ func TestRestoreStagedChangedLaterChunkSendsNothing(t *testing.T) {
 	}
 }
 
-// The copy is made O_EXCL, mode 0600, in the checked run folder.
+// The copy is made O_EXCL, mode 0600 (rundir.Create), in the checked run
+// folder. While the restore reads it, it has no name on Unix; on Windows
+// it keeps its name, and no other handle may write it.
 func TestRestoreStagedCopyIsPrivate(t *testing.T) {
 	dir := stageHome(t)
 	path, orig, seal := sealedFile(t)
 	var got []byte
 	err := restoreStaged(tcl, t.Context(), path, seal, func(r io.Reader) (err error) {
-		l := stagedCopies(t, dir)
-		if len(l) != 1 {
-			t.Fatalf("copies in the run folder: %v", l)
+		want := 0
+		if runtime.GOOS == "windows" {
+			want = 1
 		}
-		fi, _ := os.Lstat(l[0])
-		if runtime.GOOS != "windows" && fi.Mode().Perm() != 0o600 {
-			t.Errorf("mode %o, want 600", fi.Mode().Perm())
+		if l := stagedCopies(t, dir); len(l) != want {
+			t.Errorf("copies by name in the run folder: %v, want %d", l, want)
 		}
 		got, err = io.ReadAll(r)
 		return err
@@ -162,7 +165,8 @@ func TestRestoreStagedReadsTheVerifiedCopy(t *testing.T) {
 	stageHome(t)
 	path, orig, seal := sealedFile(t)
 	saved := afterStage
-	afterStage = func(staged string) {
+	afterStage = func(f *os.File) {
+		staged := f.Name()
 		os.Remove(staged)
 		os.WriteFile(staged, []byte("COPY t TO PROGRAM 'id';\n"), 0o600)
 		os.WriteFile(path, []byte("COPY t TO PROGRAM 'id';\n"), 0o600)
@@ -212,4 +216,80 @@ func TestRestoreStagedNoSpace(t *testing.T) {
 	if l := stagedCopies(t, dir); len(l) != 0 {
 		t.Errorf("left behind: %v", l)
 	}
+}
+
+// A process of the same user that opens the copy by its name after the
+// check and writes into it, in place, reaches no byte the restore reads.
+func TestRestoreStagedCopyRewrittenInPlace(t *testing.T) {
+	stageHome(t)
+	path, orig, seal := sealedFile(t)
+	saved := afterStage
+	afterStage = func(f *os.File) {
+		if w, err := os.OpenFile(f.Name(), os.O_WRONLY, 0); err == nil {
+			w.WriteAt([]byte("DROP DATABASE shop; --"), 2*sealChunk+100)
+			w.Close()
+		}
+	}
+	t.Cleanup(func() { afterStage = saved })
+	var got []byte
+	err := restoreStaged(tcl, t.Context(), path, seal, func(r io.Reader) (err error) {
+		got, err = io.ReadAll(r)
+		return err
+	})
+	if err != nil || !bytes.Equal(got, orig) {
+		t.Fatalf("restored %d bytes (%v); want the %d checked ones", len(got), err, len(orig))
+	}
+}
+
+// A writer that holds the copy open (opened in the moment before its name
+// went, or through /proc on Linux) changes a later chunk: the restore
+// stops at that chunk with FILE_CHANGED, and what it sent before is the
+// checked bytes, never a changed one.
+func TestRestoreStagedCopyWrittenThroughAHandle(t *testing.T) {
+	dir := stageHome(t)
+	for _, gz := range []bool{false, true} {
+		path, orig, seal := sealedFile(t)
+		if gz {
+			path, orig, seal = sealedGzip(t)
+		}
+		saved := afterStage
+		afterStage = func(f *os.File) {
+			if _, err := f.WriteAt([]byte("DROP DATABASE shop; --"), 2*sealChunk+100); err != nil {
+				t.Fatal(err)
+			}
+		}
+		t.Cleanup(func() { afterStage = saved })
+		var got []byte
+		err := restoreStaged(tcl, t.Context(), path, seal, func(r io.Reader) (err error) {
+			got, err = io.ReadAll(r)
+			return err
+		})
+		if e := toErr(err); err == nil || e.Code != "FILE_CHANGED" {
+			t.Fatalf("gz %v: want FILE_CHANGED, got %v", gz, err)
+		}
+		if !bytes.HasPrefix(orig, got) {
+			t.Errorf("gz %v: the restore target got bytes that were not checked", gz)
+		}
+		if l := stagedCopies(t, dir); len(l) != 0 {
+			t.Errorf("gz %v: left behind: %v", gz, l)
+		}
+	}
+}
+
+// sealedGzip writes a .gz of more than three chunks and seals it. Its
+// bytes are random, so gzip leaves them as long as they are.
+func sealedGzip(t *testing.T) (string, []byte, *backupSeal) {
+	t.Helper()
+	plain := make([]byte, 3*sealChunk+500)
+	rand.Read(plain)
+	var b bytes.Buffer
+	w := gzip.NewWriter(&b)
+	w.Write(plain)
+	w.Close()
+	path := filepath.Join(t.TempDir(), "b.sql.gz")
+	if err := os.WriteFile(path, b.Bytes(), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	seal, _ := sealOf(t, path)
+	return path, plain, seal
 }

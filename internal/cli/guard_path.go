@@ -120,7 +120,9 @@ func underHome(p, home string) string {
 func looksLikePath(w string) bool {
 	w = strings.Trim(w, `"'`)
 	if strings.ContainsAny(w, " \t") {
-		return false // a sentence, e.g. a commit message
+		// a sentence (a commit message), unless it is a path from its first
+		// letter: "/Users/First Last/.ssh/id_rsa"
+		return pathFromStart(w)
 	}
 	if i := strings.Index(w, "="); i >= 0 && strings.HasPrefix(w, "-") {
 		w = w[i+1:]
@@ -136,6 +138,26 @@ func looksLikePath(w string) bool {
 		return true
 	}
 	return strings.ContainsAny(w, "/~.") || w == "credentials" || strings.HasPrefix(w, "id_")
+}
+
+// pathStart is the start of a word that is a path from its first letter: a
+// root, the home (~, $HOME), the working folder, a drive or a share.
+var pathStart = regexp.MustCompile(`^(/|~(/|\\|$)|\$\{?HOME\}?(/|\\|$)|\$\{?KOMANDO_HOME\}?(/|\\|$)|\.\.?(/|\\)|[A-Za-z]:(/|\\)|\\\\)`)
+
+// pathFromStart says whether w, a word with a space, is a path from its
+// first letter on one line: text that only names a path starts with a
+// word.
+func pathFromStart(w string) bool {
+	return !strings.ContainsAny(w, "\n\r") && pathStart.MatchString(w)
+}
+
+// spaceTextHint is the end of a refusal of a word with a space, which may
+// be text rather than a file: how to write it as text.
+func spaceTextHint(w string) string {
+	if !strings.ContainsAny(w, " \t") {
+		return ""
+	}
+	return "; if it is text and not a file, put a word before the path"
 }
 
 // nextDir is the folder `cd ARGS` moves to from cwd: lostDir when the guard
@@ -391,7 +413,7 @@ func (v lineVars) shapesWord(cl *call, w, home, cwd string) (shapes []string, ok
 // protectedInUnknown are unknownWhy's reasons.
 const (
 	unknownName        = "names the file this line writes with a value komando's guard cannot read before the line runs; write to a file named on the line"
-	protectedInUnknown = "names a file of komando, a key or an AI agent's guard in a folder komando's guard cannot know before the line runs; write to a full path"
+	protectedInUnknown = "names a file of komando, a key, an AI agent's guard or one that runs at login in a folder komando's guard cannot know before the line runs; write to a full path"
 )
 
 // unknownWhy says why the written name s, its unknown parts written as
@@ -403,7 +425,7 @@ func unknownWhy(cl *call, s, home string) string {
 	}
 	parts := strings.Split(s[first:], "/")
 	for _, p := range parts[1:] {
-		if !strings.Contains(p, unknownOutput) && protectedName(cl, p, home) {
+		if !strings.Contains(p, unknownOutput) && writtenProtected(cl, p, home) {
 			return protectedInUnknown
 		}
 	}
@@ -419,7 +441,7 @@ func unknownWhy(cl *call, s, home string) string {
 	if end == "" {
 		return unknownName
 	}
-	if protectedName(cl, "*"+end, home) {
+	if writtenProtected(cl, "*"+end, home) {
 		return protectedInUnknown
 	}
 	return ""
@@ -441,10 +463,10 @@ var sensitiveSamples = []string{".env", ".env.local", "a.env", ".pgpass", ".my.c
 // know, may be a file or folder of komando, a key or an agent's guard: one
 // of komandoDataNames, the komando program, an agent's folder or hook
 // settings, a folder secretPath guards or one that holds it (.config,
-// Library), a credential store's config, a name sensitiveName counts, or a
-// glob that can match one of them.
+// Library), a credential store's config, the keys files sshd reads, a name
+// sensitiveName counts, or a glob that can match one of them.
 func protectedName(cl *call, name, home string) bool {
-	names := append(slices.Clone(komandoDataNames), "komando", "komando.exe", "config", "config.json")
+	names := append(slices.Clone(komandoDataNames), "komando", "komando.exe", "config", "config.json", "authorized_keys", "authorized_keys2")
 	for dir, files := range hookSettingFiles {
 		names = append(append(names, dir), files...)
 	}

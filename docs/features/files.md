@@ -458,6 +458,29 @@ komando copy backups:2026/ ./restore --sync                               # from
   part such as `a//b/x`, `.` or `..`, a slash at either end) stops the
   whole sync before anything is copied or deleted (`UNSAFE_PATH`, exit
   5). Rename the object, or sync a prefix without it.
+- On a storage conn that keeps files in folders (SFTP, FTP), a prefix
+  written with `/./` or `//` stops the sync before anything is copied or
+  deleted (`UNSAFE_PATH`). Write it as `a/b`. The folder in such a
+  conn's URL is read as one spelling (`srv//site` is `srv/site`).
+- A server folder may be written with `/./`, `//` or a trailing `/` or
+  `/.`, and the SSH user's working folder as `.` or `./`: it is the same
+  folder, and its files are named from it. A listing
+  that still names a file outside the folder stops the sync before
+  anything is copied or deleted (`UNSAFE_PATH`).
+- `--delete` keeps a destination file whose name is a source file's in
+  another case (`dir/x.txt` beside the source's `dir/X.txt`, `strasse`
+  beside `Straße`, as macOS folds them), or with an
+  accent written another way (`é` as one letter or as `e` and an accent),
+  or with a dot or space at the end of a part of the name (`dir./x.txt`
+  beside `dir/x.txt`, as Windows writes them): on macOS and Windows that is
+  the file the copy writes.
+- A source with two files whose names differ only by case (`a/X.txt` and
+  `a/x.txt`) or by how an accent is written stops a sync into a folder on
+  macOS or Windows, which do not tell them apart by default, before
+  anything is copied or deleted; on Windows so do two names that differ
+  only by a dot or space at the end of a part (`dir./x.txt`, `dir/x.txt`)
+  (`CASE_NAME_CONFLICT`, exit 8). Rename one, or leave one out with
+  `--exclude`.
 - `--delete` also stops before it empties a folder that the source lists
   as empty while the destination still has files in it
   (`EMPTY_FOLDER_CONFIRM_REQUIRED`, exit 6): a listing cut short, for
@@ -476,8 +499,8 @@ komando copy backups:2026/ ./restore --sync                               # from
     (`komando fs rm web1 /var/www/site/old-assets --recursive`, or
     `komando storage s3 object delete CONN --prefix old-assets/`), then sync.
 - Symbolic links inside the folder are not copied; they are listed as
-  `skipped`. A source folder given as a link is synced as the folder it
-  names.
+  `skipped`. A folder given as a link, on this computer or on a server
+  (`current -> releases/42`), is synced as the folder it names.
 - Ctrl-C stops it within a moment; files already copied stay, and the
   next run sends the rest.
 - `--sudo` writes on the servers as root, for a folder the SSH user cannot
@@ -527,6 +550,7 @@ For a single file, use `komando copy` without `--sync`.
 | `CHMOD_FAILED` | an SFTP server does not allow setting modes, and its new files are more open than asked | write without `--mode`, or on a server that allows it |
 | `POLICY_BLOCKED` | `fs rm`, `rm -r` or `copy --sync --delete` from an AI agent or a script without `--allow-dangerous` | check with `--dry-run`, ask a person, then add `--allow-dangerous` |
 | `EMPTY_FOLDER_CONFIRM_REQUIRED` | `copy --sync --delete` would empty a folder that the source lists as empty | check the source; a script adds `--emptied FOLDER`, an AI agent asks a person and adds `--allow-dangerous` |
+| `CASE_NAME_CONFLICT` | `copy --sync` into a folder on macOS or Windows, from a source with two names that differ only by case, accent spelling or (on Windows) a dot or space at the end of a part | rename one on the source, or `--exclude` one |
 | `CANCELLED` | Ctrl-C stopped a copy or sync | run the same command again to finish |
 | `SIZE_CONFLICT` | an upload from stdin sent another number of bytes than `--size` | send the whole file again; nothing was replaced |
 | `RESUME_CONFLICT` | `--continue` found a destination longer than the source, or one that differs from it, before the copy or by its sum after it | copy it again without `--continue` |
