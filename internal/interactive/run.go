@@ -36,7 +36,9 @@ type Terminal interface {
 // the commands that are in no group, found by search. Form is the form of
 // the command at a path, made by internal/cli from the command itself;
 // false (or no Form) means it has none, and Build gives the command's
-// words for the line questions to finish.
+// words for the line questions to finish. Path, when set, is a command a
+// person typed with something missing: Build opens its form at once, with
+// no menu, and Esc out of the form leaves (ErrQuit).
 type Options struct {
 	Color   bool
 	Banner  []string
@@ -44,6 +46,7 @@ type Options struct {
 	Groups  []Group
 	Outside []string
 	Form    func(path []string) (FormSpec, bool)
+	Path    []string
 }
 
 // Build shows the menu of the command tree, then the form of the command
@@ -66,6 +69,17 @@ func Build(t Terminal, leaves []capability.Leaf, o Options) ([]string, error) {
 	s := &session{t: t, f: &frame{t: t}, color: o.Color}
 	defer s.f.clear()
 	s.w, s.h = t.Size()
+	if o.Path != nil && o.Form != nil {
+		spec, ok := o.Form(o.Path)
+		if !ok {
+			return o.Path, nil
+		}
+		words, err := s.fill(spec)
+		if errors.Is(err, errBack) {
+			return nil, ErrQuit
+		}
+		return words, err
+	}
 	s.fit = func() { m.Resize(s.w, s.h) }
 	s.fit()
 	for {

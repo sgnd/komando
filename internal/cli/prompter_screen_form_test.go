@@ -404,3 +404,36 @@ func TestScreenFormRunsNothing(t *testing.T) {
 		return true
 	})
 }
+
+// A command typed with something missing gets a form of what is missing
+// only; the line keeps every typed word where it was, global flags too.
+func TestScreenFormTyped(t *testing.T) {
+	fillTest(t)
+	s := &screenForms{cl: tcl}
+	for _, args := range [][]string{{"host", "ssh", "list"}, {"database", "postgres", "query", "app-db", "--file", "q.sql"}, {"version"}} {
+		if _, ok := s.typed(args); ok {
+			t.Errorf("%q: a form for a line with nothing missing", args)
+		}
+	}
+	spec, ok := s.typed([]string{"-o", "text", "pkg", "rm", "web1"})
+	if !ok {
+		t.Fatal("pkg rm web1: no form for the missing packages")
+	}
+	if keys := fieldKeys(spec); len(keys) != 1 || !spec.Fields[0].Required {
+		t.Fatalf("fields %q, want the one missing, required", keys)
+	}
+	line := spec.Line(interactive.Answers{spec.Fields[0].Key: "nginx curl"})
+	if want := []string{"-o", "text", "pkg", "rm", "web1", "nginx", "curl"}; line.Problem != "" || !slices.Equal(line.Words, want) {
+		t.Errorf("line %q (%s), want %q", line.Words, line.Problem, want)
+	}
+	if !s.reviewed(line.Words) {
+		t.Error("the typed form's line is not the one reviewed")
+	}
+	spec, ok = s.typed([]string{"database", "postgres", "query"})
+	if !ok {
+		t.Fatal("database postgres query: no form")
+	}
+	if line := spec.Line(interactive.Answers{"arg0": "--yes", "arg1": "select 1"}); line.Problem == "" {
+		t.Errorf("a database named --yes made the line %q", line.Words)
+	}
+}

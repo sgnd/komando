@@ -212,3 +212,25 @@ func TestBuildHiddenFieldsGoToTheReview(t *testing.T) {
 		t.Fatalf("words = %q, want %q", got, want)
 	}
 }
+
+// A command typed with something missing opens its form at once, with no
+// menu; Esc out of it leaves, nothing runs.
+func TestBuildPathOpensTheFormAtOnce(t *testing.T) {
+	path := []string{"database", "postgres", "query"}
+	keys := join(kinds(term.KeyEnter), text("select 1"), kinds(term.KeyEnter, term.KeyEnter))
+	f := newFake(keys...)
+	got, err := Build(f, nil, Options{Form: queryForm(nil), Path: path})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := []string{"database", "postgres", "query", "orders", "select 1"}; !slices.Equal(got, want) {
+		t.Fatalf("words = %q, want %q", got, want)
+	}
+	if strings.Contains(f.out.String(), "Enter open") {
+		t.Errorf("the menu was drawn:\n%q", f.out.String())
+	}
+	got, err = Build(newFake(kinds(term.KeyEsc)...), nil, Options{Form: queryForm(nil), Path: path})
+	if !errors.Is(err, ErrQuit) || got != nil {
+		t.Errorf("Esc on the form: %q, %v; want ErrQuit", got, err)
+	}
+}
