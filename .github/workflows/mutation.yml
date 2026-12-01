@@ -1,8 +1,10 @@
 # Mutation testing of the guard, approval, policy, risk, ssh-gate, vault, sealed-store and import code (docs/design/mutation-testing.md).
 # Started by hand from the Actions tab ("Run workflow"); nothing starts it. It reads the code, builds nothing
 # that is released, uses no secret and never pushes. One job per line of test/mutation/targets.txt, each
-# under the 350-minute job limit; the last job joins the survivor lists into one report. scripts/mutation.sh is
-# the one entry: `make mutation MUTATION_FAMILY=...` on a Mac runs the same thing as a job here.
+# meant to end in about 90 minutes. scripts/mutation.sh stops its mewt run after the `limit` input (minutes,
+# default 130), still writes the survivor list of the mutants that finished and fails the job (exit 3); the job
+# limit of 150 minutes is only the backstop above that. The last job joins the survivor lists into one report.
+# scripts/mutation.sh is the one entry: `make mutation MUTATION_FAMILY=...` on a Mac runs the same thing as a job here.
 name: Mutation
 
 on:
@@ -16,6 +18,10 @@ on:
         description: "Seconds one mutant may take before it counts as a Timeout (MUTATION_TIMEOUT of scripts/mutation.sh; a whole number)"
         type: string
         default: "120"
+      limit:
+        description: "Minutes after which a job stops its mutants, writes the survivor list of the ones that finished and fails (MUTATION_LIMIT of scripts/mutation.sh; a whole number from 1 to 135)"
+        type: string
+        default: "130"
 
 # least privilege: the campaign only reads the code (OpenSSF Scorecard: Token-Permissions)
 permissions:
@@ -48,8 +54,11 @@ jobs:
         env:
           FAMILY_INPUT: ${{ inputs.family }}
           TIMEOUT_INPUT: ${{ inputs.timeout }}
+          LIMIT_INPUT: ${{ inputs.limit }}
         run: |
           set -Eeuo pipefail
+          # the limit must leave the job (timeout-minutes 150 below) room for set-up, the baseline test run and writing the list
+          [[ "$LIMIT_INPUT" =~ ^[1-9][0-9]{0,2}$ ]] && [ "$LIMIT_INPUT" -le 135 ] || { echo "limit must be a whole number of minutes from 1 to 135, no leading zero"; exit 1; }
           # the value goes into the mewt config as a number: a whole number of seconds, 1 to 3600
           [[ "$TIMEOUT_INPUT" =~ ^[1-9][0-9]{0,3}$ ]] && [ "$TIMEOUT_INPUT" -ge 1 ] && [ "$TIMEOUT_INPUT" -le 3600 ] || { echo "timeout must be a whole number of seconds from 1 to 3600, no leading zero"; exit 1; }
           all=$(grep -v '^#' test/mutation/targets.txt | grep -v '^$' | cut -d'|' -f1 | jq -R -s -c 'split("\n") | map(select(length > 0))')
@@ -64,7 +73,9 @@ jobs:
     name: Mutants of ${{ matrix.family }}
     needs: plan
     runs-on: ubuntu-latest
-    timeout-minutes: 350
+    # the backstop: scripts/mutation.sh stops itself after the `limit` input (at most 135 minutes) and writes
+    # its survivor list; a job killed by this limit loses the list
+    timeout-minutes: 150
     strategy:
       fail-fast: false
       matrix:
@@ -90,6 +101,7 @@ jobs:
         env:
           MUTATION_FAMILY: ${{ matrix.family }}
           MUTATION_TIMEOUT: ${{ inputs.timeout }}
+          MUTATION_LIMIT: ${{ inputs.limit }}
           # the run log is public: counts per file only, no survivor line (the list is in the artifact)
           MUTATION_QUIET: "1"
           MUTATION_DIR: ${{ runner.temp }}/mutation-scratch

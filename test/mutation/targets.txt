@@ -3,7 +3,7 @@
 # A mutant is tested only by the test files of its family, so a kill that lives in another
 # family's test file shows up as a survivor: move or add the test to the family.
 # One line is one job of .github/workflows/mutation.yml. A job should end in about 90 minutes (its
-# hard limit is 350): estimate a line as the sum of its mutants times the measured seconds per kind
+# hard limit is 150, and the script stops itself after 130: MUTATION_LIMIT): estimate a line as the sum of its mutants times the measured seconds per kind
 # (ER 13, IF 29, IT 28, NR 39 for internal/cli; a mutant that survives runs the whole family test set,
 # 35 to 47 seconds). Guard has 23 lines (guard-1 to guard-22 and guard-23 for sensitive.go) and
 # approval two (approval-1, approval-2) with the same tests; when a file grows or a line passes about

@@ -59,7 +59,7 @@ not counted as killed. A mutant that does not compile counts as killed.
 
 ## Split a big file
 
-A job should end in about 90 minutes (the job limit of 350 is only the backstop). A line is estimated
+A job should end in about 90 minutes (see "A job that runs too long" for the limits above that). A line is estimated
 as the sum of its mutants times the measured seconds per kind for `internal/cli`:
 
 | Kind | Seconds per mutant | Why |
@@ -136,8 +136,19 @@ The survivor list is a map of the lines no test notices, and the repository is p
 Dispatch the first campaign only after every open fix of a survivor on a refusal path is on main, and never while such a survivor is still open, because any signed-in GitHub user can download the artifacts of a public repository for as long as they are kept.
 
 mewt is installed in the job at the pinned version, checked against the sha256
-in the workflow. A job must end in under 350 minutes (the job limit in the workflow), and should end in about 90:
-when a line grows past about 90 estimated minutes, split it (see "Split a big file").
+in the workflow. A job should end in about 90 minutes: when a line grows past about 90 estimated minutes, split it (see "Split a big file").
+
+### A job that runs too long
+
+| Limit | Where | What happens |
+|---|---|---|
+| `limit` input, default 130 minutes (1 to 135) | `MUTATION_LIMIT` of `scripts/mutation.sh`, counted from the start of the first mewt run (set-up and the baseline test run come before it) | the mewt run is stopped (TERM, then KILL after 30 seconds), the survivor list of the mutants that finished is still written and uploaded, the log says `family X stopped after N minutes: D of T mutants done`, and the job fails with exit code 3 |
+| `timeout-minutes: 150` of the job | the workflow | the backstop: a job killed here loses its survivor list (the mewt database is still uploaded) |
+
+A stopped job proves nothing about the mutants it did not reach, so it is red even without a survivor. Split its
+line (see "Split a big file") or, for one run, raise `limit` (at most 135: the job needs the rest for set-up and for
+writing the list). On a Mac, `MUTATION_LIMIT=MINUTES make mutation` does the same; it needs `timeout`
+(`gtimeout` from `brew install coreutils`).
 
 On a Mac run one family at a time to see a result turn red or green (for
 example after you added the test for a survivor).

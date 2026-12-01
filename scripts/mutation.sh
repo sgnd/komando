@@ -30,6 +30,11 @@
 #                   map of what no test notices; it goes to the artifact only). Sets the mewt log to warn.
 #   MUTATION_FAMILY one family of targets.txt only (default: all)
 #   MUTATION_PLAN   1: print the plan and stop (see above)
+#   MUTATION_LIMIT  minutes (a number, 0.5 is allowed) after which the mewt run is stopped. The survivor list of the
+#                   mutants that finished is still written, the log says "family X stopped after N minutes: D of T
+#                   mutants done", and the script exits 3 (a stopped run proves nothing about the mutants it did not
+#                   reach). The clock starts when the first mewt run starts, after the scratch copy and the baseline test run. Needs timeout (or
+#                   gtimeout on a Mac). Default: no limit.
 #   MUTATION_TIMEOUT seconds one mutant may take before it counts as a Timeout survivor (default 120)
 set -euo pipefail
 
@@ -39,6 +44,7 @@ cd "$ROOT"
 SLUGS=${MUTATION_SLUGS:-ER,IF,IT,NR}
 OVERRIDE=${MUTATION_SLUGS:-}
 PLAN=${MUTATION_PLAN:-}
+LIMIT=${MUTATION_LIMIT:-}
 OUT=${MUTATION_OUT:-$ROOT/dist/mutation-survivors.tsv}
 ONLY_FAMILY=${MUTATION_FAMILY:-}
 QUIET=${MUTATION_QUIET:-}
@@ -50,6 +56,19 @@ TARGETS=test/mutation/targets.txt
 ACCEPTED=test/mutation/accepted.txt
 
 die() { echo "mutation: $*" >&2; exit 2; }
+
+# MUTATION_LIMIT: a positive number of minutes, and a timeout command to enforce it
+LIMIT_SECONDS=
+TIMEOUT_CMD=
+if [ -n "$LIMIT" ]; then
+  [[ "$LIMIT" =~ ^[0-9]+(\.[0-9]+)?$ ]] || die "MUTATION_LIMIT must be a number of minutes, got: $LIMIT"
+  LIMIT_SECONDS=$(awk -v m="$LIMIT" 'BEGIN{printf "%d", m * 60}')
+  [ "$LIMIT_SECONDS" -gt 0 ] || die "MUTATION_LIMIT must be more than 0: $LIMIT"
+  if command -v timeout >/dev/null; then TIMEOUT_CMD=timeout
+  elif command -v gtimeout >/dev/null; then TIMEOUT_CMD=gtimeout
+  else die "MUTATION_LIMIT needs timeout (on a Mac: brew install coreutils, which gives gtimeout)"
+  fi
+fi
 
 if [ -z "$PLAN" ]; then
   command -v mewt >/dev/null || die "mewt is not on PATH. Install it only after review and the owner's yes (see docs/design/mutation-testing.md)."
@@ -130,8 +149,13 @@ ngroups=$(echo "$groups" | wc -w | tr -d ' ')
 conf_name() { if [ "$ngroups" -eq 1 ]; then echo mewt; else echo "mewt-${1//,/_}"; fi; }
 
 cd "$SCRATCH"
+START=$(date +%s)
 RAW="$SCRATCH/survivors-raw.tsv"
 : >"$RAW"
+stopped=
+done_count=0
+total_count=0
+not_started=0
 for g in $groups; do
   name=$(conf_name "$g")
   CONF="$SCRATCH/$name.toml"
@@ -159,8 +183,31 @@ for g in $groups; do
     gfiles="$gfiles $f"
   done
   echo "mutation: slugs $g: $(echo "$gfiles" | wc -w | tr -d ' ') files, scratch $SCRATCH, config $name.toml" >&2
-  # shellcheck disable=SC2086
-  $WRAP mewt run --config "$CONF" $gfiles
+  rc=0
+  if [ -z "$LIMIT_SECONDS" ]; then
+    # shellcheck disable=SC2086
+    $WRAP mewt run --config "$CONF" $gfiles || rc=$?
+  else
+    left=$((START + LIMIT_SECONDS - $(date +%s)))
+    if [ "$left" -lt 1 ]; then
+      rc=124
+      not_started=$((not_started + 1))
+    else
+      # TERM at the limit, KILL 30 seconds later
+      # shellcheck disable=SC2086
+      $TIMEOUT_CMD -k 30 "${left}s" $WRAP mewt run --config "$CONF" $gfiles || rc=$?
+    fi
+  fi
+  case "$rc" in
+    0) ;;
+    124 | 137) stopped=1 ;;
+    *) echo "mutation: mewt run failed with exit code $rc (config $name.toml)" >&2; exit "$rc" ;;
+  esac
+  # mutants and finished outcomes of this group, from its database (D of T in the stop message)
+  if command -v sqlite3 >/dev/null && [ -f "$SCRATCH/$name.sqlite" ]; then
+    done_count=$((done_count + $(sqlite3 "$SCRATCH/$name.sqlite" 'select count(*) from outcomes' 2>/dev/null || echo 0)))
+    total_count=$((total_count + $(sqlite3 "$SCRATCH/$name.sqlite" 'select count(*) from mutants' 2>/dev/null || echo 0)))
+  fi
   mewt results --config "$CONF" --all --format json |
     jq -r --arg cfg "$name.toml" '.results[] | select(.outcome.status != "TestFail" and .outcome.status != "Skipped")
       | [.target.path, (.mutant.line_offset + 1), .mutant.mutation_slug, .outcome.status,
@@ -187,6 +234,12 @@ if [ -s "$BAD" ]; then
   else
     awk -F'\t' '{printf "SURVIVOR %s:%s %s (%s) \047%s\047 -> \047%s\047 (mutant %s in %s)\n", $1, $2, $3, $4, $5, $6, $7, $8}' "$BAD"
   fi
+fi
+
+if [ -n "$stopped" ]; then
+  [ "$not_started" -eq 0 ] || note=", $not_started set(s) of slugs not started"
+  echo "mutation: family ${ONLY_FAMILY:-all} stopped after $LIMIT minutes: $done_count of $total_count mutants done${note:-} (MUTATION_LIMIT; the survivor list holds the mutants that finished; split the line or raise the limit)" >&2
+  exit 3
 fi
 
 if [ "$fail" -ne 0 ]; then
