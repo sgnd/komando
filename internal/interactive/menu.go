@@ -20,6 +20,7 @@ type Menu struct {
 	text    func(path []string) string // what each word says, from the command's own help
 	groups  []Group                    // the first screen's groups, when it has them (SetGroups)
 	outside []*node                    // commands in no group, found by search (SetGroups)
+	note    string                     // under the first screen's groups (SetNote)
 }
 
 // Group is a heading of the first screen: a name, one sentence of what it
@@ -105,6 +106,13 @@ func (m *Menu) SetGroups(groups []Group, outside []string) {
 		}
 	}
 	m.open = m.open[:1]
+	m.show()
+}
+
+// SetNote puts one sentence under the groups of the first screen: what to do
+// first when nothing is saved yet. "" is none.
+func (m *Menu) SetNote(note string) {
+	m.note = note
 	m.show()
 }
 
@@ -259,7 +267,7 @@ func (m *Menu) show() {
 		m.list.SearchFunc = m.treeRows
 	}
 	if len(m.open) == 1 {
-		m.list.EscQuits, m.list.Banner = true, m.banner
+		m.list.EscQuits, m.list.Banner, m.list.Note = true, m.banner, m.note
 	} else {
 		m.list.Crumbs = m.crumbs()
 	}

@@ -91,6 +91,10 @@ type List struct {
 	// moves to that row, as on a menu, but nothing else of a menu: a pick
 	// list of a form (the old numbered line lists, kept: owner, 2026-12-01).
 	Digits bool
+	// Note is one sentence drawn under the rows of a menu, in the normal
+	// colour, until something is typed: what the person can do first (the
+	// first screen of an empty data folder). "" is none.
+	Note string
 	// EscQuits says Esc leaves the screen instead of going back: the top
 	// level of the menu.
 	EscQuits bool
@@ -101,6 +105,7 @@ type List struct {
 	width     int  // the window's width, when it is known (Resize); 0 is wide enough
 	height    int  // the window's height, when it is known (Resize); 0 is no limit
 	noBanner  bool // the banner is left out: help and the rows need its lines
+	noteTight bool // the banner is the one line: the note and the rows need its lines
 	help      bool // the help line is shown
 	cur       int  // the highlighted row, in Shown
 	top       int  // the first row of the page, in Shown
@@ -133,7 +138,7 @@ func (l *List) Resize(width, height int) {
 // open, the banner gives way if the rows would not have three lines
 // otherwise; in a window too small for even that, one row stays.
 func (l *List) fit() {
-	l.noBanner = false
+	l.noBanner, l.noteTight = false, false
 	if l.height <= 0 {
 		l.budget = 0
 		l.scroll()
@@ -142,6 +147,10 @@ func (l *List) fit() {
 	avail := l.height - 1
 	rest := l.otherLines()
 	page := avail - rest - l.bannerRows()
+	if l.Note != "" && page < len(l.Shown()) && l.block(l.wide()) { // the note must not push a group off the screen
+		l.noteTight = true
+		page = avail - rest - l.bannerRows()
+	}
 	if need := min(3, len(l.Shown())); page < need && l.bannerRows() > 0 {
 		if alone := avail - rest; alone > page {
 			page, l.noBanner = alone, true
@@ -196,7 +205,17 @@ func (l *List) otherLines() int {
 	if l.help {
 		n += len(l.helpLines(l.wide()))
 	}
+	n += len(l.noteLines(l.wide()))
 	return n
+}
+
+// noteLines is the note as it is drawn at width w, wrapped; none while a
+// search runs, which uses the rows for its results.
+func (l *List) noteLines(w int) []string {
+	if l.Note == "" || !l.Numbered || l.searching || l.search != "" {
+		return nil
+	}
+	return wrap(l.Note, w)
 }
 
 // helpLines is the help as it is drawn: wrapped to w, two columns in.

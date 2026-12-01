@@ -143,20 +143,23 @@ func menuStates() map[string]*List {
 		}
 		return m.List()
 	}
+	firstRun := func(height int) *List { return noteMenu(0, height).List() }
 	return map[string]*List{
-		"menu-top":       build(24),
-		"menu-short":     build(16),
-		"menu-digit":     build(24, runeKeys("5")...),
-		"menu-slash":     build(24, runeKeys("/")...),
-		"menu-search":    build(24, runeKeys("/dat")...),
-		"menu-type":      build(24, runeKeys("ca")...),
-		"menu-nomatch":   build(24, runeKeys("zzz")...),
-		"menu-help":      build(24, runeKeys("?")...),
-		"menu-outside":   build(24, runeKeys("/sch")...),
-		"menu-group":     build(24, append(runeKeys("1"), enter)...),
-		"menu-sub":       build(24, append(runeKeys("2"), enter, down, enter)...),
-		"menu-sub-redis": build(24, append(runeKeys("2"), enter, down, enter, down, enter)...),
-		"menu-scrolled":  build(14, term.Key{Kind: term.KeyEnd}),
+		"menu-first-run":       firstRun(24),
+		"menu-first-run-short": firstRun(16),
+		"menu-top":             build(24),
+		"menu-short":           build(16),
+		"menu-digit":           build(24, runeKeys("5")...),
+		"menu-slash":           build(24, runeKeys("/")...),
+		"menu-search":          build(24, runeKeys("/dat")...),
+		"menu-type":            build(24, runeKeys("ca")...),
+		"menu-nomatch":         build(24, runeKeys("zzz")...),
+		"menu-help":            build(24, runeKeys("?")...),
+		"menu-outside":         build(24, runeKeys("/sch")...),
+		"menu-group":           build(24, append(runeKeys("1"), enter)...),
+		"menu-sub":             build(24, append(runeKeys("2"), enter, down, enter)...),
+		"menu-sub-redis":       build(24, append(runeKeys("2"), enter, down, enter, down, enter)...),
+		"menu-scrolled":        build(14, term.Key{Kind: term.KeyEnd}),
 	}
 }
 

@@ -104,7 +104,7 @@ func (l *List) wide() int {
 // block says whether the banner is drawn as the block: there is a banner,
 // the window is tall enough, and w columns hold it whole.
 func (l *List) block(w int) bool {
-	return len(l.Banner) > 0 && !l.noBanner && !l.compact && w >= logoWidth && out.UnicodeOK()
+	return len(l.Banner) > 0 && !l.noBanner && !l.compact && !l.noteTight && w >= logoWidth && out.UnicodeOK()
 }
 
 // bannerRows is how many lines the banner takes: none without one, the
@@ -225,6 +225,7 @@ func Draw(l *List, s Style) []string {
 	if under := l.under(len(shown)); under != "" {
 		lines = append(lines, term.TruncateWidth(under, w))
 	}
+	lines = append(lines, l.noteLines(w)...)
 	if l.Numbered {
 		lines = append(lines, "") // the keys stand apart from the rows
 	}
