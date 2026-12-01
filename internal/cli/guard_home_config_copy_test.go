@@ -45,18 +45,20 @@ func TestGuardGitConfigValuedOptionsOwnTheNextWord(t *testing.T) {
 func TestGuardGitConfigFileInKeptFolderIsRefusedAsAWrite(t *testing.T) {
 	home := configHome(t)
 	const keptWhy = "where an AI agent writes nothing"
+	// the lines name the paths with /: a \ in a shell line is an escape, so
+	// a Windows path with \ would reach the guard as other words
 	for _, line := range []string{
-		"git config -f " + filepath.Join(home, ".komando", "config") + " user.name x",
-		"git config --file " + filepath.Join(home, ".ssh", "config") + " user.name x",
-		"git config -f" + filepath.Join(home, ".ssh", "config") + " user.name x",
-		"git config --file=" + filepath.Join(home, ".ssh", "config") + " user.name x",
+		"git config -f " + filepath.ToSlash(filepath.Join(home, ".komando", "config")) + " user.name x",
+		"git config --file " + filepath.ToSlash(filepath.Join(home, ".ssh", "config")) + " user.name x",
+		"git config -f" + filepath.ToSlash(filepath.Join(home, ".ssh", "config")) + " user.name x",
+		"git config --file=" + filepath.ToSlash(filepath.Join(home, ".ssh", "config")) + " user.name x",
 	} {
 		d := checkTool(tcl, "Bash", map[string]any{"command": line}, home, home)
 		if !d.Deny || !strings.Contains(d.Reason, keptWhy) {
 			t.Errorf("%s: want a refusal with %q, got deny=%v %q", line, keptWhy, d.Deny, d.Reason)
 		}
 	}
-	checkLines(t, home, home, []string{"git config -f " + filepath.Join(home, ".claude", "settings.json") + " a.b c"}, true)
+	checkLines(t, home, home, []string{"git config -f " + filepath.ToSlash(filepath.Join(home, ".claude", "settings.json")) + " a.b c"}, true)
 	d := checkTool(tcl, "Bash", map[string]any{"command": `git config --file "$F" alias.x '!sh'`}, home, home)
 	if !d.Deny || !strings.Contains(d.Reason, "may name a program") {
 		t.Errorf("--file $F: want the setting-runs-later refusal, got deny=%v %q", d.Deny, d.Reason)
@@ -182,8 +184,8 @@ func TestGuardCopyArgsTargetDirectory(t *testing.T) {
 	// the folder is a place whose content runs later: a copy into it is refused
 	home := configHome(t)
 	checkLines(t, home, home, []string{
-		"cp --target-directory " + filepath.Join(home, ".config", "git") + " x",
-		"cp --target-directory=" + filepath.Join(home, ".config", "git") + " x",
+		"cp --target-directory " + filepath.ToSlash(filepath.Join(home, ".config", "git")) + " x",
+		"cp --target-directory=" + filepath.ToSlash(filepath.Join(home, ".config", "git")) + " x",
 	}, true)
 	// the option at the end of the line has no value to take
 	for _, args := range [][]string{{"--target-directory"}, {"-t"}} {
@@ -198,7 +200,7 @@ func TestGuardCopyArgsTargetDirectory(t *testing.T) {
 // content runs later is refused.
 func TestGuardInstallWithOneOperandWritesIt(t *testing.T) {
 	home := configHome(t)
-	for _, line := range []string{"install -d " + filepath.Join(home, ".zshrc")} {
+	for _, line := range []string{"install -d " + filepath.ToSlash(filepath.Join(home, ".zshrc"))} {
 		d := checkTool(tcl, "Bash", map[string]any{"command": line}, home, home)
 		if !d.Deny || !strings.Contains(d.Reason, "what it holds runs later") {
 			t.Errorf("%s: want the runs-later refusal, got deny=%v %q", line, d.Deny, d.Reason)
@@ -235,11 +237,13 @@ func TestGuardCopyFromRunLaterPlaceIsARead(t *testing.T) {
 	home := configHome(t)
 	out := t.TempDir()
 	zshrc := filepath.Join(home, ".zshrc")
+	// the lines name the paths with /: a \ in a shell line is an escape
+	zshrcWord, outWord := filepath.ToSlash(zshrc), filepath.ToSlash(out)
 	checkLines(t, home, home, []string{
-		"cp " + zshrc + " " + out + "/",
-		"cp " + zshrc + " " + filepath.Join(out, "copy"),
+		"cp " + zshrcWord + " " + outWord + "/",
+		"cp " + zshrcWord + " " + outWord + "/copy",
 	}, false)
-	checkLines(t, home, home, []string{"cp " + filepath.Join(out, "copy") + " " + zshrc}, true)
+	checkLines(t, home, home, []string{"cp " + outWord + "/copy " + zshrcWord}, true)
 	// runLaterSources on its own: a writer with no destination reads nothing
 	if got := runLaterSources(tcl, []string{"cp"}, []string{zshrc, out + "/"}, []bool{false, false}, lineVars{}, home, home); !got[0] {
 		t.Errorf("runLaterSources(cp %s %s/) = %v, want the source read", zshrc, out, got)
