@@ -382,9 +382,6 @@ func DrawForm(f *Form, s Style) []string {
 // dim line says how many are above.
 func (f *Form) answered(s Style, w, taken int) []string {
 	end := f.cur
-	if f.more != nil {
-		end = len(f.fields)
-	}
 	var lines []string
 	for i := 0; i < end && i < len(f.fields); i++ {
 		if f.shown(i) {
@@ -427,9 +424,6 @@ func (f *Form) answeredLine(i int) string {
 // activeLines are the lines of the field being asked (its one line, or
 // its list), with its help after ?, a refusal, and the keys.
 func (f *Form) activeLines(s Style, w int) []string {
-	if f.more != nil {
-		return Draw(f.more, s)
-	}
 	if f.nothing != nil { // nothing of its kind is saved: say so, and offer the way out
 		keys := []string{"Esc back", "Ctrl-C quit"}
 		if !f.needs(f.cur) {
@@ -535,6 +529,9 @@ func DrawReview(r *Review, s Style) []string {
 		}
 	}
 	keys := []string{"Enter run", "Esc back to the form", "Ctrl-C quit"}
+	if r.More { // the advanced fields wait behind O
+		keys = []string{"Enter run", "O more options", "Esc back to the form", "Ctrl-C quit"}
+	}
 	room := r.h - 1 - 2 // the window keeps one row free; Run this? and the keys
 	if r.h <= 0 || len(body) <= room {
 		r.top = 0

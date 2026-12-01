@@ -286,17 +286,11 @@ func formStates() map[string]*Form {
 	fkey(help, term.KeyEnter)
 	ftyped(help, "?")
 
-	more := NewForm(title, testFields())
-	fkey(more, term.KeyEnter)
-	ftyped(more, "select 1")
-	fkey(more, term.KeyEnter)
-
 	def := NewForm(title, testFields())
 	fkey(def, term.KeyEnter)
 	ftyped(def, "select 1")
 	fkey(def, term.KeyEnter)
-	fkey(def, term.KeyDown)
-	fkey(def, term.KeyEnter)
+	def.OpenMore() // O on the review: the field with a default is asked
 
 	// host ssh add after Name, Address and User: the answers stay above
 	answered := NewForm("komando host ssh add", hostAddFields())
@@ -317,7 +311,7 @@ func formStates() map[string]*Form {
 		fkey(scrolled, term.KeyEnter)
 	}
 
-	return map[string]*Form{"form-start": start, "form-typed": typedSQL, "form-needed": needed, "form-help": help, "form-more": more, "form-default": def,
+	return map[string]*Form{"form-start": start, "form-typed": typedSQL, "form-needed": needed, "form-help": help, "form-default": def,
 		"form-answered": answered, "form-scrolled-80x12": scrolled}
 }
 

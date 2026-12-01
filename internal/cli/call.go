@@ -107,6 +107,8 @@ type call struct {
 	promptConfirmed string              // what the person said yes to before the command ran (Run it?)
 	askedScreen     bool                // the interactive menu chose the command (prompter_screen.go)
 	screenReviewed  bool                // the person saw the whole line on the screen's review and pressed Enter
+	screenResume    any                 // where the interactive menu starts: the place the person left it (prompter_screen.go)
+	screenLeft      any                 // where the person was when the menu gave the command (prompter_screen.go)
 	fillSeen        fillInfo            // what promptFill asked (prompter_next.go)
 	nextNow         []string            // the Next: lines the command worked out as it ran
 	liveMu          sync.Mutex          // one followed line at a time on stdout (printLogLine)
@@ -425,12 +427,20 @@ func Execute() int {
 	kitterm.VTOK = ok
 	// the store is closed when the program ends
 	defer store.Close()
-	cl := newCall(processCall(), os.Args[1:])
-	if cl.isAgent() {
-		transport.DistrustEnv() // its HTTPS_PROXY is the agent's: no proxy from it
+	var resume any
+	for { // a command from the interactive menu, then the menu again: each is a call of its own with one command
+		cl := newCall(processCall(), os.Args[1:])
+		if cl.isAgent() {
+			transport.DistrustEnv() // its HTTPS_PROXY is the agent's: no proxy from it
+		}
+		cl.signals = signalContext
+		cl.screenResume = resume
+		code := runCall(cl, context.Background(), os.Args[1:])
+		if len(os.Args) > 1 || !menuReturn(cl) {
+			return code
+		}
+		resume = cl.screenLeft
 	}
-	cl.signals = signalContext
-	return runCall(cl, context.Background(), os.Args[1:])
 }
 
 // ancestorAgent names the AI agent among the processes above this program.

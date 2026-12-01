@@ -171,3 +171,33 @@ func TestDataOutHasARow(t *testing.T) {
 		t.Errorf("Highest(database postgres backup) = %d, want person (an AI agent's dump, C424)", got)
 	}
 }
+
+// A leaf that only changes komando's own list is one that saves, changes,
+// renames or takes off an entry; never one with an area, one that reads, or
+// one a tier row raises above a change (UX pass 1, item 9).
+func TestOwnList(t *testing.T) {
+	for _, k := range []Key{
+		{Type: "host", Provider: "ssh", Verb: "add"},
+		{Type: "database", Provider: "postgres", Verb: "add"},
+		{Type: "vpn", Provider: "wireguard", Verb: "remove"},
+	} {
+		if l, ok := Find(k); !ok || !OwnList(l.Key) {
+			t.Errorf("%v is not own-list only", k)
+		}
+	}
+	for _, k := range []Key{
+		{Type: "host", Provider: "ssh", Verb: "list"},
+		{Type: "host", Provider: "ssh", Verb: "exec"},
+		{Type: "database", Provider: "postgres", Area: "user", Verb: "add"},
+		{Type: "credential", Area: "password", Verb: "add"},
+	} {
+		if OwnList(k) {
+			t.Errorf("%v is called own-list only", k)
+		}
+	}
+	for _, l := range All() {
+		if OwnList(l.Key) && (Floor(l.Key) != Change || l.Verb == "list") {
+			t.Errorf("%v: own-list only, yet its floor is %v", l.Key, Floor(l.Key))
+		}
+	}
+}

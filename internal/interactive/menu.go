@@ -109,6 +109,56 @@ func (m *Menu) SetGroups(groups []Group, outside []string) {
 	m.show()
 }
 
+// Place is where a person was in the menu: the words opened from the top (a
+// group by its name, after groupPrefix), the text typed in the search and
+// the highlighted row. Restore takes it back.
+type Place struct {
+	Open      []string
+	Search    string
+	Searching bool // the search was started with / (every key is text)
+	Cur       int
+}
+
+// Place is where the person is now.
+func (m *Menu) Place() Place {
+	p := Place{Search: m.list.search, Searching: m.list.searching, Cur: m.list.cur}
+	for _, o := range m.open[1:] {
+		if o.group {
+			p.Open = append(p.Open, groupPrefix+o.word)
+		} else {
+			p.Open = append(p.Open, o.word)
+		}
+	}
+	return p
+}
+
+// Restore goes back to p: as far along the words as the menu has them, the
+// search typed again and the row highlighted, if it is still there.
+func (m *Menu) Restore(p Place) {
+	m.open = m.open[:1]
+	for _, w := range p.Open {
+		var n *node
+		if name, ok := strings.CutPrefix(w, groupPrefix); ok && len(m.open) == 1 {
+			n = m.groupNode(name)
+		} else {
+			n = m.top().kid(w)
+		}
+		if n == nil {
+			break
+		}
+		m.open = append(m.open, n)
+	}
+	m.show()
+	if len(m.open)-1 == len(p.Open) { // the whole way: the search and the row too
+		m.list.setSearch(p.Search)
+		m.list.searching = p.Searching
+		for i := 0; i < p.Cur && i < len(m.list.Shown())-1; i++ {
+			m.list.move(1, len(m.list.Shown()))
+		}
+		m.list.fit()
+	}
+}
+
 // SetNote puts one sentence under the groups of the first screen: what to do
 // first when nothing is saved yet. "" is none.
 func (m *Menu) SetNote(note string) {

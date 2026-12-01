@@ -34,7 +34,8 @@ func ftyped(f *Form, s string) {
 }
 
 // The required fields come first, in order; Enter takes each answer and
-// moves on; after them the form asks whether to see more options.
+// moves on; after the last the form ends: no question about more options
+// (UX pass 1, item 5), the advanced fields wait behind O on the review.
 func TestFormFillsInOrder(t *testing.T) {
 	f := NewForm("komando database postgres query", testFields())
 	if got := f.Field().Key; got != "arg0" {
@@ -43,31 +44,32 @@ func TestFormFillsInOrder(t *testing.T) {
 	fkey(f, term.KeyDown) // users
 	fkey(f, term.KeyEnter)
 	ftyped(f, "select 1")
-	fkey(f, term.KeyEnter)
-	if !f.AtMore() {
-		t.Fatalf("after the required fields the form is on %q, want the more-options step", f.Field().Key)
-	}
-	r, a := fkey(f, term.KeyEnter) // the first row: review now
+	r, a := fkey(f, term.KeyEnter)
 	if r != Take {
-		t.Fatalf("Enter on review now gave %v", r)
+		t.Fatalf("Enter on the last main field gave %v, want Take: the form ends there", r)
 	}
 	want := map[string]string{"arg0": "users", "arg1": "select 1"}
 	if !maps.Equal(a, want) {
 		t.Errorf("answers %v, want %v", a, want)
 	}
+	if !f.HasMore() {
+		t.Error("the advanced fields are gone: the review offers them on O")
+	}
 }
 
-// More options adds the advanced fields; a default stands when Enter is
-// pressed on an empty field, and choices are picked from a list.
-func TestFormMoreOptions(t *testing.T) {
+// O on the review asks the advanced fields: a default stands when Enter is
+// pressed on an empty field, and choices are picked from a list; then the
+// form ends again.
+func TestFormOpenMoreAsksTheAdvancedFields(t *testing.T) {
 	f := NewForm("komando database postgres query", testFields())
 	fkey(f, term.KeyEnter)
 	ftyped(f, "select 1")
 	fkey(f, term.KeyEnter)
-	fkey(f, term.KeyDown) // more options
-	fkey(f, term.KeyEnter)
-	if got := f.Field().Key; got != "flag:limit" {
-		t.Fatalf("after more options the field is %s, want flag:limit", got)
+	if r, _ := f.OpenMore(); r != Stay || f.Field().Key != "flag:limit" {
+		t.Fatalf("OpenMore gave %v on %q, want Stay on flag:limit", r, f.Field().Key)
+	}
+	if f.HasMore() {
+		t.Error("HasMore after OpenMore: the fields are asked now")
 	}
 	fkey(f, term.KeyEnter) // the default
 	fkey(f, term.KeyDown)  // csv
@@ -78,6 +80,36 @@ func TestFormMoreOptions(t *testing.T) {
 	want := map[string]string{"arg0": "orders", "arg1": "select 1", "flag:limit": "100", "flag:format": "csv"}
 	if !maps.Equal(a, want) {
 		t.Errorf("answers %v, want %v", a, want)
+	}
+}
+
+// A form with advanced fields only asks nothing at the start: Done, so the
+// review comes at once, with O for the fields.
+func TestFormOfAdvancedFieldsOnlyIsDone(t *testing.T) {
+	f := NewForm("komando doctor", []Field{{Key: "flag:fix", Ask: "Fix", Advanced: true}})
+	if !f.Done() || !f.HasMore() {
+		t.Errorf("Done %v HasMore %v, want both", f.Done(), f.HasMore())
+	}
+	if g := NewForm("komando x", testFields()); g.Done() {
+		t.Error("a form with a required field is done as it is made")
+	}
+	if h := NewForm("komando x", nil); !h.Done() || h.HasMore() {
+		t.Errorf("a form with no field: Done %v HasMore %v, want true and false", h.Done(), h.HasMore())
+	}
+}
+
+// The question "More options?" is no more: no screen of the form ever draws it.
+func TestFormNeverAsksMoreOptions(t *testing.T) {
+	unicodeMarks(t, true)
+	f := NewForm("komando database postgres query", testFields())
+	for _, in := range []string{"", "select 1"} {
+		ftyped(f, in)
+		for _, line := range DrawForm(f, Style{Width: 80}) {
+			if strings.Contains(line, "More options") || strings.Contains(line, "review now") {
+				t.Errorf("the form draws %q", line)
+			}
+		}
+		fkey(f, term.KeyEnter)
 	}
 }
 

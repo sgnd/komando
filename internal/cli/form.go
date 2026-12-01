@@ -388,15 +388,16 @@ func (s *screenForms) cmdForm(st *store.State, cmd *cobra.Command, leaf capabili
 		}
 		fields = append(fields, x)
 	}
-	return interactive.FormSpec{Title: "komando " + f.key, Fields: fields, Line: func(a interactive.Answers) interactive.Line {
-		s.add, s.last = nil, nil
-		words := formBuild(st, f.sp, formAnswers(a))[0]
-		if p := screenLineProblem(s.cl, f, formAnswers(a), words, true); p != "" {
-			return interactive.Line{Problem: p}
-		}
-		s.last = words
-		return interactive.Line{Words: words, Shown: []string{screenShown(words)}, Tier: screenTier(words)}
-	}}
+	return interactive.FormSpec{Title: "komando " + f.key, Fields: fields, Reads: capability.Highest(leaf.Key) == capability.Read,
+		Unreviewed: func() { s.last = nil }, Line: func(a interactive.Answers) interactive.Line {
+			s.add, s.last = nil, nil
+			words := formBuild(st, f.sp, formAnswers(a))[0]
+			if p := screenLineProblem(s.cl, f, formAnswers(a), words, true); p != "" {
+				return interactive.Line{Problem: p}
+			}
+			s.last = words
+			return interactive.Line{Words: words, Shown: []string{screenShown(words)}, Tier: screenTier(words)}
+		}}
 }
 
 // addForm is the add form a hint carries (a server, a conn type, a VPN),
@@ -687,6 +688,11 @@ func screenTier(words []string) string {
 	case tierRead:
 		return "This only reads: nothing changes."
 	case tierChange:
+		if r.dynamic == "" {
+			if own := screenOwnList(words); own != "" {
+				return own
+			}
+		}
 		return "This changes something."
 	case tierProtected:
 		return "This changes something; a protected target asks you first."
@@ -714,6 +720,9 @@ func screenTierIf(words []string, r riskRow) string {
 	}
 	// a condition on a flag the line does not give cannot hold
 	if flag, ok := strings.CutPrefix(strings.Fields(r.dynamic)[0], "--"); ok && !givesOption(flag)(w) {
+		if own := screenOwnList(words); own != "" && base == "This changes something." {
+			return own
+		}
 		return base
 	}
 	worse := "it cannot be undone, and komando asks you first."

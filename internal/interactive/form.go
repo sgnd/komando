@@ -64,12 +64,12 @@ type Form struct {
 	text    map[string]string // typed answers, by key
 	taken   map[string]string // answers picked from a list, by key
 	lists   map[string]*List  // the list of a field, made when it is entered
-	more    *List             // the more-options step, while on it
 	nothing *Empty            // the offer of the field being filled, when its list has no row
 	help    bool              // ? shows the help line of the field; ? again hides it
 	problem string            // why the last Enter did not go on
 	notice  string            // said once, on the next screen
 	w, h    int               // the window, once Resize said it; 0: not known
+	ready   bool              // no field is asked: the form ended as it was made (Done)
 }
 
 // NewForm is a form on its first field.
@@ -91,20 +91,36 @@ func NewForm(title string, fields []Field) *Form {
 		}
 	}
 	f.cur = -1
-	f.step(1)
+	r, _ := f.step(1)
+	f.ready = r == Take
 	return f
 }
 
-// Field is the field being filled; the zero Field on the more-options step.
+// Field is the field being filled; the zero Field when none is.
 func (f *Form) Field() Field {
-	if f.more != nil || f.cur < 0 || f.cur >= len(f.fields) {
+	if f.cur < 0 || f.cur >= len(f.fields) {
 		return Field{}
 	}
 	return f.fields[f.cur]
 }
 
-// AtMore says whether the form asks whether to see more options.
-func (f *Form) AtMore() bool { return f.more != nil }
+// Done says whether the form asks nothing as it is made: no main field is
+// shown with no answers yet. Its review comes at once (the advanced fields,
+// if any, wait behind O on the review).
+func (f *Form) Done() bool { return f.ready }
+
+// HasMore says whether advanced fields are still to be asked: the review
+// offers them on a key (OpenMore).
+func (f *Form) HasMore() bool { return len(f.rest) > 0 }
+
+// OpenMore asks the advanced fields, after the ones asked: the form goes on
+// from the first of them that is shown, and ends as it ends (Take with the
+// answers) when none is.
+func (f *Form) OpenMore() (Result, Answers) {
+	f.cur = len(f.fields) - 1
+	f.fields, f.rest = append(f.fields, f.rest...), nil
+	return f.step(1)
+}
 
 // Text is what is typed into the field being filled.
 func (f *Form) Text() string { return f.text[f.Field().Key] }
@@ -120,7 +136,7 @@ func (f *Form) Key(k term.Key) (Result, Answers) {
 	case term.KeyInterrupt:
 		return Quit, nil
 	case term.KeyTab:
-		if x := f.Field(); f.more == nil && x.Rows == nil && x.Key != "" && f.text[x.Key] == "" && x.Default != nil {
+		if x := f.Field(); x.Rows == nil && x.Key != "" && f.text[x.Key] == "" && x.Default != nil {
 			f.text[x.Key] = x.Default(f.answers(f.cur)) // Tab keeps the default, as Enter on an empty field does
 		}
 		if !f.leave() {
@@ -132,9 +148,6 @@ func (f *Form) Key(k term.Key) (Result, Answers) {
 			f.back()
 		}
 		return Stay, nil
-	}
-	if f.more != nil {
-		return f.moreKey(k)
 	}
 	if l := f.list(); l != nil {
 		r, v := l.Key(k)
@@ -250,29 +263,8 @@ func (f *Form) textKey(k term.Key) (Result, Answers) {
 	return Stay, nil
 }
 
-// moreKey is the step that asks whether to see more options.
-func (f *Form) moreKey(k term.Key) (Result, Answers) {
-	r, v := f.more.Key(k)
-	switch {
-	case r == Take && v == "more":
-		f.more = nil
-		f.cur = len(f.fields) - 1
-		f.fields, f.rest = append(f.fields, f.rest...), nil
-		return f.step(1)
-	case r == Take:
-		return f.finish()
-	case r == Back:
-		f.back()
-	}
-	return Stay, nil
-}
-
-// step goes to the next shown field; past the last, to more options or
-// the end.
+// step goes to the next shown field; past the last, to the end.
 func (f *Form) step(d int) (Result, Answers) {
-	if f.more != nil {
-		return Stay, nil
-	}
 	f.help, f.problem, f.nothing = false, "", nil
 	for i := f.cur + d; i >= 0 && i < len(f.fields); i += d {
 		if f.shown(i) {
@@ -281,10 +273,6 @@ func (f *Form) step(d int) (Result, Answers) {
 		}
 	}
 	if d < 0 {
-		return Stay, nil
-	}
-	if len(f.rest) > 0 {
-		f.offerMore()
 		return Stay, nil
 	}
 	return f.finish()
@@ -302,14 +290,8 @@ func (f *Form) escBack() Result {
 	return Back
 }
 
-// back goes to the shown field before; from more options, to the last.
-func (f *Form) back() {
-	if f.more != nil {
-		f.more = nil
-		f.cur = len(f.fields)
-	}
-	f.step(-1)
-}
+// back goes to the shown field before.
+func (f *Form) back() { f.step(-1) }
 
 // needs says whether field i must have an answer with the answers before it.
 func (f *Form) needs(i int) bool {
@@ -324,9 +306,6 @@ func (f *Form) Resize(width, height int) {
 	for _, l := range f.lists {
 		f.fit(l)
 	}
-	if f.more != nil {
-		f.fit(f.more)
-	}
 }
 
 // fit fits a list under the heading and one line of the answers above
@@ -340,7 +319,6 @@ func (f *Form) fit(l *List) {
 // Reopen goes back into the form from the review, every answer kept, on
 // its last shown field; problem, when set, says why.
 func (f *Form) Reopen(problem string) {
-	f.more = nil
 	f.cur = len(f.fields)
 	f.step(-1)
 	f.problem = problem
@@ -403,14 +381,6 @@ func (f *Form) value(x Field) string {
 	return f.text[x.Key]
 }
 
-func (f *Form) offerMore() {
-	f.more = NewList("More options?", "", []Row{
-		{Value: "review", Label: "review now", Detail: "see the command before it runs"},
-		{Value: "more", Label: "more options", Detail: optionNames(f.rest)},
-	}, false)
-	f.fit(f.more)
-}
-
 // finish ends the form, unless a shown required field has no answer:
 // then it goes back to that field.
 func (f *Form) finish() (Result, Answers) {
@@ -419,7 +389,6 @@ func (f *Form) finish() (Result, Answers) {
 			continue
 		}
 		if p := f.settle(i); p != "" {
-			f.more = nil
 			f.enter(i)
 			f.problem = p
 			return Stay, nil
@@ -427,7 +396,6 @@ func (f *Form) finish() (Result, Answers) {
 	}
 	for i, x := range f.fields {
 		if f.needs(i) && f.shown(i) && f.value(x) == "" {
-			f.more = nil
 			f.enter(i)
 			f.problem = "an answer is needed here"
 			return Stay, nil
@@ -438,20 +406,10 @@ func (f *Form) finish() (Result, Answers) {
 
 // list is the list of the field being filled; nil for a typed field.
 func (f *Form) list() *List {
-	if f.more != nil || f.nothing != nil || f.Field().Rows == nil {
+	if f.nothing != nil || f.Field().Rows == nil {
 		return nil
 	}
 	return f.lists[f.Field().Key]
-}
-
-// optionNames lists the advanced fields by their keys' names, for the
-// more-options row.
-func optionNames(fields []Field) string {
-	var names []string
-	for _, x := range fields {
-		names = append(names, strings.TrimPrefix(x.Key, "flag:"))
-	}
-	return strings.Join(names, ", ")
 }
 
 // oneLine is pasted text as one line: line breaks and tabs become spaces,
@@ -468,6 +426,12 @@ type FormSpec struct {
 	Title  string
 	Fields []Field
 	Line   func(Answers) Line
+	// Reads says the command only reads (the capability table says so): with
+	// nothing to ask it runs on Enter from the menu, with no review.
+	Reads bool
+	// Unreviewed is called when the line is taken with no review shown, so the
+	// caller does not count it as a line the person saw whole.
+	Unreviewed func()
 }
 
 // Line is what a form's answers make. Words is the command line that runs,
@@ -512,7 +476,7 @@ func rowLabel(rows []Row, v string) string {
 // Up): false keeps the person on it, with the reason. No way out of a
 // field skips them (second read, N1).
 func (f *Form) leave() bool {
-	if f.more != nil || f.cur >= len(f.fields) {
+	if f.cur >= len(f.fields) {
 		return true
 	}
 	if p := f.settle(f.cur); p != "" {

@@ -1,7 +1,0 @@
-komando database postgres query
-Database: orders
-Query, like select 1: select 1
-More options?
-^[[1;36m➤^[[0m ^[[1mreview now^[[0m    see the command before it runs
-  more options  limit, format
-Enter take | Esc back | type to search | ? help | Ctrl-C quit

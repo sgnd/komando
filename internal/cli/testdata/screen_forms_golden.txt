@@ -138,7 +138,7 @@ Enter next | Esc back | ? help | Ctrl-C quit
 Run this?
   $ komando host ssh add web2 deploy@10.0.0.7 --protected
   $ komando test web2
-  This changes something.
+  Saves web2 in komando's list. Nothing changes on the server.
 Enter run | Esc back to the form | Ctrl-C quit
 ### host ssh add form w80-color
 komando host ssh add
@@ -148,7 +148,7 @@ Enter next | Esc back | ? help | Ctrl-C quit
 Run this?
   $ komando host ssh add web2 deploy@10.0.0.7 --protected
   $ komando test web2
-  This changes something.
+  Saves web2 in komando's list. Nothing changes on the server.
 Enter run | Esc back to the form | Ctrl-C quit
 ### host ssh add form w120-plain
 komando host ssh add
@@ -158,7 +158,7 @@ Enter next | Esc back | ? help | Ctrl-C quit
 Run this?
   $ komando host ssh add web2 deploy@10.0.0.7 --protected
   $ komando test web2
-  This changes something.
+  Saves web2 in komando's list. Nothing changes on the server.
 Enter run | Esc back to the form | Ctrl-C quit
 ### host ssh add form w120-color
 komando host ssh add
@@ -168,5 +168,5 @@ Enter next | Esc back | ? help | Ctrl-C quit
 Run this?
   $ komando host ssh add web2 deploy@10.0.0.7 --protected
   $ komando test web2
-  This changes something.
+  Saves web2 in komando's list. Nothing changes on the server.
 Enter run | Esc back to the form | Ctrl-C quit

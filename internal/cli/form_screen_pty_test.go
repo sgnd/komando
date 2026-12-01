@@ -183,8 +183,8 @@ func TestScreenFormPTYTypedCommand(t *testing.T) {
 	if echo, _ := p.leftTerminal(); !echo {
 		t.Error("the terminal was not put back")
 	}
-	if s := p.shown(); strings.Contains(s, menuGroups[0].text) || strings.Contains(s, "Run it?") {
-		t.Errorf("the menu was drawn, or Run it? asked after the review:\n%s", s)
+	if s := p.shown(); strings.Contains(s, menuGroups[0].text) || strings.Contains(s, "Run it?") || strings.Contains(s, "Enter back to the menu") {
+		t.Errorf("the menu was drawn, or Run it? asked after the review, or the menu offered again after a typed command:\n%s", s)
 	}
 	if _, e := invRun(t, "group", "show", "web"); e != nil {
 		t.Errorf("the group was not made: %s", e.Message)
@@ -207,5 +207,95 @@ func TestScreenFormPTYTypedEscStops(t *testing.T) {
 	}
 	if _, e := invRun(t, "group", "show", "web"); e == nil {
 		t.Error("a group was made")
+	}
+}
+
+// A command started from the menu ends, and one line under its output says
+// Enter goes back to the menu, at the place the person left (UX pass 1, item
+// 8). Esc then leaves it; nothing else ran.
+func TestScreenFormPTYBackToTheMenuAfterACommand(t *testing.T) {
+	p := screenPTY(t)
+	p.toGroupCreate()
+	p.key("web")
+	p.key("\r")
+	p.waitFor("web1")
+	p.reviewOf(0)
+	p.key("\r") // run it
+	p.waitFor("Enter back to the menu | Q quit")
+	menus := strings.Count(p.shown(), "Search: create")
+	p.key("\r") // back to the menu
+	deadline := time.Now().Add(5 * time.Second)
+	for strings.Count(p.shown(), "Search: create") == menus && time.Now().Before(deadline) {
+		time.Sleep(50 * time.Millisecond)
+	}
+	if strings.Count(p.shown(), "Search: create") == menus {
+		t.Fatalf("the menu did not come back at the place left (group, create typed):\n%s", p.shown())
+	}
+	p.key("\x1b") // clears the search
+	p.key("\x1b") // up to the first screen
+	p.key("\x1b") // leave
+	if code := p.exit(); code != 0 {
+		t.Fatalf("exit %d:\n%s", code, p.shown())
+	}
+	if echo, _ := p.leftTerminal(); !echo {
+		t.Error("the terminal was not put back")
+	}
+	if n := strings.Count(p.shown(), "Enter back to the menu | Q quit"); n != 1 {
+		t.Errorf("the return line was printed %d times, want once", n)
+	}
+	if _, e := invRun(t, "group", "show", "web"); e != nil {
+		t.Errorf("the group was not made: %s", e.Message)
+	}
+}
+
+// Q under the output ends the program with the command's exit code, the
+// terminal put back.
+func TestScreenFormPTYQuitAfterACommand(t *testing.T) {
+	p := screenPTY(t)
+	p.toGroupCreate()
+	p.key("web")
+	p.key("\r")
+	p.waitFor("web1")
+	p.reviewOf(0)
+	p.key("\r")
+	p.waitFor("Enter back to the menu | Q quit")
+	p.key("q")
+	if code := p.exit(); code != 0 {
+		t.Fatalf("exit %d:\n%s", code, p.shown())
+	}
+	if echo, _ := p.leftTerminal(); !echo {
+		t.Error("the terminal was not put back")
+	}
+}
+
+// Esc on the first field of a form opened from the menu goes back to the
+// menu the person came from, whatever the field is: a typed line, or a list
+// (UX pass 1, item 7). Nothing was run, and the program is still there.
+func TestScreenFormPTYEscOnAListFieldGoesBackToTheMenu(t *testing.T) {
+	p := screenPTY(t)
+	p.key("host")
+	p.key("\r")
+	p.waitFor("komando › host")
+	p.key("ssh")
+	p.key("\r")
+	p.waitFor("komando › host › ssh")
+	p.key("exec")
+	p.key("\r")
+	p.waitFor("komando host ssh exec") // the form, its first field a list of the servers
+	menus := strings.Count(p.shown(), "komando › host › ssh")
+	p.key("\x1b")
+	deadline := time.Now().Add(5 * time.Second)
+	for strings.Count(p.shown(), "komando › host › ssh") == menus && time.Now().Before(deadline) {
+		time.Sleep(50 * time.Millisecond)
+	}
+	if strings.Count(p.shown(), "komando › host › ssh") == menus {
+		t.Fatalf("Esc on the first field did not go back to the menu:\n%s", p.shown())
+	}
+	p.key("\x03")
+	if code := p.exit(); code != 1 {
+		t.Fatalf("exit %d, want 1 after Ctrl-C at the menu:\n%s", code, p.shown())
+	}
+	if strings.Contains(p.shown(), "Stopped. Nothing was run.") && !strings.Contains(p.shown(), "komando › host › ssh") {
+		t.Errorf("Esc stopped the program:\n%s", p.shown())
 	}
 }

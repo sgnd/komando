@@ -54,6 +54,7 @@ const (
 	Leave                // q on an empty search: the whole menu closes, nothing runs
 	Quit                 // Ctrl-C: nothing runs
 	Switch               // a form asks to go to another command (Form.SwitchTo)
+	More                 // O on a review: ask the more options
 )
 
 // MaxRows is how many rows a list shows at once, as the line prompts do

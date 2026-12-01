@@ -623,7 +623,10 @@ func TestScreenTierSaysWhenItHolds(t *testing.T) {
 		{[]string{"group", "create", "web", "web1"}, "This changes something.", "If "},
 		{[]string{"audit", "list"}, "This only reads", "If "},
 		// the condition names a flag the line does not give: it cannot hold
-		{[]string{"host", "ssh", "add", "web2", "root@10.0.0.7"}, "This changes something.", "If "},
+		{[]string{"host", "ssh", "add", "web2", "root@10.0.0.7"}, "Saves web2 in komando's list. Nothing changes on the server.", "If "},
+		{[]string{"host", "ssh", "remove", "web1"}, "Takes web1 off komando's list. Nothing changes on the server.", "If "},
+		{[]string{"host", "ssh", "edit", "web1", "--port", "2222"}, "Changes web1 in komando's list. Nothing changes on the server.", "If "},
+		{[]string{"host", "ssh", "rename", "web1", "web9"}, "Renames web1 to web9 in komando's list. Nothing changes on the server.", "If "},
 	} {
 		got := screenTier(c.words)
 		if !strings.Contains(got, c.want) || strings.Contains(got, c.deny) {

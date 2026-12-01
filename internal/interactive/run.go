@@ -47,6 +47,11 @@ type Options struct {
 	Outside []string
 	Form    func(path []string) (FormSpec, bool)
 	Path    []string
+	// Place, when set, is where the menu starts: the place a person left it
+	// at (OnTake gave it). OnTake, when set, is told where the menu was when
+	// a command was taken from it: not for a typed one, nor when the menu is left.
+	Place  *Place
+	OnTake func(Place)
 	// Note is one sentence under the groups of the first screen, until
 	// something is typed: what to do first when nothing is saved yet. "" is none.
 	Note string
@@ -80,6 +85,9 @@ func Build(t Terminal, leaves []capability.Leaf, o Options) ([]string, error) {
 		}
 		return words, err
 	}
+	if o.Place != nil {
+		m.Restore(*o.Place)
+	}
 	s.fit = func() { m.Resize(s.w, s.h) }
 	s.fit()
 	for {
@@ -91,6 +99,9 @@ func Build(t Terminal, leaves []capability.Leaf, o Options) ([]string, error) {
 		case Take:
 			path := l.Key.Path()
 			if o.Form == nil {
+				if o.OnTake != nil {
+					o.OnTake(m.Place())
+				}
 				return path, nil
 			}
 			words, err := s.open(o.Form, path)
@@ -98,6 +109,9 @@ func Build(t Terminal, leaves []capability.Leaf, o Options) ([]string, error) {
 			s.fit()
 			if errors.Is(err, errBack) {
 				continue // the menu, where it was
+			}
+			if err == nil && o.OnTake != nil {
+				o.OnTake(m.Place())
 			}
 			return words, err
 		case Back, Leave:
@@ -174,13 +188,15 @@ func (s *session) key(lines func() []string) (term.Key, error) {
 
 // fill asks the form, then shows the review of the line its answers make.
 // Esc on the review goes back to the form with every answer kept; Esc on
-// the form's first field goes back to the menu (errBack).
+// the form's first field goes back to the menu (errBack); O on the review
+// asks the more options, then the review comes again. A form that asks
+// nothing has its review at once, or none when the command only reads
+// (spec.Reads): then the line runs on Enter from the menu.
 func (s *session) fill(spec FormSpec) ([]string, error) {
 	form := NewForm(spec.Title, spec.Fields)
 	s.fit = func() { form.Resize(s.w, s.h) }
 	s.fit()
-	// nothing to ask: no field, or none shown with no answers yet
-	empty := form.Field().Key == "" && !form.AtMore()
+	empty := form.Done() // nothing to ask: no field, or none shown with no answers yet
 	var a Answers
 	if empty {
 		a = Answers{}
@@ -208,10 +224,18 @@ func (s *session) fill(spec FormSpec) ([]string, error) {
 			a = nil
 			continue
 		}
+		if empty && spec.Reads { // nothing to ask, nothing to change: Enter on the menu was the run (its rarer options are for a typed line)
+			if spec.Unreviewed != nil {
+				spec.Unreviewed()
+			}
+			return line.Words, nil
+		}
 		rv := NewReview(line.Tier, line.Shown...)
+		rv.More = form.HasMore()
 		s.fit = func() { rv.Resize(s.w, s.h) }
 		s.fit()
-		for a != nil {
+		again := false
+		for a != nil && !again {
 			k, err := s.key(func() []string { return DrawReview(rv, s.style()) })
 			if err != nil {
 				return nil, err
@@ -227,6 +251,14 @@ func (s *session) fill(spec FormSpec) ([]string, error) {
 				s.fit = func() { form.Resize(s.w, s.h) }
 				s.fit()
 				a = nil
+			case More:
+				s.fit = func() { form.Resize(s.w, s.h) }
+				s.fit()
+				if r, got := form.OpenMore(); r == Take { // none of them is asked with these answers
+					a, again = got, true
+				} else {
+					a = nil
+				}
 			case Quit:
 				return nil, ErrStop
 			}

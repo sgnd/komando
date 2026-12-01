@@ -141,3 +141,52 @@ func TestFirstScreenSearchFindsDatabasePostgres(t *testing.T) {
 		t.Error("the row of database postgres has no text beside it")
 	}
 }
+
+// The capability table says which commands only read: their forms carry it
+// (UX pass 1, item 6), and no command that changes something does. A line
+// taken with no review is not counted as one the person saw whole.
+func TestScreenFormReadsComesFromTheCapabilityTable(t *testing.T) {
+	fillTest(t)
+	reads, changes := 0, 0
+	for _, l := range treeLeaves(tcl) {
+		s := &screenForms{cl: tcl}
+		spec, ok := s.form(l.Key.Path())
+		if !ok {
+			continue
+		}
+		name := strings.Join(l.Key.Path(), " ")
+		only := capability.Highest(l.Key) == capability.Read
+		if spec.Reads && !only {
+			t.Errorf("%s: the form says it only reads, the capability table says up to tier %v", name, capability.Highest(l.Key))
+		}
+		if spec.Reads {
+			reads++
+		} else {
+			changes++
+		}
+	}
+	if reads == 0 || changes == 0 {
+		t.Fatalf("%d forms read, %d do not: want both kinds", reads, changes)
+	}
+	for _, path := range [][]string{{"doctor"}, {"status"}, {"host", "ssh", "list"}} {
+		spec, _ := screenFormOf(t, path...)
+		if !spec.Reads {
+			t.Errorf("%s only reads but its form does not say so", strings.Join(path, " "))
+		}
+	}
+	for _, path := range [][]string{{"host", "ssh", "exec"}, {"group", "create"}, {"host", "ssh", "remove"}} {
+		spec, _ := screenFormOf(t, path...)
+		if spec.Reads {
+			t.Errorf("%s changes something but its form says it only reads", strings.Join(path, " "))
+		}
+	}
+	spec, s := screenFormOf(t, "doctor")
+	line := spec.Line(interactive.Answers{})
+	if !s.reviewed(line.Words) {
+		t.Fatal("the line built is not the one a review would show")
+	}
+	spec.Unreviewed()
+	if s.reviewed(line.Words) {
+		t.Error("a line taken with no review is counted as reviewed")
+	}
+}

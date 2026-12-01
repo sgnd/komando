@@ -233,6 +233,7 @@ func useScreen(t *testing.T, s *screenStub) *bytes.Buffer {
 		tcl.io.Terminal = oldIOTerm
 		tcl.args = oldArgs
 		tcl.askedScreen = false
+		tcl.screenResume, tcl.screenLeft = nil, nil
 		resetApproval()
 	})
 	tcl.askedScreen = false
@@ -592,8 +593,11 @@ func TestInteractiveOneEntry(t *testing.T) {
 	if !slices.Equal(builds, []string{"interactiveStart"}) {
 		t.Errorf("interactive.Build is named in %q, want only interactiveStart", builds)
 	}
-	if !slices.Equal(opens, []string{"interactiveStart"}) {
-		t.Errorf("openScreen is called from %q, want only interactiveStart", opens)
+	// menuReturn reads one key under a command's output (Enter back to the
+	// menu | Q quit); it does nothing unless interactiveStart passed the gate
+	// and left a place (TestMenuReturnNeverForATypedCommandOrALeftMenu)
+	if !slices.Equal(opens, []string{"interactiveStart", "menuReturn"}) {
+		t.Errorf("openScreen is called from %q, want only interactiveStart and menuReturn", opens)
 	}
 	if !slices.Equal(osCalls, []string{"var prompter_screen.go"}) {
 		t.Errorf("term.OpenScreen is named in %q, want only the openScreen variable", osCalls)

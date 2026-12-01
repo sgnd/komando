@@ -271,3 +271,126 @@ func TestFormListAfterAnswersFitsTheWindow(t *testing.T) {
 		}
 	}
 }
+
+// moreForm is a command with one main field and one advanced one.
+func moreForm(reads bool, unreviewed *int) func([]string) (FormSpec, bool) {
+	return func(path []string) (FormSpec, bool) {
+		return FormSpec{Title: "komando x", Reads: reads, Unreviewed: func() { *unreviewed++ },
+			Fields: []Field{{Key: "arg0", Ask: "Name", Required: true}, {Key: "flag:limit", Ask: "Limit", Advanced: true}},
+			Line: func(a Answers) Line {
+				words := append(slices.Clone(path), a["arg0"])
+				if a["flag:limit"] != "" {
+					words = append(words, "--limit="+a["flag:limit"])
+				}
+				return Line{Words: words, Shown: []string{strings.Join(words, " ")}}
+			}}, true
+	}
+}
+
+// After the last main field the review comes, with no More options? between;
+// O on it asks the advanced field, and the review comes again with its answer.
+func TestBuildOOnTheReviewAsksTheMoreOptions(t *testing.T) {
+	var unreviewed int
+	keys := join(text("datab"), kinds(term.KeyEnter, term.KeyEnter, term.KeyEnter), text("web1"), kinds(term.KeyEnter), text("o"), text("5"), kinds(term.KeyEnter, term.KeyEnter))
+	f := newFake(keys...)
+	got, err := Build(f, testLeaves(), Options{Form: moreForm(false, &unreviewed)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := []string{"database", "postgres", "list", "web1", "--limit=5"}; !slices.Equal(got, want) {
+		t.Fatalf("words = %q, want %q", got, want)
+	}
+	if s := f.out.String(); strings.Contains(s, "More options?") || strings.Count(s, "Run this?") < 2 {
+		t.Errorf("More options? was asked, or the review did not come twice:\n%q", s)
+	}
+	if unreviewed != 0 {
+		t.Error("a reviewed line was counted as unreviewed")
+	}
+}
+
+// A command with nothing to ask goes straight to the review (no More
+// options? first); Esc there goes back to the menu.
+func TestBuildNothingToAskGoesStraightToTheReview(t *testing.T) {
+	var unreviewed int
+	spec := func(path []string) (FormSpec, bool) {
+		return FormSpec{Title: "komando doctor", Fields: []Field{{Key: "flag:fix", Ask: "Fix", Advanced: true}},
+			Line: func(Answers) Line { return Line{Words: path, Shown: []string{strings.Join(path, " ")}} }}, true
+	}
+	_ = unreviewed
+	keys := join(text("datab"), kinds(term.KeyEnter, term.KeyEnter, term.KeyEnter), kinds(term.KeyEnter))
+	f := newFake(keys...)
+	got, err := Build(f, testLeaves(), Options{Form: spec})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := []string{"database", "postgres", "list"}; !slices.Equal(got, want) {
+		t.Fatalf("words = %q, want %q", got, want)
+	}
+	if s := f.out.String(); strings.Contains(s, "More options?") || !strings.Contains(s, "Run this?") || !strings.Contains(s, "O more options") {
+		t.Errorf("no review with O, or More options? asked:\n%q", s)
+	}
+}
+
+// A command that only reads and has nothing to ask runs on Enter from the
+// menu: no review is drawn, and the line is said to be unreviewed (UX pass 1,
+// item 6). One that changes something keeps its review.
+func TestBuildReadingCommandWithNothingToAskRunsAtOnce(t *testing.T) {
+	for _, c := range []struct {
+		reads       bool
+		wantReview  bool
+		unreviewed  int
+		withAdvance bool
+	}{{true, false, 1, false}, {false, true, 0, false}} {
+		var unreviewed int
+		spec := func(path []string) (FormSpec, bool) {
+			return FormSpec{Title: "komando doctor", Reads: c.reads, Unreviewed: func() { unreviewed++ },
+				Line: func(Answers) Line { return Line{Words: path, Shown: []string{strings.Join(path, " ")}} }}, true
+		}
+		keys := join(text("datab"), kinds(term.KeyEnter, term.KeyEnter, term.KeyEnter), kinds(term.KeyEnter))
+		f := newFake(keys...)
+		got, err := Build(f, testLeaves(), Options{Form: spec})
+		if err != nil {
+			t.Fatalf("reads %v: %v", c.reads, err)
+		}
+		if want := []string{"database", "postgres", "list"}; !slices.Equal(got, want) {
+			t.Fatalf("reads %v: words = %q, want %q", c.reads, got, want)
+		}
+		if has := strings.Contains(f.out.String(), "Run this?"); has != c.wantReview {
+			t.Errorf("reads %v: review drawn %v, want %v", c.reads, has, c.wantReview)
+		}
+		if unreviewed != c.unreviewed {
+			t.Errorf("reads %v: Unreviewed called %d times, want %d", c.reads, unreviewed, c.unreviewed)
+		}
+	}
+}
+
+// A reading command that has something to ask keeps its review.
+func TestBuildReadingCommandWithFieldsKeepsItsReview(t *testing.T) {
+	var unreviewed int
+	keys := join(text("datab"), kinds(term.KeyEnter, term.KeyEnter, term.KeyEnter), text("web1"), kinds(term.KeyEnter, term.KeyEnter))
+	f := newFake(keys...)
+	if _, err := Build(f, testLeaves(), Options{Form: moreForm(true, &unreviewed)}); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(f.out.String(), "Run this?") || unreviewed != 0 {
+		t.Errorf("the review was skipped for a command with something to ask:\n%q", f.out.String())
+	}
+}
+
+// A reading command with only rare options (doctor) runs on Enter from the
+// menu too: the options are for a line typed.
+func TestBuildReadingCommandWithOnlyRareOptionsRunsAtOnce(t *testing.T) {
+	var unreviewed int
+	spec := func(path []string) (FormSpec, bool) {
+		return FormSpec{Title: "komando doctor", Reads: true, Unreviewed: func() { unreviewed++ },
+			Fields: []Field{{Key: "flag:reseal-meta", Ask: "Reseal meta", Advanced: true}},
+			Line:   func(Answers) Line { return Line{Words: path, Shown: []string{"doctor"}} }}, true
+	}
+	f := newFake(join(text("datab"), kinds(term.KeyEnter, term.KeyEnter, term.KeyEnter))...)
+	if _, err := Build(f, testLeaves(), Options{Form: spec}); err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(f.out.String(), "Run this?") || unreviewed != 1 {
+		t.Errorf("review drawn, or unreviewed %d:\n%q", unreviewed, f.out.String())
+	}
+}
