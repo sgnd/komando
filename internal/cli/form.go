@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"cmp"
 	"slices"
 	"strconv"
 	"strings"
@@ -34,12 +35,15 @@ type formQ struct {
 	example string // shown while nothing is typed: "for example: 10.0.0.5"
 	// bare: ask is only made from the Use word or the flag's usage (no
 	// hand-written question); usage is the flag's own help text
-	bare     bool
-	usage    string
-	optional bool // an empty answer is fine
-	advanced bool // asked only under More options on the review
-	addr     bool // a pasted user:password@ is taken out at once
-	free     bool // with choices: an answer not in the list may be typed
+	bare  bool
+	usage string
+	// autoLabel: label is only made from the Use word or the flag's name;
+	// the capability table's label goes first
+	autoLabel bool
+	optional  bool // an empty answer is fine
+	advanced  bool // asked only under More options on the review
+	addr      bool // a pasted user:password@ is taken out at once
+	free      bool // with choices: an answer not in the list may be typed
 	// def is what Enter takes when nothing is typed (nil: nothing)
 	def func(st *store.State, a formAnswers) string
 	// choices makes it a list to pick from instead of a line to type
@@ -397,7 +401,7 @@ func (s *screenForms) addForm(st *store.State, cmd *cobra.Command, leaf capabili
 		specs[i] = k.spec(s.cl)
 		rows[i] = interactive.Row{Value: strconv.Itoa(i), Label: k.label, Detail: k.detail}
 	}
-	fields := []interactive.Field{{Key: "kind", Ask: groups[0].ask, Required: true,
+	fields := []interactive.Field{{Key: "kind", Ask: cmp.Or(leaf.WordsFor("kind").Label, "Kind"), Help: groups[0].ask, Required: true,
 		Rows: func(interactive.Answers) []interactive.Row { return rows }}}
 	for i, sp := range specs {
 		fields = append(fields, screenAddFields(st, sp, leaf, strconv.Itoa(i))...)
@@ -526,7 +530,7 @@ func screenAddDefaults(st *store.State, sp formSpec, a formAnswers) formAnswers 
 func screenField(st *store.State, q formQ, leaf capability.Leaf, given formAnswers) interactive.Field {
 	with := func(a interactive.Answers) formAnswers { return withGiven(given, a) }
 	x := interactive.Field{Key: q.key, Free: q.free, Advanced: q.advanced}
-	x.Ask, x.Help = screenWords(q, leaf)
+	x.Ask, x.Example, x.Help = screenWords(q, leaf)
 	name, isFlag := strings.CutPrefix(q.key, "flag:")
 	o, hasOpt := leaf.Option(name)
 	if q.def != nil {

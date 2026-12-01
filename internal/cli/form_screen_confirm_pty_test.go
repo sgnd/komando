@@ -91,7 +91,7 @@ func TestScreenFormPTYAgentNeverReachesTheReviewOrTheConfirm(t *testing.T) {
 }
 
 // Tab skips to the next field, Shift-Tab goes back to the one before, and
-// ? shows the help of the field you are on and ? again hides it.
+// ? shows the help of the field you are on (behind ? only) and ? again hides it.
 func TestScreenFormPTYTabShiftTabAndHelp(t *testing.T) {
 	p := screenPTY(t)
 	p.toGroupCreate()
@@ -100,24 +100,23 @@ func TestScreenFormPTYTabShiftTabAndHelp(t *testing.T) {
 		p.settle(press)
 		return p.shown()[was:]
 	}
-	if s := p.shown(); !strings.Contains(s[strings.LastIndex(s, "komando group create"):], "Which group?") {
-		t.Fatalf("the form does not start at its first question:\n%s", s)
+	if s := p.shown(); !strings.Contains(s[strings.LastIndex(s, "komando group create"):], "Group, like") {
+		t.Fatalf("the form does not start at its first field:\n%s", s)
 	}
 	next := since(func() { p.key("\t") })
-	if strings.Contains(next, "Which group?") || !strings.Contains(next, "komando group create") {
+	if strings.Contains(next, "Group, like") || !strings.Contains(next, "komando group create") {
 		t.Errorf("Tab did not go to the next field:\n%q", next)
 	}
 	back := since(func() { p.key("\x1b[Z") })
-	if !strings.Contains(back, "Which group?") {
+	if !strings.Contains(back, "Group, like") {
 		t.Errorf("Shift-Tab did not go back to the first field:\n%q", back)
 	}
-	// the group name is typed: its help line shows on first sight, ? hides
-	// it and a second ? shows it again
-	if hidden := since(func() { p.key("?") }); strings.Contains(hidden, "Type a new name") {
-		t.Errorf("? did not hide the help line:\n%q", hidden)
-	}
+	// the help is only behind ?: the first ? shows it, a second ? hides it
 	if help := since(func() { p.key("?") }); !strings.Contains(help, "Type a new name") {
-		t.Errorf("a second ? did not show the help line:\n%q", help)
+		t.Errorf("? did not show the help line:\n%q", help)
+	}
+	if hidden := since(func() { p.key("?") }); strings.Contains(hidden, "Type a new name") {
+		t.Errorf("a second ? did not hide the help line:\n%q", hidden)
 	}
 	p.key("\x03")
 	if code := p.exit(); code != 1 {

@@ -407,7 +407,7 @@ func formArgQ(i int, u formUseArg, h formHint) formQ {
 		ah.pick, ah.free = formArgPick(u.name)
 	}
 	q := formQ{key: "arg" + strconv.Itoa(i), label: cmp.Or(ah.label, formWords(u.name)), optional: u.optional && !ah.required,
-		ask: ah.ask, help: ah.help, example: ah.example, bare: ah.ask == ""}
+		ask: ah.ask, help: ah.help, example: ah.example, bare: ah.ask == "", autoLabel: ah.label == ""}
 	if q.ask == "" {
 		q.ask = formWords(u.name) + "?"
 		if u.many {
@@ -464,7 +464,7 @@ func formArgQ(i int, u formUseArg, h formHint) formQ {
 // type (or a list of its values) for the rest, checked as the flag would.
 func formFlagQ(f *pflag.Flag, ff formFlag, advanced bool) formQ {
 	q := formQ{key: "flag:" + f.Name, label: "--" + f.Name, advanced: advanced, optional: !ff.required || ff.empty,
-		ask: ff.ask, help: ff.help, example: ff.example, bare: ff.ask == "", usage: f.Usage}
+		ask: ff.ask, help: ff.help, example: ff.example, bare: ff.ask == "", usage: f.Usage, autoLabel: true}
 	if q.ask == "" {
 		q.ask = formSentence(f.Usage)
 	} else if q.help == "" && f.Usage != "" {
@@ -713,14 +713,22 @@ func formListed(c *cobra.Command) bool {
 	return true
 }
 
-// screenWords are the question of q and its help line, with the example
-// at the end: the command's own hand-written words first (its form hint),
-// then the capability table's words for the argument or option (one
-// source for every command that has it, internal/capability/words.go),
-// then the words made from the Use line or the flag's own help.
-func screenWords(q formQ, leaf capability.Leaf) (ask, help string) {
-	w := leaf.WordsFor(screenWordName(q.key, leaf))
-	ask, help, example := q.ask, q.help, q.example
+// screenWords are a field's one-line label, its example and its help
+// (owner, 2026-12-01: the one-line form of the old add questions,
+// "Name, like web1:"). The label: the command's own (an add form's, a
+// hint's), else the capability table's (internal/capability/words.go),
+// else the Use word or the flag's name as words. The help, shown only
+// after ?: the question sentence, then what it is. Each part takes the
+// command's own words first, then the capability table's, then the Use
+// line's or the flag's own help.
+func screenWords(q formQ, leaf capability.Leaf) (label, example, help string) {
+	name := screenWordName(q.key, leaf)
+	w := leaf.WordsFor(name)
+	label = q.label
+	if q.autoLabel {
+		label = cmp.Or(w.Label, formWords(strings.ReplaceAll(name, "-", "_")), q.label)
+	}
+	ask, help := q.ask, q.help
 	if q.bare && w.Ask != "" {
 		ask = w.Ask
 	}
@@ -733,13 +741,7 @@ func screenWords(q formQ, leaf capability.Leaf) (ask, help string) {
 			help = u
 		}
 	}
-	if example == "" {
-		example = w.Example
-	}
-	if example != "" {
-		help = strings.TrimSpace(help + " For example: " + example)
-	}
-	return ask, help
+	return label, cmp.Or(q.example, w.Example), strings.TrimSpace(ask + " " + help)
 }
 
 // screenWordName is the name the capability table knows a question by:

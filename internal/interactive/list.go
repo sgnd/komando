@@ -61,6 +61,10 @@ type List struct {
 	// Text a person types in a list of names is search, so only the menu is
 	// numbered.
 	Numbered bool
+	// Digits draws the number of each row and a digit on an empty search
+	// moves to that row, as on a menu, but nothing else of a menu: a pick
+	// list of a form (the old numbered line lists, kept: owner, 2026-12-01).
+	Digits bool
 	// EscQuits says Esc leaves the screen instead of going back: the top
 	// level of the menu.
 	EscQuits bool
@@ -200,7 +204,7 @@ func (l *List) Key(k term.Key) (Result, string) {
 
 func (l *List) key(k term.Key) (Result, string) {
 	n := len(l.Shown())
-	digit := k.Kind == term.KeyRune && l.Numbered && l.search == "" && !l.searching && k.Rune >= '0' && k.Rune <= '9'
+	digit := k.Kind == term.KeyRune && (l.Numbered || l.Digits) && l.search == "" && !l.searching && k.Rune >= '0' && k.Rune <= '9'
 	if !digit {
 		l.num = 0 // any other key ends the number
 	}

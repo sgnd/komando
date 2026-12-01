@@ -11,10 +11,10 @@ import (
 
 func testFields() []Field {
 	return []Field{
-		{Key: "arg0", Ask: "Which database?", Rows: rows(dbRows...), Required: true},
-		{Key: "arg1", Ask: "Which SQL?", Help: "one statement", Required: true},
-		{Key: "flag:limit", Ask: "How many rows at most?", Default: fixed("100"), Advanced: true},
-		{Key: "flag:format", Ask: "Which format?", Rows: rows(Row{Value: "table", Label: "table"}, Row{Value: "csv", Label: "csv"}), Advanced: true},
+		{Key: "arg0", Ask: "Database", Help: "Which database?", Rows: rows(dbRows...), Required: true},
+		{Key: "arg1", Ask: "Query", Example: "select 1", Help: "Which SQL? One statement.", Required: true},
+		{Key: "flag:limit", Ask: "Limit", Help: "How many rows at most?", Default: fixed("100"), Advanced: true},
+		{Key: "flag:format", Ask: "Format", Help: "Which format?", Rows: rows(Row{Value: "table", Label: "table"}, Row{Value: "csv", Label: "csv"}), Advanced: true},
 	}
 }
 
@@ -147,17 +147,21 @@ func TestFormEscAndInterrupt(t *testing.T) {
 	}
 }
 
-// Text editing: Backspace, Ctrl-U, a paste on one line; a typed field
-// shows its help line on first sight, and ? on an empty field hides it.
+// Text editing: Backspace, Ctrl-U, a paste on one line. A typed field is
+// one line until ? shows its help; ? again hides it (owner, 2026-12-01).
 func TestFormTextEditing(t *testing.T) {
 	f := NewForm("komando database postgres query", testFields())
 	fkey(f, term.KeyTab)
-	if f.hideHelp || !slices.ContainsFunc(DrawForm(f, Style{Width: 80}), func(l string) bool { return strings.Contains(l, f.Field().Help) }) {
-		t.Fatalf("the help line is not drawn on first sight:\n%s", strings.Join(DrawForm(f, Style{Width: 80}), "\n"))
+	if got := DrawForm(f, Style{Width: 80}); len(got) != 3 || f.help {
+		t.Fatalf("a typed field before ? is not one line:\n%s", strings.Join(got, "\n"))
 	}
 	ftyped(f, "?")
-	if !f.hideHelp || f.Text() != "" {
-		t.Fatalf("? on an empty field: hidden %v, text %q", f.hideHelp, f.Text())
+	if !f.help || f.Text() != "" || !slices.ContainsFunc(DrawForm(f, Style{Width: 80}), func(l string) bool { return strings.Contains(l, f.Field().Help) }) {
+		t.Fatalf("? on an empty field: help %v, text %q", f.help, f.Text())
+	}
+	ftyped(f, "?")
+	if f.help {
+		t.Fatal("? again did not hide the help")
 	}
 	f.Key(term.Key{Kind: term.KeyPaste, Text: "select\n1\tx\x1b"})
 	if got := f.Text(); got != "select 1 x" {
@@ -327,5 +331,60 @@ func TestHideTyped(t *testing.T) {
 		if got := hideTyped(in); got != want {
 			t.Errorf("hideTyped(%q) = %q, want %q", in, got, want)
 		}
+	}
+}
+
+// A field is one line in the old add questions' form: the label, ", like
+// EXAMPLE" while there is no default, the default in brackets, a colon. A
+// refused answer is one line under it with the example; the field stays.
+func TestFieldIsOneLine(t *testing.T) {
+	name := Field{Key: "name", Ask: "Name", Example: "web1", Help: "What do you want to call this server?",
+		Check: func(_ Answers, v string) string {
+			if strings.Contains(v, " ") {
+				return "use letters, digits, dot, dash and underscore"
+			}
+			return ""
+		}}
+	user := Field{Key: "user", Ask: "User", Example: "root", Default: func(Answers) string { return "deploy" }}
+	f := NewForm("komando host ssh add", []Field{name, user})
+	if got := DrawForm(f, Style{Width: 80}); got[1] != "Name, like web1:" {
+		t.Errorf("got %q", got[1])
+	}
+	ftyped(f, "a b")
+	fkey(f, term.KeyEnter)
+	got := DrawForm(f, Style{Width: 80})
+	if f.Field().Key != "name" || len(got) != 4 || got[2] != "  ! use letters, digits, dot, dash and underscore, like web1" {
+		t.Errorf("the refusal:\n%s", strings.Join(got, "\n"))
+	}
+	fkey(f, term.KeyClear)
+	ftyped(f, "web1")
+	fkey(f, term.KeyEnter)
+	if got := DrawForm(f, Style{Width: 80}); got[1] != "User [deploy]:" {
+		t.Errorf("with a default: %q", got[1])
+	}
+}
+
+// A pick list of a form keeps its numbered rows, and a digit moves to the
+// row; q and / stay letters (it is no menu). A free list takes digits as
+// text.
+func TestFormPickListIsNumbered(t *testing.T) {
+	sys := Field{Key: "os", Ask: "System", Default: func(Answers) string { return "linux" },
+		Rows: func(Answers) []Row {
+			return []Row{{Value: "linux", Label: "Linux"}, {Value: "windows", Label: "Windows"}}
+		}}
+	f := NewForm("komando host ssh add", []Field{sys})
+	got := DrawForm(f, Style{Width: 80})
+	if got[1] != "System [Linux]:" || !strings.Contains(strings.Join(got, "\n"), "1. Linux") || !strings.Contains(strings.Join(got, "\n"), "2. Windows") {
+		t.Fatalf("got:\n%s", strings.Join(got, "\n"))
+	}
+	ftyped(f, "2")
+	if r, a := fkey(f, term.KeyEnter); r != Take || a["os"] != "windows" {
+		t.Errorf("2 then Enter gave %v %v", r, a)
+	}
+	free := Field{Key: "port", Ask: "Port", Free: true, Rows: func(Answers) []Row { return []Row{{Value: "22", Label: "22"}} }}
+	g := NewForm("x", []Field{free})
+	ftyped(g, "8")
+	if strings.Contains(strings.Join(DrawForm(g, Style{Width: 80}), "\n"), "1. 22") {
+		t.Error("a free list drew numbers")
 	}
 }

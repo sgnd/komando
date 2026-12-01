@@ -192,7 +192,7 @@ func Draw(l *List, s Style) []string {
 	}
 	// the rows are numbered until something is typed: from then on a digit is
 	// search text, so no number is drawn that a digit would not reach
-	numbered := l.Numbered && l.search == "" && !l.searching
+	numbered := (l.Numbered || l.Digits) && l.search == "" && !l.searching
 	numW, prefixW := 0, 2 // the digits of the largest number; the columns before the label
 	if numbered {
 		numW = len(fmt.Sprint(len(shown)))
@@ -331,7 +331,11 @@ func DrawForm(f *Form, s Style) []string {
 		return append(lines, Draw(f.more, s)...)
 	}
 	if l := f.list(); l != nil {
-		return append(lines, Draw(l, s)...)
+		drawn := Draw(l, s)
+		if f.problem != "" { // why the row was refused, above the keys; the list stays
+			drawn = append(drawn[:len(drawn)-1:len(drawn)-1], term.TruncateWidth("  ! "+f.problem, w), drawn[len(drawn)-1])
+		}
+		return append(lines, drawn...)
 	}
 	x, t := f.Field(), f.Text()
 	if x.Clean != nil {
@@ -342,21 +346,26 @@ func DrawForm(f *Form, s Style) []string {
 	if x.Default != nil {
 		def = x.Default(f.answers(f.cur))
 	}
-	q := x.Ask + " " + t
-	switch {
-	case t == "" && def != "":
-		q = x.Ask + " [" + def + "]"
-	case t == "":
-		q = x.Ask
+	q := fieldLine(x, def, true)
+	if t != "" {
+		q += " " + t
 	}
 	lines = append(lines, term.TruncateWidth(q, w))
-	if !f.hideHelp && x.Help != "" { // the reason and the example on first sight; ? hides them
-		for _, h := range wrap(x.Help, w-2) {
+	if f.help { // the question and its help only after ?
+		help := x.Help
+		if help == "" {
+			help = "no help for this question"
+		}
+		for _, h := range wrap(help, w-2) {
 			lines = append(lines, "  "+h)
 		}
 	}
-	if f.problem != "" {
-		lines = append(lines, term.TruncateWidth("  ! "+f.problem, w))
+	if f.problem != "" { // one short line: what is allowed, and the example
+		p := "  ! " + f.problem
+		if x.Example != "" && !strings.Contains(f.problem, x.Example) {
+			p += ", like " + x.Example
+		}
+		lines = append(lines, term.TruncateWidth(p, w))
 	}
 	esc := "Esc back"
 	if t != "" {

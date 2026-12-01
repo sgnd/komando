@@ -3,30 +3,37 @@ package capability
 import "strings"
 
 // Words is how a person is asked for one argument or option on the
-// interactive form: the question, one help line, and an example of a typed
-// answer. One source for every command that has the argument or option,
-// so sibling commands ask the same thing in the same words.
+// interactive form: its short label (a noun, the one line "Name, like
+// web1:"), the question and a help line (shown after ?), and an example of
+// a typed answer. One source for every command that has the argument or
+// option, so sibling commands ask the same thing in the same words.
 type Words struct {
-	Ask, Help, Example string
+	Label, Ask, Help, Example string
 }
 
 // WordsFor is the words for one argument (its Use name, NAME) or option
-// (its name, limit) of l: each part from the table's entry for l's type
-// and area, else for its type, else for the name alone; the option's own
-// Ask and Help go first. An add form's own question key (port, notes) is
-// looked up the same way.
+// (its name, limit) of l: each part from the most exact entry that has
+// it, for l's type, area and verb, then its type and verb, its type and
+// area, its type, its verb, the name alone; the option's own Ask and Help
+// go first. An add form's own question key (port, notes) is looked up the
+// same way.
 func (l Leaf) WordsFor(name string) Words {
 	var w Words
 	if name == "" {
 		return w
 	}
-	keys := []string{l.Type + " " + name, name}
+	var keys []string
 	if l.Area != "" {
-		keys = append([]string{l.Type + " " + l.Area + " " + name}, keys...)
+		keys = append(keys, l.Type+" "+l.Area+" "+l.Verb+" "+name)
 	}
+	keys = append(keys, l.Type+" "+l.Verb+" "+name)
+	if l.Area != "" {
+		keys = append(keys, l.Type+" "+l.Area+" "+name)
+	}
+	keys = append(keys, l.Type+" "+name, l.Verb+" "+name, name)
 	for _, k := range keys {
 		found := words[k]
-		w = Words{firstOf(w.Ask, found.Ask), firstOf(w.Help, found.Help), firstOf(w.Example, found.Example)}
+		w = Words{firstOf(w.Label, labels[k]), firstOf(w.Ask, found.Ask), firstOf(w.Help, found.Help), firstOf(w.Example, found.Example)}
 	}
 	if o, ok := l.Option(name); ok {
 		w.Ask = firstOf(o.Ask, w.Ask)
@@ -47,7 +54,8 @@ func firstOf(s ...string) string {
 // words are the questions of the arguments and options a form asks
 // without a hand-written question of its own command. The help line is
 // the option's own help (Option.Help, else the flag's help), unless an
-// entry gives one. Keys: "TYPE AREA NAME", "TYPE NAME" or "NAME".
+// entry gives one. Keys as WordsFor reads them: "TYPE AREA VERB NAME",
+// "TYPE VERB NAME", "TYPE AREA NAME", "TYPE NAME", "VERB NAME" or "NAME".
 var words = map[string]Words{
 	// what a person changes on any saved entry (edit)
 	"add-group": {Ask: "Put it in which groups?", Example: "web"},
@@ -168,4 +176,62 @@ var words = map[string]Words{
 	"conn-kind":       {Ask: "Rate it for which kind of entry instead?", Example: "postgres"},
 	"rm-server":       {Ask: "Switch the rule on again on which servers?", Example: "web1"},
 	"category":        {Ask: "Only which category?", Example: "saved"},
+}
+
+// labels are the short labels of the arguments and options, the first
+// word of the field's one line ("Database:", "Groups:"). An option whose
+// name reads as a word needs none: its name is its label ("Port",
+// "Namespace"). Keys as in words.
+var labels = map[string]string{
+	// the entry an argument names, by the noun of the command
+	"host NAME": "Server", "host TARGET": "Servers", "host SERVER": "Server", "host TUNNEL": "Tunnels",
+	"database NAME": "Database", "database TARGET": "Databases", "database SQL": "Query", "database USER": "User",
+	"cache NAME": "Cache", "cache TARGET": "Caches",
+	"queue NAME": "Queue", "queue TARGET": "Queues", "queue TOPIC": "Topic", "queue PATTERN": "Names like",
+	"queue CONSUMER": "Consumer group",
+	"storage NAME":   "Storage", "storage TARGET": "Storages", "storage OBJECT": "File", "storage PREFIX": "Folder",
+	"storage PATH": "Path", "storage SRC": "File", "storage DST": "Move to",
+	"cluster NAME": "Cluster", "cluster TARGET": "Clusters", "cluster POD": "Pod", "cluster OBJECT": "Object",
+	"cluster PORT":  "Ports",
+	"registry NAME": "Registry", "registry TARGET": "Registries", "registry REPO": "Repository", "registry IMAGE": "Image",
+	"registry SRC_CONN:IMAGE": "From image", "registry DST_CONN[:IMAGE]": "To registry",
+	"vpn NAME": "VPN", "vpn TARGET": "VPNs",
+	"credential NAME": "Credential", "credential TARGET": "Servers", "credential FILE": "Key file",
+	"group GROUP": "Group", "group OLD": "Group", "group TARGET": "Members",
+	"snippet NAME": "Snippet", "snippet TARGET": "Servers", "snippet COMMAND": "Command",
+	"policy RULE": "Rule", "policy REGEX": "Pattern", "policy COMMAND": "Command",
+	"config SETTING": "Setting", "config VALUE": "Value",
+	"copy SOURCE": "From", "copy DESTINATION": "To",
+	"list SELECTOR": "Kind or name", "export FILE": "File", "import FILE": "File", "test NAME": "Targets",
+	"NEW": "New name", "TARGET": "Targets", "COMMAND": "Command",
+	// a new name: add and create make one
+	"credential add NAME": "Name", "credential create NAME": "Name", "snippet create NAME": "Name",
+	"database add NAME": "Name", "queue create TOPIC": "New topic", "storage create PATH": "New folder",
+
+	// options whose name does not read as a word
+	"unset": "Clear", "rm-group": "Leave groups", "add-group": "Join groups", "rm-tag": "Remove tags",
+	"add-tag": "Add tags", "label": "Labels", "end": "End session", "via": "Reached", "url": "URL",
+	"option": "Options", "mfa": "Second factor", "arg": "Script argument", "overwrite": "Replace",
+	"max-bytes": "Byte limit", "from": "From file", "tail": "Last lines", "head": "First lines",
+	"prefix": "Folder", "max-remove": "Most to remove", "replicas": "Copies", "oldest": "Oldest first",
+	"internal": "Internal topics", "idle": "Stop when idle", "header": "Headers", "env": "Variables",
+	"config": "Settings", "to": "To file", "off": "Switch off", "psk-credential": "Pre-shared key",
+	"expires": "Valid for", "endpoint": "Link address", "stream": "Live events", "stdin-file": "Input file",
+	"pty": "Terminal", "proxy-address": "Proxy", "passphrase-credential": "Passphrase", "new": "Only new",
+	"legacy-crypto": "Old ciphers", "id": "Identity", "from-env": "From variable", "fail-fast": "Stop on failure",
+	"dir": "Folder", "cert": "Certificate", "with-keys": "Private keys", "var": "Variable",
+	"sudo-credential": "Sudo password", "short": "Short line", "service": "Settings name",
+	"rm-server": "Leave servers", "add-server": "Add servers", "resume": "Session", "reseal-meta": "Reseal settings",
+	"remote-id": "Server identity", "remote": "Remote forward", "local": "Local forward", "dynamic": "SOCKS port",
+	"parents": "Parent folders", "os": "System", "no-sudo": "Without sudo", "match": "Tag pattern",
+	"log-max": "Log size", "identity": "Key file", "hosts": "Servers", "for-phone": "For the iPhone app",
+	"failed": "Failures only", "emptied": "Empty folders", "desc": "Newest first", "continue": "Resume copy",
+	"conn-kind": "Entry kind", "ca": "CA certificate", "bits": "Key size", "attach": "Session",
+	"allow-pap": "Weak login", "accept-old-copy": "Older folder", "ask-password": "Ask the password",
+	"run-on": "Run on", "read-only": "Read only", "schema-only": "Schema only", "set-default": "Make default",
+	"delete-file": "Delete the file", "older-than": "Older than", "all-versions": "All versions",
+	"queue key": "Message key", "queue value": "Message", "queue type": "Queue type", "queue all": "All messages",
+	"storage mode": "Permissions", "registry kind": "Registry",
+	// the same thing as the add forms name it, word for word
+	"protected": "Production",
 }
