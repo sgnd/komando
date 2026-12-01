@@ -241,7 +241,7 @@ func useScreen(t *testing.T, s *screenStub) *bytes.Buffer {
 // back, the terminal is put back, the line is printed as a typed one is,
 // and the audit will say the screen built it.
 func TestInteractiveStartTakesTheMenu(t *testing.T) {
-	s := &screenStub{keys: keys(term.KeyEnter, term.KeyEnter, term.KeyEnter), end: io.EOF}
+	s := &screenStub{keys: keys(term.KeyEnter, term.KeyEnter, term.KeyEnter, term.KeyEnter), end: io.EOF}
 	errBuf := useScreen(t, s)
 	resetApproval()
 	got, err := interactiveStart(tcl, nil)
@@ -260,9 +260,10 @@ func TestInteractiveStartTakesTheMenu(t *testing.T) {
 	if want := []string{"komando", "host", "ssh", "list"}; !slices.Equal(tcl.args, want) {
 		t.Errorf("the call names %q, want %q", tcl.args, want)
 	}
-	// the owner's look: the logo with the name and what komando does, numbered
-	// rows with the command's own text, one key line, no question
-	for _, want := range []string{"| |/ /", screenBanner[0], screenBanner[1], "1. host  Servers: log in, run commands", "number jumps", "q quit"} {
+	// the owner's look: the word komando drawn whole with what komando does
+	// beside it (wrapped in the room beside the logo), numbered rows, one
+	// key line, no question
+	for _, want := range []string{"| |/ / / _ \\", "One safe command line", "for servers and data.", "1. Servers  Add servers, copy files, run saved commands", "Enter open", "Q quit"} {
 		if !strings.Contains(s.out.String(), want) {
 			t.Errorf("the first screen has no %q:\n%q", want, s.out.String())
 		}
@@ -314,7 +315,7 @@ func TestInteractiveStartNeverOpensFor(t *testing.T) {
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			s := &screenStub{keys: keys(term.KeyEnter, term.KeyEnter, term.KeyEnter), end: io.EOF}
+			s := &screenStub{keys: keys(term.KeyEnter, term.KeyEnter, term.KeyEnter, term.KeyEnter), end: io.EOF}
 			useScreen(t, s)
 			t.Setenv("TERM", "xterm-256color")
 			t.Setenv("KOMANDO_OUTPUT", "")
@@ -334,7 +335,7 @@ func TestInteractiveStartNeverOpensFor(t *testing.T) {
 // that opens it, so the table above cannot pass because the screen is
 // closed for another reason.
 func TestInteractiveStartOpensForAPersonOnly(t *testing.T) {
-	s := &screenStub{keys: keys(term.KeyEnter, term.KeyEnter, term.KeyEnter), end: io.EOF}
+	s := &screenStub{keys: keys(term.KeyEnter, term.KeyEnter, term.KeyEnter, term.KeyEnter), end: io.EOF}
 	useScreen(t, s)
 	t.Setenv("TERM", "xterm-256color")
 	t.Setenv("KOMANDO_OUTPUT", "")
@@ -346,7 +347,7 @@ func TestInteractiveStartOpensForAPersonOnly(t *testing.T) {
 		t.Fatalf("a person at a terminal: opened %d times, %v", s.opened, err)
 	}
 	// a person who logged in over ssh from another computer still gets it
-	s2 := &screenStub{keys: keys(term.KeyEnter, term.KeyEnter, term.KeyEnter), end: io.EOF}
+	s2 := &screenStub{keys: keys(term.KeyEnter, term.KeyEnter, term.KeyEnter, term.KeyEnter), end: io.EOF}
 	useScreen(t, s2)
 	setCallerEnv(t, "SSH_CONNECTION", "192.0.2.7 50022 192.0.2.1 22")
 	if _, err := interactiveStart(tcl, nil); err != nil || s2.opened != 1 {
@@ -360,7 +361,7 @@ func TestInteractiveStartNeverOpensForAnAgent(t *testing.T) {
 	for _, v := range engine.AgentVars() {
 		for _, val := range []string{"", "0", "false", "1"} {
 			t.Run(v+"="+val, func(t *testing.T) {
-				s := &screenStub{keys: keys(term.KeyEnter, term.KeyEnter, term.KeyEnter), end: io.EOF}
+				s := &screenStub{keys: keys(term.KeyEnter, term.KeyEnter, term.KeyEnter, term.KeyEnter), end: io.EOF}
 				useScreen(t, s)
 				t.Setenv("TERM", "xterm-256color")
 				t.Setenv("KOMANDO_OUTPUT", "")
@@ -392,7 +393,7 @@ func TestInteractiveAgentPTY(t *testing.T) {
 		opened, restored int
 	}
 	run := func(t *testing.T, on bool, args []string) result {
-		s := &screenStub{keys: keys(term.KeyEnter, term.KeyEnter, term.KeyEnter), end: io.EOF}
+		s := &screenStub{keys: keys(term.KeyEnter, term.KeyEnter, term.KeyEnter, term.KeyEnter), end: io.EOF}
 		errBuf := useScreen(t, s)
 		var stdout bytes.Buffer
 		tcl.out.W = &stdout
@@ -661,14 +662,13 @@ func TestAuditRecordSaysHowTheLineWasBuilt(t *testing.T) {
 	}
 }
 
-// The banner is drawn whole in the smallest window the screen opens in,
-// beside the logo (6 columns and a gap of 3): a line wider than that would
-// be cut in the middle of a word.
+// The banner is drawn whole in the smallest window the screen opens in:
+// there the logo gives way to the plain name and the line under it, and no
+// line is wider than the window, so none is cut.
 func TestInteractiveBannerFitsTheSmallestWindow(t *testing.T) {
-	const logoBeside = 6 + 3
 	for _, line := range screenBanner {
-		if w := term.DisplayWidth(line) + logoBeside; w > screenMin.MinWidth {
-			t.Errorf("banner line %q is %d columns beside the logo, the window is %d", line, w, screenMin.MinWidth)
+		if w := term.DisplayWidth(line); w > screenMin.MinWidth {
+			t.Errorf("banner line %q is %d columns, the window is %d", line, w, screenMin.MinWidth)
 		}
 	}
 }

@@ -22,7 +22,7 @@ func TestInteractiveAgentPTYReal(t *testing.T) {
 		return append([]string{"TERM=xterm-256color", "SSH_CONNECTION="}, more...)
 	}
 	p := startPTYEnv(t, env("KOMANDO_PTY_AS=person", "KOMANDO_PTY_SCREEN=on"))
-	p.waitFor(screenBanner[1])
+	p.waitFor(menuGroups[0].text)
 	if _, err := p.master.Write([]byte{0x1b}); err != nil { // Esc at the top leaves
 		t.Fatal(err)
 	}
@@ -39,7 +39,7 @@ func TestInteractiveAgentPTYReal(t *testing.T) {
 				offCode := off.exit()
 				on := startPTYEnv(t, env("KOMANDO_PTY_AS="+as, "KOMANDO_PTY_SCREEN=on"), args...)
 				onCode := on.exit()
-				if s := on.shown(); strings.Contains(s, screenBanner[1]) || strings.Contains(s, "\x1b[?2004h") {
+				if s := on.shown(); strings.Contains(s, menuGroups[0].text) || strings.Contains(s, "\x1b[?2004h") {
 					t.Errorf("the screen was drawn for an agent:\n%q", s)
 				}
 				if echo, _ := on.leftTerminal(); !echo {

@@ -145,7 +145,7 @@ var interactiveText = treeText
 // screenBanner is the name and one plain line of what komando does, shown
 // with the logo above the first menu. Each line fits the smallest window
 // (screenMin) beside the logo, so none is cut.
-var screenBanner = []string{"komando", "one safe command line for servers and data"}
+var screenBanner = []string{"komando", "One safe command line for servers and data."}
 
 // screenMin is the smallest window the screen is drawn in (design note
 // 2.4): a smaller one gets what komando printed before.
@@ -172,7 +172,7 @@ func interactiveStart(cl *call, args []string) ([]string, error) {
 		return nil, nil // this terminal cannot carry it: today's output
 	}
 	defer restore()
-	words, err := interactive.Build(scr, interactiveLeaves(cl), interactive.Options{Color: colorOK(cl), Banner: screenBanner, Text: interactiveText(cl)})
+	words, err := interactive.Build(scr, interactiveLeaves(cl), interactive.Options{Color: colorOK(cl), Banner: screenBanner, Text: interactiveText(cl), Groups: screenGroups(), Outside: menuOutside})
 	restore()
 	switch {
 	case err == nil:
@@ -256,4 +256,13 @@ func fillStop(cl *call, err error) int {
 	}
 	cl.out.Format = "text"
 	return cl.out.Fail("komando", promptStopped(err))
+}
+
+// screenGroups are the groups of the first screen, for the interactive mode.
+func screenGroups() []interactive.Group {
+	var gs []interactive.Group
+	for _, g := range menuGroups {
+		gs = append(gs, interactive.Group{Name: g.title, Text: g.text, Words: g.words})
+	}
+	return gs
 }

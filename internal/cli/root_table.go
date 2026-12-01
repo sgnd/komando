@@ -93,7 +93,7 @@ func mountTable(root *cobra.Command) {
 		panic("komando: " + err.Error())
 	}
 	for _, c := range root.Commands() {
-		if g := helpGroups[c.Name()]; g != "" && c.GroupID == "" {
+		if g := menuGroupOf(c.Name()); g != "" { // one list of groups for help and for the menu
 			c.GroupID = g
 		}
 	}
@@ -254,10 +254,6 @@ func childNamed(c *cobra.Command, name string) *cobra.Command {
 
 // buildLeaf is the cobra command of one leaf.
 func buildLeaf(l capability.Leaf, h handler) *cobra.Command {
-	var group string
-	if len(l.Key.Path()) == 1 {
-		group = topGroups[l.Key.Verb]
-	}
 	use := []string{l.Key.Path()[len(l.Key.Path())-1]}
 	least, most := 0, 0
 	for _, a := range l.Args {
@@ -284,7 +280,6 @@ func buildLeaf(l capability.Leaf, h handler) *cobra.Command {
 		Short:   l.Short,
 		Example: l.Example,
 		Aliases: slices.Clone(l.Synonyms),
-		GroupID: group,
 		Args: func(cmd *cobra.Command, args []string) error {
 			if err := secretValueInArgs(strings.Join(l.Key.Path(), "."), args); err != nil {
 				return err

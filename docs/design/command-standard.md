@@ -492,10 +492,13 @@ English only. A conn is never named after its own family word. Comments use
 and error catalogs names a real command, and its UPPERCASE words are that
 command's Use words. [code]
 
-**S-6.11** Top-level help groups: Start, Servers, Data, Platform,
-Inventory, Access, Overview, Setup. Start lists commands, not nouns:
+**S-6.11** Top-level help groups: Start, Servers, Data, Platform, Access,
+Inventory, Overview, Setup, the same seven groups and the same commands as
+the first screen of the interactive mode (one list, `menuGroups`).
+Start lists commands, not nouns:
 `host ssh add`, `database postgres add`, `import ssh-config`, `list`, `test TARGET`,
-`agent skill install`. Inventory: host, group, import, export, rename.
+`agent skill install`. Servers: host, copy, snippet (and docker, fs, logs,
+pkg until they leave). Inventory: list, group, import, export, rename.
 There is no `help` command and there are no help topics: `komando COMMAND
 --help` is the help. [review]
 

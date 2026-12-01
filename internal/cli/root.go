@@ -591,29 +591,15 @@ func treeOf(cl *call) *cobra.Command {
 	return root
 }
 
-// helpGroups is the heading of `komando --help` that a type's own
-// top-level group goes under, when today's tree has no command of that
-// name (mountTable sets it).
-var helpGroups = map[string]string{}
-
-// topGroups is the help group of each top-level leaf the table mounts.
-var topGroups = map[string]string{"copy": "servers"}
-
 // movedTop are the top-level leaves (by verb) that moveTop has moved.
 var movedTop []string
 
 // addCommands adds komando's commands to root under the groups of
 // `komando` alone (personHelp), so --help reads the same.
 func addCommands(cl *call, root *cobra.Command) {
-	root.AddGroup(
-		&cobra.Group{ID: "servers", Title: "Servers:"},
-		&cobra.Group{ID: "data", Title: "Data:"},
-		&cobra.Group{ID: "platform", Title: "Platform:"},
-		&cobra.Group{ID: "inventory", Title: "Inventory:"},
-		&cobra.Group{ID: "access", Title: "Access:"},
-		&cobra.Group{ID: "overview", Title: "Overview:"},
-		&cobra.Group{ID: "setup", Title: "Setup:"},
-	)
+	for _, g := range helpGroups() {
+		root.AddGroup(&g)
+	}
 	add := func(group string, cmds ...*cobra.Command) {
 		for _, c := range cmds {
 			c.GroupID = group
@@ -625,8 +611,8 @@ func addCommands(cl *call, root *cobra.Command) {
 	add("data", cacheCmd(), queueCmd(), storageCmd())
 	add("platform", clusterCmd(), registryCmd())
 	add("access", vpnCmd(), loginCmd(cl), logoutCmd(cl), loginHolderCmd(), tunnelCmd())
-	add("overview", statusCmd(), auditCmd(), listCmd(), testCmd(), doctorCmd())
-	add("inventory", groupCmd(), importCmd(), exportCmd())
+	add("overview", statusCmd(), auditCmd(), testCmd(), doctorCmd())
+	add("inventory", listCmd(), groupCmd(), importCmd(), exportCmd())
 	add("setup", policyCmd(), guideCmd(), agentCmd(), schemaCmd(root), updateCmd(), versionCmd(), sshGateCmd())
 	addNounAliases(root)
 }
@@ -710,12 +696,12 @@ func personHelp() string {
 	}
 	for _, g := range [][2]string{
 		{"START", "host ssh add · database postgres add · import ssh-config · list · test TARGET · agent skill install"},
-		{"SERVERS", "logs  fs  docker  pkg"},
+		{"SERVERS", "host  copy  snippet  logs  fs  docker  pkg"},
 		{"DATA", "database  cache  queue  storage"},
 		{"PLATFORM", "cluster  registry"},
-		{"INVENTORY", "host  group  import  export  rename"},
+		{"INVENTORY", "list  group  import  export  rename"},
 		{"ACCESS", "vpn  login  credential"},
-		{"OVERVIEW", "status  audit  list  test  doctor"},
+		{"OVERVIEW", "status  audit  test  doctor"},
 		{"SETUP", "config  policy  guide  schema  completion"},
 	} {
 		fmt.Fprintf(&b, "%-12s %s\n", g[0], g[1])

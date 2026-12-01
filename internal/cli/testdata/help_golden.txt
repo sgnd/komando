@@ -29,6 +29,7 @@ Servers:
   copy         Copy files between this computer, servers and file storage
   docker       Docker on servers: check, read logs, run compose, clean up
   fs           Files on servers: read, edit, undo an edit, move, remove
+  host         Servers in komando's list: SSH and Windows over WinRM
   logs         Read logs from journald, a file or a container
   pkg          Packages on servers: install, update, remove, check for updates
   snippet      Ready-made and saved commands: run them, save your own
@@ -43,22 +44,21 @@ Platform:
   cluster      Kubernetes and Docker Swarm: save clusters, run commands
   registry     Container registries: see images, copy them, clean up
 
-Inventory:
-  export       Save servers, conns, VPNs, recipes and settings to a file
-  group        Groups of servers, conns and VPNs: see and change who is in them
-  host         Servers in komando's list: SSH and Windows over WinRM
-  import       Bring in what you have: ssh config, .pgpass, my.cnf, .env
-
 Access:
   credential   Saved passwords, tokens, SSH keys and server CAs
   login        Log in to a cloud account (person only)
   logout       End a cloud login
-  vpn          VPNs komando connects when a path needs one: add, connect, check
+  vpn          VPNs for paths that need one: add, connect, check
+
+Inventory:
+  export       Save servers, conns, VPNs, recipes and settings to a file
+  group        Groups of servers, conns and VPNs: see and change who is in them
+  import       Bring in what you have: ssh config, .pgpass, my.cnf, .env
+  list         List servers, conns and VPNs
 
 Overview:
   audit        The audit log: see what was done, check it was not changed
   doctor       Check komando's setup, your list and its security
-  list         List servers, conns and VPNs
   status       What komando left running: VPNs, logins, tunnels, exec sessions
   test         Check that servers, conns and VPNs answer and let you in
 

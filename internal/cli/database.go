@@ -534,7 +534,6 @@ func init() {
 		}
 	}
 	groupShorts["database"] = "Databases: save them, query them, back them up and restore them"
-	helpGroups["database"] = "data" // the db noun went (D3, C495): the table's keeps its help group
 	examples["komando database"] = `  komando database postgres add prod-db postgres://app@10.0.0.5:5432/shop --via web1 --dry-run
   komando database postgres query prod-db "select id, email from users order by id desc limit 10"
   komando database sqlite query local "select count(*) from users"

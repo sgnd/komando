@@ -169,7 +169,7 @@ func menuText(path []string) string {
 		"cache": "Caches (Redis, Valkey, memcached): save them, run commands", "queue": "Queues (Kafka, RabbitMQ, NATS, SQS, Pub/Sub): read, send, manage",
 		"storage": "Buckets (S3, GCS, Azure) and file servers: browse, copy, remove", "cluster": "Kubernetes and Docker Swarm: save clusters, run commands",
 		"registry": "Container registries: see images, copy them, clean up", "credential": "Saved passwords, tokens, SSH keys and server CAs",
-		"vpn": "VPNs komando connects when a path needs one: add, connect, check", "login": "Log in to a cloud account (person only)", "logout": "End a cloud login",
+		"vpn": "VPNs for paths that need one: add, connect, check", "login": "Log in to a cloud account (person only)", "logout": "End a cloud login",
 		"list": "List servers, conns and VPNs", "group": "Groups of servers, conns and VPNs: see and change who is in them",
 		"import": "Bring in what you have: ssh config, .pgpass, my.cnf, .env", "export": "Save servers, conns, VPNs, recipes and settings to a file",
 		"test": "Check that servers, conns and VPNs answer and let you in", "status": "What komando left running: VPNs, logins, tunnels, exec sessions",

@@ -2885,7 +2885,7 @@ title: Update komando to the newest release
 ### komando version
 title: Print the komando version and its home folder
 ### komando vpn
-title: VPNs komando connects when a path needs one: add, connect, check
+title: VPNs for paths that need one: add, connect, check
 ### komando vpn anyconnect
 title: Cisco AnyConnect: save a VPN, connect it and check it
 ### komando vpn anyconnect add

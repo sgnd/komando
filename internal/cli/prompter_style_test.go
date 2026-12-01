@@ -94,7 +94,7 @@ func TestInteractiveStartPromptStyle(t *testing.T) {
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			s := &screenStub{keys: keys(term.KeyEnter, term.KeyEnter, term.KeyEnter), end: io.EOF}
+			s := &screenStub{keys: keys(term.KeyEnter, term.KeyEnter, term.KeyEnter, term.KeyEnter), end: io.EOF}
 			styleScreen(t, s, c.style, c.err)
 			resetApproval()
 			got, err := interactiveStart(tcl, nil)
@@ -114,7 +114,7 @@ func TestInteractiveStartPromptStyle(t *testing.T) {
 // The setting a person made with config set is the one the start reads.
 func TestInteractiveStartReadsTheStoredStyle(t *testing.T) {
 	invHome(t)
-	s := &screenStub{keys: keys(term.KeyEnter, term.KeyEnter, term.KeyEnter), end: io.EOF}
+	s := &screenStub{keys: keys(term.KeyEnter, term.KeyEnter, term.KeyEnter, term.KeyEnter), end: io.EOF}
 	useScreen(t, s)
 	resetApproval()
 	mustRun(t, "config", "set", "prompt_style", "lines")
@@ -152,7 +152,7 @@ func TestInteractiveStartColour(t *testing.T) {
 				t.Fatal(err)
 			}
 			drawn := s.out.String()
-			if !strings.Contains(drawn, "1. host") {
+			if !strings.Contains(drawn, "1. Servers") {
 				t.Errorf("no highlighted row:\n%q", drawn)
 			}
 			if got := colourEscape.MatchString(drawn); got != c.colour {
