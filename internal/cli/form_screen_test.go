@@ -486,7 +486,7 @@ func TestScreenFormsGolden(t *testing.T) {
 		{[]string{"database", "postgres", "query"}, interactive.Answers{"arg0": "app-db", "arg1": "select * from orders"}},
 		{[]string{"host", "ssh", "exec"}, interactive.Answers{"arg0": "web1", "arg1": "systemctl restart nginx"}},
 		{[]string{"group", "create"}, interactive.Answers{"arg0": "web", "arg1": "web1"}},
-		{[]string{"host", "ssh", "add"}, interactive.Answers{"name": "web2", "address": "10.0.0.7"}},
+		{[]string{"host", "ssh", "add"}, interactive.Answers{"name": "web2", "address": "10.0.0.7", "user": "deploy"}},
 	} {
 		spec, _ := screenFormOf(t, c.path...)
 		line := spec.Line(c.a)

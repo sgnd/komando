@@ -140,10 +140,9 @@ What do you want to call this server?
 Enter next · Esc back · Tab skip · ? help · Ctrl-C quit
 ### host ssh add review w80-plain
 Run this?
-  $ komando host ssh add web2 @10.0.0.7 --protected
+  $ komando host ssh add web2 deploy@10.0.0.7 --protected
   $ komando test web2
-  This changes something. If --proxy-command matches a destructive rule, it
-  cannot be undone, and komando asks you first.
+  This changes something.
 Enter run · Esc back to the form · Ctrl-C quit
 ### host ssh add form w80-color
 komando host ssh add
@@ -151,10 +150,9 @@ What do you want to call this server?
 Enter next · Esc back · Tab skip · ? help · Ctrl-C quit
 ### host ssh add review w80-color
 Run this?
-  $ komando host ssh add web2 @10.0.0.7 --protected
+  $ komando host ssh add web2 deploy@10.0.0.7 --protected
   $ komando test web2
-  This changes something. If --proxy-command matches a destructive rule, it
-  cannot be undone, and komando asks you first.
+  This changes something.
 Enter run · Esc back to the form · Ctrl-C quit
 ### host ssh add form w120-plain
 komando host ssh add
@@ -162,10 +160,9 @@ What do you want to call this server?
 Enter next · Esc back · Tab skip · ? help · Ctrl-C quit
 ### host ssh add review w120-plain
 Run this?
-  $ komando host ssh add web2 @10.0.0.7 --protected
+  $ komando host ssh add web2 deploy@10.0.0.7 --protected
   $ komando test web2
-  This changes something. If --proxy-command matches a destructive rule, it cannot be undone, and
-  komando asks you first.
+  This changes something.
 Enter run · Esc back to the form · Ctrl-C quit
 ### host ssh add form w120-color
 komando host ssh add
@@ -173,8 +170,7 @@ What do you want to call this server?
 Enter next · Esc back · Tab skip · ? help · Ctrl-C quit
 ### host ssh add review w120-color
 Run this?
-  $ komando host ssh add web2 @10.0.0.7 --protected
+  $ komando host ssh add web2 deploy@10.0.0.7 --protected
   $ komando test web2
-  This changes something. If --proxy-command matches a destructive rule, it cannot be undone, and
-  komando asks you first.
+  This changes something.
 Enter run · Esc back to the form · Ctrl-C quit
