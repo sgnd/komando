@@ -9,6 +9,8 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/spf13/cobra"
+
 	"github.com/sgnd/komando/internal/capability"
 	kitterm "github.com/sgnd/komando/internal/cli/kit/term"
 	"github.com/sgnd/komando/internal/engine"
@@ -135,9 +137,14 @@ var openScreen = func(in *os.File, w io.Writer, opt kitterm.ScreenOptions) (inte
 // interactiveLeaves are the commands the menu offers. Tests stand in for it.
 var interactiveLeaves = treeLeaves
 
-// screenBanner is the name and one plain line of what komando does, above
-// the first menu. Each line fits the smallest window (screenMin), so none
-// is cut.
+// interactiveText is what each row of the menu says beside its word: the
+// short help of the command, or group of commands, at that word (treeText).
+// Tests stand in for it.
+var interactiveText = treeText
+
+// screenBanner is the name and one plain line of what komando does, shown
+// with the logo above the first menu. Each line fits the smallest window
+// (screenMin) beside the logo, so none is cut.
 var screenBanner = []string{"komando", "one safe command line for servers and data"}
 
 // screenMin is the smallest window the screen is drawn in (design note
@@ -165,7 +172,7 @@ func interactiveStart(cl *call, args []string) ([]string, error) {
 		return nil, nil // this terminal cannot carry it: today's output
 	}
 	defer restore()
-	words, err := interactive.Build(scr, interactiveLeaves(cl), interactive.Options{Color: cl.getenv("NO_COLOR") == "", Banner: screenBanner})
+	words, err := interactive.Build(scr, interactiveLeaves(cl), interactive.Options{Color: colorOK(cl), Banner: screenBanner, Text: interactiveText(cl)})
 	restore()
 	switch {
 	case err == nil:
@@ -204,6 +211,26 @@ func treeLeaves(cl *call) []capability.Leaf {
 		leaves = append(leaves, l)
 	}
 	return leaves
+}
+
+// treeText is what each row of the menu says: the Short of the command at
+// the words (a leaf or a group), taken from the command tree itself, so
+// `komando help` and the menu say it the same way and no second copy of it
+// exists. A word the tree has no command for says nothing. The tree is
+// built when the first row asks.
+func treeText(cl *call) func(path []string) string {
+	var root *cobra.Command
+	return func(path []string) string {
+		if root == nil {
+			root = treeOf(cl)
+		}
+		openPath(root, path)
+		cmd, rest, err := root.Find(path)
+		if err != nil || len(rest) != 0 || cmd == root || cmd.CommandPath() != root.Name()+" "+strings.Join(path, " ") {
+			return ""
+		}
+		return cmd.Short
+	}
 }
 
 // askedHow says how the line of this call was built, for the audit record:

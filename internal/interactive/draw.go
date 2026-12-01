@@ -8,34 +8,115 @@ import (
 	"github.com/sgnd/komando/internal/out"
 )
 
-// Style is how a screen is drawn: the window's width, and whether the
-// highlighted row is also shown in reverse video (never by colour alone:
-// it starts with > either way).
+// Style is how a screen is drawn: the window's width, and whether colour is
+// used. Colour only ever adds to a word: the highlighted row starts with
+// the arrow either way, and every line reads the same without it.
 type Style struct {
 	Width int
 	Color bool
 }
 
-// maxWidth is the widest a screen draws, whatever the window (M-9).
-const maxWidth = 80
+// maxWidth is the widest a screen draws, whatever the window: 100 columns.
+// The text beside a row is a command's short help, up to about 70 columns
+// after the number and the word; 100 shows nearly all of it whole, and a
+// longer line is harder to follow from the word to its text.
+const maxWidth = 100
 
-const reverse, reset = "\x1b[7m", "\x1b[0m"
+// The colours read on a light and a dark terminal alike (the status line's
+// note on colorOK): bold green for the highlighted row and the logo, bold
+// for the name, dim for the key line. Whether to use them is decided once,
+// by the caller (internal/cli colorOK: not with NO_COLOR, not off a
+// terminal).
+const (
+	accent = "\x1b[1;32m"
+	bold   = "\x1b[1m"
+	dim    = "\x1b[2m"
+	reset  = "\x1b[0m"
+)
+
+// paint puts colour c around s when the style uses colour.
+func (s Style) paint(c, text string) string {
+	if !s.Color || text == "" {
+		return text
+	}
+	return c + text + reset
+}
+
+// fullLogoHeight is the window height from which the first screen draws the
+// logo block; a shorter window gets the name and the one line only, so the
+// rows keep their room.
+const fullLogoHeight = 24
+
+// logo is the small block on the first screen: a K, four rows, with the name
+// and what komando does beside its last two rows.
+var logo = [...]string{
+	` _  __`,
+	`| |/ /`,
+	`| ' < `,
+	`|_|\_\`,
+}
+
+// logoGap is the columns between the logo and the words beside it.
+const logoGap = 3
+
+// bannerRows is how many lines the banner takes: none without one, two in
+// a short window, the logo block and a blank line otherwise.
+func (l *List) bannerRows() int {
+	switch {
+	case len(l.Banner) == 0:
+		return 0
+	case l.compact:
+		return len(l.Banner)
+	}
+	return len(logo) + 1
+}
+
+// banner is the lines above the rows: the name and the line, beside the
+// logo or alone. An empty banner is none.
+func (l *List) banner(s Style, w int) []string {
+	if len(l.Banner) == 0 {
+		return nil
+	}
+	name, line := l.Banner[0], ""
+	if len(l.Banner) > 1 {
+		line = l.Banner[1]
+	}
+	if l.compact {
+		return []string{s.paint(bold, term.TruncateWidth(name, w)), term.TruncateWidth(line, w)}
+	}
+	beside := []string{"", "", s.paint(bold, term.TruncateWidth(name, max(0, w-len(logo[0])-logoGap))), term.TruncateWidth(line, max(0, w-len(logo[0])-logoGap))}
+	var lines []string
+	for i, art := range logo {
+		row := s.paint(accent, art)
+		if beside[i] != "" {
+			row += strings.Repeat(" ", logoGap) + beside[i]
+		}
+		lines = append(lines, row)
+	}
+	return append(lines, "")
+}
+
+// pointer is the arrow of the highlighted row; a terminal that cannot show
+// it gets >.
+func pointer() string { return out.Marks("➤") }
 
 // Draw is the list as lines, top to bottom, in an order that never
-// changes: the question with what was typed, the help when asked for, the
-// rows of the page, a line under them when there is something to say, and
-// the key line. It only reads l.
+// changes: the banner (first screen only), the question or the search being
+// typed, the help when asked for, the rows of the page, a line under them
+// when there is something to say, and the key line. It only reads l.
 func Draw(l *List, s Style) []string {
 	w := min(s.Width, maxWidth)
-	q := l.Question
-	if l.search != "" {
-		q += " " + l.search
+	lines := l.banner(s, w)
+	if l.Question != "" || !l.Numbered {
+		q := l.Question
+		if l.search != "" {
+			q += " " + l.search
+		}
+		lines = append(lines, term.TruncateWidth(q, w))
 	}
-	var lines []string
-	for _, b := range l.Banner {
-		lines = append(lines, term.TruncateWidth(b, w))
+	if l.Numbered && (l.searching || l.search != "") {
+		lines = append(lines, term.TruncateWidth(strings.TrimRight("Search: "+l.search, " "), w))
 	}
-	lines = append(lines, term.TruncateWidth(q, w))
 	if l.help {
 		help := l.Help
 		if help == "" {
@@ -53,20 +134,20 @@ func Draw(l *List, s Style) []string {
 	}
 	// the rows are numbered until something is typed: from then on a digit is
 	// search text, so no number is drawn that a digit would not reach
-	numbered := l.Numbered && l.search == ""
+	numbered := l.Numbered && l.search == "" && !l.searching
 	numW, prefixW := 0, 2 // the digits of the largest number; the columns before the label
 	if numbered {
 		numW = len(fmt.Sprint(len(shown)))
-		prefixW += numW + 2
+		prefixW += numW + 2 // the number, its dot and a space
 	}
 	labelW = min(labelW, max(1, (w-prefixW-2)/2))
 	for i, r := range page {
-		mark := "  "
-		if l.top+i == l.cur {
-			mark = "> "
+		mark, on := "  ", l.top+i == l.cur
+		if on {
+			mark = pointer() + " "
 		}
 		if numbered {
-			mark += fmt.Sprintf("%*d  ", numW, l.top+i+1)
+			mark += fmt.Sprintf("%*d. ", numW, l.top+i+1)
 		}
 		label := term.TruncateWidth(term.CleanText(r.Label), labelW)
 		line := mark + label
@@ -74,30 +155,38 @@ func Draw(l *List, s Style) []string {
 			line += strings.Repeat(" ", labelW-term.DisplayWidth(label)+2) + d
 		}
 		line = term.TruncateWidth(line, w)
-		if l.top+i == l.cur && s.Color {
-			line = reverse + line + reset
+		if on {
+			line = s.paint(accent, line)
 		}
 		lines = append(lines, line)
 	}
 	if under := l.under(len(shown)); under != "" {
 		lines = append(lines, term.TruncateWidth(under, w))
 	}
+	return append(lines, s.paint(dim, l.keys(w)))
+}
+
+// keys is the key line of the list: the words of what each key does, in
+// at most w columns, the keys that matter most first.
+func (l *List) keys(w int) string {
 	esc := "Esc back"
-	if l.EscQuits {
+	switch {
+	case l.search != "" || l.searching:
+		esc = "Esc clear"
+	case l.EscQuits && l.Numbered:
+		esc = "q quit"
+	case l.EscQuits:
 		esc = "Esc quit"
 	}
-	if l.search != "" {
-		esc = "Esc clear"
+	if !l.Numbered {
+		return keyLine(w, "Enter take", esc, "type to search", "? help", "Ctrl-C quit")
 	}
-	if l.Numbered {
-		// the keys that leave come first and always stay; the rest drop from the end
-		hints := []string{esc, "Ctrl-C quit", "Enter open", "arrows move"}
-		if l.search == "" {
-			hints = append(hints, "digits jump", "type to search")
-		}
-		return append(lines, keyLineKeep(w, 2, hints...))
+	// the keys that leave come first and always stay; the rest drop from the end
+	hints := []string{"Enter open", esc, "↑↓ move"}
+	if l.search == "" && !l.searching {
+		hints = append(hints, "/ search", "number jumps")
 	}
-	return append(lines, keyLine(w, "Enter take", esc, "type to search", "? help", "Ctrl-C quit"))
+	return keyLineKeep(w, 2, append(hints, "Ctrl-C quit")...)
 }
 
 // keyLineKeep joins the key hints with " · " in at most w columns, as

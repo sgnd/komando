@@ -12,10 +12,11 @@ import (
 // nested lists, one level per word a person types. Enter on a word opens
 // the words after it; Enter on a whole command takes it.
 type Menu struct {
-	open   []*node  // the opened words, from the top
-	list   *List    // the level shown
-	banner []string // drawn above the top level only
-	height int      // the window's height, when it is known (Fit)
+	open   []*node                    // the opened words, from the top
+	list   *List                      // the level shown
+	banner []string                   // drawn above the top level only
+	height int                        // the window's height, when it is known (Fit)
+	text   func(path []string) string // what each word says, from the command's own help
 }
 
 // node is one word of the tree: a whole command (leaf), or words after it.
@@ -57,6 +58,14 @@ func (n *node) child(word string) *node {
 // the order given.
 func (m *Menu) SetBanner(lines ...string) {
 	m.banner = lines
+	m.show()
+}
+
+// SetText gives the menu the words each row says beside it: text(path) is
+// the short help of the command (or group of commands) at path, the one
+// source of that text. A menu with none draws rows with no text.
+func (m *Menu) SetText(text func(path []string) string) {
+	m.text = text
 	m.show()
 }
 
@@ -112,31 +121,28 @@ func (n *node) kid(word string) *node {
 }
 
 // show makes the list of the opened level: its words in alphabetical
-// order, each with what it is (a command's Short, or the words after it).
+// order, each with what the command at that word says of itself.
 func (m *Menu) show() {
 	n := m.top()
 	kids := slices.Clone(n.kids)
 	slices.SortFunc(kids, func(a, b *node) int { return strings.Compare(a.word, b.word) })
+	here := m.path()
 	var rows []Row
 	if n.leaf != nil { // a command that also has words after it
-		rows = append(rows, Row{Value: thisCommand, Label: "this command", Detail: n.leaf.Short})
+		rows = append(rows, Row{Value: thisCommand, Label: "this command", Detail: m.say(here)})
 	}
 	for _, k := range kids {
-		rows = append(rows, Row{Value: k.word, Label: k.word, Detail: k.detail()})
+		rows = append(rows, Row{Value: k.word, Label: k.word, Detail: m.say(append(slices.Clone(here), k.word))})
 	}
-	q := "Which command?"
-	if len(m.open) > 1 {
-		var words []string
-		for _, o := range m.open[1:] {
-			words = append(words, o.word)
-		}
-		q = "komando " + strings.Join(words, " ") + ":"
+	q := "" // the first screen has no question: the logo and the rows say it
+	if len(here) > 0 {
+		q = "komando " + strings.Join(here, " ") + ":"
 	}
 	page := MaxRows
 	if m.list != nil {
 		page = m.list.page
 	}
-	m.list = NewList(q, "", rows, false)
+	m.list = NewList(q, menuHelp, rows, false)
 	m.list.page = page
 	m.list.Numbered = true
 	if len(m.open) == 1 {
@@ -147,16 +153,23 @@ func (m *Menu) show() {
 	}
 }
 
-// detail is what a row says beside its word: a command's Short, or the
-// words that come after it.
-func (n *node) detail() string {
-	if len(n.kids) == 0 {
-		return n.leaf.Short
-	}
+// menuHelp is the text of ? on a menu: the keys, in the order of the key line.
+const menuHelp = "The arrows move, Enter opens a row, and a number jumps to its row. Type to narrow the list, or press / first to search for a word that starts with q. Esc goes back, and leaves at the top; q leaves at the top too."
+
+// path is the words of the level shown, from the top.
+func (m *Menu) path() []string {
 	var words []string
-	for _, k := range n.kids {
-		words = append(words, k.word)
+	for _, o := range m.open[1:] {
+		words = append(words, o.word)
 	}
-	slices.Sort(words)
-	return strings.Join(words, ", ")
+	return words
+}
+
+// say is what the command at path says of itself, or nothing when the menu
+// was given no text.
+func (m *Menu) say(path []string) string {
+	if m.text == nil {
+		return ""
+	}
+	return m.text(path)
 }

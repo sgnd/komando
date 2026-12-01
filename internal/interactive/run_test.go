@@ -218,8 +218,9 @@ func TestBuildDrawsTheBanner(t *testing.T) {
 	}
 	m := NewMenu(testLeaves())
 	m.SetBanner(banner...)
+	m.Fit(24)
 	first := Draw(m.List(), Style{Width: 80})
-	if !strings.HasPrefix(f.out.String(), strings.Join(first, "\r\n")) || first[0] != "komando" {
+	if !strings.HasPrefix(f.out.String(), strings.Join(first, "\r\n")) || first[0] != " _  __" {
 		t.Errorf("the first draw has no banner:\n%q", f.out.String())
 	}
 	if up := "\x1b[" + fmt.Sprint(len(first)-1) + "A\r\x1b[J"; !strings.Contains(f.out.String(), up) {
@@ -239,6 +240,7 @@ func TestBuildResizeNarrower(t *testing.T) {
 	}
 	m := NewMenu(testLeaves())
 	m.SetBanner(banner...)
+	m.Fit(24)
 	first := Draw(m.List(), Style{Width: 80})
 	narrow := Draw(m.List(), Style{Width: 60})
 	for _, l := range narrow {
@@ -249,5 +251,39 @@ func TestBuildResizeNarrower(t *testing.T) {
 	redraw := "\x1b[" + fmt.Sprint(len(first)-1) + "A\r\x1b[J" + strings.Join(narrow, "\r\n")
 	if !strings.Contains(f.out.String(), redraw) {
 		t.Errorf("no redraw at 60 columns over the first draw:\n%q", f.out.String())
+	}
+}
+
+// q at the top leaves quietly, as Esc does; / then q searches for q.
+func TestBuildQuitKey(t *testing.T) {
+	f := newFake(text("q")...)
+	if got, err := Build(f, testLeaves(), Options{}); got != nil || !errors.Is(err, ErrQuit) {
+		t.Fatalf("q gave %q, %v, want ErrQuit", got, err)
+	}
+	f = newFake(append(text("/q"), term.Key{Kind: term.KeyInterrupt})...)
+	if _, err := Build(f, testLeaves(), Options{}); !errors.Is(err, ErrStop) {
+		t.Fatalf("/ then q gave %v, want the search to take q and Ctrl-C to stop", err)
+	}
+}
+
+// The words beside each row are the text Build was given, drawn in colour
+// only when asked to.
+func TestBuildDrawsTheText(t *testing.T) {
+	o := Options{Text: textOf}
+	f := newFake(kinds(term.KeyInterrupt)...)
+	if _, err := Build(f, testLeaves(), o); !errors.Is(err, ErrStop) {
+		t.Fatal(err)
+	}
+	if !strings.Contains(f.out.String(), "Databases: run SQL, list them") {
+		t.Errorf("the text of database is not drawn:\n%q", f.out.String())
+	}
+	if strings.Contains(f.out.String(), "\x1b[1;") {
+		t.Errorf("colour drawn without Color:\n%q", f.out.String())
+	}
+	o.Color = true
+	f = newFake(kinds(term.KeyInterrupt)...)
+	Build(f, testLeaves(), o)
+	if !strings.Contains(f.out.String(), accent) {
+		t.Errorf("no colour drawn with Color:\n%q", f.out.String())
 	}
 }

@@ -195,7 +195,7 @@ func keys(ks ...term.KeyKind) []term.Key {
 // command says on stderr.
 func useScreen(t *testing.T, s *screenStub) *bytes.Buffer {
 	t.Helper()
-	oldOn, oldTTY, oldOpen, oldLeaves := interactiveEnabled, stdoutIsTerminal, openScreen, interactiveLeaves
+	oldOn, oldTTY, oldOpen, oldLeaves, oldText := interactiveEnabled, stdoutIsTerminal, openScreen, interactiveLeaves, interactiveText
 	oldTerm, oldIn, oldErr, oldW := tcl.terminal, tcl.stdin, tcl.out.Err, tcl.out.W
 	oldArgs := tcl.args
 	var errBuf bytes.Buffer
@@ -211,12 +211,17 @@ func useScreen(t *testing.T, s *screenStub) *bytes.Buffer {
 	interactiveLeaves = func(*call) []capability.Leaf {
 		return []capability.Leaf{{Key: capability.Key{Type: "host", Provider: "ssh", Verb: "list"}, Short: "list hosts", State: capability.Built}}
 	}
+	interactiveText = func(*call) func([]string) string {
+		return func(path []string) string {
+			return map[string]string{"host": "Servers: log in, run commands", "host ssh": "Servers over SSH", "host ssh list": "list hosts"}[strings.Join(path, " ")]
+		}
+	}
 	oldIOTerm := tcl.io.Terminal
 	tcl.terminal, tcl.stdin, tcl.out.Err = true, os.Stdin, &errBuf
 	tcl.io.Terminal = true // the caller is read from it: a person at a terminal
 	tcl.args = []string{"komando"}
 	t.Cleanup(func() {
-		interactiveEnabled, stdoutIsTerminal, openScreen, interactiveLeaves = oldOn, oldTTY, oldOpen, oldLeaves
+		interactiveEnabled, stdoutIsTerminal, openScreen, interactiveLeaves, interactiveText = oldOn, oldTTY, oldOpen, oldLeaves, oldText
 		tcl.terminal, tcl.stdin, tcl.out.Err, tcl.out.W = oldTerm, oldIn, oldErr, oldW
 		tcl.io.Terminal = oldIOTerm
 		tcl.args = oldArgs
@@ -255,11 +260,15 @@ func TestInteractiveStartTakesTheMenu(t *testing.T) {
 	if want := []string{"komando", "host", "ssh", "list"}; !slices.Equal(tcl.args, want) {
 		t.Errorf("the call names %q, want %q", tcl.args, want)
 	}
-	// the owner's look: the name and what komando does, numbered rows, one key line
-	for _, want := range []string{"komando\r\n", screenBanner[1], "> 1  host", "digits jump"} {
+	// the owner's look: the logo with the name and what komando does, numbered
+	// rows with the command's own text, one key line, no question
+	for _, want := range []string{"| |/ /", screenBanner[0], screenBanner[1], "1. host  Servers: log in, run commands", "number jumps", "q quit"} {
 		if !strings.Contains(s.out.String(), want) {
 			t.Errorf("the first screen has no %q:\n%q", want, s.out.String())
 		}
+	}
+	if strings.Contains(s.out.String(), "Which command?") {
+		t.Errorf("the first screen still asks Which command?:\n%q", s.out.String())
 	}
 	if want := "$ komando host ssh list\n"; !strings.HasSuffix(errBuf.String(), want) {
 		t.Errorf("stderr = %q, want it to end with %q", errBuf.String(), want)
@@ -652,12 +661,77 @@ func TestAuditRecordSaysHowTheLineWasBuilt(t *testing.T) {
 	}
 }
 
-// The banner is drawn whole in the smallest window the screen opens in:
-// a line wider than it would be cut in the middle of a word.
+// The banner is drawn whole in the smallest window the screen opens in,
+// beside the logo (6 columns and a gap of 3): a line wider than that would
+// be cut in the middle of a word.
 func TestInteractiveBannerFitsTheSmallestWindow(t *testing.T) {
+	const logoBeside = 6 + 3
 	for _, line := range screenBanner {
-		if w := term.DisplayWidth(line); w > screenMin.MinWidth {
-			t.Errorf("banner line %q is %d columns, the window is %d", line, w, screenMin.MinWidth)
+		if w := term.DisplayWidth(line) + logoBeside; w > screenMin.MinWidth {
+			t.Errorf("banner line %q is %d columns beside the logo, the window is %d", line, w, screenMin.MinWidth)
 		}
 	}
+}
+
+// Every row of the main menu and of every group row below it says one
+// purpose sentence, and it is the Short of the command itself, read from the
+// command tree: one source, no copy in the menu. The seven rows that said
+// nothing (doctor, export, import, list, status, test, update) say what
+// their own help says.
+func TestInteractiveEveryRowHasTheCommandsOwnShort(t *testing.T) {
+	root := treeOf(tcl)
+	m := interactive.NewMenu(treeLeaves(tcl))
+	m.SetText(treeText(tcl))
+	rows := 0
+	var walk func(path []string)
+	walk = func(path []string) {
+		for i, r := range slices.Clone(m.List().Shown()) {
+			if r.Value == "" { // "this command": the opened word's own row
+				continue
+			}
+			words := append(slices.Clone(path), r.Value)
+			openPath(root, words)
+			cmd, rest, err := root.Find(words)
+			if err != nil || len(rest) != 0 || cmd == root {
+				t.Errorf("%q has a row but the tree has no command: %v", words, err)
+				continue
+			}
+			rows++
+			if r.Detail == "" || r.Detail != cmd.Short {
+				t.Errorf("row %q says %q, the command's own Short is %q", strings.Join(words, " "), r.Detail, cmd.Short)
+			}
+			if strings.Contains(r.Detail, "\n") {
+				t.Errorf("row %q says %q: one line", strings.Join(words, " "), r.Detail)
+			}
+			m.Key(term.Key{Kind: term.KeyHome})
+			for range i {
+				m.Key(term.Key{Kind: term.KeyDown})
+			}
+			if res, _ := m.Key(term.Key{Kind: term.KeyEnter}); res == interactive.Stay { // a group: its level opens
+				walk(words)
+				m.Key(term.Key{Kind: term.KeyEsc})
+			}
+		}
+	}
+	walk(nil)
+	if rows < 100 {
+		t.Fatalf("only %d rows were checked: the walk did not reach the tree", rows)
+	}
+	top := map[string]string{}
+	for _, r := range mainMenu(t).List().Shown() {
+		top[r.Value] = r.Detail
+	}
+	for _, word := range []string{"doctor", "export", "import", "list", "status", "test", "update"} {
+		if top[word] == "" {
+			t.Errorf("the main menu row %q says nothing", word)
+		}
+	}
+}
+
+// mainMenu is the main menu of the real tree with its text.
+func mainMenu(t *testing.T) *interactive.Menu {
+	t.Helper()
+	m := interactive.NewMenu(treeLeaves(tcl))
+	m.SetText(treeText(tcl))
+	return m
 }

@@ -47,7 +47,7 @@ func TestDrawReviewWrapsWholeLine(t *testing.T) {
 		lines := DrawReview(NewReview(line), Style{Width: w})
 		var shown strings.Builder
 		for _, l := range lines[1 : len(lines)-1] {
-			if term.DisplayWidth(l) > min(w, 80) {
+			if term.DisplayWidth(l) > min(w, maxWidth) {
 				t.Fatalf("width %d: line %q is too wide", w, l)
 			}
 			shown.WriteString(strings.TrimPrefix(strings.TrimPrefix(l, "  $ "), "    "))

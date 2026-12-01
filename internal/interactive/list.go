@@ -43,23 +43,28 @@ type List struct {
 	Help     string
 	Rows     []Row
 	Free     bool
-	// Banner is drawn above the question: the first screen's name and what
-	// the tool does.
+	// Banner is the first screen's name and what the tool does, in that
+	// order: drawn above the rows as a small logo block with the two lines
+	// beside it, or as the two lines alone in a short window (Fit).
 	Banner []string
 	// Numbered draws the number of each row, and a digit typed on an empty
-	// search jumps to that row (more digits make a longer number). Text a
-	// person types in a list of names is search, so only the menu is numbered.
+	// search jumps to that row (more digits make a longer number). It makes
+	// the list a menu: / starts the search, and (with EscQuits) q leaves.
+	// Text a person types in a list of names is search, so only the menu is
+	// numbered.
 	Numbered bool
-	// EscQuits says Esc leaves the screen instead of going back: the top
-	// level of the menu.
+	// EscQuits says Esc and q leave the screen instead of going back: the
+	// top level of the menu.
 	EscQuits bool
 
-	search string
-	help   bool // the help line is shown
-	cur    int  // the highlighted row, in Shown
-	top    int  // the first row of the page, in Shown
-	page   int  // rows on a page
-	num    int  // the number being typed on a numbered list
+	search    string
+	searching bool // a menu's search was started with /: every key is text now
+	compact   bool // the window is too short for the logo (Fit)
+	help      bool // the help line is shown
+	cur       int  // the highlighted row, in Shown
+	top       int  // the first row of the page, in Shown
+	page      int  // rows on a page
+	num       int  // the number being typed on a numbered list
 }
 
 // NewList is a list of rows with nothing typed, the first row highlighted.
@@ -70,7 +75,8 @@ func NewList(question, help string, rows []Row, free bool) *List {
 // Fit sets the page to a window of height rows: at most MaxRows, at
 // least one.
 func (l *List) Fit(height int) {
-	l.page = max(1, min(MaxRows, height-reserved-len(l.Banner)))
+	l.compact = height < fullLogoHeight
+	l.page = max(1, min(MaxRows, height-reserved-l.bannerRows()))
 	l.scroll()
 }
 
@@ -101,7 +107,7 @@ func (l *List) Current() Row {
 // Key applies one key. Take comes with the value taken.
 func (l *List) Key(k term.Key) (Result, string) {
 	n := len(l.Shown())
-	digit := k.Kind == term.KeyRune && l.Numbered && l.search == "" && k.Rune >= '0' && k.Rune <= '9'
+	digit := k.Kind == term.KeyRune && l.Numbered && l.search == "" && !l.searching && k.Rune >= '0' && k.Rune <= '9'
 	if !digit {
 		l.num = 0 // any other key ends the number
 	}
@@ -111,9 +117,16 @@ func (l *List) Key(k term.Key) (Result, string) {
 			l.jump(int(k.Rune-'0'), n)
 			return Stay, ""
 		}
-		if k.Rune == '?' && l.search == "" {
+		fresh := l.search == "" && !l.searching // nothing typed, no search started
+		switch {
+		case k.Rune == '?' && fresh:
 			l.help = !l.help
 			return Stay, ""
+		case k.Rune == '/' && fresh && l.Numbered:
+			l.searching = true
+			return Stay, ""
+		case k.Rune == 'q' && fresh && l.Numbered && l.EscQuits:
+			return Back, "" // leave, as Esc at the top does
 		}
 		l.setSearch(l.search + string(k.Rune))
 	case term.KeyPaste:
@@ -144,10 +157,11 @@ func (l *List) Key(k term.Key) (Result, string) {
 			return Take, l.search
 		}
 	case term.KeyEsc:
-		if l.search == "" {
+		if l.search == "" && !l.searching {
 			return Back, ""
 		}
 		l.setSearch("")
+		l.searching = false
 	case term.KeyInterrupt:
 		return Quit, ""
 	}

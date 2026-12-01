@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/sgnd/komando/internal/capability"
 	"github.com/sgnd/komando/internal/cli/kit/term"
 	"github.com/sgnd/komando/internal/out"
 )
@@ -46,9 +47,14 @@ func drawStates() map[string]*List {
 	return map[string]*List{"start": start, "search": search, "nomatch": nomatch, "free": free, "empty": empty, "help": help, "scrolled": scrolled, "long": long}
 }
 
+// drawStyles are the windows the golden screens are drawn in: 80 and 120
+// columns, with colour and without, and a narrow 60 without.
 var drawStyles = map[string]Style{
-	"w80-color": {Width: 80, Color: true},
-	"w60-plain": {Width: 60},
+	"w120-color": {Width: 120, Color: true},
+	"w120-plain": {Width: 120},
+	"w80-color":  {Width: 80, Color: true},
+	"w80-plain":  {Width: 80},
+	"w60-plain":  {Width: 60},
 }
 
 func golden(t *testing.T, name string, lines []string) {
@@ -80,7 +86,67 @@ func unicodeMarks(t *testing.T, ok bool) {
 	t.Cleanup(func() { out.UnicodeOK = was })
 }
 
-// Each state at width 80 with colour and at width 60 without.
+// menuStates are the screens of the real menu shape the golden screens
+// show: the first screen with its logo, a search, no match, help, a level
+// below the top, a window too short for the logo, and a long list that
+// scrolls.
+func menuStates() map[string]*List {
+	var leaves []capability.Leaf
+	for _, w := range []string{"agent", "audit", "cache", "cluster", "config", "copy", "credential", "database", "doctor", "export", "group", "host", "import", "list", "policy", "queue", "registry", "status", "test", "update"} {
+		leaves = append(leaves, leaf(capability.Built, "", w, "list"))
+	}
+	leaves = append(leaves, leaf(capability.Built, "", "cache", "redis", "add"), leaf(capability.Built, "", "cache", "redis", "raw"), leaf(capability.Built, "", "cache", "memcached", "list"))
+	build := func(height int, keys ...term.Key) *List {
+		m := NewMenu(leaves)
+		m.SetText(menuText)
+		m.SetBanner("komando", "one safe command line for servers and data")
+		m.Fit(height)
+		for _, k := range keys {
+			m.Key(k)
+		}
+		return m.List()
+	}
+	keysOf := func(s string) []term.Key {
+		var ks []term.Key
+		for _, r := range s {
+			ks = append(ks, term.Key{Kind: term.KeyRune, Rune: r})
+		}
+		return ks
+	}
+	return map[string]*List{
+		"menu-top":       build(24),
+		"menu-short":     build(16),
+		"menu-digit":     build(24, keysOf("5")...),
+		"menu-slash":     build(24, keysOf("/")...),
+		"menu-search":    build(24, keysOf("/dat")...),
+		"menu-type":      build(24, keysOf("ca")...),
+		"menu-nomatch":   build(24, keysOf("zzz")...),
+		"menu-help":      build(24, keysOf("?")...),
+		"menu-sub":       build(24, append(keysOf("3"), term.Key{Kind: term.KeyEnter})...),
+		"menu-sub-redis": build(24, append(keysOf("3"), term.Key{Kind: term.KeyEnter}, term.Key{Kind: term.KeyDown}, term.Key{Kind: term.KeyEnter})...),
+		"menu-scrolled":  build(14, term.Key{Kind: term.KeyEnd}),
+	}
+}
+
+// menuText is the text the golden menus show beside a word: a short
+// sentence of what it does, as the commands' own short help reads.
+func menuText(path []string) string {
+	long := "Servers, databases, caches, queues, storage, clusters and VPNs: a long text that has to be cut at the edge of the window"
+	return map[string]string{
+		"agent": "AI agents: the komando skill and the guard that protects secrets", "audit": "Show the audit log: who did what, where, and the result",
+		"cache": "Caches (Redis, Valkey, memcached): save them, run commands", "cluster": "Kubernetes and Swarm clusters: status, logs, deploys",
+		"config": "komando's settings", "copy": "Copy files between this computer, servers and file storage", "credential": "Passwords, tokens, keys and certificates",
+		"database": long, "doctor": "Check komando's setup, your list and its security", "export": "Save servers, conns, VPNs, recipes and settings to a file",
+		"group": "Named sets of servers, conns and VPNs", "host": "Servers: log in, run commands, copy files", "import": "Bring in what you have: ssh config, .pgpass, my.cnf, .env",
+		"list": "List servers, conns and VPNs", "policy": "Your own block rules", "queue": "Message queues: peek, send, list", "registry": "Container registries",
+		"status": "What komando left running: VPNs, logins, tunnels, exec sessions", "test": "Check that servers, conns and VPNs answer and let you in",
+		"update": "Update komando to the newest release", "cache redis": "Redis and Valkey caches", "cache memcached": "Memcached caches",
+		"cache redis add": "Save a Redis cache", "cache redis raw": "Send one Redis command and show the reply",
+	}[strings.Join(path, " ")]
+}
+
+// Each state at 80 and 120 columns with and without colour, and at 60
+// without.
 func TestDrawGolden(t *testing.T) {
 	unicodeMarks(t, true)
 	for sn, l := range drawStates() {
@@ -88,12 +154,19 @@ func TestDrawGolden(t *testing.T) {
 			golden(t, sn+"-"+yn, Draw(l, s))
 		}
 	}
+	for sn, l := range menuStates() {
+		for yn, s := range drawStyles {
+			golden(t, sn+"-"+yn, Draw(l, s))
+		}
+	}
 }
 
-// A terminal that cannot show the marks gets them in ASCII.
+// A terminal that cannot show the marks gets them in ASCII: the pointer,
+// the arrows of the key line.
 func TestDrawGoldenASCII(t *testing.T) {
 	unicodeMarks(t, false)
 	golden(t, "start-ascii", Draw(drawStates()["start"], Style{Width: 80}))
+	golden(t, "menu-top-ascii", Draw(menuStates()["menu-top"], Style{Width: 80}))
 }
 
 var escapes = regexp.MustCompile("\x1b\\[[0-9;]*m")
@@ -109,12 +182,45 @@ func TestDrawFitsWidth(t *testing.T) {
 					if !color && strings.Contains(line, "\x1b") {
 						t.Fatalf("%s width %d line %d has an escape without colour: %q", sn, w, i, line)
 					}
-					if got := term.DisplayWidth(escapes.ReplaceAllString(line, "")); got > min(w, 80) {
+					if got := term.DisplayWidth(escapes.ReplaceAllString(line, "")); got > min(w, maxWidth) {
 						t.Fatalf("%s width %d line %d is %d wide: %q", sn, w, i, got, line)
 					}
 				}
 			}
 		}
+	}
+}
+
+// The menu fits every window too, with colour and without, and no menu
+// line is wider than the limit however wide the window is.
+func TestDrawMenuFitsWidth(t *testing.T) {
+	unicodeMarks(t, true)
+	for sn, l := range menuStates() {
+		for w := 10; w <= 200; w++ {
+			for _, color := range []bool{true, false} {
+				for i, line := range Draw(l, Style{Width: w, Color: color}) {
+					if got := term.DisplayWidth(escapes.ReplaceAllString(line, "")); got > min(w, maxWidth) {
+						t.Fatalf("%s width %d line %d is %d wide: %q", sn, w, i, got, line)
+					}
+				}
+			}
+		}
+	}
+}
+
+// The screen is drawn up to 100 columns and no further, whatever the
+// window: at 120 it is the same as at 100.
+func TestDrawWidthLimit(t *testing.T) {
+	unicodeMarks(t, true)
+	if maxWidth != 100 {
+		t.Fatalf("maxWidth is %d, want 100", maxWidth)
+	}
+	l := menuStates()["menu-top"]
+	if a, b := strings.Join(Draw(l, Style{Width: 100}), "\n"), strings.Join(Draw(l, Style{Width: 120}), "\n"); a != b {
+		t.Errorf("120 columns draws differently from 100:\n%s\n---\n%s", a, b)
+	}
+	if a, b := strings.Join(Draw(l, Style{Width: 80}), "\n"), strings.Join(Draw(l, Style{Width: 100}), "\n"); a == b {
+		t.Error("100 columns draws the same as 80: the width does not follow the window")
 	}
 }
 
@@ -170,7 +276,7 @@ func TestDrawFormFitsWidth(t *testing.T) {
 				t.Fatalf("%s width %d: line 1 is %q, want the command's words", sn, w, lines[0])
 			}
 			for i, line := range lines {
-				if got := term.DisplayWidth(escapes.ReplaceAllString(line, "")); got > min(w, 80) {
+				if got := term.DisplayWidth(escapes.ReplaceAllString(line, "")); got > min(w, maxWidth) {
 					t.Fatalf("%s width %d line %d is %d wide: %q", sn, w, i, got, line)
 				}
 			}
@@ -215,11 +321,11 @@ func TestDrawOrder(t *testing.T) {
 	}
 	marked := 0
 	for _, line := range lines {
-		if strings.HasPrefix(line, "> ") {
+		if strings.HasPrefix(line, "\u27a4 ") {
 			marked++
 		}
 	}
 	if marked != 1 {
-		t.Errorf("%d rows start with >, want 1: %q", marked, lines)
+		t.Errorf("%d rows start with the arrow, want 1: %q", marked, lines)
 	}
 }

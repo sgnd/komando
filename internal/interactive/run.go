@@ -10,7 +10,7 @@ import (
 )
 
 var (
-	// ErrQuit: Esc at the top of the menu. Nothing runs, nothing is said.
+	// ErrQuit: Esc or q at the top of the menu. Nothing runs, nothing is said.
 	ErrQuit = errors.New("left the menu")
 	// ErrStop: Ctrl-C. Nothing runs.
 	ErrStop = errors.New("stopped at the menu")
@@ -26,24 +26,29 @@ type Terminal interface {
 	Suspend() error
 }
 
-// Options are how Build draws the first screen: Color shows the highlighted
-// row in reverse video too (never by colour alone: it starts with > either
-// way), and Banner is the name and what komando does, above the question.
+// Options are how Build draws the screens: Color draws the highlighted row
+// and the logo in colour and the key line dim (never by colour alone: the
+// row starts with the arrow either way; the caller decides, by the CLI's
+// colour rule), Banner is the name and what komando does, for the logo
+// block of the first screen, and Text is what the command at a path says of
+// itself (its own short help, the one source) for the row beside the word.
 type Options struct {
 	Color  bool
 	Banner []string
+	Text   func(path []string) string
 }
 
 // Build shows the menu of the command tree and returns the words of the
 // command a person took, as they would have typed them. It only builds a
 // line: it runs nothing, and a value is never part of it (a command's
 // arguments are asked for by the line prompts that follow, as for a typed
-// line). ErrQuit is Esc at the top, ErrStop Ctrl-C; any other error is
+// line). ErrQuit is Esc or q at the top, ErrStop Ctrl-C; any other error is
 // the terminal's (term.ErrIdle, term.ErrTooSmall, io.EOF), which has put
 // the terminal back already. On every way out the rows drawn are cleared.
 func Build(t Terminal, leaves []capability.Leaf, o Options) ([]string, error) {
 	m := NewMenu(leaves)
 	m.SetBanner(o.Banner...)
+	m.SetText(o.Text)
 	f := &frame{t: t}
 	defer f.clear()
 	w, h := t.Size()
