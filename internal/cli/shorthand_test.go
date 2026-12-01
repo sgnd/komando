@@ -37,10 +37,10 @@ func TestShorthandDidYouMean(t *testing.T) {
 			t.Errorf("%v suggests an approval flag: %q", c.args, e.Message)
 		}
 	}
-	c, _, _ := newRoot(treeCall()).Find([]string{"docker", "ps"})
+	c, _, _ := newRoot(treeCall()).Find([]string{"logout", "aws"})
 	_ = c.ParseFlags(nil)
 	if s := shorthandSuggest(c, "y", "-y"); s != "" {
-		t.Errorf("-y on docker ps suggests %q", s)
+		t.Errorf("-y on logout aws suggests %q", s)
 	}
 	if s := shorthandSuggest(c, "a", "-a"); s != "did you mean --all?" {
 		t.Errorf("-a: %q", s)

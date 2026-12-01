@@ -46,7 +46,6 @@ var (
 	}
 	// S-6.8: names outside the sample table where an example needs its own
 	allowSampleNames = []string{
-		"app1",
 		"bastion",
 		"web3",
 	}
