@@ -18,6 +18,7 @@ import (
 	"github.com/sgnd/komando/internal/cli/kit/term"
 	"github.com/sgnd/komando/internal/out"
 	"github.com/sgnd/komando/internal/sshx"
+	"github.com/sgnd/komando/internal/store"
 	"github.com/sgnd/komando/internal/storex"
 )
 
@@ -346,20 +347,8 @@ func runCp(cl *call, ctx context.Context, name, target, remote, local string, up
 		return out.Errf(out.ExitUsage, "USAGE", "name one server; to send the same file to many, save it to a file and upload that",
 			"target %q matched %d servers; an upload from stdin (-) goes to one, as stdin is read once", target, len(hosts))
 	}
-	if up {
-		if !stdin {
-			if err := guardLocalRead(cl, local); err != nil {
-				return err
-			}
-			if err := hiddenInLocal(local); err != nil {
-				return err
-			}
-		}
-		if err := guardUpload(cl, st, hosts, local); err != nil {
-			return err
-		}
-	} else if err := guardDownload(cl, remote, local); err != nil {
-		return err // before connecting: a file named like a secret (a folder's files are checked one by one)
+	if err := guardCp(cl, st, hosts, remote, local, up, stdin); err != nil {
+		return err
 	}
 	o.oneHost = len(hosts) == 1
 	if cl.dryRun() {
@@ -419,6 +408,27 @@ func runCp(cl *call, ctx context.Context, name, target, remote, local string, up
 	rec["src"], rec["dst"] = src, dst
 	audit(cl, st, name, hostNames(hosts), "", data.Summary.Failed == 0, rec)
 	return finishFleet(cl, name, data, runSummary{fleetSummary: data.Summary}, worst, fails)
+}
+
+// guardCp is runCp's guard, before it connects. An upload from stdin
+// has its window body from noteStdinUpload (an agent's); a file is read
+// for the window and refused when it holds a value komando hid; a
+// download stops at a file named like a secret (a folder's files are
+// checked one by one).
+func guardCp(cl *call, st *store.State, hosts []*store.Host, remote, local string, up, stdin bool) error {
+	switch {
+	case stdin:
+		return Guard(cl, st, hosts, "", true)
+	case up:
+		if err := guardLocalRead(cl, local); err != nil {
+			return err
+		}
+		if err := hiddenInLocal(local); err != nil {
+			return err
+		}
+		return guardUpload(cl, st, hosts, local)
+	}
+	return guardDownload(cl, remote, local)
 }
 
 // copyRecord starts the audit record of a copy: which copy it was (upload,

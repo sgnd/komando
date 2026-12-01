@@ -13,7 +13,7 @@ if in_area data; then
 echo x > "$TMP/$D.in"
 check "copy --dry-run" True "$(dry copy "$TMP/$D.in" direct:"/tmp/$D.txt")"
 check "exec mkdir --dry-run" True "$(dry host ssh exec direct -- mkdir "/tmp/$D.dir")"
-echo keep | $K copy - direct:"/tmp/$D.keep" >/dev/null
+printf keep | $K copy - direct:"/tmp/$D.keep" >/dev/null
 check "exec chmod --dry-run" True "$(dry host ssh exec direct -- chmod 600 "/tmp/$D.keep")"
 check "exec mv --dry-run" True "$(dry host ssh exec direct -- mv "/tmp/$D.keep" "/tmp/$D.moved")"
 check "exec rm --dry-run" True "$(dry host ssh exec direct -- rm "/tmp/$D.keep")"

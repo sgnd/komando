@@ -63,6 +63,7 @@ const (
 	bodyScript                 // a script file (exec --script)
 	bodySQL                    // the SQL of database KIND query --file
 	bodyData                   // content stored or sent, not run (noteApprovalData)
+	bodyUpload                 // content an upload from stdin writes (noteStdinUpload)
 )
 
 // noteApprovalScript is noteApprovalBody for a script file.
@@ -90,6 +91,8 @@ func tooLongAdvice(kind bodyKind) string {
 		do = "Split the SQL into shorter files and run each with `komando database KIND query NAME --file FILE`"
 	case bodyData:
 		do = "Send it in smaller pieces (a few small changes instead of one big one)"
+	case bodyUpload:
+		do = "Write it to a file on this computer and upload that with `komando copy FILE DEST`: the window names a long file by its size and SHA-256"
 	default:
 		do = "Shorten it, or put it in a script file and run it with `komando host ssh exec TARGET --script FILE`"
 	}

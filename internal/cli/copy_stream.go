@@ -309,6 +309,10 @@ func storageUploadStdin(cl *call, ctx context.Context, name, conn, key string, o
 			if err != nil {
 				return nil, err
 			}
+			// an agent's bytes are the window's: noteStdinUpload made them cl.stdin
+			if _, err := stdinShownSum(cl); err != nil {
+				return nil, err
+			}
 			// the length goes to the store as unknown even with --size, so it
 			// reads stdin to its end and a stream that sends more is caught
 			// (a store told the length would stop reading there and keep it)
@@ -337,8 +341,12 @@ func uploadStdin(cl *call, ctx context.Context, c *sshx.Client, sc *sftp.Client,
 	if err := stdinDest(dst); err != nil {
 		return xferStats{}, err
 	}
+	want, err := stdinShownSum(cl)
+	if err != nil {
+		return xferStats{}, err
+	}
 	in := newStdinSource(cl, ctx, o)
-	r, err := writeRemoteFrom(cl, ctx, c, sc, dst, storex.CtxReader(ctx, in), writeOpts{sudo: o.sudo, mkdirs: o.mkdirs, mode: o.mode})
+	r, err := writeRemoteFrom(cl, ctx, c, sc, dst, storex.CtxReader(ctx, in), writeOpts{sudo: o.sudo, mkdirs: o.mkdirs, mode: o.mode, wantSHA256: want})
 	if err != nil {
 		if in.err != nil {
 			return xferStats{}, in.err

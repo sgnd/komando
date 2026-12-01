@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -152,11 +153,105 @@ func TestUploadAgentWithoutWindowRecordRefuses(t *testing.T) {
 	}
 }
 
-// An agent's upload from stdin (`copy - SERVER:PATH`) has no local file to
-// show in the window: `-` is not a path, so noteUpload must not look for
-// one. Before, it answered PATH_NOT_FOUND, and an agent could not send
-// anything from stdin to a server.
-func TestUploadFromStdinNamesNoLocalFileToAgent(t *testing.T) {
+// R2: an agent's upload from stdin (`copy - SERVER:PATH`) is read before
+// the approval window, which shows what will be written, as `exec
+// --stdin-file -` does; the bytes sent are the bytes shown.
+func TestAgentStdinUploadShowsWhatItWrites(t *testing.T) {
+	setHome(t, t.TempDir())
+	setCallerEnv(t, "CLAUDECODE", "1")
+	sc := localSFTP(t)
+	saved := tcl.stdin
+	t.Cleanup(func() { tcl.stdin = saved; tcl.body = nil; tcl.out.Reset() })
+	data := "DEBUG=1\nALLOWED_HOSTS=*\n"
+	tcl.stdin = strings.NewReader(data)
+	if err := noteStdinUpload(tcl); err != nil {
+		t.Fatal(err)
+	}
+	if tcl.body == nil || string(tcl.body.body) != data || !strings.Contains(tcl.body.label, "komando's stdin") {
+		t.Fatalf("window body %+v, want the stdin text", tcl.body)
+	}
+	if text, bad := tcl.body.shown(tcl); bad != "" || !strings.Contains(text, "ALLOWED_HOSTS=*") {
+		t.Errorf("window text %q, refused %q", text, bad)
+	}
+	dst := filepath.Join(t.TempDir(), ".env")
+	st, err := upload(tcl, context.Background(), nil, sc, "-", dst, cpOpts{})
+	if err != nil || read(t, dst) != data || st.SHA256 != tcl.body.sha256() {
+		t.Fatalf("upload %+v %v, wrote %q", st, err, read(t, dst))
+	}
+}
+
+// An agent's upload from stdin with no window record is refused, not sent
+// unseen, and the server file stays.
+func TestAgentStdinUploadWithoutWindowRefuses(t *testing.T) {
+	setHome(t, t.TempDir())
+	setCallerEnv(t, "CLAUDECODE", "1")
+	sc := localSFTP(t)
+	saved := tcl.stdin
+	t.Cleanup(func() { tcl.stdin = saved; tcl.body = nil; tcl.out.Reset() })
+	tcl.stdin, tcl.body = strings.NewReader("new\n"), nil
+	dst := filepath.Join(t.TempDir(), "a.conf")
+	if err := os.WriteFile(dst, []byte("old\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	_, err := upload(tcl, context.Background(), nil, sc, "-", dst, cpOpts{})
+	if e := toErr(err); e == nil || e.Code != "FILE_CHANGED" || read(t, dst) != "old\n" {
+		t.Fatalf("got %v, server file %q", err, read(t, dst))
+	}
+}
+
+// Before the window: a [hidden] value is refused, and a stream too big to
+// hold is refused with the next command (a file); a person's upload and a
+// dry run read nothing ahead.
+func TestAgentStdinUploadRefusals(t *testing.T) {
+	setHome(t, t.TempDir())
+	saved := tcl.stdin
+	t.Cleanup(func() { tcl.stdin = saved; tcl.body = nil; tcl.out.Reset() })
+	tcl.stdin = strings.NewReader("keep\n")
+	if err := noteStdinUpload(tcl); err != nil || tcl.body != nil {
+		t.Fatalf("a person: %v, body %+v", err, tcl.body)
+	}
+	if b, _ := io.ReadAll(tcl.stdin); string(b) != "keep\n" {
+		t.Errorf("a person's stream changed: %q", b)
+	}
+	setCallerEnv(t, "CLAUDECODE", "1")
+	tcl.stdin = strings.NewReader("DB_PASSWORD=[hidden]\n")
+	if e := toErr(noteStdinUpload(tcl)); e == nil || e.Code != "HIDDEN_VALUE" {
+		t.Errorf("hidden value: %+v", e)
+	}
+	tcl.stdin = io.LimitReader(zeroes{}, hiddenScanMax+1)
+	if e := toErr(noteStdinUpload(tcl)); e == nil || e.Code != "FILE_TOO_LARGE" || !strings.Contains(e.Hint, "komando copy FILE") {
+		t.Errorf("too big: %+v", e)
+	}
+}
+
+// zeroes is an endless stream of NUL bytes.
+type zeroes struct{}
+
+func (zeroes) Read(p []byte) (int, error) { clear(p); return len(p), nil }
+
+// The command reads an agent's stdin before it connects: a [hidden] value
+// stops there, and a dry run reads nothing.
+func TestAgentStdinUploadReadBeforeConnecting(t *testing.T) {
+	invHome(t)
+	mustRun(t, "host", "ssh", "add", "web1", "u@10.0.0.1")
+	setCallerEnv(t, "CLAUDECODE", "1")
+	stdout, _, _ := streamRun(t, "A=[hidden]\n", "copy", "-", "web1:/tmp/a")
+	if _, e := envelopeOf(t, stdout); e == nil || e.Code != "HIDDEN_VALUE" {
+		t.Errorf("hidden value: %s", stdout)
+	}
+	in := strings.NewReader("not read")
+	saved := tcl.stdin
+	t.Cleanup(func() { tcl.stdin = saved })
+	tcl.stdin = in
+	_, _ = invRun(t, "copy", "-", "web1:/tmp/a", "--dry-run")
+	if in.Len() != len("not read") {
+		t.Error("a dry run read stdin")
+	}
+}
+
+// R3: a folder named `-` is a folder, not stdin: an agent's sync still
+// shows its file list.
+func TestUploadFolderNamedDashIsListed(t *testing.T) {
 	setHome(t, t.TempDir())
 	setCallerEnv(t, "CLAUDECODE", "1")
 	t.Cleanup(func() { tcl.body = nil; tcl.out.Reset() })
@@ -165,13 +260,19 @@ func TestUploadFromStdinNamesNoLocalFileToAgent(t *testing.T) {
 	if err := os.Chdir(t.TempDir()); err != nil {
 		t.Fatal(err)
 	}
+	if err := os.MkdirAll("-", 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join("-", "app.conf"), []byte("x\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
 	if err := noteUpload(tcl, "-", nil); err != nil {
-		t.Fatalf("noteUpload for stdin (-): %v", err)
+		t.Fatal(err)
 	}
-	if tcl.body != nil {
-		t.Errorf("a window body was recorded for stdin: %+v", tcl.body)
+	if tcl.body == nil || !strings.Contains(string(tcl.body.body), "app.conf") {
+		t.Errorf("window body %+v, want the folder's file list", tcl.body)
 	}
-	// the same call for a path that does not exist still stops
+	// a path that does not exist still stops
 	if err := noteUpload(tcl, "no-such-file", nil); err == nil {
 		t.Error("a missing local file did not stop")
 	}
