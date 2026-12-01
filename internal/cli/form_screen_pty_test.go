@@ -33,6 +33,23 @@ func (p *ptyRun) key(s string) {
 	}
 }
 
+// settle does press, then waits until komando has drawn its answer: the
+// output grows and then stays still for a moment. An Enter sent before
+// the review is drawn would run it.
+func (p *ptyRun) settle(press func()) {
+	p.t.Helper()
+	was := len(p.shown())
+	press()
+	deadline := time.Now().Add(3 * time.Second)
+	for time.Now().Before(deadline) && len(p.shown()) == was {
+		time.Sleep(20 * time.Millisecond)
+	}
+	for last := -1; last != len(p.shown()); {
+		last = len(p.shown())
+		time.Sleep(150 * time.Millisecond)
+	}
+}
+
 // toGroupCreate opens the form of group create from the first screen:
 // a search for group, then create on its screen.
 func (p *ptyRun) toGroupCreate() {
@@ -54,7 +71,7 @@ func (p *ptyRun) reviewOf(before int) int {
 		if n := strings.Count(p.shown(), "Run this?"); n > before {
 			return n
 		}
-		p.key("\r")
+		p.settle(func() { p.key("\r") })
 	}
 	p.t.Fatalf("no review after 20 Enters:\n%s", p.shown())
 	return 0
@@ -117,12 +134,14 @@ func TestScreenFormPTYCtrlC(t *testing.T) {
 	}
 }
 
-// Esc on the form's first field goes back to the menu; Esc there goes up
-// and leaves quietly: nothing runs, exit 0.
+// Esc on the form's first field goes back to the menu, the search that
+// found the command kept; Esc there clears it, then goes up and leaves
+// quietly: nothing runs, exit 0.
 func TestScreenFormPTYEscBackToTheMenu(t *testing.T) {
 	p := screenPTY(t)
 	p.toGroupCreate()
-	p.key("\x1b") // the form: back to group's screen
+	p.key("\x1b") // the form: back to group's screen, the search kept
+	p.key("\x1b") // clears the search
 	p.key("\x1b") // up to the first screen
 	p.key("\x1b") // leave
 	if code := p.exit(); code != 0 {

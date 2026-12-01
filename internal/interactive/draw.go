@@ -431,17 +431,24 @@ func hideTyped(s string) string {
 }
 
 // hardWrap breaks s into parts of at most w columns, keeping every
-// character.
+// character: after the last space that fits, or inside a word wider than
+// w. Put back together, the parts are s.
 func hardWrap(s string, w int) []string {
 	var parts []string
-	part, used := []rune{}, 0
+	var part []rune
 	for _, r := range s {
-		rw := term.DisplayWidth(string(r))
-		if used+rw > w && len(part) > 0 {
-			parts = append(parts, string(part))
-			part, used = nil, 0
+		part = append(part, r)
+		for len(part) > 1 && term.DisplayWidth(string(part)) > w {
+			cut := len(part) - 1 // the rune that does not fit starts the next part
+			for i := cut - 1; i > 0; i-- {
+				if part[i] == ' ' {
+					cut = i + 1
+					break
+				}
+			}
+			parts = append(parts, string(part[:cut]))
+			part = append([]rune(nil), part[cut:]...)
 		}
-		part, used = append(part, r), used+rw
 	}
 	return append(parts, string(part))
 }

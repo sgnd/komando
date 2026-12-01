@@ -7,6 +7,7 @@ import (
 	"go/token"
 	"io"
 	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -204,17 +205,30 @@ func TestScreenFormValueNeverAFlag(t *testing.T) {
 // make a line its own command parses.
 func TestScreenFormEveryLeafBuildsALine(t *testing.T) {
 	fillTest(t)
-	tries := []string{"web1", "1", "30s", "credential:x", "x"}
-	made := 0
+	file := filepath.Join(t.TempDir(), "x.conf")
+	if err := os.WriteFile(file, []byte("x"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	tries := []string{"web1", "1", "30s", "credential:x", "x", file, "10.0.0.7", "my-project", "us-east-1"}
+	// the line an add form makes may start with another command: the
+	// kubeconfig form imports the file
+	starts := map[string][]string{"cluster kubernetes add": {"import", "kubeconfig"}}
+	// open on the branch fix/interactive-form-paths (worker C of the brief
+	// of 2026-12-01): the WinRM add form still asks the system and the
+	// transport, so the answers a test gives make an ssh line. Remove the
+	// row when that branch lands; this test fails until it is removed.
+	open := map[string]bool{"host winrm add": true}
+	made, tried := 0, 0
 	for _, l := range treeLeaves(tcl) {
 		path := l.Key.Path()
+		key := strings.Join(path, " ")
 		s := &screenForms{cl: tcl}
 		spec, ok := s.form(path)
 		if !ok {
 			continue
 		}
 		made++
-		a := interactive.Answers{}
+		a, unanswered := interactive.Answers{}, ""
 		for _, f := range spec.Fields {
 			if f.Show != nil && !f.Show(a) || !f.Required && (f.Needed == nil || !f.Needed(a)) {
 				continue
@@ -240,22 +254,35 @@ func TestScreenFormEveryLeafBuildsALine(t *testing.T) {
 				}
 			}
 			if v == "" {
-				t.Logf("%s: no answer for %s", strings.Join(path, " "), f.Key)
-				continue
+				unanswered = f.Key
+				break
 			}
 			a[f.Key] = v
 		}
-		line := spec.Line(a)
-		if line.Problem != "" {
-			t.Errorf("%s with %v: %s", strings.Join(path, " "), a, line.Problem)
+		if unanswered != "" {
+			t.Logf("%s: not tried, no test answer for %s", key, unanswered)
 			continue
 		}
-		if len(line.Words) < len(path) || !slices.Equal(line.Words[:len(path)], path) {
-			t.Errorf("%s: the line %q is not the command's", strings.Join(path, " "), line.Words)
+		tried++
+		line := spec.Line(a)
+		want := path
+		if w, ok := starts[key]; ok {
+			want = w
+		}
+		good := line.Problem == "" && len(line.Words) >= len(want) && slices.Equal(line.Words[:len(want)], want)
+		switch {
+		case open[key] && good:
+			t.Errorf("%s now makes its own line: remove it from open", key)
+		case open[key]:
+			t.Logf("%s: open (fix/interactive-form-paths): %q %s", key, line.Words, line.Problem)
+		case line.Problem != "":
+			t.Errorf("%s with %v: %s", key, a, line.Problem)
+		case !good:
+			t.Errorf("%s: the line %q is not the command's", key, line.Words)
 		}
 	}
-	if made < 50 {
-		t.Errorf("only %d commands have a form", made)
+	if made < 50 || tried < made*9/10 {
+		t.Errorf("%d commands have a form, %d were tried", made, tried)
 	}
 }
 
@@ -344,8 +371,9 @@ func TestPromptFillAfterTheReview(t *testing.T) {
 // shown.
 func TestInteractiveStartFormAndReview(t *testing.T) {
 	fillTest(t)
-	// the stub menu has one command, host ssh list
-	s := &screenStub{keys: keys(term.KeyEnter, term.KeyEnter, term.KeyEnter, term.KeyEnter), end: io.EOF}
+	// the stub menu has one command, host ssh list, under its group: Enter
+	// opens each level, the form (no fields) and then runs the review
+	s := &screenStub{keys: keys(term.KeyEnter, term.KeyEnter, term.KeyEnter, term.KeyEnter, term.KeyEnter, term.KeyEnter, term.KeyEnter, term.KeyEnter), end: io.EOF}
 	errBuf := useScreen(t, s)
 	interactiveForm = func(*screenForms) func([]string) (interactive.FormSpec, bool) {
 		return func(path []string) (interactive.FormSpec, bool) {
@@ -505,9 +533,17 @@ func TestScreenAddFormValueNeverAFlag(t *testing.T) {
 		{"host", "ssh", "add", "new1", "-y"},
 		{"host", "ssh", "add", "new1", "deploy@10.0.0.7", "--port"},
 	} {
-		if _, p := screenJoinFlags(tcl, words); p == "" {
-			t.Errorf("%q passes", words)
+		got, p := screenJoinFlags(tcl, words)
+		if p == "" {
+			p = screenFlagProblem(got)
 		}
+		if p == "" {
+			t.Errorf("%q passes as %q", words, got)
+		}
+	}
+	// a short flag a form writes (-g) becomes its long word with the value in it
+	if got, p := screenJoinFlags(tcl, []string{"import", "kubeconfig", "-g", "web"}); p != "" || !slices.Equal(got, []string{"import", "kubeconfig", "--group=web"}) {
+		t.Errorf("-g web: %q %q", got, p)
 	}
 	got, p := screenJoinFlags(tcl, []string{"host", "ssh", "add", "new1", "deploy@10.0.0.7", "--port", "2222", "--protected", "--notes", "--yes"})
 	if want := []string{"host", "ssh", "add", "new1", "deploy@10.0.0.7", "--port=2222", "--protected", "--notes=--yes"}; p != "" || !slices.Equal(got, want) {

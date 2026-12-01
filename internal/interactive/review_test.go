@@ -81,6 +81,17 @@ func TestDrawReviewGolden(t *testing.T) {
 	}
 }
 
+// A long line breaks after a space where one fits, so a word of the
+// command is not split across two rows.
+func TestDrawReviewBreaksAtSpaces(t *testing.T) {
+	lines := DrawReview(NewReview("", "host ssh exec web-1 -- systemctl restart nginx"), Style{Width: 40})
+	for _, l := range lines {
+		if strings.HasSuffix(l, "ngi") || strings.HasPrefix(strings.TrimSpace(l), "nx") || strings.HasSuffix(l, "restar") {
+			t.Fatalf("a word was split:\n%s", strings.Join(lines, "\n"))
+		}
+	}
+}
+
 // Every line of an add form is shown, each with its own $.
 func TestDrawReviewEveryLine(t *testing.T) {
 	unicodeMarks(t, true)

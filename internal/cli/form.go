@@ -590,15 +590,15 @@ func screenJoinFlags(cl *call, words []string) ([]string, string) {
 			joined = append(joined, w)
 			continue
 		}
-		name, _, hasValue := strings.Cut(strings.TrimPrefix(w, "--"), "=")
-		f := cmd.Flags().Lookup(name)
+		f, value, hasValue := screenFlagOf(cmd, w)
 		if f == nil {
-			f = cmd.InheritedFlags().Lookup(name)
-		}
-		if !strings.HasPrefix(w, "--") || f == nil {
 			return nil, w + " would be read as a flag"
 		}
-		if !hasValue && f.NoOptDefVal == "" { // a flag that takes a value: the next word is it
+		w = "--" + f.Name
+		switch {
+		case hasValue:
+			w += "=" + value
+		case f.NoOptDefVal == "": // a flag that takes a value: the next word is it
 			if i+1 >= len(head) {
 				return nil, w + " has no value"
 			}
@@ -608,6 +608,33 @@ func screenJoinFlags(cl *call, words []string) ([]string, string) {
 		joined = append(joined, w)
 	}
 	return append(joined, words[len(head):]...), ""
+}
+
+// screenFlagOf is the flag of cmd that the word w names (--name,
+// --name=value, or the one letter -n), with the value written in the word.
+// nil: w is no flag of cmd.
+func screenFlagOf(cmd *cobra.Command, w string) (f *pflag.Flag, value string, hasValue bool) {
+	lookup := func(long string, short bool) *pflag.Flag {
+		for _, fs := range []*pflag.FlagSet{cmd.Flags(), cmd.InheritedFlags()} {
+			if short {
+				if f := fs.ShorthandLookup(long); f != nil {
+					return f
+				}
+			} else if f := fs.Lookup(long); f != nil {
+				return f
+			}
+		}
+		return nil
+	}
+	if long, ok := strings.CutPrefix(w, "--"); ok {
+		name, value, hasValue := strings.Cut(long, "=")
+		return lookup(name, false), value, hasValue
+	}
+	short := strings.TrimPrefix(w, "-")
+	if len(short) != 1 { // -abc: letters run together, never written by a form
+		return nil, "", false
+	}
+	return lookup(short, true), "", false
 }
 
 // screenHead is the words before --: the rest is another program's.
