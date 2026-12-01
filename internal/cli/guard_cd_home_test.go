@@ -518,3 +518,17 @@ func TestFileOperandsAfterTheEndOfOptions(t *testing.T) {
 		}
 	}
 }
+
+// A cd with only option letters a shell knows (zsh's -q and -s, a cluster
+// such as -LP) goes to the home as cd alone does: the option is no folder
+// word. Run in a temp home (2026-12-01): zsh -f went home after cd -q, cd -s
+// and cd -qs, bash 3.2 and bash 5 after cd -LP.
+func TestGuardCdWithOnlyOptionsGoesHome(t *testing.T) {
+	checkCdHomeLines(t, []string{
+		"cd -q && cat .komando/state.json",
+		"cd -s && cat .komando/state.json",
+		"cd -qs && cat .komando/state.json",
+		"cd -LP && cat .komando/state.json",
+	}, true)
+	checkCdHomeLines(t, []string{"cd -q && cat file.txt", "cd -LP && cat file.txt"}, false)
+}
