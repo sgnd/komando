@@ -12,7 +12,7 @@ func TestRedactHidesVaultSecrets(t *testing.T) {
 	p := &Printer{Format: "json", W: &buf, Secrets: func() map[string]string {
 		return map[string]string{"db-pass": `s3cr"et!x`, "short": "abc", "api": "tok-123456"}
 	}}
-	p.Print("fs.cat", map[string]any{"content": "DB_PASSWORD=s3cr\"et!x\nAPI=tok-123456\nNAME=abc\n"}, nil)
+	p.Print("exec", map[string]any{"content": "DB_PASSWORD=s3cr\"et!x\nAPI=tok-123456\nNAME=abc\n"}, nil)
 	got := buf.String()
 	if strings.Contains(got, "s3cr") || strings.Contains(got, "tok-123456") {
 		t.Fatalf("secret leaked: %s", got)

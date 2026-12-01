@@ -25,8 +25,7 @@ itself (`apt-get upgrade --dry-run`), give it as one string with `-c`.
 The `--` is required: `komando host ssh exec web1 apt-get install -y nginx` is a
 usage error (exit 2) and runs nothing, because komando would read `-y` as
 its own `--yes`. The same holds for every command that hands words to
-another program: `docker exec`, `docker compose`, `docker raw`,
-`cluster kubernetes exec`, `cluster kubernetes shell`, `cluster kubernetes raw` and `cache redis raw`.
+another program: `cluster kubernetes exec`, `cluster kubernetes shell`, `cluster kubernetes raw` and `cache redis raw`.
 
 ```bash
 komando host ssh exec @web -P 20 -- 'df -h / | tail -1'           # up to 20 servers at once
@@ -156,9 +155,8 @@ Use a name with a lower-case letter (`-e dir=/var/log -- 'du -sh $dir'`);
 cannot check. A value with `*`, `?`, `[`, `{`, `~` or a backslash is refused:
 bash would expand it into names komando cannot see. `kubectl config view --raw` is refused too: it prints the
 kubeconfig's credentials. For a server's state, komando's
-own reads need no shell command at all: `komando logs`, `fs cat`,
-`docker ps`. `docker exec` and
-`cluster kubernetes exec` check their `--read-only` the same way.
+own reads need no shell command at all: `komando snippet exec logs`,
+`snippet exec docker-ps`. `cluster kubernetes exec` checks its `--read-only` the same way.
 
 A command komando cannot follow is refused the same way: `eval`, `source`,
 a command name in a variable (`$X file`), a shell or python reading a
@@ -204,10 +202,9 @@ comma is refused, so `--option a=on,b=x` is never read as one value.
 
 Every list command takes `-n/--limit N`, the most items to show (in
 `cluster` commands `--limit` only, since `-n` is the namespace there).
-Log readers show the last N lines.
 A command that runs on several servers counts per server. Without
 `--limit` a list shows what it always did: everything, or the default
-its help names (`fs list` 1000, `logs` 200). `--limit 0` shows all where
+its help names (`audit` 50). `--limit 0` shows all where
 the help says so. When a list stops at its limit, the JSON has
 `meta.truncated: true` and `-o text` prints on stderr
 `Note: showing the first N; --limit 0 shows all` (some commands put their
@@ -337,13 +334,13 @@ At your own terminal, leave something out and komando asks for it, one line
 at a time, in the normal screen (your scrollback keeps it):
 
 ```text
-$ komando logs
+$ komando host ssh show
    1  web1  ubuntu@10.0.0.5
    2  web2  ubuntu@10.0.0.6
 TARGET: 1
-$ komando logs web1
+$ komando host ssh show web1
 ...
-Next time: komando logs web1
+Next time: komando host ssh show web1
 ```
 
 - It asks only what the command needs: missing arguments, required flags,
@@ -403,7 +400,7 @@ get `NEEDS_TERMINAL` and use `exec` instead.
 When you type a command yourself, komando prints one line saying where you
 are working, before it connects. It does this for the commands you stay
 inside: `shell`, `database KIND shell`, `cluster kubernetes shell`, `cluster kubernetes tunnel start`,
-`logs --follow` and `cluster kubernetes raw -- logs -f`.
+and `cluster kubernetes raw -- logs -f`.
 
 ```text
 komando: shell on web1 (deploy@10.0.1.5) via vpn office → bastion

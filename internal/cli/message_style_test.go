@@ -643,16 +643,13 @@ var (
 		"cli/windows_winrm.go: Basic login over plain HTTP sends the password unencrypted", // Basic: the auth scheme's name
 		"driver/sql_split.go: U&\"...\" names are not allowed",                             // SQL syntax
 	}
-	allowAsk = []string{
-		"cli/form_hints_files.go: Or type the content", // the second half of the question before it
-	}
+	allowAsk    = []string{}
 	allowLabels = []string{
 		"openvpn/client.go: openvpn: {x}\n", // the OpenVPN client's log line, beside the server's (like komando:)
 	}
 	// M-5: the Swarm and Kubernetes Service, command words, and URL or
 	// account placeholders
 	allowTerms = []string{
-		"cli/pkg_security.go: This only looks: the pending security updates of each server",
 		"cli/select.go: unknown kind %q: use host, vpn, a type (%s) or a kind from t",
 		"dbx/users.go: host %q: a name, an address, or a pattern with %%",
 		"driver/driver.go: %s URL needs a user name, for example %s://deploy@host/folde",

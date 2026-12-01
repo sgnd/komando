@@ -16,17 +16,12 @@ import (
 // count follows a function into a package under internal/cli (the
 // exported spelling counts as the same name), so a move keeps the numbers;
 // a changed count is a call added or dropped, and fails here until it is
-// reviewed. guardScript is counted here as calls only (three); the test where
-// it is defined, TestGuardScriptCallers, counts the text "guardScript(" per
-// file, which includes the declaration line and so adds one, and it pins
-// which files may call it. A call moved between guard and guardScript changes
-// both counts here.
+// reviewed.
 var reviewedCallSites = map[string]int{
-	"guard":       19, // -1 reboot (C493): exec rule power, TestRulePower; +1 deviceKeyInstall (credential_key_uninstall.go): a phone's key on one server, C372; -3 job start/kill/rm (D2): exec runFleet and changeSession guard them
-	"guardScript": 3,  // -2 swarmApply, swarmDo (D4, C496): `cluster swarm raw` is rated by guardSwarmRun, pinned by TestRawProtectedYes
-	"guardConns":  21, // +1 snippetTierStop (snippet.go): a dangerous built-in snippet, C368 S1-1; -3 withKubeWhy, swarmApply, swarmDo (D4, C496): the raw leaf is guarded by capability/build.go, pinned by TestRawProtectedYes; -2 dbKillCmd, changeDB (D3, C495): kill, grant and user changes are SQL given to `database KIND query`, guarded by runSQL, pinned by TestQueryUserStatementsNeedApproval; +1 dbUserChange (M2 of the D3 review): user add and user edit set a password from a saved credential, pinned by TestDatabaseUserPasswordNeedsAPerson
-	"dangerOK":    16, // 15 commands (-1 reboot, C493: TestRulePower; -1 swarmDo, D4 C496: TestRawScaleToZeroDangerous), and (*call).dangerOK forwarding to (*gate).dangerOK (C468)
-	"askPerson":   4,  // the third: the window of the move to format 3 (migrateCallFor); the fourth: marking v0.17 jobs ended before it (doctorOldJobs, R3)
+	"guard":      15, // +1 guardCp (copy.go), an upload from stdin: guardUpload's Guard without noteUpload, the window body comes from noteStdinUpload (TestAgentStdinUploadShowsWhatItWrites); -4 the fs commands write, replace, restore, rm (v0.19.0): exec rule rm-files stops the delete, TestRuleRmFiles; -1 dockerExec (the docker command, removed): `host ssh exec` guards its text; -1 reboot (C493): exec rule power, TestRulePower; +1 deviceKeyInstall (credential_key_uninstall.go): a phone's key on one server, C372; -3 job start/kill/rm (D2): exec runFleet and changeSession guard them
+	"guardConns": 21, // +1 snippetTierStop (snippet.go): a dangerous built-in snippet, C368 S1-1; -3 withKubeWhy, swarmApply, swarmDo (D4, C496): the raw leaf is guarded by capability/build.go, pinned by TestRawProtectedYes; -2 dbKillCmd, changeDB (D3, C495): kill, grant and user changes are SQL given to `database KIND query`, guarded by runSQL, pinned by TestQueryUserStatementsNeedApproval; +1 dbUserChange (M2 of the D3 review): user add and user edit set a password from a saved credential, pinned by TestDatabaseUserPasswordNeedsAPerson
+	"dangerOK":   10, // -1 the fs commands (v0.19.0); 16 before v0.19.0 (15 commands, after -1 reboot, C493: TestRulePower, and -1 swarmDo, D4 C496: TestRawScaleToZeroDangerous; and (*call).dangerOK forwarding to (*gate).dangerOK, C468); -2 guardDocker (the docker command, removed); -3 with the pkg and logs commands
+	"askPerson":  4,  // the third: the window of the move to format 3 (migrateCallFor); the fourth: marking v0.17 jobs ended before it (doctorOldJobs, R3)
 }
 
 func TestGuardCallSitesAreReviewed(t *testing.T) {

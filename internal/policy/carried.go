@@ -39,9 +39,9 @@ const dbDropUser = `(?i)\bdrop\s+(user|role|login)\b|\bdropuser\b|\bdropAllUsers
 func carried() []Rule {
 	rules := make([]Rule, 0, len(carriedRules)+1)
 	for _, r := range carriedRules {
-		rules = append(rules, Rule{ID: r.id, Reason: r.reason, argv: r.fn, carried: true})
+		rules = append(rules, Rule{ID: r.id, Reason: r.reason, argv: r.fn})
 	}
-	return append(rules, Rule{ID: "db-drop-user", Reason: "deletes a database user or role", re: regexp.MustCompile(dbDropUser), carried: true})
+	return append(rules, Rule{ID: "db-drop-user", Reason: "deletes a database user or role", re: regexp.MustCompile(dbDropUser)})
 }
 
 // operands are the words of args that are not options.
@@ -56,8 +56,8 @@ func operands(args []string) []string {
 }
 
 // deletesFiles: rm, unlink, rmdir, shred -u, find -delete or -exec rm,
-// and PowerShell's and cmd's deletes. fs rm stopped on every path it
-// deleted, a file or a folder (internal/cli/guard_protected.go guardFsRm).
+// and PowerShell's and cmd's deletes. The rule stops every path it
+// deletes, a file or a folder.
 func deletesFiles(c simpleCommand) bool {
 	args := c.args[1:]
 	switch c.name() {
@@ -290,11 +290,6 @@ func kubectlScalesToZero(c simpleCommand) bool {
 // essentialPkgs are packages whose removal can lock you out of a server
 // or break it.
 var essentialPkgs = regexp.MustCompile(`^(openssh-server|openssh|ssh|sudo|systemd|systemd-sysv|init|libc6|glibc|libc|musl|bash|coreutils|util-linux|apt|dpkg|rpm|dnf|yum|apk-tools|busybox|base-files|login|passwd|linux-image.*|kernel.*|linux)$`)
-
-// EssentialPackagePattern is essentialPkgs as an extended regular
-// expression, for the scripts that check a package manager's plan on the
-// server (grep -E).
-func EssentialPackagePattern() string { return essentialPkgs.String() }
 
 // essentialSamples are names essentialPkgs matches, one per entry, for
 // testing a name that a package manager reads as a pattern.

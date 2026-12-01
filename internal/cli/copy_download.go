@@ -214,7 +214,7 @@ func sudoDownload(cl *call, ctx context.Context, c *sshx.Client, src, dst string
 	case r.ExitCode != 0 && strings.Contains(r.Stderr, "No such file"):
 		return xferStats{}, fsErr(cl, src, os.ErrNotExist)
 	case r.ExitCode != 0:
-		return xferStats{}, out.Errf(out.ExitRemote, "READ_FAILED", "check the path and its permissions with `komando fs stat SERVER PATH`, or add --sudo", "%s", strings.TrimSpace(r.Stderr))
+		return xferStats{}, out.Errf(out.ExitRemote, "READ_FAILED", "check the path and its permissions with `komando host ssh exec TARGET --read-only -- stat PATH`, or add --sudo", "%s", strings.TrimSpace(r.Stderr))
 	case r.StdoutTruncated:
 		return xferStats{}, out.Errf(out.ExitConflict, "FILE_TOO_LARGE", "copy it to a place the SSH user can read with `komando host ssh exec TARGET --sudo -- cp PATH /tmp/`, then download that",
 			"%s is larger than %s, the most a --sudo download reads", src, term.HumanBytes(sudoMaxBytes))
@@ -236,7 +236,7 @@ func sudoDownload(cl *call, ctx context.Context, c *sshx.Client, src, dst string
 }
 
 // fetchFile saves in as dst. For an AI agent a text file is saved the way
-// fs cat shows it, secret values as [hidden] (masked; the sum is then left
+// a read through host ssh exec shows it, secret values as [hidden] (masked; the sum is then left
 // out: it would let a weak hidden value be guessed). The real file never
 // reaches dst: the temporary file is masked before it is moved there.
 // watch, when not nil, sees every byte (a progress line).

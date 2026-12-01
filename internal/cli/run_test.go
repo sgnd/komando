@@ -233,83 +233,6 @@ func TestFailReason(t *testing.T) {
 	}
 }
 
-// runSh runs a generated fs script in dir with the local sh.
-func runSh(t *testing.T, dir, script string) (string, int) {
-	t.Helper()
-	unixOnly(t, "runs a server's sh script")
-	cmd := exec.Command("sh", "-c", script)
-	cmd.Dir = dir
-	o, err := cmd.CombinedOutput()
-	code := 0
-	if ee, ok := err.(*exec.ExitError); ok {
-		code = ee.ExitCode()
-	}
-	return string(o), code
-}
-
-func TestFsScripts(t *testing.T) {
-	dir := t.TempDir()
-	writeTree(t, dir, map[string]string{"a": "A", "b": "B", "d/x": "X"})
-	if _, code := runSh(t, dir, mvScript("a", "b", false, false)); code != fsExitDestExists {
-		t.Errorf("mv over a file: exit %d", code)
-	}
-	if b, _ := os.ReadFile(filepath.Join(dir, "b")); string(b) != "B" {
-		t.Error("mv replaced b without --overwrite")
-	}
-	if _, code := runSh(t, dir, mvScript("nope", "c", false, false)); code != fsExitNoSource {
-		t.Errorf("mv missing: exit %d", code)
-	}
-	if o, code := runSh(t, dir, mvScript("a", "b", true, false)); code != 0 || !strings.Contains(o, "replaced") {
-		t.Errorf("mv --overwrite: %d %s", code, o)
-	}
-	if o, code := runSh(t, dir, mvScript("b", "d/", false, false)); code != 0 || !strings.Contains(o, "moved to: d/b\n") {
-		t.Errorf("mv into a folder: exit %d %q", code, o)
-	}
-	if _, err := os.Stat(filepath.Join(dir, "d/b")); err != nil {
-		t.Error("mv into a folder did not land in it")
-	}
-	if _, code := runSh(t, dir, mkdirScript([]string{"d/b"}, false)); code != fsExitNotFolder {
-		t.Errorf("mkdir on a file: exit %d", code)
-	}
-	if _, code := runSh(t, dir, rmScript([]string{"d"}, false, false)); code != fsExitIsFolder {
-		t.Errorf("rm folder without -r: exit %d", code)
-	}
-	o, code := runSh(t, dir, rmScript([]string{"missing", "*.bin"}, false, false))
-	if code != 0 || !strings.Contains(o, "not found: missing") || !strings.Contains(o, "globs are not expanded") {
-		t.Errorf("rm missing: %d %s", code, o)
-	}
-	if _, code := runSh(t, dir, rmScript([]string{"d"}, true, false)); code != 0 {
-		t.Errorf("rm -r: exit %d", code)
-	}
-	// a change on one server says what it did: the text shows only stdout
-	if o, code := runSh(t, dir, mkdirScript([]string{"m/n", "m/o"}, false)); code != 0 || o != "made: m/n\nmade: m/o\n" {
-		t.Errorf("mkdir: %d %q", code, o)
-	}
-	if o, code := runSh(t, dir, chmodScript("0700", []string{"m/n"}, false, false)); code != 0 || o != "mode 0700: m/n\n" {
-		t.Errorf("chmod: %d %q", code, o)
-	}
-	if _, code := runSh(t, dir, chmodScript("0600", []string{"zzz"}, false, false)); code != fsExitNoSource {
-		t.Errorf("chmod missing: exit %d", code)
-	}
-	if e := fsExitMap(tcl, fsExitIsFolder, "d is a folder"); e == nil || e.Exit != out.ExitUsage || !strings.Contains(e.Hint, "--recursive") {
-		t.Errorf("exit map: %+v", e)
-	}
-}
-
-func TestValidMode(t *testing.T) {
-	for m, ok := range map[string]bool{"644": true, "0755": true, "u+x": true, "go-w": true, "a=r,u+w": true, "/etc/x": false, "999": false, "": false, "+": true} {
-		if validMode(m) != ok {
-			t.Errorf("validMode(%q) = %v", m, !ok)
-		}
-	}
-}
-
-func TestRemotePathQuoting(t *testing.T) {
-	if rq("~/x y") != `"$HOME"/'x y'` || rq("~") != `"$HOME"` || rq("/a") != "'/a'" {
-		t.Errorf("rq: %s %s %s", rq("~/x y"), rq("~"), rq("/a"))
-	}
-}
-
 func TestTreeDest(t *testing.T) {
 	cases := []struct {
 		dst, base            string
@@ -327,18 +250,6 @@ func TestTreeDest(t *testing.T) {
 		if got := treeDest(c.dst, c.base, c.contents, c.dir, c.slash); got != c.want {
 			t.Errorf("%+v: got %s", c, got)
 		}
-	}
-}
-
-func TestLsText(t *testing.T) {
-	r := lsResult{Path: "/x", Entries: []fileInfo{
-		{Name: "b", Path: "/x/b", Type: "file", Size: 2048, Mode: "0644"},
-		{Name: "a", Path: "/x/a", Type: "dir", Mode: "0755"},
-		{Name: "l", Path: "/x/l", Type: "symlink", Mode: "0777", Link: "b"},
-	}}
-	got := r.Text()
-	if !strings.HasPrefix(got, "MODE") || !strings.Contains(got, "drwxr-xr-x") || !strings.Contains(got, "l -> b") || strings.Index(got, "a/") > strings.Index(got, " b\n") {
-		t.Errorf("ls text:\n%s", got)
 	}
 }
 

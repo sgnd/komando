@@ -159,7 +159,7 @@ func TestApprovalWindowGoldenIndonesian(t *testing.T) {
 	long := "komando host ssh exec web-1.example.test -- " + strings.Repeat("echo abcdefghij && ", 12) + "true"
 	views := []approvalView{
 		idView(testView("Claude Code", []string{"--yes"}, "", []string{protWhy([]string{"web-1.example.test"}), "it runs on web-1.example.test (protected)"},
-			"komando fs write web-1.example.test /etc/app.yaml --content $'a: 1\\nb:\\n  c: 2' --yes", "")),
+			"komando copy ./app.yaml web-1.example.test:/etc/app.yaml --yes", "")),
 		idView(testView("Codex", []string{"--allow-dangerous", "--yes"}, "", []string{"it runs on web-1.example.test (protected)", "[rm-system-dir] deletes a system folder recursively", protWhy([]string{"web-1.example.test"})}, long, "")),
 		idView(testView("Claude Code", []string{"--yes"}, "the program /usr/local/bin/x", []string{"it runs on db-2.example.test"}, "komando host ssh exec db-2.example.test --script ./deploy.sh --yes",
 			"It also sends the script ./deploy.sh (40 bytes, 3 lines, SHA-256 ab12), all of it:\n\n  1  #!/bin/sh\n  2  set -e\n  3  systemctl restart app\n\n")),

@@ -620,8 +620,8 @@ func addCommands(cl *call, root *cobra.Command) {
 			root.AddCommand(c)
 		}
 	}
-	add("servers", logsCmd(), fsCmd(), uploadCmd(), downloadCmd(), cpCmd(), syncCmd(),
-		dockerCmd(), pkgCmd(), snippetCmd())
+	add("servers", uploadCmd(), downloadCmd(), cpCmd(), syncCmd(),
+		snippetCmd())
 	add("data", cacheCmd(), queueCmd(), storageCmd())
 	add("platform", clusterCmd(), registryCmd())
 	add("access", vpnCmd(), loginCmd(cl), logoutCmd(cl), loginHolderCmd(), tunnelCmd())
@@ -710,7 +710,7 @@ func personHelp() string {
 	}
 	for _, g := range [][2]string{
 		{"START", "host ssh add · database postgres add · import ssh-config · list · test TARGET · agent skill install"},
-		{"SERVERS", "logs  fs  docker  pkg"},
+		{"SERVERS", "copy  snippet"},
 		{"DATA", "database  cache  queue  storage"},
 		{"PLATFORM", "cluster  registry"},
 		{"INVENTORY", "host  group  import  export  rename"},
@@ -723,9 +723,9 @@ func personHelp() string {
 	b.WriteString(`
 EXAMPLES
   $ komando host ssh add web1 deploy@10.0.0.5
-  $ komando logs web1 --unit nginx --since 30m
+  $ komando snippet exec logs web1 --var unit=nginx
   $ komando database postgres query prod-db "select now()"
-  $ komando fs replace web1 /etc/nginx/nginx.conf --old A --new B --backup --dry-run
+  $ komando copy ./nginx.conf web1:/etc/nginx/nginx.conf --sudo --dry-run
 
 Leave out an argument at a terminal and komando asks for it.
 LEARN MORE   komando <command> --help · komando guide

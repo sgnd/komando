@@ -307,19 +307,6 @@ func withClient(cl *call, ctx context.Context, st *store.State, h *store.Host, f
 
 // Guard enforces the safety policy before anything mutating runs.
 func Guard(cl *call, st *store.State, hosts []*store.Host, command string, mutating bool) error {
-	return guardWith(cl, st, hosts, command, mutating, false)
-}
-
-// GuardScript is Guard for a line komando writes whole for one of its own
-// commands (pkg security, docker prune, the Swarm changes), where typed
-// words are only quoted operands and the command rates its own words: the
-// rules that copy a command's check for exec text (policy.CheckScript) and
-// the compose-file reader do not apply.
-func GuardScript(cl *call, st *store.State, hosts []*store.Host, script string, mutating bool) error {
-	return guardWith(cl, st, hosts, script, mutating, true)
-}
-
-func guardWith(cl *call, st *store.State, hosts []*store.Host, command string, mutating, own bool) error {
 	names := hostNames(hosts)
 	var prot []string
 	if mutating {
@@ -333,20 +320,14 @@ func guardWith(cl *call, st *store.State, hosts []*store.Host, command string, m
 		return err
 	}
 	if command != "" {
-		check := policy.Check
-		if own {
-			check = policy.CheckScript
-		}
-		hits := withoutRulesOff(st, hosts, check(command, st.Settings.ExtraDenyPattern))
+		hits := withoutRulesOff(st, hosts, policy.Check(command, st.Settings.ExtraDenyPattern))
 		ids := make([]string, len(hits))
 		reasons := make([]string, len(hits))
 		for i, h := range hits {
 			ids[i], reasons[i] = h.ID, h.Reason
 		}
-		if !own { // komando's own scripts start nothing from a compose file
-			if why := execComposeReason(cl, st, hosts, command); why != "" {
-				ids, reasons = append(ids, "compose-file"), append(reasons, why)
-			}
+		if why := execComposeReason(cl, st, hosts, command); why != "" {
+			ids, reasons = append(ids, "compose-file"), append(reasons, why)
 		}
 		// one window for both stops: it names the protected servers too
 		if len(ids) > 0 && !cl.dangerAndYesOK(protWhy(prot), fmt.Sprintf("[%s] %s", strings.Join(ids, ","), strings.Join(reasons, "; ")), targetsWhy(st, hosts)) && !confirmDangerousOn(cl, names, prot, reasons[0]) {
@@ -708,3 +689,11 @@ func checkRegex(s string) error {
 
 // oneOf says whether v is one of in.
 func oneOf(v string, in ...string) bool { return slices.Contains(in, v) }
+
+// argQ quotes s for a shell only when it needs it, so a plain path reads plainly.
+func argQ(s string) string {
+	if s != "" && strings.Trim(s, "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789/._-+:@=,%") == "" {
+		return s
+	}
+	return sshx.Q(s)
+}

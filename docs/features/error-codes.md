@@ -8,7 +8,6 @@ This page is made from the code (`komando schema` lists the same under
 
 | Code | Exit | Example message | Usual next step |
 |------|------|-----------------|-----------------|
-| `AMBIGUOUS_MATCH` | 8 | --old matches … times in … | add surrounding context to --old so it is unique (read the file with `komando fs cat SERVER PATH`), or pass --all |
 | `APPROVAL_WINDOW_FAILED` | 1 |  | read the message; `komando doctor` checks this computer's setup |
 | `AUDIT_TAMPERED` | 1 | the audit log chain is broken at line … | keep a copy of the file and find out who changed it; komando keeps adding records after it |
 | `AUDIT_UNAVAILABLE` | 1 | the audit log cannot be written (…), so the key's command does not run | fix the file or folder permissions on the komando computer (`komando doctor` checks them) |
@@ -18,13 +17,10 @@ This page is made from the code (`komando schema` lists the same under
 | `AWS_PROFILE_NOT_FOUND` | 3 | there is no AWS profile … | add the profile to ~/.aws/config (or fix --option aws_profile) |
 | `AZURE_FAILED` | 4 | …: … | check that this computer reaches login.microsoftonline.com |
 | `AZURE_LOGIN_REQUIRED` | 4 | …: … | set AZURE_TENANT_ID, AZURE_CLIENT_ID and AZURE_CLIENT_SECRET for a service principal, run komando on Azure with a managed identity, or a person runs `az login` |
-| `BACKUP_FAILED` | 5 | could not make a backup of …: …; the file was not changed | check free space with `komando host ssh exec TARGET --read-only -- df -h`, or run without --backup |
-| `BACKUP_NOT_FOUND` | 3 | no backup of … found (looked for ….bak) | komando keeps a backup only when you edit with --backup; give another copy with --copy PATH |
 | `BAD_CA` | 2 | registry CA …: … | store the registry's CA certificate (PEM) with `komando credential token add NAME < ca.crt` |
 | `BAD_FILE` | 2 | not a backup komando can read: … | give a backup komando can read: plain SQL text or a pg_dump custom archive (-Fc) |
 | `BAD_RELEASE` | 1 | … is … bytes, more than komando accepts; nothing was changed | report it at …/issues |
 | `BAD_SECRET` | 2 | the password for … contains a line break | store the password again without line breaks (`komando credential password add NAME`) |
-| `BINARY_FILE` | 1 | … is a binary file; fs cat shows text only | save it with `komando copy …:… .` |
 | `BUCKET_NOT_FOUND` | 3 | container does not exist | check the container name in the conn URL (`komando storage azblob show NAME`) |
 | `BUILTIN_RULE` | 2 | … is a built-in rule and cannot be removed | a built-in rule cannot be removed; switch it off with `komando policy edit RULE --off` |
 | `CACHE_AUTH` | 4 | memcached refused the login: … | check the user in the URL and the password reference (`komando cache memcached show NAME`) |
@@ -65,8 +61,8 @@ This page is made from the code (`komando schema` lists the same under
 | `DNS_ERROR` | 4 | the server's name does not resolve on this computer | the name does not resolve here: check it with `komando host ssh show …` and fix it with `komando host ssh edit … --address ADDRESS`; a name only a VPN resolves needs --via that VPN |
 | `DOCKER_ERROR` | 5 | docker on the server answered with an error | check that Docker runs there: `komando host ssh exec TARGET --read-only -- docker info` |
 | `DOCKER_MISSING` | 3 | docker not found | install Docker on the server, or pick another server |
-| `DOCKER_OBJECT_NOT_FOUND` | 3 |  | list what exists with `komando docker ps TARGET --all` or `komando cluster swarm raw NAME -- service ls` |
-| `DOCKER_PERMISSION` | 5 | the login user may not use docker on the server (add --sudo, or the docker group) | add --sudo, or add the login user to the docker group |
+| `DOCKER_OBJECT_NOT_FOUND` | 3 |  | list what exists with `komando host ssh exec TARGET --read-only -- docker ps -a` or `komando cluster swarm raw NAME -- service ls` |
+| `DOCKER_PERMISSION` | 5 | the login user may not use docker on the server | run it as root with `komando host ssh exec TARGET --sudo -- docker ...`, or ask the person whether this user should have docker access |
 | `DOCTOR_FAILED` | 1 | some checks failed | fix the checks marked ✗ (ok: false in -o json), then run `komando doctor` again |
 | `DRY_RUN_UNSUPPORTED` | 2 | this change cannot be previewed; run it without --dry-run to make it | run it again without --dry-run to make the change |
 | `DUMP_FAILED` | 5 | the backup stopped before the end; no partial file is left | check the conn with `komando test …`; with --run-on HOST, pg_dump or mysqldump on that server runs instead |
@@ -88,7 +84,7 @@ This page is made from the code (`komando schema` lists the same under
 | `GUARD_PATH_MISSING` | 3 | komando cannot tell where its own program is, so it writes no guard hook | run komando by its full path, such as `/usr/local/bin/komando agent skill install`; without a guard: `komando agent skill install --no-guard` |
 | `HELM_RELEASE_NOT_FOUND` | 3 | no Helm release named … in namespace … | see the releases with `komando snippet exec helm-list TARGET`, and name the namespace with --var namespace=NAME |
 | `HELM_REVISION_NOT_FOUND` | 3 | … has no revision … | see the revisions with `komando snippet exec helm-release TARGET --var release=NAME` |
-| `HIDDEN_VALUE` | 2 | stdin holds a value komando hid ([hidden] or [credential:NAME]); uploading it would destroy the real value | edit the file on the server with `komando fs replace` (an --old with [hidden] in it matches the hidden value), and put a secret in with {{credential:NAME}} |
+| `HIDDEN_VALUE` | 2 | stdin holds a value komando hid ([hidden] or [credential:NAME]); uploading it would destroy the real value | change only the lines you need on the server with `komando host ssh exec`, and never send [hidden] back; a person puts a secret into a file |
 | `HOSTKEY_MISMATCH` | 4 | host key for … changed: the server was rebuilt, or someone is intercepting the connection | possible man-in-the-middle: report this to the user and do not re-trust the key yourself; once they have checked the new fingerprint another way, they can run `komando host ssh trust … --reset` |
 | `HOSTKEY_REVOKED` | 4 | … shows the revoked host key …; nothing was sent | this key is on komando's list of revoked host keys: treat the server as compromised, tell its owner, and do not re-trust it with `komando host ssh trust` |
 | `HOSTKEY_UNKNOWN` | 4 | host key for … is not trusted yet (host keys are strict) | compare the fingerprint with what the server's owner sees, then run `komando host ssh trust …` (an AI agent asks the user: its pin needs their yes) |
@@ -99,8 +95,8 @@ This page is made from the code (`komando schema` lists the same under
 | `IMPORT_INCOMPLETE` | 1 | … not imported (see skipped) | fix them in the source and import again: the rest is in, and importing again skips it |
 | `INSECURE_PROTOCOL` | 2 | …:// crosses the network to … without TLS, so the password and the data travel unencrypted | use the URL's TLS form if the server has TLS (rediss://, memcacheds://, amqps://, nats tls://, kafka tls=true, an https:// endpoint, ftps://, webdavs://), or reach it --via an SSH server (`--via HOST`); otherwise add ?insecure=1 to accept that the login and the data travel unencrypted |
 | `IS_A_DIRECTORY` | 2 | …:… is a folder, not a file | copy the folder and everything in it with -r: `komando copy -r … …` |
-| `IS_A_SYMLINK` | 8 | … is a symbolic link (--no-follow) | drop --no-follow to write the file it points to |
-| `JOURNAL_PERMISSION` | 5 | this user may not read the system journal | add --sudo, or add the login user to the systemd-journal group |
+| `IS_A_SYMLINK` | 8 | … is, or leads through, a link made by another user than root, or one that leads into a folder root does not own: as root, komando does not follow it | look at where it leads (`komando host ssh exec TARGET --read-only -- stat PATH`), then write that file by its own path, or write without --sudo |
+| `JOURNAL_PERMISSION` | 5 | this user may not read the system journal | read it as root with `komando host ssh exec TARGET --sudo -- journalctl -u UNIT`, or ask the person whether this user should read the whole journal |
 | `K8S_CONFLICT` | 8 | the object changed or exists already (the cluster's words follow) | the object changed meanwhile or exists already: look at it with `komando cluster kubernetes raw NAME -- get TYPE/NAME -o yaml`, then run it again |
 | `K8S_CONTAINER_NOT_FOUND` | 3 |  | see the pod's containers with `komando cluster kubernetes raw NAME -- describe pod NAME` |
 | `K8S_ERROR` | 5 | the Kubernetes API answered with an error (its words follow) | read the cluster's words; `komando cluster kubernetes raw NAME -- get events` shows what went wrong lately |
@@ -135,13 +131,12 @@ This page is made from the code (`komando schema` lists the same under
 | `NOT_WRITABLE` | 8 | cannot replace …: …: …; nothing was changed | make … writable, or install komando in another folder with the install line (KOMANDO_INSTALL_DIR=DIR) |
 | `NO_AUTH` | 4 | no authentication method available for …: it has no key or password, and … | start ssh-agent, then run … |
 | `NO_FOLDER` | 1 | cannot find the folder: … | set HOME, or run it from the project folder |
-| `NO_JOURNAL` | 3 | journald has no log files on this server | the service may log to a file: `komando logs TARGET --file /var/log/...` |
-| `NO_MATCH` | 8 | --old text not found in … | read the file with `komando fs cat TARGET …` and copy the exact text (whitespace matters) |
+| `NO_JOURNAL` | 3 | journald has no log files on this server | the service may log to a file: read it with `komando host ssh exec TARGET -- tail -n 200 /var/log/...` |
 | `NO_MATCHING_TARGETS` | 3 | target … picked no …, only: … | check the name; `komando list` shows the servers, conns and VPNs komando knows |
 | `NO_PACKAGE_MANAGER` | 3 | no supported package manager on this server | komando knows apt, dnf, yum, apk, zypper and pacman |
 | `NO_PASSPHRASE` | 2 | the vault has no passphrase to take away | the vault keeps its key in store.key or the OS keychain already; the hint says which |
 | `NO_PUBLIC_KEY` | 2 | komando does not have the public key of … | place ….pub next to the key, then `komando credential key remove …` and add it again |
-| `NO_SYSTEMD` | 3 | systemd is not running on this server | this server runs without systemd (a container?); read logs with `komando logs TARGET --file PATH` or `komando docker logs` |
+| `NO_SYSTEMD` | 3 | systemd is not running on this server | this server runs without systemd (a container?); read logs with `komando host ssh exec TARGET -- tail -n 200 /var/log/...` or the docker-logs snippet |
 | `NO_TUNNEL_NEEDED` | 2 | … has no --via, so it is reachable without a tunnel | connect to … directly |
 | `NO_USER_MANAGER` | 3 | the login user has no systemd user manager running on this server | the login user's systemd manager runs only while they are logged in, unless lingering is on: a person with sudo runs `komando host ssh exec TARGET --sudo -- loginctl enable-linger USER` |
 | `OBJECT_NOT_FOUND` | 3 | … not found | list files with `komando storage s3 object list NAME [PREFIX]` |
@@ -149,15 +144,14 @@ This page is made from the code (`komando schema` lists the same under
 | `OPTION_LIKE_VAR` | 2 | the value of … may not start with '-' (… would be read as an option) | for a path that starts with -, write ./… |
 | `OUTPUT_TRUNCATED` | 1 | the rows are more than the output size cap (--max-output) allows; nothing was printed | raise --max-output (bytes, for example --max-output 104857600), or narrow the SQL with WHERE or LIMIT; a whole database copies with `komando database … backup …` |
 | `OVPN_UNSUPPORTED` | 2 | the OpenVPN profile has an option komando's own client does not support (the message names it) | change the profile, or report the option you need at …/issues |
-| `PACKAGE_NOT_FOUND` | 3 | …: no such package in the server's package index | check the name; refresh the index with `komando pkg update TARGET` if the package is new |
 | `PARTIAL_FAILURE` | 1 | some targets failed and some worked (see each result) | each server's result has its own exit code and error output (data.results in -o json) |
 | `PARTIAL_TRANSFER` | 5 | … could not be copied; the other files were copied | fix the listed ones (permissions?) and run it again |
 | `PARTITION_NOT_FOUND` | 3 | topic … has no partition … (it has …) | partitions are numbered from 0; see them with `komando queue kafka topic show NAME …` |
 | `PASSPHRASE_MISMATCH` | 2 | the two passphrases you typed differ; nothing was changed | run it again |
 | `PATH_NOT_FOUND` | 3 | … does not exist; nothing was changed | check the source path |
-| `PERMISSION_DENIED` | 5 | cannot read … | add --sudo |
+| `PERMISSION_DENIED` | 5 | …: access denied | log in as a user with the rights to it (Windows has no sudo) |
 | `PHONE_KEY_INVALID` | 2 | the key does not match the key check the phone shows; nothing was written | check that the key file came from the phone, then run `komando export --for-phone --to FILE` again and type the key check it shows |
-| `PKG_FAILED` | 5 | pkg … failed (exit …) | read the error output (stderr) for the package manager's message |
+| `PKG_FAILED` | 5 | … failed (exit …) | read the error output (stderr) for the package manager's message |
 | `POLICY_BLOCKED` | 6 | the command matches destructive rules [rm-rf]: deletes files recursively | check with --dry-run, ask the user; once they agree, run it again with --allow-dangerous (komando then asks them in a window on their screen) |
 | `POLICY_MAC_FAILED` | 1 | …: …, so komando does not run (the safety rows no longer match their policy MAC) | something other than komando changed a protection, rule, setting or pinned host key; a person finds out what, then restores the komando folder from a backup made before it (`komando doctor` then says whether that copy is older than the keychain remembers) |
 | `PORT_IN_USE` | 8 | cannot listen on 127.0.0.1:…: … | pick another LOCAL port (`komando host ssh tunnel list` shows the ones komando holds) |
@@ -172,9 +166,9 @@ This page is made from the code (`komando schema` lists the same under
 | `QUEUE_ERROR` | 5 | …: could not give back the messages peek pulled: …; nothing is lost | Pub/Sub gives the messages out again once the subscription's ack deadline has passed |
 | `QUEUE_EXISTS` | 8 | queue … already exists | pick another name, or see it with `komando queue rabbitmq topic show NAME …` |
 | `QUEUE_NOT_FOUND` | 3 | no queue named … | list queues with `komando queue rabbitmq topic list NAME` (it needs ?management=PORT in the conn's URL); the vhost is the URL's path |
-| `READ_FAILED` | 5 | cannot read …: … | run it again; the output was cut (raise --max-output?) |
-| `READ_ONLY_VIOLATION` | 6 | --read-only, but the command is not known to only read (…) | --read-only runs only what komando knows only reads: for a server's state use komando logs, fs cat, or exec --read-only with a read command; otherwise tell the user what the command does, then run it without --read-only (a protected server also needs --yes) |
-| `REFERENCE_UNSUPPORTED` | 2 | … holds the old marker of a secret, which komando no longer reads; nothing was written | write … instead; `komando credential list` names the saved credentials |
+| `READ_FAILED` | 5 | cannot read …: … | check the path with `komando host ssh exec … --read-only -- Get-Item PATH` |
+| `READ_ONLY_VIOLATION` | 6 | --read-only, but the command is not known to only read (…) | --read-only runs only what komando knows only reads: for a server's state use exec --read-only with a read command; otherwise tell the user what the command does, then run it without --read-only (a protected server also needs --yes) |
+| `REFERENCE_UNSUPPORTED` | 2 | … uses the old reference spelling, which komando no longer reads | write …: komando reads a reference only as credential:NAME; `komando credential list` names the saved credentials |
 | `REGISTRY_AUTH` | 4 | the registry refused to list its repositories: … | the login may read images but not list every repository: name one with `komando registry oci image list NAME REPO`; else check the user in the conn URL and its --credential |
 | `REGISTRY_ERROR` | 5 | the registry did not say the image's digest | run it again; if it keeps failing, the registry may not support this image format |
 | `REGISTRY_RATE_LIMIT` | 5 | the registry turned the request down: too many requests (Docker Hub's pull limit) | the registry limits how many requests it takes (Docker Hub: pulls per 6 hours, fewer without a login); wait and run it again |
@@ -183,7 +177,7 @@ This page is made from the code (`komando schema` lists the same under
 | `RELEASE_SIGNATURE_INVALID` | 2 | komando … is not signed with the komando project's key; nothing was changed | do not install it another way, someone may have replaced the release's files: report it privately at …/security, and check again later with `komando update --dry-run` |
 | `RELEASE_SIGNATURE_NOT_FOUND` | 3 | komando … has no signature, so komando cannot tell it comes from the komando project; nothing was changed | releases up to … have no signature: to go back to one anyway, use the install line with KOMANDO_VERSION=… (…#install); to stay on a signed release, run `komando update` |
 | `REMOTE_ERROR` | 1 | an error from outside komando with no more specific code (its words follow) | run it again with -o json for the details; `komando doctor` checks this computer's setup |
-| `REMOTE_WRITE_FAILED` | 5 | cannot write …: …; the file was not changed | check that the user may write to the folder and the disk has free space: `komando fs stat SERVER PATH` |
+| `REMOTE_WRITE_FAILED` | 5 | cannot write …: …; the file was not changed | check that the user may write to the folder and the disk has free space: `komando host ssh exec TARGET --read-only -- Get-PSDrive` |
 | `RENAME_FAILED` | 1 | the vault cannot rename the VPN's secrets: …; nothing was renamed | check that the vault opens (`komando credential list`, KOMANDO_VAULT_PASS) |
 | `REPOSITORY_NOT_FOUND` | 3 | no repository named … | list the repositories with `komando registry oci image list NAME` |
 | `RESERVED_SECRET` | 2 | secret … belongs to komando's approval code | a person manages it with `komando config approval-code` |
@@ -195,7 +189,7 @@ This page is made from the code (`komando schema` lists the same under
 | `REVEAL_NEEDS_PERSON` | 6 | --reveal needs the user's yes | values stay [hidden] in a dry run; run it without --dry-run to ask the user in a window on their screen |
 | `REVEAL_NEEDS_TERMINAL` | 6 | --reveal only works for a person at a terminal | ask a person to run `komando … … --reveal` in a terminal; to use the secret in a command, reference it (credential:…) instead |
 | `REVISION_NOT_FOUND` | 3 | no earlier revision to go back to | see the revisions with `komando cluster kubernetes raw NAME -- rollout history TYPE/NAME` |
-| `REVOKE_FAILED` | 5 | the key could not be removed from a server's authorized_keys | run it again; to look at the file: `komando fs cat SERVER ~/.ssh/authorized_keys` |
+| `REVOKE_FAILED` | 5 | the key could not be removed from a server's authorized_keys | run it again; to look at the file: `komando host ssh exec TARGET --read-only -- cat ~/.ssh/authorized_keys` |
 | `ROLLOUT_FAILED` | 5 | pods stuck for … | see why with `komando cluster kubernetes raw NAME -- describe …`; `-- rollout undo` goes back |
 | `ROLLOUT_TIMEOUT` | 7 | not rolled out after …: … | see why with `komando cluster kubernetes raw NAME -- describe …`; `-- rollout undo` goes back |
 | `RULE_NOT_FOUND` | 3 | no rule named … | see every rule and its id with `komando policy list` |
@@ -268,7 +262,7 @@ This page is made from the code (`komando schema` lists the same under
 | `SUBSCRIPTION_EXISTS` | 8 | subscription … already exists | pick another name, or see it with `komando queue pubsub topic show NAME subscriptions/…` |
 | `SUBSCRIPTION_NOT_FOUND` | 3 | no subscription named … | list subscriptions with `komando queue pubsub consumer list NAME`; `komando queue pubsub topic show NAME TOPIC` shows a topic's own |
 | `SWARM_MANAGER_NOT_FOUND` | 3 | swarm service …: its manager server … is not in your list | add the manager server again (`komando host ssh add NAME ADDRESS`), or remove the swarm service |
-| `SYMLINK_LOOP` | 8 | …: too many levels of symbolic links | a link points back to itself; look at it with `komando fs stat SERVER PATH` |
+| `SYMLINK_LOOP` | 8 | …: too many levels of symbolic links | a link points back to itself; look at it with `komando host ssh exec TARGET --read-only -- stat PATH` |
 | `TABLE_NOT_FOUND` | 3 | no table named … | list the tables with `komando database KIND query NAME` on the catalog |
 | `TARGET_EMPTY` | 3 | target … matched nothing | run `komando list` to see servers, conns, groups and tags |
 | `TARGET_NOT_FOUND` | 3 | no server named … | see them with `komando list` |
@@ -283,7 +277,6 @@ This page is made from the code (`komando schema` lists the same under
 | `TUNNEL_FAILED` | 4 | the server refused the port forwarding (AllowTcpForwarding, address) | check that the server allows forwarding (AllowTcpForwarding in sshd_config) and that the address is right |
 | `TUNNEL_NOT_FOUND` | 3 | no tunnel named … | see them with `komando host ssh tunnel list` |
 | `TUNNEL_TIMEOUT` | 7 | tunnel did not become ready… | check that … answers: `komando test …`; a person reads the whole log in … |
-| `UNEXPECTED_CHANGE` | 8 | … changed after patching: … | check the server (`komando docker ps …`, `komando host ssh exec … -- systemctl --failed`); servers after it were not patched: run it again with --keep-going to patch them anyway |
 | `UNIT_NOT_FOUND` | 3 | no unit named … | check the name with `komando host ssh exec TARGET -- systemctl list-units` |
 | `UNKNOWN_SETTING` | 2 | komando has no setting named … | see the settings with `komando config show`: … |
 | `UNKNOWN_VAR` | 2 | recipe … has no blank named … (…) | see the recipe with `komando snippet list` |
@@ -293,7 +286,6 @@ This page is made from the code (`komando schema` lists the same under
 | `UPLOAD_NOT_RENAMED` | 5 | could not rename the upload into place: …; the old file was removed | the new content is on the server as …: rename it by hand |
 | `URL_HAS_PASSWORD` | 2 | a conn URL holds no password | remove the password from the URL, store it with `komando credential password add NAME`, then pass --credential NAME |
 | `USAGE` | 2 | --… and --unset … contradict each other | pass one of them |
-| `VALIDATION_FAILED` | 8 | --validate rejected the new file: …; the file was not changed | fix the content and run it again |
 | `VAULT_CHANGED` | 8 | …; nothing was changed | run it again |
 | `VAULT_DECRYPT` | 1 | …; nothing was lost | KOMANDO_VAULT_PASS is not the passphrase this vault was saved with: set the right one (`komando doctor` says which vault mode is in use) |
 | `VAULT_KEY` | 1 | password for … (…): … | restore ~/.komando/store.key from a backup, or move the key back with `komando config vault keychain` on the computer whose keychain holds it; `komando doctor` checks the vault |

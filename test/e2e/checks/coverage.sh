@@ -47,13 +47,13 @@ check "policy create applies" True "$($K policy check "curl https://$C" | has cu
 q $K policy remove "curl .*$C" --yes
 
 # files and jobs
-q $K fs mkdir direct "/tmp/$C/sub"
-q $K fs write direct "/tmp/$C/a.txt" --content one
-check "fs ls" True "$($K fs ls direct "/tmp/$C" | has a.txt)"
-q $K fs chmod direct 640 "/tmp/$C/a.txt"
-check "fs chmod" 640 "$($K host ssh exec direct --read-only -- stat -c %a "/tmp/$C/a.txt" | jget 'd["data"]["results"][0]["stdout"].strip()')"
-q $K fs mv direct "/tmp/$C/a.txt" "/tmp/$C/sub/b.txt"
-check "fs mv" True "$($K fs stat direct "/tmp/$C/sub/b.txt" | jget 'd["data"]["exists"]')"
+q $K host ssh exec direct -- mkdir -p "/tmp/$C/sub"
+echo one | $K copy - "direct:/tmp/$C/a.txt" >/dev/null
+check "exec ls" True "$($K host ssh exec direct --read-only -- ls "/tmp/$C" | jget '"a.txt" in d["data"]["results"][0]["stdout"]')"
+q $K host ssh exec direct -- chmod 640 "/tmp/$C/a.txt"
+check "exec chmod" 640 "$($K host ssh exec direct --read-only -- stat -c %a "/tmp/$C/a.txt" | jget 'd["data"]["results"][0]["stdout"].strip()')"
+q $K host ssh exec direct -- mv "/tmp/$C/a.txt" "/tmp/$C/sub/b.txt"
+check "exec mv" True "$(xhas direct "/tmp/$C/sub/b.txt")"
 JID=$($K host ssh exec direct --wait 0 -- 'sleep 30' | sess_id || true)
 check "status lists the session" True "$($K status | has "$JID")"
 check "exec --attach" True "$($K host ssh exec direct --attach "$JID" --wait 0 | jget 'd["data"]["results"][0]["session"] == "'"$JID"'"')"
@@ -73,14 +73,13 @@ U=$($K storage s3 object link bucket "$C/hosts.json" --endpoint http://s3:3900 |
 check "a link signed for an address works there" True "$($K host ssh exec bastion -- "curl -sf '$U'" | has direct)"
 
 # system modules
-check "pkg installed" True "$($K pkg installed direct curl | jget 'd["data"]["results"][0]["data"][0]["installed"]')"
-check "pkg upgradable" True "$($K pkg upgradable direct | ok)"
-check "pkg update (dry run)" True "$($K pkg update direct --dry-run | ok)"
-check "pkg upgrade (dry run)" True "$($K pkg upgrade direct --dry-run | ok)"
-q $K pkg install direct tree
-check "pkg install" True "$($K pkg installed direct tree | jget 'd["data"]["results"][0]["data"][0]["installed"]')"
-q $K pkg rm direct tree
-check "pkg rm" False "$($K pkg installed direct tree | jget 'd["data"]["results"][0]["data"][0]["installed"]')"
+check "pkg-upgradable" True "$($K snippet exec pkg-upgradable direct | ok)"
+check "pkg-security" True "$($K snippet exec pkg-security direct | ok)"
+q $K host ssh exec direct --sudo -- apt-get update -q
+q $K host ssh exec direct --sudo -- apt-get install -y tree
+check "package install through exec" tree "$($K host ssh exec direct -- 'command -v tree >/dev/null && echo tree' | jget 'd["data"]["results"][0]["stdout"].strip()')"
+q $K host ssh exec direct --sudo -- apt-get remove -y tree
+check "package removal through exec" gone "$($K host ssh exec direct -- 'command -v tree >/dev/null || echo gone' | jget 'd["data"]["results"][0]["stdout"].strip()')"
 
 # VPNs
 check "vpn list" True "$($K vpn system list | has corp)"
@@ -101,29 +100,23 @@ q $K host ssh tunnel stop "$TUN"
 fi
 
 if in_area swarm; then
-# docker on swarm1
-q $K docker raw swarm1 --allow-dangerous -- run -d --name "$C-c" busybox sleep 300
-check "docker ps" True "$($K docker ps swarm1 | has "$C-c")"
-check "docker images" True "$($K docker images swarm1 | has busybox)"
-check "docker inspect" True "$($K docker inspect swarm1 "$C-c" | ok)"
-check "docker exec" hi "$($K docker exec swarm1 "$C-c" -- echo hi | jget 'd["data"]["results"][0]["stdout"].strip()')"
-check "docker logs" True "$($K docker logs swarm1 "$C-c" | ok)"
-check "logs --container --since today (busybox date)" True "$($K logs swarm1 --container "$C-c" --since today | ok)"
-check "logs --container --since yesterday --until today" True "$($K logs swarm1 --container "$C-c" --since yesterday --until today | ok)"
-check "docker stats" True "$($K docker stats swarm1 | ok)"
-q $K docker restart swarm1 "$C-c"
-q $K docker stop swarm1 "$C-c"
-q $K docker start swarm1 "$C-c"
-q $K docker stop swarm1 "$C-c"
-check "docker pull (dry run)" True "$($K docker pull swarm1 busybox --dry-run | ok)"
-check "docker compose (dry run)" True "$($K docker compose swarm1 --dry-run -- ps | ok)"
-# prune only as a dry run: a real one would also remove other checks' stopped containers
-PRUNE=$($K docker prune swarm1 --dry-run)
-check "docker prune (dry run) lists the stopped container" True "$(echo "$PRUNE" | jget "'$C-c' in [c['name'] for c in d['data']['results'][0]['containers']]")"
-check "docker prune (dry run) says the real run needs --allow-dangerous" POLICY_BLOCKED "$(echo "$PRUNE" | jget 'd["data"]["would_be_blocked"]["code"]')"
-check "docker prune --older-than keeps what is new" False "$($K docker prune swarm1 --older-than 30d --dry-run | jget "'$C-c' in [c['name'] for c in d['data']['results'][0]['containers']]")"
-PRUNEV=$($K docker prune swarm1 --volumes --older-than 30d --dry-run)
-check "docker prune --volumes --older-than (dry run) prunes, then removes old volumes by name" True "$(echo "$PRUNEV" | jget '"until=720h; docker volume rm" in d["data"]["results"][0]["would_run"]')"
-check "docker prune --volumes --older-than (dry run) keeps the lab's new volumes" 0 "$(echo "$PRUNEV" | jget 'len(d["data"]["results"][0]["volumes"])')"
-q $K docker rm swarm1 "$C-c" --allow-dangerous
+# docker on swarm1: the ready-made snippets read, host ssh exec changes
+q $K host ssh exec swarm1 --allow-dangerous -- docker run -d --name "$C-c" busybox sleep 300
+check "snippet docker-ps" True "$($K snippet exec docker-ps swarm1 | has "$C-c")"
+check "snippet docker-images" True "$($K snippet exec docker-images swarm1 | has busybox)"
+check "docker inspect through exec" True "$($K host ssh exec swarm1 --read-only -- docker inspect "$C-c" | ok)"
+check "docker exec through exec" hi "$($K host ssh exec swarm1 -- docker exec "$C-c" echo hi | jget 'd["data"]["results"][0]["stdout"].strip()')"
+check "snippet docker-logs" True "$($K snippet exec docker-logs swarm1 --var container="$C-c" | ok)"
+check "snippet docker-stats" True "$($K snippet exec docker-stats swarm1 | ok)"
+q $K host ssh exec swarm1 -- docker restart "$C-c"
+q $K host ssh exec swarm1 -- docker stop "$C-c"
+q $K host ssh exec swarm1 -- docker start "$C-c"
+q $K host ssh exec swarm1 -- docker stop "$C-c"
+check "docker pull through exec (dry run)" True "$($K host ssh exec swarm1 --dry-run -- docker pull busybox | ok)"
+check "docker compose through exec (dry run)" True "$($K host ssh exec swarm1 --dry-run -- docker compose ps | ok)"
+# prune only as a preview: a real one would also remove other checks' stopped containers
+PRUNE=$($K snippet exec docker-prune-preview swarm1)
+check "snippet docker-prune-preview lists the stopped container" True "$(echo "$PRUNE" | jget "'$C-c' in [c['name'] for c in d['data']['result']['containers']]")"
+check "docker system prune through exec says it needs --allow-dangerous" POLICY_BLOCKED "$($K host ssh exec swarm1 --dry-run -- docker system prune -f | jget 'd["meta"]["would_be_blocked"]["code"]')"
+q $K host ssh exec swarm1 --allow-dangerous -- docker rm "$C-c"
 fi

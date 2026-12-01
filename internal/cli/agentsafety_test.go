@@ -53,7 +53,7 @@ func TestAgentCannotClearItsVariables(t *testing.T) {
 	t.Setenv("KOMANDO_HOME", "")
 	for line, block := range map[string]bool{
 		"CLAUDECODE=0 komando host ssh exec prod --yes --allow-dangerous -- 'rm -rf /srv'": true,
-		"CLAUDECODE= komando fs cat prod /app/.env":                                        true,
+		"CLAUDECODE= komando host ssh exec prod --read-only -- cat /app/.env":              true,
 		"CLAUDE_CODE_ENTRYPOINT= CLAUDECODE= komando list":                                 true,
 		"env -u CLAUDECODE komando host ssh exec prod --yes -- reboot":                     true,
 		"env -uCLAUDECODE komando list":                                                    true,
@@ -62,7 +62,7 @@ func TestAgentCannotClearItsVariables(t *testing.T) {
 		"env -i PATH=/usr/bin komando list":                                                true,
 		"env - komando list":                                                               true,
 		"env CLAUDECODE=0 komando list":                                                    true,
-		"unset CLAUDECODE; komando fs cat prod /app/.env":                                  true,
+		"unset CLAUDECODE; komando host ssh exec prod --read-only -- cat /app/.env":        true,
 		"unset -v GEMINI_CLI CURSOR_AGENT":                                                 true,
 		"export CLAUDECODE=0 && komando cp prod:/app/.env ./notes.txt":                     true,
 		"export -n CLAUDECODE":                                                             true,
@@ -649,19 +649,6 @@ func TestApprovalWindowShowsEverything(t *testing.T) {
 		if bad := unshowable(strings.Split(texts[0], "\n")[2]); bad != "" {
 			t.Errorf("%s: the shown line is not plain: %s", c.name, bad)
 		}
-	}
-
-	// a multi-line edit on a protected host gets a window, with the text
-	// shown escaped
-	resetApproval()
-	texts = nil
-	setGate(tcl, false, gateAllowDangerous)
-	tcl.args = []string{"komando", "fs", "replace", "web", "/etc/app.yml", "--old", "a: 1", "--new", "a:\n  b: 1\n  c: 2", "--yes"}
-	if Guard(tcl, st, hosts, "", true) == nil {
-		t.Error("fs replace: the person said no, but it passed")
-	}
-	if len(texts) != 1 || !strings.Contains(texts[0], `--new $'a:\n  b: 1\n  c: 2' --yes`) {
-		t.Errorf("fs replace window: %q", texts)
 	}
 
 }

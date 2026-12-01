@@ -197,24 +197,20 @@ Paths are Windows paths: `C:\inetpub\app.config` or `C:/inetpub/app.config`.
 backslashes in single quotes in your shell.
 
 ```bash
-komando fs list win1 'C:\inetpub\logs' -r --limit 200
-komando fs stat win1 'C:\app\web.config' --sha256
-komando fs cat win1 'C:\app\app.log' --tail 50
-komando fs write win1 'C:\app\web.config' --from ./web.config --backup --if-changed
+komando host ssh exec win1 --read-only -- Get-ChildItem 'C:\inetpub\logs'
+komando host ssh exec win1 --read-only -- Get-FileHash 'C:\app\web.config'
+komando host ssh exec win1 --read-only -- Get-Content 'C:\app\app.log' -Tail 50
 komando copy ./tool.exe 'os:windows:C:\tools\'
 komando copy 'win1:C:\app\app.log' ./logs/
 ```
 
-- `fs list` leaves out hidden files unless `--all`.
-- `fs write` writes a new file next to the old one, then swaps it in one
-  step, so the file keeps its permissions (ACL). `--backup`, `-p`,
-  `--append`, `--if-changed`, `--no-follow` and `--validate` work.
-  `--validate` takes PowerShell, with `%s` for the new file, and runs in a
-  PowerShell of its own: `--validate 'Test-Json (Get-Content %s -Raw)'`.
-  To undo, copy the `.bak` back with `komando host ssh exec win1 -- Copy-Item ...`;
-  `fs restore` does not work on Windows yet.
-- `copy` copies single files. Folders (`-r`), `--sudo`,
-  `--mode` and `--owner` do not work on Windows yet.
+- `copy` writes a new file next to the old one, then swaps it in one
+  step, so the file keeps its permissions (ACL). `-p` creates missing
+  folders.
+- To keep the old file first, copy it aside with
+  `komando host ssh exec win1 -- Copy-Item 'C:\app\web.config' 'C:\app\web.config.bak'`.
+- `copy` copies single files. Folders (`-r`), `--sudo` and
+  `--mode` do not work on Windows yet.
 
 ## Services
 
@@ -233,15 +229,14 @@ are PowerShell through `exec`.
 
 | Works | Not yet |
 |-------|--------------------------------------|
-| `test`, `exec` (also `--script`), `shell`, the snippets `facts`, `svc-list` and `svc-status` | `pkg`, `logs`, `docker`, the other snippets |
-| `fs list`, `stat`, `cat`, `write` | `fs replace`, `fs restore`, `fs rm`, `mkdir`, `mv`, `chmod`, `copy --sync` |
+| `test`, `exec` (also `--script`), `shell`, the snippets `facts`, `svc-list` and `svc-status` | the other snippets |
+| reading and changing files with PowerShell through `exec` (`Get-Content`, `Copy-Item`, `Remove-Item`) | `copy --sync` |
 | `copy` (single files) | exec sessions (a run on Windows has none), `copy -r` |
-| PowerShell through `exec` for services (`Start-Service`, `Stop-Service`, `Restart-Service`, `Set-Service`) | `--sudo`, `--pty`, `--mode`, `--owner` |
+| PowerShell through `exec` for services (`Start-Service`, `Stop-Service`, `Restart-Service`, `Set-Service`) | `--sudo`, `--pty`, `--mode` |
 | `host ssh trust`, the kept login of `test`, `tunnel`, `--via` through a Windows server (SSH only) | `shell`, tunnels, `host ssh trust` over WinRM |
 
 A command that is not there yet stops with `NOT_SUPPORTED` before anything
-runs; `fs restore` stops with a usage error (`USAGE`) that names
-`Copy-Item`. Instead, run PowerShell with `exec`, for example
+runs. Instead, run PowerShell with `exec`, for example
 `Get-WinEvent -LogName System -MaxEvents 50` for logs, or
 `Restart-Computer` (with `--allow-dangerous`) for a restart.
 
@@ -253,8 +248,6 @@ runs; `fs restore` stops with a usage error (`USAGE`) that names
   report anything that does not work.
 - WinRM logs in with a password only: `--key`, `--identity` and
   `--proxy-command` are refused. Use `--via` to go through a bastion.
-- `fs write --backup` keeps a backup, but `fs restore` does not work on
-  Windows: copy the backup back with `komando host ssh exec SERVER -- Copy-Item ...`.
 - Kerberos, CredSSP, client certificates and WinRM's own message encryption
   over plain HTTP are not supported.
 - WinRM carries commands only: `shell`, tunnels, `host ssh trust` and the kept
@@ -276,7 +269,6 @@ runs; `fs restore` stops with a usage error (`USAGE`) that names
 | `WINRM_TLS` | the server's WinRM certificate is not trusted | from your company's CA: add `?ca=credential:NAME` to the address |
 | `WINRM_INSECURE` | Basic login over plain HTTP would send the password unencrypted | use HTTPS, or NTLM (leave `auth=basic` out) |
 | `AUTH_FAILED` over WinRM | wrong user or password, or the user may not use WinRM | check them; Basic login works for local accounts only, and the user must be an administrator or in Remote Management Users |
-| `USAGE` from `fs restore` | `fs restore` does not work on Windows | `komando host ssh exec SERVER -- Copy-Item ...` |
 
 - **`pending updates unknown`** in `facts`: Windows does not let many remote
   logins search Windows Update. The last installed update is still shown.

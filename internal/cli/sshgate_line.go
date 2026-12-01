@@ -36,8 +36,8 @@ line (ssh-ed25519 AAAA... comment) or a .pub file holding it. The line names
 this komando by its full path, as sshd does not search PATH.
 
 A --read-only key runs only commands that read, and only those that stay
-on the servers and conns in your list: no net checks, and no exec, docker
-exec, cluster kubernetes exec or snippet exec, whose programs can connect
+on the servers and conns in your list: no net checks, and no exec,
+cluster kubernetes exec or snippet exec, whose programs can connect
 anywhere and carry what they read in a URL or a
 DNS name. Add --network too for a read key that may do those.
 

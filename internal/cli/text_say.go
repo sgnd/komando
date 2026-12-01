@@ -351,3 +351,12 @@ var (
 	// entryPlaceholder is the type or provider of an entry's path
 	entryPlaceholder = regexp.MustCompile("`komando (?:TYPE|[a-z]+ (?:KIND|PROVIDER))\\b")
 )
+
+// textNote prints one line for a person after a command's output (text
+// mode only, on stderr): JSON output and pipes stay the same.
+func textNote(cl *call, format string, a ...any) {
+	if cl.out.Format != "text" {
+		return
+	}
+	fmt.Fprintln(cl.out.Err, out.SafeText(cl.out.Redact(fmt.Sprintf(format, a...))))
+}

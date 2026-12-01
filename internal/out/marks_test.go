@@ -30,7 +30,7 @@ func TestUnicodeOK(t *testing.T) {
 
 func TestTextMarksFallBackToASCII(t *testing.T) {
 	// a result's text is data (a file, a row, a log line): it is shown as
-	// it is, so a person can copy it into fs replace --old. Only komando's
+	// it is, so a person can copy it. Only komando's
 	// own lines (errors, hints, warnings) fall back to ASCII.
 	data := textOf("✓ state  ok\n● web1  ok · 2 updates\nupdated komando v1 → v2…\n")
 	t.Setenv("LC_ALL", "")

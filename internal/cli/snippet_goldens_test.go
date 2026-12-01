@@ -30,6 +30,10 @@ import (
 // goldens pin the command's output, not one parser: sorting, filters,
 // warnings and masking are inside them.
 //
+// The docker goldens (testdata/snippets/docker-*) are what the docker command
+// printed before it was removed: no case here records them again, and
+// TestSnippetSamplesMatchGoldens holds the docker snippets to them.
+//
 // To record again after a deliberate change: KOMANDO_RECORD_GOLDENS=1 go test
 // ./internal/cli -run TestSnippetGoldens, then read every diff.
 
@@ -204,37 +208,7 @@ type snippetCase struct {
 	volatile []*regexp.Regexp
 }
 
-// appTree is the file tree the SFTP cases read.
-var appTree = map[string]string{
-	"/srv/":                  "",
-	"/srv/app/":              "",
-	"/srv/app/env.conf":      "PORT=8080\nMODE=prod\n",
-	"/srv/app/b.txt":         "bee\n",
-	"/srv/app/a.txt":         "ay\n",
-	"/srv/app/.hidden":       "x\n",
-	"/srv/app/sub/":          "",
-	"/srv/app/sub/inner.txt": "in\n",
-}
-
-var snippetCases = []snippetCase{
-	{snippet: "docker-ps", family: "docker", args: []string{"docker", "ps", "dev"}, steps: []string{"docker.in"}},
-	{snippet: "docker-images", family: "docker", args: []string{"docker", "images", "dev"}, steps: []string{"docker.in"}},
-	{snippet: "docker-stats", family: "docker", args: []string{"docker", "stats", "dev"}, steps: []string{"docker.in"}},
-	{snippet: "pkg-upgradable", family: "apt", args: []string{"pkg", "upgradable", "dev"}, steps: []string{"apt.in"}},
-	{snippet: "pkg-security", family: "apt", args: []string{"pkg", "security", "dev"}, steps: []string{"apt.in"}},
-	{snippet: "logs", family: "journal", args: []string{"logs", "dev", "--unit", "nginx", "--limit", "3"}, steps: []string{"journal.in"}},
-	{snippet: "docker-logs", family: "docker", args: []string{"docker", "logs", "dev", "api", "--limit", "3"}, steps: []string{"docker.in"}},
-	{snippet: "docker-prune-preview", family: "docker", args: []string{"docker", "prune", "dev", "--dry-run"}, steps: []string{"docker.in"}},
-	{snippet: "fs-list", family: "sftp", args: []string{"fs", "list", "dev", "/srv/app"}, files: appTree},
-	{snippet: "fs-list", family: "sftp-all", args: []string{"fs", "list", "dev", "/srv/app", "--all", "--limit", "3"}, files: appTree},
-	{snippet: "fs-cat", family: "sftp", args: []string{"fs", "cat", "dev", "/srv/app/env.conf"}, files: appTree},
-	{snippet: "fs-write-preview", family: "sftp", args: []string{"fs", "write", "dev", "/srv/app/env.conf", "--content", "PORT=9090\nMODE=prod\n", "--dry-run"}, files: appTree},
-	{snippet: "fs-write-preview", family: "sftp-same", args: []string{"fs", "write", "dev", "/srv/app/env.conf", "--content", "PORT=8080\nMODE=prod\n", "--dry-run"}, files: appTree},
-	{snippet: "fs-write-preview", family: "sftp-new", args: []string{"fs", "write", "dev", "/srv/app/new.conf", "--content", "A=1\n", "--dry-run"}, files: appTree},
-	{snippet: "pkg-security-refresh", family: "apt", args: []string{"pkg", "security", "dev", "--refresh"}, steps: []string{"apt.in"}},
-	{snippet: "security-upgrade", family: "apt", args: []string{"pkg", "upgrade", "dev", "--security", "--allow-dangerous"}, steps: []string{"apt.in"}},
-	{snippet: "pkg-upgradable", family: "apk", args: []string{"pkg", "upgradable", "dev"}, steps: []string{"apk.in"}},
-}
+var snippetCases = []snippetCase{}
 
 // volatile fields change from run to run; each is replaced by a fixed word.
 var volatile = []*regexp.Regexp{

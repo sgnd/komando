@@ -90,12 +90,8 @@ type execOpts struct {
 	// scriptFlags: exec --script's flags (--script FILE ...), so a timeout
 	// can name the exec that runs the same script
 	scriptFlags string
-	// follow: a log follow (logs --follow). Reaching --timeout is how it
-	// ends, not a failure.
-	follow bool
-	// exitMap turns a failed run into a typed error (fs commands: exit
-	// 83 = no such file; user add/rm: a #komando: marker on stdout); nil
-	// keeps the plain "exit N".
+	// exitMap turns a failed run into a typed error (for example a sudo
+	// refusal); nil keeps the plain "exit N".
 	exitMap func(rr *sshx.RunResult) *out.Error
 	// session: exec's session flags; with sessions on, a run on one Unix
 	// server goes in a session (sessionFor)
@@ -307,10 +303,6 @@ func runFleet(cl *call, ctx context.Context, name, target, command string, stdin
 		return fleetDryRun(cl, name, hosts, req, o, len(stdin), guardErr)
 	}
 
-	follow := o.follow || (o.stream && name == "logs") // logs --follow
-	if follow {
-		followStatus(cl, st, hosts)
-	}
 	sess := sessionFor(st, name, hosts, o, shown)
 	var mu sync.Mutex
 	var failed bool
@@ -389,7 +381,7 @@ func runFleet(cl *call, ctx context.Context, name, target, command string, stdin
 			}
 		}
 	} else {
-		results = followEnded(ctx, follow, fanout(cl, ctx, st, hosts, run))
+		results = fanout(cl, ctx, st, hosts, run)
 	}
 
 	data := execData{Recipe: o.recipe, Command: shown, Results: make([]execHostResult, 0, len(results)), streamed: o.stream && cl.out.Format == "text"}
@@ -413,10 +405,6 @@ func runFleet(cl *call, ctx context.Context, name, target, command string, stdin
 			fails = append(fails, hostFail{host: hr.Host, reason: failReason(0, hr.Error), err: hr.Error})
 		} else {
 			hr.RunResult = r.Value.(*sshx.RunResult)
-			if hr.TimedOut && follow {
-				// --timeout is how a follow ends: what came so far is the result
-				hr.TimedOut, hr.ExitCode = false, 0
-			}
 			hr.OK = hr.ExitCode == 0 && !hr.TimedOut
 			switch {
 			case hr.TimedOut:
@@ -652,132 +640,4 @@ func exitCodes(rs []execHostResult) map[string]int {
 func runOne(cl *call, ctx context.Context, name, target, command string, sudo, mutating bool) error {
 	o := execOpts{sudo: sudo}
 	return runFleet(cl, ctx, name, target, command, nil, o, mutating)
-}
-
-// probe runs a read-only command on all target hosts and lets parse turn
-// stdout into structured data. exitMap, when not nil, names why a server's
-// command failed (a sudo refusal, docker missing ...): see probeExit.
-func probe(cl *call, ctx context.Context, name, target, command string, sudo bool, exitMap probeExit, parse func(h *store.Host, stdout string) (any, error)) error {
-	return probeText(cl, ctx, name, target, command, sudo, exitMap, parse, nil)
-}
-
-// probeExit is a probe's typed error for one server's failed command: host
-// is its name, sudo whether the probe ran with sudo; nil keeps the plain
-// remote failure.
-type probeExit func(host string, sudo bool, rr *sshx.RunResult) *out.Error
-
-// probeRow is one host's answer to a probe.
-type probeRow struct {
-	Host     string     `json:"host"`
-	OK       bool       `json:"ok"`
-	Data     any        `json:"data,omitempty"`
-	ExitCode *int       `json:"exit_code,omitempty"`
-	Stderr   string     `json:"stderr,omitempty"`
-	Error    *out.Error `json:"error,omitempty"`
-}
-
-type probeData struct {
-	Results []probeRow   `json:"results"`
-	Summary fleetSummary `json:"summary"`
-}
-
-// probeTexter gives a probe its own -o text layout; the JSON is the same.
-type probeTexter struct {
-	probeData
-	text func(probeData) string
-}
-
-func (p probeTexter) Text() string { return p.text(p.probeData) }
-
-// probeText is probe with a text layout of its own (nil: the generic one).
-func probeText(cl *call, ctx context.Context, name, target, command string, sudo bool, exitMap probeExit, parse func(h *store.Host, stdout string) (any, error), text func(probeData) string) error {
-	st, err := loadState()
-	if err != nil {
-		return err
-	}
-	hosts, err := resolveTargets(cl, st, target)
-	if err != nil {
-		return err
-	}
-	winCommand, onWindows := windowsProbes[name]
-	if ctx, err = windowsGate(ctx, name, hosts, onWindows); err != nil {
-		return err
-	}
-	if cl.dryRun() {
-		plan := map[string]any{"hosts": hostNames(hosts), "would_run": command}
-		if win := windowsNames(hosts); len(win) == len(hosts) {
-			plan["would_run"] = winCommand
-		} else if len(win) > 0 {
-			plan["would_run_on_windows"] = winCommand
-		}
-		cl.out.Print(name, plan, nil)
-		return nil
-	}
-	res := fanout(cl, ctx, st, hosts, func(ctx context.Context, c *sshx.Client) (any, error) {
-		cmd := command
-		if c.Host.Windows() {
-			cmd = winCommand
-		}
-		return sshx.Run(ctx, c, sshx.RunRequest{Command: cmd, Sudo: sudo, Timeout: cmdTimeout(cl, st), MaxOutput: maxOutput(cl, st)})
-	})
-	data := probeData{Results: []probeRow{}}
-	worst := 0
-	var fails []hostFail
-	for _, o := range res {
-		r := probeRow{Host: o.Host.Name}
-		if o.Err != nil {
-			r.Error = toErr(o.Err)
-			worst = worse(worst, r.Error.Exit)
-			fails = append(fails, hostFail{host: r.Host, reason: failReason(0, r.Error), err: r.Error})
-		} else {
-			rr := o.Value.(*sshx.RunResult)
-			code := rr.ExitCode
-			r.ExitCode = &code
-			if parse != nil {
-				d, perr := parse(o.Host, rr.Stdout)
-				if perr != nil {
-					r.Error = toErr(perr)
-				}
-				r.Data = d
-			} else {
-				r.Data = rr.Stdout
-			}
-			r.OK = rr.ExitCode == 0 && r.Error == nil
-			if !r.OK {
-				r.Stderr = strings.TrimSpace(rr.Stderr)
-				exit := out.ExitRemote
-				f := hostFail{host: r.Host, reason: fmt.Sprintf("exit %d", rr.ExitCode)}
-				if exitMap != nil && !rr.TimedOut {
-					if e := exitMap(o.Host.Name, sudo, rr); e != nil {
-						r.Error = e // the command said why: a sudo refusal, docker missing ...
-					}
-				}
-				if r.Error != nil && r.Error.Exit != 0 {
-					exit = r.Error.Exit // the parser or exitMap named the problem (docker missing, a closed port ...): its code wins
-					f = hostFail{host: r.Host, reason: failReason(0, r.Error), err: r.Error}
-				}
-				if rr.TimedOut {
-					r.Error = out.Errf(out.ExitTimeout, "TIMEOUT", "raise --timeout", "command timed out")
-					exit = out.ExitTimeout
-					f = hostFail{host: r.Host, reason: "timed out", err: r.Error}
-				}
-				worst = worse(worst, exit)
-				fails = append(fails, f)
-			}
-		}
-		if r.OK {
-			data.Summary.OK++
-		} else {
-			data.Summary.Failed++
-			data.Summary.FailedHosts = append(data.Summary.FailedHosts, r.Host)
-		}
-		data.Results = append(data.Results, r)
-	}
-	data.Summary.Total = len(res)
-	audit(cl, st, name, hostNames(hosts), command, data.Summary.Failed == 0, nil)
-	var shown any = data
-	if text != nil {
-		shown = probeTexter{data, text}
-	}
-	return finishFleet(cl, name, shown, runSummary{fleetSummary: data.Summary}, worst, fails)
 }

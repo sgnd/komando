@@ -5,8 +5,9 @@ look before you act, and make the smallest change that works.
 
 When its output is piped (as when you run it), every komando command prints
 exactly one JSON object on stdout; `-o json` makes that explicit. Branch on
-`ok`, `error.code` and the process exit code. `meta.contract` (now 1) changes
-only when a field or code is renamed or removed; new ones may appear at any time.
+`ok`, `error.code` and the process exit code. `meta.contract` (3 since v0.19.0)
+goes up by one when a release renames or removes a field, an error or exit
+code, or a command; new ones may appear at any time.
 
 To read what a command printed on a server, add `-o text` instead of
 pulling `stdout` out of the JSON with python or jq:
@@ -97,7 +98,7 @@ runs itself is not connected): ask the human to run `komando vpn KIND start NAME
 Windows servers (`"os": "windows"` in `komando host ssh show`, pick them with
 `os:windows`): commands run in PowerShell, not sh. `exec` (also
 `--script`), the snippets `facts`, `svc-list` and `svc-status`,
-`fs list/stat/cat/write` and `copy` work; there
+and `copy` work; there
 is no `--sudo` (the login's own rights apply). Other commands stop with
 `NOT_SUPPORTED`: use PowerShell through `exec` instead (`Restart-Service NAME`
 starts or stops a service). A server added
@@ -106,8 +107,8 @@ as `winrm://USER@HOST` is reached over WinRM: the same commands, but no
 mixes Windows and Linux servers is refused for `exec` (`MIXED_OS`): run
 it once per shell.
 
-Commands that hand words to another program (`host ssh exec`, `docker
-exec/compose/raw`, `cluster kubernetes exec/shell/raw`, `cache redis raw`) take those words
+Commands that hand words to another program (`host ssh exec`,
+`cluster kubernetes exec/shell/raw`, `cache redis raw`) take those words
 only after `--`; komando's flags go before it. Without `--` the command
 stops with USAGE and runs nothing (komando would read `-y` as `--yes`).
 
@@ -117,12 +118,12 @@ stops with USAGE and runs nothing (komando would read `-y` as `--yes`).
 |------------------------------|---------|
 | Quick health                 | `komando snippet exec health TARGET` |
 | Any read-only shell command  | `komando host ssh exec TARGET --read-only -- 'COMMAND'` |
-| Logs                         | `komando logs TARGET --unit nginx --since 30m --grep 'error'` |
+| Logs                         | `komando snippet exec logs TARGET --var unit=nginx` · other logs: `komando host ssh exec TARGET --sudo -- journalctl --no-pager -u nginx --since '30m ago'` |
 | Service state (structured)   | `komando snippet exec svc-status TARGET --var unit=nginx` · all services: `komando snippet exec svc-list TARGET` |
-| File content                 | `komando fs cat TARGET /etc/nginx/nginx.conf --line-numbers` |
+| File content                 | `komando host ssh exec TARGET --read-only -- cat /etc/nginx/nginx.conf` |
 | Ports / connectivity         | `komando host ssh exec TARGET --read-only -- ss -tln` · `komando host ssh exec TARGET -- nc -z -w 3 db 5432` |
-| Containers                   | `komando docker ps TARGET` · `komando logs TARGET --container api --since 10m` |
-| Docker disk space            | `komando docker prune TARGET --older-than 30d --dry-run` (lists what goes, with sizes) |
+| Containers                   | `komando snippet exec docker-ps TARGET` · `komando snippet exec docker-logs TARGET --var container=api` |
+| Docker disk space            | `komando snippet exec docker-prune-preview TARGET` (lists what goes, with sizes) |
 | Clusters                     | `komando cluster kubernetes raw CONN -- get pods -A` · `komando cluster kubernetes raw CONN -- logs deploy/api` |
 | More diagnostics             | `komando snippet list`, then `komando snippet exec NAME TARGET` |
 
@@ -134,21 +135,23 @@ stops with USAGE and runs nothing (komando would read `-y` as `--yes`).
    the plan before asking. One exception: with `KOMANDO_HOME` set to
    another folder every command stops, a dry run too (`NEEDS_PERSON`),
    and no flag clears it.
-2. **Edit** config with `fs replace` and `--backup`. It needs an exact match
-   and fails on 0 or more than 1 matches:
-   `komando fs replace web1 /etc/nginx/nginx.conf --old '...' --new '...' --sudo --backup`
+2. **Edit** config with a small command that keeps a copy, over
+   `host ssh exec`, or put a whole edited file with `komando copy`:
+   `komando host ssh exec web1 --sudo -- sed -i.bak 's/old/new/' /etc/nginx/nginx.conf`
+   (`sed -i` replaces a link with a plain file: add GNU `sed`'s
+   follow-symlinks option where the path is a link; a second edit overwrites
+   `PATH.bak`, so copy it aside first)
 3. **Validate** before reloading: `komando snippet exec nginx-test web1` (or
    `sshd -t`, `apachectl configtest`).
 4. **Apply:** `komando host ssh exec web1 --sudo -- systemctl reload nginx`, then run
    `komando snippet exec svc-status web1 --var unit=nginx` again.
-5. **Roll back** from the backup the edit reported (`backup` in its result:
-   `PATH.bak`, or `PATH.bak.<UTC time>` when an older one exists) if
-   validation fails.
+5. **Roll back** if validation fails: `PATH.bak` holds the file as it was
+   before the last edit, so move it back
+   (`host ssh exec web1 --sudo -- mv /etc/nginx/nginx.conf.bak /etc/nginx/nginx.conf`).
 6. **Roll out** to many servers gradually: one host first, then small batches
    with `--parallel` and `--fail-fast`.
 
-Writes are atomic (temporary file, then rename). `fs write --if-changed` is
-idempotent, so retries are safe. To copy a whole folder, use
+A copy to a server is atomic (temporary file, then rename). To copy a whole folder, use
 `komando copy SOURCE DESTINATION --sync --dry-run` first: it sends only new and changed files.
 
 Your list itself changes in bulk too, each with `--dry-run` first:
@@ -319,14 +322,13 @@ server. A run on several servers (`@web`), with `--pty` or on Windows is not in
 a session: run it once per server, or without `--pty`, to get one. A session
 that dropped with the connection is read on with `--attach`, never run again.
 
-Security patching is the exception: `komando pkg upgrade TARGET --security`
-(after `pkg security TARGET --refresh` and a `--dry-run`) installs only
-security updates, one server at a time, compares running containers,
-failed units, pending updates and reboot state before and after, and stops
-the round on an unexpected change (`UNEXPECTED_CHANGE`). The upgrade runs
-detached on the server and komando waits up to 30 minutes per server, so do
-not wrap it in a session. It never reboots: report `reboot_required` and
-`services_need_restart` to the human.
+Security patching is two steps: read what is pending with
+`komando snippet exec pkg-security-refresh TARGET` (the security updates and
+the server's state: running containers, failed units, pending updates and
+reboot state), then install them with the server's package manager through
+`komando host ssh exec TARGET --sudo -- ...`, one server at a time, and read
+`pkg-security` again after each. komando never reboots: report
+`reboot_required` and `services_need_restart` to the human.
 
 A process started with `&` inside `komando host ssh exec` ends with that command.
 Anything that must keep running (a temporary web server, a watcher) is the
@@ -348,7 +350,7 @@ session's own command: start it with `komando host ssh exec`, stop it with `--st
   `tls=skip-verify`, a `KOMANDO_HOME` other than `~/.komando`). Ask the
   human; never do it to get around a block.
 - `SECRET_DESTINATION` (exit 6): you asked komando to send a secret somewhere
-  new: `{{credential:NAME}}` in `fs write`/`fs replace`, `--env K=credential:NAME`,
+  new: `--env K=credential:NAME`,
   `database KIND user add --credential NAME`, or a password reference on a
   new or moved server, conn or VPN. Tell the human which secret goes where and why; when
   they agree, re-run with `--yes` (komando's window names the secret and the
@@ -380,12 +382,13 @@ session's own command: start it with `komando host ssh exec`, stop it with `--st
   fix the value: ask them to run `komando credential password add NAME` in their
   own terminal.
 - For an AI agent, passwords, keys and tokens in output show as `[hidden]`
-  (and vault values as `[credential:NAME]`). Change such a line with
-  `fs replace --old 'NAME=[hidden]' --new 'NAME={{credential:VAULT_NAME}}'`,
-  after the human agrees, with `--yes` (`SECRET_DESTINATION` without it).
-  Text that still holds `[hidden]` is never written (`HIDDEN_VALUE`).
+  (and vault values as `[credential:NAME]`). Text that still holds `[hidden]`
+  is never written (`HIDDEN_VALUE`) by `copy`, or by `exec` with `--script` or
+  `--stdin-file`; `exec` does not read the words after `--`, so never type
+  `[hidden]` there. Change only the lines you need, and ask the human to set
+  a secret.
 - Files that are secrets by name (.env, private keys, credentials) are not
-  copied to the agent's computer (`SENSITIVE_FILE`); read them with `fs cat`.
+  copied to the agent's computer (`SENSITIVE_FILE`); read them with `host ssh exec TARGET --read-only -- cat PATH`.
 - On protected targets, personal data in what you read shows as
   `[hidden: email]`, `[hidden: phone]`, `[hidden: card]`, `[hidden: iban]`
   or `[hidden: column]`. That is expected: work with ids and counts instead,
@@ -419,7 +422,7 @@ session's own command: start it with `komando host ssh exec`, stop it with `--st
 |------|-----------------------------------|------------|
 | 1    | ERROR, FILE_ERROR, WRITE_FAILED (a file on this computer) | read `error.message` and `error.hint` |
 | 2    | USAGE                             | fix the flags (`komando schema COMMAND`); a group alone (`komando host`) is USAGE and the hint lists its sub-commands |
-| 2    | HIDDEN_VALUE                      | never write `[hidden]` text back; put `{{credential:NAME}}` in its place (fs replace) or leave hidden entries out, as `error.hint` says |
+| 2    | HIDDEN_VALUE                      | never write `[hidden]` text back; change only the lines you need, or leave hidden entries out, as `error.hint` says |
 | 3    | TARGET_NOT_FOUND, TARGET_EMPTY, PATH_NOT_FOUND | `komando list`; for a typo, `error.suggestion` is the closest name and the hint the command line with it |
 | 3    | SECRET_NOT_FOUND, SECRET_UNRESOLVED | `komando credential list`; ask the human to store the secret |
 | 3    | NO_MATCHING_TARGETS               | use the command the hint names (for example `db` for a database) |
@@ -438,7 +441,6 @@ session's own command: start it with `komando host ssh exec`, stop it with `--st
 | 6    | NEEDS_PERSON or DECLINED from a server or conn whose login is `ask` (`host ssh show`/`database PROVIDER show`: `login: ask`) | its password is typed by the human in komando's window, never by you; do not retry: ask them to run `komando test SERVER` (a conn: the command itself) in their own terminal. Adding one or changing where it goes (address, `--via`, a jump host or VPN on its way) is theirs too |
 | 7    | CONNECT_TIMEOUT                   | the server did not answer: check the address, `--via` or the VPN; on a slow link raise `--connect-timeout` |
 | 7    | TIMEOUT                           | raise `--timeout` (a run in a session goes on after `--wait`: `host ssh exec --attach ID` reads it) |
-| 8    | NO_MATCH, AMBIGUOUS_MATCH         | re-read the file; use exact, unique `--old` text |
 | 8    | NOT_WRITABLE (update)             | ask the human to run the `sudo` command from `error.hint` in their terminal |
 | worst of the hosts | PARTIAL_FAILURE | several hosts ran and at least one failed: read `data.results[]` per host (one target fails with its own code instead) |
 
@@ -447,5 +449,5 @@ Every error carries `error.hint` with the next step. Read it.
 ## 9. Output size
 
 Output is capped per stream (default 256 KiB, `--max-output`); cut output is
-flagged with `stdout_truncated`. Filter on the server (`--grep`, `-n`,
+flagged with `stdout_truncated`. Filter on the server (`| grep`,
 `| head`, `| tail`) instead of pulling large outputs.

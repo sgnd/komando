@@ -722,7 +722,7 @@ var meanings = map[string]string{
 	"KEY_USER_INVALID":       "the user is root (uid 0) or is not on the server, so no device key is written for it",
 	"KOMANDO_MISSING":        "komando is not installed on the server, so no gate line can run it",
 	"DOCKER_ERROR":           "docker on the server answered with an error",
-	"DOCKER_PERMISSION":      "the login user may not use docker on the server (add --sudo, or the docker group)",
+	"DOCKER_PERMISSION":      "the login user may not use docker on the server",
 	"DRY_RUN_UNSUPPORTED":    "this change cannot be previewed; run it without --dry-run to make it",
 	"DUMP_FAILED":            "the backup stopped before the end; no partial file is left",
 	"DUMP_UNSUPPORTED":       "komando's own dump cannot write an object (the message names it)",

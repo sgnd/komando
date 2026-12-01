@@ -20,8 +20,47 @@ var localWriters = map[string]bool{
 }
 
 // checkedWriters write only after guardLocalWrite: calling one counts as
-// the check.
-var checkedWriters = map[string]bool{"guardLocalWrite": true, "guardDownload": true, "mkdirLocal": true, "writeAtomic": true, "writeReplacing": true, "fetchFile": true, "writeExport": true}
+// the check. A guard wrapper among them (guardWrappers) is checked to
+// call its guard.
+var checkedWriters = map[string]bool{"guardLocalWrite": true, "guardDownload": true, "mkdirLocal": true, "writeAtomic": true, "writeReplacing": true, "fetchFile": true, "writeExport": true, "guardCp": true}
+
+// guardWrappers are checkedWriters that check by calling another one.
+var guardWrappers = map[string]string{"guardCp": "guardDownload"}
+
+// A guard wrapper counts as the check only while it calls its guard.
+func TestGuardWrappersCallTheirGuard(t *testing.T) {
+	fset := token.NewFileSet()
+	files, _ := filepath.Glob("*.go")
+	calls := map[string]bool{}
+	for _, f := range files {
+		if strings.HasSuffix(f, "_test.go") {
+			continue
+		}
+		af, err := parser.ParseFile(fset, f, nil, 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, d := range af.Decls {
+			fd, ok := d.(*ast.FuncDecl)
+			if !ok || fd.Body == nil || guardWrappers[fd.Name.Name] == "" {
+				continue
+			}
+			ast.Inspect(fd.Body, func(n ast.Node) bool {
+				if c, ok := n.(*ast.CallExpr); ok {
+					if id, ok := c.Fun.(*ast.Ident); ok && id.Name == guardWrappers[fd.Name.Name] {
+						calls[fd.Name.Name] = true
+					}
+				}
+				return true
+			})
+		}
+	}
+	for w, g := range guardWrappers {
+		if !calls[w] {
+			t.Errorf("%s no longer calls %s: drop it from checkedWriters, or call the guard again", w, g)
+		}
+	}
+}
 
 // writesOwnFiles are the functions that write on this computer without
 // guardLocalWrite, and why that is right: none of them writes where a
@@ -83,31 +122,8 @@ func TestEveryLocalWriterIsGuarded(t *testing.T) {
 			if !ok || fd.Body == nil {
 				continue
 			}
-			name := fd.Name.Name
-			if fd.Recv != nil && len(fd.Recv.List) == 1 {
-				name = typeName(fd.Recv.List[0].Type) + "." + name
-			}
-			// the check must come before the first write (a folder made
-			// before the check is a write too)
-			firstWrite, firstCheck := token.NoPos, token.NoPos
-			ast.Inspect(fd.Body, func(n ast.Node) bool {
-				c, ok := n.(*ast.CallExpr)
-				if !ok {
-					return true
-				}
-				switch fn := c.Fun.(type) {
-				case *ast.SelectorExpr:
-					if x, ok := fn.X.(*ast.Ident); ok && localWriters[x.Name+"."+fn.Sel.Name] && (firstWrite == token.NoPos || c.Pos() < firstWrite) {
-						firstWrite = c.Pos()
-					}
-				case *ast.Ident:
-					if checkedWriters[fn.Name] && (firstCheck == token.NoPos || c.Pos() < firstCheck) {
-						firstCheck = c.Pos()
-					}
-				}
-				return true
-			})
-			if firstWrite == token.NoPos || firstCheck != token.NoPos && firstCheck < firstWrite {
+			name := funcName(fd)
+			if !writesBeforeCheck(fd) {
 				continue
 			}
 			seen[name] = true
@@ -123,6 +139,77 @@ func TestEveryLocalWriterIsGuarded(t *testing.T) {
 	for name := range writesOwnFiles {
 		if !seen[name] {
 			t.Errorf("writesOwnFiles lists %s, which no longer writes a file unchecked: drop it", name)
+		}
+	}
+}
+
+// funcName is a function's name as writesOwnFiles spells it: Type.method
+// for a method.
+func funcName(fd *ast.FuncDecl) string {
+	if fd.Recv != nil && len(fd.Recv.List) == 1 {
+		return typeName(fd.Recv.List[0].Type) + "." + fd.Name.Name
+	}
+	return fd.Name.Name
+}
+
+// writesBeforeCheck reports a function that writes a file on this computer
+// with no checked writer called before the first write (a folder made
+// before the check is a write too). guardCp does not count as the check
+// when it is called for an upload (its up argument is the literal true):
+// an upload has no local write to guard, only a local read.
+func writesBeforeCheck(fd *ast.FuncDecl) bool {
+	firstWrite, firstCheck := token.NoPos, token.NoPos
+	ast.Inspect(fd.Body, func(n ast.Node) bool {
+		c, ok := n.(*ast.CallExpr)
+		if !ok {
+			return true
+		}
+		switch fn := c.Fun.(type) {
+		case *ast.SelectorExpr:
+			if x, ok := fn.X.(*ast.Ident); ok && localWriters[x.Name+"."+fn.Sel.Name] && (firstWrite == token.NoPos || c.Pos() < firstWrite) {
+				firstWrite = c.Pos()
+			}
+		case *ast.Ident:
+			if checkedWriters[fn.Name] && !isUploadGuardCp(fn.Name, c) && (firstCheck == token.NoPos || c.Pos() < firstCheck) {
+				firstCheck = c.Pos()
+			}
+		}
+		return true
+	})
+	return firstWrite != token.NoPos && (firstCheck == token.NoPos || firstCheck > firstWrite)
+}
+
+// isUploadGuardCp is a call of guardCp with the literal true as its up
+// argument (the sixth): that call guards an upload, not a local write.
+func isUploadGuardCp(name string, c *ast.CallExpr) bool {
+	if name != "guardCp" || len(c.Args) < 6 {
+		return false
+	}
+	id, ok := c.Args[5].(*ast.Ident)
+	return ok && id.Name == "true"
+}
+
+// A function that calls guardCp for an upload and then writes a file on
+// this computer is not checked: the upload branch guards a read.
+func TestGuardCpForUploadIsNotTheLocalCheck(t *testing.T) {
+	cases := []struct {
+		name, body string
+		want       bool // writes before a check
+	}{
+		{"upload then write", `guardCp(cl, st, hosts, "", "x", true, false); os.WriteFile("f", nil, 0o600)`, true},
+		{"download then write", `guardCp(cl, st, hosts, "r", "x", false, false); os.WriteFile("f", nil, 0o600)`, false},
+		{"either way then write", `guardCp(cl, st, hosts, "r", "x", up, false); os.WriteFile("f", nil, 0o600)`, false},
+		{"guardDownload then write", `guardDownload(cl, "r", "x"); os.WriteFile("f", nil, 0o600)`, false},
+		{"write first", `os.WriteFile("f", nil, 0o600); guardCp(cl, st, hosts, "r", "x", false, false)`, true},
+	}
+	for _, c := range cases {
+		af, err := parser.ParseFile(token.NewFileSet(), "x.go", "package cli\nfunc f() {\n"+c.body+"\n}\n", 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		fd := af.Decls[0].(*ast.FuncDecl)
+		if got := writesBeforeCheck(fd); got != c.want {
+			t.Errorf("%s: writesBeforeCheck = %v, want %v", c.name, got, c.want)
 		}
 	}
 }

@@ -92,6 +92,9 @@ var storageShapeCases = [][]string{
 // type change is a breaking change; an addition only needs
 //
 //	go test ./internal/cli -run TestOutputShapes -update-shapes
+//
+// A field name removed from the file that way still fails TestContractNumber
+// (contract_test.go) until out.Contract moves.
 func TestOutputShapes(t *testing.T) {
 	setHome(t, t.TempDir())
 	t.Setenv("KOMANDO_VAULT_PASS", "test")
