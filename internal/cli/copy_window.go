@@ -24,8 +24,8 @@ import (
 // script: a list cut short could leave out the file that matters. exclude
 // is sync's --exclude.
 func noteUpload(cl *call, local string, exclude []string) error {
-	if !cl.caller().IsAgent() {
-		return nil
+	if !cl.caller().IsAgent() || local == "-" {
+		return nil // `-` is stdin: no file to show, the stream is checked as it is read
 	}
 	local = inventory.ExpandHome(local)
 	fi, err := os.Stat(local)

@@ -75,6 +75,7 @@ check "a link signed for an address works there" True "$($K host ssh exec bastio
 # system modules
 check "pkg-upgradable" True "$($K snippet exec pkg-upgradable direct | ok)"
 check "pkg-security" True "$($K snippet exec pkg-security direct | ok)"
+q $K host ssh exec direct --sudo -- apt-get update -q
 q $K host ssh exec direct --sudo -- apt-get install -y tree
 check "package install through exec" tree "$($K host ssh exec direct -- 'command -v tree >/dev/null && echo tree' | jget 'd["data"]["results"][0]["stdout"].strip()')"
 q $K host ssh exec direct --sudo -- apt-get remove -y tree

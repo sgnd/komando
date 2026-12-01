@@ -31,12 +31,12 @@ echo data >"$TMP/$D.obj"
 check "storage upload --dry-run" "True no" "$(dry copy "$TMP/$D.obj" "files-sftp:$D.obj") $(nat sftp sh -c "[ -e /home/deploy/uploads/$D.obj ] && echo yes || echo no")"
 
 # packages
-check "pkg install --dry-run" "True no" "$(dry pkg install direct sl) $(nat direct sh -c "dpkg -s sl >/dev/null 2>&1 && echo yes || echo no")"
+check "package install through exec --dry-run" "True no" "$(dry host ssh exec direct --sudo -- apt-get install -y sl) $(nat direct sh -c "dpkg -s sl >/dev/null 2>&1 && echo yes || echo no")"
 fi
 
 if in_area swarm; then
 # docker and clusters
-check "docker stop --dry-run" True "$(dry docker stop swarm1 nothing-runs-here)"
+check "docker stop through exec --dry-run" True "$(dry host ssh exec swarm1 -- docker stop nothing-runs-here)"
 fi
 
 if in_area data; then

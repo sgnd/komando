@@ -26,11 +26,12 @@ q $K credential key remove t-fixops-k
 set +e
 $K host ssh exec direct --sudo -- apt-get remove -y openssh-server >/dev/null; check "removing an essential package is blocked" 6 $?
 set -e
+q $K host ssh exec direct --sudo -- apt-get update -q
 q $K host ssh exec direct --sudo -- apt-get install -y tree
 check "exec installs a package" tree "$($K host ssh exec direct -- 'command -v tree >/dev/null && echo tree' | jget "${r0}[\"stdout\"].strip()")"
 q $K host ssh exec direct --sudo -- apt-get remove -y tree
 check "exec removes a package" gone "$($K host ssh exec direct -- 'command -v tree >/dev/null || echo gone' | jget "${r0}[\"stdout\"].strip()")"
-q $K host ssh exec swarm1 --sudo -- apk add tree
+q $K host ssh exec swarm1 --sudo -- apk add --no-cache tree
 check "exec installs a package on Alpine" tree "$($K host ssh exec swarm1 -- 'command -v tree >/dev/null && echo tree' | jget "${r0}[\"stdout\"].strip()")"
 q $K host ssh exec swarm1 --sudo -- apk del tree
 check "pkg-upgradable lists rows" True "$($K snippet exec pkg-upgradable direct | jget "isinstance(${r0}['result']['packages'], list)")"
@@ -60,9 +61,7 @@ set +e
 O=$(tty 'wrong\n' host ssh exec swarm1 -- docker system prune -f); RC=$?
 check "person: docker system prune through exec asks for the server's name" 1 "$(grep -c 'Type the name swarm1 to continue' <<<"$O")"
 check "person: docker system prune through exec never asks a bare yes" 0 "$(grep -c 'Type yes' <<<"$O")"
-check "person: docker prune asks for the server's name" 1 "$(grep -c 'Type the name swarm1 to continue' <<<"$O")"
-check "person: docker prune never asks a bare yes" 0 "$(grep -c 'Type yes' <<<"$O")"
-check "person: a wrong name stops docker prune (6)" 6 "$RC"
+check "person: a wrong name stops docker system prune through exec (6)" 6 "$RC"
 O=$(tty 'wrong\n' host ssh exec direct --sudo -- apt-get remove -y openssh-server); RC=$?
 check "person: removing an essential package asks for the server's name" 1 "$(grep -c 'Type the name direct to continue' <<<"$O")"
 check "person: a wrong name keeps the package (6)" "6 kept" "$RC $($K host ssh exec direct -- 'test -x /usr/sbin/sshd && echo kept' | jget "${r0}[\"stdout\"].strip()")"

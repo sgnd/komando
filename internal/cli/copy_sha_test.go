@@ -151,3 +151,28 @@ func TestUploadAgentWithoutWindowRecordRefuses(t *testing.T) {
 		t.Fatalf("want FILE_CHANGED, got %v", err)
 	}
 }
+
+// An agent's upload from stdin (`copy - SERVER:PATH`) has no local file to
+// show in the window: `-` is not a path, so noteUpload must not look for
+// one. Before, it answered PATH_NOT_FOUND, and an agent could not send
+// anything from stdin to a server.
+func TestUploadFromStdinNamesNoLocalFileToAgent(t *testing.T) {
+	setHome(t, t.TempDir())
+	setCallerEnv(t, "CLAUDECODE", "1")
+	t.Cleanup(func() { tcl.body = nil; tcl.out.Reset() })
+	wd, _ := os.Getwd()
+	t.Cleanup(func() { os.Chdir(wd) })
+	if err := os.Chdir(t.TempDir()); err != nil {
+		t.Fatal(err)
+	}
+	if err := noteUpload(tcl, "-", nil); err != nil {
+		t.Fatalf("noteUpload for stdin (-): %v", err)
+	}
+	if tcl.body != nil {
+		t.Errorf("a window body was recorded for stdin: %+v", tcl.body)
+	}
+	// the same call for a path that does not exist still stops
+	if err := noteUpload(tcl, "no-such-file", nil); err == nil {
+		t.Error("a missing local file did not stop")
+	}
+}

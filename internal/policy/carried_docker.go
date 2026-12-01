@@ -9,7 +9,7 @@ import (
 )
 
 // Docker's own rating, as `cluster swarm raw` rates a docker command
-// (internal/cli/docker.go classifyDocker, classifyCompose, runEscapesHost).
+// (internal/cli/snippet_docker.go classifyDocker, classifyCompose, runEscapesHost).
 // The same words through exec stop on the same condition.
 // TestDockerRatingMatchesSwarmRaw in internal/cli keeps the two equal.
 

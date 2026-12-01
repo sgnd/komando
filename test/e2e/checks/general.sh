@@ -5,7 +5,7 @@
 # shellcheck disable=SC2069 # on purpose: stderr to the pipe, stdout dropped
 stderr_of() { "$@" 2>&1 >/dev/null || true; }
 said() { case "$1" in *"$2"*) echo True ;; *) echo False ;; esac; }
-check "missing args name the usage line" True "$($K copy direct | jget '"usage: komando cp SRC DST" in d["error"]["message"]' || true)"
+check "missing args name the usage line" True "$($K import | jget '"usage: komando import SOURCE [FILE]" in d["error"]["message"]' || true)"
 check "-o text applies to usage errors" True "$(said "$(stderr_of $K copy direct -o text)" '(code USAGE')"
 set +e; $K host lst >/dev/null 2>&1; check "unknown subcommand fails" 2 $?; set -e
 check "unknown subcommand suggests" True "$($K host ssh remov direct | jget '"did you mean remove" in d["error"]["message"]' || true)"
