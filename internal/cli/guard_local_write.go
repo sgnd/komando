@@ -581,9 +581,14 @@ func gitWrites(args []string) (files, dirs []int) {
 	}
 	switch {
 	case sub == "clone":
-		if o := ops("-o --origin -b --branch -u --upload-pack --reference --separate-git-dir --depth -c --config"); len(o) > 1 {
-			dirs = append(dirs, o[len(o)-1])
+		// git takes clone's options after the folder too, and every word
+		// after the address may be the folder: the value of an option
+		// this list misses is read as one more
+		if o := ops(gitCloneValued); len(o) > 1 {
+			dirs = append(dirs, o[1:]...)
 		}
+	case sub == "init": // the -C folder, or the folder named after it
+		dirs = append(append(dirs, tree...), ops("--template --separate-git-dir -b --initial-branch --object-format --ref-format")...)
 	case sub == "worktree" && len(rest) > 0 && (rest[0] == "add" || rest[0] == "move" || rest[0] == "remove"):
 		o := ops("-b -B --reason")
 		if rest[0] == "add" && len(o) > 2 {
@@ -610,6 +615,11 @@ func gitWrites(args []string) (files, dirs []int) {
 	}
 	return files, dirs
 }
+
+// gitCloneValued are git clone's options that take the next word (git
+// 2.56).
+const gitCloneValued = "-o --origin -b --branch -u --upload-pack --reference --reference-if-able --separate-git-dir --depth " +
+	"--shallow-since --shallow-exclude -c --config --template -j --jobs --filter --server-option --bundle-uri --ref-format --revision"
 
 // gitFolders are the folders git's -C words lead to from cwd, one for each
 // value they may have (git -C "$repo" in a loop): lostDir when one is not
