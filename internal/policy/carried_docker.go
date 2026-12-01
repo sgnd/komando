@@ -8,11 +8,10 @@ import (
 	"strings"
 )
 
-// Docker's own rating, as the docker area rates `docker raw` and `docker
-// compose` (internal/cli/docker.go classifyDocker, classifyCompose,
-// runEscapesHost). The same words through exec stop on the same
-// condition. TestDockerRatingMatchesDockerArea in internal/cli keeps the
-// two equal while the docker area exists.
+// Docker's own rating, as `cluster swarm raw` rates a docker command
+// (internal/cli/docker.go classifyDocker, classifyCompose, runEscapesHost).
+// The same words through exec stop on the same condition.
+// TestDockerRatingMatchesSwarmRaw in internal/cli keeps the two equal.
 
 // dockerGlobalValued are docker's options before the verb, and whether each takes a value.
 var dockerGlobalValued = map[string]bool{

@@ -14,6 +14,7 @@ import (
 	"testing"
 
 	"github.com/sgnd/komando/internal/capability"
+	"github.com/sgnd/komando/internal/driver"
 	"github.com/sgnd/komando/internal/out"
 	"github.com/sgnd/komando/internal/policy"
 	"github.com/sgnd/komando/internal/snippet"
@@ -236,16 +237,16 @@ var removedRatings = map[string]capability.Tier{
 	"docker rm":              capability.Change,
 	"docker start":           capability.Change,
 	"docker stop":            capability.Change,
-	// the commands the cut of v0.18.0 removed, which only read (a snippet
-	// with options is found by its command words: "facts --only a,b" by "facts")
+	// the commands the cut of v0.18.0 removed, which only read
 	"cluster helm list":   capability.Read,
 	"cluster helm status": capability.Read,
 	"db info":             capability.Read,
 	"db schema":           capability.Read,
 	"facts":               capability.Read,
-	"logs":                capability.Read,
-	"svc list":            capability.Read,
-	"svc status":          capability.Read,
+	"logs --unit":         capability.Read,
+	"facts --only " + strings.Join(factsOnlyAll, ","): capability.Read,
+	"svc list":   capability.Read,
+	"svc status": capability.Read,
 }
 
 // refreshesFirst says whether a text asks the package index to be refreshed
@@ -268,12 +269,17 @@ func notWeaker(b snippet.Builtin) string {
 		return fmt.Sprintf("is %v; this line is a read by its written rule (3.1 or 3.8)", b.Tier)
 	}
 	if n > 0 && slices.Contains(removedIDs, strings.Join(words[:n], ".")) {
-		// a removed command with no floor written is refused: the next
-		// removal must write its tiers here, or its snippets could weaken
-		want, ok := removedRatings[b.Replaces]
-		if !ok {
-			want, ok = removedRatings[strings.Join(words[:n], " ")]
+		// a flag the exact line does not name gets no floor of the bare command
+		flagged := production("docker-ps")
+		flagged.Replaces = "docker ps --all"
+		if why := notWeaker(flagged); !strings.Contains(why, "no floor") {
+			t.Errorf("a snippet replacing a flagged removed line with no entry passed: %q", why)
 		}
+		// a removed command with no floor written is refused: the next
+		// removal must write its tiers here, or its snippets could weaken.
+		// The line is looked up as it is, flags included: a flag can raise
+		// the tier (--refresh), so the command words alone are no floor.
+		want, ok := removedRatings[b.Replaces]
 		switch {
 		case !ok:
 			return fmt.Sprintf("replaces the removed %q, which has no floor in removedRatings", b.Replaces)
@@ -322,18 +328,23 @@ var (
 	callSep = regexp.MustCompile(`\|\||&&|;|\||\n`)
 )
 
-// dockerChange is a docker call that changes something: the verbs docker
-// has for starting, stopping, removing, pulling or building, and the
-// prune of each object. A Read text holds none of them.
-var dockerChange = regexp.MustCompile(`(^|[\s;&|(])docker((\s+(-H|--host|-c|--context|--config|-l|--log-level|--tlscacert|--tlscert|--tlskey)(\s+|=)\S+)|(\s+-\S+))*\s+(` +
-	`(rm|rmi|kill|stop|start|restart|pause|unpause|prune|pull|push|run|exec|create|build|commit|cp|tag|load|save|import|update|rename|attach|login|logout|compose|swarm|service|stack|plugin)` +
-	`|((container|image|volume|network|builder|system|buildx)\s+(rm|prune|create|pull|push|build|stop|start|restart|kill|run|exec|connect|disconnect)))\b`)
-
-// dockerChangeCall says which call of a text changes docker, or "".
+// dockerChangeCall says which call of a text changes docker, or "": every
+// docker call is rated by classifyDocker, the rating of the product itself,
+// and anything above Read counts (so a verb nobody listed is a change).
 func dockerChangeCall(text string) string {
 	for _, call := range callSep.Split(text, -1) {
-		if dockerChange.MatchString(call) {
-			return strings.TrimSpace(call)
+		f := strings.Fields(call)
+		for i, w := range f {
+			if strings.TrimLeft(w, "$(`") != "docker" {
+				continue
+			}
+			args := make([]string, 0, len(f)-i)
+			for _, a := range f[i+1:] {
+				args = append(args, strings.Trim(a, ")`\"'"))
+			}
+			if classifyDocker(args) != driver.RiskRead {
+				return strings.TrimSpace(call)
+			}
 		}
 	}
 	return ""
@@ -393,7 +404,11 @@ func TestSnippetNotWeaker(t *testing.T) {
 		}
 	}
 	for _, text := range []string{"docker rm -f $(docker ps -aq)", "docker ps && docker system prune -f", "docker container prune -f",
-		"docker ps -q | xargs -r docker restart", "docker -H ssh://x run busybox true", "docker compose up -d"} {
+		"docker ps -q | xargs -r docker restart", "docker -H ssh://x run busybox true", "docker compose up -d",
+		"docker node rm n2", "docker node update --label-add a=b n2", "docker secret rm s", "docker config rm c", "docker context use x",
+		"docker trust sign img:1", "docker manifest push img:1", "docker image tag a b", "docker image load -i x.tar", "docker image import x.tar",
+		"docker container update --restart no web", "docker container rename a b", "docker container pause web", "docker container commit web img",
+		"docker container cp web:/x /tmp/x", "echo $(docker rm web)", "docker network create n"} {
 		b := production("docker-ps")
 		b.Text = map[snippet.Family]string{snippet.Unix: text}
 		if notWeaker(b) == "" {

@@ -36,6 +36,8 @@ func TestClassifyDockerGlobalFlags(t *testing.T) {
 		"exec c ls":                             driver.RiskDestructive,
 		"logs web":                              driver.RiskRead,
 		"service logs web":                      driver.RiskRead,
+		"builder du":                            driver.RiskRead,
+		"system df":                             driver.RiskRead,
 	} {
 		if got := classifyDocker(strings.Fields(cmd)); got != want {
 			t.Errorf("docker %s: %v, want %v", cmd, got, want)
