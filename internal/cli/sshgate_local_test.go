@@ -28,25 +28,25 @@ func TestGateUnresolvedTargetRefused(t *testing.T) {
 	}
 	const R = "SSH_GATE_REFUSED"
 	for line, want := range map[string]string{
-		"logs nosuch.example":                 R, // does not resolve
-		"logs web.example":                    R, // resolves, not to this computer
-		"logs NoSuch.Example.":                R, // mixed case, trailing dot
-		"logs Web.Example.":                   R,
-		"logs 'fe80::1%en0'":                  R, // an IPv6 zone that is no loopback
-		"fs cat nosuch.example /etc/hostname": R,
-		"cache get nosuchconn a":              R,
-		"cluster get nosuchconn pods":         R,
-		"logs web,nosuch.example":             R, // one unknown part is enough
-		"logs loop.example":                   R, // resolves to this computer: as before
-		"logs localhost":                      R,
-		"logs LocalHost.":                     R,
-		"logs 127.0.0.1":                      R,
-		"logs '::1'":                          R,
-		"logs '[::1]:22'":                     R,
-		"logs 'fe80::1%lo0'":                  R,
-		"logs web":                            "", // in the inventory, elsewhere
-		"logs Web":                            "",
-		"fs cat web /etc/hostname":            "",
+		"host ssh exec nosuch.example --read-only -- uptime":     R, // does not resolve
+		"host ssh exec web.example --read-only -- uptime":        R, // resolves, not to this computer
+		"host ssh exec NoSuch.Example. --read-only -- uptime":    R, // mixed case, trailing dot
+		"host ssh exec Web.Example. --read-only -- uptime":       R,
+		"host ssh exec 'fe80::1%en0' --read-only -- uptime":      R, // an IPv6 zone that is no loopback
+		"fs cat nosuch.example /etc/hostname":                    R,
+		"cache get nosuchconn a":                                 R,
+		"cluster get nosuchconn pods":                            R,
+		"host ssh exec web,nosuch.example --read-only -- uptime": R, // one unknown part is enough
+		"host ssh exec loop.example --read-only -- uptime":       R, // resolves to this computer: as before
+		"host ssh exec localhost --read-only -- uptime":          R,
+		"host ssh exec LocalHost. --read-only -- uptime":         R,
+		"host ssh exec 127.0.0.1 --read-only -- uptime":          R,
+		"host ssh exec '::1' --read-only -- uptime":              R,
+		"host ssh exec '[::1]:22' --read-only -- uptime":         R,
+		"host ssh exec 'fe80::1%lo0' --read-only -- uptime":      R,
+		"host ssh exec web --read-only -- uptime":                "", // in the inventory, elsewhere
+		"host ssh exec Web --read-only -- uptime":                "",
+		"fs cat web /etc/hostname":                               "",
 	} {
 		for _, readOnly := range []bool{true, false} {
 			if got := gateAnswer(t, line, readOnly); got != want {
@@ -54,12 +54,12 @@ func TestGateUnresolvedTargetRefused(t *testing.T) {
 			}
 		}
 	}
-	words, err := gateWords("logs nosuch.example")
+	words, err := gateWords("host ssh exec nosuch.example --read-only -- uptime")
 	if err != nil {
 		t.Fatal(err)
 	}
 	if _, _, e := gateCheck(words, gateKey{readOnly: true}); e == nil || !strings.Contains(e.Message, `the gate cannot tell where "nosuch.example" is`) {
-		t.Errorf("logs nosuch.example: %+v", e)
+		t.Errorf("host ssh exec nosuch.example: %+v", e)
 	}
 }
 
