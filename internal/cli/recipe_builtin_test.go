@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"maps"
 	"os"
+	"path"
 	"path/filepath"
 	"regexp"
 	"slices"
@@ -324,31 +325,42 @@ var (
 
 // dockerChangeCall says which call of a text changes docker, or "": every
 // docker call is rated by classifyDocker, the rating of the product itself,
-// and anything above Read counts (so a verb nobody listed is a change). The
-// word docker is a call where a command can start: first in the call, or
-// after a wrapper (xargs, sudo, exec, env, nice, a keyword) and its options;
-// `grep docker x` and `command -v docker` only name it.
+// and anything above Read counts (so a verb nobody listed is a change). It
+// fails closed: every word that is docker (also by a path, /usr/bin/docker,
+// or as docker-compose) is a call wherever it stands, behind sudo -u root,
+// nice -n 10, FOO=1, timeout 5, xargs -n 1 or sh -c '...'. Only a word that
+// names docker without running it is left out: after grep, which, type,
+// after command -v, and in the words of a for list, echo or printf.
 func dockerChangeCall(text string) string {
-	wrappers := []string{"xargs", "sudo", "exec", "env", "nice", "time", "then", "do", "else", "if", "!", "{", "command", "builtin"}
 	for _, call := range callSep.Split(text, -1) {
 		f := strings.Fields(call)
-		for i, w := range f {
-			if strings.TrimLeft(w, "$(`") != "docker" {
+		for i, raw := range f {
+			// a list of words (for b in curl docker ...) and a message only
+			// name docker; a substitution inside them still runs it
+			if len(f) > 0 && slices.Contains([]string{"for", "echo", "printf"}, f[0]) && !strings.HasPrefix(raw, "$(") && !strings.HasPrefix(raw, "`") {
+				continue
+			}
+			w := strings.Trim(raw, "$(`\"'")
+			compose := path.Base(w) == "docker-compose"
+			if path.Base(w) != "docker" && !compose {
 				continue
 			}
 			j := i - 1
 			for j >= 0 && strings.HasPrefix(f[j], "-") {
 				j--
 			}
-			if w == "docker" && j >= 0 && !slices.Contains(wrappers, f[j]) {
-				continue // an argument of another command
+			if j >= 0 && slices.Contains([]string{"grep", "egrep", "fgrep", "which", "type"}, f[j]) {
+				continue // a name searched for
 			}
-			if j < i-1 && j >= 0 && f[j] == "command" {
+			if j >= 0 && j < i-1 && f[j] == "command" && (f[j+1] == "-v" || f[j+1] == "-V") {
 				continue // command -v docker: a lookup
 			}
 			args := make([]string, 0, len(f)-i)
+			if compose {
+				args = append(args, "compose")
+			}
 			for _, a := range f[i+1:] {
-				args = append(args, strings.Trim(a, ")`\"'"))
+				args = append(args, strings.Trim(a, ")`\"';"))
 			}
 			if classifyDocker(args) != driver.RiskRead {
 				return strings.TrimSpace(call)
