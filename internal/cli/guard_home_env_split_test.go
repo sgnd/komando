@@ -139,3 +139,24 @@ func TestGuardLoginFlagAfterOtherShellOptions(t *testing.T) {
 	}, true)
 	checkLines(t, home, home, []string{"HOME=/tmp/x bash script.sh -l"}, false)
 }
+
+// env's other options that take a value (-C DIR, -a NAME, -P PATH) are not
+// split strings: the text after them is not run as words, and the agent
+// variables changed later on the same env line are still found.
+func TestGuardAgentVarsAfterEnvValueOption(t *testing.T) {
+	for _, line := range []string{
+		"env -C /tmp -u CLAUDECODE komando list",
+		"env -a name -u CLAUDECODE komando list",
+		"env -P /usr/bin -u CLAUDECODE komando list",
+		"env -C /tmp -i komando list",
+	} {
+		if d := checkAgentVars(shellWords(line), 0); !d.Deny {
+			t.Errorf("%s: want a refusal of the changed agent variables", line)
+		}
+	}
+	for _, line := range []string{"env -C /tmp komando list", "env -a name komando list"} {
+		if d := checkAgentVars(shellWords(line), 0); d.Deny {
+			t.Errorf("%s: want it allowed, got %q", line, d.Reason)
+		}
+	}
+}
