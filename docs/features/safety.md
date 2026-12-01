@@ -291,8 +291,14 @@ release says it is closed:
   docker's folder, the GitHub CLI's folder).
 - A hard link to a protected file is not always read as that file.
 - Command lines that go through a shell start file, through a `sudo` form the
-  guard does not read, or through a word that is only put together while the
-  line runs are not all stopped.
+  guard does not read (a program given by a command's output, a shell fed by
+  its input), through `su` or `pkexec`, or through a word that is only put
+  together while the line runs are not all stopped.
+- After a directory command whose folder the guard cannot know, a recursive
+  `grep` or `rg` whose folder is a variable or a command's output, a redirect
+  on a compound command or inside a loop, `find ... -exec` and a file of a
+  folder that runs at login written from inside that folder's parent are not
+  read as the plain forms are.
 - The ways to reach git's settings other than its global or system option
   written out in full, or its file option naming such a file (an abbreviated
   option, `GIT_CONFIG`, `GIT_CONFIG_GLOBAL`, `GIT_DIR`), a gh alias whose
@@ -302,7 +308,13 @@ release says it is closed:
   here-string) is not read from the folder the line moved to; `bash -c` text
   is. A shell started with an option that names a start file to run, and a
   here-document that a line writes to a file and runs by another spelling of
-  the file's name, are not read.
+  the file's name, are not read. `HOME` or `ENV` set in front of `bash -c`
+  for a shell that its text starts, the value of `-o`, `+o` or `-O` before
+  `-i` or `-l`, and `csh` and `tcsh` (not read as shells) are not read
+  either.
+- On Linux, a folder on a file system that ignores case (ext4 with casefold)
+  is read in the case it is written: `~/.SSH` is not read as `~/.ssh`. On
+  macOS and Windows every case is read.
 - In zsh with extended globbing on in the user's start file, `#`, `~` and `^`
   in a word are not read as globs.
 - `copy -r` from a server or conn without `--overwrite`, and `copy --sync`

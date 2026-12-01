@@ -22,7 +22,7 @@ its highlights; the sections below them give the details. Versions follow
 
 ### Changed
 
-- The mutation workflow (`.github/workflows/mutation.yml`) takes a `timeout` input, the seconds one mutant may take before it counts as a Timeout (a whole number from 1 to 3600; the default stays 120), so a dispatch can repeat the mutants that ran out of time.
+- The mutation workflow (`.github/workflows/mutation.yml`) takes a `timeout` input, the seconds one mutant may take before it counts as a Timeout (a whole number from 1 to 3600; the default stays 120), so a dispatch can repeat the mutants that ran out of time. When the tests of a family fail before any mutation, `scripts/mutation.sh` now prints the last 40 lines of that run, so the failure explains itself.
 - More tests of the guard: how it reads paths, links, globs and `~` words, the folder a command moves to, the options of `cp`, `mv`, `tar`, `git` and others, the hook's refusals, and the calls each agent harness sends. This item changes tests only.
 
 ### Security
@@ -34,7 +34,7 @@ its highlights; the sections below them give the details. Versions follow
 - The agent guard keeps komando's run folder (the approval window's files, its lock and a restore's checked copy) from an agent's reads and writes, in the place each system has it and also in the places a variable of the shell would name (komando's own run folder is not moved by a variable, see Fixed below).
 - The agent guard checks the file tools of Cursor and Gemini CLI that change or remove a file as writes, so an agent's hook settings and hook scripts are kept from them as from the other agents' tools.
 - The agent guard reads a redirect that writes even when noclobber is set (`>|`, and zsh's `>!`, `>>|`, `&>|` and `>&|`) as a write, as it reads `>` and `>>`: the file it names is checked like every other file a line writes.
-- After a directory command whose folder it cannot know (`cd "$(...)"`, `popd`), the agent guard also refuses a bare protected name read through a pattern option (`grep -e PATTERN`, `sed -e SCRIPT`), a file option (`grep -f FILE`), an input redirect or a here-string, or by more reading programs (`paste`, `rev`, `fold`, `pr`, `dd if=`, `tar` and others). It refuses a recursive `grep` or `rg` that names no folder, and a bare name written there of a file that runs at the next login or ssh session: ssh's `authorized_keys`, `authorized_keys2`, `rc` and `environment`, a shell start file (`.zshenv`, `.bashrc` and the like) or `.gitconfig`. Reading `authorized_keys` and `authorized_keys2` is refused there too, as for any protected name; reading the others stays open. [Safety](docs/features/safety.md#limits) describes the rule.
+- After a directory command whose folder it cannot know (`cd "$(...)"`, `popd`), the agent guard also refuses a bare protected name read through a pattern option (`grep -e PATTERN`, `sed -e SCRIPT`), a file option (`grep -f FILE`), an input redirect or a here-string, or by more reading programs (`paste`, `rev`, `fold`, `pr`, `dd if=`, `tar` and others). It refuses a recursive `grep` or `rg` that names no folder (to read a pipe there, give `-`), and a bare name written there of a file that runs at the next login or ssh session: ssh's `authorized_keys`, `authorized_keys2`, `rc` and `environment`, a shell start file (`.zshenv`, `.bashrc` and the like) or `.gitconfig`. Reading `authorized_keys` and `authorized_keys2` is refused there too, as for any protected name; reading the others stays open. [Safety](docs/features/safety.md#limits) describes the rule.
 
 ### Fixed
 
@@ -60,9 +60,10 @@ its highlights; the sections below them give the details. Versions follow
 ### Known issues
 
 - A recursive read aimed directly at a credential folder (the ssh folder, docker's folder, the GitHub CLI's folder) is not stopped.
+- After a directory command whose folder the guard cannot know, a recursive `grep` or `rg` whose folder is a variable or a command's output, a redirect on a compound command or inside a loop, `find ... -exec` and a file of a folder that runs at login written from inside that folder's parent are not read as the plain forms are.
 - Other ways to reach git's settings than `--global`, `--system` and `--file` written out in full (an abbreviated option, `GIT_CONFIG`, `GIT_CONFIG_GLOBAL` or `GIT_DIR` on the line) are not read as a write to git's settings. `gh alias set NAME -` (the expansion comes from the input) and a LaunchAgents file written by `defaults write` are not read as writes either.
 - A relative name in text that a line pipes or hands to a shell (`| sh`, a here-string) is not read from the folder the line moved to; text given with `bash -c` is. A file whose name the guard does not know can be read that way.
-- A shell started with an option that names a start file to run (`bash --rcfile`, `bash --init-file`, fish's `-C`) runs it unseen. The guard refuses `ZDOTDIR`, `BASH_ENV`, `ENV` for an interactive shell and a moved `HOME`, not these. A quoted here-document that a line writes to a file and then runs by another spelling of that file's name is not read either.
+- A shell started with an option that names a start file to run (`bash --rcfile`, `bash --init-file`, fish's `-C`) runs it unseen. The guard refuses `ZDOTDIR`, `BASH_ENV`, `ENV` for an interactive shell and a moved `HOME`, not these. `HOME` or `ENV` set in front of `bash -c` for a shell that its text starts, the value of `-o`, `+o` or `-O` before `-i` or `-l`, and `csh` and `tcsh` (not read as shells) are not read either. A quoted here-document that a line writes to a file and then runs by another spelling of that file's name is not read either.
 - In zsh with extended globbing on in the user's start file, a `#`, `~` or `^` in a word is not read as a glob.
 - A word that ends in `/komando` (a `gh api` path, a URL, a folder that does not exist) on a line that also holds a variable or a command output is refused, and so is `gh ... -R OWNER/komando` behind a `$(...)`. Write the words out in full.
 - `copy -r` from a server or conn without `--overwrite`, and `copy --sync` without `--delete`, can replace a local file on macOS or Windows whose name differs from the source's only by case or accent spelling. `--delete`, and a source with two such names, are handled (see Fixed).
@@ -70,7 +71,9 @@ its highlights; the sections below them give the details. Versions follow
 - Program text an agent gives to an interpreter on the command line (`python3 -c`, `perl -e`, `node -e`), and a script an agent writes and then runs, are not read as a write; only code that names komando, an agent's hook settings or the variable that moves an agent's settings folder is refused.
 - The commands that print a stored token (`gh auth token`, `git credential fill`, `kubectl config view --raw` and the like) are not stopped.
 - A hard link to a protected file is not always read as that file.
-- Command lines that go through a shell start file, through a `sudo` form the guard does not read, or through a word that is only put together while the line runs are not all stopped.
+- Command lines that go through a shell start file, through a `sudo` form the guard does not read (a program given by a command's output, a shell fed by its input), through `su` or `pkexec`, or through a word that is only put together while the line runs are not all stopped.
+- On Linux, a folder on a file system that ignores case (ext4 with casefold) is read in the case it is written: `~/.SSH` is not read as `~/.ssh`. On macOS and Windows every case is read.
+- Three tests depend on the speed of the computer (the work bound of the guard's text reader and of the policy reader, and the terminal's restore on a signal) and can fail on a busy one; run them again.
 - `komando fs` (files on servers) still answers in v0.18.x. v0.19.0 removes it, with every caller, doc and test; a removal is a breaking change and does not come in a patch.
 - `komando pkg` (packages on servers) still answers in v0.18.x. v0.19.0 removes it, with every caller, doc and test.
 - `komando docker` still answers in v0.18.x. v0.19.0 removes it, with every caller, doc and test.
