@@ -5,6 +5,15 @@
 #   scripts/mutation.sh FILE...          only these files (paths from the repo root)
 #   MUTATION_FAMILY=guard-1 scripts/mutation.sh   only the files of one line of targets.txt
 #                                        (the CI workflow mutation.yml runs one job per line)
+#   MUTATION_PLAN=1 scripts/mutation.sh  print FAMILY, mutation slugs and file of every entry, then stop
+#                                        (needs neither mewt, jq, go nor a scratch copy; TestMutationPlan runs it)
+#
+# A line of targets.txt may end with a fifth field, the mutation slugs of that line (for example
+# IF or ER,NR). The line then runs only those slugs on its files, so one big file can be split over
+# several lines (every slug on exactly one line: TestMutationCoverage). Without the field a line runs
+# every slug of MUTATION_SLUGS. A run that has lines with different slugs makes one mewt run, config
+# (mewt-SLUGS.toml) and database (mewt-SLUGS.sqlite) for each set; a run with one set keeps mewt.toml and
+# mewt.sqlite.
 #
 # A mutant that no test kills is a survivor. A survivor that is not listed in
 # test/mutation/accepted.txt fails the run (exit 1). The tool is mewt
@@ -14,11 +23,13 @@
 #   MUTATION_DIR    scratch copy of the tree (default: a new folder under $TMPDIR; kept)
 #   MUTATION_OUT    survivors file (default: dist/mutation-survivors.tsv)
 #   MUTATION_SLUGS  mutation slugs to run (default ER,IF,IT,NR: every statement replaced by an error, every
-#                   condition forced both ways, every negation dropped; CR,DR,BL,LOS,COS are 17000 more mutants)
+#                   condition forced both ways, every negation dropped; CR,DR,BL,LOS,COS are 17000 more mutants).
+#                   When set, it replaces the fifth field of every line.
 #   MUTATION_WRAP   command put before the mewt run (for a heavy-run wrapper)
 #   MUTATION_QUIET  1: print counts per file, never a survivor's line or text (CI on a public repo: the list is a
 #                   map of what no test notices; it goes to the artifact only). Sets the mewt log to warn.
 #   MUTATION_FAMILY one family of targets.txt only (default: all)
+#   MUTATION_PLAN   1: print the plan and stop (see above)
 #   MUTATION_TIMEOUT seconds one mutant may take before it counts as a Timeout survivor (default 120)
 set -euo pipefail
 
@@ -26,6 +37,8 @@ ROOT=$(cd "$(dirname "$0")/.." && pwd)
 cd "$ROOT"
 
 SLUGS=${MUTATION_SLUGS:-ER,IF,IT,NR}
+OVERRIDE=${MUTATION_SLUGS:-}
+PLAN=${MUTATION_PLAN:-}
 OUT=${MUTATION_OUT:-$ROOT/dist/mutation-survivors.tsv}
 ONLY_FAMILY=${MUTATION_FAMILY:-}
 QUIET=${MUTATION_QUIET:-}
@@ -38,9 +51,11 @@ ACCEPTED=test/mutation/accepted.txt
 
 die() { echo "mutation: $*" >&2; exit 2; }
 
-command -v mewt >/dev/null || die "mewt is not on PATH. Install it only after review and the owner's yes (see docs/design/mutation-testing.md)."
-command -v jq >/dev/null || die "jq is not on PATH"
-command -v go >/dev/null || die "go is not on PATH"
+if [ -z "$PLAN" ]; then
+  command -v mewt >/dev/null || die "mewt is not on PATH. Install it only after review and the owner's yes (see docs/design/mutation-testing.md)."
+  command -v jq >/dev/null || die "jq is not on PATH"
+  command -v go >/dev/null || die "go is not on PATH"
+fi
 
 # One regex of the Test functions in the test files of a family, for go test -run.
 test_regex() {
@@ -51,29 +66,25 @@ test_regex() {
   printf '^(%s)$' "$names"
 }
 
-# targets.txt: FAMILY|SOURCE GLOB|TEST FILE GLOB|PACKAGE (| and # lines skipped)
+# targets.txt: FAMILY|SOURCE GLOB|TEST FILE GLOB|PACKAGE[|SLUGS] (# lines and empty lines skipped)
 want=" $* "
-SCRATCH=${MUTATION_DIR:-$(mktemp -d "${TMPDIR:-/tmp}/mutation.XXXXXX")}
-mkdir -p "$SCRATCH"
-rsync -a --delete --exclude .git --exclude bin --exclude dist --exclude mewt.sqlite ./ "$SCRATCH/"
+if [ -n "$PLAN" ]; then
+  SCRATCH=$ROOT
+else
+  SCRATCH=${MUTATION_DIR:-$(mktemp -d "${TMPDIR:-/tmp}/mutation.XXXXXX")}
+  mkdir -p "$SCRATCH"
+  rsync -a --delete --exclude .git --exclude bin --exclude dist --exclude mewt.sqlite --exclude 'mewt-*.sqlite' ./ "$SCRATCH/"
+fi
 
-CONF="$SCRATCH/mewt.toml"
-{
-  echo 'db = "mewt.sqlite"'
-  echo '[log]'
-  echo "level = \"$LOGLEVEL\""
-  echo '[run]'
-  printf 'mutations = ['
-  echo "$SLUGS" | awk -F, '{for(i=1;i<=NF;i++){printf "%s\"%s\"", (i>1?", ":""), $i}}'
-  echo ']'
-  echo '[test]'
-  echo "timeout = $TIMEOUT"
-} >"$CONF"
-
-files=()
-while IFS='|' read -r family srcglob testglob pkg; do
+# one entry per file of a line: its slugs, the file and the test command of its line
+E_KINDS=()
+E_FILE=()
+E_CMD=()
+checked='|'
+while IFS='|' read -r family srcglob testglob pkg kinds; do
   case "$family" in ''|'#'*) continue ;; esac
   if [ -n "$ONLY_FAMILY" ] && [ "$family" != "$ONLY_FAMILY" ]; then continue; fi
+  if [ -n "$OVERRIDE" ]; then kinds=$OVERRIDE; else kinds=${kinds:-$SLUGS}; fi
   # shellcheck disable=SC2086
   srcs=$(cd "$SCRATCH" && ls $srcglob 2>/dev/null | grep -v '_test\.go$' || true)
   [ -n "$srcs" ] || die "family $family: no source files for $srcglob"
@@ -83,43 +94,90 @@ while IFS='|' read -r family srcglob testglob pkg; do
     picked="$picked $f"
   done
   [ -n "$picked" ] || continue
+  if [ -n "$PLAN" ]; then
+    for f in $picked; do printf '%s\t%s\t%s\n' "$family" "$kinds" "$f"; done
+    continue
+  fi
   # shellcheck disable=SC2086
   regex=$(cd "$SCRATCH" && test_regex "$(ls $testglob)")
   cmd="go test $pkg -run '$regex' -count=1 -vet=off -timeout 5m"
-  # A red baseline kills every mutant, so check the unmutated code first.
-  (cd "$SCRATCH" && sh -c "$cmd" >/dev/null) || die "family $family: its tests fail without any mutation"
+  # A red baseline kills every mutant, so check the unmutated code first (once per test command: the
+  # lines of a split file share it).
+  case "$checked" in
+    *"|$cmd|"*) ;;
+    *)
+      (cd "$SCRATCH" && sh -c "$cmd" >/dev/null) || die "family $family: its tests fail without any mutation"
+      checked="$checked$cmd|"
+      ;;
+  esac
   for f in $picked; do
-    {
-      echo '[[per_target]]'
-      echo "glob = \"$f\""
-      echo "test.cmd = \"$(printf '%s' "$cmd" | sed 's/\\/\\\\/g; s/"/\\"/g')\""
-    } >>"$CONF"
-    files+=("$f")
+    E_KINDS+=("$kinds")
+    E_FILE+=("$f")
+    E_CMD+=("$cmd")
   done
 done <"$TARGETS"
 
-[ "${#files[@]}" -gt 0 ] || die "no file selected"
+[ -z "$PLAN" ] || exit 0
+[ "${#E_FILE[@]}" -gt 0 ] || die "no file selected"
+
+# One mewt run for each distinct set of slugs.
+groups=
+for ((i = 0; i < ${#E_FILE[@]}; i++)); do
+  case " $groups " in *" ${E_KINDS[$i]} "*) ;; *) groups="$groups ${E_KINDS[$i]}" ;; esac
+done
+ngroups=$(echo $groups | wc -w | tr -d ' ')
+# the name of a group's config and database: mewt when there is one group (the CI artifact paths), mewt-SLUGS otherwise
+conf_name() { if [ "$ngroups" -eq 1 ]; then echo mewt; else echo "mewt-${1//,/_}"; fi; }
 
 cd "$SCRATCH"
-echo "mutation: ${#files[@]} files, slugs $SLUGS, scratch $SCRATCH" >&2
-# shellcheck disable=SC2086
-$WRAP mewt run --config "$CONF" "${files[@]}"
+RAW="$SCRATCH/survivors-raw.tsv"
+: >"$RAW"
+for g in $groups; do
+  name=$(conf_name "$g")
+  CONF="$SCRATCH/$name.toml"
+  {
+    echo "db = \"$name.sqlite\""
+    echo '[log]'
+    echo "level = \"$LOGLEVEL\""
+    echo '[run]'
+    printf 'mutations = ['
+    echo "$g" | awk -F, '{for(i=1;i<=NF;i++){printf "%s\"%s\"", (i>1?", ":""), $i}}'
+    echo ']'
+    echo '[test]'
+    echo "timeout = $TIMEOUT"
+  } >"$CONF"
+  gfiles=
+  for ((i = 0; i < ${#E_FILE[@]}; i++)); do
+    [ "${E_KINDS[$i]}" = "$g" ] || continue
+    f=${E_FILE[$i]}
+    case " $gfiles " in *" $f "*) continue ;; esac
+    {
+      echo '[[per_target]]'
+      echo "glob = \"$f\""
+      echo "test.cmd = \"$(printf '%s' "${E_CMD[$i]}" | sed 's/\\/\\\\/g; s/"/\\"/g')\""
+    } >>"$CONF"
+    gfiles="$gfiles $f"
+  done
+  echo "mutation: slugs $g: $(echo $gfiles | wc -w | tr -d ' ') files, scratch $SCRATCH, config $name.toml" >&2
+  # shellcheck disable=SC2086
+  $WRAP mewt run --config "$CONF" $gfiles
+  mewt results --config "$CONF" --all --format json |
+    jq -r --arg cfg "$name.toml" '.results[] | select(.outcome.status != "TestFail" and .outcome.status != "Skipped")
+      | [.target.path, (.mutant.line_offset + 1), .mutant.mutation_slug, .outcome.status,
+         (.mutant.old_text | gsub("\n"; "\\n")), (.mutant.new_text | gsub("\n"; "\\n")), .mutant.id, $cfg] | @tsv' >>"$RAW"
+done
 
 mkdir -p "$(dirname "$OUT")"
-mewt results --config "$CONF" --all --format json |
-  jq -r '.results[] | select(.outcome.status != "TestFail" and .outcome.status != "Skipped")
-    | [.target.path, (.mutant.line_offset + 1), .mutant.mutation_slug, .outcome.status,
-       (.mutant.old_text | gsub("\n"; "\\n")), (.mutant.new_text | gsub("\n"; "\\n")), .mutant.id] | @tsv' |
-  sort -t$'\t' -k1,1 -k2,2n >"$OUT"
+sort -t$'\t' -k1,1 -k2,2n -k3,3 "$RAW" >"$OUT"
 
 echo "mutation: survivors written to $OUT" >&2
 
 # accepted.txt: path:line:SLUG<TAB>reason. Anything else that survived fails the run.
 BAD="$SCRATCH/survivors-not-accepted.tsv"
 : >"$BAD"
-while IFS=$'\t' read -r path line slug status old new id; do
+while IFS=$'\t' read -r path line slug status old new id cfg; do
   if grep -q -E "^${path//./\\.}:${line}:${slug}[[:space:]]" "$ROOT/$ACCEPTED" 2>/dev/null; then continue; fi
-  printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$path" "$line" "$slug" "$status" "$old" "$new" "$id" >>"$BAD"
+  printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$path" "$line" "$slug" "$status" "$old" "$new" "$id" "$cfg" >>"$BAD"
 done <"$OUT"
 fail=0
 if [ -s "$BAD" ]; then
@@ -127,7 +185,7 @@ if [ -s "$BAD" ]; then
   if [ -n "$QUIET" ]; then
     cut -f1 "$BAD" | sort | uniq -c | awk '{print "survivors in " $2 ": " $1}'
   else
-    awk -F'\t' '{printf "SURVIVOR %s:%s %s (%s) \047%s\047 -> \047%s\047 (mutant %s)\n", $1, $2, $3, $4, $5, $6, $7}' "$BAD"
+    awk -F'\t' '{printf "SURVIVOR %s:%s %s (%s) \047%s\047 -> \047%s\047 (mutant %s in %s)\n", $1, $2, $3, $4, $5, $6, $7, $8}' "$BAD"
   fi
 fi
 

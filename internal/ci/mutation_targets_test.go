@@ -4,7 +4,9 @@ import (
 	"bufio"
 	"go/build/constraint"
 	"os"
+	"os/exec"
 	"path/filepath"
+	"regexp"
 	"sort"
 	"strings"
 	"testing"
@@ -36,6 +38,12 @@ var mutationPatterns = []string{
 var goosSuffixes = []string{"aix", "android", "darwin", "dragonfly", "freebsd", "illumos", "ios", "js", "linux", "netbsd", "openbsd", "plan9", "solaris", "wasip1", "windows"}
 
 var archs = map[string]bool{"386": true, "amd64": true, "arm": true, "arm64": true, "loong64": true, "mips": true, "mips64": true, "mips64le": true, "mipsle": true, "ppc64": true, "ppc64le": true, "riscv64": true, "s390x": true, "wasm": true}
+
+// mutationKinds are the mutation slugs scripts/mutation.sh runs by default (its
+// MUTATION_SLUGS default). Every file on a line of targets.txt gets each of them
+// exactly once: a line without a fifth field runs all of them, a line with one
+// runs only the slugs it names, so a big file can be split over several lines.
+var mutationKinds = []string{"ER", "IF", "IT", "NR"}
 
 const (
 	mutationTargets    = "test/mutation/targets.txt"
@@ -115,24 +123,48 @@ func builtOnCI(t *testing.T, rel string) bool {
 	return true
 }
 
-// mutationLines reads targets.txt: family -> the source files of its line.
-func mutationLines(t *testing.T) map[string][]string {
+// mutationLine is one line of targets.txt.
+type mutationLine struct {
+	files []string // the source files of the line
+	kinds []string // the mutation slugs of the line (mutationKinds when the fifth field is absent)
+}
+
+// mutationLines reads targets.txt: family -> its line.
+func mutationLines(t *testing.T) map[string]mutationLine {
 	t.Helper()
 	b, err := os.ReadFile(repoPath(mutationTargets))
 	if err != nil {
 		t.Fatal(err)
 	}
-	fams := map[string][]string{}
+	fams := map[string]mutationLine{}
 	for _, l := range strings.Split(string(b), "\n") {
 		if l == "" || strings.HasPrefix(l, "#") {
 			continue
 		}
 		f := strings.Split(l, "|")
-		if len(f) != 4 {
-			t.Fatalf("%s: want FAMILY|SOURCE GLOB|TEST FILE GLOB|GO PACKAGE: %q", mutationTargets, l)
+		if len(f) != 4 && len(f) != 5 {
+			t.Fatalf("%s: want FAMILY|SOURCE GLOB|TEST FILE GLOB|GO PACKAGE[|MUTATION KINDS]: %q", mutationTargets, l)
 		}
 		if _, dup := fams[f[0]]; dup {
 			t.Errorf("%s: family %s is on two lines", mutationTargets, f[0])
+		}
+		kinds := mutationKinds
+		if len(f) == 5 {
+			kinds = nil
+			seen := map[string]bool{}
+			for _, k := range strings.Split(f[4], ",") {
+				switch {
+				case !contains(mutationKinds, k):
+					t.Errorf("%s: family %s: %q is not one of %s", mutationTargets, f[0], k, strings.Join(mutationKinds, ","))
+				case seen[k]:
+					t.Errorf("%s: family %s: kind %s is named twice", mutationTargets, f[0], k)
+				}
+				seen[k] = true
+				kinds = append(kinds, k)
+			}
+			if f[4] == "" || len(kinds) == len(mutationKinds) {
+				t.Errorf("%s: family %s: the fifth field is empty or names every kind: leave it out", mutationTargets, f[0])
+			}
 		}
 		var srcs []string
 		for _, g := range strings.Fields(f[1]) {
@@ -152,12 +184,21 @@ func mutationLines(t *testing.T) map[string][]string {
 				}
 			}
 		}
-		fams[f[0]] = srcs
+		fams[f[0]] = mutationLine{files: srcs, kinds: kinds}
 	}
 	if len(fams) == 0 {
 		t.Fatalf("%s holds no family", mutationTargets)
 	}
 	return fams
+}
+
+func contains(list []string, s string) bool {
+	for _, x := range list {
+		if x == s {
+			return true
+		}
+	}
+	return false
 }
 
 // notMutated reads not-mutated.txt: path -> reason.
@@ -194,15 +235,30 @@ func TestMutationCoverage(t *testing.T) {
 	fams := mutationLines(t)
 	skipped := notMutated(t)
 
-	onLine := map[string]string{}
-	for fam, files := range fams {
-		for _, f := range files {
-			if prev, dup := onLine[f]; dup {
-				t.Errorf("%s is on two lines: %s and %s", f, prev, fam)
+	// file -> mutation kind -> the line that runs it. A file may be on several
+	// lines only to split its kinds; each kind runs exactly once.
+	onLine := map[string]map[string]string{}
+	for fam, line := range fams {
+		for _, f := range line.files {
+			if onLine[f] == nil {
+				onLine[f] = map[string]string{}
 			}
-			onLine[f] = fam
+			for _, k := range line.kinds {
+				if prev, dup := onLine[f][k]; dup {
+					t.Errorf("%s: kind %s runs on two lines: %s and %s", f, k, prev, fam)
+				}
+				onLine[f][k] = fam
+			}
 			if !builtOnCI(t, f) {
 				t.Errorf("%s is on line %s of %s but the ubuntu job never compiles it: every mutant would survive; list it in %s instead", f, fam, mutationTargets, mutationNotMutated)
+			}
+		}
+	}
+
+	for f, kinds := range onLine {
+		for _, k := range mutationKinds {
+			if _, ok := kinds[k]; !ok {
+				t.Errorf("%s: kind %s is on no line: its mutants never run (a file split over lines must name every kind once)", f, k)
 			}
 		}
 	}
@@ -235,4 +291,122 @@ func TestMutationCoverage(t *testing.T) {
 			t.Errorf("%s lists %s, which no refusal-code pattern matches: remove the line", mutationNotMutated, f)
 		}
 	}
+}
+
+// TestMutationScriptDefaultKinds keeps the kinds this test counts equal to the
+// default of scripts/mutation.sh: a slug added to one and not the other would
+// leave a file's mutants half run, or fail every line.
+func TestMutationScriptDefaultKinds(t *testing.T) {
+	b, err := os.ReadFile(repoPath("scripts/mutation.sh"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := regexp.MustCompile(`(?m)^SLUGS=\$\{MUTATION_SLUGS:-([A-Z,]+)\}$`).FindSubmatch(b)
+	if m == nil {
+		t.Fatal("scripts/mutation.sh: no line SLUGS=${MUTATION_SLUGS:-...}")
+	}
+	if got, want := string(m[1]), strings.Join(mutationKinds, ","); got != want {
+		t.Errorf("scripts/mutation.sh runs %s by default, this test counts %s", got, want)
+	}
+}
+
+// mutationPlan runs scripts/mutation.sh in plan mode (MUTATION_PLAN=1: it prints
+// what it would mutate and stops before it needs mewt, jq, go or a scratch copy)
+// and returns the lines "FAMILY|KINDS|FILE", sorted. files are the FILE arguments.
+func mutationPlan(t *testing.T, files []string, env ...string) []string {
+	t.Helper()
+	bash, err := exec.LookPath("bash")
+	if err != nil {
+		t.Skip("bash is not on the path")
+	}
+	cmd := exec.Command(bash, append([]string{"scripts/mutation.sh"}, files...)...)
+	cmd.Dir = repoPath(".")
+	cmd.Env = append(os.Environ(), append([]string{"MUTATION_PLAN=1", "MUTATION_FAMILY=", "MUTATION_SLUGS="}, env...)...)
+	out, err := cmd.Output()
+	if err != nil {
+		t.Fatalf("mutation.sh in plan mode: %v\n%s", err, out)
+	}
+	lines := strings.Fields(strings.ReplaceAll(string(out), "\t", "|"))
+	sort.Strings(lines)
+	return lines
+}
+
+// TestMutationPlan holds scripts/mutation.sh to targets.txt: the script reads the
+// fifth field the way this test does, one mutation run per file and kind set.
+func TestMutationPlan(t *testing.T) {
+	fams := mutationLines(t)
+	var want []string
+	for fam, line := range fams {
+		for _, f := range line.files {
+			want = append(want, fam+"|"+strings.Join(line.kinds, ",")+"|"+f)
+		}
+	}
+	sort.Strings(want)
+
+	t.Run("every line", func(t *testing.T) {
+		got := mutationPlan(t, nil)
+		if strings.Join(got, "\n") != strings.Join(want, "\n") {
+			t.Errorf("plan of scripts/mutation.sh differs from targets.txt\n got: %v\nwant: %v", got, want)
+		}
+	})
+
+	t.Run("one family", func(t *testing.T) {
+		var fam string
+		for name, line := range fams {
+			if len(line.kinds) < len(mutationKinds) {
+				fam = name
+				break
+			}
+		}
+		if fam == "" {
+			t.Skip("no line has a fifth field")
+		}
+		var wantOne []string
+		for _, w := range want {
+			if strings.HasPrefix(w, fam+"|") {
+				wantOne = append(wantOne, w)
+			}
+		}
+		got := mutationPlan(t, nil, "MUTATION_FAMILY="+fam)
+		if strings.Join(got, "\n") != strings.Join(wantOne, "\n") {
+			t.Errorf("plan of family %s\n got: %v\nwant: %v", fam, got, wantOne)
+		}
+	})
+
+	t.Run("MUTATION_SLUGS overrides the fifth field", func(t *testing.T) {
+		got := mutationPlan(t, nil, "MUTATION_SLUGS=COS")
+		if len(got) != len(want) {
+			t.Fatalf("plan has %d entries, targets.txt %d", len(got), len(want))
+		}
+		for _, g := range got {
+			if !strings.Contains(g, "|COS|") {
+				t.Errorf("%s: want the kinds COS", g)
+			}
+		}
+	})
+
+	t.Run("one file on several lines", func(t *testing.T) {
+		var split string
+		count := map[string]int{}
+		for _, line := range fams {
+			for _, f := range line.files {
+				if count[f]++; count[f] == 2 {
+					split = f
+				}
+			}
+		}
+		if split == "" {
+			t.Skip("no file is on two lines")
+		}
+		var wantFile []string
+		for _, w := range want {
+			if strings.HasSuffix(w, "|"+split) {
+				wantFile = append(wantFile, w)
+			}
+		}
+		got := mutationPlan(t, []string{split})
+		if strings.Join(got, "\n") != strings.Join(wantFile, "\n") {
+			t.Errorf("plan of %s\n got: %v\nwant: %v", split, got, wantFile)
+		}
+	})
 }
