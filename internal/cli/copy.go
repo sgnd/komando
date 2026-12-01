@@ -192,7 +192,7 @@ func (d xferData) Text() string {
 		}
 		b.WriteString("\n")
 		if r.Masked > 0 {
-			fmt.Fprintf(&b, "%s%s saved with secret values shown as [hidden], as fs cat shows them\n", pre, countOf(r.Masked, "file"))
+			fmt.Fprintf(&b, "%s%s saved with secret values shown as [hidden], as a read through host ssh exec shows them\n", pre, countOf(r.Masked, "file"))
 		}
 		if r.Kept > 0 {
 			fmt.Fprintf(&b, "%skept %s already on this computer (--overwrite replaces them)\n", pre, countOf(r.Kept, "file"))

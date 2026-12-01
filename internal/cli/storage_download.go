@@ -62,7 +62,7 @@ func (d downloadData) Text() string {
 		s += fmt.Sprintf("went on after the %s already here\n", term.HumanBytes(d.ContinuedFrom))
 	}
 	if d.Masked {
-		s += "saved with secret values shown as [hidden], as fs cat shows them\n"
+		s += "saved with secret values shown as [hidden], as a read through host ssh exec shows them\n"
 	}
 	return s
 }

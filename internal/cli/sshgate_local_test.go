@@ -33,7 +33,6 @@ func TestGateUnresolvedTargetRefused(t *testing.T) {
 		"host ssh exec NoSuch.Example. --read-only -- uptime":    R, // mixed case, trailing dot
 		"host ssh exec Web.Example. --read-only -- uptime":       R,
 		"host ssh exec 'fe80::1%en0' --read-only -- uptime":      R, // an IPv6 zone that is no loopback
-		"fs cat nosuch.example /etc/hostname":                    R,
 		"cache get nosuchconn a":                                 R,
 		"cluster get nosuchconn pods":                            R,
 		"host ssh exec web,nosuch.example --read-only -- uptime": R, // one unknown part is enough
@@ -46,7 +45,6 @@ func TestGateUnresolvedTargetRefused(t *testing.T) {
 		"host ssh exec 'fe80::1%lo0' --read-only -- uptime":      R,
 		"host ssh exec web --read-only -- uptime":                "", // in the inventory, elsewhere
 		"host ssh exec Web --read-only -- uptime":                "",
-		"fs cat web /etc/hostname":                               "",
 	} {
 		for _, readOnly := range []bool{true, false} {
 			if got := gateAnswer(t, line, readOnly); got != want {

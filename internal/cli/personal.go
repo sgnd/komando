@@ -28,7 +28,6 @@ var personalCmds = map[string]bool{
 	"cluster exec": true, "cluster run": true,
 	"db query": true,
 	"cp":       true, "download": true, "exec": true, "recipe run": true, "sync": true,
-	"fs cat": true, "fs list": true, "fs replace": true, "fs restore": true, "fs write": true,
 	"queue peek":  true,
 	"storage cat": true, "storage download": true, "storage list": true,
 }

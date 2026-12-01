@@ -123,18 +123,6 @@ var commandKinds = map[safetyKey]cmdKind{
 	{"host", "", "exec"}: dependsOn(unlessReadOnly),
 	{"", "", "export"}:   reads,
 
-	{"host", "file", ""}:        reads,
-	{"host", "file", "cat"}:     reads,
-	{"host", "file", "chmod"}:   changes,
-	{"host", "file", "list"}:    reads,
-	{"host", "file", "mkdir"}:   changes,
-	{"host", "file", "mv"}:      changes,
-	{"host", "file", "replace"}: changes,
-	{"host", "file", "restore"}: changes,
-	{"host", "file", "rm"}:      changes,
-	{"host", "file", "stat"}:    reads,
-	{"host", "file", "write"}:   changes,
-
 	{"group", "", ""}:       reads,
 	{"group", "", "create"}: changes,
 	{"group", "", "list"}:   reads,

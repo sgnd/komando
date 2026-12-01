@@ -70,20 +70,16 @@ func sudoFolderScript(tmpQ string) string {
 }
 
 // sudoWriteScript checks $p before root writes it, and sets $p to the
-// file root writes. With noFollow a link at $p stops with exit 95. Only
-// root's links are followed (exit 92 for any other), and only into a
+// file root writes. Only root's links are followed (exit 92 for any other), and only into a
 // folder root owns (for a folder --mkdirs makes, the nearest one there);
 // the folder rule is sudoFolderScript. The SSH user's own links are not
 // followed either, unlike for a read: komando's rules look at the path
 // given, and a link the agent made as that user would move a write as
 // root somewhere else.
-func sudoWriteScript(tmpQ string, noFollow bool) string {
+func sudoWriteScript(tmpQ string) string {
 	stop := "{ rm -f " + tmpQ + "; exit 92; }"
 	var sb strings.Builder
 	sb.WriteString(`me=${SUDO_UID:-0}; ok=0; `)
-	if noFollow {
-		sb.WriteString(`if [ -L "$p" ]; then rm -f ` + tmpQ + `; exit 95; fi; `)
-	}
 	sb.WriteString(sudoWalkScript(stop))
 	// the folder the link led into, or (--mkdirs) the nearest one there
 	sb.WriteString(`if [ "$f" = 1 ]; then d=$(dirname -- "$p"); while [ ! -e "$d" ]; do d=$(dirname -- "$d"); done; ` +
@@ -128,7 +124,7 @@ func unsafeFolder(p, stderr string) error {
 		group = "(unknown)"
 	}
 	dir = out.SafeText(out.NoCR(dir))
-	if p == "" { // fs mv --sudo: the folder it moves into
+	if p == "" { // the folder the file goes into
 		p = dir
 	}
 	by, as := "user "+owner, owner
@@ -184,42 +180,33 @@ func writeRemoteSudo(cl *call, ctx context.Context, c *sshx.Client, sc *sftp.Cli
 		return nil, err
 	}
 	switch {
-	case r.ExitCode == 97 && o.validate != "":
-		return nil, validateFailed(r.Stderr)
-	case r.ExitCode == 95:
-		return nil, linkStop(p, o.noFollow)
 	case r.ExitCode == sudoExitLink:
 		return nil, notRootsLink(p)
 	case r.ExitCode == sudoExitFolder:
 		return nil, unsafeFolder(p, r.Stderr)
-	case r.ExitCode == 94 && o.backup:
-		return nil, backupFailed(p, r.Stderr)
 	case r.ExitCode == 96:
 		return nil, folderMissing(path.Dir(p))
 	case r.ExitCode != 0:
 		_ = sc.Remove(tmp)
 		return nil, out.Errf(out.ExitRemote, "REMOTE_WRITE_FAILED", "check that the folder is writable and has free space: `komando host ssh exec TARGET --read-only -- df -h`", "%s", strings.TrimSpace(r.Stderr))
 	}
-	res["mode"] = sudoInstallResult(r.Stdout, mode, o, res)
+	res["mode"] = sudoInstallResult(r.Stdout, mode, res)
 	return res, nil
 }
 
 // sudoInstallResult reads the line sudoInstallScript prints ("MODE
-// REPLACED BACKUP-SUFFIX FOLLOWED PATH") into res and returns the mode.
+// REPLACED FOLLOWED PATH") into res and returns the mode.
 // followed is set only when a link was followed: the walk always turns
 // the path into its real one, so a relative or non-canonical path
 // (notes.txt, /etc//app/x) differs from it with no link involved.
-func sudoInstallResult(stdout, mode string, o writeOpts, res map[string]any) string {
-	f := strings.SplitN(strings.TrimSpace(stdout), " ", 5)
-	if len(f) != 5 {
+func sudoInstallResult(stdout, mode string, res map[string]any) string {
+	f := strings.SplitN(strings.TrimSpace(stdout), " ", 4)
+	if len(f) != 4 {
 		return mode
 	}
 	res["replaced"] = f[1] == "1"
-	if f[3] == "1" {
-		res["followed"] = f[4]
-	}
-	if o.backup && f[2] != "-" {
-		res["backup"] = f[4] + "." + f[2]
+	if f[2] == "1" {
+		res["followed"] = f[3]
 	}
 	return fmt.Sprintf("%04s", f[0])
 }
@@ -230,7 +217,7 @@ func sudoInstallScript(p, mode, tmp string, o writeOpts) string {
 	sb.WriteString("set -e; p=" + sshx.Q(p) + "; ")
 	// a symlink (sites-enabled -> sites-available): write the file it
 	// names, so the link stays a link
-	sb.WriteString(sudoWriteScript(sshx.Q(tmp), o.noFollow))
+	sb.WriteString(sudoWriteScript(sshx.Q(tmp)))
 	if o.mkdirs {
 		sb.WriteString(`mkdir -p "$(dirname -- "$p")"; `)
 	} else {
@@ -243,27 +230,11 @@ func sudoInstallScript(p, mode, tmp string, o writeOpts) string {
 	} else {
 		sb.WriteString("m=" + mode + "; ")
 	}
-	if o.validate != "" {
-		// exit 97 tells komando the check failed, not the install
-		sb.WriteString("if ! ( " + o.validateCmd(tmp) + " ) >&2; then rm -f " + sshx.Q(tmp) + "; exit 97; fi; ")
-	}
-	sb.WriteString(`r=0; if [ -e "$p" ]; then r=1; fi; k=-; `)
-	if o.backup {
-		sb.WriteString(sudoBackupScript(sshx.Q(tmp), time.Now()))
-	}
-	// keep owner of existing file unless --owner given
-	if o.owner == "" {
-		sb.WriteString(`o=$(stat -c %u:%g "$p" 2>/dev/null || echo 0:0); `)
-		sb.WriteString(`install -m "$m" -o "${o%:*}" -g "${o#*:}" ` + sshx.Q(tmp) + ` "$p"; `)
-	} else {
-		u, gr, _ := strings.Cut(o.owner, ":")
-		sb.WriteString(`install -m "$m" -o ` + sshx.Q(u))
-		if gr != "" {
-			sb.WriteString(" -g " + sshx.Q(gr))
-		}
-		sb.WriteString(" " + sshx.Q(tmp) + ` "$p"; `)
-	}
-	sb.WriteString("rm -f " + sshx.Q(tmp) + `; printf '%s %s %s %s %s\n' "$m" "$r" "$k" "${f:-0}" "$p"`)
+	sb.WriteString(`r=0; if [ -e "$p" ]; then r=1; fi; `)
+	// keep the owner of the existing file
+	sb.WriteString(`o=$(stat -c %u:%g "$p" 2>/dev/null || echo 0:0); `)
+	sb.WriteString(`install -m "$m" -o "${o%:*}" -g "${o#*:}" ` + sshx.Q(tmp) + ` "$p"; `)
+	sb.WriteString("rm -f " + sshx.Q(tmp) + `; printf '%s %s %s %s\n' "$m" "$r" "${f:-0}" "$p"`)
 	return sb.String()
 }
 

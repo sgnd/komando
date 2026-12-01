@@ -32,7 +32,7 @@ func addAliases(c *cobra.Command, names ...string) *cobra.Command {
 var nounAliases = map[string][]string{
 	"host": {"hosts", "server", "servers"}, "vpn": {"vpns"},
 	"group": {"groups"}, "snippet": {"snippets"},
-	"policy": {"policies"}, "fs": {"files"},
+	"policy":   {"policies"},
 	"database": {"databases"}, "cache": {"caches"},
 	"queue": {"queues"}, "cluster": {"clusters"}, "registry": {"registries"},
 }

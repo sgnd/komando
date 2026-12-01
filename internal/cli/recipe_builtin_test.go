@@ -214,7 +214,7 @@ func TestSnippetSamplesMatchGoldens(t *testing.T) {
 // the static rating of a line gives the worst case: a dry-run preview
 // that only reads (rule 3.8, decided by the chief with apps N9, accepted
 // in Audit's delta read).
-var previewReads = map[string]bool{"docker prune --dry-run": true, "fs write --dry-run": true}
+var previewReads = map[string]bool{"docker prune --dry-run": true}
 
 // removedRatings are the tiers the lines of removed commands had, for the
 // snippets that replace them: the rating itself left with the command, so

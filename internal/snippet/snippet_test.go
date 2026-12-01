@@ -596,8 +596,8 @@ func TestFillFamilyPattern(t *testing.T) {
 // clientSample is a valid client built-in with one SFTP path variable.
 func clientSample(run func(ctx context.Context, c Client, v Values) (any, error)) Builtin {
 	return Builtin{
-		Name: "fs-list", Type: "host", Replaces: "fs list", Reader: "KomandoCall.swift:252",
-		Tier: capability.Read, Shape: "fs-list/1",
+		Name: "host-read", Type: "host", Replaces: "a test", Reader: "KomandoCall.swift:252",
+		Tier: capability.Read, Shape: "host-read/1",
 		Vars: []Var{{Name: "path", Channel: SFTPPath, Pattern: regexp.MustCompile(`^/[A-Za-z0-9/._-]*$`), MaxLen: 32, Longest: "/" + strings.Repeat("a", 31), Required: true}},
 		Run:  run,
 	}

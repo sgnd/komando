@@ -89,7 +89,7 @@ try {
 		fail = e
 	}
 	if fail == nil && (code != 0 || !w.started) {
-		fail = out.Errf(out.ExitRemote, "READ_FAILED", "check the path with `komando fs stat "+c.Host.Name+" PATH`", "cannot read %s: %s", src, dash(strings.TrimSpace(stderr)))
+		fail = out.Errf(out.ExitRemote, "READ_FAILED", "check the path with `komando host ssh exec "+c.Host.Name+" --read-only -- Get-Item PATH`", "cannot read %s: %s", src, dash(strings.TrimSpace(stderr)))
 	}
 	res, serr := w.close(fail) // a failure never leaves a cut file behind
 	if w.err != nil && w.err != fail {

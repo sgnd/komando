@@ -108,8 +108,7 @@ var gateNotForReadKey = map[safetyKey]string{
 // knows. A func says why the command as given writes here, or "".
 var gateOnServers = map[safetyKey]func(c *cobra.Command) string{
 	{"host", "", "exec"}: nil, {"snippet", "", "exec"}: nil,
-	{"", "", "copy"}:          gateLocalDst,
-	{"host", "file", "chmod"}: nil, {"host", "file", "mkdir"}: nil, {"host", "file", "mv"}: nil, {"host", "file", "replace"}: nil, {"host", "file", "restore"}: nil, {"host", "file", "rm"}: nil, {"host", "file", "write"}: nil,
+	{"", "", "copy"}:                 gateLocalDst,
 	{"credential", "key", "install"}: gateSetDefault, {"credential", "key", "uninstall"}: nil,
 	{"database", "", "query"}: nil, {"database", "", "restore"}: nil,
 	{"database", "user", "add"}: nil, {"database", "user", "edit"}: nil,
@@ -449,7 +448,7 @@ func gateRule(c *cobra.Command, name string, key gateKey) (string, *out.Error) {
 		return name, nil // a group only prints its help
 	}
 	if key.here {
-		return name, gateServerRule(c, name, key) // on the server itself (sshgate_network.go)
+		return name, gateServerRule(c, name) // on the server itself (sshgate_network.go)
 	}
 	here := func(why string) (string, *out.Error) {
 		return name, out.Errf(out.ExitPolicy, "SSH_GATE_REFUSED", "a person runs it in a terminal on the komando computer itself",

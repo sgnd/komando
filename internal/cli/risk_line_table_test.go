@@ -22,7 +22,6 @@ func TestRiskOfLineTable(t *testing.T) {
 		{"host ssh exec is rated by the command it runs", "host ssh exec web1 -- rm -rf /var/www", nil, tierDangerous, "the command matches a destructive rule"},
 		// pins today; C353 may lower it with Audit
 		{"a bool flag before a positional", "host ssh exec --read-only web1 -- df -h", nil, tierDangerous, "the command matches a destructive rule"},
-		{"fs rm", "fs rm web1 /tmp/x", nil, tierDangerous, "deletes the files"},
 		// raw is rated for the whole command, not per verb: the guard rates the
 		// words after -- when it runs (TestRawScaleToZeroDangerous)
 		{"cache raw DEL", "cache redis raw c1 --write -- DEL k", nil, tierDangerous, "the cache command deletes data (DEL, FLUSHALL, ...)"},
@@ -45,14 +44,13 @@ func TestRiskOfLineTable(t *testing.T) {
 		{"a shell is for a person", "host ssh shell web1", nil, tierPerson, ""},
 		{"a host key reset is for a person", "host ssh trust web1 --reset", nil, tierPerson, "replaces a pinned host key"},
 		{"a line that names no command is for a person (cut PR B2)", "nosuchcommand", nil, tierPerson, ""},
-		{"a global flag before the command", "-o json fs rm web1 /tmp/x", nil, tierDangerous, "deletes the files"},
 		{"a proxy command on a host", "", []string{"host", "ssh", "edit", "web1", "--proxy-command", "nc %h %p"}, tierSafety, "an AI agent runs it (the proxy command runs on this computer)"},
 		{"a group selector", "host ssh exec @prod -- rm -rf /var/www", nil, tierDangerous, "the command matches a destructive rule"},
 		{"a sudo flag before --", "host ssh exec web1 --sudo -- userdel bob", nil, tierDangerous, "the command matches a destructive rule"},
 		{"--reveal is not a tier of its own", "credential token show token --reveal", nil, tierRead, ""},
 	}
-	if len(tests) != 31 {
-		t.Fatalf("%d lines, want 31", len(tests))
+	if len(tests) != 26 {
+		t.Fatalf("%d lines, want 26", len(tests))
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

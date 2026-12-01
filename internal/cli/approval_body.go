@@ -89,7 +89,7 @@ func tooLongAdvice(kind bodyKind) string {
 	case bodySQL:
 		do = "Split the SQL into shorter files and run each with `komando database KIND query NAME --file FILE`"
 	case bodyData:
-		do = "Send it in smaller pieces (a few `komando fs replace` runs instead of one big change)"
+		do = "Send it in smaller pieces (a few small changes instead of one big one)"
 	default:
 		do = "Shorten it, or put it in a script file and run it with `komando host ssh exec TARGET --script FILE`"
 	}

@@ -25,14 +25,14 @@ func FuzzGuard(f *testing.F) {
 	})
 }
 
-// FuzzHiddenPattern: any valid text an agent sends as --old compiles, and
+// FuzzHiddenPattern: any valid text an agent sends to match compiles, and
 // matches itself with the hidden values filled in.
 func FuzzHiddenPattern(f *testing.F) {
 	f.Add("A=[hidden] B=[hidden]")
 	f.Fuzz(func(t *testing.T, s string) {
 		re, err := regexp.Compile(hiddenPattern(s))
 		if !utf8.ValidString(s) {
-			return // refused as USAGE by fs replace
+			return // not valid text: never turned into a pattern
 		}
 		if err != nil {
 			t.Fatal(err)

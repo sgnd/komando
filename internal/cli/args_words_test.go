@@ -32,9 +32,4 @@ func TestTargetKinds(t *testing.T) {
 	if !slices.Contains(got, "web1") || slices.Contains(got, "app-db") || !slices.Contains(got, "all") {
 		t.Errorf("exec <TAB>: %v", got)
 	}
-	c, _, _ = root.Find([]string{"fs", "cat"})
-	got, _ = c.ValidArgsFunction(c, nil, "")
-	if !slices.Contains(got, "web1") || slices.Contains(got, "app-db") {
-		t.Errorf("fs cat <TAB> (SERVER): %v", got)
-	}
 }

@@ -90,9 +90,8 @@ type execOpts struct {
 	// scriptFlags: exec --script's flags (--script FILE ...), so a timeout
 	// can name the exec that runs the same script
 	scriptFlags string
-	// exitMap turns a failed run into a typed error (fs commands: exit
-	// 83 = no such file; user add/rm: a #komando: marker on stdout); nil
-	// keeps the plain "exit N".
+	// exitMap turns a failed run into a typed error (for example a sudo
+	// refusal); nil keeps the plain "exit N".
 	exitMap func(rr *sshx.RunResult) *out.Error
 	// session: exec's session flags; with sessions on, a run on one Unix
 	// server goes in a session (sessionFor)

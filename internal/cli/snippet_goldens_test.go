@@ -208,26 +208,7 @@ type snippetCase struct {
 	volatile []*regexp.Regexp
 }
 
-// appTree is the file tree the SFTP cases read.
-var appTree = map[string]string{
-	"/srv/":                  "",
-	"/srv/app/":              "",
-	"/srv/app/env.conf":      "PORT=8080\nMODE=prod\n",
-	"/srv/app/b.txt":         "bee\n",
-	"/srv/app/a.txt":         "ay\n",
-	"/srv/app/.hidden":       "x\n",
-	"/srv/app/sub/":          "",
-	"/srv/app/sub/inner.txt": "in\n",
-}
-
-var snippetCases = []snippetCase{
-	{snippet: "fs-list", family: "sftp", args: []string{"fs", "list", "dev", "/srv/app"}, files: appTree},
-	{snippet: "fs-list", family: "sftp-all", args: []string{"fs", "list", "dev", "/srv/app", "--all", "--limit", "3"}, files: appTree},
-	{snippet: "fs-cat", family: "sftp", args: []string{"fs", "cat", "dev", "/srv/app/env.conf"}, files: appTree},
-	{snippet: "fs-write-preview", family: "sftp", args: []string{"fs", "write", "dev", "/srv/app/env.conf", "--content", "PORT=9090\nMODE=prod\n", "--dry-run"}, files: appTree},
-	{snippet: "fs-write-preview", family: "sftp-same", args: []string{"fs", "write", "dev", "/srv/app/env.conf", "--content", "PORT=8080\nMODE=prod\n", "--dry-run"}, files: appTree},
-	{snippet: "fs-write-preview", family: "sftp-new", args: []string{"fs", "write", "dev", "/srv/app/new.conf", "--content", "A=1\n", "--dry-run"}, files: appTree},
-}
+var snippetCases = []snippetCase{}
 
 // volatile fields change from run to run; each is replaced by a fixed word.
 var volatile = []*regexp.Regexp{

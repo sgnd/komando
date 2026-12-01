@@ -12,7 +12,7 @@ import (
 	"github.com/sgnd/komando/internal/out"
 )
 
-// A masked copy saved from fs cat is never uploaded over the real file.
+// A masked copy saved from a read is never uploaded over the real file.
 func TestUploadRefusesHiddenValues(t *testing.T) {
 	dir := t.TempDir()
 	clean := filepath.Join(dir, "clean.conf")
@@ -35,7 +35,7 @@ func TestUploadRefusesHiddenValues(t *testing.T) {
 	}
 }
 
-// An AI agent's download is saved the way fs cat shows it; a person's is
+// An AI agent's download is saved the way a read through host ssh exec shows it; a person's is
 // saved as it is.
 func TestDownloadMasksSecretsForAgents(t *testing.T) {
 	saved := tcl.out.Mask

@@ -1,6 +1,6 @@
 # shellcheck shell=bash
 # No way around protection.
-set +e; $K fs rm direct /tmp/somedir --recursive >/dev/null; check "fs rm -r needs --allow-dangerous" 6 $?; set -e
+set +e; $K host ssh exec direct -- rm -r /tmp/somedir >/dev/null; check "rm -r over exec needs --allow-dangerous" 6 $?; set -e
 
 # no way around protection
 q $K snippet create touch-it 'touch /tmp/komando-e2e'

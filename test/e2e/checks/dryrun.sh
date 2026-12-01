@@ -10,13 +10,13 @@ dry() { $K --dry-run "$@" | jget 'd["meta"].get("dry_run", False)'; }
 
 if in_area data; then
 # files on a server
-check "fs write --dry-run" True "$(dry fs write direct "/tmp/$D.txt" --content x)"
-check "fs mkdir --dry-run" True "$(dry fs mkdir direct "/tmp/$D.dir")"
-q $K fs write direct "/tmp/$D.keep" --content keep
-check "fs replace --dry-run" True "$(dry fs replace direct "/tmp/$D.keep" --old keep --new gone)"
-check "fs chmod --dry-run" True "$(dry fs chmod direct 600 "/tmp/$D.keep")"
-check "fs mv --dry-run" True "$(dry fs mv direct "/tmp/$D.keep" "/tmp/$D.moved")"
-check "fs rm --dry-run" True "$(dry fs rm direct "/tmp/$D.keep")"
+echo x > "$TMP/$D.in"
+check "copy --dry-run" True "$(dry copy "$TMP/$D.in" direct:"/tmp/$D.txt")"
+check "exec mkdir --dry-run" True "$(dry host ssh exec direct -- mkdir "/tmp/$D.dir")"
+echo keep | $K copy - direct:"/tmp/$D.keep" >/dev/null
+check "exec chmod --dry-run" True "$(dry host ssh exec direct -- chmod 600 "/tmp/$D.keep")"
+check "exec mv --dry-run" True "$(dry host ssh exec direct -- mv "/tmp/$D.keep" "/tmp/$D.moved")"
+check "exec rm --dry-run" True "$(dry host ssh exec direct -- rm "/tmp/$D.keep")"
 echo hi >"$TMP/$D.src"
 check "cp --dry-run" True "$(dry copy "$TMP/$D.src" "direct:/tmp/$D.cp")"
 check "nothing written on the server" "keep 644 no no no no" \

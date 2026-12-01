@@ -54,8 +54,8 @@ check "no VACUUM INTO a file here" SSH_GATE_REFUSED "$(kssh gate-rw "komando dat
 check "no change on a server at 127.0.0.1" SSH_GATE_REFUSED "$(kssh gate-rw komando host ssh exec gme -o json -- id | code || true)"
 # --read-only checks the words of a command, it is not a sandbox: no key, read-only or not, runs exec here
 check "no read-only exec on a server at 127.0.0.1" SSH_GATE_REFUSED "$(kssh gate-ro komando host ssh exec gme --read-only -o json -- id | code || true)"
-# nor a read there: fs cat would read any file here, a private key too
-check "no fs cat on a server at 127.0.0.1" SSH_GATE_REFUSED "$(kssh gate-ro komando fs cat gme /etc/hostname -o json | code || true)"
+# nor a read there: a copy from the server would read any file here, a private key too
+check "no copy from a server at 127.0.0.1" SSH_GATE_REFUSED "$(kssh gate-ro komando copy gme:/etc/hostname - -o json | code || true)"
 gx komando database postgres add gxpg 'postgres://agent@db.example.com/app?host=127.0.0.1' -o json >/dev/null
 check "no change on a conn whose ?host= is 127.0.0.1" SSH_GATE_REFUSED "$(kssh gate-rw "komando database postgres query gxpg --write 'SELECT 1' -o json" | code || true)"
 check "no authorized_keys2" False "$(gx sh -c 'test -e /home/agent/.ssh/authorized_keys2 && echo True || echo False')"

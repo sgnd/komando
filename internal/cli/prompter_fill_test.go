@@ -40,7 +40,6 @@ func TestPromptFill(t *testing.T) {
 		{[]string{"database", "postgres", "query", "app-db", "--file", "q.sql"}, nil, "database postgres query app-db --file q.sql", nil}, // typed in full
 		{[]string{"host", "ssh", "exec", "--", "uptime"}, []string{"web1", "y"}, "host ssh exec web1 -- uptime", []string{"Run it? [y/N, d = --dry-run first]"}},
 		{[]string{"host", "ssh", "exec", "web1"}, []string{"df -h", "y"}, "host ssh exec web1 -- 'df -h'", []string{"COMMAND: "}},
-		{[]string{"fs", "replace", "web1", "/etc/x", "--backup"}, []string{"a", "b", "y"}, "fs replace web1 /etc/x --backup --old=a --new=b", []string{"--old: "}},
 		{[]string{"host", "ssh", "remove", "--dry-run"}, []string{"web1"}, "host ssh remove --dry-run web1", nil}, // a dry run runs at once
 		// komando and csv have no usual file, so FILE is asked; the other
 		// sources read their usual file

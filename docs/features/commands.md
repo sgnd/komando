@@ -155,7 +155,7 @@ Use a name with a lower-case letter (`-e dir=/var/log -- 'du -sh $dir'`);
 cannot check. A value with `*`, `?`, `[`, `{`, `~` or a backslash is refused:
 bash would expand it into names komando cannot see. `kubectl config view --raw` is refused too: it prints the
 kubeconfig's credentials. For a server's state, komando's
-own reads need no shell command at all: `komando snippet exec logs`, `fs cat`,
+own reads need no shell command at all: `komando snippet exec logs`,
 `snippet exec docker-ps`. `cluster kubernetes exec` checks its `--read-only` the same way.
 
 A command komando cannot follow is refused the same way: `eval`, `source`,
@@ -204,7 +204,7 @@ Every list command takes `-n/--limit N`, the most items to show (in
 `cluster` commands `--limit` only, since `-n` is the namespace there).
 A command that runs on several servers counts per server. Without
 `--limit` a list shows what it always did: everything, or the default
-its help names (`fs list` 1000). `--limit 0` shows all where
+its help names (`audit` 50). `--limit 0` shows all where
 the help says so. When a list stops at its limit, the JSON has
 `meta.truncated: true` and `-o text` prints on stderr
 `Note: showing the first N; --limit 0 shows all` (some commands put their

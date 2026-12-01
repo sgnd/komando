@@ -2,7 +2,6 @@ package cli
 
 import (
 	"bytes"
-	"context"
 	"encoding/json"
 	"os"
 	"path/filepath"
@@ -226,48 +225,6 @@ func TestTunnelChecks(t *testing.T) {
 	line, _ = json.Marshal(serveErr{Code: "REMOTE_ERROR", Message: "ssh: rejected: administratively prohibited", Exit: 1})
 	if e := toErr(tunnelErr(string(line), "local", "web2", "127.0.0.1:0")); e.Code != "TUNNEL_FAILED" {
 		t.Errorf("forward refused: %+v", e)
-	}
-}
-
-func TestFsChecks(t *testing.T) {
-	dir := auditHome(t)
-	if _, e := invRun(t, "fs", "write", "web2", "/tmp/x", "--content", "a", "--from", filepath.Join(dir, "x"), "--dry-run"); e == nil || e.Code != "USAGE" {
-		t.Errorf("--content and --from: %+v", e)
-	}
-	for flag, want := range map[string]string{"": "mv -n -- '/a' '/b'", "--overwrite": "mv -f -- '/a' '/b'"} {
-		args := []string{"fs", "mv", "web2", "/a", "/b", "--dry-run"}
-		if flag != "" {
-			args = append(args, flag)
-		}
-		if cmd := wouldRun(t, mustRun(t, args...))["remote_command"]; cmd != want {
-			t.Errorf("fs mv %s: %v", flag, cmd)
-		}
-	}
-}
-
-func TestFsCatTailReadsTheEnd(t *testing.T) {
-	sc := localSFTP(t)
-	p := filepath.Join(t.TempDir(), "big.log")
-	var b strings.Builder
-	for i := 1; i <= 1000; i++ {
-		b.WriteString("line " + strings.Repeat("x", i%7) + "\n")
-	}
-	b.WriteString("the last line\n")
-	_ = os.WriteFile(p, []byte(b.String()), 0o600)
-	got, trunc, err := readRemoteEnd(tcl, context.Background(), nil, sc, p, false, 200)
-	if err != nil || !trunc {
-		t.Fatalf("trunc %v err %v", trunc, err)
-	}
-	if !strings.HasSuffix(string(got), "the last line\n") || !strings.HasPrefix(string(got), "line ") || len(got) > 200 {
-		t.Errorf("not the end, or a cut first line: %q", got)
-	}
-	r, _ := catContent(tcl, "web1", p, got, trunc, 0, 1, false)
-	if r.Content != "the last line\n" {
-		t.Errorf("--tail 1: %q", r.Content)
-	}
-	small, trunc, _ := readRemoteEnd(tcl, context.Background(), nil, sc, p, false, 1<<20)
-	if trunc || string(small) != b.String() {
-		t.Errorf("a small file is read whole")
 	}
 }
 

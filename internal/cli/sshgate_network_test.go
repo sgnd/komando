@@ -65,7 +65,6 @@ func TestGateNoNetwork(t *testing.T) {
 	}
 	allowed := []string{
 		"", "list", "version", "status", "ssh-gate status", "test web", "host ssh test web",
-		"fs cat web /etc/hosts", "fs list web /var/log",
 		"database postgres query pg 'select 1'", "cache redis raw c GET a",
 		"cluster kubernetes raw k8s get pods",
 		"copy s3:a.txt -",

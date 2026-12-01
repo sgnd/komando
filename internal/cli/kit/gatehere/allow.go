@@ -12,10 +12,9 @@ package gatehere
 
 type key struct{ typ, area, verb string }
 
-// runs are the commands a key runs on this server: readings and the file
-// reads.
+// runs are the commands a key runs on this server: the gate's own status
+// and the version.
 var runs = map[key]bool{
-	{"host", "file", "cat"}: true, {"host", "file", "list"}: true, {"host", "file", "stat"}: true,
 	{"ssh-gate", "", "status"}: true, {"", "", "version"}: true,
 }
 
@@ -50,17 +49,5 @@ func Runs(typ, area, verb string) (bool, string) {
 	case runs[k]:
 		return true, ""
 	}
-	return false, "a phone's key runs only readings and the package and file-read commands on this server"
-}
-
-// ThisServer is how a command through the server mode names the server
-// it runs on: the only target there.
-const ThisServer = "localhost"
-
-// Target says why word is no target in server mode, or "".
-func Target(word string) string {
-	if word == ThisServer {
-		return ""
-	}
-	return "the target " + word + " is not this server: through this key komando acts on this server only, named " + ThisServer
+	return false, "a phone's key runs only the gate's status and the version on this server"
 }

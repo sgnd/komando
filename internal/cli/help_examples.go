@@ -43,11 +43,6 @@ var examples = map[string]string{
 	"komando config vault": "  komando config vault keychain --dry-run\n" +
 		"  komando config vault keychain\n" +
 		"  komando config vault passphrase   # asks for the new passphrase twice, hidden",
-	"komando fs": "  komando fs list web1 /etc/nginx\n" +
-		"  komando fs cat web1 /etc/nginx/nginx.conf\n" +
-		"  komando fs replace web1 /etc/nginx/nginx.conf --old 'worker_connections 512' --new 'worker_connections 1024' --backup --dry-run\n" +
-		"  komando fs replace web1 /etc/nginx/nginx.conf --old 'worker_connections 512' --new 'worker_connections 1024' --backup\n" +
-		"  komando fs restore web1 /etc/nginx/nginx.conf     # undo the edit",
 	"komando group": "  komando group list\n" +
 		"  komando group create web web1,web2 --dry-run\n" +
 		"  komando group create web web1,web2\n" +
@@ -118,14 +113,6 @@ var examples = map[string]string{
 
 	"komando doctor": "  komando doctor",
 
-	"komando fs cat":   "  komando fs cat web1 /etc/nginx/nginx.conf\n  komando fs cat web1 /var/log/syslog --tail 50",
-	"komando fs chmod": "  komando fs chmod web1 640 /etc/app/config.yml",
-	"komando fs list":  "  komando fs list web1 /var/www\n  komando fs list web1 /etc/nginx --recursive",
-	"komando fs mkdir": "  komando fs mkdir web1 /srv/app/releases",
-	"komando fs mv":    "  komando fs mv web1 /srv/app/current /srv/app/previous",
-	"komando fs rm":    "  komando fs rm web1 /tmp/upload.tar.gz\n  komando fs rm web1 /srv/app/releases/old --recursive --allow-dangerous",
-	"komando fs stat":  "  komando fs stat web1 /etc/nginx/nginx.conf --sha256",
-
 	"komando version": "  komando version",
 }
 
@@ -134,7 +121,6 @@ var examples = map[string]string{
 // sets its own Long keeps it.
 var details = map[string]string{
 	"komando export":          "Save servers, conns, VPNs, recipes, your deny rules and settings to a file, to move them to another computer (no passwords).",
-	"komando fs replace":      "Edit a file on a server by exact (or --regex) replacement. It fails when the text is not found, or matches more than once without --all.",
 	"komando guide":           "Playbook for AI agents: workflow, safety rules, recipes (read this first).",
 	"komando host ssh remove": "Remove servers from your list. The servers are not touched, and their pinned host keys stay.",
 	"komando list":            "List servers, conns (databases, caches, queues, storage, clusters and\nregistries) and VPNs together: everything, or what TARGET picks.",

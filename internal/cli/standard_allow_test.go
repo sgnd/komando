@@ -20,15 +20,12 @@ var (
 		"database postgres user add|create/rm",
 		"database sqlserver user add|create/rm",
 	}
-	// S-5.1 exceptions: --config a file on vpn add, KEY=VALUE on queue create;
-	// --new a bool on credential password add (create only), the replacement text on fs replace
+	// S-5.1 exceptions: --config a file on vpn add, KEY=VALUE on queue create
 	allowFlagTypes = []string{
 		"--config",
-		"--new",
 	}
 	// S-5.11: flags whose usage text still differs per command
 	allowSharedUsage = []string{
-		"--no-sudo",
 		"--sudo",
 	}
 	// S-5.5
@@ -44,14 +41,11 @@ var (
 	// S-6.6, S-6.7: commands with fewer examples than S-6.6 asks (a second one is still to write)
 	allowExamples = []string{
 		"doctor",
-		"fs replace dry-run",
-		"fs stat",
 		"ssh-gate",
 		"version",
 	}
 	// S-6.8: names outside the sample table where an example needs its own
 	allowSampleNames = []string{
-		"app1",
 		"bastion",
 		"web3",
 	}

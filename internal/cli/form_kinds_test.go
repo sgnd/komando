@@ -249,9 +249,8 @@ func TestFormDestructive(t *testing.T) {
 		"queue kafka message delete q1 orders --all": true, "storage s3 object delete s3 a": true,
 		"registry oci image prune r repo":    true,
 		"host ssh add web1 root@10.0.0.5":    false,
-		"fs rm web1 /srv/old --recursive":    true,
 		"credential password remove db-pass": true, "credential key remove k1 --delete-file": true, "credential key remove k1": false,
-		"pkg rm web1 nginx": true, "host ssh remove web1": false,
+		"host ssh remove web1": false,
 	}
 	for line, want := range cases {
 		if got := riskOfLine(strings.Fields(line)).typedWhat() != ""; got != want {

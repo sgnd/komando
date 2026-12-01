@@ -33,11 +33,7 @@ func TestUnknownCommandWords(t *testing.T) {
 	if e := unknownCommandErr(tcl, root, "delete", []string{"pg"}); e.Suggestion != "database postgres remove pg" {
 		t.Errorf("delete pg: %+v", e)
 	}
-	// a group that has an rm: delete GROUP x is GROUP rm x
-	if e := unknownCommandErr(tcl, root, "delete", []string{"fs", "x"}); e.Suggestion != "fs rm x" {
-		t.Errorf("delete fs x: %+v", e)
-	}
-	// a short word: distance 1 only, so `ps` never matched cp, db, fs
+	// a short word: distance 1 only, so `ps` never matched cp, db
 	// and vpn, nor `lst` fs and host
 	if got := nearWords("lst", commandNames(root)); !slices.Equal(got, []string{"list"}) {
 		t.Errorf("lst: %v", got)

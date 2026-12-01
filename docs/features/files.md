@@ -1,194 +1,55 @@
 # Files
 
-Read, edit and copy files on your servers, safely. [All docs](README.md)
+Read, change and copy files on your servers, safely. [All docs](README.md)
 
-## Read a file
+## Read, edit, move and remove files
 
-```bash
-komando fs cat web1 /etc/nginx/nginx.conf --tail 50
-```
+komando has no command of its own for a single file on a server. Run the
+program that does it with [`komando host ssh exec`](system.md), which checks the
+command, hides secrets from AI agents and keeps an audit log. Put the words
+of the command after `--`.
 
-Typed alone at your terminal, `komando fs cat` asks for the server (from
-your list), then the file.
+| To | Run |
+|---|---|
+| read a file | `komando host ssh exec web1 --read-only -- cat /etc/nginx/nginx.conf` |
+| read the end of a log | `komando host ssh exec web1 --read-only -- tail -n 50 /var/log/syslog` |
+| read a file only root can read | `komando host ssh exec web1 --sudo -- cat /var/log/auth.log` |
+| list a folder | `komando host ssh exec web1 --read-only -- ls -la /var/www` |
+| owner, mode, size, hash | `komando host ssh exec web1 --read-only -- stat /etc/hosts` (and `sha256sum /etc/hosts`) |
+| write a whole file | `komando copy ./app.env web1:/etc/app/.env --sudo --mode 0640` |
+| change a line | `komando host ssh exec web1 --sudo -- sed -i.bak 's/worker_connections 768;/worker_connections 4096;/' /etc/nginx/nginx.conf` |
+| undo that change | `komando host ssh exec web1 --sudo -- mv /etc/nginx/nginx.conf.bak /etc/nginx/nginx.conf` |
+| make, move, or change the mode of | `komando host ssh exec web1 --sudo -- mkdir -p /srv/app/releases` (`mv -n`, `chmod 0640`) |
+| remove | `komando host ssh exec web1 -- rm /tmp/old.tar.gz` |
 
-```bash
-komando fs cat web1 /var/log/syslog --head 20 --line-numbers
-komando fs cat web1 /var/log/auth.log --sudo          # a file only root can read
-komando fs cat web1 '~/app/.env'
-```
+Quote `~` (`'~/app/.env'`) so your own shell does not expand it. On a
+Windows server run the PowerShell form, for example `Get-Content`,
+`Get-ChildItem` and `Copy-Item` ([Windows servers](windows.md)).
 
-`~` in a path is the login user's home folder, as with `scp`. Quote it
-(`'~/app/.env'`) so your own shell does not expand it.
+Things to know:
 
-`fs cat` shows text. In `-o text`, a binary file is refused, so
-`fs cat ... > file` never writes a broken copy; save it with
-`komando copy` instead. A file longer than `--max-bytes` (1 MiB) is cut:
-the output says so, and its hash is `sha256_read` (of the part read), not
-`sha256`. `--tail` alone reads the end of the file, so the last lines are
-the file's real last lines; for such a long file `--line-numbers` cannot
-know their numbers and leaves them out (the `note` says so).
-
-For an AI agent, `fs cat` masks the whole file first and then takes
-`--head`/`--tail`, so a cut never uncovers part of a secret. A hidden private
-key shows as one line, and `lines` and line numbers then count the file as
-shown (the output has a `note`). When something is hidden, the hash is left
-out: it would let a weak value be guessed from the rest of the file.
-
-## List a folder
-
-```bash
-komando fs list web1 /var/www
-```
-
-```text
-MODE        SIZE    MODIFIED          NAME
-drwxr-xr-x  -       2026-11-12 09:14  assets/
--rw-r--r--  4.2 KB  2026-11-12 09:14  index.html
-```
-
-```bash
-komando fs list web1 -a                       # no PATH: your home folder; -a shows dotfiles
-komando fs list web1 /srv -r --limit 200      # walk folders (up to 1000 entries by default)
-komando fs stat web1 /etc/hosts --sha256      # exists:false instead of an error when missing
-```
-
-## Edit a file
-
-`fs replace` is the safest way to change a config file. It changes the file
-only if the old text is found exactly once, and `--backup` keeps the
-previous version as `PATH.bak`:
-
-```bash
-komando fs replace web1 /etc/nginx/nginx.conf \
-  --old 'worker_connections 768;' --new 'worker_connections 4096;' --sudo --backup
-```
-
-```text
-replaced 1 match(es) in /etc/nginx/nginx.conf
-backup: /etc/nginx/nginx.conf.bak
-Changed /etc/nginx/nginx.conf on web1. To undo: komando fs restore web1 /etc/nginx/nginx.conf --sudo
-```
-
-Typed alone, `komando fs replace` asks for the server, the file, the text
-to change and what it should become.
-
-```bash
-komando fs replace web1 /etc/ssh/sshd_config --regex \
-  --old '(?m)^#?PasswordAuthentication .*$' --new 'PasswordAuthentication no' --sudo
-```
-
-`--all` replaces every match instead. `--regex` treats `--old` as a Go
-regular expression; `$1` in `--new` inserts a group.
-
-On a group, `fs replace` makes the same edit on every server
-(`komando fs replace @web ... --dry-run` first shows each server's diff),
-and `fs restore @web PATH` puts back each server's own newest backup. Each
-server has its own result; one where `--old` is not found fails on its own
-(`NO_MATCH`) while the others are changed. `fs write` changes one server's
-file; to put one file on many servers use `komando copy`.
-
-### Write a whole file
-
-`fs write` writes a whole file. The new file is written next to the old one
-and then moved into place, so a server never sees half a file:
-
-```bash
-komando fs write web1 /etc/app/.env --from ./app.env --sudo --mode 0640 --if-changed
-komando fs write web1 /etc/app/env --content 'PORT=8080' --sudo --backup
-komando fs write web1 '~/notes.txt' --content 'checked' --append
-```
-
-The content comes from `--content`, `--from FILE`, or stdin (`--from -`).
-`--if-changed` skips the write when the content is already the same. The
-flags both commands share are under [Reference](#reference).
-
-By default, a path that is a symbolic link (for example `sites-enabled/app`
-pointing to `sites-available/app`) is followed: the file it points to is
-written, its mode and owner are kept, and the link stays a link. The result
-shows `followed:`. `--no-follow` refuses to write through a link.
-
-### Check before it goes live
-
-`--dry-run` shows the change as a diff. `--validate` checks the new file
-before it goes into place; `%s` is its path. If the check fails, the old
-file stays as it was (`VALIDATION_FAILED`), so a typo cannot lock you out:
-
-```bash
-komando fs write web1 /etc/sudoers.d/deploy --from ./deploy.sudoers --sudo --validate 'visudo -cf %s'
-komando fs replace web1 /etc/ssh/sshd_config --old 'PermitRootLogin yes' --new 'PermitRootLogin no' --sudo --validate 'sshd -t -f %s'
-```
-
-### Secrets in a file
-
-For an AI agent, `fs replace` works on the file as the agent sees it, with
-`[hidden]` in place of each secret. `--old 'DB_PASSWORD=[hidden]'` matches the
-line whatever the value is. A match that cuts into a hidden value, or a `$1`
-that would copy one, is refused (`HIDDEN_VALUE`), and whether `--old` matches
-never depends on a hidden value. An edit that would uncover a hidden value
-is refused too (`HIDDEN_VALUE`): renaming `DB_PASSWORD=` to a name that does
-not look secret, or cutting `postgres://` or `Bearer ` off, while the value
-stays. Whether `--new` happens to equal a hidden value never shows: such an
-edit counts as a change (the file is written again), and no hash of the file
-is reported. `fs write --if-changed` and its `would_change` do the same for a
-file with a hidden value. Masking stays a best effort.
-
-`{{credential:NAME}}` in `--new` or in the text `fs write` writes becomes the
-vault value on the server. When an AI agent asks for that, komando stops
-with `SECRET_DESTINATION` until a person allows it: the agent adds `--yes`
-and the window names the secret and the server and file it goes to. An
-agent's `--dry-run` reads no secret and shows `{{credential:NAME}}` as written.
-
-## Undo a change
-
-`fs replace` and `fs write` with `--backup` keep the previous version next to
-the file and name it in the result (`backup`). At a terminal they also print
-the undo command (see the sample above).
-
-`fs restore` puts the newest backup back. Add `--dry-run` first to see the
-change. The file as it is now becomes a new backup, so a restore can be undone
-too. `--copy PATH` picks an older backup.
-
-```bash
-komando fs restore web1 /etc/nginx/nginx.conf --sudo --dry-run
-komando fs restore web1 /etc/nginx/nginx.conf --sudo
-komando host ssh exec web1 --sudo -- systemctl reload nginx   # if a service reads the file
-```
-
-On a Windows server `fs restore` does not work yet: copy the backup back
-with `komando host ssh exec win1 -- Copy-Item ...` ([Windows servers](windows.md)).
-
-Without `--backup` there is no copy: `komando audit list` says what changed, when
-and where (`komando audit list --target web1 --since 2h`), so you can change it
-back by hand. For a database change, restore from a dump (`database KIND backup` before
-the change, `database KIND restore` to go back); for a Kubernetes deployment,
-`cluster kubernetes raw NAME --write -- rollout undo deployment/NAME`.
-
-## Move, remove and change files
-
-```bash
-komando fs mkdir web1 /srv/app/releases                 # always creates parents, like mkdir -p
-komando fs mv web1 /srv/app/new.conf /srv/app/app.conf
-komando fs chmod web1 0640 /etc/app/.env
-komando fs rm web1 /tmp/old.tar.gz --dry-run
-komando fs rm web1 /tmp/old.tar.gz
-```
-
-They behave like the commands you know, with these safety differences:
-
-- `fs mv` never replaces an existing file (`FILE_EXISTS`, exit 8) unless you
-  add `--overwrite`. Moving into an existing folder puts the file inside it.
-- `fs rm` deletes for good. At your terminal komando asks you to type the
-  path (several paths: how many); an AI agent or a script adds
-  `--allow-dangerous` after a person agrees (`POLICY_BLOCKED` otherwise;
-  `--dry-run` shows what goes). See [Safety](safety.md). On a path that is
-  not there it says `not found` and still succeeds, like `rm -f`.
-- A folder needs `--recursive` as well, with the same question (and the
-  same `--allow-dangerous` for an agent or a script).
-- Paths are taken literally: `'/tmp/*.log'` is not a pattern. Use
-  `komando host ssh exec` for that.
-- All of them take `--sudo`; `fs chmod -r` changes a whole folder.
-  `fs chmod --sudo` does not follow a link another server user made
-  (`IS_A_SYMLINK`).
+- A whole file goes with `komando copy`, below: it is written next to the old
+  file and then moved into place, so a server never sees half a file.
+  `--mode` sets the mode; a file there keeps its own. A copy to a folder that
+  does not exist stops with `FOLDER_NOT_FOUND`: add `-p` (`--parents`).
+- A change with `sed -i.bak` keeps the old file as `PATH.bak` (a second change
+  overwrites it). GNU `sed -i` replaces a link with a plain file: add
+  the symlink-following option of GNU `sed` where the path is a link, and as root (`--sudo`) it
+  follows a link another user made, which `komando copy --sudo` refuses.
+  Check a change before it goes live with `--dry-run` (it shows the command
+  and runs nothing), and a config file with the program's own check
+  (`nginx -t`, `sshd -t`, `visudo -cf`).
+- `rm` deletes for good: an AI agent or a script adds `--allow-dangerous`
+  after a person agrees (`POLICY_BLOCKED` otherwise; `--dry-run` shows the
+  command). See [Safety](safety.md).
+- For an AI agent a file read through `exec` shows each secret as `[hidden]`.
+  `komando copy`, and `exec` with `--script` or `--stdin-file`, refuse text
+  that holds `[hidden]` or `[credential:NAME]` (`HIDDEN_VALUE`), because it
+  would destroy the real value. `exec` does not read the words you type after
+  `--`: a command that writes such text itself, for example with `printf` or
+  `sed`, is not stopped. Change only the lines you need, never type
+  `[hidden]` into a command, and ask a person to set a secret.
+- To put one file on many servers use `komando copy`.
 
 ## Copy files
 
@@ -281,7 +142,7 @@ pg_dump app | komando copy - backups:dumps/app.sql
   refused (`HIDDEN_VALUE`): a masked copy would destroy the real value.
 - `--continue`, `-r` and several servers do not go with `-` (`USAGE`). A
   stream from a server reads as the SSH user; read a root-only file with
-  `fs cat --sudo`. An upload from stdin takes `--sudo`, `-p` and `--mode`
+  `komando host ssh exec TARGET --sudo -- cat PATH`. An upload from stdin takes `--sudo`, `-p` and `--mode`
   as any upload.
 - `--dry-run` says what would happen and reads nothing, from stdin or the
   server; it answers on stdout, as every dry run does.
@@ -496,7 +357,7 @@ komando copy backups:2026/ ./restore --sync                               # from
     not do here: an unattended run is the one that would lose files with
     nobody watching. A folder name that matches nothing is an error.
   - The other way: remove the folder on the destination first
-    (`komando fs rm web1 /var/www/site/old-assets --recursive`, or
+    (`komando host ssh exec web1 -- rm -r /var/www/site/old-assets`, or
     `komando storage s3 object delete CONN --prefix old-assets/`), then sync.
 - Symbolic links inside the folder are not copied; they are listed as
   `skipped`. A folder given as a link, on this computer or on a server
@@ -516,12 +377,6 @@ For a single file, use `komando copy` without `--sync`.
 
 ## Limits
 
-- `fs write` works on one server per run; a target that picks several
-  stops with an error (use `komando copy` for many).
-- `fs cat` reads at most `--max-bytes` (1 MiB by default) and refuses a
-  binary file in `-o text`.
-- `fs list` shows up to 1000 entries unless `--limit` says otherwise.
-- `fs rm` and `fs chmod` take paths literally: no patterns.
 - `--sudo` in copies works for single files only (downloads up to 512 MiB).
   For a root-owned folder, upload it to a place you own and move it with
   `komando host ssh exec web1 --sudo -- cp -r /tmp/site/. /var/www/site/`.
@@ -529,26 +384,21 @@ For a single file, use `komando copy` without `--sync`.
 - `--sudo` writes are refused into a folder another server user can change
   (by owner, group, mode or access list: `SHARED_FOLDER_CONFLICT`); write
   such a file as that user.
-- Backups stay next to the file and add up, one per edit.
-- On Windows servers, `fs restore`, `fs replace`, `fs rm`, `mkdir`, `mv`,
-  `chmod`, `copy --sync` and folder copies do not work yet ([Windows servers](windows.md)).
+- On Windows servers, `copy --sync` and folder copies do not work yet ([Windows servers](windows.md)).
 - Masking of secrets for AI agents is a best effort.
 
 ## Troubleshooting
 
 | Error code | What it means | What to do |
 |------------|---------------|------------|
-| `NO_MATCH` | `fs replace` did not find the `--old` text | read the file with `komando fs cat` and copy the exact text (spaces count) |
-| `VALIDATION_FAILED` | `--validate` rejected the new file; the file was not changed | fix the content and run it again |
-| `HIDDEN_VALUE` | the edit would cut into, copy or uncover a value komando hid from an AI agent | match the whole `NAME=[hidden]`, or write `{{credential:NAME}}` |
-| `SECRET_DESTINATION` | an AI agent asked to write a vault value into a file | a person allows it in komando's window |
+| `HIDDEN_VALUE` | the text or file holds a value komando hid from an AI agent (`[hidden]`, `[credential:NAME]`) | change only the lines you need on the server with `komando host ssh exec`; a person sets a secret |
 | `FOLDER_NOT_FOUND` | the folder for the new file does not exist | add `-p` (`--parents`) |
-| `FILE_EXISTS` | `fs mv` or a download would replace a file | add `--overwrite` when you mean it |
+| `FILE_EXISTS` | a download would replace a file | add `--overwrite` when you mean it |
 | `PATH_NOT_FOUND` | the source of a copy or sync does not exist | check the path |
 | `PERMISSION_DENIED` | the login user may not read or write the file | add `--sudo` |
 | `SHARED_FOLDER_CONFLICT` | `--sudo` into a folder another server user can change | write the file as that user, without `--sudo` |
 | `CHMOD_FAILED` | an SFTP server does not allow setting modes, and its new files are more open than asked | write without `--mode`, or on a server that allows it |
-| `POLICY_BLOCKED` | `fs rm`, `rm -r` or `copy --sync --delete` from an AI agent or a script without `--allow-dangerous` | check with `--dry-run`, ask a person, then add `--allow-dangerous` |
+| `POLICY_BLOCKED` | `rm`, `rm -r` or `copy --sync --delete` from an AI agent or a script without `--allow-dangerous` | check with `--dry-run`, ask a person, then add `--allow-dangerous` |
 | `EMPTY_FOLDER_CONFIRM_REQUIRED` | `copy --sync --delete` would empty a folder that the source lists as empty | check the source; a script adds `--emptied FOLDER`, an AI agent asks a person and adds `--allow-dangerous` |
 | `CASE_NAME_CONFLICT` | `copy --sync` into a folder on macOS or Windows, from a source with two names that differ only by case, accent spelling or (on Windows) a dot or space at the end of a part | rename one on the source, or `--exclude` one |
 | `CANCELLED` | Ctrl-C stopped a copy or sync | run the same command again to finish |
@@ -556,17 +406,3 @@ For a single file, use `komando copy` without `--sync`.
 | `RESUME_CONFLICT` | `--continue` found a destination longer than the source, or one that differs from it, before the copy or by its sum after it | copy it again without `--continue` |
 | `FILE_CHANGED` | the file changed while `--continue` copied it | run the same command again |
 | `RESUME_UNSUPPORTED` | `--continue` to S3, Google Cloud Storage, Azure Blob or WebDAV, which cannot add to a file | copy it again without `--continue` |
-
-## Reference
-
-Flags `fs write` and `fs replace` share:
-
-| Flag | What it does |
-|------|--------------|
-| `-s`, `--sudo` | Write a root-owned file (writes a temporary file, then `sudo install`). Not into a folder another server user can change (by owner, group, mode or access list): that stops with `SHARED_FOLDER_CONFLICT`; write such a file as that user. |
-| `--backup` | Keep the previous version as `PATH.bak`. A backup is never overwritten: when `PATH.bak` exists, the new one is `PATH.bak.<UTC time>` (for example `nginx.conf.bak.20261105T031500Z`). The result's `backup` names the file. With `--sudo` the backup belongs to root, mode 0600. Backups stay next to the file and add up, one per edit: remove old ones with `fs rm`, and keep them out of folders where every file is loaded (`sites-enabled/`, `conf.d/*.conf`). |
-| `--mode 0640` | File mode (default: keep the old mode, or 0644 for a new file). An SFTP server that does not allow setting modes (storage boxes, SFTP-only accounts) is fine when its new files are no more open than asked: the result's `mode` is the one the file got. Otherwise the write fails with `CHMOD_FAILED`. |
-| `--owner USER:GROUP` | Owner of the file (needs `--sudo`; the group is optional). |
-| `-p`, `--parents` | Create missing parent folders; without it, a missing folder is `FOLDER_NOT_FOUND`. |
-| `--no-follow` | Refuse to write through a symbolic link. |
-| `--validate 'CMD %s'` | Check the new file before it goes into place. |

@@ -643,9 +643,7 @@ var (
 		"cli/windows_winrm.go: Basic login over plain HTTP sends the password unencrypted", // Basic: the auth scheme's name
 		"driver/sql_split.go: U&\"...\" names are not allowed",                             // SQL syntax
 	}
-	allowAsk = []string{
-		"cli/form_hints_files.go: Or type the content", // the second half of the question before it
-	}
+	allowAsk    = []string{}
 	allowLabels = []string{
 		"openvpn/client.go: openvpn: {x}\n", // the OpenVPN client's log line, beside the server's (like komando:)
 	}
