@@ -39,9 +39,9 @@ const dbDropUser = `(?i)\bdrop\s+(user|role|login)\b|\bdropuser\b|\bdropAllUsers
 func carried() []Rule {
 	rules := make([]Rule, 0, len(carriedRules)+1)
 	for _, r := range carriedRules {
-		rules = append(rules, Rule{ID: r.id, Reason: r.reason, argv: r.fn, carried: true})
+		rules = append(rules, Rule{ID: r.id, Reason: r.reason, argv: r.fn})
 	}
-	return append(rules, Rule{ID: "db-drop-user", Reason: "deletes a database user or role", re: regexp.MustCompile(dbDropUser), carried: true})
+	return append(rules, Rule{ID: "db-drop-user", Reason: "deletes a database user or role", re: regexp.MustCompile(dbDropUser)})
 }
 
 // operands are the words of args that are not options.

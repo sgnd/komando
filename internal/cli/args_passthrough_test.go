@@ -47,7 +47,7 @@ func TestStandardPassthrough(t *testing.T) {
 		}
 	}
 	slices.Sort(want)
-	all := []string{"cache memcached raw", "cache redis raw", "cluster kubernetes exec", "cluster kubernetes raw", "cluster kubernetes shell", "cluster swarm raw", "credential run", "docker compose", "docker exec", "docker raw", "host ssh exec", "host ssh shell", "host winrm exec", "host winrm shell"}
+	all := []string{"cache memcached raw", "cache redis raw", "cluster kubernetes exec", "cluster kubernetes raw", "cluster kubernetes shell", "cluster swarm raw", "credential run", "host ssh exec", "host ssh shell", "host winrm exec", "host winrm shell"}
 	if !slices.Equal(want, all) {
 		t.Errorf("passthrough commands %v, want %v", want, all)
 	}

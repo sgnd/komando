@@ -621,7 +621,7 @@ func addCommands(cl *call, root *cobra.Command) {
 		}
 	}
 	add("servers", uploadCmd(), downloadCmd(), cpCmd(), syncCmd(),
-		dockerCmd(), snippetCmd())
+		snippetCmd())
 	add("data", cacheCmd(), queueCmd(), storageCmd())
 	add("platform", clusterCmd(), registryCmd())
 	add("access", vpnCmd(), loginCmd(cl), logoutCmd(cl), loginHolderCmd(), tunnelCmd())
@@ -710,7 +710,6 @@ func personHelp() string {
 	}
 	for _, g := range [][2]string{
 		{"START", "host ssh add · database postgres add · import ssh-config · list · test TARGET · agent skill install"},
-		{"SERVERS", "docker"},
 		{"DATA", "database  cache  queue  storage"},
 		{"PLATFORM", "cluster  registry"},
 		{"INVENTORY", "host  group  import  export  rename"},

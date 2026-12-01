@@ -43,7 +43,7 @@ func TestApprovalHintHidesSecrets(t *testing.T) {
 		args []string
 		line string // the line the hint repeats, or "" for none
 	}{
-		{[]string{"docker", "prune", "web1"}, "`komando docker prune web1 --allow-dangerous`"},
+		{[]string{"host", "ssh", "remove", "web1"}, "`komando host ssh remove web1 --allow-dangerous`"},
 		{[]string{"-o", "json", "host", "ssh", "remove", "web1"}, "`komando -o json host ssh remove web1 --allow-dangerous`"},
 		{[]string{"host", "ssh", "exec", "web1", "--", "mysql", "-pS3cret", "-e", "drop table x"}, ""},
 		{[]string{"host", "ssh", "exec", "web1", "--", "sshpass", "-p", "S3cret", "ssh", "x"}, ""},

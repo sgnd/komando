@@ -115,7 +115,7 @@ func TestPkgSecScript(t *testing.T) {
 			t.Errorf("the list script holds %q", not)
 		}
 	}
-	if hits := policy.CheckScript(s, nil); len(hits) != 0 {
+	if hits := policy.Check(s, nil); len(hits) != 0 {
 		t.Errorf("policy hits: %+v", hits)
 	}
 }

@@ -17,10 +17,14 @@ lab_refuse_here() {
 
 # lab_env gives every komando call of this run its own empty home: a fresh
 # HOME (and USERPROFILE and the XDG folders), no desktop keyring bus, and
-# no ssh-agent, so nothing of the person's is read or written.
+# no ssh-agent, so nothing of the person's is read or written. komando's
+# run folder (a restore's copy, the approval window's file) lies in the
+# account's home from the user database, which no variable moves: the
+# lab's komando (e2elab tag) takes that home from KOMANDO_E2E_ACCOUNT_HOME,
+# set here for every call (A in lib.sh sets its own).
 lab_env() {
   LAB_HOME="$(mktemp -d)" || return 1
-  export HOME="$LAB_HOME" USERPROFILE="$LAB_HOME"
+  export HOME="$LAB_HOME" USERPROFILE="$LAB_HOME" KOMANDO_E2E_ACCOUNT_HOME="$LAB_HOME"
   export XDG_CONFIG_HOME="$LAB_HOME/.config" XDG_DATA_HOME="$LAB_HOME/.local/share" XDG_CACHE_HOME="$LAB_HOME/.cache" XDG_STATE_HOME="$LAB_HOME/.local/state"
   unset DBUS_SESSION_BUS_ADDRESS SSH_AUTH_SOCK
 }

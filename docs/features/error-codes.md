@@ -28,6 +28,7 @@ This page is made from the code (`komando schema` lists the same under
 | `CACHE_ERROR` | 5 | this memcached cannot list keys: … | start memcached with the LRU crawler on (the default since 1.5); `komando cache memcached raw NAME -- get KEY` works without it |
 | `CACHE_KEY_NOT_FOUND` | 3 | no cache key named … | list keys with `komando cache redis raw NAME -- SCAN 0 MATCH 'pattern*'` |
 | `CANCELLED` | 1 | interrupted | it stopped before the end (Ctrl-C or a signal); check what it left, then run it again |
+| `CASE_NAME_CONFLICT` | 8 | … holds … and …, names that differ only by case, accent spelling or a dot or space at the end of a part; … does not tell them apart, so one would replace the o… | rename one of them on the source, or leave one out with --exclude, then run `komando copy SOURCE DESTINATION --sync --dry-run` again |
 | `CA_EXISTS` | 8 | server CA … already exists | choose another name, or `komando credential certificate remove …` first |
 | `CA_HOSTS_INVALID` | 2 | a server CA needs the server names it may vouch for | run `komando credential certificate add NAME --key FILE --hosts '*.corp.example'`, with the domains the CA may vouch for |
 | `CA_NOT_FOUND` | 3 | no server CA named … | see the CAs with `komando credential certificate list` |
@@ -60,8 +61,8 @@ This page is made from the code (`komando schema` lists the same under
 | `DNS_ERROR` | 4 | the server's name does not resolve on this computer | the name does not resolve here: check it with `komando host ssh show …` and fix it with `komando host ssh edit … --address ADDRESS`; a name only a VPN resolves needs --via that VPN |
 | `DOCKER_ERROR` | 5 | docker on the server answered with an error | check that Docker runs there: `komando host ssh exec TARGET --read-only -- docker info` |
 | `DOCKER_MISSING` | 3 | docker not found | install Docker on the server, or pick another server |
-| `DOCKER_OBJECT_NOT_FOUND` | 3 |  | list what exists with `komando docker ps TARGET --all` or `komando cluster swarm raw NAME -- service ls` |
-| `DOCKER_PERMISSION` | 5 | the login user may not use docker on the server (add --sudo, or the docker group) | add --sudo, or add the login user to the docker group |
+| `DOCKER_OBJECT_NOT_FOUND` | 3 |  | list what exists with `komando host ssh exec TARGET --read-only -- docker ps -a` or `komando cluster swarm raw NAME -- service ls` |
+| `DOCKER_PERMISSION` | 5 | the login user may not use docker on the server | run it as root with `komando host ssh exec TARGET --sudo -- docker ...`, or ask the person whether this user should have docker access |
 | `DOCTOR_FAILED` | 1 | some checks failed | fix the checks marked ✗ (ok: false in -o json), then run `komando doctor` again |
 | `DRY_RUN_UNSUPPORTED` | 2 | this change cannot be previewed; run it without --dry-run to make it | run it again without --dry-run to make the change |
 | `DUMP_FAILED` | 5 | the backup stopped before the end; no partial file is left | check the conn with `komando test …`; with --run-on HOST, pg_dump or mysqldump on that server runs instead |

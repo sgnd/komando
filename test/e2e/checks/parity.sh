@@ -49,9 +49,9 @@ check "storage sftp object list = ls" True "$($K storage sftp object list files-
 fi
 
 if in_area swarm; then
-# Docker on swarm1 (docker ps / images / node ls)
+# Docker on swarm1 (docker-images snippet)
 check "docker images = docker image ls" "$(native swarm docker image ls --format '{{.Repository}}' | grep -v '<none>' | sort -u | words)" \
-  "$($K docker images swarm1 | jget '" ".join(sorted(set(i["Repository"] for r in d["data"]["results"] for i in (r.get("data") or []) if i.get("Repository") and i["Repository"] != "<none>")))')"
+  "$($K snippet exec docker-images swarm1 | jget '" ".join(sorted(set(i["Repository"] for i in d["data"]["result"] if i.get("Repository") and i["Repository"] != "<none>")))')"
 fi
 
 if in_area data; then
@@ -82,8 +82,8 @@ check "registry oci image list = the registry's catalog" "$(native bastion curl 
 fi
 
 if in_area swarm; then
-check "docker ps --all = docker ps -a" "$(native swarm docker ps -a --format '{{.Names}}' | sort | words)" \
-  "$($K docker ps swarm1 --all | jget '" ".join(sorted(c.get("Names") or c.get("names") or c.get("name", "") for c in d["data"]["results"][0]["data"]))')"
+check "snippet docker-ps = docker ps" "$(native swarm docker ps --format '{{.Names}}' | sort | words)" \
+  "$($K snippet exec docker-ps swarm1 | jget '" ".join(sorted(c.get("Names", "") for c in d["data"]["result"]))')"
 fi
 
 if in_area data; then

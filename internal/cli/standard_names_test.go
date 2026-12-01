@@ -103,7 +103,7 @@ func TestStandardSynonyms(t *testing.T) {
 		{[]string{"policies", "list"}, "policy.list"},
 		{[]string{"group", "show"}, "group.show"},
 		{[]string{"snippet", "show"}, "snippet.show"},
-		{[]string{"docker", "describe"}, "docker.inspect"}, {[]string{"registry", "oci", "image", "describe"}, "registry.oci.image.show"},
+		{[]string{"registry", "oci", "image", "describe"}, "registry.oci.image.show"},
 	} {
 		if got := cmdID(findCmd(t, root, c.args...)); got != c.id {
 			t.Errorf("%v: ID %q, want %q", c.args, got, c.id)

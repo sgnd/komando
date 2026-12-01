@@ -296,16 +296,6 @@ func TestMongoCommandIsSearchedDecoded(t *testing.T) {
 	}
 }
 
-// Commands that show a file's content in a dry run or a diff hide
-// personal data too.
-func TestMoreCommandsHidePersonalData(t *testing.T) {
-	for _, id := range []string{"docker compose"} {
-		if !personalCmds[id] {
-			t.Errorf("%s shows a target's data, but personal data is never hidden for it", id)
-		}
-	}
-}
-
 // A binary cell is checked before any format shows it (-o text and csv
 // print it as hex), and a cell that is JSON has its hidden fields masked
 // (to_jsonb(row), row_to_json).

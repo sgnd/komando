@@ -50,23 +50,20 @@ fi
 if in_area swarm; then
 # Docker Swarm
 # a Swarm service pulls by digest, so the tag may not be there to copy
-q $K docker pull swarm1 "$CLU_IMG"
-q $K docker raw swarm1 -- tag "$CLU_IMG" t-e2eclu/busybox:2
+q $K host ssh exec swarm1 -- docker pull "$CLU_IMG"
+q $K host ssh exec swarm1 -- docker tag "$CLU_IMG" t-e2eclu/busybox:2
 q $K cluster swarm raw swarm1 --write -- service create --detach --name t-e2eclu-web "$CLU_IMG" sleep 86400
 # service create --detach returns before the task runs: wait for its container (docker ps lists running ones)
 CTR=""
 for _ in $(seq 1 60); do
-  CTR=$($K docker ps swarm1 | jget '[c["Names"] for c in d["data"]["results"][0]["data"] if c["Names"].startswith("t-e2eclu-web.")][0]' 2>/dev/null) || CTR=""
+  CTR=$($K snippet exec docker-ps swarm1 | jget '[c["Names"] for c in d["data"]["result"] if c["Names"].startswith("t-e2eclu-web.")][0]' 2>/dev/null) || CTR=""
   [ -n "$CTR" ] && break
   sleep 2
 done
-check "docker exec passes words as given" "3 out" "$($K docker exec swarm1 "$CTR" --read-only -- sh -c 'echo out; exit 3' | jget 'str(d["data"]["results"][0]["exit_code"]) + " " + d["data"]["results"][0]["stdout"].strip()')"
-check "docker raw: global flags do not hide rm" POLICY_BLOCKED "$($K docker raw swarm1 -- -l debug volume rm nothing | jget 'd["error"]["code"]')"
-check "docker compose: down -v behind -p is checked" POLICY_BLOCKED "$($K docker compose swarm1 --dry-run -- -p proj down -v | jget 'd["meta"]["would_be_blocked"]["code"]')"
-check "docker raw refuses an unknown leading flag" USAGE "$($K docker raw swarm1 -- --weird x ps | jget 'd["error"]["code"]')"
-check "docker inspect of a missing object is not found" 3 "$($K docker inspect swarm1 nope >/dev/null; echo $?)"
+check "docker through exec: global flags do not hide rm" POLICY_BLOCKED "$($K host ssh exec swarm1 -- docker -l debug volume rm nothing | jget 'd["error"]["code"]')"
+check "docker compose through exec: down -v behind -p is checked" POLICY_BLOCKED "$($K host ssh exec swarm1 --dry-run -- docker compose -p proj down -v | jget 'd["meta"]["would_be_blocked"]["code"]')"
 q $K cluster swarm raw swarm1 --write --allow-dangerous -- service rm t-e2eclu-web
-q $K docker raw swarm1 --allow-dangerous -- rmi t-e2eclu/busybox:2
+q $K host ssh exec swarm1 --allow-dangerous -- docker rmi t-e2eclu/busybox:2
 fi
 
 if in_area registry; then

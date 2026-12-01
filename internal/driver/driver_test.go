@@ -85,6 +85,11 @@ func TestParseFileStores(t *testing.T) {
 		{"ftps://deploy@files.example.com:2121/?tls=skip-verify", "ftps", "files.example.com:2121", ""},
 		{"ftp://deploy@10.0.0.9/www?insecure=1", "ftp", "10.0.0.9:21", "www/"},
 		{"sftp://deploy@files.example.com/uploads/in", "sftp", "files.example.com:22", "uploads/in/"},
+		// the folder as one spelling: a sync names files from it, and
+		// the server lists them by their cleaned paths
+		{"sftp://deploy@files.example.com/srv//site/./in/", "sftp", "files.example.com:22", "srv/site/in/"},
+		{"ftp://deploy@10.0.0.9/www/./a?insecure=1", "ftp", "10.0.0.9:21", "www/a/"},
+		{"sftp://deploy@files.example.com/.", "sftp", "files.example.com:22", ""},
 	}
 	for _, c := range cases {
 		tg, err := Parse(c.in)

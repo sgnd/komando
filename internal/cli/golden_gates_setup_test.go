@@ -122,13 +122,9 @@ var goldenGates = [][]string{
 	{"storage", "sftp", "object", "delete", "st1", "k"},
 	{"registry", "oci", "image", "delete", "reg1", "a:1"},
 	{"registry", "oci", "image", "prune", "reg1", "a", "--keep", "5"},
-	{"docker", "rm", "web1", "c1"},
-	{"docker", "prune", "web1"},
-	{"docker", "raw", "web1", "--", "system", "prune", "-af"},
 	// PROTECTED_TARGET: a change on a protected server (--yes)
 	{"host", "ssh", "exec", "prod1", "--", "touch", "/tmp/x"},
 	{"host", "ssh", "exec", "prod1", "--", "rm", "/tmp/x"},
-	{"docker", "stop", "prod1", "c1"},
 	{"copy", "testdata/golden_restore.sql", "prod1:/tmp/h"},
 	{"host", "ssh", "remove", "prod1"},
 	{"host", "ssh", "edit", "prod1", "--protected=false"},

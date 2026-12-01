@@ -220,7 +220,9 @@ func TestPwshRealParse(t *testing.T) {
 	}
 	for name, s := range scripts {
 		check := `$e = $null; [void][System.Management.Automation.Language.Parser]::ParseInput([Console]::In.ReadToEnd(), [ref]$null, [ref]$e); if ($e) { $e | ForEach-Object { $_.ToString() }; exit 1 }`
-		cmd := exec.Command("docker", "exec", "-i", "-e", "DOTNET_GCHeapHardLimit=0x10000000", box, "/opt/microsoft/powershell/7/pwsh", "-NoProfile", "-NonInteractive", "-Command", check)
+		// the lab's own docker program, not a komando command
+		inBox := []string{"exec", "-i", "-e", "DOTNET_GCHeapHardLimit=0x10000000", box, "/opt/microsoft/powershell/7/pwsh", "-NoProfile", "-NonInteractive", "-Command", check}
+		cmd := exec.Command("docker", inBox...)
 		cmd.Stdin = strings.NewReader(s)
 		cmd.Env = append(os.Environ(), "HOME="+testhome.Real()) // the docker command finds its settings there
 		if b, err := cmd.CombinedOutput(); err != nil {

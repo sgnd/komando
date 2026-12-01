@@ -188,8 +188,6 @@ func TestGateCheck(t *testing.T) {
 		{"host ssh exec web --read-only --attach a1b2 --stop", "", "SSH_GATE_READ_ONLY"},
 		{"host ssh exec web --read-only --attach a1b2 --remove", "", "SSH_GATE_READ_ONLY"},
 		{"host ssh exec web --read-only --attach a1b2", "", ""},
-		{"docker exec web app ls", "", "SSH_GATE_READ_ONLY"},
-		{"docker exec web app --read-only ls", "", ""},
 		{"database postgres query pg 'select 1'", "", ""},
 		{"database postgres query pg --write 'delete from t'", "", "SSH_GATE_READ_ONLY"},
 		{"cache redis raw c --write SET a b", "", "SSH_GATE_READ_ONLY"},
@@ -210,7 +208,6 @@ func TestGateCheck(t *testing.T) {
 		{"host ssh exec web --script - --read-only", "", ""},
 		{"cluster kubernetes exec k8s pod/x -- ls", "", "SSH_GATE_READ_ONLY"},
 		{"cluster kubernetes exec k8s pod/x --read-only -- ls", "", ""},
-		{"docker compose web ps", "", "SSH_GATE_READ_ONLY"}, // decided by the subcommand: not for a read key
 		{"copy web:/etc/hosts /tmp/hosts", "SSH_GATE_REFUSED", "SSH_GATE_REFUSED"},
 		{"copy web:/etc/hosts .", "SSH_GATE_REFUSED", "SSH_GATE_REFUSED"},
 		{"copy web:/etc/hosts -", "", ""}, // a stream to the key's own stdout saves nothing here
@@ -265,7 +262,6 @@ func TestGateCheck(t *testing.T) {
 		{"host ssh tunnel start web -L 8080:localhost:80", R, R},
 		{"host ssh exec web --dry-run -- systemctl restart nginx", "", "SSH_GATE_READ_ONLY"},
 		{"snippet exec my-clean web", "", "SSH_GATE_READ_ONLY"},
-		{"logs web --unit nginx", "", ""},
 		{"update", "SSH_GATE_REFUSED", "SSH_GATE_REFUSED"},
 	}
 	for _, c := range cases {
@@ -363,7 +359,6 @@ func TestGateLocalTargets(t *testing.T) {
 		"host ssh exec loop -- id":                                                           R, // 127.0.0.1 of a server that is this one
 		"host ssh exec vpnd -- id":                                                           R, // through a VPN: may be this computer
 		"host ssh exec web -- id":                                                            "",
-		"docker raw me -- run -v /:/h x":                                                     R,
 		"copy ./id.pub me:/home/u/.ssh/x":                                                    R,
 		"copy me:/home/u/.ssh/id_ed25519 web:/tmp/k":                                         R, // reads a file here
 		"copy web:/tmp/k me:/home/u/.ssh/authorized_keys":                                    R,
@@ -400,11 +395,10 @@ func TestGateLocalTargets(t *testing.T) {
 	// exec and the like run a shell here for a read-only key too: its
 	// --read-only check is a denylist, not a sandbox
 	for line, want := range map[string]string{
-		"host ssh exec u@127.0.0.1 --read-only -- 'socat - EXEC:id'":        R,
-		"host ssh exec me --read-only -- 'nc -e /bin/sh h 1'":               R,
-		"host ssh exec lh --script ./check.sh --read-only":                  R,
-		"docker exec me app --read-only ls":                                 R,
-		"cluster kubernetes exec k8slocal pod/x --read-only -- ls":          R,
+		"host ssh exec u@127.0.0.1 --read-only -- 'socat - EXEC:id'": R,
+		"host ssh exec me --read-only -- 'nc -e /bin/sh h 1'":        R,
+		"host ssh exec lh --script ./check.sh --read-only":           R,
+		"cluster kubernetes exec k8slocal pod/x --read-only -- ls":   R,
 		"snippet exec disk me":                                              R,
 		"host ssh exec web --read-only -- uptime":                           "",
 		"host ssh exec me -- id":                                            "SSH_GATE_READ_ONLY", // not a read: refused before the place
@@ -413,7 +407,6 @@ func TestGateLocalTargets(t *testing.T) {
 		"logs u@127.0.0.1":                                                  R, // ad hoc
 		"logs web --file /var/log/syslog":                                   "",
 		"logs behind --file /var/log/syslog":                                "", // 127.0.0.1 of bastion
-		"docker ps me":                                                      R,
 		"cluster kubernetes raw k8s --write -- cp ./x ns/pod:/x":            "SSH_GATE_READ_ONLY",
 	} {
 		if got := gateAnswer(t, line, true); got != want {

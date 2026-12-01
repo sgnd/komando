@@ -30,6 +30,10 @@ import (
 // goldens pin the command's output, not one parser: sorting, filters,
 // warnings and masking are inside them.
 //
+// The docker goldens (testdata/snippets/docker-*) are what the docker command
+// printed before it was removed: no case here records them again, and
+// TestSnippetSamplesMatchGoldens holds the docker snippets to them.
+//
 // To record again after a deliberate change: KOMANDO_RECORD_GOLDENS=1 go test
 // ./internal/cli -run TestSnippetGoldens, then read every diff.
 
@@ -204,12 +208,7 @@ type snippetCase struct {
 	volatile []*regexp.Regexp
 }
 
-var snippetCases = []snippetCase{
-	{snippet: "docker-ps", family: "docker", args: []string{"docker", "ps", "dev"}, steps: []string{"docker.in"}},
-	{snippet: "docker-images", family: "docker", args: []string{"docker", "images", "dev"}, steps: []string{"docker.in"}},
-	{snippet: "docker-stats", family: "docker", args: []string{"docker", "stats", "dev"}, steps: []string{"docker.in"}},
-	{snippet: "docker-prune-preview", family: "docker", args: []string{"docker", "prune", "dev", "--dry-run"}, steps: []string{"docker.in"}},
-}
+var snippetCases = []snippetCase{}
 
 // volatile fields change from run to run; each is replaced by a fixed word.
 var volatile = []*regexp.Regexp{

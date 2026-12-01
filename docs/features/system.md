@@ -82,78 +82,67 @@ this, so do not read as root a file that a user other than root can replace.
 To watch a log as it grows, open a shell with `komando host ssh shell web1`
 and run `journalctl -f` or `tail -F` there.
 
+A container's log: `komando snippet exec docker-logs TARGET --var container=NAME`.
+
 Without `--sudo`, the journal shows only your own entries, and komando warns
 you. A server without a journal gives `NO_SYSTEMD` or `NO_JOURNAL` (exit 3).
 
 ## Docker
 
+komando has no docker command. Five snippets read docker, and `host ssh exec`
+runs everything else, under the same destructive-command rules as any other
+command on a server.
+
 ```bash
-komando docker ps web1                         # running containers (--all for stopped ones too)
-komando docker restart web1 api
+komando snippet exec docker-ps web1                                  # running containers
+komando snippet exec docker-stats web1                               # CPU, memory, network and disk use
+komando snippet exec docker-images web1
+komando snippet exec docker-logs web1 --var container=api --var limit=100
+komando snippet exec docker-prune-preview web1                       # what a prune would free
 ```
 
 ```bash
-komando docker stats web1                      # CPU, memory, network and disk use
-komando docker images web1
-komando docker inspect web1 api                # a container, image or other object in full
-komando docker pull web1 nginx:1.27            # fetch an image
-komando docker stop web1 api                   # also: start
-komando docker rm web1 old-api --dry-run       # remove a container
-komando docker exec web1 api -- php artisan migrate:status
-komando docker compose web1 --dir /srv/shop -- up -d --pull always
+komando host ssh exec web1 --read-only -- docker ps -a               # stopped containers too
+komando host ssh exec web1 --read-only -- docker inspect api
+komando host ssh exec web1 -- docker restart api
+komando host ssh exec web1 -- docker compose -f /srv/shop/compose.yaml up -d --pull always
+komando host ssh exec web1 --sudo -- docker ps                       # your user is not in the docker group
 ```
 
-- Reading (`ps`, `stats`, `images`, `inspect`) needs nothing extra.
-- `start`, `stop`, `restart`, `pull`, `compose up` and a `docker run`
-  through `docker raw` change things, so a protected server asks first.
+- The snippets only read, so a protected server asks nothing.
+- `docker start`, `stop`, `restart`, `pull`, `compose up` and a `docker run`
+  change things, so a protected server asks first.
 - Before `compose up` (or `create`, `run`, `start`, `restart`, `pull`,
-  `build`), komando reads the compose file on the server (`--file`, or
-  compose's own names in `--dir`; at most 1 MiB, without sudo). A service
-  that gets the server (privileged, added capabilities or devices, the
-  host's network or processes, a bind of `/` or the docker socket) needs
-  `--allow-dangerous`, as does a file komando cannot read or one that
-  pulls in files it does not check (override files are read too; see
-  [Clusters](cluster.md) for the full list and the moment between
-  komando's read and docker's).
-- `rm`, `prune`, `compose down -v` and other deletes delete for good: at
-  your terminal komando asks you to type the server's name; an AI agent or
-  a script adds `--allow-dangerous` after a person agrees
-  ([Safety](safety.md)).
-- `docker exec` passes the command's words as written, with no shell, so
-  the image needs no `sh`. For pipes or `&&`, write the shell yourself:
-  `-- sh -c 'ls /data | wc -l'`. Add `--read-only` when it only looks; it
-  is checked as for `exec`: only commands komando knows only read run.
-- `docker raw TARGET -- ARGS...` runs any other docker subcommand, under the
+  `build`), komando reads the compose file on the server (`-f`, or
+  compose's own names in the folder the line changed to; at most 1 MiB,
+  without sudo). A service that gets the server (privileged, added
+  capabilities or devices, the host's network or processes, a bind of `/`
+  or the docker socket) needs `--allow-dangerous`, as does a file komando
+  cannot read or one that pulls in files it does not check (override files
+  are read too; see [Clusters](cluster.md) for the full list and the
+  moment between komando's read and docker's).
+- `docker rm`, `docker system prune`, `compose down -v` and other deletes
+  delete for good: at your terminal komando asks you to type the server's
+  name; an AI agent or a script adds `--allow-dangerous` after a person
+  agrees ([Safety](safety.md)).
+- `docker exec` runs a command in a container: komando checks the command it
+  runs as well, so a destructive command inside the container stops too.
+- On a Swarm manager use `komando cluster swarm raw NAME -- ...`, under the
   same rules.
-- `--sudo` runs docker through sudo, when your user is not in the `docker`
-  group.
 
-### Free disk space (docker prune)
+### Free disk space
 
 ```bash
-komando docker prune web1 --dry-run                          # what would go, with sizes and a total
-komando docker prune web1 --older-than 30d --all --dry-run   # also unused tagged images, older than 30 days
-komando docker prune web1 --older-than 30d                   # do it (asks you to type web1)
+komando snippet exec docker-prune-preview web1
+komando host ssh exec web1 -- docker system prune -f --filter until=720h   # asks you to type web1
 ```
 
-`docker prune` runs `docker system prune`: it removes stopped containers,
-dangling images, unused networks and build cache.
-
-- `--dry-run` changes nothing. It asks docker on the server (only commands
-  that list) and shows each container, image and volume that would go, the
-  build cache docker can free, and a total. Image sizes count shared layers
-  in every image, so the space really freed can be less.
-- `--older-than 30d` keeps everything created in the last 30 days (docker's
-  `until` filter).
-- `--all` removes every image no container uses, not only dangling ones;
-  the next deploy pulls them again.
-- `--volumes` also removes unused anonymous volumes. That is data: look at
-  the dry run first. With `--older-than`, docker has no age filter for
-  volumes, so komando reads when each unused anonymous volume was made and
-  removes only the older ones by name (`docker volume rm`), after the
-  prune; a volume whose age it cannot read stays. The answer lists them in
-  `volumes_removed`.
-- The real run deletes, so it is confirmed like `docker rm`.
+The preview asks docker on the server (only commands that list) and shows
+each stopped container and dangling image that a plain `docker system
+prune` would remove, the build cache docker can free, and a total. Image
+sizes count shared layers in every image, so the space really freed can be
+less. The preview has no age, `--all` or volume options: read those with
+`docker image ls` and `docker volume ls` through `host ssh exec --read-only`.
 
 ## Packages
 
@@ -294,15 +283,14 @@ komando host ssh exec db1 --sudo -- rm /etc/cron.d/nightly-backup   # remove it 
 ## Sudo
 
 Commands that change something use sudo unless you add `--no-sudo` (`snippet exec`): add it when you log in as root. `host ssh exec` and the
-commands that read use sudo only when you ask: `--sudo` for `host ssh exec`,
-`docker`.
+commands that read use sudo only when you ask: `--sudo` for `host ssh exec`.
 
 When sudo wants a password komando does not have, or the login user may not
 use sudo, the command stops with `PERMISSION_DENIED` and a hint that names
 the fix (`komando host ssh edit web1 --sudo-credential web1-sudo`, see
 [Sudo passwords](servers.md#sudo-passwords-and-the-vault)). A server with
 no sudo at all gives `TOOL_MISSING` (add `--no-sudo` as root). The same
-holds for every `docker` command with `--sudo` (as root, leave out
+holds for a docker command run with `host ssh exec --sudo` (as root, leave out
 `--sudo`), and snippets that use sudo.
 
 ## Whole jobs, step by step
@@ -336,7 +324,7 @@ komando host ssh exec db1 --sudo -- rm /etc/cron.d/nightly-backup
 
 # a full disk on a Docker server
 komando snippet exec disk web1
-komando docker prune web1 --older-than 30d --dry-run # what would go, and how much
+komando snippet exec docker-prune-preview web1       # what would go, and how much
 ```
 
 ## Limits

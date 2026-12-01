@@ -385,11 +385,7 @@ func oldGuardHooks() bool {
 	if err != nil {
 		return false
 	}
-	files := []string{filepath.Join(home, ".claude", "settings.json")}
-	for _, h := range agentHooks {
-		files = append(files, filepath.Join(home, h.dir, h.file))
-	}
-	for _, f := range files {
+	for _, f := range homeHookFiles(home) {
 		if found, problem := claudeGuard(f); found && strings.Contains(problem, "old hook line") {
 			return true
 		}

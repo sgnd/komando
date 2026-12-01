@@ -247,9 +247,8 @@ func TestFormServerOrder(t *testing.T) {
 func TestFormDestructive(t *testing.T) {
 	cases := map[string]bool{
 		"queue kafka message delete q1 orders --all": true, "storage s3 object delete s3 a": true,
-		"registry oci image prune r repo": true,
-		"host ssh add web1 root@10.0.0.5": false,
-		"docker rm web1 api":              true, "docker prune web1 --all": true,
+		"registry oci image prune r repo":    true,
+		"host ssh add web1 root@10.0.0.5":    false,
 		"credential password remove db-pass": true, "credential key remove k1 --delete-file": true, "credential key remove k1": false,
 		"host ssh remove web1": false,
 	}

@@ -107,8 +107,8 @@ as `winrm://USER@HOST` is reached over WinRM: the same commands, but no
 mixes Windows and Linux servers is refused for `exec` (`MIXED_OS`): run
 it once per shell.
 
-Commands that hand words to another program (`host ssh exec`, `docker
-exec/compose/raw`, `cluster kubernetes exec/shell/raw`, `cache redis raw`) take those words
+Commands that hand words to another program (`host ssh exec`,
+`cluster kubernetes exec/shell/raw`, `cache redis raw`) take those words
 only after `--`; komando's flags go before it. Without `--` the command
 stops with USAGE and runs nothing (komando would read `-y` as `--yes`).
 
@@ -122,8 +122,8 @@ stops with USAGE and runs nothing (komando would read `-y` as `--yes`).
 | Service state (structured)   | `komando snippet exec svc-status TARGET --var unit=nginx` · all services: `komando snippet exec svc-list TARGET` |
 | File content                 | `komando host ssh exec TARGET --read-only -- cat /etc/nginx/nginx.conf` |
 | Ports / connectivity         | `komando host ssh exec TARGET --read-only -- ss -tln` · `komando host ssh exec TARGET -- nc -z -w 3 db 5432` |
-| Containers                   | `komando docker ps TARGET` · `komando snippet exec docker-logs TARGET --var container=api` |
-| Docker disk space            | `komando docker prune TARGET --older-than 30d --dry-run` (lists what goes, with sizes) |
+| Containers                   | `komando snippet exec docker-ps TARGET` · `komando snippet exec docker-logs TARGET --var container=api` |
+| Docker disk space            | `komando snippet exec docker-prune-preview TARGET` (lists what goes, with sizes) |
 | Clusters                     | `komando cluster kubernetes raw CONN -- get pods -A` · `komando cluster kubernetes raw CONN -- logs deploy/api` |
 | More diagnostics             | `komando snippet list`, then `komando snippet exec NAME TARGET` |
 

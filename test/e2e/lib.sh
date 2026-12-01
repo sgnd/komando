@@ -43,6 +43,22 @@ inventory_text() { "$K" export -o json 2>/dev/null; }
 # this script is a script, even when an AI agent starts it; the agent
 # checks say so on purpose (and never open an approval window)
 unset CLAUDECODE CLAUDE_CODE_ENTRYPOINT GEMINI_CLI CODEX_SANDBOX CODEX_THREAD_ID CURSOR_AGENT KOMANDO_AGENT AI_AGENT
+# these move an AI agent's settings folder: with one set, the agents check's
+# `agent skill install` and `uninstall --yes` would change the settings of
+# whoever runs the lab, not the lab's HOME
+AGENT_SETTINGS_VARS="CLAUDE_CONFIG_DIR CODEX_HOME GEMINI_CLI_HOME CURSOR_CONFIG_DIR"
+# shellcheck disable=SC2086
+unset $AGENT_SETTINGS_VARS
+# settings_vars_clear: stop the run when a check set one of them again
+settings_vars_clear() {
+  local v
+  for v in $AGENT_SETTINGS_VARS; do
+    if [ -n "${!v+x}" ]; then
+      echo "e2e: $v is set before a check; the run stops so that no check reaches a real settings folder" >&2
+      exit 1
+    fi
+  done
+}
 # an agent's komando keeps the usual data folder, ~/.komando of the
 # account's home in the user database, whatever HOME and KOMANDO_HOME say.
 # The lab's komando (built with the e2elab tag, run.sh, $E2E_BIN) takes that home

@@ -118,11 +118,11 @@ Checks that have their own command are not in the table above:
 | journal errors | `komando host ssh exec TARGET --sudo -- journalctl --no-pager -p err --since '1h ago'` |
 | pending updates | `komando snippet exec pkg-upgradable TARGET` |
 | security updates | `komando snippet exec pkg-security TARGET` |
-| containers | `komando docker ps TARGET --all` |
+| containers | `komando snippet exec docker-ps TARGET` |
 | a Kubernetes cluster | `komando test CLUSTER` |
 | database sessions | `komando database KIND query NAME` on the server's session view |
 | a cache | `komando test CONN` |
-| Docker clean-up | `komando docker prune TARGET --dry-run` |
+| Docker clean-up | `komando snippet exec docker-prune-preview TARGET` |
 
 To save your own checks, see [Snippets](commands.md#recipes-ready-made-and-saved-commands).
 

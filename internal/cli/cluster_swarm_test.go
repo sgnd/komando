@@ -36,6 +36,8 @@ func TestClassifyDockerGlobalFlags(t *testing.T) {
 		"exec c ls":                             driver.RiskDestructive,
 		"logs web":                              driver.RiskRead,
 		"service logs web":                      driver.RiskRead,
+		"builder du":                            driver.RiskRead,
+		"system df":                             driver.RiskRead,
 	} {
 		if got := classifyDocker(strings.Fields(cmd)); got != want {
 			t.Errorf("docker %s: %v, want %v", cmd, got, want)
@@ -62,13 +64,6 @@ func TestDockerVerbArgs(t *testing.T) {
 	}
 }
 
-func TestDockerExecLine(t *testing.T) {
-	got := dockerExecLine("api", []string{"sh", "-c", "echo out; exit 3"})
-	if got != `docker exec -i 'api' 'sh' '-c' 'echo out; exit 3'` {
-		t.Errorf("exec line: %s", got)
-	}
-}
-
 func TestDockerErr(t *testing.T) {
 	for msg, exit := range map[string]int{
 		"[]\nError: No such object: nope":                        out.ExitNotFound,
@@ -84,13 +79,6 @@ func TestDockerErr(t *testing.T) {
 	}
 	if e := dockerErr("", 2); e.Message == "" {
 		t.Error("an empty docker error still needs a message")
-	}
-	body, code := splitExitMarker("[{\"Id\":\"x\"}]\nkomando-exit:0\n")
-	if code != 0 || body != `[{"Id":"x"}]` {
-		t.Errorf("marker: %q %d", body, code)
-	}
-	if _, code := splitExitMarker("[]\nkomando-exit:1"); code != 1 {
-		t.Errorf("marker exit %d", code)
 	}
 }
 

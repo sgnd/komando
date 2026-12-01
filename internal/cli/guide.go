@@ -223,7 +223,7 @@ func guideInstallCmd() *cobra.Command {
 					return err
 				}
 				// Claude Code asks komando before each tool call (guard.go)
-				f, err := installGuardHook(filepath.Join(base, ".claude", "settings.json"), prog, cl.dryRun())
+				f, err := installGuardHook(filepath.Join(hookFolder(".claude", base, project), "settings.json"), prog, cl.dryRun())
 				if err != nil {
 					return out.Errf(out.ExitError, "WRITE_FAILED", "fix the file, or pass --no-guard to skip the guard", "%v", err)
 				}
@@ -231,7 +231,7 @@ func guideInstallCmd() *cobra.Command {
 				files = append(files, f)
 				// the other agents, where the person uses them
 				for _, h := range agentHooks {
-					dir := filepath.Join(base, h.dir)
+					dir := hookFolder(h.dir, base, project)
 					if fi, err := os.Stat(dir); err != nil || !fi.IsDir() {
 						continue
 					}
@@ -326,6 +326,7 @@ func (r skillResult) TextFor(pr *out.Printer) string {
 // in through a temporary file of a random name in the same folder: no
 // name komando writes to is one a link could already have.
 func installSkill(path string, dryRun bool) (skillFile, error) {
+	agentFileReached(path)
 	f := skillFile{Path: path, Action: "created"}
 	old, err := os.ReadFile(path)
 	switch {

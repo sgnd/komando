@@ -1,10 +1,9 @@
 package cli
 
-// The questions for the Servers area: commands, packages and Docker.
+// The questions for the Servers area: commands.
 
 func init() {
 	addFormHints(withWinRM(srvRunHints))
-	addFormHints(srvDockerHints)
 }
 
 // Answers several hints share.
@@ -17,12 +16,6 @@ var (
 		help: "Not sure? Say no. Yes is only for commands that read, like df -h or cat."}
 	srvDir = formFlag{name: "dir", ask: "In which folder on the server should it run?",
 		help: "Leave empty for the login user's home folder.", example: "/srv/app"}
-	srvDockerSudo = formFlag{name: "sudo", ask: "Run docker with sudo?",
-		help: "Say yes when docker says permission denied (your login user is not in the docker group)."}
-	srvContainer = formArg{ask: "Which container?", example: "api",
-		help: "Its name or ID. `komando docker ps` shows them."}
-	srvContainers = formArg{ask: "Which containers?", example: "api worker",
-		help: "Their names or IDs. Several: separate them with spaces. `komando docker ps` shows them."}
 )
 
 // exec runs a command, or with no command a script file from here.
@@ -50,54 +43,10 @@ var srvRunHints = map[string]formHint{
 	},
 }
 
-var srvDockerHints = map[string]formHint{
-	"docker compose": {
-		args: []formArg{srvServers, {ask: "What should docker compose do?", example: "up -d",
-			help: "ps lists the containers, pull gets new images, up -d starts them, logs --tail 50 shows recent output."}},
-		flags: []formFlag{
-			{name: "dir", ask: "In which folder is the project?", example: "/srv/shop",
-				help: "The folder on the server that holds compose.yaml (or docker-compose.yml)."},
-			{name: "file", ask: "Which compose file, if it has another name?", example: "compose.prod.yaml",
-				help: "Leave empty for the usual compose.yaml in that folder."},
-			srvDockerSudo,
-		},
-	},
-	"docker exec": {
-		args: []formArg{srvServers, srvContainer,
-			{ask: "Which program should run inside it?", example: "php",
-				help: "Only the program's name; its words come next. There is no shell: for a pipe, type sh here and -c 'ls | wc -l' next."},
-			{ask: "Its words? (leave empty for none)", example: "artisan migrate:status",
-				help: "Separate them with spaces. Quotes keep words together: -c 'ls | wc -l' is two words."}},
-		flags: []formFlag{srvReadOnly, srvDockerSudo},
-	},
-	"docker images":  {args: []formArg{srvServers}, flags: []formFlag{srvDockerSudo}},
-	"docker inspect": {args: []formArg{srvServers, {ask: "Which container or image?", example: "api", help: "Its name or ID."}}, flags: []formFlag{srvDockerSudo}},
-	"docker prune": {args: []formArg{srvServers}, flags: []formFlag{
-		{name: "all", ask: "Also every image no container uses?",
-			help: "No removes only stopped containers, leftover image layers and build cache."},
-		{name: "older-than", ask: "Only what is older than?", example: "30d",
-			help: "Like 30d or 12h. Leave empty for any age."},
-		srvDockerSudo}},
-	"docker ps": {args: []formArg{srvServers}, flags: []formFlag{
-		{name: "all", ask: "Show stopped containers too?"}, srvDockerSudo}},
-	"docker pull": {args: []formArg{srvServers, {ask: "Which images?", example: "nginx:1.27",
-		help: "Name and tag, like nginx:1.27. Several: separate them with spaces."}}, flags: []formFlag{srvDockerSudo}},
-	"docker raw": {args: []formArg{srvServers, {ask: "What should docker do?", example: "network ls",
-		help: "The words after docker, as you would type them on the server."}}, flags: []formFlag{srvDockerSudo}},
-	"docker restart": {args: []formArg{srvServers, srvContainers}, flags: []formFlag{srvDockerSudo}},
-	"docker rm":      {args: []formArg{srvServers, srvContainers}, flags: []formFlag{srvDockerSudo}},
-	"docker start":   {args: []formArg{srvServers, srvContainers}, flags: []formFlag{srvDockerSudo}},
-	"docker stats":   {args: []formArg{srvServers}, flags: []formFlag{srvDockerSudo}},
-	"docker stop":    {args: []formArg{srvServers, srvContainers}, flags: []formFlag{srvDockerSudo}},
-}
-
 // Next: lines for the server commands (server and ops areas).
 func init() {
 	addFormHints(map[string]formHint{
-		"docker rm":      {next: []string{"docker ps {} --all"}},
 		"host ssh exec":  {next: []string{"host ssh exec {} --attach ID"}},
-		"docker ps":      {next: []string{"snippet exec docker-logs {} --var container=CONTAINER", "docker restart {} CONTAINER", "docker stats {}"}},
-		"docker prune":   {next: []string{"snippet exec disk {}"}},
 		"snippet list":   {next: []string{"snippet exec NAME TARGET"}},
 		"snippet create": {next: []string{"snippet exec {} TARGET --dry-run"}},
 		"snippet exec":   {next: []string{"snippet list"}},

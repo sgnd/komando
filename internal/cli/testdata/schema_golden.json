@@ -20245,6 +20245,12 @@
         "hint": "it stopped before the end (Ctrl-C or a signal); check what it left, then run it again"
       },
       {
+        "code": "CASE_NAME_CONFLICT",
+        "exit": 8,
+        "example": "… holds … and …, names that differ only by case, accent spelling or a dot or space at the end of a part; … does not tell them apart, so one would replace the o…",
+        "hint": "rename one of them on the source, or leave one out with --exclude, then run `komando copy SOURCE DESTINATION --sync --dry-run` again"
+      },
+      {
         "code": "CA_EXISTS",
         "exit": 8,
         "example": "server CA … already exists",
