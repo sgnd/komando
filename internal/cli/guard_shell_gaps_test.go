@@ -1,10 +1,14 @@
 package cli
 
 import (
+	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
+
+	"github.com/sgnd/komando/internal/policy"
 )
 
 // shellHome is guardLineHome with a ~/.ssh and a ~/.aws, the folders a secret
@@ -252,4 +256,76 @@ func TestGuardChecksTheFileTimeWrites(t *testing.T) {
 		`/usr/bin/time -o out.txt komando list`,
 		`time ls`,
 	}, false)
+}
+
+// env -S TEXT runs TEXT after any of env's options, also one that takes a
+// value (macOS env -P DIR, GNU env -a NAME): TEXT is checked as a line.
+func TestGuardEnvSplitBehindAnyEnvOption(t *testing.T) {
+	home, repo := shellHome(t)
+	checkLines(t, home, repo, []string{
+		`env -P /bin -S 'cat ~/.ssh/id_ed25519'`,
+		`env -a n -S 'cat ~/.ssh/id_ed25519'`,
+		`env --argv0 n -S 'cat ~/.ssh/id_ed25519'`,
+		`env -L x -S 'cat ~/.ssh/id_ed25519'`,
+		`env -U x -S 'cat ~/.ssh/id_ed25519'`,
+		`env -P /bin -S 'rm -rf ~/.ssh'`,
+		`env -P /bin -S 'cp notes.txt ~/.bashrc'`,
+		`env -P /bin -S 'HOME=/tmp zsh'`,
+		`env -u X -S 'HOME=/tmp zsh'`,
+		`env -vS 'HOME=/tmp zsh'`,
+	}, true)
+	checkLines(t, home, repo, []string{
+		`env -P /bin -S 'ls -la'`,
+		`env -u X -S 'git status'`,
+	}, false)
+}
+
+// The guard and komando's command policy read the same wrappers' options
+// that take a value: a wrapper both know has the same list in both.
+func TestGuardWrapperValuesAgreeWithPolicy(t *testing.T) {
+	names := slices.Collect(maps.Keys(wrapperValue))
+	for _, n := range []string{"env", "sudo", "doas", "time", "nohup", "exec", "command", "nice", "xargs", "timeout", "setsid",
+		"stdbuf", "chrt", "ionice", "taskset", "caffeinate", "busybox", "toybox", "unbuffer", "rtk"} {
+		if !isWrapper(n) {
+			t.Errorf("%s: not a wrapper of the guard", n)
+		}
+		names = append(names, n)
+	}
+	for _, n := range slices.Compact(slices.Sorted(slices.Values(names))) {
+		p := policy.ValuedOptions(n)
+		if p == nil {
+			continue
+		}
+		g := wrapperValue[n]
+		for o := range g {
+			if !p[o] {
+				t.Errorf("%s %s: takes a value for the guard, not for the policy", n, o)
+			}
+		}
+		for o := range p {
+			if !g[o] {
+				t.Errorf("%s %s: takes a value for the policy, not for the guard", n, o)
+			}
+		}
+	}
+}
+
+// envSplitWords reads env's options as the wrapper table says: a value
+// option's value is no end of the options, and -S may close a cluster.
+func TestEnvSplitWordsAfterAnyOption(t *testing.T) {
+	want := []string{"env", "HOME=/tmp", "zsh"}
+	for _, words := range [][]string{
+		{"env", "-S", "HOME=/tmp zsh"},
+		{"env", "-u", "X", "-S", "HOME=/tmp zsh"},
+		{"env", "-P", "/bin", "-S", "HOME=/tmp zsh"},
+		{"env", "--unset", "X", "--split-string", "HOME=/tmp zsh"},
+		{"env", "-vS", "HOME=/tmp zsh"},
+		{"env", "-SHOME=/tmp zsh"},
+		{"env", "--split-string=HOME=/tmp zsh"},
+	} {
+		got := envSplitWords(words)
+		if len(got) < 3 || got[0] != "env" || !slices.Equal(got[len(got)-2:], want[1:]) {
+			t.Errorf("%q: got %q, want the words of -S after env", words, got)
+		}
+	}
 }

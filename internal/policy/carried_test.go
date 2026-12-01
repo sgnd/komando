@@ -328,3 +328,25 @@ func TestCheckScriptLeavesCarriedOut(t *testing.T) {
 		t.Error("Check lost the carried rule rm-files")
 	}
 }
+
+// A wrapper's option that takes a value takes the next word, and an
+// option that takes none leaves it: the command the wrapper runs is the
+// one the rules read.
+func TestWrapperOptionValuesHideNoCommand(t *testing.T) {
+	runCarried(t, []carriedCase{
+		{"doas style", "doas -a x rm /srv/x", "rm-files"},
+		{"ionice pgid", "ionice -P 1 rm /srv/x", "rm-files"},
+		{"ionice uid", "ionice -u 0 rm /srv/x", "rm-files"},
+		{"ionice long uid", "ionice --uid 0 rm /srv/x", "rm-files"},
+		{"xargs replace", "xargs -i rm /srv/x", "rm-files"},
+		{"xargs long replace", "xargs --replace rm /srv/x", "rm-files"},
+		{"xargs max lines", "xargs -l rm /srv/x", "rm-files"},
+		{"xargs eof", "xargs -e rm /srv/x", "rm-files"},
+		{"xargs bsd replace", "xargs -J % rm %", "rm-files"},
+		{"env path", "env -P /bin rm /srv/x", "rm-files"},
+		{"env argv0", "env -a n rm /srv/x", "rm-files"},
+		{"env long argv0", "env --argv0 n rm /srv/x", "rm-files"},
+		{"env path split", "env -P /bin -S 'rm /srv/x'", "rm-files"},
+		{"env argv0 split", "env -a n -S 'rm /srv/x'", "rm-files"},
+	})
+}

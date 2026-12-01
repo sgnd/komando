@@ -697,7 +697,8 @@ func checkStartFiles(cl *call, words []string, vars lineVars, home, cwd string) 
 }
 
 // envSplitWords is words with env's -S WORDS (--split-string) split into
-// the words env runs.
+// the words env runs. env's options are read as for any wrapper
+// (wrapperOption): the value of -u NAME or -P DIR is no end of them.
 func envSplitWords(words []string) []string {
 	for i, w := range words {
 		if filepath.Base(w) != "env" {
@@ -705,16 +706,16 @@ func envSplitWords(words []string) []string {
 		}
 		for j := i + 1; j < len(words); j++ {
 			a := words[j]
-			val, ok := strings.CutPrefix(a, "--split-string=")
-			if !ok && (a == "-S" || a == "--split-string") && j+1 < len(words) {
-				val, ok = words[j+1], true
-				j++
-			}
-			if ok {
-				return slices.Concat(words[:i+1], shellWords(val), words[j+1:])
-			}
-			if !strings.HasPrefix(a, "-") {
+			if a == "--" || !strings.HasPrefix(a, "-") {
 				break
+			}
+			name, val, next, _ := wrapperOption("env", a)
+			if next && j+1 < len(words) {
+				j++
+				val = words[j]
+			}
+			if name == "-S" || name == "--split-string" {
+				return slices.Concat(words[:i+1], shellWords(val), words[j+1:])
 			}
 		}
 	}
