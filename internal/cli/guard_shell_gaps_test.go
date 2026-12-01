@@ -135,3 +135,29 @@ func TestGuardHandedTextIsReadWhereItRuns(t *testing.T) {
 		`bash -c 'cat ./notes.txt'`,
 	}, false)
 }
+
+// A file the shell opens for komando's input (komando ... < FILE) is read by
+// the shell, not by komando, so it is checked as for any program: a secret
+// file there is refused, an ordinary one is not. komando still reads the
+// files named in its own arguments itself.
+func TestGuardChecksTheFileTheShellReadsIntoKomando(t *testing.T) {
+	home, repo := shellHome(t)
+	checkLines(t, home, repo, []string{
+		`komando list < ~/.ssh/id_rsa`,
+		`komando credential token add k < ~/.ssh/id_ed25519`,
+		`komando copy - web1:/tmp/k 0< ~/.aws/credentials`,
+		`< ~/.ssh/id_rsa komando list`,
+		`sudo komando list < ~/.ssh/id_rsa`,
+		`komando list <<< ~/.ssh/id_rsa`,
+		`komando credential token add ca < ca.pem`, // as cat ca.pem: the user stores a key file
+	}, true)
+	checkLines(t, home, repo, []string{
+		`komando credential token add motd < notes.txt`,
+		`komando copy - web1:/etc/app/motd < motd.txt`,
+		`komando list > out.txt 2>/dev/null`,
+	}, false)
+	checkCdHomeRefused(t, []string{
+		"cd \"$X\" && komando list < config",
+		"cd \"$X\" && < credentials komando list",
+	})
+}

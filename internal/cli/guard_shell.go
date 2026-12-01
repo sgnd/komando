@@ -426,14 +426,14 @@ func checkSimple(cl *call, rline, seg string, vars lineVars, home, cwd string, d
 	if d := checkWrites(cl, seg, vars, home, cwd, run); d.Deny {
 		return cwd, d
 	}
-	if base != "komando" { // the files the shell opens for the redirects
-		tw, tg := redirectWords(rseg, words)
-		if d := checkReadWords(cl, base, tw, tg, nil, vars, home, cwd); d.Deny {
-			return cwd, d
-		}
-		if d := checkLostRedirects(cl, tw, vars, home, cwd); d.Deny {
-			return cwd, d
-		}
+	// the files the shell opens for the redirects, for every program:
+	// komando reads the files its own words name itself, not those
+	tw, tg := redirectWords(rseg, words)
+	if d := checkReadWords(cl, base, tw, tg, nil, vars, home, cwd); d.Deny {
+		return cwd, d
+	}
+	if d := checkLostRedirects(cl, tw, vars, home, cwd); d.Deny {
+		return cwd, d
 	}
 	if prog == "" && envWithoutProgram(words) {
 		return cwd, dumpRefusal()
