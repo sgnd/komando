@@ -232,12 +232,7 @@ func (m *Menu) show() {
 			rows = append(rows, Row{Value: k.word, Label: k.word, Detail: m.say(append(slices.Clone(here), k.word))})
 		}
 	}
-	page := MaxRows
-	if m.list != nil {
-		page = m.list.page
-	}
 	m.list = NewList("", m.helpText(), rows, false)
-	m.list.page = page
 	m.list.Numbered = true
 	m.list.SearchRows = search
 	if len(m.open) == 1 {

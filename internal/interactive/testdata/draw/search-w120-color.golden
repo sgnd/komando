@@ -1,5 +1,5 @@
 Which host? web-1
-^[[1;36m➤ web-10^[[0m  10.0.0.10
+^[[1;36m➤^[[0m ^[[1mweb-10^[[0m  10.0.0.10
   web-11  10.0.0.11
   web-12  10.0.0.12
-^[[2mEnter take · Esc clear · type to search · ? help · Ctrl-C quit^[[0m
+Enter take | Esc clear | type to search | ? help | Ctrl-C quit

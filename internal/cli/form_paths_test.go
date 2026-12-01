@@ -543,3 +543,25 @@ func TestWinRMShellSaysSoAtOnce(t *testing.T) {
 		t.Errorf("asked something:\n%s", drawn)
 	}
 }
+
+// A NEW name is typed: no list of the old ones; one in use is refused as taken.
+func TestNewNamesAreTypedAndTakenOnesRefused(t *testing.T) {
+	invHome(t)
+	mustRun(t, "credential", "password", "add", "db-pass", "--from-env", "PATH")
+	for _, key := range []string{"credential password add", "credential token add", "group create"} {
+		cmd := cmdByKey(newRoot(tcl), key)
+		q := formCmdSpec(cmd).qs[0]
+		if q.choices != nil {
+			t.Errorf("%s: the new name is picked from a list", key)
+		}
+		if key == "group create" {
+			continue // an existing group may be added to: not refused
+		}
+		if p := q.check(&store.State{}, formAnswers{}, "db-pass"); !strings.Contains(p, "taken") || !strings.Contains(p, "db-pass") {
+			t.Errorf("%s: db-pass is in use, check says %q", key, p)
+		}
+		if p := q.check(&store.State{}, formAnswers{}, "fresh-pass"); p != "" {
+			t.Errorf("%s: a new name is refused: %q", key, p)
+		}
+	}
+}

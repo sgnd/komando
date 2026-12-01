@@ -126,8 +126,9 @@ func TestFormFreePick(t *testing.T) {
 	}
 }
 
-// Esc clears what is typed first; on an empty field it is Back (to the
-// menu); Ctrl-C quits at once.
+// Esc clears what is typed first; on an empty field it goes to the field
+// before, its answer kept; on the first field it is Back (to the menu);
+// Ctrl-C quits at once.
 func TestFormEscAndInterrupt(t *testing.T) {
 	f := NewForm("komando database postgres query", testFields())
 	fkey(f, term.KeyEnter)
@@ -135,22 +136,28 @@ func TestFormEscAndInterrupt(t *testing.T) {
 	if r, _ := fkey(f, term.KeyEsc); r != Stay || f.Text() != "" {
 		t.Fatalf("Esc with text gave %v and %q", r, f.Text())
 	}
+	if r, _ := fkey(f, term.KeyEsc); r != Stay || f.Field().Key != "arg0" {
+		t.Errorf("Esc on an empty field gave %v on %s, want the field before", r, f.Field().Key)
+	}
 	if r, _ := fkey(f, term.KeyEsc); r != Back {
-		t.Errorf("Esc on an empty field gave %v, want Back", r)
+		t.Errorf("Esc on the first field gave %v, want Back (out of the form)", r)
 	}
 	if r, _ := fkey(f, term.KeyInterrupt); r != Quit {
 		t.Errorf("Ctrl-C gave %v, want Quit", r)
 	}
 }
 
-// Text editing: Backspace, Ctrl-U, a paste on one line; ? on an empty
-// field shows its help.
+// Text editing: Backspace, Ctrl-U, a paste on one line; a typed field
+// shows its help line on first sight, and ? on an empty field hides it.
 func TestFormTextEditing(t *testing.T) {
 	f := NewForm("komando database postgres query", testFields())
 	fkey(f, term.KeyTab)
+	if f.hideHelp || !slices.ContainsFunc(DrawForm(f, Style{Width: 80}), func(l string) bool { return strings.Contains(l, f.Field().Help) }) {
+		t.Fatalf("the help line is not drawn on first sight:\n%s", strings.Join(DrawForm(f, Style{Width: 80}), "\n"))
+	}
 	ftyped(f, "?")
-	if !f.help || f.Text() != "" {
-		t.Fatalf("? on an empty field: help %v, text %q", f.help, f.Text())
+	if !f.hideHelp || f.Text() != "" {
+		t.Fatalf("? on an empty field: hidden %v, text %q", f.hideHelp, f.Text())
 	}
 	f.Key(term.Key{Kind: term.KeyPaste, Text: "select\n1\tx\x1b"})
 	if got := f.Text(); got != "select 1 x" {

@@ -1,7 +1,9 @@
 komando › Servers
 
-➤ 1. host     Servers in komando's list: SSH and Windows over WinRM
-  2. copy     Copy files between this computer, servers and file storage
-  3. snippet  Ready-made and saved commands: run them, save your own
+➤ 1. host      Servers in komando's list: SSH and Windows over WinRM
+  2. cluster   Kubernetes and Docker Swarm: save clusters, run commands
+  3. registry  Container registries: see images, copy them, clean up
+  4. copy      Copy files between this computer, servers and file storage
+  5. snippet   Ready-made and saved commands: run them, save your own
 
-↑↓ | Enter open | / search | 1-3 jump | Esc back | Q quit
+↑↓ | Enter open | / search | 1-5 jump | Esc back | Q quit

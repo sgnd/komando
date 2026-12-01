@@ -18,8 +18,8 @@ var (
 		help: "Letters, digits, dot, dash and underscore, starting with a letter or digit."}
 	accSecret = formArg{ask: "Which credential?", example: "db-pass", pick: "secret", free: true,
 		help: "The name you saved it under. komando credential list shows your saved passwords."}
-	accSecretAdd = formArg{ask: "What name should it have?", example: "db-pass", pick: "secret", free: true,
-		help: "Pick one to give it a new value, or type a new name: letters, digits, dot, dash and underscore, starting with a letter or digit. komando asks for the value next and hides it as you type or paste."}
+	accSecretAdd = formArg{ask: "What name should it have?", example: "db-pass", taken: "secret",
+		help: "A new name: letters, digits, dot, dash and underscore, starting with a letter or digit. A name in use is refused (to give one a new value, type the whole command). komando asks for the value next and hides it as you type or paste."}
 	accSecrets = formArg{ask: "Which ones?", example: "old-pass", pick: "secret", free: true,
 		help: "Their names. Several: separate them with spaces. One still in use is not deleted."}
 	accSecretNew = formArg{ask: "What should the new name be?", example: "db-pass-old",
@@ -41,7 +41,7 @@ var (
 func init() {
 	addFormHints(map[string]formHint{
 		// Tunnels
-		"host ssh tunnel start": {area: "VPNs, logins and tunnels", args: []formArg{{ask: "To which server or service?", pick: "target", free: true,
+		"host ssh tunnel start": {args: []formArg{{ask: "To which server or service?", pick: "target", free: true,
 			help: "Pick a service (a database, a cache) to reach it from this computer, or a server to forward a port through it."}},
 			flags: []formFlag{
 				{name: "port", ask: "Which port on this computer? (for a service)", example: "15432",
@@ -49,8 +49,8 @@ func init() {
 				{name: "local", ask: "What should it forward? (for a server)", example: "8080:localhost:80",
 					help: "LOCALPORT:ADDRESS:PORT: localhost:8080 here reaches localhost:80 as the server sees it. Leave empty for a service."},
 			}},
-		"host ssh tunnel list": {area: "VPNs, logins and tunnels"},
-		"host ssh tunnel stop": {area: "VPNs, logins and tunnels", args: []formArg{{ask: "Which tunnels should stop? (leave empty with --all)", pick: "tunnel", free: true,
+		"host ssh tunnel list": {},
+		"host ssh tunnel stop": {args: []formArg{{ask: "Which tunnels should stop? (leave empty with --all)", pick: "tunnel", free: true,
 			help: "Their IDs: `komando host ssh tunnel list` shows them. Several: separate them with spaces."}},
 			flags: []formFlag{{name: "all", ask: "Stop every tunnel instead?"}}},
 

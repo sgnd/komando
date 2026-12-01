@@ -30,8 +30,10 @@ func init() {
 				hints["queue "+p.word+" consumer show"] = qh["consumer show"]
 			}
 		}
-		for k, h := range queueNext(p.word) {
-			hints["queue "+p.word+" "+k] = h
+		for k, h := range queueNext(p.word) { // the Next: lines join the questions of the same command
+			q := hints["queue "+p.word+" "+k]
+			q.next = h.next
+			hints["queue "+p.word+" "+k] = q
 		}
 	}
 	addFormHints(hints)

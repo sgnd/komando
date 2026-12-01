@@ -60,7 +60,6 @@ func srvWithShow(f formFlag, show func(formAnswers) bool) formFlag {
 
 var srvRunHints = map[string]formHint{
 	"host ssh exec": {
-		area: "Servers",
 		args: []formArg{srvServers, {ask: "What command should it run?", example: "df -h /",
 			help: "Type it as you would on the server itself, pipes and all. Leave it empty to run a script file from this computer instead.",
 			need: func(a formAnswers) bool { return a["flag:script"] == "" }}},
@@ -73,7 +72,6 @@ var srvRunHints = map[string]formHint{
 		hide: []string{"cmd"},
 	},
 	"host ssh shell": {
-		area: "Servers",
 		args: []formArg{{ask: "Which server?", pick: "server",
 			help: "One server. You type on it as if you were there; type exit to come back."}},
 	},

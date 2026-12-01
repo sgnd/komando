@@ -26,8 +26,8 @@ var (
 		help: "A server, service or VPN from your list, or @group, tag:prod, or several names separated by spaces or commas."}
 	invNewName = formArg{ask: "What should the new name be?", example: "web2",
 		help: "Letters, digits, dot, dash and underscore, starting with a letter or digit."}
-	invGroupNew = formArg{ask: "Which group?", pick: "group", free: true, example: "web",
-		help: "Pick one, or type a new name to make a new group."}
+	invGroupNew = formArg{ask: "Which group?", example: "web",
+		help: "Type a new name to make a group, or the name of one you have to put more in it (komando group list shows them)."}
 	invGroup = formArg{ask: "Which group?", pick: "group",
 		help: "A group is a name you give to several servers, services and VPNs, like web or prod."}
 	invRecipe = formArg{ask: "Which snippet?", example: "health",
@@ -63,7 +63,7 @@ var invHostHints = map[string]formHint{
 	"host ssh edit": {
 		args: []formArg{invServers},
 		flags: []formFlag{
-			{name: "address", ask: "New address?", example: "203.0.113.20",
+			{name: "address", ask: "What is its new address?", example: "203.0.113.20",
 				help: "The server's IP address or host name. Leave empty to keep it."},
 			{name: "user", ask: "New login user?", example: "deploy",
 				help: "The user name you log in with. Leave empty to keep it."},
@@ -108,12 +108,19 @@ func invEntryEdit(typ, provider string) formHint {
 
 // entryURLExamples are addresses as the providers that have one write them.
 var entryURLExamples = map[string]string{
-	"database postgres":  "postgres://app@10.0.0.5:5432/shop",
-	"database mysql":     "mysql://shop@db.internal:3306/shop",
-	"database sqlserver": "sqlserver://app@db.internal:1433/sales",
-	"database mongodb":   "mongodb://app@db1.internal:27017/shop",
-	"cache redis":        "redis://default@10.0.0.7:6379/0",
-	"cache memcached":    "memcached://cache.internal:11211",
+	"database postgres": "postgres://app@10.0.0.5:5432/shop", "database mysql": "mysql://shop@db.internal:3306/shop",
+	"database sqlserver": "sqlserver://app@db.internal:1433/sales", "database oracle": "oracle://app@10.0.0.8:1521/ERP",
+	"database sqlite": "sqlite:///var/lib/app.db", "database mongodb": "mongodb://app@db1.internal:27017/shop",
+	"database clickhouse": "clickhouse://app@10.0.0.10:8123/events", "database snowflake": "snowflake://app_ro@myorg-acct/ANALYTICS/PUBLIC?warehouse=REPORTING",
+	"database bigquery": "bigquery://my-project/shop",
+	"cache redis":       "redis://default@10.0.0.7:6379/0", "cache memcached": "memcached://cache.internal:11211",
+	"queue kafka": "kafka://10.0.0.8:9092", "queue rabbitmq": "amqps://app@10.0.0.9/", "queue nats": "nats://app@10.0.0.10:4222",
+	"queue sqs": "sqs://eu-west-1", "queue pubsub": "pubsub://my-project",
+	"storage s3": "s3://ACCESS_KEY_ID@my-bucket/backups?region=us-east-1", "storage gcs": "gs://my-bucket/backups",
+	"storage azblob": "azblob://ACCOUNT@my-container/backups", "storage sftp": "sftp://deploy@files.example.com/uploads",
+	"storage ftp": "ftps://deploy@files.example.com/public_html", "storage smb": "smb://alice@fileserver.corp.lan/team/reports",
+	"storage webdav":     "webdavs://alice@cloud.example.com/remote.php/dav/files/alice",
+	"cluster kubernetes": "k8s://api.cluster.example:6443", "registry oci": "registry://myuser@ghcr.io",
 }
 
 var invListHints = map[string]formHint{

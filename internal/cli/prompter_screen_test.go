@@ -196,6 +196,11 @@ func keys(ks ...term.KeyKind) []term.Key {
 func useScreen(t *testing.T, s *screenStub) *bytes.Buffer {
 	t.Helper()
 	oldOn, oldTTY, oldOpen, oldLeaves, oldText := interactiveEnabled, stdoutIsTerminal, openScreen, interactiveLeaves, interactiveText
+	oldForm := interactiveForm
+	// the menu's tests take the command's words: no form (form_screen_test.go has the forms)
+	interactiveForm = func(*screenForms) func([]string) (interactive.FormSpec, bool) {
+		return func([]string) (interactive.FormSpec, bool) { return interactive.FormSpec{}, false }
+	}
 	oldTerm, oldIn, oldErr, oldW := tcl.terminal, tcl.stdin, tcl.out.Err, tcl.out.W
 	oldArgs := tcl.args
 	var errBuf bytes.Buffer
@@ -222,6 +227,8 @@ func useScreen(t *testing.T, s *screenStub) *bytes.Buffer {
 	tcl.args = []string{"komando"}
 	t.Cleanup(func() {
 		interactiveEnabled, stdoutIsTerminal, openScreen, interactiveLeaves, interactiveText = oldOn, oldTTY, oldOpen, oldLeaves, oldText
+		interactiveForm = oldForm
+		tcl.screenReviewed = false
 		tcl.terminal, tcl.stdin, tcl.out.Err, tcl.out.W = oldTerm, oldIn, oldErr, oldW
 		tcl.io.Terminal = oldIOTerm
 		tcl.args = oldArgs
@@ -260,13 +267,15 @@ func TestInteractiveStartTakesTheMenu(t *testing.T) {
 	if want := []string{"komando", "host", "ssh", "list"}; !slices.Equal(tcl.args, want) {
 		t.Errorf("the call names %q, want %q", tcl.args, want)
 	}
-	// the owner's look: the word komando drawn whole with what komando does
-	// beside it (wrapped in the room beside the logo), numbered rows, one
-	// key line, no question
-	for _, want := range []string{"| |/ / / _ \\", "One safe command line", "for servers and data.", "1. Servers  Add servers, copy files, run saved commands", "Enter open", "Q quit"} {
+	// the owner's look: the three chevrons and the name as a block, numbered
+	// rows, one key line, no question and no tagline
+	for _, want := range []string{"██  ██  ██     ██   ██  ██████", "1. Servers  Servers and clusters: add them, run commands, copy files", "Enter open", "Q quit"} {
 		if !strings.Contains(s.out.String(), want) {
 			t.Errorf("the first screen has no %q:\n%q", want, s.out.String())
 		}
+	}
+	if strings.Contains(s.out.String(), "One safe command line") {
+		t.Errorf("the first screen has a tagline:\n%q", s.out.String())
 	}
 	if strings.Contains(s.out.String(), "Which command?") {
 		t.Errorf("the first screen still asks Which command?:\n%q", s.out.String())
@@ -411,7 +420,7 @@ func TestInteractiveAgentPTY(t *testing.T) {
 		{"AI_AGENT=1", func(t *testing.T) { setCallerEnv(t, "AI_AGENT", "1") }},
 		{"variables cleared, an agent above", agentAbove},
 	}
-	lines := [][]string{nil, {"host", "ssh", "exec"}}
+	lines := [][]string{nil, {"host", "ssh", "exec"}, {"group", "create"}, {"database", "postgres", "query"}, {"host", "ssh", "add"}}
 	for _, a := range agents {
 		for _, args := range lines {
 			t.Run(a.name+" "+strings.Join(append([]string{"komando"}, args...), " "), func(t *testing.T) {
@@ -517,6 +526,7 @@ func TestInteractiveOneEntry(t *testing.T) {
 	var starts []string     // where interactiveStart is called
 	var opens []string      // where openScreen is called or named
 	var osCalls []string    // where term.OpenScreen is named
+	var builds []string     // where interactive.Build is named
 	var gateBeforeOpen bool // in interactiveStart: screenGate decides before openScreen is called
 	var gatePos, openPos token.Pos
 	for _, name := range files {
@@ -554,6 +564,9 @@ func TestInteractiveOneEntry(t *testing.T) {
 					if id, ok := x.X.(*ast.Ident); ok && x.Sel.Name == "OpenScreen" && id.Name == "kitterm" {
 						osCalls = append(osCalls, fn.Name.Name)
 					}
+					if id, ok := x.X.(*ast.Ident); ok && x.Sel.Name == "Build" && id.Name == "interactive" {
+						builds = append(builds, fn.Name.Name)
+					}
 				}
 				return true
 			})
@@ -576,6 +589,9 @@ func TestInteractiveOneEntry(t *testing.T) {
 	if !slices.Equal(starts, []string{"execute"}) {
 		t.Errorf("interactiveStart is called from %q, want only execute", starts)
 	}
+	if !slices.Equal(builds, []string{"interactiveStart"}) {
+		t.Errorf("interactive.Build is named in %q, want only interactiveStart", builds)
+	}
 	if !slices.Equal(opens, []string{"interactiveStart"}) {
 		t.Errorf("openScreen is called from %q, want only interactiveStart", opens)
 	}
@@ -585,8 +601,9 @@ func TestInteractiveOneEntry(t *testing.T) {
 	if !gateBeforeOpen {
 		t.Error("interactiveStart opens the screen before it asks screenGate")
 	}
-	// no other package of the module reaches the screen: the one
-	// importer of internal/interactive is this file
+	// no other package of the module reaches the screen: the importers of
+	// internal/interactive are this file and form.go, whose forms only make
+	// fields and lines (TestScreenFormRunsNothing)
 	var importers []string
 	err = filepath.WalkDir(filepath.Join("..", ".."), func(path string, d os.DirEntry, err error) error {
 		if err != nil {
@@ -612,7 +629,8 @@ func TestInteractiveOneEntry(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if want := []string{"../../internal/cli/prompter_screen.go"}; !slices.Equal(importers, want) {
+	slices.Sort(importers)
+	if want := []string{"../../internal/cli/form.go", "../../internal/cli/prompter_screen.go"}; !slices.Equal(importers, want) {
 		t.Errorf("internal/interactive is imported by %q, want only %q", importers, want)
 	}
 }
@@ -662,12 +680,11 @@ func TestAuditRecordSaysHowTheLineWasBuilt(t *testing.T) {
 	}
 }
 
-// The banner is drawn whole in the smallest window the screen opens in:
-// there the logo gives way to the plain name and the line under it, and no
-// line is wider than the window, so none is cut.
+// The banner is drawn whole in the smallest window the screen opens in: the
+// mark and the name are narrower than it, so nothing is cut.
 func TestInteractiveBannerFitsTheSmallestWindow(t *testing.T) {
 	for _, line := range screenBanner {
-		if w := term.DisplayWidth(line); w > screenMin.MinWidth {
+		if w := term.DisplayWidth(line) + 4; w > screenMin.MinWidth { // the three chevrons and a space
 			t.Errorf("banner line %q is %d columns, the window is %d", line, w, screenMin.MinWidth)
 		}
 	}

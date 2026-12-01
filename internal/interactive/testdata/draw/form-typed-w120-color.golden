@@ -1,3 +1,4 @@
 komando database postgres query
 Which SQL? select * from orders
-Enter next · Esc clear · Tab skip · ? help · Ctrl-C quit
+  one statement
+Enter next | Esc clear | Tab skip | ? help | Ctrl-C quit

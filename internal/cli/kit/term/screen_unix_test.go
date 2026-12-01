@@ -366,10 +366,11 @@ func TestScreenRestoresWhenIdle(t *testing.T) {
 	r.restored()
 }
 
-// SIGTERM and SIGHUP put the terminal back, then end the process of that
-// signal, as a shell expects.
+// SIGTERM, SIGHUP, and SIGINT or SIGQUIT sent by another process
+// (kill -INT; Ctrl-C from the keyboard is a byte in raw mode) put the
+// terminal back, then end the process of that signal, as a shell expects.
 func TestScreenRestoresOnSignals(t *testing.T) {
-	for _, sig := range []syscall.Signal{syscall.SIGTERM, syscall.SIGHUP} {
+	for _, sig := range []syscall.Signal{syscall.SIGTERM, syscall.SIGHUP, syscall.SIGINT, syscall.SIGQUIT} {
 		t.Run(sig.String(), func(t *testing.T) {
 			r := startScreen(t, "keys", true)
 			if err := r.cmd.Process.Signal(sig); err != nil {
@@ -377,7 +378,14 @@ func TestScreenRestoresOnSignals(t *testing.T) {
 			}
 			ps := r.end()
 			ws, _ := ps.Sys().(syscall.WaitStatus)
-			if !ws.Signaled() || ws.Signal() != sig {
+			switch {
+			case sig == syscall.SIGQUIT:
+				// the Go runtime ends a process on SIGQUIT with a goroutine
+				// dump and exit status 2, not as killed by the signal
+				if ps.ExitCode() != 2 {
+					t.Errorf("the child ended with %v, want the Go runtime's exit 2 on %v", ps, sig)
+				}
+			case !ws.Signaled() || ws.Signal() != sig:
 				t.Errorf("the child ended with %v, want killed by %v", ps, sig)
 			}
 			r.restored()

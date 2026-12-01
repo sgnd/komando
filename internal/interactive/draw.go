@@ -23,18 +23,26 @@ type Style struct {
 // longer line is harder to follow from the word to its text.
 const maxWidth = 100
 
-// The colours read on a light and a dark terminal alike (the status line's
-// note on colorOK): bold cyan is the accent, for the arrow and the number
-// and name of the row you are on; green is the second colour, for the logo,
-// the one line beside it and the first word of a heading; the key line is
-// dim. Whether to use them is decided once, by the caller (internal/cli
-// colorOK: not with NO_COLOR, not off a terminal), and the screen reads the
-// same without them: the arrow, the numbers and the words carry it.
+// The colours, and why these. Contrast of ANSI cyan and green against the
+// background of ten common terminal palettes (xterm, Terminal.app Basic and
+// Pro, Solarized, VS Code, GNOME Tango; WCAG ratio, estimated from the
+// palettes' published values, not measured on a screen): cyan 2.0 to 10.6,
+// worst on light backgrounds (xterm 2.0, Solarized light 2.9, Terminal.app
+// Basic 3.0); green 2.2 to 9.7, the same shape (green is no longer used). Dim (SGR 2), which a
+// terminal draws by blending the text halfway or 60% toward the background,
+// reads 1.9 to 6.7 and is under 4.5 on six of the ten. The default text
+// colour reads on every palette, since the person chose it. So only what
+// is repeated in another form is coloured: the arrow and its number (the
+// row is also the one that starts with the arrow, and its name is bold) and
+// the three chevrons of the mark (decoration; the name beside them is
+// bold); the words that tell a person what to do (a row's name and
+// sentence, the key line, a heading) are in the default colour. Whether to use
+// colour at all is decided once, by the caller (internal/cli colorOK: not
+// with NO_COLOR, not off a terminal, not TERM=dumb), and the screen reads
+// the same without it.
 const (
-	accent = "\x1b[1;36m"
-	second = "\x1b[32m"
+	accent = "\x1b[1;36m" // bold cyan: the three chevrons, the arrow and the number of the row you are on
 	bold   = "\x1b[1m"
-	dim    = "\x1b[2m"
 	reset  = "\x1b[0m"
 )
 
@@ -46,35 +54,43 @@ func (s Style) paint(c, text string) string {
 	return c + text + reset
 }
 
-// fullLogoHeight is the window height from which the first screen draws the
-// logo block (the logo, a blank line, seven group rows, a blank line and the
-// key line fit from here); a shorter window gets the name and the one line
-// only, so the rows keep their room.
-const fullLogoHeight = 19
+// bannerMark is the product's mark in one line: three chevrons (> in ASCII,
+// on a terminal that cannot show them).
+const bannerMark = "\u203a\u203a\u203a"
 
-// logo is the name on the first screen, five rows, with the one line
-// beside its last two rows.
-var logo = [...]string{
-	` _                                          _`,
-	`| | __  ___   _ __ ___    __ _  _ __    __| |  ___`,
-	`| |/ / / _ \ | '_ ` + "`" + ` _ \  / _` + "`" + ` || '_ \  / _` + "`" + ` | / _ \`,
-	`|   < | (_) || | | | | || (_| || | | || (_| || (_) |`,
-	`|_|\_\ \___/ |_| |_| |_| \__,_||_| |_| \__,_| \___/`,
+// logoMark is the mark as a block: three chevrons, five rows, strokes two
+// cells wide, drawn with the full block character only. logoWord is the
+// name in the same hand. The block is logoMark, a gap of logoGap cells and
+// logoWord, 77 cells wide, in the accent colour and in bold.
+var logoMark = [...]string{
+	"██  ██  ██  ",
+	" ██  ██  ██ ",
+	"  ██  ██  ██",
+	" ██  ██  ██ ",
+	"██  ██  ██  ",
 }
 
-// logoGap is the columns between the logo and the line beside it.
-const logoGap = 4
+var logoWord = [...]string{
+	"██   ██  ██████  ███    ███  █████  ███    ██ ██████   ██████ ",
+	"██  ██  ██    ██ ████  ████ ██   ██ ████   ██ ██   ██ ██    ██",
+	"█████   ██    ██ ██ ████ ██ ███████ ██ ██  ██ ██   ██ ██    ██",
+	"██  ██  ██    ██ ██  ██  ██ ██   ██ ██  ██ ██ ██   ██ ██    ██",
+	"██   ██  ██████  ██      ██ ██   ██ ██   ████ ██████   ██████ ",
+}
 
-// logoWidth is the widest row of the logo.
-var logoWidth = func() int {
-	w := 0
-	for _, r := range logo {
-		w = max(w, term.DisplayWidth(r))
-	}
-	return w
-}()
+// logoGap is the cells between the mark and the name in the block.
+const logoGap = 3
 
-// wide is the width the banner is shaped for when the window's is not known.
+// logoWidth is the width of the block.
+var logoWidth = term.DisplayWidth(logoMark[0]) + logoGap + term.DisplayWidth(logoWord[0])
+
+// blockHeight is the window height from which the first screen draws the
+// block: the block, a blank line, six group rows, a blank line and the key
+// line fit from here. A shorter window, or one narrower than the block, or
+// a terminal that cannot show the full block character, gets the one line.
+const blockHeight = 16
+
+// wide is the width the screen is shaped for when the window's is not known.
 func (l *List) wide() int {
 	if l.width <= 0 {
 		return maxWidth
@@ -82,73 +98,46 @@ func (l *List) wide() int {
 	return min(l.width, maxWidth)
 }
 
-// beside is the one line of the banner wrapped into the room beside the logo
-// (at most two rows, the last two of it), and whether the logo fits at all:
-// not in a short window, and not where the line would need more than two
-// rows or a word would be cut.
-func (l *List) beside(w int) (lines []string, ok bool) {
-	if len(l.Banner) == 0 || l.compact {
-		return nil, false
-	}
-	if len(l.Banner) < 2 || l.Banner[1] == "" {
-		return nil, w >= logoWidth
-	}
-	room := w - logoWidth - logoGap
-	if room < 1 {
-		return nil, false
-	}
-	lines = wrap(l.Banner[1], room)
-	for _, ln := range lines {
-		if term.DisplayWidth(ln) > room {
-			return nil, false
-		}
-	}
-	return lines, len(lines) <= 2
+// block says whether the banner is drawn as the block: there is a banner,
+// the window is tall enough, and w columns hold it whole.
+func (l *List) block(w int) bool {
+	return len(l.Banner) > 0 && !l.noBanner && !l.compact && w >= logoWidth && out.UnicodeOK()
 }
 
 // bannerRows is how many lines the banner takes: none without one, the
-// name and the line and a blank line in a window too small for the logo,
-// the logo block and a blank line otherwise.
+// block and a blank line, or the one line and a blank line.
 func (l *List) bannerRows() int {
 	switch {
-	case len(l.Banner) == 0:
+	case len(l.Banner) == 0 || l.noBanner:
 		return 0
+	case l.block(l.wide()):
+		return len(logoWord) + 1
 	}
-	if _, ok := l.beside(l.wide()); !ok {
-		return len(l.Banner) + 1
-	}
-	return len(logo) + 1
+	return 2
 }
 
-// banner is the lines above the rows: the name drawn big with the line
-// beside it, or the plain name and the line where there is no room for the
-// logo. An empty banner is none.
+// banner is the lines above the rows: the mark in the accent colour and the
+// name in bold, as a block of five rows where the window has the room, else
+// as one line; then a blank line. Without colour it reads the same. No line
+// beside it or under it: the name is enough. An empty banner is none.
 func (l *List) banner(s Style, w int) []string {
-	if len(l.Banner) == 0 {
+	if len(l.Banner) == 0 || l.noBanner {
 		return nil
 	}
-	besideLines, ok := l.beside(w)
-	if !ok {
-		lines := []string{s.paint(bold, term.TruncateWidth(l.Banner[0], w))}
-		if len(l.Banner) > 1 {
-			lines = append(lines, s.paint(second, term.TruncateWidth(l.Banner[1], w)))
+	if l.block(w) {
+		var lines []string
+		for i := range logoWord {
+			lines = append(lines, s.paint(accent, logoMark[i])+strings.Repeat(" ", logoGap)+s.paint(bold, strings.TrimRight(logoWord[i], " ")))
 		}
 		return append(lines, "")
 	}
-	var lines []string
-	for i, art := range logo {
-		row := s.paint(second, art)
-		// the line sits beside the last rows, in a column of its own
-		if j := i - (len(logo) - len(besideLines)); j >= 0 && j < len(besideLines) {
-			row += strings.Repeat(" ", logoWidth-term.DisplayWidth(art)+logoGap) + s.paint(second, besideLines[j])
-		}
-		lines = append(lines, row)
-	}
-	return append(lines, "")
+	mark := out.Marks(bannerMark)
+	name := term.TruncateWidth(l.Banner[0], max(0, w-term.DisplayWidth(mark)-1))
+	return []string{s.paint(accent, mark) + " " + s.paint(bold, name), ""}
 }
 
 // crumbs is the heading of a level below the first: komando, then each word
-// opened, with the last in bold and the first in the second colour.
+// opened, with the last in bold.
 func (s Style) crumbs(words []string, w int) string {
 	sep := out.Marks(" › ")
 	plain := strings.Join(words, sep)
@@ -157,16 +146,12 @@ func (s Style) crumbs(words []string, w int) string {
 	}
 	parts := make([]string, len(words))
 	for i, c := range words {
-		switch {
-		case i == len(words)-1:
+		parts[i] = c
+		if i == len(words)-1 {
 			parts[i] = s.paint(bold, c)
-		case i == 0:
-			parts[i] = s.paint(second, c)
-		default:
-			parts[i] = c
 		}
 	}
-	return strings.Join(parts, s.paint(dim, sep))
+	return strings.Join(parts, sep)
 }
 
 // pointer is the arrow of the highlighted row; a terminal that cannot show
@@ -195,11 +180,7 @@ func Draw(l *List, s Style) []string {
 		lines = append(lines, term.TruncateWidth(strings.TrimRight("Search: "+l.search, " "), w))
 	}
 	if l.help {
-		help := l.Help
-		if help == "" {
-			help = "no help for this question"
-		}
-		for _, h := range wrap(help, w-2) {
+		for _, h := range l.helpLines(w) {
 			lines = append(lines, "  "+h)
 		}
 	}
@@ -234,12 +215,12 @@ func Draw(l *List, s Style) []string {
 			detail = term.TruncateWidth(detail, max(0, w-term.DisplayWidth(head)-term.DisplayWidth(pad)))
 		}
 		line := head
-		if on { // the arrow, the number and the name: the row you are on
-			line = s.paint(accent, head)
+		if on { // the arrow and the number in colour, the name in bold
+			line = s.paint(accent, strings.TrimRight(mark, " ")) + mark[len(strings.TrimRight(mark, " ")):] + s.paint(bold, label)
 		}
 		line += pad + detail
 		if tag := term.CleanText(r.Tag); tag != "" && detail != "" && term.DisplayWidth(head+pad+detail)+2+term.DisplayWidth(tag) <= w {
-			line += "  " + s.paint(dim, tag)
+			line += "  " + tag
 		}
 		lines = append(lines, line)
 	}
@@ -249,7 +230,7 @@ func Draw(l *List, s Style) []string {
 	if l.Numbered {
 		lines = append(lines, "") // the keys stand apart from the rows
 	}
-	return append(lines, s.paint(dim, l.keys(w, len(shown))))
+	return append(lines, l.keys(w, len(shown)))
 }
 
 // keys is the key line of the list: the words of what each key does, in
@@ -303,7 +284,8 @@ func keyBar(w int, hints []string, drop ...string) string {
 	}
 }
 
-// keyLine joins the key hints with " · " in at most w columns. A narrow
+// keyLine joins the key hints with " | " in at most w columns, as the
+// menu's key line does (plain text, bars between the keys). A narrow
 // window drops whole hints, the least needed first: the third to the one
 // before the last, in order, then the second. The first and the last
 // (stop) stay.
@@ -326,7 +308,7 @@ func keyLine(w int, hints ...string) string {
 				shown = append(shown, h)
 			}
 		}
-		line := out.Marks(strings.Join(shown, " · "))
+		line := strings.Join(shown, " | ")
 		if term.DisplayWidth(line) <= w || len(drop) == 0 {
 			return term.TruncateWidth(line, w)
 		}
@@ -368,12 +350,8 @@ func DrawForm(f *Form, s Style) []string {
 		q = x.Ask
 	}
 	lines = append(lines, term.TruncateWidth(q, w))
-	if f.help {
-		help := x.Help
-		if help == "" {
-			help = "no help for this question"
-		}
-		for _, h := range wrap(help, w-2) {
+	if !f.hideHelp && x.Help != "" { // the reason and the example on first sight; ? hides them
+		for _, h := range wrap(x.Help, w-2) {
 			lines = append(lines, "  "+h)
 		}
 	}
@@ -387,18 +365,25 @@ func DrawForm(f *Form, s Style) []string {
 	return append(lines, keyLine(w, "Enter next", esc, "Tab skip", "? help", "Ctrl-C quit"))
 }
 
-// DrawReview is the review as lines: the question, the whole line with a
-// $ first, then its keys. A line wider than the window wraps; no part of
-// it is cut, so what runs is what was shown.
+// DrawReview is the review as lines: the question, each whole line with a
+// $ first, what running it does in words, then its keys. A line wider than
+// the window wraps; no part of it is cut, so what runs is what was shown.
 func DrawReview(r *Review, s Style) []string {
 	w := min(s.Width, maxWidth)
 	lines := []string{"Run this?"}
-	for i, part := range hardWrap("komando "+r.line, max(1, w-4)) {
-		prefix := "    "
-		if i == 0 {
-			prefix = "  $ "
+	for _, line := range r.lines {
+		for i, part := range hardWrap("komando "+line, max(1, w-4)) {
+			prefix := "    "
+			if i == 0 {
+				prefix = "  $ "
+			}
+			lines = append(lines, prefix+part)
 		}
-		lines = append(lines, prefix+part)
+	}
+	for _, t := range wrap(r.tier, w-2) {
+		if t != "" {
+			lines = append(lines, "  "+t)
+		}
 	}
 	return append(lines, keyLine(w, "Enter run", "Esc back to the form", "Ctrl-C quit"))
 }
@@ -424,17 +409,24 @@ func hideTyped(s string) string {
 }
 
 // hardWrap breaks s into parts of at most w columns, keeping every
-// character.
+// character: after the last space that fits, or inside a word wider than
+// w. Put back together, the parts are s.
 func hardWrap(s string, w int) []string {
 	var parts []string
-	part, used := []rune{}, 0
+	var part []rune
 	for _, r := range s {
-		rw := term.DisplayWidth(string(r))
-		if used+rw > w && len(part) > 0 {
-			parts = append(parts, string(part))
-			part, used = nil, 0
+		part = append(part, r)
+		for len(part) > 1 && term.DisplayWidth(string(part)) > w {
+			cut := len(part) - 1 // the rune that does not fit starts the next part
+			for i := cut - 1; i > 0; i-- {
+				if part[i] == ' ' {
+					cut = i + 1
+					break
+				}
+			}
+			parts = append(parts, string(part[:cut]))
+			part = append([]rune(nil), part[cut:]...)
 		}
-		part, used = append(part, r), used+rw
 	}
 	return append(parts, string(part))
 }

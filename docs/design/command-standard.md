@@ -492,13 +492,21 @@ English only. A conn is never named after its own family word. Comments use
 and error catalogs names a real command, and its UPPERCASE words are that
 command's Use words. [code]
 
-**S-6.11** Top-level help groups: Start, Servers, Data, Platform, Access,
-Inventory, Overview, Setup, the same seven groups and the same commands as
-the first screen of the interactive mode (one list, `menuGroups`).
-Start lists commands, not nouns:
+**S-6.11** Top-level help groups: Start, then Servers, Data, Access, Check,
+Inventory, Setup. They come from one list in the code (`menuGroups`), which
+`komando --help`, `komando` alone and the first screen of the interactive
+mode all read, so the three show the same groups in the same order.
+Servers: host, cluster, registry, copy, snippet. Data: database, cache,
+queue, storage. Access: credential, vpn, login, logout. Check: test,
+status, doctor, audit. Inventory: list, group, import, export. Setup:
+config, policy, agent, update. `--help` also lists, under Servers, docker,
+fs, logs and pkg until they leave in v0.19.0 (the screen keeps them in no
+group, and finds them by search), and under Setup completion, guide,
+schema, ssh-gate and version (the screen keeps them in no group too).
+`komando` alone lists the commands of the groups only. Start lists
+commands, not nouns:
 `host ssh add`, `database postgres add`, `import ssh-config`, `list`, `test TARGET`,
-`agent skill install`. Servers: host, copy, snippet (and docker, fs, logs,
-pkg until they leave). Inventory: list, group, import, export, rename.
+`agent skill install`.
 There is no `help` command and there are no help topics: `komando COMMAND
 --help` is the help. [review]
 

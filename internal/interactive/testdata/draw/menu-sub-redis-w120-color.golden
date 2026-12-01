@@ -1,5 +1,5 @@
-^[[32mkomando^[[0m^[[2m › ^[[0mData^[[2m › ^[[0mcache^[[2m › ^[[0m^[[1mmemcached^[[0m
+komando › Data › cache › ^[[1mmemcached^[[0m
 
-^[[1;36m➤ 1. list^[[0m  List the saved memcached caches
+^[[1;36m➤ 1.^[[0m ^[[1mlist^[[0m  List the saved memcached caches
 
-^[[2m↑↓ | Enter open | / search | Esc back | Q quit^[[0m
+↑↓ | Enter open | / search | Esc back | Q quit

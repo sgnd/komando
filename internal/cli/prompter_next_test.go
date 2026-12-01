@@ -216,29 +216,70 @@ func TestAddHintForAPerson(t *testing.T) {
 	}
 }
 
-// `komando --help` groups the commands as `komando` alone does, so a
-// person finds each one under the same heading in both.
+// `komando` alone, `komando --help` and the first screen of the interactive
+// mode read one list of groups (menuGroups): `komando` alone has a line for
+// every group, in that order, with exactly its commands, each a real
+// command under the same heading of --help, and no other name.
 func TestHelpGroupsMatchPersonHelp(t *testing.T) {
 	root := newRoot(tcl)
 	title := map[string]string{}
 	for _, g := range root.Groups() {
 		title[g.ID] = strings.ToUpper(strings.TrimSuffix(g.Title, ":"))
 	}
+	lines := map[string][]string{}
+	var order []string
 	for _, l := range strings.Split(personHelp(), "\n") {
 		f := strings.Fields(l)
-		if len(f) < 2 || !slices.Contains([]string{"SERVERS", "DATA", "PLATFORM", "ACCESS", "OVERVIEW", "SETUP"}, f[0]) {
+		if len(f) < 2 || strings.ToUpper(f[0]) != f[0] || f[0] == "$" || f[0] == "START" || f[0] == "EXAMPLES" || f[0] == "LEARN" {
 			continue
 		}
-		for _, name := range f[1:] {
+		lines[f[0]] = f[1:]
+		order = append(order, f[0])
+	}
+	var want []string
+	for _, g := range menuGroups {
+		head := strings.ToUpper(g.title)
+		want = append(want, head)
+		if !slices.Equal(lines[head], g.words) {
+			t.Errorf("%s says %q in komando alone, the group list has %q", head, lines[head], g.words)
+		}
+		for _, name := range lines[head] {
 			c, _, err := root.Find([]string{name})
 			if err != nil || c == root {
-				t.Errorf("%s: %q is not a command", f[0], name)
+				t.Errorf("%s: %q is not a command", head, name)
 				continue
 			}
-			if got := title[c.GroupID]; got != f[0] {
-				t.Errorf("%s is under %q in --help, %q in komando alone", name, got, f[0])
+			if got := title[c.GroupID]; got != head {
+				t.Errorf("%s is under %q in --help, %q in komando alone", name, got, head)
 			}
 		}
+	}
+	if !slices.Equal(order, want) {
+		t.Errorf("komando alone lists the groups as %q, the group list has %q", order, want)
+	}
+}
+
+// The examples of `komando` alone name commands that exist and stay: none
+// of the four that leave in v0.19.0.
+func TestPersonHelpExamplesNameNoRemovedCommand(t *testing.T) {
+	root := newRoot(tcl)
+	n := 0
+	for _, l := range strings.Split(personHelp(), "\n") {
+		rest, ok := strings.CutPrefix(strings.TrimSpace(l), "$ komando ")
+		if !ok {
+			continue
+		}
+		n++
+		word := strings.Fields(rest)[0]
+		if slices.Contains(leavingSoon, word) {
+			t.Errorf("an example runs %q, which leaves in v0.19.0: %s", word, l)
+		}
+		if c, _, err := root.Find(strings.Fields(rest)); err != nil || c == root {
+			t.Errorf("an example is no command: %s", l)
+		}
+	}
+	if n < 3 {
+		t.Errorf("%d examples found, want at least 3", n)
 	}
 }
 

@@ -211,7 +211,7 @@ func TestBuildOffersBuiltLeavesOnly(t *testing.T) {
 // The first draw has the banner above the menu, as the owner's reference
 // shows it, and every redraw goes up over the banner too.
 func TestBuildDrawsTheBanner(t *testing.T) {
-	banner := []string{"komando", "one safe command line"}
+	banner := []string{"komando"}
 	f := newFake(kinds(term.KeyDown, term.KeyInterrupt)...)
 	if _, err := Build(f, testLeaves(), Options{Banner: banner}); !errors.Is(err, ErrStop) {
 		t.Fatal(err)
@@ -220,7 +220,7 @@ func TestBuildDrawsTheBanner(t *testing.T) {
 	m.SetBanner(banner...)
 	m.Resize(80, 24)
 	first := Draw(m.List(), Style{Width: 80})
-	if !strings.HasPrefix(f.out.String(), strings.Join(first, "\r\n")) || first[0] != logo[0] {
+	if !strings.HasPrefix(f.out.String(), strings.Join(first, "\r\n")) || first[0] != logoLine(0) {
 		t.Errorf("the first draw has no banner:\n%q", f.out.String())
 	}
 	if up := "\x1b[" + fmt.Sprint(len(first)-1) + "A\r\x1b[J"; !strings.Contains(f.out.String(), up) {
@@ -234,7 +234,7 @@ func TestBuildResizeNarrower(t *testing.T) {
 	f := newFake(kinds(term.KeyResize, term.KeyInterrupt)...)
 	f.w, f.h = 80, 24
 	f.sizeAt = map[int][2]int{1: {60, 24}}
-	banner := []string{"komando", "one safe command line for servers and data"}
+	banner := []string{"komando"}
 	if _, err := Build(f, testLeaves(), Options{Banner: banner}); !errors.Is(err, ErrStop) {
 		t.Fatal(err)
 	}

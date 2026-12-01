@@ -640,6 +640,10 @@ func smbUserQ() formQ {
 func init() {
 	conn := formArg{ask: "Which file storage?", pick: "storage", help: "A bucket or file server from your list (komando list kind:storage). Add one first with komando storage {P} add."}
 	key := func(ask, help, example string) formArg { return formArg{ask: ask, help: help, example: example} }
+	// where to: optional in the Use line only because --mode (SFTP) changes
+	// the permissions instead; without it the move needs it (flow audit F14)
+	moveTo := key("Where to? (the new name)", "A new name, or a folder ending in / to move it into with its own name.", "archive/")
+	moveTo.need = func(a formAnswers) bool { return a["flag:mode"] == "" }
 	hints := map[string]formHint{
 		"storage list": {args: []formArg{conn,
 			key("Which folder inside it?", "Empty lists the top. A folder ends in /, like db/2026-11/.", "db/")},
@@ -656,7 +660,7 @@ func init() {
 			key("Which folder should be made?", "Its path inside the storage; missing folders on the way are made too.", "reports/2026")}},
 		"storage mv": {args: []formArg{conn,
 			key("Which file (or folder) do you want to move or rename?", "Its name inside the storage, as object list shows it.{ONE}", "db/old.sql.gz"),
-			formArg{ask: "Where to? (the new name)", help: "A new name, or a folder ending in / to move it into with its own name.", example: "archive/", required: true}},
+			moveTo},
 			flags: []formFlag{{name: "overwrite", ask: "Replace a file that is already there?"}}},
 		"storage link": {args: []formArg{conn,
 			key("Which file to share?", "Its name inside the storage. Anyone with the link can download it until it ends.", "reports/q3.pdf")},
@@ -674,8 +678,8 @@ func init() {
 		for old, nw := range oldToNew {
 			if h, ok := hints["storage "+old]; ok && (old != "link" || p == "s3" || p == "gcs" || p == "azblob") {
 				h.args = slices.Clone(h.args)
-				if p == "sftp" && old == "mv" { // move --mode is chmod and takes no destination: typed in full it asks nothing more
-					h.args[2].need = func(a formAnswers) bool { return a["flag:mode"] == "" }
+				if old == "mv" && p != "sftp" { // only SFTP has --mode (chmod, no destination): everywhere else the move needs one
+					h.args[2].required = true
 				}
 				one := ""
 				if slices.Contains([]string{"s3", "gcs", "azblob"}, p) {

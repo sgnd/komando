@@ -6,6 +6,7 @@
 package interactive
 
 import (
+	"slices"
 	"strings"
 
 	"github.com/sgnd/komando/internal/cli/kit/term"
@@ -35,11 +36,6 @@ const (
 // (promptMaxRows); typing narrows it.
 const MaxRows = 30
 
-// reserved is the lines of a window a list does not use for rows: the
-// question or the heading, the help, the line under the rows, the blank
-// line and the key line, and the line the person typed above the screen.
-const reserved = 6
-
 // List is a list with type-to-search. Free: when no row matches, Enter
 // takes the typed text as it is (a selector such as @web or tag:prod).
 type List struct {
@@ -47,9 +43,9 @@ type List struct {
 	Help     string
 	Rows     []Row
 	Free     bool
-	// Banner is the first screen's name and what the tool does, in that
-	// order: drawn above the rows as a small logo block with the two lines
-	// beside it, or as the two lines alone in a short window (Fit).
+	// Banner is the first screen's name (the first element): drawn above the
+	// rows as a block of the three chevrons and the name in block letters, or
+	// as one line in a window too small for the block.
 	Banner []string
 	// Crumbs is the heading of a level below the first: the words from the
 	// top ("komando", a group, a command), drawn as one line with a blank
@@ -71,8 +67,10 @@ type List struct {
 
 	search    string
 	searching bool // a menu's search was started with /: every key is text now
-	compact   bool // the window is too short for the logo (Resize)
+	compact   bool // the window is too short for the block banner (Resize)
 	width     int  // the window's width, when it is known (Resize); 0 is wide enough
+	height    int  // the window's height, when it is known (Resize); 0 is no limit
+	noBanner  bool // the banner is left out: help and the rows need its lines
 	help      bool // the help line is shown
 	cur       int  // the highlighted row, in Shown
 	top       int  // the first row of the page, in Shown
@@ -89,18 +87,74 @@ func NewList(question, help string, rows []Row, free bool) *List {
 // least one.
 func (l *List) Fit(height int) { l.Resize(0, height) }
 
-// Resize sets the page to a window of width columns and height rows, and
-// with them the shape of the banner: the logo block when the window has
-// the room for it, the name and the line alone when it has not.
+// Resize sets the page to a window of width columns and height rows.
 func (l *List) Resize(width, height int) {
-	l.width = width
-	l.compact = height < fullLogoHeight
-	l.page = max(1, min(MaxRows, height-reserved-l.bannerRows()))
+	l.width, l.height = width, height
+	l.compact = height < blockHeight
+	l.fit()
+}
+
+// fit sets the page: the rows that fit in the window once every other line
+// of the screen is counted, each wrapped line of the help included, with
+// the line the person typed above the screen. The page is worked out again
+// when the window changes, when help opens or closes and when the search
+// changes, because each of them changes the other lines. With the help
+// open, the banner gives way if the rows would not have three lines
+// otherwise; in a window too small for even that, one row stays.
+func (l *List) fit() {
+	l.noBanner = false
+	if l.height <= 0 {
+		l.page = MaxRows
+		l.scroll()
+		return
+	}
+	avail := l.height - 1
+	rest := l.otherLines()
+	page := avail - rest - l.bannerRows()
+	if need := min(3, len(l.Shown())); page < need && l.bannerRows() > 0 {
+		if alone := avail - rest; alone > page {
+			page, l.noBanner = alone, true
+		}
+	}
+	l.page = max(1, min(MaxRows, page))
 	l.scroll()
 }
 
+// otherLines is the lines of the screen that are neither rows nor banner:
+// the heading or the question, the search line, the help (wrapped as it is
+// drawn), the line under the rows (counted always: it is there when rows
+// are left out), the blank line before a menu's keys and the key line.
+func (l *List) otherLines() int {
+	n := 2 // the line under the rows, the key line
+	if len(l.Crumbs) > 0 {
+		n += 2
+	}
+	if l.Question != "" || !l.Numbered {
+		n++
+	}
+	if l.Numbered && (l.searching || l.search != "") {
+		n++
+	}
+	if l.Numbered {
+		n++
+	}
+	if l.help {
+		n += len(l.helpLines(l.wide()))
+	}
+	return n
+}
+
+// helpLines is the help as it is drawn: wrapped to w, two columns in.
+func (l *List) helpLines(w int) []string {
+	help := l.Help
+	if help == "" {
+		help = "no help for this question"
+	}
+	return wrap(help, w-2)
+}
+
 // Shown is the rows that match the search: on name and detail, ignoring
-// case, the same match as the line prompts.
+// case, the same match as the line prompts, the best match first.
 func (l *List) Shown() []Row {
 	if l.search == "" {
 		return l.Rows
@@ -110,13 +164,23 @@ func (l *List) Shown() []Row {
 	if l.SearchRows != nil {
 		rows = l.SearchRows
 	}
-	var out []Row
+	// a row whose name is the typed text comes first, then the names that
+	// start with it, then the rest, each in the order the rows have
+	var exact, prefix, rest []Row
 	for _, r := range rows {
-		if strings.Contains(strings.ToLower(r.Label+" "+r.Detail+" "+r.Tag), want) {
-			out = append(out, r)
+		if !strings.Contains(strings.ToLower(r.Label+" "+r.Detail+" "+r.Tag), want) {
+			continue
+		}
+		switch name := strings.ToLower(r.Label); {
+		case name == want:
+			exact = append(exact, r)
+		case strings.HasPrefix(name, want):
+			prefix = append(prefix, r)
+		default:
+			rest = append(rest, r)
 		}
 	}
-	return out
+	return slices.Concat(exact, prefix, rest)
 }
 
 // Current is the highlighted row; the zero Row when nothing is shown.
@@ -129,6 +193,12 @@ func (l *List) Current() Row {
 
 // Key applies one key. Take comes with the value taken.
 func (l *List) Key(k term.Key) (Result, string) {
+	r, v := l.key(k)
+	l.fit() // the help, the search line and the rows shown may have changed
+	return r, v
+}
+
+func (l *List) key(k term.Key) (Result, string) {
 	n := len(l.Shown())
 	digit := k.Kind == term.KeyRune && l.Numbered && l.search == "" && !l.searching && k.Rune >= '0' && k.Rune <= '9'
 	if !digit {
@@ -148,8 +218,8 @@ func (l *List) Key(k term.Key) (Result, string) {
 		case k.Rune == '/' && fresh && l.Numbered:
 			l.searching = true
 			return Stay, ""
-		case k.Rune == 'q' && fresh && l.Numbered:
-			return Leave, "" // close the menu; after / or a letter, q is text
+		case (k.Rune == 'q' || k.Rune == 'Q') && fresh && l.Numbered:
+			return Leave, "" // close the menu (the key line says Q quit); after / or a letter, q and Q are text
 		}
 		l.setSearch(l.search + string(k.Rune))
 	case term.KeyPaste:

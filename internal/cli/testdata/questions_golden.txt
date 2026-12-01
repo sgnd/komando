@@ -161,7 +161,7 @@ title: Save a kubernetes cluster under a short name
 ### komando cluster kubernetes edit
 title: Change a saved kubernetes cluster (only the flags you pass change)
 - arg0 | Name | Which cluster? | A cluster from your list. Add one first: komando cluster kubernetes add. |  | choices,check
-- flag:url | --url | New address (URL)? | Like the one you added it with, without the password. Leave empty to keep it. |  | optional,check
+- flag:url | --url | New address (URL)? | Like the one you added it with, without the password. Leave empty to keep it. | k8s://api.cluster.example:6443 | optional,check
 - flag:ask-password | --ask-password | Change the password? | Yes makes the command ask for it, hidden, when it runs. It is saved as a saved password, never on the command line. |  | default,choices
 - flag:protected | --protected | Can a mistake on it hurt real users or real data? | Yes means komando asks you before every change there, also changes an AI agent wants to make. No takes that away. |  | optional,choices
 - flag:via | --via | Reach it through which server or VPN? | The name of a server or VPN in your list, when it only answers inside that network. Leave empty to keep how it is reached now. | bastion | optional,free,choices
@@ -349,7 +349,7 @@ title: List the saved passwords and tokens and what uses them
 title: Saved passwords: add, show, rename, remove
 ### komando credential password add
 title: Save a password, typed hidden or from a variable or a pipe
-- arg0 | Name | What name should it have? | Pick one to give it a new value, or type a new name: letters, digits, dot, dash and underscore, starting with a letter or digit. komando asks for the value next and hides it as you type or paste. | db-pass | free,choices,check
+- arg0 | Name | What name should it have? | A new name: letters, digits, dot, dash and underscore, starting with a letter or digit. A name in use is refused (to give one a new value, type the whole command). komando asks for the value next and hides it as you type or paste. | db-pass | check
 - flag:from-env | --from-env | Read the value from this environment variable |  |  | optional,advanced,check
 - flag:new | --new | Only save one that is not saved yet; a taken NAME stops with SECRET_EXISTS |  |  | advanced,default,choices
 ### komando credential password remove
@@ -371,7 +371,7 @@ title: Run a command here with saved credentials in its environment
 title: Saved tokens: add, show, rename, remove
 ### komando credential token add
 title: Save a token, typed hidden or from a variable or a pipe
-- arg0 | Name | What name should it have? | Pick one to give it a new value, or type a new name: letters, digits, dot, dash and underscore, starting with a letter or digit. komando asks for the value next and hides it as you type or paste. | db-pass | free,choices,check
+- arg0 | Name | What name should it have? | A new name: letters, digits, dot, dash and underscore, starting with a letter or digit. A name in use is refused (to give one a new value, type the whole command). komando asks for the value next and hides it as you type or paste. | db-pass | check
 - flag:from-env | --from-env | Read the value from this environment variable |  |  | optional,advanced,check
 - flag:new | --new | Only save one that is not saved yet; a taken NAME stops with SECRET_EXISTS |  |  | advanced,default,choices
 ### komando credential token remove
@@ -407,7 +407,7 @@ title: Save a bigquery database under a short name
 ### komando database bigquery edit
 title: Change a saved bigquery database (only the flags you pass change)
 - arg0 | Name | Which database? | A database from your list. Add one first: komando database bigquery add. |  | choices,check
-- flag:url | --url | New address (URL)? | Like the one you added it with, without the password. Leave empty to keep it. |  | optional,check
+- flag:url | --url | New address (URL)? | Like the one you added it with, without the password. Leave empty to keep it. | bigquery://my-project/shop | optional,check
 - flag:ask-password | --ask-password | Change the password? | Yes makes the command ask for it, hidden, when it runs. It is saved as a saved password, never on the command line. |  | default,choices
 - flag:protected | --protected | Can a mistake on it hurt real users or real data? | Yes means komando asks you before every change there, also changes an AI agent wants to make. No takes that away. |  | optional,choices
 - flag:via | --via | Reach it through which server or VPN? | The name of a server or VPN in your list, when it only answers inside that network. Leave empty to keep how it is reached now. | bastion | optional,free,choices
@@ -473,7 +473,7 @@ title: Save a clickhouse database under a short name
 ### komando database clickhouse edit
 title: Change a saved clickhouse database (only the flags you pass change)
 - arg0 | Name | Which database? | A database from your list. Add one first: komando database clickhouse add. |  | choices,check
-- flag:url | --url | New address (URL)? | Like the one you added it with, without the password. Leave empty to keep it. |  | optional,check
+- flag:url | --url | New address (URL)? | Like the one you added it with, without the password. Leave empty to keep it. | clickhouse://app@10.0.0.10:8123/events | optional,check
 - flag:ask-password | --ask-password | Change the password? | Yes makes the command ask for it, hidden, when it runs. It is saved as a saved password, never on the command line. |  | default,choices
 - flag:protected | --protected | Can a mistake on it hurt real users or real data? | Yes means komando asks you before every change there, also changes an AI agent wants to make. No takes that away. |  | optional,choices
 - flag:via | --via | Reach it through which server or VPN? | The name of a server or VPN in your list, when it only answers inside that network. Leave empty to keep how it is reached now. | bastion | optional,free,choices
@@ -700,7 +700,7 @@ title: Save a oracle database under a short name
 ### komando database oracle edit
 title: Change a saved oracle database (only the flags you pass change)
 - arg0 | Name | Which database? | A database from your list. Add one first: komando database oracle add. |  | choices,check
-- flag:url | --url | New address (URL)? | Like the one you added it with, without the password. Leave empty to keep it. |  | optional,check
+- flag:url | --url | New address (URL)? | Like the one you added it with, without the password. Leave empty to keep it. | oracle://app@10.0.0.8:1521/ERP | optional,check
 - flag:ask-password | --ask-password | Change the password? | Yes makes the command ask for it, hidden, when it runs. It is saved as a saved password, never on the command line. |  | default,choices
 - flag:protected | --protected | Can a mistake on it hurt real users or real data? | Yes means komando asks you before every change there, also changes an AI agent wants to make. No takes that away. |  | optional,choices
 - flag:via | --via | Reach it through which server or VPN? | The name of a server or VPN in your list, when it only answers inside that network. Leave empty to keep how it is reached now. | bastion | optional,free,choices
@@ -867,7 +867,7 @@ title: Save a snowflake database under a short name
 ### komando database snowflake edit
 title: Change a saved snowflake database (only the flags you pass change)
 - arg0 | Name | Which database? | A database from your list. Add one first: komando database snowflake add. |  | choices,check
-- flag:url | --url | New address (URL)? | Like the one you added it with, without the password. Leave empty to keep it. |  | optional,check
+- flag:url | --url | New address (URL)? | Like the one you added it with, without the password. Leave empty to keep it. | snowflake://app_ro@myorg-acct/ANALYTICS/PUBLIC?warehouse=REPORTING | optional,check
 - flag:ask-password | --ask-password | Change the password? | Yes makes the command ask for it, hidden, when it runs. It is saved as a saved password, never on the command line. |  | default,choices
 - flag:protected | --protected | Can a mistake on it hurt real users or real data? | Yes means komando asks you before every change there, also changes an AI agent wants to make. No takes that away. |  | optional,choices
 - flag:via | --via | Reach it through which server or VPN? | The name of a server or VPN in your list, when it only answers inside that network. Leave empty to keep how it is reached now. | bastion | optional,free,choices
@@ -935,7 +935,7 @@ title: Copy a SQLite database to a file on this computer (person only)
 ### komando database sqlite edit
 title: Change a saved sqlite database (only the flags you pass change)
 - arg0 | Name | Which database? | A database from your list. Add one first: komando database sqlite add. |  | choices,check
-- flag:url | --url | New address (URL)? | Like the one you added it with, without the password. Leave empty to keep it. |  | optional,check
+- flag:url | --url | New address (URL)? | Like the one you added it with, without the password. Leave empty to keep it. | sqlite:///var/lib/app.db | optional,check
 - flag:ask-password | --ask-password | Change the password? | Yes makes the command ask for it, hidden, when it runs. It is saved as a saved password, never on the command line. |  | default,choices
 - flag:protected | --protected | Can a mistake on it hurt real users or real data? | Yes means komando asks you before every change there, also changes an AI agent wants to make. No takes that away. |  | optional,choices
 - flag:via | --via | Reach it through which server or VPN? | The name of a server or VPN in your list, when it only answers inside that network. Leave empty to keep how it is reached now. | bastion | optional,free,choices
@@ -1242,7 +1242,7 @@ title: Write a file on one server, all or nothing
 title: Groups of servers, conns and VPNs: see and change who is in them
 ### komando group create
 title: Add servers, conns and VPNs matching TARGET to GROUP
-- arg0 | Group | Which group? | Pick one, or type a new name to make a new group. | web | free,choices,check
+- arg0 | Group | Which group? | Type a new name to make a group, or the name of one you have to put more in it (komando group list shows them). | web | check
 - arg1 | Target | What goes in it? | A server, service or VPN, or tag:prod or several names separated by spaces or commas. |  | free,choices,check
 ### komando group list
 title: List groups and tags with their members, or one group's members
@@ -1294,7 +1294,7 @@ title: Save an SSH server under a short name
 ### komando host ssh edit
 title: Change saved SSH servers (only the flags you pass change)
 - arg0 | Target (servers) | Which servers? | Pick one from your list, or type @group, tag:prod or several names separated by spaces or commas. |  | free,choices,check
-- flag:address | --address | New address? | The server's IP address or host name. Leave empty to keep it. | 203.0.113.20 | optional,check
+- flag:address | --address | What is its new address? | The server's IP address or host name. Leave empty to keep it. | 203.0.113.20 | optional,check
 - flag:user | --user | New login user? | The user name you log in with. Leave empty to keep it. | deploy | optional,check
 - flag:port | --port | New SSH port? | Usually 22. Leave empty to keep it. | 2222 | optional,check
 - flag:ask-password | --ask-password | Change the password? | Yes makes the command ask for it, hidden, when it runs. It is saved as a saved password, never on the command line. |  | default,choices
@@ -1407,7 +1407,7 @@ title: Save a Windows server over WinRM under a short name
 ### komando host winrm edit
 title: Change saved WinRM servers (only the flags you pass change)
 - arg0 | Target (servers) | Which servers? | Pick one from your list, or type @group, tag:prod or several names separated by spaces or commas. |  | free,choices,check
-- flag:address | --address | New address? | The server's IP address or host name. Leave empty to keep it. | 203.0.113.20 | optional,check
+- flag:address | --address | What is its new address? | The server's IP address or host name. Leave empty to keep it. | 203.0.113.20 | optional,check
 - flag:user | --user | New login user? | The user name you log in with. Leave empty to keep it. | deploy | optional,check
 - flag:port | --port | New WinRM port? | Usually 5986 (HTTPS) or 5985 (HTTP). Leave empty to keep it. | 5986 | optional,check
 - flag:ask-password | --ask-password | Change the password? | Yes makes the command ask for it, hidden, when it runs. It is saved as a saved password, never on the command line. |  | default,choices
@@ -1587,7 +1587,7 @@ title: Save a kafka queue under a short name
 title: Consumer groups, consumers or subscriptions: list, show
 ### komando queue kafka consumer list
 title: List the consumer groups of a Kafka cluster
-- arg0 | Name | Name? |  |  | check
+- arg0 | Name | Which message queue? | A Kafka queue from your list. Add one with komando queue kafka add. |  | choices,check
 - flag:limit | --limit | Show at most this many groups, consumers or subscriptions (0 = all) |  |  | optional,advanced,check
 ### komando queue kafka consumer show
 title: Show how far one consumer is behind of a Kafka cluster
@@ -1596,7 +1596,7 @@ title: Show how far one consumer is behind of a Kafka cluster
 ### komando queue kafka edit
 title: Change a saved kafka queue (only the flags you pass change)
 - arg0 | Name | Which queue? | A queue from your list. Add one first: komando queue kafka add. |  | choices,check
-- flag:url | --url | New address (URL)? | Like the one you added it with, without the password. Leave empty to keep it. |  | optional,check
+- flag:url | --url | New address (URL)? | Like the one you added it with, without the password. Leave empty to keep it. | kafka://10.0.0.8:9092 | optional,check
 - flag:ask-password | --ask-password | Change the password? | Yes makes the command ask for it, hidden, when it runs. It is saved as a saved password, never on the command line. |  | default,choices
 - flag:protected | --protected | Can a mistake on it hurt real users or real data? | Yes means komando asks you before every change there, also changes an AI agent wants to make. No takes that away. |  | optional,choices
 - flag:via | --via | Reach it through which server or VPN? | The name of a server or VPN in your list, when it only answers inside that network. Leave empty to keep how it is reached now. | bastion | optional,free,choices
@@ -1621,25 +1621,25 @@ title: List the saved kafka queues
 title: The messages of a topic: list, create, delete
 ### komando queue kafka message create
 title: Publish one message to a topic of a Kafka cluster
-- arg0 | Name | Name? |  |  | check
-- arg1 | Topic | Topic? |  |  | check
-- flag:from | --from | Read the message from this file ('-' for stdin) |  |  | optional,advanced,check
+- arg0 | Name | Which message queue? | A Kafka queue from your list. Add one with komando queue kafka add. |  | choices,check
+- arg1 | Topic | Send to which topic? | It has to exist already. | orders | check
+- flag:value | --value | What is the message? (leave empty to read it from a file) | The text of the message, often JSON. | {"id": 42, "status": "paid"} | optional,check
+- flag:from | --from | Or read the message from which file on this computer? | Only when you left the message empty. | ./order.json | optional,check
+- flag:key | --key | A key for the message? | Messages with the same key stay in order.  Empty for none. | customer-7 | optional,free,choices
 - flag:header | --header | A message header KEY=VALUE (repeatable) |  |  | optional,advanced,check
-- flag:key | --key | The message key (picks the partition) |  |  | optional,advanced,free,choices
 - flag:partition | --partition | Send to this partition, numbered from 0 (default: the broker's choice) |  |  | optional,advanced,check
-- flag:value | --value | The message |  |  | optional,advanced,check
 ### komando queue kafka message delete
 title: Empty a topic of a Kafka cluster and keep it
-- arg0 | Name | Name? |  |  | check
-- arg1 | Topic | Topic? |  |  | check
-- flag:all | --all | Every waiting message; without it nothing is deleted |  |  | advanced,default,choices
+- arg0 | Name | Which message queue? | A Kafka queue from your list. Add one with komando queue kafka add. |  | choices,check
+- arg1 | Topic | Empty which topic? | Deletes every waiting message and keeps the topic.  Cannot be undone: try it first. | orders-retry | check
+- flag:all | --all | Delete every waiting message? | Yes is the only way this command runs: it deletes all of them. |  | default,choices
 ### komando queue kafka message list
 title: Read the newest (or oldest) messages of a Kafka cluster, removing none
-- arg0 | Name | Name? |  |  | check
-- arg1 | Topic | Topic? |  |  | check
+- arg0 | Name | Which message queue? | A Kafka queue from your list. Add one with komando queue kafka add. |  | choices,check
+- arg1 | Topic | Which topic to look into? | Shows messages without taking them away. | orders | check
+- flag:limit | --limit | Show at most how many messages? | A few is enough for a first look. |  | optional,default,check
+- flag:oldest | --oldest | The oldest messages still kept, not the newest? | Yes shows the first messages still kept. |  | default,choices
 - flag:idle | --idle | Stop when no message came for this long |  |  | optional,advanced,default,check
-- flag:limit | --limit | How many messages |  |  | optional,advanced,default,check
-- flag:oldest | --oldest | The first messages still kept, not the newest |  |  | advanced,default,choices
 - flag:partition | --partition | Only this partition, numbered from 0 (default: every partition) |  |  | optional,advanced,check
 ### komando queue kafka remove
 title: Forget a saved kafka queue (the queue is not touched)
@@ -1660,25 +1660,25 @@ title: Check that a saved kafka queue answers and lets you in
 title: The topics (queues, streams) of a broker: list, show, create, delete
 ### komando queue kafka topic create
 title: Create a topic of a Kafka cluster
-- arg0 | Name | Name? |  |  | check
-- arg1 | Topic | Topic? |  |  | check
-- flag:config | --config | A setting KEY=VALUE, like retention.ms=86400000 (repeatable) |  |  | optional,advanced,check
-- flag:partitions | --partitions | How many partitions (default: the broker's) |  |  | optional,advanced,check
-- flag:replicas | --replicas | How many copies of each partition (default: the broker's) |  |  | optional,advanced,check
+- arg0 | Name | Which message queue? | A Kafka queue from your list. Add one with komando queue kafka add. |  | choices,check
+- arg1 | Topic | What should the new topic be called? | Letters, digits, dot, dash and underscore. | orders | check
+- flag:partitions | --partitions | How many partitions? | More partitions let more readers work at once. Empty uses the brokers' default. | 6 | optional,check
+- flag:replicas | --replicas | How many copies? | 3 keeps the data when a server fails. Empty uses the default. | 3 | optional,check
+- flag:config | --config | Any settings? (KEY=VALUE) | Empty for none. | retention.ms=604800000 | optional,check
 ### komando queue kafka topic delete
 title: Delete topics of a Kafka cluster with their messages
-- arg0 | Name | Name? |  |  | check
-- arg1 | Topic | Topic? (several: separate them with spaces) |  |  | check
+- arg0 | Name | Which message queue? | A Kafka queue from your list. Add one with komando queue kafka add. |  | choices,check
+- arg1 | Topic | Delete which topics? (several: separate them with spaces) | Deletes them with their messages.  Cannot be undone: try it first. | old-orders | check
 ### komando queue kafka topic list
 title: List the topics of a Kafka cluster with their message counts
-- arg0 | Name | Name? |  |  | check
-- arg1 | Pattern | Pattern? |  |  | optional,check
-- flag:internal | --internal | Also list its own topics (__consumer_offsets, ...) |  |  | advanced,default,choices
+- arg0 | Name | Which message queue? | A Kafka queue from your list. Add one with komando queue kafka add. |  | choices,check
+- arg1 | Pattern | Only names like? (leave empty for all) | A pattern: * stands for any letters, so orders-* lists orders-eu, orders-us ... | orders-* | optional,check
+- flag:internal | --internal | Also list Kafka's own topics (__consumer_offsets ...)? | Also list its own topics (__consumer_offsets, ...) |  | default,choices
 - flag:limit | --limit | The most topics (or queues, or streams) to show, the first by name |  |  | optional,advanced,default,check
 ### komando queue kafka topic show
 title: Show one topic of a Kafka cluster: messages, settings, readers
-- arg0 | Name | Name? |  |  | check
-- arg1 | Topic | Topic? |  |  | check
+- arg0 | Name | Which message queue? | A Kafka queue from your list. Add one with komando queue kafka add. |  | choices,check
+- arg1 | Topic | Which topic? | Shows its settings, message counts and who reads it. | orders | check
 ### komando queue nats
 title: NATS JetStream: save a server, and read, send and manage its streams
 ### komando queue nats add
@@ -1700,7 +1700,7 @@ title: Save a nats queue under a short name
 title: Consumer groups, consumers or subscriptions: list, show
 ### komando queue nats consumer list
 title: List the consumers of a NATS server
-- arg0 | Name | Name? |  |  | check
+- arg0 | Name | Which message queue? | A NATS queue from your list. Add one with komando queue nats add. |  | choices,check
 - flag:limit | --limit | Show at most this many groups, consumers or subscriptions (0 = all) |  |  | optional,advanced,check
 ### komando queue nats consumer show
 title: Show how far one consumer is behind of a NATS server
@@ -1709,7 +1709,7 @@ title: Show how far one consumer is behind of a NATS server
 ### komando queue nats edit
 title: Change a saved nats queue (only the flags you pass change)
 - arg0 | Name | Which queue? | A queue from your list. Add one first: komando queue nats add. |  | choices,check
-- flag:url | --url | New address (URL)? | Like the one you added it with, without the password. Leave empty to keep it. |  | optional,check
+- flag:url | --url | New address (URL)? | Like the one you added it with, without the password. Leave empty to keep it. | nats://app@10.0.0.10:4222 | optional,check
 - flag:ask-password | --ask-password | Change the password? | Yes makes the command ask for it, hidden, when it runs. It is saved as a saved password, never on the command line. |  | default,choices
 - flag:protected | --protected | Can a mistake on it hurt real users or real data? | Yes means komando asks you before every change there, also changes an AI agent wants to make. No takes that away. |  | optional,choices
 - flag:via | --via | Reach it through which server or VPN? | The name of a server or VPN in your list, when it only answers inside that network. Leave empty to keep how it is reached now. | bastion | optional,free,choices
@@ -1734,22 +1734,22 @@ title: List the saved nats queues
 title: The messages of a topic: list, create, delete
 ### komando queue nats message create
 title: Publish one message to a topic of a NATS server
-- arg0 | Name | Name? |  |  | check
-- arg1 | Topic | Topic? |  |  | check
-- flag:from | --from | Read the message from this file ('-' for stdin) |  |  | optional,advanced,check
+- arg0 | Name | Which message queue? | A NATS queue from your list. Add one with komando queue nats add. |  | choices,check
+- arg1 | Topic | Send to which stream? | It has to exist already. A subject, like orders.new. | orders | check
+- flag:value | --value | What is the message? (leave empty to read it from a file) | The text of the message, often JSON. | {"id": 42, "status": "paid"} | optional,check
+- flag:from | --from | Or read the message from which file on this computer? | Only when you left the message empty. | ./order.json | optional,check
 - flag:header | --header | A message header KEY=VALUE (repeatable) |  |  | optional,advanced,check
-- flag:value | --value | The message |  |  | optional,advanced,check
 ### komando queue nats message delete
 title: Empty a topic of a NATS server and keep it
-- arg0 | Name | Name? |  |  | check
-- arg1 | Topic | Topic? |  |  | check
-- flag:all | --all | Every waiting message; without it nothing is deleted |  |  | advanced,default,choices
+- arg0 | Name | Which message queue? | A NATS queue from your list. Add one with komando queue nats add. |  | choices,check
+- arg1 | Topic | Empty which stream? | Deletes every waiting message and keeps the stream.  Cannot be undone: try it first. | orders-retry | check
+- flag:all | --all | Delete every waiting message? | Yes is the only way this command runs: it deletes all of them. |  | default,choices
 ### komando queue nats message list
 title: Read the newest (or oldest) messages of a NATS server, removing none
-- arg0 | Name | Name? |  |  | check
-- arg1 | Topic | Topic? |  |  | check
-- flag:limit | --limit | How many messages |  |  | optional,advanced,default,check
-- flag:oldest | --oldest | The first messages still kept, not the newest |  |  | advanced,default,choices
+- arg0 | Name | Which message queue? | A NATS queue from your list. Add one with komando queue nats add. |  | choices,check
+- arg1 | Topic | Which stream to look into? | Shows messages without taking them away. | orders | check
+- flag:limit | --limit | Show at most how many messages? | A few is enough for a first look. |  | optional,default,check
+- flag:oldest | --oldest | The oldest messages still kept, not the newest? | Yes shows the first messages still kept. |  | default,choices
 ### komando queue nats remove
 title: Forget a saved nats queue (the queue is not touched)
 - arg0 | Target | Which queues should come off your list? | Only komando's list changes; the queue itself is not touched. |  | free,choices,check
@@ -1769,23 +1769,23 @@ title: Check that a saved nats queue answers and lets you in
 title: The topics (queues, streams) of a broker: list, show, create, delete
 ### komando queue nats topic create
 title: Create a topic of a NATS server
-- arg0 | Name | Name? |  |  | check
-- arg1 | Topic | Topic? |  |  | check
-- flag:config | --config | A setting KEY=VALUE, like max_age=7d (repeatable) |  |  | optional,advanced,check
-- flag:replicas | --replicas | How many copies of the stream (default: 1) |  |  | optional,advanced,check
+- arg0 | Name | Which message queue? | A NATS queue from your list. Add one with komando queue nats add. |  | choices,check
+- arg1 | Topic | What should the new stream be called? | Letters, digits, dot, dash and underscore. | orders | check
+- flag:replicas | --replicas | How many copies? | 3 keeps the data when a server fails. Empty uses the default. | 3 | optional,check
+- flag:config | --config | Any settings? (KEY=VALUE) | Empty for none. | max_age=7d | optional,check
 ### komando queue nats topic delete
 title: Delete topics of a NATS server with their messages
-- arg0 | Name | Name? |  |  | check
-- arg1 | Topic | Topic? (several: separate them with spaces) |  |  | check
+- arg0 | Name | Which message queue? | A NATS queue from your list. Add one with komando queue nats add. |  | choices,check
+- arg1 | Topic | Delete which streams? (several: separate them with spaces) | Deletes them with their messages.  Cannot be undone: try it first. | old-orders | check
 ### komando queue nats topic list
 title: List the topics of a NATS server with their message counts
-- arg0 | Name | Name? |  |  | check
-- arg1 | Pattern | Pattern? |  |  | optional,check
+- arg0 | Name | Which message queue? | A NATS queue from your list. Add one with komando queue nats add. |  | choices,check
+- arg1 | Pattern | Only names like? (leave empty for all) | A pattern: * stands for any letters, so orders-* lists orders-eu, orders-us ... | orders-* | optional,check
 - flag:limit | --limit | The most topics (or queues, or streams) to show, the first by name |  |  | optional,advanced,default,check
 ### komando queue nats topic show
 title: Show one topic of a NATS server: messages, settings, readers
-- arg0 | Name | Name? |  |  | check
-- arg1 | Topic | Topic? |  |  | check
+- arg0 | Name | Which message queue? | A NATS queue from your list. Add one with komando queue nats add. |  | choices,check
+- arg1 | Topic | Which stream? | Shows its settings, message counts and who reads it. | orders | check
 ### komando queue pubsub
 title: Pub/Sub: save a project, and read, send and manage its topics
 ### komando queue pubsub add
@@ -1812,7 +1812,7 @@ title: List the subscriptions of a Pub/Sub project
 ### komando queue pubsub edit
 title: Change a saved pubsub queue (only the flags you pass change)
 - arg0 | Name | Which queue? | A queue from your list. Add one first: komando queue pubsub add. |  | choices,check
-- flag:url | --url | New address (URL)? | Like the one you added it with, without the password. Leave empty to keep it. |  | optional,check
+- flag:url | --url | New address (URL)? | Like the one you added it with, without the password. Leave empty to keep it. | pubsub://my-project | optional,check
 - flag:ask-password | --ask-password | Change the password? | Yes makes the command ask for it, hidden, when it runs. It is saved as a saved password, never on the command line. |  | default,choices
 - flag:protected | --protected | Can a mistake on it hurt real users or real data? | Yes means komando asks you before every change there, also changes an AI agent wants to make. No takes that away. |  | optional,choices
 - flag:via | --via | Reach it through which server or VPN? | The name of a server or VPN in your list, when it only answers inside that network. Leave empty to keep how it is reached now. | bastion | optional,free,choices
@@ -1837,23 +1837,23 @@ title: List the saved pubsub queues
 title: The messages of a topic: list, create, delete
 ### komando queue pubsub message create
 title: Publish one message to a topic of a Pub/Sub project
-- arg0 | Name | Name? |  |  | check
-- arg1 | Topic | Topic? |  |  | check
-- flag:from | --from | Read the message from this file ('-' for stdin) |  |  | optional,advanced,check
+- arg0 | Name | Which message queue? | A Pub/Sub queue from your list. Add one with komando queue pubsub add. |  | choices,check
+- arg1 | Topic | Send to which topic? | It has to exist already. | orders | check
+- flag:value | --value | What is the message? (leave empty to read it from a file) | The text of the message, often JSON. | {"id": 42, "status": "paid"} | optional,check
+- flag:from | --from | Or read the message from which file on this computer? | Only when you left the message empty. | ./order.json | optional,check
+- flag:key | --key | A key for the message? | Empty for none. | customer-7 | optional,free,choices
 - flag:header | --header | A message header KEY=VALUE (repeatable) |  |  | optional,advanced,check
-- flag:key | --key | The ordering key |  |  | optional,advanced,free,choices
-- flag:value | --value | The message |  |  | optional,advanced,check
 ### komando queue pubsub message delete
 title: Empty a topic of a Pub/Sub project and keep it
-- arg0 | Name | Name? |  |  | check
-- arg1 | Topic | Topic? |  |  | check
-- flag:all | --all | Every waiting message; without it nothing is deleted |  |  | advanced,default,choices
+- arg0 | Name | Which message queue? | A Pub/Sub queue from your list. Add one with komando queue pubsub add. |  | choices,check
+- arg1 | Topic | Empty which topic? | Deletes every waiting message and keeps the topic. A subscription, not a topic. Cannot be undone: try it first. | orders-retry | check
+- flag:all | --all | Delete every waiting message? | Yes is the only way this command runs: it deletes all of them. |  | default,choices
 ### komando queue pubsub message list
 title: Read the newest (or oldest) messages of a Pub/Sub project, removing none
-- arg0 | Name | Name? |  |  | check
-- arg1 | Topic | Topic? |  |  | check
-- flag:limit | --limit | How many messages |  |  | optional,advanced,default,check
-- flag:oldest | --oldest | The first messages still kept, not the newest |  |  | advanced,default,choices
+- arg0 | Name | Which message queue? | A Pub/Sub queue from your list. Add one with komando queue pubsub add. |  | choices,check
+- arg1 | Topic | Which topic to look into? | Shows messages without taking them away. A subscription, not a topic. | orders | check
+- flag:limit | --limit | Show at most how many messages? | A few is enough for a first look. |  | optional,default,check
+- flag:oldest | --oldest | The oldest messages still kept, not the newest? | Yes shows the first messages still kept. |  | default,choices
 ### komando queue pubsub remove
 title: Forget a saved pubsub queue (the queue is not touched)
 - arg0 | Target | Which queues should come off your list? | Only komando's list changes; the queue itself is not touched. |  | free,choices,check
@@ -1873,22 +1873,22 @@ title: Check that a saved pubsub queue answers and lets you in
 title: The topics (queues, streams) of a broker: list, show, create, delete
 ### komando queue pubsub topic create
 title: Create a topic of a Pub/Sub project
-- arg0 | Name | Name? |  |  | check
-- arg1 | Topic | Topic? |  |  | check
-- flag:config | --config | A setting KEY=VALUE, like ackDeadlineSeconds=60 (repeatable) |  |  | optional,advanced,check
+- arg0 | Name | Which message queue? | A Pub/Sub queue from your list. Add one with komando queue pubsub add. |  | choices,check
+- arg1 | Topic | What should the new topic be called? | subscriptions/NAME makes a subscription; then give its topic below as topic=NAME.  Letters, digits, dot, dash and underscore. | orders | check
+- flag:config | --config | Any settings? (KEY=VALUE) | Empty for none. | topic=orders | optional,check
 ### komando queue pubsub topic delete
 title: Delete topics of a Pub/Sub project with their messages
-- arg0 | Name | Name? |  |  | check
-- arg1 | Topic | Topic? (several: separate them with spaces) |  |  | check
+- arg0 | Name | Which message queue? | A Pub/Sub queue from your list. Add one with komando queue pubsub add. |  | choices,check
+- arg1 | Topic | Delete which topics? (several: separate them with spaces) | Deletes them with their messages. subscriptions/NAME for a subscription. Cannot be undone: try it first. | old-orders | check
 ### komando queue pubsub topic list
 title: List the topics of a Pub/Sub project with their message counts
-- arg0 | Name | Name? |  |  | check
-- arg1 | Pattern | Pattern? |  |  | optional,check
+- arg0 | Name | Which message queue? | A Pub/Sub queue from your list. Add one with komando queue pubsub add. |  | choices,check
+- arg1 | Pattern | Only names like? (leave empty for all) | A pattern: * stands for any letters, so orders-* lists orders-eu, orders-us ... | orders-* | optional,check
 - flag:limit | --limit | The most topics (or queues, or streams) to show, the first by name |  |  | optional,advanced,default,check
 ### komando queue pubsub topic show
 title: Show one topic of a Pub/Sub project: messages, settings, readers
-- arg0 | Name | Name? |  |  | check
-- arg1 | Topic | Topic? |  |  | check
+- arg0 | Name | Which message queue? | A Pub/Sub queue from your list. Add one with komando queue pubsub add. |  | choices,check
+- arg1 | Topic | Which topic? | Shows its settings, message counts and who reads it. A subscription is subscriptions/NAME. | orders | check
 ### komando queue rabbitmq
 title: RabbitMQ: save a broker, and read, send and manage its queues
 ### komando queue rabbitmq add
@@ -1909,7 +1909,7 @@ title: Save a rabbitmq queue under a short name
 ### komando queue rabbitmq edit
 title: Change a saved rabbitmq queue (only the flags you pass change)
 - arg0 | Name | Which queue? | A queue from your list. Add one first: komando queue rabbitmq add. |  | choices,check
-- flag:url | --url | New address (URL)? | Like the one you added it with, without the password. Leave empty to keep it. |  | optional,check
+- flag:url | --url | New address (URL)? | Like the one you added it with, without the password. Leave empty to keep it. | amqps://app@10.0.0.9/ | optional,check
 - flag:ask-password | --ask-password | Change the password? | Yes makes the command ask for it, hidden, when it runs. It is saved as a saved password, never on the command line. |  | default,choices
 - flag:protected | --protected | Can a mistake on it hurt real users or real data? | Yes means komando asks you before every change there, also changes an AI agent wants to make. No takes that away. |  | optional,choices
 - flag:via | --via | Reach it through which server or VPN? | The name of a server or VPN in your list, when it only answers inside that network. Leave empty to keep how it is reached now. | bastion | optional,free,choices
@@ -1934,22 +1934,22 @@ title: List the saved rabbitmq queues
 title: The messages of a topic: list, create, delete
 ### komando queue rabbitmq message create
 title: Publish one message to a topic of a RabbitMQ broker
-- arg0 | Name | Name? |  |  | check
-- arg1 | Topic | Topic? |  |  | check
-- flag:from | --from | Read the message from this file ('-' for stdin) |  |  | optional,advanced,check
+- arg0 | Name | Which message queue? | A RabbitMQ queue from your list. Add one with komando queue rabbitmq add. |  | choices,check
+- arg1 | Topic | Send to which queue? | It has to exist already. | orders | check
+- flag:value | --value | What is the message? (leave empty to read it from a file) | The text of the message, often JSON. | {"id": 42, "status": "paid"} | optional,check
+- flag:from | --from | Or read the message from which file on this computer? | Only when you left the message empty. | ./order.json | optional,check
 - flag:header | --header | A message header KEY=VALUE (repeatable) |  |  | optional,advanced,check
-- flag:value | --value | The message |  |  | optional,advanced,check
 ### komando queue rabbitmq message delete
 title: Empty a topic of a RabbitMQ broker and keep it
-- arg0 | Name | Name? |  |  | check
-- arg1 | Topic | Topic? |  |  | check
-- flag:all | --all | Every waiting message; without it nothing is deleted |  |  | advanced,default,choices
+- arg0 | Name | Which message queue? | A RabbitMQ queue from your list. Add one with komando queue rabbitmq add. |  | choices,check
+- arg1 | Topic | Empty which queue? | Deletes every waiting message and keeps the queue.  Cannot be undone: try it first. | orders-retry | check
+- flag:all | --all | Delete every waiting message? | Yes is the only way this command runs: it deletes all of them. |  | default,choices
 ### komando queue rabbitmq message list
 title: Read the newest (or oldest) messages of a RabbitMQ broker, removing none
-- arg0 | Name | Name? |  |  | check
-- arg1 | Topic | Topic? |  |  | check
-- flag:limit | --limit | How many messages |  |  | optional,advanced,default,check
-- flag:oldest | --oldest | The first messages still kept, not the newest |  |  | advanced,default,choices
+- arg0 | Name | Which message queue? | A RabbitMQ queue from your list. Add one with komando queue rabbitmq add. |  | choices,check
+- arg1 | Topic | Which queue to look into? | Shows messages without taking them away.  The queue needs the management port. | orders | check
+- flag:limit | --limit | Show at most how many messages? | A few is enough for a first look. |  | optional,default,check
+- flag:oldest | --oldest | The oldest messages still kept, not the newest? | Yes shows the first messages still kept. RabbitMQ always reads from the front. |  | default,choices
 ### komando queue rabbitmq remove
 title: Forget a saved rabbitmq queue (the queue is not touched)
 - arg0 | Target | Which queues should come off your list? | Only komando's list changes; the queue itself is not touched. |  | free,choices,check
@@ -1969,23 +1969,23 @@ title: Check that a saved rabbitmq queue answers and lets you in
 title: The topics (queues, streams) of a broker: list, show, create, delete
 ### komando queue rabbitmq topic create
 title: Create a topic of a RabbitMQ broker
-- arg0 | Name | Name? |  |  | check
-- arg1 | Topic | Topic? |  |  | check
-- flag:config | --config | A setting KEY=VALUE, like x-max-length=1000 (repeatable) |  |  | optional,advanced,check
-- flag:type | --type | The queue type, classic, quorum or stream (default: the server's) |  |  | optional,advanced,check
+- arg0 | Name | Which message queue? | A RabbitMQ queue from your list. Add one with komando queue rabbitmq add. |  | choices,check
+- arg1 | Topic | What should the new queue be called? | Letters, digits, dot, dash and underscore. | orders | check
+- flag:type | --type | Which queue type? | quorum keeps copies on several nodes. Empty uses the server's default. |  | optional,choices
+- flag:config | --config | Any settings? (KEY=VALUE) | Empty for none. | x-max-length=1000 | optional,check
 ### komando queue rabbitmq topic delete
 title: Delete topics of a RabbitMQ broker with their messages
-- arg0 | Name | Name? |  |  | check
-- arg1 | Topic | Topic? (several: separate them with spaces) |  |  | check
+- arg0 | Name | Which message queue? | A RabbitMQ queue from your list. Add one with komando queue rabbitmq add. |  | choices,check
+- arg1 | Topic | Delete which queues? (several: separate them with spaces) | Deletes them with their messages.  Cannot be undone: try it first. | old-orders | check
 ### komando queue rabbitmq topic list
 title: List the topics of a RabbitMQ broker with their message counts
-- arg0 | Name | Name? |  |  | check
-- arg1 | Pattern | Pattern? |  |  | optional,check
+- arg0 | Name | Which message queue? | A RabbitMQ queue from your list. Add one with komando queue rabbitmq add. |  | choices,check
+- arg1 | Pattern | Only names like? (leave empty for all) | A pattern: * stands for any letters, so orders-* lists orders-eu, orders-us ... | orders-* | optional,check
 - flag:limit | --limit | The most topics (or queues, or streams) to show, the first by name |  |  | optional,advanced,default,check
 ### komando queue rabbitmq topic show
 title: Show one topic of a RabbitMQ broker: messages, settings, readers
-- arg0 | Name | Name? |  |  | check
-- arg1 | Topic | Topic? |  |  | check
+- arg0 | Name | Which message queue? | A RabbitMQ queue from your list. Add one with komando queue rabbitmq add. |  | choices,check
+- arg1 | Topic | Which queue? | Shows its settings, message counts and who reads it. | orders | check
 ### komando queue sqs
 title: Amazon SQS: save an account, and read, send and manage its queues
 ### komando queue sqs add
@@ -2006,7 +2006,7 @@ title: Save a sqs queue under a short name
 ### komando queue sqs edit
 title: Change a saved sqs queue (only the flags you pass change)
 - arg0 | Name | Which queue? | A queue from your list. Add one first: komando queue sqs add. |  | choices,check
-- flag:url | --url | New address (URL)? | Like the one you added it with, without the password. Leave empty to keep it. |  | optional,check
+- flag:url | --url | New address (URL)? | Like the one you added it with, without the password. Leave empty to keep it. | sqs://eu-west-1 | optional,check
 - flag:ask-password | --ask-password | Change the password? | Yes makes the command ask for it, hidden, when it runs. It is saved as a saved password, never on the command line. |  | default,choices
 - flag:protected | --protected | Can a mistake on it hurt real users or real data? | Yes means komando asks you before every change there, also changes an AI agent wants to make. No takes that away. |  | optional,choices
 - flag:via | --via | Reach it through which server or VPN? | The name of a server or VPN in your list, when it only answers inside that network. Leave empty to keep how it is reached now. | bastion | optional,free,choices
@@ -2031,23 +2031,23 @@ title: List the saved sqs queues
 title: The messages of a topic: list, create, delete
 ### komando queue sqs message create
 title: Publish one message to a topic of a SQS account
-- arg0 | Name | Name? |  |  | check
-- arg1 | Topic | Topic? |  |  | check
-- flag:from | --from | Read the message from this file ('-' for stdin) |  |  | optional,advanced,check
+- arg0 | Name | Which message queue? | A SQS queue from your list. Add one with komando queue sqs add. |  | choices,check
+- arg1 | Topic | Send to which queue? | It has to exist already. | orders | check
+- flag:value | --value | What is the message? (leave empty to read it from a file) | The text of the message, often JSON. | {"id": 42, "status": "paid"} | optional,check
+- flag:from | --from | Or read the message from which file on this computer? | Only when you left the message empty. | ./order.json | optional,check
+- flag:key | --key | A key for the message? | A FIFO queue needs one (the message group). Empty for none. | customer-7 | optional,free,choices
 - flag:header | --header | A message header KEY=VALUE (repeatable) |  |  | optional,advanced,check
-- flag:key | --key | The message group of a FIFO queue |  |  | optional,advanced,free,choices
-- flag:value | --value | The message |  |  | optional,advanced,check
 ### komando queue sqs message delete
 title: Empty a topic of a SQS account and keep it
-- arg0 | Name | Name? |  |  | check
-- arg1 | Topic | Topic? |  |  | check
-- flag:all | --all | Every waiting message; without it nothing is deleted |  |  | advanced,default,choices
+- arg0 | Name | Which message queue? | A SQS queue from your list. Add one with komando queue sqs add. |  | choices,check
+- arg1 | Topic | Empty which queue? | Deletes every waiting message and keeps the queue.  Cannot be undone: try it first. | orders-retry | check
+- flag:all | --all | Delete every waiting message? | Yes is the only way this command runs: it deletes all of them. |  | default,choices
 ### komando queue sqs message list
 title: Read the newest (or oldest) messages of a SQS account, removing none
-- arg0 | Name | Name? |  |  | check
-- arg1 | Topic | Topic? |  |  | check
-- flag:limit | --limit | How many messages |  |  | optional,advanced,default,check
-- flag:oldest | --oldest | The first messages still kept, not the newest |  |  | advanced,default,choices
+- arg0 | Name | Which message queue? | A SQS queue from your list. Add one with komando queue sqs add. |  | choices,check
+- arg1 | Topic | Which queue to look into? | Shows messages without taking them away. | orders | check
+- flag:limit | --limit | Show at most how many messages? | A few is enough for a first look. |  | optional,default,check
+- flag:oldest | --oldest | The oldest messages still kept, not the newest? | Yes shows the first messages still kept. |  | default,choices
 ### komando queue sqs remove
 title: Forget a saved sqs queue (the queue is not touched)
 - arg0 | Target | Which queues should come off your list? | Only komando's list changes; the queue itself is not touched. |  | free,choices,check
@@ -2067,22 +2067,22 @@ title: Check that a saved sqs queue answers and lets you in
 title: The topics (queues, streams) of a broker: list, show, create, delete
 ### komando queue sqs topic create
 title: Create a topic of a SQS account
-- arg0 | Name | Name? |  |  | check
-- arg1 | Topic | Topic? |  |  | check
-- flag:config | --config | A setting KEY=VALUE, like VisibilityTimeout=60 (repeatable) |  |  | optional,advanced,check
+- arg0 | Name | Which message queue? | A SQS queue from your list. Add one with komando queue sqs add. |  | choices,check
+- arg1 | Topic | What should the new queue be called? | A name ending in .fifo makes a FIFO queue. Letters, digits, dot, dash and underscore. | orders | check
+- flag:config | --config | Any settings? (KEY=VALUE) | Empty for none. | VisibilityTimeout=60 | optional,check
 ### komando queue sqs topic delete
 title: Delete topics of a SQS account with their messages
-- arg0 | Name | Name? |  |  | check
-- arg1 | Topic | Topic? (several: separate them with spaces) |  |  | check
+- arg0 | Name | Which message queue? | A SQS queue from your list. Add one with komando queue sqs add. |  | choices,check
+- arg1 | Topic | Delete which queues? (several: separate them with spaces) | Deletes them with their messages.  Cannot be undone: try it first. | old-orders | check
 ### komando queue sqs topic list
 title: List the topics of a SQS account with their message counts
-- arg0 | Name | Name? |  |  | check
-- arg1 | Pattern | Pattern? |  |  | optional,check
+- arg0 | Name | Which message queue? | A SQS queue from your list. Add one with komando queue sqs add. |  | choices,check
+- arg1 | Pattern | Only names like? (leave empty for all) | A pattern: * stands for any letters, so orders-* lists orders-eu, orders-us ... | orders-* | optional,check
 - flag:limit | --limit | The most topics (or queues, or streams) to show, the first by name |  |  | optional,advanced,default,check
 ### komando queue sqs topic show
 title: Show one topic of a SQS account: messages, settings, readers
-- arg0 | Name | Name? |  |  | check
-- arg1 | Topic | Topic? |  |  | check
+- arg0 | Name | Which message queue? | A SQS queue from your list. Add one with komando queue sqs add. |  | choices,check
+- arg1 | Topic | Which queue? | Shows its settings, message counts and who reads it. | orders | check
 ### komando registry
 title: Container registries: see images, copy them, clean up
 ### komando registry oci
@@ -2105,7 +2105,7 @@ title: Save a oci registry under a short name
 ### komando registry oci edit
 title: Change a saved oci registry (only the flags you pass change)
 - arg0 | Name | Which registry? | A registry from your list. Add one first: komando registry oci add. |  | choices,check
-- flag:url | --url | New address (URL)? | Like the one you added it with, without the password. Leave empty to keep it. |  | optional,check
+- flag:url | --url | New address (URL)? | Like the one you added it with, without the password. Leave empty to keep it. | registry://myuser@ghcr.io | optional,check
 - flag:ask-password | --ask-password | Change the password? | Yes makes the command ask for it, hidden, when it runs. It is saved as a saved password, never on the command line. |  | default,choices
 - flag:protected | --protected | Can a mistake on it hurt real users or real data? | Yes means komando asks you before every change there, also changes an AI agent wants to make. No takes that away. |  | optional,choices
 - flag:via | --via | Reach it through which server or VPN? | The name of a server or VPN in your list, when it only answers inside that network. Leave empty to keep how it is reached now. | bastion | optional,free,choices
@@ -2230,7 +2230,7 @@ title: Save a azblob storage under a short name
 ### komando storage azblob edit
 title: Change a saved azblob storage (only the flags you pass change)
 - arg0 | Name | Which storage? | A storage from your list. Add one first: komando storage azblob add. |  | choices,check
-- flag:url | --url | New address (URL)? | Like the one you added it with, without the password. Leave empty to keep it. |  | optional,check
+- flag:url | --url | New address (URL)? | Like the one you added it with, without the password. Leave empty to keep it. | azblob://ACCOUNT@my-container/backups | optional,check
 - flag:ask-password | --ask-password | Change the password? | Yes makes the command ask for it, hidden, when it runs. It is saved as a saved password, never on the command line. |  | default,choices
 - flag:protected | --protected | Can a mistake on it hurt real users or real data? | Yes means komando asks you before every change there, also changes an AI agent wants to make. No takes that away. |  | optional,choices
 - flag:via | --via | Reach it through which server or VPN? | The name of a server or VPN in your list, when it only answers inside that network. Leave empty to keep how it is reached now. | bastion | optional,free,choices
@@ -2321,7 +2321,7 @@ title: Save a ftp storage under a short name
 ### komando storage ftp edit
 title: Change a saved ftp storage (only the flags you pass change)
 - arg0 | Name | Which storage? | A storage from your list. Add one first: komando storage ftp add. |  | choices,check
-- flag:url | --url | New address (URL)? | Like the one you added it with, without the password. Leave empty to keep it. |  | optional,check
+- flag:url | --url | New address (URL)? | Like the one you added it with, without the password. Leave empty to keep it. | ftps://deploy@files.example.com/public_html | optional,check
 - flag:ask-password | --ask-password | Change the password? | Yes makes the command ask for it, hidden, when it runs. It is saved as a saved password, never on the command line. |  | default,choices
 - flag:protected | --protected | Can a mistake on it hurt real users or real data? | Yes means komando asks you before every change there, also changes an AI agent wants to make. No takes that away. |  | optional,choices
 - flag:via | --via | Reach it through which server or VPN? | The name of a server or VPN in your list, when it only answers inside that network. Leave empty to keep how it is reached now. | bastion | optional,free,choices
@@ -2406,7 +2406,7 @@ title: Save a gcs storage under a short name
 ### komando storage gcs edit
 title: Change a saved gcs storage (only the flags you pass change)
 - arg0 | Name | Which storage? | A storage from your list. Add one first: komando storage gcs add. |  | choices,check
-- flag:url | --url | New address (URL)? | Like the one you added it with, without the password. Leave empty to keep it. |  | optional,check
+- flag:url | --url | New address (URL)? | Like the one you added it with, without the password. Leave empty to keep it. | gs://my-bucket/backups | optional,check
 - flag:ask-password | --ask-password | Change the password? | Yes makes the command ask for it, hidden, when it runs. It is saved as a saved password, never on the command line. |  | default,choices
 - flag:protected | --protected | Can a mistake on it hurt real users or real data? | Yes means komando asks you before every change there, also changes an AI agent wants to make. No takes that away. |  | optional,choices
 - flag:via | --via | Reach it through which server or VPN? | The name of a server or VPN in your list, when it only answers inside that network. Leave empty to keep how it is reached now. | bastion | optional,free,choices
@@ -2497,7 +2497,7 @@ title: Save a s3 storage under a short name
 ### komando storage s3 edit
 title: Change a saved s3 storage (only the flags you pass change)
 - arg0 | Name | Which storage? | A storage from your list. Add one first: komando storage s3 add. |  | choices,check
-- flag:url | --url | New address (URL)? | Like the one you added it with, without the password. Leave empty to keep it. |  | optional,check
+- flag:url | --url | New address (URL)? | Like the one you added it with, without the password. Leave empty to keep it. | s3://ACCESS_KEY_ID@my-bucket/backups?region=us-east-1 | optional,check
 - flag:ask-password | --ask-password | Change the password? | Yes makes the command ask for it, hidden, when it runs. It is saved as a saved password, never on the command line. |  | default,choices
 - flag:protected | --protected | Can a mistake on it hurt real users or real data? | Yes means komando asks you before every change there, also changes an AI agent wants to make. No takes that away. |  | optional,choices
 - flag:via | --via | Reach it through which server or VPN? | The name of a server or VPN in your list, when it only answers inside that network. Leave empty to keep how it is reached now. | bastion | optional,free,choices
@@ -2590,7 +2590,7 @@ title: Save a sftp storage under a short name
 ### komando storage sftp edit
 title: Change a saved sftp storage (only the flags you pass change)
 - arg0 | Name | Which storage? | A storage from your list. Add one first: komando storage sftp add. |  | choices,check
-- flag:url | --url | New address (URL)? | Like the one you added it with, without the password. Leave empty to keep it. |  | optional,check
+- flag:url | --url | New address (URL)? | Like the one you added it with, without the password. Leave empty to keep it. | sftp://deploy@files.example.com/uploads | optional,check
 - flag:ask-password | --ask-password | Change the password? | Yes makes the command ask for it, hidden, when it runs. It is saved as a saved password, never on the command line. |  | default,choices
 - flag:protected | --protected | Can a mistake on it hurt real users or real data? | Yes means komando asks you before every change there, also changes an AI agent wants to make. No takes that away. |  | optional,choices
 - flag:via | --via | Reach it through which server or VPN? | The name of a server or VPN in your list, when it only answers inside that network. Leave empty to keep how it is reached now. | bastion | optional,free,choices
@@ -2631,7 +2631,7 @@ title: List the objects under a folder of a sftp storage
 title: Move or rename an object in a sftp storage
 - arg0 | Name | Which file storage? | A bucket or file server from your list (komando list kind:storage). Add one first with komando storage sftp add. |  | choices,check
 - arg1 | Src | Which file (or folder) do you want to move or rename? | Its name inside the storage, as object list shows it. | db/old.sql.gz | check
-- arg2 | Dst | Where to? (the new name) | A new name, or a folder ending in / to move it into with its own name. | archive/ | check
+- arg2 | Dst | Where to? (the new name) | A new name, or a folder ending in / to move it into with its own name. | archive/ | optional,check
 - flag:overwrite | --overwrite | Replace a file that is already there? | Replace a file already at DST (never a folder) |  | default,choices
 - flag:mode | --mode | Change the mode of PATH, as chmod does; no DST then |  |  | optional,advanced,check
 ### komando storage sftp object read
@@ -2676,7 +2676,7 @@ title: Save a smb storage under a short name
 ### komando storage smb edit
 title: Change a saved smb storage (only the flags you pass change)
 - arg0 | Name | Which storage? | A storage from your list. Add one first: komando storage smb add. |  | choices,check
-- flag:url | --url | New address (URL)? | Like the one you added it with, without the password. Leave empty to keep it. |  | optional,check
+- flag:url | --url | New address (URL)? | Like the one you added it with, without the password. Leave empty to keep it. | smb://alice@fileserver.corp.lan/team/reports | optional,check
 - flag:ask-password | --ask-password | Change the password? | Yes makes the command ask for it, hidden, when it runs. It is saved as a saved password, never on the command line. |  | default,choices
 - flag:protected | --protected | Can a mistake on it hurt real users or real data? | Yes means komando asks you before every change there, also changes an AI agent wants to make. No takes that away. |  | optional,choices
 - flag:via | --via | Reach it through which server or VPN? | The name of a server or VPN in your list, when it only answers inside that network. Leave empty to keep how it is reached now. | bastion | optional,free,choices
@@ -2761,7 +2761,7 @@ title: Save a webdav storage under a short name
 ### komando storage webdav edit
 title: Change a saved webdav storage (only the flags you pass change)
 - arg0 | Name | Which storage? | A storage from your list. Add one first: komando storage webdav add. |  | choices,check
-- flag:url | --url | New address (URL)? | Like the one you added it with, without the password. Leave empty to keep it. |  | optional,check
+- flag:url | --url | New address (URL)? | Like the one you added it with, without the password. Leave empty to keep it. | webdavs://alice@cloud.example.com/remote.php/dav/files/alice | optional,check
 - flag:ask-password | --ask-password | Change the password? | Yes makes the command ask for it, hidden, when it runs. It is saved as a saved password, never on the command line. |  | default,choices
 - flag:protected | --protected | Can a mistake on it hurt real users or real data? | Yes means komando asks you before every change there, also changes an AI agent wants to make. No takes that away. |  | optional,choices
 - flag:via | --via | Reach it through which server or VPN? | The name of a server or VPN in your list, when it only answers inside that network. Leave empty to keep how it is reached now. | bastion | optional,free,choices

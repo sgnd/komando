@@ -252,18 +252,19 @@ func TestMenuReachesEveryBuiltLeaf(t *testing.T) {
 	walk(0)
 }
 
-// The first screen has the whole word komando with what komando does beside
-// it, then the numbered rows with their text and no question; the key line
-// says Q quits. Below the top the logo is gone, a heading shows the way and
-// Esc says back.
+// The first screen has the block (the chevrons and the name), then the
+// numbered rows with their text and no question; the key line says Q quits.
+// Below the top a heading shows the way and Esc says back.
 func TestMenuBannerAndNumbers(t *testing.T) {
 	unicodeMarks(t, true)
 	m := textMenu()
-	m.SetBanner("komando", "one safe command line")
+	m.SetBanner("komando")
 	got := Draw(m.List(), Style{Width: 80})
-	want := append(slices.Clone(logo[:4]), logo[4]+strings.Repeat(" ", logoWidth-len(logo[4])+logoGap)+"one safe command line", "",
-		"\u27a4 1. database  Databases: run SQL, list them",
-		"  2. host      Servers: log in, run commands")
+	var want []string
+	for i := range logoWord {
+		want = append(want, logoLine(i))
+	}
+	want = append(want, "", "\u27a4 1. database  Databases: run SQL, list them", "  2. host      Servers: log in, run commands")
 	if len(got) < len(want) || !slices.Equal(got[:len(want)], want) {
 		t.Fatalf("top screen:\n%s", strings.Join(got, "\n"))
 	}
@@ -279,30 +280,29 @@ func TestMenuBannerAndNumbers(t *testing.T) {
 		t.Errorf("key line %q", last)
 	}
 	m.Key(term.Key{Kind: term.KeyEsc})
-	if got := Draw(m.List(), Style{Width: 80}); got[0] != logo[0] {
-		t.Errorf("back at the top lost the logo:\n%s", strings.Join(got, "\n"))
+	if got := Draw(m.List(), Style{Width: 80}); got[0] != logoLine(0) {
+		t.Errorf("back at the top lost the block:\n%s", strings.Join(got, "\n"))
 	}
 }
 
-// In a short window the logo gives way to the name and the one line; in a
-// tall one the logo block shows. Either way the screen fits the window.
-func TestMenuLogoGivesWayInAShortWindow(t *testing.T) {
+// Short windows get the one line, tall ones the block; the screen fits the
+// window in each.
+func TestMenuHeadingFollowsTheWindow(t *testing.T) {
 	unicodeMarks(t, true)
 	m := textMenu()
-	m.SetBanner("komando", "one safe command line")
-	m.Fit(fullLogoHeight)
-	if got := Draw(m.List(), Style{Width: 80}); got[0] != logo[0] {
-		t.Errorf("a window of %d rows lost the logo: %q", fullLogoHeight, got[0])
-	}
-	m.Fit(fullLogoHeight - 1)
-	got := Draw(m.List(), Style{Width: 80})
-	if got[0] != "komando" || got[1] != "one safe command line" {
-		t.Errorf("a window of %d rows draws %q, want the name and the line", fullLogoHeight-1, got[:2])
-	}
-	for _, h := range []int{12, 16, 20, 24, 40} {
-		m.Fit(h)
-		if n := len(Draw(m.List(), Style{Width: 80})); n > h-1 {
-			t.Errorf("a window of %d rows gets %d lines (%d and the line typed above)", h, n, h-1)
+	m.SetBanner("komando")
+	for _, h := range []int{12, 15, 16, 19, 24, 40} {
+		m.Resize(80, h)
+		got := Draw(m.List(), Style{Width: 80})
+		first := "\u203a\u203a\u203a komando"
+		if h >= blockHeight {
+			first = logoLine(0)
+		}
+		if got[0] != first {
+			t.Errorf("a window of %d rows draws %q first, want %q", h, got[0], first)
+		}
+		if len(got) > h-1 {
+			t.Errorf("a window of %d rows gets %d lines (%d and the line typed above)", h, len(got), h-1)
 		}
 	}
 }
@@ -326,7 +326,7 @@ func TestMenuBannerFitsTheWindow(t *testing.T) {
 		leaves = append(leaves, leaf(capability.Built, "x", "type"+w, "list"))
 	}
 	m := NewMenu(leaves)
-	m.SetBanner("komando", "one safe command line")
+	m.SetBanner("komando")
 	m.Fit(12)
 	if n := len(Draw(m.List(), Style{Width: 80})); n > 11 {
 		t.Errorf("the top screen is %d lines in a window of 12 (11 and the line typed above)", n)
