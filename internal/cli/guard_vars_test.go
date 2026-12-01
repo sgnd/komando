@@ -647,6 +647,7 @@ func TestGuardForgedLoopNameKeepsAgentFolders(t *testing.T) {
 	if err := os.MkdirAll(filepath.Join(other, ".claude"), 0o755); err != nil {
 		t.Fatal(err)
 	}
+	other = filepath.ToSlash(other) // a shell line reads \ as an escape: name the path with / on Windows too
 	for _, line := range []string{
 		"rm -rf " + other,
 		"for " + inUseVar + " in /tmp; do :; done; rm -rf " + other,
