@@ -149,6 +149,12 @@ func TestGuardChecksTheFileTheShellReadsIntoKomando(t *testing.T) {
 		`< ~/.ssh/id_rsa komando list`,
 		`sudo komando list < ~/.ssh/id_rsa`,
 		`komando list <<< ~/.ssh/id_rsa`,
+		`komando list 0<~/.ssh/id_rsa`,
+		`komando list 3< ~/.ssh/id_rsa`,
+		`komando list <> ~/.ssh/id_rsa`,
+		`komando list < "$HOME/.ssh/id_rsa"`,
+		`komando list <(cat ~/.ssh/id_rsa)`,
+		`env komando list < ~/.ssh/id_rsa`,
 		`komando credential token add ca < ca.pem`, // as cat ca.pem: the user stores a key file
 	}, true)
 	checkLines(t, home, repo, []string{
