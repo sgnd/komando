@@ -6,7 +6,8 @@ Enter take · Esc back · type to search · ? help · Ctrl-C quit
 ### database postgres query review w80-plain
 Run this?
   $ komando database postgres query app-db 'select * from orders'
-  This cannot be undone.
+  This changes something. If the query deletes data (DROP, DELETE without WHERE,
+  KILL, ...), it cannot be undone, and komando asks you first.
 Enter run · Esc back to the form · Ctrl-C quit
 ### database postgres query form w80-color
 komando database postgres query
@@ -16,7 +17,8 @@ Which database?
 ### database postgres query review w80-color
 Run this?
   $ komando database postgres query app-db 'select * from orders'
-  This cannot be undone.
+  This changes something. If the query deletes data (DROP, DELETE without WHERE,
+  KILL, ...), it cannot be undone, and komando asks you first.
 Enter run · Esc back to the form · Ctrl-C quit
 ### database postgres query form w120-plain
 komando database postgres query
@@ -26,7 +28,8 @@ Enter take · Esc back · type to search · ? help · Ctrl-C quit
 ### database postgres query review w120-plain
 Run this?
   $ komando database postgres query app-db 'select * from orders'
-  This cannot be undone.
+  This changes something. If the query deletes data (DROP, DELETE without WHERE, KILL, ...), it
+  cannot be undone, and komando asks you first.
 Enter run · Esc back to the form · Ctrl-C quit
 ### database postgres query form w120-color
 komando database postgres query
@@ -36,7 +39,8 @@ Which database?
 ### database postgres query review w120-color
 Run this?
   $ komando database postgres query app-db 'select * from orders'
-  This cannot be undone.
+  This changes something. If the query deletes data (DROP, DELETE without WHERE, KILL, ...), it
+  cannot be undone, and komando asks you first.
 Enter run · Esc back to the form · Ctrl-C quit
 ### host ssh exec form w80-plain
 komando host ssh exec
@@ -48,7 +52,8 @@ Enter take · Esc back · type to search · ? help · Ctrl-C quit
 ### host ssh exec review w80-plain
 Run this?
   $ komando host ssh exec web1 -- 'systemctl restart nginx'
-  This cannot be undone.
+  This changes something. If the command matches a destructive rule, it cannot
+  be undone, and komando asks you first.
 Enter run · Esc back to the form · Ctrl-C quit
 ### host ssh exec form w80-color
 komando host ssh exec
@@ -60,7 +65,8 @@ Which server?
 ### host ssh exec review w80-color
 Run this?
   $ komando host ssh exec web1 -- 'systemctl restart nginx'
-  This cannot be undone.
+  This changes something. If the command matches a destructive rule, it cannot
+  be undone, and komando asks you first.
 Enter run · Esc back to the form · Ctrl-C quit
 ### host ssh exec form w120-plain
 komando host ssh exec
@@ -72,7 +78,8 @@ Enter take · Esc back · type to search · ? help · Ctrl-C quit
 ### host ssh exec review w120-plain
 Run this?
   $ komando host ssh exec web1 -- 'systemctl restart nginx'
-  This cannot be undone.
+  This changes something. If the command matches a destructive rule, it cannot be undone, and
+  komando asks you first.
 Enter run · Esc back to the form · Ctrl-C quit
 ### host ssh exec form w120-color
 komando host ssh exec
@@ -84,7 +91,8 @@ Which server?
 ### host ssh exec review w120-color
 Run this?
   $ komando host ssh exec web1 -- 'systemctl restart nginx'
-  This cannot be undone.
+  This changes something. If the command matches a destructive rule, it cannot be undone, and
+  komando asks you first.
 Enter run · Esc back to the form · Ctrl-C quit
 ### group create form w80-plain
 komando group create
@@ -134,7 +142,8 @@ Enter next · Esc back · Tab skip · ? help · Ctrl-C quit
 Run this?
   $ komando host ssh add web2 @10.0.0.7 --protected
   $ komando test web2
-  This cannot be undone.
+  This changes something. If --proxy-command matches a destructive rule, it
+  cannot be undone, and komando asks you first.
 Enter run · Esc back to the form · Ctrl-C quit
 ### host ssh add form w80-color
 komando host ssh add
@@ -144,7 +153,8 @@ Enter next · Esc back · Tab skip · ? help · Ctrl-C quit
 Run this?
   $ komando host ssh add web2 @10.0.0.7 --protected
   $ komando test web2
-  This cannot be undone.
+  This changes something. If --proxy-command matches a destructive rule, it
+  cannot be undone, and komando asks you first.
 Enter run · Esc back to the form · Ctrl-C quit
 ### host ssh add form w120-plain
 komando host ssh add
@@ -154,7 +164,8 @@ Enter next · Esc back · Tab skip · ? help · Ctrl-C quit
 Run this?
   $ komando host ssh add web2 @10.0.0.7 --protected
   $ komando test web2
-  This cannot be undone.
+  This changes something. If --proxy-command matches a destructive rule, it cannot be undone, and
+  komando asks you first.
 Enter run · Esc back to the form · Ctrl-C quit
 ### host ssh add form w120-color
 komando host ssh add
@@ -164,5 +175,6 @@ Enter next · Esc back · Tab skip · ? help · Ctrl-C quit
 Run this?
   $ komando host ssh add web2 @10.0.0.7 --protected
   $ komando test web2
-  This cannot be undone.
+  This changes something. If --proxy-command matches a destructive rule, it cannot be undone, and
+  komando asks you first.
 Enter run · Esc back to the form · Ctrl-C quit

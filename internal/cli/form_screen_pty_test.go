@@ -105,7 +105,8 @@ func TestScreenFormPTYRunsTheReviewedLine(t *testing.T) {
 		t.Errorf("the line was not printed, or Run it? asked again after the review:\n%s", s)
 	}
 	b, _ := json.Marshal(mustRun(t, "audit", "list", "--limit", "5"))
-	for _, want := range []string{`"command":"group create web web1"`, `"asked":"screen"`, `"confirmed":"Run this?"`} {
+	// the audit names the command by its id and the line by its fields
+	for _, want := range []string{`"command":"group.create"`, `"group":"web"`, `"hosts":["web1"]`, `"asked":"screen"`, `"confirmed":["Run this?"]`} {
 		if !strings.Contains(string(b), want) {
 			t.Errorf("the audit has no %s: %s", want, b)
 		}

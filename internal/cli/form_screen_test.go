@@ -375,10 +375,11 @@ func TestInteractiveStartFormAndReview(t *testing.T) {
 	// opens each level, the form (no fields) and then runs the review
 	s := &screenStub{keys: keys(term.KeyEnter, term.KeyEnter, term.KeyEnter, term.KeyEnter, term.KeyEnter, term.KeyEnter, term.KeyEnter, term.KeyEnter), end: io.EOF}
 	errBuf := useScreen(t, s)
-	interactiveForm = func(*screenForms) func([]string) (interactive.FormSpec, bool) {
+	interactiveForm = func(forms *screenForms) func([]string) (interactive.FormSpec, bool) {
 		return func(path []string) (interactive.FormSpec, bool) {
 			words := append(slices.Clone(path), "--tag=web")
 			return interactive.FormSpec{Title: "komando host ssh list", Line: func(interactive.Answers) interactive.Line {
+				forms.last = words // as every form's Line does: the line the review shows
 				return interactive.Line{Words: words, Shown: []string{screenShown(words)}, Tier: screenTier(words)}
 			}}, true
 		}
@@ -551,10 +552,10 @@ func TestScreenAddFormValueNeverAFlag(t *testing.T) {
 	}
 }
 
-// Which commands of the menu open a form, and which leave the questions
-// to the line prompts (the fallback of design note 2.4), named so a leaf
-// that loses its form shows here.
-func TestScreenFormLeavesWithoutAForm(t *testing.T) {
+// Every command the menu offers opens a form (design note 2.1, changed
+// 2026-12-01: every leaf opens the Form, then the Review); the line
+// questions are only the fallback of section 2.4.
+func TestScreenFormEveryLeafHasAForm(t *testing.T) {
 	fillTest(t)
 	var none []string
 	for _, l := range treeLeaves(tcl) {
@@ -563,7 +564,54 @@ func TestScreenFormLeavesWithoutAForm(t *testing.T) {
 			none = append(none, strings.Join(l.Key.Path(), " "))
 		}
 	}
-	t.Logf("no form (%d): %s", len(none), strings.Join(none, ", "))
+	if len(none) > 0 {
+		t.Errorf("no form (%d): %s", len(none), strings.Join(none, ", "))
+	}
+}
+
+// An add command whose path names the command, with several forms of it
+// (registry oci add: Docker Hub, GitHub, ...), picks the form in its first
+// field; the questions of the other forms never show, and the line is the
+// picked form's.
+func TestScreenFormAddPicksItsKind(t *testing.T) {
+	fillTest(t)
+	spec, s := screenFormOf(t, "registry", "oci", "add")
+	kind := fieldOf(t, spec, "kind")
+	rows := kind.Rows(interactive.Answers{})
+	if len(rows) < 2 || !kind.Required {
+		t.Fatalf("the first field picks no form: %+v", rows)
+	}
+	if line := spec.Line(interactive.Answers{}); line.Problem == "" {
+		t.Errorf("a line with no form picked: %q", line.Words)
+	}
+	a := interactive.Answers{"kind": rows[0].Value}
+	for _, f := range spec.Fields[1:] {
+		on := f.Show(a)
+		if on && !strings.HasPrefix(f.Key, "k"+rows[0].Value+":") {
+			t.Errorf("%s shows while %s is picked", f.Key, rows[0].Label)
+		}
+		if !on || !f.Required {
+			continue
+		}
+		v := ""
+		if f.Default != nil {
+			v = f.Default(a)
+		}
+		if v == "" && f.Rows != nil && len(f.Rows(a)) > 0 {
+			v = f.Rows(a)[0].Value
+		}
+		if v == "" {
+			v = "new1"
+		}
+		a[f.Key] = v
+	}
+	line := spec.Line(a)
+	if line.Problem != "" {
+		t.Fatalf("with %v: %s", a, line.Problem)
+	}
+	if !slices.Equal(line.Words[:3], []string{"registry", "oci", "add"}) || s.add == nil || !s.reviewed(line.Words) {
+		t.Errorf("the line %q is not kept as the add's", line.Words)
+	}
 }
 
 // The review says what running the line does in words. A tier that holds

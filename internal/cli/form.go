@@ -370,13 +370,48 @@ func (s *screenForms) cmdForm(st *store.State, cmd *cobra.Command, leaf capabili
 
 // addForm is the add form a hint carries (a server, a conn type, a VPN),
 // when the path already says which kind: v2.7 paths do (host ssh add,
-// database postgres add), so the form never asks it.
+// database postgres add), so the form never asks it. Where the path names
+// the command and the hint still offers several forms of it (registry oci
+// add: Docker Hub, GitHub, GitLab, ... are all OCI registries), the first
+// field picks one and the questions of that one follow.
 func (s *screenForms) addForm(st *store.State, cmd *cobra.Command, leaf capability.Leaf) (interactive.FormSpec, bool) {
 	groups := formAddGroups(cmd)
-	if len(groups) != 1 || len(groups[0].kinds) != 1 {
+	if len(groups) != 1 || len(groups[0].kinds) == 0 {
 		return interactive.FormSpec{}, false
 	}
-	sp := groups[0].kinds[0].spec(s.cl)
+	title := "komando " + commandKey(cmd)
+	kinds := groups[0].kinds
+	if len(kinds) == 1 {
+		sp := kinds[0].spec(s.cl)
+		return interactive.FormSpec{Title: title, Fields: screenAddFields(st, sp, leaf, ""), Line: func(a interactive.Answers) interactive.Line {
+			return s.addLine(st, sp, formAnswers(a))
+		}}, true
+	}
+	specs := make([]formSpec, len(kinds))
+	rows := make([]interactive.Row, len(kinds))
+	for i, k := range kinds {
+		specs[i] = k.spec(s.cl)
+		rows[i] = interactive.Row{Value: strconv.Itoa(i), Label: k.label, Detail: k.detail}
+	}
+	fields := []interactive.Field{{Key: "kind", Ask: groups[0].ask, Required: true,
+		Rows: func(interactive.Answers) []interactive.Row { return rows }}}
+	for i, sp := range specs {
+		fields = append(fields, screenAddFields(st, sp, leaf, strconv.Itoa(i))...)
+	}
+	return interactive.FormSpec{Title: title, Fields: fields, Line: func(a interactive.Answers) interactive.Line {
+		i, err := strconv.Atoi(a["kind"])
+		if err != nil || i < 0 || i >= len(specs) {
+			s.add, s.last = nil, nil
+			return interactive.Line{Problem: "pick one from the list"}
+		}
+		return s.addLine(st, specs[i], formAnswers(screenKindAnswers(a, i)))
+	}}, true
+}
+
+// screenAddFields are the questions of an add form as fields; kind is ""
+// for the only form of a path, else the number of the form the first
+// field picks, and each field then shows only while that one is picked.
+func screenAddFields(st *store.State, sp formSpec, leaf capability.Leaf, kind string) []interactive.Field {
 	var fields []interactive.Field
 	for _, q := range sp.qs {
 		if screenSecret(leaf, q.key) {
@@ -384,34 +419,80 @@ func (s *screenForms) addForm(st *store.State, cmd *cobra.Command, leaf capabili
 		}
 		x := screenField(st, q, leaf, nil)
 		x.Required = !q.optional && !formEmptyRow(st, q, formAnswers{})
+		if kind != "" {
+			x = screenKindField(x, kind)
+		}
 		fields = append(fields, x)
 	}
-	return interactive.FormSpec{Title: "komando " + commandKey(cmd), Fields: fields, Line: func(a interactive.Answers) interactive.Line {
-		s.add, s.last = nil, nil
-		answers := screenAddDefaults(st, sp, formAnswers(a))
-		cmds := formBuild(st, sp, answers)
-		if len(cmds) == 0 {
-			return interactive.Line{Problem: "these answers make no command"}
+	return fields
+}
+
+// screenKindField is a field of one of several add forms on one screen:
+// its key carries the form's number (k2:user), it shows only while the
+// first field picked that form, and its own functions read that form's
+// answers alone, under their own keys.
+func screenKindField(x interactive.Field, kind string) interactive.Field {
+	n, _ := strconv.Atoi(kind)
+	view := func(a interactive.Answers) interactive.Answers { return screenKindAnswers(a, n) }
+	x.Key = "k" + kind + ":" + x.Key
+	show := x.Show
+	x.Show = func(a interactive.Answers) bool { return a["kind"] == kind && (show == nil || show(view(a))) }
+	if def := x.Default; def != nil {
+		x.Default = func(a interactive.Answers) string { return def(view(a)) }
+	}
+	if rows := x.Rows; rows != nil {
+		x.Rows = func(a interactive.Answers) []interactive.Row { return rows(view(a)) }
+	}
+	if need := x.Needed; need != nil {
+		x.Needed = func(a interactive.Answers) bool { return need(view(a)) }
+	}
+	if check := x.Check; check != nil {
+		x.Check = func(a interactive.Answers, v string) string { return check(view(a), v) }
+	}
+	return x
+}
+
+// screenKindAnswers are the answers of form n of a screen with several,
+// under their own keys.
+func screenKindAnswers(a interactive.Answers, n int) interactive.Answers {
+	prefix := "k" + strconv.Itoa(n) + ":"
+	out := interactive.Answers{}
+	for k, v := range a {
+		if rest, ok := strings.CutPrefix(k, prefix); ok {
+			out[rest] = v
 		}
-		var shown []string
-		for i, c := range cmds {
-			c, p := screenJoinFlags(s.cl, c)
-			if p == "" {
-				p = screenFlagProblem(c)
-			}
-			if p != "" {
-				return interactive.Line{Problem: p}
-			}
-			cmds[i] = c
-			shown = append(shown, screenShown(c))
+	}
+	return out
+}
+
+// addLine is the line an add form's answers make: the add, then the
+// test, each with its values inside their flags, kept to run once the
+// screen is gone.
+func (s *screenForms) addLine(st *store.State, sp formSpec, a formAnswers) interactive.Line {
+	s.add, s.last = nil, nil
+	answers := screenAddDefaults(st, sp, a)
+	cmds := formBuild(st, sp, answers)
+	if len(cmds) == 0 {
+		return interactive.Line{Problem: "these answers make no command"}
+	}
+	var shown []string
+	for i, c := range cmds {
+		c, p := screenJoinFlags(s.cl, c)
+		if p == "" {
+			p = screenFlagProblem(c)
 		}
-		tier := screenTier(cmds[0])
-		if notes := formNotes(st, sp, answers); len(notes) > 0 {
-			tier += " " + strings.Join(notes, " ")
+		if p != "" {
+			return interactive.Line{Problem: p}
 		}
-		s.add, s.last = &screenAdd{st: st, sp: sp, a: answers, cmds: cmds}, cmds[0]
-		return interactive.Line{Words: cmds[0], Shown: shown, Tier: tier}
-	}}, true
+		cmds[i] = c
+		shown = append(shown, screenShown(c))
+	}
+	tier := screenTier(cmds[0])
+	if notes := formNotes(st, sp, answers); len(notes) > 0 {
+		tier += " " + strings.Join(notes, " ")
+	}
+	s.add, s.last = &screenAdd{st: st, sp: sp, a: answers, cmds: cmds}, cmds[0]
+	return interactive.Line{Words: cmds[0], Shown: shown, Tier: tier}
 }
 
 // screenAddDefaults are the answers with the default of every shown
