@@ -683,8 +683,8 @@ func checkStartFiles(cl *call, words []string, vars lineVars, home, cwd string) 
 	// is outside it, as its limits say
 	vals, moved := vars["HOME"]
 	known := vals != nil
-	for _, w := range words[:at] {
-		if envAssign.MatchString(w) && assignName(w) == "HOME" {
+	for _, w := range assignWords(words) {
+		if assignName(w) == "HOME" {
 			_, val, _ := strings.Cut(w, "=")
 			vals, known = vars.expand(cl, val, home, cwd)
 			moved = true

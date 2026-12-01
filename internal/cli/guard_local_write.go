@@ -499,8 +499,8 @@ func checkPartWriters(cl *call, base string, args []string, globs []bool, vars l
 var gitMovedPlaces = map[string]string{"GIT_DIR": "--git-dir", "GIT_COMMON_DIR": "--git-dir", "GIT_OBJECT_DIRECTORY": "--git-dir",
 	"GIT_WORK_TREE": "--work-tree", "GIT_INDEX_FILE": ""}
 
-// checkGitPlaces checks git run with args, after the words prefix (NAME=
-// value words, env): the git folder, work folder, object folder and index
+// checkGitPlaces checks git run with args, with the variables of prefix
+// in front (its assignWords): the git folder, work folder, object folder and index
 // the GIT_ variables move are written as the options that move them, and
 // the template init and clone copy into the new repository (-c
 // init.templateDir, --config-env, GIT_TEMPLATE_DIR, GIT_CONFIG_KEY_n) is

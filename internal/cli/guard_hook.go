@@ -341,7 +341,7 @@ func checkWritesIn(cl *call, seg string, vars lineVars, home, cwd, run string) g
 		return allow()
 	}
 	if filepath.Base(prog) == "git" {
-		if d := checkGitPlaces(cl, words[:len(words)-len(args)-1], unmarked(args), vars, home, cwd); d.Deny {
+		if d := checkGitPlaces(cl, assignWords(words), unmarked(args), vars, home, cwd); d.Deny {
 			return d
 		}
 	}

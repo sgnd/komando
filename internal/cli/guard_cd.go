@@ -107,8 +107,8 @@ func checkShellIn(cl *call, line, home, cwd string, depth int, outer lineVars) g
 }
 
 // startVars are the variables checkShellIn starts line with: a copy of
-// outer, with the HOME a caller set for the script (HOME=DIR bash -c '...')
-// in place, the aliases line makes (this code is read after the alias was
+// outer, with the HOME and the other variables a caller set for the
+// script (HOME=DIR X=1 bash -c '...') in place, the aliases line makes (this code is read after the alias was
 // made), and redefinedVar when line redefines a command or names a trusted
 // program.
 func startVars(line string, outer lineVars) lineVars {
@@ -119,6 +119,12 @@ func startVars(line string, outer lineVars) lineVars {
 	if h, ok := vars[cdHomeVar]; ok {
 		vars["HOME"] = h
 		delete(vars, cdHomeVar)
+	}
+	for k, vals := range outer {
+		if name, ok := strings.CutPrefix(k, scriptVar); ok {
+			vars[name] = vals
+			delete(vars, k)
+		}
 	}
 	vars.aliasesFrom(line, -1)
 	if redefines.MatchString(line) || namesTrusted(line) {
@@ -294,25 +300,65 @@ func cdHome(cl *call, vars lineVars, home, cwd string) (string, bool) {
 	return vals[0], true
 }
 
-// prefixValue is the value the NAME=value words in front of a program
-// (words, up to and with the program) give name, and whether they set it.
-// NAME+=value adds to the value before.
-func prefixValue(words []string, name string) (string, bool) {
-	val, set := "", false
-	for _, w := range words {
-		if !envAssign.MatchString(w) {
+// prefixVars are the variables the NAME=value words of words give the
+// program (wrapperRead.assigns), by name, as lineVars holds them: nil when
+// the guard cannot know the value the program gets: a wrapper after the
+// word starts it with the variables reset (sudo, doas, env -i), the word
+// adds to the value or sets an element (NAME+=value, NAME[i]=value), or
+// its value is unknown.
+func prefixVars(cl *call, words []string, vars lineVars, home, cwd string) map[string][]string {
+	r := readWrappers(words, nil)
+	out := map[string][]string{}
+	for _, i := range r.assigns {
+		name, val, _ := strings.Cut(words[i], "=")
+		if !varName.MatchString(name) {
+			if n := setName(assignName(words[i])); n != "" {
+				out[n] = nil
+			}
 			continue
 		}
-		if v, ok := strings.CutPrefix(w, name+"="); ok {
-			val, set = v, true
-		} else if v, ok := strings.CutPrefix(w, name+"+="); ok {
-			if !set {
-				val = "${" + name + "}"
-			}
-			val, set = val+v, true
+		vals, known := vars.expand(cl, val, home, cwd)
+		switch {
+		case !known || slices.ContainsFunc(r.resets, func(k int) bool { return k > i }):
+			vals = nil
+		case vals == nil:
+			vals = []string{""}
+		}
+		out[name] = vals
+	}
+	return out
+}
+
+// programVars are the variables checkProgram reads base with, the program
+// of the words mwords: vars, with CDPATH unknown when a NAME=value word in
+// front sets it (CDPATH=DIR cd NAME looks for NAME in DIR), the HOME in
+// front as cdHomeVar (HOME=DIR cd goes there, a script has it as its HOME;
+// a ~ in the command's own words was read with the HOME before), and, for
+// a program that runs a script now with its environment, the other
+// variables in front under scriptVar: the script has them (startVars), the
+// command's own words do not (X=DIR cd "$X" goes to the X before). su and
+// runuser set the variables of the account they start: unknown.
+func programVars(cl *call, base string, mwords []string, vars lineVars, home, cwd string) lineVars {
+	pre := prefixVars(cl, mwords, vars, home, cwd)
+	if len(pre) == 0 {
+		return vars
+	}
+	pvars := maps.Clone(vars)
+	script := isShell(base) || base == "eval" || base == "find" || base == "watch" || scriptOption[base]
+	for name, vals := range pre {
+		if base == "su" || base == "runuser" {
+			vals = nil
+		}
+		switch {
+		case name == "CDPATH":
+			pvars["CDPATH"] = nil
+		case name == "HOME":
+			pvars[cdHomeVar] = vals
+		case script:
+			pvars[scriptVar+name] = vals
 		}
 	}
-	return val, set
+	return pvars
 }
 
 // tilde is the word w with each ~ the shell reads as the home folder (at

@@ -215,6 +215,10 @@ const (
 	// front of which it stands (HOME=DIR cd): cd alone goes there, and a
 	// shell's script has it as its HOME
 	cdHomeVar = "\x00cd-home"
+	// scriptVar starts the name of a variable a NAME=value word gives a
+	// program that runs a script now (X=1 bash -c '...'): the script has
+	// it as NAME, the program's own words do not (programVars)
+	scriptVar = "\x00script:"
 )
 
 // aliasAt notes that the command of a line that ends at end can make a

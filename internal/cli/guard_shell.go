@@ -1,9 +1,9 @@
 package cli
 
 import (
-	"maps"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 )
 
@@ -440,12 +440,13 @@ func checkSimple(cl *call, rline, seg string, vars lineVars, home, cwd string, d
 	}
 	if prog == "" || base == "komando" {
 		// the wrappers' own words, whatever they run: xargs -a FILE gives
-		// FILE's words to komando, or prints them with no program; a
-		// NAME=value word reads no file
+		// FILE's words to komando, or prints them with no program; an
+		// assignment reads no file, an option's value shaped NAME=value does
+		assigns := readWrappers(words, nil).assigns
 		var ww []string
 		var wg []bool
 		for j, w := range words[:len(words)-len(args)] {
-			if !envAssign.MatchString(w) {
+			if !slices.Contains(assigns, j) {
 				ww, wg = append(ww, w), append(wg, globs[j])
 			}
 		}
@@ -457,22 +458,7 @@ func checkSimple(cl *call, rline, seg string, vars lineVars, home, cwd string, d
 	if run != cwd {
 		own = nil
 	}
-	pvars := vars
-	if _, ok := prefixValue(mwords[:len(mwords)-len(margs)], "CDPATH"); ok {
-		pvars = maps.Clone(vars) // CDPATH=DIR cd NAME looks for NAME in DIR
-		pvars["CDPATH"] = nil
-	}
-	if h, ok := prefixValue(mwords[:len(mwords)-len(margs)], "HOME"); ok {
-		// the program's HOME is the one in front of it: cd alone goes
-		// there (HOME=DIR cd), a shell's script reads ~ there; a ~ in the
-		// command's own words was read with the HOME before (cdHomeVar)
-		vals, known := vars.expand(cl, h, home, cwd)
-		if !known {
-			vals = nil
-		}
-		pvars = maps.Clone(pvars)
-		pvars[cdHomeVar] = vals
-	}
+	pvars := programVars(cl, base, mwords, vars, home, cwd)
 	next, d := checkProgram(cl, base, args, margs, mglobs, pvars, home, run, depth, own)
 	if d.Deny {
 		return cwd, d

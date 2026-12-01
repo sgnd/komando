@@ -488,3 +488,40 @@ func TestGuardGitFoldersFromOptionsAndVariables(t *testing.T) {
 		`GIT_TEMPLATE_DIR=~/.ssh git init /tmp/out`,
 	}, "keeps away from AI agents")
 }
+
+// A variable written in front of a shell, an eval or a program that runs a
+// script is the script's too: the git folder or template a GIT_ variable
+// names there is checked as it is in front of git. A wrapper that starts
+// the program with the variables reset (sudo, env -i) leaves the value
+// before it unknown. The command's own words keep the value from before
+// the line: X=DIR cd "$X" does not go to DIR.
+func TestGuardVariablesInFrontOfAScriptAreItsOwn(t *testing.T) {
+	home, repo := shellHome(t)
+	writeSecretFile(t, filepath.Join(home, ".ssh", "id_ed25519"))
+	checkLines(t, home, repo, []string{
+		`GIT_DIR=~/.ssh GIT_TEMPLATE_DIR=/tmp/t bash -c 'git init'`,
+		`GIT_DIR=~/.ssh sh -c 'git init'`,
+		`GIT_TEMPLATE_DIR=~/.ssh bash -c 'git init out'`,
+		`env GIT_DIR=~/.ssh bash -c 'git init'`,
+		`GIT_DIR=~/.ssh nice bash -c 'git init'`,
+		`GIT_DIR=~/.ssh xargs sh -c 'git init'`,
+		`GIT_WORK_TREE=~/.ssh bash -c 'git checkout -- .'`,
+		`GIT_INDEX_FILE=~/.bashrc sh -c 'git add .'`,
+		`GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=init.templateDir GIT_CONFIG_VALUE_0=~/.ssh bash -c 'git init /tmp/out'`,
+		`GIT_DIR=~/.ssh find . -maxdepth 0 -exec sh -c 'git init' \;`,
+		`GIT_DIR=~/.ssh flock /tmp/l -c 'git init'`,
+		`GIT_DIR=~/.ssh bash -c 'bash -c "git init"'`,
+		`GIT_DIR=~/.ssh eval 'git init'`,
+		`sudo GIT_DIR=~/.ssh bash -c 'git init'`,
+		`GIT_DIR=~/.ssh sudo -E bash -c 'git init'`,
+		`X=~/.ssh bash -c 'cat "$X/id_ed25519"'`,
+		`HOME=/tmp/h sudo -E bash -c 'rm -rf ~/.ssh'`,
+		`cd ~; X=/tmp cd "$X"; rm -rf .ssh`,
+	}, true)
+	checkLines(t, home, repo, []string{
+		`GIT_DIR=/tmp/g bash -c 'git init'`,
+		`GIT_TEMPLATE_DIR=/tmp/t sh -c 'git init out'`,
+		`GIT_DIR=.git bash -c 'git status'`,
+		`X=/tmp/x bash -c 'rm -rf "$X"'`,
+	}, false)
+}

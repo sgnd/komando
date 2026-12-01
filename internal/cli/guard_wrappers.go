@@ -44,14 +44,21 @@ func redirectWords(seg string, words []string) ([]string, []bool) {
 
 // wrapperRead is what readWrappers finds in a simple command's words: the
 // program's index (-1 for none), the wrapper options the guard does not
-// know, and the folder a wrapper runs the program in when chdir is set
-// (env -C DIR, sudo -D DIR; lostDir or "" when the guard cannot read it).
+// know, the folder a wrapper runs the program in when chdir is set (env -C
+// DIR, sudo -D DIR; lostDir or "" when the guard cannot read it), the
+// NAME=value words the program gets as variables (assigns: the shell's in
+// front of it, env's and sudo's own; never an option's value), and the
+// words that start the program with the variables before them reset or
+// changed (resets: sudo, doas, an option of env or exec other than a
+// folder).
 type wrapperRead struct {
 	at      int
 	unknown []int
 	dir     string
 	chdir   bool
 	outputs []wrapperFile
+	assigns []int
+	resets  []int
 }
 
 // wrapperFile is a file a wrapper opens itself (time -o FILE): the value
@@ -77,9 +84,15 @@ func readWrappers(words []string, valued map[int]bool) wrapperRead {
 			}
 			continue
 		case envAssign.MatchString(w):
+			if wrapper == "" || wrapper == "env" || wrapper == "sudo" {
+				r.assigns = append(r.assigns, i)
+			}
 			continue
 		case isWrapper(base) && base != "env":
 			wrapper, pos = base, 0
+			if base == "sudo" || base == "doas" {
+				r.resets = append(r.resets, i)
+			}
 			continue
 		case base == "env" && i+1 < len(words): // env alone lists the variables
 			wrapper, pos = "env", 0
@@ -98,6 +111,9 @@ func readWrappers(words []string, valued map[int]bool) wrapperRead {
 			if outputOption[wrapper][name] && value != "" {
 				r.outputs = append(r.outputs, wrapperFile{i, value})
 			}
+			if (wrapper == "env" || wrapper == "exec") && w != "--" && !strings.HasPrefix(w, "-C") && !strings.HasPrefix(w, "--chdir") {
+				r.resets = append(r.resets, i) // env -i, env -u NAME, exec -c
+			}
 			switch {
 			case chdirOption[wrapper][name]:
 				r.dir, r.chdir = value, true
@@ -113,6 +129,16 @@ func readWrappers(words []string, valued map[int]bool) wrapperRead {
 		return r
 	}
 	return r
+}
+
+// assignWords are the words of words the program gets as variables
+// (wrapperRead.assigns).
+func assignWords(words []string) []string {
+	var out []string
+	for _, i := range readWrappers(words, nil).assigns {
+		out = append(out, words[i])
+	}
+	return out
 }
 
 // wrapperOption reads w, an option word of wrapper: the option in it that
