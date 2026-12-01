@@ -470,21 +470,6 @@ func runsKomandoItself(rline, prog string, args []string) bool {
 	return prog != "" && komandoWordInLine(rline) && definesFunction(rline, prog)
 }
 
-// definesFunction says whether line may define a function named name, as
-// the shell reads one: name ( ) or function name, blanks and quotes aside
-// (zsh defines f from \f, 'f' and "f"). It reads the whole line: eval may
-// define it in quotes, and a copy that defines nothing only refuses more.
-func definesFunction(line, name string) bool {
-	for _, m := range functionDef.FindAllStringSubmatch(line, -1) {
-		if strings.Join(shellWords(m[1]+m[2]), "") == name {
-			return true
-		}
-	}
-	return false
-}
-
-var functionDef = regexp.MustCompile(`([^\s;&|()<>` + "`" + `]+)[ \t]*\([ \t]*\)|\bfunction[ \t]+([^\s;&|()<>{` + "`" + `]+)`)
-
 // komandoRunWord finds komando as a word of its own in a line, also inside
 // the quotes of sh -c or in a function: the line may run it there. A path
 // that ends in komando (./cmd/komando) and a name that goes on

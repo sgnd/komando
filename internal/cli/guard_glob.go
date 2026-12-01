@@ -318,3 +318,25 @@ func segWordSpans(seg string) (words, redirects [][2]int) {
 	end(len(seg))
 	return words, redirects
 }
+
+// definesFunction says whether line may define a function named name: as
+// the shell reads one (name ( ) or function name, blanks, quotes and \
+// aside: zsh defines f from \f, 'f' and "f"), or a copy of name() or
+// function name anywhere, as eval may build one there. A copy that defines
+// nothing only makes the check refuse more.
+func definesFunction(line, name string) bool {
+	if strings.Contains(line, name+"()") || strings.Contains(line, "function "+name) {
+		return true
+	}
+	for _, m := range functionDef.FindAllStringSubmatch(line, -1) {
+		if unquoted.Replace(m[1]+m[2]) == name {
+			return true
+		}
+	}
+	return false
+}
+
+var (
+	functionDef = regexp.MustCompile(`([^\s;&|()<>` + "`" + `]+)[ \t]*\([ \t]*\)|\bfunction[ \t]+([^\s;&|()<>{` + "`" + `]+)`)
+	unquoted    = strings.NewReplacer(`\`, "", `'`, "", `"`, "")
+)
