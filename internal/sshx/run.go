@@ -423,11 +423,7 @@ func runPOSIX(ctx context.Context, c *Client, r RunRequest) (*RunResult, error) 
 		gate.flush()
 	}
 	res.Stdout, res.Stderr = stdout.buf.String(), stderr.buf.String()
-	said := res.Stderr
-	if r.PTY { // a terminal sends stderr down stdout: sudo's words are there
-		said = res.Stdout + res.Stderr
-	}
-	res.Stderr = withSudoHint(c.Host, res.ExitCode, said, res.Stderr)
+	res.Stderr = withSudoHint(c.Host, res.ExitCode, r.PTY, res.Stdout, res.Stderr)
 	res.StdoutTruncated, res.StderrTruncated = stdout.truncated, stderr.truncated
 	res.DurationMS = time.Since(start).Milliseconds()
 	return res, nil
@@ -621,9 +617,13 @@ func Pipe(ctx context.Context, c *Client, cmd string, stdin io.Reader, stdout io
 }
 
 // withSudoHint is stderr of a failed command with sudo's hint after it,
-// when said (what the command printed where sudo's words land) holds
-// sudo's refusal.
-func withSudoHint(h *store.Host, exit int, said, stderr string) string {
+// when sudo's refusal is in what the command printed where sudo's words
+// land: stderr, or with a terminal (pty) stdout and stderr together.
+func withSudoHint(h *store.Host, exit int, pty bool, stdout, stderr string) string {
+	said := stderr
+	if pty { // a terminal sends stderr down stdout: sudo's words are there
+		said = stdout + stderr
+	}
 	line := SudoHintLine(h, exit, said)
 	switch {
 	case line == "":
