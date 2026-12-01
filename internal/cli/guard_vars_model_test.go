@@ -75,6 +75,9 @@ var varsModelRows = []varsModelRow{
 
 	{`HOME=/tmp/h bash -c "rm -rf $HOME/.ssh"`, "the home", true},
 	{`HOME=/tmp/h bash -c 'rm -rf "$HOME"/.ssh'`, "/tmp/h", false},
+	{`HOME=/tmp/h watch rm -rf ~/.ssh`, "the home", true},
+	{`HOME=/tmp/h find ~/.ssh -delete`, "the home", true},
+	{`HOME=/tmp/h find ~ -name id_ed25519 -delete`, "the home", true},
 	{`for d in a b; do bash -c "rm -rf $d"; done`, "a, b", false},
 	// what reaches a child
 	{`X=/tmp; bash -c 'rm -rf ~/"$X"'`, "empty", true},
