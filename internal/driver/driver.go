@@ -423,10 +423,7 @@ func parseFiles(u *url.URL, t Target) (Target, error) {
 	}
 	t.Address = net.JoinHostPort(u.Hostname(), strconv.Itoa(port))
 	t.User = u.User.Username()
-	t.Prefix = strings.Trim(u.Path, "/")
-	if t.Prefix != "" {
-		t.Prefix += "/"
-	}
+	t.Prefix = cleanFolder(u.Path)
 	q := u.Query()
 	for key := range q {
 		switch {

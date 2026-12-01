@@ -33,7 +33,13 @@ func TestMain(m *testing.M) {
 	fakeKomandoChild() // this binary standing in for komando, when a test says so
 	fakeHelperChild()  // or for a window program (osascript, zenity, kdialog)
 	// no test of this package sees the real home folder (internal/testhome)
+	// nor an agent's real settings folder its variable names
 	homeDone := testhome.Use()
+	agentFileReached = func(p string) {
+		if !testhome.InTemp(p) {
+			panic("a test reached an AI agent's settings outside the throwaway home: " + p)
+		}
+	}
 	// never wait for a confirmation prompt, even when run from a terminal;
 	// a test that plays a person at a terminal sets it, whatever CI says
 	tcl.terminal = false

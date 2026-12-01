@@ -1,0 +1,137 @@
+package cli
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+// shellHome is guardLineHome with a ~/.ssh and a ~/.aws, the folders a secret
+// read is refused in.
+func shellHome(t *testing.T) (home, repo string) {
+	t.Helper()
+	home, repo = guardLineHome(t)
+	for _, d := range []string{".ssh", ".aws"} {
+		if err := os.MkdirAll(filepath.Join(home, d), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return home, repo
+}
+
+// A folder a command moves to or reads from is read for what it is: cd and
+// pushd into a secret folder, and the folder options of tar and git, are
+// refused; the same options with an ordinary folder are not. The ordinary
+// folder is a second temp folder beside the home: /tmp holds the home when
+// the temp folders are made there (Linux), and tar into a folder that holds
+// komando's data is refused.
+func TestGuardLinesReadTheFolderACommandMovesTo(t *testing.T) {
+	home, repo := shellHome(t)
+	other := filepath.ToSlash(t.TempDir())
+	checkLines(t, home, repo, []string{
+		`cd ~/.komando`,
+		`pushd ~/.komando`,
+		`cd ~/.ssh/sub`,
+		`cd ~/.aws && ls`,
+		`tar -x -C ~/.ssh`,
+		`tar -C ~/.ssh -x`,
+		`tar --directory=~/.ssh -x`,
+		`tar --directory ~/.ssh -x`,
+		`tar -xf a.tar -C ~/.aws`,
+		`git -C ~/.aws status`,
+		`git -C ~/.komando log`,
+	}, true)
+	checkLines(t, home, repo, []string{
+		`cd ` + other,
+		`pushd ` + other,
+		`cd ~ && ls`,
+		`tar -x -C ` + other,
+		`tar --directory=` + other + ` -x`,
+		`tar -xf a.tar -C ` + other,
+		`git -C ` + other + ` status`,
+		`git -C . status`,
+	}, false)
+}
+
+// Every variable is listed by export -p, declare -x and typeset -px: a
+// dump of the environment.
+func TestGuardLinesRefuseAListOfEveryVariable(t *testing.T) {
+	home, repo := shellHome(t)
+	checkLines(t, home, repo, []string{
+		`export -p`,
+		`declare -x`,
+		`typeset -px`,
+	}, true)
+	checkLines(t, home, repo, []string{
+		`export FOO=1`,
+		`declare -i n=1`,
+		`typeset -r X=1`,
+	}, false)
+}
+
+// An unclosed quote is read strictly: every part of the line is looked at as if
+// the quote were not there, so a read of a secret after it is refused. A line
+// with only an unclosed quote is not refused for that.
+func TestGuardLineWithAnUnclosedQuoteIsReadStrictly(t *testing.T) {
+	home, repo := shellHome(t)
+	checkLines(t, home, repo, []string{
+		`echo "x; cat ~/.komando/vault.key`,
+		`echo 'x; cat ~/.komando/vault.key`,
+		`echo "x | cat ~/.komando/vault.key`,
+	}, true)
+	checkLines(t, home, repo, []string{
+		`echo "abc`,
+		`echo 'abc`,
+		`echo "abc"`,
+		`echo 'abc'`,
+		`echo "it's"`,
+		`echo 'say "hi"'`,
+		`echo "x; cat ~/.komando/vault.key"`,
+	}, false)
+}
+
+// The text a command runs as a shell line counts as a level, whatever the
+// command that hands it over: the guard reads guardDepth levels and refuses
+// one more.
+func TestGuardNestedTextsAreReadToTheSameDepth(t *testing.T) {
+	home, repo := shellHome(t)
+	quote := func(s string) string { return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'" }
+	forms := map[string]func(string) string{
+		"bash -c": func(s string) string { return "bash -c " + quote(s) },
+		"eval":    func(s string) string { return "eval " + quote(s) },
+		"trap":    func(s string) string { return "trap " + quote(s) + " EXIT" },
+		"alias":   func(s string) string { return "alias a=" + quote(s) },
+		"watch":   func(s string) string { return "watch " + quote(s) },
+		"su -c":   func(s string) string { return "su -c " + quote(s) },
+	}
+	for name, wrap := range forms {
+		nest := func(n int) string {
+			s := "uptime"
+			for range n {
+				s = wrap(s)
+			}
+			return s
+		}
+		checkLines(t, home, repo, []string{nest(guardDepth)}, false)
+		checkRefusedBy(t, home, repo, []string{nest(guardDepth + 1)}, "nests shells")
+		if t.Failed() {
+			t.Logf("form %s", name)
+		}
+	}
+}
+
+// What a shell is handed in a text is checked where it runs: a text read after
+// the line moved to another folder is read again from there.
+func TestGuardHandedTextIsReadWhereItRuns(t *testing.T) {
+	home, repo := shellHome(t)
+	checkLines(t, home, repo, []string{
+		`cd ~/.ssh; bash -c "cat ./notes.txt"`,
+		`bash -c 'cd ~/.ssh; cat ./notes.txt'`,
+		`cd ~/.ssh 2>/dev/null; sh -c 'cat ./notes.txt'`,
+	}, true)
+	checkLines(t, home, repo, []string{
+		`bash -c "cat ./notes.txt"; cd /tmp; echo "cat ./notes.txt" | sh`,
+		`bash -c 'cat ./notes.txt'`,
+	}, false)
+}

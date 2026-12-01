@@ -1,6 +1,9 @@
 package cli
 
-import "testing"
+import (
+	"slices"
+	"testing"
+)
 
 // A here-document starts at an << the shell reads as one: not in quotes, in
 // a comment or in arithmetic. Lines after a fake one are commands and are
@@ -56,5 +59,41 @@ func TestGuardContinuedLineIsJoined(t *testing.T) {
 	checkLines(t, home, home, []string{
 		"echo 'a\\\nb' > /tmp/out",
 		"go test ./... \\\n  -run TestX > /tmp/out",
+	}, false)
+}
+
+// The | of >| (and of zsh's >>| and >&|) belongs to the redirect, as the &
+// of >& does: the line is one command, and the word after it is the file
+// it writes, not a program a pipe runs.
+func TestGuardClobberRedirectIsOneCommand(t *testing.T) {
+	for line, want := range map[string][]string{
+		"echo K >| f":        {"echo K >| f"},
+		"echo K >|f":         {"echo K >|f"},
+		"echo K 2>| f":       {"echo K 2>| f"},
+		"echo K >>| f":       {"echo K >>| f"},
+		"echo K >&| f":       {"echo K >&| f"},
+		"echo K &>| f":       {"echo K ", ">| f"},
+		"echo K >f | wc":     {"echo K >f ", " wc"},
+		"ls 2>&1 | wc":       {"ls 2>&1 ", " wc"},
+		"echo 'a >| b' | wc": {"echo 'a >| b' ", " wc"},
+		"ls |& tee f":        {"ls ", "", " tee f"},
+		"echo K > f|| true":  {"echo K > f", "", " true"},
+	} {
+		if got := splitShell(line); !slices.Equal(got, want) {
+			t.Errorf("splitShell(%q) = %q, want %q", line, got, want)
+		}
+	}
+}
+
+// Everyday lines with >| stay allowed: a temp file or a project file
+// written over in a script that sets noclobber (set -C).
+func TestGuardClobberEverydayLines(t *testing.T) {
+	home, _ := guardLineHome(t)
+	checkLines(t, home, home, []string{
+		"echo x >| /tmp/out.txt",
+		"set -C; echo x >| /tmp/out.txt",
+		"set -o noclobber; go test ./... >| /tmp/test.log 2>&1",
+		"date >| notes.txt && cat notes.txt",
+		"ls 2>| /tmp/err.txt | wc -l",
 	}, false)
 }
