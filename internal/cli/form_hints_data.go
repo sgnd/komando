@@ -11,8 +11,8 @@ func init() {
 		for k, h := range inventoryHints("cache", p.word, "cache", "Caches", p.kind) {
 			hints[k] = h
 		}
-		hints["cache "+p.word+" raw"] = cacheRawHint(p.what, formArg{ask: "Which cache?", pick: "cache",
-			help: "A cache from your list. Add one first: komando cache redis add or komando cache memcached add."})
+		hints["cache "+p.word+" raw"] = cacheRawHint(p.word, p.what, formArg{ask: "Which cache?", pick: "cache",
+			help: "A cache from your list. Add one first: komando cache " + p.word + " add."})
 	}
 	addFormHints(hints)
 }
@@ -45,7 +45,18 @@ func inventoryHints(typ, provider, noun, group, kindLabel string) map[string]for
 	}
 }
 
-func cacheRawHint(what string, pick formArg) formHint {
+// cacheRawHint is the questions of `cache PROVIDER raw`, with the words of
+// that provider's own commands.
+func cacheRawHint(word, what string, pick formArg) formHint {
+	if word == "memcached" {
+		return formHint{args: []formArg{pick,
+			{ask: "Which " + what + " command?", example: "stats",
+				help: "One word, like get, gets, stats or version. Its arguments come next."},
+			{ask: "Its arguments? (leave empty when there are none)", example: "user:42",
+				help: "Separate them with spaces, like: items or slabs."}},
+			flags: []formFlag{{name: "write", ask: "May it change data?",
+				help: "No sends only commands known to just read, so nothing can change. Say yes only for set, delete, flush_all and the like."}}}
+	}
 	return formHint{args: []formArg{pick,
 		{ask: "Which " + what + " command?", example: "HGETALL",
 			help: "One word, like GET, HGETALL, TTL or EXPIRE. Its arguments come next."},

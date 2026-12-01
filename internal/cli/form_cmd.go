@@ -112,10 +112,37 @@ func withWinRM(m map[string]formHint) map[string]formHint {
 	for _, v := range winrmVerbs {
 		if h, ok := m["host ssh "+v]; ok {
 			h.flags = slices.DeleteFunc(slices.Clone(h.flags), func(f formFlag) bool { return slices.Contains(winrmLacks, f.name) })
-			all["host winrm "+v] = h
+			all["host winrm "+v] = winrmWording(v, h)
 		}
 	}
 	return all
+}
+
+// winrmWording words the questions of a `host ssh VERB` hint for a WinRM
+// server: PowerShell where it says a shell command, the WinRM port where it
+// says the SSH port.
+func winrmWording(verb string, h formHint) formHint {
+	h.args, h.flags = slices.Clone(h.args), slices.Clone(h.flags)
+	switch verb {
+	case "exec":
+		if len(h.args) > 1 {
+			h.args[1].example = "Get-PSDrive C"
+			h.args[1].help = "Type it as you would in PowerShell on the server itself, pipes and all. Leave it empty to run a script file from this computer instead."
+		}
+		for i, f := range h.flags {
+			if f.name == "read-only" {
+				h.flags[i].help = "Not sure? Say no. Yes is only for commands that read, like Get-Date or Get-Service."
+			}
+		}
+	case "edit":
+		for i, f := range h.flags {
+			if f.name == "port" {
+				h.flags[i].ask, h.flags[i].example = "New WinRM port?", "5986"
+				h.flags[i].help = "Usually 5986 (HTTPS) or 5985 (HTTP). Leave empty to keep it."
+			}
+		}
+	}
+	return h
 }
 
 // nextOnly: h gives Next: lines and nothing else.
@@ -333,7 +360,59 @@ func formCmdSpec(cmd *cobra.Command) formSpec {
 		sp.qs = append(sp.qs, formFlagQ(f, formFlag{name: f.Name}, true))
 	})
 	sp.build = func(_ *store.State, a formAnswers) [][]string { return [][]string{formCmdArgs(cmd, uses, h, a)} }
+	scopeChoices(commandKey(cmd), sp.qs)
 	return sp
+}
+
+// scopeChoices keeps the saved entries a list offers to the ones of the
+// command's own provider: under `database mysql query` a PostgreSQL
+// database is not offered, under `host winrm exec` an SSH server is not.
+// Groups and "all" stay (a verb acts once per provider and skips the
+// others), and so does what is not the command's own type (the server a
+// database is reached through).
+func scopeChoices(key string, qs []formQ) {
+	w := strings.Fields(key)
+	if len(w) < 3 || !slices.Contains(scopedTypes, w[0]) {
+		return
+	}
+	typ, prov := w[0], w[1]
+	for i := range qs {
+		if qs[i].choices == nil {
+			continue
+		}
+		pick := qs[i].choices
+		qs[i].choices = func(st *store.State, a formAnswers) []pickRow {
+			return slices.DeleteFunc(pick(st, a), func(r pickRow) bool { return !entryInScope(st, typ, prov, r.value) })
+		}
+	}
+}
+
+// scopedTypes are the types whose providers a path names.
+var scopedTypes = []string{"host", "database", "cache", "queue", "storage", "cluster", "registry", "vpn"}
+
+// entryInScope: name is not a saved entry of type typ that belongs to
+// another provider than prov.
+func entryInScope(st *store.State, typ, prov, name string) bool {
+	if st == nil {
+		return true
+	}
+	switch typ {
+	case "host":
+		if h, ok := st.Hosts[name]; ok {
+			return h.WinRM() == (prov == "winrm")
+		}
+	case "vpn":
+		if v, ok := st.Vpns[name]; ok {
+			return v.Kind == prov
+		}
+	default:
+		if c, ok := st.Conns[name]; ok {
+			if ew := entryWords(c); len(ew) == 2 && ew[0] == typ {
+				return ew[1] == prov
+			}
+		}
+	}
+	return true
 }
 
 // formArgQ is the question for argument i.

@@ -20,6 +20,7 @@ its highlights; the sections below them give the details. Versions follow
 
 ### Changed
 
+- The questions of the interactive mode follow the command tree: under a path that already names the provider, no question asks it again and none names a sibling provider. `komando host ssh add` asks what the server runs (Linux, or Windows over OpenSSH, whose commands run in PowerShell) and never offers WinRM or asks how komando reaches it. `komando host winrm add` goes straight to the WinRM questions (address, user, how it encrypts, port). A list under `komando database mysql query` offers MySQL databases only, under `komando host winrm exec` WinRM servers only; the same holds for every other provider. The help of each provider names only that provider's own words (the SQL placeholder, the dump tool, topic or queue or stream, the cache commands), and the Next: lines and examples no longer start `logs`, `pkg`, `docker` or `fs`. A person who has no database of that provider yet is told `komando database mysql add`, not the first one of the type.
 - `komando --help` and `komando` alone list the commands in the same seven groups as the first screen of the interactive mode (Servers, Data, Platform, Access, Inventory, Overview, Setup), and two commands moved: `host` is under Servers, where a person looks to add a server, and `list` is under Inventory, with what it shows.
 
 ### Security

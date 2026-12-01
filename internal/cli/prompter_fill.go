@@ -240,6 +240,17 @@ func (f *fill) label(i int) string {
 	return l
 }
 
+// addLine is the add command to tell a person who has none of what the
+// command works on: under a provider (database mysql query) it is that
+// provider's own add, not the first one of the type.
+func (f *fill) addLine(add string) string {
+	w, a := strings.Fields(f.key), strings.Fields(add)
+	if len(w) >= 3 && len(a) == 4 && a[3] == "add" && a[1] == w[0] {
+		return "komando " + w[0] + " " + w[1] + " add"
+	}
+	return add
+}
+
 // ask asks question i: from a list when it has one, else typed.
 func (f *fill) ask(i int) (string, error) {
 	q := f.sp.qs[i]
@@ -261,7 +272,11 @@ func (f *fill) ask(i int) (string, error) {
 		}
 		switch {
 		case len(real) == 0:
-			fmt.Fprintf(promptW(f.cl), "No %s yet: `%s`\n", k.noun, k.add)
+			noun, add := k.noun, f.addLine(k.add)
+			if add != k.add { // under a provider: only its own entries are offered
+				noun = strings.Fields(f.key)[1] + " " + noun
+			}
+			fmt.Fprintf(promptW(f.cl), "No %s yet: `%s`\n", noun, add)
 			return "", errPromptCancel
 		case len(real) == 1 && len(rows) <= 2 && !promptProtected(f.st, real[0].value):
 			fmt.Fprintf(promptW(f.cl), "Using %s (the only one of your %s)\n", real[0].value, k.noun)

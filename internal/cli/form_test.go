@@ -409,7 +409,7 @@ func TestFormEveryCommandHasAHint(t *testing.T) {
 // formKindCovers says which kinds of entry (driver) and VPN kinds (netx) each
 // Add form adds. A new kind needs a form and a line here.
 var formKindCovers = map[string][]string{
-	"Server": nil, "PostgreSQL": {"postgres"}, "MySQL or MariaDB": {"mysql"}, "MongoDB": {"mongodb"}, "SQLite": {"sqlite"},
+	"Server over SSH": nil, "Windows server over WinRM": nil, "PostgreSQL": {"postgres"}, "MySQL or MariaDB": {"mysql"}, "MongoDB": {"mongodb"}, "SQLite": {"sqlite"},
 	"Redis or Valkey": {"redis"}, "Memcached": {"memcached"},
 	"S3 bucket": {"s3"}, "SFTP file server": {"sftp"}, "FTP or FTPS file server": {"ftp", "ftps"},
 	"Google Cloud Storage bucket": {"gcs"}, "Azure Blob Storage container": {"azblob"}, "WebDAV folder": {"webdav"},

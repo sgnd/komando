@@ -212,8 +212,8 @@ var showKinds = map[string]string{
 // them for a person. A conn gets its family's (or its kind's, db:sqlite)
 // list, then the entry list.
 var itemCommands = map[string][]string{
-	"server": {"logs {} --since 30m", "host ssh exec {} -- uptime", "host ssh shell {}",
-		"pkg upgradable {}", "docker ps {}", "fs list {} /etc", "copy ./FILE {}:/tmp/FILE",
+	"server": {"host ssh exec {} --read-only -- journalctl -n 50 --no-pager", "host ssh exec {} -- uptime", "host ssh shell {}",
+		"snippet exec health {}", "host ssh exec {} --read-only -- ls -l /etc", "copy ./FILE {}:/tmp/FILE",
 		"copy {}:/var/log/syslog ./", "host ssh tunnel start {} -L 8080:localhost:80",
 		"credential key install KEY {}", "audit list --target {}", "host ssh edit {}", "host ssh rename {} NEW", "host ssh remove {}", "test {}"},
 	"server:windows": {"host winrm exec {} -- Get-Date", "audit list --target {}", "host winrm edit {}", "host winrm rename {} NEW", "host winrm remove {}", "test {}"},
@@ -262,7 +262,7 @@ var itemCommands = map[string][]string{
 		"registry oci image prune {} REPO --keep 10 --dry-run", "registry oci image delete {} IMAGE --dry-run"},
 	"vpn": {"vpn KIND start {}", "vpn KIND test {}", "vpn KIND stop {}", "vpn KIND edit {} --check HOST:PORT", "vpn KIND rename {} NEW", "vpn KIND remove {}",
 		"host ssh add NAME ADDRESS --via {}"},
-	"group": {"list @{}", "test @{}", "host ssh exec @{} -- uptime", "pkg upgradable @{}", "snippet exec health @{}",
+	"group": {"list @{}", "test @{}", "host ssh exec @{} -- uptime", "snippet exec health @{}",
 		"group create {} TARGET", "group remove {} TARGET", "group rename {} NEW"},
 	"key": {"credential key install {} TARGET", "credential key uninstall {} TARGET", "credential key edit {}",
 		"credential key rename {} NEW", "credential key remove {}"},

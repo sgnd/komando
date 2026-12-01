@@ -638,7 +638,7 @@ func smbUserQ() formQ {
 // The storage commands: what a typed command asks for when it is missing.
 
 func init() {
-	conn := formArg{ask: "Which file storage?", pick: "storage", help: "A bucket or file server from your list (komando list kind:storage). Add one first with komando storage s3 add."}
+	conn := formArg{ask: "Which file storage?", pick: "storage", help: "A bucket or file server from your list (komando list kind:storage). Add one first with komando storage {P} add."}
 	key := func(ask, help, example string) formArg { return formArg{ask: ask, help: help, example: example} }
 	hints := map[string]formHint{
 		"storage list": {args: []formArg{conn,
@@ -655,7 +655,7 @@ func init() {
 		"storage mkdir": {args: []formArg{conn,
 			key("Which folder should be made?", "Its path inside the storage; missing folders on the way are made too.", "reports/2026")}},
 		"storage mv": {args: []formArg{conn,
-			key("Which file (or folder) do you want to move or rename?", "Its name inside the storage, as object list shows it. On S3, Google Cloud and Azure only one file at a time.", "db/old.sql.gz"),
+			key("Which file (or folder) do you want to move or rename?", "Its name inside the storage, as object list shows it.{ONE}", "db/old.sql.gz"),
 			key("Where to? (the new name)", "A new name, or a folder ending in / to move it into with its own name.", "archive/")},
 			flags: []formFlag{{name: "overwrite", ask: "Replace a file that is already there?"}}},
 		"storage link": {args: []formArg{conn,
@@ -676,6 +676,14 @@ func init() {
 				if p == "sftp" && old == "mv" { // only an SFTP server has modes: move --mode is chmod
 					h.flags = append(slices.Clone(h.flags), formFlag{name: "mode", ask: "Change its permissions instead? (as a number)",
 						help: "Like 0644 or 0750. Then the file is not moved.", example: "0640"})
+				}
+				h.args = slices.Clone(h.args)
+				one := ""
+				if slices.Contains([]string{"s3", "gcs", "azblob"}, p) {
+					one = " Only one file at a time."
+				}
+				for i := range h.args {
+					h.args[i].help = strings.ReplaceAll(strings.ReplaceAll(h.args[i].help, "{P}", p), "{ONE}", one)
 				}
 				hints["storage "+p+" "+nw] = h
 			}

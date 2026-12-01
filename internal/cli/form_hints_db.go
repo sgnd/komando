@@ -14,64 +14,92 @@ func init() {
 	addFormHints(databaseHints())
 }
 
-// Answers several hints share.
+// What a provider calls things in a sentence: a person under `database
+// postgres` reads about PostgreSQL only.
 var (
-	dbConn = formArg{ask: "Which database?", pick: "db",
-		help: "A database from your list (`komando list kind:db`). Add one with `komando database KIND add` (postgres, mysql, sqlite ...)."}
-	dbSQL = formArg{ask: "Which SQL should it run?", example: "select id, email from users order by id desc limit 10",
-		help: "One or more statements, ending with ; when there are several. On MongoDB: a JSON command like {\"find\": \"users\"}."}
-	dbWrite = formFlag{name: "write", ask: "May it change data?",
-		help: "No runs it read-only, so nothing can change. Say yes only for insert, update, delete or create."}
-	dbArg = formFlag{name: "arg", ask: "A value for a placeholder in the SQL?",
-		help:    "When the SQL has a placeholder ($1 PostgreSQL; ? MySQL, SQLite, Snowflake, BigQuery; @p1 SQL Server; :1 Oracle; {p1:UInt64} ClickHouse), its value goes here, so you never paste it into the SQL. Leave empty when there is none.",
-		example: "bob@example.com"}
-	dbLimit = formFlag{name: "limit", ask: "Show at most how many rows?",
-		help: "0 shows every row. Big results are cut anyway, so keep it small for a first look.", example: "100"}
-	dbOn = formFlag{name: "run-on", ask: "Which server should run the backup tool?", pick: "server",
-		help: "A server that has pg_dump or mysqldump and can reach the database. Leave empty to use the server the database is reached through."}
+	// dbPlaceholder is how the SQL of a provider marks a value that is passed apart.
+	dbPlaceholder = map[string]string{"postgres": "$1", "mysql": "?", "sqlite": "?", "snowflake": "?", "bigquery": "?",
+		"sqlserver": "@p1", "oracle": ":1", "clickhouse": "{p1:UInt64}"}
+	// dbDumpTool is the program a backup runs on a server.
+	dbDumpTool = map[string]string{"postgres": "pg_dump", "mysql": "mysqldump"}
+	// dbReadSQL is a first query to try.
+	dbReadSQL = map[string]string{"mongodb": `{"find": "users", "limit": 10}`}
 )
 
-// databaseVerbHints are the questions of `database KIND query`, shell,
-// backup and restore, by verb: every provider asks the same.
-var databaseVerbHints = map[string]formHint{
-	"query": {
-		args: []formArg{dbConn, {ask: "Which SQL should it run? (leave empty to read it from a file)",
-			example: dbSQL.example, help: dbSQL.help, need: func(a formAnswers) bool { return a["flag:file"] == "" }}},
-		flags: []formFlag{dbWrite,
-			{name: "file", ask: "Or read the SQL from which file on this computer?", example: "./migration.sql", local: true,
-				help: "Only when you left the SQL empty. A .sql file on this computer."},
-			dbArg, dbLimit},
-	},
-	"shell": {
-		args: []formArg{{ask: "Which database?", pick: "db",
-			help: "You type SQL in it and see the rows. \\q leaves, \\? lists what else it knows."}},
-		flags: []formFlag{{name: "write", ask: "May the statements you type change data?",
-			help: "No keeps the whole session read-only. Say yes only when you plan to insert, update or delete."}},
-	},
-	"backup": {
-		args: []formArg{{ask: "Which database should it back up?", pick: "db",
-			help: "A database you added to komando."}},
-		flags: []formFlag{
-			{name: "to", ask: "Save the backup to which file on this computer?", local: true,
-				example: "./prod-2026-11-10.sql.gz",
-				help:    "A new file; it never overwrites one. Ending in .gz makes it smaller. Only you can read it. Left out: NAME-<date>.sql.gz in this folder."},
-			{name: "format", ask: "Which kind of backup?", choices: []string{"plain", "custom"},
-				help: "plain is SQL any database tool reads. custom is PostgreSQL's own archive (needs pg_dump on a server; no .gz then)."},
-			{name: "schema-only", ask: "Only the tables' shape, without the rows?",
-				help: "Yes saves tables, indexes and functions but no data."},
-			{name: "table", ask: "Only one table?", example: "public.orders",
-				help: "Leave empty for the whole database. On PostgreSQL write schema.table."},
-			dbOn},
-	},
-	"restore": {
-		args: []formArg{{ask: "Which database should it load the backup into?", pick: "db",
-			help: "What is in it now is replaced. Back it up first with `komando database KIND backup`, or pick a test copy when you only want to try."}},
-		flags: []formFlag{
-			{name: "from", ask: "Which backup file on this computer?", required: true, local: true, example: "./prod-2026-11-10.sql.gz",
-				help: "A file from `komando database KIND backup`, pg_dump or mysqldump. A .gz file is read as it is."},
-			{name: "run-on", ask: "Which server should run pg_restore?", pick: "server",
-				help: "Only for a PostgreSQL custom archive. Leave empty to use the server the database is reached through."}},
-	},
+const dbReadSQLDefault = "select id, email from users order by id desc limit 10"
+
+// databaseVerbHints are the questions of `database PROVIDER query`, shell,
+// backup and restore, by verb, worded for one provider.
+func databaseVerbHints(p string) map[string]formHint {
+	conn := formArg{ask: "Which database?", pick: "db",
+		help: "A database from your list (`komando list kind:db`). Add one with `komando database " + p + " add`."}
+	sqlHelp := "One or more statements, ending with ; when there are several."
+	example := dbReadSQLDefault
+	what := "SQL"
+	if p == "mongodb" {
+		sqlHelp, what = "A JSON command, like {\"find\": \"users\"}.", "command"
+	}
+	if e := dbReadSQL[p]; e != "" {
+		example = e
+	}
+	write := formFlag{name: "write", ask: "May it change data?",
+		help: "No runs it read-only, so nothing can change. Say yes only for insert, update, delete or create."}
+	arg := formFlag{name: "arg", ask: "A value for a placeholder in the " + what + "?",
+		help: "When the " + what + " has a placeholder (" + dbPlaceholder[p] + "), its value goes here, so you never paste it into the " + what +
+			". Leave empty when there is none.",
+		example: "bob@example.com"}
+	limit := formFlag{name: "limit", ask: "Show at most how many rows?",
+		help: "0 shows every row. Big results are cut anyway, so keep it small for a first look.", example: "100"}
+	tool := dbDumpTool[p]
+	on := formFlag{name: "run-on", ask: "Which server should run the backup tool?", pick: "server",
+		help: "A server that has the backup tool and can reach the database. Leave empty to use the server the database is reached through."}
+	if tool != "" {
+		on.help = "A server that has " + tool + " and can reach the database. Leave empty to use the server the database is reached through."
+	}
+	tableHelp := "Leave empty for the whole database."
+	if p == "postgres" {
+		tableHelp += " Write schema.table."
+	}
+	return map[string]formHint{
+		"query": {
+			args: []formArg{conn, {ask: "Which " + what + " should it run? (leave empty to read it from a file)",
+				example: example, help: sqlHelp, need: func(a formAnswers) bool { return a["flag:file"] == "" }}},
+			flags: []formFlag{write,
+				{name: "file", ask: "Or read the " + what + " from which file on this computer?", example: "./migration.sql", local: true,
+					help: "Only when you left the " + what + " empty. A file on this computer."},
+				arg, limit},
+		},
+		"shell": {
+			args: []formArg{{ask: "Which database?", pick: "db",
+				help: "You type " + what + " in it and see the rows. \\q leaves, \\? lists what else it knows."}},
+			flags: []formFlag{{name: "write", ask: "May the statements you type change data?",
+				help: "No keeps the whole session read-only. Say yes only when you plan to insert, update or delete."}},
+		},
+		"backup": {
+			args: []formArg{{ask: "Which database should it back up?", pick: "db",
+				help: "A database you added to komando."}},
+			flags: []formFlag{
+				{name: "to", ask: "Save the backup to which file on this computer?", local: true,
+					example: "./prod-2026-11-10.sql.gz",
+					help:    "A new file; it never overwrites one. Ending in .gz makes it smaller. Only you can read it. Left out: NAME-<date>.sql.gz in this folder."},
+				{name: "format", ask: "Which kind of backup?", choices: []string{"plain", "custom"},
+					help: "plain is SQL any database tool reads. custom is PostgreSQL's own archive (needs pg_dump on a server; no .gz then)."},
+				{name: "schema-only", ask: "Only the tables' shape, without the rows?",
+					help: "Yes saves tables, indexes and functions but no data."},
+				{name: "table", ask: "Only one table?", example: "public.orders",
+					help: tableHelp},
+				on},
+		},
+		"restore": {
+			args: []formArg{{ask: "Which database should it load the backup into?", pick: "db",
+				help: "What is in it now is replaced. Back it up first with `komando database " + p + " backup`, or pick a test copy when you only want to try."}},
+			flags: []formFlag{
+				{name: "from", ask: "Which backup file on this computer?", required: true, local: true, example: "./prod-2026-11-10.sql.gz",
+					help: "A file from `komando database " + p + " backup`. A .gz file is read as it is."},
+				{name: "run-on", ask: "Which server should run pg_restore?", pick: "server",
+					help: "Only for a PostgreSQL custom archive. Leave empty to use the server the database is reached through."}},
+		},
+	}
 }
 
 // databaseHints are the questions of `komando database KIND ...`: the
@@ -89,7 +117,7 @@ func databaseHints() map[string]formHint {
 			hints["database "+l.Provider+" "+capability.UserArea+" "+l.Verb] = databaseUserHint(l)
 			continue
 		}
-		h, ok := databaseVerbHints[l.Verb]
+		h, ok := databaseVerbHints(l.Provider)[l.Verb]
 		if l.Type != "database" || l.State != capability.Built || !ok {
 			continue
 		}
@@ -135,7 +163,8 @@ var databaseUserAsk = map[string]formArg{
 // connect from.
 func databaseUserHint(l capability.Leaf) formHint {
 	h := formHint{
-		args: []formArg{dbConn, databaseUserAsk[l.Verb]},
+		args: []formArg{{ask: "Which database?", pick: "db",
+			help: "A database from your list (`komando list kind:db`). Add one with `komando database " + l.Provider + " add`."}, databaseUserAsk[l.Verb]},
 		flags: []formFlag{{name: capability.UserCredential, ask: "Which saved password should the user get?", required: true,
 			pick: "secret", example: "app-ro-pass",
 			help: "A password saved with `komando credential password add NAME`. komando reads it from the vault, so it is never typed or shown."}},

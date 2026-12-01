@@ -217,7 +217,7 @@ func kubeconfigNotes(st *store.State, a formAnswers) []string {
 
 // swarmForm is the server form for a swarm manager.
 func swarmForm(cl *call) formSpec {
-	sp := serverForm(cl)
+	sp := serverSSHForm(cl)
 	sp.title = "Add a Docker Swarm"
 	sp.qs[0] = formNameQ("host", "swarm manager", "swarm1")
 	sp.qs[1].ask = "What is the address of a manager server of the swarm?"
@@ -237,7 +237,7 @@ func swarmForm(cl *call) formSpec {
 
 var (
 	clusterTargetArg = formArg{ask: "Which cluster?", pick: "cluster", free: true,
-		help: "A Kubernetes cluster from your list. For a Docker Swarm, type its manager server's name. @group reaches several."}
+		help: "A cluster from your list. @group reaches several."}
 	clusterPodArg = formArg{ask: "Which pod or workload?", example: "deployment/api or api-7d9f8c6b5-x2k4q",
 		help: "A pod's name, or a kind and name like deployment/api (komando picks one of its pods)."}
 )
@@ -258,8 +258,8 @@ func clusterChangeHints() map[string]formHint {
 			help: "A kind and name, like service/web or deployment/api."},
 			{ask: "Which port of it?", label: "Port", def: "80", example: "80 or 9000:80",
 				help: "The port it listens on. LOCAL:REMOTE picks the port on this computer too; you then open 127.0.0.1:LOCAL."}}},
-		"cluster kubernetes raw": {args: []formArg{t, {ask: "Which kubectl or docker command? (without kubectl or docker in front)",
-			example: "get pods -o wide", help: "It runs as the cluster's own tool would run it."}},
+		"cluster kubernetes raw": {args: []formArg{t, {ask: "Which kubectl command? (without kubectl in front)",
+			example: "get pods -o wide", help: "It runs as kubectl would run it against the cluster."}},
 			flags: []formFlag{{name: "write", ask: "Does it change the cluster?",
 				help: "No: komando refuses a command that would change something."}}},
 	}

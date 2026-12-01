@@ -104,13 +104,13 @@ func TestFormKindLines(t *testing.T) {
 		a           formAnswers
 		want        string
 	}{
-		{"Server", "Server", formAnswers{"name": "win1", "os": "windows", "transport": "ssh", "address": "10.0.0.9",
+		{"Server", "Server over SSH", formAnswers{"name": "win1", "os": "windows", "address": "10.0.0.9",
 			"user": "Administrator", "port": "22", "login": "password", "protected": "no"},
 			"host ssh add win1 Administrator@10.0.0.9 --os windows --ask-password"},
-		{"Server", "Server", formAnswers{"name": "win2", "os": "windows", "transport": "winrm", "address": "10.0.0.9",
+		{"Server", "Windows server over WinRM", formAnswers{"name": "win2", "address": "10.0.0.9",
 			"user": "deploy@corp.local", "winrmtls": "", "winrmport": "5986", "protected": "yes"},
 			"host winrm add win2 winrm://deploy@corp.local@10.0.0.9 --ask-password --protected"},
-		{"Server", "Server", formAnswers{"name": "win3", "os": "windows", "transport": "winrm", "address": "win3.lan",
+		{"Server", "Windows server over WinRM", formAnswers{"name": "win3", "address": "win3.lan",
 			"user": "Administrator", "winrmtls": "off", "winrmport": "5985", "protected": "no"},
 			"host winrm add win3 winrm://Administrator@win3.lan?tls=off --ask-password"},
 		{"Databases", "SQL Server", formAnswers{"name": "sales", "host": "db.internal", "port": "1433", "user": "app",
@@ -189,9 +189,9 @@ func TestFormNewKindChecks(t *testing.T) {
 	}{
 		{func(v string) string { return serverUserProblem(nil, nil, v) }, `CORP\deploy`, "deploy@corp.example.com"},
 		{func(v string) string { return serverUserProblem(nil, nil, v) }, "deploy@corp.local", ""},
-		{func(v string) string { return serverAddressProblem(nil, nil, v) }, "winrm://10.0.0.9", "without winrm://"},
+		{func(v string) string { return serverAddressProblem(true, v) }, "winrm://10.0.0.9", "without winrm://"},
 		// said on first run too, where Add a server has no list to go back to
-		{func(v string) string { return serverAddressProblem(nil, nil, v) }, "postgres://app@10.0.0.5/shop", "komando database postgres add"},
+		{func(v string) string { return serverAddressProblem(false, v) }, "postgres://app@10.0.0.5/shop", "komando database postgres add"},
 		{func(v string) string { return snowflakeAccountProblem(nil, nil, v) }, "https://myorg-myaccount.snowflakecomputing.com", "type only"},
 		{func(v string) string { return snowflakeAccountProblem(nil, nil, v) }, "xy12345.eu-central-1", ""},
 		{gcpProjectProblem, "My Project", "project ID"},
@@ -221,7 +221,7 @@ func TestFormNewKindChecks(t *testing.T) {
 // rest; the jump host, the one-time code, group and notes wait under More
 // options.
 func TestFormServerOrder(t *testing.T) {
-	sp := serverForm(tcl)
+	sp := serverSSHForm(tcl)
 	var keys []string
 	for _, q := range sp.qs[:3] {
 		keys = append(keys, q.key)
@@ -234,10 +234,6 @@ func TestFormServerOrder(t *testing.T) {
 		case "via", "code", "group", "notes":
 			if !q.advanced {
 				t.Errorf("%s is not under More options", q.key)
-			}
-		case "transport":
-			if q.visible(nil, formAnswers{"os": "linux"}) {
-				t.Error("the Windows connection question shows for Linux")
 			}
 		}
 	}

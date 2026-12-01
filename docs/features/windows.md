@@ -15,8 +15,9 @@ komando snippet exec facts win1                     # Windows version, support, 
 ```
 
 Typed alone at your terminal, `komando host ssh add` asks for each part,
-including what the server runs and, for Windows, whether komando reaches it
-over OpenSSH or WinRM.
+including what the server runs (Linux, or Windows over OpenSSH: komando runs
+commands in PowerShell on Windows). `komando host winrm add` typed alone asks
+the WinRM parts: the address, the user, how WinRM encrypts and the port.
 
 komando reaches Windows over OpenSSH or WinRM. Both give the same
 commands; pick WinRM when the server already has it on, for example for
