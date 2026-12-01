@@ -47,6 +47,9 @@ type Options struct {
 	Outside []string
 	Form    func(path []string) (FormSpec, bool)
 	Path    []string
+	// Note is one sentence under the groups of the first screen, until
+	// something is typed: what to do first when nothing is saved yet. "" is none.
+	Note string
 }
 
 // Build shows the menu of the command tree, then the form of the command
@@ -63,6 +66,7 @@ func Build(t Terminal, leaves []capability.Leaf, o Options) ([]string, error) {
 	m := NewMenu(leaves)
 	m.SetBanner(o.Banner...)
 	m.SetText(o.Text)
+	m.SetNote(o.Note)
 	if len(o.Groups) > 0 {
 		m.SetGroups(o.Groups, o.Outside)
 	}

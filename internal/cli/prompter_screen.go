@@ -175,6 +175,9 @@ func interactiveStart(cl *call, args []string) ([]string, error) {
 	forms := &screenForms{cl: cl}
 	o := interactive.Options{Color: colorOK(cl), Banner: screenBanner, Text: interactiveText(cl), Groups: screenGroups(),
 		Outside: menuOutside, Form: interactiveForm(forms)}
+	if st := forms.state(); st != nil && savedNothing(st) && len(args) == 0 {
+		o.Note = screenFirstRun
+	}
 	if len(args) != 0 { // a typed command: its form, when something is missing
 		spec, ok := interactiveTyped(forms, args)
 		if !ok {
@@ -208,6 +211,16 @@ func interactiveStart(cl *call, args []string) ([]string, error) {
 	cl.args = append([]string{cl.args[0]}, words...) // what the audit and the approval window name
 	fmt.Fprintln(promptW(cl), "$ komando "+screenShown(words))
 	return words, nil
+}
+
+// screenFirstRun is the line under the groups of the first screen while
+// nothing is saved yet.
+const screenFirstRun = "Nothing saved yet: press 1 to add your first server, or type / to search."
+
+// savedNothing says the data folder holds nothing a person saved: no server,
+// service, VPN, key or recipe.
+func savedNothing(st *store.State) bool {
+	return len(st.Hosts)+len(st.Conns)+len(st.Vpns)+len(st.Keys)+len(st.Snippets) == 0
 }
 
 // interactiveForm is the form of each command for the menu: its own
