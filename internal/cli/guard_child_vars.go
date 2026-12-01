@@ -49,8 +49,9 @@ const exportedVar = "\x00exported"
 // word starts it with the variables reset, shells differ on the word's
 // place, the word adds to the value or sets an element (NAME+=value,
 // NAME[i]=value), or its value is unknown. The shell's own assignments are
-// expanded from left to right (X=1 Y=$X prog gives Y=1); env's and sudo's
-// words are the program's, expanded with the values before the command.
+// expanded from left to right in bash and zsh (X=1 Y=$X prog gives Y=1)
+// and may not be in sh: both; env's and sudo's words are expanded with the
+// values before the command.
 func prefixVars(cl *call, words []string, vars lineVars, home, cwd string) map[string][]string {
 	r := readWrappers(words, nil)
 	out := map[string][]string{}
@@ -64,11 +65,16 @@ func prefixVars(cl *call, words []string, vars lineVars, home, cwd string) map[s
 			continue
 		}
 		shell := r.wrapAt < 0 || i < r.wrapAt
-		from := vars
-		if shell {
-			from = work
+		vals, known := vars.expand(cl, val, home, cwd)
+		if shell && cloned { // bash and zsh read an earlier one in front, sh may not: both
+			more, k := work.expand(cl, val, home, cwd)
+			for _, m := range more {
+				if !slices.Contains(vals, m) {
+					vals = append(vals, m)
+				}
+			}
+			known = known && k
 		}
-		vals, known := from.expand(cl, val, home, cwd)
 		switch {
 		case !known || slices.Contains(r.unsure, i) || slices.ContainsFunc(r.resets, func(k int) bool { return k > i }):
 			vals = nil

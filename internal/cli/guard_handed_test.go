@@ -43,10 +43,21 @@ func TestHandedContextKeepsTheGuardsMarks(t *testing.T) {
 	if v, ok := got["X"]; !ok || v != nil {
 		t.Errorf("X with the any-mark: %v, %v; want unknown", v, ok)
 	}
-	// names: the value before the line and each one the line sets
+	// names: the value before the line and each one the line sets, and
+	// empty for a name not proven exported, which a shell started on the
+	// line does not get
 	_, got = vars(lineVars{"X": []string{"a"}}, lineVars{"X": []string{"b"}}, false)
-	if want := []string{"a", "b"}; !slices.Equal(got["X"], want) {
+	if want := []string{"a", "b", ""}; !slices.Equal(got["X"], want) {
 		t.Errorf("X: %v, want %v", got["X"], want)
+	}
+	_, got = vars(lineVars{"X": []string{"a"}}, lineVars{"X": []string{"b"}, exportedVar: {"X"}}, false)
+	if want := []string{"a", "b"}; !slices.Equal(got["X"], want) {
+		t.Errorf("X exported: %v, want %v", got["X"], want)
+	}
+	// the values in front of a shell on the line
+	_, got = handedContext(tcl, lineVars{}, lineVars{}, lineVars{"G": {"/g"}}, home, "/work", false)
+	if want := []string{"", "/g"}; !slices.Equal(got["G"], want) {
+		t.Errorf("G in front of a shell: %v, want %v", got["G"], want)
 	}
 	// a change of folder on the line: a relative name is read as after a cd
 	if cwd, _ = vars(lineVars{}, lineVars{}, true); cwd != lostDir {

@@ -47,7 +47,8 @@ var varsModelRows = []varsModelRow{
 	{`time go test ./...`, "-", false},
 	{`time FOO=1 make`, "1", false},
 	// in front of a program, left to right, and reset
-	{`X=/tmp Y=$X bash -c 'rm -rf ~/"$Y"'`, "/tmp", false},
+	{`X=/tmp Y=$X bash -c 'rm -rf ~/"$Y"'`, "bash, zsh /tmp; sh empty", true},
+	{`X=/tmp Y=$X bash -c 'rm -rf "$Y"/x'`, "bash, zsh /tmp; sh empty", false},
 	{`X=/tmp sudo bash -c 'rm -rf ~/"$X"'`, "unknown", true},
 	{`sudo X=/tmp bash -c 'rm -rf ~/"$X"'`, "/tmp", false},
 	{`X=/tmp env -u FOO bash -c 'rm -rf ~/"$X"'`, "/tmp, unknown to the guard", true},
