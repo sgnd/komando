@@ -142,7 +142,7 @@ var bannedWords = []struct {
 	use string
 }{
 	{regexp.MustCompile(`(?i)\brecipes?\b`), `"snippet" (the command is snippet)`},
-	{regexp.MustCompile("kind:db\\b"), "kind:database"},
+	{regexp.MustCompile(`kind:db\b`), "kind:database"},
 	{regexp.MustCompile("`db`"), "`database` (the db command is gone)"},
 }
 
