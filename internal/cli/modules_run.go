@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -368,37 +369,23 @@ func errNoSystemd() *out.Error {
 // sudoProblem reads why `sudo -n` refused before the command ran: sudo
 // wants a password komando does not have, the login user may not use it,
 // or the server has no sudo (a minimal image where you log in as root).
-// host names the server in the hint; "" leaves NAME (a group).
+// host names the server in the hint; "" leaves NAME (a group). The causes
+// and their words are exec's (sshx.SudoRefusal).
 func sudoProblem(host string, rr *sshx.RunResult) *out.Error {
-	return sudoRefusal(host, "add --no-sudo", rr)
-}
-
-// sudoRefusal is sudoProblem with asRoot, what to do when the login user
-// is root: "add --no-sudo" where sudo is the default, "leave out --sudo"
-// where it is asked for (docker).
-func sudoRefusal(host, asRoot string, rr *sshx.RunResult) *out.Error {
 	if rr == nil || rr.ExitCode == 0 {
 		return nil
 	}
-	name := host
-	if name == "" {
-		name = "NAME"
-	}
-	e := strings.ToLower(rr.Stderr)
-	switch {
-	case strings.Contains(e, "sudo: a password is required"), strings.Contains(e, "sudo: a terminal is required"),
-		strings.Contains(e, "no tty present and no askpass"):
-		return out.Errf(out.ExitRemote, "PERMISSION_DENIED",
-			"a person stores the sudo password with `komando credential password add "+name+"-sudo`, then runs `komando host ssh edit "+name+" --sudo-credential "+name+"-sudo`; when you log in as root, "+asRoot,
+	h := &store.Host{Name: cmp.Or(host, "NAME")}
+	switch sshx.SudoRefusal(rr.Stderr) {
+	case sshx.SudoNeedsPassword:
+		return out.Errf(out.ExitRemote, "PERMISSION_DENIED", sshx.SudoPasswordHint(h)+"; when you log in as root, add --no-sudo",
 			"sudo asks for a password komando does not have")
-	case strings.Contains(e, "is not in the sudoers file"), strings.Contains(e, "is not allowed to run sudo"),
-		strings.Contains(e, "may not run sudo"):
-		return out.Errf(out.ExitRemote, "PERMISSION_DENIED",
-			"log in as a user who may use sudo (`komando host ssh edit "+name+" --user OTHER`), or add the login user to the sudo (Debian) or wheel (RHEL) group",
-			"the login user may not use sudo")
-	case rr.ExitCode == 127 && (strings.Contains(e, "sudo: not found") || strings.Contains(e, "sudo: command not found")):
+	case sshx.SudoNotAllowed:
+		return out.Errf(out.ExitRemote, "PERMISSION_DENIED", sshx.SudoUserHint(h), "the login user may not use sudo")
+	}
+	if e := strings.ToLower(rr.Stderr); rr.ExitCode == 127 && (strings.Contains(e, "sudo: not found") || strings.Contains(e, "sudo: command not found")) {
 		return out.Errf(out.ExitNotFound, "TOOL_MISSING",
-			"when you log in as root, "+asRoot+"; otherwise install sudo on the server",
+			"when you log in as root, add --no-sudo; otherwise install sudo on the server",
 			"sudo is not installed on this server")
 	}
 	return nil

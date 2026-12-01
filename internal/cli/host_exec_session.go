@@ -263,6 +263,9 @@ func (s *sessionRun) follow(cl *call, ctx context.Context, c *sshx.Client, from 
 	default:
 		res.ExitCode = st.Exit
 	}
+	// sudo's words are in the run's one stream: the hint goes where a run
+	// without a session has it, on stderr
+	res.Stderr = sshx.SudoHintLine(c.Host, res.ExitCode, res.Stdout)
 	if note := st.TruncatedNote(); note != "" {
 		cl.out.Warn(c.Host.Name + ": " + note)
 	}

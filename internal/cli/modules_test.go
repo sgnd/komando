@@ -262,6 +262,14 @@ func TestSudoProblem(t *testing.T) {
 	if e := sudoProblem("", &sshx.RunResult{Stderr: "sudo: a password is required", ExitCode: 1}); !strings.Contains(e.Hint, "--sudo-credential NAME-sudo") {
 		t.Errorf("a group names NAME: %q", e.Hint)
 	}
+	// the same cause has the same words as exec's hint (sshx)
+	h := &store.Host{Name: "web1"}
+	if e := sudoProblem("web1", &sshx.RunResult{Stderr: "sudo: no tty present and no askpass program specified", ExitCode: 1}); e == nil || !strings.Contains(e.Hint, sshx.SudoPasswordHint(h)) {
+		t.Errorf("password: %+v, want the words of %q", e, sshx.SudoPasswordHint(h))
+	}
+	if e := sudoProblem("web1", &sshx.RunResult{Stderr: "Sorry, user deploy may not run sudo on web1.", ExitCode: 1}); e == nil || !strings.Contains(e.Hint, sshx.SudoUserHint(h)) {
+		t.Errorf("user: %+v, want the words of %q", e, sshx.SudoUserHint(h))
+	}
 }
 
 // pkg-upgradable reads the system's package index (as root when sudo needs
