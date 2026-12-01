@@ -270,7 +270,7 @@ func (v lineVars) runsScriptNow(cl *call, words []string, home, cwd string) (run
 		runs, child = runsScript(filepath.Base(prog))
 		return runs, child, hidden && runs
 	}
-	if name, ok := lookedUp(prog); ok && ownLanguage[name] {
+	if v.ownLanguageLookup(prog) {
 		return false, false, false
 	}
 	progs, known := v.expand(cl, prog, home, cwd)
@@ -322,8 +322,22 @@ func (v lineVars) fedShell(cl *call, words []string, home, cwd string) bool {
 // text, as when it is named outright.
 var ownLanguage = map[string]bool{"python": true, "python2": true, "python3": true, "node": true, "nodejs": true, "ruby": true, "perl": true, "php": true}
 
+// ownLanguageLookup says whether the program word prog is a lookup by
+// command -v or which of a bare ownLanguage name (lookedUp) on a line that
+// may not have changed what that name runs: the guard's note that it
+// redefines commands (redefinedVar: an alias, hash, PATH, eval, source, or
+// a function of that name) is not there, nor an alias (aliasVar) or code
+// that can set anything (anyVar). Then it is that program, and its -c, -e
+// or -r text is its own.
+func (v lineVars) ownLanguageLookup(prog string) bool {
+	name, ok := lookedUp(prog)
+	names, redefined := v[redefinedVar]
+	return ok && ownLanguage[name] && !(redefined && (names == nil || slices.Contains(names, name))) && !hasNote(v, aliasVar) && !hasNote(v, anyVar)
+}
+
 // lookedUp is the name of the program a word made of one lookup names
-// (outputText writes it so), and whether the word is one.
+// (outputText writes it so), and whether the word is one: a bare name,
+// looked up by command -v or which.
 func lookedUp(w string) (string, bool) {
 	name, ok := strings.CutPrefix(w, unknownOutput+"/")
 	name, end := strings.CutSuffix(name, unknownOutput)

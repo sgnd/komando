@@ -328,8 +328,28 @@ func definesFunction(line, name string) bool {
 	if strings.Contains(line, name+"()") || strings.Contains(line, "function "+name) {
 		return true
 	}
+	return slices.Contains(functionNames(line), name)
+}
+
+// functionNames are the names line may define functions under, as the
+// shell reads a definition (definesFunction).
+func functionNames(line string) []string {
+	var out []string
 	for _, m := range functionDef.FindAllStringSubmatch(line, -1) {
-		if unquoted.Replace(m[1]+m[2]) == name {
+		out = append(out, unquoted.Replace(m[1]+m[2]))
+	}
+	return out
+}
+
+// definesOwnLanguage says whether line, which looks a program up, may
+// define a function named as an ownLanguage program (definesFunction, also
+// a quoted or escaped name, which functionShape does not read).
+func definesOwnLanguage(line string) bool {
+	if !strings.Contains(line, "command") && !strings.Contains(line, "which") {
+		return false // no lookup on the line for the function to stand in for
+	}
+	for n := range ownLanguage {
+		if definesFunction(line, n) {
 			return true
 		}
 	}

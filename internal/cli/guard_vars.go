@@ -313,16 +313,20 @@ func outputText(cl *call, line string, s span, vars lineVars, depth int) string 
 		return v
 	}
 	if m := lookup.FindStringSubmatch(body); m != nil {
-		return unknownOutput + "/" + filepath.Base(m[3]) + unknownOutput
+		name := m[3]
+		if m[1] != "which" && !strings.HasPrefix(m[1], "command") {
+			name = "./" + name // type -p, whence -p: never a bare name (lookedUp)
+		}
+		return unknownOutput + "/" + name + unknownOutput
 	}
 	return unknownOutput + namedWords(body)
 }
 
 // lookup is a command that prints where the program it names is: its path,
-// or for a builtin or a function its name. The guard writes its output as
-// a folder it cannot know, /NAME and an unknown end: a program word made
-// of it is known by its name ("$(command -v bash)" is bash: fedShell), and
-// a file it names stays one the guard cannot know (a write replaces NAME).
+// or for a builtin or a function its name. Its output is written as an
+// unknown folder, /NAME (a path as written) and an unknown end: a program
+// word made of it is known by its name ("$(command -v bash)" is bash:
+// fedShell), and a file it names stays unknown (a write replaces NAME).
 var lookup = regexp.MustCompile(`^\s*(command\s+-v|which|type\s+-[pP]|whence\s+-p)(\s+--)?\s+([A-Za-z0-9_.+/-]+)\s*$`)
 
 // assignBefore is a line that ends in NAME=, where a command output that
@@ -355,17 +359,20 @@ func namedWords(body string) string {
 // output, a redirect, a comment, a \, a glob or a line break.
 var provable = regexp.MustCompile(`^[A-Za-z0-9_./~%+:=@, '"-]*$`)
 
-// redefines finds what can make a command's output other than the one
-// outputValue proves: alias, unalias, hash, enable, disable, eval, source,
-// . and the like as a command (after a separator, a keyword or a command
-// word such as command or builtin), a function, and PATH, path or TMPDIR
-// set, unset or declared. The same words as text or as a value read
+// redefinesAny finds what can make a command's output other than the one
+// outputValue proves, under any name: alias, unalias, hash, enable,
+// disable, eval, source, . and the like as a command (after a separator, a
+// keyword or a command word such as command or builtin), and PATH, path or
+// TMPDIR set, unset or declared; functionShape a function NAME(), which
+// redefines that name only. The same words as text or as a value read
 // ($TMPDIR, find ., source-parser.ts) change nothing.
-var redefines = regexp.MustCompile(`(^|[;&|\n(){}\x60!]|\b(then|do|else|elif|if|while|until|time|command|builtin|exec|coproc|nocorrect|noglob)\s)\s*(alias|unalias|hash|rehash|enable|disable|eval|source|function|functions|autoload|zmodload)(\s|$)` +
-	`|(^|[;&|\n({]|\b(then|do|else|elif|if|while|until|time|command|builtin|exec)\s)[ \t]*\.(\s|$)` +
-	`|(^|[;&|\n{(])\s*[A-Za-z0-9_.:-]+\s*\(\s*\)` +
-	`|(^|[\s;&|(])(PATH|path|TMPDIR)\+?=` +
-	`|\b(unset|export|readonly|declare|typeset|local)\b[^;&|\n]*\b(PATH|path|TMPDIR)\b`)
+var (
+	redefinesAny = regexp.MustCompile(`(^|[;&|\n(){}\x60!]|\b(then|do|else|elif|if|while|until|time|command|builtin|exec|coproc|nocorrect|noglob)\s)\s*(alias|unalias|hash|rehash|enable|disable|eval|source|function|functions|autoload|zmodload)(\s|$)` +
+		`|(^|[;&|\n({]|\b(then|do|else|elif|if|while|until|time|command|builtin|exec)\s)[ \t]*\.(\s|$)` +
+		`|(^|[\s;&|(])(PATH|path|TMPDIR)\+?=` +
+		`|\b(unset|export|readonly|declare|typeset|local)\b[^;&|\n]*\b(PATH|path|TMPDIR)\b`)
+	functionShape = regexp.MustCompile(`(^|[;&|\n{(])\s*[A-Za-z0-9_.:-]+\s*\(\s*\)`)
+)
 
 // outputValue is the output of the command body when a rule proves it
 // before the line runs: the file of mktemp (mktempFile), and date's numbers

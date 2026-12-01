@@ -190,7 +190,8 @@ func nextDir(cl *call, args []string, home, cwd string) string {
 // later commands. A name whose value the guard cannot know (read NAME,
 // NAME=$(command)) maps to nil. redefinedVar, anyVar and aliasVar are keys
 // no variable has: the line can change what a command name runs
-// (redefines), it ran code that can set any variable (eval, source, a trap,
+// (redefinesAny: nil; or functionShape: the names it may define as
+// functions), it ran code that can set any variable (eval, source, a trap,
 // a name reference), and a command name may be an alias, so the program of
 // a command is not known. aliasFrom holds where the line made an alias:
 // the shell reads a line whole before it runs it, so the alias counts from
@@ -215,6 +216,15 @@ const (
 	// front of which it stands (HOME=DIR cd): cd alone goes there
 	cdHomeVar = "\x00cd-home"
 )
+
+// redefineFunctions notes that the line may define functions under names,
+// and so run another program under them, unless the note already holds
+// for any name.
+func (v lineVars) redefineFunctions(names []string) {
+	if old, ok := v[redefinedVar]; !ok || old != nil {
+		v[redefinedVar] = append(append([]string{}, old...), names...)
+	}
+}
 
 // aliasAt notes that the command of a line that ends at end can make a
 // command name an alias.
