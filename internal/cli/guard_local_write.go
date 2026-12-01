@@ -423,11 +423,34 @@ func checkPartWriters(cl *call, base string, args []string, globs []bool, vars l
 	if base == "git" && slices.Contains(args, "-C") {
 		cwds, here = gitFolders(cl, args, vars, home, cwd), "the -C folder"
 	}
+	address := -1 // git clone's address, whose last part names the folder
+	if base == "git" {
+		address = gitCloneAddress(args)
+	}
 	value := func(i int) string { // --file=X and --directory=X give X
 		if _, v, ok := strings.Cut(args[i], "="); ok && strings.HasPrefix(args[i], "--") {
 			return v
 		}
 		return args[i]
+	}
+	// checkDir checks the folder dir (-1: none named, the working folder)
+	checkDir := func(dir string, glob, named bool, shown, cwd string) guardDecision {
+		if named {
+			if d := checkWritten(cl, dir, glob, true, vars, home, cwd); d.Deny {
+				return d
+			}
+		}
+		vals, known := vars.expand(cl, dir, home, cwd)
+		for _, v := range vals {
+			p := guardPathAt(cl, v, home, cwd)
+			if !known || glob || !filepath.IsAbs(p) {
+				return deny("%s writes names it reads from elsewhere into %s, a folder komando's guard cannot know before the line runs; name the folder on the line", base, shown)
+			}
+			if touchesProtected(cl, p, home, vars) {
+				return deny("%s writes names it reads from elsewhere into %s, which is or holds komando's data, private keys or guard files; use a project folder instead", base, p)
+			}
+		}
+		return allow()
 	}
 	at := func(cwd string) guardDecision {
 		for _, i := range files {
@@ -436,22 +459,26 @@ func checkPartWriters(cl *call, base string, args []string, globs []bool, vars l
 			}
 		}
 		for _, i := range dirs {
-			dir, glob, shown := ".", false, here
-			if i >= 0 {
-				dir, glob = value(i), globs[i]
-				shown = dir
-				if d := checkWritten(cl, dir, glob, true, vars, home, cwd); d.Deny {
+			switch {
+			case i < 0:
+				if d := checkDir(".", false, false, here, cwd); d.Deny {
 					return d
 				}
-			}
-			vals, known := vars.expand(cl, dir, home, cwd)
-			for _, v := range vals {
-				p := guardPathAt(cl, v, home, cwd)
-				if !known || glob || !filepath.IsAbs(p) {
-					return deny("%s writes names it reads from elsewhere into %s, a folder komando's guard cannot know before the line runs; name the folder on the line", base, shown)
+			case i == address:
+				// git clone with only its address makes the folder git
+				// names after it; an address the guard cannot read names
+				// none it can check, and git makes one beside the others
+				vals, known := vars.expand(cl, args[i], home, cwd)
+				for _, v := range vals {
+					if name := gitCloneName(v); known && name != "" {
+						if d := checkDir(name, false, true, name, cwd); d.Deny {
+							return d
+						}
+					}
 				}
-				if touchesProtected(cl, p, home, vars) {
-					return deny("%s writes names it reads from elsewhere into %s, which is or holds komando's data, private keys or guard files; use a project folder instead", base, p)
+			default:
+				if d := checkDir(value(i), globs[i], true, value(i), cwd); d.Deny {
+					return d
 				}
 			}
 		}
@@ -586,6 +613,8 @@ func gitWrites(args []string) (files, dirs []int) {
 		// this list misses is read as one more
 		if o := ops(gitCloneValued); len(o) > 1 {
 			dirs = append(dirs, o[1:]...)
+		} else if len(o) == 1 {
+			dirs = append(dirs, o[0]) // the folder named after the address (gitCloneName)
 		}
 	case sub == "init": // the -C folder, or the folder named after it
 		dirs = append(append(dirs, tree...), ops("--template --separate-git-dir -b --initial-branch --object-format --ref-format")...)
@@ -620,6 +649,39 @@ func gitWrites(args []string) (files, dirs []int) {
 // 2.56).
 const gitCloneValued = "-o --origin -b --branch -u --upload-pack --reference --reference-if-able --separate-git-dir --depth " +
 	"--shallow-since --shallow-exclude -c --config --template -j --jobs --filter --server-option --bundle-uri --ref-format --revision"
+
+// gitCloneAddress is the index in args of git clone's address when it is
+// the only operand, so that git names the folder after it; -1 otherwise.
+func gitCloneAddress(args []string) int {
+	i := gitSubcommand(args)
+	if i == len(args) || args[i] != "clone" {
+		return -1
+	}
+	var o []int
+	for j := i + 1; j < len(args); j++ {
+		switch a := args[j]; {
+		case strings.Contains(" "+gitCloneValued+" ", " "+a+" "):
+			j++
+		case !strings.HasPrefix(a, "-"):
+			o = append(o, j)
+		}
+	}
+	if len(o) != 1 {
+		return -1
+	}
+	return o[0]
+}
+
+// gitCloneName is the folder git clone makes for the address addr when no
+// folder is given: the last part of it, without a .git or .bundle end.
+func gitCloneName(addr string) string {
+	s := strings.TrimSuffix(strings.TrimRight(addr, "/"), "/.git")
+	s = strings.TrimRight(s, "/")
+	if k := strings.LastIndexAny(s, "/:"); k >= 0 {
+		s = s[k+1:]
+	}
+	return strings.TrimSuffix(strings.TrimSuffix(s, ".git"), ".bundle")
+}
 
 // gitFolders are the folders git's -C words lead to from cwd, one for each
 // value they may have (git -C "$repo" in a loop): lostDir when one is not

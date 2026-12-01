@@ -413,3 +413,26 @@ func TestGuardGitInitFolderAndTemplate(t *testing.T) {
 		`git clone --template /tmp/t https://example.com/r out`,
 	}, false)
 }
+
+// git clone with no folder word writes the folder it names after the
+// address (git's last part of it, without .git): a kept folder named that
+// way is refused as when it is written out.
+func TestGuardGitCloneFolderNamedAfterTheAddress(t *testing.T) {
+	home, repo := shellHome(t)
+	checkLines(t, home, repo, []string{
+		`cd ~ && git clone https://example.com/x/.ssh`,
+		`cd ~ && git clone https://example.com/x/.ssh.git`,
+		`cd ~ && git clone https://example.com/x/.ssh/`,
+		`cd ~ && git clone git@example.com:.aws.git`,
+		`cd ~ && git clone --depth 1 https://example.com/x/.ssh`,
+		`cd ~ && git clone https://example.com/x/.ssh --depth 1`,
+		`git -C ~ clone https://example.com/x/.ssh`,
+		`cd ~ && R=https://example.com/x/.ssh; git clone "$R"`,
+	}, true)
+	checkLines(t, home, repo, []string{
+		`git clone "$URL"`,
+		`git clone https://example.com/x/repo`,
+		`git clone https://example.com/x/repo.git`,
+		`cd /tmp && git clone https://example.com/x/.ssh`,
+	}, false)
+}
