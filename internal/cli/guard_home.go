@@ -450,7 +450,7 @@ func checkShellVars(words []string, rline string, depth int) guardDecision {
 	switch base := filepath.Base(prog); {
 	case base == "komando":
 		return checkVarChanges(words[:len(words)-len(args)], depth, placeWatch)
-	case (prog == "" || shellVarBuiltins[base]) && (lineRunsKomando(rline) || komandoRunWord.MatchString(rline)):
+	case (prog == "" || shellVarBuiltins[base]) && komandoInLine(rline):
 		return checkVarChanges(words, depth, placeWatch)
 	case runsKomandoItself(rline, prog, args):
 		// komando run by this program (sh -c 'komando ...', eval, a function
@@ -467,7 +467,28 @@ func runsKomandoItself(rline, prog string, args []string) bool {
 	if slices.ContainsFunc(args, komandoRunWord.MatchString) {
 		return true
 	}
-	return prog != "" && komandoRunWord.MatchString(rline) && (strings.Contains(rline, prog+"()") || strings.Contains(rline, "function "+prog))
+	return prog != "" && (strings.Contains(rline, prog+"()") || strings.Contains(rline, "function "+prog)) && komandoWordInLine(rline)
+}
+
+// komandoWordInLine says whether the line has komando as a word of its own
+// (komandoRunWord). Every command of a line asks it of the whole line, so
+// it is read once per check, and not at all for a line without the name:
+// the regular expression read the whole line for each command, which took
+// seconds for a long line of short commands.
+func komandoWordInLine(line string) bool {
+	if !strings.Contains(line, "komando") {
+		return false
+	}
+	return keptFor(keptKey{name: "komando word in line", a: line}, func() bool { countScan(); return komandoRunWord.MatchString(line) })
+}
+
+// komandoInLine says whether the line runs komando or has it as a word of
+// its own (lineRunsKomando, komandoWordInLine), read once per check.
+func komandoInLine(line string) bool {
+	if !strings.Contains(line, "komando") {
+		return false
+	}
+	return keptFor(keptKey{name: "komando in line", a: line}, func() bool { countScan(); return lineRunsKomando(line) || komandoWordInLine(line) })
 }
 
 // komandoRunWord finds komando as a word of its own in a line, also inside
