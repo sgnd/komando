@@ -27,7 +27,6 @@ func TestProtectedSftpConnProtectsItsServer(t *testing.T) {
 	}
 	texts := windowText(t, true)
 	wantCode(t, "PROTECTED_TARGET", "host", "ssh", "exec", "fs", "--", "touch", "/tmp/x")
-	wantCode(t, "PROTECTED_TARGET", "fs", "mkdir", "fs", "/srv/data")
 	if len(*texts) != 0 {
 		t.Errorf("no flag, no window: %q", *texts)
 	}

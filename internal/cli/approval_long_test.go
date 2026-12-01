@@ -119,6 +119,7 @@ func TestTooLongHintByKind(t *testing.T) {
 		bodySQL:    "`komando database KIND query NAME --file FILE`",
 		bodyInput:  "put it in a script file",
 		bodyData:   "smaller pieces",
+		bodyUpload: "`komando copy FILE DEST`",
 	} {
 		if got := tooLongAdvice(kind); !strings.Contains(got, want) || !strings.Contains(got, "their own terminal") {
 			t.Errorf("kind %d: %q, want %q", kind, got, want)

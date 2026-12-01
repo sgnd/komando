@@ -46,7 +46,7 @@ func TestVpnServeGetsPassphraseOnStdin(t *testing.T) {
 }
 
 // TestSessionUseOpenConnIsNotIdle: a logged-in connection that stays open
-// (a shell, logs --follow, a tunnel) keeps the session from going idle; it
+// (a shell, a tunnel) keeps the session from going idle; it
 // used to be cut at vpn_idle because only new logins counted.
 func TestSessionUseOpenConnIsNotIdle(t *testing.T) {
 	var u sessionUse

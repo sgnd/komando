@@ -10,29 +10,6 @@ import (
 	"github.com/spf13/pflag"
 )
 
-// C-S05: fs mkdir always makes the parents, so -p from habit is a hidden
-// no-op, not an unknown flag.
-func TestFsMkdirParentsNoOp(t *testing.T) {
-	invHome(t)
-	mustRun(t, "host", "ssh", "add", "web1", "u@10.0.0.1")
-	defer func() { setGate(tcl, false, gateDryRun) }()
-	plan := func(args ...string) string {
-		d := mustRun(t, append([]string{"fs", "mkdir", "web1"}, args...)...)
-		delete(d, "_meta")
-		return jsonStr(d)
-	}
-	a := plan("/srv/a/b", "--dry-run")
-	for _, p := range []string{"-p", "--parents"} {
-		if b := plan(p, "/srv/a/b", "--dry-run"); b != a {
-			t.Errorf("%s changes the plan:\n%s\n%s", p, a, b)
-		}
-	}
-	c, _, _ := newRoot(tcl).Find([]string{"fs", "mkdir"})
-	if f := c.Flags().Lookup("parents"); f == nil || !f.Hidden || f.Shorthand != "p" {
-		t.Errorf("--parents: %+v", f)
-	}
-}
-
 // C-S04: an unknown short letter gets a did-you-mean: the habits of
 // other tools first, then the long flags with that letter; never an
 // approval flag.
@@ -42,11 +19,8 @@ func TestShorthandDidYouMean(t *testing.T) {
 		args []string
 		want string
 	}{
-		{[]string{"fs", "ls", "web1", "/", "-n", "5"}, ""}, // fs ls has no --limit yet
-		{[]string{"docker", "exec", "web1", "api", "-it", "--", "sh"}, "`komando host ssh shell TARGET`"},
 		{[]string{"cluster", "kubernetes", "exec", "k", "api", "-it", "--", "sh"}, "`komando cluster kubernetes shell NAME POD`"},
 		{[]string{"host", "ssh", "exec", "web1", "-L", "8080:localhost:80", "--", "true"}, "`komando host ssh tunnel start TARGET -L SPEC`"},
-		{[]string{"fs", "replace", "web1", "/etc/x", "-b"}, "did you mean --backup?"},
 		{[]string{"queue", "kafka", "topic", "list", "q1", "-j"}, ""},
 	} {
 		e := mainErr(t, c.args...)
@@ -63,10 +37,10 @@ func TestShorthandDidYouMean(t *testing.T) {
 			t.Errorf("%v suggests an approval flag: %q", c.args, e.Message)
 		}
 	}
-	c, _, _ := newRoot(treeCall()).Find([]string{"fs", "ls"})
+	c, _, _ := newRoot(treeCall()).Find([]string{"logout", "aws"})
 	_ = c.ParseFlags(nil)
 	if s := shorthandSuggest(c, "y", "-y"); s != "" {
-		t.Errorf("-y on fs ls suggests %q", s)
+		t.Errorf("-y on logout aws suggests %q", s)
 	}
 	if s := shorthandSuggest(c, "a", "-a"); s != "did you mean --all?" {
 		t.Errorf("-a: %q", s)
@@ -86,27 +60,24 @@ func TestStandardShorthands(t *testing.T) {
 		n := path[strings.LastIndex(path, " ")+1:]
 		return n == "add" || n == "edit" || n == "import"
 	}
-	logStreamers := []string{"logs", "docker logs"}
 	// letter -> long flag -> where it may be (nil: everywhere)
 	table := map[string]map[string]func(path string) bool{
 		"o": {"output": nil}, "P": {"parallel": nil}, "y": {"yes": nil}, "h": {"help": nil},
 		"v": {"version": func(p string) bool { return p == "komando" }},
 		"a": {"all": func(p string) bool {
-			return in(p, "docker ps", "docker prune", "fs list", "guide")
+			return in(p, "guide")
 		}},
 		"A": {"all-namespaces": cluster},
 		"c": {"container": nil, "cmd": func(p string) bool { return in(p, "host ssh exec", "host winrm exec") }},
 		"C": {"dir": nil, "comment": func(p string) bool { return in(p, "credential key create") }},
 		"e": {"env": nil},
-		"f": {"follow": func(p string) bool { return in(p, logStreamers...) }, "file": func(p string) bool { return !in(p, logStreamers...) }},
+		"f": {"file": nil},
 		"g": {"group": editOrAdd},
 		"l": {"selector": cluster},
 		"n": {"namespace": cluster, "limit": func(p string) bool { return !cluster(p) && !in(p, "storage s3 object delete") }},
-		"p": {"parents": func(p string) bool { return in(p, "copy", "fs write", "fs replace", "fs mkdir") },
-			"priority": func(p string) bool { return in(p, "logs", "docker logs") }},
+		"p": {"parents": func(p string) bool { return in(p, "copy") }},
 		"r": {"recursive": nil}, "s": {"sudo": nil},
 		"t": {"tag": editOrAdd},
-		"u": {"unit": func(p string) bool { return in(p, "logs", "docker logs") }}, // the logs family
 		"b": {"bits": func(p string) bool { return in(p, "credential key create") }},
 		"D": {"dynamic": func(p string) bool { return in(p, "host ssh tunnel start") }},
 		"L": {"local": func(p string) bool { return in(p, "host ssh tunnel start") }},
@@ -121,7 +92,7 @@ func TestStandardShorthands(t *testing.T) {
 		if slices.Contains(never, f.Name) {
 			t.Errorf("%s --%s has -%s; it must be typed in full (S-5.15)", path, f.Name, f.Shorthand)
 		}
-		if f.Name == "all" && c != nil && !in(path, "docker prune") { // docker prune -a: docker's own
+		if f.Name == "all" && c != nil {
 			if k, ok := kindOf(c); ok && k.Kind == "change" {
 				t.Errorf("%s --all has -a on a change command (S-5.15)", path)
 			}

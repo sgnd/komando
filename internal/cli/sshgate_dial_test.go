@@ -173,22 +173,22 @@ func TestGateUnresolvableAddressRefused(t *testing.T) {
 	gateStubDNS(t, map[string][][]net.IP{"web.example": {ips("203.0.113.5")}, "mixed.example": {ips("203.0.113.5", "127.0.0.1")}})
 	const R = "SSH_GATE_REFUSED"
 	for line, want := range map[string]string{
-		"logs nxhost":    R,
-		"logs errhost":   R,
-		"logs mixedhost": R,
-		"database postgres query pgnx 'select 1'": R,
-		"logs vpninner":          R, // a name through a VPN: the gate cannot tell where the VPN goes
-		"logs innerme":           R, // the jump host is this computer
-		"logs pubhost":           "",
-		"logs inner":             "", // the jump host bastion resolves it, far from here
-		"logs pcloop":            R,
-		"logs ssmhost":           "", // its proxy command connects: an instance ID resolves nowhere
-		"logs innerssm":          "", // the same for a jump host
-		"logs innerpc":           R,  // a jump host on this computer, through its proxy command
-		"copy s3pub:a.txt -":     "",
-		"copy s3res:a.txt -":     "",
-		"copy s3resloop:a.txt -": R,
-		"copy s3resname:a.txt -": R, // the name as written
+		"host ssh exec nxhost --read-only -- uptime":    R,
+		"host ssh exec errhost --read-only -- uptime":   R,
+		"host ssh exec mixedhost --read-only -- uptime": R,
+		"database postgres query pgnx 'select 1'":       R,
+		"host ssh exec vpninner --read-only -- uptime":  R, // a name through a VPN: the gate cannot tell where the VPN goes
+		"host ssh exec innerme --read-only -- uptime":   R, // the jump host is this computer
+		"host ssh exec pubhost --read-only -- uptime":   "",
+		"host ssh exec inner --read-only -- uptime":     "", // the jump host bastion resolves it, far from here
+		"host ssh exec pcloop --read-only -- uptime":    R,
+		"host ssh exec ssmhost --read-only -- uptime":   "", // its proxy command connects: an instance ID resolves nowhere
+		"host ssh exec innerssm --read-only -- uptime":  "", // the same for a jump host
+		"host ssh exec innerpc --read-only -- uptime":   R,  // a jump host on this computer, through its proxy command
+		"copy s3pub:a.txt -":                            "",
+		"copy s3res:a.txt -":                            "",
+		"copy s3resloop:a.txt -":                        R,
+		"copy s3resname:a.txt -":                        R, // the name as written
 	} {
 		for _, readOnly := range []bool{true, false} {
 			if got := gateAnswer(t, line, readOnly); got != want {
@@ -197,9 +197,9 @@ func TestGateUnresolvableAddressRefused(t *testing.T) {
 		}
 	}
 	for line, msg := range map[string]string{
-		"logs nxhost":    `the gate cannot resolve nx.example`,
-		"logs errhost":   `the gate cannot resolve err.example`,
-		"logs mixedhost": `the server mixedhost is on this computer (mixed.example)`,
+		"host ssh exec nxhost --read-only -- uptime":    `the gate cannot resolve nx.example`,
+		"host ssh exec errhost --read-only -- uptime":   `the gate cannot resolve err.example`,
+		"host ssh exec mixedhost --read-only -- uptime": `the server mixedhost is on this computer (mixed.example)`,
 	} {
 		words, err := gateWords(line)
 		if err != nil {

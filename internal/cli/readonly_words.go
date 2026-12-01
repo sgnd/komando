@@ -1,15 +1,14 @@
 package cli
 
 import (
-	"context"
 	"strings"
 
 	"github.com/sgnd/komando/internal/driver"
 	"github.com/sgnd/komando/internal/sshx"
 )
 
-// docker exec and cluster exec run a command's words as given, with no
-// shell added. Their --read-only is held to the same promise as exec's
+// cluster exec runs a command's words as given, with no shell added. Its
+// --read-only is held to the same promise as exec's
 // (readonly.go): a command komando does not know only reads is refused
 // (READ_ONLY_VIOLATION), on every target.
 
@@ -38,22 +37,4 @@ func clusterExecRisk(cl *call, words []string, readOnly bool) (driver.Risk, erro
 		return driver.RiskWrite, err
 	}
 	return driver.RiskRead, nil
-}
-
-// dockerExec runs `docker exec TARGET CONTAINER -- COMMAND...` (args): the
-// policy sees the command as typed, and --read-only holds it to its promise.
-func dockerExec(cl *call, ctx context.Context, args []string, sudo, readOnly bool) error {
-	st, err := loadState()
-	if err == nil {
-		if err := Guard(cl, st, nil, strings.Join(args[2:], " "), false); err != nil {
-			return err
-		}
-	}
-	mutating := !readOnly
-	if readOnly {
-		if mutating, err = readOnlyWords(cl, args[2:]); err != nil {
-			return err
-		}
-	}
-	return runOne(cl, ctx, "docker.exec", args[0], dockerExecLine(args[1], args[2:]), sudo, mutating)
 }

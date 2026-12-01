@@ -164,9 +164,7 @@ func TestApprovalHints(t *testing.T) {
 			{[]string{"host", "ssh", "remove", "web1", "--dry-run"}, false, true, "run it again without --dry-run and with --yes: `komando host ssh remove web1 --yes`"},
 			{[]string{"host", "ssh", "remove", "web1", "--dry-run=true", "--force"}, false, true, "run it again without --dry-run and with --yes: `komando host ssh remove web1 --force --yes`"},
 			{[]string{"host", "ssh", "exec", "web1", "--dry-run", "--", "reboot"}, false, true, "run it again without --dry-run and with --yes (before the --)"},
-			{[]string{"fs", "write", "web1", "/etc/x", "--dry-run", "--content=S3cret"}, false, true, "run it again without --dry-run and with --yes"},
 			{[]string{"host", "ssh", "exec", "web1", "--", "reboot"}, false, false, "check with --dry-run, then run it again with --yes (before the --)"},
-			{[]string{"fs", "write", "web1", "/etc/x", "--password=S3cret"}, false, false, "check with --dry-run, then run it again with --yes"},
 			{[]string{"host", "ssh", "remove", "web1", "--force"}, false, false, "check with --dry-run, then run it again with --yes: `komando host ssh remove web1 --force --yes`"},
 		} {
 			tcl.args = append([]string{"komando"}, c.args...)

@@ -102,33 +102,6 @@ func TestWriteRefusalProtectsTheGate(t *testing.T) {
 	}
 }
 
-// TestReadRefusalKeepsSecretsAndOtherHomes pins the read limit: reads of
-// another user's home, of ~/.ssh and of komando's own folder are refused,
-// by any name. Mutant: ReadRefusal returning "" turns it red.
-func TestReadRefusalKeepsSecretsAndOtherHomes(t *testing.T) {
-	p := testPaths(t)
-	l := filepath.Join(p.Home, "work", "peek")
-	if err := os.Symlink(p.Homes["budi"], l); err != nil {
-		t.Fatal(err)
-	}
-	for path, why := range map[string]string{
-		filepath.Join(p.Homes["budi"], ".bash_history"): "budi",
-		"~budi/.bash_history":                           "budi",
-		l + "/x":                                        "budi",
-		"~/.ssh/id_ed25519":                             ".ssh",
-		"~/.komando/vault":                              ".komando",
-	} {
-		if got := p.ReadRefusal(path); got == "" || !strings.Contains(got, why) {
-			t.Errorf("%s: %q, want a refusal that names %q", path, got, why)
-		}
-	}
-	for _, path := range []string{"/var/log/syslog", "~/work/notes.txt", "/etc/os-release", "nginx"} {
-		if got := p.ReadRefusal(path); got != "" {
-			t.Errorf("%s: refused (%s), want allowed", path, got)
-		}
-	}
-}
-
 func TestOtherHomes(t *testing.T) {
 	passwd := "root:x:0:0:root:/root:/bin/bash\n" +
 		"daemon:x:1:1:daemon:/usr/sbin:/usr/sbin/nologin\n" +

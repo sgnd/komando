@@ -7,7 +7,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/sgnd/komando/internal/out"
 	"github.com/sgnd/komando/internal/store"
 	"github.com/sgnd/komando/internal/vault"
 )
@@ -19,72 +18,6 @@ func secretHome(t *testing.T) {
 	resetApproval()
 	if err := vault.Set(store.Save(), "db-pass", "pa$$1word"); err != nil {
 		t.Fatal(err)
-	}
-}
-
-// {{credential:NAME}} in text written to a server: a reserved secret never
-// goes, and an AI agent needs --yes and a person's yes in the window,
-// which names the secret and the file.
-func TestSecretRefsInTextNeedAPerson(t *testing.T) {
-	secretHome(t)
-	defer func() { setGate(tcl, false, gateYes, gateDryRun) }()
-
-	// a person or a script: no window (askOnScreen panics)
-	got, err := expandSecretRefs(tcl, "DB={{credential:db-pass}}", "web1:/etc/app.env", false)
-	if err != nil || got != "DB=pa$$1word" {
-		t.Fatalf("script: %q %v", got, err)
-	}
-	if got, _ := expandSecretRefs(tcl, "x={{ credential:db-pass }}", "web1:/f", true); got != "x=pa$$$$1word" {
-		t.Errorf("a regexp replacement gets $$ for each $: %q", got)
-	}
-	if got, _ := expandSecretRefs(tcl, "no reference here", "web1:/f", false); got != "no reference here" {
-		t.Errorf("text without a reference: %q", got)
-	}
-	// the approval code's key never goes, for anyone
-	if _, err := expandSecretRefs(tcl, "{{credential:"+approvalSecret+"}}", "web1:/f", false); toErr(err).Code != "RESERVED_SECRET" {
-		t.Fatalf("reserved secret: %v", err)
-	}
-
-	mustRun(t, "host", "ssh", "add", "web1", "deploy@10.255.255.1")
-	texts := windowText(t, true)
-	// the stop comes before komando connects
-	wantCode(t, "SECRET_DESTINATION", "fs", "write", "web1", "/etc/app.env", "--content", "DB={{credential:db-pass}}")
-	wantCode(t, "SECRET_DESTINATION", "fs", "write", "web1", "/etc/app.env", "--value", "DB={{credential:db-pass}}") // the synonym: the same stop
-	wantCode(t, "SECRET_DESTINATION", "fs", "replace", "web1", "/etc/app.env", "--old", "DB=[hidden]", "--new", "DB={{credential:db-pass}}")
-	wantCode(t, "RESERVED_SECRET", "fs", "write", "web1", "/etc/app.env", "--content", "{{credential:"+approvalSecret+"}}")
-	if _, err := expandSecretRefs(tcl, "DB={{credential:db-pass}}", "web1:/etc/app.env", false); toErr(err).Code != "SECRET_DESTINATION" || toErr(err).Exit != out.ExitPolicy {
-		t.Fatalf("agent without --yes: %v", err)
-	}
-	if len(*texts) != 0 {
-		t.Fatal("no flag, no window")
-	}
-	if _, err := expandSecretRefs(tcl, "{{credential:"+approvalSecret+"}}", "web1:/f", false); toErr(err).Code != "RESERVED_SECRET" {
-		t.Fatalf("agent, reserved secret: %v", err)
-	}
-	setGate(tcl, true, gateYes)
-	got, err = expandSecretRefs(tcl, "DB={{credential:db-pass}}", "web1:/etc/app.env", false)
-	if err != nil || got != "DB=pa$$1word" {
-		t.Fatalf("agent, allowed: %q %v", got, err)
-	}
-	if len(*texts) != 1 || !strings.Contains((*texts)[0], "the secret credential:db-pass, sent to web1:/etc/app.env") {
-		t.Errorf("the window names the secret and the file: %q", *texts)
-	}
-
-	// a person who says no
-	windowText(t, false)
-	resetApproval()
-	if _, err := expandSecretRefs(tcl, "{{credential:db-pass}}", "web1:/f", false); toErr(err).Code != "SECRET_DESTINATION" {
-		t.Fatalf("denied: %v", err)
-	}
-
-	// a dry run never asks and reads no secret: the reference stays
-	setGate(tcl, false, gateYes)
-	setGate(tcl, true, gateDryRun)
-	resetApproval()
-	tcl.out.Reset()
-	got, err = expandSecretRefs(tcl, "DB={{credential:db-pass}}", "web1:/f", false)
-	if err != nil || got != "DB={{credential:db-pass}}" || tcl.out.Blocked() == nil {
-		t.Errorf("agent dry run: %q %v blocked=%v", got, err, tcl.out.Blocked())
 	}
 }
 
@@ -276,7 +209,7 @@ func TestAgentOtherHome(t *testing.T) {
 	// real run, and it would read servers with none of the person's pins
 	wantCode(t, "NEEDS_PERSON", "list", "--dry-run")
 	wantCode(t, "NEEDS_PERSON", "list", "--dry-run", "--yes")
-	wantCode(t, "NEEDS_PERSON", "fs", "replace", "u@127.0.0.1:1", "/etc/x", "--old", "a", "--new", "b", "--dry-run")
+	wantCode(t, "NEEDS_PERSON", "host", "ssh", "exec", "u@127.0.0.1:1", "--dry-run", "--", "uptime")
 	if len(*texts) != 0 {
 		t.Fatalf("no flag, no window: %q", *texts)
 	}

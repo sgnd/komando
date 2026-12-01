@@ -18,14 +18,15 @@ import (
 
 // Secrets an AI agent never sees, but can still use (docs/features/safety.md):
 //   - output shows [hidden] or [credential:NAME] instead of the value;
-//   - text holding those markers is never written over a real file;
-//   - {{credential:NAME}} in written text becomes the vault value on the server;
+//   - text holding those markers is refused by copy and by exec --script and
+//     --stdin-file; exec does not read the words typed after -- (the row that
+//     would stop a printf or sed that writes one is still open);
 //   - files that are secrets by name (.env, private keys, ...) are not
 //     copied to this computer for an agent without a person's yes.
 
 func hiddenValueErr() error {
 	return out.Errf(out.ExitUsage, "HIDDEN_VALUE",
-		"change only the lines you need with `komando fs replace` (an --old with [hidden] in it matches the hidden value), and put a secret in with {{credential:NAME}}",
+		"change only the lines you need on the server with `komando host ssh exec`, and never send [hidden] back; a person puts a secret into a file",
 		"the text holds a value komando hid ([hidden] or [credential:NAME]); writing it would destroy the real value")
 }
 
@@ -33,7 +34,7 @@ func hiddenValueErr() error {
 const hiddenScanMax = 16 << 20
 
 // hiddenInLocal refuses to upload a local file, or a folder's files, that
-// holds a value komando hid: it is a masked copy (saved from fs cat), and
+// holds a value komando hid: it is a masked copy (saved from a read), and
 // sending it would put [hidden] where the real value is.
 func hiddenInLocal(p string) error {
 	return filepath.WalkDir(p, func(f string, d fs.DirEntry, err error) error {
@@ -47,7 +48,7 @@ func hiddenInLocal(p string) error {
 		b, err := os.ReadFile(f)
 		if err == nil && out.HasHidden(string(b)) {
 			return out.Errf(out.ExitUsage, "HIDDEN_VALUE",
-				"edit the file on the server with `komando fs replace` (an --old with [hidden] in it matches the hidden value), and put a secret in with {{credential:NAME}}",
+				"change only the lines you need on the server with `komando host ssh exec`, and never send [hidden] back; a person puts a secret into a file",
 				"%s holds a value komando hid ([hidden] or [credential:NAME]); uploading it would destroy the real value", f)
 		}
 		return nil
@@ -63,63 +64,8 @@ func hiddenInInput(cl *call, what string, b []byte) error {
 		return nil
 	}
 	return out.Errf(out.ExitUsage, "HIDDEN_VALUE",
-		"edit files on the server with `komando fs replace` (an --old with [hidden] in it matches the hidden value), and put a secret in with {{credential:NAME}}",
+		"change only the lines you need on the server with `komando host ssh exec`, and never send [hidden] back; a person puts a secret into a file",
 		"%s holds a value komando hid ([hidden] or [credential:NAME]); sending it would put that marker where the real value is", what)
-}
-
-var secretRef = regexp.MustCompile(`\{\{\s*credential:([A-Za-z0-9_.@/-]+)\s*\}\}`)
-
-// expandSecretRefs puts vault values in place of {{credential:NAME}} in text
-// that goes to where (a server's file). A secret komando keeps for itself
-// never goes, and for an AI agent each secret needs a person's yes, since
-// on the server the value can come back in a form masking does not know
-// (guardSecretUse). An agent's dry run reads no secret, since it never
-// asks the person: its preview keeps {{credential:NAME}} as it is. With
-// dollars set, the values are written for a regexp replacement ($ as $$).
-func expandSecretRefs(cl *call, s, where string, dollars bool) (string, error) {
-	if err := oldMarker("the text for "+where, s); err != nil {
-		return "", err
-	}
-	var refs []string
-	for _, m := range secretRef.FindAllStringSubmatch(s, -1) {
-		refs = append(refs, "credential:"+m[1])
-	}
-	if len(refs) == 0 {
-		return s, nil
-	}
-	if err := guardSecretUse(cl, refs, where); err != nil {
-		return "", err
-	}
-	var err error
-	r := secretRef.ReplaceAllStringFunc(s, func(m string) string {
-		name := secretRef.FindStringSubmatch(m)[1]
-		if cl.isAgent() && cl.dryRun() {
-			return m
-		}
-		v, e := vault.Get(name)
-		if e != nil && err == nil {
-			if e == vault.ErrNotFound {
-				e = out.NotFound("secret", name)
-			}
-			err = e
-		}
-		if dollars {
-			v = strings.ReplaceAll(v, "$", "$$")
-		}
-		return v
-	})
-	return r, err
-}
-
-func expandSecretRefsBytes(cl *call, b []byte, where string) ([]byte, error) {
-	if err := oldMarker("the text for "+where, string(b)); err != nil {
-		return nil, err
-	}
-	if !secretRef.Match(b) {
-		return b, nil
-	}
-	s, err := expandSecretRefs(cl, string(b), where, false)
-	return []byte(s), err
 }
 
 // hiddenPattern turns text with [hidden] in it into a regexp in which each
@@ -179,7 +125,7 @@ func guardSensitiveCopy(cl *call, remotePath string) error {
 		return nil
 	}
 	return out.Errf(out.ExitPolicy, "SENSITIVE_FILE",
-		revealHint(cl, "read it with `komando fs cat` instead (passwords, keys and tokens show as [hidden]); if the user wants the real file on this computer, run it again with --reveal"),
+		revealHint(cl, "read it with `komando host ssh exec TARGET --read-only -- cat PATH` instead (passwords, keys and tokens show as [hidden]); if the user wants the real file on this computer, run it again with --reveal"),
 		"%s holds secrets; komando does not copy it to this computer for an AI agent", remotePath)
 }
 
@@ -288,7 +234,7 @@ func protectedFilesOf(cl *call, home string) []protectedFile {
 
 // guardLocalRead stops komando from reading a secret file on this computer
 // for an AI agent: what komando reads it sends to a server (--stdin-file,
-// script FILE, uploads, fs write --from, db --file, cluster -f), and a
+// script FILE, uploads, db --file, cluster -f), and a
 // server can send it back where masking does not see it (base64 of a key).
 // The guard keeps the agent's own tools from the same files, so komando
 // must not be the way around it. A person allows a project secret (.env,

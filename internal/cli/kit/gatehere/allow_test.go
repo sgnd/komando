@@ -17,15 +17,12 @@ func TestMain(m *testing.M) {
 }
 
 // TestRunsOnlyTheTypedCommands pins rule d: in server mode exec and every
-// other shell is refused, and only readings and the typed package and
-// file-read commands run. Mutant: Runs answering true for an
+// other shell is refused, and only the gate's status and the version
+// run. Mutant: Runs answering true for an
 // unknown key, dropping host exec from shells, or copy in runs, turns a
 // line red.
 func TestRunsOnlyTheTypedCommands(t *testing.T) {
 	for _, k := range [][3]string{
-		{"host", "", "logs"},
-		{"host", "file", "cat"}, {"host", "file", "list"}, {"host", "file", "stat"},
-		{"host", "package", "installed"}, {"host", "package", "upgradable"}, {"host", "package", "install"},
 		{"ssh-gate", "", "status"}, {"", "", "version"},
 	} {
 		if ok, why := Runs(k[0], k[1], k[2]); !ok {
@@ -37,11 +34,12 @@ func TestRunsOnlyTheTypedCommands(t *testing.T) {
 		{"credential", "", "run"}:      "shell",
 		{"cluster", "", "raw"}:         "shell",
 		{"cache", "", "raw"}:           "shell",
-		{"host", "docker", "exec"}:     "shell",
-		{"host", "docker", "raw"}:      "shell",
 		{"snippet", "", "exec"}:        "shell",
 		{"database", "", "shell"}:      "shell",
 		{"host", "", "shell"}:          "shell",
+		{"host", "file", "cat"}:        "only", // the fs commands are gone: their keys open nothing
+		{"host", "file", "list"}:       "only",
+		{"host", "file", "stat"}:       "only",
 		{"host", "file", "write"}:      "only",
 		{"host", "file", "mv"}:         "only",
 		{"host", "file", "chmod"}:      "only",
@@ -56,20 +54,6 @@ func TestRunsOnlyTheTypedCommands(t *testing.T) {
 		ok, why := Runs(k[0], k[1], k[2])
 		if ok || !strings.Contains(why, word) {
 			t.Errorf("%v: %v %q, want it refused with %q", k, ok, why, word)
-		}
-	}
-}
-
-// TestTargetIsThisServer pins the target rule: in server mode the only
-// target is this server, written localhost. Mutant: Target accepting any
-// word turns it red.
-func TestTargetIsThisServer(t *testing.T) {
-	if why := Target(ThisServer); why != "" {
-		t.Errorf("%s: %s", ThisServer, why)
-	}
-	for _, w := range []string{"web1", "@web", "all", "u@localhost", "127.0.0.1", "localhost:22", "LOCALHOST", ""} {
-		if Target(w) == "" {
-			t.Errorf("%q: accepted as this server", w)
 		}
 	}
 }

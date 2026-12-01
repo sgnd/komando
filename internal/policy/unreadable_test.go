@@ -46,8 +46,8 @@ func TestNestedTextPastTheReadingLimitIsRefused(t *testing.T) {
 			if hits := Check(cmd, nil); !refusedUnreadable(hits) {
 				t.Errorf("%s under %d levels: hits %v, want the unreadable refusal", k.name, n, hits)
 			}
-			if hits := CheckScript(cmd, nil); !refusedUnreadable(hits) {
-				t.Errorf("%s under %d levels (CheckScript): hits %v, want the unreadable refusal", k.name, n, hits)
+			if hits := Check(cmd, nil); !refusedUnreadable(hits) {
+				t.Errorf("%s under %d levels (Check): hits %v, want the unreadable refusal", k.name, n, hits)
 			}
 		}
 	}
@@ -135,8 +135,8 @@ func TestCommandPastTheWrapperLimitIsRefused(t *testing.T) {
 			if hits := Check(cmd, nil); !refusedUnreadable(hits) {
 				t.Errorf("uptime behind %d of %q: hits %v, want the unreadable refusal", n, w, hits)
 			}
-			if hits := CheckScript(cmd, nil); !refusedUnreadable(hits) {
-				t.Errorf("uptime behind %d of %q (CheckScript): hits %v, want the unreadable refusal", n, w, hits)
+			if hits := Check(cmd, nil); !refusedUnreadable(hits) {
+				t.Errorf("uptime behind %d of %q (Check): hits %v, want the unreadable refusal", n, w, hits)
 			}
 		}
 	}

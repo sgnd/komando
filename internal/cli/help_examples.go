@@ -36,16 +36,6 @@ var examples = map[string]string{
 		"  komando cluster kubernetes tunnel start prod-k8s svc/api 8080:80 --namespace shop\n" +
 		"  komando cluster kubernetes tunnel start prod-k8s deploy/db 15432:5432 --namespace shop",
 	// the groups: the usual journey, in order
-	"komando pkg": "  komando pkg upgradable @web --refresh\n" +
-		"  komando pkg upgrade @web --security --dry-run\n" +
-		"  komando pkg upgrade web1 --dry-run\n" +
-		"  komando pkg install web1 htop jq\n" +
-		"  komando pkg rm web1 telnet",
-	"komando docker": "  komando docker ps web1 --all\n" +
-		"  komando docker logs web1 api --since 10m\n" +
-		"  komando docker restart web1 api\n" +
-		"  komando docker compose web1 --dir /srv/shop -- up -d\n" +
-		"  komando docker prune web1 --dry-run               # what would be freed",
 	"komando config": "  komando config show\n" +
 		"  komando config get default_timeout\n" +
 		"  komando config set default_timeout 10m --dry-run\n" +
@@ -53,11 +43,6 @@ var examples = map[string]string{
 	"komando config vault": "  komando config vault keychain --dry-run\n" +
 		"  komando config vault keychain\n" +
 		"  komando config vault passphrase   # asks for the new passphrase twice, hidden",
-	"komando fs": "  komando fs list web1 /etc/nginx\n" +
-		"  komando fs cat web1 /etc/nginx/nginx.conf\n" +
-		"  komando fs replace web1 /etc/nginx/nginx.conf --old 'worker_connections 512' --new 'worker_connections 1024' --backup --dry-run\n" +
-		"  komando fs replace web1 /etc/nginx/nginx.conf --old 'worker_connections 512' --new 'worker_connections 1024' --backup\n" +
-		"  komando fs restore web1 /etc/nginx/nginx.conf     # undo the edit",
 	"komando group": "  komando group list\n" +
 		"  komando group create web web1,web2 --dry-run\n" +
 		"  komando group create web web1,web2\n" +
@@ -126,33 +111,7 @@ var examples = map[string]string{
 		"  komando agent skill uninstall --dry-run\n" +
 		"  komando agent skill uninstall",
 
-	"komando docker images":  "  komando docker images web1",
-	"komando docker inspect": "  komando docker inspect web1 api",
-	"komando docker logs":    "  komando docker logs web1 api --since 10m\n  komando docker logs web1 api --follow",
-	"komando docker ps":      "  komando docker ps web1\n  komando docker ps @web --all   # stopped containers too",
-	"komando docker pull":    "  komando docker pull web1 nginx:1.27",
-	"komando docker raw":     "  komando docker raw web1 -- network ls",
-	"komando docker restart": "  komando docker restart web1 api worker",
-	"komando docker rm":      "  komando docker rm web1 old-api --dry-run\n  komando docker rm web1 old-api --allow-dangerous",
-	"komando docker start":   "  komando docker start web1 api",
-	"komando docker stats":   "  komando docker stats @web",
-	"komando docker stop":    "  komando docker stop web1 api",
-
 	"komando doctor": "  komando doctor",
-
-	"komando fs cat":   "  komando fs cat web1 /etc/nginx/nginx.conf\n  komando fs cat web1 /var/log/syslog --tail 50",
-	"komando fs chmod": "  komando fs chmod web1 640 /etc/app/config.yml",
-	"komando fs list":  "  komando fs list web1 /var/www\n  komando fs list web1 /etc/nginx --recursive",
-	"komando fs mkdir": "  komando fs mkdir web1 /srv/app/releases",
-	"komando fs mv":    "  komando fs mv web1 /srv/app/current /srv/app/previous",
-	"komando fs rm":    "  komando fs rm web1 /tmp/upload.tar.gz\n  komando fs rm web1 /srv/app/releases/old --recursive --allow-dangerous",
-	"komando fs stat":  "  komando fs stat web1 /etc/nginx/nginx.conf --sha256",
-
-	"komando pkg install":    "  komando pkg install web1 htop jq",
-	"komando pkg installed":  "  komando pkg installed @web nginx openssl",
-	"komando pkg rm":         "  komando pkg rm web1 telnet",
-	"komando pkg update":     "  komando pkg update @web",
-	"komando pkg upgradable": "  komando pkg upgradable @web\n  komando pkg upgradable web1 --refresh",
 
 	"komando version": "  komando version",
 }
@@ -162,12 +121,9 @@ var examples = map[string]string{
 // sets its own Long keeps it.
 var details = map[string]string{
 	"komando export":          "Save servers, conns, VPNs, recipes, your deny rules and settings to a file, to move them to another computer (no passwords).",
-	"komando fs replace":      "Edit a file on a server by exact (or --regex) replacement. It fails when the text is not found, or matches more than once without --all.",
 	"komando guide":           "Playbook for AI agents: workflow, safety rules, recipes (read this first).",
 	"komando host ssh remove": "Remove servers from your list. The servers are not touched, and their pinned host keys stay.",
 	"komando list":            "List servers, conns (databases, caches, queues, storage, clusters and\nregistries) and VPNs together: everything, or what TARGET picks.",
-	"komando logs":            "Read logs from journald (--unit), a file (--file) or a container (--container).",
-	"komando pkg":             "Packages on servers through apt, dnf, yum, apk, zypper or pacman (komando finds which one the server has).",
 	"komando policy check":    "Test whether a shell command would be blocked (exit 6), or rate SQL, Redis or memcached commands with --conn-kind KIND.",
 	"komando snippet":         "Ready-made and saved commands: health, disk, oom, ... plus your own ({{blank}} to fill in).",
 	"komando schema":          "Machine-readable reference of every command, flag, exit code and selector.",

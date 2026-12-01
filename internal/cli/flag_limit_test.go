@@ -10,12 +10,8 @@ import (
 // listToolWords are the list commands whose verb is a tool's own word
 // (S-3.3): each has --limit like every list/ls (S-5.8).
 var listToolWords = map[string]bool{
-	"komando docker ps": true, "komando docker images": true, "komando docker stats": true,
-	"komando pkg installed": true, "komando pkg upgradable": true,
 	"komando queue kafka consumer list": true, "komando queue nats consumer list": true, "komando queue pubsub consumer list": true,
 	"komando audit list": true,
-	// the log readers: the last N lines
-	"komando logs": true, "komando docker logs": true,
 }
 
 // TestStandardListLimit: every list command has --limit (S-5.8), the log
@@ -91,14 +87,5 @@ func TestListLimitTruncated(t *testing.T) {
 	d := mustRun(t, "group", "list", "web", "-n", "1")
 	if m := d["members"].([]any); len(m) != 1 || m[0] != "a1" {
 		t.Errorf("group list web -n 1: %v", d)
-	}
-}
-
-// fs list: -n/--limit keeps its default of 1000; --limit 0 lists
-// everything.
-func TestFsLsLimitSpelling(t *testing.T) {
-	f := fsLsCmd().Flags().Lookup("limit")
-	if f == nil || f.Shorthand != "n" || f.DefValue != "1000" {
-		t.Fatalf("fs list --limit: %+v", f)
 	}
 }

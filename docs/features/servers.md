@@ -25,8 +25,8 @@ web1  host  ok      48ms     ubuntu  yes   -
 ```
 
 Typed alone at your terminal, `komando host ssh add` asks for each part, one
-line at a time: a name, the address, the user, the port, how komando logs
-in, and whether it is production. Any command typed with an argument
+line at a time: a name, the address, the user, the port, how
+komando logs in, and whether it is production. Any command typed with an argument
 missing asks for it the same way (see
 [Running commands](commands.md#at-your-terminal-komando-asks-for-what-is-missing));
 scripts and AI agents get a usage error with an example.
@@ -473,7 +473,7 @@ Who types it, and where:
   and the command (or says the command is hidden), and you type the
   password there. The
   agent never sees it. Every command that connects asks, even one that
-  only looks (`komando test`, `fs ls`). If you press Cancel the command
+  only looks (`komando test`, `komando host ssh exec --read-only`). If you press Cancel the command
   stops with `DECLINED`, and the window stays shut for that server for a
   minute (a rename does not reopen it) (later commands get `DECLINED` at once), so an agent cannot ask
   again and again. With no screen (an SSH session, `KOMANDO_NO_DIALOG=1`,

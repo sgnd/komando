@@ -111,7 +111,7 @@ func targetWindows(cl *call, target string) (bool, error) {
 
 // windowsRunCheck refuses what a Windows server cannot do in exec (and
 // exec --script): there is no sudo and no terminal, and other commands that run
-// through runFleet (logs, pkg, cron, fs rm ...) are sh scripts.
+// through runFleet (logs, pkg, cron ...) are sh scripts.
 func windowsRunCheck(ctx context.Context, name string, hosts []*store.Host, o execOpts) (context.Context, error) {
 	supported := name == "exec"
 	ctx, err := windowsGate(ctx, name, hosts, supported)

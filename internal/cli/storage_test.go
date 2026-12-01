@@ -385,7 +385,7 @@ func TestStorageRmMaxRemove(t *testing.T) {
 	}
 }
 
-// A folder given where a file goes is IS_A_DIRECTORY, as fs cat says it
+// A folder given where a file goes is IS_A_DIRECTORY, as a read of a folder says it
 // (C79): storage download without -r, storage s3 object delete without --prefix. A
 // pattern is a usage error.
 func TestStorageFolderIsADirectory(t *testing.T) {

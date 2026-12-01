@@ -49,6 +49,7 @@ type sessionServer struct {
 	begin int
 	log   string
 	ended bool
+	exit  int // the run's exit code once it ended
 }
 
 var (
@@ -62,7 +63,7 @@ func startSessionServer(t *testing.T, log string, ended bool) *sessionServer {
 	s := &sessionServer{fakeServer: startFakeServer(t), log: log, ended: ended}
 	s.answer = func(cmd string) (string, int) {
 		if out, status, ok := sessionAnswer(cmd, s.log, s.ended, s.begin); ok {
-			return out, status
+			return strings.Replace(out, "\nexit 0\n", "\nexit "+strconv.Itoa(s.exit)+"\n", 1), status
 		}
 		return "direct\n", 0
 	}
@@ -116,6 +117,7 @@ type sessionResult struct {
 			Session  *string `json:"session"`
 			ExitCode int     `json:"exit_code"`
 			Stdout   string  `json:"stdout"`
+			Stderr   string  `json:"stderr"`
 			Cut      bool    `json:"stdout_truncated"`
 			NextFrom *int64  `json:"next_from"`
 			Signal   string  `json:"signal"`
@@ -172,6 +174,45 @@ func TestExecSessionFirstLine(t *testing.T) {
 	}
 	if rt, _ := store.ReadRuntime(); rt.ExecSessions[id] != nil {
 		t.Fatal("the record stayed after a full read")
+	}
+}
+
+// R1: when sudo refuses a run in a session, the result names the next
+// step, as a run without a session does: the sudo credential, or another
+// login user. sudo's words come merged into the session's log. A read
+// with --attach says the same.
+func TestExecSessionNamesTheSudoStep(t *testing.T) {
+	for _, c := range []struct{ log, want string }{
+		{"sudo: a password is required\n", "--sudo-credential dev-sudo"},
+		{"sudo: unable to resolve host abc\nsudo: a password is required\n", "--sudo-credential dev-sudo"},
+		{"Sorry, user deploy may not run sudo on abc.\n", "--user OTHER"},
+	} {
+		srv := startSessionServer(t, c.log, true)
+		srv.exit = 1
+		_, res, _ := runSession(t, "host", "ssh", "exec", "dev", "--read-only", "--sudo", "--", "true")
+		if r := res.Data.Results[0]; r.ExitCode != 1 || r.Stdout != c.log || !strings.Contains(r.Stderr, "[komando] hint: ") || !strings.Contains(r.Stderr, c.want) {
+			t.Errorf("%q: result %+v, want a hint naming %s", c.log, r, c.want)
+		}
+		_, res, _ = runSession(t, "host", "ssh", "exec", "dev", "--attach", attachID)
+		if r := res.Data.Results[0]; !strings.Contains(r.Stderr, c.want) {
+			t.Errorf("%q: --attach result %+v, want a hint naming %s", c.log, r, c.want)
+		}
+	}
+	startSessionServer(t, "sudo: a password is required\n", true) // it ran: no hint
+	_, res, _ := runSession(t, "host", "ssh", "exec", "dev", "--read-only", "--", "true")
+	if r := res.Data.Results[0]; r.Stderr != "" {
+		t.Errorf("exit 0 got a hint: %+v", r)
+	}
+}
+
+// C2: with --pty a terminal sends sudo's words down stdout: the hint reads
+// them there, and goes on stderr as on the other paths.
+func TestExecPtyNamesTheSudoStep(t *testing.T) {
+	srv := startFakeServer(t)
+	srv.answer = func(string) (string, int) { return "sudo: a password is required\r\n", 1 }
+	_, res, _ := runSession(t, "host", "ssh", "exec", "dev", "--read-only", "--pty", "--sudo", "--", "true")
+	if r := res.Data.Results[0]; r.ExitCode != 1 || !strings.Contains(r.Stderr, "[komando] hint: ") || !strings.Contains(r.Stderr, "--sudo-credential dev-sudo") {
+		t.Errorf("result %+v, want a hint naming the sudo credential", r)
 	}
 }
 
@@ -298,7 +339,7 @@ func TestSessionForOneUnixServer(t *testing.T) {
 		{"windows", "exec", []*store.Host{win}, o, false},
 		{"two servers", "exec", []*store.Host{unix, unix}, o, false},
 		{"pty", "exec", []*store.Host{unix}, pty, false},
-		{"not exec", "logs", []*store.Host{unix}, o, false},
+		{"not exec", "fs.cat", []*store.Host{unix}, o, false},
 		{"no session flags", "exec", []*store.Host{unix}, execOpts{}, false},
 	} {
 		if got := sessionFor(nil, tc.cmd, tc.hosts, tc.o, "x") != nil; got != tc.want {

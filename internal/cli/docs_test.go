@@ -53,6 +53,7 @@ func checkRemovedCommands(t *testing.T, source, text string) {
 	t.Helper()
 	forms := removedTypedForms()
 	for n, line := range strings.Split(text, "\n") {
+		line = removedProse.ReplaceAllString(line, "")
 		for _, id := range removedIDs {
 			if forms[id].MatchString(line) {
 				t.Errorf("%s:%d names the removed command %q: %s", source, n+1, id, strings.TrimSpace(line))
@@ -328,7 +329,7 @@ func TestDocsExit6Codes(t *testing.T) {
 var agentDocs = []string{"../../AGENTS.md", "guide.md", "skill.md"}
 
 // C-D04: the agent docs name every command by its primary name (`secret
-// show`, `host rename`, `fs list`, `pkg upgrade --security`, `db dump
+// show`, `host rename`, `db dump
 // --run-on`), never a synonym, a hidden command or a hidden flag, and give
 // a command that hands words to another program its `--`. A synonym keeps
 // working, but an agent copies what it reads.

@@ -53,14 +53,14 @@ messages.
     "summary": { "total": 1, "ok": 0, "failed": 1, "failed_hosts": ["web1"] }
   },
   "error": { "code": "FAILED", "message": "server web1 failed", "hint": "…" },
-  "meta": { "contract": 2, "version": "…", "duration_ms": 211 }
+  "meta": { "contract": 3, "version": "…", "duration_ms": 211 }
 }
 ```
 
 | Field | Meaning |
 |-------|---------|
 | `ok` | `true` only when everything succeeded |
-| `command` | the command's ID: its words joined by dots (`exec`, `db.query`, `fs.list`, `secret.show`). `komando audit list --command` takes the same IDs, and those of v0.17 |
+| `command` | the command's ID: its words joined by dots (`exec`, `db.query`, `copy`, `secret.show`). `komando audit list --command` takes the same IDs, and those of v0.17 |
 | `data` | the result. Commands that run on many servers use `data.results[]` (one per server) and `data.summary`. Each result names its server in `host` (`exec`, `test`, `copy` ...) |
 | `error` | `{code, message, hint}` when `ok` is false. `data` can still be there when servers failed (`PARTIAL_FAILURE`) |
 | `error.suggestion` | for a typo: the name komando thinks you meant (a command, a server, a flag). The hint is then the whole command line with it in place. A word from another tool (`ps`, `kubectl`, `psql`) gets the komando command that does that job. Left out otherwise |
@@ -80,7 +80,7 @@ messages.
 | 5 | the command failed on the server | `FAILED`, `ROLLOUT_FAILED` |
 | 6 | blocked for safety | `POLICY_BLOCKED`, `PROTECTED_TARGET`, `WRITE_REQUIRES_FLAG`, `DECLINED` |
 | 7 | timed out | `TIMEOUT`, `CONNECT_TIMEOUT` (the server did not answer within `--connect-timeout`), `ROLLOUT_TIMEOUT` |
-| 8 | a precondition failed or something is in the way | `NO_MATCH` and `AMBIGUOUS_MATCH` (`fs replace` text not found or not unique), `PORT_IN_USE`, `FILE_TOO_LARGE`, `KEY_EXISTS` |
+| 8 | a precondition failed or something is in the way | `PORT_IN_USE`, `FILE_TOO_LARGE`, `KEY_EXISTS` |
 
 When several servers fail, the exit code is the worst one. The full
 machine-readable reference is `komando schema`.
@@ -94,13 +94,50 @@ and the line komando prints before `shell` and similar commands is in
 
 ## Will my scripts keep working?
 
-Every JSON answer has `meta.contract`. Within a contract, komando only adds
-fields, error codes and exit codes to the JSON envelope; it never renames or
-removes them. Command and flag names are not part of the contract: komando
-is used internally for now, so a renamed command or flag keeps no old name,
-and the changelog lists each one. If the envelope ever has to change,
-`meta.contract` goes up and the
-[changelog](../../CHANGELOG.md) says what changed.
+Every JSON answer has `meta.contract`, and `komando schema` has it as
+`contract`. It is 3 since v0.19.0. Within one contract, komando only adds;
+it never renames or removes:
+
+| Part of the contract | Where it shows |
+|---|---|
+| The fields of the envelope, of `meta` and of `error` | every JSON answer |
+| The field names inside `data` | every JSON answer |
+| Error codes and exit codes | `error.code`, the process exit code, `komando schema` |
+| Command IDs | `command` in every answer, `commands[].path` in `komando schema` |
+| Global flags (`--dry-run`, `-o`, `--allow-dangerous`, …) | `global_flags` in `komando schema` |
+| The field names of `komando schema` itself | `komando schema` |
+
+Not part of it: the flags of a single command (read them from `komando schema`
+each time), text output, and the values in a field. komando is used
+internally for now, so a renamed command or flag keeps no old name, and the
+changelog lists each one.
+
+The rule for the number:
+
+- A release that removes or renames any part of the contract raises
+  `meta.contract` by one. A rename counts: the old name is gone.
+- The number moves only in a minor release (such as v0.19.0), never in a patch.
+- The changelog lists each removed or renamed part under Breaking, with
+  its replacement.
+- A part may go without a new number only when it never worked; the test
+  that holds the number lists it with that reason.
+- A test holds the number against the newest release: what `komando schema`
+  lists, the fields of `meta` and `error`, and the field names inside `data`
+  of the answers the shape test records (about 50 commands). It fails when
+  something the release had is gone and the number did not move, and when
+  the release did not record its own list. The fields inside `data` of the
+  other commands are checked in review
+  ([command standard](../design/command-standard.md)).
+
+A script or app checks `meta.contract` against the number it was written
+for: the same number means everything it reads is still there; a higher one
+means read the changelog first.
+
+| Contract | Since | What changed |
+|---|---|---|
+| 3 | v0.19.0 | the commands `fs`, `pkg`, `docker` and `logs` are gone |
+| 2 | v0.15.0 | one error code each; `error.thing` is gone |
+| 1 | v0.2.0 | the first contract |
 
 ## Reference: `komando schema`
 
@@ -169,12 +206,12 @@ agrees. See [Safety](safety.md#when-you-are-at-the-terminal).
 | `POLICY_BLOCKED` | the command looks destructive | double-check it; at your terminal you type the name of what goes, a script adds `--allow-dangerous` |
 | `PROTECTED_TARGET`, `PROTECTED_TARGET` | a change to something marked protected | at your terminal komando asks; a script adds `--yes` |
 | `SAFETY_SETTING` | a change that turns a seatbelt off | at your terminal komando asks; a script adds `--yes` |
-| `SECRET_DESTINATION` | an AI agent asked to send a secret somewhere new (`{{credential:NAME}}`, `--env K=credential:NAME`, a password on a new address) | tell the user which secret goes where; once they agree, add `--yes` |
+| `SECRET_DESTINATION` | an AI agent asked to send a secret somewhere new (`--env K=credential:NAME`, a password on a new address) | tell the user which secret goes where; once they agree, add `--yes` |
 | `NEEDS_PERSON` | something only a person can do: type a password (`credential password add`, `--ask-password`, a `--login ask` server), log in (`komando test NAME`), set the approval code. An AI agent and a script get it alike | ask the user to run the command in their own terminal; no flag lets a program do it |
 | `DECLINED` | a person answered no to komando's question | nothing was changed; run it again to be asked again |
 | `WRITE_REQUIRES_FLAG` | a database, cache or cluster command that changes data | `--write --dry-run`, then `--write` |
-| `SENSITIVE_FILE` | an AI agent tried to copy a secret file (`.env`, a private key) here | read it with `komando fs cat` (values hidden); a person may allow `--reveal` |
-| `HIDDEN_VALUE` | the text holds `[hidden]` or `[credential:NAME]` | change one line with `fs replace`; set a secret with `{{credential:NAME}}` |
+| `SENSITIVE_FILE` | an AI agent tried to copy a secret file (`.env`, a private key) here | read it with `komando host ssh exec TARGET --read-only -- cat PATH` (values hidden); a person may allow `--reveal` |
+| `HIDDEN_VALUE` | the text holds `[hidden]` or `[credential:NAME]` | change only the lines you need; a person sets a secret |
 | `NO_MATCHING_TARGETS` | the target picked only things this command can't use | follow the hint (for example, use `komando database KIND` for a database) |
 | `TARGET_NOT_FOUND` | a typo in a server, conn or VPN name, whatever the command | the hint suggests the closest match; `komando list` |
 | `TARGET_EMPTY` | a group, tag or pattern picked nothing | `komando list GROUP` shows what it picks |

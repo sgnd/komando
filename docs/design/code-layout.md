@@ -79,7 +79,7 @@ or a listed one is gone.
 | `internal/capability` | the command tree of the next command structure as data: types, providers, areas, verbs, options and tier rows; until the switch, `internal/cli` reads only the keys of its safety tables from it |
 | `internal/ci` | test only: runs the scripts inside the GitHub workflows (the CLA check) |
 | `internal/cli` | every command: flags, safety checks, audit and output |
-| `internal/cli/kit/gatehere` | the rules of ssh-gate's server mode (`--here`): which commands a phone's key may run on the server, the files the gate protects and the files it never reads; pure, the cli hands in the paths and the words |
+| `internal/cli/kit/gatehere` | the rules of ssh-gate's server mode (`--here`): which commands a phone's key may run on the server, the files the gate protects; pure, the cli hands in the paths and the words |
 | `internal/cli/kit/phonekey` | what `credential key install --public-key-file` checks and writes: a phone's public key line behind komando's gate, the facts read from the server, and the scripts that probe and write them; nothing is spliced into a script's text |
 | `internal/cli/kit/term` | what every command prints: terminal column widths, text tables, the line of an empty list, whether the terminal reads escape sequences, reading one answer at the terminal, and the raw-mode screen and the keys of the interactive mode; no cobra, no komando state. Code every command package shares moves into `kit` one part at a time |
 | `internal/cloud` | komando's own clients for cloud and secret-manager APIs |
@@ -193,7 +193,7 @@ a reason; `internal/layout` reads this table.
 | `inv` | looking up and checking names and values in the inventory |
 | `kinds` | what each command does, in one word (reads or changes) |
 | `localtool` | finding a program on this computer |
-| `modules` | the module commands (`logs`, `pkg`) and the runner they share |
+| `modules` | the service property reader (`svc`) |
 | `personal` | hiding personal data from AI agents |
 | `pick` | the lists a question picks from |
 | `platform` | process helpers that differ per operating system |
