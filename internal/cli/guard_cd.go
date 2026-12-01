@@ -117,18 +117,17 @@ func checkShellIn(cl *call, raw, home, cwd string, depth int, outer lineVars) gu
 // outer (for a script a command runs, its view: commandView), with the
 // aliases line makes (this code is read after the alias was made), and
 // redefinedVar when line redefines a command or names a trusted program:
-// any name, or only the functions it may define.
+// any name, or only the functions it may define (also a looked-up one).
 func startVars(line string, outer lineVars) lineVars {
 	vars := maps.Clone(outer)
 	if vars == nil {
 		vars = lineVars{}
 	}
 	vars.aliasesFrom(line, -1)
-	switch {
-	case redefinesAny.MatchString(line) || namesTrusted(line):
+	if redefinesAny.MatchString(line) || namesTrusted(line) {
 		vars[redefinedVar] = nil // any name may run another program
-	case functionShape.MatchString(line) || definesOwnLanguage(line):
-		vars.redefineFunctions(functionNames(line))
+	} else if looked := definedLookups(line); looked != nil || functionShape.MatchString(line) {
+		vars.redefineFunctions(append(functionNames(line), looked...))
 	}
 	return vars
 }

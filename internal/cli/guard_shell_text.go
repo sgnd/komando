@@ -324,15 +324,15 @@ var ownLanguage = map[string]bool{"python": true, "python2": true, "python3": tr
 
 // ownLanguageLookup says whether the program word prog is a lookup by
 // command -v or which of a bare ownLanguage name (lookedUp) on a line that
-// may not have changed what that name runs: the guard's note that it
-// redefines commands (redefinedVar: an alias, hash, PATH, eval, source, or
-// a function of that name) is not there, nor an alias (aliasVar) or code
-// that can set anything (anyVar). Then it is that program, and its -c, -e
-// or -r text is its own.
+// may not have changed what that name runs: the guard's note that it may
+// have (redefinedVar, for any name or for that one) is not there, nor an
+// alias (aliasVar), code that can set anything (anyVar) or a commandVar
+// the model saw set. Then it is that program, and its -c, -e or -r text is
+// its own.
 func (v lineVars) ownLanguageLookup(prog string) bool {
 	name, ok := lookedUp(prog)
 	names, redefined := v[redefinedVar]
-	return ok && ownLanguage[name] && !(redefined && (names == nil || slices.Contains(names, name))) && !hasNote(v, aliasVar) && !hasNote(v, anyVar)
+	return ok && ownLanguage[name] && !(redefined && (names == nil || slices.Contains(names, name))) && !hasNote(v, aliasVar) && !hasNote(v, anyVar) && !v.setsCommandVars()
 }
 
 // lookedUp is the name of the program a word made of one lookup names
@@ -574,6 +574,9 @@ var posixKeeps = map[string]bool{":": true, ".": true, "eval": true, "exec": tru
 // output starts: seg ends at NAME=.
 func (v lineVars) learn(cl *call, line, seg string, end int, home, cwd string, words []string) {
 	prog, args := program(words)
+	if v.runsRedefining(cl, prog, args, home, cwd) {
+		v[redefinedVar] = nil
+	}
 	after := line[min(end, len(line)):]
 	cut := strings.HasPrefix(after, "$(") || strings.HasPrefix(after, "`")
 	sure := surelyRuns(line, end-len(seg), end)
@@ -654,8 +657,11 @@ func (v lineVars) learn(cl *call, line, seg string, end int, home, cwd string, w
 		}
 	default:
 		for _, w := range setNames(prog, args) {
-			if n := setName(w); n != "" {
+			switch n := setName(w); {
+			case n != "":
 				v.set(cl, n, nil, false, false, home, cwd)
+			case strings.ContainsAny(w, "$`"):
+				v.forget() // let "$N=1": the name is a value, so any variable may be set
 			}
 		}
 	}
@@ -689,12 +695,6 @@ func (v lineVars) learnOwn(cl *call, words []string, prog, home, cwd string, ass
 			}
 		}
 	}
-}
-
-// hasNote says whether the line holds the guard's note key.
-func hasNote(v lineVars, key string) bool {
-	_, ok := v[key]
-	return ok
 }
 
 // declare is learn for export, local, declare, readonly, typeset and

@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"maps"
 	"regexp"
 	"slices"
 	"strings"
@@ -325,38 +326,52 @@ func segWordSpans(seg string) (words, redirects [][2]int) {
 // function name anywhere, as eval may build one there. A copy that defines
 // nothing only makes the check refuse more.
 func definesFunction(line, name string) bool {
-	if strings.Contains(line, name+"()") || strings.Contains(line, "function "+name) {
-		return true
-	}
-	return slices.Contains(functionNames(line), name)
+	return definesIn(line, nil, name) || slices.Contains(functionNames(line), name)
+}
+
+// definesIn is definesFunction with the functionNames of line read once.
+func definesIn(line string, names []string, name string) bool {
+	return strings.Contains(line, name+"()") || strings.Contains(line, "function "+name) || slices.Contains(names, name)
 }
 
 // functionNames are the names line may define functions under, as the
-// shell reads a definition (definesFunction).
+// shell reads a definition (definesFunction): every word before ( ) (zsh's
+// f g () defines both; a word that starts with - ends them, as in
+// python3 -c 'main()'), the word after function, and NAME of a value
+// BASH_FUNC_NAME%%=() {...}, which a bash the line starts takes as a
+// function.
 func functionNames(line string) []string {
 	var out []string
 	for _, m := range functionDef.FindAllStringSubmatch(line, -1) {
-		out = append(out, unquoted.Replace(m[1]+m[2]))
+		for _, w := range strings.Fields(m[1] + " " + m[2]) {
+			w = unquoted.Replace(w)
+			if f, ok := strings.CutPrefix(w, "BASH_FUNC_"); ok {
+				w = strings.TrimSuffix(f, "%%=")
+			}
+			out = append(out, w)
+		}
 	}
 	return out
 }
 
-// definesOwnLanguage says whether line, which looks a program up, may
-// define a function named as an ownLanguage program (definesFunction, also
-// a quoted or escaped name, which functionShape does not read).
-func definesOwnLanguage(line string) bool {
+// definedLookups are the ownLanguage programs and lookupTools line may
+// define functions under (definesFunction, also a quoted or escaped name,
+// which functionShape does not read), when it looks a program up.
+func definedLookups(line string) []string {
 	if !strings.Contains(line, "command") && !strings.Contains(line, "which") {
-		return false // no lookup on the line for the function to stand in for
+		return nil // no lookup on the line for the function to stand in for
 	}
-	for n := range ownLanguage {
-		if definesFunction(line, n) {
-			return true
+	var out []string
+	names := functionNames(line)
+	for _, n := range append(slices.Sorted(maps.Keys(ownLanguage)), lookupTools...) {
+		if definesIn(line, names, n) {
+			out = append(out, n)
 		}
 	}
-	return false
+	return out
 }
 
 var (
-	functionDef = regexp.MustCompile(`([^\s;&|()<>` + "`" + `]+)[ \t]*\([ \t]*\)|\bfunction[ \t]+([^\s;&|()<>{` + "`" + `]+)`)
+	functionDef = regexp.MustCompile(`((?:[^\s;&|()<>` + "`" + `-][^\s;&|()<>` + "`" + `]*[ \t]+)*[^\s;&|()<>` + "`" + `]+)[ \t]*\([ \t]*\)|\bfunction[ \t]+([^\s;&|()<>{` + "`" + `]+)`)
 	unquoted    = strings.NewReplacer(`\`, "", `'`, "", `"`, "")
 )

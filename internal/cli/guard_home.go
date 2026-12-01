@@ -560,11 +560,17 @@ func varIn(w string, names []string, unknown string) (string, bool) {
 
 // setNames are the variable names a shell builtin that sets variables is
 // given: read's and mapfile's names (not their flags' values), printf -v
-// NAME and zsh's print -v NAME, getopts' NAME, and for's and select's loop
-// variable.
+// NAME and zsh's print -v NAME, getopts' NAME, for's and select's loop
+// variable, and the NAME each expression of let assigns.
 func setNames(builtin string, args []string) []string {
 	var names []string
 	switch builtin {
+	case "let":
+		for _, a := range args {
+			if m := letAssign.FindStringSubmatch(a); m != nil {
+				names = append(names, m[1])
+			}
+		}
 	case "for", "select":
 		if len(args) > 0 {
 			names = append(names, args[0])
@@ -617,6 +623,11 @@ func setNames(builtin string, args []string) []string {
 	}
 	return names
 }
+
+// letAssign is an expression of let that assigns NAME: NAME=1,
+// 'NAME = 1', NAME+=1, NAME[i]=1, also a NAME the shell reads from a
+// value ("$N=1").
+var letAssign = regexp.MustCompile(`^\s*([^\s=+*/%^&|<>!\[-]+)\s*(\[[^\]]*\])?\s*([-+*/%^&|]|<<|>>)?=([^=]|$)`)
 
 // envLongOption is the GNU env option w names: GNU takes any unambiguous
 // start of a long option (--uns, --ignore-env). An ambiguous start that

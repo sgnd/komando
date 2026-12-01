@@ -189,9 +189,9 @@ func nextDir(cl *call, args []string, home, cwd string) string {
 // lineVars are the values the variables a shell line sets may have for its
 // later commands. A name whose value the guard cannot know (read NAME,
 // NAME=$(command)) maps to nil. redefinedVar, anyVar and aliasVar are keys
-// no variable has: the line can change what a command name runs
-// (redefinesAny: nil; or functionShape: the names it may define as
-// functions), it ran code that can set any variable (eval, source, a trap,
+// no variable has: the line can change what a command name runs (nil: any
+// name; or the names it may define as functions: redefineFunctions), it
+// ran code that can set any variable (eval, source, a trap,
 // a name reference), and a command name may be an alias, so the program of
 // a command is not known. aliasFrom holds where the line made an alias:
 // the shell reads a line whole before it runs it, so the alias counts from
@@ -217,13 +217,88 @@ const (
 	cdHomeVar = "\x00cd-home"
 )
 
+// redefiningCommands change what a command name runs: the line's
+// redefinedVar note holds for any name when its text has one
+// (redefinesAny) and when a command runs one (runsRedefining). zsh's
+// emulate -c runs its text as eval does.
+var redefiningCommands = []string{"alias", "unalias", "hash", "rehash", "enable", "disable", "eval", "source", "function", "functions", "autoload", "zmodload", "emulate"}
+
+// redefinesAny finds what can make a command's output other than the one
+// outputValue proves, under any name: a redefiningCommand or . as a
+// command (after a separator, a keyword or a command word such as command
+// or builtin), and PATH, path or TMPDIR set (also in (( )) arithmetic),
+// unset or declared; functionShape a function NAME(), which redefines that
+// name only. The same words as text or as a value read ($TMPDIR, find .,
+// source-parser.ts) change nothing.
+var (
+	redefinesAny = regexp.MustCompile(`(^|[;&|\n(){}\x60!]|\b(then|do|else|elif|if|while|until|time|command|builtin|exec|coproc|nocorrect|noglob)\s)\s*(` + strings.Join(redefiningCommands, "|") + `)([\s;&|)}]|$)` +
+		`|(^|[;&|\n({]|\b(then|do|else|elif|if|while|until|time|command|builtin|exec)\s)[ \t]*\.(\s|$)` +
+		`|(^|[\s;&|(])(PATH|path|TMPDIR)\+?=` +
+		`|\(\([^)]*\b(PATH|path|TMPDIR)\s*([-+*/%^&|]|<<|>>)?=([^=]|$)` +
+		`|\b(unset|export|readonly|declare|typeset|local)\b[^;&|\n]*\b(PATH|path|TMPDIR)\b`)
+	functionShape = regexp.MustCompile(`(^|[;&|\n{(])\s*[A-Za-z0-9_.:-]+\s*\(\s*\)`)
+)
+
+// commandVars name programs by their value: PATH and zsh's path, and the
+// tables of functions, aliases and commands (zsh's functions[NAME]=, bash's
+// BASH_CMDS[NAME]=).
+var commandVars = []string{"PATH", "path", "BASH_CMDS", "BASH_ALIASES", "commands", "functions", "aliases", "galiases", "saliases"}
+
+// setsCommandVars says whether the line set a commandVar where the model
+// follows it (read PATH, for PATH in, printf -v, let, ${PATH::=...},
+// zsh's path[1,0]=), so a name may run another program from there on.
+func (v lineVars) setsCommandVars() bool {
+	return slices.ContainsFunc(commandVars, func(n string) bool { return hasNote(v, n) })
+}
+
+// lookupTools are the functions under whose names every lookup on the line
+// may name another program: the lookups themselves, and the function a
+// shell runs for a name it does not find ("$(command -v python3)" is
+// empty when python3 is missing).
+var lookupTools = []string{"command", "which", "command_not_found_handle", "command_not_found_handler"}
+
 // redefineFunctions notes that the line may define functions under names,
-// and so run another program under them, unless the note already holds
-// for any name.
+// and so run another program under them: for any name when one is a
+// lookupTool or the note already holds for any name.
 func (v lineVars) redefineFunctions(names []string) {
-	if old, ok := v[redefinedVar]; !ok || old != nil {
+	switch old, ok := v[redefinedVar]; {
+	case ok && old == nil:
+	case slices.ContainsFunc(names, func(n string) bool { return slices.Contains(lookupTools, n) }):
+		v[redefinedVar] = nil
+	default:
 		v[redefinedVar] = append(append([]string{}, old...), names...)
 	}
+}
+
+// runsRedefining says whether a command with the program word prog and
+// the words args runs a redefiningCommand or .: as the shell reads the
+// word (\hash, 'hash'), by the values the guard knows it has (X=hash; $X;
+// an empty one runs the next word), or by a lookup ("$(command -v hash)").
+// A value the guard cannot know is taken for none, as learn takes it for
+// no eval.
+func (v lineVars) runsRedefining(cl *call, prog string, args []string, home, cwd string) bool {
+	names := []string{prog}
+	if strings.ContainsAny(prog, "$`") || strings.Contains(prog, unknownOutput) {
+		vals, known := v.expand(cl, prog, home, cwd)
+		if name, ok := lookedUp(prog); ok {
+			vals, known = []string{name}, true
+		}
+		names = names[:0]
+		for _, x := range vals {
+			if f := strings.Fields(x); len(f) > 0 {
+				names = append(names, f[0])
+			} else if known && len(args) > 0 && v.runsRedefining(cl, args[0], args[1:], home, cwd) {
+				return true
+			}
+		}
+	}
+	return slices.ContainsFunc(names, func(n string) bool { return n == "." || slices.Contains(redefiningCommands, n) })
+}
+
+// hasNote says whether the line holds the guard's note key.
+func hasNote(v lineVars, key string) bool {
+	_, ok := v[key]
+	return ok
 }
 
 // aliasAt notes that the command of a line that ends at end can make a
