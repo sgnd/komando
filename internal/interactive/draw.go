@@ -188,20 +188,8 @@ func Draw(l *List, s Style) []string {
 		}
 	}
 	shown := l.Shown()
+	labelW, prefixW, numbered, numW := l.columns(shown, w)
 	page := shown[min(l.top, len(shown)):min(l.top+l.page, len(shown))]
-	labelW := 0
-	for _, r := range shown {
-		labelW = max(labelW, term.DisplayWidth(term.CleanText(r.shown())))
-	}
-	// the rows are numbered until something is typed: from then on a digit is
-	// search text, so no number is drawn that a digit would not reach
-	numbered := (l.Numbered || l.Digits) && l.search == "" && !l.searching
-	numW, prefixW := 0, 2 // the digits of the largest number; the columns before the label
-	if numbered {
-		numW = len(fmt.Sprint(len(shown)))
-		prefixW += numW + 2 // the number, its dot and a space
-	}
-	labelW = min(labelW, max(1, (w-prefixW-2)/2))
 	for i, r := range page {
 		mark, on := "  ", l.top+i == l.cur
 		if on {
@@ -212,10 +200,14 @@ func Draw(l *List, s Style) []string {
 		}
 		label := term.TruncateWidth(term.CleanText(r.shown()), labelW)
 		head := mark + label
-		pad, detail := "", term.CleanText(r.Detail)
-		if detail != "" {
+		pad := ""
+		parts := l.detailParts(r, w-prefixW-labelW-2)
+		if len(parts) > 0 {
 			pad = strings.Repeat(" ", labelW-term.DisplayWidth(label)+2)
-			detail = term.TruncateWidth(detail, max(0, w-term.DisplayWidth(head)-term.DisplayWidth(pad)))
+		}
+		detail := ""
+		if len(parts) > 0 {
+			detail = parts[0]
 		}
 		line := head
 		if on { // the arrow and the number in colour, the name in bold
@@ -226,6 +218,9 @@ func Draw(l *List, s Style) []string {
 			line += "  " + tag
 		}
 		lines = append(lines, line)
+		for _, part := range parts[min(1, len(parts)):] { // the rest of a wrapped detail, under the first line
+			lines = append(lines, strings.Repeat(" ", prefixW+labelW+2)+part)
+		}
 	}
 	if under := l.under(len(shown)); under != "" {
 		lines = append(lines, term.TruncateWidth(under, w))
@@ -234,6 +229,42 @@ func Draw(l *List, s Style) []string {
 		lines = append(lines, "") // the keys stand apart from the rows
 	}
 	return append(lines, l.keys(w, len(shown)))
+}
+
+// columns are the columns of the rows at width w: the width of the label
+// column, the columns before the label (the arrow and the number), whether
+// the rows are numbered and the digits of the largest number.
+func (l *List) columns(shown []Row, w int) (labelW, prefixW int, numbered bool, numW int) {
+	for _, r := range shown {
+		labelW = max(labelW, term.DisplayWidth(term.CleanText(r.shown())))
+	}
+	// the rows are numbered until something is typed: from then on a digit is
+	// search text, so no number is drawn that a digit would not reach
+	numbered = (l.Numbered || l.Digits) && l.search == "" && !l.searching
+	prefixW = 2 // the arrow and a space
+	if numbered {
+		numW = len(fmt.Sprint(len(shown)))
+		prefixW += numW + 2 // the number, its dot and a space
+	}
+	return min(labelW, max(1, (w-prefixW-2)/2)), prefixW, numbered, numW
+}
+
+// detailParts is the detail of a row in lines of at most dw columns: a
+// menu's is one line, cut at dw; a pick list's wraps at spaces, so what it
+// says is never cut off.
+func (l *List) detailParts(r Row, dw int) []string {
+	detail := strings.TrimSpace(term.CleanText(r.Detail))
+	switch {
+	case detail == "":
+		return nil
+	case l.Numbered:
+		return []string{term.TruncateWidth(detail, max(0, dw))}
+	}
+	parts := hardWrap(detail, max(1, dw))
+	for i := range parts {
+		parts[i] = strings.TrimRight(parts[i], " ")
+	}
+	return parts
 }
 
 // shown is the label as it is drawn: the words of a path with › between
@@ -395,11 +426,15 @@ func (f *Form) activeLines(s Style, w int) []string {
 		return Draw(f.more, s)
 	}
 	if l := f.list(); l != nil {
-		drawn := Draw(l, s)
-		if f.problem != "" { // why the row was refused, above the keys; the list stays
-			drawn = append(drawn[:len(drawn)-1:len(drawn)-1], term.TruncateWidth("  ! "+f.problem, w), drawn[len(drawn)-1])
+		problem := problemLines(f.problem, w)
+		if len(problem) > 0 && f.h > 0 { // the rows give way to the refusal, whole
+			shorter := *l
+			shorter.Resize(f.w, f.h-2-len(problem))
+			l = &shorter
 		}
-		return drawn
+		drawn := Draw(l, s)
+		// why the row was refused, above the keys; the list stays
+		return append(drawn[:len(drawn)-1:len(drawn)-1], append(problem, drawn[len(drawn)-1])...)
 	}
 	var lines []string
 	x, t := f.Field(), f.Text()
@@ -425,18 +460,35 @@ func (f *Form) activeLines(s Style, w int) []string {
 			lines = append(lines, "  "+h)
 		}
 	}
-	if f.problem != "" { // one short line: what is allowed, and the example
-		p := "  ! " + f.problem
+	if f.problem != "" { // what is allowed, and the example, on as many lines as it takes
+		p := f.problem
 		if x.Example != "" && !strings.Contains(f.problem, x.Example) {
 			p += ", like " + x.Example
 		}
-		lines = append(lines, term.TruncateWidth(p, w))
+		lines = append(lines, problemLines(p, w)...)
 	}
 	esc := "Esc back"
 	if t != "" {
 		esc = "Esc clear"
 	}
 	return append(lines, keyLine(w, "Enter next", esc, "Tab skip", "? help", "Ctrl-C quit"))
+}
+
+// problemLines is why an answer was refused, from "  ! ", wrapped to the
+// window with the next lines under the words, never cut. "" gives none.
+func problemLines(problem string, w int) []string {
+	if problem == "" {
+		return nil
+	}
+	var lines []string
+	for i, part := range hardWrap(strings.Join(strings.Fields(term.CleanText(problem)), " "), max(1, w-4)) {
+		prefix := "    "
+		if i == 0 {
+			prefix = "  ! "
+		}
+		lines = append(lines, prefix+strings.TrimRight(part, " "))
+	}
+	return lines
 }
 
 // DrawReview is the review as lines: the question, each whole line with a

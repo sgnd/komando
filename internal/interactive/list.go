@@ -104,7 +104,8 @@ type List struct {
 	help      bool // the help line is shown
 	cur       int  // the highlighted row, in Shown
 	top       int  // the first row of the page, in Shown
-	page      int  // rows on a page
+	page      int  // rows on the page that starts at top
+	budget    int  // lines the rows have, when the window's height is known (fit); 0 is no limit
 	num       int  // the number being typed on a numbered list
 }
 
@@ -134,7 +135,7 @@ func (l *List) Resize(width, height int) {
 func (l *List) fit() {
 	l.noBanner = false
 	if l.height <= 0 {
-		l.page = MaxRows
+		l.budget = 0
 		l.scroll()
 		return
 	}
@@ -146,8 +147,32 @@ func (l *List) fit() {
 			page, l.noBanner = alone, true
 		}
 	}
-	l.page = max(1, min(MaxRows, page))
+	l.budget = max(1, page)
 	l.scroll()
+}
+
+// pageAt is how many rows the page that starts at top holds: at most
+// MaxRows, and as many as fit in the lines the rows have, a row that wraps
+// counting each of its lines; one at least.
+func (l *List) pageAt(top int) int {
+	if l.budget <= 0 {
+		return MaxRows
+	}
+	if l.Numbered { // one line a row: no detail wraps
+		return max(1, min(MaxRows, l.budget))
+	}
+	shown := l.Shown()
+	w := l.wide()
+	labelW, prefixW, _, _ := l.columns(shown, w)
+	used, n := 0, 0
+	for i := top; i < len(shown) && n < MaxRows; i++ {
+		lines := max(1, len(l.detailParts(shown[i], w-prefixW-labelW-2)))
+		if n > 0 && used+lines > l.budget {
+			break
+		}
+		used, n = used+lines, n+1
+	}
+	return max(1, n)
 }
 
 // otherLines is the lines of the screen that are neither rows nor banner:
@@ -342,12 +367,14 @@ func (l *List) move(d, n int) {
 	l.scroll()
 }
 
-// scroll keeps the highlighted row on the page.
+// scroll keeps the highlighted row on the page, and sets how many rows the
+// page holds.
 func (l *List) scroll() {
 	if l.cur < l.top {
 		l.top = l.cur
 	}
-	if l.cur >= l.top+l.page {
-		l.top = l.cur - l.page + 1
+	for l.cur >= l.top+l.pageAt(l.top) {
+		l.top++
 	}
+	l.page = l.pageAt(l.top)
 }
