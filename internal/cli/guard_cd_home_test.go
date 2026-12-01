@@ -532,3 +532,15 @@ func TestGuardCdWithOnlyOptionsGoesHome(t *testing.T) {
 	}, true)
 	checkCdHomeLines(t, []string{"cd -q && cat file.txt", "cd -LP && cat file.txt"}, false)
 }
+
+// A long option the guard has no value for (--count, --line-number) is a
+// flag: the word after it is still a file the reader opens, in a folder the
+// guard cannot know a protected one. Run in a temp folder (2026-12-01):
+// macOS grep and rg read config with -e. --count config.
+func TestGuardReadFromALostFolderAfterALongFlag(t *testing.T) {
+	checkCdHomeRefused(t, []string{
+		"cd \"$X\" && grep -e. --count config",
+		"cd \"$X\" && grep -e. --line-number state.json",
+		"cd \"$X\" && rg -e. --count config",
+	})
+}
