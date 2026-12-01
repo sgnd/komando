@@ -10,6 +10,9 @@ type Review struct {
 	tier  string
 	h     int // the window's rows, once Resize said it; 0: not known
 	top   int // the first line shown of a line too tall for the window
+	// More says the command has more options still to ask: O on the review
+	// asks them (the key line says so). Set by whoever made the review.
+	More bool
 }
 
 // Resize says how many rows the window has: a review taller than that
@@ -22,14 +25,18 @@ func (r *Review) Resize(_, height int) { r.h = height }
 // ("This changes something."); "" says nothing.
 func NewReview(tier string, lines ...string) *Review { return &Review{lines: lines, tier: tier} }
 
-// Key applies one key: Enter runs the line, Esc goes back to the form,
-// Ctrl-C quits.
+// Key applies one key: Enter runs the line, Esc goes back to the form, O
+// asks the more options (More), Ctrl-C quits.
 func (r *Review) Key(k term.Key) Result {
 	switch k.Kind {
 	case term.KeyEnter:
 		return Take
 	case term.KeyEsc:
 		return Back
+	case term.KeyRune:
+		if r.More && (k.Rune == 'o' || k.Rune == 'O') {
+			return More
+		}
 	case term.KeyInterrupt:
 		return Quit
 	case term.KeyDown, term.KeyPageDown:

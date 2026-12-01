@@ -163,7 +163,7 @@ var screenMin = kitterm.ScreenOptions{MinWidth: 60, MinHeight: 12, Idle: promptI
 // form's lines (the add, then the test) run here once the screen is gone,
 // as promptAdd runs them, and end with fillDone.
 func interactiveStart(cl *call, args []string) ([]string, error) {
-	cl.askedScreen, cl.screenReviewed = false, false
+	cl.askedScreen, cl.screenReviewed, cl.screenLeft = false, false, nil
 	in, file := cl.stdin.(*os.File)
 	if !file || !screenGate(interactiveEnabled(), cl.terminal, stdoutIsTerminal(cl), cl.caller().Kind == engine.Person,
 		cl.getenv("CI"), cl.getenv("TERM"), outputFlag(cl), runtime.GOOS == "windows", args) {
@@ -175,6 +175,14 @@ func interactiveStart(cl *call, args []string) ([]string, error) {
 	forms := &screenForms{cl: cl}
 	o := interactive.Options{Color: colorOK(cl), Banner: screenBanner, Text: interactiveText(cl), Groups: screenGroups(),
 		Outside: menuOutside, Form: interactiveForm(forms)}
+	if place, ok := cl.screenResume.(*interactive.Place); ok && len(args) == 0 { // back from a command: where the person left the menu
+		o.Place = place
+	}
+	cl.screenResume = nil // a place is used once
+	o.OnTake = func(p interactive.Place) { cl.screenLeft = &p }
+	if st := forms.state(); st != nil && savedNothing(st) && len(args) == 0 {
+		o.Note = screenFirstRun
+	}
 	if len(args) != 0 { // a typed command: its form, when something is missing
 		spec, ok := interactiveTyped(forms, args)
 		if !ok {
@@ -208,6 +216,49 @@ func interactiveStart(cl *call, args []string) ([]string, error) {
 	cl.args = append([]string{cl.args[0]}, words...) // what the audit and the approval window name
 	fmt.Fprintln(promptW(cl), "$ komando "+screenShown(words))
 	return words, nil
+}
+
+// screenFirstRun is the line under the groups of the first screen while
+// nothing is saved yet.
+const screenFirstRun = "Nothing saved yet: open Servers to add your first server, or press / to search."
+
+// savedNothing says the data folder holds nothing a person saved: no server,
+// service, VPN, key or recipe.
+func savedNothing(st *store.State) bool {
+	return len(st.Hosts)+len(st.Conns)+len(st.Vpns)+len(st.Keys)+len(st.Snippets) == 0
+}
+
+// screenReturnLine is the line under the output of a command that was started
+// from the menu: Enter goes back to it.
+const screenReturnLine = "Enter back to the menu | Q quit"
+
+// menuReturn, after a command that was started from the menu has ended (its
+// output is on the screen), says so in one line and waits for a key: Enter
+// says the person goes back to the menu (true); Q, Esc, Ctrl-C and a closed
+// or idle terminal end the program (false). A command that was typed, or a
+// menu that was left, has no place to go back to and ends as it always did.
+func menuReturn(cl *call) bool {
+	in, file := cl.stdin.(*os.File)
+	if _, ok := cl.screenLeft.(*interactive.Place); !ok || !file {
+		return false
+	}
+	fmt.Fprintln(promptW(cl), screenReturnLine)
+	scr, restore, err := openScreen(in, cl.out.Err, screenMin)
+	if err != nil {
+		return false
+	}
+	defer restore()
+	for {
+		k, err := scr.ReadKey()
+		switch {
+		case err != nil:
+			return false
+		case k.Kind == kitterm.KeyEnter:
+			return true
+		case k.Kind == kitterm.KeyEsc, k.Kind == kitterm.KeyInterrupt, k.Kind == kitterm.KeyRune && (k.Rune == 'q' || k.Rune == 'Q'):
+			return false
+		}
+	}
 }
 
 // interactiveForm is the form of each command for the menu: its own
@@ -287,7 +338,7 @@ func fillStop(cl *call, err error) int {
 	if errors.As(err, &done) {
 		return done.code
 	}
-	cl.out.Format = "text"
+	cl.out.Format, cl.screenLeft = "text", nil // a stop ends the run: no menu again
 	return cl.out.Fail("komando", promptStopped(err))
 }
 
@@ -340,6 +391,72 @@ func menuGroupOf(word string) string {
 		if slices.Contains(g.words, word) {
 			return g.id
 		}
+	}
+	return ""
+}
+
+// screenEmpty makes the list of an argument that picks saved things say so
+// when there is none: it has no row at all, and offers adding one.
+func screenEmpty(x *interactive.Field, q formQ, leaf capability.Leaf) {
+	if x.Rows == nil || q.pick == "" || !strings.HasPrefix(q.key, "arg") {
+		return
+	}
+	text, add, ok := emptyOffer(q.pick, leaf)
+	if !ok {
+		return
+	}
+	rows := x.Rows
+	x.Rows = func(a interactive.Answers) []interactive.Row {
+		list := rows(a)
+		if slices.ContainsFunc(list, func(r interactive.Row) bool {
+			return r.Value != "all" && !strings.HasPrefix(r.Value, "@") && r.Value != ""
+		}) {
+			return list
+		}
+		return nil // only all, groups of nothing, or no row: nothing is saved
+	}
+	x.Empty = &interactive.Empty{Text: text, Path: add}
+}
+
+// screenOwnList says in words what a line does when the capability table
+// knows it only changes komando's own list (a server, service or VPN saved,
+// changed, renamed or taken off): "Saves web1 in komando's list. Nothing
+// changes on the server." "" when it does not know.
+func screenOwnList(words []string) string {
+	var leaf capability.Leaf
+	n := 0
+	for i := min(len(words), 4); i > 0 && n == 0; i-- {
+		if l, ok := leafAt(words[:i]); ok {
+			leaf, n = l, i
+		}
+	}
+	if n == 0 || !capability.OwnList(leaf.Key) {
+		return ""
+	}
+	var args []string
+	for _, w := range words[n:] {
+		if w == "--" {
+			break
+		}
+		if !strings.HasPrefix(w, "-") {
+			args = append(args, w)
+		}
+	}
+	if len(args) == 0 {
+		return ""
+	}
+	const tail = " in komando's list. Nothing changes on the server."
+	switch leaf.Verb {
+	case "add":
+		return "Saves " + args[0] + tail
+	case "edit":
+		return "Changes " + args[0] + tail
+	case "rename":
+		if len(args) > 1 {
+			return "Renames " + args[0] + " to " + args[1] + tail
+		}
+	case "remove":
+		return "Takes " + args[0] + " off komando's list. Nothing changes on the server."
 	}
 	return ""
 }

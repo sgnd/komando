@@ -97,7 +97,7 @@ Enter run | Esc back to the form | Ctrl-C quit
 ### group create form w80-plain
 komando group create
 Group, like web:
-Enter next | Esc back | Tab skip | ? help | Ctrl-C quit
+Enter next | Esc back | ? help | Ctrl-C quit
 ### group create review w80-plain
 Run this?
   $ komando group create web web1
@@ -106,7 +106,7 @@ Enter run | Esc back to the form | Ctrl-C quit
 ### group create form w80-color
 komando group create
 Group, like web:
-Enter next | Esc back | Tab skip | ? help | Ctrl-C quit
+Enter next | Esc back | ? help | Ctrl-C quit
 ### group create review w80-color
 Run this?
   $ komando group create web web1
@@ -115,7 +115,7 @@ Enter run | Esc back to the form | Ctrl-C quit
 ### group create form w120-plain
 komando group create
 Group, like web:
-Enter next | Esc back | Tab skip | ? help | Ctrl-C quit
+Enter next | Esc back | ? help | Ctrl-C quit
 ### group create review w120-plain
 Run this?
   $ komando group create web web1
@@ -124,7 +124,7 @@ Enter run | Esc back to the form | Ctrl-C quit
 ### group create form w120-color
 komando group create
 Group, like web:
-Enter next | Esc back | Tab skip | ? help | Ctrl-C quit
+Enter next | Esc back | ? help | Ctrl-C quit
 ### group create review w120-color
 Run this?
   $ komando group create web web1
@@ -133,40 +133,40 @@ Enter run | Esc back to the form | Ctrl-C quit
 ### host ssh add form w80-plain
 komando host ssh add
 Name, like web1:
-Enter next | Esc back | Tab skip | ? help | Ctrl-C quit
+Enter next | Esc back | ? help | Ctrl-C quit
 ### host ssh add review w80-plain
 Run this?
   $ komando host ssh add web2 deploy@10.0.0.7 --protected
   $ komando test web2
-  This changes something.
+  Saves web2 in komando's list. Nothing changes on the server.
 Enter run | Esc back to the form | Ctrl-C quit
 ### host ssh add form w80-color
 komando host ssh add
 Name, like web1:
-Enter next | Esc back | Tab skip | ? help | Ctrl-C quit
+Enter next | Esc back | ? help | Ctrl-C quit
 ### host ssh add review w80-color
 Run this?
   $ komando host ssh add web2 deploy@10.0.0.7 --protected
   $ komando test web2
-  This changes something.
+  Saves web2 in komando's list. Nothing changes on the server.
 Enter run | Esc back to the form | Ctrl-C quit
 ### host ssh add form w120-plain
 komando host ssh add
 Name, like web1:
-Enter next | Esc back | Tab skip | ? help | Ctrl-C quit
+Enter next | Esc back | ? help | Ctrl-C quit
 ### host ssh add review w120-plain
 Run this?
   $ komando host ssh add web2 deploy@10.0.0.7 --protected
   $ komando test web2
-  This changes something.
+  Saves web2 in komando's list. Nothing changes on the server.
 Enter run | Esc back to the form | Ctrl-C quit
 ### host ssh add form w120-color
 komando host ssh add
 Name, like web1:
-Enter next | Esc back | Tab skip | ? help | Ctrl-C quit
+Enter next | Esc back | ? help | Ctrl-C quit
 ### host ssh add review w120-color
 Run this?
   $ komando host ssh add web2 deploy@10.0.0.7 --protected
   $ komando test web2
-  This changes something.
+  Saves web2 in komando's list. Nothing changes on the server.
 Enter run | Esc back to the form | Ctrl-C quit

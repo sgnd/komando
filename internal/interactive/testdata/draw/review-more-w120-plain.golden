@@ -1,0 +1,4 @@
+Run this?
+  $ komando database postgres query orders 'select 1'
+  This only reads.
+Enter run | O more options | Esc back to the form | Ctrl-C quit

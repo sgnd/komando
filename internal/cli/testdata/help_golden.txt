@@ -6985,7 +6985,7 @@ Available Commands:
   list        List the saved SSH servers
   remove      Forget saved SSH servers (the servers are not touched)
   rename      Rename a saved ssh server and every reference to it
-  shell       Open a login shell on one server (a person at a terminal) (person only)
+  shell       Open a login shell on one server (person only)
   show        Show a saved ssh server's settings (credentials as names)
   test        Check that saved SSH servers answer and let you in
   trust       Pin the SSH host keys of servers (--reset after a rebuild)
@@ -7242,7 +7242,7 @@ Global Flags (all of them: komando --help):
 ### komando host ssh shell --help
 exit 0
 --- stdout
-Open a login shell on one server (a person at a terminal).
+Open a login shell on one server.
 
 Safety: only a person at a terminal can run it.
 

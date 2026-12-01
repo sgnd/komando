@@ -361,6 +361,7 @@ func formCmdSpec(cmd *cobra.Command) formSpec {
 			if i >= len(h.args) || h.args[i].pick == "" && h.args[i].ask == "" {
 				pick := targetPick(kinds)
 				q.choices = func(st *store.State, _ formAnswers) []pickRow { return formPickRows(st, pick) }
+				q.pick = pick
 			}
 		}
 		sp.qs = append(sp.qs, q)
@@ -421,7 +422,7 @@ func formArgQ(i int, u formUseArg, h formHint) formQ {
 	if ah.pick != "" {
 		pick := ah.pick
 		q.choices = func(st *store.State, _ formAnswers) []pickRow { return formPickRows(st, pick) }
-		q.free = ah.free || u.many
+		q.pick, q.free = pick, ah.free || u.many
 	}
 	if len(ah.choices) > 0 {
 		q.choices = formValueRows(ah.choices)

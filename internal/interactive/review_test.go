@@ -68,6 +68,11 @@ func reviewStates() map[string]*Review {
 		"review-read":   NewReview("This only reads.", "database postgres query orders 'select 1'"),
 		"review-change": NewReview("This changes something.", "host ssh exec web-1,web-2 -- systemctl restart nginx && journalctl -u nginx --since '5 minutes ago' --no-pager"),
 		"review-add":    NewReview("This changes something.", "host ssh add web1 --address=10.0.0.5 --user=deploy --protected", "test web1"),
+		"review-more": func() *Review {
+			r := NewReview("This only reads.", "database postgres query orders 'select 1'")
+			r.More = true
+			return r
+		}(),
 		"review-long-60x12": func() *Review {
 			r := NewReview("This changes something. If the query deletes data, it cannot be undone.",
 				"database postgres query app-db 'select "+strings.Repeat("orders.customer_id, ", 24)+"1 from orders'")
@@ -141,5 +146,40 @@ func TestDrawReviewFitsTheWindow(t *testing.T) {
 	r.Resize(80, 24)
 	if lines := DrawReview(r, Style{Width: 80}); len(lines) != 4 {
 		t.Errorf("a short review: %q", lines)
+	}
+}
+
+// O on the review asks the more options, when there are some; the key line
+// says so then, and says nothing of O when there are none (UX pass 1, item 5).
+func TestReviewOAsksTheMoreOptions(t *testing.T) {
+	unicodeMarks(t, true)
+	r := NewReview("This only reads.", "doctor")
+	for _, k := range []rune{'o', 'O'} {
+		if got := r.Key(term.Key{Kind: term.KeyRune, Rune: k}); got != Stay {
+			t.Errorf("%c with no more options gave %v, want Stay", k, got)
+		}
+	}
+	if got := DrawReview(r, Style{Width: 80}); strings.Contains(got[len(got)-1], "more options") {
+		t.Errorf("key line %q names more options with none to ask", got[len(got)-1])
+	}
+	r.More = true
+	for _, k := range []rune{'o', 'O'} {
+		if got := r.Key(term.Key{Kind: term.KeyRune, Rune: k}); got != More {
+			t.Errorf("%c gave %v, want More", k, got)
+		}
+	}
+	if got := r.Key(term.Key{Kind: term.KeyRune, Rune: 'x'}); got != Stay {
+		t.Errorf("x gave %v, want Stay", got)
+	}
+	got := DrawReview(r, Style{Width: 80})
+	if want := "Enter run | O more options | Esc back to the form | Ctrl-C quit"; got[len(got)-1] != want {
+		t.Errorf("key line %q, want %q", got[len(got)-1], want)
+	}
+	for w := 20; w <= 80; w++ {
+		for _, line := range DrawReview(r, Style{Width: w}) {
+			if term.DisplayWidth(line) > w {
+				t.Fatalf("width %d: %q is wider", w, line)
+			}
+		}
 	}
 }

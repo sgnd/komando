@@ -1181,7 +1181,7 @@ title: Rename a saved ssh server and every reference to it
 - arg0 | Name | Which server do you want to rename? | Groups, notes and everything else that names it are changed too. |  | choices,check
 - arg1 | New | What should the new name be? | Letters, digits, dot, dash and underscore, starting with a letter or digit. | web2 | check
 ### komando host ssh shell
-title: Open a login shell on one server (a person at a terminal) (person only)
+title: Open a login shell on one server (person only)
 - arg0 | Server | Which server? | One server. You type on it as if you were there; type exit to come back. |  | choices,check
 - arg1 | Command | Command? (several: separate them with spaces) |  |  | optional
 - flag:resume | --resume | Come back to the shell session with this ID |  |  | optional,advanced,check

@@ -1,0 +1,11 @@
+››› komando
+
+➤ 1. Servers    Servers and clusters: add them, run commands, copy files
+  2. Data       Databases, caches, queues and buckets
+  3. Access     Passwords, keys, tokens, VPNs and cloud logins
+  4. Check      Test connections, see what is running, read the audit log
+  5. Inventory  List, group, import and export what komando knows
+  6. Setup      Settings, safety rules, AI agents and updates
+Nothing saved yet: open Servers to add your first server, or press / to search.
+
+↑↓ | Enter open | / search | 1-6 jump | Q quit

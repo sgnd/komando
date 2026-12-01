@@ -104,7 +104,7 @@ func (l *List) wide() int {
 // block says whether the banner is drawn as the block: there is a banner,
 // the window is tall enough, and w columns hold it whole.
 func (l *List) block(w int) bool {
-	return len(l.Banner) > 0 && !l.noBanner && !l.compact && w >= logoWidth && out.UnicodeOK()
+	return len(l.Banner) > 0 && !l.noBanner && !l.compact && !l.noteTight && w >= logoWidth && out.UnicodeOK()
 }
 
 // bannerRows is how many lines the banner takes: none without one, the
@@ -188,20 +188,8 @@ func Draw(l *List, s Style) []string {
 		}
 	}
 	shown := l.Shown()
+	labelW, prefixW, numbered, numW := l.columns(shown, w)
 	page := shown[min(l.top, len(shown)):min(l.top+l.page, len(shown))]
-	labelW := 0
-	for _, r := range shown {
-		labelW = max(labelW, term.DisplayWidth(term.CleanText(r.Label)))
-	}
-	// the rows are numbered until something is typed: from then on a digit is
-	// search text, so no number is drawn that a digit would not reach
-	numbered := (l.Numbered || l.Digits) && l.search == "" && !l.searching
-	numW, prefixW := 0, 2 // the digits of the largest number; the columns before the label
-	if numbered {
-		numW = len(fmt.Sprint(len(shown)))
-		prefixW += numW + 2 // the number, its dot and a space
-	}
-	labelW = min(labelW, max(1, (w-prefixW-2)/2))
 	for i, r := range page {
 		mark, on := "  ", l.top+i == l.cur
 		if on {
@@ -210,12 +198,16 @@ func Draw(l *List, s Style) []string {
 		if numbered {
 			mark += fmt.Sprintf("%*d. ", numW, l.top+i+1)
 		}
-		label := term.TruncateWidth(term.CleanText(r.Label), labelW)
+		label := term.TruncateWidth(term.CleanText(r.shown()), labelW)
 		head := mark + label
-		pad, detail := "", term.CleanText(r.Detail)
-		if detail != "" {
+		pad := ""
+		parts := l.detailParts(r, w-prefixW-labelW-2)
+		if len(parts) > 0 {
 			pad = strings.Repeat(" ", labelW-term.DisplayWidth(label)+2)
-			detail = term.TruncateWidth(detail, max(0, w-term.DisplayWidth(head)-term.DisplayWidth(pad)))
+		}
+		detail := ""
+		if len(parts) > 0 {
+			detail = parts[0]
 		}
 		line := head
 		if on { // the arrow and the number in colour, the name in bold
@@ -226,14 +218,63 @@ func Draw(l *List, s Style) []string {
 			line += "  " + tag
 		}
 		lines = append(lines, line)
+		for _, part := range parts[min(1, len(parts)):] { // the rest of a wrapped detail, under the first line
+			lines = append(lines, strings.Repeat(" ", prefixW+labelW+2)+part)
+		}
 	}
 	if under := l.under(len(shown)); under != "" {
 		lines = append(lines, term.TruncateWidth(under, w))
 	}
+	lines = append(lines, l.noteLines(w)...)
 	if l.Numbered {
 		lines = append(lines, "") // the keys stand apart from the rows
 	}
 	return append(lines, l.keys(w, len(shown)))
+}
+
+// columns are the columns of the rows at width w: the width of the label
+// column, the columns before the label (the arrow and the number), whether
+// the rows are numbered and the digits of the largest number.
+func (l *List) columns(shown []Row, w int) (labelW, prefixW int, numbered bool, numW int) {
+	for _, r := range shown {
+		labelW = max(labelW, term.DisplayWidth(term.CleanText(r.shown())))
+	}
+	// the rows are numbered until something is typed: from then on a digit is
+	// search text, so no number is drawn that a digit would not reach
+	numbered = (l.Numbered || l.Digits) && l.search == "" && !l.searching
+	prefixW = 2 // the arrow and a space
+	if numbered {
+		numW = len(fmt.Sprint(len(shown)))
+		prefixW += numW + 2 // the number, its dot and a space
+	}
+	return min(labelW, max(1, (w-prefixW-2)/2)), prefixW, numbered, numW
+}
+
+// detailParts is the detail of a row in lines of at most dw columns: a
+// menu's is one line, cut at dw; a pick list's wraps at spaces, so what it
+// says is never cut off.
+func (l *List) detailParts(r Row, dw int) []string {
+	detail := strings.TrimSpace(term.CleanText(r.Detail))
+	switch {
+	case detail == "":
+		return nil
+	case l.Numbered:
+		return []string{term.TruncateWidth(detail, max(0, dw))}
+	}
+	parts := hardWrap(detail, max(1, dw))
+	for i := range parts {
+		parts[i] = strings.TrimRight(parts[i], " ")
+	}
+	return parts
+}
+
+// shown is the label as it is drawn: the words of a path with › between
+// them, or > where the terminal has no ›.
+func (r Row) shown() string {
+	if r.Path != "" {
+		return out.Marks(r.Label)
+	}
+	return r.Label
 }
 
 // keys is the key line of the list: the words of what each key does, in
@@ -336,30 +377,63 @@ func DrawForm(f *Form, s Style) []string {
 
 // answered are the lines of the fields answered so far, each its one
 // line with the answer, as the line questions left them on the screen
-// (owner, 2026-12-01). When they do not fit above the other lines
-// (taken: the heading and the field being asked), the oldest go and one
-// dim line says how many are above.
+// (owner, 2026-12-01); an answer wider than the window wraps onto the lines
+// under it, whole. When they do not fit above the other lines (taken: the
+// heading and the field being asked), whole fields go from the top and one
+// dim line says how many fields are above.
 func (f *Form) answered(s Style, w, taken int) []string {
-	end := f.cur
-	if f.more != nil {
-		end = len(f.fields)
-	}
-	var lines []string
-	for i := 0; i < end && i < len(f.fields); i++ {
+	var fields [][]string
+	total := 0
+	for i := 0; i < f.cur && i < len(f.fields); i++ {
 		if f.shown(i) {
-			lines = append(lines, term.TruncateWidth(f.answeredLine(i), w))
+			g := wrapLine(f.answeredLine(i), w)
+			fields, total = append(fields, g), total+len(g)
 		}
 	}
 	limit := f.h - 1 // every screen keeps one row of the window free
-	if f.h <= 0 || taken+len(lines) <= limit {
-		return lines
+	if f.h <= 0 || taken+total <= limit {
+		return slices.Concat(fields...)
 	}
-	room := limit - taken - 1 // one line says how many are above
+	room := limit - taken - 1 // one line says how many fields are above
 	if room < 0 {
 		return nil // no row left even for that line: the field being asked goes first
 	}
-	above := len(lines) - room
-	return append([]string{s.paint(dim, term.TruncateWidth(fmt.Sprintf("  %d more above", above), w))}, lines[above:]...)
+	var kept []string
+	n := 0
+	for i := len(fields) - 1; i >= 0 && len(kept)+len(fields[i]) <= room; i-- {
+		kept, n = append(slices.Clone(fields[i]), kept...), n+1
+	}
+	return append([]string{s.paint(dim, term.TruncateWidth(fmt.Sprintf("  %d more above", len(fields)-n), w))}, kept...)
+}
+
+// wrapLine is a line of text in lines of at most w columns, the next lines
+// two columns in, never cut.
+func wrapLine(line string, w int) []string {
+	line = term.CleanText(line)
+	if term.DisplayWidth(line) <= w {
+		return []string{line}
+	}
+	parts := hardWrap(line, max(1, w))
+	out := make([]string, 0, len(parts))
+	for i, p := range parts {
+		p = strings.TrimRight(p, " ")
+		if i > 0 {
+			p = "  " + strings.TrimLeft(p, " ")
+		}
+		out = append(out, p)
+	}
+	// the indent can push a line over w: wrap those again, in the same indent
+	var fit []string
+	for i, p := range out {
+		if term.DisplayWidth(p) <= w || i == 0 {
+			fit = append(fit, p)
+			continue
+		}
+		for _, q := range hardWrap(strings.TrimLeft(p, " "), max(1, w-2)) {
+			fit = append(fit, "  "+strings.TrimRight(q, " "))
+		}
+	}
+	return fit
 }
 
 // answeredLine is field i as it was answered: its one line, then the
@@ -386,15 +460,30 @@ func (f *Form) answeredLine(i int) string {
 // activeLines are the lines of the field being asked (its one line, or
 // its list), with its help after ?, a refusal, and the keys.
 func (f *Form) activeLines(s Style, w int) []string {
-	if f.more != nil {
-		return Draw(f.more, s)
+	if f.nothing != nil { // nothing of its kind is saved: say so, and offer the way out
+		keys := []string{"Esc back", "Ctrl-C quit"}
+		if !f.needs(f.cur) {
+			keys = append([]string{"Tab skip"}, keys...)
+		}
+		if f.nothing.Path != nil {
+			keys = append([]string{"Enter add one"}, keys...)
+		}
+		var lines []string
+		for _, line := range wrap(f.nothing.Text, w) {
+			lines = append(lines, line)
+		}
+		return append(lines, keyLine(w, keys...))
 	}
 	if l := f.list(); l != nil {
-		drawn := Draw(l, s)
-		if f.problem != "" { // why the row was refused, above the keys; the list stays
-			drawn = append(drawn[:len(drawn)-1:len(drawn)-1], term.TruncateWidth("  ! "+f.problem, w), drawn[len(drawn)-1])
+		problem := problemLines(f.problem, w)
+		if len(problem) > 0 && f.h > 0 { // the rows give way to the refusal, whole
+			shorter := *l
+			shorter.Resize(f.w, f.h-2-len(problem))
+			l = &shorter
 		}
-		return drawn
+		drawn := Draw(l, s)
+		// why the row was refused, above the keys; the list stays
+		return append(drawn[:len(drawn)-1:len(drawn)-1], append(problem, drawn[len(drawn)-1])...)
 	}
 	var lines []string
 	x, t := f.Field(), f.Text()
@@ -410,7 +499,7 @@ func (f *Form) activeLines(s Style, w int) []string {
 	if t != "" {
 		q += " " + t
 	}
-	lines = append(lines, term.TruncateWidth(q, w))
+	lines = append(lines, wrapLine(q, w)...)
 	if f.help { // the question and its help only after ?
 		help := x.Help
 		if help == "" {
@@ -420,18 +509,39 @@ func (f *Form) activeLines(s Style, w int) []string {
 			lines = append(lines, "  "+h)
 		}
 	}
-	if f.problem != "" { // one short line: what is allowed, and the example
-		p := "  ! " + f.problem
+	if f.problem != "" { // what is allowed, and the example, on as many lines as it takes
+		p := f.problem
 		if x.Example != "" && !strings.Contains(f.problem, x.Example) {
 			p += ", like " + x.Example
 		}
-		lines = append(lines, term.TruncateWidth(p, w))
+		lines = append(lines, problemLines(p, w)...)
 	}
 	esc := "Esc back"
 	if t != "" {
 		esc = "Esc clear"
 	}
-	return append(lines, keyLine(w, "Enter next", esc, "Tab skip", "? help", "Ctrl-C quit"))
+	hints := []string{"Enter next", esc}
+	if def != "" { // Tab takes the default, as Enter on an empty field does
+		hints = append(hints, "Tab keep default")
+	}
+	return append(lines, keyLine(w, append(hints, "? help", "Ctrl-C quit")...))
+}
+
+// problemLines is why an answer was refused, from "  ! ", wrapped to the
+// window with the next lines under the words, never cut. "" gives none.
+func problemLines(problem string, w int) []string {
+	if problem == "" {
+		return nil
+	}
+	var lines []string
+	for i, part := range hardWrap(strings.Join(strings.Fields(term.CleanText(problem)), " "), max(1, w-4)) {
+		prefix := "    "
+		if i == 0 {
+			prefix = "  ! "
+		}
+		lines = append(lines, prefix+strings.TrimRight(part, " "))
+	}
+	return lines
 }
 
 // DrawReview is the review as lines: the question, each whole line with a
@@ -455,6 +565,9 @@ func DrawReview(r *Review, s Style) []string {
 		}
 	}
 	keys := []string{"Enter run", "Esc back to the form", "Ctrl-C quit"}
+	if r.More { // the advanced fields wait behind O
+		keys = []string{"Enter run", "O more options", "Esc back to the form", "Ctrl-C quit"}
+	}
 	room := r.h - 1 - 2 // the window keeps one row free; Run this? and the keys
 	if r.h <= 0 || len(body) <= room {
 		r.top = 0

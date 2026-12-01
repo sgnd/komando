@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/sgnd/komando/internal/capability"
 	"github.com/sgnd/komando/internal/cli/kit/term"
 	"github.com/sgnd/komando/internal/driver"
 	"github.com/sgnd/komando/internal/inventory"
@@ -296,4 +297,60 @@ func entryInScope(st *store.State, typ, prov, name string) bool {
 		}
 	}
 	return true
+}
+
+// What a pick of saved things says when nothing is saved (UX pass 1, item
+// 2): one line, and the command that adds one. The interactive mode shows it
+// in place of a list with no row, or with only all (screenEmpty).
+
+// emptyFamily is one kind of saved thing: its name in the line ("servers"),
+// its type in the command words, and the command that adds one when the
+// command taking it does not name a provider ("" type: any of them).
+type emptyFamily struct {
+	noun string
+	typ  string   // the type word of the commands of this kind (host, database ...)
+	add  []string // the add command to offer when the path names no provider; nil: none
+}
+
+// emptyFamilies is by pick (formPickRows). A pick with no entry here is no
+// family of saved things (a group, a tunnel, a setting): nothing is said for it.
+var emptyFamilies = map[string]emptyFamily{
+	"server":   {"servers", "host", []string{"host", "ssh", "add"}},
+	"host":     {"servers", "host", []string{"host", "ssh", "add"}},
+	"files":    {"servers", "host", []string{"host", "ssh", "add"}},
+	"target":   {"", "", []string{"host", "ssh", "add"}},
+	"conn":     {"services", "", nil},
+	"db":       {"databases", "database", nil},
+	"cache":    {"caches", "cache", nil},
+	"queue":    {"queues", "queue", nil},
+	"storage":  {"buckets or file servers", "storage", nil},
+	"cluster":  {"clusters", "cluster", nil},
+	"registry": {"registries", "registry", nil},
+	"vpn":      {"VPNs", "vpn", nil},
+	"secret":   {"passwords", "credential", []string{"credential", "password", "add"}},
+	"key":      {"keys", "credential", []string{"credential", "key", "add"}},
+}
+
+// emptyOffer is what the argument asking for pick says when nothing of its
+// kind is saved: the line, and the add command to open (nil: none to offer).
+// The command taking the argument names the provider when it can (database
+// postgres query adds with database postgres add).
+func emptyOffer(pick string, leaf capability.Leaf) (text string, add []string, ok bool) {
+	fam, ok := emptyFamilies[pick]
+	if !ok {
+		return "", nil, false
+	}
+	add = fam.add
+	if p := leaf.Key.Path(); fam.typ != "" && len(p) >= 2 && p[0] == fam.typ {
+		if l, found := leafAt(append(slices.Clone(p[:2]), "add")); found && l.State == capability.Built {
+			add = l.Key.Path()
+		}
+	}
+	switch {
+	case fam.noun == "" && add != nil: // a target: any of them
+		return "Nothing saved yet. Enter adds a server (komando " + strings.Join(add, " ") + ").", add, true
+	case add != nil:
+		return "No " + fam.noun + " yet. Enter adds one (komando " + strings.Join(add, " ") + ").", add, true
+	}
+	return "No " + fam.noun + " yet. Save one first, with its add command (komando " + fam.typ + " PROVIDER add).", nil, true
 }

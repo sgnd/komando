@@ -109,6 +109,22 @@ func Highest(k Key) Tier {
 	return best
 }
 
+// ownListVerbs are the verbs that only change komando's own list for an
+// entry of a type: save it, change it, rename it, take it off.
+var ownListVerbs = []string{"add", "edit", "rename", "remove"}
+
+// OwnList says a leaf only changes komando's own list: it saves, changes,
+// renames or takes off an entry of a server, service or VPN, and nothing
+// changes on the server or the service itself. A leaf with an area (a
+// database user, a topic) acts on the thing itself, so it is not one. A
+// screen says this in words where it knows it. A row that raises the tier
+// only with a flag or a finding is the screen's to check (the line's own
+// tier); this is the leaf's tier with none of them.
+func OwnList(k Key) bool {
+	return k.Area == "" && slices.Contains(typesWithEdit, k.Type) && k.Type != "cloud" && slices.Contains(ownListVerbs, k.Verb) &&
+		Base(k) == Change
+}
+
 // typesWithEdit are the types whose entries a person can protect.
 var typesWithEdit = []string{"host", "database", "cache", "queue", "storage", "cluster", "registry", "vpn", "cloud"}
 

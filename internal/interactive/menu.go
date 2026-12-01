@@ -20,6 +20,7 @@ type Menu struct {
 	text    func(path []string) string // what each word says, from the command's own help
 	groups  []Group                    // the first screen's groups, when it has them (SetGroups)
 	outside []*node                    // commands in no group, found by search (SetGroups)
+	note    string                     // under the first screen's groups (SetNote)
 }
 
 // Group is a heading of the first screen: a name, one sentence of what it
@@ -108,6 +109,63 @@ func (m *Menu) SetGroups(groups []Group, outside []string) {
 	m.show()
 }
 
+// Place is where a person was in the menu: the words opened from the top (a
+// group by its name, after groupPrefix), the text typed in the search and
+// the highlighted row. Restore takes it back.
+type Place struct {
+	Open      []string
+	Search    string
+	Searching bool // the search was started with / (every key is text)
+	Cur       int
+}
+
+// Place is where the person is now.
+func (m *Menu) Place() Place {
+	p := Place{Search: m.list.search, Searching: m.list.searching, Cur: m.list.cur}
+	for _, o := range m.open[1:] {
+		if o.group {
+			p.Open = append(p.Open, groupPrefix+o.word)
+		} else {
+			p.Open = append(p.Open, o.word)
+		}
+	}
+	return p
+}
+
+// Restore goes back to p: as far along the words as the menu has them, the
+// search typed again and the row highlighted, if it is still there.
+func (m *Menu) Restore(p Place) {
+	m.open = m.open[:1]
+	for _, w := range p.Open {
+		var n *node
+		if name, ok := strings.CutPrefix(w, groupPrefix); ok && len(m.open) == 1 {
+			n = m.groupNode(name)
+		} else {
+			n = m.top().kid(w)
+		}
+		if n == nil {
+			break
+		}
+		m.open = append(m.open, n)
+	}
+	m.show()
+	if len(m.open)-1 == len(p.Open) { // the whole way: the search and the row too
+		m.list.setSearch(p.Search)
+		m.list.searching = p.Searching
+		for i := 0; i < p.Cur && i < len(m.list.Shown())-1; i++ {
+			m.list.move(1, len(m.list.Shown()))
+		}
+		m.list.fit()
+	}
+}
+
+// SetNote puts one sentence under the groups of the first screen: what to do
+// first when nothing is saved yet. "" is none.
+func (m *Menu) SetNote(note string) {
+	m.note = note
+	m.show()
+}
+
 // Fit fits the level shown, and every level after it, to a window of
 // height rows.
 func (m *Menu) Fit(height int) { m.Resize(0, height) }
@@ -129,6 +187,9 @@ func (m *Menu) Key(k term.Key) (Result, capability.Leaf) {
 	case Take:
 		if v == thisCommand {
 			return Take, *m.top().leaf
+		}
+		if strings.HasPrefix(v, pathPrefix) {
+			return m.takePath(m.pickPath(v))
 		}
 		n := m.pick(v)
 		if n == nil {
@@ -157,6 +218,24 @@ func (m *Menu) Key(k term.Key) (Result, capability.Leaf) {
 }
 
 func (m *Menu) top() *node { return m.open[len(m.open)-1] }
+
+// takePath is Enter on a row found by search: a whole command is taken, a
+// word with words after it opens that place, one level below the one before.
+func (m *Menu) takePath(chain []*node) (Result, capability.Leaf) {
+	if len(chain) == 0 {
+		return Stay, capability.Leaf{}
+	}
+	n := chain[len(chain)-1]
+	switch {
+	case n.leaf == nil && len(n.kids) == 0: // a command in no group: just its word
+		return Take, capability.Leaf{Key: capability.Key{Verb: n.word}}
+	case len(n.kids) == 0:
+		return Take, *n.leaf
+	}
+	m.open = append(m.open[:1], chain...)
+	m.show()
+	return Stay, capability.Leaf{}
+}
 
 // pick is the node a taken value stands for: a group of the first screen,
 // a command found by search there, or a word of the level shown.
@@ -216,10 +295,10 @@ func (n *node) kid(word string) *node {
 func (m *Menu) show() {
 	n := m.top()
 	here := m.path()
-	var rows, search []Row
+	var rows []Row
 	switch {
 	case len(m.open) == 1 && m.groups != nil:
-		rows, search = m.groupRows()
+		rows = m.groupRows()
 	default:
 		kids := slices.Clone(n.kids)
 		if !n.ordered {
@@ -234,9 +313,11 @@ func (m *Menu) show() {
 	}
 	m.list = NewList("", m.helpText(), rows, false)
 	m.list.Numbered = true
-	m.list.SearchRows = search
+	if len(m.open) == 1 && m.groups != nil {
+		m.list.SearchFunc = m.treeRows
+	}
 	if len(m.open) == 1 {
-		m.list.EscQuits, m.list.Banner = true, m.banner
+		m.list.EscQuits, m.list.Banner, m.list.Note = true, m.banner, m.note
 	} else {
 		m.list.Crumbs = m.crumbs()
 	}
@@ -246,11 +327,39 @@ func (m *Menu) show() {
 }
 
 // groupRows are the rows of the first screen, one per group that has a
-// command, and the rows a search there looks through: every command of
-// every group with its group's name beside it, then the commands in no
-// group.
-func (m *Menu) groupRows() (rows, search []Row) {
+// command.
+func (m *Menu) groupRows() []Row {
+	var rows []Row
+	for _, g := range m.groups {
+		if n := m.groupOf(g); len(n.kids) > 0 {
+			rows = append(rows, Row{Value: groupPrefix + g.Name, Label: g.Name, Detail: g.Text})
+		}
+	}
+	return rows
+}
+
+// pathPrefix starts the value of a row found by search: the words of its
+// path, with a space between them.
+const pathPrefix = "go:"
+
+// treeRows are the rows a search on the first screen looks through: every
+// level of the tree, each as its path from the top (database postgres add),
+// with what that command says of itself. They are the groups, then the
+// commands of each group in the group's order with the words under each, then the
+// commands in no group, by name, then the commands outside every group.
+func (m *Menu) treeRows() []Row {
+	var rows []Row
 	seen := map[string]bool{}
+	var walk func(n *node, path []string, group string)
+	walk = func(n *node, path []string, group string) {
+		here := append(slices.Clone(path), n.word)
+		rows = append(rows, Row{Value: pathPrefix + strings.Join(here, " "), Label: strings.Join(here, " › "), Detail: m.say(here), Tag: group, Path: strings.Join(here, " ")})
+		kids := slices.Clone(n.kids)
+		slices.SortFunc(kids, func(a, b *node) int { return strings.Compare(a.word, b.word) })
+		for _, k := range kids {
+			walk(k, here, "")
+		}
+	}
 	for _, g := range m.groups {
 		n := m.groupOf(g)
 		if len(n.kids) == 0 {
@@ -259,20 +368,44 @@ func (m *Menu) groupRows() (rows, search []Row) {
 		rows = append(rows, Row{Value: groupPrefix + g.Name, Label: g.Name, Detail: g.Text})
 		for _, k := range n.kids {
 			seen[k.word] = true
-			search = append(search, Row{Value: k.word, Label: k.word, Detail: m.say([]string{k.word}), Tag: g.Name})
+			walk(k, nil, g.Name)
 		}
 	}
 	rest := slices.Clone(m.open[0].kids)
 	slices.SortFunc(rest, func(a, b *node) int { return strings.Compare(a.word, b.word) })
 	for _, k := range rest {
 		if !seen[k.word] {
-			search = append(search, Row{Value: k.word, Label: k.word, Detail: m.say([]string{k.word})})
+			walk(k, nil, "")
 		}
 	}
 	for _, k := range m.outside {
-		search = append(search, Row{Value: k.word, Label: k.word, Detail: m.say([]string{k.word})})
+		rows = append(rows, Row{Value: pathPrefix + k.word, Label: k.word, Detail: m.say([]string{k.word}), Path: k.word})
 	}
-	return rows, search
+	return rows
+}
+
+// pickPath is the nodes a row found by search stands for: the words of its
+// path from the top, each below the one before. A command in no group is a
+// node of its own, with no words.
+func (m *Menu) pickPath(v string) []*node {
+	words := strings.Fields(strings.TrimPrefix(v, pathPrefix))
+	var chain []*node
+	n := m.open[0]
+	for _, w := range words {
+		k := n.kid(w)
+		if k == nil && len(chain) == 0 {
+			for _, o := range m.outside {
+				if o.word == w {
+					k = o
+				}
+			}
+		}
+		if k == nil {
+			return nil
+		}
+		chain, n = append(chain, k), k
+	}
+	return chain
 }
 
 // crumbs is the heading of the level shown below the first: komando, then

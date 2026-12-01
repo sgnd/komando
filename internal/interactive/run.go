@@ -47,6 +47,14 @@ type Options struct {
 	Outside []string
 	Form    func(path []string) (FormSpec, bool)
 	Path    []string
+	// Place, when set, is where the menu starts: the place a person left it
+	// at (OnTake gave it). OnTake, when set, is told where the menu was when
+	// a command was taken from it: not for a typed one, nor when the menu is left.
+	Place  *Place
+	OnTake func(Place)
+	// Note is one sentence under the groups of the first screen, until
+	// something is typed: what to do first when nothing is saved yet. "" is none.
+	Note string
 }
 
 // Build shows the menu of the command tree, then the form of the command
@@ -63,6 +71,7 @@ func Build(t Terminal, leaves []capability.Leaf, o Options) ([]string, error) {
 	m := NewMenu(leaves)
 	m.SetBanner(o.Banner...)
 	m.SetText(o.Text)
+	m.SetNote(o.Note)
 	if len(o.Groups) > 0 {
 		m.SetGroups(o.Groups, o.Outside)
 	}
@@ -70,15 +79,14 @@ func Build(t Terminal, leaves []capability.Leaf, o Options) ([]string, error) {
 	defer s.f.clear()
 	s.w, s.h = t.Size()
 	if o.Path != nil && o.Form != nil {
-		spec, ok := o.Form(o.Path)
-		if !ok {
-			return o.Path, nil
-		}
-		words, err := s.fill(spec)
+		words, err := s.open(o.Form, o.Path)
 		if errors.Is(err, errBack) {
 			return nil, ErrQuit
 		}
 		return words, err
+	}
+	if o.Place != nil {
+		m.Restore(*o.Place)
 	}
 	s.fit = func() { m.Resize(s.w, s.h) }
 	s.fit()
@@ -91,17 +99,19 @@ func Build(t Terminal, leaves []capability.Leaf, o Options) ([]string, error) {
 		case Take:
 			path := l.Key.Path()
 			if o.Form == nil {
+				if o.OnTake != nil {
+					o.OnTake(m.Place())
+				}
 				return path, nil
 			}
-			spec, ok := o.Form(path)
-			if !ok {
-				return path, nil
-			}
-			words, err := s.fill(spec)
+			words, err := s.open(o.Form, path)
 			s.fit = func() { m.Resize(s.w, s.h) }
 			s.fit()
 			if errors.Is(err, errBack) {
 				continue // the menu, where it was
+			}
+			if err == nil && o.OnTake != nil {
+				o.OnTake(m.Place())
 			}
 			return words, err
 		case Back, Leave:
@@ -111,6 +121,29 @@ func Build(t Terminal, leaves []capability.Leaf, o Options) ([]string, error) {
 		}
 	}
 }
+
+// open is the form of the command at path, filled in; a form that offers
+// another command's (a list with nothing to pick offers adding one) goes on
+// with that command's form. A command with no form gives its words.
+func (s *session) open(form func([]string) (FormSpec, bool), path []string) ([]string, error) {
+	for {
+		spec, ok := form(path)
+		if !ok {
+			return path, nil
+		}
+		words, err := s.fill(spec)
+		var sw errSwitch
+		if !errors.As(err, &sw) {
+			return words, err
+		}
+		path = sw.path
+	}
+}
+
+// errSwitch: the form asked to go on with the form of another command.
+type errSwitch struct{ path []string }
+
+func (e errSwitch) Error() string { return "switch to " + strings.Join(e.path, " ") }
 
 // errBack: Esc on the form's first field, or on the review of a command
 // with nothing to ask: back to the menu.
@@ -155,17 +188,21 @@ func (s *session) key(lines func() []string) (term.Key, error) {
 
 // fill asks the form, then shows the review of the line its answers make.
 // Esc on the review goes back to the form with every answer kept; Esc on
-// the form's first field goes back to the menu (errBack).
+// the form's first field goes back to the menu (errBack); O on the review
+// asks the more options, then the review comes again. A form that asks
+// nothing has its review at once, or none when the command only reads and
+// has no option of its own (spec.Reads): then the line runs on Enter from
+// the menu. A reading command with options keeps its review, with O.
 func (s *session) fill(spec FormSpec) ([]string, error) {
 	form := NewForm(spec.Title, spec.Fields)
 	s.fit = func() { form.Resize(s.w, s.h) }
 	s.fit()
-	// nothing to ask: no field, or none shown with no answers yet
-	empty := form.Field().Key == "" && !form.AtMore()
+	empty := form.Done() // nothing to ask: no field, or none shown with no answers yet
 	var a Answers
 	if empty {
 		a = Answers{}
 	}
+	reviewed := false // a review was shown: the line that comes after O is reviewed too
 	for {
 		for a == nil {
 			k, err := s.key(func() []string { return DrawForm(form, s.style()) })
@@ -179,6 +216,8 @@ func (s *session) fill(spec FormSpec) ([]string, error) {
 				return nil, errBack
 			case Quit, Leave:
 				return nil, ErrStop
+			case Switch:
+				return nil, errSwitch{path: form.SwitchTo()}
 			}
 		}
 		line := spec.Line(a)
@@ -187,10 +226,18 @@ func (s *session) fill(spec FormSpec) ([]string, error) {
 			a = nil
 			continue
 		}
+		if empty && spec.Reads && !form.HasMore() && !reviewed { // nothing to ask, nothing to change, no option of its own: Enter on the menu was the run
+			if spec.Unreviewed != nil {
+				spec.Unreviewed()
+			}
+			return line.Words, nil
+		}
 		rv := NewReview(line.Tier, line.Shown...)
+		rv.More, reviewed = form.HasMore(), true
 		s.fit = func() { rv.Resize(s.w, s.h) }
 		s.fit()
-		for a != nil {
+		again := false
+		for a != nil && !again {
 			k, err := s.key(func() []string { return DrawReview(rv, s.style()) })
 			if err != nil {
 				return nil, err
@@ -206,6 +253,14 @@ func (s *session) fill(spec FormSpec) ([]string, error) {
 				s.fit = func() { form.Resize(s.w, s.h) }
 				s.fit()
 				a = nil
+			case More:
+				s.fit = func() { form.Resize(s.w, s.h) }
+				s.fit()
+				if r, got := form.OpenMore(); r == Take { // none of them is asked with these answers
+					a, again = got, true
+				} else {
+					a = nil
+				}
 			case Quit:
 				return nil, ErrStop
 			}

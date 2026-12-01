@@ -99,11 +99,11 @@ func TestSearchFindsEveryCommandAcrossGroups(t *testing.T) {
 	m := groupMenu(0, 24)
 	press(m, runeKeys("/")...)
 	for _, c := range []struct{ typed, want string }{
-		{"redis", "cache"},  // in a group, by a word of its help
-		{"mem", "cache"},    // the same
-		{"snip", "snippet"}, // the first group
-		{"kafka", "queue"},  // the help's own words
-		{"docker", "docker,cluster"},
+		{"redis", "cache › redis,cache › redis › add,cache › redis › raw,cache"}, // the provider and its commands, then the noun by its help
+		{"mem", "cache › memcached,cache › memcached › list,cache"},              // the same
+		{"snip", "snippet,snippet › list"},                                       // the first group: the noun, and what is under it
+		{"kafka", "queue"},                                                       // the help's own words
+		{"docker", "docker,docker › list,cluster"},
 		{"sch", "schema"},                          // in no group
 		{"ssh", "ssh-gate,host,credential,import"}, // the name first, then the help that says ssh
 	} {
@@ -115,7 +115,7 @@ func TestSearchFindsEveryCommandAcrossGroups(t *testing.T) {
 	}
 	m = groupMenu(0, 24)
 	press(m, runeKeys("/redis")...)
-	if g := Draw(m.List(), Style{Width: 80}); !strings.HasSuffix(g[len(g)-3], "  Data") {
+	if g := Draw(m.List(), Style{Width: 120}); !strings.HasSuffix(g[len(g)-3], "  Data") {
 		t.Errorf("a found command shows %q, want its group's name at the end", g[len(g)-3])
 	}
 	// every command the menu offers is found by its name
@@ -277,20 +277,27 @@ func TestMenuColours(t *testing.T) {
 }
 
 // In a search a row whose name is the typed text comes first, then the names
-// that start with it, then the rest in their order: "lis" shows list before
-// host and doctor, whose sentences only mention a list.
+// that start with it, then the rest in their order: "lis" shows every list
+// before host and doctor, whose sentences only mention a list, and the
+// words nearer the top come first.
 func TestSearchRanksTheNameFirst(t *testing.T) {
 	for typed, want := range map[string]string{
-		"lis":    "list,host,doctor",
-		"list":   "list,host,doctor",
-		"cache":  "cache",
+		"cache":  "cache,cache › list,cache › memcached,cache › redis,cache › memcached › list,cache › redis › add,cache › redis › raw,Data",
 		"ssh":    "ssh-gate,host,credential,import",
-		"docker": "docker,cluster",
+		"docker": "docker,docker › list,cluster",
 	} {
 		m := groupMenu(0, 24)
 		press(m, runeKeys("/"+typed)...)
 		if got := labels(m.List()); got != want {
 			t.Errorf("search %q shows %q, want %q", typed, got, want)
+		}
+	}
+	for _, typed := range []string{"lis", "list"} {
+		m := groupMenu(0, 24)
+		press(m, runeKeys("/"+typed)...)
+		got := labels(m.List())
+		if !strings.HasPrefix(got, "list,host › list,") || !strings.HasSuffix(got, ",host,doctor,Inventory") {
+			t.Errorf("search %q shows %q, want list first, then the other lists, then host, doctor and Inventory by their sentences", typed, got)
 		}
 	}
 	// exact name, then prefix, then the rest, on a plain list too

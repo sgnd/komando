@@ -6827,8 +6827,8 @@
       {
         "path": "komando host ssh shell",
         "usage": "komando host ssh shell SERVER [-- COMMAND...] [flags]",
-        "short": "Open a login shell on one server (a person at a terminal) (person only)",
-        "long": "Open a login shell on one server (a person at a terminal).\n\nSafety: only a person at a terminal can run it.",
+        "short": "Open a login shell on one server (person only)",
+        "long": "Open a login shell on one server.\n\nSafety: only a person at a terminal can run it.",
         "example": "  komando host ssh shell web1\n  komando host ssh shell db1",
         "flags": [
           {
