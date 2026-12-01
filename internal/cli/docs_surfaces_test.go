@@ -45,13 +45,13 @@ func tableCells(line string) []string {
 	return cells
 }
 
-var codeSpan = regexp.MustCompile("`([^`]+)`")
+var backtickSpan = regexp.MustCompile("`([^`]+)`")
 
 // TestFeatureTableCommandsExist: every command in the Commands column of the
 // "Every feature" table of docs/features/README.md is in the v0.19.0 tree. The
 // site builds its /docs cards from this table, so a removed word (`key`,
 // `secret`, `db`) there is a card that sends a reader to nothing. A span of
-// words is a command path (its flags are dropped); a span that starts with a
+// words is a command path (it ends at the first flag); a span that starts with a
 // flag (`--via`) names a flag and is not checked.
 func TestFeatureTableCommandsExist(t *testing.T) {
 	b, err := os.ReadFile("../../docs/features/README.md")
@@ -70,12 +70,13 @@ func TestFeatureTableCommandsExist(t *testing.T) {
 		if len(cells) != 3 || cells[2] == "Commands" || strings.HasPrefix(cells[2], "-") {
 			continue
 		}
-		for _, m := range codeSpan.FindAllStringSubmatch(cells[2], -1) {
+		for _, m := range backtickSpan.FindAllStringSubmatch(cells[2], -1) {
 			var words []string
 			for _, w := range strings.Fields(m[1]) {
-				if !strings.HasPrefix(w, "-") {
-					words = append(words, w)
+				if strings.HasPrefix(w, "-") {
+					break // the flags and their values come after the command
 				}
+				words = append(words, w)
 			}
 			if len(words) == 0 {
 				continue // a flag such as --via

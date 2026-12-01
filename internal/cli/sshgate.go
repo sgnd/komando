@@ -689,7 +689,7 @@ servers, never one that writes on this computer or reads a file here (a
 script, SQL or upload source by path; '-' for the key's own input works):
 no copy to a file here (copy SRC - streams to
 the key's own output), no change to servers, VPNs, settings, rules, secrets, keys or
-recipes in komando, no update, no change on a sqlite file or a target at
+snippets in komando, no update, no change on a sqlite file or a target at
 localhost or 127.x. With --read-only only commands that read run (database
 KIND query and cache redis raw without --write), and only those that stay on the
 servers and conns in your list: no exec, cluster
