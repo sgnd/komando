@@ -358,3 +358,26 @@ func menuGroupOf(word string) string {
 	}
 	return ""
 }
+
+// screenEmpty makes the list of an argument that picks saved things say so
+// when there is none: it has no row at all, and offers adding one.
+func screenEmpty(x *interactive.Field, q formQ, leaf capability.Leaf) {
+	if x.Rows == nil || q.pick == "" || !strings.HasPrefix(q.key, "arg") {
+		return
+	}
+	text, add, ok := emptyOffer(q.pick, leaf)
+	if !ok {
+		return
+	}
+	rows := x.Rows
+	x.Rows = func(a interactive.Answers) []interactive.Row {
+		list := rows(a)
+		if slices.ContainsFunc(list, func(r interactive.Row) bool {
+			return r.Value != "all" && !strings.HasPrefix(r.Value, "@") && r.Value != ""
+		}) {
+			return list
+		}
+		return nil // only all, groups of nothing, or no row: nothing is saved
+	}
+	x.Empty = &interactive.Empty{Text: text, Path: add}
+}

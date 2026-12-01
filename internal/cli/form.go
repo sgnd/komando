@@ -48,6 +48,9 @@ type formQ struct {
 	def func(st *store.State, a formAnswers) string
 	// choices makes it a list to pick from instead of a line to type
 	choices func(st *store.State, a formAnswers) []pickRow
+	// pick names the list of what is saved that choices picks from (server,
+	// host, db ...; formPickRows), "" for any other list
+	pick string
 	// show: asked only while it says true (nil: always)
 	show func(a formAnswers) bool
 	// when: asked only while the inventory allows it (nil: always), like
@@ -551,6 +554,7 @@ func screenField(st *store.State, q formQ, leaf capability.Leaf, given formAnswe
 	if q.addr {
 		x.Clean = pastedSecret
 	}
+	screenEmpty(&x, q, leaf)
 	return x
 }
 

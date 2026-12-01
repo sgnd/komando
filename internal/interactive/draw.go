@@ -486,7 +486,11 @@ func (f *Form) activeLines(s Style, w int) []string {
 	if t != "" {
 		esc = "Esc clear"
 	}
-	return append(lines, keyLine(w, "Enter next", esc, "Tab skip", "? help", "Ctrl-C quit"))
+	hints := []string{"Enter next", esc}
+	if def != "" { // Tab takes the default, as Enter on an empty field does
+		hints = append(hints, "Tab keep default")
+	}
+	return append(lines, keyLine(w, append(hints, "? help", "Ctrl-C quit")...))
 }
 
 // problemLines is why an answer was refused, from "  ! ", wrapped to the

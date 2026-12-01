@@ -1,4 +1,4 @@
 komando database postgres query
 Database: orders
 Query, like select 1: select * from orders
-Enter next | Esc clear | Tab skip | ? help | Ctrl-C quit
+Enter next | Esc clear | ? help | Ctrl-C quit

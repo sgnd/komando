@@ -120,6 +120,9 @@ func (f *Form) Key(k term.Key) (Result, Answers) {
 	case term.KeyInterrupt:
 		return Quit, nil
 	case term.KeyTab:
+		if x := f.Field(); f.more == nil && x.Rows == nil && x.Key != "" && f.text[x.Key] == "" && x.Default != nil {
+			f.text[x.Key] = x.Default(f.answers(f.cur)) // Tab keeps the default, as Enter on an empty field does
+		}
 		return f.step(1)
 	case term.KeyBackTab:
 		f.back()
