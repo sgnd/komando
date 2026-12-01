@@ -217,6 +217,7 @@ func TestLineExpandsForABackquote(t *testing.T) {
 		"gh pr view 1 -R sgnd/komando `date`": true,
 		"echo `date`":                         true,
 		"echo plain":                          false,
+		"echo $":                              false,
 		"echo $HOME":                          true,
 	} {
 		if got := lineExpands(line); got != want {

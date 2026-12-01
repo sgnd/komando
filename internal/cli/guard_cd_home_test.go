@@ -507,6 +507,9 @@ func TestFileOperandsAfterTheEndOfOptions(t *testing.T) {
 		{"a dash word before --", "cat", []string{"-config", "--"}, []int{-1, -1}, false},
 		{"a long option value word", "grep", []string{"--max-count", "5", "foo"}, []int{-1, -1, -1}, false},
 		{"a long option value word then a file", "grep", []string{"--max-count", "5", "foo", "config"}, []int{-1, -1, -1, 0}, true},
+		{"dd operands that are no input file", "dd", []string{"count=5", "of=x"}, []int{-1, -1}, false},
+		{"dd input file", "dd", []string{"if=config", "of=x"}, []int{3, -1}, false},
+		{"a file option joined", "grep", []string{"--file=f", "pat"}, []int{0, 0}, true},
 		{"a file option value word", "grep", []string{"--file", "pats", "config"}, []int{-1, 0, 0}, true},
 	} {
 		marks, paths := fileOperands(c.base, c.args)
