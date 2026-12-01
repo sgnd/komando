@@ -371,3 +371,24 @@ func countScan() {
 	lookups.scans++
 	lookups.mu.Unlock()
 }
+
+// komandoWordInLine says whether the line has komando as a word of its own
+// (komandoRunWord). Every command of a line asks it of the whole line, so
+// it is read once per check, and not at all for a line without the name:
+// the regular expression read the whole line for each command, which took
+// seconds for a long line of short commands.
+func komandoWordInLine(line string) bool {
+	if !strings.Contains(line, "komando") {
+		return false
+	}
+	return keptFor(keptKey{name: "komando word in line", a: line}, func() bool { countScan(); return komandoRunWord.MatchString(line) })
+}
+
+// komandoInLine says whether the line runs komando or has it as a word of
+// its own (lineRunsKomando, komandoWordInLine), read once per check.
+func komandoInLine(line string) bool {
+	if !strings.Contains(line, "komando") {
+		return false
+	}
+	return keptFor(keptKey{name: "komando in line", a: line}, func() bool { countScan(); return lineRunsKomando(line) || komandoWordInLine(line) })
+}
