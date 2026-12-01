@@ -111,12 +111,13 @@ func TestScreenFormPTYTabShiftTabAndHelp(t *testing.T) {
 	if !strings.Contains(back, "Which group?") {
 		t.Errorf("Shift-Tab did not go back to the first field:\n%q", back)
 	}
-	help := since(func() { p.key("?") })
-	if !strings.Contains(help, "no help for this question") && !strings.Contains(help, "name") {
-		t.Errorf("? showed no help:\n%q", help)
+	// the group name is typed: its help line shows on first sight, ? hides
+	// it and a second ? shows it again
+	if hidden := since(func() { p.key("?") }); strings.Contains(hidden, "Type a new name") {
+		t.Errorf("? did not hide the help line:\n%q", hidden)
 	}
-	if hidden := since(func() { p.key("?") }); strings.Contains(hidden, "no help for this question") {
-		t.Errorf("a second ? did not hide the help:\n%q", hidden)
+	if help := since(func() { p.key("?") }); !strings.Contains(help, "Type a new name") {
+		t.Errorf("a second ? did not show the help line:\n%q", help)
 	}
 	p.key("\x03")
 	if code := p.exit(); code != 1 {

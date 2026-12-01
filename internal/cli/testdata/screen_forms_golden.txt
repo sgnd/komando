@@ -97,8 +97,9 @@ Enter run | Esc back to the form | Ctrl-C quit
 ### group create form w80-plain
 komando group create
 Which group?
-  nothing to pick
-Enter take | Esc back | type to search | ? help | Ctrl-C quit
+  Type a new name to make a group, or the name of one you have to put more in it
+  (komando group list shows them). For example: web
+Enter next | Esc back | Tab skip | ? help | Ctrl-C quit
 ### group create review w80-plain
 Run this?
   $ komando group create web web1
@@ -107,8 +108,9 @@ Enter run | Esc back to the form | Ctrl-C quit
 ### group create form w80-color
 komando group create
 Which group?
-  nothing to pick
-Enter take | Esc back | type to search | ? help | Ctrl-C quit
+  Type a new name to make a group, or the name of one you have to put more in it
+  (komando group list shows them). For example: web
+Enter next | Esc back | Tab skip | ? help | Ctrl-C quit
 ### group create review w80-color
 Run this?
   $ komando group create web web1
@@ -117,8 +119,9 @@ Enter run | Esc back to the form | Ctrl-C quit
 ### group create form w120-plain
 komando group create
 Which group?
-  nothing to pick
-Enter take | Esc back | type to search | ? help | Ctrl-C quit
+  Type a new name to make a group, or the name of one you have to put more in it (komando group list
+  shows them). For example: web
+Enter next | Esc back | Tab skip | ? help | Ctrl-C quit
 ### group create review w120-plain
 Run this?
   $ komando group create web web1
@@ -127,8 +130,9 @@ Enter run | Esc back to the form | Ctrl-C quit
 ### group create form w120-color
 komando group create
 Which group?
-  nothing to pick
-Enter take | Esc back | type to search | ? help | Ctrl-C quit
+  Type a new name to make a group, or the name of one you have to put more in it (komando group list
+  shows them). For example: web
+Enter next | Esc back | Tab skip | ? help | Ctrl-C quit
 ### group create review w120-color
 Run this?
   $ komando group create web web1

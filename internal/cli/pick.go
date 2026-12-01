@@ -246,3 +246,54 @@ func pickWrap(text string, width int) []string {
 	}
 	return append(lines, line)
 }
+
+// scopeChoices keeps the saved entries a list offers to the ones of the
+// command's own provider: under `database mysql query` a PostgreSQL
+// database is not offered, under `host winrm exec` an SSH server is not.
+// Groups and "all" stay (a verb acts once per provider and skips the
+// others), and so does what is not the command's own type (the server a
+// database is reached through).
+func scopeChoices(key string, qs []formQ) {
+	w := strings.Fields(key)
+	if len(w) < 3 || !slices.Contains(scopedTypes, w[0]) {
+		return
+	}
+	typ, prov := w[0], w[1]
+	for i := range qs {
+		if qs[i].choices == nil {
+			continue
+		}
+		pick := qs[i].choices
+		qs[i].choices = func(st *store.State, a formAnswers) []pickRow {
+			return slices.DeleteFunc(pick(st, a), func(r pickRow) bool { return !entryInScope(st, typ, prov, r.value) })
+		}
+	}
+}
+
+// scopedTypes are the types whose providers a path names.
+var scopedTypes = []string{"host", "database", "cache", "queue", "storage", "cluster", "registry", "vpn"}
+
+// entryInScope: name is not a saved entry of type typ that belongs to
+// another provider than prov.
+func entryInScope(st *store.State, typ, prov, name string) bool {
+	if st == nil {
+		return true
+	}
+	switch typ {
+	case "host":
+		if h, ok := st.Hosts[name]; ok {
+			return h.WinRM() == (prov == "winrm")
+		}
+	case "vpn":
+		if v, ok := st.Vpns[name]; ok {
+			return v.Kind == prov
+		}
+	default:
+		if c, ok := st.Conns[name]; ok {
+			if ew := entryWords(c); len(ew) == 2 && ew[0] == typ {
+				return ew[1] == prov
+			}
+		}
+	}
+	return true
+}
