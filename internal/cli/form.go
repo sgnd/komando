@@ -763,10 +763,15 @@ func screenTier(words []string) string {
 // otherwise, then the condition and what komando does then.
 func screenTierIf(words []string, r riskRow) string {
 	base := "This changes something."
-	if c, _, _ := lineWords(words); c != nil {
+	c, w, _ := lineWords(words)
+	if c != nil {
 		if k, ok := kindOf(c); ok && k.Kind == kindRead {
 			base = "This reads."
 		}
+	}
+	// a condition on a flag the line does not give cannot hold
+	if flag, ok := strings.CutPrefix(strings.Fields(r.dynamic)[0], "--"); ok && !givesOption(flag)(w) {
+		return base
 	}
 	worse := "it cannot be undone, and komando asks you first."
 	if r.tier == tierSafety {

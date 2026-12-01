@@ -628,6 +628,8 @@ func TestScreenTierSaysWhenItHolds(t *testing.T) {
 		{[]string{"host", "ssh", "exec", "web1", "--", "systemctl", "restart", "nginx"}, "If the command matches a destructive rule", "This cannot be undone."},
 		{[]string{"group", "create", "web", "web1"}, "This changes something.", "If "},
 		{[]string{"audit", "list"}, "This only reads", "If "},
+		// the condition names a flag the line does not give: it cannot hold
+		{[]string{"host", "ssh", "add", "web2", "root@10.0.0.7"}, "This changes something.", "If "},
 	} {
 		got := screenTier(c.words)
 		if !strings.Contains(got, c.want) || strings.Contains(got, c.deny) {
