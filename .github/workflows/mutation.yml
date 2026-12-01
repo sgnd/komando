@@ -2,8 +2,10 @@
 # Started by hand from the Actions tab ("Run workflow"); nothing starts it. It reads the code, builds nothing
 # that is released, uses no secret and never pushes. One job per line of test/mutation/targets.txt, each
 # meant to end in about 90 minutes. scripts/mutation.sh stops its mewt run after the `limit` input (minutes,
-# default 130), still writes the survivor list of the mutants that finished and fails the job (exit 3); the job
-# limit of 150 minutes is only the backstop above that. The last job joins the survivor lists into one report.
+# default 130, at most 130), still writes the survivor list of the mutants that finished, writes a stop marker
+# next to it and fails the job (exit 3, which make shows as "Error 3"); the job limit of 150 minutes is only the
+# backstop above that. The last job (scripts/mutation-report.sh) joins the survivor lists into one report, marks
+# every stopped family and every family without a list, and is red for either.
 # scripts/mutation.sh is the one entry: `make mutation MUTATION_FAMILY=...` on a Mac runs the same thing as a job here.
 name: Mutation
 
@@ -19,7 +21,7 @@ on:
         type: string
         default: "120"
       limit:
-        description: "Minutes after which a job stops its mutants, writes the survivor list of the ones that finished and fails (MUTATION_LIMIT of scripts/mutation.sh; a whole number from 1 to 135)"
+        description: "Minutes after which a job stops its mutants, writes the survivor list of the ones that finished and fails (MUTATION_LIMIT of scripts/mutation.sh; a whole number from 1 to 130)"
         type: string
         default: "130"
 
@@ -58,7 +60,7 @@ jobs:
         run: |
           set -Eeuo pipefail
           # the limit must leave the job (timeout-minutes 150 below) room for set-up, the baseline test run and writing the list
-          [[ "$LIMIT_INPUT" =~ ^[1-9][0-9]{0,2}$ ]] && [ "$LIMIT_INPUT" -le 135 ] || { echo "limit must be a whole number of minutes from 1 to 135, no leading zero"; exit 1; }
+          [[ "$LIMIT_INPUT" =~ ^[1-9][0-9]{0,2}$ ]] && [ "$LIMIT_INPUT" -le 130 ] || { echo "limit must be a whole number of minutes from 1 to 130, no leading zero"; exit 1; }
           # the value goes into the mewt config as a number: a whole number of seconds, 1 to 3600
           [[ "$TIMEOUT_INPUT" =~ ^[1-9][0-9]{0,3}$ ]] && [ "$TIMEOUT_INPUT" -ge 1 ] && [ "$TIMEOUT_INPUT" -le 3600 ] || { echo "timeout must be a whole number of seconds from 1 to 3600, no leading zero"; exit 1; }
           all=$(grep -v '^#' test/mutation/targets.txt | grep -v '^$' | cut -d'|' -f1 | jq -R -s -c 'split("\n") | map(select(length > 0))')
@@ -73,8 +75,9 @@ jobs:
     name: Mutants of ${{ matrix.family }}
     needs: plan
     runs-on: ubuntu-latest
-    # the backstop: scripts/mutation.sh stops itself after the `limit` input (at most 135 minutes) and writes
-    # its survivor list; a job killed by this limit loses the list
+    # the backstop: scripts/mutation.sh stops itself after the `limit` input (at most 130 minutes) and writes
+    # its survivor list and stop marker; a job killed by this limit may lose both (the report then shows the
+    # family as "no list")
     timeout-minutes: 150
     strategy:
       fail-fast: false
@@ -115,6 +118,7 @@ jobs:
           name: mutation-${{ matrix.family }}
           path: |
             dist/mutation-survivors-${{ matrix.family }}.tsv
+            dist/mutation-survivors-${{ matrix.family }}.stopped
             ${{ runner.temp }}/mutation-scratch/mewt.sqlite
             ${{ runner.temp }}/mutation-scratch/mewt.toml
           if-no-files-found: warn
@@ -128,6 +132,12 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
+      # only the report script
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: scripts/mutation-report.sh
+          sparse-checkout-cone-mode: false
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           pattern: mutation-*
@@ -135,29 +145,14 @@ jobs:
       - name: Join the survivor lists
         env:
           CAMPAIGN_RESULT: ${{ needs.campaign.result }}
+          FAMILIES: ${{ needs.plan.outputs.families }}
         run: |
           set -Eeuo pipefail
-          mkdir -p report
-          find parts -name 'mutation-survivors-*.tsv' -print0 | sort -z | xargs -0 -r cat | sort -t$'\t' -k1,1 -k2,2n >report/mutation-survivors.tsv
           # the job summary is public on a public run page: counts only, never a line or a mutation
-          # (the survivor list is a map of what no test notices); the full list stays in the artifacts
-          {
-            echo "## Mutation survivors"
-            echo
-            echo "Jobs: $CAMPAIGN_RESULT. Survivors (before the list in test/mutation/accepted.txt): $(wc -l <report/mutation-survivors.tsv | tr -d ' ')"
-            echo
-            echo '| Family | Survivors |'
-            echo '|---|---|'
-            for f in $(find parts -name 'mutation-survivors-*.tsv' | sort); do
-              fam=${f##*/mutation-survivors-}
-              printf '| %s | %s |\n' "${fam%.tsv}" "$(wc -l <"$f" | tr -d ' ')"
-            done
-            echo
-            echo '| File | Survivors |'
-            echo '|---|---|'
-            cut -f1 report/mutation-survivors.tsv | sort | uniq -c | awk '{printf "| %s | %s |\n", $2, $1}'
-          } >>"$GITHUB_STEP_SUMMARY"
-          [ "$CAMPAIGN_RESULT" = "success" ]
+          # (the survivor list is a map of what no test notices); the full list stays in the artifacts.
+          # The script is red when a job was red, a family was stopped at its time limit (a stopped family
+          # is not a pass, even with 0 survivors) or a family has no list.
+          bash scripts/mutation-report.sh parts report >>"$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:

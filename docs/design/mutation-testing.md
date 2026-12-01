@@ -129,7 +129,7 @@ once.
 |---|---|
 | Families | reads the family names from `test/mutation/targets.txt` (or the one in the `family` input) |
 | Mutants of FAMILY | one job per family, `make mutation` with `MUTATION_FAMILY`; keeps the survivor list and the mewt database as an artifact |
-| Report | joins the survivor lists into the artifact `mutation-report`; the job summary shows counts per family and per file; red when a job was red |
+| Report | `scripts/mutation-report.sh`: joins the survivor lists into the artifact `mutation-report`; the job summary shows counts per family (with its state: `finished`, `stopped: D of T mutants done` or `no list`) and per file; red when a job was red, a family was stopped at its time limit (even with 0 survivors) or a family has no list |
 
 The survivor list is a map of the lines no test notices, and the repository is public: the run log and the job summary show counts only (`MUTATION_QUIET=1`), and the full list lives in the artifacts, kept for 14 days.
 
@@ -142,13 +142,19 @@ in the workflow. A job should end in about 90 minutes: when a line grows past ab
 
 | Limit | Where | What happens |
 |---|---|---|
-| `limit` input, default 130 minutes (1 to 135) | `MUTATION_LIMIT` of `scripts/mutation.sh`, counted from the start of the first mewt run (set-up and the baseline test run come before it) | the mewt run is stopped (TERM, then KILL after 30 seconds), the survivor list of the mutants that finished is still written and uploaded, the log says `family X stopped after N minutes: D of T mutants done`, and the job fails with exit code 3 |
-| `timeout-minutes: 150` of the job | the workflow | the backstop: a job killed here loses its survivor list (the mewt database is still uploaded) |
+| `limit` input, default 130 minutes (1 to 130) | `MUTATION_LIMIT` of `scripts/mutation.sh`, counted from the start of the first mewt run (set-up and the baseline test run come before it; they and the upload take about 6 to 8 minutes, so a job ends about 12 to 14 minutes inside its 150) | the mewt run is stopped (TERM, then KILL after 30 seconds), the survivor list of the mutants that finished is still written, with a stop marker next to it (`mutation-survivors-FAMILY.stopped`, one line `D of T`, or `unknown` when `sqlite3` is missing); both are uploaded; the log says `family X stopped after N minutes: D of T mutants done` and the script exits 3 |
+| `timeout-minutes: 150` of the job | the workflow | the backstop: a job killed here may lose its survivor list and marker. The upload step is `if: always()`; that GitHub runs it after a job timeout is not verified here. The report job shows a family with no list as `no list` and is red |
 
-A stopped job proves nothing about the mutants it did not reach, so it is red even without a survivor. Split its
-line (see "Split a big file") or, for one run, raise `limit` (at most 135: the job needs the rest for set-up and for
-writing the list). On a Mac, `MUTATION_LIMIT=MINUTES make mutation` does the same; it needs `timeout`
-(`gtimeout` from `brew install coreutils`).
+A stopped family is never a pass. The report job reads the stop marker and shows the row as
+`| guard-10 | 0 | stopped: 400 of 900 mutants done |` and fails, so 0 survivors of a family that did not finish
+cannot be read as clean. Split its line (see "Split a big file") or, for one run, raise `limit` (at most 130: the job
+needs the rest for set-up and for writing the list). On a Mac, `MUTATION_LIMIT=MINUTES make mutation` does the same;
+it needs `timeout` (`gtimeout` from `brew install coreutils`).
+
+Exit codes of `scripts/mutation.sh`: 0 every mutant killed or accepted, 1 a mutant survived, 2 bad input or a
+missing tool, 3 stopped by the limit, 4 mewt itself failed. Through `make mutation` (what the workflow runs) make
+turns every non-zero code into its own exit code 2 and names the real one in its log line (`Error 3`), so read the
+log line or the stop marker, not the exit code of make. The job is red in every non-zero case.
 
 On a Mac run one family at a time to see a result turn red or green (for
 example after you added the test for a survivor).

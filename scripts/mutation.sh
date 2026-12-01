@@ -19,6 +19,11 @@
 # test/mutation/accepted.txt fails the run (exit 1). The tool is mewt
 # (trailofbits/mewt, Go support); it is not installed by this script.
 #
+# Exit codes: 0 every mutant was killed or accepted; 1 a mutant survived; 2 bad input or a missing tool;
+# 3 the run was stopped by MUTATION_LIMIT; 4 mewt itself failed. `make mutation` reports each non-zero code
+# as its own exit code 2 and names the real one in its log line ("Error 3"), so a CI step reads the log
+# line or the stop marker below, not the exit code of make.
+#
 # Environment:
 #   MUTATION_DIR    scratch copy of the tree (default: a new folder under $TMPDIR; kept)
 #   MUTATION_OUT    survivors file (default: dist/mutation-survivors.tsv)
@@ -35,6 +40,13 @@
 #                   mutants done", and the script exits 3 (a stopped run proves nothing about the mutants it did not
 #                   reach). The clock starts when the first mewt run starts, after the scratch copy and the baseline test run. Needs timeout (or
 #                   gtimeout on a Mac). Default: no limit.
+#                   A stopped run also writes a stop marker next to the survivor list (MUTATION_OUT with .stopped
+#                   in place of .tsv), one line: "D of T" (mutants with an outcome of mutants made) or "unknown"
+#                   when the counts cannot be read. The CI job uploads it with the list, and the report marks the
+#                   family as stopped, so a stopped family never reads as a clean one. Every other run removes an
+#                   old marker.
+#   MUTATION_SQLITE the sqlite3 command that reads the counts of the stop message (default sqlite3; without it
+#                   the message and the marker say "unknown")
 #   MUTATION_TIMEOUT seconds one mutant may take before it counts as a Timeout survivor (default 120)
 set -euo pipefail
 
@@ -46,6 +58,8 @@ OVERRIDE=${MUTATION_SLUGS:-}
 PLAN=${MUTATION_PLAN:-}
 LIMIT=${MUTATION_LIMIT:-}
 OUT=${MUTATION_OUT:-$ROOT/dist/mutation-survivors.tsv}
+MARKER="${OUT%.tsv}.stopped"
+SQLITE=${MUTATION_SQLITE:-sqlite3}
 ONLY_FAMILY=${MUTATION_FAMILY:-}
 QUIET=${MUTATION_QUIET:-}
 LOGLEVEL=info
@@ -138,6 +152,8 @@ done <"$TARGETS"
 
 [ -z "$PLAN" ] || exit 0
 [ "${#E_FILE[@]}" -gt 0 ] || die "no file selected"
+# a marker of an earlier run must never describe this one
+rm -f "$MARKER"
 
 # One mewt run for each distinct set of slugs.
 groups=
@@ -156,6 +172,7 @@ stopped=
 done_count=0
 total_count=0
 not_started=0
+counts_known=1
 for g in $groups; do
   name=$(conf_name "$g")
   CONF="$SCRATCH/$name.toml"
@@ -184,6 +201,7 @@ for g in $groups; do
   done
   echo "mutation: slugs $g: $(echo "$gfiles" | wc -w | tr -d ' ') files, scratch $SCRATCH, config $name.toml" >&2
   rc=0
+  started=1
   if [ -z "$LIMIT_SECONDS" ]; then
     # shellcheck disable=SC2086
     $WRAP mewt run --config "$CONF" $gfiles || rc=$?
@@ -191,6 +209,7 @@ for g in $groups; do
     left=$((START + LIMIT_SECONDS - $(date +%s)))
     if [ "$left" -lt 1 ]; then
       rc=124
+      started=
       not_started=$((not_started + 1))
     else
       # TERM at the limit, KILL 30 seconds later
@@ -200,13 +219,20 @@ for g in $groups; do
   fi
   case "$rc" in
     0) ;;
-    124 | 137) stopped=1 ;;
-    *) echo "mutation: mewt run failed with exit code $rc (config $name.toml)" >&2; exit "$rc" ;;
+    124 | 137) [ -n "$LIMIT_SECONDS" ] || { echo "mutation: mewt run failed with exit code $rc (config $name.toml)" >&2; exit 4; }; stopped=1 ;;
+    *) echo "mutation: mewt run failed with exit code $rc (config $name.toml)" >&2; exit 4 ;;
   esac
-  # mutants and finished outcomes of this group, from its database (D of T in the stop message)
-  if command -v sqlite3 >/dev/null && [ -f "$SCRATCH/$name.sqlite" ]; then
-    done_count=$((done_count + $(sqlite3 "$SCRATCH/$name.sqlite" 'select count(*) from outcomes' 2>/dev/null || echo 0)))
-    total_count=$((total_count + $(sqlite3 "$SCRATCH/$name.sqlite" 'select count(*) from mutants' 2>/dev/null || echo 0)))
+  # mutants and finished outcomes of this group, from its database (D of T in the stop message); a set of slugs
+  # that was never started has no mutants to count. When the counts cannot be read they are unknown, never 0 of 0.
+  if [ -n "$started" ] && [ -n "$LIMIT_SECONDS" ]; then
+    if command -v "$SQLITE" >/dev/null && [ -f "$SCRATCH/$name.sqlite" ] &&
+      d=$("$SQLITE" "$SCRATCH/$name.sqlite" 'select count(*) from outcomes' 2>/dev/null) &&
+      t=$("$SQLITE" "$SCRATCH/$name.sqlite" 'select count(*) from mutants' 2>/dev/null); then
+      done_count=$((done_count + d))
+      total_count=$((total_count + t))
+    else
+      counts_known=
+    fi
   fi
   mewt results --config "$CONF" --all --format json |
     jq -r --arg cfg "$name.toml" '.results[] | select(.outcome.status != "TestFail" and .outcome.status != "Skipped")
@@ -238,7 +264,14 @@ fi
 
 if [ -n "$stopped" ]; then
   [ "$not_started" -eq 0 ] || note=", $not_started set(s) of slugs not started"
-  echo "mutation: family ${ONLY_FAMILY:-all} stopped after $LIMIT minutes: $done_count of $total_count mutants done${note:-} (MUTATION_LIMIT; the survivor list holds the mutants that finished; split the line or raise the limit)" >&2
+  if [ -n "$counts_known" ]; then
+    progress="$done_count of $total_count mutants done"
+    echo "$done_count of $total_count" >"$MARKER"
+  else
+    progress="mutants done: unknown (no sqlite3, or no database)"
+    echo unknown >"$MARKER"
+  fi
+  echo "mutation: family ${ONLY_FAMILY:-all} stopped after $LIMIT minutes: $progress${note:-} (MUTATION_LIMIT; the survivor list holds the mutants that finished; split the line or raise the limit)" >&2
   exit 3
 fi
 
