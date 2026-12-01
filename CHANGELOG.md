@@ -7,6 +7,15 @@ its highlights; the sections below them give the details. Versions follow
 
 ## [Unreleased]
 
+## [0.19.0] - 2026-12-01
+
+### Highlights
+
+- **Breaking: four commands are gone.** `komando fs`, `komando pkg`, `komando docker` (with its aliases `container` and `ctr`) and `komando logs` (with `docker logs`) answer as unknown commands (`USAGE`). Files are read with `komando host ssh exec --read-only` and written with `komando copy`; packages are installed and removed through `komando host ssh exec --sudo` and read with the snippets `pkg-upgradable`, `pkg-security` and `pkg-security-refresh`; containers are read with the snippets `docker-ps`, `docker-stats`, `docker-images`, `docker-logs` and `docker-prune-preview` and changed through `komando host ssh exec -- docker ...`; a service's journal is read with the snippet `logs`. Breaking below gives the stand-in for each verb and says what has none.
+- **Output contract 3.** `meta.contract` and the `contract` of `komando schema` are 3. A script, an app or an AI agent written for contract 2 must stop calling the four commands, stop expecting their error codes (`PACKAGE_NOT_FOUND`, `UNEXPECTED_CHANGE`, `AMBIGUOUS_MATCH`, `NO_MATCH`, `BINARY_FILE`, `VALIDATION_FAILED`, `BACKUP_FAILED`, `BACKUP_NOT_FOUND`), and read a snippet's answer from `data.result`. Nothing else in the contract is removed or renamed ([Will my scripts keep working?](docs/features/output.md#will-my-scripts-keep-working)).
+- **The Komando apps need contract 3.** The Mac and iPhone apps built so far accept contract 2 only: with this komando they say "This komando speaks contract 3" and run nothing. On a computer that a Komando app uses, stay on v0.18.2 until an app that accepts contract 3 is out.
+- **Update** with `komando update`, run `komando agent skill install` so your AI agents get the skill without the removed commands, and run `komando doctor`. The store does not change, so `komando update v0.18.2` goes back ([Update to v0.19.0](docs/features/install.md#update-to-v0190)).
+
 ### Breaking
 
 - The `logs` command and `docker logs` are gone, with their flags (`--unit`, `--file`, `--container`, `--since`, `--until`, `--grep`, `--priority`, `--follow`, `--timestamps`). A service's journal and a container's log are read with the snippets `logs` and `docker-logs` (`komando snippet exec logs TARGET --var unit=NAME`, `komando snippet exec docker-logs TARGET --var container=NAME`, `--var limit=N` for the line count); every other log is read with `komando host ssh exec`, with the options of `journalctl`, `tail` or `docker logs` themselves. To watch a log as it grows, run `journalctl -f` or `tail -F` in `komando host ssh shell`. Two things have no replacement: a `--read-only` ssh-gate key without `--network` and a phone key can no longer read logs at all (the command was their only way; `snippet exec` and `host ssh exec` are refused to them; add `--network` to the line for a read key that must read logs), and `logs --file F --sudo` refused a file another server user had replaced with a link, which `host ssh exec --sudo -- tail` does not check. The hint of `READ_ONLY_VIOLATION` no longer names `fs cat` or `logs`.
@@ -15,14 +24,14 @@ its highlights; the sections below them give the details. Versions follow
   - the check of what else a removal takes with it (libssl3 takes openssh-server): `pkg-security` lists `would_remove` for the security updates on apt, and nothing checks a removal
   - the list of what `--dry-run` would upgrade: `pkg-upgradable`
   - the one-server-at-a-time `--security` rollout with its check before and after and its stop on a change: install through `host ssh exec` one server at a time and read `pkg-security` between steps
-- `komando fs` is removed, with `fs cat`, `fs list`, `fs stat`, `fs write`, `fs replace`, `fs restore`, `fs rm`, `fs mkdir`, `fs mv` and `fs chmod`, their flags, and the word `files`. The apps must move first: the Files page of the Mac app calls `fs list`, `fs cat`, `fs write`, `fs mkdir`, `fs rm`, `fs mv` and `fs chmod`, and keeps working only on a komando older than this one. Use these instead:
+- `komando fs` is removed, with `fs cat`, `fs list`, `fs stat`, `fs write`, `fs replace`, `fs restore`, `fs rm`, `fs mkdir`, `fs mv` and `fs chmod`, their flags, and the word `files`. The Komando apps built so far work only with a komando older than this one (see Highlights). Use these instead:
   - read a file, a log or a range: `komando host ssh exec SERVER --read-only -- cat PATH` (`tail -n 50 PATH`, `sed -n 1,40p PATH`); add `--sudo` for a file only root can read
   - list a folder, or read owner, mode, size and hash: `komando host ssh exec SERVER --read-only -- ls -la PATH` (`stat PATH`, `sha256sum PATH`)
   - write a whole file: `komando copy ./FILE SERVER:PATH` (`--sudo`, `--mode`, `-p`), or `komando copy - SERVER:PATH < FILE` from standard input
   - change a line: `komando host ssh exec SERVER --sudo -- sed -i.bak 's/OLD/NEW/' PATH`; add `--dry-run` to see the command first, and `sed --follow-symlinks` where the path is a link
   - make a folder, move, change the mode: `komando host ssh exec SERVER --sudo -- mkdir -p PATH` (`mv -n`, `chmod 0640`)
   - remove: `komando host ssh exec SERVER -- rm PATH`; the rule `rm-files` still needs `--allow-dangerous` after a person agrees, and a protected server also needs `--yes`
-  - The error codes `AMBIGUOUS_MATCH`, `NO_MATCH`, `BINARY_FILE`, `VALIDATION_FAILED`, `BACKUP_FAILED` and `BACKUP_NOT_FOUND` are gone, and `IS_A_SYMLINK` no longer names `--no-follow`. The phone key (`ssh-gate` server mode) allows `ssh-gate status` and `version` only; the file reads its rules used to allow never ran there (`gateServerNotYet`).
+  - The error codes `AMBIGUOUS_MATCH`, `NO_MATCH`, `BINARY_FILE`, `VALIDATION_FAILED`, `BACKUP_FAILED` and `BACKUP_NOT_FOUND` are gone, and `IS_A_SYMLINK` no longer names `--no-follow`. The phone key (`ssh-gate` server mode) runs `ssh-gate status` only, as in v0.18.2: its rules no longer list the file reads, the logs and the packages, which it never ran.
   - a `--read-only` key without `--network` could list, stat and read a file with the fs commands; it now reads one file with `komando copy SERVER:PATH -` and has no list or stat, because the stand-ins above use `exec`, which that key is refused: add `--network` to its line, or work as a person
   - Lost with the command, with no stand-in: a change to a line whose value is hidden (`fs replace --old 'X=[hidden]'`) and `{{credential:NAME}}` put into a file on a server; a backup that never overwrites an earlier one and `fs restore`; `--validate`, `--if-changed`, `--owner` and `--no-follow`; the diff preview of a write under `--dry-run`; one command on a group with a result per server; the structured output of list, stat and cat; list, stat and cat on a Windows server in komando's own shape; `fs cat` masking the whole file before `--head` or `--tail` cut it (a read of a range through exec masks only what it prints).
   - Narrower than before: `komando copy`, and `exec` with `--script` or `--stdin-file`, refuse text that holds `[hidden]` or `[credential:NAME]` (`HIDDEN_VALUE`). `exec` does not read the words typed after `--`, so a command that writes such text itself (`printf`, `sed`) is not stopped; the docs and the agent texts say so.
@@ -36,6 +45,24 @@ its highlights; the sections below them give the details. Versions follow
 
 - `komando host ssh exec --sudo` names the next step when sudo refuses, on every path: a run in a session (the default on one Unix server), `--attach`, `--pty` and several servers. It names the sudo credential when sudo asks for a password komando does not have, also when sudo prints another line first (`unable to resolve host`), and another login user (`--user OTHER`) when the login user may not use sudo. The hint comes only when the command failed. `copy --sync --sudo`, `credential key uninstall` and the snippets name the same steps in the same words.
 - `komando copy - DEST` run by an AI agent stopped with `PATH_NOT_FOUND` (`- does not exist on this computer`) before it connected: the approval window looked for a local file named `-` (so in v0.18.1 too). Now komando reads an agent's stdin whole before it asks (up to 16 MiB; more gets `FILE_TOO_LARGE`), refuses a `[hidden]` value there, and the window shows the text it will write, as for `exec --stdin-file -`. The bytes sent are the bytes shown. A local folder named `-` (`copy --sync - DEST`) is still shown as its list of files.
+
+### Known issues
+
+- A recursive read aimed directly at a credential folder (the ssh folder, docker's folder, the GitHub CLI's folder) is not stopped.
+- After a directory command whose folder the guard cannot know, a recursive `grep` or `rg` whose folder is a variable or a command's output, a redirect on a compound command or inside a loop, `find ... -exec` and a file of a folder that runs at login written from inside that folder's parent are not read as the plain forms are.
+- Other ways to reach git's settings than `--global`, `--system` and `--file` written out in full (an abbreviated option, `GIT_CONFIG`, `GIT_CONFIG_GLOBAL` or `GIT_DIR` on the line) are not read as a write to git's settings. `gh alias set NAME -` (the expansion comes from the input) and a LaunchAgents file written by `defaults write` are not read as writes either.
+- A relative name in text that a line pipes or hands to a shell (`| sh`, a here-string) is not read from the folder the line moved to; text given with `bash -c` is. A file whose name the guard does not know can be read that way.
+- A shell started with an option that names a start file to run (`bash --rcfile`, `bash --init-file`, fish's `-C`) runs it unseen. The guard refuses `ZDOTDIR`, `BASH_ENV`, `ENV` for an interactive shell and a moved `HOME`, not these. `HOME` or `ENV` set in front of `bash -c` for a shell that its text starts, the value of `-o`, `+o` or `-O` before `-i` or `-l`, and `csh` and `tcsh` (not read as shells) are not read either. A quoted here-document that a line writes to a file and then runs by another spelling of that file's name is not read either.
+- In zsh with extended globbing on in the user's start file, a `#`, `~` or `^` in a word is not read as a glob.
+- A word that ends in `/komando` (a `gh api` path, a URL, a folder that does not exist) on a line that also holds a variable or a command output is refused, and so is `gh ... -R OWNER/komando` behind a `$(...)`. Write the words out in full.
+- `copy -r` from a server or conn without `--overwrite`, and `copy --sync` without `--delete`, can replace a local file on macOS or Windows whose name differs from the source's only by case or accent spelling. `--delete`, and a source with two such names, are handled (see Fixed).
+- The run folder is in the account's home folder from the system's user database. An account whose home there is missing or not writable (a system account, a container user) cannot restore a database or show the Linux kdialog window: they stop with `FILE_ERROR`, where a writable `HOME` was enough before.
+- Program text an agent gives to an interpreter on the command line (`python3 -c`, `perl -e`, `node -e`), and a script an agent writes and then runs, are not read as a write; only code that names komando, an agent's hook settings or the variable that moves an agent's settings folder is refused.
+- The commands that print a stored token (`gh auth token`, `git credential fill`, `kubectl config view --raw` and the like) are not stopped.
+- A hard link to a protected file is not always read as that file.
+- Command lines that go through a shell start file, through a `sudo` form the guard does not read (a program given by a command's output, a shell fed by its input), through `su` or `pkexec`, or through a word that is only put together while the line runs are not all stopped.
+- On Linux, a folder on a file system that ignores case (ext4 with casefold) is read in the case it is written: `~/.SSH` is not read as `~/.ssh`. On macOS and Windows every case is read.
+- Three tests depend on the speed of the computer (the work bound of the guard's text reader and of the policy reader, and the terminal's restore on a signal) and can fail on a busy one; run them again.
 
 ## [0.18.2] - 2026-12-01
 
@@ -5716,7 +5743,8 @@ First release.
 - Safety: dangerous-command filter, protected servers, dry run, server identity check, audit log
 - Readable text in a terminal, JSON for AI agents
 
-[Unreleased]: https://github.com/sgnd/komando/compare/v0.18.2...HEAD
+[Unreleased]: https://github.com/sgnd/komando/compare/v0.19.0...HEAD
+[0.19.0]: https://github.com/sgnd/komando/compare/v0.18.2...v0.19.0
 [0.18.2]: https://github.com/sgnd/komando/compare/v0.18.1...v0.18.2
 [0.18.1]: https://github.com/sgnd/komando/compare/v0.18.0...v0.18.1
 [0.18.0]: https://github.com/sgnd/komando/compare/v0.17.5...v0.18.0

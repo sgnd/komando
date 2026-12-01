@@ -9,10 +9,10 @@ it again.
 Open a terminal (on macOS the **Terminal** app) and paste:
 
 ```bash
-curl --proto '=https' --tlsv1.2 -fsSL https://raw.githubusercontent.com/sgnd/komando/v0.18.2/install.sh | KOMANDO_VERSION=v0.18.2 sh
+curl --proto '=https' --tlsv1.2 -fsSL https://raw.githubusercontent.com/sgnd/komando/v0.19.0/install.sh | KOMANDO_VERSION=v0.19.0 sh
 ```
 
-The line runs the installer of release v0.18.2 and installs exactly that
+The line runs the installer of release v0.19.0 and installs exactly that
 release.
 
 Then check that it works:
@@ -28,9 +28,9 @@ and add that line to `~/.zshrc` (macOS) or `~/.bashrc` (Linux) so it stays.
 Want to read the script first? Download it, read it, then run it:
 
 ```bash
-curl --proto '=https' --tlsv1.2 -fsSLO https://raw.githubusercontent.com/sgnd/komando/v0.18.2/install.sh
+curl --proto '=https' --tlsv1.2 -fsSLO https://raw.githubusercontent.com/sgnd/komando/v0.19.0/install.sh
 less install.sh
-KOMANDO_VERSION=v0.18.2 sh install.sh
+KOMANDO_VERSION=v0.19.0 sh install.sh
 ```
 
 The `install.sh` line in a release's `checksums.txt` is the hash of that
@@ -104,7 +104,7 @@ your AI agents get the skill of the new version. Until then
   Run `sudo komando update`. As root it writes nothing in `~/.komando`.
 - On Windows the running `komando.exe` is renamed aside (Windows does not
   let a running program be replaced) and the new one takes its name.
-- `komando update v0.18.2` installs that version (only releases after
+- `komando update v0.19.0` installs that version (only releases after
   0.13.0 are signed; see below for older ones). Going back to an older
   version asks you first, because an older komando may lack safety checks
   the newer one has. An AI agent needs `--yes` and your "Allow once".
@@ -115,7 +115,7 @@ your AI agents get the skill of the new version. Until then
   release is older than the komando you run.
 - A komando you built yourself from a commit between releases is not
   replaced (`SOURCE_BUILD`): build it again instead. One built at a release
-  tag (`go install ...@v0.18.2`) counts as that release.
+  tag (`go install ...@v0.19.0`) counts as that release.
 - Run as you, the update is written to the audit log like any other change.
 - `update` installs only a release signed with the komando project's key,
   which is built into komando. The release workflow signs `checksums.txt`
@@ -128,7 +128,7 @@ your AI agents get the skill of the new version. Until then
   them, use the install line with `KOMANDO_VERSION=v0.13.0`.
 - The signature covers the version too. From 0.15.0 on, the first line of
   `checksums.txt` names the release and the day it was made
-  (`komando-release v0.18.2 2026-12-01`). `update` and the install line
+  (`komando-release v0.19.0 2026-12-01`). `update` and the install line
   install a release only as the version that line names, so the signed
   files of an older release cannot pass as a newer one
   (`RELEASE_SIGNATURE_INVALID`). 0.14.0 and 0.14.1 were signed before the
@@ -150,32 +150,52 @@ your AI agents get the skill of the new version. Until then
 
 Installed with `sudo` and the install line? Update the same way, with the
 install line of the release you want:
-`curl --proto '=https' --tlsv1.2 -fsSL https://raw.githubusercontent.com/sgnd/komando/v0.18.2/install.sh | sudo KOMANDO_VERSION=v0.18.2 sh`.
+`curl --proto '=https' --tlsv1.2 -fsSL https://raw.githubusercontent.com/sgnd/komando/v0.19.0/install.sh | sudo KOMANDO_VERSION=v0.19.0 sh`.
 Without `sudo` the installer cannot write there, puts the new version in
 `~/.local/bin`, and your terminal may keep running the old one.
 `komando version` shows which one runs.
 
-## Update to v0.18.2
+## Update to v0.19.0
 
-v0.18.2 is a patch of v0.18.1. It renames no command and does not move the
-store again. Which update you need depends on what you run now:
+v0.19.0 removes four commands: `fs`, `pkg`, `docker` and `logs`. It does
+not move the store, so `komando update v0.18.2` goes back. Before you
+update, look at what calls them:
 
-- **v0.18.0 or v0.18.1:** run `komando update`. Nothing in the store changes.
-  Then run `komando doctor`: it checks the guard hook of every AI agent in
-  its default settings folder, and in the folder its variable names
-  (`CLAUDE_CONFIG_DIR`, `CODEX_HOME`, `GEMINI_CLI_HOME`) when that variable
-  is set in the shell you run it from. If you start an agent with its
-  settings folder moved by a variable, run `komando agent skill install` in
-  a shell where the variable is set: the hook then goes where the agent
-  reads it. Cursor's hook stays in its default folder.
+- **Your scripts:** search them for the four commands (`fs`, `pkg`,
+  `docker` with its aliases `container` and `ctr`, and `logs`) and for the
+  error codes of those commands. The
+  [changelog](../../CHANGELOG.md) gives the stand-in for each verb under
+  0.19.0, Breaking. `meta.contract` is 3 now
+  ([Will my scripts keep working?](output.md#will-my-scripts-keep-working)).
+- **The Komando apps:** the Mac and iPhone apps built so far accept
+  contract 2 only. With v0.19.0 they say "This komando speaks contract 3"
+  and run nothing. On a computer that a Komando app uses, stay on v0.18.2
+  until an app that accepts contract 3 is out.
+- **AI agents:** an agent that calls a removed command gets `USAGE`
+  (`unknown command`); for `docker` the hint names
+  `komando host ssh exec SERVER -- docker ...`. The skill and
+  `komando guide` of v0.19.0 point it at `host ssh exec`, `copy` and the
+  snippets instead, once you run `komando agent skill install`.
+- **An ssh-gate key made with `--read-only` and no `--network`:** it can no
+  longer read logs or containers or list a folder, because `snippet exec`
+  and `host ssh exec` are refused to it; it still reads one file with
+  `komando copy SERVER:PATH -`. Add `--network` to its line where it must,
+  or read them as a person. A phone's key on a server runs
+  `komando ssh-gate status`, as in v0.18.2.
+
+Then, by what you run now:
+
+- **v0.18.0, v0.18.1 or v0.18.2:** run `komando update`, then
+  `komando agent skill install` (without `sudo`) and `komando doctor`. If
+  you start an agent with its settings folder moved by a variable
+  (`CLAUDE_CONFIG_DIR`, `CODEX_HOME`, `GEMINI_CLI_HOME`), run
+  `komando agent skill install` in a shell where the variable is set.
 - **The last 0.17 release or older:** the store moves to format 3, as it did in v0.18.0.
   Follow [Update to v0.18.0](#update-to-v0180) below, and take the archive of
-  v0.18.2 for the dry run in step 1 (the dry run is the same).
-- **Every computer where an AI agent works with komando:** update. The guard
-  is a seatbelt against the mistakes of an AI agent, not a wall against an
-  agent that works against you
-  ([Safety](safety.md#what-the-guard-is-for) says what it still does not
-  stop).
+  v0.19.0 for the dry run in step 1 (the dry run is the same).
+- **Back to v0.18.2:** `komando update v0.18.2` (it asks you first; an AI
+  agent needs `--yes` and your "Allow once"). The store is the same, and
+  the removed commands answer again.
 
 ## Update to v0.18.0
 

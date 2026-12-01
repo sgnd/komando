@@ -1,8 +1,8 @@
 # The documented keys of komando's JSON output at the newest release.
 # TestContractNumber (contract_test.go) compares this tree with it.
 # Recorded, never edited by hand: see the comment above TestContractNumber.
-release v0.18.2
-contract 2
+release v0.19.0
+contract 3
 command agent
 command agent skill
 command agent skill install
@@ -191,34 +191,8 @@ command database sqlserver test
 command database sqlserver user
 command database sqlserver user add
 command database sqlserver user edit
-command docker
-command docker compose
-command docker exec
-command docker images
-command docker inspect
-command docker logs
-command docker prune
-command docker ps
-command docker pull
-command docker raw
-command docker restart
-command docker rm
-command docker start
-command docker stats
-command docker stop
 command doctor
 command export
-command fs
-command fs cat
-command fs chmod
-command fs list
-command fs mkdir
-command fs mv
-command fs replace
-command fs restore
-command fs rm
-command fs stat
-command fs write
 command group
 command group create
 command group list
@@ -258,15 +232,6 @@ command login
 command login aws
 command logout
 command logout aws
-command logs
-command pkg
-command pkg install
-command pkg installed
-command pkg rm
-command pkg security
-command pkg update
-command pkg upgradable
-command pkg upgrade
 command policy
 command policy check
 command policy create
@@ -1107,7 +1072,6 @@ error details
 error hint
 error message
 error suggestion
-error_code AMBIGUOUS_MATCH
 error_code APPROVAL_WINDOW_FAILED
 error_code AUDIT_TAMPERED
 error_code AUDIT_UNAVAILABLE
@@ -1117,13 +1081,10 @@ error_code AWS_LOGIN_REQUIRED
 error_code AWS_PROFILE_NOT_FOUND
 error_code AZURE_FAILED
 error_code AZURE_LOGIN_REQUIRED
-error_code BACKUP_FAILED
-error_code BACKUP_NOT_FOUND
 error_code BAD_CA
 error_code BAD_FILE
 error_code BAD_RELEASE
 error_code BAD_SECRET
-error_code BINARY_FILE
 error_code BUCKET_NOT_FOUND
 error_code BUILTIN_RULE
 error_code CACHE_AUTH
@@ -1235,7 +1196,6 @@ error_code NOT_WRITABLE
 error_code NO_AUTH
 error_code NO_FOLDER
 error_code NO_JOURNAL
-error_code NO_MATCH
 error_code NO_MATCHING_TARGETS
 error_code NO_PACKAGE_MANAGER
 error_code NO_PASSPHRASE
@@ -1248,7 +1208,6 @@ error_code OPEN_BIND
 error_code OPTION_LIKE_VAR
 error_code OUTPUT_TRUNCATED
 error_code OVPN_UNSUPPORTED
-error_code PACKAGE_NOT_FOUND
 error_code PARTIAL_FAILURE
 error_code PARTIAL_TRANSFER
 error_code PARTITION_NOT_FOUND
@@ -1382,7 +1341,6 @@ error_code TOPIC_NOT_FOUND
 error_code TUNNEL_FAILED
 error_code TUNNEL_NOT_FOUND
 error_code TUNNEL_TIMEOUT
-error_code UNEXPECTED_CHANGE
 error_code UNIT_NOT_FOUND
 error_code UNKNOWN_SETTING
 error_code UNKNOWN_VAR
@@ -1392,7 +1350,6 @@ error_code UNSUPPORTED_PLATFORM
 error_code UPLOAD_NOT_RENAMED
 error_code URL_HAS_PASSWORD
 error_code USAGE
-error_code VALIDATION_FAILED
 error_code VAULT_CHANGED
 error_code VAULT_DECRYPT
 error_code VAULT_KEY

@@ -88,7 +88,7 @@ named `install` or `uninstall`. [schema: no subcommand name equals a guide
 topic; code: validName refuses the reserved words]
 
 **S-1.6** Every command carries an ID: its dotted path by primary names
-(`fs.list`, `secret.show`, `host.rename`, `host.exec`). A rename
+(`host.ssh.list`, `credential.password.show`, `host.ssh.rename`, `host.ssh.exec`). A rename
 changes the ID with the name, in the same change.
 `commandName` returns it. The success envelope, the error envelope, the
 audit log, `audit --command`, `commandKinds`, the gate tables
@@ -315,7 +315,6 @@ group has one type; meanings checked by usage-text template where one exists]
 | `--no-sudo` | | bool | do not use sudo (system commands that default to sudo) | off |
 | `--overwrite` | | bool | replace what is there | false |
 | `--new` | | bool | *exception*: `credential password add --new` = only store a new item, stop with SECRET_EXISTS when it is there (`set` replaces by default, so the opposite of `--overwrite`) | false |
-| `--backup` | | bool | keep the previous version as PATH.bak | false |
 | `--recursive` | `-r` | bool | include everything under a folder | false |
 | `--write` | | bool | let a read-first command (SQL, Redis, kubectl text) change things | false |
 | `--read-only` | | bool | declare shell text as read only | false |

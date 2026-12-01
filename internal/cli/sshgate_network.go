@@ -146,7 +146,8 @@ komando computer, it says the command did not come through a key.`,
 // run, exec is a shell; (e) the system log copy of each record; (f) nothing
 // runs as root. No command that runs here takes a path, a target, --sudo or a
 // risk tier, so the checks for those are not here: whoever lets the server
-// mode run a command again brings them back (they are in this file's history).
+// mode run a command again brings them back (main at 182feef5 holds them,
+// here and in kit/gatehere).
 // sshd, the line and parseGate give (b) and (c).
 
 // gatePasswd is the user database the server mode reads other users'
@@ -228,7 +229,7 @@ func gateServerNotYet(name string) *out.Error {
 		"komando %s is allowed for this server's key, but this komando does not run commands on its own server yet", strings.ReplaceAll(name, ".", " "))
 }
 
-// gateServerWords are the words rules a and f check as paths: every
+// gateServerWords are the words rule a checks as paths: every
 // argument (and the PATH of TARGET:PATH) and every flag value.
 func gateServerWords(c *cobra.Command) []string {
 	var w []string

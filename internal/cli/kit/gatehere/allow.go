@@ -4,9 +4,8 @@ package gatehere
 // when runs names it, so one added later is refused until someone decides
 // it belongs on a phone's key (rule d). exec and the other commands that
 // take a program to run are a shell on this server: refused in phase 1,
-// whatever the key's line says. The dangerous tier is refused by the cli,
-// which reads the command's words (risk table). Every key here is a
-// command's key in the tree, and every passthrough command (a Use with
+// whatever the key's line says. Every key here is a command's key in the
+// tree, and every passthrough command (a Use with
 // `-- COMMAND...`) is in shells (TestGateHereKeysNameTheTree in
 // internal/cli); the other shells are listed by hand.
 
