@@ -1,8 +1,10 @@
 package cli
 
 import (
+	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -284,4 +286,86 @@ func TestGuardGitOptionAsTheLastWord(t *testing.T) {
 		}
 	}
 	checkLines(t, home, repo, lines, false)
+}
+
+// A settings change or a clone into a kept folder behind a git option that
+// takes a value is refused as without the option.
+func TestGuardGitValuedOptionsHideNoWrite(t *testing.T) {
+	home, repo := guardLineHome(t)
+	checkLines(t, home, repo, []string{
+		`git --attr-source HEAD config --global core.sshCommand x`,
+		`git --attr-source HEAD config --global core.pager x`,
+		`git --attr-source HEAD config --global core.hooksPath /tmp/h`,
+		`git --attr-source HEAD config --file ~/.gitconfig alias.x '!sh'`,
+		`git --attr-source x config set --global core.pager x`,
+		`git --attr-source x config --edit --global`,
+		`git --attr-source status config --global alias.x '!sh'`,
+		`git --shallow-file x config --global core.pager x`,
+		`git --attr-source HEAD -C ~ clone https://example.com/r .ssh`,
+		`git -C /tmp --attr-source HEAD -C ~ clone https://example.com/r .ssh`,
+	}, true)
+	checkLines(t, home, repo, []string{
+		`git --attr-source HEAD status`,
+		`git --attr-source HEAD config --global user.name x`,
+	}, false)
+	if line := "gh pr list -R sgnd/komando; git --attr-source status clone https://example.com/r ./bin/komando"; harmlessKomandoLine(line) {
+		t.Errorf("%q: want not harmless", line)
+	}
+}
+
+// gitGlobalOptions are git's own options before its command, as git(1)
+// documents them (git 2.56), with --shallow-file, which git takes but does
+// not document, and --super-prefix of older gits: true for one that takes
+// the next word as its value. Run on git 2.56 (2026-12-01): `git OPT x
+// version` printed the version for each true one.
+var gitGlobalOptions = map[string]bool{
+	"-C": true, "-c": true, "--config-env": true, "--git-dir": true, "--work-tree": true, "--namespace": true,
+	"--attr-source": true, "--shallow-file": true, "--super-prefix": true,
+	"-v": false, "--version": false, "-h": false, "--help": false, "--exec-path": false, "--html-path": false,
+	"--man-path": false, "--info-path": false, "-p": false, "--paginate": false, "-P": false, "--no-pager": false,
+	"--bare": false, "--no-replace-objects": false, "--no-lazy-fetch": false, "--no-optional-locks": false,
+	"--no-advice": false, "--literal-pathspecs": false, "--glob-pathspecs": false, "--noglob-pathspecs": false,
+	"--icase-pathspecs": false, "--list-cmds": false,
+}
+
+// The one list of git's options that take a value holds each such option
+// git documents, and no other.
+func TestGitValuedOptionsAreGitsOwn(t *testing.T) {
+	for _, opt := range slices.Sorted(maps.Keys(gitGlobalOptions)) {
+		if gitValuedOptions[opt] != gitGlobalOptions[opt] {
+			t.Errorf("%s: takes a value %v, the guard reads %v", opt, gitGlobalOptions[opt], gitValuedOptions[opt])
+		}
+	}
+	for opt := range gitValuedOptions {
+		if _, ok := gitGlobalOptions[opt]; !ok {
+			t.Errorf("%s: not one of git's own options", opt)
+		}
+	}
+}
+
+// Each of git's own options, with its value when it takes one, hides no
+// settings change, no write into a kept folder and no clone from the
+// readers of git's words. An option that takes a value takes the word
+// after it even when that word is a command's name.
+func TestGuardGitReadersSkipEveryGitOption(t *testing.T) {
+	home, repo := guardLineHome(t)
+	for _, opt := range slices.Sorted(maps.Keys(gitGlobalOptions)) {
+		pre := opt
+		if gitGlobalOptions[opt] {
+			pre += " x"
+		}
+		checkLines(t, home, repo, []string{
+			"git " + pre + " config --global core.pager x",
+			"git " + pre + " config --global alias.x '!sh'",
+			"git " + pre + " -C ~ clone https://example.com/r .ssh",
+			"git " + pre + " -C ~/.ssh init",
+		}, true)
+		if !gitGlobalOptions[opt] {
+			continue
+		}
+		checkLines(t, home, repo, []string{"git " + opt + " status config --global alias.x '!sh'"}, true)
+		if line := "gh pr list -R sgnd/komando; git " + opt + " status clone https://example.com/r ./bin/komando"; harmlessKomandoLine(line) {
+			t.Errorf("%q: want not harmless", line)
+		}
+	}
 }

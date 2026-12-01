@@ -525,8 +525,7 @@ var gitReadOnlyCommands = map[string]bool{"status": true, "log": true, "show": t
 func gitReadsOnly(args []string) bool {
 	i := 0
 	for ; i < len(args) && strings.HasPrefix(args[i], "-"); i++ {
-		switch args[i] {
-		case "-C", "-c", "--git-dir", "--work-tree", "--namespace":
+		if gitValuedOptions[args[i]] {
 			i++
 		}
 	}

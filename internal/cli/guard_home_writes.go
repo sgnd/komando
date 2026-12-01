@@ -253,13 +253,19 @@ func checkRunLaterSettings(cl *call, base string, args []string, vars lineVars, 
 func gitSubcommand(args []string) int {
 	i := 0
 	for ; i < len(args) && strings.HasPrefix(args[i], "-"); i++ {
-		switch args[i] {
-		case "-C", "-c", "--git-dir", "--work-tree", "--namespace", "--config-env", "--super-prefix":
+		if gitValuedOptions[args[i]] {
 			i++
 		}
 	}
 	return min(i, len(args)) // an option with its value missing is the last word
 }
+
+// gitValuedOptions are git's own options, before its command, that take
+// the next word as their value: the one list every reader of git's words
+// uses. --shallow-file is not in git's usage text but git takes it, and
+// --super-prefix is an option of older gits.
+var gitValuedOptions = map[string]bool{"-C": true, "-c": true, "--git-dir": true, "--work-tree": true, "--namespace": true,
+	"--config-env": true, "--attr-source": true, "--shallow-file": true, "--super-prefix": true}
 
 // gitConfigValued are git config's options that take the next word.
 var gitConfigValued = map[string]bool{"-f": true, "--file": true, "--blob": true, "--type": true, "--default": true, "--comment": true, "--value": true, "--url": true, "-t": true}

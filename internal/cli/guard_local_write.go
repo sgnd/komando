@@ -544,23 +544,23 @@ func gitWrites(args []string) (files, dirs []int) {
 	i := 0
 	for ; i < len(args) && strings.HasPrefix(args[i], "-"); i++ {
 		switch a := args[i]; {
-		case a == "-C" && i+1 < len(args):
-			i++
-			if len(tree) == 0 {
-				tree = append(tree, -1)
-			}
-		case (a == "--work-tree" || a == "--git-dir") && i+1 < len(args):
-			i++
-			if a == "--git-dir" {
-				dirs = append(dirs, i)
-			} else {
-				tree = append(tree, i)
-			}
 		case strings.HasPrefix(a, "--git-dir="):
 			dirs = append(dirs, i)
 		case strings.HasPrefix(a, "--work-tree="):
 			tree = append(tree, i)
-		case (a == "-c" || a == "--namespace") && i+1 < len(args):
+		case !gitValuedOptions[a] || i+1 == len(args): // a flag, or a value missing
+		case a == "-C":
+			i++
+			if len(tree) == 0 {
+				tree = append(tree, -1)
+			}
+		case a == "--git-dir":
+			i++
+			dirs = append(dirs, i)
+		case a == "--work-tree":
+			i++
+			tree = append(tree, i)
+		default:
 			i++
 		}
 	}
@@ -634,8 +634,10 @@ func gitFolders(cl *call, args []string, vars lineVars, home, cwd string) []stri
 			}
 			dirs = next
 			i++
-		case "-c", "--namespace", "--work-tree", "--git-dir":
-			i++
+		default:
+			if gitValuedOptions[args[i]] {
+				i++
+			}
 		}
 	}
 	return dirs
