@@ -230,7 +230,7 @@ func TestHelpGroupsMatchPersonHelp(t *testing.T) {
 	var order []string
 	for _, l := range strings.Split(personHelp(), "\n") {
 		f := strings.Fields(l)
-		if len(f) < 2 || strings.ToUpper(f[0]) != f[0] || f[0] == "START" || f[0] == "EXAMPLES" || f[0] == "LEARN" {
+		if len(f) < 2 || strings.ToUpper(f[0]) != f[0] || f[0] == "$" || f[0] == "START" || f[0] == "EXAMPLES" || f[0] == "LEARN" {
 			continue
 		}
 		lines[f[0]] = f[1:]

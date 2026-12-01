@@ -134,6 +134,9 @@ func TestInteractiveStartReadsTheStoredStyle(t *testing.T) {
 // second rule for colour on the screen.
 // colourEscape is a colour setting (SGR 30 to 37, bold or dim before it); a
 // cursor move such as ESC[3A is not one.
+// anyEscape is every SGR code, to read the words that were drawn.
+var anyEscape = regexp.MustCompile("\x1b\\[[0-9;]*m")
+
 var colourEscape = regexp.MustCompile("\x1b\\[(1;)?3[0-7]m|\x1b\\[2m|\x1b\\[7m")
 
 func TestInteractiveStartColour(t *testing.T) {
@@ -152,7 +155,7 @@ func TestInteractiveStartColour(t *testing.T) {
 				t.Fatal(err)
 			}
 			drawn := s.out.String()
-			if !strings.Contains(drawn, "1. Servers") {
+			if !strings.Contains(anyEscape.ReplaceAllString(drawn, ""), "1. Servers") { // the row: arrow and number in colour, name in bold
 				t.Errorf("no highlighted row:\n%q", drawn)
 			}
 			if got := colourEscape.MatchString(drawn); got != c.colour {
