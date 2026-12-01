@@ -33,6 +33,11 @@ var removedIDs = []string{
 	// the logs command and its docker alias (v0.19.0): the logs and
 	// docker-logs snippets read what they read
 	"logs", "docker.logs",
+	// the docker command and its verbs (v0.19.0): the docker-ps, docker-images,
+	// docker-stats, docker-prune-preview and docker-logs snippets read what
+	// they read; the rest runs through host ssh exec
+	"docker", "docker.compose", "docker.exec", "docker.images", "docker.inspect", "docker.prune",
+	"docker.ps", "docker.pull", "docker.raw", "docker.restart", "docker.rm", "docker.start", "docker.stats", "docker.stop",
 }
 
 func init() { dropRemoved(removedIDs) }

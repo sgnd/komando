@@ -36,7 +36,7 @@ under a pseudo-terminal and komando does not know your agent, set
    Declare read-only shell commands with `--read-only`. `database KIND query`,
    `cache redis raw` and `cluster kubernetes raw` are the other way round: they only read
    unless you add `--write`. A command that hands words to another
-   program (`exec`, `docker exec`, `cluster kubernetes raw`, `cache redis raw`
+   program (`exec`, `cluster kubernetes raw`, `cache redis raw`
    ...) takes them only after `--`, its own flags before it:
    `komando host ssh exec web1 --read-only -- df -h`.
 5. Edit files with `komando fs replace ... --backup`, never with `sed -i`

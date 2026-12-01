@@ -49,7 +49,6 @@ var gateNoNetwork = map[string]func(c *cobra.Command) string{
 	"cluster": nil, "cluster.run": nil,
 	"config": nil, "config.get": nil, "config.show": nil,
 	"db.dump": nil, "db.query": nil,
-	"docker": nil, "docker.images": nil, "docker.inspect": nil, "docker.ps": nil, "docker.stats": nil,
 	"fs": nil, "fs.cat": nil, "fs.list": nil, "fs.stat": nil,
 	"group": nil, "group.list": nil, "group.show": nil,
 	"host": nil, "host.ca.list": nil, "host.list": nil, "host.show": nil, "host.test": nil,
@@ -66,7 +65,6 @@ var gateNoNetwork = map[string]func(c *cobra.Command) string{
 // gateNetwork are the reads that may reach a place the key names, and why.
 var gateNetwork = map[string]string{
 	"exec":         "it runs a program of your choosing, which can connect anywhere",
-	"docker.exec":  "it runs a program of your choosing in a container, which can connect anywhere",
 	"cluster.exec": "it runs a program of your choosing in a pod, which can connect anywhere",
 	"recipe.run":   "a recipe is a shell command with blanks you fill in, which can connect anywhere",
 }

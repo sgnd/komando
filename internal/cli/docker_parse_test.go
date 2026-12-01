@@ -42,7 +42,7 @@ func TestParseJSONLines(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			if got := parseJSONLines(nil, tt.in); !reflect.DeepEqual(got, tt.want) {
+			if got := parseJSONLines(tt.in); !reflect.DeepEqual(got, tt.want) {
 				t.Errorf("parseJSONLines(%q)\n got  %#v\n want %#v", tt.in, got, tt.want)
 			}
 		})

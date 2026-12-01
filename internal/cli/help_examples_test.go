@@ -41,12 +41,12 @@ func TestExamplesParse(t *testing.T) {
 	walk(root)
 }
 
-// `komando docker` alone (and the other server groups) shows the usual
+// `komando snippet` alone (and the other server groups) shows the usual
 // journey as examples, and the times in them are written as komando takes
 // them everywhere (30m, not -30m).
 func TestOpsGroupsShowAJourney(t *testing.T) {
 	root := newRoot(tcl)
-	for _, g := range []string{"docker", "snippet"} {
+	for _, g := range []string{"snippet"} {
 		c, _, err := root.Find([]string{g})
 		if err != nil {
 			t.Fatal(err)

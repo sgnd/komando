@@ -299,7 +299,7 @@ func TestMongoCommandIsSearchedDecoded(t *testing.T) {
 // Commands that show a file's content in a dry run or a diff hide
 // personal data too.
 func TestMoreCommandsHidePersonalData(t *testing.T) {
-	for _, id := range []string{"fs write", "fs restore", "docker compose"} {
+	for _, id := range []string{"fs write", "fs restore"} {
 		if !personalCmds[id] {
 			t.Errorf("%s shows a target's data, but personal data is never hidden for it", id)
 		}

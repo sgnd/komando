@@ -16,7 +16,7 @@ func TestUnknownCommandWords(t *testing.T) {
 	invHome(t)
 	root := newRoot(tcl)
 	for word, want := range map[string]string{
-		"ps": "docker ps TARGET", "get": "list", "kubectl": "cluster kubernetes raw NAME -- ...", "psql": "database postgres query NAME",
+		"ps": "host ssh exec SERVER --read-only -- docker ps", "docker": "host ssh exec SERVER -- docker ...", "get": "list", "kubectl": "cluster kubernetes raw NAME -- ...", "psql": "database postgres query NAME",
 		"mysql": "database mysql query NAME", "apt": "host ssh exec SERVER -- apt", "yum": "host ssh exec SERVER -- yum", "systemctl": "host ssh exec SERVER -- systemctl",
 		"exec": "host ssh exec SERVER -- ...",
 	} {

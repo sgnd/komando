@@ -10,7 +10,6 @@ import (
 // listToolWords are the list commands whose verb is a tool's own word
 // (S-3.3): each has --limit like every list/ls (S-5.8).
 var listToolWords = map[string]bool{
-	"komando docker ps": true, "komando docker images": true, "komando docker stats": true,
 	"komando queue kafka consumer list": true, "komando queue nats consumer list": true, "komando queue pubsub consumer list": true,
 	"komando audit list": true,
 }

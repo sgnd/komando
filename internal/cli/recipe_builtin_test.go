@@ -222,6 +222,30 @@ var removedRatings = map[string]capability.Tier{
 	"pkg upgradable":         capability.Read,
 	"pkg security":           capability.Read,
 	"pkg security --refresh": capability.Change, // a new package index is a change (rule 3.1)
+	// docker: its reads, the preview of a prune (a read by its written rule:
+	// previewReads), and the lines that changed things, so a read snippet
+	// cannot replace those
+	"docker ps":              capability.Read,
+	"docker images":          capability.Read,
+	"docker stats":           capability.Read,
+	"docker logs":            capability.Read,
+	"docker prune --dry-run": capability.Read,
+	"docker prune":           capability.Change,
+	"docker pull":            capability.Change,
+	"docker restart":         capability.Change,
+	"docker rm":              capability.Change,
+	"docker start":           capability.Change,
+	"docker stop":            capability.Change,
+	// the commands the cut of v0.18.0 removed, which only read (a snippet
+	// with options is found by its command words: "facts --only a,b" by "facts")
+	"cluster helm list":   capability.Read,
+	"cluster helm status": capability.Read,
+	"db info":             capability.Read,
+	"db schema":           capability.Read,
+	"facts":               capability.Read,
+	"logs":                capability.Read,
+	"svc list":            capability.Read,
+	"svc status":          capability.Read,
 }
 
 // refreshesFirst says whether a text asks the package index to be refreshed
@@ -240,8 +264,20 @@ func notWeaker(b snippet.Builtin) string {
 	// a command a cut removed has no rating left to compare with: exec carries
 	// it, and TestReplacedIDsNameTheirRules pins what protects it. The tier
 	// it had is kept in removedRatings, and the text checks below still run.
+	if previewReads[b.Replaces] && b.Tier != capability.Read {
+		return fmt.Sprintf("is %v; this line is a read by its written rule (3.1 or 3.8)", b.Tier)
+	}
 	if n > 0 && slices.Contains(removedIDs, strings.Join(words[:n], ".")) {
-		if want, ok := removedRatings[b.Replaces]; ok && int(b.Tier) < int(want) {
+		// a removed command with no floor written is refused: the next
+		// removal must write its tiers here, or its snippets could weaken
+		want, ok := removedRatings[b.Replaces]
+		if !ok {
+			want, ok = removedRatings[strings.Join(words[:n], " ")]
+		}
+		switch {
+		case !ok:
+			return fmt.Sprintf("replaces the removed %q, which has no floor in removedRatings", b.Replaces)
+		case int(b.Tier) < int(want):
 			return fmt.Sprintf("is %v, weaker than the removed %q at %v", b.Tier, b.Replaces, want)
 		}
 	} else {
@@ -252,11 +288,7 @@ func notWeaker(b snippet.Builtin) string {
 		if c, _, _ := lineWords(line); n == 0 || c == nil || c.Name() != words[n-1] {
 			return fmt.Sprintf("replaces %q, which is not a command", b.Replaces)
 		}
-		if previewReads[b.Replaces] {
-			if b.Tier != capability.Read {
-				return fmt.Sprintf("is %v; this line is a read by its written rule (3.1 or 3.8)", b.Tier)
-			}
-		} else if today := riskOfLine(line); int(b.Tier) < int(today.tier) {
+		if today := riskOfLine(line); !previewReads[b.Replaces] && int(b.Tier) < int(today.tier) {
 			return fmt.Sprintf("is %v, weaker than %q at %v", b.Tier, b.Replaces, today.tier)
 		}
 	}
@@ -267,6 +299,9 @@ func notWeaker(b snippet.Builtin) string {
 			}
 			if why := listsWithoutTheCache(text); why != "" {
 				return "is Read, but its text " + why
+			}
+			if call := dockerChangeCall(text); call != "" {
+				return "is Read, but its text changes docker (rule 3.1): " + call
 			}
 		}
 	}
@@ -286,6 +321,23 @@ var (
 	// a call ends at ;, |, ||, && or a new line
 	callSep = regexp.MustCompile(`\|\||&&|;|\||\n`)
 )
+
+// dockerChange is a docker call that changes something: the verbs docker
+// has for starting, stopping, removing, pulling or building, and the
+// prune of each object. A Read text holds none of them.
+var dockerChange = regexp.MustCompile(`(^|[\s;&|(])docker((\s+(-H|--host|-c|--context|--config|-l|--log-level|--tlscacert|--tlscert|--tlskey)(\s+|=)\S+)|(\s+-\S+))*\s+(` +
+	`(rm|rmi|kill|stop|start|restart|pause|unpause|prune|pull|push|run|exec|create|build|commit|cp|tag|load|save|import|update|rename|attach|login|logout|compose|swarm|service|stack|plugin)` +
+	`|((container|image|volume|network|builder|system|buildx)\s+(rm|prune|create|pull|push|build|stop|start|restart|kill|run|exec|connect|disconnect)))\b`)
+
+// dockerChangeCall says which call of a text changes docker, or "".
+func dockerChangeCall(text string) string {
+	for _, call := range callSep.Split(text, -1) {
+		if dockerChange.MatchString(call) {
+			return strings.TrimSpace(call)
+		}
+	}
+	return ""
+}
 
 // listsWithoutTheCache says which call of a Read text lists updates in a
 // form that can refresh the package index, or "".
@@ -323,6 +375,35 @@ func TestSnippetNotWeaker(t *testing.T) {
 	prune.Replaces = "docker prune"
 	if notWeaker(prune) == "" {
 		t.Error("a read snippet replacing docker prune (no --dry-run) passed")
+	}
+	// a removed command with no floor written is refused
+	nofloor := production("docker-ps")
+	nofloor.Replaces = "cron list"
+	if why := notWeaker(nofloor); !strings.Contains(why, "no floor") {
+		t.Errorf("a snippet replacing a removed command with no floor passed: %q", why)
+	}
+	// docker is gone, but the tiers of its changing lines are kept
+	// (removedRatings): a read snippet cannot replace them, and a read text
+	// cannot change docker
+	for _, line := range []string{"docker pull", "docker restart", "docker rm", "docker start", "docker stop"} {
+		b := production("docker-ps")
+		b.Replaces = line
+		if notWeaker(b) == "" {
+			t.Errorf("a read snippet replacing %q passed", line)
+		}
+	}
+	for _, text := range []string{"docker rm -f $(docker ps -aq)", "docker ps && docker system prune -f", "docker container prune -f",
+		"docker ps -q | xargs -r docker restart", "docker -H ssh://x run busybox true", "docker compose up -d"} {
+		b := production("docker-ps")
+		b.Text = map[snippet.Family]string{snippet.Unix: text}
+		if notWeaker(b) == "" {
+			t.Errorf("a read snippet whose text is %q passed", text)
+		}
+	}
+	for _, name := range []string{"docker-ps", "docker-images", "docker-stats", "docker-logs", "docker-prune-preview"} {
+		if b := production(name); b.Tier != capability.Read || notWeaker(b) != "" {
+			t.Errorf("%s: tier %v, %q: it only reads docker", name, b.Tier, notWeaker(b))
+		}
 	}
 	// pkg is gone, but the tier its lines had is kept (removedRatings): the
 	// refresh at read tier is refused, and so is a read-tier snippet whose text
@@ -731,50 +812,75 @@ func likeTheCommand(t *testing.T, step replayStep, command []string, snip []stri
 	}
 }
 
-// docker-ps, docker-images and docker-stats fail as today's commands do:
-// docker missing, no access to its socket, another docker error; and they
-// sort as today.
-func TestSnippetDockerLikeTheCommand(t *testing.T) {
+// docker-ps, docker-images and docker-stats fail with docker's own errors
+// (docker missing, no access to its socket, another docker error), and sort
+// their rows by name.
+func TestSnippetDockerReads(t *testing.T) {
 	withSnippets(t, registered()...)
 	steps := map[string]replayStep{
 		"missing":    {exit: 127},
 		"permission": {exit: 1, stderr: "permission denied while trying to connect to the Docker daemon socket at unix:///var/run/docker.sock: Get ...: dial unix /var/run/docker.sock: connect: permission denied"},
 		"error":      {exit: 1, stderr: "Error response from daemon: something broke"},
-		// each sort key gives another order: Names api db web, Name x y z
-		// (db api web), Repository and Tag alpine:3 shop:1 shop:2
-		"unsorted": {stdout: `{"Names":"web","Name":"z","Repository":"shop","Tag":"2"}` + "\n" + `{"Names":"api","Name":"y","Repository":"shop","Tag":"1"}` + "\n" +
-			`{"Names":"db","Name":"x","Repository":"alpine","Tag":"3"}` + "\n"},
 	}
-	for _, c := range [][]string{{"docker", "ps"}, {"docker", "images"}, {"docker", "stats"}} {
-		for name, step := range steps {
-			t.Run(strings.Join(c, "-")+"/"+name, func(t *testing.T) {
-				likeTheCommand(t, step, append(slices.Clone(c), "dev"), []string{strings.Join(c, "-"), "dev"})
+	wantCode := map[string]string{"missing": "DOCKER_MISSING", "permission": "DOCKER_PERMISSION", "error": "DOCKER_ERROR"}
+	// each sort key gives another order: Names api db web, Name x y z
+	// (db api web), Repository and Tag alpine:3 shop:1 shop:2
+	unsorted := replayStep{stdout: `{"Names":"web","Name":"z","Repository":"shop","Tag":"2"}` + "\n" + `{"Names":"api","Name":"y","Repository":"shop","Tag":"1"}` + "\n" +
+		`{"Names":"db","Name":"x","Repository":"alpine","Tag":"3"}` + "\n"}
+	sortedBy := map[string][]string{
+		"docker-ps": {"Names", "api", "db", "web"}, "docker-stats": {"Name", "x", "y", "z"}, "docker-images": {"Tag", "3", "1", "2"},
+	}
+	for _, name := range []string{"docker-ps", "docker-images", "docker-stats"} {
+		for step, rs := range steps {
+			t.Run(name+"/"+step, func(t *testing.T) {
+				startReplayServerWith(t, nil, rs)
+				raw, e := snippetData(t, name, "dev")
+				if e == nil || e.Code != wantCode[step] {
+					t.Fatalf("got %v %s, want %s", e, raw, wantCode[step])
+				}
 			})
 		}
-		// today's command shows a line that is not JSON as text; a snippet
-		// has no shape for it and shows no text (design 5.1)
-		t.Run(strings.Join(c, "-")+"/not json", func(t *testing.T) {
+		t.Run(name+"/sorted", func(t *testing.T) {
+			startReplayServerWith(t, nil, unsorted)
+			raw, e := snippetData(t, name, "dev")
+			if e != nil {
+				t.Fatal(e)
+			}
+			var d struct {
+				Result []map[string]string `json:"result"`
+			}
+			if err := json.Unmarshal(raw, &d); err != nil || len(d.Result) != 3 {
+				t.Fatalf("%v %s", err, raw)
+			}
+			key, want := sortedBy[name][0], sortedBy[name][1:]
+			for i, r := range d.Result {
+				if r[key] != want[i] {
+					t.Errorf("row %d: %s = %q, want %q", i, key, r[key], want[i])
+				}
+			}
+		})
+		// a line that is not JSON gives a snippet no shape and no text (design 5.1)
+		t.Run(name+"/not json", func(t *testing.T) {
 			startReplayServerWith(t, nil, replayStep{stdout: "WARNING: something\n" + `{"Names":"web"}` + "\n"})
-			raw, e := snippetData(t, strings.Join(c, "-"), "dev")
+			raw, e := snippetData(t, name, "dev")
 			if e == nil || e.Code != "SNIPPET_PARSE_FAILED" || strings.Contains(string(raw), "WARNING") || strings.Contains(string(raw), `"result"`) {
 				t.Fatalf("got %v %s, want SNIPPET_PARSE_FAILED and no text", e, raw)
 			}
 		})
-		// snippet exec has no --sudo: the hint names the command, which asks
-		// as today, and never steers to the docker group (root on that
-		// server)
-		t.Run(strings.Join(c, "-")+"/permission hint", func(t *testing.T) {
+		// snippet exec has no --sudo: the hint names host ssh exec with --sudo
+		// and never steers to the docker group (root on that server)
+		t.Run(name+"/permission hint", func(t *testing.T) {
 			startReplayServerWith(t, nil, steps["permission"])
-			_, e := snippetData(t, strings.Join(c, "-"), "dev")
-			want := "the login user cannot use docker on this server; run `komando " + strings.Join(c, " ") + " TARGET --sudo` (the command, which asks as it does today), or ask the person whether this user should have docker access"
+			_, e := snippetData(t, name, "dev")
+			want := "the login user cannot use docker on this server; run `komando host ssh exec TARGET --sudo -- docker " + strings.TrimPrefix(name, "docker-") + "`, or ask the person whether this user should have docker access"
 			if e == nil || e.Code != "DOCKER_PERMISSION" || e.Hint != want {
 				t.Fatalf("got %+v, want DOCKER_PERMISSION with the hint %q (Audit A-455-1)", e, want)
 			}
 		})
-		// a failed docker that printed text keeps today's error, not the text
-		t.Run(strings.Join(c, "-")+"/failed with text", func(t *testing.T) {
+		// a failed docker that printed text keeps docker's error, not the text
+		t.Run(name+"/failed with text", func(t *testing.T) {
 			startReplayServerWith(t, nil, replayStep{exit: 1, stdout: "Cannot connect\n", stderr: "Error response from daemon: something broke"})
-			raw, e := snippetData(t, strings.Join(c, "-"), "dev")
+			raw, e := snippetData(t, name, "dev")
 			if e == nil || e.Code != "DOCKER_ERROR" || strings.Contains(string(raw), "Cannot connect") {
 				t.Fatalf("got %v %s, want DOCKER_ERROR and no text", e, raw)
 			}
@@ -861,7 +967,7 @@ func TestSnippetDockerPrunePreviewFails(t *testing.T) {
 	}
 	startReplayServerWith(t, nil, replayStep{exit: 1, stderr: "permission denied while trying to connect to the Docker daemon socket at unix:///var/run/docker.sock"})
 	_, e = snippetData(t, "docker-prune-preview", "dev")
-	want := "the login user cannot use docker on this server; run `komando docker prune TARGET --dry-run --sudo` (the command, which asks as it does today), or ask the person whether this user should have docker access"
+	want := "the login user cannot use docker on this server; run `komando host ssh exec TARGET --sudo -- docker system df`, or ask the person whether this user should have docker access"
 	if e == nil || e.Code != "DOCKER_PERMISSION" || e.Hint != want {
 		t.Fatalf("got %+v, want the hint %q", e, want)
 	}
@@ -981,10 +1087,17 @@ func TestSnippetLogsErrors(t *testing.T) {
 			t.Fatal("a journal read that exits 1 must fail")
 		}
 	})
+	// a failed docker is COMMAND_FAILED, and what docker printed stays as the
+	// log lines, as the command gave them
 	t.Run("docker-logs failed", func(t *testing.T) {
 		startReplayServerWith(t, nil, replayStep{exit: 1, stdout: "Error: No such container: api\n"})
-		if _, e := snippetData(t, "docker-logs", "dev", "--var", "container=api"); e == nil {
-			t.Fatal("a container log read that exits 1 must fail")
+		raw, e := snippetData(t, "docker-logs", "dev", "--var", "container=api")
+		var d struct {
+			Result logResult `json:"result"`
+		}
+		_ = json.Unmarshal(raw, &d)
+		if e == nil || e.Code != "COMMAND_FAILED" || len(d.Result.Lines) != 1 || d.Result.Lines[0].Text != "Error: No such container: api" {
+			t.Fatalf("got %v %s, want COMMAND_FAILED and the message as one line", e, raw)
 		}
 	})
 }

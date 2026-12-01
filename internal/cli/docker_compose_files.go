@@ -91,23 +91,6 @@ func composeFiles(args []string) [][]string {
 	return files
 }
 
-// composeGuardArgs is `komando docker compose`'s command line as docker
-// compose reads it: --dir is the folder it runs in, so --file is found
-// there. The guard rates these words and reads the file they name.
-func composeGuardArgs(dir, file string, args []string) []string {
-	g := []string{"compose"}
-	if dir != "" {
-		g = append(g, "--project-directory", dir)
-	}
-	if file != "" {
-		if dir != "" && !path.IsAbs(file) {
-			file = path.Join(dir, file)
-		}
-		g = append(g, "-f", file)
-	}
-	return append(g, args...)
-}
-
 // flagFiles collects the values of a flag given as `-c FILE` or `-c=FILE`.
 func flagFiles(args []string, names ...string) [][]string {
 	var files [][]string
@@ -281,7 +264,7 @@ func serverComposeReason(cl *call, st *store.State, hosts []*store.Host, args []
 }
 
 // execComposeReason reads the compose files that docker commands in exec
-// text start containers from, with the reader `komando docker compose`
+// text start containers from, with the reader `cluster swarm raw`
 // uses, so a file that hands a service the server stops the text too.
 // "" when no command starts containers from a file, or every file stays
 // in its containers.

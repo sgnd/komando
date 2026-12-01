@@ -33,7 +33,6 @@ var nounAliases = map[string][]string{
 	"host": {"hosts", "server", "servers"}, "vpn": {"vpns"},
 	"group": {"groups"}, "snippet": {"snippets"},
 	"policy": {"policies"}, "fs": {"files"},
-	"docker":   {"container", "containers"},
 	"database": {"databases"}, "cache": {"caches"},
 	"queue": {"queues"}, "cluster": {"clusters"}, "registry": {"registries"},
 }

@@ -18,10 +18,6 @@ q $K host ssh exec direct --sudo -- "useradd -m -s /bin/sh t-fixopsns && mkdir -
 q $K host ssh add t-fixops-ns "t-fixopsns@127.0.0.1:$E2E_SSH_DIRECT" --key t-fixops-k
 q $K host ssh trust t-fixops-ns
 check "exec --sudo without sudo rights names the next command" True "$($K host ssh exec t-fixops-ns --sudo -- true | jget "'--sudo-credential t-fixops-ns-sudo' in json.dumps(d) or '--user OTHER' in json.dumps(d)" || true)"
-for sub in ps stats images; do
-  check "docker $sub --sudo without sudo rights names PERMISSION_DENIED" PERMISSION_DENIED "$($K docker $sub t-fixops-ns --sudo | jget "${r0}['error']['code']" || true)"
-done
-check "docker ps --sudo refused says to leave out --sudo as root" True "$($K docker ps t-fixops-ns --sudo | jget "'--user OTHER' in ${r0}['error']['hint'] or 'leave out --sudo' in ${r0}['error']['hint']" || true)"
 q $K host ssh remove t-fixops-ns
 $K host ssh exec direct --sudo --allow-dangerous -- 'userdel -r t-fixopsns' >/dev/null 2>&1 || true
 q $K credential key remove t-fixops-k
@@ -40,11 +36,6 @@ q $K host ssh exec swarm1 --sudo -- apk del tree
 check "pkg-upgradable lists rows" True "$($K snippet exec pkg-upgradable direct | jget "isinstance(${r0}['result']['packages'], list)")"
 check "pkg-security lists rows and the state" True "$($K snippet exec pkg-security direct | jget "isinstance(${r0}['result']['security_updates'], list) and 'pending_updates' in ${r0}['result']['state']")"
 check "pkg-security on Alpine says apk has no security notices" "False True" "$($K snippet exec pkg-security swarm1 | jget "${r0}['result']['security_notices'], 'unclassified_updates' in ${r0}['result']" | tr -d "(),")"
-
-# docker: a container name is never an option of docker
-set +e
-$K docker exec swarm1 -- --privileged -u root t-fixops id >/dev/null; check "docker exec refuses a container that is a docker option" 2 $?
-set -e
 
 # vpn: status sees a working SOCKS proxy, dry-run makes the real checks
 set +e
@@ -66,7 +57,9 @@ q $K vpn system edit corp --notes ''
 # name changes nothing (komando's own questions, no flags)
 tty() { ptyrun "$1" env NO_COLOR=1 TERM=dumb "$K" -o text "${@:2}" | tr -d '\r'; } # tty ANSWER ARGS...
 set +e
-O=$(tty 'wrong\n' docker prune swarm1); RC=$?
+O=$(tty 'wrong\n' host ssh exec swarm1 -- docker system prune -f); RC=$?
+check "person: docker system prune through exec asks for the server's name" 1 "$(grep -c 'Type the name swarm1 to continue' <<<"$O")"
+check "person: docker system prune through exec never asks a bare yes" 0 "$(grep -c 'Type yes' <<<"$O")"
 check "person: docker prune asks for the server's name" 1 "$(grep -c 'Type the name swarm1 to continue' <<<"$O")"
 check "person: docker prune never asks a bare yes" 0 "$(grep -c 'Type yes' <<<"$O")"
 check "person: a wrong name stops docker prune (6)" 6 "$RC"

@@ -30,6 +30,10 @@ import (
 // goldens pin the command's output, not one parser: sorting, filters,
 // warnings and masking are inside them.
 //
+// The docker goldens (testdata/snippets/docker-*) are what the docker command
+// printed before it was removed: no case here records them again, and
+// TestSnippetSamplesMatchGoldens holds the docker snippets to them.
+//
 // To record again after a deliberate change: KOMANDO_RECORD_GOLDENS=1 go test
 // ./internal/cli -run TestSnippetGoldens, then read every diff.
 
@@ -217,10 +221,6 @@ var appTree = map[string]string{
 }
 
 var snippetCases = []snippetCase{
-	{snippet: "docker-ps", family: "docker", args: []string{"docker", "ps", "dev"}, steps: []string{"docker.in"}},
-	{snippet: "docker-images", family: "docker", args: []string{"docker", "images", "dev"}, steps: []string{"docker.in"}},
-	{snippet: "docker-stats", family: "docker", args: []string{"docker", "stats", "dev"}, steps: []string{"docker.in"}},
-	{snippet: "docker-prune-preview", family: "docker", args: []string{"docker", "prune", "dev", "--dry-run"}, steps: []string{"docker.in"}},
 	{snippet: "fs-list", family: "sftp", args: []string{"fs", "list", "dev", "/srv/app"}, files: appTree},
 	{snippet: "fs-list", family: "sftp-all", args: []string{"fs", "list", "dev", "/srv/app", "--all", "--limit", "3"}, files: appTree},
 	{snippet: "fs-cat", family: "sftp", args: []string{"fs", "cat", "dev", "/srv/app/env.conf"}, files: appTree},

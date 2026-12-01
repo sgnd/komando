@@ -62,7 +62,7 @@ var errorCodes = []errorCode{
 	{"DNS_ERROR", 4, "the server's name does not resolve on this computer", "the name does not resolve here: check it with `komando host ssh show …` and fix it with `komando host ssh edit … --address ADDRESS`; a name only a VPN resolves needs --via that VPN"},
 	{"DOCKER_ERROR", 5, "docker on the server answered with an error", "check that Docker runs there: `komando host ssh exec TARGET --read-only -- docker info`"},
 	{"DOCKER_MISSING", 3, "docker not found", "install Docker on the server, or pick another server"},
-	{"DOCKER_OBJECT_NOT_FOUND", 3, "", "list what exists with `komando docker ps TARGET --all` or `komando cluster swarm raw NAME -- service ls`"},
+	{"DOCKER_OBJECT_NOT_FOUND", 3, "", "list what exists with `komando host ssh exec TARGET --read-only -- docker ps -a` or `komando cluster swarm raw NAME -- service ls`"},
 	{"DOCKER_PERMISSION", 5, "the login user may not use docker on the server (add --sudo, or the docker group)", "add --sudo, or add the login user to the docker group"},
 	{"DOCTOR_FAILED", 1, "some checks failed", "fix the checks marked ✗ (ok: false in -o json), then run `komando doctor` again"},
 	{"DRY_RUN_UNSUPPORTED", 2, "this change cannot be previewed; run it without --dry-run to make it", "run it again without --dry-run to make the change"},

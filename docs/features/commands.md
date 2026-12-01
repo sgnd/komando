@@ -25,8 +25,7 @@ itself (`apt-get upgrade --dry-run`), give it as one string with `-c`.
 The `--` is required: `komando host ssh exec web1 apt-get install -y nginx` is a
 usage error (exit 2) and runs nothing, because komando would read `-y` as
 its own `--yes`. The same holds for every command that hands words to
-another program: `docker exec`, `docker compose`, `docker raw`,
-`cluster kubernetes exec`, `cluster kubernetes shell`, `cluster kubernetes raw` and `cache redis raw`.
+another program: `cluster kubernetes exec`, `cluster kubernetes shell`, `cluster kubernetes raw` and `cache redis raw`.
 
 ```bash
 komando host ssh exec @web -P 20 -- 'df -h / | tail -1'           # up to 20 servers at once
@@ -157,8 +156,7 @@ cannot check. A value with `*`, `?`, `[`, `{`, `~` or a backslash is refused:
 bash would expand it into names komando cannot see. `kubectl config view --raw` is refused too: it prints the
 kubeconfig's credentials. For a server's state, komando's
 own reads need no shell command at all: `komando snippet exec logs`, `fs cat`,
-`docker ps`. `docker exec` and
-`cluster kubernetes exec` check their `--read-only` the same way.
+`snippet exec docker-ps`. `cluster kubernetes exec` checks its `--read-only` the same way.
 
 A command komando cannot follow is refused the same way: `eval`, `source`,
 a command name in a variable (`$X file`), a shell or python reading a

@@ -54,7 +54,7 @@ risk     = read | write | destructive  ->  the same guard for all
 
 | Command | Family |
 |---|---|
-| `host ssh exec`, `fs`, `docker`, ... | host (Linux; Windows over SSH or WinRM) |
+| `host ssh exec`, `fs`, ... | host (Linux; Windows over SSH or WinRM) |
 | `db` | sql and document databases |
 | `cache` | key-value |
 | `queue` | message queues |
@@ -86,7 +86,7 @@ komando copy ./dump.sql.gz backups:
   on (`host ssh exec web1 -- uptime`), so komando never reads them as its own flags.
 - **One cluster command.** Verbs every engine has sit under `cluster` and
   work on any cluster; a feature only one engine has says so on the other
-  (`cluster kubernetes` is for Kubernetes). `docker` is for one server.
+  (`cluster kubernetes` is for Kubernetes).
 - **No legacy.** A rename is clean: the old name stops working, and help,
   examples, the guide, the skill and these docs change in the same change.
   A few plain synonyms (`ls` for `list`) are accepted; docs show only the
@@ -136,7 +136,7 @@ Selectors pick everything: servers and conns alike.
 - **Read or write, by default.** Text in a language komando reads (SQL,
   Redis, kubectl) is read-only unless `--write`. Shell text counts as a
   change unless `--read-only`. A command with a clear verb (`storage
-  upload`, `docker restart`) needs neither.
+  upload`, `host ssh remove`) needs neither.
 - **sudo.** System commands (`snippet exec`) use sudo when
   needed; `--no-sudo` turns it off. Other commands use it only with
   `--sudo`.

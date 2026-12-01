@@ -61,7 +61,7 @@ func TestPolicyMACStopsCommands(t *testing.T) {
 func TestGuardScriptCallers(t *testing.T) {
 	// code lines only: common.go defines GuardScript, the others call it
 	// with lines komando wrote; runOps (modules_run.go) uses Guard
-	want := map[string]int{"common.go": 1, "docker_prune.go": 2}
+	want := map[string]int{"common.go": 1}
 	wantCheckScript := map[string]int{"common.go": 1}
 	files, err := filepath.Glob("*.go")
 	if err != nil {
@@ -91,28 +91,6 @@ func TestGuardScriptCallers(t *testing.T) {
 	}
 	if !maps.Equal(gotCheckScript, wantCheckScript) {
 		t.Errorf("policy.CheckScript is used in %v, want only %v (GuardScript)", gotCheckScript, wantCheckScript)
-	}
-}
-
-// The script komando writes for docker prune still stops on the carried
-// rule when the same text comes through exec.
-func TestOwnScriptsThroughExecHitCarriedRules(t *testing.T) {
-	srv := startFakeServer(t)
-	tmp := t.TempDir()
-	for name, c := range map[string]struct{ script, rule string }{
-		"docker prune": {"docker system prune -f", "docker-prune"},
-	} {
-		p := filepath.Join(tmp, strings.ReplaceAll(name, " ", "-")+".sh")
-		if err := os.WriteFile(p, []byte(c.script), 0o600); err != nil {
-			t.Fatal(err)
-		}
-		err := runRoot(t, "host", "ssh", "exec", "prod", "--yes", "--script", p)
-		if e := toErr(err); e == nil || e.Code != "POLICY_BLOCKED" || !strings.Contains(e.Message, c.rule) {
-			t.Errorf("%s through exec: %v, want POLICY_BLOCKED naming %s", name, err, c.rule)
-		}
-		if n := len(srv.take()); n != 0 {
-			t.Errorf("%s through exec ran %d times", name, n)
-		}
 	}
 }
 

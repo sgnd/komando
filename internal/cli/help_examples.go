@@ -36,10 +36,6 @@ var examples = map[string]string{
 		"  komando cluster kubernetes tunnel start prod-k8s svc/api 8080:80 --namespace shop\n" +
 		"  komando cluster kubernetes tunnel start prod-k8s deploy/db 15432:5432 --namespace shop",
 	// the groups: the usual journey, in order
-	"komando docker": "  komando docker ps web1 --all\n" +
-		"  komando docker restart web1 api\n" +
-		"  komando docker compose web1 --dir /srv/shop -- up -d\n" +
-		"  komando docker prune web1 --dry-run               # what would be freed",
 	"komando config": "  komando config show\n" +
 		"  komando config get default_timeout\n" +
 		"  komando config set default_timeout 10m --dry-run\n" +
@@ -119,17 +115,6 @@ var examples = map[string]string{
 		"  komando agent skill install\n" +
 		"  komando agent skill uninstall --dry-run\n" +
 		"  komando agent skill uninstall",
-
-	"komando docker images":  "  komando docker images web1",
-	"komando docker inspect": "  komando docker inspect web1 api",
-	"komando docker ps":      "  komando docker ps web1\n  komando docker ps @web --all   # stopped containers too",
-	"komando docker pull":    "  komando docker pull web1 nginx:1.27",
-	"komando docker raw":     "  komando docker raw web1 -- network ls",
-	"komando docker restart": "  komando docker restart web1 api worker",
-	"komando docker rm":      "  komando docker rm web1 old-api --dry-run\n  komando docker rm web1 old-api --allow-dangerous",
-	"komando docker start":   "  komando docker start web1 api",
-	"komando docker stats":   "  komando docker stats @web",
-	"komando docker stop":    "  komando docker stop web1 api",
 
 	"komando doctor": "  komando doctor",
 

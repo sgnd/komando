@@ -101,20 +101,6 @@ func TestServerListsSortByName(t *testing.T) {
 		t.Errorf("svc list: %v", rows)
 	}
 
-	ps, err := dockerTable(tcl, []string{"name"}, []string{"Names"}, "Names")(nil, `{"Names":"web"}`+"\n"+`{"Names":"api"}`)
-	if err != nil || strings.Join(field(t, ps, "Names"), ",") != "api,web" {
-		t.Errorf("docker ps: %v %v", ps, err)
-	}
-	images, _ := dockerTable(tcl, []string{"repository", "tag"}, []string{"Repository", "Tag"}, "Repository", "Tag")(nil,
-		`{"Repository":"b","Tag":"1"}`+"\n"+`{"Repository":"a","Tag":"2"}`+"\n"+`{"Repository":"a","Tag":"1"}`+"\n"+`{"Repository":"ab","Tag":"0"}`)
-	var got []string
-	for _, r := range images.([]any) {
-		m := r.(map[string]any)
-		got = append(got, str(m["Repository"])+":"+str(m["Tag"]))
-	}
-	if strings.Join(got, ",") != "a:1,a:2,ab:0,b:1" {
-		t.Errorf("docker images: %v", got)
-	}
 }
 
 // fs ls and storage s3 object list on SFTP: a server sends a folder in any order.
