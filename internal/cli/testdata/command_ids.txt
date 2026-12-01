@@ -196,7 +196,6 @@ docker.compose
 docker.exec
 docker.images
 docker.inspect
-docker.logs
 docker.prune
 docker.ps
 docker.pull
@@ -252,7 +251,6 @@ login.azure
 login.gcp
 logout
 logout.aws
-logs
 policy
 policy.check
 policy.create

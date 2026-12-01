@@ -125,7 +125,7 @@ func guardSensitiveCopy(cl *call, remotePath string) error {
 		return nil
 	}
 	return out.Errf(out.ExitPolicy, "SENSITIVE_FILE",
-		revealHint(cl, "read it with `komando host ssh exec SERVER --read-only -- cat PATH` instead (passwords, keys and tokens show as [hidden]); if the user wants the real file on this computer, run it again with --reveal"),
+		revealHint(cl, "read it with `komando host ssh exec TARGET --read-only -- cat PATH` instead (passwords, keys and tokens show as [hidden]); if the user wants the real file on this computer, run it again with --reveal"),
 		"%s holds secrets; komando does not copy it to this computer for an AI agent", remotePath)
 }
 

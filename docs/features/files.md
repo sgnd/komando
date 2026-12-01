@@ -34,7 +34,7 @@ Things to know:
   does not exist stops with `FOLDER_NOT_FOUND`: add `-p` (`--parents`).
 - A change with `sed -i.bak` keeps the old file as `PATH.bak` (a second change
   overwrites it). GNU `sed -i` replaces a link with a plain file: add
-  `--follow-symlinks` where the path is a link, and as root (`--sudo`) it
+  the symlink-following option of GNU `sed` where the path is a link, and as root (`--sudo`) it
   follows a link another user made, which `komando copy --sudo` refuses.
   Check a change before it goes live with `--dry-run` (it shows the command
   and runs nothing), and a config file with the program's own check

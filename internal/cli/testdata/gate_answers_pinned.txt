@@ -1866,14 +1866,6 @@
 "docker inspect"	netread	docker.inspect	runs
 "docker inspect"	read	docker.inspect	runs
 "docker inspect"	shell	docker.inspect	runs
-"docker logs --help"	full	docker.logs	runs
-"docker logs --help"	netread	docker.logs	runs
-"docker logs --help"	read	docker.logs	runs
-"docker logs --help"	shell	docker.logs	runs
-"docker logs"	full	docker.logs	runs
-"docker logs"	netread	docker.logs	runs
-"docker logs"	read	docker.logs	runs
-"docker logs"	shell	docker.logs	runs
 "docker prune --help"	full	docker.prune	runs
 "docker prune --help"	netread	docker.prune	runs
 "docker prune --help"	read	docker.prune	runs
@@ -2346,14 +2338,6 @@
 "logout"	netread	logout	runs
 "logout"	read	logout	runs
 "logout"	shell	logout	runs
-"logs --help"	full	logs	runs
-"logs --help"	netread	logs	runs
-"logs --help"	read	logs	runs
-"logs --help"	shell	logs	runs
-"logs"	full	logs	runs
-"logs"	netread	logs	runs
-"logs"	read	logs	runs
-"logs"	shell	logs	runs
 "policy --help"	full	policy	runs
 "policy --help"	netread	policy	runs
 "policy --help"	read	policy	runs

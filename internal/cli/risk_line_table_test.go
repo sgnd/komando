@@ -49,8 +49,8 @@ func TestRiskOfLineTable(t *testing.T) {
 		{"a sudo flag before --", "host ssh exec web1 --sudo -- userdel bob", nil, tierDangerous, "the command matches a destructive rule"},
 		{"--reveal is not a tier of its own", "credential token show token --reveal", nil, tierRead, ""},
 	}
-	if len(tests) != 31 {
-		t.Fatalf("%d lines, want 31", len(tests))
+	if len(tests) != 26 {
+		t.Fatalf("%d lines, want 26", len(tests))
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

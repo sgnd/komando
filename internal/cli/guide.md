@@ -438,7 +438,6 @@ session's own command: start it with `komando host ssh exec`, stop it with `--st
 | 6    | NEEDS_PERSON or DECLINED from a server or conn whose login is `ask` (`host ssh show`/`database PROVIDER show`: `login: ask`) | its password is typed by the human in komando's window, never by you; do not retry: ask them to run `komando test SERVER` (a conn: the command itself) in their own terminal. Adding one or changing where it goes (address, `--via`, a jump host or VPN on its way) is theirs too |
 | 7    | CONNECT_TIMEOUT                   | the server did not answer: check the address, `--via` or the VPN; on a slow link raise `--connect-timeout` |
 | 7    | TIMEOUT                           | raise `--timeout` (a run in a session goes on after `--wait`: `host ssh exec --attach ID` reads it) |
-| 8    | NO_MATCH, AMBIGUOUS_MATCH         | re-read the file; use exact, unique `--old` text |
 | 8    | NOT_WRITABLE (update)             | ask the human to run the `sudo` command from `error.hint` in their terminal |
 | worst of the hosts | PARTIAL_FAILURE | several hosts ran and at least one failed: read `data.results[]` per host (one target fails with its own code instead) |
 
@@ -447,5 +446,5 @@ Every error carries `error.hint` with the next step. Read it.
 ## 9. Output size
 
 Output is capped per stream (default 256 KiB, `--max-output`); cut output is
-flagged with `stdout_truncated`. Filter on the server (`--grep`, `-n`,
+flagged with `stdout_truncated`. Filter on the server (`| grep`,
 `| head`, `| tail`) instead of pulling large outputs.

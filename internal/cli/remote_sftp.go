@@ -55,7 +55,7 @@ func readRemote(cl *call, ctx context.Context, c *sshx.Client, sc *sftp.Client, 
 			if strings.Contains(r.Stderr, "Is a directory") {
 				return nil, false, isADirectory(p)
 			}
-			return nil, false, out.Errf(out.ExitRemote, "READ_FAILED", "check the path and its permissions with `komando host ssh exec SERVER --read-only -- stat PATH`, or add --sudo", "%s", strings.TrimSpace(r.Stderr))
+			return nil, false, out.Errf(out.ExitRemote, "READ_FAILED", "check the path and its permissions with `komando host ssh exec TARGET --read-only -- stat PATH`, or add --sudo", "%s", strings.TrimSpace(r.Stderr))
 		}
 		return []byte(r.Stdout), r.StdoutTruncated, nil
 	}

@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"cmp"
 	"os"
 	"testing"
 )
@@ -37,13 +38,15 @@ func TestDangerousAsksAPerson(t *testing.T) {
 	for _, tc := range []struct {
 		name, answer string
 		args         []string
+		wrong        string // a name that does not let it through; the server's name when empty
 	}{
-		{"host ssh exec rm -r", "web1", []string{"host", "ssh", "exec", "web1", "--", "rm", "-r", "/srv/app/old"}},
+		{"host ssh exec rm -r", "web1", []string{"host", "ssh", "exec", "web1", "--", "rm", "-r", "/srv/app/old"}, "not-the-server"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			invHome(t)
 			mustRun(t, "host", "ssh", "add", "web1", "u@127.0.0.1:1") // nothing listens: the command fails after the question
-			personTypes(t, "web1")
+			wrong := cmp.Or(tc.wrong, "web1")
+			personTypes(t, wrong)
 			_, e := invRun(t, tc.args...)
 			if e == nil || e.Code != "POLICY_BLOCKED" || !tcl.sess.PersonSaidNo() {
 				t.Fatalf("a wrong name stops it: %+v", e)

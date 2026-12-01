@@ -102,7 +102,7 @@ func keyRevokeCmd() *cobra.Command {
 					return nil, e
 				}
 				if r.ExitCode != 0 {
-					return nil, out.Errf(out.ExitRemote, "REVOKE_FAILED", "run it again; to look at the file: `komando host ssh exec SERVER --read-only -- cat ~/.ssh/authorized_keys`", "%s", strings.TrimSpace(r.Stderr))
+					return nil, out.Errf(out.ExitRemote, "REVOKE_FAILED", "run it again; to look at the file: `komando host ssh exec TARGET --read-only -- cat ~/.ssh/authorized_keys`", "%s", strings.TrimSpace(r.Stderr))
 				}
 				if allUsers {
 					return parseRevokeAll(r.Stdout), nil

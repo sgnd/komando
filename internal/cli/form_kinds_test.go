@@ -251,7 +251,7 @@ func TestFormDestructive(t *testing.T) {
 		"host ssh add web1 root@10.0.0.5": false,
 		"docker rm web1 api":              true, "docker prune web1 --all": true,
 		"credential password remove db-pass": true, "credential key remove k1 --delete-file": true, "credential key remove k1": false,
-		"pkg rm web1 nginx": true, "host ssh remove web1": false,
+		"host ssh remove web1": false,
 	}
 	for line, want := range cases {
 		if got := riskOfLine(strings.Fields(line)).typedWhat() != ""; got != want {

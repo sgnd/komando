@@ -142,4 +142,3 @@ func flagAlias(c *cobra.Command, synonym, now string) {
 		NoOptDefVal: f.NoOptDefVal, Hidden: true, Annotations: map[string][]string{flagAliasOf: {now}}}
 	c.Flags().AddFlag(a)
 }
-

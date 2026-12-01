@@ -21,15 +21,12 @@ var (
 		"database postgres user add|create/rm",
 		"database sqlserver user add|create/rm",
 	}
-	// S-5.1 exceptions: --config a file on vpn add, KEY=VALUE on queue create;
-	// --new a bool on credential password add (create only)
+	// S-5.1 exceptions: --config a file on vpn add, KEY=VALUE on queue create
 	allowFlagTypes = []string{
 		"--config",
-		"--new",
 	}
 	// S-5.11: flags whose usage text still differs per command
 	allowSharedUsage = []string{
-		"--no-sudo",
 		"--sudo",
 	}
 	// S-5.5

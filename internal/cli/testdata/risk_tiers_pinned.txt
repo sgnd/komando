@@ -196,7 +196,6 @@ docker.compose	plain=dangerous	highest=dangerous
 docker.exec	plain=dangerous	highest=dangerous
 docker.images	plain=read	highest=read
 docker.inspect	plain=read	highest=read
-docker.logs	plain=read	highest=read
 docker.prune	plain=dangerous	highest=dangerous
 docker.ps	plain=read	highest=read
 docker.pull	plain=change	highest=read
@@ -252,7 +251,6 @@ login.azure	plain=change	highest=read
 login.gcp	plain=change	highest=read
 logout	plain=change	highest=read
 logout.aws	plain=change	highest=read
-logs	plain=read	highest=read
 policy	plain=read	highest=read
 policy.check	plain=read	highest=read
 policy.create	plain=change	highest=read

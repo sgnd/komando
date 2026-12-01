@@ -1058,7 +1058,7 @@ title: Set a SQL Server user's password from a saved credential
 - arg1 | User | Whose password should it set? | A user that exists on the database server. Its old password stops working. | app_ro | check
 - flag:credential | --credential | Which saved password should the user get? | A password saved with `komando credential password add NAME`. komando reads it from the vault, so it is never typed or shown. | app-ro-pass | free,choices
 ### komando docker
-title: Docker on servers: check, read logs, run compose, clean up
+title: Docker on servers: check, run compose, clean up
 - flag:sudo | --sudo | Run docker with sudo |  |  | advanced,default,choices
 ### komando docker compose
 title: Run docker compose for a project folder
@@ -1084,17 +1084,6 @@ title: Show a container, image or other object in full (docker inspect)
 - arg0 | Target (servers) | Which server? | Pick one from your list, or type @group, tag:prod or several names separated by spaces or commas. |  | free,choices,check
 - arg1 | Container | Which container or image? | Its name or ID. | api | check
 - flag:sudo | --sudo | Run docker with sudo? | Say yes when docker says permission denied (your login user is not in the docker group). |  | default,choices
-### komando docker logs
-title: Read a container's logs
-- arg0 | Target (servers) | Which server? | Pick one from your list, or type @group, tag:prod or several names separated by spaces or commas. |  | free,choices,check
-- arg1 | Container | Which container? | Its name or ID. `komando docker ps` shows them. | api | check
-- flag:since | --since | From how long ago? | Like 30m or 2h (that long ago), or a time like 2026-01-02T10:00:00. Leave empty for the latest lines. | 1h | optional,check
-- flag:grep | --grep | Only lines that contain a word? | Big and small letters count the same. Several words: error|fail. Leave empty for every line. | error | optional,check
-- flag:follow | --follow | Keep printing new lines until Ctrl-C |  |  | advanced,default,choices
-- flag:limit | --limit | The most lines to show (the last ones) |  |  | optional,advanced,default,check
-- flag:sudo | --sudo | Read via sudo (the whole journal, protected files) |  |  | advanced,default,choices
-- flag:timestamps | --timestamps | Show when each container log line was written (containers) |  |  | advanced,default,choices
-- flag:until | --until | End time, in the same forms as --since |  |  | optional,advanced,check
 ### komando docker prune
 title: Free disk space: stopped containers, unused images, build cache
 - arg0 | Target (servers) | Which server? | Pick one from your list, or type @group, tag:prod or several names separated by spaces or commas. |  | free,choices,check
@@ -1398,63 +1387,6 @@ title: End a cloud login
 title: End an AWS IAM Identity Center (SSO) login
 - flag:profile | --profile | Which AWS profile? | The profile in ~/.aws/config whose SSO login should end. Empty: AWS_PROFILE, else default. | prod | optional,check
 - flag:all | --all | End every AWS SSO login |  |  | advanced,default,choices
-### komando logs
-title: Read logs from journald, a file or a container
-- arg0 | Target (servers) | Which server? | Pick one from your list, or type @group, tag:prod or several names separated by spaces or commas. |  | free,choices,check
-- flag:unit | --unit | Which service's log? | A systemd service, like nginx or ssh. Leave empty to read a file, a container or the whole system journal. | nginx | optional,check
-- flag:file | --file | Or which log file? | The full path of a log file on the server. Leave empty for the system journal or a container. | /var/log/nginx/error.log | optional,show,check
-- flag:container | --container | Or which Docker container? | Its name or ID. Leave empty for the whole system journal. | api | optional,show,check
-- flag:since | --since | From how long ago? | 30m or 2h means that long ago; the journal (a service or the whole system) also takes today or 2026-01-02 10:00. Leave empty for the latest lines. | 1h | optional,show,check
-- flag:until | --until | Up to when? | Like 10m (ten minutes ago), or a time like 2026-01-02 11:00. Leave empty for up to now. | 10m | optional,show,check
-- flag:grep | --grep | Only lines that contain a word? | Big and small letters count the same. Several words: error|fail. Leave empty for every line. | error | optional,check
-- flag:sudo | --sudo | Read with sudo (as root)? | Say yes for the whole system journal or a log file only root may read. |  | default,choices
-- flag:follow | --follow | Keep printing new lines until Ctrl-C |  |  | advanced,default,choices
-- flag:limit | --limit | The most lines to show (the last ones) |  |  | optional,advanced,default,check
-- flag:priority | --priority | Journal priority and worse: emerg, alert, crit, err, warning, notice, info, debug (or 0-7) |  |  | optional,advanced,check
-- flag:timestamps | --timestamps | Show when each container log line was written (containers) |  |  | advanced,default,choices
-### komando pkg
-title: Packages on servers: install, update, remove, check for updates
-- flag:no-sudo | --no-sudo | Do not use sudo (like when logged in as root) |  |  | advanced,default,choices
-### komando pkg install
-title: Install packages and report what changed (installed ones stay)
-- arg0 | Target (servers) | Which server? | Pick one from your list, or type @group, tag:prod or several names separated by spaces or commas. |  | free,choices,check
-- arg1 | Package | Which packages? | Their names as the server's package manager (apt, dnf, apk ...) knows them. Several: separate them with spaces. | htop jq | check
-- flag:no-sudo | --no-sudo | Do not use sudo (like when logged in as root) |  |  | advanced,default,choices
-### komando pkg installed
-title: Show installed versions (all or given packages)
-- arg0 | Target (servers) | Which server? | Pick one from your list, or type @group, tag:prod or several names separated by spaces or commas. |  | free,choices,check
-- arg1 | Package | Which packages? (leave empty for all) | Several: separate them with spaces. | nginx openssl | optional,check
-- flag:limit | --limit | Show at most this many packages per server (0 = all) |  |  | optional,advanced,check
-- flag:no-sudo | --no-sudo | Do not use sudo (like when logged in as root) |  |  | advanced,default,choices
-### komando pkg rm
-title: Remove packages and report what changed (skips uninstalled)
-- arg0 | Target (servers) | Which server? | Pick one from your list, or type @group, tag:prod or several names separated by spaces or commas. |  | free,choices,check
-- arg1 | Package | Which packages? | Their names as the server's package manager (apt, dnf, apk ...) knows them. Several: separate them with spaces. | htop jq | check
-- flag:no-sudo | --no-sudo | Do not use sudo (like when logged in as root) |  |  | advanced,default,choices
-### komando pkg security
-title: Pending security updates and the state of each server
-- arg0 | Target (servers) | Which server? | Pick one from your list, or type @group, tag:prod or several names separated by spaces or commas. |  | free,choices,check
-- flag:refresh | --refresh | Refresh the package list first? | Yes asks the package sources what is new, so the list is current. |  | default,choices
-- flag:no-sudo | --no-sudo | Do not use sudo (like when logged in as root) |  |  | advanced,default,choices
-### komando pkg update
-title: Refresh the package index
-- arg0 | Target (servers) | Which server? | Pick one from your list, or type @group, tag:prod or several names separated by spaces or commas. |  | free,choices,check
-- flag:no-sudo | --no-sudo | Do not use sudo (like when logged in as root) |  |  | advanced,default,choices
-### komando pkg upgradable
-title: Pending upgrades (--refresh updates the package index first)
-- arg0 | Target (servers) | Which server? | Pick one from your list, or type @group, tag:prod or several names separated by spaces or commas. |  | free,choices,check
-- arg1 | Package | Which packages? (leave empty for all) | Several: separate them with spaces. | nginx openssl | optional,check
-- flag:refresh | --refresh | Refresh the package list first? | Yes asks the package sources what is new, so the list is current. |  | default,choices
-- flag:limit | --limit | Show at most this many packages per server (0 = all) |  |  | optional,advanced,check
-- flag:no-sudo | --no-sudo | Do not use sudo (like when logged in as root) |  |  | advanced,default,choices
-### komando pkg upgrade
-title: Upgrade all or the given packages (--dry-run lists them)
-- arg0 | Target (servers) | Which server? | Pick one from your list, or type @group, tag:prod or several names separated by spaces or commas. |  | free,choices,check
-- arg1 | Package | Which packages? (leave empty for all) | Several: separate them with spaces. | nginx openssl | optional,check
-- flag:security | --security | Only the security updates, one server at a time? | Yes installs only security fixes and stops when a server comes out of it different. Leave the packages empty then. |  | default,choices
-- flag:keep-going | --keep-going | With --security: go on to the next server after a failure or an unexpected change |  |  | advanced,default,choices
-- flag:no-sudo | --no-sudo | Do not use sudo (like when logged in as root) |  |  | advanced,default,choices
-- flag:refresh | --refresh | With --security: refresh the package index first |  |  | advanced,default,choices
 ### komando policy
 title: Rules that block destructive commands: see, test, add, remove
 ### komando policy check

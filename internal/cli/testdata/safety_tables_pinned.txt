@@ -196,7 +196,6 @@ docker.compose	kind=depends|decided by the docker subcommand: ps/logs/inspect re
 docker.exec	kind=depends|changes things unless --read-only says the command only reads (the policy checks it either way)	target="servers"	dangerous|||the command matches a destructive rule|||
 docker.images	kind=read|	target="servers"	
 docker.inspect	kind=read|	target="servers"	
-docker.logs	kind=read|	target="servers"	
 docker.prune	kind=change|	target="servers"	dangerous||deletes stopped containers and unused images||||
 docker.ps	kind=read|	target="servers"	
 docker.pull	kind=change|	target="servers"	
@@ -252,7 +251,6 @@ login.azure	kind=none	target=""
 login.gcp	kind=none	target=""	
 logout	kind=change|	target=""	
 logout.aws	kind=change|	target=""	
-logs	kind=read|	target="servers"	
 policy	kind=read|	target=""	
 policy.check	kind=read|	target=""	
 policy.create	kind=change|	target=""	
