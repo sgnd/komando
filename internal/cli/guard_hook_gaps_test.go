@@ -87,3 +87,23 @@ func TestKomandoFolderOKReadsPath(t *testing.T) {
 		}
 	}
 }
+
+// A glob that names a file to write and has no / ~ or . in it is read from
+// the working folder: in a folder of secrets or hook settings it is refused
+// before it can match one.
+func TestGuardLineRefusesAShapelessGlobInAGuardedFolder(t *testing.T) {
+	home, repo := guardLineHome(t)
+	for _, d := range []string{".aws", ".ssh", ".claude"} {
+		if err := os.MkdirAll(filepath.Join(home, d), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, c := range []struct{ dir, line string }{
+		{".aws", `touch cred*`},
+		{".ssh", `touch au*`},
+		{".claude", `touch set*`},
+	} {
+		checkLines(t, home, filepath.Join(home, c.dir), []string{c.line}, true)
+	}
+	checkLines(t, home, repo, []string{`touch cred*`, `touch au*`, `touch set*`}, false)
+}
