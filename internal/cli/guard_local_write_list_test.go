@@ -20,8 +20,47 @@ var localWriters = map[string]bool{
 }
 
 // checkedWriters write only after guardLocalWrite: calling one counts as
-// the check.
-var checkedWriters = map[string]bool{"guardLocalWrite": true, "guardDownload": true, "mkdirLocal": true, "writeAtomic": true, "writeReplacing": true, "fetchFile": true, "writeExport": true}
+// the check. A guard wrapper among them (guardWrappers) is checked to
+// call its guard.
+var checkedWriters = map[string]bool{"guardLocalWrite": true, "guardDownload": true, "mkdirLocal": true, "writeAtomic": true, "writeReplacing": true, "fetchFile": true, "writeExport": true, "guardCp": true}
+
+// guardWrappers are checkedWriters that check by calling another one.
+var guardWrappers = map[string]string{"guardCp": "guardDownload"}
+
+// A guard wrapper counts as the check only while it calls its guard.
+func TestGuardWrappersCallTheirGuard(t *testing.T) {
+	fset := token.NewFileSet()
+	files, _ := filepath.Glob("*.go")
+	calls := map[string]bool{}
+	for _, f := range files {
+		if strings.HasSuffix(f, "_test.go") {
+			continue
+		}
+		af, err := parser.ParseFile(fset, f, nil, 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, d := range af.Decls {
+			fd, ok := d.(*ast.FuncDecl)
+			if !ok || fd.Body == nil || guardWrappers[fd.Name.Name] == "" {
+				continue
+			}
+			ast.Inspect(fd.Body, func(n ast.Node) bool {
+				if c, ok := n.(*ast.CallExpr); ok {
+					if id, ok := c.Fun.(*ast.Ident); ok && id.Name == guardWrappers[fd.Name.Name] {
+						calls[fd.Name.Name] = true
+					}
+				}
+				return true
+			})
+		}
+	}
+	for w, g := range guardWrappers {
+		if !calls[w] {
+			t.Errorf("%s no longer calls %s: drop it from checkedWriters, or call the guard again", w, g)
+		}
+	}
+}
 
 // writesOwnFiles are the functions that write on this computer without
 // guardLocalWrite, and why that is right: none of them writes where a

@@ -423,7 +423,11 @@ func runPOSIX(ctx context.Context, c *Client, r RunRequest) (*RunResult, error) 
 		gate.flush()
 	}
 	res.Stdout, res.Stderr = stdout.buf.String(), stderr.buf.String()
-	res.Stderr = withSudoHint(c.Host, res.ExitCode, res.Stderr)
+	said := res.Stderr
+	if r.PTY { // a terminal sends stderr down stdout: sudo's words are there
+		said = res.Stdout + res.Stderr
+	}
+	res.Stderr = withSudoHint(c.Host, res.ExitCode, said, res.Stderr)
 	res.StdoutTruncated, res.StderrTruncated = stdout.truncated, stderr.truncated
 	res.DurationMS = time.Since(start).Milliseconds()
 	return res, nil
@@ -616,12 +620,18 @@ func Pipe(ctx context.Context, c *Client, cmd string, stdin io.Reader, stdout io
 	return -1, stderr.buf.String(), err
 }
 
-// withSudoHint is stderr of a failed command with sudo's hint after it.
-func withSudoHint(h *store.Host, exit int, stderr string) string {
-	if line := SudoHintLine(h, exit, stderr); line != "" {
-		return stderr + "\n" + line
+// withSudoHint is stderr of a failed command with sudo's hint after it,
+// when said (what the command printed where sudo's words land) holds
+// sudo's refusal.
+func withSudoHint(h *store.Host, exit int, said, stderr string) string {
+	line := SudoHintLine(h, exit, said)
+	switch {
+	case line == "":
+		return stderr
+	case stderr == "":
+		return line
 	}
-	return stderr
+	return stderr + "\n" + line
 }
 
 // SudoHintLine is the line komando adds after the output of a command

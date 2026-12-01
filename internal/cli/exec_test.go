@@ -205,6 +205,17 @@ func TestExecSessionNamesTheSudoStep(t *testing.T) {
 	}
 }
 
+// C2: with --pty a terminal sends sudo's words down stdout: the hint reads
+// them there, and goes on stderr as on the other paths.
+func TestExecPtyNamesTheSudoStep(t *testing.T) {
+	srv := startFakeServer(t)
+	srv.answer = func(string) (string, int) { return "sudo: a password is required\r\n", 1 }
+	_, res, _ := runSession(t, "host", "ssh", "exec", "dev", "--read-only", "--pty", "--sudo", "--", "true")
+	if r := res.Data.Results[0]; r.ExitCode != 1 || !strings.Contains(r.Stderr, "[komando] hint: ") || !strings.Contains(r.Stderr, "--sudo-credential dev-sudo") {
+		t.Errorf("result %+v, want a hint naming the sudo credential", r)
+	}
+}
+
 // --max-output holds when a session is read: the output stops there and
 // the result says it was cut.
 func TestExecSessionOutputLimit(t *testing.T) {

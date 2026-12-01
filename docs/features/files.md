@@ -143,9 +143,10 @@ pg_dump app | komando copy - backups:dumps/app.sql
 - For an AI agent, komando reads the whole stream before it asks, up to
   16 MiB (more is refused with `FILE_TOO_LARGE`: write it to a file and
   upload that). The approval window shows the text it will write, as for
-  `exec --stdin-file -`; text too long for the window, not text, or holding
-  what looks like a secret gets no window. The bytes sent are the bytes
-  shown.
+  `exec --stdin-file -`. Text too long for the window, not text, or holding
+  what looks like a secret is refused where komando would ask; a server
+  that needs no approval gets it as any upload. The bytes sent are the
+  bytes shown.
 - `--continue`, `-r` and several servers do not go with `-` (`USAGE`). A
   stream from a server reads as the SSH user; read a root-only file with
   `komando host ssh exec TARGET --sudo -- cat PATH`. An upload from stdin takes `--sudo`, `-p` and `--mode`
