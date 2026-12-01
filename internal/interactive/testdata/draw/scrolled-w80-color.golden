@@ -7,6 +7,6 @@ Which host?
   web-47  10.0.0.47
   web-48  10.0.0.48
   web-49  10.0.0.49
-^[[7m> web-50  10.0.0.50^[[0m
+^[[1;32m➤ web-50  10.0.0.50^[[0m
   ... 41 more: type part of a name to narrow the list
-Enter take · Esc back · type to search · ? help · Ctrl-C quit
+^[[2mEnter take · Esc back · type to search · ? help · Ctrl-C quit^[[0m

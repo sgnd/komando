@@ -1,0 +1,21 @@
+^[[1;32m _  __^[[0m
+^[[1;32m| |/ /^[[0m
+^[[1;32m| ' < ^[[0m   ^[[1mkomando^[[0m
+^[[1;32m|_|\_\^[[0m   one safe command line for servers and data
+
+^[[1;32m➤  1. agent       AI agents: the komando skill and the guard that protects secrets^[[0m
+   2. audit       Show the audit log: who did what, where, and the result
+   3. cache       Caches (Redis, Valkey, memcached): save them, run commands
+   4. cluster     Kubernetes and Swarm clusters: status, logs, deploys
+   5. config      komando's settings
+   6. copy        Copy files between this computer, servers and file storage
+   7. credential  Passwords, tokens, keys and certificates
+   8. database    Servers, databases, caches, queues, storage, clusters and VPNs: a long text that …
+   9. doctor      Check komando's setup, your list and its security
+  10. export      Save servers, conns, VPNs, recipes and settings to a file
+  11. group       Named sets of servers, conns and VPNs
+  12. host        Servers: log in, run commands, copy files
+  13. import      Bring in what you have: ssh config, .pgpass, my.cnf, .env
+  14. list        List servers, conns and VPNs
+  ... 6 more: type part of a name to narrow the list
+^[[2mEnter open · q quit · ↑↓ move · / search · number jumps · Ctrl-C quit^[[0m

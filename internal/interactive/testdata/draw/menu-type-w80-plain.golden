@@ -1,0 +1,10 @@
+ _  __
+| |/ /
+| ' <    komando
+|_|\_\   one safe command line for servers and data
+
+Search: ca
+➤ cache       Caches (Redis, Valkey, memcached): save them, run commands
+  credential  Passwords, tokens, keys and certificates
+  database    Servers, databases, caches, queues, storage, clusters and VPNs: a…
+Enter open · Esc clear · ↑↓ move · Ctrl-C quit

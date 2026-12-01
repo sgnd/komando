@@ -1,0 +1,5 @@
+komando cache:
+^[[1;32m➤ 1. list       List the saved caches^[[0m
+  2. memcached  Memcached caches
+  3. redis      Redis and Valkey caches
+^[[2mEnter open · Esc back · ↑↓ move · / search · number jumps · Ctrl-C quit^[[0m

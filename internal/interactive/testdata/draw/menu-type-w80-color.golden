@@ -1,0 +1,10 @@
+^[[1;32m _  __^[[0m
+^[[1;32m| |/ /^[[0m
+^[[1;32m| ' < ^[[0m   ^[[1mkomando^[[0m
+^[[1;32m|_|\_\^[[0m   one safe command line for servers and data
+
+Search: ca
+^[[1;32m➤ cache       Caches (Redis, Valkey, memcached): save them, run commands^[[0m
+  credential  Passwords, tokens, keys and certificates
+  database    Servers, databases, caches, queues, storage, clusters and VPNs: a…
+^[[2mEnter open · Esc clear · ↑↓ move · Ctrl-C quit^[[0m

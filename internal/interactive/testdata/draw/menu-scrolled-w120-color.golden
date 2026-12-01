@@ -1,0 +1,11 @@
+^[[1mkomando^[[0m
+one safe command line for servers and data
+  14. list        List servers, conns and VPNs
+  15. policy      Your own block rules
+  16. queue       Message queues: peek, send, list
+  17. registry    Container registries
+  18. status      What komando left running: VPNs, logins, tunnels, exec sessions
+  19. test        Check that servers, conns and VPNs answer and let you in
+^[[1;32m➤ 20. update      Update komando to the newest release^[[0m
+  ... 13 more: type part of a name to narrow the list
+^[[2mEnter open · q quit · ↑↓ move · / search · number jumps · Ctrl-C quit^[[0m

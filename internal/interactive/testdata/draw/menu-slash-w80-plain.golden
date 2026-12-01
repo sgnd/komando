@@ -1,0 +1,22 @@
+ _  __
+| |/ /
+| ' <    komando
+|_|\_\   one safe command line for servers and data
+
+Search:
+➤ agent       AI agents: the komando skill and the guard that protects secrets
+  audit       Show the audit log: who did what, where, and the result
+  cache       Caches (Redis, Valkey, memcached): save them, run commands
+  cluster     Kubernetes and Swarm clusters: status, logs, deploys
+  config      komando's settings
+  copy        Copy files between this computer, servers and file storage
+  credential  Passwords, tokens, keys and certificates
+  database    Servers, databases, caches, queues, storage, clusters and VPNs: a…
+  doctor      Check komando's setup, your list and its security
+  export      Save servers, conns, VPNs, recipes and settings to a file
+  group       Named sets of servers, conns and VPNs
+  host        Servers: log in, run commands, copy files
+  import      Bring in what you have: ssh config, .pgpass, my.cnf, .env
+  list        List servers, conns and VPNs
+  ... 6 more: type part of a name to narrow the list
+Enter open · Esc clear · ↑↓ move · Ctrl-C quit

@@ -1,0 +1,4 @@
+komando cache redis:
+^[[1;32m➤ 1. add  Save a Redis cache^[[0m
+  2. raw  Send one Redis command and show the reply
+^[[2mEnter open · Esc back · ↑↓ move · / search · number jumps · Ctrl-C quit^[[0m
