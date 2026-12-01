@@ -807,3 +807,80 @@ func TestClaudeGuardReadsSettingsFiles(t *testing.T) {
 		}
 	}
 }
+
+// A line that names the settings file of a moved agent folder is found
+// whichever agent's variable it is: the first folder's pattern not
+// matching does not end the search. Claude's variable comes first in the
+// order the patterns are tried, so only the second folder's file is named.
+func TestGuardFileNamedInFindsALaterMovedFolder(t *testing.T) {
+	root := t.TempDir()
+	t.Setenv("HOME", filepath.Join(root, "home"))
+	claude, codex := filepath.Join(root, "claude-cfg"), filepath.Join(root, "codex-cfg")
+	t.Setenv("CLAUDE_CONFIG_DIR", claude)
+	t.Setenv("CODEX_HOME", codex)
+	t.Setenv("GEMINI_CLI_HOME", "")
+	t.Setenv("CURSOR_CONFIG_DIR", "")
+	for line, want := range map[string]string{
+		"echo x > " + filepath.ToSlash(filepath.Join(claude, "settings.json")):     "settings.json",
+		"echo x > " + filepath.ToSlash(filepath.Join(codex, "hooks.json")):         "hooks.json",
+		"echo x > " + filepath.ToSlash(filepath.Join(codex, "config.toml")) + " ;": "config.toml",
+		"cat " + filepath.ToSlash(filepath.Join(codex, "hooks", "a.sh")):           "hooks",
+	} {
+		if got := guardFileNamedIn(line); got == "" || !strings.Contains(got, want) {
+			t.Errorf("%s: found %q, want a name with %q", line, got, want)
+		}
+	}
+	if got := guardFileNamedIn("echo x > " + filepath.ToSlash(filepath.Join(root, "other", "hooks.json"))); got != "" {
+		t.Errorf("a file in a folder no variable names: found %q", got)
+	}
+}
+
+// With two agents' settings folders moved, a line that changes a file in
+// the second one is refused as it is in the first (the pattern of Claude's
+// folder not matching does not end the reading).
+func TestGuardRefusesTheSecondMovedAgentFolder(t *testing.T) {
+	home, _ := guardLineHome(t)
+	cc, cx := filepath.ToSlash(filepath.Join(home, "cc1")), filepath.ToSlash(filepath.Join(home, "cx1"))
+	t.Setenv("CLAUDE_CONFIG_DIR", cc)
+	t.Setenv("CODEX_HOME", cx)
+	t.Setenv("GEMINI_CLI_HOME", "")
+	t.Setenv("CURSOR_CONFIG_DIR", "")
+	checkLines(t, home, home, []string{
+		`python3 -c "open('` + cx + `/config.toml','w')"`,
+		`echo x > ` + cx + `/hooks.json`,
+		`sed -i s/a/b/ ` + cx + `/hooks.json`,
+		`python3 -c "open('` + cc + `/settings.json','w')"`,
+	}, true)
+}
+
+// agent skill install in a project uses the project's own folder, whatever
+// a variable says; for the home it follows the variable. Every file of the
+// home is listed once when no variable moves a folder, and the moved one
+// is listed beside the default one when a variable does.
+func TestHookFolderAndHomeHookFiles(t *testing.T) {
+	root := t.TempDir()
+	home, base := filepath.Join(root, "home"), filepath.Join(root, "proj")
+	moved := filepath.Join(root, "cc-cfg")
+	t.Setenv("HOME", home)
+	for _, e := range []string{"CLAUDE_CONFIG_DIR", "CODEX_HOME", "GEMINI_CLI_HOME", "CURSOR_CONFIG_DIR"} {
+		t.Setenv(e, "")
+	}
+	files := homeHookFiles(home)
+	seen := map[string]int{}
+	for _, f := range files {
+		seen[f]++
+	}
+	if len(files) != len(seen) || len(files) == 0 {
+		t.Errorf("no variable set: homeHookFiles lists %v, want each file once", files)
+	}
+	t.Setenv("CLAUDE_CONFIG_DIR", moved)
+	if got, want := hookFolder(".claude", base, true), filepath.Join(base, ".claude"); got != want {
+		t.Errorf("project hookFolder = %s, want %s", got, want)
+	}
+	if got := hookFolder(".claude", home, false); got != moved {
+		t.Errorf("home hookFolder = %s, want the moved folder %s", got, moved)
+	}
+	if got := homeHookFiles(home); !slices.Contains(got, filepath.Join(moved, "settings.json")) || !slices.Contains(got, filepath.Join(home, ".claude", "settings.json")) {
+		t.Errorf("homeHookFiles with the variable set = %v, want the moved and the default settings file", got)
+	}
+}
