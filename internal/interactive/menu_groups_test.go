@@ -103,7 +103,7 @@ func TestSearchFindsEveryCommandAcrossGroups(t *testing.T) {
 		{"snip", "snippet"}, // the first group
 		{"kafka", "queue"},  // the help's own words
 		{"docker", "cluster,docker"},
-		{"sch", "schema"}, // in no group
+		{"sch", "schema"},                          // in no group
 		{"ssh", "host,credential,import,ssh-gate"}, // its help and their help say ssh
 	} {
 		m = groupMenu(0, 24)
