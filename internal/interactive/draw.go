@@ -284,7 +284,8 @@ func keyBar(w int, hints []string, drop ...string) string {
 	}
 }
 
-// keyLine joins the key hints with " · " in at most w columns. A narrow
+// keyLine joins the key hints with " | " in at most w columns, as the
+// menu's key line does (plain text, bars between the keys). A narrow
 // window drops whole hints, the least needed first: the third to the one
 // before the last, in order, then the second. The first and the last
 // (stop) stay.
@@ -307,7 +308,7 @@ func keyLine(w int, hints ...string) string {
 				shown = append(shown, h)
 			}
 		}
-		line := out.Marks(strings.Join(shown, " · "))
+		line := strings.Join(shown, " | ")
 		if term.DisplayWidth(line) <= w || len(drop) == 0 {
 			return term.TruncateWidth(line, w)
 		}

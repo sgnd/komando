@@ -331,10 +331,10 @@ func TestDrawKeyLineNarrow(t *testing.T) {
 	unicodeMarks(t, true)
 	l := drawStates()["start"]
 	want := map[int]string{
-		80: "Enter take · Esc back · type to search · ? help · Ctrl-C quit",
-		60: "Enter take · Esc back · ? help · Ctrl-C quit",
-		40: "Enter take · Esc back · Ctrl-C quit",
-		30: "Enter take · Ctrl-C quit",
+		80: "Enter take | Esc back | type to search | ? help | Ctrl-C quit",
+		60: "Enter take | Esc back | ? help | Ctrl-C quit",
+		40: "Enter take | Esc back | Ctrl-C quit",
+		30: "Enter take | Ctrl-C quit",
 	}
 	for w, k := range want {
 		lines := Draw(l, Style{Width: w})

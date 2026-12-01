@@ -2,4 +2,4 @@ komando database postgres query
 Which database?
 ^[[1;36m➤^[[0m ^[[1morders^[[0m
   users
-Enter take · Esc back · type to search · ? help · Ctrl-C quit
+Enter take | Esc back | type to search | ? help | Ctrl-C quit

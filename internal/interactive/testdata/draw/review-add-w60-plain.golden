@@ -3,4 +3,4 @@ Run this?
     --user=deploy --protected
   $ komando test web1
   This changes something.
-Enter run · Esc back to the form · Ctrl-C quit
+Enter run | Esc back to the form | Ctrl-C quit
