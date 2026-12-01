@@ -539,3 +539,28 @@ func TestSudoHintNamesTheHost(t *testing.T) {
 		t.Errorf("ad-hoc hint: %s", got)
 	}
 }
+
+// What sudo says on stderr decides the hint exec adds: a password komando
+// does not have names the sudo credential, a login user sudo does not know
+// names another user. A line before it (sudo: unable to resolve host ...)
+// does not hide it.
+func TestSudoStderrHint(t *testing.T) {
+	h := &store.Host{Name: "web1"}
+	for _, c := range []struct{ stderr, want string }{
+		{"sudo: a password is required\n", "--sudo-credential web1-sudo"},
+		{"sudo: unable to resolve host abc: Name or service not known\nsudo: a password is required\n", "--sudo-credential web1-sudo"},
+		{"sudo: a terminal is required to read the password\n", "--sudo-credential web1-sudo"},
+		{"deploy is not in the sudoers file.  This incident will be reported.\n", "--user OTHER"},
+		{"Sorry, user deploy is not allowed to run sudo on abc.\n", "--user OTHER"},
+		{"Sorry, user deploy may not run sudo on abc.\n", "--user OTHER"},
+	} {
+		if got := sudoStderrHint(h, c.stderr); !strings.Contains(got, c.want) {
+			t.Errorf("%q: hint %q, want it to name %s", c.stderr, got, c.want)
+		}
+	}
+	for _, s := range []string{"", "cat: /x: No such file or directory\n", "permission denied\n"} {
+		if got := sudoStderrHint(h, s); got != "" {
+			t.Errorf("%q: hint %q, want none", s, got)
+		}
+	}
+}

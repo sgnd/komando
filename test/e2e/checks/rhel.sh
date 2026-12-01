@@ -34,14 +34,14 @@ for rh in rocky:rockylinux/rockylinux:9:dnf:supported:${E2E_SSH_ROCKY:-2226} \
   secpk=$(nupd --security)
   echo "  ($name: $upd pending, $secpk security updates before the patch)"
 
-  psec() { $K snippet exec pkg-security "$host" | jget "d['data']['results'][0]['result']$1"; }
+  psec() { $K snippet exec pkg-security "$host" | jget "d['data']['result']$1"; }
   check "$name: pkg-security uses $pm" "$pm" "$(psec "['package_manager']")"
   check "$name: pkg-security = $pm check-update --security" "$secpk" "$(psec "['count']")"
   check "$name: pkg-security state pending = $pm check-update" "$upd" "$(psec "['state']['pending_updates']")"
   notices=$([ -n "$({ rx "$pm" -q -C updateinfo list --all 2>/dev/null || rx "$pm" -q -C updateinfo list all 2>/dev/null; } | head -n 1)" ] && echo True || echo False)
   check "$name: pkg-security security_notices = $pm updateinfo has notices" "$notices" "$(psec "['security_notices']")"
   if [ "$support" != supported ]; then
-    check "$name: pkg-security warns past end of life" True "$($K snippet exec pkg-security "$host" | jget "any('empty list' in w for w in d['data']['results'][0]['result']['warnings'])")"
+    check "$name: pkg-security warns past end of life" True "$($K snippet exec pkg-security "$host" | jget "any('empty list' in w for w in d['data']['result']['warnings'])")"
   fi
   # the security updates are installed through exec; afterwards none are left
   o=$($K host ssh exec "$host" --sudo --timeout 15m -- "$pm upgrade --security -y" || true)
@@ -56,7 +56,7 @@ for rh in rocky:rockylinux/rockylinux:9:dnf:supported:${E2E_SSH_ROCKY:-2226} \
   check "$name: the package is removed" False "$(rx rpm -q tree >/dev/null 2>&1 && echo True || echo False)"
   set +e; $K host ssh exec "$host" --sudo -- "$pm remove -y openssh-server" >/dev/null; check "$name: removing an essential package is blocked" 6 $?; set -e
   check "$name: pkg-upgradable = $pm check-update" "$(nupd)" \
-    "$($K snippet exec pkg-upgradable "$host" | jget "len(d['data']['results'][0]['result']['packages'])")"
+    "$($K snippet exec pkg-upgradable "$host" | jget "len(d['data']['result']['packages'])")"
 
   q $K host ssh remove "$host"
   docker rm -f "$box" >/dev/null 2>&1 || true

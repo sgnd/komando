@@ -56,7 +56,7 @@ fi
 
 if in_area data; then
 # packages (apt list)
-check "pkg-upgradable = apt list --upgradable" "$(native direct sh -c 'apt list --upgradable 2>/dev/null | tail -n +2 | wc -l' | tr -d ' ')" "$($K snippet exec pkg-upgradable direct | jget 'len(d["data"]["results"][0]["result"]["packages"])')"
+check "pkg-upgradable = apt list --upgradable" "$(native direct sh -c 'apt list --upgradable 2>/dev/null | tail -n +2 | wc -l' | tr -d ' ')" "$($K snippet exec pkg-upgradable direct | jget 'len(d["data"]["result"]["packages"])')"
 
 # a read that exits non-zero fails, as with ssh: the exit code is the result
 check "exec --read-only keeps ssh's exit code" "$(nativeas agent direct sh -c 'ls /nope-missing >/dev/null 2>&1; echo $?') 5" \

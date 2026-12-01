@@ -423,8 +423,10 @@ func runPOSIX(ctx context.Context, c *Client, r RunRequest) (*RunResult, error) 
 		gate.flush()
 	}
 	res.Stdout, res.Stderr = stdout.buf.String(), stderr.buf.String()
-	if strings.HasPrefix(res.Stderr, "sudo: a password is required") || strings.Contains(res.Stderr, "sudo: a terminal is required") {
-		res.Stderr += "\n[komando] hint: " + sudoHint(c.Host)
+	if res.ExitCode != 0 {
+		if hint := sudoStderrHint(c.Host, res.Stderr); hint != "" {
+			res.Stderr += "\n[komando] hint: " + hint
+		}
 	}
 	res.StdoutTruncated, res.StderrTruncated = stdout.truncated, stderr.truncated
 	res.DurationMS = time.Since(start).Milliseconds()
@@ -616,6 +618,24 @@ func Pipe(ctx context.Context, c *Client, cmd string, stdin io.Reader, stdout io
 		return ee.ExitStatus(), stderr.buf.String(), nil
 	}
 	return -1, stderr.buf.String(), err
+}
+
+// sudoStderrHint is the hint for what sudo said on stderr, or "": a
+// password komando does not have, or a login user sudo does not know. It
+// looks in the whole text: sudo may print a line before its own (unable to
+// resolve host).
+func sudoStderrHint(h *store.Host, stderr string) string {
+	switch e := strings.ToLower(stderr); {
+	case strings.Contains(e, "sudo: a password is required"), strings.Contains(e, "sudo: a terminal is required"):
+		return sudoHint(h)
+	case strings.Contains(e, "is not in the sudoers file"), strings.Contains(e, "is not allowed to run sudo"), strings.Contains(e, "may not run sudo"):
+		name := "NAME"
+		if h != nil && h.Name != "" && !strings.ContainsAny(h.Name, "@:") {
+			name = h.Name
+		}
+		return "the login user may not use sudo; log in as a user who may (`komando host ssh edit " + name + " --user OTHER`), or add the login user to the sudo (Debian) or wheel (RHEL) group"
+	}
+	return ""
 }
 
 // sudoHint says how to give the server its sudo password.

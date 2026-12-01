@@ -34,9 +34,9 @@ check "exec removes a package" gone "$($K host ssh exec direct -- 'command -v tr
 q $K host ssh exec swarm1 --sudo -- apk add --no-cache tree
 check "exec installs a package on Alpine" tree "$($K host ssh exec swarm1 -- 'command -v tree >/dev/null && echo tree' | jget "${r0}[\"stdout\"].strip()")"
 q $K host ssh exec swarm1 --sudo -- apk del tree
-check "pkg-upgradable lists rows" True "$($K snippet exec pkg-upgradable direct | jget "isinstance(${r0}['result']['packages'], list)")"
-check "pkg-security lists rows and the state" True "$($K snippet exec pkg-security direct | jget "isinstance(${r0}['result']['security_updates'], list) and 'pending_updates' in ${r0}['result']['state']")"
-check "pkg-security on Alpine says apk has no security notices" "False True" "$($K snippet exec pkg-security swarm1 | jget "${r0}['result']['security_notices'], 'unclassified_updates' in ${r0}['result']" | tr -d "(),")"
+check "pkg-upgradable lists rows" True "$($K snippet exec pkg-upgradable direct | jget "isinstance(d['data']['result']['packages'], list)")"
+check "pkg-security lists rows and the state" True "$($K snippet exec pkg-security direct | jget "isinstance(d['data']['result']['security_updates'], list) and 'pending_updates' in d['data']['result']['state']")"
+check "pkg-security on Alpine says apk has no security notices" "False True" "$($K snippet exec pkg-security swarm1 | jget "d['data']['result']['security_notices'], 'unclassified_updates' in json.dumps(d['data']['result']['warnings'])" | tr -d "(),")"
 
 # vpn: status sees a working SOCKS proxy, dry-run makes the real checks
 set +e
