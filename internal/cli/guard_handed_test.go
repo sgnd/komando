@@ -26,7 +26,7 @@ func TestHandedTextChecksEveryText(t *testing.T) {
 func TestHandedContextKeepsTheGuardsMarks(t *testing.T) {
 	home, _ := guardLineHome(t)
 	vars := func(start, end lineVars, moved bool) (string, lineVars) {
-		return handedContext(tcl, start, end, home, "/work", moved)
+		return handedContext(tcl, start, end, nil, home, "/work", moved)
 	}
 	cwd, got := vars(lineVars{}, lineVars{redefinedVar: nil, inUseVar: []string{"/a/.claude"}}, false)
 	if cwd != "/work" {

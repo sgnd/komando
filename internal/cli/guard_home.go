@@ -669,8 +669,6 @@ func startFileVarDenied(name string) guardDecision {
 // (HOME=DIR zsh, env HOME=DIR zsh, HOME=DIR sudo -E zsh, env -S '...') or
 // earlier on the line (export HOME=DIR; zsh), which vars holds. HOME set
 // to the real home as written ($HOME, ~, the home's own path) is no move.
-// A GIT_ variable in front of a shell that reads its script from its input
-// is refused: the guard reads that script as text of the line, without it.
 func checkStartFiles(cl *call, words []string, vars lineVars, home, cwd string) guardDecision {
 	words = envSplitWords(words)
 	at := readWrappers(words, nil).at
@@ -678,23 +676,16 @@ func checkStartFiles(cl *call, words []string, vars lineVars, home, cwd string) 
 		return allow()
 	}
 	shell := filepath.Base(words[at])
-	if interactiveShell(words[at+1:]) && slices.ContainsFunc(assignWords(words), func(w string) bool { return strings.HasPrefix(w, "GIT_") }) {
-		return deny("a GIT_ variable in front of %s, which reads its script from its input, is not followed into that script by komando's guard; set it inside the script, in front of git", shell)
-	}
 	if _, set := vars["ENV"]; (set || slices.ContainsFunc(words[:at], func(w string) bool { return envAssign.MatchString(w) && assignName(w) == "ENV" })) && interactiveShell(words[at+1:]) {
 		return deny("ENV names a file %s runs when it starts, code komando's guard does not see; %s", shell, startFilesHint)
 	}
 	// HOME as the line set it; code the guard does not read (source, eval)
 	// is outside it, as its limits say
 	vals, moved := vars["HOME"]
-	known := vals != nil
-	for _, w := range assignWords(words) {
-		if assignName(w) == "HOME" {
-			_, val, _ := strings.Cut(w, "=")
-			vals, known = vars.expand(cl, val, home, cwd)
-			moved = true
-		}
+	if h, ok := prefixVars(cl, words, vars, home, cwd)["HOME"]; ok {
+		vals, moved = h, true
 	}
+	known := vals != nil
 	if moved && readsHomeStartFiles(shell, words[at+1:]) && (!known || slices.ContainsFunc(vals, func(v string) bool { return !realHome(tildeHome(v, home), home) })) {
 		return deny("HOME moved to another folder makes %s read its start files there, which run code komando's guard does not see; %s", shell, startFilesHint)
 	}

@@ -42,12 +42,15 @@ func checkHandedText(cl *call, raw, home, cwd string, depth int, vars lineVars, 
 
 // handedContext is the working folder and the variables a text handed on
 // by a line runs with. The guard does not know which command of the line
-// hands the text on, so each variable holds every value it has anywhere
-// on the line: the one before the line (start) and each one the line sets
-// (end; lineVars.set adds a value to those a variable had). The folder is
-// lostDir when the line's commands change it (moved), where a relative
-// name is read as after a cd the guard cannot follow.
-func handedContext(cl *call, start, end lineVars, home, cwd string, moved bool) (string, lineVars) {
+// hands the text on, nor which quotes it had, so each variable holds every
+// value it has anywhere on the line: the one before the line (start),
+// each one the line sets (end; lineVars.set adds a value to those a
+// variable had), the ones in front of a shell on the line (inFront), and
+// empty for a name the line did not prove exported, which a shell started
+// on the line does not get. The folder is lostDir when the line's
+// commands change it (moved), where a relative name is read as after a cd
+// the guard cannot follow.
+func handedContext(cl *call, start, end, inFront lineVars, home, cwd string, moved bool) (string, lineVars) {
 	vars := maps.Clone(start)
 	for k, vals := range end {
 		if !varName.MatchString(k) {
@@ -57,6 +60,14 @@ func handedContext(cl *call, start, end lineVars, home, cwd string, moved bool) 
 	for k, vals := range end {
 		if varName.MatchString(k) {
 			vars.set(cl, k, vals, vals != nil, false, home, cwd)
+		}
+	}
+	for k, vals := range inFront {
+		vars.set(cl, k, vals, vals != nil, false, home, cwd)
+	}
+	for k, vals := range vars {
+		if varName.MatchString(k) && vals != nil && !slices.Contains(vals, "") && !vars.exported(cl, k) {
+			vars[k] = append(slices.Clone(vals), "")
 		}
 	}
 	if moved {

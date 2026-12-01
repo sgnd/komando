@@ -38,7 +38,7 @@ func checkShellIn(cl *call, line, home, cwd string, depth int, outer lineVars) g
 	}
 	// the checks of reads look at the words a command output names
 	rline := strings.ReplaceAll(line, unknownOutput, "")
-	start, startCwd, moved, own := maps.Clone(vars), cwd, false, ownTexts{}
+	start, startCwd, moved, own, inFront := maps.Clone(vars), cwd, false, ownTexts{}, lineVars{}
 	// After a cd that is not proven to have run, the folder is not known:
 	// the cd may fail, be skipped, or run in a subshell, a pipe or the
 	// background, and the shell stays where it was. dirs holds every folder
@@ -62,6 +62,7 @@ func checkShellIn(cl *call, line, home, cwd string, depth int, outer lineVars) g
 			end += at + len(seg)
 		}
 		mwords, _ := shellWordsGlob(dropRedirects(seg))
+		inFront.addShellPrefix(cl, mwords, vars, home, oneDir(dirs))
 		vars.aliasesFrom(line, end-len(seg))
 		vars.learn(cl, line, seg, end, home, oneDir(dirs), mwords)
 		segs, ok := wrapperReadings(seg)
@@ -102,29 +103,18 @@ func checkShellIn(cl *call, line, home, cwd string, depth int, outer lineVars) g
 	if moved || !sameVars(start, vars) {
 		own = nil // read where it runs, the guard's text may differ: read it again
 	}
-	hcwd, hvars := handedContext(cl, start, vars, home, startCwd, moved)
+	hcwd, hvars := handedContext(cl, start, vars, inFront, home, startCwd, moved)
 	return checkHandedText(cl, raw, home, hcwd, depth, hvars, own)
 }
 
 // startVars are the variables checkShellIn starts line with: a copy of
-// outer, with the HOME and the other variables a caller set for the
-// script (HOME=DIR X=1 bash -c '...') in place, the aliases line makes (this code is read after the alias was
-// made), and redefinedVar when line redefines a command or names a trusted
-// program.
+// outer (for a script a command runs, its view: commandView), with the
+// aliases line makes (this code is read after the alias was made), and
+// redefinedVar when line redefines a command or names a trusted program.
 func startVars(line string, outer lineVars) lineVars {
 	vars := maps.Clone(outer)
 	if vars == nil {
 		vars = lineVars{}
-	}
-	if h, ok := vars[cdHomeVar]; ok {
-		vars["HOME"] = h
-		delete(vars, cdHomeVar)
-	}
-	for k, vals := range outer {
-		if name, ok := strings.CutPrefix(k, scriptVar); ok {
-			vars[name] = vals
-			delete(vars, k)
-		}
 	}
 	vars.aliasesFrom(line, -1)
 	if redefines.MatchString(line) || namesTrusted(line) {
@@ -298,67 +288,6 @@ func cdHome(cl *call, vars lineVars, home, cwd string) (string, bool) {
 		return "", false
 	}
 	return vals[0], true
-}
-
-// prefixVars are the variables the NAME=value words of words give the
-// program (wrapperRead.assigns), by name, as lineVars holds them: nil when
-// the guard cannot know the value the program gets: a wrapper after the
-// word starts it with the variables reset (sudo, doas, env -i), the word
-// adds to the value or sets an element (NAME+=value, NAME[i]=value), or
-// its value is unknown.
-func prefixVars(cl *call, words []string, vars lineVars, home, cwd string) map[string][]string {
-	r := readWrappers(words, nil)
-	out := map[string][]string{}
-	for _, i := range r.assigns {
-		name, val, _ := strings.Cut(words[i], "=")
-		if !varName.MatchString(name) {
-			if n := setName(assignName(words[i])); n != "" {
-				out[n] = nil
-			}
-			continue
-		}
-		vals, known := vars.expand(cl, val, home, cwd)
-		switch {
-		case !known || slices.ContainsFunc(r.resets, func(k int) bool { return k > i }):
-			vals = nil
-		case vals == nil:
-			vals = []string{""}
-		}
-		out[name] = vals
-	}
-	return out
-}
-
-// programVars are the variables checkProgram reads base with, the program
-// of the words mwords: vars, with CDPATH unknown when a NAME=value word in
-// front sets it (CDPATH=DIR cd NAME looks for NAME in DIR), the HOME in
-// front as cdHomeVar (HOME=DIR cd goes there, a script has it as its HOME;
-// a ~ in the command's own words was read with the HOME before), and, for
-// a program that runs a script now with its environment, the other
-// variables in front under scriptVar: the script has them (startVars), the
-// command's own words do not (X=DIR cd "$X" goes to the X before). su and
-// runuser set the variables of the account they start: unknown.
-func programVars(cl *call, base string, mwords []string, vars lineVars, home, cwd string) lineVars {
-	pre := prefixVars(cl, mwords, vars, home, cwd)
-	if len(pre) == 0 {
-		return vars
-	}
-	pvars := maps.Clone(vars)
-	script := isShell(base) || base == "eval" || base == "find" || base == "watch" || scriptOption[base]
-	for name, vals := range pre {
-		if base == "su" || base == "runuser" {
-			vals = nil
-		}
-		switch {
-		case name == "CDPATH":
-			pvars["CDPATH"] = nil
-		case name == "HOME":
-			pvars[cdHomeVar] = vals
-		case script:
-			pvars[scriptVar+name] = vals
-		}
-	}
-	return pvars
 }
 
 // tilde is the word w with each ~ the shell reads as the home folder (at

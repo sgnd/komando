@@ -1,0 +1,131 @@
+package cli
+
+import (
+	"path/filepath"
+	"testing"
+)
+
+// varsModelRow is one line of the guard's model of variables
+// (guard_child_vars.go): the value its last use of the variable sees in
+// bash (and in sh or zsh where they differ), and whether the guard refuses
+// the line. A use rm -rf ~/"$X" removes the home when X is empty.
+type varsModelRow struct {
+	line    string
+	sees    string
+	refused bool
+}
+
+// varsModelRows are checked against bash, bash as sh and zsh with echo in
+// place of rm and git (the fix report holds the run).
+var varsModelRows = []varsModelRow{
+	// where an assignment stands
+	{`X=/tmp; rm -rf ~/"$X"`, "/tmp", false},
+	{`X=/tmp; nice X=; rm -rf ~/"$X"`, "/tmp", false},
+	{`X=/tmp; builtin X=; rm -rf ~/"$X"`, "/tmp", false},
+	{`X=/tmp; command X=; rm -rf ~/"$X"`, "/tmp", false},
+	{`X=/tmp; env X= true; rm -rf ~/"$X"`, "/tmp", false},
+	{`X=/tmp; X= true; rm -rf ~/"$X"`, "/tmp", false},
+	{`nice X=/tmp; rm -rf ~/"$X"`, "empty", true},
+	{`X=/tmp; time X=; rm -rf ~/"$X"`, "bash empty, zsh /tmp", true},
+	{`X=/tmp; nocorrect X=; rm -rf ~/"$X"`, "bash /tmp, zsh empty", true},
+	{`X=/tmp; X= :; rm -rf ~/"$X"`, "bash /tmp, sh empty", true},
+	{`X=/tmp; f(){ :; }; X= f; rm -rf ~/"$X"`, "bash /tmp, sh empty", true},
+	// the keyword time
+	{`time X=/tmp bash -c 'rm -rf ~/"$X"'`, "/tmp", false},
+	{`time GIT_DIR=~/.ssh git init`, "~/.ssh", true},
+	{`time -p GIT_DIR=~/.ssh git init`, "~/.ssh", true},
+	{`! time GIT_DIR=~/.ssh git init`, "~/.ssh", true},
+	{`time GIT_TEMPLATE_DIR=~/.ssh git init /tmp/out`, "~/.ssh", true},
+	{`time GIT_WORK_TREE=~/.ssh git checkout -- .`, "~/.ssh", true},
+	{`time GIT_DIR=~/.ssh bash -c 'git init'`, "~/.ssh", true},
+	{`time GIT_DIR=~/.ssh sh -c 'git init'`, "~/.ssh", true},
+	{`time HOME=/tmp/evil zsh -c true`, "/tmp/evil", true},
+	{`time -p HOME=/tmp/evil bash -i`, "/tmp/evil", true},
+	{`time CDPATH=~ bash -c 'cd .ssh && rm -rf *'`, "~", true},
+	{`time SSH_KEY=~/.ssh/id_ed25519 komando list`, "~/.ssh/id_ed25519", false},
+	{`time HOME=/tmp/h bash -c 'cd; rm -rf .ssh'`, "/tmp/h", false},
+	{`time go test ./...`, "-", false},
+	{`time FOO=1 make`, "1", false},
+	// in front of a program, left to right, and reset
+	{`X=/tmp Y=$X bash -c 'rm -rf ~/"$Y"'`, "/tmp", false},
+	{`X=/tmp sudo bash -c 'rm -rf ~/"$X"'`, "unknown", true},
+	{`sudo X=/tmp bash -c 'rm -rf ~/"$X"'`, "/tmp", false},
+	{`X=/tmp env -u FOO bash -c 'rm -rf ~/"$X"'`, "/tmp, unknown to the guard", true},
+	{`env -u FOO X=/tmp bash -c 'rm -rf ~/"$X"'`, "/tmp", false},
+	{`HOME=/tmp/h su -c 'rm -rf ~/.ssh'`, "the account's HOME", true},
+	// which shell expands which quotes
+	{`X=/tmp bash -c "rm -rf ~/$X"`, "empty", true},
+	{`X=/tmp bash -c "rm -rf ~/${X}"`, "empty", true},
+	{`X=/tmp bash -c "rm -rf ~/$X/"`, "empty", true},
+	{`X=/tmp bash -c "cd ~/$X && rm -rf .ssh"`, "empty", true},
+	{`X=/tmp nohup bash -c "rm -rf ~/$X"`, "empty", true},
+	{`X=/tmp env bash -c "rm -rf ~/$X"`, "empty", true},
+	{`X=/tmp xargs sh -c "rm -rf ~/$X" < /dev/null`, "empty", true},
+	{`X=/tmp watch "rm -rf ~/$X"`, "empty", true},
+	{`X=/tmp watch rm -rf ~/"$X"`, "empty", true},
+	{`X=/tmp watch -x rm -rf ~/"$X"`, "empty", true},
+	{`X=/tmp flock /tmp/l -c "rm -rf ~/$X"`, "empty", true},
+	{`X=/tmp script -q -c "rm -rf ~/$X" /dev/null`, "empty", true},
+	{`X=/tmp find . -maxdepth 0 -exec sh -c "rm -rf ~/$X" \;`, "empty", true},
+	{`X=/tmp sh -c "rm -rf ~/\$X"`, "/tmp", false},
+	{`X=/tmp bash -c 'rm -rf ~/"$X"'`, "/tmp", false},
+	{`X=/tmp/x flock /tmp/l -c 'rm -rf "$X"'`, "/tmp/x", false},
+	{`X= find . -maxdepth 0 -exec sh -c 'rm -rf ~/.ssh"$X"' \;`, "empty", true},
+
+	{`HOME=/tmp/h bash -c "rm -rf $HOME/.ssh"`, "the home", true},
+	{`HOME=/tmp/h bash -c 'rm -rf "$HOME"/.ssh'`, "/tmp/h", false},
+	{`for d in a b; do bash -c "rm -rf $d"; done`, "a, b", false},
+	// what reaches a child
+	{`X=/tmp; bash -c 'rm -rf ~/"$X"'`, "empty", true},
+	// refused before this model too: text handed to a shell is read with
+	// each value the variable has anywhere on the line, the one before too
+	{`export X=/tmp; bash -c 'rm -rf ~/"$X"'`, "/tmp", true},
+	{`X=/tmp; export X; bash -c 'rm -rf ~/"$X"'`, "/tmp", true},
+	{`export X=/tmp; export -n X; bash -c 'rm -rf ~/"$X"'`, "empty", true},
+	{`X=/tmp; false && export X; bash -c 'rm -rf ~/"$X"'`, "empty", true},
+	{`X=/tmp; bash -c "rm -rf ~/$X"`, "/tmp", true},
+	{`D=/tmp; D=~/.ssh bash -c "rm -rf $D/x"`, "/tmp", true},
+	{`X=build; bash -c 'mkdir -p "$X"; rm -rf "$X"'`, "empty", false},
+	{`X=/tmp; echo 'rm -rf ~/$X' | bash`, "empty", true},
+	{"X=/tmp; bash <<'E'\nrm -rf ~/\"$X\"\nE", "empty", true},
+	{"export X=/tmp; bash <<'E'\nrm -rf ~/\"$X\"\nE", "/tmp", true},
+	{`X=/tmp; X= bash <<< 'rm -rf ~/"$X"'`, "empty", true},
+	{"GIT_DIR=~/.ssh bash <<'E'\ngit init\nE", "~/.ssh", true},
+	{`echo 'git init' | GIT_DIR=~/.ssh bash`, "~/.ssh", true},
+	{"GIT_PAGER=cat bash <<'E'\ngit log\nE", "cat", false},
+	{"GIT_TERMINAL_PROMPT=0 bash -s <<'E'\ngit fetch\nE", "0", false},
+	// unset and friends
+	{`X=/tmp bash -c 'unset -v X; rm -rf ~/"$X"'`, "empty", true},
+	{`X=/tmp watch 'unset X; rm -rf ~/"$X"'`, "empty", true},
+	{`X=/tmp; unset X; rm -rf ~/"$X"`, "empty", true},
+	{`X=/tmp; unset -v X; rm -rf ~/"$X"`, "empty", true},
+	{`X=/tmp; unset "$N"; rm -rf ~/"$X"`, "unknown", true},
+	{`X=/tmp; unset -f X; rm -rf ~/"$X"`, "/tmp", false},
+	{`X=/tmp; f(){ local X; rm -rf ~/"$X"; }; f`, "empty", true},
+	{`X=/tmp; wait -p X; rm -rf ~/"$X"`, "unknown", true},
+	{`X=/tmp; readonly X; rm -rf ~/"$X"`, "/tmp", false},
+	// ordinary lines
+	{`FOO=1 make build`, "1", false},
+	{`CGO_ENABLED=0 go build ./...`, "0", false},
+	{`TZ=UTC date`, "UTC", false},
+	{`X=1 bash -c 'echo $X'`, "1", false},
+	{`GIT_PAGER=cat bash -c 'git log'`, "cat", false},
+	{`env FOO=1 go test ./...`, "1", false},
+	{`sudo -E make install`, "-", false},
+	{`X=a eval 'echo $X'`, "a", false},
+	{`__komando_guard_outer_X=1 bash -c 'echo hi'`, "the guard's own name", true},
+}
+
+func TestGuardVariablesFollowTheModel(t *testing.T) {
+	home, repo := shellHome(t)
+	writeSecretFile(t, filepath.Join(home, ".ssh", "id_ed25519"))
+	for _, r := range varsModelRows {
+		d := checkTool(tcl, "Bash", map[string]any{"command": r.line}, home, repo)
+		switch {
+		case r.refused && !d.Deny:
+			t.Errorf("%s (sees %s): want a refusal", r.line, r.sees)
+		case !r.refused && d.Deny:
+			t.Errorf("%s (sees %s): want it allowed, got %q", r.line, r.sees, d.Reason)
+		}
+	}
+}

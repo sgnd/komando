@@ -169,7 +169,7 @@ func TestGuardProgramWithoutScriptAddsNoOwnText(t *testing.T) {
 	for _, line := range []string{"bash f", "sh -x f", "bash", "eval", "trap"} {
 		words := shellWords(line)
 		own := ownTexts{}
-		if _, d := checkProgram(tcl, words[0], words[1:], words[1:], make([]bool, len(words)), lineVars{}, home, repo, 0, own); d.Deny {
+		if _, d := checkProgram(tcl, words[0], words[1:], words[1:], make([]bool, len(words)), lineVars{}, nil, home, repo, 0, own); d.Deny {
 			t.Errorf("%s: want it allowed, got %q", line, d.Reason)
 		}
 		if len(own) != 0 {

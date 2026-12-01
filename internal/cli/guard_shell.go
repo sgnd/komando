@@ -380,6 +380,9 @@ var (
 // (readLocalFile), and the rest are paths on servers, which it masks. cwd,
 // before any cd of the line, is the project in use.
 func checkShell(cl *call, line, home, cwd string) guardDecision {
+	if strings.Contains(line, outerName) {
+		return deny("the line uses the name %s..., which komando's guard keeps for itself; name the variable otherwise", outerName)
+	}
 	vars := lineVars{}
 	if dirs := agentFoldersInUse(cwd); dirs != nil {
 		vars[inUseVar] = dirs
@@ -401,6 +404,9 @@ func tooDeep() guardDecision {
 // program runs that checkProgram reads where the line is (not in another
 // folder: env -C DIR).
 func checkSimple(cl *call, rline, seg string, vars lineVars, home, cwd string, depth int, own ownTexts) (string, guardDecision) {
+	// a script the program runs has its own variables; this shell's $NAME
+	// for such a name is renamed in seg (commandView)
+	seg, vars, child := commandView(cl, seg, vars, home, cwd)
 	// a redirect can stand before the program (>out bash -c ...): the
 	// program and its arguments are the words without the redirects
 	mwords, mglobs := shellWordsGlob(dropRedirects(seg))
@@ -458,8 +464,8 @@ func checkSimple(cl *call, rline, seg string, vars lineVars, home, cwd string, d
 	if run != cwd {
 		own = nil
 	}
-	pvars := programVars(cl, base, mwords, vars, home, cwd)
-	next, d := checkProgram(cl, base, args, margs, mglobs, pvars, home, run, depth, own)
+	pvars := programVars(prefixVars(cl, mwords, vars, home, cwd), vars)
+	next, d := checkProgram(cl, base, args, margs, mglobs, pvars, child, home, run, depth, own)
 	if d.Deny {
 		return cwd, d
 	}
@@ -479,9 +485,14 @@ func checkSimple(cl *call, rline, seg string, vars lineVars, home, cwd string, d
 // checkProgram checks what the program base does beyond the files it
 // names: a cd, a script it runs, a command it refuses outright. args are
 // its arguments with command outputs left out, margs with them in
-// (mglobs are margs' globs and those before). It gives the working folder
-// after it, and adds each text it reads as a line to own (nil: none).
-func checkProgram(cl *call, base string, args, margs []string, mglobs []bool, vars lineVars, home, cwd string, depth int, own ownTexts) (string, guardDecision) {
+// (mglobs are margs' globs and those before). vars are the line's
+// variables, child the ones a script base runs now has (commandView; nil:
+// vars). It gives the working folder after it, and adds each text it reads
+// as a line to own (nil: none).
+func checkProgram(cl *call, base string, args, margs []string, mglobs []bool, vars, child lineVars, home, cwd string, depth int, own ownTexts) (string, guardDecision) {
+	if child == nil {
+		child = vars
+	}
 	switch {
 	case base == "cd" || base == "chdir" || base == "pushd": // chdir is zsh's cd
 		cwd = cdTarget(cl, base, margs, vars, home, cwd)
@@ -505,8 +516,12 @@ func checkProgram(cl *call, base string, args, margs []string, mglobs []bool, va
 		}
 		if script != "" {
 			own.add(script)
-			// $f in the script is the line's f
-			if d := checkShellIn(cl, script, home, cwd, depth+1, vars); d.Deny {
+			// the script's variables: the child's, or for trap the line's
+			sv := child
+			if base == "trap" {
+				sv = withoutCdHome(vars)
+			}
+			if d := checkShellIn(cl, script, home, cwd, depth+1, sv); d.Deny {
 				return cwd, d
 			}
 		}
@@ -523,13 +538,13 @@ func checkProgram(cl *call, base string, args, margs []string, mglobs []bool, va
 					return cwd, tooDeep()
 				}
 				own.add(text)
-				if d := checkShellIn(cl, text, home, cwd, depth+1, vars); d.Deny {
+				if d := checkShellIn(cl, text, home, cwd, depth+1, withoutCdHome(vars)); d.Deny {
 					return cwd, d
 				}
 			}
 		}
 	case base == "find":
-		if d := checkFind(cl, margs, mglobs[len(mglobs)-len(margs):], vars, home, cwd, depth); d.Deny {
+		if d := checkFind(cl, margs, mglobs[len(mglobs)-len(margs):], child, home, cwd, depth); d.Deny {
 			return cwd, d
 		}
 	case base == "watch" || scriptOption[base]:
@@ -540,7 +555,7 @@ func checkProgram(cl *call, base string, args, margs []string, mglobs []bool, va
 				return cwd, tooDeep()
 			}
 			own.add(script)
-			if d := checkShellIn(cl, script, home, cwd, depth+1, vars); d.Deny {
+			if d := checkShellIn(cl, script, home, cwd, depth+1, child); d.Deny {
 				return cwd, d
 			}
 		}

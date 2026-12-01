@@ -45,12 +45,16 @@ func redirectWords(seg string, words []string) ([]string, []bool) {
 // wrapperRead is what readWrappers finds in a simple command's words: the
 // program's index (-1 for none), the wrapper options the guard does not
 // know, the folder a wrapper runs the program in when chdir is set (env -C
-// DIR, sudo -D DIR; lostDir or "" when the guard cannot read it), the
-// NAME=value words the program gets as variables (assigns: the shell's in
-// front of it, env's and sudo's own; never an option's value), and the
-// words that start the program with the variables before them reset or
-// changed (resets: sudo, doas, an option of env or exec other than a
-// folder).
+// DIR, sudo -D DIR; lostDir or "" when the guard cannot read it), and where
+// the NAME=value words stand (the model in guard_child_vars.go): assigns
+// are the ones the program gets as variables (in front of it, after the
+// keyword time, env's and sudo's own; never an option's value or the word
+// a wrapper runs), unsure those of them where shells differ (after zsh's
+// nocorrect, noglob or coproc), timeAt the keyword time (-1 for none),
+// wrapAt the first wrapper (-1 for none: the ones before it are the
+// shell's own), and resets the words that start the program with the
+// variables before them reset or changed (sudo, doas, an option of env or
+// exec other than a folder).
 type wrapperRead struct {
 	at      int
 	unknown []int
@@ -58,6 +62,9 @@ type wrapperRead struct {
 	chdir   bool
 	outputs []wrapperFile
 	assigns []int
+	unsure  []int
+	timeAt  int
+	wrapAt  int
 	resets  []int
 }
 
@@ -72,30 +79,51 @@ type wrapperFile struct {
 // guard does not know whose index is in valued takes the next word as its
 // value; the others take none.
 func readWrappers(words []string, valued map[int]bool) wrapperRead {
-	r := wrapperRead{at: -1}
-	wrapper, pos := "", 0
+	r := wrapperRead{at: -1, timeAt: -1, wrapAt: -1}
+	wrapper, pos, modifier, opening := "", 0, "", true
 	for i := 0; i < len(words); i++ {
 		w := words[i]
 		base := filepath.Base(w)
 		switch {
-		case wrapper == "" && shellKeyword[w]:
-			if w == "function" {
+		case wrapper == "" && opening && w == "time" && !timeBinary(words[i+1:]):
+			// the shell's keyword, in front of a command: time -p X=1 prog
+			r.timeAt = i
+			if i+1 < len(words) && (words[i+1] == "-p" || words[i+1] == "--") {
 				i++
 			}
 			continue
+		case wrapper == "" && shellKeyword[w]:
+			switch w {
+			case "function":
+				i++
+			case "builtin", "noglob", "nocorrect", "coproc":
+				modifier, opening = w, false
+			}
+			continue
 		case envAssign.MatchString(w):
-			if wrapper == "" || wrapper == "env" || wrapper == "sudo" {
+			opening = false
+			switch {
+			case wrapper == "" && modifier == "builtin": // builtin X=1 runs the builtin X=1
+			case wrapper == "" && modifier != "":
+				r.assigns, r.unsure = append(r.assigns, i), append(r.unsure, i)
+			case wrapper == "" || wrapper == "env" || wrapper == "sudo":
 				r.assigns = append(r.assigns, i)
 			}
 			continue
 		case isWrapper(base) && base != "env":
-			wrapper, pos = base, 0
+			wrapper, pos, opening = base, 0, false
+			if r.wrapAt < 0 {
+				r.wrapAt = i
+			}
 			if base == "sudo" || base == "doas" {
 				r.resets = append(r.resets, i)
 			}
 			continue
 		case base == "env" && i+1 < len(words): // env alone lists the variables
-			wrapper, pos = "env", 0
+			wrapper, pos, opening = "env", 0, false
+			if r.wrapAt < 0 {
+				r.wrapAt = i
+			}
 			continue
 		case strings.HasPrefix(w, "-") && i > 0:
 			// a wrapper's option, e.g. sudo -u app: skip its value too
@@ -129,6 +157,13 @@ func readWrappers(words []string, valued map[int]bool) wrapperRead {
 		return r
 	}
 	return r
+}
+
+// timeBinary says whether time with the words rest after it is the program
+// time, not the shell's keyword: an option other than -p or -- (time -o
+// FILE) is GNU time's.
+func timeBinary(rest []string) bool {
+	return len(rest) > 0 && strings.HasPrefix(rest[0], "-") && rest[0] != "-p" && rest[0] != "--"
 }
 
 // assignWords are the words of words the program gets as variables
@@ -384,7 +419,7 @@ func checkValueProgram(cl *call, b string, r programRun, vars lineVars, home, cw
 	}
 	// a script runner reads its script again: a $ in it is a value there
 	words := unmarked(r.words)
-	next, d := checkProgram(cl, b, words, words, r.globs, vars, home, cwd, depth, nil)
+	next, d := checkProgram(cl, b, words, words, r.globs, vars, nil, home, cwd, depth, nil)
 	if d.Deny {
 		return cwd, d
 	}
