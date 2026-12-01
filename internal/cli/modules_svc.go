@@ -35,16 +35,6 @@ func svcResult(rr *sshx.RunResult) ([]map[string]any, *out.Error) {
 	return units, nil
 }
 
-func cell(v any) string {
-	if v == nil {
-		return ""
-	}
-	if n, ok := v.(int64); ok && n == 0 {
-		return "0"
-	}
-	return fmt.Sprint(v)
-}
-
 func svcListResult(rr *sshx.RunResult) (any, *out.Error) {
 	if e := systemdMissing(rr.Stdout); e != nil {
 		return nil, e

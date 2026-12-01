@@ -7,10 +7,6 @@ import (
 	"time"
 )
 
-// windowsProbes are the probes (probeText) that work on Windows servers,
-// with the PowerShell they run there.
-var windowsProbes = map[string]string{"facts": winFactsScript}
-
 // winFactsScript is the facts snippet on Windows: key=value lines, like
 // factsScript. It only reads. Pending updates come from the Windows Update
 // cache on the server (Online = false): it does not search for new ones.

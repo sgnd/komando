@@ -794,67 +794,6 @@ func TestSnippetSvcUnitNames(t *testing.T) {
 	}
 }
 
-// likeTheCommand runs today's command and the snippet on the same replayed
-// step and compares what they send, their result and their error.
-func likeTheCommand(t *testing.T, step replayStep, command []string, snip []string) {
-	t.Helper()
-	type row struct {
-		OK     bool            `json:"ok"`
-		Data   json.RawMessage `json:"data"`
-		Stdout *string         `json:"stdout"` // a raw row (logs): the text a log snippet splits into lines
-		Error  *out.Error      `json:"error"`
-	}
-	run := func(args ...string) (string, string) {
-		rs := startReplayServerWith(t, nil, step)
-		got := captureOutput(t, func() error { return runRoot(t, append([]string{"-o", "json"}, args...)...) })
-		var env struct {
-			Data json.RawMessage `json:"data"`
-		}
-		if i := strings.Index(got, "{"); i >= 0 {
-			_ = json.Unmarshal([]byte(got[i:]), &env)
-		}
-		rs.mu.Lock()
-		defer rs.mu.Unlock()
-		return strings.Join(rs.sent, "\n----\n"), string(env.Data)
-	}
-	wantSent, today := run(command...)
-	gotSent, mine := run(append([]string{"snippet", "exec"}, snip...)...)
-	if gotSent != wantSent {
-		t.Errorf("sent\n got:  %s\n want: %s", gotSent, wantSent)
-	}
-	var a struct{ Results []row }
-	var b struct {
-		OK     bool            `json:"ok"`
-		Result json.RawMessage `json:"result"`
-		Error  *out.Error      `json:"error"`
-	}
-	if err := json.Unmarshal([]byte(today), &a); err != nil || len(a.Results) != 1 {
-		t.Fatalf("today: %v %s", err, today)
-	}
-	if err := json.Unmarshal([]byte(mine), &b); err != nil {
-		t.Fatalf("snippet: %v %s", err, mine)
-	}
-	w := a.Results[0]
-	if b.OK != w.OK || (b.Error == nil) != (w.Error == nil) || b.Error != nil && (b.Error.Code != w.Error.Code || b.Error.Message != w.Error.Message) {
-		t.Fatalf("ok %v error %v, today ok %v error %v", b.OK, b.Error, w.OK, w.Error)
-	}
-	switch {
-	case w.Stdout != nil && len(b.Result) == 0:
-		if *w.Stdout != "" {
-			t.Errorf("no lines, today's stdout %q", *w.Stdout)
-		}
-	case w.Stdout != nil:
-		lb, _ := json.Marshal(logLines(snippet.Output{}, *w.Stdout))
-		if g := compact(t, b.Result); g != string(lb) {
-			t.Errorf("lines\n got:  %s\n want: %s", g, lb)
-		}
-	case len(w.Data) > 0 && string(w.Data) != "null":
-		if g, want := compact(t, b.Result), compact(t, w.Data); g != want {
-			t.Errorf("result\n got:  %s\n want: %s", g, want)
-		}
-	}
-}
-
 // docker-ps, docker-images and docker-stats fail with docker's own errors
 // (docker missing, no access to its socket, another docker error), and sort
 // their rows by name.

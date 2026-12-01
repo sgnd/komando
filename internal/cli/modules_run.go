@@ -132,17 +132,6 @@ func indentLines(s, prefix string) string {
 	return prefix + strings.ReplaceAll(s, "\n", "\n"+prefix) + "\n"
 }
 
-// runOps runs spec on every server of its target, honouring policy,
-// protected servers and --dry-run like `exec` does.
-func runOps(cl *call, ctx context.Context, spec opsSpec) error {
-	data, worst, fails, err := collectOps(cl, ctx, spec)
-	if err != nil || data == nil {
-		return err
-	}
-	// the same closing as exec: each failed server with its own error and hint
-	return finishFleet(cl, spec.name, *data, runSummary{fleetSummary: data.Summary}, worst, fails)
-}
-
 // collectOps is runOps without the printing: the rows, the worst exit
 // code and the failed servers. A nil data with no error means it printed
 // the --dry-run plan itself.
