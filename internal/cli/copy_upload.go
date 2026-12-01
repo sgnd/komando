@@ -163,6 +163,9 @@ func runUpload(ctx context.Context, cmd *cobra.Command, target, file, dest strin
 		if err := stdinDest(dest); err != nil {
 			return err
 		}
+		if err := noteStdinUpload(cl); err != nil {
+			return err
+		}
 	}
 	storage := storageOnly
 	if !storage {

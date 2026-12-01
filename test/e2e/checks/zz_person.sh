@@ -11,10 +11,10 @@ tty() { ptyrun "$1" env NO_COLOR=1 TERM=dumb "$K" -o text "${@:2}" | tr -d '\r';
 O=$(tty 'n\n' host ssh exec target -- touch "/tmp/$P1"); RC=$?
 check "person: a protected server asks first" 1 "$(grep -c 'target (protected): this command changes it. Continue? \[y/N\]' <<<"$O")"
 check "person: no to a protected server stops (6)" 6 "$RC"
-check "person: no changed nothing" False "$($K fs stat target "/tmp/$P1" | jget 'd["data"]["exists"]')"
+check "person: no changed nothing" False "$(xhas target "/tmp/$P1")"
 tty 'y\n' host ssh exec target -- touch "/tmp/$P1" >/dev/null
-check "person: yes to a protected server runs it" True "$($K fs stat target "/tmp/$P1" | jget 'd["data"]["exists"]')"
-q $K fs rm target "/tmp/$P1" --yes --allow-dangerous
+check "person: yes to a protected server runs it" True "$(xhas target "/tmp/$P1")"
+q $K host ssh exec target --yes --allow-dangerous -- rm "/tmp/$P1"
 
 # a destructive command: type the name to go on
 q $K database postgres query pg --write "create table if not exists t_person(x int)"
@@ -85,9 +85,5 @@ O=$(ptykeys -- env TERM=xterm "$K" | tr -d '\r')
 check "person: komando alone shows the commands by group" True "$(grep -q 'START' <<<"$O" && grep -q 'SERVERS' <<<"$O" && echo True || echo False)"
 O=$(ptykeys 'target\r' -- env TERM=xterm "$K" host ssh show | tr -d '\r')
 check "person: a missing NAME is asked, then the line runs" True "$(grep -q 'NAME' <<<"$O" && grep -q '\$ komando host ssh show target' <<<"$O" && echo True || echo False)"
-# a change on a protected server: the server's own [y/N] is the question, and no changes nothing
-O=$(ptykeys "/tmp/$P1-dir\r" 'n\r' -- env TERM=xterm "$K" fs mkdir target | tr -d '\r')
-check "person: a filled-in change on a protected server asks [y/N]" 1 "$(grep -c '(protected): this command changes it. Continue? \[y/N\]' <<<"$O")"
-check "person: no to it made nothing" False "$($K fs stat target "/tmp/$P1-dir" | jget 'd["data"]["exists"]')"
 check "person: an agent at a terminal is never asked" 0 "$(ptykeys -- env TERM=xterm KOMANDO_AGENT=1 "$K" host ssh show </dev/null | grep -c 'NAME:' || true)"
 set -e

@@ -11,7 +11,6 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
-	"time"
 
 	"golang.org/x/crypto/ssh"
 
@@ -168,44 +167,27 @@ func TestPwshRealFiles(t *testing.T) {
 		return got, err
 	}
 	_, _ = run("host", "ssh", "exec", "win", "--", "Remove-Item -Recurse -Force -LiteralPath '"+strings.ReplaceAll(dir, "'", "''")+"' -ErrorAction SilentlyContinue")
-	if got, err := run("fs", "write", "win", p, "--content", "one\n", "-p"); err != nil || !strings.Contains(got, `"changed":true`) {
-		t.Fatalf("fs write: %v %s", err, got)
+	local := filepath.Join(t.TempDir(), "app.conf")
+	_ = os.WriteFile(local, []byte("one\n"), 0o600)
+	if got, err := run("copy", local, "win:"+p, "-p"); err != nil || !strings.Contains(got, `"bytes":4`) {
+		t.Fatalf("copy up: %v %s", err, got)
 	}
-	if got, err := run("fs", "write", "win", p, "--content", "two\n", "--backup"); err != nil || !strings.Contains(got, `app.conf.bak`) {
-		t.Fatalf("fs write --backup: %v %s", err, got)
+	_ = os.WriteFile(local, []byte("two\n"), 0o600)
+	if got, err := run("copy", local, "win:"+p); err != nil || !strings.Contains(got, `"bytes":4`) {
+		t.Fatalf("copy up over a file: %v %s", err, got)
 	}
-	if got, err := run("fs", "write", "win", p, "--content", "two\n", "--if-changed"); err != nil || !strings.Contains(got, `"changed":false`) {
-		t.Errorf("fs write --if-changed: %v %s", err, got)
+	back := filepath.Join(t.TempDir(), "back.conf")
+	if _, err := run("copy", "win:"+p, back); err != nil {
+		t.Fatalf("copy down: %v", err)
 	}
-	if got, err := run("fs", "cat", "win", p); err != nil || !strings.Contains(got, `"content":"two\n"`) {
-		t.Errorf("fs cat: %v %s", err, got)
+	if b, _ := os.ReadFile(back); string(b) != "two\n" {
+		t.Errorf("copy down = %q", b)
 	}
-	if got, err := run("fs", "cat", "win", p+".bak"); err != nil || !strings.Contains(got, `"content":"one\n"`) {
-		t.Errorf("backup: %v %s", err, got)
+	if _, err := run("copy", "win:"+dir+"/nope", filepath.Join(t.TempDir(), "x")); errCode(err) != "PATH_NOT_FOUND" {
+		t.Errorf("copy down of a missing file: %v", err)
 	}
-	if got, err := run("fs", "ls", "win", dir); err != nil || !strings.Contains(got, `"count":2`) {
-		t.Errorf("fs ls: %v %s", err, got)
-	}
-	if got, err := run("fs", "stat", "win", p, "--sha256"); err != nil || !strings.Contains(got, `"sha256":"`) {
-		t.Errorf("fs stat: %v %s", err, got)
-	}
-	if got, _ := run("fs", "stat", "win", dir+"/nope"); !strings.Contains(got, `"exists":false`) {
-		t.Errorf("fs stat missing: %s", got)
-	}
-	if _, err := run("fs", "cat", "win", dir+"/nope"); errCode(err) != "PATH_NOT_FOUND" {
-		t.Errorf("fs cat missing: %v", err)
-	}
-	if _, err := run("fs", "write", "win", dir+"/no/such/x", "--content", "x"); errCode(err) != "FOLDER_NOT_FOUND" {
-		t.Errorf("fs write without -p: %v", err)
-	}
-	if _, err := run("fs", "write", "win", p, "--content", "bad", "--validate", "if ((Get-Content %s) -ne 'good') { exit 3 }"); errCode(err) != "VALIDATION_FAILED" {
-		t.Errorf("--validate: %v", err)
-	}
-	if got, err := run("fs", "write", "win", p, "--content", "good", "--validate", "if ((Get-Content %s) -ne 'good') { exit 3 }"); err != nil {
-		t.Errorf("--validate passing: %v %s", err, got)
-	}
-	if got, _ := run("fs", "ls", "win", dir); !strings.Contains(got, `"count":2`) {
-		t.Errorf("a failed --validate must leave no temporary file: %s", got)
+	if _, err := run("copy", local, "win:"+dir+"/no/such/x"); errCode(err) != "FOLDER_NOT_FOUND" {
+		t.Errorf("copy up without -p: %v", err)
 	}
 	body := strings.Repeat("0123456789abcdef", 20000) // 320 KB: several input lines
 	src := filepath.Join(t.TempDir(), "big.bin")
@@ -230,16 +212,17 @@ func TestPwshRealParse(t *testing.T) {
 	if box == "" {
 		t.Skip("set KOMANDO_PWSH_CONTAINER to a container with pwsh to run this")
 	}
-	now := time.Now()
 	scripts := map[string]string{
 		"facts":    winFactsScript,
 		"svc list": winSvcListScript,
-		"write":    winWriteScript(`C:\a b\it's.txt`, winWriteOpts{backup: true, mkdirs: true, noFollow: true, validate: "Test-Path %s", intoDir: "x.txt"}, now),
+		"write":    winWriteScript(`C:\a b\it's.txt`, winWriteOpts{mkdirs: true, intoDir: "x.txt"}),
 		"ls":       winPath("~/x") + winCatch("Get-ChildItem -LiteralPath $p"),
 	}
 	for name, s := range scripts {
 		check := `$e = $null; [void][System.Management.Automation.Language.Parser]::ParseInput([Console]::In.ReadToEnd(), [ref]$null, [ref]$e); if ($e) { $e | ForEach-Object { $_.ToString() }; exit 1 }`
-		cmd := exec.Command("docker", "exec", "-i", "-e", "DOTNET_GCHeapHardLimit=0x10000000", box, "/opt/microsoft/powershell/7/pwsh", "-NoProfile", "-NonInteractive", "-Command", check)
+		// the lab's own docker program, not a komando command
+		inBox := []string{"exec", "-i", "-e", "DOTNET_GCHeapHardLimit=0x10000000", box, "/opt/microsoft/powershell/7/pwsh", "-NoProfile", "-NonInteractive", "-Command", check}
+		cmd := exec.Command("docker", inBox...)
 		cmd.Stdin = strings.NewReader(s)
 		cmd.Env = append(os.Environ(), "HOME="+testhome.Real()) // the docker command finds its settings there
 		if b, err := cmd.CombinedOutput(); err != nil {

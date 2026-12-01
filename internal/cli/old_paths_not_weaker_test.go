@@ -347,7 +347,7 @@ func TestLeafWithNoArgumentsIgnoresTheProcessArguments(t *testing.T) {
 	}
 }
 
-// host ssh exec carries reads (fs cat, svc list, ...) that need no network and
+// host ssh exec carries reads (cat, svc list, ...) that need no network and
 // exec itself, which does: a read key without --network must still be refused
 // (the reason wins over the reads the leaf carries).
 func TestHostExecKeepsItsNetworkRule(t *testing.T) {

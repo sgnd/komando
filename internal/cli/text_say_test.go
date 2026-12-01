@@ -148,14 +148,14 @@ func TestFillHint(t *testing.T) {
 	}
 	// S-8.7: SERVER only with a server, NAME only in a command of the
 	// target's own noun, CONN in `komando test CONN`
-	e = out.Errf(out.ExitConnect, "X", "`komando fs stat SERVER ~/.ssh`; `komando host ssh edit NAME --key K`; `komando database PROVIDER edit NAME --via HOST`", "x")
+	e = out.Errf(out.ExitConnect, "X", "`komando host ssh exec SERVER --read-only -- stat ~/.ssh`; `komando host ssh edit NAME --key K`; `komando database PROVIDER edit NAME --via HOST`", "x")
 	fillHint(e, "web1")
-	if e.Hint != "`komando fs stat web1 ~/.ssh`; `komando host ssh edit web1 --key K`; `komando database PROVIDER edit NAME --via HOST`" {
+	if e.Hint != "`komando host ssh exec web1 --read-only -- stat ~/.ssh`; `komando host ssh edit web1 --key K`; `komando database PROVIDER edit NAME --via HOST`" {
 		t.Errorf("server: got %q", e.Hint)
 	}
-	e = out.Errf(out.ExitConnect, "X", "`komando test CONN`; `komando fs stat SERVER ~/.ssh`; `komando database PROVIDER edit NAME --via HOST`", "x")
+	e = out.Errf(out.ExitConnect, "X", "`komando test CONN`; `komando host ssh exec SERVER --read-only -- stat ~/.ssh`; `komando database PROVIDER edit NAME --via HOST`", "x")
 	fillHint(e, "pg")
-	if e.Hint != "`komando test pg`; `komando fs stat SERVER ~/.ssh`; `komando database postgres edit pg --via HOST`" {
+	if e.Hint != "`komando test pg`; `komando host ssh exec SERVER --read-only -- stat ~/.ssh`; `komando database postgres edit pg --via HOST`" {
 		t.Errorf("conn: got %q", e.Hint)
 	}
 	e = out.Errf(out.ExitConnect, "DB_CONNECT", "run `komando test NAME`", "x")

@@ -4,7 +4,7 @@ Change web-1.example.test
 Asked by Claude Code
 Status: Protected
 
-Command: komando fs write web-1.example.test /etc/app.yaml --content $'a: 1\nb:\n  c: 2' --yes
+Command: komando copy ./app.yaml web-1.example.test:/etc/app.yaml --yes
 [owner]
 komando: allow web-1.example.test
 [windows sizes]

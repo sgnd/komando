@@ -191,34 +191,8 @@ database.sqlserver.test	kind=read|	target=""
 database.sqlserver.user	kind=read|	target=""	
 database.sqlserver.user.add	kind=change|	target=""	dangerous||creates a database user that can log in||||
 database.sqlserver.user.edit	kind=change|	target=""	dangerous||changes a database user's password||||
-docker	kind=read|	target="servers"	
-docker.compose	kind=depends|decided by the docker subcommand: ps/logs/inspect read, up/down/rm change	target="servers"	dangerous|||the compose command deletes or stops something|||
-docker.exec	kind=depends|changes things unless --read-only says the command only reads (the policy checks it either way)	target="servers"	dangerous|||the command matches a destructive rule|||
-docker.images	kind=read|	target="servers"	
-docker.inspect	kind=read|	target="servers"	
-docker.logs	kind=read|	target="servers"	
-docker.prune	kind=change|	target="servers"	dangerous||deletes stopped containers and unused images||||
-docker.ps	kind=read|	target="servers"	
-docker.pull	kind=change|	target="servers"	
-docker.raw	kind=depends|decided by the docker subcommand: ps/logs/inspect read, up/down/rm change	target="servers"	dangerous|||the docker command deletes or stops something|||
-docker.restart	kind=change|	target="servers"	
-docker.rm	kind=change|	target="servers"	dangerous||deletes the containers||||
-docker.start	kind=change|	target="servers"	
-docker.stats	kind=read|	target="servers"	
-docker.stop	kind=change|	target="servers"	
 doctor	kind=read|	target=""	
 export	kind=read|	target=""	person|with --sealed||||| ; person|with --for-phone|||||
-fs	kind=read|	target="servers"	
-fs.cat	kind=read|	target="servers"	
-fs.chmod	kind=change|	target="servers"	
-fs.list	kind=read|	target="servers"	
-fs.mkdir	kind=change|	target="servers"	
-fs.mv	kind=change|	target="servers"	
-fs.replace	kind=change|	target="servers"	
-fs.restore	kind=change|	target="servers"	
-fs.rm	kind=change|	target="servers"	dangerous||deletes the files||||
-fs.stat	kind=read|	target="servers"	
-fs.write	kind=change|	target="servers"	
 group	kind=read|	target=""	
 group.create	kind=change|	target=""	
 group.list	kind=read|	target=""	
@@ -263,15 +237,6 @@ login.azure	kind=none	target=""
 login.gcp	kind=none	target=""	
 logout	kind=change|	target=""	
 logout.aws	kind=change|	target=""	
-logs	kind=read|	target="servers"	
-pkg	kind=read|	target="servers"	
-pkg.install	kind=change|	target="servers"	
-pkg.installed	kind=read|	target="servers"	
-pkg.rm	kind=change|	target="servers"	dangerous|a package the server needs (openssh-server, sudo, systemd, ...)|removes a package the server needs to run or to let you in|||| ; change|||||removes the packages|packages
-pkg.security	kind=depends|only reads, unless --refresh updates the package index first	target="servers"	
-pkg.update	kind=change|	target="servers"	
-pkg.upgradable	kind=depends|only reads, unless --refresh updates the package index first	target="servers"	
-pkg.upgrade	kind=change|	target="servers"	dangerous|with --security||an update would remove a package the server needs|||
 policy	kind=read|	target=""	
 policy.check	kind=read|	target=""	
 policy.create	kind=change|	target=""	
@@ -296,8 +261,6 @@ probe host ssh edit web1 --proxy-command nc	safety||an AI agent runs it (the pro
 probe host ssh trust web1 --reset	person|replaces a pinned host key||
 probe import komando backup.json	person||the file is sealed (export --sealed): a person types its passphrase|
 probe import kubeconfig	safety||an AI agent imports a context whose login runs a program or sends a file of this computer|
-probe pkg rm web1 openssh-server	dangerous|removes a package the server needs to run or to let you in||
-probe pkg upgrade web1 --security	dangerous||an update would remove a package the server needs|
 probe policy edit rm-root --off	safety|switches a rule off||
 probe queue kafka edit prod-kafka --protected=false	safety|turns protection off||
 probe registry oci edit ghcr --protected=false	safety|turns protection off||

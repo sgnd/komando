@@ -166,17 +166,17 @@ func TestEnvelopeNamesID(t *testing.T) {
 // withID keeps a renamed command's ID, and stampID does not overwrite it.
 func TestWithIDSurvivesRename(t *testing.T) {
 	c := &cobra.Command{Use: "list"}
-	p := &cobra.Command{Use: "fs"}
+	p := &cobra.Command{Use: "group"}
 	r := &cobra.Command{Use: "komando"}
 	r.AddCommand(p)
-	p.AddCommand(withID(c, "fs.list"))
+	p.AddCommand(withID(c, "group.list"))
 	for _, x := range allCommands(r) {
 		stampID(x)
 	}
-	if cmdID(c) != "fs.list" || commandName(c) != "fs.list" || idKey(c) != "fs list" {
+	if cmdID(c) != "group.list" || commandName(c) != "group.list" || idKey(c) != "group list" {
 		t.Fatalf("ID %q", cmdID(c))
 	}
-	if cmdID(p) != "fs" || cmdID(r) != "komando" {
+	if cmdID(p) != "group" || cmdID(r) != "komando" {
 		t.Fatalf("parent IDs %q %q", cmdID(p), cmdID(r))
 	}
 }

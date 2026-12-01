@@ -8,7 +8,7 @@ import (
 	"github.com/sgnd/komando/internal/out"
 )
 
-// Every command has an ID: its dotted path (fs.list, secret.show,
+// Every command has an ID: its dotted path (host.list, secret.show,
 // host.rename). The success and error envelopes, the audit log and every
 // table keyed by command (personalCmds, localReads, leavesHome, the
 // ssh-gate tables, the secret.show mask line) use it, and

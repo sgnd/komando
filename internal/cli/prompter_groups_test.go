@@ -11,10 +11,6 @@ import (
 	"github.com/sgnd/komando/internal/out"
 )
 
-// leavingSoon are the commands that leave in v0.19.0: in no group of the
-// first screen, found by search while they are there.
-var leavingSoon = []string{"docker", "fs", "logs", "pkg"}
-
 // `komando --help` and the first screen read one list of groups: each
 // command of a group is in that group of the help, every group is a heading
 // of the help in the same order, and no command is in two groups.
@@ -66,8 +62,8 @@ func TestMenuGroupsHoldEveryOfferedCommand(t *testing.T) {
 		}
 	}
 	for _, w := range tops {
-		if menuGroupOf(w) == "" && !slices.Contains(leavingSoon, w) && !slices.Contains(menuOutside, w) {
-			t.Errorf("the menu offers %q, which is in no group, not outside on purpose and not leaving", w)
+		if menuGroupOf(w) == "" && !slices.Contains(menuOutside, w) {
+			t.Errorf("the menu offers %q, which is in no group and not outside on purpose", w)
 		}
 	}
 	m := realGroupMenu(80, 24)

@@ -325,7 +325,7 @@ func TestRemoteCopyStopsAVaultValueForAgents(t *testing.T) {
 	}
 }
 
-// A folder without -r is IS_A_DIRECTORY, as fs cat answers for a folder.
+// A folder without -r is IS_A_DIRECTORY, as a read of a folder answers.
 func TestRemoteCopyFolderNeedsR(t *testing.T) {
 	one := &memBucket{objs: map[string]string{"app/a.txt": "a"}}
 	src := &copyEnd{conn: &store.Conn{Name: "bk"}, b: one}

@@ -423,9 +423,7 @@ func runPOSIX(ctx context.Context, c *Client, r RunRequest) (*RunResult, error) 
 		gate.flush()
 	}
 	res.Stdout, res.Stderr = stdout.buf.String(), stderr.buf.String()
-	if strings.HasPrefix(res.Stderr, "sudo: a password is required") || strings.Contains(res.Stderr, "sudo: a terminal is required") {
-		res.Stderr += "\n[komando] hint: " + sudoHint(c.Host)
-	}
+	res.Stderr = withSudoHint(c.Host, res.ExitCode, r.PTY, res.Stdout, res.Stderr)
 	res.StdoutTruncated, res.StderrTruncated = stdout.truncated, stderr.truncated
 	res.DurationMS = time.Since(start).Milliseconds()
 	return res, nil
@@ -618,8 +616,85 @@ func Pipe(ctx context.Context, c *Client, cmd string, stdin io.Reader, stdout io
 	return -1, stderr.buf.String(), err
 }
 
-// sudoHint says how to give the server its sudo password.
-func sudoHint(h *store.Host) string {
+// withSudoHint is stderr of a failed command with sudo's hint after it,
+// when sudo's refusal is in what the command printed where sudo's words
+// land: stderr, or with a terminal (pty) stdout and stderr together.
+func withSudoHint(h *store.Host, exit int, pty bool, stdout, stderr string) string {
+	said := stderr
+	if pty { // a terminal sends stderr down stdout: sudo's words are there
+		said = stdout + stderr
+	}
+	line := SudoHintLine(h, exit, said)
+	switch {
+	case line == "":
+		return stderr
+	case stderr == "":
+		return line
+	}
+	return stderr + "\n" + line
+}
+
+// SudoHintLine is the line komando adds after the output of a command
+// that sudo refused ("[komando] hint: ..."), or "": the command ended with
+// exit 0, or sudo did not refuse it. output is what the command printed on
+// stderr, or all it printed when stdout and stderr are one stream (a run
+// in a session). Every exec path adds its hint from here.
+func SudoHintLine(h *store.Host, exit int, output string) string {
+	if exit == 0 {
+		return ""
+	}
+	if hint := sudoStderrHint(h, output); hint != "" {
+		return "[komando] hint: " + hint
+	}
+	return ""
+}
+
+// SudoCause is why sudo refused to run a command, from what it printed.
+type SudoCause int
+
+const (
+	SudoRan           SudoCause = iota // sudo did not refuse
+	SudoNeedsPassword                  // sudo wants a password komando does not have
+	SudoNotAllowed                     // the login user may not use sudo
+)
+
+// SudoRefusal reads why sudo refused, from what it printed. It looks in
+// the whole text and ignores case: sudo may print a line before its own
+// (unable to resolve host).
+func SudoRefusal(text string) SudoCause {
+	switch e := strings.ToLower(text); {
+	case strings.Contains(e, "sudo: a password is required"), strings.Contains(e, "sudo: a terminal is required"),
+		strings.Contains(e, "no tty present and no askpass"):
+		return SudoNeedsPassword
+	case strings.Contains(e, "is not in the sudoers file"), strings.Contains(e, "is not allowed to run sudo"),
+		strings.Contains(e, "may not run sudo"):
+		return SudoNotAllowed
+	}
+	return SudoRan
+}
+
+// sudoStderrHint is the hint for what sudo said on stderr, or "".
+func sudoStderrHint(h *store.Host, stderr string) string {
+	switch SudoRefusal(stderr) {
+	case SudoNeedsPassword:
+		return SudoPasswordHint(h)
+	case SudoNotAllowed:
+		return "the login user may not use sudo; " + SudoUserHint(h)
+	}
+	return ""
+}
+
+// SudoUserHint says what to do when the login user may not use sudo.
+func SudoUserHint(h *store.Host) string {
+	name := "NAME"
+	if h != nil && h.Name != "" && !strings.ContainsAny(h.Name, "@:") {
+		name = h.Name
+	}
+	return "log in as a user who may use sudo (`komando host ssh edit " + name + " --user OTHER`), or add the login user to the sudo (Debian) or wheel (RHEL) group"
+}
+
+// SudoPasswordHint says how to give the server its sudo password.
+func SudoPasswordHint(h *store.Host) string {
 	if h == nil || h.Name == "" || strings.ContainsAny(h.Name, "@:") {
 		return "sudo needs a password; save the server with `komando host ssh add NAME ADDRESS --sudo-credential NAME` to give it one"
 	}

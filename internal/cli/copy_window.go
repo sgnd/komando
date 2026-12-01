@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"bytes"
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
@@ -11,6 +12,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/sgnd/komando/internal/cli/kit/term"
 	"github.com/sgnd/komando/internal/driver"
 	"github.com/sgnd/komando/internal/inventory"
 	"github.com/sgnd/komando/internal/out"
@@ -18,7 +20,7 @@ import (
 )
 
 // noteUpload tells an AI agent's approval window what an upload sends
-// (C111): one file as fs write --from content is (shown, or named by its
+// (C111): one file as an upload's content is (shown, or named by its
 // size and SHA-256), a folder as the list of its files, each with its size
 // and SHA-256. The list is shown whole or there is no window, as for a
 // script: a list cut short could leave out the file that matters. exclude
@@ -171,4 +173,50 @@ func guardRestore(cl *call, st *store.State, c *store.Conn, v driver.Verdict, fr
 		return err
 	}
 	return GuardConns(cl, st, []*store.Conn{c}, v)
+}
+
+// stdinUploadLabel names an upload's content from stdin in the window.
+var stdinUploadLabel = scriptLabel("the content", "-")
+
+// noteStdinUpload reads an AI agent's upload from stdin (`copy - DEST`)
+// before its approval window, so the window shows what will be written,
+// as for `exec --stdin-file -`: a [hidden] value is refused here, and the
+// window shows the text whole or there is no window (approvalBody.shown).
+// The upload then sends these bytes and no others: cl.stdin becomes them,
+// and the send checks their SHA-256 against the window's (stdinShownSum).
+// A stream over hiddenScanMax is refused: the agent writes it to a file.
+// A person's upload streams as it comes, and a dry run reads nothing.
+func noteStdinUpload(cl *call) error {
+	if !cl.caller().IsAgent() || cl.dryRun() {
+		return nil
+	}
+	b, err := io.ReadAll(io.LimitReader(cl.stdin, hiddenScanMax+1))
+	if err != nil {
+		return err
+	}
+	if len(b) > hiddenScanMax {
+		return out.Errf(out.ExitConflict, "FILE_TOO_LARGE", "write it to a file on this computer and upload that: `komando copy FILE DEST`",
+			"stdin sends more than %s, the most komando reads for an AI agent's upload (the approval window shows what it writes)", term.HumanBytes(hiddenScanMax))
+	}
+	if err := hiddenInInput(cl, "stdin", b); err != nil {
+		return err
+	}
+	body := newBody(stdinUploadLabel, b, true)
+	body.kind = bodyUpload
+	setBody(cl, body)
+	cl.stdin = bytes.NewReader(b)
+	return nil
+}
+
+// stdinShownSum is the SHA-256 an agent's upload from stdin must send:
+// the one its window showed (noteStdinUpload). It is "" for a person.
+// Without the window's record nothing is sent.
+func stdinShownSum(cl *call) (string, error) {
+	if !cl.caller().IsAgent() {
+		return "", nil
+	}
+	if cl.body == nil || cl.body.label != stdinUploadLabel {
+		return "", notShownFile("stdin")
+	}
+	return cl.body.sha256(), nil
 }

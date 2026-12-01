@@ -212,8 +212,8 @@ var showKinds = map[string]string{
 // them for a person. A conn gets its family's (or its kind's, db:sqlite)
 // list, then the entry list.
 var itemCommands = map[string][]string{
-	"server": {"host ssh exec {} --read-only -- journalctl -n 50 --no-pager", "host ssh exec {} -- uptime", "host ssh shell {}",
-		"snippet exec health {}", "host ssh exec {} --read-only -- ls -l /etc", "copy ./FILE {}:/tmp/FILE",
+	"server": {"snippet exec logs {} --var unit=UNIT", "host ssh exec {} -- uptime", "host ssh shell {}",
+		"snippet exec docker-ps {}", "copy ./FILE {}:/tmp/FILE",
 		"copy {}:/var/log/syslog ./", "host ssh tunnel start {} -L 8080:localhost:80",
 		"credential key install KEY {}", "audit list --target {}", "host ssh edit {}", "host ssh rename {} NEW", "host ssh remove {}", "test {}"},
 	"server:windows": {"host winrm exec {} -- Get-Date", "audit list --target {}", "host winrm edit {}", "host winrm rename {} NEW", "host winrm remove {}", "test {}"},

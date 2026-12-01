@@ -99,7 +99,7 @@ type call struct {
 	personalCmd     bool                // this command, run by an AI agent, may hide personal data
 	preRan          bool                // the root's pre-run started: the output hides as this command needs
 	twinMask        map[string][]string // per conn: the mask_columns of other conns to the same resource
-	fsSudoRetry     string              // the hint of a permission error in an fs command: the line with --sudo
+	fsSudoRetry     string              // the hint of a permission error in a copy: the line with --sudo
 	carriedSecrets  map[string]bool     // the secrets a sealed file being imported brings (import_sealed.go)
 	importOverwrite bool                // the import's --overwrite, for a sealed file's secrets
 	promptOn        bool                // promptable said yes for this command (prompter.go)

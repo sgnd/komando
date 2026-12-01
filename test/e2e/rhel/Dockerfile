@@ -1,5 +1,5 @@
 # A disposable dnf or yum server (Rocky Linux, Amazon Linux 2), for the
-# facts and pkg security checks against the real dnf/yum. Never use in
+# facts and pkg-security checks against the real dnf/yum. Never use in
 # production. BASE picks the distribution.
 ARG BASE=rockylinux/rockylinux:9
 FROM ${BASE}

@@ -26,10 +26,10 @@ check "download = the same bytes" "$(shasum -a 256 "$TMP/$V.bin" | cut -d' ' -f1
 
 # editing a file (sed -i): only the line asked for changes
 printf 'a=1\nb=2\nc=3\n' | nativeas agent direct sh -c "cat > /tmp/$V.conf"
-q $K fs replace direct "/tmp/$V.conf" --old 'b=2' --new 'b=20'
-check "fs replace = sed -i result" "$(printf 'a=1\nb=20\nc=3\n')" "$(native direct cat "/tmp/$V.conf")"
-check "fs cat = cat" "$(native direct cat "/tmp/$V.conf")" "$($K fs cat direct "/tmp/$V.conf" | jget 'd["data"]["content"].rstrip("\n")')"
-check "fs ls = ls" "$(native direct ls -A /tmp | grep -c "^$V")" "$($K fs ls direct /tmp | jget 'str(sum(1 for e in d["data"]["entries"] if e["name"].startswith("'"$V"'")))')"
+q $K host ssh exec direct -- sed -i "s/b=2/b=20/" "/tmp/$V.conf"
+check "exec sed -i result" "$(printf 'a=1\nb=20\nc=3\n')" "$(native direct cat "/tmp/$V.conf")"
+check "exec cat = cat" "$(native direct cat "/tmp/$V.conf")" "$($K host ssh exec direct --read-only -- cat "/tmp/$V.conf" | jget 'd["data"]["results"][0]["stdout"].rstrip("\n")')"
+check "exec ls = ls" "$(native direct ls -A /tmp | grep -c "^$V")" "$($K host ssh exec direct --read-only -- ls -A /tmp | jget 'str(sum(1 for n in d["data"]["results"][0]["stdout"].split() if n.startswith("'"$V"'")))')"
 
 # PostgreSQL (psql -At -c)
 check "database postgres query = psql" "$(native pg psql -U app -d app -At -c 'select 6*7, current_user')" \
@@ -49,21 +49,18 @@ check "storage sftp object list = ls" True "$($K storage sftp object list files-
 fi
 
 if in_area swarm; then
-# Docker on swarm1 (docker ps / images / node ls)
+# Docker on swarm1 (docker-images snippet)
 check "docker images = docker image ls" "$(native swarm docker image ls --format '{{.Repository}}' | grep -v '<none>' | sort -u | words)" \
-  "$($K docker images swarm1 | jget '" ".join(sorted(set(i["Repository"] for r in d["data"]["results"] for i in (r.get("data") or []) if i.get("Repository") and i["Repository"] != "<none>")))')"
+  "$($K snippet exec docker-images swarm1 | jget '" ".join(sorted(set(i["Repository"] for i in d["data"]["result"] if i.get("Repository") and i["Repository"] != "<none>")))')"
 fi
 
 if in_area data; then
-# packages (dpkg-query)
-check "pkg installed = dpkg-query" "$(native direct dpkg-query -W -f='${Version}' curl)" "$($K pkg installed direct curl | jget 'd["data"]["results"][0]["data"][0]["version"]')"
+# packages (apt list)
+check "pkg-upgradable = apt list --upgradable" "$(native direct sh -c 'apt list --upgradable 2>/dev/null | tail -n +2 | wc -l' | tr -d ' ')" "$($K snippet exec pkg-upgradable direct | jget 'len(d["data"]["result"]["packages"])')"
 
 # a read that exits non-zero fails, as with ssh: the exit code is the result
 check "exec --read-only keeps ssh's exit code" "$(nativeas agent direct sh -c 'ls /nope-missing >/dev/null 2>&1; echo $?') 5" \
   "$(rc=0; $K host ssh exec direct --read-only -- 'ls /nope-missing' >"$TMP/ro.json" || rc=$?; echo "$(jget 'd["data"]["results"][0]["exit_code"]' <"$TMP/ro.json") $rc")"
-
-# logs = tail
-check "logs --file = tail" "$(native direct tail -n 5 /etc/passwd)" "$($K logs direct --file /etc/passwd -n 5 | jget 'd["data"]["results"][0]["stdout"].rstrip("\n")')"
 
 # sync = diff -r afterwards; a session's output = the command's own output
 mkdir -p "$TMP/$V.src/sub" && echo one >"$TMP/$V.src/a.txt" && echo two >"$TMP/$V.src/sub/b.txt"
@@ -85,8 +82,8 @@ check "registry oci image list = the registry's catalog" "$(native bastion curl 
 fi
 
 if in_area swarm; then
-check "docker ps --all = docker ps -a" "$(native swarm docker ps -a --format '{{.Names}}' | sort | words)" \
-  "$($K docker ps swarm1 --all | jget '" ".join(sorted(c.get("Names") or c.get("names") or c.get("name", "") for c in d["data"]["results"][0]["data"]))')"
+check "snippet docker-ps = docker ps" "$(native swarm docker ps --format '{{.Names}}' | sort | words)" \
+  "$($K snippet exec docker-ps swarm1 | jget '" ".join(sorted(c.get("Names", "") for c in d["data"]["result"]))')"
 fi
 
 if in_area data; then

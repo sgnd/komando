@@ -6101,479 +6101,6 @@
         ]
       },
       {
-        "path": "komando docker",
-        "usage": "komando docker [flags]",
-        "short": "Docker on servers: check, read logs, run compose, clean up",
-        "long": "Docker on a server over SSH. Reads need nothing; start, stop, restart, pull,\ncompose up and a docker run through `docker raw` change things (protected\nservers need --yes); rm, prune, compose down -v and other deletes need\n--allow-dangerous. The same rules apply to `docker raw` and `docker\ncompose`.",
-        "aliases": [
-          "container",
-          "ctr",
-          "containers"
-        ],
-        "example": "  komando docker ps web1 --all\n  komando docker logs web1 api --since 10m\n  komando docker restart web1 api\n  komando docker compose web1 --dir /srv/shop -- up -d\n  komando docker prune web1 --dry-run               # what would be freed",
-        "flags": [
-          {
-            "name": "sudo",
-            "shorthand": "s",
-            "type": "bool",
-            "default": "false",
-            "usage": "run docker with sudo"
-          }
-        ],
-        "runnable": true,
-        "kind": "read",
-        "confirm": [
-          {
-            "tier": "read"
-          }
-        ]
-      },
-      {
-        "path": "komando docker compose",
-        "usage": "komando docker compose TARGET -- ARGS... [flags]",
-        "short": "Run docker compose for a project folder",
-        "long": "Run docker compose for a project folder.\n\nSafety: a change; try it with --dry-run first; when the compose command\ndeletes or stops something: dangerous, it cannot be undone: a person types\nthe name to go on, and an AI agent or a script needs --allow-dangerous; on a\nprotected server or conn, a person's yes (--yes) as well.",
-        "example": "  komando docker compose app1 --dir /srv/shop -- up -d --pull always",
-        "flags": [
-          {
-            "name": "dir",
-            "shorthand": "C",
-            "type": "string",
-            "usage": "the project folder on the server"
-          },
-          {
-            "name": "file",
-            "shorthand": "f",
-            "type": "string",
-            "usage": "the compose file on the server"
-          },
-          {
-            "name": "sudo",
-            "shorthand": "s",
-            "type": "bool",
-            "default": "false",
-            "usage": "run docker with sudo"
-          }
-        ],
-        "runnable": true,
-        "kind": "depends",
-        "kind_note": "decided by the docker subcommand: ps/logs/inspect read, up/down/rm change",
-        "confirm": [
-          {
-            "tier": "change"
-          },
-          {
-            "tier": "dangerous",
-            "flag": "--allow-dangerous",
-            "when": "when the compose command deletes or stops something"
-          }
-        ]
-      },
-      {
-        "path": "komando docker exec",
-        "usage": "komando docker exec TARGET CONTAINER -- COMMAND... [flags]",
-        "short": "Run a command in a container (its words are passed as given, no shell)",
-        "long": "Runs COMMAND in the container with its arguments exactly as written (like\n`docker exec`): no shell is added, so the image needs no sh. For pipes or\n&& write the shell yourself: -- sh -c 'a | b'. The destructive-command\npolicy checks the command; --read-only declares that it only looks: only\ncommands komando knows only read run, and a protected server then needs\nno --yes.\n\nSafety: a change; try it with --dry-run first; when the command matches a\ndestructive rule: dangerous, it cannot be undone: a person types the name to\ngo on, and an AI agent or a script needs --allow-dangerous; on a protected\nserver or conn, a person's yes (--yes) as well.",
-        "example": "  komando docker exec app1 api -- php artisan migrate:status\n  komando docker exec app1 api --read-only -- sh -c 'ls /data | wc -l'",
-        "flags": [
-          {
-            "name": "read-only",
-            "type": "bool",
-            "default": "false",
-            "usage": "declare that the command only looks (protected servers: no --yes for commands komando knows read)"
-          },
-          {
-            "name": "sudo",
-            "shorthand": "s",
-            "type": "bool",
-            "default": "false",
-            "usage": "run docker with sudo"
-          }
-        ],
-        "runnable": true,
-        "kind": "depends",
-        "kind_note": "changes things unless --read-only says the command only reads (the policy checks it either way)",
-        "confirm": [
-          {
-            "tier": "change"
-          },
-          {
-            "tier": "dangerous",
-            "flag": "--allow-dangerous",
-            "when": "when the command matches a destructive rule"
-          }
-        ]
-      },
-      {
-        "path": "komando docker images",
-        "usage": "komando docker images TARGET [flags]",
-        "short": "Images on the server",
-        "example": "  komando docker images web1",
-        "flags": [
-          {
-            "name": "limit",
-            "shorthand": "n",
-            "type": "int",
-            "default": "0",
-            "usage": "show at most this many images per server (0 = all)"
-          },
-          {
-            "name": "sudo",
-            "shorthand": "s",
-            "type": "bool",
-            "default": "false",
-            "usage": "run docker with sudo"
-          }
-        ],
-        "runnable": true,
-        "kind": "read",
-        "confirm": [
-          {
-            "tier": "read"
-          }
-        ]
-      },
-      {
-        "path": "komando docker inspect",
-        "usage": "komando docker inspect TARGET CONTAINER|IMAGE [flags]",
-        "short": "Show a container, image or other object in full (docker inspect)",
-        "aliases": [
-          "describe"
-        ],
-        "example": "  komando docker inspect web1 api",
-        "flags": [
-          {
-            "name": "sudo",
-            "shorthand": "s",
-            "type": "bool",
-            "default": "false",
-            "usage": "run docker with sudo"
-          }
-        ],
-        "runnable": true,
-        "kind": "read",
-        "confirm": [
-          {
-            "tier": "read"
-          }
-        ]
-      },
-      {
-        "path": "komando docker logs",
-        "usage": "komando docker logs TARGET CONTAINER [flags]",
-        "short": "Read a container's logs",
-        "long": "The last lines of a container's log (-n, default 200), or new lines as they\ncome with -f. --since and --until take a time back from now (10m, 2h, 7d)\nor a date (2026-01-02T10:00:00). --sudo runs docker with sudo.",
-        "example": "  komando docker logs web1 api --since 10m\n  komando docker logs web1 api --follow",
-        "flags": [
-          {
-            "name": "follow",
-            "shorthand": "f",
-            "type": "bool",
-            "default": "false",
-            "usage": "keep printing new lines until Ctrl-C"
-          },
-          {
-            "name": "grep",
-            "type": "string",
-            "usage": "only lines matching this extended regex (case-insensitive)"
-          },
-          {
-            "name": "limit",
-            "shorthand": "n",
-            "type": "int",
-            "default": "200",
-            "usage": "the most lines to show (the last ones)"
-          },
-          {
-            "name": "since",
-            "type": "string",
-            "usage": "start time: back from now (30m, 2h, 7d), today, yesterday or '2026-01-02 10:00'"
-          },
-          {
-            "name": "sudo",
-            "shorthand": "s",
-            "type": "bool",
-            "default": "false",
-            "usage": "read via sudo (the whole journal, protected files)"
-          },
-          {
-            "name": "timestamps",
-            "type": "bool",
-            "default": "false",
-            "usage": "show when each container log line was written (containers)"
-          },
-          {
-            "name": "until",
-            "type": "string",
-            "usage": "end time, in the same forms as --since"
-          }
-        ],
-        "runnable": true,
-        "kind": "read",
-        "confirm": [
-          {
-            "tier": "read"
-          }
-        ]
-      },
-      {
-        "path": "komando docker prune",
-        "usage": "komando docker prune TARGET [flags]",
-        "short": "Free disk space: stopped containers, unused images, build cache",
-        "long": "Runs docker system prune on the server. It removes stopped containers,\ndangling images (--all: every image no container uses), unused networks\nand build cache; with --volumes also unused anonymous volumes and the data\nin them.\n--older-than 30d keeps everything made in the last 30 days. Docker has no\nage filter for volumes, so with --volumes komando reads each unused\nanonymous volume's creation time and removes only the older ones\n(docker volume rm NAME), after the prune.\n\nSafety: dangerous, it cannot be undone: a person types the name to go on,\nand an AI agent or a script needs --allow-dangerous; on a protected server\nor conn, a person's yes (--yes) as well.\n\n--dry-run changes nothing: it lists what would go, with sizes and a total,\nread from docker on the server. The real run deletes and needs\n--allow-dangerous; a protected server needs --yes too.",
-        "example": "  komando docker prune web1 --dry-run\n  komando docker prune web1 --older-than 30d --all --dry-run\n  komando docker prune web1 --older-than 30d --dry-run\n  komando docker prune web1 --older-than 30d --allow-dangerous   # after a person's yes\n  komando docker prune web1 --volumes --older-than 30d --dry-run",
-        "flags": [
-          {
-            "name": "all",
-            "shorthand": "a",
-            "type": "bool",
-            "default": "false",
-            "usage": "every image no container uses, not only dangling ones"
-          },
-          {
-            "name": "older-than",
-            "type": "duration",
-            "usage": "only what is older than this (like 30d, 12h)"
-          },
-          {
-            "name": "sudo",
-            "shorthand": "s",
-            "type": "bool",
-            "default": "false",
-            "usage": "run docker with sudo"
-          },
-          {
-            "name": "volumes",
-            "type": "bool",
-            "default": "false",
-            "usage": "also unused anonymous volumes (their data is lost)"
-          }
-        ],
-        "runnable": true,
-        "kind": "change",
-        "confirm": [
-          {
-            "tier": "dangerous",
-            "flag": "--allow-dangerous"
-          }
-        ]
-      },
-      {
-        "path": "komando docker ps",
-        "usage": "komando docker ps TARGET [flags]",
-        "short": "Running containers (--all for stopped ones too)",
-        "example": "  komando docker ps web1\n  komando docker ps @web --all   # stopped containers too",
-        "flags": [
-          {
-            "name": "all",
-            "shorthand": "a",
-            "type": "bool",
-            "default": "false",
-            "usage": "stopped containers too"
-          },
-          {
-            "name": "limit",
-            "shorthand": "n",
-            "type": "int",
-            "default": "0",
-            "usage": "show at most this many containers per server (0 = all)"
-          },
-          {
-            "name": "sudo",
-            "shorthand": "s",
-            "type": "bool",
-            "default": "false",
-            "usage": "run docker with sudo"
-          }
-        ],
-        "runnable": true,
-        "kind": "read",
-        "confirm": [
-          {
-            "tier": "read"
-          }
-        ]
-      },
-      {
-        "path": "komando docker pull",
-        "usage": "komando docker pull TARGET IMAGE... [flags]",
-        "short": "Pull images from their registry (docker pull)",
-        "long": "Pull images from their registry (docker pull).\n\nSafety: a change; try it with --dry-run first; on a protected server or\nconn, a person's yes (--yes) as well.",
-        "example": "  komando docker pull web1 nginx:1.27\n  komando docker pull web1 nginx:1.27 --dry-run",
-        "flags": [
-          {
-            "name": "sudo",
-            "shorthand": "s",
-            "type": "bool",
-            "default": "false",
-            "usage": "run docker with sudo"
-          }
-        ],
-        "runnable": true,
-        "kind": "change",
-        "confirm": [
-          {
-            "tier": "change"
-          }
-        ]
-      },
-      {
-        "path": "komando docker raw",
-        "usage": "komando docker raw NAME -- ARGS... [flags]",
-        "short": "Run any docker subcommand (the same safety rules apply)",
-        "long": "Run any docker subcommand (the same safety rules apply).\n\nSafety: a change; try it with --dry-run first; when the docker command\ndeletes or stops something: dangerous, it cannot be undone: a person types\nthe name to go on, and an AI agent or a script needs --allow-dangerous.",
-        "example": "  komando docker raw web1 -- network ls",
-        "flags": [
-          {
-            "name": "sudo",
-            "shorthand": "s",
-            "type": "bool",
-            "default": "false",
-            "usage": "run docker with sudo"
-          }
-        ],
-        "runnable": true,
-        "kind": "depends",
-        "kind_note": "decided by the docker subcommand: ps/logs/inspect read, up/down/rm change",
-        "confirm": [
-          {
-            "tier": "change"
-          },
-          {
-            "tier": "dangerous",
-            "flag": "--allow-dangerous",
-            "when": "when the docker command deletes or stops something"
-          }
-        ]
-      },
-      {
-        "path": "komando docker restart",
-        "usage": "komando docker restart TARGET CONTAINER... [flags]",
-        "short": "Restart containers (docker restart)",
-        "long": "Restart containers (docker restart).\n\nSafety: a change; try it with --dry-run first; on a protected server or\nconn, a person's yes (--yes) as well.",
-        "example": "  komando docker restart web1 api worker\n  komando docker restart web1 api worker --dry-run",
-        "flags": [
-          {
-            "name": "sudo",
-            "shorthand": "s",
-            "type": "bool",
-            "default": "false",
-            "usage": "run docker with sudo"
-          }
-        ],
-        "runnable": true,
-        "kind": "change",
-        "confirm": [
-          {
-            "tier": "change"
-          }
-        ]
-      },
-      {
-        "path": "komando docker rm",
-        "usage": "komando docker rm TARGET CONTAINER... [flags]",
-        "short": "Remove containers",
-        "long": "Remove containers.\n\nSafety: dangerous, it cannot be undone: a person types the name to go on,\nand an AI agent or a script needs --allow-dangerous; on a protected server\nor conn, a person's yes (--yes) as well.",
-        "aliases": [
-          "remove",
-          "delete",
-          "del"
-        ],
-        "example": "  komando docker rm web1 old-api --dry-run\n  komando docker rm web1 old-api --allow-dangerous   # after a person's yes",
-        "flags": [
-          {
-            "name": "sudo",
-            "shorthand": "s",
-            "type": "bool",
-            "default": "false",
-            "usage": "run docker with sudo"
-          }
-        ],
-        "runnable": true,
-        "kind": "change",
-        "confirm": [
-          {
-            "tier": "dangerous",
-            "flag": "--allow-dangerous"
-          }
-        ]
-      },
-      {
-        "path": "komando docker start",
-        "usage": "komando docker start TARGET CONTAINER... [flags]",
-        "short": "Start stopped containers (docker start)",
-        "long": "Start stopped containers (docker start).\n\nSafety: a change; try it with --dry-run first; on a protected server or\nconn, a person's yes (--yes) as well.",
-        "example": "  komando docker start web1 api\n  komando docker start web1 api --dry-run",
-        "flags": [
-          {
-            "name": "sudo",
-            "shorthand": "s",
-            "type": "bool",
-            "default": "false",
-            "usage": "run docker with sudo"
-          }
-        ],
-        "runnable": true,
-        "kind": "change",
-        "confirm": [
-          {
-            "tier": "change"
-          }
-        ]
-      },
-      {
-        "path": "komando docker stats",
-        "usage": "komando docker stats TARGET [flags]",
-        "short": "CPU, memory, network and disk use of running containers",
-        "example": "  komando docker stats @web",
-        "flags": [
-          {
-            "name": "limit",
-            "shorthand": "n",
-            "type": "int",
-            "default": "0",
-            "usage": "show at most this many containers per server (0 = all)"
-          },
-          {
-            "name": "sudo",
-            "shorthand": "s",
-            "type": "bool",
-            "default": "false",
-            "usage": "run docker with sudo"
-          }
-        ],
-        "runnable": true,
-        "kind": "read",
-        "confirm": [
-          {
-            "tier": "read"
-          }
-        ]
-      },
-      {
-        "path": "komando docker stop",
-        "usage": "komando docker stop TARGET CONTAINER... [flags]",
-        "short": "Stop running containers (docker stop)",
-        "long": "Stop running containers (docker stop).\n\nSafety: a change; try it with --dry-run first; on a protected server or\nconn, a person's yes (--yes) as well.",
-        "example": "  komando docker stop web1 api\n  komando docker stop web1 api --dry-run",
-        "flags": [
-          {
-            "name": "sudo",
-            "shorthand": "s",
-            "type": "bool",
-            "default": "false",
-            "usage": "run docker with sudo"
-          }
-        ],
-        "runnable": true,
-        "kind": "change",
-        "confirm": [
-          {
-            "tier": "change"
-          }
-        ]
-      },
-      {
         "path": "komando doctor",
         "usage": "komando doctor [flags]",
         "short": "Check komando's setup, your list and its security",
@@ -6651,436 +6178,6 @@
           {
             "tier": "person",
             "when": "with --for-phone"
-          }
-        ]
-      },
-      {
-        "path": "komando fs",
-        "usage": "komando fs [flags]",
-        "short": "Files on servers: read, edit, undo an edit, move, remove",
-        "long": "Reads and changes files on servers over SFTP and returns structured results.\nUse --sudo for files that root owns: a read runs `sudo cat`, a write goes to\na temporary file first and then into place with `sudo install`.\n\nFor an agent, `fs replace` is the way to edit a config file: it fails unless\nthe old text matches exactly once (or --all), and --backup keeps a .bak\ncopy.",
-        "aliases": [
-          "files"
-        ],
-        "example": "  komando fs list web1 /etc/nginx\n  komando fs cat web1 /etc/nginx/nginx.conf\n  komando fs replace web1 /etc/nginx/nginx.conf --old 'worker_connections 512' --new 'worker_connections 1024' --backup --dry-run\n  komando fs replace web1 /etc/nginx/nginx.conf --old 'worker_connections 512' --new 'worker_connections 1024' --backup\n  komando fs restore web1 /etc/nginx/nginx.conf     # undo the edit",
-        "runnable": true,
-        "kind": "read",
-        "confirm": [
-          {
-            "tier": "read"
-          }
-        ]
-      },
-      {
-        "path": "komando fs cat",
-        "usage": "komando fs cat SERVER PATH [flags]",
-        "short": "Read a file on one server",
-        "aliases": [
-          "read"
-        ],
-        "example": "  komando fs cat web1 /etc/nginx/nginx.conf\n  komando fs cat web1 /var/log/syslog --tail 50",
-        "flags": [
-          {
-            "name": "head",
-            "type": "int",
-            "default": "0",
-            "usage": "only the first N lines"
-          },
-          {
-            "name": "line-numbers",
-            "type": "bool",
-            "default": "false",
-            "usage": "start each line with its number"
-          },
-          {
-            "name": "max-bytes",
-            "type": "bytes",
-            "default": "1048576",
-            "usage": "the most bytes to read, like 4MiB"
-          },
-          {
-            "name": "sudo",
-            "shorthand": "s",
-            "type": "bool",
-            "default": "false",
-            "usage": "read with sudo"
-          },
-          {
-            "name": "tail",
-            "type": "int",
-            "default": "0",
-            "usage": "only the last N lines"
-          }
-        ],
-        "runnable": true,
-        "kind": "read",
-        "confirm": [
-          {
-            "tier": "read"
-          }
-        ]
-      },
-      {
-        "path": "komando fs chmod",
-        "usage": "komando fs chmod TARGET MODE PATH... [flags]",
-        "short": "Change the mode of paths on servers",
-        "long": "Change the mode of paths on servers.\n\nSafety: a change; try it with --dry-run first; on a protected server or\nconn, a person's yes (--yes) as well.",
-        "example": "  komando fs chmod web1 640 /etc/app/config.yml\n  komando fs chmod web1 640 /etc/app/config.yml --dry-run",
-        "flags": [
-          {
-            "name": "recursive",
-            "shorthand": "r",
-            "type": "bool",
-            "default": "false",
-            "usage": "change folders and everything in them"
-          },
-          {
-            "name": "sudo",
-            "shorthand": "s",
-            "type": "bool",
-            "default": "false",
-            "usage": "run with sudo"
-          }
-        ],
-        "runnable": true,
-        "kind": "change",
-        "confirm": [
-          {
-            "tier": "change"
-          }
-        ]
-      },
-      {
-        "path": "komando fs list",
-        "usage": "komando fs list SERVER [PATH] [flags]",
-        "short": "List a folder on one server (default: the login user's home)",
-        "aliases": [
-          "ls"
-        ],
-        "example": "  komando fs list web1 /var/www\n  komando fs list web1 /etc/nginx --recursive",
-        "flags": [
-          {
-            "name": "all",
-            "shorthand": "a",
-            "type": "bool",
-            "default": "false",
-            "usage": "include dotfiles"
-          },
-          {
-            "name": "limit",
-            "shorthand": "n",
-            "type": "int",
-            "default": "1000",
-            "usage": "show at most this many entries (0 = all)"
-          },
-          {
-            "name": "recursive",
-            "shorthand": "r",
-            "type": "bool",
-            "default": "false",
-            "usage": "list the folders inside too"
-          }
-        ],
-        "runnable": true,
-        "kind": "read",
-        "confirm": [
-          {
-            "tier": "read"
-          }
-        ]
-      },
-      {
-        "path": "komando fs mkdir",
-        "usage": "komando fs mkdir TARGET PATH... [flags]",
-        "short": "Create folders on servers, with any missing parents",
-        "long": "Create folders on servers, with any missing parents.\n\nSafety: a change; try it with --dry-run first; on a protected server or\nconn, a person's yes (--yes) as well.",
-        "example": "  komando fs mkdir web1 /srv/app/releases\n  komando fs mkdir web1 /srv/app/releases --dry-run",
-        "flags": [
-          {
-            "name": "sudo",
-            "shorthand": "s",
-            "type": "bool",
-            "default": "false",
-            "usage": "run with sudo"
-          }
-        ],
-        "runnable": true,
-        "kind": "change",
-        "confirm": [
-          {
-            "tier": "change"
-          }
-        ]
-      },
-      {
-        "path": "komando fs mv",
-        "usage": "komando fs mv TARGET SRC DST [flags]",
-        "short": "Move or rename a path on servers",
-        "long": "Moves SRC to DST. When DST is an existing folder, SRC moves into it (like\nmv). An existing file at the destination is never replaced unless\n--overwrite (FILE_EXISTS, exit 8).\n\nSafety: a change; try it with --dry-run first; on a protected server or\nconn, a person's yes (--yes) as well.",
-        "example": "  komando fs mv web1 /srv/app/current /srv/app/previous\n  komando fs mv web1 /srv/app/current /srv/app/previous --dry-run",
-        "flags": [
-          {
-            "name": "overwrite",
-            "type": "bool",
-            "default": "false",
-            "usage": "replace DST if it exists"
-          },
-          {
-            "name": "sudo",
-            "shorthand": "s",
-            "type": "bool",
-            "default": "false",
-            "usage": "run with sudo"
-          }
-        ],
-        "runnable": true,
-        "kind": "change",
-        "confirm": [
-          {
-            "tier": "change"
-          }
-        ]
-      },
-      {
-        "path": "komando fs replace",
-        "usage": "komando fs replace TARGET PATH --old TEXT --new TEXT [flags]",
-        "short": "Edit a file on servers by replacing exact text",
-        "long": "Replaces --old with --new in PATH. On a group (@web) every server gets the\nsame edit; each server's result says what changed there, and a server where\n--old is not found fails on its own (NO_MATCH) while the others are changed.\nRun it with --dry-run first to see each server's diff.\n\nSafety: a change; try it with --dry-run first; on a protected server or\nconn, a person's yes (--yes) as well.",
-        "example": "  komando fs replace web1 /etc/nginx/nginx.conf --old 'worker_connections 768;' --new 'worker_connections 4096;' --sudo --backup\n  komando fs replace @web /etc/nginx/nginx.conf --old 'worker_connections 768;' --new 'worker_connections 4096;' --sudo --backup --dry-run\n  komando fs replace web1 /etc/ssh/sshd_config --regex --old '(?m)^#?PasswordAuthentication .*$' --new 'PasswordAuthentication no' --sudo",
-        "flags": [
-          {
-            "name": "all",
-            "type": "bool",
-            "default": "false",
-            "usage": "replace every occurrence"
-          },
-          {
-            "name": "backup",
-            "type": "bool",
-            "default": "false",
-            "usage": "keep the previous version as PATH.bak (PATH.bak.<UTC time> when that exists; a backup is never overwritten)"
-          },
-          {
-            "name": "mode",
-            "type": "string",
-            "usage": "file mode, like 0640 (default: keep existing or 0644)"
-          },
-          {
-            "name": "new",
-            "type": "string",
-            "usage": "the text to put in its place ($1 for a group with --regex)"
-          },
-          {
-            "name": "no-follow",
-            "type": "bool",
-            "default": "false",
-            "usage": "refuse to write through a symbolic link (by default the file it points to is written and the link stays)"
-          },
-          {
-            "name": "old",
-            "type": "string",
-            "usage": "the text to find (a regular expression with --regex)"
-          },
-          {
-            "name": "owner",
-            "type": "string",
-            "usage": "owner[:group] (needs --sudo)"
-          },
-          {
-            "name": "parents",
-            "shorthand": "p",
-            "type": "bool",
-            "default": "false",
-            "usage": "create missing parent folders"
-          },
-          {
-            "name": "regex",
-            "type": "bool",
-            "default": "false",
-            "usage": "treat --old as a Go regular expression"
-          },
-          {
-            "name": "sudo",
-            "shorthand": "s",
-            "type": "bool",
-            "default": "false",
-            "usage": "write with sudo (for files root owns)"
-          },
-          {
-            "name": "validate",
-            "type": "string",
-            "usage": "check the new file before it goes into place; %s is its path (like 'visudo -cf %s', 'nginx -t -c %s')"
-          }
-        ],
-        "runnable": true,
-        "kind": "change",
-        "confirm": [
-          {
-            "tier": "change"
-          }
-        ]
-      },
-      {
-        "path": "komando fs restore",
-        "usage": "komando fs restore TARGET PATH [flags]",
-        "short": "Undo a file edit by putting back its backup copy",
-        "long": "Puts back the newest backup of PATH that fs write or fs replace --backup\nmade (PATH.bak, or PATH.bak.<UTC time> when there are several). The file as\nit is now is kept as a new backup first, so you can undo the restore too.\nOn a group (@web) each server puts back its own newest backup. Add --dry-run\nto see the change without making it.\n\nSafety: a change; try it with --dry-run first; on a protected server or\nconn, a person's yes (--yes) as well.",
-        "example": "  komando fs restore web1 /etc/nginx/nginx.conf --sudo --dry-run\n  komando fs restore web1 /etc/nginx/nginx.conf --sudo\n  komando fs restore @web /etc/nginx/nginx.conf --sudo --dry-run\n  komando fs restore web1 /etc/nginx/nginx.conf --copy /etc/nginx/nginx.conf.bak --sudo",
-        "flags": [
-          {
-            "name": "copy",
-            "type": "string",
-            "usage": "the backup copy to put back, a path on the server (default: the newest PATH.bak)"
-          },
-          {
-            "name": "sudo",
-            "shorthand": "s",
-            "type": "bool",
-            "default": "false",
-            "usage": "read and write with sudo (for files root owns)"
-          }
-        ],
-        "runnable": true,
-        "kind": "change",
-        "confirm": [
-          {
-            "tier": "change"
-          }
-        ]
-      },
-      {
-        "path": "komando fs rm",
-        "usage": "komando fs rm TARGET PATH... [flags]",
-        "short": "Remove files on servers",
-        "long": "Removes files like rm -f: a path that does not exist is reported (\"not\nfound\") and the command still succeeds. A folder needs --recursive, which\nalso needs --allow-dangerous. Paths are taken literally: '*.log' is not a\npattern (use komando host ssh exec for that).\n\nSafety: dangerous, it cannot be undone: a person types the name to go on,\nand an AI agent or a script needs --allow-dangerous; on a protected server\nor conn, a person's yes (--yes) as well.",
-        "aliases": [
-          "remove",
-          "delete",
-          "del"
-        ],
-        "example": "  komando fs rm web1 /tmp/upload.tar.gz\n  komando fs rm web1 /tmp/upload.tar.gz --dry-run\n  komando fs rm web1 /srv/app/releases/old --recursive --dry-run\n  komando fs rm web1 /srv/app/releases/old --recursive --allow-dangerous   # after a person's yes",
-        "flags": [
-          {
-            "name": "recursive",
-            "shorthand": "r",
-            "type": "bool",
-            "default": "false",
-            "usage": "remove folders and everything in them"
-          },
-          {
-            "name": "sudo",
-            "shorthand": "s",
-            "type": "bool",
-            "default": "false",
-            "usage": "run with sudo"
-          }
-        ],
-        "runnable": true,
-        "kind": "change",
-        "confirm": [
-          {
-            "tier": "dangerous",
-            "flag": "--allow-dangerous"
-          }
-        ]
-      },
-      {
-        "path": "komando fs stat",
-        "usage": "komando fs stat SERVER PATH [flags]",
-        "short": "Look up a path on one server (exists:false, not an error, when missing)",
-        "example": "  komando fs stat web1 /etc/nginx/nginx.conf --sha256",
-        "flags": [
-          {
-            "name": "sha256",
-            "type": "bool",
-            "default": "false",
-            "usage": "also compute sha256"
-          }
-        ],
-        "runnable": true,
-        "kind": "read",
-        "confirm": [
-          {
-            "tier": "read"
-          }
-        ]
-      },
-      {
-        "path": "komando fs write",
-        "usage": "komando fs write SERVER PATH [flags]",
-        "short": "Write a file on one server, all or nothing",
-        "long": "Write a file on one server, all or nothing.\n\nSafety: a change; try it with --dry-run first; on a protected server or\nconn, a person's yes (--yes) as well.",
-        "example": "  komando fs write web1 /etc/app/env --content 'PORT=8080' --sudo --backup\n  komando fs write web1 /etc/app/env --content 'PORT=8080' --sudo --backup --dry-run\n  komando fs write web1 /srv/app/config.yml --from ./config.yml --if-changed",
-        "flags": [
-          {
-            "name": "append",
-            "type": "bool",
-            "default": "false",
-            "usage": "add to the end instead of replacing the file"
-          },
-          {
-            "name": "backup",
-            "type": "bool",
-            "default": "false",
-            "usage": "keep the previous version as PATH.bak (PATH.bak.<UTC time> when that exists; a backup is never overwritten)"
-          },
-          {
-            "name": "content",
-            "type": "string",
-            "usage": "the content, written as given"
-          },
-          {
-            "name": "from",
-            "type": "string",
-            "usage": "file on this computer to send ('-' = stdin)"
-          },
-          {
-            "name": "if-changed",
-            "type": "bool",
-            "default": "false",
-            "usage": "skip the write when the content is the same (safe to run again)"
-          },
-          {
-            "name": "mode",
-            "type": "string",
-            "usage": "file mode, like 0640 (default: keep existing or 0644)"
-          },
-          {
-            "name": "no-follow",
-            "type": "bool",
-            "default": "false",
-            "usage": "refuse to write through a symbolic link (by default the file it points to is written and the link stays)"
-          },
-          {
-            "name": "owner",
-            "type": "string",
-            "usage": "owner[:group] (needs --sudo)"
-          },
-          {
-            "name": "parents",
-            "shorthand": "p",
-            "type": "bool",
-            "default": "false",
-            "usage": "create missing parent folders"
-          },
-          {
-            "name": "sudo",
-            "shorthand": "s",
-            "type": "bool",
-            "default": "false",
-            "usage": "write with sudo (for files root owns)"
-          },
-          {
-            "name": "validate",
-            "type": "string",
-            "usage": "check the new file before it goes into place; %s is its path (like 'visudo -cf %s', 'nginx -t -c %s')"
-          }
-        ],
-        "runnable": true,
-        "kind": "change",
-        "confirm": [
-          {
-            "tier": "change"
           }
         ]
       },
@@ -8513,327 +7610,6 @@
         "confirm": [
           {
             "tier": "change"
-          }
-        ]
-      },
-      {
-        "path": "komando logs",
-        "usage": "komando logs TARGET [flags]",
-        "short": "Read logs from journald, a file or a container",
-        "long": "Read logs from journald (--unit), a file (--file) or a container\n(--container).",
-        "example": "  komando logs web1 --unit nginx --since 30m --grep 'error|crit'\n  komando logs @web --file /var/log/nginx/error.log -n 50 --sudo\n  komando logs app1 --container api --since 10m",
-        "flags": [
-          {
-            "name": "container",
-            "shorthand": "c",
-            "type": "string",
-            "usage": "read this Docker container's log (its name or ID)"
-          },
-          {
-            "name": "file",
-            "type": "string",
-            "usage": "read this log file on the server (full path)"
-          },
-          {
-            "name": "follow",
-            "shorthand": "f",
-            "type": "bool",
-            "default": "false",
-            "usage": "keep printing new lines until Ctrl-C"
-          },
-          {
-            "name": "grep",
-            "type": "string",
-            "usage": "only lines matching this extended regex (case-insensitive)"
-          },
-          {
-            "name": "limit",
-            "shorthand": "n",
-            "type": "int",
-            "default": "200",
-            "usage": "the most lines to show (the last ones)"
-          },
-          {
-            "name": "priority",
-            "shorthand": "p",
-            "type": "string",
-            "usage": "journal priority and worse: emerg, alert, crit, err, warning, notice, info, debug (or 0-7)"
-          },
-          {
-            "name": "since",
-            "type": "string",
-            "usage": "start time: back from now (30m, 2h, 7d), today, yesterday or '2026-01-02 10:00'"
-          },
-          {
-            "name": "sudo",
-            "shorthand": "s",
-            "type": "bool",
-            "default": "false",
-            "usage": "read via sudo (the whole journal, protected files)"
-          },
-          {
-            "name": "timestamps",
-            "type": "bool",
-            "default": "false",
-            "usage": "show when each container log line was written (containers)"
-          },
-          {
-            "name": "unit",
-            "shorthand": "u",
-            "type": "string",
-            "usage": "systemd unit (journalctl)"
-          },
-          {
-            "name": "until",
-            "type": "string",
-            "usage": "end time, in the same forms as --since"
-          }
-        ],
-        "runnable": true,
-        "kind": "read",
-        "confirm": [
-          {
-            "tier": "read"
-          }
-        ]
-      },
-      {
-        "path": "komando pkg",
-        "usage": "komando pkg [flags]",
-        "short": "Packages on servers: install, update, remove, check for updates",
-        "long": "Packages on servers through apt, dnf, yum, apk, zypper or pacman (komando\nfinds which one the server has).",
-        "aliases": [
-          "package",
-          "packages"
-        ],
-        "example": "  komando pkg upgradable @web --refresh\n  komando pkg upgrade @web --security --dry-run\n  komando pkg upgrade web1 --dry-run\n  komando pkg install web1 htop jq\n  komando pkg rm web1 telnet",
-        "flags": [
-          {
-            "name": "no-sudo",
-            "type": "bool",
-            "default": "false",
-            "usage": "do not use sudo (like when logged in as root)"
-          }
-        ],
-        "runnable": true,
-        "kind": "read",
-        "confirm": [
-          {
-            "tier": "read"
-          }
-        ]
-      },
-      {
-        "path": "komando pkg install",
-        "usage": "komando pkg install TARGET PACKAGE... [flags]",
-        "short": "Install packages and report what changed (installed ones stay)",
-        "long": "Install packages and report what changed (installed ones stay).\n\nSafety: a change; try it with --dry-run first; on a protected server or\nconn, a person's yes (--yes) as well.",
-        "example": "  komando pkg install web1 htop jq\n  komando pkg install web1 htop jq --dry-run",
-        "flags": [
-          {
-            "name": "no-sudo",
-            "type": "bool",
-            "default": "false",
-            "usage": "do not use sudo (like when logged in as root)"
-          }
-        ],
-        "runnable": true,
-        "kind": "change",
-        "confirm": [
-          {
-            "tier": "change"
-          }
-        ]
-      },
-      {
-        "path": "komando pkg installed",
-        "usage": "komando pkg installed TARGET [PACKAGE...] [flags]",
-        "short": "Show installed versions (all or given packages)",
-        "example": "  komando pkg installed @web nginx openssl",
-        "flags": [
-          {
-            "name": "limit",
-            "shorthand": "n",
-            "type": "int",
-            "default": "0",
-            "usage": "show at most this many packages per server (0 = all)"
-          },
-          {
-            "name": "no-sudo",
-            "type": "bool",
-            "default": "false",
-            "usage": "do not use sudo (like when logged in as root)"
-          }
-        ],
-        "runnable": true,
-        "kind": "read",
-        "confirm": [
-          {
-            "tier": "read"
-          }
-        ]
-      },
-      {
-        "path": "komando pkg rm",
-        "usage": "komando pkg rm TARGET PACKAGE... [flags]",
-        "short": "Remove packages and report what changed (skips uninstalled)",
-        "long": "Remove packages and report what changed (skips uninstalled).\n\nSafety: a change; try it with --dry-run first; a package the server needs\n(openssh-server, sudo, systemd, ...): dangerous, it cannot be undone: a\nperson types the name to go on, and an AI agent or a script needs\n--allow-dangerous; on a protected server or conn, a person's yes (--yes) as\nwell.",
-        "aliases": [
-          "remove",
-          "delete",
-          "del"
-        ],
-        "example": "  komando pkg rm web1 telnet\n  komando pkg rm web1 telnet --dry-run",
-        "flags": [
-          {
-            "name": "no-sudo",
-            "type": "bool",
-            "default": "false",
-            "usage": "do not use sudo (like when logged in as root)"
-          }
-        ],
-        "runnable": true,
-        "kind": "change",
-        "confirm": [
-          {
-            "tier": "change"
-          },
-          {
-            "tier": "dangerous",
-            "flag": "--allow-dangerous",
-            "when": "a package the server needs (openssh-server, sudo, systemd, ...)"
-          }
-        ]
-      },
-      {
-        "path": "komando pkg security",
-        "usage": "komando pkg security TARGET [flags]",
-        "short": "Pending security updates and the state of each server",
-        "long": "This only looks: the pending security updates of each server (apt:\npackages from the -security pocket; dnf/yum: updates with a security\nnotice; zypper: security patches; pacman: what arch-audit names), and the\nserver's state: running containers, failed units, pending updates,\nwhether a reboot is required, and services that run old code. Where the\nrepositories publish no security notices (apk, pacman without\narch-audit, some dnf/yum repositories), security_notices is false and\nunclassified_updates lists every pending update.\n\nSafety: a change; try it with --dry-run first; on a protected server or\nconn, a person's yes (--yes) as well.\n\nTo install them: `komando pkg upgrade TARGET --security`, one server at a\ntime with a check before and after each.",
-        "example": "  komando pkg security @swarm --refresh\n  komando pkg upgrade @swarm --security --dry-run\n  komando pkg upgrade @swarm --security",
-        "flags": [
-          {
-            "name": "no-sudo",
-            "type": "bool",
-            "default": "false",
-            "usage": "do not use sudo (like when logged in as root)"
-          },
-          {
-            "name": "refresh",
-            "type": "bool",
-            "default": "false",
-            "usage": "refresh the package index first (like apt-get update)"
-          }
-        ],
-        "runnable": true,
-        "kind": "depends",
-        "kind_note": "only reads, unless --refresh updates the package index first",
-        "confirm": [
-          {
-            "tier": "change"
-          }
-        ]
-      },
-      {
-        "path": "komando pkg update",
-        "usage": "komando pkg update TARGET [flags]",
-        "short": "Refresh the package index",
-        "long": "Refresh the package index.\n\nSafety: a change; try it with --dry-run first; on a protected server or\nconn, a person's yes (--yes) as well.",
-        "example": "  komando pkg update @web\n  komando pkg update @web --dry-run",
-        "flags": [
-          {
-            "name": "no-sudo",
-            "type": "bool",
-            "default": "false",
-            "usage": "do not use sudo (like when logged in as root)"
-          }
-        ],
-        "runnable": true,
-        "kind": "change",
-        "confirm": [
-          {
-            "tier": "change"
-          }
-        ]
-      },
-      {
-        "path": "komando pkg upgradable",
-        "usage": "komando pkg upgradable TARGET [PACKAGE...] [flags]",
-        "short": "Pending upgrades (--refresh updates the package index first)",
-        "long": "Pending upgrades (--refresh updates the package index first).\n\nSafety: a change; try it with --dry-run first; on a protected server or\nconn, a person's yes (--yes) as well.",
-        "example": "  komando pkg upgradable @web\n  komando pkg upgradable web1 --refresh",
-        "flags": [
-          {
-            "name": "limit",
-            "shorthand": "n",
-            "type": "int",
-            "default": "0",
-            "usage": "show at most this many packages per server (0 = all)"
-          },
-          {
-            "name": "no-sudo",
-            "type": "bool",
-            "default": "false",
-            "usage": "do not use sudo (like when logged in as root)"
-          },
-          {
-            "name": "refresh",
-            "type": "bool",
-            "default": "false",
-            "usage": "refresh the package index first (like apt-get update), so the list is current"
-          }
-        ],
-        "runnable": true,
-        "kind": "depends",
-        "kind_note": "only reads, unless --refresh updates the package index first",
-        "confirm": [
-          {
-            "tier": "change"
-          }
-        ]
-      },
-      {
-        "path": "komando pkg upgrade",
-        "usage": "komando pkg upgrade TARGET [PACKAGE...] [flags]",
-        "short": "Upgrade all or the given packages (--dry-run lists them)",
-        "long": "Without --security: upgrades every package, or the given ones (--dry-run\nlists what would change).\n\nSafety: a change; try it with --dry-run first; with --security, when an\nupdate would remove a package the server needs: dangerous, it cannot be\nundone: a person types the name to go on, and an AI agent or a script needs\n--allow-dangerous; on a protected server or conn, a person's yes (--yes) as\nwell.\n\n--security installs only the security updates, one server at a time. On\napt servers komando uses unattended-upgrade when it is installed (it picks\nsecurity origins only and follows the server's own settings), otherwise\napt-get --only-upgrade of the listed packages, keeping changed config\nfiles. On dnf/yum it runs \"upgrade --security\", on zypper \"patch\n--category security\". needrestart is kept from\nrestarting services during the run; the result lists the services that\nneed it.\n\nAfter each server komando compares the state with the one before. When fewer\ncontainers run or a unit has failed, it stops and leaves the other servers\nas they are (--keep-going patches them anyway). It never reboots:\nreboot_required says when a server needs one, use `komando host ssh exec\nTARGET --sudo --allow-dangerous -- reboot`.\n\nThe upgrade runs detached on the server, so a dropped connection does not\nbreak it. It waits up to 30 minutes per server (--timeout changes it).\nWhere komando cannot pick the security updates (apk, pacman, dnf/yum\nrepositories without security notices) the server stops with\nSECURITY_UNSUPPORTED: use `komando pkg upgrade` without --security there.",
-        "example": "  komando pkg upgrade web1 --dry-run   # see what would change first\n  komando pkg upgrade web1 openssl\n  komando pkg upgrade @web --security --dry-run\n  komando pkg upgrade @web --security",
-        "flags": [
-          {
-            "name": "keep-going",
-            "type": "bool",
-            "default": "false",
-            "usage": "with --security: go on to the next server after a failure or an unexpected change"
-          },
-          {
-            "name": "no-sudo",
-            "type": "bool",
-            "default": "false",
-            "usage": "do not use sudo (like when logged in as root)"
-          },
-          {
-            "name": "refresh",
-            "type": "bool",
-            "default": "false",
-            "usage": "with --security: refresh the package index first"
-          },
-          {
-            "name": "security",
-            "type": "bool",
-            "default": "false",
-            "usage": "install only the security updates, one server at a time"
-          }
-        ],
-        "runnable": true,
-        "kind": "change",
-        "confirm": [
-          {
-            "tier": "change"
-          },
-          {
-            "tier": "dangerous",
-            "flag": "--allow-dangerous",
-            "when": "with --security, when an update would remove a package the server needs"
           }
         ]
       },
@@ -12593,7 +11369,7 @@
         "path": "komando ssh-gate",
         "usage": "komando ssh-gate [flags]",
         "short": "Let an SSH key run komando here and nothing else (person only)",
-        "long": "ssh-gate lets an SSH key (a phone's, say) run komando on this computer, and\nnothing else: no shell, no file copy, no port forwarding. Add the key to\n~/.ssh/authorized_keys with the line `komando ssh-gate line` prints; sshd\nthen runs ssh-gate for it, whatever the key asks for.\n\nSafety: only a person at a terminal can run it.\n\nssh-gate takes the command the key sent (SSH_ORIGINAL_COMMAND) only when it\nis one komando command. It splits it into words like a shell, but expands\nnothing and runs no shell: ; | & > < $ and backquotes are refused unless\nthey are quoted. One KOMANDO_AGENT=NAME may come before komando.\n\nkomando then runs as for an AI agent: secret values stay [hidden], --reveal\nand --allow-dangerous are refused, and --yes for a protected server needs a\nperson on this computer. Commands that need a person at a terminal (shell,\ndatabase KIND shell, config vault passphrase ...) are refused (a\n--shell-access key may open `komando host ssh shell SERVER`: see ssh-gate\nline; that shell is full control of the server, outside these rules). The\nkey runs commands on servers, never one that writes on this computer or\nreads a file here (a script, SQL or upload source by path; '-' for the key's\nown input works): no copy to a file here (copy SRC - streams to the key's\nown output), no change to servers, VPNs, settings, rules, secrets, keys or\nrecipes in komando, no update, no change on a sqlite file or a target at\nlocalhost or 127.x. With --read-only only commands that read run (database\nKIND query and cache redis raw without --write), and only those that stay on\nthe servers and conns in your list: no exec, docker exec, cluster kubernetes\nexec or snippet exec, unless the line also has --network. `komando ssh-gate\nstatus` tells a key which it is. Every command a key runs or is refused is\nin `komando audit list`, with --name, even when the audit setting is off.",
+        "long": "ssh-gate lets an SSH key (a phone's, say) run komando on this computer, and\nnothing else: no shell, no file copy, no port forwarding. Add the key to\n~/.ssh/authorized_keys with the line `komando ssh-gate line` prints; sshd\nthen runs ssh-gate for it, whatever the key asks for.\n\nSafety: only a person at a terminal can run it.\n\nssh-gate takes the command the key sent (SSH_ORIGINAL_COMMAND) only when it\nis one komando command. It splits it into words like a shell, but expands\nnothing and runs no shell: ; | & > < $ and backquotes are refused unless\nthey are quoted. One KOMANDO_AGENT=NAME may come before komando.\n\nkomando then runs as for an AI agent: secret values stay [hidden], --reveal\nand --allow-dangerous are refused, and --yes for a protected server needs a\nperson on this computer. Commands that need a person at a terminal (shell,\ndatabase KIND shell, config vault passphrase ...) are refused (a\n--shell-access key may open `komando host ssh shell SERVER`: see ssh-gate\nline; that shell is full control of the server, outside these rules). The\nkey runs commands on servers, never one that writes on this computer or\nreads a file here (a script, SQL or upload source by path; '-' for the key's\nown input works): no copy to a file here (copy SRC - streams to the key's\nown output), no change to servers, VPNs, settings, rules, secrets, keys or\nrecipes in komando, no update, no change on a sqlite file or a target at\nlocalhost or 127.x. With --read-only only commands that read run (database\nKIND query and cache redis raw without --write), and only those that stay on\nthe servers and conns in your list: no exec, cluster kubernetes exec or\nsnippet exec, unless the line also has --network. `komando ssh-gate status`\ntells a key which it is. Every command a key runs or is refused is in\n`komando audit list`, with --name, even when the audit setting is off.",
         "example": "  komando ssh-gate line --name phone ~/phone.pub\n  komando ssh-gate line --name phone-read --read-only 'ssh-ed25519 AAAA... phone'",
         "runnable": true,
         "kind": "depends",
@@ -12608,7 +11384,7 @@
         "path": "komando ssh-gate line",
         "usage": "komando ssh-gate line PUBLIC_KEY --name NAME [flags]",
         "short": "Print the authorized_keys line that limits a key to komando",
-        "long": "Prints the line to add to ~/.ssh/authorized_keys on this computer, so the\nkey runs komando through ssh-gate and nothing else. PUBLIC_KEY is the key's\nline (ssh-ed25519 AAAA... comment) or a .pub file holding it. The line names\nthis komando by its full path, as sshd does not search PATH.\n\nA --read-only key runs only commands that read, and only those that stay\non the servers and conns in your list: no net checks, and no exec, docker\nexec, cluster kubernetes exec or snippet exec, whose programs can connect\nanywhere and carry what they read in a URL or a\nDNS name. Add --network too for a read key that may do those.\n\nWith --shell-access (not with --read-only) the key may also open a login\nshell on one server: ssh -t HOST komando host ssh shell SERVER, word for\nword. Its line has restrict,pty, so sshd gives it a terminal when it asks\nfor one. The shell is refused on a protected server, a Windows server or\nthis computer, with any other word or flag, without the terminal, and on\nevery server while you have deny rules of your own (komando policy list); db\nshell and cluster kubernetes shell stay refused. On the servers it opens on,\nthe shell is full control of the server, as the account komando logs in\nwith: what is typed is outside komando's per-command rules, masking and\naudit. Give such a key only to a device you would give that login to. Each\nsession's start and end are in komando audit list (key, server, how long,\nwhy it ended), and a session with no input and no output for 30 minutes\nends.",
+        "long": "Prints the line to add to ~/.ssh/authorized_keys on this computer, so the\nkey runs komando through ssh-gate and nothing else. PUBLIC_KEY is the key's\nline (ssh-ed25519 AAAA... comment) or a .pub file holding it. The line names\nthis komando by its full path, as sshd does not search PATH.\n\nA --read-only key runs only commands that read, and only those that stay\non the servers and conns in your list: no net checks, and no exec,\ncluster kubernetes exec or snippet exec, whose programs can connect\nanywhere and carry what they read in a URL or a\nDNS name. Add --network too for a read key that may do those.\n\nWith --shell-access (not with --read-only) the key may also open a login\nshell on one server: ssh -t HOST komando host ssh shell SERVER, word for\nword. Its line has restrict,pty, so sshd gives it a terminal when it asks\nfor one. The shell is refused on a protected server, a Windows server or\nthis computer, with any other word or flag, without the terminal, and on\nevery server while you have deny rules of your own (komando policy list); db\nshell and cluster kubernetes shell stay refused. On the servers it opens on,\nthe shell is full control of the server, as the account komando logs in\nwith: what is typed is outside komando's per-command rules, masking and\naudit. Give such a key only to a device you would give that login to. Each\nsession's start and end are in komando audit list (key, server, how long,\nwhy it ended), and a session with no input and no output for 30 minutes\nends.",
         "example": "  komando ssh-gate line --name phone ~/phone.pub\n  komando ssh-gate line --name phone-read --read-only 'ssh-ed25519 AAAA... phone'\n  komando ssh-gate line --name phone-checks --read-only --network ~/phone.pub\n  komando ssh-gate line --name ops --shell-access ~/ops.pub",
         "flags": [
           {
@@ -20918,7 +19694,7 @@
         ]
       }
     ],
-    "contract": 2,
+    "contract": 3,
     "env": {
       "KOMANDO_ACTOR": "name recorded in the audit log (for example claude-agent)",
       "KOMANDO_HOME": "state directory (default ~/.komando)",
@@ -20934,12 +19710,6 @@
       "ok": "bool: true on full success"
     },
     "error_codes": [
-      {
-        "code": "AMBIGUOUS_MATCH",
-        "exit": 8,
-        "example": "--old matches … times in …",
-        "hint": "add surrounding context to --old so it is unique (read the file with `komando fs cat SERVER PATH`), or pass --all"
-      },
       {
         "code": "APPROVAL_WINDOW_FAILED",
         "exit": 1,
@@ -20994,18 +19764,6 @@
         "hint": "set AZURE_TENANT_ID, AZURE_CLIENT_ID and AZURE_CLIENT_SECRET for a service principal, run komando on Azure with a managed identity, or a person runs `az login`"
       },
       {
-        "code": "BACKUP_FAILED",
-        "exit": 5,
-        "example": "could not make a backup of …: …; the file was not changed",
-        "hint": "check free space with `komando host ssh exec TARGET --read-only -- df -h`, or run without --backup"
-      },
-      {
-        "code": "BACKUP_NOT_FOUND",
-        "exit": 3,
-        "example": "no backup of … found (looked for ….bak)",
-        "hint": "komando keeps a backup only when you edit with --backup; give another copy with --copy PATH"
-      },
-      {
         "code": "BAD_CA",
         "exit": 2,
         "example": "registry CA …: …",
@@ -21028,12 +19786,6 @@
         "exit": 2,
         "example": "the password for … contains a line break",
         "hint": "store the password again without line breaks (`komando credential password add NAME`)"
-      },
-      {
-        "code": "BINARY_FILE",
-        "exit": 1,
-        "example": "… is a binary file; fs cat shows text only",
-        "hint": "save it with `komando copy …:… .`"
       },
       {
         "code": "BUCKET_NOT_FOUND",
@@ -21278,13 +20030,13 @@
       {
         "code": "DOCKER_OBJECT_NOT_FOUND",
         "exit": 3,
-        "hint": "list what exists with `komando docker ps TARGET --all` or `komando cluster swarm raw NAME -- service ls`"
+        "hint": "list what exists with `komando host ssh exec TARGET --read-only -- docker ps -a` or `komando cluster swarm raw NAME -- service ls`"
       },
       {
         "code": "DOCKER_PERMISSION",
         "exit": 5,
-        "example": "the login user may not use docker on the server (add --sudo, or the docker group)",
-        "hint": "add --sudo, or add the login user to the docker group"
+        "example": "the login user may not use docker on the server",
+        "hint": "run it as root with `komando host ssh exec TARGET --sudo -- docker ...`, or ask the person whether this user should have docker access"
       },
       {
         "code": "DOCTOR_FAILED",
@@ -21416,7 +20168,7 @@
         "code": "HIDDEN_VALUE",
         "exit": 2,
         "example": "stdin holds a value komando hid ([hidden] or [credential:NAME]); uploading it would destroy the real value",
-        "hint": "edit the file on the server with `komando fs replace` (an --old with [hidden] in it matches the hidden value), and put a secret in with {{credential:NAME}}"
+        "hint": "change only the lines you need on the server with `komando host ssh exec`, and never send [hidden] back; a person puts a secret into a file"
       },
       {
         "code": "HOSTKEY_MISMATCH",
@@ -21481,14 +20233,14 @@
       {
         "code": "IS_A_SYMLINK",
         "exit": 8,
-        "example": "… is a symbolic link (--no-follow)",
-        "hint": "drop --no-follow to write the file it points to"
+        "example": "… is, or leads through, a link made by another user than root, or one that leads into a folder root does not own: as root, komando does not follow it",
+        "hint": "look at where it leads (`komando host ssh exec TARGET --read-only -- stat PATH`), then write that file by its own path, or write without --sudo"
       },
       {
         "code": "JOURNAL_PERMISSION",
         "exit": 5,
         "example": "this user may not read the system journal",
-        "hint": "add --sudo, or add the login user to the systemd-journal group"
+        "hint": "read it as root with `komando host ssh exec TARGET --sudo -- journalctl -u UNIT`, or ask the person whether this user should read the whole journal"
       },
       {
         "code": "K8S_CONFLICT",
@@ -21696,13 +20448,7 @@
         "code": "NO_JOURNAL",
         "exit": 3,
         "example": "journald has no log files on this server",
-        "hint": "the service may log to a file: `komando logs TARGET --file /var/log/...`"
-      },
-      {
-        "code": "NO_MATCH",
-        "exit": 8,
-        "example": "--old text not found in …",
-        "hint": "read the file with `komando fs cat TARGET …` and copy the exact text (whitespace matters)"
+        "hint": "the service may log to a file: read it with `komando host ssh exec TARGET -- tail -n 200 /var/log/...`"
       },
       {
         "code": "NO_MATCHING_TARGETS",
@@ -21732,7 +20478,7 @@
         "code": "NO_SYSTEMD",
         "exit": 3,
         "example": "systemd is not running on this server",
-        "hint": "this server runs without systemd (a container?); read logs with `komando logs TARGET --file PATH` or `komando docker logs`"
+        "hint": "this server runs without systemd (a container?); read logs with `komando host ssh exec TARGET -- tail -n 200 /var/log/...` or the docker-logs snippet"
       },
       {
         "code": "NO_TUNNEL_NEEDED",
@@ -21777,12 +20523,6 @@
         "hint": "change the profile, or report the option you need at …/issues"
       },
       {
-        "code": "PACKAGE_NOT_FOUND",
-        "exit": 3,
-        "example": "…: no such package in the server's package index",
-        "hint": "check the name; refresh the index with `komando pkg update TARGET` if the package is new"
-      },
-      {
         "code": "PARTIAL_FAILURE",
         "exit": 1,
         "example": "some targets failed and some worked (see each result)",
@@ -21815,8 +20555,8 @@
       {
         "code": "PERMISSION_DENIED",
         "exit": 5,
-        "example": "cannot read …",
-        "hint": "add --sudo"
+        "example": "…: access denied",
+        "hint": "log in as a user with the rights to it (Windows has no sudo)"
       },
       {
         "code": "PHONE_KEY_INVALID",
@@ -21827,7 +20567,7 @@
       {
         "code": "PKG_FAILED",
         "exit": 5,
-        "example": "pkg … failed (exit …)",
+        "example": "… failed (exit …)",
         "hint": "read the error output (stderr) for the package manager's message"
       },
       {
@@ -21918,19 +20658,19 @@
         "code": "READ_FAILED",
         "exit": 5,
         "example": "cannot read …: …",
-        "hint": "run it again; the output was cut (raise --max-output?)"
+        "hint": "check the path with `komando host ssh exec … --read-only -- Get-Item PATH`"
       },
       {
         "code": "READ_ONLY_VIOLATION",
         "exit": 6,
         "example": "--read-only, but the command is not known to only read (…)",
-        "hint": "--read-only runs only what komando knows only reads: for a server's state use komando logs, fs cat, or exec --read-only with a read command; otherwise tell the user what the command does, then run it without --read-only (a protected server also needs --yes)"
+        "hint": "--read-only runs only what komando knows only reads: for a server's state use exec --read-only with a read command; otherwise tell the user what the command does, then run it without --read-only (a protected server also needs --yes)"
       },
       {
         "code": "REFERENCE_UNSUPPORTED",
         "exit": 2,
-        "example": "… holds the old marker of a secret, which komando no longer reads; nothing was written",
-        "hint": "write … instead; `komando credential list` names the saved credentials"
+        "example": "… uses the old reference spelling, which komando no longer reads",
+        "hint": "write …: komando reads a reference only as credential:NAME; `komando credential list` names the saved credentials"
       },
       {
         "code": "REGISTRY_AUTH",
@@ -21984,7 +20724,7 @@
         "code": "REMOTE_WRITE_FAILED",
         "exit": 5,
         "example": "cannot write …: …; the file was not changed",
-        "hint": "check that the user may write to the folder and the disk has free space: `komando fs stat SERVER PATH`"
+        "hint": "check that the user may write to the folder and the disk has free space: `komando host ssh exec TARGET --read-only -- Get-PSDrive`"
       },
       {
         "code": "RENAME_FAILED",
@@ -22056,7 +20796,7 @@
         "code": "REVOKE_FAILED",
         "exit": 5,
         "example": "the key could not be removed from a server's authorized_keys",
-        "hint": "run it again; to look at the file: `komando fs cat SERVER ~/.ssh/authorized_keys`"
+        "hint": "run it again; to look at the file: `komando host ssh exec TARGET --read-only -- cat ~/.ssh/authorized_keys`"
       },
       {
         "code": "ROLLOUT_FAILED",
@@ -22493,7 +21233,7 @@
         "code": "SYMLINK_LOOP",
         "exit": 8,
         "example": "…: too many levels of symbolic links",
-        "hint": "a link points back to itself; look at it with `komando fs stat SERVER PATH`"
+        "hint": "a link points back to itself; look at it with `komando host ssh exec TARGET --read-only -- stat PATH`"
       },
       {
         "code": "TABLE_NOT_FOUND",
@@ -22580,12 +21320,6 @@
         "hint": "check that … answers: `komando test …`; a person reads the whole log in …"
       },
       {
-        "code": "UNEXPECTED_CHANGE",
-        "exit": 8,
-        "example": "… changed after patching: …",
-        "hint": "check the server (`komando docker ps …`, `komando host ssh exec … -- systemctl --failed`); servers after it were not patched: run it again with --keep-going to patch them anyway"
-      },
-      {
         "code": "UNIT_NOT_FOUND",
         "exit": 3,
         "example": "no unit named …",
@@ -22638,12 +21372,6 @@
         "exit": 2,
         "example": "--… and --unset … contradict each other",
         "hint": "pass one of them"
-      },
-      {
-        "code": "VALIDATION_FAILED",
-        "exit": 8,
-        "example": "--validate rejected the new file: …; the file was not changed",
-        "hint": "fix the content and run it again"
       },
       {
         "code": "VAULT_CHANGED",
@@ -22911,7 +21639,7 @@
     "version": "V"
   },
   "meta": {
-    "contract": 2,
+    "contract": 3,
     "version": "V",
     "duration_ms": 0
   }

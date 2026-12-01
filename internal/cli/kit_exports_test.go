@@ -32,10 +32,10 @@ var kitFiles = []string{
 
 // kitExports is every name those files export: the functions, types,
 // variables and constants, and the exported methods as Type.Method. A new
-// export fails here until it is reviewed; the test seams, guardWith and
+// export fails here until it is reviewed; the test seams and
 // clickForgeable stay unexported.
 var kitExports = []string{
-	"Execute", "Guard", "GuardConns", "GuardScript", "RunCall",
+	"Execute", "Guard", "GuardConns", "RunCall",
 	"eofReader.Read", "keepWriter.Write", "tier.String",
 }
 

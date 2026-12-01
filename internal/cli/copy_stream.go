@@ -172,7 +172,7 @@ func streamServer(cl *call, ctx context.Context, name, target, p string, o cpOpt
 	case o.recursive:
 		return out.Usage("a copy to - (stdout) takes one file; save a folder with -r and a folder as DESTINATION")
 	case o.sudo:
-		return out.Usage("a copy to - (stdout) reads as the SSH user; read a root-only file with `komando fs cat %s %s --sudo`", target, p)
+		return out.Usage("a copy to - (stdout) reads as the SSH user; read a root-only file with `komando host ssh exec %s --sudo --read-only -- cat %s`", target, p)
 	}
 	if err := guardSensitiveCopy(cl, p); err != nil {
 		return err
@@ -268,7 +268,7 @@ func (s *stdinSource) Read(p []byte) (int, error) {
 		s.err = sizeMismatch(s.size, term.HumanBytes(s.n)+" and stopped")
 	case err == io.EOF && len(s.head) <= hiddenScanMax && out.HasHidden(string(s.head)):
 		s.err = out.Errf(out.ExitUsage, "HIDDEN_VALUE",
-			"edit the file on the server with `komando fs replace` (an --old with [hidden] in it matches the hidden value), and put a secret in with {{credential:NAME}}",
+			"change only the lines you need on the server with `komando host ssh exec`, and never send [hidden] back; a person puts a secret into a file",
 			"stdin holds a value komando hid ([hidden] or [credential:NAME]); uploading it would destroy the real value")
 	}
 	if s.err != nil {
@@ -309,6 +309,10 @@ func storageUploadStdin(cl *call, ctx context.Context, name, conn, key string, o
 			if err != nil {
 				return nil, err
 			}
+			// an agent's bytes are the window's: noteStdinUpload made them cl.stdin
+			if _, err := stdinShownSum(cl); err != nil {
+				return nil, err
+			}
 			// the length goes to the store as unknown even with --size, so it
 			// reads stdin to its end and a stream that sends more is caught
 			// (a store told the length would stop reading there and keep it)
@@ -337,8 +341,12 @@ func uploadStdin(cl *call, ctx context.Context, c *sshx.Client, sc *sftp.Client,
 	if err := stdinDest(dst); err != nil {
 		return xferStats{}, err
 	}
+	want, err := stdinShownSum(cl)
+	if err != nil {
+		return xferStats{}, err
+	}
 	in := newStdinSource(cl, ctx, o)
-	r, err := writeRemoteFrom(cl, ctx, c, sc, dst, storex.CtxReader(ctx, in), writeOpts{sudo: o.sudo, mkdirs: o.mkdirs, mode: o.mode})
+	r, err := writeRemoteFrom(cl, ctx, c, sc, dst, storex.CtxReader(ctx, in), writeOpts{sudo: o.sudo, mkdirs: o.mkdirs, mode: o.mode, wantSHA256: want})
 	if err != nil {
 		if in.err != nil {
 			return xferStats{}, in.err

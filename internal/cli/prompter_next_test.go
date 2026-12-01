@@ -259,8 +259,7 @@ func TestHelpGroupsMatchPersonHelp(t *testing.T) {
 	}
 }
 
-// The examples of `komando` alone name commands that exist and stay: none
-// of the four that leave in v0.19.0.
+// The examples of `komando` alone name commands that exist in the tree.
 func TestPersonHelpExamplesNameNoRemovedCommand(t *testing.T) {
 	root := newRoot(tcl)
 	n := 0
@@ -270,10 +269,6 @@ func TestPersonHelpExamplesNameNoRemovedCommand(t *testing.T) {
 			continue
 		}
 		n++
-		word := strings.Fields(rest)[0]
-		if slices.Contains(leavingSoon, word) {
-			t.Errorf("an example runs %q, which leaves in v0.19.0: %s", word, l)
-		}
 		if c, _, err := root.Find(strings.Fields(rest)); err != nil || c == root {
 			t.Errorf("an example is no command: %s", l)
 		}

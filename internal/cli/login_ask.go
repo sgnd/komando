@@ -139,7 +139,7 @@ func hostTarget(q sshx.LoginAsk) askTarget {
 		name: h.Name, label: h.Name, id: sshx.LoginID(h), where: where,
 		step:        sshx.AskLoginStep(h, true),
 		needsPerson: func(agent bool) *out.Error { return sshx.AskLoginNeedsPerson(h, agent) },
-		looks:       "komando test, komando fs ls",
+		looks:       "komando test, komando host ssh exec --read-only",
 		warning:     func(name string) string { return keyWarning(name, q) },
 	}
 }

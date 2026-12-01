@@ -4,8 +4,6 @@ package cli
 // them; contract 1 keeps them as they are (TestJSONTagLint). Only shrink it.
 var jsonTagAllowed = []string{
 	"cli.errorCode.exit",         // say the unit: _at, _ms, _seconds, _bytes, _count, exit_code
-	"cli.fileInfo.mod_time",      // a moment is <event>_at
-	"cli.fileInfo.size",          // say the unit: _at, _ms, _seconds, _bytes, _count, exit_code
 	"cli.holderError.exit",       // say the unit: _at, _ms, _seconds, _bytes, _count, exit_code
 	"cli.pruneItem.created",      // a moment is <event>_at
 	"cli.pruneItem.size",         // say the unit: _at, _ms, _seconds, _bytes, _count, exit_code
@@ -17,5 +15,4 @@ var jsonTagAllowed = []string{
 	"cli.syncAction.size",        // say the unit: _at, _ms, _seconds, _bytes, _count, exit_code
 	"cli.vpnStatusRow.last_used", // a moment is <event>_at
 	"cli.vpnStatusRow.since",     // a moment is <event>_at
-	"cli.winEntry.size",          // say the unit: _at, _ms, _seconds, _bytes, _count, exit_code
 }

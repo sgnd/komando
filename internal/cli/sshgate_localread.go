@@ -23,7 +23,6 @@ var gateLocalFlags = map[string][]string{
 	"exec":       {"script", "stdin-file"},
 	"db.query":   {"file"},
 	"db.restore": {"from"},
-	"fs.write":   {"from"},
 	"queue.send": {"from"},
 }
 

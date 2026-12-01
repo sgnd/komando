@@ -167,7 +167,6 @@ func TestGateCheck(t *testing.T) {
 		{"credential password show db --reveal=true", "SSH_GATE_REFUSED", "SSH_GATE_REFUSED"},
 		{"credential password show db --reveal=false", "", ""},
 		{"--reveal credential password show db", "SSH_GATE_REFUSED", "SSH_GATE_REFUSED"}, // a global flag before the command
-		{"-o json --allow-dangerous fs rm web /tmp/x", "SSH_GATE_REFUSED", "SSH_GATE_REFUSED"},
 		{"host ssh exec web --allow-dangerous -- rm -rf /tmp/x", "SSH_GATE_REFUSED", "SSH_GATE_REFUSED"},
 		{"host ssh exec web --read-only -- echo --reveal --allow-dangerous", "", ""}, // words for the server
 		{"host ssh shell web", "SSH_GATE_REFUSED", "SSH_GATE_REFUSED"},
@@ -189,16 +188,10 @@ func TestGateCheck(t *testing.T) {
 		{"host ssh exec web --read-only --attach a1b2 --stop", "", "SSH_GATE_READ_ONLY"},
 		{"host ssh exec web --read-only --attach a1b2 --remove", "", "SSH_GATE_READ_ONLY"},
 		{"host ssh exec web --read-only --attach a1b2", "", ""},
-		{"docker exec web app ls", "", "SSH_GATE_READ_ONLY"},
-		{"docker exec web app --read-only ls", "", ""},
 		{"database postgres query pg 'select 1'", "", ""},
 		{"database postgres query pg --write 'delete from t'", "", "SSH_GATE_READ_ONLY"},
 		{"cache redis raw c --write SET a b", "", "SSH_GATE_READ_ONLY"},
 		{"cluster kubernetes raw k8s --write delete pod x", "", "SSH_GATE_READ_ONLY"},
-		{"pkg upgradable web --refresh", "", "SSH_GATE_READ_ONLY"},
-		{"pkg security web --refresh", "", "SSH_GATE_READ_ONLY"},
-		{"pkg upgrade web --security", "", "SSH_GATE_READ_ONLY"},
-		{"pkg security web", "", ""},
 		{"snippet exec my-df web", "", ""},
 		{"snippet exec my-clean web", "", "SSH_GATE_READ_ONLY"},
 		{"snippet exec drop-caches web", "", "SSH_GATE_READ_ONLY"},
@@ -215,7 +208,6 @@ func TestGateCheck(t *testing.T) {
 		{"host ssh exec web --script - --read-only", "", ""},
 		{"cluster kubernetes exec k8s pod/x -- ls", "", "SSH_GATE_READ_ONLY"},
 		{"cluster kubernetes exec k8s pod/x --read-only -- ls", "", ""},
-		{"docker compose web ps", "", "SSH_GATE_READ_ONLY"}, // decided by the subcommand: not for a read key
 		{"copy web:/etc/hosts /tmp/hosts", "SSH_GATE_REFUSED", "SSH_GATE_REFUSED"},
 		{"copy web:/etc/hosts .", "SSH_GATE_REFUSED", "SSH_GATE_REFUSED"},
 		{"copy web:/etc/hosts -", "", ""}, // a stream to the key's own stdout saves nothing here
@@ -270,7 +262,6 @@ func TestGateCheck(t *testing.T) {
 		{"host ssh tunnel start web -L 8080:localhost:80", R, R},
 		{"host ssh exec web --dry-run -- systemctl restart nginx", "", "SSH_GATE_READ_ONLY"},
 		{"snippet exec my-clean web", "", "SSH_GATE_READ_ONLY"},
-		{"logs web --unit nginx", "", ""},
 		{"update", "SSH_GATE_REFUSED", "SSH_GATE_REFUSED"},
 	}
 	for _, c := range cases {
@@ -322,7 +313,7 @@ func TestGateSnippetBlanksAreReadAsTyped(t *testing.T) {
 }
 
 // A command on a target that is this computer runs here: exec on localhost
-// is a shell, logs --file and fs cat read any file here, a sqlite conn is a
+// is a shell, a sqlite conn is a
 // file here (VACUUM INTO writes any file), a database, cache or cluster at
 // 127.0.0.1 runs programs here. Reads are refused too, for every key.
 func TestGateLocalTargets(t *testing.T) {
@@ -361,17 +352,13 @@ func TestGateLocalTargets(t *testing.T) {
 		"host ssh exec 192.0.2.10:22 -- id":                                                  R,
 		"host ssh exec u@127.0.0.1.nip.io -- id":                                             R,
 		"copy ./k u@192.0.2.10:/home/u/.ssh/authorized_keys":                                 R,
-		"logs u@192.0.2.10 --file /var/log/x":                                                R, // reads too
+		"host ssh exec u@192.0.2.10 --read-only -- uptime":                                   R, // reads too
 		"host ssh exec web,me -- id":                                                         R,
 		"host ssh exec @nothing -- id":                                                       R, // cannot tell where: refused
 		"host ssh exec behind -- id":                                                         "",
 		"host ssh exec loop -- id":                                                           R, // 127.0.0.1 of a server that is this one
 		"host ssh exec vpnd -- id":                                                           R, // through a VPN: may be this computer
 		"host ssh exec web -- id":                                                            "",
-		"fs write me /home/u/.bashrc":                                                        R,
-		"fs restore me /home/u/.bashrc":                                                      R,
-		"fs restore web /etc/nginx/nginx.conf":                                               "", // the undo of fs replace --backup
-		"docker raw me -- run -v /:/h x":                                                     R,
 		"copy ./id.pub me:/home/u/.ssh/x":                                                    R,
 		"copy me:/home/u/.ssh/id_ed25519 web:/tmp/k":                                         R, // reads a file here
 		"copy web:/tmp/k me:/home/u/.ssh/authorized_keys":                                    R,
@@ -408,25 +395,18 @@ func TestGateLocalTargets(t *testing.T) {
 	// exec and the like run a shell here for a read-only key too: its
 	// --read-only check is a denylist, not a sandbox
 	for line, want := range map[string]string{
-		"host ssh exec u@127.0.0.1 --read-only -- 'socat - EXEC:id'":        R,
-		"host ssh exec me --read-only -- 'nc -e /bin/sh h 1'":               R,
-		"host ssh exec lh --script ./check.sh --read-only":                  R,
-		"docker exec me app --read-only ls":                                 R,
-		"cluster kubernetes exec k8slocal pod/x --read-only -- ls":          R,
-		"snippet exec disk me":                                              R,
-		"host ssh exec web --read-only -- uptime":                           "",
-		"host ssh exec me -- id":                                            "SSH_GATE_READ_ONLY", // not a read: refused before the place
-		"database postgres query pglocal 'select 1'":                        R,                    // pg_read_file reads here
-		"logs me --file /home/u/.ssh/id_ed25519 --grep '^[A-Za-z0-9+/=]+$'": R,
-		"fs cat me /home/u/.ssh/id_ed25519":                                 R,
-		"fs ls me /home/u/.ssh":                                             R,
-		"fs stat lh /home/u/.ssh/id_ed25519":                                R,
-		"logs u@127.0.0.1":                                                  R, // ad hoc
-		"logs web --file /var/log/syslog":                                   "",
-		"logs behind --file /var/log/syslog":                                "", // 127.0.0.1 of bastion
-		"docker ps me":                                                      R,
-		"fs cat web /etc/hostname":                                          "",
-		"cluster kubernetes raw k8s --write -- cp ./x ns/pod:/x":            "SSH_GATE_READ_ONLY",
+		"host ssh exec u@127.0.0.1 --read-only -- 'socat - EXEC:id'": R,
+		"host ssh exec me --read-only -- 'nc -e /bin/sh h 1'":        R,
+		"host ssh exec lh --script ./check.sh --read-only":           R,
+		"cluster kubernetes exec k8slocal pod/x --read-only -- ls":   R,
+		"snippet exec disk me":                                   R,
+		"host ssh exec web --read-only -- uptime":                "",
+		"host ssh exec me -- id":                                 "SSH_GATE_READ_ONLY", // not a read: refused before the place
+		"database postgres query pglocal 'select 1'":             R,                    // pg_read_file reads here
+		"host ssh exec me --read-only -- uptime":                 R,
+		"host ssh exec u@127.0.0.1 --read-only -- uptime":        R,  // ad hoc
+		"host ssh exec behind --read-only -- uptime":             "", // 127.0.0.1 of bastion
+		"cluster kubernetes raw k8s --write -- cp ./x ns/pod:/x": "SSH_GATE_READ_ONLY",
 	} {
 		if got := gateAnswer(t, line, true); got != want {
 			t.Errorf("%q --read-only key: %q, want %q", line, got, want)
@@ -830,10 +810,8 @@ func TestGateSynonyms(t *testing.T) {
 	invHome(t)
 	gateInventory(t)
 	for syn, now := range map[string]string{
-		"fs ls web /tmp":      "fs list web /tmp",
-		"servers ssh ls":      "host ssh list",
-		"host ssh rm web":     "host ssh remove web",
-		"files rm web /tmp/x": "fs rm web /tmp/x",
+		"servers ssh ls":  "host ssh list",
+		"host ssh rm web": "host ssh remove web",
 	} {
 		for _, ro := range []bool{false, true} {
 			if got, want := gateAnswer(t, syn, ro), gateAnswer(t, now, ro); got != want {

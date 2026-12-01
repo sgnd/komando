@@ -416,7 +416,7 @@ func TestSchemaCheckFindsWrongNames(t *testing.T) {
 		{"Run `komando frobnicate TARGET` now.", "command", "komando frobnicate"},
 		{"Run `komando host ssh exce web1`.", "command", "komando host ssh exce"},
 		{"Use `komando host ssh exec web1 --frobnicate -- ls`.", "flag", "komando host ssh exec --frobnicate"},
-		{"```\nkomando fs cat web1 /etc/hosts --nope\n```", "flag", "komando fs cat --nope"},
+		{"```\nkomando cp web1:/etc/hosts . --nope\n```", "flag", "komando cp --nope"},
 		{"Run `komando widget status web1 nginx`.", "command", "komando widget"},
 		// the next two name a removed first word (removedFirst) without `komando`; the
 		// name is joined here so the text scan for removed commands does not read it
@@ -438,7 +438,7 @@ func TestSchemaCheckFindsWrongNames(t *testing.T) {
 		"```\nkomando list kind:host   # a comment --nope\nkomando test web1 --wait 5m\n```",
 		"`komando schema COMMAND` and `--dry-run`, `--attach ID --stop` and `curl --proto '=https' --nope`",
 		"`komando update` then `sudo komando update` and the words komando frobnicate in prose",
-		"`komando fs replace TARGET PATH --old '--nope' --new 'x' --backup`",
+		"`komando cp SRC DST --mode '--nope'`",
 	}
 	for _, g := range good {
 		if got := tree.checkText("fine.md", g); len(got) > 0 {
@@ -453,8 +453,7 @@ const embeddedSchema = `{"data":{
 "global_flags":[{"name":"output","shorthand":"o","type":"string"},{"name":"dry-run","type":"bool"}],
 "commands":[
 {"path":"komando host ssh exec","usage":"komando host ssh exec TARGET [flags] -- COMMAND","flags":[{"name":"read-only","type":"bool"},{"name":"attach","type":"string"},{"name":"stop","type":"bool"}]},
-{"path":"komando fs cat","usage":"komando fs cat TARGET PATH"},
-{"path":"komando fs replace","usage":"komando fs replace TARGET PATH [flags]","flags":[{"name":"old","type":"string"},{"name":"new","type":"string"},{"name":"backup","type":"bool"}]},
+{"path":"komando cp","usage":"komando cp SRC DST [flags]","flags":[{"name":"mode","type":"string"}]},
 {"path":"komando database postgres query","usage":"komando database postgres query NAME [flags]","flags":[{"name":"write","type":"bool"}]},
 {"path":"komando database postgres backup","usage":"komando database postgres backup NAME [flags]","flags":[{"name":"to","type":"string"}]},
 {"path":"komando list","usage":"komando list [FILTER]"},

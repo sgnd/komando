@@ -16,7 +16,7 @@ import (
 // Where v2.7 has a home for a command, the key is that home without the
 // provider (queue.purge is queue message delete). Where v2.7 replaces a
 // command by exec, raw or query, or removes it, the key keeps today's
-// words under the v2.7 type (fs.rm is host file rm), so no two of today's
+// words under the v2.7 type (a host file rm), so no two of today's
 // commands share a key and every row keeps the commands it had.
 // TestSafetyKeys checks that every command has a key and every key one
 // command.

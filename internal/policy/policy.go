@@ -20,9 +20,6 @@ type Rule struct {
 	// argv checks the commands as they run (simpleCommands); it reads the
 	// text as written, with sh -c and eval text read the same way
 	argv func(simpleCommand) bool
-	// carried: the rule copies the check of one of komando's own commands
-	// (carried.go); CheckScript leaves it out
-	carried bool
 }
 
 var builtin = []struct{ id, pattern, reason string }{
@@ -87,18 +84,7 @@ func init() {
 // (r\m -rf /e""tc, Re`move-Item) do not hide it. A custom pattern that does
 // not compile matches every command: a broken rule must not quietly stop
 // protecting anything.
-func Check(cmd string, extra []string) []Rule {
-	return check(cmd, extra, true)
-}
-
-// CheckScript is Check for a script komando wrote whole for one of its own
-// commands (pkg security, docker prune): the rules that copy those
-// commands' checks are left out, since the command rated itself already.
-func CheckScript(script string, extra []string) []Rule {
-	return check(script, extra, false)
-}
-
-func check(cmd string, extra []string, withCarried bool) (hits []Rule) {
+func Check(cmd string, extra []string) (hits []Rule) {
 	defer func() {
 		if recover() != nil { // a check that crashes must not let the command through
 			hits = []Rule{checkFailed}
@@ -115,9 +101,6 @@ func check(cmd string, extra []string, withCarried bool) (hits []Rule) {
 		return re.MatchString(norm) || re.MatchString(plain) || re.MatchString(ps)
 	}
 	for _, r := range compiled {
-		if r.carried && !withCarried {
-			continue
-		}
 		if r.re != nil && match(r.re) || r.fn != nil && (r.fn(norm) || r.fn(plain)) || r.argv != nil && (slices.ContainsFunc(cmds, r.argv) || slices.ContainsFunc(psCmds, r.argv)) {
 			hits = append(hits, r)
 		}

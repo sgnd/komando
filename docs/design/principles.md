@@ -54,7 +54,7 @@ risk     = read | write | destructive  ->  the same guard for all
 
 | Command | Family |
 |---|---|
-| `host ssh exec`, `fs`, `docker`, ... | host (Linux; Windows over SSH or WinRM) |
+| `host ssh exec`, ... | host (Linux; Windows over SSH or WinRM) |
 | `db` | sql and document databases |
 | `cache` | key-value |
 | `queue` | message queues |
@@ -80,13 +80,13 @@ komando copy ./dump.sql.gz backups:
 - **A verb has one meaning everywhere.** `list` lists, `show` shows one
   item, `rename` renames, `rm` removes. Words an area's own tool uses
   stay (`scale`, `apply`, `peek`, `purge`), from a fixed list.
-- **A few shortcuts live at the top level** (`exec`, `logs`, `copy`, `list`,
+- **A few shortcuts live at the top level** (`exec`, `copy`, `list`,
   `test`), with the same shape as the long form.
 - **Words for a server go after `--`** on every command that passes them
   on (`host ssh exec web1 -- uptime`), so komando never reads them as its own flags.
 - **One cluster command.** Verbs every engine has sit under `cluster` and
   work on any cluster; a feature only one engine has says so on the other
-  (`cluster kubernetes` is for Kubernetes). `docker` is for one server.
+  (`cluster kubernetes` is for Kubernetes).
 - **No legacy.** A rename is clean: the old name stops working, and help,
   examples, the guide, the skill and these docs change in the same change.
   A few plain synonyms (`ls` for `list`) are accepted; docs show only the
@@ -136,8 +136,8 @@ Selectors pick everything: servers and conns alike.
 - **Read or write, by default.** Text in a language komando reads (SQL,
   Redis, kubectl) is read-only unless `--write`. Shell text counts as a
   change unless `--read-only`. A command with a clear verb (`storage
-  upload`, `docker restart`) needs neither.
-- **sudo.** System commands (`pkg`, `snippet exec`) use sudo when
+  upload`, `host ssh remove`) needs neither.
+- **sudo.** System commands (`snippet exec`) use sudo when
   needed; `--no-sudo` turns it off. Other commands use it only with
   `--sudo`.
 
@@ -163,11 +163,14 @@ Selectors pick everything: servers and conns alike.
 
 ### Output contract
 
-The output shape is **contract version 1** (`meta.contract` in every
-answer, `contract` in `komando schema`). Within one version, the envelope
-(`ok`, `command`, `data`, `error`, `meta`), field names, error codes and
-exit codes are never renamed or removed: only added. A breaking change raises the contract
-number and is written in the CHANGELOG.
+The output shape has a number, the contract (`meta.contract` in every
+answer, `contract` in `komando schema`). Within one contract, the envelope
+(`ok`, `command`, `data`, `error`, `meta`), field names, error codes, exit
+codes and command IDs are never renamed or removed: only added. A release
+that removes or renames one raises the number by one, in a minor release,
+and the CHANGELOG lists it under Breaking. What is in the contract, the
+rule and the list of numbers are in
+[output.md](../features/output.md#will-my-scripts-keep-working).
 
 ## 6. Errors
 
@@ -307,7 +310,7 @@ If so, extend that one.
   code.
 
 Examples in place: `test` (`host ssh test` calls it), `list`,
-`logs` (`docker logs` calls it), `snippet`, `copy`,
+`snippet`, `copy`,
 `host ssh exec --script`, `import` / `export`, `status --short`.
 
 ## 13. Everything the native tool can do
@@ -492,4 +495,4 @@ Use this list for every feature and every review.
 **Moving in and versions**
 - `~/.ssh/config` with `Include`, `Match` and wildcards; kubeconfig with many contexts
 - Importing again, clashing names, fields komando does not take
-- Output contract: new fields are allowed, old fields stay until a major version
+- Output contract: new fields are allowed, old fields stay until the contract number goes up

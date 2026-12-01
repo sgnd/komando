@@ -78,7 +78,6 @@ komando host ssh edit web1 --sudo-credential web1-sudo
 komando database postgres add prod-db postgres://app@10.0.0.5/shop --credential prod-db-pass
 komando credential key add work ~/.ssh/id_work --passphrase-credential work-pass
 komando host ssh exec web1 --env DB_PASS=credential:prod-db-pass -- ./migrate.sh
-komando fs replace web1 /srv/app/.env --old 'DB_PASSWORD=[hidden]' --new 'DB_PASSWORD={{credential:prod-db-pass}}' --backup
 ```
 
 A credential flag takes the name of a saved credential and nothing else:

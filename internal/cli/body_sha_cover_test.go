@@ -17,24 +17,6 @@ func sumHex(b []byte) string {
 	return hex.EncodeToString(s[:])
 }
 
-// fs write: the content before {{credential:NAME}} values are filled in (a
-// hash of the filled-in bytes would describe the secret).
-func TestBodySHA256FsWriteIsBeforeSecrets(t *testing.T) {
-	setHome(t, t.TempDir())
-	t.Cleanup(func() { tcl.body = nil; tcl.out.Reset() })
-	b := []byte("DB_PASSWORD={{credential:db}}\n")
-	p := filepath.Join(t.TempDir(), "app.env")
-	if err := os.WriteFile(p, b, 0o600); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := fsWriteInput(tcl, false, "", p); err != nil {
-		t.Fatal(err)
-	}
-	if tcl.body == nil || tcl.body.sha256() != sumHex(b) {
-		t.Errorf("body_sha256 is not of the file as written on disk: %+v", tcl.body)
-	}
-}
-
 // upload of a folder: a hash of the list of its files (name, size and
 // SHA-256 of each), not of any one file's bytes.
 func TestBodySHA256UploadFolderIsTheList(t *testing.T) {

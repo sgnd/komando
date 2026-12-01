@@ -351,13 +351,25 @@ func TestPromptFillAfterTheReview(t *testing.T) {
 	if !tcl.fillSeen.prompted || !slices.Equal(tcl.fillSeen.line, line) {
 		t.Error("Next time: will not show the line")
 	}
-	drawn = promptFake(t, "2")
-	if _, err := promptFill(tcl, []string{"pkg", "rm", "web1", "nginx", "curl"}); err != nil {
+	// no command of the tree has a row that asks for a typed name any more
+	// (the commands that had one left in v0.19.0), so the test gives group
+	// create one for its run
+	gc, _, err := newRoot(tcl).Find([]string{"group", "create"})
+	if err != nil || gc == nil {
+		t.Fatalf("group create: %v", err)
+	}
+	was := riskRows
+	t.Cleanup(func() { riskRows = was })
+	riskRows = append(slices.Clone(was), riskRow{key: cmdKeys[cmdID(gc)], tier: tierChange, what: "changes the group",
+		typed: "changes the group", items: "servers"})
+	drawn = promptFake(t, "web1")
+	if _, err := promptFill(tcl, []string{"group", "create", "web", "web1"}); err != nil {
 		t.Fatalf("%v\n%s", err, drawn)
 	}
-	if !strings.Contains(drawn.String(), "Type 2 (packages on web1) to continue") {
+	if !strings.Contains(drawn.String(), " to continue") {
 		t.Errorf("the typed name was not asked after the review:\n%s", drawn)
 	}
+	riskRows = was
 	// a typed line, no screen: runs as it always did
 	tcl.screenReviewed, tcl.askedScreen = false, false
 	drawn = promptFake(t)
@@ -446,15 +458,15 @@ func TestScreenFormTyped(t *testing.T) {
 			t.Errorf("%q: a form for a line with nothing missing", args)
 		}
 	}
-	spec, ok := s.typed([]string{"-o", "text", "pkg", "rm", "web1"})
+	spec, ok := s.typed([]string{"-o", "text", "group", "create", "web"})
 	if !ok {
-		t.Fatal("pkg rm web1: no form for the missing packages")
+		t.Fatal("group create web: no form for the missing members")
 	}
 	if keys := fieldKeys(spec); len(keys) != 1 || !spec.Fields[0].Required {
 		t.Fatalf("fields %q, want the one missing, required", keys)
 	}
-	line := spec.Line(interactive.Answers{spec.Fields[0].Key: "nginx curl"})
-	if want := []string{"-o", "text", "pkg", "rm", "web1", "nginx", "curl"}; line.Problem != "" || !slices.Equal(line.Words, want) {
+	line := spec.Line(interactive.Answers{spec.Fields[0].Key: "web1 web2"})
+	if want := []string{"-o", "text", "group", "create", "web", "web1", "web2"}; line.Problem != "" || !slices.Equal(line.Words, want) {
 		t.Errorf("line %q (%s), want %q", line.Words, line.Problem, want)
 	}
 	if !s.reviewed(line.Words) {

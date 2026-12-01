@@ -31,14 +31,9 @@ var t3Cases = []struct {
 	// user, and a session's end the conn
 	{"database.postgres.query", "the name bob", []string{"database", "postgres", "query", "db1", "--write", "DROP USER bob"}},
 	{"database.postgres.query", "the name db1", []string{"database", "postgres", "query", "db1", "--write", "select pg_terminate_backend(42)"}},
-	{"fs.rm", "the name /tmp/x", []string{"fs", "rm", "web1", "/tmp/x"}},
-	{"fs.rm", "the name /tmp/x", []string{"fs", "rm", "web1", "/tmp/x", "--recursive"}},
-	{"docker.rm", "the name c1", []string{"docker", "rm", "web1", "c1"}},
-	{"docker.prune", "the name web1", []string{"docker", "prune", "web1"}},
 	{"credential.password.remove", "the name gsec", []string{"credential", "password", "remove", "gsec"}},
 	{"credential.token.remove", "the name gsec", []string{"credential", "token", "remove", "gsec"}}, // one saved value for both kinds until step E
 	{"credential.key.remove", "the name gkey", []string{"credential", "key", "remove", "gkey", "--delete-file"}},
-	{"pkg.rm", "the name openssh-server", []string{"pkg", "rm", "web1", "openssh-server"}},
 	{"copy", "the name web1", []string{"copy", "testdata", "web1:/tmp/x", "--sync", "--delete"}},
 	// what user rm, svc stop and user lock asked before the cut (D1): exec
 	// on a server that is not protected asks for its name

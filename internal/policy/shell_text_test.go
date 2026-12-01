@@ -63,10 +63,6 @@ func TestShellTextIsRead(t *testing.T) {
 			if ids := hitIDs(c.line(sh, `r\m -rf /etc`)); !slices.Contains(ids, "rm-system-dir") {
 				t.Errorf("%s, %s: hits %v, want rm-system-dir", c.name, sh, ids)
 			}
-			// CheckScript leaves out the carried rules, not the reading
-			if hits := CheckScript(c.line(sh, `r\m -rf /etc`), nil); !slices.ContainsFunc(hits, func(r Rule) bool { return r.ID == "rm-system-dir" }) {
-				t.Errorf("%s, %s (CheckScript): hits %v, want rm-system-dir", c.name, sh, hits)
-			}
 		}
 	}
 }

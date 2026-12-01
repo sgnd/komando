@@ -64,16 +64,13 @@ var gateExec = syscall.Exec
 // change something, or "". The checks read flag values, which an old
 // spelling of a flag shares (flag_alias.go), so every spelling counts.
 var gateReadForm = map[safetyKey]func(c *cobra.Command) string{
-	{"host", "", "exec"}:              gateExecRead,
-	{"host", "docker", "exec"}:        needFlag("read-only"),
-	{"cluster", "", "exec"}:           needFlag("read-only"),
-	{"database", "", "query"}:         noFlag("write"),
-	{"cache", "", "raw"}:              noFlag("write"),
-	{"cluster", "", "raw"}:            noFlag("write"),
-	{"host", "package", "upgradable"}: noFlag("refresh"), // refreshes the package index
-	{"host", "package", "security"}:   noFlag("refresh"),
-	{"snippet", "", "exec"}:           gateRecipeWrites,
-	{"", "", "copy"}:                  gateCopyWrites,
+	{"host", "", "exec"}:      gateExecRead,
+	{"cluster", "", "exec"}:   needFlag("read-only"),
+	{"database", "", "query"}: noFlag("write"),
+	{"cache", "", "raw"}:      noFlag("write"),
+	{"cluster", "", "raw"}:    noFlag("write"),
+	{"snippet", "", "exec"}:   gateRecipeWrites,
+	{"", "", "copy"}:          gateCopyWrites,
 }
 
 // gateCopyWrites: copy reads only when it streams a file to the key's own
@@ -111,16 +108,12 @@ var gateNotForReadKey = map[safetyKey]string{
 // knows. A func says why the command as given writes here, or "".
 var gateOnServers = map[safetyKey]func(c *cobra.Command) string{
 	{"host", "", "exec"}: nil, {"snippet", "", "exec"}: nil,
-	{"", "", "copy"}:          gateLocalDst,
-	{"host", "file", "chmod"}: nil, {"host", "file", "mkdir"}: nil, {"host", "file", "mv"}: nil, {"host", "file", "replace"}: nil, {"host", "file", "restore"}: nil, {"host", "file", "rm"}: nil, {"host", "file", "write"}: nil,
-	{"host", "package", "install"}: nil, {"host", "package", "rm"}: nil, {"host", "package", "security"}: nil, {"host", "package", "update"}: nil, {"host", "package", "upgradable"}: nil, {"host", "package", "upgrade"}: nil,
+	{"", "", "copy"}:                 gateLocalDst,
 	{"credential", "key", "install"}: gateSetDefault, {"credential", "key", "uninstall"}: nil,
 	{"database", "", "query"}: nil, {"database", "", "restore"}: nil,
 	{"database", "user", "add"}: nil, {"database", "user", "edit"}: nil,
 	{"cache", "", "raw"}: nil, {"storage", "object", "create"}: nil, {"storage", "object", "move"}: nil, {"storage", "object", "delete"}: nil,
 	{"registry", "image", "copy"}: nil, {"registry", "image", "prune"}: nil, {"registry", "image", "delete"}: nil,
-	{"host", "docker", "compose"}: nil, {"host", "docker", "exec"}: nil, {"host", "docker", "prune"}: nil, {"host", "docker", "pull"}: nil, {"host", "docker", "raw"}: nil,
-	{"host", "docker", "restart"}: nil, {"host", "docker", "rm"}: nil, {"host", "docker", "start"}: nil, {"host", "docker", "stop"}: nil,
 	{"cluster", "", "exec"}: nil, {"cluster", "", "raw"}: gateKubectlCp,
 	{"cluster", "tunnel", "start"}: nil, {"storage", "object", "link"}: nil, // hand out access; as before OD-13 made them changes
 	{"vpn", "", "start"}: nil, {"vpn", "", "stop"}: nil,
@@ -455,7 +448,7 @@ func gateRule(c *cobra.Command, name string, key gateKey) (string, *out.Error) {
 		return name, nil // a group only prints its help
 	}
 	if key.here {
-		return name, gateServerRule(c, name, key) // on the server itself (sshgate_network.go)
+		return name, gateServerRule(c, name) // on the server itself (sshgate_network.go)
 	}
 	here := func(why string) (string, *out.Error) {
 		return name, out.Errf(out.ExitPolicy, "SSH_GATE_REFUSED", "a person runs it in a terminal on the komando computer itself",
@@ -699,7 +692,7 @@ the key's own output), no change to servers, VPNs, settings, rules, secrets, key
 recipes in komando, no update, no change on a sqlite file or a target at
 localhost or 127.x. With --read-only only commands that read run (database
 KIND query and cache redis raw without --write), and only those that stay on the
-servers and conns in your list: no exec, docker exec, cluster
+servers and conns in your list: no exec, cluster
 kubernetes exec or snippet exec, unless the line also has --network. ` + "`komando ssh-gate status`" + ` tells a key which it is. Every command a key
 runs or is refused is in ` + "`komando audit list`" + `, with --name, even when the
 audit setting is off.`,

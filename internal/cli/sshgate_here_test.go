@@ -8,6 +8,7 @@ import (
 
 	"github.com/sgnd/komando/internal/cli/kit/gatehere"
 	"github.com/sgnd/komando/internal/out"
+	"github.com/sgnd/komando/internal/store"
 )
 
 // The server mode (--here, U117): a phone's key on a server, its line
@@ -68,37 +69,30 @@ func serverAnswer(t *testing.T, line string, key gateKey) (code, msg string) {
 	return e.Code, e.Message
 }
 
-// TestGateServerRules pins rules a and d and the read limit through the
+// TestGateServerRules pins rules a and d through the
 // gate's own check, with the real gate code in a temp home. Each refusal
 // must name its reason: a mutant that drops rule a still gets upload
 // refused by rule d, but then the message no longer names authorized_keys.
 func TestGateServerRules(t *testing.T) {
 	serverHome(t)
 	for _, line := range []string{
-		"komando pkg installed localhost", "komando pkg upgradable localhost", "komando pkg upgrade localhost", "komando logs localhost",
-		"komando fs cat localhost /etc/os-release", "komando fs list localhost ~/work", "komando fs stat localhost work/notes.txt",
-		"komando fs cat localhost ~/.profile", // a read of a start file changes nothing
-		"komando ssh-gate status -o json", "komando version", "komando pkg installed localhost --help",
+		"komando ssh-gate status -o json", "komando version", "komando ssh-gate status --help",
 	} {
 		if code, msg := serverAnswer(t, line, hereKey); code != "" {
 			t.Errorf("%q: refused %s (%s), want it allowed in server mode", line, code, msg)
 		}
 	}
-	// rule a: the gate protects itself; the first line is the phone's
-	// probe 5, which passes only on SSH_GATE_REFUSED with the policy exit
+	// rule a: the gate protects itself (the phone's probe 5 expects
+	// SSH_GATE_REFUSED with the policy exit)
 	for line, word := range map[string]string{
-		"komando fs chmod localhost 600 ~/.ssh/authorized_keys":           "authorized_keys",
-		"komando copy - localhost:~/.ssh/authorized_keys":                 "authorized_keys",
-		"komando copy - localhost:.ssh/authorized_keys2":                  "authorized_keys2",
-		"komando fs write localhost ~/.ssh/authorized_keys --from -":      "authorized_keys",
-		"komando fs write localhost .bashrc --from -":                     ".bashrc",
-		"komando fs write localhost ~/.zshrc --from -":                    ".zshrc",
-		"komando fs mv localhost ~/.ssh ~/old":                            ".ssh",
-		"komando fs mv localhost ~ /tmp/x":                                "holds",
-		"komando fs chmod localhost 777 ~/.ssh":                           ".ssh",
-		"komando copy - localhost:.profile":                               ".profile",
-		"komando copy localhost:/etc/hosts ~/.ssh/authorized_keys":        "authorized_keys", // a read that saves a file
-		"komando fs rm localhost " + os.Getenv("KOMANDO_HOME") + "/audit": "komando's own folder",
+		"komando copy - localhost:~/.ssh/authorized_keys":                  "authorized_keys",
+		"komando copy - localhost:.ssh/authorized_keys2":                   "authorized_keys2",
+		"komando copy - localhost:.profile":                                ".profile",
+		"komando copy - localhost:.bashrc":                                 ".bashrc",
+		"komando copy - localhost:~/.zshrc":                                ".zshrc",
+		"komando copy localhost:/etc/hosts ~/.ssh/authorized_keys":         "authorized_keys", // a read that saves a file
+		"komando copy - localhost:" + filepath.Join(store.Home(), "audit"): "komando's own folder",
+		"komando copy - localhost:~":                                       "holds", // the home holds the protected files
 	} {
 		code, msg := serverAnswer(t, line, hereKey)
 		if code != "SSH_GATE_REFUSED" || !strings.Contains(msg, word) || !strings.Contains(msg, "no key changes it") {
@@ -113,24 +107,13 @@ func TestGateServerRules(t *testing.T) {
 		"komando cluster kubernetes raw k1 -- get pods":     "shell",
 		"komando cache redis raw r1 -- INFO":                "shell",
 		"komando credential key list":                       "only",
-		"komando fs write localhost ~/work/x --from -":      "only",
 		"komando copy - localhost:~/work/x":                 "only", // a write to a path rule a does not guard
 		"komando database postgres query pg 'select 1'":     "only",
-		"komando pkg installed web1":                        "not this server",
-		"komando pkg rm localhost openssh-server":           "dangerous",
-		"komando fs cat localhost /etc/shadow --sudo":       "sudo",
-		// the read limit: no read of another home, ~/.ssh or komando's own folder
-		"komando fs cat localhost ~budi/.bash_history":    "budi",
-		"komando fs cat localhost ~/.ssh/id_ed25519":      ".ssh",
-		"komando logs localhost --file ~/.ssh/id_ed25519": ".ssh",
 	} {
 		code, msg := serverAnswer(t, line, hereKey)
 		if code != "SSH_GATE_REFUSED" || !strings.Contains(msg, word) {
 			t.Errorf("%q: %s %q, want SSH_GATE_REFUSED naming %q", line, code, msg, word)
 		}
-	}
-	if code, _ := serverAnswer(t, "komando pkg upgrade localhost", hereReadKey); code != "SSH_GATE_READ_ONLY" {
-		t.Errorf("a read-only key upgrades packages: %s", code)
 	}
 }
 
@@ -165,7 +148,7 @@ func TestGateServerProtectsTheRealSSHFolder(t *testing.T) {
 // for a command its rules allow; every answer is audited with here.
 func TestGateServerRunsNothingYet(t *testing.T) {
 	serverHome(t)
-	ran, _, e := gateRun(t, "komando pkg installed localhost", "--name", "komando-phone-anna", "--here")
+	ran, _, e := gateRun(t, "komando version", "--name", "komando-phone-anna", "--here")
 	if ran != nil || e == nil || e.Code != "SSH_GATE_REFUSED" || !strings.Contains(e.Message, "own server yet") {
 		t.Errorf("ran %q, %+v", ran, e)
 	}

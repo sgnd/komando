@@ -50,7 +50,7 @@ interactive shell use ` + "`komando cluster kubernetes shell NAME POD`" + `.`,
 				return err
 			}
 			if t.host != nil {
-				return out.Usage("on Swarm, run it in the container with `komando docker exec NODE CONTAINER -- ...` on the node that runs the task (`komando cluster swarm raw NAME -- service ps NAME` shows it)")
+				return out.Usage("on Swarm, run it in the container with `komando host ssh exec NODE -- docker exec -i CONTAINER ...` on the node that runs the task (`komando cluster swarm raw NAME -- service ps NAME` shows it)")
 			}
 			inner := strings.Join(args[2:], " ")
 			// the policy sees the command as typed, like `exec` on servers
@@ -182,7 +182,7 @@ Anything can be typed inside, so a protected cluster asks first.`,
 				return err
 			}
 			if t.host != nil {
-				return out.Usage("on Swarm, use `komando docker exec NODE CONTAINER -- sh` on the node that runs the task")
+				return out.Usage("on Swarm, open a shell on the node that runs the task with `komando host ssh shell NODE`, then run `docker exec -it CONTAINER sh` there")
 			}
 			command := args[2:]
 			if len(command) == 0 {

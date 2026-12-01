@@ -484,7 +484,7 @@ func schemaPath(args []string) []string {
 }
 
 // schemaFind is the command `komando schema` describes for args: a path,
-// an alias (fs ls) or a command ID (secret.show, db.user.show) (S-9.8).
+// an alias (ls) or a command ID (secret.show, db.user.show) (S-9.8).
 // nil when there is none.
 func schemaFind(root *cobra.Command, args []string) *cobra.Command {
 	found, rest, err := root.Find(args)

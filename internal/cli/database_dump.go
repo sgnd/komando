@@ -649,7 +649,7 @@ func runTool(cl *call, ctx context.Context, st *store.State, c *store.Conn, h *s
 	}
 	if code == 127 {
 		return out.Errf(out.ExitNotFound, "TOOL_MISSING",
-			fmt.Sprintf("install it on %s (`komando pkg install %s %s`), or name a server that has it with --run-on HOST", h.Name, h.Name, tool.pkg),
+			fmt.Sprintf("install it on %s (`komando host ssh exec %s --sudo -- apt-get install -y %s` on Debian and Ubuntu), or name a server that has it with --run-on HOST", h.Name, h.Name, tool.pkg),
 			"%s is not installed on %s", argv[0], h.Name)
 	}
 	if code != 0 {
@@ -715,7 +715,7 @@ func toolFailed(tool, where string, code int, stderr string, c *store.Conn, dt d
 		major := strings.SplitN(server, ".", 2)[0]
 		hint := fmt.Sprintf("pg_dump %s is older than the server (%s): install postgresql-client-%s where the tool runs, or name a server that has it with --run-on HOST", client, server, major)
 		if where != "local" {
-			hint = fmt.Sprintf("pg_dump %s on %s is older than the server (%s): install postgresql-client-%s there (`komando pkg install %s postgresql-client-%s`; Debian and Ubuntu may need the PostgreSQL apt repository), or name another server with --run-on HOST", client, where, server, major, where, major)
+			hint = fmt.Sprintf("pg_dump %s on %s is older than the server (%s): install postgresql-client-%s there (`komando host ssh exec %s --sudo -- apt-get install -y postgresql-client-%s`; Debian and Ubuntu may need the PostgreSQL apt repository), or name another server with --run-on HOST", client, where, server, major, where, major)
 		}
 		return out.Errf(out.ExitRemote, "TOOL_TOO_OLD", hint, "%s", msg)
 	}

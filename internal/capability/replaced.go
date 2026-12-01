@@ -30,6 +30,15 @@ var (
 	kubeRaw   = []string{"guardCloudLogin", "guardKubePlugin"}
 )
 
+// What `pkg` did that nothing does now, worded once: the Lost texts below and
+// the Breaking line of the changelog use these words (TestPkgLossesAreWordedOnce).
+const (
+	pkgLostChanged    = "the list of what an install or removal changed: read the package manager's own output through `host ssh exec`"
+	pkgLostDependents = "the check of what else a removal takes with it (libssl3 takes openssh-server): `pkg-security` lists `would_remove` for the security updates on apt, and nothing checks a removal"
+	pkgLostDryRun     = "the list of what `--dry-run` would upgrade: `pkg-upgradable`"
+	pkgLostRollout    = "the one-server-at-a-time `--security` rollout with its check before and after and its stop on a change: install through `host ssh exec` one server at a time and read `pkg-security` between steps"
+)
+
 // Why no rule, and what is lost, in the plan's words.
 const (
 	execNoRule  = "read or change today: host ssh exec's rows and refuseEncodedSecret carry it"
@@ -110,13 +119,13 @@ var execReplaced = []Replaced{
 	execPlain("net.http", readLost),
 	execPlain("net.ports", readLost),
 
-	execPlain("pkg.install", ""),
+	execPlain("pkg.install", pkgLostChanged),
 	execPlain("pkg.installed", readLost),
-	execRule("pkg.rm", names("pkg-remove-essential"), names("TestRulePackages")),
+	{Today: "pkg.rm", Rows: execRows, Rules: names("pkg-remove-essential"), Tests: names("TestRulePackages"), Stops: execStops, Lost: pkgLostChanged + "; " + pkgLostDependents},
 	execPlain("pkg.security", ""),
 	execPlain("pkg.update", ""),
-	execPlain("pkg.upgradable", readLost),
-	execRule("pkg.upgrade", names("pkg-implicit-remove"), names("TestRulePkgImplicitRemove")),
+	execPlain("pkg.upgradable", ""),
+	{Today: "pkg.upgrade", Rows: execRows, Rules: names("pkg-implicit-remove"), Tests: names("TestRulePkgImplicitRemove"), Stops: execStops, Lost: pkgLostDryRun + "; " + pkgLostRollout},
 
 	{Today: "reboot", Rows: execRows, Rules: names("power", "power-systemctl", "win-power"),
 		Tests: names("TestCheck", "TestWindowsRules", "TestRulePower"), Stops: execStops,

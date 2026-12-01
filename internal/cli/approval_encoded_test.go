@@ -100,7 +100,7 @@ func TestApprovalEncoded(t *testing.T) {
 		name, line, body string
 		want             []string
 	}{
-		{"no --", "komando fs write web1 /tmp/x " + blob, "", []string{"Encoded data (base64), 80 bytes (about 60 decoded) in the command; it cannot be reviewed here"}},
+		{"no --", "komando copy ./x web1:/tmp/x " + blob, "", []string{"Encoded data (base64), 80 bytes (about 60 decoded) in the command; it cannot be reviewed here"}},
 		{"before the --", "komando host ssh exec web1 --note " + blob + " -- uptime", "", nil},
 		{"two in the command", "komando host ssh exec web1 -- echo " + blob + " > /a; echo " + blob2 + " > /b", "", []string{"Encoded data (base64), 160 bytes (about 120 decoded) in the command; it cannot be reviewed here"}},
 		{"one line of the body", "komando host ssh exec web1 --script ./a.sh", "echo hi\n" + blob + "\n", []string{"Encoded data (base64), 80 bytes (about 60 decoded) in line 2; it cannot be reviewed here"}},

@@ -322,9 +322,7 @@ var menuGroups = []menuGroup{
 
 // menuOutside are the commands in no group of the first screen: for shells,
 // scripts and agents, so a person looks for them by search. `komando
-// --help` keeps them under Setup. docker, fs, logs and pkg leave in
-// v0.19.0 and are in no group either; the screen's search still finds
-// them while they are there.
+// --help` keeps them under Setup.
 var menuOutside = []string{"completion", "guide", "schema", "ssh-gate", "version"}
 
 // helpGroups are the headings of `komando --help`, in the groups' order.

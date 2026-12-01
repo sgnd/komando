@@ -61,13 +61,16 @@ not know? Set `KOMANDO_AGENT=1`.
    `cache redis raw` and `cluster kubernetes raw` are the other way round: they only read
    unless you add `--write`.
    Every command that hands words to another program (`host ssh exec`,
-   `docker exec`, `docker compose`, `docker raw`, `cluster kubernetes exec`,
+   `cluster kubernetes exec`,
    `cluster kubernetes shell`, `cluster kubernetes raw`, `cache redis raw`) takes them only after `--`, and
    komando's own flags go before it. Without `--` it stops with `USAGE`
    and runs nothing.
 3. **Use the command made for the job.**
-   - Files: `komando fs replace TARGET PATH --old '...' --new '...' --backup`,
-     never `sed -i` over `host ssh exec`.
+   - Files: read with `komando host ssh exec TARGET --read-only -- cat PATH`,
+     put a whole file with `komando copy LOCAL TARGET:PATH`, and change a line
+     with a small command that keeps a copy (`sed -i.bak ...`) over `host ssh exec`
+     (it overwrites an older `.bak`, and replaces a link with a plain file unless
+     sed is told to follow links).
    - Databases: query with `komando database KIND query NAME` (KIND is
      postgres, mysql, sqlite, mongodb ...). A backup is
      `komando database KIND backup NAME --to FILE`, and only the human runs it, in their
@@ -84,11 +87,11 @@ not know? Set `KOMANDO_AGENT=1`.
      service with `komando snippet exec svc-status TARGET --var unit=NAME`.
      Restart a server only through `host ssh exec` (`-- systemctl reboot`): the
      power rule stops it with `POLICY_BLOCKED`, so it needs the human.
-   - Patches: `komando pkg upgrade TARGET --security` installs security
-     updates only, one server at a time, checked before and after. It never
-     reboots.
-   - Docker disk space: `komando docker prune TARGET --dry-run` first; it
-     lists what would be removed and how much space that frees.
+   - Patches: `komando snippet exec pkg-security TARGET` lists the security
+     updates and the server's state; install them one server at a time
+     through `host ssh exec`. Never reboot: tell the human.
+   - Docker disk space: `komando snippet exec docker-prune-preview TARGET` first;
+     it lists what would be removed and how much space that frees.
    - Your list in bulk: `komando host ssh edit TARGET --sudo-credential NAME`
      (one approval for every server), `komando host ssh rename OLD NEW` (updates
      every reference; `credential key rename` and `group rename` likewise),
@@ -137,11 +140,12 @@ not know? Set `KOMANDO_AGENT=1`.
 8. **Secrets stay hidden from you.**
    - Passwords, keys and tokens in any output show as `[hidden]` or
      `[credential:NAME]`. That is expected; do not work around it.
-   - To change a line with a hidden value, use
-     `komando fs replace TARGET PATH --old 'DB_PASSWORD=[hidden]' --new 'DB_PASSWORD={{credential:NAME}}'`
-     (`{{credential:NAME}}` becomes the vault value on the server). Text that
-     still holds `[hidden]` is never written (`HIDDEN_VALUE`).
-   - Sending a secret somewhere (that `fs replace`, `--env K=credential:NAME`,
+   - You cannot change a line whose value is hidden: text that still holds
+     `[hidden]` is never written (`HIDDEN_VALUE`) by `copy`, or by `exec` with
+     `--script` or `--stdin-file`; `exec` does not read the words after `--`,
+     so never type `[hidden]` there. Change only the lines you need, and ask
+     the human to set a secret.
+   - Sending a secret somewhere (`--env K=credential:NAME`,
      `komando credential run --env K=credential:NAME -- COMMAND` on this computer,
      a password reference on a new or moved server, conn or VPN) stops with
      `SECRET_DESTINATION`: tell the human which secret goes where, and when
