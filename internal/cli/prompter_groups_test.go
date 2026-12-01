@@ -335,25 +335,3 @@ func TestHelpListsEachGroupInTheMenusOrder(t *testing.T) {
 		}
 	}
 }
-
-// Every row of the menu opens a form (nothing to ask gives a form of no
-// field, and the review comes at once), except the two cloud logins that say
-// they are not built yet: no command with something to ask is left to the
-// line questions, and no form is made for a command that is gone. (The first
-// run of this walk, 2026-12-02, found login aws, login azure, login gcp and
-// logout aws missing from the menu, and nothing else.)
-func TestEveryMenuRowOpensItsForm(t *testing.T) {
-	fillTest(t)
-	s := &screenForms{cl: tcl}
-	rows := 0
-	for _, l := range treeLeaves(tcl) {
-		p := l.Key.Path()
-		rows++
-		if _, ok := s.form(p); !ok && !slices.ContainsFunc(menuNotBuilt, func(nb []string) bool { return slices.Equal(nb, p) }) {
-			t.Errorf("the menu row %q opens no form", strings.Join(p, " "))
-		}
-	}
-	if rows < 300 {
-		t.Fatalf("only %d rows were walked", rows)
-	}
-}

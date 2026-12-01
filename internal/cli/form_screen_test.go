@@ -570,8 +570,9 @@ func TestScreenFormEveryLeafHasAForm(t *testing.T) {
 	var none []string
 	for _, l := range treeLeaves(tcl) {
 		s := &screenForms{cl: tcl}
-		if _, ok := s.form(l.Key.Path()); !ok {
-			none = append(none, strings.Join(l.Key.Path(), " "))
+		p := l.Key.Path()
+		if _, ok := s.form(p); !ok && !slices.ContainsFunc(menuNotBuilt, func(nb []string) bool { return slices.Equal(nb, p) }) {
+			none = append(none, strings.Join(p, " ")) // login gcp and login azure say they are not built yet: no form
 		}
 	}
 	if len(none) > 0 {
