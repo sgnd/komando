@@ -245,13 +245,38 @@ func rawWords(seg string) []string {
 // reads them: a word is placed in the line by these positions, never by a
 // search for its text, which a redirect's word may hold too.
 func rawWordSpans(seg string) [][2]int {
-	var spans [][2]int
+	words, _ := segWordSpans(seg)
+	return words
+}
+
+// redirectWords are the words of seg's redirects with their globs: the
+// file of <, > and the like, a here-string's text, a here-document's word,
+// each where the lexer places it (segWordSpans), never paired with its
+// glob by its text, which a word of the program may hold too.
+func redirectWords(seg string) ([]string, []bool) {
+	_, spans := segWordSpans(seg)
+	var out []string
+	var globs []bool
+	for _, sp := range spans {
+		w, g := shellWordsGlob(seg[sp[0]:sp[1]])
+		out, globs = append(out, w...), append(globs, g...)
+	}
+	return out, globs
+}
+
+// segWordSpans are where seg's words stand (rawWordSpans) and where the
+// words of its redirects do.
+func segWordSpans(seg string) (words, redirects [][2]int) {
 	var q byte
 	start := -1 // where the word being read starts; -1 before one does
 	escaped, skip, quoted := false, false, false
 	end := func(at int) {
-		if !skip && start >= 0 {
-			spans = append(spans, [2]int{start, at})
+		switch {
+		case start < 0:
+		case skip:
+			redirects = append(redirects, [2]int{start, at})
+		default:
+			words = append(words, [2]int{start, at})
 		}
 		start, skip, quoted = -1, false, false
 	}
@@ -291,5 +316,5 @@ func rawWordSpans(seg string) [][2]int {
 		}
 	}
 	end(len(seg))
-	return spans
+	return words, redirects
 }

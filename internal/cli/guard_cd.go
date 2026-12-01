@@ -531,10 +531,9 @@ func ranBodies(raw string) []string {
 		if !h.quoted || h.script || h.body < 1 {
 			continue
 		}
-		// the command with the <<: from the start of its line to the body
-		start := strings.LastIndexByte(raw[:h.body-1], '\n') + 1
+		// the command with the <<: its line, where the lexer read it
 		rest := dropHeredocs(raw[h.end:], false)
-		for _, f := range bodyTargets(raw[start : h.body-1]) {
+		for _, f := range bodyTargets(raw[h.cmd:h.cmdEnd]) {
 			if runsFile(rest, f) {
 				out = append(out, raw[h.body:h.end])
 				break

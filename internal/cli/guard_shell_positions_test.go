@@ -2,6 +2,7 @@ package cli
 
 import (
 	"math/rand"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -88,6 +89,34 @@ func TestGuardPreparedLinePlacesASpanInTheRawLine(t *testing.T) {
 		// the raw line with the word written as sh reads as the line with it written so
 		if got, want := prepareLine(applyEdits(c.raw, p.rawEdits([]textEdit{{at, at + len(c.word), "sh"}}))).text, p.text[:at]+"sh"+p.text[at+len(c.word):]; got != want {
 			t.Errorf("prepareLine(%q) with %q as sh = %q, want %q", c.raw, c.word, got, want)
+		}
+	}
+}
+
+// The guard finds what it checks where the lexer read it, not by a search
+// for its text: the line of commands that writes a here-document a later
+// command runs (a quoted line break, or a second here-document on that
+// line, before the body), a redirect's word beside a program word of the
+// same text, and a function defined with blanks before its ( ).
+func TestGuardFindsByThePlaceNotByTheText(t *testing.T) {
+	home, repo := shellHome(t)
+	writeSecretFile(t, filepath.Join(home, ".ssh", "id_ed25519"))
+	for line, refused := range map[string]bool{
+		"cat > \"a\nb.sh\" <<'E'\nrm -rf ~/.ssh\nE\nbash \"a\nb.sh\"":              true,
+		"cat > x.sh <<'E'; cat > y.sh <<'F'\nls\nE\nrm -rf ~/.ssh\nF\nbash y.sh":   true,
+		"cat > x.sh <<'E' && cat > y.sh <<'F'\nls\nE\nrm -rf ~/.ssh\nF\nbash y.sh": true,
+		"cat > x.sh <<'E'; cat > y.sh <<'F'\nls\nE\nls -la\nF\nbash y.sh":          false,
+		"< ~/.komand?/state.json grep -v '~/.komand?/state.json'":                  true,
+		"< notes.txt grep -v 'notes.txt'":                                          false,
+		"f () { komando list; }; HOME=/tmp/x f":                                    true,
+		"f ( ) { komando list; }; HOME=/tmp/x f":                                   true,
+		"function  f { komando list; }; HOME=/tmp/x f":                             true,
+		"eval 'f () { komando list; }'; HOME=/tmp/x f":                             true,
+		"f () { go test ./...; }; HOME=/tmp/x f":                                   false,
+	} {
+		d := checkTool(tcl, "Bash", map[string]any{"command": line}, home, repo)
+		if d.Deny != refused {
+			t.Errorf("%q: refused %v, want %v (%s)", line, d.Deny, refused, d.Reason)
 		}
 	}
 }

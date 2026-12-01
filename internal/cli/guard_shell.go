@@ -235,10 +235,11 @@ func (p preparedLine) rawEdits(edits []textEdit) []textEdit {
 
 // heredoc is a here-document of a shell line: its body is line[body:end],
 // quoted says its word is quoted (the shell expands nothing in it), and
-// script that a shell reads the body as its script.
+// script that a shell reads the body as its script. line[cmd:cmdEnd] is
+// the line of commands that holds its <<, as the lexer read it.
 type heredoc struct {
-	body, end      int
-	quoted, script bool
+	body, end, cmd, cmdEnd int
+	quoted, script         bool
 }
 
 // dropHeredocs is line without the bodies of its here-documents that are
@@ -442,7 +443,7 @@ func heredocAt(line string, i, lineStart int) (heredoc, string, int) {
 	w := line[j:k]
 	segs := splitShell(line[lineStart:i])
 	prog, _ := program(shellWords(segs[len(segs)-1]))
-	h := heredoc{quoted: strings.ContainsAny(w, `'"\`), script: isShell(filepath.Base(prog))}
+	h := heredoc{cmd: lineStart, quoted: strings.ContainsAny(w, `'"\`), script: isShell(filepath.Base(prog))}
 	return h, strings.NewReplacer(`'`, "", `"`, "", `\`, "").Replace(w), k
 }
 
@@ -451,8 +452,9 @@ func heredocAt(line string, i, lineStart int) (heredoc, string, int) {
 // ends their line; and where the line goes on after the last body.
 func endHeredocs(line string, pos int, pending []heredoc, words []string) ([]heredoc, int) {
 	var out []heredoc
+	cmdEnd := pos - 1 // the line break that ends the line of the <<s
 	for n, h := range pending {
-		h.body, h.end = pos, len(line)
+		h.body, h.end, h.cmdEnd = pos, len(line), cmdEnd
 		for pos < len(line) {
 			lineEnd := len(line)
 			if k := strings.IndexByte(line[pos:], '\n'); k >= 0 {
@@ -541,7 +543,7 @@ func checkSimple(cl *call, rline, seg string, vars lineVars, home, cwd string, d
 	}
 	// the files the shell opens for the redirects, for every program:
 	// komando reads the files its own words name itself, not those
-	tw, tg := redirectWords(rseg, words)
+	tw, tg := redirectWords(rseg)
 	if d := checkReadWords(cl, base, tw, tg, nil, vars, home, cwd); d.Deny {
 		return cwd, d
 	}

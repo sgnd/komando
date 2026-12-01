@@ -467,8 +467,23 @@ func runsKomandoItself(rline, prog string, args []string) bool {
 	if slices.ContainsFunc(args, komandoRunWord.MatchString) {
 		return true
 	}
-	return prog != "" && (strings.Contains(rline, prog+"()") || strings.Contains(rline, "function "+prog)) && komandoWordInLine(rline)
+	return prog != "" && definesFunction(rline, prog) && komandoWordInLine(rline)
 }
+
+// definesFunction says whether line may define a function named name, as
+// the shell reads one: name ( ) with any blanks, or function name. It
+// reads the whole line, quotes too: there eval may define it, and a copy
+// that defines nothing only makes the check refuse more.
+func definesFunction(line, name string) bool {
+	for _, m := range functionDef.FindAllStringSubmatch(line, -1) {
+		if m[1] == name || m[2] == name {
+			return true
+		}
+	}
+	return false
+}
+
+var functionDef = regexp.MustCompile(`([^\s;&|()<>'"` + "`" + `]+)[ \t]*\([ \t]*\)|\bfunction[ \t]+([^\s;&|()<>'"{` + "`" + `]+)`)
 
 // komandoRunWord finds komando as a word of its own in a line, also inside
 // the quotes of sh -c or in a function: the line may run it there. A path
