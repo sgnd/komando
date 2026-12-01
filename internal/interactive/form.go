@@ -33,11 +33,23 @@ type Field struct {
 	// with these answers (the SQL of a query, unless a file gives it)
 	Needed func(Answers) bool
 
+	// Empty, when set, is what the field says while its list has no row at
+	// all: nothing of its kind is saved yet. The list is then not drawn.
+	Empty *Empty
+
 	// Check is why an answer is refused; "" takes it.
 	Check func(a Answers, v string) string
 	// Clean takes a password out of a pasted address (user:password@);
 	// found says one was there. The screen never draws it.
 	Clean func(v string) (clean string, found bool)
+}
+
+// Empty is the answer of a list that has nothing to pick: one line that
+// says so, and the command that adds one (Enter opens its form). With no
+// Path there is no way to offer: the line is all, and Esc goes back.
+type Empty struct {
+	Text string   // "No servers yet. Enter adds one (komando host ssh add)."
+	Path []string // the command that adds one: host ssh add
 }
 
 // Form asks a command's fields one after another: the required ones
@@ -53,6 +65,7 @@ type Form struct {
 	taken   map[string]string // answers picked from a list, by key
 	lists   map[string]*List  // the list of a field, made when it is entered
 	more    *List             // the more-options step, while on it
+	nothing *Empty            // the offer of the field being filled, when its list has no row
 	help    bool              // ? shows the help line of the field; ? again hides it
 	problem string            // why the last Enter did not go on
 	notice  string            // said once, on the next screen
@@ -100,6 +113,9 @@ func (f *Form) Text() string { return f.text[f.Field().Key] }
 // that have a value.
 func (f *Form) Key(k term.Key) (Result, Answers) {
 	f.notice = ""
+	if f.nothing != nil {
+		return f.nothingKey(k)
+	}
 	switch k.Kind {
 	case term.KeyInterrupt:
 		return Quit, nil
@@ -133,6 +149,38 @@ func (f *Form) Key(k term.Key) (Result, Answers) {
 		return Stay, nil
 	}
 	return f.textKey(k)
+}
+
+// nothingKey is a key on the offer of a list with nothing to pick: Enter asks
+// for the add form, Esc goes back, Shift-Tab and Up go to the field before, Tab
+// skips a field that is not needed (a command that may run without it).
+func (f *Form) nothingKey(k term.Key) (Result, Answers) {
+	switch k.Kind {
+	case term.KeyInterrupt:
+		return Quit, nil
+	case term.KeyEnter:
+		if f.nothing.Path != nil {
+			return Switch, nil
+		}
+	case term.KeyEsc:
+		return f.escBack(), nil
+	case term.KeyBackTab, term.KeyUp:
+		f.back()
+	case term.KeyTab, term.KeyDown:
+		if !f.needs(f.cur) {
+			return f.step(1)
+		}
+	}
+	return Stay, nil
+}
+
+// SwitchTo is the command whose form the person asked for on an offer: the
+// words that add one. nil when no offer is open.
+func (f *Form) SwitchTo() []string {
+	if f.nothing == nil {
+		return nil
+	}
+	return f.nothing.Path
 }
 
 // textKey edits a typed field.
@@ -212,7 +260,7 @@ func (f *Form) step(d int) (Result, Answers) {
 	if f.more != nil {
 		return Stay, nil
 	}
-	f.help, f.problem = false, ""
+	f.help, f.problem, f.nothing = false, "", nil
 	for i := f.cur + d; i >= 0 && i < len(f.fields); i += d {
 		if f.shown(i) {
 			f.enter(i)
@@ -301,6 +349,11 @@ func (f *Form) enter(i int) {
 	}
 	a := f.answers(i)
 	rows := x.Rows(a)
+	if x.Empty != nil && len(rows) == 0 {
+		f.nothing = x.Empty
+		delete(f.lists, x.Key)
+		return
+	}
 	want := f.taken[x.Key]
 	if want == "" && x.Default != nil {
 		want = x.Default(a)
@@ -361,7 +414,7 @@ func (f *Form) finish() (Result, Answers) {
 
 // list is the list of the field being filled; nil for a typed field.
 func (f *Form) list() *List {
-	if f.more != nil || f.Field().Rows == nil {
+	if f.more != nil || f.nothing != nil || f.Field().Rows == nil {
 		return nil
 	}
 	return f.lists[f.Field().Key]

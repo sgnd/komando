@@ -48,11 +48,12 @@ func (r Row) words() string {
 type Result int
 
 const (
-	Stay  Result = iota // nothing ends: draw again
-	Take                // a value was taken
-	Back                // Esc on an empty search: one level back
-	Leave               // q on an empty search: the whole menu closes, nothing runs
-	Quit                // Ctrl-C: nothing runs
+	Stay   Result = iota // nothing ends: draw again
+	Take                 // a value was taken
+	Back                 // Esc on an empty search: one level back
+	Leave                // q on an empty search: the whole menu closes, nothing runs
+	Quit                 // Ctrl-C: nothing runs
+	Switch               // a form asks to go to another command (Form.SwitchTo)
 )
 
 // MaxRows is how many rows a list shows at once, as the line prompts do

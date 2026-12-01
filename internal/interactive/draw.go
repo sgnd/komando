@@ -426,6 +426,20 @@ func (f *Form) activeLines(s Style, w int) []string {
 	if f.more != nil {
 		return Draw(f.more, s)
 	}
+	if f.nothing != nil { // nothing of its kind is saved: say so, and offer the way out
+		keys := []string{"Esc back", "Ctrl-C quit"}
+		if !f.needs(f.cur) {
+			keys = append([]string{"Tab skip"}, keys...)
+		}
+		if f.nothing.Path != nil {
+			keys = append([]string{"Enter add one"}, keys...)
+		}
+		var lines []string
+		for _, line := range wrap(f.nothing.Text, w) {
+			lines = append(lines, line)
+		}
+		return append(lines, keyLine(w, keys...))
+	}
 	if l := f.list(); l != nil {
 		problem := problemLines(f.problem, w)
 		if len(problem) > 0 && f.h > 0 { // the rows give way to the refusal, whole

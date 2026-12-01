@@ -74,11 +74,7 @@ func Build(t Terminal, leaves []capability.Leaf, o Options) ([]string, error) {
 	defer s.f.clear()
 	s.w, s.h = t.Size()
 	if o.Path != nil && o.Form != nil {
-		spec, ok := o.Form(o.Path)
-		if !ok {
-			return o.Path, nil
-		}
-		words, err := s.fill(spec)
+		words, err := s.open(o.Form, o.Path)
 		if errors.Is(err, errBack) {
 			return nil, ErrQuit
 		}
@@ -97,11 +93,7 @@ func Build(t Terminal, leaves []capability.Leaf, o Options) ([]string, error) {
 			if o.Form == nil {
 				return path, nil
 			}
-			spec, ok := o.Form(path)
-			if !ok {
-				return path, nil
-			}
-			words, err := s.fill(spec)
+			words, err := s.open(o.Form, path)
 			s.fit = func() { m.Resize(s.w, s.h) }
 			s.fit()
 			if errors.Is(err, errBack) {
@@ -115,6 +107,29 @@ func Build(t Terminal, leaves []capability.Leaf, o Options) ([]string, error) {
 		}
 	}
 }
+
+// open is the form of the command at path, filled in; a form that offers
+// another command's (a list with nothing to pick offers adding one) goes on
+// with that command's form. A command with no form gives its words.
+func (s *session) open(form func([]string) (FormSpec, bool), path []string) ([]string, error) {
+	for {
+		spec, ok := form(path)
+		if !ok {
+			return path, nil
+		}
+		words, err := s.fill(spec)
+		var sw errSwitch
+		if !errors.As(err, &sw) {
+			return words, err
+		}
+		path = sw.path
+	}
+}
+
+// errSwitch: the form asked to go on with the form of another command.
+type errSwitch struct{ path []string }
+
+func (e errSwitch) Error() string { return "switch to " + strings.Join(e.path, " ") }
 
 // errBack: Esc on the form's first field, or on the review of a command
 // with nothing to ask: back to the menu.
@@ -183,6 +198,8 @@ func (s *session) fill(spec FormSpec) ([]string, error) {
 				return nil, errBack
 			case Quit, Leave:
 				return nil, ErrStop
+			case Switch:
+				return nil, errSwitch{path: form.SwitchTo()}
 			}
 		}
 		line := spec.Line(a)
