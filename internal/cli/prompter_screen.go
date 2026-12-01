@@ -152,13 +152,16 @@ var screenBanner = []string{"komando", "One safe command line for servers and da
 var screenMin = kitterm.ScreenOptions{MinWidth: 60, MinHeight: 12, Idle: promptIdle}
 
 // interactiveStart shows the menu of commands to a person who typed
-// komando alone, when the start rule says yes, and returns the words of
-// the command they took. No words and no error: no screen, go on with args
-// as they are (the rule said no, or this terminal cannot carry the screen).
-// An error is the end of the run: Ctrl-C, an idle screen or a closed
-// terminal cancel; Esc at the top leaves quietly (fillDone with code 0).
+// komando alone, when the start rule says yes, then the form of the
+// command they took and the review of its line, and returns the words of
+// that line. No words and no error: no screen, go on with args as they
+// are (the rule said no, or this terminal cannot carry the screen). An
+// error is the end of the run: Ctrl-C, an idle screen or a closed terminal
+// cancel; Esc at the top leaves quietly (fillDone with code 0). An add
+// form's lines (the add, then the test) run here once the screen is gone,
+// as promptAdd runs them, and end with fillDone.
 func interactiveStart(cl *call, args []string) ([]string, error) {
-	cl.askedScreen = false
+	cl.askedScreen, cl.screenReviewed = false, false
 	in, file := cl.stdin.(*os.File)
 	if len(args) != 0 || !file || !screenGate(interactiveEnabled(), cl.terminal, stdoutIsTerminal(cl), cl.caller().Kind == engine.Person,
 		cl.getenv("CI"), cl.getenv("TERM"), outputFlag(cl), runtime.GOOS == "windows", args) {
@@ -172,7 +175,9 @@ func interactiveStart(cl *call, args []string) ([]string, error) {
 		return nil, nil // this terminal cannot carry it: today's output
 	}
 	defer restore()
-	words, err := interactive.Build(scr, interactiveLeaves(cl), interactive.Options{Color: colorOK(cl), Banner: screenBanner, Text: interactiveText(cl), Groups: screenGroups(), Outside: menuOutside})
+	forms := &screenForms{cl: cl}
+	words, err := interactive.Build(scr, interactiveLeaves(cl), interactive.Options{Color: colorOK(cl), Banner: screenBanner,
+		Text: interactiveText(cl), Groups: screenGroups(), Outside: menuOutside, Form: interactiveForm(forms)})
 	restore()
 	switch {
 	case err == nil:
@@ -184,9 +189,19 @@ func interactiveStart(cl *call, args []string) ([]string, error) {
 		return nil, errPromptCancel
 	}
 	cl.askedScreen = true
+	cl.screenReviewed = forms.reviewed(words)
+	if add := forms.add; add != nil && cl.screenReviewed {
+		return nil, promptAddRun(cl, add.st, add.sp, add.a, add.cmds, true)
+	}
 	cl.args = append([]string{cl.args[0]}, words...) // what the audit and the approval window name
-	fmt.Fprintln(promptW(cl), "$ komando "+out.MaskSecrets(strings.Join(words, " ")))
+	fmt.Fprintln(promptW(cl), "$ komando "+screenShown(words))
 	return words, nil
+}
+
+// interactiveForm is the form of each command for the menu: its own
+// fields (prompter_screen_form.go). Tests stand in for it.
+var interactiveForm = func(s *screenForms) func(path []string) (interactive.FormSpec, bool) {
+	return s.form
 }
 
 // treeLeaves are the built leaves of the capability table that the

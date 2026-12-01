@@ -60,30 +60,43 @@ func promptAdd(st *store.State, cmd *cobra.Command) error {
 		}
 		a[q.key] = v
 	}
-	cmds := formBuild(st, sp, a)
+	return promptAddRun(cl, st, sp, a, formBuild(st, sp, a), false)
+}
+
+// promptAddRun shows an add form's lines, asks Run it? and runs them here,
+// each as a komando command of its own. reviewed: the person saw the lines
+// on the interactive screen's review and pressed Enter there, which is the
+// yes to Run it?. It ends with fillDone and the exit code (or a cancel).
+func promptAddRun(cl *call, st *store.State, sp formSpec, a formAnswers, cmds [][]string, reviewed bool) error {
 	for _, c := range cmds {
-		fmt.Fprintln(promptW(cl), "$ komando "+pickCommandLine(c))
+		fmt.Fprintln(promptW(cl), "$ komando "+screenShown(c))
 	}
-	for _, n := range formNotes(st, sp, a) {
-		promptProblem(cl, n)
+	if !reviewed { // the review showed them
+		for _, n := range formNotes(st, sp, a) {
+			promptProblem(cl, n)
+		}
 	}
 	self, err := os.Executable()
 	if err != nil {
 		return err
 	}
-	for {
+	cl.promptConfirmed = ""
+	if reviewed {
+		cl.promptConfirmed = screenYes
+	}
+	for cl.promptConfirmed == "" {
 		v, err := askRun(cl)
 		if err != nil {
 			return err
 		}
-		if v == "n" {
+		switch v {
+		case "n":
 			return promptNo()
-		}
-		if v == "y" {
+		case "y":
 			cl.promptConfirmed = "Run it?"
-			break
+		default:
+			_, _ = pickRunOne(cl, self, formDry(cmds))
 		}
-		_, _ = pickRunOne(cl, self, formDry(cmds))
 	}
 	code, reason, err := formRunSpec(cl, self, st, sp, a, cmds)
 	if err != nil {

@@ -196,6 +196,11 @@ func keys(ks ...term.KeyKind) []term.Key {
 func useScreen(t *testing.T, s *screenStub) *bytes.Buffer {
 	t.Helper()
 	oldOn, oldTTY, oldOpen, oldLeaves, oldText := interactiveEnabled, stdoutIsTerminal, openScreen, interactiveLeaves, interactiveText
+	oldForm := interactiveForm
+	// the menu's tests take the command's words: no form (prompter_screen_form_test.go has the forms)
+	interactiveForm = func(*screenForms) func([]string) (interactive.FormSpec, bool) {
+		return func([]string) (interactive.FormSpec, bool) { return interactive.FormSpec{}, false }
+	}
 	oldTerm, oldIn, oldErr, oldW := tcl.terminal, tcl.stdin, tcl.out.Err, tcl.out.W
 	oldArgs := tcl.args
 	var errBuf bytes.Buffer
@@ -222,6 +227,8 @@ func useScreen(t *testing.T, s *screenStub) *bytes.Buffer {
 	tcl.args = []string{"komando"}
 	t.Cleanup(func() {
 		interactiveEnabled, stdoutIsTerminal, openScreen, interactiveLeaves, interactiveText = oldOn, oldTTY, oldOpen, oldLeaves, oldText
+		interactiveForm = oldForm
+		tcl.screenReviewed = false
 		tcl.terminal, tcl.stdin, tcl.out.Err, tcl.out.W = oldTerm, oldIn, oldErr, oldW
 		tcl.io.Terminal = oldIOTerm
 		tcl.args = oldArgs

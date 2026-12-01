@@ -24,6 +24,10 @@ type Field struct {
 	Default func(Answers) string // what an empty Enter takes; nil: nothing
 	Rows    func(Answers) []Row  // the list it is picked from; nil: typed
 	Show    func(Answers) bool   // asked only while true; nil: always
+	// Needed makes an empty answer wrong while it says true, as Required
+	// does always: an optional argument the command cannot do without
+	// with these answers (the SQL of a query, unless a file gives it)
+	Needed func(Answers) bool
 
 	// Check is why an answer is refused; "" takes it.
 	Check func(a Answers, v string) string
@@ -48,6 +52,7 @@ type Form struct {
 	help    bool
 	problem string // why the last Enter did not go on
 	notice  string // said once, on the next screen
+	w, h    int    // the window, once Resize said it; 0: not known
 }
 
 // NewForm is a form on its first field.
@@ -158,7 +163,7 @@ func (f *Form) textKey(k term.Key) (Result, Answers) {
 			t = x.Default(f.answers(f.cur))
 			f.text[key] = t
 		}
-		if t == "" && x.Required {
+		if t == "" && f.needs(f.cur) {
 			f.problem = "an answer is needed here"
 			return Stay, nil
 		}
@@ -227,6 +232,39 @@ func (f *Form) back() {
 	f.step(-1)
 }
 
+// needs says whether field i must have an answer with the answers before it.
+func (f *Form) needs(i int) bool {
+	x := f.fields[i]
+	return x.Required || x.Needed != nil && x.Needed(f.answers(i))
+}
+
+// Resize fits the form's lists to a window of width columns and height
+// rows: the line of the command's words is above them.
+func (f *Form) Resize(width, height int) {
+	f.w, f.h = width, height
+	for _, l := range f.lists {
+		f.fit(l)
+	}
+	if f.more != nil {
+		f.fit(f.more)
+	}
+}
+
+func (f *Form) fit(l *List) {
+	if f.h > 0 {
+		l.Resize(f.w, f.h-1)
+	}
+}
+
+// Reopen goes back into the form from the review, every answer kept, on
+// its last shown field; problem, when set, says why.
+func (f *Form) Reopen(problem string) {
+	f.more = nil
+	f.cur = len(f.fields)
+	f.step(-1)
+	f.problem = problem
+}
+
 // shown says whether field i is asked with the answers before it.
 func (f *Form) shown(i int) bool {
 	x := f.fields[i]
@@ -248,6 +286,7 @@ func (f *Form) enter(i int) {
 		want = x.Default(a)
 	}
 	l := NewList(x.Ask, x.Help, rows, x.Free)
+	f.fit(l)
 	for j, r := range rows {
 		if r.Value == want && want != "" {
 			l.move(j, len(rows))
@@ -282,13 +321,14 @@ func (f *Form) offerMore() {
 		{Value: "review", Label: "review now", Detail: "see the command before it runs"},
 		{Value: "more", Label: "more options", Detail: optionNames(f.rest)},
 	}, false)
+	f.fit(f.more)
 }
 
 // finish ends the form, unless a shown required field has no answer:
 // then it goes back to that field.
 func (f *Form) finish() (Result, Answers) {
 	for i, x := range f.fields {
-		if x.Required && f.shown(i) && f.value(x) == "" {
+		if f.needs(i) && f.shown(i) && f.value(x) == "" {
 			f.more = nil
 			f.enter(i)
 			f.problem = "an answer is needed here"
@@ -320,4 +360,26 @@ func optionNames(fields []Field) string {
 // other control characters go.
 func oneLine(s string) string {
 	return term.CleanText(strings.NewReplacer("\r\n", " ", "\n", " ", "\r", " ", "\t", " ").Replace(s))
+}
+
+// FormSpec is the form of one command, as internal/cli makes it: its
+// title (the command's words), its fields, and how the answers become the
+// line. A command with nothing to ask has no fields: its review comes
+// at once.
+type FormSpec struct {
+	Title  string
+	Fields []Field
+	Line   func(Answers) Line
+}
+
+// Line is what a form's answers make. Words is the command line that runs,
+// the words after komando; Shown is each line as the review prints it
+// (quoted, secrets masked: an add form shows the add, then the test);
+// Tier says in words what running it does. Problem, when set, is why the
+// answers make no line: the form stays open and says it.
+type Line struct {
+	Words   []string
+	Shown   []string
+	Tier    string
+	Problem string
 }

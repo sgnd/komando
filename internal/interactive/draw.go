@@ -387,18 +387,25 @@ func DrawForm(f *Form, s Style) []string {
 	return append(lines, keyLine(w, "Enter next", esc, "Tab skip", "? help", "Ctrl-C quit"))
 }
 
-// DrawReview is the review as lines: the question, the whole line with a
-// $ first, then its keys. A line wider than the window wraps; no part of
-// it is cut, so what runs is what was shown.
+// DrawReview is the review as lines: the question, each whole line with a
+// $ first, what running it does in words, then its keys. A line wider than
+// the window wraps; no part of it is cut, so what runs is what was shown.
 func DrawReview(r *Review, s Style) []string {
 	w := min(s.Width, maxWidth)
 	lines := []string{"Run this?"}
-	for i, part := range hardWrap("komando "+r.line, max(1, w-4)) {
-		prefix := "    "
-		if i == 0 {
-			prefix = "  $ "
+	for _, line := range r.lines {
+		for i, part := range hardWrap("komando "+line, max(1, w-4)) {
+			prefix := "    "
+			if i == 0 {
+				prefix = "  $ "
+			}
+			lines = append(lines, prefix+part)
 		}
-		lines = append(lines, prefix+part)
+	}
+	for _, t := range wrap(r.tier, w-2) {
+		if t != "" {
+			lines = append(lines, "  "+t)
+		}
 	}
 	return append(lines, keyLine(w, "Enter run", "Esc back to the form", "Ctrl-C quit"))
 }

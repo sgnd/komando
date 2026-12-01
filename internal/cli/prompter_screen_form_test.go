@@ -1,0 +1,406 @@
+package cli
+
+import (
+	"go/ast"
+	"go/parser"
+	"go/token"
+	"io"
+	"os"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/sgnd/komando/internal/capability"
+	"github.com/sgnd/komando/internal/cli/kit/term"
+	"github.com/sgnd/komando/internal/interactive"
+)
+
+// screenFormOf is the form the menu opens for path, on fillTest's
+// inventory.
+func screenFormOf(t *testing.T, path ...string) (interactive.FormSpec, *screenForms) {
+	t.Helper()
+	s := &screenForms{cl: tcl}
+	spec, ok := s.form(path)
+	if !ok {
+		t.Fatalf("%s has no form", strings.Join(path, " "))
+	}
+	return spec, s
+}
+
+func fieldKeys(spec interactive.FormSpec) []string {
+	var keys []string
+	for _, f := range spec.Fields {
+		keys = append(keys, f.Key)
+	}
+	return keys
+}
+
+func fieldOf(t *testing.T, spec interactive.FormSpec, key string) interactive.Field {
+	t.Helper()
+	for _, f := range spec.Fields {
+		if f.Key == key {
+			return f
+		}
+	}
+	t.Fatalf("%s has no field %s: %q", spec.Title, key, fieldKeys(spec))
+	return interactive.Field{}
+}
+
+// The form of a command is made from the command: its arguments first,
+// required, the target picked from the saved names, its flags after them;
+// the line its answers make is the command's own line, shown on the review
+// as komando prints it, with what running it does in words.
+func TestScreenFormFromTheCommand(t *testing.T) {
+	fillTest(t)
+	spec, s := screenFormOf(t, "database", "postgres", "query")
+	if spec.Title != "komando database postgres query" {
+		t.Errorf("title %q", spec.Title)
+	}
+	db := fieldOf(t, spec, "arg0")
+	if !db.Required || db.Rows == nil {
+		t.Fatalf("the database is not a required pick list: %+v", db)
+	}
+	var names []string
+	for _, r := range db.Rows(interactive.Answers{}) {
+		names = append(names, r.Value)
+	}
+	if !slices.Equal(names, []string{"app-db"}) {
+		t.Errorf("the database list is %q, want the saved one", names)
+	}
+	sql := fieldOf(t, spec, "arg1")
+	if sql.Required || sql.Needed == nil || !sql.Needed(interactive.Answers{}) || sql.Needed(interactive.Answers{"flag:file": "q.sql"}) {
+		t.Errorf("the SQL is not needed exactly while no file gives it")
+	}
+	line := spec.Line(interactive.Answers{"arg0": "app-db", "arg1": "select 1"})
+	if line.Problem != "" {
+		t.Fatal(line.Problem)
+	}
+	if want := []string{"database", "postgres", "query", "app-db", "select 1"}; !slices.Equal(line.Words, want) {
+		t.Errorf("words %q, want %q", line.Words, want)
+	}
+	if want := []string{"database postgres query app-db 'select 1'"}; !slices.Equal(line.Shown, want) {
+		t.Errorf("shown %q, want %q", line.Shown, want)
+	}
+	if line.Tier == "" {
+		t.Error("the review does not say what running it does")
+	}
+	if !s.reviewed(line.Words) {
+		t.Error("the line built is not the one the review showed")
+	}
+	if s.add != nil {
+		t.Error("a command's own form counts as an add form")
+	}
+}
+
+// A choice that belongs to the command (an enum) is a pick list of its
+// values; a switch is a pick of No and Yes.
+func TestScreenFormChoicesArePickLists(t *testing.T) {
+	fillTest(t)
+	for _, c := range []struct {
+		path []string
+		key  string
+		want []string
+	}{
+		{[]string{"host", "ssh", "exec"}, "arg0", []string{"web1", "prod1"}},
+	} {
+		spec, _ := screenFormOf(t, c.path...)
+		f := fieldOf(t, spec, c.key)
+		if f.Rows == nil {
+			t.Fatalf("%s %s is typed, want a pick list", strings.Join(c.path, " "), c.key)
+		}
+		var got []string
+		for _, r := range f.Rows(interactive.Answers{}) {
+			got = append(got, r.Value)
+		}
+		for _, w := range c.want {
+			if !slices.Contains(got, w) {
+				t.Errorf("%s %s offers %q, want %s among them", strings.Join(c.path, " "), c.key, got, w)
+			}
+		}
+	}
+	// every enum option of every leaf with a form is a pick list
+	for _, l := range treeLeaves(tcl) {
+		spec, ok := (&screenForms{cl: tcl}).form(l.Key.Path())
+		if !ok {
+			continue
+		}
+		for _, f := range spec.Fields {
+			name, isFlag := strings.CutPrefix(f.Key, "flag:")
+			if o, has := l.Option(name); isFlag && has && o.Kind == capability.Enum && f.Rows == nil {
+				t.Errorf("%s --%s is an enum and typed", strings.Join(l.Key.Path(), " "), name)
+			}
+		}
+	}
+}
+
+// A sensitive option, or one komando makes, is never a field of any form,
+// and no form ever has a field for an approval flag or the output format.
+func TestScreenFormNoSecretField(t *testing.T) {
+	fillTest(t)
+	leaf := capability.Leaf{Options: []capability.Option{{Name: "token", Sensitive: true}, {Name: "psk", Generated: true}, {Name: "user"}}}
+	if !screenSecret(leaf, "flag:token") || !screenSecret(leaf, "flag:psk") || screenSecret(leaf, "flag:user") || screenSecret(leaf, "arg0") {
+		t.Fatal("screenSecret does not tell a secret from the rest")
+	}
+	never := append(slices.Clone(formNeverFlags), "password")
+	for _, l := range treeLeaves(tcl) {
+		spec, ok := (&screenForms{cl: tcl}).form(l.Key.Path())
+		if !ok {
+			continue
+		}
+		for _, f := range spec.Fields {
+			name, isFlag := strings.CutPrefix(f.Key, "flag:")
+			if !isFlag {
+				continue
+			}
+			if slices.Contains(never, name) {
+				t.Errorf("%s asks --%s", strings.Join(l.Key.Path(), " "), name)
+			}
+			if o, has := l.Option(name); has && (o.Sensitive || o.Generated) {
+				t.Errorf("%s asks the secret --%s", strings.Join(l.Key.Path(), " "), name)
+			}
+		}
+	}
+}
+
+// A picked or typed value never becomes a flag (Audit I-1): an argument
+// that starts with - makes no line, a flag's value stays inside its
+// --name=value word, and no built line carries an approval flag.
+func TestScreenFormValueNeverAFlag(t *testing.T) {
+	fillTest(t)
+	spec, s := screenFormOf(t, "database", "postgres", "query")
+	for _, bad := range []string{"--allow-dangerous", "--yes", "-y", "--reveal"} {
+		line := spec.Line(interactive.Answers{"arg0": bad, "arg1": "select 1"})
+		if line.Problem == "" || line.Words != nil {
+			t.Errorf("database %q: line %q, want a problem", bad, line.Words)
+		}
+		if s.reviewed([]string{"database", "postgres", "query", bad, "select 1"}) {
+			t.Errorf("database %q: counted as reviewed", bad)
+		}
+		line = spec.Line(interactive.Answers{"arg0": "app-db", "arg1": "select 1", "flag:file": bad})
+		if line.Problem == "" && slices.ContainsFunc(line.Words, func(w string) bool { return w == bad }) {
+			t.Errorf("--file %q became a word of its own: %q", bad, line.Words)
+		}
+	}
+	for _, words := range [][]string{
+		{"database", "postgres", "query", "app-db", "--yes"},
+		{"database", "postgres", "query", "app-db", "--allow-dangerous=true"},
+		{"database", "postgres", "query", "app-db", "-y"},
+		{"--reveal", "credential", "show", "x"},
+	} {
+		if screenFlagProblem(words) == "" {
+			t.Errorf("%q passes", words)
+		}
+	}
+	// after -- the words are the remote command's: -y there is its own
+	if p := screenFlagProblem([]string{"host", "ssh", "exec", "web1", "--", "apt-get", "-y", "install", "htop"}); p != "" {
+		t.Errorf("a remote command's -y refused: %s", p)
+	}
+}
+
+// Every command the menu offers gets a form, or says it has none, and the
+// answers a person would give (a default, the first row, a short word)
+// make a line its own command parses.
+func TestScreenFormEveryLeafBuildsALine(t *testing.T) {
+	fillTest(t)
+	tries := []string{"web1", "1", "30s", "credential:x", "x"}
+	made := 0
+	for _, l := range treeLeaves(tcl) {
+		path := l.Key.Path()
+		s := &screenForms{cl: tcl}
+		spec, ok := s.form(path)
+		if !ok {
+			continue
+		}
+		made++
+		a := interactive.Answers{}
+		for _, f := range spec.Fields {
+			if f.Show != nil && !f.Show(a) || !f.Required && (f.Needed == nil || !f.Needed(a)) {
+				continue
+			}
+			v := ""
+			if f.Default != nil {
+				v = f.Default(a)
+			}
+			if v == "" && f.Rows != nil {
+				for _, r := range f.Rows(a) {
+					if r.Value != "" {
+						v = r.Value
+						break
+					}
+				}
+			}
+			for _, try := range tries {
+				if v != "" {
+					break
+				}
+				if f.Check == nil || f.Check(a, try) == "" {
+					v = try
+				}
+			}
+			if v == "" {
+				t.Logf("%s: no answer for %s", strings.Join(path, " "), f.Key)
+				continue
+			}
+			a[f.Key] = v
+		}
+		line := spec.Line(a)
+		if line.Problem != "" {
+			t.Errorf("%s with %v: %s", strings.Join(path, " "), a, line.Problem)
+			continue
+		}
+		if len(line.Words) < len(path) || !slices.Equal(line.Words[:len(path)], path) {
+			t.Errorf("%s: the line %q is not the command's", strings.Join(path, " "), line.Words)
+		}
+	}
+	if made < 50 {
+		t.Errorf("only %d commands have a form", made)
+	}
+}
+
+// An add command whose path names the kind (host ssh add, database
+// postgres add) is a form too, never asking which kind: the lines are the
+// add, then the test.
+func TestScreenFormAddForms(t *testing.T) {
+	fillTest(t)
+	for _, path := range [][]string{{"host", "ssh", "add"}, {"database", "postgres", "add"}} {
+		spec, s := screenFormOf(t, path...)
+		keys := fieldKeys(spec)
+		if !slices.Contains(keys, "name") {
+			t.Errorf("%s: no name field: %q", strings.Join(path, " "), keys)
+		}
+		for _, f := range spec.Fields {
+			if strings.EqualFold(f.Ask, "Which database?") || strings.Contains(strings.ToLower(f.Ask), "what kind") {
+				t.Errorf("%s asks what the path says: %q", strings.Join(path, " "), f.Ask)
+			}
+		}
+		a := interactive.Answers{}
+		for _, f := range spec.Fields {
+			if f.Show != nil && !f.Show(a) || !f.Required {
+				continue
+			}
+			switch {
+			case f.Key == "name":
+				a[f.Key] = "new1"
+			case f.Default != nil && f.Default(a) != "":
+				a[f.Key] = f.Default(a)
+			case f.Rows != nil && len(f.Rows(a)) > 0:
+				a[f.Key] = f.Rows(a)[0].Value
+			default:
+				a[f.Key] = "10.0.0.7"
+			}
+		}
+		line := spec.Line(a)
+		if line.Problem != "" {
+			t.Errorf("%s with %v: %s", strings.Join(path, " "), a, line.Problem)
+			continue
+		}
+		if s.add == nil || !s.reviewed(line.Words) {
+			t.Errorf("%s: the add form's lines are not kept to run", strings.Join(path, " "))
+		}
+		if !slices.Equal(line.Words[:len(path)], path) || len(line.Shown) < 1 {
+			t.Errorf("%s: words %q shown %q", strings.Join(path, " "), line.Words, line.Shown)
+		}
+	}
+}
+
+// After the screen, a line seen whole on the review is not asked Run it?
+// again: Enter there was the yes, and the audit says so. A step a person
+// types the name for is still asked.
+func TestPromptFillAfterTheReview(t *testing.T) {
+	fillTest(t)
+	t.Cleanup(func() { tcl.screenReviewed, tcl.askedScreen = false, false })
+	tcl.screenReviewed, tcl.askedScreen = true, true
+	drawn := promptFake(t)
+	line := []string{"host", "ssh", "exec", "web1", "--", "uptime"}
+	got, err := promptFill(tcl, line)
+	if err != nil || !slices.Equal(got, line) {
+		t.Fatalf("got %q, %v\n%s", got, err, drawn)
+	}
+	if strings.Contains(drawn.String(), "Run it?") || tcl.promptConfirmed != screenYes {
+		t.Errorf("asked again, or the yes is not the review's (%q):\n%s", tcl.promptConfirmed, drawn)
+	}
+	if !tcl.fillSeen.prompted || !slices.Equal(tcl.fillSeen.line, line) {
+		t.Error("Next time: will not show the line")
+	}
+	drawn = promptFake(t, "2")
+	if _, err := promptFill(tcl, []string{"pkg", "rm", "web1", "nginx", "curl"}); err != nil {
+		t.Fatalf("%v\n%s", err, drawn)
+	}
+	if !strings.Contains(drawn.String(), "Type 2 (packages on web1) to continue") {
+		t.Errorf("the typed name was not asked after the review:\n%s", drawn)
+	}
+	// a typed line, no screen: runs as it always did
+	tcl.screenReviewed, tcl.askedScreen = false, false
+	drawn = promptFake(t)
+	if _, err := promptFill(tcl, line); err != nil || drawn.Len() != 0 || tcl.promptConfirmed != "" {
+		t.Errorf("a typed line was asked something: %v %q\n%s", err, tcl.promptConfirmed, drawn)
+	}
+}
+
+// interactiveStart with a form: the words of the reviewed line come back,
+// the call says the review showed them, and the line printed is the one
+// shown.
+func TestInteractiveStartFormAndReview(t *testing.T) {
+	fillTest(t)
+	// the stub menu has one command, host ssh list
+	s := &screenStub{keys: keys(term.KeyEnter, term.KeyEnter, term.KeyEnter, term.KeyEnter), end: io.EOF}
+	errBuf := useScreen(t, s)
+	interactiveForm = func(*screenForms) func([]string) (interactive.FormSpec, bool) {
+		return func(path []string) (interactive.FormSpec, bool) {
+			words := append(slices.Clone(path), "--tag=web")
+			return interactive.FormSpec{Title: "komando host ssh list", Line: func(interactive.Answers) interactive.Line {
+				return interactive.Line{Words: words, Shown: []string{screenShown(words)}, Tier: screenTier(words)}
+			}}, true
+		}
+	}
+	got, err := interactiveStart(tcl, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := []string{"host", "ssh", "list", "--tag=web"}; !slices.Equal(got, want) {
+		t.Fatalf("words %q, want %q", got, want)
+	}
+	if !strings.Contains(s.out.String(), "Run this?") {
+		t.Errorf("no review drawn:\n%q", s.out.String())
+	}
+	if !tcl.askedScreen || !tcl.screenReviewed {
+		t.Error("the call does not say the review showed the line")
+	}
+	if !strings.HasSuffix(errBuf.String(), "$ komando host ssh list --tag=web\n") {
+		t.Errorf("printed %q", errBuf.String())
+	}
+}
+
+// The forms only make fields and lines: the file runs nothing, starts no
+// process, opens no vault and writes nothing (design note 3.1).
+func TestScreenFormRunsNothing(t *testing.T) {
+	src, err := os.ReadFile("prompter_screen_form.go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	f, err := parser.ParseFile(token.NewFileSet(), "prompter_screen_form.go", src, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	banned := []string{"pickRunOne", "pickCommand", "formRunSpec", "promptAddRun", "ExecuteContextC", "Execute", "Command", "Save", "saveState", "openVault", "askRun", "askText", "askPick"}
+	ast.Inspect(f, func(n ast.Node) bool {
+		c, ok := n.(*ast.CallExpr)
+		if !ok {
+			return true
+		}
+		name := ""
+		switch fn := c.Fun.(type) {
+		case *ast.Ident:
+			name = fn.Name
+		case *ast.SelectorExpr:
+			name = fn.Sel.Name
+			if x, ok := fn.X.(*ast.Ident); ok && (x.Name == "exec" || x.Name == "os" && fn.Sel.Name != "ReadFile") {
+				t.Errorf("prompter_screen_form.go calls %s.%s", x.Name, name)
+			}
+		}
+		if slices.Contains(banned, name) {
+			t.Errorf("prompter_screen_form.go calls %s", name)
+		}
+		return true
+	})
+}

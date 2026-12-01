@@ -88,6 +88,12 @@ func promptFill(cl *call, args []string) ([]string, error) {
 		return nil, promptAdd(st, cmd) // its own questions (prompter_add.go)
 	}
 	f := newFill(st, cmd)
+	if len(f.missing) == 0 && cl.screenReviewed {
+		// built on the interactive screen and seen whole on its review: it
+		// is asked before it runs as a filled-in line is
+		cl.fillSeen.prompted, cl.fillSeen.line = true, args
+		return args, f.confirm(args)
+	}
 	if len(f.missing) == 0 {
 		return args, nil
 	}
@@ -412,6 +418,10 @@ func (f *fill) confirm(filled []string) error {
 			return promptNo()
 		}
 		f.cl.promptConfirmed = "typed " + want + ": " + r.typed
+		return nil
+	}
+	if f.cl.screenReviewed { // Enter on the review was the yes to Run it?
+		f.cl.promptConfirmed = screenYes
 		return nil
 	}
 	for {
