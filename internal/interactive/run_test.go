@@ -226,3 +226,28 @@ func TestBuildDrawsTheBanner(t *testing.T) {
 		t.Errorf("a redraw does not go up over the banner (%q)", up)
 	}
 }
+
+// A window that became narrower is drawn again at its width: no row is
+// wider than it, and the redraw goes up over the rows of the first draw.
+func TestBuildResizeNarrower(t *testing.T) {
+	f := newFake(kinds(term.KeyResize, term.KeyInterrupt)...)
+	f.w, f.h = 80, 24
+	f.sizeAt = map[int][2]int{1: {60, 24}}
+	banner := []string{"komando", "one safe command line for servers and data"}
+	if _, err := Build(f, testLeaves(), Options{Banner: banner}); !errors.Is(err, ErrStop) {
+		t.Fatal(err)
+	}
+	m := NewMenu(testLeaves())
+	m.SetBanner(banner...)
+	first := Draw(m.List(), Style{Width: 80})
+	narrow := Draw(m.List(), Style{Width: 60})
+	for _, l := range narrow {
+		if term.DisplayWidth(l) > 60 {
+			t.Errorf("row %q is wider than the window", l)
+		}
+	}
+	redraw := "\x1b[" + fmt.Sprint(len(first)-1) + "A\r\x1b[J" + strings.Join(narrow, "\r\n")
+	if !strings.Contains(f.out.String(), redraw) {
+		t.Errorf("no redraw at 60 columns over the first draw:\n%q", f.out.String())
+	}
+}

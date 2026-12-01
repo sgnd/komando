@@ -1662,6 +1662,8 @@ Settings:
       how long `komando test TARGET` keeps a server's login for later commands (an AI agent's too)
   approval_languageauto | en | id
       the language of the approval window: auto follows the system language (Indonesian when it is id, else English)
+  prompt_style     auto | lines
+      how komando asks a person: auto shows a keyboard screen where the terminal can carry it, lines always asks one question at a time (for a screen reader)
   vpn_idle         duration, 0 = never
       a VPN kept up with `vpn KIND start` is closed after this long unused
 

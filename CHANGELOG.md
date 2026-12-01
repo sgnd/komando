@@ -37,6 +37,9 @@ its highlights; the sections below them give the details. Versions follow
 ### Added
 
 - The menu of the interactive mode, which is not on yet, shows komando's name and what it does above numbered rows, moves by the arrow keys or by a digit, and has one key line that says how to leave (Esc, Ctrl-C).
+- The `prompt_style` setting (`auto`, the default, or `lines`) says how komando asks a person: `lines` keeps the questions one line at a time, which a screen reader reads in order, and `auto` lets the keyboard screen of the interactive mode (not on yet) open where the terminal can carry it. A setting that cannot be read gives lines. No change for anyone today.
+- The interactive mode, which is not on yet, can read the keys of a Windows console: the arrow keys, Enter, Esc, Ctrl-C, digits and window resizes. A console that cannot take escape sequences as input still gets komando's questions as lines.
+- The interactive mode, which is not on yet, opens only for a person at a terminal: an ssh login from a loopback address (`ssh localhost`), a terminal with no `TERM` (outside Windows) and a `TERM` komando does not know keep the line questions.
 - The audit record of a command carries `asked: "lines"` when komando's own questions filled in the line. A line typed in full has no `asked` field.
 
 ### Security
