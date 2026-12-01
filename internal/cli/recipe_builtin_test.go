@@ -324,13 +324,27 @@ var (
 
 // dockerChangeCall says which call of a text changes docker, or "": every
 // docker call is rated by classifyDocker, the rating of the product itself,
-// and anything above Read counts (so a verb nobody listed is a change).
+// and anything above Read counts (so a verb nobody listed is a change). The
+// word docker is a call where a command can start: first in the call, or
+// after a wrapper (xargs, sudo, exec, env, nice, a keyword) and its options;
+// `grep docker x` and `command -v docker` only name it.
 func dockerChangeCall(text string) string {
+	wrappers := []string{"xargs", "sudo", "exec", "env", "nice", "time", "then", "do", "else", "if", "!", "{", "command", "builtin"}
 	for _, call := range callSep.Split(text, -1) {
 		f := strings.Fields(call)
 		for i, w := range f {
 			if strings.TrimLeft(w, "$(`") != "docker" {
 				continue
+			}
+			j := i - 1
+			for j >= 0 && strings.HasPrefix(f[j], "-") {
+				j--
+			}
+			if w == "docker" && j >= 0 && !slices.Contains(wrappers, f[j]) {
+				continue // an argument of another command
+			}
+			if j < i-1 && j >= 0 && f[j] == "command" {
+				continue // command -v docker: a lookup
 			}
 			args := make([]string, 0, len(f)-i)
 			for _, a := range f[i+1:] {
