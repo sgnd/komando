@@ -51,6 +51,14 @@ type wrapperRead struct {
 	unknown []int
 	dir     string
 	chdir   bool
+	outputs []wrapperFile
+}
+
+// wrapperFile is a file a wrapper opens itself (time -o FILE): the value
+// and the index of the word that holds it.
+type wrapperFile struct {
+	at    int
+	value string
 }
 
 // readWrappers reads words as program does, where each wrapper option the
@@ -86,6 +94,9 @@ func readWrappers(words []string, valued map[int]bool) wrapperRead {
 			if next && i+1 < len(words) {
 				i++
 				value = words[i]
+			}
+			if outputOption[wrapper][name] && value != "" {
+				r.outputs = append(r.outputs, wrapperFile{i, value})
 			}
 			switch {
 			case chdirOption[wrapper][name]:
@@ -133,6 +144,10 @@ func wrapperOption(wrapper, w string) (name, value string, next, known bool) {
 	}
 	return "", "", false, true
 }
+
+// outputOption are the wrapper options that name a file the wrapper
+// writes: time -o FILE (GNU time writes its -f text there).
+var outputOption = map[string]map[string]bool{"time": {"-o": true, "--output": true}}
 
 // chdirOption are the wrapper options that run the program in another folder.
 var chdirOption = map[string]map[string]bool{"env": {"-C": true, "--chdir": true}, "sudo": {"-D": true, "--chdir": true}}

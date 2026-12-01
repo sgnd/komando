@@ -325,8 +325,17 @@ func checkWritesIn(cl *call, seg string, vars lineVars, home, cwd, run string) g
 			return d
 		}
 	}
-	cwd = run
 	words, globs, bare := shellWordsFlags(dropRedirects(seg))
+	// the files a wrapper writes itself, whatever it runs: in the folder
+	// it starts in or the one a wrapper before it moves to
+	for _, o := range readWrappers(words, nil).outputs {
+		for _, dir := range []string{cwd, run} {
+			if d := checkWritten(cl, o.value, globs[o.at], true, vars, home, dir); d.Deny {
+				return d
+			}
+		}
+	}
+	cwd = run
 	prog, args := program(words)
 	if prog == "" {
 		return allow()

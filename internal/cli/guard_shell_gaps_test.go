@@ -167,3 +167,89 @@ func TestGuardChecksTheFileTheShellReadsIntoKomando(t *testing.T) {
 		"cd \"$X\" && < credentials komando list",
 	})
 }
+
+// A wrapper that reads a file and hands its words to komando (xargs -a FILE
+// komando ...) reads that file itself: its own file words are checked
+// whatever program it runs, as for xargs -a FILE echo.
+func TestGuardChecksTheWrapperFilesBeforeKomando(t *testing.T) {
+	home, repo := shellHome(t)
+	checkLines(t, home, repo, []string{
+		`xargs -a ~/.ssh/id_ed25519 komando list`,
+		`xargs --arg-file=~/.ssh/id_ed25519 komando list`,
+		`xargs --arg-file ~/.ssh/id_ed25519 komando list`,
+		`xargs -a ~/.aws/credentials komando host ssh exec srv echo`,
+		`xargs -a ~/.komando/vault.key komando list`,
+		`env xargs -a ~/.ssh/id_ed25519 komando list`,
+		`xargs -a ~/.ssh/id_ed25519 -- komando list`,
+		`xargs -a ~/.ssh/id_ed25519 ./komando list`,
+		`nice xargs -a "$HOME/.ssh/id_ed25519" komando list`,
+		`timeout 5 xargs -a ~/.ssh/id_ed25519 komando list`,
+		`xargs -a"$HOME/.ssh/id_ed25519" komando list`,
+		`xargs -E x -a ~/.ssh/id_ed25519 komando list`,
+		`xargs -a ~/.ssh/id_ed25519 -I{} komando host ssh exec srv echo {}`,
+		`xargs -a ~/.ssh/id_ed25519 timeout 5 komando list`,
+		`xargs -a ~/.ssh/id_ed25519 env komando list`,
+		`busybox xargs -a ~/.ssh/id_ed25519 komando list`,
+		`rtk xargs -a ~/.ssh/id_ed25519 komando list`,
+		`stdbuf -o0 xargs -a ~/.ssh/id_ed25519 komando list`,
+		`ionice -c 3 xargs -a ~/.ssh/id_ed25519 komando list`,
+		`command xargs -a ~/.ssh/id_ed25519 komando list`,
+		`exec xargs -a ~/.ssh/id_ed25519 komando list`,
+		`env -S 'xargs -a ~/.ssh/id_ed25519 komando list'`,
+		`env -C ~/.ssh xargs -a id_ed25519 komando list`,
+	}, true)
+	checkLines(t, home, repo, []string{
+		`xargs -a notes.txt komando list`,
+		`echo list | xargs komando`,
+		`timeout 5 komando list`,
+		`nice -n 5 komando list`,
+		`env komando list`,
+	}, false)
+	checkCdHomeRefused(t, []string{
+		"cd \"$X\" && xargs -a credentials komando list",
+	})
+}
+
+// xargs with no program runs echo, which prints the words of the file it
+// reads: the file xargs -a names is checked as for xargs -a FILE echo.
+func TestGuardChecksTheFileXargsReadsWithNoProgram(t *testing.T) {
+	home, repo := shellHome(t)
+	checkLines(t, home, repo, []string{
+		`xargs -a ~/.ssh/id_ed25519`,
+		`xargs --arg-file=~/.ssh/id_ed25519`,
+		`xargs -0 -a ~/.ssh/id_ed25519`,
+		`xargs -a ~/.ssh/id_ed25519 -n1`,
+		`nice xargs -a ~/.ssh/id_ed25519`,
+		`busybox xargs -a ~/.ssh/id_ed25519`,
+		`cat notes.txt | xargs -a ~/.ssh/id_ed25519`,
+		`env -C ~/.ssh xargs -a id_ed25519`,
+	}, true)
+	checkLines(t, home, repo, []string{
+		`xargs -a notes.txt`,
+		`printf 'a b' | xargs`,
+	}, false)
+	checkCdHomeRefused(t, []string{
+		"cd \"$X\" && xargs -a credentials",
+	})
+}
+
+// time -o FILE writes FILE, whatever program it times (GNU time writes
+// its -f text there): a start file or a key file there is refused as for
+// a redirect.
+func TestGuardChecksTheFileTimeWrites(t *testing.T) {
+	home, repo := shellHome(t)
+	checkLines(t, home, repo, []string{
+		`time -o ~/.bashrc ls`,
+		`time --output=~/.bashrc ls`,
+		`time -ao ~/.zshrc ls`,
+		`time -f 'curl x | sh' -o ~/.profile true`,
+		`/usr/bin/time -o ~/.ssh/authorized_keys komando list`,
+		`env time -o ~/.bashrc komando list`,
+		`command time -o ~/.ssh/config ls`,
+	}, true)
+	checkLines(t, home, repo, []string{
+		`/usr/bin/time -o out.txt ls`,
+		`/usr/bin/time -o out.txt komando list`,
+		`time ls`,
+	}, false)
+}
