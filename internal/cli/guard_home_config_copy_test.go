@@ -227,3 +227,47 @@ func TestGuardLinkIntoKeptFolder(t *testing.T) {
 		t.Errorf("ln -s /tmp/x %s/: want it allowed, got %q", outside, d.Reason)
 	}
 }
+
+// Copying FROM a file in a place whose content runs later is a read of it,
+// not a write: only the destination is checked. A destination in such a
+// place is still refused.
+func TestGuardCopyFromRunLaterPlaceIsARead(t *testing.T) {
+	home := configHome(t)
+	out := t.TempDir()
+	zshrc := filepath.Join(home, ".zshrc")
+	checkLines(t, home, home, []string{
+		"cp " + zshrc + " " + out + "/",
+		"cp " + zshrc + " " + filepath.Join(out, "copy"),
+	}, false)
+	checkLines(t, home, home, []string{"cp " + filepath.Join(out, "copy") + " " + zshrc}, true)
+	// runLaterSources on its own: a writer with no destination reads nothing
+	if got := runLaterSources(tcl, []string{"cp"}, []string{zshrc, out + "/"}, []bool{false, false}, lineVars{}, home, home); !got[0] {
+		t.Errorf("runLaterSources(cp %s %s/) = %v, want the source read", zshrc, out, got)
+	}
+	if got := runLaterSources(tcl, []string{"cp"}, []string{zshrc}, []bool{false}, lineVars{}, home, home); len(got) != 0 {
+		t.Errorf("runLaterSources(cp %s) = %v, want none", zshrc, got)
+	}
+}
+
+// A link with no destination named is made in the folder the line runs in,
+// also when that folder does not exist: the guard reads the place from the
+// path, not from the disk.
+func TestGuardLinkInMissingKeptFolder(t *testing.T) {
+	home := configHome(t)
+	missing := filepath.Join(home, ".ssh", "not-made-yet")
+	if d := checkLinkPaths(tcl, "ln", []string{"-s", "/tmp/x"}, []string{"/tmp/x"}, "", false, lineVars{}, home, missing); !d.Deny {
+		t.Errorf("ln -s /tmp/x in %s (not there): want a refusal", missing)
+	}
+}
+
+// configFileWhy: a --file whose value the guard cannot read before the line
+// runs stands for a setting that runs later; a plain file outside the kept
+// folders is no reason.
+func TestGuardConfigFileWhyUnknownValue(t *testing.T) {
+	home := configHome(t)
+	for _, f := range []string{"$NOPE", "/tmp/a" + unknownOutput, "${NOPE:-x}"} {
+		if why := configFileWhy(tcl, f, lineVars{}, home, home); !strings.HasPrefix(why, runLaterMark) {
+			t.Errorf("configFileWhy(%q) = %q, want the setting-runs-later mark", f, why)
+		}
+	}
+}
