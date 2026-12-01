@@ -158,3 +158,6 @@ internal/sealdb/sealdb.go:609:IF	needs failure injection, row C829
 internal/sealdb/sealdb.go:628:IF	sealrow.NewID never fails
 internal/sealdb/sealdb.go:677:IF	Delete loads the index in checkRow before touch, so touch cannot fail on it
 internal/sealdb/sealdb.go:687:IF	Seal fails only for an empty ID or type, and both are set
+
+# guard-7
+internal/cli/guard_shell_text.go:94:IF	the body of a here-document that is not quoted (or a shell's script) is read as text of the line already (dropHeredocs keeps it), so reading it again as a line one level deeper gives the same answer

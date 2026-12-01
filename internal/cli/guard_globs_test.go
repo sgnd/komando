@@ -160,3 +160,19 @@ func TestGuardHeredocMarkInAnExpansionIsNoHeredoc(t *testing.T) {
 		"echo $'a\\'b'; cat >f <<'EOF'\nrm -rf ~/.ssh\nEOF",
 	}, false)
 }
+
+// A [^ ] list is read like [! ]: a ] right after the ^ is a letter to the
+// shell and ends the list for Go, so the guard refuses it. A [^ ] list both
+// read alike stays allowed.
+func TestGuardCaretListWithALetterBracketIsRefused(t *testing.T) {
+	home, repo := guardLineHome(t)
+	checkRefusedBy(t, home, repo, []string{
+		`ls [^]a]x`,
+		`ls [^]]x`,
+		`ls ~/[^]a]*`,
+	}, "has a [ ] list that komando's guard does not read")
+	checkLines(t, home, repo, []string{
+		`ls [^a]x`,
+		`ls [^!a]x`,
+	}, false)
+}
