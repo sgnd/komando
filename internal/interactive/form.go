@@ -41,18 +41,18 @@ type Field struct {
 // asks for more options. Its answers go back to internal/cli, which builds
 // the line.
 type Form struct {
-	Title   string
-	fields  []Field // asked, in order
-	rest    []Field // the advanced fields, until more options
-	cur     int
-	text    map[string]string // typed answers, by key
-	taken   map[string]string // answers picked from a list, by key
-	lists   map[string]*List  // the list of a field, made when it is entered
-	more    *List             // the more-options step, while on it
-	help    bool
-	problem string // why the last Enter did not go on
-	notice  string // said once, on the next screen
-	w, h    int    // the window, once Resize said it; 0: not known
+	Title    string
+	fields   []Field // asked, in order
+	rest     []Field // the advanced fields, until more options
+	cur      int
+	text     map[string]string // typed answers, by key
+	taken    map[string]string // answers picked from a list, by key
+	lists    map[string]*List  // the list of a field, made when it is entered
+	more     *List             // the more-options step, while on it
+	hideHelp bool              // ? hid the help line of a typed field, which shows on first sight (flow audit F12)
+	problem  string            // why the last Enter did not go on
+	notice   string            // said once, on the next screen
+	w, h     int               // the window, once Resize said it; 0: not known
 }
 
 // NewForm is a form on its first field.
@@ -137,7 +137,7 @@ func (f *Form) textKey(k term.Key) (Result, Answers) {
 	switch k.Kind {
 	case term.KeyRune:
 		if k.Rune == '?' && t == "" {
-			f.help = !f.help
+			f.hideHelp = !f.hideHelp
 			return Stay, nil
 		}
 		f.text[key], f.problem = t+string(k.Rune), ""
@@ -208,7 +208,7 @@ func (f *Form) step(d int) (Result, Answers) {
 	if f.more != nil {
 		return Stay, nil
 	}
-	f.help, f.problem = false, ""
+	f.hideHelp, f.problem = false, ""
 	for i := f.cur + d; i >= 0 && i < len(f.fields); i += d {
 		if f.shown(i) {
 			f.enter(i)

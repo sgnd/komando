@@ -147,14 +147,17 @@ func TestFormEscAndInterrupt(t *testing.T) {
 	}
 }
 
-// Text editing: Backspace, Ctrl-U, a paste on one line; ? on an empty
-// field shows its help.
+// Text editing: Backspace, Ctrl-U, a paste on one line; a typed field
+// shows its help line on first sight, and ? on an empty field hides it.
 func TestFormTextEditing(t *testing.T) {
 	f := NewForm("komando database postgres query", testFields())
 	fkey(f, term.KeyTab)
+	if f.hideHelp || !slices.ContainsFunc(DrawForm(f, Style{Width: 80}), func(l string) bool { return strings.Contains(l, f.Field().Help) }) {
+		t.Fatalf("the help line is not drawn on first sight:\n%s", strings.Join(DrawForm(f, Style{Width: 80}), "\n"))
+	}
 	ftyped(f, "?")
-	if !f.help || f.Text() != "" {
-		t.Fatalf("? on an empty field: help %v, text %q", f.help, f.Text())
+	if !f.hideHelp || f.Text() != "" {
+		t.Fatalf("? on an empty field: hidden %v, text %q", f.hideHelp, f.Text())
 	}
 	f.Key(term.Key{Kind: term.KeyPaste, Text: "select\n1\tx\x1b"})
 	if got := f.Text(); got != "select 1 x" {

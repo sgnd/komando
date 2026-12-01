@@ -1295,7 +1295,7 @@ title: Save an SSH server under a short name
 ### komando host ssh edit
 title: Change saved SSH servers (only the flags you pass change)
 - arg0 | Target (servers) | Which servers? | Pick one from your list, or type @group, tag:prod or several names separated by spaces or commas. |  | free,choices,check
-- flag:address | --address | New address? | The server's IP address or host name. Leave empty to keep it. | 203.0.113.20 | optional,check
+- flag:address | --address | What is its new address? | The server's IP address or host name. Leave empty to keep it. | 203.0.113.20 | optional,check
 - flag:user | --user | New login user? | The user name you log in with. Leave empty to keep it. | deploy | optional,check
 - flag:port | --port | New SSH port? | Usually 22. Leave empty to keep it. | 2222 | optional,check
 - flag:ask-password | --ask-password | Change the password? | Yes makes the command ask for it, hidden, when it runs. It is saved as a saved password, never on the command line. |  | default,choices
@@ -1408,7 +1408,7 @@ title: Save a Windows server over WinRM under a short name
 ### komando host winrm edit
 title: Change saved WinRM servers (only the flags you pass change)
 - arg0 | Target (servers) | Which servers? | Pick one from your list, or type @group, tag:prod or several names separated by spaces or commas. |  | free,choices,check
-- flag:address | --address | New address? | The server's IP address or host name. Leave empty to keep it. | 203.0.113.20 | optional,check
+- flag:address | --address | What is its new address? | The server's IP address or host name. Leave empty to keep it. | 203.0.113.20 | optional,check
 - flag:user | --user | New login user? | The user name you log in with. Leave empty to keep it. | deploy | optional,check
 - flag:port | --port | New SSH port? | Usually 22. Leave empty to keep it. | 2222 | optional,check
 - flag:ask-password | --ask-password | Change the password? | Yes makes the command ask for it, hidden, when it runs. It is saved as a saved password, never on the command line. |  | default,choices
@@ -1588,7 +1588,7 @@ title: Save a kafka queue under a short name
 title: Consumer groups, consumers or subscriptions: list, show
 ### komando queue kafka consumer list
 title: List the consumer groups of a Kafka cluster
-- arg0 | Name | Name? |  |  | check
+- arg0 | Name | Which message queue? | A Kafka, RabbitMQ, NATS, SQS or Pub/Sub queue from your list. Add one with komando queue PROVIDER add. |  | choices,check
 - flag:limit | --limit | Show at most this many groups, consumers or subscriptions (0 = all) |  |  | optional,advanced,check
 ### komando queue kafka consumer show
 title: Show how far one consumer is behind of a Kafka cluster
@@ -1622,25 +1622,25 @@ title: List the saved kafka queues
 title: The messages of a topic: list, create, delete
 ### komando queue kafka message create
 title: Publish one message to a topic of a Kafka cluster
-- arg0 | Name | Name? |  |  | check
-- arg1 | Topic | Topic? |  |  | check
-- flag:from | --from | Read the message from this file ('-' for stdin) |  |  | optional,advanced,check
+- arg0 | Name | Which message queue? | A Kafka, RabbitMQ, NATS, SQS or Pub/Sub queue from your list. Add one with komando queue PROVIDER add. |  | choices,check
+- arg1 | Topic | Send to which topic or queue? | It has to exist already. NATS: a subject, like orders.new. Pub/Sub: a topic. | orders | check
+- flag:value | --value | What is the message? (leave empty to read it from a file) | The text of the message, often JSON. | {"id": 42, "status": "paid"} | optional,check
+- flag:from | --from | Or read the message from which file on this computer? | Only when you left the message empty. | ./order.json | optional,check
+- flag:key | --key | A key for the message? | Kafka: messages with the same key stay in order. SQS FIFO queues need one (the message group). Empty for none. | customer-7 | optional,free,choices
 - flag:header | --header | A message header KEY=VALUE (repeatable) |  |  | optional,advanced,check
-- flag:key | --key | Kafka: the message key (picks the partition); SQS: the message group of a FIFO queue; Pub/Sub: the ordering key |  |  | optional,advanced,free,choices
 - flag:partition | --partition | Kafka: send to this partition, numbered from 0 (default: the broker's choice) |  |  | optional,advanced,check
-- flag:value | --value | The message |  |  | optional,advanced,check
 ### komando queue kafka message delete
 title: Empty a topic of a Kafka cluster and keep it
-- arg0 | Name | Name? |  |  | check
-- arg1 | Topic | Topic? |  |  | check
-- flag:all | --all | Every waiting message; without it nothing is deleted |  |  | advanced,default,choices
+- arg0 | Name | Which message queue? | A Kafka, RabbitMQ, NATS, SQS or Pub/Sub queue from your list. Add one with komando queue PROVIDER add. |  | choices,check
+- arg1 | Topic | Empty which topic or queue? | Deletes every waiting message and keeps the topic or queue. Pub/Sub: a subscription. Cannot be undone: try it first. | orders-retry | check
+- flag:all | --all | Delete every waiting message? | Yes is the only way this command runs: it deletes all of them. |  | default,choices
 ### komando queue kafka message list
 title: Read the newest (or oldest) messages of a Kafka cluster, removing none
-- arg0 | Name | Name? |  |  | check
-- arg1 | Topic | Topic? |  |  | check
+- arg0 | Name | Which message queue? | A Kafka, RabbitMQ, NATS, SQS or Pub/Sub queue from your list. Add one with komando queue PROVIDER add. |  | choices,check
+- arg1 | Topic | Which topic or queue to look into? | Shows messages without taking them away. Pub/Sub: a subscription. RabbitMQ needs the management port in the conn. | orders | check
+- flag:limit | --limit | Show at most how many messages? | A few is enough for a first look. |  | optional,default,check
+- flag:oldest | --oldest | The oldest messages still kept, not the newest? | Kafka and NATS only. RabbitMQ always reads from the front; SQS and Pub/Sub give no order. |  | default,choices
 - flag:idle | --idle | Kafka: stop when no message came for this long |  |  | optional,advanced,default,check
-- flag:limit | --limit | How many messages |  |  | optional,advanced,default,check
-- flag:oldest | --oldest | The first messages still kept, not the newest |  |  | advanced,default,choices
 - flag:partition | --partition | Kafka: only this partition, numbered from 0 (default: every partition) |  |  | optional,advanced,check
 ### komando queue kafka remove
 title: Forget a saved kafka queue (the queue is not touched)
@@ -1661,26 +1661,26 @@ title: Check that a saved kafka queue answers and lets you in
 title: The topics (queues, streams) of a broker: list, show, create, delete
 ### komando queue kafka topic create
 title: Create a topic of a Kafka cluster
-- arg0 | Name | Name? |  |  | check
-- arg1 | Topic | Topic? |  |  | check
-- flag:config | --config | A setting KEY=VALUE, like retention.ms=86400000 (Kafka), x-max-length=1000 (RabbitMQ), max_age=7d (NATS), VisibilityTimeout=60 (SQS) or ackDeadlineSeconds=60 (Pub/Sub) (repeatable) |  |  | optional,advanced,check
-- flag:partitions | --partitions | Kafka: how many partitions (default: the broker's) |  |  | optional,advanced,check
-- flag:replicas | --replicas | Copies of each message. Kafka: copies of each partition; NATS: copies of the stream (default: the broker's; NATS: 1) |  |  | optional,advanced,check
-- flag:type | --type | RabbitMQ: the queue type, classic, quorum or stream (default: the server's) |  |  | optional,advanced,check
+- arg0 | Name | Which message queue? | A Kafka, RabbitMQ, NATS, SQS or Pub/Sub queue from your list. Add one with komando queue PROVIDER add. |  | choices,check
+- arg1 | Topic | What should the new topic or queue be called? | Pub/Sub: subscriptions/NAME makes a subscription; then give its topic below as topic=NAME. An SQS name ending in .fifo makes a FIFO queue. | orders | check
+- flag:partitions | --partitions | Kafka only: how many partitions? | More partitions let more readers work at once. Empty uses the brokers' default. | 6 | optional,check
+- flag:replicas | --replicas | Kafka and NATS: how many copies? | 3 keeps the data when a server fails. Empty uses the default. | 3 | optional,check
+- flag:type | --type | RabbitMQ only: which queue type? | quorum keeps copies on several nodes. Empty uses the server's default. |  | optional,choices
+- flag:config | --config | Any settings? (KEY=VALUE) | Kafka retention.ms=..., RabbitMQ x-max-length=..., NATS max_age=7d, SQS VisibilityTimeout=60, Pub/Sub topic=orders. Empty for none. | retention.ms=604800000 | optional,check
 ### komando queue kafka topic delete
 title: Delete topics of a Kafka cluster with their messages
-- arg0 | Name | Name? |  |  | check
-- arg1 | Topic | Topic? (several: separate them with spaces) |  |  | check
+- arg0 | Name | Which message queue? | A Kafka, RabbitMQ, NATS, SQS or Pub/Sub queue from your list. Add one with komando queue PROVIDER add. |  | choices,check
+- arg1 | Topic | Delete which topics or queues? (several: separate them with spaces) | Deletes them with their messages. Pub/Sub: subscriptions/NAME for a subscription. Cannot be undone: try it first. | old-orders | check
 ### komando queue kafka topic list
 title: List the topics of a Kafka cluster with their message counts
-- arg0 | Name | Name? |  |  | check
-- arg1 | Pattern | Pattern? |  |  | optional,check
-- flag:internal | --internal | Kafka: also list its own topics (__consumer_offsets, ...) |  |  | advanced,default,choices
+- arg0 | Name | Which message queue? | A Kafka, RabbitMQ, NATS, SQS or Pub/Sub queue from your list. Add one with komando queue PROVIDER add. |  | choices,check
+- arg1 | Pattern | Only names like? (leave empty for all) | A pattern: * stands for any letters, so orders-* lists orders-eu, orders-us ... | orders-* | optional,check
+- flag:internal | --internal | Kafka only: also list Kafka's own topics (__consumer_offsets ...)? | Kafka: also list its own topics (__consumer_offsets, ...) |  | default,choices
 - flag:limit | --limit | The most topics (or queues, or streams) to show, the first by name |  |  | optional,advanced,default,check
 ### komando queue kafka topic show
 title: Show one topic of a Kafka cluster: messages, settings, readers
-- arg0 | Name | Name? |  |  | check
-- arg1 | Topic | Topic? |  |  | check
+- arg0 | Name | Which message queue? | A Kafka, RabbitMQ, NATS, SQS or Pub/Sub queue from your list. Add one with komando queue PROVIDER add. |  | choices,check
+- arg1 | Topic | Which topic or queue? | Shows its settings, message counts and who reads it. Kafka: a topic. RabbitMQ and SQS: a queue. NATS: a stream. Pub/Sub: a topic, or subscriptions/NAME. | orders | check
 ### komando queue nats
 title: NATS JetStream: save a server, and read, send and manage its streams
 ### komando queue nats add
@@ -1702,7 +1702,7 @@ title: Save a nats queue under a short name
 title: Consumer groups, consumers or subscriptions: list, show
 ### komando queue nats consumer list
 title: List the consumers of a NATS server
-- arg0 | Name | Name? |  |  | check
+- arg0 | Name | Which message queue? | A Kafka, RabbitMQ, NATS, SQS or Pub/Sub queue from your list. Add one with komando queue PROVIDER add. |  | choices,check
 - flag:limit | --limit | Show at most this many groups, consumers or subscriptions (0 = all) |  |  | optional,advanced,check
 ### komando queue nats consumer show
 title: Show how far one consumer is behind of a NATS server
@@ -1736,25 +1736,25 @@ title: List the saved nats queues
 title: The messages of a topic: list, create, delete
 ### komando queue nats message create
 title: Publish one message to a topic of a NATS server
-- arg0 | Name | Name? |  |  | check
-- arg1 | Topic | Topic? |  |  | check
-- flag:from | --from | Read the message from this file ('-' for stdin) |  |  | optional,advanced,check
+- arg0 | Name | Which message queue? | A Kafka, RabbitMQ, NATS, SQS or Pub/Sub queue from your list. Add one with komando queue PROVIDER add. |  | choices,check
+- arg1 | Topic | Send to which topic or queue? | It has to exist already. NATS: a subject, like orders.new. Pub/Sub: a topic. | orders | check
+- flag:value | --value | What is the message? (leave empty to read it from a file) | The text of the message, often JSON. | {"id": 42, "status": "paid"} | optional,check
+- flag:from | --from | Or read the message from which file on this computer? | Only when you left the message empty. | ./order.json | optional,check
+- flag:key | --key | A key for the message? | Kafka: messages with the same key stay in order. SQS FIFO queues need one (the message group). Empty for none. | customer-7 | optional,free,choices
 - flag:header | --header | A message header KEY=VALUE (repeatable) |  |  | optional,advanced,check
-- flag:key | --key | Kafka: the message key (picks the partition); SQS: the message group of a FIFO queue; Pub/Sub: the ordering key |  |  | optional,advanced,free,choices
 - flag:partition | --partition | Kafka: send to this partition, numbered from 0 (default: the broker's choice) |  |  | optional,advanced,check
-- flag:value | --value | The message |  |  | optional,advanced,check
 ### komando queue nats message delete
 title: Empty a topic of a NATS server and keep it
-- arg0 | Name | Name? |  |  | check
-- arg1 | Topic | Topic? |  |  | check
-- flag:all | --all | Every waiting message; without it nothing is deleted |  |  | advanced,default,choices
+- arg0 | Name | Which message queue? | A Kafka, RabbitMQ, NATS, SQS or Pub/Sub queue from your list. Add one with komando queue PROVIDER add. |  | choices,check
+- arg1 | Topic | Empty which topic or queue? | Deletes every waiting message and keeps the topic or queue. Pub/Sub: a subscription. Cannot be undone: try it first. | orders-retry | check
+- flag:all | --all | Delete every waiting message? | Yes is the only way this command runs: it deletes all of them. |  | default,choices
 ### komando queue nats message list
 title: Read the newest (or oldest) messages of a NATS server, removing none
-- arg0 | Name | Name? |  |  | check
-- arg1 | Topic | Topic? |  |  | check
+- arg0 | Name | Which message queue? | A Kafka, RabbitMQ, NATS, SQS or Pub/Sub queue from your list. Add one with komando queue PROVIDER add. |  | choices,check
+- arg1 | Topic | Which topic or queue to look into? | Shows messages without taking them away. Pub/Sub: a subscription. RabbitMQ needs the management port in the conn. | orders | check
+- flag:limit | --limit | Show at most how many messages? | A few is enough for a first look. |  | optional,default,check
+- flag:oldest | --oldest | The oldest messages still kept, not the newest? | Kafka and NATS only. RabbitMQ always reads from the front; SQS and Pub/Sub give no order. |  | default,choices
 - flag:idle | --idle | Kafka: stop when no message came for this long |  |  | optional,advanced,default,check
-- flag:limit | --limit | How many messages |  |  | optional,advanced,default,check
-- flag:oldest | --oldest | The first messages still kept, not the newest |  |  | advanced,default,choices
 - flag:partition | --partition | Kafka: only this partition, numbered from 0 (default: every partition) |  |  | optional,advanced,check
 ### komando queue nats remove
 title: Forget a saved nats queue (the queue is not touched)
@@ -1775,26 +1775,26 @@ title: Check that a saved nats queue answers and lets you in
 title: The topics (queues, streams) of a broker: list, show, create, delete
 ### komando queue nats topic create
 title: Create a topic of a NATS server
-- arg0 | Name | Name? |  |  | check
-- arg1 | Topic | Topic? |  |  | check
-- flag:config | --config | A setting KEY=VALUE, like retention.ms=86400000 (Kafka), x-max-length=1000 (RabbitMQ), max_age=7d (NATS), VisibilityTimeout=60 (SQS) or ackDeadlineSeconds=60 (Pub/Sub) (repeatable) |  |  | optional,advanced,check
-- flag:partitions | --partitions | Kafka: how many partitions (default: the broker's) |  |  | optional,advanced,check
-- flag:replicas | --replicas | Copies of each message. Kafka: copies of each partition; NATS: copies of the stream (default: the broker's; NATS: 1) |  |  | optional,advanced,check
-- flag:type | --type | RabbitMQ: the queue type, classic, quorum or stream (default: the server's) |  |  | optional,advanced,check
+- arg0 | Name | Which message queue? | A Kafka, RabbitMQ, NATS, SQS or Pub/Sub queue from your list. Add one with komando queue PROVIDER add. |  | choices,check
+- arg1 | Topic | What should the new topic or queue be called? | Pub/Sub: subscriptions/NAME makes a subscription; then give its topic below as topic=NAME. An SQS name ending in .fifo makes a FIFO queue. | orders | check
+- flag:partitions | --partitions | Kafka only: how many partitions? | More partitions let more readers work at once. Empty uses the brokers' default. | 6 | optional,check
+- flag:replicas | --replicas | Kafka and NATS: how many copies? | 3 keeps the data when a server fails. Empty uses the default. | 3 | optional,check
+- flag:type | --type | RabbitMQ only: which queue type? | quorum keeps copies on several nodes. Empty uses the server's default. |  | optional,choices
+- flag:config | --config | Any settings? (KEY=VALUE) | Kafka retention.ms=..., RabbitMQ x-max-length=..., NATS max_age=7d, SQS VisibilityTimeout=60, Pub/Sub topic=orders. Empty for none. | retention.ms=604800000 | optional,check
 ### komando queue nats topic delete
 title: Delete topics of a NATS server with their messages
-- arg0 | Name | Name? |  |  | check
-- arg1 | Topic | Topic? (several: separate them with spaces) |  |  | check
+- arg0 | Name | Which message queue? | A Kafka, RabbitMQ, NATS, SQS or Pub/Sub queue from your list. Add one with komando queue PROVIDER add. |  | choices,check
+- arg1 | Topic | Delete which topics or queues? (several: separate them with spaces) | Deletes them with their messages. Pub/Sub: subscriptions/NAME for a subscription. Cannot be undone: try it first. | old-orders | check
 ### komando queue nats topic list
 title: List the topics of a NATS server with their message counts
-- arg0 | Name | Name? |  |  | check
-- arg1 | Pattern | Pattern? |  |  | optional,check
-- flag:internal | --internal | Kafka: also list its own topics (__consumer_offsets, ...) |  |  | advanced,default,choices
+- arg0 | Name | Which message queue? | A Kafka, RabbitMQ, NATS, SQS or Pub/Sub queue from your list. Add one with komando queue PROVIDER add. |  | choices,check
+- arg1 | Pattern | Only names like? (leave empty for all) | A pattern: * stands for any letters, so orders-* lists orders-eu, orders-us ... | orders-* | optional,check
+- flag:internal | --internal | Kafka only: also list Kafka's own topics (__consumer_offsets ...)? | Kafka: also list its own topics (__consumer_offsets, ...) |  | default,choices
 - flag:limit | --limit | The most topics (or queues, or streams) to show, the first by name |  |  | optional,advanced,default,check
 ### komando queue nats topic show
 title: Show one topic of a NATS server: messages, settings, readers
-- arg0 | Name | Name? |  |  | check
-- arg1 | Topic | Topic? |  |  | check
+- arg0 | Name | Which message queue? | A Kafka, RabbitMQ, NATS, SQS or Pub/Sub queue from your list. Add one with komando queue PROVIDER add. |  | choices,check
+- arg1 | Topic | Which topic or queue? | Shows its settings, message counts and who reads it. Kafka: a topic. RabbitMQ and SQS: a queue. NATS: a stream. Pub/Sub: a topic, or subscriptions/NAME. | orders | check
 ### komando queue pubsub
 title: Pub/Sub: save a project, and read, send and manage its topics
 ### komando queue pubsub add
@@ -1846,25 +1846,25 @@ title: List the saved pubsub queues
 title: The messages of a topic: list, create, delete
 ### komando queue pubsub message create
 title: Publish one message to a topic of a Pub/Sub project
-- arg0 | Name | Name? |  |  | check
-- arg1 | Topic | Topic? |  |  | check
-- flag:from | --from | Read the message from this file ('-' for stdin) |  |  | optional,advanced,check
+- arg0 | Name | Which message queue? | A Kafka, RabbitMQ, NATS, SQS or Pub/Sub queue from your list. Add one with komando queue PROVIDER add. |  | choices,check
+- arg1 | Topic | Send to which topic or queue? | It has to exist already. NATS: a subject, like orders.new. Pub/Sub: a topic. | orders | check
+- flag:value | --value | What is the message? (leave empty to read it from a file) | The text of the message, often JSON. | {"id": 42, "status": "paid"} | optional,check
+- flag:from | --from | Or read the message from which file on this computer? | Only when you left the message empty. | ./order.json | optional,check
+- flag:key | --key | A key for the message? | Kafka: messages with the same key stay in order. SQS FIFO queues need one (the message group). Empty for none. | customer-7 | optional,free,choices
 - flag:header | --header | A message header KEY=VALUE (repeatable) |  |  | optional,advanced,check
-- flag:key | --key | Kafka: the message key (picks the partition); SQS: the message group of a FIFO queue; Pub/Sub: the ordering key |  |  | optional,advanced,free,choices
 - flag:partition | --partition | Kafka: send to this partition, numbered from 0 (default: the broker's choice) |  |  | optional,advanced,check
-- flag:value | --value | The message |  |  | optional,advanced,check
 ### komando queue pubsub message delete
 title: Empty a topic of a Pub/Sub project and keep it
-- arg0 | Name | Name? |  |  | check
-- arg1 | Topic | Topic? |  |  | check
-- flag:all | --all | Every waiting message; without it nothing is deleted |  |  | advanced,default,choices
+- arg0 | Name | Which message queue? | A Kafka, RabbitMQ, NATS, SQS or Pub/Sub queue from your list. Add one with komando queue PROVIDER add. |  | choices,check
+- arg1 | Topic | Empty which topic or queue? | Deletes every waiting message and keeps the topic or queue. Pub/Sub: a subscription. Cannot be undone: try it first. | orders-retry | check
+- flag:all | --all | Delete every waiting message? | Yes is the only way this command runs: it deletes all of them. |  | default,choices
 ### komando queue pubsub message list
 title: Read the newest (or oldest) messages of a Pub/Sub project, removing none
-- arg0 | Name | Name? |  |  | check
-- arg1 | Topic | Topic? |  |  | check
+- arg0 | Name | Which message queue? | A Kafka, RabbitMQ, NATS, SQS or Pub/Sub queue from your list. Add one with komando queue PROVIDER add. |  | choices,check
+- arg1 | Topic | Which topic or queue to look into? | Shows messages without taking them away. Pub/Sub: a subscription. RabbitMQ needs the management port in the conn. | orders | check
+- flag:limit | --limit | Show at most how many messages? | A few is enough for a first look. |  | optional,default,check
+- flag:oldest | --oldest | The oldest messages still kept, not the newest? | Kafka and NATS only. RabbitMQ always reads from the front; SQS and Pub/Sub give no order. |  | default,choices
 - flag:idle | --idle | Kafka: stop when no message came for this long |  |  | optional,advanced,default,check
-- flag:limit | --limit | How many messages |  |  | optional,advanced,default,check
-- flag:oldest | --oldest | The first messages still kept, not the newest |  |  | advanced,default,choices
 - flag:partition | --partition | Kafka: only this partition, numbered from 0 (default: every partition) |  |  | optional,advanced,check
 ### komando queue pubsub remove
 title: Forget a saved pubsub queue (the queue is not touched)
@@ -1885,26 +1885,26 @@ title: Check that a saved pubsub queue answers and lets you in
 title: The topics (queues, streams) of a broker: list, show, create, delete
 ### komando queue pubsub topic create
 title: Create a topic of a Pub/Sub project
-- arg0 | Name | Name? |  |  | check
-- arg1 | Topic | Topic? |  |  | check
-- flag:config | --config | A setting KEY=VALUE, like retention.ms=86400000 (Kafka), x-max-length=1000 (RabbitMQ), max_age=7d (NATS), VisibilityTimeout=60 (SQS) or ackDeadlineSeconds=60 (Pub/Sub) (repeatable) |  |  | optional,advanced,check
-- flag:partitions | --partitions | Kafka: how many partitions (default: the broker's) |  |  | optional,advanced,check
-- flag:replicas | --replicas | Copies of each message. Kafka: copies of each partition; NATS: copies of the stream (default: the broker's; NATS: 1) |  |  | optional,advanced,check
-- flag:type | --type | RabbitMQ: the queue type, classic, quorum or stream (default: the server's) |  |  | optional,advanced,check
+- arg0 | Name | Which message queue? | A Kafka, RabbitMQ, NATS, SQS or Pub/Sub queue from your list. Add one with komando queue PROVIDER add. |  | choices,check
+- arg1 | Topic | What should the new topic or queue be called? | Pub/Sub: subscriptions/NAME makes a subscription; then give its topic below as topic=NAME. An SQS name ending in .fifo makes a FIFO queue. | orders | check
+- flag:partitions | --partitions | Kafka only: how many partitions? | More partitions let more readers work at once. Empty uses the brokers' default. | 6 | optional,check
+- flag:replicas | --replicas | Kafka and NATS: how many copies? | 3 keeps the data when a server fails. Empty uses the default. | 3 | optional,check
+- flag:type | --type | RabbitMQ only: which queue type? | quorum keeps copies on several nodes. Empty uses the server's default. |  | optional,choices
+- flag:config | --config | Any settings? (KEY=VALUE) | Kafka retention.ms=..., RabbitMQ x-max-length=..., NATS max_age=7d, SQS VisibilityTimeout=60, Pub/Sub topic=orders. Empty for none. | retention.ms=604800000 | optional,check
 ### komando queue pubsub topic delete
 title: Delete topics of a Pub/Sub project with their messages
-- arg0 | Name | Name? |  |  | check
-- arg1 | Topic | Topic? (several: separate them with spaces) |  |  | check
+- arg0 | Name | Which message queue? | A Kafka, RabbitMQ, NATS, SQS or Pub/Sub queue from your list. Add one with komando queue PROVIDER add. |  | choices,check
+- arg1 | Topic | Delete which topics or queues? (several: separate them with spaces) | Deletes them with their messages. Pub/Sub: subscriptions/NAME for a subscription. Cannot be undone: try it first. | old-orders | check
 ### komando queue pubsub topic list
 title: List the topics of a Pub/Sub project with their message counts
-- arg0 | Name | Name? |  |  | check
-- arg1 | Pattern | Pattern? |  |  | optional,check
-- flag:internal | --internal | Kafka: also list its own topics (__consumer_offsets, ...) |  |  | advanced,default,choices
+- arg0 | Name | Which message queue? | A Kafka, RabbitMQ, NATS, SQS or Pub/Sub queue from your list. Add one with komando queue PROVIDER add. |  | choices,check
+- arg1 | Pattern | Only names like? (leave empty for all) | A pattern: * stands for any letters, so orders-* lists orders-eu, orders-us ... | orders-* | optional,check
+- flag:internal | --internal | Kafka only: also list Kafka's own topics (__consumer_offsets ...)? | Kafka: also list its own topics (__consumer_offsets, ...) |  | default,choices
 - flag:limit | --limit | The most topics (or queues, or streams) to show, the first by name |  |  | optional,advanced,default,check
 ### komando queue pubsub topic show
 title: Show one topic of a Pub/Sub project: messages, settings, readers
-- arg0 | Name | Name? |  |  | check
-- arg1 | Topic | Topic? |  |  | check
+- arg0 | Name | Which message queue? | A Kafka, RabbitMQ, NATS, SQS or Pub/Sub queue from your list. Add one with komando queue PROVIDER add. |  | choices,check
+- arg1 | Topic | Which topic or queue? | Shows its settings, message counts and who reads it. Kafka: a topic. RabbitMQ and SQS: a queue. NATS: a stream. Pub/Sub: a topic, or subscriptions/NAME. | orders | check
 ### komando queue rabbitmq
 title: RabbitMQ: save a broker, and read, send and manage its queues
 ### komando queue rabbitmq add
@@ -1950,25 +1950,25 @@ title: List the saved rabbitmq queues
 title: The messages of a topic: list, create, delete
 ### komando queue rabbitmq message create
 title: Publish one message to a topic of a RabbitMQ broker
-- arg0 | Name | Name? |  |  | check
-- arg1 | Topic | Topic? |  |  | check
-- flag:from | --from | Read the message from this file ('-' for stdin) |  |  | optional,advanced,check
+- arg0 | Name | Which message queue? | A Kafka, RabbitMQ, NATS, SQS or Pub/Sub queue from your list. Add one with komando queue PROVIDER add. |  | choices,check
+- arg1 | Topic | Send to which topic or queue? | It has to exist already. NATS: a subject, like orders.new. Pub/Sub: a topic. | orders | check
+- flag:value | --value | What is the message? (leave empty to read it from a file) | The text of the message, often JSON. | {"id": 42, "status": "paid"} | optional,check
+- flag:from | --from | Or read the message from which file on this computer? | Only when you left the message empty. | ./order.json | optional,check
+- flag:key | --key | A key for the message? | Kafka: messages with the same key stay in order. SQS FIFO queues need one (the message group). Empty for none. | customer-7 | optional,free,choices
 - flag:header | --header | A message header KEY=VALUE (repeatable) |  |  | optional,advanced,check
-- flag:key | --key | Kafka: the message key (picks the partition); SQS: the message group of a FIFO queue; Pub/Sub: the ordering key |  |  | optional,advanced,free,choices
 - flag:partition | --partition | Kafka: send to this partition, numbered from 0 (default: the broker's choice) |  |  | optional,advanced,check
-- flag:value | --value | The message |  |  | optional,advanced,check
 ### komando queue rabbitmq message delete
 title: Empty a topic of a RabbitMQ broker and keep it
-- arg0 | Name | Name? |  |  | check
-- arg1 | Topic | Topic? |  |  | check
-- flag:all | --all | Every waiting message; without it nothing is deleted |  |  | advanced,default,choices
+- arg0 | Name | Which message queue? | A Kafka, RabbitMQ, NATS, SQS or Pub/Sub queue from your list. Add one with komando queue PROVIDER add. |  | choices,check
+- arg1 | Topic | Empty which topic or queue? | Deletes every waiting message and keeps the topic or queue. Pub/Sub: a subscription. Cannot be undone: try it first. | orders-retry | check
+- flag:all | --all | Delete every waiting message? | Yes is the only way this command runs: it deletes all of them. |  | default,choices
 ### komando queue rabbitmq message list
 title: Read the newest (or oldest) messages of a RabbitMQ broker, removing none
-- arg0 | Name | Name? |  |  | check
-- arg1 | Topic | Topic? |  |  | check
+- arg0 | Name | Which message queue? | A Kafka, RabbitMQ, NATS, SQS or Pub/Sub queue from your list. Add one with komando queue PROVIDER add. |  | choices,check
+- arg1 | Topic | Which topic or queue to look into? | Shows messages without taking them away. Pub/Sub: a subscription. RabbitMQ needs the management port in the conn. | orders | check
+- flag:limit | --limit | Show at most how many messages? | A few is enough for a first look. |  | optional,default,check
+- flag:oldest | --oldest | The oldest messages still kept, not the newest? | Kafka and NATS only. RabbitMQ always reads from the front; SQS and Pub/Sub give no order. |  | default,choices
 - flag:idle | --idle | Kafka: stop when no message came for this long |  |  | optional,advanced,default,check
-- flag:limit | --limit | How many messages |  |  | optional,advanced,default,check
-- flag:oldest | --oldest | The first messages still kept, not the newest |  |  | advanced,default,choices
 - flag:partition | --partition | Kafka: only this partition, numbered from 0 (default: every partition) |  |  | optional,advanced,check
 ### komando queue rabbitmq remove
 title: Forget a saved rabbitmq queue (the queue is not touched)
@@ -1989,26 +1989,26 @@ title: Check that a saved rabbitmq queue answers and lets you in
 title: The topics (queues, streams) of a broker: list, show, create, delete
 ### komando queue rabbitmq topic create
 title: Create a topic of a RabbitMQ broker
-- arg0 | Name | Name? |  |  | check
-- arg1 | Topic | Topic? |  |  | check
-- flag:config | --config | A setting KEY=VALUE, like retention.ms=86400000 (Kafka), x-max-length=1000 (RabbitMQ), max_age=7d (NATS), VisibilityTimeout=60 (SQS) or ackDeadlineSeconds=60 (Pub/Sub) (repeatable) |  |  | optional,advanced,check
-- flag:partitions | --partitions | Kafka: how many partitions (default: the broker's) |  |  | optional,advanced,check
-- flag:replicas | --replicas | Copies of each message. Kafka: copies of each partition; NATS: copies of the stream (default: the broker's; NATS: 1) |  |  | optional,advanced,check
-- flag:type | --type | RabbitMQ: the queue type, classic, quorum or stream (default: the server's) |  |  | optional,advanced,check
+- arg0 | Name | Which message queue? | A Kafka, RabbitMQ, NATS, SQS or Pub/Sub queue from your list. Add one with komando queue PROVIDER add. |  | choices,check
+- arg1 | Topic | What should the new topic or queue be called? | Pub/Sub: subscriptions/NAME makes a subscription; then give its topic below as topic=NAME. An SQS name ending in .fifo makes a FIFO queue. | orders | check
+- flag:partitions | --partitions | Kafka only: how many partitions? | More partitions let more readers work at once. Empty uses the brokers' default. | 6 | optional,check
+- flag:replicas | --replicas | Kafka and NATS: how many copies? | 3 keeps the data when a server fails. Empty uses the default. | 3 | optional,check
+- flag:type | --type | RabbitMQ only: which queue type? | quorum keeps copies on several nodes. Empty uses the server's default. |  | optional,choices
+- flag:config | --config | Any settings? (KEY=VALUE) | Kafka retention.ms=..., RabbitMQ x-max-length=..., NATS max_age=7d, SQS VisibilityTimeout=60, Pub/Sub topic=orders. Empty for none. | retention.ms=604800000 | optional,check
 ### komando queue rabbitmq topic delete
 title: Delete topics of a RabbitMQ broker with their messages
-- arg0 | Name | Name? |  |  | check
-- arg1 | Topic | Topic? (several: separate them with spaces) |  |  | check
+- arg0 | Name | Which message queue? | A Kafka, RabbitMQ, NATS, SQS or Pub/Sub queue from your list. Add one with komando queue PROVIDER add. |  | choices,check
+- arg1 | Topic | Delete which topics or queues? (several: separate them with spaces) | Deletes them with their messages. Pub/Sub: subscriptions/NAME for a subscription. Cannot be undone: try it first. | old-orders | check
 ### komando queue rabbitmq topic list
 title: List the topics of a RabbitMQ broker with their message counts
-- arg0 | Name | Name? |  |  | check
-- arg1 | Pattern | Pattern? |  |  | optional,check
-- flag:internal | --internal | Kafka: also list its own topics (__consumer_offsets, ...) |  |  | advanced,default,choices
+- arg0 | Name | Which message queue? | A Kafka, RabbitMQ, NATS, SQS or Pub/Sub queue from your list. Add one with komando queue PROVIDER add. |  | choices,check
+- arg1 | Pattern | Only names like? (leave empty for all) | A pattern: * stands for any letters, so orders-* lists orders-eu, orders-us ... | orders-* | optional,check
+- flag:internal | --internal | Kafka only: also list Kafka's own topics (__consumer_offsets ...)? | Kafka: also list its own topics (__consumer_offsets, ...) |  | default,choices
 - flag:limit | --limit | The most topics (or queues, or streams) to show, the first by name |  |  | optional,advanced,default,check
 ### komando queue rabbitmq topic show
 title: Show one topic of a RabbitMQ broker: messages, settings, readers
-- arg0 | Name | Name? |  |  | check
-- arg1 | Topic | Topic? |  |  | check
+- arg0 | Name | Which message queue? | A Kafka, RabbitMQ, NATS, SQS or Pub/Sub queue from your list. Add one with komando queue PROVIDER add. |  | choices,check
+- arg1 | Topic | Which topic or queue? | Shows its settings, message counts and who reads it. Kafka: a topic. RabbitMQ and SQS: a queue. NATS: a stream. Pub/Sub: a topic, or subscriptions/NAME. | orders | check
 ### komando queue sqs
 title: Amazon SQS: save an account, and read, send and manage its queues
 ### komando queue sqs add
@@ -2054,25 +2054,25 @@ title: List the saved sqs queues
 title: The messages of a topic: list, create, delete
 ### komando queue sqs message create
 title: Publish one message to a topic of a SQS account
-- arg0 | Name | Name? |  |  | check
-- arg1 | Topic | Topic? |  |  | check
-- flag:from | --from | Read the message from this file ('-' for stdin) |  |  | optional,advanced,check
+- arg0 | Name | Which message queue? | A Kafka, RabbitMQ, NATS, SQS or Pub/Sub queue from your list. Add one with komando queue PROVIDER add. |  | choices,check
+- arg1 | Topic | Send to which topic or queue? | It has to exist already. NATS: a subject, like orders.new. Pub/Sub: a topic. | orders | check
+- flag:value | --value | What is the message? (leave empty to read it from a file) | The text of the message, often JSON. | {"id": 42, "status": "paid"} | optional,check
+- flag:from | --from | Or read the message from which file on this computer? | Only when you left the message empty. | ./order.json | optional,check
+- flag:key | --key | A key for the message? | Kafka: messages with the same key stay in order. SQS FIFO queues need one (the message group). Empty for none. | customer-7 | optional,free,choices
 - flag:header | --header | A message header KEY=VALUE (repeatable) |  |  | optional,advanced,check
-- flag:key | --key | Kafka: the message key (picks the partition); SQS: the message group of a FIFO queue; Pub/Sub: the ordering key |  |  | optional,advanced,free,choices
 - flag:partition | --partition | Kafka: send to this partition, numbered from 0 (default: the broker's choice) |  |  | optional,advanced,check
-- flag:value | --value | The message |  |  | optional,advanced,check
 ### komando queue sqs message delete
 title: Empty a topic of a SQS account and keep it
-- arg0 | Name | Name? |  |  | check
-- arg1 | Topic | Topic? |  |  | check
-- flag:all | --all | Every waiting message; without it nothing is deleted |  |  | advanced,default,choices
+- arg0 | Name | Which message queue? | A Kafka, RabbitMQ, NATS, SQS or Pub/Sub queue from your list. Add one with komando queue PROVIDER add. |  | choices,check
+- arg1 | Topic | Empty which topic or queue? | Deletes every waiting message and keeps the topic or queue. Pub/Sub: a subscription. Cannot be undone: try it first. | orders-retry | check
+- flag:all | --all | Delete every waiting message? | Yes is the only way this command runs: it deletes all of them. |  | default,choices
 ### komando queue sqs message list
 title: Read the newest (or oldest) messages of a SQS account, removing none
-- arg0 | Name | Name? |  |  | check
-- arg1 | Topic | Topic? |  |  | check
+- arg0 | Name | Which message queue? | A Kafka, RabbitMQ, NATS, SQS or Pub/Sub queue from your list. Add one with komando queue PROVIDER add. |  | choices,check
+- arg1 | Topic | Which topic or queue to look into? | Shows messages without taking them away. Pub/Sub: a subscription. RabbitMQ needs the management port in the conn. | orders | check
+- flag:limit | --limit | Show at most how many messages? | A few is enough for a first look. |  | optional,default,check
+- flag:oldest | --oldest | The oldest messages still kept, not the newest? | Kafka and NATS only. RabbitMQ always reads from the front; SQS and Pub/Sub give no order. |  | default,choices
 - flag:idle | --idle | Kafka: stop when no message came for this long |  |  | optional,advanced,default,check
-- flag:limit | --limit | How many messages |  |  | optional,advanced,default,check
-- flag:oldest | --oldest | The first messages still kept, not the newest |  |  | advanced,default,choices
 - flag:partition | --partition | Kafka: only this partition, numbered from 0 (default: every partition) |  |  | optional,advanced,check
 ### komando queue sqs remove
 title: Forget a saved sqs queue (the queue is not touched)
@@ -2093,26 +2093,26 @@ title: Check that a saved sqs queue answers and lets you in
 title: The topics (queues, streams) of a broker: list, show, create, delete
 ### komando queue sqs topic create
 title: Create a topic of a SQS account
-- arg0 | Name | Name? |  |  | check
-- arg1 | Topic | Topic? |  |  | check
-- flag:config | --config | A setting KEY=VALUE, like retention.ms=86400000 (Kafka), x-max-length=1000 (RabbitMQ), max_age=7d (NATS), VisibilityTimeout=60 (SQS) or ackDeadlineSeconds=60 (Pub/Sub) (repeatable) |  |  | optional,advanced,check
-- flag:partitions | --partitions | Kafka: how many partitions (default: the broker's) |  |  | optional,advanced,check
-- flag:replicas | --replicas | Copies of each message. Kafka: copies of each partition; NATS: copies of the stream (default: the broker's; NATS: 1) |  |  | optional,advanced,check
-- flag:type | --type | RabbitMQ: the queue type, classic, quorum or stream (default: the server's) |  |  | optional,advanced,check
+- arg0 | Name | Which message queue? | A Kafka, RabbitMQ, NATS, SQS or Pub/Sub queue from your list. Add one with komando queue PROVIDER add. |  | choices,check
+- arg1 | Topic | What should the new topic or queue be called? | Pub/Sub: subscriptions/NAME makes a subscription; then give its topic below as topic=NAME. An SQS name ending in .fifo makes a FIFO queue. | orders | check
+- flag:partitions | --partitions | Kafka only: how many partitions? | More partitions let more readers work at once. Empty uses the brokers' default. | 6 | optional,check
+- flag:replicas | --replicas | Kafka and NATS: how many copies? | 3 keeps the data when a server fails. Empty uses the default. | 3 | optional,check
+- flag:type | --type | RabbitMQ only: which queue type? | quorum keeps copies on several nodes. Empty uses the server's default. |  | optional,choices
+- flag:config | --config | Any settings? (KEY=VALUE) | Kafka retention.ms=..., RabbitMQ x-max-length=..., NATS max_age=7d, SQS VisibilityTimeout=60, Pub/Sub topic=orders. Empty for none. | retention.ms=604800000 | optional,check
 ### komando queue sqs topic delete
 title: Delete topics of a SQS account with their messages
-- arg0 | Name | Name? |  |  | check
-- arg1 | Topic | Topic? (several: separate them with spaces) |  |  | check
+- arg0 | Name | Which message queue? | A Kafka, RabbitMQ, NATS, SQS or Pub/Sub queue from your list. Add one with komando queue PROVIDER add. |  | choices,check
+- arg1 | Topic | Delete which topics or queues? (several: separate them with spaces) | Deletes them with their messages. Pub/Sub: subscriptions/NAME for a subscription. Cannot be undone: try it first. | old-orders | check
 ### komando queue sqs topic list
 title: List the topics of a SQS account with their message counts
-- arg0 | Name | Name? |  |  | check
-- arg1 | Pattern | Pattern? |  |  | optional,check
-- flag:internal | --internal | Kafka: also list its own topics (__consumer_offsets, ...) |  |  | advanced,default,choices
+- arg0 | Name | Which message queue? | A Kafka, RabbitMQ, NATS, SQS or Pub/Sub queue from your list. Add one with komando queue PROVIDER add. |  | choices,check
+- arg1 | Pattern | Only names like? (leave empty for all) | A pattern: * stands for any letters, so orders-* lists orders-eu, orders-us ... | orders-* | optional,check
+- flag:internal | --internal | Kafka only: also list Kafka's own topics (__consumer_offsets ...)? | Kafka: also list its own topics (__consumer_offsets, ...) |  | default,choices
 - flag:limit | --limit | The most topics (or queues, or streams) to show, the first by name |  |  | optional,advanced,default,check
 ### komando queue sqs topic show
 title: Show one topic of a SQS account: messages, settings, readers
-- arg0 | Name | Name? |  |  | check
-- arg1 | Topic | Topic? |  |  | check
+- arg0 | Name | Which message queue? | A Kafka, RabbitMQ, NATS, SQS or Pub/Sub queue from your list. Add one with komando queue PROVIDER add. |  | choices,check
+- arg1 | Topic | Which topic or queue? | Shows its settings, message counts and who reads it. Kafka: a topic. RabbitMQ and SQS: a queue. NATS: a stream. Pub/Sub: a topic, or subscriptions/NAME. | orders | check
 ### komando registry
 title: Container registries: see images, copy them, clean up
 ### komando registry oci

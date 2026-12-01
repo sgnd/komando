@@ -8,6 +8,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -634,6 +635,66 @@ func TestScreenTierSaysWhenItHolds(t *testing.T) {
 		got := screenTier(c.words)
 		if !strings.Contains(got, c.want) || strings.Contains(got, c.deny) {
 			t.Errorf("%q: %q, want %q and no %q", c.words, got, c.want, c.deny)
+		}
+	}
+}
+
+// placeholderAsk is a question that only repeats the Use line's word:
+// "NAME?", "Target?", "SQL? (several: ...)", "--credential".
+var placeholderAsk = regexp.MustCompile(`^(--[a-z-]+|[A-Za-z_]+\??( \(several: separate them with spaces\))?|[A-Z_]+( [A-Z_]+)*:?)$`)
+
+// Every field of every form has a worded question (never only the Use
+// line's word), a help line, and, where it is typed, an example (flow
+// audit F12, 2026-12-01). The words come from the command's own text: the
+// capability table's option, else the form hint, else the flag's help.
+func TestScreenFormFieldsAreWorded(t *testing.T) {
+	fillTest(t)
+	var bare, noHelp, noExample []string
+	for _, l := range treeLeaves(tcl) {
+		s := &screenForms{cl: tcl}
+		spec, ok := s.form(l.Key.Path())
+		if !ok {
+			continue
+		}
+		for _, f := range spec.Fields {
+			if f.Key == "kind" {
+				continue
+			}
+			at := strings.Join(l.Key.Path(), " ") + " " + f.Key + " (" + f.Ask + ")"
+			if placeholderAsk.MatchString(strings.TrimSpace(f.Ask)) {
+				bare = append(bare, at)
+			}
+			if strings.TrimSpace(f.Help) == "" {
+				noHelp = append(noHelp, at)
+			}
+			if f.Rows == nil && !strings.Contains(f.Help, "For example") {
+				noExample = append(noExample, at)
+			}
+		}
+	}
+	for name, list := range map[string][]string{"only the placeholder": bare, "no help line": noHelp, "no example": noExample} {
+		if len(list) > 0 {
+			t.Errorf("%d fields with %s:\n%s", len(list), name, strings.Join(list, "\n"))
+		}
+	}
+}
+
+// object move needs where to (flow audit F14): the destination is asked
+// unless --mode (SFTP: change the permissions instead) is given.
+func TestScreenFormObjectMoveAsksTheDestination(t *testing.T) {
+	fillTest(t)
+	for _, p := range []string{"s3", "gcs", "azblob", "sftp", "ftp", "smb", "webdav"} {
+		spec, _ := screenFormOf(t, "storage", p, "object", "move")
+		dst := fieldOf(t, spec, "arg2")
+		a := interactive.Answers{"arg0": "bucket1", "arg1": "logs/app.log"}
+		if !dst.Required && (dst.Needed == nil || !dst.Needed(a)) {
+			t.Errorf("%s: the destination is not asked", p)
+		}
+		if p == "sftp" {
+			a["flag:mode"] = "0640"
+			if dst.Needed == nil || dst.Needed(a) {
+				t.Errorf("sftp: the destination is still needed with --mode")
+			}
 		}
 	}
 }
