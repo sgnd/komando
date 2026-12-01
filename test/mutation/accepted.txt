@@ -159,5 +159,10 @@ internal/sealdb/sealdb.go:628:IF	sealrow.NewID never fails
 internal/sealdb/sealdb.go:677:IF	Delete loads the index in checkRow before touch, so touch cannot fail on it
 internal/sealdb/sealdb.go:687:IF	Seal fails only for an empty ID or type, and both are set
 
+# guard-3
+internal/cli/guard_shell.go:102:IF	without a \ before a line break the loop copies every byte as it is (no case drops one), so the early return gives the same text
+internal/cli/guard_shell.go:533:IT	checkFind gives allow() whenever it does not refuse, and after the switch checkProgram gives the same cwd with allow()
+internal/cli/guard_shell.go:544:IT	checkShellIn gives allow() whenever it does not refuse, and after the switch checkProgram gives the same cwd with allow()
+
 # guard-5
 internal/cli/guard_shell_text.go:94:IF	the body of a here-document that is not quoted (or a shell's script) is read as text of the line already (dropHeredocs keeps it), so reading it again as a line one level deeper gives the same answer
