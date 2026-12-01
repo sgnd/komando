@@ -377,27 +377,63 @@ func DrawForm(f *Form, s Style) []string {
 
 // answered are the lines of the fields answered so far, each its one
 // line with the answer, as the line questions left them on the screen
-// (owner, 2026-12-01). When they do not fit above the other lines
-// (taken: the heading and the field being asked), the oldest go and one
-// dim line says how many are above.
+// (owner, 2026-12-01); an answer wider than the window wraps onto the lines
+// under it, whole. When they do not fit above the other lines (taken: the
+// heading and the field being asked), whole fields go from the top and one
+// dim line says how many fields are above.
 func (f *Form) answered(s Style, w, taken int) []string {
-	end := f.cur
-	var lines []string
-	for i := 0; i < end && i < len(f.fields); i++ {
+	var fields [][]string
+	total := 0
+	for i := 0; i < f.cur && i < len(f.fields); i++ {
 		if f.shown(i) {
-			lines = append(lines, term.TruncateWidth(f.answeredLine(i), w))
+			g := wrapLine(f.answeredLine(i), w)
+			fields, total = append(fields, g), total+len(g)
 		}
 	}
 	limit := f.h - 1 // every screen keeps one row of the window free
-	if f.h <= 0 || taken+len(lines) <= limit {
-		return lines
+	if f.h <= 0 || taken+total <= limit {
+		return slices.Concat(fields...)
 	}
-	room := limit - taken - 1 // one line says how many are above
+	room := limit - taken - 1 // one line says how many fields are above
 	if room < 0 {
 		return nil // no row left even for that line: the field being asked goes first
 	}
-	above := len(lines) - room
-	return append([]string{s.paint(dim, term.TruncateWidth(fmt.Sprintf("  %d more above", above), w))}, lines[above:]...)
+	var kept []string
+	n := 0
+	for i := len(fields) - 1; i >= 0 && len(kept)+len(fields[i]) <= room; i-- {
+		kept, n = append(slices.Clone(fields[i]), kept...), n+1
+	}
+	return append([]string{s.paint(dim, term.TruncateWidth(fmt.Sprintf("  %d more above", len(fields)-n), w))}, kept...)
+}
+
+// wrapLine is a line of text in lines of at most w columns, the next lines
+// two columns in, never cut.
+func wrapLine(line string, w int) []string {
+	line = term.CleanText(line)
+	if term.DisplayWidth(line) <= w {
+		return []string{line}
+	}
+	parts := hardWrap(line, max(1, w))
+	out := make([]string, 0, len(parts))
+	for i, p := range parts {
+		p = strings.TrimRight(p, " ")
+		if i > 0 {
+			p = "  " + strings.TrimLeft(p, " ")
+		}
+		out = append(out, p)
+	}
+	// the indent can push a line over w: wrap those again, in the same indent
+	var fit []string
+	for i, p := range out {
+		if term.DisplayWidth(p) <= w || i == 0 {
+			fit = append(fit, p)
+			continue
+		}
+		for _, q := range hardWrap(strings.TrimLeft(p, " "), max(1, w-2)) {
+			fit = append(fit, "  "+strings.TrimRight(q, " "))
+		}
+	}
+	return fit
 }
 
 // answeredLine is field i as it was answered: its one line, then the
@@ -463,7 +499,7 @@ func (f *Form) activeLines(s Style, w int) []string {
 	if t != "" {
 		q += " " + t
 	}
-	lines = append(lines, term.TruncateWidth(q, w))
+	lines = append(lines, wrapLine(q, w)...)
 	if f.help { // the question and its help only after ?
 		help := x.Help
 		if help == "" {

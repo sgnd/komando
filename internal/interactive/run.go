@@ -190,8 +190,9 @@ func (s *session) key(lines func() []string) (term.Key, error) {
 // Esc on the review goes back to the form with every answer kept; Esc on
 // the form's first field goes back to the menu (errBack); O on the review
 // asks the more options, then the review comes again. A form that asks
-// nothing has its review at once, or none when the command only reads
-// (spec.Reads): then the line runs on Enter from the menu.
+// nothing has its review at once, or none when the command only reads and
+// has no option of its own (spec.Reads): then the line runs on Enter from
+// the menu. A reading command with options keeps its review, with O.
 func (s *session) fill(spec FormSpec) ([]string, error) {
 	form := NewForm(spec.Title, spec.Fields)
 	s.fit = func() { form.Resize(s.w, s.h) }
@@ -201,6 +202,7 @@ func (s *session) fill(spec FormSpec) ([]string, error) {
 	if empty {
 		a = Answers{}
 	}
+	reviewed := false // a review was shown: the line that comes after O is reviewed too
 	for {
 		for a == nil {
 			k, err := s.key(func() []string { return DrawForm(form, s.style()) })
@@ -224,14 +226,14 @@ func (s *session) fill(spec FormSpec) ([]string, error) {
 			a = nil
 			continue
 		}
-		if empty && spec.Reads { // nothing to ask, nothing to change: Enter on the menu was the run (its rarer options are for a typed line)
+		if empty && spec.Reads && !form.HasMore() && !reviewed { // nothing to ask, nothing to change, no option of its own: Enter on the menu was the run
 			if spec.Unreviewed != nil {
 				spec.Unreviewed()
 			}
 			return line.Words, nil
 		}
 		rv := NewReview(line.Tier, line.Shown...)
-		rv.More = form.HasMore()
+		rv.More, reviewed = form.HasMore(), true
 		s.fit = func() { rv.Resize(s.w, s.h) }
 		s.fit()
 		again := false

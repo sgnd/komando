@@ -132,3 +132,35 @@ func TestFillStopEndsTheMenuLoop(t *testing.T) {
 		t.Errorf("a command that ran (code %d) lost the place %v", code, tcl.screenLeft)
 	}
 }
+
+// With no place to go back to (an agent, a pipe, a typed command: the call has
+// no screenLeft) menuReturn says no and never opens the screen, never prints
+// the line, and reads no key (the keeper's check of the menu loop).
+func TestMenuReturnWithoutAPlaceOpensNoScreen(t *testing.T) {
+	s := &screenStub{keys: keys(term.KeyEnter), end: io.EOF}
+	errBuf := useScreen(t, s)
+	tcl.screenLeft = nil
+	if menuReturn(tcl) {
+		t.Error("menuReturn went back to the menu with no place left")
+	}
+	if s.opened != 0 {
+		t.Errorf("the screen was opened %d times, want 0", s.opened)
+	}
+	if errBuf.Len() != 0 {
+		t.Errorf("menuReturn printed %q", errBuf.String())
+	}
+	if len(s.keys) != 1 {
+		t.Error("menuReturn read a key")
+	}
+	// a place of the wrong kind is none
+	tcl.screenLeft = "somewhere"
+	if menuReturn(tcl) || s.opened != 0 {
+		t.Error("a value that is no place opened the screen or went back")
+	}
+	// no terminal input to read (a pipe): no screen either, though a place is left
+	tcl.screenLeft = &interactive.Place{Open: []string{"host"}}
+	tcl.stdin = eofReader{}
+	if menuReturn(tcl) || s.opened != 0 || errBuf.Len() != 0 {
+		t.Errorf("a call with no terminal input opened the screen (%d) or printed %q", s.opened, errBuf.String())
+	}
+}

@@ -377,20 +377,31 @@ func TestBuildReadingCommandWithFieldsKeepsItsReview(t *testing.T) {
 	}
 }
 
-// A reading command with only rare options (doctor) runs on Enter from the
-// menu too: the options are for a line typed.
-func TestBuildReadingCommandWithOnlyRareOptionsRunsAtOnce(t *testing.T) {
+// A reading command with options of its own (doctor) keeps its review, with
+// O for the options, so every option stays reachable from the menu (chief,
+// 2026-12-01); the line is a reviewed one.
+func TestBuildReadingCommandWithOptionsKeepsItsReviewWithO(t *testing.T) {
 	var unreviewed int
 	spec := func(path []string) (FormSpec, bool) {
 		return FormSpec{Title: "komando doctor", Reads: true, Unreviewed: func() { unreviewed++ },
 			Fields: []Field{{Key: "flag:reseal-meta", Ask: "Reseal meta", Advanced: true}},
-			Line:   func(Answers) Line { return Line{Words: path, Shown: []string{"doctor"}} }}, true
+			Line: func(a Answers) Line {
+				words := slices.Clone(path)
+				if a["flag:reseal-meta"] != "" {
+					words = append(words, "--reseal-meta="+a["flag:reseal-meta"])
+				}
+				return Line{Words: words, Shown: []string{strings.Join(words, " ")}}
+			}}, true
 	}
-	f := newFake(join(text("datab"), kinds(term.KeyEnter, term.KeyEnter, term.KeyEnter))...)
-	if _, err := Build(f, testLeaves(), Options{Form: spec}); err != nil {
+	f := newFake(join(text("datab"), kinds(term.KeyEnter, term.KeyEnter, term.KeyEnter), text("o"), text("true"), kinds(term.KeyEnter, term.KeyEnter))...)
+	got, err := Build(f, testLeaves(), Options{Form: spec})
+	if err != nil {
 		t.Fatal(err)
 	}
-	if strings.Contains(f.out.String(), "Run this?") || unreviewed != 1 {
-		t.Errorf("review drawn, or unreviewed %d:\n%q", unreviewed, f.out.String())
+	if want := []string{"database", "postgres", "list", "--reseal-meta=true"}; !slices.Equal(got, want) {
+		t.Fatalf("words = %q, want %q: O did not reach the option", got, want)
+	}
+	if s := f.out.String(); !strings.Contains(s, "Run this?") || !strings.Contains(s, "O more options") || unreviewed != 0 {
+		t.Errorf("no review with O, or unreviewed %d:\n%q", unreviewed, s)
 	}
 }

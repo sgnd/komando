@@ -95,6 +95,8 @@ func TestScreenFormPTYRunsTheReviewedLine(t *testing.T) {
 		t.Fatalf("the answers were not kept after Esc:\n%s", p.shown())
 	}
 	p.key("\r")
+	p.waitFor("Enter back to the menu | Q quit") // a command from the menu: one key ends it
+	p.key("q")
 	if code := p.exit(); code != 0 {
 		t.Fatalf("exit %d:\n%s", code, p.shown())
 	}
@@ -274,28 +276,24 @@ func TestScreenFormPTYQuitAfterACommand(t *testing.T) {
 func TestScreenFormPTYEscOnAListFieldGoesBackToTheMenu(t *testing.T) {
 	p := screenPTY(t)
 	p.key("host")
-	p.key("\r")
-	p.waitFor("komando › host")
+	p.settle(func() { p.key("\r") }) // host
 	p.key("ssh")
-	p.key("\r")
-	p.waitFor("komando › host › ssh")
+	p.settle(func() { p.key("\r") }) // ssh
 	p.key("exec")
-	p.key("\r")
-	p.waitFor("komando host ssh exec") // the form, its first field a list of the servers
-	menus := strings.Count(p.shown(), "komando › host › ssh")
+	p.waitFor("Search: exec")
+	p.settle(func() { p.key("\r") }) // the form of host ssh exec: its first field is a list of the servers
+	p.waitFor("komando host ssh exec")
+	menus := strings.Count(p.shown(), "Search: exec")
 	p.key("\x1b")
 	deadline := time.Now().Add(5 * time.Second)
-	for strings.Count(p.shown(), "komando › host › ssh") == menus && time.Now().Before(deadline) {
+	for strings.Count(p.shown(), "Search: exec") == menus && time.Now().Before(deadline) {
 		time.Sleep(50 * time.Millisecond)
 	}
-	if strings.Count(p.shown(), "komando › host › ssh") == menus {
+	if strings.Count(p.shown(), "Search: exec") == menus {
 		t.Fatalf("Esc on the first field did not go back to the menu:\n%s", p.shown())
 	}
 	p.key("\x03")
 	if code := p.exit(); code != 1 {
 		t.Fatalf("exit %d, want 1 after Ctrl-C at the menu:\n%s", code, p.shown())
-	}
-	if strings.Contains(p.shown(), "Stopped. Nothing was run.") && !strings.Contains(p.shown(), "komando › host › ssh") {
-		t.Errorf("Esc stopped the program:\n%s", p.shown())
 	}
 }
