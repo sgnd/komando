@@ -15,7 +15,7 @@ title: Check that no audit record was changed, added or removed outside komando
 ### komando audit list
 title: Show the audit log: who did what, where, and the result
 - flag:since | --since | From when? | Like 2h, 7d, today or 2026-11-07. Leave empty for the newest entries. | today | optional,check
-- flag:target | --target | Only for which servers or conns? | Leave empty for everything. |  | optional,free,choices
+- flag:target | --target | Only for which servers or services? | Leave empty for everything. |  | optional,free,choices
 - flag:failed | --failed | Only what failed or was blocked? | Only actions that failed or were blocked |  | default,choices
 - flag:actor | --actor | Only what one person or AI agent did? | Part of the name, like claude or codex. Leave empty for everyone. | claude | optional,check
 - flag:command | --command | Only commands that start with this (like exec, fs.) |  |  | optional,advanced,check
@@ -357,16 +357,16 @@ title: Delete saved passwords for good
 - arg0 | Name | Which ones? | Their names. Several: separate them with spaces. One still in use is not deleted. | old-pass | free,choices,check
 ### komando credential password rename
 title: Rename a password and every reference to it (value never shown)
-- arg0 | Name | Which secret? | The name you saved it under. komando credential list shows your saved passwords. | db-pass | free,choices,check
+- arg0 | Name | Which credential? | The name you saved it under. komando credential list shows your saved passwords. | db-pass | free,choices,check
 - arg1 | New | What should the new name be? | Letters, digits, dot, dash and underscore, starting with a letter or digit. | db-pass-old | check
-- flag:overwrite | --overwrite | Replace the new name if it exists already? | No stops when a secret with the new name is there, so nothing is lost by mistake. |  | default,choices
+- flag:overwrite | --overwrite | Replace the new name if it exists already? | No stops when a credential with the new name is there, so nothing is lost by mistake. |  | default,choices
 ### komando credential password show
 title: Show that a password is saved and what uses it, its value hidden
-- arg0 | Name | Which secret? | The name you saved it under. komando credential list shows your saved passwords. | db-pass | free,choices,check
+- arg0 | Name | Which credential? | The name you saved it under. komando credential list shows your saved passwords. | db-pass | free,choices,check
 ### komando credential run
 title: Run a command here with saved credentials in its environment
 - arg0 | Command | Which program should run on this computer? | The program and its arguments, as you would type them here. Its secrets go in the next question, never here. | terraform plan | 
-- flag:env | --env | Which variable gets which secret? | KEY=credential:NAME reads NAME from the vault right before the program starts. KEY=VALUE sets a plain value. | TOKEN=credential:gh-token | optional,check
+- flag:env | --env | Which variable gets which credential? | KEY=credential:NAME reads NAME from the vault right before the program starts. KEY=VALUE sets a plain value. | TOKEN=credential:gh-token | optional,check
 ### komando credential token
 title: Saved tokens: add, show, rename, remove
 ### komando credential token add
@@ -379,12 +379,12 @@ title: Delete saved tokens for good
 - arg0 | Name | Which ones? | Their names. Several: separate them with spaces. One still in use is not deleted. | old-pass | free,choices,check
 ### komando credential token rename
 title: Rename a token and every reference to it (value never shown)
-- arg0 | Name | Which secret? | The name you saved it under. komando credential list shows your saved passwords. | db-pass | free,choices,check
+- arg0 | Name | Which credential? | The name you saved it under. komando credential list shows your saved passwords. | db-pass | free,choices,check
 - arg1 | New | What should the new name be? | Letters, digits, dot, dash and underscore, starting with a letter or digit. | db-pass-old | check
-- flag:overwrite | --overwrite | Replace the new name if it exists already? | No stops when a secret with the new name is there, so nothing is lost by mistake. |  | default,choices
+- flag:overwrite | --overwrite | Replace the new name if it exists already? | No stops when a credential with the new name is there, so nothing is lost by mistake. |  | default,choices
 ### komando credential token show
 title: Show that a token is saved and what uses it, its value hidden
-- arg0 | Name | Which secret? | The name you saved it under. komando credential list shows your saved passwords. | db-pass | free,choices,check
+- arg0 | Name | Which credential? | The name you saved it under. komando credential list shows your saved passwords. | db-pass | free,choices,check
 ### komando database
 title: Databases: save them, query them, back them up and restore them
 ### komando database bigquery
@@ -1148,7 +1148,7 @@ title: Check komando's setup, your list and its security
 - flag:reseal-meta | --reseal-meta | Check the store with your key and seal its settings row again, after STATE_CORRUPT for a changed settings row (a person only) |  |  | advanced,default,choices
 ### komando export
 title: Save servers, conns, VPNs, recipes and settings to a file
-- arg0 | Target | Which ones? (pick all for everything) | A server, conn or VPN from your list, or @group, tag:prod, or several names separated by spaces or commas. |  | optional,free,choices,check
+- arg0 | Target | Which ones? (pick all for everything) | A server, service or VPN from your list, or @group, tag:prod, or several names separated by spaces or commas. |  | optional,free,choices,check
 - flag:to | --to | Save it to which file? | A file on this computer, only you may read it. Passwords are never in it. Leave empty to show it on screen. | komando-backup.json | optional,check
 - flag:overwrite | --overwrite | Replace that file if it is there already? | Replace the file if it exists |  | default,choices
 - flag:for-phone | --for-phone | Seal the file to the iPhone app's key, with the passwords in it (a person at a terminal; needs --to) |  |  | advanced,default,choices
@@ -1243,22 +1243,22 @@ title: Groups of servers, conns and VPNs: see and change who is in them
 ### komando group create
 title: Add servers, conns and VPNs matching TARGET to GROUP
 - arg0 | Group | Which group? | Pick one, or type a new name to make a new group. | web | free,choices,check
-- arg1 | Target | What goes in it? | A server, conn or VPN, or tag:prod or several names separated by spaces or commas. |  | free,choices,check
+- arg1 | Target | What goes in it? | A server, service or VPN, or tag:prod or several names separated by spaces or commas. |  | free,choices,check
 ### komando group list
 title: List groups and tags with their members, or one group's members
 - arg0 | Group | Which group? (leave empty for all) | Empty lists every group and tag with what is in it. |  | optional,free,choices,check
 - flag:limit | --limit | Show at most this many groups and tags each, or members of GROUP (0 = all) |  |  | optional,advanced,check
 ### komando group remove
 title: Take entries out of a group, or delete the group (from komando only)
-- arg0 | Group | Which group? | A group is a name you give to several servers, conns and VPNs, like web or prod. |  | choices,check
-- arg1 | Target | What should come out of it? (leave empty to delete the group) | Empty deletes the group itself; the servers, conns and VPNs in it stay in your list. |  | optional,free,choices,check
+- arg0 | Group | Which group? | A group is a name you give to several servers, services and VPNs, like web or prod. |  | choices,check
+- arg1 | Target | What should come out of it? (leave empty to delete the group) | Empty deletes the group itself; the servers, services and VPNs in it stay in your list. |  | optional,free,choices,check
 ### komando group rename
 title: Rename a group on every server, conn and VPN in it
-- arg0 | Old | Which group? | A group is a name you give to several servers, conns and VPNs, like web or prod. |  | choices,check
+- arg0 | Old | Which group? | A group is a name you give to several servers, services and VPNs, like web or prod. |  | choices,check
 - arg1 | New | What should the new name be? | Letters, digits, dot, dash and underscore. | web-prod | check
 ### komando group show
 title: Show the members of one group
-- arg0 | Group | Which group? | A group is a name you give to several servers, conns and VPNs, like web or prod. |  | choices,check
+- arg0 | Group | Which group? | A group is a name you give to several servers, services and VPNs, like web or prod. |  | choices,check
 ### komando guide
 title: The rules for AI agents, and how komando works (read first)
 - arg0 | Topic | Topic? |  |  | optional,check
@@ -1375,9 +1375,9 @@ title: List tunnels and whether each is up
 - flag:limit | --limit | Show at most this many (0 = all) |  |  | optional,advanced,check
 ### komando host ssh tunnel start
 title: Start a background tunnel through a saved server, VPN or entry
-- arg0 | Target (servers) | To which server or conn? | Pick a conn (a database, a cache) to reach it from this computer, or a server to forward a port through it. |  | free,choices,check
-- flag:port | --port | Which port on this computer? (for a conn) | Point your app at localhost and this port. Leave empty for a free one; komando shows which. | 15432 | optional,check
-- flag:local | --local | What should it forward? (for a server) | LOCALPORT:ADDRESS:PORT: localhost:8080 here reaches localhost:80 as the server sees it. Leave empty for a conn. | 8080:localhost:80 | optional,check
+- arg0 | Target (servers) | To which server or service? | Pick a service (a database, a cache) to reach it from this computer, or a server to forward a port through it. |  | free,choices,check
+- flag:port | --port | Which port on this computer? (for a service) | Point your app at localhost and this port. Leave empty for a free one; komando shows which. | 15432 | optional,check
+- flag:local | --local | What should it forward? (for a server) | LOCALPORT:ADDRESS:PORT: localhost:8080 here reaches localhost:80 as the server sees it. Leave empty for a service. | 8080:localhost:80 | optional,check
 - flag:dynamic | --dynamic | SOCKS5 proxy [bind:]PORT |  |  | optional,advanced,check
 - flag:remote | --remote | Remote forward [rbind:]RPORT:LHOST:LPORT |  |  | optional,advanced,check
 ### komando host ssh tunnel stop
@@ -1468,7 +1468,7 @@ title: Bring in what you have: ssh config, .pgpass, my.cnf, .env
 - flag:overwrite | --overwrite | Replace entries that have the same name? | No skips a name that is in your list already. |  | default,choices
 ### komando list
 title: List servers, conns and VPNs
-- arg0 | Target | Which ones? (pick all for everything) | A server, conn or VPN from your list, or @group, tag:prod, or several names separated by spaces or commas. |  | optional,free,choices,check
+- arg0 | Target | Which ones? (pick all for everything) | A server, service or VPN from your list, or @group, tag:prod, or several names separated by spaces or commas. |  | optional,free,choices,check
 - flag:limit | --limit | Show at most this many items (0 = all) |  |  | optional,advanced,check
 ### komando login
 title: Log in to a cloud account (person only)
@@ -2172,7 +2172,7 @@ title: Every command, flag and exit code, machine-readable
 title: Ready-made and saved commands: run them, save your own
 ### komando snippet create
 title: Save a command as a snippet with blanks to fill in
-- arg0 | Name | What do you want to call this recipe? | A short name you run later, like komando snippet exec app-logs web1. | app-logs | check
+- arg0 | Name | What do you want to call this snippet? | A short name you run later, like komando snippet exec app-logs web1. | app-logs | check
 - arg1 | Command | What command should it run? | Type it as you would on the server. {{name}} is a blank you fill in when you run it; {{name=100}} has a default. | tail -n {{lines=100}} /srv/app/app.log | check
 - flag:desc | --desc | What does it do, in a few words? | What the snippet does, in a few words (shown in snippet list) | Last lines of the app log | optional,check
 - flag:needs-sudo | --needs-sudo | Run it with sudo (as root)? | Say yes when it needs admin rights, like changing system files or services. |  | default,choices
@@ -2180,20 +2180,20 @@ title: Save a command as a snippet with blanks to fill in
 - flag:overwrite | --overwrite | Replace a snippet with the same name |  |  | advanced,default,choices
 ### komando snippet exec
 title: Run a snippet on servers
-- arg0 | Name | Which recipe? | Its name. `komando snippet list` shows the built-in ones (health, disk, memory ...) and yours. | health | check
+- arg0 | Name | Which snippet? | Its name. `komando snippet list` shows the built-in ones (health, disk, memory ...) and yours. | health | check
 - arg1 | Target (servers) | Which servers? | Pick one from your list, or type @group, tag:prod or several names separated by spaces or commas. |  | free,choices,check
-- flag:var | --var | Fill in a blank? | Some recipes have blanks, like path for big-dirs: NAME=VALUE. `komando snippet list` shows them. Leave empty for the defaults. | path=/var | optional,check
-- flag:no-sudo | --no-sudo | Run it without sudo? | Yes when the recipe asks for sudo but you may not use it there. |  | default,choices
+- flag:var | --var | Fill in a blank? | Some snippets have blanks, like path for big-dirs: NAME=VALUE. `komando snippet list` shows them. Leave empty for the defaults. | path=/var | optional,check
+- flag:no-sudo | --no-sudo | Run it without sudo? | Yes when the snippet asks for sudo but you may not use it there. |  | default,choices
 ### komando snippet list
 title: List built-in and saved snippets
 - flag:category | --category | Only this category (or "saved" for your own) |  |  | optional,advanced,check
 - flag:limit | --limit | Show at most this many snippets (0 = all) |  |  | optional,advanced,check
 ### komando snippet remove
 title: Remove a saved snippet (from komando only)
-- arg0 | Name | Which of your saved recipes should go? | Built-in recipes cannot be removed. `komando snippet list --category saved` shows yours. | app-logs | check
+- arg0 | Name | Which of your saved snippets should go? | Built-in snippets cannot be removed. `komando snippet list --category saved` shows yours. | app-logs | check
 ### komando snippet show
 title: Show one snippet: its command, blanks and whether it needs sudo
-- arg0 | Name | Which recipe? | Its name. `komando snippet list` shows the built-in ones (health, disk, memory ...) and yours. | health | check
+- arg0 | Name | Which snippet? | Its name. `komando snippet list` shows the built-in ones (health, disk, memory ...) and yours. | health | check
 ### komando ssh-gate
 title: Let an SSH key run komando here and nothing else (person only)
 ### komando ssh-gate line
@@ -2277,7 +2277,7 @@ title: List the objects under a folder of a azblob storage
 title: Move or rename an object in an azblob storage
 - arg0 | Name | Which file storage? | A bucket or file server from your list (komando list kind:storage). Add one first with komando storage azblob add. |  | choices,check
 - arg1 | Src | Which file (or folder) do you want to move or rename? | Its name inside the storage, as object list shows it. Only one file at a time. | db/old.sql.gz | check
-- arg2 | Dst | Where to? (the new name) | A new name, or a folder ending in / to move it into with its own name. | archive/ | optional,check
+- arg2 | Dst | Where to? (the new name) | A new name, or a folder ending in / to move it into with its own name. | archive/ | check
 - flag:overwrite | --overwrite | Replace a file that is already there? | Replace a file already at DST (never a folder) |  | default,choices
 ### komando storage azblob object read
 title: Show the text of an object in an azblob storage
@@ -2362,7 +2362,7 @@ title: List the objects under a folder of a ftp storage
 title: Move or rename an object in a ftp storage
 - arg0 | Name | Which file storage? | A bucket or file server from your list (komando list kind:storage). Add one first with komando storage ftp add. |  | choices,check
 - arg1 | Src | Which file (or folder) do you want to move or rename? | Its name inside the storage, as object list shows it. | db/old.sql.gz | check
-- arg2 | Dst | Where to? (the new name) | A new name, or a folder ending in / to move it into with its own name. | archive/ | optional,check
+- arg2 | Dst | Where to? (the new name) | A new name, or a folder ending in / to move it into with its own name. | archive/ | check
 - flag:overwrite | --overwrite | Replace a file that is already there? | Replace a file already at DST (never a folder) |  | default,choices
 ### komando storage ftp object read
 title: Show the text of an object in a ftp storage
@@ -2453,7 +2453,7 @@ title: List the objects under a folder of a gcs storage
 title: Move or rename an object in a gcs storage
 - arg0 | Name | Which file storage? | A bucket or file server from your list (komando list kind:storage). Add one first with komando storage gcs add. |  | choices,check
 - arg1 | Src | Which file (or folder) do you want to move or rename? | Its name inside the storage, as object list shows it. Only one file at a time. | db/old.sql.gz | check
-- arg2 | Dst | Where to? (the new name) | A new name, or a folder ending in / to move it into with its own name. | archive/ | optional,check
+- arg2 | Dst | Where to? (the new name) | A new name, or a folder ending in / to move it into with its own name. | archive/ | check
 - flag:overwrite | --overwrite | Replace a file that is already there? | Replace a file already at DST (never a folder) |  | default,choices
 ### komando storage gcs object read
 title: Show the text of an object in a gcs storage
@@ -2546,7 +2546,7 @@ title: List the objects under a folder of a s3 storage
 title: Move or rename an object in a s3 storage
 - arg0 | Name | Which file storage? | A bucket or file server from your list (komando list kind:storage). Add one first with komando storage s3 add. |  | choices,check
 - arg1 | Src | Which file (or folder) do you want to move or rename? | Its name inside the storage, as object list shows it. Only one file at a time. | db/old.sql.gz | check
-- arg2 | Dst | Where to? (the new name) | A new name, or a folder ending in / to move it into with its own name. | archive/ | optional,check
+- arg2 | Dst | Where to? (the new name) | A new name, or a folder ending in / to move it into with its own name. | archive/ | check
 - flag:overwrite | --overwrite | Replace a file that is already there? | Replace a file already at DST (never a folder) |  | default,choices
 ### komando storage s3 object read
 title: Show the text of an object in a s3 storage
@@ -2631,9 +2631,9 @@ title: List the objects under a folder of a sftp storage
 title: Move or rename an object in a sftp storage
 - arg0 | Name | Which file storage? | A bucket or file server from your list (komando list kind:storage). Add one first with komando storage sftp add. |  | choices,check
 - arg1 | Src | Which file (or folder) do you want to move or rename? | Its name inside the storage, as object list shows it. | db/old.sql.gz | check
-- arg2 | Dst | Where to? (the new name) | A new name, or a folder ending in / to move it into with its own name. | archive/ | optional,check
+- arg2 | Dst | Where to? (the new name) | A new name, or a folder ending in / to move it into with its own name. | archive/ | check
 - flag:overwrite | --overwrite | Replace a file that is already there? | Replace a file already at DST (never a folder) |  | default,choices
-- flag:mode | --mode | Change its permissions instead? (as a number) | Like 0644 or 0750. Then the file is not moved. | 0640 | optional,check
+- flag:mode | --mode | Change the mode of PATH, as chmod does; no DST then |  |  | optional,advanced,check
 ### komando storage sftp object read
 title: Show the text of an object in a sftp storage
 - arg0 | Name | Which file storage? | A bucket or file server from your list (komando list kind:storage). Add one first with komando storage sftp add. |  | choices,check
@@ -2717,7 +2717,7 @@ title: List the objects under a folder of a smb storage
 title: Move or rename an object in a smb storage
 - arg0 | Name | Which file storage? | A bucket or file server from your list (komando list kind:storage). Add one first with komando storage smb add. |  | choices,check
 - arg1 | Src | Which file (or folder) do you want to move or rename? | Its name inside the storage, as object list shows it. | db/old.sql.gz | check
-- arg2 | Dst | Where to? (the new name) | A new name, or a folder ending in / to move it into with its own name. | archive/ | optional,check
+- arg2 | Dst | Where to? (the new name) | A new name, or a folder ending in / to move it into with its own name. | archive/ | check
 - flag:overwrite | --overwrite | Replace a file that is already there? | Replace a file already at DST (never a folder) |  | default,choices
 ### komando storage smb object read
 title: Show the text of an object in a smb storage
@@ -2802,7 +2802,7 @@ title: List the objects under a folder of a webdav storage
 title: Move or rename an object in a webdav storage
 - arg0 | Name | Which file storage? | A bucket or file server from your list (komando list kind:storage). Add one first with komando storage webdav add. |  | choices,check
 - arg1 | Src | Which file (or folder) do you want to move or rename? | Its name inside the storage, as object list shows it. | db/old.sql.gz | check
-- arg2 | Dst | Where to? (the new name) | A new name, or a folder ending in / to move it into with its own name. | archive/ | optional,check
+- arg2 | Dst | Where to? (the new name) | A new name, or a folder ending in / to move it into with its own name. | archive/ | check
 - flag:overwrite | --overwrite | Replace a file that is already there? | Replace a file already at DST (never a folder) |  | default,choices
 ### komando storage webdav object read
 title: Show the text of an object in a webdav storage
@@ -2828,7 +2828,7 @@ title: Check that a saved webdav storage answers and lets you in
 - flag:end | --end | End the session a person's login keeps open |  |  | advanced,default,choices
 ### komando test
 title: Check that servers, conns and VPNs answer and let you in
-- arg0 | Target | Which ones? | A server, conn or VPN from your list, or @group, tag:prod, or several names separated by spaces or commas. |  | free,choices,check
+- arg0 | Target | Which ones? | A server, service or VPN from your list, or @group, tag:prod, or several names separated by spaces or commas. |  | free,choices,check
 - flag:wait | --wait | Keep trying for how long? | Like 2m: it tests again every few seconds until everything answers, handy right after a server starts. Leave empty to test once. | 2m | optional,check
 - flag:end | --end | End the kept sessions of the servers named (every server when none is named), instead of testing |  |  | advanced,default,choices
 ### komando update
@@ -3707,7 +3707,7 @@ title: Add a server
 - user | User | Which user do you log in as? | The login name on the server. Many VPS use root; Ubuntu cloud servers use ubuntu; Windows uses Administrator, or user@domain for a domain user. | root | default,check
 - os | System | What does the server run? | komando runs commands in PowerShell on Windows and in a shell on everything else. |  | default,choices
 - port | Port | Which SSH port does it use? | Almost always 22. Change it only if your provider gave you another number. |  | default,check
-- login | Login | How do you log in? | Not sure? Pick the first: komando tries your keys and asks for a password if none works. |  | default,choices
+- login | Login | How do you log in? | Not sure? Keep the one shown. It is My SSH key when this computer has a key, and A password when it has none. |  | default,choices
 - identity | Key file | Where is the key file? | The private key file, often ending in .pem. Not the .pub file. | ~/Downloads/my-vps.pem | show,check
 - key | Key | Which of your komando keys? |  |  | choices,show
 - protected | Production | Can a mistake on this server hurt real users or real data? | Production: komando asks you before every change, and an AI agent needs your yes in a window. |  | default,choices
@@ -3781,7 +3781,7 @@ title: Add an Oracle database
 ### add form: Databases / MongoDB
 title: Add a MongoDB database
 - name | Name | What do you want to call this database? | A short name you type later, like komando test shop-db. Letters, digits, dot, dash, underscore. | shop-db | check
-- flavor | Kind | Where does it run? |  |  | default,choices
+- flavor | Runs on | Where does it run? |  |  | default,choices
 - via | Reached | How does this computer reach the database? | Many databases only answer on their own server: then pick that server. |  | default,choices,show,when
 - host | Address | What is the database's address? | Through a server, 127.0.0.1 means that server itself. Through a VPN, type its address inside the VPN's network. | 10.0.0.5 or cluster0.abcde.mongodb.net | addr,default,check
 - port | Port | Which port does it listen on? | The usual MongoDB port is 27017. |  | default,show,check
@@ -3812,7 +3812,7 @@ title: Add a Snowflake database
 - account | Account | What is the account identifier? | In Snowsight: your name at the bottom left, Account, View account details. It is also the first part of your link, before .snowflakecomputing.com. | myorg-myaccount | check
 - user | User | Which Snowflake user do you log in as? | A user for komando that may only read is safest. Names are usually in capitals. | APP_RO | check
 - login | Login | How does this user log in? | Snowflake takes no passwords here: a key pair or a programmatic access token. Browser sign-in (SSO) does not work. |  | default,choices
-- secret | Saved key | Which saved secret holds the key or the token? | A name from komando credential list. Save a key file first: komando credential token add NAME < rsa_key.p8 (a .p8 or .pem file without a passphrase). |  | free,choices,show,check
+- secret | Saved key | Which saved credential holds the key or the token? | A name from komando credential list. Save a key file first: komando credential token add NAME < rsa_key.p8 (a .p8 or .pem file without a passphrase). |  | free,choices,show,check
 - warehouse | Warehouse | Which warehouse runs the queries? | Most queries need one. Empty is fine for a first test. | REPORTING | optional,check
 - database | Database | Which database should commands use? | Empty for none: then write DATABASE.SCHEMA.TABLE in queries. | ANALYTICS | optional,check
 - schema | Schema | Which schema inside it? | Empty for none. | PUBLIC | optional,show,check
@@ -3828,7 +3828,7 @@ title: Add a Google BigQuery database
 - dataset | Dataset | Which dataset should table names use? | Then orders means analytics.orders. Empty: write DATASET.TABLE in queries. | analytics | optional,check
 - location | Location | Where is the data kept? | EU, US or a region like europe-west1, as the dataset's details show. Empty lets BigQuery find it from the tables. | EU | optional,check
 - login | Login | How does komando log in to Google Cloud? | No password: your Google login. A service account is a login for programs; its key is a JSON file you download once. |  | default,choices
-- secret | Saved key | Which saved secret holds the key? | A name from komando credential list. Save the JSON file first: komando credential token add NAME < KEY.json |  | free,choices,show,check
+- secret | Saved key | Which saved credential holds the key? | A name from komando credential list. Save the JSON file first: komando credential token add NAME < KEY.json |  | free,choices,show,check
 - protected | Production | Can a mistake on this database hurt real users or real data? | Production: komando asks you before every change, and an AI agent needs your yes in a window. |  | default,choices
 - via | Reached | How does this computer reach the database? | Pick a server when the database only answers on that server or inside its network. |  | advanced,default,choices,when
 - group | Group | Put it in a group? | A group lets one command reach many, like komando test @web. Empty for none. | web | optional,advanced,check
@@ -3848,7 +3848,7 @@ title: Add a Redis cache
 - port | Port | Which port does it listen on? | The usual Redis port is 6379. Change it only if your provider shows another (Azure uses 6380). |  | default,check
 - tls | Encryption | Does the cache use TLS (an encrypted connection)? | Cloud caches usually do: their connection string starts with rediss://. Not sure? Ask your provider. |  | default,choices,show
 - password | Password | Does the cache need a password? | The requirepass or ACL password, from your provider or redis.conf. |  | default,choices
-- secret | Saved password | Which saved secret holds the password? | A name from komando credential list, or credential:NAME. |  | free,choices,show,check
+- secret | Saved password | Which saved credential holds the password? | A name from komando credential list, or credential:NAME. |  | free,choices,show,check
 - protected | Production | Can a mistake on this cache hurt real users or real data? | Production: komando asks you before every change, and an AI agent needs your yes in a window. |  | default,choices
 - tlsvia | Encryption | Does the cache use TLS (an encrypted connection)? | Usually not through a server. Yes only when the cache itself asks for TLS. |  | advanced,default,choices,show
 - user | User | Which user do you log in as? | Only for Redis 6 or newer with ACL users. Empty when you only have a password. | app | optional,advanced,check
@@ -3870,7 +3870,7 @@ title: Add a Memcached cache
 - protected | Production | Can a mistake on this cache hurt real users or real data? | Production: komando asks you before every change, and an AI agent needs your yes in a window. |  | default,choices
 - tlsvia | Encryption | Does the cache use TLS (an encrypted connection)? | Usually not through a server. Yes only when the cache itself asks for TLS. |  | advanced,default,choices,show
 - password | Password | Does the cache need a login? | Only for Memcached started with -Y (a file of users), version 1.5.15 or newer. Most have none. |  | advanced,default,choices
-- secret | Saved password | Which saved secret holds the password? | A name from komando credential list, or credential:NAME. |  | advanced,free,choices,show,check
+- secret | Saved password | Which saved credential holds the password? | A name from komando credential list, or credential:NAME. |  | advanced,free,choices,show,check
 - user | User | Which user do you log in as? | A user name from the file Memcached was started with (-Y). | app | advanced,show,check
 - ca | CA certificate | Which saved CA certificate should komando trust? | Only for a certificate from your own CA. Save it first: komando credential token add NAME < ca.crt. Empty for none. |  | optional,advanced,free,choices,show,check
 - group | Group | Put it in a group? | A group lets one command reach many, like komando test @web. Empty for none. | web | optional,advanced,check
@@ -3886,7 +3886,7 @@ title: Add a Kafka cluster
 - user | User | Which user do you log in as? | The SASL user. With Confluent Cloud: the API key. | app | show,check
 - sasl | Login method | Which login method do the brokers want? | Shown in the cluster's client settings as sasl.mechanism. Confluent Cloud uses PLAIN. |  | default,choices,show
 - password | Password | How does komando get the password? | Either way it never shows here. With Confluent Cloud the password is the API secret. |  | default,choices,show
-- secret | Saved password | Which saved secret holds the password? | A name from komando credential list, or credential:NAME. |  | free,choices,show,check
+- secret | Saved password | Which saved credential holds the password? | A name from komando credential list, or credential:NAME. |  | free,choices,show,check
 - protected | Production | Can a mistake on this Kafka cluster hurt real users or real data? | Production: komando asks you before every change, and an AI agent needs your yes in a window. |  | default,choices
 - ca | CA certificate | Which saved CA certificate should komando trust? | Only for a certificate from your own CA. Save it first: komando credential token add NAME < ca.crt. Empty for none. |  | optional,advanced,free,choices,show,check
 - group | Group | Put it in a group? | A group lets one command reach many, like komando test @web. Empty for none. | web | optional,advanced,check
@@ -3902,7 +3902,7 @@ title: Add a RabbitMQ server
 - vhost | Virtual host | Which virtual host (vhost)? | One server holds several vhosts. Most use the default, /. | / | default
 - user | User | Which user do you log in as? | Empty logs in as guest, which RabbitMQ lets in only from the server itself. | app | optional,check
 - password | Password | How does komando get the password? | Either way it never shows here. With Confluent Cloud the password is the API secret. |  | default,choices,show
-- secret | Saved password | Which saved secret holds the password? | A name from komando credential list, or credential:NAME. |  | free,choices,show,check
+- secret | Saved password | Which saved credential holds the password? | A name from komando credential list, or credential:NAME. |  | free,choices,show,check
 - management | Management port | Which port does the management plugin use? | topic list and message list need it: message list reads a queue's type and delivery limit there, so it never makes a quorum queue drop a message. Usually 15671 with TLS, 15672 without; empty when the plugin is off. |  | optional,default,check
 - protected | Production | Can a mistake on this RabbitMQ server hurt real users or real data? | Production: komando asks you before every change, and an AI agent needs your yes in a window. |  | default,choices
 - ca | CA certificate | Which saved CA certificate should komando trust? | Only for a certificate from your own CA. Save it first: komando credential token add NAME < ca.crt. Empty for none. |  | optional,advanced,free,choices,show,check
@@ -3918,8 +3918,8 @@ title: Add a NATS server
 - login | Login | How do you log in? | Whoever runs the server gave you one of these. |  | default,choices
 - user | User | Which user do you log in as? |  | app | show,check
 - password | Password | How does komando get the password? | Either way it never shows here. With Confluent Cloud the password is the API secret. |  | default,choices,show
-- secret | Saved password | Which saved secret holds the password? | A name from komando credential list, or credential:NAME. |  | free,choices,show,check
-- creds | Creds file | Which saved secret holds the .creds file? | Save it first with komando credential token add NAME < user.creds, then pick it here. |  | free,choices,show,check
+- secret | Saved password | Which saved credential holds the password? | A name from komando credential list, or credential:NAME. |  | free,choices,show,check
+- creds | Creds file | Which saved credential holds the .creds file? | Save it first with komando credential token add NAME < user.creds, then pick it here. |  | free,choices,show,check
 - protected | Production | Can a mistake on this NATS server hurt real users or real data? | Production: komando asks you before every change, and an AI agent needs your yes in a window. |  | default,choices
 - domain | JetStream domain | Which JetStream domain? | Only for a leaf node with its own JetStream. Empty for the usual one. | hub | optional,advanced,check
 - ca | CA certificate | Which saved CA certificate should komando trust? | Only for a certificate from your own CA. Save it first: komando credential token add NAME < ca.crt. Empty for none. |  | optional,advanced,free,choices,show,check
@@ -3943,7 +3943,7 @@ title: Add Google Cloud Pub/Sub
 - name | Name | What do you want to call this Pub/Sub project? | A short name you type later, like komando test pubsub. Letters, digits, dot, dash, underscore. | pubsub | check
 - project | Project | Which Google Cloud project are the topics in? | The project ID (not its name), from the project picker in the Google Cloud console. | my-project | check
 - login | Login | How does komando log in to Google Cloud? | No password: your Google login. A service account is a login for programs; its key is a JSON file you download once. |  | default,choices
-- secret | Saved key | Which saved secret holds the key? | A name from komando credential list. Save the JSON file first: komando credential token add NAME < KEY.json |  | free,choices,show,check
+- secret | Saved key | Which saved credential holds the key? | A name from komando credential list. Save the JSON file first: komando credential token add NAME < KEY.json |  | free,choices,show,check
 - protected | Production | Can a mistake on this project hurt real users or real data? | Production: komando asks you before every change, and an AI agent needs your yes in a window. |  | default,choices
 - endpoint | Address | Use an emulator or another address? | Only for the emulator, a regional or a private endpoint. Empty uses Google Cloud. | http://localhost:8085 | optional,advanced,check
 - via | Reached | How does this computer reach the project? | Pick a server when the project only answers on that server or inside its network. |  | advanced,default,choices,when
@@ -3952,7 +3952,7 @@ title: Add Google Cloud Pub/Sub
 ### add form: File storage / S3 bucket
 title: Add an S3 bucket
 - name | Name | What do you want to call this bucket? | A short name you type later, like komando test backups. Letters, digits, dot, dash, underscore. | backups | check
-- provider | Service | Which service is the bucket on? | Any service that says it is S3 compatible works: pick the last one when yours is not listed. |  | default,choices
+- provider | S3 service | Which service is the bucket on? | Any service that says it is S3 compatible works: pick the last one when yours is not listed. |  | default,choices
 - endpoint | Address | What is the service's address? | Its web address, from the service's settings or the person who runs it. Only the address: no bucket, no folder. | https://minio.example.com:9000 | show,check
 - r2account | Account ID | What is your Cloudflare account ID? | In the Cloudflare dashboard: R2, then Account ID on the right. 32 letters and digits. | 0123456789abcdef0123456789abcdef | show,check
 - region | Region | Which region is the bucket in? | Shown next to the bucket in the AWS console. Empty lets komando find it. | eu-west-1 | optional,show,check
@@ -3975,7 +3975,7 @@ title: Add a Google Cloud Storage bucket
 - name | Name | What do you want to call this bucket? | A short name you type later, like komando test media. Letters, digits, dot, dash, underscore. | media | check
 - bucket | Bucket | What is the bucket's name? | The name shown in the Cloud Storage page of the Google Cloud console. Only the name, not a link. | my-backups | check
 - login | Login | How does komando log in? | A service account is a login for programs; its key is a JSON file you download once. |  | default,choices
-- secret | Saved key | Which saved secret holds the key? | A name from komando credential list. Save the JSON file first: komando credential token add NAME < KEY.json |  | free,choices,show,check
+- secret | Saved key | Which saved credential holds the key? | A name from komando credential list. Save the JSON file first: komando credential token add NAME < KEY.json |  | free,choices,show,check
 - protected | Production | Can a mistake on this bucket hurt real users or real data? | Production: komando asks you before every change, and an AI agent needs your yes in a window. |  | default,choices
 - folder | Folder | Start in a folder inside the bucket? | Empty for the whole bucket. komando cannot reach files outside this folder. | db/backups | optional,advanced,check
 - endpoint | Address | Use an emulator or another address? | Only for a local emulator or testing. Empty uses Google Cloud. | http://127.0.0.1:4443 | optional,advanced,check
@@ -4057,7 +4057,7 @@ title: Add a Docker Swarm
 - user | User | Which user do you log in as? | The login name on the server. Many VPS use root; Ubuntu cloud servers use ubuntu; Windows uses Administrator, or user@domain for a domain user. | root | default,check
 - os | System | What does the server run? | komando runs commands in PowerShell on Windows and in a shell on everything else. |  | default,choices
 - port | Port | Which SSH port does it use? | Almost always 22. Change it only if your provider gave you another number. |  | default,check
-- login | Login | How do you log in? | Not sure? Pick the first: komando tries your keys and asks for a password if none works. |  | default,choices
+- login | Login | How do you log in? | Not sure? Keep the one shown. It is My SSH key when this computer has a key, and A password when it has none. |  | default,choices
 - identity | Key file | Where is the key file? | The private key file, often ending in .pem. Not the .pub file. | ~/Downloads/my-vps.pem | show,check
 - key | Key | Which of your komando keys? |  |  | choices,show
 - protected | Production | Can a mistake on this server hurt real users or real data? | Production: komando asks you before every change, and an AI agent needs your yes in a window. |  | default,choices
@@ -4077,7 +4077,7 @@ title: Add Docker Hub
 - protected | Production | Can a mistake on this registry hurt real users or real data? | Production: komando asks you before every change, and an AI agent needs your yes in a window. |  | default,choices
 - via | Reached | How does this computer reach the registry? | Pick a server when the registry only answers on that server or inside its network. |  | advanced,default,choices,show,when
 - tls | Certificate | How should komando check the registry's certificate? | Leave it checked unless the registry uses a certificate it made itself. |  | advanced,default,choices,show
-- ca | CA certificate | Which saved secret holds the CA certificate? | The CA certificate you stored with komando credential token add NAME < ca.crt. |  | advanced,free,choices,show,check
+- ca | CA certificate | Which saved credential holds the CA certificate? | The CA certificate you stored with komando credential token add NAME < ca.crt. |  | advanced,free,choices,show,check
 - resolve | Use IP | Connect to another IP than DNS gives? (leave empty to use DNS) | Only for a registry whose name is not in DNS yet. The certificate is still checked against the name. | 203.0.113.10 or 203.0.113.10:8443 | optional,advanced,show,check
 - group | Group | Put it in a group? | A group lets one command reach many, like komando test @web. Empty for none. | web | optional,advanced,check
 - notes | Notes | Any notes for later? | Free text, shown in komando show and to AI agents. Never put a password here. |  | optional,advanced
@@ -4093,7 +4093,7 @@ title: Add GitHub
 - protected | Production | Can a mistake on this registry hurt real users or real data? | Production: komando asks you before every change, and an AI agent needs your yes in a window. |  | default,choices
 - via | Reached | How does this computer reach the registry? | Pick a server when the registry only answers on that server or inside its network. |  | advanced,default,choices,show,when
 - tls | Certificate | How should komando check the registry's certificate? | Leave it checked unless the registry uses a certificate it made itself. |  | advanced,default,choices,show
-- ca | CA certificate | Which saved secret holds the CA certificate? | The CA certificate you stored with komando credential token add NAME < ca.crt. |  | advanced,free,choices,show,check
+- ca | CA certificate | Which saved credential holds the CA certificate? | The CA certificate you stored with komando credential token add NAME < ca.crt. |  | advanced,free,choices,show,check
 - resolve | Use IP | Connect to another IP than DNS gives? (leave empty to use DNS) | Only for a registry whose name is not in DNS yet. The certificate is still checked against the name. | 203.0.113.10 or 203.0.113.10:8443 | optional,advanced,show,check
 - group | Group | Put it in a group? | A group lets one command reach many, like komando test @web. Empty for none. | web | optional,advanced,check
 - notes | Notes | Any notes for later? | Free text, shown in komando show and to AI agents. Never put a password here. |  | optional,advanced
@@ -4109,7 +4109,7 @@ title: Add GitLab
 - protected | Production | Can a mistake on this registry hurt real users or real data? | Production: komando asks you before every change, and an AI agent needs your yes in a window. |  | default,choices
 - via | Reached | How does this computer reach the registry? | Pick a server when the registry only answers on that server or inside its network. |  | advanced,default,choices,show,when
 - tls | Certificate | How should komando check the registry's certificate? | Leave it checked unless the registry uses a certificate it made itself. |  | advanced,default,choices,show
-- ca | CA certificate | Which saved secret holds the CA certificate? | The CA certificate you stored with komando credential token add NAME < ca.crt. |  | advanced,free,choices,show,check
+- ca | CA certificate | Which saved credential holds the CA certificate? | The CA certificate you stored with komando credential token add NAME < ca.crt. |  | advanced,free,choices,show,check
 - resolve | Use IP | Connect to another IP than DNS gives? (leave empty to use DNS) | Only for a registry whose name is not in DNS yet. The certificate is still checked against the name. | 203.0.113.10 or 203.0.113.10:8443 | optional,advanced,show,check
 - group | Group | Put it in a group? | A group lets one command reach many, like komando test @web. Empty for none. | web | optional,advanced,check
 - notes | Notes | Any notes for later? | Free text, shown in komando show and to AI agents. Never put a password here. |  | optional,advanced
@@ -4125,7 +4125,7 @@ title: Add Amazon ECR
 - protected | Production | Can a mistake on this registry hurt real users or real data? | Production: komando asks you before every change, and an AI agent needs your yes in a window. |  | default,choices
 - via | Reached | How does this computer reach the registry? | Pick a server when the registry only answers on that server or inside its network. |  | advanced,default,choices,show,when
 - tls | Certificate | How should komando check the registry's certificate? | Leave it checked unless the registry uses a certificate it made itself. |  | advanced,default,choices,show
-- ca | CA certificate | Which saved secret holds the CA certificate? | The CA certificate you stored with komando credential token add NAME < ca.crt. |  | advanced,free,choices,show,check
+- ca | CA certificate | Which saved credential holds the CA certificate? | The CA certificate you stored with komando credential token add NAME < ca.crt. |  | advanced,free,choices,show,check
 - resolve | Use IP | Connect to another IP than DNS gives? (leave empty to use DNS) | Only for a registry whose name is not in DNS yet. The certificate is still checked against the name. | 203.0.113.10 or 203.0.113.10:8443 | optional,advanced,show,check
 - group | Group | Put it in a group? | A group lets one command reach many, like komando test @web. Empty for none. | web | optional,advanced,check
 - notes | Notes | Any notes for later? | Free text, shown in komando show and to AI agents. Never put a password here. |  | optional,advanced
@@ -4141,7 +4141,7 @@ title: Add Azure Container Registry
 - protected | Production | Can a mistake on this registry hurt real users or real data? | Production: komando asks you before every change, and an AI agent needs your yes in a window. |  | default,choices
 - via | Reached | How does this computer reach the registry? | Pick a server when the registry only answers on that server or inside its network. |  | advanced,default,choices,show,when
 - tls | Certificate | How should komando check the registry's certificate? | Leave it checked unless the registry uses a certificate it made itself. |  | advanced,default,choices,show
-- ca | CA certificate | Which saved secret holds the CA certificate? | The CA certificate you stored with komando credential token add NAME < ca.crt. |  | advanced,free,choices,show,check
+- ca | CA certificate | Which saved credential holds the CA certificate? | The CA certificate you stored with komando credential token add NAME < ca.crt. |  | advanced,free,choices,show,check
 - resolve | Use IP | Connect to another IP than DNS gives? (leave empty to use DNS) | Only for a registry whose name is not in DNS yet. The certificate is still checked against the name. | 203.0.113.10 or 203.0.113.10:8443 | optional,advanced,show,check
 - group | Group | Put it in a group? | A group lets one command reach many, like komando test @web. Empty for none. | web | optional,advanced,check
 - notes | Notes | Any notes for later? | Free text, shown in komando show and to AI agents. Never put a password here. |  | optional,advanced
@@ -4157,7 +4157,7 @@ title: Add Google Artifact Registry
 - protected | Production | Can a mistake on this registry hurt real users or real data? | Production: komando asks you before every change, and an AI agent needs your yes in a window. |  | default,choices
 - via | Reached | How does this computer reach the registry? | Pick a server when the registry only answers on that server or inside its network. |  | advanced,default,choices,show,when
 - tls | Certificate | How should komando check the registry's certificate? | Leave it checked unless the registry uses a certificate it made itself. |  | advanced,default,choices,show
-- ca | CA certificate | Which saved secret holds the CA certificate? | The CA certificate you stored with komando credential token add NAME < ca.crt. |  | advanced,free,choices,show,check
+- ca | CA certificate | Which saved credential holds the CA certificate? | The CA certificate you stored with komando credential token add NAME < ca.crt. |  | advanced,free,choices,show,check
 - resolve | Use IP | Connect to another IP than DNS gives? (leave empty to use DNS) | Only for a registry whose name is not in DNS yet. The certificate is still checked against the name. | 203.0.113.10 or 203.0.113.10:8443 | optional,advanced,show,check
 - group | Group | Put it in a group? | A group lets one command reach many, like komando test @web. Empty for none. | web | optional,advanced,check
 - notes | Notes | Any notes for later? | Free text, shown in komando show and to AI agents. Never put a password here. |  | optional,advanced
@@ -4173,7 +4173,7 @@ title: Add your own registry
 - protected | Production | Can a mistake on this registry hurt real users or real data? | Production: komando asks you before every change, and an AI agent needs your yes in a window. |  | default,choices
 - via | Reached | How does this computer reach the registry? | Pick a server when the registry only answers on that server or inside its network. |  | advanced,default,choices,show,when
 - tls | Certificate | How should komando check the registry's certificate? | Leave it checked unless the registry uses a certificate it made itself. |  | advanced,default,choices,show
-- ca | CA certificate | Which saved secret holds the CA certificate? | The CA certificate you stored with komando credential token add NAME < ca.crt. |  | advanced,free,choices,show,check
+- ca | CA certificate | Which saved credential holds the CA certificate? | The CA certificate you stored with komando credential token add NAME < ca.crt. |  | advanced,free,choices,show,check
 - resolve | Use IP | Connect to another IP than DNS gives? (leave empty to use DNS) | Only for a registry whose name is not in DNS yet. The certificate is still checked against the name. | 203.0.113.10 or 203.0.113.10:8443 | optional,advanced,show,check
 - group | Group | Put it in a group? | A group lets one command reach many, like komando test @web. Empty for none. | web | optional,advanced,check
 - notes | Notes | Any notes for later? | Free text, shown in komando show and to AI agents. Never put a password here. |  | optional,advanced
@@ -4188,7 +4188,7 @@ title: Add a GlobalProtect VPN
 - portal | Address | What is the VPN's address? | The Portal address in the GlobalProtect app. Your company's IT team knows it too. | vpn.example.com | addr,check
 - user | User | What is your VPN user name? | Usually your work login. Empty to type it each time you connect. | budi | optional,check
 - pass | Password | How should komando get your VPN password? | The password is never shown and never written in the command. |  | default,choices,show
-- ref | Saved secret | Which saved secret holds it? | A name from komando credential list, or credential:NAME. |  | free,choices,show,check
+- ref | Saved credential | Which saved credential holds it? | A name from komando credential list, or credential:NAME. |  | free,choices,show,check
 - mfa | Extra sign-in step | After the password, does logging in need one more step? | With an extra step you connect it yourself with komando vpn KIND start NAME; later commands reuse that connection. |  | default,choices,show
 - check | Test address | Which address can only be reached through this VPN? (optional) | An address and port inside the private network, like a server's private IP and port 22. komando connects to it to see that the VPN works. Enter skips it. | 10.0.0.5:22 | optional,check
 - group | Group | Put it in a group? | A group lets one command reach many, like komando test @web. Empty for none. | web | optional,advanced,check
@@ -4199,7 +4199,7 @@ title: Add a FortiClient VPN
 - portal | Address | What is the VPN's address? | The Remote Gateway in FortiClient. Add :port when FortiClient shows one, like :10443. Your company's IT team knows it too. | vpn.example.com | addr,check
 - user | User | What is your VPN user name? | Usually your work login. Empty to type it each time you connect. | budi | optional,check
 - pass | Password | How should komando get your VPN password? | The password is never shown and never written in the command. |  | default,choices,show
-- ref | Saved secret | Which saved secret holds it? | A name from komando credential list, or credential:NAME. |  | free,choices,show,check
+- ref | Saved credential | Which saved credential holds it? | A name from komando credential list, or credential:NAME. |  | free,choices,show,check
 - mfa | Extra sign-in step | After the password, does logging in need one more step? | With an extra step you connect it yourself with komando vpn KIND start NAME; later commands reuse that connection. |  | default,choices,show
 - check | Test address | Which address can only be reached through this VPN? (optional) | An address and port inside the private network, like a server's private IP and port 22. komando connects to it to see that the VPN works. Enter skips it. | 10.0.0.5:22 | optional,check
 - group | Group | Put it in a group? | A group lets one command reach many, like komando test @web. Empty for none. | web | optional,advanced,check
@@ -4210,7 +4210,7 @@ title: Add a Cisco AnyConnect VPN
 - portal | Address | What is the VPN's address? | The address in the AnyConnect connect box, sometimes with /group at the end. Your company's IT team knows it too. | vpn.example.com | addr,check
 - user | User | What is your VPN user name? | Usually your work login. Empty to type it each time you connect. | budi | optional,check
 - pass | Password | How should komando get your VPN password? | The password is never shown and never written in the command. |  | default,choices,show
-- ref | Saved secret | Which saved secret holds it? | A name from komando credential list, or credential:NAME. |  | free,choices,show,check
+- ref | Saved credential | Which saved credential holds it? | A name from komando credential list, or credential:NAME. |  | free,choices,show,check
 - mfa | Extra sign-in step | After the password, does logging in need one more step? | With an extra step you connect it yourself with komando vpn KIND start NAME; later commands reuse that connection. |  | default,choices,show
 - check | Test address | Which address can only be reached through this VPN? (optional) | An address and port inside the private network, like a server's private IP and port 22. komando connects to it to see that the VPN works. Enter skips it. | 10.0.0.5:22 | optional,check
 - group | Group | Put it in a group? | A group lets one command reach many, like komando test @web. Empty for none. | web | optional,advanced,check
@@ -4221,7 +4221,7 @@ title: Add a Pulse Secure or Ivanti VPN
 - portal | Address | What is the VPN's address? | The server URL in the Pulse Secure or Ivanti app. Your company's IT team knows it too. | vpn.example.com | addr,check
 - user | User | What is your VPN user name? | Usually your work login. Empty to type it each time you connect. | budi | optional,check
 - pass | Password | How should komando get your VPN password? | The password is never shown and never written in the command. |  | default,choices,show
-- ref | Saved secret | Which saved secret holds it? | A name from komando credential list, or credential:NAME. |  | free,choices,show,check
+- ref | Saved credential | Which saved credential holds it? | A name from komando credential list, or credential:NAME. |  | free,choices,show,check
 - mfa | Extra sign-in step | After the password, does logging in need one more step? | With an extra step you connect it yourself with komando vpn KIND start NAME; later commands reuse that connection. |  | default,choices,show
 - check | Test address | Which address can only be reached through this VPN? (optional) | An address and port inside the private network, like a server's private IP and port 22. komando connects to it to see that the VPN works. Enter skips it. | 10.0.0.5:22 | optional,check
 - group | Group | Put it in a group? | A group lets one command reach many, like komando test @web. Empty for none. | web | optional,advanced,check
@@ -4232,7 +4232,7 @@ title: Add a F5 BIG-IP VPN
 - portal | Address | What is the VPN's address? | The server address in the F5 Access app, or the page you sign in on. Your company's IT team knows it too. | vpn.example.com | addr,check
 - user | User | What is your VPN user name? | Usually your work login. Empty to type it each time you connect. | budi | optional,check
 - pass | Password | How should komando get your VPN password? | The password is never shown and never written in the command. |  | default,choices,show
-- ref | Saved secret | Which saved secret holds it? | A name from komando credential list, or credential:NAME. |  | free,choices,show,check
+- ref | Saved credential | Which saved credential holds it? | A name from komando credential list, or credential:NAME. |  | free,choices,show,check
 - mfa | Extra sign-in step | After the password, does logging in need one more step? | With an extra step you connect it yourself with komando vpn KIND start NAME; later commands reuse that connection. |  | default,choices,show
 - check | Test address | Which address can only be reached through this VPN? (optional) | An address and port inside the private network, like a server's private IP and port 22. komando connects to it to see that the VPN works. Enter skips it. | 10.0.0.5:22 | optional,check
 - group | Group | Put it in a group? | A group lets one command reach many, like komando test @web. Empty for none. | web | optional,advanced,check
@@ -4251,7 +4251,7 @@ title: Add an OpenVPN VPN
 - check | Test address | Which address can only be reached through this VPN? | An address and port inside the private network, like a server's private IP and port 22. komando connects to it to see that the VPN works. | 10.8.0.1:22 | check
 - user | User | What is your VPN user name? | This file logs in with a user name and password. | budi | show,check
 - pass | Password | How should komando get your VPN password? | The password is never shown and never written in the command. |  | default,choices,show
-- ref | Saved secret | Which saved secret holds it? | A name from komando credential list, or credential:NAME. |  | free,choices,show,check
+- ref | Saved credential | Which saved credential holds it? | A name from komando credential list, or credential:NAME. |  | free,choices,show,check
 - mfa | Extra sign-in step | After the password, does logging in need one more step? | With an extra step you connect it yourself with komando vpn KIND start NAME; later commands reuse that connection. |  | default,choices,show
 - group | Group | Put it in a group? | A group lets one command reach many, like komando test @web. Empty for none. | web | optional,advanced,check
 - notes | Notes | Any notes for later? | Free text, shown in komando show and to AI agents. Never put a password here. |  | optional,advanced
@@ -4268,10 +4268,10 @@ title: Add an L2TP/IPsec VPN
 - name | Name | What do you want to call this VPN? | A short name you type later, like komando test office. Letters, digits, dot, dash, underscore. | office | check
 - server | Server | What is the VPN server's address? | A host name or IP address from your admin, or from the VPN settings on your phone or laptop. | vpn.example.com | addr,check
 - psk | Shared secret | How should komando get the shared secret (pre-shared key)? | One password for the whole office, often called IPsec secret or PSK. Your admin gives it to you. |  | default,choices
-- pskref | Saved secret | Which saved secret holds it? | A name from komando credential list, or credential:NAME. |  | free,choices,show,check
+- pskref | Saved credential | Which saved credential holds it? | A name from komando credential list, or credential:NAME. |  | free,choices,show,check
 - user | User | What is your VPN user name? | Your own login on the VPN, from your admin. | budi | check
 - pass | Password | How should komando get your VPN password? | The password is never shown and never written in the command. |  | default,choices,show
-- ref | Saved secret | Which saved secret holds it? | A name from komando credential list, or credential:NAME. |  | free,choices,show,check
+- ref | Saved credential | Which saved credential holds it? | A name from komando credential list, or credential:NAME. |  | free,choices,show,check
 - check | Test address | Which address can only be reached through this VPN? (optional) | An address and port inside the private network, like a server's private IP and port 22. komando connects to it to see that the VPN works. Enter skips it. | 10.0.0.5:22 | optional,check
 - legacy | Old encryption | Is it an old server that needs old, weak encryption (3DES)? | Only when connecting fails and your admin says the server is old. komando asks you to confirm it. |  | advanced,default,choices
 - pap | Weak login | Does the old server only take a weak login (PAP, CHAP-MD5 or none)? | These do not prove the server is real, and PAP hands it your password itself. Only when your admin says so; komando asks you to confirm it. |  | advanced,default,choices
@@ -4283,10 +4283,10 @@ title: Add a Cisco IPsec VPN
 - server | Server | What is the VPN server's address? | A host name or IP address from your admin, or from the VPN settings on your phone or laptop. | vpn.example.com | addr,check
 - id | Group | What is the group name? | In the Cisco VPN settings it is called Group or Group name. Empty if you have none. | staff | optional
 - psk | Group password | How should komando get the group password? | The password that belongs to the group name, not your own. Your admin gives it to you. |  | default,choices
-- pskref | Saved secret | Which saved secret holds it? | A name from komando credential list, or credential:NAME. |  | free,choices,show,check
+- pskref | Saved credential | Which saved credential holds it? | A name from komando credential list, or credential:NAME. |  | free,choices,show,check
 - user | User | What is your VPN user name? | Your own login on the VPN. Empty if it has none. | budi | optional,check
 - pass | Password | How should komando get your VPN password? | The password is never shown and never written in the command. |  | default,choices,show
-- ref | Saved secret | Which saved secret holds it? | A name from komando credential list, or credential:NAME. |  | free,choices,show,check
+- ref | Saved credential | Which saved credential holds it? | A name from komando credential list, or credential:NAME. |  | free,choices,show,check
 - check | Test address | Which address can only be reached through this VPN? (optional) | An address and port inside the private network, like a server's private IP and port 22. komando connects to it to see that the VPN works. Enter skips it. | 10.0.0.5:22 | optional,check
 - legacy | Old encryption | Is it an old server that needs old, weak encryption (3DES)? | Only when connecting fails and your admin says the server is old. komando asks you to confirm it. |  | advanced,default,choices
 - group | Group | Put it in a group? | A group lets one command reach many, like komando test @web. Empty for none. | web | optional,advanced,check
@@ -4297,10 +4297,10 @@ title: Add an IKEv2 VPN
 - server | Server | What is the VPN server's address? | A host name or IP address from your admin, or from the VPN settings on your phone or laptop. | vpn.example.com | addr,check
 - auth | Login | How do you log in? |  |  | default,choices
 - psk | Shared secret | How should komando get the shared secret (pre-shared key)? | Your admin gives it to you; it is often called PSK. |  | default,choices,show
-- pskref | Saved secret | Which saved secret holds it? | A name from komando credential list, or credential:NAME. |  | free,choices,show,check
+- pskref | Saved credential | Which saved credential holds it? | A name from komando credential list, or credential:NAME. |  | free,choices,show,check
 - user | User | What is your VPN user name? | Your own login on the VPN. | budi | show,check
 - pass | Password | How should komando get your VPN password? | The password is never shown and never written in the command. |  | default,choices,show
-- ref | Saved secret | Which saved secret holds it? | A name from komando credential list, or credential:NAME. |  | free,choices,show,check
+- ref | Saved credential | Which saved credential holds it? | A name from komando credential list, or credential:NAME. |  | free,choices,show,check
 - check | Test address | Which address can only be reached through this VPN? (optional) | An address and port inside the private network, like a server's private IP and port 22. komando connects to it to see that the VPN works. Enter skips it. | 10.0.0.5:22 | optional,check
 - ca | Certificate | Did your admin give you the server's certificate file? | A .pem or .crt file. Empty when the server has a normal public certificate. | ~/Downloads/vpn-ca.pem | optional,advanced,check
 - id | Your identity | Does the server know you by another name than your user name? | Only when your admin gives you an identity. Empty uses your user name. | budi@example.com | optional,advanced
@@ -4320,7 +4320,7 @@ title: Add a SOCKS proxy
 - address | Address | What is the proxy's address? | Its address and port. For komando host ssh tunnel start web1 -D 1080 it is 127.0.0.1:1080. | 127.0.0.1:1080 | addr,check
 - user | User | What is your VPN user name? | Only when the proxy asks for a login. Empty for none. | budi | optional,advanced,check
 - pass | Password | How should komando get your VPN password? | The password is never shown and never written in the command. |  | advanced,default,choices,show
-- ref | Saved secret | Which saved secret holds it? | A name from komando credential list, or credential:NAME. |  | advanced,free,choices,show,check
+- ref | Saved credential | Which saved credential holds it? | A name from komando credential list, or credential:NAME. |  | advanced,free,choices,show,check
 - group | Group | Put it in a group? | A group lets one command reach many, like komando test @web. Empty for none. | web | optional,advanced,check
 - notes | Notes | Any notes for later? | Free text, shown in komando show and to AI agents. Never put a password here. |  | optional,advanced
 ### add form: VPN / HTTP proxy
@@ -4329,6 +4329,6 @@ title: Add an HTTP proxy
 - address | Address | What is the proxy's address? | Its address and port, from your browser's proxy settings or your IT team. | proxy.example.com:3128 | addr,check
 - user | User | What is your VPN user name? | Only when the proxy asks for a login. Empty for none. | budi | optional,advanced,check
 - pass | Password | How should komando get your VPN password? | The password is never shown and never written in the command. |  | advanced,default,choices,show
-- ref | Saved secret | Which saved secret holds it? | A name from komando credential list, or credential:NAME. |  | advanced,free,choices,show,check
+- ref | Saved credential | Which saved credential holds it? | A name from komando credential list, or credential:NAME. |  | advanced,free,choices,show,check
 - group | Group | Put it in a group? | A group lets one command reach many, like komando test @web. Empty for none. | web | optional,advanced,check
 - notes | Notes | Any notes for later? | Free text, shown in komando show and to AI agents. Never put a password here. |  | optional,advanced
