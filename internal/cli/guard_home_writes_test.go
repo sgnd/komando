@@ -496,7 +496,8 @@ func TestGuardGitFoldersFromOptionsAndVariables(t *testing.T) {
 // before it unknown, and so does su, which sets the HOME of the account it
 // starts. A GIT_ variable in front of a shell that reads its script from
 // its input (a here-document, a pipe) is refused: the guard reads that
-// script as text of the line. The command's own words keep the value from before
+// script as text of the line. git named by a variable or a command output
+// is checked as git. The command's own words keep the value from before
 // the line: X=DIR cd "$X" does not go to DIR.
 func TestGuardVariablesInFrontOfAScriptAreItsOwn(t *testing.T) {
 	home, repo := shellHome(t)
@@ -526,6 +527,10 @@ func TestGuardVariablesInFrontOfAScriptAreItsOwn(t *testing.T) {
 		`GIT_DIR=~/.ssh bash <<< 'git init'`,
 		`echo 'git init' | GIT_DIR=~/.ssh bash`,
 		`echo 'git init' | GIT_DIR=~/.ssh bash -s`,
+		`G=git; GIT_DIR=~/.ssh $G init`,
+		`GIT_DIR=~/.ssh $(echo git) init`,
+		`GIT_DIR=~/.ssh "$(command -v git)" init`,
+		`GIT_DIR=~/.ssh bash -c "$(echo git init)"`,
 	}, true)
 	checkLines(t, home, repo, []string{
 		`GIT_DIR=/tmp/g bash -c 'git init'`,
@@ -534,5 +539,7 @@ func TestGuardVariablesInFrontOfAScriptAreItsOwn(t *testing.T) {
 		`X=/tmp/x bash -c 'rm -rf "$X"'`,
 		"bash <<'E'\ngit status\nE",
 		`GIT_DIR=/tmp/g bash ./build.sh`,
+		`G=git; $G status`,
+		`G=git; GIT_DIR=/tmp/g $G init`,
 	}, false)
 }

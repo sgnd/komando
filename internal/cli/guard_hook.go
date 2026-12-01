@@ -340,13 +340,14 @@ func checkWritesIn(cl *call, seg string, vars lineVars, home, cwd, run string) g
 	if prog == "" {
 		return allow()
 	}
-	if filepath.Base(prog) == "git" {
+	progs, known := vars.expand(cl, prog, home, cwd)
+	_, aliased := vars[aliasVar]
+	// git as written, or named by a value: $G, $(command -v git)
+	if !known || aliased || slices.ContainsFunc(progs, func(p string) bool { return filepath.Base(p) == "git" }) {
 		if d := checkGitPlaces(cl, assignWords(words), unmarked(args), vars, home, cwd); d.Deny {
 			return d
 		}
 	}
-	progs, known := vars.expand(cl, prog, home, cwd)
-	_, aliased := vars[aliasVar]
 	first := len(words) - len(args)
 	runs := []programRun{{[]string{anyProgram}, words[first:], globs[first:], bare[first:], false}}
 	if known && !aliased {
