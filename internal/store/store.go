@@ -277,6 +277,7 @@ type Settings struct {
 	AuditSyslog      string    `json:"audit_syslog,omitempty"`       // also send audit records to this log server (udp://, tcp://, tls://)
 	MaskPersonal     string    `json:"mask_personal,omitempty"`      // protected | all | off: where AI agents see personal data hidden
 	ApprovalLanguage string    `json:"approval_language,omitempty"`  // auto | en | id: the approval window's words
+	PromptStyle      string    `json:"prompt_style,omitempty"`       // auto | lines: how komando asks a person (lines = one question at a time, never the screen)
 }
 
 // RuleOff switches one policy rule off: on every server, or only on the
@@ -302,6 +303,7 @@ func DefaultSettings() Settings {
 		LoginFor:         "8h",
 		MaskPersonal:     "protected",
 		ApprovalLanguage: "auto",
+		PromptStyle:      "auto",
 	}
 }
 
@@ -505,6 +507,9 @@ func (s *State) init() {
 	}
 	if s.Settings.ApprovalLanguage == "" {
 		s.Settings.ApprovalLanguage = d.ApprovalLanguage
+	}
+	if s.Settings.PromptStyle == "" {
+		s.Settings.PromptStyle = d.PromptStyle
 	}
 	if s.Settings.MaxOutputBytes == 0 {
 		s.Settings.MaxOutputBytes = d.MaxOutputBytes
