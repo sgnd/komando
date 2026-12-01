@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 )
@@ -488,4 +489,29 @@ func TestGuardClobberWriteInALostFolder(t *testing.T) {
 		"cd \"$X\" && echo K >| notes.txt",
 		"cd \"$X\" && set -C; echo K >| notes.txt",
 	}, false)
+}
+
+// fileOperands: after -- every word is a file operand, even one that starts
+// with a dash; an option word that holds no value takes the next word as its
+// value, so that word is no pattern and no file operand of its own.
+func TestFileOperandsAfterTheEndOfOptions(t *testing.T) {
+	for _, c := range []struct {
+		name  string
+		base  string
+		args  []string
+		marks []int
+		paths bool
+	}{
+		{"a dash word after --", "cat", []string{"--", "-config"}, []int{-1, 0}, true},
+		{"an option letter after --", "grep", []string{"pat", "--", "-fconfig"}, []int{-1, -1, 0}, true},
+		{"a dash word before --", "cat", []string{"-config", "--"}, []int{-1, -1}, false},
+		{"a long option value word", "grep", []string{"--max-count", "5", "foo"}, []int{-1, -1, -1}, false},
+		{"a long option value word then a file", "grep", []string{"--max-count", "5", "foo", "config"}, []int{-1, -1, -1, 0}, true},
+		{"a file option value word", "grep", []string{"--file", "pats", "config"}, []int{-1, 0, 0}, true},
+	} {
+		marks, paths := fileOperands(c.base, c.args)
+		if !reflect.DeepEqual(marks, c.marks) || paths != c.paths {
+			t.Errorf("%s: fileOperands(%s, %q) = %v, %v; want %v, %v", c.name, c.base, c.args, marks, paths, c.marks, c.paths)
+		}
+	}
 }
