@@ -692,8 +692,9 @@ func inPlaceFiles(base string, args []string) (files []int) {
 // updates (-f), and the folder it extracts into (-C, --directory, or the
 // working folder). Options come bundled (xzf), in clusters (-xzf) or long.
 func tarWrites(args []string) (files, dirs []int) {
-	mode, file, dir := "", -1, -1
-	next := 0 // the next argument a value letter takes
+	mode := ""
+	file, dir := []int{-1}, []int{-1} // where the value may be: more than one when a letter only one tar reads with a value comes before
+	next := 0                         // the next argument a value letter takes
 	for i := 0; i < len(args); i++ {
 		if i < next {
 			continue
@@ -711,15 +712,17 @@ func tarWrites(args []string) (files, dirs []int) {
 				v, next = i+1, i+2
 			}
 			if name == "--file" {
-				file = v
+				file = []int{v}
 			} else {
-				dir = v
+				dir = []int{v}
 			}
 		case strings.HasPrefix(a, "--"):
 		case i == 0 && !strings.HasPrefix(a, "-") || len(a) > 1 && a[0] == '-':
-			// letters; f, C, b, T and X take the next arguments in turn, or
-			// the rest of a -cluster
-			letters, n := strings.TrimPrefix(a, "-"), max(i+1, next)
+			// letters; those of tarValued and C take the next arguments in
+			// turn, or the rest of a -cluster. A letter of tarOneValued
+			// takes one in one tar only: each later value may be one
+			// argument further on, and the guard reads every such place.
+			letters, n, extra := strings.TrimPrefix(a, "-"), max(i+1, next), 0
 			for k := 0; k < len(letters); k++ {
 				c := letters[k]
 				switch c {
@@ -728,36 +731,50 @@ func tarWrites(args []string) (files, dirs []int) {
 				case 'c', 'r', 'u':
 					mode += "c"
 				}
-				if !strings.ContainsRune("fCbTX", rune(c)) {
+				if strings.IndexByte(tarOneValued, c) >= 0 {
+					extra++
 					continue
 				}
-				v := n
-				if a[0] == '-' && k+1 < len(letters) {
-					v = -2 // the value is the rest of the cluster
-				} else {
+				if strings.IndexByte(tarValued+"C", c) < 0 {
+					continue
+				}
+				at := []int{-2} // the value is the rest of the cluster
+				if a[0] != '-' || k+1 == len(letters) {
+					at = nil
+					for v := n; v <= n+extra; v++ {
+						at = append(at, v)
+					}
 					n++
 				}
 				if c == 'f' {
-					file = v
+					file = at
 				}
 				if c == 'C' {
-					dir = v
+					dir = at
 				}
-				if v == -2 {
+				if at[0] == -2 {
 					break
 				}
 			}
 			next = n
 		}
 	}
-	if strings.Contains(mode, "c") && (file == -2 || file >= 0 && file < len(args) && args[file] != "-") {
-		files = append(files, file)
+	if strings.Contains(mode, "c") {
+		for _, f := range file {
+			if f == -2 || f >= 0 && f < len(args) && args[f] != "-" {
+				files = append(files, f)
+			}
+		}
 	}
 	if strings.Contains(mode, "x") {
-		if dir >= len(args) {
-			dir = -1
+		for _, d := range dir {
+			if d < len(args) {
+				dirs = append(dirs, d)
+			}
 		}
-		dirs = append(dirs, dir)
+		if len(dirs) == 0 {
+			dirs = []int{-1}
+		}
 	}
 	return files, dirs
 }
