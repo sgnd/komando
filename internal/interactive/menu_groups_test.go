@@ -1,6 +1,7 @@
 package interactive
 
 import (
+	"slices"
 	"strings"
 	"testing"
 
@@ -27,10 +28,10 @@ func plain(l *List, w int) string { return strings.Join(Draw(l, Style{Width: w})
 func TestGroupsFirstScreen(t *testing.T) {
 	unicodeMarks(t, true)
 	m := groupMenu(0, 24)
-	if got := labels(m.List()); got != "Servers,Data,Platform,Access,Inventory,Overview,Setup" {
+	if got := labels(m.List()); got != "Servers,Data,Access,Check,Inventory,Setup" {
 		t.Fatalf("groups %q", got)
 	}
-	if got := m.List().Shown()[0].Detail; got != "Add servers, copy files, run saved commands" {
+	if got := m.List().Shown()[0].Detail; got != "Servers and clusters: add them, run commands, copy files" {
 		t.Errorf("Servers says %q", got)
 	}
 	bare := NewMenu([]capability.Leaf{leaf(capability.Built, "", "host", "list")})
@@ -46,8 +47,8 @@ func TestGroupOpensItsCommandsInOrder(t *testing.T) {
 	unicodeMarks(t, true)
 	m := groupMenu(0, 24)
 	press(m, kEnter)
-	if got := labels(m.List()); got != "host,copy,snippet" {
-		t.Fatalf("Servers holds %q, want host,copy,snippet in the group's order", got)
+	if got := labels(m.List()); got != "host,cluster,registry,copy,snippet" {
+		t.Fatalf("Servers holds %q, want host,cluster,registry,copy,snippet in the group's order", got)
 	}
 	lines := Draw(m.List(), Style{Width: 80})
 	if lines[0] != "komando › Servers" || lines[1] != "" {
@@ -102,9 +103,9 @@ func TestSearchFindsEveryCommandAcrossGroups(t *testing.T) {
 		{"mem", "cache"},    // the same
 		{"snip", "snippet"}, // the first group
 		{"kafka", "queue"},  // the help's own words
-		{"docker", "cluster,docker"},
+		{"docker", "docker,cluster"},
 		{"sch", "schema"},                          // in no group
-		{"ssh", "host,credential,import,ssh-gate"}, // its help and their help say ssh
+		{"ssh", "ssh-gate,host,credential,import"}, // the name first, then the help that says ssh
 	} {
 		m = groupMenu(0, 24)
 		press(m, runeKeys("/"+c.typed)...)
@@ -170,70 +171,133 @@ func TestQLeavesFromEveryLevel(t *testing.T) {
 		t.Errorf("q two levels down gave %v, want Leave", r)
 	}
 	m = groupMenu(0, 24)
+	if r, _ := m.Key(runeKeys("Q")[0]); r != Leave {
+		t.Errorf("Q on the first screen gave %v, want Leave (the key line says Q quit)", r)
+	}
+	m = groupMenu(0, 24)
 	press(m, runeKeys("/q")...)
 	if m.List().search != "q" {
 		t.Errorf("q after / left the search at %q, want q", m.List().search)
 	}
+	m = groupMenu(0, 24)
+	press(m, runeKeys("/Q")...)
+	if m.List().search != "Q" {
+		t.Errorf("Q after / left the search at %q, want Q", m.List().search)
+	}
 }
 
-// The word komando is drawn whole, five rows, with the one line beside the
-// last two rows; where it does not fit, the plain name and the line.
-func TestLogoIsTheWholeWord(t *testing.T) {
+// logoLine is row i of the block as it is drawn without colour.
+func logoLine(i int) string {
+	return logoMark[i] + strings.Repeat(" ", logoGap) + strings.TrimRight(logoWord[i], " ")
+}
+
+// The first screen's heading is a block of five rows, the three chevrons and
+// the name in block letters, then a blank line: no line beside or under it,
+// no tagline. In a window narrower than the block (77 cells) or shorter than
+// 16 rows it is one line, the chevrons and the name.
+func TestBannerIsTheBlockOrOneLine(t *testing.T) {
 	unicodeMarks(t, true)
-	lines := Draw(groupMenu(80, 24).List(), Style{Width: 80})
-	for i, art := range logo {
-		if !strings.HasPrefix(lines[i], art) {
-			t.Errorf("row %d is %q, want it to start with %q", i, lines[i], art)
-		}
+	if logoWidth != 77 {
+		t.Errorf("the block is %d cells wide, want 77", logoWidth)
 	}
-	if len(logo) != 5 {
-		t.Errorf("the logo has %d rows, want 5", len(logo))
-	}
-	if !strings.HasSuffix(lines[3], "One safe command line") || !strings.HasSuffix(lines[4], "for servers and data.") {
-		t.Errorf("the line is not beside the last two rows:\n%s", strings.Join(lines[:5], "\n"))
-	}
-	if lines[5] != "" {
-		t.Errorf("row 6 is %q, want a blank line", lines[5])
-	}
-	// a window too narrow for it, and one too short for it, get the name
-	for _, c := range []struct{ w, h int }{{60, 24}, {40, 24}, {80, 16}} {
+	for _, c := range []struct{ w, h int }{{77, 24}, {80, 24}, {100, 24}, {120, 24}, {80, 16}} {
 		g := Draw(groupMenu(c.w, c.h).List(), Style{Width: c.w})
-		if g[0] != "komando" || !strings.HasPrefix(g[1], "One safe") {
-			t.Errorf("%dx%d: first lines %q, %q, want the plain name and the line", c.w, c.h, g[0], g[1])
+		for i := range logoWord {
+			if g[i] != logoLine(i) {
+				t.Errorf("%dx%d: row %d is %q, want %q", c.w, c.h, i, g[i], logoLine(i))
+			}
 		}
-		if strings.Contains(strings.Join(g, "\n"), "|/ /") {
-			t.Errorf("%dx%d draws the logo", c.w, c.h)
+		if g[5] != "" || !strings.HasPrefix(g[6], "\u27a4 1. Servers") {
+			t.Errorf("%dx%d: after the block %q, %q, want a blank line and the rows", c.w, c.h, g[5], g[6])
+		}
+		if strings.Contains(strings.Join(g, "\n"), "One safe") {
+			t.Errorf("%dx%d draws the tagline", c.w, c.h)
+		}
+	}
+	for _, c := range []struct{ w, h int }{{76, 24}, {60, 24}, {40, 24}, {80, 15}, {80, 12}} {
+		g := Draw(groupMenu(c.w, c.h).List(), Style{Width: c.w})
+		if g[0] != "\u203a\u203a\u203a komando" || g[1] != "" || !strings.HasPrefix(g[2], "\u27a4 1. Servers") {
+			t.Errorf("%dx%d: first lines %q, %q, %q, want the one line, a blank line, the rows", c.w, c.h, g[0], g[1], g[2])
+		}
+	}
+	// a terminal that cannot show the full block gets the one line, in ASCII
+	unicodeMarks(t, false)
+	if g := Draw(groupMenu(80, 24).List(), Style{Width: 80}); g[0] != ">>> komando" {
+		t.Errorf("in ASCII the heading is %q, want >>> komando", g[0])
+	}
+}
+
+// The block is drawn with the full block character only (no box drawing), in
+// rows of one width, strokes two cells wide.
+func TestBlockIsDrawnWithFullBlocksOnly(t *testing.T) {
+	for i, row := range slices.Concat(logoMark[:], logoWord[:]) {
+		for _, r := range row {
+			if r != '\u2588' && r != ' ' {
+				t.Errorf("row %d has %q, want the full block character and spaces only", i, r)
+			}
+		}
+	}
+	for i := range logoMark {
+		if term.DisplayWidth(logoMark[i]) != term.DisplayWidth(logoMark[0]) || term.DisplayWidth(logoWord[i]) != term.DisplayWidth(logoWord[0]) {
+			t.Errorf("row %d is uneven", i)
 		}
 	}
 }
 
-// Colour: the arrow, the number and the name of the row you are on in the
-// accent colour, its sentence in the normal colour, the drawing and the
-// line beside it in the second colour, the key line dim; none of it
-// without colour.
+// Colour: the chevrons of the block in the accent colour and the name in
+// bold; the arrow and the number of the row you are on in the accent colour
+// and its name bold; everything else, the key line too, in the default
+// colour; none of it without colour.
 func TestMenuColours(t *testing.T) {
 	unicodeMarks(t, true)
 	l := groupMenu(80, 24).List()
 	got := Draw(l, Style{Width: 80, Color: true})
-	if !strings.HasPrefix(got[0], second+logo[0]+reset) {
-		t.Errorf("the logo is not in the second colour: %q", got[0])
+	if want := accent + logoMark[0] + reset + "   " + bold + strings.TrimRight(logoWord[0], " ") + reset; got[0] != want {
+		t.Errorf("heading row %q, want %q", got[0], want)
 	}
-	if !strings.Contains(got[4], second+"for servers and data."+reset) {
-		t.Errorf("the line beside the logo is not in the second colour: %q", got[4])
-	}
-	if want := accent + "➤ 1. Servers" + reset + "    Add servers, copy files, run saved commands"; got[6] != want {
+	if want := accent + "\u27a4 1." + reset + " " + bold + "Servers" + reset + "    Servers and clusters: add them, run commands, copy files"; got[6] != want {
 		t.Errorf("selected row %q, want %q", got[6], want)
 	}
 	if strings.Contains(got[7], "\x1b") {
 		t.Errorf("a row that is not selected is coloured: %q", got[7])
 	}
-	if want := dim + "↑↓ | Enter open | / search | 1-7 jump | Q quit" + reset; got[len(got)-1] != want {
+	if want := "\u2191\u2193 | Enter open | / search | 1-6 jump | Q quit"; got[len(got)-1] != want {
 		t.Errorf("key line %q, want %q", got[len(got)-1], want)
 	}
 	for i, line := range Draw(l, Style{Width: 80}) {
 		if strings.Contains(line, "\x1b") {
 			t.Errorf("line %d has an escape sequence without colour: %q", i, line)
 		}
+	}
+	// the one-line heading in colour
+	got = Draw(groupMenu(60, 24).List(), Style{Width: 60, Color: true})
+	if want := accent + "\u203a\u203a\u203a" + reset + " " + bold + "komando" + reset; got[0] != want {
+		t.Errorf("one-line heading %q, want %q", got[0], want)
+	}
+}
+
+// In a search a row whose name is the typed text comes first, then the names
+// that start with it, then the rest in their order: "lis" shows list before
+// host and doctor, whose sentences only mention a list.
+func TestSearchRanksTheNameFirst(t *testing.T) {
+	for typed, want := range map[string]string{
+		"lis":    "list,host,doctor",
+		"list":   "list,host,doctor",
+		"cache":  "cache",
+		"ssh":    "ssh-gate,host,credential,import",
+		"docker": "docker,cluster",
+	} {
+		m := groupMenu(0, 24)
+		press(m, runeKeys("/"+typed)...)
+		if got := labels(m.List()); got != want {
+			t.Errorf("search %q shows %q, want %q", typed, got, want)
+		}
+	}
+	// exact name, then prefix, then the rest, on a plain list too
+	l := NewList("Which?", "", []Row{{Value: "a", Label: "my-web", Detail: "web"}, {Value: "b", Label: "web-2"}, {Value: "c", Label: "web"}}, false)
+	typed(l, "web")
+	if got := values(l.Shown()); got != "c,b,a" {
+		t.Errorf("web shows %q, want c,b,a (exact, prefix, rest)", got)
 	}
 }
 
@@ -242,20 +306,20 @@ func TestMenuKeyLine(t *testing.T) {
 	unicodeMarks(t, true)
 	last := func(m *Menu) string { g := Draw(m.List(), Style{Width: 80}); return g[len(g)-1] }
 	m := groupMenu(80, 24)
-	if got, want := last(m), "↑↓ | Enter open | / search | 1-7 jump | Q quit"; got != want {
+	if got, want := last(m), "↑↓ | Enter open | / search | 1-6 jump | Q quit"; got != want {
 		t.Errorf("first screen %q, want %q", got, want)
 	}
 	press(m, kEnter)
-	if got, want := last(m), "↑↓ | Enter open | / search | 1-3 jump | Esc back | Q quit"; got != want {
+	if got, want := last(m), "↑↓ | Enter open | / search | 1-5 jump | Esc back | Q quit"; got != want {
 		t.Errorf("a group %q, want %q", got, want)
 	}
 }
 
-// The first screen is drawn the same at every window of one size, and the
-// groups show whole at 80 columns: no row is cut with an ellipsis.
+// The groups show whole from 80 columns up (the block needs 77): no row is
+// cut with an ellipsis, and nothing is cut at 77 to 80.
 func TestFirstScreenRowsAreNotCut(t *testing.T) {
 	unicodeMarks(t, true)
-	for _, w := range []int{70, 80, 100, 120} {
+	for _, w := range []int{77, 78, 79, 80, 100, 120} {
 		for i, line := range Draw(groupMenu(w, 24).List(), Style{Width: w}) {
 			if strings.Contains(line, "…") {
 				t.Errorf("width %d line %d is cut: %q", w, i, line)

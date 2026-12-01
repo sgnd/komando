@@ -82,16 +82,16 @@ func TestListSearchEdit(t *testing.T) {
 // to the ends; never past them.
 func TestListMoves(t *testing.T) {
 	l := NewList("Which host?", "", hosts(50), false)
-	l.Fit(14) // a window of 14 rows leaves a page of 8
+	l.Fit(14) // a window of 14 rows leaves a page of 10
 	steps := []struct {
 		k    term.KeyKind
 		want string
 	}{
 		{term.KeyUp, "h01"},
 		{term.KeyDown, "h02"},
-		{term.KeyPageDown, "h10"},
-		{term.KeyPageDown, "h18"},
-		{term.KeyPageUp, "h10"},
+		{term.KeyPageDown, "h12"},
+		{term.KeyPageDown, "h22"},
+		{term.KeyPageUp, "h12"},
 		{term.KeyEnd, "h50"},
 		{term.KeyDown, "h50"},
 		{term.KeyPageDown, "h50"},
@@ -286,16 +286,16 @@ func TestPointerInASCII(t *testing.T) {
 	}
 }
 
-// The arrow and the number and name of the row you are on are in the
-// accent colour (bold cyan), the sentence beside them is in the normal
+// The arrow and the number of the row you are on are in the accent colour
+// (bold cyan), its name is bold and the sentence beside it is in the normal
 // colour, never by colour alone: the arrow stays. Without colour no escape
 // sequence is drawn.
 func TestPointerRowIsColoured(t *testing.T) {
 	unicodeMarks(t, true)
 	l := numbered(3)
 	got := Draw(l, Style{Width: 80, Color: true})
-	if want := accent + "\u27a4 1. web-01" + reset + "  10.0.0.1"; got[0] != want {
-		t.Errorf("highlighted row %q, want the arrow, number and name in the accent colour and the detail plain: %q", got[0], want)
+	if want := accent + "\u27a4 1." + reset + " " + bold + "web-01" + reset + "  10.0.0.1"; got[0] != want {
+		t.Errorf("highlighted row %q, want the arrow and number in the accent colour, the name bold and the detail plain: %q", got[0], want)
 	}
 	if accent != "\x1b[1;36m" {
 		t.Errorf("the accent is %q, want bold cyan", accent)
@@ -420,14 +420,16 @@ func TestNumberedKeyLine(t *testing.T) {
 	}
 }
 
-// The key line is dim in colour, and the words are the same without it.
-func TestKeyLineIsDim(t *testing.T) {
+// The key line is in the default colour, with colour on and off: dim text
+// reads under 4.5:1 on six of ten common palettes (see the note at the
+// colours in draw.go), and it is the line that names the keys.
+func TestKeyLineIsPlain(t *testing.T) {
 	unicodeMarks(t, true)
 	l := numbered(3)
 	plain := Draw(l, Style{Width: 80})
 	col := Draw(l, Style{Width: 80, Color: true})
-	if got, want := col[len(col)-1], dim+plain[len(plain)-1]+reset; got != want {
-		t.Errorf("key line in colour %q, want %q", got, want)
+	if got, want := col[len(col)-1], plain[len(plain)-1]; got != want || strings.Contains(got, "\x1b") {
+		t.Errorf("key line in colour %q, want it plain: %q", got, want)
 	}
 }
 
@@ -451,6 +453,22 @@ func TestQuitKey(t *testing.T) {
 	typed(l, "/")
 	if r, _ := l.Key(term.Key{Kind: term.KeyRune, Rune: 'q'}); r != Stay || l.search != "q" {
 		t.Errorf("q after / gave %v, search %q, want Stay and q", r, l.search)
+	}
+	// the key line says Q quit: Q leaves like q on an empty search (Shift or
+	// Caps Lock), and inside a search or after a letter it is a letter too
+	l = numbered(12)
+	if r, _ := l.Key(term.Key{Kind: term.KeyRune, Rune: 'Q'}); r != Leave {
+		t.Errorf("Q on an empty search gave %v, want Leave", r)
+	}
+	l = numbered(12)
+	typed(l, "/")
+	if r, _ := l.Key(term.Key{Kind: term.KeyRune, Rune: 'Q'}); r != Stay || l.search != "Q" {
+		t.Errorf("Q after / gave %v, search %q, want Stay and Q", r, l.search)
+	}
+	l = numbered(12)
+	typed(l, "w")
+	if r, _ := l.Key(term.Key{Kind: term.KeyRune, Rune: 'Q'}); r != Stay || l.search != "wQ" {
+		t.Errorf("Q after w gave %v, search %q, want Stay and wQ", r, l.search)
 	}
 	plain := NewList("Which host?", "", hosts(3), false)
 	plain.EscQuits = true

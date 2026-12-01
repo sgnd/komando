@@ -1,19 +1,18 @@
-^[[32m _                                          _^[[0m
-^[[32m| | __  ___   _ __ ___    __ _  _ __    __| |  ___^[[0m
-^[[32m| |/ / / _ \ | '_ ` _ \  / _` || '_ \  / _` | / _ \^[[0m
-^[[32m|   < | (_) || | | | | || (_| || | | || (_| || (_) |^[[0m
-^[[32m|_|\_\ \___/ |_| |_| |_| \__,_||_| |_| \__,_| \___/^[[0m     ^[[32mOne safe command line for servers and data.^[[0m
+^[[1;36m██  ██  ██  ^[[0m   ^[[1m██   ██  ██████  ███    ███  █████  ███    ██ ██████   ██████^[[0m
+^[[1;36m ██  ██  ██ ^[[0m   ^[[1m██  ██  ██    ██ ████  ████ ██   ██ ████   ██ ██   ██ ██    ██^[[0m
+^[[1;36m  ██  ██  ██^[[0m   ^[[1m█████   ██    ██ ██ ████ ██ ███████ ██ ██  ██ ██   ██ ██    ██^[[0m
+^[[1;36m ██  ██  ██ ^[[0m   ^[[1m██  ██  ██    ██ ██  ██  ██ ██   ██ ██  ██ ██ ██   ██ ██    ██^[[0m
+^[[1;36m██  ██  ██  ^[[0m   ^[[1m██   ██  ██████  ██      ██ ██   ██ ██   ████ ██████   ██████^[[0m
 
   The arrows move, Enter opens a row, a number jumps to its row, Esc goes back, and q leaves; Ctrl-C
   stops. Type to narrow the list, or press / first to search for a word that starts with q. A search
   on the first screen looks through every command. Found by search, in no group: completion, guide,
   schema, ssh-gate, version.
-^[[1;36m➤ 1. Servers^[[0m    Add servers, copy files, run saved commands
+^[[1;36m➤ 1.^[[0m ^[[1mServers^[[0m    Servers and clusters: add them, run commands, copy files
   2. Data       Databases, caches, queues and buckets
-  3. Platform   Kubernetes, Docker Swarm and container registries
-  4. Access     Passwords, keys, tokens, VPNs and cloud logins
-  5. Inventory  See, group, bring in and save what komando knows
-  6. Overview   Check that things answer, are safe and what was done
-  7. Setup      Settings, safety rules, AI agents and updates
+  3. Access     Passwords, keys, tokens, VPNs and cloud logins
+  4. Check      Test connections, see what is running, read the audit log
+  5. Inventory  List, group, import and export what komando knows
+  6. Setup      Settings, safety rules, AI agents and updates
 
-^[[2m↑↓ | Enter open | / search | 1-7 jump | Q quit^[[0m
+↑↓ | Enter open | / search | 1-6 jump | Q quit

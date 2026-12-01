@@ -89,12 +89,11 @@ func unicodeMarks(t *testing.T, ok bool) {
 // testGroups are the first screen's groups, as the real menu has them
 // (internal/cli menuGroups).
 var testGroups = []Group{
-	{Name: "Servers", Text: "Add servers, copy files, run saved commands", Words: []string{"host", "copy", "snippet"}},
+	{Name: "Servers", Text: "Servers and clusters: add them, run commands, copy files", Words: []string{"host", "cluster", "registry", "copy", "snippet"}},
 	{Name: "Data", Text: "Databases, caches, queues and buckets", Words: []string{"database", "cache", "queue", "storage"}},
-	{Name: "Platform", Text: "Kubernetes, Docker Swarm and container registries", Words: []string{"cluster", "registry"}},
 	{Name: "Access", Text: "Passwords, keys, tokens, VPNs and cloud logins", Words: []string{"credential", "vpn", "login", "logout"}},
-	{Name: "Inventory", Text: "See, group, bring in and save what komando knows", Words: []string{"list", "group", "import", "export"}},
-	{Name: "Overview", Text: "Check that things answer, are safe and what was done", Words: []string{"test", "status", "doctor", "audit"}},
+	{Name: "Check", Text: "Test connections, see what is running, read the audit log", Words: []string{"test", "status", "doctor", "audit"}},
+	{Name: "Inventory", Text: "List, group, import and export what komando knows", Words: []string{"list", "group", "import", "export"}},
 	{Name: "Setup", Text: "Settings, safety rules, AI agents and updates", Words: []string{"config", "policy", "agent", "update"}},
 }
 
@@ -116,7 +115,7 @@ func groupMenu(width, height int) *Menu {
 	leaves = append(leaves, leaf(capability.Built, "", "cache", "redis", "add"), leaf(capability.Built, "", "cache", "redis", "raw"), leaf(capability.Built, "", "cache", "memcached", "list"))
 	m := NewMenu(leaves)
 	m.SetText(menuText)
-	m.SetBanner("komando", "One safe command line for servers and data.")
+	m.SetBanner("komando")
 	m.SetGroups(testGroups, testOutside)
 	m.Resize(width, height)
 	return m
@@ -131,8 +130,8 @@ func runeKeys(s string) []term.Key {
 }
 
 // menuStates are the screens of the real menu shape the golden screens
-// show: the first screen with its logo, a search, no match, help, the
-// levels below it with their heading, a window too short for the logo, and
+// show: the first screen with its mark and name, a search, no match, help, the
+// levels below it with their heading, a short window, and
 // a list that scrolls.
 func menuStates() map[string]*List {
 	enter, down := term.Key{Kind: term.KeyEnter}, term.Key{Kind: term.KeyDown}
@@ -256,7 +255,8 @@ func TestDrawWidthLimit(t *testing.T) {
 	if maxWidth != 100 {
 		t.Fatalf("maxWidth is %d, want 100", maxWidth)
 	}
-	l := menuStates()["menu-top"]
+	l := NewList("", "", []Row{{Value: "a", Label: "database", Detail: strings.Repeat("a long sentence that goes on ", 5)}}, false)
+	l.Numbered = true
 	if a, b := strings.Join(Draw(l, Style{Width: 100}), "\n"), strings.Join(Draw(l, Style{Width: 120}), "\n"); a != b {
 		t.Errorf("120 columns draws differently from 100:\n%s\n---\n%s", a, b)
 	}

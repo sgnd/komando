@@ -1,11 +1,10 @@
-^[[1mkomando^[[0m
-^[[32mOne safe command line for servers and data.^[[0m
+^[[1;36m›››^[[0m ^[[1mkomando^[[0m
 
-  3. Platform   Kubernetes, Docker Swarm and container registries
-  4. Access     Passwords, keys, tokens, VPNs and cloud logins
-  5. Inventory  See, group, bring in and save what komando knows
-  6. Overview   Check that things answer, are safe and what was done
-^[[1;36m➤ 7. Setup^[[0m      Settings, safety rules, AI agents and updates
-  ... 2 more: type part of a name to narrow the list
+  1. Servers    Servers and clusters: add them, run commands, copy files
+  2. Data       Databases, caches, queues and buckets
+  3. Access     Passwords, keys, tokens, VPNs and cloud logins
+  4. Check      Test connections, see what is running, read the audit log
+  5. Inventory  List, group, import and export what komando knows
+^[[1;36m➤ 6.^[[0m ^[[1mSetup^[[0m      Settings, safety rules, AI agents and updates
 
-^[[2m↑↓ | Enter open | / search | 1-7 jump | Q quit^[[0m
+↑↓ | Enter open | / search | 1-6 jump | Q quit

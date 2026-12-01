@@ -26,11 +26,11 @@ type Terminal interface {
 	Suspend() error
 }
 
-// Options are how Build draws the screens: Color draws the arrow and the
-// highlighted row in the accent colour, the logo in the second and the key
-// line dim (never by colour alone: the row starts with the arrow either way;
-// the caller decides, by the CLI's colour rule), Banner is the name and what
-// komando does, for the logo of the first screen, Text is what the command
+// Options are how Build draws the screens: Color draws the three chevrons,
+// the arrow and the number of the highlighted row in the accent colour
+// (never by colour alone: the row starts with the arrow either way; the
+// caller decides, by the CLI's colour rule), Banner is the name, for the
+// mark and name above the first screen, Text is what the command
 // at a path says of itself (its own short help, the one source) for the row
 // beside the word, Groups are the headings of the first screen, and Outside
 // the commands that are in no group, found by search.

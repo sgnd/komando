@@ -1,5 +1,5 @@
 Which database?
   orders-primary-eu-west-1-a-very-long-name  postgres 16 on db-01.internal.example.com, the main st…
-^[[1;36m➤ x]0;ownedy^[[0m                                 a name with a control sequence
+^[[1;36m➤^[[0m ^[[1mx]0;ownedy^[[0m                                 a name with a control sequence
   数据库                                     wide characters
-^[[2mEnter take · Esc back · type to search · ? help · Ctrl-C quit^[[0m
+Enter take · Esc back · type to search · ? help · Ctrl-C quit
