@@ -129,3 +129,25 @@ func TestLooksLikePathReadsTheWord(t *testing.T) {
 		}
 	}
 }
+
+// A word with a space is a path from its first letter when it starts like a
+// path and stays on one line: a line break ends the word as a path.
+func TestPathFromStartIsOneLine(t *testing.T) {
+	for w, want := range map[string]bool{
+		"/home/First Last/.ssh/id_rsa": true,
+		"~/a b":                        true,
+		`$HOME/a b`:                    true,
+		"./a b":                        true,
+		"a line /etc":                  false,
+		"/etc\nx y":                    false,
+		"/etc\rx y":                    false,
+		"a line\n/etc":                 false,
+	} {
+		if got := pathFromStart(w); got != want {
+			t.Errorf("pathFromStart(%q) = %v, want %v", w, got, want)
+		}
+		if got := looksLikePath(w); got != want {
+			t.Errorf("looksLikePath(%q) = %v, want %v", w, got, want)
+		}
+	}
+}
