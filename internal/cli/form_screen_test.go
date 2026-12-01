@@ -510,17 +510,21 @@ func TestScreenFormsGolden(t *testing.T) {
 }
 
 // An add form's typed or picked value never becomes a flag (Audit I-1):
-// a typed value that starts with - makes no line (second read, N1: it is
-// refused whatever way it came in), and the joining of flags is the last
-// line of defence: a word before -- that is no flag of the command makes
-// no line.
+// notes that read --yes stay inside --notes= (confirm read, N11), a value
+// that would stand as a word of its own and starts with - makes no line
+// (TestScreenAddFormDashOnlyWhereItIsAWord), and the joining of flags is
+// the last line of defence: a word before -- that is no flag of the
+// command makes no line.
 func TestScreenAddFormValueNeverAFlag(t *testing.T) {
 	fillTest(t)
 	spec, s := screenFormOf(t, "host", "ssh", "add")
 	for _, bad := range []string{"--yes", "--allow-dangerous", "-y", "--reveal=true"} {
 		line := spec.Line(interactive.Answers{"name": "new1", "address": "10.0.0.7", "user": "deploy", "notes": bad})
-		if line.Problem == "" || line.Words != nil || s.add != nil {
-			t.Errorf("notes %q: the line %q was made", bad, line.Words)
+		if line.Problem != "" || !slices.Contains(line.Words, "--notes="+bad) || carriesApproval(line.Words) {
+			t.Errorf("notes %q: %q %s", bad, line.Words, line.Problem)
+		}
+		if s.add == nil || !slices.Equal(s.add.cmds[0], line.Words) {
+			t.Errorf("notes %q: the line run is not the line shown", bad)
 		}
 	}
 	for _, words := range [][]string{
@@ -745,7 +749,7 @@ func TestScreenFormSecretNeverReachesTheLine(t *testing.T) {
 		}
 	}
 	// a good line: the arguments every child gets hold no planted secret
-	line := spec.Line(interactive.Answers{"name": "new1", "address": "root:hunter2@10.0.0.7", "user": "deploy"})
+	line := spec.Line(interactive.Answers{"name": "new1", "address": "10.0.0.7", "user": "deploy"})
 	if line.Problem != "" || s.add == nil {
 		t.Fatalf("a good line: %s", line.Problem)
 	}
@@ -804,5 +808,66 @@ func TestScreenReviewedIsTheSameWords(t *testing.T) {
 	}
 	if !s.reviewed([]string{"group", "create", "web", "web1"}) {
 		t.Error("the words shown are not reviewed")
+	}
+}
+
+// N10 (confirm read, 2026-12-01): the password check looks only at the
+// fields that hold an address or a login, and only at a value shaped
+// USER:SECRET@HOST or SCHEME://USER:SECRET@HOST. SQL, filters, notes,
+// image names and free text that hold a colon and an at-sign are never
+// refused by it; a real one in an address or a login still is.
+func TestScreenSecretCheckOnlyOnLogins(t *testing.T) {
+	fillTest(t)
+	for _, c := range []struct {
+		path    []string
+		answers interactive.Answers
+		refused bool
+	}{
+		// the reader's four examples: allowed
+		{[]string{"database", "postgres", "query"}, interactive.Answers{"arg0": "app-db", "arg1": "select name::text from users where email = 'bob@corp.com'"}, false},
+		{[]string{"database", "mongodb", "query"}, interactive.Answers{"arg0": "app-db", "arg1": `{"email": "bob:x@corp.com"}`}, false},
+		{[]string{"host", "ssh", "add"}, interactive.Answers{"name": "new1", "address": "10.0.0.7", "user": "deploy", "notes": "Owner: alice@corp.com"}, false},
+		{[]string{"registry", "oci", "image", "show"}, interactive.Answers{"arg0": "reg1", "arg1": "myorg/api:1.4.2@sha256:0123abcd"}, false},
+		// a real one in an address or a login: refused
+		{[]string{"host", "ssh", "add"}, interactive.Answers{"name": "new1", "address": "root:hunter2@10.0.0.7", "user": "deploy"}, true},
+		{[]string{"host", "ssh", "add"}, interactive.Answers{"name": "new1", "address": "ssh://root:hunter2@10.0.0.7", "user": "deploy"}, true},
+		{[]string{"host", "ssh", "add"}, interactive.Answers{"name": "new1", "address": "10.0.0.7", "user": "deploy:hunter2"}, true},
+	} {
+		spec, s := screenFormOf(t, c.path...)
+		line := spec.Line(c.answers)
+		if c.refused && (line.Problem == "" || s.last != nil) {
+			t.Errorf("%s %v: not refused, line %q", strings.Join(c.path, " "), c.answers, line.Words)
+		}
+		if !c.refused && strings.Contains(line.Problem, "password") {
+			t.Errorf("%s %v: refused as a password: %s", strings.Join(c.path, " "), c.answers, line.Problem)
+		}
+	}
+	// the shape, one value at a time
+	for v, want := range map[string]bool{"root:hunter2@10.0.0.7": true, "postgres://app:pw@db:5432/shop": true, "ssh://u:p@h": true,
+		"root@10.0.0.7": false, "10.0.0.7:22": false, "Owner: alice@corp.com": false, "select a::text, 'b@c'": false,
+		"myorg/api:1.4@sha256:01": false, "postgres://app@db:5432/shop": false} {
+		if got := credentialShaped(v); got != want {
+			t.Errorf("credentialShaped(%q) = %v, want %v", v, got, want)
+		}
+	}
+}
+
+// N11 (confirm read): a value that starts with a dash is refused only
+// where it would stand as a word of its own; notes are always written
+// inside --notes=, so there it is the person's text.
+func TestScreenAddFormDashOnlyWhereItIsAWord(t *testing.T) {
+	fillTest(t)
+	spec, _ := screenFormOf(t, "host", "ssh", "add")
+	line := spec.Line(interactive.Answers{"name": "new1", "address": "10.0.0.7", "user": "deploy", "notes": "-- moved from the old rack"})
+	if line.Problem != "" || !slices.Contains(line.Words, "--notes=-- moved from the old rack") {
+		t.Errorf("notes with a dash: %q %s", line.Words, line.Problem)
+	}
+	for _, a := range []interactive.Answers{
+		{"name": "new1", "address": "10.0.0.7", "user": "--group=x"},
+		{"name": "-x", "address": "10.0.0.7", "user": "deploy"},
+	} {
+		if line := spec.Line(a); line.Problem == "" {
+			t.Errorf("%v: a dash value became a word: %q", a, line.Words)
+		}
 	}
 }

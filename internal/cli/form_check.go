@@ -253,21 +253,71 @@ func screenFlagOf(cmd *cobra.Command, w string) (f *pflag.Flag, value string, ha
 	return lookup(short, true), "", false
 }
 
-// screenSecretWord says why words cannot be shown or run when one before
-// -- holds a password (user:password@host, or a URL with one), or "". A
-// secret is refused at its field; this is the last check before the
-// review draws the line and a child process gets it (second read, N1).
-func screenSecretWord(words []string) string {
+// loginFields are the kinds of field whose value is an address or a
+// login, by the field's key in the form source (an add form's own key, a
+// flag's name, an argument's Use word): the only ones a password could be
+// pasted into, so the only ones the password check reads (confirm read,
+// N10). An address question marked addr in its form is one too.
+var loginFields = []string{"user", "address", "url", "host", "endpoint"}
+
+// loginField says whether the field with this key holds an address or a
+// login.
+func loginField(key string, addr bool) bool {
+	name := key
+	if _, rest, ok := strings.Cut(key, ":"); ok { // flag:url, k2:address
+		name = rest
+	}
+	return addr || slices.Contains(loginFields, strings.ToLower(name))
+}
+
+// credentialShape is a value that carries a password: USER:SECRET@HOST,
+// or SCHEME://USER:SECRET@HOST (with a port or a path after the host). A
+// secret never starts with /, so scheme:// alone is never read as one.
+var credentialShape = regexp.MustCompile(`^([A-Za-z][A-Za-z0-9+.-]*://)?[^\s:@/]+:[^\s/]\S*@[^\s@/]+(/\S*)?$`)
+
+// credentialShaped says whether v, the whole value, has that shape.
+func credentialShaped(v string) bool { return credentialShape.MatchString(strings.TrimSpace(v)) }
+
+// secretProblem is why a login or address answer, or the word of the line
+// it went into, cannot be shown or run, or "".
+func secretProblem(label, v string, words []string) string {
+	const why = " holds a password: komando asks for it itself, hidden, and never puts it on a line"
+	if v == "" {
+		return ""
+	}
+	if credentialShaped(v) {
+		return label + why
+	}
 	for _, w := range screenHead(words) {
-		v := w
-		if strings.HasPrefix(w, "--") {
-			if _, val, ok := strings.Cut(w, "="); ok {
-				v = val
-			}
+		if !strings.Contains(w, v) {
+			continue
 		}
-		if _, found := pastedSecret(v); found {
-			return "a password is in it: komando asks for it itself, hidden, and never puts it on a line"
+		if name, val, ok := strings.Cut(w, "="); ok && strings.HasPrefix(name, "--") {
+			w = val
 		}
+		if credentialShaped(w) {
+			return label + why
+		}
+	}
+	return ""
+}
+
+// dashProblem is why a value that starts with - cannot go on the line, or
+// "": it would stand as a word of its own (a positional word, or the name
+// part of a word), where it is read as a flag. Inside --name=value it is
+// the person's text (notes "-- moved", confirm read N11).
+func dashProblem(label, v string, words []string) string {
+	if !strings.HasPrefix(strings.TrimSpace(v), "-") {
+		return ""
+	}
+	for _, w := range screenHead(words) {
+		if !strings.Contains(w, v) {
+			continue
+		}
+		if name, val, ok := strings.Cut(w, "="); ok && strings.HasPrefix(name, "--") && strings.Contains(val, v) && !strings.Contains(name, v) {
+			continue
+		}
+		return label + " cannot start with -: it would be read as a flag"
 	}
 	return ""
 }

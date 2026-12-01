@@ -499,11 +499,6 @@ func screenKindAnswers(a interactive.Answers, n int) interactive.Answers {
 func (s *screenForms) addLine(st *store.State, sp formSpec, a formAnswers) interactive.Line {
 	s.add, s.last = nil, nil
 	answers := screenAddDefaults(st, sp, a)
-	for _, q := range sp.qs { // a typed value never becomes a flag, whatever way it came in
-		if v := answers[q.key]; q.choices == nil && strings.HasPrefix(strings.TrimSpace(v), "-") && q.visible(st, answers) {
-			return interactive.Line{Problem: q.label + " cannot start with -: it would be read as a flag"}
-		}
-	}
 	cmds := formBuild(st, sp, answers)
 	if len(cmds) == 0 {
 		return interactive.Line{Problem: "these answers make no command"}
@@ -512,7 +507,15 @@ func (s *screenForms) addLine(st *store.State, sp formSpec, a formAnswers) inter
 	for i, c := range cmds {
 		c, p := screenJoinFlags(s.cl, c)
 		if p == "" {
-			p = cmp.Or(screenFlagProblem(c), screenSecretWord(c))
+			p = screenFlagProblem(c)
+		}
+		for _, q := range sp.qs { // whatever way a value came in: never a flag, never a password on the line
+			if v := answers[q.key]; p == "" && v != "" && q.visible(st, answers) {
+				p = dashProblem(q.label, v, c)
+				if p == "" && loginField(q.key, q.addr) {
+					p = secretProblem(q.label, v, c)
+				}
+			}
 		}
 		if p != "" {
 			return interactive.Line{Problem: p}
@@ -575,6 +578,18 @@ func screenField(st *store.State, q formQ, leaf capability.Leaf, given formAnswe
 	}
 	if q.addr {
 		x.Clean = pastedSecret
+	}
+	if loginField(screenWordName(q.key, leaf), q.addr) { // a password typed into a login is refused at once
+		check := x.Check
+		x.Check = func(a interactive.Answers, v string) string {
+			if credentialShaped(v) {
+				return "type it without the password: komando asks for it itself, hidden"
+			}
+			if check != nil {
+				return check(a, v)
+			}
+			return ""
+		}
 	}
 	return x
 }
@@ -648,8 +663,12 @@ func screenLineProblem(cl *call, f *fill, a formAnswers, words []string, whole b
 			}
 		}
 	}
-	if p := screenSecretWord(words); p != "" {
-		return p
+	for _, q := range f.sp.qs { // a password only in a login or an address, whatever way it came in
+		if loginField(screenWordName(q.key, leafOf(f)), q.addr) {
+			if p := secretProblem(q.label, a[q.key], words); p != "" {
+				return p
+			}
+		}
 	}
 	if p := screenFlagProblem(words); p != "" && (whole || carriesApproval(screenHead(words))) {
 		return p
@@ -717,4 +736,10 @@ func screenTierIf(words []string, r riskRow) string {
 		worse = "it weakens komando's own safety checks, and komando asks you first."
 	}
 	return base + " If " + r.dynamic + ", " + worse
+}
+
+// leafOf is the capability leaf of the command f fills.
+func leafOf(f *fill) capability.Leaf {
+	l, _ := leafAt(strings.Fields(f.key))
+	return l
 }
