@@ -68,7 +68,9 @@ not know? Set `KOMANDO_AGENT=1`.
 3. **Use the command made for the job.**
    - Files: read with `komando host ssh exec TARGET --read-only -- cat PATH`,
      put a whole file with `komando copy LOCAL TARGET:PATH`, and change a line
-     with a small command that keeps a copy (`sed -i.bak ...`) over `host ssh exec`.
+     with a small command that keeps a copy (`sed -i.bak ...`) over `host ssh exec`
+     (it overwrites an older `.bak`, and replaces a link with a plain file unless
+     sed is told to follow links).
    - Databases: query with `komando database KIND query NAME` (KIND is
      postgres, mysql, sqlite, mongodb ...). A backup is
      `komando database KIND backup NAME --to FILE`, and only the human runs it, in their

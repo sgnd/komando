@@ -200,7 +200,7 @@ other half exists or is listed as an exception]
 own tool, is allowed when this list names it:
 `registry oci image show/copy` (crane, skopeo),
 `queue PROVIDER message list/message create/consumer show/consumer list`,
-`fs cat/stat/chmod/mkdir/write/replace/mv`, `storage mkdir/mv/chmod`,
+`storage mkdir/mv/chmod`,
 `cluster kubernetes tunnel start`,
 `credential key create/install`, `host ssh trust`, `ssh-gate line`,
 `audit check`, `config approval-code`, `config vault keychain/passphrase`.
@@ -292,17 +292,16 @@ group has one type; meanings checked by usage-text template where one exists]
 | Flag | Short | Type | Meaning | Default and units |
 |---|---|---|---|---|
 | `--limit` | `-n` (not in cluster, not on storage rm) | int | the most items, rows or log lines to show (last ones for logs). Never a safety cap. Says in its usage text whether it counts per target or in total | each command keeps its current default; a `--limit` added where there was none defaults to 0 = no limit. 0 = no limit wherever the text says so |
-| `--head`, `--tail` | | int | first or last N lines of one file or log (`fs cat`, `storage cat`); | 0 = all |
+| `--head`, `--tail` | | int | first or last N lines of one file or log (`storage cat`); | 0 = all |
 | `--max-<noun>` | | bytes or int | a safety cap: the run is refused above it (`--max-remove`, `--max-bytes`, `--max-output`) | stated per flag |
 | `--timeout` | | duration | how long this command may run per target (global). | setting, 5m |
 | `--wait` | | duration | wait for the result up to this long; the global `--timeout` still applies and whichever ends first stops the run.  | 0 = do not wait |
 | `--idle` | | duration | stop after this long with nothing new | stated per flag |
 | `--interval`, `--expires`, `--ttl`, `--older-than`, `--warn` | | duration | a span | per flag; "0 = never" or "> 0" in the usage text |
 | `--since`, `--until` | | when | a point in time | `30m`, `7d`, `today`, `yesterday`, `2026-11-07 14:30`, RFC3339 |
-| `--from` | | string | a local input file, the pair of `--to` (`database KIND restore`, `fs write`, `queue PROVIDER message create`) | `-` = stdin |
+| `--from` | | string | a local input file, the pair of `--to` (`database KIND restore`, `queue PROVIDER message create`) | `-` = stdin |
 | `--to` | | string | a local output file | `-` = stdout |
 | `--file` | `-f` | string | a manifest or input file a tool reads (`database KIND query`) | `-` = stdin where the tool allows it |
-| `--content` | | string | inline file content (`fs write`) | |
 | `--config` | | tool word | *exception*: `queue PROVIDER topic create --config KEY=VALUE` (kafka-topics), `vpn KIND add --config FILE` (OpenVPN, WireGuard) | |
 | `--key` | | string | *exception*: `queue PROVIDER message create --key` is the message key (Kafka); elsewhere an SSH key file | |
 | `--env`, `--label`, `--option`, `--var`, `--header`, `--config` (queue) | `-e` for --env | stringArray | `KEY=VALUE`, repeatable, never split on commas. A value whose text after a comma looks like `KEY=` is a USAGE error: "repeat --option for each KEY=VALUE" | |
@@ -400,7 +399,7 @@ tree, compare every shorthand with this table]
 | `-y` | `--yes` | global; never after `--` (S-4.4) | apt, gcloud |
 | `-h` | `--help` | global | |
 | `-v` | `--version` | root only | |
-| `-a` | `--all` | read commands only (fs ls, guide) | ls, docker ps |
+| `-a` | `--all` | read commands only (guide) | ls |
 | `-A` | `--all-namespaces` | cluster | kubectl |
 | `-c` | `--container` | any --container; `--cmd` only on exec | kubectl |
 | `-C` | `--dir` | any --dir; `--comment` only on key gen | git, make |
@@ -424,7 +423,7 @@ on a change command. [schema]
 
 **S-5.16** An unknown flag or shorthand gets a did-you-mean,
 including common foreign shorthands (`-n` outside its scope, `-it`, `-L`,
-`-w`, `-p` on fs mkdir). [code]
+`-w`). [code]
 
 **S-5.17** An unknown command word gets help in this order:
 (1) a curated table of foreign words, each mapped to a full command for

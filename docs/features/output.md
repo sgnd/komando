@@ -206,7 +206,7 @@ agrees. See [Safety](safety.md#when-you-are-at-the-terminal).
 | `POLICY_BLOCKED` | the command looks destructive | double-check it; at your terminal you type the name of what goes, a script adds `--allow-dangerous` |
 | `PROTECTED_TARGET`, `PROTECTED_TARGET` | a change to something marked protected | at your terminal komando asks; a script adds `--yes` |
 | `SAFETY_SETTING` | a change that turns a seatbelt off | at your terminal komando asks; a script adds `--yes` |
-| `SECRET_DESTINATION` | an AI agent asked to send a secret somewhere new (`{{credential:NAME}}`, `--env K=credential:NAME`, a password on a new address) | tell the user which secret goes where; once they agree, add `--yes` |
+| `SECRET_DESTINATION` | an AI agent asked to send a secret somewhere new (`--env K=credential:NAME`, a password on a new address) | tell the user which secret goes where; once they agree, add `--yes` |
 | `NEEDS_PERSON` | something only a person can do: type a password (`credential password add`, `--ask-password`, a `--login ask` server), log in (`komando test NAME`), set the approval code. An AI agent and a script get it alike | ask the user to run the command in their own terminal; no flag lets a program do it |
 | `DECLINED` | a person answered no to komando's question | nothing was changed; run it again to be asked again |
 | `WRITE_REQUIRES_FLAG` | a database, cache or cluster command that changes data | `--write --dry-run`, then `--write` |

@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
-	"slices"
 	"strings"
 
 	"github.com/spf13/cobra"
@@ -144,10 +143,11 @@ komando computer, it says the command did not come through a key.`,
 // in internal/cli/kit/gatehere: (a) nothing through the gate writes the
 // gate, the key files, a start file or komando's own files, by any name;
 // (d) only the gate's status and the version
-// run, exec is a shell and the dangerous tier is refused; (e) the system
-// log copy of each record; (f) nothing runs as root. Beside them, the read
-// limit: no read of another user's home, of ~/.ssh or of komando's own
-// folder. sshd, the line and parseGate give (b) and (c).
+// run, exec is a shell; (e) the system log copy of each record; (f) nothing
+// runs as root. No command that runs here takes a path, a target, --sudo or a
+// risk tier, so the checks for those are not here: whoever lets the server
+// mode run a command again brings them back (they are in this file's history).
+// sshd, the line and parseGate give (b) and (c).
 
 // gatePasswd is the user database the server mode reads other users'
 // homes from; tests point it elsewhere.
@@ -177,7 +177,7 @@ func gateServerPaths() (gatehere.Paths, error) {
 
 // gateServerRule is gateRule's answer in server mode, for a command c
 // whose flags are read.
-func gateServerRule(c *cobra.Command, name string, key gateKey) *out.Error {
+func gateServerRule(c *cobra.Command, name string) *out.Error {
 	if top, _, _ := strings.Cut(name, "."); c == c.Root() || top == "completion" {
 		return nil // first steps, help and shell completion scripts: printed
 	}
@@ -197,30 +197,10 @@ func gateServerRule(c *cobra.Command, name string, key gateKey) *out.Error {
 			return out.Errf(out.ExitPolicy, "SSH_GATE_REFUSED", "a person changes it on this server itself; `komando ssh-gate status` shows what this key may do",
 				"komando %s is refused for this server's key: %s; no key changes it", strings.ReplaceAll(name, ".", " "), why)
 		}
-		if why := paths.ReadRefusal(w); why != "" {
-			return refuse(why) // the read limit
-		}
 	}
 	key3 := cmdKeys[name]
 	if ok, why := gatehere.Runs(key3.typ, key3.area, key3.verb); !ok {
 		return refuse(why) // rule d
-	}
-	for _, f := range []string{"sudo", "sudo-user"} {
-		if fl := c.Flags().Lookup(f); fl != nil && fl.Changed {
-			return refuse("--" + f + " is refused: a phone's key runs as the user it logs in as, never through sudo")
-		}
-	}
-	if why := gateWrites(c, name); key.readOnly && why != "" {
-		return out.Errf(out.ExitPolicy, "SSH_GATE_READ_ONLY", "this key was added with --read-only and runs only commands that read",
-			"komando %s is refused for a read-only key: %s", strings.ReplaceAll(name, ".", " "), why)
-	}
-	for _, t := range gateUseTargets(c, c.Flags().Args()) {
-		if why := gatehere.Target(t); why != "" {
-			return refuse(why)
-		}
-	}
-	if r := riskOf(c, gateRiskWords(c)); r.tier >= tierDangerous {
-		return refuse("it is " + r.tier.String() + " (" + strings.TrimSpace(r.what+" "+r.dynamic) + "), and a phone's key runs no dangerous command")
 	}
 	return nil
 }
@@ -264,22 +244,6 @@ func gateServerWords(c *cobra.Command) []string {
 			return
 		}
 		w = append(w, f.Value.String())
-	})
-	return w
-}
-
-// gateRiskWords are c's words as the risk table reads them: the
-// arguments, and each flag given as --name=value.
-func gateRiskWords(c *cobra.Command) []string {
-	w := slices.Clone(c.Flags().Args())
-	c.Flags().Visit(func(f *pflag.Flag) {
-		if s, ok := f.Value.(pflag.SliceValue); ok { // a list's text has brackets and quotes
-			for _, v := range s.GetSlice() {
-				w = append(w, "--"+f.Name+"="+v)
-			}
-			return
-		}
-		w = append(w, "--"+f.Name+"="+f.Value.String())
 	})
 	return w
 }

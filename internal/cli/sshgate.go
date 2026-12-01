@@ -448,7 +448,7 @@ func gateRule(c *cobra.Command, name string, key gateKey) (string, *out.Error) {
 		return name, nil // a group only prints its help
 	}
 	if key.here {
-		return name, gateServerRule(c, name, key) // on the server itself (sshgate_network.go)
+		return name, gateServerRule(c, name) // on the server itself (sshgate_network.go)
 	}
 	here := func(why string) (string, *out.Error) {
 		return name, out.Errf(out.ExitPolicy, "SSH_GATE_REFUSED", "a person runs it in a terminal on the komando computer itself",

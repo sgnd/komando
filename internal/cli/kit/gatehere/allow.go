@@ -51,15 +51,3 @@ func Runs(typ, area, verb string) (bool, string) {
 	}
 	return false, "a phone's key runs only the gate's status and the version on this server"
 }
-
-// ThisServer is how a command through the server mode names the server
-// it runs on: the only target there.
-const ThisServer = "localhost"
-
-// Target says why word is no target in server mode, or "".
-func Target(word string) string {
-	if word == ThisServer {
-		return ""
-	}
-	return "the target " + word + " is not this server: through this key komando acts on this server only, named " + ThisServer
-}

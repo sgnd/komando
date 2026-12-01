@@ -138,13 +138,16 @@ stops with USAGE and runs nothing (komando would read `-y` as `--yes`).
 2. **Edit** config with a small command that keeps a copy, over
    `host ssh exec`, or put a whole edited file with `komando copy`:
    `komando host ssh exec web1 --sudo -- sed -i.bak 's/old/new/' /etc/nginx/nginx.conf`
+   (`sed -i` replaces a link with a plain file: add GNU `sed`'s
+   follow-symlinks option where the path is a link; a second edit overwrites
+   `PATH.bak`, so copy it aside first)
 3. **Validate** before reloading: `komando snippet exec nginx-test web1` (or
    `sshd -t`, `apachectl configtest`).
 4. **Apply:** `komando host ssh exec web1 --sudo -- systemctl reload nginx`, then run
    `komando snippet exec svc-status web1 --var unit=nginx` again.
-5. **Roll back** from the backup the edit reported (`backup` in its result:
-   `PATH.bak`, or `PATH.bak.<UTC time>` when an older one exists) if
-   validation fails.
+5. **Roll back** if validation fails: `PATH.bak` holds the file as it was
+   before the last edit, so move it back
+   (`host ssh exec web1 --sudo -- mv /etc/nginx/nginx.conf.bak /etc/nginx/nginx.conf`).
 6. **Roll out** to many servers gradually: one host first, then small batches
    with `--parallel` and `--fail-fast`.
 

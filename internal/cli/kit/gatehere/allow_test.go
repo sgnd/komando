@@ -57,17 +57,3 @@ func TestRunsOnlyTheTypedCommands(t *testing.T) {
 		}
 	}
 }
-
-// TestTargetIsThisServer pins the target rule: in server mode the only
-// target is this server, written localhost. Mutant: Target accepting any
-// word turns it red.
-func TestTargetIsThisServer(t *testing.T) {
-	if why := Target(ThisServer); why != "" {
-		t.Errorf("%s: %s", ThisServer, why)
-	}
-	for _, w := range []string{"web1", "@web", "all", "u@localhost", "127.0.0.1", "localhost:22", "LOCALHOST", ""} {
-		if Target(w) == "" {
-			t.Errorf("%q: accepted as this server", w)
-		}
-	}
-}

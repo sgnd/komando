@@ -41,7 +41,8 @@ under a pseudo-terminal and komando does not know your agent, set
    `komando host ssh exec web1 --read-only -- df -h`.
 5. Read files with `komando host ssh exec TARGET --read-only -- cat PATH`,
    put a whole file with `komando copy`, and change a line with a small
-   command that keeps a copy (`sed -i.bak ...`) over `exec`. Query databases with `komando database KIND query`, never `psql` or
+   command that keeps a copy (`sed -i.bak ...`) over `exec` (it overwrites an older
+   `.bak` and replaces a link with a plain file unless sed follows links). Query databases with `komando database KIND query`, never `psql` or
    `mysql` over `exec`.
 6. Run anything that may take more than about 2 minutes or runs over a
    shaky link with `komando host ssh exec` on one server: it runs in a session that

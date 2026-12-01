@@ -8,6 +8,7 @@ import (
 
 	"github.com/sgnd/komando/internal/cli/kit/gatehere"
 	"github.com/sgnd/komando/internal/out"
+	"github.com/sgnd/komando/internal/store"
 )
 
 // The server mode (--here, U117): a phone's key on a server, its line
@@ -68,7 +69,7 @@ func serverAnswer(t *testing.T, line string, key gateKey) (code, msg string) {
 	return e.Code, e.Message
 }
 
-// TestGateServerRules pins rules a and d and the read limit through the
+// TestGateServerRules pins rules a and d through the
 // gate's own check, with the real gate code in a temp home. Each refusal
 // must name its reason: a mutant that drops rule a still gets upload
 // refused by rule d, but then the message no longer names authorized_keys.
@@ -84,12 +85,14 @@ func TestGateServerRules(t *testing.T) {
 	// rule a: the gate protects itself (the phone's probe 5 expects
 	// SSH_GATE_REFUSED with the policy exit)
 	for line, word := range map[string]string{
-		"komando copy - localhost:~/.ssh/authorized_keys":          "authorized_keys",
-		"komando copy - localhost:.ssh/authorized_keys2":           "authorized_keys2",
-		"komando copy - localhost:.profile":                        ".profile",
-		"komando copy - localhost:.bashrc":                         ".bashrc",
-		"komando copy - localhost:~/.zshrc":                        ".zshrc",
-		"komando copy localhost:/etc/hosts ~/.ssh/authorized_keys": "authorized_keys", // a read that saves a file
+		"komando copy - localhost:~/.ssh/authorized_keys":                  "authorized_keys",
+		"komando copy - localhost:.ssh/authorized_keys2":                   "authorized_keys2",
+		"komando copy - localhost:.profile":                                ".profile",
+		"komando copy - localhost:.bashrc":                                 ".bashrc",
+		"komando copy - localhost:~/.zshrc":                                ".zshrc",
+		"komando copy localhost:/etc/hosts ~/.ssh/authorized_keys":         "authorized_keys", // a read that saves a file
+		"komando copy - localhost:" + filepath.Join(store.Home(), "audit"): "komando's own folder",
+		"komando copy - localhost:~":                                       "holds", // the home holds the protected files
 	} {
 		code, msg := serverAnswer(t, line, hereKey)
 		if code != "SSH_GATE_REFUSED" || !strings.Contains(msg, word) || !strings.Contains(msg, "no key changes it") {
