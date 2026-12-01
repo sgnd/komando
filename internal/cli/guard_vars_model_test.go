@@ -208,6 +208,8 @@ var varsModelRows = []varsModelRow{
 	{`PATH=/tmp/x "$(command -v python3)" -c 'rm -rf ~'`, "-", true},
 	{`env PATH=/tmp/x:$PATH "$(command -v python3)" -c 'rm -rf ~'`, "-", true},
 	{`source ./env.sh; "$(command -v python3)" -c 'rm -rf ~'`, "-", true},
+	{`rehash; "$(command -v python3)" -c 'rm -rf ~'`, "-", true},
+	{`hash; "$(command -v python3)" -c 'rm -rf ~'`, "-", true},
 	{`"$(command -v /tmp/python3)" -c 'rm -rf ~'`, "-", true},
 	{`"$(command -v ./python3)" -c 'rm -rf ~'`, "-", true},
 	{`"$(which /tmp/x/perl)" -c 'rm -rf ~'`, "-", true},

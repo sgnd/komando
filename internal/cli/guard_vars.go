@@ -367,7 +367,7 @@ var provable = regexp.MustCompile(`^[A-Za-z0-9_./~%+:=@, '"-]*$`)
 // redefines that name only. The same words as text or as a value read
 // ($TMPDIR, find ., source-parser.ts) change nothing.
 var (
-	redefinesAny = regexp.MustCompile(`(^|[;&|\n(){}\x60!]|\b(then|do|else|elif|if|while|until|time|command|builtin|exec|coproc|nocorrect|noglob)\s)\s*(alias|unalias|hash|rehash|enable|disable|eval|source|function|functions|autoload|zmodload)(\s|$)` +
+	redefinesAny = regexp.MustCompile(`(^|[;&|\n(){}\x60!]|\b(then|do|else|elif|if|while|until|time|command|builtin|exec|coproc|nocorrect|noglob)\s)\s*(alias|unalias|hash|rehash|enable|disable|eval|source|function|functions|autoload|zmodload)([\s;&|)}]|$)` +
 		`|(^|[;&|\n({]|\b(then|do|else|elif|if|while|until|time|command|builtin|exec)\s)[ \t]*\.(\s|$)` +
 		`|(^|[\s;&|(])(PATH|path|TMPDIR)\+?=` +
 		`|\b(unset|export|readonly|declare|typeset|local)\b[^;&|\n]*\b(PATH|path|TMPDIR)\b`)
