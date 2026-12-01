@@ -233,7 +233,7 @@ func (s *session) fill(spec FormSpec) ([]string, error) {
 			return line.Words, nil
 		}
 		rv := NewReview(line.Tier, line.Shown...)
-		rv.More, reviewed = form.HasMore(), true
+		rv.More, rv.Menu, reviewed = form.HasMore(), empty, true // with nothing asked, Esc goes to the menu
 		s.fit = func() { rv.Resize(s.w, s.h) }
 		s.fit()
 		again := false

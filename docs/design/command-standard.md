@@ -487,13 +487,17 @@ Inventory, Setup. They come from one list in the code (`menuGroups`), which
 `komando --help`, `komando` alone and the first screen of the interactive
 mode all read, so the three show the same groups in the same order.
 Servers: host, cluster, registry, copy, snippet. Data: database, cache,
-queue, storage. Access: credential, vpn (`login` and `logout` are not
-listed: the tree removes them). Check: test,
+queue, storage. Access: credential, login, logout, vpn. Check: test,
 status, doctor, audit. Inventory: list, group, import, export. Setup:
 config, policy, agent, update. `--help` also lists, under Setup,
 completion, guide, schema, ssh-gate and version (the screen keeps them in
 no group, and finds them by search).
-`komando` alone lists the commands of the groups only. Start lists
+`komando` alone lists the commands of the groups only. Inside a group the
+order is the menu's, the order of daily use (host before registry), in
+`--help`, in `komando` alone and on the screen: one list (`menuGroups`), one
+order, and a test that `--help` follows it. Every visible command of the tree
+is a row of the menu, whether or not the capability table has a leaf for it
+(`TestEveryVisibleLeafOfTheTreeIsAMenuRow`). Start lists
 commands, not nouns:
 `host ssh add`, `database postgres add`, `import ssh-config`, `list`, `test TARGET`,
 `agent skill install`.

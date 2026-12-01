@@ -183,3 +183,23 @@ func TestReviewOAsksTheMoreOptions(t *testing.T) {
 		}
 	}
 }
+
+// The review of a command that has no form (nothing to ask: doctor) has no
+// form to go back to: its key line says Esc goes back to the menu, which is
+// where it goes.
+func TestDrawReviewOfACommandWithNoFormSaysBackToTheMenu(t *testing.T) {
+	unicodeMarks(t, true)
+	rv := NewReview("", "doctor")
+	rv.Menu = true
+	got := strings.Join(DrawReview(rv, Style{Width: 80}), "\n")
+	if !strings.Contains(got, "Enter run | Esc back to the menu | Ctrl-C quit") || strings.Contains(got, "the form") {
+		t.Errorf("review of a command with no form:\n%s", got)
+	}
+	rv.More = true
+	if got := strings.Join(DrawReview(rv, Style{Width: 80}), "\n"); !strings.Contains(got, "O more options | Esc back to the menu") {
+		t.Errorf("with more options:\n%s", got)
+	}
+	if got := strings.Join(DrawReview(NewReview("", "host ssh add web1"), Style{Width: 80}), "\n"); !strings.Contains(got, "Esc back to the form") {
+		t.Errorf("a command with a form says %q", got)
+	}
+}

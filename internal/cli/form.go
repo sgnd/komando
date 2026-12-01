@@ -699,6 +699,9 @@ func screenShown(words []string) string {
 // table the run itself applies (riskOfLine). It is information only: the
 // command's own question decides.
 func screenTier(words []string) string {
+	if cloud := screenCloudLogin(words); cloud != "" {
+		return cloud
+	}
 	r := riskOfLine(words)
 	if r.dynamic != "" && (r.tier == tierDangerous || r.tier == tierSafety) {
 		return screenTierIf(words, r)
@@ -724,6 +727,26 @@ func screenTier(words []string) string {
 		return "This weakens komando's own safety checks."
 	}
 	return "Only a person at a terminal can run this."
+}
+
+// screenCloudLogin says what a cloud login or logout does before it runs:
+// the sign-in opens the browser to confirm a code, the logout ends the login
+// it names. Both are for a person at a terminal. "" for any other line.
+func screenCloudLogin(words []string) string {
+	c, w, _ := lineWords(words)
+	if c == nil {
+		return ""
+	}
+	switch c.CommandPath() {
+	case "komando login aws":
+		if slices.Contains(w, "--dry-run") {
+			return "Only names the AWS sign-in page: nothing is signed in. A person at a terminal runs the real login."
+		}
+		return "Signs you in to AWS: it opens your browser to confirm the code it shows. Only a person at a terminal can run this."
+	case "komando logout aws":
+		return "Ends the AWS login on this computer (the sign-in page is not opened); komando login aws is needed again. Only a person at a terminal can run this."
+	}
+	return ""
 }
 
 // screenTierIf is the words for a tier that holds only when the command

@@ -52,18 +52,34 @@ logs in like `ssh`: with your SSH key, a key file or a password.
 komando
 ```
 
-At your terminal it lists the commands by what they work on:
+At your terminal it opens a menu with six groups, each with one line of what
+it is for:
 
 ```text
-komando: one safe command line for servers, databases, caches, queues, storage, clusters and VPNs
+██  ██  ██     ██   ██  ██████  ███    ███  █████  ███    ██ ██████   ██████
+ ██  ██  ██    ██  ██  ██    ██ ████  ████ ██   ██ ████   ██ ██   ██ ██    ██
+  ██  ██  ██   █████   ██    ██ ██ ████ ██ ███████ ██ ██  ██ ██   ██ ██    ██
+ ██  ██  ██    ██  ██  ██    ██ ██  ██  ██ ██   ██ ██  ██ ██ ██   ██ ██    ██
+██  ██  ██     ██   ██  ██████  ██      ██ ██   ██ ██   ████ ██████   ██████
 
-Nothing added yet: komando host ssh add  or  komando import ssh-config
+➤ 1. Servers    Servers and clusters: add them, run commands, copy files
+  2. Data       Databases, caches, queues and buckets
+  3. Access     Passwords, keys, tokens, cloud logins and VPNs
+  4. Check      Test connections, see what is running, read the audit log
+  5. Inventory  List, group, import and export what komando knows
+  6. Setup      Settings, safety rules, AI agents and updates
 
-START        host ssh add · database postgres add · import ssh-config · list · test TARGET · agent skill install
-SERVERS      fs
-DATA         db  cache  queue  storage
-...
+↑↓ | Enter open | / search | 1-6 jump | Q quit
 ```
+
+The arrow keys or a number move, Enter opens, `/` searches every command,
+Esc goes back, and Q (or Esc on the first screen) leaves without running
+anything. A command you pick asks for what it needs on one screen, shows the
+line it will run, and runs it when you press Enter. Add `--help` to see the
+same commands as a list. The menu is for a person at a terminal: AI agents,
+scripts, pipes and CI never get it, and `komando` alone prints the list of
+commands for them as before. Set `prompt_style` to `lines` to keep the
+questions one line at a time (for a screen reader).
 
 Already have servers in `~/.ssh/config`? `komando import ssh-config`
 brings them in.

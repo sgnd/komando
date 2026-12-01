@@ -93,7 +93,7 @@ func mountTable(root *cobra.Command) {
 		panic("komando: " + err.Error())
 	}
 	for _, c := range root.Commands() {
-		if g := menuGroupOf(c.Name()); g != "" { // one list of groups for help and for the menu
+		if g := groupOf(c.Name()); g != "" { // one list of groups for help and for the menu
 			c.GroupID = g
 		}
 	}

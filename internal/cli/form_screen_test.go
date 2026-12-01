@@ -886,3 +886,22 @@ func TestScreenAddFormDashOnlyWhereItIsAWord(t *testing.T) {
 		}
 	}
 }
+
+// The review of a cloud login or logout says what will happen before it
+// runs: the browser sign-in and the code to confirm, the login that ends.
+func TestScreenTierSaysWhatACloudLoginDoes(t *testing.T) {
+	fillTest(t)
+	login := screenTier([]string{"login", "aws", "--profile", "prod"})
+	for _, want := range []string{"browser", "AWS"} {
+		if !strings.Contains(login, want) {
+			t.Errorf("login aws says %q, want %q in it", login, want)
+		}
+	}
+	if login == "Only a person at a terminal can run this." {
+		t.Errorf("login aws says only the tier: %q", login)
+	}
+	logout := screenTier([]string{"logout", "aws", "--all"})
+	if !strings.Contains(logout, "komando login aws") || !strings.Contains(logout, "Ends the AWS login") {
+		t.Errorf("logout aws says %q: it should say the login ends and login aws is needed again", logout)
+	}
+}

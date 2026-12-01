@@ -594,26 +594,24 @@ func treeOf(cl *call) *cobra.Command {
 // movedTop are the top-level leaves (by verb) that moveTop has moved.
 var movedTop []string
 
-// addCommands adds komando's commands to root under the groups of
-// `komando` alone (personHelp), so --help reads the same.
+// addCommands adds komando's commands to root. Their groups come from one
+// list (menuGroups, groupOf), set once the table's commands are in too.
 func addCommands(cl *call, root *cobra.Command) {
 	for _, g := range helpGroups() {
 		root.AddGroup(&g)
 	}
-	add := func(group string, cmds ...*cobra.Command) {
+	add := func(cmds ...*cobra.Command) {
 		for _, c := range cmds {
-			c.GroupID = group
 			root.AddCommand(c)
 		}
 	}
-	add("servers", uploadCmd(), downloadCmd(), cpCmd(), syncCmd(),
-		snippetCmd())
-	add("data", cacheCmd(), queueCmd(), storageCmd())
-	add("servers", clusterCmd(), registryCmd())
-	add("access", vpnCmd(), loginCmd(cl), logoutCmd(cl), loginHolderCmd(), tunnelCmd())
-	add("check", statusCmd(), auditCmd(), testCmd(), doctorCmd())
-	add("inventory", listCmd(), groupCmd(), importCmd(), exportCmd())
-	add("setup", policyCmd(), guideCmd(), agentCmd(), schemaCmd(root), updateCmd(), versionCmd(), sshGateCmd())
+	add(uploadCmd(), downloadCmd(), cpCmd(), syncCmd(), snippetCmd())
+	add(cacheCmd(), queueCmd(), storageCmd())
+	add(clusterCmd(), registryCmd())
+	add(vpnCmd(), loginCmd(cl), logoutCmd(cl), loginHolderCmd(), tunnelCmd())
+	add(statusCmd(), auditCmd(), testCmd(), doctorCmd())
+	add(listCmd(), groupCmd(), importCmd(), exportCmd())
+	add(policyCmd(), guideCmd(), agentCmd(), schemaCmd(root), updateCmd(), versionCmd(), sshGateCmd())
 	addNounAliases(root)
 }
 
@@ -652,7 +650,7 @@ Start:
   komando import ssh-config            bring in the servers you already have
   komando list                         see everything komando knows about
   komando test TARGET                  check that it answers and lets you in
-  komando agent skill install                let your AI agent use komando safely
+  komando agent skill install          let your AI agent use komando safely
 
 Targets: a server or service name, a pattern (web-*), @group, tag:NAME,
 label:key=value, kind:KIND (host, db, cache, storage, postgres, ...),

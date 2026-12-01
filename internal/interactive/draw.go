@@ -564,9 +564,13 @@ func DrawReview(r *Review, s Style) []string {
 			body = append(body, "  "+t)
 		}
 	}
-	keys := []string{"Enter run", "Esc back to the form", "Ctrl-C quit"}
+	back := "Esc back to the form"
+	if r.Menu { // no form was asked: Esc goes to the menu
+		back = "Esc back to the menu"
+	}
+	keys := []string{"Enter run", back, "Ctrl-C quit"}
 	if r.More { // the advanced fields wait behind O
-		keys = []string{"Enter run", "O more options", "Esc back to the form", "Ctrl-C quit"}
+		keys = []string{"Enter run", "O more options", back, "Ctrl-C quit"}
 	}
 	room := r.h - 1 - 2 // the window keeps one row free; Run this? and the keys
 	if r.h <= 0 || len(body) <= room {

@@ -644,56 +644,55 @@ func init() {
 	// the permissions instead; without it the move needs it (flow audit F14)
 	moveTo := key("Where to? (the new name)", "A new name, or a folder ending in / to move it into with its own name.", "archive/")
 	moveTo.need = func(a formAnswers) bool { return a["flag:mode"] == "" }
-	hints := map[string]formHint{
-		"storage list": {args: []formArg{conn,
+	// the object commands of the table, written under the tree's verbs: one
+	// hint for each, copied for every provider below
+	templates := map[string]formHint{
+		"object list": {args: []formArg{conn,
 			key("Which folder inside it?", "Empty lists the top. A folder ends in /, like db/2026-11/.", "db/")},
 			flags: []formFlag{{name: "recursive", ask: "List everything below it too, not only one level?"}}},
-		"storage cat": {args: []formArg{conn,
+		"object read": {args: []formArg{conn,
 			key("Which file?", "Its name inside the storage, as object list shows it.", "logs/app.log")},
 			flags: []formFlag{{name: "tail", ask: "Show only the last how many lines?", help: "Empty shows the whole file, up to 1 MiB.", example: "50"}}},
-		"storage rm": {args: []formArg{conn,
+		"object delete": {args: []formArg{conn,
 			key("Which files to delete? (several: separate them with spaces)", "Exact names as object list shows them. Empty to delete a whole folder with the next question. Deleted files cannot be brought back: try it first.", "tmp/old.sql.gz")},
 			flags: []formFlag{
 				{name: "prefix", ask: "Delete everything in a folder?", help: "Empty when you named the files above. A folder ends in /, like daily/.", example: "daily/"},
 				{name: "older-than", ask: "Only files older than?", help: "With a folder: newer ones are kept. Like 30d (days) or 12h (hours).", example: "30d"}}},
-		"storage mkdir": {args: []formArg{conn,
+		"object create": {args: []formArg{conn,
 			key("Which folder should be made?", "Its path inside the storage; missing folders on the way are made too.", "reports/2026")}},
-		"storage mv": {args: []formArg{conn,
+		"object move": {args: []formArg{conn,
 			key("Which file (or folder) do you want to move or rename?", "Its name inside the storage, as object list shows it.{ONE}", "db/old.sql.gz"),
 			moveTo},
 			flags: []formFlag{{name: "overwrite", ask: "Replace a file that is already there?"}}},
-		"storage link": {args: []formArg{conn,
+		"object link": {args: []formArg{conn,
 			key("Which file to share?", "Its name inside the storage. Anyone with the link can download it until it ends.", "reports/q3.pdf")},
 			flags: []formFlag{{name: "expires", ask: "How long should the link work?", help: "Like 30m or 24h; at most 168h (7 days).", def: "1h"}}},
 	}
-	// the object commands of the table: one hint per provider
-	oldToNew := map[string]string{"list": "object list", "cat": "object read", "rm": "object delete", "mkdir": "object create", "mv": "object move", "link": "object link"}
 	labels := map[string]string{"s3": "S3 bucket", "gcs": "Google Cloud Storage bucket", "azblob": "Azure Blob Storage container",
 		"sftp": "SFTP file server", "ftp": "FTP or FTPS file server", "webdav": "WebDAV folder", "smb": "Windows share (SMB)"}
+	hints := map[string]formHint{}
 	for _, p := range []string{"s3", "gcs", "azblob", "sftp", "ftp", "smb", "webdav"} {
 		for k, h := range inventoryHints("storage", p, "storage", "File storage", labels[p]) {
 			hints[k] = h
 		}
 		hints["storage "+p+" object"] = formHint{}
-		for old, nw := range oldToNew {
-			if h, ok := hints["storage "+old]; ok && (old != "link" || p == "s3" || p == "gcs" || p == "azblob") {
-				h.args = slices.Clone(h.args)
-				if old == "mv" && p != "sftp" { // only SFTP has --mode (chmod, no destination): everywhere else the move needs one
-					h.args[2].required = true
-				}
-				one := ""
-				if slices.Contains([]string{"s3", "gcs", "azblob"}, p) {
-					one = " Only one file at a time."
-				}
-				for i := range h.args {
-					h.args[i].help = strings.ReplaceAll(strings.ReplaceAll(h.args[i].help, "{P}", p), "{ONE}", one)
-				}
-				hints["storage "+p+" "+nw] = h
+		for verb, h := range templates {
+			if verb == "object link" && !slices.Contains([]string{"s3", "gcs", "azblob"}, p) {
+				continue
 			}
+			h.args = slices.Clone(h.args)
+			if verb == "object move" && p != "sftp" { // only SFTP has --mode (chmod, no destination): everywhere else the move needs one
+				h.args[2].required = true
+			}
+			one := ""
+			if slices.Contains([]string{"s3", "gcs", "azblob"}, p) {
+				one = " Only one file at a time."
+			}
+			for i := range h.args {
+				h.args[i].help = strings.ReplaceAll(strings.ReplaceAll(h.args[i].help, "{P}", p), "{ONE}", one)
+			}
+			hints["storage "+p+" "+verb] = h
 		}
-	}
-	for old := range oldToNew {
-		delete(hints, "storage "+old)
 	}
 	addFormHints(hints)
 }

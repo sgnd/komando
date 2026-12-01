@@ -23,10 +23,11 @@ import (
 // one (design note 2026-11-25). This file is its start rule; its one
 // caller is interactiveStart (prompter_screen.go).
 
-// interactiveOn is the switch of the interactive mode. It stays false
-// until the v0.18.0 cut turns it on in code: no environment variable or
-// flag can turn it on.
-const interactiveOn = false
+// interactiveOn is the switch of the interactive mode. It is on (the owner
+// approved it on 2026-12-02): komando alone at a terminal, for a person,
+// opens the screen. The gate (screenGate) is what keeps everyone else out;
+// no environment variable or flag turns the mode on or off.
+const interactiveOn = true
 
 // screenGate is the start rule of the interactive mode, conditions 1 to 8
 // of the design note: the switch is on, stdin, stderr (terminal) and
@@ -115,7 +116,7 @@ func carriesApproval(args []string) bool {
 
 // interactiveEnabled says whether the switch is on. Tests stand in for it:
 // the switch is a constant (interactiveOn, above), so no flag or environment
-// variable can turn it on.
+// variable can turn it on or off.
 var interactiveEnabled = func() bool { return interactiveOn }
 
 // stdoutIsTerminal says whether the call's stdout is a terminal of this
@@ -273,28 +274,78 @@ var interactiveTyped = func(s *screenForms, args []string) (interactive.FormSpec
 	return s.typed(args)
 }
 
-// treeLeaves are the built leaves of the capability table that the
-// command tree has today, each runnable, not hidden and under exactly the
-// words the table gives, and no command nobody is filled in for
-// (promptSkip). The menu offers no command that would end in "unknown
-// command".
+// treeLeaves are the rows of the menu: every visible, runnable leaf of the
+// command tree itself, so a command that works is a row whether or not the
+// capability table has a leaf for it (login aws, logout aws), filtered by
+// the table: a leaf the table marks as not built stays out. A leaf the table
+// has keeps its details; one it has not gets a leaf made from the command's
+// own words and Short. No command nobody is filled in for (promptSkip) and no
+// hidden command is a row, except the two cloud logins that say they are not
+// built yet (menuNotBuilt). The menu offers no command that would end in
+// "unknown command".
 func treeLeaves(cl *call) []capability.Leaf {
 	root := treeOf(cl)
-	var leaves []capability.Leaf
+	table := map[string]capability.Leaf{}
 	for _, l := range capability.All() {
-		path := l.Key.Path()
-		if l.State != capability.Built || len(path) == 0 || slices.Contains(promptSkip, path[0]) {
-			continue
-		}
-		openPath(root, path) // a run prepares only the commands its line names
-		cmd, rest, err := root.Find(path)
-		if err != nil || len(rest) != 0 || cmd == root || !cmd.Runnable() || cmd.Hidden ||
-			cmd.CommandPath() != root.Name()+" "+strings.Join(path, " ") {
-			continue
-		}
-		leaves = append(leaves, l)
+		table[strings.Join(l.Key.Path(), " ")] = l
 	}
+	var leaves []capability.Leaf
+	var walk func(path []string)
+	walk = func(path []string) {
+		openPath(root, path) // a run prepares only the commands its line names
+		parent, rest, err := root.Find(path)
+		if err != nil || len(rest) != 0 || parent == nil {
+			return
+		}
+		for _, c := range parent.Commands() {
+			p := append(slices.Clone(path), c.Name())
+			notBuilt := slices.ContainsFunc(menuNotBuilt, func(nb []string) bool { return slices.Equal(nb, p) })
+			if (c.Hidden && !notBuilt) || c.Name() == helpCommandName || slices.Contains(promptSkip, p[0]) {
+				continue
+			}
+			l, inTable := table[strings.Join(p, " ")]
+			if inTable && l.State != capability.Built {
+				continue
+			}
+			openPath(root, p)
+			sub, _, _ := root.Find(p)
+			if sub == nil || sub.CommandPath() != root.Name()+" "+strings.Join(p, " ") {
+				continue
+			}
+			kids := false
+			for _, k := range sub.Commands() {
+				kids = kids || (!k.Hidden && k.Name() != helpCommandName)
+			}
+			if kids {
+				walk(p)
+			}
+			// a command with commands below it is a row of its own only where the table says so
+			if (!kids || inTable) && sub.Runnable() && sub.Annotations[groupOnly] != "true" {
+				if !inTable {
+					l = capability.Leaf{Key: keyOfPath(p), Short: sub.Short, State: capability.Built}
+				}
+				leaves = append(leaves, l)
+			}
+		}
+	}
+	walk(nil)
 	return leaves
+}
+
+// menuNotBuilt are the cloud logins the tree answers with "coming in a later
+// release": hidden commands, listed in the menu so that the line says so
+// before Enter, not after it.
+var menuNotBuilt = [][]string{{"login", "gcp"}, {"login", "azure"}}
+
+// keyOfPath is a key whose Path is the words: for the types of things komando
+// connects to the provider comes before the area, for its own nouns after.
+func keyOfPath(p []string) capability.Key {
+	w := make([]string, 4)
+	copy(w, p)
+	if slices.Contains([]string{"host", "database", "cache", "queue", "storage", "cluster", "registry", "vpn", "cloud"}, p[0]) {
+		return capability.Key{Type: w[0], Provider: w[1], Area: w[2], Verb: w[3]}
+	}
+	return capability.Key{Type: w[0], Area: w[1], Provider: w[2], Verb: w[3]}
 }
 
 // treeText is what each row of the menu says: the Short of the command at
@@ -313,7 +364,9 @@ func treeText(cl *call) func(path []string) string {
 		if err != nil || len(rest) != 0 || cmd == root || cmd.CommandPath() != root.Name()+" "+strings.Join(path, " ") {
 			return ""
 		}
-		return cmd.Short
+		// a row of the menu does not carry "(person only)": everyone on this
+		// screen is a person, and the review says it where it matters
+		return strings.TrimSuffix(cmd.Short, " "+personOnlyMark)
 	}
 }
 
@@ -365,7 +418,7 @@ type menuGroup struct {
 var menuGroups = []menuGroup{
 	{"servers", "Servers", "Servers and clusters: add them, run commands, copy files", []string{"host", "cluster", "registry", "copy", "snippet"}},
 	{"data", "Data", "Databases, caches, queues and buckets", []string{"database", "cache", "queue", "storage"}},
-	{"access", "Access", "Passwords, keys, tokens and VPNs", []string{"credential", "vpn"}},
+	{"access", "Access", "Passwords, keys, tokens, cloud logins and VPNs", []string{"credential", "login", "logout", "vpn"}},
 	{"check", "Check", "Test connections, see what is running, read the audit log", []string{"test", "status", "doctor", "audit"}},
 	{"inventory", "Inventory", "List, group, import and export what komando knows", []string{"list", "group", "import", "export"}},
 	{"setup", "Setup", "Settings, safety rules, AI agents and updates", []string{"config", "policy", "agent", "update"}},
@@ -393,6 +446,41 @@ func menuGroupOf(word string) string {
 		}
 	}
 	return ""
+}
+
+// groupOf is the id of the group of `komando --help` that holds the command
+// word: its group of the menu, or Setup for the commands the menu keeps
+// outside every group. "" for a word in neither list.
+func groupOf(word string) string {
+	if g := menuGroupOf(word); g != "" {
+		return g
+	}
+	if slices.Contains(menuOutside, word) {
+		return "setup"
+	}
+	return ""
+}
+
+// menuOrder sorts the commands of the root as the menu shows them: the
+// words of each group in the order of menuGroups, the commands outside every
+// group after Setup's own, in the order of menuOutside. `komando --help`
+// lists its groups in this order too, so help and menu read one list in one
+// order. A command in neither list goes last.
+func menuOrder(cmds []*cobra.Command) []*cobra.Command {
+	var order []string
+	for _, g := range menuGroups {
+		order = append(order, g.words...)
+	}
+	order = append(order, menuOutside...)
+	pos := func(c *cobra.Command) int {
+		if i := slices.Index(order, c.Name()); i >= 0 {
+			return i
+		}
+		return len(order)
+	}
+	out := slices.Clone(cmds)
+	slices.SortStableFunc(out, func(a, b *cobra.Command) int { return pos(a) - pos(b) })
+	return out
 }
 
 // screenEmpty makes the list of an argument that picks saved things say so

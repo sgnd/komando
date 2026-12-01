@@ -13,6 +13,9 @@ type Review struct {
 	// More says the command has more options still to ask: O on the review
 	// asks them (the key line says so). Set by whoever made the review.
 	More bool
+	// Menu says the command had no form (nothing to ask): Esc on the review
+	// goes back to the menu, and the key line says so instead of the form.
+	Menu bool
 }
 
 // Resize says how many rows the window has: a review taller than that

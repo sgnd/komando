@@ -92,7 +92,7 @@ func unicodeMarks(t *testing.T, ok bool) {
 var testGroups = []Group{
 	{Name: "Servers", Text: "Servers and clusters: add them, run commands, copy files", Words: []string{"host", "cluster", "registry", "copy", "snippet"}},
 	{Name: "Data", Text: "Databases, caches, queues and buckets", Words: []string{"database", "cache", "queue", "storage"}},
-	{Name: "Access", Text: "Passwords, keys, tokens, VPNs and cloud logins", Words: []string{"credential", "vpn", "login", "logout"}},
+	{Name: "Access", Text: "Passwords, keys, tokens, cloud logins and VPNs", Words: []string{"credential", "login", "logout", "vpn"}},
 	{Name: "Check", Text: "Test connections, see what is running, read the audit log", Words: []string{"test", "status", "doctor", "audit"}},
 	{Name: "Inventory", Text: "List, group, import and export what komando knows", Words: []string{"list", "group", "import", "export"}},
 	{Name: "Setup", Text: "Settings, safety rules, AI agents and updates", Words: []string{"config", "policy", "agent", "update"}},

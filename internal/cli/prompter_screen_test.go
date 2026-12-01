@@ -21,10 +21,13 @@ import (
 	"github.com/sgnd/komando/internal/interactive"
 )
 
-// The switch stays off until the v0.18.0 cut: a person sees no screen yet.
-func TestInteractiveSwitchOff(t *testing.T) {
-	if interactiveOn {
-		t.Fatal("the interactive mode is on before the cut (C162)")
+// The switch is on in the program: komando alone at a terminal gives a
+// person the screen (decided by the owner, 2026-12-02). The gate
+// (screenGate) is unchanged: TestInteractiveGate and the ways out in
+// interactive_waysout_pty_test.go hold it.
+func TestInteractiveSwitchOn(t *testing.T) {
+	if !interactiveOn {
+		t.Fatal("the interactive mode is off in the program")
 	}
 }
 
@@ -494,7 +497,9 @@ func TestInteractiveStartOutcomes(t *testing.T) {
 }
 
 // Every command the menu offers is one the tree has, runnable and not
-// hidden, under exactly the words the menu shows.
+// hidden, under exactly the words the menu shows. The two that say they are
+// not built yet (menuNotBuilt) are the one exception: hidden in the tree, and
+// their line says so.
 func TestInteractiveLeavesAreInTheTree(t *testing.T) {
 	leaves := treeLeaves(tcl)
 	if len(leaves) == 0 {
@@ -505,6 +510,13 @@ func TestInteractiveLeavesAreInTheTree(t *testing.T) {
 		path := l.Key.Path()
 		openPath(root, path)
 		cmd, rest, err := root.Find(path)
+		notBuilt := slices.ContainsFunc(menuNotBuilt, func(nb []string) bool { return slices.Equal(nb, path) })
+		if notBuilt {
+			if err != nil || len(rest) != 0 || cmd == root || !strings.Contains(l.Short, "later release") {
+				t.Errorf("%q is listed as not built, but the tree has no such command or its line does not say so (%v, %q)", path, err, l.Short)
+			}
+			continue
+		}
 		if err != nil || len(rest) != 0 || cmd == root || !cmd.Runnable() || cmd.Hidden ||
 			cmd.CommandPath() != "komando "+strings.Join(path, " ") {
 			t.Errorf("%q is offered but the tree has no such command (%v)", path, err)
@@ -718,8 +730,14 @@ func TestInteractiveEveryRowHasTheCommandsOwnShort(t *testing.T) {
 				continue
 			}
 			rows++
-			if r.Detail == "" || r.Detail != cmd.Short {
-				t.Errorf("row %q says %q, the command's own Short is %q", strings.Join(words, " "), r.Detail, cmd.Short)
+			// the menu is a person's screen: the "(person only)" mark of a Short
+			// is said once, on the review ("person only"), not on every row
+			own := strings.TrimSuffix(cmd.Short, " "+personOnlyMark)
+			if r.Detail == "" || r.Detail != own {
+				t.Errorf("row %q says %q, the command's own Short (without its person-only mark) is %q", strings.Join(words, " "), r.Detail, own)
+			}
+			if strings.Contains(r.Detail, "person only") {
+				t.Errorf("row %q says %q: the person-only mark is not on a menu row", strings.Join(words, " "), r.Detail)
 			}
 			if strings.Contains(r.Detail, "\n") {
 				t.Errorf("row %q says %q: one line", strings.Join(words, " "), r.Detail)

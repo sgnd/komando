@@ -31,6 +31,14 @@ func ownFlags(c *cobra.Command) *pflag.FlagSet {
 }
 
 func init() {
+	// the root lists each group in the order of the menu (menuOrder), every
+	// other command by name
+	cobra.AddTemplateFunc("orderedCommands", func(c *cobra.Command) []*cobra.Command {
+		if c.HasParent() {
+			return c.Commands()
+		}
+		return menuOrder(c.Commands())
+	})
 	cobra.AddTemplateFunc("ownFlagUsages", func(c *cobra.Command) string {
 		if c.HasParent() {
 			return strings.TrimRight(ownFlags(c).FlagUsages(), " \n")
@@ -68,6 +76,7 @@ func useShortGlobals(root *cobra.Command) {
 		"Global Flags:\n{{.InheritedFlags.FlagUsages | trimTrailingWhitespaces}}",
 		"Global Flags (all of them: komando --help):\n{{commonGlobals .}}", 1)
 	// a parent's flags for all its sub-commands are this command's own
+	t = strings.Replace(t, "{{$cmds := .Commands}}", "{{$cmds := orderedCommands .}}", 1)
 	t = strings.Replace(t, "{{if .HasAvailableLocalFlags}}", "{{if hasOwnFlags .}}", 1)
 	t = strings.Replace(t, "{{.LocalFlags.FlagUsages | trimTrailingWhitespaces}}", "{{ownFlagUsages .}}", 1)
 	root.SetUsageTemplate(t)
