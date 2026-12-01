@@ -23,8 +23,10 @@ var lookups struct {
 	users int
 	memo  *lookupMemo
 	// reads counts the reads that reached the system while checks ran;
-	// last is that count when the last check ended (the tests read it)
-	reads, last int
+	// last is that count when the last check ended (the tests read it).
+	// scans and lastScans count the same for the reads of the whole line
+	// (countScan), each made once however many commands ask for it.
+	reads, last, scans, lastScans int
 }
 
 // lookupMemo is what the running checks read from the system.
@@ -49,6 +51,8 @@ type lookupMemo struct {
 // set reads none. The run folders read the variables of this process,
 // which stay the same through a check. No set reads the working folder
 // but the moved agent folders, whose relative value it resolves.
+// A set built from a line (the text a check reads, in a): the line is the
+// key, so it is read once however many commands the line has.
 type keptKey struct{ name, home, a, b string }
 
 // keptFor is build's answer for key in the running checks, built the first
@@ -91,14 +95,14 @@ func beginLookups() (end func()) {
 	lookups.mu.Lock()
 	if lookups.users == 0 {
 		lookups.memo = &lookupMemo{ends: map[string]linkEnd{}, links: map[string]linkText{}, places: map[string][]string{}, stat: map[string]os.FileInfo{}}
-		lookups.reads = 0
+		lookups.reads, lookups.scans = 0, 0
 	}
 	lookups.users++
 	lookups.mu.Unlock()
 	return func() {
 		lookups.mu.Lock()
 		if lookups.users--; lookups.users == 0 {
-			lookups.memo, lookups.last = nil, lookups.reads
+			lookups.memo, lookups.last, lookups.lastScans = nil, lookups.reads, lookups.scans
 		}
 		lookups.mu.Unlock()
 	}
@@ -358,4 +362,33 @@ func realPlaces(paths []string) []string {
 		}
 		return reals
 	})
+}
+
+// countScan counts one read of a whole line made for a check (the tests
+// read the count: lookups.lastScans).
+func countScan() {
+	lookups.mu.Lock()
+	lookups.scans++
+	lookups.mu.Unlock()
+}
+
+// komandoWordInLine says whether the line has komando as a word of its own
+// (komandoRunWord). Every command of a line asks it of the whole line, so
+// it is read once per check, and not at all for a line without the name:
+// the regular expression read the whole line for each command, which took
+// seconds for a long line of short commands.
+func komandoWordInLine(line string) bool {
+	if !strings.Contains(line, "komando") {
+		return false
+	}
+	return keptFor(keptKey{name: "komando word in line", a: line}, func() bool { countScan(); return komandoRunWord.MatchString(line) })
+}
+
+// komandoInLine says whether the line runs komando or has it as a word of
+// its own (lineRunsKomando, komandoWordInLine), read once per check.
+func komandoInLine(line string) bool {
+	if !strings.Contains(line, "komando") {
+		return false
+	}
+	return keptFor(keptKey{name: "komando in line", a: line}, func() bool { countScan(); return lineRunsKomando(line) || komandoWordInLine(line) })
 }
