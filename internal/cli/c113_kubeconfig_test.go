@@ -61,6 +61,7 @@ func TestKubeconfigLinksIntoSSH(t *testing.T) {
 	for name, p := range map[string]string{"symlink": sym, "hard link": hard} {
 		if _, err := readKubeRefFile(tcl, p); err == nil {
 			t.Errorf("%s in ~/.kube to an SSH key was read", name)
+			logLinkIdentity(t, p, key)
 		}
 	}
 	if _, err := readKubeRefFile(tcl, crt); err != nil {

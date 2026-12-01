@@ -213,6 +213,7 @@ func TestSecretWordFollowsAHardLinkThroughALink(t *testing.T) {
 	}
 	if why := secretWord(tcl, hard, home, proj, false); why == "" {
 		t.Error("a hard link of a private key is the private key")
+		logLinkIdentity(t, hard, key)
 	}
 	soft := filepath.Join(proj, "soft.txt")
 	symlinkOrSkip(t, hard, soft)
