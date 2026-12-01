@@ -634,8 +634,16 @@ func checkReadWords(cl *call, base string, words []string, globs []bool, args []
 			if why := secretWord(cl, v, home, wcwd, glob); why != "" {
 				return deny("%s is %s. komando keeps it away from AI agents; ask the user if you need something from it%s%s", w, why, spaceTextHint(v), viaKomando(why))
 			}
-			if recursive && j >= first && !glob && !strings.HasPrefix(v, "-") && readsProtected(cl, guardPathAt(cl, v, home, wcwd), home) {
-				return heldDeny(cl, w, guardPathAt(cl, v, home, wcwd), home, base+" reads all of it", "work on a project folder instead")
+			if recursive && j >= first && !strings.HasPrefix(v, "-") {
+				p := guardPathAt(cl, v, home, wcwd)
+				switch {
+				case glob && readsProtectedGlob(cl, v, home, wcwd):
+					return keptReadDeny(w, base, true)
+				case !glob && isProtectedPlace(cl, p, home):
+					return keptReadDeny(w, base, false)
+				case !glob && holdsProtected(cl, p, home):
+					return heldDeny(cl, w, p, home, base+" reads all of it", "work on a project folder instead")
+				}
 			}
 		}
 	}

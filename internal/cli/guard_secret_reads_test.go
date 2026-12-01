@@ -375,3 +375,46 @@ func TestGuardReadsAllOfAKeptFolderItself(t *testing.T) {
 		`grep -r x src`,
 	}, false)
 }
+
+// A glob given to a program that reads all of a folder is read as the
+// folders it can name: one that can match a kept folder (~/.ss?,
+// ~/.{ssh,x}, ~/.*) or matches one now is refused as the plain name is.
+func TestGuardReadsAllOfAKeptFolderThroughAGlob(t *testing.T) {
+	home, repo := shellHome(t)
+	writeSecretFile(t, filepath.Join(home, ".ssh", "id_ed25519"))
+	if err := os.MkdirAll(filepath.Join(repo, "src", "a"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	checkLines(t, home, repo, []string{
+		`grep -r "" ~/.ss?`,
+		`grep -r "" ~/.s[s]h`,
+		`grep -r "" ~/.{ssh,x}`,
+		`grep -r "" ~/.ssh*`,
+		`grep -r "" ~/.ss?/`,
+		`grep -r "" ~/.*`,
+		`rg "" ~/.ss?`,
+		`tar cf - ~/.ss?`,
+		`diff -r ~/.ss? /tmp/e`,
+		`7z a o.7z ~/.ss?`,
+		`grep -r "" "$HOME"/.ss?`,
+	}, true)
+	checkLines(t, home, repo, []string{
+		`grep -r x src/*`,
+		`grep -r x ./src/a*`,
+		`rg x src/*`,
+		`tar cf /tmp/s.tar src/*`,
+	}, false)
+}
+
+// The refusal of a whole read of a kept folder itself says what that
+// folder is, not what it holds, and does not send the agent into it.
+func TestGuardReadOfAKeptFolderItselfSaysWhatItIs(t *testing.T) {
+	home, repo := shellHome(t)
+	writeSecretFile(t, filepath.Join(home, ".ssh", "id_ed25519"))
+	for _, line := range []string{`grep -r x ~/.ssh`, `rg x ~/.ss?`, `tar cf /tmp/a.tar ~/.ssh`, `git init --template ~/.ssh /tmp/out`} {
+		d := checkTool(tcl, "Bash", map[string]any{"command": line}, home, repo)
+		if !d.Deny || !strings.Contains(d.Reason, "keeps away from AI agents") || strings.Contains(d.Reason, "run folder") || strings.Contains(d.Reason, "inside it") {
+			t.Errorf("%s: got deny=%v %q", line, d.Deny, d.Reason)
+		}
+	}
+}

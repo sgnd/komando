@@ -222,13 +222,10 @@ func holdsProtected(cl *call, p, home string) bool {
 	return false
 }
 
-// readsProtected says whether reading all of the folder p reads a
-// protected place: p holds one (holdsProtected) or is one (~/.ssh, whose
-// own name is no secret so that ls ~/.ssh stays open).
-func readsProtected(cl *call, p, home string) bool {
-	if holdsProtected(cl, p, home) {
-		return true
-	}
+// isProtectedPlace says whether p is itself one of the folders the guard
+// keeps (~/.ssh, whose own name is no secret so that ls ~/.ssh stays
+// open): reading all of it reads what it keeps.
+func isProtectedPlace(cl *call, p, home string) bool {
 	if !filepath.IsAbs(p) {
 		return false
 	}
@@ -240,6 +237,55 @@ func readsProtected(cl *call, p, home string) bool {
 		}
 	}
 	return false
+}
+
+// readsProtectedGlob says whether reading all of each folder the glob w
+// names, read from cwd, can read a place the guard keeps: a folder it
+// matches now is or holds one, or it can match one or a path in one by
+// name (~/.ss?, ~/.{ssh,x}, ~/.ssh*), whether or not it is there yet.
+func readsProtectedGlob(cl *call, w, home, cwd string) bool {
+	pats, whole := expandBraces(w)
+	if !whole {
+		return true
+	}
+	for _, pat := range pats {
+		p := guardPathAt(cl, pat, home, cwd)
+		if !filepath.IsAbs(p) {
+			continue // relative, and the folder is not known (lostRead)
+		}
+		if !wordHasGlob(p) && (isProtectedPlace(cl, p, home) || holdsProtected(cl, p, home)) {
+			return true // a brace list leaves plain names
+		}
+		if m, err := filepath.Glob(p); err == nil {
+			for i, f := range m {
+				if i == 500 {
+					break
+				}
+				if shellGlobMatches(p, f) && (isProtectedPlace(cl, f, home) || holdsProtected(cl, f, home)) {
+					return true
+				}
+			}
+		}
+		for _, d := range protectedPlaces(cl, home) {
+			for _, q := range []string{p, realPath(p)} {
+				if _, ok := globUnder(q, d, home); ok {
+					return true
+				}
+			}
+		}
+	}
+	return false
+}
+
+// keptReadDeny refuses base, which reads all of each folder it is given,
+// for the word w that is (or, as a glob, can name) a folder the guard
+// keeps itself.
+func keptReadDeny(w, base string, glob bool) guardDecision {
+	what := "is a folder"
+	if glob {
+		what = "can name a folder"
+	}
+	return deny("%s %s komando keeps away from AI agents (private keys, credentials or komando's data), and %s reads all of it; work on a project folder instead, or ask the user", w, what, base)
 }
 
 // secretWord is secretPath for a word as the agent wrote it: a relative path
