@@ -268,9 +268,11 @@ func (f *Form) Resize(width, height int) {
 	}
 }
 
+// fit fits a list under the heading and one line of the answers above
+// (the newest, or how many are above it).
 func (f *Form) fit(l *List) {
 	if f.h > 0 {
-		l.Resize(f.w, f.h-1)
+		l.Resize(f.w, f.h-2)
 	}
 }
 

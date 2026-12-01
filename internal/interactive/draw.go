@@ -43,7 +43,10 @@ const maxWidth = 100
 const (
 	accent = "\x1b[1;36m" // bold cyan: the three chevrons, the arrow and the number of the row you are on
 	bold   = "\x1b[1m"
-	reset  = "\x1b[0m"
+	// dim: only the line that says how many answered lines are above the
+	// form (chief, 2026-12-01); it repeats nothing a person needs to act
+	dim   = "\x1b[2m"
+	reset = "\x1b[0m"
 )
 
 // paint puts colour c around s when the style uses colour.
@@ -321,22 +324,75 @@ func keyLine(w int, hints ...string) string {
 // typed), then its key line. It only reads f.
 func DrawForm(f *Form, s Style) []string {
 	w := min(s.Width, maxWidth)
-	lines := []string{term.TruncateWidth(term.CleanText(f.Title), w)}
+	head := []string{term.TruncateWidth(term.CleanText(f.Title), w)}
 	if f.notice != "" {
 		for _, n := range wrap("! "+f.notice, w-2) {
-			lines = append(lines, "  "+n)
+			head = append(head, "  "+n)
 		}
 	}
+	active := f.activeLines(s, w)
+	return append(append(head, f.answered(s, w, len(head)+len(active))...), active...)
+}
+
+// answered are the lines of the fields answered so far, each its one
+// line with the answer, as the line questions left them on the screen
+// (owner, 2026-12-01). When they do not fit above the other lines
+// (taken: the heading and the field being asked), the oldest go and one
+// dim line says how many are above.
+func (f *Form) answered(s Style, w, taken int) []string {
+	end := f.cur
 	if f.more != nil {
-		return append(lines, Draw(f.more, s)...)
+		end = len(f.fields)
+	}
+	var lines []string
+	for i := 0; i < end && i < len(f.fields); i++ {
+		if f.shown(i) {
+			lines = append(lines, term.TruncateWidth(f.answeredLine(i), w))
+		}
+	}
+	if f.h <= 0 || taken+len(lines) <= f.h {
+		return lines
+	}
+	room := max(0, f.h-taken-1) // one line says how many are above
+	above := len(lines) - room
+	return append([]string{s.paint(dim, term.TruncateWidth(fmt.Sprintf("  %d more above", above), w))}, lines[above:]...)
+}
+
+// answeredLine is field i as it was answered: its one line, then the
+// answer; a picked row by its label, a pasted password never.
+func (f *Form) answeredLine(i int) string {
+	x := f.fields[i]
+	a := f.answers(i)
+	def := ""
+	if x.Default != nil {
+		def = x.Default(a)
+	}
+	if x.Rows != nil {
+		rows := x.Rows(a)
+		return strings.TrimRight(fieldLine(x, rowLabel(rows, def), false)+" "+rowLabel(rows, f.taken[x.Key]), " ")
+	}
+	t := f.text[x.Key]
+	if x.Clean != nil {
+		t, _ = x.Clean(t)
+		t = hideTyped(t)
+	}
+	return strings.TrimRight(fieldLine(x, def, true)+" "+t, " ")
+}
+
+// activeLines are the lines of the field being asked (its one line, or
+// its list), with its help after ?, a refusal, and the keys.
+func (f *Form) activeLines(s Style, w int) []string {
+	if f.more != nil {
+		return Draw(f.more, s)
 	}
 	if l := f.list(); l != nil {
 		drawn := Draw(l, s)
 		if f.problem != "" { // why the row was refused, above the keys; the list stays
 			drawn = append(drawn[:len(drawn)-1:len(drawn)-1], term.TruncateWidth("  ! "+f.problem, w), drawn[len(drawn)-1])
 		}
-		return append(lines, drawn...)
+		return drawn
 	}
+	var lines []string
 	x, t := f.Field(), f.Text()
 	if x.Clean != nil {
 		t, _ = x.Clean(t) // a pasted password is never drawn

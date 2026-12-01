@@ -104,11 +104,12 @@ func TestScreenFormPTYTabShiftTabAndHelp(t *testing.T) {
 		t.Fatalf("the form does not start at its first field:\n%s", s)
 	}
 	next := since(func() { p.key("\t") })
-	if strings.Contains(next, "Group, like") || !strings.Contains(next, "komando group create") {
+	// the field left stays above as its line; the next one is asked below it
+	if !strings.Contains(next, "Members") || !strings.Contains(next, "komando group create") {
 		t.Errorf("Tab did not go to the next field:\n%q", next)
 	}
 	back := since(func() { p.key("\x1b[Z") })
-	if !strings.Contains(back, "Group, like") {
+	if !strings.Contains(back, "Group, like") || strings.Contains(back, "Members") {
 		t.Errorf("Shift-Tab did not go back to the first field:\n%q", back)
 	}
 	// the help is only behind ?: the first ? shows it, a second ? hides it

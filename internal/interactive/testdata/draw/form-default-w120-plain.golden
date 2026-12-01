@@ -1,3 +1,5 @@
 komando database postgres query
+Database: orders
+Query, like select 1: select 1
 Limit [100]:
 Enter next | Esc back | Tab skip | ? help | Ctrl-C quit

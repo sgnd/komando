@@ -1,6 +1,7 @@
 package interactive
 
 import (
+	"fmt"
 	"maps"
 	"slices"
 	"strings"
@@ -152,7 +153,8 @@ func TestFormEscAndInterrupt(t *testing.T) {
 func TestFormTextEditing(t *testing.T) {
 	f := NewForm("komando database postgres query", testFields())
 	fkey(f, term.KeyTab)
-	if got := DrawForm(f, Style{Width: 80}); len(got) != 3 || f.help {
+	// the field skipped by Tab stays above as its line; the asked one is one line before the keys
+	if got := DrawForm(f, Style{Width: 80}); len(got) != 4 || got[2] != "Query, like select 1:" || f.help {
 		t.Fatalf("a typed field before ? is not one line:\n%s", strings.Join(got, "\n"))
 	}
 	ftyped(f, "?")
@@ -359,7 +361,7 @@ func TestFieldIsOneLine(t *testing.T) {
 	fkey(f, term.KeyClear)
 	ftyped(f, "web1")
 	fkey(f, term.KeyEnter)
-	if got := DrawForm(f, Style{Width: 80}); got[1] != "User [deploy]:" {
+	if got := DrawForm(f, Style{Width: 80}); got[len(got)-2] != "User [deploy]:" {
 		t.Errorf("with a default: %q", got[1])
 	}
 }
@@ -386,5 +388,89 @@ func TestFormPickListIsNumbered(t *testing.T) {
 	ftyped(g, "8")
 	if strings.Contains(strings.Join(DrawForm(g, Style{Width: 80}), "\n"), "1. 22") {
 		t.Error("a free list drew numbers")
+	}
+}
+
+// hostAddFields are the first four questions of host ssh add.
+func hostAddFields() []Field {
+	return []Field{
+		{Key: "name", Ask: "Name", Example: "web1", Required: true},
+		{Key: "address", Ask: "Address", Example: "203.0.113.20 or vps.example.com", Required: true},
+		{Key: "user", Ask: "User", Example: "root", Required: true},
+		{Key: "os", Ask: "System", Default: fixed("linux"), Rows: rows(Row{Value: "linux", Label: "Linux"}, Row{Value: "windows", Label: "Windows"})},
+	}
+}
+
+// Every answered field stays above as its one line with the answer, as
+// the line questions kept them; the field being asked is the last line
+// before its rows and keys. Esc goes up one field, its answer kept.
+func TestFormKeepsTheAnsweredLines(t *testing.T) {
+	f := NewForm("komando host ssh add", hostAddFields())
+	for _, a := range []string{"abc", "203.0.113.20", "root"} {
+		ftyped(f, a)
+		fkey(f, term.KeyEnter)
+	}
+	got := DrawForm(f, Style{Width: 80})
+	want := []string{"komando host ssh add", "Name, like web1: abc", "Address, like 203.0.113.20 or vps.example.com: 203.0.113.20",
+		"User, like root: root", "System [Linux]:"}
+	if !slices.Equal(got[:len(want)], want) {
+		t.Fatalf("got:\n%s", strings.Join(got, "\n"))
+	}
+	fkey(f, term.KeyEsc) // up to User, its answer kept for editing
+	got = DrawForm(f, Style{Width: 80})
+	if f.Field().Key != "user" || f.Text() != "root" || got[len(got)-2] != "User, like root: root" || got[2] != "Address, like 203.0.113.20 or vps.example.com: 203.0.113.20" {
+		t.Fatalf("after Esc:\n%s", strings.Join(got, "\n"))
+	}
+	if slices.ContainsFunc(got, func(l string) bool { return strings.HasPrefix(l, "System") }) {
+		t.Error("a field below the active one is drawn")
+	}
+	fkey(f, term.KeyEnter)
+	fkey(f, term.KeyDown)
+	if r, _ := fkey(f, term.KeyEnter); r != Take {
+		t.Fatalf("the last field did not end the form: %v", r)
+	}
+}
+
+// A pasted password in an answered address is never drawn; a picked row
+// shows its label.
+func TestFormAnsweredLinesHideAndLabel(t *testing.T) {
+	clean := func(v string) (string, bool) {
+		if c, found := strings.CutPrefix(v, "u:secret@"); found {
+			return "u@" + c, true
+		}
+		return v, false
+	}
+	fields := append([]Field{{Key: "url", Ask: "URL", Example: "u@host", Clean: clean}}, hostAddFields()[3:]...)
+	fields = append(fields, Field{Key: "notes", Ask: "Notes", Example: "x"})
+	f := NewForm("komando x add", fields)
+	ftyped(f, "u:secret@host")
+	fkey(f, term.KeyEnter)
+	ftyped(f, "2")
+	fkey(f, term.KeyEnter)
+	got := strings.Join(DrawForm(f, Style{Width: 80}), "\n")
+	if strings.Contains(got, "secret") || !strings.Contains(got, "URL, like u@host: u@host") || !strings.Contains(got, "System [Linux]: Windows") {
+		t.Fatalf("got:\n%s", got)
+	}
+}
+
+// When the answered lines and the field do not fit the window, the oldest
+// lines leave from the top and one line says how many are above.
+func TestFormAnsweredLinesScroll(t *testing.T) {
+	var fields []Field
+	for i := range 9 {
+		fields = append(fields, Field{Key: fmt.Sprint("f", i), Ask: fmt.Sprint("Field ", i), Example: "x"})
+	}
+	f := NewForm("komando x", fields)
+	f.Resize(80, 6)
+	for i := range 8 {
+		ftyped(f, fmt.Sprint("a", i))
+		fkey(f, term.KeyEnter)
+	}
+	got := DrawForm(f, Style{Width: 80})
+	if len(got) > 6 || got[1] != "  6 more above" || got[2] != "Field 6, like x: a6" || got[len(got)-2] != "Field 8, like x:" {
+		t.Fatalf("got %d lines:\n%s", len(got), strings.Join(got, "\n"))
+	}
+	if c := DrawForm(f, Style{Width: 80, Color: true}); !strings.Contains(c[1], dim) {
+		t.Errorf("the above line is not dim: %q", c[1])
 	}
 }

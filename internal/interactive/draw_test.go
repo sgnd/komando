@@ -2,6 +2,7 @@ package interactive
 
 import (
 	"flag"
+	"fmt"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -294,7 +295,27 @@ func formStates() map[string]*Form {
 	fkey(def, term.KeyDown)
 	fkey(def, term.KeyEnter)
 
-	return map[string]*Form{"form-start": start, "form-typed": typedSQL, "form-needed": needed, "form-help": help, "form-more": more, "form-default": def}
+	// host ssh add after Name, Address and User: the answers stay above
+	answered := NewForm("komando host ssh add", hostAddFields())
+	for _, a := range []string{"abc", "203.0.113.20", "root"} {
+		ftyped(answered, a)
+		fkey(answered, term.KeyEnter)
+	}
+
+	// a long form in a window of 80x12: the oldest answers scroll off the top
+	var long []Field
+	for i := range 8 {
+		long = append(long, Field{Key: fmt.Sprint("f", i), Ask: fmt.Sprint("Field ", i+1), Example: "x"})
+	}
+	scrolled := NewForm("komando host ssh add", append(long, hostAddFields()[3]))
+	scrolled.Resize(80, 12)
+	for i := range 8 {
+		ftyped(scrolled, fmt.Sprint("answer ", i+1))
+		fkey(scrolled, term.KeyEnter)
+	}
+
+	return map[string]*Form{"form-start": start, "form-typed": typedSQL, "form-needed": needed, "form-help": help, "form-more": more, "form-default": def,
+		"form-answered": answered, "form-scrolled-80x12": scrolled}
 }
 
 // Each form state at width 80 with colour and at width 60 without.
