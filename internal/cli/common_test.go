@@ -4,9 +4,6 @@ import (
 	"bytes"
 	"context"
 	"fmt"
-	"maps"
-	"os"
-	"path/filepath"
 	"strings"
 	"testing"
 
@@ -52,45 +49,6 @@ func TestPolicyMACStopsCommands(t *testing.T) {
 		if e := wantCode(t, "POLICY_MAC_FAILED", args...); !strings.Contains(e.Message, "server web") {
 			t.Errorf("%v: %s", args, e.Message)
 		}
-	}
-}
-
-// GuardScript leaves the carried rules out, so only scripts komando writes
-// whole, with no words a person or agent typed, may use it.
-// A new caller must be added here on purpose, after review.
-func TestGuardScriptCallers(t *testing.T) {
-	// code lines only: common.go defines GuardScript, the others call it
-	// with lines komando wrote; runOps (modules_run.go) uses Guard
-	want := map[string]int{"common.go": 1}
-	wantCheckScript := map[string]int{"common.go": 1}
-	files, err := filepath.Glob("*.go")
-	if err != nil {
-		t.Fatal(err)
-	}
-	got, gotCheckScript := map[string]int{}, map[string]int{}
-	for _, f := range files {
-		if strings.HasSuffix(f, "_test.go") {
-			continue
-		}
-		b, err := os.ReadFile(f)
-		if err != nil {
-			t.Fatal(err)
-		}
-		for _, line := range strings.Split(string(b), "\n") {
-			if strings.HasPrefix(strings.TrimSpace(line), "//") {
-				continue
-			}
-			got[f] += strings.Count(line, "GuardScript(")
-			gotCheckScript[f] += strings.Count(line, "policy.CheckScript")
-		}
-		maps.DeleteFunc(got, func(_ string, n int) bool { return n == 0 })
-		maps.DeleteFunc(gotCheckScript, func(_ string, n int) bool { return n == 0 })
-	}
-	if !maps.Equal(got, want) {
-		t.Errorf("GuardScript is used in %v, want only %v (komando's own scripts)", got, want)
-	}
-	if !maps.Equal(gotCheckScript, wantCheckScript) {
-		t.Errorf("policy.CheckScript is used in %v, want only %v (GuardScript)", gotCheckScript, wantCheckScript)
 	}
 }
 

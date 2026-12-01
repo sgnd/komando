@@ -33,34 +33,24 @@ func TestPolicyHitsRuleOff(t *testing.T) {
 		off   []store.RuleOff
 		hosts []*store.Host
 		cmd   string
-		own   bool
 		want  bool // the rule still stops it
 	}{
-		{"no switch", nil, []*store.Host{a}, "docker system prune -f", false, true},
-		{"off everywhere", []store.RuleOff{{Rule: "docker-prune", Everywhere: true}}, []*store.Host{a, b}, "docker system prune -f", false, false},
-		{"off everywhere, no server", []store.RuleOff{{Rule: "docker-prune", Everywhere: true}}, nil, "docker system prune -f", false, false},
-		{"off on a", onA, []*store.Host{a}, "docker system prune -f", false, false},
-		{"off on a, a renamed", onA, []*store.Host{renamed}, "docker system prune -f", false, false},
-		{"off on a, runs on a and b", onA, []*store.Host{a, b}, "docker system prune -f", false, true},
-		{"off on a, no server", onA, nil, "docker system prune -f", false, true},
-		{"the group is a label: b joined web later", onA, []*store.Host{{Name: "b", Groups: []string{"web"}, Rec: store.Rec{ID: "id-b"}}}, "docker system prune -f", false, true},
-		{"a switch left with no server is not everywhere", []store.RuleOff{{Rule: "docker-prune"}}, []*store.Host{a}, "docker system prune -f", false, true},
-		{"another rule off", []store.RuleOff{{Rule: "rm-root", Everywhere: true}}, []*store.Host{a}, "docker system prune -f", false, true},
-		{"own script, off", []store.RuleOff{{Rule: "rm-root", Everywhere: true}}, []*store.Host{a}, "rm -rf /", true, false},
-		{"own script, on", nil, []*store.Host{a}, "rm -rf /", true, true},
+		{"no switch", nil, []*store.Host{a}, "docker system prune -f", true},
+		{"off everywhere", []store.RuleOff{{Rule: "docker-prune", Everywhere: true}}, []*store.Host{a, b}, "docker system prune -f", false},
+		{"off everywhere, no server", []store.RuleOff{{Rule: "docker-prune", Everywhere: true}}, nil, "docker system prune -f", false},
+		{"off on a", onA, []*store.Host{a}, "docker system prune -f", false},
+		{"off on a, a renamed", onA, []*store.Host{renamed}, "docker system prune -f", false},
+		{"off on a, runs on a and b", onA, []*store.Host{a, b}, "docker system prune -f", true},
+		{"off on a, no server", onA, nil, "docker system prune -f", true},
+		{"the group is a label: b joined web later", onA, []*store.Host{{Name: "b", Groups: []string{"web"}, Rec: store.Rec{ID: "id-b"}}}, "docker system prune -f", true},
+		{"a switch left with no server is not everywhere", []store.RuleOff{{Rule: "docker-prune"}}, []*store.Host{a}, "docker system prune -f", true},
+		{"another rule off", []store.RuleOff{{Rule: "rm-root", Everywhere: true}}, []*store.Host{a}, "docker system prune -f", true},
 	}
 	for _, c := range cases {
 		st := &store.State{}
 		st.Settings.RulesOff = c.off
 		rule := "docker-prune"
-		if c.own {
-			rule = "rm-root"
-		}
-		check := policy.Check
-		if c.own {
-			check = policy.CheckScript
-		}
-		got := slices.Contains(ids(withoutRulesOff(st, c.hosts, check(c.cmd, nil))), rule)
+		got := slices.Contains(ids(withoutRulesOff(st, c.hosts, policy.Check(c.cmd, nil))), rule)
 		if got != c.want {
 			t.Errorf("%s: %s stops it = %v, want %v", c.name, rule, got, c.want)
 		}

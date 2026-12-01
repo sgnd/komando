@@ -315,15 +315,9 @@ func TestCarriedRulesListed(t *testing.T) {
 	}
 }
 
-// komando's own scripts (pkg, cron, docker prune) are rated by their
-// command; only the built-in rules check them.
-func TestCheckScriptLeavesCarriedOut(t *testing.T) {
-	if hits := CheckScript(`tmp=$(mktemp); apt-get remove -y -q $PKGS; rm -f "$tmp"; docker system prune -f`, nil); len(hits) != 0 {
-		t.Errorf("CheckScript: want no hit, got %v", hits)
-	}
-	if !hasRule(CheckScript("rm -rf /", nil), "rm-root") {
-		t.Error("CheckScript lost the built-in rule rm-root")
-	}
+// The rules that copy what komando's own commands checked apply to exec
+// text as to any other text.
+func TestCarriedRulesApply(t *testing.T) {
 	if !hasRule(Check(`rm -f "$tmp"`, nil), "rm-files") {
 		t.Error("Check lost the carried rule rm-files")
 	}
