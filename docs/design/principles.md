@@ -244,7 +244,7 @@ not possible, it says so. The details are in
   letter or digit. Unique across hosts and conns, ignoring case.
 - Words that mean something as a selector (`all`) cannot be names.
 - A rename updates everything that refers to the item (groups, `--via`,
-  recipes). A remove is refused while the item is in use
+  snippets). A remove is refused while the item is in use
   (`HOST_IN_USE`, `SECRET_IN_USE`, `KEY_IN_USE`, ...), and the users are
   listed.
 - State is written atomically under a file lock, so two komando processes

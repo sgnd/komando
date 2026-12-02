@@ -1,6 +1,6 @@
 # Storage: buckets and file servers
 
-Browse, download, upload and share files in S3-compatible buckets, Google
+Browse, copy, move, delete and share files in S3-compatible buckets, Google
 Cloud Storage, Azure Blob Storage, on WebDAV, FTPS, SFTP and FTP servers, and
 on Windows (SMB) shares, all with the same commands. [All docs](README.md)
 

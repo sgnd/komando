@@ -56,8 +56,8 @@ func TestChangeSay(t *testing.T) {
 		{false, "add", "web1 and web2", "to @web", "added web1 and web2 to @web"},
 		{true, "add", "web1", "to @web", "would add web1 to @web (dry run)"},
 		{false, "add", "", "to @web", "nothing to add"},
-		{false, "remove", "recipe up", "", "removed recipe up"},
-		{false, "save", "recipe up", "", "saved recipe up"},
+		{false, "remove", "snippet up", "", "removed snippet up"},
+		{false, "save", "snippet up", "", "saved snippet up"},
 	} {
 		setGate(tcl, c.dry, gateDryRun)
 		if got := changeSay(tcl, c.verb, c.what, c.where); got != c.say {

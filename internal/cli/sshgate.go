@@ -203,7 +203,7 @@ func gateHere(c *cobra.Command, name string) string {
 	f, on := gateOnServers[cmdKeys[name]]
 	switch {
 	case !on:
-		return "it changes komando's own setup on this computer (servers, VPNs, settings, rules, secrets, keys, recipes or komando itself)"
+		return "it changes komando's own setup on this computer (servers, VPNs, settings, rules, secrets, keys, snippets or komando itself)"
 	case f != nil:
 		return f(c)
 	}
@@ -522,14 +522,14 @@ func gateRecipeWrites(c *cobra.Command) string {
 	}
 	st, err := store.Load()
 	if err != nil {
-		return "the recipes could not be read"
+		return "the snippets could not be read"
 	}
 	r, ok := findRecipe(st, args[0])
 	if !ok {
 		return "" // not found: nothing runs
 	}
 	if !r.ReadOnly {
-		return "the recipe " + r.Name + " is not marked read-only"
+		return "the snippet " + r.Name + " is not marked read-only"
 	}
 	// the values as typed: the string getters re-parse the flag's text, which
 	// drops or splits a value with a comma or a double quote
@@ -553,7 +553,7 @@ func gateRecipeWrites(c *cobra.Command) string {
 		return ""
 	}
 	if readOnlyMutates(command, nil) {
-		return "the recipe's command may write"
+		return "the snippet's command may write"
 	}
 	return ""
 }
@@ -689,7 +689,7 @@ servers, never one that writes on this computer or reads a file here (a
 script, SQL or upload source by path; '-' for the key's own input works):
 no copy to a file here (copy SRC - streams to
 the key's own output), no change to servers, VPNs, settings, rules, secrets, keys or
-recipes in komando, no update, no change on a sqlite file or a target at
+snippets in komando, no update, no change on a sqlite file or a target at
 localhost or 127.x. With --read-only only commands that read run (database
 KIND query and cache redis raw without --write), and only those that stay on the
 servers and conns in your list: no exec, cluster

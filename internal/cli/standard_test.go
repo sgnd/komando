@@ -10,6 +10,8 @@ import (
 
 	"github.com/spf13/cobra"
 	"github.com/spf13/pflag"
+
+	"github.com/sgnd/komando/internal/capability"
 )
 
 // The command standard (docs: command-standard.md, changes.md section 11),
@@ -144,19 +146,18 @@ func TestStandardNounAliases(t *testing.T) {
 	}
 }
 
-// verbTable is S-3.1's verbs, toolWords S-3.3's.
+// verbTable is S-3.1's verbs: internal/capability/verbs.go, the one list
+// (TestStandardVerbTableIsVerbsGo keeps the standard's table equal to it).
+// toolWords are S-3.3's.
 var (
-	verbTable = []string{"list", "show", "add", "edit", "rename", "rm", "test", "cp", "check",
-		"describe", "get", "info", "status", "logs", "history", "events", "create", "set",
-		"start", "stop", "restart", "reload", "enable", "disable", "kill", "wait", "purge", "prune",
-		"exec", "run", "query", "shell", "backup", "restore", "up", "down",
-		"login", "logout", "install", "uninstall", "update", "upgrade",
-		"grant", "revoke", "deploy", "gen", "trust", "lock", "unlock", "passwd",
-		"remove", "raw", "copy", "delete", "read", "move", "link"} // the v2.7 verbs join as their type moves (step C)
-	toolWords = []string{"registry oci image show", "registry oci image copy",
-		"cluster kubernetes tunnel start",
-		"credential key create", "credential key install", "host trust",
-		"ssh-gate line", "audit check", "config approval-code", "config vault keychain", "config vault passphrase"}
+	verbTable = func() []string {
+		var names []string
+		for _, v := range capability.Verbs() {
+			names = append(names, v.Name)
+		}
+		return names
+	}()
+	toolWords = []string{"config approval-code", "config vault keychain", "config vault passphrase", "ssh-gate line"}
 )
 
 // S-3.1, S-3.3: every leaf verb is in the verb table or a tool word.
@@ -175,8 +176,7 @@ func TestStandardVerbs(t *testing.T) {
 
 // S-3.2: pairs stay pairs.
 func TestStandardPairs(t *testing.T) {
-	pairs := [][2]string{{"start", "stop"}, {"up", "down"}, {"login", "logout"}, {"grant", "revoke"},
-		{"lock", "unlock"}, {"install", "uninstall"}, {"enable", "disable"}}
+	pairs := [][2]string{{"start", "stop"}, {"login", "logout"}, {"install", "uninstall"}}
 	got := map[string]string{}
 	for _, c := range append([]*cobra.Command{newRoot(tcl)}, visibleCmds(newRoot(tcl))...) {
 		if !isGroup(c) && c.Parent() != nil {
@@ -438,10 +438,10 @@ func TestStandardShort(t *testing.T) {
 			bad("not in sentence case (S-6.1)")
 		case strings.Contains(strings.ToLower(s), "same as"):
 			bad("says Same as (S-6.3)")
-		case strings.Count(strings.TrimSuffix(s, " "+personOnlyMark), "(") > 1:
+		case strings.Count(strings.TrimSuffix(strings.TrimSuffix(s, " "+personOnlyMark), " "+notForAgentsMark), "(") > 1:
 			bad("more than one parenthesis (S-6.1)")
 		}
-		if personOnly(c) != strings.HasSuffix(s, personOnlyMark) {
+		if personOnly(c) != strings.HasSuffix(s, personOnlyMark) || notForAgents(c) != strings.HasSuffix(s, notForAgentsMark) {
 			got[p] = "the person-only marker does not match the rule table (S-6.4): " + s
 		}
 		if !isGroup(c) {
