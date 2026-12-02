@@ -408,7 +408,8 @@ func emptyOffer(pick string, leaf capability.Leaf) (text string, add []string, o
 // empty" for an argument. Without it Enter took the first saved key
 // and the first server, and an edit applied them. A switch that keeps its
 // value (keep) has that row already and gets what it is now beside it. A
-// list with nothing to pick that takes no typed answer is not asked.
+// list of saved things with nothing in it that takes no typed answer is not
+// asked.
 func formLeaveRow(q formQ, edit bool) formQ {
 	name, isFlag := strings.CutPrefix(q.key, "flag:")
 	if !isFlag && !strings.HasPrefix(q.key, "arg") || !q.optional || q.choices == nil || q.def != nil {
@@ -437,7 +438,7 @@ func formLeaveRow(q formQ, edit bool) formQ {
 		}
 		return append([]pickRow{leave}, list...)
 	}
-	if !q.free {
+	if !q.free && q.pick != "" { // a list of saved things can be empty; a fixed list never is
 		when := q.when
 		q.when = func(st *store.State) bool { return (when == nil || when(st)) && len(rows(st, formAnswers{})) > 0 }
 	}
