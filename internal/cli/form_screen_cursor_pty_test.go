@@ -107,6 +107,7 @@ func TestScreenFormPTYCursorIsInTheInput(t *testing.T) {
 // something typed to search, after what is typed.
 func TestScreenMenuPTYCursorIsOnTheRow(t *testing.T) {
 	p := screenPTY(t)
+	p.settle(func() {}) // the whole first screen, not the part drawn when its first group showed
 	e := p.termNow(80)
 	r, c := e.Cursor()
 	if line := e.Screen()[r]; c != 0 || !strings.HasPrefix(line, "➤ 1.") {
