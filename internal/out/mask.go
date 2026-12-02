@@ -88,18 +88,50 @@ func maskAssign(s string) string {
 	var b strings.Builder
 	last := 0
 	for _, m := range idx {
+		if m[2] < last {
+			continue // inside a value hidden whole already
+		}
 		name, sep, v := s[m[2]:m[3]], s[m[4]:m[5]], s[m[6]:m[7]]
 		if credentialRef(name, sep, v) || keepValue(name, v) || prose(s, m) || sqlHiddenNext(s, m[7]) {
 			// credential:NAME is a komando reference, [credential:NAME] a hidden value;
 			// PASSWORD = N'[hidden]' and PASSWORD('[hidden]') the SQL pass hid
 			continue
 		}
+		end := m[7]
+		if m[2] > 0 && s[m[2]-1] == '\'' && !strings.ContainsAny(sep, `"'`) {
+			end = max(end, quotedWordEnd(s, m[6])) // '--password=a b': the value ends with the word
+		}
 		b.WriteString(s[last:m[6]])
 		b.WriteString(Hidden)
-		last = m[7]
+		last = end
 	}
 	b.WriteString(s[last:])
 	return b.String()
+}
+
+// quotedWordEnd is where the single-quoted shell word that holds s[i]
+// closes: at its closing quote, read past the two ways sh writes a quote
+// inside one and PowerShell's doubled quote, or at the line's end.
+func quotedWordEnd(s string, i int) int {
+	for {
+		k := strings.IndexAny(s[i:], "'\n")
+		if k < 0 {
+			return len(s)
+		}
+		j := i + k
+		switch rest := s[j:]; {
+		case rest[0] == '\n':
+			return j
+		case strings.HasPrefix(rest, `'\''`):
+			i = j + 4
+		case strings.HasPrefix(rest, `'"'"'`):
+			i = j + 5
+		case strings.HasPrefix(rest, "''"):
+			i = j + 2
+		default:
+			return j
+		}
+	}
 }
 
 // pluralHeads are names that, before ": ", start a sentence or a list

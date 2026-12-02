@@ -3,6 +3,8 @@ package cli
 import (
 	"strings"
 	"testing"
+
+	"github.com/sgnd/komando/internal/out"
 )
 
 // The review says one true thing about the line (F7): a query without
@@ -41,5 +43,31 @@ func TestScreenTierSaysWhatIsTrue(t *testing.T) {
 		if strings.Contains(got, "Run it again in a terminal") {
 			t.Errorf("%s: %q tells a person at a terminal to run it again in one", c.name, got)
 		}
+	}
+}
+
+// The review shows a command for a pod or a cluster as the program gets
+// its words, and masked as every line is: a script given to sh -c is one
+// word, and a password inside a quoted word is hidden to the word's end.
+func TestScreenRemoteRunShowsTheWordsAsTheyRun(t *testing.T) {
+	for _, c := range []struct {
+		words      []string
+		want, deny string
+	}{
+		{[]string{"cluster", "kubernetes", "exec", "prod", "pod-a", "--", "sh", "-c", "rm /app/x"}, "This runs `sh -c 'rm /app/x'` on prod", ""},
+		{[]string{"cluster", "kubernetes", "raw", "prod", "--", "label", "pod", "pod-a", "note=a b"}, "This runs `label pod pod-a 'note=a b'` on prod", ""},
+		{[]string{"cluster", "kubernetes", "exec", "prod", "pod-a", "--", "mysql", "--password=pa ss"}, "`mysql '--password=[hidden]'`", "ss'"},
+	} {
+		if got := screenRemoteRun(c.words); !strings.Contains(got, c.want) || c.deny != "" && strings.Contains(got, c.deny) {
+			t.Errorf("%q: %q, want %q and no %q", c.words, got, c.want, c.deny)
+		}
+	}
+}
+
+// The protected question masks a password in a word the line quotes whole.
+func TestProtectedQuestionMasksAQuotedWord(t *testing.T) {
+	line := out.MaskSecrets(commandLineOf([]string{"host", "ssh", "exec", "web1", "--", "mysql", "--password=pa ss"}))
+	if want := "komando host ssh exec web1 -- mysql '--password=[hidden]'"; line != want {
+		t.Errorf("the protected question shows %q, want %q", line, want)
 	}
 }

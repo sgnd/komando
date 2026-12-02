@@ -328,3 +328,23 @@ func TestCredentialListRowsOnlyInTheEnvelope(t *testing.T) {
 		}
 	}
 }
+
+// A secret inside a shell word quoted whole ('--password=a b', the way
+// komando writes a word for the shell: the menu's line, a pod's argument
+// vector) is hidden to the word's closing quote, also across sh's and
+// PowerShell's ways of writing a quote inside it.
+func TestMaskSecretsReadsAQuotedWord(t *testing.T) {
+	for in, want := range map[string]string{
+		`mysql '--password=pa ss' app`:         `mysql '--password=[hidden]' app`,
+		`mysql '--password=pa'\''ss' app`:      `mysql '--password=[hidden]' app`,
+		`mysql '--password=pa'"'"'ss x' app`:   `mysql '--password=[hidden]' app`,
+		`env 'PGPASSWORD=s3cr et' psql`:        `env 'PGPASSWORD=[hidden]' psql`,
+		`& 'mysql' '--password=pa''ss'`:        `& 'mysql' '--password=[hidden]'`,
+		`mysql --password='pa ss' app`:         `mysql --password='[hidden]' app`,
+		`echo 'token=abc def' 'and token=x y'`: `echo 'token=[hidden]' 'and token=[hidden] y'`,
+	} {
+		if got := MaskSecrets(in); got != want {
+			t.Errorf("MaskSecrets(%q) = %q, want %q", in, got, want)
+		}
+	}
+}
