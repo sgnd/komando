@@ -1,0 +1,256 @@
+//go:build !windows
+
+package cli
+
+import (
+	"encoding/json"
+	"errors"
+	"net"
+	"strings"
+	"testing"
+
+	"github.com/sgnd/komando/internal/vault"
+)
+
+// An add form from the menu runs its lines as komando commands of their
+// own, on the person's terminal: the add asks the password itself, hidden
+// (--ask-password), as it does when typed. These tests run those commands
+// for real (ptyKomandoEnv), against the test servers of this package, so a
+// line that asks a person something meets a terminal, as it does for a
+// person in the komando program.
+
+// formSecret is a password no test output may ever show.
+const formSecret = "Tq7-unseen-Zx4"
+
+// secretPTY is a person at a pseudo-terminal with komando alone and the
+// screen on, whose add forms run their commands for real; nothing is saved
+// yet.
+func secretPTY(t *testing.T, who string) *ptyRun {
+	t.Helper()
+	if testing.Short() {
+		t.Skip("starts processes")
+	}
+	invHome(t)
+	p := startPTYEnv(t, []string{"TERM=xterm-256color", "SSH_CONNECTION=", "KOMANDO_PTY_AS=" + who, "KOMANDO_PTY_SCREEN=on", ptyKomandoEnv + "=1"})
+	p.waitFor(menuGroups[0].text)
+	return p
+}
+
+// toHostAdd goes from the first screen to the add form of host KIND: Servers,
+// host, the kind, add.
+func (p *ptyRun) toHostAdd(kind string) {
+	p.t.Helper()
+	p.settle(func() { p.key("\r") }) // Servers
+	p.settle(func() { p.key("\r") }) // host
+	if kind == "winrm" {
+		p.settle(func() { p.key("2") })
+	}
+	p.settle(func() { p.key("\r") }) // ssh or winrm
+	p.settle(func() { p.key("\r") }) // add
+	p.waitFor("komando host " + kind + " add")
+}
+
+// field waits for a field of the form and gives it answer (an empty answer
+// keeps its default), then Enter.
+func (p *ptyRun) field(label, answer string) {
+	p.t.Helper()
+	p.waitFor(label)
+	if answer != "" {
+		p.key(answer)
+	}
+	p.settle(func() { p.key("\r") })
+}
+
+// sshAddForm fills the form of host ssh add for a server on port, with a
+// password komando keeps, not protected, and runs it from the review.
+func (p *ptyRun) sshAddForm(port string) {
+	p.t.Helper()
+	p.toHostAdd("ssh")
+	p.field("Name, like web1:", "web1")
+	p.field("Address, like", "root@127.0.0.1")
+	p.field("User [root]:", "")
+	p.field("System [Linux]:", "")
+	p.field("Port [22]:", port)
+	p.field("Login [", "2") // A password: you type it next, hidden
+	p.field("Production [", "2")
+	p.field("One-time code [", "")
+	p.waitFor("Run this?")
+	p.settle(func() { p.key("\r") })
+}
+
+// noSecretAnywhere fails when the password is on the screen, in the audit
+// log, or in what komando shows of web1.
+func noSecretAnywhere(t *testing.T, p *ptyRun) {
+	t.Helper()
+	if strings.Contains(p.shown(), formSecret) {
+		t.Errorf("the password was drawn:\n%s", p.shown())
+	}
+	b, _ := json.Marshal(mustRun(t, "audit", "list", "--limit", "20"))
+	if strings.Contains(string(b), formSecret) {
+		t.Errorf("the password is in the audit log: %s", b)
+	}
+	if !strings.Contains(string(b), `"command":"host.`) {
+		t.Errorf("the audit log has no row of the add, so the check above proves nothing: %s", b)
+	}
+}
+
+// count is how many times s is on the screen.
+func (p *ptyRun) count(s string) int { return strings.Count(p.shown(), s) }
+
+// From the menu to "saved": the add asks the password, hidden, on the
+// person's terminal; the vault keeps it as web1-pass; the test after it logs
+// in with it. Each line is printed once, as it runs; the result is said in
+// words; the password is nowhere.
+func TestScreenAddSSHPasswordSaved(t *testing.T) {
+	p := secretPTY(t, "person")
+	port, tries, _ := passwordSSHD(t, formSecret)
+	p.sshAddForm(port)
+	p.answer("Password for web1 (it stays hidden): ", formSecret+"\r")
+	p.waitFor(screenReturnLine)
+	if n := p.count("$ komando host ssh add web1 root@127.0.0.1 --port=" + port + " --ask-password"); n != 1 {
+		t.Errorf("the add line is printed %d times, want once:\n%s", n, p.shown())
+	}
+	if n := p.count("$ komando test web1"); n != 1 {
+		t.Errorf("the test line is printed %d times, want once:\n%s", n, p.shown())
+	}
+	if strings.Contains(p.shown(), "NEEDS_PERSON") {
+		t.Fatalf("the add found no terminal:\n%s", p.shown())
+	}
+	if !strings.Contains(p.shown(), "Saved: web1 is in your list, and komando logged in to it.") {
+		t.Errorf("no result in words:\n%s", p.shown())
+	}
+	if v, err := vault.Get("web1-pass"); err != nil || v != formSecret {
+		t.Errorf("the vault does not hold the password as web1-pass (err %v)", err)
+	}
+	if tries.Load() == 0 {
+		t.Error("the test after the add never logged in with the password")
+	}
+	b, _ := json.Marshal(mustRun(t, "audit", "list", "--limit", "5"))
+	if !strings.Contains(string(b), `"asked":"screen"`) {
+		t.Errorf("the add's audit row does not say the menu built it: %s", b)
+	}
+	noSecretAnywhere(t, p)
+	p.key("\r") // back to the menu: a clean screen, the old lines scrolled up
+	p.waitFor("komando › Servers › host › ssh")
+	tail := p.shown()[strings.LastIndex(p.shown(), screenReturnLine):]
+	if !strings.Contains(tail, screenClean) {
+		t.Errorf("the menu is drawn under the old lines:\n%q", tail)
+	}
+	p.key("q")
+	if code := p.exit(); code != 0 {
+		t.Errorf("exit %d", code)
+	}
+}
+
+// A wrong password: the add keeps the server and the password, the test
+// after it cannot log in, and the person reads that, and what to do next.
+func TestScreenAddSSHWrongPassword(t *testing.T) {
+	p := secretPTY(t, "person")
+	port, _, _ := passwordSSHD(t, "another-"+formSecret)
+	p.sshAddForm(port)
+	p.answer("Password for web1 (it stays hidden): ", formSecret+"\r")
+	p.waitFor(screenReturnLine)
+	for _, want := range []string{"web1 is in your list, but komando could not reach it or log in.", "komando host ssh edit web1", "komando host ssh remove web1"} {
+		if !strings.Contains(p.shown(), want) {
+			t.Errorf("no %q:\n%s", want, p.shown())
+		}
+	}
+	if _, e := invRun(t, "host", "ssh", "show", "web1"); e != nil {
+		t.Errorf("web1 is not in the list: %s", e.Message)
+	}
+	noSecretAnywhere(t, p)
+}
+
+// Esc, or Ctrl-C, where the password is typed: nothing is saved (no server,
+// no secret), the person reads so, and the password typed so far is nowhere.
+func TestScreenAddSSHPasswordLeft(t *testing.T) {
+	for name, keys := range map[string]string{"esc": "Tq7\x1b\r", "ctrl-c": "Tq7\x03"} {
+		t.Run(name, func(t *testing.T) {
+			p := secretPTY(t, "person")
+			port, _, _ := passwordSSHD(t, formSecret)
+			p.sshAddForm(port)
+			p.answer("Password for web1 (it stays hidden): ", keys)
+			p.waitFor(screenReturnLine)
+			if !strings.Contains(p.shown(), "Nothing was saved: web1 is not in your list.") {
+				t.Errorf("no result in words:\n%s", p.shown())
+			}
+			if _, e := invRun(t, "host", "ssh", "show", "web1"); e == nil {
+				t.Error("web1 was saved")
+			}
+			if _, err := vault.Get("web1-pass"); !errors.Is(err, vault.ErrNotFound) {
+				t.Errorf("a secret web1-pass was stored (err %v)", err)
+			}
+			if strings.Contains(p.shown(), "Tq7") {
+				t.Errorf("what was typed was drawn:\n%s", p.shown())
+			}
+			if strings.Contains(p.shown(), "$ komando test web1") {
+				t.Errorf("the test ran after the add stopped:\n%s", p.shown())
+			}
+		})
+	}
+}
+
+// The same for a Windows server over WinRM: the add asks the password on the
+// person's terminal and keeps it; here no server answers, so the person reads
+// that it is saved but not reached, and what to do next.
+func TestScreenAddWinRMPasswordSaved(t *testing.T) {
+	p := secretPTY(t, "person")
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, port, _ := net.SplitHostPort(ln.Addr().String())
+	ln.Close() // nothing listens there: the test cannot reach it
+	p.toHostAdd("winrm")
+	p.field("Name, like", "asfa")
+	p.field("Address, like", "127.0.0.1")
+	p.field("User [", "")
+	p.field("Encryption [", "3") // HTTP, so the test fails fast on the closed port
+	p.field("Port [", port)
+	p.field("Production [", "2")
+	for range 6 { // the rest keep their defaults, up to the review
+		if strings.Contains(p.shown(), "Run this?") {
+			break
+		}
+		p.settle(func() { p.key("\r") })
+	}
+	p.waitFor("Run this?")
+	p.settle(func() { p.key("\r") })
+	p.answer("Password for asfa (it stays hidden): ", formSecret+"\r")
+	p.waitFor(screenReturnLine)
+	if strings.Contains(p.shown(), "NEEDS_PERSON") {
+		t.Fatalf("the add found no terminal:\n%s", p.shown())
+	}
+	if v, err := vault.Get("asfa-pass"); err != nil || v != formSecret {
+		t.Errorf("the vault does not hold the password as asfa-pass (err %v)", err)
+	}
+	if !strings.Contains(p.shown(), "asfa is in your list, but komando could not reach it or log in.") {
+		t.Errorf("no result in words:\n%s", p.shown())
+	}
+	noSecretAnywhere(t, p)
+}
+
+// An AI agent, or one with an agent among the processes above, at a real
+// terminal never gets the password question: --ask-password stops with
+// NEEDS_PERSON and nothing is saved, typed or not.
+func TestAskPasswordAgentAtATerminal(t *testing.T) {
+	if testing.Short() {
+		t.Skip("starts processes")
+	}
+	for _, who := range []string{"agent", "agent-above"} {
+		t.Run(who, func(t *testing.T) {
+			invHome(t)
+			p := startPTYEnv(t, []string{"TERM=xterm-256color", "SSH_CONNECTION=", "KOMANDO_PTY_AS=" + who, "KOMANDO_PTY_SCREEN=on", ptyKomandoEnv + "=1"},
+				"host", "ssh", "add", "web1", "root@127.0.0.1", "--ask-password")
+			if code := p.exit(); code != 6 {
+				t.Errorf("exit %d, want 6:\n%s", code, p.shown())
+			}
+			if strings.Contains(p.shown(), "Password for") || !strings.Contains(p.shown(), "NEEDS_PERSON") {
+				t.Errorf("the agent was asked, or not told NEEDS_PERSON:\n%s", p.shown())
+			}
+			if _, e := invRun(t, "host", "ssh", "show", "web1"); e == nil {
+				t.Error("web1 was saved")
+			}
+		})
+	}
+}

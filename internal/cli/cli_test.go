@@ -105,6 +105,7 @@ func TestMain(m *testing.M) {
 	askedInStoreStep = func(_ *call, what string) {
 		askedInStore = append(askedInStore, what+"\n"+string(debug.Stack()))
 	}
+	ptyKomandoChild() // komando itself, in the commands a pty test's add form runs
 	code := m.Run()
 	if len(askedInStore) > 0 {
 		fmt.Fprintf(os.Stderr, "FAIL: a person was asked %d times while the store was locked:\n%s\n", len(askedInStore), strings.Join(askedInStore, "\n---\n"))

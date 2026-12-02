@@ -239,6 +239,11 @@ func savedNothing(st *store.State) bool {
 // from the menu: Enter goes back to it.
 const screenReturnLine = "Enter back to the menu | Q quit"
 
+// screenClean moves the cursor to the top of the window once the lines of
+// a command run from the menu have scrolled up into the terminal's history,
+// so the menu is drawn on a clean window and nothing is lost.
+const screenClean = "\x1b[H"
+
 // menuReturn, after a command that was started from the menu has ended (its
 // output is on the screen), says so in one line and waits for a key: Enter
 // says the person goes back to the menu (true); Q, Esc, Ctrl-C and a closed

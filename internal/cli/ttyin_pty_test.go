@@ -34,14 +34,7 @@ func TestPTYChild(t *testing.T) {
 	if !ok {
 		t.Skip("the pty tests run it")
 	}
-	switch os.Getenv("KOMANDO_PTY_AS") {
-	case "person": // whatever TERM and CI the tests run with
-		promptable = func(cl *call, f string) bool { return promptGate(f, cl.isAgent(), "", "xterm") }
-	case "agent": // TestMain took the agent variables away
-		os.Setenv("KOMANDO_AGENT", "1")
-	case "agent-above": // no agent variable, an AI agent among the processes above
-		ancestorAgent = func() string { return "Claude Code" }
-	}
+	ptyAs(os.Getenv("KOMANDO_PTY_AS"))
 	// the interactive mode's switch, on or off, in a
 	// window of 80 by 24: a new pty has no size, a terminal window has one,
 	// and the screen needs at least 60 by 12
@@ -75,6 +68,36 @@ func TestPTYChild(t *testing.T) {
 	}
 	_ = os.WriteFile(os.Getenv("KOMANDO_PTY_REPORT"), fmt.Appendf(nil, "%v %d", echo, left), 0o600)
 	os.Exit(code)
+}
+
+// ptyAs makes this process the caller a pty test asked for (KOMANDO_PTY_AS).
+func ptyAs(who string) {
+	switch who {
+	case "person": // whatever TERM and CI the tests run with
+		promptable = func(cl *call, f string) bool { return promptGate(f, cl.isAgent(), "", "xterm") }
+	case "agent": // TestMain took the agent variables away
+		os.Setenv("KOMANDO_AGENT", "1")
+	case "agent-above": // no agent variable, an AI agent among the processes above
+		ancestorAgent = func() string { return "Claude Code" }
+	}
+}
+
+// ptyKomandoEnv makes this test binary komando itself in the commands an add
+// form of a pty test runs (os.Executable is this binary): they run for real,
+// on the same terminal, as they do in the komando program. Without it a
+// form's commands are not run (fakeKomandoChild, or no test reaches them).
+const ptyKomandoEnv = "KOMANDO_PTY_KOMANDO"
+
+// ptyKomandoChild runs komando with this process's words, as the caller the
+// pty test asked for, when the test said so; the pty child itself (started
+// with -test.run) goes on to TestPTYChild.
+func ptyKomandoChild() {
+	if os.Getenv(ptyKomandoEnv) == "" || len(os.Args) < 2 || strings.HasPrefix(os.Args[1], "-test.") {
+		return
+	}
+	ptyAs(os.Getenv("KOMANDO_PTY_AS"))
+	tcl.leave()
+	os.Exit(Execute())
 }
 
 // ptyWait is how long a pty test waits for something komando should do at
