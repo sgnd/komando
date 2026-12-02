@@ -95,10 +95,21 @@ func (p *Printer) addLocked(v, label string, added bool) {
 		}
 	}
 	encs := []string{base64.StdEncoding.EncodeToString([]byte(v)), url.QueryEscape(v)}
+	// inside a single-quoted word of a command line (exec's words, a
+	// pod's argument vector): sh's two usual ways, and PowerShell's, which
+	// doubles the typographic single quotes too (sshx.PSQ)
 	if strings.Contains(v, "'") {
-		// inside a single-quoted word of a command line (exec's words,
-		// a pod's argument vector): sh's two usual ways, and PowerShell's
-		encs = append(encs, strings.ReplaceAll(v, "'", `'"'"'`), strings.ReplaceAll(v, "'", `'\''`), strings.ReplaceAll(v, "'", "''"))
+		encs = append(encs, strings.ReplaceAll(v, "'", `'"'"'`), strings.ReplaceAll(v, "'", `'\''`))
+	}
+	if strings.ContainsAny(v, psQuotes) {
+		var b strings.Builder
+		for _, r := range v {
+			if strings.ContainsRune(psQuotes, r) {
+				b.WriteRune(r)
+			}
+			b.WriteRune(r)
+		}
+		encs = append(encs, b.String())
 	}
 	// a new list: a hideList taken before goes on reading the old one
 	hide := slices.Clone(p.hide)
@@ -122,6 +133,10 @@ func (p *Printer) addLocked(v, label string, added bool) {
 	sort.Slice(hide, func(i, j int) bool { return len(hide[i].raw) > len(hide[j].raw) })
 	p.hide = hide
 }
+
+// psQuotes are the characters PowerShell reads as a single quote, which
+// its quoting doubles inside a single-quoted string.
+const psQuotes = "'\u2018\u2019\u201a\u201b"
 
 // jsonText is s as it stands inside a JSON string that komando prints
 // (no HTML escaping), without the quotes around it.

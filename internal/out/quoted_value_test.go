@@ -35,3 +35,17 @@ func TestQuotedValueIsHidden(t *testing.T) {
 		t.Errorf("a value without a quote: %q", got)
 	}
 }
+
+// PowerShell's quoting (sshx.PSQ) doubles the typographic single quotes
+// too: a stored value with one stays hidden in that form.
+func TestPowerShellQuotedValueIsHidden(t *testing.T) {
+	const v = "pa’ss-word-9157"
+	p := &Printer{Secrets: func() map[string]string { return map[string]string{"db": v} }}
+	line := "& 'mysql' '-ppa’’ss-word-9157'"
+	b, _ := json.Marshal(map[string]string{"would_run": line})
+	for name, got := range map[string]string{"text": p.Redact(line), "audit": p.RedactExact(line), "JSON": string(p.redactJSON(b, true))} {
+		if strings.Contains(got, "ss-word") {
+			t.Errorf("%s: %q", name, got)
+		}
+	}
+}
