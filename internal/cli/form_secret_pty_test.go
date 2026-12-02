@@ -165,7 +165,7 @@ func TestScreenAddSSHWrongPassword(t *testing.T) {
 	port, _, _ := passwordSSHD(t, "another-"+formSecret)
 	p.sshAddForm(port)
 	p.answer("Password for web1 (it stays hidden): ", formSecret+"\r")
-	p.waitFor(screenReturnLine)
+	p.waitFor(screenReturnFormLine) // it did not work: back to the form (F6)
 	for _, want := range []string{"web1 is in your list, but komando could not reach it or log in.", "komando host ssh edit web1", "komando host ssh remove web1"} {
 		if !strings.Contains(p.shown(), want) {
 			t.Errorf("no %q:\n%s", want, p.shown())
@@ -186,7 +186,7 @@ func TestScreenAddSSHPasswordLeft(t *testing.T) {
 			port, _, _ := passwordSSHD(t, formSecret)
 			p.sshAddForm(port)
 			p.answer("Password for web1 (it stays hidden): ", keys)
-			p.waitFor(screenReturnLine)
+			p.waitFor(screenReturnFormLine) // it did not work: back to the form (F6)
 			if !strings.Contains(p.shown(), "Nothing was saved: web1 is not in your list.") {
 				t.Errorf("no result in words:\n%s", p.shown())
 			}
@@ -232,7 +232,7 @@ func TestScreenAddWinRMPasswordSaved(t *testing.T) {
 	p.waitFor("Run this?")
 	p.settle(func() { p.key("\r") })
 	p.answer("Password for asfa (it stays hidden): ", formSecret+"\r")
-	p.waitFor(screenReturnLine)
+	p.waitFor(screenReturnFormLine) // it did not work: back to the form (F6)
 	if strings.Contains(p.shown(), "NEEDS_PERSON") {
 		t.Fatalf("the add found no terminal:\n%s", p.shown())
 	}
@@ -268,4 +268,69 @@ func TestAskPasswordAgentAtATerminal(t *testing.T) {
 			}
 		})
 	}
+}
+
+// The cursor at the add's own password question is where the hidden typing
+// goes, right after the question, and stays there while the person types
+// (nothing is drawn).
+func TestScreenAddPasswordCursorAtTheQuestion(t *testing.T) {
+	p := secretPTY(t, "person")
+	port, _, _ := passwordSSHD(t, formSecret)
+	p.sshAddForm(port)
+	const q = "Password for web1 (it stays hidden): "
+	p.waitFor(q)
+	p.settle(func() {})
+	if got := beforeCursor(p.termNow(80)); got != q {
+		t.Fatalf("at the password question the text left of the cursor is %q, want %q. The screen:\n%s", got, q, p.termNow(80).Picture())
+	}
+	p.press("Tq7")
+	if got := beforeCursor(p.termNow(80)); got != q {
+		t.Fatalf("after typing the text left of the cursor is %q, want %q", got, q)
+	}
+	p.key("\x03")
+}
+
+// The cursor on the Login list of the ssh add form sits at the start of the
+// highlighted row, the row of a password saved before too.
+func TestScreenAddSavedPasswordCursorOnTheRow(t *testing.T) {
+	p := secretPTY(t, "person")
+	saveSecrets(t, "web1-pass")
+	p.toHostAdd("ssh")
+	p.field("Name, like web1:", "web1")
+	p.field("Address, like", "root@127.0.0.1")
+	p.field("User [root]:", "")
+	p.field("System [Linux]:", "")
+	p.field("Port [22]:", "")
+	p.waitFor("Saved password web1-pass")
+	p.press("3") // the row after A password
+	e := p.termNow(80)
+	r, c := e.Cursor()
+	if line := e.Screen()[r]; c != 0 || !strings.Contains(line, "Saved password web1-pass") {
+		t.Fatalf("the cursor is on %q at column %d. The screen:\n%s", line, c, e.Picture())
+	}
+	p.key("\x03")
+}
+
+// After an add that did not work, Enter goes back to the form with the
+// answers kept (F6), and the password typed for the add is in none of
+// them: the form never had it, and nothing draws it again.
+func TestScreenAddBackToTheFormKeepsNoSecret(t *testing.T) {
+	p := secretPTY(t, "person")
+	port, _, _ := passwordSSHD(t, "another-"+formSecret)
+	p.sshAddForm(port)
+	p.answer("Password for web1 (it stays hidden): ", formSecret+"\r")
+	p.waitFor(screenReturnFormLine)
+	before := len(p.shown())
+	p.key("\r")
+	p.waitFor("Run this?") // the form again, every answer kept, at its review
+	again := p.shown()[before:]
+	for _, want := range []string{"komando host ssh add web1 root@127.0.0.1 --port=" + port + " --ask-password"} {
+		if !strings.Contains(again, want) {
+			t.Errorf("the form came back without %q:\n%s", want, again)
+		}
+	}
+	if strings.Contains(p.shown(), formSecret) {
+		t.Errorf("the password was drawn:\n%s", p.shown())
+	}
+	p.key("\x03")
 }

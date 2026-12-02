@@ -27,6 +27,10 @@ func TestScreenTierSaysWhatIsTrue(t *testing.T) {
 		{"a change on a protected server", []string{"host", "ssh", "exec", "prod1", "--", "touch", "/tmp/x"}, "prod1 is protected, so komando asks you to confirm before it changes it.", ""},
 		{"a change on a server that is not protected", []string{"host", "ssh", "exec", "web1", "--", "touch", "/tmp/x"}, "This changes something.", "protected"},
 		{"a read on a protected server", []string{"host", "ssh", "list"}, "This only reads", "protected"},
+		{"an add that asks the password", []string{"host", "ssh", "add", "web2", "root@10.0.0.6", "--ask-password"}, "Then it asks for the password, hidden, at this terminal.", ""},
+		{"an add with the password as a flag value", []string{"database", "postgres", "add", "db2", "postgres://app@10.0.0.7/app", "--ask-password=true"}, "Then it asks for the password, hidden, at this terminal.", ""},
+		{"a VPN add that asks its key", []string{"vpn", "ipsec", "add", "office", "vpn.example.com", "--ask-psk"}, "Then it asks for the pre-shared key, hidden, at this terminal.", ""},
+		{"an add with a saved password", []string{"host", "ssh", "add", "web3", "root@10.0.0.8", "--credential=web1-pass"}, "Saves web3", "asks for the password"},
 	} {
 		got := screenTierIn(st, c.words)
 		if !strings.Contains(got, c.want) || c.deny != "" && strings.Contains(got, c.deny) {
