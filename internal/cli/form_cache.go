@@ -182,7 +182,7 @@ func cacheTLS(a formAnswers) bool {
 func cachePasswordQ(ask, help, def string, advanced bool) formQ {
 	return formQ{key: "password", label: "Password", ask: ask, help: help, advanced: advanced,
 		def: func(*store.State, formAnswers) string { return def },
-		choices: func(*store.State, formAnswers) []pickRow {
+		choices: func(st *store.State, a formAnswers) []pickRow {
 			rows := []pickRow{
 				{label: "Yes, I type it next", detail: "hidden; komando keeps it as a saved password", value: "ask"},
 				{label: "No password", detail: "common for a cache inside a private network", value: "none"},
@@ -190,7 +190,7 @@ func cachePasswordQ(ask, help, def string, advanced bool) formQ {
 			if def == "none" {
 				rows[0], rows[1] = rows[1], rows[0]
 			}
-			if len(secretNames()) > 0 {
+			if len(formSavedPasswords(st, a["user"])) > 0 { // only the ones that fit this user (CREDENTIAL_IN_USE)
 				rows = append(rows, pickRow{label: "Yes, I saved it in komando before", detail: "pick it from your saved passwords", value: "secret"})
 			}
 			return rows
@@ -201,8 +201,23 @@ func cachePasswordQ(ask, help, def string, advanced bool) formQ {
 func cacheSecretQ(advanced bool) formQ {
 	return formWhen(formQ{key: "secret", label: "Saved password", ask: "Which saved credential holds the password?",
 		advanced: advanced, free: true, help: "A name from komando credential list, or credential:NAME.",
-		choices: cacheSecretRows, check: cacheSecretProblem},
+		choices: cacheSavedRows, check: cacheSecretProblem},
 		func(a formAnswers) bool { return a["password"] == "secret" })
+}
+
+// cacheSavedRows are the saved passwords that fit the login's user
+// (formSavedPasswords): one another entry uses with another user would end
+// in CREDENTIAL_IN_USE.
+func cacheSavedRows(st *store.State, a formAnswers) []pickRow {
+	var rows []pickRow
+	for _, p := range formSavedPasswords(st, a["user"]) {
+		r := pickRow{label: p.name, value: p.name}
+		if len(p.users) > 0 {
+			r.detail = "also used by " + strings.Join(p.users, ", ")
+		}
+		rows = append(rows, r)
+	}
+	return rows
 }
 
 // cacheCAQ asks for the CA certificate a private certificate authority
