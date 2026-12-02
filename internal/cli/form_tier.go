@@ -4,6 +4,8 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/sgnd/komando/internal/cli/kit/term"
+	"github.com/sgnd/komando/internal/out"
 	"github.com/sgnd/komando/internal/store"
 )
 
@@ -123,6 +125,9 @@ func screenTierBase(words []string, r riskRow) string {
 				return own
 			}
 		}
+		if remote := screenRemoteRun(words); remote != "" {
+			return remote
+		}
 		return "This changes something."
 	case tierProtected:
 		return "This changes something; a protected target asks you first."
@@ -168,6 +173,9 @@ func screenTierIf(words []string, r riskRow) string {
 			base = "This reads."
 		}
 	}
+	if remote := screenRemoteRun(words); remote != "" && base != "This reads." {
+		base = remote
+	}
 	// a condition on a flag the line does not give cannot hold
 	if flag, ok := strings.CutPrefix(strings.Fields(r.dynamic)[0], "--"); ok && !givesOption(flag)(w) {
 		if own := screenOwnList(words); own != "" && base == "This changes something." {
@@ -180,4 +188,18 @@ func screenTierIf(words []string, r riskRow) string {
 		worse = "it weakens komando's own safety checks, and komando asks you first."
 	}
 	return base + " If " + r.dynamic + ", " + worse
+}
+
+// screenRemoteRun is the review of a line that runs a command the person
+// typed after -- on a server or a service (exec, raw): komando cannot know
+// whether that command changes something, so it says what runs where and
+// that. "" for any other line. The command is masked as the review masks
+// the line.
+func screenRemoteRun(words []string) string {
+	c, _, pos := lineWords(words)
+	i := slices.Index(words, "--")
+	if c == nil || i < 0 || i == len(words)-1 || len(pos) == 0 || c.Name() != "exec" && c.Name() != "raw" {
+		return ""
+	}
+	return "This runs `" + out.MaskSecrets(term.CleanText(strings.Join(words[i+1:], " "))) + "` on " + pos[0] + "; komando cannot tell whether that changes something."
 }
