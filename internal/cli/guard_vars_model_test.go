@@ -205,6 +205,13 @@ var varsModelRows = []varsModelRow{
 	{`"$(command -v python3)" -c 'import sys; print(sys.version)'; echo done`, "-", true},
 	{`"$(command -v node)" -c 'const v = process.version; console.log(v)'`, "-", true},
 	{`"$(command -v python2)" -c 'import sys; print(sys.version)'`, "-", true},
+	// a line break, CR, VT, FF or NBSP in the lookup: not the lookup alone
+	{"\"$(command -v\npython3)\" -c 'import sys; print(sys.version)'", "-", true},
+	{"\"$(command -v\rpython3)\" -c 'import sys; print(sys.version)'", "-", true},
+	{"\"$(command -v\vpython3)\" -c 'import sys; print(sys.version)'", "-", true},
+	{"\"$(command -v\fpython3)\" -c 'import sys; print(sys.version)'", "-", true},
+	{"\"$(command -v\u00a0python3)\" -c 'import sys; print(sys.version)'", "-", true},
+	{"\"$(which\u00a0python3)\" -c 'import sys; print(sys.version)'", "-", true},
 	{`"$(command -v "$S")" -c 'rm -rf ~/.ssh'`, "-", true},
 	{`"$(command -v python3 | head -1)" -c 'rm -rf ~/.ssh'`, "-", true},
 	{`"$(command -v nice)" bash -c 'rm -rf ~/.ssh'`, "-", true},

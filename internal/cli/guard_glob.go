@@ -372,23 +372,39 @@ func onlyLookup(raw string) bool {
 		return false
 	}
 	var name string
-	switch f := strings.Fields(o.body); {
+	switch f := oneCommand(o.body); {
 	case len(f) == 3 && f[0] == "command" && f[1] == "-v":
 		name = f[2]
 	case len(f) == 2 && f[0] == "which":
 		name = f[1]
 	}
 	option, lang := lookupLanguages[name]
-	segs, ends, _ := shellCuts("P" + line[after:]) // P stands for the lookup
-	if !lang || len(segs) != 1 || ends == nil || ends[0] != 0 {
+	words := oneCommand("P" + line[after:]) // P stands for the lookup
+	if !lang || len(words) != 3 {
 		return false
 	}
-	words, redirects := segWordSpans(segs[0])
-	if len(words) != 3 || len(redirects) != 0 {
-		return false
+	opt := shellWords(words[1])
+	return words[0] == "P" && len(opt) == 1 && opt[0] == option
+}
+
+// oneCommand are the words of text as written, quotes and all, when the
+// lexer reads it as one simple command with no redirect that ends at the
+// end of text (shellCuts, segWordSpans: only a blank or a tab parts two
+// words); else nil.
+func oneCommand(text string) []string {
+	segs, ends, _ := shellCuts(text)
+	if len(segs) != 1 || ends == nil || ends[0] != 0 {
+		return nil
 	}
-	first, opt := segs[0][words[0][0]:words[0][1]], shellWords(segs[0][words[1][0]:words[1][1]])
-	return first == "P" && len(opt) == 1 && opt[0] == option
+	spans, redirects := segWordSpans(segs[0])
+	if len(redirects) != 0 {
+		return nil
+	}
+	words := make([]string, len(spans))
+	for i, sp := range spans {
+		words[i] = segs[0][sp[0]:sp[1]]
+	}
+	return words
 }
 
 var (
