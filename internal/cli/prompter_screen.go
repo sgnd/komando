@@ -242,10 +242,19 @@ func interactiveStart(cl *call, args []string) ([]string, error) {
 	if add := forms.add; add != nil && cl.screenReviewed {
 		return nil, promptAddRun(cl, add.st, add.sp, add.a, add.cmds, true)
 	}
+	if cl.screenReviewed && screenEditsNothing(words) { // the review said nothing changes: nothing runs, no error
+		fmt.Fprintln(promptW(cl), screenNothingChanged)
+		return nil, fillDone{code: 0}
+	}
 	cl.args = append([]string{cl.args[0]}, words...) // what the audit and the approval window name
 	fmt.Fprintln(promptW(cl), "$ komando "+screenShown(words))
 	return words, nil
 }
+
+// screenNothingChanged is what Enter on the review of an edit with every
+// answer left as it is says: the menu runs nothing (the typed command
+// would stop with a usage error, as it still does for agents and scripts).
+const screenNothingChanged = "Nothing was changed: every answer was left as it is."
 
 // screenFirstRun is the line under the groups of the first screen while
 // nothing is saved yet.
@@ -600,23 +609,20 @@ func screenEmpty(x *interactive.Field, q formQ, leaf capability.Leaf) {
 	x.Empty = &interactive.Empty{Text: text, Path: add}
 }
 
-// screenOwnList says in words what a line does when the capability table
-// knows it only changes komando's own list (a server, service or VPN saved,
-// changed, renamed or taken off): "Saves web1 in komando's list. Nothing
-// changes on the server." "" when it does not know.
-func screenOwnList(words []string) string {
-	var leaf capability.Leaf
+// screenOwnListLine reads a line of a command the capability table knows
+// only changes komando's own list: its leaf, its arguments and how many
+// flags it has, before any --. ok is false for any other line, or one with
+// no argument.
+func screenOwnListLine(words []string) (leaf capability.Leaf, args []string, flags int, ok bool) {
 	n := 0
 	for i := min(len(words), 4); i > 0 && n == 0; i-- {
-		if l, ok := leafAt(words[:i]); ok {
+		if l, found := leafAt(words[:i]); found {
 			leaf, n = l, i
 		}
 	}
 	if n == 0 || !capability.OwnList(leaf.Key) {
-		return ""
+		return leaf, nil, 0, false
 	}
-	var args []string
-	flags := 0
 	for _, w := range words[n:] {
 		if w == "--" {
 			break
@@ -627,7 +633,23 @@ func screenOwnList(words []string) string {
 			args = append(args, w)
 		}
 	}
-	if len(args) == 0 {
+	return leaf, args, flags, len(args) > 0
+}
+
+// screenEditsNothing: the line is an edit of a saved entry with no flag, an
+// edit walked with every answer left as it is.
+func screenEditsNothing(words []string) bool {
+	leaf, _, flags, ok := screenOwnListLine(words)
+	return ok && leaf.Verb == "edit" && flags == 0
+}
+
+// screenOwnList says in words what a line does when the capability table
+// knows it only changes komando's own list (a server, service or VPN saved,
+// changed, renamed or taken off): "Saves web1 in komando's list. Nothing
+// changes on the server." "" when it does not know.
+func screenOwnList(words []string) string {
+	leaf, args, flags, ok := screenOwnListLine(words)
+	if !ok {
 		return ""
 	}
 	const tail = " in komando's list. Nothing changes on the server."
