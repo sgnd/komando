@@ -241,20 +241,31 @@ func savedNothing(st *store.State) bool {
 const screenLeftLine = "Left the menu. Nothing was run."
 
 // screenReturnLine is the line under the output of a command that was started
-// from the menu: Enter goes back to it.
-const screenReturnLine = "Enter back to the menu | Q quit"
+// from the menu: Enter goes back to it. When the command did not work and it
+// had a form, the line says Enter goes back to the form instead, with every
+// answer kept (screenReturnFormLine).
+const (
+	screenReturnLine     = "Enter back to the menu | Q quit"
+	screenReturnFormLine = "Enter back to the form | Q quit"
+)
 
 // menuReturn, after a command that was started from the menu has ended (its
 // output is on the screen), says so in one line and waits for a key: Enter
 // says the person goes back to the menu (true); Q, Esc, Ctrl-C and a closed
 // or idle terminal end the program (false). A command that was typed, or a
 // menu that was left, has no place to go back to and ends as it always did.
-func menuReturn(cl *call) bool {
+func menuReturn(cl *call, code int) bool {
 	in, file := cl.stdin.(*os.File)
-	if _, ok := cl.screenLeft.(*interactive.Place); !ok || !file {
+	place, ok := cl.screenLeft.(*interactive.Place)
+	if !ok || !file {
 		return false
 	}
-	fmt.Fprintln(promptW(cl), screenReturnLine)
+	toForm := code != 0 && place.Form != nil // it did not work: the form again, to change it and run it again
+	if toForm {
+		fmt.Fprintln(promptW(cl), screenReturnFormLine)
+	} else {
+		fmt.Fprintln(promptW(cl), screenReturnLine)
+	}
 	scr, restore, err := openScreen(in, cl.out.Err, screenMin)
 	if err != nil {
 		return false
@@ -266,6 +277,9 @@ func menuReturn(cl *call) bool {
 		case err != nil:
 			return false
 		case k.Kind == kitterm.KeyEnter:
+			if !toForm {
+				place.Form = nil // the menu, where it was
+			}
 			return true
 		case k.Kind == kitterm.KeyEsc, k.Kind == kitterm.KeyInterrupt, k.Kind == kitterm.KeyRune && (k.Rune == 'q' || k.Rune == 'Q'):
 			return false

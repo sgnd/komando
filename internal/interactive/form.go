@@ -1,6 +1,8 @@
 package interactive
 
 import (
+	"maps"
+	"slices"
 	"strings"
 
 	"github.com/sgnd/komando/internal/cli/kit/term"
@@ -120,6 +122,24 @@ func (f *Form) OpenMore() (Result, Answers) {
 	f.cur = len(f.fields) - 1
 	f.fields, f.rest = append(f.fields, f.rest...), nil
 	return f.step(1)
+}
+
+// Place is the form's answers, for FormPlace.
+func (f *Form) place(path []string) *FormPlace {
+	return &FormPlace{Path: slices.Clone(path), Text: maps.Clone(f.text), Taken: maps.Clone(f.taken)}
+}
+
+// load puts the answers of an earlier form back and opens it on its last
+// shown field, as Reopen does from the review.
+func (f *Form) load(p *FormPlace) {
+	f.text, f.taken = maps.Clone(p.Text), maps.Clone(p.Taken)
+	if f.text == nil {
+		f.text = map[string]string{}
+	}
+	if f.taken == nil {
+		f.taken = map[string]string{}
+	}
+	f.Reopen("")
 }
 
 // Text is what is typed into the field being filled.

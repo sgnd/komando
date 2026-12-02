@@ -11,6 +11,7 @@ its highlights; the sections below them give the details. Versions follow
 
 - The keyboard screen of the interactive mode puts the terminal cursor where you type: after the text of the field being asked, on the highlighted row of a list, after what you type to search, and after "Run this?" on the review. It sat at the end of the key line before, which a person looking at the cursor, a screen reader and a braille display all followed.
 - The add forms of the interactive mode print each command once, as it runs (the add was printed twice, and the test before it ran), and a path in your home folder is shown as `~/...` instead of whole.
+- After a command from the menu stops, `Enter back to the form` brings the form back with every answer kept, on its last question; before, Enter went to the menu and the answers were gone. A command that worked still says `Enter back to the menu`.
 - In the forms of the interactive mode the help paragraph goes when you start typing, and a refusal (`! type only the address...`) goes at the next key; both stayed under the question before.
 - The first screen of the interactive mode says `? help` and `Esc or Q quit` in its key line, and leaving with Esc or Q says `Left the menu. Nothing was run.` (it left without a word).
 - After a command from the menu, `Next time:` no longer repeats the line that was just reviewed and run.

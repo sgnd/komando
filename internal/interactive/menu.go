@@ -117,6 +117,18 @@ type Place struct {
 	Search    string
 	Searching bool // the search was started with / (every key is text)
 	Cur       int
+	// Form, when set, is the form of the command that was taken from here,
+	// with the answers given: Build opens it again on its last field, so a
+	// command that stopped can be changed and run again without the answers
+	// being typed again. The caller clears it to go back to the menu.
+	Form *FormPlace
+}
+
+// FormPlace is a form as the person left it: the words of its command and
+// the answers given. A secret is never an answer, so it holds none.
+type FormPlace struct {
+	Path        []string
+	Text, Taken map[string]string
 }
 
 // Place is where the person is now.
