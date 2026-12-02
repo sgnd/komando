@@ -7,6 +7,11 @@ its highlights; the sections below them give the details. Versions follow
 
 ## [Unreleased]
 
+### Fixed
+
+- An add form from the menu (or from `komando host ssh add` typed alone) can save a password again. Its commands now run on your terminal, as a typed line does, so the add asks the password itself, hidden, and keeps it in the vault: `host ssh add` and `host winrm add` with `--ask-password`, the database, cache, queue, storage, registry and VPN adds, a VPN's pre-shared key (`--ask-psk`), and the test after the add, which can now ask you to trust a server's key or type a password. Before, the add stopped with `NEEDS_PERSON` ("asks at a terminal, and there is none") and pointed at a second command. The password is still never on a command line, in the line that is printed, in the audit log or on the screen. AI agents, scripts and pipes are never asked: `--ask-password` still stops them with `NEEDS_PERSON`. The audit rows of those commands now say `asked: screen` and `confirmed: Run this?`, as this file said for 0.20.0.
+- After an add form from the menu runs, each line is printed once, when it runs (`komando test web1` no longer shows before the add has run), and one line says what happened: saved and reached, saved but not reached (with what to do next), or nothing saved. Enter back to the menu moves those lines up into the terminal's history and draws the menu on a clean window, instead of under them; scroll up to read them again.
+
 ## [0.20.0] - 2026-12-02
 
 ### Highlights

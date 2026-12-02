@@ -69,10 +69,10 @@ func promptAdd(st *store.State, cmd *cobra.Command) error {
 // on the interactive screen's review and pressed Enter there, which is the
 // yes to Run it?. It ends with fillDone and the exit code (or a cancel).
 func promptAddRun(cl *call, st *store.State, sp formSpec, a formAnswers, cmds [][]string, reviewed bool) error {
-	for _, c := range cmds {
-		fmt.Fprintln(promptW(cl), "$ komando "+screenShown(c))
-	}
-	if !reviewed { // the review showed them
+	if !reviewed { // the review showed them; each is printed again when it runs
+		for _, c := range cmds {
+			fmt.Fprintln(promptW(cl), "$ komando "+screenShown(c))
+		}
 		for _, n := range formNotes(st, sp, a) {
 			promptProblem(cl, n)
 		}
@@ -99,21 +99,56 @@ func promptAddRun(cl *call, st *store.State, sp formSpec, a formAnswers, cmds []
 			_, _ = pickRunOne(cl, self, formDry(cmds))
 		}
 	}
-	code, reason, err := formRunSpec(cl, self, st, sp, a, cmds)
+	code, checkFailed, err := formRunSpec(cl, self, st, sp, a, cmds)
 	if err != nil {
 		return err
 	}
-	if rm := formRemoveCmd(cmds); code != 0 && reason != "" && rm != nil {
-		path, name := rm[0]+" "+rm[1], rm[3]
-		fmt.Fprintf(promptW(cl), "\n%s did not answer: %s\nIt stays in your list. What next:\n", name, reason)
+	if rm := formRemoveCmd(cmds); rm != nil {
+		promptAddResult(cl, rm, cmds[len(cmds)-1], code, checkFailed)
+	}
+	return fillDone{code: code}
+}
+
+// promptAddResult says in words what an add form's lines left, after their
+// own output: whether the name is in the list now (read from the store, not
+// guessed from the exit code), whether the check after the add worked, and,
+// when it did not, what to do next. rm is the remove of the one name the
+// lines added (formRemoveCmd), last the last line that was to run.
+func promptAddResult(cl *call, rm, last []string, code int, checkFailed bool) {
+	path, name := rm[0]+" "+rm[1], rm[3]
+	w := promptW(cl)
+	saved := false
+	if st, err := loadState(); err == nil {
+		switch {
+		case rm[0] == "host":
+			saved = st.Hosts[name] != nil
+		case rm[0] == "vpn":
+			saved = st.Vpns[name] != nil
+		default:
+			saved = st.Conns[name] != nil
+		}
+	}
+	switch {
+	case !saved && code != 0:
+		fmt.Fprintf(w, "\nNothing was saved: %s is not in your list.\n", name)
+	case !saved:
+	case code == 0 && formIsCheck(last) && last[0] == "test":
+		fmt.Fprintf(w, "\nSaved: %s is in your list, and komando logged in to it.\n", name)
+	case code == 0 && formIsCheck(last):
+		fmt.Fprintf(w, "\nSaved: %s is in your list, and it is connected.\n", name)
+	case code == 0:
+		fmt.Fprintf(w, "\nSaved: %s is in your list.\n", name)
+	case checkFailed:
+		fmt.Fprintf(w, "\n%s is in your list, but komando could not reach it or log in. The lines above say why. What next:\n", name)
 		for _, l := range [][2]string{
 			{"komando " + path + " edit " + name, "change how komando reaches it"},
 			{"komando test " + name, "test it again"},
-			{"komando " + rm[0] + " " + rm[1] + " remove " + name, "take it out of your list"}} {
-			fmt.Fprintf(promptW(cl), "  %-*s  %s\n", len("komando "+path+" edit "+name), l[0], l[1])
+			{"komando " + path + " remove " + name, "take it out of your list"}} {
+			fmt.Fprintf(w, "  %-*s  %s\n", len("komando "+path+" edit "+name), l[0], l[1])
 		}
+	default:
+		fmt.Fprintf(w, "\n%s is in your list; a step after the add stopped. The lines above say why.\n", name)
 	}
-	return fillDone{code: code}
 }
 
 // promptAddKind asks what to add when the command offers more than one
