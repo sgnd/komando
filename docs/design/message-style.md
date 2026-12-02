@@ -158,7 +158,7 @@ files`, `stops every copy of deploy/api`. Policy and classifier reasons
 follow the same shape (they are also `policy list` text). [test: PTY test
 per tier; risk rows and rule reasons start with a verb in -s]
 
-- T2: `web1 (protected): this command changes it. Continue? [y/N]`
+- T2: ``web1 (protected): about to run `komando ...`. Continue? [y/N]``
 - T3: `This <reason>. Type <answer> to continue:`
 - T3s: `This turns off a komando safety check: <what>. Continue? [y/N]`
 - policy hit at a terminal: `Blocked by policy: <rule>.` (S-7.9)

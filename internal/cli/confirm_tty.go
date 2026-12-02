@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+
+	"github.com/sgnd/komando/internal/out"
 )
 
 // What a person answers at the terminal: never in CI, and every yes noted
@@ -51,6 +53,6 @@ func confirmProtected(cl *call, names []string) bool {
 		return true
 	}
 	cl.askedAbout = names
-	it := map[bool]string{true: "it", false: "them"}[len(names) == 1]
-	return confirmYes(cl, fmt.Sprintf("%s (protected): this command changes %s. Continue?", strings.Join(names, ", "), it))
+	// exactly what will run, masked as the review masks it
+	return confirmYes(cl, fmt.Sprintf("%s (protected): about to run `%s`. Continue?", strings.Join(names, ", "), out.MaskSecrets(commandLine(cl))))
 }
