@@ -650,23 +650,32 @@ func suScript(args []string) (script string, params []string, ok bool) {
 	return script, params, ok
 }
 
-var paramRe = regexp.MustCompile(`\$(\{([0-9]+|[@*])\}|[0-9@*])`)
+var paramRe = regexp.MustCompile(`"\$(@|\{@\})"|\$(\{([0-9]+|[@*])\}|[0-9@*])`)
 
 // FillParams puts the arguments a script gets ($0, $1, ${2}, $@, $*) into
-// its text, for checking it as it runs. A missing one is empty. Text that
-// grows past the reading budget of the script and its arguments is
+// its text, for checking it as it runs. A missing one is empty. "$@" is
+// one single-quoted word per argument, as sh makes it. Text that grows
+// past the reading budget of the script and its arguments is
 // unreadableMark: the readers refuse it, and it is not built first.
 func FillParams(script string, params []string) string {
-	all := ""
+	all, each := "", ""
 	if len(params) > 1 {
 		all = strings.Join(params[1:], " ")
+		q := make([]string, len(params)-1)
+		for i, p := range params[1:] {
+			q[i] = "'" + strings.ReplaceAll(p, "'", `'"'"'`) + "'"
+		}
+		each = strings.Join(q, " ")
 	}
 	size, limit := len(script), readBudget(len(script)+len(strings.Join(params, " ")))
 	filled := paramRe.ReplaceAllStringFunc(script, func(m string) string {
 		if size > limit {
 			return ""
 		}
-		v := param(m, params, all)
+		v := each // "$@"
+		if !strings.HasPrefix(m, `"`) {
+			v = param(m, params, all)
+		}
 		if size += len(v) - len(m); size > limit {
 			return ""
 		}

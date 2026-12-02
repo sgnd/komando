@@ -51,6 +51,10 @@ func TestClusterExecPolicyReadsTheArgv(t *testing.T) {
 			t.Errorf("sh -c %q: a script is told the flag: %q", c.script, e.Hint)
 		}
 	}
+	// "$@" hands the script one word per argument
+	if _, e := cliRun(t, "cluster", "kubernetes", "exec", "prod", "pod-a", "--", "sh", "-c", `"$@"`, "sh", "rm", "/app/data.db"); e == nil || !strings.Contains(e.Message, "rm-files") {
+		t.Errorf(`sh -c '"$@"' sh rm ...: %+v, want POLICY_BLOCKED by rm-files`, e)
+	}
 	// an AI agent is told to ask the person, who answers in the window
 	asAgent(t, false, false)
 	_, e := cliRun(t, "cluster", "kubernetes", "exec", "prod", "pod-a", "--", "sh", "-c", argvCases[0].script)
@@ -177,4 +181,18 @@ func tokenTexts(toks []policy.Token) []string {
 		s[i] = t.Text
 	}
 	return s
+}
+
+// The dry run shows the command as the pod gets it.
+func TestClusterExecDryRunShowsTheArgv(t *testing.T) {
+	invHome(t)
+	l := newLabCluster(t)
+	mustRun(t, "import", "kubeconfig", l.kubeconfigFile(t, "    token: test-token-abcdef"))
+	d, e := cliRun(t, "--dry-run", "cluster", "kubernetes", "exec", "prod", "pod-a", "--read-only", "--", "grep", "-c", "a b", "/app/notes.txt")
+	if e != nil {
+		t.Fatalf("%+v", e)
+	}
+	if got := d["would_run"]; got != "exec pod-a -- grep -c 'a b' /app/notes.txt" {
+		t.Errorf("would_run = %q", got)
+	}
 }

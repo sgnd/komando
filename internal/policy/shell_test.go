@@ -1,6 +1,7 @@
 package policy
 
 import (
+	"slices"
 	"testing"
 )
 
@@ -61,5 +62,34 @@ func TestLexFailedWinsOverEarlierReason(t *testing.T) {
 	}
 	if hits := Check(cmd, nil); len(hits) != 1 || hits[0].ID != checkFailedID {
 		t.Errorf("Check(%q) = %v, want one %s hit", cmd, hits, checkFailedID)
+	}
+}
+
+// "$@" gives the script one word per argument, as sh does: the words
+// after the script are read as the command they make.
+func TestQuotedAtIsOneWordPerArgument(t *testing.T) {
+	for _, c := range []string{
+		`sh -c '"$@"' sh rm /app/data.db`,
+		`sh -c '"${@}"' sh rm /app/data.db`,
+		`sh -c 'exec "$@"' sh rm '/app/my data.db'`,
+	} {
+		if !slices.ContainsFunc(Check(c, nil), func(r Rule) bool { return r.ID == "rm-files" }) {
+			t.Errorf("%s: rm-files not hit (%v)", c, Check(c, nil))
+		}
+	}
+	for script, want := range map[string]string{
+		`"$@"`:       `'rm' '/app/my data.db'`,
+		`x "${@}" y`: `x 'rm' '/app/my data.db' y`,
+		`"$*"`:       `"rm /app/my data.db"`,
+		`echo "$1"`:  `echo "rm"`,
+		`"$@" "$@"`:  `'rm' '/app/my data.db' 'rm' '/app/my data.db'`,
+		`it's "$@"`:  `it's 'rm' '/app/my data.db'`,
+	} {
+		if got := FillParams(script, []string{"sh", "rm", "/app/my data.db"}); got != want {
+			t.Errorf("FillParams(%q) = %q, want %q", script, got, want)
+		}
+	}
+	if got := FillParams(`a "$@" b`, []string{"sh"}); got != `a  b` {
+		t.Errorf("no arguments: %q", got)
 	}
 }
