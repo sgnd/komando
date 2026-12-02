@@ -124,10 +124,11 @@ func TestAddResultKnowsASavedVpn(t *testing.T) {
 	saved := tcl.out.Err
 	tcl.out.Err = &stderr
 	defer func() { tcl.out.Err = saved }()
-	if !promptAddResult(tcl, []string{"vpn", "socks", "remove", "lab"}, []string{"vpn", "socks", "add", "lab"}, 0, false) {
+	add := []string{"vpn", "socks", "add", "lab"}
+	if !promptAddResult(tcl, [][]string{add}, formRan{ok: [][]string{add}}) {
 		t.Errorf("a saved VPN is not in the list:\n%s", stderr.String())
 	}
-	if !promptAddResult(tcl, []string{"vpn", "socks", "remove", "lab"}, []string{"test", "lab"}, 4, true) || strings.Contains(stderr.String(), "Nothing was saved") {
+	if !promptAddResult(tcl, [][]string{add, {"test", "lab"}}, formRan{code: 4, check: true, ok: [][]string{add}}) || strings.Contains(stderr.String(), "Nothing was saved") {
 		t.Errorf("a saved VPN that did not answer:\n%s", stderr.String())
 	}
 }

@@ -472,7 +472,8 @@ func TestFormRunAllStopsWhenTheImportResultIsUnread(t *testing.T) {
 			defer func() { tcl.out.W, tcl.out.Err = savedOut, savedErr }()
 			a := formAnswers{"protected": "yes"}
 			cmds := [][]string{{"import", "kubeconfig", "/f"}, {"test", "prod-2"}}
-			code, _, err := formRunAll(tcl, self, cmds, func(names []string) [][]string { return kubeconfigAfter(a, names) })
+			ran, err := formRunAll(tcl, self, cmds, func(names []string) [][]string { return kubeconfigAfter(a, names) })
+			code := ran.code
 			if err != nil || code == 0 {
 				t.Errorf("code %d, err %v: want a non-zero code", code, err)
 			}
@@ -505,7 +506,8 @@ func TestFormRunAllProtectsTheNamesTheImportPrinted(t *testing.T) {
 	defer func() { tcl.out.W, tcl.out.Err = savedOut, savedErr }()
 	a := formAnswers{"protected": "yes"}
 	cmds := [][]string{{"import", "kubeconfig", "/f"}, {"test", "prod-2"}}
-	code, _, err := formRunAll(tcl, self, cmds, func(names []string) [][]string { return kubeconfigAfter(a, names) })
+	ran, err := formRunAll(tcl, self, cmds, func(names []string) [][]string { return kubeconfigAfter(a, names) })
+	code := ran.code
 	if err != nil || code != 0 {
 		t.Fatalf("code %d, err %v", code, err)
 	}
@@ -566,7 +568,8 @@ func TestFormRunSpecHandsTheSpecsStepToTheRunner(t *testing.T) {
 	tcl.out.W, tcl.out.Err = &stdout, &stderr
 	defer func() { tcl.out.W, tcl.out.Err = savedOut, savedErr }()
 	cmds := [][]string{{"import", "kubeconfig", "/f"}, {"test", "prod-2"}}
-	code, _, err := formRunSpec(tcl, self, st, kubeconfigForm(nil), formAnswers{"protected": "yes"}, cmds)
+	ran, err := formRunSpec(tcl, self, st, kubeconfigForm(nil), formAnswers{"protected": "yes"}, cmds)
+	code := ran.code
 	if err != nil || code != 0 {
 		t.Fatalf("code %d, err %v", code, err)
 	}
@@ -592,7 +595,8 @@ func TestFormRunAllNamesTheClustersLeftOpen(t *testing.T) {
 	defer func() { tcl.out.W, tcl.out.Err = savedOut, savedErr }()
 	a := formAnswers{"protected": "yes"}
 	cmds := [][]string{{"import", "kubeconfig", "/f"}, {"test", "prod-2"}}
-	code, _, err := formRunAll(tcl, self, cmds, func(names []string) [][]string { return kubeconfigAfter(a, names) })
+	ran, err := formRunAll(tcl, self, cmds, func(names []string) [][]string { return kubeconfigAfter(a, names) })
+	code := ran.code
 	if err != nil || code == 0 {
 		t.Fatalf("a failed protect edit must stop non-zero: code %d, err %v", code, err)
 	}

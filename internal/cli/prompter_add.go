@@ -99,29 +99,36 @@ func promptAddRun(cl *call, st *store.State, sp formSpec, a formAnswers, cmds []
 			_, _ = pickRunOne(cl, self, formDry(cmds))
 		}
 	}
-	code, checkFailed, err := formRunSpec(cl, self, st, sp, a, cmds)
+	r, err := formRunSpec(cl, self, st, sp, a, cmds)
 	if err != nil {
 		return err
 	}
-	if rm := formRemoveCmd(cmds); rm != nil {
-		// saved: the way back is the menu, not the form, which would refuse
-		// the name now taken; the lines above say what to do next (F6)
-		if saved := promptAddResult(cl, rm, cmds[len(cmds)-1], code, checkFailed); saved {
-			screenBackToMenu(cl)
-		}
+	// something kept: the way back is the menu, not the form, which would
+	// refuse the name now taken or store and import again (F6)
+	if kept := promptAddResult(cl, cmds, r); kept {
+		screenBackToMenu(cl)
 	}
-	return fillDone{code: code}
+	return fillDone{code: r.code}
 }
 
 // promptAddResult says in words what an add form's lines left, after their
-// own output: whether the name is in the list now (read from the store, not
+// own output, and says whether anything is kept. With one name to add
+// (formRemoveCmd): whether it is in the list now (read from the store, not
 // guessed from the exit code), whether the check after the add worked, and,
-// when it did not, what to do next. rm is the remove of the one name the
-// lines added (formRemoveCmd), last the last line that was to run. It says
-// whether the name is in the list.
-func promptAddResult(cl *call, rm, last []string, code int, checkFailed bool) bool {
-	path, name := rm[0]+" "+rm[1], rm[3]
+// when it did not, what to do next. When the form stopped before its end,
+// also what the lines that ran kept (formKept): a saved password, what an
+// import brought in. "Nothing was saved" only when nothing is.
+func promptAddResult(cl *call, cmds [][]string, r formRan) bool {
 	w := promptW(cl)
+	kept := formKept(r.ok)
+	rm := formRemoveCmd(cmds)
+	if rm == nil {
+		for _, k := range kept {
+			fmt.Fprintf(w, "\n%s\n", k)
+		}
+		return r.code != 0 && len(kept) > 0
+	}
+	path, name, last := rm[0]+" "+rm[1], rm[3], cmds[len(cmds)-1]
 	saved := false
 	if st, err := loadState(); err == nil {
 		switch {
@@ -134,16 +141,22 @@ func promptAddResult(cl *call, rm, last []string, code int, checkFailed bool) bo
 		}
 	}
 	switch {
-	case !saved && code != 0:
+	case !saved && r.code != 0 && len(kept) > 0:
+		fmt.Fprintf(w, "\n%s is not in your list.\n", name)
+		for _, k := range kept {
+			fmt.Fprintln(w, k)
+		}
+		return true
+	case !saved && r.code != 0:
 		fmt.Fprintf(w, "\nNothing was saved: %s is not in your list.\n", name)
 	case !saved:
-	case code == 0 && formIsCheck(last) && last[0] == "test":
+	case r.code == 0 && formIsCheck(last) && last[0] == "test":
 		fmt.Fprintf(w, "\nSaved: %s is in your list, and komando logged in to it.\n", name)
-	case code == 0 && formIsCheck(last):
+	case r.code == 0 && formIsCheck(last):
 		fmt.Fprintf(w, "\nSaved: %s is in your list, and it is connected.\n", name)
-	case code == 0:
+	case r.code == 0:
 		fmt.Fprintf(w, "\nSaved: %s is in your list.\n", name)
-	case checkFailed:
+	case r.check:
 		fmt.Fprintf(w, "\n%s is in your list, but komando could not reach it or log in. The lines above say why. What next:\n", name)
 		next := [][2]string{
 			{"komando " + path + " edit " + name, "change how komando reaches it"},
@@ -160,6 +173,22 @@ func promptAddResult(cl *call, rm, last []string, code int, checkFailed bool) bo
 		fmt.Fprintf(w, "\n%s is in your list; a step after the add stopped. The lines above say why.\n", name)
 	}
 	return saved
+}
+
+// formKept says, one sentence each, what the lines of a form that ran kept
+// apart from the entry it adds: a password saved before the add (the
+// Tailscale auth key), what an import brought in.
+func formKept(ran [][]string) []string {
+	var kept []string
+	for _, c := range ran {
+		switch {
+		case len(c) == 4 && c[0] == "credential" && c[1] == "password" && c[2] == "add":
+			kept = append(kept, fmt.Sprintf("The password %[1]s is saved in komando's vault: use it again with --credential %[1]s, or take it out with `komando credential password remove %[1]s`.", c[3]))
+		case len(c) > 0 && c[0] == "import":
+			kept = append(kept, "What `komando "+screenShown(c)+"` brought in is kept: `komando list` shows it.")
+		}
+	}
+	return kept
 }
 
 // promptAddKind asks what to add when the command offers more than one

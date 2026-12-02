@@ -18,22 +18,32 @@ import (
 
 // formRunSpec runs the commands the form built for sp, with the spec's own
 // step for what an import returned (protecting a cluster it added).
-func formRunSpec(cl *call, self string, st *store.State, sp formSpec, a formAnswers, cmds [][]string) (int, bool, error) {
+func formRunSpec(cl *call, self string, st *store.State, sp formSpec, a formAnswers, cmds [][]string) (formRan, error) {
 	return formRunAll(cl, self, cmds, func(imported []string) [][]string { return formAfter(st, sp, a, imported) })
 }
 
-// formRunAll runs the commands here, each shown first, until one fails:
-// its exit code and whether the one that failed is the check after an add
-// (test, login, vpn KIND start). Each runs on the person's terminal, stdin
+// formRan is what formRunAll did: the exit code of the line that stopped it
+// (0 when every line ran), whether that line is the check after an add
+// (test, login, vpn KIND start), and the lines that ran with exit 0, in
+// order: what they made is kept even when a later line failed.
+type formRan struct {
+	code  int
+	check bool
+	ok    [][]string
+}
+
+// formRunAll runs the commands here, each shown first as the review showed
+// it (screenShown), until one fails (formRan). Each runs on the person's terminal, stdin
 // and stderr both, as a typed line does: a command that asks a person (a
 // password with --ask-password, a key to trust, a yes) asks there, hidden
 // where it is a secret. An import runs with its result read, not shown as
 // JSON: its text is printed as the import prints it, and after returns the
 // commands to run next for the names it returned (nil: none).
-func formRunAll(cl *call, self string, cmds [][]string, after func(imported []string) [][]string) (int, bool, error) {
+func formRunAll(cl *call, self string, cmds [][]string, after func(imported []string) [][]string) (formRan, error) {
+	var r formRan
 	for i := 0; i < len(cmds); i++ {
 		c := cmds[i]
-		fmt.Fprintf(cl.out.Err, "$ komando %s\n", pickCommandLineHome(c))
+		fmt.Fprintf(cl.out.Err, "$ komando %s\n", screenShown(c))
 		var got bytes.Buffer
 		imp := c[0] == "import" && after != nil
 		x := pickCommand(cl, self, c)
@@ -50,7 +60,8 @@ func formRunAll(cl *call, self string, cmds [][]string, after func(imported []st
 				fmt.Fprintf(cl.out.Err, "%s\n", cmp.Or(strings.TrimSpace(e.Message+" "+e.Hint), e.Code))
 				formSayImportUnread(cl, after)
 				if err == nil && code == 0 {
-					return out.ExitError, false, nil
+					r.code, r.ok = out.ExitError, append(r.ok, c) // it ran: what it brought in stays
+					return r, nil
 				}
 			case ok && res.Action == "added":
 				fmt.Fprint(cl.out.W, res.Text())
@@ -60,22 +71,25 @@ func formRunAll(cl *call, self string, cmds [][]string, after func(imported []st
 				_, _ = cl.out.W.Write(got.Bytes())
 				if err == nil && code == 0 {
 					formSayImportUnread(cl, after)
-					return out.ExitError, false, nil
+					r.code, r.ok = out.ExitError, append(r.ok, c)
+					return r, nil
 				}
 			}
 		}
-		if err != nil || code == 0 {
-			if err != nil {
-				return 0, false, err
-			}
+		if err != nil {
+			return r, err
+		}
+		if code == 0 {
+			r.ok = append(r.ok, c)
 			continue
 		}
 		if left := formUnprotected(cmds[i:]); left != "" {
 			fmt.Fprintln(cl.out.Err, left)
 		}
-		return code, i == len(cmds)-1 && i > 0 && formIsCheck(c), nil
+		r.code, r.check = code, i == len(cmds)-1 && i > 0 && formIsCheck(c)
+		return r, nil
 	}
-	return 0, false, nil
+	return r, nil
 }
 
 // formImportUnread is what the form says when it cannot read what an import
