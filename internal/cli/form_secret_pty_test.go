@@ -415,9 +415,8 @@ func TestProtectedQuestionShowsTheCommand(t *testing.T) {
 	p.answer("Continue? [y/N] ", "n\r")
 	p.exit()
 	s := p.shown()
-	q := s[:strings.Index(s, "Continue? [y/N]")]
-	if !strings.Contains(q, "komando host ssh exec web1 -- uptime") {
-		t.Errorf("the protected question does not show what will run:\n%s", s)
+	if !strings.Contains(s, "web1 (protected): about to run `komando host ssh exec web1 -- uptime`, which can change it. Continue? [y/N]") {
+		t.Errorf("the protected question does not show what will run, on which server and why it asks:\n%s", s)
 	}
 	if strings.Contains(strings.ToLower(s), "in a terminal") {
 		t.Errorf("a person at a terminal is told to run it again in a terminal:\n%s", s)

@@ -27,7 +27,7 @@ its highlights; the sections below them give the details. Versions follow
 - The terminal cursor sits where you type: after the text of the field, on the highlighted row of a list, after what you search, after "Run this?". It sat at the end of the key line, which a screen reader and a braille display followed.
 - The review says one true thing about the line: a query without `--write` only reads, an add that asks a password says it asks next, hidden, at this terminal, an edit with every answer left as it is says nothing changes, a command you typed after `--` says what runs where and that komando cannot tell whether it changes something, and a change on a protected server names it and says komando asks you to confirm.
 - An edit from the menu with every answer left as it is runs nothing: it says `Nothing was changed: every answer was left as it is.` instead of showing the edit's error.
-- The question for a protected target shows exactly what will run (``web1 (protected): about to run `komando host ssh exec web1 -- uptime`. Continue? [y/N]``), and after you answer no you are no longer told to run it again in a terminal.
+- The question for a protected target shows exactly what will run (``web1 (protected): about to run `komando host ssh exec web1 -- uptime`, which can change it. Continue? [y/N]``), and after you answer no you are no longer told to run it again in a terminal.
 - The menu opens in a window 40 columns wide (it needed 60), and a smaller window says so before the plain help.
 - In a form the help paragraph goes when you start typing, and a refusal goes at the next key.
 - The first screen says `? help` and `Esc or Q quit`, and leaving with Esc or Q says `Left the menu. Nothing was run.`

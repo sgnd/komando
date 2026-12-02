@@ -357,7 +357,7 @@ Next time: komando host ssh show web1
   change asks `Run it? [y/N, d = --dry-run first]` (Enter is No; `d` shows
   what it would do and asks again). One that deletes for good asks you to
   type the name of what goes (or how many). A protected target asks its
-  usual ``web1 (protected): about to run `komando ...`. Continue? [y/N]`` instead.
+  usual ``web1 (protected): about to run `komando ...`, which can change it. Continue? [y/N]`` instead.
 - `komando host ssh add` (or `vpn KIND add`, `database KIND add`, `cache redis add`,
   `queue kafka add`, `storage s3 add`, `cluster kubernetes add`, `registry oci add`) typed alone
   asks that kind's own questions: which kind, a name, the address or the

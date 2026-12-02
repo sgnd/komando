@@ -53,6 +53,7 @@ func confirmProtected(cl *call, names []string) bool {
 		return true
 	}
 	cl.askedAbout = names
-	// exactly what will run, masked as the review masks it
-	return confirmYes(cl, fmt.Sprintf("%s (protected): about to run `%s`. Continue?", strings.Join(names, ", "), out.MaskSecrets(commandLine(cl))))
+	// exactly what will run, masked as the review masks it, and why it asks
+	it := map[bool]string{true: "it", false: "them"}[len(names) == 1]
+	return confirmYes(cl, fmt.Sprintf("%s (protected): about to run `%s`, which can change %s. Continue?", strings.Join(names, ", "), out.MaskSecrets(commandLine(cl)), it))
 }
