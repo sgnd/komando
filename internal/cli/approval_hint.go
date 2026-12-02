@@ -61,7 +61,12 @@ func beforeDash(args []string) string {
 
 // secretFlag reports whether the value of the flag name may be a secret:
 // the hint never repeats a line with one of them.
+// It is the one list of komando's own secret flags: approvalLine hides
+// their values too. A NAME-ref flag holds a reference, not a secret.
 func secretFlag(name string) bool {
+	if strings.HasSuffix(name, "-ref") {
+		return false
+	}
 	return strings.Contains(name, "pass") || strings.Contains(name, "token") || strings.Contains(name, "secret") ||
 		slices.Contains([]string{"content", "value", "env", "old", "new", "header", "data", "body"}, name)
 }

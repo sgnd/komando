@@ -4,6 +4,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -14,6 +15,8 @@ import (
 	"time"
 	"unicode"
 	"unicode/utf8"
+
+	"github.com/spf13/cobra"
 
 	"github.com/sgnd/komando/internal/engine"
 
@@ -566,16 +569,133 @@ func windowLine(cl *call) string {
 	return commandLineOf(args)
 }
 
-// approvalLine is every command line a person reads before a run: the
-// protected question, the menu's line and its review, and a form's
-// "$ komando" lines (TestApprovalLinesHaveOneBuilder). Each word is shown
-// as out.ShownWords shows it, see first: a hidden value never takes a
-// blank, a quote, a shell operator or a line break with it, so what runs
-// stays on the line. Then quote writes the words as a line, and nothing
-// masks that line again. A line that is stored or sent away (the audit
-// line, logs, JSON) is masked to hide first instead.
+// approvalLine is every command line of komando a person reads before a
+// run: the protected question, the menu's line and its review, and a
+// form's "$ komando" lines (TestApprovalLinesHaveOneBuilder). It shows
+// the line as it runs: only the values of komando's own secret flags
+// (ownSecretsHidden) are hidden, the remote command after -- is shown
+// whole, and a word with a tab, a line break or another character that
+// does not show is written as $'...' (shownQuoted). What komando stores
+// or sends away (the audit log, JSON) is masked to hide first instead.
 func approvalLine(words []string, quote func([]string) string) string {
-	return quote(out.ShownWords(words))
+	return shownQuoted(ownSecretsHidden(words), quote)
+}
+
+// remoteLineShown is approvalLine for the words of a remote command only
+// (the review's "This runs"): nothing in them is hidden.
+func remoteLineShown(words []string, quote func([]string) string) string {
+	return shownQuoted(words, quote)
+}
+
+// shownQuoted is quote(words), with each word that needsEscapes written as
+// $'...' (ansiQuote), whatever quote does: a tab or a line break is never
+// dropped, and words never run together. Nothing changes the line after.
+func shownQuoted(words []string, quote func([]string) string) string {
+	tag := "KOMANDOWORD"
+	for slices.ContainsFunc(words, func(w string) bool { return strings.Contains(w, tag) }) {
+		tag += "Q"
+	}
+	ws, pairs := slices.Clone(words), []string{}
+	for i, w := range ws {
+		if needsEscapes(w) {
+			ws[i] = fmt.Sprintf("%s%dZ", tag, i) // a bare word in every quoting
+			pairs = append(pairs, ws[i], ansiQuote(w))
+		}
+	}
+	return strings.NewReplacer(pairs...).Replace(quote(ws))
+}
+
+// ownSecretsHidden is the words of a komando command line with the values
+// of komando's own flags that secretFlag names hidden, read from the
+// command's parsed flags, and the password of a URL argument hidden
+// (urlPasswordHidden). Words after -- are the remote command: as typed.
+func ownSecretsHidden(words []string) []string {
+	c, _, _ := lineWords(words)
+	if c == nil {
+		return words
+	}
+	return hideOwnSecrets(c, words)
+}
+
+// hideOwnSecrets is ownSecretsHidden for the command c.
+func hideOwnSecrets(c *cobra.Command, words []string) []string {
+	shown := slices.Clone(words)
+	for i := 0; i < len(shown); i++ {
+		w := shown[i]
+		if w == "--" {
+			break
+		}
+		if !strings.HasPrefix(w, "-") || w == "-" {
+			shown[i] = urlPasswordHidden(w)
+			continue
+		}
+		name, val, hasVal := strings.Cut(strings.TrimLeft(w, "-"), "=")
+		f := c.Flags().Lookup(name)
+		if f == nil {
+			f = c.InheritedFlags().Lookup(name)
+		}
+		if f == nil && !strings.HasPrefix(w, "--") && len(name) == 1 {
+			f = c.Flags().ShorthandLookup(name)
+		}
+		switch {
+		case f == nil || f.Value.Type() == "bool" || !secretFlag(f.Name):
+		case hasVal:
+			shown[i] = w[:len(w)-len(val)] + secretValueHidden(f.Name, val)
+		case i+1 < len(shown) && shown[i+1] != "--":
+			shown[i+1] = secretValueHidden(f.Name, shown[i+1])
+			i++
+		}
+	}
+	return shown
+}
+
+// secretValueHidden is the value v of komando's secret flag name as a line
+// shows it: a credential: reference as it is, the variable's name of an
+// --env NAME=value and the header's name of a --header kept.
+func secretValueHidden(name, v string) string {
+	ref := func(x string) bool { return strings.HasPrefix(x, "credential:") }
+	switch k, val, ok := strings.Cut(v, "="); {
+	case ref(v):
+		return v
+	case name == "env" && ok:
+		if ref(val) {
+			return v
+		}
+		return k + "=" + out.Hidden
+	case name == "env":
+		return v // --env NAME passes this computer's value on
+	}
+	if k, _, ok := strings.Cut(v, ":"); name == "header" && ok {
+		return k + ": " + out.Hidden
+	}
+	return out.Hidden
+}
+
+// urlPasswordHidden is w with the password of a URL hidden, read with the
+// URL parser: a word that is no URL with a password is shown as typed.
+func urlPasswordHidden(w string) string {
+	u, err := url.Parse(w)
+	if err != nil || u.User == nil || u.Host == "" {
+		return w
+	}
+	if _, ok := u.User.Password(); !ok {
+		return w
+	}
+	s := strings.Index(w, "://")
+	if s < 0 {
+		return w
+	}
+	rest := w[s+3:]
+	end := strings.IndexAny(rest, "/?#")
+	if end < 0 {
+		end = len(rest)
+	}
+	at := strings.LastIndex(rest[:end], "@")
+	colon := strings.Index(rest[:max(at, 0)], ":")
+	if at < 0 || colon < 0 {
+		return w
+	}
+	return w[:s+3] + rest[:colon+1] + out.Hidden + rest[at:]
 }
 
 // commandLineOf is commandLine for args.

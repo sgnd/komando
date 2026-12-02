@@ -4,7 +4,6 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/sgnd/komando/internal/cli/kit/term"
 	"github.com/sgnd/komando/internal/store"
 )
 
@@ -204,5 +203,5 @@ func screenRemoteRun(words []string) string {
 	if strings.Contains(" "+c.CommandPath()+" ", " cluster ") {
 		quote = argvLine // a pod's or a cluster's command runs as these words
 	}
-	return "This runs `" + term.CleanText(approvalLine(words[i+1:], quote)) + "` on " + pos[0] + "; komando cannot tell whether that changes something."
+	return "This runs `" + remoteLineShown(words[i+1:], quote) + "` on " + pos[0] + "; komando cannot tell whether that changes something."
 }

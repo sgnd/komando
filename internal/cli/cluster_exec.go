@@ -52,10 +52,14 @@ interactive shell use ` + "`komando cluster kubernetes shell NAME POD`" + `.`,
 			if t.host != nil {
 				return out.Usage("on Swarm, run it in the container with `komando host ssh exec NODE -- docker exec -i CONTAINER ...` on the node that runs the task (`komando cluster swarm raw NAME -- service ps NAME` shows it)")
 			}
-			// the policy reads the words the pod gets (argvLine); the dry run's
-			// JSON and the audit line, stored or sent away, show them masked
-			// to hide first
+			// the policy reads the words the pod gets (argvLine); the audit
+			// line and JSON, stored or sent away, show them masked to hide
+			// first; a text dry run, read before the real run, shows them all
 			shown := argvLine(out.MaskWords(args[2:]))
+			dry := shown
+			if cl.out.Format == "text" {
+				dry = remoteLineShown(args[2:], argvLine)
+			}
 			if err := Guard(cl, st, nil, argvLine(args[2:]), false); err != nil {
 				return err
 			}
@@ -71,7 +75,7 @@ interactive shell use ` + "`komando cluster kubernetes shell NAME POD`" + `.`,
 					return err
 				}
 				cl.out.Print("cluster.exec", map[string]any{"conn": t.conn.Name, "pod": args[1], "container": container,
-					"command": args[2:], "would_run": "exec " + args[1] + " -- " + shown}, nil)
+					"command": args[2:], "would_run": "exec " + args[1] + " -- " + dry}, nil)
 				return nil
 			}
 			k, done, err := kubeClient(cl, cmd.Context(), st, t.conn)

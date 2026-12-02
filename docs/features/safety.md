@@ -766,10 +766,10 @@ More limits:
 - Masking is a best effort: a secret under an unusual name, or shorter
   than the text around it, can still slip through. Values shorter than 6
   characters are not hidden.
-- A command line komando shows before it runs (the question about a
-  protected server, the menu's review, a form's `$ komando` line) never
-  hides a blank, a quote, a shell operator or a line break, so what runs
-  stays visible; part of a secret typed into the command can show there.
+- komando shows the whole command before you approve it, including any
+  secret you typed into it, and hides secrets in what it stores. Only the
+  values of komando's own secret flags (`--env`, `--header`) and the
+  password in a URL komando reads are hidden on that line.
 - Personal data hiding is a best effort too: a phone number written
   without `+`, or personal data in an image or a binary file, is not
   found. Hide whole columns where it matters.

@@ -87,7 +87,7 @@ func auditRecord(cl *call, st *store.State, command, event string, hosts []strin
 	}
 	if c := cl; len(c.ttyYes) > 0 || cl.promptConfirmed != "" {
 		rec["confirm"] = "tty" // a person said yes at the terminal
-		rec["confirmed"] = append(slices.Clone(c.ttyYes), slices.DeleteFunc([]string{cl.promptConfirmed}, func(s string) bool { return s == "" })...)
+		rec["confirmed"] = confirmedForAudit(c)
 	}
 	if how := askedHow(cl); how != "" {
 		rec["asked"] = how // how the line was built: the menu, or the line questions
