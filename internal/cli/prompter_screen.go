@@ -616,11 +616,14 @@ func screenOwnList(words []string) string {
 		return ""
 	}
 	var args []string
+	flags := 0
 	for _, w := range words[n:] {
 		if w == "--" {
 			break
 		}
-		if !strings.HasPrefix(w, "-") {
+		if strings.HasPrefix(w, "-") {
+			flags++
+		} else {
 			args = append(args, w)
 		}
 	}
@@ -632,6 +635,9 @@ func screenOwnList(words []string) string {
 	case "add":
 		return "Saves " + args[0] + tail
 	case "edit":
+		if flags == 0 { // walked with Enter alone: an edit changes only what was picked
+			return "Nothing changes: every answer was left as it is."
+		}
 		return "Changes " + args[0] + tail
 	case "rename":
 		if len(args) > 1 {
