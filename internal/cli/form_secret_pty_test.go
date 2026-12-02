@@ -321,14 +321,26 @@ func TestScreenAddBackToTheFormKeepsNoSecret(t *testing.T) {
 	p.answer("Password for web1 (it stays hidden): ", formSecret+"\r")
 	p.waitFor(screenReturnFormLine)
 	before := len(p.shown())
-	p.key("\r")
-	p.waitFor("Run this?") // the form again, every answer kept, at its review
-	again := p.shown()[before:]
-	for _, want := range []string{"komando host ssh add web1 root@127.0.0.1 --port=" + port + " --ask-password"} {
-		if !strings.Contains(again, want) {
-			t.Errorf("the form came back without %q:\n%s", want, again)
+	again := func() string { return p.shown()[before:] }
+	waitAgain := func(s string) {
+		t.Helper()
+		for end := time.Now().Add(ptyWait); time.Now().Before(end); time.Sleep(20 * time.Millisecond) {
+			if strings.Contains(again(), s) {
+				return
+			}
 		}
+		t.Fatalf("%q never showed after the way back:\n%s", s, again())
 	}
+	p.key("\r")
+	waitAgain("Name, like web1: web1") // the form again, on its last question, the answers above it
+	p.settle(func() {})
+	for range 6 { // Enter on what is left, up to the review
+		if strings.Contains(again(), "Run this?") {
+			break
+		}
+		p.settle(func() { p.key("\r") })
+	}
+	waitAgain("$ komando host ssh add web1 root@127.0.0.1 --port=" + port + " --ask-password")
 	if strings.Contains(p.shown(), formSecret) {
 		t.Errorf("the password was drawn:\n%s", p.shown())
 	}
