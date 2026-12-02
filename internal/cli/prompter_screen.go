@@ -10,11 +10,13 @@ import (
 	"strings"
 
 	"github.com/spf13/cobra"
+	xterm "golang.org/x/term"
 
 	"github.com/sgnd/komando/internal/capability"
 	kitterm "github.com/sgnd/komando/internal/cli/kit/term"
 	"github.com/sgnd/komando/internal/engine"
 	"github.com/sgnd/komando/internal/interactive"
+	"github.com/sgnd/komando/internal/out"
 	"github.com/sgnd/komando/internal/store"
 )
 
@@ -149,7 +151,20 @@ var screenBanner = []string{"komando"}
 
 // screenMin is the smallest window the screen is drawn in (design note
 // 2.4): a smaller one gets what komando printed before.
-var screenMin = kitterm.ScreenOptions{MinWidth: 60, MinHeight: 12, Idle: promptIdle}
+var screenMin = kitterm.ScreenOptions{MinWidth: 40, MinHeight: 12, Idle: promptIdle}
+
+// screenTooSmall says why the menu did not open when the window is smaller
+// than screenMin, so a person who gets the plain help instead knows what to
+// change; any other reason for no screen is silent, as it was.
+func screenTooSmall(cl *call, in *os.File) {
+	w, h, err := xterm.GetSize(int(in.Fd()))
+	if err != nil {
+		return
+	}
+	msg := fmt.Sprintf("This window is %d columns by %d rows; the menu needs %d by %d. Make it larger, or read komando --help.",
+		w, h, screenMin.MinWidth, screenMin.MinHeight)
+	fmt.Fprintln(promptW(cl), out.Wrap(msg, 0, w)) // breaks at spaces, so no word is cut in a narrow window
+}
 
 // interactiveStart shows the menu of commands to a person who typed
 // komando alone, when the start rule says yes, then the form of the
@@ -195,6 +210,9 @@ func interactiveStart(cl *call, args []string) ([]string, error) {
 		o.Path, o.Form = args, func([]string) (interactive.FormSpec, bool) { return spec, true }
 	}
 	scr, restore, err := openScreen(in, cl.out.Err, screenMin)
+	if errors.Is(err, kitterm.ErrTooSmall) {
+		screenTooSmall(cl, in)
+	}
 	if err != nil {
 		return nil, nil // this terminal cannot carry it: today's output
 	}
@@ -208,7 +226,10 @@ func interactiveStart(cl *call, args []string) ([]string, error) {
 	case errors.Is(err, interactive.ErrQuit): // Esc or Q at the first screen: one line, so leaving is not silent
 		fmt.Fprintln(promptW(cl), screenLeftLine)
 		return nil, fillDone{code: 0}
-	case errors.Is(err, kitterm.ErrTooSmall), errors.Is(err, kitterm.ErrNoScreen):
+	case errors.Is(err, kitterm.ErrTooSmall):
+		screenTooSmall(cl, in) // the window was made smaller while the screen was up
+		return nil, nil
+	case errors.Is(err, kitterm.ErrNoScreen):
 		return nil, nil
 	default: // Ctrl-C, nobody pressed a key, the terminal closed
 		return nil, errPromptCancel
