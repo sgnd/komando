@@ -433,7 +433,7 @@ func (m *Menu) helpText() string {
 }
 
 // menuHelp is the text of ? on a menu: the keys, in the order of the key line.
-const menuHelp = "The arrows move, Enter opens a row, a number jumps to its row, Esc goes back, and q leaves; Ctrl-C stops. Type to narrow the list, or press / first to search for a word that starts with q. A search on the first screen looks through every command."
+const menuHelp = "The arrows move, Enter opens a row, a number jumps to its row, Esc goes back (on the first screen it leaves, as q does); Ctrl-C stops. Type to narrow the list, or press / first to search for a word that starts with q. A search on the first screen looks through every command."
 
 // path is the words of the level shown, from the top.
 func (m *Menu) path() []string {

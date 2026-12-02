@@ -341,8 +341,8 @@ func (l *List) keys(w, n int) string {
 // order of use: the arrows, Enter, the search, the number, then how to go
 // back and how to leave. With something typed q is a letter, so the line
 // says how to clear it and that Ctrl-C stops. A narrow window drops the
-// number, then the search, then the arrows; Enter and the keys that leave
-// stay.
+// number, then the search, then the arrows, then the help; Enter and the
+// keys that leave stay. The first screen says that Esc leaves, as Q does.
 func (l *List) menuKeys(w, n int) string {
 	if l.search != "" || l.searching {
 		return keyBar(w, []string{"↑↓", "Enter open", "Esc clear", "Ctrl-C quit"}, "↑↓")
@@ -351,10 +351,11 @@ func (l *List) menuKeys(w, n int) string {
 	if n > 1 {
 		hints = append(hints, jump)
 	}
-	if !l.EscQuits {
-		hints = append(hints, "Esc back")
+	hints = append(hints, "? help")
+	if l.EscQuits {
+		return keyBar(w, append(hints, "Esc or Q quit"), jump, "/ search", "↑↓", "? help")
 	}
-	return keyBar(w, append(hints, "Q quit"), jump, "/ search", "↑↓")
+	return keyBar(w, append(hints, "Esc back", "Q quit"), jump, "/ search", "↑↓", "? help")
 }
 
 // keyBar joins the key hints with " | " in at most w columns. While the

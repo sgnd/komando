@@ -12,7 +12,7 @@
   5. Inventory  List, group, import and export what komando knows
   6. Setup      Settings, safety rules, AI agents and updates
 
-↑↓ | Enter open | / search | 1-6 jump | Q quit
+↑↓ | Enter open | / search | 1-6 jump | ? help | Esc or Q quit
 
 ### Servers at 80 columns
 komando › Servers
@@ -23,7 +23,7 @@ komando › Servers
   4. copy      Copy files between this computer, servers and file storage
   5. snippet   Ready-made and saved commands: run them, save your own
 
-↑↓ | Enter open | / search | 1-5 jump | Esc back | Q quit
+↑↓ | Enter open | / search | 1-5 jump | ? help | Esc back | Q quit
 
 ### Data at 80 columns
 komando › Data
@@ -33,7 +33,7 @@ komando › Data
   3. queue     Queues (Kafka, RabbitMQ, NATS, SQS, Pub/Sub): read, send, manage
   4. storage   Buckets (S3, GCS, Azure) and file servers: browse, copy, remove
 
-↑↓ | Enter open | / search | 1-4 jump | Esc back | Q quit
+↑↓ | Enter open | / search | 1-4 jump | ? help | Esc back | Q quit
 
 ### Access at 80 columns
 komando › Access
@@ -43,7 +43,7 @@ komando › Access
   3. logout      End a cloud login
   4. vpn         VPNs for paths that need one: add, connect, check
 
-↑↓ | Enter open | / search | 1-4 jump | Esc back | Q quit
+↑↓ | Enter open | / search | 1-4 jump | ? help | Esc back | Q quit
 
 ### Check at 80 columns
 komando › Check
@@ -53,7 +53,7 @@ komando › Check
   3. doctor  Check komando's setup, your list and its security
   4. audit   The audit log: see what was done, check it was not changed
 
-↑↓ | Enter open | / search | 1-4 jump | Esc back | Q quit
+↑↓ | Enter open | / search | 1-4 jump | ? help | Esc back | Q quit
 
 ### Inventory at 80 columns
 komando › Inventory
@@ -63,7 +63,7 @@ komando › Inventory
   3. import  Bring in a komando file, or the files of other tools
   4. export  Save servers, conns, VPNs, snippets and settings to a file
 
-↑↓ | Enter open | / search | 1-4 jump | Esc back | Q quit
+↑↓ | Enter open | / search | 1-4 jump | ? help | Esc back | Q quit
 
 ### Setup at 80 columns
 komando › Setup
@@ -73,7 +73,7 @@ komando › Setup
   3. agent   AI agents: the komando skill and the guard that protects secrets
   4. update  Update komando to the newest release
 
-↑↓ | Enter open | / search | 1-4 jump | Esc back | Q quit
+↑↓ | Enter open | / search | 1-4 jump | ? help | Esc back | Q quit
 
 ### first screen at 120 columns
 ██  ██  ██     ██   ██  ██████  ███    ███  █████  ███    ██ ██████   ██████
@@ -89,7 +89,7 @@ komando › Setup
   5. Inventory  List, group, import and export what komando knows
   6. Setup      Settings, safety rules, AI agents and updates
 
-↑↓ | Enter open | / search | 1-6 jump | Q quit
+↑↓ | Enter open | / search | 1-6 jump | ? help | Esc or Q quit
 
 ### Servers at 120 columns
 komando › Servers
@@ -100,7 +100,7 @@ komando › Servers
   4. copy      Copy files between this computer, servers and file storage
   5. snippet   Ready-made and saved commands: run them, save your own
 
-↑↓ | Enter open | / search | 1-5 jump | Esc back | Q quit
+↑↓ | Enter open | / search | 1-5 jump | ? help | Esc back | Q quit
 
 ### Data at 120 columns
 komando › Data
@@ -110,7 +110,7 @@ komando › Data
   3. queue     Queues (Kafka, RabbitMQ, NATS, SQS, Pub/Sub): read, send, manage
   4. storage   Buckets (S3, GCS, Azure) and file servers: browse, copy, remove
 
-↑↓ | Enter open | / search | 1-4 jump | Esc back | Q quit
+↑↓ | Enter open | / search | 1-4 jump | ? help | Esc back | Q quit
 
 ### Access at 120 columns
 komando › Access
@@ -120,7 +120,7 @@ komando › Access
   3. logout      End a cloud login
   4. vpn         VPNs for paths that need one: add, connect, check
 
-↑↓ | Enter open | / search | 1-4 jump | Esc back | Q quit
+↑↓ | Enter open | / search | 1-4 jump | ? help | Esc back | Q quit
 
 ### Check at 120 columns
 komando › Check
@@ -130,7 +130,7 @@ komando › Check
   3. doctor  Check komando's setup, your list and its security
   4. audit   The audit log: see what was done, check it was not changed
 
-↑↓ | Enter open | / search | 1-4 jump | Esc back | Q quit
+↑↓ | Enter open | / search | 1-4 jump | ? help | Esc back | Q quit
 
 ### Inventory at 120 columns
 komando › Inventory
@@ -140,7 +140,7 @@ komando › Inventory
   3. import  Bring in a komando file, or the files of other tools
   4. export  Save servers, conns, VPNs, snippets and settings to a file
 
-↑↓ | Enter open | / search | 1-4 jump | Esc back | Q quit
+↑↓ | Enter open | / search | 1-4 jump | ? help | Esc back | Q quit
 
 ### Setup at 120 columns
 komando › Setup
@@ -150,5 +150,5 @@ komando › Setup
   3. agent   AI agents: the komando skill and the guard that protects secrets
   4. update  Update komando to the newest release
 
-↑↓ | Enter open | / search | 1-4 jump | Esc back | Q quit
+↑↓ | Enter open | / search | 1-4 jump | ? help | Esc back | Q quit
 

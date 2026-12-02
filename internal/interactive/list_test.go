@@ -417,9 +417,9 @@ func TestNumberedKeyLine(t *testing.T) {
 		w    int
 		want string
 	}{
-		{"below the top, 80", 80, "\u2191\u2193 | Enter open | / search | 1-3 jump | Esc back | Q quit"},
-		{"below the top, 50", 50, "\u2191\u2193 | Enter open | / search | Esc back | Q quit"},
-		{"below the top, 40", 40, "\u2191\u2193 | Enter open | Esc back | Q quit"},
+		{"below the top, 80", 80, "\u2191\u2193 | Enter open | / search | 1-3 jump | ? help | Esc back | Q quit"},
+		{"below the top, 50", 50, "\u2191\u2193 | Enter open | ? help | Esc back | Q quit"},
+		{"below the top, 40", 40, "Enter open | ? help | Esc back | Q quit"},
 		{"below the top, 30", 30, "Enter open | Esc back | Q quit"},
 		{"narrower than all", 12, "Enter open …"},
 	}
@@ -429,7 +429,7 @@ func TestNumberedKeyLine(t *testing.T) {
 		}
 	}
 	l.EscQuits = true
-	if got, want := last(80), "\u2191\u2193 | Enter open | / search | 1-3 jump | Q quit"; got != want {
+	if got, want := last(80), "\u2191\u2193 | Enter open | / search | 1-3 jump | ? help | Esc or Q quit"; got != want {
 		t.Errorf("at the top: key line %q, want %q", got, want)
 	}
 	typed(l, "w")

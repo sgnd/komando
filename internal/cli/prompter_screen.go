@@ -205,7 +205,8 @@ func interactiveStart(cl *call, args []string) ([]string, error) {
 	case err == nil:
 	case errors.Is(err, interactive.ErrQuit) && len(args) != 0:
 		return nil, errPromptCancel // out of a typed command's form: nothing runs
-	case errors.Is(err, interactive.ErrQuit):
+	case errors.Is(err, interactive.ErrQuit): // Esc or Q at the first screen: one line, so leaving is not silent
+		fmt.Fprintln(promptW(cl), screenLeftLine)
 		return nil, fillDone{code: 0}
 	case errors.Is(err, kitterm.ErrTooSmall), errors.Is(err, kitterm.ErrNoScreen):
 		return nil, nil
@@ -234,6 +235,10 @@ const screenFirstRun = "Nothing saved yet: open Servers to add your first server
 func savedNothing(st *store.State) bool {
 	return len(st.Hosts)+len(st.Conns)+len(st.Vpns)+len(st.Keys)+len(st.Snippets) == 0
 }
+
+// screenLeftLine is said when Esc or Q leaves the first screen: Ctrl-C says
+// "Stopped. Nothing was run.", and leaving by the other keys says as much.
+const screenLeftLine = "Left the menu. Nothing was run."
 
 // screenReturnLine is the line under the output of a command that was started
 // from the menu: Enter goes back to it.
