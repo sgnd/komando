@@ -1,7 +1,6 @@
 package cli
 
 import (
-	"maps"
 	"regexp"
 	"slices"
 	"strings"
@@ -326,12 +325,10 @@ func segWordSpans(seg string) (words, redirects [][2]int) {
 // function name anywhere, as eval may build one there. A copy that defines
 // nothing only makes the check refuse more.
 func definesFunction(line, name string) bool {
-	return definesIn(line, nil, name) || slices.Contains(functionNames(line), name)
-}
-
-// definesIn is definesFunction with the functionNames of line read once.
-func definesIn(line string, names []string, name string) bool {
-	return strings.Contains(line, name+"()") || strings.Contains(line, "function "+name) || slices.Contains(names, name)
+	if strings.Contains(line, name+"()") || strings.Contains(line, "function "+name) {
+		return true
+	}
+	return slices.Contains(functionNames(line), name)
 }
 
 // functionNames are the names line may define functions under, as the
@@ -354,21 +351,44 @@ func functionNames(line string) []string {
 	return out
 }
 
-// definedLookups are the ownLanguage programs and lookupTools line may
-// define functions under (definesFunction, also a quoted or escaped name,
-// which functionShape does not read), when it looks a program up.
-func definedLookups(line string) []string {
-	if !strings.Contains(line, "command") && !strings.Contains(line, "which") {
-		return nil // no lookup on the line for the function to stand in for
+// onlyLookup says whether the shell line raw is one simple command and
+// nothing else: as its program word, $(command -v NAME) or $(which NAME),
+// quoted or not, with NAME one of lookupLanguages written plainly, then
+// that program's code option and one text. It reads the lexer's own cuts
+// and words: no other command, separator, keyword, wrapper, assignment,
+// redirect or command output may stand on the line.
+func onlyLookup(raw string) bool {
+	line := strings.TrimSpace(prepareLine(raw).text)
+	outs := commandOutputs(line)
+	if len(outs) != 1 || !strings.HasPrefix(line[outs[0].start:], "$(") {
+		return false
 	}
-	var out []string
-	names := functionNames(line)
-	for _, n := range append(slices.Sorted(maps.Keys(ownLanguage)), lookupTools...) {
-		if definesIn(line, names, n) {
-			out = append(out, n)
-		}
+	o, after := outs[0], outs[0].end
+	switch {
+	case !o.quoted && o.start == 0:
+	case o.quoted && o.start == 1 && after < len(line) && line[after] == '"':
+		after++
+	default:
+		return false
 	}
-	return out
+	var name string
+	switch f := strings.Fields(o.body); {
+	case len(f) == 3 && f[0] == "command" && f[1] == "-v":
+		name = f[2]
+	case len(f) == 2 && f[0] == "which":
+		name = f[1]
+	}
+	option, lang := lookupLanguages[name]
+	segs, ends, _ := shellCuts("P" + line[after:]) // P stands for the lookup
+	if !lang || len(segs) != 1 || ends == nil || ends[0] != 0 {
+		return false
+	}
+	words, redirects := segWordSpans(segs[0])
+	if len(words) != 3 || len(redirects) != 0 {
+		return false
+	}
+	first, opt := segs[0][words[0][0]:words[0][1]], shellWords(segs[0][words[1][0]:words[1][1]])
+	return first == "P" && len(opt) == 1 && opt[0] == option
 }
 
 var (

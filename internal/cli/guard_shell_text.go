@@ -251,10 +251,10 @@ func runsScript(base string) (runs, child bool) {
 // a script now (runsScript), and in another process (child): by its
 // program's name, or by the values of a program named by a variable or a
 // command output ($SHELL, $S, "$(command -v bash)"); a value the guard
-// cannot know may be any shell, but a lookup of an ownLanguage program
-// ("$(command -v python3)": lookedUp) is that program. hidden says the
-// shell is one komando's reader of handed text does not see as one: named
-// by a value, or behind busybox or toybox.
+// cannot know may be any shell, but the lookup of a line made only of it
+// ("$(command -v python3)" -c TEXT: ownLanguageLookup) is that program.
+// hidden says the shell is one komando's reader of handed text does not
+// see as one: named by a value, or behind busybox or toybox.
 func (v lineVars) runsScriptNow(cl *call, words []string, home, cwd string) (runs, child, hidden bool) {
 	r := readWrappers(words, nil)
 	if r.at < 0 {
@@ -317,27 +317,21 @@ func (v lineVars) fedShell(cl *call, words []string, home, cwd string) bool {
 	return !strings.ContainsAny(last, "$`"+unknownOutput) && isShell(last)
 }
 
-// ownLanguage are the programs whose -c, -e or -r text is in a language
-// of their own, never a shell's: a lookup that names one runs no shell
-// text, as when it is named outright.
-var ownLanguage = map[string]bool{"python": true, "python2": true, "python3": true, "node": true, "nodejs": true, "ruby": true, "perl": true, "php": true}
+// lookupLanguages are the programs whose code option takes text in a
+// language of their own, never a shell's, with that option.
+var lookupLanguages = map[string]string{"python3": "-c", "node": "-e", "ruby": "-e", "perl": "-e", "php": "-r"}
 
-// ownLanguageLookup says whether the program word prog is a lookup by
-// command -v or which of a bare ownLanguage name (lookedUp) on a line that
-// may not have changed what that name runs: the guard's note that it may
-// have (redefinedVar, for any name or for that one) is not there, nor an
-// alias (aliasVar), code that can set anything (anyVar) or a commandVar
-// the model saw set. Then it is that program, and its -c, -e or -r text is
-// its own.
+// ownLanguageLookup says whether the program word prog is the lookup of a
+// line that is that one command and nothing else (onlyLookupVar): then it
+// is that program, and its code text is its own.
 func (v lineVars) ownLanguageLookup(prog string) bool {
 	name, ok := lookedUp(prog)
-	names, redefined := v[redefinedVar]
-	return ok && ownLanguage[name] && !(redefined && (names == nil || slices.Contains(names, name))) && !hasNote(v, aliasVar) && !hasNote(v, anyVar) && !v.setsCommandVars()
+	_, lang := lookupLanguages[name]
+	return ok && lang && hasNote(v, onlyLookupVar)
 }
 
 // lookedUp is the name of the program a word made of one lookup names
-// (outputText writes it so), and whether the word is one: a bare name,
-// looked up by command -v or which.
+// (outputText writes it so), and whether the word is one.
 func lookedUp(w string) (string, bool) {
 	name, ok := strings.CutPrefix(w, unknownOutput+"/")
 	name, end := strings.CutSuffix(name, unknownOutput)

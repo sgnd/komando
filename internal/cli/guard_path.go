@@ -189,14 +189,14 @@ func nextDir(cl *call, args []string, home, cwd string) string {
 // lineVars are the values the variables a shell line sets may have for its
 // later commands. A name whose value the guard cannot know (read NAME,
 // NAME=$(command)) maps to nil. redefinedVar, anyVar and aliasVar are keys
-// no variable has: the line can change what a command name runs (nil: any
-// name; or the names it may define as functions: redefineFunctions), it
-// ran code that can set any variable (eval, source, a trap,
-// a name reference), and a command name may be an alias, so the program of
-// a command is not known. aliasFrom holds where the line made an alias:
-// the shell reads a line whole before it runs it, so the alias counts from
-// the next line on. inUseVar holds the agent settings folders of the
-// project in use (agentFoldersInUse), when the guard knows them.
+// no variable has: the line can change what a command name runs, it ran
+// code that can set any variable (eval, source, a trap, a name
+// reference), and a command name may be an alias, so the program of a
+// command is not known. aliasFrom holds where the line made an alias: the
+// shell reads a line whole before it runs it, so the alias counts from the
+// next line on. inUseVar holds the agent settings folders of the project
+// in use (agentFoldersInUse), when the guard knows them. onlyLookupVar
+// says the line is one lookup command and nothing else (onlyLookup).
 type lineVars map[string][]string
 
 // agentFolders are the agent settings folders of the project in use, and
@@ -207,68 +207,35 @@ func (v lineVars) agentFolders() ([]string, bool) {
 }
 
 const (
-	redefinedVar = "\x00redefined"
-	anyVar       = "\x00any"
-	aliasVar     = "\x00alias"
-	aliasFrom    = "\x00alias-from"
-	inUseVar     = "\x00in-use"
+	redefinedVar  = "\x00redefined"
+	anyVar        = "\x00any"
+	aliasVar      = "\x00alias"
+	aliasFrom     = "\x00alias-from"
+	inUseVar      = "\x00in-use"
+	onlyLookupVar = "\x00only-lookup"
 	// cdHomeVar holds the HOME a NAME=value word gives the program in
 	// front of which it stands (HOME=DIR cd): cd alone goes there
 	cdHomeVar = "\x00cd-home"
 )
 
 // redefiningCommands change what a command name runs: the line's
-// redefinedVar note holds for any name when its text has one
-// (redefinesAny) and when a command runs one (runsRedefining). zsh's
-// emulate -c runs its text as eval does.
+// redefinedVar note holds when its text has one (redefines) and when a
+// command runs one (runsRedefining). zsh's emulate -c runs its text as
+// eval does.
 var redefiningCommands = []string{"alias", "unalias", "hash", "rehash", "enable", "disable", "eval", "source", "function", "functions", "autoload", "zmodload", "emulate"}
 
-// redefinesAny finds what can make a command's output other than the one
-// outputValue proves, under any name: a redefiningCommand or . as a
-// command (after a separator, a keyword or a command word such as command
-// or builtin), and PATH, path or TMPDIR set (also in (( )) arithmetic),
-// unset or declared; functionShape a function NAME(), which redefines that
-// name only. The same words as text or as a value read ($TMPDIR, find .,
+// redefines finds what can make a command's output other than the one
+// outputValue proves: a redefiningCommand or . as a command (after a
+// separator, a keyword or a command word such as command or builtin), a
+// function, and PATH, path or TMPDIR set (also in (( )) arithmetic), unset
+// or declared. The same words as text or as a value read ($TMPDIR, find .,
 // source-parser.ts) change nothing.
-var (
-	redefinesAny = regexp.MustCompile(`(^|[;&|\n(){}\x60!]|\b(then|do|else|elif|if|while|until|time|command|builtin|exec|coproc|nocorrect|noglob)\s)\s*(` + strings.Join(redefiningCommands, "|") + `)([\s;&|)}]|$)` +
-		`|(^|[;&|\n({]|\b(then|do|else|elif|if|while|until|time|command|builtin|exec)\s)[ \t]*\.(\s|$)` +
-		`|(^|[\s;&|(])(PATH|path|TMPDIR)\+?=` +
-		`|\(\([^)]*\b(PATH|path|TMPDIR)\s*([-+*/%^&|]|<<|>>)?=([^=]|$)` +
-		`|\b(unset|export|readonly|declare|typeset|local)\b[^;&|\n]*\b(PATH|path|TMPDIR)\b`)
-	functionShape = regexp.MustCompile(`(^|[;&|\n{(])\s*[A-Za-z0-9_.:-]+\s*\(\s*\)`)
-)
-
-// commandVars name programs by their value: PATH and zsh's path, and the
-// tables of functions, aliases and commands (zsh's functions[NAME]=, bash's
-// BASH_CMDS[NAME]=).
-var commandVars = []string{"PATH", "path", "BASH_CMDS", "BASH_ALIASES", "commands", "functions", "aliases", "galiases", "saliases"}
-
-// setsCommandVars says whether the line set a commandVar where the model
-// follows it (read PATH, for PATH in, printf -v, let, ${PATH::=...},
-// zsh's path[1,0]=), so a name may run another program from there on.
-func (v lineVars) setsCommandVars() bool {
-	return slices.ContainsFunc(commandVars, func(n string) bool { return hasNote(v, n) })
-}
-
-// lookupTools are the functions under whose names every lookup on the line
-// may name another program: the lookups themselves, and the function a
-// shell runs for a name it does not find ("$(command -v python3)" is
-// empty when python3 is missing).
-var lookupTools = []string{"command", "which", "command_not_found_handle", "command_not_found_handler"}
-
-// redefineFunctions notes that the line may define functions under names,
-// and so run another program under them: for any name when one is a
-// lookupTool or the note already holds for any name.
-func (v lineVars) redefineFunctions(names []string) {
-	switch old, ok := v[redefinedVar]; {
-	case ok && old == nil:
-	case slices.ContainsFunc(names, func(n string) bool { return slices.Contains(lookupTools, n) }):
-		v[redefinedVar] = nil
-	default:
-		v[redefinedVar] = append(append([]string{}, old...), names...)
-	}
-}
+var redefines = regexp.MustCompile(`(^|[;&|\n(){}\x60!]|\b(then|do|else|elif|if|while|until|time|command|builtin|exec|coproc|nocorrect|noglob)\s)\s*(` + strings.Join(redefiningCommands, "|") + `)([\s;&|)}]|$)` +
+	`|(^|[;&|\n({]|\b(then|do|else|elif|if|while|until|time|command|builtin|exec)\s)[ \t]*\.(\s|$)` +
+	`|(^|[;&|\n{(])\s*[A-Za-z0-9_.:-]+\s*\(\s*\)` +
+	`|(^|[\s;&|(])(PATH|path|TMPDIR)\+?=` +
+	`|\(\([^)]*\b(PATH|path|TMPDIR)\s*([-+*/%^&|]|<<|>>)?=([^=]|$)` +
+	`|\b(unset|export|readonly|declare|typeset|local)\b[^;&|\n]*\b(PATH|path|TMPDIR)\b`)
 
 // runsRedefining says whether a command with the program word prog and
 // the words args runs a redefiningCommand or .: as the shell reads the

@@ -494,6 +494,9 @@ func checkShell(cl *call, line, home, cwd string) guardDecision {
 	if dirs := agentFoldersInUse(cwd); dirs != nil {
 		vars[inUseVar] = dirs
 	}
+	if onlyLookup(line) {
+		vars[onlyLookupVar] = nil // decided once, for the whole line
+	}
 	return checkShellIn(cl, line, home, cwd, 0, vars)
 }
 
