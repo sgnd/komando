@@ -34,9 +34,6 @@ its highlights; the sections below them give the details. Versions follow
 - The agent guard finds what it checks in a line where the shell reads it, not by searching for its text: the program of a command and each of its words, the file of a redirect beside a program word of the same text, the commands that write a here-document a later command runs (also with a quoted line break or a second here-document on their line), and a function defined with blanks before its `( )` or after `function`, or with a quoted or escaped name.
 - A word in the place of a variable name that is no name the shell takes (after `for`, `select`, `read` and the like) no longer changes what the agent guard knows of a line, and an element of a variable set by `read`, `mapfile` or `printf -v` makes the guard read the variable as unknown.
 
-### Fixed
-
-- A git option that takes a value (`-C`, `-c`, `--git-dir` and the others), written as the last word of a line, no longer crashes the agent guard's check, which refused the line.
 ### Changed
 
 - The interactive mode changes the line questions, the help and the texts for everybody, people and AI agents, wherever the screen is not drawn: `komando --help` and `komando` alone list the six groups of the first screen (below); the line questions ask in new words and from lists that hold only the provider the path names; the `Next:` lines and examples name commands that exist; `komando vpn PROVIDER list` and `status` name that provider's own add command when none is saved; `komando host winrm shell` says at once that WinRM has no interactive shell; a reason for a refused answer is wrapped at spaces. Two more changes that were not listed: the name question of `credential password add`, `credential token add` and `group create` no longer offers the names in use as a list: a new name is typed, a name in use is refused, and to give an existing credential a new value you type the whole command (`group create NAME MEMBER...` still adds members to an existing group); and the six `object move` commands of the S3, GCS, Azure Blob, FTP, SMB and WebDAV storage providers no longer show the example `--mode 0640` in `--help` and `komando schema`, because only SFTP takes `--mode`. The words of the questions say credential, not secret.
@@ -57,6 +54,7 @@ its highlights; the sections below them give the details. Versions follow
 
 ### Fixed
 
+- A git option that takes a value (`-C`, `-c`, `--git-dir` and the others), written as the last word of a line, no longer crashes the agent guard's check, which refused the line.
 - The keyboard screen of the interactive mode puts the terminal back when another program sends komando SIGINT or SIGQUIT (`kill -INT`); before, only SIGTERM and SIGHUP did, and the terminal stayed in raw mode.
 - A reason komando gives for an answer it did not take at a question (`  ! use letters, digits, dot, dash and underscore, starting with a letter or digit (at most 63)`) is wrapped at spaces to the window, with the next lines under the text. A narrow window used to cut it in the middle of a word.
 
