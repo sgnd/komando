@@ -7,6 +7,10 @@ its highlights; the sections below them give the details. Versions follow
 
 ## [Unreleased]
 
+### Fixed
+
+- The keyboard screen of the interactive mode puts the terminal cursor where you type: after the text of the field being asked, on the highlighted row of a list, after what you type to search, and after "Run this?" on the review. It sat at the end of the key line before, which a person looking at the cursor, a screen reader and a braille display all followed.
+
 ## [0.20.0] - 2026-12-02
 
 ### Highlights

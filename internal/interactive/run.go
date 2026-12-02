@@ -91,7 +91,7 @@ func Build(t Terminal, leaves []capability.Leaf, o Options) ([]string, error) {
 	s.fit = func() { m.Resize(s.w, s.h) }
 	s.fit()
 	for {
-		k, err := s.key(func() []string { return Draw(m.List(), s.style()) })
+		k, err := s.key(func() Picture { return listPicture(m.List(), s.style()) })
 		if err != nil {
 			return nil, err
 		}
@@ -164,9 +164,9 @@ func (s *session) style() Style { return Style{Width: s.w, Color: s.color} }
 // key draws the screen and returns the next key for it. A resize or a
 // stop and resume is handled here: the size is read again and the screen
 // drawn again.
-func (s *session) key(lines func() []string) (term.Key, error) {
+func (s *session) key(picture func() Picture) (term.Key, error) {
 	for {
-		s.f.draw(lines())
+		s.f.draw(picture())
 		k, err := s.t.ReadKey()
 		if err != nil {
 			return k, err
@@ -205,7 +205,7 @@ func (s *session) fill(spec FormSpec) ([]string, error) {
 	reviewed := false // a review was shown: the line that comes after O is reviewed too
 	for {
 		for a == nil {
-			k, err := s.key(func() []string { return DrawForm(form, s.style()) })
+			k, err := s.key(func() Picture { return formPicture(form, s.style()) })
 			if err != nil {
 				return nil, err
 			}
@@ -238,7 +238,7 @@ func (s *session) fill(spec FormSpec) ([]string, error) {
 		s.fit()
 		again := false
 		for a != nil && !again {
-			k, err := s.key(func() []string { return DrawReview(rv, s.style()) })
+			k, err := s.key(func() Picture { return reviewPicture(rv, s.style()) })
 			if err != nil {
 				return nil, err
 			}
@@ -272,16 +272,33 @@ func (s *session) fill(spec FormSpec) ([]string, error) {
 // replaces them in place, below the line the person typed. Raw mode does
 // not turn a line feed into a return, so rows are joined by both.
 type frame struct {
-	t Terminal
-	n int // rows on the screen now
+	t   Terminal
+	n   int // rows on the screen now
+	row int // the row the cursor is on, from the first
 }
 
-// draw replaces the rows on the screen with lines.
-func (f *frame) draw(lines []string) {
+// draw replaces the rows on the screen with the picture and puts the
+// cursor where the picture says. It is the one place the cursor is
+// moved: every screen is drawn through it, so no screen leaves the cursor
+// at the end of its last line (the key line) by forgetting to.
+func (f *frame) draw(p Picture) {
 	var b strings.Builder
 	f.erase(&b)
-	b.WriteString(strings.Join(lines, "\r\n"))
-	f.n = len(lines)
+	b.WriteString(strings.Join(p.Lines, "\r\n"))
+	f.n = len(p.Lines)
+	if f.n == 0 {
+		_, _ = f.t.Write([]byte(b.String()))
+		return
+	}
+	row := min(max(p.Row, 0), f.n-1)
+	if up := f.n - 1 - row; up > 0 {
+		fmt.Fprintf(&b, "\x1b[%dA", up)
+	}
+	b.WriteString("\r")
+	if p.Col > 0 {
+		fmt.Fprintf(&b, "\x1b[%dC", p.Col)
+	}
+	f.row = row
 	_, _ = f.t.Write([]byte(b.String()))
 }
 
@@ -294,13 +311,14 @@ func (f *frame) clear() {
 	}
 }
 
+// erase goes up from the cursor to the first row and clears from there.
 func (f *frame) erase(b *strings.Builder) {
 	if f.n == 0 {
 		return
 	}
-	if f.n > 1 {
-		fmt.Fprintf(b, "\x1b[%dA", f.n-1)
+	if f.row > 0 {
+		fmt.Fprintf(b, "\x1b[%dA", f.row)
 	}
 	b.WriteString("\r\x1b[J")
-	f.n = 0
+	f.n, f.row = 0, 0
 }

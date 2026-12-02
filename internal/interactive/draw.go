@@ -161,14 +161,43 @@ func (s Style) crumbs(words []string, w int) string {
 // it gets >.
 func pointer() string { return out.Marks("➤") }
 
+// Picture is a screen: its lines, top to bottom, and where the terminal
+// cursor rests on it (Row from the first line, Col in columns). Every
+// screen says where the cursor goes in the same place it builds its lines,
+// and frame.draw is the one place that puts it there. The rule: the cursor
+// is at the insertion point of the field being asked (after the typed
+// text, drawn as it is drawn: a hidden password adds no cell), on the
+// highlighted row of a list while nothing is typed to search it, and after
+// the question on the review. A person looks at the cursor to see where
+// their typing goes, and a screen reader or a braille display follows it.
+type Picture struct {
+	Lines    []string
+	Row, Col int
+}
+
+// endOf is the cursor at the end of line row of a screen w columns wide,
+// in a cell of its own: a line that fills the window puts it on its last
+// column. gap is how many cells it sits after the text (1 where the text
+// typed next starts after a space).
+func endOf(lines []string, row, gap, w int) Picture {
+	return Picture{Lines: lines, Row: row, Col: min(term.DisplayWidth(lines[row])+gap, max(0, w-1))}
+}
+
+// Draw is the list as lines: see listPicture.
+func Draw(l *List, s Style) []string { return listPicture(l, s).Lines }
+
 // Draw is the list as lines, top to bottom, in an order that never
 // changes: the banner (first screen only) or the heading of a level, the
 // question or the search being typed, the help when asked for, the rows of
 // the page, a line under them when there is something to say, and the key
-// line (after a blank line, on a menu). It only reads l.
-func Draw(l *List, s Style) []string {
+// line (after a blank line, on a menu). The cursor is after the search
+// while one is being typed, else at the start of the highlighted row (the
+// design's rule: a reader's review cursor lands on it), else after the
+// question. It only reads l.
+func listPicture(l *List, s Style) Picture {
 	w := min(s.Width, maxWidth)
 	lines := l.banner(s, w)
+	askRow, searchRow, curRow := -1, -1, -1
 	if len(l.Crumbs) > 0 {
 		lines = append(lines, s.crumbs(l.Crumbs, w), "")
 	}
@@ -178,9 +207,11 @@ func Draw(l *List, s Style) []string {
 			q += " " + l.search
 		}
 		lines = append(lines, term.TruncateWidth(q, w))
+		askRow = len(lines) - 1
 	}
 	if l.Numbered && (l.searching || l.search != "") {
 		lines = append(lines, term.TruncateWidth(strings.TrimRight("Search: "+l.search, " "), w))
+		searchRow = len(lines) - 1
 	}
 	if l.help {
 		for _, h := range l.helpLines(w) {
@@ -194,6 +225,7 @@ func Draw(l *List, s Style) []string {
 		mark, on := "  ", l.top+i == l.cur
 		if on {
 			mark = pointer() + " "
+			curRow = len(lines)
 		}
 		if numbered {
 			mark += fmt.Sprintf("%*d. ", numW, l.top+i+1)
@@ -229,7 +261,18 @@ func Draw(l *List, s Style) []string {
 	if l.Numbered {
 		lines = append(lines, "") // the keys stand apart from the rows
 	}
-	return append(lines, l.keys(w, len(shown)))
+	lines = append(lines, l.keys(w, len(shown)))
+	switch {
+	case searchRow >= 0: // a menu's search, as it is typed
+		return endOf(lines, searchRow, 0, w)
+	case askRow >= 0 && l.search != "": // a pick list's search follows its question
+		return endOf(lines, askRow, 0, w)
+	case curRow >= 0:
+		return Picture{Lines: lines, Row: curRow}
+	case askRow >= 0: // no row to stand on: after the question
+		return endOf(lines, askRow, 1, w)
+	}
+	return Picture{Lines: lines}
 }
 
 // columns are the columns of the rows at width w: the width of the label
@@ -360,10 +403,14 @@ func keyLine(w int, hints ...string) string {
 	}
 }
 
-// DrawForm is the form as lines: the command's words, then the field
-// being filled (a list as Draw shows it, or the question with what is
-// typed), then its key line. It only reads f.
-func DrawForm(f *Form, s Style) []string {
+// DrawForm is the form as lines: see formPicture.
+func DrawForm(f *Form, s Style) []string { return formPicture(f, s).Lines }
+
+// formPicture is the form: the command's words, then the fields answered,
+// then the field being filled (a list as Draw shows it, or the question
+// with what is typed), then its key line. The cursor is on the field being
+// filled. It only reads f.
+func formPicture(f *Form, s Style) Picture {
 	w := min(s.Width, maxWidth)
 	head := []string{term.TruncateWidth(term.CleanText(f.Title), w)}
 	if f.notice != "" {
@@ -372,7 +419,12 @@ func DrawForm(f *Form, s Style) []string {
 		}
 	}
 	active := f.activeLines(s, w)
-	return append(append(head, f.answered(s, w, len(head)+len(active))...), active...)
+	answered := f.answered(s, w, len(head)+len(active.Lines))
+	return Picture{
+		Lines: slices.Concat(head, answered, active.Lines),
+		Row:   len(head) + len(answered) + active.Row,
+		Col:   active.Col,
+	}
 }
 
 // answered are the lines of the fields answered so far, each its one
@@ -458,8 +510,9 @@ func (f *Form) answeredLine(i int) string {
 }
 
 // activeLines are the lines of the field being asked (its one line, or
-// its list), with its help after ?, a refusal, and the keys.
-func (f *Form) activeLines(s Style, w int) []string {
+// its list), with its help after ?, a refusal, and the keys; the cursor
+// is where the answer is typed (Row from the first of these lines).
+func (f *Form) activeLines(s Style, w int) Picture {
 	if f.nothing != nil { // nothing of its kind is saved: say so, and offer the way out
 		keys := []string{"Esc back", "Ctrl-C quit"}
 		if !f.needs(f.cur) {
@@ -469,7 +522,8 @@ func (f *Form) activeLines(s Style, w int) []string {
 			keys = append([]string{"Enter add one"}, keys...)
 		}
 		lines := slices.Clone(wrap(f.nothing.Text, w))
-		return append(lines, keyLine(w, keys...))
+		row := len(lines) - 1 // after what it says
+		return endOf(append(lines, keyLine(w, keys...)), row, 1, w)
 	}
 	if l := f.list(); l != nil {
 		problem := problemLines(f.problem, w)
@@ -478,9 +532,11 @@ func (f *Form) activeLines(s Style, w int) []string {
 			shorter.Resize(f.w, f.h-2-len(problem))
 			l = &shorter
 		}
-		drawn := Draw(l, s)
+		drawn := listPicture(l, s)
 		// why the row was refused, above the keys; the list stays
-		return append(drawn[:len(drawn)-1:len(drawn)-1], append(problem, drawn[len(drawn)-1])...)
+		last := len(drawn.Lines) - 1
+		drawn.Lines = append(drawn.Lines[:last:last], append(problem, drawn.Lines[last])...)
+		return drawn
 	}
 	var lines []string
 	x, t := f.Field(), f.Text()
@@ -496,7 +552,10 @@ func (f *Form) activeLines(s Style, w int) []string {
 	if t != "" {
 		q += " " + t
 	}
-	lines = append(lines, wrapLine(q, w)...)
+	// one column less, so the cursor after the last character has a cell
+	// of its own on the line
+	lines = append(lines, wrapLine(q, w-1)...)
+	cursor := len(lines) - 1
 	if f.help { // the question and its help only after ?
 		help := x.Help
 		if help == "" {
@@ -521,7 +580,12 @@ func (f *Form) activeLines(s Style, w int) []string {
 	if def != "" { // Tab takes the default, as Enter on an empty field does
 		hints = append(hints, "Tab keep default")
 	}
-	return append(lines, keyLine(w, append(hints, "? help", "Ctrl-C quit")...))
+	lines = append(lines, keyLine(w, append(hints, "? help", "Ctrl-C quit")...))
+	gap := 0
+	if t == "" {
+		gap = 1 // the text typed next starts after a space
+	}
+	return endOf(lines, cursor, gap, w)
 }
 
 // problemLines is why an answer was refused, from "  ! ", wrapped to the
@@ -541,10 +605,14 @@ func problemLines(problem string, w int) []string {
 	return lines
 }
 
-// DrawReview is the review as lines: the question, each whole line with a
-// $ first, what running it does in words, then its keys. A line wider than
+// DrawReview is the review as lines: see reviewPicture.
+func DrawReview(r *Review, s Style) []string { return reviewPicture(r, s).Lines }
+
+// reviewPicture is the review: the question, each whole line with a $
+// first, what running it does in words, then its keys. A line wider than
 // the window wraps; no part of it is cut, so what runs is what was shown.
-func DrawReview(r *Review, s Style) []string {
+// The cursor is after the question, where the answer (Enter) is given.
+func reviewPicture(r *Review, s Style) Picture {
 	w := min(s.Width, maxWidth)
 	var body []string // the lines of the commands, then what running them does
 	for _, line := range r.lines {
@@ -572,7 +640,7 @@ func DrawReview(r *Review, s Style) []string {
 	room := r.h - 1 - 2 // the window keeps one row free; Run this? and the keys
 	if r.h <= 0 || len(body) <= room {
 		r.top = 0
-		return append(append([]string{"Run this?"}, body...), keyLine(w, keys...))
+		return endOf(append(append([]string{"Run this?"}, body...), keyLine(w, keys...)), 0, 1, w)
 	}
 	// too tall: Run this?, the command's first words and the keys stay;
 	// the rest scrolls in the middle under a line that says how much more
@@ -590,7 +658,7 @@ func DrawReview(r *Review, s Style) []string {
 	}
 	lines := append([]string{"Run this?", body[0]}, shown...)
 	lines = append(lines, s.paint(dim, term.TruncateWidth(more, w)))
-	return append(lines, keyLine(w, append([]string{"↑↓ read"}, keys...)...))
+	return endOf(append(lines, keyLine(w, append([]string{"↑↓ read"}, keys...)...)), 0, 1, w)
 }
 
 // hideTyped draws a password still being typed into an address as ***:

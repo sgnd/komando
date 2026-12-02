@@ -9,6 +9,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"sync"
 	"syscall"
@@ -43,15 +44,19 @@ func TestPTYChild(t *testing.T) {
 		ancestorAgent = func() string { return "Claude Code" }
 	}
 	// the interactive mode's switch, on or off, in a
-	// window of 80 by 24: a new pty has no size, a terminal window has one,
-	// and the screen needs at least 60 by 12
+	// window of 80 by 24 (KOMANDO_PTY_COLS: another width): a new pty has no
+	// size, a terminal window has one, and the screen needs at least 60 by 12
 	// The program has the switch on, so a child that is not told "on" has
 	// it off: the other pty tests ask questions on lines, not on the screen.
 	sw := os.Getenv("KOMANDO_PTY_SCREEN")
 	interactiveEnabled = func() bool { return sw == "on" }
 	if sw != "" {
+		cols := 80
+		if c, err := strconv.Atoi(os.Getenv("KOMANDO_PTY_COLS")); err == nil {
+			cols = c
+		}
 		// a child whose input is no terminal (a way-out test) has no window to size
-		if err := unix.IoctlSetWinsize(int(os.Stdin.Fd()), unix.TIOCSWINSZ, &unix.Winsize{Row: 24, Col: 80}); err != nil && !errors.Is(err, unix.ENOTTY) {
+		if err := unix.IoctlSetWinsize(int(os.Stdin.Fd()), unix.TIOCSWINSZ, &unix.Winsize{Row: 24, Col: uint16(cols)}); err != nil && !errors.Is(err, unix.ENOTTY) {
 			t.Fatal(err)
 		}
 	}
