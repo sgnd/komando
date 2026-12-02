@@ -55,7 +55,7 @@ var (
 	// keys that name a secret but hold no value komando would hide
 	// (snake_case or kebab-case: secret_name, --host-key-policy; a Pub/Sub
 	// message's ordering_key, which groups messages; PostgreSQL's BYPASSRLS)
-	notSecretKey = regexp.MustCompile(`(?i)(^(max|min|num|public)[_-]|^public|bypass|pub_?keys?$|^ordering[_-]key$|fingerprint|(ref|refs|[_-](?:name|names|id|count|file|path|type|hint|endpoint|url|uri|host|port|needed|length|len|size|ttl|expiry|expires|timeout|max|min|enabled|required|policy|mode|header|field|param|command|cmd))$)`)
+	notSecretKey = regexp.MustCompile(`(?i)(^(max|min|num|public)[_-]|^public|bypass|pub_?keys?$|^ordering[_-]key$|fingerprint|(ref|refs|[_-](?:name|names|id|count|file|path|type|hint|endpoint|url|uri|host|port|needed|length|len|size|ttl|expiry|expires|timeout|max|min|enabled|required|policy|mode|header|field|param))$)`)
 )
 
 const (
@@ -461,113 +461,4 @@ func commandStart(s string) int {
 		k = d
 	}
 	return k
-}
-
-// ShownText is s as a person reads it before a run (the protected
-// question, the menu's line and review, a form's "$ komando" line): every
-// pattern of MaskSecrets and MaskWords runs, then seeFirst gives back
-// what a hidden value would take with it. Showing part of a password to
-// the person who typed it is the price of never hiding what runs.
-func ShownText(s string) string {
-	return seeFirst(s, MaskSecrets(maskWordValues(s)))
-}
-
-// ShownWords is ShownText for each word of an argument vector, before the
-// words are quoted into a line. A word after --password is not hidden
-// here: komando cannot know that the option takes a value.
-func ShownWords(words []string) []string {
-	shown := make([]string, len(words))
-	for i, w := range words {
-		shown[i] = ShownText(w)
-	}
-	return shown
-}
-
-// seeChars are the characters a value hidden on a line a person approves
-// never takes with it: a blank, a line break, a quote and the shell's
-// operators.
-const seeChars = " \t\r\n;&|<>(){}`$'\""
-
-// seeOperators are the seeChars after which a word is a command's word or
-// an expansion, never a value.
-const seeOperators = ";&|<>(){}`$\n"
-
-// afterOperator says whether raw[i] is in the word that follows an
-// operator or a line break (only blanks between), and not in the value of
-// a NAME=value there: that word is a command's or an expansion.
-func afterOperator(raw string, i int) bool {
-	w := i
-	for w > 0 && strings.IndexByte(seeChars, raw[w-1]) < 0 {
-		w--
-	}
-	if strings.Contains(raw[w:i], "=") {
-		return false
-	}
-	p := w - 1
-	for p >= 0 && (raw[p] == ' ' || raw[p] == '\t') {
-		p--
-	}
-	return p >= 0 && strings.IndexByte(seeOperators, raw[p]) >= 0
-}
-
-// markerRe matches what komando writes in place of a hidden value.
-var markerRe = regexp.MustCompile(`\[hidden(?:: [a-z ]+)?\]|\[credential:[A-Za-z0-9_.@/-]+\]|\[secret:[A-Za-z0-9_.@/-]+\]`)
-
-// seeFirst is masked, a copy of raw in which some spans became markers,
-// with each hidden span cut at its first seeChars character: the marker
-// stands for the part before it, and the rest is shown. A span that
-// starts with one, or right after an operator, is shown whole. When masked cannot be read back against
-// raw, raw is shown.
-func seeFirst(raw, masked string) string {
-	if raw == masked {
-		return raw
-	}
-	locs := markerRe.FindAllStringIndex(masked, -1)
-	var b strings.Builder
-	ri, mi := 0, 0
-	for k := 0; k < len(locs); k++ {
-		lit := masked[mi:locs[k][0]]
-		if !strings.HasPrefix(raw[ri:], lit) {
-			return raw
-		}
-		b.WriteString(lit)
-		ri += len(lit)
-		marker := masked[locs[k][0]:locs[k][1]]
-		for k+1 < len(locs) && locs[k+1][0] == locs[k][1] { // markers side by side hide one span
-			k++
-		}
-		mi = locs[k][1]
-		next, end := masked[mi:], len(raw)
-		if k+1 < len(locs) {
-			next = masked[mi:locs[k+1][0]]
-		}
-		if next != "" {
-			j := strings.Index(raw[ri:], next)
-			if j < 0 {
-				return raw
-			}
-			end = ri + j
-		} else if k+1 < len(locs) {
-			return raw
-		}
-		span := raw[ri:end]
-		switch cut := strings.IndexAny(span, seeChars); {
-		case span == markerRe.FindString(span) && span != "":
-			b.WriteString(span) // a marker the text held already
-		case cut == 0, afterOperator(raw, ri):
-			// a span right after an operator is a command's word or an
-			// expansion ($IFS): shown whole
-			b.WriteString(span)
-		case cut > 0:
-			b.WriteString(marker + span[cut:])
-		case span != "":
-			b.WriteString(marker)
-		}
-		ri = end
-	}
-	if raw[ri:] != masked[mi:] {
-		return raw
-	}
-	b.WriteString(masked[mi:])
-	return b.String()
 }
