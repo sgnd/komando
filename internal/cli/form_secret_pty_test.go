@@ -8,6 +8,7 @@ import (
 	"net"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/sgnd/komando/internal/vault"
 )
@@ -94,8 +95,21 @@ func noSecretAnywhere(t *testing.T, p *ptyRun) {
 	}
 }
 
-// count is how many times s is on the screen.
-func (p *ptyRun) count(s string) int { return strings.Count(p.shown(), s) }
+// afterReview is what was drawn after the last review: the review shows the
+// lines too, before it is taken off the screen.
+func (p *ptyRun) afterReview() string {
+	s := p.shown()
+	if i := strings.LastIndex(s, "Run this?"); i >= 0 {
+		return s[i:]
+	}
+	return s
+}
+
+// count is how many times s was drawn after the last review.
+func (p *ptyRun) count(s string) int {
+	after := p.afterReview()
+	return strings.Count(after[strings.Index(after, "Enter run")+1:], s)
+}
 
 // From the menu to "saved": the add asks the password, hidden, on the
 // person's terminal; the vault keeps it as web1-pass; the test after it logs
@@ -131,10 +145,12 @@ func TestScreenAddSSHPasswordSaved(t *testing.T) {
 	}
 	noSecretAnywhere(t, p)
 	p.key("\r") // back to the menu: a clean screen, the old lines scrolled up
-	p.waitFor("komando › Servers › host › ssh")
-	tail := p.shown()[strings.LastIndex(p.shown(), screenReturnLine):]
-	if !strings.Contains(tail, screenClean) {
-		t.Errorf("the menu is drawn under the old lines:\n%q", tail)
+	tail := func() string { return p.shown()[strings.LastIndex(p.shown(), screenReturnLine):] }
+	for end := time.Now().Add(ptyWait); time.Now().Before(end) && !strings.Contains(tail(), "komando › Servers › host › "); {
+		time.Sleep(20 * time.Millisecond)
+	}
+	if i, j := strings.Index(tail(), screenClean), strings.Index(tail(), "komando › Servers › host › "); i < 0 || j < 0 || i > j {
+		t.Errorf("the menu is not drawn on a clean window after the lines:\n%q", tail())
 	}
 	p.key("q")
 	if code := p.exit(); code != 0 {
@@ -183,7 +199,7 @@ func TestScreenAddSSHPasswordLeft(t *testing.T) {
 			if strings.Contains(p.shown(), "Tq7") {
 				t.Errorf("what was typed was drawn:\n%s", p.shown())
 			}
-			if strings.Contains(p.shown(), "$ komando test web1") {
+			if p.count("$ komando test web1") != 0 {
 				t.Errorf("the test ran after the add stopped:\n%s", p.shown())
 			}
 		})
@@ -205,8 +221,7 @@ func TestScreenAddWinRMPasswordSaved(t *testing.T) {
 	p.field("Name, like", "asfa")
 	p.field("Address, like", "127.0.0.1")
 	p.field("User [", "")
-	p.field("Encryption [", "3") // HTTP, so the test fails fast on the closed port
-	p.field("Port [", port)
+	p.field("Port [", port) // nothing listens there: the test after the add fails at once
 	p.field("Production [", "2")
 	for range 6 { // the rest keep their defaults, up to the review
 		if strings.Contains(p.shown(), "Run this?") {
