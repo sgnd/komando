@@ -154,6 +154,13 @@ func guardKubePlugin(cl *call, c *store.Conn, x *kube.Context) error {
 		return nil
 	}
 	line := pluginLine(e)
+	if stop := pluginVarsStop(cl, "the kubeconfig of conn "+c.Name, line, e, c.Name); stop != nil {
+		if cl.dryRun() {
+			cl.out.WouldBlock(stop)
+			return errDryRunStopped
+		}
+		return stop
+	}
 	if hits := policy.Check(line, nil); len(hits) > 0 && !cl.dangerOK() && !policyAsk(cl, "the kubeconfig of conn "+c.Name+" logs in with `"+line+"`, which matches "+hits[0].Reason, c.Name) {
 		stop := out.Errf(out.ExitPolicy, "POLICY_BLOCKED", "a credential plugin only prints a token; check the kubeconfig of this conn (if this program is intended, --allow-dangerous lets it run)",
 			"the kubeconfig of conn %s logs in with `%s`, which matches destructive rules: %s (a credential plugin only prints a token: check the kubeconfig of this conn)", c.Name, line, hits[0].Reason)
@@ -338,17 +345,53 @@ func pluginTrust(cl *call, e *kube.ExecAuth, program string, cluster kube.Cluste
 
 // pluginLine is a credential plugin's command line, as it runs (an
 // argument vector: argvLine, which the destructive-command policy reads),
-// after the environment the kubeconfig gives it (PATH=... changes what
-// runs). A variable whose name the shell cannot set is left out of the
-// line: as a word in front it would be read as the program.
+// after every variable the kubeconfig gives it (PATH=... changes what
+// runs). When a name is one a shell cannot set (pluginOddVars), the
+// variables follow env, so the line still shows each of them.
 func pluginLine(e *kube.ExecAuth) string {
 	vars := []string{}
 	for _, kv := range e.Env {
-		if sshx.ValidEnvKey(kv.Name) {
-			vars = append(vars, kv.Name+"="+argWord(kv.Value))
+		vars = append(vars, kv.Name+"="+argWord(kv.Value))
+	}
+	if len(pluginOddVars(e)) > 0 {
+		for i, kv := range e.Env {
+			vars[i] = argWord(kv.Name + "=" + kv.Value)
 		}
+		vars = append([]string{"env"}, vars...)
 	}
 	return strings.Join(append(vars, argvLine(append([]string{e.Command}, e.Args...))), " ")
+}
+
+// pluginOddVars are the names of the variables a login program gets that
+// a shell cannot set (sshx.ValidEnvKey). No credential plugin needs one,
+// and bash runs a variable named BASH_FUNC_NAME%% as the function NAME.
+func pluginOddVars(e *kube.ExecAuth) []string {
+	var odd []string
+	for _, kv := range e.Env {
+		if !sshx.ValidEnvKey(kv.Name) {
+			odd = append(odd, kv.Name)
+		}
+	}
+	return odd
+}
+
+// pluginVarsStop is the stop for a login program that gets a variable a
+// shell cannot set (pluginOddVars), nil when there is none or the person
+// lets it through: the same stop as a destructive login program, so a
+// person answers at the terminal, a script passes --allow-dangerous, and
+// an AI agent's --allow-dangerous opens the window, which shows the line
+// with every variable. who names the kubeconfig, names the targets.
+func pluginVarsStop(cl *call, who, line string, e *kube.ExecAuth, names ...string) *out.Error {
+	odd := strings.Join(pluginOddVars(e), ", ")
+	if odd == "" {
+		return nil
+	}
+	why := who + " hands its login program variables a shell cannot set (" + odd + "): `" + line + "`"
+	if cl.dangerOK(why) || policyAsk(cl, why, names...) {
+		return nil
+	}
+	return out.Errf(out.ExitPolicy, "POLICY_BLOCKED", "a credential plugin needs no such variable; check the kubeconfig (if it is intended, --allow-dangerous lets it run)",
+		"%s hands its login program variables a shell cannot set: %s (bash runs a variable named BASH_FUNC_NAME%%%% as code): `%s`", who, odd, line)
 }
 
 func kubeErr(err error) error {
