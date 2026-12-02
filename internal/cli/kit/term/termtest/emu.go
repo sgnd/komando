@@ -127,11 +127,10 @@ func (e *Emu) Picture() string {
 			b.WriteString("  " + line + "\n")
 			continue
 		}
-		cells := []rune(line)
 		col := 0 // the column of each rune
 		var out []rune
 		placed := false
-		for _, r := range cells {
+		for _, r := range line {
 			if !placed && col >= e.c {
 				out, placed = append(out, '|'), true
 			}
