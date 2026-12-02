@@ -288,7 +288,8 @@ komando export [--to FILE]
 - `host ssh add`, `database PROVIDER add`, `vpn KIND add` and each area's add, typed alone, ask
   that kind's own questions, never a password (that is asked hidden).
 - After a command a person ran ends well: `Next time: <line>` when komando
-  asked for something, and up to three `Next:` lines. `show` ends with
+  asked for something (not after the interactive screen's review, which showed
+  that line whole), and up to three `Next:` lines. `show` ends with
   that item's commands. All on stderr, only at a person's terminal.
 - Agents and scripts get exactly what they got before: the same exit code,
   error and hint. A test (`TestAgentGolden`) holds this.

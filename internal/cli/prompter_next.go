@@ -40,7 +40,9 @@ func promptNext(cl *call) {
 	if !cl.fillSeen.person || cl.fillSeen.key == "" {
 		return
 	}
-	if cl.fillSeen.prompted {
+	// the review of the screen showed this line whole and its "$ komando"
+	// line was printed as it ran: Next time would say it a third time
+	if cl.fillSeen.prompted && !cl.screenReviewed {
 		fmt.Fprintln(promptW(cl), "Next time: komando "+pickCommandLine(cl.fillSeen.line))
 	}
 	if kind, ok := showKinds[cl.fillSeen.key]; ok && cl.fillSeen.first != "" {
