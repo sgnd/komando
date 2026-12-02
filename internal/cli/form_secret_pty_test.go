@@ -165,7 +165,7 @@ func TestScreenAddSSHWrongPassword(t *testing.T) {
 	port, _, _ := passwordSSHD(t, "another-"+formSecret)
 	p.sshAddForm(port)
 	p.answer("Password for web1 (it stays hidden): ", formSecret+"\r")
-	p.waitFor(screenReturnFormLine) // it did not work: back to the form (F6)
+	p.waitFor(screenReturnLine) // saved, only the test failed: the menu, not a form that would refuse the name again
 	for _, want := range []string{"web1 is in your list, but komando could not reach it or log in.", "komando host ssh edit web1", "komando host ssh remove web1"} {
 		if !strings.Contains(p.shown(), want) {
 			t.Errorf("no %q:\n%s", want, p.shown())
@@ -232,7 +232,7 @@ func TestScreenAddWinRMPasswordSaved(t *testing.T) {
 	p.waitFor("Run this?")
 	p.settle(func() { p.key("\r") })
 	p.answer("Password for asfa (it stays hidden): ", formSecret+"\r")
-	p.waitFor(screenReturnFormLine) // it did not work: back to the form (F6)
+	p.waitFor(screenReturnLine) // saved, only the test failed: the menu, not a form that would refuse the name again
 	if strings.Contains(p.shown(), "NEEDS_PERSON") {
 		t.Fatalf("the add found no terminal:\n%s", p.shown())
 	}
@@ -311,14 +311,14 @@ func TestScreenAddSavedPasswordCursorOnTheRow(t *testing.T) {
 	p.key("\x03")
 }
 
-// After an add that did not work, Enter goes back to the form with the
-// answers kept (F6), and the password typed for the add is in none of
-// them: the form never had it, and nothing draws it again.
+// After an add that saved nothing (Esc at the password), Enter goes back
+// to the form with the answers kept (F6), and the password typed so far is
+// in none of them: the form never had it, and nothing draws it again.
 func TestScreenAddBackToTheFormKeepsNoSecret(t *testing.T) {
 	p := secretPTY(t, "person")
-	port, _, _ := passwordSSHD(t, "another-"+formSecret)
+	port, _, _ := passwordSSHD(t, formSecret)
 	p.sshAddForm(port)
-	p.answer("Password for web1 (it stays hidden): ", formSecret+"\r")
+	p.answer("Password for web1 (it stays hidden): ", "Tq7\x1b\r")
 	p.waitFor(screenReturnFormLine)
 	before := len(p.shown())
 	again := func() string { return p.shown()[before:] }
@@ -341,8 +341,28 @@ func TestScreenAddBackToTheFormKeepsNoSecret(t *testing.T) {
 		p.settle(func() { p.key("\r") })
 	}
 	waitAgain("$ komando host ssh add web1 root@127.0.0.1 --port=" + port + " --ask-password")
-	if strings.Contains(p.shown(), formSecret) {
-		t.Errorf("the password was drawn:\n%s", p.shown())
+	if strings.Contains(again(), "already") {
+		t.Errorf("the form refused an answer it kept:\n%s", again())
+	}
+	if strings.Contains(p.shown(), "Tq7") {
+		t.Errorf("what was typed at the password was drawn:\n%s", p.shown())
 	}
 	p.key("\x03")
+}
+
+// After an add that saved the server and only its test failed, Enter goes
+// back to the menu: the form would refuse the name, which is taken now, and
+// the lines above say what to do next (edit, test again, remove).
+func TestScreenAddSavedButNotReachedGoesToTheMenu(t *testing.T) {
+	p := secretPTY(t, "person")
+	port, _, _ := passwordSSHD(t, "another-"+formSecret)
+	p.sshAddForm(port)
+	p.answer("Password for web1 (it stays hidden): ", formSecret+"\r")
+	p.waitFor("web1 is in your list, but komando could not reach it or log in.")
+	p.waitFor(screenReturnLine)
+	if strings.Contains(p.shown(), screenReturnFormLine) {
+		t.Errorf("it offers the form again for a server it saved:\n%s", p.shown())
+	}
+	p.key("q")
+	p.exit()
 }
