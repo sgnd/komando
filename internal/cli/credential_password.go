@@ -166,7 +166,6 @@ func init() {
 		handlers[capability.Key{Type: "credential", Area: "certificate", Verb: verb}] = bodyHandler(body)
 	}
 	moveType("credential")
-	helpGroups["credential"] = "access"
 	groupShorts["credential"] = "Saved passwords, tokens, SSH keys and server CAs"
 	groupShorts["credential password"] = "Saved passwords: add, show, rename, remove"
 	groupShorts["credential token"] = "Saved tokens: add, show, rename, remove"

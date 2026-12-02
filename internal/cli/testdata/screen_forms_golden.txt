@@ -1,0 +1,172 @@
+### database postgres query form w80-plain
+komando database postgres query
+Database:
+➤ 1. app-db  postgres  10.0.0.9:5432
+Enter take | Esc back | type to search | ? help | Ctrl-C quit
+### database postgres query review w80-plain
+Run this?
+  $ komando database postgres query app-db 'select * from orders'
+  This changes something. If the query deletes data (DROP, DELETE without WHERE,
+  KILL, ...), it cannot be undone, and komando asks you first.
+Enter run | Esc back to the form | Ctrl-C quit
+### database postgres query form w80-color
+komando database postgres query
+Database:
+^[[1;36m➤ 1.^[[0m ^[[1mapp-db^[[0m  postgres  10.0.0.9:5432
+Enter take | Esc back | type to search | ? help | Ctrl-C quit
+### database postgres query review w80-color
+Run this?
+  $ komando database postgres query app-db 'select * from orders'
+  This changes something. If the query deletes data (DROP, DELETE without WHERE,
+  KILL, ...), it cannot be undone, and komando asks you first.
+Enter run | Esc back to the form | Ctrl-C quit
+### database postgres query form w120-plain
+komando database postgres query
+Database:
+➤ 1. app-db  postgres  10.0.0.9:5432
+Enter take | Esc back | type to search | ? help | Ctrl-C quit
+### database postgres query review w120-plain
+Run this?
+  $ komando database postgres query app-db 'select * from orders'
+  This changes something. If the query deletes data (DROP, DELETE without WHERE, KILL, ...), it
+  cannot be undone, and komando asks you first.
+Enter run | Esc back to the form | Ctrl-C quit
+### database postgres query form w120-color
+komando database postgres query
+Database:
+^[[1;36m➤ 1.^[[0m ^[[1mapp-db^[[0m  postgres  10.0.0.9:5432
+Enter take | Esc back | type to search | ? help | Ctrl-C quit
+### database postgres query review w120-color
+Run this?
+  $ komando database postgres query app-db 'select * from orders'
+  This changes something. If the query deletes data (DROP, DELETE without WHERE, KILL, ...), it
+  cannot be undone, and komando asks you first.
+Enter run | Esc back to the form | Ctrl-C quit
+### host ssh exec form w80-plain
+komando host ssh exec
+Servers:
+➤ prod1  protected  root@10.0.0.6
+  web1   root@10.0.0.5
+  all    everything komando knows
+Enter take | Esc back | type to search | ? help | Ctrl-C quit
+### host ssh exec review w80-plain
+Run this?
+  $ komando host ssh exec web1 -- 'systemctl restart nginx'
+  This changes something. If the command matches a destructive rule, it cannot
+  be undone, and komando asks you first.
+Enter run | Esc back to the form | Ctrl-C quit
+### host ssh exec form w80-color
+komando host ssh exec
+Servers:
+^[[1;36m➤^[[0m ^[[1mprod1^[[0m  protected  root@10.0.0.6
+  web1   root@10.0.0.5
+  all    everything komando knows
+Enter take | Esc back | type to search | ? help | Ctrl-C quit
+### host ssh exec review w80-color
+Run this?
+  $ komando host ssh exec web1 -- 'systemctl restart nginx'
+  This changes something. If the command matches a destructive rule, it cannot
+  be undone, and komando asks you first.
+Enter run | Esc back to the form | Ctrl-C quit
+### host ssh exec form w120-plain
+komando host ssh exec
+Servers:
+➤ prod1  protected  root@10.0.0.6
+  web1   root@10.0.0.5
+  all    everything komando knows
+Enter take | Esc back | type to search | ? help | Ctrl-C quit
+### host ssh exec review w120-plain
+Run this?
+  $ komando host ssh exec web1 -- 'systemctl restart nginx'
+  This changes something. If the command matches a destructive rule, it cannot be undone, and
+  komando asks you first.
+Enter run | Esc back to the form | Ctrl-C quit
+### host ssh exec form w120-color
+komando host ssh exec
+Servers:
+^[[1;36m➤^[[0m ^[[1mprod1^[[0m  protected  root@10.0.0.6
+  web1   root@10.0.0.5
+  all    everything komando knows
+Enter take | Esc back | type to search | ? help | Ctrl-C quit
+### host ssh exec review w120-color
+Run this?
+  $ komando host ssh exec web1 -- 'systemctl restart nginx'
+  This changes something. If the command matches a destructive rule, it cannot be undone, and
+  komando asks you first.
+Enter run | Esc back to the form | Ctrl-C quit
+### group create form w80-plain
+komando group create
+Group, like web:
+Enter next | Esc back | ? help | Ctrl-C quit
+### group create review w80-plain
+Run this?
+  $ komando group create web web1
+  This changes something.
+Enter run | Esc back to the form | Ctrl-C quit
+### group create form w80-color
+komando group create
+Group, like web:
+Enter next | Esc back | ? help | Ctrl-C quit
+### group create review w80-color
+Run this?
+  $ komando group create web web1
+  This changes something.
+Enter run | Esc back to the form | Ctrl-C quit
+### group create form w120-plain
+komando group create
+Group, like web:
+Enter next | Esc back | ? help | Ctrl-C quit
+### group create review w120-plain
+Run this?
+  $ komando group create web web1
+  This changes something.
+Enter run | Esc back to the form | Ctrl-C quit
+### group create form w120-color
+komando group create
+Group, like web:
+Enter next | Esc back | ? help | Ctrl-C quit
+### group create review w120-color
+Run this?
+  $ komando group create web web1
+  This changes something.
+Enter run | Esc back to the form | Ctrl-C quit
+### host ssh add form w80-plain
+komando host ssh add
+Name, like web1:
+Enter next | Esc back | ? help | Ctrl-C quit
+### host ssh add review w80-plain
+Run this?
+  $ komando host ssh add web2 deploy@10.0.0.7 --protected
+  $ komando test web2
+  Saves web2 in komando's list. Nothing changes on the server.
+Enter run | Esc back to the form | Ctrl-C quit
+### host ssh add form w80-color
+komando host ssh add
+Name, like web1:
+Enter next | Esc back | ? help | Ctrl-C quit
+### host ssh add review w80-color
+Run this?
+  $ komando host ssh add web2 deploy@10.0.0.7 --protected
+  $ komando test web2
+  Saves web2 in komando's list. Nothing changes on the server.
+Enter run | Esc back to the form | Ctrl-C quit
+### host ssh add form w120-plain
+komando host ssh add
+Name, like web1:
+Enter next | Esc back | ? help | Ctrl-C quit
+### host ssh add review w120-plain
+Run this?
+  $ komando host ssh add web2 deploy@10.0.0.7 --protected
+  $ komando test web2
+  Saves web2 in komando's list. Nothing changes on the server.
+Enter run | Esc back to the form | Ctrl-C quit
+### host ssh add form w120-color
+komando host ssh add
+Name, like web1:
+Enter next | Esc back | ? help | Ctrl-C quit
+### host ssh add review w120-color
+Run this?
+  $ komando host ssh add web2 deploy@10.0.0.7 --protected
+  $ komando test web2
+  Saves web2 in komando's list. Nothing changes on the server.
+Enter run | Esc back to the form | Ctrl-C quit

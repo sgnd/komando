@@ -4,6 +4,7 @@ package cli
 
 import (
 	"bytes"
+	"errors"
 	"fmt"
 	"os"
 	"os/exec"
@@ -41,12 +42,16 @@ func TestPTYChild(t *testing.T) {
 	case "agent-above": // no agent variable, an AI agent among the processes above
 		ancestorAgent = func() string { return "Claude Code" }
 	}
-	// the interactive mode's switch (off in the program), on or off, in a
+	// the interactive mode's switch, on or off, in a
 	// window of 80 by 24: a new pty has no size, a terminal window has one,
 	// and the screen needs at least 60 by 12
-	if sw := os.Getenv("KOMANDO_PTY_SCREEN"); sw != "" {
-		interactiveEnabled = func() bool { return sw == "on" }
-		if err := unix.IoctlSetWinsize(int(os.Stdin.Fd()), unix.TIOCSWINSZ, &unix.Winsize{Row: 24, Col: 80}); err != nil {
+	// The program has the switch on, so a child that is not told "on" has
+	// it off: the other pty tests ask questions on lines, not on the screen.
+	sw := os.Getenv("KOMANDO_PTY_SCREEN")
+	interactiveEnabled = func() bool { return sw == "on" }
+	if sw != "" {
+		// a child whose input is no terminal (a way-out test) has no window to size
+		if err := unix.IoctlSetWinsize(int(os.Stdin.Fd()), unix.TIOCSWINSZ, &unix.Winsize{Row: 24, Col: 80}); err != nil && !errors.Is(err, unix.ENOTTY) {
 			t.Fatal(err)
 		}
 	}

@@ -1,0 +1,19 @@
+^[[1;36m██  ██  ██  ^[[0m   ^[[1m██   ██  ██████  ███    ███  █████  ███    ██ ██████   ██████^[[0m
+^[[1;36m ██  ██  ██ ^[[0m   ^[[1m██  ██  ██    ██ ████  ████ ██   ██ ████   ██ ██   ██ ██    ██^[[0m
+^[[1;36m  ██  ██  ██^[[0m   ^[[1m█████   ██    ██ ██ ████ ██ ███████ ██ ██  ██ ██   ██ ██    ██^[[0m
+^[[1;36m ██  ██  ██ ^[[0m   ^[[1m██  ██  ██    ██ ██  ██  ██ ██   ██ ██  ██ ██ ██   ██ ██    ██^[[0m
+^[[1;36m██  ██  ██  ^[[0m   ^[[1m██   ██  ██████  ██      ██ ██   ██ ██   ████ ██████   ██████^[[0m
+
+Search: dat
+^[[1;36m➤^[[0m ^[[1mData^[[0m             Databases, caches, queues and buckets
+  database         Databases: save them, query them, back them up and restore them  Data
+  database › list
+  cache            Caches (Redis, Valkey, memcached): save them, run commands  Data
+  queue            Queues (Kafka, RabbitMQ, NATS, SQS, Pub/Sub): read, send, manage  Data
+  storage          Buckets (S3, GCS, Azure) and file servers: browse, copy, remove  Data
+  Setup            Settings, safety rules, AI agents and updates
+  update           Update komando to the newest release  Setup
+  update › list
+  pkg              Packages on servers: install, update, remove, check for updates
+
+↑↓ | Enter open | Esc clear | Ctrl-C quit

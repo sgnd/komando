@@ -129,9 +129,9 @@ func queuePasswordQ(show func(formAnswers) bool) formQ {
 		help: "Either way it never shows here. With Confluent Cloud the password is the API secret.",
 		def:  func(*store.State, formAnswers) string { return "ask" },
 		choices: func(*store.State, formAnswers) []pickRow {
-			rows := []pickRow{{label: "I type it next", detail: "hidden; komando keeps it as a saved password", value: "ask"}}
+			rows := []pickRow{{label: "Yes, I type it next", detail: "hidden; komando keeps it as a saved password", value: "ask"}}
 			if len(secretNames()) > 0 {
-				rows = append(rows, pickRow{label: "I saved it in komando before", detail: "pick it from your saved passwords", value: "secret"})
+				rows = append(rows, pickRow{label: "Yes, I saved it in komando before", detail: "pick it from your saved passwords", value: "secret"})
 			}
 			return rows
 		}}, show)
@@ -300,7 +300,7 @@ func natsForm(_ *call) formSpec {
 		formWhen(formQ{key: "user", label: "User", ask: "Which user do you log in as?", example: "app", check: cacheUserProblem}, login("user")),
 		queuePasswordQ(pw),
 		cacheSecretQ(false),
-		formWhen(formQ{key: "creds", label: "Creds file", ask: "Which saved secret holds the .creds file?", free: true,
+		formWhen(formQ{key: "creds", label: "Creds file", ask: "Which saved credential holds the .creds file?", free: true,
 			help:    "Save it first with komando credential token add NAME < user.creds, then pick it here.",
 			choices: cacheSecretRows, check: natsCredsProblem}, login("creds")),
 		formProtectQ("NATS server"),

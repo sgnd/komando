@@ -21,10 +21,13 @@ import (
 	"github.com/sgnd/komando/internal/interactive"
 )
 
-// The switch stays off until the v0.18.0 cut: a person sees no screen yet.
-func TestInteractiveSwitchOff(t *testing.T) {
-	if interactiveOn {
-		t.Fatal("the interactive mode is on before the cut (C162)")
+// The switch is on in the program: komando alone at a terminal gives a
+// person the screen (decided by the owner, 2026-12-02). The gate
+// (screenGate) is unchanged: TestInteractiveGate and the ways out in
+// interactive_waysout_pty_test.go hold it.
+func TestInteractiveSwitchOn(t *testing.T) {
+	if !interactiveOn {
+		t.Fatal("the interactive mode is off in the program")
 	}
 }
 
@@ -195,7 +198,12 @@ func keys(ks ...term.KeyKind) []term.Key {
 // command says on stderr.
 func useScreen(t *testing.T, s *screenStub) *bytes.Buffer {
 	t.Helper()
-	oldOn, oldTTY, oldOpen, oldLeaves := interactiveEnabled, stdoutIsTerminal, openScreen, interactiveLeaves
+	oldOn, oldTTY, oldOpen, oldLeaves, oldText := interactiveEnabled, stdoutIsTerminal, openScreen, interactiveLeaves, interactiveText
+	oldForm := interactiveForm
+	// the menu's tests take the command's words: no form (form_screen_test.go has the forms)
+	interactiveForm = func(*screenForms) func([]string) (interactive.FormSpec, bool) {
+		return func([]string) (interactive.FormSpec, bool) { return interactive.FormSpec{}, false }
+	}
 	oldTerm, oldIn, oldErr, oldW := tcl.terminal, tcl.stdin, tcl.out.Err, tcl.out.W
 	oldArgs := tcl.args
 	var errBuf bytes.Buffer
@@ -211,16 +219,24 @@ func useScreen(t *testing.T, s *screenStub) *bytes.Buffer {
 	interactiveLeaves = func(*call) []capability.Leaf {
 		return []capability.Leaf{{Key: capability.Key{Type: "host", Provider: "ssh", Verb: "list"}, Short: "list hosts", State: capability.Built}}
 	}
+	interactiveText = func(*call) func([]string) string {
+		return func(path []string) string {
+			return map[string]string{"host": "Servers: log in, run commands", "host ssh": "Servers over SSH", "host ssh list": "list hosts"}[strings.Join(path, " ")]
+		}
+	}
 	oldIOTerm := tcl.io.Terminal
 	tcl.terminal, tcl.stdin, tcl.out.Err = true, os.Stdin, &errBuf
 	tcl.io.Terminal = true // the caller is read from it: a person at a terminal
 	tcl.args = []string{"komando"}
 	t.Cleanup(func() {
-		interactiveEnabled, stdoutIsTerminal, openScreen, interactiveLeaves = oldOn, oldTTY, oldOpen, oldLeaves
+		interactiveEnabled, stdoutIsTerminal, openScreen, interactiveLeaves, interactiveText = oldOn, oldTTY, oldOpen, oldLeaves, oldText
+		interactiveForm = oldForm
+		tcl.screenReviewed = false
 		tcl.terminal, tcl.stdin, tcl.out.Err, tcl.out.W = oldTerm, oldIn, oldErr, oldW
 		tcl.io.Terminal = oldIOTerm
 		tcl.args = oldArgs
 		tcl.askedScreen = false
+		tcl.screenResume, tcl.screenLeft = nil, nil
 		resetApproval()
 	})
 	tcl.askedScreen = false
@@ -236,7 +252,7 @@ func useScreen(t *testing.T, s *screenStub) *bytes.Buffer {
 // back, the terminal is put back, the line is printed as a typed one is,
 // and the audit will say the screen built it.
 func TestInteractiveStartTakesTheMenu(t *testing.T) {
-	s := &screenStub{keys: keys(term.KeyEnter, term.KeyEnter, term.KeyEnter), end: io.EOF}
+	s := &screenStub{keys: keys(term.KeyEnter, term.KeyEnter, term.KeyEnter, term.KeyEnter), end: io.EOF}
 	errBuf := useScreen(t, s)
 	resetApproval()
 	got, err := interactiveStart(tcl, nil)
@@ -255,14 +271,45 @@ func TestInteractiveStartTakesTheMenu(t *testing.T) {
 	if want := []string{"komando", "host", "ssh", "list"}; !slices.Equal(tcl.args, want) {
 		t.Errorf("the call names %q, want %q", tcl.args, want)
 	}
-	// the owner's look: the name and what komando does, numbered rows, one key line
-	for _, want := range []string{"komando\r\n", screenBanner[1], "> 1  host", "digits jump"} {
+	// the owner's look: the three chevrons and the name as a block, numbered
+	// rows, one key line, no question and no tagline
+	for _, want := range []string{"██  ██  ██     ██   ██  ██████", "1. Servers  Servers and clusters: add them, run commands, copy files", "Enter open", "Q quit"} {
 		if !strings.Contains(s.out.String(), want) {
 			t.Errorf("the first screen has no %q:\n%q", want, s.out.String())
 		}
 	}
+	if strings.Contains(s.out.String(), "One safe command line") {
+		t.Errorf("the first screen has a tagline:\n%q", s.out.String())
+	}
+	if strings.Contains(s.out.String(), "Which command?") {
+		t.Errorf("the first screen still asks Which command?:\n%q", s.out.String())
+	}
 	if want := "$ komando host ssh list\n"; !strings.HasSuffix(errBuf.String(), want) {
 		t.Errorf("stderr = %q, want it to end with %q", errBuf.String(), want)
+	}
+}
+
+// ssh-gate is sshd's entry for a restricted key. A person who finds it by
+// search and presses Enter gets its help, not a refused row in the audit log
+// (T1 of the read at c819272a).
+func TestInteractiveStartSshGateShowsHelp(t *testing.T) {
+	s := &screenStub{end: io.EOF}
+	for _, r := range "ssh-gate" { // found by search: it is in no group
+		s.keys = append(s.keys, term.Key{Kind: term.KeyRune, Rune: r})
+	}
+	s.keys = append(s.keys, term.Key{Kind: term.KeyEnter})
+	useScreen(t, s)
+	interactiveLeaves = func(*call) []capability.Leaf {
+		return []capability.Leaf{{Key: capability.Key{Type: "ssh-gate"}, Short: "sshd's entry", State: capability.Built}}
+	}
+	interactiveText = func(*call) func([]string) string { return func([]string) string { return "sshd's entry" } }
+	resetApproval()
+	got, err := interactiveStart(tcl, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := []string{"ssh-gate", "--help"}; !slices.Equal(got, want) {
+		t.Errorf("words = %q, want %q", got, want)
 	}
 }
 
@@ -305,7 +352,7 @@ func TestInteractiveStartNeverOpensFor(t *testing.T) {
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			s := &screenStub{keys: keys(term.KeyEnter, term.KeyEnter, term.KeyEnter), end: io.EOF}
+			s := &screenStub{keys: keys(term.KeyEnter, term.KeyEnter, term.KeyEnter, term.KeyEnter), end: io.EOF}
 			useScreen(t, s)
 			t.Setenv("TERM", "xterm-256color")
 			t.Setenv("KOMANDO_OUTPUT", "")
@@ -325,7 +372,7 @@ func TestInteractiveStartNeverOpensFor(t *testing.T) {
 // that opens it, so the table above cannot pass because the screen is
 // closed for another reason.
 func TestInteractiveStartOpensForAPersonOnly(t *testing.T) {
-	s := &screenStub{keys: keys(term.KeyEnter, term.KeyEnter, term.KeyEnter), end: io.EOF}
+	s := &screenStub{keys: keys(term.KeyEnter, term.KeyEnter, term.KeyEnter, term.KeyEnter), end: io.EOF}
 	useScreen(t, s)
 	t.Setenv("TERM", "xterm-256color")
 	t.Setenv("KOMANDO_OUTPUT", "")
@@ -337,7 +384,7 @@ func TestInteractiveStartOpensForAPersonOnly(t *testing.T) {
 		t.Fatalf("a person at a terminal: opened %d times, %v", s.opened, err)
 	}
 	// a person who logged in over ssh from another computer still gets it
-	s2 := &screenStub{keys: keys(term.KeyEnter, term.KeyEnter, term.KeyEnter), end: io.EOF}
+	s2 := &screenStub{keys: keys(term.KeyEnter, term.KeyEnter, term.KeyEnter, term.KeyEnter), end: io.EOF}
 	useScreen(t, s2)
 	setCallerEnv(t, "SSH_CONNECTION", "192.0.2.7 50022 192.0.2.1 22")
 	if _, err := interactiveStart(tcl, nil); err != nil || s2.opened != 1 {
@@ -351,7 +398,7 @@ func TestInteractiveStartNeverOpensForAnAgent(t *testing.T) {
 	for _, v := range engine.AgentVars() {
 		for _, val := range []string{"", "0", "false", "1"} {
 			t.Run(v+"="+val, func(t *testing.T) {
-				s := &screenStub{keys: keys(term.KeyEnter, term.KeyEnter, term.KeyEnter), end: io.EOF}
+				s := &screenStub{keys: keys(term.KeyEnter, term.KeyEnter, term.KeyEnter, term.KeyEnter), end: io.EOF}
 				useScreen(t, s)
 				t.Setenv("TERM", "xterm-256color")
 				t.Setenv("KOMANDO_OUTPUT", "")
@@ -383,7 +430,7 @@ func TestInteractiveAgentPTY(t *testing.T) {
 		opened, restored int
 	}
 	run := func(t *testing.T, on bool, args []string) result {
-		s := &screenStub{keys: keys(term.KeyEnter, term.KeyEnter, term.KeyEnter), end: io.EOF}
+		s := &screenStub{keys: keys(term.KeyEnter, term.KeyEnter, term.KeyEnter, term.KeyEnter), end: io.EOF}
 		errBuf := useScreen(t, s)
 		var stdout bytes.Buffer
 		tcl.out.W = &stdout
@@ -401,7 +448,7 @@ func TestInteractiveAgentPTY(t *testing.T) {
 		{"AI_AGENT=1", func(t *testing.T) { setCallerEnv(t, "AI_AGENT", "1") }},
 		{"variables cleared, an agent above", agentAbove},
 	}
-	lines := [][]string{nil, {"host", "ssh", "exec"}}
+	lines := [][]string{nil, {"host", "ssh", "exec"}, {"group", "create"}, {"database", "postgres", "query"}, {"host", "ssh", "add"}}
 	for _, a := range agents {
 		for _, args := range lines {
 			t.Run(a.name+" "+strings.Join(append([]string{"komando"}, args...), " "), func(t *testing.T) {
@@ -474,7 +521,9 @@ func TestInteractiveStartOutcomes(t *testing.T) {
 }
 
 // Every command the menu offers is one the tree has, runnable and not
-// hidden, under exactly the words the menu shows.
+// hidden, under exactly the words the menu shows. The two that say they are
+// not built yet (menuNotBuilt) are the one exception: hidden in the tree, and
+// their line says so.
 func TestInteractiveLeavesAreInTheTree(t *testing.T) {
 	leaves := treeLeaves(tcl)
 	if len(leaves) == 0 {
@@ -485,6 +534,13 @@ func TestInteractiveLeavesAreInTheTree(t *testing.T) {
 		path := l.Key.Path()
 		openPath(root, path)
 		cmd, rest, err := root.Find(path)
+		notBuilt := slices.ContainsFunc(menuNotBuilt, func(nb []string) bool { return slices.Equal(nb, path) })
+		if notBuilt {
+			if err != nil || len(rest) != 0 || cmd == root || !strings.Contains(l.Short, "later release") {
+				t.Errorf("%q is listed as not built, but the tree has no such command or its line does not say so (%v, %q)", path, err, l.Short)
+			}
+			continue
+		}
 		if err != nil || len(rest) != 0 || cmd == root || !cmd.Runnable() || cmd.Hidden ||
 			cmd.CommandPath() != "komando "+strings.Join(path, " ") {
 			t.Errorf("%q is offered but the tree has no such command (%v)", path, err)
@@ -507,6 +563,7 @@ func TestInteractiveOneEntry(t *testing.T) {
 	var starts []string     // where interactiveStart is called
 	var opens []string      // where openScreen is called or named
 	var osCalls []string    // where term.OpenScreen is named
+	var builds []string     // where interactive.Build is named
 	var gateBeforeOpen bool // in interactiveStart: screenGate decides before openScreen is called
 	var gatePos, openPos token.Pos
 	for _, name := range files {
@@ -544,6 +601,9 @@ func TestInteractiveOneEntry(t *testing.T) {
 					if id, ok := x.X.(*ast.Ident); ok && x.Sel.Name == "OpenScreen" && id.Name == "kitterm" {
 						osCalls = append(osCalls, fn.Name.Name)
 					}
+					if id, ok := x.X.(*ast.Ident); ok && x.Sel.Name == "Build" && id.Name == "interactive" {
+						builds = append(builds, fn.Name.Name)
+					}
 				}
 				return true
 			})
@@ -566,8 +626,14 @@ func TestInteractiveOneEntry(t *testing.T) {
 	if !slices.Equal(starts, []string{"execute"}) {
 		t.Errorf("interactiveStart is called from %q, want only execute", starts)
 	}
-	if !slices.Equal(opens, []string{"interactiveStart"}) {
-		t.Errorf("openScreen is called from %q, want only interactiveStart", opens)
+	if !slices.Equal(builds, []string{"interactiveStart"}) {
+		t.Errorf("interactive.Build is named in %q, want only interactiveStart", builds)
+	}
+	// menuReturn reads one key under a command's output (Enter back to the
+	// menu | Q quit); it does nothing unless interactiveStart passed the gate
+	// and left a place (TestMenuReturnNeverForATypedCommandOrALeftMenu)
+	if !slices.Equal(opens, []string{"interactiveStart", "menuReturn"}) {
+		t.Errorf("openScreen is called from %q, want only interactiveStart and menuReturn", opens)
 	}
 	if !slices.Equal(osCalls, []string{"var prompter_screen.go"}) {
 		t.Errorf("term.OpenScreen is named in %q, want only the openScreen variable", osCalls)
@@ -575,8 +641,9 @@ func TestInteractiveOneEntry(t *testing.T) {
 	if !gateBeforeOpen {
 		t.Error("interactiveStart opens the screen before it asks screenGate")
 	}
-	// no other package of the module reaches the screen: the one
-	// importer of internal/interactive is this file
+	// no other package of the module reaches the screen: the importers of
+	// internal/interactive are this file and form.go, whose forms only make
+	// fields and lines (TestScreenFormRunsNothing)
 	var importers []string
 	err = filepath.WalkDir(filepath.Join("..", ".."), func(path string, d os.DirEntry, err error) error {
 		if err != nil {
@@ -602,7 +669,8 @@ func TestInteractiveOneEntry(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if want := []string{"../../internal/cli/prompter_screen.go"}; !slices.Equal(importers, want) {
+	slices.Sort(importers)
+	if want := []string{"../../internal/cli/form.go", "../../internal/cli/prompter_screen.go"}; !slices.Equal(importers, want) {
 		t.Errorf("internal/interactive is imported by %q, want only %q", importers, want)
 	}
 }
@@ -652,12 +720,81 @@ func TestAuditRecordSaysHowTheLineWasBuilt(t *testing.T) {
 	}
 }
 
-// The banner is drawn whole in the smallest window the screen opens in:
-// a line wider than it would be cut in the middle of a word.
+// The banner is drawn whole in the smallest window the screen opens in: the
+// mark and the name are narrower than it, so nothing is cut.
 func TestInteractiveBannerFitsTheSmallestWindow(t *testing.T) {
 	for _, line := range screenBanner {
-		if w := term.DisplayWidth(line); w > screenMin.MinWidth {
+		if w := term.DisplayWidth(line) + 4; w > screenMin.MinWidth { // the three chevrons and a space
 			t.Errorf("banner line %q is %d columns, the window is %d", line, w, screenMin.MinWidth)
 		}
 	}
+}
+
+// Every row of the main menu and of every group row below it says one
+// purpose sentence, and it is the Short of the command itself, read from the
+// command tree: one source, no copy in the menu. The seven rows that said
+// nothing (doctor, export, import, list, status, test, update) say what
+// their own help says.
+func TestInteractiveEveryRowHasTheCommandsOwnShort(t *testing.T) {
+	root := treeOf(tcl)
+	m := interactive.NewMenu(treeLeaves(tcl))
+	m.SetText(treeText(tcl))
+	rows := 0
+	var walk func(path []string)
+	walk = func(path []string) {
+		for i, r := range slices.Clone(m.List().Shown()) {
+			if r.Value == "" { // "this command": the opened word's own row
+				continue
+			}
+			words := append(slices.Clone(path), r.Value)
+			openPath(root, words)
+			cmd, rest, err := root.Find(words)
+			if err != nil || len(rest) != 0 || cmd == root {
+				t.Errorf("%q has a row but the tree has no command: %v", words, err)
+				continue
+			}
+			rows++
+			// the menu is a person's screen: the "(person only)" mark of a Short
+			// is said once, on the review ("person only"), not on every row
+			own := strings.TrimSuffix(cmd.Short, " "+personOnlyMark)
+			if r.Detail == "" || r.Detail != own {
+				t.Errorf("row %q says %q, the command's own Short (without its person-only mark) is %q", strings.Join(words, " "), r.Detail, own)
+			}
+			if strings.Contains(r.Detail, "person only") {
+				t.Errorf("row %q says %q: the person-only mark is not on a menu row", strings.Join(words, " "), r.Detail)
+			}
+			if strings.Contains(r.Detail, "\n") {
+				t.Errorf("row %q says %q: one line", strings.Join(words, " "), r.Detail)
+			}
+			m.Key(term.Key{Kind: term.KeyHome})
+			for range i {
+				m.Key(term.Key{Kind: term.KeyDown})
+			}
+			if res, _ := m.Key(term.Key{Kind: term.KeyEnter}); res == interactive.Stay { // a group: its level opens
+				walk(words)
+				m.Key(term.Key{Kind: term.KeyEsc})
+			}
+		}
+	}
+	walk(nil)
+	if rows < 100 {
+		t.Fatalf("only %d rows were checked: the walk did not reach the tree", rows)
+	}
+	top := map[string]string{}
+	for _, r := range mainMenu(t).List().Shown() {
+		top[r.Value] = r.Detail
+	}
+	for _, word := range []string{"doctor", "export", "import", "list", "status", "test", "update"} {
+		if top[word] == "" {
+			t.Errorf("the main menu row %q says nothing", word)
+		}
+	}
+}
+
+// mainMenu is the main menu of the real tree with its text.
+func mainMenu(t *testing.T) *interactive.Menu {
+	t.Helper()
+	m := interactive.NewMenu(treeLeaves(tcl))
+	m.SetText(treeText(tcl))
+	return m
 }

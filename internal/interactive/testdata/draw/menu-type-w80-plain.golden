@@ -1,0 +1,18 @@
+██  ██  ██     ██   ██  ██████  ███    ███  █████  ███    ██ ██████   ██████
+ ██  ██  ██    ██  ██  ██    ██ ████  ████ ██   ██ ████   ██ ██   ██ ██    ██
+  ██  ██  ██   █████   ██    ██ ██ ████ ██ ███████ ██ ██  ██ ██   ██ ██    ██
+ ██  ██  ██    ██  ██  ██    ██ ██  ██  ██ ██   ██ ██  ██ ██ ██   ██ ██    ██
+██  ██  ██     ██   ██  ██████  ██      ██ ██   ██ ██   ████ ██████   ██████
+
+Search: ca
+➤ cache                     Caches (Redis, Valkey, memcached): save them, run c…
+  cache › list
+  cache › memcached         Memcached caches: save them, and send them a command
+  cache › redis             Redis caches: save them, and send them a command
+  cache › memcached › list  List the saved memcached caches
+  cache › redis › add       Save a Redis cache
+  cache › redis › raw       Send one Redis command and show the reply
+  Data                      Databases, caches, queues and buckets
+  credential                Saved passwords, tokens, SSH keys and server CAs
+
+↑↓ | Enter open | Esc clear | Ctrl-C quit

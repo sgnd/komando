@@ -236,7 +236,7 @@ func registryLoginQ(k registryKind) formQ {
 		choices: func(_ *store.State, a formAnswers) []pickRow {
 			rows := []pickRow{
 				{label: "Type it when the command asks", detail: "hidden; komando keeps it as a saved password", value: regToken},
-				{label: "It is saved in komando already", detail: "a secret from komando credential password add", value: regVault},
+				{label: "It is saved in komando already", detail: "a credential from komando credential password add", value: regVault},
 			}
 			if k.id == regOwn {
 				rows = append(rows, pickRow{label: "No login", detail: "public images only", value: regNone})
@@ -306,7 +306,7 @@ func registryTLSQs(own func(formAnswers) bool) []formQ {
 				{label: "Do not check it", detail: "self-signed; anyone in between could read the token", value: "skip-verify"},
 				{label: "No encryption (plain http)", detail: "only inside a network you trust", value: "false"}}
 		}})
-	ca := formMore(registrySecretQ("ca", "CA certificate", "Which saved secret holds the CA certificate?",
+	ca := formMore(registrySecretQ("ca", "CA certificate", "Which saved credential holds the CA certificate?",
 		"The CA certificate you stored with komando credential token add NAME < ca.crt."))
 	ca.check = cacheCAProblem
 	resolve := formMore(formQ{key: "resolve", label: "Use IP", ask: "Connect to another IP than DNS gives? (leave empty to use DNS)", optional: true,
@@ -431,7 +431,7 @@ func dockerConfigProblem(v string) string {
 
 func init() {
 	conn := formArg{ask: "Which registry?", pick: "registry",
-		help: "A registry from your list. Add one first with Add, Images (registries)."}
+		help: "A registry from your list. Add one first with komando registry oci add."}
 	image := formArg{ask: "Which image?", example: "acme/api:1.4.3",
 		help: "The repository and its tag, without the registry's address. komando registry oci image list shows them."}
 	hints := inventoryHints("registry", "oci", "registry", "Images (registries)", "")

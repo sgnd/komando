@@ -94,7 +94,7 @@ func TestInteractiveStartPromptStyle(t *testing.T) {
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			s := &screenStub{keys: keys(term.KeyEnter, term.KeyEnter, term.KeyEnter), end: io.EOF}
+			s := &screenStub{keys: keys(term.KeyEnter, term.KeyEnter, term.KeyEnter, term.KeyEnter), end: io.EOF}
 			styleScreen(t, s, c.style, c.err)
 			resetApproval()
 			got, err := interactiveStart(tcl, nil)
@@ -114,7 +114,7 @@ func TestInteractiveStartPromptStyle(t *testing.T) {
 // The setting a person made with config set is the one the start reads.
 func TestInteractiveStartReadsTheStoredStyle(t *testing.T) {
 	invHome(t)
-	s := &screenStub{keys: keys(term.KeyEnter, term.KeyEnter, term.KeyEnter), end: io.EOF}
+	s := &screenStub{keys: keys(term.KeyEnter, term.KeyEnter, term.KeyEnter, term.KeyEnter), end: io.EOF}
 	useScreen(t, s)
 	resetApproval()
 	mustRun(t, "config", "set", "prompt_style", "lines")
@@ -127,36 +127,58 @@ func TestInteractiveStartReadsTheStoredStyle(t *testing.T) {
 	}
 }
 
-// NO_COLOR keeps the screen and takes the colour off it: the highlighted
-// row still starts with > and is marked by the mark, not by reverse video.
-// colourEscape is a colour setting (SGR 30 to 37); a cursor move such as ESC[3A is not one.
-var colourEscape = regexp.MustCompile("\x1b\\[3[0-7]m")
+// The screen is drawn in colour exactly where the CLI's own colour rule
+// (colorOK: a terminal that reads escape sequences, not NO_COLOR, not
+// TERM=dumb) says yes, and in no colour where it says no: the highlighted
+// row still starts with the arrow and the key line still reads. There is no
+// second rule for colour on the screen.
+// colourEscape is a colour setting (SGR 30 to 37, bold or dim before it); a
+// cursor move such as ESC[3A is not one.
+// anyEscape is every SGR code, to read the words that were drawn.
+var anyEscape = regexp.MustCompile("\x1b\\[[0-9;]*m")
 
-func TestInteractiveStartNoColor(t *testing.T) {
-	const reverse = "\x1b[7m"
+var colourEscape = regexp.MustCompile("\x1b\\[(1;)?3[0-7]m|\x1b\\[2m|\x1b\\[7m")
+
+func TestInteractiveStartColour(t *testing.T) {
+	old := colorOK
+	t.Cleanup(func() { colorOK = old })
 	for _, c := range []struct {
-		name, value string
-		colour      bool
-	}{{"unset", "", true}, {"set", "1", false}} {
+		name   string
+		colour bool
+	}{{"the colour rule says yes", true}, {"the colour rule says no", false}} {
 		t.Run(c.name, func(t *testing.T) {
 			s := &screenStub{keys: keys(term.KeyInterrupt)}
 			styleScreen(t, s, "auto", nil)
-			t.Setenv("NO_COLOR", c.value)
+			colorOK = func(*call) bool { return c.colour }
 			resetApproval()
 			if _, err := interactiveStart(tcl, nil); !errors.Is(err, errPromptCancel) {
 				t.Fatal(err)
 			}
 			drawn := s.out.String()
-			if !strings.Contains(drawn, "> 1  host") {
+			if !strings.Contains(anyEscape.ReplaceAllString(drawn, ""), "1. Servers") { // the row: arrow and number in colour, name in bold
 				t.Errorf("no highlighted row:\n%q", drawn)
 			}
-			if got := strings.Contains(drawn, reverse); got != c.colour {
-				t.Errorf("reverse video drawn = %v, want %v:\n%q", got, c.colour, drawn)
-			}
-			if !c.colour && colourEscape.MatchString(drawn) {
-				t.Errorf("a colour escape with NO_COLOR set:\n%q", drawn)
+			if got := colourEscape.MatchString(drawn); got != c.colour {
+				t.Errorf("colour drawn = %v, want %v:\n%q", got, c.colour, drawn)
 			}
 		})
+	}
+}
+
+// The real colour rule keeps colour off the screen when NO_COLOR is set,
+// and off when stderr is not a terminal (as it is in a test run).
+func TestInteractiveStartNoColor(t *testing.T) {
+	for _, v := range []string{"", "1"} {
+		s := &screenStub{keys: keys(term.KeyInterrupt)}
+		styleScreen(t, s, "auto", nil)
+		t.Setenv("NO_COLOR", v)
+		resetApproval()
+		if _, err := interactiveStart(tcl, nil); !errors.Is(err, errPromptCancel) {
+			t.Fatal(err)
+		}
+		if drawn := s.out.String(); colourEscape.MatchString(drawn) {
+			t.Errorf("NO_COLOR=%q, stderr not a terminal: a colour escape was drawn:\n%q", v, drawn)
+		}
 	}
 }
 

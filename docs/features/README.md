@@ -7,9 +7,10 @@ One page per feature, task by task. AI agents: run `komando guide`.
 New to komando? Do these in order:
 
 1. [Install komando](install.md).
-2. Add a server: type `komando host ssh add` and answer one question per
-   line. komando then shows the full command, so next time you can type
-   it yourself ([Servers](servers.md)). Already have a list of servers?
+2. Add a server: type `komando` alone at your terminal and pick Servers, or
+   type `komando host ssh add`, and answer the questions (one per line, or
+   all on one screen). komando shows the full command before it runs, so
+   next time you can type it yourself ([Servers](servers.md)). Already have a list of servers?
    [Import it](import.md).
 3. Check it and look around: `komando test web1`, then `komando snippet exec facts web1`
    ([Health and network checks](health.md)).

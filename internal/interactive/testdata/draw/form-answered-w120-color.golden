@@ -1,0 +1,8 @@
+komando host ssh add
+Name, like web1: abc
+Address, like 203.0.113.20 or vps.example.com: 203.0.113.20
+User, like root: root
+System [Linux]:
+^[[1;36m➤ 1.^[[0m ^[[1mLinux^[[0m
+  2. Windows
+Enter take | Esc back | type to search | ? help | Ctrl-C quit

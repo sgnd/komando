@@ -1,0 +1,15 @@
+^[[1;36m██  ██  ██  ^[[0m   ^[[1m██   ██  ██████  ███    ███  █████  ███    ██ ██████   ██████^[[0m
+^[[1;36m ██  ██  ██ ^[[0m   ^[[1m██  ██  ██    ██ ████  ████ ██   ██ ████   ██ ██   ██ ██    ██^[[0m
+^[[1;36m  ██  ██  ██^[[0m   ^[[1m█████   ██    ██ ██ ████ ██ ███████ ██ ██  ██ ██   ██ ██    ██^[[0m
+^[[1;36m ██  ██  ██ ^[[0m   ^[[1m██  ██  ██    ██ ██  ██  ██ ██   ██ ██  ██ ██ ██   ██ ██    ██^[[0m
+^[[1;36m██  ██  ██  ^[[0m   ^[[1m██   ██  ██████  ██      ██ ██   ██ ██   ████ ██████   ██████^[[0m
+
+Search:
+^[[1;36m➤^[[0m ^[[1mServers^[[0m    Servers and clusters: add them, run commands, copy files
+  Data       Databases, caches, queues and buckets
+  Access     Passwords, keys, tokens, cloud logins and VPNs
+  Check      Test connections, see what is running, read the audit log
+  Inventory  List, group, import and export what komando knows
+  Setup      Settings, safety rules, AI agents and updates
+
+↑↓ | Enter open | Esc clear | Ctrl-C quit

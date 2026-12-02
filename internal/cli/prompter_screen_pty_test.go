@@ -22,7 +22,7 @@ func TestInteractiveAgentPTYReal(t *testing.T) {
 		return append([]string{"TERM=xterm-256color", "SSH_CONNECTION="}, more...)
 	}
 	p := startPTYEnv(t, env("KOMANDO_PTY_AS=person", "KOMANDO_PTY_SCREEN=on"))
-	p.waitFor(screenBanner[1])
+	p.waitFor(menuGroups[0].text)
 	if _, err := p.master.Write([]byte{0x1b}); err != nil { // Esc at the top leaves
 		t.Fatal(err)
 	}
@@ -33,13 +33,15 @@ func TestInteractiveAgentPTYReal(t *testing.T) {
 		t.Fatal("a person: the terminal was not put back after the screen")
 	}
 	for _, as := range []string{"agent", "agent-above"} {
-		for _, args := range [][]string{nil, {"host", "ssh", "exec"}} {
+		// komando alone, and commands that have a form and a review on the
+		// screen (an add form among them): none of it for an agent
+		for _, args := range [][]string{nil, {"host", "ssh", "exec"}, {"group", "create"}, {"database", "postgres", "query"}, {"host", "ssh", "add"}} {
 			t.Run(as+" komando "+strings.Join(args, " "), func(t *testing.T) {
 				off := startPTYEnv(t, env("KOMANDO_PTY_AS="+as, "KOMANDO_PTY_SCREEN=off"), args...)
 				offCode := off.exit()
 				on := startPTYEnv(t, env("KOMANDO_PTY_AS="+as, "KOMANDO_PTY_SCREEN=on"), args...)
 				onCode := on.exit()
-				if s := on.shown(); strings.Contains(s, screenBanner[1]) || strings.Contains(s, "\x1b[?2004h") {
+				if s := on.shown(); strings.Contains(s, menuGroups[0].text) || strings.Contains(s, "\x1b[?2004h") || strings.Contains(s, "Run this?") {
 					t.Errorf("the screen was drawn for an agent:\n%q", s)
 				}
 				if echo, _ := on.leftTerminal(); !echo {

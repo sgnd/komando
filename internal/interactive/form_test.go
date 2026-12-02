@@ -1,6 +1,7 @@
 package interactive
 
 import (
+	"fmt"
 	"maps"
 	"slices"
 	"strings"
@@ -11,10 +12,10 @@ import (
 
 func testFields() []Field {
 	return []Field{
-		{Key: "arg0", Ask: "Which database?", Rows: rows(dbRows...), Required: true},
-		{Key: "arg1", Ask: "Which SQL?", Help: "one statement", Required: true},
-		{Key: "flag:limit", Ask: "How many rows at most?", Default: fixed("100"), Advanced: true},
-		{Key: "flag:format", Ask: "Which format?", Rows: rows(Row{Value: "table", Label: "table"}, Row{Value: "csv", Label: "csv"}), Advanced: true},
+		{Key: "arg0", Ask: "Database", Help: "Which database?", Rows: rows(dbRows...), Required: true},
+		{Key: "arg1", Ask: "Query", Example: "select 1", Help: "Which SQL? One statement.", Required: true},
+		{Key: "flag:limit", Ask: "Limit", Help: "How many rows at most?", Default: fixed("100"), Advanced: true},
+		{Key: "flag:format", Ask: "Format", Help: "Which format?", Rows: rows(Row{Value: "table", Label: "table"}, Row{Value: "csv", Label: "csv"}), Advanced: true},
 	}
 }
 
@@ -33,7 +34,8 @@ func ftyped(f *Form, s string) {
 }
 
 // The required fields come first, in order; Enter takes each answer and
-// moves on; after them the form asks whether to see more options.
+// moves on; after the last the form ends: no question about more options
+// (UX pass 1, item 5), the advanced fields wait behind O on the review.
 func TestFormFillsInOrder(t *testing.T) {
 	f := NewForm("komando database postgres query", testFields())
 	if got := f.Field().Key; got != "arg0" {
@@ -42,31 +44,32 @@ func TestFormFillsInOrder(t *testing.T) {
 	fkey(f, term.KeyDown) // users
 	fkey(f, term.KeyEnter)
 	ftyped(f, "select 1")
-	fkey(f, term.KeyEnter)
-	if !f.AtMore() {
-		t.Fatalf("after the required fields the form is on %q, want the more-options step", f.Field().Key)
-	}
-	r, a := fkey(f, term.KeyEnter) // the first row: review now
+	r, a := fkey(f, term.KeyEnter)
 	if r != Take {
-		t.Fatalf("Enter on review now gave %v", r)
+		t.Fatalf("Enter on the last main field gave %v, want Take: the form ends there", r)
 	}
 	want := map[string]string{"arg0": "users", "arg1": "select 1"}
 	if !maps.Equal(a, want) {
 		t.Errorf("answers %v, want %v", a, want)
 	}
+	if !f.HasMore() {
+		t.Error("the advanced fields are gone: the review offers them on O")
+	}
 }
 
-// More options adds the advanced fields; a default stands when Enter is
-// pressed on an empty field, and choices are picked from a list.
-func TestFormMoreOptions(t *testing.T) {
+// O on the review asks the advanced fields: a default stands when Enter is
+// pressed on an empty field, and choices are picked from a list; then the
+// form ends again.
+func TestFormOpenMoreAsksTheAdvancedFields(t *testing.T) {
 	f := NewForm("komando database postgres query", testFields())
 	fkey(f, term.KeyEnter)
 	ftyped(f, "select 1")
 	fkey(f, term.KeyEnter)
-	fkey(f, term.KeyDown) // more options
-	fkey(f, term.KeyEnter)
-	if got := f.Field().Key; got != "flag:limit" {
-		t.Fatalf("after more options the field is %s, want flag:limit", got)
+	if r, _ := f.OpenMore(); r != Stay || f.Field().Key != "flag:limit" {
+		t.Fatalf("OpenMore gave %v on %q, want Stay on flag:limit", r, f.Field().Key)
+	}
+	if f.HasMore() {
+		t.Error("HasMore after OpenMore: the fields are asked now")
 	}
 	fkey(f, term.KeyEnter) // the default
 	fkey(f, term.KeyDown)  // csv
@@ -77,6 +80,36 @@ func TestFormMoreOptions(t *testing.T) {
 	want := map[string]string{"arg0": "orders", "arg1": "select 1", "flag:limit": "100", "flag:format": "csv"}
 	if !maps.Equal(a, want) {
 		t.Errorf("answers %v, want %v", a, want)
+	}
+}
+
+// A form with advanced fields only asks nothing at the start: Done, so the
+// review comes at once, with O for the fields.
+func TestFormOfAdvancedFieldsOnlyIsDone(t *testing.T) {
+	f := NewForm("komando doctor", []Field{{Key: "flag:fix", Ask: "Fix", Advanced: true}})
+	if !f.Done() || !f.HasMore() {
+		t.Errorf("Done %v HasMore %v, want both", f.Done(), f.HasMore())
+	}
+	if g := NewForm("komando x", testFields()); g.Done() {
+		t.Error("a form with a required field is done as it is made")
+	}
+	if h := NewForm("komando x", nil); !h.Done() || h.HasMore() {
+		t.Errorf("a form with no field: Done %v HasMore %v, want true and false", h.Done(), h.HasMore())
+	}
+}
+
+// The question "More options?" is no more: no screen of the form ever draws it.
+func TestFormNeverAsksMoreOptions(t *testing.T) {
+	unicodeMarks(t, true)
+	f := NewForm("komando database postgres query", testFields())
+	for _, in := range []string{"", "select 1"} {
+		ftyped(f, in)
+		for _, line := range DrawForm(f, Style{Width: 80}) {
+			if strings.Contains(line, "More options") || strings.Contains(line, "review now") {
+				t.Errorf("the form draws %q", line)
+			}
+		}
+		fkey(f, term.KeyEnter)
 	}
 }
 
@@ -126,8 +159,9 @@ func TestFormFreePick(t *testing.T) {
 	}
 }
 
-// Esc clears what is typed first; on an empty field it is Back (to the
-// menu); Ctrl-C quits at once.
+// Esc clears what is typed first; on an empty field it goes to the field
+// before, its answer kept; on the first field it is Back (to the menu);
+// Ctrl-C quits at once.
 func TestFormEscAndInterrupt(t *testing.T) {
 	f := NewForm("komando database postgres query", testFields())
 	fkey(f, term.KeyEnter)
@@ -135,22 +169,33 @@ func TestFormEscAndInterrupt(t *testing.T) {
 	if r, _ := fkey(f, term.KeyEsc); r != Stay || f.Text() != "" {
 		t.Fatalf("Esc with text gave %v and %q", r, f.Text())
 	}
+	if r, _ := fkey(f, term.KeyEsc); r != Stay || f.Field().Key != "arg0" {
+		t.Errorf("Esc on an empty field gave %v on %s, want the field before", r, f.Field().Key)
+	}
 	if r, _ := fkey(f, term.KeyEsc); r != Back {
-		t.Errorf("Esc on an empty field gave %v, want Back", r)
+		t.Errorf("Esc on the first field gave %v, want Back (out of the form)", r)
 	}
 	if r, _ := fkey(f, term.KeyInterrupt); r != Quit {
 		t.Errorf("Ctrl-C gave %v, want Quit", r)
 	}
 }
 
-// Text editing: Backspace, Ctrl-U, a paste on one line; ? on an empty
-// field shows its help.
+// Text editing: Backspace, Ctrl-U, a paste on one line. A typed field is
+// one line until ? shows its help; ? again hides it (owner, 2026-12-01).
 func TestFormTextEditing(t *testing.T) {
 	f := NewForm("komando database postgres query", testFields())
 	fkey(f, term.KeyTab)
+	// the field skipped by Tab stays above as its line; the asked one is one line before the keys
+	if got := DrawForm(f, Style{Width: 80}); len(got) != 4 || got[2] != "Query, like select 1:" || f.help {
+		t.Fatalf("a typed field before ? is not one line:\n%s", strings.Join(got, "\n"))
+	}
 	ftyped(f, "?")
-	if !f.help || f.Text() != "" {
+	if !f.help || f.Text() != "" || !slices.ContainsFunc(DrawForm(f, Style{Width: 80}), func(l string) bool { return strings.Contains(l, f.Field().Help) }) {
 		t.Fatalf("? on an empty field: help %v, text %q", f.help, f.Text())
+	}
+	ftyped(f, "?")
+	if f.help {
+		t.Fatal("? again did not hide the help")
 	}
 	f.Key(term.Key{Kind: term.KeyPaste, Text: "select\n1\tx\x1b"})
 	if got := f.Text(); got != "select 1 x" {
@@ -320,5 +365,219 @@ func TestHideTyped(t *testing.T) {
 		if got := hideTyped(in); got != want {
 			t.Errorf("hideTyped(%q) = %q, want %q", in, got, want)
 		}
+	}
+}
+
+// A field is one line in the old add questions' form: the label, ", like
+// EXAMPLE" while there is no default, the default in brackets, a colon. A
+// refused answer is one line under it with the example; the field stays.
+func TestFieldIsOneLine(t *testing.T) {
+	name := Field{Key: "name", Ask: "Name", Example: "web1", Help: "What do you want to call this server?",
+		Check: func(_ Answers, v string) string {
+			if strings.Contains(v, " ") {
+				return "use letters, digits, dot, dash and underscore"
+			}
+			return ""
+		}}
+	user := Field{Key: "user", Ask: "User", Example: "root", Default: func(Answers) string { return "deploy" }}
+	f := NewForm("komando host ssh add", []Field{name, user})
+	if got := DrawForm(f, Style{Width: 80}); got[1] != "Name, like web1:" {
+		t.Errorf("got %q", got[1])
+	}
+	ftyped(f, "a b")
+	fkey(f, term.KeyEnter)
+	got := DrawForm(f, Style{Width: 80})
+	if f.Field().Key != "name" || len(got) != 4 || got[2] != "  ! use letters, digits, dot, dash and underscore, like web1" {
+		t.Errorf("the refusal:\n%s", strings.Join(got, "\n"))
+	}
+	fkey(f, term.KeyClear)
+	ftyped(f, "web1")
+	fkey(f, term.KeyEnter)
+	if got := DrawForm(f, Style{Width: 80}); got[len(got)-2] != "User [deploy]:" {
+		t.Errorf("with a default: %q", got[1])
+	}
+}
+
+// A pick list of a form keeps its numbered rows, and a digit moves to the
+// row; q and / stay letters (it is no menu). A free list takes digits as
+// text.
+func TestFormPickListIsNumbered(t *testing.T) {
+	sys := Field{Key: "os", Ask: "System", Default: func(Answers) string { return "linux" },
+		Rows: func(Answers) []Row {
+			return []Row{{Value: "linux", Label: "Linux"}, {Value: "windows", Label: "Windows"}}
+		}}
+	f := NewForm("komando host ssh add", []Field{sys})
+	got := DrawForm(f, Style{Width: 80})
+	if got[1] != "System [Linux]:" || !strings.Contains(strings.Join(got, "\n"), "1. Linux") || !strings.Contains(strings.Join(got, "\n"), "2. Windows") {
+		t.Fatalf("got:\n%s", strings.Join(got, "\n"))
+	}
+	ftyped(f, "2")
+	if r, a := fkey(f, term.KeyEnter); r != Take || a["os"] != "windows" {
+		t.Errorf("2 then Enter gave %v %v", r, a)
+	}
+	free := Field{Key: "port", Ask: "Port", Free: true, Rows: func(Answers) []Row { return []Row{{Value: "22", Label: "22"}} }}
+	g := NewForm("x", []Field{free})
+	ftyped(g, "8")
+	if strings.Contains(strings.Join(DrawForm(g, Style{Width: 80}), "\n"), "1. 22") {
+		t.Error("a free list drew numbers")
+	}
+}
+
+// hostAddFields are the first four questions of host ssh add.
+func hostAddFields() []Field {
+	return []Field{
+		{Key: "name", Ask: "Name", Example: "web1", Required: true},
+		{Key: "address", Ask: "Address", Example: "203.0.113.20 or vps.example.com", Required: true},
+		{Key: "user", Ask: "User", Example: "root", Required: true},
+		{Key: "os", Ask: "System", Default: fixed("linux"), Rows: rows(Row{Value: "linux", Label: "Linux"}, Row{Value: "windows", Label: "Windows"})},
+	}
+}
+
+// Every answered field stays above as its one line with the answer, as
+// the line questions kept them; the field being asked is the last line
+// before its rows and keys. Esc goes up one field, its answer kept.
+func TestFormKeepsTheAnsweredLines(t *testing.T) {
+	f := NewForm("komando host ssh add", hostAddFields())
+	for _, a := range []string{"abc", "203.0.113.20", "root"} {
+		ftyped(f, a)
+		fkey(f, term.KeyEnter)
+	}
+	got := DrawForm(f, Style{Width: 80})
+	want := []string{"komando host ssh add", "Name, like web1: abc", "Address, like 203.0.113.20 or vps.example.com: 203.0.113.20",
+		"User, like root: root", "System [Linux]:"}
+	if !slices.Equal(got[:len(want)], want) {
+		t.Fatalf("got:\n%s", strings.Join(got, "\n"))
+	}
+	fkey(f, term.KeyEsc) // up to User, its answer kept for editing
+	got = DrawForm(f, Style{Width: 80})
+	if f.Field().Key != "user" || f.Text() != "root" || got[len(got)-2] != "User, like root: root" || got[2] != "Address, like 203.0.113.20 or vps.example.com: 203.0.113.20" {
+		t.Fatalf("after Esc:\n%s", strings.Join(got, "\n"))
+	}
+	if slices.ContainsFunc(got, func(l string) bool { return strings.HasPrefix(l, "System") }) {
+		t.Error("a field below the active one is drawn")
+	}
+	fkey(f, term.KeyEnter)
+	fkey(f, term.KeyDown)
+	if r, _ := fkey(f, term.KeyEnter); r != Take {
+		t.Fatalf("the last field did not end the form: %v", r)
+	}
+}
+
+// A pasted password in an answered address is never drawn; a picked row
+// shows its label.
+func TestFormAnsweredLinesHideAndLabel(t *testing.T) {
+	clean := func(v string) (string, bool) {
+		if c, found := strings.CutPrefix(v, "u:secret@"); found {
+			return "u@" + c, true
+		}
+		return v, false
+	}
+	fields := append([]Field{{Key: "url", Ask: "URL", Example: "u@host", Clean: clean}}, hostAddFields()[3:]...)
+	fields = append(fields, Field{Key: "notes", Ask: "Notes", Example: "x"})
+	f := NewForm("komando x add", fields)
+	ftyped(f, "u:secret@host")
+	fkey(f, term.KeyEnter)
+	ftyped(f, "2")
+	fkey(f, term.KeyEnter)
+	got := strings.Join(DrawForm(f, Style{Width: 80}), "\n")
+	if strings.Contains(got, "secret") || !strings.Contains(got, "URL, like u@host: u@host") || !strings.Contains(got, "System [Linux]: Windows") {
+		t.Fatalf("got:\n%s", got)
+	}
+}
+
+// When the answered lines and the field do not fit the window, the oldest
+// lines leave from the top and one line says how many are above.
+func TestFormAnsweredLinesScroll(t *testing.T) {
+	var fields []Field
+	for i := range 9 {
+		fields = append(fields, Field{Key: fmt.Sprint("f", i), Ask: fmt.Sprint("Field ", i), Example: "x"})
+	}
+	f := NewForm("komando x", fields)
+	f.Resize(80, 6)
+	for i := range 8 {
+		ftyped(f, fmt.Sprint("a", i))
+		fkey(f, term.KeyEnter)
+	}
+	got := DrawForm(f, Style{Width: 80})
+	// at most h-1 lines, as every screen: one row of the window stays free
+	if len(got) > 5 || got[1] != "  7 more above" || got[2] != "Field 7, like x: a7" || got[len(got)-2] != "Field 8, like x:" {
+		t.Fatalf("got %d lines:\n%s", len(got), strings.Join(got, "\n"))
+	}
+	if c := DrawForm(f, Style{Width: 80, Color: true}); !strings.Contains(c[1], dim) {
+		t.Errorf("the above line is not dim: %q", c[1])
+	}
+}
+
+// checkedFields are one field of each kind a form has: typed with a check,
+// typed with a clean-up (a password pasted into an address), a list, and
+// a last typed field.
+func checkedFields() []Field {
+	noColon := func(_ Answers, v string) string {
+		if strings.Contains(v, ":") {
+			return "type only the user name"
+		}
+		return ""
+	}
+	clean := func(v string) (string, bool) {
+		if at := strings.LastIndex(v, "@"); at > 0 {
+			if u, _, ok := strings.Cut(v[:at], ":"); ok {
+				return u + v[at:], true
+			}
+		}
+		return v, false
+	}
+	return []Field{
+		{Key: "name", Ask: "Name", Example: "web1"},
+		{Key: "user", Ask: "User", Example: "root", Check: noColon},
+		{Key: "address", Ask: "Address", Example: "10.0.0.5", Clean: clean},
+		{Key: "os", Ask: "System", Rows: rows(Row{Value: "linux", Label: "Linux"})},
+		{Key: "notes", Ask: "Notes", Example: "x", Check: noColon},
+	}
+}
+
+// N1 (second read, 2026-12-01): no way out of a field skips its check or
+// its clean-up. Every key that leaves a field, from a field with a check
+// and from one with a clean-up: a refused value stays on its field, and a
+// pasted password is taken out whichever key leaves.
+func TestFormEveryWayOutRunsTheCheck(t *testing.T) {
+	leave := map[string]term.Key{"Enter": {Kind: term.KeyEnter}, "Tab": {Kind: term.KeyTab}, "Down": {Kind: term.KeyDown},
+		"Up": {Kind: term.KeyUp}, "Shift-Tab": {Kind: term.KeyBackTab}}
+	for name, k := range leave {
+		f := NewForm("komando host ssh add", checkedFields())
+		ftyped(f, "web1")
+		fkey(f, term.KeyEnter)
+		ftyped(f, "deploy:hunter2")
+		if r, _ := f.Key(k); r != Stay || f.Field().Key != "user" || f.problem == "" {
+			t.Errorf("%s left a refused value: on %s, problem %q", name, f.Field().Key, f.problem)
+		}
+		fkey(f, term.KeyClear)
+		ftyped(f, "deploy")
+		fkey(f, term.KeyEnter)
+		ftyped(f, "u:hunter2@10.0.0.5")
+		f.Key(k)
+		if got := f.text["address"]; strings.Contains(got, "hunter2") {
+			t.Errorf("%s left the pasted password in the address: %q", name, got)
+		}
+	}
+	// a paste is text in the field, never a way out of it
+	f := NewForm("komando host ssh add", checkedFields())
+	f.Key(term.Key{Kind: term.KeyPaste, Text: "web1\r"})
+	if f.Field().Key != "name" {
+		t.Errorf("a paste with a line break left the field: on %s", f.Field().Key)
+	}
+}
+
+// The jump to the review checks every answer again: a value that got
+// past its field by any way is refused there, and the form stays on it.
+func TestFormFinishChecksEveryAnswer(t *testing.T) {
+	f := NewForm("komando host ssh add", checkedFields())
+	f.text["name"], f.text["user"], f.text["notes"] = "web1", "deploy:hunter2", "x"
+	f.taken["os"] = "linux"
+	if r, a := f.finish(); r == Take || f.Field().Key != "user" || f.problem == "" {
+		t.Fatalf("finish took %v (%v), on %s", r, a, f.Field().Key)
+	}
+	f.text["user"], f.text["address"] = "deploy", "u:hunter2@10.0.0.5"
+	if r, a := f.finish(); r != Take || strings.Contains(a["address"], "hunter2") {
+		t.Fatalf("finish %v with %v", r, a)
 	}
 }

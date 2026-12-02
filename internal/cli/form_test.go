@@ -141,32 +141,14 @@ func TestFormHintCannotApprove(t *testing.T) {
 	}
 }
 
-// Every command is in an area of formAreas.
-func TestFormEveryCommandHasAnArea(t *testing.T) {
+// Every hint names a command of the tree and flags it has.
+func TestFormHintsNameRealCommands(t *testing.T) {
 	root := newRoot(tcl)
-	var walk func(c *cobra.Command)
-	walk = func(c *cobra.Command) {
-		for _, s := range c.Commands() {
-			walk(s)
-			if s.Runnable() && !s.Hidden && s.Name() != "help" && formAreaOf(s) < 0 {
-				t.Errorf("%s is in no area of formAreas", commandKey(s))
-			}
-		}
-	}
-	walk(root)
 	for p, h := range formHints {
 		c, _, err := root.Find(strings.Fields(p))
 		if err != nil || commandKey(c) != p {
 			t.Errorf("hint for %q: no such command", p)
 			continue
-		}
-		if h.area != "" && !slices.ContainsFunc(formAreas, func(a struct {
-			label, detail string
-			words         []string
-		}) bool {
-			return a.label == h.area
-		}) {
-			t.Errorf("hint for %q: no area %q", p, h.area)
 		}
 		for _, f := range h.flags {
 			if c.Flags().Lookup(f.name) == nil {
@@ -297,6 +279,23 @@ func TestFormHostAddAtATerminal(t *testing.T) {
 	}
 }
 
+// D1 of the delta read: a secret with a / in it, pasted into an address
+// question, is taken out and never drawn, as main's line questions did.
+func TestFormHostAddAddressWithASlashInThePassword(t *testing.T) {
+	if testing.Short() {
+		t.Skip("starts a process")
+	}
+	invHome(t)
+	p := startPTYEnv(t, []string{"KOMANDO_PTY_AS=person"}, "host", "ssh", "add")
+	p.answer("Name, like web1: ", "web1\r")
+	p.answer("Address, like", "app:zQ9/x?y@203.0.113.20\r")
+	p.answer("a password was in it", "\x03")
+	p.exit()
+	if strings.Contains(p.shown(), "zQ9") || strings.Contains(p.shown(), "x?y") {
+		t.Errorf("the pasted password was drawn:\n%s", p.shown())
+	}
+}
+
 // Ctrl-C at any question of an add stops it, and nothing was added.
 func TestFormAddCtrlC(t *testing.T) {
 	if testing.Short() {
@@ -409,7 +408,7 @@ func TestFormEveryCommandHasAHint(t *testing.T) {
 // formKindCovers says which kinds of entry (driver) and VPN kinds (netx) each
 // Add form adds. A new kind needs a form and a line here.
 var formKindCovers = map[string][]string{
-	"Server": nil, "PostgreSQL": {"postgres"}, "MySQL or MariaDB": {"mysql"}, "MongoDB": {"mongodb"}, "SQLite": {"sqlite"},
+	"Server over SSH": nil, "Windows server over WinRM": nil, "PostgreSQL": {"postgres"}, "MySQL or MariaDB": {"mysql"}, "MongoDB": {"mongodb"}, "SQLite": {"sqlite"},
 	"Redis or Valkey": {"redis"}, "Memcached": {"memcached"},
 	"S3 bucket": {"s3"}, "SFTP file server": {"sftp"}, "FTP or FTPS file server": {"ftp", "ftps"},
 	"Google Cloud Storage bucket": {"gcs"}, "Azure Blob Storage container": {"azblob"}, "WebDAV folder": {"webdav"},
@@ -561,6 +560,7 @@ var formHides = map[string]string{
 	"credential key install public-key-file": "a phone's key takes the server alone, not a key and servers: a person types that line",
 	"credential key install user":            "goes with --public-key-file, which the menu does not ask",
 	"credential key install from-address":    "goes with --public-key-file, which the menu does not ask",
+	"database mongodb query arg":             "a MongoDB command has no placeholder to give a value to",
 }
 
 func TestFormHidesHaveAReason(t *testing.T) {

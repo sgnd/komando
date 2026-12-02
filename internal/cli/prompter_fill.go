@@ -25,8 +25,15 @@ import (
 // was shown. A command typed in full runs as it always did; nobody else is
 // ever asked (promptable).
 
-// promptSkip are the commands never filled in: they are for shells,
-// scripts and agents, or print help.
+// promptSkip are the commands never filled in, each for its own reason:
+//
+//	completion    prints a shell script for the shell to read
+//	schema        prints the command tree for a program to read
+//	guide         prints the guide for an AI agent
+//	ssh-gate      sshd's entry for a restricted key; a person who picks it on
+//	              the menu gets its help (interactiveStart)
+//	login-holder  komando's own background process, never typed
+//	version       prints one line, nothing to ask
 var promptSkip = []string{"completion", "schema", "guide", "ssh-gate", "login-holder", "version"}
 
 // fillDone: the command was handled while filling in (an add form ran its
@@ -88,8 +95,22 @@ func promptFill(cl *call, args []string) ([]string, error) {
 		return nil, promptAdd(st, cmd) // its own questions (prompter_add.go)
 	}
 	f := newFill(st, cmd)
+	if len(f.missing) == 0 && cl.screenReviewed {
+		// built on the interactive screen and seen whole on its review: it
+		// is asked before it runs as a filled-in line is
+		cl.fillSeen.prompted, cl.fillSeen.line = true, args
+		return args, f.confirm(args)
+	}
 	if len(f.missing) == 0 {
 		return args, nil
+	}
+	// something is still asked: that line was not the one on the review, so
+	// the review is no yes for it; Run it? is asked, and the audit says so
+	// (second read, N2)
+	cl.screenReviewed = false
+	if f.h.says != "" { // the command only says it cannot: no server to pick, no Run it?
+		fmt.Fprintln(promptW(cl), f.h.says)
+		return nil, errPromptCancel
 	}
 	for _, i := range f.missing {
 		v, err := f.ask(i)
@@ -179,6 +200,9 @@ func (f *fill) needed(q formQ) bool {
 		if n < len(f.h.args) && f.h.args[n].need != nil {
 			return f.h.args[n].need(f.a)
 		}
+		if n < len(f.h.args) && f.h.args[n].required {
+			return true
+		}
 		return !f.uses[n].optional
 	}
 	name := strings.TrimPrefix(q.key, "flag:")
@@ -215,12 +239,12 @@ func (f *fill) pick(key string) string {
 // and how one is added; only these are ever picked for the person.
 var promptKinds = map[string]struct{ noun, add string }{
 	"server": {"servers", "komando host ssh add"}, "host": {"servers", "komando host ssh add"},
-	"target": {"servers or conns", "komando host ssh add"}, "files": {"servers or file storage", "komando host ssh add"},
+	"target": {"servers or services", "komando host ssh add"}, "files": {"servers or file storage", "komando host ssh add"},
 	"db":    {"databases", "komando database postgres add"},
 	"cache": {"caches", "komando cache redis add"}, "queue": {"message queues", "komando queue kafka add"},
 	"storage": {"file storages", "komando storage s3 add"}, "cluster": {"clusters", "komando cluster kubernetes add"},
 	"registry": {"registries", "komando registry oci add"}, "vpn": {"VPNs", "komando vpn KIND add"},
-	"tunnel": {"tunnels", "komando host ssh tunnel start"}, "conn": {"conns", "komando database postgres add"},
+	"tunnel": {"tunnels", "komando host ssh tunnel start"}, "conn": {"services", "komando database postgres add"},
 }
 
 // label is a question's name as the command spells it: CONN (database),
@@ -238,6 +262,17 @@ func (f *fill) label(i int) string {
 		}
 	}
 	return l
+}
+
+// addLine is the add command to tell a person who has none of what the
+// command works on: under a provider (database mysql query) it is that
+// provider's own add, not the first one of the type.
+func (f *fill) addLine(add string) string {
+	w, a := strings.Fields(f.key), strings.Fields(add)
+	if len(w) >= 3 && len(a) == 4 && a[3] == "add" && a[1] == w[0] {
+		return "komando " + w[0] + " " + w[1] + " add"
+	}
+	return add
 }
 
 // ask asks question i: from a list when it has one, else typed.
@@ -261,7 +296,11 @@ func (f *fill) ask(i int) (string, error) {
 		}
 		switch {
 		case len(real) == 0:
-			fmt.Fprintf(promptW(f.cl), "No %s yet: `%s`\n", k.noun, k.add)
+			noun, add := k.noun, f.addLine(k.add)
+			if add != k.add { // under a provider: only its own entries are offered
+				noun = strings.Fields(f.key)[1] + " " + noun
+			}
+			fmt.Fprintf(promptW(f.cl), "No %s yet: `%s`\n", noun, add)
 			return "", errPromptCancel
 		case len(real) == 1 && len(rows) <= 2 && !promptProtected(f.st, real[0].value):
 			fmt.Fprintf(promptW(f.cl), "Using %s (the only one of your %s)\n", real[0].value, k.noun)
@@ -331,7 +370,7 @@ func (f *fill) line(args []string) ([]string, error) {
 		}
 		for _, w := range f.argWords(n, f.a[key]) {
 			if strings.HasPrefix(w, "-") {
-				fmt.Fprintf(promptW(f.cl), "  ! %s %q starts with - and would be read as a flag: komando fills in nothing\n", f.uses[n].name, w)
+				promptProblem(f.cl, fmt.Sprintf("%s %q starts with - and would be read as a flag: komando fills in nothing", f.uses[n].name, w))
 				return nil, errPromptCancel
 			}
 		}
@@ -412,6 +451,10 @@ func (f *fill) confirm(filled []string) error {
 			return promptNo()
 		}
 		f.cl.promptConfirmed = "typed " + want + ": " + r.typed
+		return nil
+	}
+	if f.cl.screenReviewed { // Enter on the review was the yes to Run it?
+		f.cl.promptConfirmed = screenYes
 		return nil
 	}
 	for {

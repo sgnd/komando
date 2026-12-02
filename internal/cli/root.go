@@ -110,6 +110,7 @@ func execute(cl *call, ctx context.Context, args []string) int {
 		args = filled
 		cl.args = append([]string{cl.args[0]}, filled...) // what the audit and the approval window name
 	}
+	inheritScreenAsk(cl)
 	// Ctrl-C stops the command only once the questions are answered: one
 	// at a question (or at a preview it offers) stops just that
 	if cl.signals != nil {
@@ -591,43 +592,27 @@ func treeOf(cl *call) *cobra.Command {
 	return root
 }
 
-// helpGroups is the heading of `komando --help` that a type's own
-// top-level group goes under, when today's tree has no command of that
-// name (mountTable sets it).
-var helpGroups = map[string]string{}
-
-// topGroups is the help group of each top-level leaf the table mounts.
-var topGroups = map[string]string{"copy": "servers"}
-
 // movedTop are the top-level leaves (by verb) that moveTop has moved.
 var movedTop []string
 
-// addCommands adds komando's commands to root under the groups of
-// `komando` alone (personHelp), so --help reads the same.
+// addCommands adds komando's commands to root. Their groups come from one
+// list (menuGroups, groupOf), set once the table's commands are in too.
 func addCommands(cl *call, root *cobra.Command) {
-	root.AddGroup(
-		&cobra.Group{ID: "servers", Title: "Servers:"},
-		&cobra.Group{ID: "data", Title: "Data:"},
-		&cobra.Group{ID: "platform", Title: "Platform:"},
-		&cobra.Group{ID: "inventory", Title: "Inventory:"},
-		&cobra.Group{ID: "access", Title: "Access:"},
-		&cobra.Group{ID: "overview", Title: "Overview:"},
-		&cobra.Group{ID: "setup", Title: "Setup:"},
-	)
-	add := func(group string, cmds ...*cobra.Command) {
+	for _, g := range helpGroups() {
+		root.AddGroup(&g)
+	}
+	add := func(cmds ...*cobra.Command) {
 		for _, c := range cmds {
-			c.GroupID = group
 			root.AddCommand(c)
 		}
 	}
-	add("servers", uploadCmd(), downloadCmd(), cpCmd(), syncCmd(),
-		snippetCmd())
-	add("data", cacheCmd(), queueCmd(), storageCmd())
-	add("platform", clusterCmd(), registryCmd())
-	add("access", vpnCmd(), loginCmd(cl), logoutCmd(cl), loginHolderCmd(), tunnelCmd())
-	add("overview", statusCmd(), auditCmd(), listCmd(), testCmd(), doctorCmd())
-	add("inventory", groupCmd(), importCmd(), exportCmd())
-	add("setup", policyCmd(), guideCmd(), agentCmd(), schemaCmd(root), updateCmd(), versionCmd(), sshGateCmd())
+	add(uploadCmd(), downloadCmd(), cpCmd(), syncCmd(), snippetCmd())
+	add(cacheCmd(), queueCmd(), storageCmd())
+	add(clusterCmd(), registryCmd())
+	add(vpnCmd(), loginCmd(cl), logoutCmd(cl), loginHolderCmd(), tunnelCmd())
+	add(statusCmd(), auditCmd(), testCmd(), doctorCmd())
+	add(listCmd(), groupCmd(), importCmd(), exportCmd())
+	add(policyCmd(), guideCmd(), agentCmd(), schemaCmd(root), updateCmd(), versionCmd(), sshGateCmd())
 	addNounAliases(root)
 }
 
@@ -666,7 +651,7 @@ Start:
   komando import ssh-config            bring in the servers you already have
   komando list                         see everything komando knows about
   komando test TARGET                  check that it answers and lets you in
-  komando agent skill install                let your AI agent use komando safely
+  komando agent skill install          let your AI agent use komando safely
 
 Targets: a server or service name, a pattern (web-*), @group, tag:NAME,
 label:key=value, kind:KIND (host, database, cache, storage, postgres, ...),
@@ -708,17 +693,9 @@ func personHelp() string {
 	if st, err := loadState(); err == nil && len(st.Hosts) == 0 && len(st.Conns) == 0 && len(st.Vpns) == 0 {
 		b.WriteString("Nothing added yet: komando host ssh add  or  komando import ssh-config\n\n")
 	}
-	for _, g := range [][2]string{
-		{"START", "host ssh add · database postgres add · import ssh-config · list · test TARGET · agent skill install"},
-		{"SERVERS", "copy  snippet"},
-		{"DATA", "database  cache  queue  storage"},
-		{"PLATFORM", "cluster  registry"},
-		{"INVENTORY", "host  group  import  export  rename"},
-		{"ACCESS", "vpn  login  credential"},
-		{"OVERVIEW", "status  audit  list  test  doctor"},
-		{"SETUP", "config  policy  guide  schema  completion"},
-	} {
-		fmt.Fprintf(&b, "%-12s %s\n", g[0], g[1])
+	fmt.Fprintf(&b, "%-12s %s\n", "START", "host ssh add · database postgres add · import ssh-config · list · test TARGET · agent skill install")
+	for _, g := range menuGroups { // the same groups, order and commands as --help and the first screen
+		fmt.Fprintf(&b, "%-12s %s\n", strings.ToUpper(g.title), strings.Join(g.words, "  "))
 	}
 	b.WriteString(`
 EXAMPLES

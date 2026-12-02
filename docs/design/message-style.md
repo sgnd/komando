@@ -125,7 +125,10 @@ the X %q`. A value only a bug can reach says `(a bug: report it)`. [test]
 line, table header, doctor line) fits in 80 columns. Error, hint, warning
 and doctor details are wrapped by the printer at min(terminal width, 80)
 with a two-space hanging indent, never inside backticks or a URL. Data
-(file content, rows, server output) is never wrapped. [test: literal
+(file content, rows, server output) is never wrapped. The keyboard screen
+of the interactive mode is the one exception: it follows the window up to
+100 columns, because a row beside its word holds a command's short help;
+the line questions after it keep 80. [test: literal
 stderr lines ≤ 80; the printer wraps a 200-character hint into lines ≤ 80
 with every backticked command whole]
 

@@ -1,0 +1,154 @@
+### first screen at 80 columns
+██  ██  ██     ██   ██  ██████  ███    ███  █████  ███    ██ ██████   ██████
+ ██  ██  ██    ██  ██  ██    ██ ████  ████ ██   ██ ████   ██ ██   ██ ██    ██
+  ██  ██  ██   █████   ██    ██ ██ ████ ██ ███████ ██ ██  ██ ██   ██ ██    ██
+ ██  ██  ██    ██  ██  ██    ██ ██  ██  ██ ██   ██ ██  ██ ██ ██   ██ ██    ██
+██  ██  ██     ██   ██  ██████  ██      ██ ██   ██ ██   ████ ██████   ██████
+
+➤ 1. Servers    Servers and clusters: add them, run commands, copy files
+  2. Data       Databases, caches, queues and buckets
+  3. Access     Passwords, keys, tokens, cloud logins and VPNs
+  4. Check      Test connections, see what is running, read the audit log
+  5. Inventory  List, group, import and export what komando knows
+  6. Setup      Settings, safety rules, AI agents and updates
+
+↑↓ | Enter open | / search | 1-6 jump | Q quit
+
+### Servers at 80 columns
+komando › Servers
+
+➤ 1. host      Servers in komando's list: SSH and Windows over WinRM
+  2. cluster   Kubernetes and Docker Swarm: save clusters, run commands
+  3. registry  Container registries: see images, copy them, clean up
+  4. copy      Copy files between this computer, servers and file storage
+  5. snippet   Ready-made and saved commands: run them, save your own
+
+↑↓ | Enter open | / search | 1-5 jump | Esc back | Q quit
+
+### Data at 80 columns
+komando › Data
+
+➤ 1. database  Databases: save them, query them, back them up and restore them
+  2. cache     Caches (Redis, Valkey, memcached): save them, run commands
+  3. queue     Queues (Kafka, RabbitMQ, NATS, SQS, Pub/Sub): read, send, manage
+  4. storage   Buckets (S3, GCS, Azure) and file servers: browse, copy, remove
+
+↑↓ | Enter open | / search | 1-4 jump | Esc back | Q quit
+
+### Access at 80 columns
+komando › Access
+
+➤ 1. credential  Saved passwords, tokens, SSH keys and server CAs
+  2. login       Log in to a cloud account
+  3. logout      End a cloud login
+  4. vpn         VPNs for paths that need one: add, connect, check
+
+↑↓ | Enter open | / search | 1-4 jump | Esc back | Q quit
+
+### Check at 80 columns
+komando › Check
+
+➤ 1. test    Check that servers, conns and VPNs answer and let you in
+  2. status  What komando left running: VPNs, logins, tunnels, exec sessions
+  3. doctor  Check komando's setup, your list and its security
+  4. audit   The audit log: see what was done, check it was not changed
+
+↑↓ | Enter open | / search | 1-4 jump | Esc back | Q quit
+
+### Inventory at 80 columns
+komando › Inventory
+
+➤ 1. list    List servers, conns and VPNs
+  2. group   Groups of servers, conns and VPNs: see and change who is in them
+  3. import  Bring in a komando file, or the files of other tools
+  4. export  Save servers, conns, VPNs, snippets and settings to a file
+
+↑↓ | Enter open | / search | 1-4 jump | Esc back | Q quit
+
+### Setup at 80 columns
+komando › Setup
+
+➤ 1. config  Settings: read and change timeouts, host keys, the audit
+  2. policy  Rules that block destructive commands: see, test, add, remove
+  3. agent   AI agents: the komando skill and the guard that protects secrets
+  4. update  Update komando to the newest release
+
+↑↓ | Enter open | / search | 1-4 jump | Esc back | Q quit
+
+### first screen at 120 columns
+██  ██  ██     ██   ██  ██████  ███    ███  █████  ███    ██ ██████   ██████
+ ██  ██  ██    ██  ██  ██    ██ ████  ████ ██   ██ ████   ██ ██   ██ ██    ██
+  ██  ██  ██   █████   ██    ██ ██ ████ ██ ███████ ██ ██  ██ ██   ██ ██    ██
+ ██  ██  ██    ██  ██  ██    ██ ██  ██  ██ ██   ██ ██  ██ ██ ██   ██ ██    ██
+██  ██  ██     ██   ██  ██████  ██      ██ ██   ██ ██   ████ ██████   ██████
+
+➤ 1. Servers    Servers and clusters: add them, run commands, copy files
+  2. Data       Databases, caches, queues and buckets
+  3. Access     Passwords, keys, tokens, cloud logins and VPNs
+  4. Check      Test connections, see what is running, read the audit log
+  5. Inventory  List, group, import and export what komando knows
+  6. Setup      Settings, safety rules, AI agents and updates
+
+↑↓ | Enter open | / search | 1-6 jump | Q quit
+
+### Servers at 120 columns
+komando › Servers
+
+➤ 1. host      Servers in komando's list: SSH and Windows over WinRM
+  2. cluster   Kubernetes and Docker Swarm: save clusters, run commands
+  3. registry  Container registries: see images, copy them, clean up
+  4. copy      Copy files between this computer, servers and file storage
+  5. snippet   Ready-made and saved commands: run them, save your own
+
+↑↓ | Enter open | / search | 1-5 jump | Esc back | Q quit
+
+### Data at 120 columns
+komando › Data
+
+➤ 1. database  Databases: save them, query them, back them up and restore them
+  2. cache     Caches (Redis, Valkey, memcached): save them, run commands
+  3. queue     Queues (Kafka, RabbitMQ, NATS, SQS, Pub/Sub): read, send, manage
+  4. storage   Buckets (S3, GCS, Azure) and file servers: browse, copy, remove
+
+↑↓ | Enter open | / search | 1-4 jump | Esc back | Q quit
+
+### Access at 120 columns
+komando › Access
+
+➤ 1. credential  Saved passwords, tokens, SSH keys and server CAs
+  2. login       Log in to a cloud account
+  3. logout      End a cloud login
+  4. vpn         VPNs for paths that need one: add, connect, check
+
+↑↓ | Enter open | / search | 1-4 jump | Esc back | Q quit
+
+### Check at 120 columns
+komando › Check
+
+➤ 1. test    Check that servers, conns and VPNs answer and let you in
+  2. status  What komando left running: VPNs, logins, tunnels, exec sessions
+  3. doctor  Check komando's setup, your list and its security
+  4. audit   The audit log: see what was done, check it was not changed
+
+↑↓ | Enter open | / search | 1-4 jump | Esc back | Q quit
+
+### Inventory at 120 columns
+komando › Inventory
+
+➤ 1. list    List servers, conns and VPNs
+  2. group   Groups of servers, conns and VPNs: see and change who is in them
+  3. import  Bring in a komando file, or the files of other tools
+  4. export  Save servers, conns, VPNs, snippets and settings to a file
+
+↑↓ | Enter open | / search | 1-4 jump | Esc back | Q quit
+
+### Setup at 120 columns
+komando › Setup
+
+➤ 1. config  Settings: read and change timeouts, host keys, the audit
+  2. policy  Rules that block destructive commands: see, test, add, remove
+  3. agent   AI agents: the komando skill and the guard that protects secrets
+  4. update  Update komando to the newest release
+
+↑↓ | Enter open | / search | 1-4 jump | Esc back | Q quit
+

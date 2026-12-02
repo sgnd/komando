@@ -73,7 +73,10 @@ func completeObject(l *Leaf, provider, entry string) {
 		l.Args = []Arg{{Name: "NAME"}, {Name: "SRC"}, {Name: "DST", Optional: true}}
 		l.Options = []Option{{Name: "overwrite", Kind: Bool, Help: "replace a file already at DST (never a folder)"}}
 		l.Short = "Move or rename an object in " + article(provider) + " storage"
-		l.Example = cmd + entry + " old.txt new.txt --dry-run\n" + cmd + entry + " old.txt archive/old.txt\n" + cmd + entry + " config/app.yml --mode 0640"
+		l.Example = cmd + entry + " old.txt new.txt --dry-run\n" + cmd + entry + " old.txt archive/old.txt"
+		if provider == "sftp" { // chmod is SFTP's only
+			l.Example += "\n" + cmd + entry + " config/app.yml --mode 0640"
+		}
 	case "delete":
 		l.Args = []Arg{{Name: "NAME"}, {Name: "OBJECT", Optional: true, Many: true}}
 		l.Options = []Option{

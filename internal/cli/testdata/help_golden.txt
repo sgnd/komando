@@ -13,7 +13,7 @@ Start:
   komando import ssh-config            bring in the servers you already have
   komando list                         see everything komando knows about
   komando test TARGET                  check that it answers and lets you in
-  komando agent skill install                let your AI agent use komando safely
+  komando agent skill install          let your AI agent use komando safely
 
 Targets: a server or service name, a pattern (web-*), @group, tag:NAME,
 label:key=value, kind:KIND (host, database, cache, storage, postgres, ...),
@@ -26,47 +26,45 @@ Usage:
   komando [command]
 
 Servers:
+  host         Servers in komando's list: SSH and Windows over WinRM
+  cluster      Kubernetes and Docker Swarm: save clusters, run commands
+  registry     Container registries: see images, copy them, clean up
   copy         Copy files between this computer, servers and file storage
   snippet      Ready-made and saved commands: run them, save your own
 
 Data:
-  cache        Caches (Redis, Valkey, memcached): save them, run commands
   database     Databases: save them, query them, back them up and restore them
+  cache        Caches (Redis, Valkey, memcached): save them, run commands
   queue        Queues (Kafka, RabbitMQ, NATS, SQS, Pub/Sub): read, send, manage
   storage      Buckets (S3, GCS, Azure) and file servers: browse, copy, remove
-
-Platform:
-  cluster      Kubernetes and Docker Swarm: save clusters, run commands
-  registry     Container registries: see images, copy them, clean up
-
-Inventory:
-  export       Save servers, conns, VPNs, snippets and settings to a file
-  group        Groups of servers, conns and VPNs: see and change who is in them
-  host         Servers in komando's list: SSH and Windows over WinRM
-  import       Bring in a komando file, or the files of other tools
 
 Access:
   credential   Saved passwords, tokens, SSH keys and server CAs
   login        Log in to a cloud account (person only)
   logout       End a cloud login
-  vpn          VPNs komando connects when a path needs one: add, connect, check
+  vpn          VPNs for paths that need one: add, connect, check
 
-Overview:
-  audit        The audit log: see what was done, check it was not changed
-  doctor       Check komando's setup, your list and its security
-  list         List servers, conns and VPNs
-  status       What komando left running: VPNs, logins, tunnels, exec sessions
+Check:
   test         Check that servers, conns and VPNs answer and let you in
+  status       What komando left running: VPNs, logins, tunnels, exec sessions
+  doctor       Check komando's setup, your list and its security
+  audit        The audit log: see what was done, check it was not changed
+
+Inventory:
+  list         List servers, conns and VPNs
+  group        Groups of servers, conns and VPNs: see and change who is in them
+  import       Bring in a komando file, or the files of other tools
+  export       Save servers, conns, VPNs, snippets and settings to a file
 
 Setup:
-  agent        AI agents: the komando skill and the guard that protects secrets
-  completion   Print a tab-completion script for your shell
   config       Settings: read and change timeouts, host keys, the audit
-  guide        The rules for AI agents, and how komando works (read first)
   policy       Rules that block destructive commands: see, test, add, remove
+  agent        AI agents: the komando skill and the guard that protects secrets
+  update       Update komando to the newest release
+  completion   Print a tab-completion script for your shell
+  guide        The rules for AI agents, and how komando works (read first)
   schema       Every command, flag and exit code, machine-readable
   ssh-gate     Let an SSH key run komando here and nothing else (person only)
-  update       Update komando to the newest release
   version      Print the komando version and its home folder
 
 Flags:
@@ -6987,7 +6985,7 @@ Available Commands:
   list        List the saved SSH servers
   remove      Forget saved SSH servers (the servers are not touched)
   rename      Rename a saved ssh server and every reference to it
-  shell       Open a login shell on one server (a person at a terminal) (person only)
+  shell       Open a login shell on one server (person only)
   show        Show a saved ssh server's settings (credentials as names)
   test        Check that saved SSH servers answer and let you in
   trust       Pin the SSH host keys of servers (--reset after a rebuild)
@@ -7244,7 +7242,7 @@ Global Flags (all of them: komando --help):
 ### komando host ssh shell --help
 exit 0
 --- stdout
-Open a login shell on one server (a person at a terminal).
+Open a login shell on one server.
 
 Safety: only a person at a terminal can run it.
 
@@ -12350,7 +12348,6 @@ Aliases:
 Examples:
   komando storage azblob object move backups old.txt new.txt --dry-run
   komando storage azblob object move backups old.txt archive/old.txt
-  komando storage azblob object move backups config/app.yml --mode 0640
 
 Flags:
   -h, --help[=true|false]        help for move
@@ -12768,7 +12765,6 @@ Aliases:
 Examples:
   komando storage ftp object move backups old.txt new.txt --dry-run
   komando storage ftp object move backups old.txt archive/old.txt
-  komando storage ftp object move backups config/app.yml --mode 0640
 
 Flags:
   -h, --help[=true|false]        help for move
@@ -13216,7 +13212,6 @@ Aliases:
 Examples:
   komando storage gcs object move backups old.txt new.txt --dry-run
   komando storage gcs object move backups old.txt archive/old.txt
-  komando storage gcs object move backups config/app.yml --mode 0640
 
 Flags:
   -h, --help[=true|false]        help for move
@@ -13664,7 +13659,6 @@ Aliases:
 Examples:
   komando storage s3 object move backups old.txt new.txt --dry-run
   komando storage s3 object move backups old.txt archive/old.txt
-  komando storage s3 object move backups config/app.yml --mode 0640
 
 Flags:
   -h, --help[=true|false]        help for move
@@ -14500,7 +14494,6 @@ Aliases:
 Examples:
   komando storage smb object move backups old.txt new.txt --dry-run
   komando storage smb object move backups old.txt archive/old.txt
-  komando storage smb object move backups config/app.yml --mode 0640
 
 Flags:
   -h, --help[=true|false]        help for move
@@ -14918,7 +14911,6 @@ Aliases:
 Examples:
   komando storage webdav object move backups old.txt new.txt --dry-run
   komando storage webdav object move backups old.txt archive/old.txt
-  komando storage webdav object move backups config/app.yml --mode 0640
 
 Flags:
   -h, --help[=true|false]        help for move

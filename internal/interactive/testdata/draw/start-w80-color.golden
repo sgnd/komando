@@ -1,5 +1,5 @@
 Which host?
-^[[7m> web-01  10.0.0.1^[[0m
+^[[1;36m➤^[[0m ^[[1mweb-01^[[0m  10.0.0.1
   web-02  10.0.0.2
   web-03  10.0.0.3
   web-04  10.0.0.4
@@ -11,4 +11,4 @@ Which host?
   web-10  10.0.0.10
   web-11  10.0.0.11
   web-12  10.0.0.12
-Enter take · Esc back · type to search · ? help · Ctrl-C quit
+Enter take | Esc back | type to search | ? help | Ctrl-C quit

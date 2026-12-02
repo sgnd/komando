@@ -82,16 +82,16 @@ func TestListSearchEdit(t *testing.T) {
 // to the ends; never past them.
 func TestListMoves(t *testing.T) {
 	l := NewList("Which host?", "", hosts(50), false)
-	l.Fit(14) // a window of 14 rows leaves a page of 9
+	l.Fit(14) // a window of 14 rows leaves a page of 10
 	steps := []struct {
 		k    term.KeyKind
 		want string
 	}{
 		{term.KeyUp, "h01"},
 		{term.KeyDown, "h02"},
-		{term.KeyPageDown, "h11"},
-		{term.KeyPageDown, "h20"},
-		{term.KeyPageUp, "h11"},
+		{term.KeyPageDown, "h12"},
+		{term.KeyPageDown, "h22"},
+		{term.KeyPageUp, "h12"},
 		{term.KeyEnd, "h50"},
 		{term.KeyDown, "h50"},
 		{term.KeyPageDown, "h50"},
@@ -216,13 +216,31 @@ func TestListPaste(t *testing.T) {
 func TestListIgnoredKeys(t *testing.T) {
 	l := NewList("Which host?", "", hosts(3), false)
 	key(l, term.KeyDown)
-	for _, k := range []term.KeyKind{term.KeyNone, term.KeyLeft, term.KeyRight, term.KeyTab, term.KeyBackTab, term.KeyDelete, term.KeyEOF, term.KeyResize, term.KeySuspend} {
+	for _, k := range []term.KeyKind{term.KeyNone, term.KeyLeft, term.KeyRight, term.KeyTab, term.KeyBackTab, term.KeyDelete, term.KeyResize, term.KeySuspend} {
 		if r, v := key(l, k); r != Stay || v != "" {
 			t.Errorf("key %d gave %v %q, want Stay", k, r, v)
 		}
 	}
 	if got := l.Current().Value; got != "h02" {
 		t.Errorf("ignored keys moved the highlight to %s", got)
+	}
+}
+
+// Ctrl-D leaves like Q and Esc where nothing is typed, and does nothing in
+// the middle of a search.
+func TestListCtrlD(t *testing.T) {
+	menu := NewList("Which?", "", hosts(3), true)
+	menu.Numbered = true
+	if r, _ := key(menu, term.KeyEOF); r != Leave {
+		t.Errorf("Ctrl-D on the menu gave %v, want Leave", r)
+	}
+	pick := NewList("Which host?", "", hosts(3), false)
+	if r, _ := key(pick, term.KeyEOF); r != Back {
+		t.Errorf("Ctrl-D on a list of a form gave %v, want Back", r)
+	}
+	menu.Key(term.Key{Kind: term.KeyRune, Rune: '/'})
+	if r, _ := key(menu, term.KeyEOF); r != Stay {
+		t.Errorf("Ctrl-D in a search gave %v, want Stay", r)
 	}
 }
 
@@ -240,27 +258,31 @@ func TestListEmpty(t *testing.T) {
 }
 
 func numbered(n int) *List {
-	l := NewList("Which command?", "", hosts(n), false)
+	l := NewList("", "", hosts(n), false)
 	l.Numbered = true
 	return l
 }
 
-// A numbered list draws the number of each row after the pointer; the
-// numbers go while something is typed: a digit is then search text.
+// A numbered list draws the pointer, then the number of each row with a
+// dot; the numbers go while something is typed: a digit is then search text.
+// There is no question line on the first screen (the question is empty).
 func TestNumberedListDraws(t *testing.T) {
-	l := NewList("Which command?", "", []Row{
+	unicodeMarks(t, true)
+	l := NewList("", "", []Row{
 		{Value: "a", Label: "database", Detail: "postgres"},
 		{Value: "b", Label: "host", Detail: "ssh"},
 	}, false)
 	l.Numbered = true
 	got := Draw(l, Style{Width: 80})
 	want := []string{
-		"Which command?",
-		"> 1  database  postgres",
-		"  2  host      ssh",
+		"\u27a4 1. database  postgres",
+		"  2. host      ssh",
 	}
-	if len(got) != len(want)+1 {
-		t.Fatalf("drew %d lines, want %d:\n%s", len(got), len(want)+1, strings.Join(got, "\n"))
+	if len(got) != len(want)+2 { // the rows, a blank line, the key line
+		t.Fatalf("drew %d lines, want %d:\n%s", len(got), len(want)+2, strings.Join(got, "\n"))
+	}
+	if got[len(want)] != "" {
+		t.Errorf("the line before the key line is %q, want it blank", got[len(want)])
 	}
 	for i, w := range want {
 		if got[i] != w {
@@ -269,18 +291,54 @@ func TestNumberedListDraws(t *testing.T) {
 	}
 	typed(l, "host")
 	// a digit is search text from now on, so no number is drawn for it
-	if got := Draw(l, Style{Width: 80}); got[1] != "> host  ssh" {
-		t.Errorf("after a search the row reads %q, want %q", got[1], "> host  ssh")
+	if got := Draw(l, Style{Width: 80}); got[1] != "\u27a4 host  ssh" {
+		t.Errorf("after a search the row reads %q, want %q", got[1], "\u27a4 host  ssh")
+	}
+}
+
+// A terminal that cannot show the arrow gets > in its place.
+func TestPointerInASCII(t *testing.T) {
+	unicodeMarks(t, false)
+	if got := Draw(numbered(2), Style{Width: 80}); !strings.HasPrefix(got[0], "> 1. web-01") {
+		t.Errorf("first row reads %q, want it to start with > 1. web-01", got[0])
+	}
+}
+
+// The arrow and the number of the row you are on are in the accent colour
+// (bold cyan), its name is bold and the sentence beside it is in the normal
+// colour, never by colour alone: the arrow stays. Without colour no escape
+// sequence is drawn.
+func TestPointerRowIsColoured(t *testing.T) {
+	unicodeMarks(t, true)
+	l := numbered(3)
+	got := Draw(l, Style{Width: 80, Color: true})
+	if want := accent + "\u27a4 1." + reset + " " + bold + "web-01" + reset + "  10.0.0.1"; got[0] != want {
+		t.Errorf("highlighted row %q, want the arrow and number in the accent colour, the name bold and the detail plain: %q", got[0], want)
+	}
+	if accent != "\x1b[1;36m" {
+		t.Errorf("the accent is %q, want bold cyan", accent)
+	}
+	if strings.Contains(got[1], "\x1b") {
+		t.Errorf("a row that is not highlighted has an escape sequence: %q", got[1])
+	}
+	if strings.Contains(strings.Join(got, ""), "\x1b[7m") {
+		t.Errorf("the screen still uses reverse video")
+	}
+	for i, line := range Draw(l, Style{Width: 80}) {
+		if strings.Contains(line, "\x1b") {
+			t.Errorf("line %d has an escape sequence without colour: %q", i, line)
+		}
 	}
 }
 
 // Numbers are as wide as the largest one, right-aligned, so the words
 // stay in a column.
 func TestNumberedListAlignsWideNumbers(t *testing.T) {
+	unicodeMarks(t, true)
 	l := numbered(12)
 	got := Draw(l, Style{Width: 80})
-	if !strings.HasPrefix(got[1], ">  1  web-01") || !strings.HasPrefix(got[10], "  10  web-10") {
-		t.Errorf("rows 1 and 10 read %q and %q", got[1], got[10])
+	if !strings.HasPrefix(got[0], "\u27a4  1. web-01") || !strings.HasPrefix(got[9], "  10. web-10") {
+		t.Errorf("rows 1 and 10 read %q and %q", got[0], got[9])
 	}
 }
 
@@ -346,10 +404,12 @@ func TestDigitsAreSearchText(t *testing.T) {
 	}
 }
 
-// The key line of a numbered list puts the keys that leave first, and says
-// that the arrows move and a digit jumps: Esc says what it does (quit at
-// the top, back below, clear while something is typed).
+// The key line of a numbered list starts with what opens a row and how to
+// leave (q at the top, Esc below, Esc to clear while something is typed),
+// then the keys that move, search and jump; the stop key goes last, so a
+// narrow window drops it first. The keys are the same words everywhere.
 func TestNumberedKeyLine(t *testing.T) {
+	unicodeMarks(t, true)
 	l := numbered(3)
 	last := func(w int) string { g := Draw(l, Style{Width: w}); return g[len(g)-1] }
 	cases := []struct {
@@ -357,23 +417,135 @@ func TestNumberedKeyLine(t *testing.T) {
 		w    int
 		want string
 	}{
-		{"below the top, 80", 80, "Esc back · Ctrl-C quit · Enter open · arrows move · digits jump · type to search"},
-		{"below the top, 60", 60, "Esc back · Ctrl-C quit · Enter open · arrows move"},
-		{"narrower than most hints", 30, "Esc back · Ctrl-C quit"},
+		{"below the top, 80", 80, "\u2191\u2193 | Enter open | / search | 1-3 jump | Esc back | Q quit"},
+		{"below the top, 50", 50, "\u2191\u2193 | Enter open | / search | Esc back | Q quit"},
+		{"below the top, 40", 40, "\u2191\u2193 | Enter open | Esc back | Q quit"},
+		{"below the top, 30", 30, "Enter open | Esc back | Q quit"},
+		{"narrower than all", 12, "Enter open …"},
 	}
 	for _, c := range cases {
-		if got := last(c.w); got != c.want && got != strings.ReplaceAll(c.want, " · ", " - ") {
+		if got := last(c.w); got != c.want {
 			t.Errorf("%s: key line %q, want %q", c.name, got, c.want)
 		}
 	}
 	l.EscQuits = true
-	for _, w := range []int{60, 80} {
-		if line := last(w); !strings.HasPrefix(line, "Esc quit") || !strings.Contains(line, "Ctrl-C quit") || !strings.Contains(line, "arrows move") {
-			t.Errorf("width %d: key line %q does not lead with how to leave and say the arrows move", w, line)
-		}
+	if got, want := last(80), "\u2191\u2193 | Enter open | / search | 1-3 jump | Q quit"; got != want {
+		t.Errorf("at the top: key line %q, want %q", got, want)
 	}
 	typed(l, "w")
-	if line := last(80); !strings.HasPrefix(line, "Esc clear") || strings.Contains(line, "digits jump") || !strings.Contains(line, "Ctrl-C quit") {
+	if line := last(80); line != "\u2191\u2193 | Enter open | Esc clear | Ctrl-C quit" {
 		t.Errorf("with something typed: key line %q", line)
+	}
+}
+
+// The key line is in the default colour, with colour on and off: dim text
+// reads under 4.5:1 on six of ten common palettes (see the note at the
+// colours in draw.go), and it is the line that names the keys.
+func TestKeyLineIsPlain(t *testing.T) {
+	unicodeMarks(t, true)
+	l := numbered(3)
+	plain := Draw(l, Style{Width: 80})
+	col := Draw(l, Style{Width: 80, Color: true})
+	if got, want := col[len(col)-1], plain[len(plain)-1]; got != want || strings.Contains(got, "\x1b") {
+		t.Errorf("key line in colour %q, want it plain: %q", got, want)
+	}
+}
+
+// q on an empty search closes the menu, quietly, at every level; so does
+// nothing else. A letter still narrows, q included once something is typed
+// or after /, and in a list that is not a menu q is a letter.
+func TestQuitKey(t *testing.T) {
+	for _, top := range []bool{true, false} {
+		l := numbered(12)
+		l.EscQuits = top
+		if r, _ := l.Key(term.Key{Kind: term.KeyRune, Rune: 'q'}); r != Leave {
+			t.Errorf("q (top %v) gave %v, want Leave", top, r)
+		}
+	}
+	l := numbered(12)
+	typed(l, "w")
+	if r, _ := l.Key(term.Key{Kind: term.KeyRune, Rune: 'q'}); r != Stay || l.search != "wq" {
+		t.Errorf("q after w gave %v, search %q, want Stay and wq", r, l.search)
+	}
+	l = numbered(12)
+	typed(l, "/")
+	if r, _ := l.Key(term.Key{Kind: term.KeyRune, Rune: 'q'}); r != Stay || l.search != "q" {
+		t.Errorf("q after / gave %v, search %q, want Stay and q", r, l.search)
+	}
+	// the key line says Q quit: Q leaves like q on an empty search (Shift or
+	// Caps Lock), and inside a search or after a letter it is a letter too
+	l = numbered(12)
+	if r, _ := l.Key(term.Key{Kind: term.KeyRune, Rune: 'Q'}); r != Leave {
+		t.Errorf("Q on an empty search gave %v, want Leave", r)
+	}
+	l = numbered(12)
+	typed(l, "/")
+	if r, _ := l.Key(term.Key{Kind: term.KeyRune, Rune: 'Q'}); r != Stay || l.search != "Q" {
+		t.Errorf("Q after / gave %v, search %q, want Stay and Q", r, l.search)
+	}
+	l = numbered(12)
+	typed(l, "w")
+	if r, _ := l.Key(term.Key{Kind: term.KeyRune, Rune: 'Q'}); r != Stay || l.search != "wQ" {
+		t.Errorf("Q after w gave %v, search %q, want Stay and wQ", r, l.search)
+	}
+	plain := NewList("Which host?", "", hosts(3), false)
+	plain.EscQuits = true
+	if r, _ := plain.Key(term.Key{Kind: term.KeyRune, Rune: 'q'}); r != Stay || plain.search != "q" {
+		t.Errorf("q in a list that is not numbered gave %v, search %q, want a letter", r, plain.search)
+	}
+}
+
+// / starts the search on an empty line: from then on every key is search
+// text, q and the digits included, and Esc leaves the search first.
+func TestSlashStartsTheSearch(t *testing.T) {
+	l := numbered(12)
+	l.EscQuits = true
+	if r, _ := l.Key(term.Key{Kind: term.KeyRune, Rune: '/'}); r != Stay || !l.searching || l.search != "" {
+		t.Fatalf("/ gave %v, searching %v, search %q", r, l.searching, l.search)
+	}
+	typed(l, "q1")
+	if l.search != "q1" || l.num != 0 {
+		t.Errorf("after / the keys q and 1 gave search %q, want q1", l.search)
+	}
+	typed(l, "/?")
+	if l.search != "q1/?" || l.help {
+		t.Errorf("a second / and ? are text: search %q, help %v", l.search, l.help)
+	}
+	if r, _ := key(l, term.KeyEsc); r != Stay || l.search != "" || l.searching {
+		t.Errorf("Esc in a search gave %v, search %q, searching %v: want a clear", r, l.search, l.searching)
+	}
+	if r, _ := key(l, term.KeyEsc); r != Back {
+		t.Errorf("Esc at the top after the search gave %v, want Back", r)
+	}
+	// / then Esc with nothing typed leaves the search, then q leaves
+	l = numbered(12)
+	l.EscQuits = true
+	typed(l, "/")
+	key(l, term.KeyEsc)
+	if l.searching {
+		t.Error("Esc did not leave the search")
+	}
+	if r, _ := l.Key(term.Key{Kind: term.KeyRune, Rune: 'q'}); r != Leave {
+		t.Errorf("q after leaving the search gave %v, want Leave", r)
+	}
+	// a list that is not numbered keeps / as text
+	plain := NewList("Which host?", "", hosts(3), true)
+	typed(plain, "/srv")
+	if plain.search != "/srv" || plain.searching {
+		t.Errorf("a plain list: search %q, searching %v, want the / as text", plain.search, plain.searching)
+	}
+}
+
+// The search line is drawn when a search is on, with nothing typed too.
+func TestSearchLine(t *testing.T) {
+	unicodeMarks(t, true)
+	l := numbered(3)
+	typed(l, "/")
+	if got := Draw(l, Style{Width: 80}); got[0] != "Search: " && got[0] != "Search:" {
+		t.Errorf("first line %q, want the search line", got[0])
+	}
+	typed(l, "web-02")
+	if got := Draw(l, Style{Width: 80}); got[0] != "Search: web-02" || !strings.HasPrefix(got[1], "\u27a4 web-02") {
+		t.Errorf("first lines %q", got[:2])
 	}
 }

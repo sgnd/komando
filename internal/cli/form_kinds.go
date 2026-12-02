@@ -18,7 +18,9 @@ import (
 // the products it covers beside it.
 func formGroups(cl *call) []formGroup {
 	return []formGroup{
-		{"Server", "a Linux or Windows machine you log in to", []formKind{{"Server", "", serverForm}}, ""},
+		{"Server", "a Linux or Windows machine you log in to", []formKind{
+			{"Server over SSH", "Linux, or Windows with OpenSSH", serverSSHForm},
+			{"Windows server over WinRM", "a Windows machine with WinRM", serverWinRMForm}}, "How does komando reach it?"},
 		{"Databases", "PostgreSQL, MySQL, SQL Server, Oracle, MongoDB, ClickHouse, Snowflake, BigQuery, SQLite", dbForms(), "Which database?"},
 		{"Caches", "Redis, Valkey, Memcached", cacheForms(), "Which cache?"},
 		{"Queues", "Kafka, RabbitMQ, NATS, Amazon SQS, Google Pub/Sub", queueForms(), "Which message queue?"},
@@ -27,18 +29,6 @@ func formGroups(cl *call) []formGroup {
 		{"Images (registries)", "Docker Hub, GitHub, GitLab, AWS, Azure, Google, your own", registryForms(cl), "Which container registry?"},
 		{"VPN", "your company's VPN app, WireGuard, OpenVPN, Tailscale", vpnForms(), "Which VPN app does your company use?"},
 	}
-}
-
-// formGroupsFor is the groups `komando host ssh add` offers when typed
-// alone: the server form.
-func formGroupsFor(cl *call, kind string) []formGroup {
-	var gs []formGroup
-	for _, g := range formGroups(cl) {
-		if kind == "host" && g.label == "Server" {
-			gs = append(gs, g)
-		}
-	}
-	return gs
 }
 
 // formGroupNamed is the one Add group with this label.
@@ -122,7 +112,7 @@ func formViaQ(what string, advanced bool) formQ {
 		def:  func(*store.State, formAnswers) string { return "" },
 		choices: func(st *store.State, _ formAnswers) []pickRow {
 			rows := []pickRow{{label: "Directly", detail: "it answers on the network from here", value: ""}}
-			for _, n := range pickNames(st.Hosts, "host") {
+			for _, n := range pickViaHosts(st) {
 				rows = append(rows, pickRow{label: "Through " + n, detail: "the server " + n, value: n})
 			}
 			for _, n := range pickNames(st.Vpns, "vpn") {
@@ -133,7 +123,7 @@ func formViaQ(what string, advanced bool) formQ {
 }
 
 // formHasVia: komando knows a server or VPN to go through.
-func formHasVia(st *store.State) bool { return len(st.Hosts)+len(st.Vpns) > 0 }
+func formHasVia(st *store.State) bool { return len(pickViaHosts(st))+len(st.Vpns) > 0 }
 
 // formYesNoQ is a question answered with yes or no.
 func formYesNoQ(key, label, ask, help, def, yes, no string) formQ {
@@ -260,32 +250,28 @@ func formIsLocal(host string) bool {
 
 // Server.
 
-// serverForm asks for a server in the order people think of it: a name,
-// the address, the user, what it runs, then how to log in. A Windows
-// server is reached over OpenSSH or WinRM (form_winserver.go).
-func serverForm(cl *call) formSpec {
-	ssh := func(a formAnswers) bool { return !serverWinRM(a) }
+// serverSSHForm asks for a server over SSH in the order people think of it:
+// a name, the address, the user, what it runs (Linux, or Windows over
+// OpenSSH), then how to log in.
+func serverSSHForm(cl *call) formSpec {
 	return formSpec{title: "Add a server", qs: []formQ{
 		formNameQ("host", "server", "web1"),
-		{key: "address", label: "Address", ask: "What is the server's address?", addr: true,
-			help:    "Its IP address or host name, from your hosting panel or cloud console.",
-			example: "203.0.113.20 or vps.example.com", check: serverAddressProblem},
+		serverAddressQ(false),
 		{key: "user", label: "User", ask: "Which user do you log in as?",
 			help:    "The login name on the server. Many VPS use root; Ubuntu cloud servers use ubuntu; Windows uses Administrator, or user@domain for a domain user.",
 			example: "root", def: serverUserDefault, check: serverUserProblem},
-		serverOSQ(), serverTransportQ(),
-		formWhen(formQ{key: "port", label: "Port", ask: "Which SSH port does it use?",
+		serverOSQ(),
+		{key: "port", label: "Port", ask: "Which SSH port does it use?",
 			help: "Almost always 22. Change it only if your provider gave you another number.",
 			def: func(_ *store.State, a formAnswers) string {
 				if h, err := sshx.ParseAdhoc(a["address"]); err == nil && h.Port != 0 {
 					return strconv.Itoa(h.Port)
 				}
 				return "22"
-			}, check: formPortProblem}, ssh),
-		serverWinRMTLSQ(), serverWinRMPortQ(),
-		formWhen(formQ{key: "login", label: "Login", ask: "How do you log in?", def: func(st *store.State, a formAnswers) string { return serverLoginDefault(cl, st, a) }, choices: serverLoginChoices,
-			help: "Not sure? Pick the first: komando tries your keys and asks for a password if none works."}, ssh),
-		formWhen(formQ{key: "identity", label: "Key file", ask: "Where is the key file?",
+			}, check: formPortProblem},
+		{key: "login", label: "Login", ask: "How do you log in?", def: func(st *store.State, a formAnswers) string { return serverLoginDefault(cl, st, a) }, choices: serverLoginChoices,
+			help: "Not sure? Keep the one shown. It is My SSH key when this computer has a key, and A password when it has none."},
+		{key: "identity", label: "Key file", ask: "Where is the key file?",
 			help:    "The private key file, often ending in .pem. Not the .pub file.",
 			example: "~/Downloads/my-vps.pem", show: func(a formAnswers) bool { return a["login"] == "file" },
 			check: func(_ *store.State, _ formAnswers, v string) string {
@@ -293,22 +279,52 @@ func serverForm(cl *call) formSpec {
 					return "that is the public half (.pub); give the private key file next to it"
 				}
 				return formFileProblem(v)
-			}}, ssh),
-		formWhen(formQ{key: "key", label: "Key", ask: "Which of your komando keys?", show: func(a formAnswers) bool { return a["login"] == "keylist" },
+			}},
+		{key: "key", label: "Key", ask: "Which of your komando keys?", show: func(a formAnswers) bool { return a["login"] == "keylist" },
 			choices: func(st *store.State, _ formAnswers) []pickRow {
 				var rows []pickRow
 				for _, n := range pickNames(st.Keys, "key") {
 					rows = append(rows, pickRow{label: n, value: n})
 				}
 				return rows
-			}}, ssh),
+			}},
 		formProtectQ("server"),
 		serverJumpQ(),
-		formWhen(formMore(formYesNoQ("code", "One-time code", "Does it also ask for a one-time code when you log in?",
+		formMore(formYesNoQ("code", "One-time code", "Does it also ask for a one-time code when you log in?",
 			"A 6-digit code from an app like Google Authenticator. Most servers do not.", "no",
-			"after adding, komando tests it and keeps the login for 8 hours", "after adding, komando tests it")), ssh),
+			"after adding, komando tests it and keeps the login for 8 hours", "after adding, komando tests it")),
 		formGroupQ(), formNotesQ(),
-	}, build: serverBuild}
+	}, build: serverSSHBuild}
+}
+
+// serverWinRMForm asks for a Windows server over WinRM: the path says what
+// it runs and how it is reached, so no question asks either.
+func serverWinRMForm(cl *call) formSpec {
+	return formSpec{title: "Add a Windows server", qs: []formQ{
+		formNameQ("host", "server", "win1"),
+		serverAddressQ(true),
+		{key: "user", label: "User", ask: "Which user do you log in as?",
+			help:    "The Windows login name: Administrator, or user@domain for a domain user.",
+			example: "Administrator", check: serverUserProblem, def: func(st *store.State, a formAnswers) string {
+				if u := serverUserDefault(st, a); u != "" {
+					return u
+				}
+				return "Administrator"
+			}},
+		serverWinRMTLSQ(), serverWinRMPortQ(),
+		formProtectQ("server"),
+		serverJumpQ(),
+		formGroupQ(), formNotesQ(),
+	}, build: serverWinRMBuild}
+}
+
+// serverAddressQ asks the server's address: a pasted user and port become
+// the next answers' defaults.
+func serverAddressQ(winrm bool) formQ {
+	return formQ{key: "address", label: "Address", ask: "What is the server's address?", addr: true,
+		help:    "Its IP address or host name, from your hosting panel or cloud console.",
+		example: "203.0.113.20 or vps.example.com",
+		check:   func(_ *store.State, _ formAnswers, v string) string { return serverAddressProblem(winrm, v) }}
 }
 
 // serverJumpQ is the server's via question: another server it is reached
@@ -345,12 +361,12 @@ func serverUserProblem(_ *store.State, _ formAnswers, v string) string {
 // serverAddressProblem accepts what people paste: 10.0.0.5, a host name,
 // root@10.0.0.5 or 10.0.0.5:2222 (the user and port become the next
 // answers' defaults), and says what to do with a URL.
-func serverAddressProblem(_ *store.State, _ formAnswers, v string) string {
+func serverAddressProblem(winrm bool, v string) string {
 	if strings.Contains(v, "://") {
-		if strings.HasPrefix(strings.ToLower(v), "winrm://") {
-			return "type it without winrm://; komando adds it when you pick WinRM (Esc goes back to that question)"
+		if winrm && strings.HasPrefix(strings.ToLower(v), "winrm://") {
+			return "type it without winrm://; komando adds it"
 		}
-		if strings.HasPrefix(v, "ssh://") {
+		if !winrm && strings.HasPrefix(v, "ssh://") {
 			return "type it without ssh://, like root@vps.example.com"
 		}
 		return "this looks like a web address or a database URL; for a server type only its address. To add a database instead, leave with Ctrl-C and type komando database postgres add (or mysql, sqlite ...)"
@@ -393,10 +409,7 @@ func serverLoginChoices(st *store.State, _ formAnswers) []pickRow {
 	return rows
 }
 
-func serverBuild(_ *store.State, a formAnswers) [][]string {
-	if serverWinRM(a) {
-		return serverWinRMBuild(a)
-	}
+func serverSSHBuild(_ *store.State, a formAnswers) [][]string {
 	addr := a["address"]
 	if h, err := sshx.ParseAdhoc(addr); err == nil {
 		addr = h.Address
@@ -541,7 +554,7 @@ func mongoForm(_ *call) formSpec {
 	self := func(a formAnswers) bool { return !atlas(a) }
 	return formSpec{title: "Add a MongoDB database", qs: []formQ{
 		formNameQ("conn", "database", "shop-db"),
-		{key: "flavor", label: "Kind", ask: "Where does it run?",
+		{key: "flavor", label: "Runs on", ask: "Where does it run?",
 			def: func(*store.State, formAnswers) string { return "self" },
 			choices: func(*store.State, formAnswers) []pickRow {
 				return []pickRow{{label: "On a server", detail: "your own MongoDB, or one in Docker", value: "self"},
@@ -613,7 +626,7 @@ func sqliteForm(_ *call) formSpec {
 // (the per-type adds have theirs in inventoryHints).
 func init() {
 	addFormHints(map[string]formHint{
-		"host ssh add":   {form: func(cl *call) []formGroup { return formGroupsFor(cl, "host") }, next: []string{"test {}", "host ssh show {}", "host ssh edit {} --protected"}},
-		"host winrm add": {form: func(cl *call) []formGroup { return formGroupsFor(cl, "host") }, next: []string{"test {}", "host winrm show {}", "host winrm edit {} --ask-password"}},
+		"host ssh add":   {form: func(cl *call) []formGroup { return formKindOnly(cl, "Server", "Server over SSH") }, next: []string{"test {}", "host ssh show {}", "host ssh edit {} --protected"}},
+		"host winrm add": {form: func(cl *call) []formGroup { return formKindOnly(cl, "Server", "Windows server over WinRM") }, next: []string{"test {}", "host winrm show {}", "host winrm edit {} --ask-password"}},
 	})
 }

@@ -10,7 +10,7 @@ import (
 )
 
 var (
-	// ErrQuit: Esc at the top of the menu. Nothing runs, nothing is said.
+	// ErrQuit: Esc at the top of the menu, or q anywhere in it. Nothing runs, nothing is said.
 	ErrQuit = errors.New("left the menu")
 	// ErrStop: Ctrl-C. Nothing runs.
 	ErrStop = errors.New("stopped at the menu")
@@ -26,55 +26,244 @@ type Terminal interface {
 	Suspend() error
 }
 
-// Options are how Build draws the first screen: Color shows the highlighted
-// row in reverse video too (never by colour alone: it starts with > either
-// way), and Banner is the name and what komando does, above the question.
+// Options are how Build draws the screens: Color draws the three chevrons,
+// the arrow and the number of the highlighted row in the accent colour
+// (never by colour alone: the row starts with the arrow either way; the
+// caller decides, by the CLI's colour rule), Banner is the name, for the
+// mark and name above the first screen, Text is what the command
+// at a path says of itself (its own short help, the one source) for the row
+// beside the word, Groups are the headings of the first screen, and Outside
+// the commands that are in no group, found by search. Form is the form of
+// the command at a path, made by internal/cli from the command itself;
+// false (or no Form) means it has none, and Build gives the command's
+// words for the line questions to finish. Path, when set, is a command a
+// person typed with something missing: Build opens its form at once, with
+// no menu, and Esc out of the form leaves (ErrQuit).
 type Options struct {
-	Color  bool
-	Banner []string
+	Color   bool
+	Banner  []string
+	Text    func(path []string) string
+	Groups  []Group
+	Outside []string
+	Form    func(path []string) (FormSpec, bool)
+	Path    []string
+	// Place, when set, is where the menu starts: the place a person left it
+	// at (OnTake gave it). OnTake, when set, is told where the menu was when
+	// a command was taken from it: not for a typed one, nor when the menu is left.
+	Place  *Place
+	OnTake func(Place)
+	// Note is one sentence under the groups of the first screen, until
+	// something is typed: what to do first when nothing is saved yet. "" is none.
+	Note string
 }
 
-// Build shows the menu of the command tree and returns the words of the
-// command a person took, as they would have typed them. It only builds a
-// line: it runs nothing, and a value is never part of it (a command's
-// arguments are asked for by the line prompts that follow, as for a typed
-// line). ErrQuit is Esc at the top, ErrStop Ctrl-C; any other error is
-// the terminal's (term.ErrIdle, term.ErrTooSmall, io.EOF), which has put
-// the terminal back already. On every way out the rows drawn are cleared.
+// Build shows the menu of the command tree, then the form of the command
+// a person took, then the review of the line its answers make, and
+// returns the words of that line as they would have typed them. It only
+// builds a line: it runs nothing. A sensitive value is never asked here:
+// internal/cli leaves it out of the form, and the command reads it hidden
+// once the screen is gone. Without a form the words are the command's
+// alone, and the line questions that follow ask the rest. ErrQuit is Esc
+// at the top or q in the menu, ErrStop Ctrl-C; any other error is the
+// terminal's (term.ErrIdle, term.ErrTooSmall, io.EOF), which has put the
+// terminal back already. On every way out the rows drawn are cleared.
 func Build(t Terminal, leaves []capability.Leaf, o Options) ([]string, error) {
 	m := NewMenu(leaves)
 	m.SetBanner(o.Banner...)
-	f := &frame{t: t}
-	defer f.clear()
-	w, h := t.Size()
-	m.Fit(h)
+	m.SetText(o.Text)
+	m.SetNote(o.Note)
+	if len(o.Groups) > 0 {
+		m.SetGroups(o.Groups, o.Outside)
+	}
+	s := &session{t: t, f: &frame{t: t}, color: o.Color}
+	defer s.f.clear()
+	s.w, s.h = t.Size()
+	if o.Path != nil && o.Form != nil {
+		words, err := s.open(o.Form, o.Path)
+		if errors.Is(err, errBack) {
+			return nil, ErrQuit
+		}
+		return words, err
+	}
+	if o.Place != nil {
+		m.Restore(*o.Place)
+	}
+	s.fit = func() { m.Resize(s.w, s.h) }
+	s.fit()
 	for {
-		f.draw(Draw(m.List(), Style{Width: w, Color: o.Color}))
-		k, err := t.ReadKey()
+		k, err := s.key(func() []string { return Draw(m.List(), s.style()) })
 		if err != nil {
 			return nil, err
 		}
-		switch k.Kind {
-		case term.KeyResize:
-			w, h = t.Size()
-			m.Fit(h)
-			continue
-		case term.KeySuspend:
-			f.clear()
-			if err := t.Suspend(); err != nil {
-				return nil, err
-			}
-			w, h = t.Size() // the window may have changed while it was stopped
-			m.Fit(h)
-			continue
-		}
 		switch r, l := m.Key(k); r {
 		case Take:
-			return l.Key.Path(), nil
-		case Back:
+			path := l.Key.Path()
+			if o.Form == nil {
+				if o.OnTake != nil {
+					o.OnTake(m.Place())
+				}
+				return path, nil
+			}
+			words, err := s.open(o.Form, path)
+			s.fit = func() { m.Resize(s.w, s.h) }
+			s.fit()
+			if errors.Is(err, errBack) {
+				continue // the menu, where it was
+			}
+			if err == nil && o.OnTake != nil {
+				o.OnTake(m.Place())
+			}
+			return words, err
+		case Back, Leave:
 			return nil, ErrQuit
 		case Quit:
 			return nil, ErrStop
+		}
+	}
+}
+
+// open is the form of the command at path, filled in; a form that offers
+// another command's (a list with nothing to pick offers adding one) goes on
+// with that command's form. A command with no form gives its words.
+func (s *session) open(form func([]string) (FormSpec, bool), path []string) ([]string, error) {
+	for {
+		spec, ok := form(path)
+		if !ok {
+			return path, nil
+		}
+		words, err := s.fill(spec)
+		var sw errSwitch
+		if !errors.As(err, &sw) {
+			return words, err
+		}
+		path = sw.path
+	}
+}
+
+// errSwitch: the form asked to go on with the form of another command.
+type errSwitch struct{ path []string }
+
+func (e errSwitch) Error() string { return "switch to " + strings.Join(e.path, " ") }
+
+// errBack: Esc on the form's first field, or on the review of a command
+// with nothing to ask: back to the menu.
+var errBack = errors.New("back to the menu")
+
+// session is the screen while Build runs: the terminal, the rows drawn,
+// the window's size and how the screen on it fits a new size.
+type session struct {
+	t     Terminal
+	f     *frame
+	color bool
+	w, h  int
+	fit   func() // the screen shown takes the window's size
+}
+
+func (s *session) style() Style { return Style{Width: s.w, Color: s.color} }
+
+// key draws the screen and returns the next key for it. A resize or a
+// stop and resume is handled here: the size is read again and the screen
+// drawn again.
+func (s *session) key(lines func() []string) (term.Key, error) {
+	for {
+		s.f.draw(lines())
+		k, err := s.t.ReadKey()
+		if err != nil {
+			return k, err
+		}
+		switch k.Kind {
+		case term.KeyResize:
+		case term.KeySuspend:
+			s.f.clear()
+			if err := s.t.Suspend(); err != nil {
+				return k, err
+			}
+		default:
+			return k, nil
+		}
+		s.w, s.h = s.t.Size() // the window may have changed while it was stopped
+		s.fit()
+	}
+}
+
+// fill asks the form, then shows the review of the line its answers make.
+// Esc on the review goes back to the form with every answer kept; Esc on
+// the form's first field goes back to the menu (errBack); O on the review
+// asks the more options, then the review comes again. A form that asks
+// nothing has its review at once, or none when the command only reads and
+// has no option of its own (spec.Reads): then the line runs on Enter from
+// the menu. A reading command with options keeps its review, with O.
+func (s *session) fill(spec FormSpec) ([]string, error) {
+	form := NewForm(spec.Title, spec.Fields)
+	s.fit = func() { form.Resize(s.w, s.h) }
+	s.fit()
+	empty := form.Done() // nothing to ask: no field, or none shown with no answers yet
+	var a Answers
+	if empty {
+		a = Answers{}
+	}
+	reviewed := false // a review was shown: the line that comes after O is reviewed too
+	for {
+		for a == nil {
+			k, err := s.key(func() []string { return DrawForm(form, s.style()) })
+			if err != nil {
+				return nil, err
+			}
+			switch r, got := form.Key(k); r {
+			case Take:
+				a = got
+			case Back:
+				return nil, errBack
+			case Quit, Leave:
+				return nil, ErrStop
+			case Switch:
+				return nil, errSwitch{path: form.SwitchTo()}
+			}
+		}
+		line := spec.Line(a)
+		if line.Problem != "" {
+			form.Reopen(line.Problem)
+			a = nil
+			continue
+		}
+		if empty && spec.Reads && !form.HasMore() && !reviewed { // nothing to ask, nothing to change, no option of its own: Enter on the menu was the run
+			if spec.Unreviewed != nil {
+				spec.Unreviewed()
+			}
+			return line.Words, nil
+		}
+		rv := NewReview(line.Tier, line.Shown...)
+		rv.More, rv.Menu, reviewed = form.HasMore(), empty, true // with nothing asked, Esc goes to the menu
+		s.fit = func() { rv.Resize(s.w, s.h) }
+		s.fit()
+		again := false
+		for a != nil && !again {
+			k, err := s.key(func() []string { return DrawReview(rv, s.style()) })
+			if err != nil {
+				return nil, err
+			}
+			switch rv.Key(k) {
+			case Take:
+				return line.Words, nil
+			case Back:
+				if empty {
+					return nil, errBack
+				}
+				form.Reopen("")
+				s.fit = func() { form.Resize(s.w, s.h) }
+				s.fit()
+				a = nil
+			case More:
+				s.fit = func() { form.Resize(s.w, s.h) }
+				s.fit()
+				if r, got := form.OpenMore(); r == Take { // none of them is asked with these answers
+					a, again = got, true
+				} else {
+					a = nil
+				}
+			case Quit:
+				return nil, ErrStop
+			}
 		}
 	}
 }

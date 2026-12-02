@@ -11,6 +11,7 @@ import (
 	"github.com/spf13/cobra"
 	"github.com/spf13/pflag"
 
+	"github.com/sgnd/komando/internal/capability"
 	"github.com/sgnd/komando/internal/inventory"
 	"github.com/sgnd/komando/internal/store"
 	"github.com/sgnd/komando/internal/vault"
@@ -25,7 +26,6 @@ import (
 
 // formHint makes one command's questions read well.
 type formHint struct {
-	area  string     // its area in formAreas; "" takes it from the command's first word
 	args  []formArg  // by position; a missing one is a typed answer named from Use
 	flags []formFlag // asked in this order; every other flag waits under More options
 	hide  []string   // flags never offered here, besides formNeverFlags
@@ -36,6 +36,9 @@ type formHint struct {
 	// next are the commands that usually follow, {} the first argument:
 	// shown on stderr as Next: after it ends well for a person at a terminal
 	next []string
+	// says: the command only says it cannot do what it is named for (host
+	// winrm shell): a person at a terminal is told this and nothing is asked
+	says string
 }
 
 // formArg is how one argument is asked.
@@ -56,6 +59,12 @@ type formArg struct {
 	// at a person's terminal while this says true (db query's SQL, unless
 	// --file gives it)
 	need func(a formAnswers) bool
+	// taken: the name is a NEW one, typed (no list of the old ones); a name
+	// already in use of this kind ("secret") is refused as taken
+	taken string
+	// required: asked at a person's terminal although its Use line marks it
+	// optional, and not answered with nothing (a move's destination)
+	required bool
 }
 
 // formFlag is how one flag is asked, when it is asked before More options.
@@ -112,15 +121,44 @@ func withWinRM(m map[string]formHint) map[string]formHint {
 	for _, v := range winrmVerbs {
 		if h, ok := m["host ssh "+v]; ok {
 			h.flags = slices.DeleteFunc(slices.Clone(h.flags), func(f formFlag) bool { return slices.Contains(winrmLacks, f.name) })
-			all["host winrm "+v] = h
+			all["host winrm "+v] = winrmWording(v, h)
 		}
 	}
 	return all
 }
 
+// winrmWording words the questions of a `host ssh VERB` hint for a WinRM
+// server: PowerShell where it says a shell command, the WinRM port where it
+// says the SSH port.
+func winrmWording(verb string, h formHint) formHint {
+	h.args, h.flags = slices.Clone(h.args), slices.Clone(h.flags)
+	switch verb {
+	case "exec":
+		if len(h.args) > 1 {
+			h.args[1].example = "Get-PSDrive C"
+			h.args[1].help = "Type it as you would in PowerShell on the server itself, pipes and all. Leave it empty to run a script file from this computer instead."
+		}
+		for i, f := range h.flags {
+			if f.name == "read-only" {
+				h.flags[i].help = "Not sure? Say no. Yes is only for commands that read, like Get-Date or Get-Service."
+			}
+		}
+	case "shell":
+		h.says = "A Windows server has no interactive shell over WinRM. Run a command with `komando host winrm exec NAME -- COMMAND`, or turn on OpenSSH on the server and use `komando host ssh shell NAME`."
+	case "edit":
+		for i, f := range h.flags {
+			if f.name == "port" {
+				h.flags[i].ask, h.flags[i].example = "New WinRM port?", "5986"
+				h.flags[i].help = "Usually 5986 (HTTPS) or 5985 (HTTP). Leave empty to keep it."
+			}
+		}
+	}
+	return h
+}
+
 // nextOnly: h gives Next: lines and nothing else.
 func nextOnly(h formHint) bool {
-	return len(h.next) > 0 && h.area == "" && h.args == nil && h.flags == nil && h.hide == nil &&
+	return len(h.next) > 0 && h.args == nil && h.flags == nil && h.hide == nil &&
 		h.form == nil && !h.skip
 }
 
@@ -204,6 +242,14 @@ func balanced(s string) bool {
 	return n == 0
 }
 
+// takenNames are the names in use of a kind: "secret", the saved credentials.
+func takenNames(_ *store.State, kind string) []string {
+	if kind == "secret" {
+		return secretNames()
+	}
+	return nil
+}
+
 // formArgPick is the list an argument is picked from when no hint says.
 func formArgPick(name string) (string, bool) {
 	switch name {
@@ -268,7 +314,12 @@ func formPickRows(st *store.State, pick string) []pickRow {
 			rows = append(rows, pickRow{label: n, value: n})
 		}
 	case "via": // what a server or service is reached through
-		rows = append(pickHostRows(st), pickVpnRows(st)...)
+		for _, r := range pickHostRows(st) {
+			if !st.Hosts[r.value].WinRM() { // WinRM carries commands only, no tunnel
+				rows = append(rows, r)
+			}
+		}
+		rows = append(rows, pickVpnRows(st)...)
 	case "setting":
 		for _, n := range settingKeys() {
 			rows = append(rows, pickRow{label: n, value: n})
@@ -310,6 +361,7 @@ func formCmdSpec(cmd *cobra.Command) formSpec {
 			if i >= len(h.args) || h.args[i].pick == "" && h.args[i].ask == "" {
 				pick := targetPick(kinds)
 				q.choices = func(st *store.State, _ formAnswers) []pickRow { return formPickRows(st, pick) }
+				q.pick = pick
 			}
 		}
 		sp.qs = append(sp.qs, q)
@@ -320,7 +372,12 @@ func formCmdSpec(cmd *cobra.Command) formSpec {
 			continue // a hint never brings in --yes, --allow-dangerous or --reveal
 		}
 		if f := cmd.Flags().Lookup(ff.name); f != nil {
-			sp.qs = append(sp.qs, formFlagQ(f, ff, false))
+			u, ok := providerUsage(key, f.Name, f.Usage)
+			if !ok {
+				asked[ff.name] = true // another provider's option: not asked
+				continue
+			}
+			sp.qs = append(sp.qs, formFlagQ(withUsage(f, u), ff, false))
 			asked[ff.name] = true
 		}
 	}
@@ -330,9 +387,14 @@ func formCmdSpec(cmd *cobra.Command) formSpec {
 			slices.Contains(h.hide, f.Name) || globals.Lookup(f.Name) != nil {
 			return
 		}
-		sp.qs = append(sp.qs, formFlagQ(f, formFlag{name: f.Name}, true))
+		u, ok := providerUsage(key, f.Name, f.Usage)
+		if !ok {
+			return
+		}
+		sp.qs = append(sp.qs, formFlagQ(withUsage(f, u), formFlag{name: f.Name}, true))
 	})
 	sp.build = func(_ *store.State, a formAnswers) [][]string { return [][]string{formCmdArgs(cmd, uses, h, a)} }
+	scopeChoices(commandKey(cmd), sp.qs)
 	return sp
 }
 
@@ -345,8 +407,8 @@ func formArgQ(i int, u formUseArg, h formHint) formQ {
 	if ah.pick == "" && ah.ask == "" {
 		ah.pick, ah.free = formArgPick(u.name)
 	}
-	q := formQ{key: "arg" + strconv.Itoa(i), label: cmp.Or(ah.label, formWords(u.name)), optional: u.optional,
-		ask: ah.ask, help: ah.help, example: ah.example}
+	q := formQ{key: "arg" + strconv.Itoa(i), label: cmp.Or(ah.label, formWords(u.name)), optional: u.optional && !ah.required,
+		ask: ah.ask, help: ah.help, example: ah.example, bare: ah.ask == "", autoLabel: ah.label == ""}
 	if q.ask == "" {
 		q.ask = formWords(u.name) + "?"
 		if u.many {
@@ -360,7 +422,7 @@ func formArgQ(i int, u formUseArg, h formHint) formQ {
 	if ah.pick != "" {
 		pick := ah.pick
 		q.choices = func(st *store.State, _ formAnswers) []pickRow { return formPickRows(st, pick) }
-		q.free = ah.free || u.many
+		q.pick, q.free = pick, ah.free || u.many
 	}
 	if len(ah.choices) > 0 {
 		q.choices = formValueRows(ah.choices)
@@ -381,6 +443,21 @@ func formArgQ(i int, u formUseArg, h formHint) formQ {
 			return ""
 		}
 	}
+	if ah.taken != "" {
+		kind, base := ah.taken, q.check
+		q.choices, q.free = nil, false
+		q.check = func(st *store.State, a formAnswers, v string) string {
+			if base != nil {
+				if p := base(st, a, v); p != "" {
+					return p
+				}
+			}
+			if names := takenNames(st, kind); slices.Contains(names, strings.TrimSpace(v)) {
+				return "taken: " + strings.TrimSpace(v) + " is in use already (in use: " + strings.Join(names, ", ") + "); type another name"
+			}
+			return ""
+		}
+	}
 	return q
 }
 
@@ -388,7 +465,7 @@ func formArgQ(i int, u formUseArg, h formHint) formQ {
 // type (or a list of its values) for the rest, checked as the flag would.
 func formFlagQ(f *pflag.Flag, ff formFlag, advanced bool) formQ {
 	q := formQ{key: "flag:" + f.Name, label: "--" + f.Name, advanced: advanced, optional: !ff.required || ff.empty,
-		ask: ff.ask, help: ff.help, example: ff.example}
+		ask: ff.ask, help: ff.help, example: ff.example, bare: ff.ask == "", usage: f.Usage, autoLabel: true}
 	if q.ask == "" {
 		q.ask = formSentence(f.Usage)
 	} else if q.help == "" && f.Usage != "" {
@@ -624,30 +701,6 @@ func formSplitWords(v string) []string {
 	return words
 }
 
-// Areas.
-
-// formAreas sorts the commands by area, and which command words fall in
-// each when no hint says. The areas keep the hints and tests in order.
-var formAreas = []struct {
-	label, detail string
-	words         []string
-}{
-	{"Servers", "run commands", []string{"exec", "shell"}},
-	{"Files", "copy files between this computer and servers", []string{"copy"}},
-	{"Databases", "queries, shells, backups, users", []string{"db", "database"}},
-	{"Cache", "Redis and Memcached keys", []string{"cache"}},
-	{"Message queues", "Kafka, RabbitMQ, NATS, SQS, Pub/Sub", []string{"queue"}},
-	{"File storage", "buckets, SFTP, FTP, WebDAV, SMB", []string{"storage"}},
-	{"Kubernetes", "clusters, apps, logs, Helm", []string{"cluster"}},
-	{"Container registries", "images and tags", []string{"registry"}},
-	{"VPNs, logins and tunnels", "connect, log in to a cloud, forward ports", []string{"vpn", "tunnel", "login", "logout"}},
-	{"Secrets and keys", "the vault and SSH keys", []string{"credential"}},
-	{"Your list", "servers, conns, groups: add, change, import", []string{"host", "group", "list", "import", "export", "test"}},
-	{"Snippets", "saved commands", []string{"snippet"}},
-	{"Safety and audit", "what happened, rules, checks", []string{"audit", "policy", "doctor", "status", "config", "ssh-gate"}},
-	{"Setup", "AI agents, updates", []string{"guide", "agent", "update", "version", "schema", "completion"}},
-}
-
 // formListed: it has questions. A group command (cache, cluster
 // helm) that only shows its help is left out; its subcommands are listed.
 func formListed(c *cobra.Command) bool {
@@ -661,19 +714,49 @@ func formListed(c *cobra.Command) bool {
 	return true
 }
 
-// formAreaOf is the area a command is listed in, or -1.
-func formAreaOf(c *cobra.Command) int {
-	key := commandKey(c)
-	for i, a := range formAreas {
-		if h, ok := hintOf(key); ok && h.area != "" {
-			if h.area == a.label {
-				return i
-			}
-			continue
-		}
-		if slices.Contains(a.words, strings.Fields(key)[0]) {
-			return i
+// screenWords are a field's one-line label, its example and its help
+// (owner, 2026-12-01: the one-line form of the old add questions,
+// "Name, like web1:"). The label: the command's own (an add form's, a
+// hint's), else the capability table's (internal/capability/words.go),
+// else the Use word or the flag's name as words. The help, shown only
+// after ?: the question sentence, then what it is. Each part takes the
+// command's own words first, then the capability table's, then the Use
+// line's or the flag's own help.
+func screenWords(q formQ, leaf capability.Leaf) (label, example, help string) {
+	name := screenWordName(q.key, leaf)
+	w := leaf.WordsFor(name)
+	label = q.label
+	if q.autoLabel {
+		label = cmp.Or(w.Label, formWords(strings.ReplaceAll(name, "-", "_")), q.label)
+	}
+	ask, help := q.ask, q.help
+	if q.bare && w.Ask != "" {
+		ask = w.Ask
+	}
+	if help == "" {
+		help = formSentence(w.Help)
+	}
+	if help == "" || strings.EqualFold(strings.TrimSuffix(help, "."), strings.TrimSuffix(ask, ".")) {
+		help = ""
+		if u := formSentence(q.usage); q.usage != "" && !strings.EqualFold(u, ask) {
+			help = u
 		}
 	}
-	return -1
+	return label, cmp.Or(q.example, w.Example), strings.TrimSpace(ask + " " + help)
+}
+
+// screenWordName is the name the capability table knows a question by:
+// the option's name (flag:limit, or an add form's own key k2:port), or the
+// argument's Use word (arg1 of database postgres query is SQL).
+func screenWordName(key string, leaf capability.Leaf) string {
+	if i, ok := strings.CutPrefix(key, "arg"); ok {
+		if n, err := strconv.Atoi(i); err == nil && n < len(leaf.Args) {
+			return leaf.Args[n].Name
+		}
+		return ""
+	}
+	if _, rest, ok := strings.Cut(key, ":"); ok {
+		return rest
+	}
+	return key
 }

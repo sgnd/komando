@@ -205,7 +205,7 @@ func snowflakeForm(_ *call) formSpec {
 					{label: "A programmatic access token", detail: "you paste it next, hidden; komando keeps it as a saved password", value: "token"},
 				}
 			}},
-		formWhen(formQ{key: "secret", label: "Saved key", ask: "Which saved secret holds the key or the token?", free: true,
+		formWhen(formQ{key: "secret", label: "Saved key", ask: "Which saved credential holds the key or the token?", free: true,
 			help:    "A name from komando credential list. Save a key file first: komando credential token add NAME < rsa_key.p8 (a .p8 or .pem file without a passphrase).",
 			choices: cacheSecretRows, check: cacheSecretProblem}, login("secret")),
 		{key: "warehouse", label: "Warehouse", ask: "Which warehouse runs the queries?", optional: true, example: "REPORTING",
@@ -319,10 +319,10 @@ func gcpLoginQ() formQ {
 		}}
 }
 
-// gcpKeyQ asks which saved secret holds a service account key; the JSON
+// gcpKeyQ asks which saved credential holds a service account key; the JSON
 // file is saved first (komando credential token add NAME < FILE).
 func gcpKeyQ() formQ {
-	return formWhen(formQ{key: "secret", label: "Saved key", ask: "Which saved secret holds the key?", free: true,
+	return formWhen(formQ{key: "secret", label: "Saved key", ask: "Which saved credential holds the key?", free: true,
 		help:    "A name from komando credential list. Save the JSON file first: komando credential token add NAME < KEY.json",
 		choices: cacheSecretRows, check: cacheSecretProblem},
 		func(a formAnswers) bool { return a["login"] == "keyfile" })

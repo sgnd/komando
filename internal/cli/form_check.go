@@ -11,6 +11,9 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/spf13/cobra"
+	"github.com/spf13/pflag"
+
 	"github.com/sgnd/komando/internal/out"
 	"github.com/sgnd/komando/internal/store"
 )
@@ -38,6 +41,7 @@ func formRunAll(cl *call, self string, cmds [][]string, after func(imported []st
 			x = pickCommand(cl, self, append(slices.Clone(c), "-o", "json"))
 			x.Stdout = &got
 		}
+		x.Env = append(x.Env, screenChildEnv(cl)...) // the audit rows of an add from the screen say so
 		x.Stderr = io.MultiWriter(cl.out.Err, &buf)
 		code, err := formExitCode(x.Run())
 		if imp {
@@ -160,4 +164,192 @@ func formUnprotected(cmds [][]string) string {
 		return ""
 	}
 	return "not protected yet: run `komando cluster kubernetes edit NAME --protected` for each of: " + strings.Join(names, ", ")
+}
+
+// The checks a line built on the interactive screen passes before the
+// review draws it and a child process gets it: no approval flag, no value
+// read as a flag, no password (design note 3.1 and 3.3).
+
+// screenFlagProblem checks the words before --: none is an approval flag
+// (a decision a screen never makes, S-7.6), and each that starts with - is
+// --name=value or --name, one flag. A value read from a server (a database
+// named --allow-dangerous) is never a word of its own.
+func screenFlagProblem(words []string) string {
+	head := screenHead(words)
+	if carriesApproval(head) {
+		return "komando never adds --yes, --allow-dangerous or --reveal here: the command asks you itself"
+	}
+	for _, w := range head {
+		if strings.HasPrefix(w, "-") && !strings.HasPrefix(w, "--") {
+			return w + " would be read as a flag"
+		}
+	}
+	return ""
+}
+
+// screenJoinFlags writes each flag value of an add form's line inside its
+// flag's word (--via=jump1, not --via jump1), as the command forms do, and
+// says why the line cannot be shown when a word before -- that starts with
+// - is not a flag of its command. A value typed or picked on the form
+// (notes that read --yes, a saved name that starts with -) is then never a
+// word of its own, so it can never be read as a flag (Audit I-1).
+func screenJoinFlags(cl *call, words []string) ([]string, string) {
+	root := newRootFor(cl, words)
+	cmd, _, err := root.Find(words)
+	if err != nil || cmd == root {
+		return nil, "these answers make no command"
+	}
+	head := screenHead(words)
+	joined := make([]string, 0, len(words))
+	for i := 0; i < len(head); i++ {
+		w := head[i]
+		if !strings.HasPrefix(w, "-") {
+			joined = append(joined, w)
+			continue
+		}
+		f, value, hasValue := screenFlagOf(cmd, w)
+		if f == nil {
+			return nil, w + " would be read as a flag"
+		}
+		w = "--" + f.Name
+		switch {
+		case hasValue:
+			w += "=" + value
+		case f.NoOptDefVal == "": // a flag that takes a value: the next word is it
+			if i+1 >= len(head) {
+				return nil, w + " has no value"
+			}
+			i++
+			w += "=" + head[i]
+		}
+		joined = append(joined, w)
+	}
+	return append(joined, words[len(head):]...), ""
+}
+
+// screenFlagOf is the flag of cmd that the word w names (--name,
+// --name=value, or the one letter -n), with the value written in the word.
+// nil: w is no flag of cmd.
+func screenFlagOf(cmd *cobra.Command, w string) (f *pflag.Flag, value string, hasValue bool) {
+	lookup := func(long string, short bool) *pflag.Flag {
+		for _, fs := range []*pflag.FlagSet{cmd.Flags(), cmd.InheritedFlags()} {
+			if short {
+				if f := fs.ShorthandLookup(long); f != nil {
+					return f
+				}
+			} else if f := fs.Lookup(long); f != nil {
+				return f
+			}
+		}
+		return nil
+	}
+	if long, ok := strings.CutPrefix(w, "--"); ok {
+		name, value, hasValue := strings.Cut(long, "=")
+		return lookup(name, false), value, hasValue
+	}
+	short := strings.TrimPrefix(w, "-")
+	if len(short) != 1 { // -abc: letters run together, never written by a form
+		return nil, "", false
+	}
+	return lookup(short, true), "", false
+}
+
+// loginFields are the kinds of field whose value is an address or a
+// login, by the field's key in the form source (an add form's own key, a
+// flag's name, an argument's Use word): the only ones a password could be
+// pasted into, so the only ones the password check reads (confirm read,
+// N10). An address question marked addr in its form is one too.
+// The VPN edit forms' --server, --portal and --proxy-address are addresses too.
+var loginFields = []string{"user", "address", "url", "host", "endpoint", "server", "portal", "proxy-address"}
+
+// loginField says whether the field with this key holds an address or a
+// login.
+func loginField(key string, addr bool) bool {
+	name := key
+	if _, rest, ok := strings.Cut(key, ":"); ok { // flag:url, k2:address
+		name = rest
+	}
+	return addr || slices.Contains(loginFields, strings.ToLower(name))
+}
+
+// pastedSecret takes the password out of user:password@host or
+// scheme://user:password@host, as people paste them from a hosting email.
+func pastedSecret(s string) (string, bool) {
+	at := strings.LastIndex(s, "@")
+	if at < 0 {
+		return s, false
+	}
+	start := 0
+	if i := strings.Index(s[:at], "://"); i >= 0 {
+		start = i + 3
+	}
+	user := s[start:at]
+	c := strings.Index(user, ":")
+	if c < 0 {
+		return s, false
+	}
+	return s[:start] + user[:c] + s[at:], true
+}
+
+// credentialShaped says whether v, the whole value, holds a password: what
+// pastedSecret says, and nothing else. pastedSecret is main's function as it
+// is (the same bytes as origin/main: TestPastedSecretIsMains); the form's clean-up
+// (screenField), this check, the review and the address questions of the
+// line questions (prompter_add.go) all call it, and no rule is written beside
+// it.
+func credentialShaped(v string) bool {
+	_, found := pastedSecret(v)
+	return found
+}
+
+// secretProblem is why a login or address answer, or the word of the line
+// it went into, cannot be shown or run, or "".
+func secretProblem(label, v string, words []string) string {
+	const why = " holds a password: komando asks for it itself, hidden, and never puts it on a line"
+	if v == "" {
+		return ""
+	}
+	if credentialShaped(v) {
+		return label + why
+	}
+	for _, w := range screenHead(words) {
+		if !strings.Contains(w, v) {
+			continue
+		}
+		if name, val, ok := strings.Cut(w, "="); ok && strings.HasPrefix(name, "--") {
+			w = val
+		}
+		if credentialShaped(w) {
+			return label + why
+		}
+	}
+	return ""
+}
+
+// dashProblem is why a value that starts with - cannot go on the line, or
+// "": it would stand as a word of its own (a positional word, or the name
+// part of a word), where it is read as a flag. Inside --name=value it is
+// the person's text (notes "-- moved", confirm read N11).
+func dashProblem(label, v string, words []string) string {
+	if !strings.HasPrefix(strings.TrimSpace(v), "-") {
+		return ""
+	}
+	for _, w := range screenHead(words) {
+		if !strings.Contains(w, v) {
+			continue
+		}
+		if name, val, ok := strings.Cut(w, "="); ok && strings.HasPrefix(name, "--") && strings.Contains(val, v) && !strings.Contains(name, v) {
+			continue
+		}
+		return label + " cannot start with -: it would be read as a flag"
+	}
+	return ""
+}
+
+// screenHead is the words before --: the rest is another program's.
+func screenHead(words []string) []string {
+	if i := slices.Index(words, "--"); i >= 0 {
+		return words[:i]
+	}
+	return words
 }

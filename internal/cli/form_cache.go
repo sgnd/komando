@@ -197,9 +197,9 @@ func cachePasswordQ(ask, help, def string, advanced bool) formQ {
 		}}
 }
 
-// cacheSecretQ asks which saved secret holds the password.
+// cacheSecretQ asks which saved credential holds the password.
 func cacheSecretQ(advanced bool) formQ {
-	return formWhen(formQ{key: "secret", label: "Saved password", ask: "Which saved secret holds the password?",
+	return formWhen(formQ{key: "secret", label: "Saved password", ask: "Which saved credential holds the password?",
 		advanced: advanced, free: true, help: "A name from komando credential list, or credential:NAME.",
 		choices: cacheSecretRows, check: cacheSecretProblem},
 		func(a formAnswers) bool { return a["password"] == "secret" })
@@ -232,7 +232,7 @@ func cacheCAProblem(_ *store.State, _ formAnswers, v string) string {
 	return formSavedSecretProblem(v, "pick a name from komando credential list, or type credential:NAME; save it first with komando credential token add NAME < ca.crt")
 }
 
-// formSavedSecretProblem checks the answer to "which saved secret": a name
+// formSavedSecretProblem checks the answer to "which saved credential": a name
 // komando credential list has, or credential:NAME. A command keeps it as a
 // credential, which never names an outside store. Anything else may be the
 // token itself, pasted: it is refused with msg, which never repeats it.
