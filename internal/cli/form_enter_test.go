@@ -144,3 +144,13 @@ func TestFormBlankAnswerIsNoFlag(t *testing.T) {
 		t.Errorf("`komando %s`", pickCommandLine(line))
 	}
 }
+
+// A note typed with spaces around it is kept without them.
+func TestFormNotesAreTrimmed(t *testing.T) {
+	st := enterState()
+	cmd := findCmd(t, newRoot(tcl), "host", "ssh", "edit")
+	line := formCmdSpec(cmd).build(st, formAnswers{"arg0": "web-2", "flag:notes": " hello "})[0]
+	if got := strings.Join(line, " "); !strings.Contains(got, "--notes=hello") || strings.Contains(got, "--notes= ") {
+		t.Errorf("`komando %s`", got)
+	}
+}

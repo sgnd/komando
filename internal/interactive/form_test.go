@@ -581,3 +581,17 @@ func TestFormFinishChecksEveryAnswer(t *testing.T) {
 		t.Fatalf("finish %v with %v", r, a)
 	}
 }
+
+// A refusal that already gives its own example is not given the field's
+// too: "pick another name, like t2", never "like t2, like web1".
+func TestFormRefusalWithItsOwnExample(t *testing.T) {
+	f := NewForm("komando x", []Field{{Key: "name", Ask: "Name", Example: "web1", Check: func(_ Answers, v string) string {
+		return v + " is already a server; pick another name, like t2"
+	}}})
+	ftyped(f, "t1")
+	fkey(f, term.KeyEnter)
+	drawn := strings.Join(f.activeLines(Style{}, 80).Lines, "\n")
+	if !strings.Contains(drawn, "like t2") || strings.Contains(drawn, "like web1") {
+		t.Errorf("the refusal reads:\n%s", drawn)
+	}
+}

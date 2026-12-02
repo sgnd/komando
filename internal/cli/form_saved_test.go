@@ -125,3 +125,17 @@ func savedNames(ps []savedPassword) []string {
 	}
 	return n
 }
+
+// The WinRM add form always asks where the password comes from, as the
+// ssh form always asks how it logs in: with nothing saved too.
+func TestWinRMFormAlwaysAsksThePassword(t *testing.T) {
+	invHome(t)
+	st, err := store.Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	sp := serverWinRMForm(tcl)
+	if q := questionOf(t, sp, "password"); !q.visible(st, formAnswers{}) {
+		t.Error("with nothing saved, the WinRM form does not ask where the password comes from")
+	}
+}
