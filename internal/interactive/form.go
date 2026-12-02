@@ -129,6 +129,7 @@ func (f *Form) Text() string { return f.text[f.Field().Key] }
 // that have a value.
 func (f *Form) Key(k term.Key) (Result, Answers) {
 	f.notice = ""
+	f.problem = "" // a refusal stays until the next key, then goes; a key that is refused again says so again
 	if f.nothing != nil {
 		return f.nothingKey(k)
 	}
@@ -213,15 +214,15 @@ func (f *Form) textKey(k term.Key) (Result, Answers) {
 			f.help = !f.help
 			return Stay, nil
 		}
-		f.text[key], f.problem = t+string(k.Rune), ""
+		f.text[key], f.help = t+string(k.Rune), false // typing closes the help paragraph
 	case term.KeyPaste:
-		f.text[key], f.problem = t+oneLine(k.Text), ""
+		f.text[key], f.help = t+oneLine(k.Text), false
 	case term.KeyBackspace:
 		if r := []rune(t); len(r) > 0 {
-			f.text[key] = string(r[:len(r)-1])
+			f.text[key], f.help = string(r[:len(r)-1]), false
 		}
 	case term.KeyClear:
-		f.text[key] = ""
+		f.text[key], f.help = "", false
 	case term.KeyUp:
 		if f.leave() {
 			f.back()
