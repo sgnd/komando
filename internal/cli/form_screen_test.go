@@ -636,7 +636,9 @@ func TestScreenTierSaysWhenItHolds(t *testing.T) {
 		words      []string
 		want, deny string
 	}{
-		{[]string{"database", "postgres", "query", "app-db", "select 1"}, "If the query deletes data", "This cannot be undone."},
+		// without --write the query only reads (a write needs --write: database.go): the review says so, not "changes something" (F7)
+		{[]string{"database", "postgres", "query", "app-db", "select 1"}, "This only reads: without --write komando refuses anything that would change data.", "This changes"},
+		{[]string{"database", "postgres", "query", "app-db", "--write", "delete from t"}, "If the query deletes data", "This cannot be undone."},
 		{[]string{"host", "ssh", "exec", "web1", "--", "systemctl", "restart", "nginx"}, "If the command matches a destructive rule", "This cannot be undone."},
 		{[]string{"group", "create", "web", "web1"}, "This changes something.", "If "},
 		{[]string{"audit", "list"}, "This only reads", "If "},

@@ -331,7 +331,7 @@ func (s *screenForms) typed(args []string) (interactive.FormSpec, bool) {
 			return interactive.Line{Problem: p}
 		}
 		s.last = words
-		return interactive.Line{Words: words, Shown: []string{screenShown(words)}, Tier: screenTier(words)}
+		return interactive.Line{Words: words, Shown: []string{screenShown(words)}, Tier: screenTierIn(st, words)}
 	}}, true
 }
 
@@ -377,7 +377,7 @@ func (s *screenForms) cmdForm(st *store.State, cmd *cobra.Command, leaf capabili
 				return interactive.Line{Problem: p}
 			}
 			s.last = words
-			return interactive.Line{Words: words, Shown: []string{screenShown(words)}, Tier: screenTier(words)}
+			return interactive.Line{Words: words, Shown: []string{screenShown(words)}, Tier: screenTierIn(st, words)}
 		}}
 }
 
@@ -508,7 +508,7 @@ func (s *screenForms) addLine(st *store.State, sp formSpec, a formAnswers) inter
 		cmds[i] = c
 		shown = append(shown, screenShown(c))
 	}
-	tier := screenTier(cmds[0])
+	tier := screenTierIn(st, cmds[0])
 	if notes := formNotes(st, sp, answers); len(notes) > 0 {
 		tier += " " + strings.Join(notes, " ")
 	}
@@ -677,11 +677,78 @@ func screenShown(words []string) string {
 // screenTier says in words what running the line does, from the rule
 // table the run itself applies (riskOfLine). It is information only: the
 // command's own question decides.
-func screenTier(words []string) string {
+func screenTier(words []string) string { return screenTierIn(nil, words) }
+
+// screenTierIn is screenTier with the saved servers and services at hand, so
+// the review can name a protected target and what is asked next (st nil:
+// nothing is known of the store). One true sentence, from what the line and
+// the store say; where komando cannot tell, it says so.
+func screenTierIn(st *store.State, words []string) string {
 	if cloud := screenCloudLogin(words); cloud != "" {
 		return cloud
 	}
+	if pw := screenPasswordAdd(words); pw != "" {
+		return pw
+	}
 	r := riskOfLine(words)
+	if r.tier != tierRead {
+		if read := screenWriteFlag(words); read != "" {
+			return read
+		}
+	}
+	if r.tier == tierChange || r.tier == tierProtected || r.dynamic != "" && (r.tier == tierDangerous || r.tier == tierSafety) {
+		return screenWithProtected(st, words, screenTierBase(words, r))
+	}
+	return screenTierBase(words, r)
+}
+
+// screenPasswordAdd is the review of credential password add: it saves a
+// password and asks for the value next, hidden. "" for any other line.
+func screenPasswordAdd(words []string) string {
+	if c, _, _ := lineWords(words); c != nil && c.CommandPath() == "komando credential password add" && !slices.Contains(words, "--dry-run") {
+		return "This saves a password in komando's vault; it asks for the value next, hidden."
+	}
+	return ""
+}
+
+// screenWriteFlag is the review of a command that has a --write switch
+// ("allow changes") when the line does not give it: without it the command
+// refuses anything that would change data, so the line only reads. "" for
+// any other line.
+func screenWriteFlag(words []string) string {
+	c, w, _ := lineWords(words)
+	if c == nil || c.Flags().Lookup("write") == nil || givesFlag("write")(w) || slices.Contains(w, "--dry-run") {
+		return ""
+	}
+	return "This only reads: without --write komando refuses anything that would change data."
+}
+
+// screenWithProtected adds to a review of a change which of the line's
+// targets is protected and what is asked next: komando asks to confirm
+// before it changes a protected server or service.
+func screenWithProtected(st *store.State, words []string, text string) string {
+	if st == nil {
+		return text
+	}
+	_, _, pos := lineWords(words)
+	var names []string
+	for _, p := range pos {
+		if h := st.Hosts[p]; h != nil && protectedHost(st, h) || st.Conns[p] != nil && protectedConn(st, st.Conns[p]) {
+			names = append(names, p)
+		}
+	}
+	if len(names) == 0 {
+		return text
+	}
+	verb, who := "is", "it"
+	if len(names) > 1 {
+		verb, who = "are", "them"
+	}
+	return strings.TrimSuffix(text, ".") + "; " + strings.Join(names, ", ") + " " + verb + " protected, so komando asks you to confirm before it changes " + who + "."
+}
+
+// screenTierBase is the review text from the line's risk row alone.
+func screenTierBase(words []string, r riskRow) string {
 	if r.dynamic != "" && (r.tier == tierDangerous || r.tier == tierSafety) {
 		return screenTierIf(words, r)
 	}

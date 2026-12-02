@@ -13,6 +13,7 @@ its highlights; the sections below them give the details. Versions follow
 - The add forms of the interactive mode print each command once, as it runs (the add was printed twice, and the test before it ran), and a path in your home folder is shown as `~/...` instead of whole.
 - After a command from the menu stops, `Enter back to the form` brings the form back with every answer kept, on its last question; before, Enter went to the menu and the answers were gone. A command that worked still says `Enter back to the menu`.
 - In the forms of the interactive mode the help paragraph goes when you start typing, and a refusal (`! type only the address...`) goes at the next key; both stayed under the question before.
+- The review of the interactive mode says one true thing about the line: a query without `--write` only reads (it said `This changes something`), `credential password add` says it asks for the value next, hidden, and a change on a protected server names it and says komando asks you to confirm first.
 - The first screen of the interactive mode says `? help` and `Esc or Q quit` in its key line, and leaving with Esc or Q says `Left the menu. Nothing was run.` (it left without a word).
 - After a command from the menu, `Next time:` no longer repeats the line that was just reviewed and run.
 - Ctrl-C at a question a command asks as it runs, such as a hidden password, says `Stopped (Ctrl-C) at the question; the answer was not saved`; the code, the exit and the hint do not change.
