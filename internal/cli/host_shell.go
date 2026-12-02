@@ -2,7 +2,6 @@ package cli
 
 import (
 	"context"
-	"strings"
 	"time"
 
 	"github.com/spf13/cobra"
@@ -21,7 +20,7 @@ func shellCmd() *cobra.Command {
 		Args: func(cmd *cobra.Command, args []string) error {
 			if len(args) > 1 {
 				// `ssh host command` runs a command in ssh; here that is exec
-				hint := "run a command with `komando host ssh exec " + args[0] + " -- " + strings.Join(args[1:], " ") + "`"
+				hint := "run a command with `komando host ssh exec " + args[0] + " -- " + argvLine(args[1:]) + "`"
 				if err := komandoFlagsAfterDash("host ssh exec "+args[0], args[1:]); err != nil {
 					hint = toErr(err).Hint
 				}

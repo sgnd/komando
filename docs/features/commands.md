@@ -16,12 +16,16 @@ komando host ssh exec web1 -- uptime
 Typed alone at your terminal, `komando host ssh exec` asks for the server (from your
 list), then the command.
 
-Everything after `--` is the command: komando joins the words with single
-spaces into one line, as `ssh` does, and the server's login shell reads that
-line, on all picked servers in parallel. The quotes you typed are gone, so
-`-- echo 'a   b' 'c;d'` runs `echo a b c` and then `d`: give a command with
-quotes, spaces inside one argument, `;`, `|` or `$` as one string with `-c`
-(`-c "echo 'a   b' 'c;d'"`). komando's own flags go before `--`: `exec web1 -- uptime --dry-run`
+Everything after `--` is the command, and it runs on all picked servers in
+parallel. One word is a line for the server's login shell, as `-c` is:
+`exec @web -- 'df -h / | tail -1'`. Two or more words are the command and
+its arguments as your shell gave them: komando quotes each word for the
+server's shell (sh, or PowerShell on a Windows server), so
+`exec web1 -- grep -c -F 'a b' /etc/hosts` searches for `a b`, and an empty
+word stays an empty argument. A `*`, `~`, `$`, `|` or `;` inside those words
+is text on the server: for the server's shell to read it (a pattern, the
+server's home folder, a variable, a pipe), give the line as one word
+(`-- 'ls /var/log/*.gz'`) or with `-c`. komando's own flags go before `--`: `exec web1 -- uptime --dry-run`
 is refused, because `--dry-run` there would be part of the command and the
 command would really run. When the command on the server takes such a flag
 itself (`apt-get upgrade --dry-run`), give it as one string with `-c`.

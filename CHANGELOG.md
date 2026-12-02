@@ -21,6 +21,12 @@ its highlights; the sections below them give the details. Versions follow
 - The hint of an unknown conn name pointed at `komando conn list`, which is no command. It says `komando list`, as for a server and a VPN.
 - The hint of `SHARED_FOLDER_CONFLICT` showed a line that wrote the content to a file called `sh` and printed success. It shows `-c` with the command as one string. The same for the recipes in `files.md`, `health.md`, `system.md` and the guide that had a quoted word with a space after `--`.
 - `komando schema` lists `KOMANDO_AGENT` and `KOMANDO_NO_DIALOG` with the other environment variables.
+- `komando host ssh exec TARGET -- WORDS` with two or more words sends them as the command and its arguments: each word is quoted for the server's shell (sh, or PowerShell on a Windows server), so the server gets the words your shell gave komando. Before, the words were joined with spaces and the server's shell split them again: `-- grep -c -F 'a b' FILE` looked for `a` in the files `b` and `FILE`; now it looks for `a b`, and an empty word (`--expiredate ''`) stays an empty argument. One word is still a line for the server's shell (`-- 'df -h / | tail -1'`), and `-c` is unchanged. A `*`, `~`, `$`, `|` or `;` inside two or more words is now text on the server: give such a line as one word or with `-c` (`-- ls '/var/log/*.gz'` becomes `-- 'ls /var/log/*.gz'`). When such a run fails, the error's hint names the `-c` form. `komando policy check -- WORDS` reads the words the same way.
+
+### Fixed
+
+- komando's own hint for `SHARED_FOLDER_CONFLICT` (`-- sh -c 'cat > "$0"' PATH`) writes PATH, and the docs' recipes with a quoted word (`journalctl --since '30m ago'`, `curl -w '%{http_code}\n'`, `sed -i 's/... 768;/.../'`, `usermod --expiredate ''`) run as written. The hints of `REVOKE_FAILED`, `SESSION_FOLDER_DENIED` and `DEPLOY_FAILED` give their command as one word, so `~` is the server's home folder.
+
 ## [0.20.1] - 2026-12-02
 
 ### Highlights

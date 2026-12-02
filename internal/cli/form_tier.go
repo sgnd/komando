@@ -290,7 +290,7 @@ func screenRemoteRun(words []string) string {
 	}
 	remote := c.Flags().Args()[d:]
 	if !strings.Contains(" "+c.CommandPath()+" ", " cluster ") { // a server's shell gets one text
-		return remoteTextReview(execRemoteText(remote), pos[0])
+		return remoteTextReview(execRemoteText(remote, false), pos[0])
 	}
 	// a pod's or a cluster's command runs as these words
 	return "This runs `" + remoteLineShown(remote, argvLine) + "` on " + pos[0] + "; komando cannot tell whether that changes something."

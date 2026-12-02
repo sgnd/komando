@@ -171,7 +171,7 @@ func TestApprovalLineReadsBackAsTheWords(t *testing.T) {
 			}
 		}
 		// host exec's review shows the joined text the server gets
-		text := execRemoteText(gen)
+		text := execRemoteText(gen, false)
 		review := screenRemoteRun(append([]string{"host", "ssh", "exec", "web1", "--"}, gen...))
 		var back []string
 		if lines := strings.Split(text, "\n"); len(lines) == 1 {

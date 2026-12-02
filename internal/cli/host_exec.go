@@ -125,7 +125,11 @@ func execCmd() *cobra.Command {
 		Use:   "exec TARGET [-- COMMAND...]",
 		Short: "Run a shell command on one or many servers in parallel",
 		Long: `Runs COMMAND through the login shell on every server TARGET picks
-(PowerShell on Windows servers). Each server's result has its stdout,
+(PowerShell on Windows servers). One word after -- is a line for that
+shell, as -c is ('df -h / | tail -1'). Two or more words are the command
+and its arguments: each is quoted for the server's shell, so the server
+gets the words your shell gave komando, and a *, ~, $ or | in them is
+text there. Each server's result has its stdout,
 stderr, exit_code and duration. A non-zero exit on any server makes
 komando exit 5. A refused connection or login exits 4; a server that does
 not answer within --connect-timeout exits 7 (CONNECT_TIMEOUT).
@@ -177,9 +181,19 @@ so nothing is left on the server. --arg values become $1, $2 ... .`,
 			if so.interpreter != "" || len(so.args) > 0 {
 				return out.Usage("--interpreter and --arg go with --script FILE")
 			}
-			command, err := commandWords(cmdStr, args[1:], "exec "+args[0])
+			windows := false
+			if len(args) > 2 { // several words are quoted for the server's shell
+				var err error
+				if windows, err = targetWindows(cl, args[0]); err != nil {
+					return err
+				}
+			}
+			command, err := commandWords(cmdStr, args[1:], "exec "+args[0], windows)
 			if err != nil {
 				return err
+			}
+			if cmdStr == "" {
+				o.exitMap = wordsExit(args[1:])
 			}
 			if strings.TrimSpace(command) == "" {
 				return out.Usage("no command given: komando host ssh exec TARGET -- COMMAND")

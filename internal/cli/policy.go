@@ -193,7 +193,8 @@ func policyCheckCmd() *cobra.Command {
 				cl.out.Print("policy.check", rated, out.Errf(out.ExitPolicy, "POLICY_BLOCKED", "komando would refuse to run it without --allow-dangerous", "%s", why))
 				return exitCode(out.ExitPolicy)
 			}
-			hits := policy.Check(strings.Join(args, " "), st.Settings.ExtraDenyPattern)
+			// the line exec would run for these words (on a Unix server)
+			hits := policy.Check(remoteLine(args, false), st.Settings.ExtraDenyPattern)
 			res := policyCheck{Blocked: len(hits) > 0, Matches: hits, Off: map[string]string{}}
 			for _, h := range hits {
 				if where := switchOf(st, h.ID).where(); where != "" {

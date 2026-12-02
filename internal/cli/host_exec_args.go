@@ -3,6 +3,8 @@ package cli
 import (
 	"fmt"
 	"path"
+	"regexp"
+	"slices"
 	"strings"
 
 	"github.com/sgnd/komando/internal/out"
@@ -11,7 +13,8 @@ import (
 
 // commandWords is the remote command of exec: -c, or the
 // words after --, never both (one would be dropped without a word).
-func commandWords(cmdStr string, words []string, verb string) (string, error) {
+// windows says the server reads PowerShell (remoteLine).
+func commandWords(cmdStr string, words []string, verb string, windows bool) (string, error) {
 	if cmdStr != "" {
 		if len(words) > 0 {
 			return "", out.Usage("give the command with -c or after --, not both")
@@ -21,14 +24,68 @@ func commandWords(cmdStr string, words []string, verb string) (string, error) {
 	if err := komandoFlagsAfterDash(verb, words); err != nil {
 		return "", err
 	}
-	return execRemoteText(words), nil
+	return execRemoteText(words, windows), nil
 }
 
 // execRemoteText is the text the server's shell gets for the words after
 // --: what exec sends, and what the review shows (screenRemoteRun).
-func execRemoteText(words []string) string {
-	return strings.Join(words, " ")
+func execRemoteText(words []string, windows bool) string {
+	return remoteLine(words, windows)
 }
+
+// remoteLine is the line the server's shell runs for the words after --.
+// One word is a shell line, as -c is (-- 'df -h / | tail -1'). Two or more
+// are the command and its arguments, each word as the caller's shell gave
+// it: quoted for sh (argvLine), or for PowerShell on a Windows server
+// (psArgvLine), so the server's shell reads back the same words. The
+// checks (policy, --read-only, protected servers) read this line.
+func remoteLine(words []string, windows bool) string {
+	switch {
+	case len(words) == 1:
+		return words[0]
+	case windows:
+		return psArgvLine(words)
+	}
+	return argvLine(words)
+}
+
+// wordsExit is exec's exitMap for two or more words after -- of which one
+// holds what a shell reads (* ? [ ~ $ ` | ; & < >): the words reach the
+// server as they are, so a failed run says how to have the server's shell
+// read them. nil when no word holds one.
+func wordsExit(words []string) func(*sshx.RunResult) *out.Error {
+	if len(words) < 2 || !slices.ContainsFunc(words, func(w string) bool { return strings.ContainsAny(w, "*?[~$`|;&<>") }) {
+		return nil
+	}
+	hint := "the words after -- reach the server as they are, each one quoted; for the server's shell to read *, ?, ~, $, | or ; in them, give the command as one string: -c " + sshx.Q(strings.Join(words, " "))
+	return func(rr *sshx.RunResult) *out.Error {
+		return out.Errf(out.ExitRemote, "COMMAND_FAILED", hint, "the command failed (exit %d)", rr.ExitCode)
+	}
+}
+
+// psArgvLine is argvLine for PowerShell: a word PowerShell reads as it is
+// stays bare (Get-ChildItem -Path C:\logs), any other is a single-quoted
+// string (sshx.PSQ), and a quoted command name is called with &.
+func psArgvLine(words []string) string {
+	q := make([]string, len(words))
+	for i, w := range words {
+		q[i] = w
+		if w == "" || !plainPSWord.MatchString(w) {
+			q[i] = sshx.PSQ(w)
+		}
+	}
+	line := strings.Join(q, " ")
+	if len(q) > 0 && q[0] != words[0] {
+		line = "& " + line
+	}
+	return line
+}
+
+// plainPSWord is a word PowerShell reads as it is in a command's
+// arguments: no quote, blank, $, @, (, {, comma, ;, |, &, <, >, #, `
+// or %, and nothing outside ASCII (PowerShell reads the typographic
+// quotes and dashes as quotes and dashes).
+var plainPSWord = regexp.MustCompile(`^[A-Za-z0-9_./:\\=-]+$`)
 
 // komandoFlagsAfterDash refuses words after -- that end with komando's
 // own safety flags (exec web1 -- uptime --dry-run): after -- every word is
@@ -61,9 +118,9 @@ scan:
 	if !found {
 		return nil
 	}
-	flags, command := strings.Join(words[cut:], " "), strings.Join(words[:cut], " ")
+	flags, command := strings.Join(words[cut:], " "), argvLine(words[:cut])
 	return out.Errf(out.ExitUsage, "USAGE",
-		fmt.Sprintf("write `komando %s %s -- %s`; if the command on the server takes these flags itself, give it as one string: -c %s", verb, flags, command, sshx.Q(strings.Join(words, " "))),
+		fmt.Sprintf("write `komando %s %s -- %s`; if the command on the server takes these flags itself, give it as one string: -c %s", verb, flags, command, sshx.Q(remoteLine(words, false))),
 		"%s after -- would be sent to the server as part of the command, not read by komando; komando's flags go before --", flags)
 }
 

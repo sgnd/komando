@@ -20798,7 +20798,7 @@
         "code": "REVOKE_FAILED",
         "exit": 5,
         "example": "the key could not be removed from a server's authorized_keys",
-        "hint": "run it again; to look at the file: `komando host ssh exec TARGET --read-only -- cat ~/.ssh/authorized_keys`"
+        "hint": "run it again; to look at the file: `komando host ssh exec TARGET --read-only -- 'cat ~/.ssh/authorized_keys'`"
       },
       {
         "code": "ROLLOUT_FAILED",
@@ -20900,7 +20900,7 @@
         "code": "SESSION_FOLDER_DENIED",
         "exit": 5,
         "example": "…: ~/.komando or its sessions folder is a link, a file, not the login user's, or others can write it",
-        "hint": "look with `komando host ssh exec TARGET -- ls -ld ~/.komando ~/.komando/sessions`: each is to be a plain folder of the login user that only it can write (chmod 700)"
+        "hint": "look with `komando host ssh exec TARGET -- 'ls -ld ~/.komando ~/.komando/sessions'`: each is to be a plain folder of the login user that only it can write (chmod 700)"
       },
       {
         "code": "SESSION_FOLDER_MISSING",
