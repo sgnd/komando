@@ -2,8 +2,11 @@ package cli
 
 import (
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
+	"strings"
 	"testing"
 )
 
@@ -32,15 +35,6 @@ func TestHardLinkRefusedWhenIdentityCannotBeRead(t *testing.T) {
 			return fileIdentity(p)
 		}
 	}
-	read := func(p string) string {
-		if _, err := readLocalFile(tcl, p); err != nil {
-			if e := toErr(err); e != nil {
-				return e.Code
-			}
-			return err.Error()
-		}
-		return ""
-	}
 	for _, c := range []struct {
 		name     string
 		names    func(string, os.FileInfo) (uint64, error)
@@ -52,24 +46,29 @@ func TestHardLinkRefusedWhenIdentityCannotBeRead(t *testing.T) {
 		{"a protected file", fileLinks, failFor(key), ""},
 	} {
 		t.Run(c.name, func(t *testing.T) {
+			savedNames, savedIdentity := namesOf, identityOf
+			t.Cleanup(func() { namesOf, identityOf = savedNames, savedIdentity })
 			namesOf, identityOf = c.names, c.identity
-			t.Cleanup(func() { namesOf, identityOf = fileLinks, fileIdentity })
 			forgetProtectedFiles(t)
-			if got := read(notes); got != "SENSITIVE_FILE" {
+			if got := localReadCode(notes); got != "SENSITIVE_FILE" {
 				t.Errorf("a hard link read while its identity cannot be read: %q", got)
 			}
 			if d := checkTool(tcl, "Read", map[string]any{"file_path": notes}, filepath.Dir(proj), ""); !d.Deny {
 				t.Error("guard: a hard link allowed while its identity cannot be read")
 			}
 			setGate(tcl, true, gateReveal)
-			if got := read(notes); got != "SENSITIVE_FILE" {
+			if got := localReadCode(notes); got != "SENSITIVE_FILE" {
 				t.Errorf("--reveal let a hard link through while its identity cannot be read: %q", got)
 			}
 			setGate(tcl, false, gateReveal)
 			if _, err := readImportFile(tcl, notes); err == nil {
 				t.Error("an import read a hard link while its identity cannot be read")
 			}
-			if got := read(plain); got != c.plain {
+			// a kubeconfig that names it says so in the kubeconfig's words
+			if _, err := readKubeRefFile(tcl, notes); err == nil || !strings.Contains(err.Error(), "the kubeconfig names") {
+				t.Errorf("a kubeconfig's hard link while its identity cannot be read: %v", err)
+			}
+			if got := localReadCode(plain); got != c.plain {
 				t.Errorf("a file with one name: %q, want %q", got, c.plain)
 			}
 		})
@@ -79,21 +78,181 @@ func TestHardLinkRefusedWhenIdentityCannotBeRead(t *testing.T) {
 	}
 	// the platform's own answers find the link
 	forgetProtectedFiles(t)
-	if got := read(notes); got != "SENSITIVE_FILE" {
+	if got := localReadCode(notes); got != "SENSITIVE_FILE" {
 		t.Errorf("a hard link to komando's data: %q", got)
 	}
+}
+
+// The walk over the protected folders sees every protected file, or says
+// it did not: a hard link to a protected file is refused when the walk
+// stopped at its limit, when a protected folder cannot be listed, and when
+// the protected file is a link to a file or folder elsewhere. A hard link
+// that is no protected file is read when the walk saw everything; a file
+// with one name is read in every case.
+func TestProtectedWalkSeesEveryFile(t *testing.T) {
+	for _, c := range []struct {
+		name string
+		// set up makes link a hard link to a protected file, in a home
+		// whose komando folder is kh, and gives the words the refusal
+		// must hold ("" for none)
+		setUp func(t *testing.T, kh, home, link string) (says string)
+	}{
+		{"more entries than the walk reads", func(t *testing.T, kh, home, link string) string {
+			saved := protectedWalkLimit
+			t.Cleanup(func() { protectedWalkLimit = saved })
+			protectedWalkLimit = 10
+			for i := range protectedWalkLimit + 1 {
+				writeSecretFile(t, filepath.Join(home, ".komando", fmt.Sprintf("f%02d", i)))
+			}
+			hardLinkOrSkip(t, filepath.Join(kh, "vault.key"), link)
+			return "more than 10 entries"
+		}},
+		{"a protected folder that cannot be listed", func(t *testing.T, _, home, link string) string {
+			if runtime.GOOS == "windows" || os.Geteuid() == 0 {
+				t.Skip("mode 000 keeps no one out here")
+			}
+			creds := filepath.Join(home, ".aws", "credentials")
+			writeSecretFile(t, creds)
+			hardLinkOrSkip(t, creds, link)
+			t.Cleanup(func() { os.Chmod(filepath.Dir(creds), 0o700) })
+			if err := os.Chmod(filepath.Dir(creds), 0); err != nil {
+				t.Fatal(err)
+			}
+			return "could not be listed"
+		}},
+		{"a protected file that is a link to a file elsewhere", func(t *testing.T, _, home, link string) string {
+			real := filepath.Join(home, "dotfiles", "ssh", "id_work")
+			writeSecretFile(t, real)
+			symlinkOrSkip(t, real, filepath.Join(home, ".ssh", "id_work"))
+			hardLinkOrSkip(t, real, link)
+			return ""
+		}},
+		{"a protected folder that is a link to a folder elsewhere", func(t *testing.T, _, home, link string) string {
+			real := filepath.Join(home, "dotfiles", "keys")
+			writeSecretFile(t, filepath.Join(real, "id_deploy"))
+			symlinkOrSkip(t, real, filepath.Join(home, ".ssh", "keys"))
+			hardLinkOrSkip(t, filepath.Join(real, "id_deploy"), link)
+			return ""
+		}},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			noAgent(t)
+			kh, home, proj := agentFiles(t)
+			forgetProtectedFiles(t)
+			notes := filepath.Join(proj, "notes.txt")
+			says := c.setUp(t, kh, home, notes)
+			// an ordinary hard link: refused only when the walk was cut short
+			a, b := filepath.Join(proj, "a.txt"), filepath.Join(proj, "b.txt")
+			writeSecretFile(t, a)
+			if err := os.Link(a, b); err != nil {
+				t.Fatal(err)
+			}
+			asAgent(t, true, true)
+			_, err := readLocalFile(tcl, notes)
+			if e := toErr(err); e == nil || e.Code != "SENSITIVE_FILE" {
+				t.Fatalf("a hard link to a protected file was read: %v", err)
+			}
+			if says != "" && !strings.Contains(err.Error(), says) {
+				t.Errorf("the refusal does not say why (%q): %v", says, err)
+			}
+			if d := checkTool(tcl, "Read", map[string]any{"file_path": notes}, home, ""); !d.Deny {
+				t.Error("guard: a hard link to a protected file is allowed")
+			}
+			want := ""
+			if says != "" {
+				want = "SENSITIVE_FILE"
+			}
+			if got := localReadCode(b); got != want {
+				t.Errorf("an ordinary hard link: %q, want %q", got, want)
+			}
+			if got := localReadCode(filepath.Join(proj, "deploy.sh")); got != "" {
+				t.Errorf("a file with one name: %q", got)
+			}
+		})
+	}
+}
+
+// Each protected file's identity is read once per home for the process,
+// not once per check: two homes taking turns do not walk again, and a
+// second check of a file with two names reads no protected file. On
+// Windows each identity read opens the file.
+func TestProtectedFilesReadOncePerHome(t *testing.T) {
+	homes := make([]string, 2)
+	for i := range homes {
+		homes[i] = t.TempDir()
+		for j := range 5 {
+			writeSecretFile(t, filepath.Join(homes[i], ".ssh", fmt.Sprintf("id_%d", j)))
+		}
+	}
+	forgetProtectedFiles(t)
+	identities := 0
+	saved := identityOf
+	t.Cleanup(func() { identityOf = saved })
+	identityOf = func(p string) (fileKey, error) { identities++; return saved(p) }
+	reads := func(home string) int {
+		before := identities
+		protectedFilesOf(tcl, home)
+		return identities - before
+	}
+	for _, home := range homes {
+		if n := reads(home); n < 5 {
+			t.Errorf("the first walk of %s read %d identities, want at least 5", home, n)
+		}
+	}
+	for _, home := range homes {
+		if n := reads(home); n != 0 {
+			t.Errorf("the walk of %s again, after another home's: %d identities read, want 0", home, n)
+		}
+	}
+
+	noAgent(t)
+	_, home, proj := agentFiles(t)
+	for j := range 5 {
+		writeSecretFile(t, filepath.Join(home, ".ssh", fmt.Sprintf("id_%d", j)))
+	}
+	a, b := filepath.Join(proj, "a.txt"), filepath.Join(proj, "b.txt")
+	writeSecretFile(t, a)
+	if err := os.Link(a, b); err != nil {
+		t.Skipf("no hard links here: %v", err)
+	}
+	asAgent(t, true, true)
+	check := func() int {
+		lookups.last = -1
+		checkTool(tcl, "Read", map[string]any{"file_path": b}, home, "")
+		if lookups.last < 0 {
+			t.Fatal("the check kept no count of its reads")
+		}
+		return lookups.last
+	}
+	first, second := check(), check()
+	if first-second < 5 {
+		t.Errorf("reads of two checks of a file with two names: %d, then %d; want the second to read no protected file again", first, second)
+	}
+}
+
+// hardLinkOrSkip makes link a second name of target.
+func hardLinkOrSkip(t *testing.T, target, link string) {
+	t.Helper()
+	if err := os.Link(target, link); err != nil {
+		t.Skipf("no hard links here: %v", err)
+	}
+}
+
+// localReadCode is the error code of reading p for a command, or "".
+func localReadCode(p string) string {
+	if _, err := readLocalFile(tcl, p); err != nil {
+		if e := toErr(err); e != nil {
+			return e.Code
+		}
+		return err.Error()
+	}
+	return ""
 }
 
 // forgetProtectedFiles drops the protected files kept from an earlier
 // lookup, so the next one reads them with the identity call in place.
 func forgetProtectedFiles(t *testing.T) {
 	t.Helper()
-	protectedFiles.Lock()
-	protectedFiles.key, protectedFiles.files = "", nil
-	protectedFiles.Unlock()
-	t.Cleanup(func() {
-		protectedFiles.Lock()
-		protectedFiles.key, protectedFiles.files = "", nil
-		protectedFiles.Unlock()
-	})
+	clearProtectedFiles()
+	t.Cleanup(clearProtectedFiles)
 }

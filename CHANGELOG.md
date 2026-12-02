@@ -7,6 +7,10 @@ its highlights; the sections below them give the details. Versions follow
 
 ## [Unreleased]
 
+### Fixed
+
+- The agent guard reads a file's identity from a handle to the file, on every system. A file with several names whose identity it cannot read, or cannot compare with every file it protects, is refused for an AI agent.
+
 ## [0.19.0] - 2026-12-01
 
 ### Highlights

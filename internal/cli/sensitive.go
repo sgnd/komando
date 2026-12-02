@@ -2,6 +2,7 @@ package cli
 
 import (
 	"errors"
+	"fmt"
 	"io/fs"
 	"os"
 	"path"
@@ -167,8 +168,9 @@ const procEnv = "the environment of a process (it holds tokens and passwords)"
 // notes.txt` makes notes.txt the same file), or "". Following links does
 // not see a hard link, so the files in the protected folders are compared;
 // only files with more than one name are looked up. When komando cannot
-// read how many names the file has, which file it is, or which file a
-// protected one is, it cannot say the file is not one of them: linkUnknown.
+// read how many names the file has or which file it is, or the walk could
+// not see every protected file, it cannot say the file is not one of
+// them: linkUnknown, with what stopped it.
 func hardLinkSecret(cl *call, p, home string) string {
 	fi := statOf(p)
 	if fi == nil || !fi.Mode().IsRegular() {
@@ -179,7 +181,7 @@ func hardLinkSecret(cl *call, p, home string) string {
 	case errors.Is(err, fs.ErrNotExist):
 		return ""
 	case err != nil:
-		return linkUnknown
+		return linkUnknownWhy(err)
 	case n < 2:
 		return ""
 	}
@@ -188,12 +190,14 @@ func hardLinkSecret(cl *call, p, home string) string {
 	case errors.Is(err, fs.ErrNotExist):
 		return ""
 	case err != nil:
-		return linkUnknown
+		return linkUnknownWhy(err)
 	}
-	unknown := false
+	var unknown error
 	for _, f := range protectedFilesOf(cl, home) {
 		if f.err != nil {
-			unknown = true
+			if unknown == nil {
+				unknown = f.err
+			}
 			continue
 		}
 		if f.id != id {
@@ -203,8 +207,8 @@ func hardLinkSecret(cl *call, p, home string) string {
 			return why
 		}
 	}
-	if unknown {
-		return linkUnknown
+	if unknown != nil {
+		return linkUnknownWhy(unknown)
 	}
 	return ""
 }
@@ -214,6 +218,10 @@ func hardLinkSecret(cl *call, p, home string) string {
 // komando's own data, so no flag clears it.
 const linkUnknown = "a file with more than one name that komando cannot compare with the files it protects"
 
+// linkUnknownWhy is linkUnknown with what stopped the comparison; whyIs
+// reads it as linkUnknown.
+func linkUnknownWhy(err error) string { return linkUnknown + ": " + err.Error() }
+
 // fileKey is a file's identity (fileIdentity): two paths with the same
 // key are one file.
 type fileKey struct {
@@ -221,12 +229,16 @@ type fileKey struct {
 	id  [16]byte
 }
 
-// namesOf and identityOf are fileLinks and fileIdentity; a test puts a
-// failing one in their place.
+// namesOf and identityOf are fileLinks and fileIdentity, each counted as
+// a read of the system; a test puts a failing one in their place.
 var (
 	namesOf    = fileLinks
-	identityOf = fileIdentity
+	identityOf = func(p string) (fileKey, error) { countRead(); return fileIdentity(p) }
 )
+
+// protectedWalkLimit is how many entries the walk of the protected
+// folders reads at most.
+var protectedWalkLimit = 20000
 
 // protectedFile is a file in a protected folder with its identity, or the
 // error that kept it from being read; secretPath decides only for the one
@@ -237,12 +249,20 @@ type protectedFile struct {
 	err  error
 }
 
-// protectedFiles caches the files of the protected folders for
-// hardLinkSecret: a folder upload can ask for many files.
+// protectedFiles keeps the files of the protected folders for
+// hardLinkSecret, for each home and its folders, for the process: a folder
+// upload can ask for many files, and the homes of guardHomes take turns.
+// Each file's identity is read once (on Windows it opens the file).
 var protectedFiles struct {
 	sync.Mutex
-	key   string
-	files []protectedFile
+	byKey map[string][]protectedFile
+}
+
+// clearProtectedFiles forgets the kept files.
+func clearProtectedFiles() {
+	protectedFiles.Lock()
+	protectedFiles.byKey = nil
+	protectedFiles.Unlock()
 }
 
 func protectedFilesOf(cl *call, home string) []protectedFile {
@@ -250,21 +270,87 @@ func protectedFilesOf(cl *call, home string) []protectedFile {
 	key := home + "\x00" + strings.Join(dirs, "\x00")
 	protectedFiles.Lock()
 	defer protectedFiles.Unlock()
-	if protectedFiles.key == key {
-		return protectedFiles.files
+	if files, ok := protectedFiles.byKey[key]; ok {
+		return files
 	}
+	files := walkProtected(dirs)
+	if len(protectedFiles.byKey) >= 16 { // homes of tests, not of one run
+		protectedFiles.byKey = nil
+	}
+	if protectedFiles.byKey == nil {
+		protectedFiles.byKey = map[string][]protectedFile{}
+	}
+	protectedFiles.byKey[key] = files
+	return files
+}
+
+// walkProtected lists the files in dirs with their identities, by the
+// names they have there. A link to a file counts as that file, and a link
+// to a folder (a junction on Windows) is walked as one more folder, once,
+// with its names under the link: a hard link to ~/dotfiles/ssh/id is ~/.ssh/id
+// when ~/.ssh/id or ~/.ssh itself is a link to it. What the walk cannot see
+// is a protectedFile with an error: a folder it cannot list, a link it
+// cannot follow, and the rest once it has read protectedWalkLimit entries.
+// A folder or link that is not there holds nothing.
+func walkProtected(dirs []string) []protectedFile {
 	var files []protectedFile
+	unseen := func(q, how string, err error) {
+		var pe *fs.PathError
+		if errors.As(err, &pe) {
+			err = pe.Err
+		}
+		files = append(files, protectedFile{path: q, err: fmt.Errorf("%s could not be %s (%v)", q, how, err)})
+	}
+	walked := map[fileKey]bool{}
+	roots := slices.Clone(dirs)
 	seen := 0
-	for _, d := range dirs {
-		_ = filepath.WalkDir(d, func(q string, e fs.DirEntry, err error) error {
+	for i := 0; i < len(roots); i++ {
+		d := roots[i]
+		id, err := identityOf(d)
+		switch {
+		case errors.Is(err, fs.ErrNotExist):
+			continue
+		case err != nil:
+			unseen(d, "listed", err)
+			continue
+		case walked[id]:
+			continue
+		}
+		walked[id] = true
+		full := false
+		// the separator at the end makes the walk follow d when it is a link
+		_ = filepath.WalkDir(d+string(filepath.Separator), func(q string, e fs.DirEntry, err error) error {
+			q = filepath.Clean(q)
 			if err != nil {
+				if !errors.Is(err, fs.ErrNotExist) {
+					unseen(q, "listed", err)
+				}
 				return nil
 			}
-			if seen++; seen > 20000 {
+			if seen++; seen > protectedWalkLimit {
+				full = true
+				files = append(files, protectedFile{path: q, err: fmt.Errorf("the protected folders hold more than %d entries; the user can clear the caches in them (such as ~/.kube/cache)", protectedWalkLimit)})
 				return filepath.SkipAll
 			}
-			if !e.Type().IsRegular() {
+			t := e.Type()
+			if t.IsDir() {
 				return nil
+			}
+			if !t.IsRegular() { // a link, a junction or another kind of entry
+				countRead()
+				fi, err := os.Stat(q)
+				switch {
+				case errors.Is(err, fs.ErrNotExist):
+					return nil
+				case err != nil:
+					unseen(q, "followed", err)
+					return nil
+				case fi.IsDir():
+					roots = append(roots, q)
+					return nil
+				case !fi.Mode().IsRegular():
+					return nil
+				}
 			}
 			id, err := identityOf(q)
 			if errors.Is(err, fs.ErrNotExist) {
@@ -273,8 +359,10 @@ func protectedFilesOf(cl *call, home string) []protectedFile {
 			files = append(files, protectedFile{q, id, err})
 			return nil
 		})
+		if full {
+			break
+		}
 	}
-	protectedFiles.key, protectedFiles.files = key, files
 	return files
 }
 
@@ -301,9 +389,9 @@ func guardLocalRead(cl *call, p string) error {
 		return out.Errf(out.ExitPolicy, "SENSITIVE_FILE",
 			"ask the user for the one value you need",
 			"%s is %s; komando does not read it for an AI agent", p, why).NoFlag()
-	case why == linkUnknown:
+	case whyIs(why, linkUnknown):
 		return out.Errf(out.ExitPolicy, "SENSITIVE_FILE",
-			"ask the user to run this in their own terminal",
+			"ask the user to run this in their own terminal; when a protected folder could not be listed or holds too many entries, the user can make it readable or clear its caches",
 			"%s is %s; komando does not read it for an AI agent", p, why).NoFlag()
 	case cl.revealOK():
 		return nil
@@ -339,7 +427,7 @@ func readImportFile(cl *call, p string) ([]byte, error) {
 		return readAllStdin(cl)
 	}
 	if cl.isAgent() {
-		if why := localSecret(cl, p); why == komandoData || why == procEnv || why == linkUnknown {
+		if why := localSecret(cl, p); why == komandoData || why == procEnv || whyIs(why, linkUnknown) {
 			return nil, out.Errf(out.ExitPolicy, "SENSITIVE_FILE",
 				"komando does not import its own folder or a process environment for an AI agent; ask the user to run this in their own terminal",
 				"%s is %s", p, why).NoFlag()
@@ -376,7 +464,7 @@ func kubeRefSecret(cl *call, p string) string {
 	for _, home := range guardHomes() {
 		for _, why := range []string{secretPath(cl, real, home), hardLinkSecret(cl, real, home), secretPath(cl, abs, home)} {
 			switch {
-			case why == komandoData || why == procEnv || why == linkUnknown || whyIs(why, privateKeyWhy):
+			case why == komandoData || why == procEnv || whyIs(why, linkUnknown) || whyIs(why, privateKeyWhy):
 				return why
 			case whyIs(why, credentialStoreWhy) && !inKubeDir(real, home):
 				return why

@@ -98,6 +98,21 @@ type fileIDInfo struct {
 	FileID             [16]byte
 }
 
+// fileIDUnsupported says whether err from FileIdInfo means the volume
+// does not offer it, by the codes Windows gives for the NT statuses a file
+// system or redirector answers then: STATUS_INVALID_INFO_CLASS and
+// STATUS_INVALID_PARAMETER (87), STATUS_NOT_IMPLEMENTED and
+// STATUS_INVALID_DEVICE_REQUEST (1), STATUS_NOT_SUPPORTED (50), and
+// STATUS_INVALID_LEVEL (124, an SMB server). Any other error is an error:
+// the file is refused, not compared by the older index.
+func fileIDUnsupported(err error) bool {
+	switch err {
+	case windows.ERROR_INVALID_PARAMETER, windows.ERROR_INVALID_FUNCTION, windows.ERROR_NOT_SUPPORTED, windows.ERROR_INVALID_LEVEL:
+		return true
+	}
+	return false
+}
+
 // fileIdentity is what makes the file p (links followed) one file: its
 // volume and file id, read from a handle. A directory entry is not used:
 // on a volume without object ids (ReFS, a Dev Drive) os.ReadDir gives no
@@ -114,7 +129,7 @@ func fileIdentity(p string) (fileKey, error) {
 	if err == nil {
 		return fileKey{vol: id.VolumeSerialNumber, id: id.FileID}, nil
 	}
-	if err != windows.ERROR_INVALID_PARAMETER && err != windows.ERROR_NOT_SUPPORTED {
+	if !fileIDUnsupported(err) {
 		return fileKey{}, &os.PathError{Op: "identity", Path: p, Err: err}
 	}
 	var info windows.ByHandleFileInformation
