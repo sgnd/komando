@@ -142,13 +142,19 @@ func TestBuildDrawsInPlaceAndLeavesNothing(t *testing.T) {
 		t.Fatal(err)
 	}
 	s := f.out.String()
-	first := Draw(NewMenu(testLeaves()).List(), Style{Width: 80})
-	if !strings.HasPrefix(s, strings.Join(first, "\r\n")) {
+	first := listPicture(NewMenu(testLeaves()).List(), Style{Width: 80})
+	if !strings.HasPrefix(s, strings.Join(first.Lines, "\r\n")) {
 		t.Errorf("the first draw is not the top menu:\n%q", s)
 	}
-	up := "\x1b[" + fmt.Sprint(len(first)-1) + "A\r\x1b[J"
-	if !strings.Contains(s, up) {
-		t.Errorf("a redraw does not go up %d rows and clear:\n%q", len(first)-1, s)
+	// the cursor rests on the highlighted row: the first draw leaves it on
+	// the first row (one move up to put it there, three rows from the last),
+	// and after Down it is on the second row, so the redraw goes up one row
+	// from there, not three from the last
+	if first.Row != 0 || !strings.Contains(s, "\x1b[3A\r\r\x1b[J  1. database") {
+		t.Errorf("a redraw does not clear from the first row:\n%q", s)
+	}
+	if !strings.Contains(s, "quit\x1b[2A\r\x1b[1A\r\x1b[J") {
+		t.Errorf("with the highlight on row 1 a redraw does not go up one row:\n%q", s)
 	}
 	if !strings.HasSuffix(s, "\r\x1b[J") {
 		t.Errorf("the rows stay on the screen after the last key:\n%q", s)
@@ -219,11 +225,16 @@ func TestBuildDrawsTheBanner(t *testing.T) {
 	m := NewMenu(testLeaves())
 	m.SetBanner(banner...)
 	m.Resize(80, 24)
-	first := Draw(m.List(), Style{Width: 80})
-	if !strings.HasPrefix(f.out.String(), strings.Join(first, "\r\n")) || first[0] != logoLine(0) {
+	first := listPicture(m.List(), Style{Width: 80})
+	if !strings.HasPrefix(f.out.String(), strings.Join(first.Lines, "\r\n")) || first.Lines[0] != logoLine(0) {
 		t.Errorf("the first draw has no banner:\n%q", f.out.String())
 	}
-	if up := "\x1b[" + fmt.Sprint(len(first)-1) + "A\r\x1b[J"; !strings.Contains(f.out.String(), up) {
+	// the cursor is on the highlighted row, under the banner: a redraw goes
+	// up from there, to the first row of the banner
+	if first.Row != len(logoWord)+1 {
+		t.Fatalf("the cursor is on row %d, want the first row of the menu (%d)", first.Row, len(logoWord)+1)
+	}
+	if up := "\x1b[" + fmt.Sprint(first.Row) + "A\r\x1b[J"; !strings.Contains(f.out.String(), up) {
 		t.Errorf("a redraw does not go up over the banner (%q)", up)
 	}
 }
@@ -241,7 +252,7 @@ func TestBuildResizeNarrower(t *testing.T) {
 	m := NewMenu(testLeaves())
 	m.SetBanner(banner...)
 	m.Resize(80, 24)
-	first := Draw(m.List(), Style{Width: 80})
+	first := listPicture(m.List(), Style{Width: 80})
 	m.Resize(60, 24)
 	narrow := Draw(m.List(), Style{Width: 60})
 	for _, l := range narrow {
@@ -249,7 +260,7 @@ func TestBuildResizeNarrower(t *testing.T) {
 			t.Errorf("row %q is wider than the window", l)
 		}
 	}
-	redraw := "\x1b[" + fmt.Sprint(len(first)-1) + "A\r\x1b[J" + strings.Join(narrow, "\r\n")
+	redraw := "\x1b[" + fmt.Sprint(first.Row) + "A\r\x1b[J" + strings.Join(narrow, "\r\n")
 	if !strings.Contains(f.out.String(), redraw) {
 		t.Errorf("no redraw at 60 columns over the first draw:\n%q", f.out.String())
 	}

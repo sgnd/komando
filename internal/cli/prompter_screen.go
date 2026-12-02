@@ -10,11 +10,13 @@ import (
 	"strings"
 
 	"github.com/spf13/cobra"
+	xterm "golang.org/x/term"
 
 	"github.com/sgnd/komando/internal/capability"
 	kitterm "github.com/sgnd/komando/internal/cli/kit/term"
 	"github.com/sgnd/komando/internal/engine"
 	"github.com/sgnd/komando/internal/interactive"
+	"github.com/sgnd/komando/internal/out"
 	"github.com/sgnd/komando/internal/store"
 )
 
@@ -149,7 +151,20 @@ var screenBanner = []string{"komando"}
 
 // screenMin is the smallest window the screen is drawn in (design note
 // 2.4): a smaller one gets what komando printed before.
-var screenMin = kitterm.ScreenOptions{MinWidth: 60, MinHeight: 12, Idle: promptIdle}
+var screenMin = kitterm.ScreenOptions{MinWidth: 40, MinHeight: 12, Idle: promptIdle}
+
+// screenTooSmall says why the menu did not open when the window is smaller
+// than screenMin, so a person who gets the plain help instead knows what to
+// change; any other reason for no screen is silent, as it was.
+func screenTooSmall(cl *call, in *os.File) {
+	w, h, err := xterm.GetSize(int(in.Fd()))
+	if err != nil {
+		return
+	}
+	msg := fmt.Sprintf("This window is %d columns by %d rows; the menu needs %d by %d. Make it larger, or read komando --help.",
+		w, h, screenMin.MinWidth, screenMin.MinHeight)
+	fmt.Fprintln(promptW(cl), out.Wrap(msg, 0, w)) // breaks at spaces, so no word is cut in a narrow window
+}
 
 // interactiveStart shows the menu of commands to a person who typed
 // komando alone, when the start rule says yes, then the form of the
@@ -195,6 +210,9 @@ func interactiveStart(cl *call, args []string) ([]string, error) {
 		o.Path, o.Form = args, func([]string) (interactive.FormSpec, bool) { return spec, true }
 	}
 	scr, restore, err := openScreen(in, cl.out.Err, screenMin)
+	if errors.Is(err, kitterm.ErrTooSmall) {
+		screenTooSmall(cl, in)
+	}
 	if err != nil {
 		return nil, nil // this terminal cannot carry it: today's output
 	}
@@ -205,9 +223,13 @@ func interactiveStart(cl *call, args []string) ([]string, error) {
 	case err == nil:
 	case errors.Is(err, interactive.ErrQuit) && len(args) != 0:
 		return nil, errPromptCancel // out of a typed command's form: nothing runs
-	case errors.Is(err, interactive.ErrQuit):
+	case errors.Is(err, interactive.ErrQuit): // Esc or Q at the first screen: one line, so leaving is not silent
+		fmt.Fprintln(promptW(cl), screenLeftLine)
 		return nil, fillDone{code: 0}
-	case errors.Is(err, kitterm.ErrTooSmall), errors.Is(err, kitterm.ErrNoScreen):
+	case errors.Is(err, kitterm.ErrTooSmall):
+		screenTooSmall(cl, in) // the window was made smaller while the screen was up
+		return nil, nil
+	case errors.Is(err, kitterm.ErrNoScreen):
 		return nil, nil
 	default: // Ctrl-C, nobody pressed a key, the terminal closed
 		return nil, errPromptCancel
@@ -235,9 +257,18 @@ func savedNothing(st *store.State) bool {
 	return len(st.Hosts)+len(st.Conns)+len(st.Vpns)+len(st.Keys)+len(st.Snippets) == 0
 }
 
+// screenLeftLine is said when Esc or Q leaves the first screen: Ctrl-C says
+// "Stopped. Nothing was run.", and leaving by the other keys says as much.
+const screenLeftLine = "Left the menu. Nothing was run."
+
 // screenReturnLine is the line under the output of a command that was started
-// from the menu: Enter goes back to it.
-const screenReturnLine = "Enter back to the menu | Q quit"
+// from the menu: Enter goes back to it. When the command did not work and it
+// had a form, the line says Enter goes back to the form instead, with every
+// answer kept (screenReturnFormLine).
+const (
+	screenReturnLine     = "Enter back to the menu | Q quit"
+	screenReturnFormLine = "Enter back to the form | Q quit"
+)
 
 // screenClean moves the cursor to the top of the window once the lines of
 // a command run from the menu have scrolled up into the terminal's history
@@ -250,12 +281,18 @@ const screenClean = "\x1b[H"
 // says the person goes back to the menu (true); Q, Esc, Ctrl-C and a closed
 // or idle terminal end the program (false). A command that was typed, or a
 // menu that was left, has no place to go back to and ends as it always did.
-func menuReturn(cl *call) bool {
+func menuReturn(cl *call, code int) bool {
 	in, file := cl.stdin.(*os.File)
-	if _, ok := cl.screenLeft.(*interactive.Place); !ok || !file {
+	place, ok := cl.screenLeft.(*interactive.Place)
+	if !ok || !file {
 		return false
 	}
-	fmt.Fprintln(promptW(cl), screenReturnLine)
+	toForm := code != 0 && place.Form != nil // it did not work: the form again, to change it and run it again
+	if toForm {
+		fmt.Fprintln(promptW(cl), screenReturnFormLine)
+	} else {
+		fmt.Fprintln(promptW(cl), screenReturnLine)
+	}
 	scr, restore, err := openScreen(in, cl.out.Err, screenMin)
 	if err != nil {
 		return false
@@ -267,8 +304,11 @@ func menuReturn(cl *call) bool {
 		case err != nil:
 			return false
 		case k.Kind == kitterm.KeyEnter:
+			if !toForm {
+				place.Form = nil // the menu, where it was
+			}
 			// the lines of the command go up into the terminal's history, one
-			// window high, and the menu starts at the top of a clean window
+			// window high, and the menu or the form starts at the top of a clean window
 			_, h := scr.Size()
 			_, _ = scr.Write([]byte(strings.Repeat("\r\n", max(h-1, 0)) + screenClean))
 			return true

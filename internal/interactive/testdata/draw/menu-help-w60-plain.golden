@@ -1,11 +1,12 @@
 ››› komando
 
   The arrows move, Enter opens a row, a number jumps to its
-  row, Esc goes back, and q leaves; Ctrl-C stops. Type to
-  narrow the list, or press / first to search for a word
-  that starts with q. A search on the first screen looks
-  through every command. Found by search, in no group:
-  completion, guide, schema, ssh-gate, version.
+  row, Esc goes back (on the first screen it leaves, as q
+  does); Ctrl-C stops. Type to narrow the list, or press /
+  first to search for a word that starts with q. A search on
+  the first screen looks through every command. Found by
+  search, in no group: completion, guide, schema, ssh-gate,
+  version.
 ➤ 1. Servers    Servers and clusters: add them, run command…
   2. Data       Databases, caches, queues and buckets
   3. Access     Passwords, keys, tokens, cloud logins and V…
@@ -13,4 +14,4 @@
   5. Inventory  List, group, import and export what komando…
   6. Setup      Settings, safety rules, AI agents and updat…
 
-↑↓ | Enter open | / search | 1-6 jump | Q quit
+↑↓ | Enter open | / search | ? help | Esc or Q quit

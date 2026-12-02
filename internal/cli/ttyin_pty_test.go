@@ -9,6 +9,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"sync"
 	"syscall"
@@ -36,17 +37,26 @@ func TestPTYChild(t *testing.T) {
 	}
 	ptyAs(os.Getenv("KOMANDO_PTY_AS"))
 	// the interactive mode's switch, on or off, in a
-	// window of 80 by 24: a new pty has no size, a terminal window has one,
-	// and the screen needs at least 60 by 12
+	// window of 80 by 24 (KOMANDO_PTY_COLS: another width): a new pty has no
+	// size, a terminal window has one, and the screen needs at least 60 by 12
 	// The program has the switch on, so a child that is not told "on" has
 	// it off: the other pty tests ask questions on lines, not on the screen.
 	sw := os.Getenv("KOMANDO_PTY_SCREEN")
 	interactiveEnabled = func() bool { return sw == "on" }
 	if sw != "" {
+		cols := 80
+		if c, err := strconv.Atoi(os.Getenv("KOMANDO_PTY_COLS")); err == nil {
+			cols = c
+		}
 		// a child whose input is no terminal (a way-out test) has no window to size
-		if err := unix.IoctlSetWinsize(int(os.Stdin.Fd()), unix.TIOCSWINSZ, &unix.Winsize{Row: 24, Col: 80}); err != nil && !errors.Is(err, unix.ENOTTY) {
+		if err := unix.IoctlSetWinsize(int(os.Stdin.Fd()), unix.TIOCSWINSZ, &unix.Winsize{Row: 24, Col: uint16(cols)}); err != nil && !errors.Is(err, unix.ENOTTY) {
 			t.Fatal(err)
 		}
+	}
+	// a stand-in komando for the commands this one starts (form_pertype_test.go):
+	// set here, not in the environment of this child, or the child itself would be it
+	if log := os.Getenv("KOMANDO_PTY_FAKE_LOG"); log != "" {
+		os.Setenv(fakeKomandoEnv, log)
 	}
 	os.Args = []string{"komando"}
 	if args != "" { // none: komando alone
@@ -281,6 +291,9 @@ func TestPTYCtrlCAtHiddenPrompt(t *testing.T) {
 	}
 	if strings.Contains(screen, "half-typed") {
 		t.Errorf("the hidden answer showed:\n%s", screen)
+	}
+	if !strings.Contains(screen, "Stopped (Ctrl-C) at the question; the answer was not saved") {
+		t.Errorf("the stop does not say whether the answer was saved:\n%s", screen)
 	}
 	if echo, _ := p.leftTerminal(); !echo {
 		t.Error("echo stayed off after Ctrl-C at a hidden prompt")

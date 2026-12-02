@@ -69,7 +69,7 @@ func promptAdd(st *store.State, cmd *cobra.Command) error {
 // on the interactive screen's review and pressed Enter there, which is the
 // yes to Run it?. It ends with fillDone and the exit code (or a cancel).
 func promptAddRun(cl *call, st *store.State, sp formSpec, a formAnswers, cmds [][]string, reviewed bool) error {
-	if !reviewed { // the review showed them; each is printed again when it runs
+	if !reviewed { // the review of the screen showed them, and each is printed as it runs
 		for _, c := range cmds {
 			fmt.Fprintln(promptW(cl), "$ komando "+screenShown(c))
 		}

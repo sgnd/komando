@@ -440,7 +440,7 @@ func Execute() int {
 		if cl.screenLeft != nil { // a command the menu gave: its code is the one to keep
 			failed = code
 		}
-		if len(os.Args) > 1 || !menuReturn(cl) {
+		if len(os.Args) > 1 || !menuReturn(cl, code) {
 			if code == 0 {
 				return failed
 			}

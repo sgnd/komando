@@ -170,6 +170,7 @@ per tier; risk rows and rule reasons start with a verb in -s]
 | a person answers no | `Cancelled. Nothing was changed.` (S-8.9) |
 | Ctrl-C at a question, before anything ran | `Stopped. Nothing was run.` |
 | Ctrl-C while it runs | `Stopped (Ctrl-C) before the end; what already ran stays as it is` + `Hint: check what it left, then run it again` |
+| Ctrl-C at a question a command asks as it runs (a hidden password, a typed answer) | `Stopped (Ctrl-C) at the question; the answer was not saved` + the same hint |
 | a safety stop | `Stopped: <msg>; nothing was changed` (printer) |
 
 **M-13 Empty and cut.** Empty result: `` no <things> yet: `komando … add` ``,
