@@ -140,11 +140,16 @@ func promptAddResult(cl *call, rm, last []string, code int, checkFailed bool) {
 		fmt.Fprintf(w, "\nSaved: %s is in your list.\n", name)
 	case checkFailed:
 		fmt.Fprintf(w, "\n%s is in your list, but komando could not reach it or log in. The lines above say why. What next:\n", name)
-		for _, l := range [][2]string{
+		next := [][2]string{
 			{"komando " + path + " edit " + name, "change how komando reaches it"},
 			{"komando test " + name, "test it again"},
-			{"komando " + path + " remove " + name, "take it out of your list"}} {
-			fmt.Fprintf(w, "  %-*s  %s\n", len("komando "+path+" edit "+name), l[0], l[1])
+			{"komando " + path + " remove " + name, "take it out of your list"}}
+		width := 0
+		for _, l := range next {
+			width = max(width, len(l[0]))
+		}
+		for _, l := range next {
+			fmt.Fprintf(w, "  %-*s  %s\n", width, l[0], l[1])
 		}
 	default:
 		fmt.Fprintf(w, "\n%s is in your list; a step after the add stopped. The lines above say why.\n", name)
