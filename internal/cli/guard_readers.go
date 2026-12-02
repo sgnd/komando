@@ -397,7 +397,7 @@ func orcaNamesNoFile(args []string) bool {
 // that only print (printsOnly) and hand no word on through a pipe. Only a
 // plain line (plainShellLine) is narrowed; any other is returned whole.
 func lineForOthers(line, seg string) string {
-	segs, ends := shellCuts(line)
+	segs, ends, _ := shellCuts(line)
 	if !plainShellLine(line, segs, ends) {
 		return line
 	}
@@ -525,12 +525,11 @@ var gitReadOnlyCommands = map[string]bool{"status": true, "log": true, "show": t
 func gitReadsOnly(args []string) bool {
 	i := 0
 	for ; i < len(args) && strings.HasPrefix(args[i], "-"); i++ {
-		switch args[i] {
-		case "-C", "-c", "--git-dir", "--work-tree", "--namespace":
+		if gitValuedOptions[args[i]] {
 			i++
 		}
 	}
-	if i == len(args) || !gitReadOnlyCommands[args[i]] {
+	if i >= len(args) || !gitReadOnlyCommands[args[i]] { // past the end: an option's value is missing
 		return false
 	}
 	for _, a := range args[i+1:] {
@@ -731,6 +730,8 @@ func recursiveReader(base string, args []string) bool {
 		return len(args) == 0 || strings.HasPrefix(args[0], "-") || !strings.ContainsAny(args[0], "xtd")
 	case "find":
 		return has("-exec", "-execdir", "-ok", "-okdir")
+	case "git":
+		return has("--template") // init and clone copy all of the folder into .git
 	}
 	return false
 }

@@ -1,9 +1,9 @@
 package cli
 
 import (
-	"maps"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 )
 
@@ -11,21 +11,24 @@ import (
 // and parentheses, but not inside quotes: `grep 'a|ssh' f` is one command.
 // $( and ` start a command even inside double quotes, because they run.
 func splitShell(line string) []string {
-	segs, _ := shellCuts(line)
+	segs, _, _ := shellCuts(line)
 	return segs
 }
 
 // shellCuts is splitShell, and for each command the byte that ended it:
-// ; | & a newline ( ) ` $ (for $(), or 0 at the end of the line. The & of
-// >& and <& (2>&1, >&FILE) is part of a redirect, not a command's end, and
-// so is the | of >| (a write even when noclobber is set) and of zsh's >>|
-// and >&|. ends is nil when a quote is left open.
-func shellCuts(line string) (segs []string, ends []byte) {
+// ; | & a newline ( ) ` $ (for $(), or 0 at the end of the line, and where
+// it starts in line: a command is placed in the line by these positions,
+// never by a search for its text. The & of >& and <& (2>&1, >&FILE) is
+// part of a redirect, not a command's end, and so is the | of >| (a write
+// even when noclobber is set) and of zsh's >>| and >&|. ends is nil when a
+// quote is left open.
+func shellCuts(line string) (segs []string, ends []byte, starts []int) {
 	var cur strings.Builder
-	cut := func(end byte) {
-		segs = append(segs, cur.String())
-		ends = append(ends, end)
+	start := 0
+	cut := func(end byte, next int) {
+		segs, ends, starts = append(segs, cur.String()), append(ends, end), append(starts, start)
 		cur.Reset()
+		start = next
 	}
 	var q byte
 	subst := 0        // open $( inside double quotes
@@ -49,15 +52,15 @@ func shellCuts(line string) (segs []string, ends []byte) {
 			q = 0
 			cur.WriteByte(c)
 		case c == '`' || c == '$' && i+1 < len(line) && line[i+1] == '(':
-			cut(c) // a command substitution: its own command, quoted or not
 			if c == '$' {
 				i++
 				if q == '"' {
 					subst++
 				}
 			}
+			cut(c, i+1) // a command substitution: its own command, quoted or not
 		case q == '"' && c == ')' && subst > 0:
-			cut(c)
+			cut(c, i+1)
 			subst--
 		case q == '"':
 			cur.WriteByte(c)
@@ -70,19 +73,23 @@ func shellCuts(line string) (segs []string, ends []byte) {
 		case c == '|' && afterOut:
 			cur.WriteByte(c)
 		case c == ';' || c == '|' || c == '&' || c == '\n' || c == '(' || c == ')':
-			cut(c)
+			cut(c, i+1)
 		default:
 			redirect, output = c == '>' || c == '<', c == '>'
 			cur.WriteByte(c)
 		}
 	}
-	cut(0)
+	cut(0, len(line))
 	if q != 0 {
 		// an unclosed quote: the shell refuses the line, but be strict and
 		// look at every part of it
-		return anyOperator.Split(line, -1), nil
+		starts = []int{0}
+		for _, m := range anyOperator.FindAllStringIndex(line, -1) {
+			starts = append(starts, m[1])
+		}
+		return anyOperator.Split(line, -1), nil, starts
 	}
-	return segs, ends
+	return segs, ends, starts
 }
 
 var anyOperator = regexp.MustCompile(`[;|&\n()` + "`" + `"']`)
@@ -92,48 +99,147 @@ var anyOperator = regexp.MustCompile(`[;|&\n()` + "`" + `"']`)
 // not commands. Unquoted heredocs stay: $(...) in them runs. So does the
 // body a shell reads as its script (`bash <<'EOF'`).
 func stripQuotedHeredocs(line string) string {
-	return dropHeredocs(line, false)
+	return applyEdits(line, quotedBodies(line))
+}
+
+// quotedBodies are the edits of stripQuotedHeredocs.
+func quotedBodies(line string) []textEdit {
+	var out []textEdit
+	for _, h := range heredocs(line) {
+		if h.quoted && !h.script {
+			out = append(out, textEdit{start: h.body, end: h.end})
+		}
+	}
+	return out
 }
 
 // joinContinuedLines drops each \ and the line break after it, as the
 // shell does before it reads words, outside '...': ~/.koma\<newline>ndo
 // is ~/.komando.
 func joinContinuedLines(line string) string {
+	return applyEdits(line, lineJoins(line))
+}
+
+// lineJoins are the edits of joinContinuedLines.
+func lineJoins(line string) []textEdit {
 	if !strings.Contains(line, "\\\n") {
-		return line
+		return nil
 	}
-	var b strings.Builder
+	var out []textEdit
 	var q byte
 	for i := 0; i < len(line); i++ {
-		c := line[i]
-		switch {
+		switch c := line[i]; {
 		case q == '\'':
 			if c == '\'' {
 				q = 0
 			}
-		case c == '\\' && i+1 < len(line) && line[i+1] == '\n':
-			i++
-			continue
 		case c == '\\' && i+1 < len(line):
-			b.WriteByte(c)
+			if line[i+1] == '\n' {
+				out = append(out, textEdit{start: i, end: i + 2})
+			}
 			i++
-			c = line[i]
 		case c == '\'' && q == 0, c == '"' && q == 0:
 			q = c
 		case c == '"' && q == '"':
 			q = 0
 		}
-		b.WriteByte(c)
 	}
+	return out
+}
+
+// textEdit puts with in place of line[start:end].
+type textEdit struct {
+	start, end int
+	with       string
+}
+
+// applyEdits is line with edits made; they are in order and apart.
+func applyEdits(line string, edits []textEdit) string {
+	if len(edits) == 0 {
+		return line
+	}
+	var b strings.Builder
+	at := 0
+	for _, e := range edits {
+		b.WriteString(line[at:e.start])
+		b.WriteString(e.with)
+		at = e.end
+	}
+	b.WriteString(line[at:])
 	return b.String()
+}
+
+// editedFrom is where the position p of applyEdits(line, edits) stands in
+// line. A byte in an edit's text stands where the text it replaced starts,
+// or, when p ends a span (end: its last byte is p-1), where it ends.
+func editedFrom(edits []textEdit, p int, end bool) int {
+	b, shift := p, 0 // shift: how far the edits so far moved what follows them
+	if end {
+		b = p - 1
+	}
+	for _, e := range edits {
+		from := e.start + shift
+		switch {
+		case b < from:
+			return p - shift
+		case b < from+len(e.with):
+			if end {
+				return e.end
+			}
+			return e.start
+		}
+		shift += len(e.with) - (e.end - e.start)
+	}
+	return p - shift
+}
+
+// preparedLine is a shell line as checkShellIn reads it (prepareLine),
+// with the edits of each step that made it: a span of text is placed in
+// the raw line by these positions (rawSpan), never by a search for its
+// text, which the raw line may hold in other places too.
+type preparedLine struct {
+	text  string
+	steps [3][]textEdit
+}
+
+// prepareLine is raw without the bodies of its quoted here-documents
+// (stripQuotedHeredocs), its line joins undone (joinContinuedLines) and
+// its $'...' decoded (decodeDollarQuotes).
+func prepareLine(raw string) preparedLine {
+	p, text := preparedLine{}, raw
+	for i, edits := range [3]func(string) []textEdit{quotedBodies, lineJoins, dollarQuotes} {
+		p.steps[i] = edits(text)
+		text = applyEdits(text, p.steps[i])
+	}
+	p.text = text
+	return p
+}
+
+// rawSpan is where text[s:e] stands in the raw line.
+func (p preparedLine) rawSpan(s, e int) (int, int) {
+	for i := len(p.steps) - 1; i >= 0; i-- {
+		s, e = editedFrom(p.steps[i], s, false), editedFrom(p.steps[i], e, true)
+	}
+	return s, e
+}
+
+// rawEdits are edits of text, made in the raw line at the same places.
+func (p preparedLine) rawEdits(edits []textEdit) []textEdit {
+	out := make([]textEdit, len(edits))
+	for i, e := range edits {
+		s, end := p.rawSpan(e.start, e.end)
+		out[i] = textEdit{start: s, end: end, with: e.with}
+	}
+	return out
 }
 
 // heredoc is a here-document of a shell line: its body is line[body:end],
 // quoted says its word is quoted (the shell expands nothing in it), and
-// script that a shell reads the body as its script.
+// script that a shell reads the body as its script. line[cmd:cmdEnd] is
+// the line of commands that holds its <<, as the lexer read it.
 type heredoc struct {
-	body, end      int
-	quoted, script bool
+	body, end, cmd, cmdEnd int
+	quoted, script         bool
 }
 
 // dropHeredocs is line without the bodies of its here-documents that are
@@ -337,7 +443,7 @@ func heredocAt(line string, i, lineStart int) (heredoc, string, int) {
 	w := line[j:k]
 	segs := splitShell(line[lineStart:i])
 	prog, _ := program(shellWords(segs[len(segs)-1]))
-	h := heredoc{quoted: strings.ContainsAny(w, `'"\`), script: isShell(filepath.Base(prog))}
+	h := heredoc{cmd: lineStart, quoted: strings.ContainsAny(w, `'"\`), script: isShell(filepath.Base(prog))}
 	return h, strings.NewReplacer(`'`, "", `"`, "", `\`, "").Replace(w), k
 }
 
@@ -346,8 +452,9 @@ func heredocAt(line string, i, lineStart int) (heredoc, string, int) {
 // ends their line; and where the line goes on after the last body.
 func endHeredocs(line string, pos int, pending []heredoc, words []string) ([]heredoc, int) {
 	var out []heredoc
+	cmdEnd := pos - 1 // the line break that ends the line of the <<s
 	for n, h := range pending {
-		h.body, h.end = pos, len(line)
+		h.body, h.end, h.cmdEnd = pos, len(line), cmdEnd
 		for pos < len(line) {
 			lineEnd := len(line)
 			if k := strings.IndexByte(line[pos:], '\n'); k >= 0 {
@@ -380,9 +487,15 @@ var (
 // (readLocalFile), and the rest are paths on servers, which it masks. cwd,
 // before any cd of the line, is the project in use.
 func checkShell(cl *call, line, home, cwd string) guardDecision {
+	if strings.Contains(line, outerName) {
+		return deny("the line uses the name %s..., which komando's guard keeps for itself; name the variable otherwise", outerName)
+	}
 	vars := lineVars{}
 	if dirs := agentFoldersInUse(cwd); dirs != nil {
 		vars[inUseVar] = dirs
+	}
+	if onlyLookup(line) {
+		vars[onlyLookupVar] = nil // decided once, for the whole line
 	}
 	return checkShellIn(cl, line, home, cwd, 0, vars)
 }
@@ -401,10 +514,12 @@ func tooDeep() guardDecision {
 // program runs that checkProgram reads where the line is (not in another
 // folder: env -C DIR).
 func checkSimple(cl *call, rline, seg string, vars lineVars, home, cwd string, depth int, own ownTexts) (string, guardDecision) {
+	// a script the program runs has its own variables (commandView)
+	seg, vars, child := commandView(cl, seg, vars, home, cwd)
 	// a redirect can stand before the program (>out bash -c ...): the
 	// program and its arguments are the words without the redirects
 	mwords, mglobs := shellWordsGlob(dropRedirects(seg))
-	_, margs := program(mwords)
+	mprog, margs := program(mwords)
 	rseg := strings.ReplaceAll(seg, unknownOutput, "")
 	words, globs := shellWordsGlob(dropRedirects(rseg))
 	if d := checkShellVars(words, rline, depth); d.Deny {
@@ -414,6 +529,9 @@ func checkSimple(cl *call, rline, seg string, vars lineVars, home, cwd string, d
 		return cwd, d
 	}
 	prog, args := program(words)
+	if prog == "" && mprog != "" {
+		prog = unknownOutput // "$(...)": a program the guard cannot name
+	}
 	base := filepath.Base(prog)
 	if d := checkRunLaterSettings(cl, base, margs, vars, home, cwd); d.Deny {
 		return cwd, d
@@ -426,41 +544,40 @@ func checkSimple(cl *call, rline, seg string, vars lineVars, home, cwd string, d
 	if d := checkWrites(cl, seg, vars, home, cwd, run); d.Deny {
 		return cwd, d
 	}
-	if base != "komando" { // the files the shell opens for the redirects
-		tw, tg := redirectWords(rseg, words)
-		if d := checkReadWords(cl, base, tw, tg, nil, vars, home, cwd); d.Deny {
-			return cwd, d
-		}
-		if d := checkLostRedirects(cl, tw, vars, home, cwd); d.Deny {
-			return cwd, d
-		}
+	// the files the shell opens for the redirects, for every program:
+	// komando reads the files its own words name itself, not those
+	tw, tg := redirectWords(rseg)
+	if d := checkReadWords(cl, base, tw, tg, nil, vars, home, cwd); d.Deny {
+		return cwd, d
+	}
+	if d := checkLostRedirects(cl, tw, vars, home, cwd); d.Deny {
+		return cwd, d
 	}
 	if prog == "" && envWithoutProgram(words) {
 		return cwd, dumpRefusal()
 	}
 	if prog == "" || base == "komando" {
+		// the wrappers' own words, whatever they run: xargs -a FILE gives
+		// FILE's words to komando, or prints them with no program; an
+		// assignment reads no file, an option's value shaped NAME=value does
+		assigns := readWrappers(words, nil).assigns
+		var ww []string
+		var wg []bool
+		for j, w := range words[:len(words)-len(args)] {
+			if !slices.Contains(assigns, j) {
+				ww, wg = append(ww, w), append(wg, globs[j])
+			}
+		}
+		if d := checkReadWords(cl, base, ww, wg, nil, vars, home, run); d.Deny {
+			return cwd, d
+		}
 		return cwd, allow()
 	}
 	if run != cwd {
 		own = nil
 	}
-	pvars := vars
-	if _, ok := prefixValue(mwords[:len(mwords)-len(margs)], "CDPATH"); ok {
-		pvars = maps.Clone(vars) // CDPATH=DIR cd NAME looks for NAME in DIR
-		pvars["CDPATH"] = nil
-	}
-	if h, ok := prefixValue(mwords[:len(mwords)-len(margs)], "HOME"); ok {
-		// the program's HOME is the one in front of it: cd alone goes
-		// there (HOME=DIR cd), a shell's script reads ~ there; a ~ in the
-		// command's own words was read with the HOME before (cdHomeVar)
-		vals, known := vars.expand(cl, h, home, cwd)
-		if !known {
-			vals = nil
-		}
-		pvars = maps.Clone(pvars)
-		pvars[cdHomeVar] = vals
-	}
-	next, d := checkProgram(cl, base, args, margs, mglobs, pvars, home, run, depth, own)
+	pvars := programVars(prefixVars(cl, mwords, vars, home, cwd), vars)
+	next, d := checkProgram(cl, base, args, margs, mglobs, pvars, child, home, run, depth, own)
 	if d.Deny {
 		return cwd, d
 	}
@@ -470,7 +587,7 @@ func checkSimple(cl *call, rline, seg string, vars lineVars, home, cwd string, d
 	if d := checkReadWords(cl, base, words, globs, args, vars, home, next); d.Deny {
 		return cwd, d
 	}
-	next, d = checkValuePrograms(cl, seg, vars, home, next, depth)
+	next, d = checkValuePrograms(cl, seg, vars, child, home, next, depth)
 	if d.Deny || chdir {
 		return cwd, d
 	}
@@ -480,9 +597,14 @@ func checkSimple(cl *call, rline, seg string, vars lineVars, home, cwd string, d
 // checkProgram checks what the program base does beyond the files it
 // names: a cd, a script it runs, a command it refuses outright. args are
 // its arguments with command outputs left out, margs with them in
-// (mglobs are margs' globs and those before). It gives the working folder
-// after it, and adds each text it reads as a line to own (nil: none).
-func checkProgram(cl *call, base string, args, margs []string, mglobs []bool, vars lineVars, home, cwd string, depth int, own ownTexts) (string, guardDecision) {
+// (mglobs are margs' globs and those before). vars are the line's
+// variables, child the ones a script base runs now has (commandView; nil:
+// vars). It gives the working folder after it, and adds each text it reads
+// as a line to own (nil: none).
+func checkProgram(cl *call, base string, args, margs []string, mglobs []bool, vars, child lineVars, home, cwd string, depth int, own ownTexts) (string, guardDecision) {
+	if child == nil {
+		child = vars
+	}
 	switch {
 	case base == "cd" || base == "chdir" || base == "pushd": // chdir is zsh's cd
 		cwd = cdTarget(cl, base, margs, vars, home, cwd)
@@ -506,8 +628,12 @@ func checkProgram(cl *call, base string, args, margs []string, mglobs []bool, va
 		}
 		if script != "" {
 			own.add(script)
-			// $f in the script is the line's f
-			if d := checkShellIn(cl, script, home, cwd, depth+1, vars); d.Deny {
+			// the script's variables: the child's, or for trap the line's
+			sv := child
+			if base == "trap" {
+				sv = withoutCdHome(vars)
+			}
+			if d := checkShellIn(cl, script, home, cwd, depth+1, sv); d.Deny {
 				return cwd, d
 			}
 		}
@@ -524,13 +650,13 @@ func checkProgram(cl *call, base string, args, margs []string, mglobs []bool, va
 					return cwd, tooDeep()
 				}
 				own.add(text)
-				if d := checkShellIn(cl, text, home, cwd, depth+1, vars); d.Deny {
+				if d := checkShellIn(cl, text, home, cwd, depth+1, withoutCdHome(vars)); d.Deny {
 					return cwd, d
 				}
 			}
 		}
 	case base == "find":
-		if d := checkFind(cl, margs, mglobs[len(mglobs)-len(margs):], vars, home, cwd, depth); d.Deny {
+		if d := checkFind(cl, margs, mglobs[len(mglobs)-len(margs):], child, home, cwd, depth); d.Deny {
 			return cwd, d
 		}
 	case base == "watch" || scriptOption[base]:
@@ -541,7 +667,7 @@ func checkProgram(cl *call, base string, args, margs []string, mglobs []bool, va
 				return cwd, tooDeep()
 			}
 			own.add(script)
-			if d := checkShellIn(cl, script, home, cwd, depth+1, vars); d.Deny {
+			if d := checkShellIn(cl, script, home, cwd, depth+1, child); d.Deny {
 				return cwd, d
 			}
 		}
@@ -628,8 +754,16 @@ func checkReadWords(cl *call, base string, words []string, globs []bool, args []
 			if why := secretWord(cl, v, home, wcwd, glob); why != "" {
 				return deny("%s is %s. komando keeps it away from AI agents; ask the user if you need something from it%s%s", w, why, spaceTextHint(v), viaKomando(why))
 			}
-			if recursive && j >= first && !glob && !strings.HasPrefix(v, "-") && holdsProtected(cl, guardPathAt(cl, v, home, wcwd), home) {
-				return heldDeny(cl, w, guardPathAt(cl, v, home, wcwd), home, base+" reads all of it", "work on a project folder instead")
+			if recursive && j >= first && !strings.HasPrefix(v, "-") {
+				p := guardPathAt(cl, v, home, wcwd)
+				switch {
+				case glob && readsProtectedGlob(cl, v, home, wcwd):
+					return keptReadDeny(w, base, true)
+				case !glob && isProtectedPlace(cl, p, home):
+					return keptReadDeny(w, base, false)
+				case !glob && holdsProtected(cl, p, home):
+					return heldDeny(cl, w, p, home, base+" reads all of it", "work on a project folder instead")
+				}
 			}
 		}
 	}
@@ -641,136 +775,3 @@ func checkReadWords(cl *call, base string, words []string, globs []bool, args []
 
 // findPattern are find's tests that take a name pattern.
 var findPattern = map[string]bool{"-name": true, "-iname": true, "-path": true, "-ipath": true, "-wholename": true, "-iwholename": true, "-regex": true, "-iregex": true, "-lname": true, "-ilname": true}
-
-// shellWords splits a simple command into words, removing quotes and
-// redirections' operators.
-func shellWords(s string) []string {
-	w, _ := shellWordsGlob(s)
-	return w
-}
-
-// shellWordsGlob is shellWords, and for each word whether the shell expands
-// it as a glob: it has *, ?, [ or a {a,b} list outside quotes. `cat .e*`
-// does, `grep -o '.*' f` and `cat ${HOME}/notes` do not.
-func shellWordsGlob(s string) ([]string, []bool) {
-	words, globs, _ := shellWordsFlags(s)
-	return words, globs
-}
-
-// shellWordsFlags is shellWordsGlob, and for each word whether it has a $,
-// a backquote or a command output outside quotes: the shell splits such a
-// value into more words.
-func shellWordsFlags(s string) (words []string, globs, bare []bool) {
-	var cur strings.Builder
-	var q rune
-	glob, brace, inWord, expands := false, false, false, false
-	flush := func() {
-		if cur.Len() > 0 || inWord {
-			words = append(words, cur.String())
-			globs = append(globs, glob || brace && strings.Contains(cur.String(), ","))
-			bare = append(bare, expands)
-			cur.Reset()
-		}
-		glob, brace, inWord, expands = false, false, false, false
-	}
-	escaped, redirect := false, false
-	for _, r := range s {
-		after := redirect
-		redirect = false
-		switch {
-		case escaped: // \x is a plain x, as in the shell: \" opens no quote
-			cur.WriteRune(r)
-			escaped = false
-		case r == '\\' && q != '\'':
-			escaped = true
-			inWord = true
-		case q != 0:
-			if r == q {
-				q = 0
-			} else {
-				cur.WriteRune(r)
-			}
-		case r == '\'' || r == '"':
-			q = r
-			inWord = true
-		case r == '&' && after: // >&FILE writes FILE; 2>&1 names no file
-		case r == ' ' || r == '\t' || r == '<' || r == '>':
-			redirect = r != ' ' && r != '\t'
-			flush()
-		default:
-			if strings.ContainsRune("*?[", r) {
-				glob = true
-			}
-			if r == '{' {
-				brace = true
-			}
-			expands = expands || r == '$' || r == '`' || string(r) == unknownOutput
-			cur.WriteRune(r)
-			inWord = true
-		}
-	}
-	flush()
-	return words, globs, bare
-}
-
-// dropRedirects is the simple command seg without its redirects (2>/dev/null,
-// >out, <in, <<<text, <<EOF): the words its program is given. A file
-// descriptor written right before the operator goes with it. No blank
-// follows the last word: in NAME="$(...) the segment ends inside a quote.
-func dropRedirects(seg string) string {
-	return strings.Join(rawWords(seg), " ")
-}
-
-// rawWords are the words of dropRedirects, quotes and all.
-func rawWords(seg string) []string {
-	var words []string
-	var cur strings.Builder
-	var q rune
-	escaped, skip, quoted := false, false, false
-	end := func() {
-		if !skip && (cur.Len() > 0 || quoted) {
-			words = append(words, cur.String())
-		}
-		cur.Reset()
-		skip, quoted = false, false
-	}
-	rs := []rune(seg)
-	for i := 0; i < len(rs); i++ {
-		r := rs[i]
-		switch {
-		case escaped:
-			escaped = false
-			cur.WriteRune(r)
-		case r == '\\' && q != '\'':
-			escaped = true
-			cur.WriteRune(r)
-		case q != 0:
-			if r == q {
-				q = 0
-			}
-			cur.WriteRune(r)
-		case r == '\'' || r == '"':
-			q, quoted = r, true
-			cur.WriteRune(r)
-		case r == '<' || r == '>':
-			if !quoted && strings.Trim(cur.String(), "0123456789") == "" || cur.String() == "&" {
-				cur.Reset() // 2>, &>: part of the operator
-			} else {
-				end()
-			}
-			for i+1 < len(rs) && strings.ContainsRune("<>&|!-", rs[i+1]) {
-				i++
-			}
-			for i+1 < len(rs) && (rs[i+1] == ' ' || rs[i+1] == '\t') {
-				i++
-			}
-			skip = true // the operator's word
-		case r == ' ' || r == '\t':
-			end()
-		default:
-			cur.WriteRune(r)
-		}
-	}
-	end()
-	return words
-}

@@ -203,3 +203,28 @@ func TestGuardLinesOfWritingProgramsReadTheirOptions(t *testing.T) {
 		`ruby -i -pe 1 /tmp/a`,
 	}, false)
 }
+
+// tar's letters that take a value take the next words in turn, I among
+// them (bsdtar 3.5, run on 2026-12-01: tar xfIC A LIST DIR extracts into
+// DIR). After a letter only one tar reads with a value (GNU -H, bsdtar
+// -s), the folder may be either of two words: both are checked.
+func TestGuardTarClusterValuesInTurn(t *testing.T) {
+	home, repo := shellHome(t)
+	checkLines(t, home, repo, []string{
+		`tar xfIC a.tar list.txt ~`,
+		`tar xIfC list.txt a.tar ~`,
+		`tar xfIC a.tar list.txt ~/.ssh`,
+		`tar cIf list.txt ~/.bashrc notes.txt`,
+		`tar xfHC a.tar posix ~`,
+		`tar xfsC a.tar ,x,y, ~`,
+		`tar xfHC a.tar ~ /tmp/out`,
+	}, true)
+	checkLines(t, home, repo, []string{
+		`tar xfIC a.tar list.txt /tmp/out`,
+		`tar xzvf a.tar.gz -C /tmp/out`,
+		`tar czf /tmp/a.tgz src`,
+		`tar -xf a.tar -H posix -C /tmp/out`,
+		`tar xfHC a.tar posix /tmp/out`,
+		`tar xfsC a.tar ,x,y, /tmp/out`,
+	}, false)
+}

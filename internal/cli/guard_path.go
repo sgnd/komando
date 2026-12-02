@@ -189,13 +189,14 @@ func nextDir(cl *call, args []string, home, cwd string) string {
 // lineVars are the values the variables a shell line sets may have for its
 // later commands. A name whose value the guard cannot know (read NAME,
 // NAME=$(command)) maps to nil. redefinedVar, anyVar and aliasVar are keys
-// no variable has: the line can change what a command name runs
-// (redefines), it ran code that can set any variable (eval, source, a trap,
-// a name reference), and a command name may be an alias, so the program of
-// a command is not known. aliasFrom holds where the line made an alias:
-// the shell reads a line whole before it runs it, so the alias counts from
-// the next line on. inUseVar holds the agent settings folders of the
-// project in use (agentFoldersInUse), when the guard knows them.
+// no variable has: the line can change what a command name runs, it ran
+// code that can set any variable (eval, source, a trap, a name
+// reference), and a command name may be an alias, so the program of a
+// command is not known. aliasFrom holds where the line made an alias: the
+// shell reads a line whole before it runs it, so the alias counts from the
+// next line on. inUseVar holds the agent settings folders of the project
+// in use (agentFoldersInUse), when the guard knows them. onlyLookupVar
+// says the line is one lookup command and nothing else (onlyLookup).
 type lineVars map[string][]string
 
 // agentFolders are the agent settings folders of the project in use, and
@@ -206,16 +207,66 @@ func (v lineVars) agentFolders() ([]string, bool) {
 }
 
 const (
-	redefinedVar = "\x00redefined"
-	anyVar       = "\x00any"
-	aliasVar     = "\x00alias"
-	aliasFrom    = "\x00alias-from"
-	inUseVar     = "\x00in-use"
+	redefinedVar  = "\x00redefined"
+	anyVar        = "\x00any"
+	aliasVar      = "\x00alias"
+	aliasFrom     = "\x00alias-from"
+	inUseVar      = "\x00in-use"
+	onlyLookupVar = "\x00only-lookup"
 	// cdHomeVar holds the HOME a NAME=value word gives the program in
-	// front of which it stands (HOME=DIR cd): cd alone goes there, and a
-	// shell's script has it as its HOME
+	// front of which it stands (HOME=DIR cd): cd alone goes there
 	cdHomeVar = "\x00cd-home"
 )
+
+// redefiningCommands change what a command name runs: the line's
+// redefinedVar note holds when its text has one (redefines) and when a
+// command runs one (runsRedefining). zsh's emulate -c runs its text as
+// eval does.
+var redefiningCommands = []string{"alias", "unalias", "hash", "rehash", "enable", "disable", "eval", "source", "function", "functions", "autoload", "zmodload", "emulate"}
+
+// redefines finds what can make a command's output other than the one
+// outputValue proves: a redefiningCommand or . as a command (after a
+// separator, a keyword or a command word such as command or builtin), a
+// function, and PATH, path or TMPDIR set (also in (( )) arithmetic), unset
+// or declared. The same words as text or as a value read ($TMPDIR, find .,
+// source-parser.ts) change nothing.
+var redefines = regexp.MustCompile(`(^|[;&|\n(){}\x60!]|\b(then|do|else|elif|if|while|until|time|command|builtin|exec|coproc|nocorrect|noglob)\s)\s*(` + strings.Join(redefiningCommands, "|") + `)([\s;&|)}]|$)` +
+	`|(^|[;&|\n({]|\b(then|do|else|elif|if|while|until|time|command|builtin|exec)\s)[ \t]*\.(\s|$)` +
+	`|(^|[;&|\n{(])\s*[A-Za-z0-9_.:-]+\s*\(\s*\)` +
+	`|(^|[\s;&|(])(PATH|path|TMPDIR)\+?=` +
+	`|\(\([^)]*\b(PATH|path|TMPDIR)\s*([-+*/%^&|]|<<|>>)?=([^=]|$)` +
+	`|\b(unset|export|readonly|declare|typeset|local)\b[^;&|\n]*\b(PATH|path|TMPDIR)\b`)
+
+// runsRedefining says whether a command with the program word prog and
+// the words args runs a redefiningCommand or .: as the shell reads the
+// word (\hash, 'hash'), by the values the guard knows it has (X=hash; $X;
+// an empty one runs the next word), or by a lookup ("$(command -v hash)").
+// A value the guard cannot know is taken for none, as learn takes it for
+// no eval.
+func (v lineVars) runsRedefining(cl *call, prog string, args []string, home, cwd string) bool {
+	names := []string{prog}
+	if strings.ContainsAny(prog, "$`") || strings.Contains(prog, unknownOutput) {
+		vals, known := v.expand(cl, prog, home, cwd)
+		if name, ok := lookedUp(prog); ok {
+			vals, known = []string{name}, true
+		}
+		names = names[:0]
+		for _, x := range vals {
+			if f := strings.Fields(x); len(f) > 0 {
+				names = append(names, f[0])
+			} else if known && len(args) > 0 && v.runsRedefining(cl, args[0], args[1:], home, cwd) {
+				return true
+			}
+		}
+	}
+	return slices.ContainsFunc(names, func(n string) bool { return n == "." || slices.Contains(redefiningCommands, n) })
+}
+
+// hasNote says whether the line holds the guard's note key.
+func hasNote(v lineVars, key string) bool {
+	_, ok := v[key]
+	return ok
+}
 
 // aliasAt notes that the command of a line that ends at end can make a
 // command name an alias.
@@ -637,110 +688,6 @@ func (v lineVars) forget() {
 		}
 	}
 	v[anyVar] = nil
-}
-
-// assignExpansion is ${NAME:=VALUE}, ${NAME=VALUE} or zsh's ${NAME::=VALUE}:
-// it sets NAME wherever it stands. zsh's flags, as in ${(A)NAME::=...}, and
-// an element NAME[i] leave the value unknown.
-var assignExpansion = regexp.MustCompile(`\$\{(\([^)]*\))?([A-Za-z_][A-Za-z0-9_]*)(\[[^\]]*\])?:{0,2}=([^}]*)`)
-
-// learn notes what the command seg of line sets for the commands after it.
-// seg ends at line[end:]; words are its words. In NAME=$(mktemp) the shell
-// line is cut where the command output starts: seg ends at NAME=.
-func (v lineVars) learn(cl *call, line, seg string, end int, home, cwd string, words []string) {
-	prog, args := program(words)
-	after := line[min(end, len(line)):]
-	cut := strings.HasPrefix(after, "$(") || strings.HasPrefix(after, "`")
-	sure := surelyRuns(line, end-len(seg), end)
-	for _, m := range assignExpansion.FindAllStringSubmatch(seg, -1) {
-		vals, known := v.expand(cl, m[4], home, cwd)
-		v.set(cl, m[2], vals, known && m[1] == "" && m[3] == "", false, home, cwd)
-	}
-	assign := func(w string, last bool) {
-		name, val, _ := strings.Cut(w, "=")
-		if !varName.MatchString(name) {
-			if i := strings.IndexAny(name, "+["); i > 0 {
-				v.set(cl, name[:i], nil, false, false, home, cwd) // NAME+=value, NAME[i]=value
-			}
-			return
-		}
-		// NAME="$(...)" ends the segment at NAME=" as NAME=$(...) does at NAME=
-		quoted := strings.HasSuffix(seg, `"`)
-		if last && val == "" && strings.HasSuffix(strings.TrimSuffix(seg, `"`), "=") {
-			switch {
-			case strings.HasPrefix(after, "("): // NAME=(...): an array
-				v.set(cl, name, nil, false, sure, home, cwd)
-				return
-			case cut:
-				out, ok := "", false
-				if o := commandOutputs(after); len(o) > 0 && o[0].start == 0 {
-					out, ok = outputValue(cl, o[0].body, false, v)
-					rest := after[o[0].end:]
-					if quoted {
-						ok = ok && strings.HasPrefix(rest, `"`)
-						rest = strings.TrimPrefix(rest, `"`)
-					}
-					ok = ok && (rest == "" || strings.ContainsRune(" \t\n;&|)", rune(rest[0])))
-				}
-				v.set(cl, name, []string{out}, ok, sure, home, cwd)
-				return
-			}
-		}
-		vals, known := v.expand(cl, val, home, cwd)
-		v.set(cl, name, vals, known && !(last && cut), sure, home, cwd)
-	}
-	switch {
-	case prog == "":
-		for i, w := range words {
-			if envAssign.MatchString(w) {
-				assign(w, i == len(words)-1)
-			}
-		}
-	case prog == "export" || prog == "local" || prog == "declare" || prog == "readonly" || prog == "typeset" || prog == "nameref":
-		if prog == "nameref" || (prog == "local" || prog == "declare" || prog == "typeset") && slices.ContainsFunc(args, nameRefFlag) {
-			v.forget() // NAME is another variable's name: a value set through it is not followed
-		}
-		for i, a := range args {
-			if envAssign.MatchString(a) {
-				assign(a, i == len(args)-1)
-			}
-		}
-	case (prog == "for" || prog == "select") && len(args) > 2 && args[1] == "in":
-		var vals []string
-		known, literal := !cut, true
-		for _, a := range args[2:] {
-			x, k := v.expand(cl, a, home, cwd)
-			vals, known = append(vals, x...), known && k
-			literal = literal && !strings.ContainsAny(a, "$`*?[")
-		}
-		// a list of plain words runs the loop: NAME holds one of them only
-		v.set(cl, args[0], vals, known, sure && literal, home, cwd)
-	case prog == "eval" || prog == "source" || prog == ".":
-		v.forget()
-		// an alias made in text the guard reads (eval 'alias c=cp') turns the
-		// check of later commands on; code it does not read (a sourced file,
-		// eval "$x") is outside the guard and can change files itself
-		if prog == "eval" && slices.ContainsFunc(args, aliasInText.MatchString) {
-			v.aliasAt(end)
-		}
-	case prog == "trap" && trapRunsAnyTime(args):
-		v.forget()
-	case prog == "alias" && slices.ContainsFunc(args, func(a string) bool { return strings.Contains(a, "=") }):
-		v.aliasAt(end)
-	default:
-		for _, n := range setNames(prog, args) {
-			v.set(cl, n, nil, false, false, home, cwd)
-		}
-	}
-}
-
-// aliasInText finds the word alias in code an eval runs.
-var aliasInText = regexp.MustCompile(`(^|[^A-Za-z0-9_])alias(\s|$)`)
-
-// nameRefFlag is declare's, typeset's or local's -n: NAME=OTHER makes NAME
-// another name of OTHER.
-func nameRefFlag(a string) bool {
-	return len(a) > 1 && a[0] == '-' && a[1] != '-' && strings.ContainsRune(a, 'n')
 }
 
 // trapScript is the command trap ARGS runs, or "": trap -p, trap -l and
