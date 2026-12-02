@@ -366,3 +366,38 @@ func TestScreenAddSavedButNotReachedGoesToTheMenu(t *testing.T) {
 	p.key("q")
 	p.exit()
 }
+
+// An edit walked with Enter alone runs nothing from the menu: the review
+// said nothing changes, and Enter on it says nothing was changed and goes
+// back to the menu, with no error. The typed command keeps its own answer
+// (USAGE) for agents and scripts.
+func TestScreenEditWithNothingRunsNothing(t *testing.T) {
+	p := screenPTY(t)                // web1 is saved
+	p.settle(func() { p.key("\r") }) // Servers
+	p.settle(func() { p.key("\r") }) // host
+	p.settle(func() { p.key("\r") }) // ssh
+	p.settle(func() { p.key("2") })  // edit
+	p.settle(func() { p.key("\r") })
+	p.waitFor("komando host ssh edit")
+	p.settle(func() { p.key("\r") }) // web1
+	for range 20 {
+		if strings.Contains(p.shown(), "Run this?") {
+			break
+		}
+		p.settle(func() { p.key("\r") })
+	}
+	p.waitFor("Nothing changes: every answer was left as it is.")
+	p.key("\r")
+	p.waitFor("Nothing was changed: every answer was left as it is.")
+	p.waitFor(screenReturnLine)
+	if s := p.shown(); strings.Contains(s, "nothing to change") || strings.Contains(s, "USAGE") {
+		t.Errorf("the menu ran the edit and showed its error:\n%s", s)
+	}
+	p.key("q")
+	if code := p.exit(); code != 0 {
+		t.Errorf("exit %d", code)
+	}
+	if _, e := invRun(t, "host", "ssh", "edit", "web1"); e == nil || e.Code != "USAGE" {
+		t.Errorf("the typed edit with nothing to change: %+v, want USAGE", e)
+	}
+}
