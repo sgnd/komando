@@ -262,15 +262,29 @@ type protectedFile struct {
 // bound and hold no secret: the walk does not compare their files (a hard
 // link to one is no secret), so they neither fill the walk's limit nor
 // cost an open each. They stay protected by path. Exact names under the
-// home, never a pattern. Not here on purpose: ~/.aws/sso/cache and
-// ~/.aws/cli/cache (tokens), ~/.config/gcloud/logs (--log-http writes
-// tokens), ~/.docker/contexts (TLS keys).
+// home, never a pattern; each reason is the tool's own source. Not here on
+// purpose: ~/.kube/cache itself (kubelogin keeps OIDC tokens in
+// cache/oidc-login, Azure kubelogin in cache/kubelogin), ~/.azure/cliextensions
+// (each extension is third-party code that pip installs there with
+// --target; nothing shows none keeps a token in its folder),
+// ~/.config/gcloud/virtenv (gcloud documents nothing about it), the AWS SSO
+// and CLI caches (tokens), gcloud's logs (--log-http writes tokens) and
+// ~/.docker/contexts (TLS keys).
 var walkSkipped = []string{
-	".docker/buildx/refs",     // one record per build: names and options
-	".docker/buildx/activity", // when each builder was last used
-	".kube/cache",             // kubectl's discovery and HTTP cache: API lists
-	".azure/cliextensions",    // installed Azure CLI extensions: Python code
-	".config/gcloud/virtenv",  // gcloud's own Python environment
+	// docker/buildx localstate/localstate.go: one JSON State per build,
+	// {Target, LocalPath, DockerfilePath, GroupRef}, and StateGroup
+	// {Targets, Refs}: names and paths, no registry auth
+	".docker/buildx/refs",
+	// docker/buildx store/store.go UpdateLastActivity: one file per
+	// builder holding the time it was last used (RFC 3339)
+	".docker/buildx/activity",
+	// kubernetes/cli-runtime genericclioptions/config_flags.go and client-go
+	// discovery/cached/disk: the API groups and resources of each server
+	".kube/cache/discovery",
+	// the same: client-go's cacheRoundTripper wraps only the discovery
+	// client, so it keeps discovery and OpenAPI responses (with their
+	// response headers, never the request's credentials)
+	".kube/cache/http",
 }
 
 // protectedFiles keeps the files of the protected folders for
@@ -308,6 +322,13 @@ func protectedFilesOf(cl *call, home string) []protectedFile {
 	return files
 }
 
+// deviceOf is the device (the volume on Windows) the folder or file p is
+// on, read as its identity is; false when it cannot be read.
+func deviceOf(p string) (uint64, bool) {
+	k, err := identityOf(p)
+	return k.vol, err == nil
+}
+
 // walkProtected lists the files in dirs (the protected folders of home)
 // with their identities, by the names they have there. A link to a file
 // counts as that file, and a link to a folder (a junction on Windows) is
@@ -332,12 +353,12 @@ func walkProtected(home string, dirs []string) []protectedFile {
 	gap := func(q string, dev uint64, anyDevice bool, err error) {
 		files = append(files, protectedFile{path: q, id: fileKey{vol: dev}, err: err, anyDevice: anyDevice})
 	}
-	unseen := func(q, how string, dev uint64, err error) {
+	unseen := func(q, how string, dev uint64, anyDevice bool, err error) {
 		var pe *fs.PathError
 		if errors.As(err, &pe) {
 			err = pe.Err
 		}
-		gap(q, dev, false, fmt.Errorf("%s could not be %s (%v)", q, how, err))
+		gap(q, dev, anyDevice, fmt.Errorf("%s could not be %s (%v)", q, how, err))
 	}
 	skip := map[string]bool{}
 	for _, c := range walkSkipped {
@@ -352,7 +373,7 @@ func walkProtected(home string, dirs []string) []protectedFile {
 	followed := func(q string) bool {
 		r := realPath(q)
 		for _, b := range bounds {
-			if pathIn(b, r) {
+			if pathIn(b, r) || caseFoldFS && pathIn(foldCase(b), foldCase(r)) {
 				return false
 			}
 		}
@@ -388,12 +409,18 @@ func walkProtected(home string, dirs []string) []protectedFile {
 					return nil
 				}
 				if errors.Is(err, fs.ErrPermission) {
+					// owner and search right of the folder the listing
+					// failed on: where the link leads, as the listing and
+					// access(2) follow it. A planted link cannot make a
+					// folder look closed that this user could search: the
+					// answer is the target's own owner and right
 					countRead()
-					if fi, lerr := os.Lstat(q); lerr == nil && folderClosed(q, fi) {
+					if fi, serr := os.Stat(q); serr == nil && folderClosed(q, fi) {
 						return nil
 					}
 				}
-				unseen(q, "listed", root.vol, err)
+				dev, ok := deviceOf(q)
+				unseen(q, "listed", dev, !ok, err)
 				return nil
 			}
 			if skip[q] {
@@ -412,9 +439,15 @@ func walkProtected(home string, dirs []string) []protectedFile {
 					}
 				}
 				limit := fmt.Errorf("the protected folders hold more than %d entries, most of them in %s; the user can clear that folder", protectedWalkLimit, biggest)
-				// what is left: the rest of this folder and the folders
-				// not walked yet, each on its own device
+				// what is left: the rest of this folder (on its device and
+				// the root's: a mount inside it is not known) and the
+				// folders not walked yet, each on its own device
 				gap(q, root.vol, false, limit)
+				if dev, ok := deviceOf(filepath.Dir(q)); !ok {
+					gap(q, 0, true, limit)
+				} else if dev != root.vol {
+					gap(q, dev, false, limit)
+				}
 				for _, r := range roots[i+1:] {
 					if k, err := identityOf(r); err == nil {
 						gap(r, k.vol, false, limit)
@@ -435,7 +468,8 @@ func walkProtected(home string, dirs []string) []protectedFile {
 				case errors.Is(err, fs.ErrNotExist):
 					return nil
 				case err != nil:
-					unseen(q, "followed", root.vol, err)
+					// where it leads is not known, nor its device
+					unseen(q, "followed", 0, true, err)
 					return nil
 				case fi.IsDir():
 					if followed(q) {
@@ -451,9 +485,11 @@ func walkProtected(home string, dirs []string) []protectedFile {
 				return nil
 			}
 			if err != nil {
-				id = fileKey{vol: root.vol}
+				dev, ok := deviceOf(filepath.Dir(q))
+				files = append(files, protectedFile{path: q, id: fileKey{vol: dev}, err: err, anyDevice: !ok})
+				return nil
 			}
-			files = append(files, protectedFile{path: q, id: id, err: err})
+			files = append(files, protectedFile{path: q, id: id})
 			return nil
 		})
 		if full {

@@ -372,14 +372,95 @@ func TestProtectedWalkMarksOnlyWhatALinkCouldReach(t *testing.T) {
 			return ordinary(t, proj), "", ""
 		}},
 	}
+	// devices: the paths under each prefix answer with the device
+	// changed by its number, as if mounted there
+	devices := func(t *testing.T, moved map[string]uint64) {
+		saved := identityOf
+		t.Cleanup(func() { identityOf = saved })
+		identityOf = func(p string) (fileKey, error) {
+			k, err := saved(p)
+			for pre, x := range moved {
+				if p == pre || pathIn(p, pre) {
+					k.vol ^= x
+				}
+			}
+			return k, err
+		}
+	}
+	rows = append(rows,
+		row{"a folder of another device inside a protected folder cannot be listed: refused on that device", func(t *testing.T, _, home, proj string) (string, string, string) {
+			mnt := filepath.Join(home, ".docker", "mnt")
+			closedDir(t, mnt)
+			nm := ordinary(t, proj)
+			devices(t, map[string]uint64{mnt: 8, nm: 8})
+			return nm, "SENSITIVE_FILE", "could not be listed"
+		}},
+		row{"the limit reached inside a folder of another device: refused on that device", func(t *testing.T, _, home, proj string) (string, string, string) {
+			lowLimit(t, 10)
+			mnt := filepath.Join(home, ".komando", "mnt")
+			fill(t, mnt, 11)
+			nm := ordinary(t, proj)
+			devices(t, map[string]uint64{mnt: 8, nm: 8})
+			return nm, "SENSITIVE_FILE", "more than 10 entries"
+		}},
+		row{"the limit reached before a root on another device: refused on that device", func(t *testing.T, _, home, proj string) (string, string, string) {
+			lowLimit(t, 10)
+			fill(t, filepath.Join(home, ".komando"), 11)
+			aws := filepath.Join(home, ".aws")
+			writeSecretFile(t, filepath.Join(aws, "config"))
+			nm := ordinary(t, proj)
+			devices(t, map[string]uint64{aws: 16, nm: 16})
+			return nm, "SENSITIVE_FILE", "more than 10 entries"
+		}},
+		row{"the limit reached, a third device no root is on: read", func(t *testing.T, _, home, proj string) (string, string, string) {
+			lowLimit(t, 10)
+			fill(t, filepath.Join(home, ".komando"), 11)
+			aws := filepath.Join(home, ".aws")
+			writeSecretFile(t, filepath.Join(aws, "config"))
+			nm := ordinary(t, proj)
+			devices(t, map[string]uint64{aws: 16, nm: 32})
+			return nm, "", ""
+		}},
+		row{"a protected root that is a link: its owner is read where it leads", func(t *testing.T, _, home, proj string) (string, string, string) {
+			real := filepath.Join(home, "docker-real")
+			writeSecretFile(t, filepath.Join(real, "config.json"))
+			symlinkOrSkip(t, real, filepath.Join(home, ".docker"))
+			closedDir(t, real)
+			saved := folderClosed
+			t.Cleanup(func() { folderClosed = saved })
+			folderClosed = func(p string, fi os.FileInfo) bool {
+				if !fi.IsDir() {
+					t.Errorf("the owner of %s is read from the link, not from the folder it leads to (%v)", p, fi.Mode())
+				}
+				return saved(p, fi)
+			}
+			return ordinary(t, proj), "SENSITIVE_FILE", "could not be listed"
+		}},
+		row{"a folder link to the home in other case: not followed", func(t *testing.T, _, home, proj string) (string, string, string) {
+			upper := strings.ToUpper(home)
+			if !caseFoldFS {
+				t.Skip("this file system tells case apart")
+			}
+			if _, err := os.Stat(upper); err != nil {
+				t.Skipf("this volume tells case apart: %v", err)
+			}
+			if err := os.MkdirAll(filepath.Join(home, ".kube"), 0o700); err != nil {
+				t.Fatal(err)
+			}
+			symlinkOrSkip(t, upper, filepath.Join(home, ".kube", "up"))
+			return ordinary(t, proj), "", ""
+		}},
+	)
 	// the caches that hold no secret are left out by name; a credential
-	// file beside each is still compared
+	// file beside each, and the token caches of kubectl's login plugins,
+	// are still compared
 	for _, c := range []struct{ cache, beside string }{
 		{".docker/buildx/refs", ".docker/config.json"},
 		{".docker/buildx/activity", ".docker/config.json"},
-		{".kube/cache", ".kube/config"},
-		{".azure/cliextensions", ".azure/msal_token_cache.json"},
-		{".config/gcloud/virtenv", ".config/gcloud/credentials.db"},
+		{".kube/cache/discovery", ".kube/config"},
+		{".kube/cache/http", ".kube/config"},
+		{".kube/cache/discovery", ".kube/cache/oidc-login/0123abcd"},
+		{".kube/cache/http", ".kube/cache/kubelogin/tok.json"},
 	} {
 		rows = append(rows,
 			row{"a full " + c.cache + ": read", func(t *testing.T, _, home, proj string) (string, string, string) {
@@ -391,6 +472,25 @@ func TestProtectedWalkMarksOnlyWhatALinkCouldReach(t *testing.T) {
 				lowLimit(t, 10)
 				fill(t, filepath.Join(home, filepath.FromSlash(c.cache)), 11)
 				cred := filepath.Join(home, filepath.FromSlash(c.beside))
+				writeSecretFile(t, cred)
+				link := filepath.Join(proj, "copy.txt")
+				hardLinkOrSkip(t, cred, link)
+				return link, "SENSITIVE_FILE", ""
+			}})
+	}
+	// folders that may hold a token are walked, full or not
+	for _, c := range []struct{ folder, token string }{
+		{".azure/cliextensions", ".azure/cliextensions/devops/token.json"},
+		{".config/gcloud/virtenv", ".config/gcloud/virtenv/lib/token.json"},
+	} {
+		rows = append(rows,
+			row{"a full " + c.folder + " is walked: refused", func(t *testing.T, _, home, proj string) (string, string, string) {
+				lowLimit(t, 10)
+				fill(t, filepath.Join(home, filepath.FromSlash(c.folder)), 11)
+				return ordinary(t, proj), "SENSITIVE_FILE", "more than 10 entries"
+			}},
+			row{"a token in " + c.folder + ": refused", func(t *testing.T, _, home, proj string) (string, string, string) {
+				cred := filepath.Join(home, filepath.FromSlash(c.token))
 				writeSecretFile(t, cred)
 				link := filepath.Join(proj, "copy.txt")
 				hardLinkOrSkip(t, cred, link)
