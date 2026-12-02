@@ -24,6 +24,9 @@ func (p *ptyRun) answer(_, _ string)           {}
 func (p *ptyRun) exit() int                    { return 0 }
 func (p *ptyRun) exitWithin(time.Duration) int { return 0 }
 
+// ptyKomandoChild: no pty test runs a form's commands on Windows.
+func ptyKomandoChild() {}
+
 func startPTYEnv(t *testing.T, _ []string, _ ...string) *ptyRun { return startPTY(t) }
 
 func (p *ptyRun) leftTerminal() (bool, int) { return true, 0 }

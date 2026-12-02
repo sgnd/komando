@@ -395,6 +395,9 @@ func formCmdSpec(cmd *cobra.Command) formSpec {
 	})
 	sp.build = func(_ *store.State, a formAnswers) [][]string { return [][]string{formCmdArgs(cmd, uses, h, a)} }
 	scopeChoices(commandKey(cmd), sp.qs)
+	for i := range sp.qs {
+		sp.qs[i] = formLeaveRow(sp.qs[i], cmd.Name() == "edit")
+	}
 	return sp
 }
 
@@ -612,9 +615,9 @@ func formFlagWords(f *pflag.Flag, ff formFlag, v string) []string {
 	switch {
 	case f == nil || slices.Contains(formNeverFlags, f.Name):
 		return nil
-	case v == "" && ff.empty:
+	case strings.TrimSpace(v) == "" && ff.empty:
 		return []string{"--" + f.Name + "="}
-	case v == "":
+	case strings.TrimSpace(v) == "": // a stray space is no answer
 		return nil
 	case f.Value.Type() == "bool" && v == "true":
 		return []string{"--" + f.Name}

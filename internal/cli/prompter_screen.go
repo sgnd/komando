@@ -239,6 +239,12 @@ func savedNothing(st *store.State) bool {
 // from the menu: Enter goes back to it.
 const screenReturnLine = "Enter back to the menu | Q quit"
 
+// screenClean moves the cursor to the top of the window once the lines of
+// a command run from the menu have scrolled up into the terminal's history
+// (menuReturn), so the menu is drawn on a clean window and nothing is lost:
+// the person scrolls back to read them.
+const screenClean = "\x1b[H"
+
 // menuReturn, after a command that was started from the menu has ended (its
 // output is on the screen), says so in one line and waits for a key: Enter
 // says the person goes back to the menu (true); Q, Esc, Ctrl-C and a closed
@@ -261,6 +267,10 @@ func menuReturn(cl *call) bool {
 		case err != nil:
 			return false
 		case k.Kind == kitterm.KeyEnter:
+			// the lines of the command go up into the terminal's history, one
+			// window high, and the menu starts at the top of a clean window
+			_, h := scr.Size()
+			_, _ = scr.Write([]byte(strings.Repeat("\r\n", max(h-1, 0)) + screenClean))
 			return true
 		case k.Kind == kitterm.KeyEsc, k.Kind == kitterm.KeyInterrupt, k.Kind == kitterm.KeyRune && (k.Rune == 'q' || k.Rune == 'Q'):
 			return false
