@@ -57,6 +57,7 @@ its highlights; the sections below them give the details. Versions follow
 - A git option that takes a value (`-C`, `-c`, `--git-dir` and the others), written as the last word of a line, no longer crashes the agent guard's check, which refused the line.
 - The keyboard screen of the interactive mode puts the terminal back when another program sends komando SIGINT or SIGQUIT (`kill -INT`); before, only SIGTERM and SIGHUP did, and the terminal stayed in raw mode.
 - A reason komando gives for an answer it did not take at a question (`  ! use letters, digits, dot, dash and underscore, starting with a letter or digit (at most 63)`) is wrapped at spaces to the window, with the next lines under the text. A narrow window used to cut it in the middle of a word.
+- The agent guard reads a file's identity from a handle to the file, on every system. A file with several names whose identity it cannot read, or cannot compare with every file it protects, is refused for an AI agent, except in caches that hold no secret and folders this user cannot reach.
 
 ### Corrected in the notes of 0.18.0
 
