@@ -3493,7 +3493,7 @@ title: Add a Windows server
 - name | Name | What do you want to call this server? | A short name you type later, like komando test win1. Letters, digits, dot, dash, underscore. | win1 | check
 - address | Address | What is the server's address? | Its IP address or host name, from your hosting panel or cloud console. | 203.0.113.20 or vps.example.com | addr,check
 - user | User | Which user do you log in as? | The Windows login name: Administrator, or user@domain for a domain user. | Administrator | default,check
-- password | Password | Where does the password come from? | Type it when the command asks, or pick one you saved with komando credential password add. |  | default,choices,when
+- password | Password | Where does the password come from? | Type it when the command asks, or pick one you saved with komando credential password add. |  | default,choices
 - winrmtls | Encryption | How does WinRM encrypt the connection? | Pick the first unless komando test says the certificate is not trusted. A certificate from your company's CA: keep the first and see https://github.com/sgnd/komando/blob/main/docs/features/windows.md. |  | default,choices
 - winrmport | Port | Which WinRM port does it use? | Almost always 5986 for HTTPS and 5985 for HTTP. |  | default,check
 - protected | Production | Can a mistake on this server hurt real users or real data? | Production: komando asks you before every change, and an AI agent needs your yes in a window. |  | default,choices

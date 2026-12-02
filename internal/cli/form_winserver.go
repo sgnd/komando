@@ -26,14 +26,14 @@ func serverOSQ() formQ {
 		}}
 }
 
-// serverWinRMPasswordQ asks, while a saved password exists, where the
-// password comes from: typed next, hidden, or one saved before for this
-// user (formSavedRows). WinRM always logs in with a password.
+// serverWinRMPasswordQ asks where the password comes from: typed next,
+// hidden, or one saved before for this user (formSavedRows). It is always
+// asked, as the ssh form always asks how it logs in: WinRM always logs in
+// with a password.
 func serverWinRMPasswordQ() formQ {
 	return formQ{key: "password", label: "Password", ask: "Where does the password come from?",
 		help: "Type it when the command asks, or pick one you saved with komando credential password add.",
 		def:  func(*store.State, formAnswers) string { return "yes" },
-		when: formHasSaved,
 		choices: func(st *store.State, a formAnswers) []pickRow {
 			return append([]pickRow{{label: "I type it next", detail: "hidden; komando keeps it as a saved password", value: "yes"}},
 				formSavedRows(st, a["user"])...)
