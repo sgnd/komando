@@ -48,9 +48,9 @@ func readHidden(cl *call, label string) (string, error) {
 // way out, as it is on the screen, and nothing is stored. A secret never
 // holds Esc; before, the value was stored with it.
 func escapedHidden() error {
-	return (&out.Error{Code: "CANCELLED", Message: "Esc at the hidden question", Exit: out.ExitError,
-		Hint: "nothing was stored; run it again when you have the value"}).
-		Say("Stopped (Esc): nothing was stored", "run it again when you have the value")
+	return (&out.Error{Code: "CANCELLED", Message: "stopped by Esc at the hidden question; nothing was stored", Exit: out.ExitError,
+		Hint: "run it again when you have the value"}).
+		Cancel("Cancelled (Esc). Nothing was stored.")
 }
 
 // readAnswer prints label on stderr and reads one line from the terminal,
