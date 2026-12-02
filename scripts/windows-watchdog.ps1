@@ -129,10 +129,10 @@ foreach ($g in $goTest) {
 }
 
 # Go writes its link output under go-build* in GOTMPDIR, else in the temp
-# folder. CI sets GOTMPDIR to RUNNER_TEMP\gotmp after this watchdog starts,
-# so that folder is listed by its fixed name.
+# folder. CI sets TEMP, TMP and GOTMPDIR to RUNNER_TEMP\tmp after this
+# watchdog starts, so that folder is listed by its fixed name.
 Write-Section 'go-build executables, newest first (is cli.test.exe linked?)' {
-    $roots = @($env:TEMP, $env:GOTMPDIR, $(if ($env:RUNNER_TEMP) { Join-Path $env:RUNNER_TEMP 'gotmp' })) |
+    $roots = @($env:TEMP, $env:GOTMPDIR, $(if ($env:RUNNER_TEMP) { Join-Path $env:RUNNER_TEMP 'tmp' })) |
         Where-Object { $_ } | Sort-Object -Unique
     'folders: ' + ($roots -join '; ')
     $files = @()

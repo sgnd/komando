@@ -264,7 +264,12 @@ jobs:
       # the Linux runner, not in the runner's Credential Manager.
       # KOMANDO_REQUIRE_PWSH=1: the generated PowerShell scripts are parsed
       # with Windows PowerShell 5.1, the servers' own; never skipped here
-      - run: go test -v -timeout 20m ./...
+      # -count=1: no test result cache on this job. Without it go test saves
+      # each passing package's result into the cache, and on this runner that
+      # save costs 1100 to 2000 seconds after internal/cli passes (go.exe
+      # alone, no child process, nothing printed). The cache never hits here
+      # (no "(cached)" line in the logs of 20 runs). Every test still runs.
+      - run: go test -count=1 -v -timeout 20m ./...
         env:
           KOMANDO_KEYCHAIN: "off"
           KOMANDO_REQUIRE_PWSH: "1"
