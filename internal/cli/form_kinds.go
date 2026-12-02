@@ -140,10 +140,11 @@ func formYesNoQ(key, label, ask, help, def, yes, no string) formQ {
 func formPasswordQ(help, no string) formQ {
 	return formQ{key: "password", label: "Password", ask: "Does this user log in with a password?", help: help,
 		def: func(*store.State, formAnswers) string { return "yes" },
-		choices: func(*store.State, formAnswers) []pickRow {
-			return []pickRow{{label: "Yes", detail: "you type it next, hidden", value: "yes"},
-				{label: "Yes, and I type it each time", detail: "komando never keeps it: you type it whenever komando connects", value: "each"},
-				{label: "No", detail: no, value: "no"}}
+		choices: func(st *store.State, a formAnswers) []pickRow {
+			rows := []pickRow{{label: "Yes", detail: "you type it next, hidden", value: "yes"}}
+			rows = append(rows, formSavedRows(st, a["user"])...)
+			return append(rows, pickRow{label: "Yes, and I type it each time", detail: "komando never keeps it: you type it whenever komando connects", value: "each"},
+				pickRow{label: "No", detail: no, value: "no"})
 		}}
 }
 
@@ -311,6 +312,7 @@ func serverWinRMForm(cl *call) formSpec {
 				}
 				return "Administrator"
 			}},
+		serverWinRMPasswordQ(),
 		serverWinRMTLSQ(), serverWinRMPortQ(),
 		formProtectQ("server"),
 		serverJumpQ(),
@@ -396,13 +398,15 @@ func serverLoginDefault(cl *call, _ *store.State, _ formAnswers) string {
 	return "password"
 }
 
-func serverLoginChoices(st *store.State, _ formAnswers) []pickRow {
+func serverLoginChoices(st *store.State, a formAnswers) []pickRow {
 	rows := []pickRow{
 		{label: "My SSH key", detail: "the key in ~/.ssh or ssh-agent, as ssh uses it", value: "usual"},
 		{label: "A password", detail: "you type it next, hidden; komando keeps it as a saved password", value: "password"},
-		{label: "A password I type each time", detail: "komando never keeps it: you type it whenever komando connects", value: "ask"},
-		{label: "A key file", detail: "a file somewhere else, like a .pem from your cloud provider", value: "file"},
 	}
+	rows = append(rows, formSavedRows(st, a["user"])...)
+	rows = append(rows,
+		pickRow{label: "A password I type each time", detail: "komando never keeps it: you type it whenever komando connects", value: "ask"},
+		pickRow{label: "A key file", detail: "a file somewhere else, like a .pem from your cloud provider", value: "file"})
 	if len(st.Keys) > 0 {
 		rows = append(rows, pickRow{label: "A komando key", detail: "one from komando credential key list", value: "keylist"})
 	}
@@ -433,6 +437,10 @@ func serverSSHBuild(_ *store.State, a formAnswers) [][]string {
 		args = append(args, "--identity", formAbs(a["identity"]))
 	case "keylist":
 		args = append(args, "--key", a["key"])
+	default:
+		if n := formSavedName(a["login"]); n != "" {
+			args = append(args, formCredentialFlag(n)...)
+		}
 	}
 	return [][]string{formFlags(args, a), {"test", a["name"]}}
 }
@@ -510,6 +518,10 @@ func dbTLSQ() formQ {
 func formConnBuild(a formAnswers, rawURL string, askPassword bool) [][]string {
 	args := append(entryWordsOfURL(rawURL), "add", a["name"], rawURL)
 	switch {
+	case formSavedName(a["password"]) != "": // a saved password, picked in formPasswordQ
+		args = append(args, formCredentialFlag(formSavedName(a["password"]))...)
+	case formSavedName(a["login"]) != "": // or in a Login question
+		args = append(args, formCredentialFlag(formSavedName(a["login"]))...)
 	case a["password"] == "each": // formPasswordQ
 		args = append(args, "--login", "ask")
 	case askPassword:

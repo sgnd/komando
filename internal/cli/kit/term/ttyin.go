@@ -29,7 +29,7 @@ var ErrMoreLines = errors.New("more than one line")
 // (x/term's ReadPassword takes no notice of Ctrl-D.)
 func ReadAnswer(in io.Reader, errw io.Writer, interrupted *bool, label string, hidden bool) (string, error) {
 	if *interrupted {
-		return "", Interrupted()
+		return "", InterruptedAtQuestion()
 	}
 	sigs := make(chan os.Signal, 1)
 	signal.Notify(sigs, os.Interrupt)
@@ -69,7 +69,7 @@ func ReadAnswer(in io.Reader, errw io.Writer, interrupted *bool, label string, h
 		*interrupted = true
 		restore()
 		fmt.Fprintln(errw)
-		return "", Interrupted()
+		return "", InterruptedAtQuestion()
 	case a := <-got:
 		if hidden {
 			more := a.err == nil && moreWaiting(fd)

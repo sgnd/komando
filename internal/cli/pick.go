@@ -3,7 +3,9 @@ package cli
 import (
 	"errors"
 	"fmt"
+	"os"
 	"os/exec"
+	"os/signal"
 	"slices"
 	"strings"
 
@@ -184,7 +186,7 @@ func pickDetail(parts, groups, tags []string) string {
 // pickRunOne runs one komando command on this terminal: its exit code, -1
 // when a signal ended it.
 func pickRunOne(cl *call, self string, args []string) (int, error) {
-	err := pickCommand(cl, self, args).Run()
+	err := pickRun(pickCommand(cl, self, args))
 	var ee *exec.ExitError
 	switch {
 	case err == nil:
@@ -193,6 +195,17 @@ func pickRunOne(cl *call, self string, args []string) (int, error) {
 		return ee.ExitCode(), nil
 	}
 	return 0, err
+}
+
+// pickRun runs a command pickCommand made and waits for it. While it runs,
+// a Ctrl-C is the command's own: the terminal sends it to both, the command
+// stops, and komando goes on (it says what is left, or goes back to the
+// menu) instead of ending with it.
+func pickRun(c *exec.Cmd) error {
+	ch := make(chan os.Signal, 1)
+	signal.Notify(ch, os.Interrupt)
+	defer signal.Stop(ch)
+	return c.Run()
 }
 
 // pickCommandLine is args as a person would type them: a word a shell
@@ -209,6 +222,39 @@ func pickCommandLine(args []string) string {
 		}
 	}
 	return term.CleanText(strings.Join(words, " "))
+}
+
+// pickCommandLineHome is pickCommandLine for a line shown to a person while
+// it runs: the person's home folder is written as ~ in a path word (`--identity=/Users/me/key`
+// is `--identity=~/key`), which komando reads as the home folder again. Only
+// the picture changes; the words that run are the ones given.
+func pickCommandLineHome(args []string) string {
+	home, err := os.UserHomeDir()
+	if err != nil || len(home) < 2 {
+		return pickCommandLine(args)
+	}
+	words := make([]string, len(args))
+	for i, a := range args {
+		words[i] = pickCommandLine([]string{a})
+		if words[i] == a { // a word that needs no quotes: a path does not
+			words[i] = homeAsTilde(a, home)
+		}
+	}
+	return term.CleanText(strings.Join(words, " "))
+}
+
+// homeAsTilde is w with a leading home folder written as ~, also after the = of an option.
+func homeAsTilde(w, home string) string {
+	if i := strings.Index(w, "="); strings.HasPrefix(w, "--") && i > 0 {
+		return w[:i+1] + homeAsTilde(w[i+1:], home)
+	}
+	if w == home {
+		return "~"
+	}
+	if rest, ok := strings.CutPrefix(w, home+"/"); ok {
+		return "~/" + rest
+	}
+	return w
 }
 
 // pickCommand is a komando command a question runs, on this terminal. It
@@ -353,4 +399,104 @@ func emptyOffer(pick string, leaf capability.Leaf) (text string, add []string, o
 		return "No " + fam.noun + " yet. Enter adds one (komando " + strings.Join(add, " ") + ").", add, true
 	}
 	return "No " + fam.noun + " yet. Save one first, with its add command (komando " + fam.typ + " PROVIDER add).", nil, true
+}
+
+// formLeaveRow gives a flag or an argument that may stay empty and is
+// picked from a list, with no default, a first row for no answer, so Enter
+// on it chooses nothing: "Leave it as it is" for a flag of an edit, with
+// what the entry has now beside it, "None" for other flags, "Leave it
+// empty" for an argument. Without it Enter took the first saved key
+// and the first server, and an edit applied them. A switch that keeps its
+// value (keep) has that row already and gets what it is now beside it. A
+// list of saved things with nothing in it that takes no typed answer is not
+// asked.
+func formLeaveRow(q formQ, edit bool) formQ {
+	name, isFlag := strings.CutPrefix(q.key, "flag:")
+	if !isFlag && !strings.HasPrefix(q.key, "arg") || !q.optional || q.choices == nil || q.def != nil {
+		return q
+	}
+	rows := q.choices
+	q.choices = func(st *store.State, a formAnswers) []pickRow {
+		list := rows(st, a)
+		now := ""
+		if edit {
+			now = formNow(st, a["arg0"], name)
+		}
+		if i := slices.IndexFunc(list, func(r pickRow) bool { return r.value == "" }); i >= 0 {
+			if now != "" && list[i].detail == "" {
+				list = slices.Clone(list)
+				list[i].detail = now
+			}
+			return list
+		}
+		leave := pickRow{label: "None", value: ""}
+		if !isFlag { // an argument left out: the command says what it then does (list: everything)
+			leave.label = "Leave it empty"
+		}
+		if edit && isFlag {
+			leave = pickRow{label: "Leave it as it is", detail: now, value: ""}
+		}
+		return append([]pickRow{leave}, list...)
+	}
+	if !q.free && q.pick != "" { // a list of saved things can be empty; a fixed list never is
+		when := q.when
+		q.when = func(st *store.State) bool { return (when == nil || when(st)) && len(rows(st, formAnswers{})) > 0 }
+	}
+	return q
+}
+
+// formNow says what the one saved server or service name has now for the
+// flag an edit asks, as "now: ..."; "" when name is not one of them or the
+// flag is not one this knows.
+func formNow(st *store.State, name, flag string) string {
+	if st == nil || name == "" {
+		return ""
+	}
+	var via, login string
+	var groups []string
+	var protected bool
+	switch {
+	case st.Hosts[name] != nil:
+		h := st.Hosts[name]
+		via, groups, protected = h.Via, h.Groups, h.Protected
+		switch {
+		case h.Key != "":
+			login = "the komando key " + h.Key
+		case h.Identity != "":
+			login = "the key file " + h.Identity
+		case h.PasswordRef != "":
+			login = "a saved password"
+		case h.AskLogin():
+			login = "a password typed each time"
+		default:
+			login = "your SSH key"
+		}
+	case st.Conns[name] != nil:
+		c := st.Conns[name]
+		via, groups, protected = c.Via, c.Groups, c.Protected
+	default:
+		return ""
+	}
+	switch flag {
+	case "via":
+		if via == "" {
+			return "now: reached directly"
+		}
+		return "now: through " + via
+	case "key":
+		if login != "" {
+			return "now: logs in with " + login
+		}
+	case "add-group":
+		if len(groups) == 0 {
+			return "now: in no group"
+		}
+		return "now: in " + strings.Join(groups, ", ")
+	case "protected":
+		if protected {
+			return "now: yes"
+		}
+		return "now: no"
+	}
+	return ""
 }

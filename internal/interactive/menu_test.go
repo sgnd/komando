@@ -268,7 +268,7 @@ func TestMenuBannerAndNumbers(t *testing.T) {
 	if len(got) < len(want) || !slices.Equal(got[:len(want)], want) {
 		t.Fatalf("top screen:\n%s", strings.Join(got, "\n"))
 	}
-	if last := got[len(got)-1]; last != "\u2191\u2193 | Enter open | / search | 1-2 jump | Q quit" {
+	if last := got[len(got)-1]; last != "\u2191\u2193 | Enter open | / search | 1-2 jump | ? help | Esc or Q quit" {
 		t.Errorf("key line %q", last)
 	}
 	pick(t, m, "host")

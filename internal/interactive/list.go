@@ -372,6 +372,7 @@ func (l *List) key(k term.Key) (Result, string) {
 // setSearch narrows the list to s and starts again at its first row.
 func (l *List) setSearch(s string) {
 	l.search, l.cur, l.top = s, 0, 0
+	l.help = false // typing starts the search: the help paragraph under the question goes
 }
 
 // jump adds digit d to the number being typed and moves to that row. A

@@ -79,19 +79,35 @@ func Build(t Terminal, leaves []capability.Leaf, o Options) ([]string, error) {
 	defer s.f.clear()
 	s.w, s.h = t.Size()
 	if o.Path != nil && o.Form != nil {
-		words, err := s.open(o.Form, o.Path)
+		words, err := s.open(o.Form, o.Path, nil)
 		if errors.Is(err, errBack) {
 			return nil, ErrQuit
 		}
 		return words, err
 	}
+	var back *FormPlace // the form of a command that stopped, to open again with its answers
 	if o.Place != nil {
 		m.Restore(*o.Place)
+		back = o.Place.Form
 	}
 	s.fit = func() { m.Resize(s.w, s.h) }
 	s.fit()
 	for {
-		k, err := s.key(func() []string { return Draw(m.List(), s.style()) })
+		if back != nil && o.Form != nil { // back to the form: its answers kept, Esc on its first field goes to the menu
+			mem := back
+			back = nil
+			words, err := s.open(o.Form, mem.Path, mem)
+			s.fit = func() { m.Resize(s.w, s.h) }
+			s.fit()
+			if errors.Is(err, errBack) {
+				continue
+			}
+			if err == nil && o.OnTake != nil {
+				o.OnTake(s.placeOf(m))
+			}
+			return words, err
+		}
+		k, err := s.key(func() Picture { return listPicture(m.List(), s.style()) })
 		if err != nil {
 			return nil, err
 		}
@@ -104,14 +120,14 @@ func Build(t Terminal, leaves []capability.Leaf, o Options) ([]string, error) {
 				}
 				return path, nil
 			}
-			words, err := s.open(o.Form, path)
+			words, err := s.open(o.Form, path, nil)
 			s.fit = func() { m.Resize(s.w, s.h) }
 			s.fit()
 			if errors.Is(err, errBack) {
 				continue // the menu, where it was
 			}
 			if err == nil && o.OnTake != nil {
-				o.OnTake(m.Place())
+				o.OnTake(s.placeOf(m))
 			}
 			return words, err
 		case Back, Leave:
@@ -125,19 +141,31 @@ func Build(t Terminal, leaves []capability.Leaf, o Options) ([]string, error) {
 // open is the form of the command at path, filled in; a form that offers
 // another command's (a list with nothing to pick offers adding one) goes on
 // with that command's form. A command with no form gives its words.
-func (s *session) open(form func([]string) (FormSpec, bool), path []string) ([]string, error) {
+func (s *session) open(form func([]string) (FormSpec, bool), path []string, mem *FormPlace) ([]string, error) {
+	s.asked = nil
 	for {
 		spec, ok := form(path)
 		if !ok {
 			return path, nil
 		}
-		words, err := s.fill(spec)
+		words, err := s.fill(spec, mem)
+		if s.filled != nil { // the answers of the form that ended the run, for going back to it
+			s.asked = s.filled.place(path)
+		}
 		var sw errSwitch
 		if !errors.As(err, &sw) {
 			return words, err
 		}
-		path = sw.path
+		path, mem, s.asked = sw.path, nil, nil
 	}
+}
+
+// placeOf is where the person is in the menu now, with the form of the
+// command taken from it when that asked something.
+func (s *session) placeOf(m *Menu) Place {
+	p := m.Place()
+	p.Form = s.asked
+	return p
 }
 
 // errSwitch: the form asked to go on with the form of another command.
@@ -157,6 +185,9 @@ type session struct {
 	color bool
 	w, h  int
 	fit   func() // the screen shown takes the window's size
+
+	filled *Form      // the form fill asked last, with its answers; nil when it asked nothing
+	asked  *FormPlace // the form of the command that was taken, with its answers
 }
 
 func (s *session) style() Style { return Style{Width: s.w, Color: s.color} }
@@ -164,9 +195,9 @@ func (s *session) style() Style { return Style{Width: s.w, Color: s.color} }
 // key draws the screen and returns the next key for it. A resize or a
 // stop and resume is handled here: the size is read again and the screen
 // drawn again.
-func (s *session) key(lines func() []string) (term.Key, error) {
+func (s *session) key(picture func() Picture) (term.Key, error) {
 	for {
-		s.f.draw(lines())
+		s.f.draw(picture())
 		k, err := s.t.ReadKey()
 		if err != nil {
 			return k, err
@@ -193,11 +224,19 @@ func (s *session) key(lines func() []string) (term.Key, error) {
 // nothing has its review at once, or none when the command only reads and
 // has no option of its own (spec.Reads): then the line runs on Enter from
 // the menu. A reading command with options keeps its review, with O.
-func (s *session) fill(spec FormSpec) ([]string, error) {
+func (s *session) fill(spec FormSpec, mem *FormPlace) ([]string, error) {
 	form := NewForm(spec.Title, spec.Fields)
 	s.fit = func() { form.Resize(s.w, s.h) }
 	s.fit()
 	empty := form.Done() // nothing to ask: no field, or none shown with no answers yet
+	s.filled = nil
+	if mem != nil { // back to the form of a command that stopped: its answers, on its last field
+		form.load(mem)
+		empty = false
+	}
+	if !empty {
+		s.filled = form
+	}
 	var a Answers
 	if empty {
 		a = Answers{}
@@ -205,7 +244,7 @@ func (s *session) fill(spec FormSpec) ([]string, error) {
 	reviewed := false // a review was shown: the line that comes after O is reviewed too
 	for {
 		for a == nil {
-			k, err := s.key(func() []string { return DrawForm(form, s.style()) })
+			k, err := s.key(func() Picture { return formPicture(form, s.style()) })
 			if err != nil {
 				return nil, err
 			}
@@ -238,7 +277,7 @@ func (s *session) fill(spec FormSpec) ([]string, error) {
 		s.fit()
 		again := false
 		for a != nil && !again {
-			k, err := s.key(func() []string { return DrawReview(rv, s.style()) })
+			k, err := s.key(func() Picture { return reviewPicture(rv, s.style()) })
 			if err != nil {
 				return nil, err
 			}
@@ -272,16 +311,33 @@ func (s *session) fill(spec FormSpec) ([]string, error) {
 // replaces them in place, below the line the person typed. Raw mode does
 // not turn a line feed into a return, so rows are joined by both.
 type frame struct {
-	t Terminal
-	n int // rows on the screen now
+	t   Terminal
+	n   int // rows on the screen now
+	row int // the row the cursor is on, from the first
 }
 
-// draw replaces the rows on the screen with lines.
-func (f *frame) draw(lines []string) {
+// draw replaces the rows on the screen with the picture and puts the
+// cursor where the picture says. It is the one place the cursor is
+// moved: every screen is drawn through it, so no screen leaves the cursor
+// at the end of its last line (the key line) by forgetting to.
+func (f *frame) draw(p Picture) {
 	var b strings.Builder
 	f.erase(&b)
-	b.WriteString(strings.Join(lines, "\r\n"))
-	f.n = len(lines)
+	b.WriteString(strings.Join(p.Lines, "\r\n"))
+	f.n = len(p.Lines)
+	if f.n == 0 {
+		_, _ = f.t.Write([]byte(b.String()))
+		return
+	}
+	row := min(max(p.Row, 0), f.n-1)
+	if up := f.n - 1 - row; up > 0 {
+		fmt.Fprintf(&b, "\x1b[%dA", up)
+	}
+	b.WriteString("\r")
+	if p.Col > 0 {
+		fmt.Fprintf(&b, "\x1b[%dC", p.Col)
+	}
+	f.row = row
 	_, _ = f.t.Write([]byte(b.String()))
 }
 
@@ -294,13 +350,14 @@ func (f *frame) clear() {
 	}
 }
 
+// erase goes up from the cursor to the first row and clears from there.
 func (f *frame) erase(b *strings.Builder) {
 	if f.n == 0 {
 		return
 	}
-	if f.n > 1 {
-		fmt.Fprintf(b, "\x1b[%dA", f.n-1)
+	if f.row > 0 {
+		fmt.Fprintf(b, "\x1b[%dA", f.row)
 	}
 	b.WriteString("\r\x1b[J")
-	f.n = 0
+	f.n, f.row = 0, 0
 }

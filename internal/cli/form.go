@@ -331,7 +331,7 @@ func (s *screenForms) typed(args []string) (interactive.FormSpec, bool) {
 			return interactive.Line{Problem: p}
 		}
 		s.last = words
-		return interactive.Line{Words: words, Shown: []string{screenShown(words)}, Tier: screenTier(words)}
+		return interactive.Line{Words: words, Shown: []string{screenShown(words)}, Tier: screenTierIn(st, words)}
 	}}, true
 }
 
@@ -377,7 +377,7 @@ func (s *screenForms) cmdForm(st *store.State, cmd *cobra.Command, leaf capabili
 				return interactive.Line{Problem: p}
 			}
 			s.last = words
-			return interactive.Line{Words: words, Shown: []string{screenShown(words)}, Tier: screenTier(words)}
+			return interactive.Line{Words: words, Shown: []string{screenShown(words)}, Tier: screenTierIn(st, words)}
 		}}
 }
 
@@ -508,7 +508,7 @@ func (s *screenForms) addLine(st *store.State, sp formSpec, a formAnswers) inter
 		cmds[i] = c
 		shown = append(shown, screenShown(c))
 	}
-	tier := screenTier(cmds[0])
+	tier := screenTierIn(st, cmds[0])
 	if notes := formNotes(st, sp, answers); len(notes) > 0 {
 		tier += " " + strings.Join(notes, " ")
 	}
@@ -669,88 +669,9 @@ func screenLineProblem(cl *call, f *fill, a formAnswers, words []string, whole b
 }
 
 // screenShown is a line as the review shows it and komando prints it:
-// quoted as a person would type it, secrets masked.
+// quoted as a person would type it, the home folder as ~, secrets masked.
 func screenShown(words []string) string {
-	return out.MaskSecrets(pickCommandLine(words))
-}
-
-// screenTier says in words what running the line does, from the rule
-// table the run itself applies (riskOfLine). It is information only: the
-// command's own question decides.
-func screenTier(words []string) string {
-	if cloud := screenCloudLogin(words); cloud != "" {
-		return cloud
-	}
-	r := riskOfLine(words)
-	if r.dynamic != "" && (r.tier == tierDangerous || r.tier == tierSafety) {
-		return screenTierIf(words, r)
-	}
-	switch r.tier {
-	case tierRead:
-		return "This only reads: nothing changes."
-	case tierChange:
-		if r.dynamic == "" {
-			if own := screenOwnList(words); own != "" {
-				return own
-			}
-		}
-		return "This changes something."
-	case tierProtected:
-		return "This changes something; a protected target asks you first."
-	case tierDangerous:
-		if r.what != "" {
-			return "This " + r.what + ". It cannot be undone."
-		}
-		return "This cannot be undone."
-	case tierSafety:
-		return "This weakens komando's own safety checks."
-	}
-	return "Only a person at a terminal can run this."
-}
-
-// screenCloudLogin says what a cloud login or logout does before it runs:
-// the sign-in opens the browser to confirm a code, the logout ends the login
-// it names. Both are for a person at a terminal. "" for any other line.
-func screenCloudLogin(words []string) string {
-	c, w, _ := lineWords(words)
-	if c == nil {
-		return ""
-	}
-	switch c.CommandPath() {
-	case "komando login aws":
-		if slices.Contains(w, "--dry-run") {
-			return "Only names the AWS sign-in page: nothing is signed in. A person at a terminal runs the real login."
-		}
-		return "Signs you in to AWS: it opens your browser to confirm the code it shows. Only a person at a terminal can run this."
-	case "komando logout aws":
-		return "Ends the AWS login on this computer (the sign-in page is not opened); komando login aws is needed again. Only a person at a terminal can run this."
-	}
-	return ""
-}
-
-// screenTierIf is the words for a tier that holds only when the command
-// finds something as it runs (the row's dynamic condition): what it does
-// otherwise, then the condition and what komando does then.
-func screenTierIf(words []string, r riskRow) string {
-	base := "This changes something."
-	c, w, _ := lineWords(words)
-	if c != nil {
-		if k, ok := kindOf(c); ok && k.Kind == kindRead {
-			base = "This reads."
-		}
-	}
-	// a condition on a flag the line does not give cannot hold
-	if flag, ok := strings.CutPrefix(strings.Fields(r.dynamic)[0], "--"); ok && !givesOption(flag)(w) {
-		if own := screenOwnList(words); own != "" && base == "This changes something." {
-			return own
-		}
-		return base
-	}
-	worse := "it cannot be undone, and komando asks you first."
-	if r.tier == tierSafety {
-		worse = "it weakens komando's own safety checks, and komando asks you first."
-	}
-	return base + " If " + r.dynamic + ", " + worse
+	return out.MaskSecrets(pickCommandLineHome(words))
 }
 
 // leafOf is the capability leaf of the command f fills.
