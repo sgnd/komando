@@ -264,6 +264,9 @@ func TestPTYCtrlCAtHiddenPrompt(t *testing.T) {
 	if strings.Contains(screen, "half-typed") {
 		t.Errorf("the hidden answer showed:\n%s", screen)
 	}
+	if !strings.Contains(screen, "Stopped (Ctrl-C) at the question; the answer was not saved") {
+		t.Errorf("the stop does not say whether the answer was saved:\n%s", screen)
+	}
 	if echo, _ := p.leftTerminal(); !echo {
 		t.Error("echo stayed off after Ctrl-C at a hidden prompt")
 	}

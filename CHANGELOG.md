@@ -13,6 +13,7 @@ its highlights; the sections below them give the details. Versions follow
 - In the forms of the interactive mode the help paragraph goes when you start typing, and a refusal (`! type only the address...`) goes at the next key; both stayed under the question before.
 - The first screen of the interactive mode says `? help` and `Esc or Q quit` in its key line, and leaving with Esc or Q says `Left the menu. Nothing was run.` (it left without a word).
 - After a command from the menu, `Next time:` no longer repeats the line that was just reviewed and run.
+- Ctrl-C at a question a command asks as it runs, such as a hidden password, says `Stopped (Ctrl-C) at the question; the answer was not saved`; the code, the exit and the hint do not change.
 
 ## [0.20.0] - 2026-12-02
 
