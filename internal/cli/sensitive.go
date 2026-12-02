@@ -348,154 +348,177 @@ func deviceOf(p string) (uint64, bool) {
 // this user can still read; it needs that order on purpose. A folder or
 // link that is not there holds nothing.
 func walkProtected(home string, dirs []string) []protectedFile {
-	var files []protectedFile
-	gap := func(q string, dev uint64, anyDevice bool, err error) {
-		files = append(files, protectedFile{path: q, id: fileKey{vol: dev}, err: err, anyDevice: anyDevice})
-	}
-	unseen := func(q, how string, dev uint64, anyDevice bool, err error) {
-		var pe *fs.PathError
-		if errors.As(err, &pe) {
-			err = pe.Err
-		}
-		gap(q, dev, anyDevice, fmt.Errorf("%s could not be %s (%v)", q, how, err))
-	}
-	skip := map[string]bool{}
+	w := &protectedWalk{skip: map[string]bool{}, bounds: []string{realPath(home)}, walked: map[fileKey]bool{}, roots: slices.Clone(dirs), entries: map[string]int{}}
 	for _, c := range walkSkipped {
 		c = filepath.Join(home, filepath.FromSlash(c))
-		skip[c], skip[realPath(c)] = true, true
+		w.skip[c], w.skip[realPath(c)] = true, true
 	}
-	// no folder link is followed to these, or to a folder above one
-	bounds := []string{realPath(home)}
 	for _, d := range dirs {
-		bounds = append(bounds, realPath(d))
+		w.bounds = append(w.bounds, realPath(d))
 	}
-	followed := func(q string) bool {
-		r := realPath(q)
-		for _, b := range bounds {
-			if pathIn(b, r) || caseFoldFS && pathIn(foldCase(b), foldCase(r)) {
-				return false
-			}
+	for w.i = 0; w.i < len(w.roots) && !w.full; w.i++ {
+		w.walkRoot(w.roots[w.i])
+	}
+	return w.files
+}
+
+// protectedWalk is the state of walkProtected.
+type protectedWalk struct {
+	files   []protectedFile
+	skip    map[string]bool // walkSkipped, by name and where it really is
+	bounds  []string        // no folder link is followed to these or above one
+	walked  map[fileKey]bool
+	roots   []string       // the protected folders, then folders links lead to
+	i       int            // the root being walked
+	entries map[string]int // entries of each folder, for the limit's message
+	seen    int
+	full    bool
+}
+
+// gap notes what the walk could not see, on device dev (any device).
+func (w *protectedWalk) gap(q string, dev uint64, anyDevice bool, err error) {
+	w.files = append(w.files, protectedFile{path: q, id: fileKey{vol: dev}, err: err, anyDevice: anyDevice})
+}
+
+// unseen is gap for q, which could not be listed or followed.
+func (w *protectedWalk) unseen(q, how string, dev uint64, anyDevice bool, err error) {
+	var pe *fs.PathError
+	if errors.As(err, &pe) {
+		err = pe.Err
+	}
+	w.gap(q, dev, anyDevice, fmt.Errorf("%s could not be %s (%v)", q, how, err))
+}
+
+// followed: the folder link q leads below the bounds.
+func (w *protectedWalk) followed(q string) bool {
+	r := realPath(q)
+	for _, b := range w.bounds {
+		if pathIn(b, r) || caseFoldFS && pathIn(foldCase(b), foldCase(r)) {
+			return false
 		}
-		return true
 	}
-	walked := map[fileKey]bool{}
-	roots := slices.Clone(dirs)
-	entries := map[string]int{} // entries of each folder, for the limit's message
-	seen := 0
-	for i := 0; i < len(roots); i++ {
-		d := roots[i]
-		root, err := identityOf(d)
+	return true
+}
+
+// walkRoot walks the protected folder d, once per folder identity.
+func (w *protectedWalk) walkRoot(d string) {
+	root, err := identityOf(d)
+	switch {
+	case errors.Is(err, fs.ErrNotExist):
+		return
+	case err != nil:
+		w.unseen(d, "listed", 0, true, err)
+		return
+	case w.walked[root]:
+		return
+	}
+	w.walked[root] = true
+	// the separator at the end makes the walk follow d when it is a link
+	_ = filepath.WalkDir(d+string(filepath.Separator), func(q string, e fs.DirEntry, err error) error {
+		q = filepath.Clean(q)
+		switch {
+		case err != nil:
+			w.listingFailed(q, err)
+			return nil
+		case w.skip[q] && e.IsDir():
+			return filepath.SkipDir
+		case w.skip[q]:
+			return nil
+		}
+		w.entries[filepath.Dir(q)]++
+		if w.seen++; w.seen > protectedWalkLimit {
+			w.limitReached(q, root.vol)
+			return filepath.SkipAll
+		}
+		w.entry(q, e)
+		return nil
+	})
+}
+
+// listingFailed notes the folder q the walk could not list, unless it is
+// not there or belongs to another user who gives this user no right to
+// search it (closedToThisUser).
+func (w *protectedWalk) listingFailed(q string, err error) {
+	if errors.Is(err, fs.ErrNotExist) {
+		return
+	}
+	if errors.Is(err, fs.ErrPermission) {
+		// owner and search right of the folder the listing failed on:
+		// where the link leads, as the listing and access(2) follow it. A
+		// planted link cannot make a folder look closed that this user
+		// could search: the answer is the target's own owner and right
+		countRead()
+		if fi, serr := os.Stat(q); serr == nil && folderClosed(q, fi) {
+			return
+		}
+	}
+	dev, ok := deviceOf(q)
+	w.unseen(q, "listed", dev, !ok, err)
+}
+
+// limitReached notes what is left once the walk read protectedWalkLimit
+// entries: the rest of this folder (on its device and the root's: a mount
+// inside it is not known) and the folders not walked yet, each on its own
+// device; the message names the folder with the most entries.
+func (w *protectedWalk) limitReached(q string, rootDev uint64) {
+	w.full = true
+	biggest := q
+	for f, n := range w.entries {
+		if n > w.entries[biggest] || n == w.entries[biggest] && f < biggest {
+			biggest = f
+		}
+	}
+	limit := fmt.Errorf("the protected folders hold more than %d entries, most of them in %s; the user can clear that folder", protectedWalkLimit, biggest)
+	w.gap(q, rootDev, false, limit)
+	if dev, ok := deviceOf(filepath.Dir(q)); !ok {
+		w.gap(q, 0, true, limit)
+	} else if dev != rootDev {
+		w.gap(q, dev, false, limit)
+	}
+	for _, r := range w.roots[w.i+1:] {
+		if k, err := identityOf(r); err == nil {
+			w.gap(r, k.vol, false, limit)
+		} else if !errors.Is(err, fs.ErrNotExist) {
+			w.gap(r, 0, true, limit)
+		}
+	}
+}
+
+// entry adds the file q to the list: a link to a file as that file, a link
+// to a folder as one more root (below the bounds).
+func (w *protectedWalk) entry(q string, e fs.DirEntry) {
+	t := e.Type()
+	if t.IsDir() {
+		return
+	}
+	if !t.IsRegular() { // a link, a junction or another kind of entry
+		countRead()
+		fi, err := os.Stat(q)
 		switch {
 		case errors.Is(err, fs.ErrNotExist):
-			continue
+			return
 		case err != nil:
-			var pe *fs.PathError
-			if errors.As(err, &pe) {
-				err = pe.Err
+			// where it leads is not known, nor its device
+			w.unseen(q, "followed", 0, true, err)
+			return
+		case fi.IsDir():
+			if w.followed(q) {
+				w.roots = append(w.roots, q)
 			}
-			gap(d, 0, true, fmt.Errorf("%s could not be listed (%v)", d, err))
-			continue
-		case walked[root]:
-			continue
-		}
-		walked[root] = true
-		full := false
-		// the separator at the end makes the walk follow d when it is a link
-		_ = filepath.WalkDir(d+string(filepath.Separator), func(q string, e fs.DirEntry, err error) error {
-			q = filepath.Clean(q)
-			if err != nil {
-				if errors.Is(err, fs.ErrNotExist) {
-					return nil
-				}
-				if errors.Is(err, fs.ErrPermission) {
-					// owner and search right of the folder the listing
-					// failed on: where the link leads, as the listing and
-					// access(2) follow it. A planted link cannot make a
-					// folder look closed that this user could search: the
-					// answer is the target's own owner and right
-					countRead()
-					if fi, serr := os.Stat(q); serr == nil && folderClosed(q, fi) {
-						return nil
-					}
-				}
-				dev, ok := deviceOf(q)
-				unseen(q, "listed", dev, !ok, err)
-				return nil
-			}
-			if skip[q] {
-				if e.IsDir() {
-					return filepath.SkipDir
-				}
-				return nil
-			}
-			entries[filepath.Dir(q)]++
-			if seen++; seen > protectedWalkLimit {
-				full = true
-				biggest := q
-				for f, n := range entries {
-					if n > entries[biggest] || n == entries[biggest] && f < biggest {
-						biggest = f
-					}
-				}
-				limit := fmt.Errorf("the protected folders hold more than %d entries, most of them in %s; the user can clear that folder", protectedWalkLimit, biggest)
-				// what is left: the rest of this folder (on its device and
-				// the root's: a mount inside it is not known) and the
-				// folders not walked yet, each on its own device
-				gap(q, root.vol, false, limit)
-				if dev, ok := deviceOf(filepath.Dir(q)); !ok {
-					gap(q, 0, true, limit)
-				} else if dev != root.vol {
-					gap(q, dev, false, limit)
-				}
-				for _, r := range roots[i+1:] {
-					if k, err := identityOf(r); err == nil {
-						gap(r, k.vol, false, limit)
-					} else if !errors.Is(err, fs.ErrNotExist) {
-						gap(r, 0, true, limit)
-					}
-				}
-				return filepath.SkipAll
-			}
-			t := e.Type()
-			if t.IsDir() {
-				return nil
-			}
-			if !t.IsRegular() { // a link, a junction or another kind of entry
-				countRead()
-				fi, err := os.Stat(q)
-				switch {
-				case errors.Is(err, fs.ErrNotExist):
-					return nil
-				case err != nil:
-					// where it leads is not known, nor its device
-					unseen(q, "followed", 0, true, err)
-					return nil
-				case fi.IsDir():
-					if followed(q) {
-						roots = append(roots, q)
-					}
-					return nil
-				case !fi.Mode().IsRegular():
-					return nil
-				}
-			}
-			id, err := identityOf(q)
-			if errors.Is(err, fs.ErrNotExist) {
-				return nil
-			}
-			if err != nil {
-				dev, ok := deviceOf(filepath.Dir(q))
-				files = append(files, protectedFile{path: q, id: fileKey{vol: dev}, err: err, anyDevice: !ok})
-				return nil
-			}
-			files = append(files, protectedFile{path: q, id: id})
-			return nil
-		})
-		if full {
-			break
+			return
+		case !fi.Mode().IsRegular():
+			return
 		}
 	}
-	return files
+	id, err := identityOf(q)
+	switch {
+	case errors.Is(err, fs.ErrNotExist):
+	case err != nil:
+		dev, ok := deviceOf(filepath.Dir(q))
+		w.files = append(w.files, protectedFile{path: q, id: fileKey{vol: dev}, err: err, anyDevice: !ok})
+	default:
+		w.files = append(w.files, protectedFile{path: q, id: id})
+	}
 }
 
 // guardLocalRead stops komando from reading a secret file on this computer
