@@ -591,7 +591,7 @@ func TestFormRefusalWithItsOwnExample(t *testing.T) {
 	ftyped(f, "t1")
 	fkey(f, term.KeyEnter)
 	drawn := strings.Join(f.activeLines(Style{}, 80).Lines, "\n")
-	if !strings.Contains(drawn, "like t2") || strings.Contains(drawn, "like web1") {
-		t.Errorf("the refusal reads:\n%s", drawn)
+	if !strings.Contains(drawn, "pick another name, like t2") || strings.Contains(drawn, "like t2, like web1") {
+		t.Errorf("the refusal (problem %q) reads:\n%s", f.problem, drawn)
 	}
 }

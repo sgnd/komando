@@ -568,7 +568,7 @@ func (f *Form) activeLines(s Style, w int) Picture {
 	}
 	if f.problem != "" { // what is allowed, and the example, on as many lines as it takes
 		p := f.problem
-		if x.Example != "" && !strings.Contains(f.problem, x.Example) {
+		if x.Example != "" && !strings.Contains(f.problem, x.Example) && !strings.Contains(f.problem, ", like ") { // a refusal with its own example keeps it alone
 			p += ", like " + x.Example
 		}
 		lines = append(lines, problemLines(p, w)...)
