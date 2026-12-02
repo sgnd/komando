@@ -30,6 +30,7 @@ func TestScreenTierSaysWhatIsTrue(t *testing.T) {
 		{"an add that asks the password", []string{"host", "ssh", "add", "web2", "root@10.0.0.6", "--ask-password"}, "Then it asks for the password, hidden, at this terminal.", ""},
 		{"an add with the password as a flag value", []string{"database", "postgres", "add", "db2", "postgres://app@10.0.0.7/app", "--ask-password=true"}, "Then it asks for the password, hidden, at this terminal.", ""},
 		{"a VPN add that asks its key", []string{"vpn", "ipsec", "add", "office", "vpn.example.com", "--ask-psk"}, "Then it asks for the pre-shared key, hidden, at this terminal.", ""},
+		{"an edit with every answer left as it is", []string{"host", "ssh", "edit", "web1"}, "Nothing changes: every answer was left as it is.", "Changes web1"},
 		{"an add with a saved password", []string{"host", "ssh", "add", "web3", "root@10.0.0.8", "--credential=web1-pass"}, "Saves web3", "asks for the password"},
 	} {
 		got := screenTierIn(st, c.words)
