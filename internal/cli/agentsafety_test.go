@@ -428,6 +428,7 @@ func TestLocalReadsForAgents(t *testing.T) {
 	}
 	if d := checkTool(tcl, "Read", map[string]any{"file_path": notes}, home, ""); !d.Deny {
 		t.Error("guard: a hard link to komando's data is allowed")
+		logLinkIdentity(t, notes, filepath.Join(kh, "vault.key"))
 	}
 	if *n != 0 {
 		t.Errorf("no --reveal: %d windows", *n)
