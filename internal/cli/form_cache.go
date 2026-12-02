@@ -226,7 +226,13 @@ func cacheCAQ() formQ {
 	return formWhen(formMore(formQ{key: "ca", label: "CA certificate", optional: true, free: true,
 		ask:     "Which saved CA certificate should komando trust?",
 		help:    "Only for a certificate from your own CA. Save it first: komando credential token add NAME < ca.crt. Empty for none.",
-		choices: cacheSecretRows, check: cacheCAProblem}), cacheTLS)
+		choices: cacheCARows, check: cacheCAProblem}), cacheTLS)
+}
+
+// cacheCARows are the saved credentials a CA can come from, after a first
+// row for none, so Enter never takes a saved secret nobody chose.
+func cacheCARows(st *store.State, a formAnswers) []pickRow {
+	return append([]pickRow{{label: "None", detail: "trust the usual certificate authorities", value: ""}}, cacheSecretRows(st, a)...)
 }
 
 func cacheSecretRows(*store.State, formAnswers) []pickRow {

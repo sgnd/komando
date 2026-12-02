@@ -395,7 +395,109 @@ func formCmdSpec(cmd *cobra.Command) formSpec {
 	})
 	sp.build = func(_ *store.State, a formAnswers) [][]string { return [][]string{formCmdArgs(cmd, uses, h, a)} }
 	scopeChoices(commandKey(cmd), sp.qs)
+	for i := range sp.qs {
+		sp.qs[i] = formLeaveRow(sp.qs[i], cmd.Name() == "edit")
+	}
 	return sp
+}
+
+// formLeaveRow gives a flag or an argument that may stay empty and is
+// picked from a list, with no default, a first row for no answer, so Enter
+// on it chooses nothing: "Leave it as it is" for a flag of an edit, with
+// what the entry has now beside it, "None" for other flags, "Leave it
+// empty" for an argument. Without it Enter took the first saved key
+// and the first server, and an edit applied them. A switch that keeps its
+// value (keep) has that row already and gets what it is now beside it. A
+// list with nothing to pick that takes no typed answer is not asked.
+func formLeaveRow(q formQ, edit bool) formQ {
+	name, isFlag := strings.CutPrefix(q.key, "flag:")
+	if !isFlag && !strings.HasPrefix(q.key, "arg") || !q.optional || q.choices == nil || q.def != nil {
+		return q
+	}
+	rows := q.choices
+	q.choices = func(st *store.State, a formAnswers) []pickRow {
+		list := rows(st, a)
+		now := ""
+		if edit {
+			now = formNow(st, a["arg0"], name)
+		}
+		if i := slices.IndexFunc(list, func(r pickRow) bool { return r.value == "" }); i >= 0 {
+			if now != "" && list[i].detail == "" {
+				list = slices.Clone(list)
+				list[i].detail = now
+			}
+			return list
+		}
+		leave := pickRow{label: "None", value: ""}
+		if !isFlag { // an argument left out: the command says what it then does (list: everything)
+			leave.label = "Leave it empty"
+		}
+		if edit && isFlag {
+			leave = pickRow{label: "Leave it as it is", detail: now, value: ""}
+		}
+		return append([]pickRow{leave}, list...)
+	}
+	if !q.free {
+		when := q.when
+		q.when = func(st *store.State) bool { return (when == nil || when(st)) && len(rows(st, formAnswers{})) > 0 }
+	}
+	return q
+}
+
+// formNow says what the one saved server or service name has now for the
+// flag an edit asks, as "now: ..."; "" when name is not one of them or the
+// flag is not one this knows.
+func formNow(st *store.State, name, flag string) string {
+	if st == nil || name == "" {
+		return ""
+	}
+	var via, login string
+	var groups []string
+	var protected bool
+	switch {
+	case st.Hosts[name] != nil:
+		h := st.Hosts[name]
+		via, groups, protected = h.Via, h.Groups, h.Protected
+		switch {
+		case h.Key != "":
+			login = "the komando key " + h.Key
+		case h.Identity != "":
+			login = "the key file " + h.Identity
+		case h.PasswordRef != "":
+			login = "a saved password"
+		case h.AskLogin():
+			login = "a password typed each time"
+		default:
+			login = "your SSH key"
+		}
+	case st.Conns[name] != nil:
+		c := st.Conns[name]
+		via, groups, protected = c.Via, c.Groups, c.Protected
+	default:
+		return ""
+	}
+	switch flag {
+	case "via":
+		if via == "" {
+			return "now: reached directly"
+		}
+		return "now: through " + via
+	case "key":
+		if login != "" {
+			return "now: logs in with " + login
+		}
+	case "add-group":
+		if len(groups) == 0 {
+			return "now: in no group"
+		}
+		return "now: in " + strings.Join(groups, ", ")
+	case "protected":
+		if protected {
+			return "now: yes"
+		}
+		return "now: no"
+	}
+	return ""
 }
 
 // formArgQ is the question for argument i.
@@ -612,9 +714,9 @@ func formFlagWords(f *pflag.Flag, ff formFlag, v string) []string {
 	switch {
 	case f == nil || slices.Contains(formNeverFlags, f.Name):
 		return nil
-	case v == "" && ff.empty:
+	case strings.TrimSpace(v) == "" && ff.empty:
 		return []string{"--" + f.Name + "="}
-	case v == "":
+	case strings.TrimSpace(v) == "": // a stray space is no answer
 		return nil
 	case f.Value.Type() == "bool" && v == "true":
 		return []string{"--" + f.Name}
