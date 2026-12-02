@@ -5,7 +5,6 @@ import (
 	"strings"
 
 	"github.com/sgnd/komando/internal/cli/kit/term"
-	"github.com/sgnd/komando/internal/out"
 	"github.com/sgnd/komando/internal/store"
 )
 
@@ -201,10 +200,9 @@ func screenRemoteRun(words []string) string {
 	if c == nil || i < 0 || i == len(words)-1 || len(pos) == 0 || c.Name() != "exec" && c.Name() != "raw" {
 		return ""
 	}
-	masked := out.MaskWords(words[i+1:]) // each word masked before it is quoted
-	run := strings.Join(masked, " ")
+	quote := func(w []string) string { return strings.Join(w, " ") }
 	if strings.Contains(" "+c.CommandPath()+" ", " cluster ") {
-		run = argvLine(masked) // a pod's or a cluster's command runs as these words
+		quote = argvLine // a pod's or a cluster's command runs as these words
 	}
-	return "This runs `" + out.MaskSecrets(term.CleanText(run)) + "` on " + pos[0] + "; komando cannot tell whether that changes something."
+	return "This runs `" + term.CleanText(approvalLine(words[i+1:], quote)) + "` on " + pos[0] + "; komando cannot tell whether that changes something."
 }

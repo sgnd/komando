@@ -1,6 +1,9 @@
 package cli
 
 import (
+	"os"
+	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -56,10 +59,13 @@ func TestScreenRemoteRunShowsTheWordsAsTheyRun(t *testing.T) {
 	}{
 		{[]string{"cluster", "kubernetes", "exec", "prod", "pod-a", "--", "sh", "-c", "rm /app/x"}, "This runs `sh -c 'rm /app/x'` on prod", ""},
 		{[]string{"cluster", "kubernetes", "raw", "prod", "--", "label", "pod", "pod-a", "note=a b"}, "This runs `label pod pod-a 'note=a b'` on prod", ""},
-		{[]string{"cluster", "kubernetes", "exec", "prod", "pod-a", "--", "mysql", "--password=pa ss"}, "`mysql '--password=[hidden]'`", "ss'"},
+		{[]string{"cluster", "kubernetes", "exec", "prod", "pod-a", "--", "mysql", "--password=pass-word"}, "`mysql '--password=[hidden]'`", "pass-word"},
+		{[]string{"cluster", "kubernetes", "exec", "prod", "pod-a", "--", "mysql", "--password=pa ss"}, "`mysql '--password=[hidden] ss'`", "pa "},
+		{[]string{"cluster", "kubernetes", "exec", "prod", "pod-a", "--", "sh", "-c", "PGPASSWORD=|rm -rf /data"}, "PGPASSWORD=|rm -rf /data", "[hidden]"},
+		{[]string{"cluster", "kubernetes", "exec", "prod", "pod-a", "--", "dropdb", "--password", "prod"}, "`dropdb --password prod`", "[hidden]"},
 		{[]string{"cluster", "kubernetes", "exec", "prod", "pod-a", "--", "sh", "-c", "PGPASSWORD=x; rm -rf /data"}, "PGPASSWORD=[hidden]; rm -rf /data", "x;"},
 		{[]string{"cluster", "kubernetes", "exec", "prod", "pod-a", "--", "sh", "-c", "PGPASSWORD='s3cret' psql"}, "[hidden]", "s3cret"},
-		{[]string{"host", "ssh", "exec", "web1", "--", "mysql", "--password=pa ss"}, "`mysql --password=[hidden]`", " ss"},
+		{[]string{"host", "ssh", "exec", "web1", "--", "mysql", "--password=pa ss"}, "`mysql --password=[hidden] ss`", "pa "},
 	} {
 		if got := screenRemoteRun(c.words); !strings.Contains(got, c.want) || c.deny != "" && strings.Contains(got, c.deny) {
 			t.Errorf("%q: %q, want %q and no %q", c.words, got, c.want, c.deny)
@@ -67,14 +73,17 @@ func TestScreenRemoteRunShowsTheWordsAsTheyRun(t *testing.T) {
 	}
 }
 
-// The protected question and the menu's line mask each word before they
-// quote it: a password is hidden, and the command a word holds stays.
+// The protected question and the menu's line show each word see first: a
+// password is hidden, and what runs stays on the line.
 func TestShownLinesMaskEachWord(t *testing.T) {
 	for _, c := range []struct {
 		words      []string
 		want, deny string
 	}{
-		{[]string{"host", "ssh", "exec", "web1", "--", "mysql", "--password=pa ss"}, "mysql '--password=[hidden]'", "ss'"},
+		{[]string{"host", "ssh", "exec", "web1", "--", "mysql", "--password=pa ss"}, "mysql '--password=[hidden] ss'", "pa "},
+		{[]string{"host", "ssh", "exec", "web1", "--", "PGPASSWORD=|rm -rf /data"}, "PGPASSWORD=|rm -rf /data", "[hidden]"},
+		{[]string{"host", "ssh", "exec", "web1", "--", "bash", "-c", `eval "$2"`, "x", "--password", "rm -rf /data"}, "--password 'rm -rf /data'", "[hidden]"},
+		{[]string{"host", "ssh", "add", "web2", "root@10.0.0.6", "--with-keys", "deploy-key"}, "--with-keys deploy-key", "[hidden]"},
 		{[]string{"host", "ssh", "exec", "web1", "--", "PGPASSWORD=x; rm -rf /data"}, "PGPASSWORD=[hidden]; rm -rf /data", "x;"},
 		{[]string{"host", "ssh", "exec", "web1", "--", "PGPASSWORD='s3cret' psql"}, "[hidden]", "s3cret"},
 	} {
@@ -85,4 +94,36 @@ func TestShownLinesMaskEachWord(t *testing.T) {
 		}
 	}
 	_ = out.Hidden
+}
+
+// Every command line a person reads before a run is built by approvalLine.
+// A line printed for a person by another path fails here: build it with
+// approvalLine, or add the file with the reason it is not such a line.
+func TestApprovalLinesHaveOneBuilder(t *testing.T) {
+	notApproval := map[string]string{
+		"pick.go":          "defines pickCommandLine and pickCommandLineHome",
+		"approval.go":      "defines commandLineOf and approvalLine; the approval window shows the line unmasked, and refuses one that holds a secret",
+		"approval_hint.go": "a hint repeats a line only when plainLine finds nothing a mask would hide",
+		"suggest.go":       "a suggestion built from known command words",
+		"prompter_next.go": "\"Next time:\" after the run, built from the words the review showed",
+	}
+	builders := regexp.MustCompile(`\b(pickCommandLine|pickCommandLineHome|commandLineOf)\(|out\.(ShownWords|ShownText)\(`)
+	files, err := filepath.Glob("*.go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, f := range files {
+		if strings.HasSuffix(f, "_test.go") || notApproval[f] != "" {
+			continue
+		}
+		b, err := os.ReadFile(f)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for i, line := range strings.Split(string(b), "\n") {
+			if builders.MatchString(line) && !strings.Contains(line, "func approvalLine") && !strings.Contains(line, "quote(out.ShownWords(words))") {
+				t.Errorf("%s:%d builds a command line for a person outside approvalLine: %s", f, i+1, strings.TrimSpace(line))
+			}
+		}
+	}
 }

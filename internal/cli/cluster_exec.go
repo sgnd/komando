@@ -52,10 +52,11 @@ interactive shell use ` + "`komando cluster kubernetes shell NAME POD`" + `.`,
 			if t.host != nil {
 				return out.Usage("on Swarm, run it in the container with `komando host ssh exec NODE -- docker exec -i CONTAINER ...` on the node that runs the task (`komando cluster swarm raw NAME -- service ps NAME` shows it)")
 			}
-			// the policy reads the words the pod gets (argvLine); the dry run
-			// and the audit show them with each word masked first
-			inner, shown := argvLine(args[2:]), argvLine(out.MaskWords(args[2:]))
-			if err := Guard(cl, st, nil, inner, false); err != nil {
+			// the policy reads the words the pod gets (argvLine); the dry run's
+			// JSON and the audit line, stored or sent away, show them masked
+			// to hide first
+			shown := argvLine(out.MaskWords(args[2:]))
+			if err := Guard(cl, st, nil, argvLine(args[2:]), false); err != nil {
 				return err
 			}
 			risk, err := clusterExecRisk(cl, args[2:], readOnly)

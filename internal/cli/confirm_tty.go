@@ -4,8 +4,6 @@ import (
 	"fmt"
 	"slices"
 	"strings"
-
-	"github.com/sgnd/komando/internal/out"
 )
 
 // What a person answers at the terminal: never in CI, and every yes noted
@@ -58,8 +56,7 @@ func confirmProtected(cl *call, names []string) bool {
 	return confirmYes(cl, fmt.Sprintf("%s (protected): about to run `%s`, which can change %s. Continue?", strings.Join(names, ", "), protectedLine(cl.args[1:]), it))
 }
 
-// protectedLine is the command line the protected question shows, each
-// word masked before it is quoted (out.MaskWords).
+// protectedLine is the command line the protected question shows.
 func protectedLine(args []string) string {
-	return out.MaskSecrets(commandLineOf(out.MaskWords(args)))
+	return approvalLine(args, commandLineOf)
 }

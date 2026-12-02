@@ -566,6 +566,18 @@ func windowLine(cl *call) string {
 	return commandLineOf(args)
 }
 
+// approvalLine is every command line a person reads before a run: the
+// protected question, the menu's line and its review, and a form's
+// "$ komando" lines (TestApprovalLinesHaveOneBuilder). Each word is shown
+// as out.ShownWords shows it, see first: a hidden value never takes a
+// blank, a quote, a shell operator or a line break with it, so what runs
+// stays on the line. Then quote writes the words as a line, and nothing
+// masks that line again. A line that is stored or sent away (the audit
+// line, logs, JSON) is masked to hide first instead.
+func approvalLine(words []string, quote func([]string) string) string {
+	return quote(out.ShownWords(words))
+}
+
 // commandLineOf is commandLine for args.
 func commandLineOf(args []string) string {
 	parts := []string{"komando"}
