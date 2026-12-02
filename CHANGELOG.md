@@ -19,6 +19,33 @@ its highlights; the sections below them give the details. Versions follow
 - The hint of an unknown conn name pointed at `komando conn list`, which is no command. It says `komando list`, as for a server and a VPN.
 - The hint of `SHARED_FOLDER_CONFLICT` showed a line that wrote the content to a file called `sh` and printed success. It shows `-c` with the command as one string. The same for the recipes in `files.md`, `health.md`, `system.md` and the guide that had a quoted word with a space after `--`.
 - `komando schema` lists `KOMANDO_AGENT` and `KOMANDO_NO_DIALOG` with the other environment variables.
+## [0.20.1] - 2026-12-02
+
+### Highlights
+
+- **The menu saves passwords.** Adding a server, a database or another service with a password from the menu now asks for the password, hidden, at your terminal, and keeps it, instead of stopping with `NEEDS_PERSON`. A password you saved before can be picked from the list, and every add says in one line what it saved, whether it reached the server, and what to do next.
+- **An edit changes only what you choose.** Every question of an edit starts on "Leave it as it is", with what the entry has now beside it, so pressing Enter through the form changes nothing, and the menu then runs nothing.
+- **The cursor is where you type**, and the screens read better: each command is printed once, the review says one true thing about the line, the protected question shows exactly what will run, and you go back to a clean menu or, after a stop, to the form with your answers kept.
+- **Nothing changes for scripts and AI agents.** No command, flag, error code, JSON field or exit code changes, and the output contract stays 3. Update with `komando update`, then run `komando agent skill install` and `komando doctor` ([Update to v0.20.1](docs/features/install.md#update-to-v0201)).
+
+### Fixed
+
+- An add form from the menu (or `komando host ssh add` typed alone) can save a password again: the add asks for it itself, hidden, at your terminal, instead of stopping with `NEEDS_PERSON`. This holds for every add that asks a password or a VPN's pre-shared key, and for the test after it. The password is never on a command line, on the screen or in the audit log, and AI agents and scripts still get `NEEDS_PERSON`.
+- The ssh, WinRM, database and S3 bucket add forms offer a password you saved before as `Saved password NAME`, and every form lists only the saved passwords that fit the entry's user, so a cache no longer offers a database's password that would stop with `CREDENTIAL_IN_USE`. A saved token nobody logs in with (an API token, a CA certificate) is not offered as a password. The WinRM add form always asks where the password comes from, as the ssh form asks how it logs in.
+- Enter alone on a form no longer picks anything for you: a list you may leave empty starts on "Leave it as it is" (in an edit, with what the entry has now), "None" or "Leave it empty", and every yes or no of an edit starts on "Leave it as it is" too. Before, an edit walked with Enter set the first key, the first server to reach through and the first group.
+- Esc at a hidden question (a password, a pre-shared key) stops it and stores nothing; before, the value was stored with the Esc in it.
+- An add form prints each command once, when it runs (`komando test web1` no longer shows before the add has run), with paths in your home folder as `~/...`, masked as the review shows it, and then says in one line whether it saved the entry and reached it, with what to do next. When a step before the add ran and the add then stopped (the Tailscale auth key, an import), it says what that step kept and how to use it again or take it out, instead of "Nothing was saved".
+- After a command from the menu, `Enter back to the menu` draws the menu on a clean window (the lines stay in the terminal's history), and after one that stopped, `Enter back to the form` brings the form back with every answer kept; a typed password is never kept, and an add that saved its entry goes back to the menu.
+- The terminal cursor sits where you type: after the text of the field, on the highlighted row of a list, after what you search, after "Run this?". It sat at the end of the key line, which a screen reader and a braille display followed.
+- The review says one true thing about the line: a query without `--write` only reads, an add that asks a password says it asks next, hidden, at this terminal, an edit with every answer left as it is says nothing changes, a command you typed after `--` says what runs where and that komando cannot tell whether it changes something, and a change on a protected server names it and says komando asks you to confirm.
+- An edit from the menu with every answer left as it is runs nothing: it says `Nothing was changed: every answer was left as it is.` instead of showing the edit's error.
+- The question for a protected target shows exactly what will run (``web1 (protected): about to run `komando host ssh exec web1 -- uptime`, which can change it. Continue? [y/N]``), and after you answer no you are no longer told to run it again in a terminal.
+- The menu opens in a window 40 columns wide (it needed 60), and a smaller window says so before the plain help.
+- In a form the help paragraph goes when you start typing, and a refusal goes at the next key.
+- The first screen says `? help` and `Esc or Q quit`, and leaving with Esc or Q says `Left the menu. Nothing was run.`
+- A refusal under a form field no longer repeats an example (`like t2, like web1`), and spaces around a note are dropped.
+- After a command from the menu, `Next time:` no longer repeats the line that was just reviewed and run.
+- Ctrl-C at a question a command asks as it runs stops only that command and says the answer was not saved; the code, the exit and the hint do not change.
 
 ## [0.20.0] - 2026-12-02
 
@@ -5840,7 +5867,8 @@ First release.
 - Safety: dangerous-command filter, protected servers, dry run, server identity check, audit log
 - Readable text in a terminal, JSON for AI agents
 
-[Unreleased]: https://github.com/sgnd/komando/compare/v0.20.0...HEAD
+[Unreleased]: https://github.com/sgnd/komando/compare/v0.20.1...HEAD
+[0.20.1]: https://github.com/sgnd/komando/compare/v0.20.0...v0.20.1
 [0.20.0]: https://github.com/sgnd/komando/compare/v0.19.0...v0.20.0
 [0.19.0]: https://github.com/sgnd/komando/compare/v0.18.2...v0.19.0
 [0.18.2]: https://github.com/sgnd/komando/compare/v0.18.1...v0.18.2

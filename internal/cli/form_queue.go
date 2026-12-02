@@ -128,9 +128,9 @@ func queuePasswordQ(show func(formAnswers) bool) formQ {
 	return formWhen(formQ{key: "password", label: "Password", ask: "How does komando get the password?",
 		help: "Either way it never shows here. With Confluent Cloud the password is the API secret.",
 		def:  func(*store.State, formAnswers) string { return "ask" },
-		choices: func(*store.State, formAnswers) []pickRow {
+		choices: func(st *store.State, a formAnswers) []pickRow {
 			rows := []pickRow{{label: "Yes, I type it next", detail: "hidden; komando keeps it as a saved password", value: "ask"}}
-			if len(secretNames()) > 0 {
+			if len(formSavedPasswords(st, a["user"])) > 0 { // only the ones that fit this user (CREDENTIAL_IN_USE)
 				rows = append(rows, pickRow{label: "Yes, I saved it in komando before", detail: "pick it from your saved passwords", value: "secret"})
 			}
 			return rows

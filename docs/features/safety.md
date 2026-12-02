@@ -21,7 +21,7 @@ Typed alone, `komando host ssh edit` asks for the server, then what to change.
 When you change web1 later, komando asks first:
 
 ```text
-web1 (protected): this command changes it. Continue? [y/N]
+web1 (protected): about to run `komando host ssh exec web1 -- systemctl restart nginx`, which can change it. Continue? [y/N]
 ```
 
 An AI agent or a script is not asked: it adds `--yes` after a person
@@ -64,7 +64,7 @@ Who is asked depends on who runs the command:
 At a terminal komando asks in one of three ways:
 
 - A change on a protected server, conn or VPN:
-  `web1 (protected): this command changes it. Continue? [y/N]`.
+  ``web1 (protected): about to run `komando host ssh exec web1 -- systemctl restart nginx`, which can change it. Continue? [y/N]``.
 - A step that cannot be undone: `This <what it does>.`, and you type the
   name of what goes: the key, file, secret, topic or image when one goes
   (`Type the name session:42 to continue`), how many when several go
@@ -267,7 +267,7 @@ v0.18.0.
 
 ### What the guard does not stop yet
 
-As of v0.20.0 these are not stopped, and each stays on that list until a
+As of v0.20.1 these are not stopped, and each stays on that list until a
 release says it is closed:
 
 - Program text an agent gives to an interpreter on the command line

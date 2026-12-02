@@ -406,6 +406,10 @@ const fakeKomandoEnv = "KOMANDO_TEST_FAKE_KOMANDO_LOG"
 // `cluster` command (the protect step).
 const fakeKomandoFailEnv = "KOMANDO_TEST_FAKE_KOMANDO_FAIL"
 
+// fakeKomandoFailWordEnv, when set, makes the stand-in komando fail every
+// command whose first word it names (vpn: the add after a credential step).
+const fakeKomandoFailWordEnv = "KOMANDO_TEST_FAKE_KOMANDO_FAIL_WORD"
+
 // fakeKomandoChild: when fakeKomandoEnv is set, this test binary is run as
 // komando (formRunAll runs os.Executable), as the same program on every
 // system, not a shell script. It logs its arguments and prints an import
@@ -424,6 +428,10 @@ func fakeKomandoChild() {
 	f.Close()
 	if len(os.Args) > 1 && os.Args[1] == "import" {
 		fmt.Println(cmp.Or(os.Getenv(fakeImportOutEnv), fakeImportOut("added")))
+	}
+	if w := os.Getenv(fakeKomandoFailWordEnv); w != "" && len(os.Args) > 1 && os.Args[1] == w {
+		fmt.Fprintln(os.Stderr, "stopped: a test made it fail")
+		os.Exit(1)
 	}
 	if os.Getenv(fakeKomandoFailEnv) != "" && len(os.Args) > 1 && os.Args[1] == "cluster" {
 		fmt.Fprintln(os.Stderr, "the store is locked")
@@ -464,7 +472,8 @@ func TestFormRunAllStopsWhenTheImportResultIsUnread(t *testing.T) {
 			defer func() { tcl.out.W, tcl.out.Err = savedOut, savedErr }()
 			a := formAnswers{"protected": "yes"}
 			cmds := [][]string{{"import", "kubeconfig", "/f"}, {"test", "prod-2"}}
-			code, _, err := formRunAll(tcl, self, cmds, func(names []string) [][]string { return kubeconfigAfter(a, names) })
+			ran, err := formRunAll(tcl, self, cmds, func(names []string) [][]string { return kubeconfigAfter(a, names) })
+			code := ran.code
 			if err != nil || code == 0 {
 				t.Errorf("code %d, err %v: want a non-zero code", code, err)
 			}
@@ -497,7 +506,8 @@ func TestFormRunAllProtectsTheNamesTheImportPrinted(t *testing.T) {
 	defer func() { tcl.out.W, tcl.out.Err = savedOut, savedErr }()
 	a := formAnswers{"protected": "yes"}
 	cmds := [][]string{{"import", "kubeconfig", "/f"}, {"test", "prod-2"}}
-	code, _, err := formRunAll(tcl, self, cmds, func(names []string) [][]string { return kubeconfigAfter(a, names) })
+	ran, err := formRunAll(tcl, self, cmds, func(names []string) [][]string { return kubeconfigAfter(a, names) })
+	code := ran.code
 	if err != nil || code != 0 {
 		t.Fatalf("code %d, err %v", code, err)
 	}
@@ -558,7 +568,8 @@ func TestFormRunSpecHandsTheSpecsStepToTheRunner(t *testing.T) {
 	tcl.out.W, tcl.out.Err = &stdout, &stderr
 	defer func() { tcl.out.W, tcl.out.Err = savedOut, savedErr }()
 	cmds := [][]string{{"import", "kubeconfig", "/f"}, {"test", "prod-2"}}
-	code, _, err := formRunSpec(tcl, self, st, kubeconfigForm(nil), formAnswers{"protected": "yes"}, cmds)
+	ran, err := formRunSpec(tcl, self, st, kubeconfigForm(nil), formAnswers{"protected": "yes"}, cmds)
+	code := ran.code
 	if err != nil || code != 0 {
 		t.Fatalf("code %d, err %v", code, err)
 	}
@@ -584,7 +595,8 @@ func TestFormRunAllNamesTheClustersLeftOpen(t *testing.T) {
 	defer func() { tcl.out.W, tcl.out.Err = savedOut, savedErr }()
 	a := formAnswers{"protected": "yes"}
 	cmds := [][]string{{"import", "kubeconfig", "/f"}, {"test", "prod-2"}}
-	code, _, err := formRunAll(tcl, self, cmds, func(names []string) [][]string { return kubeconfigAfter(a, names) })
+	ran, err := formRunAll(tcl, self, cmds, func(names []string) [][]string { return kubeconfigAfter(a, names) })
+	code := ran.code
 	if err != nil || code == 0 {
 		t.Fatalf("a failed protect edit must stop non-zero: code %d, err %v", code, err)
 	}

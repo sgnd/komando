@@ -377,7 +377,7 @@ func formCmdSpec(cmd *cobra.Command) formSpec {
 				asked[ff.name] = true // another provider's option: not asked
 				continue
 			}
-			sp.qs = append(sp.qs, formFlagQ(withUsage(f, u), ff, false))
+			sp.qs = append(sp.qs, formFlagQ(withUsage(f, u), formEditKeep(cmd, f, ff), false))
 			asked[ff.name] = true
 		}
 	}
@@ -391,10 +391,13 @@ func formCmdSpec(cmd *cobra.Command) formSpec {
 		if !ok {
 			return
 		}
-		sp.qs = append(sp.qs, formFlagQ(withUsage(f, u), formFlag{name: f.Name}, true))
+		sp.qs = append(sp.qs, formFlagQ(withUsage(f, u), formEditKeep(cmd, f, formFlag{name: f.Name}), true))
 	})
 	sp.build = func(_ *store.State, a formAnswers) [][]string { return [][]string{formCmdArgs(cmd, uses, h, a)} }
 	scopeChoices(commandKey(cmd), sp.qs)
+	for i := range sp.qs {
+		sp.qs[i] = formLeaveRow(sp.qs[i], cmd.Name() == "edit")
+	}
 	return sp
 }
 
@@ -479,6 +482,9 @@ func formFlagQ(f *pflag.Flag, ff formFlag, advanced bool) formQ {
 	case f.Value.Type() == "bool" && ff.keep:
 		def, q.optional = "", true
 		q.choices = func(*store.State, formAnswers) []pickRow {
+			if strings.HasPrefix(f.Name, "ask-") { // an action, not a state: No is what leaving it does
+				return []pickRow{{label: "Leave it as it is", value: ""}, {label: "Yes", value: "true"}}
+			}
 			return []pickRow{{label: "Leave it as it is", value: ""}, {label: "Yes", value: "true"}, {label: "No", value: "false"}}
 		}
 	case f.Value.Type() == "bool":
@@ -515,6 +521,16 @@ func formFlagQ(f *pflag.Flag, ff formFlag, advanced bool) formQ {
 	}
 	q.show = ff.show
 	return q
+}
+
+// formEditKeep makes every yes or no of an edit three-way, as keep does:
+// it starts on "Leave it as it is", so an edit walked with Enter changes
+// nothing and never reads "No" for a value nobody chose.
+func formEditKeep(cmd *cobra.Command, f *pflag.Flag, ff formFlag) formFlag {
+	if cmd.Name() == "edit" && f.Value.Type() == "bool" {
+		ff.keep = true
+	}
+	return ff
 }
 
 // formFlagPick is the list a flag is picked from when no hint says: the
@@ -594,7 +610,7 @@ func formCmdArgs(cmd *cobra.Command, uses []formUseArg, h formHint, a formAnswer
 	var flags []string
 	cmd.Flags().VisitAll(func(f *pflag.Flag) {
 		v, ok := a["flag:"+f.Name]
-		ff := formFlagHint(h, f.Name)
+		ff := formEditKeep(cmd, f, formFlagHint(h, f.Name))
 		if ok && (v != f.DefValue || ff.keep) {
 			flags = append(flags, formFlagWords(f, ff, v)...)
 		}
@@ -612,10 +628,12 @@ func formFlagWords(f *pflag.Flag, ff formFlag, v string) []string {
 	switch {
 	case f == nil || slices.Contains(formNeverFlags, f.Name):
 		return nil
-	case v == "" && ff.empty:
+	case strings.TrimSpace(v) == "" && ff.empty:
 		return []string{"--" + f.Name + "="}
-	case v == "":
+	case strings.TrimSpace(v) == "": // a stray space is no answer
 		return nil
+	case f.Name == "notes": // spaces around a note are no part of it
+		return []string{"--notes=" + strings.TrimSpace(v)}
 	case f.Value.Type() == "bool" && v == "true":
 		return []string{"--" + f.Name}
 	case f.Value.Type() == "bool":
