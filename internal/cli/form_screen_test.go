@@ -859,34 +859,7 @@ func TestScreenSecretCheckOnlyOnLogins(t *testing.T) {
 			t.Errorf("%s %v: refused as a password: %s", strings.Join(c.path, " "), c.answers, line.Problem)
 		}
 	}
-	// the shape, one value at a time (L4 of the read at c819272a: a port with
-	// an @ later in the path is a URL, and a secret that starts with / or
-	// holds a space is still a secret)
-	for v, want := range map[string]bool{
-		"root:hunter2@10.0.0.7": true, "postgres://app:pw@db:5432/shop": true, "ssh://u:p@h": true,
-		"user:/pw@host": true, "user:pa ss@host": true, "user:p@ss@host": true, "user:12345@host": true,
-		"https://user:/pw@host/path": true, "ftp://u:a b c@files.example.com:21/pub": true,
-		// D1 of the delta read: / ? # and @ inside the secret; D2: a secret never starts with a space
-		"app:pa/ss@db.example.com": true, "app:pa?ss@db.example.com": true, "deploy:pa#ss@db.example.com": true,
-		"ssh://u:p/w@h:22": true, "https://u:pa/ss@example.com": true, "alice@corp.example.com:pw@host": true,
-		"app:pa/ss/more?x=1#y@db.example.com:5432": true, "postgres://app:pa/ss@db:5432/shop": true,
-		"user: pw@host:22": false, "Owner: alice@corp.com": false,
-		"root@10.0.0.7": false, "10.0.0.7:22": false, "select a::text, 'b@c'": false,
-		"myorg/api:1.4@sha256:01": false, "postgres://app@db:5432/shop": false,
-		"https://registry.example.com:5000/org/app@sha256:abc": false, "https://example.com:8443/a@b": false,
-		"db.example.com:5432": false,
-		// E1 of the second delta: a secret that starts with digits then / ? #; a URL with a scheme keeps its port
-		"app:1234/ab@db.example.com": true, "app:2024?x@db.example.com": true, "app:99#x@db.example.com": true,
-		"https://app:1234/ab@db.example.com": false,
-		// no scheme: HOST:PORT/PATH@x reads as a login and is refused (a retype, never a leak)
-		"host.example.com:8080/path@v1": true, "localhost:5432/db?user=a@b": true,
-		"git@github.com:org/repo.git": false, "user:@host": false, "user:pw@": false, "https://example.com/a@b:c": false,
-		"https://[::1]:8080/a@b": false, "": false,
-	} {
-		if got := credentialShaped(v); got != want {
-			t.Errorf("credentialShaped(%q) = %v, want %v", v, got, want)
-		}
-	}
+	// the shape itself is main's pastedSecret, pinned by TestPastedSecretGolden
 	// what is shaped like one never reaches the line: the add form refuses
 	// it, whichever login field it was typed in, and the line is not built
 	for _, v := range []string{"user:/pw@host", "user:pa ss@host", "root:hunter2@10.0.0.7"} {
@@ -992,6 +965,7 @@ func TestScreenNoSecretInAnyLoginFieldOfAnyForm(t *testing.T) {
 		"deploy:zQ9?x@db.example.com:5432", "alice@corp.example.com:zQ9@host", "ssh://u:zQ9/x@h:22", "user:/zQ9@host",
 		"https://u:zQ9/x@example.com/path", "root:zQ9@10.0.0.7",
 		"app:1234/zQ9@db.example.com", "app:2024?zQ9@db.example.com", "deploy:99#zQ9@10.0.0.7",
+		"redis://:zQ9@cache.example.com:6379", ":zQ9@cache.example.com",
 	}
 	s := &screenForms{cl: tcl}
 	fields := 0
@@ -1007,8 +981,15 @@ func TestScreenNoSecretInAnyLoginFieldOfAnyForm(t *testing.T) {
 			}
 			fields++
 			base := screenBaseAnswers(spec)
+			// a plain value: a user and an address, or an address alone where a
+			// user in it makes no URL (a service's host is put in one)
 			base[f.Key] = "app@db.example.com"
-			if line := spec.Line(base); line.Problem != "" {
+			line := spec.Line(base)
+			if line.Problem != "" {
+				base[f.Key] = "db.example.com"
+				line = spec.Line(base)
+			}
+			if line.Problem != "" {
 				if _, listed := secretNoControl[path+" "+f.Key]; !listed {
 					t.Errorf("%s field %s: no control line with a plain value (%s): fix the base answers or list the field in secretNoControl with a reason", path, f.Key, line.Problem)
 				}

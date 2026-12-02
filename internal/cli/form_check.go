@@ -271,8 +271,31 @@ func loginField(key string, addr bool) bool {
 	return addr || slices.Contains(loginFields, strings.ToLower(name))
 }
 
-// credentialShaped says whether v, the whole value, holds a password: the
-// answer of pastedSecret, the one function that decides it.
+// pastedSecret takes the password out of user:password@host or
+// scheme://user:password@host, as people paste them from a hosting email.
+func pastedSecret(s string) (string, bool) {
+	at := strings.LastIndex(s, "@")
+	if at < 0 {
+		return s, false
+	}
+	start := 0
+	if i := strings.Index(s[:at], "://"); i >= 0 {
+		start = i + 3
+	}
+	user := s[start:at]
+	c := strings.Index(user, ":")
+	if c < 0 {
+		return s, false
+	}
+	return s[:start] + user[:c] + s[at:], true
+}
+
+// credentialShaped says whether v, the whole value, holds a password: what
+// pastedSecret says, and nothing else. pastedSecret is main's function as it
+// is (the same bytes as origin/main: TestPastedSecretIsMains); the form's clean-up
+// (screenField), this check, the review and the address questions of the
+// line questions (prompter_add.go) all call it, and no rule is written beside
+// it.
 func credentialShaped(v string) bool {
 	_, found := pastedSecret(v)
 	return found
