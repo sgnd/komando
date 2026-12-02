@@ -42,7 +42,7 @@ func formRunAll(cl *call, self string, cmds [][]string, after func(imported []st
 			x.Stdout = &got
 		}
 		x.Env = append(x.Env, screenChildEnv(cl)...) // the audit rows of an add from the screen say so
-		code, err := formExitCode(x.Run())
+		code, err := formExitCode(pickRun(x))
 		if imp {
 			res, e, ok := formImportResult(got.Bytes())
 			switch {

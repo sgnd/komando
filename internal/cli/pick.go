@@ -3,7 +3,9 @@ package cli
 import (
 	"errors"
 	"fmt"
+	"os"
 	"os/exec"
+	"os/signal"
 	"slices"
 	"strings"
 
@@ -184,7 +186,7 @@ func pickDetail(parts, groups, tags []string) string {
 // pickRunOne runs one komando command on this terminal: its exit code, -1
 // when a signal ended it.
 func pickRunOne(cl *call, self string, args []string) (int, error) {
-	err := pickCommand(cl, self, args).Run()
+	err := pickRun(pickCommand(cl, self, args))
 	var ee *exec.ExitError
 	switch {
 	case err == nil:
@@ -193,6 +195,17 @@ func pickRunOne(cl *call, self string, args []string) (int, error) {
 		return ee.ExitCode(), nil
 	}
 	return 0, err
+}
+
+// pickRun runs a command pickCommand made and waits for it. While it runs,
+// a Ctrl-C is the command's own: the terminal sends it to both, the command
+// stops, and komando goes on (it says what is left, or goes back to the
+// menu) instead of ending with it.
+func pickRun(c *exec.Cmd) error {
+	ch := make(chan os.Signal, 1)
+	signal.Notify(ch, os.Interrupt)
+	defer signal.Stop(ch)
+	return c.Run()
 }
 
 // pickCommandLine is args as a person would type them: a word a shell
