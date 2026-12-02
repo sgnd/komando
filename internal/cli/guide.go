@@ -525,7 +525,7 @@ func schemaCmd(root *cobra.Command) *cobra.Command {
 			if len(args) > 0 {
 				found := schemaFind(root, args)
 				if found == nil {
-					return out.Errf(out.ExitNotFound, "COMMAND_NOT_FOUND", "run `komando --help` for the groups, or `komando schema --compact GROUP` for the commands of one group",
+					return out.Errf(out.ExitNotFound, "COMMAND_NOT_FOUND", "run `komando --help` for the groups, or `komando schema --compact cluster` for the commands of one group",
 						"no command %q", strings.Join(args, " "))
 				}
 				start = found
@@ -549,7 +549,7 @@ func schemaCmd(root *cobra.Command) *cobra.Command {
 			}
 			walk(start)
 			if len(cmds) == 0 { // help, completion and hidden commands are left out on purpose
-				return out.Errf(out.ExitNotFound, "COMMAND_NOT_FOUND", "run `komando --help` for the groups, or `komando schema --compact GROUP` for the commands of one group",
+				return out.Errf(out.ExitNotFound, "COMMAND_NOT_FOUND", "run `komando --help` for the groups, or `komando schema --compact cluster` for the commands of one group",
 					"no command %q", strings.Join(args, " "))
 			}
 			var globals []flagSchema

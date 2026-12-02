@@ -19883,7 +19883,7 @@
         "code": "COMMAND_NOT_FOUND",
         "exit": 3,
         "example": "no command …",
-        "hint": "run `komando --help` for the groups, or `komando schema --compact GROUP` for the commands of one group"
+        "hint": "run `komando --help` for the groups, or `komando schema --compact cluster` for the commands of one group"
       },
       {
         "code": "CONFIRM_REQUIRED",

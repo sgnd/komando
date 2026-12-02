@@ -130,8 +130,10 @@ func TestSwappedLine(t *testing.T) {
 }
 
 // Every command a foreign word suggests exists: its words (up to the first
-// placeholder, flag or "...") walk down the command tree to one command.
-// A command that is renamed or removed fails here, not in a person's shell.
+// placeholder, flag or "...") walk down the command tree to one command. A
+// command that takes a name (snippet exec NAME) may leave that word over, and
+// the name is a ready-made snippet. A command that is renamed or removed fails
+// here, not in a person's shell.
 func TestForeignWordsSuggestRunnableCommands(t *testing.T) {
 	root := newRoot(tcl)
 	for word, sug := range foreignWords {
@@ -143,16 +145,16 @@ func TestForeignWordsSuggestRunnableCommands(t *testing.T) {
 			path = append(path, w)
 		}
 		c, rest, err := root.Find(path)
-		if err != nil || c == root || len(rest) != 0 || !(c.Runnable() || c.HasSubCommands()) {
+		if err != nil || c == root || (len(rest) != 0 && c.HasSubCommands()) || !(c.Runnable() || c.HasSubCommands()) {
 			t.Errorf("%s suggests %q, which is no komando command (found %q, left over %v, %v)", word, sug, c.CommandPath(), rest, err)
+			continue
+		}
+		if c.CommandPath() == "komando snippet exec" && len(rest) > 0 {
+			if _, ok := builtinSnippets.Lookup(rest[0]); !ok {
+				t.Errorf("%s suggests %q, and %s is no ready-made snippet", word, sug, rest[0])
+			}
 		}
 	}
-}
-
-// foreignPlaceholder says whether a word of a replacement line is a
-// placeholder or ends the command's own words (SERVER, NAME, --, a flag).
-func foreignPlaceholder(w string) bool {
-	return strings.HasPrefix(w, "-") || w == strings.ToUpper(w)
 }
 
 // removedNoReplacement are the removed top-level names that have no command
@@ -164,9 +166,9 @@ var removedNoReplacement = []string{"cert", "environment", "exit-codes", "help",
 // command and the komando command that does the job (v0.20.0 agent e2e: 14
 // removed or renamed names answered "see komando --help" and nothing else).
 // Each word is no command or alias of the tree (the table is a hint, never a
-// second spelling), answers USAGE with exit 2 and the replacement as
-// error.suggestion and in the hint, and the replacement names commands that
-// exist. Every removed top-level name and every name the e2e tried has a row,
+// second spelling), and answers USAGE with exit 2 and the replacement as
+// error.suggestion and in the hint (TestForeignWordsSuggestRunnableCommands
+// checks that the replacement names a command). Every removed top-level name and every name the e2e tried has a row,
 // but the ones in removedNoReplacement.
 func TestUnknownWordTable(t *testing.T) {
 	invHome(t)
@@ -179,16 +181,6 @@ func TestUnknownWordTable(t *testing.T) {
 		e := unknownCommandErr(tcl, root, word, nil)
 		if e.Code != "USAGE" || e.Exit != out.ExitUsage || e.Suggestion != use || e.Hint != "run `komando "+use+"` instead" {
 			t.Errorf("%s: code %s exit %d suggestion %q hint %q, want USAGE, exit 2 and %q", word, e.Code, e.Exit, e.Suggestion, e.Hint, use)
-		}
-		var path []string
-		for _, w := range strings.Fields(use) {
-			if foreignPlaceholder(w) {
-				break
-			}
-			path = append(path, w)
-		}
-		if c, rest, err := root.Find(path); err != nil || c == root || (len(rest) != 0 && c.HasSubCommands()) {
-			t.Errorf("%s: the replacement %q names no command (found %v, left %v, %v)", word, use, c, rest, err)
 		}
 	}
 	for _, word := range []string{"upload", "download", "fs", "db", "job", "secret", "postgres", "s3", "k8s", "kafka", "rabbitmq", "swarm", "sftp", "shell"} {

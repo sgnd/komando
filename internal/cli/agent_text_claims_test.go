@@ -309,7 +309,7 @@ func TestAgentTextPointers(t *testing.T) {
 	for _, args := range [][]string{{"schema", "nosuchcommand"}} {
 		o, _, code := goldenRun(t, true, args)
 		e := lastEnvelope(t, o)
-		if code != 3 || e.Error.Code != "COMMAND_NOT_FOUND" || strings.Contains(e.Error.Hint, "`komando schema --compact` ") || !strings.Contains(e.Error.Hint, "`komando schema --compact GROUP`") {
+		if code != 3 || e.Error.Code != "COMMAND_NOT_FOUND" || strings.Contains(e.Error.Hint, "`komando schema --compact` ") || !strings.Contains(e.Error.Hint, "`komando schema --compact cluster`") {
 			t.Errorf("%v: exit %d %+v", args, code, e.Error)
 		}
 	}

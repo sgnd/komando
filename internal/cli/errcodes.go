@@ -33,7 +33,7 @@ var errorCodes = []errorCode{
 	{"CHMOD_FAILED", 5, "cannot set mode … on …: …; the file was not changed", "this SFTP server does not allow setting file modes, and its new files are more open than asked for; if the server has a shell and sudo, retry with --sudo"},
 	{"CODE_WRONG", 2, "that code does not match; nothing was changed", "check the phone's clock and run it again"},
 	{"COMMAND_FAILED", 5, "exit code …", "read the error output (stderr) for the reason"},
-	{"COMMAND_NOT_FOUND", 3, "no command …", "run `komando --help` for the groups, or `komando schema --compact GROUP` for the commands of one group"},
+	{"COMMAND_NOT_FOUND", 3, "no command …", "run `komando --help` for the groups, or `komando schema --compact cluster` for the commands of one group"},
 	{"CONFIRM_REQUIRED", 6, "deleting group … takes … entries out of it", "check with --dry-run, ask the user; once they agree, run it again with --yes (komando then asks them in a window on their screen)"},
 	{"CONNECTION_LOST", 4, "the connection to … was lost before the command started…; it did not run", "check the link with `komando test …`, then run it again"},
 	{"CONNECTION_REFUSED", 4, "the server refused the connection: nothing listens on that port", "check that sshd runs on the server and listens on this port: `komando host ssh show …`"},
