@@ -211,9 +211,8 @@ risky verbs also need --allow-dangerous.`,
 			}
 			verb := strings.ToLower(args[1])
 			tool := map[bool]string{true: "docker", false: "kubectl"}[t.host != nil]
-			// the destructive-command policy sees the words as typed (quoting
-			// them for the shell would hide them from its patterns)
-			if hits := withoutRulesOff(st, t.hosts(), policy.Check(strings.Join(append([]string{tool}, args[1:]...), " "), st.Settings.ExtraDenyPattern)); len(hits) > 0 {
+			// the destructive-command policy reads the words the tool gets (argvLine)
+			if hits := withoutRulesOff(st, t.hosts(), policy.Check(argvLine(append([]string{tool}, args[1:]...)), st.Settings.ExtraDenyPattern)); len(hits) > 0 {
 				risk = driver.RiskDestructive
 			}
 			if risk > driver.RiskRead && !write {

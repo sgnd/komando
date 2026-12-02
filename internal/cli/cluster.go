@@ -336,18 +336,19 @@ func pluginTrust(cl *call, e *kube.ExecAuth, program string, cluster kube.Cluste
 	return hex.EncodeToString(h.Sum(nil)), true
 }
 
-// pluginLine is a credential plugin's command line, as it would run, with
-// the environment the kubeconfig gives it (PATH=... changes what runs).
-// The words stay unquoted, so the destructive-command policy sees them as
-// written, as with a --proxy-command.
+// pluginLine is a credential plugin's command line, as it runs (an
+// argument vector: argvLine, which the destructive-command policy reads),
+// after the environment the kubeconfig gives it (PATH=... changes what
+// runs). A variable whose name the shell cannot set is left out of the
+// line: as a word in front it would be read as the program.
 func pluginLine(e *kube.ExecAuth) string {
-	words := []string{}
+	vars := []string{}
 	for _, kv := range e.Env {
-		words = append(words, kv.Name+"="+kv.Value)
+		if sshx.ValidEnvKey(kv.Name) {
+			vars = append(vars, kv.Name+"="+argWord(kv.Value))
+		}
 	}
-	words = append(words, e.Command)
-	words = append(words, e.Args...)
-	return strings.Join(words, " ")
+	return strings.Join(append(vars, argvLine(append([]string{e.Command}, e.Args...))), " ")
 }
 
 func kubeErr(err error) error {

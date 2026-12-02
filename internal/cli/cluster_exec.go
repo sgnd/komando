@@ -52,8 +52,8 @@ interactive shell use ` + "`komando cluster kubernetes shell NAME POD`" + `.`,
 			if t.host != nil {
 				return out.Usage("on Swarm, run it in the container with `komando host ssh exec NODE -- docker exec -i CONTAINER ...` on the node that runs the task (`komando cluster swarm raw NAME -- service ps NAME` shows it)")
 			}
-			inner := strings.Join(args[2:], " ")
-			// the policy sees the command as typed, like `exec` on servers
+			// the policy reads the words the pod gets (argvLine)
+			inner := argvLine(args[2:])
 			if err := Guard(cl, st, nil, inner, false); err != nil {
 				return err
 			}
