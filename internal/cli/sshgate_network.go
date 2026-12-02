@@ -64,7 +64,7 @@ var gateNoNetwork = map[string]func(c *cobra.Command) string{
 var gateNetwork = map[string]string{
 	"exec":         "it runs a program of your choosing, which can connect anywhere",
 	"cluster.exec": "it runs a program of your choosing in a pod, which can connect anywhere",
-	"recipe.run":   "a recipe is a shell command with blanks you fill in, which can connect anywhere",
+	"recipe.run":   "a snippet is a shell command with blanks you fill in, which can connect anywhere",
 }
 
 // gateEgress says why a read key without --network may not run c, or "".

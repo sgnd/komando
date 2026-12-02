@@ -252,7 +252,7 @@ func vetImportRecipes(st *store.State, plan *importPlan, overwrite bool, res *im
 	var recipes []*store.Snippet
 	for _, r := range plan.Recipes {
 		if _, ok := st.Snippets[r.Name]; (ok && !overwrite) || builtinRecipe(r.Name) != nil {
-			res.Skipped = append(res.Skipped, importSkip{r.Name, "a recipe with this name exists"})
+			res.Skipped = append(res.Skipped, importSkip{r.Name, "a snippet with this name exists"})
 			continue
 		}
 		if _, ok := builtinSnippets.Lookup(r.Name); ok && snippetsOn {

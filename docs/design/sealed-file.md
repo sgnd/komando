@@ -179,7 +179,7 @@ sides pin that hash in a test.
 
 `import komando FILE` on a sealed file applies the same limits as any
 export file (a proxy command is dropped, a password reference is kept only
-for a secret that is not here yet, read-only recipes come in as changes),
+for a secret that is not here yet, read-only snippets come in as changes),
 then:
 
 - a secret of the file whose name is not here goes into the vault;

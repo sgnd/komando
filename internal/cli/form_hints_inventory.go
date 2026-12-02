@@ -30,7 +30,7 @@ var (
 		help: "Pick one, or type a new name to make a new group."}
 	invGroup = formArg{ask: "Which group?", pick: "group",
 		help: "A group is a name you give to several servers, conns and VPNs, like web or prod."}
-	invRecipe = formArg{ask: "Which recipe?", example: "health",
+	invRecipe = formArg{ask: "Which snippet?", example: "health",
 		help: "Its name. `komando snippet list` shows the built-in ones (health, disk, memory ...) and yours."}
 	invSudo = formFlag{name: "sudo", ask: "Run it with sudo (as root)?",
 		help: "Say yes when it needs admin rights, like changing system files or services."}
@@ -144,14 +144,14 @@ var invRecipeHints = map[string]formHint{
 		args: []formArg{invRecipe, invServers},
 		flags: []formFlag{
 			{name: "var", ask: "Fill in a blank?", example: "path=/var",
-				help: "Some recipes have blanks, like path for big-dirs: NAME=VALUE. `komando snippet list` shows them. Leave empty for the defaults."},
+				help: "Some snippets have blanks, like path for big-dirs: NAME=VALUE. `komando snippet list` shows them. Leave empty for the defaults."},
 			{name: "no-sudo", ask: "Run it without sudo?",
-				help: "Yes when the recipe asks for sudo but you may not use it there."},
+				help: "Yes when the snippet asks for sudo but you may not use it there."},
 		},
 	},
 	"snippet create": {
 		args: []formArg{
-			{ask: "What do you want to call this recipe?", example: "app-logs",
+			{ask: "What do you want to call this snippet?", example: "app-logs",
 				help: "A short name you run later, like komando snippet exec app-logs web1."},
 			{ask: "What command should it run?", example: "tail -n {{lines=100}} /srv/app/app.log",
 				help: "Type it as you would on the server. {{name}} is a blank you fill in when you run it; {{name=100}} has a default."},
@@ -162,8 +162,8 @@ var invRecipeHints = map[string]formHint{
 			invReadOnly,
 		},
 	},
-	"snippet remove": {args: []formArg{{ask: "Which of your saved recipes should go?", example: "app-logs",
-		help: "Built-in recipes cannot be removed. `komando snippet list --category saved` shows yours."}}},
+	"snippet remove": {args: []formArg{{ask: "Which of your saved snippets should go?", example: "app-logs",
+		help: "Built-in snippets cannot be removed. `komando snippet list --category saved` shows yours."}}},
 }
 
 var invSafetyHints = map[string]formHint{

@@ -272,7 +272,7 @@ const exportLong = `Saves your list to a file (komando-export/1, always JSON) th
 files are never in it (only in a sealed file); it lists the secrets and keys
 to bring along. With a
 TARGET (@prod, kind:host, web1,web2) only those servers, conns and VPNs are
-saved; without one also your recipes, deny rules and settings. Without --to
+saved; without one also your snippets, deny rules and settings. Without --to
 it prints the same JSON.
 
 --sealed writes the same list with the passwords it uses into one sealed
@@ -292,7 +292,7 @@ func exportCmd() *cobra.Command {
 	var seal exportSealOpts
 	c := &cobra.Command{
 		Use:   "export [TARGET]",
-		Short: "Save servers, conns, VPNs, recipes and settings to a file",
+		Short: "Save servers, conns, VPNs, snippets and settings to a file",
 		Long:  exportLong,
 		Example: `  komando export --to komando-backup.json
   komando export @prod --to prod.json
@@ -480,7 +480,7 @@ func (r exportResult) Text() string {
 	for _, c := range []struct {
 		n    int
 		word string
-	}{{r.Hosts, "server"}, {r.Conns, "conn"}, {r.Vpns, "VPN"}, {r.Recipes, "recipe"}, {r.DenyRules, "deny rule"}} {
+	}{{r.Hosts, "server"}, {r.Conns, "conn"}, {r.Vpns, "VPN"}, {r.Recipes, "snippet"}, {r.DenyRules, "deny rule"}} {
 		if c.n > 0 {
 			what = append(what, countOf(c.n, c.word))
 		}

@@ -114,8 +114,8 @@ ends with a hint that names the next command to run, with your conn in it.
 ### Check, change, rename or remove a database conn
 
 ```bash
-komando list kind:db                         # your databases
-komando test kind:db                         # reachable? does the password work?
+komando list kind:database                   # your databases
+komando test kind:database                   # reachable? does the password work?
 komando database postgres show prod-db      # its settings (passwords stay references)
 komando database postgres edit prod-db --add-tag critical
 komando database postgres edit prod-db --protected # every change then needs a person's yes
@@ -781,7 +781,7 @@ komando database mongodb query shop-mongo '{"usersInfo": {"forAllDBs": true}}'  
 
 ## SQL Server
 
-SQL Server (and Azure SQL Managed Instance) conns take the same `db`
+SQL Server (and Azure SQL Managed Instance) conns take the same `database`
 commands as PostgreSQL and MySQL, in T-SQL:
 
 ```bash
@@ -851,7 +851,7 @@ komando database sqlserver query sales --write --allow-dangerous "kill 57"   # e
 ## Oracle
 
 Oracle Database conns (19c and later, and Oracle Database Free) take the
-same `db` commands, in Oracle SQL:
+same `database` commands, in Oracle SQL:
 
 ```bash
 komando credential password add erp-pass
@@ -927,7 +927,7 @@ komando database oracle query erp --write --allow-dangerous "alter system cancel
 
 ## ClickHouse
 
-ClickHouse conns (23.3 and later) take the same `db` commands, in
+ClickHouse conns (23.3 and later) take the same `database` commands, in
 ClickHouse SQL. komando speaks ClickHouse's HTTP interface (port 8443 with
 TLS, 8123 without) with its own client, so nothing else needs to be
 installed:
@@ -996,7 +996,7 @@ komando database clickhouse query events --write --allow-dangerous "kill query w
 
 ## Snowflake
 
-Snowflake conns take the same `db` commands, in Snowflake SQL. komando
+Snowflake conns take the same `database` commands, in Snowflake SQL. komando
 speaks Snowflake's SQL API (HTTPS) with its own client, so nothing else
 needs to be installed:
 
@@ -1081,7 +1081,7 @@ komando database snowflake query analytics --write --allow-dangerous "select sys
 
 ## BigQuery
 
-BigQuery conns take the same `db` commands, in GoogleSQL. komando speaks
+BigQuery conns take the same `database` commands, in GoogleSQL. komando speaks
 BigQuery's REST API with its own client (not the Google Cloud SDK), so
 nothing else needs to be installed:
 

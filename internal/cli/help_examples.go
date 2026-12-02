@@ -120,8 +120,8 @@ var examples = map[string]string{
 // cut to fit 80 columns: the full sentence stays in --help. A command that
 // sets its own Long keeps it.
 var details = map[string]string{
-	"komando export":          "Save servers, conns, VPNs, recipes, your deny rules and settings to a file, to move them to another computer (no passwords).",
-	"komando guide":           "Playbook for AI agents: workflow, safety rules, recipes (read this first).",
+	"komando export":          "Save servers, conns, VPNs, snippets, your deny rules and settings to a file, to move them to another computer (no passwords).",
+	"komando guide":           "Playbook for AI agents: workflow, safety rules, snippets (read this first).",
 	"komando host ssh remove": "Remove servers from your list. The servers are not touched, and their pinned host keys stay.",
 	"komando list":            "List servers, conns (databases, caches, queues, storage, clusters and\nregistries) and VPNs together: everything, or what TARGET picks.",
 	"komando policy check":    "Test whether a shell command would be blocked (exit 6), or rate SQL, Redis or memcached commands with --conn-kind KIND.",

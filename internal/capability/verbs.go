@@ -46,7 +46,7 @@ var verbs = []Verb{
 	{"get", "settings", "one setting"},
 	{"set", "settings", "one setting"},
 	{"export", "data", "komando's own file out"},
-	{"import", "data", "komando's own file in"},
+	{"import", "data", "bring in a komando file, or the files of other tools"},
 	{"update", "about", "komando itself"},
 	{"version", "about", "komando itself"},
 	{"schema", "about", "komando itself"},
