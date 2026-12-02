@@ -513,16 +513,18 @@ func storeImportSecrets(cl *call, names []string, values map[string]string) erro
 const formSavedPrefix = "saved:"
 
 // savedPassword is a saved password a form may offer, with the entries
-// that log in with it now.
+// that log in with it now and the users they log in as.
 type savedPassword struct {
 	name  string
 	users []string
+	as    []string
 }
 
-// formSavedPasswords are the saved passwords an entry that logs in as user
-// can take as they are, by name. A key, and komando's own approval seed,
-// are never offered.
-func formSavedPasswords(st *store.State, user string) []savedPassword {
+// formSavedAll are the saved passwords a form may offer to someone: a key,
+// komando's own approval seed and a token nobody logs in with (an API
+// token, a CA certificate) are no password; a token an entry logs in with
+// is (--ask-password saves one so).
+func formSavedAll(st *store.State) []savedPassword {
 	if st == nil {
 		return nil
 	}
@@ -536,24 +538,33 @@ func formSavedPasswords(st *store.State, user string) []savedPassword {
 			continue
 		}
 		ref := "credential:" + i.Name
-		var users []string
-		fits := true
+		p := savedPassword{name: i.Name}
 		for _, h := range st.Hosts {
 			if h.PasswordRef == ref {
-				users, fits = append(users, h.Name), fits && h.User == user
+				p.users, p.as = append(p.users, h.Name), append(p.as, h.User)
 			}
 		}
 		for _, c := range st.Conns {
 			if c.PasswordRef == ref {
-				users, fits = append(users, c.Name), fits && connURLUser(c) == user
+				p.users, p.as = append(p.users, c.Name), append(p.as, connURLUser(c))
 			}
 		}
-		if fits {
-			slices.Sort(users)
-			out = append(out, savedPassword{name: i.Name, users: users})
+		if i.Kind == store.CredToken && len(p.users) == 0 {
+			continue
 		}
+		slices.Sort(p.users)
+		out = append(out, p)
 	}
 	return out
+}
+
+// formSavedPasswords are the saved passwords an entry that logs in as user
+// can take as they are: one no entry uses yet, or one whose entries all log
+// in as user.
+func formSavedPasswords(st *store.State, user string) []savedPassword {
+	return slices.DeleteFunc(formSavedAll(st), func(p savedPassword) bool {
+		return slices.ContainsFunc(p.as, func(u string) bool { return u != user })
+	})
 }
 
 // formSavedRows are the login rows for the saved passwords an entry that
@@ -571,15 +582,7 @@ func formSavedRows(st *store.State, user string) []pickRow {
 }
 
 // formHasSaved: a saved password exists that a form could offer.
-func formHasSaved(st *store.State) bool {
-	list, err := vault.List()
-	if err != nil {
-		return false
-	}
-	return slices.ContainsFunc(list, func(i vault.Info) bool {
-		return i.Kind != store.CredKey && i.Name != store.ApprovalSeedName
-	})
-}
+func formHasSaved(st *store.State) bool { return len(formSavedAll(st)) > 0 }
 
 // formSavedName is the saved password a login answer names, or "".
 func formSavedName(v string) string {
