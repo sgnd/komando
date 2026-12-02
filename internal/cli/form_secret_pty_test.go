@@ -401,3 +401,24 @@ func TestScreenEditWithNothingRunsNothing(t *testing.T) {
 		t.Errorf("the typed edit with nothing to change: %+v, want USAGE", e)
 	}
 }
+
+// The protected question shows exactly what will run, and a person who
+// answers no at the terminal is not told to run it again in a terminal.
+func TestProtectedQuestionShowsTheCommand(t *testing.T) {
+	if testing.Short() {
+		t.Skip("starts processes")
+	}
+	invHome(t)
+	mustRun(t, "host", "ssh", "add", "web1", "root@10.0.0.5", "--protected")
+	p := startPTYEnv(t, []string{"TERM=xterm-256color", "SSH_CONNECTION=", "KOMANDO_PTY_AS=person"}, "host", "ssh", "exec", "web1", "--", "uptime")
+	p.answer("Continue? [y/N] ", "n\r")
+	p.exit()
+	s := p.shown()
+	q := s[:strings.Index(s, "Continue? [y/N]")]
+	if !strings.Contains(q, "komando host ssh exec web1 -- uptime") {
+		t.Errorf("the protected question does not show what will run:\n%s", s)
+	}
+	if strings.Contains(strings.ToLower(s), "in a terminal") {
+		t.Errorf("a person at a terminal is told to run it again in a terminal:\n%s", s)
+	}
+}
