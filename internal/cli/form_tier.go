@@ -21,6 +21,31 @@ func screenTier(words []string) string { return screenTierIn(nil, words) }
 // nothing is known of the store). One true sentence, from what the line and
 // the store say; where komando cannot tell, it says so.
 func screenTierIn(st *store.State, words []string) string {
+	text := screenTierOf(st, words)
+	if asks := screenAsksSecret(words); asks != "" {
+		text = strings.TrimSpace(text + " " + asks)
+	}
+	return text
+}
+
+// screenAsksSecret is what a line that asks a person for a secret says it
+// does next: an add or edit with --ask-password or --ask-psk asks for it
+// itself, hidden, at this terminal, once the screen is gone. "" for any
+// other line.
+func screenAsksSecret(words []string) string {
+	for _, w := range screenHead(words) {
+		switch w {
+		case "--ask-password", "--ask-password=true":
+			return "Then it asks for the password, hidden, at this terminal."
+		case "--ask-psk", "--ask-psk=true":
+			return "Then it asks for the pre-shared key, hidden, at this terminal."
+		}
+	}
+	return ""
+}
+
+// screenTierOf is screenTierIn without what is asked next.
+func screenTierOf(st *store.State, words []string) string {
 	if cloud := screenCloudLogin(words); cloud != "" {
 		return cloud
 	}
