@@ -7,9 +7,6 @@ its highlights; the sections below them give the details. Versions follow
 
 ## [Unreleased]
 
-### Fixed
-
-- The agent guard reads a file's identity from a handle to the file, on every system. A file with several names whose identity it cannot read, or cannot compare with every file it protects, is refused for an AI agent.
 ### Changed
 
 - One word for a saved command: **snippet**. The help, the questions, the error texts (`SNIPPET_BUILTIN`, `SNIPPET_CHANGED`, `SNIPPET_EXISTS`, `SNIPPET_NAME_CONFLICT`, `SNIPPET_NOT_FOUND`, `UNKNOWN_VAR`), the glossary and the docs said "recipe" in places. Error codes, JSON fields (`recipes` in `snippet list` and in an export file, `recipe` in an audit record) and exit codes are unchanged.
@@ -26,6 +23,10 @@ its highlights; the sections below them give the details. Versions follow
 
 - The notes of 0.18.0 gave `@revoked` lines in a `known_hosts` file, read by `credential certificate add --from FILE`, as the stand-in for `host ca revoke`. The way works, but the owner recorded the removal as a loss (2026-11-24, "Catat hilang"): `host ca revoke` is gone and no command of its own replaces it.
 - The notes of 0.18.0 gave `credential password rename` as the stand-in for `secret cp`. It moves a saved value to a new name; no command copies one to a second name, and that is a loss.
+
+### Fixed
+
+- The agent guard reads a file's identity from a handle to the file, on every system. A file with several names whose identity it cannot read, or cannot compare with every file it protects, is refused for an AI agent, except in caches that hold no secret and folders this user cannot reach.
 
 ## [0.19.0] - 2026-12-01
 

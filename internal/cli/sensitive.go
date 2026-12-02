@@ -195,7 +195,9 @@ func hardLinkSecret(cl *call, p, home string) string {
 	var unknown error
 	for _, f := range protectedFilesOf(cl, home) {
 		if f.err != nil {
-			if unknown == nil {
+			// a hard link cannot cross devices: only a file on the
+			// device of what the walk did not see may be one of those
+			if unknown == nil && (f.anyDevice || f.id.vol == id.vol) {
 				unknown = f.err
 			}
 			continue
@@ -236,6 +238,10 @@ var (
 	identityOf = func(p string) (fileKey, error) { countRead(); return fileIdentity(p) }
 )
 
+// folderClosed is closedToThisUser; a test puts another answer in its
+// place, as no test can make a folder of another user.
+var folderClosed = closedToThisUser
+
 // protectedWalkLimit is how many entries the walk of the protected
 // folders reads at most.
 var protectedWalkLimit = 20000
@@ -247,6 +253,24 @@ type protectedFile struct {
 	path string
 	id   fileKey
 	err  error
+	// anyDevice: with an error, the device of what was not seen is not
+	// known (id.vol holds it otherwise)
+	anyDevice bool
+}
+
+// walkSkipped are caches in the protected folders that grow without
+// bound and hold no secret: the walk does not compare their files (a hard
+// link to one is no secret), so they neither fill the walk's limit nor
+// cost an open each. They stay protected by path. Exact names under the
+// home, never a pattern. Not here on purpose: ~/.aws/sso/cache and
+// ~/.aws/cli/cache (tokens), ~/.config/gcloud/logs (--log-http writes
+// tokens), ~/.docker/contexts (TLS keys).
+var walkSkipped = []string{
+	".docker/buildx/refs",     // one record per build: names and options
+	".docker/buildx/activity", // when each builder was last used
+	".kube/cache",             // kubectl's discovery and HTTP cache: API lists
+	".azure/cliextensions",    // installed Azure CLI extensions: Python code
+	".config/gcloud/virtenv",  // gcloud's own Python environment
 }
 
 // protectedFiles keeps the files of the protected folders for
@@ -273,7 +297,7 @@ func protectedFilesOf(cl *call, home string) []protectedFile {
 	if files, ok := protectedFiles.byKey[key]; ok {
 		return files
 	}
-	files := walkProtected(dirs)
+	files := walkProtected(home, dirs)
 	if len(protectedFiles.byKey) >= 16 { // homes of tests, not of one run
 		protectedFiles.byKey = nil
 	}
@@ -284,52 +308,120 @@ func protectedFilesOf(cl *call, home string) []protectedFile {
 	return files
 }
 
-// walkProtected lists the files in dirs with their identities, by the
-// names they have there. A link to a file counts as that file, and a link
-// to a folder (a junction on Windows) is walked as one more folder, once,
-// with its names under the link: a hard link to ~/dotfiles/ssh/id is ~/.ssh/id
-// when ~/.ssh/id or ~/.ssh itself is a link to it. What the walk cannot see
-// is a protectedFile with an error: a folder it cannot list, a link it
-// cannot follow, and the rest once it has read protectedWalkLimit entries.
-// A folder or link that is not there holds nothing.
-func walkProtected(dirs []string) []protectedFile {
+// walkProtected lists the files in dirs (the protected folders of home)
+// with their identities, by the names they have there. A link to a file
+// counts as that file, and a link to a folder (a junction on Windows) is
+// walked as one more folder, once, with its names under the link: a hard
+// link to ~/dotfiles/ssh/id is ~/.ssh/id when ~/.ssh/id or ~/.ssh itself is
+// a link to it. A folder link to the home, to a folder above it, or to a
+// folder that holds a protected folder is not followed: those are walked
+// on their own, and the rest of it is no protected place. The caches of
+// walkSkipped are left out.
+//
+// What the walk cannot see is a protectedFile with an error and the
+// device it is on: a folder it cannot list, a link it cannot follow, and
+// the rest once it has read protectedWalkLimit entries. A folder that
+// belongs to another user and gives this user no right to search it is
+// not such a gap: this user could not name a file in it, so could not
+// have linked one. Accepted: a hard link that was made before another
+// user (root, after `sudo docker login`) took the folder over, to a file
+// this user can still read; it needs that order on purpose. A folder or
+// link that is not there holds nothing.
+func walkProtected(home string, dirs []string) []protectedFile {
 	var files []protectedFile
-	unseen := func(q, how string, err error) {
+	gap := func(q string, dev uint64, anyDevice bool, err error) {
+		files = append(files, protectedFile{path: q, id: fileKey{vol: dev}, err: err, anyDevice: anyDevice})
+	}
+	unseen := func(q, how string, dev uint64, err error) {
 		var pe *fs.PathError
 		if errors.As(err, &pe) {
 			err = pe.Err
 		}
-		files = append(files, protectedFile{path: q, err: fmt.Errorf("%s could not be %s (%v)", q, how, err)})
+		gap(q, dev, false, fmt.Errorf("%s could not be %s (%v)", q, how, err))
+	}
+	skip := map[string]bool{}
+	for _, c := range walkSkipped {
+		c = filepath.Join(home, filepath.FromSlash(c))
+		skip[c], skip[realPath(c)] = true, true
+	}
+	// no folder link is followed to these, or to a folder above one
+	bounds := []string{realPath(home)}
+	for _, d := range dirs {
+		bounds = append(bounds, realPath(d))
+	}
+	followed := func(q string) bool {
+		r := realPath(q)
+		for _, b := range bounds {
+			if pathIn(b, r) {
+				return false
+			}
+		}
+		return true
 	}
 	walked := map[fileKey]bool{}
 	roots := slices.Clone(dirs)
+	entries := map[string]int{} // entries of each folder, for the limit's message
 	seen := 0
 	for i := 0; i < len(roots); i++ {
 		d := roots[i]
-		id, err := identityOf(d)
+		root, err := identityOf(d)
 		switch {
 		case errors.Is(err, fs.ErrNotExist):
 			continue
 		case err != nil:
-			unseen(d, "listed", err)
+			var pe *fs.PathError
+			if errors.As(err, &pe) {
+				err = pe.Err
+			}
+			gap(d, 0, true, fmt.Errorf("%s could not be listed (%v)", d, err))
 			continue
-		case walked[id]:
+		case walked[root]:
 			continue
 		}
-		walked[id] = true
+		walked[root] = true
 		full := false
 		// the separator at the end makes the walk follow d when it is a link
 		_ = filepath.WalkDir(d+string(filepath.Separator), func(q string, e fs.DirEntry, err error) error {
 			q = filepath.Clean(q)
 			if err != nil {
-				if !errors.Is(err, fs.ErrNotExist) {
-					unseen(q, "listed", err)
+				if errors.Is(err, fs.ErrNotExist) {
+					return nil
+				}
+				if errors.Is(err, fs.ErrPermission) {
+					countRead()
+					if fi, lerr := os.Lstat(q); lerr == nil && folderClosed(q, fi) {
+						return nil
+					}
+				}
+				unseen(q, "listed", root.vol, err)
+				return nil
+			}
+			if skip[q] {
+				if e.IsDir() {
+					return filepath.SkipDir
 				}
 				return nil
 			}
+			entries[filepath.Dir(q)]++
 			if seen++; seen > protectedWalkLimit {
 				full = true
-				files = append(files, protectedFile{path: q, err: fmt.Errorf("the protected folders hold more than %d entries; the user can clear the caches in them (such as ~/.kube/cache)", protectedWalkLimit)})
+				biggest := q
+				for f, n := range entries {
+					if n > entries[biggest] || n == entries[biggest] && f < biggest {
+						biggest = f
+					}
+				}
+				limit := fmt.Errorf("the protected folders hold more than %d entries, most of them in %s; the user can clear that folder", protectedWalkLimit, biggest)
+				// what is left: the rest of this folder and the folders
+				// not walked yet, each on its own device
+				gap(q, root.vol, false, limit)
+				for _, r := range roots[i+1:] {
+					if k, err := identityOf(r); err == nil {
+						gap(r, k.vol, false, limit)
+					} else if !errors.Is(err, fs.ErrNotExist) {
+						gap(r, 0, true, limit)
+					}
+				}
 				return filepath.SkipAll
 			}
 			t := e.Type()
@@ -343,10 +435,12 @@ func walkProtected(dirs []string) []protectedFile {
 				case errors.Is(err, fs.ErrNotExist):
 					return nil
 				case err != nil:
-					unseen(q, "followed", err)
+					unseen(q, "followed", root.vol, err)
 					return nil
 				case fi.IsDir():
-					roots = append(roots, q)
+					if followed(q) {
+						roots = append(roots, q)
+					}
 					return nil
 				case !fi.Mode().IsRegular():
 					return nil
@@ -356,7 +450,10 @@ func walkProtected(dirs []string) []protectedFile {
 			if errors.Is(err, fs.ErrNotExist) {
 				return nil
 			}
-			files = append(files, protectedFile{q, id, err})
+			if err != nil {
+				id = fileKey{vol: root.vol}
+			}
+			files = append(files, protectedFile{path: q, id: id, err: err})
 			return nil
 		})
 		if full {

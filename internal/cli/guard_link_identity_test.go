@@ -256,3 +256,168 @@ func forgetProtectedFiles(t *testing.T) {
 	clearProtectedFiles()
 	t.Cleanup(clearProtectedFiles)
 }
+
+// A walk that could not see everything refuses only what a link could
+// still be: a file with two or more names on the device of a protected
+// folder it did not see whole. Another device, a folder of another user
+// this user cannot search, and the caches that hold no secret leave an
+// ordinary hard link (pnpm's node_modules, a uv environment) readable.
+// Links in a protected folder are followed once, and a folder link to
+// the home is not followed.
+func TestProtectedWalkMarksOnlyWhatALinkCouldReach(t *testing.T) {
+	closedDir := func(t *testing.T, d string) {
+		t.Helper()
+		if runtime.GOOS == "windows" || os.Geteuid() == 0 {
+			t.Skip("mode 000 keeps no one out here")
+		}
+		if err := os.MkdirAll(d, 0o700); err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { os.Chmod(d, 0o700) })
+		if err := os.Chmod(d, 0); err != nil {
+			t.Fatal(err)
+		}
+	}
+	fill := func(t *testing.T, d string, n int) {
+		t.Helper()
+		for i := range n {
+			writeSecretFile(t, filepath.Join(d, fmt.Sprintf("f%02d", i)))
+		}
+	}
+	lowLimit := func(t *testing.T, n int) {
+		saved := protectedWalkLimit
+		t.Cleanup(func() { protectedWalkLimit = saved })
+		protectedWalkLimit = n
+	}
+	type row struct {
+		name string
+		// set up makes the home; asked is a hard link it returns, with
+		// the code reading it gives and words the refusal holds
+		setUp func(t *testing.T, kh, home, proj string) (asked, code, says string)
+	}
+	ordinary := func(t *testing.T, proj string) string {
+		store := filepath.Join(proj, ".pnpm-store", "index.js")
+		writeSecretFile(t, store)
+		nm := filepath.Join(proj, "node_modules", "pkg", "index.js")
+		if err := os.MkdirAll(filepath.Dir(nm), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		hardLinkOrSkip(t, store, nm)
+		return nm
+	}
+	rows := []row{
+		{"walk cut short, the same device: refused", func(t *testing.T, _, home, proj string) (string, string, string) {
+			lowLimit(t, 10)
+			fill(t, filepath.Join(home, ".komando"), 11)
+			return ordinary(t, proj), "SENSITIVE_FILE", "more than 10 entries"
+		}},
+		{"walk cut short, another device: read", func(t *testing.T, _, home, proj string) (string, string, string) {
+			lowLimit(t, 10)
+			fill(t, filepath.Join(home, ".komando"), 11)
+			nm := ordinary(t, proj)
+			saved := identityOf
+			t.Cleanup(func() { identityOf = saved })
+			identityOf = func(p string) (fileKey, error) {
+				k, err := saved(p)
+				if p == nm {
+					k.vol ^= 1
+				}
+				return k, err
+			}
+			return nm, "", ""
+		}},
+		{"the biggest folder is named", func(t *testing.T, _, home, proj string) (string, string, string) {
+			lowLimit(t, 10)
+			fill(t, filepath.Join(home, ".docker", "plugins-data"), 11)
+			return ordinary(t, proj), "SENSITIVE_FILE", filepath.Join(".docker", "plugins-data")
+		}},
+		{"a folder of another user this user cannot search (sudo docker): read", func(t *testing.T, _, home, proj string) (string, string, string) {
+			writeSecretFile(t, filepath.Join(home, ".docker", "config.json"))
+			closedDir(t, filepath.Join(home, ".docker"))
+			saved := folderClosed
+			t.Cleanup(func() { folderClosed = saved })
+			folderClosed = func(string, os.FileInfo) bool { return true } // as if root owned it
+			return ordinary(t, proj), "", ""
+		}},
+		{"this user's own folder that cannot be listed: refused", func(t *testing.T, _, home, proj string) (string, string, string) {
+			writeSecretFile(t, filepath.Join(home, ".docker", "config.json"))
+			closedDir(t, filepath.Join(home, ".docker"))
+			return ordinary(t, proj), "SENSITIVE_FILE", "could not be listed"
+		}},
+		{"a link to a folder the user cannot search: refused", func(t *testing.T, _, home, proj string) (string, string, string) {
+			closed := filepath.Join(home, "closed")
+			writeSecretFile(t, filepath.Join(closed, "sock"))
+			closedDir(t, closed)
+			symlinkOrSkip(t, filepath.Join(closed, "sock"), filepath.Join(home, ".ssh", "agent.sock"))
+			return ordinary(t, proj), "SENSITIVE_FILE", "could not be followed"
+		}},
+		{"a protected folder that cannot be read: refused", func(t *testing.T, _, home, proj string) (string, string, string) {
+			closed := filepath.Join(home, "closed")
+			closedDir(t, closed)
+			symlinkOrSkip(t, filepath.Join(closed, "gnupg"), filepath.Join(home, ".gnupg"))
+			return ordinary(t, proj), "SENSITIVE_FILE", "could not be listed"
+		}},
+		{"a link loop in a protected folder: walked once", func(t *testing.T, _, home, proj string) (string, string, string) {
+			lowLimit(t, 50)
+			keys := filepath.Join(home, ".ssh", "keys")
+			writeSecretFile(t, filepath.Join(keys, "id_deploy"))
+			symlinkOrSkip(t, keys, filepath.Join(keys, "back"))
+			return ordinary(t, proj), "", ""
+		}},
+		{"a folder link to the home: not followed", func(t *testing.T, _, home, proj string) (string, string, string) {
+			if err := os.MkdirAll(filepath.Join(home, ".kube"), 0o700); err != nil {
+				t.Fatal(err)
+			}
+			symlinkOrSkip(t, home, filepath.Join(home, ".kube", "up"))
+			return ordinary(t, proj), "", ""
+		}},
+	}
+	// the caches that hold no secret are left out by name; a credential
+	// file beside each is still compared
+	for _, c := range []struct{ cache, beside string }{
+		{".docker/buildx/refs", ".docker/config.json"},
+		{".docker/buildx/activity", ".docker/config.json"},
+		{".kube/cache", ".kube/config"},
+		{".azure/cliextensions", ".azure/msal_token_cache.json"},
+		{".config/gcloud/virtenv", ".config/gcloud/credentials.db"},
+	} {
+		rows = append(rows,
+			row{"a full " + c.cache + ": read", func(t *testing.T, _, home, proj string) (string, string, string) {
+				lowLimit(t, 10)
+				fill(t, filepath.Join(home, filepath.FromSlash(c.cache)), 11)
+				return ordinary(t, proj), "", ""
+			}},
+			row{c.beside + " beside a full " + c.cache + ": refused", func(t *testing.T, _, home, proj string) (string, string, string) {
+				lowLimit(t, 10)
+				fill(t, filepath.Join(home, filepath.FromSlash(c.cache)), 11)
+				cred := filepath.Join(home, filepath.FromSlash(c.beside))
+				writeSecretFile(t, cred)
+				link := filepath.Join(proj, "copy.txt")
+				hardLinkOrSkip(t, cred, link)
+				return link, "SENSITIVE_FILE", ""
+			}})
+	}
+	for _, r := range rows {
+		t.Run(r.name, func(t *testing.T) {
+			noAgent(t)
+			kh, home, proj := agentFiles(t)
+			forgetProtectedFiles(t)
+			asked, code, says := r.setUp(t, kh, home, proj)
+			asAgent(t, true, true)
+			_, err := readLocalFile(tcl, asked)
+			got := ""
+			if e := toErr(err); e != nil {
+				got = e.Code
+			}
+			if got != code {
+				t.Fatalf("%s: %q, want %q (%v)", asked, got, code, err)
+			}
+			if says != "" && !strings.Contains(err.Error(), says) {
+				t.Errorf("the refusal does not say %q: %v", says, err)
+			}
+			if d := checkTool(tcl, "Read", map[string]any{"file_path": asked}, home, ""); d.Deny != (code != "") {
+				t.Errorf("guard: deny %t for %s, want %t (%s)", d.Deny, asked, code != "", d.Reason)
+			}
+		})
+	}
+}

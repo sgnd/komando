@@ -166,3 +166,7 @@ func swapExe(tmp, exe string) error {
 // noCoreDumps: Windows writes no core file of its own (a crash dump needs
 // Windows Error Reporting set up for it).
 func noCoreDumps() {}
+
+// closedToThisUser: a Windows folder's owner and rights are an ACL that
+// komando does not read, so no folder counts as closed to this user.
+func closedToThisUser(string, os.FileInfo) bool { return false }

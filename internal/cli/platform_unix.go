@@ -84,3 +84,14 @@ func noCoreDumps() {
 		_ = syscall.Setrlimit(syscall.RLIMIT_CORE, &l)
 	}
 }
+
+// closedToThisUser says whether the folder p, stat'ed as fi, belongs to
+// another user and gives this user no right to search it: this user can
+// name no file in it, so cannot have made a hard link to one.
+func closedToThisUser(p string, fi os.FileInfo) bool {
+	st, ok := fi.Sys().(*syscall.Stat_t)
+	if !ok || int(st.Uid) == os.Getuid() {
+		return false
+	}
+	return syscall.Access(p, 1) != nil // 1: the right to search (X_OK)
+}
