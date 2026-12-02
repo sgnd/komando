@@ -9,6 +9,7 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"github.com/sgnd/komando/internal/interactive"
 	"github.com/sgnd/komando/internal/store"
 )
 
@@ -104,7 +105,13 @@ func promptAddRun(cl *call, st *store.State, sp formSpec, a formAnswers, cmds []
 		return err
 	}
 	if rm := formRemoveCmd(cmds); rm != nil {
-		promptAddResult(cl, rm, cmds[len(cmds)-1], code, checkFailed)
+		// saved: the way back is the menu, not the form, which would refuse
+		// the name now taken; the lines above say what to do next (F6)
+		if saved := promptAddResult(cl, rm, cmds[len(cmds)-1], code, checkFailed); saved {
+			if place, ok := cl.screenLeft.(*interactive.Place); ok {
+				place.Form = nil
+			}
+		}
 	}
 	return fillDone{code: code}
 }
@@ -113,8 +120,9 @@ func promptAddRun(cl *call, st *store.State, sp formSpec, a formAnswers, cmds []
 // own output: whether the name is in the list now (read from the store, not
 // guessed from the exit code), whether the check after the add worked, and,
 // when it did not, what to do next. rm is the remove of the one name the
-// lines added (formRemoveCmd), last the last line that was to run.
-func promptAddResult(cl *call, rm, last []string, code int, checkFailed bool) {
+// lines added (formRemoveCmd), last the last line that was to run. It says
+// whether the name is in the list.
+func promptAddResult(cl *call, rm, last []string, code int, checkFailed bool) bool {
 	path, name := rm[0]+" "+rm[1], rm[3]
 	w := promptW(cl)
 	saved := false
@@ -154,6 +162,7 @@ func promptAddResult(cl *call, rm, last []string, code int, checkFailed bool) {
 	default:
 		fmt.Fprintf(w, "\n%s is in your list; a step after the add stopped. The lines above say why.\n", name)
 	}
+	return saved
 }
 
 // promptAddKind asks what to add when the command offers more than one
