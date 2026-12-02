@@ -669,9 +669,9 @@ func screenLineProblem(cl *call, f *fill, a formAnswers, words []string, whole b
 }
 
 // screenShown is a line as the review shows it and komando prints it:
-// quoted as a person would type it, secrets masked.
+// quoted as a person would type it, the home folder as ~, secrets masked.
 func screenShown(words []string) string {
-	return out.MaskSecrets(pickCommandLine(words))
+	return out.MaskSecrets(pickCommandLineHome(words))
 }
 
 // screenTier says in words what running the line does, from the rule

@@ -3,6 +3,7 @@ package cli
 import (
 	"errors"
 	"fmt"
+	"os"
 	"os/exec"
 	"slices"
 	"strings"
@@ -209,6 +210,39 @@ func pickCommandLine(args []string) string {
 		}
 	}
 	return term.CleanText(strings.Join(words, " "))
+}
+
+// pickCommandLineHome is pickCommandLine for a line shown to a person while
+// it runs: the person's home folder is written as ~ in a path word (`--identity=/Users/me/key`
+// is `--identity=~/key`), which komando reads as the home folder again. Only
+// the picture changes; the words that run are the ones given.
+func pickCommandLineHome(args []string) string {
+	home, err := os.UserHomeDir()
+	if err != nil || len(home) < 2 {
+		return pickCommandLine(args)
+	}
+	words := make([]string, len(args))
+	for i, a := range args {
+		words[i] = pickCommandLine([]string{a})
+		if words[i] == a { // a word that needs no quotes: a path does not
+			words[i] = homeAsTilde(a, home)
+		}
+	}
+	return term.CleanText(strings.Join(words, " "))
+}
+
+// homeAsTilde is w with a leading home folder written as ~, also after the = of an option.
+func homeAsTilde(w, home string) string {
+	if i := strings.Index(w, "="); strings.HasPrefix(w, "--") && i > 0 {
+		return w[:i+1] + homeAsTilde(w[i+1:], home)
+	}
+	if w == home {
+		return "~"
+	}
+	if rest, ok := strings.CutPrefix(w, home+"/"); ok {
+		return "~/" + rest
+	}
+	return w
 }
 
 // pickCommand is a komando command a question runs, on this terminal. It

@@ -33,7 +33,7 @@ func formRunSpec(cl *call, self string, st *store.State, sp formSpec, a formAnsw
 func formRunAll(cl *call, self string, cmds [][]string, after func(imported []string) [][]string) (int, string, error) {
 	for i := 0; i < len(cmds); i++ {
 		c := cmds[i]
-		fmt.Fprintf(cl.out.Err, "$ komando %s\n", pickCommandLine(c))
+		fmt.Fprintf(cl.out.Err, "$ komando %s\n", pickCommandLineHome(c))
 		var buf, got bytes.Buffer
 		imp := c[0] == "import" && after != nil
 		x := pickCommand(cl, self, c)

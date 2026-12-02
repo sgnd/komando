@@ -60,6 +60,11 @@ func TestPTYChild(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+	// a stand-in komando for the commands this one starts (form_pertype_test.go):
+	// set here, not in the environment of this child, or the child itself would be it
+	if log := os.Getenv("KOMANDO_PTY_FAKE_LOG"); log != "" {
+		os.Setenv(fakeKomandoEnv, log)
+	}
 	os.Args = []string{"komando"}
 	if args != "" { // none: komando alone
 		os.Args = append(os.Args, strings.Split(args, "\x1f")...)
