@@ -9,7 +9,6 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"github.com/sgnd/komando/internal/interactive"
 	"github.com/sgnd/komando/internal/store"
 )
 
@@ -108,9 +107,7 @@ func promptAddRun(cl *call, st *store.State, sp formSpec, a formAnswers, cmds []
 		// saved: the way back is the menu, not the form, which would refuse
 		// the name now taken; the lines above say what to do next (F6)
 		if saved := promptAddResult(cl, rm, cmds[len(cmds)-1], code, checkFailed); saved {
-			if place, ok := cl.screenLeft.(*interactive.Place); ok {
-				place.Form = nil
-			}
+			screenBackToMenu(cl)
 		}
 	}
 	return fillDone{code: code}

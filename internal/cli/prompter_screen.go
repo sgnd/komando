@@ -276,6 +276,15 @@ const (
 // the person scrolls back to read them.
 const screenClean = "\x1b[H"
 
+// screenBackToMenu makes the way back after this command the menu, not
+// its form: an add that saved its entry, whose form would refuse the name
+// now taken.
+func screenBackToMenu(cl *call) {
+	if place, ok := cl.screenLeft.(*interactive.Place); ok {
+		place.Form = nil
+	}
+}
+
 // menuReturn, after a command that was started from the menu has ended (its
 // output is on the screen), says so in one line and waits for a key: Enter
 // says the person goes back to the menu (true); Q, Esc, Ctrl-C and a closed
