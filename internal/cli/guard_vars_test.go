@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"slices"
+	"strings"
 	"testing"
 )
 
@@ -601,5 +602,74 @@ func TestGuardDollarQuoteEndHidesNoCommand(t *testing.T) {
 	checkLines(t, home, home, []string{
 		`echo $'\c' ; echo ok ; echo "'"`,
 		`printf '%s\n' $'\cA' > /tmp/out`,
+	}, false)
+}
+
+// guardMarks are the keys of lineVars that no variable has: the guard's
+// own notes on the line.
+var guardMarks = []string{redefinedVar, anyVar, aliasVar, aliasFrom, inUseVar, cdHomeVar}
+
+// A word that is no variable name, in the place where for, select, read,
+// mapfile, printf -v, print -v or getopts take one, sets no variable: the
+// shell refuses such a name, and the guard's own notes on the line keep
+// what they hold.
+func TestLineVarsLearnOnlyVariableNames(t *testing.T) {
+	home := t.TempDir()
+	for _, mark := range guardMarks {
+		for _, words := range [][]string{
+			{"for", mark, "in", "/tmp"},
+			{"select", mark, "in", "/tmp"},
+			{"read", mark},
+			{"read", "-r", mark},
+			{"mapfile", mark},
+			{"readarray", mark},
+			{"printf", "-v", mark, "x"},
+			{"print", "-v", mark, "x"},
+			{"getopts", "ab", mark},
+		} {
+			v := lineVars{}
+			line := strings.Join(words, " ")
+			v.learn(tcl, line, line, len(line), home, home, words)
+			if vals, ok := v[mark]; ok {
+				t.Errorf("%q: sets the guard's note %q to %q", line, mark, vals)
+			}
+		}
+	}
+}
+
+// A loop over a word that is no variable name does not tell the guard
+// which agent settings folders the project holds: with no project known,
+// a folder that holds one stays kept.
+func TestGuardForgedLoopNameKeepsAgentFolders(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	other := filepath.Join(t.TempDir(), "proj")
+	if err := os.MkdirAll(filepath.Join(other, ".claude"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	other = filepath.ToSlash(other) // a shell line reads \ as an escape: name the path with / on Windows too
+	for _, line := range []string{
+		"rm -rf " + other,
+		"for " + inUseVar + " in /tmp; do :; done; rm -rf " + other,
+		"select " + inUseVar + " in /tmp; do break; done; rm -rf " + other,
+	} {
+		if d := checkTool(tcl, "Bash", map[string]any{"command": line}, home, ""); !d.Deny {
+			t.Errorf("%q: want a refusal", line)
+		}
+	}
+}
+
+// read, printf -v and mapfile given NAME[i] set an element of NAME, and
+// element 0 of a plain variable is the variable itself (bash, run on
+// 2026-12-01): the guard no longer knows NAME's value after it.
+func TestGuardElementSetMakesTheVariableUnknown(t *testing.T) {
+	home, repo := shellHome(t)
+	checkLines(t, home, repo, []string{
+		`X=/tmp; printf -v 'X[0]' %s ~; rm -rf "$X/.ssh"`,
+		`X=/tmp; read 'X[0]' <<< ~; rm -rf "$X/.ssh"`,
+		`X=/tmp; read -a 'X[0]' <<< ~; rm -rf "$X/.ssh"`,
+	}, true)
+	checkLines(t, home, repo, []string{
+		`X=/tmp; read 'Y[0]' <<< ~; rm -rf "$X/.ssh"`,
 	}, false)
 }

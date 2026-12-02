@@ -23,7 +23,7 @@ func TestGuardShellCutsAtACommandOutput(t *testing.T) {
 		// a $( outside quotes leaves no open one behind for a later "..."
 		{`echo $(a) "b)c"`, []string{"echo ", "a", ` "b)c"`}, "$)\x00"},
 	} {
-		segs, ends := shellCuts(c.line)
+		segs, ends, _ := shellCuts(c.line)
 		if !slices.Equal(segs, c.segs) || string(ends) != c.ends {
 			t.Errorf("shellCuts(%q) = %q, %q; want %q, %q", c.line, segs, string(ends), c.segs, c.ends)
 		}
@@ -97,13 +97,12 @@ func TestGuardHeredocWordStartsAfterTheOperator(t *testing.T) {
 }
 
 // The program a line runs reads a script with the HOME in front of it (HOME=DIR
-// su -c '...'), not the one the line before set: ~ and a bare cd in the script
-// go to DIR. A shell run with another HOME reads start files there, which
+// flock FILE -c '...'), not the one the line before set: ~ and a bare cd in the
+// script go to DIR. A shell run with another HOME reads start files there, which
 // run code. cd alone goes to that HOME, and a known HOME is a known folder.
 func TestGuardProgramHomeInFrontIsTheScriptsHome(t *testing.T) {
 	home, repo := shellHome(t)
 	checkLines(t, home, repo, []string{
-		`HOME=/tmp su -c 'cd; cat .komando/state.json'`,
 		`HOME=/tmp flock /tmp/l -c 'cd; cat .komando/state.json'`,
 		`HOME=/tmp bash -c 'cd; cat .komando/state.json'`,
 		`HOME=/tmp cd; cat config`,
@@ -170,7 +169,7 @@ func TestGuardProgramWithoutScriptAddsNoOwnText(t *testing.T) {
 	for _, line := range []string{"bash f", "sh -x f", "bash", "eval", "trap"} {
 		words := shellWords(line)
 		own := ownTexts{}
-		if _, d := checkProgram(tcl, words[0], words[1:], words[1:], make([]bool, len(words)), lineVars{}, home, repo, 0, own); d.Deny {
+		if _, d := checkProgram(tcl, words[0], words[1:], words[1:], make([]bool, len(words)), lineVars{}, nil, home, repo, 0, own); d.Deny {
 			t.Errorf("%s: want it allowed, got %q", line, d.Reason)
 		}
 		if len(own) != 0 {

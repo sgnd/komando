@@ -142,8 +142,16 @@ var dirOption = func() map[string]map[string]bool {
 // them (bsdtar -s, GNU -L, -H, -K, -N, -V, -g) does not, so a cluster such
 // as -cLCDIR is read as -C DIR. Worst case a rare cluster is refused that
 // the other tar reads another way: the guard fails closed.
-var clusterValued = map[string]string{"tar": "bfITX", "bsdtar": "bfITX", "gtar": "bfITX",
+var clusterValued = map[string]string{"tar": tarValued, "bsdtar": tarValued, "gtar": tarValued,
 	"make": "fIjlOoWE", "gmake": "fIjlOoWE"}
+
+// tarValued are the letters that take a value in both bsdtar and GNU tar,
+// -C aside (a dirOption); tarOneValued those that take one in only one of
+// them. Every reader of tar's letters uses these two lists.
+const (
+	tarValued    = "bfITX"
+	tarOneValued = "sLHKNVg"
+)
 
 // dirOptionAt reads the word w of base as a dirOption: whether it is one,
 // and the folder it holds when attached (--directory=DIR; -CDIR and a

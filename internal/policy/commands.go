@@ -156,8 +156,11 @@ func isRedirect(op string) bool {
 }
 
 // wrapper says how a program that runs another one reads its own words:
-// options that take a value, and how many plain words come before the
-// command (timeout 30 CMD, chroot DIR CMD).
+// options that take the next word as a value, and how many plain words
+// come before the command (timeout 30 CMD, chroot DIR CMD). xargs' -i, -e
+// and -l and their long forms take a value only in the same word
+// (-i{}, --replace={}). The guard's table of the same wrappers must agree
+// (ValuedOptions, and the guard's test of it).
 type wrapper struct {
 	valued   string // short options with a value, as letters
 	long     []string
@@ -166,13 +169,13 @@ type wrapper struct {
 
 var wrappers = map[string]wrapper{
 	"sudo":     {valued: "ugpCDhrtUTR", long: []string{"--user", "--group", "--prompt", "--close-from", "--chdir", "--host", "--role", "--type", "--other-user", "--command-timeout", "--chroot"}},
-	"doas":     {valued: "uC"},
-	"env":      {valued: "uCS", long: []string{"--unset", "--chdir", "--split-string"}},
+	"doas":     {valued: "uCa"},
+	"env":      {valued: "uCSaPLU", long: []string{"--unset", "--chdir", "--split-string", "--argv0"}},
 	"nice":     {valued: "n", long: []string{"--adjustment"}},
-	"ionice":   {valued: "cnp", long: []string{"--class", "--classdata", "--pid"}},
+	"ionice":   {valued: "cnpPu", long: []string{"--class", "--classdata", "--pid", "--pgid", "--uid"}},
 	"timeout":  {valued: "sk", long: []string{"--signal", "--kill-after"}, operands: 1},
 	"stdbuf":   {valued: "ioe", long: []string{"--input", "--output", "--error"}},
-	"xargs":    {valued: "IiEeLlnPsdaR", long: []string{"--arg-file", "--delimiter", "--max-lines", "--max-args", "--max-procs", "--max-chars", "--replace", "--eof", "--process-slot-var"}},
+	"xargs":    {valued: "IELnPsdaRJS", long: []string{"--arg-file", "--delimiter", "--max-args", "--max-procs", "--max-chars", "--process-slot-var"}},
 	"chroot":   {long: []string{"--userspec", "--groups"}, operands: 1},
 	"flock":    {valued: "wE", long: []string{"--timeout", "--wait", "--conflict-exit-code"}, operands: 1},
 	"nohup":    {},
@@ -438,4 +441,22 @@ func DockerRuns(cmd string) []DockerRun {
 // the shell. One at the very end only ends the last word.
 func loneCR(cmd string) bool {
 	return strings.Count(strings.TrimSuffix(cmd, "\r"), "\r") != strings.Count(cmd, "\r\n")
+}
+
+// ValuedOptions are the options of the wrapper name that take the next
+// word as a value, written as "-u" and "--unset"; nil for a program the
+// policy does not read as a wrapper.
+func ValuedOptions(name string) map[string]bool {
+	w, ok := wrappers[name]
+	if !ok {
+		return nil
+	}
+	out := map[string]bool{}
+	for _, c := range w.valued {
+		out["-"+string(c)] = true
+	}
+	for _, l := range w.long {
+		out[l] = true
+	}
+	return out
 }
