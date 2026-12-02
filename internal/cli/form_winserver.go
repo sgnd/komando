@@ -26,6 +26,20 @@ func serverOSQ() formQ {
 		}}
 }
 
+// serverWinRMPasswordQ asks where the password comes from: typed next,
+// hidden, or one saved before for this user (formSavedRows). It is always
+// asked, as the ssh form always asks how it logs in: WinRM always logs in
+// with a password.
+func serverWinRMPasswordQ() formQ {
+	return formQ{key: "password", label: "Password", ask: "Where does the password come from?",
+		help: "Type it when the command asks, or pick one you saved with komando credential password add.",
+		def:  func(*store.State, formAnswers) string { return "yes" },
+		choices: func(st *store.State, a formAnswers) []pickRow {
+			return append([]pickRow{{label: "I type it next", detail: "hidden; komando keeps it as a saved password", value: "yes"}},
+				formSavedRows(st, a["user"])...)
+		}}
+}
+
 // serverWinRMTLSQ asks how WinRM encrypts: HTTPS with the certificate
 // checked is the default; the other two say what they give up.
 func serverWinRMTLSQ() formQ {
@@ -71,5 +85,8 @@ func serverWinRMBuild(_ *store.State, a formAnswers) [][]string {
 		w += "?" + url.Values{"tls": {a["winrmtls"]}}.Encode()
 	}
 	args := []string{"host", "winrm", "add", a["name"], w, "--ask-password"}
+	if n := formSavedName(a["password"]); n != "" {
+		args = append(args[:len(args)-1], formCredentialFlag(n)...)
+	}
 	return [][]string{formFlags(args, a), {"test", a["name"]}}
 }

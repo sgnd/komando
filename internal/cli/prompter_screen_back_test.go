@@ -36,7 +36,7 @@ func TestMenuReturnAfterACommandFromTheMenu(t *testing.T) {
 		}
 		s.keys = []term.Key{c.key}
 		errBuf.Reset()
-		if got := menuReturn(tcl); got != c.want {
+		if got := menuReturn(tcl, 0); got != c.want {
 			t.Errorf("%s: menuReturn = %v, want %v", name, got, c.want)
 		}
 		if !strings.HasSuffix(errBuf.String(), "Enter back to the menu | Q quit\n") {
@@ -53,7 +53,7 @@ func TestMenuReturnIgnoresOtherKeys(t *testing.T) {
 		t.Fatal(err)
 	}
 	s.keys = []term.Key{runeKey('x'), {Kind: term.KeyUp}, {Kind: term.KeyResize}, {Kind: term.KeyEnter}}
-	if !menuReturn(tcl) {
+	if !menuReturn(tcl, 0) {
 		t.Error("other keys ended the wait")
 	}
 	s.keys = keys(term.KeyEnter, term.KeyEnter, term.KeyEnter, term.KeyEnter)
@@ -61,7 +61,7 @@ func TestMenuReturnIgnoresOtherKeys(t *testing.T) {
 		t.Fatal(err)
 	}
 	s.keys = nil // EOF: the terminal closed
-	if menuReturn(tcl) {
+	if menuReturn(tcl, 0) {
 		t.Error("a closed terminal went back to the menu")
 	}
 }
@@ -72,7 +72,7 @@ func TestMenuReturnNeverForATypedCommandOrALeftMenu(t *testing.T) {
 	s := &screenStub{keys: keys(term.KeyEsc), end: io.EOF}
 	useScreen(t, s)
 	_, _ = interactiveStart(tcl, nil)
-	if tcl.screenLeft != nil || menuReturn(tcl) {
+	if tcl.screenLeft != nil || menuReturn(tcl, 0) {
 		t.Error("leaving the menu with Esc went back to it")
 	}
 	s = &screenStub{keys: keys(term.KeyEnter), end: io.EOF}
@@ -140,7 +140,7 @@ func TestMenuReturnWithoutAPlaceOpensNoScreen(t *testing.T) {
 	s := &screenStub{keys: keys(term.KeyEnter), end: io.EOF}
 	errBuf := useScreen(t, s)
 	tcl.screenLeft = nil
-	if menuReturn(tcl) {
+	if menuReturn(tcl, 0) {
 		t.Error("menuReturn went back to the menu with no place left")
 	}
 	if s.opened != 0 {
@@ -154,13 +154,13 @@ func TestMenuReturnWithoutAPlaceOpensNoScreen(t *testing.T) {
 	}
 	// a place of the wrong kind is none
 	tcl.screenLeft = "somewhere"
-	if menuReturn(tcl) || s.opened != 0 {
+	if menuReturn(tcl, 0) || s.opened != 0 {
 		t.Error("a value that is no place opened the screen or went back")
 	}
 	// no terminal input to read (a pipe): no screen either, though a place is left
 	tcl.screenLeft = &interactive.Place{Open: []string{"host"}}
 	tcl.stdin = eofReader{}
-	if menuReturn(tcl) || s.opened != 0 || errBuf.Len() != 0 {
+	if menuReturn(tcl, 0) || s.opened != 0 || errBuf.Len() != 0 {
 		t.Errorf("a call with no terminal input opened the screen (%d) or printed %q", s.opened, errBuf.String())
 	}
 }

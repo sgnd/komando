@@ -69,10 +69,10 @@ func promptAdd(st *store.State, cmd *cobra.Command) error {
 // on the interactive screen's review and pressed Enter there, which is the
 // yes to Run it?. It ends with fillDone and the exit code (or a cancel).
 func promptAddRun(cl *call, st *store.State, sp formSpec, a formAnswers, cmds [][]string, reviewed bool) error {
-	for _, c := range cmds {
-		fmt.Fprintln(promptW(cl), "$ komando "+screenShown(c))
-	}
-	if !reviewed { // the review showed them
+	if !reviewed { // the review of the screen showed them, and each is printed as it runs
+		for _, c := range cmds {
+			fmt.Fprintln(promptW(cl), "$ komando "+screenShown(c))
+		}
 		for _, n := range formNotes(st, sp, a) {
 			promptProblem(cl, n)
 		}
@@ -99,21 +99,96 @@ func promptAddRun(cl *call, st *store.State, sp formSpec, a formAnswers, cmds []
 			_, _ = pickRunOne(cl, self, formDry(cmds))
 		}
 	}
-	code, reason, err := formRunSpec(cl, self, st, sp, a, cmds)
+	r, err := formRunSpec(cl, self, st, sp, a, cmds)
 	if err != nil {
 		return err
 	}
-	if rm := formRemoveCmd(cmds); code != 0 && reason != "" && rm != nil {
-		path, name := rm[0]+" "+rm[1], rm[3]
-		fmt.Fprintf(promptW(cl), "\n%s did not answer: %s\nIt stays in your list. What next:\n", name, reason)
-		for _, l := range [][2]string{
-			{"komando " + path + " edit " + name, "change how komando reaches it"},
-			{"komando test " + name, "test it again"},
-			{"komando " + rm[0] + " " + rm[1] + " remove " + name, "take it out of your list"}} {
-			fmt.Fprintf(promptW(cl), "  %-*s  %s\n", len("komando "+path+" edit "+name), l[0], l[1])
+	// something kept: the way back is the menu, not the form, which would
+	// refuse the name now taken or store and import again (F6)
+	if kept := promptAddResult(cl, cmds, r); kept {
+		screenBackToMenu(cl)
+	}
+	return fillDone{code: r.code}
+}
+
+// promptAddResult says in words what an add form's lines left, after their
+// own output, and says whether anything is kept. With one name to add
+// (formRemoveCmd): whether it is in the list now (read from the store, not
+// guessed from the exit code), whether the check after the add worked, and,
+// when it did not, what to do next. When the form stopped before its end,
+// also what the lines that ran kept (formKept): a saved password, what an
+// import brought in. "Nothing was saved" only when nothing is.
+func promptAddResult(cl *call, cmds [][]string, r formRan) bool {
+	w := promptW(cl)
+	kept := formKept(r.ok)
+	rm := formRemoveCmd(cmds)
+	if rm == nil {
+		for _, k := range kept {
+			fmt.Fprintf(w, "\n%s\n", k)
+		}
+		return r.code != 0 && len(kept) > 0
+	}
+	path, name, last := rm[0]+" "+rm[1], rm[3], cmds[len(cmds)-1]
+	saved := false
+	if st, err := loadState(); err == nil {
+		switch {
+		case rm[0] == "host":
+			saved = st.Hosts[name] != nil
+		case rm[0] == "vpn":
+			saved = st.Vpns[name] != nil
+		default:
+			saved = st.Conns[name] != nil
 		}
 	}
-	return fillDone{code: code}
+	switch {
+	case !saved && r.code != 0 && len(kept) > 0:
+		fmt.Fprintf(w, "\n%s is not in your list.\n", name)
+		for _, k := range kept {
+			fmt.Fprintln(w, k)
+		}
+		return true
+	case !saved && r.code != 0:
+		fmt.Fprintf(w, "\nNothing was saved: %s is not in your list.\n", name)
+	case !saved:
+	case r.code == 0 && formIsCheck(last) && last[0] == "test":
+		fmt.Fprintf(w, "\nSaved: %s is in your list, and komando logged in to it.\n", name)
+	case r.code == 0 && formIsCheck(last):
+		fmt.Fprintf(w, "\nSaved: %s is in your list, and it is connected.\n", name)
+	case r.code == 0:
+		fmt.Fprintf(w, "\nSaved: %s is in your list.\n", name)
+	case r.check:
+		fmt.Fprintf(w, "\n%s is in your list, but komando could not reach it or log in. The lines above say why. What next:\n", name)
+		next := [][2]string{
+			{"komando " + path + " edit " + name, "change how komando reaches it"},
+			{"komando test " + name, "test it again"},
+			{"komando " + path + " remove " + name, "take it out of your list"}}
+		width := 0
+		for _, l := range next {
+			width = max(width, len(l[0]))
+		}
+		for _, l := range next {
+			fmt.Fprintf(w, "  %-*s  %s\n", width, l[0], l[1])
+		}
+	default:
+		fmt.Fprintf(w, "\n%s is in your list; a step after the add stopped. The lines above say why.\n", name)
+	}
+	return saved
+}
+
+// formKept says, one sentence each, what the lines of a form that ran kept
+// apart from the entry it adds: a password saved before the add (the
+// Tailscale auth key), what an import brought in.
+func formKept(ran [][]string) []string {
+	var kept []string
+	for _, c := range ran {
+		switch {
+		case len(c) == 4 && c[0] == "credential" && c[1] == "password" && c[2] == "add":
+			kept = append(kept, fmt.Sprintf("The password %[1]s is saved in komando's vault: use it again with --credential %[1]s, or take it out with `komando credential password remove %[1]s`.", c[3]))
+		case len(c) > 0 && c[0] == "import":
+			kept = append(kept, "What `komando "+screenShown(c)+"` brought in is kept: `komando list` shows it.")
+		}
+	}
+	return kept
 }
 
 // promptAddKind asks what to add when the command offers more than one

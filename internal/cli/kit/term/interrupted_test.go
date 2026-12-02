@@ -37,3 +37,16 @@ func TestInterruptedFresh(t *testing.T) {
 		t.Errorf("changing one error changed the other: %q", b.TextHint())
 	}
 }
+
+// Ctrl-C at a question (a password, a name) keeps the code, the message, the
+// hint and the exit an agent reads, and says to a person what is known there:
+// the answer was not saved (F18 of the person end-to-end report, 2026-12-02).
+func TestInterruptedAtQuestion(t *testing.T) {
+	e, plain := InterruptedAtQuestion(), Interrupted()
+	if e.Code != plain.Code || e.Message != plain.Message || e.Exit != plain.Exit || e.Hint != plain.Hint {
+		t.Errorf("code, message, hint or exit differ from Interrupted: %+v", e)
+	}
+	if want := "Stopped (Ctrl-C) at the question; the answer was not saved"; e.TextMessage() != want {
+		t.Errorf("text message %q, want %q", e.TextMessage(), want)
+	}
+}

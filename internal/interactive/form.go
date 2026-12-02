@@ -1,6 +1,8 @@
 package interactive
 
 import (
+	"maps"
+	"slices"
 	"strings"
 
 	"github.com/sgnd/komando/internal/cli/kit/term"
@@ -122,6 +124,24 @@ func (f *Form) OpenMore() (Result, Answers) {
 	return f.step(1)
 }
 
+// Place is the form's answers, for FormPlace.
+func (f *Form) place(path []string) *FormPlace {
+	return &FormPlace{Path: slices.Clone(path), Text: maps.Clone(f.text), Taken: maps.Clone(f.taken)}
+}
+
+// load puts the answers of an earlier form back and opens it on its last
+// shown field, as Reopen does from the review.
+func (f *Form) load(p *FormPlace) {
+	f.text, f.taken = maps.Clone(p.Text), maps.Clone(p.Taken)
+	if f.text == nil {
+		f.text = map[string]string{}
+	}
+	if f.taken == nil {
+		f.taken = map[string]string{}
+	}
+	f.Reopen("")
+}
+
 // Text is what is typed into the field being filled.
 func (f *Form) Text() string { return f.text[f.Field().Key] }
 
@@ -129,6 +149,7 @@ func (f *Form) Text() string { return f.text[f.Field().Key] }
 // that have a value.
 func (f *Form) Key(k term.Key) (Result, Answers) {
 	f.notice = ""
+	f.problem = "" // a refusal stays until the next key, then goes; a key that is refused again says so again
 	if f.nothing != nil {
 		return f.nothingKey(k)
 	}
@@ -213,15 +234,15 @@ func (f *Form) textKey(k term.Key) (Result, Answers) {
 			f.help = !f.help
 			return Stay, nil
 		}
-		f.text[key], f.problem = t+string(k.Rune), ""
+		f.text[key], f.help = t+string(k.Rune), false // typing closes the help paragraph
 	case term.KeyPaste:
-		f.text[key], f.problem = t+oneLine(k.Text), ""
+		f.text[key], f.help = t+oneLine(k.Text), false
 	case term.KeyBackspace:
 		if r := []rune(t); len(r) > 0 {
-			f.text[key] = string(r[:len(r)-1])
+			f.text[key], f.help = string(r[:len(r)-1]), false
 		}
 	case term.KeyClear:
-		f.text[key] = ""
+		f.text[key], f.help = "", false
 	case term.KeyUp:
 		if f.leave() {
 			f.back()

@@ -229,6 +229,7 @@ func s3Form(_ *call) formSpec {
 		formWhen(formQ{key: "keyid", label: "Access key ID", ask: "What is the access key ID?", example: "AKIAIOSFODNN7EXAMPLE",
 			help:  "The public half of the key (Backblaze calls it keyID). When the command asks \"Password for\" with the name you gave, paste the secret half; it stays hidden.",
 			check: s3KeyIDProblem}, func(a formAnswers) bool { return a["login"] == "key" }),
+		formWhen(s3SecretQ(), func(a formAnswers) bool { return a["login"] == "key" }),
 		formWhen(formQ{key: "profile", label: "AWS profile", ask: "Which AWS profile?", example: "default",
 			help:  "A profile name from ~/.aws/config. default is the usual AWS login, SSO too.",
 			def:   func(*store.State, formAnswers) string { return "default" },
@@ -259,6 +260,20 @@ func s3RegionQ(key, provider string, optional bool, def, example, help string) f
 		q.def = func(*store.State, formAnswers) string { return def }
 	}
 	return q
+}
+
+// s3SecretQ asks where the secret half of an access key comes from, while
+// a saved password exists: typed next, hidden, or one saved before
+// (formSavedRows, for the key ID it belongs to).
+func s3SecretQ() formQ {
+	return formQ{key: "password", label: "Secret key", ask: "Where does the secret half of the key come from?",
+		help: "Type it when the command asks, or pick one you saved with komando credential password add.",
+		def:  func(*store.State, formAnswers) string { return "yes" },
+		when: formHasSaved,
+		choices: func(st *store.State, a formAnswers) []pickRow {
+			return append([]pickRow{{label: "I type it next", detail: "hidden; komando keeps it as a saved password", value: "yes"}},
+				formSavedRows(st, a["keyid"])...)
+		}}
 }
 
 func s3Logins(_ *store.State, a formAnswers) []pickRow {

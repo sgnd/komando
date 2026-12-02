@@ -5,9 +5,7 @@ import (
 	"cmp"
 	"errors"
 	"fmt"
-	"io"
 	"os/exec"
-	"regexp"
 	"slices"
 	"strings"
 
@@ -20,21 +18,33 @@ import (
 
 // formRunSpec runs the commands the form built for sp, with the spec's own
 // step for what an import returned (protecting a cluster it added).
-func formRunSpec(cl *call, self string, st *store.State, sp formSpec, a formAnswers, cmds [][]string) (int, string, error) {
+func formRunSpec(cl *call, self string, st *store.State, sp formSpec, a formAnswers, cmds [][]string) (formRan, error) {
 	return formRunAll(cl, self, cmds, func(imported []string) [][]string { return formAfter(st, sp, a, imported) })
 }
 
-// formRunAll runs the commands here, each shown first, until one fails:
-// its exit code and, when the one that failed is the check after an add
-// (test, login, vpn KIND start), the last line it printed. An import runs
-// with its result read, not shown as JSON: its text is printed as the import
-// prints it, and after returns the commands to run next for the names it
-// returned (nil: none).
-func formRunAll(cl *call, self string, cmds [][]string, after func(imported []string) [][]string) (int, string, error) {
+// formRan is what formRunAll did: the exit code of the line that stopped it
+// (0 when every line ran), whether that line is the check after an add
+// (test, login, vpn KIND start), and the lines that ran with exit 0, in
+// order: what they made is kept even when a later line failed.
+type formRan struct {
+	code  int
+	check bool
+	ok    [][]string
+}
+
+// formRunAll runs the commands here, each shown first as the review showed
+// it (screenShown), until one fails (formRan). Each runs on the person's terminal, stdin
+// and stderr both, as a typed line does: a command that asks a person (a
+// password with --ask-password, a key to trust, a yes) asks there, hidden
+// where it is a secret. An import runs with its result read, not shown as
+// JSON: its text is printed as the import prints it, and after returns the
+// commands to run next for the names it returned (nil: none).
+func formRunAll(cl *call, self string, cmds [][]string, after func(imported []string) [][]string) (formRan, error) {
+	var r formRan
 	for i := 0; i < len(cmds); i++ {
 		c := cmds[i]
-		fmt.Fprintf(cl.out.Err, "$ komando %s\n", pickCommandLine(c))
-		var buf, got bytes.Buffer
+		fmt.Fprintf(cl.out.Err, "$ komando %s\n", screenShown(c))
+		var got bytes.Buffer
 		imp := c[0] == "import" && after != nil
 		x := pickCommand(cl, self, c)
 		if imp {
@@ -42,8 +52,7 @@ func formRunAll(cl *call, self string, cmds [][]string, after func(imported []st
 			x.Stdout = &got
 		}
 		x.Env = append(x.Env, screenChildEnv(cl)...) // the audit rows of an add from the screen say so
-		x.Stderr = io.MultiWriter(cl.out.Err, &buf)
-		code, err := formExitCode(x.Run())
+		code, err := formExitCode(pickRun(x))
 		if imp {
 			res, e, ok := formImportResult(got.Bytes())
 			switch {
@@ -51,7 +60,8 @@ func formRunAll(cl *call, self string, cmds [][]string, after func(imported []st
 				fmt.Fprintf(cl.out.Err, "%s\n", cmp.Or(strings.TrimSpace(e.Message+" "+e.Hint), e.Code))
 				formSayImportUnread(cl, after)
 				if err == nil && code == 0 {
-					return out.ExitError, "", nil
+					r.code, r.ok = out.ExitError, append(r.ok, c) // it ran: what it brought in stays
+					return r, nil
 				}
 			case ok && res.Action == "added":
 				fmt.Fprint(cl.out.W, res.Text())
@@ -61,29 +71,25 @@ func formRunAll(cl *call, self string, cmds [][]string, after func(imported []st
 				_, _ = cl.out.W.Write(got.Bytes())
 				if err == nil && code == 0 {
 					formSayImportUnread(cl, after)
-					return out.ExitError, "", nil
+					r.code, r.ok = out.ExitError, append(r.ok, c)
+					return r, nil
 				}
 			}
 		}
-		if err != nil || code == 0 {
-			if err != nil {
-				return 0, "", err
-			}
+		if err != nil {
+			return r, err
+		}
+		if code == 0 {
+			r.ok = append(r.ok, c)
 			continue
 		}
 		if left := formUnprotected(cmds[i:]); left != "" {
 			fmt.Fprintln(cl.out.Err, left)
 		}
-		reason := ""
-		if i == len(cmds)-1 && i > 0 && formIsCheck(c) {
-			reason = formLastLine(buf.String())
-			if reason == "" {
-				reason = "komando could not reach it"
-			}
-		}
-		return code, reason, nil
+		r.code, r.check = code, i == len(cmds)-1 && i > 0 && formIsCheck(c)
+		return r, nil
 	}
-	return 0, "", nil
+	return r, nil
 }
 
 // formImportUnread is what the form says when it cannot read what an import
@@ -134,20 +140,6 @@ func formRemoveCmd(cmds [][]string) []string {
 		}
 	}
 	return nil
-}
-
-var formANSI = regexp.MustCompile(`\x1b\[[0-9;]*[A-Za-z]`)
-
-// formLastLine is the last line of text with something in it, without
-// colors.
-func formLastLine(s string) string {
-	lines := strings.Split(formANSI.ReplaceAllString(s, ""), "\n")
-	for i := len(lines) - 1; i >= 0; i-- {
-		if l := strings.TrimSpace(lines[i]); l != "" {
-			return l
-		}
-	}
-	return ""
 }
 
 // formUnprotected names the clusters the protect step has not protected, from

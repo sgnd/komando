@@ -261,7 +261,7 @@ func TestMenuColours(t *testing.T) {
 	if strings.Contains(got[7], "\x1b") {
 		t.Errorf("a row that is not selected is coloured: %q", got[7])
 	}
-	if want := "\u2191\u2193 | Enter open | / search | 1-6 jump | Q quit"; got[len(got)-1] != want {
+	if want := "\u2191\u2193 | Enter open | / search | 1-6 jump | ? help | Esc or Q quit"; got[len(got)-1] != want {
 		t.Errorf("key line %q, want %q", got[len(got)-1], want)
 	}
 	for i, line := range Draw(l, Style{Width: 80}) {
@@ -313,11 +313,11 @@ func TestMenuKeyLine(t *testing.T) {
 	unicodeMarks(t, true)
 	last := func(m *Menu) string { g := Draw(m.List(), Style{Width: 80}); return g[len(g)-1] }
 	m := groupMenu(80, 24)
-	if got, want := last(m), "↑↓ | Enter open | / search | 1-6 jump | Q quit"; got != want {
+	if got, want := last(m), "↑↓ | Enter open | / search | 1-6 jump | ? help | Esc or Q quit"; got != want {
 		t.Errorf("first screen %q, want %q", got, want)
 	}
 	press(m, kEnter)
-	if got, want := last(m), "↑↓ | Enter open | / search | 1-5 jump | Esc back | Q quit"; got != want {
+	if got, want := last(m), "↑↓ | Enter open | / search | 1-5 jump | ? help | Esc back | Q quit"; got != want {
 		t.Errorf("a group %q, want %q", got, want)
 	}
 }

@@ -9,6 +9,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"sync"
 	"syscall"
@@ -34,26 +35,28 @@ func TestPTYChild(t *testing.T) {
 	if !ok {
 		t.Skip("the pty tests run it")
 	}
-	switch os.Getenv("KOMANDO_PTY_AS") {
-	case "person": // whatever TERM and CI the tests run with
-		promptable = func(cl *call, f string) bool { return promptGate(f, cl.isAgent(), "", "xterm") }
-	case "agent": // TestMain took the agent variables away
-		os.Setenv("KOMANDO_AGENT", "1")
-	case "agent-above": // no agent variable, an AI agent among the processes above
-		ancestorAgent = func() string { return "Claude Code" }
-	}
+	ptyAs(os.Getenv("KOMANDO_PTY_AS"))
 	// the interactive mode's switch, on or off, in a
-	// window of 80 by 24: a new pty has no size, a terminal window has one,
-	// and the screen needs at least 60 by 12
+	// window of 80 by 24 (KOMANDO_PTY_COLS: another width): a new pty has no
+	// size, a terminal window has one, and the screen needs at least 60 by 12
 	// The program has the switch on, so a child that is not told "on" has
 	// it off: the other pty tests ask questions on lines, not on the screen.
 	sw := os.Getenv("KOMANDO_PTY_SCREEN")
 	interactiveEnabled = func() bool { return sw == "on" }
 	if sw != "" {
+		cols := 80
+		if c, err := strconv.Atoi(os.Getenv("KOMANDO_PTY_COLS")); err == nil {
+			cols = c
+		}
 		// a child whose input is no terminal (a way-out test) has no window to size
-		if err := unix.IoctlSetWinsize(int(os.Stdin.Fd()), unix.TIOCSWINSZ, &unix.Winsize{Row: 24, Col: 80}); err != nil && !errors.Is(err, unix.ENOTTY) {
+		if err := unix.IoctlSetWinsize(int(os.Stdin.Fd()), unix.TIOCSWINSZ, &unix.Winsize{Row: 24, Col: uint16(cols)}); err != nil && !errors.Is(err, unix.ENOTTY) {
 			t.Fatal(err)
 		}
+	}
+	// a stand-in komando for the commands this one starts (form_pertype_test.go):
+	// set here, not in the environment of this child, or the child itself would be it
+	if log := os.Getenv("KOMANDO_PTY_FAKE_LOG"); log != "" {
+		os.Setenv(fakeKomandoEnv, log)
 	}
 	os.Args = []string{"komando"}
 	if args != "" { // none: komando alone
@@ -75,6 +78,36 @@ func TestPTYChild(t *testing.T) {
 	}
 	_ = os.WriteFile(os.Getenv("KOMANDO_PTY_REPORT"), fmt.Appendf(nil, "%v %d", echo, left), 0o600)
 	os.Exit(code)
+}
+
+// ptyAs makes this process the caller a pty test asked for (KOMANDO_PTY_AS).
+func ptyAs(who string) {
+	switch who {
+	case "person": // whatever TERM and CI the tests run with
+		promptable = func(cl *call, f string) bool { return promptGate(f, cl.isAgent(), "", "xterm") }
+	case "agent": // TestMain took the agent variables away
+		os.Setenv("KOMANDO_AGENT", "1")
+	case "agent-above": // no agent variable, an AI agent among the processes above
+		ancestorAgent = func() string { return "Claude Code" }
+	}
+}
+
+// ptyKomandoEnv makes this test binary komando itself in the commands an add
+// form of a pty test runs (os.Executable is this binary): they run for real,
+// on the same terminal, as they do in the komando program. Without it a
+// form's commands are not run (fakeKomandoChild, or no test reaches them).
+const ptyKomandoEnv = "KOMANDO_PTY_KOMANDO"
+
+// ptyKomandoChild runs komando with this process's words, as the caller the
+// pty test asked for, when the test said so; the pty child itself (started
+// with -test.run) goes on to TestPTYChild.
+func ptyKomandoChild() {
+	if os.Getenv(ptyKomandoEnv) == "" || len(os.Args) < 2 || strings.HasPrefix(os.Args[1], "-test.") {
+		return
+	}
+	ptyAs(os.Getenv("KOMANDO_PTY_AS"))
+	tcl.leave()
+	os.Exit(Execute())
 }
 
 // ptyWait is how long a pty test waits for something komando should do at
@@ -258,6 +291,9 @@ func TestPTYCtrlCAtHiddenPrompt(t *testing.T) {
 	}
 	if strings.Contains(screen, "half-typed") {
 		t.Errorf("the hidden answer showed:\n%s", screen)
+	}
+	if !strings.Contains(screen, "Stopped (Ctrl-C) at the question; the answer was not saved") {
+		t.Errorf("the stop does not say whether the answer was saved:\n%s", screen)
 	}
 	if echo, _ := p.leftTerminal(); !echo {
 		t.Error("echo stayed off after Ctrl-C at a hidden prompt")

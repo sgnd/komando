@@ -9,7 +9,8 @@ tty() { ptyrun "$1" env NO_COLOR=1 TERM=dumb "$K" -o text "${@:2}" | tr -d '\r';
 
 # a change to a protected server: [y/N]
 O=$(tty 'n\n' host ssh exec target -- touch "/tmp/$P1"); RC=$?
-check "person: a protected server asks first" 1 "$(grep -c 'target (protected): this command changes it. Continue? \[y/N\]' <<<"$O")"
+# the question names the server, the exact line that runs and why it asks
+check "person: a protected server asks first" 1 "$(grep -cF "target (protected): about to run \`komando -o text host ssh exec target -- touch /tmp/$P1\`, which can change it. Continue? [y/N]" <<<"$O")"
 check "person: no to a protected server stops (6)" 6 "$RC"
 check "person: no changed nothing" False "$(xhas target "/tmp/$P1")"
 tty 'y\n' host ssh exec target -- touch "/tmp/$P1" >/dev/null

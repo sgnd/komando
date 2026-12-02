@@ -586,6 +586,9 @@ func TestStopLines(t *testing.T) {
 			t.Errorf("%s: the fixed stop line %s is gone", file, line)
 		}
 	}
+	if b, _ := os.ReadFile("kit/term/interrupted.go"); !strings.Contains(string(b), `Say("Stopped (Ctrl-C) at the question; the answer was not saved", "check what it left, then run it again")`) {
+		t.Error(`kit/term/interrupted.go: Ctrl-C at a question a command asks reads "Stopped (Ctrl-C) at the question; the answer was not saved"`)
+	}
 	if b, _ := os.ReadFile("prompter_fill.go"); !strings.Contains(string(b), `Cancel("Stopped. Nothing was run.")`) {
 		t.Error(`prompter_fill.go: Ctrl-C at a question reads "Stopped. Nothing was run."`)
 	}

@@ -177,13 +177,15 @@ func execute(cl *call, ctx context.Context, args []string) int {
 // cancelled, and nothing was changed unless the command already saved
 // something before the question.
 func cancelled(cl *call, oe *out.Error) {
-	if !cl.sess.PersonSaidNo() || oe.Exit != out.ExitPolicy {
-		return
+	if !cl.sess.PersonSaidNo() || oe.Exit != out.ExitPolicy || oe.Cancelled() {
+		return // the first call worded it: the audit row written since is not "before the question"
 	}
 	oe.Message = "cancelled: " + oe.Message + "; nothing was changed"
 	oe.Hint = "run it again to be asked again"
 	if cl.wroteBefore() {
 		oe.Message = strings.TrimSuffix(oe.Message, "; nothing was changed") + "; what this command saved before the question stays"
+		// text mode: the person's own choice, never "run it again in a terminal"
+		oe.Cancel(strings.TrimSuffix(cancelledText(cl), ".") + "; what komando saved before the question stays.")
 		return
 	}
 	oe.Cancel(cancelledText(cl)) // text mode: the person's own choice, not an error
@@ -678,7 +680,7 @@ func printFirstSteps(cmd *cobra.Command, args []string) error {
 		return out.Usage("komando needs a command").WithHint("read `komando guide` (the playbook for agents) or `komando schema` (every command)")
 	}
 	if promptable(cl, outputFlag(cl)) { // a person at a terminal: what komando does, by group
-		_, err := fmt.Fprint(cmd.OutOrStdout(), personHelp())
+		_, err := fmt.Fprint(cmd.OutOrStdout(), personHelpAt(out.WidthOf(cmd.OutOrStdout())))
 		return err
 	}
 	_, err := fmt.Fprint(cmd.OutOrStdout(), firstSteps)
@@ -687,15 +689,32 @@ func printFirstSteps(cmd *cobra.Command, args []string) error {
 
 // personHelp is `komando` alone for a person at a terminal: the commands
 // by what they work on, START first, a few examples, and how to learn more.
-func personHelp() string {
+func personHelp() string { return personHelpAt(0) }
+
+// personHelpAt is personHelp for a window width columns wide: the lists of
+// commands break at spaces, never inside a word. 0 leaves each line whole.
+func personHelpAt(width int) string {
 	var b strings.Builder
-	b.WriteString("komando: one safe command line for " + tagline + "\n\n")
-	if st, err := loadState(); err == nil && len(st.Hosts) == 0 && len(st.Conns) == 0 && len(st.Vpns) == 0 {
-		b.WriteString("Nothing added yet: komando host ssh add  or  komando import ssh-config\n\n")
+	const label = 13 // the width of a heading and its gap; wrapped lines hang under the text
+	line := func(head, text string) {
+		textW := 0
+		if width > 0 {
+			textW = max(width-label, 10)
+		}
+		parts := strings.Split(out.Wrap(text, 0, textW), "\n")
+		for i := 1; i < len(parts); i++ {
+			parts[i] = strings.Repeat(" ", label) + strings.TrimPrefix(parts[i], "  ")
+		}
+		fmt.Fprintf(&b, "%-12s %s\n", head, strings.Join(parts, "\n"))
 	}
-	fmt.Fprintf(&b, "%-12s %s\n", "START", "host ssh add · database postgres add · import ssh-config · list · test TARGET · agent skill install")
+	prose := func(text string) string { return out.Wrap(text, 0, width) }
+	b.WriteString(prose("komando: one safe command line for "+tagline) + "\n\n")
+	if st, err := loadState(); err == nil && len(st.Hosts) == 0 && len(st.Conns) == 0 && len(st.Vpns) == 0 {
+		b.WriteString(prose("Nothing added yet: komando host ssh add  or  komando import ssh-config") + "\n\n")
+	}
+	line("START", "host ssh add · database postgres add · import ssh-config · list · test TARGET · agent skill install")
 	for _, g := range menuGroups { // the same groups, order and commands as --help and the first screen
-		fmt.Fprintf(&b, "%-12s %s\n", strings.ToUpper(g.title), strings.Join(g.words, "  "))
+		line(strings.ToUpper(g.title), strings.Join(g.words, "  "))
 	}
 	b.WriteString(`
 EXAMPLES
@@ -704,9 +723,9 @@ EXAMPLES
   $ komando database postgres query prod-db "select now()"
   $ komando copy ./nginx.conf web1:/etc/nginx/nginx.conf --sudo --dry-run
 
-Leave out an argument at a terminal and komando asks for it.
-LEARN MORE   komando <command> --help · komando guide
 `)
+	b.WriteString(prose("Leave out an argument at a terminal and komando asks for it.") + "\n")
+	line("LEARN MORE", "komando <command> --help · komando guide")
 	return b.String()
 }
 

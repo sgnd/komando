@@ -44,7 +44,7 @@ title: Save a memcached cache under a short name
 title: Change a saved memcached cache (only the flags you pass change)
 - arg0 | Name | Which cache? | A cache from your list. Add one first: komando cache memcached add. |  | choices,check
 - flag:url | --url | New address (URL)? | Like the one you added it with, without the password. Leave empty to keep it. | memcached://cache.internal:11211 | optional,check
-- flag:ask-password | --ask-password | Change the password? | Yes makes the command ask for it, hidden, when it runs. It is saved as a saved password, never on the command line. |  | default,choices
+- flag:ask-password | --ask-password | Change the password? | Yes makes the command ask for it, hidden, when it runs. It is saved as a saved password, never on the command line. |  | optional,choices
 - flag:protected | --protected | Can a mistake on it hurt real users or real data? | Yes means komando asks you before every change there, also changes an AI agent wants to make. No takes that away. |  | optional,choices
 - flag:via | --via | Reach it through which server or VPN? | The name of a server or VPN in your list, when it only answers inside that network. Leave empty to keep how it is reached now. | bastion | optional,free,choices
 - flag:add-group | --add-group | Add it to a group? | A group lets you pick many at once with @name. Leave empty for none. | web | optional,free,choices
@@ -102,7 +102,7 @@ title: Save a redis cache under a short name
 title: Change a saved redis cache (only the flags you pass change)
 - arg0 | Name | Which cache? | A cache from your list. Add one first: komando cache redis add. |  | choices,check
 - flag:url | --url | New address (URL)? | Like the one you added it with, without the password. Leave empty to keep it. | redis://default@10.0.0.7:6379/0 | optional,check
-- flag:ask-password | --ask-password | Change the password? | Yes makes the command ask for it, hidden, when it runs. It is saved as a saved password, never on the command line. |  | default,choices
+- flag:ask-password | --ask-password | Change the password? | Yes makes the command ask for it, hidden, when it runs. It is saved as a saved password, never on the command line. |  | optional,choices
 - flag:protected | --protected | Can a mistake on it hurt real users or real data? | Yes means komando asks you before every change there, also changes an AI agent wants to make. No takes that away. |  | optional,choices
 - flag:via | --via | Reach it through which server or VPN? | The name of a server or VPN in your list, when it only answers inside that network. Leave empty to keep how it is reached now. | bastion | optional,free,choices
 - flag:add-group | --add-group | Add it to a group? | A group lets you pick many at once with @name. Leave empty for none. | web | optional,free,choices
@@ -162,7 +162,7 @@ title: Save a kubernetes cluster under a short name
 title: Change a saved kubernetes cluster (only the flags you pass change)
 - arg0 | Name | Which cluster? | A cluster from your list. Add one first: komando cluster kubernetes add. |  | choices,check
 - flag:url | --url | New address (URL)? | Like the one you added it with, without the password. Leave empty to keep it. | k8s://api.cluster.example:6443 | optional,check
-- flag:ask-password | --ask-password | Change the password? | Yes makes the command ask for it, hidden, when it runs. It is saved as a saved password, never on the command line. |  | default,choices
+- flag:ask-password | --ask-password | Change the password? | Yes makes the command ask for it, hidden, when it runs. It is saved as a saved password, never on the command line. |  | optional,choices
 - flag:protected | --protected | Can a mistake on it hurt real users or real data? | Yes means komando asks you before every change there, also changes an AI agent wants to make. No takes that away. |  | optional,choices
 - flag:via | --via | Reach it through which server or VPN? | The name of a server or VPN in your list, when it only answers inside that network. Leave empty to keep how it is reached now. | bastion | optional,free,choices
 - flag:add-group | --add-group | Add it to a group? | A group lets you pick many at once with @name. Leave empty for none. | web | optional,free,choices
@@ -408,7 +408,7 @@ title: Save a bigquery database under a short name
 title: Change a saved bigquery database (only the flags you pass change)
 - arg0 | Name | Which database? | A database from your list. Add one first: komando database bigquery add. |  | choices,check
 - flag:url | --url | New address (URL)? | Like the one you added it with, without the password. Leave empty to keep it. | bigquery://my-project/shop | optional,check
-- flag:ask-password | --ask-password | Change the password? | Yes makes the command ask for it, hidden, when it runs. It is saved as a saved password, never on the command line. |  | default,choices
+- flag:ask-password | --ask-password | Change the password? | Yes makes the command ask for it, hidden, when it runs. It is saved as a saved password, never on the command line. |  | optional,choices
 - flag:protected | --protected | Can a mistake on it hurt real users or real data? | Yes means komando asks you before every change there, also changes an AI agent wants to make. No takes that away. |  | optional,choices
 - flag:via | --via | Reach it through which server or VPN? | The name of a server or VPN in your list, when it only answers inside that network. Leave empty to keep how it is reached now. | bastion | optional,free,choices
 - flag:add-group | --add-group | Add it to a group? | A group lets you pick many at once with @name. Leave empty for none. | web | optional,free,choices
@@ -474,7 +474,7 @@ title: Save a clickhouse database under a short name
 title: Change a saved clickhouse database (only the flags you pass change)
 - arg0 | Name | Which database? | A database from your list. Add one first: komando database clickhouse add. |  | choices,check
 - flag:url | --url | New address (URL)? | Like the one you added it with, without the password. Leave empty to keep it. | clickhouse://app@10.0.0.10:8123/events | optional,check
-- flag:ask-password | --ask-password | Change the password? | Yes makes the command ask for it, hidden, when it runs. It is saved as a saved password, never on the command line. |  | default,choices
+- flag:ask-password | --ask-password | Change the password? | Yes makes the command ask for it, hidden, when it runs. It is saved as a saved password, never on the command line. |  | optional,choices
 - flag:protected | --protected | Can a mistake on it hurt real users or real data? | Yes means komando asks you before every change there, also changes an AI agent wants to make. No takes that away. |  | optional,choices
 - flag:via | --via | Reach it through which server or VPN? | The name of a server or VPN in your list, when it only answers inside that network. Leave empty to keep how it is reached now. | bastion | optional,free,choices
 - flag:add-group | --add-group | Add it to a group? | A group lets you pick many at once with @name. Leave empty for none. | web | optional,free,choices
@@ -551,7 +551,7 @@ title: Save a mongodb database under a short name
 title: Change a saved mongodb database (only the flags you pass change)
 - arg0 | Name | Which database? | A database from your list. Add one first: komando database mongodb add. |  | choices,check
 - flag:url | --url | New address (URL)? | Like the one you added it with, without the password. Leave empty to keep it. | mongodb://app@db1.internal:27017/shop | optional,check
-- flag:ask-password | --ask-password | Change the password? | Yes makes the command ask for it, hidden, when it runs. It is saved as a saved password, never on the command line. |  | default,choices
+- flag:ask-password | --ask-password | Change the password? | Yes makes the command ask for it, hidden, when it runs. It is saved as a saved password, never on the command line. |  | optional,choices
 - flag:protected | --protected | Can a mistake on it hurt real users or real data? | Yes means komando asks you before every change there, also changes an AI agent wants to make. No takes that away. |  | optional,choices
 - flag:via | --via | Reach it through which server or VPN? | The name of a server or VPN in your list, when it only answers inside that network. Leave empty to keep how it is reached now. | bastion | optional,free,choices
 - flag:add-group | --add-group | Add it to a group? | A group lets you pick many at once with @name. Leave empty for none. | web | optional,free,choices
@@ -618,7 +618,7 @@ title: Copy a MySQL database to a file on this computer (not for agents)
 title: Change a saved mysql database (only the flags you pass change)
 - arg0 | Name | Which database? | A database from your list. Add one first: komando database mysql add. |  | choices,check
 - flag:url | --url | New address (URL)? | Like the one you added it with, without the password. Leave empty to keep it. | mysql://shop@db.internal:3306/shop | optional,check
-- flag:ask-password | --ask-password | Change the password? | Yes makes the command ask for it, hidden, when it runs. It is saved as a saved password, never on the command line. |  | default,choices
+- flag:ask-password | --ask-password | Change the password? | Yes makes the command ask for it, hidden, when it runs. It is saved as a saved password, never on the command line. |  | optional,choices
 - flag:protected | --protected | Can a mistake on it hurt real users or real data? | Yes means komando asks you before every change there, also changes an AI agent wants to make. No takes that away. |  | optional,choices
 - flag:via | --via | Reach it through which server or VPN? | The name of a server or VPN in your list, when it only answers inside that network. Leave empty to keep how it is reached now. | bastion | optional,free,choices
 - flag:add-group | --add-group | Add it to a group? | A group lets you pick many at once with @name. Leave empty for none. | web | optional,free,choices
@@ -701,7 +701,7 @@ title: Save a oracle database under a short name
 title: Change a saved oracle database (only the flags you pass change)
 - arg0 | Name | Which database? | A database from your list. Add one first: komando database oracle add. |  | choices,check
 - flag:url | --url | New address (URL)? | Like the one you added it with, without the password. Leave empty to keep it. | oracle://app@10.0.0.8:1521/ERP | optional,check
-- flag:ask-password | --ask-password | Change the password? | Yes makes the command ask for it, hidden, when it runs. It is saved as a saved password, never on the command line. |  | default,choices
+- flag:ask-password | --ask-password | Change the password? | Yes makes the command ask for it, hidden, when it runs. It is saved as a saved password, never on the command line. |  | optional,choices
 - flag:protected | --protected | Can a mistake on it hurt real users or real data? | Yes means komando asks you before every change there, also changes an AI agent wants to make. No takes that away. |  | optional,choices
 - flag:via | --via | Reach it through which server or VPN? | The name of a server or VPN in your list, when it only answers inside that network. Leave empty to keep how it is reached now. | bastion | optional,free,choices
 - flag:add-group | --add-group | Add it to a group? | A group lets you pick many at once with @name. Leave empty for none. | web | optional,free,choices
@@ -786,7 +786,7 @@ title: Copy a PostgreSQL database to a file on this computer (not for agents)
 title: Change a saved postgres database (only the flags you pass change)
 - arg0 | Name | Which database? | A database from your list. Add one first: komando database postgres add. |  | choices,check
 - flag:url | --url | New address (URL)? | Like the one you added it with, without the password. Leave empty to keep it. | postgres://app@10.0.0.5:5432/shop | optional,check
-- flag:ask-password | --ask-password | Change the password? | Yes makes the command ask for it, hidden, when it runs. It is saved as a saved password, never on the command line. |  | default,choices
+- flag:ask-password | --ask-password | Change the password? | Yes makes the command ask for it, hidden, when it runs. It is saved as a saved password, never on the command line. |  | optional,choices
 - flag:protected | --protected | Can a mistake on it hurt real users or real data? | Yes means komando asks you before every change there, also changes an AI agent wants to make. No takes that away. |  | optional,choices
 - flag:via | --via | Reach it through which server or VPN? | The name of a server or VPN in your list, when it only answers inside that network. Leave empty to keep how it is reached now. | bastion | optional,free,choices
 - flag:add-group | --add-group | Add it to a group? | A group lets you pick many at once with @name. Leave empty for none. | web | optional,free,choices
@@ -868,7 +868,7 @@ title: Save a snowflake database under a short name
 title: Change a saved snowflake database (only the flags you pass change)
 - arg0 | Name | Which database? | A database from your list. Add one first: komando database snowflake add. |  | choices,check
 - flag:url | --url | New address (URL)? | Like the one you added it with, without the password. Leave empty to keep it. | snowflake://app_ro@myorg-acct/ANALYTICS/PUBLIC?warehouse=REPORTING | optional,check
-- flag:ask-password | --ask-password | Change the password? | Yes makes the command ask for it, hidden, when it runs. It is saved as a saved password, never on the command line. |  | default,choices
+- flag:ask-password | --ask-password | Change the password? | Yes makes the command ask for it, hidden, when it runs. It is saved as a saved password, never on the command line. |  | optional,choices
 - flag:protected | --protected | Can a mistake on it hurt real users or real data? | Yes means komando asks you before every change there, also changes an AI agent wants to make. No takes that away. |  | optional,choices
 - flag:via | --via | Reach it through which server or VPN? | The name of a server or VPN in your list, when it only answers inside that network. Leave empty to keep how it is reached now. | bastion | optional,free,choices
 - flag:add-group | --add-group | Add it to a group? | A group lets you pick many at once with @name. Leave empty for none. | web | optional,free,choices
@@ -936,7 +936,7 @@ title: Copy a SQLite database to a file on this computer (not for agents)
 title: Change a saved sqlite database (only the flags you pass change)
 - arg0 | Name | Which database? | A database from your list. Add one first: komando database sqlite add. |  | choices,check
 - flag:url | --url | New address (URL)? | Like the one you added it with, without the password. Leave empty to keep it. | sqlite:///var/lib/app.db | optional,check
-- flag:ask-password | --ask-password | Change the password? | Yes makes the command ask for it, hidden, when it runs. It is saved as a saved password, never on the command line. |  | default,choices
+- flag:ask-password | --ask-password | Change the password? | Yes makes the command ask for it, hidden, when it runs. It is saved as a saved password, never on the command line. |  | optional,choices
 - flag:protected | --protected | Can a mistake on it hurt real users or real data? | Yes means komando asks you before every change there, also changes an AI agent wants to make. No takes that away. |  | optional,choices
 - flag:via | --via | Reach it through which server or VPN? | The name of a server or VPN in your list, when it only answers inside that network. Leave empty to keep how it is reached now. | bastion | optional,free,choices
 - flag:add-group | --add-group | Add it to a group? | A group lets you pick many at once with @name. Leave empty for none. | web | optional,free,choices
@@ -1000,7 +1000,7 @@ title: Save a sqlserver database under a short name
 title: Change a saved sqlserver database (only the flags you pass change)
 - arg0 | Name | Which database? | A database from your list. Add one first: komando database sqlserver add. |  | choices,check
 - flag:url | --url | New address (URL)? | Like the one you added it with, without the password. Leave empty to keep it. | sqlserver://app@db.internal:1433/sales | optional,check
-- flag:ask-password | --ask-password | Change the password? | Yes makes the command ask for it, hidden, when it runs. It is saved as a saved password, never on the command line. |  | default,choices
+- flag:ask-password | --ask-password | Change the password? | Yes makes the command ask for it, hidden, when it runs. It is saved as a saved password, never on the command line. |  | optional,choices
 - flag:protected | --protected | Can a mistake on it hurt real users or real data? | Yes means komando asks you before every change there, also changes an AI agent wants to make. No takes that away. |  | optional,choices
 - flag:via | --via | Reach it through which server or VPN? | The name of a server or VPN in your list, when it only answers inside that network. Leave empty to keep how it is reached now. | bastion | optional,free,choices
 - flag:add-group | --add-group | Add it to a group? | A group lets you pick many at once with @name. Leave empty for none. | web | optional,free,choices
@@ -1127,7 +1127,7 @@ title: Change saved SSH servers (only the flags you pass change)
 - flag:address | --address | What is its new address? | The server's IP address or host name. Leave empty to keep it. | 203.0.113.20 | optional,check
 - flag:user | --user | New login user? | The user name you log in with. Leave empty to keep it. | deploy | optional,check
 - flag:port | --port | New SSH port? | Usually 22. Leave empty to keep it. | 2222 | optional,check
-- flag:ask-password | --ask-password | Change the password? | Yes makes the command ask for it, hidden, when it runs. It is saved as a saved password, never on the command line. |  | default,choices
+- flag:ask-password | --ask-password | Change the password? | Yes makes the command ask for it, hidden, when it runs. It is saved as a saved password, never on the command line. |  | optional,choices
 - flag:key | --key | Log in with which key from komando's key list? | `komando credential key list` shows them. Leave empty to keep how it logs in now. |  | optional,free,choices
 - flag:protected | --protected | Can a mistake on it hurt real users or real data? | Yes means komando asks you before every change there, also changes an AI agent wants to make. No takes that away. |  | optional,choices
 - flag:via | --via | Reach it through which server or VPN? | The name of a server or VPN in your list, when it only answers inside that network. Leave empty to keep how it is reached now. | bastion | optional,free,choices
@@ -1136,7 +1136,7 @@ title: Change saved SSH servers (only the flags you pass change)
 - flag:add-tag | --add-tag | Add these tags |  |  | optional,advanced,check
 - flag:credential | --credential | What it logs in with |  |  | optional,advanced,check
 - flag:env | --env | Env KEY=VALUE exported before every command |  |  | optional,advanced,check
-- flag:forward-agent | --forward-agent | Lend the server your ssh-agent while komando is connected (asks first) |  |  | advanced,default,choices
+- flag:forward-agent | --forward-agent | Lend the server your ssh-agent while komando is connected (asks first) |  |  | optional,advanced,choices
 - flag:identity | --identity | The path of a private key file |  |  | optional,advanced,check
 - flag:label | --label | Label KEY=VALUE |  |  | optional,advanced,check
 - flag:login | --login | How komando logs in, as show names it: ask (a person types the password at every connect; never stored), password (a stored one), key (with --key or --identity) or agent (ssh-agent and ~/.ssh only) |  |  | optional,advanced,check
@@ -1240,7 +1240,7 @@ title: Change saved WinRM servers (only the flags you pass change)
 - flag:address | --address | What is its new address? | The server's IP address or host name. Leave empty to keep it. | 203.0.113.20 | optional,check
 - flag:user | --user | New login user? | The user name you log in with. Leave empty to keep it. | deploy | optional,check
 - flag:port | --port | New WinRM port? | Usually 5986 (HTTPS) or 5985 (HTTP). Leave empty to keep it. | 5986 | optional,check
-- flag:ask-password | --ask-password | Change the password? | Yes makes the command ask for it, hidden, when it runs. It is saved as a saved password, never on the command line. |  | default,choices
+- flag:ask-password | --ask-password | Change the password? | Yes makes the command ask for it, hidden, when it runs. It is saved as a saved password, never on the command line. |  | optional,choices
 - flag:protected | --protected | Can a mistake on it hurt real users or real data? | Yes means komando asks you before every change there, also changes an AI agent wants to make. No takes that away. |  | optional,choices
 - flag:via | --via | Reach it through which server or VPN? | The name of a server or VPN in your list, when it only answers inside that network. Leave empty to keep how it is reached now. | bastion | optional,free,choices
 - flag:add-group | --add-group | Add it to a group? | A group lets you pick many at once with @name. Leave empty for none. | web | optional,free,choices
@@ -1323,7 +1323,7 @@ title: Add a deny rule (a Go regular expression)
 ### komando policy edit
 title: Switch a rule off or on, everywhere or on some servers
 - arg0 | Rule | Which rule? | Its id: `komando policy list` shows them. | docker-prune | check
-- flag:off | --off | Switch the rule off? | Yes: it no longer stops a command, so komando asks you first. No: it is switched on again everywhere. |  | default,choices
+- flag:off | --off | Switch the rule off? | Yes: it no longer stops a command, so komando asks you first. No: it is switched on again everywhere. |  | optional,choices
 - flag:add-server | --add-server | Only on which servers? | Leave empty to switch it off on every server. |  | optional,free,choices,show
 - flag:add-group | --add-group | With --off: only on the servers in these groups as they are now |  |  | optional,advanced,check
 - flag:rm-group | --rm-group | Switch the rule on again on the servers these groups named |  |  | optional,advanced,check
@@ -1370,7 +1370,7 @@ title: Show how far one consumer is behind of a Kafka cluster
 title: Change a saved kafka queue (only the flags you pass change)
 - arg0 | Name | Which queue? | A queue from your list. Add one first: komando queue kafka add. |  | choices,check
 - flag:url | --url | New address (URL)? | Like the one you added it with, without the password. Leave empty to keep it. | kafka://10.0.0.8:9092 | optional,check
-- flag:ask-password | --ask-password | Change the password? | Yes makes the command ask for it, hidden, when it runs. It is saved as a saved password, never on the command line. |  | default,choices
+- flag:ask-password | --ask-password | Change the password? | Yes makes the command ask for it, hidden, when it runs. It is saved as a saved password, never on the command line. |  | optional,choices
 - flag:protected | --protected | Can a mistake on it hurt real users or real data? | Yes means komando asks you before every change there, also changes an AI agent wants to make. No takes that away. |  | optional,choices
 - flag:via | --via | Reach it through which server or VPN? | The name of a server or VPN in your list, when it only answers inside that network. Leave empty to keep how it is reached now. | bastion | optional,free,choices
 - flag:add-group | --add-group | Add it to a group? | A group lets you pick many at once with @name. Leave empty for none. | web | optional,free,choices
@@ -1483,7 +1483,7 @@ title: Show how far one consumer is behind of a NATS server
 title: Change a saved nats queue (only the flags you pass change)
 - arg0 | Name | Which queue? | A queue from your list. Add one first: komando queue nats add. |  | choices,check
 - flag:url | --url | New address (URL)? | Like the one you added it with, without the password. Leave empty to keep it. | nats://app@10.0.0.10:4222 | optional,check
-- flag:ask-password | --ask-password | Change the password? | Yes makes the command ask for it, hidden, when it runs. It is saved as a saved password, never on the command line. |  | default,choices
+- flag:ask-password | --ask-password | Change the password? | Yes makes the command ask for it, hidden, when it runs. It is saved as a saved password, never on the command line. |  | optional,choices
 - flag:protected | --protected | Can a mistake on it hurt real users or real data? | Yes means komando asks you before every change there, also changes an AI agent wants to make. No takes that away. |  | optional,choices
 - flag:via | --via | Reach it through which server or VPN? | The name of a server or VPN in your list, when it only answers inside that network. Leave empty to keep how it is reached now. | bastion | optional,free,choices
 - flag:add-group | --add-group | Add it to a group? | A group lets you pick many at once with @name. Leave empty for none. | web | optional,free,choices
@@ -1586,7 +1586,7 @@ title: List the subscriptions of a Pub/Sub project
 title: Change a saved pubsub queue (only the flags you pass change)
 - arg0 | Name | Which queue? | A queue from your list. Add one first: komando queue pubsub add. |  | choices,check
 - flag:url | --url | New address (URL)? | Like the one you added it with, without the password. Leave empty to keep it. | pubsub://my-project | optional,check
-- flag:ask-password | --ask-password | Change the password? | Yes makes the command ask for it, hidden, when it runs. It is saved as a saved password, never on the command line. |  | default,choices
+- flag:ask-password | --ask-password | Change the password? | Yes makes the command ask for it, hidden, when it runs. It is saved as a saved password, never on the command line. |  | optional,choices
 - flag:protected | --protected | Can a mistake on it hurt real users or real data? | Yes means komando asks you before every change there, also changes an AI agent wants to make. No takes that away. |  | optional,choices
 - flag:via | --via | Reach it through which server or VPN? | The name of a server or VPN in your list, when it only answers inside that network. Leave empty to keep how it is reached now. | bastion | optional,free,choices
 - flag:add-group | --add-group | Add it to a group? | A group lets you pick many at once with @name. Leave empty for none. | web | optional,free,choices
@@ -1683,7 +1683,7 @@ title: Save a rabbitmq queue under a short name
 title: Change a saved rabbitmq queue (only the flags you pass change)
 - arg0 | Name | Which queue? | A queue from your list. Add one first: komando queue rabbitmq add. |  | choices,check
 - flag:url | --url | New address (URL)? | Like the one you added it with, without the password. Leave empty to keep it. | amqps://app@10.0.0.9/ | optional,check
-- flag:ask-password | --ask-password | Change the password? | Yes makes the command ask for it, hidden, when it runs. It is saved as a saved password, never on the command line. |  | default,choices
+- flag:ask-password | --ask-password | Change the password? | Yes makes the command ask for it, hidden, when it runs. It is saved as a saved password, never on the command line. |  | optional,choices
 - flag:protected | --protected | Can a mistake on it hurt real users or real data? | Yes means komando asks you before every change there, also changes an AI agent wants to make. No takes that away. |  | optional,choices
 - flag:via | --via | Reach it through which server or VPN? | The name of a server or VPN in your list, when it only answers inside that network. Leave empty to keep how it is reached now. | bastion | optional,free,choices
 - flag:add-group | --add-group | Add it to a group? | A group lets you pick many at once with @name. Leave empty for none. | web | optional,free,choices
@@ -1780,7 +1780,7 @@ title: Save a sqs queue under a short name
 title: Change a saved sqs queue (only the flags you pass change)
 - arg0 | Name | Which queue? | A queue from your list. Add one first: komando queue sqs add. |  | choices,check
 - flag:url | --url | New address (URL)? | Like the one you added it with, without the password. Leave empty to keep it. | sqs://eu-west-1 | optional,check
-- flag:ask-password | --ask-password | Change the password? | Yes makes the command ask for it, hidden, when it runs. It is saved as a saved password, never on the command line. |  | default,choices
+- flag:ask-password | --ask-password | Change the password? | Yes makes the command ask for it, hidden, when it runs. It is saved as a saved password, never on the command line. |  | optional,choices
 - flag:protected | --protected | Can a mistake on it hurt real users or real data? | Yes means komando asks you before every change there, also changes an AI agent wants to make. No takes that away. |  | optional,choices
 - flag:via | --via | Reach it through which server or VPN? | The name of a server or VPN in your list, when it only answers inside that network. Leave empty to keep how it is reached now. | bastion | optional,free,choices
 - flag:add-group | --add-group | Add it to a group? | A group lets you pick many at once with @name. Leave empty for none. | web | optional,free,choices
@@ -1879,7 +1879,7 @@ title: Save a oci registry under a short name
 title: Change a saved oci registry (only the flags you pass change)
 - arg0 | Name | Which registry? | A registry from your list. Add one first: komando registry oci add. |  | choices,check
 - flag:url | --url | New address (URL)? | Like the one you added it with, without the password. Leave empty to keep it. | registry://myuser@ghcr.io | optional,check
-- flag:ask-password | --ask-password | Change the password? | Yes makes the command ask for it, hidden, when it runs. It is saved as a saved password, never on the command line. |  | default,choices
+- flag:ask-password | --ask-password | Change the password? | Yes makes the command ask for it, hidden, when it runs. It is saved as a saved password, never on the command line. |  | optional,choices
 - flag:protected | --protected | Can a mistake on it hurt real users or real data? | Yes means komando asks you before every change there, also changes an AI agent wants to make. No takes that away. |  | optional,choices
 - flag:via | --via | Reach it through which server or VPN? | The name of a server or VPN in your list, when it only answers inside that network. Leave empty to keep how it is reached now. | bastion | optional,free,choices
 - flag:add-group | --add-group | Add it to a group? | A group lets you pick many at once with @name. Leave empty for none. | web | optional,free,choices
@@ -2004,7 +2004,7 @@ title: Save a azblob storage under a short name
 title: Change a saved azblob storage (only the flags you pass change)
 - arg0 | Name | Which storage? | A storage from your list. Add one first: komando storage azblob add. |  | choices,check
 - flag:url | --url | New address (URL)? | Like the one you added it with, without the password. Leave empty to keep it. | azblob://ACCOUNT@my-container/backups | optional,check
-- flag:ask-password | --ask-password | Change the password? | Yes makes the command ask for it, hidden, when it runs. It is saved as a saved password, never on the command line. |  | default,choices
+- flag:ask-password | --ask-password | Change the password? | Yes makes the command ask for it, hidden, when it runs. It is saved as a saved password, never on the command line. |  | optional,choices
 - flag:protected | --protected | Can a mistake on it hurt real users or real data? | Yes means komando asks you before every change there, also changes an AI agent wants to make. No takes that away. |  | optional,choices
 - flag:via | --via | Reach it through which server or VPN? | The name of a server or VPN in your list, when it only answers inside that network. Leave empty to keep how it is reached now. | bastion | optional,free,choices
 - flag:add-group | --add-group | Add it to a group? | A group lets you pick many at once with @name. Leave empty for none. | web | optional,free,choices
@@ -2095,7 +2095,7 @@ title: Save a ftp storage under a short name
 title: Change a saved ftp storage (only the flags you pass change)
 - arg0 | Name | Which storage? | A storage from your list. Add one first: komando storage ftp add. |  | choices,check
 - flag:url | --url | New address (URL)? | Like the one you added it with, without the password. Leave empty to keep it. | ftps://deploy@files.example.com/public_html | optional,check
-- flag:ask-password | --ask-password | Change the password? | Yes makes the command ask for it, hidden, when it runs. It is saved as a saved password, never on the command line. |  | default,choices
+- flag:ask-password | --ask-password | Change the password? | Yes makes the command ask for it, hidden, when it runs. It is saved as a saved password, never on the command line. |  | optional,choices
 - flag:protected | --protected | Can a mistake on it hurt real users or real data? | Yes means komando asks you before every change there, also changes an AI agent wants to make. No takes that away. |  | optional,choices
 - flag:via | --via | Reach it through which server or VPN? | The name of a server or VPN in your list, when it only answers inside that network. Leave empty to keep how it is reached now. | bastion | optional,free,choices
 - flag:add-group | --add-group | Add it to a group? | A group lets you pick many at once with @name. Leave empty for none. | web | optional,free,choices
@@ -2180,7 +2180,7 @@ title: Save a gcs storage under a short name
 title: Change a saved gcs storage (only the flags you pass change)
 - arg0 | Name | Which storage? | A storage from your list. Add one first: komando storage gcs add. |  | choices,check
 - flag:url | --url | New address (URL)? | Like the one you added it with, without the password. Leave empty to keep it. | gs://my-bucket/backups | optional,check
-- flag:ask-password | --ask-password | Change the password? | Yes makes the command ask for it, hidden, when it runs. It is saved as a saved password, never on the command line. |  | default,choices
+- flag:ask-password | --ask-password | Change the password? | Yes makes the command ask for it, hidden, when it runs. It is saved as a saved password, never on the command line. |  | optional,choices
 - flag:protected | --protected | Can a mistake on it hurt real users or real data? | Yes means komando asks you before every change there, also changes an AI agent wants to make. No takes that away. |  | optional,choices
 - flag:via | --via | Reach it through which server or VPN? | The name of a server or VPN in your list, when it only answers inside that network. Leave empty to keep how it is reached now. | bastion | optional,free,choices
 - flag:add-group | --add-group | Add it to a group? | A group lets you pick many at once with @name. Leave empty for none. | web | optional,free,choices
@@ -2271,7 +2271,7 @@ title: Save a s3 storage under a short name
 title: Change a saved s3 storage (only the flags you pass change)
 - arg0 | Name | Which storage? | A storage from your list. Add one first: komando storage s3 add. |  | choices,check
 - flag:url | --url | New address (URL)? | Like the one you added it with, without the password. Leave empty to keep it. | s3://ACCESS_KEY_ID@my-bucket/backups?region=us-east-1 | optional,check
-- flag:ask-password | --ask-password | Change the password? | Yes makes the command ask for it, hidden, when it runs. It is saved as a saved password, never on the command line. |  | default,choices
+- flag:ask-password | --ask-password | Change the password? | Yes makes the command ask for it, hidden, when it runs. It is saved as a saved password, never on the command line. |  | optional,choices
 - flag:protected | --protected | Can a mistake on it hurt real users or real data? | Yes means komando asks you before every change there, also changes an AI agent wants to make. No takes that away. |  | optional,choices
 - flag:via | --via | Reach it through which server or VPN? | The name of a server or VPN in your list, when it only answers inside that network. Leave empty to keep how it is reached now. | bastion | optional,free,choices
 - flag:add-group | --add-group | Add it to a group? | A group lets you pick many at once with @name. Leave empty for none. | web | optional,free,choices
@@ -2364,7 +2364,7 @@ title: Save a sftp storage under a short name
 title: Change a saved sftp storage (only the flags you pass change)
 - arg0 | Name | Which storage? | A storage from your list. Add one first: komando storage sftp add. |  | choices,check
 - flag:url | --url | New address (URL)? | Like the one you added it with, without the password. Leave empty to keep it. | sftp://deploy@files.example.com/uploads | optional,check
-- flag:ask-password | --ask-password | Change the password? | Yes makes the command ask for it, hidden, when it runs. It is saved as a saved password, never on the command line. |  | default,choices
+- flag:ask-password | --ask-password | Change the password? | Yes makes the command ask for it, hidden, when it runs. It is saved as a saved password, never on the command line. |  | optional,choices
 - flag:protected | --protected | Can a mistake on it hurt real users or real data? | Yes means komando asks you before every change there, also changes an AI agent wants to make. No takes that away. |  | optional,choices
 - flag:via | --via | Reach it through which server or VPN? | The name of a server or VPN in your list, when it only answers inside that network. Leave empty to keep how it is reached now. | bastion | optional,free,choices
 - flag:add-group | --add-group | Add it to a group? | A group lets you pick many at once with @name. Leave empty for none. | web | optional,free,choices
@@ -2450,7 +2450,7 @@ title: Save a smb storage under a short name
 title: Change a saved smb storage (only the flags you pass change)
 - arg0 | Name | Which storage? | A storage from your list. Add one first: komando storage smb add. |  | choices,check
 - flag:url | --url | New address (URL)? | Like the one you added it with, without the password. Leave empty to keep it. | smb://alice@fileserver.corp.lan/team/reports | optional,check
-- flag:ask-password | --ask-password | Change the password? | Yes makes the command ask for it, hidden, when it runs. It is saved as a saved password, never on the command line. |  | default,choices
+- flag:ask-password | --ask-password | Change the password? | Yes makes the command ask for it, hidden, when it runs. It is saved as a saved password, never on the command line. |  | optional,choices
 - flag:protected | --protected | Can a mistake on it hurt real users or real data? | Yes means komando asks you before every change there, also changes an AI agent wants to make. No takes that away. |  | optional,choices
 - flag:via | --via | Reach it through which server or VPN? | The name of a server or VPN in your list, when it only answers inside that network. Leave empty to keep how it is reached now. | bastion | optional,free,choices
 - flag:add-group | --add-group | Add it to a group? | A group lets you pick many at once with @name. Leave empty for none. | web | optional,free,choices
@@ -2535,7 +2535,7 @@ title: Save a webdav storage under a short name
 title: Change a saved webdav storage (only the flags you pass change)
 - arg0 | Name | Which storage? | A storage from your list. Add one first: komando storage webdav add. |  | choices,check
 - flag:url | --url | New address (URL)? | Like the one you added it with, without the password. Leave empty to keep it. | webdavs://alice@cloud.example.com/remote.php/dav/files/alice | optional,check
-- flag:ask-password | --ask-password | Change the password? | Yes makes the command ask for it, hidden, when it runs. It is saved as a saved password, never on the command line. |  | default,choices
+- flag:ask-password | --ask-password | Change the password? | Yes makes the command ask for it, hidden, when it runs. It is saved as a saved password, never on the command line. |  | optional,choices
 - flag:protected | --protected | Can a mistake on it hurt real users or real data? | Yes means komando asks you before every change there, also changes an AI agent wants to make. No takes that away. |  | optional,choices
 - flag:via | --via | Reach it through which server or VPN? | The name of a server or VPN in your list, when it only answers inside that network. Leave empty to keep how it is reached now. | bastion | optional,free,choices
 - flag:add-group | --add-group | Add it to a group? | A group lets you pick many at once with @name. Leave empty for none. | web | optional,free,choices
@@ -2638,9 +2638,9 @@ title: Change saved Cisco AnyConnect VPNs (only the flags you give)
 - flag:add-group | --add-group | Put it in these groups |  |  | optional,advanced,check
 - flag:add-tag | --add-tag | Add these tags |  |  | optional,advanced,check
 - flag:label | --label | Label KEY=VALUE |  |  | optional,advanced,check
-- flag:mfa | --mfa | A person answers the second factor at each connect |  |  | advanced,default,choices
+- flag:mfa | --mfa | A person answers the second factor at each connect |  |  | optional,advanced,choices
 - flag:portal | --portal | The VPN server or portal |  |  | optional,advanced,check
-- flag:protected | --protected | Changes need a person's yes |  |  | advanced,default,choices
+- flag:protected | --protected | Changes need a person's yes |  |  | optional,advanced,choices
 - flag:rm-group | --rm-group | Take it out of these groups |  |  | optional,advanced,check
 - flag:rm-tag | --rm-tag | Remove these tags |  |  | optional,advanced,check
 - flag:unset | --unset | Clear these settings: check, user, credential, notes |  |  | optional,advanced,check
@@ -2699,9 +2699,9 @@ title: Change saved F5 BIG-IP VPNs (only the flags you give)
 - flag:add-group | --add-group | Put it in these groups |  |  | optional,advanced,check
 - flag:add-tag | --add-tag | Add these tags |  |  | optional,advanced,check
 - flag:label | --label | Label KEY=VALUE |  |  | optional,advanced,check
-- flag:mfa | --mfa | A person answers the second factor at each connect |  |  | advanced,default,choices
+- flag:mfa | --mfa | A person answers the second factor at each connect |  |  | optional,advanced,choices
 - flag:portal | --portal | The VPN server or portal |  |  | optional,advanced,check
-- flag:protected | --protected | Changes need a person's yes |  |  | advanced,default,choices
+- flag:protected | --protected | Changes need a person's yes |  |  | optional,advanced,choices
 - flag:rm-group | --rm-group | Take it out of these groups |  |  | optional,advanced,check
 - flag:rm-tag | --rm-tag | Remove these tags |  |  | optional,advanced,check
 - flag:unset | --unset | Clear these settings: check, user, credential, notes |  |  | optional,advanced,check
@@ -2760,9 +2760,9 @@ title: Change saved Fortinet VPNs (only the flags you give)
 - flag:add-group | --add-group | Put it in these groups |  |  | optional,advanced,check
 - flag:add-tag | --add-tag | Add these tags |  |  | optional,advanced,check
 - flag:label | --label | Label KEY=VALUE |  |  | optional,advanced,check
-- flag:mfa | --mfa | A person answers the second factor at each connect |  |  | advanced,default,choices
+- flag:mfa | --mfa | A person answers the second factor at each connect |  |  | optional,advanced,choices
 - flag:portal | --portal | The VPN server or portal |  |  | optional,advanced,check
-- flag:protected | --protected | Changes need a person's yes |  |  | advanced,default,choices
+- flag:protected | --protected | Changes need a person's yes |  |  | optional,advanced,choices
 - flag:rm-group | --rm-group | Take it out of these groups |  |  | optional,advanced,check
 - flag:rm-tag | --rm-tag | Remove these tags |  |  | optional,advanced,check
 - flag:unset | --unset | Clear these settings: check, user, credential, notes |  |  | optional,advanced,check
@@ -2821,9 +2821,9 @@ title: Change saved GlobalProtect VPNs (only the flags you give)
 - flag:add-group | --add-group | Put it in these groups |  |  | optional,advanced,check
 - flag:add-tag | --add-tag | Add these tags |  |  | optional,advanced,check
 - flag:label | --label | Label KEY=VALUE |  |  | optional,advanced,check
-- flag:mfa | --mfa | A person answers the second factor at each connect |  |  | advanced,default,choices
+- flag:mfa | --mfa | A person answers the second factor at each connect |  |  | optional,advanced,choices
 - flag:portal | --portal | The VPN server or portal |  |  | optional,advanced,check
-- flag:protected | --protected | Changes need a person's yes |  |  | advanced,default,choices
+- flag:protected | --protected | Changes need a person's yes |  |  | optional,advanced,choices
 - flag:rm-group | --rm-group | Take it out of these groups |  |  | optional,advanced,check
 - flag:rm-tag | --rm-tag | Remove these tags |  |  | optional,advanced,check
 - flag:unset | --unset | Clear these settings: check, user, credential, notes |  |  | optional,advanced,check
@@ -2889,8 +2889,8 @@ title: Change saved IKEv2 VPNs (only the flags you give)
 - flag:ca | --ca | The CA certificate (PEM) that signed the server's certificate, if not a public one |  |  | optional,advanced,check
 - flag:id | --id | Your identity (default: --user) |  |  | optional,advanced,check
 - flag:label | --label | Label KEY=VALUE |  |  | optional,advanced,check
-- flag:mfa | --mfa | A person answers the second factor at each connect |  |  | advanced,default,choices
-- flag:protected | --protected | Changes need a person's yes |  |  | advanced,default,choices
+- flag:mfa | --mfa | A person answers the second factor at each connect |  |  | optional,advanced,choices
+- flag:protected | --protected | Changes need a person's yes |  |  | optional,advanced,choices
 - flag:psk-credential | --psk-credential | The credential holding the pre-shared key |  |  | optional,advanced,check
 - flag:remote-id | --remote-id | The server's identity, if not its --server name |  |  | optional,advanced,check
 - flag:rm-group | --rm-group | Take it out of these groups |  |  | optional,advanced,check
@@ -2957,9 +2957,9 @@ title: Change saved Cisco IPsec VPNs (only the flags you give)
 - flag:add-tag | --add-tag | Add these tags |  |  | optional,advanced,check
 - flag:id | --id | The group name |  |  | optional,advanced,check
 - flag:label | --label | Label KEY=VALUE |  |  | optional,advanced,check
-- flag:legacy-crypto | --legacy-crypto | Also offer 3DES and DH groups 2 and 5, for old servers (weak; needs a person's yes) |  |  | advanced,default,choices
-- flag:mfa | --mfa | A person answers the second factor at each connect |  |  | advanced,default,choices
-- flag:protected | --protected | Changes need a person's yes |  |  | advanced,default,choices
+- flag:legacy-crypto | --legacy-crypto | Also offer 3DES and DH groups 2 and 5, for old servers (weak; needs a person's yes) |  |  | optional,advanced,choices
+- flag:mfa | --mfa | A person answers the second factor at each connect |  |  | optional,advanced,choices
+- flag:protected | --protected | Changes need a person's yes |  |  | optional,advanced,choices
 - flag:psk-credential | --psk-credential | The credential holding the pre-shared key (the group password) |  |  | optional,advanced,check
 - flag:rm-group | --rm-group | Take it out of these groups |  |  | optional,advanced,check
 - flag:rm-tag | --rm-tag | Remove these tags |  |  | optional,advanced,check
@@ -3023,11 +3023,11 @@ title: Change saved L2TP/IPsec VPNs (only the flags you give)
 - flag:notes | --notes | Notes about this VPN? | Anything to remember. Leave empty to keep them. | office in Jakarta, ask Budi for access | optional,check
 - flag:add-group | --add-group | Put it in these groups |  |  | optional,advanced,check
 - flag:add-tag | --add-tag | Add these tags |  |  | optional,advanced,check
-- flag:allow-pap | --allow-pap | Let the server pick a login that does not prove it is the server: PAP, CHAP-MD5 or none (needs a person's yes) |  |  | advanced,default,choices
+- flag:allow-pap | --allow-pap | Let the server pick a login that does not prove it is the server: PAP, CHAP-MD5 or none (needs a person's yes) |  |  | optional,advanced,choices
 - flag:label | --label | Label KEY=VALUE |  |  | optional,advanced,check
-- flag:legacy-crypto | --legacy-crypto | Also offer 3DES and DH groups 2 and 5, for old servers (weak; needs a person's yes) |  |  | advanced,default,choices
-- flag:mfa | --mfa | A person answers the second factor at each connect |  |  | advanced,default,choices
-- flag:protected | --protected | Changes need a person's yes |  |  | advanced,default,choices
+- flag:legacy-crypto | --legacy-crypto | Also offer 3DES and DH groups 2 and 5, for old servers (weak; needs a person's yes) |  |  | optional,advanced,choices
+- flag:mfa | --mfa | A person answers the second factor at each connect |  |  | optional,advanced,choices
+- flag:protected | --protected | Changes need a person's yes |  |  | optional,advanced,choices
 - flag:psk-credential | --psk-credential | The credential holding the pre-shared key |  |  | optional,advanced,check
 - flag:rm-group | --rm-group | Take it out of these groups |  |  | optional,advanced,check
 - flag:rm-tag | --rm-tag | Remove these tags |  |  | optional,advanced,check
@@ -3088,8 +3088,8 @@ title: Change saved OpenVPN profiles (only the flags you give)
 - flag:add-group | --add-group | Put it in these groups |  |  | optional,advanced,check
 - flag:add-tag | --add-tag | Add these tags |  |  | optional,advanced,check
 - flag:label | --label | Label KEY=VALUE |  |  | optional,advanced,check
-- flag:mfa | --mfa | A person answers the second factor at each connect |  |  | advanced,default,choices
-- flag:protected | --protected | Changes need a person's yes |  |  | advanced,default,choices
+- flag:mfa | --mfa | A person answers the second factor at each connect |  |  | optional,advanced,choices
+- flag:protected | --protected | Changes need a person's yes |  |  | optional,advanced,choices
 - flag:rm-group | --rm-group | Take it out of these groups |  |  | optional,advanced,check
 - flag:rm-tag | --rm-tag | Remove these tags |  |  | optional,advanced,check
 - flag:unset | --unset | Clear these settings: check, user, credential, notes |  |  | optional,advanced,check
@@ -3148,8 +3148,8 @@ title: Change saved HTTP proxies (only the flags you give)
 - flag:add-group | --add-group | Put it in these groups |  |  | optional,advanced,check
 - flag:add-tag | --add-tag | Add these tags |  |  | optional,advanced,check
 - flag:label | --label | Label KEY=VALUE |  |  | optional,advanced,check
-- flag:mfa | --mfa | A person answers the second factor at each connect |  |  | advanced,default,choices
-- flag:protected | --protected | Changes need a person's yes |  |  | advanced,default,choices
+- flag:mfa | --mfa | A person answers the second factor at each connect |  |  | optional,advanced,choices
+- flag:protected | --protected | Changes need a person's yes |  |  | optional,advanced,choices
 - flag:proxy-address | --proxy-address | Host:port of the proxy; an HTTP proxy also takes http(s)://host:port |  |  | optional,advanced,check
 - flag:rm-group | --rm-group | Take it out of these groups |  |  | optional,advanced,check
 - flag:rm-tag | --rm-tag | Remove these tags |  |  | optional,advanced,check
@@ -3209,9 +3209,9 @@ title: Change saved Pulse Secure or Ivanti VPNs (only the flags you give)
 - flag:add-group | --add-group | Put it in these groups |  |  | optional,advanced,check
 - flag:add-tag | --add-tag | Add these tags |  |  | optional,advanced,check
 - flag:label | --label | Label KEY=VALUE |  |  | optional,advanced,check
-- flag:mfa | --mfa | A person answers the second factor at each connect |  |  | advanced,default,choices
+- flag:mfa | --mfa | A person answers the second factor at each connect |  |  | optional,advanced,choices
 - flag:portal | --portal | The VPN server or portal |  |  | optional,advanced,check
-- flag:protected | --protected | Changes need a person's yes |  |  | advanced,default,choices
+- flag:protected | --protected | Changes need a person's yes |  |  | optional,advanced,choices
 - flag:rm-group | --rm-group | Take it out of these groups |  |  | optional,advanced,check
 - flag:rm-tag | --rm-tag | Remove these tags |  |  | optional,advanced,check
 - flag:unset | --unset | Clear these settings: check, user, credential, notes |  |  | optional,advanced,check
@@ -3270,8 +3270,8 @@ title: Change saved SOCKS proxies (only the flags you give)
 - flag:add-group | --add-group | Put it in these groups |  |  | optional,advanced,check
 - flag:add-tag | --add-tag | Add these tags |  |  | optional,advanced,check
 - flag:label | --label | Label KEY=VALUE |  |  | optional,advanced,check
-- flag:mfa | --mfa | A person answers the second factor at each connect |  |  | advanced,default,choices
-- flag:protected | --protected | Changes need a person's yes |  |  | advanced,default,choices
+- flag:mfa | --mfa | A person answers the second factor at each connect |  |  | optional,advanced,choices
+- flag:protected | --protected | Changes need a person's yes |  |  | optional,advanced,choices
 - flag:proxy-address | --proxy-address | Host:port of the proxy |  |  | optional,advanced,check
 - flag:rm-group | --rm-group | Take it out of these groups |  |  | optional,advanced,check
 - flag:rm-tag | --rm-tag | Remove these tags |  |  | optional,advanced,check
@@ -3326,8 +3326,8 @@ title: Change saved system VPNs (only the flags you give)
 - flag:add-group | --add-group | Put it in these groups |  |  | optional,advanced,check
 - flag:add-tag | --add-tag | Add these tags |  |  | optional,advanced,check
 - flag:label | --label | Label KEY=VALUE |  |  | optional,advanced,check
-- flag:mfa | --mfa | A person answers the second factor at each connect |  |  | advanced,default,choices
-- flag:protected | --protected | Changes need a person's yes |  |  | advanced,default,choices
+- flag:mfa | --mfa | A person answers the second factor at each connect |  |  | optional,advanced,choices
+- flag:protected | --protected | Changes need a person's yes |  |  | optional,advanced,choices
 - flag:rm-group | --rm-group | Take it out of these groups |  |  | optional,advanced,check
 - flag:rm-tag | --rm-tag | Remove these tags |  |  | optional,advanced,check
 - flag:service | --service | Its name in your computer's settings, so start can connect it |  |  | optional,advanced,check
@@ -3384,8 +3384,8 @@ title: Change saved Tailscale VPNs (only the flags you give)
 - flag:add-group | --add-group | Put it in these groups |  |  | optional,advanced,check
 - flag:add-tag | --add-tag | Add these tags |  |  | optional,advanced,check
 - flag:label | --label | Label KEY=VALUE |  |  | optional,advanced,check
-- flag:mfa | --mfa | A person answers the second factor at each connect |  |  | advanced,default,choices
-- flag:protected | --protected | Changes need a person's yes |  |  | advanced,default,choices
+- flag:mfa | --mfa | A person answers the second factor at each connect |  |  | optional,advanced,choices
+- flag:protected | --protected | Changes need a person's yes |  |  | optional,advanced,choices
 - flag:rm-group | --rm-group | Take it out of these groups |  |  | optional,advanced,check
 - flag:rm-tag | --rm-tag | Remove these tags |  |  | optional,advanced,check
 - flag:server | --server | The VPN server (host or host:port) |  |  | optional,advanced,check
@@ -3440,8 +3440,8 @@ title: Change saved WireGuard VPNs (only the flags you give)
 - flag:add-group | --add-group | Put it in these groups |  |  | optional,advanced,check
 - flag:add-tag | --add-tag | Add these tags |  |  | optional,advanced,check
 - flag:label | --label | Label KEY=VALUE |  |  | optional,advanced,check
-- flag:mfa | --mfa | A person answers the second factor at each connect |  |  | advanced,default,choices
-- flag:protected | --protected | Changes need a person's yes |  |  | advanced,default,choices
+- flag:mfa | --mfa | A person answers the second factor at each connect |  |  | optional,advanced,choices
+- flag:protected | --protected | Changes need a person's yes |  |  | optional,advanced,choices
 - flag:rm-group | --rm-group | Take it out of these groups |  |  | optional,advanced,check
 - flag:rm-tag | --rm-tag | Remove these tags |  |  | optional,advanced,check
 - flag:unset | --unset | Clear these settings: check, notes |  |  | optional,advanced,check
@@ -3493,6 +3493,7 @@ title: Add a Windows server
 - name | Name | What do you want to call this server? | A short name you type later, like komando test win1. Letters, digits, dot, dash, underscore. | win1 | check
 - address | Address | What is the server's address? | Its IP address or host name, from your hosting panel or cloud console. | 203.0.113.20 or vps.example.com | addr,check
 - user | User | Which user do you log in as? | The Windows login name: Administrator, or user@domain for a domain user. | Administrator | default,check
+- password | Password | Where does the password come from? | Type it when the command asks, or pick one you saved with komando credential password add. |  | default,choices
 - winrmtls | Encryption | How does WinRM encrypt the connection? | Pick the first unless komando test says the certificate is not trusted. A certificate from your company's CA: keep the first and see https://github.com/sgnd/komando/blob/main/docs/features/windows.md. |  | default,choices
 - winrmport | Port | Which WinRM port does it use? | Almost always 5986 for HTTPS and 5985 for HTTP. |  | default,check
 - protected | Production | Can a mistake on this server hurt real users or real data? | Production: komando asks you before every change, and an AI agent needs your yes in a window. |  | default,choices
@@ -3736,6 +3737,7 @@ title: Add an S3 bucket
 - bucket | Bucket | What is the bucket's name? | The name shown in the service's console. Only the name, not a link. | my-backups | check
 - login | Login | How does komando log in? | Most people use an access key. Safest is a key that can reach only this bucket. |  | default,choices
 - keyid | Access key ID | What is the access key ID? | The public half of the key (Backblaze calls it keyID). When the command asks "Password for" with the name you gave, paste the secret half; it stays hidden. | AKIAIOSFODNN7EXAMPLE | show,check
+- password | Secret key | Where does the secret half of the key come from? | Type it when the command asks, or pick one you saved with komando credential password add. |  | default,choices,show,when
 - profile | AWS profile | Which AWS profile? | A profile name from ~/.aws/config. default is the usual AWS login, SSO too. | default | default,show,check
 - protected | Production | Can a mistake on this bucket hurt real users or real data? | Production: komando asks you before every change, and an AI agent needs your yes in a window. |  | default,choices
 - folder | Folder | Start in a folder inside the bucket? | Empty for the whole bucket. komando cannot reach files outside this folder. | db/backups | optional,advanced,check

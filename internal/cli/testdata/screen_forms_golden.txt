@@ -6,8 +6,8 @@ Enter take | Esc back | type to search | ? help | Ctrl-C quit
 ### database postgres query review w80-plain
 Run this?
   $ komando database postgres query app-db 'select * from orders'
-  This changes something. If the query deletes data (DROP, DELETE without WHERE,
-  KILL, ...), it cannot be undone, and komando asks you first.
+  This only reads: without --write komando refuses anything that would change
+  data.
 Enter run | Esc back to the form | Ctrl-C quit
 ### database postgres query form w80-color
 komando database postgres query
@@ -17,8 +17,8 @@ Enter take | Esc back | type to search | ? help | Ctrl-C quit
 ### database postgres query review w80-color
 Run this?
   $ komando database postgres query app-db 'select * from orders'
-  This changes something. If the query deletes data (DROP, DELETE without WHERE,
-  KILL, ...), it cannot be undone, and komando asks you first.
+  This only reads: without --write komando refuses anything that would change
+  data.
 Enter run | Esc back to the form | Ctrl-C quit
 ### database postgres query form w120-plain
 komando database postgres query
@@ -28,8 +28,7 @@ Enter take | Esc back | type to search | ? help | Ctrl-C quit
 ### database postgres query review w120-plain
 Run this?
   $ komando database postgres query app-db 'select * from orders'
-  This changes something. If the query deletes data (DROP, DELETE without WHERE, KILL, ...), it
-  cannot be undone, and komando asks you first.
+  This only reads: without --write komando refuses anything that would change data.
 Enter run | Esc back to the form | Ctrl-C quit
 ### database postgres query form w120-color
 komando database postgres query
@@ -39,8 +38,7 @@ Enter take | Esc back | type to search | ? help | Ctrl-C quit
 ### database postgres query review w120-color
 Run this?
   $ komando database postgres query app-db 'select * from orders'
-  This changes something. If the query deletes data (DROP, DELETE without WHERE, KILL, ...), it
-  cannot be undone, and komando asks you first.
+  This only reads: without --write komando refuses anything that would change data.
 Enter run | Esc back to the form | Ctrl-C quit
 ### host ssh exec form w80-plain
 komando host ssh exec
@@ -52,8 +50,9 @@ Enter take | Esc back | type to search | ? help | Ctrl-C quit
 ### host ssh exec review w80-plain
 Run this?
   $ komando host ssh exec web1 -- 'systemctl restart nginx'
-  This changes something. If the command matches a destructive rule, it cannot
-  be undone, and komando asks you first.
+  This runs `systemctl restart nginx` on web1; komando cannot tell whether that
+  changes something. If the command matches a destructive rule, it cannot be
+  undone, and komando asks you first.
 Enter run | Esc back to the form | Ctrl-C quit
 ### host ssh exec form w80-color
 komando host ssh exec
@@ -65,8 +64,9 @@ Enter take | Esc back | type to search | ? help | Ctrl-C quit
 ### host ssh exec review w80-color
 Run this?
   $ komando host ssh exec web1 -- 'systemctl restart nginx'
-  This changes something. If the command matches a destructive rule, it cannot
-  be undone, and komando asks you first.
+  This runs `systemctl restart nginx` on web1; komando cannot tell whether that
+  changes something. If the command matches a destructive rule, it cannot be
+  undone, and komando asks you first.
 Enter run | Esc back to the form | Ctrl-C quit
 ### host ssh exec form w120-plain
 komando host ssh exec
@@ -78,8 +78,8 @@ Enter take | Esc back | type to search | ? help | Ctrl-C quit
 ### host ssh exec review w120-plain
 Run this?
   $ komando host ssh exec web1 -- 'systemctl restart nginx'
-  This changes something. If the command matches a destructive rule, it cannot be undone, and
-  komando asks you first.
+  This runs `systemctl restart nginx` on web1; komando cannot tell whether that changes something.
+  If the command matches a destructive rule, it cannot be undone, and komando asks you first.
 Enter run | Esc back to the form | Ctrl-C quit
 ### host ssh exec form w120-color
 komando host ssh exec
@@ -91,8 +91,8 @@ Enter take | Esc back | type to search | ? help | Ctrl-C quit
 ### host ssh exec review w120-color
 Run this?
   $ komando host ssh exec web1 -- 'systemctl restart nginx'
-  This changes something. If the command matches a destructive rule, it cannot be undone, and
-  komando asks you first.
+  This runs `systemctl restart nginx` on web1; komando cannot tell whether that changes something.
+  If the command matches a destructive rule, it cannot be undone, and komando asks you first.
 Enter run | Esc back to the form | Ctrl-C quit
 ### group create form w80-plain
 komando group create
