@@ -2,9 +2,11 @@ package cli
 
 import (
 	"errors"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/sgnd/komando/internal/out"
@@ -423,11 +425,34 @@ func checkPartWriters(cl *call, base string, args []string, globs []bool, vars l
 	if base == "git" && slices.Contains(args, "-C") {
 		cwds, here = gitFolders(cl, args, vars, home, cwd), "the -C folder"
 	}
+	address := -1 // git clone's address, whose last part names the folder
+	if base == "git" {
+		address = gitCloneAddress(args)
+	}
 	value := func(i int) string { // --file=X and --directory=X give X
 		if _, v, ok := strings.Cut(args[i], "="); ok && strings.HasPrefix(args[i], "--") {
 			return v
 		}
 		return args[i]
+	}
+	// checkDir checks the folder dir (-1: none named, the working folder)
+	checkDir := func(dir string, glob, named bool, shown, cwd string) guardDecision {
+		if named {
+			if d := checkWritten(cl, dir, glob, true, vars, home, cwd); d.Deny {
+				return d
+			}
+		}
+		vals, known := vars.expand(cl, dir, home, cwd)
+		for _, v := range vals {
+			p := guardPathAt(cl, v, home, cwd)
+			if !known || glob || !filepath.IsAbs(p) {
+				return deny("%s writes names it reads from elsewhere into %s, a folder komando's guard cannot know before the line runs; name the folder on the line", base, shown)
+			}
+			if touchesProtected(cl, p, home, vars) {
+				return deny("%s writes names it reads from elsewhere into %s, which is or holds komando's data, private keys or guard files; use a project folder instead", base, p)
+			}
+		}
+		return allow()
 	}
 	at := func(cwd string) guardDecision {
 		for _, i := range files {
@@ -436,22 +461,26 @@ func checkPartWriters(cl *call, base string, args []string, globs []bool, vars l
 			}
 		}
 		for _, i := range dirs {
-			dir, glob, shown := ".", false, here
-			if i >= 0 {
-				dir, glob = value(i), globs[i]
-				shown = dir
-				if d := checkWritten(cl, dir, glob, true, vars, home, cwd); d.Deny {
+			switch {
+			case i < 0:
+				if d := checkDir(".", false, false, here, cwd); d.Deny {
 					return d
 				}
-			}
-			vals, known := vars.expand(cl, dir, home, cwd)
-			for _, v := range vals {
-				p := guardPathAt(cl, v, home, cwd)
-				if !known || glob || !filepath.IsAbs(p) {
-					return deny("%s writes names it reads from elsewhere into %s, a folder komando's guard cannot know before the line runs; name the folder on the line", base, shown)
+			case i == address:
+				// git clone with only its address makes the folder git
+				// names after it; an address the guard cannot read names
+				// none it can check, and git makes one beside the others
+				vals, known := vars.expand(cl, args[i], home, cwd)
+				for _, v := range vals {
+					if name := gitCloneName(v); known && name != "" {
+						if d := checkDir(name, false, true, name, cwd); d.Deny {
+							return d
+						}
+					}
 				}
-				if touchesProtected(cl, p, home, vars) {
-					return deny("%s writes names it reads from elsewhere into %s, which is or holds komando's data, private keys or guard files; use a project folder instead", base, p)
+			default:
+				if d := checkDir(value(i), globs[i], true, value(i), cwd); d.Deny {
+					return d
 				}
 			}
 		}
@@ -460,6 +489,117 @@ func checkPartWriters(cl *call, base string, args []string, globs []bool, vars l
 	for _, c := range cwds {
 		if d := at(c); d.Deny {
 			return d
+		}
+	}
+	return allow()
+}
+
+// gitMovedPlaces are the variables that move a folder or file git writes,
+// with the option that moves it too; GIT_INDEX_FILE, a file, has none.
+var gitMovedPlaces = map[string]string{"GIT_DIR": "--git-dir", "GIT_COMMON_DIR": "--git-dir", "GIT_OBJECT_DIRECTORY": "--git-dir",
+	"GIT_WORK_TREE": "--work-tree", "GIT_INDEX_FILE": ""}
+
+// checkGitPlaces checks git run with args, with the variables of prefix
+// in front (its assignWords): the git folder, work folder, object folder and index
+// the GIT_ variables move are written as the options that move them, and
+// the template init and clone copy into the new repository (-c
+// init.templateDir, --config-env, GIT_TEMPLATE_DIR, GIT_CONFIG_KEY_n) is
+// read as a whole folder. A variable set earlier on the line counts too.
+func checkGitPlaces(cl *call, prefix, args []string, vars lineVars, home, cwd string) guardDecision {
+	value := func(name string) (string, bool) {
+		v, ok := "", false
+		for _, w := range prefix {
+			if envAssign.MatchString(w) && assignName(w) == name {
+				_, v, _ = strings.Cut(w, "=")
+				ok = true
+			}
+		}
+		if _, set := vars[name]; set && !ok {
+			return "$" + name, true
+		}
+		return v, ok
+	}
+	ref := func(name string) string { // the value of name as a word
+		if v, ok := value(name); ok {
+			return v
+		}
+		return "$" + name
+	}
+	i := gitSubcommand(args)
+	sub := ""
+	if i < len(args) {
+		sub = args[i]
+	}
+	var moved []string
+	for _, name := range slices.Sorted(maps.Keys(gitMovedPlaces)) {
+		v, ok := value(name)
+		switch opt := gitMovedPlaces[name]; {
+		case !ok:
+		case opt != "":
+			moved = append(moved, opt, v)
+		case !gitReadOnlyCommands[sub]:
+			if d := checkWritten(cl, v, false, true, vars, home, cwd); d.Deny {
+				return d
+			}
+		}
+	}
+	if moved != nil {
+		all := append(moved, args...)
+		if d := checkPartWriters(cl, "git", all, make([]bool, len(all)), vars, home, cwd); d.Deny {
+			return d
+		}
+	}
+	if sub != "init" && sub != "clone" {
+		return allow()
+	}
+	var sources []string
+	if v, ok := value("GIT_TEMPLATE_DIR"); ok {
+		sources = append(sources, v)
+	}
+	for j := 0; j < i; j++ {
+		kv, env := "", false
+		switch a := args[j]; {
+		case a == "-c" && j+1 < i:
+			kv, j = args[j+1], j+1
+		case a == "--config-env" && j+1 < i:
+			kv, env, j = args[j+1], true, j+1
+		case strings.HasPrefix(a, "--config-env="):
+			kv, env = strings.TrimPrefix(a, "--config-env="), true
+		}
+		if key, v, _ := strings.Cut(kv, "="); strings.EqualFold(key, "init.templateDir") {
+			if env {
+				v = ref(v)
+			}
+			sources = append(sources, v)
+		}
+	}
+	for k := 0; ; k++ {
+		key, ok := value("GIT_CONFIG_KEY_" + strconv.Itoa(k))
+		if !ok || k > 64 {
+			break
+		}
+		if strings.EqualFold(key, "init.templateDir") || strings.ContainsAny(key, "$`") {
+			sources = append(sources, ref("GIT_CONFIG_VALUE_"+strconv.Itoa(k)))
+		}
+	}
+	if p, ok := value("GIT_CONFIG_PARAMETERS"); ok && strings.Contains(strings.ToLower(p), "templatedir") {
+		return deny("GIT_CONFIG_PARAMETERS sets the template folder git copies into the new repository, in a form komando's guard does not read; use -c init.templateDir=DIR with a project folder")
+	}
+	for _, src := range sources {
+		vals, known := vars.expand(cl, src, home, cwd)
+		if !known {
+			return deny("git copies the template folder %s names into the new repository, a value komando's guard cannot read before the line runs; name the folder on the line", src)
+		}
+		for _, v := range vals {
+			p := guardPathAt(cl, v, home, cwd)
+			switch {
+			case wordHasGlob(v) && readsProtectedGlob(cl, v, home, cwd):
+				return keptReadDeny(src, "git", true)
+			case isProtectedPlace(cl, p, home) || secretPath(cl, p, home) != "":
+				return keptReadDeny(src, "git", false)
+			case holdsProtected(cl, p, home):
+				return heldDeny(cl, src, p, home, "git copies all of it into the new repository", "use a project folder as the template")
+			}
 		}
 	}
 	return allow()
@@ -522,125 +662,6 @@ func partWrites(base string, args []string) (files, dirs []int) {
 	return files, dirs
 }
 
-// gitDotGitOnly are the git commands besides gitReadOnlyCommands that
-// write no file outside .git: their own output options are checked as any
-// program's (checkOutputOptions). Every other command, an alias among them,
-// may change the files of the worktree.
-var gitDotGitOnly = map[string]bool{"fetch": true, "push": true, "add": true, "commit": true, "gc": true, "prune": true,
-	"repack": true, "pack-refs": true, "notes": true, "update-ref": true, "symbolic-ref": true, "maintenance": true,
-	"fsck": true, "count-objects": true, "hash-object": true, "update-index": true, "check-ignore": true, "check-attr": true,
-	"merge-tree": true, "cherry": true, "name-rev": true, "var": true, "range-diff": true, "whatchanged": true,
-	"show-branch": true, "verify-commit": true, "verify-tag": true, "archive": true, "format-patch": true, "config": true}
-
-// gitWrites is partWrites for git, its relative names read from the -C
-// folder (gitFolder): the worktree (-1 for the -C folder, or --work-tree)
-// of a command that may change its files, --git-dir for any command that
-// is not only a reader, the path worktree add, move and remove write, the
-// repository clone makes, and the file config --file and bundle create
-// write. Without -C or --work-tree the working folder's worktree is not
-// counted.
-func gitWrites(args []string) (files, dirs []int) {
-	var tree []int
-	i := 0
-	for ; i < len(args) && strings.HasPrefix(args[i], "-"); i++ {
-		switch a := args[i]; {
-		case a == "-C" && i+1 < len(args):
-			i++
-			if len(tree) == 0 {
-				tree = append(tree, -1)
-			}
-		case (a == "--work-tree" || a == "--git-dir") && i+1 < len(args):
-			i++
-			if a == "--git-dir" {
-				dirs = append(dirs, i)
-			} else {
-				tree = append(tree, i)
-			}
-		case strings.HasPrefix(a, "--git-dir="):
-			dirs = append(dirs, i)
-		case strings.HasPrefix(a, "--work-tree="):
-			tree = append(tree, i)
-		case a == "-c" || a == "--namespace":
-			i++
-		}
-	}
-	if i == len(args) || gitReadOnlyCommands[args[i]] {
-		return nil, nil
-	}
-	sub, rest, at := args[i], args[i+1:], i+1
-	ops := func(values string) (idx []int) { // operands, skipping the values of the options in values
-		for j := 0; j < len(rest); j++ {
-			switch a := rest[j]; {
-			case strings.Contains(" "+values+" ", " "+a+" "):
-				j++
-			case !strings.HasPrefix(a, "-"):
-				idx = append(idx, at+j)
-			}
-		}
-		return idx
-	}
-	switch {
-	case sub == "clone":
-		if o := ops("-o --origin -b --branch -u --upload-pack --reference --separate-git-dir --depth -c --config"); len(o) > 1 {
-			dirs = append(dirs, o[len(o)-1])
-		}
-	case sub == "worktree" && len(rest) > 0 && (rest[0] == "add" || rest[0] == "move" || rest[0] == "remove"):
-		o := ops("-b -B --reason")
-		if rest[0] == "add" && len(o) > 2 {
-			o = o[:2] // add PATH COMMIT: the commit is no path
-		}
-		dirs = append(dirs, o[1:]...)
-	case sub == "config":
-		for j, a := range rest {
-			if (a == "-f" || a == "--file") && j+1 < len(rest) {
-				files = append(files, at+j+1)
-			} else if strings.HasPrefix(a, "--file=") {
-				files = append(files, at+j)
-			}
-		}
-	case sub == "bundle":
-		if o := ops(""); len(o) > 1 && args[o[0]] == "create" {
-			files = append(files, o[1])
-		}
-	case sub == "reset" && !slices.ContainsFunc(rest, func(a string) bool { return a == "--hard" || a == "--merge" || a == "--keep" }):
-	case sub == "stash" && len(rest) > 0 && slices.Contains([]string{"list", "show", "drop", "clear", "create", "store"}, rest[0]):
-	case gitDotGitOnly[sub], sub == "worktree", sub == "bundle":
-	default:
-		dirs = append(dirs, tree...)
-	}
-	return files, dirs
-}
-
-// gitFolders are the folders git's -C words lead to from cwd, one for each
-// value they may have (git -C "$repo" in a loop): lostDir when one is not
-// known.
-func gitFolders(cl *call, args []string, vars lineVars, home, cwd string) []string {
-	dirs := []string{cwd}
-	for i := 0; i+1 < len(args) && strings.HasPrefix(args[i], "-"); i++ {
-		switch args[i] {
-		case "-C":
-			vals, known := vars.expand(cl, args[i+1], home, cwd)
-			var next []string
-			for _, d := range dirs {
-				for _, v := range vals {
-					if !known || wordHasGlob(v) || d == lostDir && !filepath.IsAbs(guardPath(cl, v, home)) {
-						return []string{lostDir}
-					}
-					next = append(next, guardPathAt(cl, v, home, d))
-				}
-			}
-			if len(next) == 0 || len(next) > maxValues {
-				return []string{lostDir}
-			}
-			dirs = next
-			i++
-		case "-c", "--namespace", "--work-tree", "--git-dir":
-			i++
-		}
-	}
-	return dirs
-}
-
 // inPlaceFiles are the indexes of the files perl or ruby -i ARGS edit in
 // place: the arguments after the script; none without -i.
 func inPlaceFiles(base string, args []string) (files []int) {
@@ -690,8 +711,9 @@ func inPlaceFiles(base string, args []string) (files []int) {
 // updates (-f), and the folder it extracts into (-C, --directory, or the
 // working folder). Options come bundled (xzf), in clusters (-xzf) or long.
 func tarWrites(args []string) (files, dirs []int) {
-	mode, file, dir := "", -1, -1
-	next := 0 // the next argument a value letter takes
+	mode := ""
+	file, dir := []int{-1}, []int{-1} // where the value may be: more than one when a letter only one tar reads with a value comes before
+	next := 0                         // the next argument a value letter takes
 	for i := 0; i < len(args); i++ {
 		if i < next {
 			continue
@@ -709,15 +731,17 @@ func tarWrites(args []string) (files, dirs []int) {
 				v, next = i+1, i+2
 			}
 			if name == "--file" {
-				file = v
+				file = []int{v}
 			} else {
-				dir = v
+				dir = []int{v}
 			}
 		case strings.HasPrefix(a, "--"):
 		case i == 0 && !strings.HasPrefix(a, "-") || len(a) > 1 && a[0] == '-':
-			// letters; f, C, b, T and X take the next arguments in turn, or
-			// the rest of a -cluster
-			letters, n := strings.TrimPrefix(a, "-"), max(i+1, next)
+			// letters; those of tarValued and C take the next arguments in
+			// turn, or the rest of a -cluster. A letter of tarOneValued
+			// takes one in one tar only: each later value may be one
+			// argument further on, and the guard reads every such place.
+			letters, n, extra := strings.TrimPrefix(a, "-"), max(i+1, next), 0
 			for k := 0; k < len(letters); k++ {
 				c := letters[k]
 				switch c {
@@ -726,36 +750,50 @@ func tarWrites(args []string) (files, dirs []int) {
 				case 'c', 'r', 'u':
 					mode += "c"
 				}
-				if !strings.ContainsRune("fCbTX", rune(c)) {
+				if strings.IndexByte(tarOneValued, c) >= 0 {
+					extra++
 					continue
 				}
-				v := n
-				if a[0] == '-' && k+1 < len(letters) {
-					v = -2 // the value is the rest of the cluster
-				} else {
+				if strings.IndexByte(tarValued+"C", c) < 0 {
+					continue
+				}
+				at := []int{-2} // the value is the rest of the cluster
+				if a[0] != '-' || k+1 == len(letters) {
+					at = nil
+					for v := n; v <= n+extra; v++ {
+						at = append(at, v)
+					}
 					n++
 				}
 				if c == 'f' {
-					file = v
+					file = at
 				}
 				if c == 'C' {
-					dir = v
+					dir = at
 				}
-				if v == -2 {
+				if at[0] == -2 {
 					break
 				}
 			}
 			next = n
 		}
 	}
-	if strings.Contains(mode, "c") && (file == -2 || file >= 0 && file < len(args) && args[file] != "-") {
-		files = append(files, file)
+	if strings.Contains(mode, "c") {
+		for _, f := range file {
+			if f == -2 || f >= 0 && f < len(args) && args[f] != "-" {
+				files = append(files, f)
+			}
+		}
 	}
 	if strings.Contains(mode, "x") {
-		if dir >= len(args) {
-			dir = -1
+		for _, d := range dir {
+			if d < len(args) {
+				dirs = append(dirs, d)
+			}
 		}
-		dirs = append(dirs, dir)
+		if len(dirs) == 0 {
+			dirs = []int{-1}
+		}
 	}
 	return files, dirs
 }

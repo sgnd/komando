@@ -136,10 +136,10 @@ func vpnPassQ(def string, canType bool) formQ {
 		}}
 }
 
-// vpnRefQ asks which saved secret holds it, after the answer "ref" to the
+// vpnRefQ asks which saved credential holds it, after the answer "ref" to the
 // question from.
 func vpnRefQ(key, from string) formQ {
-	return formQ{key: key, label: "Saved secret", ask: "Which saved secret holds it?", free: true,
+	return formQ{key: key, label: "Saved credential", ask: "Which saved credential holds it?", free: true,
 		help:    "A name from komando credential list, or credential:NAME.",
 		show:    func(a formAnswers) bool { return a[from] == "ref" },
 		choices: cacheSecretRows, check: cacheSecretProblem}
@@ -256,7 +256,7 @@ func wireguardFileProblem(v string) string {
 	}
 	text := vpnFileText(v)
 	if strings.Contains(text, "\nremote ") || strings.HasSuffix(strings.ToLower(v), ".ovpn") {
-		return "this is an OpenVPN file; Esc back to the list and pick OpenVPN"
+		return "this is an OpenVPN file; add it with komando vpn openvpn add"
 	}
 	if _, _, _, err := netx.StripWGKeys(text); err != nil {
 		return "komando cannot read this as a WireGuard file: " + err.Error()
@@ -298,7 +298,7 @@ func openvpnFileProblem(v string) string {
 	}
 	text := vpnFileText(v)
 	if strings.Contains(text, "[Interface]") {
-		return "this is a WireGuard file; Esc back to the list and pick WireGuard"
+		return "this is a WireGuard file; add it with komando vpn wireguard add"
 	}
 	if _, err := ovpnRemotes(text); err != nil {
 		return "komando cannot use this file (" + err.Error() + "); ask your admin for a profile with everything inside it"

@@ -1,8 +1,10 @@
 package cli
 
 import (
+	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -269,4 +271,275 @@ func TestGuardHookRefusesSSHWriteForms(t *testing.T) {
 			}
 		}
 	}
+}
+
+// A git option that takes a value, written as the last word, has no value:
+// the check reads no word past the end and lets the line through (git itself
+// stops with a usage error).
+func TestGuardGitOptionAsTheLastWord(t *testing.T) {
+	home, repo := guardLineHome(t)
+	var lines []string
+	for _, o := range []string{"-C", "-c", "--git-dir", "--work-tree", "--namespace", "--config-env", "--super-prefix"} {
+		lines = append(lines, "git "+o, "git --no-pager "+o)
+		if got := gitSubcommand([]string{o}); got != 1 {
+			t.Errorf("gitSubcommand([%s]) = %d, want 1", o, got)
+		}
+	}
+	checkLines(t, home, repo, lines, false)
+}
+
+// A settings change or a clone into a kept folder behind a git option that
+// takes a value is refused as without the option.
+func TestGuardGitValuedOptionsHideNoWrite(t *testing.T) {
+	home, repo := guardLineHome(t)
+	checkLines(t, home, repo, []string{
+		`git --attr-source HEAD config --global core.sshCommand x`,
+		`git --attr-source HEAD config --global core.pager x`,
+		`git --attr-source HEAD config --global core.hooksPath /tmp/h`,
+		`git --attr-source HEAD config --file ~/.gitconfig alias.x '!sh'`,
+		`git --attr-source x config set --global core.pager x`,
+		`git --attr-source x config --edit --global`,
+		`git --attr-source status config --global alias.x '!sh'`,
+		`git --shallow-file x config --global core.pager x`,
+		`git --attr-source HEAD -C ~ clone https://example.com/r .ssh`,
+		`git -C /tmp --attr-source HEAD -C ~ clone https://example.com/r .ssh`,
+	}, true)
+	checkLines(t, home, repo, []string{
+		`git --attr-source HEAD status`,
+		`git --attr-source HEAD config --global user.name x`,
+	}, false)
+	if line := "gh pr list -R sgnd/komando; git --attr-source status clone https://example.com/r ./bin/komando"; harmlessKomandoLine(line) {
+		t.Errorf("%q: want not harmless", line)
+	}
+}
+
+// gitGlobalOptions are git's own options before its command, as git(1)
+// documents them (git 2.56), with --shallow-file, which git takes but does
+// not document, and --super-prefix of older gits: true for one that takes
+// the next word as its value. Run on git 2.56 (2026-12-01): `git OPT x
+// version` printed the version for each true one.
+var gitGlobalOptions = map[string]bool{
+	"-C": true, "-c": true, "--config-env": true, "--git-dir": true, "--work-tree": true, "--namespace": true,
+	"--attr-source": true, "--shallow-file": true, "--super-prefix": true,
+	"-v": false, "--version": false, "-h": false, "--help": false, "--exec-path": false, "--html-path": false,
+	"--man-path": false, "--info-path": false, "-p": false, "--paginate": false, "-P": false, "--no-pager": false,
+	"--bare": false, "--no-replace-objects": false, "--no-lazy-fetch": false, "--no-optional-locks": false,
+	"--no-advice": false, "--literal-pathspecs": false, "--glob-pathspecs": false, "--noglob-pathspecs": false,
+	"--icase-pathspecs": false, "--list-cmds": false,
+}
+
+// The one list of git's options that take a value holds each such option
+// git documents, and no other.
+func TestGitValuedOptionsAreGitsOwn(t *testing.T) {
+	for _, opt := range slices.Sorted(maps.Keys(gitGlobalOptions)) {
+		if gitValuedOptions[opt] != gitGlobalOptions[opt] {
+			t.Errorf("%s: takes a value %v, the guard reads %v", opt, gitGlobalOptions[opt], gitValuedOptions[opt])
+		}
+	}
+	for opt := range gitValuedOptions {
+		if _, ok := gitGlobalOptions[opt]; !ok {
+			t.Errorf("%s: not one of git's own options", opt)
+		}
+	}
+}
+
+// Each of git's own options, with its value when it takes one, hides no
+// settings change, no write into a kept folder and no clone from the
+// readers of git's words. An option that takes a value takes the word
+// after it even when that word is a command's name.
+func TestGuardGitReadersSkipEveryGitOption(t *testing.T) {
+	home, repo := guardLineHome(t)
+	for _, opt := range slices.Sorted(maps.Keys(gitGlobalOptions)) {
+		pre := opt
+		if gitGlobalOptions[opt] {
+			pre += " x"
+		}
+		checkLines(t, home, repo, []string{
+			"git " + pre + " config --global core.pager x",
+			"git " + pre + " config --global alias.x '!sh'",
+			"git " + pre + " -C ~ clone https://example.com/r .ssh",
+			"git " + pre + " -C ~/.ssh init",
+		}, true)
+		if !gitGlobalOptions[opt] {
+			continue
+		}
+		checkLines(t, home, repo, []string{"git " + opt + " status config --global alias.x '!sh'"}, true)
+		if line := "gh pr list -R sgnd/komando; git " + opt + " status clone https://example.com/r ./bin/komando"; harmlessKomandoLine(line) {
+			t.Errorf("%q: want not harmless", line)
+		}
+	}
+}
+
+// git clone takes its options after the folder too (git 2.56, run on
+// 2026-12-01): each of clone's options that takes a value takes the next
+// word, and every word after the address may be the folder.
+func TestGuardGitCloneFolderBeforeAnyOption(t *testing.T) {
+	home, repo := guardLineHome(t)
+	var refused []string
+	for _, opt := range []string{"--template /tmp/t", "--jobs 2", "-j 2", "--filter blob:none", "--shallow-since 2020-01-01",
+		"--shallow-exclude main", "--bundle-uri x", "--server-option x", "--ref-format files", "--reference-if-able x",
+		"--revision x", "--depth 1", "--unknown-option x"} {
+		refused = append(refused, "git clone https://example.com/r ~/.ssh "+opt)
+	}
+	checkLines(t, home, repo, refused, true)
+	checkLines(t, home, repo, []string{
+		`git clone https://example.com/r out --depth 1 --jobs 2`,
+		`git clone https://example.com/r --template /tmp/t`,
+		`git clone --filter blob:none https://example.com/r out`,
+	}, false)
+}
+
+// git init writes the folder it is given, and --template DIR copies all
+// of DIR into the new .git (git 2.56, run on 2026-12-01): a kept folder as
+// either is refused.
+func TestGuardGitInitFolderAndTemplate(t *testing.T) {
+	home, repo := shellHome(t)
+	writeSecretFile(t, filepath.Join(home, ".ssh", "id_ed25519"))
+	checkLines(t, home, repo, []string{
+		`git init ~/.ssh`,
+		`git init --template /tmp/t ~/.ssh`,
+		`git init ~/.ssh --template /tmp/t`,
+		`git init -b main ~/.ssh`,
+		`git init --template ~/.ssh /tmp/out`,
+		`git init --template=~/.ssh /tmp/out`,
+		`git clone https://example.com/r out --template ~/.ssh`,
+		`git clone --template ~/.aws https://example.com/r out`,
+	}, true)
+	checkLines(t, home, repo, []string{
+		`git init`,
+		`git init out`,
+		`git init -b main out`,
+		`git init --template /tmp/t out`,
+		`git clone --template /tmp/t https://example.com/r out`,
+	}, false)
+}
+
+// git clone with no folder word writes the folder it names after the
+// address (git's last part of it, without .git): a kept folder named that
+// way is refused as when it is written out.
+func TestGuardGitCloneFolderNamedAfterTheAddress(t *testing.T) {
+	home, repo := shellHome(t)
+	checkLines(t, home, repo, []string{
+		`cd ~ && git clone https://example.com/x/.ssh`,
+		`cd ~ && git clone https://example.com/x/.ssh.git`,
+		`cd ~ && git clone https://example.com/x/.ssh/`,
+		`cd ~ && git clone git@example.com:.aws.git`,
+		`cd ~ && git clone --depth 1 https://example.com/x/.ssh`,
+		`cd ~ && git clone https://example.com/x/.ssh --depth 1`,
+		`git -C ~ clone https://example.com/x/.ssh`,
+		`cd ~ && R=https://example.com/x/.ssh; git clone "$R"`,
+	}, true)
+	checkLines(t, home, repo, []string{
+		`git clone "$URL"`,
+		`git clone https://example.com/x/repo`,
+		`git clone https://example.com/x/repo.git`,
+		`cd /tmp && git clone https://example.com/x/.ssh`,
+	}, false)
+}
+
+// The other folders git init, clone and the rest write are written folders
+// like the work folder: --separate-git-dir, and the git folder, work
+// folder, object folder and index the GIT_ variables move. A template git
+// copies into the new repository (-c init.templateDir, --config-env,
+// GIT_TEMPLATE_DIR, GIT_CONFIG_KEY_n) is read as a whole folder. Checked on
+// git 2.56: each kept folder below received git's files.
+func TestGuardGitFoldersFromOptionsAndVariables(t *testing.T) {
+	home, repo := shellHome(t)
+	writeSecretFile(t, filepath.Join(home, ".ssh", "id_ed25519"))
+	checkLines(t, home, repo, []string{
+		`git init --separate-git-dir ~/.ssh out`,
+		`git init --separate-git-dir=~/.ssh out`,
+		`git clone --separate-git-dir ~/.ssh https://example.com/r out`,
+		`git clone https://example.com/r out --separate-git-dir ~/.ssh`,
+		`git clone --separate-git-dir=~/.ssh https://example.com/r out`,
+		`git -c init.templateDir=/tmp/t init --separate-git-dir ~/.ssh out`,
+		`GIT_TEMPLATE_DIR=/tmp/t git init --separate-git-dir ~/.ssh out`,
+		`git -c init.templateDir=~/.ssh init /tmp/out`,
+		`git -c init.templatedir=~/.ssh init /tmp/out`,
+		`export T=~/.ssh; git --config-env init.templateDir=T init /tmp/out`,
+		`GIT_TEMPLATE_DIR=~/.ssh git init /tmp/out`,
+		`GIT_TEMPLATE_DIR=~/.ssh git clone https://example.com/r /tmp/out`,
+		`export GIT_TEMPLATE_DIR=~/.ssh; git init /tmp/out`,
+		`GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=init.templateDir GIT_CONFIG_VALUE_0=~/.ssh git init /tmp/out`,
+		`GIT_DIR=~/.ssh git init`,
+		`env GIT_DIR=~/.ssh git init`,
+		`export GIT_DIR=~/.ssh; git init`,
+		`GIT_DIR=~/.ssh git add .`,
+		`GIT_WORK_TREE=~/.ssh git checkout -- .`,
+		`GIT_COMMON_DIR=~/.ssh git add .`,
+		`GIT_OBJECT_DIRECTORY=~/.ssh git add .`,
+		`GIT_INDEX_FILE=~/.bashrc git add .`,
+	}, true)
+	checkLines(t, home, repo, []string{
+		`git init --separate-git-dir /tmp/g out`,
+		`git clone --separate-git-dir /tmp/g https://example.com/r out`,
+		`git -c init.templateDir=/tmp/t init out`,
+		`GIT_TEMPLATE_DIR=/tmp/t git init out`,
+		`GIT_DIR=/tmp/g git init`,
+		`GIT_DIR=.git git status`,
+		`GIT_INDEX_FILE=/tmp/i git add .`,
+		`git init --template /tmp/t out`,
+		`GIT_TEMPLATE_DIR=~/.ssh git status`,
+	}, false)
+	checkRefusedBy(t, home, repo, []string{
+		`git -c init.templateDir=~/.ssh init /tmp/out`,
+		`export T=~/.ssh; git --config-env init.templateDir=T init /tmp/out`,
+		`GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=init.templateDir GIT_CONFIG_VALUE_0=~/.ssh git init /tmp/out`,
+		`GIT_TEMPLATE_DIR=~/.ssh git init /tmp/out`,
+	}, "keeps away from AI agents")
+}
+
+// A variable written in front of a shell, an eval or a program that runs a
+// script is the script's too: the git folder or template a GIT_ variable
+// names there is checked as it is in front of git. A wrapper that starts
+// the program with the variables reset (sudo, env -i) leaves the value
+// before it unknown, and so does su, which sets the HOME of the account it
+// starts. A GIT_ variable in front of a shell that reads its script from
+// its input (a here-document, a pipe) is refused: the guard reads that
+// script as text of the line. git named by a variable or a command output
+// is checked as git. The command's own words keep the value from before
+// the line: X=DIR cd "$X" does not go to DIR.
+func TestGuardVariablesInFrontOfAScriptAreItsOwn(t *testing.T) {
+	home, repo := shellHome(t)
+	writeSecretFile(t, filepath.Join(home, ".ssh", "id_ed25519"))
+	checkLines(t, home, repo, []string{
+		`GIT_DIR=~/.ssh GIT_TEMPLATE_DIR=/tmp/t bash -c 'git init'`,
+		`GIT_DIR=~/.ssh sh -c 'git init'`,
+		`GIT_TEMPLATE_DIR=~/.ssh bash -c 'git init out'`,
+		`env GIT_DIR=~/.ssh bash -c 'git init'`,
+		`GIT_DIR=~/.ssh nice bash -c 'git init'`,
+		`GIT_DIR=~/.ssh xargs sh -c 'git init'`,
+		`GIT_WORK_TREE=~/.ssh bash -c 'git checkout -- .'`,
+		`GIT_INDEX_FILE=~/.bashrc sh -c 'git add .'`,
+		`GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=init.templateDir GIT_CONFIG_VALUE_0=~/.ssh bash -c 'git init /tmp/out'`,
+		`GIT_DIR=~/.ssh find . -maxdepth 0 -exec sh -c 'git init' \;`,
+		`GIT_DIR=~/.ssh flock /tmp/l -c 'git init'`,
+		`GIT_DIR=~/.ssh bash -c 'bash -c "git init"'`,
+		`GIT_DIR=~/.ssh eval 'git init'`,
+		`sudo GIT_DIR=~/.ssh bash -c 'git init'`,
+		`GIT_DIR=~/.ssh sudo -E bash -c 'git init'`,
+		`X=~/.ssh bash -c 'cat "$X/id_ed25519"'`,
+		`HOME=/tmp/h sudo -E bash -c 'rm -rf ~/.ssh'`,
+		`HOME=/tmp/h su -c 'rm -rf ~/.ssh'`,
+		`HOME=/tmp/h su -c 'cd; cat .komando/state.json'`,
+		`cd ~; X=/tmp cd "$X"; rm -rf .ssh`,
+		"GIT_DIR=~/.ssh bash <<'E'\ngit init\nE",
+		`GIT_DIR=~/.ssh bash <<< 'git init'`,
+		`echo 'git init' | GIT_DIR=~/.ssh bash`,
+		`echo 'git init' | GIT_DIR=~/.ssh bash -s`,
+		`G=git; GIT_DIR=~/.ssh $G init`,
+		`GIT_DIR=~/.ssh $(echo git) init`,
+		`GIT_DIR=~/.ssh "$(command -v git)" init`,
+		`GIT_DIR=~/.ssh bash -c "$(echo git init)"`,
+	}, true)
+	checkLines(t, home, repo, []string{
+		`GIT_DIR=/tmp/g bash -c 'git init'`,
+		`GIT_TEMPLATE_DIR=/tmp/t sh -c 'git init out'`,
+		`GIT_DIR=.git bash -c 'git status'`,
+		`X=/tmp/x bash -c 'rm -rf "$X"'`,
+		"bash <<'E'\ngit status\nE",
+		`GIT_DIR=/tmp/g bash ./build.sh`,
+		`G=git; $G status`,
+		`G=git; GIT_DIR=/tmp/g $G init`,
+	}, false)
 }

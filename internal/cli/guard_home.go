@@ -467,7 +467,7 @@ func runsKomandoItself(rline, prog string, args []string) bool {
 	if slices.ContainsFunc(args, komandoRunWord.MatchString) {
 		return true
 	}
-	return prog != "" && (strings.Contains(rline, prog+"()") || strings.Contains(rline, "function "+prog)) && komandoWordInLine(rline)
+	return prog != "" && komandoWordInLine(rline) && definesFunction(rline, prog)
 }
 
 // komandoRunWord finds komando as a word of its own in a line, also inside
@@ -560,11 +560,17 @@ func varIn(w string, names []string, unknown string) (string, bool) {
 
 // setNames are the variable names a shell builtin that sets variables is
 // given: read's and mapfile's names (not their flags' values), printf -v
-// NAME and zsh's print -v NAME, getopts' NAME, and for's and select's loop
-// variable.
+// NAME and zsh's print -v NAME, getopts' NAME, for's and select's loop
+// variable, and the NAME each expression of let assigns.
 func setNames(builtin string, args []string) []string {
 	var names []string
 	switch builtin {
+	case "let":
+		for _, a := range args {
+			if m := letAssign.FindStringSubmatch(a); m != nil {
+				names = append(names, m[1])
+			}
+		}
 	case "for", "select":
 		if len(args) > 0 {
 			names = append(names, args[0])
@@ -617,6 +623,11 @@ func setNames(builtin string, args []string) []string {
 	}
 	return names
 }
+
+// letAssign is an expression of let that assigns NAME: NAME=1,
+// 'NAME = 1', NAME+=1, NAME[i]=1, also a NAME the shell reads from a
+// value ("$N=1").
+var letAssign = regexp.MustCompile(`^\s*([^\s=+*/%^&|<>!\[-]+)\s*(\[[^\]]*\])?\s*([-+*/%^&|]|<<|>>)?=([^=]|$)`)
 
 // envLongOption is the GNU env option w names: GNU takes any unambiguous
 // start of a long option (--uns, --ignore-env). An ambiguous start that
@@ -682,14 +693,10 @@ func checkStartFiles(cl *call, words []string, vars lineVars, home, cwd string) 
 	// HOME as the line set it; code the guard does not read (source, eval)
 	// is outside it, as its limits say
 	vals, moved := vars["HOME"]
-	known := vals != nil
-	for _, w := range words[:at] {
-		if envAssign.MatchString(w) && assignName(w) == "HOME" {
-			_, val, _ := strings.Cut(w, "=")
-			vals, known = vars.expand(cl, val, home, cwd)
-			moved = true
-		}
+	if h, ok := prefixVars(cl, words, vars, home, cwd)["HOME"]; ok {
+		vals, moved = h, true
 	}
+	known := vals != nil
 	if moved && readsHomeStartFiles(shell, words[at+1:]) && (!known || slices.ContainsFunc(vals, func(v string) bool { return !realHome(tildeHome(v, home), home) })) {
 		return deny("HOME moved to another folder makes %s read its start files there, which run code komando's guard does not see; %s", shell, startFilesHint)
 	}
@@ -697,7 +704,8 @@ func checkStartFiles(cl *call, words []string, vars lineVars, home, cwd string) 
 }
 
 // envSplitWords is words with env's -S WORDS (--split-string) split into
-// the words env runs.
+// the words env runs. env's options are read as for any wrapper
+// (wrapperOption): the value of -u NAME or -P DIR is no end of them.
 func envSplitWords(words []string) []string {
 	for i, w := range words {
 		if filepath.Base(w) != "env" {
@@ -705,16 +713,16 @@ func envSplitWords(words []string) []string {
 		}
 		for j := i + 1; j < len(words); j++ {
 			a := words[j]
-			val, ok := strings.CutPrefix(a, "--split-string=")
-			if !ok && (a == "-S" || a == "--split-string") && j+1 < len(words) {
-				val, ok = words[j+1], true
-				j++
-			}
-			if ok {
-				return slices.Concat(words[:i+1], shellWords(val), words[j+1:])
-			}
-			if !strings.HasPrefix(a, "-") {
+			if a == "--" || !strings.HasPrefix(a, "-") {
 				break
+			}
+			name, val, next, _ := wrapperOption("env", a)
+			if next && j+1 < len(words) {
+				j++
+				val = words[j]
+			}
+			if name == "-S" || name == "--split-string" {
+				return slices.Concat(words[:i+1], shellWords(val), words[j+1:])
 			}
 		}
 	}

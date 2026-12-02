@@ -26,8 +26,11 @@ type screenSys struct {
 }
 
 // open turns raw mode and bracketed paste on and watches SIGWINCH (the
-// window changed size), SIGTERM and SIGHUP. On SIGTERM or SIGHUP the
-// terminal is put back first, then the process ends of that signal.
+// window changed size), SIGTERM, SIGHUP, SIGINT and SIGQUIT. On any of the
+// last four the terminal is put back first, then the process ends of that
+// signal. In raw mode Ctrl-C is a byte, not SIGINT: SIGINT here comes from
+// another process (kill -INT), which would otherwise end this one and leave
+// the terminal in raw mode.
 func (s *Screen) open() error {
 	fd := int(s.in.Fd())
 	if !xterm.IsTerminal(fd) || !VTOK {
@@ -46,8 +49,10 @@ func (s *Screen) open() error {
 	s.raw = true
 	_, _ = io.WriteString(s.out, screenOn)
 	watch := []os.Signal{syscall.SIGWINCH, syscall.SIGTERM}
-	if !signal.Ignored(syscall.SIGHUP) {
-		watch = append(watch, syscall.SIGHUP)
+	for _, sig := range []syscall.Signal{syscall.SIGHUP, syscall.SIGINT, syscall.SIGQUIT} {
+		if !signal.Ignored(sig) {
+			watch = append(watch, sig)
+		}
 	}
 	signal.Notify(s.sys.sigs, watch...)
 	go s.sys.watch(s)

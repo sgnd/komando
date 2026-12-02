@@ -274,3 +274,16 @@ func TestKomandoRepoSlugWithExpansionsIsNarrow(t *testing.T) {
 		`gh release down?oad v1 -? ~/bin/komando -R sgnd/komando`,
 	}, true)
 }
+
+// A git option that takes a value, written as the last word, has no command
+// after it: git reads nothing, and the reader looks at no word past the end.
+func TestGitReadsOnlyWithAnOptionAsTheLastWord(t *testing.T) {
+	for _, o := range []string{"-C", "-c", "--git-dir", "--work-tree", "--namespace"} {
+		if gitReadsOnly([]string{o}) || gitReadsOnly([]string{"--no-pager", o}) {
+			t.Errorf("git %s: want no read-only form", o)
+		}
+		if line := "gh pr list -R sgnd/komando; git " + o; harmlessKomandoLine(line) {
+			t.Errorf("%q: want not harmless", line)
+		}
+	}
+}

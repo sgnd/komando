@@ -30,6 +30,28 @@ func testLeaves() []capability.Leaf {
 	}
 }
 
+// testTexts is the text of each word of the test tree, by its words: what
+// the command's own short help says (the menu keeps none of its own).
+var testTexts = map[string]string{
+	"database":                "Databases: run SQL, list them",
+	"database postgres":       "PostgreSQL databases",
+	"database postgres query": "run SQL",
+	"database postgres list":  "list databases",
+	"host":                    "Servers: log in, run commands",
+	"host ssh":                "Servers over SSH",
+	"host ssh exec":           "run a command on hosts",
+	"host ssh list":           "list hosts",
+}
+
+func textOf(path []string) string { return testTexts[strings.Join(path, " ")] }
+
+// textMenu is the menu of the test leaves with the test text.
+func textMenu() *Menu {
+	m := NewMenu(testLeaves())
+	m.SetText(textOf)
+	return m
+}
+
 func labels(l *List) string {
 	var v []string
 	for _, r := range l.Shown() {
@@ -74,16 +96,28 @@ func TestMenuLevels(t *testing.T) {
 	}
 }
 
-// Each row says what it is: a leaf its Short, a word the words below it.
+// Each row says what it is, in the words of the command's own short help:
+// a group and a leaf alike, from the one source (SetText). A menu that was
+// given no text draws no text, and never the words below the row.
 func TestMenuDetails(t *testing.T) {
-	m := NewMenu(testLeaves())
-	if got := m.List().Shown()[0].Detail; got != "postgres" {
-		t.Errorf("database's detail is %q, want postgres", got)
+	m := textMenu()
+	rows := m.List().Shown()
+	if rows[0].Label != "database" || rows[0].Detail != "Databases: run SQL, list them" {
+		t.Errorf("database row is %+v, want the group's own text", rows[0])
 	}
 	pick(t, m, "database")
+	if got := m.List().Shown()[0]; got.Label != "postgres" || got.Detail != "PostgreSQL databases" {
+		t.Errorf("first database row is %+v, want postgres with its text", got)
+	}
 	pick(t, m, "postgres")
 	if got := m.List().Shown()[0]; got.Label != "list" || got.Detail != "list databases" {
-		t.Errorf("first postgres row is %+v, want list with its Short", got)
+		t.Errorf("first postgres row is %+v, want list with its text", got)
+	}
+	bare := NewMenu(testLeaves())
+	for _, r := range bare.List().Shown() {
+		if r.Detail != "" {
+			t.Errorf("a menu with no text draws %q beside %s", r.Detail, r.Label)
+		}
 	}
 }
 
@@ -103,8 +137,11 @@ func TestMenuTakesLeaf(t *testing.T) {
 // row.
 func TestMenuCommandWithWordsAfter(t *testing.T) {
 	m := NewMenu([]capability.Leaf{
-		leaf(capability.Built, "the gate sshd runs", "gate"),
-		leaf(capability.Built, "show the line", "gate", "line"),
+		leaf(capability.Built, "", "gate"),
+		leaf(capability.Built, "", "gate", "line"),
+	})
+	m.SetText(func(path []string) string {
+		return map[string]string{"gate": "the gate sshd runs"}[strings.Join(path, " ")]
 	})
 	if r, _ := pick(t, m, "gate"); r != Stay {
 		t.Fatalf("opening gate gave %v", r)
@@ -157,15 +194,16 @@ func TestMenuInterrupt(t *testing.T) {
 	}
 }
 
-// The question names where the person is.
+// The first screen has no heading; below it a heading names where the
+// person is, from komando down to the word opened.
 func TestMenuQuestion(t *testing.T) {
 	m := NewMenu(testLeaves())
-	if got := m.List().Question; got != "Which command?" {
-		t.Errorf("top question %q", got)
+	if got := m.List().Question; got != "" || len(m.List().Crumbs) != 0 {
+		t.Errorf("top question %q, heading %q, want none", got, m.List().Crumbs)
 	}
 	pick(t, m, "database")
-	if got := m.List().Question; got != "komando database:" {
-		t.Errorf("database question %q, want komando database:", got)
+	if got := strings.Join(m.List().Crumbs, " > "); got != "komando > database" || m.List().Question != "" {
+		t.Errorf("database heading %q, want komando > database", got)
 	}
 }
 
@@ -214,31 +252,58 @@ func TestMenuReachesEveryBuiltLeaf(t *testing.T) {
 	walk(0)
 }
 
-// The first screen has the name and what komando does above the question,
-// numbered rows, and Esc says quit; below the top the banner is gone and
-// Esc says back.
+// The first screen has the block (the chevrons and the name), then the
+// numbered rows with their text and no question; the key line says Q quits.
+// Below the top a heading shows the way and Esc says back.
 func TestMenuBannerAndNumbers(t *testing.T) {
-	m := NewMenu(testLeaves())
-	m.SetBanner("komando", "one safe command line")
+	unicodeMarks(t, true)
+	m := textMenu()
+	m.SetBanner("komando")
 	got := Draw(m.List(), Style{Width: 80})
-	want := []string{"komando", "one safe command line", "Which command?", "> 1  database  postgres", "  2  host      ssh"}
-	if !slices.Equal(got[:len(want)], want) {
+	var want []string
+	for i := range logoWord {
+		want = append(want, logoLine(i))
+	}
+	want = append(want, "", "\u27a4 1. database  Databases: run SQL, list them", "  2. host      Servers: log in, run commands")
+	if len(got) < len(want) || !slices.Equal(got[:len(want)], want) {
 		t.Fatalf("top screen:\n%s", strings.Join(got, "\n"))
 	}
-	if last := got[len(got)-1]; !strings.Contains(last, "Esc quit") || !strings.Contains(last, "digits jump") {
+	if last := got[len(got)-1]; last != "\u2191\u2193 | Enter open | / search | 1-2 jump | Q quit" {
 		t.Errorf("key line %q", last)
 	}
 	pick(t, m, "host")
 	got = Draw(m.List(), Style{Width: 80})
-	if got[0] != "komando host:" || !strings.HasPrefix(got[1], "> 1  ssh") {
+	if got[0] != "komando \u203a host" || got[1] != "" || !strings.HasPrefix(got[2], "\u27a4 1. ssh") {
 		t.Errorf("below the top:\n%s", strings.Join(got, "\n"))
 	}
 	if last := got[len(got)-1]; !strings.Contains(last, "Esc back") {
 		t.Errorf("key line %q", last)
 	}
 	m.Key(term.Key{Kind: term.KeyEsc})
-	if got := Draw(m.List(), Style{Width: 80}); got[0] != "komando" {
-		t.Errorf("back at the top lost the banner:\n%s", strings.Join(got, "\n"))
+	if got := Draw(m.List(), Style{Width: 80}); got[0] != logoLine(0) {
+		t.Errorf("back at the top lost the block:\n%s", strings.Join(got, "\n"))
+	}
+}
+
+// Short windows get the one line, tall ones the block; the screen fits the
+// window in each.
+func TestMenuHeadingFollowsTheWindow(t *testing.T) {
+	unicodeMarks(t, true)
+	m := textMenu()
+	m.SetBanner("komando")
+	for _, h := range []int{12, 15, 16, 19, 24, 40} {
+		m.Resize(80, h)
+		got := Draw(m.List(), Style{Width: 80})
+		first := "\u203a\u203a\u203a komando"
+		if h >= blockHeight {
+			first = logoLine(0)
+		}
+		if got[0] != first {
+			t.Errorf("a window of %d rows draws %q first, want %q", h, got[0], first)
+		}
+		if len(got) > h-1 {
+			t.Errorf("a window of %d rows gets %d lines (%d and the line typed above)", h, len(got), h-1)
+		}
 	}
 }
 
@@ -261,7 +326,7 @@ func TestMenuBannerFitsTheWindow(t *testing.T) {
 		leaves = append(leaves, leaf(capability.Built, "x", "type"+w, "list"))
 	}
 	m := NewMenu(leaves)
-	m.SetBanner("komando", "one safe command line")
+	m.SetBanner("komando")
 	m.Fit(12)
 	if n := len(Draw(m.List(), Style{Width: 80})); n > 11 {
 		t.Errorf("the top screen is %d lines in a window of 12 (11 and the line typed above)", n)

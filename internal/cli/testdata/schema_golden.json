@@ -6827,8 +6827,8 @@
       {
         "path": "komando host ssh shell",
         "usage": "komando host ssh shell SERVER [-- COMMAND...] [flags]",
-        "short": "Open a login shell on one server (a person at a terminal) (person only)",
-        "long": "Open a login shell on one server (a person at a terminal).\n\nSafety: only a person at a terminal can run it.",
+        "short": "Open a login shell on one server (person only)",
+        "long": "Open a login shell on one server.\n\nSafety: only a person at a terminal can run it.",
         "example": "  komando host ssh shell web1\n  komando host ssh shell db1",
         "flags": [
           {
@@ -11859,7 +11859,7 @@
         "aliases": [
           "mv"
         ],
-        "example": "  komando storage azblob object move backups old.txt new.txt --dry-run\n  komando storage azblob object move backups old.txt archive/old.txt\n  komando storage azblob object move backups config/app.yml --mode 0640",
+        "example": "  komando storage azblob object move backups old.txt new.txt --dry-run\n  komando storage azblob object move backups old.txt archive/old.txt",
         "flags": [
           {
             "name": "mode",
@@ -12367,7 +12367,7 @@
         "aliases": [
           "mv"
         ],
-        "example": "  komando storage ftp object move backups old.txt new.txt --dry-run\n  komando storage ftp object move backups old.txt archive/old.txt\n  komando storage ftp object move backups config/app.yml --mode 0640",
+        "example": "  komando storage ftp object move backups old.txt new.txt --dry-run\n  komando storage ftp object move backups old.txt archive/old.txt",
         "flags": [
           {
             "name": "mode",
@@ -12881,7 +12881,7 @@
         "aliases": [
           "mv"
         ],
-        "example": "  komando storage gcs object move backups old.txt new.txt --dry-run\n  komando storage gcs object move backups old.txt archive/old.txt\n  komando storage gcs object move backups config/app.yml --mode 0640",
+        "example": "  komando storage gcs object move backups old.txt new.txt --dry-run\n  komando storage gcs object move backups old.txt archive/old.txt",
         "flags": [
           {
             "name": "mode",
@@ -13393,7 +13393,7 @@
         "aliases": [
           "mv"
         ],
-        "example": "  komando storage s3 object move backups old.txt new.txt --dry-run\n  komando storage s3 object move backups old.txt archive/old.txt\n  komando storage s3 object move backups config/app.yml --mode 0640",
+        "example": "  komando storage s3 object move backups old.txt new.txt --dry-run\n  komando storage s3 object move backups old.txt archive/old.txt",
         "flags": [
           {
             "name": "mode",
@@ -14356,7 +14356,7 @@
         "aliases": [
           "mv"
         ],
-        "example": "  komando storage smb object move backups old.txt new.txt --dry-run\n  komando storage smb object move backups old.txt archive/old.txt\n  komando storage smb object move backups config/app.yml --mode 0640",
+        "example": "  komando storage smb object move backups old.txt new.txt --dry-run\n  komando storage smb object move backups old.txt archive/old.txt",
         "flags": [
           {
             "name": "mode",
@@ -14838,7 +14838,7 @@
         "aliases": [
           "mv"
         ],
-        "example": "  komando storage webdav object move backups old.txt new.txt --dry-run\n  komando storage webdav object move backups old.txt archive/old.txt\n  komando storage webdav object move backups config/app.yml --mode 0640",
+        "example": "  komando storage webdav object move backups old.txt new.txt --dry-run\n  komando storage webdav object move backups old.txt archive/old.txt",
         "flags": [
           {
             "name": "mode",
@@ -15027,7 +15027,7 @@
       {
         "path": "komando vpn",
         "usage": "komando vpn [flags]",
-        "short": "VPNs komando connects when a path needs one: add, connect, check",
+        "short": "VPNs for paths that need one: add, connect, check",
         "long": "Add a VPN once, then put it first in --via. A command that needs it\nconnects it, using the login you saved. The word after vpn is the kind:\n\n  komando vpn wireguard add office --config ~/Downloads/office.conf\n  komando vpn globalprotect add client-x --portal vpn.client.com --user alice --credential client-x --mfa\n  komando host ssh add app admin@10.0.0.5 --via office,bastion\n  komando host ssh exec app -- uptime\n\nVPNs with --mfa need a person: run `komando vpn KIND start NAME` once and\nlater commands (and agents) reuse that session. komando never answers MFA.\n\nKinds:\n  anyconnect    Cisco AnyConnect / ocserv, run inside komando (no openconnect)\n  f5            F5 BIG-IP SSL VPN\n  fortinet      Fortinet SSL VPN (FortiClient)\n  globalprotect Palo Alto GlobalProtect\n  ikev2         IKEv2/IPsec (pre-shared key or EAP login with a server certificate), run inside komando\n  ipsec         Cisco-style IPsec (IKEv1, group name and XAUTH login), run inside komando\n  l2tp          L2TP/IPsec with a pre-shared key, run inside komando (no admin rights)\n  openvpn       OpenVPN, also Pritunl profiles, run inside komando (no openvpn program, Docker or admin rights)\n  proxy         an HTTP proxy (CONNECT), such as a company proxy: every connection is tunneled through it\n  pulse         Pulse Secure / Ivanti Connect Secure\n  socks         a SOCKS5 proxy that is already running (`komando host ssh tunnel start TARGET -D`, a company proxy)\n  system        a VPN set up in your computer's settings; --service lets `vpn KIND start` connect it\n  tailscale     Tailscale or Headscale, run inside komando (no tailscaled, no admin rights)\n  wireguard     WireGuard, run inside komando (no admin rights, many at once)",
         "aliases": [
           "vpns"

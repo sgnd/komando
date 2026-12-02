@@ -16,16 +16,16 @@ var (
 		help: "Pick one, or type several names separated by spaces."}
 	accNewName = formArg{ask: "What should the new name be?", example: "office-jkt",
 		help: "Letters, digits, dot, dash and underscore, starting with a letter or digit."}
-	accSecret = formArg{ask: "Which secret?", example: "db-pass", pick: "secret", free: true,
+	accSecret = formArg{ask: "Which credential?", example: "db-pass", pick: "secret", free: true,
 		help: "The name you saved it under. komando credential list shows your saved passwords."}
-	accSecretAdd = formArg{ask: "What name should it have?", example: "db-pass", pick: "secret", free: true,
-		help: "Pick one to give it a new value, or type a new name: letters, digits, dot, dash and underscore, starting with a letter or digit. komando asks for the value next and hides it as you type or paste."}
+	accSecretAdd = formArg{ask: "What name should it have?", example: "db-pass", taken: "secret",
+		help: "A new name: letters, digits, dot, dash and underscore, starting with a letter or digit. A name in use is refused (to give one a new value, type the whole command). komando asks for the value next and hides it as you type or paste."}
 	accSecrets = formArg{ask: "Which ones?", example: "old-pass", pick: "secret", free: true,
 		help: "Their names. Several: separate them with spaces. One still in use is not deleted."}
 	accSecretNew = formArg{ask: "What should the new name be?", example: "db-pass-old",
 		help: "Letters, digits, dot, dash and underscore, starting with a letter or digit."}
 	accOverwrite = formFlag{name: "overwrite", ask: "Replace the new name if it exists already?",
-		help: "No stops when a secret with the new name is there, so nothing is lost by mistake."}
+		help: "No stops when a credential with the new name is there, so nothing is lost by mistake."}
 	accKey = formArg{ask: "Which key?", pick: "key",
 		help: "One of your komando SSH keys. `komando credential key list` shows them."}
 	accKeyOrPub = formArg{ask: "Which key?", pick: "key", free: true, local: true, example: "~/.ssh/id_ed25519.pub",
@@ -41,16 +41,16 @@ var (
 func init() {
 	addFormHints(map[string]formHint{
 		// Tunnels
-		"host ssh tunnel start": {area: "VPNs, logins and tunnels", args: []formArg{{ask: "To which server or conn?", pick: "target", free: true,
-			help: "Pick a conn (a database, a cache) to reach it from this computer, or a server to forward a port through it."}},
+		"host ssh tunnel start": {args: []formArg{{ask: "To which server or service?", pick: "target", free: true,
+			help: "Pick a service (a database, a cache) to reach it from this computer, or a server to forward a port through it."}},
 			flags: []formFlag{
-				{name: "port", ask: "Which port on this computer? (for a conn)", example: "15432",
+				{name: "port", ask: "Which port on this computer? (for a service)", example: "15432",
 					help: "Point your app at localhost and this port. Leave empty for a free one; komando shows which."},
 				{name: "local", ask: "What should it forward? (for a server)", example: "8080:localhost:80",
-					help: "LOCALPORT:ADDRESS:PORT: localhost:8080 here reaches localhost:80 as the server sees it. Leave empty for a conn."},
+					help: "LOCALPORT:ADDRESS:PORT: localhost:8080 here reaches localhost:80 as the server sees it. Leave empty for a service."},
 			}},
-		"host ssh tunnel list": {area: "VPNs, logins and tunnels"},
-		"host ssh tunnel stop": {area: "VPNs, logins and tunnels", args: []formArg{{ask: "Which tunnels should stop? (leave empty with --all)", pick: "tunnel", free: true,
+		"host ssh tunnel list": {},
+		"host ssh tunnel stop": {args: []formArg{{ask: "Which tunnels should stop? (leave empty with --all)", pick: "tunnel", free: true,
 			help: "Their IDs: `komando host ssh tunnel list` shows them. Several: separate them with spaces."}},
 			flags: []formFlag{{name: "all", ask: "Stop every tunnel instead?"}}},
 
@@ -72,7 +72,7 @@ func init() {
 		"credential token remove":    {args: []formArg{accSecrets}},
 		"credential run": {args: []formArg{{ask: "Which program should run on this computer?", example: "terraform plan",
 			help: "The program and its arguments, as you would type them here. Its secrets go in the next question, never here."}},
-			flags: []formFlag{{name: "env", ask: "Which variable gets which secret?", example: "TOKEN=credential:gh-token",
+			flags: []formFlag{{name: "env", ask: "Which variable gets which credential?", example: "TOKEN=credential:gh-token",
 				help: "KEY=credential:NAME reads NAME from the vault right before the program starts. KEY=VALUE sets a plain value."}}},
 		"config vault keychain": {flags: []formFlag{accSecretOff}},
 		"config vault passphrase": {flags: []formFlag{{name: "off", ask: "Go back to a random key in store.key instead?",

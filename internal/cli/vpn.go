@@ -32,7 +32,7 @@ func vpnCmd() *cobra.Command {
 	}
 	c := &cobra.Command{
 		Use:   "vpn",
-		Short: "VPNs komando connects when a path needs one: add, connect, check",
+		Short: "VPNs for paths that need one: add, connect, check",
 		Long: `Add a VPN once, then put it first in --via. A command that needs it
 connects it, using the login you saved. The word after vpn is the kind:
 

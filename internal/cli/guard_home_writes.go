@@ -253,13 +253,19 @@ func checkRunLaterSettings(cl *call, base string, args []string, vars lineVars, 
 func gitSubcommand(args []string) int {
 	i := 0
 	for ; i < len(args) && strings.HasPrefix(args[i], "-"); i++ {
-		switch args[i] {
-		case "-C", "-c", "--git-dir", "--work-tree", "--namespace", "--config-env", "--super-prefix":
+		if gitValuedOptions[args[i]] {
 			i++
 		}
 	}
-	return i
+	return min(i, len(args)) // an option with its value missing is the last word
 }
+
+// gitValuedOptions are git's own options, before its command, that take
+// the next word as their value: the one list every reader of git's words
+// uses. --shallow-file is not in git's usage text but git takes it, and
+// --super-prefix is an option of older gits.
+var gitValuedOptions = map[string]bool{"-C": true, "-c": true, "--git-dir": true, "--work-tree": true, "--namespace": true,
+	"--config-env": true, "--attr-source": true, "--shallow-file": true, "--super-prefix": true}
 
 // gitConfigValued are git config's options that take the next word.
 var gitConfigValued = map[string]bool{"-f": true, "--file": true, "--blob": true, "--type": true, "--default": true, "--comment": true, "--value": true, "--url": true, "-t": true}
@@ -614,3 +620,176 @@ func personCommand(base string, args []string, cwd string) string {
 // typedWord is a word personCommand keeps as typed: ~ or $NAME in front of
 // plain characters.
 var typedWord = regexp.MustCompile(`^(~|\$[A-Za-z_][A-Za-z0-9_]*|\$\{[A-Za-z_][A-Za-z0-9_]*\})[A-Za-z0-9_./:=@%+,-]*$`)
+
+// gitDotGitOnly are the git commands besides gitReadOnlyCommands that
+// write no file outside .git: their own output options are checked as any
+// program's (checkOutputOptions). Every other command, an alias among them,
+// may change the files of the worktree.
+var gitDotGitOnly = map[string]bool{"fetch": true, "push": true, "add": true, "commit": true, "gc": true, "prune": true,
+	"repack": true, "pack-refs": true, "notes": true, "update-ref": true, "symbolic-ref": true, "maintenance": true,
+	"fsck": true, "count-objects": true, "hash-object": true, "update-index": true, "check-ignore": true, "check-attr": true,
+	"merge-tree": true, "cherry": true, "name-rev": true, "var": true, "range-diff": true, "whatchanged": true,
+	"show-branch": true, "verify-commit": true, "verify-tag": true, "archive": true, "format-patch": true, "config": true}
+
+// gitWrites is partWrites for git, its relative names read from the -C
+// folder (gitFolder): the worktree (-1 for the -C folder, or --work-tree)
+// of a command that may change its files, --git-dir for any command that
+// is not only a reader, the path worktree add, move and remove write, the
+// repository clone makes, and the file config --file and bundle create
+// write. Without -C or --work-tree the working folder's worktree is not
+// counted.
+func gitWrites(args []string) (files, dirs []int) {
+	var tree []int
+	i := 0
+	for ; i < len(args) && strings.HasPrefix(args[i], "-"); i++ {
+		switch a := args[i]; {
+		case strings.HasPrefix(a, "--git-dir="):
+			dirs = append(dirs, i)
+		case strings.HasPrefix(a, "--work-tree="):
+			tree = append(tree, i)
+		case !gitValuedOptions[a] || i+1 == len(args): // a flag, or a value missing
+		case a == "-C":
+			i++
+			if len(tree) == 0 {
+				tree = append(tree, -1)
+			}
+		case a == "--git-dir":
+			i++
+			dirs = append(dirs, i)
+		case a == "--work-tree":
+			i++
+			tree = append(tree, i)
+		default:
+			i++
+		}
+	}
+	if i == len(args) || gitReadOnlyCommands[args[i]] {
+		return nil, nil
+	}
+	sub, rest, at := args[i], args[i+1:], i+1
+	ops := func(values string) (idx []int) { // operands, skipping the values of the options in values
+		for j := 0; j < len(rest); j++ {
+			switch a := rest[j]; {
+			case strings.Contains(" "+values+" ", " "+a+" "):
+				j++
+			case !strings.HasPrefix(a, "-"):
+				idx = append(idx, at+j)
+			}
+		}
+		return idx
+	}
+	for j, a := range rest { // the git folder clone and init make elsewhere
+		if (sub == "clone" || sub == "init") && a == "--separate-git-dir" && j+1 < len(rest) {
+			dirs = append(dirs, at+j+1)
+		} else if (sub == "clone" || sub == "init") && strings.HasPrefix(a, "--separate-git-dir=") {
+			dirs = append(dirs, at+j)
+		}
+	}
+	switch {
+	case sub == "clone":
+		// git takes clone's options after the folder too, and every word
+		// after the address may be the folder: the value of an option
+		// this list misses is read as one more
+		if o := ops(gitCloneValued); len(o) > 1 {
+			dirs = append(dirs, o[1:]...)
+		} else if len(o) == 1 {
+			dirs = append(dirs, o[0]) // the folder named after the address (gitCloneName)
+		}
+	case sub == "init": // the -C folder, or the folder named after it
+		dirs = append(append(dirs, tree...), ops("--template --separate-git-dir -b --initial-branch --object-format --ref-format")...)
+	case sub == "worktree" && len(rest) > 0 && (rest[0] == "add" || rest[0] == "move" || rest[0] == "remove"):
+		o := ops("-b -B --reason")
+		if rest[0] == "add" && len(o) > 2 {
+			o = o[:2] // add PATH COMMIT: the commit is no path
+		}
+		dirs = append(dirs, o[1:]...)
+	case sub == "config":
+		for j, a := range rest {
+			if (a == "-f" || a == "--file") && j+1 < len(rest) {
+				files = append(files, at+j+1)
+			} else if strings.HasPrefix(a, "--file=") {
+				files = append(files, at+j)
+			}
+		}
+	case sub == "bundle":
+		if o := ops(""); len(o) > 1 && args[o[0]] == "create" {
+			files = append(files, o[1])
+		}
+	case sub == "reset" && !slices.ContainsFunc(rest, func(a string) bool { return a == "--hard" || a == "--merge" || a == "--keep" }):
+	case sub == "stash" && len(rest) > 0 && slices.Contains([]string{"list", "show", "drop", "clear", "create", "store"}, rest[0]):
+	case gitDotGitOnly[sub], sub == "worktree", sub == "bundle":
+	default:
+		dirs = append(dirs, tree...)
+	}
+	return files, dirs
+}
+
+// gitCloneValued are git clone's options that take the next word (git
+// 2.56).
+const gitCloneValued = "-o --origin -b --branch -u --upload-pack --reference --reference-if-able --separate-git-dir --depth " +
+	"--shallow-since --shallow-exclude -c --config --template -j --jobs --filter --server-option --bundle-uri --ref-format --revision"
+
+// gitCloneAddress is the index in args of git clone's address when it is
+// the only operand, so that git names the folder after it; -1 otherwise.
+func gitCloneAddress(args []string) int {
+	i := gitSubcommand(args)
+	if i == len(args) || args[i] != "clone" {
+		return -1
+	}
+	var o []int
+	for j := i + 1; j < len(args); j++ {
+		switch a := args[j]; {
+		case strings.Contains(" "+gitCloneValued+" ", " "+a+" "):
+			j++
+		case !strings.HasPrefix(a, "-"):
+			o = append(o, j)
+		}
+	}
+	if len(o) != 1 {
+		return -1
+	}
+	return o[0]
+}
+
+// gitCloneName is the folder git clone makes for the address addr when no
+// folder is given: the last part of it, without a .git or .bundle end.
+func gitCloneName(addr string) string {
+	s := strings.TrimSuffix(strings.TrimRight(addr, "/"), "/.git")
+	s = strings.TrimRight(s, "/")
+	if k := strings.LastIndexAny(s, "/:"); k >= 0 {
+		s = s[k+1:]
+	}
+	return strings.TrimSuffix(strings.TrimSuffix(s, ".git"), ".bundle")
+}
+
+// gitFolders are the folders git's -C words lead to from cwd, one for each
+// value they may have (git -C "$repo" in a loop): lostDir when one is not
+// known.
+func gitFolders(cl *call, args []string, vars lineVars, home, cwd string) []string {
+	dirs := []string{cwd}
+	for i := 0; i+1 < len(args) && strings.HasPrefix(args[i], "-"); i++ {
+		switch args[i] {
+		case "-C":
+			vals, known := vars.expand(cl, args[i+1], home, cwd)
+			var next []string
+			for _, d := range dirs {
+				for _, v := range vals {
+					if !known || wordHasGlob(v) || d == lostDir && !filepath.IsAbs(guardPath(cl, v, home)) {
+						return []string{lostDir}
+					}
+					next = append(next, guardPathAt(cl, v, home, d))
+				}
+			}
+			if len(next) == 0 || len(next) > maxValues {
+				return []string{lostDir}
+			}
+			dirs = next
+			i++
+		default:
+			if gitValuedOptions[args[i]] {
+				i++
+			}
+		}
+	}
+	return dirs
+}

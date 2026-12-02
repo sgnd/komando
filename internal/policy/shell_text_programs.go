@@ -141,11 +141,11 @@ func envSplit(args []string) (string, bool) {
 			s, found, i = args[i+1], true, i+1
 		case strings.HasPrefix(a, "--split-string="):
 			s, found = strings.TrimPrefix(a, "--split-string="), true
-		case a == "--unset" || a == "--chdir":
+		case slices.Contains(wrappers["env"].long, a):
 			i++
 		case strings.HasPrefix(a, "--") || isAssignment(a):
 		case len(a) > 1 && a[0] == '-':
-			v, has, next := optionGroup(a, "uCS", 'S')
+			v, has, next := optionGroup(a, wrappers["env"].valued, 'S')
 			if next && i+1 < len(args) {
 				i++
 				v = args[i]

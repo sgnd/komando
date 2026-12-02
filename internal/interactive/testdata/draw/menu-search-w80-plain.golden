@@ -1,0 +1,19 @@
+██  ██  ██     ██   ██  ██████  ███    ███  █████  ███    ██ ██████   ██████
+ ██  ██  ██    ██  ██  ██    ██ ████  ████ ██   ██ ████   ██ ██   ██ ██    ██
+  ██  ██  ██   █████   ██    ██ ██ ████ ██ ███████ ██ ██  ██ ██   ██ ██    ██
+ ██  ██  ██    ██  ██  ██    ██ ██  ██  ██ ██   ██ ██  ██ ██ ██   ██ ██    ██
+██  ██  ██     ██   ██  ██████  ██      ██ ██   ██ ██   ████ ██████   ██████
+
+Search: dat
+➤ Data             Databases, caches, queues and buckets
+  database         Databases: save them, query them, back them up and restore t…
+  database › list
+  cache            Caches (Redis, Valkey, memcached): save them, run commands
+  queue            Queues (Kafka, RabbitMQ, NATS, SQS, Pub/Sub): read, send, ma…
+  storage          Buckets (S3, GCS, Azure) and file servers: browse, copy, rem…
+  Setup            Settings, safety rules, AI agents and updates
+  update           Update komando to the newest release  Setup
+  update › list
+  pkg              Packages on servers: install, update, remove, check for upda…
+
+↑↓ | Enter open | Esc clear | Ctrl-C quit

@@ -1,0 +1,19 @@
+^[[1;36m██  ██  ██  ^[[0m   ^[[1m██   ██  ██████  ███    ███  █████  ███    ██ ██████   ██████^[[0m
+^[[1;36m ██  ██  ██ ^[[0m   ^[[1m██  ██  ██    ██ ████  ████ ██   ██ ████   ██ ██   ██ ██    ██^[[0m
+^[[1;36m  ██  ██  ██^[[0m   ^[[1m█████   ██    ██ ██ ████ ██ ███████ ██ ██  ██ ██   ██ ██    ██^[[0m
+^[[1;36m ██  ██  ██ ^[[0m   ^[[1m██  ██  ██    ██ ██  ██  ██ ██   ██ ██  ██ ██ ██   ██ ██    ██^[[0m
+^[[1;36m██  ██  ██  ^[[0m   ^[[1m██   ██  ██████  ██      ██ ██   ██ ██   ████ ██████   ██████^[[0m
+
+  The arrows move, Enter opens a row, a number jumps to its row, Esc goes back,
+  and q leaves; Ctrl-C stops. Type to narrow the list, or press / first to
+  search for a word that starts with q. A search on the first screen looks
+  through every command. Found by search, in no group: completion, guide,
+  schema, ssh-gate, version.
+^[[1;36m➤ 1.^[[0m ^[[1mServers^[[0m    Servers and clusters: add them, run commands, copy files
+  2. Data       Databases, caches, queues and buckets
+  3. Access     Passwords, keys, tokens, cloud logins and VPNs
+  4. Check      Test connections, see what is running, read the audit log
+  5. Inventory  List, group, import and export what komando knows
+  6. Setup      Settings, safety rules, AI agents and updates
+
+↑↓ | Enter open | / search | 1-6 jump | Q quit

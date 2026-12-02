@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	kitterm "github.com/sgnd/komando/internal/cli/kit/term"
+	"github.com/sgnd/komando/internal/out"
 )
 
 // promptFake answers questions from a script and keeps what was drawn.
@@ -82,6 +83,58 @@ func TestAskText(t *testing.T) {
 	promptFake(t) // Ctrl-C
 	if _, err := askText(tcl, promptQ{label: "SQL"}); !errors.Is(err, errPromptCancel) {
 		t.Errorf("Ctrl-C: %v", err)
+	}
+}
+
+// A reason a name is refused is wrapped at spaces to the window, as every
+// other line of komando: no word is cut in two at the edge of the window
+// (the line question after the menu showed "digi" and "t" on two lines at
+// 80 columns). In a pipe there is no window and the reason is one line.
+func TestAskTextProblemWrapsAtWords(t *testing.T) {
+	const problem = "use letters, digits, dot, dash and underscore, starting with a letter or digit (at most 63)"
+	check := func(v string) string {
+		if v == "bad name!" {
+			return problem
+		}
+		return ""
+	}
+	saved := out.WidthOf
+	t.Cleanup(func() { out.WidthOf = saved })
+	for _, width := range []int{80, 60, 40, 24} {
+		out.WidthOf = func(io.Writer) int { return width }
+		drawn := promptFake(t, "bad name!", "ok")
+		if _, err := askText(tcl, promptQ{label: "Name, like shop-cache", check: check}); err != nil {
+			t.Fatal(err)
+		}
+		var words []string
+		started := false
+		for _, line := range strings.Split(drawn.String(), "\n") {
+			switch {
+			case strings.HasPrefix(line, "  ! "):
+				started = true
+				line = strings.TrimPrefix(line, "  ! ")
+			case started && strings.HasPrefix(line, "    "):
+				line = strings.TrimPrefix(line, "    ")
+			default:
+				started = false
+				continue
+			}
+			if got := len("  ! ") + len(line); got > width && len(strings.Fields(line)) > 1 {
+				t.Errorf("width %d: the line %q is %d columns", width, line, got)
+			}
+			words = append(words, strings.Fields(line)...)
+		}
+		if got := strings.Join(words, " "); got != problem {
+			t.Errorf("width %d: the reason reads %q, want %q (a word was cut)", width, got, problem)
+		}
+	}
+	out.WidthOf = func(io.Writer) int { return 0 } // a pipe
+	drawn := promptFake(t, "bad name!", "ok")
+	if _, err := askText(tcl, promptQ{label: "Name", check: check}); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(drawn.String(), "  ! "+problem+"\n") {
+		t.Errorf("with no window the reason is not one line:\n%s", drawn)
 	}
 }
 

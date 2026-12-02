@@ -225,7 +225,7 @@ func hostRun() []Leaf {
 			Options: execOptions(false), Output: TargetData, Short: execShort + " (PowerShell)", Example: execEx("winrm"),
 			Stops: []string{"refuseEncodedSecret"}, Today: []string{"exec"}},
 		{Key: Key{Type: "host", Provider: "ssh", Verb: "shell"}, Args: shellArgs,
-			Options: []Option{resumeOpt}, Short: "Open a login shell on one server (a person at a terminal)",
+			Options: []Option{resumeOpt}, Short: "Open a login shell on one server",
 			Example: "  komando host ssh shell web1\n  komando host ssh shell db1", Today: []string{"shell"}},
 		{Key: Key{Type: "host", Provider: "winrm", Verb: "shell"}, Args: shellArgs,
 			Short: "Say that a Windows server has no interactive shell here", Example: "  komando host winrm shell web1\n  komando host winrm shell db1", Today: []string{"shell"}},

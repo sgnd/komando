@@ -13,9 +13,9 @@ import (
 // checkShellIn is checkShell for a line run depth shells, evals or command
 // outputs deep, where outer's variables are set: a shell's -c script, or
 // eval's.
-func checkShellIn(cl *call, line, home, cwd string, depth int, outer lineVars) guardDecision {
-	raw := line
-	line = decodeDollarQuotes(joinContinuedLines(stripQuotedHeredocs(line)))
+func checkShellIn(cl *call, raw, home, cwd string, depth int, outer lineVars) guardDecision {
+	prep := prepareLine(raw)
+	line := prep.text
 	if d := checkWholeLine(line); d.Deny {
 		return d
 	}
@@ -24,12 +24,13 @@ func checkShellIn(cl *call, line, home, cwd string, depth int, outer lineVars) g
 	}
 	vars := startVars(line, outer)
 	// each word with a command output in it is checked whole: splitShell
-	// below cuts it where the command starts
-	if in := withCommandOutput(cl, line, vars); in != line {
+	// below cuts it where the command starts. The copy is made in the raw
+	// line, so the bodies of its quoted here-documents go with it.
+	if outs := outputEdits(cl, line, vars, 0); applyEdits(line, outs) != line {
 		if depth >= guardDepth {
 			return tooDeep()
 		}
-		if d := checkShellIn(cl, in, home, cwd, depth+1, vars); d.Deny {
+		if d := checkShellIn(cl, applyEdits(raw, prep.rawEdits(outs)), home, cwd, depth+1, vars); d.Deny {
 			if d.named && !strings.Contains(d.Reason, komandoValueHint) {
 				d.Reason += komandoValueHint // the command output is an expansion the nested check cannot see
 			}
@@ -38,7 +39,7 @@ func checkShellIn(cl *call, line, home, cwd string, depth int, outer lineVars) g
 	}
 	// the checks of reads look at the words a command output names
 	rline := strings.ReplaceAll(line, unknownOutput, "")
-	start, startCwd, moved, own := maps.Clone(vars), cwd, false, ownTexts{}
+	start, startCwd, moved, own, inFront := maps.Clone(vars), cwd, false, ownTexts{}, lineVars{}
 	// After a cd that is not proven to have run, the folder is not known:
 	// the cd may fail, be skipped, or run in a subshell, a pipe or the
 	// background, and the shell stays where it was. dirs holds every folder
@@ -53,15 +54,18 @@ func checkShellIn(cl *call, line, home, cwd string, depth int, outer lineVars) g
 	if cdMayRepeat(line) {
 		dirs = addDir(dirs, lostDir)
 	}
-	end := 0
-	for _, seg := range splitShell(line) {
+	feeds := &feedReader{prep: prep, raw: raw} // the hidden shells fed text, read as sh at the end
+	segs, _, starts := shellCuts(line)
+	for k, seg := range segs {
 		if len(dirs) > maxDirs { // a command runs after them: one check for each folder is too many
 			return deny("the line moves between folders in more ways than komando's guard follows (more than %d); run its commands as separate lines", maxDirs)
 		}
-		if at := strings.Index(line[end:], seg); at >= 0 {
-			end += at + len(seg)
-		}
+		end := starts[k] + len(seg)
 		mwords, _ := shellWordsGlob(dropRedirects(seg))
+		inFront.addShellPrefix(cl, mwords, vars, home, oneDir(dirs))
+		if d := feeds.add(cl, line, seg, starts[k], mwords, vars, home, oneDir(dirs)); d.Deny {
+			return d
+		}
 		vars.aliasesFrom(line, end-len(seg))
 		vars.learn(cl, line, seg, end, home, oneDir(dirs), mwords)
 		segs, ok := wrapperReadings(seg)
@@ -102,23 +106,21 @@ func checkShellIn(cl *call, line, home, cwd string, depth int, outer lineVars) g
 	if moved || !sameVars(start, vars) {
 		own = nil // read where it runs, the guard's text may differ: read it again
 	}
-	hcwd, hvars := handedContext(cl, start, vars, home, startCwd, moved)
+	hcwd, hvars := handedContext(cl, start, vars, inFront, home, startCwd, moved)
+	if d := feeds.check(cl, home, hcwd, depth, hvars, own); d.Deny {
+		return d
+	}
 	return checkHandedText(cl, raw, home, hcwd, depth, hvars, own)
 }
 
 // startVars are the variables checkShellIn starts line with: a copy of
-// outer, with the HOME a caller set for the script (HOME=DIR bash -c '...')
-// in place, the aliases line makes (this code is read after the alias was
-// made), and redefinedVar when line redefines a command or names a trusted
-// program.
+// outer (for a script a command runs, its view: commandView), with the
+// aliases line makes (this code is read after the alias was made), and
+// redefinedVar when line redefines a command or names a trusted program.
 func startVars(line string, outer lineVars) lineVars {
 	vars := maps.Clone(outer)
 	if vars == nil {
 		vars = lineVars{}
-	}
-	if h, ok := vars[cdHomeVar]; ok {
-		vars["HOME"] = h
-		delete(vars, cdHomeVar)
 	}
 	vars.aliasesFrom(line, -1)
 	if redefines.MatchString(line) || namesTrusted(line) {
@@ -292,27 +294,6 @@ func cdHome(cl *call, vars lineVars, home, cwd string) (string, bool) {
 		return "", false
 	}
 	return vals[0], true
-}
-
-// prefixValue is the value the NAME=value words in front of a program
-// (words, up to and with the program) give name, and whether they set it.
-// NAME+=value adds to the value before.
-func prefixValue(words []string, name string) (string, bool) {
-	val, set := "", false
-	for _, w := range words {
-		if !envAssign.MatchString(w) {
-			continue
-		}
-		if v, ok := strings.CutPrefix(w, name+"="); ok {
-			val, set = v, true
-		} else if v, ok := strings.CutPrefix(w, name+"+="); ok {
-			if !set {
-				val = "${" + name + "}"
-			}
-			val, set = val+v, true
-		}
-	}
-	return val, set
 }
 
 // tilde is the word w with each ~ the shell reads as the home folder (at
@@ -535,4 +516,166 @@ func checkLostRedirects(cl *call, words []string, vars lineVars, home, cwd strin
 		}
 	}
 	return allow()
+}
+
+// ranBodies are the bodies of the quoted here-documents of the shell line
+// raw that a command writes to a file which the line then runs: as a
+// shell's script file, with source or ., as the program itself, or as a
+// shell's input. The guard reads a quoted body as data
+// (stripQuotedHeredocs), which it is until the line runs it; then it is a
+// shell line one level deeper (checkHandedText). A file written by an
+// earlier tool call is outside the guard, as its limits say.
+func ranBodies(raw string) []string {
+	var out []string
+	for _, h := range heredocs(raw) {
+		if !h.quoted || h.script || h.body < 1 {
+			continue
+		}
+		// the command with the <<: its line, where the lexer read it
+		rest := dropHeredocs(raw[h.end:], false)
+		for _, f := range bodyTargets(raw[h.cmd:h.cmdEnd]) {
+			if runsFile(rest, f) {
+				out = append(out, raw[h.body:h.end])
+				break
+			}
+		}
+	}
+	return out
+}
+
+// bodyTargets are the files the command cmd writes its here-document to:
+// its redirects, and tee's files.
+func bodyTargets(cmd string) []string {
+	files, _ := redirectWrites(cmd)
+	for _, seg := range splitShell(cmd) {
+		prog, args := program(shellWords(dropRedirects(seg)))
+		if filepath.Base(prog) != "tee" {
+			continue
+		}
+		for _, a := range args {
+			if !strings.HasPrefix(a, "-") {
+				files = append(files, a)
+			}
+		}
+	}
+	return files
+}
+
+// inputFile is the file of a < redirect (not << or <<<).
+var inputFile = regexp.MustCompile(`(?:^|[^<])<\s*([^\s;&|<>()]+)`)
+
+// runsFile says whether the shell line rest runs the file f: names it as
+// the program, as a shell's, source's, .'s or eval's word, in a command
+// output of the line with such a program (sh -c "$(cat f)"), or gives it
+// to a shell that reads its input (sh < f, cat f | sh).
+func runsFile(rest, f string) bool {
+	same := func(w string) bool {
+		w = strings.Trim(w, `"'`)
+		return w != "" && filepath.Clean(w) == filepath.Clean(f)
+	}
+	inWord := func(w string) bool {
+		return same(w) || slices.ContainsFunc(strings.FieldsFunc(w, func(r rune) bool { return strings.ContainsRune(" \t$()`\"'", r) }), same)
+	}
+	// a command output that names f, handed to a shell, eval, source or .
+	// (sh -c "$(cat f)", eval `cat f`): splitShell cuts the output away
+	// from the program, so the line is read whole for it
+	inOutput := slices.ContainsFunc(bodyOutputs(rest), func(o string) bool {
+		return slices.ContainsFunc(strings.FieldsFunc(o, func(r rune) bool { return strings.ContainsRune(" \t$()`\"'<", r) }), same)
+	})
+	named := false // an earlier command of rest names f (cat f | sh)
+	for _, seg := range splitShell(rest) {
+		words := shellWords(dropRedirects(seg))
+		prog, args := program(words)
+		base := filepath.Base(prog)
+		switch {
+		case prog == "":
+		case same(prog):
+			return true
+		case isShell(base) || base == "source" || base == "." || base == "eval":
+			if inOutput || slices.ContainsFunc(args, inWord) {
+				return true
+			}
+			if isShell(base) && shellScript(args) == "" && !slices.ContainsFunc(args, func(a string) bool { return !strings.HasPrefix(a, "-") }) {
+				for _, m := range inputFile.FindAllStringSubmatch(seg, -1) {
+					if same(m[1]) {
+						return true
+					}
+				}
+				if named {
+					return true
+				}
+			}
+		}
+		named = named || slices.ContainsFunc(words, inWord)
+	}
+	return false
+}
+
+// hiddenFeed reads the command seg, which starts at line[start:] and has
+// the words words: when it is a hidden shell the guard can show to be a
+// shell (fedShell) that reads its script from its input while the line
+// hands it text there (a here-document, a here-string, a pipe), edits are
+// the edits of seg that write its program as sh and leave busybox and
+// toybox out: the text it is fed is then read as for a shell named
+// outright (feedReader). Each word is placed by the lexer's positions
+// (rawWordSpans). ok is false for any other command; edits is nil when the
+// guard cannot place its words.
+func hiddenFeed(cl *call, line, seg string, start int, words []string, vars lineVars, home, cwd string) (edits []textEdit, ok bool) {
+	if !vars.fedShell(cl, words, home, cwd) {
+		return nil, false
+	}
+	if _, args := program(words); !interactiveShell(args) {
+		return nil, false // a -c text or a script file: read as such
+	}
+	before := strings.TrimRight(line[:start], " \t")
+	piped := strings.HasSuffix(before, "|") && !strings.HasSuffix(before, "||")
+	if !piped && !strings.Contains(seg, "<<") {
+		return nil, false
+	}
+	spans := rawWordSpans(seg)
+	at := readWrappers(words, nil).at
+	if len(spans) != len(words) || at < 0 {
+		return nil, true
+	}
+	for i, sp := range spans[:at+1] {
+		switch base := filepath.Base(words[i]); {
+		case i == at:
+			edits = append(edits, textEdit{start: sp[0], end: sp[1], with: "sh"})
+		case base == "busybox" || base == "toybox":
+			edits = append(edits, textEdit{start: sp[0], end: sp[1]})
+		}
+	}
+	return edits, true
+}
+
+// feedReader collects the hidden shells of a line that it feeds text
+// (hiddenFeed) and reads the raw line raw with each written as sh (check).
+// prep places each edit of the line read (prep.text) in raw.
+type feedReader struct {
+	prep  preparedLine
+	raw   string
+	edits []textEdit
+}
+
+// add keeps the edits of the command seg of line, which starts at
+// line[start:], when it is a hidden shell fed text; one whose words the
+// guard cannot place is refused.
+func (f *feedReader) add(cl *call, line, seg string, start int, words []string, vars lineVars, home, cwd string) guardDecision {
+	edits, ok := hiddenFeed(cl, line, seg, start, words, vars, home, cwd)
+	if ok && edits == nil {
+		return deny("the line hands text to a shell that komando's guard does not read as one (behind busybox or toybox, or named by a variable or a command output), in a form it cannot place; run the shell by its name, or give the text with -c")
+	}
+	for _, e := range edits {
+		f.edits = append(f.edits, textEdit{start: start + e.start, end: start + e.end, with: e.with})
+	}
+	return allow()
+}
+
+// check reads the text handed on by raw with each kept command written as
+// sh, as checkHandedText reads a line.
+func (f *feedReader) check(cl *call, home, cwd string, depth int, vars lineVars, own ownTexts) guardDecision {
+	if f.edits == nil {
+		return allow()
+	}
+	return checkHandedText(cl, applyEdits(f.raw, f.prep.rawEdits(f.edits)), home, cwd, depth, vars, own)
 }

@@ -434,7 +434,6 @@ func init() {
 	handlers[capability.Key{Type: "config", Area: "vault", Verb: "keychain"}] = bodyHandler(secretKeychainCmd)
 	handlers[capability.Key{Type: "config", Area: "vault", Verb: "passphrase"}] = bodyHandler(secretPassphraseCmd)
 	moveType("config")
-	helpGroups["config"] = "setup"
 	groupShorts["config"] = "Settings: read and change timeouts, host keys, the audit"
 	groupShorts["config vault"] = "The vault: keep its key in the OS keychain, or change its passphrase"
 	// the leaves keep the longer help of today's bodies
