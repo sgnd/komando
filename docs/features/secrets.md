@@ -269,7 +269,7 @@ inherits them (see [Environment variables](settings.md#environment-variables)).
 
 ## For AI agents
 
-An agent never sees a value: output shows `[credential:NAME]` or `[hidden]`.
+No command shows a stored value to an agent: output shows `[credential:NAME]` or `[hidden]`. That hiding is a best effort, not a wall (see [Limits](#limits)): komando hides a stored value as it is written, also base64 or URL encoded, and a value that also sits on a server or in a table the agent can read may come back in another form. To keep a value from an agent, keep it off the servers it works on, name the columns that hold personal data in `mask_columns`, and limit the database user's rights.
 
 | The agent wants to | It runs | Or it gets |
 |---|---|---|
@@ -286,7 +286,8 @@ command the user runs in their own terminal.
 ## Limits
 
 - Hiding a value in a server's output is a best effort (see
-  [Safety](safety.md#limits)).
+  [Safety](safety.md#limits)); a value an agent must never see belongs
+  off the servers and tables it can read.
 - A vault value that is a common word (such as `shared`) is hidden
   wherever that word appears, komando's own notes included. That is the
   safe side: the value never shows. `credential password add`, `import`, `vpn KIND add` and

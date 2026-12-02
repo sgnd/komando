@@ -19697,8 +19697,10 @@
     "contract": 3,
     "env": {
       "KOMANDO_ACTOR": "name recorded in the audit log (for example claude-agent)",
+      "KOMANDO_AGENT": "any value: the caller is an AI agent, for an agent komando does not know by its own variables",
       "KOMANDO_HOME": "state directory (default ~/.komando)",
       "KOMANDO_KEYCHAIN": "off: komando uses no keychain, and a new vault keeps its key in store.key (CI, containers)",
+      "KOMANDO_NO_DIALOG": "any value: never show the approval window, as over SSH; an agent's --yes, --allow-dangerous and --reveal are then refused",
       "KOMANDO_OUTPUT": "default output format json|text",
       "KOMANDO_VAULT_PASS": "vault passphrase (optional; otherwise the key is in the OS keychain, or store.key where there is none; komando config vault passphrase sets or changes it)"
     },
@@ -19881,7 +19883,7 @@
         "code": "COMMAND_NOT_FOUND",
         "exit": 3,
         "example": "no command …",
-        "hint": "run `komando schema --compact` to see every command"
+        "hint": "run `komando --help` for the groups, or `komando schema --compact cluster` for the commands of one group"
       },
       {
         "code": "CONFIRM_REQUIRED",
@@ -20958,7 +20960,7 @@
         "code": "SHARED_FOLDER_CONFLICT",
         "exit": 8,
         "example": "… can be changed by …, not only by root and the SSH user: as root, komando does not write … there (that user could swap it for a link while root writes)",
-        "hint": "write it as … instead, for example `komando host ssh exec TARGET --sudo-user … --stdin-file FILE -- sh -c 'cat > \"$0\"' …`"
+        "hint": "write it as … instead, for example `komando host ssh exec TARGET --sudo-user … --stdin-file FILE -c …`"
       },
       {
         "code": "SHELL_IDLE_TIMEOUT",

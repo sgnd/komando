@@ -36,7 +36,7 @@ This page is made from the code (`komando schema` lists the same under
 | `CHMOD_FAILED` | 5 | cannot set mode … on …: …; the file was not changed | this SFTP server does not allow setting file modes, and its new files are more open than asked for; if the server has a shell and sudo, retry with --sudo |
 | `CODE_WRONG` | 2 | that code does not match; nothing was changed | check the phone's clock and run it again |
 | `COMMAND_FAILED` | 5 | exit code … | read the error output (stderr) for the reason |
-| `COMMAND_NOT_FOUND` | 3 | no command … | run `komando schema --compact` to see every command |
+| `COMMAND_NOT_FOUND` | 3 | no command … | run `komando --help` for the groups, or `komando schema --compact cluster` for the commands of one group |
 | `CONFIRM_REQUIRED` | 6 | deleting group … takes … entries out of it | check with --dry-run, ask the user; once they agree, run it again with --yes (komando then asks them in a window on their screen) |
 | `CONNECTION_LOST` | 4 | the connection to … was lost before the command started…; it did not run | check the link with `komando test …`, then run it again |
 | `CONNECTION_REFUSED` | 4 | the server refused the connection: nothing listens on that port | check that sshd runs on the server and listens on this port: `komando host ssh show …` |
@@ -216,7 +216,7 @@ This page is made from the code (`komando schema` lists the same under
 | `SESSION_STOP_FAILED` | 5 | …: session … was not stopped (exit …): … | a run started with --sudo is stopped through sudo as the same user; when sudo asks for a password there, give the server its sudo password: `komando host ssh edit TARGET --sudo-credential NAME` |
 | `SESSION_WAIT_TIMEOUT` | 7 | session … on … still running after … | it is still running: `komando host ssh exec … --attach … --offset …` reads on |
 | `SFTP_UNAVAILABLE` | 4 | sftp: … | enable the sftp subsystem in sshd_config |
-| `SHARED_FOLDER_CONFLICT` | 8 | … can be changed by …, not only by root and the SSH user: as root, komando does not write … there (that user could swap it for a link while root writes) | write it as … instead, for example `komando host ssh exec TARGET --sudo-user … --stdin-file FILE -- sh -c 'cat > "$0"' …` |
+| `SHARED_FOLDER_CONFLICT` | 8 | … can be changed by …, not only by root and the SSH user: as root, komando does not write … there (that user could swap it for a link while root writes) | write it as … instead, for example `komando host ssh exec TARGET --sudo-user … --stdin-file FILE -c …` |
 | `SHELL_IDLE_TIMEOUT` | 7 | the shell on … ended after … with no input and no output | connect again (ssh -t HOST komando host ssh shell …); run long work in a session: `komando host ssh exec … -- COMMAND` goes on there when the connection drops |
 | `SHORTER_SCRIPT_REQUIRED` | 6 |  | split it into shorter pieces (the hint names the command for a script, SQL or a file) or ask the user to run it in their own terminal; e.g. `komando host ssh exec TARGET --script FILE` for a script |
 | `SIZE_CONFLICT` | 8 | --size said … bytes, and stdin sent …; nothing was put into place | send the whole file again: `komando copy - DESTINATION --size N` |

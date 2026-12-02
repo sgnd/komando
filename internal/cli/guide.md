@@ -4,10 +4,16 @@ You manage real servers, databases, caches, storage, clusters and registries. Be
 look before you act, and make the smallest change that works.
 
 When its output is piped (as when you run it), every komando command prints
-exactly one JSON object on stdout; `-o json` makes that explicit. Branch on
+one JSON envelope on stdout; `-o json` makes that explicit. Branch on
 `ok`, `error.code` and the process exit code. `meta.contract` (3 since v0.19.0)
 goes up by one when a release renames or removes a field, an error or exit
 code, or a command; new ones may appear at any time.
+
+One command has a line before its envelope: `komando host ssh exec` on one
+Linux or Unix server (a run in a session, section 6) first prints
+`{"host":"web1","session":"ID"}`, so read the last line of stdout as the
+envelope. The same ID is in `data.results[].session`. With `-o text` that
+line goes to stderr as `Session ID on web1`.
 
 To read what a command printed on a server, add `-o text` instead of
 pulling `stdout` out of the JSON with python or jq:
@@ -17,8 +23,12 @@ komando host ssh exec web1 --read-only -o text -- cat /etc/os-release   # the se
 komando host ssh exec @web --read-only -o text -- uptime                # one "=== web1 [ok, exit 0]" block per server
 ```
 
-- One server: its stdout as it is. Its stderr goes to stderr (or into
-  komando's closing error line, when that line already says it).
+- One server: its stdout as it is. A run in a session (the default on one
+  Linux or Unix server, section 6) has one stream: the server's stderr is
+  merged into stdout, and `stderr` in the JSON holds only komando's own
+  hint line (for a refused `sudo`). Without a session (several servers,
+  `--pty`, Windows) the server's stderr goes to stderr (or into komando's
+  closing error line, when that line already says it).
 - Several servers: one block per server, headed `=== NAME [STATUS]`
   (`ok, exit 0`, `failed: exit N`, `failed: timed out`, `skipped` ...). Its
   stderr lines start with `[stderr]`, and a failed server's block ends with
@@ -38,7 +48,8 @@ komando group list                    # groups and tags, with their members
 komando test all                      # what is reachable; which user; passwordless sudo?
 komando status                        # what komando left running: VPN sessions, tunnels, exec sessions, logins
 komando snippet exec facts TARGET     # OS and support status, updates, sudo, Docker/Swarm, PM2, ports, custom units
-komando schema --compact              # every command (`komando schema COMMAND`: its flags, and kind: read, change or depends)
+komando schema --compact host         # the commands of one group, a line each (no group: every command, about 130 KB)
+komando schema host ssh add           # one command: its flags, and kind: read, change or depends (no command: all of them, about 600 KB)
 komando import ssh-config --dry-run   # (with the human) bring in servers they already have
 ```
 
@@ -112,13 +123,20 @@ Commands that hand words to another program (`host ssh exec`,
 only after `--`; komando's flags go before it. Without `--` the command
 stops with USAGE and runs nothing (komando would read `-y` as `--yes`).
 
+`host ssh exec` joins the words after `--` with single spaces into one
+line, and the server's shell reads that line again: the quotes you typed
+are gone, so `-- echo 'a   b' 'c;d'` runs `echo a b c` and then `d`. Give a
+command that has quotes, spaces inside one argument, `;`, `|` or `$` as one
+string with `-c`: `komando host ssh exec web1 -c "grep -c -F -x 'a b' FILE"`
+(one quoted word after `--` is read the same way).
+
 ## 3. Read before you write
 
 | Need                         | Command |
 |------------------------------|---------|
 | Quick health                 | `komando snippet exec health TARGET` |
 | Any read-only shell command  | `komando host ssh exec TARGET --read-only -- 'COMMAND'` |
-| Logs                         | `komando snippet exec logs TARGET --var unit=nginx` · other logs: `komando host ssh exec TARGET --sudo -- journalctl --no-pager -u nginx --since '30m ago'` |
+| Logs                         | `komando snippet exec logs TARGET --var unit=nginx` · other logs: `komando host ssh exec TARGET --sudo -c "journalctl --no-pager -u nginx --since '30m ago'"` |
 | Service state (structured)   | `komando snippet exec svc-status TARGET --var unit=nginx` · all services: `komando snippet exec svc-list TARGET` |
 | File content                 | `komando host ssh exec TARGET --read-only -- cat /etc/nginx/nginx.conf` |
 | Ports / connectivity         | `komando host ssh exec TARGET --read-only -- ss -tln` · `komando host ssh exec TARGET -- nc -z -w 3 db 5432` |
@@ -132,7 +150,12 @@ stops with USAGE and runs nothing (komando would read `-y` as `--yes`).
 1. **Preview.** Add `--dry-run` to see the exact remote command. A dry run is
    never blocked: when the real run would stop (protected target, destructive
    command), `meta.would_be_blocked` names the stop, so you can show the human
-   the plan before asking. One exception: with `KOMANDO_HOME` set to
+   the plan before asking. It names most stops, not all. For
+   `--ask-password` it says `SECRET_DESTINATION` and `would_need: ["--yes"]`,
+   where the real run stops with `NEEDS_PERSON` and `--yes` does not help; a
+   dry run with `--allow-dangerous` shows no stop, where the real run still
+   needs the human's yes. Leave approval flags out of a dry run, and read
+   the real run's `error.code`. One exception: with `KOMANDO_HOME` set to
    another folder every command stops, a dry run too (`NEEDS_PERSON`),
    and no flag clears it.
 2. **Edit** config with a small command that keeps a copy, over
@@ -323,12 +346,16 @@ a session: run it once per server, or without `--pty`, to get one. A session
 that dropped with the connection is read on with `--attach`, never run again.
 
 Security patching is two steps: read what is pending with
-`komando snippet exec pkg-security-refresh TARGET` (the security updates and
-the server's state: running containers, failed units, pending updates and
-reboot state), then install them with the server's package manager through
-`komando host ssh exec TARGET --sudo -- ...`, one server at a time, and read
-`pkg-security` again after each. komando never reboots: report
-`reboot_required` and `services_need_restart` to the human.
+`komando snippet exec pkg-security TARGET` (the security updates and the
+server's state: running containers, failed units, pending updates and reboot
+state; it reads the package index as it is), then install them with the
+server's package manager through `komando host ssh exec TARGET --sudo -- ...`,
+one server at a time, and read `pkg-security` again after each. When `index_age`
+is `never` or old (the list may be empty or short), run
+`komando snippet exec pkg-security-refresh TARGET` first: it refreshes the
+index, which is a change (a protected server needs the human's yes).
+komando never reboots: report `reboot_required` and `services_need_restart`
+to the human.
 
 A process started with `&` inside `komando host ssh exec` ends with that command.
 Anything that must keep running (a temporary web server, a watcher) is the
@@ -342,7 +369,7 @@ session's own command: start it with `komando host ssh exec`, stop it with `--st
   `mkfs`, `reboot`, `DROP DATABASE`, `curl | sh`, a firewall flush, stopping
   sshd, ...). Stop and ask the human. Re-run with `--allow-dangerous` only
   after they explicitly agree.
-- `PROTECTED_TARGET` / `PROTECTED_TARGET` (exit 6): the server or conn is
+- `PROTECTED_TARGET` (exit 6): the server or conn is
   marked as production. Get the human's confirmation, then add `--yes`.
   Removing, replacing or unprotecting a protected target also needs it.
 - `SAFETY_SETTING` (exit 6): the change turns a seatbelt off (audit log, host
@@ -355,6 +382,10 @@ session's own command: start it with `komando host ssh exec`, stop it with `--st
   new or moved server, conn or VPN. Tell the human which secret goes where and why; when
   they agree, re-run with `--yes` (komando's window names the secret and the
   place).
+  A key login is not stopped the same way: komando signs with the key on
+  this computer and sends none, so a server added or moved with a key (or
+  with no stored login, which uses the human's ssh-agent keys) needs no yes.
+  Add or move one only when the human asked, and name it in your summary.
 - When an AI agent adds `--yes`, `--allow-dangerous` or `--reveal`, komando
   opens a window on the human's screen and runs the command only after they
   click "Allow once". No screen (an SSH session, a server): the hint asks the
@@ -368,12 +399,15 @@ session's own command: start it with `komando host ssh exec`, stop it with `--st
 
 - Never print secrets. Credentials are references (`credential:NAME`,
   `env:VAR`), not values.
-- Never put a secret value in a command line: `komando credential password add NAME`
-  reads it from `--from-env VAR` or stdin. A password the human knows (a
-  server's login, a database password) is typed by the human: ask them to
-  run `komando credential password add NAME` in their own terminal, where it asks for it
-  hidden. Never ask for a password in the chat (`NEEDS_PERSON` says the
-  same).
+- Never put a secret value in a command line. A password the human knows
+  (a server's login, a database password) is typed by the human: ask them to
+  run `komando credential password add NAME` in their own terminal, where it
+  asks for it hidden; for you, `--ask-password` and a bare
+  `credential password add` stop with `NEEDS_PERSON`. Never ask for a
+  password in the chat. A token or key your own program made goes in with
+  `--from-env VAR` or from stdin (`credential token add NAME`); komando
+  cannot tell where a piped value came from, so pipe only what your program
+  made.
 - Rename a secret with `komando credential password rename OLD NEW` (every server, conn, key
   and VPN that uses it follows): the value stays in the vault, so nobody
   retypes it.
@@ -382,7 +416,14 @@ session's own command: start it with `komando host ssh exec`, stop it with `--st
   fix the value: ask them to run `komando credential password add NAME` in their
   own terminal.
 - For an AI agent, passwords, keys and tokens in output show as `[hidden]`
-  (and vault values as `[credential:NAME]`). Text that still holds `[hidden]`
+  (and vault values as `[credential:NAME]`). That is a best effort, not a
+  wall: komando hides a stored value as it is written, also base64 or URL
+  encoded, and a value that also sits on a server or in a table you can
+  read may come back in another form. What keeps a value from you is that
+  it is not on the servers you work on, that the columns that hold personal
+  data are named in `mask_columns`, and that the database user has no right
+  to read what you must not. Do not work around the hiding; if you see a
+  secret, tell the human. Text that still holds `[hidden]`
   is never written (`HIDDEN_VALUE`) by `copy`, or by `exec` with `--script` or
   `--stdin-file`; `exec` does not read the words after `--`, so never type
   `[hidden]` there. Change only the lines you need, and ask the human to set
@@ -391,7 +432,8 @@ session's own command: start it with `komando host ssh exec`, stop it with `--st
   copied to the agent's computer (`SENSITIVE_FILE`); read them with `host ssh exec TARGET --read-only -- cat PATH`.
 - On protected targets, personal data in what you read shows as
   `[hidden: email]`, `[hidden: phone]`, `[hidden: card]`, `[hidden: iban]`
-  or `[hidden: column]`. That is expected: work with ids and counts instead,
+  or `[hidden: column]`. That is expected, and a best effort too (a phone
+  number written without `+` is not found): work with ids and counts instead,
   and never write such a value back (`HIDDEN_VALUE`). If a task needs a real
   value, ask the human; they can allow `--reveal` for one command.
 
@@ -430,7 +472,7 @@ session's own command: start it with `komando host ssh exec`, stop it with `--st
 | 4    | AUTH_FAILED, NO_AUTH, CONNECTION_REFUSED | follow `error.hint`; do not retry blindly |
 | 4    | AUTH_FAILED on a server that asks for a one-time code (two-factor), or a password only a person knows | ask the human to run `komando test SERVER` once in their terminal; your commands then use that session (8h). When it has expired, `error.hint` names the same command again; never type a code |
 | 4    | HOSTKEY_MISMATCH                  | never fix it; report it to the human |
-| 4    | HOSTKEY_UNKNOWN                   | host keys are strict: show the human the fingerprint in the message and let them compare it before `host ssh trust` (it asks them) |
+| 4    | HOSTKEY_UNKNOWN                   | host keys are strict (this code comes only then): show the human the fingerprint in the message and let them compare it before `host ssh trust` (under strict it asks them). With the default `accept-new` nobody is asked: a first connection, or `host ssh trust`, pins the key at once and `meta.host_keys_pinned` says so; the human sets `host_key_policy` to `strict` to compare first |
 | 4    | VPN_LOGIN_REQUIRED, VPN_DOWN      | ask the human to run `komando vpn KIND start NAME` |
 | 4    | AWS_LOGIN_REQUIRED                | the AWS SSO login ran out: ask the human to run the `komando login aws --profile NAME` that `error.hint` names (an agent gets NEEDS_PERSON); AWS_FAILED: follow `error.hint` (keys or profile in ~/.aws); never read ~/.aws yourself |
 | 4    | CONNECTION_LOST                   | the link broke mid-command: it may still run or have finished. Check with a read-only command before re-running; a run in a session goes on there: read it with `host ssh exec --attach ID` |

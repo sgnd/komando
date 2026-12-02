@@ -112,10 +112,10 @@ Checks that have their own command are not in the table above:
 |-------|---------|
 | listening ports | `komando host ssh exec TARGET --sudo --read-only -- ss -tlnp` |
 | a name in DNS | `komando host ssh exec TARGET -- getent hosts NAME` |
-| a URL answers | `komando host ssh exec TARGET -- curl -sS -o /dev/null -w '%{http_code}\n' URL` |
+| a URL answers | `komando host ssh exec TARGET -c "curl -sS -o /dev/null -w '%{http_code}\n' URL"` |
 | services, failed units | `komando snippet exec svc-list TARGET` |
 | one service | `komando snippet exec svc-status TARGET --var unit=nginx` |
-| journal errors | `komando host ssh exec TARGET --sudo -- journalctl --no-pager -p err --since '1h ago'` |
+| journal errors | `komando host ssh exec TARGET --sudo -c "journalctl --no-pager -p err --since '1h ago'"` |
 | pending updates | `komando snippet exec pkg-upgradable TARGET` |
 | security updates | `komando snippet exec pkg-security TARGET` |
 | containers | `komando snippet exec docker-ps TARGET` |
@@ -132,7 +132,7 @@ These checks run *from* your servers, so you see what they see:
 
 ```bash
 komando host ssh exec @web -- nc -z -w 5 10.0.0.5 5432    # can each server open a TCP connection?
-komando host ssh exec web1 -- curl -sS -o /dev/null -w '%{http_code}\n' https://example.com
+komando host ssh exec web1 -c "curl -sS -o /dev/null -w '%{http_code}\n' https://example.com"
 komando host ssh exec web1 --sudo --read-only -- ss -tlnp  # PROTO ... ADDRESS PROCESS
 komando host ssh exec web1 -- getent hosts api.example.com
 komando host ssh exec web1 -- dig +short MX example.com   # MX, TXT, CNAME, NS ... (needs dig on the server)
