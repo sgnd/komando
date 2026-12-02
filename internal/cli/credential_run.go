@@ -436,7 +436,7 @@ func loadsCode(k string) bool {
 	}
 	switch k {
 	case "GOFLAGS", "GOTOOLCHAIN", "GOENV", "RUSTC", "RUSTC_WRAPPER", "JAVA_HOME", "MAVEN_OPTS", "GRADLE_OPTS", "CC", "CXX", // pick the toolchain's binaries
-		"BASH_ENV", "ENV", "ZDOTDIR", "PROMPT_COMMAND", "SHELLOPTS", "IFS", "EDITOR", "VISUAL",
+		"BASH_ENV", "ENV", "ZDOTDIR", "PROMPT_COMMAND", "SHELLOPTS", "PS4", "IFS", "EDITOR", "VISUAL",
 		"BROWSER", "LESSOPEN", "LESSCLOSE", "SHELL":
 		return true
 	}

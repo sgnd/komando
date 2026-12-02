@@ -375,23 +375,49 @@ func pluginOddVars(e *kube.ExecAuth) []string {
 	return odd
 }
 
+// pluginCodeVars are the names of the variables a login program gets
+// that make it load or run other code (loadsCode: BASH_ENV, LD_PRELOAD,
+// SHELLOPTS ...). The settings an honest login program uses pass: its
+// kubeconfig, a proxy, the AWS files and a tool's config file.
+func pluginCodeVars(e *kube.ExecAuth) []string {
+	var code []string
+	for _, kv := range e.Env {
+		k := strings.ToUpper(kv.Name)
+		honest := k == "KUBECONFIG" || strings.HasSuffix(k, "_PROXY") || strings.HasSuffix(k, "_CONFIG_FILE") ||
+			strings.HasPrefix(k, "AWS_") && strings.HasSuffix(k, "_FILE")
+		if sshx.ValidEnvKey(kv.Name) && loadsCode(kv.Name) && !honest {
+			code = append(code, kv.Name)
+		}
+	}
+	return code
+}
+
 // pluginVarsStop is the stop for a login program that gets a variable a
-// shell cannot set (pluginOddVars), nil when there is none or the person
-// lets it through: the same stop as a destructive login program, so a
-// person answers at the terminal, a script passes --allow-dangerous, and
-// an AI agent's --allow-dangerous opens the window, which shows the line
-// with every variable. who names the kubeconfig, names the targets.
+// shell cannot set (pluginOddVars) or one that makes it run other code
+// (pluginCodeVars), nil when there is none or the person lets it
+// through: the same stop as a destructive login program, so a person
+// answers at the terminal, a script passes --allow-dangerous, and an AI
+// agent's --allow-dangerous opens the window, which shows the line with
+// every variable. who names the kubeconfig, names the targets.
 func pluginVarsStop(cl *call, who, line string, e *kube.ExecAuth, names ...string) *out.Error {
-	odd := strings.Join(pluginOddVars(e), ", ")
-	if odd == "" {
+	var why []string
+	if odd := pluginOddVars(e); len(odd) > 0 {
+		for i, n := range odd {
+			odd[i] = argWord(n) // an empty name shows as ''
+		}
+		why = append(why, "variables a shell cannot set ("+strings.Join(odd, ", ")+"; bash runs one named BASH_FUNC_NAME%% as code)")
+	}
+	if code := pluginCodeVars(e); len(code) > 0 {
+		why = append(why, "variables that make it load or run other code ("+strings.Join(code, ", ")+")")
+	}
+	if len(why) == 0 {
 		return nil
 	}
-	why := who + " hands its login program variables a shell cannot set (" + odd + "): `" + line + "`"
-	if cl.dangerOK(why) || policyAsk(cl, why, names...) {
+	reason := who + " hands its login program " + strings.Join(why, " and ") + ": `" + line + "`"
+	if cl.dangerOK(reason) || policyAsk(cl, reason, names...) {
 		return nil
 	}
-	return out.Errf(out.ExitPolicy, "POLICY_BLOCKED", "a credential plugin needs no such variable; check the kubeconfig (if it is intended, --allow-dangerous lets it run)",
-		"%s hands its login program variables a shell cannot set: %s (bash runs a variable named BASH_FUNC_NAME%%%% as code): `%s`", who, odd, line)
+	return out.Errf(out.ExitPolicy, "POLICY_BLOCKED", "a credential plugin only prints a token and needs no such variable; check the kubeconfig (if it is intended, --allow-dangerous lets it run)", "%s", reason)
 }
 
 func kubeErr(err error) error {
