@@ -1,11 +1,14 @@
 package cli
 
 import (
+	"maps"
 	"slices"
 	"strings"
 	"testing"
 
 	"github.com/spf13/cobra"
+
+	"github.com/sgnd/komando/internal/out"
 )
 
 // TestUnknownCommandWords: an unknown word gets a foreign word's komando
@@ -127,8 +130,10 @@ func TestSwappedLine(t *testing.T) {
 }
 
 // Every command a foreign word suggests exists: its words (up to the first
-// placeholder, flag or "...") walk down the command tree to one command.
-// A command that is renamed or removed fails here, not in a person's shell.
+// placeholder, flag or "...") walk down the command tree to one command. A
+// command that takes a name (snippet exec NAME) may leave that word over, and
+// the name is a ready-made snippet. A command that is renamed or removed fails
+// here, not in a person's shell.
 func TestForeignWordsSuggestRunnableCommands(t *testing.T) {
 	root := newRoot(tcl)
 	for word, sug := range foreignWords {
@@ -140,8 +145,99 @@ func TestForeignWordsSuggestRunnableCommands(t *testing.T) {
 			path = append(path, w)
 		}
 		c, rest, err := root.Find(path)
-		if err != nil || c == root || len(rest) != 0 || !(c.Runnable() || c.HasSubCommands()) {
+		if err != nil || c == root || (len(rest) != 0 && c.HasSubCommands()) || !(c.Runnable() || c.HasSubCommands()) {
 			t.Errorf("%s suggests %q, which is no komando command (found %q, left over %v, %v)", word, sug, c.CommandPath(), rest, err)
+			continue
+		}
+		if c.CommandPath() == "komando snippet exec" && len(rest) > 0 {
+			if _, ok := builtinSnippets.Lookup(rest[0]); !ok {
+				t.Errorf("%s suggests %q, and %s is no ready-made snippet", word, sug, rest[0])
+			}
+		}
+	}
+}
+
+// removedNoReplacement are the removed top-level names that have no command
+// to name: the help topics (`--help` and the guide are the help now) and the
+// certificate check (moved to paid monitoring).
+var removedNoReplacement = []string{"cert", "environment", "exit-codes", "help", "output", "safety"}
+
+// TestUnknownWordTable walks foreignWords, the one table of words that are no
+// command and the komando command that does the job (v0.20.0 agent e2e: 14
+// removed or renamed names answered "see komando --help" and nothing else).
+// Each word is no command or alias of the tree (the table is a hint, never a
+// second spelling), and answers USAGE with exit 2 and the replacement as
+// error.suggestion and in the hint (TestForeignWordsSuggestRunnableCommands
+// checks that the replacement names a command). Every removed top-level name and every name the e2e tried has a row,
+// but the ones in removedNoReplacement.
+func TestUnknownWordTable(t *testing.T) {
+	invHome(t)
+	root := newRoot(tcl)
+	for _, word := range slices.Sorted(maps.Keys(foreignWords)) {
+		use := foreignWords[word]
+		if c, args, err := root.Find([]string{word}); err == nil && c != root && len(args) == 0 {
+			t.Errorf("%q is a command (or an alias of %s): it needs no row in foreignWords", word, c.CommandPath())
+		}
+		e := unknownCommandErr(tcl, root, word, nil)
+		if e.Code != "USAGE" || e.Exit != out.ExitUsage || e.Suggestion != use || e.Hint != "run `komando "+use+"` instead" {
+			t.Errorf("%s: code %s exit %d suggestion %q hint %q, want USAGE, exit 2 and %q", word, e.Code, e.Exit, e.Suggestion, e.Hint, use)
+		}
+	}
+	for _, word := range []string{"upload", "download", "fs", "db", "job", "secret", "postgres", "s3", "k8s", "kafka", "rabbitmq", "swarm", "sftp", "shell"} {
+		if _, ok := foreignWords[word]; !ok {
+			t.Errorf("%q is a name the v0.20.0 e2e tried: it needs a row in foreignWords", word)
+		}
+	}
+	for _, id := range removedIDs {
+		if strings.Contains(id, ".") || slices.Contains(removedNoReplacement, id) {
+			continue
+		}
+		if _, ok := foreignWords[id]; !ok {
+			t.Errorf("the removed command %q has no row in foreignWords (or add it to removedNoReplacement)", id)
+		}
+	}
+	for _, id := range removedNoReplacement {
+		if _, ok := foreignWords[id]; ok {
+			t.Errorf("%q is in removedNoReplacement and has a row", id)
+		}
+	}
+}
+
+// TestUnknownWordOfAProvider: the type word `redis` is an alias of cache, so
+// `komando redis raw c1 -- PING` reaches cache with a word that only cache
+// redis has. The error names the command; it guesses nothing when two
+// providers have the word and no typed word picks one.
+func TestUnknownWordOfAProvider(t *testing.T) {
+	invHome(t)
+	root := newRoot(tcl)
+	saved := tcl.args
+	t.Cleanup(func() { tcl.args = saved })
+	find := func(path ...string) *cobra.Command {
+		c, _, err := root.Find(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return c
+	}
+	for _, c := range []struct {
+		args []string
+		cmd  []string
+		word string
+		want string
+	}{
+		{[]string{"komando", "redis", "raw", "c1", "--", "PING"}, []string{"cache"}, "raw", "cache redis raw"},
+		{[]string{"komando", "memcached", "raw", "c1", "--", "stats"}, []string{"cache"}, "raw", "cache memcached raw"},
+		{[]string{"komando", "cache", "raw", "c1"}, []string{"cache"}, "raw", ""},
+		{[]string{"komando", "cluster", "raw", "k1"}, []string{"cluster"}, "raw", ""},
+		{[]string{"komando", "registry", "image", "list"}, []string{"registry"}, "image", "registry oci image"},
+	} {
+		tcl.args = c.args
+		e := unknownCommandErr(tcl, find(c.cmd...), c.word, nil)
+		if e.Code != "USAGE" || e.Exit != out.ExitUsage || e.Suggestion != c.want {
+			t.Errorf("%v: code %s exit %d suggestion %q, want USAGE, exit 2 and %q", c.args, e.Code, e.Exit, e.Suggestion, c.want)
+		}
+		if c.want != "" && e.Hint != "run `komando "+c.want+"` instead" {
+			t.Errorf("%v: hint %q", c.args, e.Hint)
 		}
 	}
 }

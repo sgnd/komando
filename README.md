@@ -12,7 +12,7 @@ you and an AI agent (Claude Code, Codex, Cursor, Gemini CLI, your own bot)
 can both use safely:
 
 - **One list** of everything you manage.
-- **Passwords stay in an encrypted vault.** An AI agent never sees them.
+- **Passwords stay in an encrypted vault.** An AI agent gets no command that shows them, and a value in a server's output is hidden as well as komando can.
 - **It reads unless you say otherwise.** Dangerous commands stop, and
   production can be protected.
 - **Readable text for you, JSON for an agent.**
@@ -127,7 +127,7 @@ every project on this computer. Restart the agent, then ask in your own
 words: *"Why is web1 slow?"* For any other agent, see [AGENTS.md](AGENTS.md).
 
 When an agent wants to change something that needs your yes, komando shows
-you a window to allow it once. The agent never sees your passwords.
+you a window to allow it once. No command gives the agent your passwords, and hiding a value in what a server sends back is a best effort (see [Safety](docs/features/safety.md#limits)).
 
 ## What it can do
 

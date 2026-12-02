@@ -670,14 +670,15 @@ const rootScriptNotes = `For scripts and AI agents:
   Exit codes: 0 ok, 1 error, 2 usage, 3 not found, 4 connect or login,
               5 failed on the server, 6 blocked for safety, 7 timeout,
               8 precondition or conflict.
-  komando guide is the playbook for agents; komando schema lists every command.`
+  komando guide is the playbook for agents. komando schema COMMAND gives one
+  command's flags (with no COMMAND it prints every command, about 600 KB).`
 
 // printFirstSteps is `komando` alone: the commands by group for a person at
 // a terminal, else the first steps, not a wall of text (ux.md, section 10).
 func printFirstSteps(cmd *cobra.Command, args []string) error {
 	cl := callOf(cmd)
 	if cl.out.Format == "json" { // piped: one JSON envelope, never text
-		return out.Usage("komando needs a command").WithHint("read `komando guide` (the playbook for agents) or `komando schema` (every command)")
+		return out.Usage("komando needs a command").WithHint("read `komando guide` first (the playbook for agents); `komando --help` lists the command groups")
 	}
 	if promptable(cl, outputFlag(cl)) { // a person at a terminal: what komando does, by group
 		_, err := fmt.Fprint(cmd.OutOrStdout(), personHelpAt(out.WidthOf(cmd.OutOrStdout())))

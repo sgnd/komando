@@ -29,7 +29,11 @@ under a pseudo-terminal and komando does not know your agent, set
    (`stdout_truncated`).
 4. Before any change, run it once with `--dry-run`. A dry run is never
    blocked; `meta.would_need` lists the flags the real run would need
-   (`meta.would_be_blocked` says why). One exception: with `KOMANDO_HOME`
+   (`meta.would_be_blocked` says why), but not for every stop:
+   `--ask-password` shows `SECRET_DESTINATION` where the real run stops with
+   `NEEDS_PERSON`, and a dry run with `--allow-dangerous` shows no stop. Leave
+   approval flags out of a dry run and read the real run's `error.code`. One
+   exception: with `KOMANDO_HOME`
    set to another folder every command of yours stops, a dry run too
    (`NEEDS_PERSON`); no flag clears that one, so leave `KOMANDO_HOME`
    alone.
@@ -38,7 +42,10 @@ under a pseudo-terminal and komando does not know your agent, set
    unless you add `--write`. A command that hands words to another
    program (`exec`, `cluster kubernetes raw`, `cache redis raw`
    ...) takes them only after `--`, its own flags before it:
-   `komando host ssh exec web1 --read-only -- df -h`.
+   `komando host ssh exec web1 --read-only -- df -h`. `host ssh exec` joins
+   the words with single spaces and the server's shell reads the line again, so
+   quotes are gone: give a command that has quotes, spaces inside one argument,
+   `;`, `|` or `$` as one string, `-c "COMMAND"`.
 5. Read files with `komando host ssh exec TARGET --read-only -- cat PATH`,
    put a whole file with `komando copy`, and change a line with a small
    command that keeps a copy (`sed -i.bak ...`) over `exec` (it overwrites an older
@@ -75,10 +82,13 @@ under a pseudo-terminal and komando does not know your agent, set
    `komando test SERVER` (a conn: the command itself) in their own
    terminal. Only they change where such a password goes (its address,
    `--via`, a jump host or VPN on its way).
-9. Secrets stay hidden from agents. Output shows `[hidden]` or
+9. Secrets are hidden from agents as well as komando can: it is a best
+   effort, not a wall. Output shows `[hidden]` or
    `[credential:NAME]`, and personal data on protected targets shows as
-   `[hidden: email]` (or phone, card, iban, column). Never write such a
-   value back; ask the human if a task needs the real one.
+   `[hidden: email]` (or phone, card, iban, column). A value that also sits on
+   a server or in a table you can read may come back in another form; do not
+   work around the hiding, and tell the human if you see a secret. Never write
+   such a value back; ask the human if a task needs the real one.
    - You cannot change a line whose value is hidden; ask the human to set
      it. Sending a secret anywhere stops with `SECRET_DESTINATION` until the
      human agrees and you add `--yes`.

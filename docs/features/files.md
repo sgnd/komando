@@ -17,7 +17,7 @@ of the command after `--`.
 | list a folder | `komando host ssh exec web1 --read-only -- ls -la /var/www` |
 | owner, mode, size, hash | `komando host ssh exec web1 --read-only -- stat /etc/hosts` (and `sha256sum /etc/hosts`) |
 | write a whole file | `komando copy ./app.env web1:/etc/app/.env --sudo --mode 0640` |
-| change a line | `komando host ssh exec web1 --sudo -- sed -i.bak 's/worker_connections 768;/worker_connections 4096;/' /etc/nginx/nginx.conf` |
+| change a line | `komando host ssh exec web1 --sudo -c "sed -i.bak 's/worker_connections 768;/worker_connections 4096;/' /etc/nginx/nginx.conf"` |
 | undo that change | `komando host ssh exec web1 --sudo -- mv /etc/nginx/nginx.conf.bak /etc/nginx/nginx.conf` |
 | make, move, or change the mode of | `komando host ssh exec web1 --sudo -- mkdir -p /srv/app/releases` (`mv -n`, `chmod 0640`) |
 | remove | `komando host ssh exec web1 -- rm /tmp/old.tar.gz` |
@@ -42,7 +42,8 @@ Things to know:
 - `rm` deletes for good: an AI agent or a script adds `--allow-dangerous`
   after a person agrees (`POLICY_BLOCKED` otherwise; `--dry-run` shows the
   command). See [Safety](safety.md).
-- For an AI agent a file read through `exec` shows each secret as `[hidden]`.
+- For an AI agent a file read through `exec` shows each secret as `[hidden]`
+  (a best effort: see [Safety](safety.md#limits)).
   `komando copy`, and `exec` with `--script` or `--stdin-file`, refuse text
   that holds `[hidden]` or `[credential:NAME]` (`HIDDEN_VALUE`), because it
   would destroy the real value. `exec` does not read the words you type after

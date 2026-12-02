@@ -69,7 +69,7 @@ Every other read of a log goes through `host ssh exec`, with the options of
 the tool itself:
 
 ```bash
-komando host ssh exec web1 --sudo -- journalctl --no-pager -u nginx --since '30m ago' -p err
+komando host ssh exec web1 --sudo -c "journalctl --no-pager -u nginx --since '30m ago' -p err"
 komando host ssh exec @web --sudo -- tail -n 50 /var/log/nginx/error.log
 komando host ssh exec web1 -- docker logs --since 10m --timestamps api
 ```
@@ -241,7 +241,7 @@ komando host ssh exec web1 -- getent passwd                   # NAME:x:UID:GID:c
 komando host ssh exec web1 --sudo -- useradd --create-home --shell /bin/bash alice
 komando host ssh exec web1 --sudo -- usermod --append --groups sudo alice   # wheel on RHEL and Alpine
 komando host ssh exec web1 --sudo -- usermod --lock --expiredate 1 alice    # SSH keys stop working too
-komando host ssh exec web1 --sudo -- usermod --unlock --expiredate '' alice
+komando host ssh exec web1 --sudo -c "usermod --unlock --expiredate '' alice"
 komando host ssh exec web1 --sudo --dry-run -- userdel --remove alice
 ```
 
@@ -300,7 +300,7 @@ Every step is a command; a person and an AI agent type the same ones.
 ```bash
 # a service misbehaves
 komando snippet exec svc-list web1                   # what is broken?
-komando host ssh exec web1 --sudo -- journalctl --no-pager -u nginx --since '30m ago'
+komando host ssh exec web1 --sudo -c "journalctl --no-pager -u nginx --since '30m ago'"
 komando host ssh exec web1 --sudo --dry-run -- sed -i.bak 's/A/B/' /etc/nginx/nginx.conf
 komando host ssh exec web1 --sudo --dry-run -- systemctl restart nginx
 komando host ssh exec web1 --sudo -- systemctl restart nginx

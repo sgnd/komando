@@ -7,6 +7,18 @@ its highlights; the sections below them give the details. Versions follow
 
 ## [Unreleased]
 
+### Changed
+
+- **A removed or renamed command name answers with the command that does the job.** `komando upload`, `download`, `cp`, `sync`, `fs`, `job`, `shell`, `cron`, `user`, `net`, `reboot`, `svc`, `pkg`, `logs`, `facts`, `recipe`, `rename`, `secret`, `key`, `conn`, `db`, `postgres`, `k8s`, `swarm`, `s3`, `sftp`, `kafka` and `rabbitmq` are still no commands: the error is `USAGE`, exit 2, as before, and now its hint names the replacement in one line (`komando copy FILE SERVER:PATH`, `komando host ssh exec SERVER -- COMMAND`, `komando database postgres query NAME`, and so on) and `error.suggestion` holds it. `komando redis raw c1 -- PING`, which reached `cache` with a word only `cache redis` has, now says `komando cache redis raw`. Nothing runs and no spelling is kept.
+- **`komando` alone points an agent at the guide, not at the 600 KB schema.** The `USAGE` hint says `read komando guide first (the playbook for agents); komando --help lists the command groups`. The hint of `COMMAND_NOT_FOUND` (an unknown `komando schema NAME`) now names `komando --help` and `komando schema --compact cluster` for one group (a few KB) instead of `schema --compact` for every command (about 130 KB). The end of `komando --help` says that `komando schema` with no command prints all commands, about 600 KB. The error codes, exit codes and JSON keys are the same, and the output contract stays 3.
+- **The skill, the guide and AGENTS.md say what komando does.** The guide and the skill said one JSON object for every command; `host ssh exec` on one Linux or Unix server prints a line with the session before the envelope, and the run's stderr is merged into its stdout. The words after `--` of `host ssh exec` are joined with single spaces and the quotes are gone: the texts say so and give `-c "COMMAND"` for a command with quotes (`docs/features/commands.md` too). A dry run names most stops, not all (`--ask-password` and `--allow-dangerous`). The `HOSTKEY_UNKNOWN` row says that under the default `accept-new` nobody is asked. A server added or moved with a key is not stopped. The patch step reads `pkg-security` first and says when to refresh the index. The duplicate `PROTECTED_TARGET` is one. `komando schema --compact` says how big it is.
+- **Hiding a value in output is called a best effort everywhere.** The README, SECURITY.md, `docs/features/secrets.md`, `safety.md`, the guide, the skill and AGENTS.md said an agent never sees a value; the code hides a stored value as it is written (also base64 or URL encoded), and `safety.md` already named the limits. The texts now say best effort, not a wall, and name what keeps a value from an agent: keep it off the servers it works on, name the columns in `mask_columns`, and limit the database user's rights.
+
+### Fixed
+
+- The hint of an unknown conn name pointed at `komando conn list`, which is no command. It says `komando list`, as for a server and a VPN.
+- The hint of `SHARED_FOLDER_CONFLICT` showed a line that wrote the content to a file called `sh` and printed success. It shows `-c` with the command as one string. The same for the recipes in `files.md`, `health.md`, `system.md` and the guide that had a quoted word with a space after `--`.
+- `komando schema` lists `KOMANDO_AGENT` and `KOMANDO_NO_DIALOG` with the other environment variables.
 ## [0.20.1] - 2026-12-02
 
 ### Highlights

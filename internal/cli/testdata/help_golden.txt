@@ -96,7 +96,8 @@ For scripts and AI agents:
   Exit codes: 0 ok, 1 error, 2 usage, 3 not found, 4 connect or login,
               5 failed on the server, 6 blocked for safety, 7 timeout,
               8 precondition or conflict.
-  komando guide is the playbook for agents; komando schema lists every command.
+  komando guide is the playbook for agents. komando schema COMMAND gives one
+  command's flags (with no COMMAND it prints every command, about 600 KB).
 --- stderr
 ### komando agent --help
 exit 0

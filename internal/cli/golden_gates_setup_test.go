@@ -173,6 +173,12 @@ var goldenNotes = [][]string{
 	{"delete", "web1"},
 	{"kubectl", "get", "pods"},
 	{"psql"},
+	// komando's own names from before v0.18.0 get the command that does the
+	// job in the same shape; a type word reaches its group (agent e2e of v0.20.0)
+	{"upload"},
+	{"db"},
+	{"job"},
+	{"redis", "raw", "c1", "--", "PING"},
 	{"exce", "web1", "--", "uptime"},
 	// login ask: a server whose password a person types at every connect;
 	// a script or an agent with no window gets NEEDS_PERSON (tunnel start

@@ -1,7 +1,7 @@
 ### komando -o json (agent json)
 exit 2
 --- stdout
-{"ok":false,"command":"komando","error":{"code":"USAGE","message":"komando needs a command","hint":"read `komando guide` (the playbook for agents) or `komando schema` (every command)"},"meta":{"contract":3,"version":"V","duration_ms":0}}
+{"ok":false,"command":"komando","error":{"code":"USAGE","message":"komando needs a command","hint":"read `komando guide` first (the playbook for agents); `komando --help` lists the command groups"},"meta":{"contract":3,"version":"V","duration_ms":0}}
 --- stderr
 ### komando -o text (agent text)
 exit 0
@@ -21,7 +21,7 @@ More:
 ### komando -o json (script json)
 exit 2
 --- stdout
-{"ok":false,"command":"komando","error":{"code":"USAGE","message":"komando needs a command","hint":"read `komando guide` (the playbook for agents) or `komando schema` (every command)"},"meta":{"contract":3,"version":"V","duration_ms":0}}
+{"ok":false,"command":"komando","error":{"code":"USAGE","message":"komando needs a command","hint":"read `komando guide` first (the playbook for agents); `komando --help` lists the command groups"},"meta":{"contract":3,"version":"V","duration_ms":0}}
 --- stderr
 ### komando -o text (script text)
 exit 0
@@ -15327,6 +15327,102 @@ exit 2
 --- stderr
 Error: unknown command "psql"; komando does this with `komando database postgres query NAME`
 Hint: run `komando database postgres query NAME` instead
+(code USAGE, exit 2)
+### komando -o json upload (agent json, release note)
+exit 2
+--- stdout
+{"ok":false,"command":"komando","error":{"code":"USAGE","message":"unknown command \"upload\"; komando does this with `komando copy FILE SERVER:PATH`","hint":"run `komando copy FILE SERVER:PATH` instead","suggestion":"copy FILE SERVER:PATH"},"meta":{"contract":3,"version":"V","duration_ms":0}}
+--- stderr
+### komando -o text upload (agent text, release note)
+exit 2
+--- stdout
+--- stderr
+Error: unknown command "upload"; komando does this with `komando copy FILE SERVER:PATH`
+Hint: run `komando copy FILE SERVER:PATH` instead
+(code USAGE, exit 2)
+### komando -o json upload (script json, release note)
+exit 2
+--- stdout
+{"ok":false,"command":"komando","error":{"code":"USAGE","message":"unknown command \"upload\"; komando does this with `komando copy FILE SERVER:PATH`","hint":"run `komando copy FILE SERVER:PATH` instead","suggestion":"copy FILE SERVER:PATH"},"meta":{"contract":3,"version":"V","duration_ms":0}}
+--- stderr
+### komando -o text upload (script text, release note)
+exit 2
+--- stdout
+--- stderr
+Error: unknown command "upload"; komando does this with `komando copy FILE SERVER:PATH`
+Hint: run `komando copy FILE SERVER:PATH` instead
+(code USAGE, exit 2)
+### komando -o json db (agent json, release note)
+exit 2
+--- stdout
+{"ok":false,"command":"komando","error":{"code":"USAGE","message":"unknown command \"db\"; komando does this with `komando database KIND query NAME`","hint":"run `komando database KIND query NAME` instead","suggestion":"database KIND query NAME"},"meta":{"contract":3,"version":"V","duration_ms":0}}
+--- stderr
+### komando -o text db (agent text, release note)
+exit 2
+--- stdout
+--- stderr
+Error: unknown command "db"; komando does this with `komando database KIND query NAME`
+Hint: run `komando database KIND query NAME` instead
+(code USAGE, exit 2)
+### komando -o json db (script json, release note)
+exit 2
+--- stdout
+{"ok":false,"command":"komando","error":{"code":"USAGE","message":"unknown command \"db\"; komando does this with `komando database KIND query NAME`","hint":"run `komando database KIND query NAME` instead","suggestion":"database KIND query NAME"},"meta":{"contract":3,"version":"V","duration_ms":0}}
+--- stderr
+### komando -o text db (script text, release note)
+exit 2
+--- stdout
+--- stderr
+Error: unknown command "db"; komando does this with `komando database KIND query NAME`
+Hint: run `komando database KIND query NAME` instead
+(code USAGE, exit 2)
+### komando -o json job (agent json, release note)
+exit 2
+--- stdout
+{"ok":false,"command":"komando","error":{"code":"USAGE","message":"unknown command \"job\"; komando does this with `komando host ssh exec SERVER -- COMMAND`","hint":"run `komando host ssh exec SERVER -- COMMAND` instead","suggestion":"host ssh exec SERVER -- COMMAND"},"meta":{"contract":3,"version":"V","duration_ms":0}}
+--- stderr
+### komando -o text job (agent text, release note)
+exit 2
+--- stdout
+--- stderr
+Error: unknown command "job"; komando does this with `komando host ssh exec SERVER -- COMMAND`
+Hint: run `komando host ssh exec SERVER -- COMMAND` instead
+(code USAGE, exit 2)
+### komando -o json job (script json, release note)
+exit 2
+--- stdout
+{"ok":false,"command":"komando","error":{"code":"USAGE","message":"unknown command \"job\"; komando does this with `komando host ssh exec SERVER -- COMMAND`","hint":"run `komando host ssh exec SERVER -- COMMAND` instead","suggestion":"host ssh exec SERVER -- COMMAND"},"meta":{"contract":3,"version":"V","duration_ms":0}}
+--- stderr
+### komando -o text job (script text, release note)
+exit 2
+--- stdout
+--- stderr
+Error: unknown command "job"; komando does this with `komando host ssh exec SERVER -- COMMAND`
+Hint: run `komando host ssh exec SERVER -- COMMAND` instead
+(code USAGE, exit 2)
+### komando -o json redis raw c1 -- PING (agent json, release note)
+exit 2
+--- stdout
+{"ok":false,"command":"cache","error":{"code":"USAGE","message":"unknown command \"raw\" for \"komando cache\"; komando does this with `komando cache redis raw`","hint":"run `komando cache redis raw` instead","suggestion":"cache redis raw"},"meta":{"contract":3,"version":"V","duration_ms":0}}
+--- stderr
+### komando -o text redis raw c1 -- PING (agent text, release note)
+exit 2
+--- stdout
+--- stderr
+Error: unknown command "raw" for "komando cache"; komando does this with `komando cache redis raw`
+Hint: run `komando cache redis raw` instead
+(code USAGE, exit 2)
+### komando -o json redis raw c1 -- PING (script json, release note)
+exit 2
+--- stdout
+{"ok":false,"command":"cache","error":{"code":"USAGE","message":"unknown command \"raw\" for \"komando cache\"; komando does this with `komando cache redis raw`","hint":"run `komando cache redis raw` instead","suggestion":"cache redis raw"},"meta":{"contract":3,"version":"V","duration_ms":0}}
+--- stderr
+### komando -o text redis raw c1 -- PING (script text, release note)
+exit 2
+--- stdout
+--- stderr
+Error: unknown command "raw" for "komando cache"; komando does this with `komando cache redis raw`
+Hint: run `komando cache redis raw` instead
 (code USAGE, exit 2)
 ### komando -o json exce web1 -- uptime (agent json, release note)
 exit 2
