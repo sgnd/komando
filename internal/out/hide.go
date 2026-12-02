@@ -95,6 +95,11 @@ func (p *Printer) addLocked(v, label string, added bool) {
 		}
 	}
 	encs := []string{base64.StdEncoding.EncodeToString([]byte(v)), url.QueryEscape(v)}
+	if strings.Contains(v, "'") {
+		// inside a single-quoted word of a command line (exec's words,
+		// a pod's argument vector): sh's two usual ways, and PowerShell's
+		encs = append(encs, strings.ReplaceAll(v, "'", `'"'"'`), strings.ReplaceAll(v, "'", `'\''`), strings.ReplaceAll(v, "'", "''"))
+	}
 	// a new list: a hideList taken before goes on reading the old one
 	hide := slices.Clone(p.hide)
 	if known != nil {
@@ -105,22 +110,27 @@ func (p *Printer) addLocked(v, label string, added bool) {
 			return o.added == known.added && o.vault == known.vault && (o.raw == v || slices.Contains(encs, o.raw))
 		})
 	}
-	var b bytes.Buffer
-	enc := json.NewEncoder(&b)
-	enc.SetEscapeHTML(false)
-	_ = enc.Encode(v)
-	j := strings.TrimSuffix(strings.TrimSpace(b.String()), `"`)
-	hide = append(hide, hidden{raw: v, json: strings.TrimPrefix(j, `"`), label: label, added: added, vault: vault})
+	hide = append(hide, hidden{raw: v, json: jsonText(v), label: label, added: added, vault: vault})
 	// the same value as it often travels: base64 (HTTP basic auth,
-	// Kubernetes secrets) and URL-encoded (connection strings)
+	// Kubernetes secrets), URL-encoded (connection strings) and quoted
 	for _, enc := range encs {
 		if enc != v {
-			hide = append(hide, hidden{raw: enc, json: enc, label: label, added: added, vault: vault})
+			hide = append(hide, hidden{raw: enc, json: jsonText(enc), label: label, added: added, vault: vault})
 		}
 	}
 	// longest first, so a secret that contains another is hidden whole
 	sort.Slice(hide, func(i, j int) bool { return len(hide[i].raw) > len(hide[j].raw) })
 	p.hide = hide
+}
+
+// jsonText is s as it stands inside a JSON string that komando prints
+// (no HTML escaping), without the quotes around it.
+func jsonText(s string) string {
+	var b bytes.Buffer
+	enc := json.NewEncoder(&b)
+	enc.SetEscapeHTML(false)
+	_ = enc.Encode(s)
+	return strings.TrimPrefix(strings.TrimSuffix(strings.TrimSpace(b.String()), `"`), `"`)
 }
 
 // AddValue hides v in this command's output from now on, as [hidden]: a secret
