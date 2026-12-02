@@ -7,6 +7,15 @@ its highlights; the sections below them give the details. Versions follow
 
 ## [Unreleased]
 
+## [0.20.1] - 2026-12-02
+
+### Highlights
+
+- **The menu saves passwords.** Adding a server, a database or another service with a password from the menu now asks for the password, hidden, at your terminal, and keeps it, instead of stopping with `NEEDS_PERSON`. A password you saved before can be picked from the list, and every add says in one line what it saved, whether it reached the server, and what to do next.
+- **An edit changes only what you choose.** Every question of an edit starts on "Leave it as it is", with what the entry has now beside it, so pressing Enter through the form changes nothing, and the menu then runs nothing.
+- **The cursor is where you type**, and the screens read better: each command is printed once, the review says one true thing about the line, the protected question shows exactly what will run, and you go back to a clean menu or, after a stop, to the form with your answers kept.
+- **Nothing changes for scripts and AI agents.** No command, flag, error code, JSON field or exit code changes, and the output contract stays 3. Update with `komando update`, then run `komando agent skill install` and `komando doctor` ([Update to v0.20.1](docs/features/install.md#update-to-v0201)).
+
 ### Fixed
 
 - An add form from the menu (or `komando host ssh add` typed alone) can save a password again: the add asks for it itself, hidden, at your terminal, instead of stopping with `NEEDS_PERSON`. This holds for every add that asks a password or a VPN's pre-shared key, and for the test after it. The password is never on a command line, on the screen or in the audit log, and AI agents and scripts still get `NEEDS_PERSON`.
@@ -5846,7 +5855,8 @@ First release.
 - Safety: dangerous-command filter, protected servers, dry run, server identity check, audit log
 - Readable text in a terminal, JSON for AI agents
 
-[Unreleased]: https://github.com/sgnd/komando/compare/v0.20.0...HEAD
+[Unreleased]: https://github.com/sgnd/komando/compare/v0.20.1...HEAD
+[0.20.1]: https://github.com/sgnd/komando/compare/v0.20.0...v0.20.1
 [0.20.0]: https://github.com/sgnd/komando/compare/v0.19.0...v0.20.0
 [0.19.0]: https://github.com/sgnd/komando/compare/v0.18.2...v0.19.0
 [0.18.2]: https://github.com/sgnd/komando/compare/v0.18.1...v0.18.2
