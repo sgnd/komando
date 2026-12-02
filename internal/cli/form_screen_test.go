@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"cmp"
 	"fmt"
 	"go/ast"
 	"go/parser"
@@ -873,7 +874,12 @@ func TestScreenSecretCheckOnlyOnLogins(t *testing.T) {
 		"root@10.0.0.7": false, "10.0.0.7:22": false, "select a::text, 'b@c'": false,
 		"myorg/api:1.4@sha256:01": false, "postgres://app@db:5432/shop": false,
 		"https://registry.example.com:5000/org/app@sha256:abc": false, "https://example.com:8443/a@b": false,
-		"host.example.com:8080/path@v1": false, "localhost:5432/db?user=a@b": false, "db.example.com:5432": false,
+		"db.example.com:5432": false,
+		// E1 of the second delta: a secret that starts with digits then / ? #; a URL with a scheme keeps its port
+		"app:1234/ab@db.example.com": true, "app:2024?x@db.example.com": true, "app:99#x@db.example.com": true,
+		"https://app:1234/ab@db.example.com": false,
+		// no scheme: HOST:PORT/PATH@x reads as a login and is refused (a retype, never a leak)
+		"host.example.com:8080/path@v1": true, "localhost:5432/db?user=a@b": true,
 		"git@github.com:org/repo.git": false, "user:@host": false, "user:pw@": false, "https://example.com/a@b:c": false,
 		"https://[::1]:8080/a@b": false, "": false,
 	} {
@@ -935,22 +941,62 @@ func TestScreenTierSaysWhatACloudLoginDoes(t *testing.T) {
 	}
 }
 
-// D1 of the delta read at c66905dd: a typed value with a secret in it (a
-// secret may hold / ? # @ and spaces) never appears in the review text or in
-// the words of what runs, in any login field of any form of the menu: not
-// after the clean-up the screen runs when the field is left, and not when the
-// value comes in whatever other way (a default, an answer set by a test).
-// The first run of this walk at c66905dd found 192 lines that carried one.
+// screenBaseAnswers answers every field of a form so that a line can be
+// built: a field's default, else the first row of its list, else its
+// example, else a word. Two passes, as a list may depend on an answer.
+func screenBaseAnswers(spec interactive.FormSpec) interactive.Answers {
+	a := interactive.Answers{}
+	for range 2 {
+		for _, f := range spec.Fields {
+			if a[f.Key] != "" && a[f.Key] != "x1" {
+				continue
+			}
+			v := ""
+			if f.Default != nil {
+				v = f.Default(a)
+			}
+			if v == "" && f.Rows != nil {
+				for _, r := range f.Rows(a) {
+					if r.Value != "" {
+						v = r.Value
+						break
+					}
+				}
+			}
+			if v == "" && f.Rows == nil {
+				v = f.Example
+			}
+			a[f.Key] = cmp.Or(v, "x1")
+		}
+	}
+	return a
+}
+
+// secretNoControl are the login fields that cannot build a control line with
+// a plain answer, each with its reason. A field that is not here must build
+// one: the walk below proves a secret stays off the line only where a line
+// is built.
+var secretNoControl = map[string]string{}
+
+// D1 and E2 of the delta reads: a typed value with a secret in it (a secret
+// may hold / ? # @ and spaces, and may start with digits) never appears in the
+// review text or in the words that run, in any login field of any form of the
+// menu: not after the clean-up the screen runs when the field is left, and
+// not when the value comes in whatever other way. Every login field builds a
+// control line with a plain value, so the walk reaches its line (or the field
+// is in secretNoControl with its reason).
 func TestScreenNoSecretInAnyLoginFieldOfAnyForm(t *testing.T) {
 	fillTest(t)
 	secrets := []string{
 		"app:zQ9/x@db.example.com", "app:zQ9?x@db.example.com", "app:zQ9#x@db.example.com", "app:zQ9 x@db.example.com",
 		"deploy:zQ9?x@db.example.com:5432", "alice@corp.example.com:zQ9@host", "ssh://u:zQ9/x@h:22", "user:/zQ9@host",
 		"https://u:zQ9/x@example.com/path", "root:zQ9@10.0.0.7",
+		"app:1234/zQ9@db.example.com", "app:2024?zQ9@db.example.com", "deploy:99#zQ9@10.0.0.7",
 	}
 	s := &screenForms{cl: tcl}
-	fields, built := 0, 0
+	fields := 0
 	for _, l := range treeLeaves(tcl) {
+		path := strings.Join(l.Key.Path(), " ")
 		spec, ok := s.form(l.Key.Path())
 		if !ok {
 			continue
@@ -960,13 +1006,13 @@ func TestScreenNoSecretInAnyLoginFieldOfAnyForm(t *testing.T) {
 				continue
 			}
 			fields++
-			base := interactive.Answers{}
-			for _, o := range spec.Fields {
-				base[o.Key] = "x1"
-			}
+			base := screenBaseAnswers(spec)
 			base[f.Key] = "app@db.example.com"
-			if line := spec.Line(base); line.Problem == "" {
-				built++ // a value with no secret does build a line: the walk reaches the line
+			if line := spec.Line(base); line.Problem != "" {
+				if _, listed := secretNoControl[path+" "+f.Key]; !listed {
+					t.Errorf("%s field %s: no control line with a plain value (%s): fix the base answers or list the field in secretNoControl with a reason", path, f.Key, line.Problem)
+				}
+				continue
 			}
 			for _, v := range secrets {
 				// as the screen takes it: cleaned when the field is left, then checked
@@ -984,18 +1030,18 @@ func TestScreenNoSecretInAnyLoginFieldOfAnyForm(t *testing.T) {
 				}
 				line := spec.Line(a)
 				if text := strings.Join(line.Shown, "\n") + "\n" + strings.Join(line.Words, "\x00"); strings.Contains(text, "zQ9") {
-					t.Errorf("%s field %s: %q reached the line: %q", strings.Join(l.Key.Path(), " "), f.Key, v, line.Shown)
+					t.Errorf("%s field %s: %q reached the line: %q", path, f.Key, v, line.Shown)
 				}
 				// whatever other way the value came in: the line is refused or has no secret
 				a[f.Key] = v
 				line = spec.Line(a)
 				if text := strings.Join(line.Shown, "\n") + "\n" + strings.Join(line.Words, "\x00"); line.Problem == "" && strings.Contains(text, "zQ9") {
-					t.Errorf("%s field %s: %q came in raw and reached the line: %q", strings.Join(l.Key.Path(), " "), f.Key, v, line.Shown)
+					t.Errorf("%s field %s: %q came in raw and reached the line: %q", path, f.Key, v, line.Shown)
 				}
 			}
 		}
 	}
-	if fields < 100 || built < 50 {
-		t.Fatalf("the walk read %d login fields and built %d control lines: it did not reach the forms", fields, built)
+	if fields < 100 {
+		t.Fatalf("the walk read %d login fields: it did not reach the forms", fields)
 	}
 }

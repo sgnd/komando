@@ -2,6 +2,7 @@ package cli
 
 import (
 	"cmp"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -156,17 +157,57 @@ func formEmptyRow(st *store.State, q formQ, a formAnswers) bool {
 	return q.choices != nil && slices.ContainsFunc(q.choices(st, a), func(r pickRow) bool { return r.value == "" })
 }
 
-// pastedSecret takes the password out of user:password@host or
-// scheme://user:password@host, as people paste them from a hosting email.
-// It reads what credentialShaped reads, so a value the check refuses is a
-// value this cleans, and a URL with a port and an @ in its path is left as
-// it is.
+// schemeWord is the scheme of a URL, in front of ://.
+var schemeWord = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9+.-]*$`)
+
+// portStart is what follows the colon of HOST:PORT: digits, then a path, a
+// query, a fragment or the end.
+var portStart = regexp.MustCompile(`^[0-9]+([/?#]|$)`)
+
+// pastedSecret is THE one decision "this value holds a password, and here is
+// the value without it" (user:password@host, scheme://user:password@host, as
+// people paste them from a hosting email). Everything that asks it calls this
+// function and nothing else: the line questions of an address (prompter_add.go:
+// the mask while it is typed, the clean-up, the check), the form of the
+// screen (the clean-up when a field is left, the check, the line and the
+// review: credentialShaped, loginField) and the audit. It is main's function
+// (cut at the LAST @, the first colon before it ends the user), with these
+// rows, each pinned by TestPastedSecret and TestSecretDecisionIsOne:
+//   - the secret may hold / ? # @ : [ ] and spaces (`app:pa/ss@db.example.com`,
+//     `app:1234/ab@host`, `alice@corp.example.com:pw@host`);
+//   - a secret never starts with a space or a tab: `Owner: alice@corp.com` is a
+//     sentence;
+//   - a user part that holds a space, a / or a [ is no user (an image name, SQL,
+//     an IPv6 address): `myorg/api:1.4@sha256:01`, `select a::text, 'b@c'`;
+//   - with a scheme, a URL's port and path are not a login: after `://` the
+//     user ends at the first colon, and digits then / ? # or the end are a port
+//     (`https://registry.example.com:5000/org/app@sha256:abc`). Under RFC 3986 a
+//     secret there cannot hold an unescaped / ? #. Without a scheme the value
+//     is read as USER:SECRET@HOST as main did, so `host.example.com:8080/p@v1`
+//     is refused in a login field (a retype, never a leak);
+//   - no host, or a host with a space, is no login.
+//
+// A value it does not take is returned as it came, with false.
 func pastedSecret(s string) (string, bool) {
-	prefix, host, ok := splitCredential(strings.TrimSpace(s))
-	if !ok {
+	v := strings.TrimSpace(s)
+	scheme := ""
+	if i := strings.Index(v, "://"); i > 0 && schemeWord.MatchString(v[:i]) {
+		scheme, v = v[:i+3], v[i+3:]
+	}
+	at := strings.LastIndex(v, "@")
+	if at < 0 {
 		return s, false
 	}
-	return prefix + "@" + host, true
+	user, secret, found := strings.Cut(v[:at], ":")
+	host := v[at+1:]
+	switch {
+	case !found, user == "", strings.ContainsAny(user, " \t/["),
+		secret == "", secret[0] == ' ', secret[0] == '\t',
+		host == "", strings.ContainsAny(host, " \t"),
+		scheme != "" && portStart.MatchString(v[len(user)+1:]):
+		return s, false
+	}
+	return scheme + user + "@" + host, true
 }
 
 // formArgs lets an add command take no arguments, for the questions; with
