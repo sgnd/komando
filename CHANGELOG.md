@@ -31,13 +31,6 @@ its highlights; the sections below them give the details. Versions follow
 - `komando --help` and `komando` alone list the commands in the same six groups, in the same order, as the first screen of the interactive mode (Servers, Data, Access, Check, Inventory, Setup), from one list in the code. Inside a group `--help` and `komando` alone list the commands in the order of the menu, the order of daily use (`host`, `cluster`, `registry`, `copy`, `snippet`), not A to Z. Commands moved: `host`, `cluster` and `registry` are under Servers (Platform is gone: a cluster is a place you run commands on), `list` is under Inventory, and Overview is now Check. The examples of `komando` alone no longer name `logs` and `fs`, which leave in v0.19.0, and its list no longer names `rename`, which is not a command.
 - In the interactive mode, the detail of a choice in a pick list wraps onto the lines under it instead of ending in an ellipsis, and a reason for a refused answer wraps to the next line; so does a long answer, on the line of an answered field above the form and on the line being typed, whole, with the next lines two columns in. The key line of a field says `Tab keep default` only where the field has a default, and Tab takes it as Enter does.
 - `komando host ssh shell` says `(person only)` once: its help line no longer also says `(a person at a terminal)`.
-
-### Fixed
-
-- The keyboard screen of the interactive mode puts the terminal back when another program sends komando SIGINT or SIGQUIT (`kill -INT`); before, only SIGTERM and SIGHUP did, and the terminal stayed in raw mode.
-- A reason komando gives for an answer it did not take at a question (`  ! use letters, digits, dot, dash and underscore, starting with a letter or digit (at most 63)`) is wrapped at spaces to the window, with the next lines under the text. A narrow window used to cut it in the middle of a word.
-### Changed
-
 - One word for a saved command: **snippet**. The help, the questions, the error texts (`SNIPPET_BUILTIN`, `SNIPPET_CHANGED`, `SNIPPET_EXISTS`, `SNIPPET_NAME_CONFLICT`, `SNIPPET_NOT_FOUND`, `UNKNOWN_VAR`), the glossary and the docs said "recipe" in places. Error codes, JSON fields (`recipes` in `snippet list` and in an export file, `recipe` in an audit record) and exit codes are unchanged.
 - `komando import` says in one wording what it does: it brings in a komando file, or the files of other tools. The help line, the verb table (`internal/capability/verbs.go`), the command standard and `import.md` use it.
 - The help lines of `database mysql backup`, `database postgres backup` and `database sqlite backup` end with `(not for agents)` where they said `(person only)`: a person or a script runs a backup, and an AI agent stops with `NEEDS_PERSON`. A command that only a person at a terminal can run keeps `(person only)`.
@@ -47,6 +40,11 @@ its highlights; the sections below them give the details. Versions follow
 - The docs call the folders of other tools that hold secrets (`~/.kube`, `~/.aws`, the keychain) "other tools' secret folders", not "credential stores": `credential store` is the name of a planned command.
 - The guard list in `safety.md` said "As of v0.18.2"; it says v0.19.0, which is the release whose Known issues it repeats.
 - Every removed command in `internal/capability/fate.go` has a Lost text, or `none`; a test keeps it so and checks that this changelog names each one.
+
+### Fixed
+
+- The keyboard screen of the interactive mode puts the terminal back when another program sends komando SIGINT or SIGQUIT (`kill -INT`); before, only SIGTERM and SIGHUP did, and the terminal stayed in raw mode.
+- A reason komando gives for an answer it did not take at a question (`  ! use letters, digits, dot, dash and underscore, starting with a letter or digit (at most 63)`) is wrapped at spaces to the window, with the next lines under the text. A narrow window used to cut it in the middle of a word.
 
 ### Corrected in the notes of 0.18.0
 
