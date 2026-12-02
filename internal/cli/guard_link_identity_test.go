@@ -436,6 +436,31 @@ func TestProtectedWalkMarksOnlyWhatALinkCouldReach(t *testing.T) {
 			}
 			return ordinary(t, proj), "SENSITIVE_FILE", "could not be listed"
 		}},
+		row{"a protected file whose identity cannot be read: refused on its folder's device", func(t *testing.T, _, home, proj string) (string, string, string) {
+			mnt := filepath.Join(home, ".aws", "mnt")
+			cred := filepath.Join(mnt, "credentials")
+			writeSecretFile(t, cred)
+			nm := ordinary(t, proj)
+			devices(t, map[string]uint64{mnt: 8, nm: 8})
+			moved := identityOf
+			t.Cleanup(func() { identityOf = moved })
+			identityOf = func(p string) (fileKey, error) {
+				if p == cred {
+					return fileKey{}, errors.New("the identity call failed")
+				}
+				return moved(p)
+			}
+			return nm, "SENSITIVE_FILE", "the identity call failed"
+		}},
+		row{"a link that cannot be followed: refused on any device", func(t *testing.T, _, home, proj string) (string, string, string) {
+			closed := filepath.Join(home, "closed")
+			writeSecretFile(t, filepath.Join(closed, "sock"))
+			closedDir(t, closed)
+			symlinkOrSkip(t, filepath.Join(closed, "sock"), filepath.Join(home, ".ssh", "agent.sock"))
+			nm := ordinary(t, proj)
+			devices(t, map[string]uint64{nm: 32})
+			return nm, "SENSITIVE_FILE", "could not be followed"
+		}},
 		row{"a folder link to the home in other case: not followed", func(t *testing.T, _, home, proj string) (string, string, string) {
 			upper := strings.ToUpper(home)
 			if !caseFoldFS {
@@ -458,9 +483,8 @@ func TestProtectedWalkMarksOnlyWhatALinkCouldReach(t *testing.T) {
 		{".docker/buildx/refs", ".docker/config.json"},
 		{".docker/buildx/activity", ".docker/config.json"},
 		{".kube/cache/discovery", ".kube/config"},
-		{".kube/cache/http", ".kube/config"},
 		{".kube/cache/discovery", ".kube/cache/oidc-login/0123abcd"},
-		{".kube/cache/http", ".kube/cache/kubelogin/tok.json"},
+		{".kube/cache/discovery", ".kube/cache/kubelogin/tok.json"},
 	} {
 		rows = append(rows,
 			row{"a full " + c.cache + ": read", func(t *testing.T, _, home, proj string) (string, string, string) {
@@ -482,6 +506,9 @@ func TestProtectedWalkMarksOnlyWhatALinkCouldReach(t *testing.T) {
 	for _, c := range []struct{ folder, token string }{
 		{".azure/cliextensions", ".azure/cliextensions/devops/token.json"},
 		{".config/gcloud/virtenv", ".config/gcloud/virtenv/lib/token.json"},
+		// httpcache keeps response headers, and the request's value of
+		// each header named in Vary (Authorization, Cookie)
+		{".kube/cache/http", ".kube/cache/http/0a1b2c3d"},
 	} {
 		rows = append(rows,
 			row{"a full " + c.folder + " is walked: refused", func(t *testing.T, _, home, proj string) (string, string, string) {

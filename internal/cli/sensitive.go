@@ -264,7 +264,10 @@ type protectedFile struct {
 // cost an open each. They stay protected by path. Exact names under the
 // home, never a pattern; each reason is the tool's own source. Not here on
 // purpose: ~/.kube/cache itself (kubelogin keeps OIDC tokens in
-// cache/oidc-login, Azure kubelogin in cache/kubelogin), ~/.azure/cliextensions
+// cache/oidc-login, Azure kubelogin in cache/kubelogin), ~/.kube/cache/http
+// (httpcache stores each response with its headers, and the request's
+// value of every header the response names in Vary: a server or proxy
+// that varies on Authorization or Cookie puts the token there), ~/.azure/cliextensions
 // (each extension is third-party code that pip installs there with
 // --target; nothing shows none keeps a token in its folder),
 // ~/.config/gcloud/virtenv (gcloud documents nothing about it), the AWS SSO
@@ -281,10 +284,6 @@ var walkSkipped = []string{
 	// kubernetes/cli-runtime genericclioptions/config_flags.go and client-go
 	// discovery/cached/disk: the API groups and resources of each server
 	".kube/cache/discovery",
-	// the same: client-go's cacheRoundTripper wraps only the discovery
-	// client, so it keeps discovery and OpenAPI responses (with their
-	// response headers, never the request's credentials)
-	".kube/cache/http",
 }
 
 // protectedFiles keeps the files of the protected folders for
