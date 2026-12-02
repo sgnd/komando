@@ -632,6 +632,8 @@ func formFlagWords(f *pflag.Flag, ff formFlag, v string) []string {
 		return []string{"--" + f.Name + "="}
 	case strings.TrimSpace(v) == "": // a stray space is no answer
 		return nil
+	case f.Name == "notes": // spaces around a note are no part of it
+		return []string{"--notes=" + strings.TrimSpace(v)}
 	case f.Value.Type() == "bool" && v == "true":
 		return []string{"--" + f.Name}
 	case f.Value.Type() == "bool":
