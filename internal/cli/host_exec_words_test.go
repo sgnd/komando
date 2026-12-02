@@ -17,7 +17,9 @@ import (
 // that a ; or | ends early gives fewer words, or runs what follows.
 func shReads(t *testing.T, line string) []string {
 	t.Helper()
-	got, err := exec.Command("/bin/sh", "-c", "set -- "+line+"\nprintf '%s\\0' \"$@\"").Output()
+	c := exec.Command("/bin/sh", "-c", "set -- "+line+"\nprintf '%s\\0' \"$@\"")
+	c.Dir = t.TempDir() // a line read wrongly may write files (r>s)
+	got, err := c.Output()
 	if err != nil {
 		return []string{"<sh failed: " + err.Error() + ">"}
 	}

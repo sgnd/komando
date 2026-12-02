@@ -146,7 +146,7 @@ func ReadStart(host string, exit int, stdout, id string) (Facts, []string, error
 
 func folderDenied(host string) error {
 	return out.Errf(out.ExitRemote, "SESSION_FOLDER_DENIED",
-		"look with `komando host ssh exec TARGET -- ls -ld ~/.komando ~/.komando/sessions`: each is to be a plain folder of the login user that only it can write (chmod 700)",
+		"look with `komando host ssh exec TARGET -- 'ls -ld ~/.komando ~/.komando/sessions'`: each is to be a plain folder of the login user that only it can write (chmod 700)",
 		"%s: ~/.komando or its sessions folder is a link, a file, not the login user's, or others can write it", host)
 }
 

@@ -11,6 +11,26 @@ import (
 	"github.com/sgnd/komando/internal/sshx"
 )
 
+// execCommand is exec's remote command for TARGET args[0] and the words
+// args[1:] (commandWords): several words are quoted for the server's
+// shell, PowerShell on a Windows server. exit is the exitMap of those
+// words (wordsExit).
+func execCommand(cl *call, cmdStr string, args []string) (command string, exit func(*sshx.RunResult) *out.Error, err error) {
+	windows := false
+	if len(args) > 2 {
+		if windows, err = targetWindows(cl, args[0]); err != nil {
+			return "", nil, err
+		}
+	}
+	if command, err = commandWords(cmdStr, args[1:], "exec "+args[0], windows); err != nil {
+		return "", nil, err
+	}
+	if cmdStr == "" {
+		exit = wordsExit(args[1:])
+	}
+	return command, exit, nil
+}
+
 // commandWords is the remote command of exec: -c, or the
 // words after --, never both (one would be dropped without a word).
 // windows says the server reads PowerShell (remoteLine).

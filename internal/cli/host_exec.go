@@ -181,20 +181,11 @@ so nothing is left on the server. --arg values become $1, $2 ... .`,
 			if so.interpreter != "" || len(so.args) > 0 {
 				return out.Usage("--interpreter and --arg go with --script FILE")
 			}
-			windows := false
-			if len(args) > 2 { // several words are quoted for the server's shell
-				var err error
-				if windows, err = targetWindows(cl, args[0]); err != nil {
-					return err
-				}
-			}
-			command, err := commandWords(cmdStr, args[1:], "exec "+args[0], windows)
+			command, exit, err := execCommand(cl, cmdStr, args)
 			if err != nil {
 				return err
 			}
-			if cmdStr == "" {
-				o.exitMap = wordsExit(args[1:])
-			}
+			o.exitMap = exit
 			if strings.TrimSpace(command) == "" {
 				return out.Usage("no command given: komando host ssh exec TARGET -- COMMAND")
 			}
