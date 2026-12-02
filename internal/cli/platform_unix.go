@@ -3,6 +3,8 @@
 package cli
 
 import (
+	"encoding/binary"
+	"errors"
 	"os"
 	"os/signal"
 	"syscall"
@@ -41,11 +43,28 @@ func fileOwner(fi os.FileInfo) (uid, gid int, ok bool) {
 }
 
 // fileLinks is how many names (hard links) the file p, stat'ed as fi, has.
-func fileLinks(_ string, fi os.FileInfo) uint64 {
+func fileLinks(p string, fi os.FileInfo) (uint64, error) {
 	if st, ok := fi.Sys().(*syscall.Stat_t); ok {
-		return uint64(st.Nlink)
+		return uint64(st.Nlink), nil
 	}
-	return 0
+	return 0, &os.PathError{Op: "links", Path: p, Err: errors.ErrUnsupported}
+}
+
+// fileIdentity is what makes the file p (links followed) one file: its
+// device and inode.
+func fileIdentity(p string) (fileKey, error) {
+	fi, err := os.Stat(p)
+	if err != nil {
+		return fileKey{}, err
+	}
+	st, ok := fi.Sys().(*syscall.Stat_t)
+	if !ok {
+		return fileKey{}, &os.PathError{Op: "identity", Path: p, Err: errors.ErrUnsupported}
+	}
+	var k fileKey
+	k.vol = uint64(st.Dev)
+	binary.LittleEndian.PutUint64(k.id[:], uint64(st.Ino))
+	return k, nil
 }
 
 // exeSuffix ends the name of a program file.

@@ -3,9 +3,11 @@
 package cli
 
 import (
+	"encoding/binary"
 	"os"
 	"syscall"
 	"time"
+	"unsafe"
 
 	"golang.org/x/sys/windows"
 	"golang.org/x/term"
@@ -61,23 +63,67 @@ func alive(pid int) bool { return netx.Alive(pid) }
 // fileOwner reports no owner: Windows files have an owner SID, not a uid.
 func fileOwner(os.FileInfo) (uid, gid int, ok bool) { return 0, 0, false }
 
-// fileLinks is how many names (hard links) the file p has.
-func fileLinks(p string, _ os.FileInfo) uint64 {
+// openForInfo opens p (links followed) only to read what the file is.
+func openForInfo(p string) (windows.Handle, error) {
 	name, err := windows.UTF16PtrFromString(p)
 	if err != nil {
-		return 0
+		return 0, &os.PathError{Op: "open", Path: p, Err: err}
 	}
 	h, err := windows.CreateFile(name, 0, windows.FILE_SHARE_READ|windows.FILE_SHARE_WRITE|windows.FILE_SHARE_DELETE,
 		nil, windows.OPEN_EXISTING, windows.FILE_FLAG_BACKUP_SEMANTICS, 0)
 	if err != nil {
-		return 0
+		return 0, &os.PathError{Op: "open", Path: p, Err: err}
+	}
+	return h, nil
+}
+
+// fileLinks is how many names (hard links) the file p has.
+func fileLinks(p string, _ os.FileInfo) (uint64, error) {
+	h, err := openForInfo(p)
+	if err != nil {
+		return 0, err
 	}
 	defer windows.CloseHandle(h)
 	var info windows.ByHandleFileInformation
 	if err := windows.GetFileInformationByHandle(h, &info); err != nil {
-		return 0
+		return 0, &os.PathError{Op: "links", Path: p, Err: err}
 	}
-	return uint64(info.NumberOfLinks)
+	return uint64(info.NumberOfLinks), nil
+}
+
+// fileIDInfo is FILE_ID_INFO: the volume and the 128-bit file id, which
+// ReFS needs (its 64-bit index need not be unique).
+type fileIDInfo struct {
+	VolumeSerialNumber uint64
+	FileID             [16]byte
+}
+
+// fileIdentity is what makes the file p (links followed) one file: its
+// volume and file id, read from a handle. A directory entry is not used:
+// on a volume without object ids (ReFS, a Dev Drive) os.ReadDir gives no
+// file id, and os.SameFile with such an entry is always false. A file
+// system without FileIdInfo (FAT) gives the 64-bit index instead.
+func fileIdentity(p string) (fileKey, error) {
+	h, err := openForInfo(p)
+	if err != nil {
+		return fileKey{}, err
+	}
+	defer windows.CloseHandle(h)
+	var id fileIDInfo
+	err = windows.GetFileInformationByHandleEx(h, windows.FileIdInfo, (*byte)(unsafe.Pointer(&id)), uint32(unsafe.Sizeof(id)))
+	if err == nil {
+		return fileKey{vol: id.VolumeSerialNumber, id: id.FileID}, nil
+	}
+	if err != windows.ERROR_INVALID_PARAMETER && err != windows.ERROR_NOT_SUPPORTED {
+		return fileKey{}, &os.PathError{Op: "identity", Path: p, Err: err}
+	}
+	var info windows.ByHandleFileInformation
+	if err := windows.GetFileInformationByHandle(h, &info); err != nil {
+		return fileKey{}, &os.PathError{Op: "identity", Path: p, Err: err}
+	}
+	k := fileKey{vol: uint64(info.VolumeSerialNumber)}
+	binary.LittleEndian.PutUint64(k.id[:], uint64(info.FileIndexHigh)<<32|uint64(info.FileIndexLow))
+	return k, nil
 }
 
 // exeSuffix ends the name of a program file.

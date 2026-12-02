@@ -166,31 +166,75 @@ const procEnv = "the environment of a process (it holds tokens and passwords)"
 // when one of its other names is a protected file (`ln ~/.komando/state.json
 // notes.txt` makes notes.txt the same file), or "". Following links does
 // not see a hard link, so the files in the protected folders are compared;
-// only files with more than one name are looked up.
+// only files with more than one name are looked up. When komando cannot
+// read how many names the file has, which file it is, or which file a
+// protected one is, it cannot say the file is not one of them: linkUnknown.
 func hardLinkSecret(cl *call, p, home string) string {
 	fi := statOf(p)
 	if fi == nil || !fi.Mode().IsRegular() {
 		return ""
 	}
-	if fileLinks(p, fi) < 2 {
+	n, err := namesOf(p, fi)
+	switch {
+	case errors.Is(err, fs.ErrNotExist):
+		return ""
+	case err != nil:
+		return linkUnknown
+	case n < 2:
 		return ""
 	}
+	id, err := identityOf(p)
+	switch {
+	case errors.Is(err, fs.ErrNotExist):
+		return ""
+	case err != nil:
+		return linkUnknown
+	}
+	unknown := false
 	for _, f := range protectedFilesOf(cl, home) {
-		if !os.SameFile(fi, f.fi) {
+		if f.err != nil {
+			unknown = true
+			continue
+		}
+		if f.id != id {
 			continue
 		}
 		if why := secretPath(cl, f.path, home); why != "" {
 			return why
 		}
 	}
+	if unknown {
+		return linkUnknown
+	}
 	return ""
 }
 
-// protectedFile is a file in a protected folder; secretPath decides only
-// for the one that is the file asked about, as it is slow for thousands.
+// linkUnknown is hardLinkSecret's reason for a file with more than one
+// name that komando cannot compare with the files it protects. It may be
+// komando's own data, so no flag clears it.
+const linkUnknown = "a file with more than one name that komando cannot compare with the files it protects"
+
+// fileKey is a file's identity (fileIdentity): two paths with the same
+// key are one file.
+type fileKey struct {
+	vol uint64
+	id  [16]byte
+}
+
+// namesOf and identityOf are fileLinks and fileIdentity; a test puts a
+// failing one in their place.
+var (
+	namesOf    = fileLinks
+	identityOf = fileIdentity
+)
+
+// protectedFile is a file in a protected folder with its identity, or the
+// error that kept it from being read; secretPath decides only for the one
+// that is the file asked about, as it is slow for thousands.
 type protectedFile struct {
-	fi   os.FileInfo
 	path string
+	id   fileKey
+	err  error
 }
 
 // protectedFiles caches the files of the protected folders for
@@ -222,9 +266,11 @@ func protectedFilesOf(cl *call, home string) []protectedFile {
 			if !e.Type().IsRegular() {
 				return nil
 			}
-			if fi, err := e.Info(); err == nil {
-				files = append(files, protectedFile{fi, q})
+			id, err := identityOf(q)
+			if errors.Is(err, fs.ErrNotExist) {
+				return nil
 			}
+			files = append(files, protectedFile{q, id, err})
 			return nil
 		})
 	}
@@ -254,6 +300,10 @@ func guardLocalRead(cl *call, p string) error {
 	case why == procEnv:
 		return out.Errf(out.ExitPolicy, "SENSITIVE_FILE",
 			"ask the user for the one value you need",
+			"%s is %s; komando does not read it for an AI agent", p, why).NoFlag()
+	case why == linkUnknown:
+		return out.Errf(out.ExitPolicy, "SENSITIVE_FILE",
+			"ask the user to run this in their own terminal",
 			"%s is %s; komando does not read it for an AI agent", p, why).NoFlag()
 	case cl.revealOK():
 		return nil
@@ -289,7 +339,7 @@ func readImportFile(cl *call, p string) ([]byte, error) {
 		return readAllStdin(cl)
 	}
 	if cl.isAgent() {
-		if why := localSecret(cl, p); why == komandoData || why == procEnv {
+		if why := localSecret(cl, p); why == komandoData || why == procEnv || why == linkUnknown {
 			return nil, out.Errf(out.ExitPolicy, "SENSITIVE_FILE",
 				"komando does not import its own folder or a process environment for an AI agent; ask the user to run this in their own terminal",
 				"%s is %s", p, why).NoFlag()
@@ -326,7 +376,7 @@ func kubeRefSecret(cl *call, p string) string {
 	for _, home := range guardHomes() {
 		for _, why := range []string{secretPath(cl, real, home), hardLinkSecret(cl, real, home), secretPath(cl, abs, home)} {
 			switch {
-			case why == komandoData || why == procEnv || whyIs(why, privateKeyWhy):
+			case why == komandoData || why == procEnv || why == linkUnknown || whyIs(why, privateKeyWhy):
 				return why
 			case whyIs(why, credentialStoreWhy) && !inKubeDir(real, home):
 				return why
