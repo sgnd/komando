@@ -16,7 +16,7 @@ its highlights; the sections below them give the details. Versions follow
 - An add form prints each command once, when it runs (`komando test web1` no longer shows before the add has run), with paths in your home folder as `~/...`, and then says in one line whether it saved the entry and reached it, with what to do next.
 - After a command from the menu, `Enter back to the menu` draws the menu on a clean window (the lines stay in the terminal's history), and after one that stopped, `Enter back to the form` brings the form back with every answer kept; a typed password is never kept, and an add that saved its entry goes back to the menu.
 - The terminal cursor sits where you type: after the text of the field, on the highlighted row of a list, after what you search, after "Run this?". It sat at the end of the key line, which a screen reader and a braille display followed.
-- The review says one true thing about the line: a query without `--write` only reads, an add that asks a password says it asks next, hidden, at this terminal, and a change on a protected server names it and says komando asks you to confirm.
+- The review says one true thing about the line: a query without `--write` only reads, an add that asks a password says it asks next, hidden, at this terminal, an edit with every answer left as it is says nothing changes, and a change on a protected server names it and says komando asks you to confirm.
 - The menu opens in a window 40 columns wide (it needed 60), and a smaller window says so before the plain help.
 - In a form the help paragraph goes when you start typing, and a refusal goes at the next key.
 - The first screen says `? help` and `Esc or Q quit`, and leaving with Esc or Q says `Left the menu. Nothing was run.`
