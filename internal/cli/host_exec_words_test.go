@@ -95,8 +95,8 @@ func TestExecWordsReachTheServerAsTyped(t *testing.T) {
 	}
 }
 
-// komando's own hint for SHARED_FOLDER_CONFLICT, run as written, writes
-// the target file and nothing else.
+// The -- form komando's SHARED_FOLDER_CONFLICT hint gave before it named
+// -c, run as written, writes the target file and nothing else.
 func TestExecSharedFolderHintWritesTheTarget(t *testing.T) {
 	srv := startWordsServer(t)
 	dir := t.TempDir()

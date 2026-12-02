@@ -123,12 +123,12 @@ Commands that hand words to another program (`host ssh exec`,
 only after `--`; komando's flags go before it. Without `--` the command
 stops with USAGE and runs nothing (komando would read `-y` as `--yes`).
 
-`host ssh exec` joins the words after `--` with single spaces into one
-line, and the server's shell reads that line again: the quotes you typed
-are gone, so `-- echo 'a   b' 'c;d'` runs `echo a b c` and then `d`. Give a
-command that has quotes, spaces inside one argument, `;`, `|` or `$` as one
-string with `-c`: `komando host ssh exec web1 -c "grep -c -F -x 'a b' FILE"`
-(one quoted word after `--` is read the same way).
+`host ssh exec` sends two or more words after `--` as the command and its
+arguments: each word is quoted for the server's shell, so
+`-- echo 'a   b' 'c;d'` prints `a   b c;d`, and a `*`, `~`, `$` or `|` in
+those words is plain text on the server. One word after `--` is a line for
+the server's shell, as `-c` is: `komando host ssh exec web1 -- 'df -h / | tail -1'`
+or `komando host ssh exec web1 -c "grep -c -F -x 'a b' FILE"`.
 
 ## 3. Read before you write
 

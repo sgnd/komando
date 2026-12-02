@@ -42,10 +42,10 @@ under a pseudo-terminal and komando does not know your agent, set
    unless you add `--write`. A command that hands words to another
    program (`exec`, `cluster kubernetes raw`, `cache redis raw`
    ...) takes them only after `--`, its own flags before it:
-   `komando host ssh exec web1 --read-only -- df -h`. `host ssh exec` joins
-   the words with single spaces and the server's shell reads the line again, so
-   quotes are gone: give a command that has quotes, spaces inside one argument,
-   `;`, `|` or `$` as one string, `-c "COMMAND"`.
+   `komando host ssh exec web1 --read-only -- df -h`. `host ssh exec` sends
+   two or more words as the command and its arguments, each quoted for the
+   server's shell, so a `*`, `~`, `$` or `|` in them is plain text there; give a
+   line for the server's shell as one word, or as one string, `-c "COMMAND"`.
 5. Read files with `komando host ssh exec TARGET --read-only -- cat PATH`,
    put a whole file with `komando copy`, and change a line with a small
    command that keeps a copy (`sed -i.bak ...`) over `exec` (it overwrites an older
