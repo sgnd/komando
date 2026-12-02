@@ -267,7 +267,7 @@ v0.18.0.
 
 ### What the guard does not stop yet
 
-As of v0.19.0 these are not stopped, and each stays on that list until a
+As of v0.20.0 these are not stopped, and each stays on that list until a
 release says it is closed:
 
 - Program text an agent gives to an interpreter on the command line
@@ -279,7 +279,6 @@ release says it is closed:
   `git credential fill`, `kubectl config view --raw` and the like).
 - A recursive read aimed directly at a credential folder (the ssh folder,
   docker's folder, the GitHub CLI's folder).
-- A hard link to a protected file is not always read as that file.
 - Command lines that go through a shell start file, through a `sudo` form the
   guard does not read (a program given by a command's output, a shell fed by
   its input), through `su` or `pkexec`, or through a word that is only put
