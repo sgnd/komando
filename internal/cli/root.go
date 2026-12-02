@@ -177,13 +177,15 @@ func execute(cl *call, ctx context.Context, args []string) int {
 // cancelled, and nothing was changed unless the command already saved
 // something before the question.
 func cancelled(cl *call, oe *out.Error) {
-	if !cl.sess.PersonSaidNo() || oe.Exit != out.ExitPolicy {
-		return
+	if !cl.sess.PersonSaidNo() || oe.Exit != out.ExitPolicy || oe.Cancelled() {
+		return // the first call worded it: the audit row written since is not "before the question"
 	}
 	oe.Message = "cancelled: " + oe.Message + "; nothing was changed"
 	oe.Hint = "run it again to be asked again"
 	if cl.wroteBefore() {
 		oe.Message = strings.TrimSuffix(oe.Message, "; nothing was changed") + "; what this command saved before the question stays"
+		// text mode: the person's own choice, never "run it again in a terminal"
+		oe.Cancel(strings.TrimSuffix(cancelledText(cl), ".") + "; what komando saved before the question stays.")
 		return
 	}
 	oe.Cancel(cancelledText(cl)) // text mode: the person's own choice, not an error

@@ -66,6 +66,9 @@ func (e *Error) PlainHint() *Error { e.sayHint = ""; return e }
 // msg alone, without "Stopped:", a hint or the code.
 func (e *Error) Cancel(msg string) *Error { e.say, e.cancelled = msg, true; return e }
 
+// Cancelled says whether Cancel marked e.
+func (e *Error) Cancelled() bool { return e.cancelled }
+
 // TextMessage and TextHint are what text mode prints.
 func (e *Error) TextMessage() string {
 	if e.say != "" {
