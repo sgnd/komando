@@ -30,11 +30,11 @@ The words used in these docs, in plain language. [All docs](README.md)
 | Object storage | A service that stores files as objects in buckets, reached over the internet: S3, MinIO, R2. |
 | Pod | The smallest unit Kubernetes runs: one or more containers together. |
 | Protected | A server, conn or VPN marked with `--protected`, for production. Before a change there, komando asks you; an AI agent or a script needs `--yes`, which a person approves. See [Safety](safety.md). |
-| Recipe | A ready-made or saved command, run with `komando snippet exec NAME TARGET`. |
 | Secret | A password, token or key kept in komando's encrypted vault, referred to as `credential:NAME`. |
 | Selector / target | What a command works on: a name, a group (`@web`), a tag (`tag:prod`), a glob (`web-*`), or `all`. See [Targets](targets.md). |
 | Server | A computer (often in the cloud) that runs your apps. |
 | Service | A background program, such as nginx, managed by systemd (or by Windows). Read with `komando snippet exec svc-status`, changed with `systemctl` through `komando host ssh exec`. |
+| Snippet | A ready-made or saved command, run with `komando snippet exec NAME TARGET`. |
 | SSH | The secure way to log in to and control a Linux server remotely. |
 | SSH key | A pair of files that proves who you are; safer than a password. |
 | sudo | Running a command as the administrator (root). |

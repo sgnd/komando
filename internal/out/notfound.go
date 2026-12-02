@@ -35,12 +35,14 @@ func KindWord(kind string) string {
 		return "VPN"
 	case "key":
 		return "SSH key"
+	case "recipe":
+		return "snippet"
 	}
 	return kind
 }
 
 // listCommands are the list commands of the kinds not listed by `<kind> list`.
-// A saved recipe is a snippet to a person; a server is listed by the provider
+// A saved snippet is listed by `snippet list`; a server is listed by the provider
 // groups, so the plain `komando list` shows all.
 var listCommands = map[string]string{"key": "credential key list", "secret": "credential list", "recipe": "snippet list",
 	"host": "list", "tunnel": "host ssh tunnel list"}

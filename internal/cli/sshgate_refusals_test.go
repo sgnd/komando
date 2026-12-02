@@ -68,9 +68,9 @@ func TestSSHGateRefusals(t *testing.T) {
 			key        gateKey
 			code, says string
 		}{
-			{"a recipe not marked read-only is refused for a read key, also when it reads", "snippet exec plain-df web", netReadKey, "SSH_GATE_READ_ONLY", "the recipe plain-df is not marked read-only"},
+			{"a recipe not marked read-only is refused for a read key, also when it reads", "snippet exec plain-df web", netReadKey, "SSH_GATE_READ_ONLY", "the snippet plain-df is not marked read-only"},
 			{"a read-only recipe that reads runs", "snippet exec ro-df web", netReadKey, "", ""},
-			{"a read-only recipe whose command writes is refused", "snippet exec ro-rm web", netReadKey, "SSH_GATE_READ_ONLY", "the recipe's command may write"},
+			{"a read-only recipe whose command writes is refused", "snippet exec ro-rm web", netReadKey, "SSH_GATE_READ_ONLY", "the snippet's command may write"},
 			{"a recipe that does not exist is left to the run, which finds none", "snippet exec nosuch web", netReadKey, "", ""},
 			// the run refuses a --var the recipe has no blank for before it
 			// connects (checkVars), so the gate leaves that line to it
@@ -137,7 +137,7 @@ func TestSSHGateLockedStore(t *testing.T) {
 	recipeInventory(t)
 	gateStoreLocked(t)
 	words, _ := gateWords("snippet exec ro-df web")
-	if _, _, e := gateCheck(words, netReadKey); e == nil || e.Code != "SSH_GATE_READ_ONLY" || !strings.Contains(e.Message, "the recipes could not be read") {
+	if _, _, e := gateCheck(words, netReadKey); e == nil || e.Code != "SSH_GATE_READ_ONLY" || !strings.Contains(e.Message, "the snippets could not be read") {
 		t.Errorf("a recipe with a store that cannot be read: %+v", e)
 	}
 	if _, _, e := gateCheck([]string{"version"}, fullKey); e != nil {

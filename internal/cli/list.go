@@ -110,7 +110,7 @@ func listCmdKind(only, kind string) *cobra.Command {
 		Use:     "list [TARGET]",
 		Aliases: []string{"ls"},
 		Short:   "List servers, conns and VPNs",
-		Example: "  komando list\n  komando list @prod\n  komando list kind:db",
+		Example: "  komando list\n  komando list @prod\n  komando list kind:database",
 		Args:    cobra.MaximumNArgs(1),
 		RunE: inCall(func(cl *call, cmd *cobra.Command, args []string) error {
 			st, err := loadState()

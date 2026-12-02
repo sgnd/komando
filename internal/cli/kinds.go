@@ -181,7 +181,7 @@ var commandKinds = map[safetyKey]cmdKind{
 	{"snippet", "", "list"}:   reads,
 	{"snippet", "", "show"}:   reads,
 	{"snippet", "", "remove"}: changes,
-	{"snippet", "", "exec"}:   dependsOn("decided by the recipe's command, like exec"),
+	{"snippet", "", "exec"}:   dependsOn("decided by the snippet's command, like exec"),
 
 	{"registry", "", ""}:            reads,
 	{"registry", "", "edit"}:        changes,

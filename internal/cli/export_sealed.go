@@ -325,7 +325,7 @@ func (r exportResult) sealedText() string {
 	for _, c := range []struct {
 		n    int
 		word string
-	}{{r.Hosts, "server"}, {r.Conns, "conn"}, {r.Vpns, "VPN"}, {r.Recipes, "recipe"}} {
+	}{{r.Hosts, "server"}, {r.Conns, "conn"}, {r.Vpns, "VPN"}, {r.Recipes, "snippet"}} {
 		if c.n > 0 {
 			what = append(what, countOf(c.n, c.word))
 		}
