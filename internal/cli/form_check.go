@@ -259,7 +259,8 @@ func screenFlagOf(cmd *cobra.Command, w string) (f *pflag.Flag, value string, ha
 // flag's name, an argument's Use word): the only ones a password could be
 // pasted into, so the only ones the password check reads (confirm read,
 // N10). An address question marked addr in its form is one too.
-var loginFields = []string{"user", "address", "url", "host", "endpoint"}
+// The VPN edit forms' --server, --portal and --proxy-address are addresses too.
+var loginFields = []string{"user", "address", "url", "host", "endpoint", "server", "portal", "proxy-address"}
 
 // loginField says whether the field with this key holds an address or a
 // login.
