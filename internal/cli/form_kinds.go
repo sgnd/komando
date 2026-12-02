@@ -312,7 +312,7 @@ func serverWinRMForm(cl *call) formSpec {
 				}
 				return "Administrator"
 			}},
-		serverWinRMLoginQ(),
+		serverWinRMPasswordQ(),
 		serverWinRMTLSQ(), serverWinRMPortQ(),
 		formProtectQ("server"),
 		serverJumpQ(),

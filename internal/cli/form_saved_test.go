@@ -64,7 +64,7 @@ func TestFormOffersASavedPassword(t *testing.T) {
 		wantWord string // the add's first words
 	}{
 		{serverSSHForm(tcl), "login", formAnswers{"user": "root"}, "host ssh add"},
-		{serverWinRMForm(tcl), "login", formAnswers{"user": "Administrator"}, "host winrm add"},
+		{serverWinRMForm(tcl), "password", formAnswers{"user": "Administrator"}, "host winrm add"},
 		{sqlForm("postgres", "PostgreSQL", "5432"), "password", formAnswers{"user": "app"}, "database postgres add"},
 		{s3Form(tcl), "password", formAnswers{"provider": "aws", "login": "key", "keyid": "AKIAIOSFODNN7EXAMPLE"}, "storage s3 add"},
 	} {
