@@ -18,7 +18,7 @@ import (
 
 // formRunSpec runs the commands the form built for sp, with the spec's own
 // step for what an import returned (protecting a cluster it added).
-func formRunSpec(cl *call, self string, st *store.State, sp formSpec, a formAnswers, cmds [][]string) (int, string, error) {
+func formRunSpec(cl *call, self string, st *store.State, sp formSpec, a formAnswers, cmds [][]string) (int, bool, error) {
 	return formRunAll(cl, self, cmds, func(imported []string) [][]string { return formAfter(st, sp, a, imported) })
 }
 

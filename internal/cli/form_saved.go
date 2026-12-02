@@ -1,7 +1,6 @@
 package cli
 
 import (
-	"net/url"
 	"slices"
 	"strings"
 
@@ -56,7 +55,7 @@ func formSavedPasswords(st *store.State, user string) []savedPassword {
 		}
 		for _, c := range st.Conns {
 			if c.PasswordRef == ref {
-				users, fits = append(users, c.Name), fits && connURLUser(c.URL) == user
+				users, fits = append(users, c.Name), fits && connURLUser(c) == user
 			}
 		}
 		if fits {
@@ -65,15 +64,6 @@ func formSavedPasswords(st *store.State, user string) []savedPassword {
 		}
 	}
 	return out
-}
-
-// connURLUser is the user a service's address logs in as, "" for none.
-func connURLUser(raw string) string {
-	u, err := url.Parse(raw)
-	if err != nil || u.User == nil {
-		return ""
-	}
-	return u.User.Username()
 }
 
 // formSavedRows are the login rows for the saved passwords an entry that
