@@ -144,7 +144,8 @@ means read the changelog first.
 ```bash
 komando schema exec                      # every flag of exec, machine-readable
 komando schema secret.show               # a command by its ID, as the JSON names it
-komando schema                           # also every exit code and error code
+komando schema --compact host            # a line for each command of one group (no group: all of them, about 130 KB)
+komando schema                           # everything, also every exit code and error code (about 600 KB)
 ```
 
 Each command in `komando schema` has a `kind` (`read`, `change` or

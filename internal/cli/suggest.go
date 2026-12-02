@@ -210,8 +210,12 @@ func commandNames(cmd *cobra.Command) []string {
 	return names
 }
 
-// foreignWords are words from other tools people type at komando's top
-// level, and the komando command that does that job (S-5.17).
+// foreignWords is the one table of words a person or an agent types at
+// komando's top level that are no command, and the komando command that
+// does that job (S-5.17): words from other tools (kubectl, apt) and the
+// names of commands komando had before v0.18.0 or never had (upload, db,
+// postgres). A word here is a hint only: it runs nothing, and the answer
+// stays USAGE with exit 2. TestUnknownWordTable walks the table.
 var foreignWords = map[string]string{
 	"get":        "list",
 	"ps":         "host ssh exec SERVER --read-only -- docker ps",
@@ -232,11 +236,41 @@ var foreignWords = map[string]string{
 	"rsync":      "copy --sync",
 	"crontab":    "host ssh exec SERVER -- crontab -l",
 	"aws":        "login aws",
-	"ls":         "list",
 	"rm":         "host ssh remove NAME",
 	"delete":     "host ssh remove NAME",
 	"remove":     "host ssh remove NAME",
 	"del":        "host ssh remove NAME",
+
+	// names komando had before v0.18.0 (the cuts moved their jobs), and
+	// the words of kinds that people and agents type first
+	"upload":   "copy FILE SERVER:PATH",
+	"download": "copy SERVER:PATH FILE",
+	"cp":       "copy SOURCE DESTINATION",
+	"sync":     "copy SOURCE DESTINATION --sync",
+	"fs":       "host ssh exec SERVER --read-only -- cat PATH",
+	"job":      "host ssh exec SERVER -- COMMAND",
+	"shell":    "host ssh shell SERVER",
+	"cron":     "host ssh exec SERVER --read-only -- crontab -l",
+	"user":     "host ssh exec SERVER --read-only -- getent passwd",
+	"net":      "host ssh exec SERVER --read-only -- ss -tln",
+	"reboot":   "host ssh exec SERVER -- systemctl reboot",
+	"svc":      "snippet exec svc-status TARGET --var unit=NAME",
+	"pkg":      "snippet exec pkg-security TARGET",
+	"logs":     "snippet exec logs TARGET --var unit=NAME",
+	"facts":    "snippet exec facts TARGET",
+	"recipe":   "snippet",
+	"rename":   "host ssh rename OLD NEW",
+	"secret":   "credential",
+	"key":      "credential key",
+	"conn":     "list",
+	"db":       "database KIND query NAME",
+	"postgres": "database postgres query NAME",
+	"k8s":      "cluster kubernetes raw NAME -- ...",
+	"swarm":    "cluster swarm raw NAME -- ...",
+	"s3":       "storage s3 object list NAME",
+	"sftp":     "storage sftp object list NAME",
+	"kafka":    "queue kafka topic list NAME",
+	"rabbitmq": "queue rabbitmq topic list NAME",
 }
 
 // foreignCommand is the komando command for a foreign word at the top
@@ -269,6 +303,36 @@ func foreignCommand(root *cobra.Command, word string, rest []string) (string, bo
 	return cmd, true
 }
 
+// providerPath is the command of a type's provider that a word left out:
+// `komando redis raw` reads redis as the type (an alias of cache), and raw
+// is a command of cache redis. It is the path when the typed word before
+// word names one provider that has the command, or when only one provider
+// of cmd has it; "" when no provider has it or it is not clear which.
+func providerPath(cl *call, cmd *cobra.Command, word string) string {
+	var have []*cobra.Command
+	for _, p := range cmd.Commands() {
+		if !p.IsAvailableCommand() || !p.HasSubCommands() {
+			continue
+		}
+		for _, c := range p.Commands() {
+			if c.IsAvailableCommand() && c.Name() == word {
+				have = append(have, p)
+			}
+		}
+	}
+	if i := slices.Index(cl.args, word); i > 1 {
+		for _, p := range have {
+			if cl.args[i-1] == p.Name() {
+				return strings.TrimPrefix(p.CommandPath(), "komando ") + " " + word
+			}
+		}
+	}
+	if len(have) == 1 {
+		return strings.TrimPrefix(have[0].CommandPath(), "komando ") + " " + word
+	}
+	return ""
+}
+
 // unknownCommandErr is the usage error for a word that names no command
 // of cmd (S-5.17): a foreign word's komando command first, then the
 // nearest names; the hint names a command only when there is exactly one.
@@ -276,6 +340,12 @@ func unknownCommandErr(cl *call, cmd *cobra.Command, word string, rest []string)
 	e := out.Usage("unknown command %q", word)
 	if cmd.HasParent() {
 		e = out.Usage("unknown command %q for %q", word, cmd.CommandPath())
+		if path := providerPath(cl, cmd, word); path != "" {
+			e.Message += "; komando does this with `komando " + path + "`"
+			e.Suggestion = path
+			e.Hint = "run `komando " + path + "` instead"
+			return e
+		}
 	} else if fc, ok := foreignCommand(cmd, word, rest); ok {
 		e.Message += "; komando does this with `komando " + fc + "`"
 		e.Suggestion = fc

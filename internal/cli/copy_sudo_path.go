@@ -144,7 +144,7 @@ func unsafeFolder(p, stderr string) error {
 		}
 	}
 	return out.Errf(out.ExitConflict, "SHARED_FOLDER_CONFLICT",
-		"write it as "+as+" instead, for example `komando host ssh exec TARGET --sudo-user "+user+" --stdin-file FILE -- sh -c 'cat > \"$0\"' "+sshx.Q(p)+"`",
+		"write it as "+as+" instead, for example `komando host ssh exec TARGET --sudo-user "+user+" --stdin-file FILE -c "+sshx.Q("cat > "+sshx.Q(p))+"`",
 		"%s can be changed by %s, not only by root and the SSH user: as root, komando does not write %s there (that user could swap it for a link while root writes)", dir, by, pathLine(p))
 }
 

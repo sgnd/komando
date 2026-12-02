@@ -404,6 +404,8 @@ var schemaEnv = map[string]string{
 	"KOMANDO_ACTOR":      "name recorded in the audit log (for example claude-agent)",
 	"KOMANDO_VAULT_PASS": "vault passphrase (optional; otherwise the key is in the OS keychain, or store.key where there is none; komando config vault passphrase sets or changes it)",
 	"KOMANDO_KEYCHAIN":   "off: komando uses no keychain, and a new vault keeps its key in store.key (CI, containers)",
+	"KOMANDO_AGENT":      "any value: the caller is an AI agent, for an agent komando does not know by its own variables",
+	"KOMANDO_NO_DIALOG":  "any value: never show the approval window, as over SSH; an agent's --yes, --allow-dangerous and --reveal are then refused",
 }
 
 // schema.
@@ -523,7 +525,7 @@ func schemaCmd(root *cobra.Command) *cobra.Command {
 			if len(args) > 0 {
 				found := schemaFind(root, args)
 				if found == nil {
-					return out.Errf(out.ExitNotFound, "COMMAND_NOT_FOUND", "run `komando schema --compact` to see every command",
+					return out.Errf(out.ExitNotFound, "COMMAND_NOT_FOUND", "run `komando --help` for the groups, or `komando schema --compact GROUP` for the commands of one group",
 						"no command %q", strings.Join(args, " "))
 				}
 				start = found
@@ -547,7 +549,7 @@ func schemaCmd(root *cobra.Command) *cobra.Command {
 			}
 			walk(start)
 			if len(cmds) == 0 { // help, completion and hidden commands are left out on purpose
-				return out.Errf(out.ExitNotFound, "COMMAND_NOT_FOUND", "run `komando schema --compact` to see every command",
+				return out.Errf(out.ExitNotFound, "COMMAND_NOT_FOUND", "run `komando --help` for the groups, or `komando schema --compact GROUP` for the commands of one group",
 					"no command %q", strings.Join(args, " "))
 			}
 			var globals []flagSchema

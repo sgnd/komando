@@ -16,8 +16,12 @@ komando host ssh exec web1 -- uptime
 Typed alone at your terminal, `komando host ssh exec` asks for the server (from your
 list), then the command.
 
-Everything after `--` is the command. It runs through the server's login
-shell, on all picked servers in parallel. komando's own flags go before `--`: `exec web1 -- uptime --dry-run`
+Everything after `--` is the command: komando joins the words with single
+spaces into one line, as `ssh` does, and the server's login shell reads that
+line, on all picked servers in parallel. The quotes you typed are gone, so
+`-- echo 'a   b' 'c;d'` runs `echo a b c` and then `d`: give a command with
+quotes, spaces inside one argument, `;`, `|` or `$` as one string with `-c`
+(`-c "echo 'a   b' 'c;d'"`). komando's own flags go before `--`: `exec web1 -- uptime --dry-run`
 is refused, because `--dry-run` there would be part of the command and the
 command would really run. When the command on the server takes such a flag
 itself (`apt-get upgrade --dry-run`), give it as one string with `-c`.
@@ -31,6 +35,7 @@ another program: `cluster kubernetes exec`, `cluster kubernetes shell`, `cluster
 komando host ssh exec @web -P 20 -- 'df -h / | tail -1'           # up to 20 servers at once
 komando host ssh exec tag:prod --sudo -- systemctl is-active nginx
 komando host ssh exec db1 --read-only -- 'df -h /var/lib/postgresql'   # SQL itself: komando database postgres query
+komando host ssh exec web1 -c "grep -c -F -x 'a b' /tmp/list.txt"       # quotes inside: one string with -c
 ```
 
 | Flag | What it does |

@@ -54,7 +54,11 @@ not know? Set `KOMANDO_AGENT=1`.
 2. **Dry-run every change first.** A dry run is never stopped: on a
    protected target or a destructive command it still shows the plan, and
    `meta.would_be_blocked` names the stop the real run would hit, so you can
-   show the human what you will ask for. (One exception: with
+   show the human what you will ask for. It names most stops, not all:
+   `--ask-password` shows `SECRET_DESTINATION` where the real run stops with
+   `NEEDS_PERSON`, and a dry run with `--allow-dangerous` shows no stop.
+   Leave approval flags out of a dry run, and read the real run's
+   `error.code`. (One exception: with
    `KOMANDO_HOME` set to another folder every command stops, a dry run
    too, and no flag clears it.) Declare read-only shell commands
    with `komando host ssh exec TARGET --read-only -- 'COMMAND'`. `database KIND query`,
@@ -64,7 +68,10 @@ not know? Set `KOMANDO_AGENT=1`.
    `cluster kubernetes exec`,
    `cluster kubernetes shell`, `cluster kubernetes raw`, `cache redis raw`) takes them only after `--`, and
    komando's own flags go before it. Without `--` it stops with `USAGE`
-   and runs nothing.
+   and runs nothing. `host ssh exec` joins the words with single spaces and
+   the server's shell reads the line again, so quotes are gone
+   (`-- echo 'a b'` runs `echo a b`): give a command that has quotes, spaces
+   inside one argument, `;`, `|` or `$` as one string, `-c "COMMAND"`.
 3. **Use the command made for the job.**
    - Files: read with `komando host ssh exec TARGET --read-only -- cat PATH`,
      put a whole file with `komando copy LOCAL TARGET:PATH`, and change a line
@@ -88,8 +95,11 @@ not know? Set `KOMANDO_AGENT=1`.
      Restart a server only through `host ssh exec` (`-- systemctl reboot`): the
      power rule stops it with `POLICY_BLOCKED`, so it needs the human.
    - Patches: `komando snippet exec pkg-security TARGET` lists the security
-     updates and the server's state; install them one server at a time
-     through `host ssh exec`. Never reboot: tell the human.
+     updates in the package index as it is, and the server's state; when its
+     `index_age` is `never` or old, the list may be short: refresh the index
+     with `pkg-security-refresh` first (a change: a protected server needs the
+     human's yes). Install the updates one server at a time through
+     `host ssh exec`. Never reboot: tell the human.
    - Docker disk space: `komando snippet exec docker-prune-preview TARGET` first;
      it lists what would be removed and how much space that frees.
    - Your list in bulk: `komando host ssh edit TARGET --sudo-credential NAME`
@@ -135,11 +145,19 @@ not know? Set `KOMANDO_AGENT=1`.
    `komando test`. If that gives `NEEDS_PERSON` (no screen, or a first
    connection) or `DECLINED` (they cancelled), do not retry: ask them to
    run `komando test SERVER` (for a conn: the command itself) in their
-   own terminal. Adding one, or changing where it goes (address, `--via`,
-   a jump host or VPN on its way), is theirs too: `NEEDS_PERSON`.
+   own terminal. Adding such a server or conn, or changing where it goes
+   (address, `--via`, a jump host or VPN on its way), is theirs too:
+   `NEEDS_PERSON`.
 8. **Secrets stay hidden from you.**
    - Passwords, keys and tokens in any output show as `[hidden]` or
-     `[credential:NAME]`. That is expected; do not work around it.
+     `[credential:NAME]`. That is a best effort, not a wall: komando hides
+     a stored value as it is written, also base64 or URL encoded, and a
+     value that also sits on a server or in a table you can read may come
+     back in another form. What keeps a value from you is that it is not on
+     the servers you work on, that the columns with personal data are
+     named in `mask_columns`, and that the database user has no right to
+     read what you must not. Do not work around the hiding; if you see a
+     secret, tell the human.
    - You cannot change a line whose value is hidden: text that still holds
      `[hidden]` is never written (`HIDDEN_VALUE`) by `copy`, or by `exec` with
      `--script` or `--stdin-file`; `exec` does not read the words after `--`,
@@ -149,9 +167,13 @@ not know? Set `KOMANDO_AGENT=1`.
      `komando credential run --env K=credential:NAME -- COMMAND` on this computer,
      a password reference on a new or moved server, conn or VPN) stops with
      `SECRET_DESTINATION`: tell the human which secret goes where, and when
-     they agree, re-run with `--yes`.
+     they agree, re-run with `--yes`. A server added or moved with a key
+     (or with no stored login, which uses the human's ssh-agent keys) is not
+     stopped: komando signs with the key here and sends none. Add or move one
+     only when the human asked, and name it in your summary.
    - On protected targets, personal data (emails, phone numbers, cards,
-     IBANs, columns the human named) shows as `[hidden: KIND]`. Work with
+     IBANs, columns the human named) shows as `[hidden: KIND]`, also a
+     best effort. Work with
      ids and counts, never write it back, and ask the human if a task needs
      a real value.
    - `credential password show --reveal` and `credential key show --reveal` are for people only
@@ -182,8 +204,10 @@ not know? Set `KOMANDO_AGENT=1`.
 
 ## Reading the output
 
-When piped, every command prints one JSON object: branch on `ok`,
+When piped, every command prints one JSON envelope: branch on `ok`,
 `error.code` and the exit code (0 ok, 1 error, 2 usage, 3 not found,
 4 connect/auth, 5 remote failure, 6 needs the human, 7 timeout,
-8 precondition failed).
+8 precondition failed). A run in a session (rule 4) first prints a line
+`{"host":...,"session":...}`: the envelope is the last line, and the run's
+stderr is merged into its stdout.
 Targets the command could not use are listed in `meta.skipped`.
