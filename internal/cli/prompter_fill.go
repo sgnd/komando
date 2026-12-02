@@ -130,7 +130,7 @@ func promptFill(cl *call, args []string) ([]string, error) {
 	if v, ok := f.a["arg1"]; ok && len(cl.fillSeen.args) < 2 { // rename's NEW, asked
 		cl.fillSeen.args = []string{cl.fillSeen.first, v}
 	}
-	fmt.Fprintln(promptW(cl), "$ komando "+out.MaskSecrets(pickCommandLine(filled)))
+	fmt.Fprintln(promptW(cl), "$ komando "+out.MaskSecrets(pickCommandLine(out.MaskWords(filled))))
 	if err := f.confirm(filled); err != nil {
 		return nil, err
 	}
@@ -470,7 +470,7 @@ func (f *fill) confirm(filled []string) error {
 			return promptNo()
 		}
 		dry := formDry([][]string{filled})
-		fmt.Fprintln(promptW(f.cl), "$ komando "+out.MaskSecrets(pickCommandLine(dry)))
+		fmt.Fprintln(promptW(f.cl), "$ komando "+out.MaskSecrets(pickCommandLine(out.MaskWords(dry))))
 		if self, err := os.Executable(); err == nil {
 			_, _ = pickRunOne(f.cl, self, dry)
 		}

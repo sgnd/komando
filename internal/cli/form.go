@@ -669,9 +669,10 @@ func screenLineProblem(cl *call, f *fill, a formAnswers, words []string, whole b
 }
 
 // screenShown is a line as the review shows it and komando prints it:
-// quoted as a person would type it, the home folder as ~, secrets masked.
+// quoted as a person would type it, the home folder as ~, secrets masked
+// in each word before it is quoted (out.MaskWords).
 func screenShown(words []string) string {
-	return out.MaskSecrets(pickCommandLineHome(words))
+	return out.MaskSecrets(pickCommandLineHome(out.MaskWords(words)))
 }
 
 // leafOf is the capability leaf of the command f fills.

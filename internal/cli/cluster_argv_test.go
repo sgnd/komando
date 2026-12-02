@@ -2,6 +2,7 @@ package cli
 
 import (
 	"bytes"
+	"fmt"
 	"math/rand/v2"
 	"net/url"
 	"os/exec"
@@ -193,6 +194,14 @@ func TestClusterExecDryRunShowsTheArgv(t *testing.T) {
 		t.Fatalf("%+v", e)
 	}
 	if got := d["would_run"]; got != "exec pod-a -- grep -c 'a b' /app/notes.txt" {
+		t.Errorf("would_run = %q", got)
+	}
+	// masked word by word: a password is hidden, the command stays
+	d, e = cliRun(t, "--dry-run", "cluster", "kubernetes", "exec", "prod", "pod-a", "--", "sh", "-c", "PGPASSWORD=x; rm -rf /data")
+	if e != nil && d == nil {
+		t.Fatalf("%+v", e)
+	}
+	if got := fmt.Sprint(d["would_run"]); !strings.Contains(got, "PGPASSWORD=[hidden]; rm -rf /data") {
 		t.Errorf("would_run = %q", got)
 	}
 }

@@ -52,8 +52,9 @@ interactive shell use ` + "`komando cluster kubernetes shell NAME POD`" + `.`,
 			if t.host != nil {
 				return out.Usage("on Swarm, run it in the container with `komando host ssh exec NODE -- docker exec -i CONTAINER ...` on the node that runs the task (`komando cluster swarm raw NAME -- service ps NAME` shows it)")
 			}
-			// the policy reads the words the pod gets (argvLine)
-			inner := argvLine(args[2:])
+			// the policy reads the words the pod gets (argvLine); the dry run
+			// and the audit show them with each word masked first
+			inner, shown := argvLine(args[2:]), argvLine(out.MaskWords(args[2:]))
 			if err := Guard(cl, st, nil, inner, false); err != nil {
 				return err
 			}
@@ -69,7 +70,7 @@ interactive shell use ` + "`komando cluster kubernetes shell NAME POD`" + `.`,
 					return err
 				}
 				cl.out.Print("cluster.exec", map[string]any{"conn": t.conn.Name, "pod": args[1], "container": container,
-					"command": args[2:], "would_run": "exec " + args[1] + " -- " + inner}, nil)
+					"command": args[2:], "would_run": "exec " + args[1] + " -- " + shown}, nil)
 				return nil
 			}
 			k, done, err := kubeClient(cl, cmd.Context(), st, t.conn)
@@ -101,7 +102,7 @@ interactive shell use ` + "`komando cluster kubernetes shell NAME POD`" + `.`,
 				return kubeErr(err)
 			}
 			if risk > driver.RiskRead {
-				audit(cl, st, "cluster.exec", nil, inner, code == 0, map[string]any{"conns": []string{t.conn.Name}, "pod": pod, "risk": risk.String()})
+				audit(cl, st, "cluster.exec", nil, shown, code == 0, map[string]any{"conns": []string{t.conn.Name}, "pod": pod, "risk": risk.String()})
 			}
 			fail := kubectlFailure(code, stderr.String())
 			if cl.out.Format == "text" {

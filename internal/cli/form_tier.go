@@ -201,9 +201,10 @@ func screenRemoteRun(words []string) string {
 	if c == nil || i < 0 || i == len(words)-1 || len(pos) == 0 || c.Name() != "exec" && c.Name() != "raw" {
 		return ""
 	}
-	run := strings.Join(words[i+1:], " ")
+	masked := out.MaskWords(words[i+1:]) // each word masked before it is quoted
+	run := strings.Join(masked, " ")
 	if strings.Contains(" "+c.CommandPath()+" ", " cluster ") {
-		run = argvLine(words[i+1:]) // a pod's or a cluster's command runs as these words
+		run = argvLine(masked) // a pod's or a cluster's command runs as these words
 	}
 	return "This runs `" + out.MaskSecrets(term.CleanText(run)) + "` on " + pos[0] + "; komando cannot tell whether that changes something."
 }

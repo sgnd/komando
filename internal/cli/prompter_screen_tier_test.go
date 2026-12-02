@@ -57,6 +57,9 @@ func TestScreenRemoteRunShowsTheWordsAsTheyRun(t *testing.T) {
 		{[]string{"cluster", "kubernetes", "exec", "prod", "pod-a", "--", "sh", "-c", "rm /app/x"}, "This runs `sh -c 'rm /app/x'` on prod", ""},
 		{[]string{"cluster", "kubernetes", "raw", "prod", "--", "label", "pod", "pod-a", "note=a b"}, "This runs `label pod pod-a 'note=a b'` on prod", ""},
 		{[]string{"cluster", "kubernetes", "exec", "prod", "pod-a", "--", "mysql", "--password=pa ss"}, "`mysql '--password=[hidden]'`", "ss'"},
+		{[]string{"cluster", "kubernetes", "exec", "prod", "pod-a", "--", "sh", "-c", "PGPASSWORD=x; rm -rf /data"}, "PGPASSWORD=[hidden]; rm -rf /data", "x;"},
+		{[]string{"cluster", "kubernetes", "exec", "prod", "pod-a", "--", "sh", "-c", "PGPASSWORD='s3cret' psql"}, "[hidden]", "s3cret"},
+		{[]string{"host", "ssh", "exec", "web1", "--", "mysql", "--password=pa ss"}, "`mysql --password=[hidden]`", " ss"},
 	} {
 		if got := screenRemoteRun(c.words); !strings.Contains(got, c.want) || c.deny != "" && strings.Contains(got, c.deny) {
 			t.Errorf("%q: %q, want %q and no %q", c.words, got, c.want, c.deny)
@@ -64,10 +67,22 @@ func TestScreenRemoteRunShowsTheWordsAsTheyRun(t *testing.T) {
 	}
 }
 
-// The protected question masks a password in a word the line quotes whole.
-func TestProtectedQuestionMasksAQuotedWord(t *testing.T) {
-	line := out.MaskSecrets(commandLineOf([]string{"host", "ssh", "exec", "web1", "--", "mysql", "--password=pa ss"}))
-	if want := "komando host ssh exec web1 -- mysql '--password=[hidden]'"; line != want {
-		t.Errorf("the protected question shows %q, want %q", line, want)
+// The protected question and the menu's line mask each word before they
+// quote it: a password is hidden, and the command a word holds stays.
+func TestShownLinesMaskEachWord(t *testing.T) {
+	for _, c := range []struct {
+		words      []string
+		want, deny string
+	}{
+		{[]string{"host", "ssh", "exec", "web1", "--", "mysql", "--password=pa ss"}, "mysql '--password=[hidden]'", "ss'"},
+		{[]string{"host", "ssh", "exec", "web1", "--", "PGPASSWORD=x; rm -rf /data"}, "PGPASSWORD=[hidden]; rm -rf /data", "x;"},
+		{[]string{"host", "ssh", "exec", "web1", "--", "PGPASSWORD='s3cret' psql"}, "[hidden]", "s3cret"},
+	} {
+		for name, got := range map[string]string{"protected question": protectedLine(c.words), "menu line": screenShown(c.words)} {
+			if !strings.Contains(got, c.want) || strings.Contains(got, c.deny) {
+				t.Errorf("%s of %q: %q, want %q and no %q", name, c.words, got, c.want, c.deny)
+			}
+		}
 	}
+	_ = out.Hidden
 }

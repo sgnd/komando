@@ -55,5 +55,11 @@ func confirmProtected(cl *call, names []string) bool {
 	cl.askedAbout = names
 	// exactly what will run, masked as the review masks it, and why it asks
 	it := map[bool]string{true: "it", false: "them"}[len(names) == 1]
-	return confirmYes(cl, fmt.Sprintf("%s (protected): about to run `%s`, which can change %s. Continue?", strings.Join(names, ", "), out.MaskSecrets(commandLine(cl)), it))
+	return confirmYes(cl, fmt.Sprintf("%s (protected): about to run `%s`, which can change %s. Continue?", strings.Join(names, ", "), protectedLine(cl.args[1:]), it))
+}
+
+// protectedLine is the command line the protected question shows, each
+// word masked before it is quoted (out.MaskWords).
+func protectedLine(args []string) string {
+	return out.MaskSecrets(commandLineOf(out.MaskWords(args)))
 }
