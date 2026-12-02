@@ -115,17 +115,14 @@ uses for a noun (S-2.3) always resolves as that noun.
 
 | Noun | What it is | Aliases |
 |---|---|---|
-| `host` | a server (help text says "server") | hosts, server, servers |
-| `vpn` | a VPN komando connects for you | vpns |
+| `host` | a server (help text says "server"); its providers are `ssh` and `winrm` | hosts, server, servers |
+| `vpn` | a VPN komando connects for you; one path per kind (`vpn wireguard`) | vpns |
 | `group` | a named set of servers and conns | groups |
-| `secret` | a value in komando's vault | secrets |
-| `key` | an SSH key komando knows | keys |
+| `credential` | a saved password, token, SSH key or server CA, kept in komando's vault | |
 | `snippet` | a ready-made or saved command | snippets |
 | `policy` | your own block rules | policies |
-| `tunnel` | a port forward komando keeps running | tunnels, pf |
 | `config` | komando settings | |
-| `db` | databases | dbs, database, databases, sql |
-| `cache`, `queue`, `storage`, `cluster`, `registry` | conn families | caches, queues, clusters, registries, plus product aliases (redis, kafka, s3, k8s) |
+| `database`, `cache`, `queue`, `storage`, `cluster`, `registry` | conn families: each holds providers (`database postgres`, `cache redis`) | databases, caches, queues, clusters, registries |
 
 **S-2.2** A noun is a category in human words. Product names are aliases.
 
@@ -133,78 +130,72 @@ uses for a noun (S-2.3) always resolves as that noun.
 target (first mention: "conn (database, cache, queue, storage, cluster or
 registry)"), the family word when the family is known ("database").
 "service" means only a systemd unit or a Kubernetes/Swarm Service. "resource"
-is not used. [schema: no Short or Long outside `svc` and `cluster` contains
-"service" meaning a conn; no Short contains "resource"]
+is not used. [schema: no Short or Long contains "service" meaning a conn; no
+Short contains "resource"]
 
 ## 3. Verbs
 
-**S-3.1** A verb has one meaning. The table is the full list; a new verb
-needs a row here first. [schema: every leaf verb is in this table or in the
-tool-word list S-3.3]
+**S-3.1** A verb has one meaning. The table below is the full list and
+it is `internal/capability/verbs.go`: a new verb needs a row there first,
+and then here. The verbs of every leaf in `komando schema` are in the
+table or in the tool-word list S-3.3. [schema: every leaf verb is in this
+table or in S-3.3; code: `TestStandardVerbTableIsVerbsGo` fails when the
+rows here and in `verbs.go` differ in verb, class or meaning]
 
-### Inventory verbs (things in komando's own list)
-
-| Verb | Meaning | Aliases | Follows |
-|---|---|---|---|
-| `list` | list items | ls | gh, gcloud, az, helm |
-| `show` | everything about one item | (get on secret, config) | gh repo view, flyctl status |
-| `add` | put an existing thing into komando, or into a group | | gh, git remote add |
-| `edit` | change some fields of an item | | gh repo edit |
-| `rename` | rename an item and every reference to it | mv | git branch -m |
-| `rm` | take an item out of komando (the real thing is not touched) | remove, delete, del | git rm, docker rm |
-| `test` | can komando reach it and log in | ping | ansible ping |
-| `check` | compare against a rule, change nothing | | terraform validate |
-
-### Verbs inside a target
-
-| Verb | Meaning | Aliases | Follows |
-|---|---|---|---|
-| `list` | what is in it | ls | kubectl get, aws s3 ls |
-| `describe` | everything about one object | | kubectl describe |
-| `get` | the raw value of one item | | kubectl get, redis GET |
-| `info` | a summary of the target: version, role, size | | redis INFO, docker info |
-| `status` | state of something that runs (unit, rollout, release, VPN session) | | systemctl status |
-| `logs`, `history`, `events` | what happened | | kubectl logs/events, helm history |
-| `create` | make a new thing on the target | | kubectl create, gh |
-| `set` | write one value | | redis SET, gh secret set |
-| `rm` | delete a thing on the target (needs `--allow-dangerous`) | remove, delete, del | kubectl delete |
-| `start`, `stop`, `restart`, `reload`, `enable`, `disable` | change the run state of an existing thing (a service, a VPN session) | | systemctl, docker, wg-quick, tailscale |
-| `kill` | signal something running now | | kill, docker kill |
-| `wait` | wait until it ends | | kubectl wait |
-| `purge` | empty it but keep it | | rabbitmqctl purge_queue |
-| `prune` | delete old things by a rule | | docker prune |
-
-### Running, files, sessions, rights
-
-| Verb | Meaning | Follows |
+| Verb | Class | Meaning |
 |---|---|---|
-| `exec` | a shell command on servers (`host ssh exec`) | docker exec, kubectl exec |
-| `run` | the area's own raw command (`cache redis raw`, `cluster kubernetes raw`) or a saved recipe | redis-cli, kubectl |
-| `query` | SQL or MongoDB | psql -c |
-| `shell` | an interactive session, person only (`host ssh shell`) | |
-| `copy` | files between this computer, servers and file storage; `--sync` sends only what changed | cp, scp, rsync, aws s3 cp |
-| `backup`, `restore` | back up and load | pg_dump |
-| `up`, `down` | a VPN session | wg-quick, tailscale |
-| `login`, `logout` | a kept login | gh auth, docker login |
-| `install`, `uninstall` | put files in, take them out | helm, apt |
-| `update` | refresh an index; komando itself at top level | apt update |
-| `upgrade` | install newer packages | apt upgrade, dnf upgrade --security |
-| `grant`, `revoke`, `deploy`, `gen`, `trust`, `lock`, `unlock`, `passwd` | rights and keys | GRANT, ssh-keygen, passwd |
+| `add` | inventory | give komando a thing that exists outside it |
+| `create` | inventory | komando or the target makes a new thing |
+| `edit` | inventory | change saved details |
+| `list` | inventory | the contents of the level you are at |
+| `show` | inventory | everything about one thing |
+| `rename` | inventory | rename and fix every reference |
+| `remove` | inventory | take out of komando's list; the real thing is untouched |
+| `delete` | target | destroy inside the target |
+| `test` | check | can komando reach it and log in |
+| `check` | check | compare against a rule, change nothing |
+| `exec` | run | run on a target |
+| `run` | run | run on this computer |
+| `raw` | run | the target's own command language |
+| `query` | run | SQL or a MongoDB query |
+| `shell` | run | an interactive session, person only |
+| `backup` | data | save a whole database to a file |
+| `restore` | data | load a saved database back |
+| `read` | target | print an object's content |
+| `move` | target | move or rename inside the target |
+| `link` | target | a time-limited link |
+| `copy` | data | copy bytes or an image |
+| `prune` | target | delete old things by a rule |
+| `info` | target | a summary of the target |
+| `start` | life | begin something that keeps running |
+| `stop` | life | end something that keeps running |
+| `status` | life | state of something that runs |
+| `install` | setup | put files on a place |
+| `uninstall` | setup | take files off a place |
+| `trust` | setup | pin a server's host key |
+| `discover` | inventory | find what an account holds and add it to the list |
+| `get` | settings | one setting |
+| `set` | settings | one setting |
+| `export` | data | komando's own file out |
+| `import` | data | bring in a komando file, or the files of other tools |
+| `update` | about | komando itself |
+| `version` | about | komando itself |
+| `schema` | about | komando itself |
+| `doctor` | about | komando itself |
 
-**S-3.2** Pairs that must stay pairs: add/rm (inventory), create/rm (on a
-target), start/stop, up/down, login/logout, grant/revoke, lock/unlock,
-install/uninstall, enable/disable. [schema: for each noun with one half, the
-other half exists or is listed as an exception]
+The glossary ([glossary.md](../features/glossary.md)) says what a verb
+works on. Plain synonyms are hidden aliases (S-1.7): `ls` for `list`, `mv`
+for `rename`, `ping` for `test`.
 
-**S-3.3** Tool words. A verb used only in one area, named after that area's
-own tool, is allowed when this list names it:
-`registry oci image show/copy` (crane, skopeo),
-`queue PROVIDER message list/message create/consumer show/consumer list`,
-`storage mkdir/mv/chmod`,
-`cluster kubernetes tunnel start`,
-`credential key create/install`, `host ssh trust`, `ssh-gate line`,
-`audit check`, `config approval-code`, `config vault keychain/passphrase`.
-[schema: allow-list]
+**S-3.2** Pairs that must stay pairs: `add` or `create` with `remove`
+(a group of commands that has one half has the other), `start` with `stop`,
+`install` with `uninstall`, and `login` with `logout`. [schema: for each
+noun with one half, the other half exists or is listed as an exception]
+
+**S-3.3** Tool words. A leaf name that is not in the table of S-3.1 is
+allowed only in this list: `config approval-code`, `config vault keychain`,
+`config vault passphrase` and `ssh-gate line`. [schema: allow-list; the
+config words are `configWords` in `verbs.go`]
 
 **S-3.4** Every provider has the verbs `add list show test edit rename remove`
 (`database postgres`, `cache redis`). `remove` takes the item out of komando and
@@ -451,7 +442,9 @@ names no sibling command unless it names all of them]
 line: `Same as komando snippet exec svc-status TARGET.` [schema]
 
 **S-6.4** Person-only commands end their Short with `(person only)`,
-generated from the same table that produces NEEDS_PERSON. [schema]
+generated from the same table that produces NEEDS_PERSON. A command that a
+person or a script may run but an AI agent may not (its person row holds
+"when an AI agent runs it") ends its Short with `(not for agents)`. [schema]
 
 **S-6.5 Long**, in this order: (1) what it does and what it returns (the
 main data fields); (2) a generated `Safety:` line (S-7.7); (3) notes on
@@ -682,7 +675,7 @@ here as "none". [schema: for each kind, each verb resolves]
 | key | gen, add | none | show | list | edit | rename | rm | none yet |
 | secret | set (alias add) | check (person) | show (alias get) | list | set | rename | rm | none yet |
 | group | add | test @GROUP | show | list | add/rm members | rename | rm (no TARGET) | export |
-| recipe | add | none | show | list | add --overwrite | none | rm | export |
+| snippet | add | none | show | list | add --overwrite | none | rm | export |
 | policy rule | deny (alias add) | check | none | list | none | none | rm | export |
 | tunnel | start | none | show | list | none | none | stop | none |
 

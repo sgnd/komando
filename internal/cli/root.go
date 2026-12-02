@@ -654,7 +654,7 @@ Start:
   komando agent skill install          let your AI agent use komando safely
 
 Targets: a server or service name, a pattern (web-*), @group, tag:NAME,
-label:key=value, kind:KIND (host, db, cache, storage, postgres, ...),
+label:key=value, kind:KIND (host, database, cache, storage, postgres, ...),
 os:windows or os:linux, all, or user@addr:port for a server you have not
 added. Combine with commas; put ! in front to leave one out.
 See them all with ` + "`komando list`" + `.`

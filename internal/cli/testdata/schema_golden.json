@@ -33,7 +33,7 @@
         "path": "komando agent skill install",
         "usage": "komando agent skill install [flags]",
         "short": "Add the komando skill to Claude Code, Codex, Cursor, Gemini CLI",
-        "long": "Teaches Claude Code, Codex, Cursor and Gemini CLI to use komando safely.\nThen restart the agent. In Codex, also approve the guard once in /hooks.\n\nSafety: a change; try it with --dry-run first.\n\nIt adds the komando skill (komando/SKILL.md) to the folders AI agents read\nskills from: ~/.claude/skills (Claude Code) and ~/.agents/skills (Codex,\nCursor, Gemini CLI and others). The agent then uses komando by itself\nwhenever a task touches a server, database, cache or storage.\n\nIt also adds a guard: before the agent reads a file or runs a shell command\non this computer, komando checks it and stops the ones that would read\nsecrets (~/.komando, private keys, .env files, credential stores, all\nenvironment variables at once) or use ssh around komando. It goes into\nClaude Code (.claude/settings.json), and into Cursor (.cursor/hooks.json),\nGemini CLI (.gemini/settings.json, v0.26+) and Codex (.codex/hooks.json;\napprove it once in /hooks) where their folders exist. Skip it with\n--no-guard.\n\nSafe to run again, for example after an update: a changed file is kept as\n.bak. `komando agent skill uninstall` takes the skill and the guard out\nagain.",
+        "long": "Teaches Claude Code, Codex, Cursor and Gemini CLI to use komando safely.\nThen restart the agent. In Codex, also approve the guard once in /hooks.\n\nSafety: a change; try it with --dry-run first.\n\nIt adds the komando skill (komando/SKILL.md) to the folders AI agents read\nskills from: ~/.claude/skills (Claude Code) and ~/.agents/skills (Codex,\nCursor, Gemini CLI and others). The agent then uses komando by itself\nwhenever a task touches a server, database, cache or storage.\n\nIt also adds a guard: before the agent reads a file or runs a shell command\non this computer, komando checks it and stops the ones that would read\nsecrets (~/.komando, private keys, .env files, other tools' secret folders,\nall environment variables at once) or use ssh around komando. It goes into\nClaude Code (.claude/settings.json), and into Cursor (.cursor/hooks.json),\nGemini CLI (.gemini/settings.json, v0.26+) and Codex (.codex/hooks.json;\napprove it once in /hooks) where their folders exist. Skip it with\n--no-guard.\n\nSafe to run again, for example after an update: a changed file is kept as\n.bak. `komando agent skill uninstall` takes the skill and the guard out\nagain.",
         "example": "  komando agent skill install             # for every project on this computer\n  komando agent skill install --project   # only for the folder you are in\n  komando agent skill install --dry-run   # show where it would go",
         "flags": [
           {
@@ -3535,7 +3535,7 @@
       {
         "path": "komando database mysql backup",
         "usage": "komando database mysql backup NAME [flags]",
-        "short": "Copy a MySQL database to a file on this computer (person only)",
+        "short": "Copy a MySQL database to a file on this computer (not for agents)",
         "long": "Copy a MySQL database to a file on this computer.\n\nSafety: it only reads; when an AI agent runs it (the file holds every row,\nsecrets included): only a person at a terminal can run it.\n\nMore about backup:\nWithout --to the file is NAME-<date>.sql.gz (SQLite: NAME-<date>.db) in\nthis folder. A file ending in .gz is compressed. Afterwards komando prints\nthe command that loads it back.\n\npg_dump or mysqldump runs on a server that has it: the one you name with\n--run-on HOST, else the database's --via server. It connects to the conn\nURL's address from that server, runs at low priority (nice, ionice) and\nstreams the backup back over SSH. Without such a server (a direct\nconnection or a VPN) komando writes plain SQL itself. PostgreSQL can also\nwrite its own archive with --format custom (compressed, restored with\npg_restore; needs pg_dump on a server). --table and --schema-only narrow\nthe backup. SQLite databases are copied as a database file instead. An\nexisting FILE is never overwritten. The file holds your data: it is\ncreated readable only by you.\n\nAn AI agent never gets the file: it holds every row as it is, passwords\nand tokens included, so an agent's backup needs a person, who runs it in\ntheir own terminal.",
         "example": "  komando database mysql backup shop-mysql --to backups/\n  komando database mysql backup shop-mysql --to shop-mysql.sql.gz --dry-run",
         "flags": [
@@ -4489,7 +4489,7 @@
       {
         "path": "komando database postgres backup",
         "usage": "komando database postgres backup NAME [flags]",
-        "short": "Copy a PostgreSQL database to a file on this computer (person only)",
+        "short": "Copy a PostgreSQL database to a file on this computer (not for agents)",
         "long": "Copy a PostgreSQL database to a file on this computer.\n\nSafety: it only reads; when an AI agent runs it (the file holds every row,\nsecrets included): only a person at a terminal can run it.\n\nMore about backup:\nWithout --to the file is NAME-<date>.sql.gz (SQLite: NAME-<date>.db) in\nthis folder. A file ending in .gz is compressed. Afterwards komando prints\nthe command that loads it back.\n\npg_dump or mysqldump runs on a server that has it: the one you name with\n--run-on HOST, else the database's --via server. It connects to the conn\nURL's address from that server, runs at low priority (nice, ionice) and\nstreams the backup back over SSH. Without such a server (a direct\nconnection or a VPN) komando writes plain SQL itself. PostgreSQL can also\nwrite its own archive with --format custom (compressed, restored with\npg_restore; needs pg_dump on a server). --table and --schema-only narrow\nthe backup. SQLite databases are copied as a database file instead. An\nexisting FILE is never overwritten. The file holds your data: it is\ncreated readable only by you.\n\nAn AI agent never gets the file: it holds every row as it is, passwords\nand tokens included, so an agent's backup needs a person, who runs it in\ntheir own terminal.",
         "example": "  komando database postgres backup prod-db --to backups/\n  komando database postgres backup prod-db --to prod-db.sql.gz --dry-run\n  komando database postgres backup prod-db --to prod-db.dump --format custom --run-on db1",
         "flags": [
@@ -5379,7 +5379,7 @@
       {
         "path": "komando database sqlite backup",
         "usage": "komando database sqlite backup NAME [flags]",
-        "short": "Copy a SQLite database to a file on this computer (person only)",
+        "short": "Copy a SQLite database to a file on this computer (not for agents)",
         "long": "Copy a SQLite database to a file on this computer.\n\nSafety: it only reads; when an AI agent runs it (the file holds every row,\nsecrets included): only a person at a terminal can run it.\n\nMore about backup:\nWithout --to the file is NAME-<date>.sql.gz (SQLite: NAME-<date>.db) in\nthis folder. A file ending in .gz is compressed. Afterwards komando prints\nthe command that loads it back.\n\npg_dump or mysqldump runs on a server that has it: the one you name with\n--run-on HOST, else the database's --via server. It connects to the conn\nURL's address from that server, runs at low priority (nice, ionice) and\nstreams the backup back over SSH. Without such a server (a direct\nconnection or a VPN) komando writes plain SQL itself. PostgreSQL can also\nwrite its own archive with --format custom (compressed, restored with\npg_restore; needs pg_dump on a server). --table and --schema-only narrow\nthe backup. SQLite databases are copied as a database file instead. An\nexisting FILE is never overwritten. The file holds your data: it is\ncreated readable only by you.\n\nAn AI agent never gets the file: it holds every row as it is, passwords\nand tokens included, so an agent's backup needs a person, who runs it in\ntheir own terminal.",
         "example": "  komando database sqlite backup local --to backup.db\n  komando database sqlite backup local --to backup.db --dry-run",
         "flags": [
@@ -6131,8 +6131,8 @@
       {
         "path": "komando export",
         "usage": "komando export [TARGET] [flags]",
-        "short": "Save servers, conns, VPNs, recipes and settings to a file",
-        "long": "Saves your list to a file (komando-export/1, always JSON) that\n`komando import komando FILE` reads on another computer. Passwords and key\nfiles are never in it (only in a sealed file); it lists the secrets and keys\nto bring along. With a\nTARGET (@prod, kind:host, web1,web2) only those servers, conns and VPNs are\nsaved; without one also your recipes, deny rules and settings. Without --to\nit prints the same JSON.\n\nSafety: it only reads; with --sealed: only a person at a terminal can run\nit; with --for-phone: only a person at a terminal can run it; on a protected\nserver or conn, a person's yes (--yes) as well.\n\n--sealed writes the same list with the passwords it uses into one sealed\nfile, for moving to another computer: komando asks for a passphrase twice\n(15 or more characters), hidden, and the file opens only with it.\n--for-phone seals the file to the iPhone app's key instead: komando asks\nfor the key file the phone shared and the key check the phone shows. Both\nprint a check phrase of six words; the phone shows the same words for the\nfile it got. --with-keys adds the private keys the servers use.\n\nOnly a person at a terminal can make a sealed file: an AI agent gets\nNEEDS_PERSON, and a dry run says what would be sealed.",
+        "short": "Save servers, conns, VPNs, snippets and settings to a file",
+        "long": "Saves your list to a file (komando-export/1, always JSON) that\n`komando import komando FILE` reads on another computer. Passwords and key\nfiles are never in it (only in a sealed file); it lists the secrets and keys\nto bring along. With a\nTARGET (@prod, kind:host, web1,web2) only those servers, conns and VPNs are\nsaved; without one also your snippets, deny rules and settings. Without --to\nit prints the same JSON.\n\nSafety: it only reads; with --sealed: only a person at a terminal can run\nit; with --for-phone: only a person at a terminal can run it; on a protected\nserver or conn, a person's yes (--yes) as well.\n\n--sealed writes the same list with the passwords it uses into one sealed\nfile, for moving to another computer: komando asks for a passphrase twice\n(15 or more characters), hidden, and the file opens only with it.\n--for-phone seals the file to the iPhone app's key instead: komando asks\nfor the key file the phone shared and the key check the phone shows. Both\nprint a check phrase of six words; the phone shows the same words for the\nfile it got. --with-keys adds the private keys the servers use.\n\nOnly a person at a terminal can make a sealed file: an AI agent gets\nNEEDS_PERSON, and a dry run says what would be sealed.",
         "example": "  komando export --to komando-backup.json\n  komando export @prod --to prod.json\n  komando export kind:host --to servers.json\n  komando import komando komando-backup.json      # on the other computer\n  komando export --sealed --to move.kmdseal       # with passwords; asks a passphrase\n  komando export --for-phone --to phone.kmdseal   # for the iPhone app; asks for its key",
         "flags": [
           {
@@ -7466,8 +7466,8 @@
       {
         "path": "komando import",
         "usage": "komando import SOURCE [FILE] [flags]",
-        "short": "Bring in what you have: ssh config, .pgpass, my.cnf, .env",
-        "long": "Adds servers, conns, VPNs and recipes from files you already have.\n\nSafety: a change; try it with --dry-run first; SOURCE kubeconfig, when an AI\nagent imports a context whose login runs a program or sends a file of this\ncomputer: it weakens a safety check: a person's yes (--yes); SOURCE komando,\nwhen the file is sealed (export --sealed): a person types its passphrase:\nonly a person at a terminal can run it; when an imported proxy command\nmatches a destructive rule: dangerous, it cannot be undone: a person types\nthe name to go on, and an AI agent or a script needs --allow-dangerous; when\nan AI agent imports a server with a proxy command: it weakens a safety\ncheck: a person's yes (--yes).\n\nSources:\n  ssh-config  servers from your OpenSSH config (default ~/.ssh/config)\n  pgpass      PostgreSQL databases and their passwords (default ~/.pgpass)\n  mycnf       MySQL/MariaDB databases from [client] sections (default ~/.my.cnf)\n  env         database, cache and storage URLs (DATABASE_URL, REDIS_URL, ...) (default .env)\n  kubeconfig  Kubernetes clusters, one conn per context (default ~/.kube/config)\n  docker      container registries you are logged in to (default ~/.docker/config.json)\n  filezilla   SFTP sites from FileZilla's Site Manager (default ~/.config/filezilla/sitemanager.xml)\n  rclone      SFTP remotes from rclone (default ~/.config/rclone/rclone.conf)\n  putty       SSH sessions from PuTTY (a .reg file: `reg export HKCU\\Software\\SimonTatham\\PuTTY\\Sessions putty.reg`)\n  mobaxterm   SSH sessions from MobaXterm (a .mxtsessions file: right-click User sessions, Export all sessions to file)\n  securecrt   SSH2 sessions from SecureCRT (File > Export Settings gives an .xml file; or its Sessions folder)\n  aws         an S3 storage conn per bucket of each AWS profile (uses the profile; no key is copied) (default ~/.aws/config)\n  aws-ec2     a server per running EC2 instance of each AWS profile, in its region (read only, with the profile's login) (default ~/.aws/config)\n  dbeaver     databases from DBeaver (passwords set afterwards) (default ~/Library/DBeaverData/workspace6/General/.dbeaver/data-sources.json)\n  komando     a file made by `komando export` (moving to another computer)\n  csv         servers from a spreadsheet (CSV, first row names the columns: name, address (or ip), user, port, key, identity, credential, sudo-credential, via, groups (or role), tags, protected, notes)\n\nPasswords go to the vault (as <name>-pass; a kubeconfig as\n<name>-kubeconfig) and are referenced from the conn; they are never\nprinted. Existing names are skipped unless\n--overwrite (replacing a protected one also needs --yes). Proxy commands\nfrom an ssh config run on this computer, so an AI agent needs a person's yes\nfor them. Try --dry-run first to see what would be added.",
+        "short": "Bring in a komando file, or the files of other tools",
+        "long": "Adds servers, conns, VPNs and snippets from a komando file, or servers and\nconns from the files of other tools.\n\nSafety: a change; try it with --dry-run first; SOURCE kubeconfig, when an AI\nagent imports a context whose login runs a program or sends a file of this\ncomputer: it weakens a safety check: a person's yes (--yes); SOURCE komando,\nwhen the file is sealed (export --sealed): a person types its passphrase:\nonly a person at a terminal can run it; when an imported proxy command\nmatches a destructive rule: dangerous, it cannot be undone: a person types\nthe name to go on, and an AI agent or a script needs --allow-dangerous; when\nan AI agent imports a server with a proxy command: it weakens a safety\ncheck: a person's yes (--yes).\n\nSources:\n  ssh-config  servers from your OpenSSH config (default ~/.ssh/config)\n  pgpass      PostgreSQL databases and their passwords (default ~/.pgpass)\n  mycnf       MySQL/MariaDB databases from [client] sections (default ~/.my.cnf)\n  env         database, cache and storage URLs (DATABASE_URL, REDIS_URL, ...) (default .env)\n  kubeconfig  Kubernetes clusters, one conn per context (default ~/.kube/config)\n  docker      container registries you are logged in to (default ~/.docker/config.json)\n  filezilla   SFTP sites from FileZilla's Site Manager (default ~/.config/filezilla/sitemanager.xml)\n  rclone      SFTP remotes from rclone (default ~/.config/rclone/rclone.conf)\n  putty       SSH sessions from PuTTY (a .reg file: `reg export HKCU\\Software\\SimonTatham\\PuTTY\\Sessions putty.reg`)\n  mobaxterm   SSH sessions from MobaXterm (a .mxtsessions file: right-click User sessions, Export all sessions to file)\n  securecrt   SSH2 sessions from SecureCRT (File > Export Settings gives an .xml file; or its Sessions folder)\n  aws         an S3 storage conn per bucket of each AWS profile (uses the profile; no key is copied) (default ~/.aws/config)\n  aws-ec2     a server per running EC2 instance of each AWS profile, in its region (read only, with the profile's login) (default ~/.aws/config)\n  dbeaver     databases from DBeaver (passwords set afterwards) (default ~/Library/DBeaverData/workspace6/General/.dbeaver/data-sources.json)\n  komando     a file made by `komando export` (moving to another computer)\n  csv         servers from a spreadsheet (CSV, first row names the columns: name, address (or ip), user, port, key, identity, credential, sudo-credential, via, groups (or role), tags, protected, notes)\n\nPasswords go to the vault (as <name>-pass; a kubeconfig as\n<name>-kubeconfig) and are referenced from the conn; they are never\nprinted. Existing names are skipped unless\n--overwrite (replacing a protected one also needs --yes). Proxy commands\nfrom an ssh config run on this computer, so an AI agent needs a person's yes\nfor them. Try --dry-run first to see what would be added.",
         "example": "  komando import ssh-config --dry-run\n  komando import pgpass\n  komando import env ./app/.env --group shop\n  komando import komando backup.json",
         "flags": [
           {
@@ -7481,7 +7481,7 @@
             "name": "overwrite",
             "type": "bool",
             "default": "false",
-            "usage": "replace servers, conns and recipes with the same name"
+            "usage": "replace servers, conns and snippets with the same name"
           }
         ],
         "runnable": true,
@@ -7519,7 +7519,7 @@
         "aliases": [
           "ls"
         ],
-        "example": "  komando list\n  komando list @prod\n  komando list kind:db",
+        "example": "  komando list\n  komando list @prod\n  komando list kind:database",
         "flags": [
           {
             "name": "limit",
@@ -11296,7 +11296,7 @@
         ],
         "runnable": true,
         "kind": "depends",
-        "kind_note": "decided by the recipe's command, like exec",
+        "kind_note": "decided by the snippet's command, like exec",
         "confirm": [
           {
             "tier": "change"
@@ -11369,7 +11369,7 @@
         "path": "komando ssh-gate",
         "usage": "komando ssh-gate [flags]",
         "short": "Let an SSH key run komando here and nothing else (person only)",
-        "long": "ssh-gate lets an SSH key (a phone's, say) run komando on this computer, and\nnothing else: no shell, no file copy, no port forwarding. Add the key to\n~/.ssh/authorized_keys with the line `komando ssh-gate line` prints; sshd\nthen runs ssh-gate for it, whatever the key asks for.\n\nSafety: only a person at a terminal can run it.\n\nssh-gate takes the command the key sent (SSH_ORIGINAL_COMMAND) only when it\nis one komando command. It splits it into words like a shell, but expands\nnothing and runs no shell: ; | & > < $ and backquotes are refused unless\nthey are quoted. One KOMANDO_AGENT=NAME may come before komando.\n\nkomando then runs as for an AI agent: secret values stay [hidden], --reveal\nand --allow-dangerous are refused, and --yes for a protected server needs a\nperson on this computer. Commands that need a person at a terminal (shell,\ndatabase KIND shell, config vault passphrase ...) are refused (a\n--shell-access key may open `komando host ssh shell SERVER`: see ssh-gate\nline; that shell is full control of the server, outside these rules). The\nkey runs commands on servers, never one that writes on this computer or\nreads a file here (a script, SQL or upload source by path; '-' for the key's\nown input works): no copy to a file here (copy SRC - streams to the key's\nown output), no change to servers, VPNs, settings, rules, secrets, keys or\nrecipes in komando, no update, no change on a sqlite file or a target at\nlocalhost or 127.x. With --read-only only commands that read run (database\nKIND query and cache redis raw without --write), and only those that stay on\nthe servers and conns in your list: no exec, cluster kubernetes exec or\nsnippet exec, unless the line also has --network. `komando ssh-gate status`\ntells a key which it is. Every command a key runs or is refused is in\n`komando audit list`, with --name, even when the audit setting is off.",
+        "long": "ssh-gate lets an SSH key (a phone's, say) run komando on this computer, and\nnothing else: no shell, no file copy, no port forwarding. Add the key to\n~/.ssh/authorized_keys with the line `komando ssh-gate line` prints; sshd\nthen runs ssh-gate for it, whatever the key asks for.\n\nSafety: only a person at a terminal can run it.\n\nssh-gate takes the command the key sent (SSH_ORIGINAL_COMMAND) only when it\nis one komando command. It splits it into words like a shell, but expands\nnothing and runs no shell: ; | & > < $ and backquotes are refused unless\nthey are quoted. One KOMANDO_AGENT=NAME may come before komando.\n\nkomando then runs as for an AI agent: secret values stay [hidden], --reveal\nand --allow-dangerous are refused, and --yes for a protected server needs a\nperson on this computer. Commands that need a person at a terminal (shell,\ndatabase KIND shell, config vault passphrase ...) are refused (a\n--shell-access key may open `komando host ssh shell SERVER`: see ssh-gate\nline; that shell is full control of the server, outside these rules). The\nkey runs commands on servers, never one that writes on this computer or\nreads a file here (a script, SQL or upload source by path; '-' for the key's\nown input works): no copy to a file here (copy SRC - streams to the key's\nown output), no change to servers, VPNs, settings, rules, secrets, keys or\nsnippets in komando, no update, no change on a sqlite file or a target at\nlocalhost or 127.x. With --read-only only commands that read run (database\nKIND query and cache redis raw without --write), and only those that stay on\nthe servers and conns in your list: no exec, cluster kubernetes exec or\nsnippet exec, unless the line also has --network. `komando ssh-gate status`\ntells a key which it is. Every command a key runs or is refused is in\n`komando audit list`, with --name, even when the audit setting is off.",
         "example": "  komando ssh-gate line --name phone ~/phone.pub\n  komando ssh-gate line --name phone-read --read-only 'ssh-ed25519 AAAA... phone'",
         "runnable": true,
         "kind": "depends",
@@ -20986,31 +20986,31 @@
       {
         "code": "SNIPPET_BUILTIN",
         "exit": 8,
-        "example": "… is a built-in recipe",
+        "example": "… is a built-in snippet",
         "hint": "pick another name; see `komando snippet list`"
       },
       {
         "code": "SNIPPET_CHANGED",
         "exit": 8,
-        "example": "recipe … changed while komando was starting",
+        "example": "snippet … changed while komando was starting",
         "hint": "run it again"
       },
       {
         "code": "SNIPPET_EXISTS",
         "exit": 8,
-        "example": "recipe … exists",
+        "example": "snippet … exists",
         "hint": "see it with `komando snippet show NAME`, or pass --overwrite to replace it"
       },
       {
         "code": "SNIPPET_NAME_CONFLICT",
         "exit": 8,
-        "example": "the saved recipe … has the name of a built-in snippet, so it cannot run",
-        "hint": "save your recipe under another name with `komando snippet create NAME COMMAND`, then `komando snippet remove …`; the built-in runs with `komando snippet exec … TARGET`"
+        "example": "the saved snippet … has the name of a built-in snippet, so it cannot run",
+        "hint": "save your snippet under another name with `komando snippet create NAME COMMAND`, then `komando snippet remove …`; the built-in runs with `komando snippet exec … TARGET`"
       },
       {
         "code": "SNIPPET_NOT_FOUND",
         "exit": 3,
-        "example": "no recipe named …",
+        "example": "no snippet named …",
         "hint": "see them with `komando snippet list`"
       },
       {
@@ -21334,8 +21334,8 @@
       {
         "code": "UNKNOWN_VAR",
         "exit": 2,
-        "example": "recipe … has no blank named … (…)",
-        "hint": "see the recipe with `komando snippet list`"
+        "example": "snippet … has no blank named … (…)",
+        "hint": "see the snippet with `komando snippet list`"
       },
       {
         "code": "UNSAFE_BACKUP",

@@ -296,9 +296,9 @@ Good to know:
 - When the connection drops (`CONNECTION_LOST`), a run in a session goes on:
   read it with `--attach ID`, never run it again.
 
-## Recipes (ready-made and saved commands)
+## Snippets (ready-made and saved commands)
 
-A recipe is a saved command. komando comes with ready-made ones
+A snippet is a saved command. komando comes with ready-made ones
 (`health`, `disk`, `memory` and more; see [Health](health.md)), and you
 can save your own next to them.
 
@@ -314,18 +314,18 @@ komando snippet remove disk-of
 
 - `{{app}}` is a blank you fill in with `--var app=...`. `{{path=/}}` has a
   default.
-- komando treats a recipe as a change, so a protected server asks first,
+- komando treats a snippet as a change, so a protected server asks first,
   unless you saved it with `--read-only` because it only looks. A read-only
-  recipe is checked like `exec --read-only` when you save it. If, with its
+  snippet is checked like `exec --read-only` when you save it. If, with its
   blanks filled in, it no longer passes that check, it runs as a change.
 - A `--var` value may not start with `-`, because a program would read it
   as an option (`OPTION_LIKE_VAR`). Write a path like that as `./-name`. A
   number or a relative time (`-5`, `-2h`) is fine.
 - A built-in name (`disk`, `health`, ...) cannot be reused. Replace one of
   your own with `--overwrite`.
-- A `--var` the recipe has no blank for is refused (`UNKNOWN_VAR`), so a typo
-  never runs the recipe with its default.
-- `snippet exec --no-sudo` skips sudo even when the recipe asks for it.
+- A `--var` the snippet has no blank for is refused (`UNKNOWN_VAR`), so a typo
+  never runs the snippet with its default.
+- `snippet exec --no-sudo` skips sudo even when the snippet asks for it.
 
 ## At your terminal: komando asks for what is missing
 
@@ -502,9 +502,9 @@ crashed a moment ago can still show until the next komando command.
   target; script arguments (`--arg`, words after `bash -s --`)
   are refused under it.
 - `exec --script` cannot be combined with `--stdin-file` or `--pty`.
-- A recipe `--var` value may not start with `-` (except a number or a time
+- A snippet `--var` value may not start with `-` (except a number or a time
   back from now).
-- A built-in recipe name cannot be reused for your own.
+- A built-in snippet name cannot be reused for your own.
 - `shell` and the questions for missing arguments need a person at a
   terminal: nothing is asked of an AI agent, a script, a pipe, a CI job
   (`CI` set), a dumb terminal (`TERM=dumb`) or JSON output.
@@ -525,6 +525,6 @@ crashed a moment ago can still show until the next komando command.
 | `SESSION_WAIT_TIMEOUT` | the run in a session is still going after `--wait` (exit 7) | `komando host ssh exec TARGET --attach ID --offset N` reads on |
 | `SESSION_BUSY` | `--remove` on a running session | `--attach ID --stop` first |
 | `SESSION_NOT_FOUND` | no session with that ID | the ID is the first JSON line of the exec; `komando audit` shows it |
-| `OPTION_LIKE_VAR` | a recipe `--var` value starts with `-` | write a path like that as `./-name` |
-| `UNKNOWN_VAR` | the recipe has no blank of that name | check its blanks with `komando snippet list` |
+| `OPTION_LIKE_VAR` | a snippet `--var` value starts with `-` | write a path like that as `./-name` |
+| `UNKNOWN_VAR` | the snippet has no blank of that name | check its blanks with `komando snippet list` |
 | `NEEDS_TERMINAL` | `shell` without a person at a terminal | use `komando host ssh exec` |

@@ -40,9 +40,9 @@ make e2e      # real SSH tests in Docker (bastion + private target); see item 7 
 
 `make help` lists everything.
 
-## Easiest first contribution: add a recipe
+## Easiest first contribution: add a snippet
 
-Recipes are ready-made checks (`komando snippet list`). They live in one list in [`internal/cli/snippet.go`](internal/cli/snippet.go). Add an entry like:
+Snippets are ready-made checks (`komando snippet list`). They live in one list in [`internal/cli/snippet.go`](internal/cli/snippet.go). Add an entry like:
 
 ```go
 {Name: "swap-usage", Category: "system", Desc: "Processes using swap",

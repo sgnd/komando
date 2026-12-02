@@ -608,7 +608,7 @@ title: Save a mysql database under a short name
 - flag:tag | --tag | Tags, like prod |  |  | optional,advanced,check
 - flag:via | --via | Reach it through these servers (bastions) or a VPN first, comma-separated path; no local port is opened |  |  | optional,advanced,free,choices
 ### komando database mysql backup
-title: Copy a MySQL database to a file on this computer (person only)
+title: Copy a MySQL database to a file on this computer (not for agents)
 - arg0 | Name | Which database should it back up? | A database you added to komando. |  | choices,check
 - flag:to | --to | Save the backup to which file on this computer? | A new file; it never overwrites one. Ending in .gz makes it smaller. Only you can read it. Left out: NAME-<date>.sql.gz in this folder. | ./prod-2026-11-10.sql.gz | optional,check
 - flag:schema-only | --schema-only | Only the tables' shape, without the rows? | Yes saves tables, indexes and functions but no data. |  | default,choices
@@ -775,7 +775,7 @@ title: Save a postgres database under a short name
 - flag:tag | --tag | Tags, like prod |  |  | optional,advanced,check
 - flag:via | --via | Reach it through these servers (bastions) or a VPN first, comma-separated path; no local port is opened |  |  | optional,advanced,free,choices
 ### komando database postgres backup
-title: Copy a PostgreSQL database to a file on this computer (person only)
+title: Copy a PostgreSQL database to a file on this computer (not for agents)
 - arg0 | Name | Which database should it back up? | A database you added to komando. |  | choices,check
 - flag:to | --to | Save the backup to which file on this computer? | A new file; it never overwrites one. Ending in .gz makes it smaller. Only you can read it. Left out: NAME-<date>.sql.gz in this folder. | ./prod-2026-11-10.sql.gz | optional,check
 - flag:format | --format | Which kind of backup? | plain is SQL any database tool reads. custom is PostgreSQL's own archive (needs pg_dump on a server; no .gz then). |  | optional,default,choices
@@ -929,7 +929,7 @@ title: Save a sqlite database under a short name
 - flag:tag | --tag | Tags, like prod |  |  | optional,advanced,check
 - flag:via | --via | Reach it through these servers (bastions) or a VPN first, comma-separated path; no local port is opened |  |  | optional,advanced,free,choices
 ### komando database sqlite backup
-title: Copy a SQLite database to a file on this computer (person only)
+title: Copy a SQLite database to a file on this computer (not for agents)
 - arg0 | Name | Which database should it back up? | A database you added to komando. |  | choices,check
 - flag:to | --to | Save the backup to which file on this computer? | A new file; it never overwrites one. Ending in .gz makes it smaller. Only you can read it. Left out: NAME-<date>.sql.gz in this folder. | ./prod-2026-11-10.sql.gz | optional,check
 ### komando database sqlite edit
@@ -1061,7 +1061,7 @@ title: Check komando's setup, your list and its security
 - flag:accept-old-copy | --accept-old-copy | Use the komando folder as it is now after a restore from a backup, though it is older than the keychain remembers (a person only) |  |  | advanced,default,choices
 - flag:reseal-meta | --reseal-meta | Check the store with your key and seal its settings row again, after STATE_CORRUPT for a changed settings row (a person only) |  |  | advanced,default,choices
 ### komando export
-title: Save servers, conns, VPNs, recipes and settings to a file
+title: Save servers, conns, VPNs, snippets and settings to a file
 - arg0 | Target | Which ones? (pick all for everything) | A server, service or VPN from your list, or @group, tag:prod, or several names separated by spaces or commas. |  | optional,free,choices,check
 - flag:to | --to | Save it to which file? | A file on this computer, only you may read it. Passwords are never in it. Leave empty to show it on screen. | komando-backup.json | optional,check
 - flag:overwrite | --overwrite | Replace that file if it is there already? | Replace the file if it exists |  | default,choices
@@ -1291,7 +1291,7 @@ title: Check that saved WinRM servers answer and let you in
 - flag:wait | --wait | Keep trying for how long? | Like 2m: it tests again every few seconds until everything answers, handy right after a server starts. Leave empty to test once. | 2m | optional,check
 - flag:end | --end | End the session a person's login keeps open |  |  | advanced,default,choices
 ### komando import
-title: Bring in what you have: ssh config, .pgpass, my.cnf, .env
+title: Bring in a komando file, or the files of other tools
 - arg0 | Source | What do you want to bring in? | One of: ssh-config, pgpass, mycnf, env, kubeconfig, docker, filezilla, rclone, aws, dbeaver, komando (a file from komando export), csv. | ssh-config | choices,check
 - arg1 | File | From which file? (leave empty for the usual place) | Empty reads the usual file, like ~/.ssh/config. komando and csv need a file. | ./app/.env | optional,check
 - flag:group | --group | Put everything it adds in a group? | A group lets you pick them all later with @name. Leave empty for none. | imported | optional,free,choices

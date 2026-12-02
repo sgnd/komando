@@ -124,8 +124,8 @@ func checkVars(r recipeRow, kv map[string]string) error {
 			if len(blanks) > 0 {
 				has = "its blanks: " + strings.Join(blanks, ", ")
 			}
-			return out.Errf(out.ExitUsage, "UNKNOWN_VAR", "see the recipe with `komando snippet list`",
-				"recipe %s has no blank named %q (%s)", r.Name, k, has)
+			return out.Errf(out.ExitUsage, "UNKNOWN_VAR", "see the snippet with `komando snippet list`",
+				"snippet %s has no blank named %q (%s)", r.Name, k, has)
 		}
 	}
 	return nil
@@ -138,7 +138,7 @@ type recipeList struct {
 
 func (l recipeList) Text() string {
 	if len(l.Recipes) == 0 {
-		return "no recipes in this category: `komando snippet list` shows them all\n"
+		return "no snippets in this category: `komando snippet list` shows them all\n"
 	}
 	rows := [][]string{}
 	for _, r := range l.Recipes {
@@ -259,7 +259,7 @@ func recipeListCmd() *cobra.Command {
 	c := &cobra.Command{
 		Use:     "list",
 		Aliases: []string{"ls"},
-		Short:   "List built-in and saved recipes",
+		Short:   "List built-in and saved snippets",
 		Args:    cobra.NoArgs,
 		RunE: inCall(func(cl *call, cmd *cobra.Command, _ []string) error {
 			if err := checkRecipeCategory(category); err != nil {
@@ -288,7 +288,7 @@ func recipeListCmd() *cobra.Command {
 		}),
 	}
 	c.Flags().StringVar(&category, "category", "", "only this category (or \"saved\" for your own)")
-	limitFlag(c, &limit, 0, "recipes")
+	limitFlag(c, &limit, 0, "snippets")
 	return c
 }
 
@@ -297,16 +297,16 @@ func recipeAddCmd() *cobra.Command {
 	var sudo, readOnly, overwrite bool
 	c := &cobra.Command{
 		Use:   "add NAME COMMAND",
-		Short: "Save a command as a recipe with blanks to fill in",
+		Short: "Save a command as a snippet with blanks to fill in",
 		Example: `  komando snippet create deploy-app 'cd /srv/{{app}} && git pull && systemctl restart {{app}}' --needs-sudo
   komando snippet create disk-usage 'df -h {{path=/}}' --read-only`,
 		Args: cobra.ExactArgs(2),
 		RunE: inCall(func(cl *call, cmd *cobra.Command, args []string) error {
-			if err := inventory.ValidName("recipe", args[0]); err != nil {
+			if err := inventory.ValidName("snippet", args[0]); err != nil {
 				return err
 			}
 			if builtinRecipe(args[0]) != nil {
-				return out.Errf(out.ExitConflict, "SNIPPET_BUILTIN", "pick another name; see `komando snippet list`", "%q is a built-in recipe", args[0])
+				return out.Errf(out.ExitConflict, "SNIPPET_BUILTIN", "pick another name; see `komando snippet list`", "%q is a built-in snippet", args[0])
 			}
 			if _, ok := builtinSnippets.Lookup(args[0]); ok && snippetsOn {
 				return out.Errf(out.ExitConflict, "SNIPPET_BUILTIN", "pick another name; the built-in snippet runs with `komando snippet exec "+args[0]+" TARGET`", "%q is a built-in snippet", args[0])
@@ -327,18 +327,18 @@ func recipeAddCmd() *cobra.Command {
 			}
 			approved := false
 			if st0, err := loadState(); err == nil && overwrite && makesReadOnly(st0) {
-				if err := guardSafety(cl, "marking the existing recipe "+s.Name+" read-only"); err != nil {
+				if err := guardSafety(cl, "marking the existing snippet "+s.Name+" read-only"); err != nil {
 					return err
 				}
 				approved = true
 			}
 			err := storeUpdate(cl, func(st *store.State) error {
 				if _, ok := st.Snippets[s.Name]; ok && !overwrite {
-					return out.Errf(out.ExitConflict, "SNIPPET_EXISTS", "see it with `komando snippet show NAME`, or pass --overwrite to replace it", "recipe %q exists", s.Name)
+					return out.Errf(out.ExitConflict, "SNIPPET_EXISTS", "see it with `komando snippet show NAME`, or pass --overwrite to replace it", "snippet %q exists", s.Name)
 				}
 				if makesReadOnly(st) && !approved {
 					return out.Errf(out.ExitConflict, "SNIPPET_CHANGED", "run it again",
-						"recipe %q changed while komando was starting", s.Name)
+						"snippet %q changed while komando was starting", s.Name)
 				}
 				st.Snippets[s.Name] = s
 				return nil
@@ -347,25 +347,25 @@ func recipeAddCmd() *cobra.Command {
 				return err
 			}
 			audit(cl, nil, "snippet.create", nil, s.Command, true, map[string]any{"recipe": s.Name, "read_only": s.ReadOnly})
-			cl.out.Print("snippet.create", textAs{s, textBlob(changeSay(cl, "save", "recipe "+s.Name, ""))}, nil)
+			cl.out.Print("snippet.create", textAs{s, textBlob(changeSay(cl, "save", "snippet "+s.Name, ""))}, nil)
 			return nil
 		}),
 	}
-	c.Flags().StringVar(&desc, "desc", "", "what the recipe does, in a few words (shown in snippet list)")
-	c.Flags().BoolVar(&sudo, "needs-sudo", false, "the recipe runs with sudo")
-	c.Flags().BoolVar(&readOnly, "read-only", false, "the recipe only reads, so protected servers don't need --yes")
-	c.Flags().BoolVar(&overwrite, "overwrite", false, "replace a recipe with the same name")
+	c.Flags().StringVar(&desc, "desc", "", "what the snippet does, in a few words (shown in snippet list)")
+	c.Flags().BoolVar(&sudo, "needs-sudo", false, "the snippet runs with sudo")
+	c.Flags().BoolVar(&readOnly, "read-only", false, "the snippet only reads, so protected servers don't need --yes")
+	c.Flags().BoolVar(&overwrite, "overwrite", false, "replace a snippet with the same name")
 	return c
 }
 
 func recipeRmCmd() *cobra.Command {
 	return &cobra.Command{
 		Use:   "rm NAME",
-		Short: "Remove a saved recipe (from komando only)",
+		Short: "Remove a saved snippet (from komando only)",
 		Args:  cobra.ExactArgs(1),
 		RunE: inCall(func(cl *call, cmd *cobra.Command, args []string) error {
 			if builtinRecipe(args[0]) != nil {
-				return out.Errf(out.ExitConflict, "SNIPPET_BUILTIN", "remove one of your own recipes instead; see `komando snippet list --category saved`", "%q is a built-in recipe and cannot be removed", args[0])
+				return out.Errf(out.ExitConflict, "SNIPPET_BUILTIN", "remove one of your own snippets instead; see `komando snippet list --category saved`", "%q is a built-in snippet and cannot be removed", args[0])
 			}
 			err := storeUpdate(cl, func(st *store.State) error {
 				if _, ok := st.Snippets[args[0]]; !ok {
@@ -377,7 +377,7 @@ func recipeRmCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			say := textBlob(changeSay(cl, "remove", "recipe "+args[0], ""))
+			say := textBlob(changeSay(cl, "remove", "snippet "+args[0], ""))
 			if cl.dryRun() {
 				cl.out.Print("snippet.remove", textAs{map[string]any{"would_remove": args[0]}, say}, nil)
 				return nil
@@ -393,7 +393,7 @@ func recipeRunCmd() *cobra.Command {
 	var noSudo bool
 	c := &cobra.Command{
 		Use:     "run NAME TARGET",
-		Short:   "Run a recipe on servers",
+		Short:   "Run a snippet on servers",
 		Example: "  komando snippet exec health @web\n  komando snippet exec disk web1\n  komando snippet exec deploy-app @web --var app=shop",
 		Args:    cobra.ExactArgs(2),
 		RunE: inCall(func(cl *call, cmd *cobra.Command, args []string) error {
@@ -403,8 +403,8 @@ func recipeRunCmd() *cobra.Command {
 					return err
 				}
 				if _, saved := st.Snippets[args[0]]; saved {
-					return out.Errf(out.ExitConflict, "SNIPPET_NAME_CONFLICT", "save your recipe under another name with `komando snippet create NAME COMMAND`, then `komando snippet remove "+args[0]+"`; the built-in runs with `komando snippet exec "+args[0]+" TARGET`",
-						"the saved recipe %q has the name of a built-in snippet, so it cannot run", args[0])
+					return out.Errf(out.ExitConflict, "SNIPPET_NAME_CONFLICT", "save your snippet under another name with `komando snippet create NAME COMMAND`, then `komando snippet remove "+args[0]+"`; the built-in runs with `komando snippet exec "+args[0]+" TARGET`",
+						"the saved snippet %q has the name of a built-in snippet, so it cannot run", args[0])
 				}
 				kv, err := parseKV(vars)
 				if err != nil {
@@ -420,7 +420,7 @@ func recipeRunCmd() *cobra.Command {
 			if !ok {
 				e := recipeNotFound(args[0])
 				if _, swapped := findRecipe(st, args[1]); swapped && knownTarget(cl, args[0]) {
-					e.Hint = "the recipe name goes first, then the target: `komando snippet exec " + args[1] + " " + args[0] + "`"
+					e.Hint = "the snippet name goes first, then the target: `komando snippet exec " + args[1] + " " + args[0] + "`"
 				}
 				return e
 			}
@@ -443,12 +443,12 @@ func recipeRunCmd() *cobra.Command {
 			// the approval window shows what runs, not only the recipe's
 			// name: a stored recipe can be replaced between two runs
 			sudo := r.Sudo && !noSudo
-			noteApprovalBody(cl, "the command of recipe "+r.Name+map[bool]string{true: ", which runs with sudo", false: ""}[sudo], []byte(command))
+			noteApprovalBody(cl, "the command of snippet "+r.Name+map[bool]string{true: ", which runs with sudo", false: ""}[sudo], []byte(command))
 			return runFleet(cl, cmd.Context(), "snippet.exec", args[1], command, nil, execOpts{sudo: sudo, recipe: r.Name, exitMap: orSudo(soleHost(cl, args[1]), nil)}, mutating)
 		}),
 	}
 	c.Flags().StringArrayVar(&vars, "var", nil, "fill in a blank: NAME=VALUE (repeatable)")
-	c.Flags().BoolVar(&noSudo, "no-sudo", false, "do not use sudo even if the recipe asks for it")
+	c.Flags().BoolVar(&noSudo, "no-sudo", false, "do not use sudo even if the snippet asks for it")
 	return c
 }
 

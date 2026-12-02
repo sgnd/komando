@@ -1,6 +1,6 @@
 # Moving in and moving computers
 
-Bring in the servers and databases you already have, and move everything to
+Bring in a komando file, or the files of other tools, and move everything to
 another computer. [All docs](README.md)
 
 ## Import your servers
@@ -42,7 +42,7 @@ usual place for that source.
 | `aws` | `~/.aws/config` (and `credentials`) | an S3 storage conn per bucket of each profile; it uses the profile, so no key is copied ([Cloud logins](cloud.md#add-a-conn-for-every-s3-bucket)) |
 | `aws-ec2` | `~/.aws/config` (and `credentials`) | a server per running EC2 instance of each profile, in the profile's region, read with the profile's login (nothing is changed in AWS): named by its `Name` tag, in a group named after the region, labelled `aws-instance`. Instances with no public address, Windows ones and their key pairs are listed with what to do |
 | `dbeaver` | DBeaver's `data-sources.json` | database conns (set the passwords afterwards) |
-| `komando` | a file from `komando export` | servers, conns, VPNs and recipes |
+| `komando` | a file from `komando export` | servers, conns, VPNs and snippets |
 | `csv` | a spreadsheet saved as CSV (no default: give the file) | servers, one per row; see [Add many servers from a spreadsheet](servers.md#add-many-servers-from-a-spreadsheet) |
 
 ```bash
@@ -165,7 +165,7 @@ their URLs in a `.env` file and run `komando import env FILE`.
 
 ## Move to another computer
 
-There are three ways. An export moves your servers, conns, VPNs, recipes,
+There are three ways. An export moves your servers, conns, VPNs, snippets,
 your own deny rules and settings, but no passwords and no key files: you
 set those again. A [sealed export](#a-sealed-export-everything-with-passwords)
 moves the same with the passwords in one file that opens only with a
@@ -175,12 +175,12 @@ included, once the vault has a passphrase.
 ### Export and import (no passwords)
 
 `export` saves your servers, conns and VPNs, and when you export everything
-also your saved recipes, your own deny rules (`policy create`) and your
+also your saved snippets, your own deny rules (`policy create`) and your
 settings:
 
 ```bash
 komando export --to komando-backup.json       # everything; no passwords
-komando export @prod --to prod.json           # only what a target picks (no recipes)
+komando export @prod --to prod.json           # only what a target picks (no snippets)
 komando export                                # print it instead of writing a file
 ```
 
@@ -227,7 +227,7 @@ these limits:
   existing passwords at its servers. A conn's URL settings and options get
   the same rule (see What komando checks). A reference in the spelling of v0.17
   (`secret:NAME`) stops the whole file instead (next section).
-- Recipes marked read-only are imported as changes. Mark them read-only
+- Snippets marked read-only are imported as changes. Mark them read-only
   again yourself with `komando snippet create NAME ... --read-only --overwrite`.
 
 Each dropped setting is listed in the result.

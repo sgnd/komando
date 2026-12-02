@@ -16,7 +16,7 @@ Start:
   komando agent skill install          let your AI agent use komando safely
 
 Targets: a server or service name, a pattern (web-*), @group, tag:NAME,
-label:key=value, kind:KIND (host, db, cache, storage, postgres, ...),
+label:key=value, kind:KIND (host, database, cache, storage, postgres, ...),
 os:windows or os:linux, all, or user@addr:port for a server you have not
 added. Combine with commas; put ! in front to leave one out.
 See them all with `komando list`.
@@ -53,8 +53,8 @@ Check:
 Inventory:
   list         List servers, conns and VPNs
   group        Groups of servers, conns and VPNs: see and change who is in them
-  import       Bring in what you have: ssh config, .pgpass, my.cnf, .env
-  export       Save servers, conns, VPNs, recipes and settings to a file
+  import       Bring in a komando file, or the files of other tools
+  export       Save servers, conns, VPNs, snippets and settings to a file
 
 Setup:
   config       Settings: read and change timeouts, host keys, the audit
@@ -176,8 +176,8 @@ whenever a task touches a server, database, cache or storage.
 
 It also adds a guard: before the agent reads a file or runs a shell command
 on this computer, komando checks it and stops the ones that would read
-secrets (~/.komando, private keys, .env files, credential stores, all
-environment variables at once) or use ssh around komando. It goes into
+secrets (~/.komando, private keys, .env files, other tools' secret folders,
+all environment variables at once) or use ssh around komando. It goes into
 Claude Code (.claude/settings.json), and into Cursor (.cursor/hooks.json),
 Gemini CLI (.gemini/settings.json, v0.26+) and Codex (.codex/hooks.json;
 approve it once in /hooks) where their folders exist. Skip it with
@@ -3923,7 +3923,7 @@ Examples:
 
 Available Commands:
   add         Save a mysql database under a short name
-  backup      Copy a MySQL database to a file on this computer (person only)
+  backup      Copy a MySQL database to a file on this computer (not for agents)
   edit        Change a saved mysql database (only the flags you pass change)
   list        List the saved mysql databases
   query       Run a query on a MySQL database (read only by default)
@@ -4911,7 +4911,7 @@ Examples:
 
 Available Commands:
   add         Save a postgres database under a short name
-  backup      Copy a PostgreSQL database to a file on this computer (person only)
+  backup      Copy a PostgreSQL database to a file on this computer (not for agents)
   edit        Change a saved postgres database (only the flags you pass change)
   list        List the saved postgres databases
   query       Run a query on a PostgreSQL database (read only by default)
@@ -5813,7 +5813,7 @@ Examples:
 
 Available Commands:
   add         Save a sqlite database under a short name
-  backup      Copy a SQLite database to a file on this computer (person only)
+  backup      Copy a SQLite database to a file on this computer (not for agents)
   edit        Change a saved sqlite database (only the flags you pass change)
   list        List the saved sqlite databases
   query       Run a query on a SQLite database (read only by default)
@@ -6675,7 +6675,7 @@ Saves your list to a file (komando-export/1, always JSON) that
 files are never in it (only in a sealed file); it lists the secrets and keys
 to bring along. With a
 TARGET (@prod, kind:host, web1,web2) only those servers, conns and VPNs are
-saved; without one also your recipes, deny rules and settings. Without --to
+saved; without one also your snippets, deny rules and settings. Without --to
 it prints the same JSON.
 
 Safety: it only reads; with --sealed: only a person at a terminal can run
@@ -7792,7 +7792,8 @@ Global Flags (all of them: komando --help):
 ### komando import --help
 exit 0
 --- stdout
-Adds servers, conns, VPNs and recipes from files you already have.
+Adds servers, conns, VPNs and snippets from a komando file, or servers and
+conns from the files of other tools.
 
 Safety: a change; try it with --dry-run first; SOURCE kubeconfig, when an AI
 agent imports a context whose login runs a program or sends a file of this
@@ -7841,7 +7842,7 @@ Examples:
 Flags:
   -g, --group strings            add everything imported to these groups
   -h, --help[=true|false]        help for import
-      --overwrite[=true|false]   replace servers, conns and recipes with the same name
+      --overwrite[=true|false]   replace servers, conns and snippets with the same name
 
 Global Flags (all of them: komando --help):
       --dry-run[=true|false]   show what would run, changing nothing
@@ -7866,7 +7867,7 @@ Aliases:
 Examples:
   komando list
   komando list @prod
-  komando list kind:db
+  komando list kind:database
 
 Flags:
   -h, --help[=true|false]   help for list
@@ -11836,7 +11837,7 @@ key runs commands on servers, never one that writes on this computer or
 reads a file here (a script, SQL or upload source by path; '-' for the key's
 own input works): no copy to a file here (copy SRC - streams to the key's
 own output), no change to servers, VPNs, settings, rules, secrets, keys or
-recipes in komando, no update, no change on a sqlite file or a target at
+snippets in komando, no update, no change on a sqlite file or a target at
 localhost or 127.x. With --read-only only commands that read run (database
 KIND query and cache redis raw without --write), and only those that stay on
 the servers and conns in your list: no exec, cluster kubernetes exec or

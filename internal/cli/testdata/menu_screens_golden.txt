@@ -60,8 +60,8 @@ komando › Inventory
 
 ➤ 1. list    List servers, conns and VPNs
   2. group   Groups of servers, conns and VPNs: see and change who is in them
-  3. import  Bring in what you have: ssh config, .pgpass, my.cnf, .env
-  4. export  Save servers, conns, VPNs, recipes and settings to a file
+  3. import  Bring in a komando file, or the files of other tools
+  4. export  Save servers, conns, VPNs, snippets and settings to a file
 
 ↑↓ | Enter open | / search | 1-4 jump | Esc back | Q quit
 
@@ -137,8 +137,8 @@ komando › Inventory
 
 ➤ 1. list    List servers, conns and VPNs
   2. group   Groups of servers, conns and VPNs: see and change who is in them
-  3. import  Bring in what you have: ssh config, .pgpass, my.cnf, .env
-  4. export  Save servers, conns, VPNs, recipes and settings to a file
+  3. import  Bring in a komando file, or the files of other tools
+  4. export  Save servers, conns, VPNs, snippets and settings to a file
 
 ↑↓ | Enter open | / search | 1-4 jump | Esc back | Q quit
 

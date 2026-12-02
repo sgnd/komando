@@ -95,8 +95,8 @@ func importCmd() *cobra.Command {
 	}
 	c := &cobra.Command{
 		Use:   "import SOURCE [FILE]",
-		Short: "Bring in what you have: ssh config, .pgpass, my.cnf, .env",
-		Long: "Adds servers, conns, VPNs and recipes from files you already have.\n\nSources:\n" + strings.Join(names, "\n") + `
+		Short: "Bring in a komando file, or the files of other tools",
+		Long: "Adds servers, conns, VPNs and snippets from a komando file, or servers and conns from the files of other tools.\n\nSources:\n" + strings.Join(names, "\n") + `
 
 Passwords go to the vault (as <name>-pass; a kubeconfig as
 <name>-kubeconfig) and are referenced from the conn; they are never
@@ -118,7 +118,7 @@ for them. Try --dry-run first to see what would be added.`,
 		}),
 	}
 	c.Flags().StringSliceVarP(&groups, "group", "g", nil, "add everything imported to these groups")
-	c.Flags().BoolVar(&overwrite, "overwrite", false, "replace servers, conns and recipes with the same name")
+	c.Flags().BoolVar(&overwrite, "overwrite", false, "replace servers, conns and snippets with the same name")
 	return c
 }
 
@@ -406,7 +406,7 @@ func (r importResult) Text() string {
 	line("servers "+verb, r.Hosts)
 	line("conns "+verb, r.Conns)
 	line("VPNs "+verb, r.Vpns)
-	line("recipes "+verb, r.Recipes)
+	line("snippets "+verb, r.Recipes)
 	line("keys "+verb, r.Keys)
 	if r.dryRun {
 		line("logins it would store in the vault", r.Secrets)

@@ -134,15 +134,15 @@ you a window to allow it once. The agent never sees your passwords.
 | Task | Commands |
 |------|----------|
 | See and check everything at once | `list`, `test`, `status` |
-| Keep your list of servers and how to log in | `host`, `group`, `key`, `secret`, `test` |
-| Bring in what you already have, or move to another computer | `import`, `export` |
+| Keep your list of servers and how to log in | `host`, `group`, `credential`, `test` |
+| Bring in a komando file or the files of other tools, or move to another computer | `import`, `export` |
 | Run commands on one or many servers | `host ssh exec` (long tasks run in sessions), `host ssh shell` |
 | Copy files | `copy` |
 | Check health, services, users, schedules and the network | `snippet` (ready-made reads such as `facts` and `svc-status`, and your own) |
 | Logs, Docker | `snippet` (the `logs`, `docker-logs` and package snippets), `host ssh exec` |
-| Reach private servers | `tunnel`, `--via` |
+| Reach private servers | `host ssh tunnel`, `--via` |
 | Reach things behind a VPN | `vpn` |
-| Databases: query, back up, restore | `db` |
+| Databases: query, back up, restore | `database` |
 | Caches (Redis, Valkey, memcached) | `cache` |
 | Message queues (Kafka, RabbitMQ, NATS, SQS, Pub/Sub) | `queue` |
 | Files in buckets and on file servers | `storage` |
