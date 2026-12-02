@@ -105,7 +105,7 @@ func TestApprovalLineReadsBackAsTheWords(t *testing.T) {
 	r := rand.New(rand.NewPCG(5, 1101))
 	pieces := []string{"a", "rm", "-rf", "/data", "=", ":", "-", "--password", "--password=", "PGPASSWORD=", "credential.helper=!x",
 		" ", "\t", "\n", "\r", "\x01", "\x1b[2J", ";", "&", "|", "<", ">", "(", ")", "{", "}", "`", "$", "$(", "'", `"`, `\`, "#", "~", "*",
-		"é", "​", "’", "credential:x", "postgres://u:p@h/d"}
+		"\u00e9", "\u200b", "\u2019", "credential:x", "postgres://u:p@h/d"}
 	for range 3000 {
 		gen := make([]string, 1+r.IntN(5))
 		for i := range gen {
