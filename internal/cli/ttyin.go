@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"strings"
 
 	kitterm "github.com/sgnd/komando/internal/cli/kit/term"
 	"github.com/sgnd/komando/internal/out"
@@ -35,7 +36,21 @@ func readHidden(cl *call, label string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	return kitterm.StripPasteMarks(v), nil
+	v = kitterm.StripPasteMarks(v)
+	if strings.ContainsRune(v, 0x1b) {
+		return "", escapedHidden()
+	}
+	return v, nil
+}
+
+// escapedHidden is Esc at a hidden question: the terminal hands Esc over
+// as a character of the line, so a line that holds one is taken as Esc, a
+// way out, as it is on the screen, and nothing is stored. A secret never
+// holds Esc; before, the value was stored with it.
+func escapedHidden() error {
+	return (&out.Error{Code: "CANCELLED", Message: "Esc at the hidden question", Exit: out.ExitError,
+		Hint: "nothing was stored; run it again when you have the value"}).
+		Say("Stopped (Esc): nothing was stored", "run it again when you have the value")
 }
 
 // readAnswer prints label on stderr and reads one line from the terminal,
