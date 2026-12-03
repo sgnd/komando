@@ -33,8 +33,8 @@ func execCommand(cl *call, cmdStr string, args []string) (command string, rec ou
 		windows = lineWindows(cl, args[0])
 	}
 	rec = out.StoreRun(words, runKind(windows))
-	shown := words // the hint's words: masked in an AI agent's output
-	if cl.out.Mask {
+	shown := words // the hint's words: the record's in a copy (an AI agent's output, JSON)
+	if cl.copiesMasked() {
 		shown = rec.Words()
 	}
 	if err := komandoFlagsAfterDash("exec "+args[0], words, shown, windows); err != nil {

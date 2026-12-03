@@ -223,3 +223,13 @@ func TestRecordOfALineKomandoRuns(t *testing.T) {
 		t.Errorf("Windows hosts only: %q", rec.Names())
 	}
 }
+
+// The hint for komando's own flags after -- in a script's JSON (no AI
+// agent) is a copy too: built from the record's words.
+func TestFlagsAfterDashHintInJSONKeepsNoValue(t *testing.T) {
+	startWordsServer(t)
+	e := toErr(runRoot(t, "host", "ssh", "exec", "*", "-o", "json", "--", "mysql", "--password=Xy7&Qw9", "-e", "select 1", "--dry-run"))
+	if e == nil || !strings.Contains(e.Hint, "--dry-run --") || strings.Contains(e.Hint, "Qw9") || strings.Contains(e.Hint, "Xy7") {
+		t.Errorf("hint: %+v", e)
+	}
+}
