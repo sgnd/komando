@@ -217,6 +217,8 @@ func TestTLSCertificateChecked(t *testing.T) {
 		{"not checked", &tls.Config{MinVersion: tls.VersionTLS12, InsecureSkipVerify: true}, false}, // #nosec G402 -- the case under test
 		{"checked by the config's own check", &tls.Config{MinVersion: tls.VersionTLS12, InsecureSkipVerify: true, // #nosec G402 -- checked below, like pgx's verify-ca
 			VerifyPeerCertificate: func([][]byte, [][]*x509.Certificate) error { return nil }}, true},
+		{"checked by the config's own VerifyConnection", &tls.Config{MinVersion: tls.VersionTLS12, InsecureSkipVerify: true, // #nosec G402 -- checked below, like go-mssqldb's name check
+			VerifyConnection: func(tls.ConnectionState) error { return nil }}, true},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			ctx, seen := WithSeen(context.Background())
