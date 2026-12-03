@@ -10,6 +10,7 @@ its highlights; the sections below them give the details. Versions follow
 ### Changed
 
 - **The agent guard reads a command that starts with a value it cannot know.** For a command whose first word is a value the guard cannot know, the guard also checks what the shell runs when that value is empty. Lines that start with a value and do nothing the guard refuses (`$EDITOR notes.txt`, `${GO:-go} test ./...`) run as before. The guard and the policy also run the program after macOS's `arch`, `sandbox-exec` and `xcrun`. safety.md says the guard reads a command line as well as it can, and that code given to an interpreter is not read for what it reads either. The guard's hook settings do not change.
+
 ### Changed for scripts and agents
 
 - **`host ssh exec` and `host winrm exec` send two or more words after `--` as the words your shell gave them.** Before, komando joined the words with spaces and the server's shell split that line again. Now each word is quoted for the server's shell (sh, or PowerShell on a Windows server), so the server's program gets exactly those words.
