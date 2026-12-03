@@ -255,24 +255,35 @@ func valueSpan(sep, rest string) string {
 	return rest
 }
 
-// insideHidden says that the name n is part of one of hidden: read
-// without quotes and backslashes (the reader took them off the name), it
-// is in a hidden value, or shares four characters in a row with one.
+// insideHidden says that the name n is part of one of hidden: in a
+// hidden value as written without quotes and backslashes (the reader took
+// them off the name), or in the words the shell's reader makes of it
+// ($'\x41' is A there).
 func insideHidden(n string, hidden []string) bool {
+	if n == "" {
+		return false
+	}
 	plain := strings.NewReplacer(`'`, "", `"`, "", `\`, "")
 	pn := plain.Replace(n)
 	for _, h := range hidden {
-		ph := plain.Replace(h)
-		if pn != "" && strings.Contains(ph, pn) {
+		if strings.Contains(plain.Replace(h), pn) || strings.Contains(lexedText(h), n) {
 			return true
-		}
-		for i := 0; i+4 <= len(pn); i++ {
-			if strings.Contains(ph, pn[i:i+4]) {
-				return true
-			}
 		}
 	}
 	return false
+}
+
+// lexedText is every word the shell's reader makes of s, substitutions
+// included, joined by blanks.
+func lexedText(s string) string {
+	lines, _ := policy.Lex(s)
+	var words []string
+	for _, line := range lines {
+		for _, t := range line {
+			words = append(words, t.Text)
+		}
+	}
+	return strings.Join(words, " ")
 }
 
 // outside says that n occurs in line outside every one of regions.

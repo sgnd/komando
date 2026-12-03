@@ -133,6 +133,9 @@ func TestStoreRunPinnedRules(t *testing.T) {
 		{"$env: as a word of sh", []string{"echo", "$env:API_TOKEN=Qw9zzzz"}, RunSh, nil, []string{"Qw9z"}, []string{"echo"}},
 		{"one word with no shell is quoted as it ran", []string{"a b"}, RunArgv, []string{"'a b'"}, nil, nil},
 		{"a word of sh text with an option and its value", []string{"echo", "x --password Qw9zzzz y"}, RunSh, nil, []string{"Qw9z"}, []string{"echo"}},
+		{"names from a decoded $'...' in a hidden here-document", []string{"cat > /e <<EOF\nDB_PASSWORD=x`$'Qw9z\\x41bcd'`y\nEOF\nsystemctl restart a"}, RunSh, nil, []string{"Qw9z", "Abcd"}, []string{"cat", "systemctl"}},
+		{"names from the hidden tail of a masked word", []string{"ssh", "web1", "curl", "-u", "admin:x;Qw9zcmd", "extra"}, RunSh, nil, []string{"Qw9z"}, []string{"ssh", "curl"}},
+		{"a name beside a hidden value stays", []string{`curl -d "{\"password\":\"Qw9zzzz\",\"host\":\"$(hostname)\"}" https://x`}, RunSh, nil, []string{"Qw9z"}, []string{"curl", "hostname"}},
 		{"cmd /c's text is not read as sh", []string{"cmd /c \"set PGPASSWORD=)Qw9zzzz&& psql\""}, RunSh, nil, []string{"Qw9z"}, []string{"cmd"}},
 		{"API_TOKEN = 'x' read as sh", []string{"$env:API_TOKEN = '&Qw9zzzz'; Restart-Service w3svc"}, RunSh, nil, []string{"Qw9z"}, nil},
 	} {
