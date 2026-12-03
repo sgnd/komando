@@ -80,7 +80,7 @@ func New(ctx context.Context, host string, t TLS, user, password string, dial fu
 		tr.Proxy = transport.Proxy() // HTTPS_PROXY and NO_PROXY, as docker reads them
 	}
 	return &Client{Base: &url.URL{Scheme: scheme, Host: host}, User: user, Password: password, skipVerify: t.SkipVerify,
-		http: &http.Client{Transport: tr, Timeout: 2 * time.Minute, CheckRedirect: transport.KeepHTTPS}, tokens: map[string]string{}}
+		http: transport.Client(tr, 2*time.Minute), tokens: map[string]string{}}
 }
 
 // CheckedTLS says whether the client talks HTTPS and checks the registry's

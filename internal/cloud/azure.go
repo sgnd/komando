@@ -37,8 +37,8 @@ var (
 	azureClient    = proxiedClient(30 * time.Second)
 	// the metadata address answers at once on Azure; elsewhere it is not
 	// there, so a short wait, and never through a proxy
-	azureIMDSClient = &http.Client{Timeout: 10 * time.Second, CheckRedirect: transport.KeepHTTPS, Transport: &http.Transport{
-		Proxy: nil, DialContext: (&net.Dialer{Timeout: 2 * time.Second}).DialContext}}
+	azureIMDSClient = transport.Client(&http.Transport{
+		Proxy: nil, DialContext: (&net.Dialer{Timeout: 2 * time.Second}).DialContext}, 10*time.Second)
 )
 
 var azureTenantID = regexp.MustCompile(`^[A-Za-z0-9.-]{1,100}$`)

@@ -68,7 +68,7 @@ func (r *Rabbit) httpClient() *http.Client {
 		TLSClientConfig: r.tls,
 		Proxy:           nil, // the conn's own path (--via), never a proxy from the environment
 	}
-	return &http.Client{Transport: tr, Timeout: r.timeout, CheckRedirect: transport.KeepHTTPS}
+	return transport.Client(tr, r.timeout)
 }
 
 func mgmtErr(addr string, err error) error {

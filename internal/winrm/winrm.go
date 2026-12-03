@@ -73,7 +73,7 @@ func New(cfg Config) *Client {
 	if !cfg.Basic {
 		rt = ntlmssp.Negotiator{RoundTripper: tr}
 	}
-	return &Client{cfg: cfg, http: &http.Client{Transport: rt, Timeout: cfg.OperationTimeout + 30*time.Second, CheckRedirect: transport.KeepHTTPS}}
+	return &Client{cfg: cfg, http: transport.Client(rt, cfg.OperationTimeout+30*time.Second)}
 }
 
 // Close lets go of the client's connections.

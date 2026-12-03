@@ -1,6 +1,8 @@
 package transport
 
 import (
+	"errors"
+	"fmt"
 	"go/ast"
 	"go/parser"
 	"go/token"
@@ -8,9 +10,11 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"sync/atomic"
 	"testing"
+	"time"
 )
 
 // A client with KeepHTTPS follows a redirect from https to https and from
@@ -33,6 +37,8 @@ func TestKeepHTTPS(t *testing.T) {
 			http.Redirect(w, r, plain.URL+"/end", http.StatusFound)
 		case "/same":
 			http.Redirect(w, r, "/end", http.StatusFound)
+		case "/chain": // https, then https, then plain http
+			http.Redirect(w, r, "/down", http.StatusFound)
 		case "/loop":
 			loop.Add(1)
 			http.Redirect(w, r, "/loop", http.StatusFound)
@@ -58,6 +64,9 @@ func TestKeepHTTPS(t *testing.T) {
 	if err := get(tls.URL + "/down"); err == nil || !strings.Contains(err.Error(), "refusing a redirect from https") {
 		t.Errorf("https to http was followed: %v", err)
 	}
+	if err := get(tls.URL + "/chain"); err == nil || !strings.Contains(err.Error(), "refusing a redirect from https") {
+		t.Errorf("https to https to http was followed: %v", err)
+	}
 	if plainHit.Load() {
 		t.Error("the plain server got the request")
 	}
@@ -66,10 +75,52 @@ func TestKeepHTTPS(t *testing.T) {
 	}
 }
 
-// Every HTTP client komando builds says what it does with a redirect
-// (CheckRedirect): net/http's default follows one from https to plain
-// http and copies the login to it on the same host. Use KeepHTTPS, or a
-// rule of the client's own that is at least as strict.
+// Client refuses a redirect from https to plain http at once, also after
+// an https hop and from a 307, and its error names only the target's scheme
+// and host: a signature in the query stays out of errors and logs.
+func TestClientRefusesADowngrade(t *testing.T) {
+	var plainHit atomic.Bool
+	plain := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { plainHit.Store(true) }))
+	t.Cleanup(plain.Close)
+	const secret = "made-up-signature-value"
+	signed := plain.URL + "/blob/sha256:abc?X-Amz-Signature=" + secret + "&X-Amz-Credential=made-up"
+	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/down":
+			http.Redirect(w, r, signed, http.StatusFound)
+		case "/down307":
+			http.Redirect(w, r, signed, http.StatusTemporaryRedirect)
+		case "/hop":
+			http.Redirect(w, r, "/down", http.StatusFound) // https, then http
+		}
+	}))
+	t.Cleanup(srv.Close)
+	tr, _ := HTTPTransport(srv.Client().Transport)
+	c := Client(tr, 5*time.Second)
+	for _, path := range []string{"/down", "/down307", "/hop"} {
+		resp, err := c.Get(srv.URL + path)
+		if err == nil {
+			resp.Body.Close()
+			t.Fatalf("%s: the redirect to http was followed", path)
+		}
+		var d *DowngradeError
+		if !errors.As(err, &d) || d.Target != "http://"+strings.TrimPrefix(plain.URL, "http://") {
+			t.Errorf("%s: %v, want a refusal naming %s", path, err, plain.URL)
+		}
+		if strings.Contains(err.Error(), secret) || strings.Contains(err.Error(), "/blob") {
+			t.Errorf("%s: the error shows the target's path or query: %v", path, err)
+		}
+	}
+	if plainHit.Load() {
+		t.Error("the plain server got a request")
+	}
+}
+
+// Every HTTP client komando builds keeps https on a redirect: one that
+// follows redirects is made with Client (its transport refuses the
+// downgrade, its rule is KeepHTTPS), and any other says it never follows
+// one, or names a rule that ends in KeepHTTPS. net/http's default follows
+// from https to plain http and copies the login on the same host.
 func TestEveryHTTPClientChecksRedirects(t *testing.T) {
 	root := filepath.Join("..", "..")
 	for _, dir := range []string{"internal", "cmd", "sync"} {
@@ -77,27 +128,167 @@ func TestEveryHTTPClientChecksRedirects(t *testing.T) {
 			if err != nil || d.IsDir() || !strings.HasSuffix(p, ".go") || strings.HasSuffix(p, "_test.go") {
 				return err
 			}
-			fset := token.NewFileSet()
-			f, err := parser.ParseFile(fset, p, nil, parser.SkipObjectResolution)
+			rel, _ := filepath.Rel(root, p)
+			rel = filepath.ToSlash(rel)
+			if strings.HasPrefix(rel, "internal/transport/") {
+				return nil // Client itself
+			}
+			src, err := os.ReadFile(p)
 			if err != nil {
 				return err
 			}
-			ast.Inspect(f, func(n ast.Node) bool {
-				lit, ok := n.(*ast.CompositeLit)
-				if !ok || !isHTTPClient(lit.Type) {
-					return true
-				}
-				for _, e := range lit.Elts {
-					if kv, ok := e.(*ast.KeyValueExpr); ok {
-						if id, ok := kv.Key.(*ast.Ident); ok && id.Name == "CheckRedirect" {
-							return true
-						}
+			for _, problem := range redirectProblems(t, rel, string(src)) {
+				t.Error(problem)
+			}
+			return nil
+		})
+		if err != nil && !os.IsNotExist(err) {
+			t.Fatal(err)
+		}
+	}
+}
+
+// The check itself: a rule that follows everything, KeepHTTPS without
+// Client's transport, and a client without a rule are found; Client, a
+// rule that never follows and one that ends in KeepHTTPS are not.
+func TestRedirectProblemsSeesEachForm(t *testing.T) {
+	for src, bad := range map[string]bool{
+		`var c = &http.Client{}`: true,
+		`var c = &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return nil }}`:                                                      true,
+		`var c = &http.Client{CheckRedirect: transport.KeepHTTPS}`:                                                                                            true,
+		`func f(c *http.Client) { c.CheckRedirect = func(*http.Request, []*http.Request) error { return nil } }`:                                              true,
+		`func f(c *http.Client) { c.CheckRedirect = nil }`:                                                                                                    true,
+		`var c = transport.Client(tr, 0)`:                                                                                                                     false,
+		`var c = &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}`:                                  false,
+		`func f(c *http.Client) { c.CheckRedirect = func(r *http.Request, v []*http.Request) error { if x { return e }; return transport.KeepHTTPS(r, v) } }`: false,
+		`var c = &http.Client{CheckRedirect: plain.CheckRedirect}`:                                                                                            false,
+	} {
+		if got := len(redirectProblems(t, "p.go", "package p\n"+src)) > 0; got != bad {
+			t.Errorf("%s: problem %v, want %v", src, got, bad)
+		}
+	}
+}
+
+// namedRules are redirect rules written as functions of their own, each
+// stricter than KeepHTTPS.
+var namedRules = map[string]string{
+	"httpsOnlyRedirect": "komando update: https only, from the first request on, and it sends no login",
+}
+
+// redirectProblems lists the HTTP clients in src that may follow a
+// redirect from https to plain http.
+func redirectProblems(t *testing.T, file, src string) []string {
+	t.Helper()
+	fset := token.NewFileSet()
+	f, err := parser.ParseFile(fset, file, src, parser.SkipObjectResolution)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var problems []string
+	add := func(n ast.Node, what string) {
+		problems = append(problems, fmt.Sprintf("%s:%d: %s: build it with transport.Client, or give it a rule that never follows or ends in transport.KeepHTTPS", file, fset.Position(n.Pos()).Line, what))
+	}
+	ast.Inspect(f, func(n ast.Node) bool {
+		switch n := n.(type) {
+		case *ast.CompositeLit:
+			if !isHTTPClient(n.Type) {
+				return true
+			}
+			rule := ast.Expr(nil)
+			for _, e := range n.Elts {
+				if kv, ok := e.(*ast.KeyValueExpr); ok {
+					if id, ok := kv.Key.(*ast.Ident); ok && id.Name == "CheckRedirect" {
+						rule = kv.Value
 					}
 				}
-				rel, _ := filepath.Rel(root, p)
-				t.Errorf("%s:%d: an http.Client without CheckRedirect: set transport.KeepHTTPS", filepath.ToSlash(rel), fset.Position(lit.Pos()).Line)
-				return true
-			})
+			}
+			if !safeRule(rule) {
+				add(n, "an http.Client that may follow a redirect to plain http")
+			}
+		case *ast.AssignStmt:
+			for i, l := range n.Lhs {
+				if sel, ok := l.(*ast.SelectorExpr); ok && sel.Sel.Name == "CheckRedirect" && i < len(n.Rhs) && !safeRule(n.Rhs[i]) {
+					add(n, "a CheckRedirect that may follow a redirect to plain http")
+				}
+			}
+		}
+		return true
+	})
+	return problems
+}
+
+// safeRule: a rule that never returns nil (it follows nothing, or ends in
+// KeepHTTPS), another client's rule (checked where that client is made),
+// or a named rule on the list.
+func safeRule(e ast.Expr) bool {
+	switch e := e.(type) {
+	case *ast.FuncLit:
+		allows := false
+		ast.Inspect(e.Body, func(n ast.Node) bool {
+			if r, ok := n.(*ast.ReturnStmt); ok && len(r.Results) == 1 {
+				if id, ok := r.Results[0].(*ast.Ident); ok && id.Name == "nil" {
+					allows = true
+				}
+			}
+			return true
+		})
+		return !allows
+	case *ast.SelectorExpr:
+		return e.Sel.Name == "CheckRedirect"
+	case *ast.Ident:
+		_, ok := namedRules[e.Name]
+		return ok
+	}
+	return false
+}
+
+// sdkClients are the places where a library builds an HTTP client of its
+// own, and how each keeps https on a redirect. A new one fails until it is
+// given transport.Client or listed here with the reason.
+var sdkClients = []struct {
+	pattern *regexp.Regexp
+	files   map[string]string // file: what makes it safe, a word the file must hold
+}{
+	{regexp.MustCompile(`config\.LoadDefaultConfig\(`), map[string]string{"internal/cloud/aws.go": "awsHTTPClient"}},
+	{regexp.MustCompile(`(ssooidc|awssso|sso)\.New\(`), map[string]string{"internal/cloud/awslogin.go": "HTTPClient: awsHTTPClient"}},
+	{regexp.MustCompile(`mongo\.Connect\(`), map[string]string{"internal/dbx/mongo.go": "SetHTTPClient(transport.Client"}},
+	// minio-go's client follows no redirect at all (its own CheckRedirect)
+	{regexp.MustCompile(`minio\.New\(`), map[string]string{"internal/storex/storex.go": "minio.New"}},
+	// golang.org/x/oauth2 takes the client from the context: komando puts its own there
+	{regexp.MustCompile(`oauth2\.NewClient\(|google\.(FindDefaultCredentials|CredentialsFromJSON)`), map[string]string{
+		"internal/cloud/gcp.go": "oauth2.HTTPClient", "internal/gcpadc/gcpadc.go": "oauth2.HTTPClient",
+		"internal/queuex/pubsub/pubsub.go": "oauth2.HTTPClient", "internal/dbx/gcp_bigquery.go": "oauth2.HTTPClient",
+		"internal/storex/gcs.go": "oauth2.HTTPClient"}},
+	// the one exception (docs/features/security-standards.md): Tailscale's
+	// control client speaks its own protocol and takes no HTTP client
+	{regexp.MustCompile(`tsnet\.Server\{`), map[string]string{"internal/netx/tailscale.go": "tsnet.Server"}},
+}
+
+func TestSDKHTTPClientsAreListed(t *testing.T) {
+	root := filepath.Join("..", "..")
+	for _, dir := range []string{"internal", "cmd", "sync"} {
+		err := filepath.WalkDir(filepath.Join(root, dir), func(p string, d os.DirEntry, err error) error {
+			if err != nil || d.IsDir() || !strings.HasSuffix(p, ".go") || strings.HasSuffix(p, "_test.go") {
+				return err
+			}
+			src, err := os.ReadFile(p)
+			if err != nil {
+				return err
+			}
+			rel, _ := filepath.Rel(root, p)
+			rel = filepath.ToSlash(rel)
+			for _, c := range sdkClients {
+				if !c.pattern.Match(src) {
+					continue
+				}
+				word, ok := c.files[rel]
+				switch {
+				case !ok:
+					t.Errorf("%s: %s builds an HTTP client of its own: give it transport.Client, or list it in sdkClients with the reason", rel, c.pattern)
+				case !strings.Contains(string(src), word):
+					t.Errorf("%s: %s, but the file no longer has %q", rel, c.pattern, word)
+				}
+			}
 			return nil
 		})
 		if err != nil && !os.IsNotExist(err) {

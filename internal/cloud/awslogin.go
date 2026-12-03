@@ -95,7 +95,7 @@ func AWSSSOLogin(ctx context.Context, profile string, show func(url, code string
 		return "", err
 	}
 	startURL, region, key, scopes := sso.StartURL, sso.Region, sso.key, sso.scopes
-	client := ssooidc.New(ssooidc.Options{Region: region}, func(o *ssooidc.Options) {
+	client := ssooidc.New(ssooidc.Options{Region: region, HTTPClient: awsHTTPClient(nil)}, func(o *ssooidc.Options) {
 		if ssoOIDCEndpoint != "" {
 			o.BaseEndpoint = aws.String(ssoOIDCEndpoint)
 		}
@@ -314,7 +314,7 @@ func AWSSSOLogout(ctx context.Context, profile string) (l AWSLogin, revoked, ok 
 
 // client is the SSO portal client of sso's region.
 func (s AWSSSO) client() *awssso.Client {
-	return awssso.New(awssso.Options{Region: s.Region}, func(o *awssso.Options) {
+	return awssso.New(awssso.Options{Region: s.Region, HTTPClient: awsHTTPClient(nil)}, func(o *awssso.Options) {
 		if ssoEndpoint != "" {
 			o.BaseEndpoint = aws.String(ssoEndpoint)
 		}

@@ -11,6 +11,8 @@ import (
 	"testing"
 
 	"github.com/sgnd/komando/internal/transport/proxytest"
+
+	"github.com/sgnd/komando/internal/transport"
 )
 
 // Behind a company proxy, the portal login and the tunnel both go through
@@ -49,10 +51,15 @@ func TestPortalAndTunnelThroughProxy(t *testing.T) {
 		t.Fatalf("tunnel through --via: %v", err)
 	}
 	c.Close()
-	if hc, _ = httpClient(o, "vpn.example.com"); hc.Transport.(*http.Transport).Proxy != nil {
+	if hc, _ = httpClient(o, "vpn.example.com"); webTr(hc).Proxy != nil {
 		t.Error("a --via portal must not use the proxy")
 	}
 	if len(p.Hosts()) != 2 {
 		t.Errorf("--via must not use the proxy, it was asked for %v", p.Hosts())
 	}
+}
+
+func webTr(c *http.Client) *http.Transport {
+	tr, _ := transport.HTTPTransport(c.Transport)
+	return tr
 }

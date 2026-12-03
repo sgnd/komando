@@ -59,7 +59,7 @@ func OpenGCS(_ context.Context, t driver.Target, key string, dial DialFunc, time
 		b.base += "/" + t.Path
 	}
 	plain := webClient(dial, timeout, false)
-	if err := trustCA(plain.Transport.(*http.Transport), t); err != nil {
+	if err := trustCA(webTransport(plain), t); err != nil {
 		return nil, err
 	}
 	var creds *google.Credentials
