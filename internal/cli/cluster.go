@@ -153,7 +153,7 @@ func guardKubePlugin(cl *call, c *store.Conn, x *kube.Context) error {
 	if e == nil {
 		return nil
 	}
-	line, shown := pluginLine(e), pluginShown(e) // the policy reads the values, a person reads the names
+	line, shown := pluginLine(e), pluginShown(cl, e) // the policy reads the values, a person reads the names
 	if stop := pluginVarsStop(cl, "the kubeconfig of conn "+c.Name, shown, e, c.Name); stop != nil {
 		if cl.dryRun() {
 			cl.out.WouldBlock(stop)
@@ -236,7 +236,7 @@ func guardCloudLogin(cl *call, c *store.Conn, x *kube.Context, b *kube.ExecAuth)
 	if t, _ := pluginTrust(cl, b, "", x.Cluster); c.TrustedPlugin != "" && c.TrustedPlugin == t {
 		return nil
 	}
-	what := "the kubeconfig of conn " + c.Name + " sends a login made from this computer's " + cloudLoginName(b) + " login to " + clusterWay(x.Cluster)
+	what := "the kubeconfig of conn " + c.Name + " sends a login made from this computer's " + cloudLoginName(b) + " login to " + clusterWay(cl, x.Cluster)
 	stop := approvalErr(cl, "SAFETY_SETTING",
 		what+"; no person sent that login there, so an AI agent needs a person's yes each time, read-only commands too (to trust it for this conn for good, the user runs `komando import kubeconfig FILE --overwrite` themselves)")
 	return agentLoginYes(cl, what, stop)
@@ -261,11 +261,14 @@ func agentLoginYes(cl *call, what string, stop *out.Error) error {
 
 // clusterWay says where a cluster block sends a login, for the approval
 // window: the server and whatever moves or re-names the connection (a
-// proxy, another TLS name, a CA of the kubeconfig's own).
-func clusterWay(c kube.Cluster) string {
+// proxy, another TLS name, a CA of the kubeconfig's own). The proxy is
+// shown whole; the audit, syslog and an AI agent get it without its
+// password (Printer.StoreAs).
+func clusterWay(cl *call, c kube.Cluster) string {
 	way := c.Server
 	if c.ProxyURL != "" {
 		way += " through the proxy " + c.ProxyURL
+		cl.out.StoreAs(c.ProxyURL, urlPasswordHidden(c.ProxyURL))
 	}
 	if c.TLSServerName != "" {
 		way += ", checked as " + c.TLSServerName
@@ -364,20 +367,30 @@ func pluginLine(e *kube.ExecAuth) string {
 
 // pluginShown is a kubeconfig's login program as a person reads it, in a
 // question, a window or a message, with its backquotes: the program and
-// its words, the names of the variables it gets, and the values of those
-// that decide what runs (loadsCode, as for --env), with a note; never the
-// value of any other variable (pluginLine, with the values, is what the
-// policy reads, and what is stored is masked).
-func pluginShown(e *kube.ExecAuth) string {
-	line := "`" + argvLine(append([]string{e.Command}, e.Args...)) + "`"
+// its words whole, the names of the variables it gets, and the values of
+// those that decide what runs (decidesWhatRuns, as for --env), with a
+// note; never the value of any other variable (pluginLine, with the
+// values, is what the policy reads). The same line built from the masked
+// words is what the audit, syslog and an AI agent get (Printer.StoreAs).
+func pluginShown(cl *call, e *kube.ExecAuth) string {
+	shown := pluginText(e, slices.Clone[[]string])
+	cl.out.StoreAs(shown, pluginText(e, out.MaskWords))
+	return shown
+}
+
+// pluginText is pluginShown's line with each word passed through words:
+// as typed, or masked (out.MaskWords) for the stored copy.
+func pluginText(e *kube.ExecAuth, words func([]string) []string) string {
+	line := "`" + argvLine(words(append([]string{e.Command}, e.Args...))) + "`"
 	if len(e.Env) == 0 {
 		return line
 	}
 	vars, code := make([]string, len(e.Env)), []string{}
 	for i, kv := range e.Env {
 		vars[i] = argWord(kv.Name)
-		if sshx.ValidEnvKey(kv.Name) && loadsCode(kv.Name) {
-			vars[i] = kv.Name + "=" + argWord(kv.Value)
+		if sshx.ValidEnvKey(kv.Name) && decidesWhatRuns(kv.Name) {
+			_, v, _ := strings.Cut(words([]string{kv.Name + "=" + kv.Value})[0], "=")
+			vars[i] = kv.Name + "=" + argWord(v)
 			code = append(code, kv.Name)
 		}
 	}
@@ -404,12 +417,13 @@ func pluginOddVars(e *kube.ExecAuth) []string {
 // pluginCodeVars are the names of the variables a login program gets
 // that make it load or run other code (loadsCode: BASH_ENV, LD_PRELOAD,
 // SHELLOPTS ...). The settings an honest login program uses pass: its
-// kubeconfig, a proxy, the AWS files and a tool's config file.
+// kubeconfig, a proxy, the AWS files and a tool's config file. A name
+// that only picks code (PATH, HOME, CLASSPATH) is shown, not stopped.
 func pluginCodeVars(e *kube.ExecAuth) []string {
 	var code []string
 	for _, kv := range e.Env {
 		k := strings.ToUpper(kv.Name)
-		honest := k == "KUBECONFIG" || k == "PATH" || strings.HasSuffix(k, "_PROXY") || strings.HasSuffix(k, "_CONFIG_FILE") ||
+		honest := k == "KUBECONFIG" || strings.HasSuffix(k, "_PROXY") || strings.HasSuffix(k, "_CONFIG_FILE") ||
 			strings.HasPrefix(k, "AWS_") && strings.HasSuffix(k, "_FILE")
 		if sshx.ValidEnvKey(kv.Name) && loadsCode(kv.Name) && !honest {
 			code = append(code, kv.Name)

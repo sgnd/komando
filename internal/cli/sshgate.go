@@ -568,7 +568,7 @@ func gateAudit(cl *call, label string, key gateKey, req gateRequest, name string
 	if st, err := store.Load(); err == nil {
 		syslog = st.Settings.AuditSyslog
 	}
-	ran := out.MaskSecrets(req.raw)
+	ran := cl.out.Stored(req.raw)
 	if len(ran) > 2000 {
 		ran = ran[:2000] + "..."
 	}
@@ -602,7 +602,7 @@ func gateAudit(cl *call, label string, key gateKey, req gateRequest, name string
 	}
 	if refused != nil {
 		rec["blocked"] = refused.Code
-		rec["reason"] = refused.Message
+		rec["reason"] = cl.out.Stored(refused.Message) // the key's own words can hold a secret
 	}
 	if err := appendAudit(cl, syslog, rec); err != nil {
 		return out.Errf(out.ExitError, "AUDIT_UNAVAILABLE", "fix the file or folder permissions on the komando computer (`komando doctor` checks them)",

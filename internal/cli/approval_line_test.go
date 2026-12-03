@@ -92,7 +92,7 @@ func TestProtectedQuestionIsStoredMasked(t *testing.T) {
 	if shown == stored || strings.Contains(stored, "s3cret") || strings.Contains(stored, "Pr0dPw") {
 		t.Errorf("the stored question %q is the shown one or holds a value", stored)
 	}
-	cl := &call{}
+	cl := &call{out: &out.Printer{}}
 	storeYesAs(cl, shown, stored)
 	ttyYes(cl, shown)
 	ttyYes(cl, "typed web1: blocked by policy: rm-files")
@@ -282,7 +282,7 @@ func TestExecReviewShowsTheTextTheServerGets(t *testing.T) {
 // program's question names its variables, with a value only where it
 // decides what runs.
 func TestEveryConfirmedQuestionIsStoredMasked(t *testing.T) {
-	cl := &call{}
+	cl := &call{out: &out.Printer{}}
 	ttyYes(cl, "typed prod: blocked by policy: login with AWS_SECRET_ACCESS_KEY=wJalrXUtnFEMI-K7MDENG-9157")
 	if got := strings.Join(confirmedForAudit(cl), " "); strings.Contains(got, "wJalrXUtnFEMI") {
 		t.Errorf("the audit stores %q", got)
@@ -291,7 +291,7 @@ func TestEveryConfirmedQuestionIsStoredMasked(t *testing.T) {
 		Name  string `yaml:"name"`
 		Value string `yaml:"value"`
 	}{{"AWS_SECRET_ACCESS_KEY", "wJalrXUtnFEMI-K7MDENG-9157"}, {"LD_PRELOAD", "/tmp/x.so"}}}
-	if s := pluginShown(e); strings.Contains(s, "wJalrXUtnFEMI") || !strings.Contains(s, "AWS_SECRET_ACCESS_KEY") || !strings.Contains(s, "LD_PRELOAD=/tmp/x.so") {
+	if s := pluginShown(cl, e); strings.Contains(s, "wJalrXUtnFEMI") || !strings.Contains(s, "AWS_SECRET_ACCESS_KEY") || !strings.Contains(s, "LD_PRELOAD=/tmp/x.so") {
 		t.Errorf("a login program shown to a person: %q", s)
 	}
 }
@@ -329,36 +329,48 @@ func TestApprovalLineAssumptions(t *testing.T) {
 }
 
 // A stop's message is stored masked: a login program's arguments or a
-// proxy URL's password in it never reach the audit log or syslog (read 7).
+// proxy URL's password in it never reach the audit log or syslog (read 7),
+// and a value komando keeps secret is hidden exactly, in the message and
+// in the answered questions, even where no pattern would see it.
 func TestStopMessageIsStoredMasked(t *testing.T) {
 	invHome(t)
+	tcl.out.AddValue("plainword4471")
+	t.Cleanup(tcl.out.ForgetAdded)
 	audit(tcl, nil, "cluster.run", nil, "", false, map[string]any{"blocked": "SAFETY_SETTING",
-		"message": "the kubeconfig of conn prod runs `kubelogin get-token --oidc-client-secret=abc123secret-9157` through proxy-url https://u:Pr0xyPw-9157@proxy:3128"})
-	if text := auditText(t); strings.Contains(text, "abc123secret") || strings.Contains(text, "Pr0xyPw") {
+		"message": "the kubeconfig of conn prod runs `kubelogin get-token --oidc-client-secret=abc123secret-9157 plainword4471` through proxy-url https://u:Pr0xyPw-9157@proxy:3128"})
+	if text := auditText(t); strings.Contains(text, "abc123secret") || strings.Contains(text, "Pr0xyPw") || strings.Contains(text, "plainword4471") || !strings.Contains(text, "kubelogin get-token") {
 		t.Errorf("the audit holds a secret of the message:\n%s", text)
 	}
-	cl := &call{promptConfirmed: "add db2 postgres://app:Pr0dPw-9157@db/app"}
-	if got := strings.Join(confirmedForAudit(cl), " "); strings.Contains(got, "Pr0dPw") {
+	cl := &call{out: &out.Printer{}, promptConfirmed: "add db2 postgres://app:Pr0dPw-9157@db/app plainword4471"}
+	cl.out.AddValue("plainword4471")
+	if got := strings.Join(confirmedForAudit(cl), " "); strings.Contains(got, "Pr0dPw") || strings.Contains(got, "plainword4471") || !strings.Contains(got, "add db2") {
 		t.Errorf("the audit stores the menu's yes as %q", got)
 	}
 }
 
-// What decides what runs is shown on a line a person reads, by one list
-// (loadsCode): a login program's code-loading variable with its value and
-// the note, PATH, HOME and the other names that pick code (read 7).
+// What decides what runs is shown on a line a person reads
+// (decidesWhatRuns): a login program's code-loading variable with its value
+// and the note, PATH, HOME and the other names that pick code (read 7).
+// Only the names that load or run code stop (loadsCode, read 8).
 func TestValuesThatDecideWhatRunsAreShown(t *testing.T) {
 	invHome(t)
 	e := &kube.ExecAuth{Command: "aws", Args: []string{"eks", "get-token"}, Env: []struct {
 		Name  string `yaml:"name"`
 		Value string `yaml:"value"`
-	}{{"AWS_SECRET_ACCESS_KEY", "wJalrXUtnFEMI-K7MDENG-9157"}, {"LD_PRELOAD", "/tmp/x.so"}}}
-	if s := pluginShown(e); strings.Contains(s, "wJalrXUtnFEMI") || !strings.Contains(s, "LD_PRELOAD=/tmp/x.so") || !strings.Contains(s, "the value of LD_PRELOAD is shown: it decides what runs") {
+	}{{"AWS_SECRET_ACCESS_KEY", "wJalrXUtnFEMI-K7MDENG-9157"}, {"LD_PRELOAD", "/tmp/x.so"}, {"HOME", "/home/a"}}}
+	if s := pluginShown(tcl, e); strings.Contains(s, "wJalrXUtnFEMI") || !strings.Contains(s, "LD_PRELOAD=/tmp/x.so") || !strings.Contains(s, "HOME=/home/a") || !strings.Contains(s, "the value of LD_PRELOAD, HOME is shown: it decides what runs") {
 		t.Errorf("a login program shown to a person: %q", s)
 	}
 	for _, k := range []string{"PATH", "HOME", "SUDO_EDITOR", "SYSTEMD_EDITOR", "FCEDIT", "VIMINIT", "EXINIT", "OPENSSL_CONF", "OPENSSL_ENGINES", "OPENSSL_MODULES", "GCONV_PATH", "DOTNET_STARTUP_HOOKS", "CORECLR_PROFILER_PATH", "LUA_INIT", "LUA_PATH", "PERLLIB", "CLASSPATH", "TCLLIBPATH", "PHP_INI_SCAN_DIR", "PSModulePath", "GEM_PATH", "BUNDLE_GEMFILE"} {
-		if !loadsCode(k) {
-			t.Errorf("%s decides what runs but is not on loadsCode", k)
+		if !decidesWhatRuns(k) || loadsCode(k) {
+			t.Errorf("%s picks what runs: shown (decidesWhatRuns), not stopped (loadsCode)", k)
 		}
+	}
+	if !decidesWhatRuns("BASH_ENV") || !loadsCode("PS4") {
+		t.Error("a name that runs code is shown and stops")
+	}
+	if got := screenShown([]string{"host", "ssh", "exec", "web1", "-e", "HOME=/tmp/h", "--", "true"}); !strings.Contains(got, "HOME=/tmp/h") {
+		t.Errorf("--env HOME is hidden on the line: %q", got)
 	}
 	st, err := loadState()
 	if err != nil {
@@ -380,10 +392,25 @@ func TestExecReviewReadsBackExactly(t *testing.T) {
 		{[]string{"host", "ssh", "exec", "web1", "--", `rm\t-rf`}, "`rm\\\\t-rf`", ""},
 		{[]string{"host", "ssh", "exec", "web1", "--", "a\rb"}, "`a\\rb`", "\\x0d"},
 		{[]string{"host", "ssh", "exec", "web1", "--", "echo" + strings.Repeat(" ", 40) + "hidden"}, `\x20`, strings.Repeat(" ", 40)},
+		{[]string{"host", "ssh", "exec", "web1", "--", "a" + strings.Repeat(" ", maxSpaces) + "b"}, "`a" + strings.Repeat(" ", maxSpaces) + "b`", `\x20`},
+		{[]string{"host", "ssh", "exec", "web1", "--", "a" + strings.Repeat(" ", maxSpaces+1) + "b"}, "`a" + strings.Repeat(`\x20`, maxSpaces+1) + "b`", strings.Repeat(" ", maxSpaces+1)},
 		{[]string{"host", "ssh", "exec", "web1", "--stdin-file", "--", "--", "uptime"}, "This runs `uptime` on web1", "`-- uptime`"},
 	} {
 		if got := screenRemoteRun(c.words); !strings.Contains(got, c.want) || c.deny != "" && strings.Contains(got, c.deny) {
 			t.Errorf("%q: %q, want %q and no %q", c.words, got, c.want, c.deny)
+		}
+	}
+	// no -- or a flag the parser refuses: no review, and the line a person
+	// reads still shows the whole command
+	for _, words := range [][]string{
+		{"host", "ssh", "exec", "web1", "uptime"},
+		{"host", "ssh", "exec", "web1", "--timeout", "soon", "--", "uptime"},
+	} {
+		if got := screenRemoteRun(words); got != "" {
+			t.Errorf("%q: review %q, want none", words, got)
+		}
+		if got := screenShown(words); !strings.Contains(got, "uptime") {
+			t.Errorf("%q: the line %q does not show the command", words, got)
 		}
 	}
 }

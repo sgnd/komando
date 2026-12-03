@@ -51,7 +51,7 @@ func codeEnvShown(words []string) []string {
 	}
 	var code []string
 	for _, v := range sv.GetSlice() {
-		if k, val, ok := strings.Cut(v, "="); ok && loadsCode(k) && !strings.HasPrefix(val, "credential:") {
+		if k, val, ok := strings.Cut(v, "="); ok && decidesWhatRuns(k) && !strings.HasPrefix(val, "credential:") {
 			code = append(code, k)
 		}
 	}

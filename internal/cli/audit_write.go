@@ -7,7 +7,6 @@ import (
 	"time"
 
 	"github.com/sgnd/komando/internal/engine"
-	"github.com/sgnd/komando/internal/out"
 	"github.com/sgnd/komando/internal/store"
 )
 
@@ -71,7 +70,7 @@ func auditRecord(cl *call, st *store.State, command, event string, hosts []strin
 		// the command as it ran, without the passwords, keys and tokens it
 		// carried: the record is kept for years, and a copy of it goes to
 		// the syslog server in clear text (audit_syslog)
-		rec["remote"] = out.MaskSecrets(cl.out.RedactExact(remote))
+		rec["remote"] = cl.out.Stored(remote)
 	}
 	if a := cl.caller().Agent; a != "" {
 		rec["agent"] = a // who typed it: an AI agent
@@ -101,7 +100,7 @@ func auditRecord(cl *call, st *store.State, command, event string, hosts []strin
 	}
 	for k, v := range extra {
 		if s, ok := v.(string); ok && k == "message" {
-			v = out.MaskSecrets(cl.out.RedactExact(s)) // a stop's message, kept for years and sent to syslog
+			v = cl.out.Stored(s) // a stop's message, kept for years and sent to syslog
 		}
 		rec[k] = v
 	}

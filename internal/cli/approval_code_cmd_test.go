@@ -31,6 +31,12 @@ func approvalCodeOn(t *testing.T) bool {
 // fills from what the command printed on stderr so far (up to the question).
 func asPerson(t *testing.T, answer func(stderr string) string, fn func()) {
 	t.Helper()
+	asPersonAt(t, "Type the 6-digit code", answer, fn)
+}
+
+// asPersonAt is asPerson answering the question that holds prompt.
+func asPersonAt(t *testing.T, prompt string, answer func(stderr string) string, fn func()) {
+	t.Helper()
 	inR, inW, err := os.Pipe()
 	if err != nil {
 		t.Fatal(err)
@@ -49,7 +55,7 @@ func asPerson(t *testing.T, answer func(stderr string) string, fn func()) {
 		for {
 			s, err := r.ReadString(':')
 			seen.WriteString(s)
-			if strings.Contains(seen.String(), "Type the 6-digit code") {
+			if strings.Contains(seen.String(), prompt) {
 				inW.WriteString(answer(seen.String()) + "\n")
 				inW.Close()
 				_, _ = r.WriteTo(&seen) // drain until the command is done

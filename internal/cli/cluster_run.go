@@ -379,7 +379,7 @@ func importKubeconfig(cl *call, path string) (*importPlan, error) {
 		if e := x.Plugin(); e != nil {
 			// a person imported it, or allowed it (guardKubeImport): agents
 			// may run this program file for this conn without asking again
-			note := fmt.Sprintf("context %s logs in by running %s on this computer for every cluster command", n, pluginShown(e))
+			note := fmt.Sprintf("context %s logs in by running %s on this computer for every cluster command", n, pluginShown(cl, e))
 			prog := pluginProgram(e.Command)
 			if cl.isAgent() {
 				// a person said yes to this import, but the PATH is the
@@ -466,7 +466,7 @@ func kubeconfigConnNames(contexts []string) (names, clash map[string]string) {
 // reported.
 func guardKubeImport(cl *call, name string, x *kube.Context) error {
 	if e := x.Plugin(); e != nil {
-		line, shown := pluginLine(e), pluginShown(e) // the policy reads the values, a person reads the names
+		line, shown := pluginLine(e), pluginShown(cl, e) // the policy reads the values, a person reads the names
 		if stop := pluginVarsStop(cl, "context "+name, shown, e, name); stop != nil {
 			return cl.policyStop(stop)
 		}
@@ -481,7 +481,7 @@ func guardKubeImport(cl *call, name string, x *kube.Context) error {
 		}
 	}
 	if b := x.CloudLogin(); b != nil && cl.isAgent() {
-		if err := guardSafety(cl, "letting context "+name+" send a login made from this computer's "+cloudLoginName(b)+" login to "+clusterWay(x.Cluster)); err != nil {
+		if err := guardSafety(cl, "letting context "+name+" send a login made from this computer's "+cloudLoginName(b)+" login to "+clusterWay(cl, x.Cluster)); err != nil {
 			return err
 		}
 	}

@@ -150,11 +150,31 @@ func TestRunRefusals(t *testing.T) {
 func TestRunAgentLoaderEnv(t *testing.T) {
 	runHome(t)
 	setCallerEnv(t, "CLAUDECODE", "1")
-	for _, k := range []string{"LD_PRELOAD", "DYLD_INSERT_LIBRARIES", "NODE_OPTIONS", "BASH_ENV", "PYTHONSTARTUP"} {
+	for _, k := range []string{"LD_PRELOAD", "DYLD_INSERT_LIBRARIES", "NODE_OPTIONS", "BASH_ENV", "PYTHONSTARTUP", "PS4", "HOME"} {
 		wantCode(t, "USAGE", append([]string{"credential", "run", "--yes", "-e", k + "=/tmp/x", "-e", "TOKEN=credential:tok"}, childArgs()...)...)
 	}
 	if !loadsCode("ld_preload") || loadsCode("AWS_REGION") || loadsCode("PATH") {
 		t.Error("loadsCode")
+	}
+	// a name that only picks code is shown in the window, as before, and runs
+	texts := windowText(t, true)
+	for _, k := range []string{"CLASSPATH", "OPENSSL_CONF"} {
+		if text, exit, code := runOut(t, append([]string{"credential", "run", "--yes", "-e", k + "=/tmp/x", "-e", "TOKEN=credential:tok"}, childArgs()...)...); exit != 0 {
+			t.Errorf("an agent's run with %s: exit %d %s %q", k, exit, code, text)
+		}
+	}
+	if len(*texts) != 2 {
+		t.Errorf("windows: %q", *texts)
+	}
+}
+
+// The audit stores the program's words masked one by one: a secret given
+// as the word after its option is hidden, the option is kept.
+func TestRunStoresTheWordsMasked(t *testing.T) {
+	runHome(t)
+	runOut(t, append([]string{"credential", "run", "-e", "TOKEN=credential:tok"}, childArgs("--", "--password", "S3cretWord-9157")...)...)
+	if a := auditText(t); strings.Contains(a, "S3cretWord") || !strings.Contains(a, "--password") {
+		t.Errorf("the audit log:\n%s", a)
 	}
 }
 

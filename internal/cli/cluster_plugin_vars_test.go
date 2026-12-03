@@ -142,6 +142,31 @@ func TestPluginCodeVariableStops(t *testing.T) {
 	}
 }
 
+// A variable that only picks code (HOME, CLASSPATH, OPENSSL_CONF) does not
+// stop a login program: a person's import runs as before, and an AI
+// agent's asks the person the same one question, which shows the value
+// with the note. Only the names that make it load or run other code stop.
+func TestPluginPickingVariableIsShownNotStopped(t *testing.T) {
+	invHome(t)
+	l := newLabCluster(t)
+	vars := [][2]string{{"HOME", "/home/a"}, {"CLASSPATH", "/opt/x.jar"}, {"OPENSSL_CONF", "/etc/ssl/k.cnf"}}
+	if _, e := cliRun(t, "import", "kubeconfig", l.kubeconfigFile(t, pluginEnv(vars...))); e != nil {
+		t.Errorf("a person's import with HOME set: %+v", e)
+	}
+	invHome(t) // a new home: the agent's import is the first
+	setCallerEnv(t, "CLAUDECODE", "1")
+	var texts []string
+	saved := askOnScreen
+	askOnScreen = func(_ *call, text string) (bool, bool) { texts = append(texts, text); return true, true }
+	t.Cleanup(func() { askOnScreen = saved; resetApproval() })
+	if _, e := cliRun(t, "--yes", "import", "kubeconfig", l.kubeconfigFile(t, pluginEnv(vars...))); e != nil {
+		t.Errorf("an agent's import with HOME set, allowed in the window: %+v", e)
+	}
+	if len(texts) != 1 || !strings.Contains(texts[0], "HOME=/home/a") || !strings.Contains(texts[0], "OPENSSL_CONF=/etc/ssl/k.cnf") || !strings.Contains(texts[0], "is shown: it decides what runs") {
+		t.Errorf("the one window does not show the values with the note: %q", texts)
+	}
+}
+
 // An empty variable name is one a shell cannot set: it stops too, and
 // the reason shows it as ”.
 func TestPluginEmptyVariableNameStops(t *testing.T) {

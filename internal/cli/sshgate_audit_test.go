@@ -149,6 +149,17 @@ func TestSSHGateAudit(t *testing.T) {
 			}
 		}
 	})
+	t.Run("a refusal's message is stored masked", func(t *testing.T) {
+		invHome(t)
+		for _, first := range []string{"ghp_" + strings.Repeat("A1b2", 9), "--password=Zx9-s3cret-9157"} {
+			gateRunFrom(t, "", first+" list", "--name", "phone")
+			a := lastAudit(t)
+			reason, _ := a["reason"].(string)
+			if strings.Contains(reason, "A1b2A1b2") || strings.Contains(reason, "Zx9-s3cret") || !strings.Contains(reason, "is not komando") {
+				t.Errorf("%q: the record's reason is %q", first, reason)
+			}
+		}
+	})
 	t.Run("a long command is cut in the record", func(t *testing.T) {
 		invHome(t)
 		gateRunFrom(t, "203.0.113.7 51000 10.0.0.2 22", "komando version "+strings.Repeat("a", 3000), "--name", "phone")

@@ -106,7 +106,7 @@ func runLocal(cl *call, pairs, args []string) error {
 	}
 	keys := slices.Sorted(maps.Keys(env))
 	rec := map[string]any{"program": prog, "env": keys, "secrets": refs}
-	shown := strings.Join(append([]string{prog}, args[1:]...), " ")
+	shown := argvLine(out.MaskWords(append([]string{prog}, args[1:]...))) // stored: masked word by word
 
 	if err := runGuard(cl, st, refs, prog, plainPairs(env)); err != nil {
 		if !cl.dryRun() {
@@ -437,13 +437,26 @@ func loadsCode(k string) bool {
 	switch k {
 	case "GOFLAGS", "GOTOOLCHAIN", "GOENV", "RUSTC", "RUSTC_WRAPPER", "JAVA_HOME", "MAVEN_OPTS", "GRADLE_OPTS", "CC", "CXX", // pick the toolchain's binaries
 		"BASH_ENV", "ENV", "ZDOTDIR", "PROMPT_COMMAND", "SHELLOPTS", "PS4", "IFS", "EDITOR", "VISUAL",
-		"BROWSER", "LESSOPEN", "LESSCLOSE", "SHELL",
-		"PATH", "HOME", "SUDO_EDITOR", "SYSTEMD_EDITOR", "FCEDIT", "VIMINIT", "EXINIT", // pick the program or its startup files
+		"BROWSER", "LESSOPEN", "LESSCLOSE", "SHELL":
+		return true
+	}
+	return strings.Contains(k, "ASKPASS")
+}
+
+// decidesWhatRuns reports whether a variable's value decides what runs, so
+// a line a person approves shows it with a note: the names loadsCode stops
+// on, and the names that pick the program or its startup files, libraries
+// and config (PATH, HOME, CLASSPATH, OPENSSL_CONF ...). These are shown
+// only: ordinary programs get them, and stopping them would stop ordinary
+// work.
+func decidesWhatRuns(k string) bool {
+	switch strings.ToUpper(k) {
+	case "PATH", "HOME", "SUDO_EDITOR", "SYSTEMD_EDITOR", "FCEDIT", "VIMINIT", "EXINIT",
 		"OPENSSL_CONF", "OPENSSL_ENGINES", "OPENSSL_MODULES", "GCONV_PATH", "DOTNET_STARTUP_HOOKS", "CORECLR_PROFILER_PATH",
 		"LUA_INIT", "LUA_PATH", "PERLLIB", "CLASSPATH", "TCLLIBPATH", "PHP_INI_SCAN_DIR", "PSMODULEPATH", "GEM_PATH", "BUNDLE_GEMFILE":
 		return true
 	}
-	return strings.Contains(k, "ASKPASS")
+	return loadsCode(k)
 }
 
 // sameFile reports whether the program file is the one komando checked.

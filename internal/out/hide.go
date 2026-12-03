@@ -172,6 +172,72 @@ func (p *Printer) ForgetAdded() {
 		h.added = false
 		return h.vault
 	})
+	p.stores = nil // StoreAs lines are one command's too
+}
+
+// storedLine is a line a person reads whole and its twin built from the
+// same words masked (StoreAs).
+type storedLine struct{ shown, stored string }
+
+// StoreAs says that shown, a line a person reads whole before they decide
+// (a login program's words, a proxy URL), is stored and sent away as
+// stored: the same line built from its words through MaskWords, which
+// knows that the word after --client-secret is its value. Text masking
+// cannot know that once the words are joined. From now on in this command,
+// every copy that holds shown carries stored instead in the audit log and
+// syslog (Stored) and in what an AI agent reads (Redact, the JSON
+// envelope); a person's own terminal and the approval window keep shown.
+func (p *Printer) StoreAs(shown, stored string) {
+	if shown == "" || shown == stored {
+		return
+	}
+	p.hmu.Lock()
+	defer p.hmu.Unlock()
+	stores := append(slices.Clone(p.stores), storedLine{shown, stored})
+	// longest first, so a line that holds another is swapped whole
+	sort.SliceStable(stores, func(i, j int) bool { return len(stores[i].shown) > len(stores[j].shown) })
+	p.stores = stores
+}
+
+// Stored is s as komando stores it or sends it to a syslog server: the
+// lines StoreAs named carry their masked twin, the values komando keeps
+// secret are hidden exactly, and what looks like a secret is masked.
+func (p *Printer) Stored(s string) string {
+	return MaskSecrets(p.RedactExact(p.swapStored(s, false)))
+}
+
+// sentText is s as this printer sends it to an AI agent (Mask): each
+// StoreAs line swapped for its twin. A person's own output is unchanged.
+func (p *Printer) sentText(s string) string {
+	if !p.Mask {
+		return s
+	}
+	return p.swapStored(s, false)
+}
+
+// sentJSON is sentText for a JSON document, where each line stands as
+// jsonText writes it.
+func (p *Printer) sentJSON(b []byte) []byte {
+	if !p.Mask {
+		return b
+	}
+	return []byte(p.swapStored(string(b), true))
+}
+
+// swapStored replaces, in s, each StoreAs line with its twin, as jsonText
+// writes both when s is a JSON document.
+func (p *Printer) swapStored(s string, inJSON bool) string {
+	p.hmu.RLock()
+	stores := p.stores
+	p.hmu.RUnlock()
+	for _, l := range stores {
+		if inJSON {
+			s = strings.ReplaceAll(s, jsonText(l.shown), jsonText(l.stored))
+		} else {
+			s = strings.ReplaceAll(s, l.shown, l.stored)
+		}
+	}
+	return s
 }
 
 // Spare stops hiding, in this printer's output, the vault values that s

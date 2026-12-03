@@ -223,15 +223,15 @@ func hideOwnSecrets(c *cobra.Command, words []string) []string {
 
 // secretValueHidden is the value v of komando's secret flag name as a line
 // shows it: a credential: reference as it is; for --env the name kept, and
-// the value too when the name decides what runs (loadsCode: BASH_ENV,
-// LD_PRELOAD, GIT_SSH_COMMAND ...); for --header the header's name kept.
+// the value too when the name decides what runs (decidesWhatRuns: BASH_ENV,
+// LD_PRELOAD, PATH, HOME ...); for --header the header's name kept.
 func secretValueHidden(name, v string) string {
 	ref := func(x string) bool { return strings.HasPrefix(x, "credential:") }
 	switch k, val, ok := strings.Cut(v, "="); {
 	case ref(v):
 		return v
 	case name == "env" && ok:
-		if ref(val) || loadsCode(k) {
+		if ref(val) || decidesWhatRuns(k) {
 			return v
 		}
 		return k + "=" + out.Hidden
