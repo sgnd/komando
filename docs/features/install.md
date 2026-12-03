@@ -9,10 +9,10 @@ it again.
 Open a terminal (on macOS the **Terminal** app) and paste:
 
 ```bash
-curl --proto '=https' --tlsv1.2 -fsSL https://raw.githubusercontent.com/sgnd/komando/v0.20.1/install.sh | KOMANDO_VERSION=v0.20.1 sh
+curl --proto '=https' --tlsv1.2 -fsSL https://raw.githubusercontent.com/sgnd/komando/v0.21.0/install.sh | KOMANDO_VERSION=v0.21.0 sh
 ```
 
-The line runs the installer of release v0.20.1 and installs exactly that
+The line runs the installer of release v0.21.0 and installs exactly that
 release.
 
 Then check that it works:
@@ -28,9 +28,9 @@ and add that line to `~/.zshrc` (macOS) or `~/.bashrc` (Linux) so it stays.
 Want to read the script first? Download it, read it, then run it:
 
 ```bash
-curl --proto '=https' --tlsv1.2 -fsSLO https://raw.githubusercontent.com/sgnd/komando/v0.20.1/install.sh
+curl --proto '=https' --tlsv1.2 -fsSLO https://raw.githubusercontent.com/sgnd/komando/v0.21.0/install.sh
 less install.sh
-KOMANDO_VERSION=v0.20.1 sh install.sh
+KOMANDO_VERSION=v0.21.0 sh install.sh
 ```
 
 The `install.sh` line in a release's `checksums.txt` is the hash of that
@@ -104,7 +104,7 @@ your AI agents get the skill of the new version. Until then
   Run `sudo komando update`. As root it writes nothing in `~/.komando`.
 - On Windows the running `komando.exe` is renamed aside (Windows does not
   let a running program be replaced) and the new one takes its name.
-- `komando update v0.20.1` installs that version (only releases after
+- `komando update v0.21.0` installs that version (only releases after
   0.13.0 are signed; see below for older ones). Going back to an older
   version asks you first, because an older komando may lack safety checks
   the newer one has. An AI agent needs `--yes` and your "Allow once".
@@ -115,7 +115,7 @@ your AI agents get the skill of the new version. Until then
   release is older than the komando you run.
 - A komando you built yourself from a commit between releases is not
   replaced (`SOURCE_BUILD`): build it again instead. One built at a release
-  tag (`go install ...@v0.20.1`) counts as that release.
+  tag (`go install ...@v0.21.0`) counts as that release.
 - Run as you, the update is written to the audit log like any other change.
 - `update` installs only a release signed with the komando project's key,
   which is built into komando. The release workflow signs `checksums.txt`
@@ -128,7 +128,7 @@ your AI agents get the skill of the new version. Until then
   them, use the install line with `KOMANDO_VERSION=v0.13.0`.
 - The signature covers the version too. From 0.15.0 on, the first line of
   `checksums.txt` names the release and the day it was made
-  (`komando-release v0.20.1 2026-12-02`). `update` and the install line
+  (`komando-release v0.21.0 2026-12-03`). `update` and the install line
   install a release only as the version that line names, so the signed
   files of an older release cannot pass as a newer one
   (`RELEASE_SIGNATURE_INVALID`). 0.14.0 and 0.14.1 were signed before the
@@ -150,10 +150,38 @@ your AI agents get the skill of the new version. Until then
 
 Installed with `sudo` and the install line? Update the same way, with the
 install line of the release you want:
-`curl --proto '=https' --tlsv1.2 -fsSL https://raw.githubusercontent.com/sgnd/komando/v0.20.1/install.sh | sudo KOMANDO_VERSION=v0.20.1 sh`.
+`curl --proto '=https' --tlsv1.2 -fsSL https://raw.githubusercontent.com/sgnd/komando/v0.21.0/install.sh | sudo KOMANDO_VERSION=v0.21.0 sh`.
 Without `sudo` the installer cannot write there, puts the new version in
 `~/.local/bin`, and your terminal may keep running the old one.
 `komando version` shows which one runs.
+
+## Update to v0.21.0
+
+v0.21.0 adds an SSH key given as its text and the key exchange in
+`komando test`, and refuses every redirect from https to plain http. It
+removes nothing and does not move the store, so `komando update v0.20.1`
+goes back.
+
+- **Your scripts and AI agents:** nothing to change. No command, flag,
+  error code, JSON field or exit code is removed or renamed, and
+  `meta.contract` stays 3. New: the error code `REGISTRY_STORAGE_DENIED`
+  and the field `key_exchange`. Run `komando agent skill install` (without
+  `sudo`) so your AI agents get the skill of this version.
+- **A registry that serves its layers from storage over plain http:**
+  `registry oci image copy` stops with `REGISTRY_STORAGE_DENIED`. Serve
+  that storage over https, or let the registry serve its layers itself
+  (registry:2: `storage.redirect.disable: true`).
+- **An approval code you set up before:** it keeps working. Set it up
+  again only if you want the longer secret.
+
+Then, by what you run now:
+
+- **v0.20.0 or v0.20.1:** run `komando update`, then
+  `komando agent skill install` and `komando doctor`.
+- **An older release:** read [Update to v0.20.0](#update-to-v0200) first,
+  then run the same three commands.
+- **Back to v0.20.1:** `komando update v0.20.1` (it asks you first; an AI
+  agent needs `--yes` and your "Allow once").
 
 ## Update to v0.20.1
 
