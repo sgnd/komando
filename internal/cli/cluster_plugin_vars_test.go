@@ -3,6 +3,7 @@ package cli
 import (
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -22,6 +23,9 @@ func pluginWithFunction(marker string) string {
 // credential plugin needs one, and bash runs BASH_FUNC_x%% as code. The
 // stop and every window name the variable with its value.
 func TestPluginVariableAShellCannotNameStops(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("Unix only: the kubeconfig's login program is a /bin/sh script")
+	}
 	invHome(t)
 	l := newLabCluster(t)
 	setCallerEnv(t, "CLAUDECODE", "1")
