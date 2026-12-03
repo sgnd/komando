@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"net/url"
+	"slices"
 	"strings"
 )
 
@@ -41,3 +42,18 @@ type hiddenURLs struct {
 
 func (h hiddenURLs) Error() string { return h.msg }
 func (h hiddenURLs) Unwrap() error { return h.err }
+
+// hideRedirectArgs is a with HideRedirectURLs applied to each error in it
+// (Errf's arguments); a without an error comes back as it is.
+func hideRedirectArgs(a []any) []any {
+	if !slices.ContainsFunc(a, func(x any) bool { _, ok := x.(error); return ok }) {
+		return a
+	}
+	a = slices.Clone(a)
+	for i, x := range a {
+		if e, ok := x.(error); ok {
+			a[i] = HideRedirectURLs(e)
+		}
+	}
+	return a
+}

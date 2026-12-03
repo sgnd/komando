@@ -495,6 +495,7 @@ var reviewedDialSites = map[string]int{
 	"sslvpn/anyconnect_dtls.go *acTun.startDTLS": 2, // UDP to the DTLS address the gateway hands back
 	// no target a key names: the audit sink, cloud sign-in, a test proxy
 	"cli/audit_syslog.go deliver": 2, "transport/http.go HTTP": 1, "cloud/azure.go ": 1, "cloud/ssm.go SSMDial": 1,
+	"cloud/aws_http.go imdsHTTPClient":              1, // AWS's instance metadata address, for AWS sign-in
 	"transport/proxytest/proxytest.go *Proxy.serve": 1,
 	// host tunnel start: a change no key runs (gateOnServers)
 	"cli/tunnel.go tunnelServeCmd": 1,
