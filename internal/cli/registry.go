@@ -205,7 +205,7 @@ func registryErr(err error) error {
 	var storage *registry.StorageHTTPError
 	if errors.As(err, &storage) {
 		return out.Errf(out.ExitRemote, "REGISTRY_STORAGE_DENIED",
-			"serve that storage over https, or let the registry serve its layers itself (registry:2: storage.redirect.disable: true; Harbor: storage_service.redirect.disable)",
+			"serve that storage over https, or let the registry serve its layers itself (registry:2: storage.redirect.disable: true; Harbor: storage_service.redirect.disable); then check with `komando registry oci image show NAME IMAGE`",
 			"the registry sends a layer on to storage over plain http, which komando does not follow: %v", err)
 	}
 	var down *transport.DowngradeError
@@ -770,6 +770,6 @@ func init() {
 // proxy in front, or a Location that cannot be read.
 func refusedRedirectErr(err error) error {
 	return out.Errf(out.ExitRemote, "REGISTRY_ERROR",
-		"keep every answer of the registry, its token service and any proxy in front on https; komando does not leave https once a request is on it",
+		"keep every answer of the registry, its token service and any proxy in front on https, then check the conn with `komando test NAME`; komando does not leave https once a request is on it",
 		"the registry sent the request on to a place that is not https: %v", err)
 }
