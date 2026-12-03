@@ -111,19 +111,19 @@ func (s *sessionOpts) attachCall(cl *call, ctx context.Context, c *cobra.Command
 // on. A nil sessionRun runs the command as before.
 type sessionRun struct {
 	opts     sessionOpts
-	st       *store.State // for the audit entry of the start
-	shown    string
+	st       *store.State  // for the audit entry of the start
+	rec      out.StoredRun // the record of the command (the start's audit, the records on the server and here)
 	id       string // empty: no session (none could be made, or the start failed)
 	nextFrom *int64 // where an --attach reads on, while the run goes on
 }
 
 // sessionFor is exec's session for this run, or nil: the run is a plain
 // exec on one Unix server without --pty.
-func sessionFor(st *store.State, name string, hosts []*store.Host, o execOpts, shown string) *sessionRun {
+func sessionFor(st *store.State, name string, hosts []*store.Host, o execOpts, rec out.StoredRun) *sessionRun {
 	if o.session == nil || name != "exec" || len(hosts) != 1 || hosts[0].Windows() || o.pty {
 		return nil
 	}
-	return &sessionRun{opts: *o.session, st: st, shown: shown}
+	return &sessionRun{opts: *o.session, st: st, rec: rec}
 }
 
 // note puts the session's ID into exec's audit record, when there is one.
@@ -174,7 +174,8 @@ func (s *sessionRun) run(cl *call, ctx context.Context, c *sshx.Client, r sshx.R
 	if err != nil {
 		return nil, err
 	}
-	script, err := execsession.BeginScript(execsession.Start{ID: id, Shown: s.shown, Run: start, Env: len(exports),
+	shown := s.rec.Through(cl.out.Stored).Text()
+	script, err := execsession.BeginScript(execsession.Start{ID: id, Shown: shown, Run: start, Env: len(exports),
 		Password: len(pw), Input: r.Stdin != nil, SudoGuard: r.Sudo || r.SudoUser != "", Timeout: r.Timeout, LogMax: s.opts.logMax}, hostSessions(host))
 	if err != nil {
 		return nil, err
@@ -197,8 +198,8 @@ func (s *sessionRun) run(cl *call, ctx context.Context, c *sshx.Client, r sshx.R
 		cl.out.Warn(host + ": " + w)
 	}
 	s.id = id
-	audit(cl, s.st, "exec", []string{host}, s.shown, true, map[string]any{"session": id, "started": true, "sudo": r.Sudo})
-	rec := &store.ExecSession{ID: id, Host: host, Command: s.shown, PID: facts.PID, PGID: facts.PGID, ProcStart: facts.Start,
+	auditRun(cl, s.st, "exec", []string{host}, s.rec, true, map[string]any{"session": id, "started": true, "sudo": r.Sudo})
+	rec := &store.ExecSession{ID: id, Host: host, Command: shown, PID: facts.PID, PGID: facts.PGID, ProcStart: facts.Start,
 		StartedAt: time.Now().UTC(), Sudo: r.Sudo, SudoUser: r.SudoUser, Actor: actor(cl), Agent: cl.isAgent()}
 	if err := store.UpdateRuntime(cl.storeWrite(), func(st *store.State) error { st.ExecSessions[id] = rec; return nil }); err != nil {
 		cl.out.Warn(host + ": session " + id + " runs, but this computer could not record it: " + err.Error())

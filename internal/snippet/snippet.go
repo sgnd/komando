@@ -34,7 +34,7 @@ type Channel uint8
 
 const (
 	_        Channel = iota
-	Text             // into the text: quoted by the family's shell (sshx.Q, sshx.PSQ)
+	Text             // into the text: quoted by the family's shell (sshx.Q, out.PSQ)
 	SQLIdent         // a SQL identifier: quoted by dbx for its engine, in the client call
 	SQLValue         // a SQL value: a bind parameter, never spliced
 	RESP             // a cache argument: its own RESP argument, never a joined line

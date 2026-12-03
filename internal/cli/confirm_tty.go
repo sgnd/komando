@@ -76,53 +76,68 @@ func protectedQuestions(args, names []string, it, note string) (shown, stored st
 }
 
 // storedLine is a komando command line as the audit stores it: the values
-// komando's parser gave its own secret flags hidden (ownSecretsHidden, so
-// -e NAME=value and a value that starts with a dash too), then every word
-// masked as its kind asks (out.MaskArgs: exec's own scripts, ownScripts,
-// by the shell's grammar), then the line.
+// komando's parser gave its own secret flags hidden (hideOwnSecrets, so
+// -e NAME=value and a value that starts with a dash too), every word
+// masked as one value, and the remote command of host ssh exec and host
+// winrm exec (execRemote) taken from its record (out.StoreRun, for the
+// target's shell): the same text the audit's remote holds, then the line.
 func storedLine(args []string) string {
 	c, _, pos := lineWords(args)
 	hidden := args
 	if c != nil && c.Flags().Parsed() {
 		hidden = hideOwnSecrets(c, args)
 	}
-	scripts := ownScripts(c, args)
-	if len(scripts) > 0 && len(pos) > 0 && lineWindows(quietCall(), pos[0]) {
-		// a PowerShell line: komando has no reader for it (storedRemoteLine)
-		hidden = slices.Clone(hidden)
-		for i := range scripts {
-			hidden[i] = out.HideScript(hidden[i])
+	masked := out.StoreRun(hidden, out.RunArgv).Words()
+	if from, scripts := execRemote(c, args); from >= 0 || len(scripts) > 0 {
+		kind := runKind(len(pos) > 0 && lineWindows(quietCall(), pos[0]))
+		if from >= 0 {
+			copy(masked[from:], out.StoreRun(hidden[from:], kind).Words())
 		}
-		scripts = nil
+		for i, prefix := range scripts {
+			masked[i] = prefix + out.StoreRun([]string{strings.TrimPrefix(hidden[i], prefix)}, kind).Text()
+		}
 	}
-	return out.MaskSecrets(commandLineOf(out.MaskArgs(hidden, scripts)))
+	return out.MaskSecrets(commandLineOf(masked))
 }
 
-// ownScripts are the words of a komando command line that host ssh exec
-// and host winrm exec run as a script: the value of -c (--cmd), and the
-// one word after -- (remoteLine). Read from the flags komando's parser
-// gave the line (c, from lineWords). Two or more words after -- are
-// arguments.
-func ownScripts(c *cobra.Command, args []string) map[int]bool {
+// execRemote is where the remote command of host ssh exec and host winrm
+// exec is in a komando command line: from, the index of the first word
+// after -- (-1 when none); scripts, the words that hold the value of -c
+// (--cmd), each with what comes before the value in it (-c VALUE: "",
+// --cmd=VALUE: "--cmd="). Read from the flags komando's parser gave the
+// line (c, from lineWords).
+func execRemote(c *cobra.Command, args []string) (from int, scripts map[int]string) {
+	from = -1
 	if c == nil || c.Name() != "exec" || !strings.HasPrefix(c.CommandPath(), "komando host ") {
-		return nil
+		return from, nil
 	}
-	found := map[int]bool{}
-	if d := c.Flags().ArgsLenAtDash(); d >= 0 && len(c.Flags().Args())-d == 1 {
-		found[len(args)-1] = true // the words after -- run to the end
+	if d := c.Flags().ArgsLenAtDash(); d >= 0 {
+		after := len(c.Flags().Args()) - d
+		for i, w := range args {
+			if w == "--" && len(args)-i-1 == after && after > 0 {
+				from = i + 1
+				break
+			}
+		}
 	}
+	scripts = map[int]string{}
 	if f := c.Flags().Lookup("cmd"); f != nil && f.Changed {
 		v := f.Value.String()
 		for i, w := range args {
 			if w == "--" {
 				break
 			}
-			if w == v && i > 0 && (args[i-1] == "-c" || args[i-1] == "--cmd") || w == "--cmd="+v || w == "-c"+v {
-				found[i] = true
+			switch {
+			case w == v && i > 0 && (args[i-1] == "-c" || args[i-1] == "--cmd"):
+				scripts[i] = ""
+			case w == "--cmd="+v:
+				scripts[i] = "--cmd="
+			case w == "-c"+v:
+				scripts[i] = "-c"
 			}
 		}
 	}
-	return found
+	return from, scripts
 }
 
 // protectedLine is the command line the protected question shows.

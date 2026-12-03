@@ -278,7 +278,7 @@ func screenTierIf(words []string, r riskRow) string {
 // whether that command changes something, so it says what runs where and
 // that. "" for any other line. Nothing of the command is hidden: a
 // server's text as exec sends it (execRemoteText, with exec's note on the
-// words), a pod's words as it gets them (argvLine).
+// words), a pod's words as it gets them (out.ArgvLine).
 func screenRemoteRun(words []string) string {
 	c, _, pos := lineWords(words)
 	if c == nil || len(pos) == 0 || c.Name() != "exec" && c.Name() != "raw" {
@@ -294,7 +294,7 @@ func screenRemoteRun(words []string) string {
 	switch {
 	case strings.Contains(" "+c.CommandPath()+" ", " cluster "):
 		// a pod's or a cluster's command runs as these words
-		return "This runs `" + remoteLineShown(remote, argvLine) + "` on " + pos[0] + "; komando cannot tell whether that changes something."
+		return "This runs `" + remoteLineShown(remote, out.ArgvLine) + "` on " + pos[0] + "; komando cannot tell whether that changes something."
 	case c.Name() == "exec" && strings.HasPrefix(c.CommandPath(), "komando host "):
 		return hostExecReview(pos[0], remote)
 	}

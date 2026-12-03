@@ -157,7 +157,7 @@ func TestApprovalLineReadsBackAsTheWords(t *testing.T) {
 		}{
 			"commandLineOf":   {approvalLine(words, commandLineOf), append([]string{"komando"}, shownWords...)},
 			"pickCommandLine": {approvalLine(words, pickCommandLine), shownWords},
-			"argvLine":        {remoteLineShown(gen, argvLine), gen},
+			"out.ArgvLine":    {remoteLineShown(gen, out.ArgvLine), gen},
 		} {
 			toks, bad := policy.Lex(c.line)
 			var got []string

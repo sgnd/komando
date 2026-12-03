@@ -347,7 +347,7 @@ func pluginTrust(cl *call, e *kube.ExecAuth, program string, cluster kube.Cluste
 }
 
 // pluginLine is a credential plugin's command line, as it runs (an
-// argument vector: argvLine, which the destructive-command policy reads),
+// argument vector: out.ArgvLine, which the destructive-command policy reads),
 // after every variable the kubeconfig gives it (PATH=... changes what
 // runs). When a name is one a shell cannot set (pluginOddVars), the
 // variables follow env, so the line still shows each of them.
@@ -362,7 +362,7 @@ func pluginLine(e *kube.ExecAuth) string {
 		}
 		vars = append([]string{"env"}, vars...)
 	}
-	return strings.Join(append(vars, argvLine(append([]string{e.Command}, e.Args...))), " ")
+	return strings.Join(append(vars, out.ArgvLine(append([]string{e.Command}, e.Args...))), " ")
 }
 
 // pluginShown is a kubeconfig's login program as a person reads it, in a
@@ -374,14 +374,14 @@ func pluginLine(e *kube.ExecAuth) string {
 // words is what the audit, syslog and an AI agent get (Printer.StoreAs).
 func pluginShown(cl *call, e *kube.ExecAuth) string {
 	shown := pluginText(e, slices.Clone[[]string])
-	cl.out.StoreAs(shown, pluginText(e, out.MaskWords))
+	cl.out.StoreAs(shown, pluginText(e, func(w []string) []string { return out.StoreRun(w, out.RunArgv).Words() }))
 	return shown
 }
 
 // pluginText is pluginShown's line with each word passed through words:
 // as typed, or masked (out.MaskWords) for the stored copy.
 func pluginText(e *kube.ExecAuth, words func([]string) []string) string {
-	line := "`" + argvLine(words(append([]string{e.Command}, e.Args...))) + "`"
+	line := "`" + out.ArgvLine(words(append([]string{e.Command}, e.Args...))) + "`"
 	if len(e.Env) == 0 {
 		return line
 	}

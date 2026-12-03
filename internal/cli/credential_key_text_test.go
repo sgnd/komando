@@ -576,7 +576,7 @@ func TestStoredLinesHideKeyText(t *testing.T) {
 		t.Errorf("Stored: %q", got)
 	}
 	words := append([]string{"host", "ssh", "exec", "web", "--", "echo"}, strings.Fields(text)...)
-	if got := strings.Join(out.MaskWords(words), " "); echoes(got, text) {
+	if got := strings.Join(out.StoreRun(words, out.RunArgv).Words(), " "); echoes(got, text) {
 		t.Errorf("MaskWords: %q", got)
 	}
 }

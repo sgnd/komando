@@ -20,7 +20,7 @@ func TestQuotedValueIsHidden(t *testing.T) {
 	for _, line := range []string{
 		`mysql -p'pa'"'"'ss-word-9157' app`, // sh, as sshx.Q quotes
 		`mysql -p'pa'\''ss-word-9157' app`,  // sh, the other common way
-		`& 'mysql' '-ppa''ss-word-9157'`,    // PowerShell, as sshx.PSQ quotes
+		`& 'mysql' '-ppa''ss-word-9157'`,    // PowerShell, as PSQ quotes
 		"mysql -p" + v + " app",             // as typed
 	} {
 		for name, got := range map[string]string{"text": p.Redact(line), "audit": p.RedactExact(line), "JSON": asJSON(line)} {
@@ -36,7 +36,7 @@ func TestQuotedValueIsHidden(t *testing.T) {
 	}
 }
 
-// PowerShell's quoting (sshx.PSQ) doubles the typographic single quotes
+// PowerShell's quoting (PSQ) doubles the typographic single quotes
 // too: a stored value with one stays hidden in that form.
 func TestPowerShellQuotedValueIsHidden(t *testing.T) {
 	const v = "pa’ss-word-9157"

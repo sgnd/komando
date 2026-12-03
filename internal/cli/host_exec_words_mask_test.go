@@ -5,45 +5,17 @@ import (
 	"net/url"
 	"strings"
 	"testing"
-
-	"github.com/sgnd/komando/internal/out"
-	"github.com/sgnd/komando/internal/sshx"
-	"github.com/sgnd/komando/internal/store"
 )
 
 // storedCopies are the copies of a command's words after -- that komando
-// stores or sends, each as the code composes it: exec's audit remote and
-// its syslog copy (Printer.Stored of storedRemoteLine, sh and PowerShell),
-// an AI agent's result and dry run plan with --sudo, the timeout hint,
-// cluster exec's and credential run's stored line, the protected question
-// as the audit stores it in confirmed, and exec's note on the words
-// (stderr, meta.warnings, the window). The protected question, which
-// reads komando's whole command tree, only when question is true.
+// stores or sends (everyCopy), for a server whose shell is sh and for a
+// Windows server. The protected question, which reads komando's whole
+// command tree, only when question is true.
 func storedCopies(words []string, question bool) map[string]string {
-	stored := &out.Printer{}
-	agent := &out.Printer{Mask: true}
-	c := map[string]string{
-		"argv (cluster exec, credential run)": argvLine(out.MaskWords(words)),
-		"note, sh":                            wordsNote(words, false),
-		"note, PowerShell":                    wordsNote(words, true),
+	c := everyCopy(words, nil, false, question)
+	for name, copy := range everyCopy(words, nil, true, false) {
+		c[name+", PowerShell"] = copy
 	}
-	if question {
-		args := append([]string{"host", "ssh", "exec", "db1", "--"}, words...)
-		_, q := protectedQuestions(args, []string{"db1"}, "it", wordsNote(words, false))
-		c["protected question, confirmed"] = stored.Stored(q)
-	}
-	for _, windows := range []bool{false, true} {
-		line := storedRemoteLine(words, windows)
-		c[map[bool]string{false: "exec audit remote and syslog, sh", true: "exec audit remote and syslog, PowerShell"}[windows]] = stored.Stored(line)
-		c[map[bool]string{false: "agent result, sh", true: "agent result, PowerShell"}[windows]] = agent.Redact(line)
-	}
-	line := storedRemoteLine(words, false)
-	plan, _, err := sshx.BuildCommand(&sshx.Client{Host: &store.Host{Name: "db1"}}, sshx.RunRequest{Command: line, Sudo: true})
-	if err != nil {
-		plan = err.Error()
-	}
-	c["agent dry run with --sudo"] = agent.Redact(plan)
-	c["agent timeout hint"] = agent.Redact(execLine("exec", &store.Host{Name: "db1"}, line, nil, execOpts{sudo: true}))
 	return c
 }
 

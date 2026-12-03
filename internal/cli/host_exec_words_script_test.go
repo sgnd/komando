@@ -25,7 +25,7 @@ func TestStoredCopiesSayWhatAScriptRan(t *testing.T) {
 		{[]string{"sh", "-c", "API_TOKEN=none; PGPASSWORD='Xy7&Qw9' psql"}, []string{"psql"}, []string{"Xy7", "Qw9"}},
 	} {
 		copies := map[string]string{
-			"argv (cluster exec, credential run)": argvLine(out.MaskWords(c.words)),
+			"argv (cluster exec, credential run)": out.StoreRun(c.words, out.RunArgv).Text(),
 			"protected question, stored":          storedLine(append([]string{"host", "ssh", "exec", "web1", "--"}, c.words...)),
 		}
 		for name, copy := range copies {
@@ -80,18 +80,18 @@ func TestExecAgentDryRunWithSudoKeepsNoValue(t *testing.T) {
 func scriptCopies(script string) map[string]string {
 	p := &out.Printer{}
 	return map[string]string{
-		"exec one word, audit":         p.Stored(storedRemoteLine([]string{script}, false)),
-		"exec sh -c words, audit":      p.Stored(storedRemoteLine([]string{"sh", "-c", script}, false)),
+		"exec one word, audit":         p.Stored(out.StoreRun([]string{script}, out.RunSh).Text()),
+		"exec sh -c words, audit":      p.Stored(out.StoreRun([]string{"sh", "-c", script}, out.RunSh).Text()),
 		"protected question, one word": storedLine([]string{"host", "ssh", "exec", "db1", "--", script}),
 		"protected question, -c":       storedLine([]string{"host", "ssh", "exec", "db1", "-c", script}),
-		"cluster exec, bash -lc":       argvLine(out.MaskWords([]string{"bash", "-lc", script})),
+		"cluster exec, bash -lc":       out.StoreRun([]string{"bash", "-lc", script}, out.RunArgv).Text(),
 	}
 }
 
 // For generated scripts of several commands joined by ; && || | and line
 // breaks, each with a secret setting whose value holds any printable
-// character (quoted as a person writes it), every stored copy names every
-// command and holds no four characters of any value.
+// character (quoted as a person writes it), the record names every command
+// and no stored copy holds four characters of any value.
 func TestStoredScriptsSayWhatRanAndKeepNoValue(t *testing.T) {
 	r := rand.New(rand.NewSource(3))
 	names := []string{"PGPASSWORD", "API_TOKEN", "X_SECRET", "--password"}
@@ -127,12 +127,15 @@ func TestStoredScriptsSayWhatRanAndKeepNoValue(t *testing.T) {
 			}
 		}
 		copies, base := scriptCopies(script.String()), scriptCopies(skeleton.String())
-		for name, copy := range copies {
+		for _, words := range [][]string{{script.String()}, {"sh", "-c", script.String()}} {
+			names := " " + strings.Join(out.StoreRun(words, out.RunSh).Names(), " ") + " "
 			for _, c := range cmds {
-				if !strings.Contains(copy, c) {
-					t.Fatalf("script %q: %s lost %s: %q", script.String(), name, c, copy)
+				if !strings.Contains(names, " "+c+" ") {
+					t.Fatalf("script %q: the names %q lack %s", script.String(), names, c)
 				}
 			}
+		}
+		for name, copy := range copies {
 			for _, v := range vals {
 				if run := leaks(v, copy, base[name]); run != "" {
 					t.Fatalf("script %q: %s holds %q of %q: %q", script.String(), name, run, v, copy)
@@ -155,7 +158,7 @@ func TestStoredScriptsKomandoCannotRead(t *testing.T) {
 		{"cat > /etc/app.env <<EOF\npassword=abcdef\nEOF", true},
 		{"cat > /etc/motd <<EOF\nhello\nEOF", false},
 	} {
-		got := out.MaskScript(c.script)
+		got := out.StoreRun([]string{c.script}, out.RunSh).Text()
 		if c.hidden && got != out.ScriptHidden(len(c.script)) {
 			t.Errorf("%q: %q, want the script marker", c.script, got)
 		}
@@ -164,7 +167,7 @@ func TestStoredScriptsKomandoCannotRead(t *testing.T) {
 		}
 	}
 	// a comment's secret, a substitution's command and the commands after it
-	got := out.MaskScript("PGPASSWORD=$(cat /run/pw) psql; rm x # password=abcdef")
+	got := out.StoreRun([]string{"PGPASSWORD=$(cat /run/pw) psql; rm x # password=abcdef"}, out.RunSh).Text()
 	if !strings.Contains(got, "$(cat /run/pw)") || !strings.Contains(got, "rm x") || strings.Contains(got, "abcdef") {
 		t.Errorf("substitution and comment: %q", got)
 	}
@@ -173,7 +176,7 @@ func TestStoredScriptsKomandoCannotRead(t *testing.T) {
 	for i := 0; i < 2; i++ {
 		nested = "sh -c " + out.ShellWord(nested)
 	}
-	if got := out.MaskScript(nested); !strings.Contains(got, "X_TOKEN=[hidden]") || !strings.Contains(got, "rm y") || strings.Contains(got, "a script of") {
+	if got := out.StoreRun([]string{nested}, out.RunSh).Text(); !strings.Contains(got, "X_TOKEN=[hidden]") || !strings.Contains(got, "rm y") || strings.Contains(got, "a script of") {
 		t.Errorf("nested: %q", got)
 	}
 	// deeper than the reader goes: the inner script is hidden with the marker
@@ -181,15 +184,15 @@ func TestStoredScriptsKomandoCannotRead(t *testing.T) {
 	for i := 0; i < 6; i++ {
 		deep = "sh -c " + out.ShellWord(deep)
 	}
-	if got := out.MaskScript(deep); !strings.Contains(got, "a script of") || strings.Contains(got, "X_TOKEN=1") {
+	if got := out.StoreRun([]string{deep}, out.RunSh).Text(); !strings.Contains(got, "a script of") || strings.Contains(got, "X_TOKEN=1") {
 		t.Errorf("deep: %q", got)
 	}
 	// PowerShell: no reader, so a script with a secret is hidden whole
 	ps := `$env:PGPASSWORD='Xy7&Qw9'; Remove-Item C:\x`
-	if got := storedRemoteLine([]string{ps}, true); got != out.ScriptHidden(len(ps)) {
+	if got := out.StoreRun([]string{ps}, out.RunPowerShell).Text(); got != out.ScriptHidden(len(ps)) {
 		t.Errorf("PowerShell with a secret: %q", got)
 	}
-	if got := storedRemoteLine([]string{"Get-Service | Select-Object -First 1"}, true); got != "Get-Service | Select-Object -First 1" {
+	if got := out.StoreRun([]string{"Get-Service | Select-Object -First 1"}, out.RunPowerShell).Text(); got != "Get-Service | Select-Object -First 1" {
 		t.Errorf("PowerShell without one: %q", got)
 	}
 }
@@ -298,10 +301,10 @@ func TestExecOneWordOnWindowsIsStoredWhole(t *testing.T) {
 // The word after a secret option inside a script, and a script komando
 // cannot read that names one.
 func TestStoredScriptSecretOption(t *testing.T) {
-	if got := out.MaskScript(`mysql --password Xy7\&Qw9abc -e x; rm y`); strings.Contains(got, "Qw9") || !strings.Contains(got, "rm y") {
+	if got := out.StoreRun([]string{`mysql --password Xy7\&Qw9abc -e x; rm y`}, out.RunSh).Text(); strings.Contains(got, "Qw9") || !strings.Contains(got, "rm y") {
 		t.Errorf("next word: %q", got)
 	}
-	if got := out.MaskScript("mysql --password Xy7Qw9 'unclosed"); strings.Contains(got, "Xy7") {
+	if got := out.StoreRun([]string{"mysql --password Xy7Qw9 'unclosed"}, out.RunSh).Text(); strings.Contains(got, "Xy7") {
 		t.Errorf("unreadable: %q", got)
 	}
 }

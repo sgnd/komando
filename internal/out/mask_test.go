@@ -385,8 +385,8 @@ func TestMaskWords(t *testing.T) {
 		{"plain words", "plain words"},
 		{"", ""},
 	} {
-		if got := MaskWords([]string{"cmd", c.in}); len(got) != 2 || got[0] != "cmd" || got[1] != c.want {
-			t.Errorf("MaskWords(%q) = %q, want %q", c.in, got, c.want)
+		if got := maskArgs([]string{"cmd", c.in}); len(got) != 2 || got[0] != "cmd" || got[1] != c.want {
+			t.Errorf("maskArgs(%q) = %q, want %q", c.in, got, c.want)
 		}
 	}
 }
@@ -407,8 +407,8 @@ func TestMaskWordsHidesTheValueWordOfASecretOption(t *testing.T) {
 		{[]string{"tool", "--password", "--", "x"}, []string{"tool", "--password", "--", "x"}},
 		{[]string{"echo", "password", "x"}, []string{"echo", "password", "x"}},
 	} {
-		if got := MaskWords(c.in); strings.Join(got, "|") != strings.Join(c.want, "|") {
-			t.Errorf("MaskWords(%q) = %q, want %q", c.in, got, c.want)
+		if got := maskArgs(c.in); strings.Join(got, "|") != strings.Join(c.want, "|") {
+			t.Errorf("maskArgs(%q) = %q, want %q", c.in, got, c.want)
 		}
 	}
 }
@@ -419,7 +419,7 @@ func TestMaskWordsHidesASplitKey(t *testing.T) {
 	key := "-----BEGIN OPENSSH PRIVATE KEY-----\nb3BlbnNzaC1rZXktdjEAAAAABG5v\nc2gtZWQyNTUxOQAAACD23QtZ/deBP\n-----END OPENSSH PRIVATE KEY-----"
 	words := append([]string{"echo", "before"}, strings.Fields(key)...)
 	words = append(words, "after")
-	got := MaskWords(words)
+	got := maskArgs(words)
 	if len(got) != len(words) || got[0] != "echo" || got[1] != "before" || got[len(got)-1] != "after" {
 		t.Fatalf("got %q", got)
 	}
@@ -429,7 +429,7 @@ func TestMaskWordsHidesASplitKey(t *testing.T) {
 			break
 		}
 	}
-	if line := strings.Join(MaskWords(strings.Fields("-----BEGIN RSA PRIVATE KEY----- MIIEow")), " "); strings.Contains(line, "MIIEow") {
+	if line := strings.Join(maskArgs(strings.Fields("-----BEGIN RSA PRIVATE KEY----- MIIEow")), " "); strings.Contains(line, "MIIEow") {
 		t.Errorf("a key cut off before its END: %q", line)
 	}
 }

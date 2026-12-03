@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/sgnd/komando/internal/out"
 	"github.com/sgnd/komando/internal/store"
 )
 
@@ -263,6 +264,7 @@ func TestProtectedQuestionSaysTheWordsNote(t *testing.T) {
 // PowerShell quoting of the words: every character PowerShell's parser
 // reads makes a word quoted, and a typographic quote is doubled as ' is.
 func TestPowerShellWordsQuoteWhatItReads(t *testing.T) {
+	psWord := func(w string) string { return strings.TrimPrefix(out.PSArgvLine([]string{"x", w}), "x ") }
 	for _, c := range []string{"@", ",", "#", "(", "{", "%", "<", ">", "|", "&", "`", "$", ";", "'", " ", "*", "\u2018", "\u201b"} {
 		if w := "a" + c + "b"; psWord(w) == w {
 			t.Errorf("%q stays bare", w)
@@ -273,7 +275,7 @@ func TestPowerShellWordsQuoteWhatItReads(t *testing.T) {
 			t.Errorf("%q is quoted: %q", w, psWord(w))
 		}
 	}
-	if got := psArgvLine([]string{"echo", "a\u2018b", "c\u2019d"}); got != "echo 'a\u2018\u2018b' 'c\u2019\u2019d'" {
+	if got := out.PSArgvLine([]string{"echo", "a\u2018b", "c\u2019d"}); got != "echo 'a\u2018\u2018b' 'c\u2019\u2019d'" {
 		t.Errorf("typographic quotes: %q", got)
 	}
 }

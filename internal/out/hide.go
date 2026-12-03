@@ -97,7 +97,7 @@ func (p *Printer) addLocked(v, label string, added bool) {
 	encs := []string{base64.StdEncoding.EncodeToString([]byte(v)), url.QueryEscape(v)}
 	// inside a single-quoted word of a command line (exec's words, a
 	// pod's argument vector): sh's two usual ways, and PowerShell's, which
-	// doubles the typographic single quotes too (sshx.PSQ)
+	// doubles the typographic single quotes too (PSQ)
 	if strings.Contains(v, "'") {
 		encs = append(encs, strings.ReplaceAll(v, "'", `'"'"'`), strings.ReplaceAll(v, "'", `'\''`))
 	}
