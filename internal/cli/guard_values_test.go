@@ -82,3 +82,18 @@ func TestGuardAllowsOrdinaryValueLines(t *testing.T) {
 		}
 	}
 }
+
+// The word reader ends a $NAME at a quote or a backslash, as the shell
+// does, and braces it only when a name character follows; a $ the shell
+// does not expand (escaped, in single quotes) starts no name.
+func TestGuardWordsEndANameWhereTheShellDoes(t *testing.T) {
+	for line, want := range map[string]string{
+		`"$x"y`: "${x}y", `$x''y`: "${x}y", `$x\y`: "${x}y", `$x"y"`: "${x}y",
+		`"$x"`: "$x", `"$x".txt`: "$x.txt", `"$HOME"/bin`: "$HOME/bin",
+		`\$x"y"`: "$xy", `'$x'y`: "$xy", `'$x'"y"`: "$xy",
+	} {
+		if w := shellWords(line); len(w) != 1 || w[0] != want {
+			t.Errorf("%s: %q, want %q", line, w, want)
+		}
+	}
+}
