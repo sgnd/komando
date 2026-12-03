@@ -300,9 +300,9 @@ title: Stop trusting a server CA
 ### komando credential key
 title: SSH keys: make, add, install on servers, uninstall
 ### komando credential key add
-title: Add a private key file you already have (komando keeps its path)
+title: Add a private key you already have: its file, or its text
 - arg0 | Name | What name should the key have in komando? | Letters, digits, dot, dash and underscore, starting with a letter or digit. | personal | check
-- arg1 | File | Where is the private key file on this computer? | The file without .pub at the end. It stays where it is. ~/ means your home folder. | ~/.ssh/id_ed25519 | check
+- arg1 | File | Where is the private key file on this computer? | The file without .pub at the end. It stays where it is. ~/ means your home folder. Leave it empty to paste the key itself next, hidden. | ~/.ssh/id_ed25519 | optional,check
 - flag:passphrase-credential | --passphrase-credential | Which saved password opens the key? | Only for a key that has a passphrase. Save it first with `komando credential password add NAME` (it asks hidden), then type its NAME here. Leave empty for a key without one. | work-key-pass | optional,check
 - flag:cert | --cert | An OpenSSH user certificate for the key (default: FILE-cert.pub next to it, if there) |  |  | optional,advanced,check
 ### komando credential key create
@@ -3482,6 +3482,7 @@ title: Add a server
 - port | Port | Which SSH port does it use? | Almost always 22. Change it only if your provider gave you another number. |  | default,check
 - login | Login | How do you log in? | Not sure? Keep the one shown. It is My SSH key when this computer has a key, and A password when it has none. |  | default,choices
 - identity | Key file | Where is the key file? | The private key file, often ending in .pem. Not the .pub file. | ~/Downloads/my-vps.pem | show,check
+- keyname | Key name | What name should the key have in komando? | When the line runs, komando asks you to paste the key, hidden. It keeps the key in its own store; no file is needed. | web1-key | default,show,check
 - key | Key | Which of your komando keys? |  |  | choices,show
 - protected | Production | Can a mistake on this server hurt real users or real data? | Production: komando asks you before every change, and an AI agent needs your yes in a window. |  | default,choices
 - via | Jump host | Through another server (a jump host)? | Pick a server or VPN when this server only answers from inside that network. |  | advanced,default,choices
@@ -3834,6 +3835,7 @@ title: Add a Docker Swarm
 - port | Port | Which SSH port does it use? | Almost always 22. Change it only if your provider gave you another number. |  | default,check
 - login | Login | How do you log in? | Not sure? Keep the one shown. It is My SSH key when this computer has a key, and A password when it has none. |  | default,choices
 - identity | Key file | Where is the key file? | The private key file, often ending in .pem. Not the .pub file. | ~/Downloads/my-vps.pem | show,check
+- keyname | Key name | What name should the key have in komando? | When the line runs, komando asks you to paste the key, hidden. It keeps the key in its own store; no file is needed. | web1-key | default,show,check
 - key | Key | Which of your komando keys? |  |  | choices,show
 - protected | Production | Can a mistake on this server hurt real users or real data? | Production: komando asks you before every change, and an AI agent needs your yes in a window. |  | default,choices
 - via | Jump host | Through another server (a jump host)? | Pick a server or VPN when this server only answers from inside that network. |  | advanced,default,choices

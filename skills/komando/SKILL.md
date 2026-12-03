@@ -180,6 +180,12 @@ not know? Set `KOMANDO_AGENT=1`.
      (`REVEAL_NEEDS_TERMINAL`). For a password only the human
      knows, ask them to run `komando credential password add NAME` in their own terminal
      (it asks for it hidden). Never ask for a password in the chat.
+   - An SSH key the human has only as text: ask them to run
+     `komando credential key add NAME` in their own terminal and paste it
+     there. Never ask for a private key in the chat, and never pipe one:
+     `credential key add NAME` answers you `NEEDS_PERSON` also with a pipe,
+     unlike a token a program makes. A key file on this computer:
+     `komando credential key add NAME FILE`.
    - Rename a secret with `komando credential password rename OLD NEW`
      (references follow; the value is never shown) instead of asking the human
      to type it again.

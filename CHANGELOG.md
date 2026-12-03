@@ -7,6 +7,10 @@ its highlights; the sections below them give the details. Versions follow
 
 ## [Unreleased]
 
+### Added
+
+- **An SSH key given as its text, kept by komando.** `komando credential key add NAME` without FILE takes the key itself: pasted at a hidden question, or piped in (`komando credential key add deploy < deploy.key`). komando keeps it in its sealed store, as a key it made: no file is left anywhere, the key stays on this computer, and output, JSON, errors and the audit log show its type, fingerprint and public part, never the private text. The question ends by itself after the key's END line; what was pasted after it is thrown away, so the shell never runs it; Esc, Ctrl-C and Ctrl-D before anything store nothing. A key with a passphrase is kept encrypted, as given: `--passphrase-credential NAME` opens it, or, pasted at the question without one, komando asks the passphrase and saves it as `NAME-passphrase` together with the key or not at all. A public key, a certificate, a PuTTY key or a security key is refused with `KEY_INVALID` without repeating the text. An AI agent gets `NEEDS_PERSON`, also with a pipe, and its input is not read. The menu's add-server and Docker Swarm forms offer **A key I paste** next to **A key file**, and the `credential key add` form asks which way first. `credential key add NAME FILE` works as before. No error code, exit code or JSON field changes; the output contract stays 3.
+
 ### Changed
 
 - **A removed or renamed command name answers with the command that does the job.** `komando upload`, `download`, `cp`, `sync`, `fs`, `job`, `shell`, `cron`, `user`, `net`, `reboot`, `svc`, `pkg`, `logs`, `facts`, `recipe`, `rename`, `secret`, `key`, `conn`, `db`, `postgres`, `k8s`, `swarm`, `s3`, `sftp`, `kafka` and `rabbitmq` are still no commands: the error is `USAGE`, exit 2, as before, and now its hint names the replacement in one line (`komando copy FILE SERVER:PATH`, `komando host ssh exec SERVER -- COMMAND`, `komando database postgres query NAME`, and so on) and `error.suggestion` holds it. `komando redis raw c1 -- PING`, which reached `cache` with a word only `cache redis` has, now says `komando cache redis raw`. Nothing runs and no spelling is kept.
@@ -19,6 +23,8 @@ its highlights; the sections below them give the details. Versions follow
 - The hint of an unknown conn name pointed at `komando conn list`, which is no command. It says `komando list`, as for a server and a VPN.
 - The hint of `SHARED_FOLDER_CONFLICT` showed a line that wrote the content to a file called `sh` and printed success. It shows `-c` with the command as one string. The same for the recipes in `files.md`, `health.md`, `system.md` and the guide that had a quoted word with a space after `--`.
 - `komando schema` lists `KOMANDO_AGENT` and `KOMANDO_NO_DIALOG` with the other environment variables.
+- A private key typed on the command line (`komando credential key add NAME "$(cat key)"`, or any command where it lands among the flags) was repeated in the error, `bad flag syntax: -----BEGIN ...`. It is refused with `SECRET_IN_ARGS`, and the error does not repeat it.
+
 ## [0.20.1] - 2026-12-02
 
 ### Highlights

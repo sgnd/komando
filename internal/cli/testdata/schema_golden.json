@@ -1726,10 +1726,10 @@
       },
       {
         "path": "komando credential key add",
-        "usage": "komando credential key add NAME FILE [flags]",
-        "short": "Add a private key file you already have (komando keeps its path)",
-        "long": "Adds a private key file you already have to komando's key list; the file\nstays where it is. For a key with a passphrase, save the passphrase as a\npassword credential and pass --passphrase-credential NAME.\n\nSafety: a change; try it with --dry-run first.\n\nAn OpenSSH user certificate next to the key (FILE-cert.pub) is used at\nlogin, as ssh does; --cert names one kept somewhere else.",
-        "example": "  komando credential key add personal ~/.ssh/id_ed25519 --dry-run\n  komando credential key add personal ~/.ssh/id_ed25519\n  komando credential key add corp ~/.ssh/id_corp --cert ~/.ssh/corp-ca/id_corp-cert.pub\n  komando credential key add work ~/.ssh/id_work --passphrase-credential id-pass",
+        "usage": "komando credential key add NAME [FILE] [flags]",
+        "short": "Add a private key you already have: its file, or its text",
+        "long": "Adds a private key you already have to komando's key list. With FILE,\nkomando keeps its path and the file stays where it is. Without FILE, it\ntakes the key itself, pasted at a hidden question or piped in (stdin), and\nkeeps it in its sealed store as a key it made: no file is left anywhere, and\n`credential key show --reveal` gives it back to a person.\n\nSafety: a change; try it with --dry-run first.\n\nFor a key with a passphrase, save the passphrase as a password credential\nand pass --passphrase-credential NAME. Without it, for a key pasted at the\nquestion, komando asks the passphrase and saves it as NAME-passphrase.\n\nAn OpenSSH user certificate next to the key file (FILE-cert.pub) is used at\nlogin, as ssh does; --cert names one kept somewhere else. An AI agent never\ngives a private key's text, also not in a pipe: it asks the user to run\nthe command in their own terminal.",
+        "example": "  komando credential key add personal ~/.ssh/id_ed25519 --dry-run\n  komando credential key add personal ~/.ssh/id_ed25519\n  komando credential key add deploy                  # paste the key at the hidden question\n  komando credential key add deploy < deploy.key\n  komando credential key add corp ~/.ssh/id_corp --cert ~/.ssh/corp-ca/id_corp-cert.pub\n  komando credential key add work ~/.ssh/id_work --passphrase-credential id-pass",
         "flags": [
           {
             "name": "cert",

@@ -1049,49 +1049,25 @@ Hint: for example: komando credential certificate remove corp --dry-run (more in
 ### komando -o json credential key add (agent json)
 exit 2
 --- stdout
-{"ok":false,"command":"credential.key.add","error":{"code":"USAGE","message":"credential key add takes NAME FILE","hint":"for example: komando credential key add personal ~/.ssh/id_ed25519 --dry-run (more in `komando credential key add --help`)"},"meta":{"contract":3,"version":"V","duration_ms":0}}
+{"ok":false,"command":"credential.key.add","error":{"code":"USAGE","message":"credential key add takes NAME [FILE]","hint":"for example: komando credential key add personal ~/.ssh/id_ed25519 --dry-run (more in `komando credential key add --help`)"},"meta":{"contract":3,"version":"V","duration_ms":0}}
 --- stderr
 ### komando -o text credential key add (agent text)
 exit 2
 --- stdout
 --- stderr
-Error: credential key add takes NAME FILE
+Error: credential key add takes NAME [FILE]
 Hint: for example: komando credential key add personal ~/.ssh/id_ed25519 --dry-run (more in `komando credential key add --help`)
 (code USAGE, exit 2)
 ### komando -o json credential key add (script json)
 exit 2
 --- stdout
-{"ok":false,"command":"credential.key.add","error":{"code":"USAGE","message":"credential key add takes NAME FILE","hint":"for example: komando credential key add personal ~/.ssh/id_ed25519 --dry-run (more in `komando credential key add --help`)"},"meta":{"contract":3,"version":"V","duration_ms":0}}
+{"ok":false,"command":"credential.key.add","error":{"code":"USAGE","message":"credential key add takes NAME [FILE]","hint":"for example: komando credential key add personal ~/.ssh/id_ed25519 --dry-run (more in `komando credential key add --help`)"},"meta":{"contract":3,"version":"V","duration_ms":0}}
 --- stderr
 ### komando -o text credential key add (script text)
 exit 2
 --- stdout
 --- stderr
-Error: credential key add takes NAME FILE
-Hint: for example: komando credential key add personal ~/.ssh/id_ed25519 --dry-run (more in `komando credential key add --help`)
-(code USAGE, exit 2)
-### komando -o json credential key add x1 (agent json)
-exit 2
---- stdout
-{"ok":false,"command":"credential.key.add","error":{"code":"USAGE","message":"credential key add takes NAME FILE","hint":"for example: komando credential key add personal ~/.ssh/id_ed25519 --dry-run (more in `komando credential key add --help`)"},"meta":{"contract":3,"version":"V","duration_ms":0}}
---- stderr
-### komando -o text credential key add x1 (agent text)
-exit 2
---- stdout
---- stderr
-Error: credential key add takes NAME FILE
-Hint: for example: komando credential key add personal ~/.ssh/id_ed25519 --dry-run (more in `komando credential key add --help`)
-(code USAGE, exit 2)
-### komando -o json credential key add x1 (script json)
-exit 2
---- stdout
-{"ok":false,"command":"credential.key.add","error":{"code":"USAGE","message":"credential key add takes NAME FILE","hint":"for example: komando credential key add personal ~/.ssh/id_ed25519 --dry-run (more in `komando credential key add --help`)"},"meta":{"contract":3,"version":"V","duration_ms":0}}
---- stderr
-### komando -o text credential key add x1 (script text)
-exit 2
---- stdout
---- stderr
-Error: credential key add takes NAME FILE
+Error: credential key add takes NAME [FILE]
 Hint: for example: komando credential key add personal ~/.ssh/id_ed25519 --dry-run (more in `komando credential key add --help`)
 (code USAGE, exit 2)
 ### komando -o json credential key create (agent json)
