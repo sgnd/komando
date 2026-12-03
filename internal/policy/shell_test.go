@@ -93,3 +93,28 @@ func TestQuotedAtIsOneWordPerArgument(t *testing.T) {
 		t.Errorf("no arguments: %q", got)
 	}
 }
+
+// A quote, a backslash or a substitution ends an unbraced $NAME, as it
+// does for bash; the word's text braces the name only when a name
+// character follows, and is the same as before otherwise.
+func TestLexEndsANameWhereTheShellDoes(t *testing.T) {
+	for line, want := range map[string]string{
+		`"$x"rm`:           "${x}rm",
+		`$x''rm`:           "${x}rm",
+		`$x\rm`:            "${x}rm",
+		`"$x""rm"`:         "${x}rm",
+		`$x"$(id)"y`:       "$x" + Sub + "y",
+		`"$x"y$(id)`:       "${x}y" + Sub,
+		`"$x"`:             "$x",
+		`"$x".txt`:         "$x.txt",
+		`"$HOME"/bin`:      "$HOME/bin",
+		`'$x'rm`:           "$xrm",
+		`"$x$(id)"`:        "$x" + Sub,
+		`"a$(echo "$b")"c`: "a" + Sub + "c",
+	} {
+		lines, bad := Lex(line)
+		if bad != "" || len(lines) == 0 || len(lines[0]) != 1 || lines[0][0].Text != want {
+			t.Errorf("%s: %+v (%s), want one word %q", line, lines, bad, want)
+		}
+	}
+}
