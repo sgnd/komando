@@ -240,12 +240,12 @@ func removesImplicitly(c simpleCommand) bool {
 
 // aptSimulate are apt's options that only print what it would do;
 // aptQuiet its options that change no more than its output and its
-// questions; aptOption the value of -o that sets one plain setting;
+// questions; aptOption the value of -o komando's facts give (only that);
 // aptWord a verb or a package name.
 var (
 	aptSimulate = []string{"-s", "--simulate", "--just-print", "--dry-run", "--recon", "--no-act"}
 	aptQuiet    = []string{"-q", "-qq", "-y", "--yes", "--assume-yes", "--quiet"}
-	aptOption   = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9:_.-]*=[A-Za-z0-9_.:/-]*$`)
+	aptOption   = regexp.MustCompile(`^Debug::NoLocking=(1|true)$`)
 	aptWord     = regexp.MustCompile(`^[a-z][a-z0-9.+-]*$`)
 	// aptBoolWords are words apt reads as a boolean value (-s no)
 	aptBoolWords = map[string]bool{"yes": true, "no": true, "true": true, "false": true, "on": true, "off": true,
@@ -259,7 +259,7 @@ var aptConfigNamed = regexp.MustCompile(`(?i)APT_CONFIG|apt\.conf`)
 // aptSimulates: apt-get, apt or aptitude in a shape the rule knows whole,
 // with an option that only prints what it would do (apt-get -s
 // dist-upgrade): every word is a simulate option, a quiet or yes option,
-// -o with one plain setting that does not name the simulation, or a verb
+// -o Debug::NoLocking=1 (komando's facts), or a verb
 // or package name. Any other word (a value komando cannot know, xargs'
 // input, another spelling of an option, a word apt may read as a boolean,
 // a config file, --) and it is no simulation: the rule reads the line as

@@ -296,6 +296,7 @@ func TestRulePkgImplicitRemove(t *testing.T) {
 		{"an option that takes -s as its value", "aptitude -w -s full-upgrade", "pkg-implicit-remove"},
 		{"the facts snippet's own words", "apt-get -s -o Debug::NoLocking=1 dist-upgrade", ""},
 		{"quiet and yes", "apt-get -qq -y -s autoremove", ""},
+		{"-o other than the facts' one", "apt-get -s -o Dir::Bin::dpkg=/tmp/x dist-upgrade", "pkg-implicit-remove"},
 	})
 }
 
