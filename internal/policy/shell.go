@@ -263,26 +263,8 @@ func (l *lexer) line(inSub bool) []Token {
 				n++
 			}
 			op(";", n)
-		case c == '|':
-			switch next {
-			case '|':
-				op("||", 2)
-			case '&':
-				op("|", 2)
-			default:
-				op("|", 1)
-			}
-		case c == '&':
-			switch {
-			case next == '&':
-				op("&&", 2)
-			case next == '>' && l.i+2 < len(s) && s[l.i+2] == '>':
-				op("&>>", 3)
-			case next == '>':
-				op("&>", 2)
-			default:
-				op("&", 1)
-			}
+		case c == '|' || c == '&':
+			op(pipeOp(s[l.i:]))
 		case c == '(':
 			depth++
 			op("(", 1)
@@ -326,6 +308,20 @@ func (l *lexer) line(inSub bool) []Token {
 		l.fail("an unclosed $(")
 	}
 	return toks
+}
+
+// pipeOp is the operator that starts s, which starts with | or &, and
+// its length: || |& | && &>> &> &. |& is written |, as the pipe it is.
+func pipeOp(s string) (string, int) {
+	for _, o := range []string{"||", "&&", "&>>", "&>"} {
+		if strings.HasPrefix(s, o) {
+			return o, len(o)
+		}
+	}
+	if strings.HasPrefix(s, "|&") {
+		return "|", 2
+	}
+	return s[:1], 1
 }
 
 // wordMarks follows, through the unquoted characters of a word, what bash
