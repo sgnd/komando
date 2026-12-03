@@ -154,13 +154,17 @@ func TestMySQLConnsKeepTheirOwnDialer(t *testing.T) {
 		}
 		db, err := openMySQL(ctx, url, tgt, "", dial)
 		if err != nil {
-			t.Fatal(err)
+			t.Error(err) // also from the goroutines below: no t.Fatal there
+			return conn{nil, hits}
 		}
 		t.Cleanup(func() { db.Close() })
 		return conn{db, hits}
 	}
 	// the first conn connects only after the second was opened
 	a, b := open(context.Background()), open(context.Background())
+	if a.db == nil || b.db == nil {
+		t.FailNow()
+	}
 	_ = a.db.Ping()
 	if a.hits.Load() == 0 || b.hits.Load() != 0 {
 		t.Fatalf("the first conn dialled %d times through its own way and %d times through the second's", a.hits.Load(), b.hits.Load())
@@ -173,6 +177,9 @@ func TestMySQLConnsKeepTheirOwnDialer(t *testing.T) {
 			defer wg.Done()
 			ctx, _ := postquantum.WithSeen(context.Background())
 			c := open(ctx)
+			if c.db == nil {
+				return
+			}
 			before := c.hits.Load()
 			_ = c.db.PingContext(ctx)
 			if c.hits.Load() == before {
