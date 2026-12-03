@@ -109,3 +109,17 @@ func TestSetsComposeSizeCutoff(t *testing.T) {
 		}
 	}
 }
+
+// macOS's arch, sandbox-exec and xcrun run the command after them for the
+// policy too (the guard's test compares the two tables).
+func TestMacOSWrappersRunTheCommandAfterThem(t *testing.T) {
+	for _, line := range []string{
+		"arch -arm64 rm /app/data.db", "arch -arch arm64 rm /app/data.db", "arch -e A=1 -x86_64 rm /app/data.db",
+		"sandbox-exec -p '(version 1)(allow default)' rm /app/data.db", "sandbox-exec -f /tmp/p.sb rm /app/data.db",
+		"xcrun rm /app/data.db", "xcrun -sdk macosx rm /app/data.db",
+	} {
+		if !slices.ContainsFunc(Check(line, nil), func(r Rule) bool { return r.ID == "rm-files" }) {
+			t.Errorf("%q: rm-files expected", line)
+		}
+	}
+}

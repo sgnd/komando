@@ -184,7 +184,11 @@ var wrappers = map[string]wrapper{
 	"exec":     {valued: "a"},
 	"builtin":  {},
 	"unbuffer": {},
-	"then":     {}, "do": {}, "else": {}, "elif": {}, "if": {}, "while": {}, "until": {}, "!": {}, "{": {},
+	// macOS: arch -arch NAME, sandbox-exec's profile, xcrun's SDK
+	"arch":         {valued: "ed", long: []string{"-arch"}},
+	"sandbox-exec": {valued: "fnpD"},
+	"xcrun":        {long: []string{"-sdk", "--sdk", "-toolchain", "--toolchain"}},
+	"then":         {}, "do": {}, "else": {}, "elif": {}, "if": {}, "while": {}, "until": {}, "!": {}, "{": {},
 }
 
 // xargsInput stands for the words xargs adds from its input.
@@ -276,7 +280,7 @@ func skipOptions(args []string, w wrapper) []string {
 		case a == "--":
 			args = args[1:]
 			return skipOperands(args, w.operands)
-		case strings.HasPrefix(a, "--"):
+		case strings.HasPrefix(a, "--") || slices.Contains(w.long, a): // arch -arch NAME is one word
 			args = args[1:]
 			for _, l := range w.long {
 				if a == l && len(args) > 0 {

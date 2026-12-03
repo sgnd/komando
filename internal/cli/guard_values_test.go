@@ -97,3 +97,49 @@ func TestGuardWordsEndANameWhereTheShellDoes(t *testing.T) {
 		}
 	}
 }
+
+// A program word the guard cannot know with a word after -c: the word is
+// refused as a shell's line, and the refusal says why it was read as one.
+func TestGuardSaysWhyTheWordAfterDashCIsALine(t *testing.T) {
+	home, _ := guardLineHome(t)
+	for _, line := range []string{`${PYTHON:-python3} -c 'print(1)'`, "$GREP -ic export Makefile"} {
+		d := checkTool(tcl, "Bash", map[string]any{"command": line}, home, home)
+		if !d.Deny || !strings.Contains(d.Reason, "is a value komando's guard cannot know, so the word after") {
+			t.Errorf("%q: deny=%v %q", line, d.Deny, d.Reason)
+		}
+	}
+}
+
+// macOS's arch, sandbox-exec and xcrun run the program after them.
+func TestGuardReadsTheProgramAfterMacOSWrappers(t *testing.T) {
+	home, _ := guardLineHome(t)
+	for _, line := range []string{"arch -arm64 printenv", "arch -arch arm64 printenv", "arch -x86_64 /bin/zsh -c printenv", "arch -e A=1 printenv",
+		"sandbox-exec -p '(version 1)(allow default)' printenv", "sandbox-exec -f /tmp/p.sb env", "xcrun printenv", "xcrun -sdk macosx printenv",
+		"arch -arm64 ssh web uptime"} {
+		if d := checkTool(tcl, "Bash", map[string]any{"command": line}, home, home); !d.Deny {
+			t.Errorf("%q: the guard lets it through", line)
+		}
+	}
+	for _, line := range []string{"arch -arm64 make test", "arch -x86_64 ./configure", "xcrun -sdk macosx --show-sdk-path", "xcrun clang -v"} {
+		if d := checkTool(tcl, "Bash", map[string]any{"command": line}, home, home); d.Deny {
+			t.Errorf("%q: refused: %s", line, d.Reason)
+		}
+	}
+	// their options are whole words, read as known: no reading both ways
+	for _, words := range [][]string{{"arch", "-arch", "arm64", "make"}, {"arch", "-arm64", "-e", "A=1", "make"}, {"xcrun", "-sdk", "macosx", "make"}} {
+		if r := readWrappers(words, nil); r.at != len(words)-1 || len(r.unknown) > 0 {
+			t.Errorf("%q: the program at %d, unknown options %v", words, r.at, r.unknown)
+		}
+	}
+}
+
+// After a value the guard cannot know comes a value it knows is empty: the
+// shell runs the word after both.
+func TestGuardReadsAfterARunOfValues(t *testing.T) {
+	home, _ := guardLineHome(t)
+	for _, line := range []string{"X=; $UNSET $X printenv", "X=; $UNSET $X $X env"} {
+		if d := checkTool(tcl, "Bash", map[string]any{"command": line}, home, home); !d.Deny {
+			t.Errorf("%q: the guard lets it through", line)
+		}
+	}
+}
