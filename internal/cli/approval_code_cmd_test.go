@@ -131,8 +131,13 @@ func TestApprovalCodeOn(t *testing.T) {
 	if !approvalCodeOn(t) {
 		t.Fatal("not on")
 	}
-	if s := approvalCodeSecret(); !codeOK(s, code, time.Now()) {
+	s := approvalCodeSecret()
+	if !codeOK(s, code, time.Now()) {
 		t.Error("the stored secret is not the one shown")
+	}
+	// a symmetric key and every secret that guards one has 256 bits
+	if len(s) != 32 {
+		t.Errorf("the secret has %d bits, want 256", len(s)*8)
 	}
 }
 

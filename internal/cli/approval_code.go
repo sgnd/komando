@@ -178,7 +178,10 @@ func approvalCodeCmd() *cobra.Command {
 				return out.Errf(out.ExitPolicy, "NEEDS_PERSON", "a person runs `komando config approval-code` in their own terminal",
 					"setting up the approval code shows its secret, so only a person at a terminal can do it")
 			}
-			raw := make([]byte, 20)
+			// 256 bits, like every symmetric key komando makes; an
+			// authenticator app takes a key of any length (RFC 4226 asks
+			// for 128 bits at least and recommends 160)
+			raw := make([]byte, 32)
 			rand.Read(raw)
 			b32 := base32.StdEncoding.WithPadding(base32.NoPadding).EncodeToString(raw)
 			host, _ := os.Hostname()
