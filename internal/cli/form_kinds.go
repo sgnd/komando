@@ -198,6 +198,9 @@ func formPortProblem(_ *store.State, _ formAnswers, v string) string {
 
 // formFileProblem checks a file on this computer.
 func formFileProblem(v string) string {
+	if holdsKeyText(v) { // never repeated: it may be a private key
+		return "this is a key's text, not a file's path: give the path of the file"
+	}
 	fi, err := os.Stat(inventory.ExpandHome(v))
 	switch {
 	case err != nil:

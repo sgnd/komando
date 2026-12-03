@@ -49,13 +49,12 @@ type keyText struct {
 }
 
 // feed takes the next bytes; done says the text is whole. What came after
-// its end in p is kept in rest.
+// its end in p, or after the byte that stopped it, is kept in rest: the
+// drain looks there for the paste's end mark first.
 func (k *keyText) feed(p []byte) (done bool, err error) {
 	for i, c := range p {
 		if done, err := k.take(c); err != nil || done {
-			if done {
-				k.rest = append(k.rest[:0], p[i+1:]...)
-			}
+			k.rest = append(k.rest[:0], p[i+1:]...)
 			return done, err
 		}
 	}
@@ -171,7 +170,10 @@ const escWait = 50 * time.Millisecond
 // ReadKeyText prints label on errw and reads a private key from the
 // terminal, nothing shown, as keyText says. The terminal is in raw mode
 // for the read and is put back on every way out; what was pasted after
-// the key is thrown away (dropRest), and one line says how much.
+// the key is thrown away (dropRest), and one line says how much text that
+// was. The paste marks are turned on through stderr, where the question is
+// shown: with stderr not a terminal nobody sees the question there, and the
+// read falls back to the quiet time (dropRest).
 func ReadKeyText(errw io.Writer, interrupted *bool, label string) (string, error) {
 	if *interrupted {
 		return "", InterruptedAtQuestion()
@@ -207,20 +209,23 @@ func ReadKeyText(errw io.Writer, interrupted *bool, label string) (string, error
 		got <- answer{k, s, err}
 	}()
 	var a answer
-	dropped, ended := 0, true
+	r, ended := restDrop{}, true
 	select {
 	case <-sigs:
 		a.err = ErrKeyInterrupted
 	case a = <-got:
-		dropped, ended = dropRest(fd, a.k)
+		r, ended = dropRest(fd, a.k, sigs)
+		if r.stop { // Ctrl-C while the rest was dropped: the person wants nothing kept
+			a.err = ErrKeyInterrupted
+		}
 	}
 	end()
 	fmt.Fprintln(errw) // the last line end was not shown
 	switch {
-	case !ended:
-		fmt.Fprintf(errw, "Note: the paste went on after the key for more than %s; komando threw away %d bytes of it, and what still comes goes to your shell: read the prompt before you press Enter.\n", restWait, dropped)
-	case dropped > 0:
-		fmt.Fprintf(errw, "Note: %d bytes were pasted after the key; komando threw them away, so none of them ran.\n", dropped)
+	case !ended && !r.stop:
+		fmt.Fprintf(errw, "Warning: the paste went on after the key for more than %s or %d KiB; komando stopped throwing it away, and your shell runs each line of the rest as it comes: press Ctrl-C now or close this terminal, then check what ran.\n", restWait, restMax>>10)
+	case r.real > 0 && a.err == nil:
+		fmt.Fprintf(errw, "Note: %d bytes of text were pasted after the key; komando threw them away, so none of them ran.\n", r.real)
 	}
 	if errors.Is(a.err, ErrKeyInterrupted) {
 		*interrupted = true
@@ -271,49 +276,79 @@ const (
 )
 
 // dropRest throws away the rest of a paste after the key, so the shell
-// never runs it, and says how many bytes that was. In a bracketed paste
-// the rest ends at the paste's end mark: komando reads until it comes, at
-// most restWait and restMax bytes (ended is false when it did not come).
-// A terminal that sends no marks gives no end to wait for: the rest is
-// what arrives until nothing has come for quietWait, at most restWait.
-func dropRest(fd int, k *keyText) (dropped int, ended bool) {
-	var s endScan
-	dropped = len(k.rest)
-	inPaste := k.pasting && !s.see(k.rest)
+// never runs it. In a bracketed paste the rest ends at the paste's end
+// mark: komando reads until it comes, at most restWait and restMax bytes
+// (ended is false when it did not come). A terminal that sends no marks
+// gives no end to wait for: the rest is what arrives until nothing has
+// come for quietWait, at most restWait. Ctrl-C outside a paste, or a
+// signal, stops it (r.stop).
+func dropRest(fd int, k *keyText, sigs <-chan os.Signal) (r restDrop, ended bool) {
+	r.inPaste = k.pasting
+	r.see(k.rest)
 	quiet := quietWait
 	if k.pasting {
 		quiet = escWait // after the end mark only what was typed after it
 	}
 	buf := make([]byte, 4096)
 	start, last := time.Now(), time.Now()
-	for time.Since(start) < restWait && dropped < restMax {
+	for time.Since(start) < restWait && r.all < restMax && !r.stop {
+		select {
+		case <-sigs:
+			r.stop = true
+			return r, !r.inPaste
+		default:
+		}
 		if n := TypedAhead(fd); n > 0 {
 			m, _ := readTTY(fd, buf[:min(n, len(buf))])
-			dropped += max(m, 0)
+			r.see(buf[:max(m, 0)])
 			last = time.Now()
-			if inPaste && s.see(buf[:max(m, 0)]) {
-				inPaste = false
-			}
 			continue
 		}
-		if !inPaste && time.Since(last) >= quiet {
-			return dropped, true
+		if !r.inPaste && time.Since(last) >= quiet {
+			return r, true
 		}
 		time.Sleep(20 * time.Millisecond)
 	}
-	return dropped, !inPaste
+	return r, !r.inPaste
 }
 
-// endScan finds a paste's end mark in what is read, also split over reads.
-type endScan struct{ tail []byte }
+// restDrop is what dropRest has seen of the rest of a paste.
+type restDrop struct {
+	inPaste bool   // the paste's end mark is still to come
+	esc     []byte // an escape sequence still arriving, maybe a paste mark
+	all     int    // every byte dropped
+	real    int    // the bytes that were text: no paste mark, line end or space
+	stop    bool   // Ctrl-C outside a paste
+}
 
-func (s *endScan) see(p []byte) bool {
-	b := append(s.tail, p...)
-	if bytes.Contains(b, []byte(pasteEnd)) {
-		return true
+// see takes the next bytes of the rest.
+func (r *restDrop) see(p []byte) {
+	for _, c := range p {
+		r.all++
+		if len(r.esc) > 0 || c == 0x1b {
+			r.esc = append(r.esc, c)
+			n := len(r.esc)
+			if n == 2 && c != '[' || n >= 3 && c >= 0x40 && c <= 0x7e || n > 16 {
+				switch string(r.esc) {
+				case pasteEnd:
+					r.inPaste = false
+				case pasteStart:
+					r.inPaste = true
+				default:
+					r.real += n
+				}
+				r.esc = nil
+			}
+			continue
+		}
+		switch {
+		case c == 0x03 && !r.inPaste:
+			r.stop = true
+		case c == ' ' || c == '\t' || c == '\r' || c == '\n':
+		default:
+			r.real++
+		}
 	}
-	s.tail = append([]byte(nil), b[max(len(b)-len(pasteEnd)+1, 0):]...)
-	return false
 }
 
 // onTerminal says whether w is a terminal, which then takes the

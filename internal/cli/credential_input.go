@@ -106,11 +106,22 @@ func holdsKeyText(w string) bool {
 // keyTextInArgs refuses a private key's text on the command line of the
 // command id, without repeating it: it would be saved in shell history,
 // and seen in ps.
-func keyTextInArgs(id string) error {
+func keyTextInArgs(id string) *out.Error {
 	words := strings.ReplaceAll(id, ".", " ")
 	return out.Errf(out.ExitUsage, "SECRET_IN_ARGS",
 		"clear it from your shell history, then run `komando "+words+" NAME` and paste the key at the question, or pipe it in: `komando "+words+" NAME < FILE`",
 		"refusing a private key on the command line: it would be saved in shell history")
+}
+
+// keyTextAsPath refuses a private key's text given where a file's path
+// goes (--cert, --identity, --stdin-file, a FILE argument), without
+// repeating it; nil for a path. Every refusal that would name the path
+// asks it first (localFileErr, formFileProblem, the path options).
+func keyTextAsPath(p string) *out.Error {
+	if !holdsKeyText(p) {
+		return nil
+	}
+	return keyTextInArgs("credential.key.add")
 }
 
 // keyTextFlagError is the flag error of every command: a private key on the

@@ -103,7 +103,7 @@ func TestFormKeyAddKinds(t *testing.T) {
 	}
 	file := groups[0].kinds[0].spec(tcl).build(st, formAnswers{"name": "work", "file": "/tmp/id_work", "pass": "work-pass"})
 	paste := groups[0].kinds[1].spec(tcl).build(st, formAnswers{"name": "deploy"})
-	if !slices.Equal(file[0], []string{"credential", "key", "add", "work", "/tmp/id_work", "--passphrase-credential", "work-pass"}) ||
+	if !slices.Equal(file[0], []string{"credential", "key", "add", "work", formAbs("/tmp/id_work"), "--passphrase-credential", "work-pass"}) ||
 		len(paste) != 1 || !slices.Equal(paste[0], []string{"credential", "key", "add", "deploy"}) {
 		t.Errorf("file %q, paste %q", file, paste)
 	}

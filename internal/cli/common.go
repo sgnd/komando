@@ -235,6 +235,9 @@ func localFileErr(code string, err error, hint string) *out.Error {
 	if errors.As(err, &pe) {
 		path, why = pe.Path, pe.Err.Error()
 	}
+	if e := keyTextAsPath(path + " " + why); e != nil {
+		return e
+	}
 	var msg, next string
 	switch {
 	case errors.Is(err, os.ErrNotExist):

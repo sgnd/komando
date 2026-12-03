@@ -244,3 +244,89 @@ func TestPTYKeyPasteDryRunEncrypted(t *testing.T) {
 		t.Error("a dry run saved a passphrase")
 	}
 }
+
+// An ordinary paste, with marks or without, drops only its line end and end
+// mark: no note about dropped text.
+func TestPTYKeyPastePlainNoNote(t *testing.T) {
+	text, _ := edKeyText(t)
+	for name, typed := range map[string]string{"marks": "\x1b[200~" + text + "\x1b[201~", "no marks": text} {
+		invHome(t)
+		p := startPTY(t, "credential", "key", "add", "k1")
+		p.answer("Esc stops: ", typed)
+		if code := p.exit(); code != 0 || pastedKey(t, "k1") != text {
+			t.Errorf("%s: exit %d; the screen:\n%s", name, code, p.shown())
+		}
+		if strings.Contains(p.shown(), "Note:") || strings.Contains(p.shown(), "Warning:") {
+			t.Errorf("%s: a note on an ordinary paste:\n%s", name, p.shown())
+		}
+	}
+}
+
+// A paste whose end mark never comes: after 5 seconds komando stops
+// dropping, keeps the key, and says that the rest now runs in the shell
+// and what to do.
+func TestPTYKeyPasteEndNeverComes(t *testing.T) {
+	invHome(t)
+	text, _ := edKeyText(t)
+	p := startPTY(t, "credential", "key", "add", "k1")
+	p.answer("Esc stops: ", "\x1b[200~"+text)
+	if code := p.exitWithin(ptyWait); code != 0 {
+		t.Fatalf("exit %d; the screen:\n%s", code, p.shown())
+	}
+	if s := p.shown(); !strings.Contains(s, "runs each line") || !strings.Contains(s, "press Ctrl-C now or close this terminal") {
+		t.Errorf("the screen:\n%s", s)
+	}
+}
+
+// A key over the limit in a marked paste: the error comes at once (the
+// end mark was in the same read), with no warning about the paste.
+func TestPTYKeyPasteTooLongMarked(t *testing.T) {
+	invHome(t)
+	p := startPTY(t, "credential", "key", "add", "k1")
+	start := time.Now()
+	p.answer("Esc stops: ", "\x1b[200~-----BEGIN OPENSSH PRIVATE KEY-----\n"+strings.Repeat("A", 33<<10)+"\x1b[201~")
+	if code := p.exit(); code != out.ExitUsage {
+		t.Errorf("exit %d; the screen:\n%s", code, p.shown())
+	}
+	if s := p.shown(); strings.Contains(s, "Warning:") || strings.Contains(s, "Note:") || time.Since(start) > 4*time.Second {
+		t.Errorf("took %s; the screen:\n%s", time.Since(start), s)
+	}
+	if pastedKey(t, "k1") != "" {
+		t.Error("a key was kept")
+	}
+}
+
+// Ctrl-C while komando drops the rest of a paste: nothing is kept.
+func TestPTYKeyPasteCtrlCInDrain(t *testing.T) {
+	invHome(t)
+	text, _ := edKeyText(t)
+	p := startPTY(t, "credential", "key", "add", "k1")
+	p.answer("Esc stops: ", "\x1b[200~"+text+"more\x1b[201~")
+	time.Sleep(20 * time.Millisecond) // the drain waits 50 ms of quiet after the end mark
+	p.master.WriteString("\x03")
+	if code := p.exit(); code != out.ExitError {
+		t.Errorf("exit %d; the screen:\n%s", code, p.shown())
+	}
+	p.waitFor("Stopped (Ctrl-C)")
+	if pastedKey(t, "k1") != "" {
+		t.Error("the key was kept after Ctrl-C")
+	}
+	checkLeft(t, p, "Ctrl-C in the drain")
+}
+
+// A terminal without paste marks gives no end to wait for: komando drops
+// what comes for the quiet time (0.3 s) after the key, then ends; what
+// comes later is the shell's (the docs say so: paste the key alone there).
+func TestPTYKeyPasteNoMarksQuietTime(t *testing.T) {
+	invHome(t)
+	text, _ := edKeyText(t)
+	p := startPTY(t, "credential", "key", "add", "k1")
+	p.answer("Esc stops: ", text)
+	start := time.Now()
+	if code := p.exit(); code != 0 || pastedKey(t, "k1") != text {
+		t.Fatalf("exit %d; the screen:\n%s", code, p.shown())
+	}
+	if d := time.Since(start); d < 300*time.Millisecond || d > 5*time.Second {
+		t.Errorf("ended %s after the key, want the quiet time of 0.3 s and less than 5 s", d)
+	}
+}

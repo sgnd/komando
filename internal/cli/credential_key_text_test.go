@@ -15,11 +15,13 @@ import (
 	"net"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"sync/atomic"
 	"testing"
 
+	"github.com/spf13/cobra"
 	"golang.org/x/crypto/ssh"
 
 	"github.com/sgnd/komando/internal/out"
@@ -407,6 +409,22 @@ func TestKeyAddTextOneKey(t *testing.T) {
 		t.Errorf("two keys: %+v", e)
 	}
 	noKey(t, "k1")
+	// a key and its certificate: the certificate goes with --cert
+	_, pub := edKeyText(t)
+	_, caKey, _ := ed25519.GenerateKey(rand.Reader)
+	ca, _ := ssh.NewSignerFromKey(caKey)
+	cert := &ssh.Certificate{Key: pub, CertType: ssh.UserCert, ValidPrincipals: []string{"u"}, ValidBefore: ssh.CertTimeInfinity}
+	if err := cert.SignCert(rand.Reader, ca); err != nil {
+		t.Fatal(err)
+	}
+	pemCert := "-----BEGIN CERTIFICATE-----\nMIIB\n-----END CERTIFICATE-----\n"
+	for name, in := range map[string]string{"OpenSSH certificate": a + string(ssh.MarshalAuthorizedKey(cert)), "PEM certificate": a + pemCert} {
+		_, e := addKeyText(t, in, "k1")
+		if e == nil || e.Code != "KEY_INVALID" || !strings.Contains(e.Hint, "--cert") || !strings.Contains(e.Message, "certificate") {
+			t.Errorf("%s: %+v", name, e)
+		}
+		noKey(t, "k1")
+	}
 	if _, e := addKeyText(t, a+"\nrm -rf ~\nmore notes\n", "k1"); e != nil {
 		t.Fatalf("%s: %s", e.Code, e.Message)
 	}
@@ -488,17 +506,68 @@ func TestFormKeyFileFieldRefusesKeyText(t *testing.T) {
 	}
 }
 
-// Every command's flag error refuses a private key without repeating it:
-// a command with a flag error of its own calls keyTextFlagError too.
+// Every command refuses a private key typed on its command line without
+// repeating it: the key, quoted or split into words, lands among the flags,
+// so the flag error answers. Commands that take no flags of their own
+// (the words after -- of credential run) are left out: nothing parses them.
 func TestFlagErrorsRefuseKeyText(t *testing.T) {
-	files, _ := filepath.Glob("*.go")
-	for _, f := range files {
-		if strings.HasSuffix(f, "_test.go") {
-			continue
+	invHome(t)
+	text, _ := edKeyText(t)
+	var leaves []*cobra.Command
+	var walk func(c *cobra.Command)
+	walk = func(c *cobra.Command) {
+		for _, s := range c.Commands() {
+			if s.Runnable() && !s.HasSubCommands() && !s.DisableFlagParsing && !s.Hidden {
+				leaves = append(leaves, s)
+			}
+			walk(s)
 		}
-		b, _ := os.ReadFile(f)
-		if strings.Contains(string(b), "SetFlagErrorFunc(") && !strings.Contains(string(b), "keyTextFlagError") {
-			t.Errorf("%s sets a flag error that does not call keyTextFlagError", f)
+	}
+	walk(newRoot(tcl))
+	if len(leaves) < 100 {
+		t.Fatalf("only %d commands", len(leaves))
+	}
+	for _, c := range leaves {
+		path := strings.Fields(c.CommandPath())[1:]
+		for _, keyArgs := range [][]string{{text}, strings.Fields(text)} {
+			_, e := invRun(t, append(slices.Clone(path), keyArgs...)...)
+			if e == nil {
+				t.Errorf("%s: ran with a key on its command line", c.CommandPath())
+				continue
+			}
+			if echoes(e.Message+e.Hint, text) || strings.Contains(e.Message+e.Hint, "-----BEGIN") {
+				t.Errorf("%s: %s repeats the key: %s", c.CommandPath(), e.Code, e.Message)
+			}
+		}
+	}
+}
+
+// A key's text given where a file's path goes is refused without repeating
+// it (SECRET_IN_ARGS), by every path option that reads a file here.
+func TestPathOptionsRefuseKeyText(t *testing.T) {
+	invHome(t)
+	text, _ := edKeyText(t)
+	mustRun(t, "credential", "key", "create", "k1")
+	mustRun(t, "host", "ssh", "add", "web", "u@127.0.0.1", "--port", "1")
+	for name, args := range map[string][]string{
+		"--cert":       {"credential", "key", "edit", "k1", "--cert", text},
+		"--identity":   {"host", "ssh", "add", "web2", "u@127.0.0.1", "--identity", text},
+		"--stdin-file": {"host", "ssh", "exec", "web", "--stdin-file", text, "--", "cat"},
+		"import csv":   {"import", "csv", text, "--dry-run"},
+	} {
+		_, e := invRun(t, args...)
+		if e == nil || e.Code != "SECRET_IN_ARGS" || echoes(e.Message+e.Hint, text) || strings.Contains(e.Message+e.Hint, "-----BEGIN") {
+			t.Errorf("%s: %+v", name, e)
+		}
+	}
+}
+
+// The menu's file fields refuse a key's text without repeating it.
+func TestFormFileFieldsRefuseKeyText(t *testing.T) {
+	text, _ := edKeyText(t)
+	for _, v := range []string{text, strings.Fields(text)[0]} {
+		if p := formFileProblem(v); p == "" || echoes(p, text) || strings.Contains(p, "-----BEGIN") {
+			t.Errorf("%q", p)
 		}
 	}
 }

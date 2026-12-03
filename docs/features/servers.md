@@ -288,15 +288,23 @@ public part, never the private text.
 - The question ends by itself after the key's `-----END ... PRIVATE
   KEY-----` line: no Enter. Esc, Ctrl-C, or Ctrl-D before anything stops and
   stores nothing.
-- What was pasted after the key is thrown away, and one line says how many
-  bytes that was (never what they were). komando turns the terminal's
-  bracketed paste on, so it knows where a paste ends: it reads to that end,
-  at most 5 seconds. A terminal that does not mark pastes gives no end:
-  komando then drops what comes until nothing new has come for 0.3 seconds
-  (at most 5 seconds). Over a slow link such a terminal can deliver the rest
-  later, and the shell runs it, so paste the key alone there.
+- What was pasted after the key is thrown away. When that was text (more
+  than the paste's last line break), one line says how many bytes, never
+  what they were. komando turns the terminal's bracketed paste on (through
+  stderr, where the question shows), so it knows where a paste ends: it
+  reads to that end. Ctrl-C while it does stops, and nothing is stored.
+- That wait has limits: 5 seconds and 1 MiB after the key. A paste that goes
+  on longer (a very slow link, a huge clipboard) is no longer thrown away:
+  komando keeps the key, and a warning says that your shell runs each line
+  of the rest as it comes, at once, without Enter. Press Ctrl-C then or
+  close the terminal, and check what ran.
+- A terminal that does not mark pastes, or a run with stderr not a terminal,
+  gives no end: komando then drops what comes until nothing new has come for
+  0.3 seconds (at most 5 seconds). Over a slow link the rest can come later,
+  and the shell runs it, so paste the key alone there.
 - Piped text holds one key: a second key is refused with `KEY_INVALID`, and
-  text after the key's END line is left out, with a warning.
+  text after the key's END line is left out, with a warning. A certificate
+  after the key is refused too: give it as a file with `--cert`.
 - Windows line ends and a missing last line break are fine. A public key
   (`.pub`), a certificate, a PuTTY key (`.ppk`) or a security key (FIDO2) is
   refused with `KEY_INVALID`, and the refusal does not repeat the text. At

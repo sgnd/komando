@@ -303,6 +303,8 @@ func keyCert(k *store.Key, cert, keyFile string, warnings *[]string) error {
 		if _, err := os.Stat(path); err != nil {
 			return nil
 		}
+	} else if e := keyTextAsPath(path); e != nil {
+		return e
 	}
 	path, _ = filepath.Abs(inventory.ExpandHome(path))
 	b, err := os.ReadFile(path)

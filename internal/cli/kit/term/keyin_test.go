@@ -156,16 +156,45 @@ func TestKeyTextPasteRest(t *testing.T) {
 	}
 }
 
-// pasteEndIn finds the paste's end mark, also split over reads.
-func TestPasteEndSplit(t *testing.T) {
-	var s endScan
-	for _, c := range []string{"abc\x1b[2", "01", "~more"} {
-		if s.see([]byte(c)) {
-			if c != "~more" {
-				t.Errorf("found the end mark at %q", c)
-			}
-			return
+// An error inside a read keeps what came after it, so the drain still
+// finds the paste's end mark there.
+func TestKeyTextRestOnError(t *testing.T) {
+	var k keyText
+	_, err := k.feed([]byte(pasteStart + "-----BEGIN OPENSSH PRIVATE KEY-----\nAA\x1bxrest" + pasteEnd))
+	if !errors.Is(err, ErrKeyEsc) || string(k.rest) != "rest"+pasteEnd {
+		t.Errorf("err %v, rest %q", err, k.rest)
+	}
+}
+
+// restDrop counts only text: the line end and the end mark of an ordinary
+// paste are none. Ctrl-C outside a paste stops; inside one it is text.
+func TestRestDrop(t *testing.T) {
+	cases := []struct {
+		name         string
+		inPaste      bool
+		chunks       []string
+		real         int
+		stillPasting bool
+		stop         bool
+	}{
+		{"plain paste", true, []string{"\n" + pasteEnd}, 0, false, false},
+		{"plain, no marks", false, []string{"\r\n"}, 0, false, false},
+		{"split end mark", true, []string{"\n\x1b[2", "01~"}, 0, false, false},
+		{"text after", true, []string{"\nrm -rf ~\n" + pasteEnd}, 6, false, false},
+		{"end mark still to come", true, []string{"\nls"}, 2, true, false},
+		{"Ctrl-C after the paste", true, []string{pasteEnd + "\x03"}, 0, false, true},
+		{"Ctrl-C, no marks", false, []string{"\x03"}, 0, false, true},
+		{"Ctrl-C inside a paste", true, []string{"\x03" + pasteEnd}, 1, false, false},
+		{"another escape is text", false, []string{"\x1b[A"}, 3, false, false},
+		{"a second paste", false, []string{pasteStart + "x"}, 1, true, false},
+	}
+	for _, c := range cases {
+		r := restDrop{inPaste: c.inPaste}
+		for _, ch := range c.chunks {
+			r.see([]byte(ch))
+		}
+		if r.real != c.real || r.inPaste != c.stillPasting || r.stop != c.stop {
+			t.Errorf("%s: real %d, in paste %v, stop %v", c.name, r.real, r.inPaste, r.stop)
 		}
 	}
-	t.Error("the split end mark was not found")
 }

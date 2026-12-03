@@ -29,7 +29,8 @@ var endLine = regexp.MustCompile(`^-----END [A-Z0-9 ]*PRIVATE KEY-----$`)
 
 // One is the first private key of text (Normal), and whether text went on
 // after its END line: that rest is not part of the key and is not kept. A
-// second key in it is refused, without repeating either.
+// second key, or a certificate (which goes with --cert), is refused,
+// without repeating either.
 func One(text string) (key string, rest bool, err error) {
 	if !strings.HasPrefix(text, "-----BEGIN") {
 		return text, false, nil // Parse says what it is
@@ -40,6 +41,10 @@ func One(text string) (key string, rest bool, err error) {
 			continue
 		}
 		after := strings.Join(lines[i+1:], "")
+		if strings.Contains(after, "-----BEGIN CERTIFICATE") || strings.Contains(after, "-cert-v01@openssh.com") {
+			return "", false, out.Errf(out.ExitUsage, "KEY_INVALID", "give the key alone, and its certificate as a file with --cert, for example `komando credential key add NAME --cert NAME-cert.pub < NAME`",
+				"nothing was stored: the text holds the key and a certificate")
+		}
 		if strings.Contains(after, "-----BEGIN") {
 			return "", false, out.Errf(out.ExitUsage, "KEY_INVALID", "give one key at a time, for example `komando credential key add NAME < KEY`",
 				"nothing was stored: the text holds more than one key")
