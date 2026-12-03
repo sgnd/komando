@@ -47,19 +47,25 @@ agrees (see [When you are at the terminal](#when-you-are-at-the-terminal)).
 
 The destructive-command rules (`komando policy list`) are a net for
 commands written plainly: they stop `rm -rf /var/lib`, `reboot` or
-`DROP DATABASE` before it runs, so a slip of the keyboard or of an AI
-agent costs a question, not a server. They read a command as far as
-komando can read it, but they are not a sandbox: a line can be written so
-that no rule reads it. On a server that is not protected the caller may
-add `--allow-dangerous` anyway, so a line written to get past the rules
-gains its writer nothing the flag would not.
+`DROP DATABASE` before it runs. They read a command as far as komando can
+read it. They are not a sandbox: a line can be written so that no rule
+reads it. What a rule's hit asks for depends on who runs the command, on
+a server that is not protected:
 
-A server that matters is marked protected. There komando asks before
-every command it does not know only reads, whatever the rules read in it:
-`host ssh exec` on a Linux or a Windows server, `host winrm exec`, and
-`snippet exec`. Only a command run with `--read-only` that komando knows
-only reads, or a snippet saved with `--read-only` whose filled-in command
-komando knows only reads, runs there without the question.
+| Who runs it | A line a rule stops | A line no rule reads |
+|---|---|---|
+| You, at a terminal | you type the answer komando asks for, or add `--allow-dangerous` | runs |
+| A script | needs `--allow-dangerous` | runs |
+| An AI agent | needs `--allow-dangerous`, which opens a window on your screen | runs, and no window opens |
+
+So for an AI agent the rules are what puts a destructive command in front
+of you on a server that is not protected. A server that matters is marked
+protected. There komando asks before every command it does not know only
+reads, whatever the rules read in it, for all three callers: `host ssh
+exec` on a Linux or a Windows server, and `snippet exec`. Only a command
+run with `--read-only` that komando knows only reads, or a snippet saved
+with `--read-only` whose filled-in command komando knows only reads, runs
+there without the question.
 
 ## When you are at the terminal
 
