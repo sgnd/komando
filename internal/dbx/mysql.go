@@ -55,7 +55,7 @@ func openMySQL(ctx context.Context, rawURL string, t driver.Target, password str
 	}
 	cfg.AllowFallbackToPlaintext = tlsMode == "preferred" && pool == nil
 	cfg.TLS = postquantum.Watch(ctx, cfg.TLS)
-	if dial != nil {
+	if dial = countDials(ctx, dial); dial != nil {
 		mysql.RegisterDialContext(viaNet, func(ctx context.Context, addr string) (net.Conn, error) { return dial(ctx, "tcp", addr) })
 		cfg.Net = viaNet
 	}
@@ -64,6 +64,27 @@ func openMySQL(ctx context.Context, rawURL string, t driver.Target, password str
 		return nil, out.Usage("komando cannot use the mysql settings: %v", err)
 	}
 	return sql.OpenDB(conn), nil
+}
+
+// countDials, under `komando test` only, counts each connection the MySQL
+// driver makes (postquantum.CountDial): with tls=preferred a connection can
+// go on without TLS, and the driver gives komando no way to ask which one
+// it kept. A direct connection is dialled the way the driver does it
+// (net.Dialer), and the connection passes on unchanged.
+func countDials(ctx context.Context, dial DialFunc) DialFunc {
+	if !postquantum.Collecting(ctx) {
+		return dial
+	}
+	if dial == nil {
+		dial = (&net.Dialer{}).DialContext
+	}
+	return func(dctx context.Context, network, addr string) (net.Conn, error) {
+		c, err := dial(dctx, network, addr)
+		if err == nil {
+			postquantum.CountDial(ctx)
+		}
+		return c, err
+	}
 }
 
 // mysqlTLS is the TLS config for the URL's ?tls= (the driver's own table,

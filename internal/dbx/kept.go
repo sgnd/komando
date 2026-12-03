@@ -4,7 +4,6 @@ import (
 	"context"
 	"crypto/tls"
 	"database/sql"
-	"strings"
 
 	"github.com/jackc/pgx/v5/stdlib"
 
@@ -20,8 +19,11 @@ import (
 //
 //   - Postgres (sslmode prefer and allow try with and without TLS): the
 //     kept connection's own state, from pgx.
-//   - MySQL with tls=preferred and no ?ca= (goes on without TLS when the
-//     server has none): the server's Ssl_version for this session.
+//   - MySQL (tls=preferred goes on without TLS when the server says it
+//     has none): komando counts the driver's connections and the TLS
+//     handshakes; with more connections than handshakes one had no TLS,
+//     and the answer is no TLS. The server's own word (Ssl_version) is not
+//     asked: it would come over the very connection in question.
 func KeptKeyExchange(ctx context.Context, conn *sql.Conn, rawURL string, t driver.Target) (k *postquantum.KeyExchange, ok bool, err error) {
 	switch {
 	case t.Kind.Name == "postgres":
@@ -41,14 +43,8 @@ func KeptKeyExchange(ctx context.Context, conn *sql.Conn, rawURL string, t drive
 			return nil
 		})
 		return k, ok, err
-	case t.Kind.Name == "mysql" && t.CA == "" && strings.EqualFold(t.TLS, "preferred"):
-		var name, version string
-		if err := conn.QueryRowContext(ctx, "SHOW SESSION STATUS LIKE 'Ssl_version'").Scan(&name, &version); err != nil {
-			return nil, false, err
-		}
-		if version == "" {
-			return postquantum.NoTLS(t.Address), true, nil
-		}
+	case t.Kind.Name == "mysql" && postquantum.Unprotected(ctx):
+		return postquantum.NoTLS(t.Address), true, nil
 	}
 	return nil, false, nil
 }

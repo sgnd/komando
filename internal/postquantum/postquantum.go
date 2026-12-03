@@ -87,6 +87,12 @@ func OfSSH(c ssh.Conn) *KeyExchange {
 type Seen struct {
 	mu  sync.Mutex
 	kex *KeyExchange
+	// dials and handshakes count, for a client that reports its dials
+	// (CountDial), the connections it made and the TLS handshakes Watch
+	// saw: Go's TLS client makes one handshake per connection and never
+	// another, so fewer handshakes than dials means a connection went on
+	// without TLS (Unprotected)
+	dials, handshakes int
 }
 
 // Add keeps k when it is weaker than the one kept (see strength).
@@ -138,6 +144,29 @@ type seenKey struct{}
 func WithSeen(ctx context.Context) (context.Context, *Seen) {
 	s := &Seen{}
 	return context.WithValue(ctx, seenKey{}, s), s
+}
+
+// CountDial counts, in the Seen of ctx, a connection a client made (see
+// Seen and Unprotected).
+func CountDial(ctx context.Context) {
+	if s := seenOf(ctx); s != nil {
+		s.mu.Lock()
+		s.dials++
+		s.mu.Unlock()
+	}
+}
+
+// Unprotected says whether a client that counts its dials made more
+// connections than TLS handshakes under ctx: one of them, maybe the one it
+// kept, had no TLS.
+func Unprotected(ctx context.Context) bool {
+	s := seenOf(ctx)
+	if s == nil {
+		return false
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.dials > s.handshakes
 }
 
 // MarkNoTLS records, in the Seen of ctx, a connection to server that went
