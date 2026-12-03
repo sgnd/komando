@@ -263,6 +263,9 @@ func unwrapOne(args []string) (_ []string, container, wrapped bool) {
 		return nil, false, false
 	}
 	if len(args) > 1 && expansionOnly(args[0]) {
+		if p := programVariable(args[0]); p != "" {
+			return append([]string{p}, args[1:]...), false, true // $GIT rm: git's rm, not rm
+		}
 		return args[1:], false, true // $(true) rm: bash drops an empty word, so the next one runs
 	}
 	name := strings.ToLower(path.Base(args[0]))

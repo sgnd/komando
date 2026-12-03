@@ -105,6 +105,29 @@ func TestExpansionAfterAWrapperAndInHandedText(t *testing.T) {
 	}
 }
 
+// A variable named for a program that takes subcommands is read as that
+// program, so its subcommand is judged as one; the words after it still
+// count as a destructive call of a program komando cannot know.
+func TestProgramVariableKeepsItsSubcommand(t *testing.T) {
+	for line, want := range map[string]string{
+		"$DOCKER rm -f web":       "docker-rm",
+		"${DOCKER_BIN} kill web":  "docker-kill",
+		"$KUBECTL delete ns prod": "kubectl-delete-ns",
+		"$SYSTEMCTL stop sshd":    "sshd-stop",
+		"$GIT rm -rf /app/data":   unknownProgram.ID,
+		"$SUDO rm -rf /tmp/build": "rm-files",
+		"$X rm /app/data.db":      "rm-files",
+	} {
+		got := ruleIDs(Check(line, nil))
+		if !slices.Contains(got, want) {
+			t.Errorf("%q: %s expected, got %v", line, want, got)
+		}
+		if want == "docker-rm" && slices.Contains(got, "rm-files") {
+			t.Errorf("%q: read as rm: %v", line, got)
+		}
+	}
+}
+
 // A rule that reads several commands of a line (a pipe into a shell, cd /
 // and rm, a decoded file run later) reads them with the expansions empty.
 func TestRulesAcrossCommandsSeeAnExpansion(t *testing.T) {
@@ -198,6 +221,13 @@ func TestProgramFromAnExpansion(t *testing.T) {
 		"${SUDO:+sudo} apt-get install -y nginx",
 		"$PHP artisan migrate --force",
 		"$HELM upgrade --install web ./chart -f values.yaml --atomic",
+		// a command after an expansion keeps its quoted text as text
+		"$SUDO echo 'x; reboot'",
+		`$SUDO logger "done && reboot"`,
+		// a program variable's subcommand is not the program
+		"$GIT rm --cached notes.txt",
+		"$NPM rm left-pad",
+		"${PODMAN_BIN} logs web",
 	} {
 		if got := Check(line, nil); len(got) > 0 {
 			t.Errorf("%q: no rule expected, got %v", line, ruleIDs(got))

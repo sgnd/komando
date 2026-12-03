@@ -41,6 +41,35 @@ func withoutExpansions(w string) string {
 	return ""
 }
 
+// subcommandPrograms are programs that take a subcommand (git rm, docker
+// kill): a variable named for one ($GIT, ${DOCKER_BIN}) is read as that
+// program (programVariable), so its subcommand is not taken for the
+// program when the variable is taken off.
+var subcommandPrograms = map[string]bool{"git": true, "npm": true, "npx": true, "yarn": true, "pnpm": true, "bun": true,
+	"docker": true, "podman": true, "nerdctl": true, "kubectl": true, "oc": true, "helm": true, "go": true, "cargo": true,
+	"pip": true, "pip3": true, "gem": true, "bundle": true, "composer": true, "terraform": true, "tofu": true,
+	"systemctl": true, "apt": true, "apt-get": true, "dnf": true, "yum": true, "brew": true, "gh": true, "make": true}
+
+// programVariableName is $NAME or ${NAME}, with a _BIN, _CMD or _EXE ending.
+var programVariableName = regexp.MustCompile(`^\$(?:\{([A-Za-z_][A-Za-z0-9_]*)\}|([A-Za-z_][A-Za-z0-9_]*))$`)
+
+// programVariable is the program a variable in the program's place is
+// named for ($GIT is git), or "".
+func programVariable(w string) string {
+	m := programVariableName.FindStringSubmatch(w)
+	if m == nil {
+		return ""
+	}
+	name := strings.ToLower(m[1] + m[2])
+	for _, end := range []string{"_bin", "_cmd", "_exe"} {
+		name = strings.TrimSuffix(name, end)
+	}
+	if subcommandPrograms[name] {
+		return name
+	}
+	return ""
+}
+
 // unknownProgram is the finding for a program the readers cannot know,
 // one that comes whole from an expansion ($CMD, $(which x)), when the
 // words after it are those of a destructive call (destructiveArgs).
@@ -155,7 +184,11 @@ func expandedLines(cmds []simpleCommand) []string {
 	var lines []string
 	for _, c := range cmds {
 		if c.expanded {
-			lines = append(lines, strings.Join(c.args, " "))
+			words := make([]string, len(c.args))
+			for i, w := range c.args {
+				words[i] = plainWord(w) // quoted text stays text: echo 'x; reboot'
+			}
+			lines = append(lines, strings.Join(words, " "))
 		}
 	}
 	return lines
