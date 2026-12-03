@@ -586,6 +586,9 @@ func storageUpload(cl *call, ctx context.Context, name, conn, file, key string, 
 	if err := storex.CheckKey(key); err != nil {
 		return err
 	}
+	if e := keyTextAsPath(file); e != nil {
+		return e
+	}
 	fi, err := os.Stat(file)
 	if err != nil || fi.IsDir() {
 		return out.Errf(out.ExitNotFound, "FILE_NOT_FOUND", "give a regular file (folders go with -r: `komando copy DIR CONN:KEY -r`)", "cannot upload %s", file)

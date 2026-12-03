@@ -13,7 +13,10 @@ import (
 	"github.com/sgnd/komando/internal/vault"
 )
 
-// withStdin runs fn with s piped on stdin.
+// withStdin runs fn with s piped on stdin. s is written while fn reads:
+// a pipe on Windows holds 4 KiB, so writing more first would wait forever
+// (a 32 KiB key did, in CI). What fn leaves unread is dropped when the
+// pipe closes.
 func withStdin(t *testing.T, s string, fn func()) {
 	t.Helper()
 	r, w, err := os.Pipe()
@@ -21,10 +24,14 @@ func withStdin(t *testing.T, s string, fn func()) {
 		t.Fatal(err)
 	}
 	saved := tcl.stdin
-	defer func() { tcl.stdin = saved; r.Close() }()
+	wrote := make(chan struct{})
+	defer func() { tcl.stdin = saved; r.Close(); <-wrote }()
 	tcl.stdin = r
-	w.WriteString(s)
-	w.Close()
+	go func() {
+		defer close(wrote)
+		w.WriteString(s)
+		w.Close()
+	}()
 	fn()
 }
 

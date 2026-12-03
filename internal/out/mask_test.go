@@ -395,3 +395,24 @@ func TestMaskWordsHidesTheValueWordOfASecretOption(t *testing.T) {
 		}
 	}
 }
+
+// A private key split into words by the shell is hidden whole: every word
+// it spans, from its BEGIN line to its END line.
+func TestMaskWordsHidesASplitKey(t *testing.T) {
+	key := "-----BEGIN OPENSSH PRIVATE KEY-----\nb3BlbnNzaC1rZXktdjEAAAAABG5v\nc2gtZWQyNTUxOQAAACD23QtZ/deBP\n-----END OPENSSH PRIVATE KEY-----"
+	words := append([]string{"echo", "before"}, strings.Fields(key)...)
+	words = append(words, "after")
+	got := MaskWords(words)
+	if len(got) != len(words) || got[0] != "echo" || got[1] != "before" || got[len(got)-1] != "after" {
+		t.Fatalf("got %q", got)
+	}
+	for _, w := range got[2 : len(got)-1] {
+		if w != Hidden {
+			t.Errorf("a word of the key stays: %q", got)
+			break
+		}
+	}
+	if line := strings.Join(MaskWords(strings.Fields("-----BEGIN RSA PRIVATE KEY----- MIIEow")), " "); strings.Contains(line, "MIIEow") {
+		t.Errorf("a key cut off before its END: %q", line)
+	}
+}

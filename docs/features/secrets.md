@@ -206,8 +206,9 @@ komando credential key show deploy --reveal > deploy.key     # the private key o
   `credential.token.reveal` or `credential.key.reveal`, with how you allowed it (`via`: `terminal` or `window`) and
   the programs that started komando (`started_from`); every refusal goes
   there too, with the secret's or key's name. The value never does.
-- `credential key show --reveal` prints only keys komando made (`credential key create`), which it
-  keeps in its sealed store; for a key added from a file it names that file.
+- `credential key show --reveal` prints only keys komando keeps in its sealed store
+  (made with `credential key create`, or pasted or piped in with `credential key add NAME`);
+  for a key added from a file it names that file.
 
 ## Rename and remove
 
@@ -275,13 +276,17 @@ No command shows a stored value to an agent: output shows `[credential:NAME]` or
 |---|---|---|
 | store a password the user knows | asks the user to run `komando credential password add NAME` | `NEEDS_PERSON` |
 | store a token a program made | `echo "$TOKEN" \| komando credential token add NAME` or `--from-env VAR` | |
+| add an SSH key | `komando credential key add NAME FILE` for a key file; for a key's text, asks the user to run `komando credential key add NAME` and paste it | `NEEDS_PERSON`, also with a pipe |
 | preview a change | the same command with `--dry-run` | `meta.would_be_blocked` names what the real run needs |
 | use a secret | `credential:NAME` in a flag | `SECRET_DESTINATION`: a person allows where it goes |
 | rename, remove | `credential password rename`, `credential password remove` | |
 | read a value | asks the user (`credential password show --reveal`, `credential key show --reveal`) | `REVEAL_NEEDS_TERMINAL`, `NEEDS_PERSON` |
 
 The agent never asks for a password in the chat: the hint names the
-command the user runs in their own terminal.
+command the user runs in their own terminal. A private key's text does not
+pass through an agent even in a pipe, unlike a token: an agent would pipe it
+from its own context (then the key is in the transcript) or from a file
+(then `credential key add NAME FILE` adds that file).
 
 ## Limits
 
