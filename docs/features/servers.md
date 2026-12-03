@@ -269,6 +269,66 @@ komando credential key add work ~/.ssh/id_work --passphrase-credential work-pass
 komando credential key edit work --passphrase-credential new-pass      # change it later (--unset passphrase-credential clears it)
 ```
 
+A key you have only as text (copied from a password manager, a cloud
+console or a chat with your team) needs no file. Give `credential key add`
+the name alone and paste the key at the hidden question, or pipe it in:
+
+```bash
+komando credential key add deploy               # paste it; nothing is shown
+komando credential key add deploy < deploy.key  # or from a pipe
+pbpaste | komando credential key add deploy
+```
+
+komando keeps such a key in its sealed store, as a key it made (`credential
+key show NAME --reveal` gives it back to a person, `--delete-file` on
+`credential key remove` deletes it). The key stays on this computer: komando
+sends it to no other device. What shows back is its type, fingerprint and
+public part, never the private text.
+
+- The question ends by itself after the key's `-----END ... PRIVATE
+  KEY-----` line: no Enter. Esc, Ctrl-C, or Ctrl-D before anything stops and
+  stores nothing.
+- What was pasted after the key is thrown away. When that was text (more
+  than the paste's last line break), one line says how many bytes, never
+  what they were. komando turns the terminal's bracketed paste on (through
+  stderr, where the question shows), so it knows where a paste ends: it
+  reads to that end. Ctrl-C while it does stops, and nothing is stored; if
+  the paste had not ended, a warning says that what still comes of it goes
+  to your shell.
+- That wait has limits: 5 seconds and 1 MiB after the key. A paste that goes
+  on longer (a very slow link, a huge clipboard) is no longer thrown away:
+  komando keeps the key, and a warning says that your shell runs each line
+  of the rest as it comes, at once, without Enter. Press Ctrl-C then or
+  close the terminal, and check what ran.
+- A terminal that does not mark pastes, or a run with stderr not a terminal,
+  gives no end: komando then drops what comes until nothing new has come for
+  0.3 seconds (at most 5 seconds). Over a slow link the rest can come later,
+  and the shell runs it, so paste the key alone there.
+- Piped text holds one key: a second key is refused with `KEY_INVALID`, and
+  text after the key's END line is left out, with a warning. A certificate
+  after the key is refused too: give it as a file with `--cert`.
+- Windows line ends and a missing last line break are fine. A public key
+  (`.pub`), a certificate, a PuTTY key (`.ppk`) or a security key (FIDO2) is
+  refused with `KEY_INVALID`, and the refusal does not repeat the text. At
+  most 32 KiB.
+- A key with a passphrase is kept as it was given, still encrypted. With
+  `--passphrase-credential NAME`, that password must open it. Pasted at the
+  question without one, komando asks the passphrase (hidden, at most three
+  times) and saves it as `NAME-passphrase`, together with the key or not at
+  all. When `NAME-passphrase` is taken, it stops before any question
+  (`SECRET_EXISTS`). Piped without one, an OpenSSH key is kept with a
+  warning; an old encrypted PEM key is refused.
+- A key typed on the command line (`credential key add NAME "$(cat key)"`)
+  is refused with `SECRET_IN_ARGS`, without repeating it: it is in your shell
+  history then, so clear that.
+- An AI agent never gives a private key's text, also not in a pipe (unlike
+  `credential password add`, which takes a value a program makes from a
+  pipe): it gets `NEEDS_PERSON` and asks you to run the command yourself.
+
+The add-server form of the menu offers **A key I paste** next to **A key
+file**: it adds the key under its own name (`SERVER-key`), then the server
+with `--key`, then tests it.
+
 `komando credential key remove NAME` takes a key out of komando's key list; it refuses
 while servers still use it (`KEY_IN_USE`). `--delete-file` also deletes the
 key itself, but only for keys komando made (it removes the sealed record; a

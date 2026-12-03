@@ -216,8 +216,7 @@ func (l localEnd) size(context.Context) (int64, bool, error) {
 	case errors.Is(err, os.ErrNotExist):
 		return 0, false, nil
 	case err != nil:
-		e := localFileErr("", err, "")
-		return 0, false, out.Errf(out.ExitError, "FILE_ERROR", e.Hint, "%s", e.Message)
+		return 0, false, fileError(err)
 	case fi.IsDir():
 		return 0, false, out.Usage("%s is a folder; --continue takes one file", l.path)
 	}

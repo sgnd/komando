@@ -2045,7 +2045,7 @@ Examples:
   komando credential key list
 
 Available Commands:
-  add         Add a private key file you already have (komando keeps its path)
+  add         Add a private key you already have: its file, or its text
   create      Make a new SSH key pair (ed25519 by default)
   edit        Change a key's passphrase credential or certificate
   install     Install a public key in ~/.ssh/authorized_keys (like ssh-copy-id)
@@ -2071,21 +2071,31 @@ Use "komando credential key [command] --help" for more information about a comma
 ### komando credential key add --help
 exit 0
 --- stdout
-Adds a private key file you already have to komando's key list; the file
-stays where it is. For a key with a passphrase, save the passphrase as a
-password credential and pass --passphrase-credential NAME.
+Adds a private key you already have to komando's key list. With FILE,
+komando keeps its path and the file stays where it is. Without FILE, it
+takes the key itself, pasted at a hidden question or piped in (stdin), and
+keeps it in its sealed store as a key it made: no file is left anywhere, and
+`credential key show --reveal` gives it back to a person.
 
 Safety: a change; try it with --dry-run first.
 
-An OpenSSH user certificate next to the key (FILE-cert.pub) is used at
-login, as ssh does; --cert names one kept somewhere else.
+For a key with a passphrase, save the passphrase as a password credential
+and pass --passphrase-credential NAME. Without it, for a key pasted at the
+question, komando asks the passphrase and saves it as NAME-passphrase.
+
+An OpenSSH user certificate next to the key file (FILE-cert.pub) is used at
+login, as ssh does; --cert names one kept somewhere else. An AI agent never
+gives a private key's text, also not in a pipe: it asks the user to run
+the command in their own terminal.
 
 Usage:
-  komando credential key add NAME FILE [flags]
+  komando credential key add NAME [FILE] [flags]
 
 Examples:
   komando credential key add personal ~/.ssh/id_ed25519 --dry-run
   komando credential key add personal ~/.ssh/id_ed25519
+  komando credential key add deploy                  # paste the key at the hidden question
+  komando credential key add deploy < deploy.key
   komando credential key add corp ~/.ssh/id_corp --cert ~/.ssh/corp-ca/id_corp-cert.pub
   komando credential key add work ~/.ssh/id_work --passphrase-credential id-pass
 

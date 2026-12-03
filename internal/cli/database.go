@@ -185,6 +185,9 @@ func (f *dbFlags) pickTable(cmd *cobra.Command) {
 // sqlFlagError explains the usual cause of an unknown flag here: SQL that
 // starts with a -- comment, which reads as a flag.
 func sqlFlagError(cmd *cobra.Command, err error) error {
+	if holdsKeyText(err.Error()) { // a private key read as a flag is never repeated
+		return keyTextFlagError(cmd, err)
+	}
 	if rest, ok := strings.CutPrefix(err.Error(), "unknown flag: --"); ok && (rest == "" || strings.ContainsAny(rest, " \t\n")) {
 		return out.Errf(out.ExitUsage, "USAGE", "put -- before the SQL (komando database KIND query NAME -- \"-- note ...\"), or read it with -f FILE or -f - (stdin)",
 			"the SQL starts with a -- comment, which reads as a flag")
