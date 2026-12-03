@@ -155,17 +155,15 @@ Without `sudo` the installer cannot write there, puts the new version in
 `~/.local/bin`, and your terminal may keep running the old one.
 `komando version` shows which one runs.
 
-## Update to v0.21.0
+## Update to v0.22.0
 
-v0.21.0 changes how `host ssh exec` and `host winrm exec` send two or more
+v0.22.0 changes how `host ssh exec` and `host winrm exec` send two or more
 words after `--`: each word reaches the server's program as your shell gave
 it, instead of being joined into one line that the server's shell splits
 again. It stores a command as its text with the secrets hidden, the names
-of the commands that ran and a hash. It also adds an SSH key given as its
-text and the key exchange in `komando test`, and refuses every redirect
-from https to plain http. It removes or renames no command, flag, error
-code, JSON field or exit code and does not move the store, so
-`komando update v0.20.1` goes back.
+of the commands that ran and a hash. It removes or renames no command,
+flag, error code, JSON field or exit code and does not move the store, so
+`komando update v0.21.0` goes back.
 
 - **Your scripts and AI agents:** find each exec call with two or more
   words after `--` where a quoted word holds `*`, `?`, `[`, a brace list
@@ -190,18 +188,39 @@ code, JSON field or exit code and does not move the store, so
   is dropped, and a word with a `"` can arrive split in two.
 - One word after `--`, `-c "COMMAND"` and plain words
   (`-- systemctl restart nginx`) work as before, and `meta.contract`
-  stays 3. New: the error code `REGISTRY_STORAGE_DENIED`, the field
-  `key_exchange`, exec's `commands` and `command_sha256`, and the audit
+  stays 3. New: exec's `commands` and `command_sha256`, and the audit
   log's `remote_commands` and `remote_sha256`.
+- **Your AI agents' skill:** run `komando agent skill install` (without
+  `sudo`) so your AI agents get the skill of this version, which says how
+  the words are sent and what is stored.
+
+Then, by what you run now:
+
+- **v0.21.0:** run `komando update`, then `komando agent skill install`
+  and `komando doctor`.
+- **An older release:** read [Update to v0.21.0](#update-to-v0210) first,
+  then run the same three commands.
+- **Back to v0.21.0:** `komando update v0.21.0` (it asks you first; an AI
+  agent needs `--yes` and your "Allow once").
+
+## Update to v0.21.0
+
+v0.21.0 adds an SSH key given as its text and the key exchange in
+`komando test`, and refuses every redirect from https to plain http. It
+removes nothing and does not move the store, so `komando update v0.20.1`
+goes back.
+
+- **Your scripts and AI agents:** nothing to change. No command, flag,
+  error code, JSON field or exit code is removed or renamed, and
+  `meta.contract` stays 3. New: the error code `REGISTRY_STORAGE_DENIED`
+  and the field `key_exchange`. Run `komando agent skill install` (without
+  `sudo`) so your AI agents get the skill of this version.
 - **A registry that serves its layers from storage over plain http:**
   `registry oci image copy` stops with `REGISTRY_STORAGE_DENIED`. Serve
   that storage over https, or let the registry serve its layers itself
   (registry:2: `storage.redirect.disable: true`).
 - **An approval code you set up before:** it keeps working. Set it up
   again only if you want the longer secret.
-- **Your AI agents' skill:** run `komando agent skill install` (without
-  `sudo`) so your AI agents get the skill of this version, which says how
-  the words are sent and what is stored.
 
 Then, by what you run now:
 
