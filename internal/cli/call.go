@@ -107,6 +107,7 @@ type call struct {
 	importOverwrite bool                // the import's --overwrite, for a sealed file's secrets
 	promptOn        bool                // promptable said yes for this command (prompter.go)
 	promptMask      func(string) string // the answer being typed is drawn through it (askMasked)
+	wordsNote       string              // what exec said before the run about its words (wordsNote): the protected question and the window say it too
 	promptConfirmed string              // what the person said yes to before the command ran (Run it?)
 	askedScreen     bool                // the interactive menu chose the command (prompter_screen.go)
 	screenReviewed  bool                // the person saw the whole line on the screen's review and pressed Enter

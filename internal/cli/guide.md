@@ -123,12 +123,18 @@ Commands that hand words to another program (`host ssh exec`,
 only after `--`; komando's flags go before it. Without `--` the command
 stops with USAGE and runs nothing (komando would read `-y` as `--yes`).
 
-`host ssh exec` joins the words after `--` with single spaces into one
-line, and the server's shell reads that line again: the quotes you typed
-are gone, so `-- echo 'a   b' 'c;d'` runs `echo a b c` and then `d`. Give a
-command that has quotes, spaces inside one argument, `;`, `|` or `$` as one
-string with `-c`: `komando host ssh exec web1 -c "grep -c -F -x 'a b' FILE"`
-(one quoted word after `--` is read the same way).
+`host ssh exec` sends two or more words after `--` as the command and its
+arguments: each word is quoted for the server's shell, so
+`-- echo 'a   b' 'c;d'` prints `a   b c;d`, and a `*`, `~`, `$` or `|` in
+those words is plain text on the server. One word after `--` is a line for
+the server's shell, as `-c` is: `komando host ssh exec web1 -- 'df -h / | tail -1'`
+or `komando host ssh exec web1 -c "grep -c -F -x 'a b' FILE"`. Before the
+run, `meta.warnings` names, by its number after `--`, each of those words
+that goes to the program as written: read it, because a command can
+succeed on the literal text (`-- rm -f '/tmp/*.log'` deletes nothing and
+exits 0). A word that starts with `~/` stops with `USAGE` before the run, and a first word
+`NAME=value` is the program's name on the server: give the variable with
+`--env NAME=VALUE`.
 
 ## 3. Read before you write
 
@@ -457,6 +463,13 @@ session's own command: start it with `komando host ssh exec`, stop it with `--st
 - Everything is recorded in `komando audit list` (an AI agent is recorded as
   such). `komando audit check` checks that nobody edited it. Set
   `KOMANDO_ACTOR=YOUR_NAME`.
+- The stored command hides anything that looks like a secret, and hides more
+  when it cannot be sure: `[hidden]` for a value, `[hidden: a script of N
+  bytes]` for a script. The command names and a hash are stored beside it
+  (`remote_commands` and `remote_sha256` in the audit log; `commands` and
+  `command_sha256` in `host ssh exec`'s JSON; the hash is left out when
+  anything was hidden). It is a best effort: keep a secret in the vault and
+  pass it with `--env K=credential:NAME`, not in the command.
 
 ## 8. Error codes and what to do
 

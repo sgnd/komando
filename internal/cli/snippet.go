@@ -346,7 +346,8 @@ func recipeAddCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			audit(cl, nil, "snippet.create", nil, s.Command, true, map[string]any{"recipe": s.Name, "read_only": s.ReadOnly})
+			// no target yet: the stricter rule, PowerShell's (hidden whole when it looks secret)
+			auditRun(cl, nil, "snippet.create", nil, out.StoreRun([]string{s.Command}, out.RunPowerShell), true, map[string]any{"recipe": s.Name, "read_only": s.ReadOnly})
 			cl.out.Print("snippet.create", textAs{s, textBlob(changeSay(cl, "save", "snippet "+s.Name, ""))}, nil)
 			return nil
 		}),
@@ -543,7 +544,7 @@ func runSnippet(cl *call, ctx context.Context, b snippet.Builtin, target string,
 		}
 	}
 	if err := snippetTierStop(cl, st, b, nil); err != nil {
-		audit(cl, st, "snippet.exec", hostNames(hosts), "snippet "+b.Name, false, map[string]any{"blocked": toErr(err).Code})
+		auditRun(cl, st, "snippet.exec", hostNames(hosts), opsRecord(opsSpec{display: "snippet " + b.Name, command: text[snippet.Unix], win: text[snippet.Windows]}, hosts), false, map[string]any{"blocked": toErr(err).Code})
 		return err
 	}
 	parse := func(f snippet.Family) func(*store.Host, *sshx.RunResult) (any, *out.Error) {

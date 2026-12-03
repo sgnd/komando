@@ -584,8 +584,9 @@ func formValueProblem(typ, v string) string {
 	return ""
 }
 
-// formJoined are the commands that join the words after -- into one
-// shell line themselves: their command is passed as one word, as typed.
+// formJoined are the commands that read one word after -- as a line for
+// the server's shell (remoteLine): their command is passed as one word,
+// as typed.
 var formJoined = []string{"host ssh exec", "host winrm exec"}
 
 // formCmdArgs is the command line for the answers: the command, its

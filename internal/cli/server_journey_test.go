@@ -18,14 +18,14 @@ import (
 func TestExecTimeoutNamesExec(t *testing.T) {
 	web := &store.Host{Name: "web1"}
 	o := execOpts{sudo: true, dir: "/srv/app", env: []string{"MODE=full"}}
-	got := execLine("exec", web, "pg_dump app | gzip > /b/app.gz", nil, o)
+	got := execLine(textCall(), "exec", web, "pg_dump app | gzip > /b/app.gz", out.StoredRun{}, nil, o)
 	want := `komando host ssh exec web1 --sudo --dir /srv/app --env MODE=full -- 'pg_dump app | gzip > /b/app.gz'`
 	if got != want {
 		t.Fatalf("got  %s\nwant %s", got, want)
 	}
 	// --sudo-user and an input file go along
 	o = execOpts{sudoUser: "postgres", stdinFile: "./m.sql"}
-	if got, want := execLine("exec", &store.Host{Name: "db1"}, "psql app", []byte("x"), o), `komando host ssh exec db1 --sudo-user postgres --stdin-file ./m.sql -- 'psql app'`; got != want {
+	if got, want := execLine(textCall(), "exec", &store.Host{Name: "db1"}, "psql app", out.StoredRun{}, []byte("x"), o), `komando host ssh exec db1 --sudo-user postgres --stdin-file ./m.sql -- 'psql app'`; got != want {
 		t.Errorf("got  %s\nwant %s", got, want)
 	}
 	// komando's own stdin cannot be sent again, a session has no pty and
@@ -42,7 +42,7 @@ func TestExecTimeoutNamesExec(t *testing.T) {
 		"windows": {"exec", &store.Host{Name: "w", OS: store.OSWindows}, nil, execOpts{}},
 		"script":  {"exec", web, nil, execOpts{display: "./deploy.sh"}},
 	} {
-		if got := execLine(c.name, c.host, "uptime", c.stdin, c.o); got != "" {
+		if got := execLine(textCall(), c.name, c.host, "uptime", out.StoredRun{}, c.stdin, c.o); got != "" {
 			t.Errorf("%s: %q, want none", name, got)
 		}
 	}
@@ -73,8 +73,8 @@ func TestLostHintNamesTheWayOn(t *testing.T) {
 // exec --script that times out names the exec --script that runs the same
 // script in a session.
 func TestExecScriptLine(t *testing.T) {
-	o := execOpts{sudo: true, scriptFlags: "--script ./deploy.sh --arg v1"}
-	if got, want := execLine("exec", &store.Host{Name: "web1"}, "sh -s -- v1", []byte("body"), o), "komando host ssh exec web1 --sudo --script ./deploy.sh --arg v1"; got != want {
+	o := execOpts{sudo: true, scriptFlags: []string{"--script", "./deploy.sh", "--arg", "v1"}}
+	if got, want := execLine(textCall(), "exec", &store.Host{Name: "web1"}, "sh -s -- v1", out.StoredRun{}, []byte("body"), o), "komando host ssh exec web1 --sudo --script ./deploy.sh --arg v1"; got != want {
 		t.Errorf("got  %s\nwant %s", got, want)
 	}
 }
@@ -122,3 +122,7 @@ func TestExecScriptOnTheWire(t *testing.T) {
 		}
 	}
 }
+
+// textCall is a call whose output is a person's text: copies show the
+// command as typed.
+func textCall() *call { return &call{args: []string{"komando"}, out: &out.Printer{Format: "text"}} }

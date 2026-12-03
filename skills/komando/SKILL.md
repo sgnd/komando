@@ -68,10 +68,13 @@ not know? Set `KOMANDO_AGENT=1`.
    `cluster kubernetes exec`,
    `cluster kubernetes shell`, `cluster kubernetes raw`, `cache redis raw`) takes them only after `--`, and
    komando's own flags go before it. Without `--` it stops with `USAGE`
-   and runs nothing. `host ssh exec` joins the words with single spaces and
-   the server's shell reads the line again, so quotes are gone
-   (`-- echo 'a b'` runs `echo a b`): give a command that has quotes, spaces
-   inside one argument, `;`, `|` or `$` as one string, `-c "COMMAND"`.
+   and runs nothing. For `host ssh exec`, one word after `--` is a line
+   for the server's shell (`-- 'df -h / | tail -1'`); two or more words are
+   the command and its arguments, each quoted for the server, so a `*`,
+   `~`, `$` or `|` in them is plain text there: give a line with those as
+   one word, or as one string, `-c "COMMAND"`. `meta.warnings` names such a
+   word by its number before the run; a word that starts with `~/` stops
+   with `USAGE`; a variable goes in `--env NAME=VALUE`, not in a first word.
 3. **Use the command made for the job.**
    - Files: read with `komando host ssh exec TARGET --read-only -- cat PATH`,
      put a whole file with `komando copy LOCAL TARGET:PATH`, and change a line
@@ -217,3 +220,8 @@ When piped, every command prints one JSON envelope: branch on `ok`,
 `{"host":...,"session":...}`: the envelope is the last line, and the run's
 stderr is merged into its stdout.
 Targets the command could not use are listed in `meta.skipped`.
+`host ssh exec` puts its record of the command in `data`: `command` hides
+anything that looks like a secret and hides more when it cannot be sure
+(`[hidden]`, `[hidden: a script of N bytes]`); `commands` names the programs
+that ran and `command_sha256` hashes the command, left out when anything was
+hidden (best effort). The audit log stores the same.

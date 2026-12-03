@@ -19,6 +19,10 @@
           "read_only": "bool",
           "recipe": "string",
           "remote": "string",
+          "remote_commands": [
+            "string"
+          ],
+          "remote_sha256": "string",
           "replaced": "bool",
           "safety_key": {
             "area": "string",

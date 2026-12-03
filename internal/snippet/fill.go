@@ -132,7 +132,7 @@ func Fill(b Builtin, f Family, given map[string]string) (string, error) {
 	}
 	quote, sep := sshx.Q, " "
 	if f == Windows {
-		quote, sep = sshx.PSQ, ", " // a list is a PowerShell array
+		quote, sep = out.PSQ, ", " // a list is a PowerShell array
 	}
 	list, number := map[string]bool{}, map[string]bool{}
 	for _, v := range b.Vars {

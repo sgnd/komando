@@ -45,6 +45,13 @@ func (l *lexer) heredocBodies() {
 				b.i++
 			}
 		}
+		for _, line := range b.subs {
+			for i := range line {
+				if line[i].Start >= 0 { // read from l.s[start:end]
+					line[i].Start, line[i].End = line[i].Start+start, line[i].End+start
+				}
+			}
+		}
 		l.subs = append(l.subs, b.subs...)
 		if b.bad != "" {
 			l.fail(b.bad)

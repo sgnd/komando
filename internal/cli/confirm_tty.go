@@ -5,6 +5,8 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/spf13/cobra"
+
 	"github.com/sgnd/komando/internal/out"
 )
 
@@ -55,26 +57,96 @@ func confirmProtected(cl *call, names []string) bool {
 	cl.askedAbout = names
 	// exactly what will run, masked as the review masks it, and why it asks
 	it := map[bool]string{true: "it", false: "them"}[len(names) == 1]
-	shown, stored := protectedQuestions(cl.args[1:], names, it)
+	shown, stored := protectedQuestions(cl.args[1:], names, it, cl.wordsNote)
 	storeYesAs(cl, shown, stored)
 	return confirmYes(cl, shown)
 }
 
 // protectedQuestions is the protected question as the person reads it
 // (protectedLine: the command as it runs) and as the audit stores it,
-// masked to hide first.
-func protectedQuestions(args, names []string, it string) (shown, stored string) {
-	q := "%s (protected): about to run `%s`, which can change %s. Continue?"
-	return fmt.Sprintf(q, strings.Join(names, ", "), protectedLine(args), it),
-		fmt.Sprintf(q, strings.Join(names, ", "), storedLine(args), it)
+// masked to hide first. note is exec's note on its words (wordsNote, masked
+// already), said as the menu's review and the approval window say it.
+func protectedQuestions(args, names []string, it, note string) (shown, stored string) {
+	q := "%s (protected): about to run `%s`, which can change %s.%s Continue?"
+	if note != "" {
+		note = " Note: " + note + "."
+	}
+	return fmt.Sprintf(q, strings.Join(names, ", "), protectedLine(args), it, note),
+		fmt.Sprintf(q, strings.Join(names, ", "), storedLine(args), it, note)
 }
 
 // storedLine is a komando command line as the audit stores it: the values
-// komando's parser gave its own secret flags hidden (ownSecretsHidden, so
-// -e NAME=value and a value that starts with a dash too), then every word
-// masked (out.MaskWords), then the line.
+// komando's parser gave its own secret flags hidden (hideOwnSecrets, so
+// -e NAME=value and a value that starts with a dash too), komando's own
+// words masked as one record, and the remote command of host ssh exec and
+// host winrm exec (execRemote) taken from its own record (out.StoreRun,
+// for the target's shell): the words and texts those records hold, which
+// hide what the audit's remote hides, then the line.
 func storedLine(args []string) string {
-	return out.MaskSecrets(commandLineOf(out.MaskWords(ownSecretsHidden(args))))
+	c, _, pos := lineWords(args)
+	hidden := args
+	if c != nil && c.Flags().Parsed() {
+		hidden = hideOwnSecrets(c, args)
+	}
+	from, scripts := execRemote(c, args)
+	own := slices.Clone(hidden)
+	if from >= 0 {
+		own = own[:from]
+	}
+	for i := range scripts {
+		own[i] = "" // read as the remote command's record below
+	}
+	masked := out.StoreRun(own, out.RunArgv).Words()
+	if from >= 0 || len(scripts) > 0 {
+		kind := runKind(len(pos) > 0 && lineWindows(quietCall(), pos[0]))
+		if from >= 0 {
+			masked = append(masked, out.StoreRun(hidden[from:], kind).Words()...)
+		}
+		for i, prefix := range scripts {
+			masked[i] = prefix + out.StoreRun([]string{strings.TrimPrefix(hidden[i], prefix)}, kind).Text()
+		}
+	}
+	return out.MaskSecrets(commandLineOf(masked))
+}
+
+// execRemote is where the remote command of host ssh exec and host winrm
+// exec is in a komando command line: from, the index of the first word
+// after -- (-1 when none); scripts, the words that hold the value of -c
+// (--cmd), each with what comes before the value in it (-c VALUE: "",
+// --cmd=VALUE: "--cmd="). Read from the flags komando's parser gave the
+// line (c, from lineWords).
+func execRemote(c *cobra.Command, args []string) (from int, scripts map[int]string) {
+	from = -1
+	if c == nil || c.Name() != "exec" || !strings.HasPrefix(c.CommandPath(), "komando host ") {
+		return from, nil
+	}
+	if d := c.Flags().ArgsLenAtDash(); d >= 0 {
+		after := len(c.Flags().Args()) - d
+		for i, w := range args {
+			if w == "--" && len(args)-i-1 == after && after > 0 {
+				from = i + 1
+				break
+			}
+		}
+	}
+	scripts = map[int]string{}
+	if f := c.Flags().Lookup("cmd"); f != nil && f.Changed {
+		v := f.Value.String()
+		for i, w := range args {
+			if w == "--" {
+				break
+			}
+			switch {
+			case w == v && i > 0 && (args[i-1] == "-c" || args[i-1] == "--cmd"):
+				scripts[i] = ""
+			case w == "--cmd="+v:
+				scripts[i] = "--cmd="
+			case w == "-c"+v:
+				scripts[i] = "-c"
+			}
+		}
+	}
+	return from, scripts
 }
 
 // protectedLine is the command line the protected question shows.

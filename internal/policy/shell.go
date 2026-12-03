@@ -31,6 +31,10 @@ type Token struct {
 	Proc *SubLine
 	// Fd is, on a redirect, the descriptor word before it: 2 in 2>f
 	Fd string
+	// Start and End place a word in the text Lex read, quotes included:
+	// s[Start:End]. Both are -1 for a word of other text (inside ` `, which
+	// the shell reads after undoing its backslashes). An operator has none.
+	Start, End int
 	// Read is Text as the expansion readers take it (expansionOnly,
 	// withoutExpansions, programVariable): each $NAME that a quote, a
 	// backslash or a substitution ended is written ${NAME} when a name
@@ -38,14 +42,6 @@ type Token struct {
 	// the shell's literal word for every other reader: a here-document's
 	// delimiter, the read-only list, Plain, the approval text.
 	Read string
-}
-
-// read is the word as the expansion readers take it (Token.Read).
-func (t Token) read() string {
-	if t.Read != "" {
-		return t.Read
-	}
-	return t.Text
 }
 
 // SubLine is the line in a substitution that is a whole word. What it
@@ -113,44 +109,6 @@ type lexer struct {
 	names  [][2]int
 }
 
-// trackName follows an unbraced $NAME that an expansion writes at at in
-// the word: c is the character written there, next the one after it.
-func (l *lexer) trackName(at int, c, next byte) {
-	switch {
-	case c == '$' && (next == '_' || next >= 'A' && next <= 'Z' || next >= 'a' && next <= 'z'):
-		l.nameAt = at + 1
-	case l.nameAt > 0 && (c == '_' || c >= '0' && c <= '9' || c >= 'A' && c <= 'Z' || c >= 'a' && c <= 'z'):
-	default:
-		l.nameAt = 0
-	}
-}
-
-// partEnds is a quote, a backslash or a substitution at at in the word:
-// it ends a $NAME before it, as it does for bash ("$x"rm is $x and rm).
-func (l *lexer) partEnds(at int) {
-	if l.nameAt > 0 {
-		l.names = append(l.names, [2]int{l.nameAt - 1, at})
-		l.nameAt = 0
-	}
-}
-
-// braceNames writes each $NAME that a part ended, and that a name
-// character follows, as ${NAME}, so the word's text says where the name
-// ends: "$x"rm is ${x}rm, not $xrm.
-func (l *lexer) braceNames(w string) string {
-	for i := len(l.names) - 1; i >= 0; i-- {
-		from, to := l.names[i][0], l.names[i][1]
-		if to < len(w) && from < to && w[from] == '$' && nameChar(w[to]) {
-			w = w[:from] + "${" + w[from+1:to] + "}" + w[to:]
-		}
-	}
-	return w
-}
-
-func nameChar(c byte) bool {
-	return c == '_' || c >= '0' && c <= '9' || c >= 'A' && c <= 'Z' || c >= 'a' && c <= 'z'
-}
-
 type heredoc struct {
 	delim         string
 	quoted, strip bool // <<'EOF': no substitutions; <<-: leading tabs go
@@ -175,12 +133,12 @@ func (l *lexer) line(inSub bool) []Token {
 	var toks []Token
 	var cur strings.Builder
 	inWord, quoted, expands, marks, proc := false, false, false, wordMarks{}, (*SubLine)(nil) // marks: {a,b}, ${x@P}; proc: a substitution word
-	depth := 0                                                                                // ( opened in this line
+	depth, wordAt := 0, 0                                                                     // ( opened in this line; where the word being read started
 	cases := 0                                                                                // case ... esac open in this line: its ) end patterns
 	delim, strip := false, false                                                              // the next word ends a here-document; <<-
 	word := func() {
 		if inWord {
-			t := Token{Text: cur.String(), Quoted: quoted, Expands: expands, Brace: marks.brace == 3, Code: marks.code, Proc: proc}
+			t := Token{Text: cur.String(), Quoted: quoted, Expands: expands, Brace: marks.brace == 3, Code: marks.code, Proc: proc, Start: wordAt, End: l.i}
 			if r := l.braceNames(t.Text); r != t.Text {
 				t.Read = r
 			}
@@ -208,10 +166,9 @@ func (l *lexer) line(inSub bool) []Token {
 	}
 	s := l.s
 	for l.i < len(s) {
-		c := s[l.i]
-		next := byte(0)
-		if l.i+1 < len(s) {
-			next = s[l.i+1]
+		c, next := l.peek()
+		if !inWord {
+			wordAt = l.i
 		}
 		switch {
 		case c == '#' && !inWord: // a comment, to the end of the line
@@ -340,6 +297,15 @@ func pipeOp(s string) (string, int) {
 		return "|", 2
 	}
 	return s[:1], 1
+}
+
+// peek is the character the lexer is at, and the one after it (0 at the
+// end).
+func (l *lexer) peek() (c, next byte) {
+	if l.i+1 < len(l.s) {
+		next = l.s[l.i+1]
+	}
+	return l.s[l.i], next
 }
 
 // wordMarks follows, through the unquoted characters of a word, what bash
@@ -497,6 +463,11 @@ func (l *lexer) backquote() {
 		l.i++ // the closing `
 	}
 	lines, bad := Lex(b.String())
+	for _, line := range lines {
+		for i := range line {
+			line[i].Start, line[i].End = -1, -1 // other text: its backslashes undone
+		}
+	}
 	l.subs = append(l.subs, lines...)
 	if bad != "" {
 		l.fail(bad)
