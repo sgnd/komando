@@ -124,3 +124,25 @@ func TestGuardWrappersRunTheCommandAfterThem(t *testing.T) {
 		}
 	}
 }
+
+// The walk's words are the shell's literal words (Token.Text); the form
+// that ends a name where a quote ends it (Token.Read) only decides which
+// word is the program.
+func TestWalkWordsAreTheShellsWords(t *testing.T) {
+	for line, want := range map[string][]string{
+		`cat "$x"y.txt`:           {"cat", "$xy.txt"},
+		`sudo cat "$x"y.txt`:      {"cat", "$xy.txt"},
+		`$UNSET cat "$x"y.txt`:    {"cat", "$xy.txt"},
+		`nice -n 5 ls "$a"b "$c"`: {"ls", "$ab", "$c"},
+		`$GIT add "$x"y.txt`:      {"git", "add", "$xy.txt"},
+	} {
+		cmds, _ := simpleCommands(line)
+		if len(cmds) == 0 || !slices.Equal(cmds[0].args, want) {
+			var got [][]string
+			for _, c := range cmds {
+				got = append(got, c.args)
+			}
+			t.Errorf("%s: %q, want %q first", line, got, want)
+		}
+	}
+}

@@ -285,13 +285,14 @@ func unwrapProgramReads(args, reads []string) (_ []string, container, whole, dro
 
 // asArgs is inner, which unwrapOne gave back for r (the reads of args), in
 // the shell's words: the same tail of args where inner is a tail of r, and
-// that tail behind a program name unwrapOne put in front ($GIT is git).
+// where it is r's tail behind a program name unwrapOne put in front ($GIT
+// is git, in a new slice).
 func asArgs(r, args, inner []string) []string {
 	tail := func(w []string) bool { return len(w) > 0 && len(w) <= len(r) && &w[0] == &r[len(r)-len(w)] }
 	switch {
 	case tail(inner):
 		return args[len(args)-len(inner):]
-	case len(inner) > 1 && tail(inner[1:]):
+	case len(inner) > 1 && len(inner)-1 <= len(r) && slices.Equal(inner[1:], r[len(r)-len(inner)+1:]):
 		return append([]string{inner[0]}, args[len(args)-len(inner)+1:]...)
 	}
 	return inner
