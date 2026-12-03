@@ -151,8 +151,8 @@ AllowedIPs = 10.77.0.0/24
 		t.Fatal(err)
 	}
 	c.PrivateKey = priv
-	for i := range c.Peers { // as openWireGuard puts back the stored one
-		c.Peers[i].PresharedKey = psk
+	if psk != "" {
+		c.UsePSK(psk) // as openWireGuard puts back the stored one
 	}
 	dial, closer, err := StartWG(c)
 	if err != nil {

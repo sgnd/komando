@@ -181,6 +181,14 @@ func hexKey(b64 string) (string, error) {
 	return hex.EncodeToString(b), nil
 }
 
+// UsePSK gives every peer the VPN's preshared key, the one kept in the
+// vault (komando keeps one per VPN; StripWGKeys took it out of the config).
+func (c *WGConfig) UsePSK(psk string) {
+	for i := range c.Peers {
+		c.Peers[i].PresharedKey = psk
+	}
+}
+
 // UAPI turns the config into WireGuard's configuration protocol.
 // Endpoints are resolved here, since the protocol takes IP:port.
 func (c *WGConfig) UAPI() (string, error) {
@@ -305,9 +313,7 @@ func openWireGuard(v *store.Vpn) (Dialer, io.Closer, error) {
 		if err != nil {
 			return nil, nil, err
 		}
-		for i := range c.Peers {
-			c.Peers[i].PresharedKey = psk
-		}
+		c.UsePSK(psk)
 	}
 	d, closer, err := StartWG(c)
 	if err != nil {
