@@ -24,7 +24,7 @@ func TestCatalogFollowsPages(t *testing.T) {
 		fmt.Fprint(w, `{"repositories":["c"]}`)
 	}))
 	defer srv.Close()
-	c := New(strings.TrimPrefix(srv.URL, "http://"), TLS{Plain: true}, "", "", nil)
+	c := New(context.Background(), strings.TrimPrefix(srv.URL, "http://"), TLS{Plain: true}, "", "", nil)
 	got, err := c.Catalog(context.Background(), 100)
 	if err != nil || strings.Join(got, ",") != "a,b,c" {
 		t.Fatalf("catalog = %v, %v; want a,b,c", got, err)
@@ -47,7 +47,7 @@ func TestCatalogAndTagsSortByName(t *testing.T) {
 		}
 	}))
 	defer srv.Close()
-	c := New(strings.TrimPrefix(srv.URL, "http://"), TLS{Plain: true}, "", "", nil)
+	c := New(context.Background(), strings.TrimPrefix(srv.URL, "http://"), TLS{Plain: true}, "", "", nil)
 	if got, err := c.Catalog(context.Background(), 100); err != nil || strings.Join(got, ",") != "api,db,web" {
 		t.Errorf("catalog = %v, %v", got, err)
 	}

@@ -18,6 +18,7 @@ import (
 	"github.com/twmb/franz-go/pkg/sasl/scram"
 
 	"github.com/sgnd/komando/internal/driver"
+	"github.com/sgnd/komando/internal/postquantum"
 )
 
 // DialFunc opens a TCP connection, possibly through an SSH host or a VPN.
@@ -63,7 +64,7 @@ func Open(ctx context.Context, t driver.Target, password string, dial DialFunc, 
 	if open := engines[t.Kind.Name]; open != nil {
 		return open(ctx, t, password, dial, timeout, clientID)
 	}
-	opts, err := clientOpts(t, password, dial, timeout, clientID)
+	opts, err := clientOpts(ctx, t, password, dial, timeout, clientID)
 	if err != nil {
 		return nil, err
 	}
@@ -85,7 +86,7 @@ func (k *Kafka) Close() { k.cl.Close() }
 
 // clientOpts are the franz-go options for the conn: its brokers, the
 // dialer (direct or --via, TLS added on top), and the SASL login.
-func clientOpts(t driver.Target, password string, dial DialFunc, timeout time.Duration, clientID string) ([]kgo.Opt, error) {
+func clientOpts(ctx context.Context, t driver.Target, password string, dial DialFunc, timeout time.Duration, clientID string) ([]kgo.Opt, error) {
 	seeds := t.Brokers
 	if len(seeds) == 0 {
 		seeds = []string{t.Address}
@@ -96,7 +97,7 @@ func clientOpts(t driver.Target, password string, dial DialFunc, timeout time.Du
 		if err != nil {
 			return nil, err
 		}
-		tc = &tls.Config{MinVersion: tls.VersionTLS12, RootCAs: pool, InsecureSkipVerify: t.TLS == "skip-verify"} // #nosec G402 -- only with ?tls=skip-verify, which doctor flags
+		tc = postquantum.Watch(ctx, &tls.Config{MinVersion: tls.VersionTLS12, RootCAs: pool, InsecureSkipVerify: t.TLS == "skip-verify"}) // #nosec G402 -- only with ?tls=skip-verify, which doctor flags
 	}
 	opts := []kgo.Opt{
 		kgo.SeedBrokers(seeds...),

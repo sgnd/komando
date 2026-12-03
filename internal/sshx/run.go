@@ -17,6 +17,7 @@ import (
 	"golang.org/x/crypto/ssh"
 
 	"github.com/sgnd/komando/internal/out"
+	"github.com/sgnd/komando/internal/postquantum"
 	"github.com/sgnd/komando/internal/store"
 	"github.com/sgnd/komando/internal/vault"
 )
@@ -45,6 +46,9 @@ type RunResult struct {
 	TimedOut        bool   `json:"timed_out,omitempty"`
 	Signal          string `json:"signal,omitempty"`
 	DurationMS      int64  `json:"duration_ms"`
+	// KeyExchange is the key exchange of the connection the command ran
+	// on, for the answers that show it (the facts); not part of exec's JSON
+	KeyExchange *postquantum.KeyExchange `json:"-"`
 }
 
 // Q single-quotes s for POSIX sh.
@@ -381,7 +385,7 @@ func runPOSIX(ctx context.Context, c *Client, r RunRequest) (*RunResult, error) 
 		defer t.Stop()
 		timeoutC = t.C
 	}
-	res := &RunResult{}
+	res := &RunResult{KeyExchange: c.KeyExchange()}
 	select {
 	case err = <-done:
 	case <-timeoutC:

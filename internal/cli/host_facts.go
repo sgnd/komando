@@ -600,8 +600,14 @@ func factsSnippets() []snippet.Builtin {
 		Tier: capability.Read, Shape: "facts/1",
 		Checks: []string{"TestParseFactsUnsupportedUbuntu", "TestParseFactsUnknownValues", "TestWinFactsSupport",
 			"TestSnippetResultIsMaskedForAnAgent", "TestSnippetSamplesMatchGoldens/facts"},
-		Text:  map[snippet.Family]string{snippet.Unix: factsScript, snippet.Windows: winFactsScript},
-		Parse: func(o snippet.Output, f snippet.Family) (any, error) { return factsOf(o.Stdout, f), nil },
+		Text: map[snippet.Family]string{snippet.Unix: factsScript, snippet.Windows: winFactsScript},
+		Parse: func(o snippet.Output, f snippet.Family) (any, error) {
+			facts := factsOf(o.Stdout, f)
+			if o.KeyExchange != nil {
+				facts["key_exchange"] = o.KeyExchange
+			}
+			return facts, nil
+		},
 	}}
 }
 

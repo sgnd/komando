@@ -24,6 +24,7 @@ import (
 	"github.com/sgnd/komando/internal/cloud"
 	"github.com/sgnd/komando/internal/netx"
 	"github.com/sgnd/komando/internal/out"
+	"github.com/sgnd/komando/internal/postquantum"
 	"github.com/sgnd/komando/internal/store"
 )
 
@@ -66,6 +67,15 @@ type Client struct {
 type WinShell interface {
 	Run(ctx context.Context, command string, stdin io.Reader, stdout, stderr io.Writer) (int, error)
 	Close() error
+}
+
+// KeyExchange is the key exchange the SSH connection negotiated; nil for a
+// Windows server reached over WinRM (no SSH connection).
+func (c *Client) KeyExchange() *postquantum.KeyExchange {
+	if c.Client == nil {
+		return nil
+	}
+	return postquantum.OfSSH(c.Client.Conn)
 }
 
 func (c *Client) Close() error {

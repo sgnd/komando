@@ -19,6 +19,7 @@ import (
 
 	kdriver "github.com/sgnd/komando/internal/driver"
 	"github.com/sgnd/komando/internal/out"
+	"github.com/sgnd/komando/internal/postquantum"
 )
 
 // Google BigQuery, over its REST API with komando's own small client (not
@@ -408,7 +409,7 @@ func bqLabel(appName string) string {
 // environment. password is the conn's secret: a service account key
 // (JSON), or "" for the application default credentials. Tokens are
 // fetched the same way as the API is reached.
-func openBigQuery(rawURL string, t kdriver.Target, password string, dial DialFunc, appName string, readOnly bool) (*sql.DB, error) {
+func openBigQuery(ctx context.Context, rawURL string, t kdriver.Target, password string, dial DialFunc, appName string, readOnly bool) (*sql.DB, error) {
 	b, err := kdriver.ParseBigQueryURL(rawURL)
 	if err != nil {
 		return nil, err
@@ -424,7 +425,7 @@ func openBigQuery(rawURL string, t kdriver.Target, password string, dial DialFun
 		TLSHandshakeTimeout:   15 * time.Second,
 		ExpectContinueTimeout: time.Second,
 		// no ServerName: tokens come from another host (oauth2.googleapis.com)
-		TLSClientConfig: &tls.Config{MinVersion: tls.VersionTLS12, RootCAs: pool},
+		TLSClientConfig: postquantum.Watch(ctx, &tls.Config{MinVersion: tls.VersionTLS12, RootCAs: pool}),
 	}
 	if dial != nil {
 		tr.DialContext = dial

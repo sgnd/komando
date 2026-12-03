@@ -27,6 +27,7 @@ import (
 
 	"github.com/sgnd/komando/internal/driver"
 	"github.com/sgnd/komando/internal/out"
+	"github.com/sgnd/komando/internal/postquantum"
 	"github.com/sgnd/komando/internal/queuex"
 )
 
@@ -81,6 +82,7 @@ func OpenKeys(ctx context.Context, t driver.Target, k Keys, dial queuex.DialFunc
 		TLSHandshakeTimeout: timeout,
 		MaxIdleConnsPerHost: 8,
 		IdleConnTimeout:     30 * time.Second,
+		TLSClientConfig:     postquantum.WatchHTTP(ctx, nil),
 	}
 	s := &SQS{
 		t:      t,

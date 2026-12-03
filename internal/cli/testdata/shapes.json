@@ -404,6 +404,12 @@
               "string"
             ],
             "kernel": "string",
+            "key_exchange": {
+              "hint": "string",
+              "name": "string",
+              "post_quantum": "bool",
+              "protocol": "string"
+            },
             "listening": {
               "ports": [
                 {

@@ -143,7 +143,7 @@ func openRegistry(cl *call, ctx context.Context, st *store.State, c *store.Conn)
 		a.Close()
 		return nil, nil, err
 	}
-	rc := registry.New(host, tc, a.Target.User, a.Password, dial)
+	rc := registry.New(ctx, host, tc, a.Target.User, a.Password, dial)
 	if err := cloudRegistryLogin(cl, ctx, c, host, rc); err != nil {
 		a.Close()
 		return nil, nil, err

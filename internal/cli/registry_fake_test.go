@@ -2,6 +2,7 @@ package cli
 
 import (
 	"bytes"
+	"context"
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/hex"
@@ -352,11 +353,11 @@ func TestImportDockerRegistries(t *testing.T) {
 }
 
 func TestCatalogErr(t *testing.T) {
-	hub := registry.New("docker.io", registry.TLS{}, "", "", nil)
+	hub := registry.New(context.Background(), "docker.io", registry.TLS{}, "", "", nil)
 	if e := toErr(catalogErr(hub, &registry.Error{Status: 401})); e.Code != "REGISTRY_UNSUPPORTED" || !strings.Contains(e.Hint, "library/nginx") {
 		t.Errorf("hub: %+v", e)
 	}
-	own := registry.New("harbor.example.com", registry.TLS{}, "", "", nil)
+	own := registry.New(context.Background(), "harbor.example.com", registry.TLS{}, "", "", nil)
 	if e := toErr(catalogErr(own, &registry.Error{Status: 403})); e.Code != "REGISTRY_AUTH" || !strings.Contains(e.Hint, "registry oci image list NAME REPO") {
 		t.Errorf("own: %+v", e)
 	}

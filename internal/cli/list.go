@@ -17,6 +17,7 @@ import (
 	"github.com/sgnd/komando/internal/cli/kit/term"
 	"github.com/sgnd/komando/internal/driver"
 	"github.com/sgnd/komando/internal/out"
+	"github.com/sgnd/komando/internal/postquantum"
 	"github.com/sgnd/komando/internal/store"
 )
 
@@ -193,14 +194,15 @@ func (d testData) Text() string {
 	var hints []string
 	for _, r := range d.Results {
 		user, sudo, note := "", "", ""
+		var kex *postquantum.KeyExchange
 		switch det := r.Detail.(type) {
 		case testResult:
-			user = det.RemoteUser
+			user, kex = det.RemoteUser, det.KeyExchange
 			if det.SudoNoPasswd != nil {
 				sudo = map[bool]string{true: "yes", false: "password"}[*det.SudoNoPasswd]
 			}
 		case connTestResult:
-			note = det.Version
+			note, kex = det.Version, det.KeyExchange
 		case map[string]any:
 			if c, ok := det["checked"].(string); ok {
 				note = "checked through the VPN with " + c
@@ -210,6 +212,9 @@ func (d testData) Text() string {
 		}
 		if r.OK {
 			rows = append(rows, []string{r.Host, r.Kind, "ok", fmt.Sprintf("%dms", r.LatencyMS), user, sudo, note})
+			if line := kexLine(r.Host, kex); line != "" {
+				hints = append(hints, line, "  Hint: "+kex.Hint)
+			}
 			continue
 		}
 		rows = append(rows, []string{r.Host, r.Kind, r.Error.Code, "", "", "", ""})
@@ -223,6 +228,22 @@ func (d testData) Text() string {
 		sb.WriteString(h + "\n")
 	}
 	return sb.String()
+}
+
+// kexLine is the line under the `komando test` table for a key exchange
+// a person should know about, or "".
+func kexLine(host string, k *postquantum.KeyExchange) string {
+	switch {
+	case k == nil:
+		return ""
+	case k.Protocol == postquantum.None:
+		return host + ": the connection to " + k.Server + " has no TLS"
+	case !k.PostQuantum:
+		return host + ": key exchange " + k.Name + " is not post-quantum"
+	case k.CertificateChecked != nil && !*k.CertificateChecked:
+		return host + ": key exchange " + k.Name + " is post-quantum, but the server's certificate was not checked"
+	}
+	return ""
 }
 
 // fixTestError gives errors from the connection layer the exit code and

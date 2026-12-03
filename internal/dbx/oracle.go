@@ -19,6 +19,7 @@ import (
 
 	kdriver "github.com/sgnd/komando/internal/driver"
 	"github.com/sgnd/komando/internal/out"
+	"github.com/sgnd/komando/internal/postquantum"
 )
 
 // Oracle (go-ora, pure Go). go-ora has no read-only transaction option,
@@ -101,16 +102,16 @@ func oracleConfig(rawURL string, t kdriver.Target, password, appName string) (co
 
 // opener opens a kind whose driver komando configures itself. readOnly:
 // the connection only reads (ClickHouse sends readonly=1 with everything).
-type opener func(rawURL string, t kdriver.Target, password string, dial DialFunc, appName string, readOnly bool) (*sql.DB, error)
+type opener func(ctx context.Context, rawURL string, t kdriver.Target, password string, dial DialFunc, appName string, readOnly bool) (*sql.DB, error)
 
 var openers = map[string]opener{"sqlserver": openSQLServer, "oracle": openOracle, "clickhouse": openClickHouse, "snowflake": openSnowflake, "bigquery": openBigQuery}
 
-func openOracle(rawURL string, t kdriver.Target, password string, dial DialFunc, appName string, _ bool) (*sql.DB, error) {
+func openOracle(ctx context.Context, rawURL string, t kdriver.Target, password string, dial DialFunc, appName string, _ bool) (*sql.DB, error) {
 	cfg, tc, err := oracleConfig(rawURL, t, password, appName)
 	if err != nil {
 		return nil, err
 	}
-	return sql.OpenDB(&oracleConnector{cfg: cfg, tls: tc, dial: dial}), nil
+	return sql.OpenDB(&oracleConnector{cfg: cfg, tls: postquantum.Watch(ctx, tc), dial: dial}), nil
 }
 
 func oraNumber(err error) int {
