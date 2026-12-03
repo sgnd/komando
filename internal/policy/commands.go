@@ -16,6 +16,12 @@ type simpleCommand struct {
 	upstream  [][]string // the commands piped into this one, in order
 	container bool       // it runs in a container (docker exec, kubectl exec)
 	stdin     bool       // its input is a redirect (< file, <<, <<<)
+	// afterExpansion: an expansion-only word stood in the program's place
+	// and was taken off ($CMD -rf /x, $(true) rm /x): args may be the
+	// expansion's arguments (unknownProgram). expanded: the readers found
+	// these words after an expansion, taken off or taken out of the program
+	// word, so the text rules judge them as a line too (expandedLines).
+	afterExpansion, expanded bool
 }
 
 // folder is where a command runs: the folder the cds before it on the
@@ -101,14 +107,25 @@ func commandsIn(cmd string, depth int, at *folder, whole *bool, budget *int) []s
 		var cur simpleCommand
 		var pipe [][]string // the commands of the pipeline so far
 		flush := func() {
-			args, container, read := unwrap(cur.args)
+			args, container, read, dropped := unwrapProgram(cur.args)
 			*whole = *whole && read
 			switch {
 			case len(args) == 0:
 			case strings.EqualFold(path.Base(args[0]), "cd") || strings.EqualFold(path.Base(args[0]), "pushd"):
 				*at = at.cd(args[1:])
 			default:
-				out = append(out, simpleCommand{args: args, at: *at, upstream: slices.Clone(pipe), container: container, stdin: cur.stdin})
+				c := simpleCommand{args: args, at: *at, upstream: slices.Clone(pipe), container: container, stdin: cur.stdin, afterExpansion: dropped, expanded: dropped}
+				out = append(out, c)
+				if bare := withoutExpansions(args[0]); bare != "" {
+					// $(x)rm, ${X}docker exec ...: read as rm, as docker exec,
+					// too, keeping the word as written
+					vargs, vcontainer, vread, vdropped := unwrapProgram(append([]string{bare}, args[1:]...))
+					*whole = *whole && vread
+					if len(vargs) > 0 {
+						c.args, c.container, c.afterExpansion, c.expanded = vargs, container || vcontainer, vdropped, true
+						out = append(out, c)
+					}
+				}
 			}
 			pipe = append(pipe, args)
 			cur = simpleCommand{}
@@ -197,14 +214,39 @@ const xargsInput = "{xargs input}"
 // whole is false when a wrapper is still in front after wrapperLimit of
 // them: the program that runs is not known.
 func unwrap(args []string) (_ []string, container, whole bool) {
+	inner, container, whole, _ := unwrapProgram(args)
+	return inner, container, whole
+}
+
+// unwrapProgram is unwrap, and also says whether the last word it took off
+// was an expansion-only word in the program's place ($CMD -rf /x): the
+// words left may be that program's arguments.
+func unwrapProgram(args []string) (_ []string, container, whole, dropped bool) {
 	for n := 0; ; n++ {
-		inner, inContainer, wrapped := unwrapOne(args)
+		if !dropped {
+			for len(args) > 0 && isAssignment(args[0]) {
+				args = args[1:]
+			}
+		}
+		var inner []string
+		var inContainer, wrapped bool
+		switch {
+		case len(args) > 1 && expansionOnly(args[0]):
+			// $(true) rm, $X of=/dev/sda: the word after an empty one runs,
+			// and is no variable setting (bash read those before it)
+			inner, wrapped = args[1:], true
+		case dropped && len(args) > 0 && isAssignment(args[0]):
+			return args, container, true, dropped
+		default:
+			inner, inContainer, wrapped = unwrapOne(args)
+		}
 		if !wrapped {
-			return inner, container, true
+			return inner, container, true, dropped
 		}
 		if n == wrapperLimit {
-			return args, container, false
+			return args, container, false, dropped
 		}
+		dropped = len(args) > 1 && expansionOnly(args[0])
 		args, container = inner, container || inContainer
 	}
 }
@@ -218,6 +260,9 @@ func unwrapOne(args []string) (_ []string, container, wrapped bool) {
 	}
 	if len(args) == 0 {
 		return nil, false, false
+	}
+	if len(args) > 1 && expansionOnly(args[0]) {
+		return args[1:], false, true // $(true) rm: bash drops an empty word, so the next one runs
 	}
 	name := strings.ToLower(path.Base(args[0]))
 	switch {

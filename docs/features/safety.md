@@ -388,8 +388,8 @@ it. A rule that keeps the others working is stricter: you type the rule's
 name at a terminal, even with `--yes`; with no terminal it is refused, and
 an AI agent's request for one is refused with the command for you to run
 yourself (`NEEDS_PERSON`). Those rules are the evasion detectors
-(`check-failed`, `decode-run`, `base64-pipe-sh`, `curl-pipe-sh`, and on
-Windows `win-encoded`, `win-decode-run`, `win-download-run`), the rules for
+(`check-failed`, `unknown-program`, `decode-run`, `base64-pipe-sh`,
+`curl-pipe-sh`, and on Windows `win-encoded`, `win-decode-run`, `win-download-run`), the rules for
 the root folder, devices and disks (`rm-root`, `rm-cd-root`,
 `find-delete-root`, `rm-system-dir`, `chmod-root`, `chown-root`, `mkfs`,
 `dd-device`, `redirect-device`, `wipefs`, `win-rm-root`, `win-format`,

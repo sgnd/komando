@@ -172,7 +172,7 @@ func TestPolicyEditKeystoneNeedsATerminal(t *testing.T) {
 // device, a Windows hive or a way to hide what runs is in it, and each
 // entry is a rule that exists.
 func TestKeystoneRules(t *testing.T) {
-	want := []string{"check-failed", "base64-pipe-sh", "decode-run", "curl-pipe-sh", "win-encoded", "win-decode-run", "win-download-run",
+	want := []string{"check-failed", "unknown-program", "base64-pipe-sh", "decode-run", "curl-pipe-sh", "win-encoded", "win-decode-run", "win-download-run",
 		"rm-root", "rm-cd-root", "find-delete-root", "rm-system-dir", "chmod-root", "chown-root", "mkfs", "dd-device", "redirect-device", "wipefs",
 		"win-rm-root", "win-format", "win-registry-hive", "win-backups", "passwd-files", "passwd-files-write", "docker-host",
 		"sshd-stop", "win-remote-access", "firewall-drop-all"}
@@ -183,7 +183,7 @@ func TestKeystoneRules(t *testing.T) {
 	for _, r := range policy.Rules() {
 		ids[r.ID] = true
 		if strings.Contains(r.ID, "root") || strings.Contains(r.ID, "device") || strings.Contains(r.ID, "hive") ||
-			strings.Contains(r.ID, "decode") || strings.Contains(r.ID, "pipe-sh") || strings.Contains(r.ID, "encoded") || strings.Contains(r.ID, "download") {
+			strings.Contains(r.ID, "decode") || strings.Contains(r.ID, "pipe-sh") || strings.Contains(r.ID, "encoded") || strings.Contains(r.ID, "download") || strings.Contains(r.ID, "unknown") {
 			if !slices.Contains(keystoneRules, r.ID) {
 				t.Errorf("%s looks like a rule that keeps the others working: decide whether it is a keystone rule", r.ID)
 			}

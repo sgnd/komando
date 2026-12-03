@@ -418,7 +418,7 @@ func switchRule(st *store.State, id string) (policy.Rule, error) {
 // keystoneRules keep the other rules working: with one of them off, a
 // command can hide what it runs from every rule, or wipe the server or its
 // logins. Switching one off takes the rule's name, typed by the person.
-var keystoneRules = []string{"check-failed", "base64-pipe-sh", "decode-run", "curl-pipe-sh", "win-encoded", "win-decode-run", "win-download-run",
+var keystoneRules = []string{"check-failed", "unknown-program", "base64-pipe-sh", "decode-run", "curl-pipe-sh", "win-encoded", "win-decode-run", "win-download-run",
 	"rm-root", "rm-cd-root", "find-delete-root", "rm-system-dir", "chmod-root", "chown-root", "mkfs", "dd-device", "redirect-device", "wipefs",
 	"win-rm-root", "win-format", "win-registry-hive", "win-backups", "passwd-files", "passwd-files-write", "docker-host",
 	"sshd-stop", "win-remote-access", "firewall-drop-all"}

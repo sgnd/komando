@@ -7,6 +7,14 @@ its highlights; the sections below them give the details. Versions follow
 
 ## [Unreleased]
 
+### Changed
+
+- **The rule `pkg-implicit-remove` lets apt's simulation through.** `apt-get -s` and its other spellings (`--simulate`, `--dry-run`, `--just-print`, `--recon`, `--no-act`; for `apt` and `aptitude` too) only print what apt would do, so the rule no longer stops them. It still stops the line when an option on it names the simulation or reads a config file, which could turn the simulation off again. komando's own facts read their pending updates this way.
+
+### Security
+
+- **The policy reads a command that starts with an expansion.** Every rule judges such a command as the shell runs it, in the text rules and in the reading of the program word alike, and the agent guard on this computer reads it the same way. A program that comes whole from a variable or a command output, with the arguments of a destructive call after it (recursive and forced, `--no-preserve-root`, a disk), is stopped by the new rule `unknown-program`, which keeps the others working like `check-failed`: switching it off takes its name, typed by a person. The approval window shows such a line as it was typed.
+
 ## [0.21.0] - 2026-12-03
 
 ### Highlights
