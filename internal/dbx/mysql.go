@@ -20,11 +20,6 @@ import (
 	"github.com/sgnd/komando/internal/postquantum"
 )
 
-// viaNet is the network name the MySQL driver uses for connections that go
-// through an SSH host. One komando process talks to one conn, so a single
-// registration is enough.
-const viaNet = "komando-via"
-
 func openMySQL(ctx context.Context, rawURL string, t driver.Target, password string, dial DialFunc) (*sql.DB, error) {
 	u, err := url.Parse(driver.WithoutCA(rawURL))
 	if err != nil {
@@ -55,9 +50,12 @@ func openMySQL(ctx context.Context, rawURL string, t driver.Target, password str
 	}
 	cfg.AllowFallbackToPlaintext = tlsMode == "preferred" && pool == nil
 	cfg.TLS = postquantum.Watch(ctx, cfg.TLS)
+	// the conn's own way out (--via, a VPN, ?resolve=, the counting of
+	// `komando test`) belongs to this connector: the driver's table of
+	// named dialers is one for the process, and `komando test` opens
+	// several conns at once
 	if dial = countDials(ctx, dial); dial != nil {
-		mysql.RegisterDialContext(viaNet, func(ctx context.Context, addr string) (net.Conn, error) { return dial(ctx, "tcp", addr) })
-		cfg.Net = viaNet
+		cfg.DialFunc = dial
 	}
 	conn, err := mysql.NewConnector(cfg)
 	if err != nil {
