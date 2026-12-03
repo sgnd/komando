@@ -17,6 +17,8 @@ import (
 	"golang.zx2c4.com/wireguard/conn"
 	"golang.zx2c4.com/wireguard/device"
 	"golang.zx2c4.com/wireguard/tun/netstack"
+
+	"github.com/sgnd/komando/internal/store"
 )
 
 func keypair(t *testing.T) (priv, pub string) {
@@ -146,15 +148,16 @@ AllowedIPs = 10.77.0.0/24
 	if strings.Contains(clean, cliPriv) || priv != cliPriv || psk != clientPSK || clientPSK != "" && strings.Contains(clean, clientPSK) {
 		t.Fatalf("keys must be taken out of the stored config")
 	}
-	c, err := ParseWG(clean)
-	if err != nil {
-		t.Fatal(err)
-	}
-	c.PrivateKey = priv
+	// the VPN as `vpn wireguard add` stores it: the config without its keys,
+	// and references to them (here environment variables made up for the
+	// test), opened the way every command opens it
+	v := &store.Vpn{Name: "office", Kind: "wireguard", Config: clean, KeyRef: "env:KOMANDO_TEST_WG_KEY"}
+	t.Setenv("KOMANDO_TEST_WG_KEY", priv)
 	if psk != "" {
-		c.UsePSK(psk) // as openWireGuard puts back the stored one
+		v.PSKRef = "env:KOMANDO_TEST_WG_PSK"
+		t.Setenv("KOMANDO_TEST_WG_PSK", psk)
 	}
-	dial, closer, err := StartWG(c)
+	dial, closer, err := openWireGuard(v)
 	if err != nil {
 		t.Fatal(err)
 	}
