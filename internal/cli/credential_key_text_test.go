@@ -554,6 +554,7 @@ func TestPathOptionsRefuseKeyText(t *testing.T) {
 		"--identity":   {"host", "ssh", "add", "web2", "u@127.0.0.1", "--identity", text},
 		"--stdin-file": {"host", "ssh", "exec", "web", "--stdin-file", text, "--", "cat"},
 		"import csv":   {"import", "csv", text, "--dry-run"},
+		"CA --key":     {"credential", "certificate", "add", "corp", "--key", text, "--hosts", "*.corp.example", "--dry-run"},
 	} {
 		_, e := invRun(t, args...)
 		if e == nil || e.Code != "SECRET_IN_ARGS" || echoes(e.Message+e.Hint, text) || strings.Contains(e.Message+e.Hint, "-----BEGIN") {

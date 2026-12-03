@@ -216,11 +216,20 @@ func toErr(err error) *out.Error {
 	}
 	var pe *os.PathError
 	if errors.As(err, &pe) {
-		e := localFileErr("", err, "") // its words; the exit is not "not found" here
-		return out.Errf(out.ExitError, "FILE_ERROR", e.Hint, "%s", e.Message)
+		return fileError(err)
 	}
 	return &out.Error{Code: "REMOTE_ERROR", Message: err.Error(), Exit: out.ExitError,
 		Hint: "run it again with -o json for the details; `komando doctor` checks this computer's setup"}
+}
+
+// fileError is localFileErr's words as a FILE_ERROR (the exit is not "not
+// found" here); its refusal of a private key's text keeps its own code.
+func fileError(err error) *out.Error {
+	e := localFileErr("", err, "")
+	if e.Code == "SECRET_IN_ARGS" {
+		return e
+	}
+	return out.Errf(out.ExitError, "FILE_ERROR", e.Hint, "%s", e.Message)
 }
 
 // localFileErr says in plain words why a file on this computer cannot be
