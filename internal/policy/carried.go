@@ -219,6 +219,10 @@ func removesImplicitly(c simpleCommand) bool {
 	switch family {
 	case "":
 		return false
+	case "apt":
+		if aptSimulates(args) {
+			return false
+		}
 	case "nix":
 		return true
 	case "pacman":
@@ -232,6 +236,32 @@ func removesImplicitly(c simpleCommand) bool {
 		}
 	}
 	return hasOption(args, implicitRemoveOpts[family]...) || verb(implicitRemoveVerbs[family]...)
+}
+
+// aptSimulate are apt's options that only print what it would do;
+// aptValued are its options whose value is the next word.
+var (
+	aptSimulate = []string{"-s", "--simulate", "--just-print", "--dry-run", "--recon", "--no-act"}
+	aptValued   = []string{"-o", "--option", "-c", "--config-file", "-t", "--target-release", "--default-release", "-a", "--host-architecture"}
+)
+
+// aptSimulates: apt-get, apt or aptitude given an option that only prints
+// what it would do (apt-get -s dist-upgrade), and nothing that may turn it
+// off again on the line: an option that names the simulation (-o
+// APT::Get::Simulate=false) or a config file (-c FILE), read after it.
+func aptSimulates(args []string) bool {
+	sim := false
+	for i, a := range args {
+		k, _, _ := strings.Cut(a, "=")
+		switch {
+		case strings.Contains(strings.ToLower(a), "simulate") && a != "--simulate",
+			k == "--config-file" || strings.HasPrefix(a, "-c"):
+			return false
+		case slices.Contains(aptSimulate, a) && (i == 0 || !slices.Contains(aptValued, args[i-1])):
+			sim = true
+		}
+	}
+	return sim
 }
 
 // containerShell: a command in a container that reads its commands from a

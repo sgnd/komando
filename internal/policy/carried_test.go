@@ -242,6 +242,23 @@ func TestRulePkgImplicitRemove(t *testing.T) {
 		{"zypper update", "zypper update", ""},
 		{"apt-cache", "apt-cache policy dist-upgrade", ""},
 		{"grep for the word", "grep dist-upgrade /var/log/apt/history.log", ""},
+		// apt only prints what it would do (the facts snippet's simulation)
+		{"apt-get -s", "apt-get -s dist-upgrade", ""},
+		{"apt-get --simulate", "apt-get --simulate autoremove", ""},
+		{"apt --dry-run", "apt --dry-run full-upgrade", ""},
+		{"apt-get --just-print", "apt-get --just-print autopurge", ""},
+		{"apt-get --recon", "apt-get --recon dist-upgrade", ""},
+		{"apt-get --no-act", "apt-get --no-act autoremove", ""},
+		{"aptitude -s", "aptitude -s full-upgrade", ""},
+		{"the facts snippet", "timeout 60 apt-get -s -o Debug::NoLocking=1 dist-upgrade", ""},
+		// and nothing turns it off again
+		{"simulation set off", "apt-get -s -o APT::Get::Simulate=false autoremove", "pkg-implicit-remove"},
+		{"simulation set off, attached", "apt-get autoremove -s -oapt::get::simulate=0", "pkg-implicit-remove"},
+		{"a config file after -s", "apt-get -s -c /tmp/apt.conf dist-upgrade", "pkg-implicit-remove"},
+		{"a config file, long", "apt-get --simulate --config-file=/tmp/apt.conf autoremove", "pkg-implicit-remove"},
+		{"a config file, attached", "apt-get -s -c/tmp/apt.conf autoremove", "pkg-implicit-remove"},
+		{"-s as an option's value", "apt-get -o -s dist-upgrade", "pkg-implicit-remove"},
+		{"dnf has no -s", "dnf -s distro-sync", "pkg-implicit-remove"},
 	})
 }
 
