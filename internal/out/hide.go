@@ -196,8 +196,8 @@ type storedLine struct{ shown, stored string }
 
 // StoreAs says that shown, a line a person reads whole before they decide
 // (a login program's words, a proxy URL), is stored and sent away as
-// stored: the same line built from its words through MaskWords, which
-// knows that the word after --client-secret is its value. Text masking
+// stored: the same line built from its words as a record holds them
+// (StoreRun), which knows that the word after --client-secret is its value. Text masking
 // cannot know that once the words are joined. From now on in this command,
 // every copy that holds shown carries stored instead in the audit log and
 // syslog (Stored) and in what an AI agent reads (Redact, the JSON

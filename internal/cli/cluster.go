@@ -379,7 +379,7 @@ func pluginShown(cl *call, e *kube.ExecAuth) string {
 }
 
 // pluginText is pluginShown's line with each word passed through words:
-// as typed, or masked (out.MaskWords) for the stored copy.
+// as typed, or masked (the record's words, out.StoreRun) for the stored copy.
 func pluginText(e *kube.ExecAuth, words func([]string) []string) string {
 	line := "`" + out.ArgvLine(words(append([]string{e.Command}, e.Args...))) + "`"
 	if len(e.Env) == 0 {
