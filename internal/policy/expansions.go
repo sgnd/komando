@@ -79,15 +79,18 @@ var startKeeps = map[string]bool{"!": true, "{": true, "if": true, "then": true,
 	"until": true, "do": true, "time": true, "sudo": true, "doas": true, "nohup": true, "exec": true, "env": true, "nice": true,
 	"setsid": true, "xargs": true, "command": true}
 
-// redirectOps are the operators whose next word is a file or a delimiter.
+// redirectOps are the operators whose next word is a file or a delimiter;
+// the reading writes them with blanks around them.
 var redirectOps = map[string]bool{">": true, ">>": true, "<": true, "<<": true, "<<-": true, "<<<": true, ">&": true, "<&": true,
 	"&>": true, "&>>": true, ">|": true, "<>": true}
 
 // emptyReading is cmd as the shell runs it when every expansion in it is
 // empty, read back from its words: each word made only of expansions is
 // gone, and a command's first word loses the expansions glued to it
-// ($(true)rm is rm). Words are joined by a blank, and an operator stands
-// against its neighbours (:(){ :|:& };:, cd /&&rm). The text rules read it
+// ($(true)rm is rm). Words are written as Plain writes them (quoted when
+// they hold a blank or an operator, so text in an argument stays text) and
+// joined by a blank; an operator stands against its neighbours (:(){
+// :|:& };:, cd /&&rm). The text rules read it
 // as they read cmd, so a rule over several commands (a pipe into a shell,
 // cd / && rm, a decoded file run later) sees them too. "" when cmd has
 // nothing to take out or cannot be read.
@@ -110,29 +113,25 @@ func emptyReading(cmd string) string {
 	}
 	for _, line := range lines {
 		add(";", true)
-		start, target := true, false
+		start := true
 		for _, t := range line {
 			switch {
 			case t.Op && redirectOps[t.Text]:
 				b.WriteString(" " + t.Fd + t.Text + " ")
-				target, glue = true, true
+				glue = true
 				continue
 			case t.Op:
 				add(t.Text, true)
 				start = t.Text != ")"
-				continue
-			case target:
-				target = false
-				add(t.Text, false)
 				continue
 			case expansionOnly(t.Text):
 				changed = true
 				continue
 			case start && withoutExpansions(t.Text) != "":
 				changed = true
-				add(withoutExpansions(t.Text), false)
+				add(plainWord(withoutExpansions(t.Text)), false)
 			default:
-				add(t.Text, false)
+				add(plainWord(t.Text), false)
 			}
 			start = startKeeps[t.Text]
 		}

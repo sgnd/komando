@@ -104,7 +104,6 @@ func Check(cmd string, extra []string) (hits []Rule) {
 	if e := emptyReading(cmd); e != "" {
 		empty = []string{Normalize(e), Plain(e)}
 		expanded = append(expanded, empty...)
-		expanded = append(expanded, psPlain(Normalize(e)))
 	}
 	match := func(re *regexp.Regexp) bool {
 		return re.MatchString(norm) || re.MatchString(plain) || re.MatchString(ps) || slices.ContainsFunc(expanded, re.MatchString)

@@ -176,6 +176,12 @@ func TestProgramFromAnExpansion(t *testing.T) {
 		"$(which tail) -f /var/log/app.log",
 		"$GREP -rn TODO src",
 		"chown -R app:app $APP_DIR/",
+		// text in a quoted argument stays text with an expansion beside it
+		"echo 'x; reboot' $HOME",
+		`echo "a|sh" $X`,
+		`logger "msg; rm -rf /var/lib" $USER`,
+		`printf '%s\n' 'a && reboot' "$X"`,
+		"git commit -m 'fix: reboot loop' $ARGS",
 	} {
 		if got := Check(line, nil); len(got) > 0 {
 			t.Errorf("%q: no rule expected, got %v", line, ruleIDs(got))
