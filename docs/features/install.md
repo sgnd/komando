@@ -155,6 +155,34 @@ Without `sudo` the installer cannot write there, puts the new version in
 `~/.local/bin`, and your terminal may keep running the old one.
 `komando version` shows which one runs.
 
+## Update to v0.21.0
+
+v0.21.0 changes how `host ssh exec` and `host winrm exec` send two or more
+words after `--`: each word reaches the server's program as your shell gave
+it, instead of being joined into one line that the server's shell splits
+again. It removes or renames no command, flag, error code, JSON field or
+exit code and does not move the store, so `komando update v0.20.1` goes
+back.
+
+- **Your scripts and AI agents:** find each exec call with two or more
+  words after `--` where a quoted word holds `*`, `?`, `~`, `$`, a
+  backquote, `|`, `;`, `&`, `<` or `>` for the server's shell to read.
+  Give that command as one word after `--`, or with `-c`:
+  `-- ls '/var/log/*.gz'` becomes `-- 'ls /var/log/*.gz'`. One word after
+  `--`, `-c "COMMAND"` and plain words (`-- systemctl restart nginx`) work
+  as before, and `meta.contract` stays 3. Run `komando agent skill install`
+  (without `sudo`) so your AI agents get the skill of this version, which
+  says how the words are sent.
+
+Then, by what you run now:
+
+- **v0.20.1:** run `komando update`, then `komando agent skill install`
+  and `komando doctor`.
+- **An older release:** read [Update to v0.20.1](#update-to-v0201) first,
+  then run the same three commands.
+- **Back to v0.20.1:** `komando update v0.20.1` (it asks you first; an AI
+  agent needs `--yes` and your "Allow once").
+
 ## Update to v0.20.1
 
 v0.20.1 fixes the interactive mode of v0.20.0: an add form from the menu
