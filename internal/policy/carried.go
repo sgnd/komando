@@ -239,12 +239,16 @@ func removesImplicitly(c simpleCommand) bool {
 }
 
 // aptSimulate are apt's options that only print what it would do;
-// aptValued are its options whose value is the next word; aptBoolWords
-// are the words apt takes as a boolean option's value (-s no).
+// aptQuiet its options that change no more than its output and its
+// questions; aptOption the value of -o that sets one plain setting;
+// aptWord a verb or a package name.
 var (
-	aptSimulate  = []string{"-s", "--simulate", "--just-print", "--dry-run", "--recon", "--no-act"}
-	aptValued    = []string{"-o", "--option", "-c", "--config-file", "-t", "--target-release", "--default-release", "-a", "--host-architecture"}
-	aptBoolWords = map[string]bool{"0": true, "1": true, "yes": true, "no": true, "true": true, "false": true, "on": true, "off": true,
+	aptSimulate = []string{"-s", "--simulate", "--just-print", "--dry-run", "--recon", "--no-act"}
+	aptQuiet    = []string{"-q", "-qq", "-y", "--yes", "--assume-yes", "--quiet"}
+	aptOption   = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9:_.-]*=[A-Za-z0-9_.:/-]*$`)
+	aptWord     = regexp.MustCompile(`^[a-z][a-z0-9.+-]*$`)
+	// aptBoolWords are words apt reads as a boolean value (-s no)
+	aptBoolWords = map[string]bool{"yes": true, "no": true, "true": true, "false": true, "on": true, "off": true,
 		"with": true, "without": true, "enable": true, "disable": true}
 )
 
@@ -252,28 +256,27 @@ var (
 // file), which may set the simulation off: aptSimulates is not trusted.
 var aptConfigNamed = regexp.MustCompile(`(?i)APT_CONFIG|apt\.conf`)
 
-// aptSimulates: apt-get, apt or aptitude given an option that only prints
-// what it would do (apt-get -s dist-upgrade), and nothing on the line that
-// may set it off again, in any spelling apt reads for a boolean: an
-// option that names the simulation (-o APT::Get::Simulate=false), a config
-// file (-c FILE), --no-NAME, -s-, a simulate option with a value
-// (-s=no, --dry-run=no) or followed by a boolean word (-s no). In doubt
-// it is no simulation, and the rule reads the line as it did before.
+// aptSimulates: apt-get, apt or aptitude in a shape the rule knows whole,
+// with an option that only prints what it would do (apt-get -s
+// dist-upgrade): every word is a simulate option, a quiet or yes option,
+// -o with one plain setting that does not name the simulation, or a verb
+// or package name. Any other word (a value komando cannot know, xargs'
+// input, another spelling of an option, a word apt may read as a boolean,
+// a config file, --) and it is no simulation: the rule reads the line as
+// it did before.
 func aptSimulates(args []string) bool {
 	sim := false
-	for i, a := range args {
-		k, _, valued := strings.Cut(a, "=")
-		afterSim := i > 0 && slices.Contains(aptSimulate, args[i-1])
+	for i := 0; i < len(args); i++ {
+		a := args[i]
 		switch {
-		case strings.Contains(strings.ToLower(a), "simulate") && a != "--simulate",
-			k == "--config-file" || strings.HasPrefix(a, "-c"),
-			strings.HasPrefix(a, "--no-") && !slices.Contains(aptSimulate, a), // --no-act is one of them
-			len(a) > 2 && a[0] == '-' && a[1] != '-' && strings.HasSuffix(a, "-"),
-			valued && slices.Contains(aptSimulate, k),
-			afterSim && aptBoolWords[strings.ToLower(a)]:
-			return false
-		case slices.Contains(aptSimulate, a) && (i == 0 || !slices.Contains(aptValued, args[i-1])):
+		case slices.Contains(aptSimulate, a):
 			sim = true
+		case slices.Contains(aptQuiet, a):
+		case a == "-o" && i+1 < len(args) && aptOption.MatchString(args[i+1]) && !strings.Contains(strings.ToLower(args[i+1]), "simulate"):
+			i++
+		case aptWord.MatchString(a) && !aptBoolWords[a]:
+		default:
+			return false
 		}
 	}
 	return sim

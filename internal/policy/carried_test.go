@@ -280,6 +280,22 @@ func TestRulePkgImplicitRemove(t *testing.T) {
 		{"apt.conf.d written", `echo 'APT::Get::Simulate "false";' > /etc/apt/apt.conf.d/99x; apt-get -s autoremove`, "pkg-implicit-remove"},
 		{"apt.conf written in a handed line", `echo x | tee /etc/apt/apt.conf; sh -c 'apt-get -s autoremove'`, "pkg-implicit-remove"},
 		{"the facts snippet after an empty word", "$T apt-get -s -o Debug::NoLocking=1 dist-upgrade", ""},
+		// the simulation counts only for a shape the rule knows whole
+		{"a variable on the line", "X=--no-s; apt-get -s $X dist-upgrade", "pkg-implicit-remove"},
+		{"a substitution on the line", "apt-get -s $(printf -- --no-s) autoremove", "pkg-implicit-remove"},
+		{"xargs input", "echo --no-s | xargs apt-get -s dist-upgrade", "pkg-implicit-remove"},
+		{"another boolean prefix", "apt-get -s --false-dry-run dist-upgrade", "pkg-implicit-remove"},
+		{"--off-s", "apt-get -s --off-s dist-upgrade", "pkg-implicit-remove"},
+		{"upper case --NO-s", "apt-get -s --NO-s dist-upgrade", "pkg-implicit-remove"},
+		{"upper case =no", "apt-get -s --DRY-RUN=no dist-upgrade", "pkg-implicit-remove"},
+		{"-s 00", "apt-get -s 00 dist-upgrade", "pkg-implicit-remove"},
+		{"-s 0x0", "apt-get -s 0x0 dist-upgrade", "pkg-implicit-remove"},
+		{"-s +0", "apt-get -s +0 dist-upgrade", "pkg-implicit-remove"},
+		{"a config file in a group", "printf 'APT::Get::Simulate \"0\";' > /tmp/n; apt-get -s -yc /tmp/n dist-upgrade", "pkg-implicit-remove"},
+		{"after --", "apt-get autoremove -- -s", "pkg-implicit-remove"},
+		{"an option that takes -s as its value", "aptitude -w -s full-upgrade", "pkg-implicit-remove"},
+		{"the facts snippet's own words", "apt-get -s -o Debug::NoLocking=1 dist-upgrade", ""},
+		{"quiet and yes", "apt-get -qq -y -s autoremove", ""},
 	})
 }
 
