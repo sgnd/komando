@@ -162,6 +162,9 @@ func TestRedirectProblemsSeesEachForm(t *testing.T) {
 		`var c = &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}`:                                  false,
 		`func f(c *http.Client) { c.CheckRedirect = func(r *http.Request, v []*http.Request) error { if x { return e }; return transport.KeepHTTPS(r, v) } }`: false,
 		`var c = &http.Client{CheckRedirect: plain.CheckRedirect}`:                                                                                            false,
+		`var c = new(http.Client)`:                               true,
+		`var c http.Client`:                                      true,
+		"import nethttp \"net/http\"\nvar c = &nethttp.Client{}": true,
 	} {
 		if got := len(redirectProblems(t, "p.go", "package p\n"+src)) > 0; got != bad {
 			t.Errorf("%s: problem %v, want %v", src, got, bad)
@@ -188,8 +191,23 @@ func redirectProblems(t *testing.T, file, src string) []string {
 	add := func(n ast.Node, what string) {
 		problems = append(problems, fmt.Sprintf("%s:%d: %s: build it with transport.Client, or give it a rule that never follows or ends in transport.KeepHTTPS", file, fset.Position(n.Pos()).Line, what))
 	}
+	pkg := "http" // the name net/http has in this file
+	for _, imp := range f.Imports {
+		if imp.Path.Value == `"net/http"` && imp.Name != nil {
+			pkg = imp.Name.Name
+		}
+	}
+	isHTTPClient := func(e ast.Expr) bool { return isClientType(e, pkg) }
 	ast.Inspect(f, func(n ast.Node) bool {
 		switch n := n.(type) {
+		case *ast.CallExpr:
+			if id, ok := n.Fun.(*ast.Ident); ok && id.Name == "new" && len(n.Args) == 1 && isHTTPClient(n.Args[0]) {
+				add(n, "new(http.Client), a client with net/http's own redirect rule")
+			}
+		case *ast.ValueSpec:
+			if n.Type != nil && isHTTPClient(n.Type) {
+				add(n, "a variable of type http.Client, a client with net/http's own redirect rule")
+			}
 		case *ast.CompositeLit:
 			if !isHTTPClient(n.Type) {
 				return true
@@ -243,8 +261,11 @@ func safeRule(e ast.Expr) bool {
 }
 
 // sdkClients are the places where a library builds an HTTP client of its
-// own, and how each keeps https on a redirect. A new one fails until it is
-// given transport.Client or listed here with the reason.
+// own, and how each keeps https on a redirect. The test sees only the
+// constructors listed here: a library that is new to komando, or a client
+// a listed library builds inside a call (the AWS container credentials),
+// passes unseen. So a new library that speaks HTTP gets its line here when
+// it comes in, with the reason it is safe, or transport.Client.
 var sdkClients = []struct {
 	pattern *regexp.Regexp
 	files   map[string]string // file: what makes it safe, a word the file must hold
@@ -297,13 +318,15 @@ func TestSDKHTTPClientsAreListed(t *testing.T) {
 	}
 }
 
-func isHTTPClient(e ast.Expr) bool {
+// isClientType says whether e is net/http's Client, with pkg the name the
+// file gives net/http.
+func isClientType(e ast.Expr, pkg string) bool {
 	sel, ok := e.(*ast.SelectorExpr)
 	if !ok || sel.Sel.Name != "Client" {
 		return false
 	}
 	id, ok := sel.X.(*ast.Ident)
-	return ok && id.Name == "http"
+	return ok && id.Name == pkg
 }
 
 type countingTransport struct {
