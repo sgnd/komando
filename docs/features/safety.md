@@ -43,6 +43,24 @@ agrees (see [When you are at the terminal](#when-you-are-at-the-terminal)).
 | **Encoded data you cannot read** | A person cannot review base64 or hex. When the command or script an approval window shows carries a block of encoded data (64 or more characters of base64, base32 or hex, lines in a row such as a heredoc or `a+="…"` pieces counting as one block, or 16 or more `\xNN` or octal escapes), the window adds a risk line: `Risk: Encoded data (base64), 3,012 bytes (about 2,259 decoded) in lines 4–43; it cannot be reviewed here`. One 64-digit hash alone on a line that names it (`sha256sum -c`, `sha256:`) and public PEM blocks (a certificate, a public key) do not count. A script or command that holds a private key (its `BEGIN … PRIVATE KEY` line is enough, or a PuTTY key file header) is refused for everyone (`ENCODED_SECRET_INVALID`): keep the key in the vault and pass it with `komando credential run`. One that decodes hidden text and runs it is stopped by the deny rule `decode-run` (`win-decode-run` for PowerShell): `base64 -d` (also inside a flag cluster such as `-di`), `basenc -d`, `python3 -m base64 -d`, `xxd -r`, `openssl enc -d`, `printf` with escapes or `%b`, `rev` or a rot13 `tr` piped into a shell or interpreter, `eval "$(… base64 -d)"`, `python -c 'exec(b64decode(…))'`, a decoded file that a later step runs, and `FromBase64String` with `iex` or `[scriptblock]::Create`. It needs `--allow-dangerous` and your yes, like the other rules. The match is on the text: a path built from variables can slip past it, and the risk line still shows the blob. To send a file, copy it first (`komando copy`, which records its SHA-256), then approve a short script that runs it by its path. |
 | **History** | Every action is in `komando audit list` (see [below](#history)). |
 
+## What the rules are for
+
+The destructive-command rules (`komando policy list`) are a net for
+commands written plainly: they stop `rm -rf /var/lib`, `reboot` or
+`DROP DATABASE` before it runs, so a slip of the keyboard or of an AI
+agent costs a question, not a server. They read a command as far as
+komando can read it, but they are not a sandbox: a line can be written so
+that no rule reads it. On a server that is not protected the caller may
+add `--allow-dangerous` anyway, so a line written to get past the rules
+gains its writer nothing the flag would not.
+
+A server that matters is marked protected. There komando asks before
+every command it does not know only reads, whatever the rules read in it:
+`host ssh exec` on a Linux or a Windows server, `host winrm exec`, and
+`snippet exec`. Only a command run with `--read-only` that komando knows
+only reads, or a snippet saved with `--read-only` whose filled-in command
+komando knows only reads, runs there without the question.
+
 ## When you are at the terminal
 
 Who is asked depends on who runs the command:
