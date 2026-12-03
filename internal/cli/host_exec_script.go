@@ -67,7 +67,7 @@ func runScript(cl *call, ctx context.Context, target string, so scriptOpts, o ex
 		if so.interpreter != "" {
 			js = append(js, "--interpreter", so.interpreter)
 		}
-		o.scriptFlags = shellLine(append(js, scriptArgsShown(argsList)...))
+		o.scriptFlags = append(js, scriptArgsShown(argsList)...)
 	}
 	if err := guardBody(cl, string(body)); err != nil {
 		return err
@@ -157,9 +157,12 @@ func guardBody(cl *call, body string) error {
 // --dir, --env and --stdin-file, and --script for a script. Input from
 // komando's own stdin cannot be sent again, and a session has no pty, so a
 // run with one of those gets "", and so does any command but exec: module
-// commands build their own scripts.
-func execLine(name string, h *store.Host, command string, stdin []byte, o execOpts) string {
-	piped := stdin != nil && o.scriptFlags == "" && (o.stdinFile == "" || o.stdinFile == "-")
+// commands build their own scripts. In a copy (cl.copiesMasked) the line
+// is the record's text (rec) and every word of komando's is masked as in
+// a record (--env NAME=VALUE, --arg VALUE); a person's text output gets
+// the command as typed.
+func execLine(cl *call, name string, h *store.Host, command string, rec out.StoredRun, stdin []byte, o execOpts) string {
+	piped := stdin != nil && o.scriptFlags == nil && (o.stdinFile == "" || o.stdinFile == "-")
 	if name != "exec" || piped || o.pty || o.display != "" || h.Windows() {
 		return ""
 	}
@@ -176,11 +179,17 @@ func execLine(name string, h *store.Host, command string, stdin []byte, o execOp
 	for _, e := range o.env {
 		parts = append(parts, "--env", e)
 	}
-	if o.scriptFlags != "" {
-		return shellLine(parts) + " " + o.scriptFlags
-	}
-	if o.stdinFile != "" {
+	switch {
+	case o.scriptFlags != nil:
+		parts = append(parts, o.scriptFlags...)
+	case o.stdinFile != "":
 		parts = append(parts, "--stdin-file", o.stdinFile)
+	}
+	if cl.copiesMasked() {
+		parts, command = out.StoreRun(parts, out.RunArgv).Words(), rec.Through(cl.out.Stored).Text()
+	}
+	if o.scriptFlags != nil {
+		return shellLine(parts)
 	}
 	return shellLine(parts) + " -- " + sshx.Q(command)
 }

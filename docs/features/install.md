@@ -155,6 +155,54 @@ Without `sudo` the installer cannot write there, puts the new version in
 `~/.local/bin`, and your terminal may keep running the old one.
 `komando version` shows which one runs.
 
+## Update to v0.22.0
+
+v0.22.0 changes how `host ssh exec` and `host winrm exec` send two or more
+words after `--`: each word reaches the server's program as your shell gave
+it, instead of being joined into one line that the server's shell splits
+again. It stores a command as its text with the secrets hidden, the names
+of the commands that ran and a hash. It removes or renames no command,
+flag, error code, JSON field or exit code and does not move the store, so
+`komando update v0.21.0` goes back.
+
+- **Your scripts and AI agents:** find each exec call with two or more
+  words after `--` where a quoted word holds `*`, `?`, `[`, a brace list
+  (`{a,b}`), `$`, a backquote, `|`, `;`, `&`, `<` or `>`, or starts with
+  `~`, for the server's shell to read.
+  Give that command as one word after `--`, or with `-c`:
+  `-- ls '/var/log/*.gz'` becomes `-- 'ls /var/log/*.gz'`. Do not wait for
+  a failure to find them: a command can succeed on the literal text
+  (`-- rm -f '/tmp/*.log'` deletes nothing and exits 0). komando names each
+  such word by its number before the run, on stderr and in
+  `meta.warnings`.
+- **Refused or failing now:** a word that starts with `~/` stops with
+  `USAGE` before the run (`-- mkdir -p '~/backup'`), and a lone `~` gets
+  the note only; a first word `NAME=value` (`-- VAR=1 make`) is the
+  program's name and fails with exit 127, so give the variable with
+  `--env NAME=VALUE`.
+- **A script that reads `data.command` of exec's JSON:** it is now the
+  stored text of the command, secrets hidden, for every JSON reader, as
+  it was for an AI agent. Read `commands` for the names of what ran.
+- **Windows servers:** komando runs Windows PowerShell (5.1). A native
+  program (an `.exe`) gets the words by PowerShell's rules: an empty word
+  is dropped, and a word with a `"` can arrive split in two.
+- One word after `--`, `-c "COMMAND"` and plain words
+  (`-- systemctl restart nginx`) work as before, and `meta.contract`
+  stays 3. New: exec's `commands` and `command_sha256`, and the audit
+  log's `remote_commands` and `remote_sha256`.
+- **Your AI agents' skill:** run `komando agent skill install` (without
+  `sudo`) so your AI agents get the skill of this version, which says how
+  the words are sent and what is stored.
+
+Then, by what you run now:
+
+- **v0.21.0:** run `komando update`, then `komando agent skill install`
+  and `komando doctor`.
+- **An older release:** read [Update to v0.21.0](#update-to-v0210) first,
+  then run the same three commands.
+- **Back to v0.21.0:** `komando update v0.21.0` (it asks you first; an AI
+  agent needs `--yes` and your "Allow once").
+
 ## Update to v0.21.0
 
 v0.21.0 adds an SSH key given as its text and the key exchange in

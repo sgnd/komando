@@ -20,7 +20,7 @@ func TestQuotedValueIsHidden(t *testing.T) {
 	for _, line := range []string{
 		`mysql -p'pa'"'"'ss-word-9157' app`, // sh, as sshx.Q quotes
 		`mysql -p'pa'\''ss-word-9157' app`,  // sh, the other common way
-		`& 'mysql' '-ppa''ss-word-9157'`,    // PowerShell, as sshx.PSQ quotes
+		`& 'mysql' '-ppa''ss-word-9157'`,    // PowerShell, as PSQ quotes
 		"mysql -p" + v + " app",             // as typed
 	} {
 		for name, got := range map[string]string{"text": p.Redact(line), "audit": p.RedactExact(line), "JSON": asJSON(line)} {
@@ -33,5 +33,19 @@ func TestQuotedValueIsHidden(t *testing.T) {
 	q := &Printer{Secrets: func() map[string]string { return map[string]string{"db": "plain-word-9157"} }}
 	if got := q.RedactExact("echo 'plain' x"); got != "echo 'plain' x" {
 		t.Errorf("a value without a quote: %q", got)
+	}
+}
+
+// PowerShell's quoting (PSQ) doubles the typographic single quotes
+// too: a stored value with one stays hidden in that form.
+func TestPowerShellQuotedValueIsHidden(t *testing.T) {
+	const v = "pa’ss-word-9157"
+	p := &Printer{Secrets: func() map[string]string { return map[string]string{"db": v} }}
+	line := "& 'mysql' '-ppa’’ss-word-9157'"
+	b, _ := json.Marshal(map[string]string{"would_run": line})
+	for name, got := range map[string]string{"text": p.Redact(line), "audit": p.RedactExact(line), "JSON": string(p.redactJSON(b, true))} {
+		if strings.Contains(got, "ss-word") {
+			t.Errorf("%s: %q", name, got)
+		}
 	}
 }

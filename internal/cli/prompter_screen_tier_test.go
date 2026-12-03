@@ -56,7 +56,9 @@ func TestScreenRemoteRunShowsTheWordsAsTheyRun(t *testing.T) {
 		{[]string{"cluster", "kubernetes", "exec", "prod", "pod-a", "--", "mysql", "--password=pa ss"}, "`mysql '--password=pa ss'`", "[hidden]"},
 		{[]string{"cluster", "kubernetes", "exec", "prod", "pod-a", "--", "sh", "-c", "PGPASSWORD=|rm -rf /data"}, "PGPASSWORD=|rm -rf /data", "[hidden]"},
 		{[]string{"cluster", "kubernetes", "exec", "prod", "pod-a", "--", "dropdb", "--password", "prod"}, "`dropdb --password prod`", "[hidden]"},
-		{[]string{"host", "ssh", "exec", "web1", "--", "mysql", "--password=pa ss"}, "`mysql --password=pa ss`", "[hidden]"},
+		{[]string{"host", "ssh", "exec", "web1", "--", "mysql", "--password=pa ss"}, "`mysql '--password=pa ss'`", "[hidden]"},
+		{[]string{"host", "ssh", "exec", "web1", "--", "grep", "-c", "a b", "/etc/hosts"}, "This runs `grep -c 'a b' /etc/hosts` on web1", ""},
+		{[]string{"host", "ssh", "exec", "web1", "--", "df -h / | tail -1"}, "This runs `df -h / | tail -1` on web1", ""},
 	} {
 		if got := screenRemoteRun(c.words); !strings.Contains(got, c.want) || c.deny != "" && strings.Contains(got, c.deny) {
 			t.Errorf("%q: %q, want %q and no %q", c.words, got, c.want, c.deny)

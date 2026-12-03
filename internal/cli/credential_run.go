@@ -106,11 +106,11 @@ func runLocal(cl *call, pairs, args []string) error {
 	}
 	keys := slices.Sorted(maps.Keys(env))
 	rec := map[string]any{"program": prog, "env": keys, "secrets": refs}
-	shown := argvLine(out.MaskWords(append([]string{prog}, args[1:]...))) // stored: masked word by word
+	stored := out.StoreRun(append([]string{prog}, args[1:]...), out.RunArgv) // the record of the program's run
 
 	if err := runGuard(cl, st, refs, prog, plainPairs(env)); err != nil {
 		if !cl.dryRun() {
-			audit(cl, st, "secret.run", nil, shown, false, withBlocked(rec, err))
+			auditRun(cl, st, "secret.run", nil, stored, false, withBlocked(rec, err))
 		}
 		return err
 	}
@@ -139,7 +139,7 @@ func runLocal(cl *call, pairs, args []string) error {
 	if after, err := os.Stat(prog); err != nil || !sameFile(before, after) {
 		return out.Errf(out.ExitNotFound, "TOOL_MISSING", "run it again", "%s changed after komando checked it; it did not run", prog)
 	}
-	audit(cl, st, "secret.run", nil, shown, true, rec)
+	auditRun(cl, st, "secret.run", nil, stored, true, rec)
 
 	c := exec.Command(prog, args[1:]...)
 	c.Args[0] = args[0]

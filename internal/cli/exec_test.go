@@ -342,7 +342,7 @@ func TestSessionForOneUnixServer(t *testing.T) {
 		{"not exec", "fs.cat", []*store.Host{unix}, o, false},
 		{"no session flags", "exec", []*store.Host{unix}, execOpts{}, false},
 	} {
-		if got := sessionFor(nil, tc.cmd, tc.hosts, tc.o, "x") != nil; got != tc.want {
+		if got := sessionFor(nil, tc.cmd, tc.hosts, tc.o, out.StoreRun([]string{"x"}, out.RunSh)) != nil; got != tc.want {
 			t.Errorf("%s: session %v", tc.name, got)
 		}
 	}

@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/sgnd/komando/internal/driver"
+	"github.com/sgnd/komando/internal/out"
 	"github.com/sgnd/komando/internal/store"
 )
 
@@ -331,9 +332,11 @@ func TestLabelWithoutValue(t *testing.T) {
 	}
 }
 
-func TestRedactArgs(t *testing.T) {
-	got := strings.Join(redactArgs([]string{"create", "secret", "generic", "x", "--from-literal=password=hunter2", "--token", "abc"}), " ")
-	if strings.Contains(got, "hunter2") || strings.Contains(got, "abc") {
+// cluster kubernetes run's record (the audit, a copy's plan) keeps no
+// --from-literal value and no --token value.
+func TestClusterRunRecordHidesSecrets(t *testing.T) {
+	got := out.StoreRun([]string{"kubectl", "create", "secret", "generic", "x", "--from-literal=password=hunter2", "--from-literal", "db=Xy7Qw9", "--token", "abc"}, out.RunArgv).Text()
+	if strings.Contains(got, "hunter2") || strings.Contains(got, "abc") || strings.Contains(got, "Xy7") {
 		t.Errorf("secrets left in: %s", got)
 	}
 }

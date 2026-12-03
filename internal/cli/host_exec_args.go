@@ -3,39 +3,242 @@ package cli
 import (
 	"fmt"
 	"path"
+	"regexp"
 	"strings"
 
 	"github.com/sgnd/komando/internal/out"
 	"github.com/sgnd/komando/internal/sshx"
 )
 
-// commandWords is the remote command of exec: -c, or the
-// words after --, never both (one would be dropped without a word).
-func commandWords(cmdStr string, words []string, verb string) (string, error) {
+// execCommand is exec's remote command for TARGET args[0]: -c, or the
+// words args[1:] after -- (execRemoteText), never both. Two or more words
+// that a shell line would have read differently get the note before the
+// run (wordsNote: stderr and meta.warnings, the protected question and the
+// approval window), and a failed run the hint that names the forms
+// (wordsExit). A ~/ path among them is refused (tildeWords). rec is the
+// record komando stores and sends of it (out.StoreRun).
+func execCommand(cl *call, cmdStr string, args []string) (command string, rec out.StoredRun, exit func(*sshx.RunResult) *out.Error, err error) {
+	words := args[1:]
 	if cmdStr != "" {
 		if len(words) > 0 {
-			return "", out.Usage("give the command with -c or after --, not both")
+			return "", rec, nil, out.Usage("give the command with -c or after --, not both")
 		}
-		return cmdStr, nil
+		return cmdStr, out.StoreRun([]string{cmdStr}, runKind(lineWindows(cl, args[0]))), nil, nil
 	}
-	if err := komandoFlagsAfterDash(verb, words); err != nil {
-		return "", err
+	command, windows, err := execRemoteText(cl, args[0], words)
+	if err != nil {
+		return "", rec, nil, err
 	}
-	return execRemoteText(words), nil
+	if len(words) == 1 {
+		windows = lineWindows(cl, args[0])
+	}
+	rec = out.StoreRun(words, runKind(windows))
+	shown := words // the hint's words: the record's in a copy (an AI agent's output, JSON)
+	if cl.copiesMasked() {
+		shown = rec.Words()
+	}
+	if err := komandoFlagsAfterDash("exec "+args[0], words, shown, windows); err != nil {
+		return "", rec, nil, err
+	}
+	if err := tildeWords(words, windows); err != nil {
+		return "", rec, nil, err
+	}
+	if cl.wordsNote = wordsNote(words, windows); cl.wordsNote != "" {
+		cl.out.Warn(cl.wordsNote)
+		exit = wordsExit(words, windows)
+	}
+	return command, rec, exit, nil
 }
 
-// execRemoteText is the text the server's shell gets for the words after
-// --: what exec sends, and what the review shows (screenRemoteRun).
-func execRemoteText(words []string) string {
-	return strings.Join(words, " ")
+// runKind is the shell of a server: PowerShell on Windows, else sh.
+func runKind(windows bool) out.RunKind {
+	if windows {
+		return out.RunPowerShell
+	}
+	return out.RunSh
+}
+
+// lineWindows says whether target is Windows servers only, for a line
+// given as one word or with -c (a mix is refused when exec runs).
+func lineWindows(cl *call, target string) bool {
+	w, err := targetWindows(cl, target)
+	return err == nil && w
+}
+
+// execRemoteText is the line exec sends for the words after -- to target,
+// and what every review of it shows (screenRemoteRun): quoted for
+// PowerShell when target is Windows servers (targetWindows, which resolves
+// groups and patterns, and host winrm exec's servers), else for sh. A
+// target that mixes them is MIXED_OS. windows says which.
+func execRemoteText(cl *call, target string, words []string) (line string, windows bool, err error) {
+	if len(words) > 1 {
+		if windows, err = targetWindows(cl, target); err != nil {
+			return "", false, err
+		}
+	}
+	return remoteLine(words, windows), windows, nil
+}
+
+// remoteLine is the line the server's shell runs for the words after --.
+// One word is a shell line, as -c is (-- 'df -h / | tail -1'). Two or more
+// are the command and its arguments, each word as the caller's shell gave
+// it: quoted for sh, or for PowerShell on a Windows server
+// (out.RanLine), so the server's shell reads back the same words. The
+// checks (policy, --read-only, protected servers) read this line, and the
+// record's hash is of it.
+func remoteLine(words []string, windows bool) string {
+	return out.RanLine(words, runKind(windows))
+}
+
+// shellHolds is what the server's shell would have acted on in w as part
+// of a line, the characters in a fixed order ("" for none): on sh a glob
+// (* ? [), an expansion ($ and a backquote), an operator (| ; & < >), a
+// brace list ({a,b} {1..3}), a leading ~, and a ~ after = or : (bash reads
+// DEST=~/x as a path); on PowerShell its operators and expansions only (its
+// own commands read * ? and ~ in a path themselves, quoted or not).
+func shellHolds(w string, windows bool) string {
+	chars := "*?[$`|;&<>"
+	if windows {
+		chars = "$`|;&<>"
+	}
+	var held []string
+	for _, c := range chars {
+		if strings.ContainsRune(w, c) {
+			held = append(held, string(c))
+		}
+	}
+	if windows {
+		return strings.Join(held, " ")
+	}
+	if o := strings.IndexByte(w, '{'); o >= 0 {
+		if c := strings.IndexByte(w[o:], '}'); c > 0 && (strings.Contains(w[o:o+c], ",") || strings.Contains(w[o:o+c], "..")) {
+			held = append(held, "{")
+		}
+	}
+	if strings.HasPrefix(w, "~") || strings.Contains(w, "=~") || strings.Contains(w, ":~") {
+		held = append(held, "~")
+	}
+	return strings.Join(held, " ")
+}
+
+// wordsForShell are, for two or more words after --, the first word when
+// it is a variable setting NAME=value on sh (its NAME, else ""), and the
+// other words that hold what the server's shell would have acted on in a
+// line (shellHolds). exec sends them to the program as written.
+func wordsForShell(words []string, windows bool) (assign string, shell []int) {
+	if len(words) < 2 {
+		return "", nil
+	}
+	if name, _, ok := strings.Cut(words[0], "="); ok && !windows && sshx.ValidEnvKey(name) {
+		assign = name
+	}
+	for i, w := range words {
+		if (i > 0 || assign == "") && shellHolds(w, windows) != "" {
+			shell = append(shell, i)
+		}
+	}
+	return assign, shell
+}
+
+// wordsNote is the one sentence komando says before exec runs words a
+// shell line would have read differently (wordsForShell): what the server
+// gets and the way to have its shell read them. A word is named by its
+// number after --, the option or variable name before its = and the
+// characters it holds (wordLabel), never by what it holds otherwise: the
+// note goes to stderr, meta.warnings, the approval window and the audit's
+// protected question, and a word may be a password. "" when there is
+// nothing to say: one word or -c is a shell line.
+func wordsNote(words []string, windows bool) string {
+	assign, shell := wordsForShell(words, windows)
+	var notes []string
+	if assign != "" {
+		notes = append(notes, "the first word after -- is the program's name for the server, not a variable: give the variable with --env "+assign+"=VALUE")
+	}
+	if len(shell) > 0 {
+		masked := out.StoreRun(words, runKind(windows)).Words()
+		named := make([]string, len(shell))
+		for k, i := range shell {
+			named[k] = wordLabel(i, words[i], masked[i], windows)
+		}
+		list, it := "word "+named[0]+" after -- goes", "it"
+		if len(named) > 1 {
+			list = "words " + strings.Join(named[:len(named)-1], ", ") + " and " + named[len(named)-1] + " after -- go"
+			it = "them"
+		}
+		notes = append(notes, list+" to the program as written, not through the server's shell; for the shell to read "+it+", give the whole command as one quoted word after -- or with -c")
+	}
+	return strings.Join(notes, "; ")
+}
+
+// wordLabel names word i (from 0) of the words after -- for a note: its
+// number, a long option's name before its = (--password=…) when masking
+// keeps it (masked: the record's words, out.StoreRun; not when the word is the
+// value of the option before it), and the characters a shell would have
+// read. Nothing else of a word: a positional word may be a password.
+func wordLabel(i int, w, masked string, windows bool) string {
+	var parts []string
+	if name, _, ok := strings.Cut(w, "="); ok && optionName.MatchString(name) && strings.HasPrefix(masked, name+"=") {
+		parts = append(parts, name+"=…")
+	}
+	if held := shellHolds(w, windows); held != "" {
+		parts = append(parts, "holds "+held)
+	}
+	label := fmt.Sprint(i + 1)
+	if len(parts) > 0 {
+		label += " (" + strings.Join(parts, ", ") + ")"
+	}
+	return label
+}
+
+// optionName is a long option's name before an = (--password): what a
+// note may name of a word.
+var optionName = regexp.MustCompile(`^--[A-Za-z][A-Za-z0-9_.-]*$`)
+
+// tildeWords refuses, on a server whose shell is sh, a word among two or
+// more after -- that starts with ~/: it reaches the program as written,
+// no program reads it as the home folder, and mkdir -p would make a
+// folder named ~. A lone ~ gets the note only (tr '~' _ and grep -F '~'
+// use it as text). PowerShell's own commands read ~ themselves.
+func tildeWords(words []string, windows bool) error {
+	if len(words) < 2 || windows {
+		return nil
+	}
+	for i, w := range words {
+		if strings.HasPrefix(w, "~/") {
+			return out.Errf(out.ExitUsage, "USAGE",
+				"for the home folder, give the whole command as one quoted word after -- or with -c (the server's shell reads ~ there), or write the path in full",
+				"word %d after -- starts with ~/ and would reach the program as written: no program reads ~ as the home folder", i+1)
+		}
+	}
+	return nil
+}
+
+// wordsExit is exec's exitMap for the words wordsNote spoke of: a failed
+// run says which forms have the server's shell read them. The hint never
+// makes a line from the words: a word that holds data would become code.
+func wordsExit(words []string, windows bool) func(*sshx.RunResult) *out.Error {
+	assign, shell := wordsForShell(words, windows)
+	var hints []string
+	if assign != "" {
+		hints = append(hints, "a first word NAME=value is the program's name for the server: give the variable with --env NAME=VALUE")
+	}
+	if len(shell) > 0 {
+		hints = append(hints, "the words after -- went to the program as written, each one quoted; for the server's shell to read "+map[bool]string{true: "$, | or ;", false: "*, ?, ~, $, | or ;"}[windows]+" in them, give the whole command as one quoted word after -- or with -c")
+	}
+	hint := strings.Join(hints, "; ")
+	return func(rr *sshx.RunResult) *out.Error {
+		return out.Errf(out.ExitRemote, "COMMAND_FAILED", hint, "the command failed (exit %d)", rr.ExitCode)
+	}
 }
 
 // komandoFlagsAfterDash refuses words after -- that end with komando's
 // own safety flags (exec web1 -- uptime --dry-run): after -- every word is
 // part of the remote command, so the flag would not stop the real run.
 // Other global flags in between (-o json, -P 2) are moved with them.
-// verb is how the command line starts ("exec web1"), for the hint.
-func komandoFlagsAfterDash(verb string, words []string) error {
+// verb is how the command line starts ("exec web1"), for the hint, which
+// shows the words as shown gives them (masked in an AI agent's output);
+// windows says the server reads PowerShell, so the hint shows no -c line.
+func komandoFlagsAfterDash(verb string, words, shown []string, windows bool) error {
 	valued := map[string]bool{"-o": true, "--output": true, "-P": true, "--parallel": true, "--timeout": true, "--connect-timeout": true, "--max-output": true, "--host-key-policy": true}
 	plain := map[string]bool{"--pretty": true, "--read-only": true, "--stream": true, "--fail-fast": true}
 	// not --yes or -y: tools on the server take them (yum update -y), and
@@ -61,9 +264,14 @@ scan:
 	if !found {
 		return nil
 	}
-	flags, command := strings.Join(words[cut:], " "), strings.Join(words[:cut], " ")
+	flags, command := strings.Join(words[cut:], " "), out.ArgvLine(shown[:cut])
+	own := "give it as one string: -c " + sshx.Q(remoteLine(shown, false))
+	if windows {
+		// a line for the person's sh would be read wrongly by PowerShell
+		own = "give the whole command as one quoted word after -- or with -c"
+	}
 	return out.Errf(out.ExitUsage, "USAGE",
-		fmt.Sprintf("write `komando %s %s -- %s`; if the command on the server takes these flags itself, give it as one string: -c %s", verb, flags, command, sshx.Q(strings.Join(words, " "))),
+		fmt.Sprintf("write `komando %s %s -- %s`; if the command on the server takes these flags itself, %s", verb, flags, command, own),
 		"%s after -- would be sent to the server as part of the command, not read by komando; komando's flags go before --", flags)
 }
 

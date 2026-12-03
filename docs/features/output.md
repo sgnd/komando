@@ -25,6 +25,12 @@ each one gets a block headed `=== web1 [ok, exit 0]` (or `[failed: exit 1]`,
 `[skipped]` ...). Use JSON when you need each server's exit code or error
 as data.
 
+`meta.warnings` holds notes beside the result, also on stderr: something
+that went wrong next to it (an audit record that could not be written), or
+advice before a run (exec names the words after `--` that go to the
+program as written). A note is not a failure: `ok` and the exit code say
+whether the command worked.
+
 Text from servers, databases and pods is made safe for your terminal
 first: colours stay, but escape sequences that move the cursor, set the
 window title or write the clipboard, hidden text (`ESC[8m`), other control

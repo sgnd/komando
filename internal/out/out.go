@@ -194,8 +194,8 @@ type Meta struct {
 	// for the first time (host_key_policy accept-new). Nothing proved the
 	// key is the server's: compare the fingerprint with the server's own.
 	HostKeysPinned []HostKey `json:"host_keys_pinned,omitempty"`
-	// Warnings are things that went wrong beside the result (an audit
-	// record that could not be written); they are on stderr too.
+	// Warnings are notes beside the result, on stderr too: a failure next to
+	// it (an audit record not written) or advice before a run; not a failure.
 	Warnings []string `json:"warnings,omitempty"`
 	// Truncated: a list stopped at --limit; more items are there
 	// (--limit 0 shows them all).
@@ -402,8 +402,8 @@ func (p *Printer) Reset() {
 	p.Start = time.Now()
 }
 
-// Warn records something that went wrong beside the result: it goes to
-// stderr now and into meta.warnings of the envelope printed after it.
+// Warn records a note beside the result: it goes to stderr now and into
+// meta.warnings of the envelope printed after it.
 func (p *Printer) Warn(msg string) {
 	p.mu.Lock()
 	p.warns = append(p.warns, msg)

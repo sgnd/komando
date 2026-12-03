@@ -738,7 +738,7 @@ func keyDeployCmd() *cobra.Command {
 					return nil, err
 				}
 				if code != 0 {
-					return nil, out.Errf(out.ExitRemote, "DEPLOY_FAILED", "check that ~/.ssh is writable there: `komando host ssh exec TARGET --read-only -- stat ~/.ssh`", "%s", o)
+					return nil, out.Errf(out.ExitRemote, "DEPLOY_FAILED", "check that ~/.ssh is writable there: `komando host ssh exec TARGET --read-only -- 'stat ~/.ssh'`", "%s", o)
 				}
 				return o, nil
 			})

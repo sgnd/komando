@@ -12,6 +12,7 @@ import (
 	"testing"
 
 	"github.com/sgnd/komando/internal/kube"
+	"github.com/sgnd/komando/internal/out"
 	"github.com/sgnd/komando/internal/policy"
 	"github.com/sgnd/komando/internal/store"
 )
@@ -86,7 +87,7 @@ func TestClusterExecSendsTheCheckedArgv(t *testing.T) {
 		if got := q["command"]; !slices.Equal(got, words) {
 			t.Errorf("the pod got %q, want %q", got, words)
 		}
-		if toks, bad := policy.Lex(argvLine(words)); bad != "" || len(toks) != 1 || !slices.Equal(tokenTexts(toks[0]), words) {
+		if toks, bad := policy.Lex(out.ArgvLine(words)); bad != "" || len(toks) != 1 || !slices.Equal(tokenTexts(toks[0]), words) {
 			t.Errorf("the policy reads %v (%s), the pod runs %q", toks, bad, words)
 		}
 		return
@@ -147,18 +148,18 @@ func TestArgvLineReadsBackTheWords(t *testing.T) {
 		lists = append(lists, words)
 	}
 	for _, words := range lists {
-		line := argvLine(words)
+		line := out.ArgvLine(words)
 		toks, bad := policy.Lex(line)
 		if bad != "" || len(toks) != 1 || !slices.Equal(tokenTexts(toks[0]), words) {
-			t.Fatalf("argvLine(%q) = %q, read back as %v (%s)", words, line, toks, bad)
+			t.Fatalf("out.ArgvLine(%q) = %q, read back as %v (%s)", words, line, toks, bad)
 		}
 		for _, tok := range toks[0] {
 			if tok.Op || tok.Expands || tok.Brace {
-				t.Fatalf("argvLine(%q) = %q: %q is read as an operator or expanded", words, line, tok.Text)
+				t.Fatalf("out.ArgvLine(%q) = %q: %q is read as an operator or expanded", words, line, tok.Text)
 			}
 		}
 		if i := slices.IndexFunc(words, func(w string) bool { return strings.Contains(w, "=") }); i == 0 && !strings.HasPrefix(line, "'") {
-			t.Fatalf("argvLine(%q) = %q: the first word would be read as a variable setting", words, line)
+			t.Fatalf("out.ArgvLine(%q) = %q: the first word would be read as a variable setting", words, line)
 		}
 	}
 	if runtime.GOOS == "windows" {
@@ -166,12 +167,12 @@ func TestArgvLineReadsBackTheWords(t *testing.T) {
 	}
 	for _, words := range lists[:400] {
 		// the real shell gives the same words back, one NUL after each
-		got, err := exec.Command("/bin/sh", "-c", "set -- "+argvLine(words)+`; for a; do printf '%s\0' "$a"; done`).Output()
+		got, err := exec.Command("/bin/sh", "-c", "set -- "+out.ArgvLine(words)+`; for a; do printf '%s\0' "$a"; done`).Output()
 		if err != nil {
-			t.Fatalf("sh reading %q: %v", argvLine(words), err)
+			t.Fatalf("sh reading %q: %v", out.ArgvLine(words), err)
 		}
 		if back := strings.Split(strings.TrimSuffix(string(got), "\x00"), "\x00"); !slices.Equal(back, words) || !bytes.HasSuffix(got, []byte{0}) {
-			t.Fatalf("sh reads %q as %q, want %q", argvLine(words), back, words)
+			t.Fatalf("sh reads %q as %q, want %q", out.ArgvLine(words), back, words)
 		}
 	}
 }
@@ -196,12 +197,14 @@ func TestClusterExecDryRunShowsTheArgv(t *testing.T) {
 	if got := d["would_run"]; got != "exec pod-a -- grep -c 'a b' /app/notes.txt" {
 		t.Errorf("would_run = %q", got)
 	}
-	// masked word by word: a password is hidden, the command stays
+	// masked as everything stored or sent: the script after sh -c is read
+	// with the shell's grammar, so the setting's value is hidden and the
+	// command after it stays
 	d, e = cliRun(t, "--dry-run", "cluster", "kubernetes", "exec", "prod", "pod-a", "--", "sh", "-c", "PGPASSWORD=x; rm -rf /data")
 	if e != nil && d == nil {
 		t.Fatalf("%+v", e)
 	}
-	if got := fmt.Sprint(d["would_run"]); !strings.Contains(got, "PGPASSWORD=[hidden]; rm -rf /data") {
+	if got := fmt.Sprint(d["would_run"]); got != "exec pod-a -- sh -c 'PGPASSWORD=[hidden]; rm -rf /data'" {
 		t.Errorf("would_run = %q", got)
 	}
 }

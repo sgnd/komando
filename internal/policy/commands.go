@@ -50,7 +50,7 @@ func simpleCommands(cmd string) (cmds []simpleCommand, whole bool) {
 	at := folder{known: !setsCompose(cmd)}
 	whole = true
 	budget := readBudget(len(cmd))
-	return commandsIn(cmd, 0, &at, &whole, &budget), whole
+	return commandsIn(cmd, 0, &at, &whole, &budget, nil), whole
 }
 
 // readingDepth is how many levels of text handed to a shell (sh -c, eval,
@@ -91,8 +91,9 @@ func setsCompose(cmd string) bool {
 
 // commandsIn reads the commands of cmd at depth. Text handed on that it
 // cannot read (unreadableMark, past readingDepth, past the budget, a lone
-// \r) makes the line not whole.
-func commandsIn(cmd string, depth int, at *folder, whole *bool, budget *int) []simpleCommand {
+// \r) makes the line not whole. names, when set, gets the program names
+// of each command as it is read (programNames, for CommandNames).
+func commandsIn(cmd string, depth int, at *folder, whole *bool, budget *int, names *[]string) []simpleCommand {
 	if loneCR(cmd) {
 		*whole = false
 	}
@@ -101,6 +102,9 @@ func commandsIn(cmd string, depth int, at *folder, whole *bool, budget *int) []s
 		var cur simpleCommand
 		var pipe [][]string // the commands of the pipeline so far
 		flush := func() {
+			if names != nil {
+				*names = append(*names, programNames(cur.args)...)
+			}
 			args, container, read := unwrap(cur.args)
 			*whole = *whole && read
 			switch {
@@ -140,7 +144,7 @@ func commandsIn(cmd string, depth int, at *folder, whole *bool, budget *int) []s
 			case strings.Contains(s, unreadableMark):
 				*whole = false
 			case depth < readingDepth && spend(budget, s):
-				out = append(out, commandsIn(s, depth+1, at, whole, budget)...)
+				out = append(out, commandsIn(s, depth+1, at, whole, budget, names)...)
 			case depth < readingDepth:
 				*whole = false // past the budget of text read for this line
 			case strings.TrimSpace(s) != "":

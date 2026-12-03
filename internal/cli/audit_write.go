@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/sgnd/komando/internal/engine"
+	"github.com/sgnd/komando/internal/out"
 	"github.com/sgnd/komando/internal/store"
 )
 
@@ -18,6 +19,24 @@ func audit(cl *call, st *store.State, command string, hosts []string, remote str
 		command = cl.out.As
 	}
 	auditRecord(cl, st, command, "", hosts, remote, ok, extra)
+}
+
+// auditRun is audit for an action that ran a command: the record holds
+// rec, the command's record (out.StoreRun), as komando stores it
+// (Printer.Stored): remote, its text with the secrets hidden;
+// remote_commands, the program names of what ran; remote_sha256, the hash
+// of the line that ran, absent when the text hid any of it.
+func auditRun(cl *call, st *store.State, command string, hosts []string, rec out.StoredRun, ok bool, extra map[string]any) {
+	stored := rec.Through(cl.out.Stored)
+	extra = maps.Clone(extra)
+	if extra == nil {
+		extra = map[string]any{}
+	}
+	extra["remote_commands"] = stored.Names()
+	if sha := stored.SHA256(); sha != "" {
+		extra["remote_sha256"] = sha
+	}
+	audit(cl, st, command, hosts, stored.Text(), ok, extra)
 }
 
 // auditEvent adds a record of an event from auditEvents (host.key-pinned,
