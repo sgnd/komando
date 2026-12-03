@@ -38,6 +38,7 @@ func everyCopy(words, env []string, windows, question bool) map[string]string {
 		"JSON result, agent":                           agent.Redact(rec.Through(agent.Stored).Text()),
 		"JSON result commands":                         strings.Join(rec.Through(agent.Stored).Names(), " "),
 		"no shell (cluster exec, run, credential run)": argv.Text() + " " + strings.Join(argv.Names(), " "),
+		"record words (every accessor of each record)": strings.Join(append(rec.Words(), argv.Words()...), " ") + " " + strings.Join(append(rec.Names(), argv.Names()...), " ") + " " + rec.SHA256() + argv.SHA256(),
 		"note": wordsNote(words, windows),
 	}
 	args := append([]string{"host", "ssh", "exec", "db1", "--"}, words...)

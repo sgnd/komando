@@ -78,12 +78,16 @@ func StoreRun(words []string, kind RunKind) StoredRun {
 		r.words = maskArgs(words)
 		r.text = RanLine(r.words, kind)
 	}
+	joined := r.text
 	r.text = MaskSecrets(r.text) // what text masking still finds across words
 	if residualSecret(r.text) {
 		r.text = ScriptHidden(len(ran)) // a secret's name with a value komando kept: not sure, so all of it
 	}
-	if r.words == nil {
+	switch {
+	case r.words == nil:
 		r.words = []string{r.text}
+	case r.text != joined:
+		r.words = wordsOf(r.text, len(r.words), kind) // one record, one truth: the words hide what the text hides
 	}
 	r.names = runNames(ran, kind == RunPowerShell, hiddenValues(ran, words, kind))
 	if r.text == ran {
@@ -91,6 +95,29 @@ func StoreRun(words []string, kind RunKind) StoredRun {
 		r.sha = hex.EncodeToString(sum[:])
 	}
 	return r
+}
+
+// wordsOf are the n words of an argument vector as text, a record's text
+// after the passes over the whole line changed it: read back with sh's
+// grammar, as ArgvLine wrote them. When that does not give n plain words
+// (PowerShell's quoting, the script marker, a pass that joined two words),
+// each word is Hidden.
+func wordsOf(text string, n int, kind RunKind) []string {
+	if kind != RunPowerShell && !strings.HasPrefix(text, "[hidden: a script") {
+		if lines, bad := policy.Lex(text); bad == "" && len(lines) == 1 && len(lines[0]) == n &&
+			!slices.ContainsFunc(lines[0], func(t policy.Token) bool { return t.Op || t.Expands }) {
+			words := make([]string, n)
+			for i, t := range lines[0] {
+				words[i] = t.Text
+			}
+			return words
+		}
+	}
+	words := make([]string, n)
+	for i := range words {
+		words[i] = Hidden
+	}
+	return words
 }
 
 // RanLine is the line words run by kind are: one word as it is (a line
@@ -255,35 +282,39 @@ func valueSpan(sep, rest string) string {
 	return rest
 }
 
-// insideHidden says that the name n is part of one of hidden: in a
-// hidden value as written without quotes and backslashes (the reader took
-// them off the name), or in the words the shell's reader makes of it
-// ($'\x41' is A there).
+// insideHidden says that the name n is part of one of hidden: a whole
+// word of a hidden value as written, split at blanks, quotes, backslashes
+// and the shell's operators (a`b`c gives b), or a whole word the shell's
+// reader makes of it ($'\x41' is A there). A name that only occurs inside
+// a longer word (cat in certificate) is not.
 func insideHidden(n string, hidden []string) bool {
 	if n == "" {
 		return false
 	}
-	plain := strings.NewReplacer(`'`, "", `"`, "", `\`, "")
-	pn := plain.Replace(n)
 	for _, h := range hidden {
-		if strings.Contains(plain.Replace(h), pn) || strings.Contains(lexedText(h), n) {
+		if slices.Contains(valueWords.Split(h, -1), n) || slices.Contains(lexedWords(h), n) {
 			return true
 		}
 	}
 	return false
 }
 
-// lexedText is every word the shell's reader makes of s, substitutions
-// included, joined by blanks.
-func lexedText(s string) string {
+// valueWords splits a hidden value where a shell may end a word.
+var valueWords = regexp.MustCompile("[\\s'\"`\\\\;&|<>()]+")
+
+// lexedWords are the words the shell's reader makes of s, substitutions
+// included.
+func lexedWords(s string) []string {
 	lines, _ := policy.Lex(s)
 	var words []string
 	for _, line := range lines {
 		for _, t := range line {
-			words = append(words, t.Text)
+			if !t.Op {
+				words = append(words, t.Text)
+			}
 		}
 	}
-	return strings.Join(words, " ")
+	return words
 }
 
 // outside says that n occurs in line outside every one of regions.
@@ -307,15 +338,54 @@ func outside(line, n string, regions [][2]int) bool {
 // line read as sh): the copy is not sure where that value ends. A kept
 // reference may end where a shell ends a word: the masker read the words.
 func residualSecret(s string) bool {
+	patterns := patternSpans(s)
 	for _, m := range secretSep.FindAllStringSubmatchIndex(s, -1) {
+		if slices.ContainsFunc(patterns, func(p [2]int) bool { return m[2] >= p[0] && m[2] < p[1] }) {
+			continue // grep 'DB_PASSWORD=' FILE: a search pattern that ends at the separator
+		}
 		name, sep, rest := s[m[2]:m[3]], s[m[4]:m[5]], s[m[1]:]
 		v := valueHead(rest)
-		kept := keepValue(name, v) && !opaqueValue(v) && (len(v) == len(rest) || strings.IndexByte(",}\"' \t\r\n;&|()<>", rest[len(v)]) >= 0)
-		if rest == "" || notSecretKey.MatchString(name) || strings.HasPrefix(rest, Hidden) || strings.HasPrefix(rest, "[hidden:") ||
-			rest[0] == '$' || rest[0] == '`' || credentialRef(name, strings.Trim(sep, "\"'\\ \t"), v) || kept {
+		kept := keepValue(name, v) && !opaqueValue(v) && !strings.HasPrefix(v, "[hidden") && (len(v) == len(rest) || strings.IndexByte(",}\"' \t\r\n;&|()<>", rest[len(v)]) >= 0)
+		if rest == "" || notSecretKey.MatchString(name) || strings.HasPrefix(rest, Hidden) && hiddenEndsWord(s, m[1], 0) || strings.HasPrefix(rest, "[hidden:") ||
+			(rest[0] == '$' || rest[0] == '`') && !strings.HasSuffix(sep, `\`) || credentialRef(name, strings.Trim(sep, "\"'\\ \t"), v) || kept {
 			continue // hidden, a reference, or an expansion the masker read: no value in the text
 		}
 		return true
+	}
+	return false
+}
+
+// hiddenEndsWord says that the Hidden at s[at:] ends its word as the
+// shell reads s ('[hidden]', PGPASSWORD=[hidden];), also inside a word a
+// shell runs (bash -lc 'X=[hidden]; rm y'), read depth levels down: text
+// masking that hid only the start of a quoted value ('[hidden];rest') did
+// not.
+func hiddenEndsWord(s string, at, depth int) bool {
+	lines, _ := policy.Lex(s)
+	handed, _ := policy.HandedText(s)
+	for _, line := range lines {
+		for i, t := range line {
+			if t.Op || t.Start < 0 || at < t.Start || at >= t.End {
+				continue
+			}
+			raw := s[t.Start:t.End]
+			if strings.Trim(raw[min(at-t.Start+len(Hidden), len(raw)):], `'"`) == "" {
+				return true
+			}
+			if depth > scriptDepth || !slices.Contains(handed, t.Text) && !shellText(commandWords(line, i)) {
+				return false
+			}
+			for k := 0; ; {
+				j := strings.Index(t.Text[k:], Hidden)
+				if j < 0 {
+					return true
+				}
+				if !hiddenEndsWord(t.Text, k+j, depth+1) {
+					return false
+				}
+				k += j + len(Hidden)
+			}
+		}
 	}
 	return false
 }

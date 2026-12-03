@@ -114,8 +114,8 @@ func maskToken(s string, line []policy.Token, i int, handed []string, depth int)
 		prev = before[len(before)-1]
 	}
 	switch {
-	case hidesNext(before, t.Text) && t.Text != "" && t.Text != "--":
-		return Hidden, true // --password VALUE
+	case hidesNext(before, t.Text) && t.Text != "" && t.Text != "--", inputPassword(line, i, before):
+		return Hidden, true // --password VALUE, echo VALUE | sudo -S
 	case encodedOption(prog, prev) && t.Text != "":
 		return ShellWord(ScriptHidden(len(t.Text))), true
 	case readsText(prog, prev): // before a handed script: cmd /c's text is not sh's
@@ -192,12 +192,47 @@ func hidesNext(before []string, w string) bool {
 		return secretName(strings.TrimSuffix(before[len(before)-2], ":"))
 	case strings.HasPrefix(w, "=") || strings.HasPrefix(w, ":"):
 		return secretName(prev)
+	case searchCommand(before[:len(before)-1]):
+		return false // grep password: FILE: the pattern names a secret, the next word is a file
 	case strings.HasSuffix(prev, ":"):
 		return secretName(strings.TrimSuffix(prev, ":"))
 	case strings.HasSuffix(prev, "=") && !shAssignment.MatchString(prev):
 		return secretName(strings.TrimSuffix(prev, "="))
 	}
 	return false
+}
+
+// searchTools read a pattern and then files: a pattern that ends with a
+// secret's name and its separator (grep 'password:' FILE) holds no value.
+var searchTools = map[string]bool{"grep": true, "egrep": true, "fgrep": true, "zgrep": true, "rg": true, "ag": true, "ack": true}
+
+// searchCommand says that words, a command's words so far, run a search
+// tool (also after a wrapper: sudo grep, git grep).
+func searchCommand(words []string) bool {
+	return slices.ContainsFunc(words, func(w string) bool { return searchTools[programName(w)] })
+}
+
+// patternSpans are the places in s of the search patterns that end with a
+// secret's name and its separator (searchTools): no value is in them.
+func patternSpans(s string) [][2]int {
+	lines, _ := policy.Lex(s)
+	var spans [][2]int
+	for _, line := range lines {
+		var words []string
+		for _, t := range line {
+			if t.Op {
+				if !redirectOp(t.Text) {
+					words = nil
+				}
+				continue
+			}
+			if name := strings.TrimRight(t.Text, ":="); t.Start >= 0 && name != t.Text && searchCommand(words) && secretName(name) {
+				spans = append(spans, [2]int{t.Start, t.End})
+			}
+			words = append(words, t.Text)
+		}
+	}
+	return spans
 }
 
 // shAssignment is a word sh reads as a variable setting with no value.
@@ -491,16 +526,14 @@ func holdsSecret(s string) bool {
 	// the same words as sh reads them (-p'VALUE' is one word there)
 	lines, _ := policy.Lex(s)
 	for _, line := range lines {
-		var texts []string
-		for _, t := range line {
+		for i, t := range line {
 			if t.Op {
-				texts = nil
 				continue
 			}
-			if maskArg(texts, t.Text, false) != t.Text {
+			before := commandWords(line, i)
+			if maskArg(before, t.Text, false) != t.Text || inputPassword(line, i, before) {
 				return true
 			}
-			texts = append(texts, t.Text)
 		}
 	}
 	return false

@@ -73,6 +73,9 @@ func secretForms() []secretForm {
 		add(fmt.Sprintf("--password=, quoting %d", qi), func(v string) ([]string, []string, bool, bool) {
 			return script("step_one --password=" + q(v) + " && step_two")
 		})
+		add(fmt.Sprintf("NAME= VALUE in a script, quoting %d", qi), func(v string) ([]string, []string, bool, bool) {
+			return script("echo token= " + q(v) + "; step_two")
+		})
 		add(fmt.Sprintf("export, quoting %d", qi), func(v string) ([]string, []string, bool, bool) {
 			return script("export API_TOKEN=" + q(v) + "; step_two")
 		})
@@ -164,6 +167,33 @@ func secretForms() []secretForm {
 		add("argv mysql -pVALUE, "+tag, func(v string) ([]string, []string, bool, bool) { return argv("mysql", "-p"+v, "app") })
 		add("argv sshpass -p, "+tag, func(v string) ([]string, []string, bool, bool) { return argv("sshpass", "-p", v, "ssh", "web1") })
 	}
+	// audit read 5: a value in its own word after NAME= or a split key (L2),
+	// htpasswd -nb (L3), and more programs' plain password words
+	add("argv NAME= VALUE", func(v string) ([]string, []string, bool, bool) {
+		return []string{"echo", "token=", v}, nil, false, true
+	})
+	add("argv split JSON key", func(v string) ([]string, []string, bool, bool) {
+		return []string{"curl", "-d", `{"password":`, `"` + jsonBody(v) + `"}`, "https://x"}, nil, false, true
+	})
+	add("htpasswd -nb", func(v string) ([]string, []string, bool, bool) {
+		return script("htpasswd -nbB admin " + out.ShellWord(v))
+	})
+	add("redis-cli CONFIG SET requirepass", func(v string) ([]string, []string, bool, bool) {
+		return script("redis-cli -h db CONFIG SET requirepass " + out.ShellWord(v))
+	})
+	add("aws configure set", func(v string) ([]string, []string, bool, bool) {
+		return script("aws configure set aws_secret_access_key " + out.ShellWord(v))
+	})
+	add("docker login -p", func(v string) ([]string, []string, bool, bool) {
+		return script("docker login -u bot -p " + out.ShellWord(v) + " registry.example")
+	})
+	add("echo | sudo -S", func(v string) ([]string, []string, bool, bool) {
+		return script("echo " + out.ShellWord(v) + " | sudo -S systemctl restart app")
+	})
+	add("sudo -S <<<", func(v string) ([]string, []string, bool, bool) { return script("sudo -S id <<< " + out.ShellWord(v)) })
+	add("rabbitmqctl add_user", func(v string) ([]string, []string, bool, bool) {
+		return script("rabbitmqctl add_user bot " + out.ShellWord(v))
+	})
 	add("--env", func(v string) ([]string, []string, bool, bool) {
 		return []string{"psql", "-l"}, []string{"PGPASSWORD=" + v}, false, true
 	})
@@ -252,10 +282,13 @@ func TestStoredRecordNamesWhatRanProperty(t *testing.T) {
 			}
 		}
 		s := b.String()
+		// audit read 5, L1: behind a config with a password whose words hold
+		// the names inside longer words (certificate, format, tls, https)
+		config := "cat > /etc/app/config.yml <<EOF\npassword: Xy7Qw9abc\nlog_format: json\nssl_certificate: /etc/ssl/app.pem\ntls: https://github.com/x valid uid tcp environment update used\nEOF\n"
 		for _, c := range []struct {
 			words  []string
 			prefix []string
-		}{{[]string{s}, nil}, {[]string{"sh", "-c", s}, []string{"sh"}}} {
+		}{{[]string{s}, nil}, {[]string{"sh", "-c", s}, []string{"sh"}}, {[]string{config + s}, []string{"cat"}}} {
 			got := out.StoreRun(c.words, out.RunSh).Names()
 			if exp := append(append([]string(nil), c.prefix...), want...); strings.Join(got, " ") != strings.Join(exp, " ") {
 				t.Fatalf("%q: names %q, want %q", c.words, got, exp)

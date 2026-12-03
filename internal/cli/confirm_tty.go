@@ -77,21 +77,30 @@ func protectedQuestions(args, names []string, it, note string) (shown, stored st
 
 // storedLine is a komando command line as the audit stores it: the values
 // komando's parser gave its own secret flags hidden (hideOwnSecrets, so
-// -e NAME=value and a value that starts with a dash too), every word
-// masked as one value, and the remote command of host ssh exec and host
-// winrm exec (execRemote) taken from its record (out.StoreRun, for the
-// target's shell): the same text the audit's remote holds, then the line.
+// -e NAME=value and a value that starts with a dash too), komando's own
+// words masked as one record, and the remote command of host ssh exec and
+// host winrm exec (execRemote) taken from its own record (out.StoreRun,
+// for the target's shell): the words and texts those records hold, which
+// hide what the audit's remote hides, then the line.
 func storedLine(args []string) string {
 	c, _, pos := lineWords(args)
 	hidden := args
 	if c != nil && c.Flags().Parsed() {
 		hidden = hideOwnSecrets(c, args)
 	}
-	masked := out.StoreRun(hidden, out.RunArgv).Words()
-	if from, scripts := execRemote(c, args); from >= 0 || len(scripts) > 0 {
+	from, scripts := execRemote(c, args)
+	own := slices.Clone(hidden)
+	if from >= 0 {
+		own = own[:from]
+	}
+	for i := range scripts {
+		own[i] = "" // read as the remote command's record below
+	}
+	masked := out.StoreRun(own, out.RunArgv).Words()
+	if from >= 0 || len(scripts) > 0 {
 		kind := runKind(len(pos) > 0 && lineWindows(quietCall(), pos[0]))
 		if from >= 0 {
-			copy(masked[from:], out.StoreRun(hidden[from:], kind).Words())
+			masked = append(masked, out.StoreRun(hidden[from:], kind).Words()...)
 		}
 		for i, prefix := range scripts {
 			masked[i] = prefix + out.StoreRun([]string{strings.TrimPrefix(hidden[i], prefix)}, kind).Text()

@@ -191,3 +191,56 @@ func TestPSArgvLineCallsAQuotedProgram(t *testing.T) {
 		t.Errorf("%q", got)
 	}
 }
+
+// Audit read 5: names inside a hidden value only by whole word (L1), the
+// words of a record as hidden as its text (L2), htpasswd -n (L3), a search
+// for a secret's name keeps the command (L4), and more programs' plain
+// password words.
+func TestStoreRunRead5(t *testing.T) {
+	config := "cat > /etc/app/config.yml <<EOF\npassword: Xy7Qw9abc\nlog_format: json\nssl_certificate: /etc/ssl/app.pem\nEOF\nsystemctl restart app && rm -rf /var/cache/app"
+	if got := StoreRun([]string{config}, RunSh).Names(); strings.Join(got, " ") != "cat systemctl rm" {
+		t.Errorf("L1: names %q, want cat systemctl rm", got)
+	}
+	r := StoreRun([]string{"echo", "token=", "&Qw9zzzz"}, RunSh)
+	if w := strings.Join(r.Words(), " "); strings.Contains(w, "Qw9z") || strings.Contains(r.Text(), "Qw9z") {
+		t.Errorf("L2: text %q, words %q", r.Text(), w)
+	}
+	for _, c := range []struct {
+		words []string
+		whole bool   // stored as it ran, with the hash
+		lacks string // else: the text and words lack it
+	}{
+		{[]string{"echo", "token=", "5-r@>B;e]\"lLT13[;q|"}, false, ";e]"},
+		{[]string{"echo token= '5-r@>B;e]\"lLT13[;q|'"}, false, ";e]"},
+		{[]string{"echo token= \\`eJSO2\\_2p\\-\\(iaJd; step_two"}, false, "eJSO"},
+		{[]string{"htpasswd -nbB admin Qw9zzzz"}, false, "Qw9z"},
+		{[]string{"htpasswd", "-nb", "admin", "Qw9zzzz"}, false, "Qw9z"},
+		{[]string{"grep 'password:' /etc/app.yml"}, true, ""},
+		{[]string{"grep", "password:", "/etc/app.yml"}, true, ""},
+		{[]string{"grep 'DB_PASSWORD=' /srv/app/.env"}, true, ""},
+		{[]string{"grep", "DB_PASSWORD=", "/srv/app/.env"}, true, ""},
+		{[]string{"grep 'password: Qw9zzzz' /etc/app.yml"}, false, "Qw9z"},
+		{[]string{"echo password: '&Qw9zzzz'"}, false, "Qw9z"},
+		{[]string{"redis-cli -h db CONFIG SET requirepass Qw9zzzz"}, false, "Qw9z"},
+		{[]string{"redis-cli", "config", "set", "masterauth", "Qw9zzzz"}, false, "Qw9z"},
+		{[]string{"aws configure set aws_secret_access_key Qw9zzzz"}, false, "Qw9z"},
+		{[]string{"docker login -u bot -p Qw9zzzz registry.example"}, false, "Qw9z"},
+		{[]string{"docker run -p 8080:80 nginx"}, true, ""},
+		{[]string{"echo Qw9zzzz | sudo -S systemctl restart app"}, false, "Qw9z"},
+		{[]string{"printf '%s\\n' Qw9zzzz | sudo --stdin apt-get update"}, false, "Qw9z"},
+		{[]string{"sudo -S id <<< Qw9zzzz"}, false, "Qw9z"},
+		{[]string{"echo hello | sudo tee /tmp/x"}, true, ""},
+		{[]string{"rabbitmqctl add_user bot Qw9zzzz"}, false, "Qw9z"},
+		{[]string{"rabbitmqctl change_password bot Qw9zzzz"}, false, "Qw9z"},
+		{[]string{"mysqladmin -u root password Qw9zzzz"}, false, "Qw9z"},
+	} {
+		r := StoreRun(c.words, RunSh)
+		w := strings.Join(r.Words(), " ")
+		if c.whole && (r.Text() != RanLine(c.words, RunSh) || r.SHA256() == "") {
+			t.Errorf("%q: stored %q, hash %q, want it whole", c.words, r.Text(), r.SHA256())
+		}
+		if !c.whole && (strings.Contains(r.Text(), c.lacks) || strings.Contains(w, c.lacks) || strings.Contains(strings.Join(r.Names(), " "), c.lacks)) {
+			t.Errorf("%q: text %q, words %q, names %q hold %q", c.words, r.Text(), w, r.Names(), c.lacks)
+		}
+	}
+}

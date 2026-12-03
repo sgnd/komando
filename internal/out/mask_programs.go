@@ -2,7 +2,11 @@ package out
 
 import (
 	"path"
+	"regexp"
+	"slices"
 	"strings"
+
+	"github.com/sgnd/komando/internal/policy"
 )
 
 // What some programs take as a secret or as a program of their own, where
@@ -78,12 +82,16 @@ func programName(w string) string {
 func programBefore(words []string) string {
 	for i := len(words) - 1; i >= 0; i-- {
 		n := programName(words[i])
-		if programText[n] != nil || programSecrets[n].options != "" || userPassword[n].sep != 0 || n == "net" || n == "htpasswd" || n == "convertto-securestring" {
+		if programText[n] != nil || programSecrets[n].options != "" || userPassword[n].sep != 0 || positionalPrograms[n] {
 			return n
 		}
 	}
 	return ""
 }
+
+// positionalPrograms take a password as a plain word (positionalPassword).
+var positionalPrograms = map[string]bool{"net": true, "htpasswd": true, "convertto-securestring": true, "redis-cli": true,
+	"aws": true, "docker": true, "podman": true, "rabbitmqctl": true, "mysqladmin": true}
 
 // readsText says that prog reads the word after option as a program of
 // its own (programText).
@@ -149,22 +157,107 @@ func positionalPassword(prog string, before []string, w string) (string, bool) {
 		if len(args) == 2 && strings.EqualFold(args[0], "user") && !strings.HasPrefix(w, "/") {
 			return Hidden, true
 		}
-	case "htpasswd": // htpasswd -b[...] FILE USER PASSWORD
-		batch, plain := false, 0
+	case "htpasswd": // htpasswd -b[...] FILE USER PASSWORD, or -nb USER PASSWORD (no file)
+		batch, stdout, plain := false, false, 0
 		for _, a := range args {
 			if strings.HasPrefix(a, "-") {
 				batch = batch || strings.Contains(a, "b")
+				stdout = stdout || strings.Contains(a, "n")
 			} else {
 				plain++
 			}
 		}
-		if batch && plain == 2 && !strings.HasPrefix(w, "-") {
+		if want := map[bool]int{false: 2, true: 1}[stdout]; batch && plain == want && !strings.HasPrefix(w, "-") {
 			return Hidden, true
 		}
 	case "convertto-securestring": // the text before -AsPlainText
 		if !strings.HasPrefix(w, "-") {
 			return Hidden, true
 		}
+	case "redis-cli": // redis-cli CONFIG SET requirepass PASSWORD
+		if n := len(args); n >= 2 && strings.EqualFold(args[n-2], "set") && redisPwName(args[n-1]) {
+			return Hidden, true
+		}
+	case "aws": // aws configure set aws_secret_access_key SECRET
+		if n := len(args); n >= 2 && slices.Contains(args, "configure") && awsSecretName(args[n-1]) {
+			return Hidden, true
+		}
+	case "docker", "podman": // docker login -p PASSWORD
+		if n := len(args); n >= 2 && slices.Contains(args, "login") && args[n-1] == "-p" {
+			return Hidden, true
+		}
+	case "rabbitmqctl": // rabbitmqctl add_user USER PASSWORD, change_password USER PASSWORD
+		if len(args) == 2 && (args[0] == "add_user" || args[0] == "change_password") {
+			return Hidden, true
+		}
+	case "mysqladmin": // mysqladmin ... password NEW
+		if n := len(args); n >= 1 && strings.EqualFold(args[n-1], "password") {
+			return Hidden, true
+		}
 	}
 	return "", false
 }
+
+// redisPwName is a Redis setting that holds a password.
+func redisPwName(w string) bool {
+	switch strings.ToLower(w) {
+	case "requirepass", "masterauth", "primaryauth", "masteruser-password":
+		return true
+	}
+	return false
+}
+
+// awsSecretName is an AWS CLI setting that holds a secret.
+func awsSecretName(w string) bool {
+	w = strings.ToLower(w)
+	return strings.HasSuffix(w, "aws_secret_access_key") || strings.HasSuffix(w, "aws_session_token")
+}
+
+// sudoReadsPassword says that words run sudo -S (--stdin): it reads the
+// password from its input.
+func sudoReadsPassword(words []string) bool {
+	at := slices.IndexFunc(words, func(w string) bool { return programName(w) == "sudo" })
+	if at < 0 {
+		return false
+	}
+	for _, w := range words[at+1:] {
+		switch {
+		case w == "--stdin" || len(w) > 1 && w[0] == '-' && w[1] != '-' && strings.ContainsRune(w[1:], 'S'):
+			return true
+		case !strings.HasPrefix(w, "-"):
+			return false // sudo's options end at the command
+		}
+	}
+	return false
+}
+
+// inputPassword says that word i of line is a password on sudo's input:
+// the word after <<< of sudo -S, or a word echo or printf prints into a
+// pipe to sudo -S (echo PASSWORD | sudo -S CMD).
+func inputPassword(line []policy.Token, i int, before []string) bool {
+	if i > 0 && line[i-1].Op && line[i-1].Text == "<<<" {
+		return sudoReadsPassword(before)
+	}
+	if len(before) == 0 || programName(before[0]) != "echo" && programName(before[0]) != "printf" || echoOption.MatchString(line[i].Text) {
+		return false
+	}
+	for j := i + 1; j < len(line); j++ {
+		if !line[j].Op || redirectOp(line[j].Text) {
+			continue
+		}
+		if line[j].Text != "|" {
+			return false
+		}
+		var next []string
+		for k := j + 1; k < len(line) && !(line[k].Op && !redirectOp(line[k].Text)); k++ {
+			if !line[k].Op {
+				next = append(next, line[k].Text)
+			}
+		}
+		return sudoReadsPassword(next)
+	}
+	return false
+}
+
+// echoOption is an option of echo, not a word it prints.
+var echoOption = regexp.MustCompile(`^-[neE]+$`)
