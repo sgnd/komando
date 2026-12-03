@@ -32,7 +32,9 @@ var rulePositives = []string{
 var emptyPrefixes = []string{"$(true) ", "$(:) ", "`true` ", "$(echo) ", "$(printf '') ", "${x:-} ", "${x} ", "$UNSET ", "$@ ", "$* ", `"$@" `,
 	"$(true) $UNSET ", "$(true)", "${x}", "${UNSET}",
 	// a quote or a backslash ends a name; a ${ } inside a ${ }
-	`"$x"`, `$x''`, `$x""`, `$x\`, `${x:-${y}} `, `${x:-${y}}`, `${x//\}/} `}
+	`"$x"`, `$x''`, `$x""`, `$x\`, `${x:-${y}} `, `${x:-${y}}`, `${x//\}/} `,
+	// two ${ } inside each other, and a lone { inside one
+	`${a:-${b:-${c}}} `, `${x/{/}} `}
 
 // commandCut is where a command starts inside a line: after ; && || | (
 // $( and a backquote.

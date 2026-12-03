@@ -31,11 +31,14 @@ var (
 )
 
 // expansionOnly says that w is made only of expansions: bash drops it
-// when they are empty. A word that starts with one and leaves only the
-// punctuation of a ${...} counts too: in doubt it is dropped, and the word
-// after it is read.
+// when they are empty. In doubt it is dropped, and the word after it is
+// read: a word that starts with an expansion and leaves only the
+// punctuation of a ${...}, and a word that starts with ${ and leaves a $
+// or a } (two ${ } inside each other, a lone { inside one).
 func expansionOnly(w string) bool {
-	return expansionWord.MatchString(w) || strings.HasPrefix(w, "$") && expansionRest.MatchString(expansionParts.ReplaceAllString(w, ""))
+	rest := expansionParts.ReplaceAllString(w, "")
+	return expansionWord.MatchString(w) || strings.HasPrefix(w, "$") && expansionRest.MatchString(rest) ||
+		strings.HasPrefix(w, "${") && strings.ContainsAny(rest, "$}")
 }
 
 // withoutExpansions is w with its expansions taken out ($(true)rm is rm),
