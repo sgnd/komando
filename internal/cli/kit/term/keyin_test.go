@@ -132,3 +132,40 @@ func TestKeyTextTooLong(t *testing.T) {
 		t.Errorf("a key just under the limit: done %v, err %v", done, err)
 	}
 }
+
+// The size limit holds also where a line end is the byte over it.
+func TestKeyTextTooLongAtLineEnd(t *testing.T) {
+	head := "-----BEGIN OPENSSH PRIVATE KEY-----\n"
+	if _, _, err := feedAll(head + strings.Repeat("A", MaxKeyText-len(head)) + "\n"); !errors.Is(err, ErrKeyTooLong) {
+		t.Errorf("err %v", err)
+	}
+}
+
+// A key read from a bracketed paste says so, and keeps what came after its
+// END line in the same read, so the rest of the paste can be dropped up to
+// the paste's end mark.
+func TestKeyTextPasteRest(t *testing.T) {
+	var k keyText
+	done, err := k.feed([]byte(pasteStart + testKey + "rm -rf ~\n"))
+	if !done || err != nil || !k.pasting || string(k.rest) != "\nrm -rf ~\n" {
+		t.Errorf("done %v, err %v, pasting %v, rest %q", done, err, k.pasting, k.rest)
+	}
+	k = keyText{}
+	if done, _ := k.feed([]byte(testKey + "x")); !done || k.pasting {
+		t.Errorf("no paste mark: pasting %v", k.pasting)
+	}
+}
+
+// pasteEndIn finds the paste's end mark, also split over reads.
+func TestPasteEndSplit(t *testing.T) {
+	var s endScan
+	for _, c := range []string{"abc\x1b[2", "01", "~more"} {
+		if s.see([]byte(c)) {
+			if c != "~more" {
+				t.Errorf("found the end mark at %q", c)
+			}
+			return
+		}
+	}
+	t.Error("the split end mark was not found")
+}

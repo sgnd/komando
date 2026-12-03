@@ -3,6 +3,7 @@
 package cli
 
 import (
+	"os"
 	"strings"
 	"testing"
 	"time"
@@ -180,4 +181,66 @@ func TestPTYKeyPasteAgent(t *testing.T) {
 		t.Errorf("the screen:\n%s", s)
 	}
 	checkLeft(t, p, "agent")
+}
+
+// The rest of a paste that arrives late (a slow link) is dropped up to the
+// paste's end mark: none of it reaches the shell, and one line says how
+// much was dropped. A terminal without paste marks: what arrives within
+// the quiet time is dropped too.
+func TestPTYKeyPasteRestArrivesLate(t *testing.T) {
+	text, _ := edKeyText(t)
+	for name, c := range map[string]struct {
+		first, rest string
+		wait        time.Duration
+	}{
+		"marks, 200 ms":    {"\x1b[200~" + text + "echo pwn", "ed\n\x1b[201~", 200 * time.Millisecond},
+		"marks, 1.5 s":     {"\x1b[200~" + text, "echo pwned\n\x1b[201~", 1500 * time.Millisecond},
+		"no marks, 200 ms": {text, "echo pwned\n", 200 * time.Millisecond},
+	} {
+		invHome(t)
+		p := startPTY(t, "credential", "key", "add", "k1")
+		p.answer("Esc stops: ", c.first)
+		time.Sleep(c.wait)
+		// komando writes its report as it ends: ended now, the rest of the
+		// paste would go to the shell, which runs it
+		if _, err := os.Stat(p.report); err == nil {
+			t.Errorf("%s: komando ended before the rest of the paste came", name)
+		}
+		p.master.WriteString(c.rest)
+		if code := p.exit(); code != 0 {
+			t.Errorf("%s: exit %d; the screen:\n%s", name, code, p.shown())
+			continue
+		}
+		if strings.Contains(p.shown(), "pwned") {
+			t.Errorf("%s: the rest showed:\n%s", name, p.shown())
+		}
+		if pastedKey(t, "k1") != text {
+			t.Errorf("%s: the key was not kept", name)
+		}
+		if !strings.Contains(p.shown(), "pasted after the key") {
+			t.Errorf("%s: no line says what was dropped:\n%s", name, p.shown())
+		}
+		checkLeft(t, p, name)
+	}
+}
+
+// A dry run with a pasted encrypted key asks no passphrase and keeps
+// nothing.
+func TestPTYKeyPasteDryRunEncrypted(t *testing.T) {
+	invHome(t)
+	text, _ := encKeyText(t, "correct horse")
+	p := startPTY(t, "credential", "key", "add", "k1", "--dry-run")
+	p.answer("Esc stops: ", text)
+	if code := p.exit(); code != 0 {
+		t.Fatalf("exit %d; the screen:\n%s", code, p.shown())
+	}
+	if s := p.shown(); strings.Contains(s, "has a passphrase. Type it") || !strings.Contains(s, "passphrase") {
+		t.Errorf("the screen:\n%s", s)
+	}
+	if pastedKey(t, "k1") != "" {
+		t.Error("a dry run kept the key")
+	}
+	if _, err := vault.Get("k1-passphrase"); err == nil {
+		t.Error("a dry run saved a passphrase")
+	}
 }

@@ -41,50 +41,61 @@ var endLine = regexp.MustCompile(`^-----END [A-Z0-9 ]*PRIVATE KEY-----$`)
 //     and ends the text after something
 //   - Backspace takes back a character of the line, never a line end
 type keyText struct {
-	b   []byte // the text so far
-	esc []byte // an escape sequence still arriving
-	cr  bool   // the byte before was \r: a \n now is the same line end
+	b       []byte // the text so far
+	esc     []byte // an escape sequence still arriving
+	cr      bool   // the byte before was \r: a \n now is the same line end
+	pasting bool   // inside a bracketed paste: its start mark came, its end not yet
+	rest    []byte // what came after the end of the text in the same read
 }
 
-// feed takes the next bytes; done says the text is whole.
+// feed takes the next bytes; done says the text is whole. What came after
+// its end in p is kept in rest.
 func (k *keyText) feed(p []byte) (done bool, err error) {
-	for _, c := range p {
-		if len(k.esc) > 0 {
-			if done, err := k.escape(c); done || err != nil {
-				return done, err
+	for i, c := range p {
+		if done, err := k.take(c); err != nil || done {
+			if done {
+				k.rest = append(k.rest[:0], p[i+1:]...)
 			}
-			continue
+			return done, err
 		}
-		wasCR := k.cr
-		k.cr = false
-		switch {
-		case c == 0x1b:
-			k.esc = []byte{c}
-		case c == 0x03:
-			return false, ErrKeyInterrupted
-		case c == 0x04 && !k.hasText():
-			return false, ErrKeyEmpty
-		case c == 0x04:
+	}
+	return false, nil
+}
+
+// take takes one byte.
+func (k *keyText) take(c byte) (done bool, err error) {
+	if len(k.esc) > 0 {
+		return k.escape(c)
+	}
+	wasCR := k.cr
+	k.cr = false
+	switch {
+	case c == 0x1b:
+		k.esc = []byte{c}
+	case c == 0x03:
+		return false, ErrKeyInterrupted
+	case c == 0x04 && !k.hasText():
+		return false, ErrKeyEmpty
+	case c == 0x04:
+		return k.finish(), nil
+	case c == 0x7f || c == 0x08:
+		if n := len(k.b); n > 0 && k.b[n-1] != '\n' {
+			k.b = k.b[:n-1]
+		}
+	case c == '\n' && wasCR: // the \n of \r\n
+	case c == '\r' || c == '\n':
+		k.cr = c == '\r'
+		if done, err := k.lineEnd(); done || err != nil {
+			return done, err
+		}
+	case c < 0x20 && c != '\t': // another control key: no part of a key
+	default:
+		k.b = append(k.b, c)
+		if len(k.b) > MaxKeyText {
+			return false, ErrKeyTooLong
+		}
+		if c == '-' && k.atEndLine() {
 			return k.finish(), nil
-		case c == 0x7f || c == 0x08:
-			if n := len(k.b); n > 0 && k.b[n-1] != '\n' {
-				k.b = k.b[:n-1]
-			}
-		case c == '\n' && wasCR: // the \n of \r\n
-		case c == '\r' || c == '\n':
-			k.cr = c == '\r'
-			if done, err := k.lineEnd(); done || err != nil {
-				return done, err
-			}
-		case c < 0x20 && c != '\t': // another control key: no part of a key
-		default:
-			k.b = append(k.b, c)
-			if len(k.b) > MaxKeyText {
-				return false, ErrKeyTooLong
-			}
-			if c == '-' && k.atEndLine() {
-				return k.finish(), nil
-			}
 		}
 	}
 	return false, nil
@@ -102,6 +113,7 @@ func (k *keyText) escape(c byte) (done bool, err error) {
 	case c >= 0x40 && c <= 0x7e: // the final byte
 		seq := string(k.esc)
 		k.esc = nil
+		k.pasting = seq == pasteStart || k.pasting && seq != pasteEnd
 		if seq == pasteEnd && k.hasText() && !k.pem() {
 			return k.finish(), nil
 		}
@@ -159,7 +171,7 @@ const escWait = 50 * time.Millisecond
 // ReadKeyText prints label on errw and reads a private key from the
 // terminal, nothing shown, as keyText says. The terminal is in raw mode
 // for the read and is put back on every way out; what was pasted after
-// the key is thrown away, so the shell never runs it.
+// the key is thrown away (dropRest), and one line says how much.
 func ReadKeyText(errw io.Writer, interrupted *bool, label string) (string, error) {
 	if *interrupted {
 		return "", InterruptedAtQuestion()
@@ -185,23 +197,31 @@ func ReadKeyText(errw io.Writer, interrupted *bool, label string) (string, error
 		fmt.Fprint(errw, pasteOn)
 	}
 	type answer struct {
+		k   *keyText
 		s   string
 		err error
 	}
 	got := make(chan answer, 1)
 	go func() { // left behind on a signal; it ends with the command
-		s, err := readKeyText(fd)
-		got <- answer{s, err}
+		k, s, err := readKeyText(fd)
+		got <- answer{k, s, err}
 	}()
 	var a answer
+	dropped, ended := 0, true
 	select {
 	case <-sigs:
 		a.err = ErrKeyInterrupted
 	case a = <-got:
-		drainTerminal(fd)
+		dropped, ended = dropRest(fd, a.k)
 	}
 	end()
 	fmt.Fprintln(errw) // the last line end was not shown
+	switch {
+	case !ended:
+		fmt.Fprintf(errw, "Note: the paste went on after the key for more than %s; komando threw away %d bytes of it, and what still comes goes to your shell: read the prompt before you press Enter.\n", restWait, dropped)
+	case dropped > 0:
+		fmt.Fprintf(errw, "Note: %d bytes were pasted after the key; komando threw them away, so none of them ran.\n", dropped)
+	}
 	if errors.Is(a.err, ErrKeyInterrupted) {
 		*interrupted = true
 		return "", InterruptedAtQuestion()
@@ -211,47 +231,89 @@ func ReadKeyText(errw io.Writer, interrupted *bool, label string) (string, error
 
 // readKeyText reads the terminal fd in raw mode until keyText has a whole
 // key, or stops.
-func readKeyText(fd int) (string, error) {
-	var k keyText
+func readKeyText(fd int) (*keyText, string, error) {
+	k := &keyText{}
 	buf := make([]byte, 4096)
 	for {
 		n, err := readTTY(fd, buf)
 		if n > 0 {
 			done, ferr := k.feed(buf[:n])
 			if ferr != nil {
-				return "", ferr
+				return k, "", ferr
 			}
 			if done {
-				return k.text(), nil
+				return k, k.text(), nil
 			}
 			if k.loneEsc() {
 				time.Sleep(escWait)
 				if TypedAhead(fd) == 0 {
-					return "", ErrKeyEsc
+					return k, "", ErrKeyEsc
 				}
 			}
 			continue
 		}
 		if err != nil || n == 0 { // the terminal went away: as Ctrl-D
 			if !k.hasText() {
-				return "", ErrKeyEmpty
+				return k, "", ErrKeyEmpty
 			}
 			k.finish()
-			return k.text(), nil
+			return k, k.text(), nil
 		}
 	}
 }
 
-// drainTerminal throws away what still arrives after the read (the end of
-// a paste), until nothing comes for a moment, at most for a second.
-func drainTerminal(fd int) {
-	for range 20 {
-		time.Sleep(escWait)
-		if TypedAhead(fd) == 0 {
-			return
-		}
-		_ = dropTypedAhead(fd)
+// How dropRest ends: the most it waits and drops, and the quiet time that
+// ends the rest of a paste without marks.
+const (
+	restWait  = 5 * time.Second
+	restMax   = 1 << 20
+	quietWait = 300 * time.Millisecond
+)
+
+// dropRest throws away the rest of a paste after the key, so the shell
+// never runs it, and says how many bytes that was. In a bracketed paste
+// the rest ends at the paste's end mark: komando reads until it comes, at
+// most restWait and restMax bytes (ended is false when it did not come).
+// A terminal that sends no marks gives no end to wait for: the rest is
+// what arrives until nothing has come for quietWait, at most restWait.
+func dropRest(fd int, k *keyText) (dropped int, ended bool) {
+	var s endScan
+	dropped = len(k.rest)
+	inPaste := k.pasting && !s.see(k.rest)
+	quiet := quietWait
+	if k.pasting {
+		quiet = escWait // after the end mark only what was typed after it
 	}
+	buf := make([]byte, 4096)
+	start, last := time.Now(), time.Now()
+	for time.Since(start) < restWait && dropped < restMax {
+		if n := TypedAhead(fd); n > 0 {
+			m, _ := readTTY(fd, buf[:min(n, len(buf))])
+			dropped += max(m, 0)
+			last = time.Now()
+			if inPaste && s.see(buf[:max(m, 0)]) {
+				inPaste = false
+			}
+			continue
+		}
+		if !inPaste && time.Since(last) >= quiet {
+			return dropped, true
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	return dropped, !inPaste
+}
+
+// endScan finds a paste's end mark in what is read, also split over reads.
+type endScan struct{ tail []byte }
+
+func (s *endScan) see(p []byte) bool {
+	b := append(s.tail, p...)
+	if bytes.Contains(b, []byte(pasteEnd)) {
+		return true
+	}
+	s.tail = append([]byte(nil), b[max(len(b)-len(pasteEnd)+1, 0):]...)
+	return false
 }
 
 // onTerminal says whether w is a terminal, which then takes the
