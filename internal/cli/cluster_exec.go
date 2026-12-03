@@ -52,9 +52,9 @@ interactive shell use ` + "`komando cluster kubernetes shell NAME POD`" + `.`,
 			if t.host != nil {
 				return out.Usage("on Swarm, run it in the container with `komando host ssh exec NODE -- docker exec -i CONTAINER ...` on the node that runs the task (`komando cluster swarm raw NAME -- service ps NAME` shows it)")
 			}
-			inner := strings.Join(args[2:], " ")
-			// the policy sees the command as typed, like `exec` on servers
-			if err := Guard(cl, st, nil, inner, false); err != nil {
+			// the policy reads the words the pod gets (argvLine)
+			shown, dry := clusterExecShown(cl, args[2:])
+			if err := Guard(cl, st, nil, argvLine(args[2:]), false); err != nil {
 				return err
 			}
 			risk, err := clusterExecRisk(cl, args[2:], readOnly)
@@ -69,7 +69,7 @@ interactive shell use ` + "`komando cluster kubernetes shell NAME POD`" + `.`,
 					return err
 				}
 				cl.out.Print("cluster.exec", map[string]any{"conn": t.conn.Name, "pod": args[1], "container": container,
-					"command": args[2:], "would_run": "exec " + args[1] + " -- " + inner}, nil)
+					"command": args[2:], "would_run": "exec " + args[1] + " -- " + dry}, nil)
 				return nil
 			}
 			k, done, err := kubeClient(cl, cmd.Context(), st, t.conn)
@@ -101,7 +101,7 @@ interactive shell use ` + "`komando cluster kubernetes shell NAME POD`" + `.`,
 				return kubeErr(err)
 			}
 			if risk > driver.RiskRead {
-				audit(cl, st, "cluster.exec", nil, inner, code == 0, map[string]any{"conns": []string{t.conn.Name}, "pod": pod, "risk": risk.String()})
+				audit(cl, st, "cluster.exec", nil, shown, code == 0, map[string]any{"conns": []string{t.conn.Name}, "pod": pod, "risk": risk.String()})
 			}
 			fail := kubectlFailure(code, stderr.String())
 			if cl.out.Format == "text" {
@@ -156,6 +156,17 @@ func runningPods(ctx context.Context, k *kube.Client, space, ref string) ([]stri
 		return nil, out.Errf(out.ExitNotFound, "K8S_POD_NOT_FOUND", "check them with `komando cluster kubernetes raw NAME -- get pods`", "%s has no running pod", ref)
 	}
 	return running, nil
+}
+
+// clusterExecShown is the command of cluster exec as the audit line and
+// JSON show it, stored or sent away (masked to hide first), and as a text
+// dry run shows it, read before the real run (all of it).
+func clusterExecShown(cl *call, words []string) (stored, dry string) {
+	stored = argvLine(out.MaskWords(words))
+	if cl.out.Format == "text" {
+		return stored, remoteLineShown(words, argvLine)
+	}
+	return stored, stored
 }
 
 func clusterShellCmd() *cobra.Command {

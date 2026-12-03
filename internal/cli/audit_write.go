@@ -7,7 +7,6 @@ import (
 	"time"
 
 	"github.com/sgnd/komando/internal/engine"
-	"github.com/sgnd/komando/internal/out"
 	"github.com/sgnd/komando/internal/store"
 )
 
@@ -71,7 +70,7 @@ func auditRecord(cl *call, st *store.State, command, event string, hosts []strin
 		// the command as it ran, without the passwords, keys and tokens it
 		// carried: the record is kept for years, and a copy of it goes to
 		// the syslog server in clear text (audit_syslog)
-		rec["remote"] = out.MaskSecrets(cl.out.RedactExact(remote))
+		rec["remote"] = cl.out.Stored(remote)
 	}
 	if a := cl.caller().Agent; a != "" {
 		rec["agent"] = a // who typed it: an AI agent
@@ -87,7 +86,7 @@ func auditRecord(cl *call, st *store.State, command, event string, hosts []strin
 	}
 	if c := cl; len(c.ttyYes) > 0 || cl.promptConfirmed != "" {
 		rec["confirm"] = "tty" // a person said yes at the terminal
-		rec["confirmed"] = append(slices.Clone(c.ttyYes), slices.DeleteFunc([]string{cl.promptConfirmed}, func(s string) bool { return s == "" })...)
+		rec["confirmed"] = confirmedForAudit(c)
 	}
 	if how := askedHow(cl); how != "" {
 		rec["asked"] = how // how the line was built: the menu, or the line questions
@@ -100,6 +99,9 @@ func auditRecord(cl *call, st *store.State, command, event string, hosts []strin
 		rec["asked_in_store_step_command"] = command
 	}
 	for k, v := range extra {
+		if s, ok := v.(string); ok && k == "message" {
+			v = cl.out.Stored(s) // a stop's message, kept for years and sent to syslog
+		}
 		rec[k] = v
 	}
 	// after extra: no field of a call can change who the record names

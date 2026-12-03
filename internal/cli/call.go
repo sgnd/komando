@@ -69,6 +69,9 @@ type call struct {
 
 	commits uint64   // store.Commits() when the command started
 	ttyYes  []string // what a person said yes to at the terminal (the audit's confirm: tty)
+	// ttyStored: for a question shown see-all, the hide-first text the
+	// audit stores instead (storeYesAs)
+	ttyStored map[string]string
 	// askedInStep: a person was asked inside a store step (noteAsk), for
 	// the audit record
 	askedInStep bool
@@ -169,7 +172,7 @@ func (cl *call) begin(cmd *cobra.Command) {
 	cl.sess.Reset()
 	cl.oldCopy.Store(false)
 	cl.commits = store.Commits()
-	cl.ttyYes, cl.typed, cl.typedProt, cl.body, cl.manifests = nil, nil, nil, nil, nil
+	cl.ttyYes, cl.ttyStored, cl.typed, cl.typedProt, cl.body, cl.manifests = nil, nil, nil, nil, nil, nil
 	cl.windowArg = windowArg{}
 	cl.askedInStep = false
 	cl.moveAnswer = 0

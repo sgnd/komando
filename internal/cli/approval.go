@@ -566,6 +566,42 @@ func windowLine(cl *call) string {
 	return commandLineOf(args)
 }
 
+// approvalLine is every command line of komando a person reads before a
+// run: the protected question, the menu's line and its review, and a
+// form's "$ komando" lines (TestApprovalLinesHaveOneBuilder). It shows
+// the line as it runs: only the values of komando's own secret flags
+// (ownSecretsHidden) are hidden, the remote command after -- is shown
+// whole, and a word with a tab, a line break or another character that
+// does not show is written as $'...' (shownQuoted). What komando stores
+// or sends away (the audit log, JSON) is masked to hide first instead.
+func approvalLine(words []string, quote func([]string) string) string {
+	return shownQuoted(ownSecretsHidden(words), quote)
+}
+
+// remoteLineShown is approvalLine for the words of a remote command only
+// (the review's "This runs"): nothing in them is hidden.
+func remoteLineShown(words []string, quote func([]string) string) string {
+	return shownQuoted(words, quote)
+}
+
+// shownQuoted is quote(words), with each word that needsEscapes written as
+// $'...' (ansiQuote), whatever quote does: a tab or a line break is never
+// dropped, and words never run together. Nothing changes the line after.
+func shownQuoted(words []string, quote func([]string) string) string {
+	tag := "KOMANDOWORD"
+	for slices.ContainsFunc(words, func(w string) bool { return strings.Contains(w, tag) }) {
+		tag += "Q"
+	}
+	ws, pairs := slices.Clone(words), []string{}
+	for i, w := range ws {
+		if needsEscapes(w) {
+			ws[i] = fmt.Sprintf("%s%dZ", tag, i) // a bare word in every quoting
+			pairs = append(pairs, ws[i], ansiQuote(w))
+		}
+	}
+	return strings.NewReplacer(pairs...).Replace(quote(ws))
+}
+
 // commandLineOf is commandLine for args.
 func commandLineOf(args []string) string {
 	parts := []string{"komando"}

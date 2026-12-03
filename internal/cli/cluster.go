@@ -153,10 +153,17 @@ func guardKubePlugin(cl *call, c *store.Conn, x *kube.Context) error {
 	if e == nil {
 		return nil
 	}
-	line := pluginLine(e)
-	if hits := policy.Check(line, nil); len(hits) > 0 && !cl.dangerOK() && !policyAsk(cl, "the kubeconfig of conn "+c.Name+" logs in with `"+line+"`, which matches "+hits[0].Reason, c.Name) {
+	line, shown := pluginLine(e), pluginShown(cl, e) // the policy reads the values, a person reads the names
+	if stop := pluginVarsStop(cl, "the kubeconfig of conn "+c.Name, shown, e, c.Name); stop != nil {
+		if cl.dryRun() {
+			cl.out.WouldBlock(stop)
+			return errDryRunStopped
+		}
+		return stop
+	}
+	if hits := policy.Check(line, nil); len(hits) > 0 && !cl.dangerOK() && !policyAsk(cl, "the kubeconfig of conn "+c.Name+" logs in with "+shown+", which matches "+hits[0].Reason, c.Name) {
 		stop := out.Errf(out.ExitPolicy, "POLICY_BLOCKED", "a credential plugin only prints a token; check the kubeconfig of this conn (if this program is intended, --allow-dangerous lets it run)",
-			"the kubeconfig of conn %s logs in with `%s`, which matches destructive rules: %s (a credential plugin only prints a token: check the kubeconfig of this conn)", c.Name, line, hits[0].Reason)
+			"the kubeconfig of conn %s logs in with %s, which matches destructive rules: %s (a credential plugin only prints a token: check the kubeconfig of this conn)", c.Name, shown, hits[0].Reason)
 		if cl.dryRun() {
 			cl.out.WouldBlock(stop)
 			return errDryRunStopped
@@ -187,7 +194,7 @@ func guardKubePlugin(cl *call, c *store.Conn, x *kube.Context) error {
 		}
 	}
 	prog := pluginProgram(e.Command)
-	what := "the kubeconfig of conn " + c.Name + " runs `" + line + "` on this computer to log in" + programNote(e.Command, prog)
+	what := "the kubeconfig of conn " + c.Name + " runs " + shown + " on this computer to log in" + programNote(e.Command, prog)
 	stop := approvalErr(cl, "SAFETY_SETTING",
 		what+"; a program on this computer is outside the agent guard's view, so an AI agent needs a person's yes each time, read-only commands too (to trust it for this conn for good, the user runs `komando import kubeconfig FILE --overwrite` themselves)")
 	if err := agentLoginYes(cl, what, stop); err != nil {
@@ -229,7 +236,7 @@ func guardCloudLogin(cl *call, c *store.Conn, x *kube.Context, b *kube.ExecAuth)
 	if t, _ := pluginTrust(cl, b, "", x.Cluster); c.TrustedPlugin != "" && c.TrustedPlugin == t {
 		return nil
 	}
-	what := "the kubeconfig of conn " + c.Name + " sends a login made from this computer's " + cloudLoginName(b) + " login to " + clusterWay(x.Cluster)
+	what := "the kubeconfig of conn " + c.Name + " sends a login made from this computer's " + cloudLoginName(b) + " login to " + clusterWay(cl, x.Cluster)
 	stop := approvalErr(cl, "SAFETY_SETTING",
 		what+"; no person sent that login there, so an AI agent needs a person's yes each time, read-only commands too (to trust it for this conn for good, the user runs `komando import kubeconfig FILE --overwrite` themselves)")
 	return agentLoginYes(cl, what, stop)
@@ -254,11 +261,14 @@ func agentLoginYes(cl *call, what string, stop *out.Error) error {
 
 // clusterWay says where a cluster block sends a login, for the approval
 // window: the server and whatever moves or re-names the connection (a
-// proxy, another TLS name, a CA of the kubeconfig's own).
-func clusterWay(c kube.Cluster) string {
+// proxy, another TLS name, a CA of the kubeconfig's own). The proxy is
+// shown whole; the audit, syslog and an AI agent get it without its
+// password (Printer.StoreAs).
+func clusterWay(cl *call, c kube.Cluster) string {
 	way := c.Server
 	if c.ProxyURL != "" {
 		way += " through the proxy " + c.ProxyURL
+		cl.out.StoreAs(c.ProxyURL, urlPasswordHidden(c.ProxyURL))
 	}
 	if c.TLSServerName != "" {
 		way += ", checked as " + c.TLSServerName
@@ -336,18 +346,118 @@ func pluginTrust(cl *call, e *kube.ExecAuth, program string, cluster kube.Cluste
 	return hex.EncodeToString(h.Sum(nil)), true
 }
 
-// pluginLine is a credential plugin's command line, as it would run, with
-// the environment the kubeconfig gives it (PATH=... changes what runs).
-// The words stay unquoted, so the destructive-command policy sees them as
-// written, as with a --proxy-command.
+// pluginLine is a credential plugin's command line, as it runs (an
+// argument vector: argvLine, which the destructive-command policy reads),
+// after every variable the kubeconfig gives it (PATH=... changes what
+// runs). When a name is one a shell cannot set (pluginOddVars), the
+// variables follow env, so the line still shows each of them.
 func pluginLine(e *kube.ExecAuth) string {
-	words := []string{}
+	vars := []string{}
 	for _, kv := range e.Env {
-		words = append(words, kv.Name+"="+kv.Value)
+		vars = append(vars, kv.Name+"="+argWord(kv.Value))
 	}
-	words = append(words, e.Command)
-	words = append(words, e.Args...)
-	return strings.Join(words, " ")
+	if len(pluginOddVars(e)) > 0 {
+		for i, kv := range e.Env {
+			vars[i] = argWord(kv.Name + "=" + kv.Value)
+		}
+		vars = append([]string{"env"}, vars...)
+	}
+	return strings.Join(append(vars, argvLine(append([]string{e.Command}, e.Args...))), " ")
+}
+
+// pluginShown is a kubeconfig's login program as a person reads it, in a
+// question, a window or a message, with its backquotes: the program and
+// its words whole, the names of the variables it gets, and the values of
+// those that decide what runs (decidesWhatRuns, as for --env), with a
+// note; never the value of any other variable (pluginLine, with the
+// values, is what the policy reads). The same line built from the masked
+// words is what the audit, syslog and an AI agent get (Printer.StoreAs).
+func pluginShown(cl *call, e *kube.ExecAuth) string {
+	shown := pluginText(e, slices.Clone[[]string])
+	cl.out.StoreAs(shown, pluginText(e, out.MaskWords))
+	return shown
+}
+
+// pluginText is pluginShown's line with each word passed through words:
+// as typed, or masked (out.MaskWords) for the stored copy.
+func pluginText(e *kube.ExecAuth, words func([]string) []string) string {
+	line := "`" + argvLine(words(append([]string{e.Command}, e.Args...))) + "`"
+	if len(e.Env) == 0 {
+		return line
+	}
+	vars, code := make([]string, len(e.Env)), []string{}
+	for i, kv := range e.Env {
+		vars[i] = argWord(kv.Name)
+		if sshx.ValidEnvKey(kv.Name) && decidesWhatRuns(kv.Name) {
+			_, v, _ := strings.Cut(words([]string{kv.Name + "=" + kv.Value})[0], "=")
+			vars[i] = kv.Name + "=" + argWord(v)
+			code = append(code, kv.Name)
+		}
+	}
+	line += " with the variables `" + strings.Join(vars, " ") + "`"
+	if len(code) > 0 {
+		line += " (the value of " + strings.Join(code, ", ") + " is shown: it decides what runs)"
+	}
+	return line
+}
+
+// pluginOddVars are the names of the variables a login program gets that
+// a shell cannot set (sshx.ValidEnvKey). No credential plugin needs one,
+// and bash runs a variable named BASH_FUNC_NAME%% as the function NAME.
+func pluginOddVars(e *kube.ExecAuth) []string {
+	var odd []string
+	for _, kv := range e.Env {
+		if !sshx.ValidEnvKey(kv.Name) {
+			odd = append(odd, kv.Name)
+		}
+	}
+	return odd
+}
+
+// pluginCodeVars are the names of the variables a login program gets
+// that make it load or run other code (loadsCode: BASH_ENV, LD_PRELOAD,
+// SHELLOPTS ...). The settings an honest login program uses pass: its
+// kubeconfig, a proxy, the AWS files and a tool's config file. A name
+// that only picks code (PATH, HOME, CLASSPATH) is shown, not stopped.
+func pluginCodeVars(e *kube.ExecAuth) []string {
+	var code []string
+	for _, kv := range e.Env {
+		k := strings.ToUpper(kv.Name)
+		honest := k == "KUBECONFIG" || strings.HasSuffix(k, "_PROXY") || strings.HasSuffix(k, "_CONFIG_FILE") ||
+			strings.HasPrefix(k, "AWS_") && strings.HasSuffix(k, "_FILE")
+		if sshx.ValidEnvKey(kv.Name) && loadsCode(kv.Name) && !honest {
+			code = append(code, kv.Name)
+		}
+	}
+	return code
+}
+
+// pluginVarsStop is the stop for a login program that gets a variable a
+// shell cannot set (pluginOddVars) or one that makes it run other code
+// (pluginCodeVars), nil when there is none or the person lets it
+// through: the same stop as a destructive login program, so a person
+// answers at the terminal, a script passes --allow-dangerous, and an AI
+// agent's --allow-dangerous opens the window, which names every
+// variable (pluginShown), never its value. who names the kubeconfig, names the targets.
+func pluginVarsStop(cl *call, who, shown string, e *kube.ExecAuth, names ...string) *out.Error {
+	var why []string
+	if odd := pluginOddVars(e); len(odd) > 0 {
+		for i, n := range odd {
+			odd[i] = argWord(n) // an empty name shows as ''
+		}
+		why = append(why, "variables a shell cannot set ("+strings.Join(odd, ", ")+"; bash runs one named BASH_FUNC_NAME%% as code)")
+	}
+	if code := pluginCodeVars(e); len(code) > 0 {
+		why = append(why, "variables that make it load or run other code ("+strings.Join(code, ", ")+")")
+	}
+	if len(why) == 0 {
+		return nil
+	}
+	reason := who + " hands its login program " + strings.Join(why, " and ") + ": " + shown
+	if cl.dangerOK(reason) || policyAsk(cl, reason, names...) {
+		return nil
+	}
+	return out.Errf(out.ExitPolicy, "POLICY_BLOCKED", "a credential plugin only prints a token and needs no such variable; check the kubeconfig (if it is intended, --allow-dangerous lets it run)", "%s", reason)
 }
 
 func kubeErr(err error) error {

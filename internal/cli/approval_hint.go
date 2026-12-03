@@ -1,8 +1,12 @@
 package cli
 
 import (
+	"net/url"
 	"slices"
 	"strings"
+
+	"github.com/spf13/cobra"
+	"github.com/spf13/pflag"
 
 	"github.com/sgnd/komando/internal/cli/kit/term"
 	"github.com/sgnd/komando/internal/out"
@@ -61,7 +65,12 @@ func beforeDash(args []string) string {
 
 // secretFlag reports whether the value of the flag name may be a secret:
 // the hint never repeats a line with one of them.
+// It is the one list of komando's own secret flags: approvalLine hides
+// their values too. A NAME-ref flag holds a reference, not a secret.
 func secretFlag(name string) bool {
+	if strings.HasSuffix(name, "-ref") {
+		return false
+	}
 	return strings.Contains(name, "pass") || strings.Contains(name, "token") || strings.Contains(name, "secret") ||
 		slices.Contains([]string{"content", "value", "env", "old", "new", "header", "data", "body"}, name)
 }
@@ -126,4 +135,138 @@ func approvalErr(cl *call, code, why string, need ...string) *out.Error {
 	e := out.Errf(out.ExitPolicy, code, "", "%s", why).Need(need...)
 	e.Hint = approvalText(cl, e.Flags(), cl.isAgent(), cl.dryRun())
 	return e
+}
+
+// ownSecretsHidden is the words of a komando command line with komando's
+// own secrets hidden (hideOwnSecrets), after its parser read the flags.
+func ownSecretsHidden(words []string) []string {
+	c, _, _ := lineWords(words)
+	if c == nil || !c.Flags().Parsed() {
+		return words
+	}
+	return hideOwnSecrets(c, words)
+}
+
+// hideOwnSecrets is words with the values that c's parser (pflag) gave a
+// flag secretFlag names hidden, and the password of the positional
+// argument c's Use names URL (or [URL]). The words are walked by pflag's own rule (a
+// flag without NoOptDefVal takes the next word, a short group is read one
+// letter at a time, -xVALUE and --name=VALUE hold the value), and a word is
+// hidden only when it is exactly a value pflag gave that flag: anything
+// that does not match is shown. Words after -- are the remote command.
+func hideOwnSecrets(c *cobra.Command, words []string) []string {
+	shown := slices.Clone(words)
+	fs := c.Flags()
+	hide := func(i, at int, f *pflag.Flag) {
+		v := shown[i][at:]
+		vals := []string{f.Value.String()}
+		if sv, ok := f.Value.(pflag.SliceValue); ok {
+			vals = sv.GetSlice()
+		}
+		if f.Changed && secretFlag(f.Name) && slices.Contains(vals, v) {
+			shown[i] = shown[i][:at] + secretValueHidden(f.Name, v)
+		}
+	}
+	var pos []int
+	for i := 0; i < len(shown); i++ {
+		w := shown[i]
+		switch {
+		case w == "--":
+			i = len(shown)
+		case !strings.HasPrefix(w, "-") || w == "-":
+			pos = append(pos, i)
+		case strings.HasPrefix(w, "--"):
+			name, _, has := strings.Cut(w[2:], "=")
+			f := fs.Lookup(name)
+			switch {
+			case f == nil:
+				return words // the parser would have refused it: show it as typed
+			case has:
+				hide(i, len(name)+3, f)
+			case f.NoOptDefVal == "" && i+1 < len(shown):
+				i++
+				hide(i, 0, f)
+			}
+		default:
+			for j := 1; j < len(w); j++ {
+				f := fs.ShorthandLookup(w[j : j+1])
+				if f == nil {
+					return words
+				}
+				if f.NoOptDefVal != "" && (j+1 == len(w) || w[j+1] != '=') {
+					continue
+				}
+				switch {
+				case j+1 < len(w) && w[j+1] == '=':
+					hide(i, j+2, f)
+				case j+1 < len(w):
+					hide(i, j+1, f)
+				case i+1 < len(shown):
+					i++
+					hide(i, 0, f)
+				}
+				break
+			}
+		}
+	}
+	if k := slices.IndexFunc(strings.Fields(c.Use)[1:], func(p string) bool { return strings.Trim(p, "[]") == "URL" }); k >= 0 {
+		args := fs.Args()
+		if d := fs.ArgsLenAtDash(); d >= 0 {
+			args = args[:d]
+		}
+		if p := len(pos) - len(args) + k; k < len(args) && p >= 0 && p < len(pos) && shown[pos[p]] == args[k] {
+			shown[pos[p]] = urlPasswordHidden(args[k])
+		}
+	}
+	return shown
+}
+
+// secretValueHidden is the value v of komando's secret flag name as a line
+// shows it: a credential: reference as it is; for --env the name kept, and
+// the value too when the name decides what runs (decidesWhatRuns: BASH_ENV,
+// LD_PRELOAD, PATH, HOME ...); for --header the header's name kept.
+func secretValueHidden(name, v string) string {
+	ref := func(x string) bool { return strings.HasPrefix(x, "credential:") }
+	switch k, val, ok := strings.Cut(v, "="); {
+	case ref(v):
+		return v
+	case name == "env" && ok:
+		if ref(val) || decidesWhatRuns(k) {
+			return v
+		}
+		return k + "=" + out.Hidden
+	case name == "env":
+		return v // --env NAME passes this computer's value on
+	}
+	if k, _, ok := strings.Cut(v, ":"); name == "header" && ok {
+		return k + ": " + out.Hidden
+	}
+	return out.Hidden
+}
+
+// urlPasswordHidden is w with the password of a URL hidden, read with the
+// URL parser: a word that is no URL with a password is shown as typed.
+func urlPasswordHidden(w string) string {
+	u, err := url.Parse(w)
+	if err != nil || u.User == nil || u.Host == "" {
+		return w
+	}
+	if _, ok := u.User.Password(); !ok {
+		return w
+	}
+	s := strings.Index(w, "://")
+	if s < 0 {
+		return w
+	}
+	rest := w[s+3:]
+	end := strings.IndexAny(rest, "/?#")
+	if end < 0 {
+		end = len(rest)
+	}
+	at := strings.LastIndex(rest[:end], "@")
+	colon := strings.Index(rest[:max(at, 0)], ":")
+	if at < 0 || colon < 0 {
+		return w
+	}
+	return w[:s+3] + rest[:colon+1] + out.Hidden + rest[at:]
 }
