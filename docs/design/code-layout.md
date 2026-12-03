@@ -80,6 +80,7 @@ or a listed one is gone.
 | `internal/ci` | test only: runs the scripts inside the GitHub workflows (the CLA check) |
 | `internal/cli` | every command: flags, safety checks, audit and output |
 | `internal/cli/kit/gatehere` | the rules of ssh-gate's server mode (`--here`): which commands a phone's key may run on the server, the files the gate protects; pure, the cli hands in the paths and the words |
+| `internal/cli/kit/keytext` | an SSH private key given as its text (`credential key add NAME`, pasted or piped in): its text evened out, what it is (a private key, encrypted or not, its public part), and a refusal that never repeats it |
 | `internal/cli/kit/phonekey` | what `credential key install --public-key-file` checks and writes: a phone's public key line behind komando's gate, the facts read from the server, and the scripts that probe and write them; nothing is spliced into a script's text |
 | `internal/cli/kit/term` | what every command prints: terminal column widths, text tables, the line of an empty list, whether the terminal reads escape sequences, reading one answer at the terminal, and the raw-mode screen and the keys of the interactive mode; no cobra, no komando state. Code every command package shares moves into `kit` one part at a time |
 | `internal/cli/kit/term/termtest` | a small terminal for tests: it takes the bytes a program wrote to a terminal and says what is on the screen and where the cursor is; only tests import it |
@@ -146,6 +147,7 @@ row allows, or a row has no code.
 | Package | May import |
 |---|---|
 | `internal/cli/kit/gatehere` | std |
+| `internal/cli/kit/keytext` | std, `internal/out`, `golang.org/x/crypto/ssh` |
 | `internal/cli/kit/phonekey` | std, `internal/engine`, `golang.org/x/crypto/ssh` |
 | `internal/cli/kit/term` | std, `internal/out`, `golang.org/x/text`, `golang.org/x/term`, `golang.org/x/sys/unix` (unix), `golang.org/x/sys/windows` (windows) |
 | `internal/cli/kit/term/termtest` | std, `internal/cli/kit/term` |

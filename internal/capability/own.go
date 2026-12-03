@@ -27,11 +27,15 @@ var credentialLeaves = concat(
 	},
 	valueKindLeaves(),
 	[]Leaf{
-		{Key: own("credential", "key", "add"), Args: []Arg{{Name: "NAME"}, {Name: "FILE"}}, Stops: []string{"RefGuard"}, Today: []string{"key.add"},
+		// no FILE: the key itself, pasted at a hidden question or piped in,
+		// kept in the sealed store; an AI agent never gives it (C1114)
+		{Key: own("credential", "key", "add"), Args: []Arg{{Name: "NAME"}, {Name: "FILE", Optional: true}}, Stops: []string{"RefGuard"}, Today: []string{"key.add"},
 			Options: []Option{keyPassphraseOpt, keyCertOpt},
-			Short:   "Add a private key file you already have (komando keeps its path)",
+			Short:   "Add a private key you already have: its file, or its text",
 			Example: "  komando credential key add personal ~/.ssh/id_ed25519 --dry-run\n" +
 				"  komando credential key add personal ~/.ssh/id_ed25519\n" +
+				"  komando credential key add deploy                  # paste the key at the hidden question\n" +
+				"  komando credential key add deploy < deploy.key\n" +
 				"  komando credential key add corp ~/.ssh/id_corp --cert ~/.ssh/corp-ca/id_corp-cert.pub\n" +
 				"  komando credential key add work ~/.ssh/id_work --passphrase-credential id-pass"},
 		{Key: own("credential", "key", "create"), Args: oneName, Today: []string{"key.gen"},

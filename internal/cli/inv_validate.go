@@ -37,6 +37,9 @@ func checkHost(cl *call, s *store.State, h *store.Host) error {
 	if h.Address == "" || strings.HasPrefix(h.Address, "-") || strings.ContainsAny(h.Address, " /@") || inventory.HasControl(h.Address) {
 		return out.Errf(out.ExitUsage, "USAGE", "give a host name or IP address, for example 10.0.0.5 or web1.example.com", "%q is not a host name or IP address", h.Address)
 	}
+	if e := keyTextAsPath(h.Identity); e != nil {
+		return e
+	}
 	if h.Identity != "" {
 		if _, err := os.Stat(inventory.ExpandHome(h.Identity)); err != nil {
 			return out.Errf(out.ExitNotFound, "FILE_NOT_FOUND", "give the path of a private key file, or register it with `komando credential key add NAME FILE` and use --key",

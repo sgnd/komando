@@ -583,6 +583,7 @@ func treeOf(cl *call) *cobra.Command {
 	}
 
 	root.SetVersionTemplate(`{{.Version}}` + "\n")
+	root.SetFlagErrorFunc(keyTextFlagError) // a pasted key read as a flag is never repeated
 	addCommands(cl, root)
 	mountTable(root)
 	// cobra adds a help command when it runs: a hidden one, in a group (no "Additional
