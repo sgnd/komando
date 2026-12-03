@@ -222,7 +222,9 @@ func ReadKeyText(errw io.Writer, interrupted *bool, label string) (string, error
 	end()
 	fmt.Fprintln(errw) // the last line end was not shown
 	switch {
-	case !ended && !r.stop:
+	case !ended && r.stop:
+		fmt.Fprintln(errw, "Warning: the paste had not ended; what still comes of it goes to your shell, which runs each line of it at once: close this terminal if more comes, then check what ran.")
+	case !ended:
 		fmt.Fprintf(errw, "Warning: the paste went on after the key for more than %s or %d KiB; komando stopped throwing it away, and your shell runs each line of the rest as it comes: press Ctrl-C now or close this terminal, then check what ran.\n", restWait, restMax>>10)
 	case r.real > 0 && a.err == nil:
 		fmt.Fprintf(errw, "Note: %d bytes of text were pasted after the key; komando threw them away, so none of them ran.\n", r.real)
@@ -280,8 +282,9 @@ const (
 // mark: komando reads until it comes, at most restWait and restMax bytes
 // (ended is false when it did not come). A terminal that sends no marks
 // gives no end to wait for: the rest is what arrives until nothing has
-// come for quietWait, at most restWait. Ctrl-C outside a paste, or a
-// signal, stops it (r.stop).
+// come for quietWait, at most restWait. Ctrl-C or a signal stops it
+// (r.stop), also while the end mark is still to come: that wait is the
+// one a person sees, and a paste holds no Ctrl-C.
 func dropRest(fd int, k *keyText, sigs <-chan os.Signal) (r restDrop, ended bool) {
 	r.inPaste = k.pasting
 	r.see(k.rest)
@@ -318,7 +321,7 @@ type restDrop struct {
 	esc     []byte // an escape sequence still arriving, maybe a paste mark
 	all     int    // every byte dropped
 	real    int    // the bytes that were text: no paste mark, line end or space
-	stop    bool   // Ctrl-C outside a paste
+	stop    bool   // Ctrl-C, or a signal
 }
 
 // see takes the next bytes of the rest.
@@ -342,7 +345,7 @@ func (r *restDrop) see(p []byte) {
 			continue
 		}
 		switch {
-		case c == 0x03 && !r.inPaste:
+		case c == 0x03:
 			r.stop = true
 		case c == ' ' || c == '\t' || c == '\r' || c == '\n':
 		default:

@@ -314,6 +314,33 @@ func TestPTYKeyPasteCtrlCInDrain(t *testing.T) {
 	checkLeft(t, p, "Ctrl-C in the drain")
 }
 
+// Ctrl-C while komando waits for a paste's end mark that is late (the wait
+// a person sees): it stops at once, nothing is kept, and the screen says
+// that what still comes of the paste goes to the shell.
+func TestPTYKeyPasteCtrlCBeforeEndMark(t *testing.T) {
+	invHome(t)
+	text, _ := edKeyText(t)
+	p := startPTY(t, "credential", "key", "add", "k1")
+	p.answer("Esc stops: ", "\x1b[200~"+text+"more")
+	time.Sleep(300 * time.Millisecond)
+	start := time.Now()
+	p.master.WriteString("\x03")
+	if code := p.exit(); code != out.ExitError {
+		t.Errorf("exit %d; the screen:\n%s", code, p.shown())
+	}
+	if d := time.Since(start); d > 3*time.Second {
+		t.Errorf("stopped %s after Ctrl-C, want at once", d)
+	}
+	p.waitFor("Stopped (Ctrl-C)")
+	if s := p.shown(); !strings.Contains(s, "the paste had not ended") {
+		t.Errorf("the screen:\n%s", s)
+	}
+	if pastedKey(t, "k1") != "" {
+		t.Error("the key was kept after Ctrl-C")
+	}
+	checkLeft(t, p, "Ctrl-C before the end mark")
+}
+
 // A terminal without paste marks gives no end to wait for: komando drops
 // what comes for the quiet time (0.3 s) after the key, then ends; what
 // comes later is the shell's (the docs say so: paste the key alone there).

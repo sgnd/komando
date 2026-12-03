@@ -167,7 +167,8 @@ func TestKeyTextRestOnError(t *testing.T) {
 }
 
 // restDrop counts only text: the line end and the end mark of an ordinary
-// paste are none. Ctrl-C outside a paste stops; inside one it is text.
+// paste are none. Ctrl-C stops, also before the paste's end mark: that
+// wait is the one a person sees, and a paste holds no Ctrl-C.
 func TestRestDrop(t *testing.T) {
 	cases := []struct {
 		name         string
@@ -184,7 +185,7 @@ func TestRestDrop(t *testing.T) {
 		{"end mark still to come", true, []string{"\nls"}, 2, true, false},
 		{"Ctrl-C after the paste", true, []string{pasteEnd + "\x03"}, 0, false, true},
 		{"Ctrl-C, no marks", false, []string{"\x03"}, 0, false, true},
-		{"Ctrl-C inside a paste", true, []string{"\x03" + pasteEnd}, 1, false, false},
+		{"Ctrl-C before the end mark", true, []string{"\x03"}, 0, true, true},
 		{"another escape is text", false, []string{"\x1b[A"}, 3, false, false},
 		{"a second paste", false, []string{pasteStart + "x"}, 1, true, false},
 	}

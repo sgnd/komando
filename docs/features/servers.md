@@ -292,7 +292,9 @@ public part, never the private text.
   than the paste's last line break), one line says how many bytes, never
   what they were. komando turns the terminal's bracketed paste on (through
   stderr, where the question shows), so it knows where a paste ends: it
-  reads to that end. Ctrl-C while it does stops, and nothing is stored.
+  reads to that end. Ctrl-C while it does stops, and nothing is stored; if
+  the paste had not ended, a warning says that what still comes of it goes
+  to your shell.
 - That wait has limits: 5 seconds and 1 MiB after the key. A paste that goes
   on longer (a very slow link, a huge clipboard) is no longer thrown away:
   komando keeps the key, and a warning says that your shell runs each line
