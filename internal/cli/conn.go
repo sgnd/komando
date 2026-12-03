@@ -432,10 +432,14 @@ type connTestResult struct {
 	Check     string `json:"check,omitempty"`   // login (db, cache, registry) | tcp | file
 	Version   string `json:"version,omitempty"` // server version, when the login check reads it
 	LatencyMS int64  `json:"latency_ms,omitempty"`
-	// KeyExchange is the TLS key exchange of the login check (none
-	// without TLS, or for a kind komando only reaches)
+	// KeyExchange is the TLS key exchange of the login check: no TLS when
+	// the login or the data went without it; none for a kind komando only
+	// reaches (connKeyExchange)
 	KeyExchange *postquantum.KeyExchange `json:"key_exchange,omitempty"`
 	Error       *out.Error               `json:"error,omitempty"`
+	// kept: loginCheck read KeyExchange from the connection it kept
+	// (dbx.KeptKeyExchange), so the handshakes seen on the way do not count
+	kept bool
 }
 
 func testConn(cl *call, ctx context.Context, st *store.State, c *store.Conn) connTestResult {
@@ -477,8 +481,44 @@ func testConn(cl *call, ctx context.Context, st *store.State, c *store.Conn) con
 	if err := loginCheck(cl, ctx, st, c, a, &r); err != nil {
 		return fail(err)
 	}
-	r.OK, r.LatencyMS, r.KeyExchange = true, time.Since(t0).Milliseconds(), seen.Get()
+	r.OK, r.LatencyMS = true, time.Since(t0).Milliseconds()
+	if !r.kept {
+		r.KeyExchange = connKeyExchange(a.Target, r.Check, seen)
+	}
 	return r
+}
+
+// connKeyExchange is what `komando test` says about a conn's key
+// exchange when loginCheck kept no connection to read it from: no TLS when
+// the conn's own settings send the login and the data without it (the TLS
+// a token service used does not make that safer), otherwise the weakest
+// TLS handshake of the check. A kind komando only reaches says nothing.
+func connKeyExchange(t driver.Target, check string, seen *postquantum.Seen) *postquantum.KeyExchange {
+	if check != "login" {
+		return nil
+	}
+	if withoutTLS(t) {
+		return postquantum.NoTLS(t.Address)
+	}
+	return seen.Get()
+}
+
+// withoutTLS says whether a network conn's settings send its traffic
+// without TLS (doctor's plainConn explains each case). Postgres and MySQL
+// with tls=preferred can go either way: the kept connection says
+// (dbx.KeptKeyExchange).
+func withoutTLS(t driver.Target) bool {
+	switch {
+	case t.Kind.File:
+		return false
+	case t.Kind.Name == "postgres", t.Kind.Name == "snowflake":
+		return false
+	case t.Kind.Name == "mysql":
+		return t.CA == "" && (t.TLS == "" || strings.EqualFold(t.TLS, "false"))
+	case t.Kind.Name == "registry":
+		return t.TLS == "false"
+	}
+	return !t.Secure
 }
 
 // loginCheck logs in to db, cache, queue and registry conns with their stored
@@ -492,19 +532,8 @@ func loginCheck(cl *call, ctx context.Context, st *store.State, c *store.Conn, a
 		if a.Target.Kind.Name == "mongodb" {
 			return mongoLogin(cl, cctx, c, a, r)
 		}
-		db, err := dbx.Open(cctx, c.URL, a.Target, a.Password, a.Dial, true, "komando/"+actor(cl))
-		if err != nil {
-			return viaTimeout(c, err)
-		}
-		defer db.Close()
-		q := map[string]string{"postgres": "select version()", "mysql": "select version()", "sqlite": "select sqlite_version()",
-			"sqlserver":  "select concat('SQL Server ', serverproperty('ProductVersion'), ' ', serverproperty('Edition'))",
-			"oracle":     "select max(product) || ' ' || max(version_full) from product_component_version",
-			"clickhouse": "select concat('ClickHouse ', version())",
-			"snowflake":  "select 'Snowflake ' || current_version()",
-			"bigquery":   "select 'BigQuery'"}[a.Target.Kind.Name]
-		if q != "" {
-			_ = db.QueryRowContext(cctx, q).Scan(&r.Version)
+		if err := sqlLogin(cl, cctx, c, a, r); err != nil {
+			return err
 		}
 	case "cache":
 		rc, err := cachex.OpenStore(cctx, a.Target, a.Password, a.Dial, sshOpts(cl, st).ConnectTimeout)
@@ -541,6 +570,39 @@ func loginCheck(cl *call, ctx context.Context, st *store.State, c *store.Conn, a
 		return nil
 	}
 	r.Check = "login"
+	return nil
+}
+
+// sqlLogin logs in to a SQL database, reads its version and, on the
+// connection it kept, the key exchange where the driver can go on without
+// TLS (dbx.KeptKeyExchange).
+func sqlLogin(cl *call, ctx context.Context, c *store.Conn, a *access, r *connTestResult) error {
+	db, err := dbx.Open(ctx, c.URL, a.Target, a.Password, a.Dial, true, "komando/"+actor(cl))
+	if err != nil {
+		return viaTimeout(c, err)
+	}
+	defer db.Close()
+	conn, err := db.Conn(ctx)
+	if err != nil {
+		// as before, a version that cannot be read does not fail the
+		// check; but no connection was kept, so nothing is said about it
+		r.kept = true
+		return nil
+	}
+	defer conn.Close()
+	q := map[string]string{"postgres": "select version()", "mysql": "select version()", "sqlite": "select sqlite_version()",
+		"sqlserver":  "select concat('SQL Server ', serverproperty('ProductVersion'), ' ', serverproperty('Edition'))",
+		"oracle":     "select max(product) || ' ' || max(version_full) from product_component_version",
+		"clickhouse": "select concat('ClickHouse ', version())",
+		"snowflake":  "select 'Snowflake ' || current_version()",
+		"bigquery":   "select 'BigQuery'"}[a.Target.Kind.Name]
+	if q != "" {
+		_ = conn.QueryRowContext(ctx, q).Scan(&r.Version)
+	}
+	k, ok, err := dbx.KeptKeyExchange(ctx, conn, c.URL, a.Target)
+	if ok || err != nil {
+		r.KeyExchange, r.kept = k, true // an error: nothing known about the kept connection
+	}
 	return nil
 }
 

@@ -95,12 +95,18 @@ recording against them; they move when servers support a hybrid.
 `komando test` shows what was used: `key_exchange` in the `detail` of a
 server, database, cache, queue or registry (and in the facts of a server)
 names the SSH key exchange or the TLS group the server chose, as komando's
-SSH and TLS libraries finished the handshake. A conn without TLS shows
-none. When a check makes several connections (a registry's token
-service, the nodes of a Redis Cluster), the weakest one is shown, with the
-`server` it went to: a password that crossed it is only as safe as that
-connection. When the server chose a classical one, the hint says the
-server is the limit and what to change on it.
+SSH and TLS libraries finished the handshake, and for Postgres as the
+connection it kept: a TLS attempt that is refused, followed by a login
+without TLS, counts as no TLS. A conn whose login or data goes without TLS
+says so (`protocol` `none`), whatever else the check saw. When a check
+makes several connections (a registry's token service, the nodes of a
+Redis Cluster), the weakest one is shown, with the `server` it went to: a
+password that crossed it is only as safe as that connection. When the
+server chose a classical one, the hint says the server is the limit and
+what to change on it. `certificate_checked` false means komando did not
+check the server's certificate (`?tls=skip-verify`, `sslmode=require`): a
+post-quantum exchange then keeps a recording from being read later, but
+not a person in the middle, who would hold the key.
 
 | Where | What komando uses | Status |
 |---|---|---|

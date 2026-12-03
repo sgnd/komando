@@ -75,16 +75,25 @@ func TestTestShowsTLSKeyExchange(t *testing.T) {
 			if !ok || k["protocol"] != "tls" || k["name"] != c.want || k["post_quantum"] != c.pq {
 				t.Fatalf("key_exchange %v, want tls %s post_quantum %v", det["key_exchange"], c.want, c.pq)
 			}
-			if hint, _ := k["hint"].(string); c.pq != (hint == "") || !c.pq && !strings.Contains(hint, "OpenSSL 3.5") {
-				t.Errorf("hint %q", hint)
+			// ?tls=skip-verify: the certificate is not checked, which the
+			// field and, for a post-quantum exchange, the hint say
+			if k["certificate_checked"] != false {
+				t.Errorf("certificate_checked %v, want false under ?tls=skip-verify", k["certificate_checked"])
+			}
+			want := "OpenSSL 3.5"
+			if c.pq {
+				want = "person in the middle"
+			}
+			if hint, _ := k["hint"].(string); !strings.Contains(hint, want) {
+				t.Errorf("hint %q, want one with %q", hint, want)
 			}
 		})
 	}
 }
 
-// A conn without TLS has no key exchange to show, even when what the
-// server sends looks like a post-quantum ServerHello.
-func TestTestPlaintextHasNoKeyExchange(t *testing.T) {
+// A conn without TLS says so, even when what the server sends looks like
+// a post-quantum ServerHello, and the text names it.
+func TestTestPlaintextSaysNoTLS(t *testing.T) {
 	invHome(t)
 	forged := []byte{0x16, 0x03, 0x03, 0x00, 0x56, 0x02, 0x00, 0x00, 0x52, 0x03, 0x03}
 	forged = append(forged, make([]byte, 32)...)
@@ -96,8 +105,14 @@ func TestTestPlaintextHasNoKeyExchange(t *testing.T) {
 	mustRun(t, "registry", "oci", "add", "plain", "registry://"+strings.TrimPrefix(srv.URL, "http://")+"?tls=false")
 	res := mustRun(t, "test", "plain")["results"].([]any)[0].(map[string]any)
 	det, _ := res["detail"].(map[string]any)
-	if k, ok := det["key_exchange"]; ok {
-		t.Fatalf("a conn without TLS shows key_exchange %v", k)
+	addr := strings.TrimPrefix(srv.URL, "http://")
+	if k, _ := det["key_exchange"].(map[string]any); k["protocol"] != "none" || k["post_quantum"] != false || k["server"] != addr {
+		t.Fatalf("key_exchange %v, want no TLS to %s", det["key_exchange"], addr)
+	}
+	t.Setenv("KOMANDO_OUTPUT", "text")
+	got := captureOutput(t, func() error { return runRoot(t, "test", "plain") })
+	if !strings.Contains(got, "plain: the connection to "+addr+" has no TLS") || !strings.Contains(got, "without TLS") {
+		t.Errorf("the text does not say the conn has no TLS:\n%s", got)
 	}
 }
 

@@ -212,8 +212,8 @@ func (d testData) Text() string {
 		}
 		if r.OK {
 			rows = append(rows, []string{r.Host, r.Kind, "ok", fmt.Sprintf("%dms", r.LatencyMS), user, sudo, note})
-			if kex != nil && !kex.PostQuantum {
-				hints = append(hints, r.Host+": key exchange "+kex.Name+" is not post-quantum", "  Hint: "+kex.Hint)
+			if line := kexLine(r.Host, kex); line != "" {
+				hints = append(hints, line, "  Hint: "+kex.Hint)
 			}
 			continue
 		}
@@ -228,6 +228,22 @@ func (d testData) Text() string {
 		sb.WriteString(h + "\n")
 	}
 	return sb.String()
+}
+
+// kexLine is the line under the `komando test` table for a key exchange
+// a person should know about, or "".
+func kexLine(host string, k *postquantum.KeyExchange) string {
+	switch {
+	case k == nil:
+		return ""
+	case k.Protocol == postquantum.None:
+		return host + ": the connection to " + k.Server + " has no TLS"
+	case !k.PostQuantum:
+		return host + ": key exchange " + k.Name + " is not post-quantum"
+	case k.CertificateChecked != nil && !*k.CertificateChecked:
+		return host + ": key exchange " + k.Name + " is post-quantum, but the server's certificate was not checked"
+	}
+	return ""
 }
 
 // fixTestError gives errors from the connection layer the exit code and

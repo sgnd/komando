@@ -23,12 +23,13 @@ var tlsPostQuantum = map[tls.CurveID]bool{
 	tls.X25519MLKEM768: true, tls.SecP256r1MLKEM768: true, tls.SecP384r1MLKEM1024: true, tls.MLKEM1024: true,
 }
 
-// FromTLS is the key exchange of a finished TLS handshake, from the state
-// Go's TLS stack keeps of it (ConnectionState.CurveID, set before
-// VerifyConnection runs). TLS 1.2 and older have no post-quantum group.
-// nil: the state names no key exchange (a TLS 1.3 resumption without one).
-func FromTLS(cs tls.ConnectionState) *KeyExchange {
-	k := &KeyExchange{Protocol: TLS, Server: cs.ServerName}
+// FromTLS is the key exchange of a TLS handshake, from the state Go's TLS
+// stack keeps of it (ConnectionState.CurveID, set before VerifyConnection
+// runs); checked says whether the client checked the server's certificate.
+// TLS 1.2 and older have no post-quantum group. nil: the state names no
+// key exchange (a TLS 1.3 resumption without one).
+func FromTLS(cs tls.ConnectionState, checked bool) *KeyExchange {
+	k := &KeyExchange{Protocol: TLS, Server: cs.ServerName, CertificateChecked: &checked}
 	name := tlsNames[cs.CurveID]
 	if name == "" && cs.CurveID != 0 {
 		name = cs.CurveID.String()
@@ -50,12 +51,27 @@ func FromTLS(cs tls.ConnectionState) *KeyExchange {
 		return nil
 	}
 	k.Name, k.PostQuantum = name, tlsPostQuantum[cs.CurveID]
-	if !k.PostQuantum {
+	switch {
+	case !k.PostQuantum:
 		k.Hint = "the server chose " + name + " although komando offered X25519MLKEM768 first: " +
 			"its TLS library is the limit; OpenSSL 3.5 or later offers it by default, older ones need an upgrade " +
 			"(or a proxy in front that has it)"
+	case !checked:
+		k.Hint = uncheckedHint
 	}
 	return k
+}
+
+// uncheckedHint is the next step for a post-quantum exchange whose
+// server certificate komando did not check.
+const uncheckedHint = "the server's certificate was not checked: the post-quantum exchange keeps a recording " +
+	"from being read later, but not a person in the middle, who would hold the key; make the conn check it " +
+	"(its CA with ?ca=, or the URL's own setting that checks the certificate)"
+
+// Checked says whether c checks the server's certificate: Go's own check,
+// or a check of the config's own (pgx's verify-ca, go-mssqldb's name check).
+func Checked(c *tls.Config) bool {
+	return c != nil && (!c.InsecureSkipVerify || c.VerifyPeerCertificate != nil || c.VerifyConnection != nil)
 }
 
 // Watch returns a copy of c that reports each handshake it completes to
@@ -69,14 +85,14 @@ func Watch(ctx context.Context, c *tls.Config) *tls.Config {
 		return c
 	}
 	w := c.Clone()
-	verify := c.VerifyConnection
+	verify, checked := c.VerifyConnection, Checked(c)
 	w.VerifyConnection = func(cs tls.ConnectionState) error {
 		if verify != nil {
 			if err := verify(cs); err != nil {
 				return err
 			}
 		}
-		s.Add(FromTLS(cs))
+		s.Add(FromTLS(cs, checked))
 		return nil
 	}
 	return w

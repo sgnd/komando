@@ -14,6 +14,7 @@ import (
 	"math/big"
 	"net"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -46,6 +47,10 @@ func tlsServerAfter(t *testing.T, cfg *tls.Config, greeting []byte) string {
 		t.Fatal(err)
 	}
 	cfg.Certificates = []tls.Certificate{{Certificate: [][]byte{der}, PrivateKey: key}}
+	leaf, err := x509.ParseCertificate(der)
+	if err != nil {
+		t.Fatal(err)
+	}
 	ln, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
@@ -65,7 +70,20 @@ func tlsServerAfter(t *testing.T, cfg *tls.Config, greeting []byte) string {
 			}()
 		}
 	}()
+	pool := x509.NewCertPool()
+	pool.AddCert(leaf)
+	testRoots.Store(ln.Addr().String(), pool)
 	return ln.Addr().String()
+}
+
+// testRoots holds each test server's certificate, by address, so a client
+// can check it.
+var testRoots sync.Map
+
+// checkedConfig is a client config that checks the test server at addr.
+func checkedConfig(addr string) *tls.Config {
+	pool, _ := testRoots.Load(addr)
+	return &tls.Config{MinVersion: tls.VersionTLS12, ServerName: "localhost", RootCAs: pool.(*x509.CertPool)}
 }
 
 // dialTLS makes one handshake, after the server's greeting (a protocol's
@@ -90,7 +108,7 @@ func dialTLSAfter(t *testing.T, addr string, n int) *KeyExchange {
 	if _, err := io.ReadFull(nc, greeting); err != nil {
 		t.Fatal(err)
 	}
-	c := tls.Client(nc, Watch(ctx, &tls.Config{MinVersion: tls.VersionTLS12, InsecureSkipVerify: true})) // #nosec G402 -- a test server's own certificate
+	c := tls.Client(nc, Watch(ctx, checkedConfig(addr)))
 	if err := c.Handshake(); err != nil {
 		t.Fatal(err)
 	}
@@ -181,31 +199,67 @@ func TestTLSKeyExchangeNamesTheServer(t *testing.T) {
 // A TLS 1.3 state without a group (a resumption without a key exchange)
 // says nothing rather than guess.
 func TestFromTLSWithoutAGroup(t *testing.T) {
-	if k := FromTLS(tls.ConnectionState{Version: tls.VersionTLS13}); k != nil {
+	if k := FromTLS(tls.ConnectionState{Version: tls.VersionTLS13}, true); k != nil {
 		t.Errorf("got %+v", k)
 	}
 }
 
-// forgedHello is a TLS 1.3 ServerHello record that names X25519MLKEM768,
-// as anyone on a plaintext path could put it in front of a handshake.
-func forgedHello() []byte {
-	ext := []byte{0x00, 0x2b, 0x00, 0x02, 0x03, 0x04, // supported_versions: TLS 1.3
-		0x00, 0x33, 0x00, 0x04, 0x11, 0xec, 0x00, 0x00} // key_share: X25519MLKEM768
-	body := append([]byte{0x03, 0x03}, make([]byte, 32)...)
-	body = append(body, 0x00, 0x13, 0x01, 0x00, 0x00, byte(len(ext)))
-	body = append(body, ext...)
-	hs := append([]byte{0x02, 0x00, 0x00, byte(len(body))}, body...)
-	return append([]byte{0x16, 0x03, 0x03, 0x00, byte(len(hs))}, hs...)
+// A post-quantum exchange whose certificate was not checked says so, and
+// what to do; one that was checked says nothing more.
+func TestTLSCertificateChecked(t *testing.T) {
+	addr := tlsServerAfter(t, &tls.Config{}, nil)
+	for _, c := range []struct {
+		name    string
+		cfg     *tls.Config
+		checked bool
+	}{
+		{"checked", checkedConfig(addr), true},
+		{"not checked", &tls.Config{MinVersion: tls.VersionTLS12, InsecureSkipVerify: true}, false}, // #nosec G402 -- the case under test
+		{"checked by the config's own check", &tls.Config{MinVersion: tls.VersionTLS12, InsecureSkipVerify: true, // #nosec G402 -- checked below, like pgx's verify-ca
+			VerifyPeerCertificate: func([][]byte, [][]*x509.Certificate) error { return nil }}, true},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			ctx, seen := WithSeen(context.Background())
+			conn, err := tls.Dial("tcp", addr, Watch(ctx, c.cfg))
+			if err != nil {
+				t.Fatal(err)
+			}
+			conn.Close()
+			k := seen.Get()
+			if k == nil || !k.PostQuantum || k.CertificateChecked == nil || *k.CertificateChecked != c.checked {
+				t.Fatalf("got %+v, want post-quantum with certificate_checked %v", k, c.checked)
+			}
+			if c.checked != (k.Hint == "") || !c.checked && !strings.Contains(k.Hint, "person in the middle") {
+				t.Errorf("hint %q", k.Hint)
+			}
+		})
+	}
 }
 
-// Bytes before the handshake that look like a post-quantum ServerHello do
-// not count: the handshake that follows is classical, and that is what
-// komando says.
-func TestForgedHelloBeforeTLS(t *testing.T) {
-	greeting := append([]byte("S"), forgedHello()...)
-	k := dialTLSAfter(t, tlsServerAfter(t, &tls.Config{CurvePreferences: []tls.CurveID{tls.X25519}}, greeting), len(greeting))
-	if k == nil || k.PostQuantum || k.Name != "x25519" {
-		t.Fatalf("got %+v, want the classical x25519 of the real handshake", k)
+// Seen keeps the weakest: no TLS, then classical, then post-quantum with
+// an unchecked certificate, then post-quantum.
+func TestSeenOrder(t *testing.T) {
+	yes, no := true, false
+	pq := &KeyExchange{Protocol: TLS, Name: "X25519MLKEM768", PostQuantum: true, CertificateChecked: &yes}
+	unchecked := &KeyExchange{Protocol: TLS, Name: "X25519MLKEM768", PostQuantum: true, CertificateChecked: &no}
+	classical := &KeyExchange{Protocol: TLS, Name: "x25519", CertificateChecked: &yes}
+	for _, order := range [][]*KeyExchange{{pq, unchecked, classical, NoTLS("db:5432")}, {NoTLS("db:5432"), classical, unchecked, pq}} {
+		var s Seen
+		for i, k := range order {
+			s.Add(k)
+			if i == 1 && s.Get().Name != order[0].Name && order[0].Protocol == None {
+				t.Fatalf("no TLS was replaced by %+v", s.Get())
+			}
+		}
+		if k := s.Get(); k.Protocol != None || k.PostQuantum {
+			t.Errorf("kept %+v, want no TLS", k)
+		}
+	}
+	var s Seen
+	s.Add(pq)
+	s.Add(unchecked)
+	if k := s.Get(); *k.CertificateChecked {
+		t.Errorf("kept %+v, want the unchecked one", k)
 	}
 }
 

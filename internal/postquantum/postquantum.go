@@ -18,19 +18,34 @@ import (
 	"golang.org/x/crypto/ssh"
 )
 
-// The protocols a KeyExchange names.
+// The protocols a KeyExchange names. None: the connection had no TLS.
 const (
-	SSH = "ssh"
-	TLS = "tls"
+	SSH  = "ssh"
+	TLS  = "tls"
+	None = "none"
 )
 
 // KeyExchange is the key exchange a connection used.
 type KeyExchange struct {
-	Protocol    string `json:"protocol"`         // ssh or tls
-	Name        string `json:"name"`             // mlkem768x25519-sha256, X25519MLKEM768, x25519, ...
-	PostQuantum bool   `json:"post_quantum"`     // a hybrid with ML-KEM
-	Hint        string `json:"hint,omitempty"`   // not post-quantum: what to change on the server
-	Server      string `json:"server,omitempty"` // TLS: the name the client asked for (the target, or a token service it was sent on to)
+	Protocol    string `json:"protocol"`       // ssh, tls or none
+	Name        string `json:"name"`           // mlkem768x25519-sha256, X25519MLKEM768, x25519, no TLS, ...
+	PostQuantum bool   `json:"post_quantum"`   // ML-KEM, alone or in a hybrid
+	Hint        string `json:"hint,omitempty"` // what to change: on the server, or on the conn
+	// CertificateChecked (TLS) says whether komando checked the server's
+	// certificate. Without the check a post-quantum exchange still keeps a
+	// recording from being read later, but not a person in the middle, who
+	// would hold the key.
+	CertificateChecked *bool  `json:"certificate_checked,omitempty"`
+	Server             string `json:"server,omitempty"` // TLS and none: the server the connection went to (the target, or a token service)
+}
+
+// NoTLS is the answer for a connection to server that carried the login
+// or the data without TLS: whatever else the check saw, it is not
+// post-quantum.
+func NoTLS(server string) *KeyExchange {
+	return &KeyExchange{Protocol: None, Name: "no TLS", Server: server,
+		Hint: "the login and the data cross the network without TLS, so nothing protects them now or later: " +
+			"turn TLS on for this conn and on the server (`komando doctor` names the setting)"}
 }
 
 // sshHybrid are the SSH key exchanges komando counts as post-quantum: the
@@ -74,17 +89,32 @@ type Seen struct {
 	kex *KeyExchange
 }
 
-// Add keeps k unless a classical exchange is already kept.
+// Add keeps k when it is weaker than the one kept (see strength).
 func (s *Seen) Add(k *KeyExchange) {
 	if s == nil || k == nil {
 		return
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if s.kex == nil || s.kex.PostQuantum && !k.PostQuantum {
+	if s.kex == nil || strength(k) < strength(s.kex) {
 		c := *k
 		s.kex = &c
 	}
+}
+
+// strength orders key exchanges from the weakest: none (no TLS), then
+// classical, then post-quantum with an unchecked certificate, then
+// post-quantum.
+func strength(k *KeyExchange) int {
+	switch {
+	case k.Protocol == None:
+		return 0
+	case !k.PostQuantum:
+		return 1
+	case k.CertificateChecked != nil && !*k.CertificateChecked:
+		return 2
+	}
+	return 3
 }
 
 // Get is the kept key exchange, or nil.
