@@ -28,6 +28,7 @@ import (
 	"github.com/sgnd/komando/internal/driver"
 	"github.com/sgnd/komando/internal/gcpadc"
 	"github.com/sgnd/komando/internal/out"
+	"github.com/sgnd/komando/internal/postquantum"
 	"github.com/sgnd/komando/internal/queuex"
 )
 
@@ -67,7 +68,7 @@ func Open(ctx context.Context, t driver.Target, key string, dial queuex.DialFunc
 	if dial == nil {
 		dial = (&net.Dialer{Timeout: timeout}).DialContext
 	}
-	tr := &http.Transport{DialContext: dial, TLSHandshakeTimeout: timeout, MaxIdleConnsPerHost: 8, IdleConnTimeout: 30 * time.Second, TLSClientConfig: testTLS}
+	tr := &http.Transport{DialContext: dial, TLSHandshakeTimeout: timeout, MaxIdleConnsPerHost: 8, IdleConnTimeout: 30 * time.Second, TLSClientConfig: postquantum.WatchHTTP(ctx, testTLS)}
 	plain := &http.Client{Transport: tr, Timeout: timeout, CheckRedirect: func(*http.Request, []*http.Request) error {
 		return fmt.Errorf("pub/sub answered with a redirect, which komando does not follow with your login")
 	}}

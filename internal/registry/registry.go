@@ -19,6 +19,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/sgnd/komando/internal/postquantum"
 	"github.com/sgnd/komando/internal/transport"
 )
 
@@ -58,8 +59,9 @@ func CAPool(pem []byte) (*x509.CertPool, error) {
 // New makes a client. host is host[:port]. dial may be nil; it gets the
 // host name, not an address, so a --via server resolves the name itself
 // (its /etc/hosts applies), while the certificate check and the Host
-// header keep using the name.
-func New(host string, t TLS, user, password string, dial func(ctx context.Context, network, addr string) (net.Conn, error)) *Client {
+// header keep using the name. ctx carries `komando test`'s report of each
+// TLS handshake (postquantum.Watch), if any; the client does not keep it.
+func New(ctx context.Context, host string, t TLS, user, password string, dial func(ctx context.Context, network, addr string) (net.Conn, error)) *Client {
 	scheme := "https"
 	if t.Plain {
 		scheme = "http"
@@ -68,7 +70,7 @@ func New(host string, t TLS, user, password string, dial func(ctx context.Contex
 		host = "registry-1.docker.io"
 	}
 	tr := &http.Transport{TLSHandshakeTimeout: 15 * time.Second, ForceAttemptHTTP2: true,
-		TLSClientConfig: &tls.Config{MinVersion: tls.VersionTLS12, RootCAs: t.RootCAs, InsecureSkipVerify: t.SkipVerify}}
+		TLSClientConfig: postquantum.Watch(ctx, &tls.Config{MinVersion: tls.VersionTLS12, RootCAs: t.RootCAs, InsecureSkipVerify: t.SkipVerify})}
 	if dial != nil {
 		tr.DialContext = dial // the --via path is the way out
 	} else {

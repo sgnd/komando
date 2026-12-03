@@ -82,6 +82,25 @@ func TestTestShowsTLSKeyExchange(t *testing.T) {
 	}
 }
 
+// A conn without TLS has no key exchange to show, even when what the
+// server sends looks like a post-quantum ServerHello.
+func TestTestPlaintextHasNoKeyExchange(t *testing.T) {
+	invHome(t)
+	forged := []byte{0x16, 0x03, 0x03, 0x00, 0x56, 0x02, 0x00, 0x00, 0x52, 0x03, 0x03}
+	forged = append(forged, make([]byte, 32)...)
+	forged = append(forged, 0x00, 0x13, 0x01, 0x00, 0x00, 0x0e,
+		0x00, 0x2b, 0x00, 0x02, 0x03, 0x04, 0x00, 0x33, 0x00, 0x04, 0x11, 0xec, 0x00, 0x00)
+	forged[4], forged[8] = byte(len(forged)-5), byte(len(forged)-9)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write(forged) }))
+	t.Cleanup(srv.Close)
+	mustRun(t, "registry", "oci", "add", "plain", "registry://"+strings.TrimPrefix(srv.URL, "http://")+"?tls=false")
+	res := mustRun(t, "test", "plain")["results"].([]any)[0].(map[string]any)
+	det, _ := res["detail"].(map[string]any)
+	if k, ok := det["key_exchange"]; ok {
+		t.Fatalf("a conn without TLS shows key_exchange %v", k)
+	}
+}
+
 func wantKeyExchange(t *testing.T, where string, v any, name string, pq bool) {
 	t.Helper()
 	k, ok := v.(map[string]any)

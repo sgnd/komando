@@ -15,6 +15,7 @@ import (
 
 	"github.com/sgnd/komando/internal/driver"
 	"github.com/sgnd/komando/internal/out"
+	"github.com/sgnd/komando/internal/postquantum"
 )
 
 // SQL Server (go-mssqldb, pure Go). It has no read-only transaction:
@@ -84,10 +85,15 @@ func sqlserverConfig(rawURL string, t driver.Target, password, appName string) (
 	return cfg, nil
 }
 
-func openSQLServer(rawURL string, t driver.Target, password string, dial DialFunc, appName string, _ bool) (*sql.DB, error) {
+func openSQLServer(ctx context.Context, rawURL string, t driver.Target, password string, dial DialFunc, appName string, _ bool) (*sql.DB, error) {
 	cfg, err := sqlserverConfig(rawURL, t, password, appName)
 	if err != nil {
 		return nil, err
+	}
+	// only a connection encrypted throughout reports its handshake: without
+	// encrypt=true the driver encrypts the login alone
+	if cfg.Encryption == msdsn.EncryptionRequired || cfg.Encryption == msdsn.EncryptionStrict {
+		cfg.TLSConfig = postquantum.Watch(ctx, cfg.TLSConfig)
 	}
 	conn := mssql.NewConnectorConfig(cfg)
 	if dial != nil {

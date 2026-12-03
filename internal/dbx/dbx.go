@@ -30,6 +30,7 @@ import (
 
 	"github.com/sgnd/komando/internal/driver"
 	"github.com/sgnd/komando/internal/out"
+	"github.com/sgnd/komando/internal/postquantum"
 )
 
 // The MySQL driver logs a dropped connection to stderr itself ("[mysql]
@@ -61,6 +62,7 @@ func Open(ctx context.Context, rawURL string, t driver.Target, password string, 
 		if pool != nil {
 			pinCA(cfg, pool)
 		}
+		watchPostgres(ctx, cfg)
 		if password != "" {
 			cfg.Password = password
 		}
@@ -99,7 +101,7 @@ func Open(ctx context.Context, rawURL string, t driver.Target, password string, 
 		}
 	case "mysql":
 		var err error
-		if db, err = openMySQL(rawURL, t, password, dial); err != nil {
+		if db, err = openMySQL(ctx, rawURL, t, password, dial); err != nil {
 			return nil, err
 		}
 	case "sqlite":
@@ -118,7 +120,7 @@ func Open(ctx context.Context, rawURL string, t driver.Target, password string, 
 		}
 	case "sqlserver", "oracle", "clickhouse", "snowflake", "bigquery":
 		var err error
-		if db, err = openers[t.Kind.Name](rawURL, t, password, dial, appName, readOnly); err != nil {
+		if db, err = openers[t.Kind.Name](ctx, rawURL, t, password, dial, appName, readOnly); err != nil {
 			return nil, err
 		}
 	case "mongodb":
@@ -691,6 +693,16 @@ func queryErr(kind string, ctx context.Context, err error) error {
 		return writeRequired("statement")
 	}
 	return out.Errf(out.ExitRemote, "DB_ERROR", "fix the SQL; read the table's columns from the catalog with `komando database KIND query NAME`", "%s", msg)
+}
+
+// watchPostgres reports the TLS handshake of each attempt (`komando
+// test`, postquantum.Watch); an attempt without TLS (sslmode=prefer
+// falling back, disable) reports nothing.
+func watchPostgres(ctx context.Context, cfg *pgx.ConnConfig) {
+	cfg.TLSConfig = postquantum.Watch(ctx, cfg.TLSConfig)
+	for _, fb := range cfg.Fallbacks {
+		fb.TLSConfig = postquantum.Watch(ctx, fb.TLSConfig)
+	}
 }
 
 // pinCA makes every TLS attempt check the server's certificate against

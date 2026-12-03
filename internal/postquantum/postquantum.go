@@ -7,8 +7,8 @@
 // KeyExchange is the answer `komando test` and the facts of a server give:
 // the exchange the server chose, whether it is post-quantum, and, when it
 // is not, what to change on the server. Seen collects the key exchanges of
-// one call: Sniff wraps a dialer so the TLS handshake of each connection it
-// makes under that context lands there, whichever library speaks TLS on it.
+// one call: Watch hooks a TLS config so each handshake Go's TLS stack
+// completes with it under that context lands there.
 package postquantum
 
 import (
@@ -26,10 +26,11 @@ const (
 
 // KeyExchange is the key exchange a connection used.
 type KeyExchange struct {
-	Protocol    string `json:"protocol"`       // ssh or tls
-	Name        string `json:"name"`           // mlkem768x25519-sha256, X25519MLKEM768, x25519, ...
-	PostQuantum bool   `json:"post_quantum"`   // a hybrid with ML-KEM
-	Hint        string `json:"hint,omitempty"` // not post-quantum: what to change on the server
+	Protocol    string `json:"protocol"`         // ssh or tls
+	Name        string `json:"name"`             // mlkem768x25519-sha256, X25519MLKEM768, x25519, ...
+	PostQuantum bool   `json:"post_quantum"`     // a hybrid with ML-KEM
+	Hint        string `json:"hint,omitempty"`   // not post-quantum: what to change on the server
+	Server      string `json:"server,omitempty"` // TLS: the name the client asked for (the target, or a token service it was sent on to)
 }
 
 // sshHybrid are the SSH key exchanges komando counts as post-quantum: the
@@ -64,8 +65,10 @@ func OfSSH(c ssh.Conn) *KeyExchange {
 }
 
 // Seen collects the key exchanges of one call. The weakest one stays: a
-// target that answers one connection with a hybrid and the next with a
-// classical exchange shows the classical one. Safe for several goroutines.
+// check whose connections are all post-quantum but one (a registry's
+// token service, one node of a cluster) shows that one, with its server
+// name, since a password that crossed it is only as safe as it is. Safe
+// for several goroutines.
 type Seen struct {
 	mu  sync.Mutex
 	kex *KeyExchange
@@ -100,8 +103,8 @@ func (s *Seen) Get() *KeyExchange {
 
 type seenKey struct{}
 
-// WithSeen returns a context whose connections (made with a dialer passed
-// to Sniff) keep their TLS key exchange in the returned Seen.
+// WithSeen returns a context whose TLS handshakes (made with a config
+// passed to Watch) keep their key exchange in the returned Seen.
 func WithSeen(ctx context.Context) (context.Context, *Seen) {
 	s := &Seen{}
 	return context.WithValue(ctx, seenKey{}, s), s

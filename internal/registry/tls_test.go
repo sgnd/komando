@@ -41,22 +41,22 @@ func TestTLSOptions(t *testing.T) {
 	}
 	ctx := context.Background()
 
-	err = New("example.com", TLS{}, "", "", dial).Ping(ctx)
+	err = New(context.Background(), "example.com", TLS{}, "", "", dial).Ping(ctx)
 	var unknown x509.UnknownAuthorityError
 	if !errors.As(err, &unknown) {
 		t.Fatalf("default: %v, want an unknown authority error", err)
 	}
-	if err := New("example.com", TLS{RootCAs: pool}, "", "", dial).Ping(ctx); err != nil {
+	if err := New(context.Background(), "example.com", TLS{RootCAs: pool}, "", "", dial).Ping(ctx); err != nil {
 		t.Fatalf("with the CA: %v", err)
 	}
 	if dialed != "example.com:443" || sni != "example.com" || hostHeader != "example.com" {
 		t.Errorf("dialed %q, SNI %q, Host %q; want the name example.com", dialed, sni, hostHeader)
 	}
-	if err := New("example.com", TLS{SkipVerify: true}, "", "", dial).Ping(ctx); err != nil {
+	if err := New(context.Background(), "example.com", TLS{SkipVerify: true}, "", "", dial).Ping(ctx); err != nil {
 		t.Fatalf("skip-verify: %v", err)
 	}
 	// the CA is only good for the names on the certificate
-	err = New("registry.other.test", TLS{RootCAs: pool}, "", "", dial).Ping(ctx)
+	err = New(context.Background(), "registry.other.test", TLS{RootCAs: pool}, "", "", dial).Ping(ctx)
 	var wrong x509.HostnameError
 	if !errors.As(err, &wrong) {
 		t.Errorf("another name: %v, want a host name error", err)
@@ -100,13 +100,13 @@ func TestLeafPinnedAsCA(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := New("registry.example.test", TLS{}, "", "", dial).Ping(ctx); err == nil {
+	if err := New(context.Background(), "registry.example.test", TLS{}, "", "", dial).Ping(ctx); err == nil {
 		t.Fatal("default: accepted a certificate from an unknown CA")
 	}
-	if err := New("registry.example.test", TLS{RootCAs: pool}, "", "", dial).Ping(ctx); err != nil {
+	if err := New(context.Background(), "registry.example.test", TLS{RootCAs: pool}, "", "", dial).Ping(ctx); err != nil {
 		t.Fatalf("leaf pinned as ca=: %v", err)
 	}
-	if err := New("other.example.test", TLS{RootCAs: pool}, "", "", dial).Ping(ctx); err == nil {
+	if err := New(context.Background(), "other.example.test", TLS{RootCAs: pool}, "", "", dial).Ping(ctx); err == nil {
 		t.Error("leaf pinned as ca=: accepted another name")
 	}
 	// another leaf from the same CA is not trusted: only the pinned one is
@@ -114,7 +114,7 @@ func TestLeafPinnedAsCA(t *testing.T) {
 		NotBefore: time.Now().Add(-time.Hour), NotAfter: time.Now().Add(time.Hour), DNSNames: []string{"registry.example.test"},
 		ExtKeyUsage: []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth}}, caCert, &leafKey.PublicKey, caKey)
 	srv.TLS.Certificates[0].Certificate = [][]byte{otherDER}
-	if err := New("registry.example.test", TLS{RootCAs: pool}, "", "", dial).Ping(ctx); err == nil {
+	if err := New(context.Background(), "registry.example.test", TLS{RootCAs: pool}, "", "", dial).Ping(ctx); err == nil {
 		t.Error("leaf pinned as ca=: accepted a different leaf")
 	}
 }

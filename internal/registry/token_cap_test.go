@@ -23,7 +23,7 @@ func TestTokenReplyIsCapped(t *testing.T) {
 		fmt.Fprint(w, `"}`)
 	}))
 	defer srv.Close()
-	c := New(strings.TrimPrefix(srv.URL, "http://"), TLS{Plain: true}, "", "", nil)
+	c := New(context.Background(), strings.TrimPrefix(srv.URL, "http://"), TLS{Plain: true}, "", "", nil)
 	tok, err := c.token(context.Background(), `bearer realm="`+srv.URL+`/token",service="r"`, "")
 	if err == nil {
 		t.Errorf("a %d-byte token was accepted", len(tok))

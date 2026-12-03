@@ -15,6 +15,7 @@ import (
 	amqp "github.com/rabbitmq/amqp091-go"
 
 	"github.com/sgnd/komando/internal/driver"
+	"github.com/sgnd/komando/internal/postquantum"
 	"github.com/sgnd/komando/internal/queuex"
 )
 
@@ -55,7 +56,7 @@ func Open(ctx context.Context, t driver.Target, password string, dial queuex.Dia
 			return nil, err
 		}
 		host, _, _ := net.SplitHostPort(t.Address)
-		r.tls = &tls.Config{MinVersion: tls.VersionTLS12, RootCAs: pool, ServerName: host, InsecureSkipVerify: t.TLS == "skip-verify"} // #nosec G402 -- only with ?tls=skip-verify, which doctor flags
+		r.tls = postquantum.Watch(ctx, &tls.Config{MinVersion: tls.VersionTLS12, RootCAs: pool, ServerName: host, InsecureSkipVerify: t.TLS == "skip-verify"}) // #nosec G402 -- only with ?tls=skip-verify, which doctor flags
 	}
 	conn, err := r.open(ctx, clientID)
 	if err != nil {

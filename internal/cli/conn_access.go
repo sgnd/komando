@@ -5,17 +5,12 @@ import (
 	"errors"
 	"io"
 	"net"
-	"net/http"
-	"net/url"
-	"time"
 
 	"github.com/sgnd/komando/internal/driver"
 	"github.com/sgnd/komando/internal/netx"
 	"github.com/sgnd/komando/internal/out"
-	"github.com/sgnd/komando/internal/postquantum"
 	"github.com/sgnd/komando/internal/sshx"
 	"github.com/sgnd/komando/internal/store"
-	"github.com/sgnd/komando/internal/transport"
 	"github.com/sgnd/komando/internal/vault"
 )
 
@@ -54,11 +49,8 @@ func openAccess(cl *call, ctx context.Context, st *store.State, c *store.Conn) (
 	}
 	a := &access{Target: t, Password: password}
 	// ?resolve=IP: connections to the URL's address go to that IP, from the
-	// end of the --via path set up below; under `komando test` each
-	// connection also reports its TLS key exchange
-	defer func() {
-		a.Dial = sniffDial(ctx, pinDial(a.Dial, t.Address, t.Resolve), t, sshOpts(cl, st).ConnectTimeout)
-	}()
+	// end of the --via path set up below
+	defer func() { a.Dial = pinDial(a.Dial, t.Address, t.Resolve) }()
 	if c.Via == "" {
 		a.Dial = gateDialFor(cl, sshOpts(cl, st).ConnectTimeout)
 		return a, nil
@@ -88,25 +80,6 @@ func openAccess(cl *call, ctx context.Context, st *store.State, c *store.Conn) (
 		return sshx.WithDeadlines(c), nil
 	}
 	return a, nil
-}
-
-// sniffDial is dial wrapped so each connection reports its TLS key
-// exchange to the call's postquantum.Seen (`komando test`). A nil dial
-// (this computer, the client library's own dialer) becomes a plain one,
-// except when the company proxy would carry the connection: a client sends
-// its requests through that proxy only with its own dialer, so the key
-// exchange stays unknown there.
-func sniffDial(ctx context.Context, dial netx.Dialer, t driver.Target, timeout time.Duration) netx.Dialer {
-	if !postquantum.Collecting(ctx) {
-		return dial
-	}
-	if dial == nil {
-		if p, err := transport.Proxy()(&http.Request{URL: &url.URL{Scheme: "https", Host: t.Address}}); err != nil || p != nil {
-			return nil
-		}
-		dial = (&net.Dialer{Timeout: timeout}).DialContext
-	}
-	return postquantum.Sniff(ctx, dial)
 }
 
 // resolvePassword is c's password: from the vault, or typed by a person
