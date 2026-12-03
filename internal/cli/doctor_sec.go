@@ -96,6 +96,7 @@ func securityChecks(cl *call, st *store.State) []securityCheck {
 		backupsCheck(cl, add)
 	}
 	vaultKeyChecks(add)
+	vaultPassAgentCheck(cl, add)
 	hostCAChecks(cl, st, add)
 
 	if st.Settings.Audit {
@@ -185,6 +186,14 @@ func oldCopyCheck(add func(name string, ok, warn bool, detail string, fix ...str
 		add("old_copy", false, false, fmt.Sprintf("%s is an older copy (change %d) than the keychain remembers (change %d). If you restored it on purpose, run `komando doctor --accept-old-copy`", store.StoreFile, have, kept))
 	default:
 		add("old_copy", true, false, "an old copy put back would be noticed (the keychain remembers change "+strconv.FormatUint(kept, 10)+")")
+	}
+}
+
+// vaultPassAgentCheck: a passphrase komando got from an AI agent's
+// environment is one the agent can read too.
+func vaultPassAgentCheck(cl *call, add func(name string, ok, warn bool, detail string, fix ...string)) {
+	if cl.isAgent() && vault.Passphrase() != "" {
+		add("vault_pass_agent", false, true, "KOMANDO_VAULT_PASS is set in an AI agent's environment, and the agent can read every variable of the shell it runs in: set it only in your own terminal, or move the vault key into the keychain (`komando config vault passphrase --off`, then `komando config vault keychain`)")
 	}
 }
 

@@ -203,7 +203,7 @@ func toErr(err error) *out.Error {
 	switch {
 	case errors.Is(err, vault.ErrLocked):
 		return &out.Error{Code: "VAULT_LOCKED", Message: err.Error(), Exit: out.ExitError,
-			Hint: "the person who set the passphrase exports KOMANDO_VAULT_PASS in the shell that runs komando (an AI agent asks the user; it never sees the passphrase)"}
+			Hint: "the person who set the passphrase sets KOMANDO_VAULT_PASS in their own terminal and runs komando there, or moves the vault key into the keychain (`komando config vault passphrase --off`, then `komando config vault keychain`); KOMANDO_VAULT_PASS never goes in a shell an AI agent uses, because the agent can read that shell's variables (an AI agent asks the user)"}
 	case errors.Is(err, vault.ErrKey):
 		return &out.Error{Code: "VAULT_KEY", Message: err.Error(), Exit: out.ExitError,
 			Hint: "restore ~/.komando/store.key from a backup, or move the key back with `komando config vault keychain` on the computer whose keychain holds it; `komando doctor` checks the vault"}

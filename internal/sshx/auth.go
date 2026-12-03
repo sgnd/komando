@@ -595,7 +595,7 @@ func secretUnresolved(h *store.Host, err error) *out.Error {
 	// the vault cannot be opened: its own codes, as every other command
 	// gives them
 	case errors.Is(err, vault.ErrLocked):
-		return out.Errf(out.ExitError, "VAULT_LOCKED", "the person who set the passphrase exports KOMANDO_VAULT_PASS in the shell that runs komando (an AI agent asks the user; it never sees the passphrase)",
+		return out.Errf(out.ExitError, "VAULT_LOCKED", "the person who set the passphrase sets KOMANDO_VAULT_PASS in their own terminal and runs komando there, or moves the vault key into the keychain (`komando config vault passphrase --off`, then `komando config vault keychain`); KOMANDO_VAULT_PASS never goes in a shell an AI agent uses, because the agent can read that shell's variables (an AI agent asks the user)",
 			"password for %s (%s): %v", h.Name, h.PasswordRef, err)
 	case errors.Is(err, vault.ErrKey):
 		return out.Errf(out.ExitError, "VAULT_KEY", "restore ~/.komando/store.key from a backup, or move the key back with `komando config vault keychain` on the computer whose keychain holds it; `komando doctor` checks the vault",

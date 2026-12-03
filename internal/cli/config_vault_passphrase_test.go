@@ -232,3 +232,45 @@ func TestSecretPreviewTextNotMaskedForAgent(t *testing.T) {
 		}
 	}
 }
+
+// A passphrase in an AI agent's environment is one the agent can read
+// (every variable of the shell it runs in): doctor warns, for an agent
+// only.
+func TestDoctorWarnsOfThePassphraseInAnAgentsEnvironment(t *testing.T) {
+	ptyVault(t, "test-passphrase-long-enough")
+	checks := func() map[string]securityCheck {
+		vault.Passphrase()
+		st, err := loadState()
+		if err != nil {
+			t.Fatal(err)
+		}
+		m := map[string]securityCheck{}
+		for _, c := range securityChecks(tcl, st) {
+			m[c.Name] = c
+		}
+		return m
+	}
+	if c, ok := checks()["security:vault_pass_agent"]; ok {
+		t.Errorf("a person's own environment: %+v", c)
+	}
+	asAgent(t, true, true)
+	t.Setenv("KOMANDO_VAULT_PASS", "test-passphrase-long-enough")
+	c, ok := checks()["security:vault_pass_agent"]
+	if !ok || !c.Warning || !strings.Contains(c.Detail, "AI agent") || !strings.Contains(c.Detail, "komando config vault keychain") {
+		t.Errorf("an agent's environment: %v %+v", ok, c)
+	}
+}
+
+// The hint for a locked vault never tells anyone to put the passphrase in
+// a shell an AI agent uses, wherever komando gives it.
+func TestVaultLockedHintKeepsThePassphraseFromAnAgent(t *testing.T) {
+	hint := toErr(vault.ErrLocked).Hint
+	for _, e := range errorCodes {
+		if e.Code == "VAULT_LOCKED" && e.Hint != hint {
+			t.Errorf("the catalog hint %q, the error hint %q", e.Hint, hint)
+		}
+	}
+	if strings.Contains(hint, "exports KOMANDO_VAULT_PASS in the shell that runs komando") || !strings.Contains(hint, "never goes in a shell an AI agent uses") {
+		t.Errorf("hint: %q", hint)
+	}
+}
