@@ -9,6 +9,7 @@ import (
 	"crypto/tls"
 	"crypto/x509"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net"
@@ -384,7 +385,14 @@ type Manifest struct {
 	Platforms []string          `json:"platforms,omitempty"`
 	Created   string            `json:"created,omitempty"`
 	Labels    map[string]string `json:"labels,omitempty"`
+	// Warnings: what is missing and why (the image config that storage
+	// would serve over plain http)
+	Warnings []string `json:"warnings,omitempty"`
 }
+
+// StorageHTTPWarning is the warning of an image whose config blob the
+// registry sends on to storage over plain http.
+const StorageHTTPWarning = "build date, labels and platforms are missing: the registry sends the image's config on to storage over plain http, which komando does not follow from https; serve that storage over https"
 
 // Inspect reads a manifest (or index) and, for one image, its config.
 func (c *Client) Inspect(ctx context.Context, repo, ref string) (*Manifest, error) {
@@ -437,11 +445,16 @@ func (c *Client) Inspect(ctx context.Context, repo, ref string) (*Manifest, erro
 				Labels map[string]string `json:"Labels"`
 			} `json:"config"`
 		}
-		if _, err := c.getJSON(ctx, "/v2/"+repo+"/blobs/"+m.Config.Digest, nil, "", &cfg); err == nil {
+		_, err := c.getJSON(ctx, "/v2/"+repo+"/blobs/"+m.Config.Digest, nil, "", &cfg)
+		var down *transport.DowngradeError
+		switch {
+		case err == nil:
 			res.Created, res.Labels = cfg.Created, cfg.Config.Labels
 			if cfg.OS != "" {
 				res.Platforms = []string{cfg.OS + "/" + cfg.Arch}
 			}
+		case errors.As(err, &down):
+			res.Warnings = append(res.Warnings, StorageHTTPWarning)
 		}
 	}
 	if res.Created == "" && first != "" && first != ref {

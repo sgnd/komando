@@ -27,6 +27,7 @@ import (
 	"github.com/sgnd/komando/internal/out"
 	"github.com/sgnd/komando/internal/registry"
 	"github.com/sgnd/komando/internal/store"
+	"github.com/sgnd/komando/internal/transport"
 	"github.com/sgnd/komando/internal/vault"
 )
 
@@ -200,6 +201,12 @@ func registryErr(err error) error {
 	}
 	if _, ok := err.(*out.Error); ok {
 		return err
+	}
+	var down *transport.DowngradeError
+	if errors.As(err, &down) {
+		return out.Errf(out.ExitRemote, "REGISTRY_STORAGE_DENIED",
+			"serve that storage over https (for registry:2, an https endpoint for its storage); komando does not leave https once a request is on it",
+			"the registry sends a layer on to storage over plain http, which komando does not follow: %v", err)
 	}
 	var wrongName x509.HostnameError
 	if errors.As(err, &wrongName) {
@@ -647,6 +654,9 @@ func (d inspectData) Text() string {
 		for _, k := range keys {
 			fmt.Fprintf(&b, "    %s=%s\n", k, d.Labels[k])
 		}
+	}
+	for _, w := range d.Warnings {
+		fmt.Fprintf(&b, "  warning: %s\n", w)
 	}
 	return b.String()
 }
