@@ -141,6 +141,7 @@ func TestStoreRunPinnedRules(t *testing.T) {
 		{"NAME =x read as sh", []string{"API_TOKEN ='&Qw9zzzz'; uptime"}, RunSh, []string{"uptime"}, []string{"Qw9z"}, []string{"uptime"}},
 		{"a PowerShell credential object", []string{"New-Object System.Management.Automation.PSCredential('admin', $sec)"}, RunPowerShell, []string{"[hidden: a script of"}, nil, nil},
 		{"a kept value ends where a value can", []string{"x", "password=none&Qw9zzzz"}, RunSh, nil, []string{"Qw9z"}, []string{"x"}},
+		{"a kept value inside a longer word ends where a value can", []string{"curl", "-d", `{"password":"none&Qw9zzzz"}`}, RunSh, nil, []string{"Qw9z"}, []string{"curl"}},
 		{"cmd /c's text is not read as sh", []string{"cmd /c \"set PGPASSWORD=)Qw9zzzz&& psql\""}, RunSh, nil, []string{"Qw9z"}, []string{"cmd"}},
 		{"API_TOKEN = 'x' read as sh", []string{"$env:API_TOKEN = '&Qw9zzzz'; Restart-Service w3svc"}, RunSh, nil, []string{"Qw9z"}, nil},
 	} {
