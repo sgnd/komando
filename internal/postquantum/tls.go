@@ -66,7 +66,7 @@ func FromTLS(cs tls.ConnectionState, checked bool) *KeyExchange {
 // server certificate komando did not check.
 const uncheckedHint = "the server's certificate was not checked: the post-quantum exchange keeps a recording " +
 	"from being read later, but not a person in the middle, who would hold the key; make the conn check it " +
-	"(its CA with ?ca=, or the URL's own setting that checks the certificate)"
+	"(`komando doctor` names the setting)"
 
 // Checked says whether c checks the server's certificate: Go's own check,
 // or a check of the config's own (pgx's verify-ca, go-mssqldb's name check).
