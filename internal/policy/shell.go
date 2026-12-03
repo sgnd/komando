@@ -31,6 +31,10 @@ type Token struct {
 	Proc *SubLine
 	// Fd is, on a redirect, the descriptor word before it: 2 in 2>f
 	Fd string
+	// Start and End place a word in the text Lex read, quotes included:
+	// s[Start:End]. Both are -1 for a word of other text (inside ` `, which
+	// the shell reads after undoing its backslashes). An operator has none.
+	Start, End int
 }
 
 // SubLine is the line in a substitution that is a whole word. What it
@@ -119,9 +123,10 @@ func (l *lexer) line(inSub bool) []Token {
 	depth := 0                                                                                // ( opened in this line
 	cases := 0                                                                                // case ... esac open in this line: its ) end patterns
 	delim, strip := false, false                                                              // the next word ends a here-document; <<-
+	wordAt := 0                                                                               // where the word being read started
 	word := func() {
 		if inWord {
-			t := Token{Text: cur.String(), Quoted: quoted, Expands: expands, Brace: marks.brace == 3, Code: marks.code, Proc: proc}
+			t := Token{Text: cur.String(), Quoted: quoted, Expands: expands, Brace: marks.brace == 3, Code: marks.code, Proc: proc, Start: wordAt, End: l.i}
 			start := len(toks) == 0 || toks[len(toks)-1].Op || cmdKeywords[toks[len(toks)-1].Text]
 			switch {
 			case delim:
@@ -149,6 +154,9 @@ func (l *lexer) line(inSub bool) []Token {
 		next := byte(0)
 		if l.i+1 < len(s) {
 			next = s[l.i+1]
+		}
+		if !inWord {
+			wordAt = l.i
 		}
 		switch {
 		case c == '#' && !inWord: // a comment, to the end of the line
@@ -420,6 +428,11 @@ func (l *lexer) backquote() {
 		l.i++ // the closing `
 	}
 	lines, bad := Lex(b.String())
+	for _, line := range lines {
+		for i := range line {
+			line[i].Start, line[i].End = -1, -1 // other text: its backslashes undone
+		}
+	}
 	l.subs = append(l.subs, lines...)
 	if bad != "" {
 		l.fail(bad)
