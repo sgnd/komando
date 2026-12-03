@@ -96,7 +96,7 @@ func send(cl *call, ctx context.Context, c *http.Client, method, u, what string)
 		}
 		why := ""
 		if err != nil {
-			why = flatText(err.Error())
+			why = out.HideRedirectText(flatText(err.Error())) // this note goes to stderr as it is
 		} else {
 			why = "HTTP " + strconv.Itoa(resp.StatusCode)
 			_ = resp.Body.Close()

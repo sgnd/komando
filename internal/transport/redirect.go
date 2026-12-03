@@ -58,10 +58,6 @@ func (e *DowngradeError) Error() string {
 // the same redirect.
 func (e *DowngradeError) RetryableError() bool { return false }
 
-// RedirectRefused marks the error for out, which then names the URLs of
-// the request in it by scheme and host only (see out.HideRedirectURLs).
-func (e *DowngradeError) RedirectRefused() {}
-
 func hostOnly(u *url.URL) string { return u.Scheme + "://" + u.Host }
 
 // RefuseDowngrade wraps rt so that an answer to an HTTPS request that

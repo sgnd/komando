@@ -20,7 +20,8 @@ func TestRegistryStorageOverHTTP(t *testing.T) {
 	if !ok || e.Code != "REGISTRY_STORAGE_DENIED" || !strings.Contains(e.Hint, "serve that storage over https") {
 		t.Fatalf("got %+v", registryErr(err))
 	}
-	if strings.Contains(e.Message, "made-up") || strings.Contains(e.Message, "/blob") || strings.Contains(e.Message, "login") {
-		t.Errorf("message %q", e.Message)
+	// as printed or stored (out cuts the hop's URL there)
+	if shown := out.HideRedirectText(e.Message); strings.Contains(shown, "made-up") || strings.Contains(shown, "/blob") || strings.Contains(shown, "login") {
+		t.Errorf("message %q", shown)
 	}
 }

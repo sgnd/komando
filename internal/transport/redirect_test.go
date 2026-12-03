@@ -347,8 +347,9 @@ func TestClientClosesIdleConnections(t *testing.T) {
 }
 
 // A redirect from https whose Location cannot be read is refused without
-// quoting it; a refusal on a later https hop carries the mark that makes
-// komando's output name that hop by scheme and host only.
+// quoting it, and a refusal on a later https hop names its target. Both
+// texts start the way out.HideRedirectText looks for, so the hop's own URL
+// is cut to scheme and host wherever the error is printed or stored.
 func TestClientRefusesUnreadableAndMarksHops(t *testing.T) {
 	const secret = "made-up-signature"
 	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -371,9 +372,13 @@ func TestClientRefusesUnreadableAndMarksHops(t *testing.T) {
 		t.Errorf("an unreadable Location: %v", err)
 	}
 	_, err = c.Get(srv.URL + "/hop")
-	var marked interface{ RedirectRefused() }
-	if !errors.As(err, &d) || !errors.As(err, &marked) || d.Target != "http://127.0.0.1:1" {
+	if !errors.As(err, &d) || d.Target != "http://127.0.0.1:1" {
 		t.Errorf("a refusal on a later hop: %v", err)
+	}
+	for _, e := range []*DowngradeError{d, {}} {
+		if !strings.Contains(e.Error(), "refusing a redirect from https") {
+			t.Errorf("%q does not start as out.HideRedirectText expects", e.Error())
+		}
 	}
 	if d.RetryableError() {
 		t.Error("a refused redirect is retryable")

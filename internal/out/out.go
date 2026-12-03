@@ -146,7 +146,7 @@ func DefaultHint(exit int) string {
 }
 
 func Errf(exit int, code, hint, format string, a ...any) *Error {
-	return &Error{Code: code, Message: fmt.Sprintf(format, hideRedirectArgs(a)...), Hint: hint, Exit: exit}
+	return &Error{Code: code, Message: fmt.Sprintf(format, a...), Hint: hint, Exit: exit}
 }
 
 // UsageHint is the hint a usage error gets when its command gives none.
@@ -290,7 +290,7 @@ func (p *Printer) RedactExact(s string) string {
 
 // Redact hides secret values in plain text.
 func (p *Printer) Redact(s string) string {
-	if p.NoRedact {
+	if s = HideRedirectText(s); p.NoRedact {
 		return s
 	}
 	s = p.RedactExact(p.sentText(s))
@@ -307,7 +307,7 @@ func (p *Printer) Redact(s string) string {
 // true for komando's own envelope (writeJSON, Event) and false for a document
 // from outside (RedactJSON); see maskJSON.
 func (p *Printer) redactJSON(b []byte, envelope bool) []byte {
-	if p.NoRedact {
+	if b = hideRedirectJSON(b); p.NoRedact {
 		return b
 	}
 	b = p.hideBase64JSON(p.sentJSON(b)) // first: the later passes cannot see into base64

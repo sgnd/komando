@@ -1,59 +1,37 @@
 package out
 
 import (
-	"errors"
-	"fmt"
-	"net/url"
-	"slices"
+	"bytes"
+	"regexp"
 	"strings"
 )
 
-// redirectRefusal is an error that refused a redirect from https
-// (transport.DowngradeError).
-type redirectRefusal interface{ RedirectRefused() }
+// refusedText is the wording of a refused redirect (transport.DowngradeError).
+const refusedText = "refusing a redirect from https"
 
-// HideRedirectURLs returns err with each URL net/http names in it cut to
-// its scheme and host, when err refused a redirect: the request it names
-// may itself be a redirect's target (an https hop with a signed query, on
-// its way to plain http), chosen by the server, not by komando. Any other
-// err comes back as it is.
-func HideRedirectURLs(err error) error {
-	var r redirectRefusal
-	if err == nil || !errors.As(err, &r) {
-		return err
+// refusedURL is the URL net/http names in the error of a refused redirect
+// (`Get "URL": refusing a redirect from https ...`), as text and inside a
+// JSON string (`\"URL\"`): its scheme and host, then the rest.
+var refusedURL = regexp.MustCompile(`(\\?")(https?://[^/"\\?#\s]+)[^"\\\s]*(\\?": ` + refusedText + `)`)
+
+// HideRedirectText cuts each URL in a refused redirect's error to its
+// scheme and host: the request it names may be a redirect's target that the
+// server chose (an https hop with a signed query, on its way to plain
+// http). It runs where any text becomes output or a stored record
+// (Redact, redactJSON, Stored), so an error flattened to a string, a
+// joined error or a field of the data is covered alike. Other text comes
+// back as it is.
+func HideRedirectText(s string) string {
+	if !strings.Contains(s, refusedText) {
+		return s
 	}
-	msg := err.Error()
-	for e := err; e != nil; e = errors.Unwrap(e) {
-		ue, ok := e.(*url.Error)
-		if !ok {
-			continue
-		}
-		if u, perr := url.Parse(ue.URL); perr == nil && u.Host != "" {
-			msg = strings.Replace(msg, ue.Error(), fmt.Sprintf("%s %q: %s", ue.Op, u.Scheme+"://"+u.Host, ue.Err), 1)
-		}
-	}
-	return hiddenURLs{msg, err}
+	return refusedURL.ReplaceAllString(s, "$1$2$3")
 }
 
-type hiddenURLs struct {
-	msg string
-	err error
-}
-
-func (h hiddenURLs) Error() string { return h.msg }
-func (h hiddenURLs) Unwrap() error { return h.err }
-
-// hideRedirectArgs is a with HideRedirectURLs applied to each error in it
-// (Errf's arguments); a without an error comes back as it is.
-func hideRedirectArgs(a []any) []any {
-	if !slices.ContainsFunc(a, func(x any) bool { _, ok := x.(error); return ok }) {
-		return a
+// hideRedirectJSON is HideRedirectText for a JSON document.
+func hideRedirectJSON(b []byte) []byte {
+	if !bytes.Contains(b, []byte(refusedText)) {
+		return b
 	}
-	a = slices.Clone(a)
-	for i, x := range a {
-		if e, ok := x.(error); ok {
-			a[i] = HideRedirectURLs(e)
-		}
-	}
-	return a
+	return []byte(HideRedirectText(string(b)))
 }
