@@ -244,7 +244,10 @@ A registry over https that serves its layers from storage over plain http
 leave https once a request is on it. `image show` still prints what the
 manifest says, with a warning that the build date, labels and platforms
 are missing and why; `image copy` stops with `REGISTRY_STORAGE_DENIED`.
-Serve that storage over https.
+Serve that storage over https, or let the registry serve its layers itself
+(registry:2: `storage.redirect.disable: true`; Harbor:
+`storage_service.redirect.disable`). Any other answer that leaves https (a
+token service, a proxy in front) stops the command with `REGISTRY_ERROR`.
 
 `list` shows at most 1000 entries (`--limit` changes it). A cut list has
 `"truncated": true` in JSON and the line `(the first 1000 tags in shop/api;
