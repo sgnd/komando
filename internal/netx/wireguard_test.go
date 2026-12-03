@@ -43,8 +43,46 @@ func hx(t *testing.T, b64 string) string {
 }
 
 // TestWireGuardEndToEnd runs a WireGuard "server" and komando's client in
-// one process over loopback UDP, then sends TCP through the tunnel.
+// one process over loopback UDP, then sends TCP through the tunnel. A
+// preshared key (the post-quantum layer WireGuard has) comes out of the
+// stored config like the private key, and reaches the tunnel: with the
+// server's own key the tunnel works, with another one it does not.
 func TestWireGuardEndToEnd(t *testing.T) {
+	psk, other := wgPSK(t), wgPSK(t)
+	for _, c := range []struct {
+		name, server, client string
+		works                bool
+	}{
+		{"no preshared key", "", "", true},
+		{"preshared key", psk, psk, true},
+		{"another preshared key", psk, other, false},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			err := wgEndToEnd(t, c.server, c.client)
+			if c.works && err != nil {
+				t.Fatal(err)
+			}
+			if !c.works && err == nil {
+				t.Fatal("the tunnel worked with a preshared key that is not the server's")
+			}
+		})
+	}
+}
+
+// wgPSK is a preshared key as `wg genpsk` makes one: 32 random bytes.
+func wgPSK(t *testing.T) string {
+	t.Helper()
+	k := make([]byte, 32)
+	if _, err := rand.Read(k); err != nil {
+		t.Fatal(err)
+	}
+	return base64.StdEncoding.EncodeToString(k)
+}
+
+// wgEndToEnd starts the server with serverPSK and komando's client from a
+// config with clientPSK (each "": none), and echoes through the tunnel.
+func wgEndToEnd(t *testing.T, serverPSK, clientPSK string) error {
+	t.Helper()
 	srvPriv, srvPub := keypair(t)
 	cliPriv, cliPub := keypair(t)
 
@@ -61,7 +99,11 @@ func TestWireGuardEndToEnd(t *testing.T) {
 	}
 	sdev := device.NewDevice(stun, conn.NewDefaultBind(), device.NewLogger(device.LogLevelSilent, ""))
 	defer sdev.Close()
-	if err := sdev.IpcSet(fmt.Sprintf("private_key=%s\nlisten_port=%d\npublic_key=%s\nallowed_ip=10.77.0.2/32\n", hx(t, srvPriv), port, hx(t, cliPub))); err != nil {
+	uapi := fmt.Sprintf("private_key=%s\nlisten_port=%d\npublic_key=%s\nallowed_ip=10.77.0.2/32\n", hx(t, srvPriv), port, hx(t, cliPub))
+	if serverPSK != "" {
+		uapi += "preshared_key=" + hx(t, serverPSK) + "\n"
+	}
+	if err := sdev.IpcSet(uapi); err != nil {
 		t.Fatal(err)
 	}
 	if err := sdev.Up(); err != nil {
@@ -82,6 +124,10 @@ func TestWireGuardEndToEnd(t *testing.T) {
 		}
 	}()
 
+	peerPSK := ""
+	if clientPSK != "" {
+		peerPSK = "PresharedKey = " + clientPSK + "\n"
+	}
 	conf := fmt.Sprintf(`[Interface]
 PrivateKey = %s
 Address = 10.77.0.2/32
@@ -89,15 +135,15 @@ PostUp = this line is ignored
 
 [Peer]
 PublicKey = %s
-Endpoint = 127.0.0.1:%d
+%sEndpoint = 127.0.0.1:%d
 AllowedIPs = 10.77.0.0/24
-`, cliPriv, srvPub, port)
+`, cliPriv, srvPub, peerPSK, port)
 
 	clean, priv, psk, err := StripWGKeys(conf)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if strings.Contains(clean, cliPriv) || priv != cliPriv || psk != "" {
+	if strings.Contains(clean, cliPriv) || priv != cliPriv || psk != clientPSK || clientPSK != "" && strings.Contains(clean, clientPSK) {
 		t.Fatalf("keys must be taken out of the stored config")
 	}
 	c, err := ParseWG(clean)
@@ -105,27 +151,35 @@ AllowedIPs = 10.77.0.0/24
 		t.Fatal(err)
 	}
 	c.PrivateKey = priv
+	for i := range c.Peers { // as openWireGuard puts back the stored one
+		c.Peers[i].PresharedKey = psk
+	}
 	dial, closer, err := StartWG(c)
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer closer.Close()
 
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	wait := 10 * time.Second
+	if serverPSK != clientPSK {
+		wait = 3 * time.Second // the handshake never completes: no need to wait long
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), wait)
 	defer cancel()
 	nc, err := dial(ctx, "tcp", "10.77.0.1:7")
 	if err != nil {
-		t.Fatalf("dial through WireGuard: %v", err)
+		return fmt.Errorf("dial through WireGuard: %w", err)
 	}
 	defer nc.Close()
 	if _, err := nc.Write([]byte("ping")); err != nil {
-		t.Fatal(err)
+		return err
 	}
 	buf := make([]byte, 4)
 	_ = nc.SetReadDeadline(time.Now().Add(5 * time.Second))
 	if _, err := io.ReadFull(nc, buf); err != nil || string(buf) != "ping" {
-		t.Fatalf("echo through WireGuard: %q %v", buf, err)
+		return fmt.Errorf("echo through WireGuard: %q %v", buf, err)
 	}
+	return nil
 }
 
 func TestParseWGErrors(t *testing.T) {
