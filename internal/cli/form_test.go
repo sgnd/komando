@@ -609,8 +609,8 @@ func TestFormPickKinds(t *testing.T) {
 	}
 }
 
-// host winrm exec joins the words after -- itself, as host ssh exec does:
-// the menu passes the command as one word.
+// host ssh exec and host winrm exec read one word after -- as a line for
+// the server's shell: the menu passes the command as one word.
 func TestFormJoinsTheCommandOfHostWinRMExec(t *testing.T) {
 	u := formUseArg{name: "COMMAND", many: true, dashes: true}
 	for _, key := range []string{"host ssh exec", "host winrm exec"} {
