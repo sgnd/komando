@@ -43,6 +43,13 @@ func myRead(c io.Reader) ([]byte, bool) {
 // login, and answers every query with one row, utf8mb4.
 func tlsMySQL(t *testing.T, tail []byte) string {
 	t.Helper()
+	return fakeMySQL(t, tail, true)
+}
+
+// fakeMySQL is tlsMySQL, or with withTLS false a server that has no TLS
+// (its greeting does not offer SSL) and takes the login in plaintext.
+func fakeMySQL(t *testing.T, tail []byte, withTLS bool) string {
+	t.Helper()
 	cert, _ := evilCert(t)
 	ln, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
@@ -55,21 +62,25 @@ func tlsMySQL(t *testing.T, tail []byte) string {
 			if err != nil {
 				return
 			}
-			go serveMySQL(c, cert, tail)
+			go serveMySQL(c, cert, tail, withTLS)
 		}
 	}()
 	return ln.Addr().String()
 }
 
-func serveMySQL(c net.Conn, cert tls.Certificate, tail []byte) {
+func serveMySQL(c net.Conn, cert tls.Certificate, tail []byte, withTLS bool) {
 	defer c.Close()
+	flags := byte(0xaa) // with SSL (0x08 of the second byte)
+	if !withTLS {
+		flags = 0xa2
+	}
 	// protocol 41, SSL, secure connection, transactions, long password;
 	// plugin auth in the upper flags
 	g := append([]byte{10}, "8.0.40\x00"...)
-	g = append(g, 1, 0, 0, 0)          // connection id
-	g = append(g, "abcdefgh"...)       // auth data, part 1
-	g = append(g, 0, 0x01, 0xaa, 0xff) // filler, lower flags, utf8mb4
-	g = append(g, 2, 0, 0x08, 0, 21)   // status, upper flags, auth data length
+	g = append(g, 1, 0, 0, 0)           // connection id
+	g = append(g, "abcdefgh"...)        // auth data, part 1
+	g = append(g, 0, 0x01, flags, 0xff) // filler, lower flags, utf8mb4
+	g = append(g, 2, 0, 0x08, 0, 21)    // status, upper flags, auth data length
 	g = append(g, make([]byte, 10)...)
 	g = append(g, "ijklmnopqrst\x00"...) // auth data, part 2
 	g = append(g, "mysql_native_password\x00"...)
@@ -77,17 +88,22 @@ func serveMySQL(c net.Conn, cert tls.Certificate, tail []byte) {
 	if _, err := c.Write(myPacket(0, g)); err != nil {
 		return
 	}
-	if _, ok := myRead(c); !ok { // the SSL request
-		return
-	}
-	tc := tls.Server(c, &tls.Config{Certificates: []tls.Certificate{cert}})
-	if tc.Handshake() != nil {
-		return
+	var tc net.Conn = c
+	okSeq := byte(2)
+	if withTLS {
+		if _, ok := myRead(c); !ok { // the SSL request
+			return
+		}
+		s := tls.Server(c, &tls.Config{Certificates: []tls.Certificate{cert}})
+		if s.Handshake() != nil {
+			return
+		}
+		tc, okSeq = s, 3
 	}
 	if _, ok := myRead(tc); !ok { // the login
 		return
 	}
-	_, _ = tc.Write(myPacket(3, []byte{0, 0, 0, 2, 0, 0, 0}))
+	_, _ = tc.Write(myPacket(okSeq, []byte{0, 0, 0, 2, 0, 0, 0}))
 	for {
 		p, ok := myRead(tc)
 		if !ok || len(p) == 0 || p[0] == 1 { // COM_QUIT
@@ -129,5 +145,23 @@ func TestTestMySQLGroupComesFromTheHandshake(t *testing.T) {
 	k, _ := det["key_exchange"].(map[string]any)
 	if k["protocol"] != "tls" || k["name"] != "X25519MLKEM768" || k["post_quantum"] != true || k["certificate_checked"] != false {
 		t.Fatalf("key_exchange %v, want the handshake's X25519MLKEM768, certificate not checked", det["key_exchange"])
+	}
+}
+
+// MySQL with tls=preferred and a server without TLS: the driver goes on in
+// plaintext, and komando test, which counts the connections against the
+// TLS handshakes, says no TLS.
+func TestTestMySQLPreferredWithoutTLS(t *testing.T) {
+	invHome(t)
+	addr := fakeMySQL(t, nil, false)
+	mustRun(t, "database", "mysql", "add", "my", "mysql://app@"+addr+"/app?tls=preferred")
+	d, e := invRun(t, "test", "my")
+	if e != nil {
+		t.Fatalf("%+v %v", e, d)
+	}
+	det, _ := d["results"].([]any)[0].(map[string]any)["detail"].(map[string]any)
+	k, _ := det["key_exchange"].(map[string]any)
+	if k["protocol"] != "none" || k["post_quantum"] != false || k["server"] != addr {
+		t.Fatalf("key_exchange %v, want no TLS to %s", det["key_exchange"], addr)
 	}
 }
