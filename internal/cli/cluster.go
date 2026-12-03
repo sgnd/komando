@@ -161,9 +161,9 @@ func guardKubePlugin(cl *call, c *store.Conn, x *kube.Context) error {
 		}
 		return stop
 	}
-	if hits := policy.Check(line, nil); len(hits) > 0 && !cl.dangerOK() && !policyAsk(cl, "the kubeconfig of conn "+c.Name+" logs in with `"+shown+"`, which matches "+hits[0].Reason, c.Name) {
+	if hits := policy.Check(line, nil); len(hits) > 0 && !cl.dangerOK() && !policyAsk(cl, "the kubeconfig of conn "+c.Name+" logs in with "+shown+", which matches "+hits[0].Reason, c.Name) {
 		stop := out.Errf(out.ExitPolicy, "POLICY_BLOCKED", "a credential plugin only prints a token; check the kubeconfig of this conn (if this program is intended, --allow-dangerous lets it run)",
-			"the kubeconfig of conn %s logs in with `%s`, which matches destructive rules: %s (a credential plugin only prints a token: check the kubeconfig of this conn)", c.Name, shown, hits[0].Reason)
+			"the kubeconfig of conn %s logs in with %s, which matches destructive rules: %s (a credential plugin only prints a token: check the kubeconfig of this conn)", c.Name, shown, hits[0].Reason)
 		if cl.dryRun() {
 			cl.out.WouldBlock(stop)
 			return errDryRunStopped
@@ -194,7 +194,7 @@ func guardKubePlugin(cl *call, c *store.Conn, x *kube.Context) error {
 		}
 	}
 	prog := pluginProgram(e.Command)
-	what := "the kubeconfig of conn " + c.Name + " runs `" + shown + "` on this computer to log in" + programNote(e.Command, prog)
+	what := "the kubeconfig of conn " + c.Name + " runs " + shown + " on this computer to log in" + programNote(e.Command, prog)
 	stop := approvalErr(cl, "SAFETY_SETTING",
 		what+"; a program on this computer is outside the agent guard's view, so an AI agent needs a person's yes each time, read-only commands too (to trust it for this conn for good, the user runs `komando import kubeconfig FILE --overwrite` themselves)")
 	if err := agentLoginYes(cl, what, stop); err != nil {
@@ -363,19 +363,29 @@ func pluginLine(e *kube.ExecAuth) string {
 }
 
 // pluginShown is a kubeconfig's login program as a person reads it, in a
-// question, a window or a message: the program and its words, and the
-// names of the variables it gets, never their values (pluginLine, with
-// the values, is what the policy reads).
+// question, a window or a message, with its backquotes: the program and
+// its words, the names of the variables it gets, and the values of those
+// that decide what runs (loadsCode, as for --env), with a note; never the
+// value of any other variable (pluginLine, with the values, is what the
+// policy reads, and what is stored is masked).
 func pluginShown(e *kube.ExecAuth) string {
-	line := argvLine(append([]string{e.Command}, e.Args...))
+	line := "`" + argvLine(append([]string{e.Command}, e.Args...)) + "`"
 	if len(e.Env) == 0 {
 		return line
 	}
-	names := make([]string, len(e.Env))
+	vars, code := make([]string, len(e.Env)), []string{}
 	for i, kv := range e.Env {
-		names[i] = argWord(kv.Name)
+		vars[i] = argWord(kv.Name)
+		if sshx.ValidEnvKey(kv.Name) && loadsCode(kv.Name) {
+			vars[i] = kv.Name + "=" + argWord(kv.Value)
+			code = append(code, kv.Name)
+		}
 	}
-	return line + "` with the variables `" + strings.Join(names, " ")
+	line += " with the variables `" + strings.Join(vars, " ") + "`"
+	if len(code) > 0 {
+		line += " (the value of " + strings.Join(code, ", ") + " is shown: it decides what runs)"
+	}
+	return line
 }
 
 // pluginOddVars are the names of the variables a login program gets that
@@ -399,7 +409,7 @@ func pluginCodeVars(e *kube.ExecAuth) []string {
 	var code []string
 	for _, kv := range e.Env {
 		k := strings.ToUpper(kv.Name)
-		honest := k == "KUBECONFIG" || strings.HasSuffix(k, "_PROXY") || strings.HasSuffix(k, "_CONFIG_FILE") ||
+		honest := k == "KUBECONFIG" || k == "PATH" || strings.HasSuffix(k, "_PROXY") || strings.HasSuffix(k, "_CONFIG_FILE") ||
 			strings.HasPrefix(k, "AWS_") && strings.HasSuffix(k, "_FILE")
 		if sshx.ValidEnvKey(kv.Name) && loadsCode(kv.Name) && !honest {
 			code = append(code, kv.Name)
@@ -429,7 +439,7 @@ func pluginVarsStop(cl *call, who, shown string, e *kube.ExecAuth, names ...stri
 	if len(why) == 0 {
 		return nil
 	}
-	reason := who + " hands its login program " + strings.Join(why, " and ") + ": `" + shown + "`"
+	reason := who + " hands its login program " + strings.Join(why, " and ") + ": " + shown
 	if cl.dangerOK(reason) || policyAsk(cl, reason, names...) {
 		return nil
 	}

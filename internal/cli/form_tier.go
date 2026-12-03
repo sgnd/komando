@@ -77,11 +77,23 @@ func remoteTextReview(text, target string) string {
 
 // visibleControls is s with each character that does not show (a tab, a
 // carriage return, an escape, a zero-width or bidi mark) written as an
-// escape (\t, \r, \xNN, \uXXXX), as ansiQuote writes it, with no quotes.
+// escape (\t, \r, \xNN, \uXXXX), a typed backslash as \\, and the blanks
+// of a run longer than maxSpaces as \x20, with no quotes: it reads back as
+// exactly s.
 func visibleControls(s string) string {
 	var b strings.Builder
-	for _, r := range s {
+	run := 0
+	for i, r := range s {
+		if r != ' ' {
+			run = 0
+		} else if run == 0 {
+			run = len(s[i:]) - len(strings.TrimLeft(s[i:], " "))
+		}
 		switch {
+		case r == ' ' && run > maxSpaces:
+			b.WriteString(`\x20`)
+		case r == '\\':
+			b.WriteString(`\\`)
 		case r == ' ' || plainRune(r):
 			b.WriteRune(r)
 		case r == '\t':
@@ -267,13 +279,19 @@ func screenTierIf(words []string, r riskRow) string {
 // it gets them (argvLine).
 func screenRemoteRun(words []string) string {
 	c, _, pos := lineWords(words)
-	i := slices.Index(words, "--")
-	if c == nil || i < 0 || i == len(words)-1 || len(pos) == 0 || c.Name() != "exec" && c.Name() != "raw" {
+	if c == nil || len(pos) == 0 || c.Name() != "exec" && c.Name() != "raw" {
 		return ""
 	}
+	// the command starts where the parser says: a -- that is a flag's
+	// value (--stdin-file --) is not the start
+	d := c.Flags().ArgsLenAtDash()
+	if d < 0 || d >= len(c.Flags().Args()) {
+		return ""
+	}
+	remote := c.Flags().Args()[d:]
 	if !strings.Contains(" "+c.CommandPath()+" ", " cluster ") { // a server's shell gets one text
-		return remoteTextReview(execRemoteText(words[i+1:]), pos[0])
+		return remoteTextReview(execRemoteText(remote), pos[0])
 	}
 	// a pod's or a cluster's command runs as these words
-	return "This runs `" + remoteLineShown(words[i+1:], argvLine) + "` on " + pos[0] + "; komando cannot tell whether that changes something."
+	return "This runs `" + remoteLineShown(remote, argvLine) + "` on " + pos[0] + "; komando cannot tell whether that changes something."
 }

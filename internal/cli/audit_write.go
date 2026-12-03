@@ -100,6 +100,9 @@ func auditRecord(cl *call, st *store.State, command, event string, hosts []strin
 		rec["asked_in_store_step_command"] = command
 	}
 	for k, v := range extra {
+		if s, ok := v.(string); ok && k == "message" {
+			v = out.MaskSecrets(cl.out.RedactExact(s)) // a stop's message, kept for years and sent to syslog
+		}
 		rec[k] = v
 	}
 	// after extra: no field of a call can change who the record names

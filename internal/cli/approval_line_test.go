@@ -162,9 +162,6 @@ func TestApprovalLineReadsBackAsTheWords(t *testing.T) {
 		}
 		// host exec's review shows the joined text the server gets
 		text := execRemoteText(gen)
-		if strings.ContainsAny(text, "\\") {
-			continue // a typed backslash and an escape read alike: not compared
-		}
 		review := screenRemoteRun(append([]string{"host", "ssh", "exec", "web1", "--"}, gen...))
 		var back []string
 		if lines := strings.Split(text, "\n"); len(lines) == 1 {
@@ -189,6 +186,9 @@ func unescapeControls(s string) string {
 			continue
 		}
 		switch s[i+1] {
+		case '\\':
+			b.WriteByte('\\')
+			i++
 		case 't':
 			b.WriteByte('\t')
 			i++
@@ -279,7 +279,8 @@ func TestExecReviewShowsTheTextTheServerGets(t *testing.T) {
 }
 
 // Every question a person says yes to is stored masked, and a login
-// program's question names its variables without their values.
+// program's question names its variables, with a value only where it
+// decides what runs.
 func TestEveryConfirmedQuestionIsStoredMasked(t *testing.T) {
 	cl := &call{}
 	ttyYes(cl, "typed prod: blocked by policy: login with AWS_SECRET_ACCESS_KEY=wJalrXUtnFEMI-K7MDENG-9157")
@@ -290,7 +291,7 @@ func TestEveryConfirmedQuestionIsStoredMasked(t *testing.T) {
 		Name  string `yaml:"name"`
 		Value string `yaml:"value"`
 	}{{"AWS_SECRET_ACCESS_KEY", "wJalrXUtnFEMI-K7MDENG-9157"}, {"LD_PRELOAD", "/tmp/x.so"}}}
-	if s := pluginShown(e); strings.Contains(s, "wJalrXUtnFEMI") || strings.Contains(s, "/tmp/x.so") || !strings.Contains(s, "AWS_SECRET_ACCESS_KEY") || !strings.Contains(s, "LD_PRELOAD") {
+	if s := pluginShown(e); strings.Contains(s, "wJalrXUtnFEMI") || !strings.Contains(s, "AWS_SECRET_ACCESS_KEY") || !strings.Contains(s, "LD_PRELOAD=/tmp/x.so") {
 		t.Errorf("a login program shown to a person: %q", s)
 	}
 }
@@ -326,3 +327,94 @@ func TestApprovalLineAssumptions(t *testing.T) {
 		t.Errorf("host exec review shows a bidi mark raw: %q", got)
 	}
 }
+
+// A stop's message is stored masked: a login program's arguments or a
+// proxy URL's password in it never reach the audit log or syslog (read 7).
+func TestStopMessageIsStoredMasked(t *testing.T) {
+	invHome(t)
+	audit(tcl, nil, "cluster.run", nil, "", false, map[string]any{"blocked": "SAFETY_SETTING",
+		"message": "the kubeconfig of conn prod runs `kubelogin get-token --oidc-client-secret=abc123secret-9157` through proxy-url https://u:Pr0xyPw-9157@proxy:3128"})
+	if text := auditText(t); strings.Contains(text, "abc123secret") || strings.Contains(text, "Pr0xyPw") {
+		t.Errorf("the audit holds a secret of the message:\n%s", text)
+	}
+	cl := &call{promptConfirmed: "add db2 postgres://app:Pr0dPw-9157@db/app"}
+	if got := strings.Join(confirmedForAudit(cl), " "); strings.Contains(got, "Pr0dPw") {
+		t.Errorf("the audit stores the menu's yes as %q", got)
+	}
+}
+
+// What decides what runs is shown on a line a person reads, by one list
+// (loadsCode): a login program's code-loading variable with its value and
+// the note, PATH, HOME and the other names that pick code (read 7).
+func TestValuesThatDecideWhatRunsAreShown(t *testing.T) {
+	invHome(t)
+	e := &kube.ExecAuth{Command: "aws", Args: []string{"eks", "get-token"}, Env: []struct {
+		Name  string `yaml:"name"`
+		Value string `yaml:"value"`
+	}{{"AWS_SECRET_ACCESS_KEY", "wJalrXUtnFEMI-K7MDENG-9157"}, {"LD_PRELOAD", "/tmp/x.so"}}}
+	if s := pluginShown(e); strings.Contains(s, "wJalrXUtnFEMI") || !strings.Contains(s, "LD_PRELOAD=/tmp/x.so") || !strings.Contains(s, "the value of LD_PRELOAD is shown: it decides what runs") {
+		t.Errorf("a login program shown to a person: %q", s)
+	}
+	for _, k := range []string{"PATH", "HOME", "SUDO_EDITOR", "SYSTEMD_EDITOR", "FCEDIT", "VIMINIT", "EXINIT", "OPENSSL_CONF", "OPENSSL_ENGINES", "OPENSSL_MODULES", "GCONV_PATH", "DOTNET_STARTUP_HOOKS", "CORECLR_PROFILER_PATH", "LUA_INIT", "LUA_PATH", "PERLLIB", "CLASSPATH", "TCLLIBPATH", "PHP_INI_SCAN_DIR", "PSModulePath", "GEM_PATH", "BUNDLE_GEMFILE"} {
+		if !loadsCode(k) {
+			t.Errorf("%s decides what runs but is not on loadsCode", k)
+		}
+	}
+	st, err := loadState()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := screenTierIn(st, []string{"host", "ssh", "exec", "web1", "-e", "PGPASS=credential:pg", "--", "true"}); strings.Contains(got, "is shown: it decides") {
+		t.Errorf("a credential reference gets the note: %q", got)
+	}
+}
+
+// host exec's review reads back exactly: a typed backslash is written \\,
+// a long run of blanks is visible, and when -- is a flag's value the
+// review starts where the parser says the command starts (read 7).
+func TestExecReviewReadsBackExactly(t *testing.T) {
+	for _, c := range []struct {
+		words      []string
+		want, deny string
+	}{
+		{[]string{"host", "ssh", "exec", "web1", "--", `rm\t-rf`}, "`rm\\\\t-rf`", ""},
+		{[]string{"host", "ssh", "exec", "web1", "--", "a\rb"}, "`a\\rb`", "\\x0d"},
+		{[]string{"host", "ssh", "exec", "web1", "--", "echo" + strings.Repeat(" ", 40) + "hidden"}, `\x20`, strings.Repeat(" ", 40)},
+		{[]string{"host", "ssh", "exec", "web1", "--stdin-file", "--", "--", "uptime"}, "This runs `uptime` on web1", "`-- uptime`"},
+	} {
+		if got := screenRemoteRun(c.words); !strings.Contains(got, c.want) || c.deny != "" && strings.Contains(got, c.deny) {
+			t.Errorf("%q: %q, want %q and no %q", c.words, got, c.want, c.deny)
+		}
+	}
+}
+
+// The parser's values decide what is hidden, in every form it reads.
+func TestApprovalLineHidesOnlyWhatTheParserGave(t *testing.T) {
+	for _, c := range []struct {
+		words      []string
+		want, deny string
+	}{
+		{[]string{"host", "ssh", "exec", "web1", "-e=DB_PASS=s3cret", "--", "env"}, "DB_PASS=[hidden]", "s3cret"},
+		{[]string{"host", "ssh", "exec", "web1", "-Z", "-e", "DB_PASS=s3cret", "--", "env"}, "DB_PASS=s3cret", "[hidden]"},
+	} {
+		if got := screenShown(c.words); !strings.Contains(got, c.want) || strings.Contains(got, c.deny) {
+			t.Errorf("%q: %q, want %q and no %q", c.words, got, c.want, c.deny)
+		}
+	}
+	c := &cobra.Command{Use: "thing"}
+	c.Flags().Var(&upperValue{}, "api-token", "")
+	words := []string{"thing", "--api-token", "abc"}
+	if err := c.ParseFlags(words[1:]); err != nil {
+		t.Fatal(err)
+	}
+	if got := hideOwnSecrets(c, words); got[2] != "abc" {
+		t.Errorf("a value the parser changed (ABC) is hidden where the word is abc: %q", got)
+	}
+}
+
+// upperValue is a flag value the parser keeps in another form than typed.
+type upperValue struct{ v string }
+
+func (u *upperValue) String() string     { return u.v }
+func (u *upperValue) Set(s string) error { u.v = strings.ToUpper(s); return nil }
+func (u *upperValue) Type() string       { return "string" }

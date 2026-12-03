@@ -437,7 +437,10 @@ func loadsCode(k string) bool {
 	switch k {
 	case "GOFLAGS", "GOTOOLCHAIN", "GOENV", "RUSTC", "RUSTC_WRAPPER", "JAVA_HOME", "MAVEN_OPTS", "GRADLE_OPTS", "CC", "CXX", // pick the toolchain's binaries
 		"BASH_ENV", "ENV", "ZDOTDIR", "PROMPT_COMMAND", "SHELLOPTS", "PS4", "IFS", "EDITOR", "VISUAL",
-		"BROWSER", "LESSOPEN", "LESSCLOSE", "SHELL":
+		"BROWSER", "LESSOPEN", "LESSCLOSE", "SHELL",
+		"PATH", "HOME", "SUDO_EDITOR", "SYSTEMD_EDITOR", "FCEDIT", "VIMINIT", "EXINIT", // pick the program or its startup files
+		"OPENSSL_CONF", "OPENSSL_ENGINES", "OPENSSL_MODULES", "GCONV_PATH", "DOTNET_STARTUP_HOOKS", "CORECLR_PROFILER_PATH",
+		"LUA_INIT", "LUA_PATH", "PERLLIB", "CLASSPATH", "TCLLIBPATH", "PHP_INI_SCAN_DIR", "PSMODULEPATH", "GEM_PATH", "BUNDLE_GEMFILE":
 		return true
 	}
 	return strings.Contains(k, "ASKPASS")

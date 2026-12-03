@@ -379,7 +379,7 @@ func importKubeconfig(cl *call, path string) (*importPlan, error) {
 		if e := x.Plugin(); e != nil {
 			// a person imported it, or allowed it (guardKubeImport): agents
 			// may run this program file for this conn without asking again
-			note := fmt.Sprintf("context %s logs in by running `%s` on this computer for every cluster command", n, pluginShown(e))
+			note := fmt.Sprintf("context %s logs in by running %s on this computer for every cluster command", n, pluginShown(e))
 			prog := pluginProgram(e.Command)
 			if cl.isAgent() {
 				// a person said yes to this import, but the PATH is the
@@ -470,12 +470,12 @@ func guardKubeImport(cl *call, name string, x *kube.Context) error {
 		if stop := pluginVarsStop(cl, "context "+name, shown, e, name); stop != nil {
 			return cl.policyStop(stop)
 		}
-		if hits := policy.Check(line, nil); len(hits) > 0 && !cl.dangerOK() && !policyAsk(cl, "context "+name+" logs in with `"+shown+"`, which matches "+hits[0].Reason, name) {
+		if hits := policy.Check(line, nil); len(hits) > 0 && !cl.dangerOK() && !policyAsk(cl, "context "+name+" logs in with "+shown+", which matches "+hits[0].Reason, name) {
 			return cl.policyStop(out.Errf(out.ExitPolicy, "POLICY_BLOCKED", "a credential plugin only prints a token; check the kubeconfig (if this program is intended, --allow-dangerous lets it run)",
-				"context %s logs in with `%s`, which matches destructive rules: %s (a credential plugin only prints a token: check the kubeconfig)", name, shown, hits[0].Reason))
+				"context %s logs in with %s, which matches destructive rules: %s (a credential plugin only prints a token: check the kubeconfig)", name, shown, hits[0].Reason))
 		}
 		if cl.isAgent() {
-			if err := guardSafety(cl, "letting context "+name+" run `"+shown+"` on this computer"+programNote(e.Command, pluginProgram(e.Command))+" whenever komando logs in, also for AI agents' later commands"); err != nil {
+			if err := guardSafety(cl, "letting context "+name+" run "+shown+" on this computer"+programNote(e.Command, pluginProgram(e.Command))+" whenever komando logs in, also for AI agents' later commands"); err != nil {
 				return err
 			}
 		}
