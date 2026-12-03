@@ -220,3 +220,8 @@ When piped, every command prints one JSON envelope: branch on `ok`,
 `{"host":...,"session":...}`: the envelope is the last line, and the run's
 stderr is merged into its stdout.
 Targets the command could not use are listed in `meta.skipped`.
+`host ssh exec` puts its record of the command in `data`: `command` hides
+anything that looks like a secret and hides more when it cannot be sure
+(`[hidden]`, `[hidden: a script of N bytes]`); `commands` names the programs
+that ran and `command_sha256` hashes the command, left out when anything was
+hidden (best effort). The audit log stores the same.

@@ -463,6 +463,13 @@ session's own command: start it with `komando host ssh exec`, stop it with `--st
 - Everything is recorded in `komando audit list` (an AI agent is recorded as
   such). `komando audit check` checks that nobody edited it. Set
   `KOMANDO_ACTOR=YOUR_NAME`.
+- The stored command hides anything that looks like a secret, and hides more
+  when it cannot be sure: `[hidden]` for a value, `[hidden: a script of N
+  bytes]` for a script. The command names and a hash are stored beside it
+  (`remote_commands` and `remote_sha256` in the audit log; `commands` and
+  `command_sha256` in `host ssh exec`'s JSON; the hash is left out when
+  anything was hidden). It is a best effort: keep a secret in the vault and
+  pass it with `--env K=credential:NAME`, not in the command.
 
 ## 8. Error codes and what to do
 
