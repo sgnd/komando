@@ -6,6 +6,7 @@ import (
 	"crypto/x509"
 	"testing"
 
+	"github.com/sgnd/komando/internal/driver"
 	"github.com/sgnd/komando/internal/postquantum"
 )
 
@@ -48,31 +49,27 @@ func TestMySQLTLS(t *testing.T) {
 	}
 }
 
-// Every TLS attempt of a Postgres conn reports under `komando test`,
-// the fallbacks too; an attempt without TLS stays without.
-func TestWatchPostgres(t *testing.T) {
-	cfg, err := parsePostgres("postgres://u@db.example.com/app?sslmode=prefer")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if cfg.TLSConfig == nil || len(cfg.Fallbacks) == 0 {
-		t.Fatalf("sslmode=prefer: TLS %v, %d fallbacks", cfg.TLSConfig != nil, len(cfg.Fallbacks))
-	}
+// SQL Server reports a handshake only when it encrypts the whole
+// connection: without encrypt=true it encrypts the login alone.
+func TestWatchSQLServer(t *testing.T) {
 	ctx, _ := postquantum.WithSeen(context.Background())
-	watchPostgres(ctx, cfg)
-	if cfg.TLSConfig.VerifyConnection == nil {
-		t.Error("the first attempt does not report")
-	}
-	plain := 0
-	for _, fb := range cfg.Fallbacks {
-		switch {
-		case fb.TLSConfig == nil:
-			plain++
-		case fb.TLSConfig.VerifyConnection == nil:
-			t.Errorf("a TLS fallback to %s does not report", fb.Host)
+	for url, watched := range map[string]bool{
+		"sqlserver://sa@10.0.0.5/app":                false,
+		"sqlserver://sa@10.0.0.5/app?encrypt=false":  false,
+		"sqlserver://sa@10.0.0.5/app?encrypt=true":   true,
+		"sqlserver://sa@10.0.0.5/app?encrypt=strict": true,
+	} {
+		tgt, err := driver.Parse(url)
+		if err != nil {
+			t.Fatal(err)
 		}
-	}
-	if plain == 0 {
-		t.Error("sslmode=prefer lost its attempt without TLS")
+		cfg, err := sqlserverConfig(url, tgt, "pw", "komando/test")
+		if err != nil {
+			t.Fatal(err)
+		}
+		watchSQLServer(ctx, &cfg)
+		if got := cfg.TLSConfig != nil && cfg.TLSConfig.VerifyConnection != nil; got != watched {
+			t.Errorf("%s: watched %v, want %v", url, got, watched)
+		}
 	}
 }

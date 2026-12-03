@@ -85,16 +85,22 @@ func sqlserverConfig(rawURL string, t driver.Target, password, appName string) (
 	return cfg, nil
 }
 
+// watchSQLServer lets `komando test` read the TLS handshake of a
+// connection encrypted throughout. Without encrypt=true (or strict) the
+// driver encrypts the login alone and the data goes plain, so its
+// handshake is not reported as if it covered the connection.
+func watchSQLServer(ctx context.Context, cfg *msdsn.Config) {
+	if cfg.Encryption == msdsn.EncryptionRequired || cfg.Encryption == msdsn.EncryptionStrict {
+		cfg.TLSConfig = postquantum.Watch(ctx, cfg.TLSConfig)
+	}
+}
+
 func openSQLServer(ctx context.Context, rawURL string, t driver.Target, password string, dial DialFunc, appName string, _ bool) (*sql.DB, error) {
 	cfg, err := sqlserverConfig(rawURL, t, password, appName)
 	if err != nil {
 		return nil, err
 	}
-	// only a connection encrypted throughout reports its handshake: without
-	// encrypt=true the driver encrypts the login alone
-	if cfg.Encryption == msdsn.EncryptionRequired || cfg.Encryption == msdsn.EncryptionStrict {
-		cfg.TLSConfig = postquantum.Watch(ctx, cfg.TLSConfig)
-	}
+	watchSQLServer(ctx, &cfg)
 	conn := mssql.NewConnectorConfig(cfg)
 	if dial != nil {
 		conn.Dialer = viaDialer{dial: dial, host: cfg.Host}
