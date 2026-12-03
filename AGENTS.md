@@ -46,8 +46,8 @@ under a pseudo-terminal and komando does not know your agent, set
    two or more words as the command and its arguments, each quoted for the
    server's shell, so a `*`, `~`, `$` or `|` in them is plain text there; give a
    line for the server's shell as one word, or as one string, `-c "COMMAND"`.
-   `meta.warnings` names such a word before the run, and a word that is `~`
-   or starts with `~/` stops with `USAGE`.
+   `meta.warnings` names such a word by its number before the run, and a
+   word that starts with `~/` stops with `USAGE`.
 5. Read files with `komando host ssh exec TARGET --read-only -- cat PATH`,
    put a whole file with `komando copy`, and change a line with a small
    command that keeps a copy (`sed -i.bak ...`) over `exec` (it overwrites an older

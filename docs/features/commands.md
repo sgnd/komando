@@ -26,11 +26,13 @@ word stays an empty argument. A `*`, `~`, `$`, `|` or `;` inside those words
 is text on the server: for the server's shell to read it (a pattern, the
 server's home folder, a variable, a pipe), give the line as one word
 (`-- 'ls /var/log/*.gz'`) or with `-c`. Before the run komando names each
-such word on stderr (in `meta.warnings` for an agent), because a command
-can succeed on the literal text and say nothing: `-- rm -f '/tmp/*.log'`
-deletes nothing and exits 0. A word that is `~` or starts with `~/` is
-refused with `USAGE` before the run: no program reads it as the home
-folder, and `mkdir -p` would make a folder named `~`. A first word
+such word (also one with `[` or a brace list such as `{a,b}`) on stderr and
+in `meta.warnings`, by its number after `--` and the characters it holds,
+because a command can succeed on the literal text and say nothing:
+`-- rm -f '/tmp/*.log'` deletes nothing and exits 0. A word that starts
+with `~/` is refused with `USAGE` before the run: no program reads it as
+the home folder, and `mkdir -p` would make a folder named `~`. A lone `~`
+(`tr '~' _`) gets the note only. A first word
 `NAME=value` is the program's name on the server (exit 127): give the
 variable with `--env NAME=VALUE`. On a Windows server PowerShell's own
 commands get the words exactly, and read `*` and `~` in a path themselves.
