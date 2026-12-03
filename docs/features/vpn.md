@@ -98,6 +98,14 @@ komando vpn proxy add office --proxy-address proxy.corp.example:3128
   reuse the secrets of the VPN it replaces, when nothing else uses them,
   and a secret that nothing uses and that holds the same key already (the
   same file added again after `vpn KIND remove`) is reused too.
+- WireGuard's key exchange (X25519) is not post-quantum. A `PresharedKey`
+  in the `[Peer]` section adds a symmetric key to it, which a quantum
+  computer cannot break later from recorded traffic. komando keeps it in
+  the vault as `NAME-psk` and uses it on every connection. Make it on the
+  server with `wg genpsk` (256 random bits) and put the same line in the
+  server's `[Peer]` for you and in your `.conf` before `vpn wireguard add`;
+  never type it on a command line. komando supports one preshared key per
+  VPN.
 - `--credential` and `--psk-credential` take the name of a secret saved
   with `komando credential password add NAME` (see [Secrets](secrets.md)); another store
   (`env:VAR`, `op://...`) is refused. For Tailscale it is an auth key. The VPN sends

@@ -28,6 +28,7 @@ these fields:
 | `reboot_required`, `reboot_packages` | a reboot is needed, and for which packages (Debian and Ubuntu; `kernel` when needrestart sees a newer kernel than the running one); on dnf/yum from `needs-restarting -r` |
 | `services_need_restart` | services that run old code, from `needrestart` (or `needs-restarting -s` on dnf/yum); `null` without either, or without sudo |
 | `sudo_nopasswd`, `login_user` | the login user, and whether sudo works without a password: the same check as `komando test` |
+| `key_exchange` | the SSH key exchange the connection used: `protocol` (`ssh`), `name`, `post_quantum`, and a `hint` with what to change on the server when it is not post-quantum ([Security standards](security-standards.md#post-quantum)); not there over WinRM |
 | `disks` | every real file system: `mount`, `device`, `size_mb`, `used_mb`, `avail_mb` and `used_pct` |
 | `docker` | `installed`, `version`, `daemon_reachable`, `server_version`, `swarm` (the role: manager, worker, none), `containers_running` |
 | `pm2` | Node.js apps run by PM2, outside containers: `daemon_users` (every user running PM2), `apps` of the login user (`name`, `status`, `pid`, `restarts`, `cpu_pct`, `memory_mb`), `other_users` |

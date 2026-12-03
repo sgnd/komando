@@ -21,6 +21,7 @@ import (
 
 	kdriver "github.com/sgnd/komando/internal/driver"
 	"github.com/sgnd/komando/internal/out"
+	"github.com/sgnd/komando/internal/postquantum"
 )
 
 // ClickHouse, over its HTTP interface (8123, 8443 with TLS), with
@@ -358,7 +359,7 @@ func clickhouseErr(err error) error {
 // the certificate checked against the system's CAs or the conn's ?ca=,
 // through dial (--via, a VPN) when there is one, never through a proxy
 // from the environment.
-func openClickHouse(_ string, t kdriver.Target, password string, dial DialFunc, appName string, readOnly bool) (*sql.DB, error) {
+func openClickHouse(ctx context.Context, _ string, t kdriver.Target, password string, dial DialFunc, appName string, readOnly bool) (*sql.DB, error) {
 	scheme := "http"
 	tr := &http.Transport{
 		Proxy:                 nil,
@@ -379,7 +380,7 @@ func openClickHouse(_ string, t kdriver.Target, password string, dial DialFunc, 
 		if err != nil {
 			return nil, err
 		}
-		tr.TLSClientConfig = &tls.Config{MinVersion: tls.VersionTLS12, ServerName: host, RootCAs: pool, InsecureSkipVerify: t.TLS == "skip-verify"}
+		tr.TLSClientConfig = postquantum.Watch(ctx, &tls.Config{MinVersion: tls.VersionTLS12, ServerName: host, RootCAs: pool, InsecureSkipVerify: t.TLS == "skip-verify"})
 	}
 	user := t.User
 	if user == "" {

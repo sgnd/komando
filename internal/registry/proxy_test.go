@@ -27,7 +27,7 @@ func TestRegistryThroughProxy(t *testing.T) {
 	t.Setenv("NO_PROXY", "")
 	ctx := context.Background()
 
-	if err := New("example.com", TLS{RootCAs: pool}, "", "", nil).Ping(ctx); err != nil {
+	if err := New(context.Background(), "example.com", TLS{RootCAs: pool}, "", "", nil).Ping(ctx); err != nil {
 		t.Fatalf("through the proxy: %v", err)
 	}
 	if h := p.Hosts(); !slices.Equal(h, []string{"example.com:443"}) {
@@ -35,7 +35,7 @@ func TestRegistryThroughProxy(t *testing.T) {
 	}
 
 	t.Setenv("NO_PROXY", ".invalid") // a name that never resolves: no real network
-	err = New("registry.invalid", TLS{RootCAs: pool}, "", "", nil).Ping(ctx)
+	err = New(context.Background(), "registry.invalid", TLS{RootCAs: pool}, "", "", nil).Ping(ctx)
 	if len(p.Hosts()) != 1 || err == nil {
 		t.Errorf("NO_PROXY: proxy asked %v, err %v; want a direct (failing) dial", p.Hosts(), err)
 	}
@@ -44,7 +44,7 @@ func TestRegistryThroughProxy(t *testing.T) {
 	via := func(ctx context.Context, network, _ string) (net.Conn, error) {
 		return (&net.Dialer{}).DialContext(ctx, network, srv.Listener.Addr().String())
 	}
-	if err := New("example.com", TLS{RootCAs: pool}, "", "", via).Ping(ctx); err != nil {
+	if err := New(context.Background(), "example.com", TLS{RootCAs: pool}, "", "", via).Ping(ctx); err != nil {
 		t.Fatalf("through --via: %v", err)
 	}
 	if len(p.Hosts()) != 1 {

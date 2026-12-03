@@ -55,7 +55,7 @@ func TestACRLoginFromAzure(t *testing.T) {
 		t.Fatal(err)
 	}
 	open := func() *registry.Client {
-		return registry.New(strings.TrimPrefix(srv.URL, "https://"), registry.TLS{RootCAs: pool}, "", "", nil)
+		return registry.New(context.Background(), strings.TrimPrefix(srv.URL, "https://"), registry.TLS{RootCAs: pool}, "", "", nil)
 	}
 
 	var asked string
@@ -68,11 +68,11 @@ func TestACRLoginFromAzure(t *testing.T) {
 		t.Errorf("login %q %q, asked for %q", rc.User, rc.Password, asked)
 	}
 
-	rc = registry.New("shop01.azurecr.io", registry.TLS{}, "me", "own", nil)
+	rc = registry.New(context.Background(), "shop01.azurecr.io", registry.TLS{}, "me", "own", nil)
 	if err := cloudRegistryLogin(tcl, ctx, &store.Conn{PasswordRef: "credential:acr"}, "shop01.azurecr.io", rc); err != nil || rc.Password != "own" {
 		t.Errorf("a conn with --credential keeps it: %v %q", err, rc.Password)
 	}
-	rc = registry.New("ghcr.io", registry.TLS{}, "me", "", nil)
+	rc = registry.New(context.Background(), "ghcr.io", registry.TLS{}, "me", "", nil)
 	if err := cloudRegistryLogin(tcl, ctx, &store.Conn{}, "ghcr.io", rc); err != nil || rc.User != "me" {
 		t.Errorf("another registry: %v %q", err, rc.User)
 	}
@@ -80,7 +80,7 @@ func TestACRLoginFromAzure(t *testing.T) {
 	// an unchecked certificate never gets the Azure token, which is good
 	// for the whole subscription
 	asked = ""
-	unchecked := registry.New(strings.TrimPrefix(srv.URL, "https://"), registry.TLS{SkipVerify: true}, "", "", nil)
+	unchecked := registry.New(context.Background(), strings.TrimPrefix(srv.URL, "https://"), registry.TLS{SkipVerify: true}, "", "", nil)
 	if e := toErr(cloudRegistryLogin(tcl, ctx, &store.Conn{}, "shop01.azurecr.io", unchecked)); e.Code != "USAGE" || !strings.Contains(e.Message, "skip-verify") || asked != "" {
 		t.Errorf("skip-verify: %+v, asked for %q", e, asked)
 	}
@@ -122,20 +122,20 @@ func TestGoogleRegistryLogin(t *testing.T) {
 	defer func() { gcpToken = saved }()
 	ctx := context.Background()
 	gcpToken = func(context.Context) (string, error) { return "ya29.reg", nil }
-	rc := registry.New("europe-west1-docker.pkg.dev", registry.TLS{}, "", "", nil)
+	rc := registry.New(context.Background(), "europe-west1-docker.pkg.dev", registry.TLS{}, "", "", nil)
 	if err := cloudRegistryLogin(tcl, ctx, &store.Conn{}, "europe-west1-docker.pkg.dev", rc); err != nil || rc.User != "oauth2accesstoken" || rc.Password != "ya29.reg" {
 		t.Errorf("login: %v %q %q", err, rc.User, rc.Password)
 	}
-	rc = registry.New("gcr.io", registry.TLS{}, "_json_key", "{key}", nil)
+	rc = registry.New(context.Background(), "gcr.io", registry.TLS{}, "_json_key", "{key}", nil)
 	if err := cloudRegistryLogin(tcl, ctx, &store.Conn{PasswordRef: "credential:gar-key"}, "gcr.io", rc); err != nil || rc.User != "_json_key" {
 		t.Errorf("a service account key keeps its login: %v %q", err, rc.User)
 	}
-	if e := toErr(cloudRegistryLogin(tcl, ctx, &store.Conn{}, "gcr.io", registry.New("gcr.io", registry.TLS{Plain: true}, "", "", nil))); e.Code != "USAGE" {
+	if e := toErr(cloudRegistryLogin(tcl, ctx, &store.Conn{}, "gcr.io", registry.New(context.Background(), "gcr.io", registry.TLS{Plain: true}, "", "", nil))); e.Code != "USAGE" {
 		t.Errorf("plain http: %+v", e)
 	}
 	// the cloud-platform token is good for the whole project: never to an
 	// unchecked certificate
-	unchecked := registry.New("gcr.io", registry.TLS{SkipVerify: true}, "", "", nil)
+	unchecked := registry.New(context.Background(), "gcr.io", registry.TLS{SkipVerify: true}, "", "", nil)
 	if e := toErr(cloudRegistryLogin(tcl, ctx, &store.Conn{}, "gcr.io", unchecked)); e.Code != "USAGE" || !strings.Contains(e.Message, "skip-verify") || unchecked.Password != "" {
 		t.Errorf("skip-verify: %+v %q", e, unchecked.Password)
 	}
@@ -143,14 +143,14 @@ func TestGoogleRegistryLogin(t *testing.T) {
 	gcpToken = func(context.Context) (string, error) {
 		return "", fmt.Errorf("%w (%w): could not find default credentials", cloud.ErrGCPLogin, cloud.ErrGCPNoCredentials)
 	}
-	rc = registry.New("gcr.io", registry.TLS{}, "", "", nil)
+	rc = registry.New(context.Background(), "gcr.io", registry.TLS{}, "", "", nil)
 	if err := cloudRegistryLogin(tcl, ctx, &store.Conn{}, "gcr.io", rc); err != nil || rc.User != "" {
 		t.Errorf("no credentials stays anonymous: %v %q", err, rc.User)
 	}
 	gcpToken = func(context.Context) (string, error) {
 		return "", fmt.Errorf("%w: oauth2: invalid_grant", cloud.ErrGCPLogin)
 	}
-	e := toErr(cloudRegistryLogin(tcl, ctx, &store.Conn{}, "us-docker.pkg.dev", registry.New("us-docker.pkg.dev", registry.TLS{}, "", "", nil)))
+	e := toErr(cloudRegistryLogin(tcl, ctx, &store.Conn{}, "us-docker.pkg.dev", registry.New(context.Background(), "us-docker.pkg.dev", registry.TLS{}, "", "", nil)))
 	if e.Code != "GCP_LOGIN_REQUIRED" || !strings.Contains(e.Hint, "gcloud auth application-default login") || !strings.Contains(e.Message, "invalid_grant") {
 		t.Errorf("an expired login: %+v", e)
 	}
@@ -168,7 +168,7 @@ func TestECRLoginNeedsCheckedTLS(t *testing.T) {
 	ctx := context.Background()
 	const host = "123456789012.dkr.ecr.eu-west-1.amazonaws.com"
 	for name, tls := range map[string]registry.TLS{"skip-verify": {SkipVerify: true}, "plain http": {Plain: true}} {
-		rc := registry.New(host, tls, "", "", nil)
+		rc := registry.New(context.Background(), host, tls, "", "", nil)
 		e := toErr(cloudRegistryLogin(tcl, ctx, &store.Conn{}, host, rc))
 		if e == nil || e.Code != "USAGE" || !strings.Contains(e.Message, "Amazon ECR") || rc.Password != "" {
 			t.Errorf("%s: %+v, password %q", name, e, rc.Password)
@@ -179,13 +179,13 @@ func TestECRLoginNeedsCheckedTLS(t *testing.T) {
 	}
 	// a CA of the conn's own, or another address, is not the cloud's registry
 	for _, q := range []string{"?ca=credential:mine", "?resolve=127.0.0.1:8443"} {
-		rc := registry.New(host, registry.TLS{}, "", "", nil)
+		rc := registry.New(context.Background(), host, registry.TLS{}, "", "", nil)
 		e := toErr(cloudRegistryLogin(tcl, ctx, &store.Conn{URL: "registry://" + host + q}, host, rc))
 		if e == nil || e.Code != "USAGE" || rc.Password != "" || asked != 0 {
 			t.Errorf("%s: %+v, password %q, asked %d", q, e, rc.Password, asked)
 		}
 	}
-	rc := registry.New(host, registry.TLS{}, "", "", nil)
+	rc := registry.New(context.Background(), host, registry.TLS{}, "", "", nil)
 	if err := cloudRegistryLogin(tcl, ctx, &store.Conn{}, host+":443", rc); err != nil || rc.User != "AWS" || rc.Password != "ecr-pw" {
 		t.Errorf("checked TLS: %v %q %q", err, rc.User, rc.Password)
 	}

@@ -12,6 +12,7 @@ import (
 	"github.com/sgnd/komando/internal/cli/kit/term"
 	"github.com/sgnd/komando/internal/inventory"
 	"github.com/sgnd/komando/internal/out"
+	"github.com/sgnd/komando/internal/postquantum"
 	"github.com/sgnd/komando/internal/sshx"
 	"github.com/sgnd/komando/internal/store"
 )
@@ -28,6 +29,8 @@ type testResult struct {
 	SudoNoPasswd  *bool  `json:"sudo_nopasswd,omitempty"`
 	Admin         *bool  `json:"admin,omitempty"` // Windows: the login is an administrator
 	OS            string `json:"os,omitempty"`    // windows, for a Windows server
+	// KeyExchange is the one the SSH connection used (nil over WinRM)
+	KeyExchange *postquantum.KeyExchange `json:"key_exchange,omitempty"`
 }
 
 // testHost logs in and checks who we are and whether sudo needs a password.
@@ -41,7 +44,7 @@ func testHost(ctx context.Context, c *sshx.Client) (any, error) {
 		return nil, err
 	}
 	lines := strings.Split(o, "\n")
-	r := testResult{OK: true, LatencyMS: time.Since(t0).Milliseconds(), ServerVersion: string(c.ServerVersion())}
+	r := testResult{OK: true, LatencyMS: time.Since(t0).Milliseconds(), ServerVersion: string(c.ServerVersion()), KeyExchange: c.KeyExchange()}
 	if len(lines) >= 3 {
 		r.RemoteUser, r.Hostname = lines[0], lines[1]
 		b := lines[2] == "sudo-ok"

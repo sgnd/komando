@@ -22,6 +22,7 @@ import (
 
 	kdriver "github.com/sgnd/komando/internal/driver"
 	"github.com/sgnd/komando/internal/out"
+	"github.com/sgnd/komando/internal/postquantum"
 )
 
 // Snowflake, over its SQL REST API (POST /api/v2/statements), with
@@ -374,7 +375,7 @@ func sfReadOnly(query string) error {
 // (--via, a VPN) when there is one, never through a proxy from the
 // environment. password is the conn's secret: a private key (PEM) for
 // key-pair login, or a programmatic access token.
-func openSnowflake(rawURL string, t kdriver.Target, password string, dial DialFunc, appName string, readOnly bool) (*sql.DB, error) {
+func openSnowflake(ctx context.Context, rawURL string, t kdriver.Target, password string, dial DialFunc, appName string, readOnly bool) (*sql.DB, error) {
 	s, err := kdriver.ParseSnowflakeURL(rawURL)
 	if err != nil {
 		return nil, err
@@ -394,7 +395,7 @@ func openSnowflake(rawURL string, t kdriver.Target, password string, dial DialFu
 		IdleConnTimeout:       30 * time.Second,
 		TLSHandshakeTimeout:   15 * time.Second,
 		ExpectContinueTimeout: time.Second,
-		TLSClientConfig:       &tls.Config{MinVersion: tls.VersionTLS12, ServerName: host, RootCAs: pool},
+		TLSClientConfig:       postquantum.Watch(ctx, &tls.Config{MinVersion: tls.VersionTLS12, ServerName: host, RootCAs: pool}),
 	}
 	if dial != nil {
 		tr.DialContext = dial

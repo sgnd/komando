@@ -31,6 +31,9 @@ import (
 
 const approvalSecret = "komando-approval-totp"
 
+// approvalSecretBytes is the size of a new approval code secret.
+const approvalSecretBytes = 35
+
 // totp is the RFC 6238 code (HMAC-SHA1, 30 s steps, 6 digits) for step.
 func totp(secret []byte, step int64) string {
 	var msg [8]byte
@@ -178,7 +181,12 @@ func approvalCodeCmd() *cobra.Command {
 				return out.Errf(out.ExitPolicy, "NEEDS_PERSON", "a person runs `komando config approval-code` in their own terminal",
 					"setting up the approval code shows its secret, so only a person at a terminal can do it")
 			}
-			raw := make([]byte, 20)
+			// the secret is an HMAC key, so it has at least 256 bits like
+			// every symmetric key komando makes: 35 bytes are 280 bits, the
+			// least that is 56 base32 characters, a multiple of 8, so the
+			// text has no padding and no partial group (some apps have
+			// refused base32 of another length)
+			raw := make([]byte, approvalSecretBytes)
 			rand.Read(raw)
 			b32 := base32.StdEncoding.WithPadding(base32.NoPadding).EncodeToString(raw)
 			host, _ := os.Hostname()

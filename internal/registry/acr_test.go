@@ -59,7 +59,7 @@ func TestACRLogin(t *testing.T) {
 	ctx := context.Background()
 	host := strings.TrimPrefix(srv.URL, "https://")
 
-	c := New(host, tc, "", "", nil)
+	c := New(context.Background(), host, tc, "", "", nil)
 	if err := c.ACRLogin(ctx, "aad-ok", "t1"); err != nil {
 		t.Fatal(err)
 	}
@@ -70,15 +70,15 @@ func TestACRLogin(t *testing.T) {
 		t.Errorf("tags %v %v", tags, err)
 	}
 
-	err := New(host, tc, "", "", nil).ACRLogin(ctx, "aad-ok", "other")
+	err := New(context.Background(), host, tc, "", "", nil).ACRLogin(ctx, "aad-ok", "other")
 	if e, ok := err.(*Error); !ok || e.Status != 401 || !strings.Contains(e.Message, "another tenant") || strings.Contains(e.Error(), "aad-ok") {
 		t.Errorf("refused: %v", err)
 	}
-	if err := New(host, TLS{Plain: true}, "", "", nil).ACRLogin(ctx, "aad-ok", "t1"); err == nil || !strings.Contains(err.Error(), "https") {
+	if err := New(context.Background(), host, TLS{Plain: true}, "", "", nil).ACRLogin(ctx, "aad-ok", "t1"); err == nil || !strings.Contains(err.Error(), "https") {
 		t.Errorf("plain http: %v", err)
 	}
 	// with the certificate unchecked, anyone on the path could take the token
-	if err := New(host, TLS{SkipVerify: true}, "", "", nil).ACRLogin(ctx, "aad-ok", "t1"); err == nil || !strings.Contains(err.Error(), "certificate") {
+	if err := New(context.Background(), host, TLS{SkipVerify: true}, "", "", nil).ACRLogin(ctx, "aad-ok", "t1"); err == nil || !strings.Contains(err.Error(), "certificate") {
 		t.Errorf("skip-verify: %v", err)
 	}
 }

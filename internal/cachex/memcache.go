@@ -18,6 +18,7 @@ import (
 
 	"github.com/sgnd/komando/internal/driver"
 	"github.com/sgnd/komando/internal/out"
+	"github.com/sgnd/komando/internal/postquantum"
 )
 
 // Memcached, through its text protocol (github.com/memcached/memcached
@@ -48,7 +49,7 @@ func openMemcache(ctx context.Context, t driver.Target, password string, dial Di
 			c.Close()
 			return nil, err
 		}
-		tc := tls.Client(c, &tls.Config{ServerName: host, MinVersion: tls.VersionTLS12, RootCAs: pool})
+		tc := tls.Client(c, postquantum.Watch(ctx, &tls.Config{ServerName: host, MinVersion: tls.VersionTLS12, RootCAs: pool}))
 		if err := tc.HandshakeContext(ctx); err != nil {
 			c.Close()
 			return nil, connectErr(t, err)

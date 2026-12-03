@@ -20,6 +20,7 @@ import (
 
 	"github.com/sgnd/komando/internal/driver"
 	"github.com/sgnd/komando/internal/out"
+	"github.com/sgnd/komando/internal/postquantum"
 )
 
 // go-redis logs a failed dial to stderr itself, which breaks the JSON an
@@ -44,7 +45,7 @@ func Open(ctx context.Context, t driver.Target, password string, dial DialFunc, 
 		if err != nil {
 			return nil, err
 		}
-		tc = &tls.Config{MinVersion: tls.VersionTLS12, RootCAs: pool} // nil pool: this computer's CAs
+		tc = postquantum.Watch(ctx, &tls.Config{MinVersion: tls.VersionTLS12, RootCAs: pool}) // nil pool: this computer's CAs
 	}
 	dialer := redisDialer(dial, tc, timeout)
 	var c redis.UniversalClient

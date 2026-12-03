@@ -17,6 +17,7 @@ import (
 
 	"github.com/sgnd/komando/internal/capability"
 	"github.com/sgnd/komando/internal/out"
+	"github.com/sgnd/komando/internal/postquantum"
 )
 
 // Family is the shell a text is written for.
@@ -68,6 +69,9 @@ type Output struct {
 	Stdout, Stderr string
 	ExitCode       int
 	Truncated      bool // stdout was cut at the output cap
+	// KeyExchange is the key exchange of the connection the text ran on
+	// (nil: not known); the facts show it
+	KeyExchange *postquantum.KeyExchange
 }
 
 // Values are a snippet's variables after Check, for a client call.

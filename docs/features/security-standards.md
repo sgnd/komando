@@ -84,6 +84,43 @@ organization.
 | Signed-Releases: SLSA Build Level 2 provenance | Met. Check a download with `gh attestation verify komando_*.tar.gz --repo sgnd/komando` |
 | Branch-Protection, Code-Review | Yours to do. In GitHub, protect `main`, require a review and CI |
 
+## Post-quantum
+
+Traffic recorded today could be decrypted by a quantum computer later.
+komando uses hybrid key exchanges (ML-KEM with X25519) wherever its
+libraries have one, so both halves must be broken. Signatures are checked
+when a connection starts, so a future quantum computer cannot reuse an old
+recording against them; they move when servers support a hybrid.
+
+`komando test` shows what was used: `key_exchange` in the `detail` of a
+server, database, cache, queue or registry (and in the facts of a server)
+names the SSH key exchange or the TLS group the server chose, as komando's
+SSH and TLS libraries finished the handshake, and for Postgres as the
+connection it kept: a TLS attempt that is refused, followed by a login
+without TLS, counts as no TLS. A conn whose login or data goes without TLS
+says so (`protocol` `none`), whatever else the check saw. When a check
+makes several connections (a registry's token service, the nodes of a
+Redis Cluster), the weakest one is shown, with the `server` it went to: a
+password that crossed it is only as safe as that connection. When the
+server chose a classical one, the hint says the server is the limit and
+what to change on it. `certificate_checked` false means komando did not
+check the server's certificate (`?tls=skip-verify`, `sslmode=require`): a
+post-quantum exchange then keeps a recording from being read later, but
+not a person in the middle, who would hold the key.
+
+| Where | What komando uses | Status |
+|---|---|---|
+| SSH key exchange | `mlkem768x25519-sha256` asked for first, then curve25519 | Met with OpenSSH 9.9 or later on the server |
+| TLS (databases, caches, queues, storage, registries, clusters, WinRM, HashiCorp Vault, OpenVPN, SSL VPNs, `komando update`) | `X25519MLKEM768` offered first, TLS 1.2 to 1.3; no setting removes it | Met where the server's TLS library has it (OpenSSL 3.5 or later). TLS 1.2 has no post-quantum group |
+| Sealed file for the iPhone app | HPKE with X-Wing (ML-KEM-768 and X25519), AES-256-GCM | Met |
+| Vault, store, sealed file with a passphrase | AES-256-GCM with 256-bit keys, scrypt | Met: no public key to break |
+| WireGuard | X25519, plus the `PresharedKey` of your `.conf`, which komando keeps in the vault | Met with a preshared key ([VPN](vpn.md)). Yours to do: add one with `wg genpsk` |
+| IPsec IKEv2 | Diffie-Hellman groups 14, 19, 20 and 31 | Not met: komando's IKEv2 has no additional ML-KEM key exchange (RFC 9370) yet |
+| IKEv1, L2TP, SMB, WinRM over plain HTTP, Oracle native encryption, Tailscale | the protocol's own classical exchange | Not met: the protocol or the service has no post-quantum option. Use IKEv2, TLS or a preshared key where you can |
+| SSH host and user keys, the phone's key | Ed25519, ECDSA, RSA | Not yet: OpenSSH 10.4's hybrid signature is experimental and not in komando's SSH library |
+| Release signature, build provenance | Ed25519 (`checksums.txt.sig`), GitHub's attestation (ECDSA) | Not yet: an ML-DSA signature next to Ed25519 is planned |
+| Approval code | TOTP (HMAC-SHA1) with a 256-bit secret | Met: symmetric |
+
 ## Limits
 
 What komando does not cover:

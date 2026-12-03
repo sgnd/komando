@@ -99,7 +99,7 @@ func Open(ctx context.Context, rawURL string, t driver.Target, password string, 
 		}
 	case "mysql":
 		var err error
-		if db, err = openMySQL(rawURL, t, password, dial); err != nil {
+		if db, err = openMySQL(ctx, rawURL, t, password, dial); err != nil {
 			return nil, err
 		}
 	case "sqlite":
@@ -118,7 +118,7 @@ func Open(ctx context.Context, rawURL string, t driver.Target, password string, 
 		}
 	case "sqlserver", "oracle", "clickhouse", "snowflake", "bigquery":
 		var err error
-		if db, err = openers[t.Kind.Name](rawURL, t, password, dial, appName, readOnly); err != nil {
+		if db, err = openers[t.Kind.Name](ctx, rawURL, t, password, dial, appName, readOnly); err != nil {
 			return nil, err
 		}
 	case "mongodb":
@@ -695,12 +695,14 @@ func queryErr(kind string, ctx context.Context, err error) error {
 
 // pinCA makes every TLS attempt check the server's certificate against
 // pool (the conn's ?ca=) and its name, and drops the attempts without TLS
-// that sslmode=prefer would make.
+// that sslmode=prefer would make. A config pgx parsed is changed in place:
+// pgx finds the conn's client certificate (sslcert, sslkey) by that very
+// config, and a copy would go without it.
 func pinCA(cfg *pgx.ConnConfig, pool *x509.CertPool) {
 	set := func(tc *tls.Config, host string) *tls.Config {
-		c := &tls.Config{MinVersion: tls.VersionTLS12}
-		if tc != nil {
-			c = tc.Clone()
+		c := tc
+		if c == nil {
+			c = &tls.Config{MinVersion: tls.VersionTLS12}
 		}
 		c.RootCAs, c.InsecureSkipVerify, c.VerifyPeerCertificate, c.VerifyConnection = pool, false, nil, nil
 		if c.ServerName == "" {

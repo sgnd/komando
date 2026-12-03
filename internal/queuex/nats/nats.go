@@ -21,6 +21,7 @@ import (
 
 	"github.com/sgnd/komando/internal/driver"
 	"github.com/sgnd/komando/internal/out"
+	"github.com/sgnd/komando/internal/postquantum"
 	"github.com/sgnd/komando/internal/queuex"
 )
 
@@ -42,7 +43,7 @@ type Nats struct {
 // server requires it), checked against the server's name.
 func Open(ctx context.Context, t driver.Target, password string, dial queuex.DialFunc, timeout time.Duration, clientID string) (queuex.Queue, error) {
 	n := &Nats{t: t, timeout: timeout}
-	opts, err := n.options(password, dial, clientID)
+	opts, err := n.options(ctx, password, dial, clientID)
 	if err != nil {
 		return nil, err
 	}
@@ -92,7 +93,7 @@ func Open(ctx context.Context, t driver.Target, password string, dial queuex.Dia
 
 // options are nats.go's options for the conn: one try per server, no
 // reconnects, no servers but the conn's own, and the login.
-func (n *Nats) options(password string, dial queuex.DialFunc, clientID string) ([]natsgo.Option, error) {
+func (n *Nats) options(ctx context.Context, password string, dial queuex.DialFunc, clientID string) ([]natsgo.Option, error) {
 	if dial == nil {
 		dial = (&net.Dialer{Timeout: n.timeout}).DialContext
 	}
@@ -114,7 +115,7 @@ func (n *Nats) options(password string, dial queuex.DialFunc, clientID string) (
 		if err != nil {
 			return nil, err
 		}
-		opts = append(opts, natsgo.Secure(&tls.Config{MinVersion: tls.VersionTLS12, RootCAs: pool, InsecureSkipVerify: n.t.TLS == "skip-verify"})) // #nosec G402 -- only with ?tls=skip-verify, which doctor flags
+		opts = append(opts, natsgo.Secure(postquantum.Watch(ctx, &tls.Config{MinVersion: tls.VersionTLS12, RootCAs: pool, InsecureSkipVerify: n.t.TLS == "skip-verify"}))) // #nosec G402 -- only with ?tls=skip-verify, which doctor flags
 	}
 	login, err := loginOption(n.t, password)
 	if err != nil {

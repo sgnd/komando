@@ -19,6 +19,7 @@ import (
 
 	"github.com/sgnd/komando/internal/driver"
 	"github.com/sgnd/komando/internal/out"
+	"github.com/sgnd/komando/internal/postquantum"
 )
 
 // Mongo is an open MongoDB conn and the database its commands use.
@@ -57,6 +58,7 @@ func OpenMongo(ctx context.Context, rawURL string, t driver.Target, password str
 		}
 		o.TLSConfig.RootCAs, o.TLSConfig.InsecureSkipVerify = pool, false
 	}
+	o.TLSConfig = postquantum.Watch(ctx, o.TLSConfig) // nil: no TLS
 	if dial != nil {
 		o.SetDialer(dialerFunc(dial))
 	}

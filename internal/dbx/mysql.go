@@ -3,6 +3,7 @@ package dbx
 import (
 	"context"
 	"crypto/tls"
+	"crypto/x509"
 	"database/sql"
 	"errors"
 	"fmt"
@@ -16,6 +17,7 @@ import (
 
 	"github.com/sgnd/komando/internal/driver"
 	"github.com/sgnd/komando/internal/out"
+	"github.com/sgnd/komando/internal/postquantum"
 )
 
 // viaNet is the network name the MySQL driver uses for connections that go
@@ -23,7 +25,7 @@ import (
 // registration is enough.
 const viaNet = "komando-via"
 
-func openMySQL(rawURL string, t driver.Target, password string, dial DialFunc) (*sql.DB, error) {
+func openMySQL(ctx context.Context, rawURL string, t driver.Target, password string, dial DialFunc) (*sql.DB, error) {
 	u, err := url.Parse(driver.WithoutCA(rawURL))
 	if err != nil {
 		return nil, out.Usage("komando cannot read the mysql URL: %v", err)
@@ -35,10 +37,11 @@ func openMySQL(rawURL string, t driver.Target, password string, dial DialFunc) (
 	// DATETIME stay what they are
 	cfg.ParseTime, cfg.Loc = false, time.UTC
 	cfg.Params = map[string]string{}
+	tlsMode := ""
 	for k, vs := range u.Query() {
 		switch k {
 		case "tls":
-			cfg.TLSConfig = vs[0] // true | false | skip-verify | preferred
+			tlsMode = vs[0] // true | false | skip-verify | preferred
 		default:
 			cfg.Params[k] = vs[0] // session variables
 		}
@@ -47,13 +50,11 @@ func openMySQL(rawURL string, t driver.Target, password string, dial DialFunc) (
 	if err != nil {
 		return nil, err
 	}
-	if pool != nil {
-		host, _, _ := net.SplitHostPort(t.Address)
-		if err := mysql.RegisterTLSConfig("komando-ca", &tls.Config{RootCAs: pool, ServerName: host, MinVersion: tls.VersionTLS12}); err != nil {
-			return nil, err
-		}
-		cfg.TLSConfig = "komando-ca"
+	if cfg.TLS, err = mysqlTLS(tlsMode, pool, t.Address); err != nil {
+		return nil, err
 	}
+	cfg.AllowFallbackToPlaintext = tlsMode == "preferred" && pool == nil
+	cfg.TLS = postquantum.Watch(ctx, cfg.TLS)
 	if dial != nil {
 		mysql.RegisterDialContext(viaNet, func(ctx context.Context, addr string) (net.Conn, error) { return dial(ctx, "tcp", addr) })
 		cfg.Net = viaNet
@@ -63,6 +64,26 @@ func openMySQL(rawURL string, t driver.Target, password string, dial DialFunc) (
 		return nil, out.Usage("komando cannot use the mysql settings: %v", err)
 	}
 	return sql.OpenDB(conn), nil
+}
+
+// mysqlTLS is the TLS config for the URL's ?tls= (the driver's own table,
+// written out here so komando holds the config and `komando test` can
+// read the handshake from it); with ?ca= every mode checks the
+// certificate against it. nil: no TLS.
+func mysqlTLS(mode string, pool *x509.CertPool, addr string) (*tls.Config, error) {
+	host, _, _ := net.SplitHostPort(addr)
+	if pool != nil {
+		return &tls.Config{RootCAs: pool, ServerName: host, MinVersion: tls.VersionTLS12}, nil
+	}
+	switch mode {
+	case "", "false":
+		return nil, nil
+	case "true":
+		return &tls.Config{ServerName: host, MinVersion: tls.VersionTLS12}, nil
+	case "skip-verify", "preferred":
+		return &tls.Config{InsecureSkipVerify: true, MinVersion: tls.VersionTLS12}, nil // #nosec G402 -- only with ?tls=skip-verify or preferred, which doctor flags
+	}
+	return nil, out.Usage("komando cannot use the mysql settings: tls=%s is not one of true, false, skip-verify or preferred", mode)
 }
 
 func isUnknownVariable(err error) bool {
