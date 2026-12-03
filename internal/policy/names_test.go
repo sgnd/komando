@@ -28,7 +28,7 @@ func TestCommandNames(t *testing.T) {
 		{"for f in a b; do gzip $f; done", []string{"gzip"}, true},
 		{"echo $(date) > /tmp/x", []string{"echo", "date"}, true},
 		{"sh -c 'rm -rf /data; ls'", []string{"sh", "rm", "ls"}, true},
-		{"docker exec -i web rm /x", []string{"docker", "rm"}, true},
+		{"docker exec -i web ls /x", []string{"docker", "ls"}, true},
 		{"echo 'unclosed", []string{"echo"}, false},
 		{"/usr/bin/env -i FOO=1 /bin/ls", []string{"/usr/bin/env", "/bin/ls"}, true},
 	} {
