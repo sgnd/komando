@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"bytes"
 	"crypto/ecdsa"
 	"crypto/ed25519"
 	"crypto/elliptic"
@@ -9,8 +10,14 @@ import (
 	"crypto/x509"
 	"encoding/json"
 	"encoding/pem"
+	"errors"
 	"io"
+	"net"
+	"os"
+	"path/filepath"
+	"strconv"
 	"strings"
+	"sync/atomic"
 	"testing"
 
 	"golang.org/x/crypto/ssh"
@@ -319,4 +326,64 @@ func TestKeyAddTextAsArgument(t *testing.T) {
 	if strings.Contains(auditText(t), keyBody(text)) {
 		t.Error("the audit log holds the key")
 	}
+}
+
+// A pasted key logs in: the server takes only that key. No file under the
+// home holds the key's text; the sealed store keeps it encrypted.
+func TestKeyAddTextLogsIn(t *testing.T) {
+	tmp := t.TempDir()
+	t.Setenv("HOME", tmp)
+	t.Setenv("USERPROFILE", tmp)
+	t.Setenv("SSH_AUTH_SOCK", "")
+	setHome(t, filepath.Join(tmp, ".komando"))
+	invEnv(t)
+	text, pub := edKeyText(t)
+	_, hostKey, _ := ed25519.GenerateKey(rand.Reader)
+	hostSigner, _ := ssh.NewSignerFromKey(hostKey)
+	var used atomic.Bool
+	cfg := &ssh.ServerConfig{PublicKeyCallback: func(_ ssh.ConnMetadata, k ssh.PublicKey) (*ssh.Permissions, error) {
+		if !bytes.Equal(k.Marshal(), pub.Marshal()) {
+			return nil, errors.New("not this key")
+		}
+		used.Store(true)
+		return nil, nil
+	}}
+	cfg.AddHostKey(hostSigner)
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { ln.Close() })
+	s := &fakeServer{port: ln.Addr().(*net.TCPAddr).Port}
+	s.answer = func(cmd string) (string, int) {
+		if out, status, ok := sessionAnswer(cmd, "up\n", true, 0); ok {
+			return out, status
+		}
+		return "up\n", 0
+	}
+	go func() {
+		for {
+			nc, err := ln.Accept()
+			if err != nil {
+				return
+			}
+			go s.serve(nc, cfg)
+		}
+	}()
+	if _, e := addKeyText(t, text, "k1"); e != nil {
+		t.Fatalf("%s: %s", e.Code, e.Message)
+	}
+	mustRun(t, "host", "ssh", "add", "web", "deploy@127.0.0.1", "--port", strconv.Itoa(s.port), "--key", "k1")
+	mustRun(t, "--host-key-policy", "accept-new", "host", "ssh", "exec", "web", "--", "uptime")
+	if !used.Load() {
+		t.Error("the server never saw the pasted key")
+	}
+	_ = filepath.WalkDir(tmp, func(p string, d os.DirEntry, err error) error {
+		if err == nil && !d.IsDir() {
+			if b, _ := os.ReadFile(p); bytes.Contains(b, []byte(keyBody(text))) {
+				t.Errorf("%s holds the key's text", p)
+			}
+		}
+		return nil
+	})
 }
