@@ -568,6 +568,13 @@ func gateAudit(cl *call, label string, key gateKey, req gateRequest, name string
 	if st, err := store.Load(); err == nil {
 		syslog = st.Settings.AuditSyslog
 	}
+	if s := storedLine(req.args); req.args != nil && s != commandLineOf(req.args) {
+		twin := "komando " + s // a key's own --password VALUE: the line from its words, masked
+		if req.agent != "" {
+			twin = "KOMANDO_AGENT=" + argWord(req.agent) + " " + twin
+		}
+		cl.out.StoreAs(req.raw, twin)
+	}
 	ran := cl.out.Stored(req.raw)
 	if len(ran) > 2000 {
 		ran = ran[:2000] + "..."

@@ -397,11 +397,18 @@ func stringEnd(b []byte, i int) int {
 // it. No value crosses ; & | < > a backquote, $( or a line break, so a
 // command a word holds (sh -c 'PGPASSWORD=x; rm -rf /data') stays visible.
 // Masking the line after quoting cannot know where a word ends.
+//
+// The word after a secret option given without = (--password VALUE) is
+// its value, whatever it starts with: a parser takes -Xy9... there too.
+// Without the program's flags komando cannot tell an option that takes no
+// value, so the next option's name (--password --verbose) is hidden in the
+// stored copy; -- itself is kept. A short option (-p VALUE) names no
+// secret and is not known.
 func MaskWords(words []string) []string {
 	masked := make([]string, len(words))
 	for i, w := range words {
 		masked[i] = MaskSecrets(maskWordValues(w))
-		if i > 0 && secretOption(words[i-1]) && w != "" && !strings.HasPrefix(w, "-") {
+		if i > 0 && secretOption(words[i-1]) && w != "" && w != "--" {
 			masked[i] = Hidden // --password VALUE: the next word is the value
 		}
 	}

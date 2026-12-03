@@ -66,7 +66,15 @@ func confirmProtected(cl *call, names []string) bool {
 func protectedQuestions(args, names []string, it string) (shown, stored string) {
 	q := "%s (protected): about to run `%s`, which can change %s. Continue?"
 	return fmt.Sprintf(q, strings.Join(names, ", "), protectedLine(args), it),
-		fmt.Sprintf(q, strings.Join(names, ", "), out.MaskSecrets(commandLineOf(out.MaskWords(args))), it)
+		fmt.Sprintf(q, strings.Join(names, ", "), storedLine(args), it)
+}
+
+// storedLine is a komando command line as the audit stores it: the values
+// komando's parser gave its own secret flags hidden (ownSecretsHidden, so
+// -e NAME=value and a value that starts with a dash too), then every word
+// masked (out.MaskWords), then the line.
+func storedLine(args []string) string {
+	return out.MaskSecrets(commandLineOf(out.MaskWords(ownSecretsHidden(args))))
 }
 
 // protectedLine is the command line the protected question shows.

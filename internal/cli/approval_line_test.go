@@ -102,6 +102,16 @@ func TestProtectedQuestionIsStoredMasked(t *testing.T) {
 	if !slices.Contains(cl.ttyYes, shown) {
 		t.Error("an earlier yes is not found by the shown question")
 	}
+	// komando's own secret flags, as its parser read them (read 9): a short
+	// flag, a name no pattern knows, a value that starts with a dash
+	for _, args := range [][]string{
+		{"host", "ssh", "exec", "web1", "-e", "APPVAR=plainvalue77", "--", "uptime"},
+		{"host", "ssh", "exec", "web1", "--env", "APPVAR=-plainvalue77", "--", "uptime"},
+	} {
+		if _, stored := protectedQuestions(args, []string{"web1"}, "it"); strings.Contains(stored, "plainvalue77") || !strings.Contains(stored, "APPVAR=") {
+			t.Errorf("%q: stored as %q", args, stored)
+		}
+	}
 }
 
 // For generated words, a line a person approves reads back, by the shell's

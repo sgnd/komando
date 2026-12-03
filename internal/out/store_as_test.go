@@ -33,3 +33,17 @@ func TestStoreAsSwapsOnlyWhatIsStoredOrSent(t *testing.T) {
 		}
 	}
 }
+
+// A line that holds another is swapped whole, whatever order StoreAs got
+// them in: swapped part by part, the longer line would no longer match and
+// keep what only its own twin hides.
+func TestStoreAsSwapsTheLongestLineFirst(t *testing.T) {
+	short := "`x --secret S3cretAAA`"
+	long := short + " through `y --token T0kenBBB`"
+	p := &Printer{}
+	p.StoreAs(short, "`x --secret [hidden]`")
+	p.StoreAs(long, "`x --secret [hidden]` through `y --token [hidden]`")
+	if got := p.Stored("the stop: " + long); strings.Contains(got, "S3cret") || strings.Contains(got, "T0ken") {
+		t.Errorf("stored as %q", got)
+	}
+}

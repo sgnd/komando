@@ -375,13 +375,19 @@ func TestMaskWords(t *testing.T) {
 }
 
 // In an argument vector the word after a secret option given without =
-// (--password VALUE) is its value: it is hidden whole.
+// (--password VALUE) is its value: it is hidden whole, also when it starts
+// with a dash, as a parser takes it (read 9). The cost: after an option
+// that takes no value, the next option's name is hidden in the stored
+// copy. Only -- itself is kept, so where the command's words start stays
+// readable.
 func TestMaskWordsHidesTheValueWordOfASecretOption(t *testing.T) {
 	for _, c := range []struct{ in, want []string }{
 		{[]string{"mysql", "--password", "a b", "app"}, []string{"mysql", "--password", "[hidden]", "app"}},
 		{[]string{"kubectl", "--token", "abc123"}, []string{"kubectl", "--token", "[hidden]"}},
 		{[]string{"curl", "--token-file", "/run/t"}, []string{"curl", "--token-file", "/run/t"}},
-		{[]string{"tool", "--password", "--verbose"}, []string{"tool", "--password", "--verbose"}},
+		{[]string{"kubelogin", "--oidc-client-secret", "-Xy9Secret_b64"}, []string{"kubelogin", "--oidc-client-secret", "[hidden]"}},
+		{[]string{"tool", "--password", "--verbose"}, []string{"tool", "--password", "[hidden]"}},
+		{[]string{"tool", "--password", "--", "x"}, []string{"tool", "--password", "--", "x"}},
 		{[]string{"echo", "password", "x"}, []string{"echo", "password", "x"}},
 	} {
 		if got := MaskWords(c.in); strings.Join(got, "|") != strings.Join(c.want, "|") {
