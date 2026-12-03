@@ -1,16 +1,12 @@
 package cloud
 
 import (
-	"context"
 	"errors"
-	"net"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
-	"sync"
 	"sync/atomic"
 	"testing"
-	"time"
 
 	"github.com/aws/aws-sdk-go-v2/aws"
 	"github.com/aws/aws-sdk-go-v2/aws/retry"
@@ -67,51 +63,6 @@ func TestAWSHTTPClientRedirects(t *testing.T) {
 	var d *transport.DowngradeError
 	if _, err := get("/down"); !errors.As(err, &d) || plainHit.Load() {
 		t.Errorf("a 307 to plain http was followed: %v", err)
-	}
-}
-
-// Without AWS keys the SDK asks the instance metadata service last. Where
-// that address takes the connection and never answers, one request of
-// komando's metadata client gives up after the SDK's 500 ms, as the SDK's
-// own client does; komando's other AWS clients have no such limit.
-func TestAWSMetadataClientFailsFast(t *testing.T) {
-	ln, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { ln.Close() })
-	var held []net.Conn
-	var mu sync.Mutex
-	go func() {
-		for {
-			c, err := ln.Accept()
-			if err != nil {
-				return
-			}
-			mu.Lock()
-			held = append(held, c) // never answered
-			mu.Unlock()
-		}
-	}()
-	t.Cleanup(func() {
-		mu.Lock()
-		defer mu.Unlock()
-		for _, c := range held {
-			c.Close()
-		}
-	})
-	t.Setenv("HTTP_PROXY", "")
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-	defer cancel()
-	req, _ := http.NewRequestWithContext(ctx, http.MethodGet, "http://"+ln.Addr().String()+"/latest/meta-data/", nil)
-	t0 := time.Now()
-	resp, err := imdsHTTPClient().Do(req)
-	if err == nil {
-		resp.Body.Close()
-		t.Fatal("an answer from a server that never answers")
-	}
-	if took := time.Since(t0); took > 1500*time.Millisecond {
-		t.Errorf("the metadata request took %v to fail", took)
 	}
 }
 

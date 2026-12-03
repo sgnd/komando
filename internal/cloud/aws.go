@@ -60,7 +60,7 @@ func loadAWS(ctx context.Context, opts ...func(*config.LoadOptions) error) (aws.
 		_ = os.Unsetenv("AWS_CA_BUNDLE")
 	}
 	defer agentAWSEnv()()
-	cfg, err := config.LoadDefaultConfig(ctx, append(opts, config.WithHTTPClient(awsHTTPClient(nil)), withIMDSClient(), withContainerClient())...)
+	cfg, err := config.LoadDefaultConfig(ctx, append(opts, config.WithHTTPClient(awsHTTPClient(nil)), withContainerClient())...)
 	if err == nil || !strings.Contains(err.Error(), "custom RootCAs") {
 		return cfg, err
 	}
