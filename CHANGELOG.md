@@ -9,7 +9,7 @@ its highlights; the sections below them give the details. Versions follow
 
 ### Changed
 
-- **The agent guard reads a command that starts with a value it cannot know.** Such a value may be empty when the line runs, so the guard also checks what the shell then runs. Lines that start with a value and do nothing the guard refuses (`$EDITOR notes.txt`, `${GO:-go} test ./...`) run as before. The guard's hook settings do not change.
+- **The agent guard reads a command that starts with a value it cannot know.** For a command whose first word is a value the guard cannot know, the guard also checks what the shell runs when that value is empty. Lines that start with a value and do nothing the guard refuses (`$EDITOR notes.txt`, `${GO:-go} test ./...`) run as before. The guard and the policy also run the program after macOS's `arch`, `sandbox-exec` and `xcrun`. safety.md says the guard reads a command line as well as it can, and that code given to an interpreter is not read for what it reads either. The guard's hook settings do not change.
 
 ## [0.21.0] - 2026-12-03
 
