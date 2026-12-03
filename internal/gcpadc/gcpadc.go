@@ -55,7 +55,7 @@ func Find(ctx context.Context, scopes ...string) (*google.Credentials, error) {
 		// tokens are fetched with komando's transport, never http.DefaultClient
 		tr := transport.HTTP()
 		tr.Proxy = transport.Proxy()
-		ctx = context.WithValue(ctx, oauth2.HTTPClient, &http.Client{Transport: tr, Timeout: 30 * time.Second})
+		ctx = context.WithValue(ctx, oauth2.HTTPClient, &http.Client{Transport: tr, Timeout: 30 * time.Second, CheckRedirect: transport.KeepHTTPS})
 	}
 	path := File()
 	if transport.EnvDistrusted() {

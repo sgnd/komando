@@ -355,7 +355,7 @@ func New(x *Context, dial Dialer) (*Client, error) {
 	if ns == "" {
 		ns = "default"
 	}
-	return &Client{Base: base, Namespace: ns, http: &http.Client{Transport: tr}, ctx: x, token: x.User.Token}, nil
+	return &Client{Base: base, Namespace: ns, http: &http.Client{Transport: tr, CheckRedirect: transport.KeepHTTPS}, ctx: x, token: x.User.Token}, nil
 }
 
 // APIError is an error status from the API server.

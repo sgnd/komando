@@ -35,6 +35,9 @@ func webClient(dial DialFunc, timeout time.Duration, skipVerify bool) *http.Clie
 		if len(via) > 0 && req.URL.Host != via[0].URL.Host {
 			return fmt.Errorf("storage redirected to another host (%s); komando does not follow it with your credentials", req.URL.Host)
 		}
+		if err := transport.KeepHTTPS(req, via); err != nil {
+			return err
+		}
 		if len(via) >= 5 {
 			return errors.New("too many redirects")
 		}

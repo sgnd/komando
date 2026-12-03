@@ -16,6 +16,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/sgnd/komando/internal/transport"
 )
 
 // Azure logins, read by komando itself (no az program): a service
@@ -35,7 +37,7 @@ var (
 	azureClient    = proxiedClient(30 * time.Second)
 	// the metadata address answers at once on Azure; elsewhere it is not
 	// there, so a short wait, and never through a proxy
-	azureIMDSClient = &http.Client{Timeout: 10 * time.Second, Transport: &http.Transport{
+	azureIMDSClient = &http.Client{Timeout: 10 * time.Second, CheckRedirect: transport.KeepHTTPS, Transport: &http.Transport{
 		Proxy: nil, DialContext: (&net.Dialer{Timeout: 2 * time.Second}).DialContext}}
 )
 
