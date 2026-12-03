@@ -196,12 +196,15 @@ func TestClusterExecDryRunShowsTheArgv(t *testing.T) {
 	if got := d["would_run"]; got != "exec pod-a -- grep -c 'a b' /app/notes.txt" {
 		t.Errorf("would_run = %q", got)
 	}
-	// masked word by word: a password is hidden, the command stays
+	// masked word by word, as everything stored or sent: a secret's value
+	// is hidden to the end of its word (a password may hold ; or a blank),
+	// so the rest of a script given as one word is hidden too; the person
+	// who approves sees the line whole
 	d, e = cliRun(t, "--dry-run", "cluster", "kubernetes", "exec", "prod", "pod-a", "--", "sh", "-c", "PGPASSWORD=x; rm -rf /data")
 	if e != nil && d == nil {
 		t.Fatalf("%+v", e)
 	}
-	if got := fmt.Sprint(d["would_run"]); !strings.Contains(got, "PGPASSWORD=[hidden]; rm -rf /data") {
+	if got := fmt.Sprint(d["would_run"]); got != "exec pod-a -- sh -c 'PGPASSWORD=[hidden]'" {
 		t.Errorf("would_run = %q", got)
 	}
 }

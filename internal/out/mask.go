@@ -390,13 +390,15 @@ func stringEnd(b []byte, i int) int {
 
 // MaskWords masks each word of an argument vector, before komando quotes
 // the words into a line it stores or sends away (the audit line, the
-// protected question in the audit, a JSON dry run): lines a person approves
-// show the words as typed. Within one word the end of a value is known: an option's
-// value (--password=a b) runs to the end of the word, a value in quotes to
-// its quote, and a NAME=value setting ends at a blank, as the shell reads
-// it. No value crosses ; & | < > a backquote, $( or a line break, so a
-// command a word holds (sh -c 'PGPASSWORD=x; rm -rf /data') stays visible.
-// Masking the line after quoting cannot know where a word ends.
+// protected question in the audit, a JSON dry run, a note on the words):
+// lines a person approves show the words as typed. Stored and sent copies
+// hide first. A word is one argument, so whatever it holds belongs to it:
+// a secret's value is hidden to the end of its word, with no stop at a
+// blank, a quote, ; & | < >, a backquote, $( or a line break (a password
+// may hold any of them). A word NAME=value or --name=value whose name is a
+// secret's is hidden after its = (maskWordValues); a URL's password to its
+// @; a setting inside a longer word (a script given as one word) from its
+// value to the end of the word.
 //
 // The word after a secret option given without = (--password VALUE) is
 // its value, whatever it starts with: a parser takes -Xy9... there too.
@@ -445,48 +447,69 @@ func secretOption(w string) bool {
 	return ok && name != "" && !strings.Contains(name, "=") && secretKey.MatchString(name) && !notSecretKey.MatchString(name)
 }
 
-// maskWordValues hides the NAME=value and option values of one word to
-// where MaskWords says they end.
+// maskWordValues hides the secret values of one word of an argument
+// vector to the end of the word (MaskWords). A value that names where a
+// secret is (credential:db, env:PW) or says there is none (true, none)
+// stays as written.
 func maskWordValues(w string) string {
-	var b strings.Builder
-	last := 0
-	for _, m := range assign.FindAllStringSubmatchIndex(w, -1) {
-		if m[2] < last {
-			continue // inside a value hidden already
+	if name, v, ok := strings.Cut(w, "="); ok && secretName(name) {
+		if v == "" || keepValue(name, v) && !opaqueValue(v) {
+			return w
 		}
+		return name + "=" + Hidden
+	}
+	w = maskWordURL(w)
+	for _, m := range assign.FindAllStringSubmatchIndex(w, -1) {
 		name, sep, v := w[m[2]:m[3]], w[m[4]:m[5]], w[m[6]:m[7]]
 		if credentialRef(name, sep, v) || keepValue(name, v) || prose(w, m) || sqlHiddenNext(w, m[7]) {
 			continue
 		}
-		end := m[7]
-		switch {
-		case strings.HasSuffix(sep, "'") || strings.HasSuffix(sep, `"`):
-			if k := strings.IndexByte(w[m[6]:], sep[len(sep)-1]); k >= 0 {
-				end = m[6] + k
-			}
-		case strings.HasPrefix(name, "-"):
-			end = len(w)
-		}
-		if k := commandStart(w[m[6]:end]); k >= 0 {
-			end = m[6] + k
-		}
-		if end <= m[6] {
-			continue
-		}
-		b.WriteString(w[last:m[6]])
-		b.WriteString(Hidden)
-		last = end
+		return w[:m[6]] + Hidden
 	}
-	b.WriteString(w[last:])
-	return b.String()
+	return w
 }
 
-// commandStart is where s holds a shell operator, a command substitution or
-// a line break (; & | < > ` $( and newline), or -1.
-func commandStart(s string) int {
-	k := strings.IndexAny(s, ";&|<>`\n")
-	if d := strings.Index(s, "$("); d >= 0 && (k < 0 || d < k) {
-		k = d
+// secretName says whether name, all of a word before its =, names a
+// secret (PGPASSWORD, --client-secret) and not something about one
+// (--password-file, --host-key-policy).
+func secretName(name string) bool {
+	m := assign.FindStringSubmatchIndex(name + "=x")
+	return m != nil && m[2] == 0 && m[3] == len(name) && !notSecretKey.MatchString(name)
+}
+
+// opaqueValue: a value keepValue would keep as text that only looks like
+// a path, a placeholder or a structure (/x, <x>, {x}, ${X}). In a word of
+// its own after a secret's name it is the secret: a password may start
+// with any character.
+func opaqueValue(v string) bool {
+	for _, p := range []string{"<", "{", "[", "/", "./", "${", "$(", "http://", "https://", "`"} {
+		if strings.HasPrefix(v, p) && !strings.HasPrefix(strings.ToLower(v), "[hidden") && !strings.HasPrefix(strings.ToLower(v), "[credential:") {
+			return true
+		}
 	}
-	return k
+	return false
+}
+
+// maskWordURL hides the password of a URL in a word (postgres://app:PW@db)
+// to the URL's last @ before its path: in a URL a password is written
+// with its @, / ? and # escaped, so any other character is part of it.
+func maskWordURL(w string) string {
+	i := strings.Index(w, "://")
+	if i < 0 {
+		return w
+	}
+	host := i + 3
+	end := len(w)
+	if k := strings.IndexAny(w[host:], "/?#"); k >= 0 {
+		end = host + k
+	}
+	at := strings.LastIndexByte(w[host:end], '@')
+	if at < 0 {
+		return w
+	}
+	colon := strings.IndexByte(w[host:host+at], ':')
+	if colon < 0 {
+		return w
+	}
+	return w[:host+colon+1] + Hidden + w[host+at:]
 }

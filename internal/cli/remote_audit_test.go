@@ -81,15 +81,15 @@ func TestFlagsAfterDashRefused(t *testing.T) {
 			t.Errorf("%v: want USAGE, got %+v", args, e)
 		}
 	}
-	e := toErr(komandoFlagsAfterDash("host ssh exec web2", strings.Fields("uptime -P 2 --dry-run -o json")))
+	e := toErr(komandoFlagsAfterDash("host ssh exec web2", strings.Fields("uptime -P 2 --dry-run -o json"), false))
 	if e == nil || !strings.Contains(e.Hint, "komando host ssh exec web2 -P 2 --dry-run -o json -- uptime") {
 		t.Errorf("hint: %+v", e)
 	}
-	if e := toErr(komandoFlagsAfterDash("host ssh exec web2", strings.Fields("apt-get upgrade -y --dry-run"))); e == nil || !strings.Contains(e.Hint, "komando host ssh exec web2 --dry-run -- apt-get upgrade -y`") {
+	if e := toErr(komandoFlagsAfterDash("host ssh exec web2", strings.Fields("apt-get upgrade -y --dry-run"), false)); e == nil || !strings.Contains(e.Hint, "komando host ssh exec web2 --dry-run -- apt-get upgrade -y`") {
 		t.Errorf("-y stays with the command: %+v", e)
 	}
 	for _, ok := range []string{"kubectl wait --timeout 60s", "rsync --dry-run -a src dst", "uptime", "yum update -y", "apt-get install nginx --yes"} {
-		if err := komandoFlagsAfterDash("host ssh exec web2", strings.Fields(ok)); err != nil {
+		if err := komandoFlagsAfterDash("host ssh exec web2", strings.Fields(ok), false); err != nil {
 			t.Errorf("%q refused: %v", ok, err)
 		}
 	}

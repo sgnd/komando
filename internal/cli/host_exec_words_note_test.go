@@ -50,10 +50,15 @@ func TestExecWordsForTheShellAreNotedBeforeTheRun(t *testing.T) {
 		name, want string
 		args       []string
 	}{
-		{"cat with a quoted glob", "'/tmp/*.log'", []string{"--", "cat", "/tmp/*.log"}},
-		{"echo $HOME", "'$HOME'", []string{"--", "echo", "$HOME"}},
-		{"a pipe word", "'a|b'", []string{"--", "grep", "-E", "a|b", "/var/log/syslog"}},
-		{"the note under --dry-run too", "'/tmp/*.log'", []string{"--dry-run", "--", "rm", "-f", "/tmp/*.log"}},
+		{"cat with a quoted glob", "word 2 (holds *) after --", []string{"--", "cat", "/tmp/*.log"}},
+		{"echo $HOME", "word 2 (holds $) after --", []string{"--", "echo", "$HOME"}},
+		{"a pipe word", "word 3 (holds |) after --", []string{"--", "grep", "-E", "a|b", "/var/log/syslog"}},
+		{"the note under --dry-run too", "word 3 (holds *) after --", []string{"--dry-run", "--", "rm", "-f", "/tmp/*.log"}},
+		{"a lone ~", "word 2 (holds ~) after --", []string{"--", "tr", "~", "_"}},
+		{"a bracket", "word 3 (holds [) after --", []string{"--", "ls", "-l", "/tmp/x[12].log"}},
+		{"a brace list", "word 3 (holds {) after --", []string{"--", "mkdir", "-p", "/srv/{a,b}"}},
+		{"a later NAME=~/x", "word 2 (holds ~) after --", []string{"--", "env", "DEST=~/x", "prog"}},
+		{"~user", "word 2 (holds ~) after --", []string{"--", "ls", "~root/x"}},
 	} {
 		code, warns, _ := execEnvelope(t, c.args...)
 		if code != "" {
@@ -84,11 +89,12 @@ func TestExecWordsForTheShellAreNotedBeforeTheRun(t *testing.T) {
 // A path that starts with ~/ (or a lone ~) among two or more words never
 // reaches the home folder: no program expands it, and mkdir -p would make
 // a folder named ~. komando refuses it before the run and names the forms
-// that reach the home folder.
+// that reach the home folder. A lone ~ (tr '~' _) gets the note only; on
+// Windows nothing is refused, as PowerShell's own commands read ~.
 func TestExecTildePathWordIsRefused(t *testing.T) {
 	srv := startWordsServer(t)
 	srv.answer = func(string) (string, int) { return "", 0 }
-	for _, words := range [][]string{{"mkdir", "-p", "~/backup"}, {"ls", "-la", "~"}} {
+	for _, words := range [][]string{{"mkdir", "-p", "~/backup"}, {"ls", "-la", "~/"}} {
 		srv.take()
 		code, _, _ := execEnvelope(t, append([]string{"--"}, words...)...)
 		if code != "USAGE" {
@@ -102,11 +108,20 @@ func TestExecTildePathWordIsRefused(t *testing.T) {
 	if e == nil || !strings.Contains(e.Hint, "-c") || !strings.Contains(e.Hint, "one quoted word") {
 		t.Errorf("hint: %+v", e)
 	}
-	// the home folder of another user (~root) and a ~ inside a word are words
-	for _, words := range [][]string{{"ls", "~root/x"}, {"grep", "-c", "a~/b", "f"}, {"mkdir", "~/x"}} {
-		windows := words[0] == "mkdir" // PowerShell's own commands read ~ themselves
-		if err := tildeWords(words, windows); err != nil {
+	if e == nil || !strings.Contains(e.Message, "word 3 after -- starts with ~/") || strings.Contains(e.Message, "backup") {
+		t.Errorf("message names the word by number only: %+v", e)
+	}
+	// a lone ~, the home folder of another user (~root) and a ~ inside a
+	// word are words: the note, no refusal
+	for _, words := range [][]string{{"tr", "~", "_"}, {"grep", "-F", "~", "f"}, {"ls", "~root/x"}, {"grep", "-c", "a~/b", "f"}} {
+		if err := tildeWords(words, false); err != nil {
 			t.Errorf("%q: %v", words, err)
+		}
+	}
+	// on Windows nothing is refused
+	for _, words := range [][]string{{"mkdir", "~/x"}, {"Get-ChildItem", "~"}, {"ls", "-la", "~/"}} {
+		if err := tildeWords(words, true); err != nil {
+			t.Errorf("windows %q: %v", words, err)
 		}
 	}
 }
@@ -193,23 +208,26 @@ func TestExecReviewIsTheSentLineOnWindows(t *testing.T) {
 	}
 }
 
-// The note names a word as it is sent: PowerShell quoting on Windows, and
-// only what PowerShell's parser reads there.
-func TestWordsNoteQuotesAsSent(t *testing.T) {
-	if got := wordsNote([]string{"Write-Output", "$env:PATH"}, true); !strings.Contains(got, "'$env:PATH'") {
+// The note names the characters each shell would have read: on Windows
+// only what PowerShell's parser reads.
+func TestWordsNoteOnEachShell(t *testing.T) {
+	if got := wordsNote([]string{"Write-Output", "$env:PATH"}, true); !strings.HasPrefix(got, "word 2 (holds $) after --") || strings.Contains(got, "PATH") {
 		t.Errorf("windows: %q", got)
 	}
-	// PowerShell's own commands read * and ~ in a path themselves
-	if got := wordsNote([]string{"Get-ChildItem", "-Filter", "*.log", "~"}, true); got != "" {
+	// PowerShell's own commands read * [ { and ~ in a path themselves
+	if got := wordsNote([]string{"Get-ChildItem", "-Filter", "*.log", "~", "a[1]", "{a,b}"}, true); got != "" {
 		t.Errorf("windows glob: %q", got)
 	}
-	if got := wordsNote([]string{"echo", "it's;x"}, true); !strings.Contains(got, "'it''s;x'") {
-		t.Errorf("windows quote: %q", got)
+	if got := wordsNote([]string{"echo", "it's;x", "a*b"}, true); !strings.HasPrefix(got, "word 2 (holds ;) after -- goes") {
+		t.Errorf("windows: %q", got)
 	}
-	if got := wordsNote([]string{"echo", "it's*"}, false); !strings.Contains(got, `'it'"'"'s*'`) {
-		t.Errorf("sh quote: %q", got)
+	if got := wordsNote([]string{"echo", "it's*", "a;b", "c"}, false); !strings.HasPrefix(got, "words 2 (holds *) and 3 (holds ;) after -- go") {
+		t.Errorf("sh: %q", got)
 	}
-	for _, words := range [][]string{{"ls *.log"}, {"ls", "/tmp"}, {"VAR=1"}} {
+	if got := wordsNote([]string{"a", "1*", "2?", "3$"}, false); !strings.HasPrefix(got, "words 2 (holds *), 3 (holds ?) and 4 (holds $) after -- go") {
+		t.Errorf("three: %q", got)
+	}
+	for _, words := range [][]string{{"ls *.log"}, {"ls", "/tmp"}, {"VAR=1"}, {"echo", "{a}"}, {"echo", "a}b{"}} {
 		if got := wordsNote(words, false); got != "" {
 			t.Errorf("%q: %q", words, got)
 		}
@@ -302,10 +320,10 @@ func TestWordsNoteEdges(t *testing.T) {
 		t.Errorf("an option first: %q", got)
 	}
 	review := screenRemoteRun([]string{"host", "ssh", "exec", "web1", "--", "echo", "a\nb", "x*"})
-	if !strings.Contains(review, "\n'x*' goes to the program as written") {
+	if !strings.Contains(review, "\nWord 3 (holds *) after -- goes to the program as written") {
 		t.Errorf("review of lines: %q", review)
 	}
-	if review := screenRemoteRun([]string{"host", "ssh", "exec", "web1", "--", "ls", "x*"}); !strings.Contains(review, "something. 'x*' goes") {
+	if review := screenRemoteRun([]string{"host", "ssh", "exec", "web1", "--", "ls", "x*"}); !strings.Contains(review, "something. Word 2 (holds *) after -- goes") {
 		t.Errorf("review of one line: %q", review)
 	}
 }
@@ -313,7 +331,7 @@ func TestWordsNoteEdges(t *testing.T) {
 // The review of a ~/ word says that exec refuses it, not a line.
 func TestExecReviewOfATildeWord(t *testing.T) {
 	got := screenRemoteRun([]string{"host", "ssh", "exec", "web1", "--", "mkdir", "-p", "~/backup"})
-	if !strings.HasPrefix(got, "komando refuses this: word 3 after --, '~/backup',") || strings.Contains(got, "This runs") {
+	if !strings.HasPrefix(got, "komando refuses this: word 3 after -- starts with ~/") || strings.Contains(got, "This runs") {
 		t.Errorf("review: %q", got)
 	}
 }
