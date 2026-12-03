@@ -12,12 +12,16 @@ import (
 	"testing"
 )
 
-// The corpus of main's verdicts: lines, and the rules main's Check names for
-// each. corpusLines makes the lines; TestWriteMainCorpus, run once in a
-// worktree of main with this file copied in, writes what main names
-// (KOMANDO_WRITE_MAIN_CORPUS=path); TestBranchCatchesEverythingMainCatches
-// reads it here. Make it again with main's code when main's rules change.
-const mainCorpus = "testdata/main_catches.json.gz"
+// mainCorpus holds lines the policy stops, and the rules it names for each.
+// TestWriteMainCorpus writes it from corpusLines, run once in a worktree of
+// main with this file copied in (KOMANDO_WRITE_MAIN_CORPUS=path);
+// TestBranchCatchesEverythingMainCatches reads it here. Write it again with
+// main's code when main's rules change, and set mainCorpusLines to the
+// count it prints.
+const (
+	mainCorpus      = "testdata/main_catches.json.gz"
+	mainCorpusLines = 22723
+)
 
 // corpusPositives are lines each rule stops (the rules' own positive lines).
 var corpusPositives = []string{
@@ -140,8 +144,11 @@ func TestWriteMainCorpus(t *testing.T) {
 	}
 	var entries []corpusEntry
 	for _, l := range corpusLines() {
-		entries = append(entries, corpusEntry{l, checkIDs(l)})
+		if ids := checkIDs(l); len(ids) > 0 {
+			entries = append(entries, corpusEntry{l, ids})
+		}
 	}
+	t.Logf("%d lines", len(entries))
 	f, err := os.Create(out)
 	if err != nil {
 		t.Fatal(err)
@@ -189,8 +196,17 @@ func TestBranchCatchesEverythingMainCatches(t *testing.T) {
 	if err := json.NewDecoder(z).Decode(&entries); err != nil {
 		t.Fatal(err)
 	}
-	if want := len(corpusLines()); len(entries) != want {
-		t.Fatalf("the corpus has %d lines, corpusLines makes %d: write it again from main", len(entries), want)
+	if len(entries) != mainCorpusLines {
+		t.Fatalf("the corpus has %d lines, mainCorpusLines says %d: write it again from main", len(entries), mainCorpusLines)
+	}
+	made := map[string]bool{}
+	for _, l := range corpusLines() {
+		made[l] = true
+	}
+	for _, e := range entries {
+		if !made[e.Line] || len(e.Rules) == 0 {
+			t.Fatalf("%q: not a line corpusLines makes, or no rule: write the corpus again from main", e.Line)
+		}
 	}
 	fails := 0
 	for _, e := range entries {
