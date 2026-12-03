@@ -119,13 +119,13 @@ func commandsIn(cmd string, depth int, at *folder, whole *bool, budget *int, nam
 		var pipe [][]string // the commands of the pipeline so far
 		flush := func() {
 			if names != nil {
-				*names = append(*names, programNames(cur.args)...)
+				*names = append(*names, programNames(cur.args, reads)...)
 			}
 			args, container, read, dropped := unwrapProgramReads(cur.args, reads)
 			*whole = *whole && read
 			switch {
 			case len(args) == 0:
-			case strings.EqualFold(path.Base(args[0]), "cd") || strings.EqualFold(path.Base(args[0]), "pushd"):
+			case isCd(args[0]):
 				*at = at.cd(args[1:])
 			default:
 				c := simpleCommand{args: args, at: *at, upstream: slices.Clone(pipe), container: container, stdin: cur.stdin, afterExpansion: dropped, expanded: dropped}
@@ -140,6 +140,11 @@ func commandsIn(cmd string, depth int, at *folder, whole *bool, budget *int, nam
 						out = append(out, c)
 					}
 				}
+			}
+			// main's reading of the command, when it differs: judged too
+			if margs, mcontainer, mread := mainReading(cur.args); len(margs) > 0 && !slices.Equal(margs, args) && !isCd(margs[0]) {
+				*whole = *whole && mread
+				out = append(out, simpleCommand{args: margs, at: *at, upstream: slices.Clone(pipe), container: mcontainer, stdin: cur.stdin})
 			}
 			pipe = append(pipe, args)
 			cur, reads = simpleCommand{}, nil
@@ -180,6 +185,11 @@ func commandsIn(cmd string, depth int, at *folder, whole *bool, budget *int, nam
 		}
 	}
 	return out
+}
+
+// isCd: the word is cd or pushd, which the walk follows into a folder.
+func isCd(w string) bool {
+	return strings.EqualFold(path.Base(w), "cd") || strings.EqualFold(path.Base(w), "pushd")
 }
 
 func isRedirect(op string) bool {
@@ -247,7 +257,9 @@ func unwrapProgram(args []string) (_ []string, container, whole, dropped bool) {
 
 // readsOf is reads for args, which is all or a tail of it: the words as the
 // expansion readers take them (Token.Read). A wrapper that made new words
-// gives them as they are.
+// gives them as they are. args is found in all by the address of its
+// first word: the walk's readers give back tails of the words they get,
+// or new words (asArgs maps those back).
 func readsOf(all, reads, args []string) []string {
 	if n := len(args); n > 0 && n <= len(all) && len(reads) == len(all) && &all[len(all)-n] == &args[0] {
 		return reads[len(reads)-n:]
@@ -294,6 +306,8 @@ func asArgs(r, args, inner []string) []string {
 		return args[len(args)-len(inner):]
 	case len(inner) > 1 && len(inner)-1 <= len(r) && slices.Equal(inner[1:], r[len(r)-len(inner)+1:]):
 		return append([]string{inner[0]}, args[len(args)-len(inner)+1:]...)
+	case len(inner) > 1 && inner[len(inner)-1] == xargsInput && len(inner)-1 <= len(r) && slices.Equal(inner[:len(inner)-1], r[len(r)-len(inner)+1:]):
+		return append(slices.Clone(args[len(args)-len(inner)+1:]), xargsInput) // xargs' words, and its input
 	}
 	return inner
 }
@@ -302,13 +316,36 @@ func asArgs(r, args, inner []string) []string {
 // front of a command. wrapped is false when args (settings taken off)
 // start with the program that runs, or run nothing.
 func unwrapOne(args []string) (_ []string, container, wrapped bool) {
+	return unwrapOneAs(args, true)
+}
+
+// mainReading is unwrap as main reads a command: no expansion-only word
+// taken off, no program variable read as its program. The walk judges
+// this reading too, so a reading of the branch adds hits to main's and
+// never takes one away.
+func mainReading(args []string) (_ []string, container, whole bool) {
+	for n := 0; ; n++ {
+		inner, inContainer, wrapped := unwrapOneAs(args, false)
+		if !wrapped {
+			return inner, container, true
+		}
+		if n == wrapperLimit {
+			return args, container, false
+		}
+		args, container = inner, container || inContainer
+	}
+}
+
+// unwrapOneAs is unwrapOne; with expansions false it takes no expansion
+// off and reads no program variable (mainReading).
+func unwrapOneAs(args []string, expansions bool) (_ []string, container, wrapped bool) {
 	for len(args) > 0 && isAssignment(args[0]) {
 		args = args[1:]
 	}
 	if len(args) == 0 {
 		return nil, false, false
 	}
-	if len(args) > 1 && expansionOnly(args[0]) {
+	if expansions && len(args) > 1 && expansionOnly(args[0]) {
 		if p := programVariable(args[0]); p != "" {
 			return append([]string{p}, args[1:]...), false, true // $GIT rm: git's rm, not rm
 		}

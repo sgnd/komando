@@ -135,6 +135,7 @@ func TestWalkWordsAreTheShellsWords(t *testing.T) {
 		`$UNSET cat "$x"y.txt`:    {"cat", "$xy.txt"},
 		`nice -n 5 ls "$a"b "$c"`: {"ls", "$ab", "$c"},
 		`$GIT add "$x"y.txt`:      {"git", "add", "$xy.txt"},
+		`xargs rm "$x"y`:          {"rm", "$xy", xargsInput},
 	} {
 		cmds, _ := simpleCommands(line)
 		if len(cmds) == 0 || !slices.Equal(cmds[0].args, want) {
