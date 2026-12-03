@@ -60,7 +60,7 @@ func loadAWS(ctx context.Context, opts ...func(*config.LoadOptions) error) (aws.
 		_ = os.Unsetenv("AWS_CA_BUNDLE")
 	}
 	defer agentAWSEnv()()
-	cfg, err := config.LoadDefaultConfig(ctx, append(opts, config.WithHTTPClient(awsHTTPClient(nil)), withIMDSClient())...)
+	cfg, err := config.LoadDefaultConfig(ctx, append(opts, config.WithHTTPClient(awsHTTPClient(nil)), withIMDSClient(), withContainerClient())...)
 	if err == nil || !strings.Contains(err.Error(), "custom RootCAs") {
 		return cfg, err
 	}
@@ -68,7 +68,7 @@ func loadAWS(ctx context.Context, opts ...func(*config.LoadOptions) error) (aws.
 	// only to a client of its own type, so it loads with that one, and the
 	// clients made from cfg get komando's over its transport, CA included
 	hc := awshttp.NewBuildableClient().WithTransportOptions(func(tr *http.Transport) { tr.Proxy = transport.Proxy() })
-	if cfg, err = config.LoadDefaultConfig(ctx, append(opts, config.WithHTTPClient(hc))...); err != nil {
+	if cfg, err = config.LoadDefaultConfig(ctx, append(opts, config.WithHTTPClient(hc), withContainerClient())...); err != nil {
 		return cfg, err
 	}
 	if b, ok := cfg.HTTPClient.(*awshttp.BuildableClient); ok {

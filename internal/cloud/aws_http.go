@@ -8,6 +8,7 @@ import (
 	awshttp "github.com/aws/aws-sdk-go-v2/aws/transport/http"
 	"github.com/aws/aws-sdk-go-v2/config"
 	"github.com/aws/aws-sdk-go-v2/credentials/ec2rolecreds"
+	"github.com/aws/aws-sdk-go-v2/credentials/endpointcreds"
 	"github.com/aws/aws-sdk-go-v2/feature/ec2/imds"
 
 	"github.com/sgnd/komando/internal/transport"
@@ -59,4 +60,12 @@ func imdsHTTPClient() *http.Client {
 	tr.DialContext = (&net.Dialer{Timeout: imdsDialTimeout, KeepAlive: 30 * time.Second}).DialContext
 	tr.ResponseHeaderTimeout = imdsHeaderTimeout
 	return awsHTTPClient(tr)
+}
+
+// withContainerClient gives the container credentials (ECS, EKS Pod
+// Identity: AWS_CONTAINER_CREDENTIALS_FULL_URI and its token) komando's
+// client: the SDK builds its own one for them otherwise, which follows a
+// 307 or 308 whatever the scheme, the token with it.
+func withContainerClient() func(*config.LoadOptions) error {
+	return config.WithEndpointCredentialOptions(func(o *endpointcreds.Options) { o.HTTPClient = awsHTTPClient(nil) })
 }

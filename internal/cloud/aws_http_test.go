@@ -14,6 +14,8 @@ import (
 
 	"github.com/aws/aws-sdk-go-v2/aws"
 	"github.com/aws/aws-sdk-go-v2/aws/retry"
+	"github.com/aws/aws-sdk-go-v2/config"
+	"github.com/aws/aws-sdk-go-v2/credentials/endpointcreds"
 	smithyhttp "github.com/aws/smithy-go/transport/http"
 
 	"github.com/sgnd/komando/internal/transport"
@@ -119,5 +121,26 @@ func TestAWSDoesNotRetryARefusedRedirect(t *testing.T) {
 	err := &smithyhttp.RequestSendError{Err: &url.Error{Op: "Get", URL: "https://sts.example.com/", Err: &transport.DowngradeError{Target: "http://sts.example.com"}}}
 	if got := retry.IsErrorRetryables(retry.DefaultRetryables).IsErrorRetryable(err); got != aws.FalseTernary {
 		t.Errorf("the SDK would retry a refused redirect: %v", got)
+	}
+}
+
+// The container credentials get komando's client (the redirect rule, the
+// refusing transport), not one the SDK builds for them.
+func TestAWSContainerCredentialsUseKomandosClient(t *testing.T) {
+	var lo config.LoadOptions
+	if err := withContainerClient()(&lo); err != nil || lo.EndpointCredentialOptions == nil {
+		t.Fatalf("no container credential options: %v", err)
+	}
+	var o endpointcreds.Options
+	lo.EndpointCredentialOptions(&o)
+	hc, ok := o.HTTPClient.(*http.Client)
+	if !ok || hc.CheckRedirect == nil {
+		t.Fatalf("the container credentials client is %T", o.HTTPClient)
+	}
+	if _, ok := transport.HTTPTransport(hc.Transport); !ok || hc.Transport == nil {
+		t.Errorf("its transport is %T", hc.Transport)
+	}
+	if _, isPlain := hc.Transport.(*http.Transport); isPlain {
+		t.Error("its transport does not refuse a redirect to plain http")
 	}
 }
