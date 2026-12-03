@@ -122,7 +122,7 @@ not a person in the middle, who would hold the key.
 | IKEv1, L2TP, SMB, WinRM over plain HTTP, Oracle native encryption, Tailscale | the protocol's own classical exchange | Not met: the protocol or the service has no post-quantum option. Use IKEv2, TLS or a preshared key where you can |
 | SSH host and user keys, the phone's key | Ed25519, ECDSA, RSA | Not yet: OpenSSH 10.4's hybrid signature is experimental and not in komando's SSH library |
 | Release signature, build provenance | Ed25519 (`checksums.txt.sig`), GitHub's attestation (ECDSA) | Not yet: an ML-DSA signature next to Ed25519 is planned |
-| Approval code | TOTP (HMAC-SHA1) with a 256-bit secret | Met: symmetric |
+| Approval code | TOTP (HMAC-SHA1) with a 280-bit secret (160 bits when it was set up before v0.21.0) | Met: symmetric |
 
 ## Limits
 

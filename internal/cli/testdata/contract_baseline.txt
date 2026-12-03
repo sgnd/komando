@@ -1,7 +1,7 @@
 # The documented keys of komando's JSON output at the newest release.
 # TestContractNumber (contract_test.go) compares this tree with it.
 # Recorded, never edited by hand: see the comment above TestContractNumber.
-release v0.20.1
+release v0.21.0
 contract 3
 command agent
 command agent skill
@@ -789,6 +789,11 @@ data_field facts web (recorded): results[].data.hostname
 data_field facts web (recorded): results[].data.init
 data_field facts web (recorded): results[].data.ips
 data_field facts web (recorded): results[].data.kernel
+data_field facts web (recorded): results[].data.key_exchange
+data_field facts web (recorded): results[].data.key_exchange.hint
+data_field facts web (recorded): results[].data.key_exchange.name
+data_field facts web (recorded): results[].data.key_exchange.post_quantum
+data_field facts web (recorded): results[].data.key_exchange.protocol
 data_field facts web (recorded): results[].data.listening
 data_field facts web (recorded): results[].data.listening.ports
 data_field facts web (recorded): results[].data.listening.ports[].address
@@ -1236,6 +1241,7 @@ error_code REFERENCE_UNSUPPORTED
 error_code REGISTRY_AUTH
 error_code REGISTRY_ERROR
 error_code REGISTRY_RATE_LIMIT
+error_code REGISTRY_STORAGE_DENIED
 error_code REGISTRY_TLS
 error_code REGISTRY_UNSUPPORTED
 error_code RELEASE_SIGNATURE_INVALID
