@@ -492,7 +492,15 @@ komando config set mask_personal protected       # back to the default (komando 
 ## History
 
 Every action is in the audit log: time, who ran it, which AI agent asked,
-whether a person allowed it, the targets and the command. Every change to
+whether a person allowed it, the targets and the command. The command is
+stored so that it says what ran and keeps no secret: in an argument
+(`--password=VALUE`, `TOKEN=VALUE`, a URL's password) the value is
+`[hidden]` to the end of that argument; in a script a shell runs (`exec`'s
+one word or `-c` line, the word after `sh -c`) only the values are hidden
+and every command stays readable. A script komando cannot read, and a
+PowerShell line, that looks like it holds a secret is stored as
+`[hidden: a script of N bytes]`, so you can tell that commands ran there.
+Every change to
 the inventory and to safety settings is there too: servers, conns, groups,
 keys, secrets (names only), `config set` (old and new value) and
 `policy create`, `policy remove` and `policy edit`.
