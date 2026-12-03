@@ -72,7 +72,9 @@ not know? Set `KOMANDO_AGENT=1`.
    for the server's shell (`-- 'df -h / | tail -1'`); two or more words are
    the command and its arguments, each quoted for the server, so a `*`,
    `~`, `$` or `|` in them is plain text there: give a line with those as
-   one word, or as one string, `-c "COMMAND"`.
+   one word, or as one string, `-c "COMMAND"`. `meta.warnings` names such a
+   word before the run; a word that is `~` or starts with `~/` stops with
+   `USAGE`; a variable goes in `--env NAME=VALUE`, not in a first word.
 3. **Use the command made for the job.**
    - Files: read with `komando host ssh exec TARGET --read-only -- cat PATH`,
      put a whole file with `komando copy LOCAL TARGET:PATH`, and change a line

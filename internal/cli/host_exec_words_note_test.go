@@ -2,6 +2,8 @@ package cli
 
 import (
 	"encoding/json"
+	"os"
+	"os/exec"
 	"strings"
 	"testing"
 
@@ -237,5 +239,81 @@ func TestProtectedQuestionSaysTheWordsNote(t *testing.T) {
 	}
 	if got := (&call{}).withWordsNote("protected"); len(got) != 1 {
 		t.Errorf("window without a note: %q", got)
+	}
+}
+
+// PowerShell quoting of the words: every character PowerShell's parser
+// reads makes a word quoted, and a typographic quote is doubled as ' is.
+func TestPowerShellWordsQuoteWhatItReads(t *testing.T) {
+	for _, c := range []string{"@", ",", "#", "(", "{", "%", "<", ">", "|", "&", "`", "$", ";", "'", " ", "*", "\u2018", "\u201b"} {
+		if w := "a" + c + "b"; psWord(w) == w {
+			t.Errorf("%q stays bare", w)
+		}
+	}
+	for _, w := range []string{`C:\app\x.log`, "-Tail", "50", "a=b", "./x", "a:b", "a_b"} {
+		if psWord(w) != w {
+			t.Errorf("%q is quoted: %q", w, psWord(w))
+		}
+	}
+	if got := psArgvLine([]string{"echo", "a\u2018b", "c\u2019d"}); got != "echo 'a\u2018\u2018b' 'c\u2019\u2019d'" {
+		t.Errorf("typographic quotes: %q", got)
+	}
+}
+
+// --env and --dir are added outside the quoted words: the program gets
+// the variable, runs in the folder, and the words stay as typed.
+func TestExecWordsWithEnvAndDir(t *testing.T) {
+	srv := startWordsServer(t)
+	dir := t.TempDir() + "/a b"
+	if err := os.Mkdir(dir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(dir+"/f1", nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	srv.answer = func(cmd string) (string, int) {
+		b, err := exec.Command("/bin/sh", "-c", cmd).CombinedOutput()
+		if err != nil {
+			return string(b), 1
+		}
+		return string(b), 0
+	}
+	srv.take()
+	if code := runCode(t, "host", "ssh", "exec", "*", "--env", "A=1 2", "--dir", dir, "--", "sh", "-c", `printf '%s:' "$A"; ls`); code != "" {
+		t.Fatalf("exec: %s", code)
+	}
+	execs := srv.take()
+	if len(execs) == 0 {
+		t.Fatal("nothing reached the server")
+	}
+	if got, _ := srv.answer(execs[0].cmd); got != "1 2:f1\n" {
+		t.Errorf("the server got %q, which prints %q", execs[0].cmd, got)
+	}
+}
+
+// The note's edges: a variable's value is never named, even when it holds
+// what a shell reads; a review of numbered lines has the note on a line
+// of its own.
+func TestWordsNoteEdges(t *testing.T) {
+	if got := wordsNote([]string{"PATH=$HOME/bin", "make"}, false); strings.Contains(got, "$HOME") || !strings.Contains(got, "--env PATH=VALUE") {
+		t.Errorf("assignment: %q", got)
+	}
+	if got := wordsNote([]string{"--opt=1", "x"}, false); got != "" {
+		t.Errorf("an option first: %q", got)
+	}
+	review := screenRemoteRun([]string{"host", "ssh", "exec", "web1", "--", "echo", "a\nb", "x*"})
+	if !strings.Contains(review, "\n'x*' goes to the program as written") {
+		t.Errorf("review of lines: %q", review)
+	}
+	if review := screenRemoteRun([]string{"host", "ssh", "exec", "web1", "--", "ls", "x*"}); !strings.Contains(review, "something. 'x*' goes") {
+		t.Errorf("review of one line: %q", review)
+	}
+}
+
+// The review of a ~/ word says that exec refuses it, not a line.
+func TestExecReviewOfATildeWord(t *testing.T) {
+	got := screenRemoteRun([]string{"host", "ssh", "exec", "web1", "--", "mkdir", "-p", "~/backup"})
+	if !strings.HasPrefix(got, "komando refuses this: word 3 after --, '~/backup',") || strings.Contains(got, "This runs") {
+		t.Errorf("review: %q", got)
 	}
 }

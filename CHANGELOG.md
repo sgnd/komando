@@ -16,10 +16,14 @@ its highlights; the sections below them give the details. Versions follow
     |---|---|
     | `komando host ssh exec web1 -- ls '/var/log/*.gz'` | `komando host ssh exec web1 -- 'ls /var/log/*.gz'` |
 
-    Run the old form now and `ls` looks for a file named `*.gz`, fails, and the error's hint names the `-c` form.
+    Before the run, komando names each such word on stderr and in `meta.warnings`: a command can succeed on the literal text and say nothing else (`-- rm -f '/tmp/*.log'` deletes nothing and exits 0, `-- echo '$HOME'` prints `$HOME`). When the run fails (`ls` finds no file named `*.gz`), the error's hint names the two forms; it never builds a command from your words.
+  - **Refused before the run:** a word that is `~` or starts with `~/` among two or more words, with `USAGE`, exit 2. No program reads it as the home folder, and `-- mkdir -p '~/backup'` would make a folder named `~`. Give the command as one word after `--` or with `-c`, or write the path in full.
+  - **A first word `NAME=value`** (`-- VAR=1 make`) is now the program's name on the server and fails with exit 127. komando says so before the run: give the variable with `--env NAME=VALUE`.
   - **Nothing to change** for one word after `--` (`-- 'df -h / | tail -1'` is a line for the server's shell, as before), for `-c "COMMAND"`, and for plain words (`-- systemctl restart nginx`).
   - **Now right where it was wrong:** a word with a blank (`-- grep -c -F 'a b' FILE` looks for `a b`, not for `a` in the files `b` and `FILE`), an empty word (`--expiredate ''` stays an empty argument), and a quoted `;` or `>` meant for the program (`-- sed -i 's/a;/b;/' FILE`).
-  - `komando policy check -- WORDS` reads the words the same way. No command, flag, error code, JSON field or exit code changes, and the output contract stays 3.
+  - **On a Windows server** komando runs Windows PowerShell (5.1). Its own commands get the words exactly and read `*` and `~` in a path themselves, so komando gives no note for those there. A native program (an `.exe`) gets the words by PowerShell's rules: an empty word is dropped, and a word with a `"` in it can arrive split in two. The joined line of earlier versions did not pass them either.
+  - The menu's review shows the line exec sends on every target: PowerShell's for `host winrm exec` and for a group of Windows servers. A group that mixes Windows and other servers is refused in the review, as exec refuses it.
+  - `komando policy check -- WORDS` reads the words as exec sends them to a Unix server. No command, flag, error code or JSON field is added or renamed, and the output contract stays 3.
 
 ### Changed
 

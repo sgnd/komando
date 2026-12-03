@@ -168,11 +168,23 @@ back.
   words after `--` where a quoted word holds `*`, `?`, `~`, `$`, a
   backquote, `|`, `;`, `&`, `<` or `>` for the server's shell to read.
   Give that command as one word after `--`, or with `-c`:
-  `-- ls '/var/log/*.gz'` becomes `-- 'ls /var/log/*.gz'`. One word after
-  `--`, `-c "COMMAND"` and plain words (`-- systemctl restart nginx`) work
-  as before, and `meta.contract` stays 3. Run `komando agent skill install`
-  (without `sudo`) so your AI agents get the skill of this version, which
-  says how the words are sent.
+  `-- ls '/var/log/*.gz'` becomes `-- 'ls /var/log/*.gz'`. Do not wait for
+  a failure to find them: a command can succeed on the literal text
+  (`-- rm -f '/tmp/*.log'` deletes nothing and exits 0). komando names each
+  such word before the run, on stderr and in `meta.warnings`.
+- **Refused or failing now:** a word that is `~` or starts with `~/`
+  stops with `USAGE` before the run (`-- mkdir -p '~/backup'`); a first word
+  `NAME=value` (`-- VAR=1 make`) is the program's name and fails with exit
+  127, so give the variable with `--env NAME=VALUE`.
+- **Windows servers:** komando runs Windows PowerShell (5.1). A native
+  program (an `.exe`) gets the words by PowerShell's rules: an empty word
+  is dropped, and a word with a `"` can arrive split in two.
+- One word after `--`, `-c "COMMAND"` and plain words
+  (`-- systemctl restart nginx`) work as before, and `meta.contract`
+  stays 3.
+- **Your AI agents' skill:** run `komando agent skill install` (without
+  `sudo`) so your AI agents get the skill of this version, which says how
+  the words are sent.
 
 Then, by what you run now:
 

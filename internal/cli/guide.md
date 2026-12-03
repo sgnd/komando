@@ -128,7 +128,13 @@ arguments: each word is quoted for the server's shell, so
 `-- echo 'a   b' 'c;d'` prints `a   b c;d`, and a `*`, `~`, `$` or `|` in
 those words is plain text on the server. One word after `--` is a line for
 the server's shell, as `-c` is: `komando host ssh exec web1 -- 'df -h / | tail -1'`
-or `komando host ssh exec web1 -c "grep -c -F -x 'a b' FILE"`.
+or `komando host ssh exec web1 -c "grep -c -F -x 'a b' FILE"`. Before the
+run, `meta.warnings` names each of those words that goes to the program as
+written: read it, because a command can succeed on the literal text
+(`-- rm -f '/tmp/*.log'` deletes nothing and exits 0). A word that is `~`
+or starts with `~/` stops with `USAGE` before the run, and a first word
+`NAME=value` is the program's name on the server: give the variable with
+`--env NAME=VALUE`.
 
 ## 3. Read before you write
 

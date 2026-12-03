@@ -25,7 +25,20 @@ server's shell (sh, or PowerShell on a Windows server), so
 word stays an empty argument. A `*`, `~`, `$`, `|` or `;` inside those words
 is text on the server: for the server's shell to read it (a pattern, the
 server's home folder, a variable, a pipe), give the line as one word
-(`-- 'ls /var/log/*.gz'`) or with `-c`. komando's own flags go before `--`: `exec web1 -- uptime --dry-run`
+(`-- 'ls /var/log/*.gz'`) or with `-c`. Before the run komando names each
+such word on stderr (in `meta.warnings` for an agent), because a command
+can succeed on the literal text and say nothing: `-- rm -f '/tmp/*.log'`
+deletes nothing and exits 0. A word that is `~` or starts with `~/` is
+refused with `USAGE` before the run: no program reads it as the home
+folder, and `mkdir -p` would make a folder named `~`. A first word
+`NAME=value` is the program's name on the server (exit 127): give the
+variable with `--env NAME=VALUE`. On a Windows server PowerShell's own
+commands get the words exactly, and read `*` and `~` in a path themselves.
+komando runs Windows PowerShell there (`powershell`, 5.1), which passes
+words to a native program (an `.exe`) by its own rules: an empty word is
+dropped, and a word with a `"` in it can reach the program split in two.
+`policy check -- WORDS` reads the words as exec sends them to a Unix
+server. komando's own flags go before `--`: `exec web1 -- uptime --dry-run`
 is refused, because `--dry-run` there would be part of the command and the
 command would really run. When the command on the server takes such a flag
 itself (`apt-get upgrade --dry-run`), give it as one string with `-c`.
