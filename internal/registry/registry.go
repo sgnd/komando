@@ -392,7 +392,30 @@ type Manifest struct {
 
 // StorageHTTPWarning is the warning of an image whose config blob the
 // registry sends on to storage over plain http.
-const StorageHTTPWarning = "build date, labels and platforms are missing: the registry sends the image's config on to storage over plain http, which komando does not follow from https; serve that storage over https"
+const StorageHTTPWarning = "build date, labels and platforms are missing: the registry sends the image's config on to storage over plain http, which komando does not follow from https; serve that storage over https, or let the registry serve its layers itself (registry:2: storage.redirect.disable: true; Harbor: storage_service.redirect.disable)"
+
+// StorageHTTPError is a blob GET that the registry sent on to storage over
+// plain http (Target, scheme and host), which komando refused. Only a blob
+// GET with a target that could be read is one: a refused redirect of a
+// token service, of /v2/ or with an unreadable Location stays the
+// transport's own error.
+type StorageHTTPError struct {
+	Target string
+	Err    error
+}
+
+func (e *StorageHTTPError) Error() string { return e.Err.Error() }
+func (e *StorageHTTPError) Unwrap() error { return e.Err }
+
+// storageHTTP is err as a StorageHTTPError when it refused a blob's
+// redirect to a readable plain-http target, and err otherwise.
+func storageHTTP(err error) error {
+	var down *transport.DowngradeError
+	if errors.As(err, &down) && down.Target != "" {
+		return &StorageHTTPError{Target: down.Target, Err: err}
+	}
+	return err
+}
 
 // Inspect reads a manifest (or index) and, for one image, its config.
 func (c *Client) Inspect(ctx context.Context, repo, ref string) (*Manifest, error) {
@@ -446,14 +469,14 @@ func (c *Client) Inspect(ctx context.Context, repo, ref string) (*Manifest, erro
 			} `json:"config"`
 		}
 		_, err := c.getJSON(ctx, "/v2/"+repo+"/blobs/"+m.Config.Digest, nil, "", &cfg)
-		var down *transport.DowngradeError
+		var storage *StorageHTTPError
 		switch {
 		case err == nil:
 			res.Created, res.Labels = cfg.Created, cfg.Config.Labels
 			if cfg.OS != "" {
 				res.Platforms = []string{cfg.OS + "/" + cfg.Arch}
 			}
-		case errors.As(err, &down):
+		case errors.As(storageHTTP(err), &storage):
 			res.Warnings = append(res.Warnings, StorageHTTPWarning)
 		}
 	}

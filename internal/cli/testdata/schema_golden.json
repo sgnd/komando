@@ -20696,7 +20696,7 @@
         "code": "REGISTRY_STORAGE_DENIED",
         "exit": 5,
         "example": "the registry sends a layer on to storage over plain http, which komando does not follow: …",
-        "hint": "serve that storage over https (for registry:2, an https endpoint for its storage); komando does not leave https once a request is on it"
+        "hint": "serve that storage over https, or let the registry serve its layers itself (registry:2: storage.redirect.disable: true; Harbor: storage_service.redirect.disable)"
       },
       {
         "code": "REGISTRY_TLS",

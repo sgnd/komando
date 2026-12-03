@@ -13,9 +13,9 @@ import (
 	"github.com/sgnd/komando/internal/transport"
 )
 
-// storageHTTP is an https registry whose blobs go on to storage over plain
+// storageOverHTTP is an https registry whose blobs go on to storage over plain
 // http, as registry:2 with an http MinIO and redirects on does.
-func storageHTTP(t *testing.T) (*fakeRegistry, *Client) {
+func storageOverHTTP(t *testing.T) (*fakeRegistry, *Client) {
 	t.Helper()
 	storage := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		t.Error("the plain storage got a request")
@@ -40,7 +40,7 @@ func storageHTTP(t *testing.T) (*fakeRegistry, *Client) {
 // image inspect still shows what the manifest says, and says why the
 // build date, labels and platforms are missing.
 func TestInspectWarnsOfStorageOverHTTP(t *testing.T) {
-	f, c := storageHTTP(t)
+	f, c := storageOverHTTP(t)
 	cfg := f.addBlob("app", []byte(`{"created":"2026-12-01T00:00:00Z","os":"linux","architecture":"amd64"}`))
 	layer := f.addBlob("app", []byte("layer"))
 	f.addManifest("app", "1.0", "application/vnd.oci.image.manifest.v1+json",
@@ -57,18 +57,30 @@ func TestInspectWarnsOfStorageOverHTTP(t *testing.T) {
 // copy stops at the first blob with the refusal, which the CLI turns into
 // REGISTRY_STORAGE_DENIED.
 func TestCopyStopsAtStorageOverHTTP(t *testing.T) {
-	f, src := storageHTTP(t)
+	f, src := storageOverHTTP(t)
 	dst, dstSrv := newFake()
 	defer dstSrv.Close()
 	cfg := f.addBlob("app", []byte(`{"architecture":"amd64"}`))
 	f.addManifest("app", "1.0", "application/vnd.oci.image.manifest.v1+json",
 		manifestDoc{MediaType: "application/vnd.oci.image.manifest.v1+json", Config: &cfg})
 	_, err := Copy(context.Background(), src, "app", "1.0", client(t, dstSrv), "app", "1.0")
-	var down *transport.DowngradeError
-	if !errors.As(err, &down) {
-		t.Fatalf("copy: %v, want the refused redirect", err)
+	var storage *StorageHTTPError
+	if !errors.As(err, &storage) || !strings.HasPrefix(storage.Target, "http://127.0.0.1:") {
+		t.Fatalf("copy: %v, want the refused redirect to storage", err)
 	}
 	if len(dst.blobs) != 0 {
 		t.Error("a blob reached the destination")
+	}
+}
+
+// Only a blob GET to a readable plain-http target is the storage case: a
+// refusal with no target (an unreadable Location) is not.
+func TestStorageHTTPOnlyWithATarget(t *testing.T) {
+	var storage *StorageHTTPError
+	if errors.As(storageHTTP(&transport.DowngradeError{}), &storage) {
+		t.Error("an unreadable Location became the storage case")
+	}
+	if !errors.As(storageHTTP(&transport.DowngradeError{Target: "http://minio:9000"}), &storage) || storage.Target != "http://minio:9000" {
+		t.Error("a blob redirect to http storage is not the storage case")
 	}
 }

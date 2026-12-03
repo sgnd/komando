@@ -202,11 +202,15 @@ func registryErr(err error) error {
 	if _, ok := err.(*out.Error); ok {
 		return err
 	}
+	var storage *registry.StorageHTTPError
+	if errors.As(err, &storage) {
+		return out.Errf(out.ExitRemote, "REGISTRY_STORAGE_DENIED",
+			"serve that storage over https, or let the registry serve its layers itself (registry:2: storage.redirect.disable: true; Harbor: storage_service.redirect.disable)",
+			"the registry sends a layer on to storage over plain http, which komando does not follow: %v", err)
+	}
 	var down *transport.DowngradeError
 	if errors.As(err, &down) {
-		return out.Errf(out.ExitRemote, "REGISTRY_STORAGE_DENIED",
-			"serve that storage over https (for registry:2, an https endpoint for its storage); komando does not leave https once a request is on it",
-			"the registry sends a layer on to storage over plain http, which komando does not follow: %v", err)
+		return refusedRedirectErr(err)
 	}
 	var wrongName x509.HostnameError
 	if errors.As(err, &wrongName) {
@@ -759,4 +763,13 @@ func init() {
 	moveType("registry")
 	groupShorts["registry oci"] = "OCI registries: save them, and look after their images"
 	groupShorts["registry oci image"] = "The images of a registry: list, show, copy, delete, prune"
+}
+
+// refusedRedirectErr is a registry command's refused redirect that is not
+// the storage case (registry.StorageHTTPError): the token service, /v2/, a
+// proxy in front, or a Location that cannot be read.
+func refusedRedirectErr(err error) error {
+	return out.Errf(out.ExitRemote, "REGISTRY_ERROR",
+		"keep every answer of the registry, its token service and any proxy in front on https; komando does not leave https once a request is on it",
+		"the registry sent the request on to a place that is not https: %v", err)
 }

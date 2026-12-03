@@ -169,7 +169,7 @@ func copyBlob(ctx context.Context, src *Client, srcRepo string, dst *Client, dst
 	}
 	blob, err := src.Do(ctx, "GET", "/v2/"+srcRepo+"/blobs/"+b.Digest, nil, "")
 	if err != nil {
-		return err
+		return storageHTTP(err)
 	}
 	defer blob.Body.Close()
 	q := loc.Query()
