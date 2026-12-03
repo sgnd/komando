@@ -69,13 +69,16 @@ func TestGuardReadsTheWordAfterDashC(t *testing.T) {
 	}
 }
 
-// Ordinary lines that start with a value stay allowed.
+// Ordinary lines that start with a value stay allowed. A folder a line
+// names is one the test makes beside the home: /tmp holds the home on a
+// Linux runner, where an unnamed program on it is rightly refused.
 func TestGuardAllowsOrdinaryValueLines(t *testing.T) {
 	home, _ := guardLineHome(t)
+	dir := t.TempDir()
 	for _, line := range []string{
 		"$EDITOR notes.txt", "$PYTHON -m pytest -q", "${GO:-go} test ./...", "$(which python3) app.py --port 8080",
 		"$DOCKER ps -a", "$SUDO systemctl status nginx", "$CC -O2 -o out main.c", `"$PAGER" README.md`,
-		"$X ls -la", "${x}ls /tmp", `"$x"echo hi`, "$0 -c 'echo hi'",
+		"$X ls -la", "${x}ls " + dir, `"$x"echo hi`, "$0 -c 'echo hi'",
 	} {
 		if d := checkTool(tcl, "Bash", map[string]any{"command": line}, home, home); d.Deny {
 			t.Errorf("%q: refused: %s", line, d.Reason)
