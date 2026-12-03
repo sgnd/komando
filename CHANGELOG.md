@@ -31,10 +31,11 @@ its highlights; the sections below them give the details. Versions follow
 - The hint of `SHARED_FOLDER_CONFLICT` showed a line that wrote the content to a file called `sh` and printed success. It shows `-c` with the command as one string. The same for the recipes in `files.md`, `health.md`, `system.md` and the guide that had a quoted word with a space after `--`.
 - `komando schema` lists `KOMANDO_AGENT` and `KOMANDO_NO_DIALOG` with the other environment variables.
 - A private key typed on the command line (`komando credential key add NAME "$(cat key)"`, or any command where it lands among the flags) was repeated in the error, `bad flag syntax: -----BEGIN ...`. It is refused with `SECRET_IN_ARGS`, and the error does not repeat it.
+- With several MySQL conns in one `komando test`, each conn connects through its own path (`--via`, a VPN, `?resolve=`).
 
 ### Security
 
-- Every HTTP client komando builds (registries, storage, SQS, the RabbitMQ management API, WinRM, HashiCorp Vault, the cloud and Kubernetes clients, Google sign-in) refuses a redirect from https to plain http, and a test fails for a client that has no redirect rule.
+- Every HTTP client komando builds or hands to a library (registries, storage, SQS, the RabbitMQ management API, WinRM, HashiCorp Vault, the AWS, Google, Azure and Kubernetes clients, the MongoDB driver) refuses a redirect from https to plain http, and the error names only the scheme and host of where it was sent. Tests fail for a client without that rule and for a library that builds its own client unlisted. Tailscale's control client is the one exception: it takes no HTTP client from komando.
 
 ## [0.20.1] - 2026-12-02
 
