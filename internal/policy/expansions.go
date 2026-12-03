@@ -17,17 +17,26 @@ import (
 // are those of a destructive call (unknownProgram).
 
 // expansionPart is one expansion in a word as the reader writes it: a
-// substitution (Sub), ${...}, $NAME, or a special parameter.
-const expansionPart = `\$\(\.\.\.\)|\$\{[^}]*\}|\$[A-Za-z_][A-Za-z0-9_]*|\$[@*#?$!0-9-]`
+// substitution (Sub), ${...} with one ${...} inside it at most
+// (${x:-${y}}), $NAME, or a special parameter.
+const expansionPart = `\$\(\.\.\.\)|\$\{(?:[^{}]|\$\{[^{}]*\})*\}|\$[A-Za-z_][A-Za-z0-9_]*|\$[@*#?$!0-9-]`
 
 var (
 	expansionWord  = regexp.MustCompile(`^(?:` + expansionPart + `)+$`)
 	expansionParts = regexp.MustCompile(expansionPart)
+	// expansionRest is what is left of a word that starts with an
+	// expansion when the reader could not find where it ends: only the
+	// punctuation of a ${...} and a } (${x//\}/} reads as ${x//}/}).
+	expansionRest = regexp.MustCompile(`^[}/:#%?=+-]*\}[}/:#%?=+-]*$`)
 )
 
 // expansionOnly says that w is made only of expansions: bash drops it
-// when they are empty.
-func expansionOnly(w string) bool { return expansionWord.MatchString(w) }
+// when they are empty. A word that starts with one and leaves only the
+// punctuation of a ${...} counts too: in doubt it is dropped, and the word
+// after it is read.
+func expansionOnly(w string) bool {
+	return expansionWord.MatchString(w) || strings.HasPrefix(w, "$") && expansionRest.MatchString(expansionParts.ReplaceAllString(w, ""))
+}
 
 // withoutExpansions is w with its expansions taken out ($(true)rm is rm),
 // or "" when w holds none or holds nothing else.

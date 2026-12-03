@@ -90,6 +90,50 @@ type lexer struct {
 	heredocs []heredoc // started on this line; the bodies come after it
 	docAt    int       // just after the last <<
 	dq       []Token   // the line of the last $( ) in the last "..."
+	// nameAt is one past where an unbraced $NAME of an expansion starts in
+	// the word being read (0: none); names are the ones a quote, a
+	// backslash or a substitution ended, as [start, end) in the word
+	// (trackName, partEnds, braceNames)
+	nameAt int
+	names  [][2]int
+}
+
+// trackName follows an unbraced $NAME that an expansion writes at at in
+// the word: c is the character written there, next the one after it.
+func (l *lexer) trackName(at int, c, next byte) {
+	switch {
+	case c == '$' && (next == '_' || next >= 'A' && next <= 'Z' || next >= 'a' && next <= 'z'):
+		l.nameAt = at + 1
+	case l.nameAt > 0 && (c == '_' || c >= '0' && c <= '9' || c >= 'A' && c <= 'Z' || c >= 'a' && c <= 'z'):
+	default:
+		l.nameAt = 0
+	}
+}
+
+// partEnds is a quote, a backslash or a substitution at at in the word:
+// it ends a $NAME before it, as it does for bash ("$x"rm is $x and rm).
+func (l *lexer) partEnds(at int) {
+	if l.nameAt > 0 {
+		l.names = append(l.names, [2]int{l.nameAt - 1, at})
+		l.nameAt = 0
+	}
+}
+
+// braceNames writes each $NAME that a part ended, and that a name
+// character follows, as ${NAME}, so the word's text says where the name
+// ends: "$x"rm is ${x}rm, not $xrm.
+func (l *lexer) braceNames(w string) string {
+	for i := len(l.names) - 1; i >= 0; i-- {
+		from, to := l.names[i][0], l.names[i][1]
+		if to < len(w) && from < to && w[from] == '$' && nameChar(w[to]) {
+			w = w[:from] + "${" + w[from+1:to] + "}" + w[to:]
+		}
+	}
+	return w
+}
+
+func nameChar(c byte) bool {
+	return c == '_' || c >= '0' && c <= '9' || c >= 'A' && c <= 'Z' || c >= 'a' && c <= 'z'
 }
 
 type heredoc struct {
@@ -121,7 +165,7 @@ func (l *lexer) line(inSub bool) []Token {
 	delim, strip := false, false                                                              // the next word ends a here-document; <<-
 	word := func() {
 		if inWord {
-			t := Token{Text: cur.String(), Quoted: quoted, Expands: expands, Brace: marks.brace == 3, Code: marks.code, Proc: proc}
+			t := Token{Text: l.braceNames(cur.String()), Quoted: quoted, Expands: expands, Brace: marks.brace == 3, Code: marks.code, Proc: proc}
 			start := len(toks) == 0 || toks[len(toks)-1].Op || cmdKeywords[toks[len(toks)-1].Text]
 			switch {
 			case delim:
@@ -137,6 +181,7 @@ func (l *lexer) line(inSub bool) []Token {
 		cur.Reset()
 		inWord, quoted, expands, proc = false, false, false, nil
 		marks = wordMarks{}
+		l.nameAt, l.names = 0, nil
 	}
 	op := func(o string, n int) {
 		word()
@@ -156,6 +201,7 @@ func (l *lexer) line(inSub bool) []Token {
 				l.i++
 			}
 		case c == '\'':
+			l.partEnds(cur.Len())
 			j := strings.IndexByte(s[l.i+1:], '\'')
 			if j < 0 {
 				l.fail("an unclosed '")
@@ -165,34 +211,42 @@ func (l *lexer) line(inSub bool) []Token {
 			inWord, quoted = true, true
 			l.i = min(l.i+j+2, len(s)) // past the closing ', or the end when there is none
 		case c == '"':
+			l.partEnds(cur.Len())
 			l.i++
 			e, code := l.dquote(&cur)
+			l.partEnds(cur.Len())
 			expands, marks.code, proc = expands || e, marks.code || code, l.dqSub(proc)
 			inWord, quoted = true, true
 		case c == '\\' && next == '\n': // a line continuation
 			l.i += 2
 		case c == '\\':
+			l.partEnds(cur.Len())
 			if l.i+1 < len(s) {
 				cur.WriteByte(next)
 			}
 			inWord, quoted = true, true
 			l.i = min(l.i+2, len(s)) // a \ at the very end escapes nothing
 		case c == '$' && next == '\'':
+			l.partEnds(cur.Len())
 			l.i += 2
 			cur.WriteString(l.ansiC())
 			inWord, quoted = true, true
 		case c == '$' && next == '"':
+			l.partEnds(cur.Len())
 			l.i += 2
 			e, code := l.dquote(&cur)
+			l.partEnds(cur.Len())
 			expands, marks.code, proc = expands || e, marks.code || code, l.dqSub(proc)
 			inWord, quoted = true, true
 		case c == '$' && next == '(', (c == '<' || c == '>') && next == '(':
+			l.partEnds(cur.Len())
 			l.i += 2
 			l.subs = append(l.subs, l.subLine())
 			proc = l.lastSub(!inWord, c == '<')
 			cur.WriteString(Sub)
 			inWord, expands = true, true
 		case c == '`':
+			l.partEnds(cur.Len())
 			l.i++
 			l.backquote()
 			cur.WriteString(Sub)
@@ -261,6 +315,7 @@ func (l *lexer) line(inSub bool) []Token {
 				expands = true // $NAME, ${NAME}, $1, $@ ...
 			}
 			marks.see(s, l.i)
+			l.trackName(cur.Len(), c, next)
 			cur.WriteByte(c)
 			inWord = true
 			l.i++
@@ -375,17 +430,20 @@ func (l *lexer) dquote(cur *strings.Builder) (expands, code bool) {
 			l.i++
 			return expands, false
 		case c == '\\' && l.i+1 < len(s) && strings.IndexByte("$`\"\\\n", s[l.i+1]) >= 0:
+			l.partEnds(cur.Len())
 			if s[l.i+1] != '\n' {
 				cur.WriteByte(s[l.i+1])
 			}
 			l.i += 2
 		case c == '$' && l.i+1 < len(s) && s[l.i+1] == '(':
+			l.partEnds(cur.Len())
 			l.i += 2
 			l.subs = append(l.subs, l.subLine())
 			l.dq = l.subs[len(l.subs)-1]
 			cur.WriteString(Sub)
 			expands = true
 		case c == '`':
+			l.partEnds(cur.Len())
 			l.i++
 			l.backquote()
 			cur.WriteString(Sub)
@@ -394,6 +452,11 @@ func (l *lexer) dquote(cur *strings.Builder) (expands, code bool) {
 			if c == '$' && l.i+1 < len(s) && s[l.i+1] != '"' && s[l.i+1] != ' ' {
 				expands = true
 			}
+			next := byte(0)
+			if l.i+1 < len(s) {
+				next = s[l.i+1]
+			}
+			l.trackName(cur.Len(), c, next)
 			cur.WriteByte(c)
 			l.i++
 		}

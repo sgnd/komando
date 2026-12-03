@@ -3,6 +3,7 @@ package policy
 import (
 	"regexp"
 	"slices"
+	"strings"
 	"testing"
 )
 
@@ -29,7 +30,9 @@ var rulePositives = []string{
 // emptyPrefixes are the words that expand to nothing in front of a
 // command, alone and glued to the program word.
 var emptyPrefixes = []string{"$(true) ", "$(:) ", "`true` ", "$(echo) ", "$(printf '') ", "${x:-} ", "${x} ", "$UNSET ", "$@ ", "$* ", `"$@" `,
-	"$(true) $UNSET ", "$(true)", "${x}", "${UNSET}"}
+	"$(true) $UNSET ", "$(true)", "${x}", "${UNSET}",
+	// a quote or a backslash ends a name; a ${ } inside a ${ }
+	`"$x"`, `$x''`, `$x""`, `$x\`, `${x:-${y}} `, `${x:-${y}}`, `${x//\}/} `}
 
 // commandCut is where a command starts inside a line: after ; && || | (
 // $( and a backquote.
@@ -37,9 +40,14 @@ var commandCut = regexp.MustCompile("(;|&&|\\|\\||\\||\\(|\\$\\(|`)\\s*")
 
 // withPrefix is line with the prefix p in front of it, and in front of
 // each command inside it, one at a time.
+// A prefix that ends in a backslash escapes the character after it, so it
+// goes only before a word character.
 func withPrefix(line, p string) []string {
 	out := []string{p + line}
 	for _, m := range commandCut.FindAllStringIndex(line, -1) {
+		if strings.HasSuffix(p, `\`) && (m[1] == len(line) || !regexp.MustCompile(`\w`).MatchString(line[m[1]:m[1]+1])) {
+			continue
+		}
 		out = append(out, line[:m[1]]+p+line[m[1]:])
 	}
 	return out
