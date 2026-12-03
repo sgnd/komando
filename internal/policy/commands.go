@@ -16,6 +16,9 @@ type simpleCommand struct {
 	upstream  [][]string // the commands piped into this one, in order
 	container bool       // it runs in a container (docker exec, kubectl exec)
 	stdin     bool       // its input is a redirect (< file, <<, <<<)
+	// aptConfig: the line names apt's config (aptConfigNamed), so an apt
+	// simulation on it is not trusted
+	aptConfig bool
 	// afterExpansion: an expansion-only word stood in the program's place
 	// and was taken off ($CMD -rf /x, $(true) rm /x): args may be the
 	// expansion's arguments (unknownProgram). expanded: the readers found
@@ -56,7 +59,13 @@ func simpleCommands(cmd string) (cmds []simpleCommand, whole bool) {
 	at := folder{known: !setsCompose(cmd)}
 	whole = true
 	budget := readBudget(len(cmd))
-	return commandsIn(cmd, 0, &at, &whole, &budget), whole
+	cmds = commandsIn(cmd, 0, &at, &whole, &budget)
+	if aptConfigNamed.MatchString(cmd) {
+		for i := range cmds {
+			cmds[i].aptConfig = true
+		}
+	}
+	return cmds, whole
 }
 
 // readingDepth is how many levels of text handed to a shell (sh -c, eval,

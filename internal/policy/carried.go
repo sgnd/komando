@@ -220,7 +220,7 @@ func removesImplicitly(c simpleCommand) bool {
 	case "":
 		return false
 	case "apt":
-		if aptSimulates(args) {
+		if !c.aptConfig && aptSimulates(args) {
 			return false
 		}
 	case "nix":
@@ -239,23 +239,38 @@ func removesImplicitly(c simpleCommand) bool {
 }
 
 // aptSimulate are apt's options that only print what it would do;
-// aptValued are its options whose value is the next word.
+// aptValued are its options whose value is the next word; aptBoolWords
+// are the words apt takes as a boolean option's value (-s no).
 var (
-	aptSimulate = []string{"-s", "--simulate", "--just-print", "--dry-run", "--recon", "--no-act"}
-	aptValued   = []string{"-o", "--option", "-c", "--config-file", "-t", "--target-release", "--default-release", "-a", "--host-architecture"}
+	aptSimulate  = []string{"-s", "--simulate", "--just-print", "--dry-run", "--recon", "--no-act"}
+	aptValued    = []string{"-o", "--option", "-c", "--config-file", "-t", "--target-release", "--default-release", "-a", "--host-architecture"}
+	aptBoolWords = map[string]bool{"0": true, "1": true, "yes": true, "no": true, "true": true, "false": true, "on": true, "off": true,
+		"with": true, "without": true, "enable": true, "disable": true}
 )
 
+// aptConfigNamed: the line names apt's config (APT_CONFIG, an apt.conf
+// file), which may set the simulation off: aptSimulates is not trusted.
+var aptConfigNamed = regexp.MustCompile(`(?i)APT_CONFIG|apt\.conf`)
+
 // aptSimulates: apt-get, apt or aptitude given an option that only prints
-// what it would do (apt-get -s dist-upgrade), and nothing that may turn it
-// off again on the line: an option that names the simulation (-o
-// APT::Get::Simulate=false) or a config file (-c FILE), read after it.
+// what it would do (apt-get -s dist-upgrade), and nothing on the line that
+// may set it off again, in any spelling apt reads for a boolean: an
+// option that names the simulation (-o APT::Get::Simulate=false), a config
+// file (-c FILE), --no-NAME, -s-, a simulate option with a value
+// (-s=no, --dry-run=no) or followed by a boolean word (-s no). In doubt
+// it is no simulation, and the rule reads the line as it did before.
 func aptSimulates(args []string) bool {
 	sim := false
 	for i, a := range args {
-		k, _, _ := strings.Cut(a, "=")
+		k, _, valued := strings.Cut(a, "=")
+		afterSim := i > 0 && slices.Contains(aptSimulate, args[i-1])
 		switch {
 		case strings.Contains(strings.ToLower(a), "simulate") && a != "--simulate",
-			k == "--config-file" || strings.HasPrefix(a, "-c"):
+			k == "--config-file" || strings.HasPrefix(a, "-c"),
+			strings.HasPrefix(a, "--no-") && !slices.Contains(aptSimulate, a), // --no-act is one of them
+			len(a) > 2 && a[0] == '-' && a[1] != '-' && strings.HasSuffix(a, "-"),
+			valued && slices.Contains(aptSimulate, k),
+			afterSim && aptBoolWords[strings.ToLower(a)]:
 			return false
 		case slices.Contains(aptSimulate, a) && (i == 0 || !slices.Contains(aptValued, args[i-1])):
 			sim = true

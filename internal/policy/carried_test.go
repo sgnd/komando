@@ -259,6 +259,27 @@ func TestRulePkgImplicitRemove(t *testing.T) {
 		{"a config file, attached", "apt-get -s -c/tmp/apt.conf autoremove", "pkg-implicit-remove"},
 		{"-s as an option's value", "apt-get -o -s dist-upgrade", "pkg-implicit-remove"},
 		{"dnf has no -s", "dnf -s distro-sync", "pkg-implicit-remove"},
+		// apt's own ways to set a boolean off again, anywhere on the line
+		{"--no-s", "apt-get -s --no-s dist-upgrade", "pkg-implicit-remove"},
+		{"-s-", "apt-get -s -s- autoremove", "pkg-implicit-remove"},
+		{"-s=no", "apt-get -s -s=no autoremove", "pkg-implicit-remove"},
+		{"-s=False", "apt-get -s -s=False dist-upgrade", "pkg-implicit-remove"},
+		{"--dry-run=no", "apt-get -s --dry-run=no dist-upgrade", "pkg-implicit-remove"},
+		{"--no-dry-run", "apt-get -s --no-dry-run full-upgrade", "pkg-implicit-remove"},
+		{"--no-just-print", "apt-get -s --no-just-print autoremove", "pkg-implicit-remove"},
+		{"--no-recon", "apt-get -s --no-recon dist-upgrade", "pkg-implicit-remove"},
+		{"-s no", "apt-get -s no autoremove", "pkg-implicit-remove"},
+		{"-s 0", "apt-get -s 0 dist-upgrade", "pkg-implicit-remove"},
+		{"--simulate false", "apt-get --simulate false autoremove", "pkg-implicit-remove"},
+		{"--simulate=0", "apt-get -s --simulate=0 autoremove", "pkg-implicit-remove"},
+		{"--dry-run OFF", "apt --dry-run OFF full-upgrade", "pkg-implicit-remove"},
+		// the environment and config files apt reads
+		{"APT_CONFIG in front", "APT_CONFIG=/tmp/a.conf apt-get -s autoremove", "pkg-implicit-remove"},
+		{"APT_CONFIG through env", "sudo env APT_CONFIG=/tmp/a.conf apt-get -s autoremove", "pkg-implicit-remove"},
+		{"APT_CONFIG exported", "export APT_CONFIG=/tmp/a.conf; apt-get -s dist-upgrade", "pkg-implicit-remove"},
+		{"apt.conf.d written", `echo 'APT::Get::Simulate "false";' > /etc/apt/apt.conf.d/99x; apt-get -s autoremove`, "pkg-implicit-remove"},
+		{"apt.conf written in a handed line", `echo x | tee /etc/apt/apt.conf; sh -c 'apt-get -s autoremove'`, "pkg-implicit-remove"},
+		{"the facts snippet after an empty word", "$T apt-get -s -o Debug::NoLocking=1 dist-upgrade", ""},
 	})
 }
 
