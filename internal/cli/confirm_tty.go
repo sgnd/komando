@@ -84,18 +84,20 @@ func storeYesAs(cl *call, shown, stored string) {
 	cl.ttyStored[shown] = stored
 }
 
-// confirmedForAudit is what the audit's confirmed field holds: each yes as
-// storeYesAs said to store it, others as asked.
+// confirmedForAudit is what the audit's confirmed field holds, masked to
+// hide first: each yes as storeYesAs said to store it, any other question
+// through out.MaskSecrets.
 func confirmedForAudit(cl *call) []string {
 	stored := make([]string, 0, len(cl.ttyYes)+1)
 	for _, q := range cl.ttyYes {
 		if s, ok := cl.ttyStored[q]; ok {
-			q = s
+			stored = append(stored, s)
+			continue
 		}
-		stored = append(stored, q)
+		stored = append(stored, out.MaskSecrets(q))
 	}
 	if cl.promptConfirmed != "" {
-		stored = append(stored, cl.promptConfirmed)
+		stored = append(stored, out.MaskSecrets(cl.promptConfirmed))
 	}
 	return stored
 }

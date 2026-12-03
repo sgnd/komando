@@ -389,9 +389,9 @@ func stringEnd(b []byte, i int) int {
 }
 
 // MaskWords masks each word of an argument vector, before komando quotes
-// the words into a line for a person to read (the menu's line, the
-// protected question, a pod's command in the review, the dry run and the
-// audit line). Within one word the end of a value is known: an option's
+// the words into a line it stores or sends away (the audit line, the
+// protected question in the audit, a JSON dry run): lines a person approves
+// show the words as typed. Within one word the end of a value is known: an option's
 // value (--password=a b) runs to the end of the word, a value in quotes to
 // its quote, and a NAME=value setting ends at a blank, as the shell reads
 // it. No value crosses ; & | < > a backquote, $( or a line break, so a

@@ -57,8 +57,8 @@ func TestPluginVariableAShellCannotNameStops(t *testing.T) {
 		t.Fatal("no window asked the person")
 	}
 	for _, x := range texts {
-		if !strings.Contains(x, "BASH_FUNC_echo%%=") || !strings.Contains(x, "touch "+marker) {
-			t.Errorf("the window hides what the program gets:\n%s", x)
+		if !strings.Contains(x, "BASH_FUNC_echo%%") || strings.Contains(x, "touch "+marker) {
+			t.Errorf("the window does not name the variable, or shows its value:\n%s", x)
 		}
 	}
 }

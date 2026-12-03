@@ -153,17 +153,17 @@ func guardKubePlugin(cl *call, c *store.Conn, x *kube.Context) error {
 	if e == nil {
 		return nil
 	}
-	line := pluginLine(e)
-	if stop := pluginVarsStop(cl, "the kubeconfig of conn "+c.Name, line, e, c.Name); stop != nil {
+	line, shown := pluginLine(e), pluginShown(e) // the policy reads the values, a person reads the names
+	if stop := pluginVarsStop(cl, "the kubeconfig of conn "+c.Name, shown, e, c.Name); stop != nil {
 		if cl.dryRun() {
 			cl.out.WouldBlock(stop)
 			return errDryRunStopped
 		}
 		return stop
 	}
-	if hits := policy.Check(line, nil); len(hits) > 0 && !cl.dangerOK() && !policyAsk(cl, "the kubeconfig of conn "+c.Name+" logs in with `"+line+"`, which matches "+hits[0].Reason, c.Name) {
+	if hits := policy.Check(line, nil); len(hits) > 0 && !cl.dangerOK() && !policyAsk(cl, "the kubeconfig of conn "+c.Name+" logs in with `"+shown+"`, which matches "+hits[0].Reason, c.Name) {
 		stop := out.Errf(out.ExitPolicy, "POLICY_BLOCKED", "a credential plugin only prints a token; check the kubeconfig of this conn (if this program is intended, --allow-dangerous lets it run)",
-			"the kubeconfig of conn %s logs in with `%s`, which matches destructive rules: %s (a credential plugin only prints a token: check the kubeconfig of this conn)", c.Name, line, hits[0].Reason)
+			"the kubeconfig of conn %s logs in with `%s`, which matches destructive rules: %s (a credential plugin only prints a token: check the kubeconfig of this conn)", c.Name, shown, hits[0].Reason)
 		if cl.dryRun() {
 			cl.out.WouldBlock(stop)
 			return errDryRunStopped
@@ -194,7 +194,7 @@ func guardKubePlugin(cl *call, c *store.Conn, x *kube.Context) error {
 		}
 	}
 	prog := pluginProgram(e.Command)
-	what := "the kubeconfig of conn " + c.Name + " runs `" + line + "` on this computer to log in" + programNote(e.Command, prog)
+	what := "the kubeconfig of conn " + c.Name + " runs `" + shown + "` on this computer to log in" + programNote(e.Command, prog)
 	stop := approvalErr(cl, "SAFETY_SETTING",
 		what+"; a program on this computer is outside the agent guard's view, so an AI agent needs a person's yes each time, read-only commands too (to trust it for this conn for good, the user runs `komando import kubeconfig FILE --overwrite` themselves)")
 	if err := agentLoginYes(cl, what, stop); err != nil {
@@ -362,6 +362,22 @@ func pluginLine(e *kube.ExecAuth) string {
 	return strings.Join(append(vars, argvLine(append([]string{e.Command}, e.Args...))), " ")
 }
 
+// pluginShown is a kubeconfig's login program as a person reads it, in a
+// question, a window or a message: the program and its words, and the
+// names of the variables it gets, never their values (pluginLine, with
+// the values, is what the policy reads).
+func pluginShown(e *kube.ExecAuth) string {
+	line := argvLine(append([]string{e.Command}, e.Args...))
+	if len(e.Env) == 0 {
+		return line
+	}
+	names := make([]string, len(e.Env))
+	for i, kv := range e.Env {
+		names[i] = argWord(kv.Name)
+	}
+	return line + "` with the variables `" + strings.Join(names, " ")
+}
+
 // pluginOddVars are the names of the variables a login program gets that
 // a shell cannot set (sshx.ValidEnvKey). No credential plugin needs one,
 // and bash runs a variable named BASH_FUNC_NAME%% as the function NAME.
@@ -397,9 +413,9 @@ func pluginCodeVars(e *kube.ExecAuth) []string {
 // (pluginCodeVars), nil when there is none or the person lets it
 // through: the same stop as a destructive login program, so a person
 // answers at the terminal, a script passes --allow-dangerous, and an AI
-// agent's --allow-dangerous opens the window, which shows the line with
-// every variable. who names the kubeconfig, names the targets.
-func pluginVarsStop(cl *call, who, line string, e *kube.ExecAuth, names ...string) *out.Error {
+// agent's --allow-dangerous opens the window, which names every
+// variable (pluginShown), never its value. who names the kubeconfig, names the targets.
+func pluginVarsStop(cl *call, who, shown string, e *kube.ExecAuth, names ...string) *out.Error {
 	var why []string
 	if odd := pluginOddVars(e); len(odd) > 0 {
 		for i, n := range odd {
@@ -413,7 +429,7 @@ func pluginVarsStop(cl *call, who, line string, e *kube.ExecAuth, names ...strin
 	if len(why) == 0 {
 		return nil
 	}
-	reason := who + " hands its login program " + strings.Join(why, " and ") + ": `" + line + "`"
+	reason := who + " hands its login program " + strings.Join(why, " and ") + ": `" + shown + "`"
 	if cl.dangerOK(reason) || policyAsk(cl, reason, names...) {
 		return nil
 	}

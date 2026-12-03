@@ -1,8 +1,11 @@
 package cli
 
 import (
+	"fmt"
 	"slices"
 	"strings"
+
+	"github.com/spf13/pflag"
 
 	"github.com/sgnd/komando/internal/store"
 )
@@ -25,7 +28,75 @@ func screenTierIn(st *store.State, words []string) string {
 	if asks := screenAsksSecret(words); asks != "" {
 		text = strings.TrimSpace(text + " " + asks)
 	}
+	if code := codeEnvShown(words); len(code) > 0 {
+		text = strings.TrimSpace(text + " The value of --env " + strings.Join(code, ", ") + " is shown: it decides what runs.")
+	}
 	return text
+}
+
+// codeEnvShown are the --env names, as komando's parser read them, whose
+// values the line shows because they decide what runs (secretValueHidden).
+func codeEnvShown(words []string) []string {
+	c, _, _ := lineWords(words)
+	if c == nil {
+		return nil
+	}
+	f := c.Flags().Lookup("env")
+	if f == nil || !f.Changed {
+		return nil
+	}
+	sv, ok := f.Value.(pflag.SliceValue)
+	if !ok {
+		return nil
+	}
+	var code []string
+	for _, v := range sv.GetSlice() {
+		if k, val, ok := strings.Cut(v, "="); ok && loadsCode(k) && !strings.HasPrefix(val, "credential:") {
+			code = append(code, k)
+		}
+	}
+	return code
+}
+
+// remoteTextReview is the review of the text a server's shell gets
+// (execRemoteText), as it gets it: no quoting is added, a control
+// character other than a line break is written as a visible escape, and
+// a text of several lines is shown as numbered lines, each marked │.
+func remoteTextReview(text, target string) string {
+	lines := strings.Split(text, "\n")
+	if len(lines) == 1 {
+		return "This runs `" + visibleControls(text) + "` on " + target + "; komando cannot tell whether that changes something."
+	}
+	var b strings.Builder
+	fmt.Fprintf(&b, "This runs %d lines on %s; komando cannot tell whether they change something:", len(lines), target)
+	for k, l := range lines {
+		fmt.Fprintf(&b, "\n  %d│ %s", k+1, visibleControls(l))
+	}
+	return b.String()
+}
+
+// visibleControls is s with each character that does not show (a tab, a
+// carriage return, an escape, a zero-width or bidi mark) written as an
+// escape (\t, \r, \xNN, \uXXXX), as ansiQuote writes it, with no quotes.
+func visibleControls(s string) string {
+	var b strings.Builder
+	for _, r := range s {
+		switch {
+		case r == ' ' || plainRune(r):
+			b.WriteRune(r)
+		case r == '\t':
+			b.WriteString(`\t`)
+		case r == '\r':
+			b.WriteString(`\r`)
+		case r < 0x80:
+			fmt.Fprintf(&b, `\x%02x`, r)
+		case r <= 0xffff:
+			fmt.Fprintf(&b, `\u%04X`, r)
+		default:
+			fmt.Fprintf(&b, `\U%08X`, r)
+		}
+	}
+	return b.String()
 }
 
 // screenAsksSecret is what a line that asks a person for a secret says it
@@ -191,17 +262,18 @@ func screenTierIf(words []string, r riskRow) string {
 // screenRemoteRun is the review of a line that runs a command the person
 // typed after -- on a server or a service (exec, raw): komando cannot know
 // whether that command changes something, so it says what runs where and
-// that. "" for any other line. The command is masked as the review masks
-// the line.
+// that. "" for any other line. Nothing of the command is hidden: a
+// server's text as its shell gets it (remoteTextReview), a pod's words as
+// it gets them (argvLine).
 func screenRemoteRun(words []string) string {
 	c, _, pos := lineWords(words)
 	i := slices.Index(words, "--")
 	if c == nil || i < 0 || i == len(words)-1 || len(pos) == 0 || c.Name() != "exec" && c.Name() != "raw" {
 		return ""
 	}
-	quote := func(w []string) string { return strings.Join(w, " ") }
-	if strings.Contains(" "+c.CommandPath()+" ", " cluster ") {
-		quote = argvLine // a pod's or a cluster's command runs as these words
+	if !strings.Contains(" "+c.CommandPath()+" ", " cluster ") { // a server's shell gets one text
+		return remoteTextReview(execRemoteText(words[i+1:]), pos[0])
 	}
-	return "This runs `" + remoteLineShown(words[i+1:], quote) + "` on " + pos[0] + "; komando cannot tell whether that changes something."
+	// a pod's or a cluster's command runs as these words
+	return "This runs `" + remoteLineShown(words[i+1:], argvLine) + "` on " + pos[0] + "; komando cannot tell whether that changes something."
 }

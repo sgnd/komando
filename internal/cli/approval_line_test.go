@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"fmt"
 	"math/rand/v2"
 	"os"
 	"path/filepath"
@@ -11,6 +12,7 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"github.com/sgnd/komando/internal/kube"
 	"github.com/sgnd/komando/internal/out"
 	"github.com/sgnd/komando/internal/policy"
 )
@@ -27,7 +29,7 @@ func TestApprovalLineShowsTheRemoteCommandWhole(t *testing.T) {
 		{"a backslash before a quote", screenShown([]string{"host", "ssh", "exec", "web1", "--", `requirepass x\' ; rm -rf /data ; echo \'`}), `x\'`, "[hidden]"},
 		{"a program in a helper setting", screenShown([]string{"host", "ssh", "exec", "web1", "--", "git", "-c", "credential.helper=!reboot", "credential", "fill"}), "credential.helper=!reboot", "[hidden]"},
 		{"a password typed after --", screenShown([]string{"host", "ssh", "exec", "web1", "--", "mysql", "--password=s3cret"}), "--password=s3cret", "[hidden]"},
-		{"tabs in a word", screenRemoteRun([]string{"host", "ssh", "exec", "web1", "--", "rm\t-rf\t/data"}), `$'rm\t-rf\t/data'`, "rm-rf"},
+		{"tabs in a word", screenRemoteRun([]string{"host", "ssh", "exec", "web1", "--", "rm\t-rf\t/data"}), "`rm\\t-rf\\t/data`", "rm-rf"},
 		{"a line break after a comment", screenShown([]string{"host", "ssh", "exec", "web1", "--", "echo ok #\nrm -rf /data"}), `$'echo ok #\nrm -rf /data'`, "#rm"},
 		{"the protected question", protectedLine([]string{"host", "ssh", "exec", "web1", "--", "mysql", "--password", "s3cret"}), "--password s3cret", "[hidden]"},
 	} {
@@ -67,7 +69,11 @@ func TestApprovalLineCoversANewSecretFlag(t *testing.T) {
 	c.Flags().String("api-token", "", "")
 	c.Flags().String("vault-password-ref", "", "")
 	c.Flags().String("name", "", "")
-	got := hideOwnSecrets(c, []string{"thing", "--api-token", "abc123", "--vault-password-ref", "db", "--name=web", "--", "--api-token", "x"})
+	words := []string{"thing", "--api-token", "abc123", "--vault-password-ref", "db", "--name=web", "--", "--api-token", "x"}
+	if err := c.ParseFlags(words[1:]); err != nil {
+		t.Fatal(err)
+	}
+	got := hideOwnSecrets(c, words)
 	want := []string{"thing", "--api-token", out.Hidden, "--vault-password-ref", "db", "--name=web", "--", "--api-token", "x"}
 	if !slices.Equal(got, want) {
 		t.Errorf("hideOwnSecrets = %q, want %q", got, want)
@@ -105,7 +111,7 @@ func TestApprovalLineReadsBackAsTheWords(t *testing.T) {
 	r := rand.New(rand.NewPCG(5, 1101))
 	pieces := []string{"a", "rm", "-rf", "/data", "=", ":", "-", "--password", "--password=", "PGPASSWORD=", "credential.helper=!x",
 		" ", "\t", "\n", "\r", "\x01", "\x1b[2J", ";", "&", "|", "<", ">", "(", ")", "{", "}", "`", "$", "$(", "'", `"`, `\`, "#", "~", "*",
-		"\u00e9", "\u200b", "\u2019", "credential:x", "postgres://u:p@h/d"}
+		"\u00e9", "\u200b", "\u2019", "\u202e", "KOMANDOWORD1Z", "credential:x", "postgres://u:p@h/d"}
 	for range 3000 {
 		gen := make([]string, 1+r.IntN(5))
 		for i := range gen {
@@ -115,13 +121,32 @@ func TestApprovalLineReadsBackAsTheWords(t *testing.T) {
 			}
 			gen[i] = b.String()
 		}
-		words := append([]string{"host", "ssh", "exec", "web1", "--"}, gen...)
+		// komando's own flags before --, some with values: an --env value
+		// is hidden unless its name decides what runs
+		head, want := []string{"host", "ssh", "exec", "web1"}, []string{"host", "ssh", "exec", "web1"}
+		for range r.IntN(4) {
+			v := pieces[r.IntN(len(pieces))] + pieces[r.IntN(len(pieces))]
+			switch k := []string{"DB_PASS", "BASH_ENV", "X"}[r.IntN(3)]; r.IntN(5) {
+			case 0:
+				head, want = append(head, "--env", k+"="+v), append(want, "--env", k+"="+map[bool]string{true: v, false: out.Hidden}[loadsCode(k) || strings.HasPrefix(v, "credential:")])
+			case 1:
+				head, want = append(head, "-e", k+"="+v), append(want, "-e", k+"="+map[bool]string{true: v, false: out.Hidden}[loadsCode(k) || strings.HasPrefix(v, "credential:")])
+			case 2:
+				head, want = append(head, "--sudo-user", v), append(want, "--sudo-user", v)
+			case 3:
+				head, want = append(head, "-C", v), append(want, "-C", v)
+			default:
+				head, want = append(head, "--sudo"), append(want, "--sudo")
+			}
+		}
+		words := append(append(slices.Clone(head), "--"), gen...)
+		shownWords := append(append(slices.Clone(want), "--"), gen...)
 		for name, c := range map[string]struct {
 			line string
 			want []string
 		}{
-			"commandLineOf":   {approvalLine(words, commandLineOf), append([]string{"komando"}, words...)},
-			"pickCommandLine": {approvalLine(words, pickCommandLine), words},
+			"commandLineOf":   {approvalLine(words, commandLineOf), append([]string{"komando"}, shownWords...)},
+			"pickCommandLine": {approvalLine(words, pickCommandLine), shownWords},
 			"argvLine":        {remoteLineShown(gen, argvLine), gen},
 		} {
 			toks, bad := policy.Lex(c.line)
@@ -135,7 +160,52 @@ func TestApprovalLineReadsBackAsTheWords(t *testing.T) {
 				t.Fatalf("%s: %q reads back as %q (%s), want %q", name, c.line, got, bad, c.want)
 			}
 		}
+		// host exec's review shows the joined text the server gets
+		text := execRemoteText(gen)
+		if strings.ContainsAny(text, "\\") {
+			continue // a typed backslash and an escape read alike: not compared
+		}
+		review := screenRemoteRun(append([]string{"host", "ssh", "exec", "web1", "--"}, gen...))
+		var back []string
+		if lines := strings.Split(text, "\n"); len(lines) == 1 {
+			back = []string{strings.TrimSuffix(strings.TrimPrefix(review, "This runs `"), "` on web1; komando cannot tell whether that changes something.")}
+		} else {
+			for k, l := range strings.Split(review, "\n")[1:] {
+				back = append(back, strings.TrimPrefix(l, fmt.Sprintf("  %d│ ", k+1)))
+			}
+		}
+		if unescaped := strings.Join(back, "\n"); unescapeControls(unescaped) != text {
+			t.Fatalf("host exec review %q does not read back as %q", review, text)
+		}
 	}
+}
+
+// unescapeControls reads visibleControls' escapes back.
+func unescapeControls(s string) string {
+	var b strings.Builder
+	for i := 0; i < len(s); i++ {
+		if s[i] != '\\' || i+1 >= len(s) {
+			b.WriteByte(s[i])
+			continue
+		}
+		switch s[i+1] {
+		case 't':
+			b.WriteByte('\t')
+			i++
+		case 'r':
+			b.WriteByte('\r')
+			i++
+		case 'x', 'u', 'U':
+			n := map[byte]int{'x': 2, 'u': 4, 'U': 8}[s[i+1]]
+			var r rune
+			fmt.Sscanf(s[i+2:i+2+n], "%x", &r)
+			b.WriteRune(r)
+			i += 1 + n
+		default:
+			b.WriteByte(s[i])
+		}
+	}
+	return b.String()
 }
 
 // Every command line a person reads before a run is built by approvalLine
@@ -164,5 +234,95 @@ func TestApprovalLinesHaveOneBuilder(t *testing.T) {
 				t.Errorf("%s:%d shows a command line for a person outside approvalLine: %s", f, i+1, strings.TrimSpace(line))
 			}
 		}
+	}
+}
+
+// komando's flags are read as its parser reads them: the value of another
+// flag is never taken for a secret flag or a URL, and a short group or an
+// attached value is read like pflag reads it (read 6).
+func TestApprovalLineReadsFlagsAsTheParserDoes(t *testing.T) {
+	for _, c := range []struct {
+		words      []string
+		want, deny string
+	}{
+		{[]string{"host", "ssh", "exec", "web1", "--arg", "--env", "--script=./wipe.sh"}, "--script=./wipe.sh", "[hidden]"},
+		{[]string{"host", "ssh", "exec", "web1", "-c", "http://x:;crontab$IFS-r;@h"}, ";crontab$IFS-r;", "[hidden]"},
+		{[]string{"host", "ssh", "exec", "web1", "-se", "DB_PASS=s3cret", "--", "env"}, "DB_PASS=[hidden]", "s3cret"},
+		{[]string{"host", "ssh", "exec", "web1", "-eDB_PASS=s3cret", "--", "env"}, "DB_PASS=[hidden]", "s3cret"},
+		{[]string{"host", "ssh", "exec", "web1", "--env", "HOME", "--", "env"}, "--env HOME", "[hidden]"},
+		{[]string{"host", "ssh", "add", "web2", "root@10.0.0.6", "--ask-password", "--with-keys", "deploy-key"}, "deploy-key", "[hidden]"},
+		{[]string{"host", "ssh", "exec", "web1", "-e", "GIT_SSH_COMMAND=reboot", "--", "git", "fetch"}, "GIT_SSH_COMMAND=reboot", "[hidden]"},
+		{[]string{"host", "ssh", "exec", "web1", "--", "echo", "KOMANDOWORD0Z", "a\tb"}, "KOMANDOWORD0Z", "a\tb"},
+	} {
+		if got := screenShown(c.words); !strings.Contains(got, c.want) || strings.Contains(got, c.deny) {
+			t.Errorf("%q: %q, want %q and no %q", c.words, got, c.want, c.deny)
+		}
+	}
+}
+
+// host ssh exec runs the words joined as one text for the server's shell:
+// the review shows that text, a line break as a new numbered line and any
+// other control character as a visible escape, and says how many lines run.
+func TestExecReviewShowsTheTextTheServerGets(t *testing.T) {
+	got := screenRemoteRun([]string{"host", "ssh", "exec", "web1", "--", "echo ok #\nrm -rf /data"})
+	for _, want := range []string{"2 lines", "│ echo ok #", "│ rm -rf /data"} {
+		if !strings.Contains(got, want) {
+			t.Errorf("review %q: no %q", got, want)
+		}
+	}
+	if strings.Contains(got, "$'") {
+		t.Errorf("review %q quotes the text, which the server never sees", got)
+	}
+	if got := screenRemoteRun([]string{"host", "ssh", "exec", "web1", "--", "rm\t-rf\t/data", "a b"}); !strings.Contains(got, "This runs `rm\\t-rf\\t/data a b` on web1") {
+		t.Errorf("review %q", got)
+	}
+}
+
+// Every question a person says yes to is stored masked, and a login
+// program's question names its variables without their values.
+func TestEveryConfirmedQuestionIsStoredMasked(t *testing.T) {
+	cl := &call{}
+	ttyYes(cl, "typed prod: blocked by policy: login with AWS_SECRET_ACCESS_KEY=wJalrXUtnFEMI-K7MDENG-9157")
+	if got := strings.Join(confirmedForAudit(cl), " "); strings.Contains(got, "wJalrXUtnFEMI") {
+		t.Errorf("the audit stores %q", got)
+	}
+	e := &kube.ExecAuth{Command: "aws", Args: []string{"eks", "get-token"}, Env: []struct {
+		Name  string `yaml:"name"`
+		Value string `yaml:"value"`
+	}{{"AWS_SECRET_ACCESS_KEY", "wJalrXUtnFEMI-K7MDENG-9157"}, {"LD_PRELOAD", "/tmp/x.so"}}}
+	if s := pluginShown(e); strings.Contains(s, "wJalrXUtnFEMI") || strings.Contains(s, "/tmp/x.so") || !strings.Contains(s, "AWS_SECRET_ACCESS_KEY") || !strings.Contains(s, "LD_PRELOAD") {
+		t.Errorf("a login program shown to a person: %q", s)
+	}
+}
+
+// The assumptions of the line builders, each tried (read 6's method):
+// global flags before the command are read by the parser too; an unknown
+// flag means the line is shown as typed; a URL with no host is no URL; a
+// bidi or zero-width mark never shows raw; the review says when an --env
+// value is shown because it decides what runs.
+func TestApprovalLineAssumptions(t *testing.T) {
+	invHome(t)
+	for _, c := range []struct {
+		words      []string
+		want, deny string
+	}{
+		{[]string{"-o", "text", "host", "ssh", "exec", "web1", "--env", "DB_PASS=s3cret", "--", "env"}, "DB_PASS=[hidden]", "s3cret"},
+		{[]string{"host", "ssh", "exec", "web1", "--bogus", "--env", "DB_PASS=s3cret", "--", "env"}, "DB_PASS=s3cret", "[hidden]"},
+		{[]string{"database", "postgres", "add", "db2", "postgres://app:s3cret@/app"}, "postgres://app:s3cret@/app", "[hidden]"},
+		{[]string{"host", "ssh", "exec", "web1", "--", "echo", "a\u202eb", "c\u200bd"}, "$'a\\u202Eb' $'c\\u200Bd'", "\u202e"},
+	} {
+		if got := screenShown(c.words); !strings.Contains(got, c.want) || strings.Contains(got, c.deny) {
+			t.Errorf("%q: %q, want %q and no %q", c.words, got, c.want, c.deny)
+		}
+	}
+	st, err := loadState()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := screenTierIn(st, []string{"host", "ssh", "exec", "web1", "-e", "BASH_ENV=/tmp/x.sh", "--", "true"}); !strings.Contains(got, "The value of --env BASH_ENV is shown: it decides what runs.") {
+		t.Errorf("review: %q", got)
+	}
+	if got := screenRemoteRun([]string{"host", "ssh", "exec", "web1", "--", "a\u202eb"}); strings.Contains(got, "\u202e") || !strings.Contains(got, "a\\u202Eb") {
+		t.Errorf("host exec review shows a bidi mark raw: %q", got)
 	}
 }
