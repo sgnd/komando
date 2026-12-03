@@ -20,6 +20,7 @@ import (
 	"github.com/sgnd/komando/internal/driver"
 	"github.com/sgnd/komando/internal/inventory"
 	"github.com/sgnd/komando/internal/out"
+	"github.com/sgnd/komando/internal/postquantum"
 	"github.com/sgnd/komando/internal/store"
 	"github.com/sgnd/komando/internal/vault"
 )
@@ -423,19 +424,23 @@ func connRmCmd() *cobra.Command {
 // the test of an entry.
 
 type connTestResult struct {
-	Conn      string     `json:"conn"`
-	OK        bool       `json:"ok"`
-	Kind      string     `json:"kind,omitempty"`
-	Where     string     `json:"where,omitempty"`
-	Via       string     `json:"via,omitempty"`
-	Check     string     `json:"check,omitempty"`   // login (db, cache, registry) | tcp | file
-	Version   string     `json:"version,omitempty"` // server version, when the login check reads it
-	LatencyMS int64      `json:"latency_ms,omitempty"`
-	Error     *out.Error `json:"error,omitempty"`
+	Conn      string `json:"conn"`
+	OK        bool   `json:"ok"`
+	Kind      string `json:"kind,omitempty"`
+	Where     string `json:"where,omitempty"`
+	Via       string `json:"via,omitempty"`
+	Check     string `json:"check,omitempty"`   // login (db, cache, registry) | tcp | file
+	Version   string `json:"version,omitempty"` // server version, when the login check reads it
+	LatencyMS int64  `json:"latency_ms,omitempty"`
+	// KeyExchange is the TLS key exchange of the login check (none
+	// without TLS, or for a kind komando only reaches)
+	KeyExchange *postquantum.KeyExchange `json:"key_exchange,omitempty"`
+	Error       *out.Error               `json:"error,omitempty"`
 }
 
 func testConn(cl *call, ctx context.Context, st *store.State, c *store.Conn) connTestResult {
 	r := connTestResult{Conn: c.Name, Kind: c.Kind, Via: c.Via}
+	ctx, seen := postquantum.WithSeen(ctx)
 	fail := func(err error) connTestResult {
 		r.OK, r.Error = false, toErr(err)
 		return r
@@ -472,7 +477,7 @@ func testConn(cl *call, ctx context.Context, st *store.State, c *store.Conn) con
 	if err := loginCheck(cl, ctx, st, c, a, &r); err != nil {
 		return fail(err)
 	}
-	r.OK, r.LatencyMS = true, time.Since(t0).Milliseconds()
+	r.OK, r.LatencyMS, r.KeyExchange = true, time.Since(t0).Milliseconds(), seen.Get()
 	return r
 }
 

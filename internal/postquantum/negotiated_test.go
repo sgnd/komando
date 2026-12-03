@@ -9,9 +9,11 @@ import (
 	"crypto/tls"
 	"crypto/x509"
 	"crypto/x509/pkix"
-	"errors"
+	"io"
 	"math/big"
 	"net"
+	"reflect"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -19,8 +21,13 @@ import (
 	"golang.org/x/crypto/ssh"
 )
 
-// tlsServer serves TLS on a local port with cfg (a certificate is added)
-// and answers each connection's handshake, then closes it.
+// serverGreeting is what the test server sends before TLS starts, like a
+// database's own greeting.
+const serverGreeting = "S\x16\x03\x03\x02"
+
+// tlsServer serves TLS on a local port with cfg (a certificate is added),
+// after serverGreeting, and answers each connection's handshake, then
+// closes it.
 func tlsServer(t *testing.T, cfg *tls.Config) string {
 	t.Helper()
 	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
@@ -34,7 +41,7 @@ func tlsServer(t *testing.T, cfg *tls.Config) string {
 		t.Fatal(err)
 	}
 	cfg.Certificates = []tls.Certificate{{Certificate: [][]byte{der}, PrivateKey: key}}
-	ln, err := tls.Listen("tcp", "127.0.0.1:0", cfg)
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -46,8 +53,10 @@ func tlsServer(t *testing.T, cfg *tls.Config) string {
 				return
 			}
 			go func() {
-				_ = c.(*tls.Conn).Handshake()
-				c.Close()
+				defer c.Close()
+				if _, err := io.WriteString(c, serverGreeting); err == nil {
+					_ = tls.Server(c, cfg).Handshake()
+				}
 			}()
 		}
 	}()
@@ -55,17 +64,27 @@ func tlsServer(t *testing.T, cfg *tls.Config) string {
 }
 
 // dialTLS makes one handshake with a client config komando would build
-// (Go's defaults, hooked by Watch) and returns what Seen kept.
-func dialTLS(t *testing.T, addr string, verify func(tls.ConnectionState) error) (*KeyExchange, error) {
+// (Go's defaults) over a dialer wrapped by Sniff, after the server's
+// greeting (a protocol's own bytes before TLS, like Postgres's "S"), and
+// returns what Seen kept.
+func dialTLS(t *testing.T, addr string) *KeyExchange {
 	t.Helper()
 	ctx, seen := WithSeen(context.Background())
-	cfg := Watch(ctx, &tls.Config{MinVersion: tls.VersionTLS12, InsecureSkipVerify: true, VerifyConnection: verify}) // #nosec G402 -- a test server's own certificate
-	c, err := tls.Dial("tcp", addr, cfg)
+	dial := Sniff(ctx, (&net.Dialer{}).DialContext)
+	nc, err := dial(context.Background(), "tcp", addr)
 	if err != nil {
-		return seen.Get(), err
+		t.Fatal(err)
 	}
-	c.Close()
-	return seen.Get(), nil
+	defer nc.Close()
+	greeting := make([]byte, len(serverGreeting))
+	if _, err := io.ReadFull(nc, greeting); err != nil {
+		t.Fatal(err)
+	}
+	c := tls.Client(nc, &tls.Config{MinVersion: tls.VersionTLS12, InsecureSkipVerify: true}) // #nosec G402 -- a test server's own certificate
+	if err := c.Handshake(); err != nil {
+		t.Fatal(err)
+	}
+	return seen.Get()
 }
 
 func TestTLSKeyExchange(t *testing.T) {
@@ -82,10 +101,7 @@ func TestTLSKeyExchange(t *testing.T) {
 		{"TLS 1.2 only", &tls.Config{MaxVersion: tls.VersionTLS12}, "ECDHE (TLS 1.2)", false, "TLS 1.2 only"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			k, err := dialTLS(t, tlsServer(t, c.server), nil)
-			if err != nil {
-				t.Fatal(err)
-			}
+			k := dialTLS(t, tlsServer(t, c.server))
 			if k == nil || k.Protocol != TLS || k.Name != c.want || k.PostQuantum != c.pq {
 				t.Fatalf("got %+v, want %s (post-quantum %v)", k, c.want, c.pq)
 			}
@@ -96,28 +112,36 @@ func TestTLSKeyExchange(t *testing.T) {
 	}
 }
 
-// A VerifyConnection the config had still runs, and a handshake it refuses
-// is not kept.
-func TestWatchKeepsTheConfigsOwnCheck(t *testing.T) {
-	addr := tlsServer(t, &tls.Config{})
-	refused := errors.New("refused by the config's own check")
-	k, err := dialTLS(t, addr, func(tls.ConnectionState) error { return refused })
-	if err == nil || !strings.Contains(err.Error(), refused.Error()) {
-		t.Fatalf("the config's own check did not run: %v", err)
+// Without a Seen in the context, Sniff gives the dialer back as it was.
+func TestSniffWithoutSeen(t *testing.T) {
+	d := (&net.Dialer{}).DialContext
+	if got := Sniff(context.Background(), d); reflect.ValueOf(got).Pointer() != reflect.ValueOf(d).Pointer() {
+		t.Error("Sniff wrapped a dialer with no Seen to report to")
 	}
-	if k != nil {
-		t.Errorf("a refused handshake was kept: %+v", k)
+	ctx, _ := WithSeen(context.Background())
+	if Sniff(ctx, nil) != nil {
+		t.Error("Sniff made a dialer out of nil")
 	}
 }
 
-// Without a Seen in the context, Watch leaves the config as it was.
-func TestWatchWithoutSeen(t *testing.T) {
-	c := &tls.Config{}
-	if Watch(context.Background(), c).VerifyConnection != nil {
-		t.Error("Watch hooked a config with no Seen to report to")
+// Bytes that only look like the start of a ServerHello are not one; a
+// ServerHello cut short is not taken until the rest arrives.
+func TestFindServerHello(t *testing.T) {
+	body := append([]byte{0x03, 0x03}, make([]byte, 32)...) // TLS 1.2, random
+	body = append(body, 0x00, 0xc0, 0x2f, 0x00)             // no session id, an ECDHE suite, no compression
+	hello := append([]byte{0x16, 0x03, 0x03, 0x00, byte(4 + len(body)), 0x02, 0x00, 0x00, byte(len(body))}, body...)
+
+	sh, ok := findServerHello(append([]byte("S\x16\x03\x03 not a record"), hello...))
+	if !ok || sh.version != tls.VersionTLS12 || sh.suite != 0xc02f {
+		t.Fatalf("got %+v %v", sh, ok)
 	}
-	if Watch(context.Background(), nil) != nil {
-		t.Error("Watch made a config out of nil")
+	if _, ok := findServerHello(hello[:len(hello)-1]); ok {
+		t.Error("a ServerHello cut short was taken")
+	}
+	bad := slices.Clone(hello)
+	bad[9+34] = 33 // a session id longer than 32 bytes
+	if _, ok := findServerHello(bad); ok {
+		t.Error("a ServerHello with a 33-byte session id was taken")
 	}
 }
 

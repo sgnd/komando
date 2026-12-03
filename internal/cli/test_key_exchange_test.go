@@ -1,6 +1,9 @@
 package cli
 
 import (
+	"crypto/tls"
+	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 
@@ -43,6 +46,39 @@ func TestTestTextNamesAClassicalKeyExchange(t *testing.T) {
 	got := captureOutput(t, func() error { return runRoot(t, "test", "dev") })
 	if !strings.Contains(got, "dev: key exchange curve25519-sha256 is not post-quantum") || !strings.Contains(got, "OpenSSH 9.9") {
 		t.Errorf("the text does not name the classical key exchange and its hint:\n%s", got)
+	}
+}
+
+// `komando test` of a conn says which TLS group its login check used,
+// whichever library speaks TLS: here a registry that offers the hybrid,
+// and one that offers only a classical group.
+func TestTestShowsTLSKeyExchange(t *testing.T) {
+	for _, c := range []struct {
+		name   string
+		curves []tls.CurveID
+		want   string
+		pq     bool
+	}{
+		{"hybrid", nil, "X25519MLKEM768", true},
+		{"classical only", []tls.CurveID{tls.X25519}, "x25519", false},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			invHome(t)
+			srv := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {}))
+			srv.TLS = &tls.Config{CurvePreferences: c.curves}
+			srv.StartTLS()
+			t.Cleanup(srv.Close)
+			mustRun(t, "registry", "oci", "add", "reg", "registry://"+strings.TrimPrefix(srv.URL, "https://")+"?tls=skip-verify")
+			res := mustRun(t, "test", "reg")["results"].([]any)[0].(map[string]any)
+			det, _ := res["detail"].(map[string]any)
+			k, ok := det["key_exchange"].(map[string]any)
+			if !ok || k["protocol"] != "tls" || k["name"] != c.want || k["post_quantum"] != c.pq {
+				t.Fatalf("key_exchange %v, want tls %s post_quantum %v", det["key_exchange"], c.want, c.pq)
+			}
+			if hint, _ := k["hint"].(string); c.pq != (hint == "") || !c.pq && !strings.Contains(hint, "OpenSSL 3.5") {
+				t.Errorf("hint %q", hint)
+			}
+		})
 	}
 }
 
