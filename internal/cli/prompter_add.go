@@ -184,6 +184,8 @@ func formKept(ran [][]string) []string {
 		switch {
 		case len(c) == 4 && c[0] == "credential" && c[1] == "password" && c[2] == "add":
 			kept = append(kept, fmt.Sprintf("The password %[1]s is saved in komando's vault: use it again with --credential %[1]s, or take it out with `komando credential password remove %[1]s`.", c[3]))
+		case len(c) == 4 && c[0] == "credential" && c[1] == "key" && c[2] == "add":
+			kept = append(kept, fmt.Sprintf("The key %[1]s is kept in komando: use it with --key %[1]s, or take it out with `komando credential key remove %[1]s --delete-file`.", c[3]))
 		case len(c) > 0 && c[0] == "import":
 			kept = append(kept, "What `komando "+screenShown(c)+"` brought in is kept: `komando list` shows it.")
 		}

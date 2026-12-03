@@ -226,8 +226,13 @@ func swarmForm(cl *call) formSpec {
 	sp.build = func(st *store.State, a formAnswers) [][]string {
 		cmds := build(st, a)
 		// removed by the C cluster row: the store makes the swarm service of a
-		// server with this tag (store/format3_swarm.go)
-		cmds[0] = append(cmds[0], "--tag", "swarm")
+		// server with this tag (store/format3_swarm.go); a pasted key's
+		// own line comes before the server's
+		for i, c := range cmds {
+			if len(c) > 2 && c[0] == "host" && c[2] == "add" {
+				cmds[i] = append(c, "--tag", "swarm")
+			}
+		}
 		return cmds
 	}
 	return sp

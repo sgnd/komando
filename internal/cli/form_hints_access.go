@@ -83,11 +83,7 @@ func init() {
 			help: "Letters, digits, dot, dash and underscore, starting with a letter or digit. Next, `komando credential key install` puts it on your servers."}},
 			flags: []formFlag{{name: "type", ask: "Which kind of key?", choices: []string{"ed25519", "rsa", "ecdsa"},
 				help: "ed25519 is short and safe; pick rsa only for an old server that does not take ed25519."}}},
-		"credential key add": {args: []formArg{
-			{ask: "What name should the key have in komando?", example: "personal", help: "Letters, digits, dot, dash and underscore, starting with a letter or digit."},
-			{ask: "Where is the private key file on this computer?", example: "~/.ssh/id_ed25519", local: true,
-				help: "The file without .pub at the end. It stays where it is. ~/ means your home folder."}},
-			flags: []formFlag{accPassRef}},
+		"credential key add":    {form: keyAddForms}, // a file, or the key pasted (form_key_source.go)
 		"credential key edit":   {args: []formArg{accKey}, flags: []formFlag{accPassRef}},
 		"credential key list":   {},
 		"credential key show":   {args: []formArg{accKey}},

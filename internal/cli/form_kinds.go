@@ -281,6 +281,8 @@ func serverSSHForm(cl *call) formSpec {
 				}
 				return formFileProblem(v)
 			}},
+		formWhen(keyNameQ("keyname", keyPasteHelp, func(_ *store.State, a formAnswers) string { return a["name"] + "-key" }),
+			func(a formAnswers) bool { return a["login"] == "paste" }),
 		{key: "key", label: "Key", ask: "Which of your komando keys?", show: func(a formAnswers) bool { return a["login"] == "keylist" },
 			choices: func(st *store.State, _ formAnswers) []pickRow {
 				var rows []pickRow
@@ -405,8 +407,8 @@ func serverLoginChoices(st *store.State, a formAnswers) []pickRow {
 	}
 	rows = append(rows, formSavedRows(st, a["user"])...)
 	rows = append(rows,
-		pickRow{label: "A password I type each time", detail: "komando never keeps it: you type it whenever komando connects", value: "ask"},
-		pickRow{label: "A key file", detail: "a file somewhere else, like a .pem from your cloud provider", value: "file"})
+		pickRow{label: "A password I type each time", detail: "komando never keeps it: you type it whenever komando connects", value: "ask"})
+	rows = append(rows, keySourceRows()...)
 	if len(st.Keys) > 0 {
 		rows = append(rows, pickRow{label: "A komando key", detail: "one from komando credential key list", value: "keylist"})
 	}
@@ -437,6 +439,9 @@ func serverSSHBuild(_ *store.State, a formAnswers) [][]string {
 		args = append(args, "--identity", formAbs(a["identity"]))
 	case "keylist":
 		args = append(args, "--key", a["key"])
+	case "paste": // the key first, under its own name; its text is asked hidden then
+		key := strings.TrimSpace(a["keyname"])
+		return [][]string{{"credential", "key", "add", key}, formFlags(append(args, "--key", key), a), {"test", a["name"]}}
 	default:
 		if n := formSavedName(a["login"]); n != "" {
 			args = append(args, formCredentialFlag(n)...)
