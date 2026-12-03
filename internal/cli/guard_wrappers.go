@@ -2,6 +2,7 @@ package cli
 
 import (
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 )
@@ -361,9 +362,19 @@ func checkValuePrograms(cl *call, seg string, vars, child lineVars, home, cwd st
 		runs[0].bases = []string{name} // "$(command -v python3)": python3's own words
 	}
 	progs, known := vars.expand(cl, prog, home, cwd)
+	seps, _ := vars.separators()
 	if _, aliased := vars[aliasVar]; known && !aliased {
-		seps, _ := vars.separators()
 		runs = valueRuns(progs, words[first-1:], globs[first-1:], bare[first-1:], bare[first-1], seps)
+	} else if !known {
+		// a value the guard cannot know: each value expand gives (a part it
+		// cannot know taken as itself and as empty, so ${x}y is y too) is
+		// a program, and so is the word after each run of values that may
+		// all be empty ($A $B prog)
+		vals := slices.DeleteFunc(slices.Clone(progs), func(p string) bool { return p == prog })
+		runs = append(runs, valueRuns(vals, words[first-1:], globs[first-1:], bare[first-1:], bare[first-1], seps)...)
+		for i := first - 1; i+1 < len(words) && i-first+1 < maxValues && (strings.ContainsAny(words[i], "$`") || strings.Contains(words[i], unknownOutput)); i++ {
+			runs = append(runs, valueRuns([]string{""}, words[i:], globs[i:], bare[i:], true, seps)...)
+		}
 	}
 	after, set := cwd, false
 	for _, r := range runs {
@@ -390,8 +401,11 @@ func checkValueProgram(cl *call, b string, r programRun, vars, child lineVars, h
 	case "komando":
 		return cwd, allow()
 	case anyProgram:
-		for _, w := range unmarked(r.words) {
-			if !strings.ContainsAny(w, " \t\n") {
+		words := unmarked(r.words)
+		for i, w := range words {
+			// a word with a blank, or the word after a -c group ($0 -c
+			// printenv): a shell may run it as a line
+			if !strings.ContainsAny(w, " \t\n") && (i == 0 || !dashC.MatchString(words[i-1])) {
 				continue
 			}
 			if depth >= guardDepth {
@@ -413,6 +427,10 @@ func checkValueProgram(cl *call, b string, r programRun, vars, child lineVars, h
 }
 
 func isXargs(w string) bool { return filepath.Base(w) == "xargs" }
+
+// dashC is a group of short options with c in it (-c, -lc, -ec): the
+// next word is the line a shell runs.
+var dashC = regexp.MustCompile(`^-[A-Za-z]*c[A-Za-z]*$`)
 
 func isWrapper(w string) bool {
 	switch w {

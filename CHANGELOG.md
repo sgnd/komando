@@ -7,6 +7,10 @@ its highlights; the sections below them give the details. Versions follow
 
 ## [Unreleased]
 
+### Changed
+
+- **The agent guard reads a command that starts with a value it cannot know.** Such a value may be empty when the line runs, so the guard also checks what the shell then runs. Lines that start with a value and do nothing the guard refuses (`$EDITOR notes.txt`, `${GO:-go} test ./...`) run as before. The guard's hook settings do not change.
+
 ## [0.21.0] - 2026-12-03
 
 ### Highlights
