@@ -251,4 +251,29 @@ func TestProtectedServerAsksWhatTheRulesReadAsNothing(t *testing.T) {
 			}
 		}
 	})
+	// --read-only skips the question only for a line the read-only list
+	// reads whole: a line that changes something after a here-document is
+	// refused, for every caller
+	hidden := []string{
+		"cat <<\"$x\"EOF\nx\n$xEOF\nrm -rf /app/data",
+		"cat <<$x\\EOF\nx\n$xEOF\nrm -rf /app/data",
+		"cat <<-\"$x\"EOF\nx\n\t$xEOF\nrm -rf /app/data",
+	}
+	for _, caller := range []string{"script", "person", "agent"} {
+		t.Run("read-only, "+caller, func(t *testing.T) {
+			switch caller {
+			case "script":
+				noAgent(t)
+			case "person":
+				personTypes(t, "y")
+			case "agent":
+				windowText(t, true)
+			}
+			for _, line := range hidden {
+				if c := run("host", "ssh", "exec", "prod", "--read-only", "--", line); c != "READ_ONLY_VIOLATION" {
+					t.Errorf("%q: %q, want READ_ONLY_VIOLATION", line, c)
+				}
+			}
+		})
+	}
 }

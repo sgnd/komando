@@ -31,6 +31,21 @@ type Token struct {
 	Proc *SubLine
 	// Fd is, on a redirect, the descriptor word before it: 2 in 2>f
 	Fd string
+	// Read is Text as the expansion readers take it (expansionOnly,
+	// withoutExpansions, programVariable): each $NAME that a quote, a
+	// backslash or a substitution ended is written ${NAME} when a name
+	// character follows ("$x"rm is ${x}rm); "" when it is Text. Text stays
+	// the shell's literal word for every other reader: a here-document's
+	// delimiter, the read-only list, Plain, the approval text.
+	Read string
+}
+
+// read is the word as the expansion readers take it (Token.Read).
+func (t Token) read() string {
+	if t.Read != "" {
+		return t.Read
+	}
+	return t.Text
 }
 
 // SubLine is the line in a substitution that is a whole word. What it
@@ -165,7 +180,10 @@ func (l *lexer) line(inSub bool) []Token {
 	delim, strip := false, false                                                              // the next word ends a here-document; <<-
 	word := func() {
 		if inWord {
-			t := Token{Text: l.braceNames(cur.String()), Quoted: quoted, Expands: expands, Brace: marks.brace == 3, Code: marks.code, Proc: proc}
+			t := Token{Text: cur.String(), Quoted: quoted, Expands: expands, Brace: marks.brace == 3, Code: marks.code, Proc: proc}
+			if r := l.braceNames(t.Text); r != t.Text {
+				t.Read = r
+			}
 			start := len(toks) == 0 || toks[len(toks)-1].Op || cmdKeywords[toks[len(toks)-1].Text]
 			switch {
 			case delim:

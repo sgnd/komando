@@ -168,12 +168,12 @@ func emptyReading(cmd string) string {
 				add(t.Text, true)
 				start = t.Text != ")"
 				continue
-			case expansionOnly(t.Text):
+			case expansionOnly(t.read()):
 				changed = true
 				continue
-			case start && withoutExpansions(t.Text) != "":
+			case start && withoutExpansions(t.read()) != "":
 				changed = true
-				add(plainWord(withoutExpansions(t.Text)), false)
+				add(plainWord(withoutExpansions(t.read())), false)
 			default:
 				add(plainWord(t.Text), false)
 			}

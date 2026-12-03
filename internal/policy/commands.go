@@ -114,9 +114,10 @@ func commandsIn(cmd string, depth int, at *folder, whole *bool, budget *int) []s
 	var out []simpleCommand
 	for _, line := range Tokens(cmd) {
 		var cur simpleCommand
+		var reads []string  // cur.args as the expansion readers take them (Token.Read)
 		var pipe [][]string // the commands of the pipeline so far
 		flush := func() {
-			args, container, read, dropped := unwrapProgram(cur.args)
+			args, container, read, dropped := unwrapProgramReads(cur.args, reads)
 			*whole = *whole && read
 			switch {
 			case len(args) == 0:
@@ -125,7 +126,7 @@ func commandsIn(cmd string, depth int, at *folder, whole *bool, budget *int) []s
 			default:
 				c := simpleCommand{args: args, at: *at, upstream: slices.Clone(pipe), container: container, stdin: cur.stdin, afterExpansion: dropped, expanded: dropped}
 				out = append(out, c)
-				if bare := withoutExpansions(args[0]); bare != "" {
+				if bare := withoutExpansions(readsOf(cur.args, reads, args)[0]); bare != "" {
 					// $(x)rm, ${X}docker exec ...: read as rm, as docker exec,
 					// too, keeping the word as written
 					vargs, vcontainer, vread, vdropped := unwrapProgram(append([]string{bare}, args[1:]...))
@@ -137,13 +138,13 @@ func commandsIn(cmd string, depth int, at *folder, whole *bool, budget *int) []s
 				}
 			}
 			pipe = append(pipe, args)
-			cur = simpleCommand{}
+			cur, reads = simpleCommand{}, nil
 		}
 		for i := 0; i < len(line); i++ {
 			t := line[i]
 			switch {
 			case !t.Op:
-				cur.args = append(cur.args, t.Text)
+				cur.args, reads = append(cur.args, t.Text), append(reads, t.read())
 			case isRedirect(t.Text):
 				cur.stdin = cur.stdin || t.Text[0] == '<'
 				if t.Text == "<<" && i+1 < len(line) && line[i+1].Body == unreadableMark {
@@ -237,6 +238,24 @@ func unwrap(args []string) (_ []string, container, whole bool) {
 // was an expansion-only word in the program's place ($CMD -rf /x): the
 // words left may be that program's arguments.
 func unwrapProgram(args []string) (_ []string, container, whole, dropped bool) {
+	return unwrapProgramReads(args, args)
+}
+
+// readsOf is reads for args, which is all or a tail of it: the words as the
+// expansion readers take them (Token.Read). A wrapper that made new words
+// gives them as they are.
+func readsOf(all, reads, args []string) []string {
+	if n := len(args); n > 0 && n <= len(all) && len(reads) == len(all) && &all[len(all)-n] == &args[0] {
+		return reads[len(reads)-n:]
+	}
+	return args
+}
+
+// unwrapProgramReads is unwrapProgram with reads, args as the expansion
+// readers take them: an expansion-only word, or a program variable, is
+// found in reads ("$x"rm is ${x}rm there, one name xrm in args).
+func unwrapProgramReads(args, reads []string) (_ []string, container, whole, dropped bool) {
+	all := args
 	for n := 0; ; n++ {
 		if dropped && len(args) > 0 && isAssignment(args[0]) {
 			// $X of=/dev/sda: the word after an empty one runs, and is no
@@ -246,16 +265,32 @@ func unwrapProgram(args []string) (_ []string, container, whole, dropped bool) {
 		for len(args) > 0 && isAssignment(args[0]) {
 			args = args[1:]
 		}
-		inner, inContainer, wrapped := unwrapOne(args)
+		r := readsOf(all, reads, args)
+		inner, inContainer, wrapped := unwrapOne(r)
+		inner = asArgs(r, args, inner)
 		if !wrapped {
 			return inner, container, true, dropped
 		}
 		if n == wrapperLimit {
 			return args, container, false, dropped
 		}
-		dropped = len(args) > 1 && expansionOnly(args[0])
+		dropped = len(r) > 1 && expansionOnly(r[0])
 		args, container = inner, container || inContainer
 	}
+}
+
+// asArgs is inner, which unwrapOne gave back for r (the reads of args), in
+// the shell's words: the same tail of args where inner is a tail of r, and
+// that tail behind a program name unwrapOne put in front ($GIT is git).
+func asArgs(r, args, inner []string) []string {
+	tail := func(w []string) bool { return len(w) > 0 && len(w) <= len(r) && &w[0] == &r[len(r)-len(w)] }
+	switch {
+	case tail(inner):
+		return args[len(args)-len(inner):]
+	case len(inner) > 1 && tail(inner[1:]):
+		return append([]string{inner[0]}, args[len(args)-len(inner)+1:]...)
+	}
+	return inner
 }
 
 // unwrapOne takes one wrapper and the variable settings before it off the
