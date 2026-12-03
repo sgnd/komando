@@ -85,7 +85,7 @@ func TestApprovalLineCoversANewSecretFlag(t *testing.T) {
 // two differ, and holds no value the masking hides.
 func TestProtectedQuestionIsStoredMasked(t *testing.T) {
 	args := []string{"host", "ssh", "exec", "web1", "--", "mysql", "--password", "s3cret", "postgres://app:Pr0dPw-9157@db/app"}
-	shown, stored := protectedQuestions(args, []string{"web1"}, "it")
+	shown, stored := protectedQuestions(args, []string{"web1"}, "it", "")
 	if !strings.Contains(shown, "--password s3cret") {
 		t.Errorf("the question does not show the command: %q", shown)
 	}
@@ -108,7 +108,7 @@ func TestProtectedQuestionIsStoredMasked(t *testing.T) {
 		{"host", "ssh", "exec", "web1", "-e", "APPVAR=plainvalue77", "--", "uptime"},
 		{"host", "ssh", "exec", "web1", "--env", "APPVAR=-plainvalue77", "--", "uptime"},
 	} {
-		if _, stored := protectedQuestions(args, []string{"web1"}, "it"); strings.Contains(stored, "plainvalue77") || !strings.Contains(stored, "APPVAR=") {
+		if _, stored := protectedQuestions(args, []string{"web1"}, "it", ""); strings.Contains(stored, "plainvalue77") || !strings.Contains(stored, "APPVAR=") {
 			t.Errorf("%q: stored as %q", args, stored)
 		}
 	}
@@ -171,8 +171,19 @@ func TestApprovalLineReadsBackAsTheWords(t *testing.T) {
 			}
 		}
 		// host exec's review shows the joined text the server gets
-		text := execRemoteText(gen, false)
+		text, _, _ := execRemoteText(tcl, "web1", gen)
 		review := screenRemoteRun(append([]string{"host", "ssh", "exec", "web1", "--"}, gen...))
+		if tildeWords(gen, false) != nil {
+			if !strings.HasPrefix(review, "komando refuses this: ") {
+				t.Fatalf("host exec review %q of a ~ word that exec refuses", review)
+			}
+			continue
+		}
+		note := reviewNote(wordsNote(gen, false), strings.Contains(text, "\n"))
+		if !strings.HasSuffix(review, note) {
+			t.Fatalf("host exec review %q does not end with the note %q", review, note)
+		}
+		review = strings.TrimSuffix(review, note)
 		var back []string
 		if lines := strings.Split(text, "\n"); len(lines) == 1 {
 			back = []string{strings.TrimSuffix(strings.TrimPrefix(review, "This runs `"), "` on web1; komando cannot tell whether that changes something.")}

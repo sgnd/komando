@@ -2,11 +2,13 @@ package cli
 
 import (
 	"fmt"
+	"io"
 	"slices"
 	"strings"
 
 	"github.com/spf13/pflag"
 
+	"github.com/sgnd/komando/internal/out"
 	"github.com/sgnd/komando/internal/store"
 )
 
@@ -275,8 +277,8 @@ func screenTierIf(words []string, r riskRow) string {
 // typed after -- on a server or a service (exec, raw): komando cannot know
 // whether that command changes something, so it says what runs where and
 // that. "" for any other line. Nothing of the command is hidden: a
-// server's text as its shell gets it (remoteTextReview), a pod's words as
-// it gets them (argvLine).
+// server's text as exec sends it (execRemoteText, with exec's note on the
+// words), a pod's words as it gets them (argvLine).
 func screenRemoteRun(words []string) string {
 	c, _, pos := lineWords(words)
 	if c == nil || len(pos) == 0 || c.Name() != "exec" && c.Name() != "raw" {
@@ -293,16 +295,41 @@ func screenRemoteRun(words []string) string {
 	case strings.Contains(" "+c.CommandPath()+" ", " cluster "):
 		// a pod's or a cluster's command runs as these words
 		return "This runs `" + remoteLineShown(remote, argvLine) + "` on " + pos[0] + "; komando cannot tell whether that changes something."
-	case c.CommandPath() == "komando host ssh exec":
-		return remoteTextReview(execRemoteText(remote, windowsHost(pos[0])), pos[0]) // the text the server's shell gets
+	case c.Name() == "exec" && strings.HasPrefix(c.CommandPath(), "komando host "):
+		return hostExecReview(pos[0], remote)
 	}
 	return remoteTextReview(strings.Join(remote, " "), pos[0]) // the words as the service gets them
 }
 
-// windowsHost says whether name is a saved Windows server, for a review
-// that shows the line its PowerShell runs. A group or a pattern reads as
-// Unix servers.
-func windowsHost(name string) bool {
-	st, err := loadState()
-	return err == nil && st.Hosts[name] != nil && st.Hosts[name].Windows()
+// hostExecReview is the review of host ssh exec and host winrm exec: the
+// text the server's shell gets, decided as exec decides it, and exec's
+// note on the words; or why exec refuses the target or the words.
+func hostExecReview(target string, remote []string) string {
+	cl := &call{args: []string{"komando"}, out: &out.Printer{W: io.Discard, Err: io.Discard}}
+	line, windows, err := execRemoteText(cl, target, remote)
+	if err == nil {
+		err = tildeWords(remote, windows)
+	}
+	if err != nil {
+		why := err.Error()
+		if e, ok := err.(*out.Error); ok {
+			why = e.Message + "; " + e.Hint
+		}
+		return "komando refuses this: " + why + "."
+	}
+	return remoteTextReview(line, target) + reviewNote(wordsNote(remote, windows), strings.Contains(line, "\n"))
+}
+
+// reviewNote is exec's note on the words as a sentence after the review:
+// on a line of its own after a review of numbered lines, so it never
+// reads as part of the last one. "" for no note.
+func reviewNote(note string, lines bool) string {
+	if note == "" {
+		return ""
+	}
+	sep := " "
+	if lines {
+		sep = "\n"
+	}
+	return sep + strings.ToUpper(note[:1]) + note[1:] + "."
 }

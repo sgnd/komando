@@ -55,18 +55,22 @@ func confirmProtected(cl *call, names []string) bool {
 	cl.askedAbout = names
 	// exactly what will run, masked as the review masks it, and why it asks
 	it := map[bool]string{true: "it", false: "them"}[len(names) == 1]
-	shown, stored := protectedQuestions(cl.args[1:], names, it)
+	shown, stored := protectedQuestions(cl.args[1:], names, it, cl.wordsNote)
 	storeYesAs(cl, shown, stored)
 	return confirmYes(cl, shown)
 }
 
 // protectedQuestions is the protected question as the person reads it
 // (protectedLine: the command as it runs) and as the audit stores it,
-// masked to hide first.
-func protectedQuestions(args, names []string, it string) (shown, stored string) {
-	q := "%s (protected): about to run `%s`, which can change %s. Continue?"
-	return fmt.Sprintf(q, strings.Join(names, ", "), protectedLine(args), it),
-		fmt.Sprintf(q, strings.Join(names, ", "), storedLine(args), it)
+// masked to hide first. note is exec's note on its words (wordsNote, masked
+// already), said as the menu's review and the approval window say it.
+func protectedQuestions(args, names []string, it, note string) (shown, stored string) {
+	q := "%s (protected): about to run `%s`, which can change %s.%s Continue?"
+	if note != "" {
+		note = " Note: " + note + "."
+	}
+	return fmt.Sprintf(q, strings.Join(names, ", "), protectedLine(args), it, note),
+		fmt.Sprintf(q, strings.Join(names, ", "), storedLine(args), it, note)
 }
 
 // storedLine is a komando command line as the audit stores it: the values

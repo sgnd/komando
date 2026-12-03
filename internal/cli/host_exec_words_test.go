@@ -1,7 +1,6 @@
 package cli
 
 import (
-	"encoding/json"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -155,28 +154,17 @@ func TestExecChecksReadTheLineThatRuns(t *testing.T) {
 }
 
 // A word meant for the server's shell (a glob, $HOME) reaches it as it is;
-// when the run fails, the hint names the -c form.
+// when the run fails, the hint names the forms that have the shell read it.
 func TestExecWordsFailureNamesTheLineForm(t *testing.T) {
 	srv := startWordsServer(t)
 	srv.answer = func(string) (string, int) { return "ls: cannot access '/var/log/*.gz'\n", 2 }
-	var data struct {
-		Data struct {
-			Results []struct {
-				Error *struct{ Code, Hint string } `json:"error"`
-			} `json:"results"`
-		} `json:"data"`
-	}
-	got := captureOutput(t, func() error { return runRoot(t, "host", "ssh", "exec", "*", "--", "ls", "/var/log/*.gz") })
-	if err := json.Unmarshal([]byte(got), &data); err != nil || len(data.Data.Results) == 0 {
-		t.Fatalf("%v: %s", err, got)
-	}
-	if e := data.Data.Results[0].Error; e == nil || e.Code != "COMMAND_FAILED" || !strings.Contains(e.Hint, "-c 'ls /var/log/*.gz'") {
-		t.Errorf("error: %+v", e)
+	_, _, failed := execEnvelope(t, "--", "ls", "/var/log/*.gz")
+	if failed == nil || failed.Code != "COMMAND_FAILED" || !strings.Contains(failed.Hint, "one quoted word after -- or with -c") {
+		t.Errorf("error: %+v", failed)
 	}
 	// plain words keep the plain failure
-	got = captureOutput(t, func() error { return runRoot(t, "host", "ssh", "exec", "*", "--", "ls", "/var/log/syslog") })
-	if strings.Contains(got, "-c 'ls") {
-		t.Errorf("plain words: %s", got)
+	if _, _, failed := execEnvelope(t, "--", "ls", "/var/log/syslog"); failed != nil && failed.Code == "COMMAND_FAILED" {
+		t.Errorf("plain words: %+v", failed)
 	}
 }
 
