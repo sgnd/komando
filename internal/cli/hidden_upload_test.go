@@ -35,6 +35,41 @@ func TestUploadRefusesHiddenValues(t *testing.T) {
 	}
 }
 
+// Input sent to a command (exec --stdin-file, a script, copy from stdin) that holds a marker komando
+// put in place of a value is refused: a command that writes it out would put the marker where the
+// real value is. A body over the scan limit is not scanned.
+func TestHiddenInInputRefusesMaskedBodies(t *testing.T) {
+	for _, body := range []string{
+		"requirepass [hidden]\n",
+		"requirepass [hidden: password]\n",
+		"DB=[credential:db_pass]\n",
+		"#!/bin/sh\necho start\ncat > /etc/app.conf <<EOF\ntoken=[hidden]\nEOF\n",
+	} {
+		err := hiddenInInput(tcl, "run.sh", []byte(body))
+		if err == nil {
+			t.Errorf("%q: not refused", body)
+			continue
+		}
+		e, ok := err.(*out.Error)
+		if !ok || e.Code != "HIDDEN_VALUE" || e.Exit != out.ExitUsage || !strings.Contains(e.Message, "run.sh") {
+			t.Errorf("%q: %#v", body, err)
+		}
+	}
+	for _, body := range []string{"", "bind 0.0.0.0\n", "a [hidden-ish] word\n", "x = [credential: with space]\n"} {
+		if err := hiddenInInput(tcl, "run.sh", []byte(body)); err != nil {
+			t.Errorf("%q refused: %v", body, err)
+		}
+	}
+	big := append([]byte("requirepass [hidden]\n"), make([]byte, hiddenScanMax)...)
+	if err := hiddenInInput(tcl, "big.conf", big); err != nil {
+		t.Errorf("a body over hiddenScanMax was scanned: %v", err)
+	}
+	atMax := append([]byte("requirepass [hidden]\n"), make([]byte, hiddenScanMax-len("requirepass [hidden]\n"))...)
+	if err := hiddenInInput(tcl, "max.conf", atMax); err == nil {
+		t.Error("a body of exactly hiddenScanMax bytes was not scanned")
+	}
+}
+
 // An AI agent's download is saved the way a read through host ssh exec shows it; a person's is
 // saved as it is.
 func TestDownloadMasksSecretsForAgents(t *testing.T) {

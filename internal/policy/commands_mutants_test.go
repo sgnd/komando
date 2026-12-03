@@ -79,3 +79,40 @@ func TestRulesExecOptionValues(t *testing.T) {
 		{"kubectl old form with long namespace", "kubectl exec --namespace=prod web-0 rm /srv/x", "rm-files"},
 	})
 }
+
+// ValuedOptions lists the options of a wrapper that take the next word, short ones as "-u" and
+// long ones as written, and is nil for a program the policy does not read as a wrapper.
+func TestValuedOptionsOfAWrapper(t *testing.T) {
+	for name, want := range map[string][]string{
+		"env":     {"-u", "-C", "-S", "-a", "-P", "-L", "-U", "--unset", "--chdir", "--split-string", "--argv0"},
+		"nice":    {"-n", "--adjustment"},
+		"timeout": {"-s", "-k", "--signal", "--kill-after"},
+		"doas":    {"-u", "-C", "-a"},
+	} {
+		got := ValuedOptions(name)
+		if len(got) != len(want) {
+			t.Errorf("%s: %d options %v, want %v", name, len(got), got, want)
+		}
+		for _, o := range want {
+			if !got[o] {
+				t.Errorf("%s: %s takes no value for the policy, want it to", name, o)
+			}
+		}
+		for _, o := range []string{"-x", "-", "u", "--nope"} {
+			if got[o] {
+				t.Errorf("%s: %s takes a value for the policy, want it not to", name, o)
+			}
+		}
+	}
+	for _, name := range []string{"ls", "rm", "", "ENV"} {
+		if got := ValuedOptions(name); got != nil {
+			t.Errorf("%q is no wrapper, got %v", name, got)
+		}
+	}
+	// a fresh map each time: a caller may change it
+	a := ValuedOptions("env")
+	delete(a, "-u")
+	if !ValuedOptions("env")["-u"] {
+		t.Error("ValuedOptions hands out a map the policy keeps")
+	}
+}
