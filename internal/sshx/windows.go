@@ -14,6 +14,8 @@ import (
 	"unicode/utf16"
 
 	"golang.org/x/crypto/ssh"
+
+	"github.com/sgnd/komando/internal/out"
 )
 
 // Windows servers run every command in PowerShell (docs/features/windows.md).
@@ -60,28 +62,11 @@ func encodePS(s string) string {
 	return base64.StdEncoding.EncodeToString(b)
 }
 
-// PSQ quotes s as a PowerShell string literal: in single quotes nothing is
-// expanded, and a quote is doubled. PowerShell also reads the typographic
-// single quotes (U+2018 to U+201B) as quotes, so they are doubled too.
-func PSQ(s string) string {
-	var b strings.Builder
-	b.WriteByte('\'')
-	for _, r := range s {
-		switch r {
-		case '\'', '‘', '’', '‚', '‛':
-			b.WriteRune(r)
-		}
-		b.WriteRune(r)
-	}
-	b.WriteByte('\'')
-	return b.String()
-}
-
 // PSArray is a PowerShell array of string literals: @('a', 'b').
 func PSArray(items []string) string {
 	q := make([]string, len(items))
 	for i, s := range items {
-		q[i] = PSQ(s)
+		q[i] = out.PSQ(s)
 	}
 	return "@(" + strings.Join(q, ", ") + ")"
 }
@@ -98,7 +83,7 @@ func windowsScript(c *Client, r RunRequest) (script string, input []byte, err er
 		}
 		for _, v := range vars {
 			if !v.secret {
-				sb.WriteString("$env:" + v.key + " = " + PSQ(v.value) + "\n")
+				sb.WriteString("$env:" + v.key + " = " + out.PSQ(v.value) + "\n")
 				continue
 			}
 			sb.WriteString("$env:" + v.key + " = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String([Console]::In.ReadLine()))\n")
@@ -106,7 +91,7 @@ func windowsScript(c *Client, r RunRequest) (script string, input []byte, err er
 		}
 	}
 	if r.Dir != "" {
-		sb.WriteString("Set-Location -LiteralPath " + PSQ(r.Dir) + " -ErrorAction Stop\n")
+		sb.WriteString("Set-Location -LiteralPath " + out.PSQ(r.Dir) + " -ErrorAction Stop\n")
 	}
 	sb.WriteString(r.Command)
 	sb.WriteString(PSTrailer)

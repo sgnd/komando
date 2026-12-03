@@ -190,7 +190,7 @@ This page is made from the code (`komando schema` lists the same under
 | `REVEAL_NEEDS_PERSON` | 6 | --reveal needs the user's yes | values stay [hidden] in a dry run; run it without --dry-run to ask the user in a window on their screen |
 | `REVEAL_NEEDS_TERMINAL` | 6 | --reveal only works for a person at a terminal | ask a person to run `komando … … --reveal` in a terminal; to use the secret in a command, reference it (credential:…) instead |
 | `REVISION_NOT_FOUND` | 3 | no earlier revision to go back to | see the revisions with `komando cluster kubernetes raw NAME -- rollout history TYPE/NAME` |
-| `REVOKE_FAILED` | 5 | the key could not be removed from a server's authorized_keys | run it again; to look at the file: `komando host ssh exec TARGET --read-only -- cat ~/.ssh/authorized_keys` |
+| `REVOKE_FAILED` | 5 | the key could not be removed from a server's authorized_keys | run it again; to look at the file: `komando host ssh exec TARGET --read-only -- 'cat ~/.ssh/authorized_keys'` |
 | `ROLLOUT_FAILED` | 5 | pods stuck for … | see why with `komando cluster kubernetes raw NAME -- describe …`; `-- rollout undo` goes back |
 | `ROLLOUT_TIMEOUT` | 7 | not rolled out after …: … | see why with `komando cluster kubernetes raw NAME -- describe …`; `-- rollout undo` goes back |
 | `RULE_NOT_FOUND` | 3 | no rule named … | see every rule and its id with `komando policy list` |
@@ -207,7 +207,7 @@ This page is made from the code (`komando schema` lists the same under
 | `SELF_NOT_FOUND` | 1 | cannot find the komando program that is running: … | run komando by its full path, for example /usr/local/bin/komando update |
 | `SENSITIVE_FILE` | 6 | … is …, not … | use a database of your own; komando's data is read only through komando's commands (`komando list`, `komando credential list`) |
 | `SESSION_BUSY` | 8 | session … on … is still running | stop it first with `komando host ssh exec TARGET --attach ID --stop`, then remove it once it has ended |
-| `SESSION_FOLDER_DENIED` | 5 | …: ~/.komando or its sessions folder is a link, a file, not the login user's, or others can write it | look with `komando host ssh exec TARGET -- ls -ld ~/.komando ~/.komando/sessions`: each is to be a plain folder of the login user that only it can write (chmod 700) |
+| `SESSION_FOLDER_DENIED` | 5 | …: ~/.komando or its sessions folder is a link, a file, not the login user's, or others can write it | look with `komando host ssh exec TARGET -- 'ls -ld ~/.komando ~/.komando/sessions'`: each is to be a plain folder of the login user that only it can write (chmod 700) |
 | `SESSION_FOLDER_MISSING` | 3 | no session … on … | check the ID and the server: a session is removed once its starter read it to the end, or after 7 days; `komando audit list` shows the exec that started it |
 | `SESSION_PROCESS_MISSING` | 3 | session … on … is not running: its process ended, or its PID belongs to another process now | `komando host ssh exec TARGET --attach ID` reads how it ended; `komando host ssh exec TARGET --attach ID --remove` removes it |
 | `SESSION_RECORD_MISSING` | 3 | session … on … was not started from this computer | only the computer that started the run can stop it: run `komando host ssh exec TARGET --attach ID --stop` there; `komando audit list` there shows the exec that started it |

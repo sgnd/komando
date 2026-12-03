@@ -342,7 +342,7 @@ func Guard(cl *call, st *store.State, hosts []*store.Host, command string, mutat
 			ids, reasons = append(ids, "compose-file"), append(reasons, why)
 		}
 		// one window for both stops: it names the protected servers too
-		if len(ids) > 0 && !cl.dangerAndYesOK(protWhy(prot), fmt.Sprintf("[%s] %s", strings.Join(ids, ","), strings.Join(reasons, "; ")), targetsWhy(st, hosts)) && !confirmDangerousOn(cl, names, prot, reasons[0]) {
+		if len(ids) > 0 && !cl.dangerAndYesOK(protWhy(prot), cl.withWordsNote(fmt.Sprintf("[%s] %s", strings.Join(ids, ","), strings.Join(reasons, "; ")), targetsWhy(st, hosts))...) && !confirmDangerousOn(cl, names, prot, reasons[0]) {
 			// a dry run goes on to the protection check, so meta.would_need names both flags
 			if err := cl.policyStop(approvalErr(cl, "POLICY_BLOCKED",
 				fmt.Sprintf("the command matches destructive rules [%s]: %s", strings.Join(ids, ","), strings.Join(reasons, "; ")), protNeed(prot)...).Say(dangerSay(reasons), dangerHint)); err != nil {
@@ -350,11 +350,20 @@ func Guard(cl *call, st *store.State, hosts []*store.Host, command string, mutat
 			}
 		}
 	}
-	if len(prot) > 0 && !cl.yesOK(protWhy(prot), targetsWhy(st, hosts)) && !confirmProtected(cl, prot) {
+	if len(prot) > 0 && !cl.yesOK(cl.withWordsNote(protWhy(prot), targetsWhy(st, hosts))...) && !confirmProtected(cl, prot) {
 		return cl.policyStop(approvalErr(cl, "PROTECTED_TARGET",
 			fmt.Sprintf("this changes protected %s: %s", nouns(len(prot), "server"), strings.Join(prot, ", "))).Say(protectedSay(prot, "server"), protectedHint))
 	}
 	return nil
+}
+
+// withWordsNote is why with exec's note on its words (wordsNote) after
+// it, for the approval window: it says what the terminal says.
+func (cl *call) withWordsNote(why ...string) []string {
+	if cl.wordsNote != "" {
+		why = append(why, cl.wordsNote)
+	}
+	return why
 }
 
 // targetsWhy names the hosts a command runs on, for the approval window.

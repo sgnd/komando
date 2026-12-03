@@ -15,20 +15,7 @@ import (
 	"github.com/sgnd/komando/internal/store"
 )
 
-func TestPSQ(t *testing.T) {
-	cases := map[string]string{
-		``:                  `''`,
-		`plain`:             `'plain'`,
-		`it's`:              `'it''s'`,
-		`$(Remove-Item C:)`: `'$(Remove-Item C:)'`,
-		"a\u2019b":          "'a\u2019\u2019b'",
-		"`n$env:X":          "'`n$env:X'",
-	}
-	for in, want := range cases {
-		if got := PSQ(in); got != want {
-			t.Errorf("PSQ(%q) = %q, want %q", in, got, want)
-		}
-	}
+func TestPSArray(t *testing.T) {
 	if got := PSArray([]string{"a", "b'c"}); got != `@('a', 'b''c')` {
 		t.Errorf("PSArray = %q", got)
 	}

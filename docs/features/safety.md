@@ -492,7 +492,17 @@ komando config set mask_personal protected       # back to the default (komando 
 ## History
 
 Every action is in the audit log: time, who ran it, which AI agent asked,
-whether a person allowed it, the targets and the command. Every change to
+whether a person allowed it, the targets and the command. A command is
+stored in three fields, and its syslog copy and an AI agent's or a
+script's JSON hold the same:
+
+| Field | What it holds |
+|---|---|
+| `remote` (JSON: `command`) | The command's text. Anything that looks like a secret is hidden (`TOKEN=VALUE`, `"password": "VALUE"`, a URL's password, the value after a secret's option, and the password word of the programs komando knows: a list of known programs, best effort, such as `mysql -pVALUE`, `docker login -p` or `echo PASSWORD | sudo -S`), and where komando cannot be sure where a value ends it hides more: to the end of the word, or the whole command. `[hidden]` stands for a value, `[hidden: a script of N bytes]` for a script whose commands are hidden. This is a best effort: a secret komando does not recognise, such as a password given as a plain word, stays (see [Limits](#limits)). |
+| `remote_commands` (JSON: `commands`) | The names of the programs that ran, as the safety checks read the command, also inside `sh -c` and `$( )` (best effort). A name that looks like a secret, or that komando found inside a hidden value, is `?`; a last `?` means komando could not read all of it. |
+| `remote_sha256` (JSON: `command_sha256`) | The SHA-256 of the command exactly as the server's shell got it, before komando's own `--env`, `--dir` and `--sudo`; for a command run without a shell (`cluster kubernetes exec`, `credential run`), of its words quoted for sh. With the original, a person can show what ran, and two runs of the same command can be matched. It is left out when the text hid anything: beside the hidden text, the hash would let a reader try guesses for the hidden value. A short command can be found from its hash; its names are stored anyway. |
+
+The person who approves a command still sees it whole. Every change to
 the inventory and to safety settings is there too: servers, conns, groups,
 keys, secrets (names only), `config set` (old and new value) and
 `policy create`, `policy remove` and `policy edit`.
@@ -767,7 +777,10 @@ More limits:
   than the text around it, can still slip through. Values shorter than 6
   characters are not hidden.
 - komando shows the whole command before you approve it, including any
-  secret you typed into it, and hides secrets in what it stores. Only the
+  secret you typed into it. What it stores hides anything that looks like
+  a secret, and hides more when it cannot be sure; the command names and
+  a hash are stored beside it ([History](#history)), and this too is a
+  best effort. Only the
   values of komando's own secret flags (`--env`, `--header`) and the
   password in the URL argument of an add are hidden on that line; an
   `--env` value whose name decides what runs (`BASH_ENV`, `LD_PRELOAD`) is

@@ -415,7 +415,7 @@ func approvalHint(cl *call, e *out.Error) {
 	if cl.sess.Window().Why == "window-failed" {
 		// the window broke; nobody said no
 		e.Code = "APPROVAL_WINDOW_FAILED"
-		e.Hint = "komando's approval window failed before anyone answered it (nobody clicked Deny). Do not ask the user again; update komando and run the command again, or ask the user to run it in their own terminal: " + commandLine(cl)
+		e.Hint = "komando's approval window failed before anyone answered it (nobody clicked Deny). Do not ask the user again; update komando and run the command again, or ask the user to run it in their own terminal: " + hintLine(cl)
 		return
 	}
 	if !cl.isAgent() {
@@ -439,15 +439,15 @@ func approvalHint(cl *call, e *out.Error) {
 	case "code-used":
 		e.Hint = "the code typed in komando's window was already used for another approval; a code works once. Ask the user whether to try again with the next code their app shows"
 	case "needs-code":
-		e.Hint = "komando did not open its window: on a Linux or BSD desktop another program could click Allow once, so it asks for the approval code here. Ask the user to turn it on in their own terminal (`komando config approval-code`), or to run this exact command there: " + commandLine(cl)
+		e.Hint = "komando did not open its window: on a Linux or BSD desktop another program could click Allow once, so it asks for the approval code here. Ask the user to turn it on in their own terminal (`komando config approval-code`), or to run this exact command there: " + hintLine(cl)
 	case "ax-trusted":
-		e.Hint = "komando did not open its window: the terminal that started it has Accessibility permission on this Mac and the Touch ID, Apple Watch or password check cannot run, so another program could click Allow once. Ask the user to run this exact command in their own terminal: " + commandLine(cl)
+		e.Hint = "komando did not open its window: the terminal that started it has Accessibility permission on this Mac and the Touch ID, Apple Watch or password check cannot run, so another program could click Allow once. Ask the user to run this exact command in their own terminal: " + hintLine(cl)
 	case "owner-failed":
 		e.Hint = "the user clicked Allow once but did not confirm with Touch ID, an Apple Watch or their Mac password; do not retry. Ask the user whether to try again"
 	case "owner-timeout":
 		e.Hint = "the user clicked Allow once but nobody confirmed with Touch ID, an Apple Watch or their Mac password within 50 seconds; ask the user whether to try again, and do not retry before they say so"
 	case "no-screen":
-		e.Hint = "komando could not show the user an approval window (no screen). Ask the user to run this exact command in their own terminal: " + commandLine(cl)
+		e.Hint = "komando could not show the user an approval window (no screen). Ask the user to run this exact command in their own terminal: " + hintLine(cl)
 	case "too-long":
 		e.Code = "SHORTER_SCRIPT_REQUIRED"
 		kind := bodyInput
@@ -531,6 +531,17 @@ func systemTool(name string) string {
 		}
 	}
 	return ""
+}
+
+// hintLine is this command as a hint names it: in a copy (an AI agent's
+// output, JSON: copiesMasked) as the audit stores it (storedLine, its
+// remote command from its record), in a person's text output as typed
+// (commandLine).
+func hintLine(cl *call) string {
+	if cl.copiesMasked() {
+		return storedLine(cl.args[1:])
+	}
+	return commandLine(cl)
 }
 
 // commandLine is this command as typed, quoted where needed. An argument

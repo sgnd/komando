@@ -211,8 +211,8 @@ risky verbs also need --allow-dangerous.`,
 			}
 			verb := strings.ToLower(args[1])
 			tool := map[bool]string{true: "docker", false: "kubectl"}[t.host != nil]
-			// the destructive-command policy reads the words the tool gets (argvLine)
-			if hits := withoutRulesOff(st, t.hosts(), policy.Check(argvLine(append([]string{tool}, args[1:]...)), st.Settings.ExtraDenyPattern)); len(hits) > 0 {
+			// the destructive-command policy reads the words the tool gets (out.ArgvLine)
+			if hits := withoutRulesOff(st, t.hosts(), policy.Check(out.ArgvLine(append([]string{tool}, args[1:]...)), st.Settings.ExtraDenyPattern)); len(hits) > 0 {
 				risk = driver.RiskDestructive
 			}
 			if risk > driver.RiskRead && !write {
@@ -232,7 +232,7 @@ risky verbs also need --allow-dangerous.`,
 			if err := guardKubectlRun(cl, st, t.conn, risk, verb, reason, args[1:]); err != nil {
 				return err
 			}
-			plan := map[string]any{"conn": t.conn.Name, "dry_run": true, "would_run": "kubectl " + strings.Join(redactArgs(args[1:]), " ")}
+			rec, plan := kubectlRunPlan(cl, t.conn.Name, args[1:])
 			if cl.dryRun() && risk > driver.RiskRead && !serverDryRun(args[1:]) {
 				// the server cannot dry-run it: show it, run nothing
 				cl.out.Print("cluster.run", plan, nil)
@@ -257,11 +257,11 @@ risky verbs also need --allow-dangerous.`,
 					cl.out.Print("cluster.run", plan, nil)
 					return nil
 				}
-				auditBrokenWrite(cl, st, t.conn.Name, args[1:], risk, stop)
+				auditBrokenWrite(cl, st, t.conn.Name, rec, risk, stop)
 				return stop
 			}
 			if risk > driver.RiskRead {
-				audit(cl, st, "cluster.run", nil, "kubectl "+strings.Join(redactArgs(args[1:]), " "), code == 0, map[string]any{"conns": []string{t.conn.Name}, "risk": risk.String()})
+				auditRun(cl, st, "cluster.run", nil, rec, code == 0, map[string]any{"conns": []string{t.conn.Name}, "risk": risk.String()})
 			}
 			fail := kubectlFailure(code, stderr)
 			if cl.out.Format == "text" {
@@ -491,28 +491,18 @@ func guardKubeImport(cl *call, name string, x *kube.Context) error {
 	return nil
 }
 
-// redactArgs hides values that may be secrets (--from-literal=k=v,
-// --password=..., --token ...) before arguments reach the audit log.
-func redactArgs(args []string) []string {
-	res := make([]string, len(args))
-	hideNext := false
-	for i, a := range args {
-		low := strings.ToLower(a)
-		switch {
-		case hideNext:
-			res[i], hideNext = out.Hidden, false
-		case strings.Contains(low, "literal") || strings.Contains(low, "password") || strings.Contains(low, "token") ||
-			strings.Contains(low, "secret"):
-			if k, _, ok := strings.Cut(a, "="); ok {
-				res[i] = k + "=" + out.Hidden
-			} else {
-				res[i], hideNext = a, strings.HasPrefix(a, "-")
-			}
-		default:
-			res[i] = a
-		}
+// kubectlRunPlan is the record of kubectl with args (out.StoreRun, run
+// with no shell: the audit) and the plan a dry run prints: the record's
+// text in JSON and an AI agent's output, the words whole in a person's
+// text output.
+func kubectlRunPlan(cl *call, conn string, args []string) (out.StoredRun, map[string]any) {
+	words := append([]string{"kubectl"}, args...)
+	rec := out.StoreRun(words, out.RunArgv)
+	wouldRun := remoteLineShown(words, out.ArgvLine)
+	if cl.copiesMasked() {
+		wouldRun = rec.Through(cl.out.Stored).Text()
 	}
-	return res
+	return rec, map[string]any{"conn": conn, "dry_run": true, "would_run": wouldRun}
 }
 
 // guardSwarmRun is the stop of a Swarm manager's raw command for a destructive docker command on

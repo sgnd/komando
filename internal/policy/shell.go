@@ -31,6 +31,10 @@ type Token struct {
 	Proc *SubLine
 	// Fd is, on a redirect, the descriptor word before it: 2 in 2>f
 	Fd string
+	// Start and End place a word in the text Lex read, quotes included:
+	// s[Start:End]. Both are -1 for a word of other text (inside ` `, which
+	// the shell reads after undoing its backslashes). An operator has none.
+	Start, End int
 }
 
 // SubLine is the line in a substitution that is a whole word. What it
@@ -116,12 +120,12 @@ func (l *lexer) line(inSub bool) []Token {
 	var toks []Token
 	var cur strings.Builder
 	inWord, quoted, expands, marks, proc := false, false, false, wordMarks{}, (*SubLine)(nil) // marks: {a,b}, ${x@P}; proc: a substitution word
-	depth := 0                                                                                // ( opened in this line
+	depth, wordAt := 0, 0                                                                     // ( opened in this line; where the word being read started
 	cases := 0                                                                                // case ... esac open in this line: its ) end patterns
 	delim, strip := false, false                                                              // the next word ends a here-document; <<-
 	word := func() {
 		if inWord {
-			t := Token{Text: cur.String(), Quoted: quoted, Expands: expands, Brace: marks.brace == 3, Code: marks.code, Proc: proc}
+			t := Token{Text: cur.String(), Quoted: quoted, Expands: expands, Brace: marks.brace == 3, Code: marks.code, Proc: proc, Start: wordAt, End: l.i}
 			start := len(toks) == 0 || toks[len(toks)-1].Op || cmdKeywords[toks[len(toks)-1].Text]
 			switch {
 			case delim:
@@ -145,10 +149,9 @@ func (l *lexer) line(inSub bool) []Token {
 	}
 	s := l.s
 	for l.i < len(s) {
-		c := s[l.i]
-		next := byte(0)
-		if l.i+1 < len(s) {
-			next = s[l.i+1]
+		c, next := l.peek()
+		if !inWord {
+			wordAt = l.i
 		}
 		switch {
 		case c == '#' && !inWord: // a comment, to the end of the line
@@ -271,6 +274,15 @@ func (l *lexer) line(inSub bool) []Token {
 		l.fail("an unclosed $(")
 	}
 	return toks
+}
+
+// peek is the character the lexer is at, and the one after it (0 at the
+// end).
+func (l *lexer) peek() (c, next byte) {
+	if l.i+1 < len(l.s) {
+		next = l.s[l.i+1]
+	}
+	return l.s[l.i], next
 }
 
 // wordMarks follows, through the unquoted characters of a word, what bash
@@ -420,6 +432,11 @@ func (l *lexer) backquote() {
 		l.i++ // the closing `
 	}
 	lines, bad := Lex(b.String())
+	for _, line := range lines {
+		for i := range line {
+			line[i].Start, line[i].End = -1, -1 // other text: its backslashes undone
+		}
+	}
 	l.subs = append(l.subs, lines...)
 	if bad != "" {
 		l.fail(bad)

@@ -160,9 +160,9 @@ func osAttr(h *store.Host) string {
 // from reading an error the script already handled.
 func psScriptCall(body string, argv []string) string {
 	var b strings.Builder
-	b.WriteString("& ([scriptblock]::Create(" + sshx.PSQ(body+sshx.PSTrailer) + "))")
+	b.WriteString("& ([scriptblock]::Create(" + out.PSQ(body+sshx.PSTrailer) + "))")
 	for _, a := range argv {
-		b.WriteString(" " + sshx.PSQ(a))
+		b.WriteString(" " + out.PSQ(a))
 	}
 	b.WriteString("\n$null = $null\n")
 	return b.String()
@@ -187,6 +187,9 @@ func windowsScript(cl *call, ctx context.Context, target, file string, body []by
 		}
 	}
 	o.display = "script " + filepath.Base(file)
+	// the record: the label for its text (the call holds the whole script),
+	// the names of the script's commands; the script's hash is body_sha256
+	o.rec = out.StoreRun([]string{string(body)}, out.RunPowerShell).Labelled(o.display)
 	return runFleet(cl, ctx, "exec", target, command, nil, o, mutating)
 }
 

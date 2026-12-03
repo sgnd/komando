@@ -68,8 +68,8 @@ func kubectlRisk(cl *call, args []string) (driver.Risk, error) {
 
 // auditBrokenWrite records a change whose connection broke or that got no answer in time: it may have
 // reached the cluster before the connection went.
-func auditBrokenWrite(cl *call, st *store.State, conn string, args []string, risk driver.Risk, stop *out.Error) {
+func auditBrokenWrite(cl *call, st *store.State, conn string, rec out.StoredRun, risk driver.Risk, stop *out.Error) {
 	if (stop.Code == "CONN_UNREACHABLE" || stop.Code == "TIMEOUT") && risk > driver.RiskRead {
-		audit(cl, st, "cluster.run", nil, "kubectl "+strings.Join(redactArgs(args), " "), false, map[string]any{"conns": []string{conn}, "risk": risk.String(), "error": stop.Code})
+		auditRun(cl, st, "cluster.run", nil, rec, false, map[string]any{"conns": []string{conn}, "risk": risk.String(), "error": stop.Code})
 	}
 }

@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -69,10 +70,13 @@ type opsRow struct {
 }
 
 type opsData struct {
-	Command string       `json:"command,omitempty"`
-	DryRun  bool         `json:"dry_run,omitempty"`
-	Results []opsRow     `json:"results"`
-	Summary fleetSummary `json:"summary"`
+	// the record of what ran (out.StoreRun), as in exec's result
+	Command       string       `json:"command,omitempty"`
+	Commands      []string     `json:"commands,omitempty"`
+	CommandSHA256 string       `json:"command_sha256,omitempty"`
+	DryRun        bool         `json:"dry_run,omitempty"`
+	Results       []opsRow     `json:"results"`
+	Summary       fleetSummary `json:"summary"`
 }
 
 // Text shows one block per server when there are several (like the other
@@ -148,19 +152,16 @@ func collectOps(cl *call, ctx context.Context, spec opsSpec) (*opsData, int, []h
 	if ctx, err = windowsGate(ctx, spec.name, hosts, spec.win != ""); err != nil {
 		return nil, 0, nil, err
 	}
-	shown := spec.command
-	if spec.display != "" {
-		shown = spec.display
-	}
+	rec := opsRecord(spec, hosts)
 	guardErr := Guard(cl, st, hosts, strings.TrimSpace(spec.command+"\n"+spec.win), spec.mutating)
 	if guardErr != nil && !cl.dryRun() {
-		audit(cl, st, spec.name, hostNames(hosts), shown, false, map[string]any{"blocked": toErr(guardErr).Code})
+		auditRun(cl, st, spec.name, hostNames(hosts), rec, false, map[string]any{"blocked": toErr(guardErr).Code})
 		return nil, 0, nil, guardErr
 	}
 	command := spec.command
 	if cl.dryRun() {
 		if spec.preview == "" {
-			opsDryRun(cl, spec, hosts, shown, guardErr)
+			opsDryRun(cl, spec, hosts, rec, guardErr)
 			return nil, 0, nil, nil
 		}
 		command = spec.preview // read-only: shows what would change
@@ -175,7 +176,7 @@ func collectOps(cl *call, ctx context.Context, spec opsSpec) (*opsData, int, []h
 		}
 		return spec.run(ctx, c, cmd, timeout, maxOutput(cl, st))
 	})
-	data := opsData{Command: shown, DryRun: cl.dryRun(), Results: []opsRow{}}
+	data := opsDataOf(cl, rec)
 	worst := 0
 	var fails []hostFail
 	for _, o := range res {
@@ -239,18 +240,37 @@ func collectOps(cl *call, ctx context.Context, spec opsSpec) (*opsData, int, []h
 	}
 	data.Summary.Total = len(res)
 	if !cl.dryRun() {
-		audit(cl, st, spec.name, hostNames(hosts), shown, data.Summary.Failed == 0, nil)
+		auditRun(cl, st, spec.name, hostNames(hosts), rec, data.Summary.Failed == 0, nil)
 	}
 	return &data, worst, fails, nil
 }
 
+// opsDataOf is runOps' result before its rows: the record of what ran
+// (rec) as the printer sends it.
+func opsDataOf(cl *call, rec out.StoredRun) opsData {
+	sent := rec.Through(cl.out.Stored)
+	return opsData{Command: sent.Text(), Commands: sent.Names(), CommandSHA256: sent.SHA256(), DryRun: cl.dryRun(), Results: []opsRow{}}
+}
+
 // opsDryRun is runOps' --dry-run without a preview: what would run where.
-func opsDryRun(cl *call, spec opsSpec, hosts []*store.Host, shown string, guardErr error) {
+// A person's text output shows the line whole (spec's label instead when it
+// has one); JSON and an AI agent's output show its record (rec, out.StoreRun).
+func opsDryRun(cl *call, spec opsSpec, hosts []*store.Host, rec out.StoredRun, guardErr error) {
+	shown := spec.command
+	if spec.display != "" {
+		shown = spec.display
+	}
 	plans := []map[string]any{}
 	for _, h := range hosts {
 		cmd := shown
 		if h.Windows() && spec.win != "" && spec.display == "" {
 			cmd = spec.win // what PowerShell would get, not the sh script
+		}
+		if cl.copiesMasked() {
+			cmd = rec.Through(cl.out.Stored).Text()
+			if h.Windows() && spec.win != "" && spec.display == "" {
+				cmd = out.StoreRun([]string{spec.win}, out.RunPowerShell).Through(cl.out.Stored).Text()
+			}
 		}
 		plans = append(plans, map[string]any{"host": h.Name, "address": h.Address, "remote_command": cmd, "sudo": spec.sudo && !h.Windows()})
 	}
@@ -261,6 +281,20 @@ func opsDryRun(cl *call, spec opsSpec, hosts []*store.Host, shown string, guardE
 		res["would_be_blocked"] = b
 	}
 	cl.out.Print(spec.name, res, nil)
+}
+
+// opsRecord is the record of what runOps runs on hosts (out.StoreRun):
+// the sh line when any of hosts reads it, else the PowerShell line; with
+// spec's label (snippet NAME) as its text when it has one.
+func opsRecord(spec opsSpec, hosts []*store.Host) out.StoredRun {
+	rec := out.StoreRun([]string{spec.command}, out.RunSh)
+	if spec.win != "" && !slices.ContainsFunc(hosts, func(h *store.Host) bool { return !h.Windows() }) {
+		rec = out.StoreRun([]string{spec.win}, out.RunPowerShell)
+	}
+	if spec.display != "" {
+		rec = rec.Labelled(spec.display)
+	}
+	return rec
 }
 
 // opsParser is the parser of spec's result on host h.

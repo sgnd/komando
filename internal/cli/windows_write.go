@@ -23,7 +23,7 @@ import (
 func winPath(p string) string {
 	return `$ErrorActionPreference = 'Stop'
 function mark($m) { [Console]::Out.WriteLine('#komando:' + $m) }
-$p = ` + sshx.PSQ(p) + `
+$p = ` + out.PSQ(p) + `
 if ($p -eq '' -or $p -eq '~') { $p = $HOME } elseif ($p -like '~[\/]*') { $p = Join-Path $HOME $p.Substring(2) }
 $p = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($p)
 `
@@ -67,7 +67,7 @@ func winWriteScript(p string, o winWriteOpts) string {
 	var b strings.Builder
 	b.WriteString(winPath(p))
 	if o.intoDir != "" {
-		b.WriteString("if ([IO.Directory]::Exists($p)) { $p = Join-Path $p " + sshx.PSQ(o.intoDir) + " }\n")
+		b.WriteString("if ([IO.Directory]::Exists($p)) { $p = Join-Path $p " + out.PSQ(o.intoDir) + " }\n")
 	}
 	b.WriteString(`$dir = [IO.Path]::GetDirectoryName($p)
 if ([IO.Directory]::Exists($p)) { mark 'dir'; exit 0 }

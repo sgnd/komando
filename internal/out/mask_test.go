@@ -344,32 +344,49 @@ func TestMaskSecretsKeepsTheCommandVisible(t *testing.T) {
 }
 
 // MaskWords masks each word of an argument vector before komando quotes
-// it: an option's value runs to the end of its word, a NAME=value setting
-// ends at a blank as the shell reads it, a quoted value at its quote, and
-// no value crosses ; & | < > a backquote, $( or a line break, so the
-// command a word holds stays visible.
+// it into a stored or sent line: a word is one argument, so a secret's
+// value is hidden to the end of its word, with no stop at a blank, a
+// quote, ; & | < >, a backquote, $( or a line break (a password may hold
+// any of them). A reference to a secret stays as written.
 func TestMaskWords(t *testing.T) {
 	for _, c := range []struct{ in, want string }{
 		{"--password=pa ss", "--password=[hidden]"},
-		{"PGPASSWORD=x; rm -rf /data", "PGPASSWORD=[hidden]; rm -rf /data"},
-		{"PGPASSWORD=x psql -c 'select 1'", "PGPASSWORD=[hidden] psql -c 'select 1'"},
-		{"PGPASSWORD='s3cret' psql", "PGPASSWORD='[hidden]' psql"},
-		{"PGPASSWORD='a b' psql", "PGPASSWORD='[hidden]' psql"},
-		{`PGPASSWORD="a b" psql`, `PGPASSWORD="[hidden]" psql`},
-		{"--password=a$(id) x", "--password=[hidden]$(id) x"},
-		{"--password=a`id` x", "--password=[hidden]`id` x"},
-		{"--password=a|tee x", "--password=[hidden]|tee x"},
-		{"--password=a\nreboot", "--password=[hidden]\nreboot"},
-		{"--password=a;b", "--password=[hidden];b"},
-		{"--password=a&b", "--password=[hidden]&b"},
-		{"--password=a<b", "--password=[hidden]<b"},
-		{"--password=a>b", "--password=[hidden]>b"},
+		{"PGPASSWORD=x; rm -rf /data", "PGPASSWORD=[hidden]"},
+		{"PGPASSWORD=x psql -c 'select 1'", "PGPASSWORD=[hidden]"},
+		{"PGPASSWORD='s3cret' psql", "PGPASSWORD=[hidden]"},
+		{`PGPASSWORD="a b" psql`, "PGPASSWORD=[hidden]"},
+		{"--password=a$(id) x", "--password=[hidden]"},
+		{"--password=a`id` x", "--password=[hidden]"},
+		{"--password=a|tee x", "--password=[hidden]"},
+		{"--password=a\nreboot", "--password=[hidden]"},
+		{"--password=a;b", "--password=[hidden]"},
+		{"--password=a&b", "--password=[hidden]"},
+		{"--password=a<b", "--password=[hidden]"},
+		{"--password=a>b", "--password=[hidden]"},
+		{"--password=&ab", "--password=[hidden]"},
+		{"--password=/ab", "--password=[hidden]"},
+		{"--password={ab}", "--password=[hidden]"},
+		{"TOKEN=ab|cd", "TOKEN=[hidden]"},
+		{"--password=credential:db", "--password=credential:db"},
+		{"--password=", "--password="},
+		{"--password-file=/etc/pw", "--password-file=/etc/pw"},
+		{"--host-key-policy=accept-new", "--host-key-policy=accept-new"},
+		// a setting inside a longer word: from its value to the word's end
+		{"mysql --password=x; rm -rf /data", "mysql --password=[hidden]"},
+		// a URL's password to its @
+		{"postgres://app:Xy7&Qw9@db/app", "postgres://app:[hidden]@db/app"},
+		{`postgres://app:Xy"7'Qw9@db/app`, "postgres://app:[hidden]@db/app"},
+		{"postgres://app:Xy7@Qw9@db/app", "postgres://app:[hidden]@db/app"},
+		{"API_TOKEN=env:X;PGPASSWORD=Xy7", "API_TOKEN=[hidden]"},
+		{"--opt={\"password\":\"/Xy7Qw9\"}", "--opt={\"password\":\"[hidden]"},
+		{"--url=https://u:p%40s:s@h/x?a=b", "--url=https://u:[hidden]@h/x?a=b"},
+		{"https://example.com/a@b", "https://example.com/a@b"},
 		{"--password=a token=b c", "--password=[hidden]"},
 		{"plain words", "plain words"},
 		{"", ""},
 	} {
-		if got := MaskWords([]string{"cmd", c.in}); len(got) != 2 || got[0] != "cmd" || got[1] != c.want {
-			t.Errorf("MaskWords(%q) = %q, want %q", c.in, got, c.want)
+		if got := maskArgs([]string{"cmd", c.in}); len(got) != 2 || got[0] != "cmd" || got[1] != c.want {
+			t.Errorf("maskArgs(%q) = %q, want %q", c.in, got, c.want)
 		}
 	}
 }
@@ -390,8 +407,8 @@ func TestMaskWordsHidesTheValueWordOfASecretOption(t *testing.T) {
 		{[]string{"tool", "--password", "--", "x"}, []string{"tool", "--password", "--", "x"}},
 		{[]string{"echo", "password", "x"}, []string{"echo", "password", "x"}},
 	} {
-		if got := MaskWords(c.in); strings.Join(got, "|") != strings.Join(c.want, "|") {
-			t.Errorf("MaskWords(%q) = %q, want %q", c.in, got, c.want)
+		if got := maskArgs(c.in); strings.Join(got, "|") != strings.Join(c.want, "|") {
+			t.Errorf("maskArgs(%q) = %q, want %q", c.in, got, c.want)
 		}
 	}
 }
@@ -402,7 +419,7 @@ func TestMaskWordsHidesASplitKey(t *testing.T) {
 	key := "-----BEGIN OPENSSH PRIVATE KEY-----\nb3BlbnNzaC1rZXktdjEAAAAABG5v\nc2gtZWQyNTUxOQAAACD23QtZ/deBP\n-----END OPENSSH PRIVATE KEY-----"
 	words := append([]string{"echo", "before"}, strings.Fields(key)...)
 	words = append(words, "after")
-	got := MaskWords(words)
+	got := maskArgs(words)
 	if len(got) != len(words) || got[0] != "echo" || got[1] != "before" || got[len(got)-1] != "after" {
 		t.Fatalf("got %q", got)
 	}
@@ -412,7 +429,7 @@ func TestMaskWordsHidesASplitKey(t *testing.T) {
 			break
 		}
 	}
-	if line := strings.Join(MaskWords(strings.Fields("-----BEGIN RSA PRIVATE KEY----- MIIEow")), " "); strings.Contains(line, "MIIEow") {
+	if line := strings.Join(maskArgs(strings.Fields("-----BEGIN RSA PRIVATE KEY----- MIIEow")), " "); strings.Contains(line, "MIIEow") {
 		t.Errorf("a key cut off before its END: %q", line)
 	}
 }

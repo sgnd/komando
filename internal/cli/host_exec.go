@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -32,10 +33,14 @@ type execHostResult struct {
 }
 
 type execData struct {
-	Recipe  string           `json:"recipe,omitempty"` // snippet exec: which recipe
-	Command string           `json:"command"`
-	Results []execHostResult `json:"results"`
-	Summary runSummary       `json:"summary"`
+	Recipe string `json:"recipe,omitempty"` // snippet exec: which recipe
+	// the record of what ran (out.StoreRun): its text, secrets hidden; the
+	// program names; the hash of the line, absent when the text hid any of it
+	Command       string           `json:"command"`
+	Commands      []string         `json:"commands,omitempty"`
+	CommandSHA256 string           `json:"command_sha256,omitempty"`
+	Results       []execHostResult `json:"results"`
+	Summary       runSummary       `json:"summary"`
 	// streamed: the output was printed live (--stream, follow), so the
 	// final text does not repeat it
 	streamed bool
@@ -86,10 +91,14 @@ type execOpts struct {
 	stream    bool
 	failFast  bool
 	display   string // what output and the audit log show instead of a long generated script
-	recipe    string // snippet exec: the recipe's name, in the result and the audit log
+	// rec: the record komando stores and sends of exec's command, built
+	// from its words (out.StoreRun); zero for a line komando built, whose
+	// record runFleet builds (record)
+	rec    out.StoredRun
+	recipe string // snippet exec: the recipe's name, in the result and the audit log
 	// scriptFlags: exec --script's flags (--script FILE ...), so a timeout
 	// can name the exec that runs the same script
-	scriptFlags string
+	scriptFlags []string
 	// exitMap turns a failed run into a typed error (for example a sudo
 	// refusal); nil keeps the plain "exit N".
 	exitMap func(rr *sshx.RunResult) *out.Error
@@ -125,7 +134,11 @@ func execCmd() *cobra.Command {
 		Use:   "exec TARGET [-- COMMAND...]",
 		Short: "Run a shell command on one or many servers in parallel",
 		Long: `Runs COMMAND through the login shell on every server TARGET picks
-(PowerShell on Windows servers). Each server's result has its stdout,
+(PowerShell on Windows servers). One word after -- is a line for that
+shell, as -c is ('df -h / | tail -1'). Two or more words are the command
+and its arguments: each is quoted for the server's shell, so the server
+gets the words your shell gave komando, and a *, ~, $ or | in them is
+text there. Each server's result has its stdout,
 stderr, exit_code and duration. A non-zero exit on any server makes
 komando exit 5. A refused connection or login exits 4; a server that does
 not answer within --connect-timeout exits 7 (CONNECT_TIMEOUT).
@@ -177,10 +190,11 @@ so nothing is left on the server. --arg values become $1, $2 ... .`,
 			if so.interpreter != "" || len(so.args) > 0 {
 				return out.Usage("--interpreter and --arg go with --script FILE")
 			}
-			command, err := commandWords(cmdStr, args[1:], "exec "+args[0])
+			command, rec, exit, err := execCommand(cl, cmdStr, args)
 			if err != nil {
 				return err
 			}
+			o.exitMap, o.rec = exit, rec
 			if strings.TrimSpace(command) == "" {
 				return out.Usage("no command given: komando host ssh exec TARGET -- COMMAND")
 			}
@@ -236,11 +250,24 @@ func execReadOnly(cl *call, target, command string, stdin []byte, o execOpts, re
 
 // fleetDryRun is runFleet's --dry-run: what would run on each host. A
 // command that cannot be built (a secret that is not in the vault) fails
-// the dry run, as it would fail the real one.
-func fleetDryRun(cl *call, name string, hosts []*store.Host, req sshx.RunRequest, o execOpts, stdinBytes int, guardErr error) error {
+// the dry run, as it would fail the real one. JSON and an AI agent's
+// output get the plan built from the record (rec), with every value of
+// --env and of the server's own env masked as a NAME=value word; a
+// person's text output shows it whole.
+func fleetDryRun(cl *call, name string, hosts []*store.Host, req sshx.RunRequest, rec out.StoredRun, o execOpts, stdinBytes int, guardErr error) error {
+	masked := cl.copiesMasked()
+	if masked {
+		req.Command, req.Env = rec.Through(cl.out.Stored).Text(), maskedEnv(req.Env)
+	}
 	plans := []map[string]any{}
 	for _, h := range hosts {
-		full, _, err := sshx.BuildCommand(&sshx.Client{Host: h}, req)
+		c := &sshx.Client{Host: h}
+		if masked {
+			hc := *h
+			hc.Env = maskedEnv(h.Env)
+			c.Host = &hc
+		}
+		full, _, err := sshx.BuildCommand(c, req)
 		if err != nil {
 			return err
 		}
@@ -261,6 +288,47 @@ func fleetDryRun(cl *call, name string, hosts []*store.Host, req sshx.RunRequest
 	cl.out.Print(name, res, nil)
 	return nil
 }
+
+// maskedEnv is env as a plan for a copy shows it: each plain value masked
+// as the word NAME=value is in a record (out.StoreRun), hidden whole when
+// that word changes; a vault reference (credential:NAME) stays, as its
+// value goes on the command's input, never on its line.
+func maskedEnv(env map[string]string) map[string]string {
+	if env == nil {
+		return nil
+	}
+	m := make(map[string]string, len(env))
+	for k, v := range env {
+		if w := k + "=" + v; !strings.HasPrefix(v, "credential:") && out.StoreRun([]string{w}, out.RunArgv).Words()[0] != w {
+			v = out.Hidden
+		}
+		m[k] = v
+	}
+	return m
+}
+
+// record is the record komando stores and sends of the remote line
+// command run on hosts (the audit log, a session's record, a JSON result):
+// exec's, built from its words (o.rec); any other line komando runs (a
+// snippet's, a module's, an interpreter line) built here, as PowerShell
+// when any of hosts is a Windows server (the stricter rule). Never a mask
+// over the line exec sends.
+func (o execOpts) record(command string, hosts []*store.Host) out.StoredRun {
+	if !o.rec.IsZero() {
+		return o.rec
+	}
+	kind := out.RunSh
+	if slices.ContainsFunc(hosts, (*store.Host).Windows) {
+		kind = out.RunPowerShell
+	}
+	return out.StoreRun([]string{command}, kind)
+}
+
+// copiesMasked says that this call's output is not a person's own text:
+// an AI agent's output or JSON (a script, CI). Such output carries the
+// record of a command, never the command as typed; a person's text output
+// shows it whole, as the approval window does.
+func (cl *call) copiesMasked() bool { return cl.out.Mask || cl.out.Format != "text" }
 
 // withRecipe adds a snippet exec's recipe name to its audit record.
 func withRecipe(rec map[string]any, recipe string) map[string]any {
@@ -283,13 +351,10 @@ func runFleet(cl *call, ctx context.Context, name, target, command string, stdin
 	if ctx, err = windowsRunCheck(ctx, name, hosts, o); err != nil {
 		return err
 	}
-	shown := command
-	if o.display != "" {
-		shown = o.display
-	}
+	rec := o.record(command, hosts)
 	guardErr := Guard(cl, st, hosts, command, mutating)
 	if guardErr != nil && !cl.dryRun() {
-		audit(cl, st, name, hostNames(hosts), shown, false, withRecipe(map[string]any{"blocked": toErr(guardErr).Code}, o.recipe))
+		auditRun(cl, st, name, hostNames(hosts), rec, false, withRecipe(map[string]any{"blocked": toErr(guardErr).Code}, o.recipe))
 		return guardErr
 	}
 	env, err := parseEnvTo(cl, o.env, hosts)
@@ -300,10 +365,10 @@ func runFleet(cl *call, ctx context.Context, name, target, command string, stdin
 		Stdin: stdin, Timeout: cmdTimeout(cl, st), MaxOutput: maxOutput(cl, st), PTY: o.pty}
 
 	if cl.dryRun() {
-		return fleetDryRun(cl, name, hosts, req, o, len(stdin), guardErr)
+		return fleetDryRun(cl, name, hosts, req, rec, o, len(stdin), guardErr)
 	}
 
-	sess := sessionFor(st, name, hosts, o, shown)
+	sess := sessionFor(st, name, hosts, o, rec) // the record on the server is read back into output
 	var mu sync.Mutex
 	var failed bool
 	run := func(ctx context.Context, c *sshx.Client) (any, error) {
@@ -384,7 +449,9 @@ func runFleet(cl *call, ctx context.Context, name, target, command string, stdin
 		results = fanout(cl, ctx, st, hosts, run)
 	}
 
-	data := execData{Recipe: o.recipe, Command: shown, Results: make([]execHostResult, 0, len(results)), streamed: o.stream && cl.out.Format == "text"}
+	sent := rec.Through(cl.out.Stored)
+	data := execData{Recipe: o.recipe, Command: sent.Text(), Commands: sent.Names(), CommandSHA256: sent.SHA256(),
+		Results: make([]execHostResult, 0, len(results)), streamed: o.stream && cl.out.Format == "text"}
 	worst := 0
 	var fails []hostFail
 	for _, r := range results {
@@ -400,7 +467,7 @@ func runFleet(cl *call, ctx context.Context, name, target, command string, stdin
 			}
 			// a lost connection keeps what the command printed before it broke
 			hr.RunResult, _ = r.Value.(*sshx.RunResult)
-			lostHint(hr.Error, sess, hr.Host, execLine(name, r.Host, command, stdin, o))
+			lostHint(hr.Error, sess, hr.Host, execLine(cl, name, r.Host, command, rec, stdin, o))
 			worst = worse(worst, hr.Error.Exit)
 			fails = append(fails, hostFail{host: hr.Host, reason: failReason(0, hr.Error), err: hr.Error})
 		} else {
@@ -410,7 +477,7 @@ func runFleet(cl *call, ctx context.Context, name, target, command string, stdin
 			case hr.TimedOut:
 				line := ""
 				if sess == nil || sess.id == "" {
-					line = execLine(name, r.Host, command, stdin, o)
+					line = execLine(cl, name, r.Host, command, rec, stdin, o)
 				}
 				hr.Error = execTimeoutErr(line, req.Timeout)
 				worst = worse(worst, out.ExitTimeout)
@@ -433,7 +500,7 @@ func runFleet(cl *call, ctx context.Context, name, target, command string, stdin
 		data.Results = append(data.Results, hr)
 	}
 	data.Summary.Total = len(results)
-	audit(cl, st, name, hostNames(hosts), shown, data.Summary.Failed == 0, sess.note(withRecipe(map[string]any{"exit_codes": exitCodes(data.Results), "sudo": req.Sudo}, o.recipe)))
+	auditRun(cl, st, name, hostNames(hosts), rec, data.Summary.Failed == 0, sess.note(withRecipe(map[string]any{"exit_codes": exitCodes(data.Results), "sudo": req.Sudo}, o.recipe)))
 	if o.stream && cl.out.Format != "text" {
 		cl.out.Event(map[string]any{"event": "done", "summary": data.Summary})
 	}

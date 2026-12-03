@@ -123,15 +123,16 @@ func TestAgentTextSessionOutput(t *testing.T) {
 	}
 }
 
-// Claim 3: the words after -- are joined with spaces, the quotes are gone,
-// and -c gives the command as one string.
+// Claim 3: two or more words after -- are the command and its arguments,
+// each quoted for the server's shell; one word, and -c, give a line for it.
 func TestAgentTextWordsAfterDash(t *testing.T) {
 	checkClaimWords(t, []claimWords{
-		{text: "guide", want: []string{"joins the words after `--` with single spaces", `-c "grep -c -F -x 'a b' FILE"`}},
-		{text: "skill", want: []string{"joins the words with single spaces", `-c "COMMAND"`}},
-		{text: "AGENTS.md", want: []string{"joins the words with single spaces", `-c "COMMAND"`}},
-		{text: "docs/features/commands.md", want: []string{"joins the words with single spaces", "`-c`"},
-			gone: []string{"Everything after `--` is the command. It runs through"}},
+		{text: "guide", want: []string{"each word is quoted for the server's shell", `-c "grep -c -F -x 'a b' FILE"`},
+			gone: []string{"joins the words after `--` with single spaces"}},
+		{text: "skill", want: []string{"two or more words are", `-c "COMMAND"`}, gone: []string{"joins the words with single spaces"}},
+		{text: "AGENTS.md", want: []string{"each quoted for the server's shell", `-c "COMMAND"`}, gone: []string{"joins the words with single spaces"}},
+		{text: "docs/features/commands.md", want: []string{"Two or more words are the command", "`-c`"},
+			gone: []string{"joins the words with single spaces", "Everything after `--` is the command. It runs through"}},
 	})
 	invHome(t)
 	mustRun(t, "host", "ssh", "add", "web1", "u@10.0.0.1")
@@ -144,8 +145,11 @@ func TestAgentTextWordsAfterDash(t *testing.T) {
 		cmd, _ := w[0].(map[string]any)["remote_command"].(string)
 		return cmd
 	}
-	if got := run("--", "echo", "a   b", "c;d"); got != "echo a   b c;d" {
-		t.Errorf("words after --: the line is %q; the text says they are joined with single spaces", got)
+	if got := run("--", "echo", "a   b", "c;d"); got != "echo 'a   b' 'c;d'" {
+		t.Errorf("words after --: the line is %q; the text says each word is quoted for the server's shell", got)
+	}
+	if got := run("--", "echo a; echo b"); got != "echo a; echo b" {
+		t.Errorf("one word after --: the line is %q; the text says it is a line for the server's shell", got)
 	}
 	if got := run("-c", "echo 'a   b' 'c;d'"); got != "echo 'a   b' 'c;d'" {
 		t.Errorf("-c: the line is %q, want the string as given", got)
