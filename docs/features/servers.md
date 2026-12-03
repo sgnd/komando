@@ -66,7 +66,10 @@ the same way.
 
 `komando test` tells you, per server, the login user and whether sudo works
 without a password (`SUDO`). `komando snippet exec facts` reports the same sudo check,
-plus much more ([Health](health.md)).
+plus much more ([Health](health.md)). It also says which key exchange the
+server chose (`key_exchange` in JSON), and under the table, when it is not
+post-quantum, what to change on the server ([Security standards](security-standards.md#post-quantum)).
+A database, cache, queue or registry gets the same for its TLS group.
 
 Servers behind the same `--via` hosts share one connection to them within a
 command: `komando host ssh exec @db -P 10` logs in to the bastion once and reaches
