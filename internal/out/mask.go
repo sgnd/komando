@@ -412,7 +412,28 @@ func MaskWords(words []string) []string {
 			masked[i] = Hidden // --password VALUE: the next word is the value
 		}
 	}
+	hideSplitKeys(words, masked)
 	return masked
+}
+
+// hideSplitKeys hides every word a private key spans when the shell split
+// it into words ("$(cat key)" unquoted): no one word holds the whole key,
+// so the words are read as one line, and each word a key's BEGIN to END
+// (or to the end of the line) covers is Hidden.
+func hideSplitKeys(words, masked []string) {
+	line := strings.Join(words, " ")
+	if !strings.Contains(line, "-----BEGIN") {
+		return
+	}
+	for _, m := range pemKey.FindAllStringIndex(line, -1) {
+		at := 0
+		for i, w := range words {
+			if at < m[1] && at+len(w) > m[0] {
+				masked[i] = Hidden
+			}
+			at += len(w) + 1
+		}
+	}
 }
 
 // secretOption says whether w is an option whose name is a secret's and

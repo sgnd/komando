@@ -560,6 +560,24 @@ func TestPathOptionsRefuseKeyText(t *testing.T) {
 			t.Errorf("%s: %+v", name, e)
 		}
 	}
+	if echoes(auditText(t), text) {
+		t.Error("the audit log holds the key")
+	}
+}
+
+// A line that holds a key's text, as komando stores it, sends it to a
+// syslog server or shows it to an AI agent (main's Stored and MaskWords),
+// holds none of it: also when the shell split the key into words.
+func TestStoredLinesHideKeyText(t *testing.T) {
+	text, _ := edKeyText(t)
+	line := "komando host ssh exec web -- echo " + text
+	if got := tcl.out.Stored(line); echoes(got, text) {
+		t.Errorf("Stored: %q", got)
+	}
+	words := append([]string{"host", "ssh", "exec", "web", "--", "echo"}, strings.Fields(text)...)
+	if got := strings.Join(out.MaskWords(words), " "); echoes(got, text) {
+		t.Errorf("MaskWords: %q", got)
+	}
 }
 
 // The menu's file fields refuse a key's text without repeating it.
