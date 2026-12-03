@@ -376,6 +376,9 @@ func TestMaskWords(t *testing.T) {
 		// a URL's password to its @
 		{"postgres://app:Xy7&Qw9@db/app", "postgres://app:[hidden]@db/app"},
 		{`postgres://app:Xy"7'Qw9@db/app`, "postgres://app:[hidden]@db/app"},
+		{"postgres://app:Xy7@Qw9@db/app", "postgres://app:[hidden]@db/app"},
+		{"API_TOKEN=env:X;PGPASSWORD=Xy7", "API_TOKEN=[hidden]"},
+		{"--opt={\"password\":\"/Xy7Qw9\"}", "--opt={\"password\":\"[hidden]"},
 		{"--url=https://u:p%40s:s@h/x?a=b", "--url=https://u:[hidden]@h/x?a=b"},
 		{"https://example.com/a@b", "https://example.com/a@b"},
 		{"--password=a token=b c", "--password=[hidden]"},

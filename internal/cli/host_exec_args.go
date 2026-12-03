@@ -15,34 +15,45 @@ import (
 // that a shell line would have read differently get the note before the
 // run (wordsNote: stderr and meta.warnings, the protected question and the
 // approval window), and a failed run the hint that names the forms
-// (wordsExit). A ~/ path among them is refused (tildeWords).
-func execCommand(cl *call, cmdStr string, args []string) (command string, exit func(*sshx.RunResult) *out.Error, err error) {
+// (wordsExit). A ~/ path among them is refused (tildeWords). stored is
+// the line as komando stores and sends it (storedRemoteLine).
+func execCommand(cl *call, cmdStr string, args []string) (command, stored string, exit func(*sshx.RunResult) *out.Error, err error) {
 	words := args[1:]
 	if cmdStr != "" {
 		if len(words) > 0 {
-			return "", nil, out.Usage("give the command with -c or after --, not both")
+			return "", "", nil, out.Usage("give the command with -c or after --, not both")
 		}
-		return cmdStr, nil, nil
+		return cmdStr, storedRemoteLine([]string{cmdStr}, lineWindows(cl, args[0])), nil, nil
 	}
 	command, windows, err := execRemoteText(cl, args[0], words)
 	if err != nil {
-		return "", nil, err
+		return "", "", nil, err
 	}
-	if err := komandoFlagsAfterDash("exec "+args[0], words, windows); err != nil {
-		return "", nil, err
+	if len(words) == 1 {
+		windows = lineWindows(cl, args[0])
 	}
-	if len(words) > 1 {
-		// stored and sent: the line from the words masked one by one
-		cl.out.StoreAs(command, storedRemoteLine(words, windows))
+	shown := words // the hint's words: masked in an AI agent's output
+	if cl.out.Mask {
+		shown = out.MaskWords(words)
+	}
+	if err := komandoFlagsAfterDash("exec "+args[0], words, shown, windows); err != nil {
+		return "", "", nil, err
 	}
 	if err := tildeWords(words, windows); err != nil {
-		return "", nil, err
+		return "", "", nil, err
 	}
 	if cl.wordsNote = wordsNote(words, windows); cl.wordsNote != "" {
 		cl.out.Warn(cl.wordsNote)
 		exit = wordsExit(words, windows)
 	}
-	return command, exit, nil
+	return command, storedRemoteLine(words, windows), exit, nil
+}
+
+// lineWindows says whether target is Windows servers only, for a line
+// given as one word or with -c (a mix is refused when exec runs).
+func lineWindows(cl *call, target string) bool {
+	w, err := targetWindows(cl, target)
+	return err == nil && w
 }
 
 // execRemoteText is the line exec sends for the words after -- to target,
@@ -250,9 +261,10 @@ var plainPSWord = regexp.MustCompile(`^[A-Za-z0-9_./:\\=-]+$`)
 // own safety flags (exec web1 -- uptime --dry-run): after -- every word is
 // part of the remote command, so the flag would not stop the real run.
 // Other global flags in between (-o json, -P 2) are moved with them.
-// verb is how the command line starts ("exec web1"), for the hint;
+// verb is how the command line starts ("exec web1"), for the hint, which
+// shows the words as shown gives them (masked in an AI agent's output);
 // windows says the server reads PowerShell, so the hint shows no -c line.
-func komandoFlagsAfterDash(verb string, words []string, windows bool) error {
+func komandoFlagsAfterDash(verb string, words, shown []string, windows bool) error {
 	valued := map[string]bool{"-o": true, "--output": true, "-P": true, "--parallel": true, "--timeout": true, "--connect-timeout": true, "--max-output": true, "--host-key-policy": true}
 	plain := map[string]bool{"--pretty": true, "--read-only": true, "--stream": true, "--fail-fast": true}
 	// not --yes or -y: tools on the server take them (yum update -y), and
@@ -278,8 +290,8 @@ scan:
 	if !found {
 		return nil
 	}
-	flags, command := strings.Join(words[cut:], " "), argvLine(words[:cut])
-	own := "give it as one string: -c " + sshx.Q(remoteLine(words, false))
+	flags, command := strings.Join(words[cut:], " "), argvLine(shown[:cut])
+	own := "give it as one string: -c " + sshx.Q(remoteLine(shown, false))
 	if windows {
 		// a line for the person's sh would be read wrongly by PowerShell
 		own = "give the whole command as one quoted word after -- or with -c"
@@ -353,10 +365,18 @@ func execInput(cl *call, o execOpts) ([]byte, error) {
 	return stdin, nil
 }
 
-// storedRemoteLine is remoteLine built from the words masked one by one
-// (out.MaskWords): exec stores and sends it in place of the line it runs
-// (Printer.StoreAs), as text masking of the joined line cannot tell where
-// a word's value ends.
+// storedRemoteLine is exec's remote line as komando stores and sends it
+// (the audit log, a session's record, an AI agent's output: runFleet's
+// copies), built from the words, never by masking the line: one word or
+// -c is a script, read with the shell's grammar (out.MaskScript; komando
+// has no reader for PowerShell, so there out.HideScript), two or more are
+// arguments (out.MaskWords), quoted as remoteLine quotes them.
 func storedRemoteLine(words []string, windows bool) string {
+	switch {
+	case len(words) == 1 && windows:
+		return out.HideScript(words[0])
+	case len(words) == 1:
+		return out.MaskScript(words[0])
+	}
 	return remoteLine(out.MaskWords(words), windows)
 }

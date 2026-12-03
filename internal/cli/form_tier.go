@@ -305,8 +305,7 @@ func screenRemoteRun(words []string) string {
 // text the server's shell gets, decided as exec decides it, and exec's
 // note on the words; or why exec refuses the target or the words.
 func hostExecReview(target string, remote []string) string {
-	cl := &call{args: []string{"komando"}, out: &out.Printer{W: io.Discard, Err: io.Discard}}
-	line, windows, err := execRemoteText(cl, target, remote)
+	line, windows, err := execRemoteText(quietCall(), target, remote)
 	if err == nil {
 		err = tildeWords(remote, windows)
 	}
@@ -318,6 +317,13 @@ func hostExecReview(target string, remote []string) string {
 		return "komando refuses this: " + why + "."
 	}
 	return remoteTextReview(line, target) + reviewNote(wordsNote(remote, windows), strings.Contains(line, "\n"))
+}
+
+// quietCall is a call that prints nothing, for a line komando reads
+// outside a run (a review, a stored question): it resolves a target as the
+// run will.
+func quietCall() *call {
+	return &call{args: []string{"komando"}, out: &out.Printer{W: io.Discard, Err: io.Discard}}
 }
 
 // reviewNote is exec's note on the words as a sentence after the review:

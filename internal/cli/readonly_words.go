@@ -1,10 +1,10 @@
 package cli
 
 import (
-	"regexp"
 	"strings"
 
 	"github.com/sgnd/komando/internal/driver"
+	"github.com/sgnd/komando/internal/out"
 	"github.com/sgnd/komando/internal/sshx"
 )
 
@@ -54,13 +54,4 @@ func argvLine(words []string) string {
 
 // argWord is w as one argument for the shell: bare when the shell reads it
 // as it is, else single-quoted.
-func argWord(w string) string {
-	if w != "" && plainArgWord.MatchString(w) {
-		return w
-	}
-	return sshx.Q(w)
-}
-
-// plainArgWord is a word the shell reads as it is: no quote, blank,
-// operator, expansion, glob, brace or leading ~.
-var plainArgWord = regexp.MustCompile(`^[A-Za-z0-9_@%+=:,./-]+$`)
+func argWord(w string) string { return out.ShellWord(w) }

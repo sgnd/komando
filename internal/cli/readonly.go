@@ -139,10 +139,10 @@ func readOnlyCheck(command string, depth int) string {
 	for _, toks := range lines {
 		for _, t := range toks {
 			switch {
-			case t.Brace:
-				return t.Text + " (bash expands the braces into words komando cannot see)"
+			case t.Brace: // the word as stored and sent: it may set a secret
+				return out.MaskWords([]string{t.Text})[0] + " (bash expands the braces into words komando cannot see)"
 			case t.Code:
-				return t.Text + " (bash evaluates this expansion, which can run commands)"
+				return out.MaskWords([]string{t.Text})[0] + " (bash evaluates this expansion, which can run commands)"
 			}
 		}
 		var words []policy.Token

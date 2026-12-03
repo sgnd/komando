@@ -392,13 +392,15 @@ func stringEnd(b []byte, i int) int {
 // the words into a line it stores or sends away (the audit line, the
 // protected question in the audit, a JSON dry run, a note on the words):
 // lines a person approves show the words as typed. Stored and sent copies
-// hide first. A word is one argument, so whatever it holds belongs to it:
-// a secret's value is hidden to the end of its word, with no stop at a
-// blank, a quote, ; & | < >, a backquote, $( or a line break (a password
-// may hold any of them). A word NAME=value or --name=value whose name is a
-// secret's is hidden after its = (maskWordValues); a URL's password to its
-// @; a setting inside a longer word (a script given as one word) from its
-// value to the end of the word.
+// keep no secret and say what ran (mask_script.go). A word a program in
+// the words hands to a shell (sh -c 'X') is a script, masked by the shell's
+// grammar (MaskScript). Any other word is one argument, so whatever it
+// holds belongs to it: a secret's value is hidden to the end of its word,
+// with no stop at a blank, a quote, ; & | < >, a backquote, $( or a line
+// break (a password may hold any of them). A word NAME=value or
+// --name=value whose name is a secret's is hidden after its = unless all of
+// the value names where the secret is (keptRef); a URL's password to its
+// @; a setting inside a longer word from its value to the end of the word.
 //
 // The word after a secret option given without = (--password VALUE) is
 // its value, whatever it starts with: a parser takes -Xy9... there too.
@@ -406,17 +408,7 @@ func stringEnd(b []byte, i int) int {
 // value, so the next option's name (--password --verbose) is hidden in the
 // stored copy; -- itself is kept. A short option (-p VALUE) names no
 // secret and is not known.
-func MaskWords(words []string) []string {
-	masked := make([]string, len(words))
-	for i, w := range words {
-		masked[i] = MaskSecrets(maskWordValues(w))
-		if i > 0 && secretOption(words[i-1]) && w != "" && w != "--" {
-			masked[i] = Hidden // --password VALUE: the next word is the value
-		}
-	}
-	hideSplitKeys(words, masked)
-	return masked
-}
+func MaskWords(words []string) []string { return MaskArgs(words, nil) }
 
 // hideSplitKeys hides every word a private key spans when the shell split
 // it into words ("$(cat key)" unquoted): no one word holds the whole key,
@@ -453,7 +445,7 @@ func secretOption(w string) bool {
 // stays as written.
 func maskWordValues(w string) string {
 	if name, v, ok := strings.Cut(w, "="); ok && secretName(name) {
-		if v == "" || keepValue(name, v) && !opaqueValue(v) {
+		if v == "" || keptRef(name, v) {
 			return w
 		}
 		return name + "=" + Hidden
@@ -461,7 +453,7 @@ func maskWordValues(w string) string {
 	w = maskWordURL(w)
 	for _, m := range assign.FindAllStringSubmatchIndex(w, -1) {
 		name, sep, v := w[m[2]:m[3]], w[m[4]:m[5]], w[m[6]:m[7]]
-		if credentialRef(name, sep, v) || keepValue(name, v) || prose(w, m) || sqlHiddenNext(w, m[7]) {
+		if credentialRef(name, sep, v) || keepValue(name, v) && (notSecretKey.MatchString(name) || !opaqueValue(v)) || prose(w, m) || sqlHiddenNext(w, m[7]) {
 			continue
 		}
 		return w[:m[6]] + Hidden
@@ -475,6 +467,14 @@ func maskWordValues(w string) string {
 func secretName(name string) bool {
 	m := assign.FindStringSubmatchIndex(name + "=x")
 	return m != nil && m[2] == 0 && m[3] == len(name) && !notSecretKey.MatchString(name)
+}
+
+// keptRef: the value of a secret's setting that is a whole word of its
+// own is kept only when all of it says where the secret is or that there
+// is none (credential:db, env:PW, none): one with a blank, an operator, a
+// quote or another = in it holds more than that.
+func keptRef(name, v string) bool {
+	return keepValue(name, v) && !opaqueValue(v) && !strings.ContainsAny(v, " \t\n;&|<>=`$\"'\\")
 }
 
 // opaqueValue: a value keepValue would keep as text that only looks like

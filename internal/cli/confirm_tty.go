@@ -5,6 +5,8 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/spf13/cobra"
+
 	"github.com/sgnd/komando/internal/out"
 )
 
@@ -76,9 +78,51 @@ func protectedQuestions(args, names []string, it, note string) (shown, stored st
 // storedLine is a komando command line as the audit stores it: the values
 // komando's parser gave its own secret flags hidden (ownSecretsHidden, so
 // -e NAME=value and a value that starts with a dash too), then every word
-// masked (out.MaskWords), then the line.
+// masked as its kind asks (out.MaskArgs: exec's own scripts, ownScripts,
+// by the shell's grammar), then the line.
 func storedLine(args []string) string {
-	return out.MaskSecrets(commandLineOf(out.MaskWords(ownSecretsHidden(args))))
+	c, _, pos := lineWords(args)
+	hidden := args
+	if c != nil && c.Flags().Parsed() {
+		hidden = hideOwnSecrets(c, args)
+	}
+	scripts := ownScripts(c, args)
+	if len(scripts) > 0 && len(pos) > 0 && lineWindows(quietCall(), pos[0]) {
+		// a PowerShell line: komando has no reader for it (storedRemoteLine)
+		hidden = slices.Clone(hidden)
+		for i := range scripts {
+			hidden[i] = out.HideScript(hidden[i])
+		}
+		scripts = nil
+	}
+	return out.MaskSecrets(commandLineOf(out.MaskArgs(hidden, scripts)))
+}
+
+// ownScripts are the words of a komando command line that host ssh exec
+// and host winrm exec run as a script: the value of -c (--cmd), and the
+// one word after -- (remoteLine). Read from the flags komando's parser
+// gave the line (c, from lineWords). Two or more words after -- are
+// arguments.
+func ownScripts(c *cobra.Command, args []string) map[int]bool {
+	if c == nil || c.Name() != "exec" || !strings.HasPrefix(c.CommandPath(), "komando host ") {
+		return nil
+	}
+	found := map[int]bool{}
+	if d := c.Flags().ArgsLenAtDash(); d >= 0 && len(c.Flags().Args())-d == 1 {
+		found[len(args)-1] = true // the words after -- run to the end
+	}
+	if f := c.Flags().Lookup("cmd"); f != nil && f.Changed {
+		v := f.Value.String()
+		for i, w := range args {
+			if w == "--" {
+				break
+			}
+			if w == v && i > 0 && (args[i-1] == "-c" || args[i-1] == "--cmd") || w == "--cmd="+v || w == "-c"+v {
+				found[i] = true
+			}
+		}
+	}
+	return found
 }
 
 // protectedLine is the command line the protected question shows.

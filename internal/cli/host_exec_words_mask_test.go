@@ -7,26 +7,43 @@ import (
 	"testing"
 
 	"github.com/sgnd/komando/internal/out"
+	"github.com/sgnd/komando/internal/sshx"
+	"github.com/sgnd/komando/internal/store"
 )
 
 // storedCopies are the copies of a command's words after -- that komando
-// stores or sends: exec's audit line (the twin of what it sends, sh and
-// PowerShell, through Printer.Stored), cluster exec's and credential run's
-// stored line, the protected question as the audit stores it, and exec's
-// note on the words (stderr, meta.warnings, the window).
-func storedCopies(words []string) map[string]string {
+// stores or sends, each as the code composes it: exec's audit remote and
+// its syslog copy (Printer.Stored of storedRemoteLine, sh and PowerShell),
+// an AI agent's result and dry run plan with --sudo, the timeout hint,
+// cluster exec's and credential run's stored line, the protected question
+// as the audit stores it in confirmed, and exec's note on the words
+// (stderr, meta.warnings, the window). The protected question, which
+// reads komando's whole command tree, only when question is true.
+func storedCopies(words []string, question bool) map[string]string {
+	stored := &out.Printer{}
+	agent := &out.Printer{Mask: true}
 	c := map[string]string{
 		"argv (cluster exec, credential run)": argvLine(out.MaskWords(words)),
-		"protected question, stored":          storedLine(append([]string{"host", "ssh", "exec", "db1", "--"}, words...)),
 		"note, sh":                            wordsNote(words, false),
 		"note, PowerShell":                    wordsNote(words, true),
 	}
-	for _, windows := range []bool{false, true} {
-		p := &out.Printer{}
-		line := remoteLine(words, windows)
-		p.StoreAs(line, storedRemoteLine(words, windows))
-		c[map[bool]string{false: "exec audit remote, sh", true: "exec audit remote, PowerShell"}[windows]] = p.Stored(line)
+	if question {
+		args := append([]string{"host", "ssh", "exec", "db1", "--"}, words...)
+		_, q := protectedQuestions(args, []string{"db1"}, "it", wordsNote(words, false))
+		c["protected question, confirmed"] = stored.Stored(q)
 	}
+	for _, windows := range []bool{false, true} {
+		line := storedRemoteLine(words, windows)
+		c[map[bool]string{false: "exec audit remote and syslog, sh", true: "exec audit remote and syslog, PowerShell"}[windows]] = stored.Stored(line)
+		c[map[bool]string{false: "agent result, sh", true: "agent result, PowerShell"}[windows]] = agent.Redact(line)
+	}
+	line := storedRemoteLine(words, false)
+	plan, _, err := sshx.BuildCommand(&sshx.Client{Host: &store.Host{Name: "db1"}}, sshx.RunRequest{Command: line, Sudo: true})
+	if err != nil {
+		plan = err.Error()
+	}
+	c["agent dry run with --sudo"] = agent.Redact(plan)
+	c["agent timeout hint"] = agent.Redact(execLine("exec", &store.Host{Name: "db1"}, line, nil, execOpts{sudo: true}))
 	return c
 }
 
@@ -55,7 +72,7 @@ func TestStoredCopiesHideAWholeSecretWord(t *testing.T) {
 		{[]string{"mysql", "--password=Xy7<Qw9>`id`", "-e", "x;y"}, "Qw9"},
 		{[]string{"psql", "postgres://app:Xy7&Qw9@db/app", "-c", "x|y"}, "Qw9"},
 	} {
-		for name, copy := range storedCopies(c.words) {
+		for name, copy := range storedCopies(c.words, true) {
 			if strings.Contains(copy, c.tail) {
 				t.Errorf("%q: %s holds %q: %q", c.words, name, c.tail, copy)
 			}
@@ -81,6 +98,10 @@ func TestStoredCopiesNeverHoldAPassword(t *testing.T) {
 			return []string{"psql", u.String(), "-c", "x;y"}
 		},
 	}
+	skeletons := make([]map[string]string, len(forms)) // the copies for another password
+	for f, form := range forms {
+		skeletons[f] = storedCopies(form("\x01\x02"), true)
+	}
 	tried := 0
 	for n := 0; n < 3000; n++ {
 		b := make([]byte, 8+r.Intn(17))
@@ -94,8 +115,8 @@ func TestStoredCopiesNeverHoldAPassword(t *testing.T) {
 		tried++
 		for f, form := range forms {
 			words := form(pw)
-			skeleton := storedCopies(form("\x01\x02"))
-			for name, copy := range storedCopies(words) {
+			skeleton := skeletons[f]
+			for name, copy := range storedCopies(words, n%10 == 0) {
 				enc := url.UserPassword("", pw).String()
 				if run := leaks(pw, copy, skeleton[name]); run != "" {
 					t.Fatalf("form %d, password %q: %s holds %q: %q", f, pw, name, run, copy)
@@ -191,11 +212,11 @@ func TestExecStoresNoPartOfAPasswordWord(t *testing.T) {
 // komando's own flags after -- on a Windows target: the hint names the
 // forms and shows no -c line, which PowerShell would read wrongly.
 func TestWindowsFlagsHintShowsNoLine(t *testing.T) {
-	e := toErr(komandoFlagsAfterDash("exec win", []string{"Get-Item", "@admins", "--dry-run"}, true))
+	e := toErr(komandoFlagsAfterDash("exec win", []string{"Get-Item", "@admins", "--dry-run"}, []string{"Get-Item", "@admins", "--dry-run"}, true))
 	if e == nil || strings.Contains(e.Hint, "-c '") || !strings.Contains(e.Hint, "one quoted word after -- or with -c") {
 		t.Errorf("windows hint: %+v", e)
 	}
-	if e := toErr(komandoFlagsAfterDash("exec web1", []string{"apt-get", "upgrade", "--dry-run"}, false)); e == nil || !strings.Contains(e.Hint, "-c 'apt-get upgrade --dry-run'") {
+	if e := toErr(komandoFlagsAfterDash("exec web1", []string{"apt-get", "upgrade", "--dry-run"}, []string{"apt-get", "upgrade", "--dry-run"}, false)); e == nil || !strings.Contains(e.Hint, "-c 'apt-get upgrade --dry-run'") {
 		t.Errorf("sh hint: %+v", e)
 	}
 }

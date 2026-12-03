@@ -21,7 +21,7 @@ func shellCmd() *cobra.Command {
 			if len(args) > 1 {
 				// `ssh host command` runs a command in ssh; here that is exec
 				hint := "run a command with `komando host ssh exec " + args[0] + " -- " + argvLine(args[1:]) + "`"
-				if err := komandoFlagsAfterDash("host ssh exec "+args[0], args[1:], false); err != nil {
+				if err := komandoFlagsAfterDash("host ssh exec "+args[0], args[1:], args[1:], false); err != nil {
 					hint = toErr(err).Hint
 				}
 				return out.Errf(out.ExitUsage, "USAGE", hint, "komando host ssh shell opens an interactive shell and takes no command")

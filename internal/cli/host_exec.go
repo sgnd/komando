@@ -86,7 +86,11 @@ type execOpts struct {
 	stream    bool
 	failFast  bool
 	display   string // what output and the audit log show instead of a long generated script
-	recipe    string // snippet exec: the recipe's name, in the result and the audit log
+	// stored: the remote line as komando stores and sends it, built from
+	// the masked words (storedRemoteLine); "" for a line komando built,
+	// which is masked as a script (storedLine)
+	stored string
+	recipe string // snippet exec: the recipe's name, in the result and the audit log
 	// scriptFlags: exec --script's flags (--script FILE ...), so a timeout
 	// can name the exec that runs the same script
 	scriptFlags string
@@ -181,11 +185,11 @@ so nothing is left on the server. --arg values become $1, $2 ... .`,
 			if so.interpreter != "" || len(so.args) > 0 {
 				return out.Usage("--interpreter and --arg go with --script FILE")
 			}
-			command, exit, err := execCommand(cl, cmdStr, args)
+			command, stored, exit, err := execCommand(cl, cmdStr, args)
 			if err != nil {
 				return err
 			}
-			o.exitMap = exit
+			o.exitMap, o.stored = exit, stored
 			if strings.TrimSpace(command) == "" {
 				return out.Usage("no command given: komando host ssh exec TARGET -- COMMAND")
 			}
@@ -267,6 +271,31 @@ func fleetDryRun(cl *call, name string, hosts []*store.Host, req sshx.RunRequest
 	return nil
 }
 
+// storedCommand is the remote line as komando stores and sends it (the
+// audit log, a session's record, an AI agent's output): exec's, built
+// from its words (o.stored, storedRemoteLine); a generated script's
+// o.display; any other line komando runs (a snippet's, komando's own)
+// masked as a script (out.MaskScript). Never a mask over the line exec
+// sends.
+func (o execOpts) storedCommand(command string) string {
+	switch {
+	case o.display != "":
+		return o.display
+	case o.stored != "":
+		return o.stored
+	}
+	return out.MaskScript(command)
+}
+
+// sentLine is a remote line as an output shows it: line in a person's own
+// output, stored (storedCommand) in an AI agent's (Printer.Mask).
+func (cl *call) sentLine(line, stored string) string {
+	if cl.out.Mask {
+		return stored
+	}
+	return line
+}
+
 // withRecipe adds a snippet exec's recipe name to its audit record.
 func withRecipe(rec map[string]any, recipe string) map[string]any {
 	if recipe != "" {
@@ -288,13 +317,13 @@ func runFleet(cl *call, ctx context.Context, name, target, command string, stdin
 	if ctx, err = windowsRunCheck(ctx, name, hosts, o); err != nil {
 		return err
 	}
-	shown := command
+	shown, stored := command, o.storedCommand(command)
 	if o.display != "" {
 		shown = o.display
 	}
 	guardErr := Guard(cl, st, hosts, command, mutating)
 	if guardErr != nil && !cl.dryRun() {
-		audit(cl, st, name, hostNames(hosts), shown, false, withRecipe(map[string]any{"blocked": toErr(guardErr).Code}, o.recipe))
+		audit(cl, st, name, hostNames(hosts), stored, false, withRecipe(map[string]any{"blocked": toErr(guardErr).Code}, o.recipe))
 		return guardErr
 	}
 	env, err := parseEnvTo(cl, o.env, hosts)
@@ -305,10 +334,13 @@ func runFleet(cl *call, ctx context.Context, name, target, command string, stdin
 		Stdin: stdin, Timeout: cmdTimeout(cl, st), MaxOutput: maxOutput(cl, st), PTY: o.pty}
 
 	if cl.dryRun() {
+		if cl.out.Mask { // the plan an AI agent reads is built from the stored line
+			req.Command = stored
+		}
 		return fleetDryRun(cl, name, hosts, req, o, len(stdin), guardErr)
 	}
 
-	sess := sessionFor(st, name, hosts, o, shown)
+	sess := sessionFor(st, name, hosts, o, stored) // the record on the server is read back into output
 	var mu sync.Mutex
 	var failed bool
 	run := func(ctx context.Context, c *sshx.Client) (any, error) {
@@ -389,7 +421,7 @@ func runFleet(cl *call, ctx context.Context, name, target, command string, stdin
 		results = fanout(cl, ctx, st, hosts, run)
 	}
 
-	data := execData{Recipe: o.recipe, Command: shown, Results: make([]execHostResult, 0, len(results)), streamed: o.stream && cl.out.Format == "text"}
+	data := execData{Recipe: o.recipe, Command: cl.sentLine(shown, stored), Results: make([]execHostResult, 0, len(results)), streamed: o.stream && cl.out.Format == "text"}
 	worst := 0
 	var fails []hostFail
 	for _, r := range results {
@@ -405,7 +437,7 @@ func runFleet(cl *call, ctx context.Context, name, target, command string, stdin
 			}
 			// a lost connection keeps what the command printed before it broke
 			hr.RunResult, _ = r.Value.(*sshx.RunResult)
-			lostHint(hr.Error, sess, hr.Host, execLine(name, r.Host, command, stdin, o))
+			lostHint(hr.Error, sess, hr.Host, execLine(name, r.Host, cl.sentLine(command, stored), stdin, o))
 			worst = worse(worst, hr.Error.Exit)
 			fails = append(fails, hostFail{host: hr.Host, reason: failReason(0, hr.Error), err: hr.Error})
 		} else {
@@ -415,7 +447,7 @@ func runFleet(cl *call, ctx context.Context, name, target, command string, stdin
 			case hr.TimedOut:
 				line := ""
 				if sess == nil || sess.id == "" {
-					line = execLine(name, r.Host, command, stdin, o)
+					line = execLine(name, r.Host, cl.sentLine(command, stored), stdin, o)
 				}
 				hr.Error = execTimeoutErr(line, req.Timeout)
 				worst = worse(worst, out.ExitTimeout)
@@ -438,7 +470,7 @@ func runFleet(cl *call, ctx context.Context, name, target, command string, stdin
 		data.Results = append(data.Results, hr)
 	}
 	data.Summary.Total = len(results)
-	audit(cl, st, name, hostNames(hosts), shown, data.Summary.Failed == 0, sess.note(withRecipe(map[string]any{"exit_codes": exitCodes(data.Results), "sudo": req.Sudo}, o.recipe)))
+	audit(cl, st, name, hostNames(hosts), stored, data.Summary.Failed == 0, sess.note(withRecipe(map[string]any{"exit_codes": exitCodes(data.Results), "sudo": req.Sudo}, o.recipe)))
 	if o.stream && cl.out.Format != "text" {
 		cl.out.Event(map[string]any{"event": "done", "summary": data.Summary})
 	}
