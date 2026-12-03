@@ -232,12 +232,7 @@ risky verbs also need --allow-dangerous.`,
 			if err := guardKubectlRun(cl, st, t.conn, risk, verb, reason, args[1:]); err != nil {
 				return err
 			}
-			rec := out.StoreRun(append([]string{"kubectl"}, args[1:]...), out.RunArgv) // the record: the audit, a copy's plan
-			wouldRun := remoteLineShown(append([]string{"kubectl"}, args[1:]...), out.ArgvLine)
-			if cl.copiesMasked() {
-				wouldRun = rec.Through(cl.out.Stored).Text()
-			}
-			plan := map[string]any{"conn": t.conn.Name, "dry_run": true, "would_run": wouldRun}
+			rec, plan := kubectlRunPlan(cl, t.conn.Name, args[1:])
 			if cl.dryRun() && risk > driver.RiskRead && !serverDryRun(args[1:]) {
 				// the server cannot dry-run it: show it, run nothing
 				cl.out.Print("cluster.run", plan, nil)
@@ -494,6 +489,20 @@ func guardKubeImport(cl *call, name string, x *kube.Context) error {
 		return guardSafety(cl, "letting context "+name+" send the file "+f+" from this computer to its server as the login token")
 	}
 	return nil
+}
+
+// kubectlRunPlan is the record of kubectl with args (out.StoreRun, run
+// with no shell: the audit) and the plan a dry run prints: the record's
+// text in JSON and an AI agent's output, the words whole in a person's
+// text output.
+func kubectlRunPlan(cl *call, conn string, args []string) (out.StoredRun, map[string]any) {
+	words := append([]string{"kubectl"}, args...)
+	rec := out.StoreRun(words, out.RunArgv)
+	wouldRun := remoteLineShown(words, out.ArgvLine)
+	if cl.copiesMasked() {
+		wouldRun = rec.Through(cl.out.Stored).Text()
+	}
+	return rec, map[string]any{"conn": conn, "dry_run": true, "would_run": wouldRun}
 }
 
 // guardSwarmRun is the stop of a Swarm manager's raw command for a destructive docker command on
