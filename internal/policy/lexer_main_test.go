@@ -509,7 +509,8 @@ func lexView(lines [][]Token, bad string, withRead bool) string {
 var lexPieces = []string{"ls", "rm", "-rf", "/app/data", "EOF", "x", "a b", " ", " ", " ", "\t", "\n", ";", "&&", "||", "|", "&", "|&",
 	"(", ")", "{", "}", ">", ">>", "<", "2>&1", "&>", "<<", "<<-", "<<<", "'", "'", "\"", "\"", "\\", "#", "=", "X=1", "*", "?", "[a]",
 	"{a,b}", "~", "%", ",", "..", "\\\n", "\r", "é",
-	"$", "$x", "${x}", "${x:-y}", "$(", "$(id)", "`", "`id`", "$((1))", "$'a\\n'", "$\"a\"", "$@", "$1", "$?", "<(", ">("}
+	"$", "$x", "${x}", "${x:-y}", "$(", "$(id)", "`", "`id`", "$((1))", "$'a\\n'", "$\"a\"", "$@", "$1", "$?", "<(", ">(",
+	"\x00", "\x01", "\x1b", "\x7f", "\v", "\f", "<<\"$x\"EOF\n", "$xEOF\n", "<<$x\\EOF"}
 
 // lexExpands: the line holds text an expansion reader may read differently.
 var lexExpands = regexp.MustCompile("[$`]")
@@ -523,7 +524,11 @@ func TestLexerMatchesMain(t *testing.T) {
 	fails := 0
 	for n := 0; n < 20000 && fails < 10; n++ {
 		var line strings.Builder
-		for k := r.Intn(14) + 1; k > 0; k-- {
+		k := r.Intn(14) + 1
+		if n%50 == 0 {
+			k = 200 + r.Intn(400) // a long line
+		}
+		for ; k > 0; k-- {
 			line.WriteString(lexPieces[r.Intn(len(lexPieces))])
 		}
 		s := line.String()
