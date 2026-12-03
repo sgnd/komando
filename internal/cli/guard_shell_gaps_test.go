@@ -284,13 +284,12 @@ func TestGuardEnvSplitBehindAnyEnvOption(t *testing.T) {
 // that take a value: a wrapper both know has the same list in both.
 func TestGuardWrapperValuesAgreeWithPolicy(t *testing.T) {
 	names := slices.Collect(maps.Keys(wrapperValue))
-	for _, n := range []string{"env", "sudo", "doas", "time", "nohup", "exec", "command", "nice", "xargs", "timeout", "setsid",
-		"stdbuf", "chrt", "ionice", "taskset", "caffeinate", "busybox", "toybox", "unbuffer", "rtk"} {
+	for n := range wrapperValue {
 		if !isWrapper(n) {
-			t.Errorf("%s: not a wrapper of the guard", n)
+			t.Errorf("%s: options in the guard's table, but not a wrapper of the guard", n)
 		}
-		names = append(names, n)
 	}
+	names = append(names, slices.Collect(maps.Keys(wrapperNames))...)
 	for _, n := range slices.Compact(slices.Sorted(slices.Values(names))) {
 		p := policy.ValuedOptions(n)
 		if p == nil {

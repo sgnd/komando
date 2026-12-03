@@ -537,14 +537,14 @@ func loneCR(cmd string) bool {
 	return strings.Count(strings.TrimSuffix(cmd, "\r"), "\r") != strings.Count(cmd, "\r\n")
 }
 
-// ValuedOptions are the options of the wrapper name that take the next
-// word as a value, written as "-u" and "--unset"; nil for a program the
-// policy does not read as a wrapper.
 // WrapperOperands is how many plain words the wrapper name takes before
 // the command it runs (timeout 30 CMD), for the guard's test of its own
 // table.
 func WrapperOperands(name string) int { return wrappers[name].operands }
 
+// ValuedOptions are the options of the wrapper name that take the next
+// word as a value, written as "-u" and "--unset"; nil for a program the
+// policy does not read as a wrapper.
 func ValuedOptions(name string) map[string]bool {
 	w, ok := wrappers[name]
 	if !ok {
