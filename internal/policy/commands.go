@@ -223,23 +223,15 @@ func unwrap(args []string) (_ []string, container, whole bool) {
 // words left may be that program's arguments.
 func unwrapProgram(args []string) (_ []string, container, whole, dropped bool) {
 	for n := 0; ; n++ {
-		if !dropped {
-			for len(args) > 0 && isAssignment(args[0]) {
-				args = args[1:]
-			}
-		}
-		var inner []string
-		var inContainer, wrapped bool
-		switch {
-		case len(args) > 1 && expansionOnly(args[0]):
-			// $(true) rm, $X of=/dev/sda: the word after an empty one runs,
-			// and is no variable setting (bash read those before it)
-			inner, wrapped = args[1:], true
-		case dropped && len(args) > 0 && isAssignment(args[0]):
+		if dropped && len(args) > 0 && isAssignment(args[0]) {
+			// $X of=/dev/sda: the word after an empty one runs, and is no
+			// variable setting (bash read those before it)
 			return args, container, true, dropped
-		default:
-			inner, inContainer, wrapped = unwrapOne(args)
 		}
+		for len(args) > 0 && isAssignment(args[0]) {
+			args = args[1:]
+		}
+		inner, inContainer, wrapped := unwrapOne(args)
 		if !wrapped {
 			return inner, container, true, dropped
 		}

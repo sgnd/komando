@@ -73,6 +73,76 @@ func destructiveArgs(args []string) bool {
 // blockDevice is a disk or a partition of one.
 var blockDevice = regexp.MustCompile(`^/dev/(sd|nvme|vd|xvd|hd|mmcblk|disk)[a-z0-9]*$`)
 
+// startKeeps are the words after which a command's first word still
+// comes: the shell's keywords and the wrappers in cmdStart.
+var startKeeps = map[string]bool{"!": true, "{": true, "if": true, "then": true, "else": true, "elif": true, "while": true,
+	"until": true, "do": true, "time": true, "sudo": true, "doas": true, "nohup": true, "exec": true, "env": true, "nice": true,
+	"setsid": true, "xargs": true, "command": true}
+
+// redirectOps are the operators whose next word is a file or a delimiter.
+var redirectOps = map[string]bool{">": true, ">>": true, "<": true, "<<": true, "<<-": true, "<<<": true, ">&": true, "<&": true,
+	"&>": true, "&>>": true, ">|": true, "<>": true}
+
+// emptyReading is cmd as the shell runs it when every expansion in it is
+// empty, read back from its words: each word made only of expansions is
+// gone, and a command's first word loses the expansions glued to it
+// ($(true)rm is rm). Words are joined by a blank, and an operator stands
+// against its neighbours (:(){ :|:& };:, cd /&&rm). The text rules read it
+// as they read cmd, so a rule over several commands (a pipe into a shell,
+// cd / && rm, a decoded file run later) sees them too. "" when cmd has
+// nothing to take out or cannot be read.
+func emptyReading(cmd string) string {
+	if !strings.ContainsAny(cmd, "$`") {
+		return ""
+	}
+	lines, bad := Lex(cmd)
+	if bad != "" {
+		return ""
+	}
+	var b strings.Builder
+	changed, glue := false, true
+	add := func(w string, op bool) {
+		if !glue && !op {
+			b.WriteByte(' ')
+		}
+		b.WriteString(w)
+		glue = op
+	}
+	for _, line := range lines {
+		add(";", true)
+		start, target := true, false
+		for _, t := range line {
+			switch {
+			case t.Op && redirectOps[t.Text]:
+				b.WriteString(" " + t.Fd + t.Text + " ")
+				target, glue = true, true
+				continue
+			case t.Op:
+				add(t.Text, true)
+				start = t.Text != ")"
+				continue
+			case target:
+				target = false
+				add(t.Text, false)
+				continue
+			case expansionOnly(t.Text):
+				changed = true
+				continue
+			case start && withoutExpansions(t.Text) != "":
+				changed = true
+				add(withoutExpansions(t.Text), false)
+			default:
+				add(t.Text, false)
+			}
+			start = startKeeps[t.Text]
+		}
+	}
+	if !changed {
+		return ""
+	}
+	return strings.TrimPrefix(b.String(), ";")
+}
+
 // expandedLines are the commands of cmds that the readers found after an
 // expansion (taken off, or taken out of the program word), each as the
 // line that would run: the text rules judge them too.

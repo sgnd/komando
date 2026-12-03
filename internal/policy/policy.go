@@ -97,12 +97,20 @@ func Check(cmd string, extra []string) (hits []Rule) {
 	norm, plain, ps := Normalize(cmd), Plain(cmd), psPlain(Normalize(cmd))
 	cmds, whole := simpleCommands(cmd)
 	psCmds, psWhole := simpleCommands(psPlain(cmd))
-	expanded := append(expandedLines(cmds), expandedLines(psCmds)...) // a command after an expansion, as it would run
+	// a command after an expansion, as it would run: each one the readers
+	// found (in handed text too), and the line with its expansions empty
+	expanded := append(expandedLines(cmds), expandedLines(psCmds)...)
+	var empty []string
+	if e := emptyReading(cmd); e != "" {
+		empty = []string{Normalize(e), Plain(e)}
+		expanded = append(expanded, empty...)
+		expanded = append(expanded, psPlain(Normalize(e)))
+	}
 	match := func(re *regexp.Regexp) bool {
 		return re.MatchString(norm) || re.MatchString(plain) || re.MatchString(ps) || slices.ContainsFunc(expanded, re.MatchString)
 	}
 	for _, r := range compiled {
-		if r.re != nil && match(r.re) || r.fn != nil && (r.fn(norm) || r.fn(plain) || slices.ContainsFunc(expanded, r.fn)) || r.argv != nil && (slices.ContainsFunc(cmds, r.argv) || slices.ContainsFunc(psCmds, r.argv)) {
+		if r.re != nil && match(r.re) || r.fn != nil && (r.fn(norm) || r.fn(plain) || slices.ContainsFunc(empty, r.fn)) || r.argv != nil && (slices.ContainsFunc(cmds, r.argv) || slices.ContainsFunc(psCmds, r.argv)) {
 			hits = append(hits, r)
 		}
 	}

