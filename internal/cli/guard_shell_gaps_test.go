@@ -294,7 +294,13 @@ func TestGuardWrapperValuesAgreeWithPolicy(t *testing.T) {
 	for _, n := range slices.Compact(slices.Sorted(slices.Values(names))) {
 		p := policy.ValuedOptions(n)
 		if p == nil {
+			if n != "command" { // the policy reads command in unwrapOne, with its -v lookup
+				t.Errorf("%s: a wrapper of the guard, not of the policy", n)
+			}
 			continue
+		}
+		if g, p := wrapperPositional[n], policy.WrapperOperands(n); g != p {
+			t.Errorf("%s: %d plain words before the command for the guard, %d for the policy", n, g, p)
 		}
 		g := wrapperValue[n]
 		for o := range g {

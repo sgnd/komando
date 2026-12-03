@@ -194,23 +194,29 @@ type wrapper struct {
 }
 
 var wrappers = map[string]wrapper{
-	"sudo":     {valued: "ugpCDhrtUTR", long: []string{"--user", "--group", "--prompt", "--close-from", "--chdir", "--host", "--role", "--type", "--other-user", "--command-timeout", "--chroot"}},
-	"doas":     {valued: "uCa"},
-	"env":      {valued: "uCSaPLU", long: []string{"--unset", "--chdir", "--split-string", "--argv0"}},
-	"nice":     {valued: "n", long: []string{"--adjustment"}},
-	"ionice":   {valued: "cnpPu", long: []string{"--class", "--classdata", "--pid", "--pgid", "--uid"}},
-	"timeout":  {valued: "sk", long: []string{"--signal", "--kill-after"}, operands: 1},
-	"stdbuf":   {valued: "ioe", long: []string{"--input", "--output", "--error"}},
-	"xargs":    {valued: "IELnPsdaRJS", long: []string{"--arg-file", "--delimiter", "--max-args", "--max-procs", "--max-chars", "--process-slot-var"}},
-	"chroot":   {long: []string{"--userspec", "--groups"}, operands: 1},
-	"flock":    {valued: "wE", long: []string{"--timeout", "--wait", "--conflict-exit-code"}, operands: 1},
-	"nohup":    {},
-	"setsid":   {},
-	"time":     {valued: "fo", long: []string{"--format", "--output"}},
-	"exec":     {valued: "a"},
-	"builtin":  {},
-	"unbuffer": {},
-	"then":     {}, "do": {}, "else": {}, "elif": {}, "if": {}, "while": {}, "until": {}, "!": {}, "{": {},
+	"sudo":       {valued: "ugpCDhrtUTR", long: []string{"--user", "--group", "--prompt", "--close-from", "--chdir", "--host", "--role", "--type", "--other-user", "--command-timeout", "--chroot"}},
+	"doas":       {valued: "uCa"},
+	"env":        {valued: "uCSaPLU", long: []string{"--unset", "--chdir", "--split-string", "--argv0"}},
+	"nice":       {valued: "n", long: []string{"--adjustment"}},
+	"ionice":     {valued: "cnpPu", long: []string{"--class", "--classdata", "--pid", "--pgid", "--uid"}},
+	"timeout":    {valued: "sk", long: []string{"--signal", "--kill-after"}, operands: 1},
+	"stdbuf":     {valued: "ioe", long: []string{"--input", "--output", "--error"}},
+	"xargs":      {valued: "IELnPsdaRJS", long: []string{"--arg-file", "--delimiter", "--max-args", "--max-procs", "--max-chars", "--process-slot-var"}},
+	"chroot":     {long: []string{"--userspec", "--groups"}, operands: 1},
+	"flock":      {valued: "wE", long: []string{"--timeout", "--wait", "--conflict-exit-code"}, operands: 1},
+	"nohup":      {},
+	"setsid":     {},
+	"time":       {valued: "fo", long: []string{"--format", "--output"}},
+	"exec":       {valued: "a"},
+	"builtin":    {},
+	"unbuffer":   {},
+	"chrt":       {valued: "TPD", long: []string{"--sched-runtime", "--sched-period", "--sched-deadline"}, operands: 1},
+	"taskset":    {operands: 1},
+	"caffeinate": {valued: "tw"},
+	"busybox":    {},
+	"toybox":     {},
+	"rtk":        {},
+	"then":       {}, "do": {}, "else": {}, "elif": {}, "if": {}, "while": {}, "until": {}, "!": {}, "{": {},
 }
 
 // xargsInput stands for the words xargs adds from its input.
@@ -495,6 +501,11 @@ func loneCR(cmd string) bool {
 // ValuedOptions are the options of the wrapper name that take the next
 // word as a value, written as "-u" and "--unset"; nil for a program the
 // policy does not read as a wrapper.
+// WrapperOperands is how many plain words the wrapper name takes before
+// the command it runs (timeout 30 CMD), for the guard's test of its own
+// table.
+func WrapperOperands(name string) int { return wrappers[name].operands }
+
 func ValuedOptions(name string) map[string]bool {
 	w, ok := wrappers[name]
 	if !ok {
