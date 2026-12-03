@@ -95,9 +95,12 @@ recording against them; they move when servers support a hybrid.
 `komando test` shows what was used: `key_exchange` in the `detail` of a
 server, database, cache, queue or registry (and in the facts of a server)
 names the SSH key exchange or the TLS group the server chose, as komando's
-SSH and TLS libraries finished the handshake, and for Postgres as the
-connection it kept: a TLS attempt that is refused, followed by a login
-without TLS, counts as no TLS. A conn whose login or data goes without TLS
+SSH and TLS libraries finished the handshake. Every connection of the
+check counts: a Postgres attempt without TLS (after a refused TLS attempt,
+with `sslmode=allow`, or to one of several hosts) makes the answer no TLS,
+even when a later attempt over TLS is the one kept, and for MySQL komando
+counts the connections against the TLS handshakes rather than ask the
+server, whose answer would come over the very connection in question. A conn whose login or data goes without TLS
 says so (`protocol` `none`), whatever else the check saw. When a check
 makes several connections (a registry's token service, the nodes of a
 Redis Cluster), the weakest one is shown, with the `server` it went to: a
