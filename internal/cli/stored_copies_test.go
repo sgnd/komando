@@ -30,11 +30,11 @@ func everyCopy(words, env []string, windows, question bool) map[string]string {
 	audit := rec.Through(stored.Stored)
 	argv := out.StoreRun(words, out.RunArgv).Through(stored.Stored)
 	c := map[string]string{
-		"audit remote, syslog, session records": audit.Text(),
-		"audit remote_commands":                 strings.Join(audit.Names(), " "),
-		"audit remote_sha256":                   audit.SHA256(),
-		"JSON result, agent":                    agent.Redact(rec.Through(agent.Stored).Text()),
-		"JSON result commands":                  strings.Join(rec.Through(agent.Stored).Names(), " "),
+		"audit remote, syslog, session records":        audit.Text(),
+		"audit remote_commands":                        strings.Join(audit.Names(), " "),
+		"audit remote_sha256":                          audit.SHA256(),
+		"JSON result, agent":                           agent.Redact(rec.Through(agent.Stored).Text()),
+		"JSON result commands":                         strings.Join(rec.Through(agent.Stored).Names(), " "),
 		"no shell (cluster exec, run, credential run)": argv.Text() + " " + strings.Join(argv.Names(), " "),
 		"note": wordsNote(words, windows),
 	}

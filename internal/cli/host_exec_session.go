@@ -113,8 +113,8 @@ type sessionRun struct {
 	opts     sessionOpts
 	st       *store.State  // for the audit entry of the start
 	rec      out.StoredRun // the record of the command (the start's audit, the records on the server and here)
-	id       string // empty: no session (none could be made, or the start failed)
-	nextFrom *int64 // where an --attach reads on, while the run goes on
+	id       string        // empty: no session (none could be made, or the start failed)
+	nextFrom *int64        // where an --attach reads on, while the run goes on
 }
 
 // sessionFor is exec's session for this run, or nil: the run is a plain
