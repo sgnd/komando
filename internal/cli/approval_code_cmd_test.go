@@ -122,8 +122,13 @@ func TestApprovalCodeOn(t *testing.T) {
 	if _, err := vault.Get(approvalSecret); err != vault.ErrNotFound || approvalCodeOn(t) {
 		t.Fatalf("a wrong code changed something: %v", err)
 	}
-	var code string
-	asPerson(t, func(screen string) string { code = codeFor(t, screen); return code }, func() {
+	var code, shown string
+	asPerson(t, func(screen string) string {
+		_, after, _ := strings.Cut(screen, "secret key: ")
+		shown, _, _ = strings.Cut(after, "\n")
+		code = codeFor(t, screen)
+		return code
+	}, func() {
 		if d := mustRun(t, "config", "approval-code"); d["approval_code"] != "on" {
 			t.Errorf("on: %v", d)
 		}
@@ -135,9 +140,13 @@ func TestApprovalCodeOn(t *testing.T) {
 	if !codeOK(s, code, time.Now()) {
 		t.Error("the stored secret is not the one shown")
 	}
-	// a symmetric key and every secret that guards one has 256 bits
-	if len(s) != 32 {
-		t.Errorf("the secret has %d bits, want 256", len(s)*8)
+	// a symmetric key has 256 bits at least, and its base32 text a whole
+	// number of 8-character groups (no padding an app could refuse)
+	if len(s)*8 < 256 || len(s)%5 != 0 {
+		t.Errorf("the secret has %d bits, want 256 or more in whole base32 groups", len(s)*8)
+	}
+	if b32 := strings.ReplaceAll(shown, " ", ""); len(b32)%8 != 0 || strings.Contains(b32, "=") {
+		t.Errorf("the secret on screen is %d characters, want a multiple of 8 without padding", len(b32))
 	}
 }
 

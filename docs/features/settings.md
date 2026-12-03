@@ -110,6 +110,12 @@ code it took; the same code, or an older one, does not allow a second
 window, even within the same 30 seconds. Wait for the next code your app
 shows. The code you type while turning it on counts as used too.
 
+The secret is 280 random bits, shown as 56 base32 characters (a multiple
+of 8, without padding) and as an `otpauth://` link. The komando project
+has not tried it in any authenticator app. If your app refuses it, or the
+code it shows does not match, komando says `CODE_WRONG` and changes
+nothing; tell us which app it was.
+
 Only a person at a terminal can turn it on: the secret is shown once,
 there. Turning it off is a yes like any other safety change, so for an AI
 agent it needs the window and the code too. `komando config show` says
