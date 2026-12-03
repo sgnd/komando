@@ -239,6 +239,13 @@ myorg/api:1.4.2
 A tag or repository that is not there is "not found" (exit 3), and the
 message says what is there: `mirror/busybox:latest not found; tags: stable`.
 
+A registry over https that serves its layers from storage over plain http
+(registry:2 with an http MinIO) is not followed there: komando does not
+leave https once a request is on it. `image show` still prints what the
+manifest says, with a warning that the build date, labels and platforms
+are missing and why; `image copy` stops with `REGISTRY_STORAGE_DENIED`.
+Serve that storage over https.
+
 `list` shows at most 1000 entries (`--limit` changes it). A cut list has
 `"truncated": true` in JSON and the line `(the first 1000 tags in shop/api;
 there are more: raise -n)` at a terminal.
