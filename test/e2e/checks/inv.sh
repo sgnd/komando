@@ -74,6 +74,25 @@ check "public key given to key add" KEY_INVALID "$($K credential key add t-e2ein
 check "key list text is a table" True "$($K credential key list -o text | head -1 | grep -q '^NAME *TYPE *FINGERPRINT *USED BY' && echo True || echo False)"
 q $K credential key remove t-e2einvk --delete-file --allow-dangerous
 
+# a key given as its text: made here, piped in, kept sealed; with the file
+# gone, it is installed on direct and logs in. An agent's pipe and a key on
+# the command line are refused, and the key's text shows nowhere.
+ssh-keygen -q -t ed25519 -N '' -C t-e2einvt -f "$TMP/t-e2einvt"
+BODY=$(sed -n 2p "$TMP/t-e2einvt")
+check "an agent's piped key is refused" NEEDS_PERSON "$(A credential key add t-e2einvt <"$TMP/t-e2einvt" | code)"
+check "a key on the command line is refused" SECRET_IN_ARGS "$($K credential key add t-e2einvt "$(cat "$TMP/t-e2einvt")" | code)"
+O=$($K credential key add t-e2einvt <"$TMP/t-e2einvt")
+check "a piped key is kept sealed" "True sealed:" "$(printf '%s' "$O" | jget 'str(d["data"]["managed"]) + " " + d["data"]["path"][:7]')"
+check "its answer holds no key text" 0 "$(printf '%s' "$O" | grep -cF -- "$BODY")"
+rm -f "$TMP/t-e2einvt" "$TMP/t-e2einvt.pub"
+q $K credential key install t-e2einvt direct
+q $K host ssh add t-e2einvt "agent@127.0.0.1" --port "$E2E_SSH_DIRECT" --key t-e2einvt
+check "a pasted key logs in" agent "$($K host ssh exec t-e2einvt --read-only -- whoami | jget 'd["data"]["results"][0]["stdout"].strip()')"
+check "the audit log holds no key text" 0 "$($K audit list -n 0 | grep -cF -- "$BODY")"
+q $K host ssh remove t-e2einvt
+q $K credential key uninstall t-e2einvt direct
+q $K credential key remove t-e2einvt --delete-file --allow-dangerous
+
 # secrets
 check "secret get shows no length" False "$($K credential password show agent-pass | jget '"length" in d["data"]')"
 # a server logs in with one credential: target moved to a key at the key deploy
