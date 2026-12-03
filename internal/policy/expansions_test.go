@@ -182,6 +182,22 @@ func TestProgramFromAnExpansion(t *testing.T) {
 		`logger "msg; rm -rf /var/lib" $USER`,
 		`printf '%s\n' 'a && reboot' "$X"`,
 		"git commit -m 'fix: reboot loop' $ARGS",
+		// toolchain options that hold r and f but are no rm options
+		"$GO test -race -failfast ./...",
+		`$GO build -trimpath -ldflags "-s -w" -o bin/app ./cmd/app`,
+		"$TERRAFORM init -reconfigure",
+		"$JAVA -Dspring.profiles.active=prod -jar app.jar",
+		"$CC -Wall -Werror -fPIC -c x.c",
+		"$null = Set-Service -Name x -StartupType Disabled -Confirm:$false",
+		"$PYTHON -m pip install -r requirements.txt --force-reinstall",
+		"$GIT clean -fdx",
+		"$TAR -xf release.tar -C /opt/app",
+		"$DD if=/dev/zero of=/tmp/swap bs=1M count=1024",
+		"$KUBECTL delete pod web-0 --force --grace-period=0",
+		"$(which chmod) -R 755 /var/www",
+		"${SUDO:+sudo} apt-get install -y nginx",
+		"$PHP artisan migrate --force",
+		"$HELM upgrade --install web ./chart -f values.yaml --atomic",
 	} {
 		if got := Check(line, nil); len(got) > 0 {
 			t.Errorf("%q: no rule expected, got %v", line, ruleIDs(got))

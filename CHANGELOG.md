@@ -13,7 +13,7 @@ its highlights; the sections below them give the details. Versions follow
 
 ### Security
 
-- **The policy reads a command that starts with an expansion.** Every rule judges such a command as the shell runs it, in the text rules and in the reading of the program word alike, and the agent guard on this computer reads it the same way. A program that comes whole from a variable or a command output, with the arguments of a destructive call after it (recursive and forced, `--no-preserve-root`, a disk), is stopped by the new rule `unknown-program`, which keeps the others working like `check-failed`: switching it off takes its name, typed by a person. The approval window shows such a line as it was typed.
+- **The policy reads a command that starts with an expansion.** Every rule judges such a command as the shell runs it, in the text rules and in the reading of the program word alike, and the agent guard on this computer reads it the same way. A program that comes whole from a variable or a command output, with the arguments of a destructive call after it (recursive and forced, `--no-preserve-root`, a disk), is stopped by the new rule `unknown-program`. The approval window shows such a line as it was typed.
 
 ## [0.21.0] - 2026-12-03
 

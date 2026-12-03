@@ -50,8 +50,11 @@ var unknownProgram = Rule{ID: "unknown-program", Reason: "runs a program komando
 // destructiveArgs says that args, the words after a program komando cannot
 // know, are those of a destructive call: recursive and forced (-rf, -r
 // with -f, --recursive with --force), --no-preserve-root, a block device
-// as an operand, or of= to one. Kept narrow, so an ordinary line that
-// starts with $EDITOR or $(which python3) does not stop.
+// as an operand, or of= to one. A short group counts only when it is made
+// of rm's own letters (rmGroup), so a toolchain's long single-dash option
+// (-race, -reconfigure, -Dspring.profiles=x, -fPIC) does not. Kept narrow,
+// so an ordinary line that starts with $EDITOR or $(which python3) does
+// not stop.
 func destructiveArgs(args []string) bool {
 	recursive, force := false, false
 	for _, a := range args {
@@ -62,13 +65,16 @@ func destructiveArgs(args []string) bool {
 			recursive = true
 		case a == "--force":
 			force = true
-		case len(a) > 1 && a[0] == '-' && a[1] != '-':
-			recursive = recursive || strings.ContainsAny(a[1:], "rR")
-			force = force || strings.Contains(a[1:], "f")
+		case rmGroup.MatchString(a):
+			recursive = recursive || strings.ContainsAny(a, "rR")
+			force = force || strings.Contains(a, "f")
 		}
 	}
 	return recursive && force
 }
+
+// rmGroup is a group of rm's short options: -r, -R, -f, -v, -d, -i, -I.
+var rmGroup = regexp.MustCompile(`^-[rRfvdiI]+$`)
 
 // blockDevice is a disk or a partition of one.
 var blockDevice = regexp.MustCompile(`^/dev/(sd|nvme|vd|xvd|hd|mmcblk|disk)[a-z0-9]*$`)
