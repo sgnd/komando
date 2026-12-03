@@ -224,7 +224,7 @@ func keyAddCmd() *cobra.Command {
 			if errors.As(err, &pme) && passRef != "" {
 				pass, perr := vault.Resolve(passRef)
 				if perr != nil {
-					return out.Errf(out.ExitNotFound, "SECRET_UNRESOLVED", "store it with `komando credential password add NAME` or fix --passphrase-credential", "passphrase reference %s: %v", passRef, perr)
+					return passphraseUnresolved(passRef, perr)
 				}
 				if signer, err = ssh.ParsePrivateKeyWithPassphrase(b, []byte(pass)); err != nil {
 					return out.Errf(out.ExitUsage, "KEY_INVALID", "check that "+passRef+" holds this key's passphrase", "cannot open %s: %v", p, err)
@@ -279,6 +279,11 @@ func keyAddCmd() *cobra.Command {
 	c.Flags().StringVar(&passRef, "passphrase-ref", "", "passphrase reference for encrypted keys: credential:NAME")
 	c.Flags().StringVar(&cert, "cert", "", "an OpenSSH user certificate for the key (default: FILE-cert.pub next to it, if there)")
 	return c
+}
+
+// passphraseUnresolved: the passphrase credential of a key cannot be read.
+func passphraseUnresolved(ref string, err error) error {
+	return out.Errf(out.ExitNotFound, "SECRET_UNRESOLVED", "store it with `komando credential password add NAME` or fix --passphrase-credential", "passphrase reference %s: %v", ref, err)
 }
 
 // keyCert checks the user certificate key add or key edit names (cert) and
