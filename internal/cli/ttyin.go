@@ -61,3 +61,26 @@ func readAnswer(cl *call, label string, hidden bool) (string, error) {
 	noteAsk(cl, "terminal question")
 	return kitterm.ReadAnswer(cl.stdin, cl.out.Err, &cl.interrupted, label, hidden)
 }
+
+// readKeyText asks a person at the terminal to paste a private key, nothing
+// shown, until its END line (term.ReadKeyText has the rules). What was
+// typed before the question is thrown away, as readHidden does. Esc,
+// Ctrl-D on nothing and a key over 32 KiB store nothing.
+func readKeyText(cl *call, label string) (string, error) {
+	fd := int(os.Stdin.Fd())
+	if !cl.interrupted && kitterm.DropEarlyInput(fd) {
+		fmt.Fprintln(cl.out.Err, "Note: what was typed before this question showed was not used.")
+	}
+	noteAsk(cl, "terminal question")
+	s, err := kitterm.ReadKeyText(cl.out.Err, &cl.interrupted, label)
+	switch {
+	case errors.Is(err, kitterm.ErrKeyEsc):
+		return "", escapedHidden()
+	case errors.Is(err, kitterm.ErrKeyEmpty):
+		return "", (&out.Error{Code: "CANCELLED", Message: "stopped by Ctrl-D at the hidden question; nothing was stored", Exit: out.ExitError,
+			Hint: "run it again when you have the key"}).Cancel("Cancelled. Nothing was stored.")
+	case errors.Is(err, kitterm.ErrKeyTooLong):
+		return "", out.Usage("nothing was stored: the key is more than 32 KiB, the most komando reads for one")
+	}
+	return s, err
+}

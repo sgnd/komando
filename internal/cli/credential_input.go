@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"slices"
 	"strings"
 
 	"github.com/spf13/cobra"
@@ -66,6 +67,9 @@ var secretValueLeaves = map[string]bool{"credential.password.add": true, "creden
 // person learns why: it would stay in shell history and in ps. The hint
 // says NAME: the value may be the argument given first.
 func secretValueInArgs(id string, args []string) error {
+	if id == "credential.key.add" && slices.ContainsFunc(args, holdsKeyText) {
+		return keyTextInArgs()
+	}
 	if !secretValueLeaves[id] || len(args) < 2 {
 		return nil
 	}
@@ -83,4 +87,28 @@ func hideBeforeStart(cl *call, cmd *cobra.Command) {
 	}
 	cl.out.SetSecrets(vaultValues)
 	cl.out.Mask = cl.io.Caller().IsAgent()
+}
+
+// holdsKeyText: a word of a command line that is a private key's text, or
+// the start of it, split into words by the shell.
+func holdsKeyText(w string) bool {
+	return strings.Contains(w, "-----BEGIN") || strings.Contains(w, "PRIVATE KEY")
+}
+
+// keyTextInArgs refuses a private key's text on the command line, without
+// repeating it: it would be saved in shell history, and seen in ps.
+func keyTextInArgs() error {
+	return out.Errf(out.ExitUsage, "SECRET_IN_ARGS",
+		"clear it from your shell history, then run `komando credential key add NAME` and paste the key at the question, or pipe it in: `komando credential key add NAME < FILE`",
+		"refusing a private key on the command line: it would be saved in shell history")
+}
+
+// keyTextFlagError is the flag error of every command: a private key on the
+// command line starts with dashes, so the flag parser takes it for a flag
+// and its error would repeat the key.
+func keyTextFlagError(_ *cobra.Command, err error) error {
+	if holdsKeyText(err.Error()) {
+		return keyTextInArgs()
+	}
+	return err
 }

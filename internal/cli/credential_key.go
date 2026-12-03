@@ -186,29 +186,27 @@ func isPublicKey(b []byte) bool {
 	return err == nil
 }
 
-const keyAddLong = `Adds a private key file you already have to komando's key list; the file stays
-where it is. For a key with a passphrase, save the passphrase as a password
-credential and pass --passphrase-credential NAME.
-
-An OpenSSH user certificate next to the key (FILE-cert.pub) is used at
-login, as ssh does; --cert names one kept somewhere else.`
-
 func keyAddCmd() *cobra.Command {
 	var passRef, cert string
 	c := &cobra.Command{
-		Use:   "add NAME FILE",
-		Short: "Add a private key file you already have (komando keeps its path)",
+		Use:   "add NAME [FILE]",
+		Short: "Add a private key you already have: its file, or its text",
 		Long:  keyAddLong,
 		Example: `  komando credential key add personal ~/.ssh/id_ed25519
   komando credential key add corp ~/.ssh/id_corp --cert ~/.ssh/corp-ca/id_corp-cert.pub
-  komando credential password add id-pass && komando credential key add work ~/.ssh/id_work --passphrase-credential id-pass`,
-		Args: cobra.ExactArgs(2),
+  komando credential password add id-pass && komando credential key add work ~/.ssh/id_work --passphrase-credential id-pass
+  komando credential key add deploy      # paste the key at the hidden question
+  komando credential key add deploy < deploy.key`,
+		Args: cobra.RangeArgs(1, 2),
 		RunE: inCall(func(cl *call, cmd *cobra.Command, args []string) error {
 			if err := inventory.ValidName("key", args[0]); err != nil {
 				return err
 			}
 			if err := checkPassphraseRef(passRef); err != nil {
 				return err
+			}
+			if len(args) == 1 { // the key itself, kept in the sealed store
+				return keyAddText(cl, args[0], passRef, cert)
 			}
 			p, _ := filepath.Abs(inventory.ExpandHome(args[1]))
 			b, err := os.ReadFile(p)
@@ -266,11 +264,7 @@ func keyAddCmd() *cobra.Command {
 				if _, ok := s.Keys[k.Name]; ok {
 					return keyExists(k.Name)
 				}
-				for _, o := range s.Keys {
-					if k.Fingerprint != "" && o.Fingerprint == k.Fingerprint {
-						res.Warnings = append(res.Warnings, "this is the same key as "+o.Name+": servers can use that one (`komando host ssh edit TARGET --key "+o.Name+"`); `komando credential key remove "+k.Name+"` removes this second name")
-					}
-				}
+				res.Warnings = append(res.Warnings, sameKeyWarnings(s, k)...)
 				s.Keys[k.Name] = k
 				return nil
 			})
