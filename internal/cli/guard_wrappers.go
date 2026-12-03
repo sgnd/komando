@@ -361,9 +361,13 @@ func checkValuePrograms(cl *call, seg string, vars, child lineVars, home, cwd st
 		runs[0].bases = []string{name} // "$(command -v python3)": python3's own words
 	}
 	progs, known := vars.expand(cl, prog, home, cwd)
+	seps, _ := vars.separators()
 	if _, aliased := vars[aliasVar]; known && !aliased {
-		seps, _ := vars.separators()
 		runs = valueRuns(progs, words[first-1:], globs[first-1:], bare[first-1:], bare[first-1], seps)
+	} else if !known {
+		// a value the guard cannot know may be empty ($UNSET, ${x:-}, $@):
+		// the shell then runs the word after it as the program
+		runs = append(runs, valueRuns([]string{""}, words[first-1:], globs[first-1:], bare[first-1:], true, seps)...)
 	}
 	after, set := cwd, false
 	for _, r := range runs {
