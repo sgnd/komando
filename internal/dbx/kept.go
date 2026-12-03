@@ -36,7 +36,8 @@ func KeptKeyExchange(ctx context.Context, conn *sql.Conn, rawURL string, t drive
 				k = postquantum.NoTLS(t.Address)
 				return nil
 			}
-			k = postquantum.FromTLS(tc.ConnectionState(), postgresChecked(rawURL, t))
+			// an earlier attempt without TLS (markPlainAttempts) wins
+			k = postquantum.Kept(ctx, postquantum.FromTLS(tc.ConnectionState(), postgresChecked(rawURL, t)))
 			return nil
 		})
 		return k, ok, err

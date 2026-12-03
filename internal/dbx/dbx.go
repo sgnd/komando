@@ -30,6 +30,7 @@ import (
 
 	"github.com/sgnd/komando/internal/driver"
 	"github.com/sgnd/komando/internal/out"
+	"github.com/sgnd/komando/internal/postquantum"
 )
 
 // The MySQL driver logs a dropped connection to stderr itself ("[mysql]
@@ -64,6 +65,7 @@ func Open(ctx context.Context, rawURL string, t driver.Target, password string, 
 		if password != "" {
 			cfg.Password = password
 		}
+		markPlainAttempts(ctx, cfg, t.Address)
 		if dial != nil {
 			cfg.DialFunc = pgconn.DialFunc(dial)
 			// the host name belongs to the remote network: let the SSH host resolve it
@@ -691,6 +693,23 @@ func queryErr(kind string, ctx context.Context, err error) error {
 		return writeRequired("statement")
 	}
 	return out.Errf(out.ExitRemote, "DB_ERROR", "fix the SQL; read the table's columns from the catalog with `komando database KIND query NAME`", "%s", msg)
+}
+
+// markPlainAttempts, under `komando test` only, reports every connection
+// attempt that goes on without TLS (sslmode=prefer after a refusal, allow,
+// several hosts): it may carry the password in clear even when a later
+// attempt over TLS is the one kept. The connection passes on unchanged,
+// so KeptKeyExchange still sees pgx's own *tls.Conn.
+func markPlainAttempts(ctx context.Context, cfg *pgx.ConnConfig, addr string) {
+	if !postquantum.Collecting(ctx) {
+		return
+	}
+	cfg.AfterNetConnect = func(_ context.Context, _ *pgconn.Config, c net.Conn) (net.Conn, error) {
+		if _, isTLS := c.(*tls.Conn); !isTLS {
+			postquantum.MarkNoTLS(ctx, addr)
+		}
+		return c, nil
+	}
 }
 
 // pinCA makes every TLS attempt check the server's certificate against

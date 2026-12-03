@@ -140,6 +140,22 @@ func WithSeen(ctx context.Context) (context.Context, *Seen) {
 	return context.WithValue(ctx, seenKey{}, s), s
 }
 
+// MarkNoTLS records, in the Seen of ctx, a connection to server that went
+// on without TLS. It wins over every other key exchange of the call.
+func MarkNoTLS(ctx context.Context, server string) {
+	seenOf(ctx).Add(NoTLS(server))
+}
+
+// Kept is k, the key exchange of the connection a call kept, unless the
+// call's Seen holds a connection without TLS (MarkNoTLS): then that one,
+// since the login may have crossed it in clear.
+func Kept(ctx context.Context, k *KeyExchange) *KeyExchange {
+	if s := seenOf(ctx).Get(); s != nil && s.Protocol == None {
+		return s
+	}
+	return k
+}
+
 // Collecting says whether ctx has a Seen (see WithSeen).
 func Collecting(ctx context.Context) bool { return seenOf(ctx) != nil }
 

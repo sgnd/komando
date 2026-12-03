@@ -34,11 +34,22 @@ func pgError(code, msg string) []byte {
 	return pgMessage('E', append(b, 0)...)
 }
 
+// pgServer is a fake Postgres. tlsLogin: a session over TLS logs in (else
+// it is refused with 53300 after the startup message). plainLogin: a
+// session without TLS logs in (else it is asked for its password in clear,
+// then refused with 53300, as a server at its connection limit does).
+type pgServer struct{ tlsLogin, plainLogin bool }
+
 // fallbackPG is a Postgres server that finishes a TLS handshake when asked
 // (a post-quantum one: Go's defaults), then refuses the login with 53300
 // (too many connections), and lets a login without TLS in. pgx with
 // sslmode=prefer, the default, then logs in without TLS.
 func fallbackPG(t *testing.T) string {
+	t.Helper()
+	return startPG(t, pgServer{plainLogin: true})
+}
+
+func startPG(t *testing.T, s pgServer) string {
 	t.Helper()
 	cert, _ := evilCert(t)
 	ln, err := net.Listen("tcp", "127.0.0.1:0")
@@ -52,41 +63,49 @@ func fallbackPG(t *testing.T) string {
 			if err != nil {
 				return
 			}
-			go servePG(c, cert)
+			go s.serve(c, cert)
 		}
 	}()
 	return ln.Addr().String()
 }
 
-func servePG(c net.Conn, cert tls.Certificate) {
+// pgRead reads one length-prefixed startup-phase message.
+func pgRead(r *bufio.Reader) []byte {
+	var n int32
+	if binary.Read(r, binary.BigEndian, &n) != nil || n < 8 {
+		return nil
+	}
+	b := make([]byte, n-4)
+	if _, err := io.ReadFull(r, b); err != nil {
+		return nil
+	}
+	return b
+}
+
+func (s pgServer) serve(c net.Conn, cert tls.Certificate) {
 	defer c.Close()
 	r := bufio.NewReader(c)
-	read := func(r *bufio.Reader) []byte {
-		var n int32
-		if binary.Read(r, binary.BigEndian, &n) != nil || n < 8 {
-			return nil
-		}
-		b := make([]byte, n-4)
-		if _, err := io.ReadFull(r, b); err != nil {
-			return nil
-		}
-		return b
-	}
 	for {
-		b := read(r)
+		b := pgRead(r)
 		if b == nil {
 			return
 		}
 		switch binary.BigEndian.Uint32(b[:4]) {
-		case 80877103: // SSLRequest: TLS, then a refusal
+		case 80877103: // SSLRequest
 			_, _ = c.Write([]byte("S"))
 			tc := tls.Server(c, &tls.Config{Certificates: []tls.Certificate{cert}})
 			if tc.Handshake() != nil {
 				return
 			}
-			if read(bufio.NewReader(tc)) != nil {
-				_, _ = tc.Write(pgError("53300", "sorry, too many clients already"))
+			tr := bufio.NewReader(tc)
+			if pgRead(tr) == nil {
+				return
 			}
+			if !s.tlsLogin {
+				_, _ = tc.Write(pgError("53300", "sorry, too many clients already"))
+				return
+			}
+			pgSession(tc, tr)
 			return
 		case 80877104: // GSSENCRequest
 			_, _ = c.Write([]byte("N"))
@@ -94,8 +113,23 @@ func servePG(c net.Conn, cert tls.Certificate) {
 		}
 		break // the startup message, without TLS
 	}
+	if !s.plainLogin {
+		_, _ = c.Write(pgMessage('R', 0, 0, 0, 3)) // the password in clear, please
+		if typ, _ := r.ReadByte(); typ == 'p' {
+			_, _ = c.Write(pgError("53300", "too many connections for role"))
+		}
+		return
+	}
+	pgSession(c, r)
+}
+
+// pgSession logs the client in and answers just enough of the protocol for
+// a ping, and for every query one text column with one row, "on" (SHOW
+// standard_conforming_strings).
+func pgSession(c net.Conn, r *bufio.Reader) {
 	ready := pgMessage('Z', 'I')
 	_, _ = c.Write(append(pgMessage('R', 0, 0, 0, 0), ready...))
+	column := append([]byte{0, 1, 'v', 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 25, 0xff, 0xff}, 0xff, 0xff, 0xff, 0xff, 0, 0)
 	for {
 		typ, err := r.ReadByte()
 		if err != nil {
@@ -109,9 +143,6 @@ func servePG(c net.Conn, cert tls.Certificate) {
 		if _, err := io.ReadFull(r, body); err != nil {
 			return
 		}
-		// just enough of the protocol for a ping, and for every query one
-		// text column with one row, "on" (SHOW standard_conforming_strings)
-		column := append([]byte{0, 1, 'v', 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 25, 0xff, 0xff}, 0xff, 0xff, 0xff, 0xff, 0, 0)
 		switch typ {
 		case 'Q':
 			_, _ = c.Write(append(pgMessage('I'), ready...))
@@ -150,6 +181,27 @@ func TestTestPostgresFallbackHasNoTLS(t *testing.T) {
 	k, ok := det["key_exchange"].(map[string]any)
 	if !ok || k["protocol"] != "none" || k["post_quantum"] != false || k["server"] != addr {
 		t.Fatalf("key_exchange %v, want no TLS to %s: the login went without it", det["key_exchange"], addr)
+	}
+}
+
+// An earlier attempt counts too (audit read 3, L1): with sslmode=allow the
+// first attempt goes without TLS and sends the password in clear; the
+// server refuses it after that (53300), and the next attempt, over TLS,
+// is kept. The password crossed in clear, so the answer is no TLS.
+func TestTestPostgresEarlierAttemptWithoutTLS(t *testing.T) {
+	invHome(t)
+	t.Setenv("PW", "made-up-password")
+	mustRun(t, "credential", "password", "add", "pgpw", "--from-env", "PW")
+	addr := startPG(t, pgServer{tlsLogin: true})
+	mustRun(t, "database", "postgres", "add", "pg", "postgres://app@"+addr+"/app?sslmode=allow", "--credential", "pgpw")
+	d, e := invRun(t, "test", "pg")
+	if e != nil {
+		t.Fatalf("%+v %v", e, d)
+	}
+	det, _ := d["results"].([]any)[0].(map[string]any)["detail"].(map[string]any)
+	k, ok := det["key_exchange"].(map[string]any)
+	if !ok || k["protocol"] != "none" || k["post_quantum"] != false {
+		t.Fatalf("key_exchange %v, want no TLS: an attempt sent the password without it", det["key_exchange"])
 	}
 }
 
