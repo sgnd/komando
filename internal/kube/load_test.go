@@ -11,6 +11,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/sgnd/komando/internal/transport"
 )
 
 // Relative certificate and token paths count from the kubeconfig's own
@@ -150,7 +152,7 @@ func TestCAWinsOverInsecure(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if k.http.Transport.(*http.Transport).TLSClientConfig.InsecureSkipVerify {
+	if tr, _ := transport.HTTPTransport(k.http.Transport); tr.TLSClientConfig.InsecureSkipVerify {
 		t.Error("a CA was given, yet the server's certificate is not checked")
 	}
 }

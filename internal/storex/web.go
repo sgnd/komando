@@ -20,6 +20,12 @@ import (
 
 // webClient is an HTTP client for one conn. It goes through HTTPS_PROXY
 // like the S3 client, unless dial (a --via path) is the way out.
+// webTransport is the *http.Transport of a client webClient made.
+func webTransport(c *http.Client) *http.Transport {
+	tr, _ := transport.HTTPTransport(c.Transport)
+	return tr
+}
+
 func webClient(dial DialFunc, timeout time.Duration, skipVerify bool) *http.Client {
 	tr := transport.HTTP()
 	tr.ResponseHeaderTimeout = timeout
@@ -31,15 +37,17 @@ func webClient(dial DialFunc, timeout time.Duration, skipVerify bool) *http.Clie
 		tr.DialContext = dial
 		tr.Proxy = nil // the --via host is the way out
 	}
-	return &http.Client{Transport: tr, CheckRedirect: func(req *http.Request, via []*http.Request) error {
+	c := transport.Client(tr, 0)
+	c.CheckRedirect = func(req *http.Request, via []*http.Request) error {
 		if len(via) > 0 && req.URL.Host != via[0].URL.Host {
 			return fmt.Errorf("storage redirected to another host (%s); komando does not follow it with your credentials", req.URL.Host)
 		}
 		if len(via) >= 5 {
 			return errors.New("too many redirects")
 		}
-		return nil
-	}}
+		return transport.KeepHTTPS(req, via)
+	}
+	return c
 }
 
 // webErr turns a failed request or an error status into komando's error.

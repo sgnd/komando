@@ -20,6 +20,7 @@ import (
 	"github.com/sgnd/komando/internal/driver"
 	"github.com/sgnd/komando/internal/out"
 	"github.com/sgnd/komando/internal/postquantum"
+	"github.com/sgnd/komando/internal/transport"
 )
 
 // Mongo is an open MongoDB conn and the database its commands use.
@@ -63,6 +64,11 @@ func OpenMongo(ctx context.Context, rawURL string, t driver.Target, password str
 		o.SetDialer(dialerFunc(dial))
 	}
 	o.SetAppName(appName).SetServerSelectionTimeout(timeout).SetConnectTimeout(timeout).SetTimeout(timeout)
+	// the driver's own HTTP calls (MONGODB-AWS asks AWS STS, OIDC asks a
+	// cloud's metadata service) keep https on a redirect too
+	hc := transport.HTTP()
+	hc.Proxy = transport.Proxy()
+	o.SetHTTPClient(transport.Client(hc, timeout))
 	c, err := mongo.Connect(o)
 	if err != nil {
 		return nil, mongoErr(err)

@@ -217,6 +217,8 @@ func TestTLSCertificateChecked(t *testing.T) {
 		{"not checked", &tls.Config{MinVersion: tls.VersionTLS12, InsecureSkipVerify: true}, false}, // #nosec G402 -- the case under test
 		{"checked by the config's own check", &tls.Config{MinVersion: tls.VersionTLS12, InsecureSkipVerify: true, // #nosec G402 -- checked below, like pgx's verify-ca
 			VerifyPeerCertificate: func([][]byte, [][]*x509.Certificate) error { return nil }}, true},
+		{"checked by the config's own VerifyConnection", &tls.Config{MinVersion: tls.VersionTLS12, InsecureSkipVerify: true, // #nosec G402 -- checked below, like go-mssqldb's name check
+			VerifyConnection: func(tls.ConnectionState) error { return nil }}, true},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			ctx, seen := WithSeen(context.Background())
@@ -352,5 +354,32 @@ func TestSSHKeyExchange(t *testing.T) {
 func TestFromSSHUnknown(t *testing.T) {
 	if FromSSH("") != nil {
 		t.Error("an empty name gave a key exchange")
+	}
+}
+
+// With a client that counts its dials, a connection without a TLS
+// handshake makes the call unprotected; one handshake per connection does
+// not.
+func TestUnprotected(t *testing.T) {
+	addr := tlsServerAfter(t, &tls.Config{}, nil)
+	ctx, _ := WithSeen(context.Background())
+	if Unprotected(ctx) || Unprotected(context.Background()) {
+		t.Fatal("unprotected before any connection")
+	}
+	handshake := func() {
+		CountDial(ctx)
+		c, err := tls.Dial("tcp", addr, Watch(ctx, checkedConfig(addr)))
+		if err != nil {
+			t.Fatal(err)
+		}
+		c.Close()
+	}
+	handshake()
+	if Unprotected(ctx) {
+		t.Error("one connection with its handshake counts as unprotected")
+	}
+	CountDial(ctx) // a connection that went on without TLS
+	if !Unprotected(ctx) {
+		t.Error("a connection without a handshake was not noticed")
 	}
 }

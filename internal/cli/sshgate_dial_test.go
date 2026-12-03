@@ -469,6 +469,7 @@ var reviewedDialSites = map[string]int{
 	"cachex/cachex.go redisDialer": 1, "cachex/memcache.go openMemcache": 1, "queuex/queuex.go dialer": 1,
 	"queuex/rabbitmq/rabbitmq.go Open": 1, "queuex/nats/nats.go *Nats.options": 1, "queuex/sqs/sqs.go OpenKeys": 1,
 	"queuex/pubsub/pubsub.go Open": 1, "winrm/winrm.go New": 1, "storex/smb.go OpenSMB": 1, "storex/ftp.go OpenFTP": 1,
+	"dbx/mysql.go countDials":          1, // only under `komando test`, only without the caller's dialer
 	"dbx/clickhouse.go openClickHouse": 2, "dbx/bigquery.go openBigQuery": 2, "dbx/snowflake.go openSnowflake": 2,
 	"registry/registry.go New": 2, "kube/kube.go New": 1, "kube/spdy.go *Client.dialSPDY": 1,
 	"kube/stream.go *Client.dialWS": 1, // takes the transport's dialer: the gate's in a key's run

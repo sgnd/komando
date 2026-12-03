@@ -92,6 +92,9 @@ func Watch(ctx context.Context, c *tls.Config) *tls.Config {
 				return err
 			}
 		}
+		s.mu.Lock()
+		s.handshakes++
+		s.mu.Unlock()
 		s.Add(FromTLS(cs, checked))
 		return nil
 	}

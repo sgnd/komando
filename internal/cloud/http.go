@@ -13,5 +13,5 @@ import (
 func proxiedClient(timeout time.Duration) *http.Client {
 	tr := transport.HTTP()
 	tr.Proxy = transport.Proxy()
-	return &http.Client{Transport: tr, Timeout: timeout}
+	return transport.Client(tr, timeout)
 }

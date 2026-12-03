@@ -27,6 +27,7 @@ import (
 	"github.com/sgnd/komando/internal/out"
 	"github.com/sgnd/komando/internal/registry"
 	"github.com/sgnd/komando/internal/store"
+	"github.com/sgnd/komando/internal/transport"
 	"github.com/sgnd/komando/internal/vault"
 )
 
@@ -200,6 +201,16 @@ func registryErr(err error) error {
 	}
 	if _, ok := err.(*out.Error); ok {
 		return err
+	}
+	var storage *registry.StorageHTTPError
+	if errors.As(err, &storage) {
+		return out.Errf(out.ExitRemote, "REGISTRY_STORAGE_DENIED",
+			"serve that storage over https, or let the registry serve its layers itself (registry:2: storage.redirect.disable: true; Harbor: storage_service.redirect.disable); then check with `komando registry oci image show NAME IMAGE`",
+			"the registry sends a layer on to storage over plain http, which komando does not follow: %v", err)
+	}
+	var down *transport.DowngradeError
+	if errors.As(err, &down) {
+		return refusedRedirectErr(err)
 	}
 	var wrongName x509.HostnameError
 	if errors.As(err, &wrongName) {
@@ -648,6 +659,9 @@ func (d inspectData) Text() string {
 			fmt.Fprintf(&b, "    %s=%s\n", k, d.Labels[k])
 		}
 	}
+	for _, w := range d.Warnings {
+		fmt.Fprintf(&b, "  warning: %s\n", w)
+	}
 	return b.String()
 }
 
@@ -749,4 +763,13 @@ func init() {
 	moveType("registry")
 	groupShorts["registry oci"] = "OCI registries: save them, and look after their images"
 	groupShorts["registry oci image"] = "The images of a registry: list, show, copy, delete, prune"
+}
+
+// refusedRedirectErr is a registry command's refused redirect that is not
+// the storage case (registry.StorageHTTPError): the token service, /v2/, a
+// proxy in front, or a Location that cannot be read.
+func refusedRedirectErr(err error) error {
+	return out.Errf(out.ExitRemote, "REGISTRY_ERROR",
+		"keep every answer of the registry, its token service and any proxy in front on https, then check the conn with `komando test NAME`; komando does not leave https once a request is on it",
+		"the registry sent the request on to a place that is not https: %v", err)
 }

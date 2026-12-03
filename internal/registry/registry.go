@@ -9,6 +9,7 @@ import (
 	"crypto/tls"
 	"crypto/x509"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net"
@@ -80,7 +81,7 @@ func New(ctx context.Context, host string, t TLS, user, password string, dial fu
 		tr.Proxy = transport.Proxy() // HTTPS_PROXY and NO_PROXY, as docker reads them
 	}
 	return &Client{Base: &url.URL{Scheme: scheme, Host: host}, User: user, Password: password, skipVerify: t.SkipVerify,
-		http: &http.Client{Transport: tr, Timeout: 2 * time.Minute}, tokens: map[string]string{}}
+		http: transport.Client(tr, 2*time.Minute), tokens: map[string]string{}}
 }
 
 // CheckedTLS says whether the client talks HTTPS and checks the registry's
@@ -384,6 +385,36 @@ type Manifest struct {
 	Platforms []string          `json:"platforms,omitempty"`
 	Created   string            `json:"created,omitempty"`
 	Labels    map[string]string `json:"labels,omitempty"`
+	// Warnings: what is missing and why (the image config that storage
+	// would serve over plain http)
+	Warnings []string `json:"warnings,omitempty"`
+}
+
+// StorageHTTPWarning is the warning of an image whose config blob the
+// registry sends on to storage over plain http.
+const StorageHTTPWarning = "build date, labels and platforms are missing: the registry sends the image's config on to storage over plain http, which komando does not follow from https; serve that storage over https, or let the registry serve its layers itself (registry:2: storage.redirect.disable: true; Harbor: storage_service.redirect.disable)"
+
+// StorageHTTPError is a blob GET that the registry sent on to storage over
+// plain http (Target, scheme and host), which komando refused. Only a blob
+// GET with a target that could be read is one: a refused redirect of a
+// token service, of /v2/ or with an unreadable Location stays the
+// transport's own error.
+type StorageHTTPError struct {
+	Target string
+	Err    error
+}
+
+func (e *StorageHTTPError) Error() string { return e.Err.Error() }
+func (e *StorageHTTPError) Unwrap() error { return e.Err }
+
+// storageHTTP is err as a StorageHTTPError when it refused a blob's
+// redirect to a readable plain-http target, and err otherwise.
+func storageHTTP(err error) error {
+	var down *transport.DowngradeError
+	if errors.As(err, &down) && down.Target != "" {
+		return &StorageHTTPError{Target: down.Target, Err: err}
+	}
+	return err
 }
 
 // Inspect reads a manifest (or index) and, for one image, its config.
@@ -437,11 +468,16 @@ func (c *Client) Inspect(ctx context.Context, repo, ref string) (*Manifest, erro
 				Labels map[string]string `json:"Labels"`
 			} `json:"config"`
 		}
-		if _, err := c.getJSON(ctx, "/v2/"+repo+"/blobs/"+m.Config.Digest, nil, "", &cfg); err == nil {
+		_, err := c.getJSON(ctx, "/v2/"+repo+"/blobs/"+m.Config.Digest, nil, "", &cfg)
+		var storage *StorageHTTPError
+		switch {
+		case err == nil:
 			res.Created, res.Labels = cfg.Created, cfg.Config.Labels
 			if cfg.OS != "" {
 				res.Platforms = []string{cfg.OS + "/" + cfg.Arch}
 			}
+		case errors.As(storageHTTP(err), &storage):
+			res.Warnings = append(res.Warnings, StorageHTTPWarning)
 		}
 	}
 	if res.Created == "" && first != "" && first != ref {

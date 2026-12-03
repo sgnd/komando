@@ -115,16 +115,18 @@ func httpClient(o Options, host string) (*http.Client, error) {
 		tr.Proxy = transport.Proxy() // a company proxy: HTTPS_PROXY and NO_PROXY
 	}
 	jar, _ := cookiejar.New(nil)
-	return &http.Client{Transport: tr, Jar: jar, Timeout: 60 * time.Second,
-		CheckRedirect: func(req *http.Request, via []*http.Request) error {
-			if len(via) > 10 {
-				return errors.New("too many redirects")
-			}
-			if req.URL.Scheme != "https" {
-				return errors.New("the portal redirects to plain http")
-			}
-			return nil
-		}}, nil
+	c := transport.Client(tr, 60*time.Second)
+	c.Jar = jar
+	c.CheckRedirect = func(req *http.Request, via []*http.Request) error {
+		if len(via) > 10 { // a portal's login may take ten redirects
+			return errors.New("too many redirects")
+		}
+		if req.URL.Scheme != "https" {
+			return errors.New("the portal redirects to plain http")
+		}
+		return transport.KeepScheme(req, via)
+	}
+	return c, nil
 }
 
 // dialTLS opens the TLS connection that carries the tunnel.
