@@ -56,7 +56,11 @@ func (s *fakeServer) reply(chunks ...string) {
 // startFakeServer starts the server and a temporary komando home with the
 // hosts prod (protected) and dev pointing at it (dev counts as protected
 // too: it is the same server).
-func startFakeServer(t *testing.T) *fakeServer {
+func startFakeServer(t *testing.T) *fakeServer { t.Helper(); return startFakeServerKex(t, nil) }
+
+// startFakeServerKex is startFakeServer with only the SSH key exchanges kex
+// on the server (nil: x/crypto's defaults).
+func startFakeServerKex(t *testing.T, kex []string) *fakeServer {
 	t.Helper()
 	tmp := t.TempDir()
 	t.Setenv("HOME", tmp)
@@ -70,7 +74,8 @@ func startFakeServer(t *testing.T) *fakeServer {
 	if err != nil {
 		t.Fatal(err)
 	}
-	cfg := &ssh.ServerConfig{PublicKeyCallback: func(ssh.ConnMetadata, ssh.PublicKey) (*ssh.Permissions, error) { return nil, nil }}
+	cfg := &ssh.ServerConfig{Config: ssh.Config{KeyExchanges: kex},
+		PublicKeyCallback: func(ssh.ConnMetadata, ssh.PublicKey) (*ssh.Permissions, error) { return nil, nil }}
 	cfg.AddHostKey(hostSigner)
 	ln, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {

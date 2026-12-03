@@ -1,9 +1,10 @@
-// Package postquantum keeps komando's key exchange post-quantum hybrid
-// first: SSH offers mlkem768x25519-sha256 first and no code narrows the
-// list; a TLS config names X25519MLKEM768 when it sets curves and never caps
-// the version below TLS 1.3. classicalOnly lists the files allowed to break
-// the TLS rules, each with its reason; an entry whose file no longer sets
-// such a field fails, so the list only shrinks.
+// These tests keep komando's key exchange post-quantum hybrid first: SSH
+// offers mlkem768x25519-sha256 first and no code narrows the list; a TLS
+// config names X25519MLKEM768 when it sets curves and never caps the
+// version below TLS 1.3. classicalOnly lists the files allowed to break the
+// TLS rules, each with its reason; an entry whose file no longer sets such
+// a field fails, so the list only shrinks.
+
 package postquantum
 
 import (

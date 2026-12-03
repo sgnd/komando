@@ -548,7 +548,7 @@ func runSnippet(cl *call, ctx context.Context, b snippet.Builtin, target string,
 	}
 	parse := func(f snippet.Family) func(*store.Host, *sshx.RunResult) (any, *out.Error) {
 		return func(_ *store.Host, r *sshx.RunResult) (any, *out.Error) {
-			return snippet.Parse(b, f, snippet.Output{Stdout: r.Stdout, Stderr: r.Stderr, ExitCode: r.ExitCode, Truncated: r.StdoutTruncated})
+			return snippet.Parse(b, f, snippet.Output{Stdout: r.Stdout, Stderr: r.Stderr, ExitCode: r.ExitCode, Truncated: r.StdoutTruncated, KeyExchange: r.KeyExchange})
 		}
 	}
 	data, worst, fails, err := collectOps(cl, ctx, opsSpec{name: "snippet.exec", target: target, display: "snippet " + b.Name,

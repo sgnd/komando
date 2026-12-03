@@ -1,0 +1,62 @@
+package cli
+
+import (
+	"strings"
+	"testing"
+
+	"golang.org/x/crypto/ssh"
+)
+
+// `komando test` and the facts of a server say which key exchange the SSH
+// connection used. A server that has the post-quantum hybrid gets it (komando
+// asks for it first); one that has only a classical exchange is named, with
+// a hint that the server is the limit and what to change on it.
+func TestTestShowsKeyExchange(t *testing.T) {
+	for _, c := range []struct {
+		name string
+		kex  string
+		pq   bool
+	}{
+		{"hybrid", ssh.KeyExchangeMLKEM768X25519, true},
+		{"classical only", ssh.KeyExchangeCurve25519, false},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			srv := startFakeServerKex(t, []string{c.kex})
+			srv.reply("deploy\ndev\nsudo-ok\n")
+			res := mustRun(t, "test", "dev")["results"].([]any)[0].(map[string]any)
+			det, _ := res["detail"].(map[string]any)
+			wantKeyExchange(t, "test", det["key_exchange"], c.kex, c.pq)
+
+			fr := mustRun(t, "snippet", "exec", "facts", "dev")
+			facts, _ := fr["result"].(map[string]any)
+			wantKeyExchange(t, "facts", facts["key_exchange"], c.kex, c.pq)
+		})
+	}
+}
+
+// The text of `komando test` says when a target's key exchange is not
+// post-quantum, with the hint.
+func TestTestTextNamesAClassicalKeyExchange(t *testing.T) {
+	srv := startFakeServerKex(t, []string{ssh.KeyExchangeCurve25519})
+	srv.reply("deploy\ndev\nsudo-ok\n")
+	t.Setenv("KOMANDO_OUTPUT", "text")
+	got := captureOutput(t, func() error { return runRoot(t, "test", "dev") })
+	if !strings.Contains(got, "dev: key exchange curve25519-sha256 is not post-quantum") || !strings.Contains(got, "OpenSSH 9.9") {
+		t.Errorf("the text does not name the classical key exchange and its hint:\n%s", got)
+	}
+}
+
+func wantKeyExchange(t *testing.T, where string, v any, name string, pq bool) {
+	t.Helper()
+	k, ok := v.(map[string]any)
+	if !ok {
+		t.Fatalf("%s: no key_exchange: %v", where, v)
+	}
+	if k["protocol"] != "ssh" || k["name"] != name || k["post_quantum"] != pq {
+		t.Errorf("%s: key_exchange %v, want ssh %s post_quantum %v", where, k, name, pq)
+	}
+	hint, _ := k["hint"].(string)
+	if pq != (hint == "") || !pq && !strings.Contains(hint, "OpenSSH 9.9") {
+		t.Errorf("%s: hint %q", where, hint)
+	}
+}

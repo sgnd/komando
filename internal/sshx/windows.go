@@ -138,7 +138,7 @@ func runWindows(ctx context.Context, c *Client, r RunRequest) (*RunResult, error
 		defer cancel()
 	}
 	code, err := runPS(rctx, c, bytes.NewReader(stdin), stdout, stderr)
-	res := &RunResult{ExitCode: code}
+	res := &RunResult{ExitCode: code, KeyExchange: c.KeyExchange()}
 	switch {
 	case err != nil && ctx.Err() == nil && errors.Is(rctx.Err(), context.DeadlineExceeded):
 		res.TimedOut, res.ExitCode = true, 124
