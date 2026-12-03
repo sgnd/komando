@@ -621,8 +621,10 @@ func TestUpdateRedirectStaysHTTPS(t *testing.T) {
 	if err := httpsOnlyRedirect(req("https://objects.githubusercontent.com/x"), nil); err != nil {
 		t.Errorf("an HTTPS redirect must be allowed: %v", err)
 	}
-	if err := httpsOnlyRedirect(req("http://evil.example/x"), nil); err == nil {
+	if err := httpsOnlyRedirect(req("http://evil.example/x?sig=made-up"), nil); err == nil {
 		t.Error("a redirect to HTTP must be refused")
+	} else if strings.Contains(err.Error(), "/x") || strings.Contains(err.Error(), "sig") {
+		t.Errorf("the refusal shows the target's path or query: %v", err)
 	}
 	many := make([]*http.Request, 10)
 	if err := httpsOnlyRedirect(req("https://example.com/x"), many); err == nil {

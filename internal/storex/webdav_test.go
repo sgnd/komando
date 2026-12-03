@@ -349,3 +349,27 @@ func toHint(err error) string {
 	}
 	return ""
 }
+
+// The storage client (WebDAV, and GCS, which uses it) follows a redirect
+// on its own host, but not from https to plain http there: with the
+// default ports the host is the same, and the login would go along.
+func TestWebClientKeepsHTTPS(t *testing.T) {
+	c := webClient(nil, time.Second, false)
+	req := func(u string) *http.Request {
+		r, err := http.NewRequest("GET", u, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return r
+	}
+	via := []*http.Request{req("https://dav.example.com/files/a")}
+	if err := c.CheckRedirect(req("http://dav.example.com/files/a"), via); err == nil {
+		t.Error("a redirect from https to http on the same host was followed")
+	}
+	if err := c.CheckRedirect(req("https://dav.example.com/files/b"), via); err != nil {
+		t.Errorf("a redirect on the same host over https: %v", err)
+	}
+	if err := c.CheckRedirect(req("https://other.example.com/files/a"), via); err == nil {
+		t.Error("a redirect to another host was followed")
+	}
+}

@@ -218,7 +218,7 @@ func (p *Printer) StoreAs(shown, stored string) {
 // lines StoreAs named carry their masked twin, the values komando keeps
 // secret are hidden exactly, and what looks like a secret is masked.
 func (p *Printer) Stored(s string) string {
-	return MaskSecrets(p.RedactExact(p.swapStored(s, false)))
+	return MaskSecrets(p.RedactExact(p.swapStored(HideRedirectText(s), false)))
 }
 
 // sentText is s as this printer sends it to an AI agent (Mask): each

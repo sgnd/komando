@@ -20693,6 +20693,12 @@
         "hint": "the registry limits how many requests it takes (Docker Hub: pulls per 6 hours, fewer without a login); wait and run it again"
       },
       {
+        "code": "REGISTRY_STORAGE_DENIED",
+        "exit": 5,
+        "example": "the registry sends a layer on to storage over plain http, which komando does not follow: …",
+        "hint": "serve that storage over https, or let the registry serve its layers itself (registry:2: storage.redirect.disable: true; Harbor: storage_service.redirect.disable); then check with `komando registry oci image show NAME IMAGE`"
+      },
+      {
         "code": "REGISTRY_TLS",
         "exit": 4,
         "example": "the registry's TLS certificate is for another name: …",

@@ -497,3 +497,32 @@ func TestAnyConnectTerminateWhileClosing(t *testing.T) {
 		}
 	}
 }
+
+// A portal's login may take ten redirects, as before; the eleventh, and a
+// redirect to plain http, are refused.
+func TestPortalRedirects(t *testing.T) {
+	c, err := httpClient(Options{}, "vpn.example.com")
+	if err != nil {
+		t.Fatal(err)
+	}
+	req := func(u string) *http.Request {
+		r, _ := http.NewRequest(http.MethodGet, u, nil)
+		return r
+	}
+	via := func(n int) []*http.Request {
+		v := make([]*http.Request, n)
+		for i := range v {
+			v[i] = req("https://vpn.example.com/login")
+		}
+		return v
+	}
+	if err := c.CheckRedirect(req("https://vpn.example.com/next"), via(10)); err != nil {
+		t.Errorf("the tenth redirect was refused: %v", err)
+	}
+	if err := c.CheckRedirect(req("https://vpn.example.com/next"), via(11)); err == nil {
+		t.Error("the eleventh redirect was followed")
+	}
+	if err := c.CheckRedirect(req("http://vpn.example.com/next"), via(1)); err == nil {
+		t.Error("a redirect to plain http was followed")
+	}
+}

@@ -136,5 +136,5 @@ func vaultHTTP() (*http.Client, error) {
 		}
 		tr.TLSClientConfig = &tls.Config{RootCAs: pool, MinVersion: tls.VersionTLS12}
 	}
-	return &http.Client{Transport: tr, Timeout: 30 * time.Second}, nil
+	return transport.Client(tr, 30*time.Second), nil
 }

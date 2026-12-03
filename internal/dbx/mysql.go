@@ -20,11 +20,6 @@ import (
 	"github.com/sgnd/komando/internal/postquantum"
 )
 
-// viaNet is the network name the MySQL driver uses for connections that go
-// through an SSH host. One komando process talks to one conn, so a single
-// registration is enough.
-const viaNet = "komando-via"
-
 func openMySQL(ctx context.Context, rawURL string, t driver.Target, password string, dial DialFunc) (*sql.DB, error) {
 	u, err := url.Parse(driver.WithoutCA(rawURL))
 	if err != nil {
@@ -55,15 +50,39 @@ func openMySQL(ctx context.Context, rawURL string, t driver.Target, password str
 	}
 	cfg.AllowFallbackToPlaintext = tlsMode == "preferred" && pool == nil
 	cfg.TLS = postquantum.Watch(ctx, cfg.TLS)
-	if dial != nil {
-		mysql.RegisterDialContext(viaNet, func(ctx context.Context, addr string) (net.Conn, error) { return dial(ctx, "tcp", addr) })
-		cfg.Net = viaNet
+	// the conn's own way out (--via, a VPN, ?resolve=, the counting of
+	// `komando test`) belongs to this connector: the driver's table of
+	// named dialers is one for the process, and `komando test` opens
+	// several conns at once
+	if dial = countDials(ctx, dial); dial != nil {
+		cfg.DialFunc = dial
 	}
 	conn, err := mysql.NewConnector(cfg)
 	if err != nil {
 		return nil, out.Usage("komando cannot use the mysql settings: %v", err)
 	}
 	return sql.OpenDB(conn), nil
+}
+
+// countDials, under `komando test` only, counts each connection the MySQL
+// driver makes (postquantum.CountDial): with tls=preferred a connection can
+// go on without TLS, and the driver gives komando no way to ask which one
+// it kept. A direct connection is dialled the way the driver does it
+// (net.Dialer), and the connection passes on unchanged.
+func countDials(ctx context.Context, dial DialFunc) DialFunc {
+	if !postquantum.Collecting(ctx) {
+		return dial
+	}
+	if dial == nil {
+		dial = (&net.Dialer{}).DialContext
+	}
+	return func(dctx context.Context, network, addr string) (net.Conn, error) {
+		c, err := dial(dctx, network, addr)
+		if err == nil {
+			postquantum.CountDial(ctx)
+		}
+		return c, err
+	}
 }
 
 // mysqlTLS is the TLS config for the URL's ?tls= (the driver's own table,

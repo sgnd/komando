@@ -46,7 +46,7 @@ func (c *Client) dialSPDY(ctx context.Context, path string, q url.Values, protoc
 		addr = net.JoinHostPort(u.Hostname(), port)
 	}
 	dial := transport.Dialer((&net.Dialer{Timeout: streamWait}).DialContext)
-	tr, _ := c.http.Transport.(*http.Transport)
+	tr, _ := transport.HTTPTransport(c.http.Transport)
 	if tr != nil && tr.DialContext != nil {
 		dial = tr.DialContext
 	}

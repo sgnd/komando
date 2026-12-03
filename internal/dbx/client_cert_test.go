@@ -48,16 +48,17 @@ func testCert(t *testing.T, name string) (tls.Certificate, *x509.Certificate, []
 }
 
 // clientCertServer answers a Postgres SSLRequest with 'S', asks for a
-// client certificate in the TLS handshake, and says on the channel
-// whether the client sent one; then it hangs up.
-func clientCertServer(t *testing.T, cert tls.Certificate) (string, <-chan bool) {
+// client certificate in the TLS handshake, and says on the channel how the
+// handshake went: "refused" (the client did not accept the server),
+// "no certificate" or "certificate"; then it hangs up.
+func clientCertServer(t *testing.T, cert tls.Certificate) (string, <-chan string) {
 	t.Helper()
 	ln, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { ln.Close() })
-	sent := make(chan bool, 4)
+	sent := make(chan string, 4)
 	go func() {
 		for {
 			c, err := ln.Accept()
@@ -74,10 +75,14 @@ func clientCertServer(t *testing.T, cert tls.Certificate) (string, <-chan bool) 
 					return
 				}
 				tc := tls.Server(c, &tls.Config{Certificates: []tls.Certificate{cert}, ClientAuth: tls.RequestClientCert})
-				if err := tc.Handshake(); err != nil {
-					return
+				switch {
+				case tc.Handshake() != nil:
+					sent <- "refused"
+				case len(tc.ConnectionState().PeerCertificates) > 0:
+					sent <- "certificate"
+				default:
+					sent <- "no certificate"
 				}
-				sent <- len(tc.ConnectionState().PeerCertificates) > 0
 			}()
 		}
 	}()
@@ -87,9 +92,12 @@ func clientCertServer(t *testing.T, cert tls.Certificate) (string, <-chan bool) 
 // A Postgres conn's client certificate (sslcert, sslkey) still goes to the
 // server when the conn has ?ca=: pgx finds the certificate by the TLS
 // config it parsed, so pinCA changes that config in place instead of
-// replacing it.
+// replacing it. It goes through pgx's Copy as well, which Open uses for a
+// read-only connection. A server whose certificate is not under the CA is
+// refused, and gets no client certificate.
 func TestPinCAKeepsTheClientCertificate(t *testing.T) {
 	srvCert, srvLeaf, _, _ := testCert(t, "server")
+	otherCert, _, _, _ := testCert(t, "another CA's server")
 	_, _, certPEM, keyPEM := testCert(t, "client")
 	dir := t.TempDir()
 	certFile, keyFile := filepath.Join(dir, "client.crt"), filepath.Join(dir, "client.key")
@@ -99,25 +107,41 @@ func TestPinCAKeepsTheClientCertificate(t *testing.T) {
 	if err := os.WriteFile(keyFile, keyPEM, 0o600); err != nil {
 		t.Fatal(err)
 	}
-	addr, sent := clientCertServer(t, srvCert)
-	cfg, err := parsePostgres("postgres://app@" + addr + "/app?sslmode=require&sslcert=" + certFile + "&sslkey=" + keyFile)
-	if err != nil {
-		t.Fatal(err)
-	}
 	pool := x509.NewCertPool()
 	pool.AddCert(srvLeaf)
-	pinCA(cfg, pool)
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-	defer cancel()
-	if c, err := pgx.ConnectConfig(ctx, cfg); err == nil {
-		c.Close(ctx)
-	}
-	select {
-	case got := <-sent:
-		if !got {
-			t.Error("the client certificate was not sent: pinCA lost it")
-		}
-	case <-ctx.Done():
-		t.Fatal("no TLS handshake reached the server")
+	for _, c := range []struct {
+		name   string
+		server tls.Certificate
+		copy   bool
+		want   string
+	}{
+		{"the server under ?ca=", srvCert, false, "certificate"},
+		{"through Copy, as Open does", srvCert, true, "certificate"},
+		{"a server under another CA", otherCert, false, "refused"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			addr, sent := clientCertServer(t, c.server)
+			cfg, err := parsePostgres("postgres://app@" + addr + "/app?sslmode=require&sslcert=" + certFile + "&sslkey=" + keyFile)
+			if err != nil {
+				t.Fatal(err)
+			}
+			pinCA(cfg, pool)
+			if c.copy {
+				cfg = cfg.Copy()
+			}
+			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+			defer cancel()
+			if conn, err := pgx.ConnectConfig(ctx, cfg); err == nil {
+				conn.Close(ctx)
+			}
+			select {
+			case got := <-sent:
+				if got != c.want {
+					t.Errorf("the handshake: %s, want %s", got, c.want)
+				}
+			case <-ctx.Done():
+				t.Fatal("no TLS handshake reached the server")
+			}
+		})
 	}
 }

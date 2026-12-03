@@ -12,6 +12,8 @@ import (
 	"testing"
 
 	"github.com/sgnd/komando/internal/transport/proxytest"
+
+	"github.com/sgnd/komando/internal/transport"
 )
 
 // Behind a company proxy the API server is reached through the proxy's
@@ -105,7 +107,7 @@ func TestViaSkipsProxy(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if tr := c.http.Transport.(*http.Transport); tr.Proxy != nil {
+	if tr, _ := transport.HTTPTransport(c.http.Transport); tr.Proxy != nil {
 		t.Error("a --via client must not use a proxy")
 	}
 }

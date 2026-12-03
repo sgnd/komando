@@ -18,6 +18,8 @@ import (
 	"time"
 
 	"github.com/gorilla/websocket"
+
+	"github.com/sgnd/komando/internal/transport"
 )
 
 // exec, attach and port-forward speak the Kubernetes streaming protocols
@@ -57,7 +59,7 @@ func (c *Client) dialWS(ctx context.Context, path string, q url.Values, protocol
 	}
 	u.Path = strings.TrimSuffix(u.Path, "/") + path
 	u.RawQuery = q.Encode()
-	tr, _ := c.http.Transport.(*http.Transport)
+	tr, _ := transport.HTTPTransport(c.http.Transport)
 	d := websocket.Dialer{Subprotocols: protocols, HandshakeTimeout: 30 * time.Second}
 	if tr != nil {
 		d.TLSClientConfig = tr.TLSClientConfig.Clone()

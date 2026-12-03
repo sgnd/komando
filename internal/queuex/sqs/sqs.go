@@ -29,6 +29,7 @@ import (
 	"github.com/sgnd/komando/internal/out"
 	"github.com/sgnd/komando/internal/postquantum"
 	"github.com/sgnd/komando/internal/queuex"
+	"github.com/sgnd/komando/internal/transport"
 )
 
 func init() { queuex.Register("sqs", Open) }
@@ -87,7 +88,7 @@ func OpenKeys(ctx context.Context, t driver.Target, k Keys, dial queuex.DialFunc
 	s := &SQS{
 		t:      t,
 		keys:   aws.Credentials{AccessKeyID: k.ID, SecretAccessKey: k.Secret, SessionToken: k.Token, Source: "komando"},
-		hc:     &http.Client{Transport: tr, Timeout: timeout},
+		hc:     transport.Client(tr, timeout),
 		base:   scheme + "://" + host,
 		agent:  clientID,
 		signer: v4.NewSigner(),
@@ -102,7 +103,7 @@ func OpenKeys(ctx context.Context, t driver.Target, k Keys, dial queuex.DialFunc
 
 // Close ends the idle connections.
 func (s *SQS) Close() {
-	if tr, ok := s.hc.Transport.(*http.Transport); ok {
+	if tr, ok := transport.HTTPTransport(s.hc.Transport); ok {
 		tr.CloseIdleConnections()
 	}
 }
