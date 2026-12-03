@@ -6,6 +6,7 @@ package keytext
 import (
 	"encoding/pem"
 	"errors"
+	"regexp"
 	"strings"
 
 	"golang.org/x/crypto/ssh"
@@ -21,6 +22,31 @@ func Normal(s string) string {
 		return ""
 	}
 	return s + "\n"
+}
+
+// endLine is the last line of a PEM private key.
+var endLine = regexp.MustCompile(`^-----END [A-Z0-9 ]*PRIVATE KEY-----$`)
+
+// One is the first private key of text (Normal), and whether text went on
+// after its END line: that rest is not part of the key and is not kept. A
+// second key in it is refused, without repeating either.
+func One(text string) (key string, rest bool, err error) {
+	if !strings.HasPrefix(text, "-----BEGIN") {
+		return text, false, nil // Parse says what it is
+	}
+	lines := strings.SplitAfter(text, "\n")
+	for i, l := range lines {
+		if !endLine.MatchString(strings.TrimSpace(l)) {
+			continue
+		}
+		after := strings.Join(lines[i+1:], "")
+		if strings.Contains(after, "-----BEGIN") {
+			return "", false, out.Errf(out.ExitUsage, "KEY_INVALID", "give one key at a time, for example `komando credential key add NAME < KEY`",
+				"nothing was stored: the text holds more than one key")
+		}
+		return strings.Join(lines[:i+1], ""), strings.TrimSpace(after) != "", nil
+	}
+	return text, false, nil
 }
 
 // Parsed is what komando reads from a private key's text.

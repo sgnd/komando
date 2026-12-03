@@ -280,13 +280,8 @@ func keyAddSpec(source string) formSpec {
 	return formSpec{title: "Add an SSH key file", qs: []formQ{
 		keyNameQ("name", "Letters, digits, dot, dash and underscore, starting with a letter or digit.", nil),
 		{key: "file", label: "Key file", ask: "Where is the private key file on this computer?", example: "~/.ssh/id_ed25519",
-			help: "The file without .pub at the end. It stays where it is. ~/ means your home folder.",
-			check: func(_ *store.State, _ formAnswers, v string) string {
-				if strings.HasSuffix(v, ".pub") {
-					return "that is the public half (.pub); give the private key file next to it"
-				}
-				return formFileProblem(v)
-			}},
+			help:  "The file without .pub at the end. It stays where it is. ~/ means your home folder.",
+			check: formKeyFileProblem},
 		{key: "pass", label: "Passphrase", ask: accPassRef.ask, example: accPassRef.example, help: accPassRef.help, optional: true},
 	}, build: func(_ *store.State, a formAnswers) [][]string {
 		args := []string{"credential", "key", "add", strings.TrimSpace(a["name"]), formAbs(a["file"])}
@@ -295,4 +290,16 @@ func keyAddSpec(source string) formSpec {
 		}
 		return [][]string{args}
 	}}
+}
+
+// formKeyFileProblem checks the answer to a private key file's question. A
+// key pasted there (its text, not a file) is refused without repeating it.
+func formKeyFileProblem(_ *store.State, _ formAnswers, v string) string {
+	switch {
+	case holdsKeyText(v):
+		return "this is the key itself, not a file: go back and pick A key I paste, which asks for it hidden"
+	case strings.HasSuffix(v, ".pub"):
+		return "that is the public half (.pub); give the private key file next to it"
+	}
+	return formFileProblem(v)
 }

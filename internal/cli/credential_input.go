@@ -115,7 +115,9 @@ func keyTextInArgs(id string) error {
 
 // keyTextFlagError is the flag error of every command: a private key on the
 // command line starts with dashes, so the flag parser takes it for a flag
-// and its error would repeat the key.
+// and its error would repeat the key. The commands with a flag error of
+// their own (config set, database KIND query) call it first
+// (TestKeyAddTextAsArgument).
 func keyTextFlagError(_ *cobra.Command, err error) error {
 	if holdsKeyText(err.Error()) {
 		return keyTextInArgs("credential.key.add") // where a private key goes
@@ -169,11 +171,19 @@ func keyAddText(cl *call, name, passRef, cert string) error {
 	if err != nil {
 		return err
 	}
+	one, rest, err := keytext.One(in.text)
+	if err != nil {
+		return err
+	}
+	in.text = one
 	p, err := keytext.Parse(in.text)
 	if err != nil {
 		return err
 	}
 	res := keyResult{Action: addVerb(cl, false)}
+	if rest {
+		res.Warnings = append(res.Warnings, "the text after the key's END line was left out: komando keeps the key alone")
+	}
 	if err := keyPassphrase(cl, name, &in, &p, passRef, &res.Warnings); err != nil {
 		return err
 	}
@@ -333,11 +343,15 @@ func askKeyPassphrase(cl *call, name string, in *keyIn, p *keytext.Parsed) error
 	}
 }
 
+// keepKeyWrite writes the key's record; a test makes it fail.
+var keepKeyWrite = store.WriteManagedKey
+
 // keepKeyText keeps a pasted or piped key in the sealed store, and its
-// passphrase when one was typed: both in one step, or neither.
+// passphrase when one was typed: both in one step of the store, or neither
+// (an error rolls the step back; nothing is undone in a step after it,
+// where it could take another komando's credential with it).
 func keepKeyText(cl *call, k *store.Key, in keyIn, res *keyResult) error {
-	savedPass := false
-	err := storeUpdate(cl, func(s *store.State) error {
+	return storeUpdate(cl, func(s *store.State) error {
 		if _, ok := s.Keys[k.Name]; ok {
 			return keyExists(k.Name)
 		}
@@ -350,9 +364,8 @@ func keepKeyText(cl *call, k *store.Key, in keyIn, res *keyResult) error {
 			if err != nil {
 				return err
 			}
-			savedPass = true
 		}
-		path, err := store.WriteManagedKey(k.Name, []byte(in.text), []byte(k.PublicKey+"\n"))
+		path, err := keepKeyWrite(k.Name, []byte(in.text), []byte(k.PublicKey+"\n"))
 		if err != nil {
 			return err
 		}
@@ -360,14 +373,4 @@ func keepKeyText(cl *call, k *store.Key, in keyIn, res *keyResult) error {
 		s.Keys[k.Name] = k
 		return nil
 	})
-	if err != nil { // the state was not saved: what was written goes again
-		if k.Path != store.SealedKeyPrefix {
-			_ = store.RemoveManagedKey(k)
-			k.Path = store.SealedKeyPrefix
-		}
-		if savedPass {
-			_ = vault.Delete(cl.storeWrite(), in.passName)
-		}
-	}
-	return err
 }

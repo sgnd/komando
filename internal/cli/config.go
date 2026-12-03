@@ -409,6 +409,9 @@ func configSetCmd() *cobra.Command {
 	// `config set parallel -3`: say what is wrong with the value, not
 	// "unknown shorthand flag"
 	set.SetFlagErrorFunc(func(cmd *cobra.Command, err error) error {
+		if holdsKeyText(err.Error()) { // a private key read as a flag is never repeated
+			return keyTextFlagError(cmd, err)
+		}
 		cl := callOf(cmd)
 		if strings.Contains(err.Error(), "shorthand flag") || strings.Contains(err.Error(), "unknown flag") {
 			for _, a := range cmd.Flags().Args() {

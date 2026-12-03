@@ -70,6 +70,7 @@ func readKeyText(cl *call, label string) (string, error) {
 	fd := int(os.Stdin.Fd())
 	if !cl.interrupted && kitterm.DropEarlyInput(fd) {
 		fmt.Fprintln(cl.out.Err, "Note: what was typed before this question showed was not used.")
+		sayLine(cl, "If it was the key, clear the screen (it may be in the scrollback), then paste it below.")
 	}
 	noteAsk(cl, "terminal question")
 	s, err := kitterm.ReadKeyText(cl.out.Err, &cl.interrupted, label)

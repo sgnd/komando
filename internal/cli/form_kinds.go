@@ -275,12 +275,7 @@ func serverSSHForm(cl *call) formSpec {
 		{key: "identity", label: "Key file", ask: "Where is the key file?",
 			help:    "The private key file, often ending in .pem. Not the .pub file.",
 			example: "~/Downloads/my-vps.pem", show: func(a formAnswers) bool { return a["login"] == "file" },
-			check: func(_ *store.State, _ formAnswers, v string) string {
-				if strings.HasSuffix(v, ".pub") {
-					return "that is the public half (.pub); give the private key file next to it"
-				}
-				return formFileProblem(v)
-			}},
+			check: formKeyFileProblem},
 		formWhen(keyNameQ("keyname", keyPasteHelp, func(_ *store.State, a formAnswers) string { return a["name"] + "-key" }),
 			func(a formAnswers) bool { return a["login"] == "paste" }),
 		{key: "key", label: "Key", ask: "Which of your komando keys?", show: func(a formAnswers) bool { return a["login"] == "keylist" },

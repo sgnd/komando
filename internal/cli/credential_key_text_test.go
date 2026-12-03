@@ -24,6 +24,7 @@ import (
 
 	"github.com/sgnd/komando/internal/out"
 	"github.com/sgnd/komando/internal/store"
+	"github.com/sgnd/komando/internal/vault"
 )
 
 // `credential key add NAME` with no FILE takes the key itself: from a
@@ -312,8 +313,15 @@ func TestKeyAddTextAsArgument(t *testing.T) {
 		"one word":    {"k1", text},
 		"split words": append([]string{"k1"}, strings.Fields(text)...),
 		"after FILE":  {"k1", "/no/such/file", "-----BEGIN", "OPENSSH", "PRIVATE", "KEY-----"},
+		"no BEGIN":    {"k1", "/no/such/file", "the RSA PRIVATE KEY part"},
+		"config set":  {"config", "set", "parallel", text},
+		"db query":    {"database", "sqlite", "query", "lite", text},
 	} {
-		_, e := invRun(t, append([]string{"credential", "key", "add"}, args...)...)
+		cmd := append([]string{"credential", "key", "add"}, args...)
+		if args[0] == "config" || args[0] == "database" { // commands with flag errors of their own
+			cmd = args
+		}
+		_, e := invRun(t, cmd...)
 		if e == nil || e.Code != "SECRET_IN_ARGS" {
 			t.Errorf("%s: want SECRET_IN_ARGS, got %+v", name, e)
 			continue
@@ -386,4 +394,111 @@ func TestKeyAddTextLogsIn(t *testing.T) {
 		}
 		return nil
 	})
+}
+
+// Piped text holds one key: a second key is refused, and text after the
+// key's END line is not kept with it.
+func TestKeyAddTextOneKey(t *testing.T) {
+	invHome(t)
+	a, _ := edKeyText(t)
+	b, _ := edKeyText(t)
+	_, e := addKeyText(t, a+b, "k1")
+	if e == nil || e.Code != "KEY_INVALID" || echoes(e.Message+e.Hint, a+b) {
+		t.Errorf("two keys: %+v", e)
+	}
+	noKey(t, "k1")
+	if _, e := addKeyText(t, a+"\nrm -rf ~\nmore notes\n", "k1"); e != nil {
+		t.Fatalf("%s: %s", e.Code, e.Message)
+	}
+	st, _ := store.Load()
+	if priv, _ := store.ReadPrivateKey(st.Keys["k1"]); string(priv) != a {
+		t.Errorf("kept %q", priv)
+	}
+}
+
+// The key and its passphrase are saved in one step: when the save fails
+// after the passphrase is written, neither is kept; when NAME-passphrase is
+// taken inside the save, the credential that has it is left as it is.
+func TestKeyAddTextSaveOneStep(t *testing.T) {
+	invHome(t)
+	text, pub := encKeyText(t, "correct horse")
+	k := func() *store.Key {
+		return &store.Key{Name: "k1", Path: store.SealedKeyPrefix, Type: pub.Type(), Fingerprint: ssh.FingerprintSHA256(pub),
+			PublicKey: strings.TrimSpace(string(ssh.MarshalAuthorizedKey(pub))), Managed: true}
+	}
+	in := keyIn{text: text, asked: true, pass: "correct horse", passName: "k1-passphrase"}
+	saved := keepKeyWrite
+	keepKeyWrite = func(string, []byte, []byte) (string, error) { return "", errors.New("disk full") }
+	err := keepKeyText(tcl, k(), in, &keyResult{})
+	keepKeyWrite = saved
+	if err == nil {
+		t.Fatal("the failed save says nothing")
+	}
+	noKey(t, "k1")
+	if _, err := vault.Get("k1-passphrase"); err == nil {
+		t.Error("the passphrase stayed after the failed save")
+	}
+	setSecret(t, "k1-passphrase", "someone else's")
+	if err := keepKeyText(tcl, k(), in, &keyResult{}); toErr(err).Code != "SECRET_EXISTS" {
+		t.Errorf("taken inside the save: %v", err)
+	}
+	noKey(t, "k1")
+	if v, _ := vault.Get("k1-passphrase"); v != "someone else's" {
+		t.Errorf("the other credential was changed: %q", v)
+	}
+}
+
+// An AI agent's dry run says what the real run needs and reads nothing.
+func TestKeyAddTextAgentDryRun(t *testing.T) {
+	invHome(t)
+	setCallerEnv(t, "KOMANDO_AGENT", "1")
+	text, _ := edKeyText(t)
+	withStdin(t, text, func() {
+		d, e := invRun(t, "credential", "key", "add", "k1", "--dry-run")
+		meta, _ := d["_meta"].(map[string]any)
+		wb, _ := meta["would_be_blocked"].(map[string]any)
+		if e != nil || d["action"] != "would_add" || wb["code"] != "NEEDS_PERSON" {
+			t.Errorf("%v %+v", d, e)
+		}
+		if rest, _ := io.ReadAll(tcl.stdin); string(rest) != text {
+			t.Error("the dry run read the agent's input")
+		}
+	})
+	noKey(t, "k1")
+}
+
+// A key pasted into a form's key file field is refused there, without
+// repeating it, and points at the paste row.
+func TestFormKeyFileFieldRefusesKeyText(t *testing.T) {
+	invHome(t)
+	st, _ := loadState()
+	text, _ := edKeyText(t)
+	for name, sp := range map[string]formSpec{"server": serverSSHForm(tcl), "key add": keyAddSpec("file")} {
+		for _, q := range sp.qs {
+			if q.key != "identity" && q.key != "file" {
+				continue
+			}
+			for _, v := range []string{text, strings.Fields(text)[0]} {
+				p := q.check(st, formAnswers{}, v)
+				if !strings.Contains(p, "A key I paste") || echoes(p, text) || strings.Contains(p, "BEGIN") {
+					t.Errorf("%s: %q", name, p)
+				}
+			}
+		}
+	}
+}
+
+// Every command's flag error refuses a private key without repeating it:
+// a command with a flag error of its own calls keyTextFlagError too.
+func TestFlagErrorsRefuseKeyText(t *testing.T) {
+	files, _ := filepath.Glob("*.go")
+	for _, f := range files {
+		if strings.HasSuffix(f, "_test.go") {
+			continue
+		}
+		b, _ := os.ReadFile(f)
+		if strings.Contains(string(b), "SetFlagErrorFunc(") && !strings.Contains(string(b), "keyTextFlagError") {
+			t.Errorf("%s sets a flag error that does not call keyTextFlagError", f)
+		}
+	}
 }
