@@ -328,3 +328,70 @@ func TestCredentialListRowsOnlyInTheEnvelope(t *testing.T) {
 		}
 	}
 }
+
+// Masking text komando did not quote itself hides a value only up to a
+// blank or a quote: it never hides a command that runs after it.
+func TestMaskSecretsKeepsTheCommandVisible(t *testing.T) {
+	for _, in := range []string{
+		"komando host ssh exec web1 -- 'PGPASSWORD=x; rm -rf /data'",
+		`echo "x'--password=a" ; rm -rf /data ; echo "'"`,
+		"sh -c 'PGPASSWORD=x; rm -rf /data'",
+	} {
+		if got := MaskSecrets(in); !strings.Contains(got, "rm -rf /data") {
+			t.Errorf("MaskSecrets(%q) = %q hides the command that runs", in, got)
+		}
+	}
+}
+
+// MaskWords masks each word of an argument vector before komando quotes
+// it: an option's value runs to the end of its word, a NAME=value setting
+// ends at a blank as the shell reads it, a quoted value at its quote, and
+// no value crosses ; & | < > a backquote, $( or a line break, so the
+// command a word holds stays visible.
+func TestMaskWords(t *testing.T) {
+	for _, c := range []struct{ in, want string }{
+		{"--password=pa ss", "--password=[hidden]"},
+		{"PGPASSWORD=x; rm -rf /data", "PGPASSWORD=[hidden]; rm -rf /data"},
+		{"PGPASSWORD=x psql -c 'select 1'", "PGPASSWORD=[hidden] psql -c 'select 1'"},
+		{"PGPASSWORD='s3cret' psql", "PGPASSWORD='[hidden]' psql"},
+		{"PGPASSWORD='a b' psql", "PGPASSWORD='[hidden]' psql"},
+		{`PGPASSWORD="a b" psql`, `PGPASSWORD="[hidden]" psql`},
+		{"--password=a$(id) x", "--password=[hidden]$(id) x"},
+		{"--password=a`id` x", "--password=[hidden]`id` x"},
+		{"--password=a|tee x", "--password=[hidden]|tee x"},
+		{"--password=a\nreboot", "--password=[hidden]\nreboot"},
+		{"--password=a;b", "--password=[hidden];b"},
+		{"--password=a&b", "--password=[hidden]&b"},
+		{"--password=a<b", "--password=[hidden]<b"},
+		{"--password=a>b", "--password=[hidden]>b"},
+		{"--password=a token=b c", "--password=[hidden]"},
+		{"plain words", "plain words"},
+		{"", ""},
+	} {
+		if got := MaskWords([]string{"cmd", c.in}); len(got) != 2 || got[0] != "cmd" || got[1] != c.want {
+			t.Errorf("MaskWords(%q) = %q, want %q", c.in, got, c.want)
+		}
+	}
+}
+
+// In an argument vector the word after a secret option given without =
+// (--password VALUE) is its value: it is hidden whole, also when it starts
+// with a dash, as a parser takes it (read 9). The cost: after an option
+// that takes no value, the next option's name is hidden in the stored
+// copy. Only -- itself is kept, so where the command's words start stays
+// readable.
+func TestMaskWordsHidesTheValueWordOfASecretOption(t *testing.T) {
+	for _, c := range []struct{ in, want []string }{
+		{[]string{"mysql", "--password", "a b", "app"}, []string{"mysql", "--password", "[hidden]", "app"}},
+		{[]string{"kubectl", "--token", "abc123"}, []string{"kubectl", "--token", "[hidden]"}},
+		{[]string{"curl", "--token-file", "/run/t"}, []string{"curl", "--token-file", "/run/t"}},
+		{[]string{"kubelogin", "--oidc-client-secret", "-Xy9Secret_b64"}, []string{"kubelogin", "--oidc-client-secret", "[hidden]"}},
+		{[]string{"tool", "--password", "--verbose"}, []string{"tool", "--password", "[hidden]"}},
+		{[]string{"tool", "--password", "--", "x"}, []string{"tool", "--password", "--", "x"}},
+		{[]string{"echo", "password", "x"}, []string{"echo", "password", "x"}},
+	} {
+		if got := MaskWords(c.in); strings.Join(got, "|") != strings.Join(c.want, "|") {
+			t.Errorf("MaskWords(%q) = %q, want %q", c.in, got, c.want)
+		}
+	}
+}

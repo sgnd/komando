@@ -43,3 +43,23 @@ func TestScreenTierSaysWhatIsTrue(t *testing.T) {
 		}
 	}
 }
+
+// The review shows a command for a pod or a cluster as the program gets
+// its words, whole: a script given to sh -c is one word, nothing hidden.
+func TestScreenRemoteRunShowsTheWordsAsTheyRun(t *testing.T) {
+	for _, c := range []struct {
+		words      []string
+		want, deny string
+	}{
+		{[]string{"cluster", "kubernetes", "exec", "prod", "pod-a", "--", "sh", "-c", "rm /app/x"}, "This runs `sh -c 'rm /app/x'` on prod", ""},
+		{[]string{"cluster", "kubernetes", "raw", "prod", "--", "label", "pod", "pod-a", "note=a b"}, "This runs `label pod pod-a 'note=a b'` on prod", ""},
+		{[]string{"cluster", "kubernetes", "exec", "prod", "pod-a", "--", "mysql", "--password=pa ss"}, "`mysql '--password=pa ss'`", "[hidden]"},
+		{[]string{"cluster", "kubernetes", "exec", "prod", "pod-a", "--", "sh", "-c", "PGPASSWORD=|rm -rf /data"}, "PGPASSWORD=|rm -rf /data", "[hidden]"},
+		{[]string{"cluster", "kubernetes", "exec", "prod", "pod-a", "--", "dropdb", "--password", "prod"}, "`dropdb --password prod`", "[hidden]"},
+		{[]string{"host", "ssh", "exec", "web1", "--", "mysql", "--password=pa ss"}, "`mysql --password=pa ss`", "[hidden]"},
+	} {
+		if got := screenRemoteRun(c.words); !strings.Contains(got, c.want) || c.deny != "" && strings.Contains(got, c.deny) {
+			t.Errorf("%q: %q, want %q and no %q", c.words, got, c.want, c.deny)
+		}
+	}
+}

@@ -900,7 +900,7 @@ func TestPluginApprovalNamesTheProgram(t *testing.T) {
 	if _, e := cliRun(t, "--yes", "import", "kubeconfig", l.kubeconfigFile(t, plugin)); e != nil {
 		t.Fatalf("approved import: %+v", e)
 	}
-	if len(texts) != 1 || !strings.Contains(texts[0], "/bin/sh -c touch "+marker) {
+	if len(texts) != 1 || !strings.Contains(texts[0], "/bin/sh -c 'touch "+marker) {
 		t.Errorf("the import window shows the program: %q", texts)
 	}
 	// the conn is protected and the kubeconfig in the vault now runs
@@ -921,7 +921,7 @@ func TestPluginApprovalNamesTheProgram(t *testing.T) {
 	}
 	named := 0
 	for _, x := range texts {
-		if strings.Contains(x, "/bin/sh -c touch -c "+marker) {
+		if strings.Contains(x, "/bin/sh -c 'touch -c "+marker) {
 			named++
 		}
 	}

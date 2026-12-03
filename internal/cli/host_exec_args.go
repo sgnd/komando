@@ -21,7 +21,13 @@ func commandWords(cmdStr string, words []string, verb string) (string, error) {
 	if err := komandoFlagsAfterDash(verb, words); err != nil {
 		return "", err
 	}
-	return strings.Join(words, " "), nil
+	return execRemoteText(words), nil
+}
+
+// execRemoteText is the text the server's shell gets for the words after
+// --: what exec sends, and what the review shows (screenRemoteRun).
+func execRemoteText(words []string) string {
+	return strings.Join(words, " ")
 }
 
 // komandoFlagsAfterDash refuses words after -- that end with komando's

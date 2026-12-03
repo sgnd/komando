@@ -211,9 +211,8 @@ risky verbs also need --allow-dangerous.`,
 			}
 			verb := strings.ToLower(args[1])
 			tool := map[bool]string{true: "docker", false: "kubectl"}[t.host != nil]
-			// the destructive-command policy sees the words as typed (quoting
-			// them for the shell would hide them from its patterns)
-			if hits := withoutRulesOff(st, t.hosts(), policy.Check(strings.Join(append([]string{tool}, args[1:]...), " "), st.Settings.ExtraDenyPattern)); len(hits) > 0 {
+			// the destructive-command policy reads the words the tool gets (argvLine)
+			if hits := withoutRulesOff(st, t.hosts(), policy.Check(argvLine(append([]string{tool}, args[1:]...)), st.Settings.ExtraDenyPattern)); len(hits) > 0 {
 				risk = driver.RiskDestructive
 			}
 			if risk > driver.RiskRead && !write {
@@ -380,7 +379,7 @@ func importKubeconfig(cl *call, path string) (*importPlan, error) {
 		if e := x.Plugin(); e != nil {
 			// a person imported it, or allowed it (guardKubeImport): agents
 			// may run this program file for this conn without asking again
-			note := fmt.Sprintf("context %s logs in by running `%s` on this computer for every cluster command", n, pluginLine(e))
+			note := fmt.Sprintf("context %s logs in by running %s on this computer for every cluster command", n, pluginShown(cl, e))
 			prog := pluginProgram(e.Command)
 			if cl.isAgent() {
 				// a person said yes to this import, but the PATH is the
@@ -467,19 +466,22 @@ func kubeconfigConnNames(contexts []string) (names, clash map[string]string) {
 // reported.
 func guardKubeImport(cl *call, name string, x *kube.Context) error {
 	if e := x.Plugin(); e != nil {
-		line := pluginLine(e)
-		if hits := policy.Check(line, nil); len(hits) > 0 && !cl.dangerOK() && !policyAsk(cl, "context "+name+" logs in with `"+line+"`, which matches "+hits[0].Reason, name) {
+		line, shown := pluginLine(e), pluginShown(cl, e) // the policy reads the values, a person reads the names
+		if stop := pluginVarsStop(cl, "context "+name, shown, e, name); stop != nil {
+			return cl.policyStop(stop)
+		}
+		if hits := policy.Check(line, nil); len(hits) > 0 && !cl.dangerOK() && !policyAsk(cl, "context "+name+" logs in with "+shown+", which matches "+hits[0].Reason, name) {
 			return cl.policyStop(out.Errf(out.ExitPolicy, "POLICY_BLOCKED", "a credential plugin only prints a token; check the kubeconfig (if this program is intended, --allow-dangerous lets it run)",
-				"context %s logs in with `%s`, which matches destructive rules: %s (a credential plugin only prints a token: check the kubeconfig)", name, line, hits[0].Reason))
+				"context %s logs in with %s, which matches destructive rules: %s (a credential plugin only prints a token: check the kubeconfig)", name, shown, hits[0].Reason))
 		}
 		if cl.isAgent() {
-			if err := guardSafety(cl, "letting context "+name+" run `"+line+"` on this computer"+programNote(e.Command, pluginProgram(e.Command))+" whenever komando logs in, also for AI agents' later commands"); err != nil {
+			if err := guardSafety(cl, "letting context "+name+" run "+shown+" on this computer"+programNote(e.Command, pluginProgram(e.Command))+" whenever komando logs in, also for AI agents' later commands"); err != nil {
 				return err
 			}
 		}
 	}
 	if b := x.CloudLogin(); b != nil && cl.isAgent() {
-		if err := guardSafety(cl, "letting context "+name+" send a login made from this computer's "+cloudLoginName(b)+" login to "+clusterWay(x.Cluster)); err != nil {
+		if err := guardSafety(cl, "letting context "+name+" send a login made from this computer's "+cloudLoginName(b)+" login to "+clusterWay(cl, x.Cluster)); err != nil {
 			return err
 		}
 	}

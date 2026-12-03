@@ -387,3 +387,85 @@ func stringEnd(b []byte, i int) int {
 	}
 	return len(b)
 }
+
+// MaskWords masks each word of an argument vector, before komando quotes
+// the words into a line it stores or sends away (the audit line, the
+// protected question in the audit, a JSON dry run): lines a person approves
+// show the words as typed. Within one word the end of a value is known: an option's
+// value (--password=a b) runs to the end of the word, a value in quotes to
+// its quote, and a NAME=value setting ends at a blank, as the shell reads
+// it. No value crosses ; & | < > a backquote, $( or a line break, so a
+// command a word holds (sh -c 'PGPASSWORD=x; rm -rf /data') stays visible.
+// Masking the line after quoting cannot know where a word ends.
+//
+// The word after a secret option given without = (--password VALUE) is
+// its value, whatever it starts with: a parser takes -Xy9... there too.
+// Without the program's flags komando cannot tell an option that takes no
+// value, so the next option's name (--password --verbose) is hidden in the
+// stored copy; -- itself is kept. A short option (-p VALUE) names no
+// secret and is not known.
+func MaskWords(words []string) []string {
+	masked := make([]string, len(words))
+	for i, w := range words {
+		masked[i] = MaskSecrets(maskWordValues(w))
+		if i > 0 && secretOption(words[i-1]) && w != "" && w != "--" {
+			masked[i] = Hidden // --password VALUE: the next word is the value
+		}
+	}
+	return masked
+}
+
+// secretOption says whether w is an option whose name is a secret's and
+// that takes its value as the next word (--password, --token), not a
+// reference to one (--token-file).
+func secretOption(w string) bool {
+	name, ok := strings.CutPrefix(w, "-")
+	name = strings.TrimPrefix(name, "-")
+	return ok && name != "" && !strings.Contains(name, "=") && secretKey.MatchString(name) && !notSecretKey.MatchString(name)
+}
+
+// maskWordValues hides the NAME=value and option values of one word to
+// where MaskWords says they end.
+func maskWordValues(w string) string {
+	var b strings.Builder
+	last := 0
+	for _, m := range assign.FindAllStringSubmatchIndex(w, -1) {
+		if m[2] < last {
+			continue // inside a value hidden already
+		}
+		name, sep, v := w[m[2]:m[3]], w[m[4]:m[5]], w[m[6]:m[7]]
+		if credentialRef(name, sep, v) || keepValue(name, v) || prose(w, m) || sqlHiddenNext(w, m[7]) {
+			continue
+		}
+		end := m[7]
+		switch {
+		case strings.HasSuffix(sep, "'") || strings.HasSuffix(sep, `"`):
+			if k := strings.IndexByte(w[m[6]:], sep[len(sep)-1]); k >= 0 {
+				end = m[6] + k
+			}
+		case strings.HasPrefix(name, "-"):
+			end = len(w)
+		}
+		if k := commandStart(w[m[6]:end]); k >= 0 {
+			end = m[6] + k
+		}
+		if end <= m[6] {
+			continue
+		}
+		b.WriteString(w[last:m[6]])
+		b.WriteString(Hidden)
+		last = end
+	}
+	b.WriteString(w[last:])
+	return b.String()
+}
+
+// commandStart is where s holds a shell operator, a command substitution or
+// a line break (; & | < > ` $( and newline), or -1.
+func commandStart(s string) int {
+	k := strings.IndexAny(s, ";&|<>`\n")
+	if d := strings.Index(s, "$("); d >= 0 && (k < 0 || d < k) {
+		k = d
+	}
+	return k
+}

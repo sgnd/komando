@@ -48,7 +48,7 @@ var tierRuns = []tierRun{
 	{"credential key remove --delete-file dangerous", "credential.key.remove", []string{"k1", "--delete-file"}, false},
 	{"host exec dynamic dangerous", "host.ssh.exec", []string{"dev", "--", "rm -rf /"}, false},
 	{"snippet exec dynamic dangerous", "snippet.exec", []string{"wipe", "dev"}, false},
-	{"cluster exec dynamic dangerous", "cluster.kubernetes.exec", []string{"k8s", "pod/a", "--", "rm -rf /"}, false},
+	{"cluster exec dynamic dangerous", "cluster.kubernetes.exec", []string{"k8s", "pod/a", "--", "rm", "-rf", "/"}, false}, // a pod runs its words as given: one word would be a program named "rm -rf /"
 	{"cluster raw dynamic dangerous", "cluster.kubernetes.raw", []string{"k8s", "--write", "--", "delete", "pod", "a"}, false},
 	{"cache raw dynamic dangerous", "cache.redis.raw", []string{"r", "--write", "--", "FLUSHALL"}, false},
 	{"host ssh add --proxy-command dynamic dangerous", "host.ssh.add", []string{"x", "--address", "10.0.0.9", "--proxy-command", "rm -rf /"}, false},

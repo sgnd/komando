@@ -236,8 +236,7 @@ type Printer struct {
 	Start   time.Time
 	DryRun  bool
 	W       io.Writer // stdout: the envelope, or the text
-	// Err is stderr: notes, warnings, hints and, in text mode, errors.
-	// nil writes them nowhere.
+	// Err is stderr: notes, warnings, hints and, in text mode, errors; nil writes them nowhere.
 	Err io.Writer
 	// Width is the column a person's stderr lines wrap at, 0 for none (a
 	// pipe, an AI agent). nil wraps nothing.
@@ -270,9 +269,10 @@ type Printer struct {
 	// reads data from a target turns it on when the mask_personal setting
 	// covers that target.
 	Personal bool
-	hmu      sync.RWMutex // Secrets, loaded, hide: AddValue may run beside a command's output
+	hmu      sync.RWMutex // Secrets, loaded, hide, stores: AddValue may run beside a command's output
 	loaded   bool         // Secrets was called
 	hide     []hidden
+	stores   []storedLine // StoreAs
 }
 
 // RedactExact hides only the exact values komando keeps secret, never
@@ -293,7 +293,7 @@ func (p *Printer) Redact(s string) string {
 	if p.NoRedact {
 		return s
 	}
-	s = p.RedactExact(s)
+	s = p.RedactExact(p.sentText(s))
 	if p.Mask {
 		s = MaskSecrets(s)
 		if p.Personal {
@@ -310,7 +310,7 @@ func (p *Printer) redactJSON(b []byte, envelope bool) []byte {
 	if p.NoRedact {
 		return b
 	}
-	b = p.hideBase64JSON(b) // first: the later passes cannot see into base64
+	b = p.hideBase64JSON(p.sentJSON(b)) // first: the later passes cannot see into base64
 	for _, h := range p.hideList() {
 		b = bytes.ReplaceAll(b, []byte(h.json), []byte(h.label))
 	}

@@ -55,5 +55,57 @@ func confirmProtected(cl *call, names []string) bool {
 	cl.askedAbout = names
 	// exactly what will run, masked as the review masks it, and why it asks
 	it := map[bool]string{true: "it", false: "them"}[len(names) == 1]
-	return confirmYes(cl, fmt.Sprintf("%s (protected): about to run `%s`, which can change %s. Continue?", strings.Join(names, ", "), out.MaskSecrets(commandLine(cl)), it))
+	shown, stored := protectedQuestions(cl.args[1:], names, it)
+	storeYesAs(cl, shown, stored)
+	return confirmYes(cl, shown)
+}
+
+// protectedQuestions is the protected question as the person reads it
+// (protectedLine: the command as it runs) and as the audit stores it,
+// masked to hide first.
+func protectedQuestions(args, names []string, it string) (shown, stored string) {
+	q := "%s (protected): about to run `%s`, which can change %s. Continue?"
+	return fmt.Sprintf(q, strings.Join(names, ", "), protectedLine(args), it),
+		fmt.Sprintf(q, strings.Join(names, ", "), storedLine(args), it)
+}
+
+// storedLine is a komando command line as the audit stores it: the values
+// komando's parser gave its own secret flags hidden (ownSecretsHidden, so
+// -e NAME=value and a value that starts with a dash too), then every word
+// masked (out.MaskWords), then the line.
+func storedLine(args []string) string {
+	return out.MaskSecrets(commandLineOf(out.MaskWords(ownSecretsHidden(args))))
+}
+
+// protectedLine is the command line the protected question shows.
+func protectedLine(args []string) string {
+	return approvalLine(args, commandLineOf)
+}
+
+// storeYesAs has the audit store a yes to the question shown as stored:
+// the shown question is compared with earlier yeses of this command, in
+// memory only, and is never written.
+func storeYesAs(cl *call, shown, stored string) {
+	if cl.ttyStored == nil {
+		cl.ttyStored = map[string]string{}
+	}
+	cl.ttyStored[shown] = stored
+}
+
+// confirmedForAudit is what the audit's confirmed field holds, masked to
+// hide first: each yes as storeYesAs said to store it, any other question
+// as Printer.Stored stores it (a line it holds that StoreAs named, such as
+// a login program's words, as built from the masked words).
+func confirmedForAudit(cl *call) []string {
+	stored := make([]string, 0, len(cl.ttyYes)+1)
+	for _, q := range cl.ttyYes {
+		if s, ok := cl.ttyStored[q]; ok {
+			q = s
+		}
+		stored = append(stored, cl.out.Stored(q))
+	}
+	if cl.promptConfirmed != "" {
+		stored = append(stored, cl.out.Stored(cl.promptConfirmed))
+	}
+	return stored
 }
