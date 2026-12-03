@@ -136,6 +136,11 @@ func TestStoreRunPinnedRules(t *testing.T) {
 		{"names from a decoded $'...' in a hidden here-document", []string{"cat > /e <<EOF\nDB_PASSWORD=x`$'Qw9z\\x41bcd'`y\nEOF\nsystemctl restart a"}, RunSh, nil, []string{"Qw9z", "Abcd"}, []string{"cat", "systemctl"}},
 		{"names from the hidden tail of a masked word", []string{"ssh", "web1", "curl", "-u", "admin:x;Qw9zcmd", "extra"}, RunSh, nil, []string{"Qw9z"}, []string{"ssh", "curl"}},
 		{"a name beside a hidden value stays", []string{`curl -d "{\"password\":\"Qw9zzzz\",\"host\":\"$(hostname)\"}" https://x`}, RunSh, nil, []string{"Qw9z"}, []string{"curl", "hostname"}},
+		{"a value text masking hides across a blank", []string{"echo", "token=", "Qw9zzzz"}, RunSh, []string{"echo token= [hidden]"}, []string{"Qw9z"}, []string{"echo"}},
+		{"a value only the last check sees", []string{"echo", "token=", "&Qw9zzzz"}, RunSh, []string{"[hidden: a script of"}, []string{"Qw9z"}, []string{"echo"}},
+		{"NAME =x read as sh", []string{"API_TOKEN ='&Qw9zzzz'; uptime"}, RunSh, []string{"uptime"}, []string{"Qw9z"}, []string{"uptime"}},
+		{"a PowerShell credential object", []string{"New-Object System.Management.Automation.PSCredential('admin', $sec)"}, RunPowerShell, []string{"[hidden: a script of"}, nil, nil},
+		{"a kept value ends where a value can", []string{"x", "password=none&Qw9zzzz"}, RunSh, nil, []string{"Qw9z"}, []string{"x"}},
 		{"cmd /c's text is not read as sh", []string{"cmd /c \"set PGPASSWORD=)Qw9zzzz&& psql\""}, RunSh, nil, []string{"Qw9z"}, []string{"cmd"}},
 		{"API_TOKEN = 'x' read as sh", []string{"$env:API_TOKEN = '&Qw9zzzz'; Restart-Service w3svc"}, RunSh, nil, []string{"Qw9z"}, nil},
 	} {
@@ -156,5 +161,30 @@ func TestStoreRunPinnedRules(t *testing.T) {
 				t.Errorf("%s: names %q lack %q", c.name, names, n)
 			}
 		}
+	}
+}
+
+// Scripts in scripts are read to depth 3: a fourth level is hidden whole
+// when it looks secret.
+func TestStoreRunScriptDepth(t *testing.T) {
+	for depth, hidden := range map[int]bool{3: false, 4: true} {
+		s := "X_TOKEN=1; rm y"
+		for i := 0; i < depth; i++ {
+			s = "sh -c " + ShellWord(s)
+		}
+		got := StoreRun([]string{s}, RunSh).Text()
+		if strings.Contains(got, "a script of") != hidden || strings.Contains(got, "X_TOKEN=1") {
+			t.Errorf("depth %d: %q", depth, got)
+		}
+	}
+}
+
+// A quoted program name is called with & in PowerShell's line.
+func TestPSArgvLineCallsAQuotedProgram(t *testing.T) {
+	if got := PSArgvLine([]string{`C:\my tools\x.exe`, "a"}); got != `& 'C:\my tools\x.exe' a` {
+		t.Errorf("%q", got)
+	}
+	if got := PSArgvLine([]string{"Get-Item", "C:\\x"}); got != `Get-Item C:\x` {
+		t.Errorf("%q", got)
 	}
 }

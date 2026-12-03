@@ -233,3 +233,18 @@ func TestFlagsAfterDashHintInJSONKeepsNoValue(t *testing.T) {
 		t.Errorf("hint: %+v", e)
 	}
 }
+
+// The JSON plan masks the server's own env as --env: a value under a
+// secret's name is hidden.
+func TestDryRunPlanMasksTheServersEnv(t *testing.T) {
+	var plan bytes.Buffer
+	cl := &call{args: []string{"komando"}, out: &out.Printer{W: &plan, Err: io.Discard, Format: "json"}}
+	h := &store.Host{Name: "db1", Address: "10.0.0.5", Env: map[string]string{"API_TOKEN": "Qw9zzzz", "MODE": "full"}}
+	rec := out.StoreRun([]string{"uptime"}, out.RunSh)
+	if err := fleetDryRun(cl, "exec", []*store.Host{h}, sshx.RunRequest{Command: "uptime"}, rec, execOpts{}, 0, nil); err != nil {
+		t.Fatal(err)
+	}
+	if got := plan.String(); strings.Contains(got, "Qw9z") || !strings.Contains(got, "MODE='full'") || !strings.Contains(got, "API_TOKEN=") {
+		t.Errorf("plan: %s", got)
+	}
+}
