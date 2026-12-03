@@ -146,6 +146,14 @@ func DefaultHint(exit int) string {
 }
 
 func Errf(exit int, code, hint, format string, a ...any) *Error {
+	if slices.ContainsFunc(a, func(x any) bool { _, ok := x.(error); return ok }) {
+		a = slices.Clone(a)
+		for i, x := range a {
+			if e, ok := x.(error); ok {
+				a[i] = HideRedirectURLs(e)
+			}
+		}
+	}
 	return &Error{Code: code, Message: fmt.Sprintf(format, a...), Hint: hint, Exit: exit}
 }
 

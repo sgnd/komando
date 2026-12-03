@@ -23,8 +23,8 @@ func Client(rt http.RoundTripper, timeout time.Duration) *http.Client {
 // transport that signs or adds a token adds it again, so the login would
 // go out readable. It keeps net/http's usual limit of ten redirects.
 func KeepHTTPS(req *http.Request, via []*http.Request) error {
-	if len(via) > 0 && via[0].URL.Scheme == "https" && req.URL.Scheme != "https" {
-		return &DowngradeError{Target: hostOnly(req.URL)}
+	if err := KeepScheme(req, via); err != nil {
+		return err
 	}
 	if len(via) >= 10 {
 		return errors.New("stopped after 10 redirects")
@@ -32,14 +32,35 @@ func KeepHTTPS(req *http.Request, via []*http.Request) error {
 	return nil
 }
 
+// KeepScheme is KeepHTTPS without the limit on redirects, for a rule that
+// sets its own limit.
+func KeepScheme(req *http.Request, via []*http.Request) error {
+	if len(via) > 0 && via[0].URL.Scheme == "https" && req.URL.Scheme != "https" {
+		return &DowngradeError{Target: hostOnly(req.URL)}
+	}
+	return nil
+}
+
 // DowngradeError is a refused redirect from https to plain http. Target
 // is the scheme and host only: the path and the query of a redirect can
-// hold a signature or a token (a presigned storage URL).
+// hold a signature or a token (a presigned storage URL). Empty: the
+// redirect's target could not be read.
 type DowngradeError struct{ Target string }
 
 func (e *DowngradeError) Error() string {
-	return fmt.Sprintf("refusing a redirect from https to %s: komando does not send a login over plain http", e.Target)
+	if e.Target == "" {
+		return "refusing a redirect from https whose target cannot be read"
+	}
+	return fmt.Sprintf("refusing a redirect from https to %s: komando does not leave https once a request is on it", e.Target)
 }
+
+// RetryableError says the AWS SDK must not try again: the answer would be
+// the same redirect.
+func (e *DowngradeError) RetryableError() bool { return false }
+
+// RedirectRefused marks the error for out, which then names the URLs of
+// the request in it by scheme and host only (see out.HideRedirectURLs).
+func (e *DowngradeError) RedirectRefused() {}
 
 func hostOnly(u *url.URL) string { return u.Scheme + "://" + u.Host }
 
@@ -60,12 +81,28 @@ func (d downgradeRefuser) RoundTrip(req *http.Request) (*http.Response, error) {
 	}
 	switch resp.StatusCode {
 	case http.StatusMovedPermanently, http.StatusFound, http.StatusSeeOther, http.StatusTemporaryRedirect, http.StatusPermanentRedirect:
-		if loc, lerr := resp.Location(); lerr == nil && loc.Scheme != "https" {
+		loc, lerr := resp.Location()
+		switch {
+		case errors.Is(lerr, http.ErrNoLocation):
+			// net/http hands such an answer back as it is
+		case lerr != nil:
+			// net/http would quote the unreadable Location in its error
+			resp.Body.Close()
+			return nil, &DowngradeError{}
+		case loc.Scheme != "https":
 			resp.Body.Close()
 			return nil, &DowngradeError{Target: hostOnly(loc)}
 		}
 	}
 	return resp, nil
+}
+
+// CloseIdleConnections closes the idle connections of the transport
+// underneath, as http.Client.CloseIdleConnections expects of a transport.
+func (d downgradeRefuser) CloseIdleConnections() {
+	if c, ok := d.rt.(interface{ CloseIdleConnections() }); ok {
+		c.CloseIdleConnections()
+	}
 }
 
 // HTTPTransport is the *http.Transport under rt (RefuseDowngrade's, or rt

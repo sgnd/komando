@@ -61,7 +61,9 @@ func newestRelease(cl *call, ctx context.Context) (string, error) {
 func updateClient() *http.Client {
 	t := transport.HTTP()
 	t.Proxy = transport.Proxy() // a person's HTTPS_PROXY
-	return &http.Client{Transport: t, CheckRedirect: httpsOnlyRedirect}
+	c := transport.Client(t, 0)
+	c.CheckRedirect = httpsOnlyRedirect
+	return c
 }
 
 // httpsOnlyRedirect follows a redirect only when it stays on HTTPS, so a
@@ -69,7 +71,7 @@ func updateClient() *http.Client {
 // plain HTTP, and keeps net/http's usual limit of ten hops.
 func httpsOnlyRedirect(req *http.Request, via []*http.Request) error {
 	if req.URL.Scheme != "https" {
-		return fmt.Errorf("refusing a redirect to %s (komando update downloads over HTTPS only)", req.URL.Redacted())
+		return fmt.Errorf("refusing a redirect to %s://%s (komando update downloads over HTTPS only)", req.URL.Scheme, req.URL.Host)
 	}
 	if len(via) >= 10 {
 		return errors.New("stopped after 10 redirects")

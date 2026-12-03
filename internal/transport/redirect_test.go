@@ -305,3 +305,54 @@ func isHTTPClient(e ast.Expr) bool {
 	id, ok := sel.X.(*ast.Ident)
 	return ok && id.Name == "http"
 }
+
+type countingTransport struct {
+	http.RoundTripper
+	closed atomic.Int32
+}
+
+func (c *countingTransport) CloseIdleConnections() { c.closed.Add(1) }
+
+// A client from Client closes the idle connections of the transport
+// underneath, as WinRM's Close does.
+func TestClientClosesIdleConnections(t *testing.T) {
+	tr := &countingTransport{}
+	Client(tr, 0).CloseIdleConnections()
+	if tr.closed.Load() != 1 {
+		t.Error("CloseIdleConnections did not reach the transport")
+	}
+}
+
+// A redirect from https whose Location cannot be read is refused without
+// quoting it; a refusal on a later https hop carries the mark that makes
+// komando's output name that hop by scheme and host only.
+func TestClientRefusesUnreadableAndMarksHops(t *testing.T) {
+	const secret = "made-up-signature"
+	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/bad":
+			w.Header().Set("Location", "https://x/%zz?sig="+secret)
+			w.WriteHeader(http.StatusFound)
+		case "/hop":
+			http.Redirect(w, r, "/signed?sig="+secret, http.StatusFound)
+		case "/signed":
+			http.Redirect(w, r, "http://127.0.0.1:1/x", http.StatusFound)
+		}
+	}))
+	t.Cleanup(srv.Close)
+	tr, _ := HTTPTransport(srv.Client().Transport)
+	c := Client(tr, 5*time.Second)
+	_, err := c.Get(srv.URL + "/bad")
+	var d *DowngradeError
+	if !errors.As(err, &d) || strings.Contains(err.Error(), secret) {
+		t.Errorf("an unreadable Location: %v", err)
+	}
+	_, err = c.Get(srv.URL + "/hop")
+	var marked interface{ RedirectRefused() }
+	if !errors.As(err, &d) || !errors.As(err, &marked) || d.Target != "http://127.0.0.1:1" {
+		t.Errorf("a refusal on a later hop: %v", err)
+	}
+	if d.RetryableError() {
+		t.Error("a refused redirect is retryable")
+	}
+}

@@ -218,7 +218,7 @@ func toErr(err error) *out.Error {
 	if errors.As(err, &pe) {
 		return fileError(err)
 	}
-	return &out.Error{Code: "REMOTE_ERROR", Message: err.Error(), Exit: out.ExitError,
+	return &out.Error{Code: "REMOTE_ERROR", Message: out.HideRedirectURLs(err).Error(), Exit: out.ExitError,
 		Hint: "run it again with -o json for the details; `komando doctor` checks this computer's setup"}
 }
 

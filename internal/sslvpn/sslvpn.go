@@ -118,10 +118,13 @@ func httpClient(o Options, host string) (*http.Client, error) {
 	c := transport.Client(tr, 60*time.Second)
 	c.Jar = jar
 	c.CheckRedirect = func(req *http.Request, via []*http.Request) error {
+		if len(via) > 10 { // a portal's login may take ten redirects
+			return errors.New("too many redirects")
+		}
 		if req.URL.Scheme != "https" {
 			return errors.New("the portal redirects to plain http")
 		}
-		return transport.KeepHTTPS(req, via)
+		return transport.KeepScheme(req, via)
 	}
 	return c, nil
 }
