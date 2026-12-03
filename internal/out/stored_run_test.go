@@ -115,3 +115,43 @@ func TestStoredRunThrough(t *testing.T) {
 		t.Errorf("Labelled: %q %q %q", got.Text(), got.Names(), got.SHA256())
 	}
 }
+
+// Cases each pinned by one rule of the masker or the names.
+func TestStoreRunPinnedRules(t *testing.T) {
+	for _, c := range []struct {
+		name  string
+		words []string
+		kind  RunKind
+		holds []string // the text must hold each
+		lacks []string // the text and the names must lack each
+		names []string // the names must hold each
+	}{
+		{"names from a backquote in a hidden here-document", []string{"cat > /etc/a.env <<EOF\nDB_PASSWORD=x`Qw9zz`y\nEOF\nsystemctl restart a"}, RunSh, nil, []string{"Qw9zz"}, []string{"cat", "systemctl"}},
+		{"PowerShell -EncodedCommand is always hidden", []string{"powershell", "-enc", "SQBuAHYAbwBrAGUA"}, RunPowerShell, []string{"[hidden: a script of 16 bytes]"}, []string{"SQBuAHYA"}, []string{"powershell"}},
+		{"bash -lc after a lone CR is a script", []string{"bash", "-lc", "X_TOKEN=Qw9zzzz; rm -rf /d", "\r"}, RunSh, []string{"rm -rf /d"}, []string{"Qw9z"}, []string{"bash"}},
+		{"--from-literal with a plain key", []string{"kubectl", "create", "secret", "generic", "s", "--from-literal=db=Qw9zzzz"}, RunArgv, []string{"--from-literal=db=[hidden]"}, []string{"Qw9z"}, []string{"kubectl"}},
+		{"$env: as a word of sh", []string{"echo", "$env:API_TOKEN=Qw9zzzz"}, RunSh, nil, []string{"Qw9z"}, []string{"echo"}},
+		{"one word with no shell is quoted as it ran", []string{"a b"}, RunArgv, []string{"'a b'"}, nil, nil},
+		{"a word of sh text with an option and its value", []string{"echo", "x --password Qw9zzzz y"}, RunSh, nil, []string{"Qw9z"}, []string{"echo"}},
+		{"cmd /c's text is not read as sh", []string{"cmd /c \"set PGPASSWORD=)Qw9zzzz&& psql\""}, RunSh, nil, []string{"Qw9z"}, []string{"cmd"}},
+		{"API_TOKEN = 'x' read as sh", []string{"$env:API_TOKEN = '&Qw9zzzz'; Restart-Service w3svc"}, RunSh, nil, []string{"Qw9z"}, nil},
+	} {
+		r := StoreRun(c.words, c.kind)
+		names := strings.Join(r.Names(), " ")
+		for _, h := range c.holds {
+			if !strings.Contains(r.Text(), h) {
+				t.Errorf("%s: text %q lacks %q", c.name, r.Text(), h)
+			}
+		}
+		for _, l := range c.lacks {
+			if strings.Contains(r.Text(), l) || strings.Contains(names, l) {
+				t.Errorf("%s: %q, names %q hold %q", c.name, r.Text(), names, l)
+			}
+		}
+		for _, n := range c.names {
+			if !slices.Contains(r.Names(), n) {
+				t.Errorf("%s: names %q lack %q", c.name, names, n)
+			}
+		}
+	}
+}

@@ -2,6 +2,8 @@ package cli
 
 import (
 	"bytes"
+	"crypto/sha256"
+	"encoding/hex"
 	"io"
 	"strings"
 	"testing"
@@ -182,5 +184,42 @@ func TestStoredCopiesP1ClusterRun(t *testing.T) {
 	words = []string{"kubectl", "exec", "api", "--", "sh", "-c", "X_TOKEN=Xy7Qw9abc; rm -rf /data"}
 	if got := out.StoreRun(words, out.RunArgv).Text(); strings.Contains(got, "Qw9") || !strings.Contains(got, "rm -rf /data") {
 		t.Errorf("cluster run, sh -c: %q", got)
+	}
+}
+
+// End to end: the audit log's record of an exec has remote_commands, and
+// remote_sha256 only when remote hid nothing.
+func TestExecAuditRecordFields(t *testing.T) {
+	srv := startWordsServer(t)
+	srv.answer = func(string) (string, int) { return "", 0 }
+	before := len(auditText(t))
+	execEnvelope(t, "--", "PGPASSWORD='Xy7&Qw9' psql -c 'select 1'; uptime")
+	if log := auditText(t)[before:]; !strings.Contains(log, `"remote_commands":["psql","uptime"]`) || strings.Contains(log, "remote_sha256") || strings.Contains(log, "Qw9") {
+		t.Errorf("a command with a secret: %s", log)
+	}
+	before = len(auditText(t))
+	execEnvelope(t, "--", "uptime")
+	sum := sha256.Sum256([]byte("uptime"))
+	if log := auditText(t)[before:]; !strings.Contains(log, `"remote_commands":["uptime"]`) || !strings.Contains(log, `"remote_sha256":"`+hex.EncodeToString(sum[:])+`"`) {
+		t.Errorf("a command without one: %s", log)
+	}
+}
+
+// The record of a line komando runs (a snippet's, a module's): the
+// PowerShell rule when any host is a Windows server; a label stays the
+// text and keeps the names of what ran.
+func TestRecordOfALineKomandoRuns(t *testing.T) {
+	line := "$env:PGPASSWORD='Xy7Qw9'; psql -l"
+	unix, win := &store.Host{Name: "u"}, &store.Host{Name: "w", OS: store.OSWindows}
+	if got := (execOpts{}).record(line, []*store.Host{unix, win}).Text(); got != out.ScriptHidden(len(line)) {
+		t.Errorf("a mixed target: %q", got)
+	}
+	rec := opsRecord(opsSpec{command: "systemctl restart nginx", display: "snippet restart"}, []*store.Host{unix})
+	if rec.Text() != "snippet restart" || strings.Join(rec.Names(), " ") != "systemctl" {
+		t.Errorf("a label: %q %q", rec.Text(), rec.Names())
+	}
+	rec = opsRecord(opsSpec{command: "uptime", win: "Get-Uptime"}, []*store.Host{win})
+	if strings.Join(rec.Names(), " ") != "Get-Uptime" {
+		t.Errorf("Windows hosts only: %q", rec.Names())
 	}
 }
