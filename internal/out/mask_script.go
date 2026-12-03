@@ -114,17 +114,18 @@ func maskToken(s string, line []policy.Token, i int, handed []string, depth int)
 		prev = before[len(before)-1]
 	}
 	switch {
-	case hidesNext(prev) && t.Text != "" && t.Text != "--":
+	case hidesNext(before, t.Text) && t.Text != "" && t.Text != "--":
 		return Hidden, true // --password VALUE
 	case encodedOption(prog, prev) && t.Text != "":
 		return ShellWord(ScriptHidden(len(t.Text))), true
-	case slices.Contains(handed, t.Text) || shellText(before):
-		inner := maskScript(t.Text, depth+1)
-		return ShellWord(inner), inner != t.Text
-	case readsText(prog, prev):
+	case readsText(prog, prev): // before a handed script: cmd /c's text is not sh's
 		if m := programTextValue(prog, t.Text); m != t.Text {
 			return ShellWord(m), true
 		}
+		return "", false
+	case slices.Contains(handed, t.Text) || shellText(before):
+		inner := maskScript(t.Text, depth+1)
+		return ShellWord(inner), inner != t.Text
 	}
 	if name, v, found := strings.Cut(t.Text, "="); found && t.Expands && expansionOnly.MatchString(v) && !strings.Contains(name, "$") {
 		return "", false // NAME=$X, NAME=$(cmd): no value in the text; the substitution's line is masked in its place
@@ -169,10 +170,38 @@ func redirectOp(op string) bool {
 	return op[0] == '<' || op[0] == '>' || strings.HasPrefix(op, "&>")
 }
 
-// hidesNext says that the word after w is a secret: w is a secret option
-// that takes its value as the next word (--password VALUE), or
-// --from-literal, whose values are a Kubernetes secret's.
-func hidesNext(w string) bool { return w != "" && (secretOption(w) || w == "--from-literal") }
+// hidesNext says that w, after the words before, is a secret: the word
+// before is a secret option that takes its value as the next word
+// (--password VALUE) or --from-literal, whose values are a Kubernetes
+// secret's; or a secret's name and its = or : stand in words of their own
+// before it (API_TOKEN = x, $env:TOKEN= x, password: x, API_TOKEN =x), as
+// in another shell's language or a text komando reads as sh. A sh setting
+// with no value (PGPASSWORD= psql) is not one: the next word is the
+// command.
+func hidesNext(before []string, w string) bool {
+	if len(before) == 0 {
+		return false
+	}
+	prev := before[len(before)-1]
+	switch {
+	case prev == "":
+		return false
+	case secretOption(prev) || prev == "--from-literal":
+		return true
+	case (prev == "=" || prev == ":" || prev == "+=") && len(before) > 1:
+		return secretName(strings.TrimSuffix(before[len(before)-2], ":"))
+	case strings.HasPrefix(w, "=") || strings.HasPrefix(w, ":"):
+		return secretName(prev)
+	case strings.HasSuffix(prev, ":"):
+		return secretName(strings.TrimSuffix(prev, ":"))
+	case strings.HasSuffix(prev, "=") && !shAssignment.MatchString(prev):
+		return secretName(strings.TrimSuffix(prev, "="))
+	}
+	return false
+}
+
+// shAssignment is a word sh reads as a variable setting with no value.
+var shAssignment = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*=$`)
 
 // shells are the shells whose -c word is a script, read with sh's grammar
 // even where the policy hands no text (a lone \r makes it give up).
@@ -352,8 +381,17 @@ func commentCuts(s string, lines [][]policy.Token) []span {
 	return cuts
 }
 
-// maskWord is one word of an argument vector masked as one value.
-func maskWord(w string) string { return MaskSecrets(maskWordValues(w)) }
+// maskWord is one word of an argument vector masked as one value. A word
+// of several words (a quoted text) that looks secret where no rule of
+// maskWordValues hides it to its end (--password VALUE inside one word)
+// is hidden whole: komando is not sure where the value ends.
+func maskWord(w string) string {
+	v := maskWordValues(w)
+	if v == w && strings.ContainsAny(w, " \t\r\n") && holdsSecret(w) {
+		return Hidden
+	}
+	return MaskSecrets(v)
+}
 
 // maskArgs masks each word of an argument vector, for the stored copy:
 // a word a program in the words hands to a shell (sh -c 'X', as the
@@ -388,14 +426,14 @@ func maskArg(before []string, w string, handed bool) string {
 		prev = before[len(before)-1]
 	}
 	switch {
-	case hidesNext(prev) && w != "" && w != "--":
+	case hidesNext(before, w) && w != "" && w != "--":
 		return Hidden
 	case encodedOption(prog, prev) && w != "":
 		return ScriptHidden(len(w))
+	case readsText(prog, prev): // before a handed script: cmd /c's text is not sh's
+		return programTextValue(prog, w)
 	case handed || shellText(before):
 		return maskScript(w, 1)
-	case readsText(prog, prev):
-		return programTextValue(prog, w)
 	}
 	if m, ok := programValue(prog, before, w); ok {
 		return m
@@ -448,6 +486,21 @@ func holdsSecret(s string) bool {
 	for i, f := range words {
 		if secretOption(f) || maskArg(words[:i], f, false) != f {
 			return true
+		}
+	}
+	// the same words as sh reads them (-p'VALUE' is one word there)
+	lines, _ := policy.Lex(s)
+	for _, line := range lines {
+		var texts []string
+		for _, t := range line {
+			if t.Op {
+				texts = nil
+				continue
+			}
+			if maskArg(texts, t.Text, false) != t.Text {
+				return true
+			}
+			texts = append(texts, t.Text)
 		}
 	}
 	return false

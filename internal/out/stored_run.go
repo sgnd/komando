@@ -85,7 +85,7 @@ func StoreRun(words []string, kind RunKind) StoredRun {
 	if r.words == nil {
 		r.words = []string{r.text}
 	}
-	r.names = runNames(ran, kind == RunPowerShell)
+	r.names = runNames(ran, kind == RunPowerShell, hiddenValues(ran, words, kind))
 	if r.text == ran {
 		sum := sha256.Sum256([]byte(ran))
 		r.sha = hex.EncodeToString(sum[:])
@@ -149,8 +149,11 @@ func (r StoredRun) Labelled(label string) StoredRun {
 	return StoredRun{text: MaskSecrets(label), names: r.names, words: []string{label}}
 }
 
-// runNames are the program names in line, as a record lists them.
-func runNames(line string, ps bool) []string {
+// runNames are the program names in line, as a record lists them. A name
+// found inside one of hidden, the values the text hides, is "?": a
+// substitution in a password ("a`b`c") runs, but its name is part of the
+// value.
+func runNames(line string, ps bool, hidden []string) []string {
 	var found []string
 	var whole bool
 	if ps {
@@ -164,8 +167,8 @@ func runNames(line string, ps bool) []string {
 	}
 	names := make([]string, 0, len(found)+1)
 	for _, n := range found {
-		if len(regions) > 0 && !outside(line, n, regions) {
-			n = "?" // found only inside a ${ } the reader split: part of a value
+		if len(regions) > 0 && !outside(line, n, regions) || insideHidden(n, hidden) {
+			n = "?" // found only inside a ${ } the reader split, or inside a hidden value
 		}
 		names = append(names, storedName(n))
 	}
@@ -173,6 +176,103 @@ func runNames(line string, ps bool) []string {
 		names = append(names, "?")
 	}
 	return names
+}
+
+// hiddenValues are the texts of ran (the words run by kind) that a
+// record's text hides, read loosely: each value after a secret's name and
+// separator (to its closing quote, else to a blank or a line end), each
+// word the word-by-word rules mask (maskArg, over the words as sh reads
+// them and over the words of an argument vector), and each here-document
+// that looks secret.
+func hiddenValues(ran string, words []string, kind RunKind) []string {
+	var hidden []string
+	for _, m := range secretSep.FindAllStringSubmatchIndex(ran, -1) {
+		if !notSecretKey.MatchString(ran[m[2]:m[3]]) {
+			hidden = append(hidden, valueSpan(ran[m[4]:m[5]], ran[m[1]:]))
+		}
+	}
+	if len(words) > 1 || kind == RunArgv {
+		for i, w := range words {
+			hidden = appendHidden(hidden, w, maskArg(words[:i], w, false))
+		}
+	}
+	lines, _ := policy.Lex(ran)
+	for _, line := range lines {
+		var texts []string
+		for _, t := range line {
+			if t.Op {
+				texts = nil
+				continue
+			}
+			if t.Body != "" && holdsSecret(t.Body) {
+				hidden = append(hidden, t.Body)
+			}
+			hidden = appendHidden(hidden, t.Text, maskArg(texts, t.Text, false))
+			texts = append(texts, t.Text)
+		}
+	}
+	return hidden
+}
+
+// appendHidden adds to hidden what masked, the copy of the word w, hides
+// of it: what follows the kept start of a word masked to its end
+// (--password=[hidden]), the whole word for a word hidden whole or a
+// program hidden as a script. A script masked in place adds nothing: the
+// values in it are found by their names.
+func appendHidden(hidden []string, w, masked string) []string {
+	switch {
+	case masked == w:
+	case masked == Hidden || strings.HasPrefix(masked, "[hidden: a script"):
+		hidden = append(hidden, w)
+	case strings.HasSuffix(masked, Hidden) && strings.HasPrefix(w, strings.TrimSuffix(masked, Hidden)):
+		hidden = append(hidden, w[len(masked)-len(Hidden):])
+	}
+	return hidden
+}
+
+// valueSpan is the value at the start of rest, after a secret's separator
+// sep: to the quote that closes the one sep or rest opens, else to a
+// blank, a quote, a backslash or a line end.
+func valueSpan(sep, rest string) string {
+	q := byte(0)
+	switch {
+	case strings.HasSuffix(sep, "'") || strings.HasSuffix(sep, `"`):
+		q = sep[len(sep)-1]
+	case rest != "" && (rest[0] == '\'' || rest[0] == '"'):
+		q, rest = rest[0], rest[1:]
+	}
+	if q != 0 {
+		if i := strings.IndexByte(rest, q); i >= 0 {
+			return rest[:i]
+		}
+		return rest
+	}
+	if i := strings.IndexAny(rest, " \t\r\n\"'\\"); i > 0 {
+		return rest[:i]
+	} else if i == 0 {
+		return ""
+	}
+	return rest
+}
+
+// insideHidden says that the name n is part of one of hidden: read
+// without quotes and backslashes (the reader took them off the name), it
+// is in a hidden value, or shares four characters in a row with one.
+func insideHidden(n string, hidden []string) bool {
+	plain := strings.NewReplacer(`'`, "", `"`, "", `\`, "")
+	pn := plain.Replace(n)
+	for _, h := range hidden {
+		ph := plain.Replace(h)
+		if pn != "" && strings.Contains(ph, pn) {
+			return true
+		}
+		for i := 0; i+4 <= len(pn); i++ {
+			if strings.Contains(ph, pn[i:i+4]) {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 // outside says that n occurs in line outside every one of regions.

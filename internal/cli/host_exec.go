@@ -37,7 +37,7 @@ type execData struct {
 	// the record of what ran (out.StoreRun): its text, secrets hidden; the
 	// program names; the hash of the line, absent when the text hid any of it
 	Command       string           `json:"command"`
-	Commands      []string         `json:"commands"`
+	Commands      []string         `json:"commands,omitempty"`
 	CommandSHA256 string           `json:"command_sha256,omitempty"`
 	Results       []execHostResult `json:"results"`
 	Summary       runSummary       `json:"summary"`
