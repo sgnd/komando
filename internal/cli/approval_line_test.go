@@ -283,7 +283,7 @@ func TestExecReviewShowsTheTextTheServerGets(t *testing.T) {
 	if strings.Contains(got, "$'") {
 		t.Errorf("review %q quotes the text, which the server never sees", got)
 	}
-	if got := screenRemoteRun([]string{"host", "ssh", "exec", "web1", "--", "rm\t-rf\t/data", "a b"}); !strings.Contains(got, "This runs `rm\\t-rf\\t/data a b` on web1") {
+	if got := screenRemoteRun([]string{"host", "ssh", "exec", "web1", "--", "rm\t-rf\t/data", "a b"}); !strings.Contains(got, "This runs `'rm\\t-rf\\t/data' 'a b'` on web1") {
 		t.Errorf("review %q", got)
 	}
 }
