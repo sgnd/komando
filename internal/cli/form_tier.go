@@ -289,9 +289,20 @@ func screenRemoteRun(words []string) string {
 		return ""
 	}
 	remote := c.Flags().Args()[d:]
-	if !strings.Contains(" "+c.CommandPath()+" ", " cluster ") { // a server's shell gets one text
-		return remoteTextReview(execRemoteText(remote, false), pos[0])
+	switch {
+	case strings.Contains(" "+c.CommandPath()+" ", " cluster "):
+		// a pod's or a cluster's command runs as these words
+		return "This runs `" + remoteLineShown(remote, argvLine) + "` on " + pos[0] + "; komando cannot tell whether that changes something."
+	case c.CommandPath() == "komando host ssh exec":
+		return remoteTextReview(execRemoteText(remote, windowsHost(pos[0])), pos[0]) // the text the server's shell gets
 	}
-	// a pod's or a cluster's command runs as these words
-	return "This runs `" + remoteLineShown(remote, argvLine) + "` on " + pos[0] + "; komando cannot tell whether that changes something."
+	return remoteTextReview(strings.Join(remote, " "), pos[0]) // the words as the service gets them
+}
+
+// windowsHost says whether name is a saved Windows server, for a review
+// that shows the line its PowerShell runs. A group or a pattern reads as
+// Unix servers.
+func windowsHost(name string) bool {
+	st, err := loadState()
+	return err == nil && st.Hosts[name] != nil && st.Hosts[name].Windows()
 }
