@@ -29,6 +29,9 @@ var guardUnreadLines = []string{
 	"A=$(true)$(true) /usr/bin/tru?", `read X <<< true; A="$(true)" $X`, "A=`true` {true,}", "A=`true` =true",
 	"X=$(echo /usr/bin/tru?) /usr/bin/tru?", "P=/usr/bin/tru?; X=$(echo /usr/bin/tru?) $P",
 	"X=$(echo /usr/bin/tru?) $(echo /usr/bin/tru?)", "read V; X=$(echo $V) $V", "X=$(echo /usr/bin/true) $(echo /usr/bin/true)",
+	// the program after an assigned output that prints several words
+	"read V; X=$(echo $V /usr/bin/true) $(echo /usr/bin/true $V)", "read V; X=$(echo $V a /usr/bin/tru?) /usr/bin/tru?",
+	"read V; X=$(echo $V a) Y=$(echo $V b) $(echo true $V)", "read V; X=$(echo $V a) nice /usr/bin/tru?",
 	"echo $(case a in a) /usr/bin/tru?;; esac)",
 	// after an escaped $( or a comment that holds $( or a backquote
 	`echo "\$("; case a in a) /usr/bin/tru?;; esac`, `echo "\$("; read X <<< true; case a in a) $X;; esac`,
@@ -111,6 +114,7 @@ var guardPlainLines = []string{
 	`echo "\$("`, "# note $(x)\nls", "# cleanup $(old\necho $(ls -d src) *.go", "n=0; n=$((n+1)); echo $n", "arr[1]=2; echo ${arr[1]}",
 	"i=0; arr[$((i+1))]=2; echo ${arr[1]}",
 	`X=$(ls -d src/*); echo "$X"`, "grep -n 'let a[$(i)]' notes.txt",
+	"read V; X=$(echo $V a b); echo $X", "read V; X=$(echo $V a) Y=$(echo $V b) true", "read V; X=$(echo $V a b) true",
 	`sed -n "$(grep -n y notes.txt | cut -d: -f1),+45p" notes.txt`, `sed -n "$(grep -n 'describe("x' t.ts | cut -d: -f1),\$p" t.ts`,
 	`D=$(ls -d /srv/app/pkg@1.7*/dist); echo $D`, "cat > notes.md <<EOF\npython3 reads os.environ here\nEOF",
 	`echo "$(grep 'a"b' notes.txt)" "$UNSET here"`,
