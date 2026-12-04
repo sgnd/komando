@@ -27,6 +27,8 @@ var guardUnreadLines = []string{
 	// after an assignment in front of the program, whatever it holds
 	`A="$(date)" /usr/bin/tru?`, "A=`true` /usr/bin/tru?", "A=x$(true) /usr/bin/tru?", "A=$(true)x /usr/bin/tru?",
 	"A=$(true)$(true) /usr/bin/tru?", `read X <<< true; A="$(true)" $X`, "A=`true` {true,}", "A=`true` =true",
+	"X=$(echo /usr/bin/tru?) /usr/bin/tru?", "P=/usr/bin/tru?; X=$(echo /usr/bin/tru?) $P",
+	"X=$(echo /usr/bin/tru?) $(echo /usr/bin/tru?)", "read V; X=$(echo $V) $V",
 	"echo $(case a in a) /usr/bin/tru?;; esac)",
 	// after an escaped $( or a comment that holds $( or a backquote
 	`echo "\$("; case a in a) /usr/bin/tru?;; esac`, `echo "\$("; read X <<< true; case a in a) $X;; esac`,
@@ -135,7 +137,7 @@ var guardPlainLines = []string{
 // guardPlainFormVars are the variables the lines name; the test unsets
 // them, so the environment it runs in does not decide a line.
 var guardPlainFormVars = []string{"EDITOR", "DOCKER", "PYTHON", "SUDO", "CC", "PAGER", "X", "x", "GREP", "GO", "UNSET",
-	"UNSET_X", "P", "a", "arr", "SH", "SHELL", "D", "R", "PY", "PRICE", "v", "u", "A", "n", "TOKEN", "VERSION"}
+	"UNSET_X", "P", "a", "arr", "SH", "SHELL", "D", "R", "PY", "PRICE", "v", "u", "A", "n", "TOKEN", "VERSION", "V"}
 
 // plainFormHome is guardLineHome with guardPlainFormVars unset.
 func plainFormHome(t *testing.T) string {
