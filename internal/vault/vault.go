@@ -97,8 +97,8 @@ func init() { cloud.UnlockEnv = unlockEnv }
 // TakeUnlockEnv takes KOMANDO_VAULT_PASS and the UnlockVars out of this
 // process's environment when komando starts, so no program it starts
 // (ssh, kubectl, a VPN client, a dump tool, a background tunnel) inherits
-// them: a long-running one would show them for hours (`ps eww`,
-// /proc/PID/environ). komando reads them from memory (cloud.UnlockEnv);
+// them: a long-running one would keep them readable by other programs of
+// the user for hours. komando reads them from memory (cloud.UnlockEnv);
 // its own background processes get them on stdin (PassOnStdin).
 func TakeUnlockEnv() {
 	Passphrase()
@@ -144,8 +144,8 @@ func unlockEnv(name string) string {
 // SelfEnv is the environment for komando processes started by komando
 // that need the vault: a command the menu runs. A background process that
 // runs for long gets the passphrase on stdin instead (PassOnStdin): its
-// environment stays in view for as long as it runs (`ps eww`,
-// /proc/PID/environ), to every program of the user.
+// environment stays readable by every program of the user for as long as
+// it runs.
 func SelfEnv() []string {
 	env := os.Environ()
 	if p := Passphrase(); p != "" {
