@@ -36,7 +36,7 @@ func TestGuardVariableNameFormsStayAllowed(t *testing.T) {
 		"declare -p myvar", "declare -a list", "declare -x A=1", "export FOO=1", "export -n FOO",
 		"export PATH=$PATH:/opt/bin", "typeset -i n", "typeset -Z 3 n", "local x=1", "readonly R=1",
 		"declare -f myfn", "set -e", "set -euo pipefail", "set -- a b", "set -o", "set -A arr a b",
-		"printenv PATH", "printenv -0 PATH", "compgen -v", "unset FOO",
+		"printenv PATH", "printenv -0 PATH", "unset FOO",
 		"set -x", "export PATH", "readonly X=1",
 	}, false)
 }

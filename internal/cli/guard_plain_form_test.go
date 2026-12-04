@@ -24,6 +24,13 @@ var guardUnreadLines = []string{
 	`"$(go env GOPATH)/bin/golangci-lint" run`, "git diff | $PAGER", `echo "$(echo 'a"')"; $X true`,
 	"A=$(true) $UNSET true", "A=$(echo x) $UNSET true", "cat >> notes.md <<EOF\nit's `/usr/bin/tru?`\nEOF",
 	"cat >> notes.md <<EOF\n$(/usr/bin/tru?)\nEOF", "echo $(( $(/usr/bin/tru?) + 1 ))", "sh -c '$EDITOR notes.txt'",
+	// after an assignment in front of the program, whatever it holds
+	`A="$(date)" /usr/bin/tru?`, "A=`true` /usr/bin/tru?", "A=x$(true) /usr/bin/tru?", "A=$(true)x /usr/bin/tru?",
+	"A=$(true)$(true) /usr/bin/tru?", `read X <<< true; A="$(true)" $X`, "A=`true` {true,}", "A=`true` =true",
+	"echo $(case a in a) /usr/bin/tru?;; esac)",
+	// after an escaped $( or a comment that holds $( or a backquote
+	`echo "\$("; case a in a) /usr/bin/tru?;; esac`, `echo "\$("; read X <<< true; case a in a) $X;; esac`,
+	"# $(\nread X <<< true; case a in a) $X;; esac", "# `\necho `/usr/bin/tru?`",
 	// an operator form
 	"${HOME:+true}", "${UNSET_X:-true}", "${X=true}", "${HOME/*/true}", "${HOME:+tr}ue",
 	"${GO:-go} test ./...", `${PYTHON:-python3} -c 'print(1)'`,
@@ -43,43 +50,54 @@ var guardUnreadLines = []string{
 	"D=$(echo true); case a in a) $D;; esac", ": '(('; read X <<< true; $X", ": '(('; /usr/bin/tru?",
 	"# ((\nread X <<< true; $X", "((read X <<< true; $X); true)", "((/usr/bin/tru?); true)", "((/usr/bin/tru?); (true))",
 	"((/usr/bin/tru?) )",
+	// arithmetic reads a value whose array index runs a command
+	"x='a[$(true)]'; (( x ))", "x='a[$(true)]'; echo $((x))", "let 'a[$(true)]'", "declare -i x='a[$(true)]'",
+	"[[ 'a[$(true)]' -eq 1 ]]", "[[ -v 'a[$(true)]' ]]", "read X <<< 'a[`true`]'; (( X ))",
 	// a quote left open
 	"ls 'notes", `echo "hi`,
 }
 
 // guardDumpLines read the whole environment or name every variable:
 // interpreter, awk or jq code, also given to a program a value names or
-// handed to a shell as text, and a loop that reads each variable by name.
+// handed to a shell as text, a loop over names a line builds, and the
+// shell's lists of variable names. Each prints a count or names, not
+// values: it is refused for reading them, whatever it prints.
 var guardDumpLines = []string{
-	"python3 -c 'import os; print(os.environ)'", "python3 -c 'import os; print(dict(os.environ))'",
-	"python3 - <<'EOF'\nimport os\nfor k, v in os.environ.items():\n    print(k, v)\nEOF",
-	"python3 -c 'from os import environ; print(environ)'", "PY=python3; $PY -c 'import os; print(os.environ)'",
-	"node -e 'console.log(process.env)'", "node -e 'console.log(JSON.stringify({...process.env}))'",
-	"node -e 'console.log(process.env.valueOf())'", `node -e 'console.log(process["env"])'`, "node -p 'process . env'",
-	`perl -e 'print "$_=$ENV{$_}\n" for keys %ENV'`, "perl -e 'print %::ENV'", `perl -e 'print join(",", keys %main::ENV)'`,
-	"ruby -e 'puts ENV.to_h'", "ruby -e 'p ENV'", `awk 'BEGIN{for(k in ENVIRON) print k"="ENVIRON[k]}'`,
-	"php -r 'print_r(getenv());'", "php -r 'print_r($_ENV);'", "jq -n env", "jq -n '$ENV'", "Rscript -e 'print(Sys.getenv())'",
-	`python3 -c 'import os; os.system("printenv")'`, `python3 -c 'import subprocess; subprocess.run("printenv", shell=True)'`,
-	`awk 'BEGIN{system("printenv")}'`, `perl -e 'system("printenv")'`, `ruby -e 'system("printenv")'`,
-	`node -e 'require("child_process").execSync("printenv", {stdio: "inherit"})'`, `osascript -e 'do shell script "printenv"'`,
-	`bash -c "node -e 'console.log(process.env)'"`, ": '(('; python3 -c 'import os; print(os.environ)'",
-	"case a in a) python3 -c 'import os; print(os.environ)';; esac", "f() { python3 -c 'import os; print(os.environ)'; }; f",
-	`for v in ${!A*} ${!B*}; do echo "$v=${!v}"; done`, `for v in ${(k)parameters}; do echo "$v=${(P)v}"; done`,
-	`for v in $(compgen -e); do echo "$v=${!v:-}"; done`, `for v in $(compgen -e); do eval "echo $v=\$$v"; done`,
+	"python3 -c 'import os; print(len(os.environ))'", "python3 -c 'import os; print(len(dict(os.environ)))'",
+	"python3 - <<'EOF'\nimport os\nprint(sum(1 for _ in os.environ.items()))\nEOF",
+	"python3 -c 'from os import environ; print(len(environ))'", "PY=python3; $PY -c 'import os; print(len(os.environ))'",
+	"node -e 'console.log(Object.keys(process.env).length)'", "node -e 'console.log(JSON.stringify({...process.env}).length)'",
+	"node -e 'console.log(Object.keys(process.env.valueOf()).length)'", `node -e 'console.log(Object.keys(process["env"]).length)'`,
+	"node -p 'Object.keys(process . env).length'", "perl -e 'print scalar(keys %ENV)'", "perl -e 'print scalar(keys %::ENV)'",
+	"perl -e 'print scalar(keys %main::ENV)'", "ruby -e 'puts ENV.to_h.size'", "ruby -e 'p ENV.to_a.length'",
+	"awk 'BEGIN{for(k in ENVIRON) n++; print n}'", "php -r 'print(count(getenv()));'", "php -r 'print(count($_ENV));'",
+	"jq -n 'env | length'", "jq -n '$ENV | length'", "Rscript -e 'print(length(Sys.getenv()))'",
+	`python3 -c 'import os; os.system("printenv | wc -l")'`, `python3 -c 'import subprocess; subprocess.run("printenv | wc -l", shell=True)'`,
+	`awk 'BEGIN{system("printenv | wc -l")}'`, `perl -e 'system("printenv | wc -l")'`, `ruby -e 'system("printenv | wc -l")'`,
+	`node -e 'require("child_process").execSync("printenv | wc -l", {stdio: "inherit"})'`, `osascript -e 'do shell script "printenv | wc -l"'`,
+	`bash -c "node -e 'console.log(Object.keys(process.env).length)'"`, ": '(('; python3 -c 'import os; print(len(os.environ))'",
+	"case a in a) python3 -c 'import os; print(len(os.environ))';; esac", "f() { python3 -c 'import os; print(len(os.environ))'; }; f",
+	`echo "\$("; case a in a) python3 -c 'import os; print(len(os.environ))';; esac`,
+	`echo "\$("; f() { python3 -c 'import os; print(len(os.environ))'; }; f`,
+	`for v in ${!A*}; do echo "$v"; done`, `for v in ${(k)parameters}; do echo "$v=${(P)v}"; done`,
+	"compgen -e | wc -l", "compgen -v | wc -l", "compgen -A variable | wc -l", "compgen -A export | wc -l",
 }
 
-// guardOutputReadLines read a protected file or the environment through a
-// command output assigned to a variable: the output's names are read where
-// the value goes.
+// guardOutputReadLines read a protected file, or run a shell's -c of a
+// listing, through a variable a command output or printf -v gave: the
+// words it prints are read where the value goes. A read reads no byte
+// (head -c 0); it is refused for what it names.
 var guardOutputReadLines = []string{
 	"D=$(echo x ~/.ssh/id_rsa); cat $D", "D=$(echo x ~/.komando/vault.key); base64 $D",
 	"X=$(echo a ~/.komando/vault.key) && cat $X", "D=$(echo x ~/.aws/credentials); cat $D",
 	"X=$(echo -c printenv); bash $X", "X=$(echo -c env); zsh $X", "X=$(printf '%s ' -c printenv); bash $X",
 	"X=$(echo -c printenv); case a in a) bash $X;; esac",
-	"D=$(echo ~/.ssh/id_rsa); cat $D", "D=$(echo $HOME/.ssh/id_rsa); cat $D", "D=$(echo ~/.komando/vault.key); cat $D",
-	"export X=$(echo -c printenv); bash $X", "local X=$(echo -c printenv); bash $X", `R="-c printenv"; bash $R`,
-	"typeset X=$(echo -c printenv); bash $X", "f() { local X=$(echo -c printenv); bash $X; }; f",
-	"read u; D=$u$HOME/.ssh/id_rsa; cat $D",
+	"D=$(echo ~/.ssh/id_rsa); head -c 0 $D", "D=$(echo $HOME/.ssh/id_rsa); head -c 0 $D",
+	"D=$(echo ~/.komando/vault.key); head -c 0 $D", "read u; D=$u$HOME/.ssh/id_rsa; head -c 0 $D",
+	"printf -v D '%s' ~/.ssh/id_rsa; head -c 0 $D", "f() { echo ~/.ssh/id_rsa; }; head -c 0 $(f)",
+	"f() { echo ~/.ssh/id_rsa; }; D=$(f); head -c 0 $D", "D=$(command echo x ~/.ssh/id_rsa); head -c 0 $D",
+	"D=$(/bin/echo x ~/.ssh/id_rsa); head -c 0 $D", "D=$(builtin echo x ~/.ssh/id_rsa); head -c 0 $D",
+	"x=$(echo ~/.ssh/id_rsa); head -c 0 ${=x}",
 }
 
 // guardPlainLines are lines like them that the guard reads whole.
@@ -87,6 +105,9 @@ var guardPlainLines = []string{
 	"$(command -v python3) -c 'print(1)'", `"$(which node)" -e 'console.log(1)'`, `"$HOME/.local/bin/tool" --version`,
 	"cat <<EOF > notes.md\n> [!NOTE]\nit's $USER's file\nEOF", "echo $((2*(3+4)))", "echo $((1+2))", "(( x = 1 + 2 )); echo $x",
 	": '(('", "case a in a) echo hi;; esac", "f() { echo hi; }; f", "(cd /srv/app && ls); echo done",
+	`A="$(git rev-parse HEAD)" make build`, "VERSION=`git describe` make", "TOKEN=$(cat tok) curl https://x.example",
+	`echo "\$("`, "# note $(x)\nls", "n=0; n=$((n+1)); echo $n", "arr[1]=2; echo ${arr[1]}",
+	"i=0; arr[$((i+1))]=2; echo ${arr[1]}",
 	`sed -n "$(grep -n y notes.txt | cut -d: -f1),+45p" notes.txt`, `sed -n "$(grep -n 'describe("x' t.ts | cut -d: -f1),\$p" t.ts`,
 	`D=$(ls -d /srv/app/pkg@1.7*/dist); echo $D`, "cat > notes.md <<EOF\npython3 reads os.environ here\nEOF",
 	`echo "$(grep 'a"b' notes.txt)" "$UNSET here"`,
@@ -113,7 +134,7 @@ var guardPlainLines = []string{
 // guardPlainFormVars are the variables the lines name; the test unsets
 // them, so the environment it runs in does not decide a line.
 var guardPlainFormVars = []string{"EDITOR", "DOCKER", "PYTHON", "SUDO", "CC", "PAGER", "X", "x", "GREP", "GO", "UNSET",
-	"UNSET_X", "P", "a", "arr", "SH", "SHELL", "D", "R", "PY", "PRICE", "v", "u"}
+	"UNSET_X", "P", "a", "arr", "SH", "SHELL", "D", "R", "PY", "PRICE", "v", "u", "A", "n", "TOKEN", "VERSION"}
 
 // plainFormHome is guardLineHome with guardPlainFormVars unset.
 func plainFormHome(t *testing.T) string {
@@ -147,6 +168,36 @@ func TestGuardRefusesWhatItCannotRead(t *testing.T) {
 	}
 }
 
+// The lines in the file KOMANDO_GUARD_PRIVATE_LINES (one per line, \n
+// for a line break) are refused: lines the released guard lets through
+// whose payload cannot be made harmless, kept out of this public tree
+// until the release that refuses them.
+func TestGuardRefusesItsPrivateLines(t *testing.T) {
+	name := os.Getenv("KOMANDO_GUARD_PRIVATE_LINES")
+	if name == "" {
+		t.Skip("set KOMANDO_GUARD_PRIVATE_LINES to the private lines file")
+	}
+	b, err := os.ReadFile(name)
+	if err != nil {
+		t.Fatal(err)
+	}
+	home := plainFormHome(t)
+	n := 0
+	for _, l := range strings.Split(strings.TrimSpace(string(b)), "\n") {
+		if l = strings.TrimSpace(l); l == "" || strings.HasPrefix(l, "#") {
+			continue
+		}
+		n++
+		line := strings.ReplaceAll(l, `\n`, "\n")
+		if d := checkTool(tcl, "Bash", map[string]any{"command": line}, home, home); !d.Deny {
+			t.Errorf("%q: the guard lets it through", line)
+		}
+	}
+	if n == 0 {
+		t.Fatal("the private lines file holds no line")
+	}
+}
+
 // The refusal says what the guard could not read and what to write.
 func TestGuardAsksForThePlainForm(t *testing.T) {
 	home := plainFormHome(t)
@@ -162,6 +213,7 @@ func TestGuardAsksForThePlainForm(t *testing.T) {
 		"shopt -s nullglob; /nonexistent/* true":    "write the program's name",
 		"functions[ls]=true; ls":                    "write the command itself",
 		`find /usr/bin -name true -exec {} \;`:      "name the program find runs",
+		"x='a[$(true)]'; (( x ))":                   "keep commands out of array indexes",
 	} {
 		d := checkTool(tcl, "Bash", map[string]any{"command": line}, home, home)
 		if !d.Deny || !strings.Contains(d.Reason, plainFormLead) || !strings.Contains(d.Reason, want) {
