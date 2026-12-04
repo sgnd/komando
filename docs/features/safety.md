@@ -271,8 +271,9 @@ it can, which is best effort: a line can be written so that the guard does
 not read it. Where it cannot read a line with certainty, it refuses it and
 asks for the plain form: a program that is a value it cannot read before the
 line runs, a glob or a `{a,b}` list as the program, a variable read by a name
-the line builds, interpreter or awk code that reads the whole environment,
-and a line with a quote or a `$( )` left open. It does not stop a script an agent
+the line builds, a command name renamed through a shell table, interpreter,
+awk or jq code that reads the whole environment, and a line with a quote or
+a `$( )` left open. A hook input it cannot read is refused too. It does not stop a script an agent
 writes and then runs, because it reads the command line and not the file, and
 it does not stop a value hidden on purpose, such as a name put together while
 the line runs in a way the guard cannot follow. It is not a wall against an
@@ -305,7 +306,9 @@ release says it is closed:
   runs, are not read as a write or as a read: what such code reads is not
   checked. Only code that names komando, an agent's hook settings or the
   variable that moves an agent's settings folder, and code that reads the
-  whole environment, is refused.
+  whole environment, is refused, and a line the code hands a shell written
+  out as a string is read like a line. Both are lists of known spellings:
+  code that puts a name or a line together while it runs is not read.
 - The commands that print a stored token (`gh auth token`,
   `git credential fill`, `kubectl config view --raw` and the like).
 - A recursive read aimed directly at a credential folder (the ssh folder,
@@ -757,10 +760,13 @@ language's sort order.
 The guard reads the text of a line and does not run it, so it judges the
 line as written. A value held in a variable and a file that the line
 writes and then runs are read as written: the guard does not follow them to
-what they would run. Used as the program, a value it cannot read before the
-line runs, or a command's output, is refused for an AI agent; a language's
-own lookup on a line by itself (`"$(command -v python3)" -c '…'`) names its
-program.
+what they would run. A variable that holds a command's output is read with
+the words the command prints where the guard can tell them (`echo`,
+`printf`), and a variable's words among a program's arguments are read as
+that program gets them. Used as the program, a value it cannot read before
+the line runs, or a command's output, is refused for an AI agent; a
+language's own lookup on a line by itself (`"$(command -v python3)" -c '…'`)
+names its program.
 So a line that names a file called `komando` that does not exist is
 cleared only when no word of it holds a variable, a glob or a `{a,b}`
 list outside single quotes (a `for` loop over plain words is the one

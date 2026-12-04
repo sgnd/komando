@@ -9,9 +9,14 @@ its highlights; the sections below them give the details. Versions follow
 
 ### Changed for scripts and agents
 
-- **The agent guard refuses a line it cannot read with certainty, and asks for the plain form.** For an AI agent's shell line, the guard now refuses: a program word that is a value it cannot read before the line runs (`$EDITOR notes.txt`, `${GO:-go} test ./...`, `"$(go env GOPATH)/bin/golangci-lint" run`); a glob, a `{a,b}` list or zsh's `=NAME` as the program; a variable read by a name the line builds (`${!NAME}`, zsh's `(P)` flag); code given to an interpreter or to awk that reads the whole environment (`os.environ`, `process.env`, `%ENV`, `ENV.to_h`, a loop over awk's `ENVIRON`); and a line with a quote or a `$( )` left open. The refusal says what it could not read and what to write.
+- **The agent guard refuses a line it cannot read with certainty, and asks for the plain form.** For an AI agent's shell line, the guard now refuses: a program word that is a value it cannot read before the line runs (`$EDITOR notes.txt`, `${GO:-go} test ./...`, `"$(go env GOPATH)/bin/golangci-lint" run`); a glob, a `{a,b}` list or zsh's `=NAME` as the program; a variable read by a name the line builds (`${!NAME}` and its operator forms, zsh's `(P)` flag); a command name the line renames through a shell table (zsh's `functions[...]`, bash's `BASH_ALIASES[...]`); `find -exec` whose program is the found file; code given to an interpreter, awk or jq that reads the whole environment (`os.environ`, `process.env`, `%ENV`, `ENV.to_h`, a loop over awk's `ENVIRON`, jq's `env`); and a line with a quote or a `$( )` left open. A line that such code hands a shell written out as a string (`os.system("...")`, awk's `system("...")`) is read like a line. The refusal says what it could not read and what to write.
   - **What you must change:** an agent writes the program's name or its full path (`go test ./...`, `~/go/bin/golangci-lint run`), the variable's name, and reads one environment variable by its name (`os.environ["HOME"]`, `process.env.HOME`). A value the line or the environment sets stays allowed (`X=ls; $X -la`, `"$HOME/bin/tool"`), and so does a language's own lookup on a line by itself (`"$(command -v python3)" -c 'print(1)'`).
   - **Nothing changes for a person:** the guard runs only for AI agents.
+
+### Security
+
+- **The agent guard reads a variable that holds a command's output.** The words a command such as `echo` or `printf` prints are read where the variable is used: a protected file named there is refused, and a variable's words reach the program they are given to, so a shell's `-c` line held in a variable is read.
+- **A hook input the agent guard cannot read is refused.** A read error, text that is not JSON, or JSON of another shape than the harness sends let the call through before.
 
 ## [0.23.0] - 2026-12-04
 
