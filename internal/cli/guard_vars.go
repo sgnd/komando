@@ -318,6 +318,24 @@ func outputText(cl *call, line string, s span, vars lineVars, depth int) string 
 	return unknownOutput + namedWords(body)
 }
 
+// outputNames are the words outputText writes for the outputs of line
+// assigned to a variable (NAME=$(...)) that it cannot compute: the names a
+// printer prints. On the line read again with its outputs written in they
+// are words of their own, though the shell gives them to the variable.
+func outputNames(cl *call, line string, vars lineVars) []string {
+	var names []string
+	for _, s := range commandOutputs(line) {
+		if s.quoted || !assignBefore.MatchString(line[:s.start]) {
+			continue
+		}
+		body := applyEdits(s.body, outputEdits(cl, s.body, vars, 1))
+		if _, ok := outputValue(cl, body, true, vars); !ok {
+			names = append(names, strings.Fields(namedWords(body))...)
+		}
+	}
+	return names
+}
+
 // lookup is a command that prints where the program it names is: its path,
 // or for a builtin or a function its name. The guard writes its output as
 // a folder it cannot know, /NAME and an unknown end: a program word made

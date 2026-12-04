@@ -215,9 +215,10 @@ const (
 	inUseVar      = "\x00in-use"
 	onlyLookupVar = "\x00only-lookup"
 	// outputPassVar marks a line read again with its command outputs
-	// written in (outputEdits): a program word there that is a glob comes
-	// from the names an output prints, since the first reading checked
-	// every program word the line wrote
+	// written in (outputEdits), and holds the words there that are the
+	// names an output assigned to a variable prints (outputNames): words of
+	// their own on that line, though the shell gives them to the variable,
+	// so they are no program words
 	outputPassVar = "\x00output-pass"
 	// cdHomeVar holds the HOME a NAME=value word gives the program in
 	// front of which it stands (HOME=DIR cd): cd alone goes there
@@ -750,13 +751,13 @@ func (v lineVars) addReadings(name string, vals []string) {
 	}
 }
 
-// withNote is a copy of vars with the note key set.
-func withNote(vars lineVars, key string) lineVars {
+// withNote is a copy of vars with the note key set to vals.
+func withNote(vars lineVars, key string, vals []string) lineVars {
 	v := maps.Clone(vars)
 	if v == nil {
 		v = lineVars{}
 	}
-	v[key] = nil
+	v[key] = vals
 	return v
 }
 

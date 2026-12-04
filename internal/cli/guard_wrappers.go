@@ -381,10 +381,9 @@ func checkValuePrograms(cl *call, seg string, vars, child lineVars, home, cwd st
 	// or a pattern a value gives, is refused before any run is read; the
 	// runs are then read as before. A language's own lookup names its
 	// program (runs[0] above), so it is not refused.
-	// The second reading, with the outputs written in, checks only a program
-	// an output gives: the first read every other program word, and the
-	// names an output prints there are no program the line wrote.
-	plain = plain && (!hasNote(vars, outputPassVar) || strings.Contains(prog, unknownOutput))
+	// The second reading, with the outputs written in, reads every program
+	// word but the names an assigned output prints there (outputNames).
+	plain = plain && !slices.Contains(vars[outputPassVar], unmarked([]string{prog})[0])
 	for _, r := range runs {
 		if plain && slices.ContainsFunc(r.bases, func(b string) bool { return b == anyProgram || patternWord(b, true) }) {
 			return cwd, plainFormDeny(fmt.Sprintf("the program comes from %s, a value it cannot read before the line runs", shownWord(prog)), writeProgramName)
