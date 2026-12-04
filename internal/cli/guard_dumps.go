@@ -30,8 +30,12 @@ var namedOperand = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*($|=|\+=|\[)`)
 //     after it;
 //   - printenv with a NAME written out;
 //   - env that runs a program (envListsAll).
+//
+// compgen's lists of variable names count too (compgenNamesVariables).
 func listsVariables(base string, args []string) bool {
 	switch base {
+	case "compgen":
+		return compgenNamesVariables(args)
 	case "declare", "typeset", "export", "local", "readonly":
 		named := false
 		for _, a := range args {
@@ -199,6 +203,36 @@ func optionDir(cl *call, w string, vars lineVars, home, cwd string) (dir, why st
 		dir = lostDir
 	}
 	return dir, ""
+}
+
+// compgenNamesVariables reports whether compgen's args list the names of
+// variables (-e, -v, -A variable, export or arrayvar): such a list is only
+// of use to read each variable by its name, in more ways than the guard
+// can name.
+func compgenNamesVariables(args []string) bool {
+	for i := 0; i < len(args); i++ {
+		a := args[i]
+		if a == "--" || len(a) < 2 || a[0] != '-' {
+			return false
+		}
+		for j := 1; j < len(a); j++ {
+			switch c := a[j]; {
+			case c == 'e' || c == 'v':
+				return true
+			case strings.IndexByte("AGWFCXPS", c) >= 0: // an option with a value
+				val := a[j+1:]
+				if val == "" && i+1 < len(args) {
+					i++
+					val = args[i]
+				}
+				if c == 'A' && (val == "variable" || val == "export" || val == "arrayvar") {
+					return true
+				}
+				j = len(a)
+			}
+		}
+	}
+	return false
 }
 
 // indirectName starts a read of a variable whose name another value gives,
