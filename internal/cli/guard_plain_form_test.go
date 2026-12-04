@@ -108,6 +108,7 @@ var guardPlainLines = []string{
 	`A="$(git rev-parse HEAD)" make build`, "VERSION=`git describe` make", "TOKEN=$(cat tok) curl https://x.example",
 	`echo "\$("`, "# note $(x)\nls", "n=0; n=$((n+1)); echo $n", "arr[1]=2; echo ${arr[1]}",
 	"i=0; arr[$((i+1))]=2; echo ${arr[1]}",
+	`X=$(ls -d src/*); echo "$X"`, "grep -n 'let a[$(i)]' notes.txt",
 	`sed -n "$(grep -n y notes.txt | cut -d: -f1),+45p" notes.txt`, `sed -n "$(grep -n 'describe("x' t.ts | cut -d: -f1),\$p" t.ts`,
 	`D=$(ls -d /srv/app/pkg@1.7*/dist); echo $D`, "cat > notes.md <<EOF\npython3 reads os.environ here\nEOF",
 	`echo "$(grep 'a"b' notes.txt)" "$UNSET here"`,
