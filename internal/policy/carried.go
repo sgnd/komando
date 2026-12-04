@@ -76,8 +76,10 @@ func deletesFiles(c simpleCommand) bool {
 			}
 			if (a == "-exec" || a == "-execdir" || a == "-ok" || a == "-okdir") && i+1 < len(args) {
 				// a command behind more wrappers than unwrap takes off counts as a delete
-				if inner, _, whole := unwrap(args[i+1:]); !whole || len(inner) > 0 && deletesFiles(simpleCommand{args: inner}) {
-					return true
+				for _, r := range readings(args[i+1:], args[i+1:]) {
+					if !r.whole || len(r.args) > 0 && deletesFiles(simpleCommand{args: r.args}) {
+						return true
+					}
 				}
 			}
 		}
@@ -245,7 +247,7 @@ func removesImplicitly(c simpleCommand) bool {
 var (
 	aptSimulate = []string{"-s", "--simulate", "--just-print", "--dry-run", "--recon", "--no-act"}
 	aptQuiet    = []string{"-q", "-qq", "-y", "--yes", "--assume-yes", "--quiet"}
-	aptOption   = regexp.MustCompile(`^Debug::NoLocking=(1|true)$`)
+	aptOption   = regexp.MustCompile(`^Debug::NoLocking=1$`)
 	aptWord     = regexp.MustCompile(`^[a-z][a-z0-9.+-]*$`)
 	// aptBoolWords are words apt reads as a boolean value (-s no)
 	aptBoolWords = map[string]bool{"yes": true, "no": true, "true": true, "false": true, "on": true, "off": true,
@@ -272,7 +274,7 @@ func aptSimulates(args []string) bool {
 		case slices.Contains(aptSimulate, a):
 			sim = true
 		case slices.Contains(aptQuiet, a):
-		case a == "-o" && i+1 < len(args) && aptOption.MatchString(args[i+1]) && !strings.Contains(strings.ToLower(args[i+1]), "simulate"):
+		case a == "-o" && i+1 < len(args) && aptOption.MatchString(args[i+1]):
 			i++
 		case aptWord.MatchString(a) && !aptBoolWords[a]:
 		default:

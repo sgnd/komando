@@ -3,6 +3,7 @@ package policy
 import (
 	"regexp"
 	"strings"
+	"unicode"
 )
 
 // A command that starts with an expansion. Bash drops an unquoted word
@@ -34,11 +35,16 @@ var (
 // when they are empty. In doubt it is dropped, and the word after it is
 // read: a word that starts with an expansion and leaves only the
 // punctuation of a ${...}, and a word that starts with ${ and leaves a $
-// or a } (two ${ } inside each other, a lone { inside one).
+// or a } (two ${ } inside each other, a lone { inside one), when nothing
+// after its last } is a name character or a slash: a word that ends in a
+// path (${a:-${b:-/bin}}/rm) is a program main reads by its last part.
 func expansionOnly(w string) bool {
 	rest := expansionParts.ReplaceAllString(w, "")
-	return expansionWord.MatchString(w) || strings.HasPrefix(w, "$") && expansionRest.MatchString(rest) ||
-		strings.HasPrefix(w, "${") && strings.ContainsAny(rest, "$}")
+	if expansionWord.MatchString(w) || strings.HasPrefix(w, "$") && expansionRest.MatchString(rest) {
+		return true
+	}
+	tail := w[strings.LastIndex(w, "}")+1:]
+	return strings.HasPrefix(w, "${") && strings.ContainsAny(rest, "$}") && !strings.ContainsFunc(tail, func(r rune) bool { return r == '/' || r == '_' || unicode.IsLetter(r) || unicode.IsDigit(r) })
 }
 
 // withoutExpansions is w with its expansions taken out ($(true)rm is rm),

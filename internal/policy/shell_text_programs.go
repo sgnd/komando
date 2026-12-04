@@ -13,6 +13,18 @@ import (
 // command's input: a shell's name as an argument (grep sh) does not. A
 // shell that xargs runs gets it as words, so it is read as its script.
 func (c lineCommand) runText() []string {
+	texts := c.runTextAs(true)
+	for _, t := range c.runTextAs(false) { // main's reading too: it adds, never takes away
+		if !slices.Contains(texts, t) {
+			texts = append(texts, t)
+		}
+	}
+	return texts
+}
+
+// runTextAs is runText, wrappers taken off with expansions (or as main
+// takes them: unwrapOneAs).
+func (c lineCommand) runTextAs(expansions bool) []string {
 	args := wordTexts(c.words)
 	for range wrapperLimit + 1 {
 		for len(args) > 0 && isAssignment(args[0]) {
@@ -33,7 +45,7 @@ func (c lineCommand) runText() []string {
 				return c.fileText(c.words[at+1])
 			}
 		}
-		inner, _, wrapped := unwrapOne(args)
+		inner, _, wrapped := unwrapOneAs(args, expansions)
 		if !wrapped {
 			return nil
 		}

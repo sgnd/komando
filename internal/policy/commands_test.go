@@ -1,6 +1,10 @@
 package policy
 
 import (
+	"go/ast"
+	"go/parser"
+	"go/token"
+	"io/fs"
 	"slices"
 	"strings"
 	"testing"
@@ -144,6 +148,73 @@ func TestWalkWordsAreTheShellsWords(t *testing.T) {
 				got = append(got, c.args)
 			}
 			t.Errorf("%s: %q, want %q first", line, got, want)
+		}
+	}
+}
+
+// The readers that unwrap a command outside the walk (find -exec, text a
+// wrapper hands on, what echo prints into a shell) take main's reading
+// too: a program word main reads by its last path part still hits.
+func TestReadersKeepMainsReading(t *testing.T) {
+	for _, line := range []string{
+		"find /srv/app -exec ${a:-${b:-${c:-/bin}}}/rm {} +",
+		`find /srv/app -exec ${x:+"}"}/bin/rm {} +`,
+		"${a:-${b:-${c:-/usr/bin}}}/timeout 30 ssh other 'rm -rf /srv/app'",
+		"${a:-${b:-${c:-/bin}}}/echo 'rm -rf /srv/app' | sh",
+	} {
+		if !slices.ContainsFunc(Check(line, nil), func(r Rule) bool { return r.ID == "rm-files" }) {
+			t.Errorf("%q: rm-files expected", line)
+		}
+	}
+}
+
+// When the two readings disagree about a cd, the folder after it is not
+// known; main's reading reads main's wrappers only.
+func TestReadingsDisagreeOnACdAndMainsTable(t *testing.T) {
+	cmds, _ := simpleCommands("$(echo :) cd /srv/safe; docker compose up -d")
+	for _, c := range cmds {
+		if c.name() == "docker" && c.at.known {
+			t.Errorf("the folder of %q is %q, want not known", c.args, c.at.dir)
+		}
+	}
+	if args, _, _ := mainReading([]string{"busybox", "rm", "/srv/app/data.db"}); args[0] != "busybox" {
+		t.Errorf("main's reading unwraps a wrapper main did not know: %q", args)
+	}
+}
+
+// Every reader that unwraps a command calls readings (or walks both
+// readings itself), so none judges the reading that takes expansions off
+// alone.
+func TestEveryReaderTakesMainsReadingToo(t *testing.T) {
+	allowed := map[string]bool{
+		"readings": true, "unwrapProgram": true, "unwrapProgramReads": true, "unwrapOne": true, "mainReading": true,
+		"commandsIn":   true, // the walk's flush: readings, and the glued word's own reading
+		"runTextAs":    true, // runText calls it for both readings
+		"programNames": true, // the record of names, not a rule
+	}
+	fset := token.NewFileSet()
+	pkgs, err := parser.ParseDir(fset, ".", func(fi fs.FileInfo) bool { return !strings.HasSuffix(fi.Name(), "_test.go") }, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, p := range pkgs {
+		for name, f := range p.Files {
+			for _, d := range f.Decls {
+				fn, ok := d.(*ast.FuncDecl)
+				if !ok || fn.Body == nil {
+					continue
+				}
+				ast.Inspect(fn.Body, func(n ast.Node) bool {
+					call, ok := n.(*ast.CallExpr)
+					if !ok {
+						return true
+					}
+					if id, ok := call.Fun.(*ast.Ident); ok && strings.HasPrefix(id.Name, "unwrap") && !allowed[fn.Name.Name] {
+						t.Errorf("%s: %s calls %s: call readings, which gives main's reading too", name, fn.Name.Name, id.Name)
+					}
+					return true
+				})
+			}
 		}
 	}
 }

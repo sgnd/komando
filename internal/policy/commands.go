@@ -121,10 +121,18 @@ func commandsIn(cmd string, depth int, at *folder, whole *bool, budget *int, nam
 			if names != nil {
 				*names = append(*names, programNames(cur.args, reads)...)
 			}
-			args, container, read, dropped := unwrapProgramReads(cur.args, reads)
+			rs := readings(cur.args, reads)
+			args, container, read, dropped := rs[0].args, rs[0].container, rs[0].whole, rs[0].dropped
 			*whole = *whole && read
+			// the two readings disagree about a cd: the folder is not known
+			cdsDiffer := len(rs) > 1 && (len(args) > 0 && isCd(args[0])) != (len(rs[1].args) > 0 && isCd(rs[1].args[0]))
 			switch {
 			case len(args) == 0:
+			case cdsDiffer:
+				*at = folder{}
+				if !isCd(args[0]) {
+					out = append(out, simpleCommand{args: args, at: *at, upstream: slices.Clone(pipe), container: container, stdin: cur.stdin, afterExpansion: dropped, expanded: dropped})
+				}
 			case isCd(args[0]):
 				*at = at.cd(args[1:])
 			default:
@@ -142,9 +150,9 @@ func commandsIn(cmd string, depth int, at *folder, whole *bool, budget *int, nam
 				}
 			}
 			// main's reading of the command, when it differs: judged too
-			if margs, mcontainer, mread := mainReading(cur.args); len(margs) > 0 && !slices.Equal(margs, args) && !isCd(margs[0]) {
-				*whole = *whole && mread
-				out = append(out, simpleCommand{args: margs, at: *at, upstream: slices.Clone(pipe), container: mcontainer, stdin: cur.stdin})
+			if len(rs) > 1 && len(rs[1].args) > 0 && !isCd(rs[1].args[0]) {
+				*whole = *whole && rs[1].whole
+				out = append(out, simpleCommand{args: rs[1].args, at: *at, upstream: slices.Clone(pipe), container: rs[1].container, stdin: cur.stdin})
 			}
 			pipe = append(pipe, args)
 			cur, reads = simpleCommand{}, nil
@@ -208,6 +216,10 @@ type wrapper struct {
 	operands int
 }
 
+// newWrappers are the wrappers this table has that main's had not:
+// mainReading does not read them (it is main's reading).
+var newWrappers = map[string]bool{"chrt": true, "taskset": true, "caffeinate": true, "busybox": true, "toybox": true, "rtk": true}
+
 var wrappers = map[string]wrapper{
 	"sudo":       {valued: "ugpCDhrtUTR", long: []string{"--user", "--group", "--prompt", "--close-from", "--chdir", "--host", "--role", "--type", "--other-user", "--command-timeout", "--chroot"}},
 	"doas":       {valued: "uCa"},
@@ -237,20 +249,39 @@ var wrappers = map[string]wrapper{
 // xargsInput stands for the words xargs adds from its input.
 const xargsInput = "{xargs input}"
 
-// unwrap takes wrappers and variable settings off the front of a command,
-// so the words start with the program that really runs. A word it cannot
-// place is taken as the program: the rules then see more, not less.
-// container says the words run in a container (docker or kubectl exec).
-// whole is false when a wrapper is still in front after wrapperLimit of
-// them: the program that runs is not known.
-func unwrap(args []string) (_ []string, container, whole bool) {
-	inner, container, whole, _ := unwrapProgram(args)
-	return inner, container, whole
+// reading is one way to take a command's words: the program and its
+// words with the wrappers taken off, whether they run in a container,
+// whether the wrappers were read to the end, and whether an
+// expansion-only word was taken off the program's place.
+type reading struct {
+	args                      []string
+	container, whole, dropped bool
 }
 
-// unwrapProgram is unwrap, and also says whether the last word it took off
-// was an expansion-only word in the program's place ($CMD -rf /x): the
-// words left may be that program's arguments.
+// readings are the ways every reader of the policy takes a command: the
+// reading that takes expansions off (unwrapProgramReads, deciding on
+// reads, the words as the expansion readers take them: Token.Read), and
+// main's reading (mainReading), the second only when it differs. A
+// reader that unwraps a command calls readings, so none judges the first
+// reading alone: a reading adds hits to main's, never takes one away.
+func readings(args, reads []string) []reading {
+	b, bc, bw, bd := unwrapProgramReads(args, reads)
+	rs := []reading{{b, bc, bw, bd}}
+	if m, mc, mw := mainReading(args); !slices.Equal(m, b) {
+		rs = append(rs, reading{m, mc, mw, false})
+	}
+	return rs
+}
+
+// unwrapProgram takes wrappers and variable settings off the front of a
+// command, so the words start with the program that really runs. A word
+// it cannot place is taken as the program: the rules then see more, not
+// less. container says the words run in a container (docker or kubectl
+// exec); whole is false when a wrapper is still in front after
+// wrapperLimit of them (the program that runs is not known); dropped says
+// whether the last word it took off was an expansion-only word in the
+// program's place ($CMD -rf /x): the words left may be that program's
+// arguments. Readers call readings, which also gives main's reading.
 func unwrapProgram(args []string) (_ []string, container, whole, dropped bool) {
 	return unwrapProgramReads(args, args)
 }
@@ -389,8 +420,8 @@ func unwrapOneAs(args []string, expansions bool) (_ []string, container, wrapped
 		return args[1:], false, true
 	}
 	w, ok := wrappers[name]
-	if !ok {
-		return args, false, false
+	if !ok || !expansions && newWrappers[name] {
+		return args, false, false // main's reading: main's table
 	}
 	args = skipOptions(args[1:], w)
 	if name == "xargs" && len(args) > 0 {
