@@ -83,11 +83,14 @@ func StartScript(s Start) (string, error) {
 // through exit.tmp once the capper is done, and after the input files and
 // the fifo are gone: a reader that sees exit sees them gone. A capper still
 // busy 3 s after the run is waited for up to capperWait more when the run
-// left no process in its group (ks_alone): it is only slow (a busy disk).
-// When a process the run left may still hold the output, or the capper is
-// still busy after that wait, exit is written anyway, after a partial mark:
-// out.log may still grow, and a reader says so instead of taking it as the
-// whole output. It
+// left no process in its own process group (ks_alone): it is only slow (a
+// busy disk). A stop's mark ends that wait. When a process the run left may
+// still hold the output, or the capper is still busy after that wait, exit
+// is written anyway, after a partial mark: out.log may still grow, and a
+// reader says so instead of taking it as the whole output. The capper
+// removes the mark as its last step, so a later read finds the output
+// whole. When the mark cannot be written (no free inode), the root ends
+// without exit rather than leave a short log that reads as whole. It
 // is written also after a stop's killed mark, which a stop that signalled
 // nothing takes back (the run ended on its own meanwhile). After a stop or
 // the timeout the capper still busy at that point is ended (KILL, it
@@ -103,21 +106,23 @@ func wrapper(s Start) string {
 	// it); the capper ignores it, so head writes what it holds
 	return TreeScript + `; ` + AloneScript + `; trap '[ -z "$w" ] || kill -TERM $w 2>/dev/null' TERM; echo $$ > "$d/.w"; i=0; while [ ! -e "$d/.go" ] && [ $i -lt 50 ]; do sleep 0.1 2>/dev/null || sleep 1; i=$((i+1)); done; ` +
 		`[ -e "$d/.go" ] || exit 0; rm -f "$d/.w" "$d/.go"; ` +
-		`{ trap '' TERM; head -c ` + strconv.FormatInt(s.LogMax, 10) + ` > "$d/out.log"; n=$(wc -c | tr -d ' '); [ "$n" = 0 ] || echo "$n" > "$d/truncated"; } < "$d/.o" & k=$!; ` +
+		`{ trap '' TERM; head -c ` + strconv.FormatInt(s.LogMax, 10) + ` > "$d/out.log"; n=$(wc -c | tr -d ' '); [ "$n" = 0 ] || echo "$n" > "$d/truncated"; rm -f "$d/partial"; } < "$d/.o" & k=$!; ` +
 		`exec > "$d/.o" 2>&1; umask "$1"; ` + s.Run + `; umask 077; ` + watch + end +
 		`exec > /dev/null 2>&1; i=0; while kill -0 $k 2>/dev/null && [ $i -lt 3 ]; do sleep 1; i=$((i+1)); done; ` +
-		`if [ ! -s "$d/killed" ] && kill -0 $k 2>/dev/null && ks_alone; then i=0; while kill -0 $k 2>/dev/null && [ $i -lt ` + strconv.Itoa(capperWait) + ` ]; do sleep 1; i=$((i+1)); done; fi; ` +
+		`if [ ! -s "$d/killed" ] && kill -0 $k 2>/dev/null && ks_alone; then i=0; while [ ! -s "$d/killed" ] && kill -0 $k 2>/dev/null && [ $i -lt ` + strconv.Itoa(capperWait) + ` ]; do sleep 1; i=$((i+1)); done; fi; ` +
 		`[ ! -s "$d/killed" ] || ! kill -0 $k 2>/dev/null || { t=$(ks_tree $k); kill -KILL $k $t 2>/dev/null; wait $k 2>/dev/null; ` +
 		`[ -e "$d/truncated" ] || [ "$(wc -c < "$d/out.log" | tr -d ' ')" -lt ` + strconv.FormatInt(s.LogMax, 10) + ` ] || echo 1 > "$d/truncated"; }; ` +
-		`! kill -0 $k 2>/dev/null || : > "$d/partial"; ` +
-		`rm -f "$d/env" "$d/in" "$d/pw" "$d/.o"; echo $c > "$d/exit.tmp" && mv "$d/exit.tmp" "$d/exit"`
+		`p=; ! kill -0 $k 2>/dev/null || p=1; rm -f "$d/env" "$d/in" "$d/pw" "$d/.o"; ` +
+		`if [ -n "$p" ]; then : > "$d/partial" || exit 0; kill -0 $k 2>/dev/null || rm -f "$d/partial"; fi; ` +
+		`echo $c > "$d/exit.tmp" && mv "$d/exit.tmp" "$d/exit"`
 }
 
 // capperWait is how many seconds past the first 3 the root waits for a
-// capper that is only slow (the run left no process in its group): long
-// enough for a busy disk, short enough that a stuck one ends the run with a
-// partial mark.
-const capperWait = 60
+// capper that is only slow (the run left no process in its own group):
+// long enough for a busy disk, and well inside exec's own --wait (1 minute
+// by default), so a wrong guess (a process in another group still holds the
+// output) costs a warning, never a run that reads as still running.
+const capperWait = 20
 
 // ErrNoFolder: no session folder can be made on the server (a read-only or
 // full home). The start ran nothing of the command, but it read the input,

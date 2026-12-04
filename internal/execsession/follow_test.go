@@ -14,12 +14,13 @@ import (
 // fakeLog serves ReadScript calls from a log that grows by one piece per
 // read; ended says the run is over once every piece is out.
 type fakeLog struct {
-	pieces []string
-	log    string
-	ended  bool
-	exit   int // the read script's own exit, when not 0
-	most   int // the most bytes one read gives, when not 0
-	froms  []int64
+	pieces  []string
+	log     string
+	ended   bool
+	exit    int  // the read script's own exit, when not 0
+	most    int  // the most bytes one read gives, when not 0
+	partial bool // the end carries the partial mark: the log may still grow
+	froms   []int64
 }
 
 func (f *fakeLog) read(_ context.Context, script string) (string, int, error) {
@@ -37,6 +38,9 @@ func (f *fakeLog) read(_ context.Context, script string) (string, int, error) {
 	head := "read-begin " + testID + "\n"
 	if f.ended && len(f.pieces) == 0 {
 		head += "exit 3\n"
+		if f.partial {
+			head += "partial\n"
+		}
 	}
 	head += "size " + strconv.Itoa(len(f.log)) + "\nread-end " + testID + "\n"
 	data := f.log[min(int(from), len(f.log)):]
@@ -71,6 +75,28 @@ func TestFollowReadsToTheExit(t *testing.T) {
 
 // A run that ended is followed until its whole log is read, also when it
 // is longer than one read.
+// A run that ended while its output was still being written (partial)
+// ends the follow, but its last line is held back like a running one: the
+// offset to read on from stays at a line start, so a secret the writer had
+// written only in part is never shown in two pieces that masking misses.
+func TestFollowPartialHoldsTheOpenLine(t *testing.T) {
+	f := &fakeLog{pieces: []string{"one\ntwo tok"}, ended: true, partial: true}
+	var shown strings.Builder
+	res, err := follow(0, time.Second, false, &shown).Run(context.Background(), f.read)
+	if err != nil || !res.Status.Ended() || !res.Status.Partial {
+		t.Fatalf("got %+v, %v", res, err)
+	}
+	if shown.String() != "one\n" || res.NextFrom != 4 {
+		t.Fatalf("shown %q, next_from %d; want the whole lines only and the offset at a line start", shown.String(), res.NextFrom)
+	}
+	// the writer is done: the rest is read from the offset, the secret whole
+	f.log, f.partial = "one\ntwo tok123\n", false
+	shown.Reset()
+	if _, err := follow(res.NextFrom, time.Second, false, &shown).Run(context.Background(), f.read); err != nil || shown.String() != "two [hidden]\n" {
+		t.Fatalf("read on: %q, %v", shown.String(), err)
+	}
+}
+
 func TestFollowReadsAnEndedLogToItsEnd(t *testing.T) {
 	log := strings.Repeat("x\n", ReadMax/2) + "last\n"
 	f := &fakeLog{pieces: []string{log}, ended: true, most: ReadMax}

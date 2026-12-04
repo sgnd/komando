@@ -114,7 +114,8 @@ type sessionRun struct {
 	st       *store.State  // for the audit entry of the start
 	rec      out.StoredRun // the record of the command (the start's audit, the records on the server and here)
 	id       string        // empty: no session (none could be made, or the start failed)
-	nextFrom *int64        // where an --attach reads on, while the run goes on
+	nextFrom *int64        // where an --attach reads on, while the run goes on or its output may still grow
+	partial  bool          // the run ended while its output was still being written
 }
 
 // sessionFor is exec's session for this run, or nil: the run is a plain
@@ -130,6 +131,9 @@ func sessionFor(st *store.State, name string, hosts []*store.Host, o execOpts, r
 func (s *sessionRun) note(rec map[string]any) map[string]any {
 	if s != nil && s.id != "" {
 		rec["session"] = s.id
+		if s.partial {
+			rec["partial"] = true
+		}
 	}
 	return rec
 }
@@ -272,7 +276,8 @@ func (s *sessionRun) follow(cl *call, ctx context.Context, c *sshx.Client, from 
 	}
 	if st.Partial {
 		// the output may go on after the exit: the folder stays, so the rest
-		// can be read; the 7-day sweep removes it
+		// can be read; next_from says where, and the audit record says so
+		s.partial, s.nextFrom = true, &done.NextFrom
 		cl.out.Warn(partialNote(c.Host.Name, s.id, done.NextFrom))
 		return res, nil
 	}

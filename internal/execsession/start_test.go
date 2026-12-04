@@ -571,7 +571,7 @@ func TestStartScriptSlowCapperWithoutGroupIsPartial(t *testing.T) {
 		t.Fatal(err)
 	}
 	cmd := exec.Command("sh", "-c", "umask 022; "+text)
-	cmd.Env = []string{"HOME=" + home, "PATH=" + slowHead(t, "5") + ":" + noSetsidPath(t)}
+	cmd.Env = []string{"HOME=" + home, "PATH=" + slowHead(t, "8") + ":" + noSetsidPath(t)}
 	got, err := cmd.Output()
 	f, _, ferr := ReadStart("dev", exitOf(err), string(got), testID)
 	if ferr != nil {
@@ -589,17 +589,81 @@ func TestStartScriptSlowCapperWithoutGroupIsPartial(t *testing.T) {
 	}
 }
 
-// waitOut waits up to 15 s for out.log to hold want, and gives its text.
+// waitOut waits up to 20 s for out.log to hold want, and gives its text.
 func waitOut(t *testing.T, home, want string) string {
 	t.Helper()
 	var o []byte
-	for range 150 {
+	for range 200 {
 		if o, _ = os.ReadFile(filepath.Join(sessionDir(home), "out.log")); string(o) == want {
 			break
 		}
 		time.Sleep(100 * time.Millisecond)
 	}
 	return string(o)
+}
+
+// A stop's mark ends the wait for a slow capper: the run reads as stopped
+// in seconds, not after the whole wait, and a stop does not say that the
+// run still runs.
+func TestStartScriptStopEndsTheCapperWait(t *testing.T) {
+	home := t.TempDir()
+	start := time.Now()
+	got, code := runStart(t, home, Start{ID: testID, Run: startRun("echo hi"), LogMax: 1 << 20}, "", fakeSetsid(t, "0", true), slowHead(t, "15"))
+	if code != 0 {
+		t.Fatalf("exit %d, %q", code, got)
+	}
+	time.Sleep(4500 * time.Millisecond) // the root waits for the capper now
+	if err := os.WriteFile(filepath.Join(sessionDir(home), "killed"), []byte("TERM stop\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	waitFile(t, home, "exit")
+	if d := time.Since(start); d > 10*time.Second {
+		t.Errorf("exit after %v: the stop's mark did not end the wait", d)
+	}
+}
+
+// The capper removes the partial mark when it is done: once the writer the
+// run left has ended, a read finds the output whole.
+func TestStartScriptPartialMarkGoesWhenTheWriterEnds(t *testing.T) {
+	home := t.TempDir()
+	got, code := runStart(t, home, Start{ID: testID, Run: startRun("(sleep 5; echo late) & echo early"), LogMax: 1 << 20}, "", fakeSetsid(t, "0", true))
+	if code != 0 {
+		t.Fatalf("exit %d, %q", code, got)
+	}
+	waitFile(t, home, "exit")
+	if _, err := os.Stat(filepath.Join(sessionDir(home), "partial")); err != nil {
+		t.Fatalf("no partial mark while the writer the run left still runs: %v", err)
+	}
+	if o := waitOut(t, home, "early\nlate\n"); o != "early\nlate\n" {
+		t.Fatalf("out.log %q", o)
+	}
+	for range 100 {
+		if _, err := os.Stat(filepath.Join(sessionDir(home), "partial")); errors.Is(err, os.ErrNotExist) {
+			return
+		}
+		time.Sleep(100 * time.Millisecond)
+	}
+	t.Error("the partial mark stayed after the capper was done")
+}
+
+// When the partial mark cannot be written (here a folder of that name; on a
+// server, no free inode), the root writes no exit: the run never reads as
+// ended with a log that may be short.
+func TestStartScriptNoMarkNoExit(t *testing.T) {
+	home := t.TempDir()
+	got, code := runStart(t, home, Start{ID: testID, Run: startRun(`mkdir "$d/partial"; (sleep 30) & echo early`), LogMax: 1 << 20}, "", fakeSetsid(t, "0", true))
+	if code != 0 {
+		t.Fatalf("exit %d, %q", code, got)
+	}
+	f, err := ParseFacts(got, testID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = syscall.Kill(-f.PGID, syscall.SIGKILL) })
+	time.Sleep(6 * time.Second)
+	if _, err := os.Stat(filepath.Join(sessionDir(home), "exit")); !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("exit written although the partial mark could not be: %v", err)
+	}
 }
 
 // slowHead is a folder with a head that waits secs seconds before it

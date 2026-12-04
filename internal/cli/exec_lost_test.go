@@ -208,8 +208,11 @@ func TestExecSessionPartialSaysIncomplete(t *testing.T) {
 		t.Fatal(err)
 	}
 	id, _ := first["session"].(string)
-	if r := res.Data.Results[0]; r.ExitCode != 0 || r.Stdout != "" {
-		t.Fatalf("result %+v", r)
+	if r := res.Data.Results[0]; r.ExitCode != 0 || r.Stdout != "" || r.NextFrom == nil || *r.NextFrom != 0 {
+		t.Fatalf("result %+v, want exit 0 and next_from 0", r)
+	}
+	if a := lastAudit(t); a["session"] != id || a["partial"] != true {
+		t.Errorf("audit record %v, want the session and partial", a)
 	}
 	want := "dev: session " + id + " ended while its output was still being written"
 	if !slices.ContainsFunc(res.Meta.Warnings, func(w string) bool {
