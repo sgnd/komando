@@ -389,6 +389,9 @@ func checkValuePrograms(cl *call, seg string, vars, child lineVars, home, cwd st
 	after, set := cwd, false
 	for _, r := range runs {
 		for _, b := range r.bases {
+			if d := checkInterpreterCode(cl, b, seg, home, cwd, depth, vars); d.Deny {
+				return cwd, d // the code given to the program a value names
+			}
 			next, d := checkValueProgram(cl, b, r, vars, child, home, cwd, depth)
 			if d.Deny {
 				return cwd, d

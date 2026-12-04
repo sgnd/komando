@@ -60,7 +60,7 @@ func checkShellIn(cl *call, raw, home, cwd string, depth int, outer lineVars) gu
 		}
 		end := starts[k] + len(seg)
 		mwords, _ := shellWordsGlob(dropRedirects(seg))
-		if d := plainSegment(raw, seg, mwords, startsCmd(k)); d.Deny {
+		if d := plainSegment(cl, segmentCode(prep, raw, starts[k], end), seg, mwords, startsCmd(k), home, oneDir(dirs), depth, vars); d.Deny {
 			return d
 		}
 		inFront.addShellPrefix(cl, mwords, vars, home, oneDir(dirs))
@@ -741,13 +741,27 @@ func commandStarts(line string, ends []byte, starts []int) func(k int) bool {
 // it reads a variable by a name the line builds or, where it starts a
 // command (cmd), runs interpreter or awk code that reads the whole
 // environment.
-func plainSegment(raw, seg string, mwords []string, cmd bool) guardDecision {
+func plainSegment(cl *call, code, seg string, mwords []string, cmd bool, home, cwd string, depth int, vars lineVars) guardDecision {
 	prog, _ := program(mwords)
 	if d := firstDeny(checkIndirection(seg, prog), checkRenamedCommand(seg)); d.Deny {
 		return d
 	}
 	if cmd && prog != "" {
-		return checkEnvironmentCode(prog, raw)
+		return checkInterpreterCode(cl, prog, code, home, cwd, depth, vars)
 	}
 	return allow()
+}
+
+// segmentCode is the text of the cut line[start:end] in raw, and the bodies
+// of the here-documents of its line: the code a program there is given on
+// the line or on its input.
+func segmentCode(prep preparedLine, raw string, start, end int) string {
+	rs, re := prep.rawSpan(start, end)
+	code := raw[rs:re]
+	for _, h := range heredocs(raw) {
+		if h.cmd < re && h.cmdEnd >= rs {
+			code += "\n" + raw[h.body:h.end]
+		}
+	}
+	return code
 }

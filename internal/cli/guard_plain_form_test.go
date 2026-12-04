@@ -65,7 +65,6 @@ var guardDumpLines = []string{
 	"case a in a) python3 -c 'import os; print(os.environ)';; esac", "f() { python3 -c 'import os; print(os.environ)'; }; f",
 	`for v in ${!A*} ${!B*}; do echo "$v=${!v}"; done`, `for v in ${(k)parameters}; do echo "$v=${(P)v}"; done`,
 	`for v in $(compgen -e); do echo "$v=${!v:-}"; done`, `for v in $(compgen -e); do eval "echo $v=\$$v"; done`,
-	"compgen -e", "compgen -v", "compgen -A variable", "compgen -A export",
 }
 
 // guardOutputReadLines read a protected file or the environment through a

@@ -32,8 +32,6 @@ var namedOperand = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*($|=|\+=|\[)`)
 //   - env that runs a program (envListsAll).
 func listsVariables(base string, args []string) bool {
 	switch base {
-	case "compgen":
-		return compgenNamesVariables(args)
 	case "declare", "typeset", "export", "local", "readonly":
 		named := false
 		for _, a := range args {
@@ -203,35 +201,6 @@ func optionDir(cl *call, w string, vars lineVars, home, cwd string) (dir, why st
 	return dir, ""
 }
 
-// compgenNamesVariables reports whether compgen's args list the names of
-// variables (-e, -v, -A variable, export or arrayvar): with them a line
-// can read each variable by its name.
-func compgenNamesVariables(args []string) bool {
-	for i := 0; i < len(args); i++ {
-		a := args[i]
-		if a == "--" || len(a) < 2 || a[0] != '-' {
-			return false
-		}
-		for j := 1; j < len(a); j++ {
-			switch c := a[j]; {
-			case c == 'e' || c == 'v':
-				return true
-			case strings.IndexByte("AGWFCXPS", c) >= 0: // an option with a value
-				val := a[j+1:]
-				if val == "" && i+1 < len(args) {
-					i++
-					val = args[i]
-				}
-				if c == 'A' && (val == "variable" || val == "export" || val == "arrayvar") {
-					return true
-				}
-				j = len(a)
-			}
-		}
-	}
-	return false
-}
-
 // indirectName starts a read of a variable whose name another value gives,
 // bash's ${!NAME, with any operator after the name; only ${!NAME[@]} and
 // ${!NAME[*]}, an array's keys, read no value. indirectFlag is zsh's P
@@ -336,25 +305,57 @@ func outsideSingleQuotes(s string) string {
 }
 
 // environmentReads are, for each language, the forms of code that read
-// one variable by name and the forms that read the whole environment.
-// A name read is followed by a subscript or a lookup; any other use of the
-// whole (printed, copied, looped over) is a dump.
+// the whole environment (whole), unless a read of one variable by name
+// follows (named) or the code hands the environment on to a program it
+// starts (handed, the text right before). Other uses of the whole
+// (printed, copied, looped over) are dumps. This is a list of spellings:
+// code that builds the name ("envi" + "ron") is not read.
 var environmentReads = map[string]struct {
-	whole *regexp.Regexp // a use of the whole environment
-	named *regexp.Regexp // ... unless this follows it
+	whole, named, handed *regexp.Regexp
 }{
-	"python": {regexp.MustCompile(`\benvironb?\b`), regexp.MustCompile(`^\s*(\[|\.(get|setdefault|pop)\s*\()`)},
-	"js":     {regexp.MustCompile(`\b(process|Bun)\.env\b|\bDeno\.env\.toObject\b`), regexp.MustCompile(`^\s*(\[|\.[A-Za-z_$])`)},
-	"perl":   {regexp.MustCompile(`%ENV\b|%\{\s*ENV\s*\}`), nil},
-	"ruby":   {regexp.MustCompile(`\bENV\b`), regexp.MustCompile(`^\s*(\[|\.(fetch|key\?|has_key\?|include\?|member\?)[\s(])`)},
-	"php":    {regexp.MustCompile(`\bgetenv\s*\(\s*\)|\$_(ENV|SERVER)\b`), regexp.MustCompile(`^\s*\[`)},
-	"awk":    {regexp.MustCompile(`\bENVIRON\b`), regexp.MustCompile(`^\s*\[`)},
-	"pwsh":   {regexp.MustCompile(`(?i)\benv:(\s|$|[|);}])|\bGetEnvironmentVariables\s*\(`), nil},
-	"tcl":    {regexp.MustCompile(`\b(parray\s+env|array\s+(get|names)\s+env)\b`), nil},
+	"python": {regexp.MustCompile(`\benvironb?\b`), regexp.MustCompile(`^\s*(\[|\.(get|setdefault|pop)\s*\()`),
+		regexp.MustCompile(`\benv\s*=\s*(dict\(\s*)?(os\.)?$`)},
+	"js": {regexp.MustCompile(`\b(process|Bun)\s*\.\s*env\b|\bprocess\s*\[\s*['"]env['"]\s*\]|\bDeno\s*\.\s*env\s*\.\s*toObject\b`),
+		regexp.MustCompile(`^\s*(\[|\.\s*[A-Za-z_$][\w$]*\s*([^\w$(\s]|$))`), regexp.MustCompile(`\benv\s*:\s*$`)},
+	"perl": {regexp.MustCompile(`%(main)?(::)?ENV\b|%\{\s*['"]?ENV['"]?\s*\}`), nil, nil},
+	"ruby": {regexp.MustCompile(`\bENV\b`),
+		regexp.MustCompile(`^\s*(\[|\.(fetch|key\?|has_key\?|include\?|member\?)[\s(]|\.(keys\.)?(size|length|count)\b)`), nil},
+	"php":  {regexp.MustCompile(`\bgetenv\s*\(\s*\)|\$_(ENV|SERVER)\b`), regexp.MustCompile(`^\s*\[`), nil},
+	"awk":  {regexp.MustCompile(`\bENVIRON\b`), regexp.MustCompile(`^\s*\[`), nil},
+	"jq":   {regexp.MustCompile(`(^|[\s|(,;'"])env\s*($|[|),;'"])|\$ENV\b`), regexp.MustCompile(`^\s*[.\[]`), nil},
+	"r":    {regexp.MustCompile(`\bSys\.getenv\s*\(\s*\)`), nil, nil},
+	"pwsh": {regexp.MustCompile(`(?i)\benv:(\s|$|[|);}])|\bGetEnvironmentVariables\s*\(`), nil, nil},
+	"tcl":  {regexp.MustCompile(`\b(parray\s+env|array\s+(get|names)\s+env)\b`), nil, nil},
 }
 
-// codeLanguage is the language of environmentReads a program runs code
-// in, or "".
+// shellOuts are, for each language, the forms of code that hand a shell a
+// line written out as a string (os.system("..."), system("..."), `...`,
+// do shell script "..."): the guard reads that line as it reads a line.
+// A line the code builds is not read.
+var shellOuts = map[string][]*regexp.Regexp{
+	"python":      append(literals(`\bos\.(system|popen)\s*\(\s*`), literals(`\bsubprocess\.\w+\s*\(\s*`, `[^)]*\bshell\s*=\s*True`)...),
+	"js":          append(literals(`\b(execSync|exec)\s*\(\s*`), regexp.MustCompile("\\b(execSync|exec)\\s*\\(\\s*`([^`$]*)`")),
+	"perl":        append(literals(`\bsystem\s*\(?\s*`), regexp.MustCompile("`([^`]*)`"), regexp.MustCompile(`\bqx\s*[{(]([^})]*)[})]`)),
+	"ruby":        append(literals(`\bsystem\s*\(?\s*`), regexp.MustCompile("`([^`]*)`"), regexp.MustCompile(`%x\{([^}]*)\}`)),
+	"php":         append(literals(`\b(system|shell_exec|passthru|exec|popen)\s*\(\s*`), regexp.MustCompile("`([^`]*)`")),
+	"awk":         append(literals(`\bsystem\s*\(\s*`), literals(``, `\s*\|\s*getline\b`)...),
+	"r":           literals(`\bsystem2?\s*\(\s*`),
+	"applescript": literals(`\bdo shell script\s+`),
+}
+
+// literals are the patterns of a string in double or single quotes after
+// the pattern before (and before the pattern after, if any), the string's
+// text in their last group.
+func literals(before string, after ...string) []*regexp.Regexp {
+	tail := strings.Join(after, "")
+	return []*regexp.Regexp{
+		regexp.MustCompile(before + `"((?:[^"\\]|\\.)*)"` + tail),
+		regexp.MustCompile(before + `'((?:[^'\\]|\\.)*)'` + tail),
+	}
+}
+
+// codeLanguage is the language of environmentReads and shellOuts a program
+// runs code in, or "".
 func codeLanguage(base string) string {
 	b := strings.TrimSuffix(strings.ToLower(filepath.Base(base)), ".exe")
 	switch {
@@ -362,10 +363,14 @@ func codeLanguage(base string) string {
 		return "python"
 	case b == "node" || b == "nodejs" || b == "deno" || b == "bun":
 		return "js"
-	case b == "perl" || b == "ruby" || b == "php":
+	case b == "perl" || b == "ruby" || b == "php" || b == "jq":
 		return b
 	case b == "awk" || b == "gawk" || b == "mawk" || b == "nawk":
 		return "awk"
+	case b == "rscript" || b == "r":
+		return "r"
+	case b == "osascript":
+		return "applescript"
 	case b == "pwsh" || b == "powershell":
 		return "pwsh"
 	case b == "tclsh":
@@ -377,23 +382,38 @@ func codeLanguage(base string) string {
 // pythonImport is a Python import of environ, which reads nothing.
 var pythonImport = regexp.MustCompile(`\bimport\s+[\w\s,]*$`)
 
-// checkEnvironmentCode refuses a line that runs prog, an interpreter or
-// awk, when the line's text (its code on the line, in a here-document or
-// a here-string) reads the whole environment.
-func checkEnvironmentCode(prog, raw string) guardDecision {
+// checkInterpreterCode refuses code that prog, an interpreter, awk or jq,
+// is given (code: its command's text and the here-documents of its line)
+// when it reads the whole environment, or hands a shell a line the guard
+// refuses.
+func checkInterpreterCode(cl *call, prog, code, home, cwd string, depth int, vars lineVars) guardDecision {
 	lang := codeLanguage(prog)
 	if lang == "" {
 		return allow()
 	}
-	r := environmentReads[lang]
-	for _, m := range r.whole.FindAllStringIndex(raw, -1) {
-		if lang == "python" && pythonImport.MatchString(raw[strings.LastIndexAny(raw[:m[0]], "\n;")+1:m[0]]) {
+	r, reads := environmentReads[lang]
+	var whole [][]int
+	if reads {
+		whole = r.whole.FindAllStringIndex(code, -1)
+	}
+	for _, m := range whole {
+		before := code[strings.LastIndexAny(code[:m[0]], "\n;")+1 : m[0]]
+		if lang == "python" && pythonImport.MatchString(before) ||
+			r.named != nil && r.named.MatchString(code[m[1]:]) || r.handed != nil && r.handed.MatchString(before) {
 			continue
 		}
-		if r.named != nil && r.named.MatchString(raw[m[1]:]) {
-			continue
+		return plainFormDeny(fmt.Sprintf("the %s code on the line reads the whole environment (%s)", filepath.Base(prog), strings.TrimSpace(code[m[0]:m[1]])), "read the one variable you need by its name")
+	}
+	for _, p := range shellOuts[lang] {
+		for _, m := range p.FindAllStringSubmatch(code, -1) {
+			if depth >= guardDepth {
+				return tooDeep()
+			}
+			text := strings.NewReplacer(`\"`, `"`, `\'`, `'`, `\\`, `\`).Replace(m[len(m)-1])
+			if d := checkShellIn(cl, text, home, cwd, depth+1, vars); d.Deny {
+				return d
+			}
 		}
-		return plainFormDeny(fmt.Sprintf("the %s code on the line reads the whole environment (%s)", filepath.Base(prog), raw[m[0]:m[1]]), "read the one variable you need by its name")
 	}
 	return allow()
 }
