@@ -287,7 +287,7 @@ var errorCodes = []errorCode{
 	{"VAULT_CHANGED", 8, "…; nothing was changed", "run it again"},
 	{"VAULT_DECRYPT", 1, "…; nothing was lost", "KOMANDO_VAULT_PASS is not the passphrase this vault was saved with: set the right one (`komando doctor` says which vault mode is in use)"},
 	{"VAULT_KEY", 1, "password for … (…): …", "restore ~/.komando/store.key from a backup, or move the key back with `komando config vault keychain` on the computer whose keychain holds it; `komando doctor` checks the vault"},
-	{"VAULT_LOCKED", 1, "password for … (…): …", "the person who set the passphrase sets KOMANDO_VAULT_PASS in their own terminal and runs komando there, or moves the vault key into the keychain (`komando config vault passphrase --off`, then `komando config vault keychain`); KOMANDO_VAULT_PASS never goes in a shell an AI agent uses, because the agent can read that shell's variables (an AI agent asks the user)"},
+	{"VAULT_LOCKED", 1, "password for … (…): …", "a person runs it in a terminal no AI agent uses, with KOMANDO_VAULT_PASS set only there (not in a shell profile, which every shell reads, an agent's too); an AI agent asks the user to run it and never gets the passphrase"},
 	{"VERSION_NOT_FOUND", 3, "komando … has no download for …", "pick another version from …/releases"},
 	{"VIA_CYCLE", 2, "server … is in its own --via path", "--via names the servers (or VPN) in front of this one, not the server itself"},
 	{"VIA_NOT_FOUND", 3, "no server or VPN named …", "--via takes server and VPN names; see them with `komando list`"},

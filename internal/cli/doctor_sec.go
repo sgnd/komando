@@ -1,12 +1,15 @@
 package cli
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"maps"
 	"net"
 	"net/url"
 	"os"
+	"os/exec"
+	"runtime"
 	"slices"
 	"strconv"
 	"strings"
@@ -97,6 +100,7 @@ func securityChecks(cl *call, st *store.State) []securityCheck {
 	}
 	vaultKeyChecks(add)
 	vaultPassAgentCheck(cl, add)
+	codeSignatureCheck(add)
 	hostCAChecks(cl, st, add)
 
 	if st.Settings.Audit {
@@ -156,15 +160,15 @@ func weakVpn(v *store.Vpn) string {
 func sealedStoreCheck(add func(name string, ok, warn bool, detail string, fix ...string), s vault.Strength) {
 	switch {
 	case s.Mode == "keyfile":
-		add("vault", false, true, "everything is sealed in "+store.StoreFile+", but its key is a file next to it (store.key): anyone with a copy of "+store.Home()+" (a backup) can open it. Move it into the OS keychain with `komando config vault keychain`, or use a passphrase of 15+ characters with `komando config vault passphrase`")
+		add("vault", false, true, "everything is sealed in "+store.StoreFile+", but its key is a file next to it (store.key): anyone with a copy of "+store.Home()+" (a backup) can open it. Move it into the OS keychain with `komando config vault keychain`, or use a passphrase of 15+ characters with `komando config vault passphrase`. Either way, a program that runs as your user, an AI agent too, can read the key")
 	case s.Mode == "keychain":
-		add("vault", true, false, "everything sealed in "+store.StoreFile+" (AES-256-GCM), the key in the OS keychain")
+		add("vault", true, false, "everything sealed in "+store.StoreFile+" (AES-256-GCM), the key in the OS keychain: a copy of this folder does not open it, but a program that runs as your user, an AI agent too, can read the key")
 	case s.Mode == "passphrase" && vault.Passphrase() == "":
 		add("vault", false, true, "the store has a passphrase, but KOMANDO_VAULT_PASS is not set here, so komando cannot open it")
 	case s.ShortPass:
 		add("vault", false, true, "KOMANDO_VAULT_PASS is shorter than 15 characters (NIST SP 800-63B); change it with `komando config vault passphrase`")
 	default:
-		add("vault", true, false, "everything sealed in "+store.StoreFile+" (AES-256-GCM), passphrase with scrypt N=2^17")
+		add("vault", true, false, "everything sealed in "+store.StoreFile+" (AES-256-GCM), passphrase with scrypt N=2^17: a program that runs as your user, an AI agent too, can read the passphrase from the environment that holds KOMANDO_VAULT_PASS")
 	}
 }
 
@@ -189,11 +193,14 @@ func oldCopyCheck(add func(name string, ok, warn bool, detail string, fix ...str
 	}
 }
 
-// vaultPassAgentCheck: a passphrase komando got from an AI agent's
-// environment is one the agent can read too.
+// vaultPassAgentCheck: KOMANDO_VAULT_PASS taken from an AI agent's own
+// environment is a passphrase the agent and every program it starts can
+// read. A warning, as a key file beside the store is: a setting a person
+// chose that weakens the vault while komando works. A passphrase a
+// background komando got on stdin is not one.
 func vaultPassAgentCheck(cl *call, add func(name string, ok, warn bool, detail string, fix ...string)) {
-	if cl.isAgent() && vault.Passphrase() != "" {
-		add("vault_pass_agent", false, true, "KOMANDO_VAULT_PASS is set in an AI agent's environment, and the agent can read every variable of the shell it runs in: set it only in your own terminal, or move the vault key into the keychain (`komando config vault passphrase --off`, then `komando config vault keychain`)")
+	if cl.isAgent() && vault.PassphraseFromEnv() {
+		add("vault_pass_agent", false, true, "KOMANDO_VAULT_PASS is set in this AI agent's environment, where the agent and every program it starts can read it: set it only in a terminal no AI agent uses; the agent then asks the user to run the commands that need the vault")
 	}
 }
 
@@ -205,6 +212,68 @@ func vaultKeyChecks(add func(name string, ok, warn bool, detail string, fix ...s
 			add("vault_key", false, false, "KOMANDO_VAULT_PASS does not open the vault. If you changed it, run `komando config vault passphrase` in your terminal: it asks for the old passphrase and re-encrypts every secret under the new one")
 		}
 	}
+}
+
+// codesignTool is macOS's own codesign, never one found through PATH.
+const codesignTool = "/usr/bin/codesign"
+
+// selfCodesign runs codesign on this komando program and returns what it
+// printed (on stderr) and how it ended; tests replace it.
+var selfCodesign = func() (string, error) {
+	exe, err := os.Executable()
+	if err != nil {
+		return "", err
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	c := exec.CommandContext(ctx, codesignTool, "-dv", "--verbose=2", exe)
+	c.WaitDelay = time.Second
+	out, err := c.CombinedOutput()
+	return string(out), err
+}
+
+// codeSignatureCheck says, on macOS, whether this komando program is signed
+// with a Developer ID. Only such a program can be told apart from other
+// programs of the same user, by macOS and by its keychain. A line to read,
+// not a problem: the person who runs komando cannot change it.
+func codeSignatureCheck(add func(name string, ok, warn bool, detail string, fix ...string)) {
+	if runtime.GOOS != "darwin" {
+		return
+	}
+	add("code_signature", true, false, codeSignatureDetail(selfCodesign()))
+}
+
+// codeSignatureDetail is the doctor line for what codesign printed about
+// this program (out) and how it ended (err).
+func codeSignatureDetail(out string, err error) string {
+	devID, hardened, team := false, false, ""
+	for _, l := range strings.Split(out, "\n") {
+		switch {
+		case strings.HasPrefix(l, "Authority=Developer ID Application:"):
+			devID = true
+		case strings.HasPrefix(l, "TeamIdentifier="):
+			if v := strings.TrimPrefix(l, "TeamIdentifier="); v != "not set" {
+				team = v
+			}
+		case strings.HasPrefix(l, "CodeDirectory "):
+			_, flags, _ := strings.Cut(l, " flags=")
+			flags, _, _ = strings.Cut(flags, " ")
+			hardened = strings.Contains(flags, "runtime")
+		}
+	}
+	switch {
+	case devID && team != "" && hardened:
+		return "this komando program is signed with a Developer ID (team " + team + ") and runs with the hardened runtime"
+	case devID && team != "":
+		return "this komando program is signed with a Developer ID (team " + team + "), without the hardened runtime"
+	case err == nil || strings.Contains(out, "not signed at all"):
+		return "this komando program is not signed with a Developer ID, so macOS cannot tell it apart from other programs that run as your user"
+	}
+	why := firstLine(strings.TrimSpace(out))
+	if why == "" {
+		why = err.Error()
+	}
+	return "macOS's codesign could not read this komando program's signature: " + why
 }
 
 // plainConn says why a conn's traffic may be readable or forged on the

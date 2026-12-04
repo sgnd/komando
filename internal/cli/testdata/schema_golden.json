@@ -21403,7 +21403,7 @@
         "code": "VAULT_LOCKED",
         "exit": 1,
         "example": "password for … (…): …",
-        "hint": "the person who set the passphrase exports KOMANDO_VAULT_PASS in the shell that runs komando (an AI agent asks the user; it never sees the passphrase)"
+        "hint": "a person runs it in a terminal no AI agent uses, with KOMANDO_VAULT_PASS set only there (not in a shell profile, which every shell reads, an agent's too); an AI agent asks the user to run it and never gets the passphrase"
       },
       {
         "code": "VERSION_NOT_FOUND",

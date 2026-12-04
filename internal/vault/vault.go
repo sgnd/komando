@@ -55,6 +55,10 @@ type Info struct {
 var (
 	passMu sync.Mutex
 	pass   string
+	// passFromEnv: pass came from this process's own environment, where
+	// the program that started komando and every program it starts can
+	// read it too (not from stdin: ReadPassStdin)
+	passFromEnv bool
 )
 
 // Passphrase returns $KOMANDO_VAULT_PASS and removes it from this process's
@@ -64,10 +68,19 @@ func Passphrase() string {
 	passMu.Lock()
 	defer passMu.Unlock()
 	if p, ok := os.LookupEnv("KOMANDO_VAULT_PASS"); ok {
-		pass = p
+		pass, passFromEnv = p, true
 		_ = os.Unsetenv("KOMANDO_VAULT_PASS")
 	}
 	return pass
+}
+
+// PassphraseFromEnv reports a passphrase taken from this process's
+// environment (KOMANDO_VAULT_PASS), not one handed over on stdin.
+func PassphraseFromEnv() bool {
+	p := Passphrase()
+	passMu.Lock()
+	defer passMu.Unlock()
+	return p != "" && passFromEnv
 }
 
 // UnlockVars are the variables, besides KOMANDO_VAULT_PASS, that unlock
@@ -176,7 +189,7 @@ func Handoff() string {
 func takeHandoff(s string) error {
 	rest, ok := strings.CutPrefix(s, handoffMark)
 	if !ok {
-		pass = s
+		pass, passFromEnv = s, false
 		return nil
 	}
 	for _, line := range strings.Split(strings.TrimSuffix(rest, "\n"), "\n") {
@@ -187,7 +200,7 @@ func takeHandoff(s string) error {
 		}
 		switch {
 		case name == "KOMANDO_VAULT_PASS":
-			pass = string(v)
+			pass, passFromEnv = string(v), false
 		case slices.Contains(UnlockVars, name):
 			unlock[name] = string(v)
 		}

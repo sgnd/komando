@@ -106,3 +106,37 @@ func TestStripUnlock(t *testing.T) {
 		t.Fatalf("StripUnlock(nil) = %#v, want an empty environment that is not nil", got)
 	}
 }
+
+// A passphrase komando took from its own environment can be read by the
+// program that started komando and every program that one starts; one a
+// background komando got on stdin (PassOnStdin) is not. doctor warns an AI
+// agent's call by this.
+func TestPassphraseFromEnv(t *testing.T) {
+	reset := func() {
+		passMu.Lock()
+		pass, passFromEnv, unlock = "", false, map[string]string{}
+		passMu.Unlock()
+	}
+	t.Cleanup(reset)
+	reset()
+	if PassphraseFromEnv() {
+		t.Fatal("no passphrase at all, yet from the environment")
+	}
+	t.Setenv("KOMANDO_VAULT_PASS", "the-vault-passphrase")
+	TakeUnlockEnv()
+	if Passphrase() != "the-vault-passphrase" || !PassphraseFromEnv() {
+		t.Fatalf("taken from the environment: %q, from env %v", Passphrase(), PassphraseFromEnv())
+	}
+	reset()
+	if err := ReadPassStdin(strings.NewReader("the-vault-passphrase")); err != nil {
+		t.Fatal(err)
+	}
+	if Passphrase() != "the-vault-passphrase" || PassphraseFromEnv() {
+		t.Fatalf("handed over on stdin: %q, from env %v", Passphrase(), PassphraseFromEnv())
+	}
+	reset()
+	t.Setenv("KOMANDO_VAULT_PASS", "")
+	if Passphrase() != "" || PassphraseFromEnv() {
+		t.Error("an empty variable is no passphrase")
+	}
+}
