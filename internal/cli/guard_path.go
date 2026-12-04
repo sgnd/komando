@@ -759,3 +759,28 @@ func withNote(vars lineVars, key string) lineVars {
 	v[key] = nil
 	return v
 }
+
+// printedReadings are the texts a command output's body may print when it
+// is one name printer (echo, printf, ls and the like) and nothing else: its
+// named words, each read as a word of the line is (~ and variables),
+// joined by blanks.
+func (v lineVars) printedReadings(cl *call, body, home, cwd string) []string {
+	words := strings.Fields(namedWords(body))
+	if len(words) == 0 || strings.ContainsAny(body, "|;&<>`\n") || strings.Contains(body, "$(") {
+		return nil
+	}
+	readings := []string{""}
+	for _, w := range words {
+		x, _ := v.expand(cl, w, home, cwd)
+		var next []string
+		for _, r := range readings {
+			for _, y := range x {
+				if len(next) < maxValues {
+					next = append(next, strings.TrimSpace(r+" "+y))
+				}
+			}
+		}
+		readings = next
+	}
+	return readings
+}
