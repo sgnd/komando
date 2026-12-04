@@ -315,9 +315,6 @@ func outputText(cl *call, line string, s span, vars lineVars, depth int) string 
 	if m := lookup.FindStringSubmatch(body); m != nil {
 		return unknownOutput + "/" + filepath.Base(m[3]) + unknownOutput
 	}
-	if assigned {
-		return `"` + unknownOutput + namedWords(body) + `"` // one word: the names stay the value's
-	}
 	return unknownOutput + namedWords(body)
 }
 
