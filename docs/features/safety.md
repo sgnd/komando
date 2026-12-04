@@ -272,8 +272,9 @@ not read it. Where it cannot read a line with certainty, it refuses it and
 asks for the plain form: a program that is a value it cannot read before the
 line runs, a glob or a `{a,b}` list as the program, a variable read by a name
 the line builds, a command name renamed through a shell table, interpreter,
-awk or jq code that reads the whole environment, and a line with a quote or
-a `$( )` left open. A hook input it cannot read is refused too. It does not stop a script an agent
+awk or jq code that reads the whole environment, a list of variable names
+from bash's `compgen`, a line that reads arithmetic and holds an array index
+with a command in it, and a line with a quote or a `$( )` left open. A hook input it cannot read is refused too. It does not stop a script an agent
 writes and then runs, because it reads the command line and not the file, and
 it does not stop a value hidden on purpose, such as a name put together while
 the line runs in a way the guard cannot follow. It is not a wall against an
@@ -762,8 +763,10 @@ line as written. A value held in a variable and a file that the line
 writes and then runs are read as written: the guard does not follow them to
 what they would run. A variable that holds a command's output is read with
 the words the command prints where the guard can tell them (`echo`,
-`printf`), and a variable's words among a program's arguments are read as
-that program gets them. Used as the program, a value it cannot read before
+`printf`, `ls`, `realpath`, `readlink`, `dirname`, also behind `command`
+or `builtin`, by their path, or in a function the line defines), and so is
+a variable `printf -v` sets; a variable's words among a program's arguments
+are read as that program gets them. Used as the program, a value it cannot read before
 the line runs, or a command's output, is refused for an AI agent; a
 language's own lookup on a line by itself (`"$(command -v python3)" -c '…'`)
 names its program.
