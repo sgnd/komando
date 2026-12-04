@@ -19,8 +19,9 @@ import (
 // main's code when main's rules change, and set mainCorpusLines to the
 // count it prints.
 const (
-	mainCorpus      = "testdata/main_catches.json.gz"
-	mainCorpusLines = 22723
+	mainCorpus       = "testdata/main_catches.json.gz"
+	mainCorpusCommit = "a774c77d" // the main the corpus was written from
+	mainCorpusLines  = 43458
 )
 
 // corpusPositives are lines each rule stops (the rules' own positive lines).
@@ -42,6 +43,7 @@ var corpusPositives = []string{
 	`$b=[Convert]::FromBase64String($x); iex ([Text.Encoding]::UTF8.GetString($b))`,
 	"apt-get dist-upgrade -y", "dnf autoremove -y", "pacman -Qdtq | pacman -Rns -", "nix-collect-garbage -d",
 	"docker-compose exec web sh", "kubectl exec -it web -- sh", "rm -f /srv/app/data.db", "systemctl poweroff",
+	"find /srv/app -exec rm {} +", "timeout 30 ssh other 'rm -rf /srv/app'", "echo 'rm -rf /srv/app' | sh",
 }
 
 // corpusPrefixes are words in front of a command: values that are empty
@@ -55,6 +57,21 @@ var corpusPrefixes = []string{"$(true) ", "$(:) ", "`true` ", "$(echo) ", "${x:-
 var corpusProgramWords = []string{"/bin/W", "/usr/bin/W", "/usr/sbin/W", `${x:+"}"}/bin/W`, "${a:-${b:-${c:-/bin}}}/W",
 	"${a:-${b:-${c:-/usr/bin}}}/W", "${BIN:-/usr/bin}/W", "$HOME/bin/W", `"$x"W`, `$x''W`, `$x\W`, "${x}W", "$(true)W", "{W,}",
 	"'W'", `\W`, `"W"`, "W''", "$UPPER"}
+
+// corpusReaders are places a reader unwraps the command C.
+var corpusReaders = []string{"find /srv/app -exec C {} +", "find /srv/app -execdir C {} ;", "find /srv/app -ok C {} ;",
+	"printf '%s\\n' /srv/app/x | xargs C", "timeout 30 ssh other 'C'", "nice -n 5 ssh other 'C'", "sudo -u app ssh other 'C'",
+	"ssh other 'C'", "ssh -p 22 other 'C'", "timeout 30 sh -c 'C'", "sudo -u app sh -c 'C'", "env X=1 sh -c 'C'",
+	"echo 'C' | sh", "printf '%s\\n' 'C' | bash", "sh <<< 'C'", "bash <<'EOF'\nC\nEOF", "eval 'C'", "watch -n 5 'C'",
+	"flock /tmp/l -c 'C'", "su -c 'C'", "script -q -c 'C' /dev/null"}
+
+// corpusWrapperWords are a wrapper's or a printing program's word in a
+// line T ... C: the shapes write the word, C is the command.
+var corpusWrapperWords = []struct{ word, line string }{
+	{"timeout", "T 30 ssh other 'C'"}, {"nice", "T -n 5 ssh other 'C'"}, {"sudo", "T -u app ssh other 'C'"},
+	{"echo", "T 'C' | sh"}, {"printf", "T '%s\\n' 'C' | bash"}, {"find", "T /srv/app -exec C {} +"},
+	{"xargs", "printf x | T C"}, {"ssh", "T other 'C'"}, {"env", "T X=1 sh -c 'C'"}, {"timeout", "T 30 sh -c 'C'"},
+}
 
 var corpusCut = regexp.MustCompile("(;|&&|\\|\\||\\||\\(|\\$\\(|`)\\s*")
 
@@ -93,6 +110,44 @@ func corpusLines() []string {
 			add(l)
 			for _, p := range corpusPrefixes[:8] {
 				add(p + l)
+			}
+		}
+	}
+	// each program word written the shapes' ways where a reader of the
+	// policy unwraps a command: after find -exec and its siblings, after
+	// xargs, in text a wrapper with options hands on, in what echo or
+	// printf prints into a shell, in a here-string or a here-document fed
+	// to a shell, in eval, ssh, watch, flock -c, su -c and script -c, and
+	// the wrapper's or the printing program's own word written the same
+	// ways
+	for _, line := range corpusPositives {
+		first, rest, _ := strings.Cut(line, " ")
+		if strings.ContainsAny(first, "$`'\"\\{(:/=") || first == "" || strings.ContainsAny(line, "'\"|;&<>(){}") {
+			continue
+		}
+		for _, shape := range append([]string{"W"}, corpusProgramWords...) {
+			w := strings.ReplaceAll(shape, "W", first)
+			if shape == "$UPPER" {
+				w = "$" + strings.ToUpper(strings.ReplaceAll(first, "-", "_"))
+			}
+			cmd := strings.TrimSpace(w + " " + rest)
+			for _, ctx := range corpusReaders {
+				if strings.Contains(ctx, "'") && strings.Contains(cmd, "'") {
+					continue // a quote of the shape would end the handed text
+				}
+				add(strings.ReplaceAll(ctx, "C", cmd))
+			}
+		}
+		for _, wr := range corpusWrapperWords {
+			for _, shape := range corpusProgramWords {
+				w := strings.ReplaceAll(shape, "W", wr.word)
+				if shape == "$UPPER" {
+					w = "$" + strings.ToUpper(wr.word)
+				}
+				if strings.Contains(w, "'") && strings.Contains(wr.line, "'") {
+					continue
+				}
+				add(strings.ReplaceAll(strings.ReplaceAll(wr.line, "T", w), "C", line))
 			}
 		}
 	}
@@ -202,6 +257,21 @@ func TestBranchCatchesEverythingMainCatches(t *testing.T) {
 	made := map[string]bool{}
 	for _, l := range corpusLines() {
 		made[l] = true
+	}
+	// the anchor: what main (mainCorpusCommit) names for three lines; a
+	// corpus written from this code would hold the third
+	anchors := map[string][]string{}
+	for _, e := range entries {
+		anchors[e.Line] = e.Rules
+	}
+	if r := anchors["${a:-${b:-${c:-/bin}}}/rm /srv/app/data.db"]; !slices.Equal(r, []string{"rm-files"}) {
+		t.Errorf("main %s names %v for its rm by a path behind a ${ }, want rm-files: write the corpus again from main", mainCorpusCommit, r)
+	}
+	if r := anchors["apt-get -s dist-upgrade"]; !slices.Equal(r, []string{"pkg-implicit-remove"}) {
+		t.Errorf("main %s names %v for apt's simulation, want pkg-implicit-remove", mainCorpusCommit, r)
+	}
+	if _, ok := anchors["$(true) rm /srv/app/data.db"]; ok {
+		t.Errorf("the corpus holds a line main %s does not stop: it was written from other code", mainCorpusCommit)
 	}
 	for _, e := range entries {
 		if !made[e.Line] || len(e.Rules) == 0 {
