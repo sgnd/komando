@@ -15,13 +15,26 @@
 #   NOTARY_KEY_ID        that key's ID
 #   NOTARY_ISSUER_ID     the issuer ID shown above the API keys
 #
-# None set: it signs nothing, says so, and the release goes out unsigned.
+# None set: it signs nothing and says so in the job summary; the release
+# then carries the macOS binaries without a Developer ID signature (the
+# Go linker gives the arm64 one an ad-hoc signature, and nothing else). With
+# MACOS_SIGNING_REQUIRED=true it stops instead, so such a release is not
+# made; it is false until the secrets exist.
 # Some set: it stops, so a typo never ships unsigned binaries by mistake.
 # It writes signed=true or signed=false to $GITHUB_OUTPUT.
 set -euo pipefail
 
 dir=${1:?usage: scripts/macos-sign.sh DIR}
 out=${GITHUB_OUTPUT:-/dev/null}
+summary=${GITHUB_STEP_SUMMARY:-/dev/null}
+required=${MACOS_SIGNING_REQUIRED:-false}
+case "$required" in
+  true | false) ;;
+  *)
+    echo "::error::MACOS_SIGNING_REQUIRED is true or false, not \"$required\""
+    exit 1
+    ;;
+esac
 vars="MACOS_CERT_P12 MACOS_CERT_PASSWORD APPLE_TEAM_ID NOTARY_KEY_P8 NOTARY_KEY_ID NOTARY_ISSUER_ID"
 have=0
 missing=""
@@ -30,7 +43,16 @@ for v in $vars; do
 done
 if [ "$have" = 0 ]; then
   echo "::notice::macOS binaries are NOT signed or notarized: the Developer ID secrets are not set up (CONTRIBUTING.md, \"macOS signing\")"
+  {
+    echo "### macOS binaries: not signed with a Developer ID, not notarized"
+    echo
+    echo "The Developer ID secrets are not set up (CONTRIBUTING.md, \"macOS signing\"), so this job signed nothing. The release carries the macOS binaries without a Developer ID signature and without the hardened runtime; the arm64 one has only the ad-hoc signature the Go linker gives. macOS cannot tell such a program apart from other programs of the same user."
+  } >>"$summary"
   echo "signed=false" >>"$out"
+  if [ "$required" = true ]; then
+    echo "::error::MACOS_SIGNING_REQUIRED is true, and the macOS binaries are not signed: no release is made"
+    exit 1
+  fi
   exit 0
 fi
 if [ -n "$missing" ]; then
@@ -93,4 +115,9 @@ if [ "$status" != "Accepted" ]; then
   exit 1
 fi
 echo "notarized: submission $id"
+{
+  echo "### macOS binaries: signed with a Developer ID, notarized"
+  echo
+  echo "Signed by team $APPLE_TEAM_ID with the hardened runtime; Apple notarized them (submission $id)."
+} >>"$summary"
 echo "signed=true" >>"$out"
