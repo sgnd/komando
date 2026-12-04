@@ -549,36 +549,53 @@ func printedBody(line, body string) string {
 	return body
 }
 
-// outputNames are the words outputText writes for the outputs of line
-// assigned to a variable (NAME=$(...)) that it cannot compute: the names a
-// printer prints. On the line read again with its outputs written in they
-// are words of their own, though the shell gives them to the variable. A
-// name the line also writes outside its outputs is left out: there it may
-// be the program word itself, or a value that names it. A name is compared
-// as written, with the marks of the outputs in it, so an output that is
-// the program is never one.
-func outputNames(cl *call, line string, vars lineVars) []string {
-	outs := commandOutputs(line)
-	var b strings.Builder // the line without its command outputs
-	at := 0
-	for _, s := range outs {
-		b.WriteString(line[at:s.start])
-		at = s.end
-	}
-	outside := b.String() + line[at:]
+// outputNames are, for each output of line assigned to a variable
+// (NAME=$(...)) whose text the guard cannot compute, its assignment word
+// and the words after the first that outputText writes for it, joined by
+// a NUL: on the line read again with its outputs written in (outs) those
+// words stand on their own, though the shell gives them to the variable.
+func outputNames(line string, outs []textEdit) []string {
 	var names []string
-	for _, s := range outs {
-		if s.quoted || !assignBefore.MatchString(line[:s.start]) {
+	for i, s := range commandOutputs(line) {
+		m := assignBefore.FindString(line[:s.start])
+		if s.quoted || m == "" || i >= len(outs) || !strings.HasPrefix(outs[i].with, unknownOutput) {
 			continue
 		}
-		body := applyEdits(s.body, outputEdits(cl, s.body, vars, 1))
-		if _, ok := outputValue(cl, body, true, vars); !ok {
-			for _, w := range strings.Fields(namedWords(printedBody(line, body))) {
-				if !strings.Contains(outside, w) {
-					names = append(names, w)
-				}
-			}
+		if w, _ := shellWordsGlob(outs[i].with); len(w) > 1 {
+			names = append(names, strings.Join(append([]string{strings.TrimLeft(m, " \t\n;&|(") + w[0]}, w[1:]...), "\x00"))
 		}
 	}
 	return names
+}
+
+// printedWords marks the words of a command on the line read again with
+// its outputs written in that an assigned output wrote on their own
+// (outputNames): the ones right after its assignment word, in its order.
+// They are no word of the command, so the program is read past them.
+func printedWords(words, names []string) []bool {
+	drop := make([]bool, len(words))
+	for i := 0; i < len(words); i++ {
+		for _, n := range names {
+			g := strings.Split(n, "\x00")
+			if words[i] == g[0] && i+len(g) <= len(words) && slices.Equal(words[i+1:i+len(g)], g[1:]) {
+				for k := i + 1; k < i+len(g); k++ {
+					drop[k] = true
+				}
+				i += len(g) - 1
+				break
+			}
+		}
+	}
+	return drop
+}
+
+// kept is s without the items drop marks.
+func kept[T any](s []T, drop []bool) []T {
+	var out []T
+	for i, v := range s {
+		if !drop[i] {
+			out = append(out, v)
+		}
+	}
+	return out
 }

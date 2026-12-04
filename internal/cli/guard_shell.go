@@ -529,8 +529,16 @@ func checkSimple(cl *call, rline, seg string, vars lineVars, home, cwd string, d
 		return cwd, d
 	}
 	prog, args := program(words)
-	if cmd && prog != "" && !slices.Contains(vars[outputPassVar], mprog) {
-		if d := checkProgramWord(prog, globs[len(words)-len(args)-1]); d.Deny {
+	if cmd && prog != "" {
+		pprog, pglob := prog, globs[len(words)-len(args)-1]
+		if drop := printedWords(mwords, vars[outputPassVar]); slices.Contains(drop, true) {
+			// the words an assigned output wrote on their own are no
+			// words of the command: the program comes after them
+			pw, pg := kept(mwords, drop), kept(mglobs, drop)
+			p, a := program(pw)
+			pprog, pglob = unmarked([]string{p})[0], p != "" && pg[len(pw)-len(a)-1]
+		}
+		if d := checkProgramWord(pprog, pglob); d.Deny {
 			return cwd, d
 		}
 	}

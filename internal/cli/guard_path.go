@@ -215,10 +215,10 @@ const (
 	inUseVar      = "\x00in-use"
 	onlyLookupVar = "\x00only-lookup"
 	// outputPassVar marks a line read again with its command outputs
-	// written in (outputEdits), and holds the words there that are the
-	// names an output assigned to a variable prints (outputNames): words of
-	// their own on that line, though the shell gives them to the variable,
-	// so they are no program words
+	// written in (outputEdits), and holds, for each output assigned to a
+	// variable there, the words it wrote that stand on their own
+	// (outputNames): the shell gives them to the variable, so they are no
+	// words of the command
 	outputPassVar = "\x00output-pass"
 	// cdHomeVar holds the HOME a NAME=value word gives the program in
 	// front of which it stands (HOME=DIR cd): cd alone goes there

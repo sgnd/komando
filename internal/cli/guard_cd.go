@@ -27,7 +27,7 @@ func checkShellIn(cl *call, raw, home, cwd string, depth int, outer lineVars) gu
 		if depth >= guardDepth {
 			return tooDeep()
 		}
-		if d := checkShellIn(cl, applyEdits(raw, prep.rawEdits(outs)), home, cwd, depth+1, withNote(vars, outputPassVar, outputNames(cl, line, vars))); d.Deny {
+		if d := checkShellIn(cl, applyEdits(raw, prep.rawEdits(outs)), home, cwd, depth+1, withNote(vars, outputPassVar, outputNames(line, outs))); d.Deny {
 			if d.named && !strings.Contains(d.Reason, komandoValueHint) {
 				d.Reason += komandoValueHint // the command output is an expansion the nested check cannot see
 			}
