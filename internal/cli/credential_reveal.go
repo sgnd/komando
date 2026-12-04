@@ -13,8 +13,9 @@ import (
 
 // Showing a secret value again (`credential password show --reveal`, `credential key show
 // --reveal`) is for a person only (docs/design/principles.md):
-//   - an AI agent, or a key through ssh-gate, never gets the value, not
-//     even with the person's yes: it references credential:NAME instead;
+//   - komando never shows the value to an AI agent, or a key through
+//     ssh-gate, not even with the person's yes: it references
+//     credential:NAME instead;
 //   - a person at a terminal gets it, as they typed the command;
 //   - any other caller (the Komando Mac app, which runs komando without a
 //     terminal) gets it only after the person says yes in komando's own
@@ -25,8 +26,8 @@ import (
 // programs that started komando), and so is every refusal, with the name
 // of what was asked for. The value itself never is.
 
-// revealNever are the commands whose --reveal an AI agent never gets: the
-// root's masking does not ask the person for them.
+// revealNever are the commands whose --reveal komando never grants an AI
+// agent: the root's masking does not ask the person for them.
 var revealNever = map[string]bool{"credential.password.show": true, "credential.token.show": true, "credential.key.show": true,
 	"database.postgres.backup": true, "database.mysql.backup": true, "database.sqlite.backup": true}
 
