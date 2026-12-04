@@ -76,7 +76,8 @@ func TestGuardLinesRefuseAListOfEveryVariable(t *testing.T) {
 
 // An unclosed quote is read strictly: every part of the line is looked at as if
 // the quote were not there, so a read of a secret after it is refused. A line
-// with only an unclosed quote is not refused for that.
+// with only an unclosed quote is refused too, as one the guard cannot read
+// whole: the shell would not run it as written.
 func TestGuardLineWithAnUnclosedQuoteIsReadStrictly(t *testing.T) {
 	home, repo := shellHome(t)
 	checkLines(t, home, repo, []string{
@@ -84,9 +85,8 @@ func TestGuardLineWithAnUnclosedQuoteIsReadStrictly(t *testing.T) {
 		`echo 'x; cat ~/.komando/vault.key`,
 		`echo "x | cat ~/.komando/vault.key`,
 	}, true)
+	checkRefusedBy(t, home, repo, []string{`echo "abc`, `echo 'abc`}, plainFormLead)
 	checkLines(t, home, repo, []string{
-		`echo "abc`,
-		`echo 'abc`,
 		`echo "abc"`,
 		`echo 'abc'`,
 		`echo "it's"`,

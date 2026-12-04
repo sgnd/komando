@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"os"
 	"strings"
 	"testing"
 )
@@ -15,7 +16,10 @@ var guardUnreadLines = []string{
 	// a value the guard cannot know
 	"read X <<< printenv; $X", "printf -v X printenv; $X", "a=(printenv); ${a[0]}", "set -- printenv; $1",
 	`read P <<< printenv; eval "$P"`, "$EDITOR notes.txt", "$DOCKER ps -a", `"$x"echo hi`, "${x}ls /srv/app",
-	"$0 -c 'echo hi'",
+	"$0 -c 'echo hi'", "$PYTHON -m pytest -q", "$SUDO systemctl status nginx", "$CC -O2 -o out main.c",
+	`"$PAGER" README.md`, "$X ls -la", "$GREP -ic export Makefile",
+	"$(git rev-parse --show-toplevel)/scripts/check.sh", "$(which python3) app.py --port 8080", `"$(command -v git)" status`,
+	`"$(go env GOPATH)/bin/golangci-lint" run`, "git diff | $PAGER",
 	// an operator form
 	"${HOME:+printenv}", "${UNSET_X:-printenv}", "${X=printenv}", "${HOME/*/printenv}", "${HOME:+printe}nv",
 	"${HOME:+ssh} web uptime", "${GO:-go} test ./...", `${PYTHON:-python3} -c 'print(1)'`,
@@ -44,7 +48,9 @@ var guardUnreadLines = []string{
 
 // guardPlainLines are lines like them that the guard reads whole.
 var guardPlainLines = []string{
-	"$(which python3) app.py --port 8080", `"$HOME/.local/bin/tool" --version`, "X=ls; $X -la",
+	"$(command -v python3) -c 'print(1)'", `"$(which node)" -e 'console.log(1)'`, `"$HOME/.local/bin/tool" --version`, "cat <<EOF > notes.md\n> [!NOTE]\nit's $USER's file\nEOF", "echo $((2*(3+4)))",
+	`sed -n "$(grep -n y notes.txt | cut -d: -f1),+45p" notes.txt`,
+	"X=ls; $X -la",
 	`python3 -c 'import os; print(os.environ["HOME"])'`, `python3 -c 'import os; print(os.environ.get("HOME", ""))'`,
 	`python3 -c 'from os import environ; print(environ["HOME"])'`, "python3 -c 'print(1)'",
 	"python3 - <<'EOF'\nimport sys\nprint(sys.argv)\nEOF", "python3 - notes.txt <<'EOF'\nimport json\nprint(json.load(open('a.json'))['k'])\nEOF",
@@ -56,10 +62,28 @@ var guardPlainLines = []string{
 	"go test ./... 2>&1 | tail -3",
 }
 
+// guardPlainFormVars are the variables the lines name; the test unsets
+// them, so the environment it runs in does not decide a line.
+var guardPlainFormVars = []string{"EDITOR", "DOCKER", "PYTHON", "SUDO", "CC", "PAGER", "X", "x", "GREP", "GO", "UNSET",
+	"UNSET_X", "P", "a", "arr", "SH", "SHELL"}
+
+// plainFormHome is guardLineHome with guardPlainFormVars unset.
+func plainFormHome(t *testing.T) string {
+	t.Helper()
+	home, _ := guardLineHome(t)
+	for _, k := range guardPlainFormVars {
+		t.Setenv(k, "") // put back after the test
+		if err := os.Unsetenv(k); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return home
+}
+
 // The agent guard refuses a line it cannot read with certainty and asks
 // for the plain form; a line it reads whole stays allowed.
 func TestGuardRefusesWhatItCannotRead(t *testing.T) {
-	home, _ := guardLineHome(t)
+	home := plainFormHome(t)
 	for _, line := range guardUnreadLines {
 		if d := checkTool(tcl, "Bash", map[string]any{"command": line}, home, home); !d.Deny {
 			t.Errorf("%q: the guard lets it through", line)
@@ -74,7 +98,7 @@ func TestGuardRefusesWhatItCannotRead(t *testing.T) {
 
 // The refusal says what the guard could not read and what to write.
 func TestGuardAsksForThePlainForm(t *testing.T) {
-	home, _ := guardLineHome(t)
+	home := plainFormHome(t)
 	for line, want := range map[string]string{
 		"$EDITOR notes.txt":                          "write the program's name",
 		"${GO:-go} test ./...":                       "write the program's name",

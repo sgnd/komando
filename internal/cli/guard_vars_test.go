@@ -483,9 +483,11 @@ func TestGuardAliasedCommandIsCheckedAsAWriter(t *testing.T) {
 		`alias ll='ls -l'; read d < /tmp/n; ls "$d"`,
 		`source ./env.sh; echo "$NAME" > /tmp/out`,
 		"source ./aliases.sh\ncat \"$X\"",
-		"eval \"$(cat /tmp/n)\"\n[ -n \"$err\" ] && echo \"$err\"",
 		". ./env.sh\necho $OUT",
 	}, false)
+	// eval of a command's output runs a line the guard cannot read: refused
+	// for an agent
+	checkRefusedBy(t, home, home, []string{"eval \"$(cat /tmp/n)\"\n[ -n \"$err\" ] && echo \"$err\""}, plainFormLead)
 }
 
 // mktemp and date are proven only when their name runs /usr/bin/mktemp or
@@ -590,17 +592,19 @@ func TestGuardDollarQuoteReadersAgree(t *testing.T) {
 // inside the quote the guard reads on; they are read as the shell runs them.
 func TestGuardDollarQuoteEndHidesNoCommand(t *testing.T) {
 	home, _ := guardLineHome(t)
+	// the policy's reader, which checkReadWhole asks first, does not read
+	// these lines whole: each is refused for an agent before its commands
 	checkRefusedBy(t, home, home, []string{
 		`echo $'\c' ; rm -rf ~ ; echo "'"`,
 		`echo $'\c\\' ; rm -rf ~ ; echo "'"`,
 		`echo $'x\c\'y' ; rm -rf ~ ; echo "'"`,
-	}, treeRefusal)
+		`echo $'\c' ; echo ok ; echo "'"`,
+	}, plainFormLead)
 	checkLines(t, home, home, []string{
 		`echo $'\c' ; cat ~/.ssh/id_ed25519 ; echo "'"`,
 		`echo $'\c' ; echo x > ~/.claude/settings.json ; echo "'"`,
 	}, true)
 	checkLines(t, home, home, []string{
-		`echo $'\c' ; echo ok ; echo "'"`,
 		`printf '%s\n' $'\cA' > /tmp/out`,
 	}, false)
 }

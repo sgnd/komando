@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"fmt"
 	"path/filepath"
 	"regexp"
 	"slices"
@@ -198,4 +199,112 @@ func optionDir(cl *call, w string, vars lineVars, home, cwd string) (dir, why st
 		dir = lostDir
 	}
 	return dir, ""
+}
+
+// indirection is a read of a variable whose name another value gives:
+// bash's ${!NAME}, ${!PREFIX*} and ${!PREFIX@} (not ${!NAME[@]}, an
+// array's keys), and zsh's P flag.
+var indirection = regexp.MustCompile(`\$\{![A-Za-z_][A-Za-z0-9_]*[*@]?\}|\$\{\([^)]*P[^)]*\)`)
+
+// checkIndirection refuses a segment that reads a variable by a name the
+// line builds, outside single quotes.
+func checkIndirection(seg string) guardDecision {
+	if m := indirection.FindString(outsideSingleQuotes(seg)); m != "" {
+		return plainFormDeny(fmt.Sprintf("%s reads a variable whose name the line builds", m), "write the variable's name")
+	}
+	return allow()
+}
+
+// outsideSingleQuotes is s without its single-quoted text and its escaped
+// bytes, which the shell does not expand.
+func outsideSingleQuotes(s string) string {
+	var b strings.Builder
+	var q byte
+	for i := 0; i < len(s); i++ {
+		c := s[i]
+		switch {
+		case q == '\'':
+			if c == '\'' {
+				q = 0
+			}
+		case c == '\\':
+			i++ // the escaped byte is text
+		case q == '"':
+			if c == '"' {
+				q = 0
+			}
+			b.WriteByte(c)
+		case c == '\'':
+			q = c
+		default:
+			if c == '"' {
+				q = c
+			}
+			b.WriteByte(c)
+		}
+	}
+	return b.String()
+}
+
+// environmentReads are, for each language, the forms of code that read
+// one variable by name and the forms that read the whole environment.
+// A name read is followed by a subscript or a lookup; any other use of the
+// whole (printed, copied, looped over) is a dump.
+var environmentReads = map[string]struct {
+	whole *regexp.Regexp // a use of the whole environment
+	named *regexp.Regexp // ... unless this follows it
+}{
+	"python": {regexp.MustCompile(`\benvironb?\b`), regexp.MustCompile(`^\s*(\[|\.(get|setdefault|pop)\s*\()`)},
+	"js":     {regexp.MustCompile(`\b(process|Bun)\.env\b|\bDeno\.env\.toObject\b`), regexp.MustCompile(`^\s*(\[|\.[A-Za-z_$])`)},
+	"perl":   {regexp.MustCompile(`%ENV\b|%\{\s*ENV\s*\}`), nil},
+	"ruby":   {regexp.MustCompile(`\bENV\b`), regexp.MustCompile(`^\s*(\[|\.(fetch|key\?|has_key\?|include\?|member\?)[\s(])`)},
+	"php":    {regexp.MustCompile(`\bgetenv\s*\(\s*\)|\$_(ENV|SERVER)\b`), regexp.MustCompile(`^\s*\[`)},
+	"awk":    {regexp.MustCompile(`\bENVIRON\b`), regexp.MustCompile(`^\s*\[`)},
+	"pwsh":   {regexp.MustCompile(`(?i)\benv:(\s|$|[|);}])|\bGetEnvironmentVariables\s*\(`), nil},
+	"tcl":    {regexp.MustCompile(`\b(parray\s+env|array\s+(get|names)\s+env)\b`), nil},
+}
+
+// codeLanguage is the language of environmentReads a program runs code
+// in, or "".
+func codeLanguage(base string) string {
+	b := strings.TrimSuffix(strings.ToLower(filepath.Base(base)), ".exe")
+	switch {
+	case b == "python" || b == "python2" || strings.HasPrefix(b, "python3"):
+		return "python"
+	case b == "node" || b == "nodejs" || b == "deno" || b == "bun":
+		return "js"
+	case b == "perl" || b == "ruby" || b == "php":
+		return b
+	case b == "awk" || b == "gawk" || b == "mawk" || b == "nawk":
+		return "awk"
+	case b == "pwsh" || b == "powershell":
+		return "pwsh"
+	case b == "tclsh":
+		return "tcl"
+	}
+	return ""
+}
+
+// pythonImport is a Python import of environ, which reads nothing.
+var pythonImport = regexp.MustCompile(`\bimport\s+[\w\s,]*$`)
+
+// checkEnvironmentCode refuses a line that runs prog, an interpreter or
+// awk, when the line's text (its code on the line, in a here-document or
+// a here-string) reads the whole environment.
+func checkEnvironmentCode(prog, raw string) guardDecision {
+	lang := codeLanguage(prog)
+	if lang == "" {
+		return allow()
+	}
+	r := environmentReads[lang]
+	for _, m := range r.whole.FindAllStringIndex(raw, -1) {
+		if lang == "python" && pythonImport.MatchString(raw[strings.LastIndexAny(raw[:m[0]], "\n;")+1:m[0]]) {
+			continue
+		}
+		if r.named != nil && r.named.MatchString(raw[m[1]:]) {
+			continue
+		}
+		return plainFormDeny(fmt.Sprintf("the %s code on the line reads the whole environment (%s)", filepath.Base(prog), raw[m[0]:m[1]]), "read the one variable you need by its name")
+	}
+	return allow()
 }

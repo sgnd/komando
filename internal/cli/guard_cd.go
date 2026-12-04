@@ -16,10 +16,7 @@ import (
 func checkShellIn(cl *call, raw, home, cwd string, depth int, outer lineVars) guardDecision {
 	prep := prepareLine(raw)
 	line := prep.text
-	if d := checkWholeLine(line); d.Deny {
-		return d
-	}
-	if d := checkGlobForms(line); d.Deny {
+	if d := firstDeny(checkWholeLine(line), checkReadWhole(raw), checkGlobForms(line)); d.Deny {
 		return d
 	}
 	vars := startVars(line, outer)
@@ -55,13 +52,17 @@ func checkShellIn(cl *call, raw, home, cwd string, depth int, outer lineVars) gu
 		dirs = addDir(dirs, lostDir)
 	}
 	feeds := &feedReader{prep: prep, raw: raw} // the hidden shells fed text, read as sh at the end
-	segs, _, starts := shellCuts(line)
+	segs, ends, starts := shellCuts(line)
+	startsCmd := commandStarts(line, ends, starts)
 	for k, seg := range segs {
 		if len(dirs) > maxDirs { // a command runs after them: one check for each folder is too many
 			return deny("the line moves between folders in more ways than komando's guard follows (more than %d); run its commands as separate lines", maxDirs)
 		}
 		end := starts[k] + len(seg)
 		mwords, _ := shellWordsGlob(dropRedirects(seg))
+		if d := plainSegment(raw, seg, mwords, startsCmd(k)); d.Deny {
+			return d
+		}
 		inFront.addShellPrefix(cl, mwords, vars, home, oneDir(dirs))
 		if d := feeds.add(cl, line, seg, starts[k], mwords, vars, home, oneDir(dirs)); d.Deny {
 			return d
@@ -76,7 +77,7 @@ func checkShellIn(cl *call, raw, home, cwd string, depth int, outer lineVars) gu
 		for _, cwd := range dirs {
 			after := cwd
 			for i, s := range segs {
-				n, d := checkSimple(cl, rline, s, vars, home, cwd, depth, own)
+				n, d := checkSimple(cl, rline, s, vars, home, cwd, depth, own, startsCmd(k))
 				if d.Deny {
 					return d
 				}
@@ -678,4 +679,69 @@ func (f *feedReader) check(cl *call, home, cwd string, depth int, vars lineVars,
 		return allow()
 	}
 	return checkHandedText(cl, applyEdits(f.raw, f.prep.rawEdits(f.edits)), home, cwd, depth, vars, own)
+}
+
+// notCommandSpans are the spans of line (prepareLine's text) where a cut of
+// shellCuts starts no command of its own: the bodies of here-documents
+// that are data, and arithmetic, (( )) and $(( )).
+func notCommandSpans(line string) [][2]int {
+	var spans [][2]int
+	for _, h := range heredocs(line) {
+		if !h.script {
+			spans = append(spans, [2]int{h.body, h.end})
+		}
+	}
+	for i := 0; i+1 < len(line); i++ {
+		if line[i] == '(' && line[i+1] == '(' {
+			e := arithEnd(line, i)
+			spans = append(spans, [2]int{i, e + 1})
+			i = e
+		}
+	}
+	return spans
+}
+
+// startsCommand says whether the k-th cut of shellCuts (ends, starts)
+// starts a command, so its first word is a program word: not the text after
+// a closing ) or backquote (the rest of the word or line it closes in),
+// nor a cut in a span of notCommandSpans, unless it opens a command output
+// there. With ends nil (a quote left open) only the spans count.
+func startsCommand(ends []byte, starts []int, k int, spans [][2]int) bool {
+	if ends != nil && k > 0 {
+		switch ends[k-1] {
+		case ')':
+			return false
+		case '`':
+			return strings.Count(string(ends[:k]), "`")%2 == 1 // an opening one
+		case '$':
+			return true // the command of a $( )
+		}
+	}
+	for _, s := range spans {
+		if starts[k] >= s[0] && starts[k] < s[1] {
+			return false
+		}
+	}
+	return true
+}
+
+// commandStarts is startsCommand for the cuts of line (ends, starts), with
+// line's spans of notCommandSpans read once.
+func commandStarts(line string, ends []byte, starts []int) func(k int) bool {
+	spans := notCommandSpans(line)
+	return func(k int) bool { return startsCommand(ends, starts, k, spans) }
+}
+
+// plainSegment refuses seg, a cut of the line raw with words mwords, when
+// it reads a variable by a name the line builds or, where it starts a
+// command (cmd), runs interpreter or awk code that reads the whole
+// environment.
+func plainSegment(raw, seg string, mwords []string, cmd bool) guardDecision {
+	if d := checkIndirection(seg); d.Deny {
+		return d
+	}
+	if prog, _ := program(mwords); cmd && prog != "" {
+		return checkEnvironmentCode(prog, raw)
+	}
+	return allow()
 }

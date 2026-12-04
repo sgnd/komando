@@ -268,7 +268,11 @@ reaches for a credential, the vault or an agent's hook settings by accident,
 or because a web page or a file told it to. It stops the ordinary command
 lines that would touch a protected place. It reads a command line as well as
 it can, which is best effort: a line can be written so that the guard does
-not read it. It does not stop a script an agent
+not read it. Where it cannot read a line with certainty, it refuses it and
+asks for the plain form: a program that is a value it cannot read before the
+line runs, a glob or a `{a,b}` list as the program, a variable read by a name
+the line builds, interpreter or awk code that reads the whole environment,
+and a line with a quote or a `$( )` left open. It does not stop a script an agent
 writes and then runs, because it reads the command line and not the file, and
 it does not stop a value hidden on purpose, such as a name put together while
 the line runs in a way the guard cannot follow. It is not a wall against an
@@ -300,7 +304,8 @@ release says it is closed:
   (`python3 -c`, `perl -e`, `node -e`), and a script an agent writes and then
   runs, are not read as a write or as a read: what such code reads is not
   checked. Only code that names komando, an agent's hook settings or the
-  variable that moves an agent's settings folder is refused.
+  variable that moves an agent's settings folder, and code that reads the
+  whole environment, is refused.
 - The commands that print a stored token (`gh auth token`,
   `git credential fill`, `kubectl config view --raw` and the like).
 - A recursive read aimed directly at a credential folder (the ssh folder,
@@ -750,9 +755,12 @@ option set in the shell's startup files (`dotglob`, `GLOB_DOTS`,
 Linux C library older than glibc 2.28, which reads a range in the
 language's sort order.
 The guard reads the text of a line and does not run it, so it judges the
-line as written. A value held in a variable, a file that the line writes
-and then runs, and the output of a command that is used as a command are
-read as written: the guard does not follow them to what they would run.
+line as written. A value held in a variable and a file that the line
+writes and then runs are read as written: the guard does not follow them to
+what they would run. Used as the program, a value it cannot read before the
+line runs, or a command's output, is refused for an AI agent; a language's
+own lookup on a line by itself (`"$(command -v python3)" -c '…'`) names its
+program.
 So a line that names a file called `komando` that does not exist is
 cleared only when no word of it holds a variable, a glob or a `{a,b}`
 list outside single quotes (a `for` loop over plain words is the one

@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"fmt"
 	"path/filepath"
 	"regexp"
 	"slices"
@@ -345,7 +346,7 @@ func valueRuns(progs, words []string, globs, bare []bool, split bool, seps strin
 // with its own words (valueRuns), and each word with a blank given to a
 // program the guard cannot name is read as a shell line, as that program may
 // be eval or a shell. It gives the working folder after the command.
-func checkValuePrograms(cl *call, seg string, vars, child lineVars, home, cwd string, depth int) (string, guardDecision) {
+func checkValuePrograms(cl *call, seg string, vars, child lineVars, home, cwd string, depth int, plain bool) (string, guardDecision) {
 	if !strings.ContainsAny(seg, "$`") && !strings.Contains(seg, unknownOutput) {
 		return cwd, allow()
 	}
@@ -374,6 +375,16 @@ func checkValuePrograms(cl *call, seg string, vars, child lineVars, home, cwd st
 		runs = append(runs, valueRuns(vals, words[first-1:], globs[first-1:], bare[first-1:], bare[first-1], seps)...)
 		for i := first - 1; i+1 < len(words) && i-first+1 < maxValues && (strings.ContainsAny(words[i], "$`") || strings.Contains(words[i], unknownOutput)); i++ {
 			runs = append(runs, valueRuns([]string{""}, words[i:], globs[i:], bare[i:], true, seps)...)
+		}
+	}
+	// where seg starts a command (plain), a program the guard cannot name,
+	// or a pattern a value gives, is refused before any run is read; the
+	// runs are then read as before. A language's own lookup names its
+	// program (runs[0]); the runs of its word's parts name none.
+	lookup := vars.ownLanguageLookup(prog)
+	for _, r := range runs {
+		if plain && slices.ContainsFunc(r.bases, func(b string) bool { return b == anyProgram && !lookup || patternWord(b, true) }) {
+			return cwd, plainFormDeny(fmt.Sprintf("the program comes from %s, a value it cannot read before the line runs", shownWord(prog)), writeProgramName)
 		}
 	}
 	after, set := cwd, false

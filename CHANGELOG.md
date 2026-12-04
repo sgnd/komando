@@ -7,6 +7,12 @@ its highlights; the sections below them give the details. Versions follow
 
 ## [Unreleased]
 
+### Changed for scripts and agents
+
+- **The agent guard refuses a line it cannot read with certainty, and asks for the plain form.** For an AI agent's shell line, the guard now refuses: a program word that is a value it cannot read before the line runs (`$EDITOR notes.txt`, `${GO:-go} test ./...`, `"$(go env GOPATH)/bin/golangci-lint" run`); a glob, a `{a,b}` list or zsh's `=NAME` as the program; a variable read by a name the line builds (`${!NAME}`, zsh's `(P)` flag); code given to an interpreter or to awk that reads the whole environment (`os.environ`, `process.env`, `%ENV`, `ENV.to_h`, a loop over awk's `ENVIRON`); and a line with a quote or a `$( )` left open. The refusal says what it could not read and what to write.
+  - **What you must change:** an agent writes the program's name or its full path (`go test ./...`, `~/go/bin/golangci-lint run`), the variable's name, and reads one environment variable by its name (`os.environ["HOME"]`, `process.env.HOME`). A value the line or the environment sets stays allowed (`X=ls; $X -la`, `"$HOME/bin/tool"`), and so does a language's own lookup on a line by itself (`"$(command -v python3)" -c 'print(1)'`).
+  - **Nothing changes for a person:** the guard runs only for AI agents.
+
 ## [0.23.0] - 2026-12-04
 
 ### Highlights

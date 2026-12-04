@@ -8,6 +8,8 @@ import (
 	"runtime"
 	"slices"
 	"strings"
+
+	"github.com/sgnd/komando/internal/policy"
 )
 
 // hookSettingFiles are, per AI agent folder, the files that hold its hooks
@@ -281,6 +283,53 @@ func checkGuardFileNamed(cl *call, line, whole, base string, args []string, home
 			if what, why := inlineCodeNames(a, line, args); what != "" {
 				return refuse(what, why)
 			}
+		}
+	}
+	return allow()
+}
+
+// The guard refuses, for an AI agent, a line it cannot read with
+// certainty and asks for the plain form: a program that is a value it
+// cannot know, an operator form, a glob or a {a,b} list (checkProgramWord,
+// checkValuePrograms); a variable read by a name the line builds
+// (checkIndirection); interpreter or awk code that reads the whole
+// environment (checkEnvironmentCode); a line it cannot read whole
+// (checkReadWhole). The guard runs for agents only, so a person's lines
+// do not change.
+
+// plainFormLead starts the guard's refusal of a line it cannot read with
+// certainty; the rest says what it could not read and what to write.
+const plainFormLead = "komando's guard cannot read this line with certainty"
+
+// writeProgramName is the plain form of a program word.
+const writeProgramName = "write the program's name"
+
+// plainFormDeny is the refusal of a line the guard cannot read with
+// certainty: what it could not read, and the plain form to write.
+func plainFormDeny(what, write string) guardDecision {
+	return deny("%s: %s. Write it plainly: %s", plainFormLead, what, write)
+}
+
+// shownWord is a word as the line wrote it, for a refusal.
+func shownWord(w string) string {
+	return strings.ReplaceAll(strings.ReplaceAll(w, literalDollar, "$"), unknownOutput, "$(…)")
+}
+
+// checkReadWhole refuses a line the policy's reader cannot read whole: a
+// quote or a substitution left open, a here-document whose end is
+// unclear, a lone carriage return, or more text than it reads.
+func checkReadWhole(raw string) guardDecision {
+	if _, whole := policy.CommandNames(raw); !whole {
+		return plainFormDeny("the line has a quote or a $( ) left open, a here-document without its end line, or more than it reads", "close the quote or the $( ), end the here-document, or split the line")
+	}
+	return allow()
+}
+
+// firstDeny is the first refusal of ds, in order, or allow.
+func firstDeny(ds ...guardDecision) guardDecision {
+	for _, d := range ds {
+		if d.Deny {
+			return d
 		}
 	}
 	return allow()

@@ -133,7 +133,9 @@ func TestGuardFindsByThePlaceNotByTheText(t *testing.T) {
 // A command output that looks a program up names that program for the
 // question whether it is a shell, and nothing more: a file it names is
 // still one the guard cannot know, so a write there, which would replace
-// the program, is refused as it is for any command output.
+// the program, is refused as it is for any command output. Used as the
+// program, such a lookup is a value the guard cannot read, refused for an
+// agent (only a language's own one-command lookup names its program).
 func TestGuardLookedUpProgramIsKnownByItsNameOnly(t *testing.T) {
 	home, repo := shellHome(t)
 	for line, refused := range map[string]bool{
@@ -141,9 +143,9 @@ func TestGuardLookedUpProgramIsKnownByItsNameOnly(t *testing.T) {
 		`rm -f "$(command -v foo)"`:        true,
 		`cp evil.sh "$(which bash)"`:       true,
 		`echo x > "$(command -v python3)"`: true,
-		`"$(command -v git)" status`:       false,
-		`"$(command -v bash)" <<< 'ls'`:    false,
-		`echo ls | "$(which bash)"`:        false,
+		`"$(command -v git)" status`:       true,
+		`"$(command -v bash)" <<< 'ls'`:    true,
+		`echo ls | "$(which bash)"`:        true,
 	} {
 		d := checkTool(tcl, "Bash", map[string]any{"command": line}, home, repo)
 		if d.Deny != refused {

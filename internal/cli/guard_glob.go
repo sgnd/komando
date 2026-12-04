@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"fmt"
 	"regexp"
 	"slices"
 	"strings"
@@ -458,3 +459,33 @@ var (
 	functionDef = regexp.MustCompile(`((?:[^\s;&|()<>` + "`" + `-][^\s;&|()<>` + "`" + `]*[ \t]+)*[^\s;&|()<>` + "`" + `]+)[ \t]*\([ \t]*\)|\bfunction[ \t]+([^\s;&|()<>{` + "`" + `]+)`)
 	unquoted    = strings.NewReplacer(`\`, "", `'`, "", `"`, "")
 )
+
+// patternWord says whether w, a word with unquoted glob characters
+// (glob), is a pattern the shell turns into other words: *, ?, a [...]
+// class with its closing ], or a {a,b} list. A lone [ (test) is not one.
+func patternWord(w string, glob bool) bool {
+	if !glob {
+		return false
+	}
+	if strings.ContainsAny(w, "*?") {
+		return true
+	}
+	if i := strings.IndexByte(w, '['); i >= 0 && strings.IndexByte(w[i+1:], ']') >= 0 {
+		return true
+	}
+	names, whole := expandBraces(w)
+	return !whole || len(names) != 1 || names[0] != w
+}
+
+// checkProgramWord refuses a program word the shell turns into another:
+// a glob or a {a,b} list (glob says it has unquoted glob characters), or
+// zsh's =NAME, a path zsh looks up.
+func checkProgramWord(prog string, glob bool) guardDecision {
+	switch {
+	case patternWord(prog, glob):
+		return plainFormDeny(fmt.Sprintf("the program word %s is a glob or a {a,b} list, which the shell turns into other words", prog), writeProgramName)
+	case len(prog) > 1 && prog[0] == '=':
+		return plainFormDeny(fmt.Sprintf("the program word %s is a path zsh looks up", prog), writeProgramName)
+	}
+	return allow()
+}

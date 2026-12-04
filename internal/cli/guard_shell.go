@@ -513,7 +513,7 @@ func tooDeep() guardDecision {
 // the line without its command outputs. own collects the texts its
 // program runs that checkProgram reads where the line is (not in another
 // folder: env -C DIR).
-func checkSimple(cl *call, rline, seg string, vars lineVars, home, cwd string, depth int, own ownTexts) (string, guardDecision) {
+func checkSimple(cl *call, rline, seg string, vars lineVars, home, cwd string, depth int, own ownTexts, cmd bool) (string, guardDecision) {
 	// a script the program runs has its own variables (commandView)
 	seg, vars, child := commandView(cl, seg, vars, home, cwd)
 	// a redirect can stand before the program (>out bash -c ...): the
@@ -529,6 +529,11 @@ func checkSimple(cl *call, rline, seg string, vars lineVars, home, cwd string, d
 		return cwd, d
 	}
 	prog, args := program(words)
+	if cmd && prog != "" {
+		if d := checkProgramWord(prog, globs[len(words)-len(args)-1]); d.Deny {
+			return cwd, d
+		}
+	}
 	if prog == "" && mprog != "" {
 		prog = unknownOutput // "$(...)": a program the guard cannot name
 	}
@@ -587,7 +592,7 @@ func checkSimple(cl *call, rline, seg string, vars lineVars, home, cwd string, d
 	if d := checkReadWords(cl, base, words, globs, args, vars, home, next); d.Deny {
 		return cwd, d
 	}
-	next, d = checkValuePrograms(cl, seg, vars, child, home, next, depth)
+	next, d = checkValuePrograms(cl, seg, vars, child, home, next, depth, cmd)
 	if d.Deny || chdir {
 		return cwd, d
 	}
