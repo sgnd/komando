@@ -65,13 +65,13 @@ func (l *lexer) heredocBodies() {
 // started in the substitution and still pending when it closes has no
 // body the shells agree on, so it is unreadable.
 func (l *lexer) subLine() []Token {
-	outer := l.heredocs
-	l.heredocs = nil
+	outer, names := l.heredocs, l.names // the word around the $( ) goes on after it
+	l.heredocs, l.names, l.nameAt = nil, nil, 0
 	toks := l.line(true)
 	for _, d := range l.heredocs {
 		(*d.toks)[d.at].Body = unreadableMark
 	}
-	l.heredocs = outer
+	l.heredocs, l.names, l.nameAt = outer, names, 0
 	return toks
 }
 

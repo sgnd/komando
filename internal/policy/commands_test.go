@@ -1,6 +1,10 @@
 package policy
 
 import (
+	"go/ast"
+	"go/parser"
+	"go/token"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -110,10 +114,15 @@ func TestSetsComposeSizeCutoff(t *testing.T) {
 	}
 }
 
-// macOS's arch, sandbox-exec and xcrun run the command after them for the
-// policy too (the guard's test compares the two tables).
-func TestMacOSWrappersRunTheCommandAfterThem(t *testing.T) {
+// The wrappers the agent guard knows, macOS's arch, sandbox-exec and xcrun
+// among them, run the command after them for the policy too (the guard's
+// test compares the two tables).
+func TestGuardWrappersRunTheCommandAfterThem(t *testing.T) {
 	for _, line := range []string{
+		"busybox rm /app/data.db", "toybox rm /app/data.db", "rtk rm /app/data.db",
+		"taskset -c 0 rm /app/data.db", "taskset 0x3 rm /app/data.db",
+		"chrt -f 1 rm /app/data.db", "chrt -T 1000 -D 2000 -d 0 rm /app/data.db",
+		"caffeinate -i rm /app/data.db", "caffeinate -t 60 rm /app/data.db",
 		"arch -arm64 rm /app/data.db", "arch -arch arm64 rm /app/data.db", "arch -e A=1 -x86_64 rm /app/data.db",
 		"sandbox-exec -p '(version 1)(allow default)' rm /app/data.db", "sandbox-exec -f /tmp/p.sb rm /app/data.db",
 		"xcrun rm /app/data.db", "xcrun -sdk macosx rm /app/data.db",
@@ -121,5 +130,111 @@ func TestMacOSWrappersRunTheCommandAfterThem(t *testing.T) {
 		if !slices.ContainsFunc(Check(line, nil), func(r Rule) bool { return r.ID == "rm-files" }) {
 			t.Errorf("%q: rm-files expected", line)
 		}
+	}
+}
+
+// The walk's words are the shell's literal words (Token.Text); the form
+// that ends a name where a quote ends it (Token.Read) only decides which
+// word is the program.
+func TestWalkWordsAreTheShellsWords(t *testing.T) {
+	for line, want := range map[string][]string{
+		`cat "$x"y.txt`:           {"cat", "$xy.txt"},
+		`sudo cat "$x"y.txt`:      {"cat", "$xy.txt"},
+		`$UNSET cat "$x"y.txt`:    {"cat", "$xy.txt"},
+		`nice -n 5 ls "$a"b "$c"`: {"ls", "$ab", "$c"},
+		`$GIT add "$x"y.txt`:      {"git", "add", "$xy.txt"},
+		`xargs rm "$x"y`:          {"rm", "$xy", xargsInput},
+	} {
+		cmds, _ := simpleCommands(line)
+		if len(cmds) == 0 || !slices.Equal(cmds[0].args, want) {
+			var got [][]string
+			for _, c := range cmds {
+				got = append(got, c.args)
+			}
+			t.Errorf("%s: %q, want %q first", line, got, want)
+		}
+	}
+}
+
+// The readers that unwrap a command outside the walk (find -exec, text a
+// wrapper hands on, what echo prints into a shell) take main's reading
+// too: a program word main reads by its last path part still hits.
+func TestReadersKeepMainsReading(t *testing.T) {
+	for _, line := range []string{
+		"find /srv/app -exec ${a:-${b:-${c:-/bin}}}/rm {} +",
+		`find /srv/app -exec ${x:+"}"}/bin/rm {} +`,
+		"${a:-${b:-${c:-/usr/bin}}}/timeout 30 ssh other 'rm -rf /srv/app'",
+		"${a:-${b:-${c:-/bin}}}/echo 'rm -rf /srv/app' | sh",
+	} {
+		if !slices.ContainsFunc(Check(line, nil), func(r Rule) bool { return r.ID == "rm-files" }) {
+			t.Errorf("%q: rm-files expected", line)
+		}
+	}
+}
+
+// When the two readings disagree about a cd, the folder after it is not
+// known; main's reading reads main's wrappers only.
+func TestReadingsDisagreeOnACdAndMainsTable(t *testing.T) {
+	cmds, _ := simpleCommands("$(echo :) cd /srv/safe; docker compose up -d")
+	for _, c := range cmds {
+		if c.name() == "docker" && c.at.known {
+			t.Errorf("the folder of %q is %q, want not known", c.args, c.at.dir)
+		}
+	}
+	for w := range newWrappers {
+		if args, _, _ := mainReading([]string{w, "ls"}); len(args) == 0 || args[0] != w {
+			t.Errorf("mainReading(%s ls) = %q: it reads the branch's wrapper table, not main's", w, args)
+		}
+	}
+}
+
+// Every reader that unwraps a command calls readings (or walks both
+// readings itself), so none judges the reading that takes expansions off
+// alone.
+func TestEveryReaderTakesMainsReadingToo(t *testing.T) {
+	allowed := map[string]bool{
+		"readings": true, "unwrapProgram": true, "unwrapProgramReads": true, "unwrapOne": true, "mainReading": true,
+		"commandsIn":   true, // the walk's flush: readings, and the glued word's own reading
+		"runTextAs":    true, // runText calls it for both readings
+		"programNames": true, // the record of names, not a rule
+	}
+	names, err := filepath.Glob("*.go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	fset := token.NewFileSet()
+	calls := 0
+	for _, name := range names {
+		if strings.HasSuffix(name, "_test.go") {
+			continue
+		}
+		f, err := parser.ParseFile(fset, name, nil, 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, d := range f.Decls {
+			fn, ok := d.(*ast.FuncDecl)
+			if !ok || fn.Body == nil {
+				continue
+			}
+			ast.Inspect(fn.Body, func(n ast.Node) bool {
+				call, ok := n.(*ast.CallExpr)
+				if !ok {
+					return true
+				}
+				id, ok := call.Fun.(*ast.Ident)
+				if !ok || !strings.HasPrefix(id.Name, "unwrap") {
+					return true
+				}
+				calls++
+				if !allowed[fn.Name.Name] {
+					t.Errorf("%s: %s calls %s: call readings, which gives main's reading too", name, fn.Name.Name, id.Name)
+				}
+				return true
+			})
+		}
+	}
+	if calls == 0 {
+		t.Fatal("found no call of an unwrap function: the test reads nothing")
 	}
 }

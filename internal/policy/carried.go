@@ -76,8 +76,10 @@ func deletesFiles(c simpleCommand) bool {
 			}
 			if (a == "-exec" || a == "-execdir" || a == "-ok" || a == "-okdir") && i+1 < len(args) {
 				// a command behind more wrappers than unwrap takes off counts as a delete
-				if inner, _, whole := unwrap(args[i+1:]); !whole || len(inner) > 0 && deletesFiles(simpleCommand{args: inner}) {
-					return true
+				for _, r := range readings(args[i+1:], args[i+1:]) {
+					if !r.whole || len(r.args) > 0 && deletesFiles(simpleCommand{args: r.args}) {
+						return true
+					}
 				}
 			}
 		}
@@ -219,6 +221,10 @@ func removesImplicitly(c simpleCommand) bool {
 	switch family {
 	case "":
 		return false
+	case "apt":
+		if !c.aptConfig && aptSimulates(args) {
+			return false
+		}
 	case "nix":
 		return true
 	case "pacman":
@@ -232,6 +238,50 @@ func removesImplicitly(c simpleCommand) bool {
 		}
 	}
 	return hasOption(args, implicitRemoveOpts[family]...) || verb(implicitRemoveVerbs[family]...)
+}
+
+// aptSimulate are apt's options that only print what it would do;
+// aptQuiet its options that change no more than its output and its
+// questions; aptOption the value of -o komando's facts give (only that);
+// aptWord a verb or a package name.
+var (
+	aptSimulate = []string{"-s", "--simulate", "--just-print", "--dry-run", "--recon", "--no-act"}
+	aptQuiet    = []string{"-q", "-qq", "-y", "--yes", "--assume-yes", "--quiet"}
+	aptOption   = regexp.MustCompile(`^Debug::NoLocking=1$`)
+	aptWord     = regexp.MustCompile(`^[a-z][a-z0-9.+-]*$`)
+	// aptBoolWords are words apt reads as a boolean value (-s no)
+	aptBoolWords = map[string]bool{"yes": true, "no": true, "true": true, "false": true, "on": true, "off": true,
+		"with": true, "without": true, "enable": true, "disable": true}
+)
+
+// aptConfigNamed: the line names apt's config (APT_CONFIG, an apt.conf
+// file), which may set the simulation off: aptSimulates is not trusted.
+var aptConfigNamed = regexp.MustCompile(`(?i)APT_CONFIG|apt\.conf`)
+
+// aptSimulates: apt-get, apt or aptitude in a shape the rule knows whole,
+// with an option that only prints what it would do (apt-get -s
+// dist-upgrade): every word is a simulate option, a quiet or yes option,
+// -o Debug::NoLocking=1 (komando's facts), or a verb
+// or package name. Any other word (a value komando cannot know, xargs'
+// input, another spelling of an option, a word apt may read as a boolean,
+// a config file, --) and it is no simulation: the rule reads the line as
+// it did before.
+func aptSimulates(args []string) bool {
+	sim := false
+	for i := 0; i < len(args); i++ {
+		a := args[i]
+		switch {
+		case slices.Contains(aptSimulate, a):
+			sim = true
+		case slices.Contains(aptQuiet, a):
+		case a == "-o" && i+1 < len(args) && aptOption.MatchString(args[i+1]):
+			i++
+		case aptWord.MatchString(a) && !aptBoolWords[a]:
+		default:
+			return false
+		}
+	}
+	return sim
 }
 
 // containerShell: a command in a container that reads its commands from a

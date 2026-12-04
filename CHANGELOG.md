@@ -7,6 +7,11 @@ its highlights; the sections below them give the details. Versions follow
 
 ## [Unreleased]
 
+### Changed
+
+- **The policy reads a command that starts with an expansion.** A command whose first word is an expansion is also read as the command after it, as the shell runs it when the expansion is empty; a program word with an expansion glued to it is read with and without the expansion; and a variable named for a program that takes a subcommand (`$GIT`, `$DOCKER`) is read as that program, so `$GIT rm --cached notes.txt` is git's `rm`. A program that comes whole from a variable or a command output, followed by the arguments of a destructive call (rm's recursive and forced options, `--no-preserve-root`, a disk), is stopped by the new rule `unknown-program`. The policy also reads the command after the wrappers the agent guard knows. Every reading the policy adds is judged beside the reading it had before, so a line it stopped before it still stops (apt's simulation, below, is the one exception). The approval window shows such a line as it was typed. [What the rules are for](docs/features/safety.md#what-the-rules-are-for) says what they stop and what they do not, and that a protected server asks before every command komando does not know only reads.
+- **The rule `pkg-implicit-remove` lets apt's simulation through.** `apt-get -s` and its other spellings (`--simulate`, `--dry-run`, `--just-print`, `--recon`, `--no-act`; for `apt` and `aptitude` too) only print what apt would do, so the rule lets such a line through when it is in a shape the rule knows whole: the simulate option, quiet and yes options, `-o Debug::NoLocking=1`, and verbs or package names, and the line names no apt config (`APT_CONFIG`, an `apt.conf` file). Any other word and the rule reads the line as it did before. komando's own facts read their pending updates this way.
+
 ## [0.22.0] - 2026-12-04
 
 ### Highlights
