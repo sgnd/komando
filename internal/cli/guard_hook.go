@@ -17,10 +17,10 @@ import (
 
 // guideGuardCmd is the hook an agent harness runs before each tool call. It
 // reads the call as JSON on stdin and answers in the harness's hook format.
-// Anything it cannot read is let through: the guard must never stop work it
-// does not understand. A call over guardInputMax, which it cannot read
-// whole, is refused, and so is a check that does not finish in guardBudget
-// or that crashes.
+// A hook input it cannot read (a read error, text that is not JSON, JSON of
+// another shape than the harness sends) is refused, and so is a call over
+// guardInputMax, which it cannot read whole, and a check that does not
+// finish in guardBudget or that crashes.
 func guideGuardCmd() *cobra.Command {
 	var agent string
 	c := &cobra.Command{
@@ -121,7 +121,10 @@ var guardDecide = func(cl *call, agent string) guardDecision {
 		return deny("the tool call is too large for komando's guard to check (over 4 MiB)")
 	}
 	if err != nil {
-		return allow()
+		return deny("komando's guard could not read the tool call (%v), so the call is refused", err)
+	}
+	if !json.Valid(b) {
+		return deny("komando's guard could not read the tool call: it is not JSON, so the call is refused")
 	}
 	var in struct {
 		Tool  string         `json:"tool_name"`
@@ -129,7 +132,7 @@ var guardDecide = func(cl *call, agent string) guardDecision {
 		Cwd   string         `json:"cwd"`
 	}
 	if agent == "claude" && json.Unmarshal(b, &in) != nil {
-		return allow()
+		return deny("komando's guard could not read the tool call: it is not the JSON Claude Code sends, so the call is refused")
 	}
 	d := allow()
 	for _, home := range guardHomes() {
