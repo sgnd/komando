@@ -280,9 +280,23 @@ func TestGuardEnvSplitBehindAnyEnvOption(t *testing.T) {
 	}, false)
 }
 
+// guardWrapperNames are the programs the guard reads as running the program
+// after them, written out: wrapperNames must hold exactly these, so a name
+// dropped from the map fails here and not only in what runs behind it.
+var guardWrapperNames = []string{"arch", "busybox", "caffeinate", "chrt", "command", "doas", "env", "exec", "ionice", "nice", "nohup",
+	"rtk", "sandbox-exec", "setsid", "stdbuf", "sudo", "taskset", "time", "timeout", "toybox", "unbuffer", "xargs", "xcrun"}
+
 // The guard and komando's command policy read the same wrappers' options
 // that take a value: a wrapper both know has the same list in both.
 func TestGuardWrapperValuesAgreeWithPolicy(t *testing.T) {
+	if got := slices.Sorted(maps.Keys(wrapperNames)); !slices.Equal(got, guardWrapperNames) {
+		t.Errorf("wrapperNames = %q, want %q", got, guardWrapperNames)
+	}
+	for _, n := range guardWrapperNames {
+		if !isWrapper(n) {
+			t.Errorf("%s: not a wrapper of the guard", n)
+		}
+	}
 	names := slices.Collect(maps.Keys(wrapperValue))
 	for n := range wrapperValue {
 		if !isWrapper(n) {
