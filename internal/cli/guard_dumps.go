@@ -561,7 +561,13 @@ func outputNames(line string, outs []textEdit) []string {
 		if s.quoted || m == "" || i >= len(outs) || !strings.HasPrefix(outs[i].with, unknownOutput) {
 			continue
 		}
-		if w, _ := shellWordsGlob(outs[i].with); len(w) > 1 {
+		// the words of the text's first command, as the checks read them:
+		// a | or ; there cuts the line read again too
+		cmds := splitShell(outs[i].with)
+		if len(cmds) == 0 {
+			continue
+		}
+		if w, _ := shellWordsGlob(dropRedirects(cmds[0])); len(w) > 1 {
 			names = append(names, strings.Join(append([]string{strings.TrimLeft(m, " \t\n;&|(") + w[0]}, w[1:]...), "\x00"))
 		}
 	}
