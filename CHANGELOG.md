@@ -32,6 +32,13 @@ its highlights; the sections below them give the details. Versions follow
 
 - The hints of `REVOKE_FAILED`, `SESSION_FOLDER_DENIED` and `DEPLOY_FAILED` give their command as one word, so `~` is the server's home folder, not the one of the computer you type on.
 
+### Security
+
+- **The docs say who can read the vault's key.** The vault is sealed on disk, and a program that runs as your own user, an AI agent's shell among them, can read the key on every platform: from the macOS keychain, the Linux Secret Service or the Windows Credential Manager, from `store.key`, or from the environment that holds `KOMANDO_VAULT_PASS`. The README, SECURITY.md and the Safety, Secrets, Settings and Security standards pages say so, with what komando does about it and what you can do: run the agent as another OS user, or keep the passphrase in a terminal no AI agent uses ([Settings and files, Limits](docs/features/settings.md#limits)). Security standards marks 6.4.2 (key material) as partly met.
+- **`VAULT_LOCKED`'s hint no longer tells anyone to export `KOMANDO_VAULT_PASS` in the shell that runs komando**, which may be an AI agent's. It says: run the command in a terminal no AI agent uses, with the variable set only there and not in a shell profile; an AI agent asks the user. The code and exit code stay.
+- **`komando doctor`** warns (`security:vault_pass_agent`) when `KOMANDO_VAULT_PASS` is in an AI agent's environment, names on its vault line what the seal does not keep out, and on a Mac says whether this komando program is signed with a Developer ID (`security:code_signature`). These are new check names: the output contract stays 3.
+- **The macOS programs of komando's releases are not signed with a Developer ID**, so macOS cannot tell them apart from other programs of your user. The release job's signing step passed without saying so in its summary; it now says what it signed, or that it signed nothing.
+
 ## [0.21.0] - 2026-12-03
 
 ### Highlights

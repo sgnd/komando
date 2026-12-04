@@ -137,7 +137,7 @@ run the command yourself (see [Safety](safety.md#seatbelts-for-ai-agents)).
 | Variable | What it does |
 |----------|--------------|
 | `KOMANDO_HOME` | where komando keeps its data (default `~/.komando`, on Windows `%USERPROFILE%\.komando`). For an AI agent, every command with another folder stops, a dry run too (see [Safety](safety.md#seatbelts-for-ai-agents)); if you keep the data elsewhere, make `~/.komando` a link to it instead |
-| `KOMANDO_VAULT_PASS` | optional: the vault's passphrase, instead of a key in the keychain or in `store.key`. A new vault takes it at your first secret; `komando config vault passphrase` adds or changes it later (see [below](#a-passphrase-instead-of-the-keychain)) |
+| `KOMANDO_VAULT_PASS` | optional: the vault's passphrase, instead of a key in the keychain or in `store.key`. A new vault takes it at your first secret; `komando config vault passphrase` adds or changes it later (see [below](#a-passphrase-instead-of-the-keychain)). Set it only in a terminal no AI agent uses ([Limits](#limits)) |
 | `KOMANDO_KEYCHAIN` | `off`: komando uses no keychain, and a new vault keeps its key in `store.key` (CI runners, containers, test runs). On a Mac, a path to a keychain file to use instead of the login keychain, for the store's key and its change count. An AI agent cannot move the keychain: its `off` does not move the change count (the old-copy check), and its path is not used at all, so an agent's call keeps the key and the count in the login keychain. A store whose key is in your own keychain file is opened only by your commands, not an agent's. The other way round, a store an agent made keeps its key in the login keychain, so your commands with `KOMANDO_KEYCHAIN` set to a file do not find it there |
 | `KOMANDO_ACTOR` | the name recorded in `komando audit list` (for example `claude`); without it `USER` (`USERNAME` on Windows), else your computer account (launchd, cron) |
 | `KOMANDO_OUTPUT` | default output: `json` or `text` |
@@ -379,8 +379,11 @@ computer without a keychain (a Linux server without `secret-tool`). A new
 vault takes its mode at your first secret: with the variable set to 15 or
 more characters, it gets that passphrase. Setting or changing the variable
 on its own does nothing to a vault that exists already;
-`komando config vault passphrase` does that. A passphrase vault needs the same
-passphrase in every shell and background process.
+`komando config vault passphrase` does that. A passphrase vault needs the
+passphrase in every shell that runs komando (komando hands it to the
+background processes it starts). Set it only in a terminal no AI agent
+uses, and not in a shell profile, which every shell reads: an agent and
+every program it starts can read its shell's variables ([Limits](#limits)).
 
 To change the passphrase, or to give a passphrase to a vault whose key is in
 `store.key` or the keychain, run `komando config vault passphrase` in your terminal.
@@ -406,27 +409,51 @@ To update komando itself, see [Install, update, remove](install.md#update).
 
 ## Limits
 
-- The keychain keeps the key away from someone who copies this folder. It
-  does not keep it away from other programs you run yourself, and that
-  includes an AI agent with a shell:
-  - **macOS:** komando reads the item through `/usr/bin/security`, so any
-    program of your user can read it the same way, with no prompt. It could
-    also lower the change count komando keeps there, and then put back an
-    old copy of `store.db` without `STORE_OLD_COPY`. Only a signed komando
-    that keeps its items for itself can close this.
-  - **Windows:** Credential Manager gives the item to any program of your
-    user.
-  - **Linux:** while the keychain is unlocked, `secret-tool` gives the item
-    to any program of your user.
-- komando's rules (masked secrets, the approval window, protected servers)
-  hold for an AI agent that uses komando. A program that runs as your own
-  user and ignores those rules can open the vault itself, whichever way the
-  key is kept: it reads `store.key`, asks the keychain for the item as
-  komando does, or reads `KOMANDO_VAULT_PASS` from the shell that started
-  it. Only two things stop such a program: running it as another OS user
-  (or in a container or virtual machine without your home folder and
-  keychain), or the signed komando Mac app (not released yet), which keeps
-  the key for itself.
+The vault is sealed on disk (AES-256-GCM). With its key in the keychain or
+behind a passphrase, a copy or a backup of this folder does not open it (a
+key in `store.key` travels with the folder). The key is not kept from other
+programs that run as your own user, an AI agent with a shell among them.
+Such a program can read the key, and with it every secret in the vault,
+wherever komando keeps it:
+
+| Where the key is | Who can read it, with no question asked |
+|---|---|
+| macOS keychain (the default on a Mac) | any program of your user: komando reads the item through Apple's `security` tool, the item lets that tool read it, and any program can run that tool. Such a program can also lower the change count komando keeps there, and then put back an old copy of `store.db` without `STORE_OLD_COPY` |
+| Linux Secret Service | any program in your session, while the keychain is unlocked (KeePassXC can be set to ask first) |
+| Windows Credential Manager | any program of your user |
+| `store.key` | any program of your user |
+| a passphrase in `KOMANDO_VAULT_PASS` | the shell that holds it and every program that shell starts; other programs of your user can read a process's environment too |
+
+- What komando does about it: an AI agent gets no komando command that
+  shows a value, and a secret it sends somewhere goes only where a person
+  allows it (see [Safety](safety.md)). komando takes `KOMANDO_VAULT_PASS`
+  out of its own environment, so the programs it runs (ssh, kubectl, a VPN
+  client) do not get it. The
+  guard refuses the ordinary commands an agent writes to read komando's
+  folder or its keychain item; it reads each command line as text, so it is
+  a best effort ([Safety](safety.md#limits)). `komando doctor` names this
+  limit on its vault line, warns when the passphrase is in an AI agent's
+  environment, and on a Mac says whether this komando program is signed
+  with a Developer ID.
+- What it does not do: stop a program of your user that goes around komando
+  and reads the key itself. On a Mac, a keychain item that only komando may
+  read needs a komando that macOS can tell apart from other programs, which
+  takes a Developer ID signature. The macOS programs komando releases do
+  not have one yet; `komando doctor` says it for yours.
+- What you can do:
+  - Run the AI agent as another OS user, or in a container or virtual
+    machine without your home folder and keychain. Neither the agent nor
+    the programs it runs can then read your vault; it uses komando with a
+    vault of its own.
+  - Give the vault a passphrase (`komando config vault passphrase`) and set
+    `KOMANDO_VAULT_PASS` only in a terminal no AI agent uses, never in a
+    shell profile, which every shell reads. An AI agent's komando commands
+    then stop with `VAULT_LOCKED` (nearly every command opens the sealed
+    store), and you run them yourself.
+  - Lock the keychain while an agent works without you: on a Mac,
+    `security lock-keychain` locks the login keychain; on Linux, lock your
+    keyring or KeePassXC database. While it is locked, every program that
+    reads the key needs your password, komando included.
 - One case komando cannot see when it stores a new key: an item in a
   KeePassXC database other than the default one, while that database is
   locked.
