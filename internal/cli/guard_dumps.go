@@ -32,6 +32,8 @@ var namedOperand = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*($|=|\+=|\[)`)
 //   - env that runs a program (envListsAll).
 func listsVariables(base string, args []string) bool {
 	switch base {
+	case "compgen":
+		return compgenNamesVariables(args)
 	case "declare", "typeset", "export", "local", "readonly":
 		named := false
 		for _, a := range args {
@@ -201,18 +203,105 @@ func optionDir(cl *call, w string, vars lineVars, home, cwd string) (dir, why st
 	return dir, ""
 }
 
-// indirection is a read of a variable whose name another value gives:
-// bash's ${!NAME}, ${!PREFIX*} and ${!PREFIX@} (not ${!NAME[@]}, an
-// array's keys), and zsh's P flag.
-var indirection = regexp.MustCompile(`\$\{![A-Za-z_][A-Za-z0-9_]*[*@]?\}|\$\{\([^)]*P[^)]*\)`)
+// compgenNamesVariables reports whether compgen's args list the names of
+// variables (-e, -v, -A variable, export or arrayvar): with them a line
+// can read each variable by its name.
+func compgenNamesVariables(args []string) bool {
+	for i := 0; i < len(args); i++ {
+		a := args[i]
+		if a == "--" || len(a) < 2 || a[0] != '-' {
+			return false
+		}
+		for j := 1; j < len(a); j++ {
+			switch c := a[j]; {
+			case c == 'e' || c == 'v':
+				return true
+			case strings.IndexByte("AGWFCXPS", c) >= 0: // an option with a value
+				val := a[j+1:]
+				if val == "" && i+1 < len(args) {
+					i++
+					val = args[i]
+				}
+				if c == 'A' && (val == "variable" || val == "export" || val == "arrayvar") {
+					return true
+				}
+				j = len(a)
+			}
+		}
+	}
+	return false
+}
+
+// indirectName starts a read of a variable whose name another value gives,
+// bash's ${!NAME, with any operator after the name; only ${!NAME[@]} and
+// ${!NAME[*]}, an array's keys, read no value. indirectFlag is zsh's P
+// flag. builtName is an escaped $ in front of a value (\$$v, \${$v}): the
+// name of a variable built for eval or a shell to read.
+var (
+	indirectName = regexp.MustCompile(`\$\{![A-Za-z_][A-Za-z0-9_]*`)
+	indirectFlag = regexp.MustCompile(`\$\{\([^)]*P[^)]*\)`)
+	builtName    = regexp.MustCompile(`\\\$(\$|\{\$)`)
+)
 
 // checkIndirection refuses a segment that reads a variable by a name the
-// line builds, outside single quotes.
-func checkIndirection(seg string) guardDecision {
-	if m := indirection.FindString(outsideSingleQuotes(seg)); m != "" {
+// line builds, outside single quotes; for eval or a shell (prog), also a
+// variable's name built for it to read.
+func checkIndirection(seg, prog string) guardDecision {
+	text := outsideSingleQuotes(seg)
+	for _, m := range indirectName.FindAllStringIndex(text, -1) {
+		if rest := text[m[1]:]; !strings.HasPrefix(rest, "[@]}") && !strings.HasPrefix(rest, "[*]}") {
+			return plainFormDeny(fmt.Sprintf("%s reads a variable whose name the line builds", text[m[0]:m[1]]), "write the variable's name")
+		}
+	}
+	if m := indirectFlag.FindString(text); m != "" {
 		return plainFormDeny(fmt.Sprintf("%s reads a variable whose name the line builds", m), "write the variable's name")
 	}
+	if b := filepath.Base(prog); (b == "eval" || isShell(b)) && builtName.MatchString(withoutSingleQuoted(seg)) {
+		return plainFormDeny(fmt.Sprintf("%s reads a variable whose name the line builds for it", b), "write the variable's name")
+	}
 	return allow()
+}
+
+// renamesCommand is an assignment to a shell table that changes what a
+// command name runs: zsh's functions, aliases, galiases, saliases and
+// commands, bash's BASH_ALIASES and BASH_CMDS.
+var renamesCommand = regexp.MustCompile(`(^|[\s;&|({])(functions|dis_functions|aliases|dis_aliases|galiases|saliases|commands|BASH_ALIASES|BASH_CMDS)\[[^\]]*\]\+?=`)
+
+// checkRenamedCommand refuses a segment that renames a command through a
+// shell table, outside single quotes: the guard does not read the names it
+// changes.
+func checkRenamedCommand(seg string) guardDecision {
+	if m := renamesCommand.FindString(outsideSingleQuotes(seg)); m != "" {
+		return plainFormDeny(fmt.Sprintf("%s changes what a command name runs", strings.TrimLeft(m, " \t;&|({")), "write the command itself")
+	}
+	return allow()
+}
+
+// withoutSingleQuoted is s without its single-quoted text, escapes kept.
+func withoutSingleQuoted(s string) string {
+	var b strings.Builder
+	var q byte
+	for i := 0; i < len(s); i++ {
+		c := s[i]
+		switch {
+		case q == '\'':
+			if c == '\'' {
+				q = 0
+			}
+			continue
+		case c == '\\' && i+1 < len(s):
+			b.WriteByte(c)
+			i++
+			c = s[i]
+		case q == '"' && c == '"', q == 0 && c == '"':
+			q ^= '"'
+		case q == 0 && c == '\'':
+			q = c
+			continue
+		}
+		b.WriteByte(c)
+	}
+	return b.String()
 }
 
 // outsideSingleQuotes is s without its single-quoted text and its escaped

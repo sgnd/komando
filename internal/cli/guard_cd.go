@@ -742,10 +742,11 @@ func commandStarts(line string, ends []byte, starts []int) func(k int) bool {
 // command (cmd), runs interpreter or awk code that reads the whole
 // environment.
 func plainSegment(raw, seg string, mwords []string, cmd bool) guardDecision {
-	if d := checkIndirection(seg); d.Deny {
+	prog, _ := program(mwords)
+	if d := firstDeny(checkIndirection(seg, prog), checkRenamedCommand(seg)); d.Deny {
 		return d
 	}
-	if prog, _ := program(mwords); cmd && prog != "" {
+	if cmd && prog != "" {
 		return checkEnvironmentCode(prog, raw)
 	}
 	return allow()
