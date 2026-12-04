@@ -208,18 +208,22 @@ func optionDir(cl *call, w string, vars lineVars, home, cwd string) (dir, why st
 // compgenNamesVariables reports whether compgen's args list the names of
 // variables (-e, -v, -A variable, export or arrayvar): such a list is only
 // of use to read each variable by its name, in more ways than the guard
-// can name.
+// can name. Every option is read, also after a word or the value of an
+// option the guard does not know; only -- ends the options.
 func compgenNamesVariables(args []string) bool {
 	for i := 0; i < len(args); i++ {
 		a := args[i]
-		if a == "--" || len(a) < 2 || a[0] != '-' {
+		if a == "--" {
 			return false
+		}
+		if len(a) < 2 || a[0] != '-' {
+			continue // the word to complete, or a value
 		}
 		for j := 1; j < len(a); j++ {
 			switch c := a[j]; {
 			case c == 'e' || c == 'v':
 				return true
-			case strings.IndexByte("AGWFCXPS", c) >= 0: // an option with a value
+			case strings.IndexByte("AGWFCXPSo", c) >= 0: // an option with a value
 				val := a[j+1:]
 				if val == "" && i+1 < len(args) {
 					i++
@@ -236,12 +240,16 @@ func compgenNamesVariables(args []string) bool {
 }
 
 // indirectName starts a read of a variable whose name another value gives,
-// bash's ${!NAME, with any operator after the name; only ${!NAME[@]} and
-// ${!NAME[*]}, an array's keys, read no value. indirectFlag is zsh's P
-// flag. builtName is an escaped $ in front of a value (\$$v, \${$v}): the
-// name of a variable built for eval or a shell to read.
+// bash's ${!NAME, with any operator after the name, and ${!1}, ${!#},
+// ${!@} and ${!*}, whose names are the positional parameters; only
+// ${!NAME[@]} and ${!NAME[*]}, an array's keys, read no value.
+// indirectFlag is zsh's P flag. builtName is an escaped $ in front of a
+// value (\$$v, \${$v}): the name of a variable built for eval or a shell
+// to read. namerefBuilt is a nameref (declare -n) to a name the line
+// builds: each read of the nameref reads that variable.
 var (
-	indirectName = regexp.MustCompile(`\$\{![A-Za-z_][A-Za-z0-9_]*`)
+	indirectName = regexp.MustCompile(`\$\{!([A-Za-z_][A-Za-z0-9_]*|[0-9#@*])`)
+	namerefBuilt = regexp.MustCompile("(^|[\\s;&|({])(declare|typeset|local|readonly|export)\\s+(-[A-Za-z]*\\s+)*-[A-Za-z]*n[A-Za-z]*\\s+(-[A-Za-z]*\\s+)*[A-Za-z_][A-Za-z0-9_]*=[^\\s;&|]*[$`]")
 	indirectFlag = regexp.MustCompile(`\$\{\([^)]*P[^)]*\)`)
 	builtName    = regexp.MustCompile(`\\\$(\$|\{\$)`)
 )
@@ -258,6 +266,9 @@ func checkIndirection(seg, prog string) guardDecision {
 	}
 	if m := indirectFlag.FindString(text); m != "" {
 		return plainFormDeny(fmt.Sprintf("%s reads a variable whose name the line builds", m), "write the variable's name")
+	}
+	if m := namerefBuilt.FindString(text); m != "" {
+		return plainFormDeny(fmt.Sprintf("%s makes a name that reads a variable whose name the line builds", strings.TrimLeft(m, " \t\n;&|({")), "write the variable's name")
 	}
 	if b := filepath.Base(prog); (b == "eval" || isShell(b)) && builtName.MatchString(withoutSingleQuoted(seg)) {
 		return plainFormDeny(fmt.Sprintf("%s reads a variable whose name the line builds for it", b), "write the variable's name")
