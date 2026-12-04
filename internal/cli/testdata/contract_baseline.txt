@@ -1,7 +1,7 @@
 # The documented keys of komando's JSON output at the newest release.
 # TestContractNumber (contract_test.go) compares this tree with it.
 # Recorded, never edited by hand: see the comment above TestContractNumber.
-release v0.21.0
+release v0.22.0
 contract 3
 command agent
 command agent skill
@@ -636,6 +636,8 @@ data_field audit list --limit 5: entries[].ok
 data_field audit list --limit 5: entries[].read_only
 data_field audit list --limit 5: entries[].recipe
 data_field audit list --limit 5: entries[].remote
+data_field audit list --limit 5: entries[].remote_commands
+data_field audit list --limit 5: entries[].remote_sha256
 data_field audit list --limit 5: entries[].replaced
 data_field audit list --limit 5: entries[].safety_key
 data_field audit list --limit 5: entries[].safety_key.area
