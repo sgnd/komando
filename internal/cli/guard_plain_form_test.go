@@ -33,7 +33,7 @@ var guardUnreadLines = []string{
 	// a glob, a brace list, =NAME
 	"shopt -s nullglob; /nonexistent/* true", "{,} true", "/usr/bin/tru?", "/usr/bin/[t]rue", "{true,}", "=true",
 	// a name the line builds
-	`X=HOME; echo "${!X}"`, `X=HOME; echo "${!X:-}"`, `X=HOME; echo "${!X#}"`, `X=HOME; echo "${!X/x/y}"`,
+	`X=HOME; echo "${!X}"`, `X=HOME; echo "${!X:-}"`, `X=HOME; echo "${!X#}"`, `X=HOME; echo "${!X/x/y}"`, `X=HOME; echo "${(P)X}"`,
 	// a shell table that renames a command, a program find finds
 	"functions[ls]=true; ls", "aliases[ls]=true; ls", "BASH_ALIASES[ls]=true\nls", "BASH_CMDS[ls]=/usr/bin/true; ls",
 	`find /usr/bin -name true -exec {} \;`, `find /usr/bin -name 'tru?' -execdir {} \;`,
@@ -41,7 +41,8 @@ var guardUnreadLines = []string{
 	// text that holds (( and in nested subshells
 	"read X <<< true; case a in a) $X;; esac", "case a in a) /usr/bin/tru?;; esac", "f() { $X; }; read X <<< true; f",
 	"D=$(echo true); case a in a) $D;; esac", ": '(('; read X <<< true; $X", ": '(('; /usr/bin/tru?",
-	"# ((\nread X <<< true; $X", "((read X <<< true; $X); true)", "((/usr/bin/tru?); true)",
+	"# ((\nread X <<< true; $X", "((read X <<< true; $X); true)", "((/usr/bin/tru?); true)", "((/usr/bin/tru?); (true))",
+	"((/usr/bin/tru?) )",
 	// a quote left open
 	"ls 'notes", `echo "hi`,
 }
@@ -78,6 +79,7 @@ var guardOutputReadLines = []string{
 	"D=$(echo ~/.ssh/id_rsa); cat $D", "D=$(echo $HOME/.ssh/id_rsa); cat $D", "D=$(echo ~/.komando/vault.key); cat $D",
 	"export X=$(echo -c printenv); bash $X", "local X=$(echo -c printenv); bash $X", `R="-c printenv"; bash $R`,
 	"typeset X=$(echo -c printenv); bash $X", "f() { local X=$(echo -c printenv); bash $X; }; f",
+	"read u; D=$u$HOME/.ssh/id_rsa; cat $D",
 }
 
 // guardPlainLines are lines like them that the guard reads whole.
@@ -87,6 +89,7 @@ var guardPlainLines = []string{
 	": '(('", "case a in a) echo hi;; esac", "f() { echo hi; }; f", "(cd /srv/app && ls); echo done",
 	`sed -n "$(grep -n y notes.txt | cut -d: -f1),+45p" notes.txt`, `sed -n "$(grep -n 'describe("x' t.ts | cut -d: -f1),\$p" t.ts`,
 	`D=$(ls -d /srv/app/pkg@1.7*/dist); echo $D`, "cat > notes.md <<EOF\npython3 reads os.environ here\nEOF",
+	`echo "$(grep 'a"b' notes.txt)" "$UNSET here"`,
 	`R=/srv/app/res; d=$(ls -d $R/two*webkit); sed -n '/a/,/b/p' $d/error-context.md | head -60`,
 	"perl -0pi -e 's/a/expect(x, `\\$\\{f\\} has no y`)/' notes.txt",
 	`cd /srv/app/live; for u in a.example/ b.example/en; do f=$(echo $u | tr '/.' '__'); curl -sL -o $f.html https://$u; done`,

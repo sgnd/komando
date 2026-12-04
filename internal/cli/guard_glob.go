@@ -492,8 +492,9 @@ func checkProgramWord(prog string, glob bool) guardDecision {
 
 // arithSpans are the spans of line that are arithmetic as the shell reads
 // them: a $(( outside single quotes, and a (( where a command starts,
-// outside quotes and comments, each up to its )). One that does not close
-// so (arithClose) holds subshells or a command output: no span.
+// outside quotes, each up to its )). One that does not close so
+// (arithClose) holds subshells or a command output: no span. A (( in a
+// comment never closes so, since arithmetic holds no line break.
 func arithSpans(line string) [][2]int {
 	var spans [][2]int
 	var q byte
@@ -523,10 +524,6 @@ func arithSpans(line string) [][2]int {
 			}
 		case c == '\'' || c == '"':
 			q, word = c, true
-		case c == '#' && !word:
-			for i+1 < len(line) && line[i+1] != '\n' {
-				i++ // a comment
-			}
 		case strings.IndexByte(" \t\n;&|()<>`", c) >= 0:
 			word = false
 		default:
