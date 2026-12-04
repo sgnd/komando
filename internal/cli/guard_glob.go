@@ -171,14 +171,37 @@ func shellWordsFlags(s string) (words []string, globs, bare []bool) {
 	var cur strings.Builder
 	var q rune
 	glob, brace, inWord, expands := false, false, false, false
+	// a quote or a backslash ends a $NAME, as it does for the shell: the
+	// names it ended are braced at the end of the word when a name
+	// character follows ("$x"y is ${x}y, not one name xy)
+	nameAt, dollarAt := 0, 0 // one past where a $NAME, or a $, starts in cur
+	var names [][2]int
+	ends := func() {
+		if nameAt > 0 {
+			names = append(names, [2]int{nameAt - 1, cur.Len()})
+		}
+		nameAt, dollarAt = 0, 0
+	}
+	track := func(r rune) { // r is written next, at cur.Len()
+		switch {
+		case dollarAt > 0 && (r == '_' || r >= 'A' && r <= 'Z' || r >= 'a' && r <= 'z'):
+			nameAt, dollarAt = dollarAt, 0
+		case nameAt > 0 && (r == '_' || r >= '0' && r <= '9' || r >= 'A' && r <= 'Z' || r >= 'a' && r <= 'z'):
+		case r == '$':
+			nameAt, dollarAt = 0, cur.Len()+1
+		default:
+			nameAt, dollarAt = 0, 0
+		}
+	}
 	flush := func() {
 		if cur.Len() > 0 || inWord {
-			words = append(words, cur.String())
+			words = append(words, bracedNames(cur.String(), names))
 			globs = append(globs, glob || brace && strings.Contains(cur.String(), ","))
 			bare = append(bare, expands)
 			cur.Reset()
 		}
 		glob, brace, inWord, expands = false, false, false, false
+		nameAt, dollarAt, names = 0, 0, nil
 	}
 	escaped, redirect := false, false
 	for _, r := range s {
@@ -186,18 +209,27 @@ func shellWordsFlags(s string) (words []string, globs, bare []bool) {
 		redirect = false
 		switch {
 		case escaped: // \x is a plain x, as in the shell: \" opens no quote
+			nameAt, dollarAt = 0, 0
 			cur.WriteRune(r)
 			escaped = false
 		case r == '\\' && q != '\'':
+			ends()
 			escaped = true
 			inWord = true
 		case q != 0:
-			if r == q {
+			switch {
+			case r == q:
+				ends()
 				q = 0
-			} else {
+			case q == '"':
+				track(r)
+				cur.WriteRune(r)
+			default:
+				nameAt, dollarAt = 0, 0
 				cur.WriteRune(r)
 			}
 		case r == '\'' || r == '"':
+			ends()
 			q = r
 			inWord = true
 		case r == '&' && after: // >&FILE writes FILE; 2>&1 names no file
@@ -212,12 +244,27 @@ func shellWordsFlags(s string) (words []string, globs, bare []bool) {
 				brace = true
 			}
 			expands = expands || r == '$' || r == '`' || string(r) == unknownOutput
+			track(r)
 			cur.WriteRune(r)
 			inWord = true
 		}
 	}
 	flush()
 	return words, globs, bare
+}
+
+// bracedNames writes each $NAME a quote or a backslash ended in the word
+// w, when a name character follows it, as ${NAME}.
+func bracedNames(w string, names [][2]int) string {
+	for i := len(names) - 1; i >= 0; i-- {
+		from, to := names[i][0], names[i][1]
+		if from < to && to < len(w) && w[from] == '$' {
+			if c := w[to]; c == '_' || c >= '0' && c <= '9' || c >= 'A' && c <= 'Z' || c >= 'a' && c <= 'z' {
+				w = w[:from] + "${" + w[from+1:to] + "}" + w[to:]
+			}
+		}
+	}
+	return w
 }
 
 // dropRedirects is the simple command seg without its redirects (2>/dev/null,

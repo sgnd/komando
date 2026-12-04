@@ -114,14 +114,18 @@ func TestSetsComposeSizeCutoff(t *testing.T) {
 	}
 }
 
-// The wrappers the agent guard knows run the command after them for the
-// policy too (the guard's test compares the two tables).
+// The wrappers the agent guard knows, macOS's arch, sandbox-exec and xcrun
+// among them, run the command after them for the policy too (the guard's
+// test compares the two tables).
 func TestGuardWrappersRunTheCommandAfterThem(t *testing.T) {
 	for _, line := range []string{
 		"busybox rm /app/data.db", "toybox rm /app/data.db", "rtk rm /app/data.db",
 		"taskset -c 0 rm /app/data.db", "taskset 0x3 rm /app/data.db",
 		"chrt -f 1 rm /app/data.db", "chrt -T 1000 -D 2000 -d 0 rm /app/data.db",
 		"caffeinate -i rm /app/data.db", "caffeinate -t 60 rm /app/data.db",
+		"arch -arm64 rm /app/data.db", "arch -arch arm64 rm /app/data.db", "arch -e A=1 -x86_64 rm /app/data.db",
+		"sandbox-exec -p '(version 1)(allow default)' rm /app/data.db", "sandbox-exec -f /tmp/p.sb rm /app/data.db",
+		"xcrun rm /app/data.db", "xcrun -sdk macosx rm /app/data.db",
 	} {
 		if !slices.ContainsFunc(Check(line, nil), func(r Rule) bool { return r.ID == "rm-files" }) {
 			t.Errorf("%q: rm-files expected", line)

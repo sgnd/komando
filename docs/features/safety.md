@@ -266,7 +266,9 @@ terminal are not affected by them.
 The guard is a seatbelt against the mistakes of an AI agent: a command that
 reaches for a credential, the vault or an agent's hook settings by accident,
 or because a web page or a file told it to. It stops the ordinary command
-lines that would touch a protected place. It does not stop a script an agent
+lines that would touch a protected place. It reads a command line as well as
+it can, which is best effort: a line can be written so that the guard does
+not read it. It does not stop a script an agent
 writes and then runs, because it reads the command line and not the file, and
 it does not stop a value hidden on purpose, such as a name put together while
 the line runs in a way the guard cannot follow. It is not a wall against an
@@ -296,9 +298,10 @@ release says it is closed:
 
 - Program text an agent gives to an interpreter on the command line
   (`python3 -c`, `perl -e`, `node -e`), and a script an agent writes and then
-  runs, are not read as a write; only code that names komando, an agent's
-  hook settings or the variable that moves an agent's settings folder is
-  refused.
+  runs, are not read as a write or as a read: what such code reads, the
+  environment's variables among it, is not checked. Only code that names
+  komando, an agent's hook settings or the variable that moves an agent's
+  settings folder is refused.
 - The commands that print a stored token (`gh auth token`,
   `git credential fill`, `kubectl config view --raw` and the like).
 - A recursive read aimed directly at a credential folder (the ssh folder,

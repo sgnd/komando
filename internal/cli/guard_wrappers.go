@@ -2,6 +2,7 @@ package cli
 
 import (
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 )
@@ -163,7 +164,7 @@ func wrapperOption(wrapper, w string) (name, value string, next, known bool) {
 	if w == "-" || w == "--" {
 		return "", "", false, true
 	}
-	if strings.HasPrefix(w, "--") {
+	if strings.HasPrefix(w, "--") || wholeWordOptions[wrapper] {
 		n, v, eq := strings.Cut(w, "=")
 		switch {
 		case wrapperValue[wrapper][n]:
@@ -365,9 +366,15 @@ func checkValuePrograms(cl *call, seg string, vars, child lineVars, home, cwd st
 	if _, aliased := vars[aliasVar]; known && !aliased {
 		runs = valueRuns(progs, words[first-1:], globs[first-1:], bare[first-1:], bare[first-1], seps)
 	} else if !known {
-		// a value the guard cannot know may be empty ($UNSET, ${x:-}, $@):
-		// the shell then runs the word after it as the program
-		runs = append(runs, valueRuns([]string{""}, words[first-1:], globs[first-1:], bare[first-1:], true, seps)...)
+		// a value the guard cannot know: each value expand gives (a part it
+		// cannot know taken as itself and as empty, so ${x}y is y too) is
+		// a program, and so is the word after each run of values that may
+		// all be empty ($A $B prog)
+		vals := slices.DeleteFunc(slices.Clone(progs), func(p string) bool { return p == prog })
+		runs = append(runs, valueRuns(vals, words[first-1:], globs[first-1:], bare[first-1:], bare[first-1], seps)...)
+		for i := first - 1; i+1 < len(words) && i-first+1 < maxValues && (strings.ContainsAny(words[i], "$`") || strings.Contains(words[i], unknownOutput)); i++ {
+			runs = append(runs, valueRuns([]string{""}, words[i:], globs[i:], bare[i:], true, seps)...)
+		}
 	}
 	after, set := cwd, false
 	for _, r := range runs {
@@ -394,14 +401,21 @@ func checkValueProgram(cl *call, b string, r programRun, vars, child lineVars, h
 	case "komando":
 		return cwd, allow()
 	case anyProgram:
-		for _, w := range unmarked(r.words) {
-			if !strings.ContainsAny(w, " \t\n") {
+		words := unmarked(r.words)
+		for i, w := range words {
+			// a word with a blank, or the word after a -c group ($0 -c
+			// printenv): a shell may run it as a line
+			if !strings.ContainsAny(w, " \t\n") && (i == 0 || !dashC.MatchString(words[i-1])) {
 				continue
 			}
 			if depth >= guardDepth {
 				return cwd, tooDeep()
 			}
 			if d := checkShellIn(cl, w, home, cwd, depth+1, child); d.Deny {
+				if !strings.ContainsAny(w, " \t\n") {
+					// say why the word was read as a line at all
+					return cwd, deny("the program of this line is a value komando's guard cannot know, so the word after %s may run as a shell's line, and as one it is refused: %s. Write the program's name instead of the value", words[i-1], d.Reason)
+				}
 				return cwd, d
 			}
 		}
@@ -418,6 +432,10 @@ func checkValueProgram(cl *call, b string, r programRun, vars, child lineVars, h
 
 func isXargs(w string) bool { return filepath.Base(w) == "xargs" }
 
+// dashC is a group of short options with c in it (-c, -lc, -ec): the
+// next word is the line a shell runs.
+var dashC = regexp.MustCompile(`^-[A-Za-z]*c[A-Za-z]*$`)
+
 func isWrapper(w string) bool { return wrapperNames[w] }
 
 // wrapperNames are the programs the guard reads as running the program
@@ -425,7 +443,7 @@ func isWrapper(w string) bool { return wrapperNames[w] }
 // two tables ranges over this one).
 var wrapperNames = map[string]bool{"env": true, "sudo": true, "doas": true, "time": true, "nohup": true, "exec": true, "command": true,
 	"nice": true, "xargs": true, "timeout": true, "setsid": true, "stdbuf": true, "chrt": true, "ionice": true, "taskset": true,
-	"caffeinate": true, "busybox": true, "toybox": true, "unbuffer": true, "rtk": true}
+	"caffeinate": true, "busybox": true, "toybox": true, "unbuffer": true, "rtk": true, "arch": true, "sandbox-exec": true, "xcrun": true}
 
 // wrapperValue are the wrappers' flags that take the next word as a value.
 var wrapperValue = map[string]map[string]bool{
@@ -445,7 +463,16 @@ var wrapperValue = map[string]map[string]bool{
 	"ionice":     {"-c": true, "-n": true, "-p": true, "-P": true, "-u": true, "--class": true, "--classdata": true, "--pid": true, "--pgid": true, "--uid": true},
 	"chrt":       {"-T": true, "-P": true, "-D": true, "--sched-runtime": true, "--sched-period": true, "--sched-deadline": true},
 	"caffeinate": {"-t": true, "-w": true},
+	// macOS: arch -arch NAME, -e NAME=VALUE, -d NAME; sandbox-exec's
+	// profile; xcrun's SDK and toolchain
+	"arch":         {"-arch": true, "-e": true, "-d": true},
+	"sandbox-exec": {"-f": true, "-n": true, "-p": true, "-D": true},
+	"xcrun":        {"-sdk": true, "--sdk": true, "-toolchain": true, "--toolchain": true},
 }
+
+// wholeWordOptions are the wrappers whose single-dash options are whole
+// words (arch -arm64, xcrun -sdk NAME), not groups of letters.
+var wholeWordOptions = map[string]bool{"arch": true, "xcrun": true}
 
 // wrapperFlag are the wrappers' options that take no value. An option in
 // neither table is read both ways (wrapperReadings).
@@ -467,8 +494,11 @@ var wrapperFlag = map[string]map[string]bool{
 	"timeout":    {"-v": true, "-f": true, "-p": true, "--foreground": true, "--preserve-status": true, "--verbose": true},
 	"setsid":     {"-c": true, "-f": true, "-w": true, "--ctty": true, "--fork": true, "--wait": true},
 	"caffeinate": {"-d": true, "-i": true, "-m": true, "-s": true, "-u": true},
-	"ionice":     {"-t": true, "--ignore": true},
-	"taskset":    {"-a": true, "-c": true, "-p": true, "--all-tasks": true, "--cpu-list": true, "--pid": true},
+	"arch":       {"-arm64": true, "-arm64e": true, "-x86_64": true, "-x86_64h": true, "-i386": true, "-c": true, "-32": true, "-64": true},
+	"xcrun": {"-r": true, "--run": true, "-l": true, "--log": true, "-n": true, "--no-cache": true, "-k": true, "--kill-cache": true,
+		"-v": true, "--verbose": true},
+	"ionice":  {"-t": true, "--ignore": true},
+	"taskset": {"-a": true, "-c": true, "-p": true, "--all-tasks": true, "--cpu-list": true, "--pid": true},
 	"chrt": {"-a": true, "-m": true, "-p": true, "-v": true, "-b": true, "-d": true, "-f": true, "-i": true, "-o": true, "-r": true, "-R": true,
 		"--all-tasks": true, "--max": true, "--pid": true, "--verbose": true, "--batch": true, "--deadline": true, "--fifo": true,
 		"--idle": true, "--other": true, "--rr": true, "--reset-on-fork": true},
