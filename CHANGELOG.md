@@ -7,6 +7,10 @@ its highlights; the sections below them give the details. Versions follow
 
 ## [Unreleased]
 
+### Fixed
+
+- **`host ssh exec` on one Unix server no longer returns an empty output when the server is slow to write it.** A run in a session waited at most 3 seconds after it ended for its output to be written; on a busy server the output could still be on its way, and `exec` returned what was written by then, possibly nothing, with the run's exit code and no warning. Now, when the run left no process in its own process group, komando waits for the output up to 20 seconds more. When the output may still go on after the run ended (a process the run left holds it, in its group or in another one, or the server stays slow), `exec` and `--attach` say so in a warning (`meta.warnings` in JSON) and give `next_from`, and the audit record says `partial`. The session then stays until a read finds its output whole, so `--attach ID --offset N` reads the rest once the writer is done. On a server without `setsid` komando cannot tell, so it warns after 3 seconds and does not wait. `next_from` then also comes with exit 0. The cost: a run that leaves a process holding the output in another process group (`setsid server &`) returns after about 23 seconds instead of 3, with the warning; with a `--wait` shorter than that, `exec` exits 7 (`SESSION_WAIT_TIMEOUT`) and `--attach ID` gives the exit code.
+
 ## [0.23.0] - 2026-12-04
 
 ### Highlights
