@@ -127,6 +127,24 @@ func TestPassphraseFromEnv(t *testing.T) {
 	if Passphrase() != "the-vault-passphrase" || !PassphraseFromEnv() {
 		t.Fatalf("taken from the environment: %q, from env %v", Passphrase(), PassphraseFromEnv())
 	}
+	// it says where the passphrase in use came from: one handed over on
+	// stdin afterwards replaces it
+	if err := ReadPassStdin(strings.NewReader("another-vault-passphrase")); err != nil {
+		t.Fatal(err)
+	}
+	if Passphrase() != "another-vault-passphrase" || PassphraseFromEnv() {
+		t.Fatalf("replaced on stdin: %q, from env %v", Passphrase(), PassphraseFromEnv())
+	}
+	t.Setenv("KOMANDO_VAULT_PASS", "the-vault-passphrase")
+	if !PassphraseFromEnv() {
+		t.Fatal("taken from the environment again, not said so")
+	}
+	if err := ReadPassStdin(strings.NewReader("komando-unlock 1\nKOMANDO_VAULT_PASS dGhlLXZhdWx0LXBhc3NwaHJhc2U=\n")); err != nil {
+		t.Fatal(err)
+	}
+	if Passphrase() != "the-vault-passphrase" || PassphraseFromEnv() {
+		t.Fatalf("handed over with the unlock values: %q, from env %v", Passphrase(), PassphraseFromEnv())
+	}
 	reset()
 	if err := ReadPassStdin(strings.NewReader("the-vault-passphrase")); err != nil {
 		t.Fatal(err)
