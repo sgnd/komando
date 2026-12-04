@@ -269,10 +269,36 @@ jobs:
       # save costs 1100 to 2000 seconds after internal/cli passes (go.exe
       # alone, no child process, nothing printed). The cache never hits here
       # (no "(cached)" line in the logs of 20 runs). Every test still runs.
-      - run: go test -count=1 -v -timeout 20m ./...
+      # internal/cli runs in two parts, each under the same 20-minute limit:
+      # alone it took 950 to 1200 s of one 20-minute run here (C1165). The
+      # second part skips exactly what the first runs, so every test,
+      # example and fuzz seed of it still runs once. Each part runs also
+      # after an earlier one failed, so one red part hides no other.
+      - name: Tests, every package but internal/cli
+        if: ${{ !cancelled() }}
         env:
           KOMANDO_KEYCHAIN: "off"
           KOMANDO_REQUIRE_PWSH: "1"
+        run: |
+          $pkgs = @(go list ./... | Where-Object { $_ -ne 'github.com/sgnd/komando/internal/cli' })
+          if ($LASTEXITCODE -ne 0 -or $pkgs.Count -eq 0) {
+            Write-Host '::error::go list gave no packages'
+            exit 1
+          }
+          go test -count=1 -v -timeout 20m $pkgs
+          exit $LASTEXITCODE
+      - name: Tests, internal/cli, Test[A-Q]
+        if: ${{ !cancelled() }}
+        env:
+          KOMANDO_KEYCHAIN: "off"
+          KOMANDO_REQUIRE_PWSH: "1"
+        run: go test -count=1 -v -timeout 20m -run '^Test[A-Q]' ./internal/cli
+      - name: Tests, internal/cli, the rest
+        if: ${{ !cancelled() }}
+        env:
+          KOMANDO_KEYCHAIN: "off"
+          KOMANDO_REQUIRE_PWSH: "1"
+        run: go test -count=1 -v -timeout 20m -skip '^Test[A-Q]' ./internal/cli
       # Tests are over (or killed): stop the watchdog and show what it saw.
       - name: Stop watchdog
         if: always()
