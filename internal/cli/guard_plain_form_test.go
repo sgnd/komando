@@ -108,7 +108,7 @@ var guardPlainLines = []string{
 	"cat <<EOF > notes.md\n> [!NOTE]\nit's $USER's file\nEOF", "echo $((2*(3+4)))", "echo $((1+2))", "(( x = 1 + 2 )); echo $x",
 	": '(('", "case a in a) echo hi;; esac", "f() { echo hi; }; f", "(cd /srv/app && ls); echo done",
 	`A="$(git rev-parse HEAD)" make build`, "VERSION=`git describe` make", "TOKEN=$(cat tok) curl https://x.example",
-	`echo "\$("`, "# note $(x)\nls", "n=0; n=$((n+1)); echo $n", "arr[1]=2; echo ${arr[1]}",
+	`echo "\$("`, "# note $(x)\nls", "# cleanup $(old\necho $(ls -d src) *.go", "n=0; n=$((n+1)); echo $n", "arr[1]=2; echo ${arr[1]}",
 	"i=0; arr[$((i+1))]=2; echo ${arr[1]}",
 	`X=$(ls -d src/*); echo "$X"`, "grep -n 'let a[$(i)]' notes.txt",
 	`sed -n "$(grep -n y notes.txt | cut -d: -f1),+45p" notes.txt`, `sed -n "$(grep -n 'describe("x' t.ts | cut -d: -f1),\$p" t.ts`,
@@ -198,6 +198,31 @@ func TestGuardRefusesItsPrivateLines(t *testing.T) {
 	}
 	if n == 0 {
 		t.Fatal("the private lines file holds no line")
+	}
+}
+
+// The reading that says where a command starts (scanCommands) fails
+// when it ends in a state it cannot place, here a ( inside ${...}, which
+// it does not read; then every ) starts a command (fail closed). A ) that
+// closes an output in a reading that ends known does not.
+func TestGuardCommandScanFailsClosed(t *testing.T) {
+	for line, failed := range map[string]bool{
+		"echo ${x:-(} $(true) y": true,
+		"echo $(true) y":         false,
+		"# a $(\necho $(true) y": false,
+		`echo "\$(" $(true) y`:   false,
+	} {
+		sc := scanCommands(line)
+		if sc.failed != failed {
+			t.Errorf("%q: failed=%v, want %v", line, sc.failed, failed)
+		}
+		_, ends, starts := shellCuts(line)
+		startsCmd := commandStarts(line, ends, starts)
+		for k := 1; k < len(starts); k++ {
+			if at := starts[k] - 1; line[at] == ')' && startsCmd(k) != failed {
+				t.Errorf("%q: the word after the ) at %d starts a command: %v, want %v", line, at, startsCmd(k), failed)
+			}
+		}
 	}
 }
 
