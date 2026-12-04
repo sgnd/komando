@@ -287,6 +287,11 @@ Good to know:
   named.
 - A session that ended and was read to its end is removed by the one who
   started it; the others are swept after 7 days.
+- When a run ends while its output is still being written (a process it
+  started in the background still holds the output, or the server is slow
+  to write it), `exec` says so in a warning (`meta.warnings` in JSON): the
+  output shown may be incomplete. The session then stays, and the
+  warning's `--attach ID --offset N` reads the rest.
 - `--stop` and `--remove` are changes: a protected server asks first, and a
   read-only key may not use them, nor `--read-only` (`USAGE`). `--stop` works only from the computer that
   started the run (`SESSION_RECORD_MISSING` elsewhere); a run started with

@@ -270,8 +270,21 @@ func (s *sessionRun) follow(cl *call, ctx context.Context, c *sshx.Client, from 
 	if note := st.TruncatedNote(); note != "" {
 		cl.out.Warn(c.Host.Name + ": " + note)
 	}
+	if st.Partial {
+		// the output may go on after the exit: the folder stays, so the rest
+		// can be read; the 7-day sweep removes it
+		cl.out.Warn(partialNote(c.Host.Name, s.id, done.NextFrom))
+		return res, nil
+	}
 	s.removeOwn(cl, ctx, c)
 	return res, nil
+}
+
+// partialNote says that a run ended while its output was still being
+// written: what was shown may not be all of it.
+func partialNote(host, id string, next int64) string {
+	return host + ": session " + id + " ended while its output was still being written (a process it left holds the output, or the server was slow): " +
+		"the output shown may be incomplete; `komando host ssh exec " + host + " --attach " + id + " --offset " + strconv.FormatInt(next, 10) + "` reads the rest"
 }
 
 // removeOwn removes a session read to its end, folder and record, when

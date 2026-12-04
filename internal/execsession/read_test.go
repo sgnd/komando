@@ -154,6 +154,15 @@ func TestReadScriptRefusesUnsafe(t *testing.T) {
 			t.Fatalf("exit %d, want %d: %s", code, ExitUnsafe, text)
 		}
 	})
+	t.Run("a linked partial mark", func(t *testing.T) {
+		home := session(t, map[string]string{"out.log": "x\n", "exit": "0\n"})
+		if err := os.Symlink(filepath.Join(home, "elsewhere"), filepath.Join(sessionDir(home), "partial")); err != nil {
+			t.Fatal(err)
+		}
+		if text, code := runRead(t, home, 0); code != ExitUnsafe {
+			t.Fatalf("exit %d, want %d: %s", code, ExitUnsafe, text)
+		}
+	})
 	t.Run("a linked sessions folder", func(t *testing.T) {
 		home := session(t, nil)
 		s := filepath.Dir(sessionDir(home))
@@ -189,5 +198,29 @@ func TestParseReadRefusesASecondStatus(t *testing.T) {
 	}
 	if _, _, err := ParseRead("size 3\nabc", testID); err == nil {
 		t.Fatal("a read without markers was taken")
+	}
+}
+
+// The partial mark, written before exit when out.log may still grow, is
+// read with the status; a run without it is not partial, and a mark with
+// words after it is no status komando wrote.
+func TestReadScriptPartial(t *testing.T) {
+	home := session(t, map[string]string{"out.log": "", "exit": "0\n", "partial": ""})
+	text, _ := runRead(t, home, 0)
+	st, _, err := ParseRead(text, testID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !st.Ended() || !st.Partial {
+		t.Fatalf("got %+v, want ended and partial", st)
+	}
+	home = session(t, map[string]string{"out.log": "x\n", "exit": "0\n"})
+	text, _ = runRead(t, home, 0)
+	if st, _, err = ParseRead(text, testID); err != nil || st.Partial {
+		t.Fatalf("got %+v %v, want not partial", st, err)
+	}
+	odd := "read-begin " + testID + "\npartial yes\nsize 0\nread-end " + testID + "\n"
+	if _, _, err := ParseRead(odd, testID); err == nil {
+		t.Fatal("a partial line with words after it was taken")
 	}
 }

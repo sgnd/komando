@@ -186,3 +186,45 @@ func TestExecSessionAudit(t *testing.T) {
 		t.Fatalf("audit records of session %v: %v", id, recs)
 	}
 }
+
+// A run whose exit came while its output was still being written (a
+// process it left holds the output, or the capper outlasted its wait)
+// says so: the output shown may be incomplete, and the way to read the
+// rest. An agent that gets an empty stdout with exit 0 sees the warning in
+// meta.warnings. The session is not removed, so the rest can be read.
+func TestExecSessionPartialSaysIncomplete(t *testing.T) {
+	srv := startSessionServer(t, "", false)
+	srv.mu.Lock()
+	srv.answer = func(cmd string) (string, int) {
+		if m := readID.FindStringSubmatch(cmd); m != nil {
+			return "read-begin " + m[1] + "\nexit 0\npartial\nsize 0\nread-end " + m[1] + "\n", 0
+		}
+		out, status, _ := sessionAnswer(cmd, srv.log, false, 0)
+		return out, status
+	}
+	srv.mu.Unlock()
+	first, res, err := runSession(t, "host", "ssh", "exec", "dev", "--read-only", "--", "uptime")
+	if err != nil {
+		t.Fatal(err)
+	}
+	id, _ := first["session"].(string)
+	if r := res.Data.Results[0]; r.ExitCode != 0 || r.Stdout != "" {
+		t.Fatalf("result %+v", r)
+	}
+	want := "dev: session " + id + " ended while its output was still being written"
+	if !slices.ContainsFunc(res.Meta.Warnings, func(w string) bool {
+		return strings.HasPrefix(w, want) && strings.Contains(w, "may be incomplete") && strings.Contains(w, "--attach "+id+" --offset 0")
+	}) {
+		t.Errorf("warnings %q, want one that starts %q and names --attach", res.Meta.Warnings, want)
+	}
+	if k := srv.kinds(); slices.Contains(k, "remove") {
+		t.Errorf("calls %v: a run whose output may go on was removed", k)
+	}
+	if rt, _ := store.ReadRuntime(); rt.ExecSessions[id] == nil {
+		t.Error("the record of a run whose output may go on was removed")
+	}
+	_, res, _ = runSession(t, "host", "ssh", "exec", "dev", "--attach", attachID)
+	if !slices.ContainsFunc(res.Meta.Warnings, func(w string) bool { return strings.Contains(w, "may be incomplete") }) {
+		t.Errorf("--attach warnings %q, want the partial note", res.Meta.Warnings)
+	}
+}

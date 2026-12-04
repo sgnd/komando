@@ -560,6 +560,48 @@ func TestStartScriptWaitsForASlowCapper(t *testing.T) {
 	}
 }
 
+// Without a group of its own (no setsid) the root cannot tell a slow
+// capper from a process the run left: it writes exit after 3 s as before,
+// and the partial mark before it, so a reader does not take the empty
+// out.log as the whole output. The output still arrives later.
+func TestStartScriptSlowCapperWithoutGroupIsPartial(t *testing.T) {
+	home := t.TempDir()
+	text, err := StartScript(Start{ID: testID, Shown: "x", Run: startRun("echo hi"), LogMax: 1 << 20})
+	if err != nil {
+		t.Fatal(err)
+	}
+	cmd := exec.Command("sh", "-c", "umask 022; "+text)
+	cmd.Env = []string{"HOME=" + home, "PATH=" + slowHead(t, "5") + ":" + noSetsidPath(t)}
+	got, err := cmd.Output()
+	f, _, ferr := ReadStart("dev", exitOf(err), string(got), testID)
+	if ferr != nil {
+		t.Fatalf("start: %v (%v) %q", ferr, err, got)
+	}
+	if f.PGID == f.PID {
+		t.Fatalf("the run leads a group without setsid: %+v", f)
+	}
+	waitFile(t, home, "exit")
+	if _, err := os.Stat(filepath.Join(sessionDir(home), "partial")); err != nil {
+		t.Errorf("exit without the partial mark while the capper still runs: %v", err)
+	}
+	if o := waitOut(t, home, "hi\n"); o != "hi\n" {
+		t.Errorf("out.log %q, want the output once the capper is done", o)
+	}
+}
+
+// waitOut waits up to 15 s for out.log to hold want, and gives its text.
+func waitOut(t *testing.T, home, want string) string {
+	t.Helper()
+	var o []byte
+	for range 150 {
+		if o, _ = os.ReadFile(filepath.Join(sessionDir(home), "out.log")); string(o) == want {
+			break
+		}
+		time.Sleep(100 * time.Millisecond)
+	}
+	return string(o)
+}
+
 // slowHead is a folder with a head that waits secs seconds before it
 // starts: the session's capper, slowed the way a busy disk slows it.
 func slowHead(t *testing.T, secs string) string {
