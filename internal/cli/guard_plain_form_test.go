@@ -38,7 +38,7 @@ var guardUnreadLines = []string{
 	"read V; read P <<< true; X=$(echo $V a '<') $P",
 	// a command in backquotes escaped inside backquotes runs too
 	"echo `echo \\`/usr/bin/tru?\\``", "x=`echo \\`/usr/bin/tru?\\``", "echo \"`echo \\`/usr/bin/tru?\\``\"",
-	"echo `echo \\`echo \\\\\\`/usr/bin/tru?\\\\\\`\\``",
+	"echo `echo \\`echo \\\\\\`/usr/bin/tru?\\\\\\`\\``", "echo $(echo `echo \\`/usr/bin/tru?\\``)",
 	// a variable read by a positional parameter's value, or through a nameref to a name the line builds
 	`set -- HOME; echo "${!1}" | wc -c`, `set -- HOME; echo "${!#}" | wc -c`, `set -- HOME; echo "${!@}" | wc -c`,
 	`set -- HOME; echo "${!*}" | wc -c`, "read V; declare -n r=$V; echo ${#r}", "read V; typeset -n r=\"$V\"; echo ${#r}",

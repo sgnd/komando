@@ -209,7 +209,7 @@ func optionDir(cl *call, w string, vars lineVars, home, cwd string) (dir, why st
 // variables (-e, -v, -A variable, export or arrayvar): such a list is only
 // of use to read each variable by its name, in more ways than the guard
 // can name. Every option is read, also after a word or the value of an
-// option the guard does not know; only -- ends the options.
+// option the guard does not know (-o VALUE); only -- ends the options.
 func compgenNamesVariables(args []string) bool {
 	for i := 0; i < len(args); i++ {
 		a := args[i]
@@ -223,7 +223,7 @@ func compgenNamesVariables(args []string) bool {
 			switch c := a[j]; {
 			case c == 'e' || c == 'v':
 				return true
-			case strings.IndexByte("AGWFCXPSo", c) >= 0: // an option with a value
+			case strings.IndexByte("AGWFCXPS", c) >= 0: // an option with a value
 				val := a[j+1:]
 				if val == "" && i+1 < len(args) {
 					i++
