@@ -553,20 +553,55 @@ func arithClose(line string, open int) (int, bool) {
 	return 0, false
 }
 
-// closesOutput says whether the ) at line[at] closes a command output or a
-// process substitution ($(, <(, >(): the word goes on after it. A ) that
-// closes a subshell, the () of a function or a case pattern is followed by
-// a command, and so is an output assigned in front of a command (A=$(x)
-// prog) when a blank follows it.
-func closesOutput(line string, at int) bool {
+// commandScan is what one reading of a line, with its quotes, escapes and
+// comments, says about the cuts of shellCuts: which ) closes a command
+// output or a process substitution ($(, <(, >()), after which the word goes
+// on, and which backquote opens a command output. A ) that closes a
+// subshell, a function's () or a case pattern, also inside a command
+// output, is followed by a command. failed: the reading did not end in a
+// known state (a quote or an output left open), so every ) and backquote
+// is taken to start a command.
+type commandScan struct {
+	closes, ticks map[int]bool // ) that closes an output; ` and whether it opens one
+	failed        bool
+}
+
+// scanCommands reads line for commandScan.
+func scanCommands(line string) commandScan {
 	type frame struct {
-		output, assigned bool
-		q                byte
+		output, tick bool
+		q            byte
+		cases        int // 1: after case; 2: a pattern comes next; 3: in a case body
 	}
-	var stack []frame
+	sc := commandScan{closes: map[int]bool{}, ticks: map[int]bool{}}
+	var bodies [][2]int // a here-document body that is data: only \, $( and ` act there
+	for _, h := range heredocs(line) {
+		if !h.script {
+			bodies = append(bodies, [2]int{h.body, h.end})
+		}
+	}
+	stack := []frame{{}}
 	var q byte
-	for i := 0; i < at; i++ {
+	word := ""
+	end := func() { // a word ends: case, in and esac move the case state
+		f := &stack[len(stack)-1]
+		switch {
+		case word == "case":
+			f.cases = 1
+		case word == "in" && f.cases == 1:
+			f.cases = 2
+		case word == "esac":
+			f.cases = 0
+		}
+		word = ""
+	}
+	for i := 0; i < len(line); i++ {
 		c := line[i]
+		f := &stack[len(stack)-1]
+		if len(stack) == 1 && q == 0 && c != '\\' && c != '$' && c != '`' &&
+			slices.ContainsFunc(bodies, func(b [2]int) bool { return i >= b[0] && i < b[1] }) {
+			continue
+		}
 		switch {
 		case q == '\'':
 			if c == '\'' {
@@ -574,13 +609,19 @@ func closesOutput(line string, at int) bool {
 			}
 		case c == '\\':
 			i++
-		case c == '(' && (q == 0 || q == '"' && i > 0 && line[i-1] == '$'):
-			out := i > 0 && strings.IndexByte("$<>", line[i-1]) >= 0
-			stack = append(stack, frame{out, out && q == 0 && assignsInFront(line[:i-1]), q})
-			q = 0
-		case c == ')' && q == 0:
-			if n := len(stack); n > 0 {
-				q, stack = stack[n-1].q, stack[:n-1]
+			word += "\\"
+		case c == '$' && i+1 < len(line) && line[i+1] == '(':
+			stack = append(stack, frame{output: true, q: q})
+			q, word = 0, ""
+			i++
+		case c == '`':
+			if f.tick && q == 0 {
+				sc.ticks[i] = false
+				q, stack = f.q, stack[:len(stack)-1]
+			} else {
+				sc.ticks[i] = true
+				stack = append(stack, frame{tick: true, q: q})
+				q, word = 0, ""
 			}
 		case q == '"':
 			if c == '"' {
@@ -588,27 +629,39 @@ func closesOutput(line string, at int) bool {
 			}
 		case c == '\'' || c == '"':
 			q = c
+			word += "q"
+		case c == '#' && word == "":
+			for i+1 < len(line) && line[i+1] != '\n' {
+				i++ // a comment
+			}
+		case c == '(':
+			end()
+			if f.cases == 2 {
+				continue // the ( a case pattern may start with
+			}
+			stack = append(stack, frame{output: i > 0 && (line[i-1] == '<' || line[i-1] == '>')})
+		case c == ')':
+			end()
+			switch {
+			case f.cases == 2:
+				f.cases = 3 // a case pattern ends: its body is commands
+			case len(stack) > 1 && !f.tick:
+				sc.closes[i] = f.output
+				q, stack = f.q, stack[:len(stack)-1]
+			}
+		case c == ';' && strings.HasPrefix(line[i:], ";;") || c == ';' && strings.HasPrefix(line[i:], ";&"):
+			end()
+			if f.cases == 3 {
+				f.cases = 2
+			}
+			i++
+		case strings.IndexByte(" \t\n;&|<>", c) >= 0:
+			end()
+		default:
+			word += string(c)
 		}
 	}
-	if n := len(stack); n > 0 && stack[n-1].assigned && at+1 < len(line) && (line[at+1] == ' ' || line[at+1] == '\t') {
-		return false
-	}
-	return len(stack) > 0 && stack[len(stack)-1].output
-}
-
-// assignsInFront says whether before, the text of a line up to a $(, ends
-// in NAME= with only assignments before it in its command: the output is a
-// value in front of the command's program.
-func assignsInFront(before string) bool {
-	start := strings.LastIndexAny(before, ";&|(\n") + 1
-	words := strings.Fields(before[start:])
-	if len(words) == 0 || !strings.HasSuffix(words[len(words)-1], "=") {
-		return false
-	}
-	for _, w := range words {
-		if !envAssign.MatchString(w) {
-			return false
-		}
-	}
-	return true
+	end()
+	sc.failed = q != 0 || len(stack) != 1
+	return sc
 }

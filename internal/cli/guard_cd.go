@@ -695,31 +695,25 @@ func notCommandSpans(line string) [][2]int {
 }
 
 // startsCommand says whether the k-th cut of shellCuts (ends, starts) of
-// line starts a command, so its first word is a program word. The text
-// after the ) of a command output or the closing backquote of one goes on
-// with the word it was in; the cut of a $( ) opens a command, also in a
-// span of notCommandSpans, where no other cut does. With ends nil the cuts
-// are at every operator and quote, escaped or not.
-func startsCommand(line string, ends []byte, starts []int, k int, spans [][2]int) bool {
+// line starts a command, so its first word is a program word: commandScan
+// says it for a cut after a ) or a backquote; the cut of a $( ) opens a
+// command, also in a span of notCommandSpans, where no other cut does.
+// With ends nil the cuts are at every operator and quote, escaped or not.
+func startsCommand(line string, ends []byte, starts []int, k int, spans [][2]int, sc commandScan) bool {
 	if k > 0 {
 		at := starts[k] - 1
 		switch {
 		case line[at] == ')':
-			if closesOutput(line, at) {
+			if !sc.failed && sc.closes[at] {
 				return false
 			}
-		case ends != nil && ends[k-1] == '`':
-			return strings.Count(string(ends[:k]), "`")%2 == 1 // an opening one
+		case line[at] == '`':
+			opens, ok := sc.ticks[at]
+			return sc.failed || ok && opens // a backquote the reading found to be text starts none
 		case ends != nil && ends[k-1] == '$':
 			return true // the command of a $( )
 		case ends == nil && (line[at] == '"' || line[at] == '\''):
 			return false
-		case ends == nil && line[at] == '`':
-			if at > 0 && line[at-1] == '\\' {
-				return false
-			}
-			// an opening one: an odd count of backquotes no \ escapes
-			return (strings.Count(line[:at+1], "`")-strings.Count(line[:at+1], "\\`"))%2 == 1
 		}
 	}
 	for _, s := range spans {
@@ -731,10 +725,10 @@ func startsCommand(line string, ends []byte, starts []int, k int, spans [][2]int
 }
 
 // commandStarts is startsCommand for the cuts of line (ends, starts), with
-// line's spans of notCommandSpans read once.
+// line's spans of notCommandSpans and its commandScan read once.
 func commandStarts(line string, ends []byte, starts []int) func(k int) bool {
-	spans := notCommandSpans(line)
-	return func(k int) bool { return startsCommand(line, ends, starts, k, spans) }
+	spans, sc := notCommandSpans(line), scanCommands(line)
+	return func(k int) bool { return startsCommand(line, ends, starts, k, spans, sc) }
 }
 
 // plainSegment refuses seg, a cut of the line raw with words mwords, when
