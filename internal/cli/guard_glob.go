@@ -490,6 +490,44 @@ func checkProgramWord(prog string, glob bool) guardDecision {
 	return allow()
 }
 
+// checkNestedBackquotes reads the command of each backquote output of line
+// as the shell runs it. In backquotes \`, \$ and \\ stand for `, $ and \,
+// so a backquote escaped there opens a command of its own, which the cuts
+// of line, reading the escape as text, never see. A $( ) is read through
+// for the backquotes in it.
+func checkNestedBackquotes(cl *call, line, home, cwd string, depth int, vars lineVars) guardDecision {
+	for _, s := range commandOutputs(line) {
+		var d guardDecision
+		switch {
+		case line[s.start] != '`':
+			d = checkNestedBackquotes(cl, s.body, home, cwd, depth, vars)
+		case !strings.Contains(s.body, "\\`"):
+			continue
+		case depth >= guardDepth:
+			return tooDeep()
+		default:
+			d = checkShellIn(cl, unescapeBackquoted(s.body), home, cwd, depth+1, vars)
+		}
+		if d.Deny {
+			return d
+		}
+	}
+	return allow()
+}
+
+// unescapeBackquoted is the body of a backquote output as the shell runs
+// it: \`, \$ and \\ written as `, $ and \.
+func unescapeBackquoted(body string) string {
+	var b strings.Builder
+	for i := 0; i < len(body); i++ {
+		if body[i] == '\\' && i+1 < len(body) && strings.IndexByte("`$\\", body[i+1]) >= 0 {
+			i++
+		}
+		b.WriteByte(body[i])
+	}
+	return b.String()
+}
+
 // arithmeticPlace is a place where bash or zsh reads text as arithmetic:
 // (( )), $(( )), $[ ], let, an integer or float variable (declare -i,
 // integer, float), a [[ ]] test that compares numbers or asks -v, an array

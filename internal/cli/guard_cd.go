@@ -16,10 +16,10 @@ import (
 func checkShellIn(cl *call, raw, home, cwd string, depth int, outer lineVars) guardDecision {
 	prep := prepareLine(raw)
 	line := prep.text
-	if d := firstDeny(checkWholeLine(line), checkReadWhole(raw), checkGlobForms(line), checkArithmeticIndex(line)); d.Deny {
+	vars := startVars(line, outer)
+	if d := firstDeny(checkWholeLine(line), checkReadWhole(raw), checkGlobForms(line), checkArithmeticIndex(line), checkNestedBackquotes(cl, line, home, cwd, depth, vars)); d.Deny {
 		return d
 	}
-	vars := startVars(line, outer)
 	// each word with a command output in it is checked whole: splitShell
 	// below cuts it where the command starts. The copy is made in the raw
 	// line, so the bodies of its quoted here-documents go with it.
