@@ -28,7 +28,7 @@ var guardUnreadLines = []string{
 	`A="$(date)" /usr/bin/tru?`, "A=`true` /usr/bin/tru?", "A=x$(true) /usr/bin/tru?", "A=$(true)x /usr/bin/tru?",
 	"A=$(true)$(true) /usr/bin/tru?", `read X <<< true; A="$(true)" $X`, "A=`true` {true,}", "A=`true` =true",
 	"X=$(echo /usr/bin/tru?) /usr/bin/tru?", "P=/usr/bin/tru?; X=$(echo /usr/bin/tru?) $P",
-	"X=$(echo /usr/bin/tru?) $(echo /usr/bin/tru?)", "read V; X=$(echo $V) $V",
+	"X=$(echo /usr/bin/tru?) $(echo /usr/bin/tru?)", "read V; X=$(echo $V) $V", "X=$(echo /usr/bin/true) $(echo /usr/bin/true)",
 	"echo $(case a in a) /usr/bin/tru?;; esac)",
 	// after an escaped $( or a comment that holds $( or a backquote
 	`echo "\$("; case a in a) /usr/bin/tru?;; esac`, `echo "\$("; read X <<< true; case a in a) $X;; esac`,
