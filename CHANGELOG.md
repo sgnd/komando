@@ -7,14 +7,22 @@ its highlights; the sections below them give the details. Versions follow
 
 ## [Unreleased]
 
+### Fixed
+
+- **`host ssh exec` on one Unix server no longer returns an empty output when the server is slow to write it.** A run in a session waited at most 3 seconds after it ended for its output to be written; on a busy server the output could still be on its way, and `exec` returned what was written by then, possibly nothing, with the run's exit code and no warning. Now, when the run left no process in its own process group, komando waits for the output up to 20 seconds more. When the output may still go on after the run ended (a process the run left holds it, in its group or in another one, or the server stays slow), `exec` and `--attach` say so in a warning (`meta.warnings` in JSON) and give `next_from`, and the audit record says `partial`. The session then stays until a read finds its output whole, so `--attach ID --offset N` reads the rest once the writer is done. On a server without `setsid` komando cannot tell, so it warns after 3 seconds and does not wait. `next_from` then also comes with exit 0. The cost: a run that leaves a process holding the output in another process group (`setsid server &`) returns after about 23 seconds instead of 3, with the warning; with a `--wait` shorter than that, `exec` exits 7 (`SESSION_WAIT_TIMEOUT`) and `--attach ID` gives the exit code.
+
+## [0.23.0] - 2026-12-04
+
+### Highlights
+
+- **The policy reads a command that starts with an expansion.** A destructive call whose program comes whole from a variable or a command output (`$RM -rf /srv/data`) stops on the new rule `unknown-program`, and a destructive line behind `busybox`, `toybox`, `rtk`, `taskset`, `chrt` or `caffeinate` stops as it does without them. Every line the policy stopped before it still stops, except apt's simulation in the shapes `pkg-implicit-remove` knows whole, which now runs without a flag. [What the rules are for](docs/features/safety.md#what-the-rules-are-for) says what the rules stop and what they do not.
+- **Who can read the vault's key.** The vault is sealed on disk, and a program that runs as your own user, an AI agent's shell among them, can read its key on every platform. The docs say so, with what you can do ([Settings and files, Limits](docs/features/settings.md#limits)). `komando doctor` warns when `KOMANDO_VAULT_PASS` is in an AI agent's environment, and `VAULT_LOCKED`'s hint no longer tells anyone to export the passphrase in the shell that runs komando.
+- **Scripts and AI agents.** No command, flag, error code, exit code or JSON field is removed or renamed, and the output contract stays 3. A script that runs a destructive line through a program variable or behind one of those wrappers adds `--allow-dangerous` after a person agrees. `komando doctor` has two new checks, `security:vault_pass_agent` and `security:code_signature`. Update with `komando update`, then run `komando agent skill install` and `komando doctor` ([Update to v0.23.0](docs/features/install.md#update-to-v0230)).
+
 ### Changed
 
 - **The policy reads a command that starts with an expansion.** A command whose first word is an expansion is also read as the command after it, as the shell runs it when the expansion is empty; a program word with an expansion glued to it is read with and without the expansion; and a variable named for a program that takes a subcommand (`$GIT`, `$DOCKER`) is read as that program, so `$GIT rm --cached notes.txt` is git's `rm`. A program that comes whole from a variable or a command output, followed by the arguments of a destructive call (rm's recursive and forced options, `--no-preserve-root`, a disk), is stopped by the new rule `unknown-program`. The policy also reads the command after the wrappers the agent guard knows. Every reading the policy adds is judged beside the reading it had before, so a line it stopped before it still stops (apt's simulation, below, is the one exception). The approval window shows such a line as it was typed. [What the rules are for](docs/features/safety.md#what-the-rules-are-for) says what they stop and what they do not, and that a protected server asks before every command komando does not know only reads.
 - **The rule `pkg-implicit-remove` lets apt's simulation through.** `apt-get -s` and its other spellings (`--simulate`, `--dry-run`, `--just-print`, `--recon`, `--no-act`; for `apt` and `aptitude` too) only print what apt would do, so the rule lets such a line through when it is in a shape the rule knows whole: the simulate option, quiet and yes options, `-o Debug::NoLocking=1`, and verbs or package names, and the line names no apt config (`APT_CONFIG`, an `apt.conf` file). Any other word and the rule reads the line as it did before. komando's own facts read their pending updates this way.
-
-### Fixed
-
-- **`host ssh exec` on one Unix server no longer returns an empty output when the server is slow to write it.** A run in a session waited at most 3 seconds after it ended for its output to be written; on a busy server the output could still be on its way, and `exec` returned what was written by then, possibly nothing, with the run's exit code and no warning. Now, when the run left no process in its own process group, komando waits for the output up to 20 seconds more. When the output may still go on after the run ended (a process the run left holds it, in its group or in another one, or the server stays slow), `exec` and `--attach` say so in a warning (`meta.warnings` in JSON) and give `next_from`, and the audit record says `partial`. The session then stays until a read finds its output whole, so `--attach ID --offset N` reads the rest once the writer is done. On a server without `setsid` komando cannot tell, so it warns after 3 seconds and does not wait. `next_from` then also comes with exit 0. The cost: a run that leaves a process holding the output in another process group (`setsid server &`) returns after about 23 seconds instead of 3, with the warning; with a `--wait` shorter than that, `exec` exits 7 (`SESSION_WAIT_TIMEOUT`) and `--attach ID` gives the exit code.
 
 ### Security
 
@@ -5953,7 +5961,8 @@ First release.
 - Safety: dangerous-command filter, protected servers, dry run, server identity check, audit log
 - Readable text in a terminal, JSON for AI agents
 
-[Unreleased]: https://github.com/sgnd/komando/compare/v0.22.0...HEAD
+[Unreleased]: https://github.com/sgnd/komando/compare/v0.23.0...HEAD
+[0.23.0]: https://github.com/sgnd/komando/compare/v0.22.0...v0.23.0
 [0.22.0]: https://github.com/sgnd/komando/compare/v0.21.0...v0.22.0
 [0.21.0]: https://github.com/sgnd/komando/compare/v0.20.1...v0.21.0
 [0.20.1]: https://github.com/sgnd/komando/compare/v0.20.0...v0.20.1
