@@ -552,16 +552,32 @@ func printedBody(line, body string) string {
 // outputNames are the words outputText writes for the outputs of line
 // assigned to a variable (NAME=$(...)) that it cannot compute: the names a
 // printer prints. On the line read again with its outputs written in they
-// are words of their own, though the shell gives them to the variable.
+// are words of their own, though the shell gives them to the variable. A
+// name the line also writes outside its outputs is left out: there it may
+// be the program word itself, or a value that names it. A name is compared
+// as written, with the marks of the outputs in it, so an output that is
+// the program is never one.
 func outputNames(cl *call, line string, vars lineVars) []string {
+	outs := commandOutputs(line)
+	var b strings.Builder // the line without its command outputs
+	at := 0
+	for _, s := range outs {
+		b.WriteString(line[at:s.start])
+		at = s.end
+	}
+	outside := b.String() + line[at:]
 	var names []string
-	for _, s := range commandOutputs(line) {
+	for _, s := range outs {
 		if s.quoted || !assignBefore.MatchString(line[:s.start]) {
 			continue
 		}
 		body := applyEdits(s.body, outputEdits(cl, s.body, vars, 1))
 		if _, ok := outputValue(cl, body, true, vars); !ok {
-			names = append(names, strings.Fields(namedWords(printedBody(line, body)))...)
+			for _, w := range strings.Fields(namedWords(printedBody(line, body))) {
+				if !strings.Contains(outside, w) {
+					names = append(names, w)
+				}
+			}
 		}
 	}
 	return names

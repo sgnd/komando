@@ -383,7 +383,7 @@ func checkValuePrograms(cl *call, seg string, vars, child lineVars, home, cwd st
 	// program (runs[0] above), so it is not refused.
 	// The second reading, with the outputs written in, reads every program
 	// word but the names an assigned output prints there (outputNames).
-	plain = plain && !slices.Contains(vars[outputPassVar], unmarked([]string{prog})[0])
+	plain = plain && !slices.Contains(vars[outputPassVar], prog)
 	for _, r := range runs {
 		if plain && slices.ContainsFunc(r.bases, func(b string) bool { return b == anyProgram || patternWord(b, true) }) {
 			return cwd, plainFormDeny(fmt.Sprintf("the program comes from %s, a value it cannot read before the line runs", shownWord(prog)), writeProgramName)

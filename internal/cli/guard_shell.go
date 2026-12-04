@@ -529,7 +529,7 @@ func checkSimple(cl *call, rline, seg string, vars lineVars, home, cwd string, d
 		return cwd, d
 	}
 	prog, args := program(words)
-	if cmd && prog != "" && !slices.Contains(vars[outputPassVar], prog) {
+	if cmd && prog != "" && !slices.Contains(vars[outputPassVar], mprog) {
 		if d := checkProgramWord(prog, globs[len(words)-len(args)-1]); d.Deny {
 			return cwd, d
 		}
