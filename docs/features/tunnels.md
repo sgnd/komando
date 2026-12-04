@@ -53,7 +53,7 @@ komando host ssh tunnel start prod-db --port 15432     # choose the port yoursel
 Point the app at that address, with the database's user name and password.
 The password is in komando's vault: at your terminal, `komando credential password show
 prod-db-pass --reveal | pbcopy` copies it (macOS; `xclip` on Linux) without
-showing it. AI agents never get it; they use `komando database KIND query` instead.
+showing it. komando never gives it to an AI agent; an agent uses `komando database KIND query` instead.
 The tunnel runs in the background until you stop it with
 `komando host ssh tunnel stop`.
 

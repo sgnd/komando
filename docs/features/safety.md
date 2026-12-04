@@ -768,16 +768,18 @@ More limits:
 - The approval window and the approval code stop an agent that works
   through komando, or one held in a sandbox that keeps it away from your
   keychain and `~/.komando`. They do not stop a program that runs freely
-  as you. Such a program can read the vault key (from the keychain with
-  `security find-generic-password`, or from `store.key`), open the vault,
+  as you. Such a program can read the vault key (from the keychain or from
+  `store.key`), open the vault,
   and then compute approval codes and read every other secret and SSH key
   in it, so it does not need komando at all. On macOS the window asks for
   Touch ID, an Apple Watch or your login password instead of a code, so
   reading the vault does not get such a program past the window; it still
   gets every secret. A passphrase
   (`komando config vault passphrase`) keeps the key out of the keychain and off
-  the disk, so only someone who knows it can open the vault. The agent's
-  own sandbox is the outer boundary; give the agent one.
+  the disk. A program of your user can still read the passphrase from the
+  environment of a process that holds it
+  ([Settings and files](settings.md#limits)). The agent's own sandbox is
+  the outer boundary; give the agent one.
 - The dangerous-command filter catches common accidents; it is not a
   complete security boundary.
 - Masking is a best effort: a secret under an unusual name, or shorter
@@ -863,7 +865,7 @@ what an agent or a script gets.
 | `SQL_SAFE_SETTINGS_REQUIRED` | 6 | The ClickHouse user reads queries in another dialect, so komando cannot check them. | Use a user whose settings keep `dialect = 'clickhouse'`. |
 | `UNSAFE_BACKUP` | 6 | The backup file holds a client command, not SQL, that could run programs where the restore runs. | Remove that line if the dump is not trusted. |
 | `SENSITIVE_FILE` | 6 | An agent tried to copy a secret file here, or to have komando read one here. | Read it with `host ssh exec TARGET --read-only -- cat PATH` (values hidden); a person may allow `--reveal` for a project file. |
-| `REVEAL_NEEDS_TERMINAL` | 6 | Only a person can see secret values. | Ask the person to run the command in their own terminal. |
+| `REVEAL_NEEDS_TERMINAL` | 6 | komando shows secret values only to a person. | Ask the person to run the command in their own terminal. |
 | `REVEAL_NEEDS_PERSON` | 6 | An AI agent asked for `--reveal`, or its query names a column hidden from it (`mask_columns`). | Run it without `--dry-run`: komando asks the person in a window on their screen. |
 | `NEEDS_PERSON` | 6 | Only a person can do this: `credential password add` for an agent, `config vault keychain`, `config vault passphrase`, `doctor --accept-old-copy`, `doctor --reseal-meta`, `login aws`, setting up `config approval-code`, replacing a pinned host key with `host ssh trust --reset`. | Ask them to run it in their own terminal. A `--dry-run` still shows the plan. |
 | `STORE_OLD_COPY` | 6 | An older copy of `store.db` was put back. | No flag clears it. If you restored it on purpose, run `komando doctor --accept-old-copy` in your own terminal (see [Settings](settings.md#where-komando-keeps-its-data)). |
