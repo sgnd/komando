@@ -7,6 +7,14 @@ its highlights; the sections below them give the details. Versions follow
 
 ## [Unreleased]
 
+## [0.23.0] - 2026-12-04
+
+### Highlights
+
+- **The policy reads a command that starts with an expansion.** A destructive call whose program comes whole from a variable or a command output (`$RM -rf /srv/data`) stops on the new rule `unknown-program`, and a destructive line behind `busybox`, `toybox`, `rtk`, `taskset`, `chrt` or `caffeinate` stops as it does without them. Every line the policy stopped before it still stops, except apt's simulation in the shapes `pkg-implicit-remove` knows whole, which now runs without a flag. [What the rules are for](docs/features/safety.md#what-the-rules-are-for) says what the rules stop and what they do not.
+- **Who can read the vault's key.** The vault is sealed on disk, and a program that runs as your own user, an AI agent's shell among them, can read its key on every platform. The docs say so, with what you can do ([Settings and files, Limits](docs/features/settings.md#limits)). `komando doctor` warns when `KOMANDO_VAULT_PASS` is in an AI agent's environment, and `VAULT_LOCKED`'s hint no longer tells anyone to export the passphrase in the shell that runs komando.
+- **Scripts and AI agents.** No command, flag, error code, exit code or JSON field is removed or renamed, and the output contract stays 3. A script that runs a destructive line through a program variable or behind one of those wrappers adds `--allow-dangerous` after a person agrees. `komando doctor` has two new checks, `security:vault_pass_agent` and `security:code_signature`. Update with `komando update`, then run `komando agent skill install` and `komando doctor` ([Update to v0.23.0](docs/features/install.md#update-to-v0230)).
+
 ### Changed
 
 - **The policy reads a command that starts with an expansion.** A command whose first word is an expansion is also read as the command after it, as the shell runs it when the expansion is empty; a program word with an expansion glued to it is read with and without the expansion; and a variable named for a program that takes a subcommand (`$GIT`, `$DOCKER`) is read as that program, so `$GIT rm --cached notes.txt` is git's `rm`. A program that comes whole from a variable or a command output, followed by the arguments of a destructive call (rm's recursive and forced options, `--no-preserve-root`, a disk), is stopped by the new rule `unknown-program`. The policy also reads the command after the wrappers the agent guard knows. Every reading the policy adds is judged beside the reading it had before, so a line it stopped before it still stops (apt's simulation, below, is the one exception). The approval window shows such a line as it was typed. [What the rules are for](docs/features/safety.md#what-the-rules-are-for) says what they stop and what they do not, and that a protected server asks before every command komando does not know only reads.
@@ -5949,7 +5957,8 @@ First release.
 - Safety: dangerous-command filter, protected servers, dry run, server identity check, audit log
 - Readable text in a terminal, JSON for AI agents
 
-[Unreleased]: https://github.com/sgnd/komando/compare/v0.22.0...HEAD
+[Unreleased]: https://github.com/sgnd/komando/compare/v0.23.0...HEAD
+[0.23.0]: https://github.com/sgnd/komando/compare/v0.22.0...v0.23.0
 [0.22.0]: https://github.com/sgnd/komando/compare/v0.21.0...v0.22.0
 [0.21.0]: https://github.com/sgnd/komando/compare/v0.20.1...v0.21.0
 [0.20.1]: https://github.com/sgnd/komando/compare/v0.20.0...v0.20.1
