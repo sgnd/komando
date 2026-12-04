@@ -701,13 +701,17 @@ func notCommandSpans(line string) [][2]int {
 	return spans
 }
 
-// startsCommand says whether the k-th cut of shellCuts (ends, starts)
-// starts a command, so its first word is a program word: not the text after
-// a closing ) or backquote (the rest of the word or line it closes in),
-// nor a cut in a span of notCommandSpans, unless it opens a command output
-// there. With ends nil (a quote left open) only the spans count.
-func startsCommand(ends []byte, starts []int, k int, spans [][2]int) bool {
-	if ends != nil && k > 0 {
+// startsCommand says whether the k-th cut of shellCuts (ends, starts) of
+// line starts a command, so its first word is a program word: not the text
+// after a closing ) or backquote (the rest of the word or line it closes
+// in), nor a cut in a span of notCommandSpans, unless it opens a command
+// output there. With ends nil, shellCuts read a quote as left open and cut
+// at every operator and quote: there a cut after a ), a quote or a closing
+// backquote starts none.
+func startsCommand(line string, ends []byte, starts []int, k int, spans [][2]int) bool {
+	switch {
+	case k == 0:
+	case ends != nil:
 		switch ends[k-1] {
 		case ')':
 			return false
@@ -715,6 +719,13 @@ func startsCommand(ends []byte, starts []int, k int, spans [][2]int) bool {
 			return strings.Count(string(ends[:k]), "`")%2 == 1 // an opening one
 		case '$':
 			return true // the command of a $( )
+		}
+	default:
+		switch line[starts[k]-1] {
+		case ')', '"', '\'':
+			return false
+		case '`':
+			return strings.Count(line[:starts[k]], "`")%2 == 1
 		}
 	}
 	for _, s := range spans {
@@ -729,7 +740,7 @@ func startsCommand(ends []byte, starts []int, k int, spans [][2]int) bool {
 // line's spans of notCommandSpans read once.
 func commandStarts(line string, ends []byte, starts []int) func(k int) bool {
 	spans := notCommandSpans(line)
-	return func(k int) bool { return startsCommand(ends, starts, k, spans) }
+	return func(k int) bool { return startsCommand(line, ends, starts, k, spans) }
 }
 
 // plainSegment refuses seg, a cut of the line raw with words mwords, when
