@@ -55,7 +55,10 @@ func (f Follow) Run(ctx context.Context, read Reader) (Followed, error) {
 			return Followed{NextFrom: from}, fmt.Errorf("%s: %w", f.Host, err)
 		}
 		end := st.Ended() && from+int64(len(data)) >= st.Size
-		text, used := f.Lines.Read(data, end)
+		// a partial log may still grow: its last line, or a key left open, is
+		// held back like a running one, so the offset to read on from stays at
+		// a line start and no secret is cut in two
+		text, used := f.Lines.Read(data, end && !st.Partial)
 		f.Show(text)
 		from += int64(used)
 		res := Followed{Status: st, NextFrom: from - int64(f.Lines.Open())}

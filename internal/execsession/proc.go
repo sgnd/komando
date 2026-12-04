@@ -42,6 +42,16 @@ const TreeScript = `ks_tree() { { ps -A -o pid= -o ppid= 2>/dev/null || ps -o pi
 	`awk -v r="$1" '$1 ~ /^[0-9]+$/ && $2 ~ /^[0-9]+$/ { c[$2] = c[$2] " " $1 } ` +
 	`END { s = r; while (s != "") { n = split(s, a, " "); s = ""; for (i = 1; i <= n; i++) if (a[i] in c) { s = s c[a[i]]; o = o c[a[i]]; delete c[a[i]] } } print o }'; }`
 
+// AloneScript defines ks_alone, which succeeds when the calling shell
+// leads its own process group and every other process of that group is
+// below it, from one ps listing: no process the run left elsewhere (a
+// background child whose parent ended) can still hold the run's output.
+// A ps that gives no group, or none at all, says no.
+const AloneScript = `ks_alone() { { ps -A -o pid= -o ppid= -o pgid= 2>/dev/null || ps -o pid,ppid,pgid 2>/dev/null; } | ` +
+	`awk -v r="$$" '$1 ~ /^[0-9]+$/ && $2 ~ /^[0-9]+$/ && $3 ~ /^[0-9]+$/ { p[$1] = $2; g[$1] = $3 } ` +
+	`END { if (g[r] != r) exit 1; for (x in g) { if (x == r || g[x] != r) continue; y = x; n = 0; ` +
+	`while (y != r && (y in p) && n < 4096) { y = p[y]; n++ } if (y != r) exit 1 } exit 0 }'; }`
+
 var errFacts = errors.New("the server did not give the process's pid, group and start")
 
 // ParseFacts reads ks_facts's lines for session id. Only the lines between

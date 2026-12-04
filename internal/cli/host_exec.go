@@ -26,7 +26,7 @@ type execHostResult struct {
 	// Session: the run's session ID, null when it ran without one; absent
 	// when sessions are off or not for this run
 	Session  json.RawMessage `json:"session,omitempty"`
-	NextFrom *int64          `json:"next_from,omitempty"` // a running session: where --attach reads on
+	NextFrom *int64          `json:"next_from,omitempty"` // where --attach reads on: a session that runs, or one whose output may still grow
 	OK       bool            `json:"ok"`
 	*sshx.RunResult
 	Error *out.Error `json:"error,omitempty"`
@@ -151,7 +151,8 @@ read-only command before running it again.
 On one Linux or Unix server (no --pty) the command runs in a session on the
 server, so it survives a drop: exec prints the session ID first (the first
 JSON line), waits --wait for the end and returns the output and the exit
-code, or exit 7 with next_from when the run goes on. Read the rest with
+code, or exit 7 with next_from when the run goes on, and next_from with a
+warning when the run ended but its output may still grow. Read the rest with
 ` + "`komando host ssh exec TARGET --attach ID`" + `, stop it with ` + "`--attach ID --stop`" + `, and
 delete a finished one with ` + "`--attach ID --remove`" + `.
 

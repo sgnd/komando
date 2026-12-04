@@ -19,13 +19,71 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
+# internal/cli is the largest test package. Every job that runs it in parts
+# splits it with this one pattern: part 1 runs the tests it matches (-run),
+# part 2 skips exactly those (-skip), so every test, example and fuzz seed
+# runs once. The unit-cli job (Linux) and the Windows job both read it.
+env:
+  CLI_FIRST_PART: '^Test[A-Q]'
+
 jobs:
+  # internal/cli on Linux, in two parts that run side by side, each with its
+  # own job limit and its own Go timeout: alone with the rest of the unit
+  # tests it took 629 to 984 s of one 25-minute job, and on a slow runner
+  # the job was cancelled at its limit with no test named (C1168). Each part
+  # writes a cover profile; the "Lint and unit tests" job merges them and
+  # reads internal/cli's coverage floor (test/coverage.sh gate-cli).
+  # -timeout 15m is Go's own, from the start of the tests: a hang ends in a
+  # stack dump 15 minutes in, well before the 25-minute job limit.
+  unit-cli:
+    name: Unit tests, internal/cli, part ${{ matrix.part }} of 2
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false # one red part hides no other
+      matrix:
+        include:
+          - part: 1
+            select: -run
+          - part: 2
+            select: -skip
+    # the generated PowerShell scripts are parsed with pwsh, which the
+    # runner ships: a missing pwsh fails the tests instead of skipping them
+    env:
+      KOMANDO_REQUIRE_PWSH: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-tags: true # TestLastFormat2ReleaseIsNewestV017Tag reads the tag list
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: go.mod
+      - name: Unit tests of this part, with a cover profile
+        env:
+          SELECT: ${{ matrix.select }}
+          PROFILE: cover-cli-${{ matrix.part }}.out
+        run: go test -count=1 -timeout 15m -covermode=set -coverprofile="$PROFILE" "$SELECT" "$CLI_FIRST_PART" ./internal/cli
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: cover-cli-${{ matrix.part }}
+          path: cover-cli-${{ matrix.part }}.out
+          if-no-files-found: error
+          retention-days: 1
+
   # Formatting, go vet, staticcheck, unit tests (the sync library in sync/
   # too), and a build.
   test:
     name: Lint and unit tests
     runs-on: ubuntu-latest
     timeout-minutes: 25
+    # The unit tests of internal/cli ran in the unit-cli job; this job reads
+    # their result and their cover profiles, so this check (the one the
+    # "Protect main" ruleset requires) still holds every test. `if` keeps the
+    # job from being skipped when a part failed, because a skipped required
+    # check counts as passed: the last step fails it then.
+    needs: unit-cli
+    if: ${{ !cancelled() }}
     # the generated PowerShell scripts are parsed with pwsh, which the
     # runner ships: a missing pwsh fails the tests instead of skipping them
     env:
@@ -49,7 +107,17 @@ jobs:
       # the move to format 3 killed at each of its steps (internal/store/migrate3_hook.go),
       # which only a build with the migratehook tag has (Audit E1 M3)
       - run: go test -timeout 20m -tags migratehook -run '^(TestMigrate3CrashAtEachStep|TestMigrate3KilledBeforeCommit)$' ./internal/store/
-      - run: make cover # unit tests + coverage floors
+      - run: make cover-rest # unit tests of every package but internal/cli + their coverage floors
+      # internal/cli's coverage floor, from the cover profiles of the two
+      # parts of the unit-cli job (test/coverage.sh merges them)
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: ${{ needs.unit-cli.result == 'success' }}
+        with:
+          pattern: cover-cli-*
+          merge-multiple: true
+          path: cover-cli
+      - if: ${{ needs.unit-cli.result == 'success' }}
+        run: make cover-cli PROFILES="cover-cli/cover-cli-1.out cover-cli/cover-cli-2.out"
       - run: make test-sync # the sync library in sync/: its own go.mod, so make cover skips it
       - run: make build
       # the store moves to format 3 only from `komando doctor` answered y: the
@@ -63,6 +131,14 @@ jobs:
           curl --proto '=https' --tlsv1.2 -fsSL --retry 2 "https://raw.githubusercontent.com/sgnd/komando/$old/install.sh" |
             KOMANDO_VERSION="$old" KOMANDO_INSTALL_DIR="$RUNNER_TEMP/old" sh
       - run: test/e2e/store_move.sh bin/komando "$RUNNER_TEMP/old/komando"
+      # a part of internal/cli that failed or did not run fails this check
+      - name: Every part of internal/cli passed
+        if: ${{ !cancelled() && needs.unit-cli.result != 'success' }}
+        env:
+          RESULT: ${{ needs.unit-cli.result }}
+        run: |
+          echo "::error::the unit-cli job ended $RESULT: its jobs name the failing test"
+          exit 1
 
   # The move to format 3 on a Mac, with the vault key and the store's change
   # count in a keychain (test/e2e/store_move.sh with STORE_MOVE_KEYCHAIN): a
@@ -269,10 +345,36 @@ jobs:
       # save costs 1100 to 2000 seconds after internal/cli passes (go.exe
       # alone, no child process, nothing printed). The cache never hits here
       # (no "(cached)" line in the logs of 20 runs). Every test still runs.
-      - run: go test -count=1 -v -timeout 20m ./...
+      # internal/cli runs in two parts, each under the same 20-minute limit:
+      # alone it took 950 to 1200 s of one 20-minute run here (C1165). The
+      # second part skips exactly what the first runs, so every test,
+      # example and fuzz seed of it still runs once. Each part runs also
+      # after an earlier one failed, so one red part hides no other.
+      - name: Tests, every package but internal/cli
+        if: ${{ !cancelled() }}
         env:
           KOMANDO_KEYCHAIN: "off"
           KOMANDO_REQUIRE_PWSH: "1"
+        run: |
+          $pkgs = @(go list ./... | Where-Object { $_ -ne 'github.com/sgnd/komando/internal/cli' })
+          if ($LASTEXITCODE -ne 0 -or $pkgs.Count -eq 0) {
+            Write-Host '::error::go list gave no packages'
+            exit 1
+          }
+          go test -count=1 -v -timeout 20m $pkgs
+          exit $LASTEXITCODE
+      - name: Tests, internal/cli, Test[A-Q]
+        if: ${{ !cancelled() }}
+        env:
+          KOMANDO_KEYCHAIN: "off"
+          KOMANDO_REQUIRE_PWSH: "1"
+        run: go test -count=1 -v -timeout 20m -run $env:CLI_FIRST_PART ./internal/cli
+      - name: Tests, internal/cli, the rest
+        if: ${{ !cancelled() }}
+        env:
+          KOMANDO_KEYCHAIN: "off"
+          KOMANDO_REQUIRE_PWSH: "1"
+        run: go test -count=1 -v -timeout 20m -skip $env:CLI_FIRST_PART ./internal/cli
       # Tests are over (or killed): stop the watchdog and show what it saw.
       - name: Stop watchdog
         if: always()

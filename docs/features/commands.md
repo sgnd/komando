@@ -287,6 +287,18 @@ Good to know:
   named.
 - A session that ended and was read to its end is removed by the one who
   started it; the others are swept after 7 days.
+- When the run left no process in its own process group, `exec` waits up
+  to 20 seconds more for a server that is slow to write the output. When a
+  run ends while its output may still be written (a process it started in
+  the background still holds the output, or the server stays slow), `exec`
+  says so in a warning (`meta.warnings` in JSON, with `next_from`): the
+  output shown may be incomplete. The session then stays until a read finds
+  the output whole, and `--attach ID --offset N` reads the rest once the
+  writer is done; `next_from` then comes with exit 0 too. On a server
+  without `setsid` komando cannot tell and warns after 3 seconds. A process
+  that holds the output in another process group (`setsid server &`) costs
+  about 23 seconds before `exec` returns; with a `--wait` shorter than that,
+  `exec` exits 7 and `--attach ID` gives the exit code.
 - `--stop` and `--remove` are changes: a protected server asks first, and a
   read-only key may not use them, nor `--read-only` (`USAGE`). `--stop` works only from the computer that
   started the run (`SESSION_RECORD_MISSING` elsewhere); a run started with

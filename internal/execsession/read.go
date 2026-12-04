@@ -17,11 +17,12 @@ type Status struct {
 	Killed    string // what stopped it: "TERM stop", "KILL stop", "TERM timeout"
 	Truncated int64  // bytes dropped past the log cap
 	Lost      bool   // the run's process died without writing exit or a KILL stop mark (a reboot, an OOM kill)
+	Partial   bool   // exit was written while out.log could still grow: a process the run left holds the output, or the capper outlasted its wait
 	ended     bool
 }
 
 // Ended says that the run is over: its exit code is written, or it was
-// stopped with KILL, or found lost. Size is then final.
+// stopped with KILL, or found lost. Size is then final, unless Partial.
 func (s Status) Ended() bool { return s.ended }
 
 // killStopMark is the killed mark of a KILL stop, the one mark that ends a
@@ -33,8 +34,8 @@ const killStopMark = "KILL stop"
 // its files are the login user's and not links (exit ExitUnsafe; a
 // missing one exits ExitGone), prints the status between markers that
 // carry the ID and then at most ReadMax bytes of out.log. The exit file is
-// read before the size: the wrapper writes it only after the log is
-// complete. It deletes nothing.
+// read before the partial mark and the size: the wrapper writes it only
+// after the log is complete, or after the partial mark. It deletes nothing.
 func ReadScript(id string, from int64) (string, error) {
 	if err := CheckID(id); err != nil {
 		return "", err
@@ -45,9 +46,10 @@ func ReadScript(id string, from int64) (string, error) {
 	return `r="$HOME/.komando"; s="$r/sessions"; d="$s/` + id + `"; ` +
 		`ks_own() { if [ -L "$1" ]; then exit 90; fi; [ -e "$1" ] || exit 95; { [ -d "$1" ] && [ -O "$1" ]; } || exit 90; }; ` +
 		`ks_own "$r"; ks_own "$s"; ks_own "$d"; ` +
-		`for f in out.log exit killed truncated lost; do [ ! -L "$d/$f" ] || exit 90; done; [ -f "$d/out.log" ] || exit 95; ` +
+		`for f in out.log exit partial killed truncated lost; do [ ! -L "$d/$f" ] || exit 90; done; [ -f "$d/out.log" ] || exit 95; ` +
 		`echo "read-begin ` + id + `"; ` +
 		`[ ! -f "$d/exit" ] || echo "exit $(head -c 16 "$d/exit" | tr -d '\r\n')"; ` +
+		`[ ! -f "$d/partial" ] || echo "partial"; ` +
 		`[ ! -f "$d/killed" ] || echo "killed $(head -c 64 "$d/killed" | tr -d '\r\n')"; ` +
 		`[ ! -f "$d/lost" ] || echo "lost"; ` +
 		`[ ! -f "$d/truncated" ] || echo "truncated $(head -c 24 "$d/truncated" | tr -d '\r\n')"; ` +
@@ -93,6 +95,11 @@ func ParseRead(s, id string) (Status, []byte, error) {
 		case "lost":
 			st.Lost, st.ended = v == "", true
 			if !st.Lost {
+				err = errRead
+			}
+		case "partial":
+			st.Partial = v == ""
+			if !st.Partial {
 				err = errRead
 			}
 		case "truncated":

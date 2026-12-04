@@ -114,7 +114,8 @@ type sessionRun struct {
 	st       *store.State  // for the audit entry of the start
 	rec      out.StoredRun // the record of the command (the start's audit, the records on the server and here)
 	id       string        // empty: no session (none could be made, or the start failed)
-	nextFrom *int64        // where an --attach reads on, while the run goes on
+	nextFrom *int64        // where an --attach reads on, while the run goes on or its output may still grow
+	partial  bool          // the run ended while its output was still being written
 }
 
 // sessionFor is exec's session for this run, or nil: the run is a plain
@@ -130,6 +131,9 @@ func sessionFor(st *store.State, name string, hosts []*store.Host, o execOpts, r
 func (s *sessionRun) note(rec map[string]any) map[string]any {
 	if s != nil && s.id != "" {
 		rec["session"] = s.id
+		if s.partial {
+			rec["partial"] = true
+		}
 	}
 	return rec
 }
@@ -270,8 +274,22 @@ func (s *sessionRun) follow(cl *call, ctx context.Context, c *sshx.Client, from 
 	if note := st.TruncatedNote(); note != "" {
 		cl.out.Warn(c.Host.Name + ": " + note)
 	}
+	if st.Partial {
+		// the output may go on after the exit: the folder stays, so the rest
+		// can be read; next_from says where, and the audit record says so
+		s.partial, s.nextFrom = true, &done.NextFrom
+		cl.out.Warn(partialNote(c.Host.Name, s.id, done.NextFrom))
+		return res, nil
+	}
 	s.removeOwn(cl, ctx, c)
 	return res, nil
+}
+
+// partialNote says that a run ended while its output was still being
+// written: what was shown may not be all of it.
+func partialNote(host, id string, next int64) string {
+	return host + ": session " + id + " ended while its output was still being written (a process it left holds the output, or the server was slow): " +
+		"the output shown may be incomplete; `komando host ssh exec " + host + " --attach " + id + " --offset " + strconv.FormatInt(next, 10) + "` reads the rest"
 }
 
 // removeOwn removes a session read to its end, folder and record, when
@@ -350,6 +368,7 @@ func attachSessions(cl *call, ctx context.Context, target string, so sessionOpts
 	}
 	hosts := []*store.Host{h}
 	deadline := time.Now().Add(so.wait)
+	partial := false // one server, its sessions read in turn
 	res := fanout(cl, ctx, st, hosts, func(ctx context.Context, c *sshx.Client) (any, error) {
 		var rs []execHostResult
 		for _, id := range so.attach {
@@ -357,6 +376,7 @@ func attachSessions(cl *call, ctx context.Context, target string, so sessionOpts
 			rr, err := s.follow(cl, ctx, c, so.offset, max(0, time.Until(deadline)), sshx.RunRequest{MaxOutput: maxOutput(cl, st)})
 			hr := execHostResult{Host: c.Host.Name, RunResult: rr, Error: errOrNil(err)}
 			s.fill(&hr)
+			partial = partial || s.partial
 			hr.OK = err == nil && rr.ExitCode == 0 && !rr.TimedOut
 			rs = append(rs, hr)
 		}
@@ -386,7 +406,11 @@ func attachSessions(cl *call, ctx context.Context, target string, so sessionOpts
 		data.Summary.FailedHosts = append(data.Summary.FailedHosts, hr.Host)
 	}
 	data.Summary.Total = len(data.Results)
-	audit(cl, st, "exec", hostNames(hosts), shown, data.Summary.Failed == 0, map[string]any{"attach": so.attach, "exit_codes": exitCodes(data.Results)})
+	rec := map[string]any{"attach": so.attach, "exit_codes": exitCodes(data.Results)}
+	if partial {
+		rec["partial"] = true
+	}
+	audit(cl, st, "exec", hostNames(hosts), shown, data.Summary.Failed == 0, rec)
 	return finishFleet(cl, "exec", data, data.Summary, worst, fails)
 }
 

@@ -25,7 +25,9 @@ leftovers() { $K host ssh exec direct --read-only -o text -- 'ls -a /tmp /tmp/e2
 
 check "Ctrl-C stops an upload" 1 "$(sigint $K copy "$F/big.bin" direct:/tmp/e2efiles-big.bin -o text)"
 check "Ctrl-C upload says CANCELLED" True "$(grep -q CANCELLED "$F/out" && echo True || echo False)"
-check "Ctrl-C upload leaves no file" 1 "$($K host ssh exec direct --read-only -o text -- 'test -e /tmp/e2efiles-big.bin; echo $?')"
+o=$($K host ssh exec direct --read-only -o text -- 'test -e /tmp/e2efiles-big.bin; echo $?' 2>"$F/err"); e=$?
+check "Ctrl-C upload leaves no file" 1 "$o"
+[ "$o" = 1 ] || echo "    exec exit $e, stderr: $(head -c 600 "$F/err")"
 mkdir -p "$F/dir"; cp "$F/big.bin" "$F/dir/"
 check "Ctrl-C stops a folder upload" 1 "$(sigint $K copy "$F/dir" direct:/tmp/e2efiles-dir -r -o text)"
 check "Ctrl-C stops a sync" 1 "$(sigint $K copy "$F/dir" direct:/tmp/e2efiles-sync --sync -o text)"

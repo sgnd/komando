@@ -18,6 +18,18 @@ its highlights; the sections below them give the details. Versions follow
 - **The agent guard reads a variable that holds a command's output.** The words a command such as `echo` or `printf` prints are read where the variable is used: a protected file named there is refused, and a variable's words reach the program they are given to, so a shell's `-c` line held in a variable is read.
 - **A hook input the agent guard cannot read is refused.** A read error, text that is not JSON, or JSON of another shape than the harness sends let the call through before.
 
+## [0.23.1] - 2026-12-04
+
+### Highlights
+
+- **`host ssh exec` no longer takes a session's output as whole while it is still being written.** Since v0.18.0, `host ssh exec` on one Linux or Unix server (without `--pty`, also with `--script` or `--read-only`) and `--attach` could return an empty or short output, with the run's exit code and no warning, when the server was slow to write the output or a process the run started in the background still held it. Now komando waits up to 20 seconds more for a slow server, and when the output may still grow it says so: a warning on stderr and in `meta.warnings` that gives the `--attach ID --offset N` line to read the rest, `next_from` in the result, and `partial` in the audit record.
+- **Output that v0.18.0 to v0.23.0 returned cannot be checked afterwards.** Those versions kept no mark of an output cut short, and a session was removed with its output once the one who started it had read it to its end. Where such an output mattered (a check, a listing, anything a script or an AI agent acted on), run the command again.
+- **Scripts and AI agents.** No command, flag, error code, exit code or JSON field is removed or renamed, and the output contract stays 3. New: the field `partial` in the audit log, on a run whose output may still grow. `next_from` now also comes with exit 0, beside the warning: read the exit code first. A run that leaves a process holding the output in another process group (`setsid server &`) returns after about 23 seconds instead of 3. Update with `komando update`, then run `komando agent skill install` and `komando doctor` ([Update to v0.23.1](docs/features/install.md#update-to-v0231)).
+
+### Fixed
+
+- **`host ssh exec` on one Unix server no longer returns an empty output when the server is slow to write it.** A run in a session waited at most 3 seconds after it ended for its output to be written; on a busy server the output could still be on its way, and `exec` returned what was written by then, possibly nothing, with the run's exit code and no warning. Now, when the run left no process in its own process group, komando waits for the output up to 20 seconds more. When the output may still go on after the run ended (a process the run left holds it, in its group or in another one, or the server stays slow), `exec` and `--attach` say so in a warning (`meta.warnings` in JSON) and give `next_from`, and the audit record says `partial`. The session then stays until a read finds its output whole, so `--attach ID --offset N` reads the rest once the writer is done. On a server without `setsid` komando cannot tell, so it warns after 3 seconds and does not wait. `next_from` then also comes with exit 0. The cost: a run that leaves a process holding the output in another process group (`setsid server &`) returns after about 23 seconds instead of 3, with the warning; with a `--wait` shorter than that, `exec` exits 7 (`SESSION_WAIT_TIMEOUT`) and `--attach ID` gives the exit code.
+
 ## [0.23.0] - 2026-12-04
 
 ### Highlights
@@ -5968,7 +5980,8 @@ First release.
 - Safety: dangerous-command filter, protected servers, dry run, server identity check, audit log
 - Readable text in a terminal, JSON for AI agents
 
-[Unreleased]: https://github.com/sgnd/komando/compare/v0.23.0...HEAD
+[Unreleased]: https://github.com/sgnd/komando/compare/v0.23.1...HEAD
+[0.23.1]: https://github.com/sgnd/komando/compare/v0.23.0...v0.23.1
 [0.23.0]: https://github.com/sgnd/komando/compare/v0.22.0...v0.23.0
 [0.22.0]: https://github.com/sgnd/komando/compare/v0.21.0...v0.22.0
 [0.21.0]: https://github.com/sgnd/komando/compare/v0.20.1...v0.21.0
