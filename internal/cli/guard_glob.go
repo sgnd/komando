@@ -603,10 +603,20 @@ func scanCommands(line string) commandScan {
 	}
 	stack := []frame{{}}
 	var q byte
-	word := ""
+	// The word so far: its length, and its first bytes, enough to tell
+	// case, in and esac. A word is never copied whole, so a long word
+	// costs its length once.
+	var head []byte
+	n := 0
+	add := func(c byte) {
+		if n < len("esac")+1 {
+			head = append(head, c)
+		}
+		n++
+	}
 	end := func() { // a word ends: case, in and esac move the case state
 		f := &stack[len(stack)-1]
-		switch {
+		switch word := string(head); {
 		case word == "case":
 			f.cases = 1
 		case word == "in" && f.cases == 1:
@@ -614,7 +624,7 @@ func scanCommands(line string) commandScan {
 		case word == "esac":
 			f.cases = 0
 		}
-		word = ""
+		head, n = head[:0], 0
 	}
 	for i := 0; i < len(line); i++ {
 		c := line[i]
@@ -630,10 +640,11 @@ func scanCommands(line string) commandScan {
 			}
 		case c == '\\':
 			i++
-			word += "\\"
+			add('\\')
 		case c == '$' && i+1 < len(line) && line[i+1] == '(':
 			stack = append(stack, frame{output: true, q: q})
-			q, word = 0, ""
+			q = 0
+			head, n = head[:0], 0
 			i++
 		case c == '`':
 			if f.tick && q == 0 {
@@ -642,7 +653,8 @@ func scanCommands(line string) commandScan {
 			} else {
 				sc.ticks[i] = true
 				stack = append(stack, frame{tick: true, q: q})
-				q, word = 0, ""
+				q = 0
+				head, n = head[:0], 0
 			}
 		case q == '"':
 			if c == '"' {
@@ -650,8 +662,8 @@ func scanCommands(line string) commandScan {
 			}
 		case c == '\'' || c == '"':
 			q = c
-			word += "q"
-		case c == '#' && word == "":
+			add('q')
+		case c == '#' && n == 0:
 			for i+1 < len(line) && line[i+1] != '\n' {
 				i++ // a comment
 			}
@@ -679,7 +691,7 @@ func scanCommands(line string) commandScan {
 		case strings.IndexByte(" \t\n;&|<>", c) >= 0:
 			end()
 		default:
-			word += string(c)
+			add(c)
 		}
 	}
 	end()
