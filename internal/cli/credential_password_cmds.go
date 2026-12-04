@@ -123,8 +123,9 @@ func secretSetExists(name string) error {
 // agent mask line keys on its ID, secret.show.
 const secretShowLong = `Says whether the secret exists and what uses it, without its value. A person
 at a terminal can add --reveal to print it; from a program without a terminal
-(the Komando Mac app), komando first asks the person in its own window. AI
-agents never get the value (they reference it as credential:NAME instead). A warning says when the value
+(the Komando Mac app), komando first asks the person in its own window.
+komando never shows an AI agent the value (it references it as
+credential:NAME instead). A warning says when the value
 starts or ends with a space, tab or line break, a common cause of a failing
 login; set it again with ` + "`komando credential password add NAME`" + ` if that is not part of it.`
 
@@ -147,7 +148,7 @@ func secretGetCmd() *cobra.Command {
 			}
 			via := ""
 			if cl.reveal() {
-				// agents never see passwords (credential_reveal.go); a person at a terminal can
+				// komando never shows a password to an agent (credential_reveal.go); a person at a terminal can
 				// still pipe the value, e.g. into pbcopy, and the Mac app asks in
 				// komando's window
 				if via, err = revealGate(cl, "secret.show", "secret", args[0], "credential:"+args[0]); err != nil {

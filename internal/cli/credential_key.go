@@ -536,8 +536,8 @@ add --reveal to print the private key of a key komando made (it is kept in
 komando's sealed store, with no file), for example to keep a copy in a
 password manager; from a program without a terminal (the Komando Mac app),
 komando first asks the person in its own window. A key added with ` + "`credential key add`" + `
-is a file you have already: --reveal names its path. AI agents never get a
-private key.`
+is a file you have already: --reveal names its path. komando never gives an
+AI agent a private key.`
 
 func keyShowCmd() *cobra.Command {
 	return &cobra.Command{

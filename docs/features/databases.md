@@ -83,8 +83,8 @@ cloud login, or none). A login-ask conn asks as a
 [login-ask server](servers.md#type-the-password-each-time---login-ask)
 does: at your terminal (hidden), in an app's window, or, for an AI agent's
 command, in komando's own window, which names the conn, its user,
-address, the way there (`--via`) and the command; the agent never sees
-the password. A cancel stops the command with `DECLINED`, and the window
+address, the way there (`--via`) and the command; komando never shows the
+password to the agent. A cancel stops the command with `DECLINED`, and the window
 stays shut for that conn for a minute. A script, or an agent with no
 screen, gets `NEEDS_PERSON`. Only you set where the password goes: an AI
 agent that adds a login-ask conn, changes its URL (its user too) or `--via`, turns one

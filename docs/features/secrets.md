@@ -197,8 +197,8 @@ komando credential key show deploy --reveal > deploy.key     # the private key o
   approval-code` on, the window also asks for the 6-digit code. A Linux or BSD desktop gets
   that window only with the approval code, and with no screen it stops
   with `REVEAL_NEEDS_TERMINAL`: run it in a terminal.
-- **An AI agent never gets a value or a private key**, not even with your
-  yes: komando refuses with `REVEAL_NEEDS_TERMINAL` and opens no window. The
+- **komando never shows an AI agent a value or a private key**, not even
+  with your yes: komando refuses with `REVEAL_NEEDS_TERMINAL` and opens no window. The
   agent uses `credential:NAME` in a command instead. A key through `ssh-gate`
   (the iPhone and iPad app) is refused too.
 - A dry run shows no value and asks nobody.
@@ -235,7 +235,12 @@ komando credential password remove old-pass other-old-pass                      
 Secrets are sealed with AES-256-GCM in `~/.komando/store.db`. The key that
 opens them is in the OS keychain (macOS keychain, Linux Secret Service,
 Windows Credential Manager), or in `~/.komando/store.key` where there is no
-keychain, or comes from a passphrase in `KOMANDO_VAULT_PASS`.
+keychain, or comes from a passphrase in `KOMANDO_VAULT_PASS`. The keychain and
+the passphrase keep the vault from a copy of `~/.komando` (`store.key`
+travels with it). None of them keeps it from a program that runs as your
+user, an AI agent's shell included: see
+[Settings and files](settings.md#limits) for who can read the key and what
+you can do.
 
 ```bash
 komando doctor                       # which of the three is in use, and any warning
@@ -256,8 +261,9 @@ An AI agent's `KOMANDO_KEYCHAIN=off` still lets komando read and raise the
 change count: an agent cannot switch off the old-copy check that way. Nor
 can an agent point komando at another keychain: its `KOMANDO_KEYCHAIN`
 path (a keychain file on a Mac) is not used, so its calls keep the key and
-the count in the login keychain. A store whose key is in your own keychain
-file is opened only by your commands.
+the count in the login keychain. komando opens a store whose key is in your
+own keychain file only for your commands, never for an agent's; other
+programs of yours can still read that file's items while it is unlocked.
 
 These commands change where the key is, so only a person at a terminal runs
 them (`NEEDS_PERSON` for an AI agent or a script); `--dry-run` previews them
@@ -303,8 +309,9 @@ from its own context (then the key is in the transcript) or from a file
 - A vault whose key is in the keychain opens only where that keychain is
   unlocked. A copied folder opens its secrets only with a passphrase (see
   [Move to another computer](import.md#copy-the-folder-everything-with-passwords)).
-- Anything that runs as your own user can reach the key; see
-  [Settings and files](settings.md#limits).
+- A program that runs as your own user, an AI agent's shell included, can
+  read the key on every platform; see [Settings and files](settings.md#limits)
+  for who can read it, and what you can do.
 
 ## Troubleshooting
 
@@ -316,7 +323,7 @@ from its own context (then the key is in the transcript) or from a file
 | `SECRET_EXISTS` (exit 8) | `credential password rename` to a name that is taken, or `credential password add --new` of a name that is stored | pick another name; to replace it, add `--overwrite` (rename) or run `komando credential password add NAME` without `--new` |
 | `SECRET_IN_USE` (exit 8) | `credential password remove` of a secret something still uses | point those at another secret, or `credential password rename` it |
 | `NEEDS_PERSON` (exit 6) | only a person can do this (`credential password add` for an agent, `config vault keychain`, `config vault passphrase`) | the person runs it in their own terminal |
-| `VAULT_LOCKED` (exit 1) | the vault has a passphrase and `KOMANDO_VAULT_PASS` is not set | set `KOMANDO_VAULT_PASS` in the shell that runs komando (an AI agent asks the user) |
+| `VAULT_LOCKED` (exit 1) | the vault has a passphrase and `KOMANDO_VAULT_PASS` is not set | run the command in a terminal no AI agent uses, with `KOMANDO_VAULT_PASS` set only there and not in a shell profile (an AI agent asks the user) |
 | `VAULT_DECRYPT` (exit 1) | `KOMANDO_VAULT_PASS` is not this vault's passphrase | set the right one; nothing was lost. `komando doctor` says which mode is in use |
 | `VAULT_KEY` (exit 1) | the key is missing: `store.key` is gone, or the keychain item is on another computer | restore `~/.komando/store.key` from a backup, or run `komando config vault keychain` on the computer whose keychain holds the key |
 | `KEYCHAIN_SLOW` (exit 1) | the keychain did not answer in time, so nothing was changed | run it again in a moment; `komando doctor` if it keeps happening |

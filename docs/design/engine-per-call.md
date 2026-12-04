@@ -321,12 +321,8 @@ stay for a change of their own:
 - A write after `store.db` was renamed over (a restore while a command
   runs) can stop with SQLite's raw `SQLITE_READONLY_DBMOVED`, not a
   komando error that says what happened.
-- On Linux, `secret-tool` talks to the Secret Service at the agent's
-  `DBUS_SESSION_BUS_ADDRESS`: an agent can point it at a bus of its own,
-  which answers what the agent wants (no count, say).
-- Keychain items made through `/usr/bin/security` carry no `-T` list, so
-  any process of the same user can read the key or reset the change count
-  through `security` too.
+- The keychain item and the change count are open to any process of the
+  same user ([Settings and files](../features/settings.md#limits)).
 
 ## What is still shared, and why
 

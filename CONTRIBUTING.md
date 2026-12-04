@@ -197,7 +197,7 @@ To change the key (it leaked, or you lost it): make a new one, add its public ke
 
 ### macOS signing
 
-The release signs the macOS binaries with the project's Developer ID and has Apple notarize them ([`scripts/macos-sign.sh`](scripts/macos-sign.sh), on a macOS runner with Apple's own `codesign` and `notarytool`). Until the secrets below exist, the release goes out with unsigned macOS binaries and the log says so. Set them once, all six, as secrets of the environment `release` (a part of them stops the release):
+The release signs the macOS binaries with the project's Developer ID and has Apple notarize them ([`scripts/macos-sign.sh`](scripts/macos-sign.sh), on a macOS runner with Apple's own `codesign` and `notarytool`). Until the secrets below exist, the release goes out with macOS binaries that have no Developer ID signature, and the job's summary says so; once they exist, set `MACOS_SIGNING_REQUIRED` in the release workflow to `"true"`, and a tag whose macOS binaries are not signed then makes no release. Set them once, all six, as secrets of the environment `release` (a part of them stops the release):
 
 1. In the Apple Developer account (paid membership): Certificates → **+** → **Developer ID Application**. Make the request on your Mac with Keychain Access (Certificate Assistant → Request a Certificate From a Certificate Authority, saved to disk), upload it, download the certificate and open it so it lands in your keychain.
 2. In Keychain Access, right-click that certificate (with its private key) → Export → `devid.p12`, with a strong password. Then:

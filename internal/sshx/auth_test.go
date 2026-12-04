@@ -8,6 +8,7 @@ import (
 
 	"github.com/sgnd/komando/internal/out"
 	"github.com/sgnd/komando/internal/store"
+	"github.com/sgnd/komando/internal/vault"
 )
 
 // A server with no way to log in is a login problem (exit 4, like
@@ -47,5 +48,25 @@ func TestStoredPasswordRefusedKeepsTheQuestion(t *testing.T) {
 	oe := ua.authFailed(newState(h), h)
 	if oe.Code != "AUTH_FAILED" || !strings.Contains(oe.Message, "Passwort für u") || !strings.Contains(oe.Message, "stored password") {
 		t.Errorf("%+v", oe)
+	}
+}
+
+// A server's password in a vault with a passphrase nobody gave: the hint
+// never tells anyone to export the passphrase in a shell, and gives the
+// words of komando's other VAULT_LOCKED errors (internal/cli tests those).
+func TestVaultLockedHintAtLogin(t *testing.T) {
+	oe := secretUnresolved(&store.Host{Name: "web1", PasswordRef: "credential:web1-pass"}, vault.ErrLocked)
+	if oe.Code != "VAULT_LOCKED" {
+		t.Fatalf("code %s", oe.Code)
+	}
+	for _, never := range []string{"export", "the shell that runs komando", "keychain", "`komando", "never gets"} {
+		if strings.Contains(oe.Hint, never) {
+			t.Errorf("hint has %q: %q", never, oe.Hint)
+		}
+	}
+	for _, want := range []string{"a terminal no AI agent uses", "KOMANDO_VAULT_PASS set only there", "not in a shell profile", "an AI agent asks the user", "never asks for the passphrase"} {
+		if !strings.Contains(oe.Hint, want) {
+			t.Errorf("hint lacks %q: %q", want, oe.Hint)
+		}
 	}
 }

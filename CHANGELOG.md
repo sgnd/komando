@@ -12,6 +12,14 @@ its highlights; the sections below them give the details. Versions follow
 - **The policy reads a command that starts with an expansion.** A command whose first word is an expansion is also read as the command after it, as the shell runs it when the expansion is empty; a program word with an expansion glued to it is read with and without the expansion; and a variable named for a program that takes a subcommand (`$GIT`, `$DOCKER`) is read as that program, so `$GIT rm --cached notes.txt` is git's `rm`. A program that comes whole from a variable or a command output, followed by the arguments of a destructive call (rm's recursive and forced options, `--no-preserve-root`, a disk), is stopped by the new rule `unknown-program`. The policy also reads the command after the wrappers the agent guard knows. Every reading the policy adds is judged beside the reading it had before, so a line it stopped before it still stops (apt's simulation, below, is the one exception). The approval window shows such a line as it was typed. [What the rules are for](docs/features/safety.md#what-the-rules-are-for) says what they stop and what they do not, and that a protected server asks before every command komando does not know only reads.
 - **The rule `pkg-implicit-remove` lets apt's simulation through.** `apt-get -s` and its other spellings (`--simulate`, `--dry-run`, `--just-print`, `--recon`, `--no-act`; for `apt` and `aptitude` too) only print what apt would do, so the rule lets such a line through when it is in a shape the rule knows whole: the simulate option, quiet and yes options, `-o Debug::NoLocking=1`, and verbs or package names, and the line names no apt config (`APT_CONFIG`, an `apt.conf` file). Any other word and the rule reads the line as it did before. komando's own facts read their pending updates this way.
 
+### Security
+
+- **The docs say who can read the vault's key.** The vault is sealed on disk, and a program that runs as your own user, an AI agent's shell among them, can read the key on every platform: from the macOS keychain, the Linux Secret Service or the Windows Credential Manager, from `store.key`, or from the environment that holds `KOMANDO_VAULT_PASS`. The README, SECURITY.md and the Safety, Secrets, Settings and Security standards pages say so, with what komando does about it and what you can do: run the agent as another OS user, or keep the passphrase in a terminal no AI agent uses ([Settings and files, Limits](docs/features/settings.md#limits)). Security standards marks 6.4.2 (key material) as partly met.
+- **`VAULT_LOCKED`'s hint no longer tells anyone to export `KOMANDO_VAULT_PASS` in the shell that runs komando**, which may be an AI agent's. It says: run the command in a terminal no AI agent uses, with the variable set only there and not in a shell profile; an AI agent asks the user. The code and exit code stay.
+- **`komando doctor`** warns (`security:vault_pass_agent`) when `KOMANDO_VAULT_PASS` is in an AI agent's environment, names on its vault line what the seal does not keep out, and on a Mac says whether this komando program is signed with a Developer ID (`security:code_signature`). These are new check names: the output contract stays 3.
+- The help of `credential password show`, `credential token show`, `credential key show` and `database KIND backup`, and `REVEAL_NEEDS_TERMINAL`'s hint for a key, say what komando shows or gives an AI agent ("komando never shows an AI agent the value"), not what an agent can get, and `VAULT_LOCKED`'s hint says an AI agent never asks for the passphrase. The password window of a `--login ask` server says komando never shows the password to the agent.
+- **The macOS programs of komando's releases are not signed with a Developer ID**, so macOS has no lasting way to tell them apart from other programs of your user. The release job's signing step passed without saying so in its summary; it now says what it signed, or that it signed nothing.
+
 ## [0.22.0] - 2026-12-04
 
 ### Highlights
@@ -3272,10 +3280,9 @@ instead.
 ### Known limits
 
 - Any program of your user can read the store's key from the keychain
-  (macOS through `/usr/bin/security`, Windows Credential Manager, an
-  unlocked Linux keychain), and on macOS can lower the change count. An
-  agent running as your user is such a program. See "What the keychain
-  does not protect against" in docs/features/settings.md.
+  (the macOS keychain, Windows Credential Manager, an unlocked Linux
+  keychain), and on macOS can defeat the old-copy check. An agent running
+  as your user is such a program. See Limits in docs/features/settings.md.
 - On macOS a program with Accessibility permission can click "Allow once".
   Use the approval code, or keep that permission away from agent terminals.
 
@@ -4299,7 +4306,7 @@ instead.
   keys, and wrote the audit log elsewhere. A link to `~/.komando` counts as
   the usual folder. The guard (`komando guide install`) now also stops
   shell lines that set, export or unset `KOMANDO_HOME`.
-- The vault key in the OS keychain is read with `/usr/bin/security` on
+- The vault key in the OS keychain is read with the system's own tool on
   macOS and with `secret-tool` from `/usr/bin`, `/bin` or `/usr/local/bin`
   on Linux, never through `PATH`, as the approval window's tools already
   were.

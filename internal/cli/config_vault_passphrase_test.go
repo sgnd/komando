@@ -2,7 +2,15 @@ package cli
 
 import (
 	"bytes"
+	"go/ast"
+	"go/parser"
+	"go/token"
+	"io/fs"
 	"os"
+	"path/filepath"
+	"regexp"
+	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -230,5 +238,182 @@ func TestSecretPreviewTextNotMaskedForAgent(t *testing.T) {
 		if strings.Contains(text, "[hidden") {
 			t.Errorf("%v: %s", args, text)
 		}
+	}
+}
+
+// The hint for a locked vault never tells anyone to export the passphrase
+// in a shell: it names the terminal no AI agent uses, and an AI agent asks
+// the user. It offers no other mode as a cure, since a key in the keychain
+// or a key file can be read by the same programs (docs/features/settings.md,
+// Limits). The catalog gives the same words (internal/sshx tests its own).
+func TestVaultLockedHintKeepsThePassphraseFromAnAgent(t *testing.T) {
+	hint := toErr(vault.ErrLocked).Hint
+	for _, e := range errorCodes {
+		if e.Code == "VAULT_LOCKED" && e.Hint != hint {
+			t.Errorf("the catalog hint %q, the error hint %q", e.Hint, hint)
+		}
+	}
+	for _, never := range []string{"export", "the shell that runs komando", "keychain", "`komando", "never gets"} {
+		if strings.Contains(hint, never) {
+			t.Errorf("hint has %q: %q", never, hint)
+		}
+	}
+	for _, want := range []string{"a terminal no AI agent uses", "KOMANDO_VAULT_PASS set only there", "not in a shell profile", "an AI agent asks the user", "never asks for the passphrase"} {
+		if !strings.Contains(hint, want) {
+			t.Errorf("hint lacks %q: %q", want, hint)
+		}
+	}
+}
+
+// A program that runs as the same user can read the vault's key
+// (docs/features/settings.md, Limits), so no text promises what an AI agent
+// cannot get: the words say what komando shows or gives it. The rule finds
+// a sentence with a promise (promiseVerb), an agent (in the skill, "you",
+// which speaks to the agent) and a secret.
+var (
+	promiseVerb   = regexp.MustCompile(`(?i)\b(never\s+(gets?|sees?|reads?)|cannot\s+(read|get|see)|can'?t\s+(read|get|see))\b`)
+	promiseAgent  = regexp.MustCompile(`(?i)\bagents?\b`)
+	promiseYou    = regexp.MustCompile(`(?i)\byou\b`)
+	promiseSecret = regexp.MustCompile(`(?i)\b(vault|keys?|passphrases?|secrets?|values?|passwords?|reveal)\b`)
+	promiseEnd    = regexp.MustCompile("([.!?:])\\s+([A-Z`*(\\[\"])|\\s\\|\\s|\\n\\s*\\n")
+)
+
+// keptPromises are sentences the rule finds that promise nothing about
+// what an agent can get, each with the reason. An entry no longer found in
+// its file fails too, so the list shrinks with the text.
+var keptPromises = []struct{ file, text, why string }{
+	{"docs/features/secrets.md", "a value an agent must never see belongs off the servers and tables it can read", "advice to the person: keep such a value off what the agent reads"},
+	{"internal/cli/guide.md", "never read ~/.aws yourself", "an instruction to the agent"},
+	{"internal/cli/skill.md", "a value it cannot read first", "the guard and a value in a shell line, not a secret"},
+	{"skills/komando/SKILL.md", "a value it cannot read first", "the same, in the skill's copy"},
+	{"internal/cli/cluster_hidden.go", "what output masking cannot see once an object is printed whole", "what output masking sees, not what an agent can get"},
+	{"internal/cli/guard.go", "komando cannot see what an agent does outside it", "what komando cannot see"},
+	{"internal/cli/login_ask.go", "cannot get a person's password sent there", "komando's own rule: no password goes to a new host key"},
+	{"internal/vault/vault.go", "an AI agent cannot point one at secrets it must not have", "komando's own rule for the references it resolves"},
+}
+
+// promiseText is one text the rule reads, by the file it comes from.
+type promiseText struct {
+	name, body string
+	you        bool // "you" is the agent (the skill)
+}
+
+// promises are the sentences of x that make the promise.
+func promises(x promiseText) []string {
+	var found []string
+	for _, s := range strings.Split(promiseEnd.ReplaceAllString(x.body, "$1\x00$2"), "\x00") {
+		s = strings.Join(strings.Fields(s), " ")
+		agent := promiseAgent.MatchString(s) || x.you && promiseYou.MatchString(s)
+		if agent && promiseVerb.MatchString(s) && promiseSecret.MatchString(s) {
+			found = append(found, s)
+		}
+	}
+	return found
+}
+
+// promiseTexts are the docs, the agent texts, every comment and string of
+// the program's Go files, its help as printed and its hints.
+func promiseTexts(t *testing.T) []promiseText {
+	t.Helper()
+	var texts []promiseText
+	add := func(rel string, you bool) {
+		b, err := os.ReadFile(filepath.Join("../..", rel))
+		if err != nil {
+			t.Fatal(err)
+		}
+		texts = append(texts, promiseText{rel, string(b), you})
+	}
+	for _, rel := range []string{"README.md", "SECURITY.md", "AGENTS.md", "CONTRIBUTING.md", "internal/cli/guide.md"} {
+		add(rel, false)
+	}
+	add("internal/cli/skill.md", true)
+	add("skills/komando/SKILL.md", true)
+	for _, dir := range []string{"docs", "internal", "cmd"} {
+		err := filepath.WalkDir(filepath.Join("../..", dir), func(p string, d fs.DirEntry, err error) error {
+			if err != nil || d.IsDir() {
+				return err
+			}
+			rel, _ := filepath.Rel("../..", p)
+			rel = filepath.ToSlash(rel)
+			switch {
+			case strings.HasSuffix(p, ".md") && dir == "docs":
+				add(rel, false)
+			case strings.HasSuffix(p, ".go") && !strings.HasSuffix(p, "_test.go"):
+				texts = append(texts, goTexts(t, p, rel)...)
+			}
+			return nil
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, c := range allCommands(newRoot(tcl)) {
+		texts = append(texts, promiseText{name: "help of " + c.CommandPath(), body: c.Short + "\n\n" + c.Long + "\n\n" + c.Annotations[helpNotes]})
+	}
+	for _, e := range errorCodes {
+		texts = append(texts, promiseText{name: "hint of " + e.Code, body: e.Hint})
+	}
+	return append(texts, promiseText{name: "REVEAL_NEEDS_TERMINAL for a key", body: needsHuman("credential.key.show", "k", false).Hint})
+}
+
+// goTexts are the comments and the string literals of one Go file.
+func goTexts(t *testing.T, path, rel string) []promiseText {
+	t.Helper()
+	f, err := parser.ParseFile(token.NewFileSet(), path, nil, parser.ParseComments)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var texts []promiseText
+	for _, cg := range f.Comments {
+		texts = append(texts, promiseText{name: rel, body: cg.Text()})
+	}
+	ast.Inspect(f, func(n ast.Node) bool {
+		if b, ok := n.(*ast.BasicLit); ok && b.Kind == token.STRING {
+			if s, err := strconv.Unquote(b.Value); err == nil {
+				texts = append(texts, promiseText{name: rel, body: s})
+			}
+		}
+		return true
+	})
+	return texts
+}
+
+func TestNoTextPromisesAnAgentNeverGetsASecret(t *testing.T) {
+	kept := map[int]bool{}
+	for _, x := range promiseTexts(t) {
+		for _, s := range promises(x) {
+			i := slices.IndexFunc(keptPromises, func(k struct{ file, text, why string }) bool {
+				return k.file == x.name && strings.Contains(s, k.text)
+			})
+			if i < 0 {
+				t.Errorf("%s: %q promises what an AI agent cannot get: say what komando shows or gives it (docs/features/settings.md, Limits), or keep it in keptPromises with the reason", x.name, s)
+				continue
+			}
+			kept[i] = true
+		}
+	}
+	for i, k := range keptPromises {
+		if !kept[i] {
+			t.Errorf("keptPromises: %q is no longer in %s: take it off the list", k.text, k.file)
+		}
+	}
+}
+
+// The rule finds a promise wrapped over lines, in a table cell or in the
+// skill's "you", and not a sentence without an agent or a secret.
+func TestPromiseRule(t *testing.T) {
+	for body, want := range map[string]int{
+		"The vault, which the agent\nnever sees. Next.":                1,
+		"| x | an AI agent cannot read the key | y |":                  1,
+		"komando asks the human, and you never see the password.":      0,
+		"komando never shows an AI agent a value.":                     0,
+		"A script never gets a question. The agent uses credential:X.": 0,
+	} {
+		if got := len(promises(promiseText{name: "t", body: body})); got != want {
+			t.Errorf("%q: %d promises, want %d", body, got, want)
+		}
+	}
+	if got := len(promises(promiseText{name: "skill", body: "komando asks the human, and you never see the password.", you: true})); got != 1 {
+		t.Errorf("the skill's you: %d promises, want 1", got)
 	}
 }
