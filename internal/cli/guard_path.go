@@ -601,6 +601,9 @@ func splitAt(val, seps string) []string {
 // the guard knows them: what the line set it to, the shell's own numbers,
 // $PWD, the home folders and the environment.
 func (v lineVars) values(cl *call, name, home, cwd string) ([]string, bool) {
+	if base := strings.TrimLeft(name, "=~^"); base != name && varName.MatchString(base) {
+		return v.values(cl, base, home, cwd) // zsh's ${=NAME}, ${~NAME}, ${^NAME}: NAME's value, split or as a glob
+	}
 	if i := strings.IndexByte(name, '?'); i > 0 { // ${NAME:?WORD}: NAME's value, or the line stops
 		if base := strings.TrimSuffix(name[:i], ":"); varName.MatchString(base) {
 			return v.values(cl, base, home, cwd)
@@ -731,26 +734,6 @@ func trapRunsAnyTime(args []string) bool {
 	return false
 }
 
-// partVar is the note that holds, for a variable whose value the guard
-// cannot know whole, the readings of it that it can: a value with a part
-// it cannot know, read with that part as itself and as empty, and the
-// words a command output prints. A read of the variable checks them; the
-// value stays unknown, so it is no known program.
-func partVar(name string) string { return "\x00part " + name }
-
-// addReadings adds vals to the readings of name's unknown value.
-func (v lineVars) addReadings(name string, vals []string) {
-	all := slices.Clone(v[partVar(name)])
-	for _, x := range vals {
-		if x != "" && !slices.Contains(all, x) && len(all) < maxValues {
-			all = append(all, x)
-		}
-	}
-	if len(all) > 0 {
-		v[partVar(name)] = all
-	}
-}
-
 // withNote is a copy of vars with the note key set to vals.
 func withNote(vars lineVars, key string, vals []string) lineVars {
 	v := maps.Clone(vars)
@@ -759,29 +742,4 @@ func withNote(vars lineVars, key string, vals []string) lineVars {
 	}
 	v[key] = vals
 	return v
-}
-
-// printedReadings are the texts a command output's body may print when it
-// is one name printer (echo, printf, ls and the like) and nothing else: its
-// named words, each read as a word of the line is (~ and variables),
-// joined by blanks.
-func (v lineVars) printedReadings(cl *call, body, home, cwd string) []string {
-	words := strings.Fields(namedWords(body))
-	if len(words) == 0 || strings.ContainsAny(body, "|;&<>`\n") || strings.Contains(body, "$(") {
-		return nil
-	}
-	readings := []string{""}
-	for _, w := range words {
-		x, _ := v.expand(cl, w, home, cwd)
-		var next []string
-		for _, r := range readings {
-			for _, y := range x {
-				if len(next) < maxValues {
-					next = append(next, strings.TrimSpace(r+" "+y))
-				}
-			}
-		}
-		readings = next
-	}
-	return readings
 }

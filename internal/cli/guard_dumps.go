@@ -418,3 +418,117 @@ func checkInterpreterCode(cl *call, prog, code, home, cwd string, depth int, var
 	}
 	return allow()
 }
+
+// Readings of a value the guard cannot know whole: what a variable may
+// hold, read where the variable is used.
+
+// partVar is the note that holds, for a variable whose value the guard
+// cannot know whole, the readings of it that it can: a value with a part
+// it cannot know, read with that part as itself and as empty, and the
+// words a command output prints. A read of the variable checks them; the
+// value stays unknown, so it is no known program.
+func partVar(name string) string { return "\x00part " + name }
+
+// addReadings adds vals to the readings of name's unknown value.
+func (v lineVars) addReadings(name string, vals []string) {
+	all := slices.Clone(v[partVar(name)])
+	for _, x := range vals {
+		if x != "" && !slices.Contains(all, x) && len(all) < maxValues {
+			all = append(all, x)
+		}
+	}
+	if len(all) > 0 {
+		v[partVar(name)] = all
+	}
+}
+
+// printedReadings are the texts a command output's body may print when it
+// is one name printer (echo, printf, ls and the like) and nothing else: its
+// named words, each read as a word of the line is (~ and variables),
+// joined by blanks.
+func (v lineVars) printedReadings(cl *call, body, home, cwd string) []string {
+	words := strings.Fields(namedWords(body))
+	if len(words) == 0 || strings.ContainsAny(body, "|;&<>`\n") || strings.Contains(body, "$(") {
+		return nil
+	}
+	return v.wordReadings(cl, words, home, cwd)
+}
+
+// printfReadings are the texts printf -v NAME FORMAT ARGS, or zsh's
+// print -v NAME ARGS, may set NAME to: the words after the format (all of
+// print's, and printf's format when it has no %), read as printedReadings
+// reads them.
+func (v lineVars) printfReadings(cl *call, prog string, args []string, home, cwd string) []string {
+	i := 0
+	for ; i < len(args) && strings.HasPrefix(args[i], "-") && args[i] != "--"; i++ {
+		if k := strings.IndexByte(args[i], 'v'); k > 0 && args[i][k+1:] == "" {
+			i++ // -v NAME
+		}
+	}
+	if i < len(args) && args[i] == "--" {
+		i++
+	}
+	if i >= len(args) {
+		return nil
+	}
+	words := args[i:]
+	if prog == "printf" && strings.Contains(args[i], "%") {
+		words = args[i+1:]
+	}
+	return v.wordReadings(cl, words, home, cwd)
+}
+
+// wordReadings are the texts words may print: each word read as a word of
+// the line is (~ and variables), joined by blanks, at most maxValues.
+func (v lineVars) wordReadings(cl *call, words []string, home, cwd string) []string {
+	if len(words) == 0 {
+		return nil
+	}
+	readings := []string{""}
+	for _, w := range words {
+		x, _ := v.expand(cl, w, home, cwd)
+		var next []string
+		for _, r := range readings {
+			for _, y := range x {
+				if len(next) < maxValues {
+					next = append(next, strings.TrimSpace(r+" "+y))
+				}
+			}
+		}
+		readings = next
+	}
+	return readings
+}
+
+// printedBody is the body of a command output as namedWords reads it: the
+// body of the function line defines, when the body is that function's
+// name alone.
+func printedBody(line, body string) string {
+	name := strings.TrimSpace(body)
+	if !varName.MatchString(name) {
+		return body
+	}
+	def := regexp.MustCompile(`(?:^|[;&|\n(){}]\s*)(?:function\s+` + name + `(?:\s*\(\s*\))?|` + name + `\s*\(\s*\))\s*\{\s*([^{}]*?)\s*;?\s*\}`)
+	if m := def.FindStringSubmatch(line); m != nil {
+		return m[1]
+	}
+	return body
+}
+
+// outputNames are the words outputText writes for the outputs of line
+// assigned to a variable (NAME=$(...)) that it cannot compute: the names a
+// printer prints. On the line read again with its outputs written in they
+// are words of their own, though the shell gives them to the variable.
+func outputNames(cl *call, line string, vars lineVars) []string {
+	var names []string
+	for _, s := range commandOutputs(line) {
+		if s.quoted || !assignBefore.MatchString(line[:s.start]) {
+			continue
+		}
+		body := applyEdits(s.body, outputEdits(cl, s.body, vars, 1))
+		if _, ok := outputValue(cl, body, true, vars); !ok {
+			names = append(names, strings.Fields(namedWords(printedBody(line, body)))...)
+		}
+	}
+	return names
+}

@@ -315,25 +315,7 @@ func outputText(cl *call, line string, s span, vars lineVars, depth int) string 
 	if m := lookup.FindStringSubmatch(body); m != nil {
 		return unknownOutput + "/" + filepath.Base(m[3]) + unknownOutput
 	}
-	return unknownOutput + namedWords(body)
-}
-
-// outputNames are the words outputText writes for the outputs of line
-// assigned to a variable (NAME=$(...)) that it cannot compute: the names a
-// printer prints. On the line read again with its outputs written in they
-// are words of their own, though the shell gives them to the variable.
-func outputNames(cl *call, line string, vars lineVars) []string {
-	var names []string
-	for _, s := range commandOutputs(line) {
-		if s.quoted || !assignBefore.MatchString(line[:s.start]) {
-			continue
-		}
-		body := applyEdits(s.body, outputEdits(cl, s.body, vars, 1))
-		if _, ok := outputValue(cl, body, true, vars); !ok {
-			names = append(names, strings.Fields(namedWords(body))...)
-		}
-	}
-	return names
+	return unknownOutput + namedWords(printedBody(line, body))
 }
 
 // lookup is a command that prints where the program it names is: its path,
@@ -348,8 +330,8 @@ var lookup = regexp.MustCompile(`^\s*(command\s+-v|which|type\s+-[pP]|whence\s+-
 var assignBefore = regexp.MustCompile(`(^|[\s;&|(])[A-Za-z_][A-Za-z0-9_]*(\[[^\]]*\])?\+?=$`)
 
 // namePrinter is a command that prints the names it is given, or the files
-// they lead to.
-var namePrinter = regexp.MustCompile(`(?s)^\s*(echo|printf|ls|realpath|readlink|dirname)\b(.*)$`)
+// they lead to, also behind command or builtin, or named by its path.
+var namePrinter = regexp.MustCompile(`(?s)^\s*(?:(?:command|builtin)\s+)?(?:/[\w./-]*/)?(echo|printf|ls|realpath|readlink|dirname)\b(.*)$`)
 
 // namedWords are the words a namePrinter command names (after printf's
 // format when it has a %), without quotes or \, so they keep the quotes of
