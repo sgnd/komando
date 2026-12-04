@@ -23,6 +23,9 @@ import (
 func checkHandedText(cl *call, raw, home, cwd string, depth int, vars lineVars, own ownTexts) guardDecision {
 	texts, ok := policy.HandedText(raw)
 	if !ok {
+		// for checkShellIn's own line checkReadWhole stopped first: each case
+		// that fails HandedText leaves policy.CommandNames not whole. The
+		// feed reader's line, written with the text fed in, is read here only
 		return deny("komando's guard cannot read the text this line hands to a shell to run (a lone carriage return, a here-document whose end is unclear, or text that grows past what it reads); write the commands on the line itself")
 	}
 	texts = append(texts, ranBodies(raw)...)
