@@ -9,7 +9,7 @@ GOVULNCHECK := v1.9.0
 PLATFORMS := linux/amd64 linux/arm64 darwin/amd64 darwin/arm64 windows/amd64 windows/arm64
 export PLATFORMS
 
-.PHONY: help build install test test-sync cover security fuzz mutation e2e e2e-areas e2e-openvpn e2e-vpnclients e2e-ipsec e2e-windows lint licenses bins dist clean
+.PHONY: help build install test test-sync cover cover-rest cover-cli security fuzz mutation e2e e2e-areas e2e-openvpn e2e-vpnclients e2e-ipsec e2e-windows lint licenses bins dist clean
 
 help: ## Show this help
 	@grep -E '^[a-z0-9-]+:.*##' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-15s %s\n", $$1, $$2}'
@@ -30,6 +30,12 @@ test-sync: ## Vet and race-test the sync library in sync/ (its own go.mod, so th
 
 cover: ## Unit tests, and each package's coverage against its floor (test/coverage-floor.txt)
 	test/coverage.sh
+
+cover-rest: ## CI: the unit tests of every package but internal/cli, against their floors (internal/cli has its own jobs)
+	test/coverage.sh rest
+
+cover-cli: ## CI: internal/cli's floor, from the merged cover profiles of its parts (PROFILES="a.out b.out")
+	test/coverage.sh gate-cli $(PROFILES)
 
 e2e: ## End-to-end tests in Docker, one area at a time (AREA=ops for one; make e2e-areas lists them)
 	AREA="$(AREA)" test/e2e/run.sh
