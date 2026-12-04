@@ -559,11 +559,12 @@ func arithClose(line string, open int) (int, bool) {
 // closesOutput says whether the ) at line[at] closes a command output or a
 // process substitution ($(, <(, >(): the word goes on after it. A ) that
 // closes a subshell, the () of a function or a case pattern is followed by
-// a command.
+// a command, and so is an output assigned in front of a command (A=$(x)
+// prog) when a blank follows it.
 func closesOutput(line string, at int) bool {
 	type frame struct {
-		output bool
-		q      byte
+		output, assigned bool
+		q                byte
 	}
 	var stack []frame
 	var q byte
@@ -577,7 +578,8 @@ func closesOutput(line string, at int) bool {
 		case c == '\\':
 			i++
 		case c == '(' && (q == 0 || q == '"' && i > 0 && line[i-1] == '$'):
-			stack = append(stack, frame{i > 0 && strings.IndexByte("$<>", line[i-1]) >= 0, q})
+			out := i > 0 && strings.IndexByte("$<>", line[i-1]) >= 0
+			stack = append(stack, frame{out, out && q == 0 && assignsInFront(line[:i-1]), q})
 			q = 0
 		case c == ')' && q == 0:
 			if n := len(stack); n > 0 {
@@ -591,5 +593,25 @@ func closesOutput(line string, at int) bool {
 			q = c
 		}
 	}
+	if n := len(stack); n > 0 && stack[n-1].assigned && at+1 < len(line) && (line[at+1] == ' ' || line[at+1] == '\t') {
+		return false
+	}
 	return len(stack) > 0 && stack[len(stack)-1].output
+}
+
+// assignsInFront says whether before, the text of a line up to a $(, ends
+// in NAME= with only assignments before it in its command: the output is a
+// value in front of the command's program.
+func assignsInFront(before string) bool {
+	start := strings.LastIndexAny(before, ";&|(\n") + 1
+	words := strings.Fields(before[start:])
+	if len(words) == 0 || !strings.HasSuffix(words[len(words)-1], "=") {
+		return false
+	}
+	for _, w := range words {
+		if !envAssign.MatchString(w) {
+			return false
+		}
+	}
+	return true
 }

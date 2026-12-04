@@ -22,7 +22,7 @@ var guardUnreadLines = []string{
 	`"$PAGER" README.md`, "$X ls -la", "$GREP -ic export Makefile",
 	"$(git rev-parse --show-toplevel)/scripts/check.sh", "$(which python3) app.py --port 8080", `"$(command -v git)" status`,
 	`"$(go env GOPATH)/bin/golangci-lint" run`, "git diff | $PAGER", `echo "$(echo 'a"')"; $X true`,
-	"A=$(true) $UNSET true", "cat >> notes.md <<EOF\nit's `/usr/bin/tru?`\nEOF",
+	"A=$(true) $UNSET true", "A=$(echo x) $UNSET true", "cat >> notes.md <<EOF\nit's `/usr/bin/tru?`\nEOF",
 	"cat >> notes.md <<EOF\n$(/usr/bin/tru?)\nEOF", "echo $(( $(/usr/bin/tru?) + 1 ))", "sh -c '$EDITOR notes.txt'",
 	// an operator form
 	"${HOME:+true}", "${UNSET_X:-true}", "${X=true}", "${HOME/*/true}", "${HOME:+tr}ue",
@@ -87,6 +87,9 @@ var guardPlainLines = []string{
 	": '(('", "case a in a) echo hi;; esac", "f() { echo hi; }; f", "(cd /srv/app && ls); echo done",
 	`sed -n "$(grep -n y notes.txt | cut -d: -f1),+45p" notes.txt`, `sed -n "$(grep -n 'describe("x' t.ts | cut -d: -f1),\$p" t.ts`,
 	`D=$(ls -d /srv/app/pkg@1.7*/dist); echo $D`, "cat > notes.md <<EOF\npython3 reads os.environ here\nEOF",
+	`R=/srv/app/res; d=$(ls -d $R/two*webkit); sed -n '/a/,/b/p' $d/error-context.md | head -60`,
+	"perl -0pi -e 's/a/expect(x, `\\$\\{f\\} has no y`)/' notes.txt",
+	`cd /srv/app/live; for u in a.example/ b.example/en; do f=$(echo $u | tr '/.' '__'); curl -sL -o $f.html https://$u; done`,
 	"cat > notes.md <<EOF\n[!NOTE] see *.md\nEOF", "cat >> notes.md <<EOF\n| x | it's \\`phone-menu*.test\\` |\nEOF",
 	"X=ls; $X -la", `python3 -c 'import os; print(os.environ["HOME"])'`, `python3 -c 'import os; print(os.environ.get("HOME", ""))'`,
 	`python3 -c 'from os import environ; print(environ["HOME"])'`, "python3 -c 'print(1)'",

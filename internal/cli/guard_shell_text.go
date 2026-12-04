@@ -795,11 +795,12 @@ func nameRefFlag(a string) bool {
 }
 
 // printedReadings are the texts a command output's body may print when it
-// is a name printer (echo, printf, ls and the like): its named words, each
-// read as a word of the line is (~ and variables), joined by blanks.
+// is one name printer (echo, printf, ls and the like) and nothing else: its
+// named words, each read as a word of the line is (~ and variables),
+// joined by blanks.
 func (v lineVars) printedReadings(cl *call, body, home, cwd string) []string {
 	words := strings.Fields(namedWords(body))
-	if len(words) == 0 {
+	if len(words) == 0 || strings.ContainsAny(body, "|;&<>`\n") || strings.Contains(body, "$(") {
 		return nil
 	}
 	readings := []string{""}

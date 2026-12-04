@@ -329,15 +329,16 @@ var environmentReads = map[string]struct {
 }
 
 // shellOuts are, for each language, the forms of code that hand a shell a
-// line written out as a string (os.system("..."), system("..."), `...`,
+// line written out as a string (os.system("..."), system("..."), qx{...},
 // do shell script "..."): the guard reads that line as it reads a line.
-// A line the code builds is not read.
+// A line the code builds is not read, nor backquotes, which in code that
+// edits text are as often text.
 var shellOuts = map[string][]*regexp.Regexp{
 	"python":      append(literals(`\bos\.(system|popen)\s*\(\s*`), literals(`\bsubprocess\.\w+\s*\(\s*`, `[^)]*\bshell\s*=\s*True`)...),
 	"js":          append(literals(`\b(execSync|exec)\s*\(\s*`), regexp.MustCompile("\\b(execSync|exec)\\s*\\(\\s*`([^`$]*)`")),
-	"perl":        append(literals(`\bsystem\s*\(?\s*`), regexp.MustCompile("`([^`]*)`"), regexp.MustCompile(`\bqx\s*[{(]([^})]*)[})]`)),
-	"ruby":        append(literals(`\bsystem\s*\(?\s*`), regexp.MustCompile("`([^`]*)`"), regexp.MustCompile(`%x\{([^}]*)\}`)),
-	"php":         append(literals(`\b(system|shell_exec|passthru|exec|popen)\s*\(\s*`), regexp.MustCompile("`([^`]*)`")),
+	"perl":        append(literals(`\bsystem\s*\(?\s*`), regexp.MustCompile(`\bqx\s*[{(]([^})]*)[})]`)),
+	"ruby":        append(literals(`\bsystem\s*\(?\s*`), regexp.MustCompile(`%x\{([^}]*)\}`)),
+	"php":         literals(`\b(system|shell_exec|passthru|exec|popen)\s*\(\s*`),
 	"awk":         append(literals(`\bsystem\s*\(\s*`), literals(``, `\s*\|\s*getline\b`)...),
 	"r":           literals(`\bsystem2?\s*\(\s*`),
 	"applescript": literals(`\bdo shell script\s+`),
