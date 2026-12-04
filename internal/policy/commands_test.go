@@ -4,7 +4,7 @@ import (
 	"go/ast"
 	"go/parser"
 	"go/token"
-	"io/fs"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -192,29 +192,43 @@ func TestEveryReaderTakesMainsReadingToo(t *testing.T) {
 		"runTextAs":    true, // runText calls it for both readings
 		"programNames": true, // the record of names, not a rule
 	}
-	fset := token.NewFileSet()
-	pkgs, err := parser.ParseDir(fset, ".", func(fi fs.FileInfo) bool { return !strings.HasSuffix(fi.Name(), "_test.go") }, 0)
+	names, err := filepath.Glob("*.go")
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, p := range pkgs {
-		for name, f := range p.Files {
-			for _, d := range f.Decls {
-				fn, ok := d.(*ast.FuncDecl)
-				if !ok || fn.Body == nil {
-					continue
-				}
-				ast.Inspect(fn.Body, func(n ast.Node) bool {
-					call, ok := n.(*ast.CallExpr)
-					if !ok {
-						return true
-					}
-					if id, ok := call.Fun.(*ast.Ident); ok && strings.HasPrefix(id.Name, "unwrap") && !allowed[fn.Name.Name] {
-						t.Errorf("%s: %s calls %s: call readings, which gives main's reading too", name, fn.Name.Name, id.Name)
-					}
-					return true
-				})
-			}
+	fset := token.NewFileSet()
+	calls := 0
+	for _, name := range names {
+		if strings.HasSuffix(name, "_test.go") {
+			continue
 		}
+		f, err := parser.ParseFile(fset, name, nil, 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, d := range f.Decls {
+			fn, ok := d.(*ast.FuncDecl)
+			if !ok || fn.Body == nil {
+				continue
+			}
+			ast.Inspect(fn.Body, func(n ast.Node) bool {
+				call, ok := n.(*ast.CallExpr)
+				if !ok {
+					return true
+				}
+				id, ok := call.Fun.(*ast.Ident)
+				if !ok || !strings.HasPrefix(id.Name, "unwrap") {
+					return true
+				}
+				calls++
+				if !allowed[fn.Name.Name] {
+					t.Errorf("%s: %s calls %s: call readings, which gives main's reading too", name, fn.Name.Name, id.Name)
+				}
+				return true
+			})
+		}
+	}
+	if calls == 0 {
+		t.Fatal("found no call of an unwrap function: the test reads nothing")
 	}
 }

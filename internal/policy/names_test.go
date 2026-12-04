@@ -36,6 +36,7 @@ func TestCommandNames(t *testing.T) {
 		{"$GIT status", []string{"$GIT"}, true},
 		{"$UNSET rm -rf /d", []string{"$UNSET", "rm"}, true},
 		{"xargs rm -f", []string{"xargs", "rm"}, true},
+		{"${a:-${b:-${c:-/bin}}}/rm /srv/app/data.db", []string{"${a:-${b:-${c:-/bin}}}/rm"}, true},
 	} {
 		names, whole := CommandNames(c.cmd)
 		if !reflect.DeepEqual(names, c.names) || whole != c.whole {
