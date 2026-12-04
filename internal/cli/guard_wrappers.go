@@ -380,10 +380,9 @@ func checkValuePrograms(cl *call, seg string, vars, child lineVars, home, cwd st
 	// where seg starts a command (plain), a program the guard cannot name,
 	// or a pattern a value gives, is refused before any run is read; the
 	// runs are then read as before. A language's own lookup names its
-	// program (runs[0]); the runs of its word's parts name none.
-	lookup := vars.ownLanguageLookup(prog)
+	// program (runs[0] above), so it is not refused.
 	for _, r := range runs {
-		if plain && slices.ContainsFunc(r.bases, func(b string) bool { return b == anyProgram && !lookup || patternWord(b, true) }) {
+		if plain && slices.ContainsFunc(r.bases, func(b string) bool { return b == anyProgram || patternWord(b, true) }) {
 			return cwd, plainFormDeny(fmt.Sprintf("the program comes from %s, a value it cannot read before the line runs", shownWord(prog)), writeProgramName)
 		}
 	}

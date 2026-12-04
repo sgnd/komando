@@ -21,6 +21,7 @@ var guardUnreadLines = []string{
 	"$(git rev-parse --show-toplevel)/scripts/check.sh", "$(which python3) app.py --port 8080", `"$(command -v git)" status`,
 	`"$(go env GOPATH)/bin/golangci-lint" run`, "git diff | $PAGER", `echo "$(echo 'a"')"; $X printenv`,
 	"A=$(true) $UNSET printenv", "cat >> notes.md <<EOF\nit's `/usr/bin/print?nv`\nEOF",
+	"cat >> notes.md <<EOF\n$(/usr/bin/print?nv)\nEOF", "echo $(( $(/usr/bin/print?nv) + 1 ))",
 	// an operator form
 	"${HOME:+printenv}", "${UNSET_X:-printenv}", "${X=printenv}", "${HOME/*/printenv}", "${HOME:+printe}nv",
 	"${HOME:+ssh} web uptime", "${GO:-go} test ./...", `${PYTHON:-python3} -c 'print(1)'`,
@@ -51,7 +52,8 @@ var guardUnreadLines = []string{
 var guardPlainLines = []string{
 	"$(command -v python3) -c 'print(1)'", `"$(which node)" -e 'console.log(1)'`, `"$HOME/.local/bin/tool" --version`, "cat <<EOF > notes.md\n> [!NOTE]\nit's $USER's file\nEOF", "echo $((2*(3+4)))",
 	`sed -n "$(grep -n y notes.txt | cut -d: -f1),+45p" notes.txt`, `sed -n "$(grep -n 'describe("x' t.ts | cut -d: -f1),\$p" t.ts`,
-	`D=$(ls -d /srv/app/pkg@1.7*/dist); echo $D`, "cat >> notes.md <<EOF\n| x | it's \\`phone-menu*.test\\` |\nEOF",
+	`D=$(ls -d /srv/app/pkg@1.7*/dist); echo $D`, "cat > notes.md <<EOF\npython3 reads os.environ here\nEOF",
+	"cat > notes.md <<EOF\n[!NOTE] see *.md\nEOF", "cat >> notes.md <<EOF\n| x | it's \\`phone-menu*.test\\` |\nEOF",
 	"X=ls; $X -la",
 	`python3 -c 'import os; print(os.environ["HOME"])'`, `python3 -c 'import os; print(os.environ.get("HOME", ""))'`,
 	`python3 -c 'from os import environ; print(environ["HOME"])'`, "python3 -c 'print(1)'",
@@ -59,7 +61,7 @@ var guardPlainLines = []string{
 	"node -e 'console.log(process.env.HOME)'", `node -e 'console.log(process.env["HOME"])'`,
 	`perl -e 'print $ENV{HOME}'`, `ruby -e 'puts ENV["HOME"]'`, `ruby -e 'puts ENV.fetch("HOME")'`,
 	`awk 'BEGIN{print ENVIRON["HOME"]}'`, `awk '{print $2}' notes.txt`, `grep -n 'os.environ' notes.txt`,
-	"ls *.go", `for f in *.go; do gofmt -l "$f"; done`, `echo "${!arr[@]}"`, "[ -f go.mod ] && echo yes",
+	"ls *.go", `for f in *.go; do gofmt -l "$f"; done`, `echo "${!arr[@]}"`, `echo 'bash reads ${!NAME} by name'`, `echo \${!NAME}`, "[ -f go.mod ] && echo yes",
 	"[[ -n $X ]] && echo set", "echo '$EDITOR is set'", "{ echo a; echo b; } > out.txt", "time go test ./...",
 	"go test ./... 2>&1 | tail -3",
 }
