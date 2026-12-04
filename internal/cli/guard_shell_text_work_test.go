@@ -62,6 +62,37 @@ func TestGuardHandedTextWorkIsBounded(t *testing.T) {
 	}
 }
 
+// A line whose reading costs more than the hook's budget (here-documents
+// that each hold a command output, which the guard reads one by one) is
+// still answered in time: refused once the budget runs out. The budget is
+// the bound on that cost, whatever the line; the budget here is a quarter
+// of what the full check of the line took.
+func TestGuardCostlyLineIsRefusedWithinTheBudget(t *testing.T) {
+	home, _ := guardLineHome(t)
+	line := strings.Repeat("cat <<E\na $(echo a)\nE\n", 80)
+	start := time.Now()
+	checkTool(tcl, "Bash", map[string]any{"command": line}, home, home)
+	full := time.Since(start)
+	oldDecide, oldBudget := guardDecide, guardBudget
+	finished := make(chan struct{})
+	t.Cleanup(func() { <-finished; guardDecide, guardBudget = oldDecide, oldBudget })
+	guardBudget = max(full/4, time.Millisecond)
+	guardDecide = func(cl *call, _ string) guardDecision {
+		defer close(finished) // the check goes on after the answer: wait for it before the next test
+		return checkTool(cl, "Bash", map[string]any{"command": line}, home, home)
+	}
+	start = time.Now()
+	b := guardHook(tcl, "claude")
+	took := time.Since(start)
+	t.Logf("the full check took %v; the hook answered in %v with a budget of %v", full, took, guardBudget)
+	if !strings.Contains(string(b), "deny") {
+		t.Errorf("want a refusal once the budget ran out, got %q", b)
+	}
+	if took > guardBudget+time.Second {
+		t.Errorf("the hook answered in %v, want at most the budget %v and a second", took, guardBudget)
+	}
+}
+
 // guardWorkUnits are commands that long lines repeat, by name.
 var guardWorkUnits = map[string]string{
 	"plain":            "echo a > /tmp/out; ",

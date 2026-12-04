@@ -32,6 +32,16 @@ var guardUnreadLines = []string{
 	// the program after an assigned output that prints several words
 	"read V; X=$(echo $V /usr/bin/true) $(echo /usr/bin/true $V)", "read V; X=$(echo $V a /usr/bin/tru?) /usr/bin/tru?",
 	"read V; X=$(echo $V a) Y=$(echo $V b) $(echo true $V)", "read V; X=$(echo $V a) nice /usr/bin/tru?",
+	// an assigned output whose printed words hold a redirect character
+	"read V; X=$(echo $V a '<') /usr/bin/tru?", "read V; X=$(echo $V a '>') /usr/bin/tru?", "read V; X=$(echo $V a '2>') /usr/bin/tru?",
+	"read V; X=$(echo $V a '<<') /usr/bin/tru?", "read V; X=$(echo $V a '<') {true,}", "read V; X=$(echo $V a '<') =true",
+	"read V; read P <<< true; X=$(echo $V a '<') $P",
+	// a command in backquotes escaped inside backquotes runs too
+	"echo `echo \\`/usr/bin/tru?\\``", "x=`echo \\`/usr/bin/tru?\\``", "echo \"`echo \\`/usr/bin/tru?\\``\"",
+	"echo `echo \\`echo \\\\\\`/usr/bin/tru?\\\\\\`\\``",
+	// a variable read by a positional parameter's value, or through a nameref to a name the line builds
+	`set -- HOME; echo "${!1}" | wc -c`, `set -- HOME; echo "${!#}" | wc -c`, `set -- HOME; echo "${!@}" | wc -c`,
+	`set -- HOME; echo "${!*}" | wc -c`, "read V; declare -n r=$V; echo ${#r}", "read V; typeset -n r=\"$V\"; echo ${#r}",
 	"echo $(case a in a) /usr/bin/tru?;; esac)",
 	// after an escaped $( or a comment that holds $( or a backquote
 	`echo "\$("; case a in a) /usr/bin/tru?;; esac`, `echo "\$("; read X <<< true; case a in a) $X;; esac`,
@@ -86,6 +96,8 @@ var guardDumpLines = []string{
 	`echo "\$("; f() { python3 -c 'import os; print(len(os.environ))'; }; f`,
 	`for v in ${!A*}; do echo "$v"; done`, `for v in ${(k)parameters}; do echo "$v=${(P)v}"; done`,
 	"compgen -e | wc -l", "compgen -v | wc -l", "compgen -A variable | wc -l", "compgen -A export | wc -l",
+	"compgen -o default -e | wc -l", "compgen -o bashdefault -v | wc -l", "compgen -o nospace -A variable | wc -l",
+	"compgen -o default -A export | wc -l", "compgen -o default -o nospace -e | wc -l", "for v in $(compgen -o default -e); do echo ${#v}; done",
 }
 
 // guardOutputReadLines read a protected file, or run a shell's -c of a
@@ -116,6 +128,7 @@ var guardPlainLines = []string{
 	`X=$(ls -d src/*); echo "$X"`, "grep -n 'let a[$(i)]' notes.txt",
 	"read V; X=$(echo $V a b); echo $X", "read V; X=$(echo $V a) Y=$(echo $V b) true", "read V; X=$(echo $V a b) true",
 	`W=/srv/app; D=$(ls -d $W/node_modules/.pnpm/pkg@1.7*/dist 2>/dev/null | head -1); sed -n 1,5p $D/index.mjs`,
+	"declare -n ref=PATH; echo ${#ref}", "echo `echo \\\\\\`/usr/bin/tru?\\\\\\``", "X=$(echo a '<'); echo $X",
 	`sed -n "$(grep -n y notes.txt | cut -d: -f1),+45p" notes.txt`, `sed -n "$(grep -n 'describe("x' t.ts | cut -d: -f1),\$p" t.ts`,
 	`D=$(ls -d /srv/app/pkg@1.7*/dist); echo $D`, "cat > notes.md <<EOF\npython3 reads os.environ here\nEOF",
 	`echo "$(grep 'a"b' notes.txt)" "$UNSET here"`,
