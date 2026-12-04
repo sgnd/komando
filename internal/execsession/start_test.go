@@ -116,7 +116,7 @@ func TestStartScriptFilesPrivate(t *testing.T) {
 			t.Errorf("%s: mode %v, want a 0600 file", e.Name(), m)
 		}
 	}
-	if got := strings.Join(names, " "); got != "cmd exit out.log pid started" {
+	if got := strings.Join(names, " "); got != ".done cmd exit out.log pid started" {
 		t.Errorf("files: %s", got)
 	}
 }
