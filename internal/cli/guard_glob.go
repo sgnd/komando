@@ -490,6 +490,27 @@ func checkProgramWord(prog string, glob bool) guardDecision {
 	return allow()
 }
 
+// arithmeticPlace is a place where bash or zsh reads text as arithmetic:
+// (( )), $(( )), $[ ], let, an integer or float variable (declare -i,
+// integer, float), a [[ ]] test that compares numbers or asks -v, an array
+// subscript (${a[...]}, a[...]=) and a substring offset (${x:...}).
+var arithmeticPlace = regexp.MustCompile(`\(\(|\$\[|\blet\s|\b(?:declare|typeset|local|readonly|export|integer|float)\s+(?:-[A-Za-z]*\s+)*-[A-Za-z]*[iEF]|\binteger\s|\bfloat\s|\[\[[^\]]*\s-(?:eq|ne|lt|gt|le|ge)\s|\[\[\s*-v\s|\$\{#?\w+\[|\$\{\w+:[^-=?+]|\w+\[[^\]]*\]\+?=`)
+
+// commandIndex is an array index with a command output in it, quoted or
+// not: a[$(cmd)] or a[`cmd`], not a[$((i+1))].
+var commandIndex = regexp.MustCompile("[A-Za-z0-9_]\\[[^\\]\n]*(?:\\$\\([^(]|`)")
+
+// checkArithmeticIndex refuses a line that reads arithmetic and holds an
+// array index with a command output in it: arithmetic reads a variable's
+// value as an expression, and an index in that value runs its command
+// (x='a[$(cmd)]'; (( x ))), where the guard reads text.
+func checkArithmeticIndex(line string) guardDecision {
+	if commandIndex.MatchString(line) && arithmeticPlace.MatchString(outsideSingleQuotes(line)) {
+		return plainFormDeny("the line reads arithmetic and holds an array index with a command in it (a[$(...)]), which arithmetic runs when it reads the value", "run the command itself, and keep commands out of array indexes")
+	}
+	return allow()
+}
+
 // arithSpans are the spans of line that are arithmetic as the shell reads
 // them: a $(( outside single quotes, and a (( where a command starts,
 // outside quotes, each up to its )). One that does not close so

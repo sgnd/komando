@@ -16,7 +16,7 @@ import (
 func checkShellIn(cl *call, raw, home, cwd string, depth int, outer lineVars) guardDecision {
 	prep := prepareLine(raw)
 	line := prep.text
-	if d := firstDeny(checkWholeLine(line), checkReadWhole(raw), checkGlobForms(line)); d.Deny {
+	if d := firstDeny(checkWholeLine(line), checkReadWhole(raw), checkGlobForms(line), checkArithmeticIndex(line)); d.Deny {
 		return d
 	}
 	vars := startVars(line, outer)
