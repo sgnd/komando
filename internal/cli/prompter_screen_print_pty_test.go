@@ -14,7 +14,9 @@ import (
 // logs what it was given, so the log says what ran and in what order.
 func TestScreenAddPTYPrintsEachCommandOnce(t *testing.T) {
 	log := filepath.Join(t.TempDir(), "fake-komando.log")
-	p := screenPTYEnv(t, 80, []string{"KOMANDO_PTY_FAKE_LOG=" + log})
+	// the add form's login default is "My SSH key" with an agent (or a key in
+	// ~/.ssh), else a typed password: pin the first, as the golden does
+	p := screenPTYEnv(t, 80, []string{"KOMANDO_PTY_FAKE_LOG=" + log, "SSH_AUTH_SOCK=/komando-test-agent.sock"})
 	p.waitFor(menuGroups[0].text)
 	p.toPath("host", "ssh", "add")
 	p.waitFor("Name, like web1:")
