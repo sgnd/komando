@@ -706,8 +706,8 @@ func notCommandSpans(line string) [][2]int {
 // after a closing ) or backquote (the rest of the word or line it closes
 // in), nor a cut in a span of notCommandSpans, unless it opens a command
 // output there. With ends nil, shellCuts read a quote as left open and cut
-// at every operator and quote: there a cut after a ), a quote or a closing
-// backquote starts none.
+// at every operator and quote, escaped or not: there a cut after a ), a
+// quote, an escaped backquote or a closing one starts none.
 func startsCommand(line string, ends []byte, starts []int, k int, spans [][2]int) bool {
 	switch {
 	case k == 0:
@@ -721,11 +721,16 @@ func startsCommand(line string, ends []byte, starts []int, k int, spans [][2]int
 			return true // the command of a $( )
 		}
 	default:
-		switch line[starts[k]-1] {
+		at := starts[k] - 1
+		switch line[at] {
 		case ')', '"', '\'':
 			return false
 		case '`':
-			return strings.Count(line[:starts[k]], "`")%2 == 1
+			if at > 0 && line[at-1] == '\\' {
+				return false
+			}
+			// an opening one: an odd count of backquotes no \ escapes
+			return (strings.Count(line[:at+1], "`")-strings.Count(line[:at+1], "\\`"))%2 == 1
 		}
 	}
 	for _, s := range spans {

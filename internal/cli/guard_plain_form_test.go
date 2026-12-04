@@ -20,7 +20,7 @@ var guardUnreadLines = []string{
 	`"$PAGER" README.md`, "$X ls -la", "$GREP -ic export Makefile",
 	"$(git rev-parse --show-toplevel)/scripts/check.sh", "$(which python3) app.py --port 8080", `"$(command -v git)" status`,
 	`"$(go env GOPATH)/bin/golangci-lint" run`, "git diff | $PAGER", `echo "$(echo 'a"')"; $X printenv`,
-	"A=$(true) $UNSET printenv",
+	"A=$(true) $UNSET printenv", "cat >> notes.md <<EOF\nit's `/usr/bin/print?nv`\nEOF",
 	// an operator form
 	"${HOME:+printenv}", "${UNSET_X:-printenv}", "${X=printenv}", "${HOME/*/printenv}", "${HOME:+printe}nv",
 	"${HOME:+ssh} web uptime", "${GO:-go} test ./...", `${PYTHON:-python3} -c 'print(1)'`,
@@ -51,7 +51,7 @@ var guardUnreadLines = []string{
 var guardPlainLines = []string{
 	"$(command -v python3) -c 'print(1)'", `"$(which node)" -e 'console.log(1)'`, `"$HOME/.local/bin/tool" --version`, "cat <<EOF > notes.md\n> [!NOTE]\nit's $USER's file\nEOF", "echo $((2*(3+4)))",
 	`sed -n "$(grep -n y notes.txt | cut -d: -f1),+45p" notes.txt`, `sed -n "$(grep -n 'describe("x' t.ts | cut -d: -f1),\$p" t.ts`,
-	`D=$(ls -d /srv/app/pkg@1.7*/dist); echo $D`,
+	`D=$(ls -d /srv/app/pkg@1.7*/dist); echo $D`, "cat >> notes.md <<EOF\n| x | it's \\`phone-menu*.test\\` |\nEOF",
 	"X=ls; $X -la",
 	`python3 -c 'import os; print(os.environ["HOME"])'`, `python3 -c 'import os; print(os.environ.get("HOME", ""))'`,
 	`python3 -c 'from os import environ; print(environ["HOME"])'`, "python3 -c 'print(1)'",
