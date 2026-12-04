@@ -489,3 +489,107 @@ func checkProgramWord(prog string, glob bool) guardDecision {
 	}
 	return allow()
 }
+
+// arithSpans are the spans of line that are arithmetic as the shell reads
+// them: a $(( outside single quotes, and a (( where a command starts,
+// outside quotes and comments, each up to its )). One that does not close
+// so (arithClose) holds subshells or a command output: no span.
+func arithSpans(line string) [][2]int {
+	var spans [][2]int
+	var q byte
+	word := false
+	for i := 0; i < len(line); i++ {
+		c := line[i]
+		switch {
+		case q == '\'':
+			if c == '\'' {
+				q = 0
+			}
+		case c == '\\':
+			i++
+			word = true
+		case c == '$' && strings.HasPrefix(line[i:], "$(("), q == 0 && !word && strings.HasPrefix(line[i:], "(("):
+			open := i
+			if c == '$' {
+				open++
+			}
+			if end, ok := arithClose(line, open); ok {
+				spans = append(spans, [2]int{i, end + 1})
+				i, word = end, true
+			}
+		case q == '"':
+			if c == '"' {
+				q = 0
+			}
+		case c == '\'' || c == '"':
+			q, word = c, true
+		case c == '#' && !word:
+			for i+1 < len(line) && line[i+1] != '\n' {
+				i++ // a comment
+			}
+		case strings.IndexByte(" \t\n;&|()<>`", c) >= 0:
+			word = false
+		default:
+			word = true
+		}
+	}
+	return spans
+}
+
+// arithClose is the last ) of the (( whose first ( is at open, and whether
+// it is arithmetic: it closes with )) and holds no ;, &, |, line break,
+// quote or backquote.
+func arithClose(line string, open int) (int, bool) {
+	depth := 0
+	for j := open; j < len(line); j++ {
+		switch line[j] {
+		case '(':
+			depth++
+		case ')':
+			if depth--; depth == 0 {
+				return j, j > open+2 && line[j-1] == ')'
+			}
+		case ';', '&', '|', '\n', '\'', '"', '`':
+			return 0, false
+		}
+	}
+	return 0, false
+}
+
+// closesOutput says whether the ) at line[at] closes a command output or a
+// process substitution ($(, <(, >(): the word goes on after it. A ) that
+// closes a subshell, the () of a function or a case pattern is followed by
+// a command.
+func closesOutput(line string, at int) bool {
+	type frame struct {
+		output bool
+		q      byte
+	}
+	var stack []frame
+	var q byte
+	for i := 0; i < at; i++ {
+		c := line[i]
+		switch {
+		case q == '\'':
+			if c == '\'' {
+				q = 0
+			}
+		case c == '\\':
+			i++
+		case c == '(' && (q == 0 || q == '"' && i > 0 && line[i-1] == '$'):
+			stack = append(stack, frame{i > 0 && strings.IndexByte("$<>", line[i-1]) >= 0, q})
+			q = 0
+		case c == ')' && q == 0:
+			if n := len(stack); n > 0 {
+				q, stack = stack[n-1].q, stack[:n-1]
+			}
+		case q == '"':
+			if c == '"' {
+				q = 0
+			}
+		case c == '\'' || c == '"':
+			q = c
+		}
+	}
+	return len(stack) > 0 && stack[len(stack)-1].output
+}

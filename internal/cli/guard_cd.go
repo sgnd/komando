@@ -681,9 +681,9 @@ func (f *feedReader) check(cl *call, home, cwd string, depth int, vars lineVars,
 	return checkHandedText(cl, applyEdits(f.raw, f.prep.rawEdits(f.edits)), home, cwd, depth, vars, own)
 }
 
-// notCommandSpans are the spans of line (prepareLine's text) where a cut of
-// shellCuts starts no command of its own: the bodies of here-documents
-// that are data, and arithmetic, (( )) and $(( )).
+// notCommandSpans are the spans of line (prepareLine's text) that hold no
+// command of their own: the bodies of here-documents that are data, and
+// arithmetic as the shell reads it (arithSpans).
 func notCommandSpans(line string) [][2]int {
 	var spans [][2]int
 	for _, h := range heredocs(line) {
@@ -691,41 +691,30 @@ func notCommandSpans(line string) [][2]int {
 			spans = append(spans, [2]int{h.body, h.end})
 		}
 	}
-	for i := 0; i+1 < len(line); i++ {
-		if line[i] == '(' && line[i+1] == '(' {
-			e := arithEnd(line, i)
-			spans = append(spans, [2]int{i, e + 1})
-			i = e
-		}
-	}
-	return spans
+	return append(spans, arithSpans(line)...)
 }
 
 // startsCommand says whether the k-th cut of shellCuts (ends, starts) of
-// line starts a command, so its first word is a program word: not the text
-// after a closing ) or backquote (the rest of the word or line it closes
-// in), nor a cut in a span of notCommandSpans, unless it opens a command
-// output there. With ends nil, shellCuts read a quote as left open and cut
-// at every operator and quote, escaped or not: there a cut after a ), a
-// quote, an escaped backquote or a closing one starts none.
+// line starts a command, so its first word is a program word. The text
+// after the ) of a command output or the closing backquote of one goes on
+// with the word it was in; the cut of a $( ) opens a command, also in a
+// span of notCommandSpans, where no other cut does. With ends nil the cuts
+// are at every operator and quote, escaped or not.
 func startsCommand(line string, ends []byte, starts []int, k int, spans [][2]int) bool {
-	switch {
-	case k == 0:
-	case ends != nil:
-		switch ends[k-1] {
-		case ')':
-			return false
-		case '`':
-			return strings.Count(string(ends[:k]), "`")%2 == 1 // an opening one
-		case '$':
-			return true // the command of a $( )
-		}
-	default:
+	if k > 0 {
 		at := starts[k] - 1
-		switch line[at] {
-		case ')', '"', '\'':
+		switch {
+		case line[at] == ')':
+			if closesOutput(line, at) {
+				return false
+			}
+		case ends != nil && ends[k-1] == '`':
+			return strings.Count(string(ends[:k]), "`")%2 == 1 // an opening one
+		case ends != nil && ends[k-1] == '$':
+			return true // the command of a $( )
+		case ends == nil && (line[at] == '"' || line[at] == '\''):
 			return false
-		case '`':
+		case ends == nil && line[at] == '`':
 			if at > 0 && line[at-1] == '\\' {
 				return false
 			}
