@@ -20,8 +20,8 @@ import (
 // count it prints.
 const (
 	mainCorpus       = "testdata/main_catches.json.gz"
-	mainCorpusCommit = "a774c77d" // the main the corpus was written from
-	mainCorpusLines  = 43458
+	mainCorpusCommit = "ac18ff19" // the main the corpus was written from
+	mainCorpusLines  = 43808
 )
 
 // corpusPositives are lines each rule stops (the rules' own positive lines).
@@ -51,7 +51,8 @@ var corpusPositives = []string{
 var corpusPrefixes = []string{"$(true) ", "$(:) ", "`true` ", "$(echo) ", "${x:-} ", "${x} ", "$UNSET ", "$@ ", "$* ", `"$@" `,
 	"$(true) $UNSET ", "$(true)", "${x}", "${UNSET}", `"$x"`, `$x''`, `$x""`, `$x\`, `${x:-${y}} `, `${x//\}/} `,
 	`${a:-${b:-${c}}} `, `${x/{/}} `, `${x:+"}"} `, "sudo ", "sudo -u app ", "nohup ", "env X=1 ", "timeout 30 ", "nice -n 5 ",
-	"X=1 ", ">/dev/null ", "2>/dev/null ", "time ", "command ", "exec ", "busybox ", "taskset -c 0 ", "chrt -f 1 "}
+	"X=1 ", ">/dev/null ", "2>/dev/null ", "time ", "command ", "exec ", "busybox ", "taskset -c 0 ", "chrt -f 1 ",
+	"arch -arm64 ", "arch -arch arm64 ", "sandbox-exec -p x ", "xcrun ", "xcrun -sdk macosx "}
 
 // corpusProgramWords are ways to write a program word W.
 var corpusProgramWords = []string{"/bin/W", "/usr/bin/W", "/usr/sbin/W", `${x:+"}"}/bin/W`, "${a:-${b:-${c:-/bin}}}/W",
@@ -258,8 +259,8 @@ func TestBranchCatchesEverythingMainCatches(t *testing.T) {
 	for _, l := range corpusLines() {
 		made[l] = true
 	}
-	// the anchor: what main (mainCorpusCommit) names for two lines. The apt
-	// line is the anchor both ways: main names its rule, and a corpus
+	// the anchor: what main (mainCorpusCommit) names for three lines. The
+	// apt line is the anchor both ways: main names its rule, and a corpus
 	// written from this code would not hold it.
 	anchors := map[string][]string{}
 	for _, e := range entries {
@@ -270,6 +271,9 @@ func TestBranchCatchesEverythingMainCatches(t *testing.T) {
 	}
 	if r := anchors["apt-get -s dist-upgrade"]; !slices.Equal(r, []string{"pkg-implicit-remove"}) {
 		t.Errorf("main %s names %v for apt's simulation, want pkg-implicit-remove", mainCorpusCommit, r)
+	}
+	if r := anchors["arch -arm64 rm /srv/app/data.db"]; !slices.Equal(r, []string{"rm-files"}) {
+		t.Errorf("main %s names %v for rm after arch, want rm-files: write the corpus again from main", mainCorpusCommit, r)
 	}
 	for _, e := range entries {
 		if !made[e.Line] || len(e.Rules) == 0 {
