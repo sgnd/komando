@@ -2533,7 +2533,7 @@ exit 0
 Says whether the secret exists and what uses it, without its value. A person
 at a terminal can add --reveal to print it; from a program without a
 terminal (the Komando Mac app), komando first asks the person in its own
-window. komando never gives an AI agent the value (it references it as
+window. komando never shows an AI agent the value (it references it as
 credential:NAME instead). A warning says when the value starts or ends with
 a space, tab or line break, a common cause of a failing login; set it again
 with `komando credential password add NAME` if that is not part of it.
@@ -2738,7 +2738,7 @@ exit 0
 Says whether the secret exists and what uses it, without its value. A person
 at a terminal can add --reveal to print it; from a program without a
 terminal (the Komando Mac app), komando first asks the person in its own
-window. komando never gives an AI agent the value (it references it as
+window. komando never shows an AI agent the value (it references it as
 credential:NAME instead). A warning says when the value starts or ends with
 a space, tab or line break, a common cause of a failing login; set it again
 with `komando credential password add NAME` if that is not part of it.
