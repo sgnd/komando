@@ -144,7 +144,7 @@ not know? Set `KOMANDO_AGENT=1`.
    your commands then use that login. A server or conn added with
    `--login ask` (`host ssh show` or its type's show says `login: ask`) has no
    stored password, so komando asks the human to type it in its own
-   window, and you never see it. Every command that connects asks, even
+   window, and komando never shows it to you. Every command that connects asks, even
    `komando test`. If that gives `NEEDS_PERSON` (no screen, or a first
    connection) or `DECLINED` (they cancelled), do not retry: ask them to
    run `komando test SERVER` (for a conn: the command itself) in their

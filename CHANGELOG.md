@@ -41,7 +41,7 @@ its highlights; the sections below them give the details. Versions follow
 - **The docs say who can read the vault's key.** The vault is sealed on disk, and a program that runs as your own user, an AI agent's shell among them, can read the key on every platform: from the macOS keychain, the Linux Secret Service or the Windows Credential Manager, from `store.key`, or from the environment that holds `KOMANDO_VAULT_PASS`. The README, SECURITY.md and the Safety, Secrets, Settings and Security standards pages say so, with what komando does about it and what you can do: run the agent as another OS user, or keep the passphrase in a terminal no AI agent uses ([Settings and files, Limits](docs/features/settings.md#limits)). Security standards marks 6.4.2 (key material) as partly met.
 - **`VAULT_LOCKED`'s hint no longer tells anyone to export `KOMANDO_VAULT_PASS` in the shell that runs komando**, which may be an AI agent's. It says: run the command in a terminal no AI agent uses, with the variable set only there and not in a shell profile; an AI agent asks the user. The code and exit code stay.
 - **`komando doctor`** warns (`security:vault_pass_agent`) when `KOMANDO_VAULT_PASS` is in an AI agent's environment, names on its vault line what the seal does not keep out, and on a Mac says whether this komando program is signed with a Developer ID (`security:code_signature`). These are new check names: the output contract stays 3.
-- The help of `credential password show`, `credential token show`, `credential key show` and `database KIND backup`, and `REVEAL_NEEDS_TERMINAL`'s hint for a key, say what komando gives an AI agent ("komando never gives an AI agent the value"), not what an agent can get, and `VAULT_LOCKED`'s hint says an AI agent never asks for the passphrase. The password window of a `--login ask` server says komando never shows the password to the agent.
+- The help of `credential password show`, `credential token show`, `credential key show` and `database KIND backup`, and `REVEAL_NEEDS_TERMINAL`'s hint for a key, say what komando shows or gives an AI agent ("komando never shows an AI agent the value"), not what an agent can get, and `VAULT_LOCKED`'s hint says an AI agent never asks for the passphrase. The password window of a `--login ask` server says komando never shows the password to the agent.
 - **The macOS programs of komando's releases are not signed with a Developer ID**, so macOS has no lasting way to tell them apart from other programs of your user. The release job's signing step passed without saying so in its summary; it now says what it signed, or that it signed nothing.
 
 ## [0.21.0] - 2026-12-03
@@ -3265,10 +3265,9 @@ instead.
 ### Known limits
 
 - Any program of your user can read the store's key from the keychain
-  (macOS through `/usr/bin/security`, Windows Credential Manager, an
-  unlocked Linux keychain), and on macOS can lower the change count. An
-  agent running as your user is such a program. See "What the keychain
-  does not protect against" in docs/features/settings.md.
+  (the macOS keychain, Windows Credential Manager, an unlocked Linux
+  keychain), and on macOS can defeat the old-copy check. An agent running
+  as your user is such a program. See Limits in docs/features/settings.md.
 - On macOS a program with Accessibility permission can click "Allow once".
   Use the approval code, or keep that permission away from agent terminals.
 
@@ -4292,7 +4291,7 @@ instead.
   keys, and wrote the audit log elsewhere. A link to `~/.komando` counts as
   the usual folder. The guard (`komando guide install`) now also stops
   shell lines that set, export or unset `KOMANDO_HOME`.
-- The vault key in the OS keychain is read with `/usr/bin/security` on
+- The vault key in the OS keychain is read with the system's own tool on
   macOS and with `secret-tool` from `/usr/bin`, `/bin` or `/usr/local/bin`
   on Linux, never through `PATH`, as the approval window's tools already
   were.

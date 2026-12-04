@@ -197,7 +197,7 @@ komando credential key show deploy --reveal > deploy.key     # the private key o
   approval-code` on, the window also asks for the 6-digit code. A Linux or BSD desktop gets
   that window only with the approval code, and with no screen it stops
   with `REVEAL_NEEDS_TERMINAL`: run it in a terminal.
-- **komando never gives an AI agent a value or a private key**, not even
+- **komando never shows an AI agent a value or a private key**, not even
   with your yes: komando refuses with `REVEAL_NEEDS_TERMINAL` and opens no window. The
   agent uses `credential:NAME` in a command instead. A key through `ssh-gate`
   (the iPhone and iPad app) is refused too.

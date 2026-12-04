@@ -290,13 +290,13 @@ and change it (see [Secrets](secrets.md#where-they-are-kept-and-the-key)).
 A new vault keeps its key in the OS keychain, so a copy of this folder does
 not open the vault:
 
-- **macOS:** the keychain, through `/usr/bin/security`.
+- **macOS:** the login keychain.
 - **Linux:** the Secret Service, through `secret-tool` in `/usr/bin`, `/bin`
   or `/usr/local/bin`.
 - **Windows:** Credential Manager, as a credential for your user on this
   computer only (it does not roam to other computers).
 
-komando never looks for these tools in `PATH`. It makes the key at your
+komando never looks for the keychain's tools in `PATH`. It makes the key at your
 first secret, reads it back, and only then counts on it. A key the keychain
 already holds for this folder (from a vault you moved aside) is used, never
 replaced.
@@ -459,9 +459,9 @@ wherever komando keeps it:
     keyring or KeePassXC database. Windows Credential Manager has no such
     lock. While it is locked, every program that reads the key needs your
     password, komando included. On a Mac, macOS asks for it in its own
-    window, which names a tool of macOS, not komando or the program that
-    asked: type it only for a command you started yourself, since it
-    unlocks the keychain for every program until you lock it again. Without
+    window, which may not name the program that asked: type it only for a
+    command you started yourself, since it unlocks the keychain for every
+    program until you lock it again. Without
     it, komando stops with "the vault key is not in the keychain (…);
     unlock the keychain and run it again".
 - One case komando cannot see when it stores a new key: an item in a
