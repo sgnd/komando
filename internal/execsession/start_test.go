@@ -536,6 +536,44 @@ func TestStartScriptNormalEndKeepsTheCapper(t *testing.T) {
 	if after := size(); after <= before {
 		t.Errorf("out.log stayed at %d bytes after exit: the capper of a normal end was ended", before)
 	}
+	// the output goes on after exit, so a reader is told it may be incomplete
+	if _, err := os.Stat(filepath.Join(sessionDir(home), "partial")); err != nil {
+		t.Errorf("no partial mark while a writer the run left still fills out.log: %v", err)
+	}
+}
+
+// A capper slower than 3 s (a busy disk) after a run that left nothing
+// behind: exit comes only once out.log holds the whole output, and there
+// is no partial mark. A reader that sees exit takes out.log as complete.
+func TestStartScriptWaitsForASlowCapper(t *testing.T) {
+	home := t.TempDir()
+	got, code := runStart(t, home, Start{ID: testID, Run: startRun("echo hi"), LogMax: 1 << 20}, "", fakeSetsid(t, "0", true), slowHead(t, "5"))
+	if code != 0 {
+		t.Fatalf("exit %d, %q", code, got)
+	}
+	waitFile(t, home, "exit")
+	if o, _ := os.ReadFile(filepath.Join(sessionDir(home), "out.log")); string(o) != "hi\n" {
+		t.Errorf("out.log %q when exit was written, want the whole output", o)
+	}
+	if _, err := os.Stat(filepath.Join(sessionDir(home), "partial")); !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("a partial mark for a run that left nothing behind: %v", err)
+	}
+}
+
+// slowHead is a folder with a head that waits secs seconds before it
+// starts: the session's capper, slowed the way a busy disk slows it.
+func slowHead(t *testing.T, secs string) string {
+	t.Helper()
+	real, err := exec.LookPath("head")
+	if err != nil {
+		t.Skip("no head")
+	}
+	dir := t.TempDir()
+	script := "#!/bin/sh\nsleep " + secs + "\nexec " + sshx.Q(real) + " \"$@\"\n"
+	if err := os.WriteFile(filepath.Join(dir, "head"), []byte(script), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	return dir
 }
 
 // folderSizes lists the session folder's names and sizes, one per line.
