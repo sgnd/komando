@@ -293,7 +293,7 @@ v0.18.0.
 
 ### What the guard does not stop yet
 
-As of v0.21.0 these are not stopped, and each stays on that list until a
+As of v0.22.0 these are not stopped, and each stays on that list until a
 release says it is closed:
 
 - Program text an agent gives to an interpreter on the command line
@@ -525,7 +525,7 @@ script's JSON hold the same:
 
 | Field | What it holds |
 |---|---|
-| `remote` (JSON: `command`) | The command's text. Anything that looks like a secret is hidden (`TOKEN=VALUE`, `"password": "VALUE"`, a URL's password, the value after a secret's option, and the password word of the programs komando knows: a list of known programs, best effort, such as `mysql -pVALUE`, `docker login -p` or `echo PASSWORD | sudo -S`), and where komando cannot be sure where a value ends it hides more: to the end of the word, or the whole command. `[hidden]` stands for a value, `[hidden: a script of N bytes]` for a script whose commands are hidden. This is a best effort: a secret komando does not recognise, such as a password given as a plain word, stays (see [Limits](#limits)). |
+| `remote` (JSON: `command`) | The command's text. Anything that looks like a secret is hidden (`TOKEN=VALUE`, `"password": "VALUE"`, a URL's password, the value after a secret's option, and the password word of the programs komando knows: a list of known programs, best effort, such as `mysql -pVALUE`, `docker login -p` or `echo PASSWORD \| sudo -S`), and where komando cannot be sure where a value ends it hides more: to the end of the word, or the whole command. `[hidden]` stands for a value, `[hidden: a script of N bytes]` for a script whose commands are hidden. This is a best effort: a secret komando does not recognise, such as a password given as a plain word, stays (see [Limits](#limits)). |
 | `remote_commands` (JSON: `commands`) | The names of the programs that ran, as the safety checks read the command, also inside `sh -c` and `$( )` (best effort). A name that looks like a secret, or that komando found inside a hidden value, is `?`; a last `?` means komando could not read all of it. |
 | `remote_sha256` (JSON: `command_sha256`) | The SHA-256 of the command exactly as the server's shell got it, before komando's own `--env`, `--dir` and `--sudo`; for a command run without a shell (`cluster kubernetes exec`, `credential run`), of its words quoted for sh. With the original, a person can show what ran, and two runs of the same command can be matched. It is left out when the text hid anything: beside the hidden text, the hash would let a reader try guesses for the hidden value. A short command can be found from its hash; its names are stored anyway. |
 
