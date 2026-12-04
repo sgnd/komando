@@ -115,6 +115,7 @@ var guardPlainLines = []string{
 	"i=0; arr[$((i+1))]=2; echo ${arr[1]}",
 	`X=$(ls -d src/*); echo "$X"`, "grep -n 'let a[$(i)]' notes.txt",
 	"read V; X=$(echo $V a b); echo $X", "read V; X=$(echo $V a) Y=$(echo $V b) true", "read V; X=$(echo $V a b) true",
+	`W=/srv/app; D=$(ls -d $W/node_modules/.pnpm/pkg@1.7*/dist 2>/dev/null | head -1); sed -n 1,5p $D/index.mjs`,
 	`sed -n "$(grep -n y notes.txt | cut -d: -f1),+45p" notes.txt`, `sed -n "$(grep -n 'describe("x' t.ts | cut -d: -f1),\$p" t.ts`,
 	`D=$(ls -d /srv/app/pkg@1.7*/dist); echo $D`, "cat > notes.md <<EOF\npython3 reads os.environ here\nEOF",
 	`echo "$(grep 'a"b' notes.txt)" "$UNSET here"`,
