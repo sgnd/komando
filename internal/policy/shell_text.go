@@ -264,7 +264,16 @@ func printed(c lineCommand) (string, bool) {
 	if len(c.words) == 1 && c.words[0].Quoted {
 		return strings.TrimSuffix(strings.TrimPrefix(c.words[0].Text, "@\n"), "\n@"), true // 'text', or @' here-string '@
 	}
-	args, _, _ := unwrap(wordTexts(c.words))
+	for _, r := range readings(wordTexts(c.words), readTexts(c.words)) {
+		if s, ok := c.printedBy(r.args); ok {
+			return s, true // at most one reading names a printing program: main's reads the expansion as the program
+		}
+	}
+	return "", false
+}
+
+// printedBy is printed for the program and words args.
+func (c lineCommand) printedBy(args []string) (string, bool) {
 	if len(args) == 0 {
 		return "", false
 	}
@@ -483,6 +492,15 @@ func scriptBlocks(words []Token) []string {
 		}
 	}
 	return found
+}
+
+// readTexts are the words as the expansion readers take them (Token.Read).
+func readTexts(toks []Token) []string {
+	out := make([]string, len(toks))
+	for i, t := range toks {
+		out[i] = t.read()
+	}
+	return out
 }
 
 func wordTexts(toks []Token) []string {

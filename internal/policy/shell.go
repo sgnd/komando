@@ -35,6 +35,13 @@ type Token struct {
 	// s[Start:End]. Both are -1 for a word of other text (inside ` `, which
 	// the shell reads after undoing its backslashes). An operator has none.
 	Start, End int
+	// Read is Text as the expansion readers take it (expansionOnly,
+	// withoutExpansions, programVariable): each $NAME that a quote, a
+	// backslash or a substitution ended is written ${NAME} when a name
+	// character follows ("$x"rm is ${x}rm); "" when it is Text. Text stays
+	// the shell's literal word for every other reader: a here-document's
+	// delimiter, the read-only list, Plain, the approval text.
+	Read string
 }
 
 // SubLine is the line in a substitution that is a whole word. What it
@@ -94,6 +101,12 @@ type lexer struct {
 	heredocs []heredoc // started on this line; the bodies come after it
 	docAt    int       // just after the last <<
 	dq       []Token   // the line of the last $( ) in the last "..."
+	// nameAt is one past where an unbraced $NAME of an expansion starts in
+	// the word being read (0: none); names are the ones a quote, a
+	// backslash or a substitution ended, as [start, end) in the word
+	// (trackName, partEnds, braceNames)
+	nameAt int
+	names  [][2]int
 }
 
 type heredoc struct {
@@ -126,6 +139,9 @@ func (l *lexer) line(inSub bool) []Token {
 	word := func() {
 		if inWord {
 			t := Token{Text: cur.String(), Quoted: quoted, Expands: expands, Brace: marks.brace == 3, Code: marks.code, Proc: proc, Start: wordAt, End: l.i}
+			if r := l.braceNames(t.Text); r != t.Text {
+				t.Read = r
+			}
 			start := len(toks) == 0 || toks[len(toks)-1].Op || cmdKeywords[toks[len(toks)-1].Text]
 			switch {
 			case delim:
@@ -141,6 +157,7 @@ func (l *lexer) line(inSub bool) []Token {
 		cur.Reset()
 		inWord, quoted, expands, proc = false, false, false, nil
 		marks = wordMarks{}
+		l.nameAt, l.names = 0, nil
 	}
 	op := func(o string, n int) {
 		word()
@@ -159,6 +176,7 @@ func (l *lexer) line(inSub bool) []Token {
 				l.i++
 			}
 		case c == '\'':
+			l.partEnds(cur.Len())
 			j := strings.IndexByte(s[l.i+1:], '\'')
 			if j < 0 {
 				l.fail("an unclosed '")
@@ -168,34 +186,42 @@ func (l *lexer) line(inSub bool) []Token {
 			inWord, quoted = true, true
 			l.i = min(l.i+j+2, len(s)) // past the closing ', or the end when there is none
 		case c == '"':
+			l.partEnds(cur.Len())
 			l.i++
 			e, code := l.dquote(&cur)
+			l.partEnds(cur.Len())
 			expands, marks.code, proc = expands || e, marks.code || code, l.dqSub(proc)
 			inWord, quoted = true, true
 		case c == '\\' && next == '\n': // a line continuation
 			l.i += 2
 		case c == '\\':
+			l.partEnds(cur.Len())
 			if l.i+1 < len(s) {
 				cur.WriteByte(next)
 			}
 			inWord, quoted = true, true
 			l.i = min(l.i+2, len(s)) // a \ at the very end escapes nothing
 		case c == '$' && next == '\'':
+			l.partEnds(cur.Len())
 			l.i += 2
 			cur.WriteString(l.ansiC())
 			inWord, quoted = true, true
 		case c == '$' && next == '"':
+			l.partEnds(cur.Len())
 			l.i += 2
 			e, code := l.dquote(&cur)
+			l.partEnds(cur.Len())
 			expands, marks.code, proc = expands || e, marks.code || code, l.dqSub(proc)
 			inWord, quoted = true, true
 		case c == '$' && next == '(', (c == '<' || c == '>') && next == '(':
+			l.partEnds(cur.Len())
 			l.i += 2
 			l.subs = append(l.subs, l.subLine())
 			proc = l.lastSub(!inWord, c == '<')
 			cur.WriteString(Sub)
 			inWord, expands = true, true
 		case c == '`':
+			l.partEnds(cur.Len())
 			l.i++
 			l.backquote()
 			cur.WriteString(Sub)
@@ -212,26 +238,8 @@ func (l *lexer) line(inSub bool) []Token {
 				n++
 			}
 			op(";", n)
-		case c == '|':
-			switch next {
-			case '|':
-				op("||", 2)
-			case '&':
-				op("|", 2)
-			default:
-				op("|", 1)
-			}
-		case c == '&':
-			switch {
-			case next == '&':
-				op("&&", 2)
-			case next == '>' && l.i+2 < len(s) && s[l.i+2] == '>':
-				op("&>>", 3)
-			case next == '>':
-				op("&>", 2)
-			default:
-				op("&", 1)
-			}
+		case c == '|' || c == '&':
+			op(pipeOp(s[l.i:]))
 		case c == '(':
 			depth++
 			op("(", 1)
@@ -264,6 +272,7 @@ func (l *lexer) line(inSub bool) []Token {
 				expands = true // $NAME, ${NAME}, $1, $@ ...
 			}
 			marks.see(s, l.i)
+			l.trackName(cur.Len(), c, next)
 			cur.WriteByte(c)
 			inWord = true
 			l.i++
@@ -274,6 +283,20 @@ func (l *lexer) line(inSub bool) []Token {
 		l.fail("an unclosed $(")
 	}
 	return toks
+}
+
+// pipeOp is the operator that starts s, which starts with | or &, and
+// its length: || |& | && &>> &> &. |& is written |, as the pipe it is.
+func pipeOp(s string) (string, int) {
+	for _, o := range []string{"||", "&&", "&>>", "&>"} {
+		if strings.HasPrefix(s, o) {
+			return o, len(o)
+		}
+	}
+	if strings.HasPrefix(s, "|&") {
+		return "|", 2
+	}
+	return s[:1], 1
 }
 
 // peek is the character the lexer is at, and the one after it (0 at the
@@ -387,17 +410,20 @@ func (l *lexer) dquote(cur *strings.Builder) (expands, code bool) {
 			l.i++
 			return expands, false
 		case c == '\\' && l.i+1 < len(s) && strings.IndexByte("$`\"\\\n", s[l.i+1]) >= 0:
+			l.partEnds(cur.Len())
 			if s[l.i+1] != '\n' {
 				cur.WriteByte(s[l.i+1])
 			}
 			l.i += 2
 		case c == '$' && l.i+1 < len(s) && s[l.i+1] == '(':
+			l.partEnds(cur.Len())
 			l.i += 2
 			l.subs = append(l.subs, l.subLine())
 			l.dq = l.subs[len(l.subs)-1]
 			cur.WriteString(Sub)
 			expands = true
 		case c == '`':
+			l.partEnds(cur.Len())
 			l.i++
 			l.backquote()
 			cur.WriteString(Sub)
@@ -406,6 +432,11 @@ func (l *lexer) dquote(cur *strings.Builder) (expands, code bool) {
 			if c == '$' && l.i+1 < len(s) && s[l.i+1] != '"' && s[l.i+1] != ' ' {
 				expands = true
 			}
+			next := byte(0)
+			if l.i+1 < len(s) {
+				next = s[l.i+1]
+			}
+			l.trackName(cur.Len(), c, next)
 			cur.WriteByte(c)
 			l.i++
 		}

@@ -36,7 +36,8 @@ var (
 // programNames are the program names of one command's words: each wrapper
 // unwrapOne takes off and the program it runs, without keywords and
 // variable settings.
-func programNames(args []string) []string {
+func programNames(args, reads []string) []string {
+	all := args
 	var names []string
 	for n := 0; n <= wrapperLimit; n++ {
 		for len(args) > 0 && isAssignment(args[0]) {
@@ -52,11 +53,18 @@ func programNames(args []string) []string {
 		if !openingKeywords[name] {
 			names = append(names, args[0])
 		}
-		inner, _, wrapped := unwrapOne(args)
+		// the drop is decided on the words as the rules' walk takes them
+		// (Token.Read); a program variable is recorded as written ($GIT),
+		// never as the program it is read as
+		r := readsOf(all, reads, args)
+		if len(r) > 1 && expansionOnly(r[0]) && programVariable(r[0]) != "" {
+			return names
+		}
+		inner, _, wrapped := unwrapOne(r)
 		if !wrapped {
 			return names
 		}
-		args = inner
+		args = asArgs(r, args, inner)
 	}
 	return names
 }
