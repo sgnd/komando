@@ -160,7 +160,7 @@ func weakVpn(v *store.Vpn) string {
 func sealedStoreCheck(add func(name string, ok, warn bool, detail string, fix ...string), s vault.Strength) {
 	switch {
 	case s.Mode == "keyfile":
-		add("vault", false, true, "everything is sealed in "+store.StoreFile+", but its key is a file next to it (store.key): anyone with a copy of "+store.Home()+" (a backup) can open it. Move it into the OS keychain with `komando config vault keychain`, or use a passphrase of 15+ characters with `komando config vault passphrase`. Either way, a program that runs as your user, an AI agent too, can read the key")
+		add("vault", false, true, "everything is sealed in "+store.StoreFile+", but its key is a file next to it (store.key): anyone with a copy of "+store.Home()+" (a backup) can open it. Move it into the OS keychain with `komando config vault keychain`, or use a passphrase of 15+ characters with `komando config vault passphrase`. Either way, a program that runs as your user, an AI agent too, can read the key or the passphrase")
 	case s.Mode == "keychain":
 		add("vault", true, false, "everything sealed in "+store.StoreFile+" (AES-256-GCM), the key in the OS keychain: a copy of this folder does not open it, but a program that runs as your user, an AI agent too, can read the key")
 	case s.Mode == "passphrase" && vault.Passphrase() == "":
@@ -233,19 +233,23 @@ var selfCodesign = func() (string, error) {
 }
 
 // codeSignatureCheck says, on macOS, whether this komando program is signed
-// with a Developer ID. Only such a program can be told apart from other
-// programs of the same user, by macOS and by its keychain. A line to read,
-// not a problem: the person who runs komando cannot change it.
+// with a Developer ID. Only such a program has an identity that lasts
+// across updates, by which macOS and its keychain tell it apart from other
+// programs of the same user. A passed line whatever codesign answers: the
+// person who runs komando cannot change it. A warning when codesign gave no
+// answer, since nothing was checked.
 func codeSignatureCheck(add func(name string, ok, warn bool, detail string, fix ...string)) {
 	if runtime.GOOS != "darwin" {
 		return
 	}
-	add("code_signature", true, false, codeSignatureDetail(selfCodesign()))
+	detail, read := codeSignatureDetail(selfCodesign())
+	add("code_signature", read, !read, detail)
 }
 
 // codeSignatureDetail is the doctor line for what codesign printed about
-// this program (out) and how it ended (err).
-func codeSignatureDetail(out string, err error) string {
+// this program (out) and how it ended (err), and whether codesign gave an
+// answer.
+func codeSignatureDetail(out string, err error) (string, bool) {
 	devID, hardened, team := false, false, ""
 	for _, l := range strings.Split(out, "\n") {
 		switch {
@@ -263,17 +267,17 @@ func codeSignatureDetail(out string, err error) string {
 	}
 	switch {
 	case devID && team != "" && hardened:
-		return "this komando program is signed with a Developer ID (team " + team + ") and runs with the hardened runtime"
+		return "this komando program is signed with a Developer ID (team " + team + ") and runs with the hardened runtime", true
 	case devID && team != "":
-		return "this komando program is signed with a Developer ID (team " + team + "), without the hardened runtime"
+		return "this komando program is signed with a Developer ID (team " + team + "), without the hardened runtime", true
 	case err == nil || strings.Contains(out, "not signed at all"):
-		return "this komando program is not signed with a Developer ID, so macOS cannot tell it apart from other programs that run as your user"
+		return "this komando program is not signed with a Developer ID, so macOS has no lasting way to tell it apart from other programs that run as your user", true
 	}
 	why := firstLine(strings.TrimSpace(out))
 	if why == "" {
 		why = err.Error()
 	}
-	return "macOS's codesign could not read this komando program's signature: " + why
+	return "macOS's codesign could not read this komando program's signature: " + why, false
 }
 
 // plainConn says why a conn's traffic may be readable or forged on the

@@ -131,9 +131,9 @@ the backup. SQLite databases are copied as a database file instead. An
 existing FILE is never overwritten. The file holds your data: it is
 created readable only by you.
 
-An AI agent never gets the file: it holds every row as it is, passwords
-and tokens included, so an agent's backup needs a person, who runs it in
-their own terminal.`
+komando never makes the file for an AI agent: it holds every row as it is,
+passwords and tokens included, so an agent's backup needs a person, who
+runs it in their own terminal.`
 
 // dbDumpCmd is the body of `database KIND backup` (runBody).
 func dbDumpCmd() *cobra.Command {

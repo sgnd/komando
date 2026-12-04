@@ -26,7 +26,7 @@ import (
 //   - a person at a terminal is asked there (hidden, like ssh);
 //   - an app's call is asked in the app's window (engine.Call.AskPassword);
 //   - an AI agent's call opens komando's own window, where the person types
-//     it: the agent never sees it, and a person who cancels stops the
+//     it: komando never shows it to the agent, and a person who cancels stops the
 //     command (DECLINED), and the window stays shut for that server for a
 //     minute (loginCoolDown), so an agent cannot ask again and again;
 //   - a script, an agent with no screen and ssh-gate get NEEDS_PERSON;
@@ -318,7 +318,7 @@ func loginWindowText(cl *call, a askTarget) string {
 	}
 	text += name + " logs in with a password you type each time; komando never stores it"
 	if cl.isAgent() {
-		text += ", and the agent never sees it"
+		text += ", and komando never shows it to the agent"
 	}
 	return text + ". Every command that connects asks, even one that only looks (" + a.looks + ").\n\n" +
 		"Type the password of " + name + " to log in for this command only:"

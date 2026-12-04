@@ -59,12 +59,12 @@ func TestVaultLockedHintAtLogin(t *testing.T) {
 	if oe.Code != "VAULT_LOCKED" {
 		t.Fatalf("code %s", oe.Code)
 	}
-	for _, never := range []string{"export", "the shell that runs komando", "keychain", "`komando"} {
+	for _, never := range []string{"export", "the shell that runs komando", "keychain", "`komando", "never gets"} {
 		if strings.Contains(oe.Hint, never) {
 			t.Errorf("hint has %q: %q", never, oe.Hint)
 		}
 	}
-	for _, want := range []string{"a terminal no AI agent uses", "KOMANDO_VAULT_PASS set only there", "not in a shell profile", "an AI agent asks the user"} {
+	for _, want := range []string{"a terminal no AI agent uses", "KOMANDO_VAULT_PASS set only there", "not in a shell profile", "an AI agent asks the user", "never asks for the passphrase"} {
 		if !strings.Contains(oe.Hint, want) {
 			t.Errorf("hint lacks %q: %q", want, oe.Hint)
 		}

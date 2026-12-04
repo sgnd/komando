@@ -112,6 +112,10 @@ func TestStripUnlock(t *testing.T) {
 // background komando got on stdin (PassOnStdin) is not. doctor warns an AI
 // agent's call by this.
 func TestPassphraseFromEnv(t *testing.T) {
+	// whatever the shell that runs the tests exports: t.Setenv puts it back
+	// when the test ends, and the variable starts out unset
+	t.Setenv("KOMANDO_VAULT_PASS", "")
+	os.Unsetenv("KOMANDO_VAULT_PASS")
 	reset := func() {
 		passMu.Lock()
 		pass, passFromEnv, unlock = "", false, map[string]string{}

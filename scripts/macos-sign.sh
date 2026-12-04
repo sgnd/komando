@@ -46,7 +46,7 @@ if [ "$have" = 0 ]; then
   {
     echo "### macOS binaries: not signed with a Developer ID, not notarized"
     echo
-    echo "The Developer ID secrets are not set up (CONTRIBUTING.md, \"macOS signing\"), so this job signed nothing. The release carries the macOS binaries without a Developer ID signature and without the hardened runtime; the arm64 one has only the ad-hoc signature the Go linker gives. macOS cannot tell such a program apart from other programs of the same user."
+    echo "The Developer ID secrets are not set up (CONTRIBUTING.md, \"macOS signing\"), so this job signed nothing. The release carries the macOS binaries without a Developer ID signature and without the hardened runtime; the arm64 one has only the ad-hoc signature the Go linker gives. macOS has no lasting way to tell such a program apart from other programs of the same user."
   } >>"$summary"
   echo "signed=false" >>"$out"
   if [ "$required" = true ]; then

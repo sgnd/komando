@@ -3,6 +3,7 @@ package cli
 import (
 	"bytes"
 	"os"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -245,14 +246,34 @@ func TestVaultLockedHintKeepsThePassphraseFromAnAgent(t *testing.T) {
 			t.Errorf("the catalog hint %q, the error hint %q", e.Hint, hint)
 		}
 	}
-	for _, never := range []string{"export", "the shell that runs komando", "keychain", "`komando"} {
+	for _, never := range []string{"export", "the shell that runs komando", "keychain", "`komando", "never gets"} {
 		if strings.Contains(hint, never) {
 			t.Errorf("hint has %q: %q", never, hint)
 		}
 	}
-	for _, want := range []string{"a terminal no AI agent uses", "KOMANDO_VAULT_PASS set only there", "not in a shell profile", "an AI agent asks the user"} {
+	for _, want := range []string{"a terminal no AI agent uses", "KOMANDO_VAULT_PASS set only there", "not in a shell profile", "an AI agent asks the user", "never asks for the passphrase"} {
 		if !strings.Contains(hint, want) {
 			t.Errorf("hint lacks %q: %q", want, hint)
 		}
+	}
+}
+
+// A program that runs as the same user can read the vault's key
+// (docs/features/settings.md, Limits), so no help text or hint promises
+// that an AI agent never gets a secret: the words say what komando gives.
+func TestNoTextPromisesAnAgentNeverGetsASecret(t *testing.T) {
+	promise := regexp.MustCompile(`(?i)\bAI\s+agents?\s+never\s+gets?\b`)
+	for _, c := range allCommands(newRoot(tcl)) {
+		if m := promise.FindString(c.Short + "\n" + c.Long + "\n" + c.Annotations[helpNotes]); m != "" {
+			t.Errorf("%s: its help says %q", c.CommandPath(), m)
+		}
+	}
+	for _, e := range errorCodes {
+		if m := promise.FindString(e.Hint); m != "" {
+			t.Errorf("%s: its hint says %q", e.Code, m)
+		}
+	}
+	if m := promise.FindString(needsHuman("credential.key.show", "k", false).Hint); m != "" {
+		t.Errorf("REVEAL_NEEDS_TERMINAL for a key says %q", m)
 	}
 }

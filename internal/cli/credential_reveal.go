@@ -93,7 +93,7 @@ func needsHuman(cmdName, name string, noScreen bool) *out.Error {
 	case noScreen:
 		e.Hint = "komando could not ask in a window here (no screen, or a Linux or BSD desktop without the approval code); run " + run + " in a terminal"
 	case !valueShow[cmdName]:
-		e.Hint = "ask a person to run " + run + " in a terminal; an AI agent never gets a private key"
+		e.Hint = "ask a person to run " + run + " in a terminal; komando never gives an AI agent a private key"
 	}
 	return e
 }

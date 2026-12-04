@@ -95,8 +95,8 @@ func TestDoctorVaultLineNamesTheLimit(t *testing.T) {
 		if len(cs) != 1 || !strings.Contains(cs[0].Detail, "a program that runs as your user, an AI agent too, can read") {
 			t.Errorf("%s: %+v", s.Mode, cs)
 		}
-		if s.Mode == "keyfile" && !strings.Contains(cs[0].Detail, "its key is a file next to it") {
-			t.Errorf("keyfile: the Mac app's words are gone: %q", cs[0].Detail)
+		if s.Mode == "keyfile" && (!strings.Contains(cs[0].Detail, "its key is a file next to it") || !strings.Contains(cs[0].Detail, "can read the key or the passphrase")) {
+			t.Errorf("keyfile: %q", cs[0].Detail)
 		}
 	}
 }
@@ -143,17 +143,18 @@ func TestCodeSignatureDetail(t *testing.T) {
 		out  string
 		err  error
 		want string
+		read bool // codesign gave an answer (false: the line is a warning)
 	}{
-		{devID, nil, "is signed with a Developer ID (team ABCDE12345) and runs with the hardened runtime"},
-		{strings.Replace(devID, "flags=0x10000(runtime)", "flags=0x0(none)", 1), nil, "is signed with a Developer ID (team ABCDE12345), without the hardened runtime"},
+		{devID, nil, "is signed with a Developer ID (team ABCDE12345) and runs with the hardened runtime", true},
+		{strings.Replace(devID, "flags=0x10000(runtime)", "flags=0x0(none)", 1), nil, "is signed with a Developer ID (team ABCDE12345), without the hardened runtime", true},
 		// the release binaries of v0.21.0 and before
 		{"Identifier=a.out\nFormat=Mach-O thin (arm64)\nCodeDirectory v=20400 size=716414 flags=0x20002(adhoc,linker-signed) hashes=22385+0 location=embedded\n" +
-			"Signature=adhoc\nInfo.plist=not bound\nTeamIdentifier=not set\n", nil, "is not signed with a Developer ID, so macOS cannot tell it apart from other programs that run as your user"},
-		{"/usr/local/bin/komando: code object is not signed at all\n", errors.New("exit status 1"), "is not signed with a Developer ID"},
-		{"", errors.New("fork/exec /usr/bin/codesign: no such file or directory"), "could not read this komando program's signature"},
+			"Signature=adhoc\nInfo.plist=not bound\nTeamIdentifier=not set\n", nil, "is not signed with a Developer ID, so macOS has no lasting way to tell it apart from other programs that run as your user", true},
+		{"/usr/local/bin/komando: code object is not signed at all\n", errors.New("exit status 1"), "is not signed with a Developer ID", true},
+		{"", errors.New("fork/exec /usr/bin/codesign: no such file or directory"), "could not read this komando program's signature", false},
 	} {
-		if got := codeSignatureDetail(c.out, c.err); !strings.Contains(got, c.want) {
-			t.Errorf("%q:\n got %q\nwant %q in it", c.out, got, c.want)
+		if got, read := codeSignatureDetail(c.out, c.err); !strings.Contains(got, c.want) || read != c.read {
+			t.Errorf("%q:\n got %q, read %v\nwant %q in it, read %v", c.out, got, read, c.want, c.read)
 		}
 	}
 }
@@ -173,5 +174,17 @@ func TestDoctorCodeSignatureLine(t *testing.T) {
 		t.Errorf("not macOS: %+v", *line)
 	case runtime.GOOS == "darwin" && (line == nil || !line.OK || line.Warning || !strings.Contains(line.Detail, "Developer ID")):
 		t.Errorf("macOS: %+v", line)
+	}
+	if runtime.GOOS != "darwin" {
+		return
+	}
+	// a check that could not run is worth a look, never a pass
+	saved := selfCodesign
+	t.Cleanup(func() { selfCodesign = saved })
+	selfCodesign = func() (string, error) { return "", errors.New("signal: killed") }
+	var cs []securityCheck
+	codeSignatureCheck(collect(&cs))
+	if len(cs) != 1 || cs[0].OK || !cs[0].Warning || !strings.Contains(cs[0].Detail, "could not read") {
+		t.Errorf("codesign could not read it: %+v", cs)
 	}
 }
