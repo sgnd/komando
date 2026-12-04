@@ -27,7 +27,7 @@ const (
 	guardCorpusBase   = "testdata/guard_main_refuses_base.json.gz"
 	guardCorpus       = "testdata/guard_main_refuses.json.gz"
 	guardCorpusCommit = "7a63ab11" // the main both files were written from
-	guardCorpusCount  = 12618
+	guardCorpusCount  = 13259
 )
 
 // guardCorpusFile is a corpus file: the commit of the code that wrote it,
