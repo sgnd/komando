@@ -626,7 +626,7 @@ func TestStartScriptStopEndsTheCapperWait(t *testing.T) {
 // run left has ended, a read finds the output whole.
 func TestStartScriptPartialMarkGoesWhenTheWriterEnds(t *testing.T) {
 	home := t.TempDir()
-	got, code := runStart(t, home, Start{ID: testID, Run: startRun("(sleep 5; echo late) & echo early"), LogMax: 1 << 20}, "", fakeSetsid(t, "0", true))
+	got, code := runStart(t, home, Start{ID: testID, Run: startRun("(sleep 10; echo late) & echo early"), LogMax: 1 << 20}, "", fakeSetsid(t, "0", true))
 	if code != 0 {
 		t.Fatalf("exit %d, %q", code, got)
 	}
@@ -644,6 +644,45 @@ func TestStartScriptPartialMarkGoesWhenTheWriterEnds(t *testing.T) {
 		time.Sleep(100 * time.Millisecond)
 	}
 	t.Error("the partial mark stayed after the capper was done")
+}
+
+// The capper may run its removal of the mark before the root writes it,
+// and still be alive when the root looks (between its rm and its exit, or
+// not yet reaped): the capper's .done tells the root, so no mark stays on
+// a whole log. A slow head lets the root find the capper alive; a slow rm
+// of the root's input files lets the capper end first; a slow rm of the
+// mark keeps the capper alive after it.
+func TestStartScriptCapperDoneBeforeTheMark(t *testing.T) {
+	home := t.TempDir()
+	text, err := StartScript(Start{ID: testID, Shown: "x", Run: startRun("echo hi"), LogMax: 1 << 20})
+	if err != nil {
+		t.Fatal(err)
+	}
+	real, err := exec.LookPath("rm")
+	if err != nil {
+		t.Skip("no rm")
+	}
+	dir := t.TempDir()
+	rm := "#!/bin/sh\n" + sshx.Q(real) + " \"$@\"; c=$?\ncase \"$*\" in *\"/env\"*) sleep 3 ;; *\"/partial\"*) sleep 4 ;; esac\nexit $c\n"
+	if err := os.WriteFile(filepath.Join(dir, "rm"), []byte(rm), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	// without setsid the root does not wait for the capper: it reaches the
+	// mark at 3 s, while the slow head (4 s) still runs
+	cmd := exec.Command("sh", "-c", "umask 022; "+text)
+	cmd.Env = []string{"HOME=" + home, "PATH=" + dir + ":" + slowHead(t, "4") + ":" + noSetsidPath(t)}
+	got, err := cmd.Output()
+	if _, _, ferr := ReadStart("dev", exitOf(err), string(got), testID); ferr != nil {
+		t.Fatalf("start: %v (%v) %q", ferr, err, got)
+	}
+	waitFile(t, home, "exit")
+	if o := waitOut(t, home, "hi\n"); o != "hi\n" {
+		t.Fatalf("out.log %q", o)
+	}
+	time.Sleep(5 * time.Second) // the capper's slow rm ends
+	if _, err := os.Stat(filepath.Join(sessionDir(home), "partial")); !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("a partial mark stayed on a whole log: %v", err)
+	}
 }
 
 // When the partial mark cannot be written (here a folder of that name; on a

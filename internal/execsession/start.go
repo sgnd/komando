@@ -88,8 +88,9 @@ func StartScript(s Start) (string, error) {
 // still hold the output, or the capper is still busy after that wait, exit
 // is written anyway, after a partial mark: out.log may still grow, and a
 // reader says so instead of taking it as the whole output. The capper
-// removes the mark as its last step, so a later read finds the output
-// whole. When the mark cannot be written (no free inode), the root ends
+// writes .done and then removes the mark as its last steps, and the root
+// removes a mark it wrote after .done appeared, so whichever of the two
+// comes last, no mark stays on a whole log; a later read finds it whole. When the mark cannot be written (no free inode), the root ends
 // without exit rather than leave a short log that reads as whole. It
 // is written also after a stop's killed mark, which a stop that signalled
 // nothing takes back (the run ended on its own meanwhile). After a stop or
@@ -106,14 +107,14 @@ func wrapper(s Start) string {
 	// it); the capper ignores it, so head writes what it holds
 	return TreeScript + `; ` + AloneScript + `; trap '[ -z "$w" ] || kill -TERM $w 2>/dev/null' TERM; echo $$ > "$d/.w"; i=0; while [ ! -e "$d/.go" ] && [ $i -lt 50 ]; do sleep 0.1 2>/dev/null || sleep 1; i=$((i+1)); done; ` +
 		`[ -e "$d/.go" ] || exit 0; rm -f "$d/.w" "$d/.go"; ` +
-		`{ trap '' TERM; head -c ` + strconv.FormatInt(s.LogMax, 10) + ` > "$d/out.log"; n=$(wc -c | tr -d ' '); [ "$n" = 0 ] || echo "$n" > "$d/truncated"; rm -f "$d/partial"; } < "$d/.o" & k=$!; ` +
+		`{ trap '' TERM; head -c ` + strconv.FormatInt(s.LogMax, 10) + ` > "$d/out.log"; n=$(wc -c | tr -d ' '); [ "$n" = 0 ] || echo "$n" > "$d/truncated"; : > "$d/.done"; rm -f "$d/partial"; } < "$d/.o" & k=$!; ` +
 		`exec > "$d/.o" 2>&1; umask "$1"; ` + s.Run + `; umask 077; ` + watch + end +
 		`exec > /dev/null 2>&1; i=0; while kill -0 $k 2>/dev/null && [ $i -lt 3 ]; do sleep 1; i=$((i+1)); done; ` +
 		`if [ ! -s "$d/killed" ] && kill -0 $k 2>/dev/null && ks_alone; then i=0; while [ ! -s "$d/killed" ] && kill -0 $k 2>/dev/null && [ $i -lt ` + strconv.Itoa(capperWait) + ` ]; do sleep 1; i=$((i+1)); done; fi; ` +
 		`[ ! -s "$d/killed" ] || ! kill -0 $k 2>/dev/null || { t=$(ks_tree $k); kill -KILL $k $t 2>/dev/null; wait $k 2>/dev/null; ` +
 		`[ -e "$d/truncated" ] || [ "$(wc -c < "$d/out.log" | tr -d ' ')" -lt ` + strconv.FormatInt(s.LogMax, 10) + ` ] || echo 1 > "$d/truncated"; }; ` +
 		`p=; ! kill -0 $k 2>/dev/null || p=1; rm -f "$d/env" "$d/in" "$d/pw" "$d/.o"; ` +
-		`if [ -n "$p" ]; then : > "$d/partial" || exit 0; kill -0 $k 2>/dev/null || rm -f "$d/partial"; fi; ` +
+		`if [ -n "$p" ]; then : > "$d/partial" || exit 0; [ ! -e "$d/.done" ] || rm -f "$d/partial"; fi; ` +
 		`echo $c > "$d/exit.tmp" && mv "$d/exit.tmp" "$d/exit"`
 }
 

@@ -294,8 +294,11 @@ Good to know:
   says so in a warning (`meta.warnings` in JSON, with `next_from`): the
   output shown may be incomplete. The session then stays until a read finds
   the output whole, and `--attach ID --offset N` reads the rest once the
-  writer is done. A process that holds the output in another process group
-  (`setsid server &`) costs about 23 seconds before `exec` returns.
+  writer is done; `next_from` then comes with exit 0 too. On a server
+  without `setsid` komando cannot tell and warns after 3 seconds. A process
+  that holds the output in another process group (`setsid server &`) costs
+  about 23 seconds before `exec` returns; with a `--wait` shorter than that,
+  `exec` exits 7 and `--attach ID` gives the exit code.
 - `--stop` and `--remove` are changes: a protected server asks first, and a
   read-only key may not use them, nor `--read-only` (`USAGE`). `--stop` works only from the computer that
   started the run (`SESSION_RECORD_MISSING` elsewhere); a run started with

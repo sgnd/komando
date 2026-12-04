@@ -230,4 +230,7 @@ func TestExecSessionPartialSaysIncomplete(t *testing.T) {
 	if !slices.ContainsFunc(res.Meta.Warnings, func(w string) bool { return strings.Contains(w, "may be incomplete") }) {
 		t.Errorf("--attach warnings %q, want the partial note", res.Meta.Warnings)
 	}
+	if a := lastAudit(t); a["partial"] != true {
+		t.Errorf("--attach audit record %v, want partial", a)
+	}
 }

@@ -368,6 +368,7 @@ func attachSessions(cl *call, ctx context.Context, target string, so sessionOpts
 	}
 	hosts := []*store.Host{h}
 	deadline := time.Now().Add(so.wait)
+	partial := false // one server, its sessions read in turn
 	res := fanout(cl, ctx, st, hosts, func(ctx context.Context, c *sshx.Client) (any, error) {
 		var rs []execHostResult
 		for _, id := range so.attach {
@@ -375,6 +376,7 @@ func attachSessions(cl *call, ctx context.Context, target string, so sessionOpts
 			rr, err := s.follow(cl, ctx, c, so.offset, max(0, time.Until(deadline)), sshx.RunRequest{MaxOutput: maxOutput(cl, st)})
 			hr := execHostResult{Host: c.Host.Name, RunResult: rr, Error: errOrNil(err)}
 			s.fill(&hr)
+			partial = partial || s.partial
 			hr.OK = err == nil && rr.ExitCode == 0 && !rr.TimedOut
 			rs = append(rs, hr)
 		}
@@ -404,7 +406,11 @@ func attachSessions(cl *call, ctx context.Context, target string, so sessionOpts
 		data.Summary.FailedHosts = append(data.Summary.FailedHosts, hr.Host)
 	}
 	data.Summary.Total = len(data.Results)
-	audit(cl, st, "exec", hostNames(hosts), shown, data.Summary.Failed == 0, map[string]any{"attach": so.attach, "exit_codes": exitCodes(data.Results)})
+	rec := map[string]any{"attach": so.attach, "exit_codes": exitCodes(data.Results)}
+	if partial {
+		rec["partial"] = true
+	}
+	audit(cl, st, "exec", hostNames(hosts), shown, data.Summary.Failed == 0, rec)
 	return finishFleet(cl, "exec", data, data.Summary, worst, fails)
 }
 
