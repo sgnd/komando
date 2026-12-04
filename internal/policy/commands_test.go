@@ -177,8 +177,10 @@ func TestReadingsDisagreeOnACdAndMainsTable(t *testing.T) {
 			t.Errorf("the folder of %q is %q, want not known", c.args, c.at.dir)
 		}
 	}
-	if args, _, _ := mainReading([]string{"busybox", "rm", "/srv/app/data.db"}); args[0] != "busybox" {
-		t.Errorf("main's reading unwraps a wrapper main did not know: %q", args)
+	for w := range newWrappers {
+		if args, _, _ := mainReading([]string{w, "ls"}); len(args) == 0 || args[0] != w {
+			t.Errorf("mainReading(%s ls) = %q: it reads the branch's wrapper table, not main's", w, args)
+		}
 	}
 }
 
