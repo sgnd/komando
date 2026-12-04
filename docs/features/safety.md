@@ -676,8 +676,8 @@ The vault is sealed on disk; with its key in the keychain or behind a
 passphrase, a copy of komando's folder does not open it. It is not sealed
 against a program that runs as your own user, an AI agent's shell among
 them: such a program can read the vault's key on every platform.
-[Settings and files](settings.md#limits) says how, what komando does about
-it, and what you can do.
+[Settings and files](settings.md#limits) says who can read it, what
+komando does about it, and what you can do.
 
 An AI agent runs as your own user on your computer. The approval window,
 the masking and the guard stop mistakes and prompt injection (a web page or

@@ -23,7 +23,7 @@ Include what you found, how to reproduce it, and what an attacker could do with 
 
 A security problem in OpenSSH, a database, a cache, Kubernetes or another tool that komando talks to belongs to that project. Report it there.
 
-A known limit, not a new report: a program that runs as your own user, an AI agent's shell among them, can read the vault's key on every platform and open the vault outside komando. [Settings and files](docs/features/settings.md#limits) says how, what komando does about it, and what you can do.
+A known limit, not a new report: a program that runs as your own user, an AI agent's shell among them, can read the vault's key on every platform and open the vault outside komando. [Settings and files](docs/features/settings.md#limits) says who can read it, what komando does about it, and what you can do.
 
 ## How komando keeps you safe
 

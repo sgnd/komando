@@ -311,7 +311,7 @@ from its own context (then the key is in the transcript) or from a file
   [Move to another computer](import.md#copy-the-folder-everything-with-passwords)).
 - A program that runs as your own user, an AI agent's shell included, can
   read the key on every platform; see [Settings and files](settings.md#limits)
-  for how, and what you can do.
+  for who can read it, and what you can do.
 
 ## Troubleshooting
 
