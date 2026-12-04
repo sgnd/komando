@@ -277,3 +277,14 @@ func TestProtectedServerAsksWhatTheRulesReadAsNothing(t *testing.T) {
 		})
 	}
 }
+
+// komando's facts read pending updates with apt's simulation: its line,
+// plain and behind the timeout variable the facts script uses, names no
+// rule (pkg-implicit-remove takes -o for this one setting only).
+func TestFactsSimulationNamesNoRule(t *testing.T) {
+	for _, line := range []string{aptSimCommand, "$T " + aptSimCommand, "timeout 60 " + aptSimCommand} {
+		if hits := policy.Check(line, nil); len(hits) > 0 {
+			t.Errorf("%q: %s", line, hits[0].ID)
+		}
+	}
+}
