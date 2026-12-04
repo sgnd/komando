@@ -488,6 +488,11 @@ func TestScreenFormTyped(t *testing.T) {
 // themselves, so a changed question or flag text shows here.
 func TestScreenFormsGolden(t *testing.T) {
 	fillTest(t)
+	// The add form's login default is "My SSH key" when the computer has an
+	// agent or a key in ~/.ssh, else a typed password (serverLoginDefault).
+	// The golden is the first: pin it, so the screen does not depend on the
+	// machine's agent or on a key an earlier test left in the shared home.
+	t.Setenv("SSH_AUTH_SOCK", "/komando-test-agent.sock")
 	was := out.UnicodeOK
 	out.UnicodeOK = func() bool { return true }
 	t.Cleanup(func() { out.UnicodeOK = was })
