@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"maps"
 	"path/filepath"
 	"regexp"
 	"slices"
@@ -213,6 +214,11 @@ const (
 	aliasFrom     = "\x00alias-from"
 	inUseVar      = "\x00in-use"
 	onlyLookupVar = "\x00only-lookup"
+	// outputPassVar marks a line read again with its command outputs
+	// written in (outputEdits): a program word there that is a glob comes
+	// from the names an output prints, since the first reading checked
+	// every program word the line wrote
+	outputPassVar = "\x00output-pass"
 	// cdHomeVar holds the HOME a NAME=value word gives the program in
 	// front of which it stands (HOME=DIR cd): cd alone goes there
 	cdHomeVar = "\x00cd-home"
@@ -377,7 +383,7 @@ func (v lineVars) expandWord(cl *call, w, home, cwd string) (words []string, kno
 		if !ok {
 			known = false
 			walk(s, end, n+1)
-			vals = []string{""}
+			vals = append([]string{""}, vals...) // empty, and the readings of its known parts
 		}
 		for _, val := range vals {
 			walk(s[:start]+val+s[end:], start+len(val), n+1)
@@ -600,7 +606,10 @@ func (v lineVars) values(cl *call, name, home, cwd string) ([]string, bool) {
 		}
 	}
 	if vals, ok := v[name]; ok {
-		return vals, vals != nil
+		if vals == nil {
+			return v[partVar(name)], false // unknown, with the readings of its parts the guard knows
+		}
+		return vals, true
 	}
 	if _, ok := v[anyVar]; ok && !shellNumbers[name] {
 		return nil, false
@@ -651,6 +660,7 @@ func (v lineVars) set(cl *call, name string, vals []string, known, sure bool, ho
 	}
 	if old == nil || !known {
 		v[name] = nil
+		v.addReadings(name, vals)
 		return
 	}
 	all := slices.Clone(old)
@@ -718,4 +728,34 @@ func trapRunsAnyTime(args []string) bool {
 		}
 	}
 	return false
+}
+
+// partVar is the note that holds, for a variable whose value the guard
+// cannot know whole, the readings of it that it can: a value with a part
+// it cannot know, read with that part as itself and as empty, and the
+// words a command output prints. A read of the variable checks them; the
+// value stays unknown, so it is no known program.
+func partVar(name string) string { return "\x00part " + name }
+
+// addReadings adds vals to the readings of name's unknown value.
+func (v lineVars) addReadings(name string, vals []string) {
+	all := slices.Clone(v[partVar(name)])
+	for _, x := range vals {
+		if x != "" && !slices.Contains(all, x) && len(all) < maxValues {
+			all = append(all, x)
+		}
+	}
+	if len(all) > 0 {
+		v[partVar(name)] = all
+	}
+}
+
+// withNote is a copy of vars with the note key set.
+func withNote(vars lineVars, key string) lineVars {
+	v := maps.Clone(vars)
+	if v == nil {
+		v = lineVars{}
+	}
+	v[key] = nil
+	return v
 }

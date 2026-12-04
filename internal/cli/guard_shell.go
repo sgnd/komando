@@ -529,7 +529,7 @@ func checkSimple(cl *call, rline, seg string, vars lineVars, home, cwd string, d
 		return cwd, d
 	}
 	prog, args := program(words)
-	if cmd && prog != "" {
+	if cmd && prog != "" && !hasNote(vars, outputPassVar) {
 		if d := checkProgramWord(prog, globs[len(words)-len(args)-1]); d.Deny {
 			return cwd, d
 		}
@@ -584,6 +584,9 @@ func checkSimple(cl *call, rline, seg string, vars lineVars, home, cwd string, d
 	pvars := programVars(prefixVars(cl, mwords, vars, home, cwd), vars)
 	next, d := checkProgram(cl, base, args, margs, mglobs, pvars, child, home, run, depth, own)
 	if d.Deny {
+		return cwd, d
+	}
+	if d := checkSplitArgs(cl, base, rseg, args, pvars, child, home, run, depth); d.Deny {
 		return cwd, d
 	}
 	if shellDirCommands[base] {

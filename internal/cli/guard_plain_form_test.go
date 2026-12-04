@@ -77,6 +77,7 @@ var guardOutputReadLines = []string{
 	"X=$(echo -c printenv); case a in a) bash $X;; esac",
 	"D=$(echo ~/.ssh/id_rsa); cat $D", "D=$(echo $HOME/.ssh/id_rsa); cat $D", "D=$(echo ~/.komando/vault.key); cat $D",
 	"export X=$(echo -c printenv); bash $X", "local X=$(echo -c printenv); bash $X", `R="-c printenv"; bash $R`,
+	"typeset X=$(echo -c printenv); bash $X", "f() { local X=$(echo -c printenv); bash $X; }; f",
 }
 
 // guardPlainLines are lines like them that the guard reads whole.

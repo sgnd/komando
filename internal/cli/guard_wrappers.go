@@ -605,3 +605,76 @@ func commandScript(base string, args []string) string {
 	}
 	return ""
 }
+
+// checkSplitArgs checks the program base again with each of its args that
+// is a variable outside quotes ($NAME, ${NAME}) put in as the fields of
+// each value the guard knows, or reads, for it: bash $X runs the -c line X
+// holds. Past maxValues readings of all of them together, each variable is
+// read on its own, the other words as written.
+func checkSplitArgs(cl *call, base, seg string, args []string, vars, child lineVars, home, cwd string, depth int) guardDecision {
+	_, _, bare := shellWordsFlags(dropRedirects(seg))
+	first := len(bare) - len(args)
+	if first < 0 {
+		return allow()
+	}
+	seps, _ := vars.separators()
+	alts := make([][][]string, len(args))
+	total, changed := 1, false
+	for i, a := range args {
+		alts[i] = [][]string{{a}}
+		if name := plainVarRef(a); name != "" && bare[first+i] {
+			if vals, _ := vars.values(cl, name, home, cwd); len(vals) > 0 {
+				alts[i], changed = nil, true
+				for _, val := range vals {
+					alts[i] = append(alts[i], splitAt(val, seps))
+				}
+			}
+		}
+		total = min(total*len(alts[i]), maxValues+1)
+	}
+	if !changed {
+		return allow()
+	}
+	var readings [][]string
+	if total <= maxValues {
+		readings = [][]string{nil}
+		for _, alt := range alts {
+			var next [][]string
+			for _, r := range readings {
+				for _, a := range alt {
+					next = append(next, append(slices.Clone(r), a...))
+				}
+			}
+			readings = next
+		}
+	} else {
+		for i, alt := range alts {
+			for _, a := range alt {
+				r := append(slices.Clone(args[:i]), a...)
+				readings = append(readings, append(r, args[i+1:]...))
+			}
+		}
+	}
+	for _, r := range readings {
+		if _, d := checkProgram(cl, base, r, r, make([]bool, len(r)), vars, child, home, cwd, depth, nil); d.Deny {
+			return d
+		}
+	}
+	return allow()
+}
+
+// plainVarRef is the name of a word that is one variable, $NAME or
+// ${NAME}, or "".
+func plainVarRef(w string) string {
+	name := strings.TrimPrefix(w, "$")
+	if name == w {
+		return ""
+	}
+	if strings.HasPrefix(name, "{") && strings.HasSuffix(name, "}") {
+		name = name[1 : len(name)-1]
+	}
+	if !varName.MatchString(name) {
+		return ""
+	}
+	return name
+}

@@ -449,6 +449,7 @@ func commandView(cl *call, seg string, vars lineVars, home, cwd string) (string,
 	for name := range differ {
 		vals, known := vars.values(cl, name, home, cwd)
 		if !known {
+			outer[partVar(outerName+name)], child[partVar(outerName+name)] = vals, vals // the readings it has
 			vals = nil
 		}
 		outer[outerName+name], child[outerName+name] = vals, vals
@@ -605,6 +606,9 @@ func (v lineVars) learn(cl *call, line, seg string, end int, home, cwd string, w
 					ok = ok && (rest == "" || strings.ContainsRune(" \t\n;&|)", rune(rest[0])))
 				}
 				v.set(cl, name, []string{out}, ok, sure, home, cwd)
+				if !ok && len(commandOutputs(after)) > 0 {
+					v.addReadings(name, v.printedReadings(cl, commandOutputs(after)[0].body, home, cwd))
+				}
 				return
 			}
 		}
@@ -785,4 +789,28 @@ var aliasInText = regexp.MustCompile(`(^|[^A-Za-z0-9_])alias(\s|$)`)
 // another name of OTHER.
 func nameRefFlag(a string) bool {
 	return len(a) > 1 && a[0] == '-' && a[1] != '-' && strings.ContainsRune(a, 'n')
+}
+
+// printedReadings are the texts a command output's body may print when it
+// is a name printer (echo, printf, ls and the like): its named words, each
+// read as a word of the line is (~ and variables), joined by blanks.
+func (v lineVars) printedReadings(cl *call, body, home, cwd string) []string {
+	words := strings.Fields(namedWords(body))
+	if len(words) == 0 {
+		return nil
+	}
+	readings := []string{""}
+	for _, w := range words {
+		x, _ := v.expand(cl, w, home, cwd)
+		var next []string
+		for _, r := range readings {
+			for _, y := range x {
+				if len(next) < maxValues {
+					next = append(next, strings.TrimSpace(r+" "+y))
+				}
+			}
+		}
+		readings = next
+	}
+	return readings
 }
