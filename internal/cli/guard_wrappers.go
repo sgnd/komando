@@ -436,15 +436,14 @@ func isXargs(w string) bool { return filepath.Base(w) == "xargs" }
 // next word is the line a shell runs.
 var dashC = regexp.MustCompile(`^-[A-Za-z]*c[A-Za-z]*$`)
 
-func isWrapper(w string) bool {
-	switch w {
-	case "env", "sudo", "doas", "time", "nohup", "exec", "command", "nice", "xargs",
-		"timeout", "setsid", "stdbuf", "chrt", "ionice", "taskset", "caffeinate", "busybox", "toybox", "unbuffer", "rtk",
-		"arch", "sandbox-exec", "xcrun":
-		return true
-	}
-	return false
-}
+func isWrapper(w string) bool { return wrapperNames[w] }
+
+// wrapperNames are the programs the guard reads as running the program
+// after them; the policy's table must hold each (the guard's test of the
+// two tables ranges over this one).
+var wrapperNames = map[string]bool{"env": true, "sudo": true, "doas": true, "time": true, "nohup": true, "exec": true, "command": true,
+	"nice": true, "xargs": true, "timeout": true, "setsid": true, "stdbuf": true, "chrt": true, "ionice": true, "taskset": true,
+	"caffeinate": true, "busybox": true, "toybox": true, "unbuffer": true, "rtk": true, "arch": true, "sandbox-exec": true, "xcrun": true}
 
 // wrapperValue are the wrappers' flags that take the next word as a value.
 var wrapperValue = map[string]map[string]bool{

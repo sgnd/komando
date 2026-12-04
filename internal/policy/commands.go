@@ -16,6 +16,15 @@ type simpleCommand struct {
 	upstream  [][]string // the commands piped into this one, in order
 	container bool       // it runs in a container (docker exec, kubectl exec)
 	stdin     bool       // its input is a redirect (< file, <<, <<<)
+	// aptConfig: the line names apt's config (aptConfigNamed), so an apt
+	// simulation on it is not trusted
+	aptConfig bool
+	// afterExpansion: an expansion-only word stood in the program's place
+	// and was taken off ($CMD -rf /x, $(true) rm /x): args may be the
+	// expansion's arguments (unknownProgram). expanded: the readers found
+	// these words after an expansion, taken off or taken out of the program
+	// word, so the text rules judge them as a line too (expandedLines).
+	afterExpansion, expanded bool
 }
 
 // folder is where a command runs: the folder the cds before it on the
@@ -50,7 +59,13 @@ func simpleCommands(cmd string) (cmds []simpleCommand, whole bool) {
 	at := folder{known: !setsCompose(cmd)}
 	whole = true
 	budget := readBudget(len(cmd))
-	return commandsIn(cmd, 0, &at, &whole, &budget, nil), whole
+	cmds = commandsIn(cmd, 0, &at, &whole, &budget, nil)
+	if aptConfigNamed.MatchString(cmd) {
+		for i := range cmds {
+			cmds[i].aptConfig = true
+		}
+	}
+	return cmds, whole
 }
 
 // readingDepth is how many levels of text handed to a shell (sh -c, eval,
@@ -100,28 +115,53 @@ func commandsIn(cmd string, depth int, at *folder, whole *bool, budget *int, nam
 	var out []simpleCommand
 	for _, line := range Tokens(cmd) {
 		var cur simpleCommand
+		var reads []string  // cur.args as the expansion readers take them (Token.Read)
 		var pipe [][]string // the commands of the pipeline so far
 		flush := func() {
 			if names != nil {
-				*names = append(*names, programNames(cur.args)...)
+				*names = append(*names, programNames(cur.args, reads)...)
 			}
-			args, container, read := unwrap(cur.args)
+			rs := readings(cur.args, reads)
+			args, container, read, dropped := rs[0].args, rs[0].container, rs[0].whole, rs[0].dropped
 			*whole = *whole && read
+			// the two readings disagree about a cd: the folder is not known
+			cdsDiffer := len(rs) > 1 && (len(args) > 0 && isCd(args[0])) != (len(rs[1].args) > 0 && isCd(rs[1].args[0]))
 			switch {
 			case len(args) == 0:
-			case strings.EqualFold(path.Base(args[0]), "cd") || strings.EqualFold(path.Base(args[0]), "pushd"):
+			case cdsDiffer:
+				*at = folder{}
+				if !isCd(args[0]) {
+					out = append(out, simpleCommand{args: args, at: *at, upstream: slices.Clone(pipe), container: container, stdin: cur.stdin, afterExpansion: dropped, expanded: dropped})
+				}
+			case isCd(args[0]):
 				*at = at.cd(args[1:])
 			default:
-				out = append(out, simpleCommand{args: args, at: *at, upstream: slices.Clone(pipe), container: container, stdin: cur.stdin})
+				c := simpleCommand{args: args, at: *at, upstream: slices.Clone(pipe), container: container, stdin: cur.stdin, afterExpansion: dropped, expanded: dropped}
+				out = append(out, c)
+				if bare := withoutExpansions(readsOf(cur.args, reads, args)[0]); bare != "" {
+					// $(x)rm, ${X}docker exec ...: read as rm, as docker exec,
+					// too, keeping the word as written
+					vargs, vcontainer, vread, vdropped := unwrapProgram(append([]string{bare}, args[1:]...))
+					*whole = *whole && vread
+					if len(vargs) > 0 {
+						c.args, c.container, c.afterExpansion, c.expanded = vargs, container || vcontainer, vdropped, true
+						out = append(out, c)
+					}
+				}
+			}
+			// main's reading of the command, when it differs: judged too
+			if len(rs) > 1 && len(rs[1].args) > 0 && !isCd(rs[1].args[0]) {
+				*whole = *whole && rs[1].whole
+				out = append(out, simpleCommand{args: rs[1].args, at: *at, upstream: slices.Clone(pipe), container: rs[1].container, stdin: cur.stdin})
 			}
 			pipe = append(pipe, args)
-			cur = simpleCommand{}
+			cur, reads = simpleCommand{}, nil
 		}
 		for i := 0; i < len(line); i++ {
 			t := line[i]
 			switch {
 			case !t.Op:
-				cur.args = append(cur.args, t.Text)
+				cur.args, reads = append(cur.args, t.Text), append(reads, t.read())
 			case isRedirect(t.Text):
 				cur.stdin = cur.stdin || t.Text[0] == '<'
 				if t.Text == "<<" && i+1 < len(line) && line[i+1].Body == unreadableMark {
@@ -155,6 +195,11 @@ func commandsIn(cmd string, depth int, at *folder, whole *bool, budget *int, nam
 	return out
 }
 
+// isCd: the word is cd or pushd, which the walk follows into a folder.
+func isCd(w string) bool {
+	return strings.EqualFold(path.Base(w), "cd") || strings.EqualFold(path.Base(w), "pushd")
+}
+
 func isRedirect(op string) bool {
 	return op[0] == '>' || op[0] == '<' || len(op) > 1 && op[0] == '&' && op[1] == '>'
 }
@@ -171,23 +216,33 @@ type wrapper struct {
 	operands int
 }
 
+// newWrappers are the wrappers this table has that main's had not:
+// mainReading does not read them (it is main's reading).
+var newWrappers = map[string]bool{"chrt": true, "taskset": true, "caffeinate": true, "busybox": true, "toybox": true, "rtk": true}
+
 var wrappers = map[string]wrapper{
-	"sudo":     {valued: "ugpCDhrtUTR", long: []string{"--user", "--group", "--prompt", "--close-from", "--chdir", "--host", "--role", "--type", "--other-user", "--command-timeout", "--chroot"}},
-	"doas":     {valued: "uCa"},
-	"env":      {valued: "uCSaPLU", long: []string{"--unset", "--chdir", "--split-string", "--argv0"}},
-	"nice":     {valued: "n", long: []string{"--adjustment"}},
-	"ionice":   {valued: "cnpPu", long: []string{"--class", "--classdata", "--pid", "--pgid", "--uid"}},
-	"timeout":  {valued: "sk", long: []string{"--signal", "--kill-after"}, operands: 1},
-	"stdbuf":   {valued: "ioe", long: []string{"--input", "--output", "--error"}},
-	"xargs":    {valued: "IELnPsdaRJS", long: []string{"--arg-file", "--delimiter", "--max-args", "--max-procs", "--max-chars", "--process-slot-var"}},
-	"chroot":   {long: []string{"--userspec", "--groups"}, operands: 1},
-	"flock":    {valued: "wE", long: []string{"--timeout", "--wait", "--conflict-exit-code"}, operands: 1},
-	"nohup":    {},
-	"setsid":   {},
-	"time":     {valued: "fo", long: []string{"--format", "--output"}},
-	"exec":     {valued: "a"},
-	"builtin":  {},
-	"unbuffer": {},
+	"sudo":       {valued: "ugpCDhrtUTR", long: []string{"--user", "--group", "--prompt", "--close-from", "--chdir", "--host", "--role", "--type", "--other-user", "--command-timeout", "--chroot"}},
+	"doas":       {valued: "uCa"},
+	"env":        {valued: "uCSaPLU", long: []string{"--unset", "--chdir", "--split-string", "--argv0"}},
+	"nice":       {valued: "n", long: []string{"--adjustment"}},
+	"ionice":     {valued: "cnpPu", long: []string{"--class", "--classdata", "--pid", "--pgid", "--uid"}},
+	"timeout":    {valued: "sk", long: []string{"--signal", "--kill-after"}, operands: 1},
+	"stdbuf":     {valued: "ioe", long: []string{"--input", "--output", "--error"}},
+	"xargs":      {valued: "IELnPsdaRJS", long: []string{"--arg-file", "--delimiter", "--max-args", "--max-procs", "--max-chars", "--process-slot-var"}},
+	"chroot":     {long: []string{"--userspec", "--groups"}, operands: 1},
+	"flock":      {valued: "wE", long: []string{"--timeout", "--wait", "--conflict-exit-code"}, operands: 1},
+	"nohup":      {},
+	"setsid":     {},
+	"time":       {valued: "fo", long: []string{"--format", "--output"}},
+	"exec":       {valued: "a"},
+	"builtin":    {},
+	"unbuffer":   {},
+	"chrt":       {valued: "TPD", long: []string{"--sched-runtime", "--sched-period", "--sched-deadline"}, operands: 1},
+	"taskset":    {operands: 1},
+	"caffeinate": {valued: "tw"},
+	"busybox":    {},
+	"toybox":     {},
+	"rtk":        {},
 	// macOS: arch -arch NAME, sandbox-exec's profile, xcrun's SDK
 	"arch":         {valued: "ed", long: []string{"-arch"}},
 	"sandbox-exec": {valued: "fnpD"},
@@ -198,15 +253,114 @@ var wrappers = map[string]wrapper{
 // xargsInput stands for the words xargs adds from its input.
 const xargsInput = "{xargs input}"
 
-// unwrap takes wrappers and variable settings off the front of a command,
-// so the words start with the program that really runs. A word it cannot
-// place is taken as the program: the rules then see more, not less.
-// container says the words run in a container (docker or kubectl exec).
-// whole is false when a wrapper is still in front after wrapperLimit of
-// them: the program that runs is not known.
-func unwrap(args []string) (_ []string, container, whole bool) {
+// reading is one way to take a command's words: the program and its
+// words with the wrappers taken off, whether they run in a container,
+// whether the wrappers were read to the end, and whether an
+// expansion-only word was taken off the program's place.
+type reading struct {
+	args                      []string
+	container, whole, dropped bool
+}
+
+// readings are the ways every reader of the policy takes a command: the
+// reading that takes expansions off (unwrapProgramReads, deciding on
+// reads, the words as the expansion readers take them: Token.Read), and
+// main's reading (mainReading), the second only when it differs. A
+// reader that unwraps a command calls readings, so none judges the first
+// reading alone: a reading adds hits to main's, never takes one away.
+func readings(args, reads []string) []reading {
+	b, bc, bw, bd := unwrapProgramReads(args, reads)
+	rs := []reading{{b, bc, bw, bd}}
+	if m, mc, mw := mainReading(args); !slices.Equal(m, b) {
+		rs = append(rs, reading{m, mc, mw, false})
+	}
+	return rs
+}
+
+// unwrapProgram takes wrappers and variable settings off the front of a
+// command, so the words start with the program that really runs. A word
+// it cannot place is taken as the program: the rules then see more, not
+// less. container says the words run in a container (docker or kubectl
+// exec); whole is false when a wrapper is still in front after
+// wrapperLimit of them (the program that runs is not known); dropped says
+// whether the last word it took off was an expansion-only word in the
+// program's place ($CMD -rf /x): the words left may be that program's
+// arguments. Readers call readings, which also gives main's reading.
+func unwrapProgram(args []string) (_ []string, container, whole, dropped bool) {
+	return unwrapProgramReads(args, args)
+}
+
+// readsOf is reads for args, which is all or a tail of it: the words as the
+// expansion readers take them (Token.Read). A wrapper that made new words
+// gives them as they are. args is found in all by the address of its
+// first word: the walk's readers give back tails of the words they get,
+// or new words (asArgs maps those back).
+func readsOf(all, reads, args []string) []string {
+	if n := len(args); n > 0 && n <= len(all) && len(reads) == len(all) && &all[len(all)-n] == &args[0] {
+		return reads[len(reads)-n:]
+	}
+	return args
+}
+
+// unwrapProgramReads is unwrapProgram with reads, args as the expansion
+// readers take them: an expansion-only word, or a program variable, is
+// found in reads ("$x"rm is ${x}rm there, one name xrm in args).
+func unwrapProgramReads(args, reads []string) (_ []string, container, whole, dropped bool) {
+	all := args
 	for n := 0; ; n++ {
-		inner, inContainer, wrapped := unwrapOne(args)
+		if dropped && len(args) > 0 && isAssignment(args[0]) {
+			// $X of=/dev/sda: the word after an empty one runs, and is no
+			// variable setting (bash read those before it)
+			return args, container, true, dropped
+		}
+		for len(args) > 0 && isAssignment(args[0]) {
+			args = args[1:]
+		}
+		r := readsOf(all, reads, args)
+		inner, inContainer, wrapped := unwrapOne(r)
+		inner = asArgs(r, args, inner)
+		if !wrapped {
+			return inner, container, true, dropped
+		}
+		if n == wrapperLimit {
+			return args, container, false, dropped
+		}
+		dropped = len(r) > 1 && expansionOnly(r[0])
+		args, container = inner, container || inContainer
+	}
+}
+
+// asArgs is inner, which unwrapOne gave back for r (the reads of args), in
+// the shell's words: the same tail of args where inner is a tail of r, and
+// where it is r's tail behind a program name unwrapOne put in front ($GIT
+// is git, in a new slice).
+func asArgs(r, args, inner []string) []string {
+	tail := func(w []string) bool { return len(w) > 0 && len(w) <= len(r) && &w[0] == &r[len(r)-len(w)] }
+	switch {
+	case tail(inner):
+		return args[len(args)-len(inner):]
+	case len(inner) > 1 && len(inner)-1 <= len(r) && slices.Equal(inner[1:], r[len(r)-len(inner)+1:]):
+		return append([]string{inner[0]}, args[len(args)-len(inner)+1:]...)
+	case len(inner) > 1 && inner[len(inner)-1] == xargsInput && len(inner)-1 <= len(r) && slices.Equal(inner[:len(inner)-1], r[len(r)-len(inner)+1:]):
+		return append(slices.Clone(args[len(args)-len(inner)+1:]), xargsInput) // xargs' words, and its input
+	}
+	return inner
+}
+
+// unwrapOne takes one wrapper and the variable settings before it off the
+// front of a command. wrapped is false when args (settings taken off)
+// start with the program that runs, or run nothing.
+func unwrapOne(args []string) (_ []string, container, wrapped bool) {
+	return unwrapOneAs(args, true)
+}
+
+// mainReading is unwrap as main reads a command: no expansion-only word
+// taken off, no program variable read as its program. The walk judges
+// this reading too, so a reading of the branch adds hits to main's and
+// never takes one away.
+func mainReading(args []string) (_ []string, container, whole bool) {
+	for n := 0; ; n++ {
+		inner, inContainer, wrapped := unwrapOneAs(args, false)
 		if !wrapped {
 			return inner, container, true
 		}
@@ -217,15 +371,20 @@ func unwrap(args []string) (_ []string, container, whole bool) {
 	}
 }
 
-// unwrapOne takes one wrapper and the variable settings before it off the
-// front of a command. wrapped is false when args (settings taken off)
-// start with the program that runs, or run nothing.
-func unwrapOne(args []string) (_ []string, container, wrapped bool) {
+// unwrapOneAs is unwrapOne; with expansions false it takes no expansion
+// off and reads no program variable (mainReading).
+func unwrapOneAs(args []string, expansions bool) (_ []string, container, wrapped bool) {
 	for len(args) > 0 && isAssignment(args[0]) {
 		args = args[1:]
 	}
 	if len(args) == 0 {
 		return nil, false, false
+	}
+	if expansions && len(args) > 1 && expansionOnly(args[0]) {
+		if p := programVariable(args[0]); p != "" {
+			return append([]string{p}, args[1:]...), false, true // $GIT rm: git's rm, not rm
+		}
+		return args[1:], false, true // $(true) rm: bash drops an empty word, so the next one runs
 	}
 	name := strings.ToLower(path.Base(args[0]))
 	switch {
@@ -265,8 +424,8 @@ func unwrapOne(args []string) (_ []string, container, wrapped bool) {
 		return args[1:], false, true
 	}
 	w, ok := wrappers[name]
-	if !ok {
-		return args, false, false
+	if !ok || !expansions && newWrappers[name] {
+		return args, false, false // main's reading: main's table
 	}
 	args = skipOptions(args[1:], w)
 	if name == "xargs" && len(args) > 0 {
@@ -450,6 +609,11 @@ func DockerRuns(cmd string) []DockerRun {
 func loneCR(cmd string) bool {
 	return strings.Count(strings.TrimSuffix(cmd, "\r"), "\r") != strings.Count(cmd, "\r\n")
 }
+
+// WrapperOperands is how many plain words the wrapper name takes before
+// the command it runs (timeout 30 CMD), for the guard's test of its own
+// table.
+func WrapperOperands(name string) int { return wrappers[name].operands }
 
 // ValuedOptions are the options of the wrapper name that take the next
 // word as a value, written as "-u" and "--unset"; nil for a program the

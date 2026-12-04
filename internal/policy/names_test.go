@@ -31,6 +31,12 @@ func TestCommandNames(t *testing.T) {
 		{"docker exec -i web ls /x", []string{"docker", "ls"}, true},
 		{"echo 'unclosed", []string{"echo"}, false},
 		{"/usr/bin/env -i FOO=1 /bin/ls", []string{"/usr/bin/env", "/bin/ls"}, true},
+		// the drop is decided as the rules' walk decides it; each name as written
+		{`"$x"rm -rf /d`, []string{"$xrm"}, true},
+		{"$GIT status", []string{"$GIT"}, true},
+		{"$UNSET rm -rf /d", []string{"$UNSET", "rm"}, true},
+		{"xargs rm -f", []string{"xargs", "rm"}, true},
+		{"${a:-${b:-${c:-/bin}}}/rm /srv/app/data.db", []string{"${a:-${b:-${c:-/bin}}}/rm"}, true},
 	} {
 		names, whole := CommandNames(c.cmd)
 		if !reflect.DeepEqual(names, c.names) || whole != c.whole {

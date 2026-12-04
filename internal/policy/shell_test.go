@@ -2,6 +2,7 @@ package policy
 
 import (
 	"slices"
+	"strings"
 	"testing"
 )
 
@@ -91,5 +92,58 @@ func TestQuotedAtIsOneWordPerArgument(t *testing.T) {
 	}
 	if got := FillParams(`a "$@" b`, []string{"sh"}); got != `a  b` {
 		t.Errorf("no arguments: %q", got)
+	}
+}
+
+// A quote, a backslash or a substitution ends an unbraced $NAME, as it
+// does for bash: the word as the expansion readers take it (Read) braces
+// the name when a name character follows; the word's Text stays the
+// shell's literal word.
+func TestLexEndsANameWhereTheShellDoes(t *testing.T) {
+	for line, want := range map[string]string{
+		`"$x"rm`:           "${x}rm",
+		`$x''rm`:           "${x}rm",
+		`$x\rm`:            "${x}rm",
+		`"$x""rm"`:         "${x}rm",
+		`$x"$(id)"y`:       "$x" + Sub + "y",
+		`"$x"y$(id)`:       "${x}y" + Sub,
+		`"$x"`:             "$x",
+		`"$x".txt`:         "$x.txt",
+		`"$HOME"/bin`:      "$HOME/bin",
+		`'$x'rm`:           "$xrm",
+		`"$x$(id)"`:        "$x" + Sub,
+		`"a$(echo "$b")"c`: "a" + Sub + "c",
+	} {
+		lines, bad := Lex(line)
+		if bad != "" || len(lines) == 0 || len(lines[0]) != 1 || lines[0][0].read() != want {
+			t.Errorf("%s: %+v (%s), want one word read as %q", line, lines, bad, want)
+			continue
+		}
+		if lit := strings.ReplaceAll(strings.ReplaceAll(want, "${", "$"), "}", ""); lines[0][0].Text != lit && strings.Contains(want, "${") {
+			t.Errorf("%s: Text %q, want the literal %q", line, lines[0][0].Text, lit)
+		}
+	}
+}
+
+// A here-document's delimiter is the shell's literal word: no expansion,
+// quote removal only. The body ends at the line that equals it, and the
+// commands after the body are read.
+func TestHereDocumentEndsAtItsLiteralDelimiter(t *testing.T) {
+	for _, line := range []string{
+		"cat <<\"$x\"EOF\nx\n$xEOF\nrm -rf /app/data",
+		"cat <<$x\\EOF\nx\n$xEOF\nrm -rf /app/data",
+		"cat <<-\"$x\"EOF\nx\n\t$xEOF\nrm -rf /app/data",
+	} {
+		if !slices.ContainsFunc(Check(line, nil), func(r Rule) bool { return r.ID == "rm-files" }) {
+			t.Errorf("%q: rm-files expected", line)
+		}
+		lines, bad := Lex(line)
+		read := false
+		for _, l := range lines {
+			read = read || slices.ContainsFunc(l, func(t Token) bool { return !t.Op && t.Text == "rm" })
+		}
+		if bad != "" || !read {
+			t.Errorf("%q: the command after the body is not read (%q): %+v", line, bad, lines)
+		}
 	}
 }

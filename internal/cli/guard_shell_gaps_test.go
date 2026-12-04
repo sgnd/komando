@@ -280,21 +280,40 @@ func TestGuardEnvSplitBehindAnyEnvOption(t *testing.T) {
 	}, false)
 }
 
+// guardWrapperNames are the programs the guard reads as running the program
+// after them, written out: wrapperNames must hold exactly these, so a name
+// dropped from the map fails here and not only in what runs behind it.
+var guardWrapperNames = []string{"arch", "busybox", "caffeinate", "chrt", "command", "doas", "env", "exec", "ionice", "nice", "nohup",
+	"rtk", "sandbox-exec", "setsid", "stdbuf", "sudo", "taskset", "time", "timeout", "toybox", "unbuffer", "xargs", "xcrun"}
+
 // The guard and komando's command policy read the same wrappers' options
 // that take a value: a wrapper both know has the same list in both.
 func TestGuardWrapperValuesAgreeWithPolicy(t *testing.T) {
-	names := slices.Collect(maps.Keys(wrapperValue))
-	for _, n := range []string{"env", "sudo", "doas", "time", "nohup", "exec", "command", "nice", "xargs", "timeout", "setsid",
-		"stdbuf", "chrt", "ionice", "taskset", "caffeinate", "busybox", "toybox", "unbuffer", "rtk"} {
+	if got := slices.Sorted(maps.Keys(wrapperNames)); !slices.Equal(got, guardWrapperNames) {
+		t.Errorf("wrapperNames = %q, want %q", got, guardWrapperNames)
+	}
+	for _, n := range guardWrapperNames {
 		if !isWrapper(n) {
 			t.Errorf("%s: not a wrapper of the guard", n)
 		}
-		names = append(names, n)
 	}
+	names := slices.Collect(maps.Keys(wrapperValue))
+	for n := range wrapperValue {
+		if !isWrapper(n) {
+			t.Errorf("%s: options in the guard's table, but not a wrapper of the guard", n)
+		}
+	}
+	names = append(names, slices.Collect(maps.Keys(wrapperNames))...)
 	for _, n := range slices.Compact(slices.Sorted(slices.Values(names))) {
 		p := policy.ValuedOptions(n)
 		if p == nil {
+			if n != "command" { // the policy reads command in unwrapOne, with its -v lookup
+				t.Errorf("%s: a wrapper of the guard, not of the policy", n)
+			}
 			continue
+		}
+		if g, p := wrapperPositional[n], policy.WrapperOperands(n); g != p {
+			t.Errorf("%s: %d plain words before the command for the guard, %d for the policy", n, g, p)
 		}
 		g := wrapperValue[n]
 		for o := range g {
