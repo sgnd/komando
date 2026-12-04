@@ -2316,8 +2316,8 @@ add --reveal to print the private key of a key komando made (it is kept in
 komando's sealed store, with no file), for example to keep a copy in a
 password manager; from a program without a terminal (the Komando Mac app),
 komando first asks the person in its own window. A key added with
-`credential key add` is a file you have already: --reveal names its path. AI
-agents never get a private key.
+`credential key add` is a file you have already: --reveal names its path.
+komando never gives an AI agent a private key.
 
 Usage:
   komando credential key show NAME [flags]
@@ -2533,10 +2533,10 @@ exit 0
 Says whether the secret exists and what uses it, without its value. A person
 at a terminal can add --reveal to print it; from a program without a
 terminal (the Komando Mac app), komando first asks the person in its own
-window. AI agents never get the value (they reference it as credential:NAME
-instead). A warning says when the value starts or ends with a space, tab or
-line break, a common cause of a failing login; set it again with `komando
-credential password add NAME` if that is not part of it.
+window. komando never shows an AI agent the value (it references it as
+credential:NAME instead). A warning says when the value starts or ends with
+a space, tab or line break, a common cause of a failing login; set it again
+with `komando credential password add NAME` if that is not part of it.
 
 Usage:
   komando credential password show NAME [flags]
@@ -2738,10 +2738,10 @@ exit 0
 Says whether the secret exists and what uses it, without its value. A person
 at a terminal can add --reveal to print it; from a program without a
 terminal (the Komando Mac app), komando first asks the person in its own
-window. AI agents never get the value (they reference it as credential:NAME
-instead). A warning says when the value starts or ends with a space, tab or
-line break, a common cause of a failing login; set it again with `komando
-credential password add NAME` if that is not part of it.
+window. komando never shows an AI agent the value (it references it as
+credential:NAME instead). A warning says when the value starts or ends with
+a space, tab or line break, a common cause of a failing login; set it again
+with `komando credential password add NAME` if that is not part of it.
 
 Usage:
   komando credential token show NAME [flags]
@@ -4041,9 +4041,9 @@ the backup. SQLite databases are copied as a database file instead. An
 existing FILE is never overwritten. The file holds your data: it is
 created readable only by you.
 
-An AI agent never gets the file: it holds every row as it is, passwords
-and tokens included, so an agent's backup needs a person, who runs it in
-their own terminal.
+komando never makes the file for an AI agent: it holds every row as it is,
+passwords and tokens included, so an agent's backup needs a person, who
+runs it in their own terminal.
 --- stderr
 ### komando database mysql edit --help
 exit 0
@@ -5031,9 +5031,9 @@ the backup. SQLite databases are copied as a database file instead. An
 existing FILE is never overwritten. The file holds your data: it is
 created readable only by you.
 
-An AI agent never gets the file: it holds every row as it is, passwords
-and tokens included, so an agent's backup needs a person, who runs it in
-their own terminal.
+komando never makes the file for an AI agent: it holds every row as it is,
+passwords and tokens included, so an agent's backup needs a person, who
+runs it in their own terminal.
 --- stderr
 ### komando database postgres edit --help
 exit 0
@@ -5925,9 +5925,9 @@ the backup. SQLite databases are copied as a database file instead. An
 existing FILE is never overwritten. The file holds your data: it is
 created readable only by you.
 
-An AI agent never gets the file: it holds every row as it is, passwords
-and tokens included, so an agent's backup needs a person, who runs it in
-their own terminal.
+komando never makes the file for an AI agent: it holds every row as it is,
+passwords and tokens included, so an agent's backup needs a person, who
+runs it in their own terminal.
 --- stderr
 ### komando database sqlite edit --help
 exit 0

@@ -168,7 +168,7 @@ func TestConnLoginAskAgentWindow(t *testing.T) {
 		t.Fatalf("%v\n%s", err, s)
 	}
 	if len(*texts) != 1 || !strings.Contains((*texts)[0], "Claude Code wants komando to log in to conn cache1 as default@127.0.0.1:"+port) ||
-		!strings.Contains((*texts)[0], "the agent never sees it") {
+		!strings.Contains((*texts)[0], "komando never shows it to the agent") {
 		t.Errorf("window: %q", *texts)
 	}
 	if tries.Load() == 0 {

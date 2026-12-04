@@ -12,7 +12,7 @@ you and an AI agent (Claude Code, Codex, Cursor, Gemini CLI, your own bot)
 can both use safely:
 
 - **One list** of everything you manage.
-- **Passwords stay in an encrypted vault.** An AI agent gets no command that shows them, and a value in a server's output is hidden as well as komando can.
+- **Passwords stay in an encrypted vault.** An AI agent gets no komando command that shows them, and a value in a server's output is hidden as well as komando can. The vault is not sealed against other programs that run as your user, an agent's shell included ([Limits](docs/features/settings.md#limits)).
 - **It reads unless you say otherwise.** Dangerous commands stop, and
   production can be protected.
 - **Readable text for you, JSON for an agent.**

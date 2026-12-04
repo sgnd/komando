@@ -907,7 +907,7 @@ func TestLoginAskWindowText(t *testing.T) {
 	q := sshx.LoginAsk{Host: &store.Host{Name: "web1", Address: "10.0.0.1", User: "deploy", Login: store.LoginAsk}, User: "deploy", Addr: "10.0.0.1:2222"}
 	text := loginWindowText(cl, hostTarget(q))
 	for _, want := range []string{"Claude Code wants komando to log in to web1 as deploy@10.0.0.1:2222 for:", "komando host ssh exec web1 --read-only -- uptime",
-		"the agent never sees it", "even one that only looks (komando test"} {
+		"komando never shows it to the agent", "even one that only looks (komando test"} {
 		if !strings.Contains(text, want) {
 			t.Errorf("window text lacks %q:\n%s", want, text)
 		}

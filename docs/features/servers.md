@@ -534,8 +534,8 @@ Who types it, and where:
   It names the agent, the server as `user@address:port`, the way komando
   dials there (a VPN, each jump host with its address, a proxy command)
   and the command (or says the command is hidden), and you type the
-  password there. The
-  agent never sees it. Every command that connects asks, even one that
+  password there. komando
+  never shows it to the agent. Every command that connects asks, even one that
   only looks (`komando test`, `komando host ssh exec --read-only`). If you press Cancel the command
   stops with `DECLINED`, and the window stays shut for that server for a
   minute (a rename does not reopen it) (later commands get `DECLINED` at once), so an agent cannot ask

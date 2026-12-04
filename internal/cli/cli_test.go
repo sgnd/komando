@@ -68,6 +68,8 @@ func TestMain(m *testing.M) {
 	axTrustOutput = func(context.Context) ([]byte, error) { return []byte("false\n"), nil }
 	// nor the device-owner availability check
 	ownerCheckOutput = func(context.Context) ([]byte, error) { return []byte("false\n"), nil }
+	// nor macOS's codesign on the test binary: doctor reads an ad-hoc one
+	selfCodesign = func() (string, error) { return "Signature=adhoc\nTeamIdentifier=not set\n", nil }
 	// no password window either: an agent's login-ask server finds no
 	// screen (NEEDS_PERSON) unless a test stands in for the person
 	askLoginOnScreen = func(*call, string) (string, bool, bool) { return "", false, false }

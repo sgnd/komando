@@ -345,7 +345,7 @@ secrets.
 ```bash
 komando config vault passphrase                     # on the old computer: type a passphrase (15+ characters)
 # copy ~/.komando to the new computer (a USB stick, scp), then there:
-export KOMANDO_VAULT_PASS='the passphrase'    # or type it when komando asks
+read -rs KOMANDO_VAULT_PASS && export KOMANDO_VAULT_PASS   # in a terminal no AI agent uses: type the passphrase (not shown, not kept in the history)
 komando doctor                                # the vault opens, the servers are there
 ```
 
@@ -440,4 +440,4 @@ until then `komando doctor` warns.
 | `SAFETY_SETTING` (exit 6) | the file turns on agent forwarding, old VPN ciphers or PAP, or weakens a VPN it replaces | check the file; at your terminal komando asks, a script adds `--yes` |
 | `STORE_OLD_COPY` (exit 6) | a backup of the folder was put back; the keychain remembers a newer store | if you restored it on purpose, run `komando doctor --accept-old-copy` in your own terminal; otherwise find out who put it back |
 | `STATE_CORRUPT` (exit 1), "settings row was changed outside komando" | the readable settings row of `store.db` no longer matches its sealed copy | run `komando doctor --reseal-meta` in your own terminal; if your key does not open the store, restore a backup |
-| `VAULT_LOCKED` (exit 1) | a copied folder whose vault has a passphrase, without `KOMANDO_VAULT_PASS` | set `KOMANDO_VAULT_PASS`; see [Secrets](secrets.md#troubleshooting) |
+| `VAULT_LOCKED` (exit 1) | a copied folder whose vault has a passphrase, without `KOMANDO_VAULT_PASS` | set `KOMANDO_VAULT_PASS` in a terminal no AI agent uses and run the command there; see [Secrets](secrets.md#troubleshooting) |

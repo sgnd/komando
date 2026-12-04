@@ -190,9 +190,9 @@ func init() {
 }
 
 // secretRenameCmd is `credential password rename`. The value is copied
-// inside the vault and never printed, so an AI agent can rename a secret it
-// cannot read. It also points every server, conn, key and VPN that used the
-// old name at the new one, in the same step.
+// inside the vault and never printed, so an AI agent can rename a secret
+// whose value komando never shows it. It also points every server, conn,
+// key and VPN that used the old name at the new one, in the same step.
 func secretRenameCmd() *cobra.Command {
 	var overwrite bool
 	const verb, command = "rename", "secret.rename"

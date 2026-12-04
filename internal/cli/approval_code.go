@@ -26,8 +26,8 @@ import (
 // Linux, BSD and Windows: the person types the 6-digit code from their
 // authenticator app (TOTP, RFC 6238), so one click by whoever sits at the
 // screen, or a program that can click, is not enough. The code's secret is
-// in the vault, which AI agents cannot read. macOS asks for the device
-// owner instead (askMac) and ignores the code.
+// in the vault, which komando never shows an AI agent. macOS asks for the
+// device owner instead (askMac) and ignores the code.
 
 const approvalSecret = "komando-approval-totp"
 

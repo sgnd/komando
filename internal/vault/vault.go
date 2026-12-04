@@ -55,6 +55,10 @@ type Info struct {
 var (
 	passMu sync.Mutex
 	pass   string
+	// passFromEnv: pass came from this process's own environment, where
+	// the program that started komando and every program it starts can
+	// read it too (not from stdin: ReadPassStdin)
+	passFromEnv bool
 )
 
 // Passphrase returns $KOMANDO_VAULT_PASS and removes it from this process's
@@ -64,10 +68,19 @@ func Passphrase() string {
 	passMu.Lock()
 	defer passMu.Unlock()
 	if p, ok := os.LookupEnv("KOMANDO_VAULT_PASS"); ok {
-		pass = p
+		pass, passFromEnv = p, true
 		_ = os.Unsetenv("KOMANDO_VAULT_PASS")
 	}
 	return pass
+}
+
+// PassphraseFromEnv reports a passphrase taken from this process's
+// environment (KOMANDO_VAULT_PASS), not one handed over on stdin.
+func PassphraseFromEnv() bool {
+	p := Passphrase()
+	passMu.Lock()
+	defer passMu.Unlock()
+	return p != "" && passFromEnv
 }
 
 // UnlockVars are the variables, besides KOMANDO_VAULT_PASS, that unlock
@@ -84,8 +97,8 @@ func init() { cloud.UnlockEnv = unlockEnv }
 // TakeUnlockEnv takes KOMANDO_VAULT_PASS and the UnlockVars out of this
 // process's environment when komando starts, so no program it starts
 // (ssh, kubectl, a VPN client, a dump tool, a background tunnel) inherits
-// them: a long-running one would show them for hours (`ps eww`,
-// /proc/PID/environ). komando reads them from memory (cloud.UnlockEnv);
+// them: a long-running one would keep them readable by other programs of
+// the user for hours. komando reads them from memory (cloud.UnlockEnv);
 // its own background processes get them on stdin (PassOnStdin).
 func TakeUnlockEnv() {
 	Passphrase()
@@ -131,8 +144,8 @@ func unlockEnv(name string) string {
 // SelfEnv is the environment for komando processes started by komando
 // that need the vault: a command the menu runs. A background process that
 // runs for long gets the passphrase on stdin instead (PassOnStdin): its
-// environment stays in view for as long as it runs (`ps eww`,
-// /proc/PID/environ), to every program of the user.
+// environment stays readable by every program of the user for as long as
+// it runs.
 func SelfEnv() []string {
 	env := os.Environ()
 	if p := Passphrase(); p != "" {
@@ -176,7 +189,7 @@ func Handoff() string {
 func takeHandoff(s string) error {
 	rest, ok := strings.CutPrefix(s, handoffMark)
 	if !ok {
-		pass = s
+		pass, passFromEnv = s, false
 		return nil
 	}
 	for _, line := range strings.Split(strings.TrimSuffix(rest, "\n"), "\n") {
@@ -187,7 +200,7 @@ func takeHandoff(s string) error {
 		}
 		switch {
 		case name == "KOMANDO_VAULT_PASS":
-			pass = string(v)
+			pass, passFromEnv = string(v), false
 		case slices.Contains(UnlockVars, name):
 			unlock[name] = string(v)
 		}

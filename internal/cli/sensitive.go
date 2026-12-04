@@ -17,7 +17,8 @@ import (
 	"github.com/sgnd/komando/internal/vault"
 )
 
-// Secrets an AI agent never sees, but can still use (docs/features/safety.md):
+// Secrets komando never shows an AI agent, though it can use them
+// (docs/features/safety.md):
 //   - output shows [hidden] or [credential:NAME] instead of the value;
 //   - text holding those markers is refused by copy and by exec --script and
 //     --stdin-file; exec does not read the words typed after -- (the row that
@@ -573,10 +574,10 @@ func readLocalFile(cl *call, p string) ([]byte, error) {
 }
 
 // readImportFile reads a file an import takes secrets from (kubeconfig,
-// .pgpass, ~/.docker/config.json, .env): they go into komando's vault, which
-// an AI agent never sees, so the agent may point komando at them, as with
-// `credential key add --file` and `vpn add --config`. komando's own data and process
-// environments still never go.
+// .pgpass, ~/.docker/config.json, .env): they go into komando's vault, whose
+// values komando never shows an AI agent, so the agent may point komando at
+// them, as with `credential key add --file` and `vpn add --config`.
+// komando's own data and process environments still never go.
 func readImportFile(cl *call, p string) ([]byte, error) {
 	if p == "-" {
 		return readAllStdin(cl)
