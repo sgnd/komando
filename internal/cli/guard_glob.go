@@ -595,28 +595,13 @@ func scanCommands(line string) commandScan {
 		cases        int // 1: after case; 2: a pattern comes next; 3: in a case body
 	}
 	sc := commandScan{closes: map[int]bool{}, ticks: map[int]bool{}}
-	var bodies [][2]int // a here-document body that is data: only \, $( and ` act there
-	for _, h := range heredocs(line) {
-		if !h.script {
-			bodies = append(bodies, [2]int{h.body, h.end})
-		}
-	}
+	bodies := dataBodies(line)
 	stack := []frame{{}}
 	var q byte
-	// The word so far: its length, and its first bytes, enough to tell
-	// case, in and esac. A word is never copied whole, so a long word
-	// costs its length once.
-	var head []byte
-	n := 0
-	add := func(c byte) {
-		if n < len("esac")+1 {
-			head = append(head, c)
-		}
-		n++
-	}
+	var w scanWord
 	end := func() { // a word ends: case, in and esac move the case state
 		f := &stack[len(stack)-1]
-		switch word := string(head); {
+		switch word := string(w.head); {
 		case word == "case":
 			f.cases = 1
 		case word == "in" && f.cases == 1:
@@ -624,7 +609,7 @@ func scanCommands(line string) commandScan {
 		case word == "esac":
 			f.cases = 0
 		}
-		head, n = head[:0], 0
+		w.reset()
 	}
 	for i := 0; i < len(line); i++ {
 		c := line[i]
@@ -640,11 +625,11 @@ func scanCommands(line string) commandScan {
 			}
 		case c == '\\':
 			i++
-			add('\\')
+			w.add('\\')
 		case c == '$' && i+1 < len(line) && line[i+1] == '(':
 			stack = append(stack, frame{output: true, q: q})
 			q = 0
-			head, n = head[:0], 0
+			w.reset()
 			i++
 		case c == '`':
 			if f.tick && q == 0 {
@@ -654,7 +639,7 @@ func scanCommands(line string) commandScan {
 				sc.ticks[i] = true
 				stack = append(stack, frame{tick: true, q: q})
 				q = 0
-				head, n = head[:0], 0
+				w.reset()
 			}
 		case q == '"':
 			if c == '"' {
@@ -662,8 +647,8 @@ func scanCommands(line string) commandScan {
 			}
 		case c == '\'' || c == '"':
 			q = c
-			add('q')
-		case c == '#' && n == 0:
+			w.add('q')
+		case c == '#' && w.n == 0:
 			for i+1 < len(line) && line[i+1] != '\n' {
 				i++ // a comment
 			}
@@ -691,10 +676,39 @@ func scanCommands(line string) commandScan {
 		case strings.IndexByte(" \t\n;&|<>", c) >= 0:
 			end()
 		default:
-			add(c)
+			w.add(c)
 		}
 	}
 	end()
 	sc.failed = q != 0 || len(stack) != 1
 	return sc
 }
+
+// dataBodies are the spans of line's here-document bodies that are data:
+// only \, $( and ` act there.
+func dataBodies(line string) [][2]int {
+	var bodies [][2]int
+	for _, h := range heredocs(line) {
+		if !h.script {
+			bodies = append(bodies, [2]int{h.body, h.end})
+		}
+	}
+	return bodies
+}
+
+// scanWord is the word scanCommands reads so far: its length, and its
+// first bytes, enough to tell case, in and esac. A word is never copied
+// whole, so a long word costs its length once.
+type scanWord struct {
+	head []byte
+	n    int
+}
+
+func (w *scanWord) add(c byte) {
+	if w.n < len("esac")+1 {
+		w.head = append(w.head, c)
+	}
+	w.n++
+}
+
+func (w *scanWord) reset() { w.head, w.n = w.head[:0], 0 }
