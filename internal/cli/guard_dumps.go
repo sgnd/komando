@@ -680,19 +680,32 @@ func withSplitOutputs(vars lineVars) lineVars {
 }
 
 // inAssignment says whether the command output at line[at] stands in a
-// word that assigns a variable where the shell splits nothing of the word:
-// in front of a command's program (also after other assignments, and after
-// a keyword such as !, if or time), or as an operand of a declaration
-// builtin (export, local, declare, typeset, readonly). After a program
-// such as sudo or env the word is an argument, which the shell splits.
+// word that assigns a variable where the shell splits nothing of the word,
+// as the shell's grammar places such words: in front of a command's
+// program, also after redirections (a redirection and its target are no
+// word of the command) and other assignments, after a keyword (time with
+// its options, coproc, zsh's noglob and nocorrect), or as an operand of a
+// declaration builtin (export, local, declare, typeset, readonly). After a
+// program such as sudo or env the word is an argument, which the shell
+// splits. Both readings of checkWithOutputs decide by it.
 func inAssignment(line string, at int) bool {
 	outs := commandOutputs(line)
-	start, ok, decl := 0, true, false
+	start, ok, decl, target, opts := 0, true, false, false, false
 	word := func(end int) {
-		switch w := line[start:end]; {
-		case w == "" || decl:
+		w, after := line[start:end], opts
+		opts = false
+		switch {
+		case w == "":
+			opts = after
+		case decl:
+		case target: // the file of the redirection before
+			target = false
+		case redirection.MatchString(w):
+			target = redirection.FindStringSubmatch(w)[1] == ""
+		case after && strings.HasPrefix(w, "-"): // time -p
+			opts = true
 		case assignKeyword[w]:
-			ok = true
+			ok, opts = true, w == "time"
 		case ok && declarationBuiltin[w]:
 			decl = true
 		case ok && assignStart.MatchString(w):
@@ -726,19 +739,25 @@ func inAssignment(line string, at int) bool {
 		case c == ' ' || c == '\t':
 			word(i)
 			start = i + 1
+		case (c == '&' || c == '|') && i > 0 && strings.IndexByte("<>", line[i-1]) >= 0,
+			c == '&' && i+1 < at && line[i+1] == '>':
+			// part of a redirection: 2>&1, >|, &>
 		case strings.IndexByte("\n;&|(){}", c) >= 0:
-			start, ok, decl = i+1, true, false
+			start, ok, decl, target, opts = i+1, true, false, false, false
 		}
 	}
 	return (ok || decl) && assignStart.MatchString(line[start:at])
 }
 
 // assignKeyword are the keywords after which a word may still assign a
-// variable in front of a command. assignStart starts a word that assigns a
+// variable in front of a command. redirection is a redirection word, with
+// its file glued to it or not (then the next word is the file).
+// assignStart starts a word that assigns a
 // variable: NAME=, NAME[i]= or NAME+=. declarationBuiltin are the builtins
 // whose operands are such words.
 var (
-	assignKeyword      = map[string]bool{"!": true, "{": true, "if": true, "then": true, "else": true, "elif": true, "do": true, "while": true, "until": true, "time": true}
+	assignKeyword      = map[string]bool{"!": true, "{": true, "if": true, "then": true, "else": true, "elif": true, "do": true, "while": true, "until": true, "time": true, "coproc": true, "noglob": true, "nocorrect": true}
+	redirection        = regexp.MustCompile(`^[0-9]*(?:<<<|<<-?|<>|>>|>&|<&|>\||&>>|&>|<|>)(.*)$`)
 	assignStart        = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*(\[[^\]]*\])?\+?=`)
 	declarationBuiltin = map[string]bool{"export": true, "local": true, "declare": true, "typeset": true, "readonly": true}
 )

@@ -304,8 +304,8 @@ func outputEdits(cl *call, line string, vars lineVars, depth int) []textEdit {
 // outputText is what withCommandOutput writes for the output s of line.
 func outputText(cl *call, line string, s span, vars lineVars, depth int) string {
 	body := applyEdits(s.body, outputEdits(cl, s.body, vars, depth+1))
-	// NAME=$(...) is one word, however many blanks the output holds
-	assigned := !s.quoted && assignBefore.MatchString(line[:s.start])
+	// an assignment is one word, however many blanks the output holds
+	assigned := !s.quoted && inAssignment(line, s.start)
 	if v, ok := outputValue(cl, body, s.quoted || assigned, vars); ok {
 		if assigned {
 			v = `"` + v + `"`
@@ -324,10 +324,6 @@ func outputText(cl *call, line string, s span, vars lineVars, depth int) string 
 // of it is known by its name ("$(command -v bash)" is bash: fedShell), and
 // a file it names stays one the guard cannot know (a write replaces NAME).
 var lookup = regexp.MustCompile(`^\s*(command\s+-v|which|type\s+-[pP]|whence\s+-p)(\s+--)?\s+([A-Za-z0-9_.+/-]+)\s*$`)
-
-// assignBefore is a line that ends in NAME=, where a command output that
-// follows is assigned, not split into words.
-var assignBefore = regexp.MustCompile(`(^|[\s;&|(])[A-Za-z_][A-Za-z0-9_]*(\[[^\]]*\])?\+?=$`)
 
 // namePrinter is a command that prints the names it is given, or the files
 // they lead to, also behind command or builtin, or named by its path.
