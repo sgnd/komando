@@ -484,7 +484,7 @@ func hereStrings(seg string) []string {
 // seg.
 func pipedFrom(line, seg string, end int) string {
 	before := strings.TrimRight(line[:end-len(seg)], " \t")
-	for strings.HasSuffix(before, "(") && !strings.HasSuffix(before, "$(") && !strings.HasSuffix(before, "<(") && !strings.HasSuffix(before, ">(") {
+	for strings.HasSuffix(before, "(") { // the ( of $( <( >( leaves $ < >, not a |
 		before = strings.TrimRight(strings.TrimSuffix(before, "("), " \t")
 	}
 	if !strings.HasSuffix(before, "|") || strings.HasSuffix(before, "||") {
