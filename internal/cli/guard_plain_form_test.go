@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -60,8 +61,9 @@ var guardUnreadLines = []string{
 	"mapfile -t a <<'E'\nx\n-c /usr/bin/tru?\nE\nbash ${a[1]}", "readarray -s 1 -t a <<'E'\nx\n-c /usr/bin/tru?\nE\nbash ${a[0]}",
 	`printf '%s\n' x '-c true' | mapfile -t a; bash ${a[1]}`, "IFS=, read -r -a p <<< 'x,-c /usr/bin/tru?'; bash ${p[1]}",
 	"IFS=:; read -r -a p <<< 'x:-c /usr/bin/tru?'; bash ${p[1]}", "read <<< '-c /usr/bin/tru?'; bash $REPLY",
+	"read -p -r A X <<< 'a\\ b -c /usr/bin/tru?'; bash $X",
 	"mapfile -t <<'E'\nx\n-c /usr/bin/tru?\nE\nbash ${MAPFILE[1]}",
-	"mapfile -t a <<'E'\n" + strings.Repeat("x\n", 70) + "-c /usr/bin/tru?\nE\nbash ${a[70]}",
+	"mapfile -t a <<'E'\n" + numberedLines(70) + "-c /usr/bin/tru?\nE\nbash ${a[70]}",
 	// a redirection to a descriptor a variable names ({fd}>) stands in front of the program like any other
 	"{fd}>/dev/null /usr/bin/tru?", "read V; {fd}>/dev/null X=$(echo $V a)b /usr/bin/tru?",
 	// a # glued to an output's ), a backquote, a brace or a quote is part of the word, no comment
@@ -174,7 +176,7 @@ var guardPlainLines = []string{
 	"read -r A B <<< 'x\\y z'; echo $A", "mapfile -t a <<'E'\nx\ny\nE\necho ${a[1]}", "read -a A <<< 'x y'; echo ${A[1]}",
 	"exec {fd}>/dev/null; echo ok", "{fd}>/dev/null echo ok", "IFS=, read -r -a parts <<< 'a,b c'; echo ${parts[1]}",
 	"X=$(echo a env) true", "2>/dev/null X=$(echo a env) true", "echo $(true)#$(echo a)/usr/bin/tru?",
-	"echo `true`#`echo a`/usr/bin/tru?",
+	"echo `true`#`echo a`/usr/bin/tru?", "echo ``#``/usr/bin/tru?", "read A X <<< 'a\n-c /usr/bin/tru?'; bash $X",
 	"2>/dev/null X=$(date '+%Y %m') true", "time -p X=$(date '+%Y %m') true", "echo `echo \\\\\\`/usr/bin/tru?\\\\\\``", "X=$(echo a '<'); echo $X",
 	`sed -n "$(grep -n y notes.txt | cut -d: -f1),+45p" notes.txt`, `sed -n "$(grep -n 'describe("x' t.ts | cut -d: -f1),\$p" t.ts`,
 	`D=$(ls -d /srv/app/pkg@1.7*/dist); echo $D`, "cat > notes.md <<EOF\npython3 reads os.environ here\nEOF",
@@ -203,6 +205,17 @@ var guardPlainLines = []string{
 // them, so the environment it runs in does not decide a line.
 var guardPlainFormVars = []string{"EDITOR", "DOCKER", "PYTHON", "SUDO", "CC", "PAGER", "X", "x", "GREP", "GO", "UNSET",
 	"UNSET_X", "P", "a", "arr", "SH", "SHELL", "D", "R", "PY", "PRICE", "v", "u", "A", "n", "TOKEN", "VERSION", "V"}
+
+// numberedLines are n different lines (x0 to x(n-1)), each ending in a
+// line break: more readings than the guard keeps (maxValues) when n is
+// over it.
+func numberedLines(n int) string {
+	var b strings.Builder
+	for i := range n {
+		b.WriteString("x" + strconv.Itoa(i) + "\n")
+	}
+	return b.String()
+}
 
 // plainFormHome is guardLineHome with guardPlainFormVars unset.
 func plainFormHome(t *testing.T) string {
