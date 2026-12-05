@@ -20,19 +20,8 @@ func checkShellIn(cl *call, raw, home, cwd string, depth int, outer lineVars) gu
 	if d := firstDeny(checkWholeLine(line), checkReadWhole(raw), checkGlobForms(line), checkArithmeticIndex(line), checkNestedBackquotes(cl, line, home, cwd, depth, vars)); d.Deny {
 		return d
 	}
-	// each word with a command output in it is checked whole: splitShell
-	// below cuts it where the command starts. The copy is made in the raw
-	// line, so the bodies of its quoted here-documents go with it.
-	if outs := outputEdits(cl, line, vars, 0); applyEdits(line, outs) != line {
-		if depth >= guardDepth {
-			return tooDeep()
-		}
-		if d := checkShellIn(cl, applyEdits(raw, prep.rawEdits(outs)), home, cwd, depth+1, withNote(vars, outputPassVar, outputNames(line, outs))); d.Deny {
-			if d.named && !strings.Contains(d.Reason, komandoValueHint) {
-				d.Reason += komandoValueHint // the command output is an expansion the nested check cannot see
-			}
-			return d
-		}
+	if d := checkWithOutputs(cl, prep, raw, home, cwd, depth, vars); d.Deny {
+		return d
 	}
 	// the checks of reads look at the words a command output names
 	rline := strings.ReplaceAll(line, unknownOutput, "")

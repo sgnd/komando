@@ -2,6 +2,7 @@ package cli
 
 import (
 	"fmt"
+	"maps"
 	"path/filepath"
 	"regexp"
 	"slices"
@@ -560,59 +561,138 @@ func printedBody(line, body string) string {
 	return body
 }
 
-// outputNames are, for each output of line assigned to a variable
-// (NAME=$(...)) whose text the guard cannot compute, its assignment word
-// and the words after the first that outputText writes for it, joined by
-// a NUL: on the line read again with its outputs written in (outs) those
-// words stand on their own, though the shell gives them to the variable.
-func outputNames(line string, outs []textEdit) []string {
-	var names []string
-	for i, s := range commandOutputs(line) {
-		m := assignBefore.FindString(line[:s.start])
-		if s.quoted || m == "" || i >= len(outs) || !strings.HasPrefix(outs[i].with, unknownOutput) {
-			continue
-		}
-		// the words of the text's first command, as the checks read them:
-		// a | or ; there cuts the line read again too
-		cmds := splitShell(outs[i].with)
-		if len(cmds) == 0 {
-			continue
-		}
-		if w, _ := shellWordsGlob(dropRedirects(cmds[0])); len(w) > 1 {
-			names = append(names, strings.Join(append([]string{strings.TrimLeft(m, " \t\n;&|(") + w[0]}, w[1:]...), "\x00"))
-		}
+// checkWithOutputs reads the line again with its command outputs written
+// in (outputEdits), so each word with a command output in it is checked
+// whole: splitShell cuts it where the command starts. The copy is made in
+// the raw line, so the bodies of its quoted here-documents go with it.
+// There an assigned output is split into the words it prints, which stand
+// where the shell sees no word, so the plain-form checks of the program
+// word stay off (splitOutputsVar); when the line assigns an output the
+// guard cannot compute, it is read once more with each assigned output one
+// word (wholeAssigned), as the shell gives it to the variable, and every
+// check runs.
+func checkWithOutputs(cl *call, prep preparedLine, raw, home, cwd string, depth int, vars lineVars) guardDecision {
+	line := prep.text
+	outs := outputEdits(cl, line, vars, 0)
+	if applyEdits(line, outs) == line {
+		return allow()
 	}
-	return names
-}
-
-// printedWords marks the words of a command on the line read again with
-// its outputs written in that an assigned output wrote on their own
-// (outputNames): the ones right after its assignment word, in its order.
-// They are no word of the command, so the program is read past them.
-func printedWords(words, names []string) []bool {
-	drop := make([]bool, len(words))
-	for i := 0; i < len(words); i++ {
-		for _, n := range names {
-			g := strings.Split(n, "\x00")
-			if words[i] == g[0] && i+len(g) <= len(words) && slices.Equal(words[i+1:i+len(g)], g[1:]) {
-				for k := i + 1; k < i+len(g); k++ {
-					drop[k] = true
-				}
-				i += len(g) - 1
-				break
+	if depth >= guardDepth {
+		return tooDeep()
+	}
+	readings := []lineVars{vars}
+	whole := wholeAssigned(line, outs)
+	if applyEdits(line, whole) != applyEdits(line, outs) {
+		readings = []lineVars{withSplitOutputs(vars), vars}
+	}
+	for i, v := range readings {
+		edits := outs
+		if i == 1 {
+			edits = whole
+		}
+		if d := checkShellIn(cl, applyEdits(raw, prep.rawEdits(edits)), home, cwd, depth+1, v); d.Deny {
+			if d.named && !strings.Contains(d.Reason, komandoValueHint) {
+				d.Reason += komandoValueHint // the command output is an expansion the nested check cannot see
 			}
+			return d
 		}
 	}
-	return drop
+	return allow()
 }
 
-// kept is s without the items drop marks.
-func kept[T any](s []T, drop []bool) []T {
-	var out []T
-	for i, v := range s {
-		if !drop[i] {
-			out = append(out, v)
+// wholeAssigned is outs, the edits of outputEdits for line, with each
+// output in an assignment the shell does not split (inAssignment) one
+// word: its value when the guard knows it, else the mark of an output.
+func wholeAssigned(line string, outs []textEdit) []textEdit {
+	whole := slices.Clone(outs)
+	for i, s := range commandOutputs(line) {
+		if i >= len(whole) || s.quoted || !inAssignment(line, s.start) || strings.HasPrefix(whole[i].with, `"`) {
+			continue
+		}
+		if strings.HasPrefix(whole[i].with, unknownOutput) {
+			whole[i].with = `"` + unknownOutput + `"`
+		} else {
+			whole[i].with = `"` + strings.NewReplacer(`\`, `\\`, `"`, `\"`, "`", "\\`", "$", "\\$").Replace(whole[i].with) + `"`
 		}
 	}
-	return out
+	return whole
 }
+
+// splitOutputsVar marks the line read again with each assigned output
+// split into the words it prints (checkWithOutputs): the plain-form checks
+// of the program word stay off there.
+const splitOutputsVar = "\x00split-outputs"
+
+// withSplitOutputs is a copy of vars with splitOutputsVar set.
+func withSplitOutputs(vars lineVars) lineVars {
+	v := maps.Clone(vars)
+	if v == nil {
+		v = lineVars{}
+	}
+	v[splitOutputsVar] = nil
+	return v
+}
+
+// inAssignment says whether the command output at line[at] stands in a
+// word that assigns a variable where the shell splits nothing of the word:
+// in front of a command's program (also after other assignments, and after
+// a keyword such as !, if or time), or as an operand of a declaration
+// builtin (export, local, declare, typeset, readonly). After a program
+// such as sudo or env the word is an argument, which the shell splits.
+func inAssignment(line string, at int) bool {
+	outs := commandOutputs(line)
+	start, ok, decl := 0, true, false
+	word := func(end int) {
+		switch w := line[start:end]; {
+		case w == "" || decl:
+		case assignKeyword[w]:
+			ok = true
+		case ok && declarationBuiltin[w]:
+			decl = true
+		case ok && assignStart.MatchString(w):
+		default:
+			ok = false
+		}
+	}
+	var q byte
+	for i := 0; i < at; i++ {
+		if k := slices.IndexFunc(outs, func(s span) bool { return s.start == i }); k >= 0 {
+			i = outs[k].end - 1 // a command output is part of its word
+			continue
+		}
+		switch c := line[i]; {
+		case q == '\'':
+			if c == '\'' {
+				q = 0
+			}
+		case c == '\\':
+			i++
+		case c == '$' && i+1 < at && line[i+1] == '{':
+			if k := strings.IndexByte(line[i:at], '}'); k > 0 {
+				i += k // ${...} is part of its word
+			}
+		case q == '"':
+			if c == '"' {
+				q = 0
+			}
+		case c == '\'' || c == '"':
+			q = c
+		case c == ' ' || c == '\t':
+			word(i)
+			start = i + 1
+		case strings.IndexByte("\n;&|(){}", c) >= 0:
+			start, ok, decl = i+1, true, false
+		}
+	}
+	return (ok || decl) && assignStart.MatchString(line[start:at])
+}
+
+// assignKeyword are the keywords after which a word may still assign a
+// variable in front of a command. assignStart starts a word that assigns a
+// variable: NAME=, NAME[i]= or NAME+=. declarationBuiltin are the builtins
+// whose operands are such words.
+var (
+	assignKeyword      = map[string]bool{"!": true, "{": true, "if": true, "then": true, "else": true, "elif": true, "do": true, "while": true, "until": true, "time": true}
+	assignStart        = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*(\[[^\]]*\])?\+?=`)
+	declarationBuiltin = map[string]bool{"export": true, "local": true, "declare": true, "typeset": true, "readonly": true}
+)

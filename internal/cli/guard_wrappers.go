@@ -352,11 +352,6 @@ func checkValuePrograms(cl *call, seg string, vars, child lineVars, home, cwd st
 	}
 	// a $ in single quotes is text to the program (literalDollars)
 	words, globs, bare := shellWordsFlags(dropRedirects(literalDollars(seg)))
-	if drop := printedWords(words, vars[outputPassVar]); slices.Contains(drop, true) {
-		// the words an assigned output wrote on their own are no words of
-		// the command (outputNames): the program comes after them
-		words, globs, bare = kept(words, drop), kept(globs, drop), kept(bare, drop)
-	}
 	prog, args := program(words)
 	if !strings.ContainsAny(prog, "$`") && !strings.Contains(prog, unknownOutput) {
 		return cwd, allow()
@@ -386,6 +381,7 @@ func checkValuePrograms(cl *call, seg string, vars, child lineVars, home, cwd st
 	// or a pattern a value gives, is refused before any run is read; the
 	// runs are then read as before. A language's own lookup names its
 	// program (runs[0] above), so it is not refused.
+	plain = plain && !hasNote(vars, splitOutputsVar) // checkWithOutputs
 	for _, r := range runs {
 		if plain && slices.ContainsFunc(r.bases, func(b string) bool { return b == anyProgram || patternWord(b, true) }) {
 			return cwd, plainFormDeny(fmt.Sprintf("the program comes from %s, a value it cannot read before the line runs", shownWord(prog)), writeProgramName)

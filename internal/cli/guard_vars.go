@@ -315,13 +315,8 @@ func outputText(cl *call, line string, s span, vars lineVars, depth int) string 
 	if m := lookup.FindStringSubmatch(body); m != nil {
 		return unknownOutput + "/" + filepath.Base(m[3]) + unknownOutput
 	}
-	// a < or > the output prints is text, not a redirect of the line read
-	// again, which would take the word after it from the command
-	return unknownOutput + redirectAsText.Replace(namedWords(printedBody(line, body)))
+	return unknownOutput + namedWords(printedBody(line, body))
 }
-
-// redirectAsText quotes the redirect characters of printed words.
-var redirectAsText = strings.NewReplacer("<", "'<'", ">", "'>'")
 
 // lookup is a command that prints where the program it names is: its path,
 // or for a builtin or a function its name. The guard writes its output as

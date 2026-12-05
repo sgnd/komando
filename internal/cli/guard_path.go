@@ -1,7 +1,6 @@
 package cli
 
 import (
-	"maps"
 	"path/filepath"
 	"regexp"
 	"slices"
@@ -214,12 +213,6 @@ const (
 	aliasFrom     = "\x00alias-from"
 	inUseVar      = "\x00in-use"
 	onlyLookupVar = "\x00only-lookup"
-	// outputPassVar marks a line read again with its command outputs
-	// written in (outputEdits), and holds, for each output assigned to a
-	// variable there, the words it wrote that stand on their own
-	// (outputNames): the shell gives them to the variable, so they are no
-	// words of the command
-	outputPassVar = "\x00output-pass"
 	// cdHomeVar holds the HOME a NAME=value word gives the program in
 	// front of which it stands (HOME=DIR cd): cd alone goes there
 	cdHomeVar = "\x00cd-home"
@@ -732,14 +725,4 @@ func trapRunsAnyTime(args []string) bool {
 		}
 	}
 	return false
-}
-
-// withNote is a copy of vars with the note key set to vals.
-func withNote(vars lineVars, key string, vals []string) lineVars {
-	v := maps.Clone(vars)
-	if v == nil {
-		v = lineVars{}
-	}
-	v[key] = vals
-	return v
 }
