@@ -268,13 +268,18 @@ reaches for a credential, the vault or an agent's hook settings by accident,
 or because a web page or a file told it to. It stops the ordinary command
 lines that would touch a protected place. It reads a command line as well as
 it can, which is best effort: a line can be written so that the guard does
-not read it. Where it cannot read a line with certainty, it refuses it and
-asks for the plain form: a program that is a value it cannot read before the
-line runs, a glob or a `{a,b}` list as the program, a variable read by a name
-the line builds, a command name renamed through a shell table, interpreter,
-awk or jq code that reads the whole environment, a list of variable names
-from bash's `compgen`, a line that reads arithmetic and holds an array index
-with a command in it, and a line with a quote or a `$( )` left open. A hook input it cannot read is refused too. It does not stop a script an agent
+not read it. The guard reads a line's text: it cannot promise that no line
+gets past it. For some shapes it cannot read with certainty it refuses the
+line and asks for the plain form: a program that is a value it cannot read
+before the line runs, a glob or a `{a,b}` list as the program, a variable
+read by a name the line builds (`${!NAME}`, `${!1}`, a nameref to a built
+name, zsh's `(P)` flag), an assignment to an element of a shell's command
+table, `find -exec` with `{}` as the program, interpreter, awk or jq code
+that reads the whole environment by a spelling the guard knows, a list of
+variable names (bash's `compgen`, zsh's `set +`), a line with arithmetic in
+a form the guard knows and an array index with a command in it, and a line
+with a quote or a `$( )` left open. Each of these closes the shapes named,
+not every way to write them. A hook input it cannot read is refused too. It does not stop a script an agent
 writes and then runs, because it reads the command line and not the file, and
 it does not stop a value hidden on purpose, such as a name put together while
 the line runs in a way the guard cannot follow. It is not a wall against an
@@ -765,8 +770,10 @@ what they would run. A variable that holds a command's output is read with
 the words the command prints where the guard can tell them (`echo`,
 `printf`, `ls`, `realpath`, `readlink`, `dirname`, also behind `command`
 or `builtin`, by their path, or in a function the line defines), and so is
-a variable `printf -v` sets; a variable's words among a program's arguments
-are read as that program gets them. Used as the program, a value it cannot read before
+a variable `printf -v` sets, or `read`, `mapfile` or `readarray` set from
+text the line writes (a here-string, a here-document, such a printer's
+pipe); a variable's words among a program's arguments are read as that
+program gets them. Input from a file is read as written. Used as the program, a value it cannot read before
 the line runs, or a command's output, is refused for an AI agent; a
 language's own lookup on a line by itself (`"$(command -v python3)" -c '…'`)
 names its program.

@@ -17,8 +17,9 @@ import (
 
 // guideGuardCmd is the hook an agent harness runs before each tool call. It
 // reads the call as JSON on stdin and answers in the harness's hook format.
-// A hook input it cannot read (a read error, text that is not JSON, JSON of
-// another shape than the harness sends) is refused, and so is a call over
+// A hook input it cannot read (a read error, text that is not JSON, JSON
+// whose shape cannot hold Claude Code's tool call) is refused, and so is a
+// call over
 // guardInputMax, which it cannot read whole, and a check that does not
 // finish in guardBudget or that crashes.
 func guideGuardCmd() *cobra.Command {
