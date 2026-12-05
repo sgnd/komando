@@ -7,6 +7,14 @@ its highlights; the sections below them give the details. Versions follow
 
 ## [Unreleased]
 
+## [0.24.0] - 2026-12-05
+
+### Highlights
+
+- **The agent guard refuses a shell line it cannot read with certainty, and asks for the plain form.** For an AI agent, a program word that is a value it cannot read, a glob or a `{a,b}` list as the program, a variable read by a name the line builds, a list of variable names and the other shapes under "Changed for scripts and agents" are refused, with what the guard could not read and what to write instead. The guard reads a line's text: it cannot promise that no line gets past it.
+- **The agent guard reads more of what a line does.** A variable that holds a printer's output or text the line writes, the program after an assigned command output or a redirection to a descriptor a variable names, and backquotes nested in backquotes are read; a hook input the guard cannot read is refused (see Security).
+- **Scripts and AI agents.** No command, flag, error code, exit code or JSON field is removed or renamed, and the output contract stays 3. An AI agent writes the program's name or path plainly and reads one variable by its name; nothing changes for a person. Update with `komando update`, then run `komando agent skill install` and `komando doctor` ([Update to v0.24.0](docs/features/install.md#update-to-v0240)).
+
 ### Changed for scripts and agents
 
 - **The agent guard refuses more lines it cannot read with certainty, and asks for the plain form.** For an AI agent's shell line, the guard now refuses these shapes: a program word that is a value it cannot read before the line runs (`$EDITOR notes.txt`, `${GO:-go} test ./...`, `"$(go env GOPATH)/bin/golangci-lint" run`); a glob, a `{a,b}` list or zsh's `=NAME` as the program; a variable read by a name the line builds (`${!NAME}` and its operator forms, `${!1}`, `${!#}`, `${!@}` and `${!*}`, a nameref that `declare`, `typeset` or `local` makes to a name the line builds, zsh's `(P)` flag); an assignment to an element of a shell's command table (`functions[...]=`, `aliases[...]=`, `BASH_ALIASES[...]=`, `BASH_CMDS[...]=`); `find` with `-exec`, `-execdir` or `-ok` and `{}` as the program; code given to an interpreter, awk or jq that reads the whole environment by a spelling the guard knows (`os.environ`, `process.env`, `%ENV`, `ENV.to_h`, a loop over awk's `ENVIRON`, jq's `env`); a list of variable names (bash's `compgen -e`, `-v`, `-A variable`, `-A export` or `-A arrayvar`, zsh's `set +`); a line with arithmetic in a form the guard knows (`(( ))`, `$(( ))`, `let`, an integer variable, a `[[ ]]` number test) and an array index with a command in it; `read`, `mapfile` or `readarray` that take text the line writes in a way the guard cannot follow (`-d`, `-n`, `-N`, a backslash without `-r`, a separator the line sets for several names, a printer's pipe into an array), and a part of an array they fill whose name follows `${` or `$` directly (a slice such as `${A[@]:1}`, another operator after the subscript, zsh's range `${A[2,3]}` or `$A[2,3]`); and a line with a quote or a `$( )` left open. A line that such code hands a shell written out as a string (`os.system("...")`, awk's `system("...")`) is read like a line. The refusal says what it could not read and what to write.
@@ -5984,7 +5992,8 @@ First release.
 - Safety: dangerous-command filter, protected servers, dry run, server identity check, audit log
 - Readable text in a terminal, JSON for AI agents
 
-[Unreleased]: https://github.com/sgnd/komando/compare/v0.23.1...HEAD
+[Unreleased]: https://github.com/sgnd/komando/compare/v0.24.0...HEAD
+[0.24.0]: https://github.com/sgnd/komando/compare/v0.23.1...v0.24.0
 [0.23.1]: https://github.com/sgnd/komando/compare/v0.23.0...v0.23.1
 [0.23.0]: https://github.com/sgnd/komando/compare/v0.22.0...v0.23.0
 [0.22.0]: https://github.com/sgnd/komando/compare/v0.21.0...v0.22.0
