@@ -41,6 +41,7 @@ var guardUnreadLines = []string{
 	"read V; X=$(echo $V a)'b' /usr/bin/tru?", "read V; X=a$(echo $V b c) /usr/bin/tru?", `read V; X="a b"$(echo $V c d) /usr/bin/tru?`,
 	"read V; X=$(echo $V a '&' b) /usr/bin/tru?", "read V; X=$(echo $V a ';' b) /usr/bin/tru?", "read V; X=$(echo $V a '|' b) /usr/bin/tru?",
 	"read V; X=$(echo $V a '&' '<') /usr/bin/tru?", "read V; sudo X=$(echo $V /usr/bin/tru?)",
+	"read V; ! X=$(echo $V a)b /usr/bin/tru?", "X=a$(echo b c) /usr/bin/tru?", "read V; X=${V}$(echo $V a)b /usr/bin/tru?",
 	// a shell's -c held in a variable that read, mapfile or readarray set from text on the line
 	"read X <<< '-c /usr/bin/tru?'; bash $X", "read -r X <<< '-c /usr/bin/tru?'; bash $X", "IFS= read -r X <<< '-c /usr/bin/tru?'; bash $X",
 	"read X <<'E'\n-c /usr/bin/tru?\nE\nbash $X", "echo '-c /usr/bin/tru?' | read X; bash $X",
