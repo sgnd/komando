@@ -27,12 +27,13 @@ var namedOperand = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*($|=|\+=|\[)`)
 //
 //   - declare, typeset, export, local, readonly with at least one NAME or
 //     NAME=VALUE written out, and no -m (zsh: the names are patterns);
-//   - set with arguments, where -A or +A (zsh: set an array) has a NAME
-//     after it;
+//   - set with arguments other than zsh's lone +, where -A or +A (zsh:
+//     set an array) has a NAME after it;
 //   - printenv with a NAME written out;
 //   - env that runs a program (envListsAll).
 //
-// compgen's lists of variable names count too (compgenNamesVariables).
+// Lists of variable names count too: compgen's (compgenNamesVariables)
+// and zsh's set +.
 func listsVariables(base string, args []string) bool {
 	switch base {
 	case "compgen":
@@ -50,7 +51,7 @@ func listsVariables(base string, args []string) bool {
 		}
 		return !named
 	case "set":
-		if len(args) == 0 {
+		if len(args) == 0 || len(args) == 1 && args[0] == "+" { // zsh's set + lists every variable's name
 			return true
 		}
 		for i, a := range args {
@@ -250,7 +251,7 @@ func compgenNamesVariables(args []string) bool {
 // builds: each read of the nameref reads that variable.
 var (
 	indirectName = regexp.MustCompile(`\$\{!([A-Za-z_][A-Za-z0-9_]*|[0-9#@*])`)
-	namerefBuilt = regexp.MustCompile("(^|[\\s;&|({])(declare|typeset|local|readonly|export)\\s+(-[A-Za-z]*\\s+)*-[A-Za-z]*n[A-Za-z]*\\s+(-[A-Za-z]*\\s+)*[A-Za-z_][A-Za-z0-9_]*=[^\\s;&|]*[$`]")
+	namerefBuilt = regexp.MustCompile("(^|[\\s;&|({])(declare|typeset|local)\\s+(-[A-Za-z]*\\s+)*-[A-Za-z]*n[A-Za-z]*\\s+(-[A-Za-z]*\\s+)*[A-Za-z_][A-Za-z0-9_]*=[^\\s;&|]*[$`]")
 	indirectFlag = regexp.MustCompile(`\$\{\([^)]*P[^)]*\)`)
 	builtName    = regexp.MustCompile(`\\\$(\$|\{\$)`)
 )
