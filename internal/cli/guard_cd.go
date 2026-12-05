@@ -698,7 +698,9 @@ func startsCommand(line string, ends []byte, starts []int, k int, spans [][2]int
 			}
 		case line[at] == '`':
 			opens, ok := sc.ticks[at]
-			return sc.failed || ok && opens // a backquote the reading found to be text starts none
+			// a backquote the reading found to close an output, or escaped, starts none;
+			// one it did not place at all does (fail closed)
+			return sc.failed || opens || !ok && !escapedAt(line, at)
 		case ends != nil && ends[k-1] == '$':
 			return true // the command of a $( )
 		case ends == nil && (line[at] == '"' || line[at] == '\''):
@@ -711,6 +713,15 @@ func startsCommand(line string, ends []byte, starts []int, k int, spans [][2]int
 		}
 	}
 	return true
+}
+
+// escapedAt says whether line[at] follows an odd run of backslashes.
+func escapedAt(line string, at int) bool {
+	n := 0
+	for at-n-1 >= 0 && line[at-n-1] == '\\' {
+		n++
+	}
+	return n%2 == 1
 }
 
 // commandStarts is startsCommand for the cuts of line (ends, starts), with

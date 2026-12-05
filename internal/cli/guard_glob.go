@@ -673,6 +673,7 @@ func scanCommands(line string) commandScan {
 			if f.tick && q == 0 {
 				sc.ticks[i] = false
 				q, stack = f.q, stack[:len(stack)-1]
+				w.add(c) // the word the output stands in goes on: a # after it is no comment
 			} else {
 				sc.ticks[i] = true
 				stack = append(stack, frame{tick: true, q: q})
@@ -704,6 +705,9 @@ func scanCommands(line string) commandScan {
 			case len(stack) > 1 && !f.tick:
 				sc.closes[i] = f.output
 				q, stack = f.q, stack[:len(stack)-1]
+				if f.output {
+					w.add(c) // the word the output stands in goes on: a # after it is no comment
+				}
 			}
 		case c == ';' && strings.HasPrefix(line[i:], ";;") || c == ';' && strings.HasPrefix(line[i:], ";&"):
 			end()
