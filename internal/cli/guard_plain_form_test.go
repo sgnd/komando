@@ -62,6 +62,13 @@ var guardUnreadLines = []string{
 	`printf '%s\n' x '-c true' | mapfile -t a; bash ${a[1]}`, "IFS=, read -r -a p <<< 'x,-c /usr/bin/tru?'; bash ${p[1]}",
 	"IFS=:; read -r -a p <<< 'x:-c /usr/bin/tru?'; bash ${p[1]}", "read <<< '-c /usr/bin/tru?'; bash $REPLY",
 	"read -p -r A X <<< 'a\\ b -c /usr/bin/tru?'; bash $X",
+	// a slice of an array the line fills, or zsh's subscript range, also unbraced
+	"read -r -a A <<< 'x -c /usr/bin/tru?'; bash ${A[@]:1}", "read -r -a A <<< 'x -c /usr/bin/tru?'; bash ${A[*]:1:2}",
+	"read -r -A A <<< 'x -c /usr/bin/tru?'; bash ${A[2,3]}", "read -r -A A <<< 'x -c /usr/bin/tru?'; bash $A[2,3]",
+	"mapfile -t A <<'E'\nx\n-c\n/usr/bin/tru?\nE\nbash ${A[@]:1}",
+	// a printer piped into a subshell whose first command is read
+	"echo '-c /usr/bin/tru?' | ( read X; bash $X )", "echo '-c /usr/bin/tru?' | ( ( read X; bash $X ) )",
+	"echo '-c /usr/bin/tru?' | (while read X; do bash $X; done)",
 	"mapfile -t <<'E'\nx\n-c /usr/bin/tru?\nE\nbash ${MAPFILE[1]}",
 	"mapfile -t a <<'E'\n" + numberedLines(70) + "-c /usr/bin/tru?\nE\nbash ${a[70]}",
 	// a redirection to a descriptor a variable names ({fd}>) stands in front of the program like any other
@@ -175,7 +182,9 @@ var guardPlainLines = []string{
 	"read -r -d '' A B < notes.txt; echo $A", "read -n 1 X; echo $X", "IFS= read -r X <<< 'x y'; echo $X",
 	"read -r A B <<< 'x\\y z'; echo $A", "mapfile -t a <<'E'\nx\ny\nE\necho ${a[1]}", "read -a A <<< 'x y'; echo ${A[1]}",
 	"exec {fd}>/dev/null; echo ok", "{fd}>/dev/null echo ok", "IFS=, read -r -a parts <<< 'a,b c'; echo ${parts[1]}",
-	"X=$(echo a env) true", "2>/dev/null X=$(echo a env) true", "echo $(true)#$(echo a)/usr/bin/tru?",
+	"X=$(echo a env) true", "2>/dev/null X=$(echo a env) true",
+	"read -r -a A <<< 'x y'; echo ${A[@]}", "read -r -a A <<< 'x y'; echo ${#A[@]} ${A[1]}", "arr=(a b c); echo ${arr[@]:1}",
+	"echo hi | (read X; echo $X)", "ls | (cat)", "echo $(true)#$(echo a)/usr/bin/tru?",
 	"echo `true`#`echo a`/usr/bin/tru?", "echo ``#``/usr/bin/tru?", "read A X <<< 'a\n-c /usr/bin/tru?'; bash $X",
 	"2>/dev/null X=$(date '+%Y %m') true", "time -p X=$(date '+%Y %m') true", "echo `echo \\\\\\`/usr/bin/tru?\\\\\\``", "X=$(echo a '<'); echo $X",
 	`sed -n "$(grep -n y notes.txt | cut -d: -f1),+45p" notes.txt`, `sed -n "$(grep -n 'describe("x' t.ts | cut -d: -f1),\$p" t.ts`,
