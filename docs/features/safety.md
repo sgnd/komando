@@ -280,7 +280,7 @@ variable names (bash's `compgen`, zsh's `set +`), a line with arithmetic in
 a form the guard knows and an array index with a command in it, `read`,
 `mapfile` or `readarray` that take text the line writes in a way the guard
 cannot follow (`-d`, `-n`, `-N`, a backslash without `-r`, a separator for
-several names), and a line with a quote or a `$( )` left open. Each of these closes the shapes named,
+several names) and a slice of an array they fill, and a line with a quote or a `$( )` left open. Each of these closes the shapes named,
 not every way to write them. A hook input it cannot read is refused too. It does not stop a script an agent
 writes and then runs, because it reads the command line and not the file, and
 it does not stop a value hidden on purpose, such as a name put together while
@@ -773,9 +773,14 @@ the words the command prints where the guard can tell them (`echo`,
 `printf`, `ls`, `realpath`, `readlink`, `dirname`, also behind `command`
 or `builtin`, by their path, or in a function the line defines), and so is
 a variable `printf -v` sets, or `read`, `mapfile` or `readarray` set from
-text the line writes (a here-string, a here-document, such a printer's
-pipe); a variable's words among a program's arguments are read as that
-program gets them. Input from a file is read as written. Used as the program, a value it cannot read before
+text the line writes: a here-string, a here-document, or such a printer
+piped into `read`, into a `while` loop, a brace group or a subshell that
+starts with it. Such a variable is read where the line uses it as `$NAME`,
+`${NAME}`, the whole array or one element, and a slice of such an array is
+refused; a variable's words among a program's arguments are read as that
+program gets them. A variable that gets its value any other way (another
+command's output, a file, a process substitution, a function, `eval`) is
+read as written. Used as the program, a value it cannot read before
 the line runs, or a command's output, is refused for an AI agent; a
 language's own lookup on a line by itself (`"$(command -v python3)" -c '…'`)
 names its program.
