@@ -527,14 +527,18 @@ func ifsFields(text, sep string, set bool) []string {
 // Input from a file or another command gives no readings and is read as
 // written.
 func (v lineVars) checkReadInput(cl *call, line, seg string, end int, mwords []string, bodies func() []string, home, cwd string) guardDecision {
+	if !slices.ContainsFunc(mwords, func(w string) bool { return w == "read" || w == "mapfile" || w == "readarray" }) {
+		return allow() // no such program among the words: skip reading the program
+	}
 	prog, args := program(mwords)
 	if prog != "read" && prog != "mapfile" && prog != "readarray" {
 		return allow()
 	}
-	if len(v.inputReadings(cl, prog, line, seg, end, bodies, home, cwd)) == 0 {
+	flags, names := readFlags(prog, args), readNames(prog, args)
+	readings := v.setReadings(cl, prog, args, mwords, names[0], line, seg, end, bodies, home, cwd)
+	if len(readings) == 0 { // at least one for each text of inputReadings
 		return allow()
 	}
-	flags, names := readFlags(prog, args), readNames(prog, args)
 	array := prog != "read" || strings.ContainsAny(flags, "aA")
 	unsure := strings.ContainsRune(flags, 'd') || array && pipedFrom(line, seg, end) != ""
 	if prog == "read" {
@@ -544,7 +548,7 @@ func (v lineVars) checkReadInput(cl *call, line, seg string, end int, mwords []s
 		unsure = unsure || strings.ContainsAny(flags, "nNk") || !strings.ContainsRune(flags, 'r') && backslash ||
 			set && (array && !known || len(names) > 1)
 	}
-	if unsure || len(v.setReadings(cl, prog, args, mwords, names[0], line, seg, end, bodies, home, cwd)) > maxValues {
+	if unsure || len(readings) > maxValues {
 		return plainFormDeny("read, mapfile or readarray takes text the line writes in a way the guard cannot follow (a part of a line, a backslash without -r, a separator for several names, a printer's pipe into an array, or too many lines)",
 			"read one name with -r from a here-string, or write the value plainly")
 	}
