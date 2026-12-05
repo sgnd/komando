@@ -19,7 +19,7 @@ its highlights; the sections below them give the details. Versions follow
 - **The agent guard reads a variable that holds a command's output or text the line writes.** The words that `echo`, `printf`, `ls`, `realpath`, `readlink` or `dirname` print, also behind `command` or `builtin`, named by their path, or run by a function the line defines, are read where the variable is used, and so is a variable that `printf -v` sets, or that `read`, `mapfile` or `readarray` set from a here-string, a here-document or such a printer's pipe on the line, also an array's element and a variable split by zsh's `${=NAME}`: a protected file named there is refused, and a variable's words reach the program they are given to, so a shell's `-c` line held in such a variable is read. The output of any other command, and input from a file, are read as written.
 - **The agent guard reads the program after an assigned command output.** Text glued to the output in the same word, or a shell operator the output printed, moved the word the guard took as the program.
 - **The agent guard reads a command in backquotes nested in backquotes.** A backquote escaped inside backquotes opens a command the shell runs; the guard read it as text.
-- **A hook input the agent guard cannot read is refused.** A read error, text that is not JSON, or JSON whose shape cannot hold Claude Code's tool call (an array, a string, a number, a field of another type) let the call through before.
+- **A hook input the agent guard cannot read is refused.** A read error, text that is not JSON, JSON whose shape cannot hold Claude Code's tool call (an array, a string, a number, a top-level field of another type), or a Bash call whose command is not text let the call through before.
 
 ## [0.23.1] - 2026-12-04
 
