@@ -8,8 +8,8 @@ import (
 
 // TestGuardGolden pins what `komando guide guard`, the hidden hook an agent
 // harness runs before every tool call, answers for a few calls: let
-// through (it prints nothing), denied, and input it cannot read (let
-// through). The guard has no third answer today.
+// through (it prints nothing), denied, and input it cannot read (denied).
+// The guard has no third answer today.
 func TestGuardGolden(t *testing.T) {
 	if testing.Short() || raceOn {
 		t.Skip("runs the guard as a hook")
