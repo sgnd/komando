@@ -59,7 +59,9 @@ var guardUnreadLines = []string{
 	// an array's element is a line of mapfile's input or a field of read -a's; a printer's pipe gives lines the guard cannot place
 	"mapfile -t a <<'E'\nx\n-c /usr/bin/tru?\nE\nbash ${a[1]}", "readarray -s 1 -t a <<'E'\nx\n-c /usr/bin/tru?\nE\nbash ${a[0]}",
 	`printf '%s\n' x '-c true' | mapfile -t a; bash ${a[1]}`, "IFS=, read -r -a p <<< 'x,-c /usr/bin/tru?'; bash ${p[1]}",
-	"IFS=:; read -r -a p <<< 'x:-c /usr/bin/tru?'; bash ${p[1]}",
+	"IFS=:; read -r -a p <<< 'x:-c /usr/bin/tru?'; bash ${p[1]}", "read <<< '-c /usr/bin/tru?'; bash $REPLY",
+	"mapfile -t <<'E'\nx\n-c /usr/bin/tru?\nE\nbash ${MAPFILE[1]}",
+	"mapfile -t a <<'E'\n" + strings.Repeat("x\n", 70) + "-c /usr/bin/tru?\nE\nbash ${a[70]}",
 	// a redirection to a descriptor a variable names ({fd}>) stands in front of the program like any other
 	"{fd}>/dev/null /usr/bin/tru?", "read V; {fd}>/dev/null X=$(echo $V a)b /usr/bin/tru?",
 	// a # glued to an output's ), a backquote, a brace or a quote is part of the word, no comment
