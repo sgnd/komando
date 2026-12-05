@@ -173,6 +173,8 @@ var guardPlainLines = []string{
 	"read -r -d '' A B < notes.txt; echo $A", "read -n 1 X; echo $X", "IFS= read -r X <<< 'x y'; echo $X",
 	"read -r A B <<< 'x\\y z'; echo $A", "mapfile -t a <<'E'\nx\ny\nE\necho ${a[1]}", "read -a A <<< 'x y'; echo ${A[1]}",
 	"exec {fd}>/dev/null; echo ok", "{fd}>/dev/null echo ok", "IFS=, read -r -a parts <<< 'a,b c'; echo ${parts[1]}",
+	"X=$(echo a env) true", "2>/dev/null X=$(echo a env) true", "echo $(true)#$(echo a)/usr/bin/tru?",
+	"echo `true`#`echo a`/usr/bin/tru?",
 	"2>/dev/null X=$(date '+%Y %m') true", "time -p X=$(date '+%Y %m') true", "echo `echo \\\\\\`/usr/bin/tru?\\\\\\``", "X=$(echo a '<'); echo $X",
 	`sed -n "$(grep -n y notes.txt | cut -d: -f1),+45p" notes.txt`, `sed -n "$(grep -n 'describe("x' t.ts | cut -d: -f1),\$p" t.ts`,
 	`D=$(ls -d /srv/app/pkg@1.7*/dist); echo $D`, "cat > notes.md <<EOF\npython3 reads os.environ here\nEOF",
@@ -320,7 +322,8 @@ func TestGuardAssignmentPositions(t *testing.T) {
 	for line, want := range map[string]bool{
 		"X=$(o) cmd": true, "A=1 X=$(o) cmd": true, ">f X=$(o) cmd": true, "2>/dev/null X=$(o) cmd": true,
 		"> f X=$(o) cmd": true, "2>&1 X=$(o) cmd": true, "&>f X=$(o) cmd": true, "<<<w X=$(o) cmd": true,
-		"X=1 >f Y=$(o) cmd": true, "<<E X=$(o) cmd\nE": true, "{fd}>f X=$(o) cmd": true, "time -p -- X=$(o) cmd": true, "! X=$(o) cmd": true, "if X=$(o) cmd; then :; fi": true,
+		"X=1 >f Y=$(o) cmd": true, "<<E X=$(o) cmd\nE": true, "{fd}>f X=$(o) cmd": true, "time -p -- X=$(o) cmd": true,
+		"time  -p  X=$(o) cmd": true, "cmd &>f X=$(o)": false, "cmd 2>&1 X=$(o)": false, "cmd >|f X=$(o)": false, "! X=$(o) cmd": true, "if X=$(o) cmd; then :; fi": true,
 		"while X=$(o) cmd; do :; done": true, "for i in a; do X=$(o) cmd; done": true, "{ X=$(o) cmd; }": true,
 		"( X=$(o) cmd )": true, "time X=$(o) cmd": true, "time -p X=$(o) cmd": true, "coproc X=$(o) cmd": true,
 		"noglob X=$(o) cmd": true, "nocorrect X=$(o) cmd": true, "a; X=$(o) cmd": true, "a && X=$(o) cmd": true,
