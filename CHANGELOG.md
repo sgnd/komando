@@ -20,7 +20,7 @@ its highlights; the sections below them give the details. Versions follow
 - **The agent guard reads the program after an assigned command output.** Text glued to the output in the same word, or a shell operator the output printed, moved the word the guard took as the program.
 - **The agent guard reads the program after a redirection to a descriptor a variable names.** With `{fd}>file` in front of the program, the guard took `{fd}` for the program.
 - **The agent guard reads a command in backquotes nested in backquotes.** A backquote escaped inside backquotes opens a command the shell runs; the guard read it as text.
-- **A hook input the agent guard cannot read is refused.** A read error, text that is not JSON, JSON whose shape cannot hold Claude Code's tool call (an array, a string, a number, a top-level field of another type), or a Bash call whose command is not text let the call through before.
+- **A hook input the agent guard cannot read is refused.** A read error, text that is not JSON, JSON whose shape cannot hold Claude Code's tool call (an array, a string, a number, a top-level field of another type), or a Claude Code Bash call whose command is not text let the call through before.
 
 ## [0.23.1] - 2026-12-04
 
