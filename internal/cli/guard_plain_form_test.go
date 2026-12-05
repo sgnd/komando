@@ -7,6 +7,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -267,6 +268,25 @@ func TestGuardCommandScanFailsClosed(t *testing.T) {
 			if at := starts[k] - 1; line[at] == ')' && startsCmd(k) != failed {
 				t.Errorf("%q: the word after the ) at %d starts a command: %v, want %v", line, at, startsCmd(k), failed)
 			}
+		}
+	}
+}
+
+// A backquote the reading of the line did not place starts a command (fail
+// closed), as a ) it did not place does; an escaped one starts none.
+func TestGuardUnplacedBackquoteStartsACommand(t *testing.T) {
+	for line, want := range map[string]bool{"echo a `b`": true, "echo a \\`b": false} {
+		_, ends, starts := shellCuts(line)
+		at := strings.IndexByte(line, '`')
+		k := slices.Index(starts, at+1)
+		if k < 0 {
+			if want {
+				t.Errorf("%q: no cut after the backquote", line)
+			}
+			continue
+		}
+		if got := startsCommand(line, ends, starts, k, nil, commandScan{closes: map[int]bool{}, ticks: map[int]bool{}}); got != want {
+			t.Errorf("%q: the cut after an unplaced backquote starts a command: %v, want %v", line, got, want)
 		}
 	}
 }
