@@ -657,11 +657,11 @@ func (v lineVars) learn(cl *call, line, seg string, end int, home, cwd string, w
 			}
 		}
 	default:
-		for _, w := range setNames(prog, args) {
+		for _, w := range readNames(prog, args) {
 			switch n := setName(w); {
 			case n != "" && valueSetters[prog]:
 				v.set(cl, n, nil, false, false, home, cwd)
-				v.addReadings(n, v.setReadings(cl, prog, args, n, line, seg, end, bodies, home, cwd))
+				v.addReadings(n, v.setReadings(cl, prog, args, words, n, line, seg, end, bodies, home, cwd))
 			case n != "":
 				v.set(cl, n, nil, false, false, home, cwd)
 			case strings.ContainsAny(w, "$`"):

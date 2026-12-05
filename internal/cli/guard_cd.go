@@ -49,7 +49,9 @@ func checkShellIn(cl *call, raw, home, cwd string, depth int, outer lineVars) gu
 		}
 		end := starts[k] + len(seg)
 		mwords, _ := shellWordsGlob(dropRedirects(seg))
-		if d := plainSegment(cl, segmentCode(prep, raw, starts[k], end), seg, mwords, startsCmd(k), home, oneDir(dirs), depth, vars); d.Deny {
+		bodies := func() []string { return segmentBodies(prep, raw, starts[k], end) }
+		if d := firstDeny(plainSegment(cl, segmentCode(prep, raw, starts[k], end), seg, mwords, startsCmd(k), home, oneDir(dirs), depth, vars),
+			vars.checkReadInput(cl, line, seg, end, mwords, bodies, home, oneDir(dirs))); d.Deny {
 			return d
 		}
 		inFront.addShellPrefix(cl, mwords, vars, home, oneDir(dirs))
@@ -57,7 +59,7 @@ func checkShellIn(cl *call, raw, home, cwd string, depth int, outer lineVars) gu
 			return d
 		}
 		vars.aliasesFrom(line, end-len(seg))
-		vars.learn(cl, line, seg, end, home, oneDir(dirs), mwords, func() []string { return segmentBodies(prep, raw, starts[k], end) })
+		vars.learn(cl, line, seg, end, home, oneDir(dirs), mwords, bodies)
 		segs, ok := wrapperReadings(seg)
 		if !ok {
 			return deny("komando's guard cannot tell which word is the program: a wrapper on the line has options it does not know (more than %d ways to read them); write each as --name=value, or run the program without the wrapper", maxReadings)
@@ -737,7 +739,7 @@ func commandStarts(line string, ends []byte, starts []int) func(k int) bool {
 // environment.
 func plainSegment(cl *call, code, seg string, mwords []string, cmd bool, home, cwd string, depth int, vars lineVars) guardDecision {
 	prog, _ := program(mwords)
-	if d := firstDeny(checkIndirection(seg, prog), checkRenamedCommand(seg), checkReadSplit(mwords, vars)); d.Deny {
+	if d := firstDeny(checkIndirection(seg, prog), checkRenamedCommand(seg)); d.Deny {
 		return d
 	}
 	if cmd && prog != "" {
