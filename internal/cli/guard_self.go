@@ -479,9 +479,14 @@ func hereStrings(seg string) []string {
 }
 
 // pipedFrom is the command whose output a | before the cut seg of line
-// (ending at end) gives it, or "".
+// (ending at end) gives it, also through the ( of subshells seg is the
+// first command of, or "". A while, until or { in front of seg is part of
+// seg.
 func pipedFrom(line, seg string, end int) string {
 	before := strings.TrimRight(line[:end-len(seg)], " \t")
+	for strings.HasSuffix(before, "(") && !strings.HasSuffix(before, "$(") && !strings.HasSuffix(before, "<(") && !strings.HasSuffix(before, ">(") {
+		before = strings.TrimRight(strings.TrimSuffix(before, "("), " \t")
+	}
 	if !strings.HasSuffix(before, "|") || strings.HasSuffix(before, "||") {
 		return ""
 	}
@@ -551,6 +556,29 @@ func (v lineVars) checkReadInput(cl *call, line, seg string, end int, mwords []s
 	if unsure || len(readings) > maxValues {
 		return plainFormDeny("read, mapfile or readarray takes text the line writes in a way the guard cannot follow (a part of a line, a backslash without -r, a separator for several names, a printer's pipe into an array, or too many lines)",
 			"read one name with -r from a here-string, or write the value plainly")
+	}
+	return allow()
+}
+
+// arrayPart is a part of an array a word names: ${NAME[SUB]REST}, or zsh's
+// $NAME[SUB] without braces (in bash $NAME followed by text).
+var arrayPart = regexp.MustCompile(`\$\{([A-Za-z_][A-Za-z0-9_]*)\[([^\]]*)\]([^}]*)\}|\$([A-Za-z_][A-Za-z0-9_]*)\[`)
+
+// checkArrayPart refuses a word of seg that takes part of an array whose
+// value the guard reads from text the line writes (its readings: read -a,
+// mapfile, readarray): a slice (${NAME[@]:1}), another operator after the
+// subscript, zsh's range (${NAME[2,3]}) or a subscript without braces.
+// The guard reads an element (${NAME[1]}) and the whole array, not the
+// elements a slice joins.
+func checkArrayPart(seg string, vars lineVars) guardDecision {
+	for _, m := range arrayPart.FindAllStringSubmatch(seg, -1) {
+		name, part := m[1], m[3] != "" || strings.Contains(m[2], ",")
+		if name == "" {
+			name, part = m[4], true
+		}
+		if _, ok := vars[partVar(name)]; ok && part {
+			return plainFormDeny("a part of the array "+name+", whose value the line writes, is not read", "use the whole array or one element (${"+name+"[1]})")
+		}
 	}
 	return allow()
 }
