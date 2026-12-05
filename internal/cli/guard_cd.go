@@ -57,7 +57,7 @@ func checkShellIn(cl *call, raw, home, cwd string, depth int, outer lineVars) gu
 			return d
 		}
 		vars.aliasesFrom(line, end-len(seg))
-		vars.learn(cl, line, seg, end, home, oneDir(dirs), mwords)
+		vars.learn(cl, line, seg, end, home, oneDir(dirs), mwords, func() []string { return segmentBodies(prep, raw, starts[k], end) })
 		segs, ok := wrapperReadings(seg)
 		if !ok {
 			return deny("komando's guard cannot tell which word is the program: a wrapper on the line has options it does not know (more than %d ways to read them); write each as --name=value, or run the program without the wrapper", maxReadings)
@@ -740,11 +740,18 @@ func plainSegment(cl *call, code, seg string, mwords []string, cmd bool, home, c
 // the line or on its input.
 func segmentCode(prep preparedLine, raw string, start, end int) string {
 	rs, re := prep.rawSpan(start, end)
-	code := raw[rs:re]
+	return strings.Join(append([]string{raw[rs:re]}, segmentBodies(prep, raw, start, end)...), "\n")
+}
+
+// segmentBodies are the bodies, in raw, of the here-documents of the line
+// that holds the cut line[start:end].
+func segmentBodies(prep preparedLine, raw string, start, end int) []string {
+	rs, re := prep.rawSpan(start, end)
+	var bodies []string
 	for _, h := range heredocs(raw) {
 		if h.cmd < re && h.cmdEnd >= rs {
-			code += "\n" + raw[h.body:h.end]
+			bodies = append(bodies, raw[h.body:h.end])
 		}
 	}
-	return code
+	return bodies
 }

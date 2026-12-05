@@ -633,7 +633,7 @@ func TestLineVarsLearnOnlyVariableNames(t *testing.T) {
 		} {
 			v := lineVars{}
 			line := strings.Join(words, " ")
-			v.learn(tcl, line, line, len(line), home, home, words)
+			v.learn(tcl, line, line, len(line), home, home, words, func() []string { return nil })
 			if vals, ok := v[mark]; ok {
 				t.Errorf("%q: sets the guard's note %q to %q", line, mark, vals)
 			}

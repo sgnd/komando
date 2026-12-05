@@ -561,6 +561,51 @@ func printedBody(line, body string) string {
 	return body
 }
 
+// valueSetters are the builtins that set a variable without an assignment
+// whose value the guard can read from the line: printf -v, print -v, read,
+// mapfile and readarray.
+var valueSetters = map[string]bool{"printf": true, "print": true, "read": true, "mapfile": true, "readarray": true}
+
+// setReadings are the texts a valueSetter (prog) gives the names it sets:
+// printfReadings for printf and print, inputReadings for the others.
+func (v lineVars) setReadings(cl *call, prog string, args []string, line, seg string, end int, bodies func() []string, home, cwd string) []string {
+	if prog == "printf" || prog == "print" {
+		return v.printfReadings(cl, prog, args, home, cwd)
+	}
+	return v.inputReadings(cl, prog, line, seg, end, bodies, home, cwd)
+}
+
+// inputReadings are the texts read, mapfile or readarray (prog) in the cut
+// seg of line may give their names when the line writes their input: a
+// here-string's word, the body of a here-document of the line (bodies;
+// read takes its first line), or what a name printer before a | prints.
+// Input from anywhere else (a file, another command) gives none.
+func (v lineVars) inputReadings(cl *call, prog, line, seg string, end int, bodies func() []string, home, cwd string) []string {
+	if i := strings.Index(seg, "<<<"); i >= 0 {
+		if w, _ := shellWordsGlob(seg[i+3:]); len(w) > 0 {
+			return v.wordReadings(cl, strings.Fields(w[0]), home, cwd)
+		}
+		return nil
+	}
+	if strings.Contains(seg, "<<") {
+		var out []string
+		for _, b := range bodies() {
+			if prog == "read" {
+				b, _, _ = strings.Cut(b, "\n")
+			}
+			out = append(out, v.wordReadings(cl, strings.Fields(b), home, cwd)...)
+		}
+		return out
+	}
+	before := strings.TrimRight(line[:end-len(seg)], " \t")
+	if strings.HasSuffix(before, "|") && !strings.HasSuffix(before, "||") {
+		if cmds := splitShell(strings.TrimSuffix(before, "|")); len(cmds) > 0 {
+			return v.printedReadings(cl, cmds[len(cmds)-1], home, cwd)
+		}
+	}
+	return nil
+}
+
 // checkWithOutputs reads the line again with its command outputs written
 // in (outputEdits), so each word with a command output in it is checked
 // whole: splitShell cuts it where the command starts. The copy is made in

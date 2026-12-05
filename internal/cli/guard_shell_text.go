@@ -570,7 +570,7 @@ var posixKeeps = map[string]bool{":": true, ".": true, "eval": true, "exec": tru
 // by the model written above outerName. seg ends at line[end:]; words are
 // its words. In NAME=$(mktemp) the shell line is cut where the command
 // output starts: seg ends at NAME=.
-func (v lineVars) learn(cl *call, line, seg string, end int, home, cwd string, words []string) {
+func (v lineVars) learn(cl *call, line, seg string, end int, home, cwd string, words []string, bodies func() []string) {
 	prog, args := program(words)
 	if v.runsRedefining(cl, prog, args, home, cwd) {
 		v[redefinedVar] = nil
@@ -659,9 +659,9 @@ func (v lineVars) learn(cl *call, line, seg string, end int, home, cwd string, w
 	default:
 		for _, w := range setNames(prog, args) {
 			switch n := setName(w); {
-			case n != "" && (prog == "printf" || prog == "print"):
+			case n != "" && valueSetters[prog]:
 				v.set(cl, n, nil, false, false, home, cwd)
-				v.addReadings(n, v.printfReadings(cl, prog, args, home, cwd))
+				v.addReadings(n, v.setReadings(cl, prog, args, line, seg, end, bodies, home, cwd))
 			case n != "":
 				v.set(cl, n, nil, false, false, home, cwd)
 			case strings.ContainsAny(w, "$`"):

@@ -664,15 +664,20 @@ func checkSplitArgs(cl *call, base, seg string, args []string, vars, child lineV
 	return allow()
 }
 
-// plainVarRef is the name of a word that is one variable, $NAME or
-// ${NAME}, or "".
+// plainVarRef is the name of a word that is one variable, $NAME, ${NAME}
+// or an array's element ${NAME[i]} (values reads it with NAME's value), or
+// "".
 func plainVarRef(w string) string {
 	name := strings.TrimPrefix(w, "$")
 	if name == w {
 		return ""
 	}
-	if strings.HasPrefix(name, "{") && strings.HasSuffix(name, "}") {
+	braced := strings.HasPrefix(name, "{") && strings.HasSuffix(name, "}")
+	if braced {
 		name = name[1 : len(name)-1]
+	}
+	if i := strings.IndexByte(name, '['); braced && i > 0 && strings.HasSuffix(name, "]") && varName.MatchString(name[:i]) {
+		return name
 	}
 	if !varName.MatchString(name) {
 		return ""
