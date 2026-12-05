@@ -312,8 +312,13 @@ func redirectWords(seg string) ([]string, []bool) {
 	return out, globs
 }
 
+// fdName is a variable's name in braces, written right before < or > to
+// open a descriptor and set the variable to it ({fd}>file, bash and zsh).
+var fdName = regexp.MustCompile(`^\{[A-Za-z_][A-Za-z0-9_]*\}$`)
+
 // segWordSpans are where seg's words stand (rawWordSpans) and where the
-// words of its redirects do.
+// words of its redirects do. A descriptor written right before < or >
+// goes with the operator: a number (2>), & (&>) or a name (fdName).
 func segWordSpans(seg string) (words, redirects [][2]int) {
 	var q byte
 	start := -1 // where the word being read starts; -1 before one does
@@ -347,8 +352,8 @@ func segWordSpans(seg string) (words, redirects [][2]int) {
 		case c == '\'' || c == '"':
 			q, quoted = c, true
 		case c == '<' || c == '>':
-			if !quoted && strings.Trim(cur, "0123456789") == "" || cur == "&" {
-				start = -1 // 2>, &>: part of the operator
+			if !quoted && (strings.Trim(cur, "0123456789") == "" || fdName.MatchString(cur)) || cur == "&" {
+				start = -1 // 2>, &>, {fd}>: part of the operator
 			} else {
 				end(i)
 			}
