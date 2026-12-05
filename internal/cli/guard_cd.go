@@ -726,7 +726,7 @@ func commandStarts(line string, ends []byte, starts []int) func(k int) bool {
 // environment.
 func plainSegment(cl *call, code, seg string, mwords []string, cmd bool, home, cwd string, depth int, vars lineVars) guardDecision {
 	prog, _ := program(mwords)
-	if d := firstDeny(checkIndirection(seg, prog), checkRenamedCommand(seg)); d.Deny {
+	if d := firstDeny(checkIndirection(seg, prog), checkRenamedCommand(seg), checkReadSplit(mwords, vars)); d.Deny {
 		return d
 	}
 	if cmd && prog != "" {

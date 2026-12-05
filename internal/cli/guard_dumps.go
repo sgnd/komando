@@ -567,13 +567,37 @@ func printedBody(line, body string) string {
 // mapfile and readarray.
 var valueSetters = map[string]bool{"printf": true, "print": true, "read": true, "mapfile": true, "readarray": true}
 
-// setReadings are the texts a valueSetter (prog) gives the names it sets:
-// printfReadings for printf and print, inputReadings for the others.
-func (v lineVars) setReadings(cl *call, prog string, args []string, line, seg string, end int, bodies func() []string, home, cwd string) []string {
+// setReadings are the texts a valueSetter (prog) gives name: printfReadings
+// for printf and print, inputReadings for the others; read with several
+// names gives each its field and the last the rest (readField).
+func (v lineVars) setReadings(cl *call, prog string, args []string, name, line, seg string, end int, bodies func() []string, home, cwd string) []string {
 	if prog == "printf" || prog == "print" {
 		return v.printfReadings(cl, prog, args, home, cwd)
 	}
-	return v.inputReadings(cl, prog, line, seg, end, bodies, home, cwd)
+	texts := v.inputReadings(cl, prog, line, seg, end, bodies, home, cwd)
+	names := setNames(prog, args)
+	if prog != "read" || len(names) < 2 {
+		return texts
+	}
+	out := make([]string, 0, len(texts))
+	for _, t := range texts {
+		out = append(out, readField(t, slices.Index(names, name), len(names)))
+	}
+	return out
+}
+
+// readField is what read's i-th of n names gets from text when the shell
+// splits it at blanks (checkReadSplit refuses any other split): its field,
+// the last name the rest, an empty value past the fields.
+func readField(text string, i, n int) string {
+	f := strings.Fields(text)
+	switch {
+	case i < 0 || i >= len(f):
+		return ""
+	case i == n-1:
+		return strings.Join(f[i:], " ")
+	}
+	return f[i]
 }
 
 // inputReadings are the texts read, mapfile or readarray (prog) in the cut

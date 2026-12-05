@@ -334,3 +334,21 @@ func firstDeny(ds ...guardDecision) guardDecision {
 	}
 	return allow()
 }
+
+// checkReadSplit refuses read with several names when the guard cannot
+// split its input as the shell does: an IFS the line sets, also in front of
+// read, or an option that changes what read takes (-d, -n, -N). Each name
+// would hold a part of the input the guard cannot name.
+func checkReadSplit(mwords []string, vars lineVars) guardDecision {
+	prog, args := program(mwords)
+	if prog != "read" || len(setNames(prog, args)) < 2 {
+		return allow()
+	}
+	_, ifs := vars["IFS"]
+	ifs = ifs || slices.ContainsFunc(mwords, func(w string) bool { return strings.HasPrefix(w, "IFS=") })
+	opt := slices.ContainsFunc(args, func(a string) bool { return len(a) > 1 && a[0] == '-' && strings.ContainsAny(a[1:], "dnN") })
+	if ifs || opt {
+		return plainFormDeny("read splits its input into several names by a separator or an option the guard cannot follow", "read one name, or split the text plainly")
+	}
+	return allow()
+}
