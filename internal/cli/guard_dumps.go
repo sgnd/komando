@@ -644,10 +644,12 @@ func withSplitOutputs(vars lineVars) lineVars {
 // as the shell's grammar places such words: in front of a command's
 // program, also after redirections (a redirection and its target are no
 // word of the command) and other assignments, after a keyword (time with
-// its options, coproc, zsh's noglob and nocorrect), or as an operand of a
-// declaration builtin (export, local, declare, typeset, readonly). After a
-// program such as sudo or env the word is an argument, which the shell
-// splits. Both readings of checkWithOutputs decide by it.
+// its options, coproc, zsh's nocorrect), or as an operand of a declaration
+// builtin (export, local, declare, typeset, readonly). After a program such
+// as sudo or env the word is an argument, which the shell splits. After
+// zsh's noglob zsh splits it too (it is the program word there), but the
+// word is taken as one: the line is then read both ways (fail closed).
+// Both readings of checkWithOutputs decide by it.
 func inAssignment(line string, at int) bool {
 	outs := commandOutputs(line)
 	start, ok, decl, target, opts := 0, true, false, false, false
