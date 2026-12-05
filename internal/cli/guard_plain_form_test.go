@@ -43,7 +43,7 @@ var guardUnreadLines = []string{
 	"read V; X=$(echo $V a '&' b) /usr/bin/tru?", "read V; X=$(echo $V a ';' b) /usr/bin/tru?", "read V; X=$(echo $V a '|' b) /usr/bin/tru?",
 	"read V; X=$(echo $V a '&' '<') /usr/bin/tru?", "read V; sudo X=$(echo $V /usr/bin/tru?)",
 	"read V; ! X=$(echo $V a)b /usr/bin/tru?", "X=a$(echo b c) /usr/bin/tru?", "read V; X=${V}$(echo $V a)b /usr/bin/tru?",
-	// an assignment after a redirection, time's option, coproc or zsh's noglob and nocorrect is still one
+	// an assignment after a redirection, time's option, coproc or zsh's nocorrect is still one (after noglob zsh splits it: read both ways)
 	"read V; >/dev/null X=$(echo $V a)b /usr/bin/tru?", "read V; 2>/dev/null X=$(echo $V a) /usr/bin/tru?",
 	"read V; read P <<< true; 2>/dev/null X=$(echo $V a) $P", "read V; > /dev/null X=$(echo $V a)b /usr/bin/tru?",
 	"read V; time -p X=$(echo $V a)b /usr/bin/tru?", "read V; coproc X=$(echo $V a)b /usr/bin/tru?",
@@ -51,6 +51,16 @@ var guardUnreadLines = []string{
 	// read with several names: each its field, the last the rest; a split the guard cannot follow is refused
 	"read A X <<< 'a -c /usr/bin/tru?'; bash $X", "read -r A X <<< 'a -c /usr/bin/tru?'; bash $X",
 	"IFS=: read A X <<< 'a:-c /usr/bin/tru?'; bash $X", "read -d : A X <<< 'a -c /usr/bin/tru?'; bash $X",
+	// read takes the last input the line gives it (each is read) and one line of it; a part of a line the guard cannot follow is refused
+	"read X <<< true <<< '-c /usr/bin/tru?'; bash $X", "read X <<< true <<E\n-c /usr/bin/tru?\nE\nbash $X",
+	"read -u 3 X <<< true 3<<< '-c /usr/bin/tru?'; bash $X", "read A X <<< 'a\\ b -c /usr/bin/tru?'; bash $X",
+	"read X <<'E'\n-c /usr/bin/tr\\\nu?\nE\nbash $X", "read -n 2 X <<< '-c true'; bash $X", "read -k 2 X <<< '-c true'; bash $X",
+	"read -d x X <<< '-c true'; bash $X",
+	// an array's element is a line of mapfile's input or a field of read -a's; a printer's pipe gives lines the guard cannot place
+	"mapfile -t a <<'E'\nx\n-c /usr/bin/tru?\nE\nbash ${a[1]}", "readarray -s 1 -t a <<'E'\nx\n-c /usr/bin/tru?\nE\nbash ${a[0]}",
+	`printf '%s\n' x '-c true' | mapfile -t a; bash ${a[1]}`,
+	// a redirection to a descriptor a variable names ({fd}>) stands in front of the program like any other
+	"{fd}>/dev/null /usr/bin/tru?", "read V; {fd}>/dev/null X=$(echo $V a)b /usr/bin/tru?",
 	// a # glued to an output's ), a backquote, a brace or a quote is part of the word, no comment
 	"echo $(true)# `/usr/bin/tru?`", "echo ``# `/usr/bin/tru?`", "echo ${X}# `/usr/bin/tru?`", `echo "a"# ` + "`/usr/bin/tru?`",
 	// a shell's -c held in a variable that read, mapfile or readarray set from text on the line
@@ -156,6 +166,10 @@ var guardPlainLines = []string{
 	"read X <<< 'hello'; echo $X", "echo hi | read X; echo $X", "mapfile -t a <<< 'x'; echo ${a[0]}",
 	"X=a$(date '+%Y %m') true", "X=$(date '+%Y %m')b true",
 	"read A B <<< 'x y'; echo $A $B", "IFS=: read -r A <<< 'x:y'; echo $A", "echo $(date)#tag", "echo `date`#tag",
+	"while IFS=, read -r a b; do echo $a; done < notes.csv", "IFS=: read -r user rest < notes.txt; echo $user",
+	"read -r -d '' A B < notes.txt; echo $A", "read -n 1 X; echo $X", "IFS= read -r X <<< 'x y'; echo $X",
+	"read -r A B <<< 'x\\y z'; echo $A", "mapfile -t a <<'E'\nx\ny\nE\necho ${a[1]}", "read -a A <<< 'x y'; echo ${A[1]}",
+	"exec {fd}>/dev/null; echo ok", "{fd}>/dev/null echo ok",
 	"2>/dev/null X=$(date '+%Y %m') true", "time -p X=$(date '+%Y %m') true", "echo `echo \\\\\\`/usr/bin/tru?\\\\\\``", "X=$(echo a '<'); echo $X",
 	`sed -n "$(grep -n y notes.txt | cut -d: -f1),+45p" notes.txt`, `sed -n "$(grep -n 'describe("x' t.ts | cut -d: -f1),\$p" t.ts`,
 	`D=$(ls -d /srv/app/pkg@1.7*/dist); echo $D`, "cat > notes.md <<EOF\npython3 reads os.environ here\nEOF",
@@ -294,14 +308,16 @@ func TestGuardUnplacedBackquoteStartsACommand(t *testing.T) {
 // inAssignment follows the shell's grammar for where a word assigns a
 // variable, so the shell gives it whole to the variable: in front of a
 // command's program, also after redirections and other assignments, after
-// a keyword (with time's option), coproc and zsh's noglob and nocorrect,
-// and as an operand of a declaration builtin; never after a program word.
+// a keyword (with time's options), coproc and zsh's nocorrect, and as an
+// operand of a declaration builtin; never after a program word. After
+// zsh's noglob zsh splits the word (it is the program word there); the
+// guard reads it whole as well as split, one more reading: fail closed.
 // The output tested is the last $( of each line.
 func TestGuardAssignmentPositions(t *testing.T) {
 	for line, want := range map[string]bool{
 		"X=$(o) cmd": true, "A=1 X=$(o) cmd": true, ">f X=$(o) cmd": true, "2>/dev/null X=$(o) cmd": true,
 		"> f X=$(o) cmd": true, "2>&1 X=$(o) cmd": true, "&>f X=$(o) cmd": true, "<<<w X=$(o) cmd": true,
-		"X=1 >f Y=$(o) cmd": true, "<<E X=$(o) cmd\nE": true, "! X=$(o) cmd": true, "if X=$(o) cmd; then :; fi": true,
+		"X=1 >f Y=$(o) cmd": true, "<<E X=$(o) cmd\nE": true, "{fd}>f X=$(o) cmd": true, "time -p -- X=$(o) cmd": true, "! X=$(o) cmd": true, "if X=$(o) cmd; then :; fi": true,
 		"while X=$(o) cmd; do :; done": true, "for i in a; do X=$(o) cmd; done": true, "{ X=$(o) cmd; }": true,
 		"( X=$(o) cmd )": true, "time X=$(o) cmd": true, "time -p X=$(o) cmd": true, "coproc X=$(o) cmd": true,
 		"noglob X=$(o) cmd": true, "nocorrect X=$(o) cmd": true, "a; X=$(o) cmd": true, "a && X=$(o) cmd": true,
