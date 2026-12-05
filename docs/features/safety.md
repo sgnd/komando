@@ -277,8 +277,10 @@ name, zsh's `(P)` flag), an assignment to an element of a shell's command
 table, `find -exec` with `{}` as the program, interpreter, awk or jq code
 that reads the whole environment by a spelling the guard knows, a list of
 variable names (bash's `compgen`, zsh's `set +`), a line with arithmetic in
-a form the guard knows and an array index with a command in it, and a line
-with a quote or a `$( )` left open. Each of these closes the shapes named,
+a form the guard knows and an array index with a command in it, `read`,
+`mapfile` or `readarray` that take text the line writes in a way the guard
+cannot follow (`-d`, `-n`, `-N`, a backslash without `-r`, a separator for
+several names), and a line with a quote or a `$( )` left open. Each of these closes the shapes named,
 not every way to write them. A hook input it cannot read is refused too. It does not stop a script an agent
 writes and then runs, because it reads the command line and not the file, and
 it does not stop a value hidden on purpose, such as a name put together while
