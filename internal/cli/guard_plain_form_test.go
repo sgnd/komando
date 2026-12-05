@@ -42,6 +42,16 @@ var guardUnreadLines = []string{
 	"read V; X=$(echo $V a '&' b) /usr/bin/tru?", "read V; X=$(echo $V a ';' b) /usr/bin/tru?", "read V; X=$(echo $V a '|' b) /usr/bin/tru?",
 	"read V; X=$(echo $V a '&' '<') /usr/bin/tru?", "read V; sudo X=$(echo $V /usr/bin/tru?)",
 	"read V; ! X=$(echo $V a)b /usr/bin/tru?", "X=a$(echo b c) /usr/bin/tru?", "read V; X=${V}$(echo $V a)b /usr/bin/tru?",
+	// an assignment after a redirection, time's option, coproc or zsh's noglob and nocorrect is still one
+	"read V; >/dev/null X=$(echo $V a)b /usr/bin/tru?", "read V; 2>/dev/null X=$(echo $V a) /usr/bin/tru?",
+	"read V; read P <<< true; 2>/dev/null X=$(echo $V a) $P", "read V; > /dev/null X=$(echo $V a)b /usr/bin/tru?",
+	"read V; time -p X=$(echo $V a)b /usr/bin/tru?", "read V; coproc X=$(echo $V a)b /usr/bin/tru?",
+	"read V; noglob X=$(echo $V a)b /usr/bin/tru?", "read V; nocorrect X=$(echo $V a)b /usr/bin/tru?",
+	// read with several names: each its field, the last the rest; a split the guard cannot follow is refused
+	"read A X <<< 'a -c /usr/bin/tru?'; bash $X", "read -r A X <<< 'a -c /usr/bin/tru?'; bash $X",
+	"IFS=: read A X <<< 'a:-c /usr/bin/tru?'; bash $X", "read -d : A X <<< 'a -c /usr/bin/tru?'; bash $X",
+	// a # glued to an output's ), a backquote, a brace or a quote is part of the word, no comment
+	"echo $(true)# `/usr/bin/tru?`", "echo ``# `/usr/bin/tru?`", "echo ${X}# `/usr/bin/tru?`", `echo "a"# ` + "`/usr/bin/tru?`",
 	// a shell's -c held in a variable that read, mapfile or readarray set from text on the line
 	"read X <<< '-c /usr/bin/tru?'; bash $X", "read -r X <<< '-c /usr/bin/tru?'; bash $X", "IFS= read -r X <<< '-c /usr/bin/tru?'; bash $X",
 	"read X <<'E'\n-c /usr/bin/tru?\nE\nbash $X", "echo '-c /usr/bin/tru?' | read X; bash $X",
@@ -143,7 +153,9 @@ var guardPlainLines = []string{
 	`W=/srv/app; D=$(ls -d $W/node_modules/.pnpm/pkg@1.7*/dist 2>/dev/null | head -1); sed -n 1,5p $D/index.mjs`,
 	"declare -n ref=PATH; echo ${#ref}", "read V; export -n X=$V", "X=$(echo a b)c; echo $X", "export X=$(echo a b) Y=1; echo $X",
 	"read X <<< 'hello'; echo $X", "echo hi | read X; echo $X", "mapfile -t a <<< 'x'; echo ${a[0]}",
-	"X=a$(date '+%Y %m') true", "X=$(date '+%Y %m')b true", "echo `echo \\\\\\`/usr/bin/tru?\\\\\\``", "X=$(echo a '<'); echo $X",
+	"X=a$(date '+%Y %m') true", "X=$(date '+%Y %m')b true",
+	"read A B <<< 'x y'; echo $A $B", "IFS=: read -r A <<< 'x:y'; echo $A", "echo $(date)#tag", "echo `date`#tag",
+	"2>/dev/null X=$(date '+%Y %m') true", "time -p X=$(date '+%Y %m') true", "echo `echo \\\\\\`/usr/bin/tru?\\\\\\``", "X=$(echo a '<'); echo $X",
 	`sed -n "$(grep -n y notes.txt | cut -d: -f1),+45p" notes.txt`, `sed -n "$(grep -n 'describe("x' t.ts | cut -d: -f1),\$p" t.ts`,
 	`D=$(ls -d /srv/app/pkg@1.7*/dist); echo $D`, "cat > notes.md <<EOF\npython3 reads os.environ here\nEOF",
 	`echo "$(grep 'a"b' notes.txt)" "$UNSET here"`,
@@ -259,6 +271,33 @@ func TestGuardCommandScanFailsClosed(t *testing.T) {
 	}
 }
 
+// inAssignment follows the shell's grammar for where a word assigns a
+// variable, so the shell gives it whole to the variable: in front of a
+// command's program, also after redirections and other assignments, after
+// a keyword (with time's option), coproc and zsh's noglob and nocorrect,
+// and as an operand of a declaration builtin; never after a program word.
+// The output tested is the last $( of each line.
+func TestGuardAssignmentPositions(t *testing.T) {
+	for line, want := range map[string]bool{
+		"X=$(o) cmd": true, "A=1 X=$(o) cmd": true, ">f X=$(o) cmd": true, "2>/dev/null X=$(o) cmd": true,
+		"> f X=$(o) cmd": true, "2>&1 X=$(o) cmd": true, "&>f X=$(o) cmd": true, "<<<w X=$(o) cmd": true,
+		"X=1 >f Y=$(o) cmd": true, "<<E X=$(o) cmd\nE": true, "! X=$(o) cmd": true, "if X=$(o) cmd; then :; fi": true,
+		"while X=$(o) cmd; do :; done": true, "for i in a; do X=$(o) cmd; done": true, "{ X=$(o) cmd; }": true,
+		"( X=$(o) cmd )": true, "time X=$(o) cmd": true, "time -p X=$(o) cmd": true, "coproc X=$(o) cmd": true,
+		"noglob X=$(o) cmd": true, "nocorrect X=$(o) cmd": true, "a; X=$(o) cmd": true, "a && X=$(o) cmd": true,
+		"a | X=$(o) cmd": true, "case a in a) X=$(o) cmd;; esac": true, "export X=$(o)": true, "local X=$(o)": true,
+		"declare -x X=$(o)": true, "readonly X=$(o)": true, "typeset X=$(o)": true, "X=a$(o) cmd": true,
+		`X="a b"$(o) cmd`: true, "X=${A:-a b}$(o) cmd": true, "X=$(p)$(o) cmd": true,
+		"cmd X=$(o)": false, "echo X=$(o)": false, "sudo X=$(o) cmd": false, "env X=$(o) cmd": false,
+		"nice X=$(o) cmd": false, "builtin X=$(o) cmd": false, "command X=$(o) cmd": false, "exec X=$(o) cmd": false,
+		"cmd >f X=$(o)": false, "echo $(o)": false, "X=1 cmd $(o)": false, "cmd -p X=$(o)": false,
+	} {
+		if got := inAssignment(line, strings.LastIndex(line, "$(")); got != want {
+			t.Errorf("%q: inAssignment says %v, want %v", line, got, want)
+		}
+	}
+}
+
 // The refusal says what the guard could not read and what to write.
 func TestGuardAsksForThePlainForm(t *testing.T) {
 	home := plainFormHome(t)
@@ -352,6 +391,8 @@ func TestGuardRefusesAHookInputItCannotRead(t *testing.T) {
 		in    io.Reader
 	}{
 		{"claude", failingReader{}}, {"claude", strings.NewReader("not json")}, {"claude", strings.NewReader(`["a"]`)},
+		{"claude", strings.NewReader(`{"tool_name":"Bash","tool_input":{"command":5}}`)},
+		{"claude", strings.NewReader(`{"tool_name":"Bash","tool_input":{"command":["ls"]}}`)},
 		{"cursor", strings.NewReader("{")}, {"gemini", failingReader{}}, {"codex", strings.NewReader("")},
 	} {
 		cl := testCall()
