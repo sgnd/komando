@@ -158,10 +158,10 @@ Without `sudo` the installer cannot write there, puts the new version in
 ## Update to v0.24.0
 
 v0.24.0 changes the agent guard only. For an AI agent's shell line, the
-guard refuses the shapes it cannot read with certainty (a program word that
-is a value, a glob or a `{a,b}` list as the program, a variable read by a
-name the line builds, a list of variable names, and the others in the
-CHANGELOG) and says what to write instead. It also reads more of what a
+guard refuses the shapes the CHANGELOG lists, which it cannot read with
+certainty (a program word that is a value, a glob or a `{a,b}` list as the
+program, a variable read by a name the line builds, a list of variable
+names, and the others), and says what to write instead. It also reads more of what a
 line does: a variable that holds a printer's output or text the line
 writes, the program after an assigned command output or a `{fd}>`
 redirection, and backquotes nested in backquotes. It removes or renames no
