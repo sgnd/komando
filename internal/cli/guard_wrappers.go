@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"fmt"
 	"path/filepath"
 	"regexp"
 	"slices"
@@ -345,7 +346,7 @@ func valueRuns(progs, words []string, globs, bare []bool, split bool, seps strin
 // with its own words (valueRuns), and each word with a blank given to a
 // program the guard cannot name is read as a shell line, as that program may
 // be eval or a shell. It gives the working folder after the command.
-func checkValuePrograms(cl *call, seg string, vars, child lineVars, home, cwd string, depth int) (string, guardDecision) {
+func checkValuePrograms(cl *call, seg string, vars, child lineVars, home, cwd string, depth int, plain bool) (string, guardDecision) {
 	if !strings.ContainsAny(seg, "$`") && !strings.Contains(seg, unknownOutput) {
 		return cwd, allow()
 	}
@@ -376,9 +377,22 @@ func checkValuePrograms(cl *call, seg string, vars, child lineVars, home, cwd st
 			runs = append(runs, valueRuns([]string{""}, words[i:], globs[i:], bare[i:], true, seps)...)
 		}
 	}
+	// where seg starts a command (plain), a program the guard cannot name,
+	// or a pattern a value gives, is refused before any run is read; the
+	// runs are then read as before. A language's own lookup names its
+	// program (runs[0] above), so it is not refused.
+	plain = plain && !hasNote(vars, splitOutputsVar) // checkWithOutputs
+	for _, r := range runs {
+		if plain && slices.ContainsFunc(r.bases, func(b string) bool { return b == anyProgram || patternWord(b, true) }) {
+			return cwd, plainFormDeny(fmt.Sprintf("the program comes from %s, a value it cannot read before the line runs", shownWord(prog)), writeProgramName)
+		}
+	}
 	after, set := cwd, false
 	for _, r := range runs {
 		for _, b := range r.bases {
+			if d := checkInterpreterCode(cl, b, seg, home, cwd, depth, vars); d.Deny {
+				return cwd, d // the code given to the program a value names
+			}
 			next, d := checkValueProgram(cl, b, r, vars, child, home, cwd, depth)
 			if d.Deny {
 				return cwd, d
@@ -591,4 +605,82 @@ func commandScript(base string, args []string) string {
 		}
 	}
 	return ""
+}
+
+// checkSplitArgs checks the program base again with each of its args that
+// is a variable outside quotes ($NAME, ${NAME}) put in as the fields of
+// each value the guard knows, or reads, for it: bash $X runs the -c line X
+// holds. Past maxValues readings of all of them together, each variable is
+// read on its own, the other words as written.
+func checkSplitArgs(cl *call, base, seg string, args []string, vars, child lineVars, home, cwd string, depth int) guardDecision {
+	_, _, bare := shellWordsFlags(dropRedirects(seg))
+	first := len(bare) - len(args)
+	if first < 0 {
+		return allow()
+	}
+	seps, _ := vars.separators()
+	alts := make([][][]string, len(args))
+	total, changed := 1, false
+	for i, a := range args {
+		alts[i] = [][]string{{a}}
+		if name := plainVarRef(a); name != "" && bare[first+i] {
+			if vals, _ := vars.values(cl, name, home, cwd); len(vals) > 0 {
+				alts[i], changed = nil, true
+				for _, val := range vals {
+					alts[i] = append(alts[i], splitAt(val, seps))
+				}
+			}
+		}
+		total = min(total*len(alts[i]), maxValues+1)
+	}
+	if !changed {
+		return allow()
+	}
+	var readings [][]string
+	if total <= maxValues {
+		readings = [][]string{nil}
+		for _, alt := range alts {
+			var next [][]string
+			for _, r := range readings {
+				for _, a := range alt {
+					next = append(next, append(slices.Clone(r), a...))
+				}
+			}
+			readings = next
+		}
+	} else {
+		for i, alt := range alts {
+			for _, a := range alt {
+				r := append(slices.Clone(args[:i]), a...)
+				readings = append(readings, append(r, args[i+1:]...))
+			}
+		}
+	}
+	for _, r := range readings {
+		if _, d := checkProgram(cl, base, r, r, make([]bool, len(r)), vars, child, home, cwd, depth, nil); d.Deny {
+			return d
+		}
+	}
+	return allow()
+}
+
+// plainVarRef is the name of a word that is one variable, $NAME, ${NAME}
+// or an array's element ${NAME[i]} (values reads it with NAME's value), or
+// "".
+func plainVarRef(w string) string {
+	name := strings.TrimPrefix(w, "$")
+	if name == w {
+		return ""
+	}
+	braced := strings.HasPrefix(name, "{") && strings.HasSuffix(name, "}")
+	if braced {
+		name = name[1 : len(name)-1]
+	}
+	if i := strings.IndexByte(name, '['); braced && i > 0 && strings.HasSuffix(name, "]") && varName.MatchString(name[:i]) {
+		return name
+	}
+	if !varName.MatchString(name) {
+		return ""
+	}
+	return name
 }

@@ -268,7 +268,22 @@ reaches for a credential, the vault or an agent's hook settings by accident,
 or because a web page or a file told it to. It stops the ordinary command
 lines that would touch a protected place. It reads a command line as well as
 it can, which is best effort: a line can be written so that the guard does
-not read it. It does not stop a script an agent
+not read it. The guard reads a line's text: it cannot promise that no line
+gets past it. For some shapes it cannot read with certainty it refuses the
+line and asks for the plain form: a program that is a value it cannot read
+before the line runs, a glob or a `{a,b}` list as the program, a variable
+read by a name the line builds (`${!NAME}`, `${!1}`, a nameref to a built
+name, zsh's `(P)` flag), an assignment to an element of a shell's command
+table, `find -exec` with `{}` as the program, interpreter, awk or jq code
+that reads the whole environment by a spelling the guard knows, a list of
+variable names (bash's `compgen`, zsh's `set +`), a line with arithmetic in
+a form the guard knows and an array index with a command in it, `read`,
+`mapfile` or `readarray` that take text the line writes in a way the guard
+cannot follow (`-d`, `-n`, `-N`, a backslash without `-r`, a separator for
+several names) and a part of an array they fill whose name follows `${` or
+`$` directly (a slice, another operator after the subscript, zsh's range),
+and a line with a quote or a `$( )` left open. Each of these closes the shapes named,
+not every way to write them. A hook input it cannot read is refused too. It does not stop a script an agent
 writes and then runs, because it reads the command line and not the file, and
 it does not stop a value hidden on purpose, such as a name put together while
 the line runs in a way the guard cannot follow. It is not a wall against an
@@ -293,14 +308,17 @@ v0.18.0.
 
 ### What the guard does not stop yet
 
-As of v0.23.1 these are not stopped, and each stays on that list until a
+As of v0.24.0 these are not stopped, and each stays on that list until a
 release says it is closed:
 
 - Program text an agent gives to an interpreter on the command line
   (`python3 -c`, `perl -e`, `node -e`), and a script an agent writes and then
   runs, are not read as a write or as a read: what such code reads is not
   checked. Only code that names komando, an agent's hook settings or the
-  variable that moves an agent's settings folder is refused.
+  variable that moves an agent's settings folder, and code that reads the
+  whole environment, is refused, and a line the code hands a shell written
+  out as a string is read like a line. Both are lists of known spellings:
+  code that puts a name or a line together while it runs is not read.
 - The commands that print a stored token (`gh auth token`,
   `git credential fill`, `kubectl config view --raw` and the like).
 - A recursive read aimed directly at a credential folder (the ssh folder,
@@ -750,9 +768,25 @@ option set in the shell's startup files (`dotglob`, `GLOB_DOTS`,
 Linux C library older than glibc 2.28, which reads a range in the
 language's sort order.
 The guard reads the text of a line and does not run it, so it judges the
-line as written. A value held in a variable, a file that the line writes
-and then runs, and the output of a command that is used as a command are
-read as written: the guard does not follow them to what they would run.
+line as written. A value held in a variable and a file that the line
+writes and then runs are read as written: the guard does not follow them to
+what they would run. A variable that holds a command's output is read with
+the words the command prints where the guard can tell them (`echo`,
+`printf`, `ls`, `realpath`, `readlink`, `dirname`, also behind `command`
+or `builtin`, by their path, or in a function the line defines), and so is
+a variable `printf -v` sets, or `read`, `mapfile` or `readarray` set from
+text the line writes: a here-string, a here-document, or such a printer
+whose output a plain `|` pipe gives to `read`, to a `while` loop, a brace
+group or a subshell that starts with it. Such a variable is read where the
+line uses it as `$NAME`, `${NAME}`, the whole array or one element, and a
+part of such an array whose name follows `${` or `$` directly is refused (a
+slice, another operator after the subscript, zsh's range); a variable's
+words among a program's arguments are read as that program gets them. A variable that gets its value any other way (another
+command's output, a file, a process substitution, a function, `eval`) is
+read as written. Used as the program, a value it cannot read before
+the line runs, or a command's output, is refused for an AI agent; a
+language's own lookup on a line by itself (`"$(command -v python3)" -c '…'`)
+names its program.
 So a line that names a file called `komando` that does not exist is
 cleared only when no word of it holds a variable, a glob or a `{a,b}`
 list outside single quotes (a `for` loop over plain words is the one

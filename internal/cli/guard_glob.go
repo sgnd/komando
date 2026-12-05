@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"fmt"
 	"regexp"
 	"slices"
 	"strings"
@@ -311,8 +312,13 @@ func redirectWords(seg string) ([]string, []bool) {
 	return out, globs
 }
 
+// fdName is a variable's name in braces, written right before < or > to
+// open a descriptor and set the variable to it ({fd}>file, bash and zsh).
+var fdName = regexp.MustCompile(`^\{[A-Za-z_][A-Za-z0-9_]*\}$`)
+
 // segWordSpans are where seg's words stand (rawWordSpans) and where the
-// words of its redirects do.
+// words of its redirects do. A descriptor written right before < or >
+// goes with the operator: a number (2>), & (&>) or a name (fdName).
 func segWordSpans(seg string) (words, redirects [][2]int) {
 	var q byte
 	start := -1 // where the word being read starts; -1 before one does
@@ -346,8 +352,8 @@ func segWordSpans(seg string) (words, redirects [][2]int) {
 		case c == '\'' || c == '"':
 			q, quoted = c, true
 		case c == '<' || c == '>':
-			if !quoted && strings.Trim(cur, "0123456789") == "" || cur == "&" {
-				start = -1 // 2>, &>: part of the operator
+			if !quoted && (strings.Trim(cur, "0123456789") == "" || fdName.MatchString(cur)) || cur == "&" {
+				start = -1 // 2>, &>, {fd}>: part of the operator
 			} else {
 				end(i)
 			}
@@ -458,3 +464,298 @@ var (
 	functionDef = regexp.MustCompile(`((?:[^\s;&|()<>` + "`" + `-][^\s;&|()<>` + "`" + `]*[ \t]+)*[^\s;&|()<>` + "`" + `]+)[ \t]*\([ \t]*\)|\bfunction[ \t]+([^\s;&|()<>{` + "`" + `]+)`)
 	unquoted    = strings.NewReplacer(`\`, "", `'`, "", `"`, "")
 )
+
+// patternWord says whether w, a word with unquoted glob characters
+// (glob), is a pattern the shell turns into other words: *, ?, a [...]
+// class with its closing ], or a {a,b} list. A lone [ (test) is not one.
+func patternWord(w string, glob bool) bool {
+	if !glob {
+		return false
+	}
+	if strings.ContainsAny(w, "*?") {
+		return true
+	}
+	if i := strings.IndexByte(w, '['); i >= 0 && strings.IndexByte(w[i+1:], ']') >= 0 {
+		return true
+	}
+	names, whole := expandBraces(w)
+	return !whole || len(names) != 1 || names[0] != w
+}
+
+// checkProgramWord refuses a program word the shell turns into another:
+// a glob or a {a,b} list (glob says it has unquoted glob characters), or
+// zsh's =NAME, a path zsh looks up.
+func checkProgramWord(prog string, glob bool) guardDecision {
+	switch {
+	case patternWord(prog, glob):
+		return plainFormDeny(fmt.Sprintf("the program word %s is a glob or a {a,b} list, which the shell turns into other words", prog), writeProgramName)
+	case len(prog) > 1 && prog[0] == '=':
+		return plainFormDeny(fmt.Sprintf("the program word %s is a path zsh looks up", prog), writeProgramName)
+	}
+	return allow()
+}
+
+// checkNestedBackquotes reads the command of each backquote output of line
+// as the shell runs it. In backquotes \`, \$ and \\ stand for `, $ and \,
+// so a backquote escaped there opens a command of its own, which the cuts
+// of line, reading the escape as text, never see. A $( ) is read through
+// for the backquotes in it.
+func checkNestedBackquotes(cl *call, line, home, cwd string, depth int, vars lineVars) guardDecision {
+	for _, s := range commandOutputs(line) {
+		var d guardDecision
+		switch {
+		case line[s.start] != '`':
+			d = checkNestedBackquotes(cl, s.body, home, cwd, depth, vars)
+		case !strings.Contains(s.body, "\\`"):
+			continue
+		case depth >= guardDepth:
+			return tooDeep()
+		default:
+			d = checkShellIn(cl, unescapeBackquoted(s.body), home, cwd, depth+1, vars)
+		}
+		if d.Deny {
+			return d
+		}
+	}
+	return allow()
+}
+
+// unescapeBackquoted is the body of a backquote output as the shell runs
+// it: \`, \$ and \\ written as `, $ and \.
+func unescapeBackquoted(body string) string {
+	var b strings.Builder
+	for i := 0; i < len(body); i++ {
+		if body[i] == '\\' && i+1 < len(body) && strings.IndexByte("`$\\", body[i+1]) >= 0 {
+			i++
+		}
+		b.WriteByte(body[i])
+	}
+	return b.String()
+}
+
+// arithmeticPlace is a place where bash or zsh reads text as arithmetic:
+// (( )), $(( )), $[ ], let, an integer or float variable (declare -i,
+// integer, float), a [[ ]] test that compares numbers or asks -v, an array
+// subscript (${a[...]}, a[...]=) and a substring offset (${x:...}).
+var arithmeticPlace = regexp.MustCompile(`\(\(|\$\[|\blet\s|\b(?:declare|typeset|local|readonly|export|integer|float)\s+(?:-[A-Za-z]*\s+)*-[A-Za-z]*[iEF]|\binteger\s|\bfloat\s|\[\[[^\]]*\s-(?:eq|ne|lt|gt|le|ge)\s|\[\[\s*-v\s|\$\{#?\w+\[|\$\{\w+:[^-=?+]|\w+\[[^\]]*\]\+?=`)
+
+// commandIndex is an array index with a command output in it, quoted or
+// not: a[$(cmd)] or a[`cmd`], not a[$((i+1))].
+var commandIndex = regexp.MustCompile("[A-Za-z0-9_]\\[[^\\]\n]*(?:\\$\\([^(]|`)")
+
+// checkArithmeticIndex refuses a line that reads arithmetic and holds an
+// array index with a command output in it: arithmetic reads a variable's
+// value as an expression, and an index in that value runs its command
+// (x='a[$(cmd)]'; (( x ))), where the guard reads text.
+func checkArithmeticIndex(line string) guardDecision {
+	if commandIndex.MatchString(line) && arithmeticPlace.MatchString(outsideSingleQuotes(line)) {
+		return plainFormDeny("the line reads arithmetic and holds an array index with a command in it (a[$(...)]), which arithmetic runs when it reads the value", "run the command itself, and keep commands out of array indexes")
+	}
+	return allow()
+}
+
+// arithSpans are the spans of line that are arithmetic as the shell reads
+// them: a $(( outside single quotes, and a (( where a command starts,
+// outside quotes, each up to its )). One that does not close so
+// (arithClose) holds subshells or a command output: no span. A (( in a
+// comment never closes so, since arithmetic holds no line break.
+func arithSpans(line string) [][2]int {
+	var spans [][2]int
+	var q byte
+	word := false
+	for i := 0; i < len(line); i++ {
+		c := line[i]
+		switch {
+		case q == '\'':
+			if c == '\'' {
+				q = 0
+			}
+		case c == '\\':
+			i++
+			word = true
+		case c == '$' && strings.HasPrefix(line[i:], "$(("), q == 0 && !word && strings.HasPrefix(line[i:], "(("):
+			open := i
+			if c == '$' {
+				open++
+			}
+			if end, ok := arithClose(line, open); ok {
+				spans = append(spans, [2]int{i, end + 1})
+				i, word = end, true
+			}
+		case q == '"':
+			if c == '"' {
+				q = 0
+			}
+		case c == '\'' || c == '"':
+			q, word = c, true
+		case strings.IndexByte(" \t\n;&|()<>`", c) >= 0:
+			word = false
+		default:
+			word = true
+		}
+	}
+	return spans
+}
+
+// arithClose is the last ) of the (( whose first ( is at open, and whether
+// it is arithmetic: it closes with )) and holds no ;, &, |, line break,
+// quote or backquote.
+func arithClose(line string, open int) (int, bool) {
+	depth := 0
+	for j := open; j < len(line); j++ {
+		switch line[j] {
+		case '(':
+			depth++
+		case ')':
+			if depth--; depth == 0 {
+				return j, j > open+2 && line[j-1] == ')'
+			}
+		case ';', '&', '|', '\n', '\'', '"', '`':
+			return 0, false
+		}
+	}
+	return 0, false
+}
+
+// commandScan is what one reading of a line, with its quotes, escapes and
+// comments, says about the cuts of shellCuts: which ) closes a command
+// output or a process substitution ($(, <(, >()), after which the word goes
+// on, and which backquote opens a command output. A ) that closes a
+// subshell, a function's () or a case pattern, also inside a command
+// output, is followed by a command. failed: the reading did not end in a
+// known state (a quote or an output left open), so every ) and backquote
+// is taken to start a command.
+type commandScan struct {
+	closes, ticks map[int]bool // ) that closes an output; ` and whether it opens one
+	failed        bool
+}
+
+// scanCommands reads line for commandScan.
+func scanCommands(line string) commandScan {
+	type frame struct {
+		output, tick bool
+		q            byte
+		cases        int // 1: after case; 2: a pattern comes next; 3: in a case body
+	}
+	sc := commandScan{closes: map[int]bool{}, ticks: map[int]bool{}}
+	bodies := dataBodies(line)
+	stack := []frame{{}}
+	var q byte
+	var w scanWord
+	end := func() { // a word ends: case, in and esac move the case state
+		f := &stack[len(stack)-1]
+		switch word := string(w.head); {
+		case word == "case":
+			f.cases = 1
+		case word == "in" && f.cases == 1:
+			f.cases = 2
+		case word == "esac":
+			f.cases = 0
+		}
+		w.reset()
+	}
+	for i := 0; i < len(line); i++ {
+		c := line[i]
+		f := &stack[len(stack)-1]
+		if len(stack) == 1 && q == 0 && c != '\\' && c != '$' && c != '`' &&
+			slices.ContainsFunc(bodies, func(b [2]int) bool { return i >= b[0] && i < b[1] }) {
+			continue
+		}
+		switch {
+		case q == '\'':
+			if c == '\'' {
+				q = 0
+			}
+		case c == '\\':
+			i++
+			w.add('\\')
+		case c == '$' && i+1 < len(line) && line[i+1] == '(':
+			stack = append(stack, frame{output: true, q: q})
+			q = 0
+			w.reset()
+			i++
+		case c == '`':
+			if f.tick && q == 0 {
+				sc.ticks[i] = false
+				q, stack = f.q, stack[:len(stack)-1]
+				w.add(c) // the word the output stands in goes on: a # after it is no comment
+			} else {
+				sc.ticks[i] = true
+				stack = append(stack, frame{tick: true, q: q})
+				q = 0
+				w.reset()
+			}
+		case q == '"':
+			if c == '"' {
+				q = 0
+			}
+		case c == '\'' || c == '"':
+			q = c
+			w.add('q')
+		case c == '#' && w.n == 0:
+			for i+1 < len(line) && line[i+1] != '\n' {
+				i++ // a comment
+			}
+		case c == '(':
+			end()
+			if f.cases == 2 {
+				continue // the ( a case pattern may start with
+			}
+			stack = append(stack, frame{output: i > 0 && (line[i-1] == '<' || line[i-1] == '>')})
+		case c == ')':
+			end()
+			switch {
+			case f.cases == 2:
+				f.cases = 3 // a case pattern ends: its body is commands
+			case len(stack) > 1 && !f.tick:
+				sc.closes[i] = f.output
+				q, stack = f.q, stack[:len(stack)-1]
+				if f.output {
+					w.add(c) // the word the output stands in goes on: a # after it is no comment
+				}
+			}
+		case c == ';' && strings.HasPrefix(line[i:], ";;") || c == ';' && strings.HasPrefix(line[i:], ";&"):
+			end()
+			if f.cases == 3 {
+				f.cases = 2
+			}
+			i++
+		case strings.IndexByte(" \t\n;&|<>", c) >= 0:
+			end()
+		default:
+			w.add(c)
+		}
+	}
+	end()
+	sc.failed = q != 0 || len(stack) != 1
+	return sc
+}
+
+// dataBodies are the spans of line's here-document bodies that are data:
+// only \, $( and ` act there.
+func dataBodies(line string) [][2]int {
+	var bodies [][2]int
+	for _, h := range heredocs(line) {
+		if !h.script {
+			bodies = append(bodies, [2]int{h.body, h.end})
+		}
+	}
+	return bodies
+}
+
+// scanWord is the word scanCommands reads so far: its length, and its
+// first bytes, enough to tell case, in and esac. A word is never copied
+// whole, so a long word costs its length once.
+type scanWord struct {
+	head []byte
+	n    int
+}
+
+func (w *scanWord) add(c byte) {
+	if w.n < len("esac")+1 {
+		w.head = append(w.head, c)
+	}
+	w.n++
+}
+
+func (w *scanWord) reset() { w.head, w.n = w.head[:0], 0 }

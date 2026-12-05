@@ -171,8 +171,9 @@ func TestGuardHandedTextRunsWhereTheLineIs(t *testing.T) {
 
 // Text the policy reader cannot read with confidence is refused: a lone
 // carriage return, a here-document whose end the shell may see elsewhere,
-// and text that grows past what it reads. A carriage return that ends the
-// line is read.
+// and text that grows past what it reads. The reader does not read such a
+// line whole, so the guard refuses it before it reads the text the line
+// hands on (checkReadWhole). A carriage return that ends the line is read.
 func TestGuardHandedTextItCannotReadIsRefused(t *testing.T) {
 	home, _ := guardLineHome(t)
 	checkRefusedBy(t, home, home, []string{
@@ -180,7 +181,7 @@ func TestGuardHandedTextItCannotReadIsRefused(t *testing.T) {
 		"bash <<\rEOF\nuptime\nEOF\n",
 		"printf '" + strings.Repeat("u", 1000) + "%s\\n'" + strings.Repeat(" a", 5000) + " | sh",
 		"sh -c '" + strings.Repeat("$1", 2000) + "' _ " + strings.Repeat("u", 100),
-	}, "cannot read the text this line hands to a shell")
+	}, plainFormLead)
 	checkLines(t, home, home, []string{"bash <<< 'uptime'\r"}, false)
 }
 

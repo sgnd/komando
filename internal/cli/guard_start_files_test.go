@@ -47,7 +47,9 @@ func startFileLines(dir string) []string {
 		"env ZDOTDIR=" + dir + " zsh -c true",
 		"env BASH_ENV=" + dir + "/f bash x.sh",
 		"env -S 'ENV=" + dir + "/f sh -i'",
-		"read ZDOTDIR <<< " + dir,
+		// read -r: without it read drops the backslashes of a Windows folder, and
+		// the guard refuses that line as one it cannot follow (another reason)
+		"read -r ZDOTDIR <<< " + dir,
 		"for BASH_ENV in " + dir + "/f; do bash -c true; done",
 		"ZDOTDIR=x",
 		"BASH_ENV=",
@@ -74,7 +76,7 @@ func startFileLines(dir string) []string {
 		"export HOME=" + dir + "; zsh -c true",
 		"HOME=" + dir + "; bash -lc true",
 		"cd /tmp; HOME=" + dir + "; cd -; zsh -c true",
-		"read HOME <<< " + dir + "; zsh -c true",
+		"read -r HOME <<< " + dir + "; zsh -c true",
 		"HOME=$(mktemp -d) zsh -c true",
 		"HOME=$PWD/x zsh -c true",
 		"HOME=. zsh -c true",
