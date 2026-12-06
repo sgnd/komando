@@ -81,7 +81,7 @@ one key's value. Both only read:
 
 ```bash
 komando cache redis key list prod-redis --pattern 'session:*' --details
-komando cache redis key list prod-redis --pattern 'session:*' --details --cursor 0.3f2a:48213
+komando cache redis key list prod-redis --pattern 'session:*' --details --cursor 48213
 komando cache redis key read prod-redis user:42
 komando cache redis key read prod-redis leaderboard --count 10
 ```
