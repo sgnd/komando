@@ -1,0 +1,328 @@
+package cachex
+
+import (
+	"bufio"
+	"context"
+	"fmt"
+	"io"
+	"net"
+	"path"
+	"sort"
+	"strconv"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+)
+
+// keyspace is a Redis stand-in for paging: SCAN walks the keys in name
+// order by cursor and COUNT, TYPE, PTTL, MEMORY USAGE and the length
+// commands answer per key. It counts round trips (a burst of commands the
+// client sent before reading), KEYS and every command that reads a value.
+type keyspace struct {
+	ln       net.Listener
+	keys     map[string]spaceKey
+	noMemory bool // MEMORY answers NOPERM, as under an ACL without it
+	mu       sync.Mutex
+	trips    int
+	keysCmd  int
+	reads    int
+	slow     time.Duration // each SCAN waits this long
+}
+
+type spaceKey struct {
+	typ    string
+	pttl   int64 // -1 no expiry
+	memory int64
+	length int64
+}
+
+func newKeyspace(t *testing.T, keys map[string]spaceKey) *keyspace {
+	t.Helper()
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	k := &keyspace{ln: ln, keys: keys}
+	go func() {
+		for {
+			c, err := ln.Accept()
+			if err != nil {
+				return
+			}
+			go k.serve(c)
+		}
+	}()
+	t.Cleanup(func() { ln.Close() })
+	return k
+}
+
+func (k *keyspace) names() []string {
+	var n []string
+	for name := range k.keys {
+		n = append(n, name)
+	}
+	sort.Strings(n)
+	return n
+}
+
+func (k *keyspace) serve(c net.Conn) {
+	defer c.Close()
+	r := bufio.NewReader(c)
+	burst := false
+	for {
+		args, err := readCommand(r)
+		if err != nil {
+			return
+		}
+		if !burst {
+			k.mu.Lock()
+			k.trips++
+			k.mu.Unlock()
+		}
+		burst = r.Buffered() > 0 // more of the same burst already read
+		cmd := strings.ToUpper(args[0])
+		key := ""
+		if len(args) > 1 {
+			key = args[1]
+		}
+		sk, ok := k.keys[key]
+		switch cmd {
+		case "HELLO":
+			io.WriteString(c, "-ERR unknown command 'HELLO'\r\n")
+		case "PING":
+			io.WriteString(c, "+PONG\r\n")
+		case "KEYS":
+			k.mu.Lock()
+			k.keysCmd++
+			k.mu.Unlock()
+			io.WriteString(c, "-ERR KEYS is not for this test\r\n")
+		case "SCAN":
+			if k.slow > 0 {
+				time.Sleep(k.slow)
+			}
+			cur, _ := strconv.Atoi(args[1])
+			match, count := "*", 10
+			for i := 2; i+1 < len(args); i += 2 {
+				switch strings.ToUpper(args[i]) {
+				case "MATCH":
+					match = args[i+1]
+				case "COUNT":
+					count, _ = strconv.Atoi(args[i+1])
+				}
+			}
+			all := k.names()
+			end := min(cur+count, len(all))
+			var b strings.Builder
+			n := 0
+			for _, name := range all[cur:end] {
+				if ok, _ := path.Match(match, name); ok {
+					b.WriteString(bulk(name))
+					n++
+				}
+			}
+			next := strconv.Itoa(end)
+			if end >= len(all) {
+				next = "0"
+			}
+			fmt.Fprintf(c, "*2\r\n%s*%d\r\n%s", bulk(next), n, b.String())
+		case "TYPE":
+			if !ok {
+				io.WriteString(c, "+none\r\n")
+			} else {
+				io.WriteString(c, "+"+sk.typ+"\r\n")
+			}
+		case "PTTL":
+			switch {
+			case !ok:
+				io.WriteString(c, ":-2\r\n")
+			default:
+				fmt.Fprintf(c, ":%d\r\n", sk.pttl)
+			}
+		case "MEMORY":
+			switch {
+			case k.noMemory:
+				io.WriteString(c, "-NOPERM this user has no permissions to run the 'memory|usage' command\r\n")
+			case !ok:
+				io.WriteString(c, "$-1\r\n")
+			default:
+				fmt.Fprintf(c, ":%d\r\n", sk.memory)
+			}
+		case "STRLEN", "HLEN", "LLEN", "SCARD", "ZCARD", "XLEN":
+			fmt.Fprintf(c, ":%d\r\n", sk.length)
+		case "GET", "HGETALL", "HSCAN", "LRANGE", "SMEMBERS", "SSCAN", "ZRANGE", "XRANGE", "DUMP", "GETRANGE":
+			k.mu.Lock()
+			k.reads++
+			k.mu.Unlock()
+			io.WriteString(c, "$-1\r\n")
+		default:
+			io.WriteString(c, "+OK\r\n")
+		}
+	}
+}
+
+func (k *keyspace) counts() (trips, keysCmd, reads int) {
+	k.mu.Lock()
+	defer k.mu.Unlock()
+	return k.trips, k.keysCmd, k.reads
+}
+
+func (k *keyspace) resetTrips() {
+	k.mu.Lock()
+	k.trips = 0
+	k.mu.Unlock()
+}
+
+func spaceOf(n int) map[string]spaceKey {
+	m := map[string]spaceKey{}
+	types := []string{"string", "hash", "list", "set", "zset", "stream"}
+	for i := range n {
+		m[fmt.Sprintf("session:%03d", i)] = spaceKey{typ: types[i%len(types)], pttl: int64(i%3-1) * 1000 * 60, memory: int64(64 + i), length: int64(i + 1)}
+	}
+	m["other:1"] = spaceKey{typ: "string", pttl: -1, memory: 50, length: 3}
+	return m
+}
+
+func openSpace(t *testing.T, k *keyspace) Store {
+	t.Helper()
+	f := &fakeRedis{ln: k.ln}
+	return openFake(t, f, "")
+}
+
+func pageOf(t *testing.T, s Store, pattern string, count int, cursor string, details bool) Page {
+	t.Helper()
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	p, err := KeyPage(ctx, s.(redisStore).c, pattern, count, cursor, details)
+	if err != nil {
+		t.Fatalf("KeyPage(%q, %d, %q): %v", pattern, count, cursor, err)
+	}
+	return p
+}
+
+// The pages walk every matching key once, in whole SCAN batches, and the
+// last one has no next cursor; KEYS is never sent and no value is read.
+func TestKeyPagesWalkEveryKeyOnce(t *testing.T) {
+	k := newKeyspace(t, spaceOf(250))
+	s := openSpace(t, k)
+	seen := map[string]int{}
+	cursor := ""
+	for pages := 0; ; pages++ {
+		if pages > 20 {
+			t.Fatal("the pages never end")
+		}
+		p := pageOf(t, s, "session:*", 100, cursor, false)
+		if len(p.Items) > 100 {
+			t.Errorf("a page of %d keys, over --count 100", len(p.Items))
+		}
+		for _, it := range p.Items {
+			seen[it.Key]++
+			if it.Type != nil || it.Expires != "" || it.MemoryBytes != nil {
+				t.Errorf("%s: details without --details", it.Key)
+			}
+		}
+		if p.Next == "" {
+			break
+		}
+		cursor = p.Next
+	}
+	if len(seen) != 250 {
+		t.Errorf("saw %d of 250 session keys", len(seen))
+	}
+	for name, n := range seen {
+		if n != 1 || !strings.HasPrefix(name, "session:") {
+			t.Errorf("%s seen %d times", name, n)
+		}
+	}
+	if _, keys, reads := k.counts(); keys != 0 || reads != 0 {
+		t.Errorf("KEYS sent %d times, values read %d times; want none", keys, reads)
+	}
+}
+
+// --details gives each key's type, time to live (never-expires said as
+// "never", no -1), memory and length, in two pipelines for the whole page.
+func TestKeyPageDetails(t *testing.T) {
+	k := newKeyspace(t, map[string]spaceKey{
+		"a": {typ: "string", pttl: -1, memory: 56, length: 5},
+		"b": {typ: "hash", pttl: 90400, memory: 120, length: 3},
+		"c": {typ: "zset", pttl: 1500, memory: 200, length: 7},
+	})
+	s := openSpace(t, k)
+	k.resetTrips()
+	p := pageOf(t, s, "*", 100, "", true)
+	want := map[string]string{"a": "string never - 56 5", "b": "hash - 90 120 3", "c": "zset - 2 200 7"}
+	for _, it := range p.Items {
+		got := fmt.Sprintf("%s %s %s %s %s", deref(it.Type), dash(it.Expires), num(it.TTL), num(it.MemoryBytes), num(it.Length))
+		if got != want[it.Key] {
+			t.Errorf("%s: %q, want %q", it.Key, got, want[it.Key])
+		}
+	}
+	if len(p.Items) != 3 || p.Next != "" {
+		t.Errorf("items %d, next %q", len(p.Items), p.Next)
+	}
+	if trips, _, reads := k.counts(); trips > 3 || reads != 0 {
+		t.Errorf("%d round trips (want at most 3: the scan and two pipelines), %d value reads", trips, reads)
+	}
+}
+
+// A field the server refuses (MEMORY under an ACL, an old Redis) is left
+// out for every key; the rest of the page stands.
+func TestKeyPageWithoutMemory(t *testing.T) {
+	k := newKeyspace(t, map[string]spaceKey{"a": {typ: "string", pttl: -1, memory: 56, length: 5}})
+	k.noMemory = true
+	s := openSpace(t, k)
+	p := pageOf(t, s, "*", 10, "", true)
+	if len(p.Items) != 1 || p.Items[0].MemoryBytes != nil || deref(p.Items[0].Type) != "string" || num(p.Items[0].Length) != "5" {
+		t.Errorf("page %+v", p.Items)
+	}
+}
+
+// A page that runs out of time returns what it has, with the cursor to
+// go on from; never an error, never a lost key.
+func TestKeyPageTimeBox(t *testing.T) {
+	k := newKeyspace(t, spaceOf(300))
+	k.slow = 300 * time.Millisecond
+	s := openSpace(t, k)
+	ctx, cancel := context.WithTimeout(context.Background(), 1*time.Second)
+	defer cancel()
+	p, err := KeyPage(ctx, s.(redisStore).c, "*", 1000, "", false)
+	if err != nil {
+		t.Fatalf("a timed-out page: %v", err)
+	}
+	if p.Next == "" || len(p.Items) == 0 || len(p.Items) >= 301 {
+		t.Errorf("items %d, next %q: want a partial page with a cursor", len(p.Items), p.Next)
+	}
+}
+
+// A cursor that is not one komando gave is a usage error, not a scan
+// from a wrong place.
+func TestKeyPageBadCursor(t *testing.T) {
+	k := newKeyspace(t, spaceOf(3))
+	s := openSpace(t, k)
+	for _, c := range []string{"x", "-1", "1:2:3", "9:0"} {
+		if _, err := KeyPage(context.Background(), s.(redisStore).c, "*", 10, c, false); err == nil || !strings.Contains(err.Error(), "cursor") {
+			t.Errorf("cursor %q: %v", c, err)
+		}
+	}
+}
+
+func deref(s *string) string {
+	if s == nil {
+		return "-"
+	}
+	return *s
+}
+
+func dash(s string) string {
+	if s == "" {
+		return "-"
+	}
+	return s
+}
+
+func num(n *int64) string {
+	if n == nil {
+		return "-"
+	}
+	return strconv.FormatInt(*n, 10)
+}
