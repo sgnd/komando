@@ -16,10 +16,12 @@ import (
 //
 // It hashes komando's version and the identity of store.db and
 // runtime.json: on macOS and Linux the device, inode, size and the
-// modification and change times; on Windows the size and the creation and
-// last write times. A write step rewrites store.db, a change of what runs
-// replaces runtime.json, and a restore or a migration puts another file in
-// place, so each moves it. A missing file counts as absent.
+// modification and change times; on Windows the volume, the file index,
+// the size and the creation and last write times. A write step rewrites
+// store.db, a change of what runs replaces runtime.json, and a restore or
+// a migration puts another file in place, so each moves it. Opening and
+// reading the store leave all of it as it was (sealdb opens without a
+// chmod when the mode is right). A missing file counts as absent.
 //
 // It is a hint for redrawing, not a check: the same stamp means the files
 // most likely did not change. A write in the same instant with the same

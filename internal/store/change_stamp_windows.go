@@ -1,24 +1,34 @@
 package store
 
 import (
-	"errors"
 	"fmt"
 	"os"
-	"syscall"
+
+	"golang.org/x/sys/windows"
 )
 
-// fileStamp is the identity of the file at p for ChangeStamp: size, and
-// the creation and last write times. A file put back in place (a restore)
-// is a new file, with a new creation time, even when it keeps the old last
-// write time.
+// fileStamp is the identity of the file at p for ChangeStamp: its volume
+// and file index, size, and creation and last write times. A file put back
+// in place (a restore) is another file, with another index: NTFS's name
+// tunnelling can give it the old creation time when it takes a name freed
+// a moment before, but never the old index. It opens the file for its
+// attributes only, sharing it, so SQLite's own handle is not disturbed.
 func fileStamp(p string) (string, error) {
-	fi, err := os.Stat(p)
+	name, err := windows.UTF16PtrFromString(p)
 	if err != nil {
-		return "", err
+		return "", &os.PathError{Op: "stamp", Path: p, Err: err}
 	}
-	d, ok := fi.Sys().(*syscall.Win32FileAttributeData)
-	if !ok {
-		return "", &os.PathError{Op: "stamp", Path: p, Err: errors.ErrUnsupported}
+	h, err := windows.CreateFile(name, windows.FILE_READ_ATTRIBUTES,
+		windows.FILE_SHARE_READ|windows.FILE_SHARE_WRITE|windows.FILE_SHARE_DELETE,
+		nil, windows.OPEN_EXISTING, windows.FILE_FLAG_BACKUP_SEMANTICS, 0)
+	if err != nil {
+		return "", &os.PathError{Op: "open", Path: p, Err: err}
 	}
-	return fmt.Sprintf("%d %d %d", fi.Size(), d.CreationTime.Nanoseconds(), d.LastWriteTime.Nanoseconds()), nil
+	defer windows.CloseHandle(h)
+	var d windows.ByHandleFileInformation
+	if err := windows.GetFileInformationByHandle(h, &d); err != nil {
+		return "", &os.PathError{Op: "stamp", Path: p, Err: err}
+	}
+	return fmt.Sprintf("%d %d:%d %d:%d %d %d", d.VolumeSerialNumber, d.FileIndexHigh, d.FileIndexLow,
+		d.FileSizeHigh, d.FileSizeLow, d.CreationTime.Nanoseconds(), d.LastWriteTime.Nanoseconds()), nil
 }
