@@ -563,7 +563,8 @@ It is a hint for redrawing a screen, not a check:
   the same instant with the same file size is the one it can miss, so read
   again on a slow timer too (for example every five minutes) and whenever
   the person acts.
-- It does not see a VPN or tunnel process that ended on its own:
+- It does not see a VPN or tunnel process that ended on its own, or an
+  AWS IAM Identity Center login made outside komando (`aws sso login`):
   `komando status` is the full check.
 - It never says that a value is current or that nobody else changed the
   store. It tells nothing a process of yours could not read from the
