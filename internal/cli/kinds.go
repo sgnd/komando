@@ -48,6 +48,7 @@ var commandKinds = map[safetyKey]cmdKind{
 
 	{"cache", "", ""}:        reads,
 	{"cache", "", "raw"}:     dependsOn(unlessWrite),
+	{"cache", "key", ""}:     reads,
 	{"cache", "key", "list"}: reads,
 	{"cache", "key", "read"}: reads,
 	{"cache", "", "edit"}:    changes,

@@ -276,7 +276,7 @@ func cacheKeyList(cl *call, ctx context.Context, in leafInput) error {
 		case errors.Is(err, cachex.ErrCursor):
 			return nil, out.Usage("--cursor %q: %v", in.String("cursor"), err)
 		case errors.Is(err, errors.ErrUnsupported):
-			return nil, out.Errf(out.ExitConflict, "NOT_SUPPORTED", "list memcached keys with `komando cache memcached raw NAME -- lru_crawler metadump all`", "%s cannot list keys a page at a time", c.Name)
+			return nil, out.Errf(out.ExitUsage, "NOT_SUPPORTED", "list memcached keys with `komando cache memcached raw NAME -- lru_crawler metadump all`", "%s cannot list keys a page at a time", c.Name)
 		case err != nil:
 			return nil, err
 		}
