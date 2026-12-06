@@ -30,6 +30,9 @@ its highlights; the sections below them give the details. Versions follow
 ### Fixed
 
 - **`komando doctor` answers in a fraction of a second again with many credentials.** Its check for secrets that are common words read the whole vault once more for every saved credential; with about a hundred credentials that took seconds on a busy Mac (6 to 9.5 s seen), and the Mac app runs `doctor` when it opens. It now reads the vault once and names the same secrets. No command, flag, error code, exit code or JSON field changes.
+### Added
+
+- **`komando cache redis key list` and `key read`: browse a Redis cache.** `key list` lists keys a page at a time with SCAN (never KEYS): `--pattern`, `--count` (100, at most 1000), `--cursor` to go on, and `--details` for each key's type, time to live, memory and length in two round trips per page; a key that never expires says `expires: never`. A page is time-boxed (`--timeout`, else 10 s) and a Cluster is scanned master by master. `key read` prints one value by its type, at most `--count` items or `--max-bytes` of a string, marked `truncated` when cut. Both only read, and hide what `raw` hides ([List keys and read a value](docs/features/caches.md#list-keys-and-read-a-value-redis)). A table of 100 keys was about 300 `raw` calls.
 
 ## [0.25.0] - 2026-12-06
 

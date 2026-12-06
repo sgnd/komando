@@ -74,10 +74,53 @@ komando cache redis add jobs-redis 'redis://default@sentinel1:26379/0?sentinel=m
 
 What a Cluster cannot do is under [Limits](#limits).
 
+## List keys and read a value (Redis)
+
+`cache redis key list` lists keys a page at a time, and `key read` prints
+one key's value. Both only read:
+
+```bash
+komando cache redis key list prod-redis --pattern 'session:*' --details
+komando cache redis key list prod-redis --pattern 'session:*' --details --cursor 0.3f2a:48213
+komando cache redis key read prod-redis user:42
+komando cache redis key read prod-redis leaderboard --count 10
+```
+
+```text
+session:041  string  expires in 3600s  length 64  112 bytes
+session:042  hash  expires never  length 3  160 bytes
+more: komando cache redis key list prod-redis --cursor 48213
+```
+
+- `key list` uses SCAN, never KEYS, so a big cache is not blocked. A page
+  holds about `--count` keys (100 by default, at most 1000), in whole SCAN
+  batches, so no key is lost between pages. `next_cursor` (`--cursor`)
+  goes on where the page stopped; the last page has none.
+- `--details` adds each key's type, time to live, memory (`MEMORY
+  USAGE`) and length, in two round trips for the whole page. A key that
+  never expires says `expires: never`, never -1. A field the server
+  refuses (an ACL without `MEMORY`, a Redis before 4.0) is left out; a key
+  deleted since the scan has the type `none`.
+- A page is time-boxed: `--timeout`, else 10 seconds. A page that runs
+  out returns the keys it has, with the cursor to go on from.
+- `key list` never reads a value. `key read` reads one, by its type: a
+  string up to `--max-bytes` (64 KiB), and at most `--count` items (100) of
+  a hash, list, set, sorted set (with scores) or stream. A cut value says
+  `truncated`.
+- In a Cluster, `key list` scans one master after another; the cursor
+  names the master. If the masters changed between pages, that master is
+  scanned again from its start, with a warning. Sentinel reads the current
+  master. Valkey answers the same way.
+- Key names and values are hidden as `raw` output is: vault values for
+  everyone; for AI agents, passwords and tokens, a hash field named like a
+  secret, and personal data on a protected conn.
+- memcached has no way to list keys a page at a time: use
+  `cache memcached raw NAME -- lru_crawler metadump all` (below).
+
 ## Look at data and change it
 
-Every cache command is `cache redis raw` (or `cache memcached raw`) with the
-native command after `--`. It only reads unless you add `--write`:
+Every other cache command is `cache redis raw` (or `cache memcached raw`)
+with the native command after `--`. It only reads unless you add `--write`:
 
 ```bash
 komando cache redis raw prod-redis -- GET session:42
