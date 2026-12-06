@@ -75,13 +75,15 @@ func (k *keyspace) serve(c net.Conn) {
 		if err != nil {
 			return
 		}
-		if !burst {
+		cmd := strings.ToUpper(args[0])
+		// a connection's setup (HELLO, PING, CLIENT) is no round trip of the page
+		setup := cmd == "HELLO" || cmd == "PING" || cmd == "CLIENT"
+		if !burst && !setup {
 			k.mu.Lock()
 			k.trips++
 			k.mu.Unlock()
 		}
-		burst = r.Buffered() > 0 // more of the same burst already read
-		cmd := strings.ToUpper(args[0])
+		burst = r.Buffered() > 0 && !setup // more of the same burst already read
 		key := ""
 		if len(args) > 1 {
 			key = args[1]
