@@ -406,7 +406,8 @@ var schemaEnv = map[string]string{
 	"KOMANDO_KEYCHAIN":      "off: komando uses no keychain, and a new vault keeps its key in store.key (CI, containers)",
 	"KOMANDO_AGENT":         "any value: the caller is an AI agent, for an agent komando does not know by its own variables",
 	"KOMANDO_NO_DIALOG":     "any value: never show the approval window, as over SSH; an agent's --yes, --allow-dangerous and --reveal are then refused",
-	"KOMANDO_UPDATE_NOTICE": "off: no daily request for the newest release's tag and no line about it (update_notice)",
+	"KOMANDO_UPDATE_NOTICE": "off (or 0, false): no daily request for the newest release's tag and no line about it (update_notice)",
+	"KOMANDO_UPDATE_CHECK":  "1: komando version may start the daily request for the newest release's tag, for an app that shows newest",
 }
 
 // schema.

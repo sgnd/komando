@@ -145,7 +145,8 @@ run the command yourself (see [Safety](safety.md#seatbelts-for-ai-agents)).
 | `KOMANDO_AGENT`, `AI_AGENT` | mark the caller as an AI agent, for agents komando does not know by their own variables: output hides secrets and `--yes`, `--allow-dangerous` and `--reveal` need a person to allow them (see [Safety](safety.md#seatbelts-for-ai-agents)). Any value counts, also `0` or empty |
 | `KOMANDO_NO_DIALOG` | any value: never show the approval window, as over SSH. An AI agent's `--yes`, `--allow-dangerous` or `--reveal` is then refused, and the agent asks you to run the command in your own terminal |
 | `CI` | a CI job (any value but `false` or `0`): komando never asks anything, even on a terminal, and never asks for the newest release |
-| `KOMANDO_UPDATE_NOTICE` | `off`: no daily request for the newest release's tag and no line about it, whatever `update_notice` says ([Install](install.md#when-a-newer-release-is-out)) |
+| `KOMANDO_UPDATE_NOTICE` | `off` (also `0` or `false`): no daily request for the newest release's tag and no line about it, whatever `update_notice` says ([Install](install.md#when-a-newer-release-is-out)) |
+| `KOMANDO_UPDATE_CHECK` | `1`: `komando version` may start the daily request for the newest release's tag, for an app that shows `newest` (without it only a person at a terminal starts it) |
 | `KOMANDO_EXPERIMENTAL` | turn on features still being tested, by name (`ssm`: komando's own AWS Session Manager client, see [Servers](servers.md)) |
 | `KOMANDO_EXPERIMENTAL_VPN` | turn on VPN kinds still being tested (`fortinet,pulse`, or `all`; see [VPNs](vpn.md)) |
 | `KOMANDO_IPSEC_DEBUG` | `1` writes the IPsec exchange to the VPN's log, to find why a server does not answer |
@@ -182,7 +183,8 @@ komando keeps your data sealed in one file:
 | `store.made` | a note that this folder has had a store. komando writes it with the store and keeps it, so a lost `store.db` is noticed (below). It holds no secret |
 | `runtime.json` | the exec sessions, tunnels, server logins and VPN sessions komando started (sealed with the runtime key, made from the store's key; it opens only with the mark store.db keeps for it, so an old copy put back reads as empty) |
 | `runtime.pids` | only the process IDs of komando's own background work, so it can tell whether they still run without opening the store |
-| `newest.json` | the newest release's tag komando last heard of, when it asked, and whether `update_notice` is off ([Install](install.md#when-a-newer-release-is-out)). It holds no secret |
+| `newest.json` | the newest release's tag komando last heard of, when it asked, and a copy of `update_notice` ([Install](install.md#when-a-newer-release-is-out)). It holds no secret |
+| `newest.lock` | there only while the daily request runs, so two commands at once start one |
 | `vpn/`, `tunnels/`, `login/` | VPN, tunnel and server login logs (one that nothing running uses is removed after a week), and the state of built-in VPN clients |
 
 Copy `store.db` only with komando running nothing, or a copy taken during a

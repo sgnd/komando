@@ -108,22 +108,29 @@ A newer version is out: v0.27.0 (this is v0.26.0). Update with: komando update
 - To know, komando asks GitHub at most once a day for the newest release's
   tag: the one request `komando update` makes too, to
   `https://github.com/sgnd/komando/releases/latest`. It sends nothing but
-  the request and komando's version (`User-Agent: komando/VERSION`).
-- The request runs in the background when you run `komando` alone at a
-  terminal or `komando version`, never for an AI agent or in CI, and no
+  the request and komando's version (`User-Agent: komando/VERSION`). It
+  goes through your `HTTPS_PROXY` when one is set, as `komando update` does.
+- The request runs in the background, at most once a day, when you run
+  `komando` alone or `komando version` at a terminal. A script, a pipe,
+  cron or JSON output never starts it, nor an AI agent, CI or root. No
   command waits for it. It is limited to 5 seconds, and a failure is not
   shown. The answer is kept in `~/.komando/newest.json`, apart from the
   store: reading it opens no store.
 - `komando version -o json` gives the same answer as `newest` (`tag`,
-  `newer`, `checked_at`), without a network call, for an app. To check now,
-  `komando update --dry-run` asks and changes nothing.
+  `newer`, `checked_at`), without a network call, for an app. An app that
+  shows it sets `KOMANDO_UPDATE_CHECK=1` so that `version` may start the
+  daily request for it. To check now, `komando update --dry-run` asks and
+  changes nothing.
 - The line names a version and `komando update`, nothing else. komando
   never downloads or runs anything for it, and shows only a text that is a
   release tag (`v1.2.3`, or a pre-release such as `v1.2.3-rc.1`, shown only
   to a komando that is a pre-release itself).
 - Turn it off with `komando config set update_notice off`, or with
-  `KOMANDO_UPDATE_NOTICE=off` for one environment (containers, offline
-  computers). Off, komando makes no request and shows no line.
+  `KOMANDO_UPDATE_NOTICE=off` (also `0` or `false`) for one environment
+  (containers, offline computers). Off, komando makes no request and shows
+  no line. The setting is kept in the store and copied into `newest.json`;
+  when that copy is missing (a new computer, a restore), the notice stays
+  off until the next command that opens the store writes it again.
 
 After an update, run `komando agent skill install` again (without `sudo`), so
 your AI agents get the skill of the new version. Until then
