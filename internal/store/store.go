@@ -278,7 +278,7 @@ type Settings struct {
 	MaskPersonal     string    `json:"mask_personal,omitempty"`      // protected | all | off: where AI agents see personal data hidden
 	ApprovalLanguage string    `json:"approval_language,omitempty"`  // auto | en | id: the approval window's words
 	PromptStyle      string    `json:"prompt_style,omitempty"`       // auto | lines: how komando asks a person (lines = one question at a time, never the screen)
-	UpdateNotice     string    `json:"update_notice,omitempty"`      // on | off: the newer-release line and the daily check (newest.json mirrors it)
+	UpdateNotice     string    `json:"update_notice,omitempty"`      // on | off: the newer-release line and the daily check (newest.notice holds a copy)
 }
 
 // RuleOff switches one policy rule off: on every server, or only on the

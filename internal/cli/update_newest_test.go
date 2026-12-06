@@ -627,3 +627,21 @@ func TestStoreTellsTheNotice(t *testing.T) {
 		t.Errorf("after a read: %+v", s)
 	}
 }
+
+// A long command (exec, a tunnel in the foreground, serve) read on; while
+// it ran, config set turned the notice off and wrote the copy. When the
+// long command ends, its repair must not write its old on back: it writes
+// only what the store holds then.
+func TestRepairNeverWritesAnOldRead(t *testing.T) {
+	invHome(t)
+	if _, e := invRun(t, "config", "set", "update_notice", "on"); e != nil {
+		t.Fatal(e)
+	}
+	if _, e := invRun(t, "config", "set", "update_notice", "off"); e != nil { // meanwhile, from another terminal
+		t.Fatal(e)
+	}
+	noticeIs(t, "off", "after config set off")
+	lastSeenNotice.Store(&seenNotice{home: store.Home(), value: "on"}) // what the long command read before
+	syncNotice(tcl)
+	noticeIs(t, "off", "the long command's repair at its end")
+}

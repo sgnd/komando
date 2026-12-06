@@ -515,19 +515,33 @@ func init() {
 
 // syncNotice repairs the copy of update_notice at the end of a command
 // that read or wrote the store: when it is missing, unreadable or says
-// another value than the store held, it is written again. Never as root
-// and never in a dry run. No store read is added: the command's own reads
-// tell it the setting (store.Seen).
+// another value than the command saw in the store, it is written again.
+// Never as root and never in a dry run. The command's own reads tell it
+// the setting (store.Seen), so a copy that agrees costs no store read.
+//
+// What a command saw may be old: a long command (exec, a tunnel, serve)
+// read on, and config set turned it off since. So the copy is written only
+// from the setting read again while the lock every write step takes first
+// is held (store.SettingsLocked). config set writes its copy after its
+// commit, so whichever comes last writes the newest value. serve runs
+// commands side by side in one process and they share lastSeenNotice; one
+// command may then try a repair another's read asked for, but what it
+// writes is always the store's value at that moment.
 func syncNotice(cl *call) {
 	s := lastSeenNotice.Swap(nil)
 	if s == nil || s.home != store.Home() || asRoot() || cl.dryRun() {
 		return
 	}
-	want := !strings.EqualFold(s.value, "off")
-	if on, ok := readNotice(); ok && on == want {
+	if on, ok := readNotice(); ok && on == !strings.EqualFold(s.value, "off") {
 		return
 	}
-	_ = setNotice(want)
+	_ = store.SettingsLocked(func(st store.Settings) error {
+		want := !strings.EqualFold(st.UpdateNotice, "off")
+		if on, ok := readNotice(); ok && on == want {
+			return nil
+		}
+		return setNotice(want)
+	})
 }
 
 // newestCheckDue says whether the daily check may run now: the variable

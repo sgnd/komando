@@ -191,6 +191,25 @@ func seen(s *State) {
 	}
 }
 
+// SettingsLocked runs fn with the settings the store holds now, while the
+// lock every write step takes first is held: no write step commits between
+// the read and the end of fn. Without a store it does nothing.
+func SettingsLocked(fn func(Settings) error) error {
+	unlock, err := Lock(runtimeLock)
+	if err != nil {
+		return err
+	}
+	defer unlock()
+	if _, err := DB(false); errors.Is(err, ErrNoStore) {
+		return nil
+	}
+	s, err := Load()
+	if err != nil {
+		return err
+	}
+	return fn(s.Settings)
+}
+
 // Load reads the inventory. Callers that change it use Update.
 func Load() (*State, error) {
 	// the folder, as before; never the store or a key
