@@ -7,6 +7,10 @@ its highlights; the sections below them give the details. Versions follow
 
 ## [Unreleased]
 
+### Fixed
+
+- **`komando doctor` answers in a fraction of a second again with many credentials.** Its check for secrets that are common words read the whole vault once more for every saved credential; with about a hundred credentials that took seconds on a busy Mac (6 to 9.5 s seen), and the Mac app runs `doctor` when it opens. It now reads the vault once and names the same secrets. No command, flag, error code, exit code or JSON field changes.
+
 ## [0.25.0] - 2026-12-06
 
 ### Highlights
