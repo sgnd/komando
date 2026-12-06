@@ -26,7 +26,7 @@ This page is made from the code (`komando schema` lists the same under
 | `CACHE_AUTH` | 4 | memcached refused the login: … | check the user in the URL and the password reference (`komando cache memcached show NAME`) |
 | `CACHE_CONNECT` | 4 | cannot connect to …: … | the server's certificate could not be checked against this computer's CAs: give the CA that signed it with ?ca=credential:NAME (`komando credential token add NAME < ca.pem`), or reach the server --via an SSH server with the plain scheme (redis://, memcached://) instead (`komando cache PROVIDER edit NAME --via HOST --url ...`) |
 | `CACHE_ERROR` | 5 | this memcached cannot list keys: … | start memcached with the LRU crawler on (the default since 1.5); `komando cache memcached raw NAME -- get KEY` works without it |
-| `CACHE_KEY_NOT_FOUND` | 3 | no cache key named … | list keys with `komando cache redis raw NAME -- SCAN 0 MATCH 'pattern*'` |
+| `CACHE_KEY_NOT_FOUND` | 3 | no cache key named … | list keys with `komando cache redis key list NAME --pattern 'pattern*'` |
 | `CANCELLED` | 1 | interrupted | it stopped before the end (Ctrl-C or a signal); check what it left, then run it again |
 | `CASE_NAME_CONFLICT` | 8 | … holds … and …, names that differ only by case, accent spelling or a dot or space at the end of a part; … does not tell them apart, so one would replace the o… | rename one of them on the source, or leave one out with --exclude, then run `komando copy SOURCE DESTINATION --sync --dry-run` again |
 | `CA_EXISTS` | 8 | server CA … already exists | choose another name, or `komando credential certificate remove …` first |

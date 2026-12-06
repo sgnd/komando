@@ -316,7 +316,7 @@ func TestMemcacheKeysThenClock(t *testing.T) {
 	m := &memcache{c: c, r: bufio.NewReader(c), tmo: 5 * time.Second}
 	defer m.Close()
 	got, more, err := m.Keys(context.Background(), "s:*", 100)
-	if err != nil || more || len(got) != 2 || keyLine(got[0]) != "s:1 string 30" || keyLine(got[1]) != "s:2 string -1" {
+	if err != nil || more || len(got) != 2 || keyLine(got[0]) != "s:1 string 30" || keyLine(got[1]) != "s:2 string never" {
 		t.Errorf("keys %v %v %v", got, more, err)
 	}
 	if w1, w2 := <-writes, <-writes; w1 != "lru_crawler metadump all\r\n" || w2 != "stats\r\n" {
