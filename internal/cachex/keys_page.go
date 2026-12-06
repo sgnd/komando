@@ -60,8 +60,13 @@ func KeyPage(ctx context.Context, c redis.UniversalClient, pattern string, count
 	if next != 0 {
 		p.Next = strconv.FormatUint(next, 10)
 	}
-	if p.Items, err = itemsOf(ctx, c, names, details); err != nil {
+	items, late, err := itemsOf(ctx, c, names, details)
+	if err != nil {
 		return Page{}, err
+	}
+	p.Items = items
+	if late {
+		p.Warning = detailsLate
 	}
 	return p, nil
 }
@@ -89,16 +94,25 @@ func scanBatches(ctx context.Context, c redis.Cmdable, pattern string, count int
 	}
 }
 
-// itemsOf is the page's keys, with their details when asked.
-func itemsOf(ctx context.Context, c redis.Cmdable, names []string, details bool) ([]KeyInfo, error) {
+// detailsLate is the warning of a page whose time box ran out before its
+// details could be read.
+const detailsLate = "the time box ran out before the details were read: the page lists the keys it found without them; ask again with a longer --timeout or a smaller --count"
+
+// itemsOf is the page's keys, with their details when asked and there is
+// still time for them (late says when there was not).
+func itemsOf(ctx context.Context, c redis.Cmdable, names []string, details bool) (items []KeyInfo, late bool, err error) {
+	if details && ctx.Err() != nil {
+		details, late = false, true
+	}
 	if !details {
 		items := make([]KeyInfo, len(names))
 		for i, n := range names {
 			items[i].Key = n
 		}
-		return items, nil
+		return items, late, nil
 	}
-	return describePage(ctx, c, names)
+	items, err = describePage(ctx, c, names)
+	return items, false, err
 }
 
 // describePage reads TYPE, PTTL and MEMORY USAGE of every key in one
@@ -193,9 +207,12 @@ func clusterPage(ctx context.Context, cc *redis.ClusterClient, pattern string, c
 		if err != nil {
 			return Page{}, err
 		}
-		items, err := itemsOf(ctx, ms[node], names, details)
+		items, late, err := itemsOf(ctx, ms[node], names, details)
 		if err != nil {
 			return Page{}, err
+		}
+		if late {
+			p.Warning = detailsLate
 		}
 		p.Items = append(p.Items, items...)
 		if next != 0 {

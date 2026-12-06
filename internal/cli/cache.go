@@ -3,7 +3,6 @@ package cli
 import (
 	"context"
 	"errors"
-	"math"
 	"slices"
 	"strconv"
 	"strings"
@@ -324,21 +323,28 @@ func (p cacheKeyPage) Text() string {
 	return b.String()
 }
 
+// The bounds of one key read: a value bigger than this is read in parts
+// (raw GETRANGE, LRANGE ...), never pulled whole into memory.
+const (
+	keyReadMaxItems = 10000
+	keyReadMaxBytes = 16 << 20
+)
+
 // cacheKeyRead is `cache redis key read NAME KEY` (v2.8, C1221): one
 // value by its type, at most --count items or --max-bytes of a string,
 // marked truncated when cut.
 func cacheKeyRead(cl *call, ctx context.Context, in leafInput) error {
 	count, maxBytes := in.Int("count"), in.Bytes("max-bytes")
-	if count < 1 {
-		return out.Usage("--count takes 1 or more items, not %d", count)
+	if count < 1 || count > keyReadMaxItems {
+		return out.Usage("--count takes 1 to %d items, not %d", keyReadMaxItems, count)
 	}
-	if maxBytes < 1 {
-		return out.Usage("--max-bytes takes 1 or more bytes, not %d", maxBytes)
+	if maxBytes < 1 || maxBytes > keyReadMaxBytes {
+		return out.Usage("--max-bytes takes 1 byte to 16 MiB, not %d", maxBytes)
 	}
 	v := driver.Verdict{Risk: driver.RiskRead}
 	rec := map[string]any{"cache_command": "READ"} // the key name may be personal data
 	return withCache(cl, ctx, in.ID, in.Args[0], v, rec, func(_ *store.State, c *store.Conn, rc cachex.Store) (any, error) {
-		val, err := rc.Get(ctx, in.Args[1], int64(count), int(min(maxBytes, int64(math.MaxInt32))))
+		val, err := rc.Get(ctx, in.Args[1], int64(count), int(maxBytes))
 		if err != nil {
 			return nil, err
 		}
