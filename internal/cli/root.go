@@ -706,6 +706,9 @@ func personHelpAt(width int) string {
 	}
 	prose := func(text string) string { return out.Wrap(text, 0, width) }
 	b.WriteString(prose("komando: one safe command line for "+tagline) + "\n\n")
+	if l := newerLine(); l != "" { // a newer release komando heard of (newest.go)
+		b.WriteString(prose(l) + "\n\n")
+	}
 	if st, err := loadState(); err == nil && len(st.Hosts) == 0 && len(st.Conns) == 0 && len(st.Vpns) == 0 {
 		b.WriteString(prose("Nothing added yet: komando host ssh add  or  komando import ssh-config") + "\n\n")
 	}
@@ -750,6 +753,10 @@ func versionCmd() *cobra.Command {
 		Short: "Print the komando version and its home folder",
 		Args:  cobra.NoArgs,
 		RunE: inCall(func(cl *call, cmd *cobra.Command, _ []string) error {
+			if cl.out.Format == "json" {
+				cl.out.Print("version", versionAnswer(), nil) // data.newest for an app (newest.go)
+				return nil
+			}
 			cl.out.Print("version", map[string]string{"version": version.Version, "home": store.Home()}, nil)
 			return nil
 		}),
