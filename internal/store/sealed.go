@@ -180,6 +180,17 @@ func dupName(kind, name string) error {
 	return fmt.Errorf("two %s records named %q: %w", kind, name, sealdb.ErrTampered)
 }
 
+// Seen, when set, is told the settings of each state Load read from the
+// store and each state a write step saved. The cli keeps a copy of one
+// setting beside the store (newest.notice) and repairs it from these.
+var Seen func(Settings)
+
+func seen(s *State) {
+	if Seen != nil {
+		Seen(s.Settings)
+	}
+}
+
 // Load reads the inventory. Callers that change it use Update.
 func Load() (*State, error) {
 	// the folder, as before; never the store or a key
@@ -213,6 +224,7 @@ func Load() (*State, error) {
 			return nil, err
 		}
 	}
+	seen(s)
 	return s, nil
 }
 
@@ -277,6 +289,7 @@ func updateStore(fn func(*State) error) error {
 		}
 		return storeErr(err)
 	}
+	seen(s) // committed
 	rtAfter, err := json.Marshal(&s.Runtime)
 	if err != nil {
 		return err
