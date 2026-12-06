@@ -137,8 +137,9 @@ your AI agents get the skill of the new version. Until then
   about this one line, and reports `install.sh` as missing and fails: its
   line is the hash of the release's own copy of the script (see above),
   which is not one of the release's files. Download that copy next to the
-  archives first, and it checks too; or add `--ignore-missing` to check
-  only the files you have. The archives check either way.
+  archives first, and it checks too; or check only the files you have,
+  with `sha256sum -c --ignore-missing checksums.txt`. The archives check
+  either way.
 - Known limit: someone who controls the download could serve a real, older
   release as the newest. `update` then says komando is up to date (it never
   goes back on its own), and the install line installs that release and
