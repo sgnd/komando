@@ -7,6 +7,13 @@ its highlights; the sections below them give the details. Versions follow
 
 ## [Unreleased]
 
+## [0.26.0] - 2026-12-07
+
+### Highlights
+
+- **`komando` alone tells you when a newer release is out.** At a terminal, under its first line, one line names the newer release and the command to update; nothing when komando is up to date. To know, komando asks GitHub at most once a day for the newest release's tag, in the background, sending nothing but komando's version; never for a script, an AI agent, CI or root. Turn it off with `komando config set update_notice off`, or `KOMANDO_UPDATE_NOTICE=off` for one environment ([When a newer release is out](docs/features/install.md#when-a-newer-release-is-out)).
+- **Scripts and AI agents.** One new field (`data.newest` of `komando version -o json`), one new setting (`update_notice`) and two environment variables (`KOMANDO_UPDATE_NOTICE`, `KOMANDO_UPDATE_CHECK`); no command, flag, error code, exit code or JSON field is removed or renamed, and the output contract stays 3. `komando version` no longer opens the store. Update with `komando update` ([Update to v0.26.0](docs/features/install.md#update-to-v0260)).
+
 ### Added
 
 - **`komando` alone says when a newer release is out.** Under its first line, at a terminal, one line names the newer release and the command to update; nothing when komando is up to date. To know, komando asks GitHub at most once a day for the newest release's tag (the request `komando update` makes, sending nothing but komando's version), in the background, when you run `komando` alone or `komando version` at a terminal, never for a script, an AI agent, CI or root; it goes through your `HTTPS_PROXY`, and no command waits for it. Only a text that is a release tag is shown, and komando never downloads or runs anything for it ([When a newer release is out](docs/features/install.md#when-a-newer-release-is-out)).
@@ -6031,7 +6038,8 @@ First release.
 - Safety: dangerous-command filter, protected servers, dry run, server identity check, audit log
 - Readable text in a terminal, JSON for AI agents
 
-[Unreleased]: https://github.com/sgnd/komando/compare/v0.25.1...HEAD
+[Unreleased]: https://github.com/sgnd/komando/compare/v0.26.0...HEAD
+[0.26.0]: https://github.com/sgnd/komando/compare/v0.25.1...v0.26.0
 [0.25.1]: https://github.com/sgnd/komando/compare/v0.25.0...v0.25.1
 [0.25.0]: https://github.com/sgnd/komando/compare/v0.24.1...v0.25.0
 [0.24.1]: https://github.com/sgnd/komando/compare/v0.24.0...v0.24.1
