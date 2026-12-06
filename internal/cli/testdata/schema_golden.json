@@ -530,7 +530,7 @@
       {
         "path": "komando cache redis",
         "usage": "komando cache redis [flags]",
-        "short": "Redis caches: save them, and send them a command",
+        "short": "Redis caches: save them, list and read their keys, and send them a command",
         "example": "  komando cache redis add prod-redis redis://default@10.0.0.7:6379/0 --via web1 --dry-run\n  komando cache redis add prod-redis redis://default@10.0.0.7:6379/0 --via web1\n  komando cache redis test prod-redis\n  komando cache redis raw prod-redis -- HGETALL user:42\n  komando cache redis raw prod-redis --write -- EXPIRE session:42 3600 --dry-run",
         "runnable": true,
         "kind": "read",
@@ -745,6 +745,86 @@
             "tier": "safety",
             "flag": "--yes",
             "when": "with --protected=false or --unset protected"
+          }
+        ]
+      },
+      {
+        "path": "komando cache redis key",
+        "usage": "komando cache redis key [flags]",
+        "short": "A Redis cache's keys: list them with type, expiry and size, and read one",
+        "runnable": true,
+        "kind": "read",
+        "confirm": [
+          {
+            "tier": "read"
+          }
+        ]
+      },
+      {
+        "path": "komando cache redis key list",
+        "usage": "komando cache redis key list NAME [flags]",
+        "short": "List keys a page at a time, with type, time to live and size",
+        "aliases": [
+          "ls"
+        ],
+        "example": "  komando cache redis key list prod-redis --pattern 'session:*' --details\n  komando cache redis key list prod-redis --pattern 'session:*' --details --cursor CURSOR",
+        "flags": [
+          {
+            "name": "count",
+            "type": "int",
+            "default": "100",
+            "usage": "about this many keys in the page, 1 to 1000 (whole SCAN batches, so no key is lost between pages)"
+          },
+          {
+            "name": "cursor",
+            "type": "string",
+            "usage": "go on from this cursor: next_cursor of the page before"
+          },
+          {
+            "name": "details",
+            "type": "bool",
+            "default": "false",
+            "usage": "also each key's type, time to live, memory and length (two round trips per page)"
+          },
+          {
+            "name": "pattern",
+            "type": "string",
+            "default": "*",
+            "usage": "only keys that match this pattern (SCAN's MATCH: * ? [abc])"
+          }
+        ],
+        "runnable": true,
+        "kind": "read",
+        "confirm": [
+          {
+            "tier": "read"
+          }
+        ]
+      },
+      {
+        "path": "komando cache redis key read",
+        "usage": "komando cache redis key read NAME KEY [flags]",
+        "short": "Print one key's value by its type",
+        "example": "  komando cache redis key read prod-redis user:42\n  komando cache redis key read prod-redis leaderboard --count 10",
+        "flags": [
+          {
+            "name": "count",
+            "type": "int",
+            "default": "100",
+            "usage": "the most items of a hash, list, set, sorted set or stream"
+          },
+          {
+            "name": "max-bytes",
+            "type": "bytes",
+            "default": "65536",
+            "usage": "the most bytes of a string value"
+          }
+        ],
+        "runnable": true,
+        "kind": "read",
+        "confirm": [
+          {
+            "tier": "read"
           }
         ]
       },
@@ -19831,7 +19911,7 @@
         "code": "CACHE_KEY_NOT_FOUND",
         "exit": 3,
         "example": "no cache key named …",
-        "hint": "list keys with `komando cache redis raw NAME -- SCAN 0 MATCH 'pattern*'`"
+        "hint": "list keys with `komando cache redis key list NAME --pattern 'pattern*'`"
       },
       {
         "code": "CANCELLED",

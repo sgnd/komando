@@ -302,6 +302,78 @@ exit 2
 Error: cache redis edit takes NAME
 Hint: for example: komando cache redis edit prod-redis --add-tag critical (more in `komando cache redis edit --help`)
 (code USAGE, exit 2)
+### komando -o json cache redis key list (agent json)
+exit 2
+--- stdout
+{"ok":false,"command":"cache.redis.key.list","error":{"code":"USAGE","message":"cache redis key list takes NAME","hint":"for example: komando cache redis key list prod-redis --pattern 'session:*' --details (more in `komando cache redis key list --help`)"},"meta":{"contract":3,"version":"V","duration_ms":0}}
+--- stderr
+### komando -o text cache redis key list (agent text)
+exit 2
+--- stdout
+--- stderr
+Error: cache redis key list takes NAME
+Hint: for example: komando cache redis key list prod-redis --pattern 'session:*' --details (more in `komando cache redis key list --help`)
+(code USAGE, exit 2)
+### komando -o json cache redis key list (script json)
+exit 2
+--- stdout
+{"ok":false,"command":"cache.redis.key.list","error":{"code":"USAGE","message":"cache redis key list takes NAME","hint":"for example: komando cache redis key list prod-redis --pattern 'session:*' --details (more in `komando cache redis key list --help`)"},"meta":{"contract":3,"version":"V","duration_ms":0}}
+--- stderr
+### komando -o text cache redis key list (script text)
+exit 2
+--- stdout
+--- stderr
+Error: cache redis key list takes NAME
+Hint: for example: komando cache redis key list prod-redis --pattern 'session:*' --details (more in `komando cache redis key list --help`)
+(code USAGE, exit 2)
+### komando -o json cache redis key read (agent json)
+exit 2
+--- stdout
+{"ok":false,"command":"cache.redis.key.read","error":{"code":"USAGE","message":"cache redis key read takes NAME KEY","hint":"for example: komando cache redis key read prod-redis user:42 (more in `komando cache redis key read --help`)"},"meta":{"contract":3,"version":"V","duration_ms":0}}
+--- stderr
+### komando -o text cache redis key read (agent text)
+exit 2
+--- stdout
+--- stderr
+Error: cache redis key read takes NAME KEY
+Hint: for example: komando cache redis key read prod-redis user:42 (more in `komando cache redis key read --help`)
+(code USAGE, exit 2)
+### komando -o json cache redis key read (script json)
+exit 2
+--- stdout
+{"ok":false,"command":"cache.redis.key.read","error":{"code":"USAGE","message":"cache redis key read takes NAME KEY","hint":"for example: komando cache redis key read prod-redis user:42 (more in `komando cache redis key read --help`)"},"meta":{"contract":3,"version":"V","duration_ms":0}}
+--- stderr
+### komando -o text cache redis key read (script text)
+exit 2
+--- stdout
+--- stderr
+Error: cache redis key read takes NAME KEY
+Hint: for example: komando cache redis key read prod-redis user:42 (more in `komando cache redis key read --help`)
+(code USAGE, exit 2)
+### komando -o json cache redis key read x1 (agent json)
+exit 2
+--- stdout
+{"ok":false,"command":"cache.redis.key.read","error":{"code":"USAGE","message":"cache redis key read takes NAME KEY","hint":"for example: komando cache redis key read prod-redis user:42 (more in `komando cache redis key read --help`)"},"meta":{"contract":3,"version":"V","duration_ms":0}}
+--- stderr
+### komando -o text cache redis key read x1 (agent text)
+exit 2
+--- stdout
+--- stderr
+Error: cache redis key read takes NAME KEY
+Hint: for example: komando cache redis key read prod-redis user:42 (more in `komando cache redis key read --help`)
+(code USAGE, exit 2)
+### komando -o json cache redis key read x1 (script json)
+exit 2
+--- stdout
+{"ok":false,"command":"cache.redis.key.read","error":{"code":"USAGE","message":"cache redis key read takes NAME KEY","hint":"for example: komando cache redis key read prod-redis user:42 (more in `komando cache redis key read --help`)"},"meta":{"contract":3,"version":"V","duration_ms":0}}
+--- stderr
+### komando -o text cache redis key read x1 (script text)
+exit 2
+--- stdout
+--- stderr
+Error: cache redis key read takes NAME KEY
+Hint: for example: komando cache redis key read prod-redis user:42 (more in `komando cache redis key read --help`)
+(code USAGE, exit 2)
 ### komando -o json cache redis raw (agent json)
 exit 2
 --- stdout

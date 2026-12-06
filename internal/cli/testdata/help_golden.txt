@@ -365,7 +365,7 @@ Examples:
 
 Available Commands:
   memcached   Memcached caches: save them, and send them a command
-  redis       Redis caches: save them, and send them a command
+  redis       Redis caches: save them, list and read their keys, and send them a command
 
 Flags:
   -h, --help[=true|false]   help for cache
@@ -654,7 +654,7 @@ Global Flags (all of them: komando --help):
 ### komando cache redis --help
 exit 0
 --- stdout
-Redis caches: save them, and send them a command
+Redis caches: save them, list and read their keys, and send them a command
 
 Usage:
   komando cache redis [flags]
@@ -670,6 +670,7 @@ Examples:
 Available Commands:
   add         Save a redis cache under a short name
   edit        Change a saved redis cache (only the flags you pass change)
+  key         A Redis cache's keys: list them with type, expiry and size, and read one
   list        List the saved redis caches
   raw         Send one redis command and show the reply
   remove      Forget a saved redis cache (the cache is not touched)
@@ -757,6 +758,87 @@ Flags:
       --unset strings               clear these settings: via, credential, notes, protected
       --url string                  the new URL (the provider may not change)
       --via string                  reach it through these servers (bastions) or a VPN first, comma-separated path; no local port is opened
+
+Global Flags (all of them: komando --help):
+      --dry-run[=true|false]   show what would run, changing nothing
+  -o, --output string          json or text (default $KOMANDO_OUTPUT, or
+                               text in a terminal, JSON when piped); database KIND
+                               query also takes csv and tsv
+      --timeout duration       time limit per server, like 30s or 1h (default: setting default_timeout, 5m)
+  -y, --yes[=true|false]       confirm a change on a protected target (an AI agent needs a person's yes)
+--- stderr
+### komando cache redis key --help
+exit 0
+--- stdout
+A Redis cache's keys: list them with type, expiry and size, and read one
+
+Usage:
+  komando cache redis key [flags]
+  komando cache redis key [command]
+
+Available Commands:
+  list        List keys a page at a time, with type, time to live and size
+  read        Print one key's value by its type
+
+Flags:
+  -h, --help[=true|false]   help for key
+
+Global Flags (all of them: komando --help):
+      --dry-run[=true|false]   show what would run, changing nothing
+  -o, --output string          json or text (default $KOMANDO_OUTPUT, or
+                               text in a terminal, JSON when piped); database KIND
+                               query also takes csv and tsv
+      --timeout duration       time limit per server, like 30s or 1h (default: setting default_timeout, 5m)
+  -y, --yes[=true|false]       confirm a change on a protected target (an AI agent needs a person's yes)
+
+Use "komando cache redis key [command] --help" for more information about a command.
+--- stderr
+### komando cache redis key list --help
+exit 0
+--- stdout
+List keys a page at a time, with type, time to live and size
+
+Usage:
+  komando cache redis key list NAME [flags]
+
+Aliases:
+  list, ls
+
+Examples:
+  komando cache redis key list prod-redis --pattern 'session:*' --details
+  komando cache redis key list prod-redis --pattern 'session:*' --details --cursor CURSOR
+
+Flags:
+      --count int              about this many keys in the page, 1 to 1000 (whole SCAN batches, so no key is lost between pages) (default 100)
+      --cursor string          go on from this cursor: next_cursor of the page before
+      --details[=true|false]   also each key's type, time to live, memory and length (two round trips per page)
+  -h, --help[=true|false]      help for list
+      --pattern string         only keys that match this pattern (SCAN's MATCH: * ? [abc]) (default "*")
+
+Global Flags (all of them: komando --help):
+      --dry-run[=true|false]   show what would run, changing nothing
+  -o, --output string          json or text (default $KOMANDO_OUTPUT, or
+                               text in a terminal, JSON when piped); database KIND
+                               query also takes csv and tsv
+      --timeout duration       time limit per server, like 30s or 1h (default: setting default_timeout, 5m)
+  -y, --yes[=true|false]       confirm a change on a protected target (an AI agent needs a person's yes)
+--- stderr
+### komando cache redis key read --help
+exit 0
+--- stdout
+Print one key's value by its type
+
+Usage:
+  komando cache redis key read NAME KEY [flags]
+
+Examples:
+  komando cache redis key read prod-redis user:42
+  komando cache redis key read prod-redis leaderboard --count 10
+
+Flags:
+      --count int           the most items of a hash, list, set, sorted set or stream (default 100)
+  -h, --help[=true|false]   help for read
+      --max-bytes bytes     the most bytes of a string value (default 65536)
 
 Global Flags (all of them: komando --help):
       --dry-run[=true|false]   show what would run, changing nothing

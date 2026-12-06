@@ -82,7 +82,7 @@ title: Check that a saved memcached cache answers and lets you in
 - flag:wait | --wait | Keep trying for how long? | Like 2m: it tests again every few seconds until everything answers, handy right after a server starts. Leave empty to test once. | 2m | optional,check
 - flag:end | --end | End the session a person's login keeps open |  |  | advanced,default,choices
 ### komando cache redis
-title: Redis caches: save them, and send them a command
+title: Redis caches: save them, list and read their keys, and send them a command
 ### komando cache redis add
 title: Save a redis cache under a short name
 - arg0 | Name | Name? |  |  | check
@@ -115,6 +115,21 @@ title: Change a saved redis cache (only the flags you pass change)
 - flag:rm-group | --rm-group | Take it out of these groups |  |  | optional,advanced,check
 - flag:rm-tag | --rm-tag | Remove these tags |  |  | optional,advanced,check
 - flag:unset | --unset | Clear these settings: via, credential, notes, protected |  |  | optional,advanced,check
+### komando cache redis key
+title: A Redis cache's keys: list them with type, expiry and size, and read one
+### komando cache redis key list
+title: List keys a page at a time, with type, time to live and size
+- arg0 | Name | Name? |  |  | check
+- flag:count | --count | About this many keys in the page, 1 to 1000 (whole SCAN batches, so no key is lost between pages) |  |  | optional,advanced,default,check
+- flag:cursor | --cursor | Go on from this cursor: next_cursor of the page before |  |  | optional,advanced,check
+- flag:details | --details | Also each key's type, time to live, memory and length (two round trips per page) |  |  | advanced,default,choices
+- flag:pattern | --pattern | Only keys that match this pattern (SCAN's MATCH: * ? [abc]) |  |  | optional,advanced,default,check
+### komando cache redis key read
+title: Print one key's value by its type
+- arg0 | Name | Name? |  |  | check
+- arg1 | Key | Key? |  |  | check
+- flag:count | --count | The most items of a hash, list, set, sorted set or stream |  |  | optional,advanced,default,check
+- flag:max-bytes | --max-bytes | The most bytes of a string value |  |  | optional,advanced,default,check
 ### komando cache redis list
 title: List the saved redis caches
 - arg0 | Target | Which caches? (leave empty for all) | Pick one, or type @group or several names separated by commas. |  | optional,free,choices,check
