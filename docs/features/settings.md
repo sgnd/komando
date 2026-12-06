@@ -40,6 +40,7 @@ In JSON, `config show` gives each setting in `data.keys`.
 | `login_for` | how long `komando test TARGET` keeps a server's login for later commands, an AI agent's too | a duration, such as `2h`; an AI agent needs a person's yes to make it longer | `8h` |
 | `approval_language` | the language of the approval window (see [Safety](safety.md#the-approval-window-in-indonesian)) | `auto` (Indonesian when your system language is Indonesian, else English), `en`, `id` | `auto` |
 | `prompt_style` | how komando asks a person. `komando` alone opens a keyboard menu for people at a terminal (never for AI agents, scripts, pipes or CI); `lines` keeps the questions komando asks one line at a time, which a screen reader reads in order | `auto` (the screen opens where the terminal can carry it), `lines` (never the screen) | `auto` |
+| `update_notice` | a line under the first line of `komando` alone when a newer release is out, `newest` in `komando version -o json`, and the daily request for the newest release's tag ([Install](install.md#when-a-newer-release-is-out)) | `on`, `off` (no request, no line) | `on` |
 | `vpn_idle` | close a VPN that komando started after this long with no command and no open connection through it | a duration; `0` = never close. Making it longer, or `0`, asks first (an AI agent needs a person's yes) | `30m` |
 
 A change that turns a check off asks you first at your terminal
@@ -143,7 +144,8 @@ run the command yourself (see [Safety](safety.md#seatbelts-for-ai-agents)).
 | `KOMANDO_OUTPUT` | default output: `json` or `text` |
 | `KOMANDO_AGENT`, `AI_AGENT` | mark the caller as an AI agent, for agents komando does not know by their own variables: output hides secrets and `--yes`, `--allow-dangerous` and `--reveal` need a person to allow them (see [Safety](safety.md#seatbelts-for-ai-agents)). Any value counts, also `0` or empty |
 | `KOMANDO_NO_DIALOG` | any value: never show the approval window, as over SSH. An AI agent's `--yes`, `--allow-dangerous` or `--reveal` is then refused, and the agent asks you to run the command in your own terminal |
-| `CI` | a CI job (any value but `false` or `0`): komando never asks anything, even on a terminal |
+| `CI` | a CI job (any value but `false` or `0`): komando never asks anything, even on a terminal, and never asks for the newest release |
+| `KOMANDO_UPDATE_NOTICE` | `off`: no daily request for the newest release's tag and no line about it, whatever `update_notice` says ([Install](install.md#when-a-newer-release-is-out)) |
 | `KOMANDO_EXPERIMENTAL` | turn on features still being tested, by name (`ssm`: komando's own AWS Session Manager client, see [Servers](servers.md)) |
 | `KOMANDO_EXPERIMENTAL_VPN` | turn on VPN kinds still being tested (`fortinet,pulse`, or `all`; see [VPNs](vpn.md)) |
 | `KOMANDO_IPSEC_DEBUG` | `1` writes the IPsec exchange to the VPN's log, to find why a server does not answer |
@@ -180,6 +182,7 @@ komando keeps your data sealed in one file:
 | `store.made` | a note that this folder has had a store. komando writes it with the store and keeps it, so a lost `store.db` is noticed (below). It holds no secret |
 | `runtime.json` | the exec sessions, tunnels, server logins and VPN sessions komando started (sealed with the runtime key, made from the store's key; it opens only with the mark store.db keeps for it, so an old copy put back reads as empty) |
 | `runtime.pids` | only the process IDs of komando's own background work, so it can tell whether they still run without opening the store |
+| `newest.json` | the newest release's tag komando last heard of, when it asked, and whether `update_notice` is off ([Install](install.md#when-a-newer-release-is-out)). It holds no secret |
 | `vpn/`, `tunnels/`, `login/` | VPN, tunnel and server login logs (one that nothing running uses is removed after a week), and the state of built-in VPN clients |
 
 Copy `store.db` only with komando running nothing, or a copy taken during a
