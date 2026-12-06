@@ -390,17 +390,12 @@ func envelopeName(c *cobra.Command) string {
 func commandName(c *cobra.Command) string { return cmdID(c) }
 
 // vaultValues returns every vault secret by name, so output can hide them
-// (a remote .env, a log line). A vault that cannot be opened hides nothing.
+// (a remote .env, a log line), from one read of the vault. A vault that
+// cannot be opened hides nothing.
 func vaultValues() map[string]string {
-	list, err := vault.List()
+	m, err := vault.Values()
 	if err != nil {
 		return nil
-	}
-	m := make(map[string]string, len(list))
-	for _, i := range list {
-		if v, err := vault.Get(i.Name); err == nil {
-			m[i.Name] = v
-		}
 	}
 	return m
 }
