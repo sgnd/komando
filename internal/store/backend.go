@@ -254,6 +254,7 @@ func cachedDB(create, oldOK, format2 bool) (openStore, error) {
 		}
 		drop(lookOpen, home)
 	}
+	openTries.Add(1)
 	if KeySource == nil {
 		return openStore{}, errors.New("store: no key source (the vault package is not linked)")
 	}
