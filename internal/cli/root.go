@@ -460,6 +460,7 @@ func startMask(cl *call, cmd *cobra.Command) {
 
 func startChecks(cmd *cobra.Command) error {
 	cl := callOf(cmd)
+	lastSeenNotice.Store(nil) // what an earlier command in this process read is not this one's (update_fetch.go)
 	if cmd.Name() != "serve" && !leavesHomeNow(cmd) && !opensNoStore(cmd) && !cl.dryRun() {
 		netx.ReapIdle() // close VPN sessions nobody used for vpn_idle
 	}
@@ -500,13 +501,8 @@ func treeOf(cl *call) *cobra.Command {
 		SilenceErrors: true,
 		Version:       version.Version,
 		RunE:          printFirstSteps,
-		// the copy of update_notice follows what this command read or
-		// wrote in the store (update_fetch.go)
-		PersistentPostRun: func(cmd *cobra.Command, _ []string) { syncNotice(cl) },
 		PersistentPreRunE: func(cmd *cobra.Command, args []string) error {
 			cl.preRan = true
-			// what an earlier command in this process read is not this one's (update_fetch.go)
-			lastSeenNotice.Store(nil)
 			dropHelpCommand(cmd) // for the shell's completion request
 			if err := notPrepared(cmd); err != nil {
 				return err
@@ -556,6 +552,7 @@ func treeOf(cl *call) *cobra.Command {
 			secretInArgs(cmd, args)
 			return nil
 		},
+		PersistentPostRun: func(*cobra.Command, []string) { syncNotice(cl) }, // the copy of update_notice (update_fetch.go)
 	}
 	// every command of the tree runs in cl (callOf), also before it runs
 	root.SetContext(withCall(context.Background(), cl))
