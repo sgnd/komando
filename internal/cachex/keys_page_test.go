@@ -280,8 +280,8 @@ func TestKeyPageWithoutMemory(t *testing.T) {
 // A page that runs out of time returns what it has, with the cursor to
 // go on from; never an error, never a lost key.
 func TestKeyPageTimeBox(t *testing.T) {
-	k := newKeyspace(t, spaceOf(300))
-	k.slow = 300 * time.Millisecond
+	k := newKeyspace(t, spaceOf(1000))
+	k.slow = 300 * time.Millisecond // batches of 100: ten scans would take 3 s
 	s := openSpace(t, k)
 	ctx, cancel := context.WithTimeout(context.Background(), 1*time.Second)
 	defer cancel()
@@ -289,7 +289,7 @@ func TestKeyPageTimeBox(t *testing.T) {
 	if err != nil {
 		t.Fatalf("a timed-out page: %v", err)
 	}
-	if p.Next == "" || len(p.Items) == 0 || len(p.Items) >= 301 {
+	if p.Next == "" || len(p.Items) == 0 || len(p.Items) >= 1001 {
 		t.Errorf("items %d, next %q: want a partial page with a cursor", len(p.Items), p.Next)
 	}
 }
