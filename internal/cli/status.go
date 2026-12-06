@@ -13,7 +13,9 @@ import (
 	"github.com/sgnd/komando/internal/cli/kit/term"
 	"github.com/sgnd/komando/internal/cloud"
 	"github.com/sgnd/komando/internal/netx"
+	"github.com/sgnd/komando/internal/out"
 	"github.com/sgnd/komando/internal/store"
+	"github.com/sgnd/komando/internal/version"
 )
 
 // komando status lists what komando left running: VPN sessions and tunnels
@@ -47,8 +49,16 @@ type runningData struct {
 	ExecSessions []*store.ExecSession `json:"exec_sessions"`
 }
 
+// statusChanged is the answer of `komando status --changed`.
+type statusChanged struct {
+	Stamp string `json:"stamp"`
+}
+
+// Text is the stamp alone on its line, for a script.
+func (s statusChanged) Text() string { return s.Stamp + "\n" }
+
 func statusCmd() *cobra.Command {
-	var short bool
+	var short, changed bool
 	c := &cobra.Command{
 		Use:   "status",
 		Short: "What komando left running: VPNs, logins, tunnels, exec sessions",
@@ -75,14 +85,25 @@ bash, in ~/.bashrc:
 starship, in ~/.config/starship.toml:
   [custom.komando]
   command = "komando status --short"
-  when = true`,
+  when = true
+
+--changed prints a stamp that moves when komando's records or what runs may
+have changed, for an app that reads again only after a change. It is worked
+out from the files alone: it never opens the store, so it asks for no key
+or passphrase and is cheap to run often. The same stamp means the records
+most likely did not change; it is a hint for redrawing, not a check, and it
+does not see a VPN or tunnel process that ended on its own.`,
 		Example: `  komando status
   komando status -o json
-  komando status --short   # prints for example vpn:2 tun:1, or nothing`,
+  komando status --short   # prints for example vpn:2 tun:1, or nothing
+  komando status --changed -o json`,
 		Args: cobra.NoArgs,
 		PersistentPreRunE: func(cmd *cobra.Command, args []string) error {
 			if err := notPrepared(cmd); err != nil {
 				return err // the root's hook, which checks it, may be skipped below
+			}
+			if short && changed {
+				return out.Usage("--changed and --short answer different questions: give one of them")
 			}
 			if short {
 				// not the root's checks: they close idle VPNs and check
@@ -98,6 +119,14 @@ starship, in ~/.config/starship.toml:
 				fmt.Fprint(cl.out.W, promptText(time.Now()))
 				return nil
 			}
+			if changed {
+				s, err := store.ChangeStamp(version.Version)
+				if err != nil {
+					return out.Errf(out.ExitError, "FILE_ERROR", "check that komando's data folder can be read (`komando doctor` checks it)", "%v", err)
+				}
+				cl.out.Print("status", statusChanged{Stamp: s}, nil)
+				return nil
+			}
 			st, err := loadState()
 			if err != nil {
 				return err
@@ -107,6 +136,7 @@ starship, in ~/.config/starship.toml:
 		}),
 	}
 	c.Flags().BoolVar(&short, "short", false, "one line for your shell prompt, like vpn:1 tun:2 (no JSON, never fails)")
+	c.Flags().BoolVar(&changed, "changed", false, "a stamp that moves when the records or what runs may have changed (opens no store)")
 	return c
 }
 

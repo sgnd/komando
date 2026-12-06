@@ -440,6 +440,18 @@ var leavesHome = map[string]bool{"update": true}
 
 func leavesHomeNow(cmd *cobra.Command) bool { return leavesHome[commandName(cmd)] && asRoot() }
 
+// opensNoStore is `status --changed`, which answers from the files alone
+// (store.ChangeStamp) and is cheap to run often: no vault for the hide list
+// (its output holds no secret) and no closing of idle VPNs, both of which
+// open the store.
+func opensNoStore(cmd *cobra.Command) bool {
+	if commandName(cmd) != "status" {
+		return false
+	}
+	f := cmd.Flags().Lookup("changed")
+	return f != nil && f.Value.String() == "true"
+}
+
 // startChecks are the last steps before every command: the data folder
 // (guardHome), closing idle VPNs and
 // --host-key-policy (checkHostKeyFlag). The audit log needs no check: the store refuses a
@@ -460,7 +472,7 @@ func startMask(cl *call, cmd *cobra.Command) {
 
 func startChecks(cmd *cobra.Command) error {
 	cl := callOf(cmd)
-	if cmd.Name() != "serve" && !leavesHomeNow(cmd) && !cl.dryRun() {
+	if cmd.Name() != "serve" && !leavesHomeNow(cmd) && !opensNoStore(cmd) && !cl.dryRun() {
 		netx.ReapIdle() // close VPN sessions nobody used for vpn_idle
 	}
 	if err := checkHostKeyFlag(cl); err != nil {
@@ -533,8 +545,8 @@ func treeOf(cl *call) *cobra.Command {
 			cl.oldCopy.Store(cl.dryRun()) // a dry run may look at an old copy: it changes nothing
 			cl.out.Start = time.Now()
 			vault.Passphrase() // take KOMANDO_VAULT_PASS out of the environment children inherit
-			if leavesHomeNow(cmd) {
-				cl.out.SetSecrets(nil) // its output holds no secrets, and the vault is in ~/.komando
+			if leavesHomeNow(cmd) || opensNoStore(cmd) {
+				cl.out.SetSecrets(nil) // its output holds no secrets, and the vault is in ~/.komando or not to be opened
 			} else {
 				cl.out.SetSecrets(vaultValues)
 			}
