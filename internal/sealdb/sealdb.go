@@ -205,10 +205,11 @@ func openFile(ctx context.Context, path string, key *sealrow.Key, create, skipMe
 		return nil, err
 	}
 	// a file that was already there keeps no wider mode than 0600. Only a
-	// mode that is not 0600 is set: a chmod moves the file's change time
-	// even to the same mode, and `status --changed` reads that time, so a
-	// command that only reads must leave it as it was
-	if fi, serr := f.Stat(); serr != nil || fi.Mode().Perm() != 0o600 {
+	// mode that is not 0600 is set (setuid, setgid and sticky count): a
+	// chmod moves the file's change time even to the same mode, and
+	// `status --changed` reads that time, so a command that only reads must
+	// leave it as it was
+	if fi, serr := f.Stat(); serr != nil || fi.Mode()&(os.ModePerm|os.ModeSetuid|os.ModeSetgid|os.ModeSticky) != 0o600 {
 		err = f.Chmod(0o600)
 	}
 	f.Close()
