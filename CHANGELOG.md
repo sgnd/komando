@@ -9,9 +9,9 @@ its highlights; the sections below them give the details. Versions follow
 
 ### Added
 
-- **`komando` alone says when a newer release is out.** Under its first line, at a terminal, one line names the newer release and the command to update; nothing when komando is up to date. To know, komando asks GitHub at most once a day for the newest release's tag (the request `komando update` makes, sending nothing but komando's version), in the background, never for an AI agent or in CI; no command waits for it. Only a text that is a release tag is shown, and komando never downloads or runs anything for it ([When a newer release is out](docs/features/install.md#when-a-newer-release-is-out)).
-- **`komando version -o json` gives the newest release komando heard of** (`newest`: `tag`, `newer`, `checked_at`), without a network call, for an app's Check for Updates. `komando version` no longer opens the store.
-- **`update_notice`** (`on`, `off`) turns the line and the daily request off; `KOMANDO_UPDATE_NOTICE=off` does for one environment.
+- **`komando` alone says when a newer release is out.** Under its first line, at a terminal, one line names the newer release and the command to update; nothing when komando is up to date. To know, komando asks GitHub at most once a day for the newest release's tag (the request `komando update` makes, sending nothing but komando's version), in the background, when you run `komando` alone or `komando version` at a terminal, never for a script, an AI agent, CI or root; it goes through your `HTTPS_PROXY`, and no command waits for it. Only a text that is a release tag is shown, and komando never downloads or runs anything for it ([When a newer release is out](docs/features/install.md#when-a-newer-release-is-out)).
+- **`komando version -o json` gives the newest release komando heard of** (`newest`: `tag`, `newer`, `checked_at`), without a network call, for an app's Check for Updates; an app that shows it sets `KOMANDO_UPDATE_CHECK=1` so that `version` may start the daily request. `komando version` no longer opens the store.
+- **`update_notice`** (`on`, `off`) turns the line and the daily request off; `KOMANDO_UPDATE_NOTICE=off` (also `0` or `false`) does for one environment. The setting is kept in the store, with a copy in `newest.notice` that the notice reads without opening the store.
 
 ## [0.25.1] - 2026-12-07
 
