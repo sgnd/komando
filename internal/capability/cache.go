@@ -9,8 +9,38 @@ var cacheProviders = []provider{
 	{name: "memcached", connect: []Option{credentialOpt}, url: "memcached://cache.internal:11211", entry: "app", rawExample: "stats", writeExample: "flush_all"},
 }
 
+// The options of the key reads (v2.8, C1221): key list pages through
+// keys with SCAN; key read prints one value by its type.
+var (
+	keyPattern = Option{Name: "pattern", Kind: String, Default: "*", Help: "only keys that match this pattern (SCAN's MATCH: * ? [abc])"}
+	keyCount   = Option{Name: "count", Kind: Int, Default: "100", Help: "about this many keys in the page, 1 to 1000 (whole SCAN batches, so no key is lost between pages)"}
+	keyCursor  = Option{Name: "cursor", Kind: String, Help: "go on from this cursor: next_cursor of the page before"}
+	keyDetails = Option{Name: "details", Kind: Bool, Help: "also each key's type, time to live, memory and length (two round trips per page)"}
+	readCount  = Option{Name: "count", Kind: Int, Default: "100", Help: "the most items of a hash, list, set, sorted set or stream"}
+	readBytes  = Option{Name: "max-bytes", Kind: Bytes, Default: "65536", Help: "the most bytes of a string value"}
+)
+
+// keyLeaves are the key reads of a Redis-like provider: memcached has no
+// cursor to page with, so it has none.
+func keyLeaves(p provider) []Leaf {
+	if p.name == "memcached" {
+		return nil
+	}
+	return []Leaf{{
+		Key: Key{Type: "cache", Provider: p.name, Area: "key", Verb: "list"}, Args: []Arg{{Name: "NAME"}},
+		Options: []Option{keyPattern, keyCount, keyCursor, keyDetails}, Output: TargetData, State: p.state, Synonyms: []string{"ls"},
+		Short:   "List keys a page at a time, with type, time to live and size",
+		Example: "  komando cache " + p.name + " key list " + p.entry + " --pattern 'session:*' --details\n  komando cache " + p.name + " key list " + p.entry + " --pattern 'session:*' --details --cursor CURSOR",
+	}, {
+		Key: Key{Type: "cache", Provider: p.name, Area: "key", Verb: "read"}, Args: []Arg{{Name: "NAME"}, {Name: "KEY"}},
+		Options: []Option{readCount, readBytes}, Output: TargetData, State: p.state,
+		Short:   "Print one key's value by its type",
+		Example: "  komando cache " + p.name + " key read " + p.entry + " user:42\n  komando cache " + p.name + " key read " + p.entry + " leaderboard --count 10",
+	}}
+}
+
 var cacheLeaves = each(cacheProviders, func(p provider) []Leaf {
-	return append(conns("cache", "cache.add").leaves(p), Leaf{
+	return append(append(conns("cache", "cache.add").leaves(p), keyLeaves(p)...), Leaf{
 		Key:  Key{Type: "cache", Provider: p.name, Verb: "raw"},
 		Args: []Arg{{Name: "NAME"}, {Name: "COMMAND", Many: true, Dash: true}}, Options: []Option{writeOpt},
 		Output: TargetData, State: p.state,

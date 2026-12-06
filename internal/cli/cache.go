@@ -2,8 +2,12 @@ package cli
 
 import (
 	"context"
+	"errors"
+	"math"
 	"slices"
+	"strconv"
 	"strings"
+	"time"
 
 	"github.com/spf13/cobra"
 
@@ -238,7 +242,128 @@ func init() {
 			return runBody(cl, ctx, cacheRunCmd(), in, nil)
 		}
 	}
+	handlers[capability.Key{Type: "cache", Provider: "redis", Area: "key", Verb: "list"}] = cacheKeyList
+	handlers[capability.Key{Type: "cache", Provider: "redis", Area: "key", Verb: "read"}] = cacheKeyRead
 	moveType("cache")
 	groupShorts["cache redis"] = "Redis caches: save them, and send them a command"
 	groupShorts["cache memcached"] = "Memcached caches: save them, and send them a command"
+}
+
+// keyPageTimeout is the time box of one page of keys: --timeout, else 10 s.
+// A page that runs out returns what it has, with the cursor to go on from.
+func keyPageTimeout(cl *call) time.Duration {
+	if cl.flags.timeout > 0 {
+		return cl.flags.timeout
+	}
+	return 10 * time.Second
+}
+
+// cacheKeyList is `cache redis key list NAME` (v2.8, C1221): a page of
+// keys with SCAN, never KEYS; with --details their type, time to live,
+// memory and length. It never reads a value.
+func cacheKeyList(cl *call, ctx context.Context, in leafInput) error {
+	count := in.Int("count")
+	if count < 1 || count > cachex.PageMax {
+		return out.Usage("--count takes 1 to %d keys a page, not %d", cachex.PageMax, count)
+	}
+	v := driver.Verdict{Risk: driver.RiskRead}
+	rec := map[string]any{"cache_command": "SCAN"} // the pattern may be personal data
+	return withCache(cl, ctx, in.ID, in.Args[0], v, rec, func(_ *store.State, c *store.Conn, rc cachex.Store) (any, error) {
+		pctx, cancel := context.WithTimeout(ctx, keyPageTimeout(cl))
+		defer cancel()
+		p, err := rc.KeyPage(pctx, in.String("pattern"), count, in.String("cursor"), in.Bool("details"))
+		switch {
+		case errors.Is(err, cachex.ErrCursor):
+			return nil, out.Usage("--cursor %q: %v", in.String("cursor"), err)
+		case errors.Is(err, errors.ErrUnsupported):
+			return nil, out.Errf(out.ExitConflict, "NOT_SUPPORTED", "list memcached keys with `komando cache memcached raw NAME -- lru_crawler metadump all`", "%s cannot list keys a page at a time", c.Name)
+		case err != nil:
+			return nil, err
+		}
+		if p.Warning != "" {
+			cl.out.Warn(c.Name + ": " + p.Warning)
+		}
+		return cacheKeyPage{Conn: c.Name, Items: p.Items, Next: p.Next}, nil
+	})
+}
+
+// cacheKeyPage is one page of `cache redis key list`.
+type cacheKeyPage struct {
+	Conn  string           `json:"conn"`
+	Items []cachex.KeyInfo `json:"items"`
+	Next  string           `json:"next_cursor,omitempty"`
+}
+
+func (p cacheKeyPage) Text() string {
+	var b strings.Builder
+	if len(p.Items) == 0 {
+		b.WriteString("no keys in this page\n")
+	}
+	for _, k := range p.Items {
+		b.WriteString(k.Key)
+		if k.Type != nil {
+			b.WriteString("  " + *k.Type)
+		}
+		switch {
+		case k.Expires != "":
+			b.WriteString("  expires " + k.Expires)
+		case k.TTL != nil:
+			b.WriteString("  expires in " + strconv.FormatInt(*k.TTL, 10) + "s")
+		}
+		if k.Length != nil {
+			b.WriteString("  length " + strconv.FormatInt(*k.Length, 10))
+		}
+		if k.MemoryBytes != nil {
+			b.WriteString("  " + strconv.FormatInt(*k.MemoryBytes, 10) + " bytes")
+		}
+		b.WriteString("\n")
+	}
+	if p.Next != "" {
+		b.WriteString("more: komando cache redis key list " + p.Conn + " --cursor " + p.Next + "\n")
+	}
+	return b.String()
+}
+
+// cacheKeyRead is `cache redis key read NAME KEY` (v2.8, C1221): one
+// value by its type, at most --count items or --max-bytes of a string,
+// marked truncated when cut.
+func cacheKeyRead(cl *call, ctx context.Context, in leafInput) error {
+	count, maxBytes := in.Int("count"), in.Bytes("max-bytes")
+	if count < 1 {
+		return out.Usage("--count takes 1 or more items, not %d", count)
+	}
+	if maxBytes < 1 {
+		return out.Usage("--max-bytes takes 1 or more bytes, not %d", maxBytes)
+	}
+	v := driver.Verdict{Risk: driver.RiskRead}
+	rec := map[string]any{"cache_command": "READ"} // the key name may be personal data
+	return withCache(cl, ctx, in.ID, in.Args[0], v, rec, func(_ *store.State, c *store.Conn, rc cachex.Store) (any, error) {
+		val, err := rc.Get(ctx, in.Args[1], int64(count), int(min(maxBytes, int64(math.MaxInt32))))
+		if err != nil {
+			return nil, err
+		}
+		return cacheKeyValue{Conn: c.Name, Value: val}, nil
+	})
+}
+
+// cacheKeyValue is the answer of `cache redis key read`: the value's
+// fields beside the conn.
+type cacheKeyValue struct {
+	Conn string `json:"conn"`
+	*cachex.Value
+}
+
+func (v cacheKeyValue) Text() string {
+	head := v.Key + " (" + v.Type + ", length " + strconv.FormatInt(v.Size, 10)
+	switch {
+	case v.Expires != "":
+		head += ", expires " + v.Expires
+	case v.TTL != nil:
+		head += ", expires in " + strconv.FormatInt(*v.TTL, 10) + "s"
+	}
+	head += ")"
+	if v.Truncated {
+		head += ", cut: raise --count or --max-bytes for more"
+	}
+	return head + "\n" + cachex.ReplyText(v.Value.Value)
 }
