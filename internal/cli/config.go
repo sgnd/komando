@@ -220,7 +220,7 @@ var settings = []setting{
 				return out.Errf(out.ExitUsage, "USAGE", "use on (the default) or off", "update_notice %q is not on or off", v)
 			}
 			st.Settings.UpdateNotice = v
-			return setNewestOff(v == "off") // read without the store (newest.go)
+			return setNewestOff(v == "off") // read without the store (update_fetch.go)
 		}},
 	{"vpn_idle", "duration, 0 = never", "a VPN kept up with `vpn KIND start` is closed after this long unused",
 		func(s *store.Settings) string { return s.VpnIdle },
