@@ -220,7 +220,7 @@ var settings = []setting{
 				return out.Errf(out.ExitUsage, "USAGE", "use on (the default) or off", "update_notice %q is not on or off", v)
 			}
 			st.Settings.UpdateNotice = v
-			return nil // config set mirrors it into newest.json after the commit
+			return nil // config set copies it into newest.notice after the commit
 		}},
 	{"vpn_idle", "duration, 0 = never", "a VPN kept up with `vpn KIND start` is closed after this long unused",
 		func(s *store.Settings) string { return s.VpnIdle },
@@ -413,7 +413,10 @@ func configSetCmd() *cobra.Command {
 				return err
 			}
 			if res.Key == "update_notice" {
-				_ = setNewestOff(res.Value == "off") // after the store took it (update_fetch.go)
+				// after the store took it (update_fetch.go)
+				if err := setNotice(res.Value != "off"); err != nil {
+					cl.out.Warn("update_notice is " + res.Value + " in the store, but its copy newest.notice could not be written (" + err.Error() + "); the next komando command you run as yourself writes it")
+				}
 			}
 			audit(cl, nil, "config.set", nil, "", true, map[string]any{"key": res.Key, "old": res.Old, "new": res.Value})
 			cl.out.Print("config.set", configSet{res}, nil)

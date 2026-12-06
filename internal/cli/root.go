@@ -500,8 +500,13 @@ func treeOf(cl *call) *cobra.Command {
 		SilenceErrors: true,
 		Version:       version.Version,
 		RunE:          printFirstSteps,
+		// the copy of update_notice follows what this command read or
+		// wrote in the store (update_fetch.go)
+		PersistentPostRun: func(cmd *cobra.Command, _ []string) { syncNotice(cl) },
 		PersistentPreRunE: func(cmd *cobra.Command, args []string) error {
 			cl.preRan = true
+			// what an earlier command in this process read is not this one's (update_fetch.go)
+			lastSeenNotice.Store(nil)
 			dropHelpCommand(cmd) // for the shell's completion request
 			if err := notPrepared(cmd); err != nil {
 				return err
@@ -547,7 +552,6 @@ func treeOf(cl *call) *cobra.Command {
 			if err := startChecks(cmd); err != nil {
 				return err
 			}
-			syncNewestMirror(cl, cmd) // a missing newest.json from update_notice (update_fetch.go)
 			// after guardHome: the vault read is this home's
 			secretInArgs(cmd, args)
 			return nil

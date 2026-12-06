@@ -15,6 +15,7 @@ import (
 	"runtime"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"github.com/spf13/cobra"
@@ -302,18 +303,21 @@ func (p *progress) done() {
 // no store and needs no key, and writing it does not move the stamp of
 // `status --changed`.
 //
-// The setting update_notice in the store is the truth. newest.json mirrors
-// it (Off) so the notice reads it without the store, and a missing or
-// unreadable mirror counts as off: no line, no newest, no check, until a
-// command that opens the store writes the mirror from the setting
-// (syncNewestMirror). KOMANDO_UPDATE_NOTICE=off wins over both. Root never
-// writes it and never starts the check: it never writes into a person's
-// data folder, and nothing here creates that folder.
+// The setting update_notice in the store is the truth. newest.notice holds
+// a copy of it (on or off) so the notice reads it without the store, and a
+// missing or unreadable copy counts as off: no line, no newest, no check.
+// Each file has one writer, so neither can put back an old value of the
+// other: the check writes newest.json, and only config set and the repair
+// write newest.notice. The repair runs at the end of every command that
+// read or wrote the store and rewrites a copy that differs from what the
+// store held (syncNotice); the command that makes the store writes it
+// first. KOMANDO_UPDATE_NOTICE=off wins over both. Root never writes either
+// file and never starts the check: it never writes into a person's data
+// folder, and nothing here creates that folder.
 type newestCache struct {
 	Tag       string    `json:"tag,omitempty"`
 	CheckedAt time.Time `json:"checked_at,omitzero"` // when the tag was last read from the release site
 	TriedAt   time.Time `json:"tried_at,omitzero"`   // the last try, also one that failed: at most one a day
-	Off       bool      `json:"off,omitempty"`       // update_notice off
 }
 
 // newestMax is the most bytes newest.json may hold: a tag and two times.
@@ -321,16 +325,24 @@ const newestMax = 4 << 10
 
 func newestPath() string     { return store.Path("newest.json") }
 func newestLockPath() string { return store.Path("newest.lock") }
+func noticePath() string     { return store.Path("newest.notice") }
+
+// readSmallFile reads the regular file p of at most max bytes: false when
+// it is missing, a link, a folder or larger.
+func readSmallFile(p string, max int64) ([]byte, bool) {
+	fi, err := os.Lstat(p)
+	if err != nil || !fi.Mode().IsRegular() || fi.Size() > max {
+		return nil, false
+	}
+	b, err := os.ReadFile(p)
+	return b, err == nil
+}
 
 // readNewestFile reads newest.json as it is: false when it is missing, not
 // a small regular file, or not JSON.
 func readNewestFile() (newestCache, bool) {
-	fi, err := os.Lstat(newestPath())
-	if err != nil || !fi.Mode().IsRegular() || fi.Size() > newestMax {
-		return newestCache{}, false
-	}
-	b, err := os.ReadFile(newestPath())
-	if err != nil {
+	b, ok := readSmallFile(newestPath(), newestMax)
+	if !ok {
 		return newestCache{}, false
 	}
 	var c newestCache
@@ -338,6 +350,22 @@ func readNewestFile() (newestCache, bool) {
 		return newestCache{}, false
 	}
 	return c, true
+}
+
+// readNotice reads the copy of update_notice: on is true for "on", false
+// for "off"; ok is false when the copy is missing or holds anything else.
+func readNotice() (on, ok bool) {
+	b, ok := readSmallFile(noticePath(), 16)
+	if !ok {
+		return false, false
+	}
+	switch strings.TrimSpace(string(b)) {
+	case "on":
+		return true, true
+	case "off":
+		return false, true
+	}
+	return false, false
 }
 
 // noticeOffEnv says whether KOMANDO_UPDATE_NOTICE turns the notice off:
@@ -350,16 +378,17 @@ func noticeOffEnv(cl *call) bool {
 	return false
 }
 
-// noticeOn is the mirror when the notice is on: the variable does not turn
-// it off, and the mirror is there, readable and not off.
+// noticeOn is the cache when the notice is on: the variable does not turn
+// it off and the copy of the setting says on. A missing or unreadable
+// newest.json is an empty cache (nothing heard of yet).
 func noticeOn(cl *call) (newestCache, bool) {
 	if noticeOffEnv(cl) {
 		return newestCache{}, false
 	}
-	c, ok := readNewestFile()
-	if !ok || c.Off {
+	if on, ok := readNotice(); !on || !ok {
 		return newestCache{}, false
 	}
+	c, _ := readNewestFile()
 	return c, true
 }
 
@@ -419,20 +448,17 @@ func versionAnswer(cl *call) versionData {
 	return d
 }
 
-// writeNewestFile writes c to newest.json by a rename, private to the
-// user. It never creates the data folder and never writes as root.
-func writeNewestFile(c newestCache) error {
+// writeHomeFile writes b to the file p in the data folder by a rename,
+// private to the user. It never creates the data folder and never writes
+// as root.
+func writeHomeFile(p string, b []byte) error {
 	if asRoot() {
-		return errors.New("root does not write newest.json into a person's data folder")
+		return errors.New("root does not write into a person's data folder")
 	}
 	if fi, err := os.Stat(store.Home()); err != nil || !fi.IsDir() {
-		return errors.New("no data folder: newest.json is not written") // a fresh computer: nothing to show yet
+		return errors.New("no data folder") // a fresh computer: nothing to keep yet
 	}
-	b, err := json.Marshal(c)
-	if err != nil {
-		return err
-	}
-	tmp, err := os.CreateTemp(store.Home(), ".newest-*.json")
+	tmp, err := os.CreateTemp(store.Home(), ".newest-*")
 	if err != nil {
 		return err
 	}
@@ -444,58 +470,71 @@ func writeNewestFile(c newestCache) error {
 	if err := tmp.Close(); err != nil {
 		return err
 	}
-	return os.Rename(tmp.Name(), newestPath())
+	return os.Rename(tmp.Name(), p)
+}
+
+func writeNewestFile(c newestCache) error {
+	b, err := json.Marshal(c)
+	if err != nil {
+		return err
+	}
+	return writeHomeFile(newestPath(), b)
 }
 
 // keepNewest keeps tag, read now from the release site, when it is a
-// release tag and the mirror is there; the off mark stays as it was. A
-// missing mirror is written by a command that opens the store, never here,
-// so the setting is not lost.
+// release tag. It writes newest.json alone, never the copy of the setting.
 func keepNewest(tag string, now time.Time) {
 	if !isReleaseTag(tag) {
 		return
 	}
-	c, ok := readNewestFile()
-	if !ok {
-		return
-	}
+	c, _ := readNewestFile()
 	c.Tag, c.CheckedAt, c.TriedAt = tag, now.UTC(), now.UTC()
 	_ = writeNewestFile(c)
 }
 
-// setNewestOff mirrors update_notice into newest.json, after the store
-// took it.
-func setNewestOff(off bool) error {
-	c, _ := readNewestFile()
-	c.Off = off
-	return writeNewestFile(c)
+// setNotice writes the copy of update_notice, after the store took it.
+func setNotice(on bool) error {
+	v := "off\n"
+	if on {
+		v = "on\n"
+	}
+	return writeHomeFile(noticePath(), []byte(v))
 }
 
-// syncNewestMirror writes a missing mirror from the setting, for a command
-// that opens the store anyway. A mirror that is there is left alone: the
-// setting changes only through config set, which mirrors it itself.
-func syncNewestMirror(cl *call, cmd *cobra.Command) {
-	if opensNoStore(cmd) || leavesHomeNow(cmd) || asRoot() || cl.dryRun() {
-		return
+// seenNotice is update_notice as this command last read it from the store
+// or saved it, with the data folder it was in (store.Seen).
+type seenNotice struct{ home, value string }
+
+var lastSeenNotice atomic.Pointer[seenNotice]
+
+func init() {
+	store.Seen = func(s store.Settings) {
+		lastSeenNotice.Store(&seenNotice{home: store.Home(), value: s.UpdateNotice})
 	}
-	if _, err := os.Lstat(newestPath()); err == nil || !errors.Is(err, os.ErrNotExist) {
-		return // there, or not readable: left as it is (unreadable counts as off)
-	}
-	if _, err := os.Stat(store.Path(store.StoreFile)); err != nil {
-		return // no store yet: nothing to mirror
-	}
-	st, err := loadState()
-	if err != nil {
-		return
-	}
-	_ = setNewestOff(strings.EqualFold(st.Settings.UpdateNotice, "off"))
 }
 
-// newestCheckDue says whether the daily check may run now: the notice is
-// on and the last try is a day old, missing, or in the future (a clock set
-// back).
+// syncNotice repairs the copy of update_notice at the end of a command
+// that read or wrote the store: when it is missing, unreadable or says
+// another value than the store held, it is written again. Never as root
+// and never in a dry run. No store read is added: the command's own reads
+// tell it the setting (store.Seen).
+func syncNotice(cl *call) {
+	s := lastSeenNotice.Swap(nil)
+	if s == nil || s.home != store.Home() || asRoot() || cl.dryRun() {
+		return
+	}
+	want := !strings.EqualFold(s.value, "off")
+	if on, ok := readNotice(); ok && on == want {
+		return
+	}
+	_ = setNotice(want)
+}
+
+// newestCheckDue says whether the daily check may run now: the variable
+// does not turn it off, and the last try is a day old, missing, or in the
+// future (a clock set back).
 func newestCheckDue(cl *call, c newestCache, now time.Time) bool {
-	if c.Off || noticeOffEnv(cl) {
+	if noticeOffEnv(cl) {
 		return false
 	}
 	return c.TriedAt.IsZero() || now.Sub(c.TriedAt) >= 24*time.Hour || c.TriedAt.After(now)
@@ -558,7 +597,7 @@ var newestSpawn = func(cl *call, self string) error {
 
 // startNewestCheck starts the daily check of the newest release in the
 // background when it is due, and says whether it did. Never for an AI
-// agent, CI or root, never with the notice off or its mirror missing. Who
+// agent, CI or root, never with the notice off or its copy missing. Who
 // may start it at all is the caller's: komando alone for a person at a
 // terminal, and version for a person at a terminal or an app that asks
 // (versionStartsCheck). The command goes on at once.

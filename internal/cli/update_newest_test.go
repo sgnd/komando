@@ -2,6 +2,7 @@ package cli
 
 import (
 	"bytes"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -25,6 +26,27 @@ func putNewestFile(t *testing.T, body string) {
 	}
 }
 
+// putNotice writes the copy of update_notice by hand: "on", "off" or
+// anything a person might leave there.
+func putNotice(t *testing.T, v string) {
+	t.Helper()
+	if err := os.MkdirAll(store.Home(), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(noticePath(), []byte(v+"\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// noticeIs fails t unless the copy of update_notice reads want ("on" or
+// "off").
+func noticeIs(t *testing.T, want, when string) {
+	t.Helper()
+	if on, ok := readNotice(); !ok || on != (want == "on") {
+		t.Errorf("%s: the copy of update_notice reads %v, %v; want %s", when, on, ok, want)
+	}
+}
+
 func runningAs(t *testing.T, v string) {
 	t.Helper()
 	old := version.Version
@@ -36,6 +58,7 @@ func runningAs(t *testing.T, v string) {
 // or control characters someone put there are ignored, never printed.
 func TestNewestCacheTakesOnlyATag(t *testing.T) {
 	setHome(t, t.TempDir())
+	putNotice(t, "on")
 	for _, tag := range []string{"v0.27.0", "v1.0.0-rc.1"} {
 		putNewestFile(t, `{"tag":"`+tag+`","checked_at":"2026-12-07T09:12:00Z"}`)
 		if c, ok := readNewest(tcl); !ok || c.Tag != tag {
@@ -60,6 +83,7 @@ func TestNewestCacheTakesOnlyATag(t *testing.T) {
 func TestVersionGivesNewest(t *testing.T) {
 	invHome(t)
 	runningAs(t, "v0.25.0")
+	putNotice(t, "on")
 	newest := func() map[string]any {
 		t.Helper()
 		d, e := invRun(t, "version")
@@ -84,11 +108,12 @@ func TestVersionGivesNewest(t *testing.T) {
 	if n := newest(); n["newer"] != false {
 		t.Errorf("a pre-release is newer only for a pre-release: %v", n)
 	}
-	putNewestFile(t, `{"tag":"v0.27.0","checked_at":"2026-12-07T09:12:00Z","off":true}`)
-	if n := newest(); n != nil {
-		t.Errorf("notice off in the file, newest %v", n)
-	}
 	putNewestFile(t, `{"tag":"v0.27.0","checked_at":"2026-12-07T09:12:00Z"}`)
+	putNotice(t, "off")
+	if n := newest(); n != nil {
+		t.Errorf("notice off, newest %v", n)
+	}
+	putNotice(t, "on")
 	t.Setenv("KOMANDO_UPDATE_NOTICE", "off")
 	if n := newest(); n != nil {
 		t.Errorf("KOMANDO_UPDATE_NOTICE=off, newest %v", n)
@@ -119,6 +144,7 @@ func TestVersionOpensNoStore(t *testing.T) {
 func TestNewerLine(t *testing.T) {
 	setHome(t, t.TempDir())
 	runningAs(t, "v0.25.0")
+	putNotice(t, "on")
 	if l := newerLine(tcl); l != "" {
 		t.Errorf("nothing cached: %q", l)
 	}
@@ -141,6 +167,7 @@ func TestNewerLine(t *testing.T) {
 func TestPersonScreenHasTheNewerLine(t *testing.T) {
 	setHome(t, t.TempDir())
 	runningAs(t, "v0.25.0")
+	putNotice(t, "on")
 	putNewestFile(t, `{"tag":"v0.27.0","checked_at":"2026-12-07T09:12:00Z"}`)
 	lines := strings.Split(personHelpLine(0, newerLine(tcl)), "\n")
 	if len(lines) < 3 || !strings.HasPrefix(lines[0], "komando: one safe command line") || lines[2] != newerLine(tcl) {
@@ -153,7 +180,7 @@ func TestPersonScreenHasTheNewerLine(t *testing.T) {
 func TestUpdateKeepsTheNewest(t *testing.T) {
 	f := &fakeReleases{newest: "v0.7.0", tags: []string{"v0.7.0"}}
 	updateLab(t, "v0.6.0", f)
-	putNewestFile(t, `{}`) // the mirror of update_notice on: without it the notice is off
+	putNotice(t, "on") // without the copy of update_notice the notice is off
 	updateJSON(t, "--dry-run")
 	if c, ok := readNewest(tcl); !ok || c.Tag != "v0.7.0" || time.Since(c.CheckedAt) > time.Minute {
 		t.Errorf("after update --dry-run the cache holds %+v, %v", c, ok)
@@ -165,7 +192,7 @@ func TestUpdateKeepsTheNewest(t *testing.T) {
 func TestNewestCheck(t *testing.T) {
 	f := &fakeReleases{newest: "v0.7.0", tags: []string{"v0.7.0"}}
 	updateLab(t, "v0.6.0", f)
-	putNewestFile(t, `{}`) // the mirror of update_notice on, nothing kept yet
+	putNotice(t, "on")
 	if _, e := invRun(t, "newest-check"); e != nil {
 		t.Fatal(e)
 	}
@@ -173,7 +200,7 @@ func TestNewestCheck(t *testing.T) {
 	if !ok || c.Tag != "v0.7.0" || time.Since(c.CheckedAt) > time.Minute || time.Since(c.TriedAt) > time.Minute {
 		t.Fatalf("after the check the cache holds %+v, %v", c, ok)
 	}
-	putNewestFile(t, `{}`) // the mirror of update_notice on, nothing kept yet
+	putNewestFile(t, `{}`) // nothing kept yet
 	f.newest = "not-a-tag"
 	if _, e := invRun(t, "newest-check"); e != nil {
 		t.Errorf("a failed check is silent, got %v", e)
@@ -194,7 +221,6 @@ func TestNewestCheckDue(t *testing.T) {
 		{newestCache{TriedAt: now.Add(-23 * time.Hour)}, false},
 		{newestCache{TriedAt: now.Add(-25 * time.Hour)}, true},
 		{newestCache{TriedAt: now.Add(time.Hour)}, true}, // a clock set back: try, rather than never again
-		{newestCache{Off: true}, false},
 	} {
 		if got := newestCheckDue(tcl, c.cache, now); got != c.due {
 			t.Errorf("%+v: due %v, want %v", c.cache, got, c.due)
@@ -207,25 +233,21 @@ func TestNewestCheckDue(t *testing.T) {
 }
 
 // update_notice is set and shown like any setting (a display setting,
-// outside the safety rows); newest.json mirrors it, so the notice reads
+// outside the safety rows); newest.notice holds a copy, so the notice reads
 // it without the store.
 func TestUpdateNoticeSetting(t *testing.T) {
 	invHome(t)
 	if _, e := invRun(t, "config", "set", "update_notice", "off"); e != nil {
 		t.Fatal(e)
 	}
-	if c, ok := readNewestFile(); !ok || !c.Off {
-		t.Errorf("off: the file holds %+v, %v", c, ok)
-	}
+	noticeIs(t, "off", "config set off")
 	if d, e := invRun(t, "config", "show"); e != nil || !holdsSetting(d, "update_notice", "off") {
 		t.Errorf("config show after off: %v, %v", d, e)
 	}
 	if _, e := invRun(t, "config", "set", "update_notice", "on"); e != nil {
 		t.Fatal(e)
 	}
-	if c, _ := readNewestFile(); c.Off {
-		t.Error("on: the file still says off")
-	}
+	noticeIs(t, "on", "config set on")
 	if _, e := invRun(t, "config", "set", "update_notice", "maybe"); e == nil || e.Code != "USAGE" {
 		t.Errorf("a value that is not on or off: %v", e)
 	}
@@ -253,55 +275,123 @@ func spawns(t *testing.T) *int {
 	return &n
 }
 
-// A missing or unreadable mirror means off: no line, no newest, no check,
-// until a command that opens the store writes the mirror from the setting.
-func TestNewestOffWithoutTheMirror(t *testing.T) {
+// A missing or unreadable copy of update_notice means off: no line, no
+// newest, no check, until a command that reads the store writes it.
+func TestNewestOffWithoutTheNotice(t *testing.T) {
 	setHome(t, t.TempDir())
 	runningAs(t, "v0.25.0")
 	n := spawns(t)
-	if _, ok := readNewest(tcl); ok {
-		t.Error("readNewest without a mirror")
-	}
-	if l := newerLine(tcl); l != "" {
-		t.Errorf("a line without a mirror: %q", l)
-	}
-	if startNewestCheck(tcl) || *n != 0 {
-		t.Error("a check started without a mirror")
+	putNewestFile(t, `{"tag":"v0.27.0","checked_at":"2026-12-07T09:12:00Z"}`)
+	for _, notice := range []string{"", "maybe", "on on"} {
+		if notice != "" {
+			putNotice(t, notice)
+		}
+		if _, ok := readNewest(tcl); ok {
+			t.Errorf("copy %q: readNewest", notice)
+		}
+		if l := newerLine(tcl); l != "" {
+			t.Errorf("copy %q: a line %q", notice, l)
+		}
+		if startNewestCheck(tcl) || *n != 0 {
+			t.Errorf("copy %q: a check started", notice)
+		}
 	}
 }
 
-// A command that opens the store writes a missing mirror from the setting
-// (off stays off, the default on is written as on); it never creates the
-// data folder.
-func TestStoreCommandWritesTheMirror(t *testing.T) {
+// A command that reads the store writes a missing copy of update_notice,
+// and rewrites one that says another value than the store (a write that
+// failed, a copy from another computer). Nothing creates the data folder.
+func TestStoreCommandRepairsTheNotice(t *testing.T) {
 	invHome(t)
 	if _, e := invRun(t, "config", "set", "update_notice", "off"); e != nil {
 		t.Fatal(e)
 	}
-	if err := os.Remove(newestPath()); err != nil {
+	if err := os.Remove(noticePath()); err != nil {
 		t.Fatal(err)
 	}
 	if _, e := invRun(t, "host", "ssh", "list"); e != nil {
 		t.Fatal(e)
 	}
-	if c, ok := readNewestFile(); !ok || !c.Off {
-		t.Errorf("after a store command the mirror holds %+v, %v; want off", c, ok)
+	noticeIs(t, "off", "missing, after a store command")
+	putNotice(t, "on") // the store says off
+	if _, e := invRun(t, "host", "ssh", "list"); e != nil {
+		t.Fatal(e)
 	}
+	noticeIs(t, "off", "on against the store's off, after a store command")
+	if _, e := invRun(t, "config", "set", "update_notice", "on"); e != nil {
+		t.Fatal(e)
+	}
+	putNotice(t, "off") // the store says on
+	if _, e := invRun(t, "host", "ssh", "list"); e != nil {
+		t.Fatal(e)
+	}
+	noticeIs(t, "on", "off against the store's on, after a store command")
+	putNotice(t, "off")
+	if _, e := invRun(t, "--dry-run", "config", "set", "parallel", "5"); e != nil {
+		t.Fatal(e)
+	}
+	noticeIs(t, "off", "a dry run changes nothing, also not the copy")
 	missing := filepath.Join(t.TempDir(), "never")
 	t.Setenv("KOMANDO_HOME", missing)
-	if err := writeNewestFile(newestCache{}); err == nil {
-		t.Error("writeNewestFile wrote into a data folder that did not exist")
+	if err := setNotice(true); err == nil {
+		t.Error("setNotice wrote into a data folder that did not exist")
 	}
 	if _, err := os.Stat(missing); err == nil {
 		t.Error("the data folder was created")
 	}
 }
 
+// The command that makes the store writes the copy of update_notice, as on
+// by default: the line can show from then on, not only after a second
+// command.
+func TestNewStoreWritesTheNoticeOn(t *testing.T) {
+	invHome(t)
+	if _, ok := readNotice(); ok {
+		t.Fatal("a copy before any store")
+	}
+	if _, e := invRun(t, "config", "set", "parallel", "5"); e != nil {
+		t.Fatal(e)
+	}
+	noticeIs(t, "on", "after the command that made the store")
+}
+
+// config set says so when the copy cannot be written, and the store keeps
+// the value it took.
+func TestConfigSetSaysWhenTheCopyFails(t *testing.T) {
+	invHome(t)
+	if err := os.MkdirAll(noticePath(), 0o700); err != nil { // a folder in its place: the rename fails
+		t.Fatal(err)
+	}
+	d, e := invRun(t, "config", "set", "update_notice", "off")
+	if e != nil {
+		t.Fatal(e)
+	}
+	if w := fmt.Sprint(d["_meta"]); !strings.Contains(w, "newest.notice could not be written") {
+		t.Errorf("no warning about the copy: %v", d)
+	}
+	if st, err := loadState(); err != nil || st.Settings.UpdateNotice != "off" {
+		t.Errorf("the store holds %v (%v)", st.Settings.UpdateNotice, err)
+	}
+}
+
+// The check writes newest.json alone: a tag it keeps never puts back an
+// old value of the switch.
+func TestKeepNewestLeavesTheNotice(t *testing.T) {
+	setHome(t, t.TempDir())
+	putNotice(t, "off")
+	keepNewest("v0.9.0", time.Now())
+	noticeIs(t, "off", "after keepNewest")
+	b, _ := os.ReadFile(newestPath())
+	if !strings.Contains(string(b), "v0.9.0") || strings.Contains(string(b), "off") {
+		t.Errorf("newest.json holds %s", b)
+	}
+}
+
 // config set writes the mirror only after the store took the setting: its
 // setter, which also runs on a copy to check the value, writes nothing.
-func TestConfigSetMirrorsAfterTheCommit(t *testing.T) {
+func TestConfigSetCopiesAfterTheCommit(t *testing.T) {
 	invHome(t)
-	putNewestFile(t, `{}`)
+	putNotice(t, "on")
 	s, err := findSetting(tcl, "update_notice")
 	if err != nil {
 		t.Fatal(err)
@@ -313,24 +403,20 @@ func TestConfigSetMirrorsAfterTheCommit(t *testing.T) {
 	if err := s.set(tcl, st, "off"); err != nil {
 		t.Fatal(err)
 	}
-	if c, _ := readNewestFile(); c.Off {
-		t.Error("the setter wrote the mirror before the store commit")
-	}
+	noticeIs(t, "on", "the setter, before the store commit")
 	if _, e := invRun(t, "config", "set", "update_notice", "off"); e != nil {
 		t.Fatal(e)
 	}
-	if c, _ := readNewestFile(); !c.Off {
-		t.Error("config set did not mirror off after the commit")
-	}
+	noticeIs(t, "off", "config set, after the commit")
 }
 
 // The check starts for a person at most once a day; an AI agent, CI, the
-// off switch (setting or variable) and root never start it, and root writes
-// nothing.
+// off switch (setting or variable, in each spelling) and root never start
+// it, and root writes nothing.
 func TestNewestCheckStartsOnlyWhenAllowed(t *testing.T) {
 	setHome(t, t.TempDir())
 	n := spawns(t)
-	putNewestFile(t, `{}`)
+	putNotice(t, "on")
 	if !startNewestCheck(tcl) || *n != 1 {
 		t.Fatalf("a person's first check of the day did not start (%d)", *n)
 	}
@@ -347,11 +433,13 @@ func TestNewestCheckStartsOnlyWhenAllowed(t *testing.T) {
 		{"agent", func(t *testing.T) { asAgent(t, false, true) }},
 		{"CI", func(t *testing.T) { t.Setenv("CI", "true") }},
 		{"variable off", func(t *testing.T) { t.Setenv("KOMANDO_UPDATE_NOTICE", "off") }},
-		{"setting off", func(t *testing.T) { putNewestFile(t, `{"off":true}`) }},
+		{"variable 0", func(t *testing.T) { t.Setenv("KOMANDO_UPDATE_NOTICE", "0") }},
+		{"variable FALSE", func(t *testing.T) { t.Setenv("KOMANDO_UPDATE_NOTICE", "FALSE") }},
+		{"setting off", func(t *testing.T) { putNotice(t, "off") }},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			setHome(t, t.TempDir())
-			putNewestFile(t, `{}`)
+			putNotice(t, "on")
 			c.set(t)
 			before := *n
 			if startNewestCheck(tcl) || *n != before {
@@ -361,6 +449,7 @@ func TestNewestCheckStartsOnlyWhenAllowed(t *testing.T) {
 	}
 	t.Run("root", func(t *testing.T) {
 		setHome(t, t.TempDir())
+		putNotice(t, "on")
 		putNewestFile(t, `{}`)
 		saved := asRoot
 		asRoot = func() bool { return true }
@@ -384,6 +473,12 @@ func TestNewestCheckStartsOnlyWhenAllowed(t *testing.T) {
 		if after, _ := os.ReadFile(newestPath()); string(after) != string(b) {
 			t.Error("root wrote newest.json")
 		}
+		lastSeenNotice.Store(&seenNotice{home: store.Home(), value: "off"}) // as if root's command read off
+		syncNotice(tcl)
+		noticeIs(t, "on", "root's repair")
+		if err := setNotice(false); err == nil {
+			t.Error("root wrote newest.notice")
+		}
 	})
 }
 
@@ -394,7 +489,7 @@ func TestNewestCheckReadOnlyHome(t *testing.T) {
 	home := t.TempDir()
 	setHome(t, home)
 	n := spawns(t)
-	putNewestFile(t, `{}`)
+	putNotice(t, "on")
 	if err := os.Chmod(home, 0o500); err != nil {
 		t.Fatal(err)
 	}
@@ -407,19 +502,34 @@ func TestNewestCheckReadOnlyHome(t *testing.T) {
 	}
 }
 
-// The hidden check run by hand honours the off switch and the daily limit.
+// The hidden check run by hand asks once when it is due, and honours the
+// off switch, the daily limit and root.
 func TestNewestCheckByHand(t *testing.T) {
 	f := &fakeReleases{newest: "v0.7.0", tags: []string{"v0.7.0"}}
 	updateLab(t, "v0.6.0", f)
-	putNewestFile(t, `{"off":true}`)
-	before := f.requests.Load()
-	if _, e := invRun(t, "newest-check"); e != nil || f.requests.Load() != before {
-		t.Errorf("off: %v, %d requests", e, f.requests.Load()-before)
+	putNotice(t, "on")
+	asks := func(want int32, when string) {
+		t.Helper()
+		before := f.requests.Load()
+		if _, e := invRun(t, "newest-check"); e != nil || f.requests.Load()-before != want {
+			t.Errorf("%s: %v, %d requests; want %d", when, e, f.requests.Load()-before, want)
+		}
 	}
+	asks(1, "due") // the control: the same call asks when nothing stops it
+	putNewestFile(t, `{}`)
+	putNotice(t, "off")
+	asks(0, "off")
+	putNotice(t, "on")
 	putNewestFile(t, `{"tried_at":"`+time.Now().UTC().Format(time.RFC3339)+`"}`)
-	if _, e := invRun(t, "newest-check"); e != nil || f.requests.Load() != before {
-		t.Errorf("tried an hour ago or less: %v, %d requests", e, f.requests.Load()-before)
+	asks(0, "tried an hour ago or less")
+	putNewestFile(t, `{}`)
+	if err := os.WriteFile(newestLockPath(), nil, 0o600); err != nil { // as a parent's claim: root's own guard must stop it
+		t.Fatal(err)
 	}
+	saved := asRoot
+	asRoot = func() bool { return true }
+	t.Cleanup(func() { asRoot = saved })
+	asks(0, "root")
 }
 
 // version starts the check only for a person at a terminal, or for an app
@@ -429,6 +539,7 @@ func TestVersionStartsTheCheckOnlyWhenAsked(t *testing.T) {
 	invHome(t)
 	runningAs(t, "v0.25.0")
 	n := spawns(t)
+	putNotice(t, "on")
 	putNewestFile(t, `{"tag":"v0.27.0","checked_at":"2026-12-07T09:12:00Z","tried_at":"2026-12-01T00:00:00Z"}`)
 	if _, e := invRun(t, "version"); e != nil || *n != 0 {
 		t.Errorf("version -o json for a script started %d checks (%v)", *n, e)
@@ -462,7 +573,7 @@ func TestNewestCheckNoStartWithoutTheTry(t *testing.T) {
 	home := t.TempDir()
 	setHome(t, home)
 	n := spawns(t)
-	putNewestFile(t, `{}`)
+	putNotice(t, "on")
 	newestCheckProgram = func() (string, error) { // runs after the lock, before the try is written
 		return "komando", os.Chmod(home, 0o500)
 	}
@@ -478,7 +589,7 @@ func TestNewestCheckNoStartWithoutTheTry(t *testing.T) {
 func TestNewestCheckOneAtATime(t *testing.T) {
 	setHome(t, t.TempDir())
 	n := spawns(t)
-	putNewestFile(t, `{}`)
+	putNotice(t, "on")
 	if err := os.WriteFile(newestLockPath(), nil, 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -491,5 +602,28 @@ func TestNewestCheckOneAtATime(t *testing.T) {
 	}
 	if !startNewestCheck(tcl) || *n != 1 {
 		t.Errorf("a stale lock was not taken over (%d)", *n)
+	}
+}
+
+// The store tells the repair what a read found and what a write step
+// committed, with the data folder it was in.
+func TestStoreTellsTheNotice(t *testing.T) {
+	invHome(t)
+	if _, e := invRun(t, "config", "set", "parallel", "5"); e != nil {
+		t.Fatal(e)
+	}
+	lastSeenNotice.Store(nil)
+	if err := storeUpdate(tcl, func(st *store.State) error { st.Settings.UpdateNotice = "off"; return nil }); err != nil {
+		t.Fatal(err)
+	}
+	if s := lastSeenNotice.Load(); s == nil || s.value != "off" || s.home != store.Home() {
+		t.Errorf("after a commit: %+v", s)
+	}
+	lastSeenNotice.Store(nil)
+	if _, err := loadState(); err != nil {
+		t.Fatal(err)
+	}
+	if s := lastSeenNotice.Load(); s == nil || s.value != "off" {
+		t.Errorf("after a read: %+v", s)
 	}
 }
