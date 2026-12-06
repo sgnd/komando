@@ -1,7 +1,9 @@
 package cli
 
 import (
+	"bytes"
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -36,18 +38,18 @@ func TestNewestCacheTakesOnlyATag(t *testing.T) {
 	setHome(t, t.TempDir())
 	for _, tag := range []string{"v0.27.0", "v1.0.0-rc.1"} {
 		putNewestFile(t, `{"tag":"`+tag+`","checked_at":"2026-12-07T09:12:00Z"}`)
-		if c, ok := readNewest(); !ok || c.Tag != tag {
+		if c, ok := readNewest(tcl); !ok || c.Tag != tag {
 			t.Errorf("%s: read %+v, %v", tag, c, ok)
 		}
 	}
 	for _, tag := range []string{"v0.27.0\\u001b[31m", "v0.27.0\\nrun this", "hello", "", "0.27.0", "v0.27.0 ", "v0.27"} {
 		putNewestFile(t, `{"tag":"`+tag+`","checked_at":"2026-12-07T09:12:00Z"}`)
-		if c, ok := readNewest(); ok {
+		if c, ok := readNewest(tcl); ok {
 			t.Errorf("%q: taken as %+v", tag, c)
 		}
 	}
 	putNewestFile(t, "not json")
-	if _, ok := readNewest(); ok {
+	if _, ok := readNewest(tcl); ok {
 		t.Error("a file that is not JSON was taken")
 	}
 }
@@ -117,20 +119,20 @@ func TestVersionOpensNoStore(t *testing.T) {
 func TestNewerLine(t *testing.T) {
 	setHome(t, t.TempDir())
 	runningAs(t, "v0.25.0")
-	if l := newerLine(); l != "" {
+	if l := newerLine(tcl); l != "" {
 		t.Errorf("nothing cached: %q", l)
 	}
 	putNewestFile(t, `{"tag":"v0.27.0","checked_at":"`+time.Now().UTC().Format(time.RFC3339)+`"}`)
-	if l := newerLine(); l != "A newer version is out: v0.27.0 (this is v0.25.0). Update with: komando update" {
+	if l := newerLine(tcl); l != "A newer version is out: v0.27.0 (this is v0.25.0). Update with: komando update" {
 		t.Errorf("newer cached: %q", l)
 	}
 	putNewestFile(t, `{"tag":"v0.25.0","checked_at":"2026-12-07T09:12:00Z"}`)
-	if l := newerLine(); l != "" {
+	if l := newerLine(tcl); l != "" {
 		t.Errorf("the same release: %q", l)
 	}
 	runningAs(t, "dev")
 	putNewestFile(t, `{"tag":"v0.27.0","checked_at":"2026-12-07T09:12:00Z"}`)
-	if l := newerLine(); l != "" {
+	if l := newerLine(tcl); l != "" {
 		t.Errorf("a build from source is not told to update: %q", l)
 	}
 }
@@ -140,8 +142,8 @@ func TestPersonScreenHasTheNewerLine(t *testing.T) {
 	setHome(t, t.TempDir())
 	runningAs(t, "v0.25.0")
 	putNewestFile(t, `{"tag":"v0.27.0","checked_at":"2026-12-07T09:12:00Z"}`)
-	lines := strings.Split(personHelpAt(0), "\n")
-	if len(lines) < 3 || !strings.HasPrefix(lines[0], "komando: one safe command line") || lines[2] != newerLine() {
+	lines := strings.Split(personHelpLine(0, newerLine(tcl)), "\n")
+	if len(lines) < 3 || !strings.HasPrefix(lines[0], "komando: one safe command line") || lines[2] != newerLine(tcl) {
 		t.Errorf("first lines %q", lines[:min(3, len(lines))])
 	}
 }
@@ -152,7 +154,7 @@ func TestUpdateKeepsTheNewest(t *testing.T) {
 	f := &fakeReleases{newest: "v0.7.0", tags: []string{"v0.7.0"}}
 	updateLab(t, "v0.6.0", f)
 	updateJSON(t, "--dry-run")
-	if c, ok := readNewest(); !ok || c.Tag != "v0.7.0" || time.Since(c.CheckedAt) > time.Minute {
+	if c, ok := readNewest(tcl); !ok || c.Tag != "v0.7.0" || time.Since(c.CheckedAt) > time.Minute {
 		t.Errorf("after update --dry-run the cache holds %+v, %v", c, ok)
 	}
 }
@@ -162,16 +164,15 @@ func TestUpdateKeepsTheNewest(t *testing.T) {
 func TestNewestCheck(t *testing.T) {
 	f := &fakeReleases{newest: "v0.7.0", tags: []string{"v0.7.0"}}
 	updateLab(t, "v0.6.0", f)
+	putNewestFile(t, `{}`) // the mirror of update_notice on, nothing kept yet
 	if _, e := invRun(t, "newest-check"); e != nil {
 		t.Fatal(e)
 	}
-	c, ok := readNewest()
+	c, ok := readNewest(tcl)
 	if !ok || c.Tag != "v0.7.0" || time.Since(c.CheckedAt) > time.Minute || time.Since(c.TriedAt) > time.Minute {
 		t.Fatalf("after the check the cache holds %+v, %v", c, ok)
 	}
-	if err := os.Remove(newestPath()); err != nil {
-		t.Fatal(err)
-	}
+	putNewestFile(t, `{}`) // the mirror of update_notice on, nothing kept yet
 	f.newest = "not-a-tag"
 	if _, e := invRun(t, "newest-check"); e != nil {
 		t.Errorf("a failed check is silent, got %v", e)
@@ -194,12 +195,12 @@ func TestNewestCheckDue(t *testing.T) {
 		{newestCache{TriedAt: now.Add(time.Hour)}, true}, // a clock set back: try, rather than never again
 		{newestCache{Off: true}, false},
 	} {
-		if got := newestCheckDue(c.cache, now); got != c.due {
+		if got := newestCheckDue(tcl, c.cache, now); got != c.due {
 			t.Errorf("%+v: due %v, want %v", c.cache, got, c.due)
 		}
 	}
 	t.Setenv("KOMANDO_UPDATE_NOTICE", "off")
-	if newestCheckDue(newestCache{}, now) {
+	if newestCheckDue(tcl, newestCache{}, now) {
 		t.Error("due with KOMANDO_UPDATE_NOTICE=off")
 	}
 }
@@ -238,4 +239,200 @@ func holdsSetting(d map[string]any, key, value string) bool {
 		}
 	}
 	return false
+}
+
+// spawns counts the hidden checks a test's commands start; nothing runs.
+func spawns(t *testing.T) *int {
+	t.Helper()
+	n := 0
+	saved := newestSpawn
+	newestSpawn = func(*call, string) error { n++; return nil }
+	t.Cleanup(func() { newestSpawn = saved })
+	return &n
+}
+
+// A missing or unreadable mirror means off: no line, no newest, no check,
+// until a command that opens the store writes the mirror from the setting.
+func TestNewestOffWithoutTheMirror(t *testing.T) {
+	setHome(t, t.TempDir())
+	runningAs(t, "v0.25.0")
+	n := spawns(t)
+	if _, ok := readNewest(tcl); ok {
+		t.Error("readNewest without a mirror")
+	}
+	if l := newerLine(tcl); l != "" {
+		t.Errorf("a line without a mirror: %q", l)
+	}
+	if startNewestCheck(tcl) || *n != 0 {
+		t.Error("a check started without a mirror")
+	}
+}
+
+// A command that opens the store writes a missing mirror from the setting
+// (off stays off, the default on is written as on); it never creates the
+// data folder.
+func TestStoreCommandWritesTheMirror(t *testing.T) {
+	invHome(t)
+	if _, e := invRun(t, "config", "set", "update_notice", "off"); e != nil {
+		t.Fatal(e)
+	}
+	if err := os.Remove(newestPath()); err != nil {
+		t.Fatal(err)
+	}
+	if _, e := invRun(t, "host", "ssh", "list"); e != nil {
+		t.Fatal(e)
+	}
+	if c, ok := readNewestFile(); !ok || !c.Off {
+		t.Errorf("after a store command the mirror holds %+v, %v; want off", c, ok)
+	}
+	missing := filepath.Join(t.TempDir(), "never")
+	t.Setenv("KOMANDO_HOME", missing)
+	if err := writeNewestFile(newestCache{}); err == nil {
+		t.Error("writeNewestFile wrote into a data folder that did not exist")
+	}
+	if _, err := os.Stat(missing); err == nil {
+		t.Error("the data folder was created")
+	}
+}
+
+// config set writes the mirror only after the store took the setting: its
+// setter, which also runs on a copy to check the value, writes nothing.
+func TestConfigSetMirrorsAfterTheCommit(t *testing.T) {
+	invHome(t)
+	putNewestFile(t, `{}`)
+	s, err := findSetting(tcl, "update_notice")
+	if err != nil {
+		t.Fatal(err)
+	}
+	st, err := loadState()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := s.set(tcl, st, "off"); err != nil {
+		t.Fatal(err)
+	}
+	if c, _ := readNewestFile(); c.Off {
+		t.Error("the setter wrote the mirror before the store commit")
+	}
+	if _, e := invRun(t, "config", "set", "update_notice", "off"); e != nil {
+		t.Fatal(e)
+	}
+	if c, _ := readNewestFile(); !c.Off {
+		t.Error("config set did not mirror off after the commit")
+	}
+}
+
+// The check starts for a person at most once a day; an AI agent, CI, the
+// off switch (setting or variable) and root never start it, and root writes
+// nothing.
+func TestNewestCheckStartsOnlyWhenAllowed(t *testing.T) {
+	setHome(t, t.TempDir())
+	n := spawns(t)
+	putNewestFile(t, `{}`)
+	if !startNewestCheck(tcl) || *n != 1 {
+		t.Fatalf("a person's first check of the day did not start (%d)", *n)
+	}
+	if startNewestCheck(tcl) || *n != 1 {
+		t.Errorf("a second check the same day started (%d)", *n)
+	}
+	for _, c := range []struct {
+		name string
+		set  func(t *testing.T)
+	}{
+		{"agent", func(t *testing.T) { asAgent(t, false, true) }},
+		{"CI", func(t *testing.T) { t.Setenv("CI", "true") }},
+		{"variable off", func(t *testing.T) { t.Setenv("KOMANDO_UPDATE_NOTICE", "off") }},
+		{"setting off", func(t *testing.T) { putNewestFile(t, `{"off":true}`) }},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			setHome(t, t.TempDir())
+			putNewestFile(t, `{}`)
+			c.set(t)
+			before := *n
+			if startNewestCheck(tcl) || *n != before {
+				t.Errorf("%s started the check", c.name)
+			}
+		})
+	}
+	t.Run("root", func(t *testing.T) {
+		setHome(t, t.TempDir())
+		putNewestFile(t, `{}`)
+		saved := asRoot
+		asRoot = func() bool { return true }
+		t.Cleanup(func() { asRoot = saved })
+		b, _ := os.ReadFile(newestPath())
+		before := *n
+		if startNewestCheck(tcl) || *n != before {
+			t.Error("root started the check")
+		}
+		keepNewest("v9.9.9", time.Now())
+		if after, _ := os.ReadFile(newestPath()); string(after) != string(b) {
+			t.Error("root wrote newest.json")
+		}
+	})
+}
+
+// A data folder komando cannot write to starts no check: without a try
+// time written, every command would start one.
+func TestNewestCheckReadOnlyHome(t *testing.T) {
+	unixOnly(t, "file modes")
+	home := t.TempDir()
+	setHome(t, home)
+	n := spawns(t)
+	putNewestFile(t, `{}`)
+	if err := os.Chmod(home, 0o500); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { os.Chmod(home, 0o700) })
+	if os.Getuid() == 0 {
+		t.Skip("root writes any folder")
+	}
+	if startNewestCheck(tcl) || startNewestCheck(tcl) || *n != 0 {
+		t.Errorf("a read-only data folder started %d checks", *n)
+	}
+}
+
+// The hidden check run by hand honours the off switch and the daily limit.
+func TestNewestCheckByHand(t *testing.T) {
+	f := &fakeReleases{newest: "v0.7.0", tags: []string{"v0.7.0"}}
+	updateLab(t, "v0.6.0", f)
+	putNewestFile(t, `{"off":true}`)
+	before := f.requests.Load()
+	if _, e := invRun(t, "newest-check"); e != nil || f.requests.Load() != before {
+		t.Errorf("off: %v, %d requests", e, f.requests.Load()-before)
+	}
+	putNewestFile(t, `{"tried_at":"`+time.Now().UTC().Format(time.RFC3339)+`"}`)
+	if _, e := invRun(t, "newest-check"); e != nil || f.requests.Load() != before {
+		t.Errorf("tried an hour ago or less: %v, %d requests", e, f.requests.Load()-before)
+	}
+}
+
+// version starts the check only for a person at a terminal, or for an app
+// that says so (KOMANDO_UPDATE_CHECK=1); a pipe, JSON for a script, cron
+// never start it, and komando alone in a pipe prints no line.
+func TestVersionStartsTheCheckOnlyWhenAsked(t *testing.T) {
+	invHome(t)
+	runningAs(t, "v0.25.0")
+	n := spawns(t)
+	putNewestFile(t, `{"tag":"v0.27.0","checked_at":"2026-12-07T09:12:00Z","tried_at":"2026-12-01T00:00:00Z"}`)
+	if _, e := invRun(t, "version"); e != nil || *n != 0 {
+		t.Errorf("version -o json for a script started %d checks (%v)", *n, e)
+	}
+	t.Setenv("KOMANDO_UPDATE_CHECK", "1")
+	if _, e := invRun(t, "version"); e != nil || *n != 1 {
+		t.Errorf("version for an app that asked started %d checks (%v)", *n, e)
+	}
+	root := newRoot(tcl)
+	t.Cleanup(endCommand)
+	root.SetArgs([]string{"-o", "text"})
+	var buf bytes.Buffer
+	saved := tcl.out.W
+	tcl.out.W = &buf
+	defer func() { tcl.out.W = saved }()
+	if err := root.Execute(); err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(buf.String(), "A newer version is out") {
+		t.Errorf("komando alone in a pipe printed the line:\n%s", buf.String())
+	}
 }
