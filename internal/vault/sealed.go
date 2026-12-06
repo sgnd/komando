@@ -11,6 +11,7 @@ import (
 	"os"
 	"slices"
 	"strconv"
+	"sync/atomic"
 	"time"
 
 	"github.com/sgnd/komando/internal/sealdb"
@@ -95,7 +96,15 @@ func loadSealedTx(tx *sealdb.Tx) (*file, error) {
 	return &file{Entries: entries}, nil
 }
 
+// loads counts this process's reads of the vault (loadSealed).
+var loads atomic.Int64
+
+// Loads is how many times this process has read the vault: a test keeps
+// one command's reads to the ones it needs.
+func Loads() int64 { return loads.Load() }
+
 func loadSealed() (*file, error) {
+	loads.Add(1)
 	d, err := store.DB(false)
 	if errors.Is(err, store.ErrNoStore) {
 		return &file{Entries: map[string]*entry{}}, nil

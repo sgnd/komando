@@ -7,6 +7,17 @@ its highlights; the sections below them give the details. Versions follow
 
 ## [Unreleased]
 
+## [0.24.1] - 2026-12-06
+
+### Highlights
+
+- **Commands answer faster when many credentials are saved.** Before printing a result, komando hides every value in its vault from the output, and it read the whole vault again for each value: with about a hundred credentials that added up to a second to every command, and more on a busy Mac. It now reads the vault once; the same values are hidden. The Mac app, which runs several commands to draw a screen, opens faster.
+- **Scripts and AI agents.** No command, flag, error code, exit code or JSON field changes, and the output contract stays 3. Update with `komando update` ([Update to v0.24.1](docs/features/install.md#update-to-v0241)).
+
+### Fixed
+
+- **A command that prints its result no longer reads the vault once for every saved credential.** Before printing, komando takes every value in the vault to hide it from the output; it read the whole vault again for each value, so a store with about a hundred credentials took about 0.3 seconds on an idle Mac, and seconds on a busy one, after the command's own work, on every command. It now reads the vault once. The same values are hidden in the same forms; nothing else changes (performance only, no change for scripts or agents).
+
 ## [0.24.0] - 2026-12-05
 
 ### Highlights
@@ -5992,7 +6003,8 @@ First release.
 - Safety: dangerous-command filter, protected servers, dry run, server identity check, audit log
 - Readable text in a terminal, JSON for AI agents
 
-[Unreleased]: https://github.com/sgnd/komando/compare/v0.24.0...HEAD
+[Unreleased]: https://github.com/sgnd/komando/compare/v0.24.1...HEAD
+[0.24.1]: https://github.com/sgnd/komando/compare/v0.24.0...v0.24.1
 [0.24.0]: https://github.com/sgnd/komando/compare/v0.23.1...v0.24.0
 [0.23.1]: https://github.com/sgnd/komando/compare/v0.23.0...v0.23.1
 [0.23.0]: https://github.com/sgnd/komando/compare/v0.22.0...v0.23.0
