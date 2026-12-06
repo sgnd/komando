@@ -401,7 +401,7 @@ func metadumpKey(line string, now int64) (KeyInfo, bool) {
 	if at, err := strconv.ParseInt(exp, 10, 64); err == nil {
 		switch {
 		case at == -1:
-			k.TTL = &at
+			k.Expires = "never"
 		case now >= 0:
 			ttl := max(at-now, 0)
 			k.TTL = &ttl
