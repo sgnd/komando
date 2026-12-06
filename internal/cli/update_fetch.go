@@ -55,6 +55,7 @@ func newestRelease(cl *call, ctx context.Context) (string, error) {
 		return "", out.Errf(out.ExitConnect, "CONN_UNREACHABLE", hint,
 			"cannot find the newest release (it points to %s)", loc.Redacted())
 	}
+	keepNewest(tag, time.Now()) // for the notice and version's newest (newest.go)
 	return tag, nil
 }
 

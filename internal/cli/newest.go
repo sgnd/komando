@@ -1,10 +1,15 @@
 package cli
 
 import (
+	"context"
 	"encoding/json"
 	"os"
+	"os/exec"
+	"path/filepath"
 	"strings"
 	"time"
+
+	"github.com/spf13/cobra"
 
 	"github.com/sgnd/komando/internal/store"
 	"github.com/sgnd/komando/internal/version"
@@ -114,4 +119,108 @@ func versionAnswer() versionData {
 		d.Newest = &versionNewest{Tag: c.Tag, Newer: newestIsNewer(c.Tag), CheckedAt: c.CheckedAt}
 	}
 	return d
+}
+
+// writeNewestFile writes c to newest.json by a rename, private to the
+// user. A failure is left unsaid: the notice is a hint.
+func writeNewestFile(c newestCache) error {
+	b, err := json.Marshal(c)
+	if err != nil {
+		return err
+	}
+	if err := os.MkdirAll(store.Home(), 0o700); err != nil {
+		return err
+	}
+	tmp, err := os.CreateTemp(store.Home(), ".newest-*.json")
+	if err != nil {
+		return err
+	}
+	defer os.Remove(tmp.Name()) // gone after the rename; left only by a failure
+	if _, err := tmp.Write(b); err != nil {
+		tmp.Close()
+		return err
+	}
+	if err := tmp.Close(); err != nil {
+		return err
+	}
+	return os.Rename(tmp.Name(), newestPath())
+}
+
+// keepNewest keeps tag, read now from the release site, when it is a
+// release tag; the off mark stays as it was.
+func keepNewest(tag string, now time.Time) {
+	if !isReleaseTag(tag) {
+		return
+	}
+	c, _ := readNewestFile()
+	c.Tag, c.CheckedAt, c.TriedAt = tag, now.UTC(), now.UTC()
+	_ = writeNewestFile(c)
+}
+
+// setNewestOff mirrors update_notice into newest.json.
+func setNewestOff(off bool) error {
+	c, _ := readNewestFile()
+	c.Off = off
+	return writeNewestFile(c)
+}
+
+// newestCheckDue says whether the daily check may run now: the notice is
+// on and the last try is a day old, missing, or in the future (a clock set
+// back).
+func newestCheckDue(c newestCache, now time.Time) bool {
+	if c.Off || os.Getenv("KOMANDO_UPDATE_NOTICE") == "off" {
+		return false
+	}
+	return c.TriedAt.IsZero() || now.Sub(c.TriedAt) >= 24*time.Hour || c.TriedAt.After(now)
+}
+
+// newestCheckTimeout bounds the hidden check's one request.
+const newestCheckTimeout = 5 * time.Second
+
+// newestCheckCmd is the hidden check of the newest release: one request,
+// the answer kept in newest.json, a failure kept only as the time of the
+// try. It prints nothing and never fails: it runs detached, for nobody.
+func newestCheckCmd() *cobra.Command {
+	return &cobra.Command{
+		Use:    "newest-check",
+		Hidden: true,
+		Args:   cobra.NoArgs,
+		RunE: inCall(func(cl *call, cmd *cobra.Command, _ []string) error {
+			c, _ := readNewestFile()
+			c.TriedAt = time.Now().UTC()
+			_ = writeNewestFile(c) // first: a check that hangs is not started again today
+			ctx, cancel := context.WithTimeout(cmd.Context(), newestCheckTimeout)
+			defer cancel()
+			_, _ = newestRelease(cl, ctx) // keeps the tag it finds (keepNewest)
+			return nil
+		}),
+	}
+}
+
+// newestCheckProgram is the program that runs the hidden check: this
+// komando. Tests replace it.
+var newestCheckProgram = os.Executable
+
+// startNewestCheck starts the daily check of the newest release in the
+// background when it is due, for a person or an app (never an AI agent or
+// CI). The command goes on at once: it never waits for the network.
+func startNewestCheck(cl *call) {
+	if cl.isAgent() || cl.getenv("CI") != "" {
+		return
+	}
+	c, _ := readNewestFile()
+	if !newestCheckDue(c, time.Now()) {
+		return
+	}
+	self, err := newestCheckProgram()
+	if err != nil {
+		return
+	}
+	p := exec.Command(self, "newest-check")
+	p.Dir = filepath.Dir(self)
+	p.Env = cl.environ()
+	p.SysProcAttr = detachAttr() // it outlives this command and its terminal
+	if p.Start() == nil {
+		_ = p.Process.Release()
+	}
 }

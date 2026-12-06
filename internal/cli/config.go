@@ -211,6 +211,17 @@ var settings = []setting{
 			st.Settings.PromptStyle = v
 			return nil
 		}},
+	{"update_notice", "on | off", "a line under the first line of `komando` when a newer release is out, and data.newest in `komando version`; off also stops the daily check of the newest release",
+		func(s *store.Settings) string { return cmp.Or(s.UpdateNotice, "on") },
+		func(cl *call, st *store.State, v string) error {
+			// a notice, not a safety setting: no yes needed
+			v = strings.ToLower(v)
+			if v != "on" && v != "off" {
+				return out.Errf(out.ExitUsage, "USAGE", "use on (the default) or off", "update_notice %q is not on or off", v)
+			}
+			st.Settings.UpdateNotice = v
+			return setNewestOff(v == "off") // read without the store (newest.go)
+		}},
 	{"vpn_idle", "duration, 0 = never", "a VPN kept up with `vpn KIND start` is closed after this long unused",
 		func(s *store.Settings) string { return s.VpnIdle },
 		func(cl *call, st *store.State, v string) (err error) {

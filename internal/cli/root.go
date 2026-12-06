@@ -610,7 +610,7 @@ func addCommands(cl *call, root *cobra.Command) {
 	add(vpnCmd(), loginCmd(cl), logoutCmd(cl), loginHolderCmd(), tunnelCmd())
 	add(statusCmd(), auditCmd(), testCmd(), doctorCmd())
 	add(listCmd(), groupCmd(), importCmd(), exportCmd())
-	add(policyCmd(), guideCmd(), agentCmd(), schemaCmd(root), updateCmd(), versionCmd(), sshGateCmd())
+	add(policyCmd(), guideCmd(), agentCmd(), schemaCmd(root), updateCmd(), versionCmd(), newestCheckCmd(), sshGateCmd())
 	addNounAliases(root)
 }
 
@@ -677,6 +677,7 @@ func printFirstSteps(cmd *cobra.Command, args []string) error {
 		return out.Usage("komando needs a command").WithHint("read `komando guide` first (the playbook for agents); `komando --help` lists the command groups")
 	}
 	if promptable(cl, outputFlag(cl)) { // a person at a terminal: what komando does, by group
+		startNewestCheck(cl) // in the background, at most once a day (newest.go)
 		_, err := fmt.Fprint(cmd.OutOrStdout(), personHelpAt(out.WidthOf(cmd.OutOrStdout())))
 		return err
 	}
@@ -746,22 +747,6 @@ More:
   komando guide                    the playbook for AI agents
   komando doctor                   check your setup
 `
-
-func versionCmd() *cobra.Command {
-	return &cobra.Command{
-		Use:   "version",
-		Short: "Print the komando version and its home folder",
-		Args:  cobra.NoArgs,
-		RunE: inCall(func(cl *call, cmd *cobra.Command, _ []string) error {
-			if cl.out.Format == "json" {
-				cl.out.Print("version", versionAnswer(), nil) // data.newest for an app (newest.go)
-				return nil
-			}
-			cl.out.Print("version", map[string]string{"version": version.Version, "home": store.Home()}, nil)
-			return nil
-		}),
-	}
-}
 
 // outputFormat resolves auto|json|text for cl. "auto" (or empty) means
 // text when the call's stdout is a terminal (a person reads it) and JSON

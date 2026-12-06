@@ -147,7 +147,7 @@ does not see a VPN or tunnel process that ended on its own.`,
 // both of which open the store.
 func opensNoStore(cmd *cobra.Command) bool {
 	switch commandName(cmd) {
-	case "version":
+	case "version", "newest-check":
 		return true
 	case "status":
 	default:

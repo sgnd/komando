@@ -11,9 +11,9 @@ import (
 	"github.com/sgnd/komando/internal/version"
 )
 
-// writeNewestFile writes newest.json by hand, as a release check or a
+// putNewestFile writes newest.json by hand, as a release check or a
 // person editing it would leave it.
-func writeNewestFile(t *testing.T, body string) {
+func putNewestFile(t *testing.T, body string) {
 	t.Helper()
 	if err := os.MkdirAll(store.Home(), 0o700); err != nil {
 		t.Fatal(err)
@@ -35,18 +35,18 @@ func runningAs(t *testing.T, v string) {
 func TestNewestCacheTakesOnlyATag(t *testing.T) {
 	setHome(t, t.TempDir())
 	for _, tag := range []string{"v0.27.0", "v1.0.0-rc.1"} {
-		writeNewestFile(t, `{"tag":"`+tag+`","checked_at":"2026-12-07T09:12:00Z"}`)
+		putNewestFile(t, `{"tag":"`+tag+`","checked_at":"2026-12-07T09:12:00Z"}`)
 		if c, ok := readNewest(); !ok || c.Tag != tag {
 			t.Errorf("%s: read %+v, %v", tag, c, ok)
 		}
 	}
 	for _, tag := range []string{"v0.27.0\\u001b[31m", "v0.27.0\\nrun this", "hello", "", "0.27.0", "v0.27.0 ", "v0.27"} {
-		writeNewestFile(t, `{"tag":"`+tag+`","checked_at":"2026-12-07T09:12:00Z"}`)
+		putNewestFile(t, `{"tag":"`+tag+`","checked_at":"2026-12-07T09:12:00Z"}`)
 		if c, ok := readNewest(); ok {
 			t.Errorf("%q: taken as %+v", tag, c)
 		}
 	}
-	writeNewestFile(t, "not json")
+	putNewestFile(t, "not json")
 	if _, ok := readNewest(); ok {
 		t.Error("a file that is not JSON was taken")
 	}
@@ -70,23 +70,23 @@ func TestVersionGivesNewest(t *testing.T) {
 	if n := newest(); n != nil {
 		t.Errorf("nothing cached, newest %v", n)
 	}
-	writeNewestFile(t, `{"tag":"v0.27.0","checked_at":"2026-12-07T09:12:00Z"}`)
+	putNewestFile(t, `{"tag":"v0.27.0","checked_at":"2026-12-07T09:12:00Z"}`)
 	if n := newest(); n["tag"] != "v0.27.0" || n["newer"] != true || n["checked_at"] != "2026-12-07T09:12:00Z" {
 		t.Errorf("a newer release cached: %v", n)
 	}
-	writeNewestFile(t, `{"tag":"v0.24.0","checked_at":"2026-12-07T09:12:00Z"}`)
+	putNewestFile(t, `{"tag":"v0.24.0","checked_at":"2026-12-07T09:12:00Z"}`)
 	if n := newest(); n["tag"] != "v0.24.0" || n["newer"] != false {
 		t.Errorf("an older release cached: %v", n)
 	}
-	writeNewestFile(t, `{"tag":"v0.26.0-rc.1","checked_at":"2026-12-07T09:12:00Z"}`)
+	putNewestFile(t, `{"tag":"v0.26.0-rc.1","checked_at":"2026-12-07T09:12:00Z"}`)
 	if n := newest(); n["newer"] != false {
 		t.Errorf("a pre-release is newer only for a pre-release: %v", n)
 	}
-	writeNewestFile(t, `{"tag":"v0.27.0","checked_at":"2026-12-07T09:12:00Z","off":true}`)
+	putNewestFile(t, `{"tag":"v0.27.0","checked_at":"2026-12-07T09:12:00Z","off":true}`)
 	if n := newest(); n != nil {
 		t.Errorf("notice off in the file, newest %v", n)
 	}
-	writeNewestFile(t, `{"tag":"v0.27.0","checked_at":"2026-12-07T09:12:00Z"}`)
+	putNewestFile(t, `{"tag":"v0.27.0","checked_at":"2026-12-07T09:12:00Z"}`)
 	t.Setenv("KOMANDO_UPDATE_NOTICE", "off")
 	if n := newest(); n != nil {
 		t.Errorf("KOMANDO_UPDATE_NOTICE=off, newest %v", n)
@@ -120,16 +120,16 @@ func TestNewerLine(t *testing.T) {
 	if l := newerLine(); l != "" {
 		t.Errorf("nothing cached: %q", l)
 	}
-	writeNewestFile(t, `{"tag":"v0.27.0","checked_at":"`+time.Now().UTC().Format(time.RFC3339)+`"}`)
+	putNewestFile(t, `{"tag":"v0.27.0","checked_at":"`+time.Now().UTC().Format(time.RFC3339)+`"}`)
 	if l := newerLine(); l != "A newer komando is out: v0.27.0 (this is v0.25.0). Update with: komando update" {
 		t.Errorf("newer cached: %q", l)
 	}
-	writeNewestFile(t, `{"tag":"v0.25.0","checked_at":"2026-12-07T09:12:00Z"}`)
+	putNewestFile(t, `{"tag":"v0.25.0","checked_at":"2026-12-07T09:12:00Z"}`)
 	if l := newerLine(); l != "" {
 		t.Errorf("the same release: %q", l)
 	}
 	runningAs(t, "dev")
-	writeNewestFile(t, `{"tag":"v0.27.0","checked_at":"2026-12-07T09:12:00Z"}`)
+	putNewestFile(t, `{"tag":"v0.27.0","checked_at":"2026-12-07T09:12:00Z"}`)
 	if l := newerLine(); l != "" {
 		t.Errorf("a build from source is not told to update: %q", l)
 	}
@@ -139,7 +139,7 @@ func TestNewerLine(t *testing.T) {
 func TestPersonScreenHasTheNewerLine(t *testing.T) {
 	setHome(t, t.TempDir())
 	runningAs(t, "v0.25.0")
-	writeNewestFile(t, `{"tag":"v0.27.0","checked_at":"2026-12-07T09:12:00Z"}`)
+	putNewestFile(t, `{"tag":"v0.27.0","checked_at":"2026-12-07T09:12:00Z"}`)
 	lines := strings.Split(personHelpAt(0), "\n")
 	if len(lines) < 3 || !strings.HasPrefix(lines[0], "komando: one safe command line") || lines[2] != newerLine() {
 		t.Errorf("first lines %q", lines[:min(3, len(lines))])
