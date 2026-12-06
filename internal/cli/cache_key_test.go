@@ -10,6 +10,9 @@ import (
 	"strings"
 	"sync"
 	"testing"
+
+	"github.com/sgnd/komando/internal/store"
+	"github.com/sgnd/komando/internal/vault"
 )
 
 // redisKeys is a Redis stand-in for `cache redis key list` and `key read`:
@@ -293,6 +296,42 @@ func TestCacheKeyReadLimits(t *testing.T) {
 		_, e := invRun(t, append([]string{"cache", "redis", "key", "read", "c", "s"}, args...)...)
 		if e == nil || e.Code != "USAGE" {
 			t.Errorf("%v: %v, want USAGE", args, e)
+		}
+	}
+}
+
+// key read of a key that is not there says so: CACHE_KEY_NOT_FOUND, exit 3.
+func TestCacheKeyReadNotFound(t *testing.T) {
+	redisKeysConn(t, map[string]redisVal{"s": {typ: "string", pttl: -1, str: "hello"}})
+	if _, e := invRun(t, "cache", "redis", "key", "read", "c", "missing"); e == nil || e.Code != "CACHE_KEY_NOT_FOUND" || e.Exit != 3 {
+		t.Errorf("a missing key: %v", e)
+	}
+}
+
+// key list and key read hide a vault value, in a key's name and in a value,
+// as raw does.
+func TestCacheKeysHideVaultValues(t *testing.T) {
+	const secret = "made-up-vault-value-77"
+	redisKeysConn(t, map[string]redisVal{
+		"user:" + secret: {typ: "string", pttl: -1, str: "x"},
+		"s":              {typ: "string", pttl: -1, str: "token=" + secret},
+	})
+	if err := vault.Set(store.Save(), "app-pass", secret); err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range []struct {
+		args []string
+		rest string // what stays around the hidden value: the command really answered
+	}{
+		{[]string{"cache", "redis", "key", "list", "c", "--details"}, "user:"},
+		{[]string{"cache", "redis", "key", "read", "c", "s"}, "token="},
+	} {
+		d, e := invRun(t, c.args...)
+		if e != nil {
+			t.Fatal(e)
+		}
+		if got := fmt.Sprint(d); strings.Contains(got, secret) || !strings.Contains(got, c.rest) {
+			t.Errorf("%v: %v", c.args, d)
 		}
 	}
 }

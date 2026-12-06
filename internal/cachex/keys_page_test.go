@@ -3,6 +3,7 @@ package cachex
 import (
 	"bufio"
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"net"
@@ -13,6 +14,8 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/redis/go-redis/v9"
 )
 
 // keyspace is a Redis stand-in for paging: SCAN walks the keys in name
@@ -27,7 +30,8 @@ type keyspace struct {
 	trips    int
 	keysCmd  int
 	reads    int
-	slow     time.Duration // each SCAN waits this long
+	slow     time.Duration   // each SCAN waits this long
+	gone     map[string]bool // listed by SCAN, then deleted: TYPE says none
 }
 
 type spaceKey struct {
@@ -92,6 +96,7 @@ func (k *keyspace) serve(c net.Conn) {
 			key = args[2] // MEMORY USAGE key [SAMPLES n]
 		}
 		sk, ok := k.keys[key]
+		ok = ok && !k.gone[key]
 		switch cmd {
 		case "HELLO":
 			io.WriteString(c, "-ERR unknown command 'HELLO'\r\n")
@@ -355,6 +360,56 @@ func TestKeyPageTimeBoxWithDetails(t *testing.T) {
 		if it.Type != nil {
 			t.Errorf("%s has details after the time box ran out", it.Key)
 			break
+		}
+	}
+}
+
+// A key deleted between the scan and the details has the type none and no
+// time to live, memory or length; the page goes on.
+func TestKeyPageDeletedKey(t *testing.T) {
+	k := newKeyspace(t, map[string]spaceKey{
+		"a": {typ: "string", pttl: -1, memory: 50, length: 3},
+		"b": {typ: "hash", pttl: 9000, memory: 80, length: 2},
+	})
+	k.gone = map[string]bool{"a": true}
+	c := redis.NewClient(&redis.Options{Addr: k.ln.Addr().String()})
+	defer c.Close()
+	p, err := KeyPage(context.Background(), c, "*", 100, "", true)
+	if err != nil || len(p.Items) != 2 {
+		t.Fatalf("page %+v, %v", p, err)
+	}
+	a, b := p.Items[0], p.Items[1]
+	if a.Type == nil || *a.Type != "none" || a.TTL != nil || a.Expires != "" || a.MemoryBytes != nil || a.Length != nil {
+		t.Errorf("deleted key: %s", keyLine(a))
+	}
+	if b.Type == nil || *b.Type != "hash" || b.TTL == nil || *b.TTL != 9 {
+		t.Errorf("the key after it: %s", keyLine(b))
+	}
+}
+
+// A Cluster cursor names the master by its place and a tag of its address:
+// it goes on where it stopped; a master whose address changed starts again
+// at 0 with a warning; anything else is a bad cursor.
+func TestClusterCursor(t *testing.T) {
+	ms := []*redis.Client{redis.NewClient(&redis.Options{Addr: "10.0.0.1:6379"}), redis.NewClient(&redis.Options{Addr: "10.0.0.2:6379"})}
+	for _, m := range ms {
+		defer m.Close()
+	}
+	if n, cur, warn, err := clusterCursor("", ms); n != 0 || cur != 0 || warn != "" || err != nil {
+		t.Errorf("no cursor: %d %d %q %v", n, cur, warn, err)
+	}
+	tok := clusterToken(1, ms[1], 4821)
+	if n, cur, warn, err := clusterCursor(tok, ms); n != 1 || cur != 4821 || warn != "" || err != nil {
+		t.Errorf("%s: %d %d %q %v", tok, n, cur, warn, err)
+	}
+	moved := []*redis.Client{ms[0], redis.NewClient(&redis.Options{Addr: "10.0.0.9:6379"})}
+	defer moved[1].Close()
+	if n, cur, warn, err := clusterCursor(tok, moved); n != 1 || cur != 0 || !strings.Contains(warn, "masters changed") || err != nil {
+		t.Errorf("a changed master: %d %d %q %v", n, cur, warn, err)
+	}
+	for _, bad := range []string{"4821", "1:4821", "x.abcd:1", "2." + addrTag(ms[0]) + ":1", "-1." + addrTag(ms[0]) + ":1", "0." + addrTag(ms[0]) + ":x"} {
+		if _, _, _, err := clusterCursor(bad, ms); !errors.Is(err, ErrCursor) {
+			t.Errorf("%q: %v, want a bad cursor", bad, err)
 		}
 	}
 }
