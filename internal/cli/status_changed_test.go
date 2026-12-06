@@ -112,6 +112,35 @@ func TestStatusChangedMovesOnlyOnAChange(t *testing.T) {
 	}
 }
 
+// The reads an app makes at launch, on activation and on its timer change
+// nothing, so they leave the stamp as it was: an app that read again on
+// every new stamp would otherwise read in a loop on its own reads.
+func TestStatusChangedStaysOverReads(t *testing.T) {
+	statusChangedHome(t)
+	mustRun(t, "snippet", "create", "deploy", "systemctl restart app")
+	stamp := func() string {
+		t.Helper()
+		store.Close() // as when a command's process ends
+		s, err := store.ChangeStamp(version.Version)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return s
+	}
+	before := stamp()
+	for _, read := range [][]string{
+		{"version"}, {"list"}, {"status"}, {"status", "--changed"}, {"doctor"}, {"audit", "list", "--limit", "8"},
+		{"snippet", "list"}, {"export", "kind:host"}, {"credential", "list"}, {"schema"}, {"vpn", "socks", "status"},
+		{"host", "ssh", "list"}, {"group", "list"}, {"policy", "list"}, {"credential", "key", "list"},
+	} {
+		invRun(t, read...) // a read that fails changes nothing either
+		if after := stamp(); after != before {
+			t.Errorf("komando %s moved the stamp", strings.Join(read, " "))
+			before = after
+		}
+	}
+}
+
 // In text it prints the stamp alone, for a script.
 func TestStatusChangedText(t *testing.T) {
 	statusChangedHome(t)

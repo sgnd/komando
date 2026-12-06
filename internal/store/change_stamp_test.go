@@ -42,10 +42,12 @@ func TestChangeStampOfAFreshHome(t *testing.T) {
 	}
 }
 
-// Reading changes nothing, so the stamp stays the same.
+// Opening the store and reading it change nothing, so the stamp stays the
+// same: each command opens the store anew.
 func TestChangeStampSameWithoutChange(t *testing.T) {
 	stampHome(t)
 	update(t, func(s *State) { s.Hosts["web"] = &Host{Name: "web"} })
+	Close()
 	before := stampOf(t, "1.0.0")
 	if _, err := Load(); err != nil {
 		t.Fatal(err)
