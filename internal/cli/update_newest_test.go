@@ -153,6 +153,7 @@ func TestPersonScreenHasTheNewerLine(t *testing.T) {
 func TestUpdateKeepsTheNewest(t *testing.T) {
 	f := &fakeReleases{newest: "v0.7.0", tags: []string{"v0.7.0"}}
 	updateLab(t, "v0.6.0", f)
+	putNewestFile(t, `{}`) // the mirror of update_notice on: without it the notice is off
 	updateJSON(t, "--dry-run")
 	if c, ok := readNewest(tcl); !ok || c.Tag != "v0.7.0" || time.Since(c.CheckedAt) > time.Minute {
 		t.Errorf("after update --dry-run the cache holds %+v, %v", c, ok)
@@ -245,9 +246,10 @@ func holdsSetting(d map[string]any, key, value string) bool {
 func spawns(t *testing.T) *int {
 	t.Helper()
 	n := 0
-	saved := newestSpawn
+	saved, savedProgram := newestSpawn, newestCheckProgram
 	newestSpawn = func(*call, string) error { n++; return nil }
-	t.Cleanup(func() { newestSpawn = saved })
+	newestCheckProgram = func() (string, error) { return "komando", nil } // cli_test.go starts none by default
+	t.Cleanup(func() { newestSpawn, newestCheckProgram = saved, savedProgram })
 	return &n
 }
 
