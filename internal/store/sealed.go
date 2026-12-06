@@ -193,18 +193,26 @@ func seen(s *State) {
 
 // SettingsLocked runs fn with the settings the store holds now, while the
 // lock every write step takes first is held: no write step commits between
-// the read and the end of fn. Without a store it does nothing.
+// the read and the end of fn. It never waits and never asks: when another
+// process holds that lock, or this process no longer holds the store open
+// (a long command outlived the handle), it does nothing, so it needs no
+// key, no passphrase and no keychain.
 func SettingsLocked(fn func(Settings) error) error {
-	unlock, err := Lock(runtimeLock)
-	if err != nil {
+	unlock, ok, err := tryLock(runtimeLock)
+	if err != nil || !ok {
 		return err
 	}
 	defer unlock()
-	if _, err := DB(false); errors.Is(err, ErrNoStore) {
+	db, ok := openNow()
+	if !ok {
 		return nil
 	}
-	s, err := Load()
-	if err != nil {
+	var s *State
+	if err := db.View(context.Background(), func(tx *sealdb.Tx) error {
+		var err error
+		s, err = loadSealed(tx)
+		return err
+	}); err != nil {
 		return err
 	}
 	return fn(s.Settings)

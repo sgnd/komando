@@ -2,6 +2,7 @@ package cli
 
 import (
 	"bytes"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -644,4 +645,55 @@ func TestRepairNeverWritesAnOldRead(t *testing.T) {
 	lastSeenNotice.Store(&seenNotice{home: store.Home(), value: "on"}) // what the long command read before
 	syncNotice(tcl)
 	noticeIs(t, "off", "the long command's repair at its end")
+}
+
+// The repair at the end of a command never opens the store: no passphrase
+// question and no keychain wait. When this process no longer holds the
+// store open (a long command outlived the handle), it skips; the next
+// command that reads the store repairs the copy.
+func TestRepairNeverOpensTheStore(t *testing.T) {
+	invHome(t)
+	if _, e := invRun(t, "config", "set", "update_notice", "off"); e != nil {
+		t.Fatal(e)
+	}
+	putNotice(t, "on")
+	store.Close() // the handle is gone, as for a command that outlived it
+	saved := store.KeySource
+	store.KeySource = func(map[string]string, bool) ([]byte, map[string]string, error) {
+		t.Error("the repair asked for the store's key")
+		return nil, nil, errors.New("no key in this test")
+	}
+	t.Cleanup(func() { store.KeySource = saved })
+	before := store.OpenTries()
+	lastSeenNotice.Store(&seenNotice{home: store.Home(), value: "off"})
+	syncNotice(tcl)
+	if n := store.OpenTries() - before; n != 0 {
+		t.Errorf("the repair opened the store %d times", n)
+	}
+	noticeIs(t, "on", "a repair without an open store skips")
+}
+
+// The repair never waits for another command's write step: while the lock
+// every write step takes first is held, it skips at once.
+func TestRepairNeverWaits(t *testing.T) {
+	invHome(t)
+	if _, e := invRun(t, "config", "set", "update_notice", "off"); e != nil {
+		t.Fatal(e)
+	}
+	putNotice(t, "on")
+	unlock, err := store.Lock(".runtime.lock") // the lock a write step takes first (store/runtime.go)
+	if err != nil {
+		t.Fatal(err)
+	}
+	lastSeenNotice.Store(&seenNotice{home: store.Home(), value: "off"})
+	done := make(chan struct{})
+	go func() { syncNotice(tcl); close(done) }()
+	select {
+	case <-done:
+	case <-time.After(5 * time.Second):
+		t.Error("the repair waited for another command's write step")
+	}
+	unlock()
+	<-done
+	noticeIs(t, "on", "a repair beside a write step skips")
 }

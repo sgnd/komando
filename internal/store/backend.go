@@ -230,6 +230,29 @@ func forgetOldCopy() {
 // copy is handed out only to a caller that may look at one (oldOK); any
 // other caller gets the store opened and checked again, and
 // STORE_OLD_COPY.
+// usable says whether o may still be used for the store file fi: the same
+// file, not past its time, of the format asked for.
+func (o openStore) usable(fi os.FileInfo, statErr error, format2 bool) bool {
+	return statErr == nil && os.SameFile(fi, o.fi) && (o.until.IsZero() || time.Now().Before(o.until)) && o.format2 == format2
+}
+
+// openNow is the store this process holds open for this folder and may
+// still use, or false. It never opens one, so it asks for no key: no
+// passphrase question and no keychain wait.
+func openNow() (*sealdb.DB, bool) {
+	dbMu.Lock()
+	defer dbMu.Unlock()
+	o, ok := dbOpen[Home()]
+	if !ok {
+		return nil, false
+	}
+	fi, err := os.Stat(DBPath())
+	if !o.usable(fi, err, false) {
+		return nil, false
+	}
+	return o.db, true
+}
+
 func cachedDB(create, oldOK, format2 bool) (openStore, error) {
 	dbMu.Lock()
 	defer dbMu.Unlock()
@@ -239,9 +262,7 @@ func cachedDB(create, oldOK, format2 bool) (openStore, error) {
 	// a store removed or replaced (a restore from backup) since it was
 	// opened is opened again, never written through the old handle
 	fi, statErr := os.Stat(path)
-	usable := func(o openStore) bool {
-		return statErr == nil && os.SameFile(fi, o.fi) && (o.until.IsZero() || time.Now().Before(o.until)) && o.format2 == format2
-	}
+	usable := func(o openStore) bool { return o.usable(fi, statErr, format2) }
 	if o, ok := dbOpen[home]; ok {
 		if usable(o) {
 			return o, nil
