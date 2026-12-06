@@ -413,3 +413,86 @@ func TestClusterCursor(t *testing.T) {
 		}
 	}
 }
+
+// clusterOf is a Cluster client whose masters are the keyspaces given:
+// go-redis takes the slots from ClusterSlots, so the fakes need no
+// CLUSTER command.
+func clusterOf(t *testing.T, ks ...*keyspace) *redis.ClusterClient {
+	t.Helper()
+	var slots []redis.ClusterSlot
+	step := 16384 / len(ks)
+	for i, k := range ks {
+		end := (i+1)*step - 1
+		if i == len(ks)-1 {
+			end = 16383
+		}
+		slots = append(slots, redis.ClusterSlot{Start: i * step, End: end, Nodes: []redis.ClusterNode{{Addr: k.ln.Addr().String()}}})
+	}
+	cc := redis.NewClusterClient(&redis.ClusterOptions{
+		ClusterSlots: func(context.Context) ([]redis.ClusterSlot, error) { return slots, nil },
+	})
+	t.Cleanup(func() { cc.Close() })
+	return cc
+}
+
+func masterOf(t *testing.T, prefix string, n int) *keyspace {
+	t.Helper()
+	keys := map[string]spaceKey{}
+	for i := range n {
+		keys[fmt.Sprintf("%s:%03d", prefix, i)] = spaceKey{typ: "string", pttl: -1, memory: 50, length: 3}
+	}
+	return newKeyspace(t, keys)
+}
+
+// In a Cluster, pages walk one master after another and list every key of
+// every master once, with details; the last page has no cursor. When the
+// masters changed between pages, the page scans that master again from its
+// start and says so.
+func TestClusterPageWalksEveryMaster(t *testing.T) {
+	a, b := masterOf(t, "a", 150), masterOf(t, "b", 120)
+	cc := clusterOf(t, a, b)
+	seen := map[string]int{}
+	cursor, pages := "", 0
+	for {
+		p, err := KeyPage(context.Background(), cc, "*", 100, cursor, true)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, k := range p.Items {
+			seen[k.Key]++
+			if k.Type == nil || *k.Type != "string" || k.Expires != "never" {
+				t.Errorf("details of %s: %s", k.Key, keyLine(k))
+			}
+		}
+		if p.Warning != "" {
+			t.Errorf("page %d warns: %s", pages, p.Warning)
+		}
+		pages++
+		if p.Next == "" || pages > 10 {
+			break
+		}
+		cursor = p.Next
+	}
+	if len(seen) != 270 || pages > 4 {
+		t.Errorf("%d keys in %d pages; want 270 in at most 4", len(seen), pages)
+	}
+	for k, n := range seen {
+		if n != 1 {
+			t.Errorf("%s listed %d times", k, n)
+		}
+	}
+	// a page that stopped inside the first master, then that master is gone
+	first, err := KeyPage(context.Background(), cc, "*", 10, "", false)
+	if err != nil || !strings.HasPrefix(first.Next, "0.") {
+		t.Fatalf("first page: %+v, %v", first, err)
+	}
+	ms, _ := masters(context.Background(), cc)
+	rest := a
+	if strings.HasSuffix(a.ln.Addr().String(), ms[0].Options().Addr) { // go-redis keeps a loopback master as ":port"
+		rest = b
+	}
+	p, err := KeyPage(context.Background(), clusterOf(t, rest), "*", 1000, first.Next, false)
+	if err != nil || !strings.Contains(p.Warning, "masters changed") || len(p.Items) != len(rest.keys) {
+		t.Errorf("after the masters changed: %d keys, warning %q, %v", len(p.Items), p.Warning, err)
+	}
+}
