@@ -86,6 +86,9 @@ func (k *keyspace) serve(c net.Conn) {
 		if len(args) > 1 {
 			key = args[1]
 		}
+		if cmd == "MEMORY" && len(args) > 2 {
+			key = args[2] // MEMORY USAGE key [SAMPLES n]
+		}
 		sk, ok := k.keys[key]
 		switch cmd {
 		case "HELLO":
@@ -249,6 +252,9 @@ func TestKeyPageDetails(t *testing.T) {
 	})
 	s := openSpace(t, k)
 	k.resetTrips()
+	pageOf(t, s, "*", 100, "", false)
+	plain, _, _ := k.counts()
+	k.resetTrips()
 	p := pageOf(t, s, "*", 100, "", true)
 	want := map[string]string{"a": "string never - 56 5", "b": "hash - 90 120 3", "c": "zset - 2 200 7"}
 	for _, it := range p.Items {
@@ -260,8 +266,8 @@ func TestKeyPageDetails(t *testing.T) {
 	if len(p.Items) != 3 || p.Next != "" {
 		t.Errorf("items %d, next %q", len(p.Items), p.Next)
 	}
-	if trips, _, reads := k.counts(); trips > 3 || reads != 0 {
-		t.Errorf("%d round trips (want at most 3: the scan and two pipelines), %d value reads", trips, reads)
+	if trips, _, reads := k.counts(); trips != plain+2 || reads != 0 {
+		t.Errorf("%d round trips with details, %d without: want two more (two pipelines for the page); %d value reads", trips, plain, reads)
 	}
 }
 
