@@ -7,6 +7,10 @@ its highlights; the sections below them give the details. Versions follow
 
 ## [Unreleased]
 
+### Fixed
+
+- **A command that prints its result no longer reads the vault once for every saved credential.** Before printing, komando takes every value in the vault to hide it from the output; it read the whole vault again for each value, so a store with 121 credentials took about 0.3 seconds on an idle Mac, and seconds on a busy one, after the command's own work, on every command. It now reads the vault once. The same values are hidden in the same forms; nothing else changes (performance only, no change for scripts or agents).
+
 ## [0.24.0] - 2026-12-05
 
 ### Highlights
