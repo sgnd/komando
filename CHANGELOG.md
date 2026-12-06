@@ -7,6 +7,10 @@ its highlights; the sections below them give the details. Versions follow
 
 ## [Unreleased]
 
+### Added
+
+- **`komando status --changed`: read again only after a change.** It prints a stamp (`data.stamp` in JSON, the stamp alone in text) that moves when komando's records or what runs may have changed: a write, a VPN, tunnel or login that starts or ends through komando, a restore, a store move, an update of komando. It is worked out from the files alone and never opens the store, so it asks for no key or passphrase and costs about one start of komando. An app or a script keeps the last stamp and reads the rest again only when it is new. It is a hint for redrawing, not a check: read again on a slow timer too, and use `komando status` to see whether a VPN or tunnel still runs ([Read again only after a change](docs/features/commands.md#read-again-only-after-a-change)). A new flag and a new field; the output contract stays 3.
+
 ## [0.24.1] - 2026-12-06
 
 ### Highlights
