@@ -308,7 +308,7 @@ v0.18.0.
 
 ### What the guard does not stop yet
 
-As of v0.24.1 these are not stopped, and each stays on that list until a
+As of v0.25.0 these are not stopped, and each stays on that list until a
 release says it is closed:
 
 - Program text an agent gives to an interpreter on the command line
