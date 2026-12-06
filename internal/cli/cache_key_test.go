@@ -1,0 +1,286 @@
+package cli
+
+import (
+	"bufio"
+	"fmt"
+	"io"
+	"net"
+	"sort"
+	"strconv"
+	"strings"
+	"sync"
+	"testing"
+)
+
+// redisKeys is a Redis stand-in for `cache redis key list` and `key read`:
+// SCAN by cursor and COUNT over the keys in name order, TYPE, PTTL,
+// MEMORY USAGE, the length commands, and the reads of a value by type. It
+// counts KEYS (never to be sent).
+type redisKeys struct {
+	addr string
+	mu   sync.Mutex
+	keys int // KEYS commands seen
+	vals map[string]redisVal
+}
+
+type redisVal struct {
+	typ   string
+	pttl  int64
+	str   string
+	hash  [][2]string
+	items []string
+}
+
+func startRedisKeys(t *testing.T, vals map[string]redisVal) *redisKeys {
+	t.Helper()
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { ln.Close() })
+	s := &redisKeys{addr: ln.Addr().String(), vals: vals}
+	go func() {
+		for {
+			c, err := ln.Accept()
+			if err != nil {
+				return
+			}
+			go s.serve(c)
+		}
+	}()
+	return s
+}
+
+func respBulk(s string) string { return fmt.Sprintf("$%d\r\n%s\r\n", len(s), s) }
+
+func (s *redisKeys) serve(c net.Conn) {
+	defer c.Close()
+	r := bufio.NewReader(c)
+	for {
+		line, err := r.ReadString('\n')
+		if err != nil {
+			return
+		}
+		n, err := strconv.Atoi(strings.TrimSpace(strings.TrimPrefix(line, "*")))
+		if err != nil {
+			continue
+		}
+		args := make([]string, n)
+		for i := range args {
+			l, _ := r.ReadString('\n')
+			size, _ := strconv.Atoi(strings.TrimSpace(strings.TrimPrefix(l, "$")))
+			b := make([]byte, size+2)
+			io.ReadFull(r, b)
+			args[i] = string(b[:size])
+		}
+		cmd := strings.ToUpper(args[0])
+		v, ok := redisVal{}, false
+		if len(args) > 1 {
+			v, ok = s.vals[args[1]]
+		}
+		switch cmd {
+		case "HELLO":
+			io.WriteString(c, "-ERR unknown command 'HELLO'\r\n")
+		case "PING":
+			io.WriteString(c, "+PONG\r\n")
+		case "KEYS":
+			s.mu.Lock()
+			s.keys++
+			s.mu.Unlock()
+			io.WriteString(c, "-ERR KEYS is not for this test\r\n")
+		case "SCAN":
+			var names []string
+			for k := range s.vals {
+				names = append(names, k)
+			}
+			sort.Strings(names)
+			cur, _ := strconv.Atoi(args[1])
+			count := 10
+			for i := 2; i+1 < len(args); i += 2 {
+				if strings.EqualFold(args[i], "COUNT") {
+					count, _ = strconv.Atoi(args[i+1])
+				}
+			}
+			end := min(cur+count, len(names))
+			next := strconv.Itoa(end)
+			if end >= len(names) {
+				next = "0"
+			}
+			var b strings.Builder
+			for _, k := range names[cur:end] {
+				b.WriteString(respBulk(k))
+			}
+			fmt.Fprintf(c, "*2\r\n%s*%d\r\n%s", respBulk(next), end-cur, b.String())
+		case "TYPE":
+			if !ok {
+				io.WriteString(c, "+none\r\n")
+			} else {
+				io.WriteString(c, "+"+v.typ+"\r\n")
+			}
+		case "PTTL":
+			if !ok {
+				io.WriteString(c, ":-2\r\n")
+			} else {
+				fmt.Fprintf(c, ":%d\r\n", v.pttl)
+			}
+		case "MEMORY":
+			fmt.Fprintf(c, ":%d\r\n", 48+len(v.str)+len(v.hash)*16+len(v.items)*8)
+		case "STRLEN":
+			fmt.Fprintf(c, ":%d\r\n", len(v.str))
+		case "HLEN":
+			fmt.Fprintf(c, ":%d\r\n", len(v.hash))
+		case "LLEN", "SCARD":
+			fmt.Fprintf(c, ":%d\r\n", len(v.items))
+		case "GET":
+			io.WriteString(c, respBulk(v.str))
+		case "GETRANGE":
+			end, _ := strconv.Atoi(args[3])
+			io.WriteString(c, respBulk(v.str[:min(end+1, len(v.str))]))
+		case "HSCAN", "HGETALL":
+			var b strings.Builder
+			for _, p := range v.hash {
+				b.WriteString(respBulk(p[0]) + respBulk(p[1]))
+			}
+			if cmd == "HSCAN" {
+				fmt.Fprintf(c, "*2\r\n%s*%d\r\n%s", respBulk("0"), 2*len(v.hash), b.String())
+			} else {
+				fmt.Fprintf(c, "*%d\r\n%s", 2*len(v.hash), b.String())
+			}
+		case "LRANGE":
+			stop, _ := strconv.Atoi(args[3])
+			items := v.items[:min(stop+1, len(v.items))]
+			fmt.Fprintf(c, "*%d\r\n", len(items))
+			for _, it := range items {
+				io.WriteString(c, respBulk(it))
+			}
+		default:
+			io.WriteString(c, "+OK\r\n")
+		}
+	}
+}
+
+func redisKeysConn(t *testing.T, vals map[string]redisVal) *redisKeys {
+	t.Helper()
+	invHome(t)
+	s := startRedisKeys(t, vals)
+	if _, e := invRun(t, "cache", "redis", "add", "c", "redis://"+s.addr+"/0"); e != nil {
+		t.Fatal(e)
+	}
+	return s
+}
+
+func sessionVals(n int) map[string]redisVal {
+	m := map[string]redisVal{}
+	for i := range n {
+		m[fmt.Sprintf("session:%03d", i)] = redisVal{typ: "string", pttl: -1, str: "made-up"}
+	}
+	return m
+}
+
+// key list pages through every key once with next_cursor, never KEYS.
+func TestCacheKeyListPages(t *testing.T) {
+	s := redisKeysConn(t, sessionVals(250))
+	seen := map[string]bool{}
+	cursor := ""
+	for pages := 0; pages < 20; pages++ {
+		args := []string{"cache", "redis", "key", "list", "c", "--count", "100"}
+		if cursor != "" {
+			args = append(args, "--cursor", cursor)
+		}
+		d, e := invRun(t, args...)
+		if e != nil {
+			t.Fatal(e)
+		}
+		items, _ := d["items"].([]any)
+		for _, it := range items {
+			seen[it.(map[string]any)["key"].(string)] = true
+		}
+		next, _ := d["next_cursor"].(string)
+		if next == "" {
+			break
+		}
+		cursor = next
+	}
+	if len(seen) != 250 {
+		t.Errorf("saw %d of 250 keys", len(seen))
+	}
+	if s.keys != 0 {
+		t.Errorf("KEYS sent %d times", s.keys)
+	}
+}
+
+// --details: type, expires never (no -1), memory and length per key.
+func TestCacheKeyListDetails(t *testing.T) {
+	redisKeysConn(t, map[string]redisVal{
+		"a": {typ: "string", pttl: -1, str: "hello"},
+		"b": {typ: "hash", pttl: 90400, hash: [][2]string{{"f", "v"}, {"g", "w"}}},
+	})
+	d, e := invRun(t, "cache", "redis", "key", "list", "c", "--details")
+	if e != nil {
+		t.Fatal(e)
+	}
+	items, _ := d["items"].([]any)
+	if len(items) != 2 {
+		t.Fatalf("items %v", items)
+	}
+	a, b := items[0].(map[string]any), items[1].(map[string]any)
+	if a["type"] != "string" || a["expires"] != "never" || a["ttl_seconds"] != nil || a["length"] != float64(5) || a["memory_bytes"] == nil {
+		t.Errorf("a: %v", a)
+	}
+	if b["type"] != "hash" || b["expires"] != nil || b["ttl_seconds"] != float64(90) || b["length"] != float64(2) {
+		t.Errorf("b: %v", b)
+	}
+	if _, has := d["next_cursor"]; has {
+		t.Errorf("a finished scan gives a next_cursor: %v", d)
+	}
+}
+
+// --count is 1 to 1000, and a cursor komando did not give is refused.
+func TestCacheKeyListLimits(t *testing.T) {
+	redisKeysConn(t, sessionVals(3))
+	for _, args := range [][]string{{"--count", "0"}, {"--count", "1001"}, {"--cursor", "x"}} {
+		_, e := invRun(t, append([]string{"cache", "redis", "key", "list", "c"}, args...)...)
+		if e == nil || e.Code != "USAGE" {
+			t.Errorf("%v: %v, want USAGE", args, e)
+		}
+	}
+}
+
+// key read gives the value by type, cut by --count with truncated.
+func TestCacheKeyRead(t *testing.T) {
+	redisKeysConn(t, map[string]redisVal{
+		"s": {typ: "string", pttl: -1, str: "hello"},
+		"l": {typ: "list", pttl: 5000, items: []string{"a", "b", "c", "d"}},
+	})
+	d, e := invRun(t, "cache", "redis", "key", "read", "c", "s")
+	if e != nil {
+		t.Fatal(e)
+	}
+	if d["type"] != "string" || d["value"] != "hello" || d["truncated"] == true || d["expires"] != "never" {
+		t.Errorf("string: %v", d)
+	}
+	d, e = invRun(t, "cache", "redis", "key", "read", "c", "l", "--count", "2")
+	if e != nil {
+		t.Fatal(e)
+	}
+	if vals, _ := d["value"].([]any); len(vals) != 2 || d["truncated"] != true || d["type"] != "list" {
+		t.Errorf("list cut at 2: %v", d)
+	}
+}
+
+// key list and key read are reads: no --write, and a read-only conn's
+// rules let them run.
+func TestCacheKeyCommandsAreReads(t *testing.T) {
+	redisKeysConn(t, map[string]redisVal{"s": {typ: "string", pttl: -1, str: "hello"}})
+	root := newRoot(tcl)
+	t.Cleanup(endCommand)
+	for _, path := range [][]string{{"cache", "redis", "key", "list"}, {"cache", "redis", "key", "read"}} {
+		c, _, err := root.Find(path)
+		if err != nil || c == nil {
+			t.Fatalf("%v: %v", path, err)
+		}
+		if k, ok := kindOf(c); !ok || k.Kind != kindRead {
+			t.Errorf("%v: kind %+v %v, want read", path, k, ok)
+		}
+	}
+}
