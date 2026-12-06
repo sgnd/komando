@@ -7,6 +7,17 @@ its highlights; the sections below them give the details. Versions follow
 
 ## [Unreleased]
 
+## [0.25.1] - 2026-12-07
+
+### Highlights
+
+- **`komando doctor` answers in a fraction of a second again with many credentials.** Its check for secrets that are common words read the whole vault once more for every saved credential, so with about a hundred credentials it took seconds on a busy Mac, and the Mac app runs `doctor` when it opens. It now reads the vault once and names the same secrets.
+- **Scripts and AI agents.** No command, flag, error code, exit code or JSON field changes, and the output contract stays 3. Update with `komando update` ([Update to v0.25.1](docs/features/install.md#update-to-v0251)).
+
+### Fixed
+
+- **`komando doctor` answers in a fraction of a second again with many credentials.** Its check for secrets that are common words read the whole vault once more for every saved credential; with about a hundred credentials that took seconds on a busy Mac (6 to 9.5 s seen), and the Mac app runs `doctor` when it opens. It now reads the vault once and names the same secrets. No command, flag, error code, exit code or JSON field changes.
+
 ## [0.25.0] - 2026-12-06
 
 ### Highlights
@@ -6014,7 +6025,8 @@ First release.
 - Safety: dangerous-command filter, protected servers, dry run, server identity check, audit log
 - Readable text in a terminal, JSON for AI agents
 
-[Unreleased]: https://github.com/sgnd/komando/compare/v0.25.0...HEAD
+[Unreleased]: https://github.com/sgnd/komando/compare/v0.25.1...HEAD
+[0.25.1]: https://github.com/sgnd/komando/compare/v0.25.0...v0.25.1
 [0.25.0]: https://github.com/sgnd/komando/compare/v0.24.1...v0.25.0
 [0.24.1]: https://github.com/sgnd/komando/compare/v0.24.0...v0.24.1
 [0.24.0]: https://github.com/sgnd/komando/compare/v0.23.1...v0.24.0

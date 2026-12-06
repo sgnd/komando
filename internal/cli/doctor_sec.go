@@ -480,16 +480,19 @@ func storeFileThere() bool {
 // commonSecretsCheck names the vault secrets whose value is a common word
 // (commonWord), never the values.
 func commonSecretsCheck(add func(name string, ok, warn bool, detail string, fix ...string)) {
-	l, err := vault.List()
+	// one read of the vault for every value, as the hide list does: a
+	// read per credential made doctor take seconds with many (C1220)
+	vals, err := vault.Values()
 	if err != nil {
 		return
 	}
 	var names []string
-	for _, i := range l {
-		if v, err := vault.Get(i.Name); err == nil && commonWord(v) {
-			names = append(names, i.Name)
+	for name, v := range vals {
+		if commonWord(v) {
+			names = append(names, name)
 		}
 	}
+	slices.Sort(names) // in vault.List's order
 	if len(names) > 0 {
 		add("common_secrets", false, true, "secrets "+strings.Join(names, ", ")+": these values are common words: komando hides those words everywhere in its output, and they are easy to guess; use longer values or add digits or symbols (`komando credential password add NAME`)")
 	}
