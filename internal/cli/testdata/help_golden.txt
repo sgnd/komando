@@ -1663,6 +1663,8 @@ Settings:
       the language of the approval window: auto follows the system language (Indonesian when it is id, else English)
   prompt_style     auto | lines
       how komando asks a person: auto shows a keyboard screen where the terminal can carry it, lines always asks one question at a time (for a screen reader)
+  update_notice    on | off
+      a line under the first line of `komando` when a newer release is out, and data.newest in `komando version`; off also stops the daily check of the newest release
   vpn_idle         duration, 0 = never
       a VPN kept up with `vpn KIND start` is closed after this long unused
 
