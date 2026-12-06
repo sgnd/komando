@@ -413,8 +413,9 @@ func expiresNow(cmd string, args []string) bool {
 type Value struct {
 	Key       string `json:"key"`
 	Type      string `json:"type"`
-	TTL       *int64 `json:"ttl_seconds"` // null = no expiry
-	Size      int64  `json:"size"`        // bytes for strings, items for collections
+	TTL       *int64 `json:"ttl_seconds,omitempty"` // seconds left; absent when it never expires
+	Expires   string `json:"expires,omitempty"`     // "never" when the key has no expiry: never -1
+	Size      int64  `json:"length"`                // bytes for strings, items for collections
 	Value     any    `json:"value"`
 	Truncated bool   `json:"truncated,omitempty"`
 }
@@ -426,25 +427,34 @@ func Get(ctx context.Context, c redis.UniversalClient, key string, limit int64, 
 		return nil, cmdErr(err)
 	}
 	if typ == "none" {
-		return nil, out.Errf(out.ExitNotFound, "CACHE_KEY_NOT_FOUND", "list keys with `komando cache redis raw NAME -- SCAN 0 MATCH 'pattern*'`", "no cache key named %q", key)
+		return nil, out.Errf(out.ExitNotFound, "CACHE_KEY_NOT_FOUND", "list keys with `komando cache redis key list NAME --pattern 'pattern*'`", "no cache key named %q", key)
 	}
 	v := &Value{Key: key, Type: typ}
-	if ttl, err := c.TTL(ctx, key).Result(); err == nil && ttl >= 0 {
-		s := int64(ttl / time.Second)
-		v.TTL = &s
+	if d, err := c.PTTL(ctx, key).Result(); err == nil {
+		var k KeyInfo
+		setTTL(&k, d)
+		v.TTL, v.Expires = k.TTL, k.Expires
 	}
 	if limit <= 0 {
 		limit = 100
 	}
 	switch typ {
 	case "string":
-		s, err := c.Get(ctx, key).Result()
+		// only the bytes shown are read: a big value stays on the server
+		n, err := c.StrLen(ctx, key).Result()
 		if err != nil {
 			return nil, cmdErr(err)
 		}
-		v.Size = int64(len(s))
-		if maxBytes > 0 && len(s) > maxBytes {
-			s, v.Truncated = s[:maxBytes], true
+		v.Size = n
+		var s string
+		if maxBytes > 0 && n > int64(maxBytes) {
+			s, err = c.GetRange(ctx, key, 0, int64(maxBytes)-1).Result()
+			v.Truncated = true
+		} else {
+			s, err = c.Get(ctx, key).Result()
+		}
+		if err != nil {
+			return nil, cmdErr(err)
 		}
 		v.Value = text(s)
 	case "hash":

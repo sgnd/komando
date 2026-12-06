@@ -316,6 +316,12 @@ func (m *memcache) Del(ctx context.Context, keys ...string) (int64, error) {
 // `stats` after it reads that clock. The two go one after the other, not
 // in one write: the crawler takes over the connection for metadump, and a
 // real server (with a login) answered nothing when stats went first.
+// KeyPage is not offered for memcached: it has no cursor to page with
+// (its metadump walks the whole cache), so `cache memcached` has no key list.
+func (m *memcache) KeyPage(context.Context, string, int, string, bool) (Page, error) {
+	return Page{}, errors.ErrUnsupported
+}
+
 func (m *memcache) Keys(ctx context.Context, pattern string, limit int) ([]KeyInfo, bool, error) {
 	if pattern == "" {
 		pattern = "*"

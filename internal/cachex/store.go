@@ -14,6 +14,7 @@ import (
 type Store interface {
 	Get(ctx context.Context, key string, limit int64, maxBytes int) (*Value, error)
 	Keys(ctx context.Context, pattern string, limit int) ([]KeyInfo, bool, error)
+	KeyPage(ctx context.Context, pattern string, count int, cursor string, details bool) (Page, error)
 	Info(ctx context.Context, section string) (map[string]map[string]string, error)
 	Set(ctx context.Context, key, value string, ttl time.Duration) error
 	Exists(ctx context.Context, key string) (bool, error)
@@ -57,6 +58,9 @@ func (r redisStore) Get(ctx context.Context, key string, limit int64, maxBytes i
 }
 func (r redisStore) Keys(ctx context.Context, pattern string, limit int) ([]KeyInfo, bool, error) {
 	return Keys(ctx, r.c, pattern, limit)
+}
+func (r redisStore) KeyPage(ctx context.Context, pattern string, count int, cursor string, details bool) (Page, error) {
+	return KeyPage(ctx, r.c, pattern, count, cursor, details)
 }
 func (r redisStore) Info(ctx context.Context, section string) (map[string]map[string]string, error) {
 	return Info(ctx, r.c, section)
