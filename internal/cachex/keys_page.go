@@ -79,7 +79,8 @@ func scanBatches(ctx context.Context, c redis.Cmdable, pattern string, count int
 		if ctx.Err() != nil {
 			return names, cur, nil
 		}
-		batch, nx, err := c.Scan(ctx, cur, pattern, scanHint).Result()
+		hint := int64(min(scanHint, max(count-len(names), 1))) // a whole batch, never much past --count
+		batch, nx, err := c.Scan(ctx, cur, pattern, hint).Result()
 		if err != nil {
 			if ctx.Err() != nil {
 				return names, cur, nil // the time box: the cursor before this batch
