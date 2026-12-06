@@ -9,7 +9,7 @@ var cacheProviders = []provider{
 	{name: "memcached", connect: []Option{credentialOpt}, url: "memcached://cache.internal:11211", entry: "app", rawExample: "stats", writeExample: "flush_all"},
 }
 
-// The options of the key reads (v2.8, C1221): key list pages through
+// The options of the key reads: key list pages through
 // keys with SCAN; key read prints one value by its type.
 var (
 	keyPattern = Option{Name: "pattern", Kind: String, Default: "*", Help: "only keys that match this pattern (SCAN's MATCH: * ? [abc])"}

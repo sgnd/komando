@@ -258,7 +258,7 @@ func keyPageTimeout(cl *call) time.Duration {
 	return 10 * time.Second
 }
 
-// cacheKeyList is `cache redis key list NAME` (v2.8, C1221): a page of
+// cacheKeyList is `cache redis key list NAME`: a page of
 // keys with SCAN, never KEYS; with --details their type, time to live,
 // memory and length. It never reads a value.
 func cacheKeyList(cl *call, ctx context.Context, in leafInput) error {
@@ -331,7 +331,7 @@ const (
 	keyReadMaxBytes = 16 << 20
 )
 
-// cacheKeyRead is `cache redis key read NAME KEY` (v2.8, C1221): one
+// cacheKeyRead is `cache redis key read NAME KEY`: one
 // value by its type, at most --count items or --max-bytes of a string,
 // marked truncated when cut.
 func cacheKeyRead(cl *call, ctx context.Context, in leafInput) error {
