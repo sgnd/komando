@@ -547,6 +547,7 @@ func treeOf(cl *call) *cobra.Command {
 			if err := startChecks(cmd); err != nil {
 				return err
 			}
+			syncNewestMirror(cl, cmd) // a missing newest.json from update_notice (update_fetch.go)
 			// after guardHome: the vault read is this home's
 			secretInArgs(cmd, args)
 			return nil
@@ -678,7 +679,7 @@ func printFirstSteps(cmd *cobra.Command, args []string) error {
 	}
 	if promptable(cl, outputFlag(cl)) { // a person at a terminal: what komando does, by group
 		startNewestCheck(cl) // in the background, at most once a day (update_fetch.go)
-		_, err := fmt.Fprint(cmd.OutOrStdout(), personHelpAt(out.WidthOf(cmd.OutOrStdout())))
+		_, err := fmt.Fprint(cmd.OutOrStdout(), personHelpLine(out.WidthOf(cmd.OutOrStdout()), newerLine(cl)))
 		return err
 	}
 	_, err := fmt.Fprint(cmd.OutOrStdout(), firstSteps)
@@ -709,9 +710,11 @@ func versionCmd() *cobra.Command {
 		Short: "Print the komando version and its home folder",
 		Args:  cobra.NoArgs,
 		RunE: inCall(func(cl *call, cmd *cobra.Command, _ []string) error {
-			startNewestCheck(cl) // in the background, at most once a day (update_fetch.go)
+			if versionStartsCheck(cl) {
+				startNewestCheck(cl) // in the background, at most once a day (update_fetch.go)
+			}
 			if cl.out.Format == "json" {
-				cl.out.Print("version", versionAnswer(), nil) // data.newest for an app (update_fetch.go)
+				cl.out.Print("version", versionAnswer(cl), nil) // data.newest for an app (update_fetch.go)
 				return nil
 			}
 			cl.out.Print("version", map[string]string{"version": version.Version, "home": store.Home()}, nil)

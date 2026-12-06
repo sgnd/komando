@@ -300,8 +300,15 @@ func (p *progress) done() {
 // of `komando` alone when it is newer, and `version` gives it to an app as
 // data.newest. It is its own small file, never the store: reading it opens
 // no store and needs no key, and writing it does not move the stamp of
-// `status --changed`. The notice's off switch is mirrored in it (Off), so
-// that it is read without the store, and KOMANDO_UPDATE_NOTICE=off wins.
+// `status --changed`.
+//
+// The setting update_notice in the store is the truth. newest.json mirrors
+// it (Off) so the notice reads it without the store, and a missing or
+// unreadable mirror counts as off: no line, no newest, no check, until a
+// command that opens the store writes the mirror from the setting
+// (syncNewestMirror). KOMANDO_UPDATE_NOTICE=off wins over both. Root never
+// writes it and never starts the check: it never writes into a person's
+// data folder, and nothing here creates that folder.
 type newestCache struct {
 	Tag       string    `json:"tag,omitempty"`
 	CheckedAt time.Time `json:"checked_at,omitzero"` // when the tag was last read from the release site
@@ -312,7 +319,8 @@ type newestCache struct {
 // newestMax is the most bytes newest.json may hold: a tag and two times.
 const newestMax = 4 << 10
 
-func newestPath() string { return store.Path("newest.json") }
+func newestPath() string     { return store.Path("newest.json") }
+func newestLockPath() string { return store.Path("newest.lock") }
 
 // readNewestFile reads newest.json as it is: false when it is missing, not
 // a small regular file, or not JSON.
@@ -332,25 +340,35 @@ func readNewestFile() (newestCache, bool) {
 	return c, true
 }
 
-// newestNoticeOff says whether the notice is off: by the environment, or
-// by the setting as newest.json mirrors it.
-func newestNoticeOff() bool {
-	if os.Getenv("KOMANDO_UPDATE_NOTICE") == "off" {
+// noticeOffEnv says whether KOMANDO_UPDATE_NOTICE turns the notice off:
+// off, 0 or false, as CI is read.
+func noticeOffEnv(cl *call) bool {
+	switch strings.ToLower(strings.TrimSpace(cl.getenv("KOMANDO_UPDATE_NOTICE"))) {
+	case "off", "0", "false":
 		return true
 	}
+	return false
+}
+
+// noticeOn is the mirror when the notice is on: the variable does not turn
+// it off, and the mirror is there, readable and not off.
+func noticeOn(cl *call) (newestCache, bool) {
+	if noticeOffEnv(cl) {
+		return newestCache{}, false
+	}
 	c, ok := readNewestFile()
-	return ok && c.Off
+	if !ok || c.Off {
+		return newestCache{}, false
+	}
+	return c, true
 }
 
 // readNewest is the cached newest release, when the notice is on and the
 // cache holds a release tag: anything else in the file (text, an escape
 // sequence, a control character) is ignored and never printed.
-func readNewest() (newestCache, bool) {
-	if os.Getenv("KOMANDO_UPDATE_NOTICE") == "off" {
-		return newestCache{}, false
-	}
-	c, ok := readNewestFile()
-	if !ok || c.Off || !isReleaseTag(c.Tag) {
+func readNewest(cl *call) (newestCache, bool) {
+	c, ok := noticeOn(cl)
+	if !ok || !isReleaseTag(c.Tag) {
 		return newestCache{}, false
 	}
 	return c, true
@@ -371,8 +389,8 @@ func newestIsNewer(tag string) bool {
 
 // newerLine is the line under the first line of `komando` alone for a
 // person, or "" when no newer release is known.
-func newerLine() string {
-	c, ok := readNewest()
+func newerLine(cl *call) string {
+	c, ok := readNewest(cl)
 	if !ok || !newestIsNewer(c.Tag) {
 		return ""
 	}
@@ -393,22 +411,25 @@ type versionData struct {
 	Newest  *versionNewest `json:"newest,omitempty"`
 }
 
-func versionAnswer() versionData {
+func versionAnswer(cl *call) versionData {
 	d := versionData{Version: version.Version, Home: store.Home()}
-	if c, ok := readNewest(); ok {
+	if c, ok := readNewest(cl); ok {
 		d.Newest = &versionNewest{Tag: c.Tag, Newer: newestIsNewer(c.Tag), CheckedAt: c.CheckedAt}
 	}
 	return d
 }
 
 // writeNewestFile writes c to newest.json by a rename, private to the
-// user. A failure is left unsaid: the notice is a hint.
+// user. It never creates the data folder and never writes as root.
 func writeNewestFile(c newestCache) error {
+	if asRoot() {
+		return errors.New("root does not write newest.json into a person's data folder")
+	}
+	if fi, err := os.Stat(store.Home()); err != nil || !fi.IsDir() {
+		return errors.New("no data folder: newest.json is not written") // a fresh computer: nothing to show yet
+	}
 	b, err := json.Marshal(c)
 	if err != nil {
-		return err
-	}
-	if err := os.MkdirAll(store.Home(), 0o700); err != nil {
 		return err
 	}
 	tmp, err := os.CreateTemp(store.Home(), ".newest-*.json")
@@ -427,28 +448,54 @@ func writeNewestFile(c newestCache) error {
 }
 
 // keepNewest keeps tag, read now from the release site, when it is a
-// release tag; the off mark stays as it was.
+// release tag and the mirror is there; the off mark stays as it was. A
+// missing mirror is written by a command that opens the store, never here,
+// so the setting is not lost.
 func keepNewest(tag string, now time.Time) {
 	if !isReleaseTag(tag) {
 		return
 	}
-	c, _ := readNewestFile()
+	c, ok := readNewestFile()
+	if !ok {
+		return
+	}
 	c.Tag, c.CheckedAt, c.TriedAt = tag, now.UTC(), now.UTC()
 	_ = writeNewestFile(c)
 }
 
-// setNewestOff mirrors update_notice into newest.json.
+// setNewestOff mirrors update_notice into newest.json, after the store
+// took it.
 func setNewestOff(off bool) error {
 	c, _ := readNewestFile()
 	c.Off = off
 	return writeNewestFile(c)
 }
 
+// syncNewestMirror writes a missing mirror from the setting, for a command
+// that opens the store anyway. A mirror that is there is left alone: the
+// setting changes only through config set, which mirrors it itself.
+func syncNewestMirror(cl *call, cmd *cobra.Command) {
+	if opensNoStore(cmd) || leavesHomeNow(cmd) || asRoot() || cl.dryRun() {
+		return
+	}
+	if _, err := os.Lstat(newestPath()); err == nil || !errors.Is(err, os.ErrNotExist) {
+		return // there, or not readable: left as it is (unreadable counts as off)
+	}
+	if _, err := os.Stat(store.Path(store.StoreFile)); err != nil {
+		return // no store yet: nothing to mirror
+	}
+	st, err := loadState()
+	if err != nil {
+		return
+	}
+	_ = setNewestOff(strings.EqualFold(st.Settings.UpdateNotice, "off"))
+}
+
 // newestCheckDue says whether the daily check may run now: the notice is
 // on and the last try is a day old, missing, or in the future (a clock set
 // back).
-func newestCheckDue(c newestCache, now time.Time) bool {
-	if c.Off || os.Getenv("KOMANDO_UPDATE_NOTICE") == "off" {
+func newestCheckDue(cl *call, c newestCache, now time.Time) bool {
+	if c.Off || noticeOffEnv(cl) {
 		return false
 	}
 	return c.TriedAt.IsZero() || now.Sub(c.TriedAt) >= 24*time.Hour || c.TriedAt.After(now)
@@ -457,18 +504,34 @@ func newestCheckDue(c newestCache, now time.Time) bool {
 // newestCheckTimeout bounds the hidden check's one request.
 const newestCheckTimeout = 5 * time.Second
 
+// newestLockStale is when a lock a check left (a crash) no longer counts.
+const newestLockStale = 10 * time.Minute
+
 // newestCheckCmd is the hidden check of the newest release: one request,
-// the answer kept in newest.json, a failure kept only as the time of the
-// try. It prints nothing and never fails: it runs detached, for nobody.
+// the answer kept in newest.json. It prints nothing and never fails: it
+// runs detached, for nobody. Run by hand (no lock held), it honours the
+// off switch and the daily limit too.
 func newestCheckCmd() *cobra.Command {
 	return &cobra.Command{
 		Use:    "newest-check",
 		Hidden: true,
 		Args:   cobra.NoArgs,
 		RunE: inCall(func(cl *call, cmd *cobra.Command, _ []string) error {
-			c, _ := readNewestFile()
-			c.TriedAt = time.Now().UTC()
-			_ = writeNewestFile(c) // first: a check that hangs is not started again today
+			c, ok := noticeOn(cl)
+			if asRoot() || !ok {
+				return nil
+			}
+			if _, err := os.Lstat(newestLockPath()); err != nil {
+				// by hand: no parent claimed today's try
+				if !newestCheckDue(cl, c, time.Now()) {
+					return nil
+				}
+				c.TriedAt = time.Now().UTC()
+				if writeNewestFile(c) != nil {
+					return nil
+				}
+			}
+			defer os.Remove(newestLockPath())
 			ctx, cancel := context.WithTimeout(cmd.Context(), newestCheckTimeout)
 			defer cancel()
 			_, _ = newestRelease(cl, ctx) // keeps the tag it finds (keepNewest)
@@ -481,26 +544,80 @@ func newestCheckCmd() *cobra.Command {
 // komando. Tests replace it.
 var newestCheckProgram = os.Executable
 
-// startNewestCheck starts the daily check of the newest release in the
-// background when it is due, for a person or an app (never an AI agent or
-// CI). The command goes on at once: it never waits for the network.
-func startNewestCheck(cl *call) {
-	if cl.isAgent() || cl.getenv("CI") != "" {
-		return
-	}
-	c, _ := readNewestFile()
-	if !newestCheckDue(c, time.Now()) {
-		return
-	}
-	self, err := newestCheckProgram()
-	if err != nil {
-		return
-	}
+// newestSpawn starts the hidden check detached. Tests replace it.
+var newestSpawn = func(cl *call, self string) error {
 	p := exec.Command(self, "newest-check")
 	p.Dir = filepath.Dir(self)
 	p.Env = cl.environ()
 	p.SysProcAttr = detachAttr() // it outlives this command and its terminal
-	if p.Start() == nil {
-		_ = p.Process.Release()
+	if err := p.Start(); err != nil {
+		return err
 	}
+	return p.Process.Release()
+}
+
+// startNewestCheck starts the daily check of the newest release in the
+// background when it is due, and says whether it did. Never for an AI
+// agent, CI or root, never with the notice off or its mirror missing. Who
+// may start it at all is the caller's: komando alone for a person at a
+// terminal, and version for a person at a terminal or an app that asks
+// (versionStartsCheck). The command goes on at once.
+//
+// Today's try is claimed first, by creating newest.lock exclusively (two
+// commands at the same moment start one check) and writing the try time;
+// when either cannot be written (a read-only data folder), nothing starts,
+// so a folder komando cannot write never starts a check per command.
+func startNewestCheck(cl *call) bool {
+	if cl.isAgent() || ciRun(cl) || asRoot() {
+		return false
+	}
+	c, ok := noticeOn(cl)
+	now := time.Now()
+	if !ok || !newestCheckDue(cl, c, now) {
+		return false
+	}
+	if !claimNewestLock(now) {
+		return false
+	}
+	c.TriedAt = now.UTC()
+	self, err := newestCheckProgram()
+	if err == nil {
+		err = writeNewestFile(c)
+	}
+	if err == nil {
+		err = newestSpawn(cl, self)
+	}
+	if err != nil {
+		os.Remove(newestLockPath())
+		return false
+	}
+	return true
+}
+
+// claimNewestLock creates newest.lock exclusively; a lock older than
+// newestLockStale (a check that crashed) is taken over once.
+func claimNewestLock(now time.Time) bool {
+	for range 2 {
+		f, err := os.OpenFile(newestLockPath(), os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
+		if err == nil {
+			return f.Close() == nil
+		}
+		fi, serr := os.Lstat(newestLockPath())
+		if !errors.Is(err, os.ErrExist) || serr != nil || now.Sub(fi.ModTime()) < newestLockStale {
+			return false
+		}
+		os.Remove(newestLockPath())
+	}
+	return false
+}
+
+// versionStartsCheck says whether `komando version` may start the check:
+// for a person reading text at a terminal, or for an app that shows
+// data.newest and says so with KOMANDO_UPDATE_CHECK=1. A script, a pipe or
+// cron reading JSON never starts it.
+func versionStartsCheck(cl *call) bool {
+	if cl.getenv("KOMANDO_UPDATE_CHECK") == "1" {
+		return true
+	}
+	return cl.out.Format == "text" && promptable(cl, outputFlag(cl))
 }

@@ -677,7 +677,11 @@ func personHelp() string { return personHelpAt(0) }
 
 // personHelpAt is personHelp for a window width columns wide: the lists of
 // commands break at spaces, never inside a word. 0 leaves each line whole.
-func personHelpAt(width int) string {
+func personHelpAt(width int) string { return personHelpLine(width, "") }
+
+// personHelpLine is personHelpAt with notice (the newer-release line, or
+// "") under the first line.
+func personHelpLine(width int, notice string) string {
 	var b strings.Builder
 	const label = 13 // the width of a heading and its gap; wrapped lines hang under the text
 	line := func(head, text string) {
@@ -693,8 +697,8 @@ func personHelpAt(width int) string {
 	}
 	prose := func(text string) string { return out.Wrap(text, 0, width) }
 	b.WriteString(prose("komando: one safe command line for "+tagline) + "\n\n")
-	if l := newerLine(); l != "" { // a newer release komando heard of (update_fetch.go)
-		b.WriteString(prose(l) + "\n\n")
+	if notice != "" { // a newer release komando heard of (update_fetch.go)
+		b.WriteString(prose(notice) + "\n\n")
 	}
 	if st, err := loadState(); err == nil && len(st.Hosts) == 0 && len(st.Conns) == 0 && len(st.Vpns) == 0 {
 		b.WriteString(prose("Nothing added yet: komando host ssh add  or  komando import ssh-config") + "\n\n")
