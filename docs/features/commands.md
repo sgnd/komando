@@ -491,7 +491,9 @@ With nothing running it says
 - An exec session stays on the list until `komando host ssh exec TARGET --attach ID
   --remove` (or a read to its end by the one who started it) removes it.
   Whether it still runs is known only on its server, which `--attach ID` asks.
-- Agents get the same as JSON (`vpns`, `logins`, `tunnels`, `exec_sessions`).
+- Agents get the same as JSON (`vpns`, `logins`, `aws_logins`, `tunnels`,
+  `exec_sessions`). `status --changed` gives `stamp` alone
+  ([Read again only after a change](#read-again-only-after-a-change)).
 - An idle VPN closes after `vpn_idle` (see [Settings](settings.md)).
 
 ### Show it in your shell prompt
