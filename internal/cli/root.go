@@ -460,7 +460,7 @@ func startMask(cl *call, cmd *cobra.Command) {
 
 func startChecks(cmd *cobra.Command) error {
 	cl := callOf(cmd)
-	if cmd.Name() != "serve" && !leavesHomeNow(cmd) && !cl.dryRun() {
+	if cmd.Name() != "serve" && !leavesHomeNow(cmd) && !opensNoStore(cmd) && !cl.dryRun() {
 		netx.ReapIdle() // close VPN sessions nobody used for vpn_idle
 	}
 	if err := checkHostKeyFlag(cl); err != nil {
@@ -533,8 +533,8 @@ func treeOf(cl *call) *cobra.Command {
 			cl.oldCopy.Store(cl.dryRun()) // a dry run may look at an old copy: it changes nothing
 			cl.out.Start = time.Now()
 			vault.Passphrase() // take KOMANDO_VAULT_PASS out of the environment children inherit
-			if leavesHomeNow(cmd) {
-				cl.out.SetSecrets(nil) // its output holds no secrets, and the vault is in ~/.komando
+			if leavesHomeNow(cmd) || opensNoStore(cmd) {
+				cl.out.SetSecrets(nil) // its output holds no secrets, and the vault is in ~/.komando or not to be opened
 			} else {
 				cl.out.SetSecrets(vaultValues)
 			}

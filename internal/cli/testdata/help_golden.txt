@@ -11993,6 +11993,13 @@ starship, in ~/.config/starship.toml:
   command = "komando status --short"
   when = true
 
+--changed prints a stamp that moves when komando's records or what runs may
+have changed, for an app that reads again only after a change. It is worked
+out from the files alone: it never opens the store, so it asks for no key
+or passphrase and is cheap to run often. The same stamp means the records
+most likely did not change; it is a hint for redrawing, not a check, and it
+does not see a VPN or tunnel process that ended on its own.
+
 Usage:
   komando status [flags]
 
@@ -12000,10 +12007,12 @@ Examples:
   komando status
   komando status -o json
   komando status --short   # prints for example vpn:2 tun:1, or nothing
+  komando status --changed -o json
 
 Flags:
-  -h, --help[=true|false]    help for status
-      --short[=true|false]   one line for your shell prompt, like vpn:1 tun:2 (no JSON, never fails)
+      --changed[=true|false]   a stamp that moves when the records or what runs may have changed (opens no store)
+  -h, --help[=true|false]      help for status
+      --short[=true|false]     one line for your shell prompt, like vpn:1 tun:2 (no JSON, never fails)
 
 Global Flags (all of them: komando --help):
       --dry-run[=true|false]   show what would run, changing nothing

@@ -7,6 +7,17 @@ its highlights; the sections below them give the details. Versions follow
 
 ## [Unreleased]
 
+## [0.25.0] - 2026-12-06
+
+### Highlights
+
+- **An app or a script can read again only after a change.** `komando status --changed` prints a stamp that moves when komando's records or what runs may have changed. It is worked out from the files alone and never opens the store, so it costs about one start of komando. The Mac app can then show a change made in a terminal within seconds, without reading every list again ([Read again only after a change](docs/features/commands.md#read-again-only-after-a-change)).
+- **Scripts and AI agents.** One new flag (`status --changed`) and one new field (`data.stamp`); no command, flag, error code, exit code or JSON field is removed or renamed, and the output contract stays 3. Update with `komando update` ([Update to v0.25.0](docs/features/install.md#update-to-v0250)).
+
+### Added
+
+- **`komando status --changed`: read again only after a change.** It prints a stamp (`data.stamp` in JSON, the stamp alone in text) that moves when komando's records or what runs may have changed: a write, a VPN, tunnel or login that starts or ends through komando, a restore, a store move, an update of komando. It is worked out from the files alone and never opens the store, so it asks for no key or passphrase and costs about one start of komando. An app or a script keeps the last stamp and reads the rest again only when it is new. It is a hint for redrawing, not a check: read again on a slow timer too, and use `komando status` to see whether a VPN or tunnel still runs ([Read again only after a change](docs/features/commands.md#read-again-only-after-a-change)). A new flag and a new field; the output contract stays 3.
+
 ## [0.24.1] - 2026-12-06
 
 ### Highlights
@@ -6003,7 +6014,8 @@ First release.
 - Safety: dangerous-command filter, protected servers, dry run, server identity check, audit log
 - Readable text in a terminal, JSON for AI agents
 
-[Unreleased]: https://github.com/sgnd/komando/compare/v0.24.1...HEAD
+[Unreleased]: https://github.com/sgnd/komando/compare/v0.25.0...HEAD
+[0.25.0]: https://github.com/sgnd/komando/compare/v0.24.1...v0.25.0
 [0.24.1]: https://github.com/sgnd/komando/compare/v0.24.0...v0.24.1
 [0.24.0]: https://github.com/sgnd/komando/compare/v0.23.1...v0.24.0
 [0.23.1]: https://github.com/sgnd/komando/compare/v0.23.0...v0.23.1
