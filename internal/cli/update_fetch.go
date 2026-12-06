@@ -297,7 +297,7 @@ func (p *progress) done() {
 }
 
 // newest.json in the data folder is the newest release komando last heard
-// of (row C1218): a person at a terminal sees a line under the first line
+// of: a person at a terminal sees a line under the first line
 // of `komando` alone when it is newer, and `version` gives it to an app as
 // data.newest. It is its own small file, never the store: reading it opens
 // no store and needs no key, and writing it does not move the stamp of
