@@ -174,7 +174,8 @@ for the newest release's tag: one request that names nothing but
 komando's version, in the background, when you run `komando` alone at a
 terminal or `komando version`, never for an AI agent or in CI
 ([When a newer release is out](docs/features/install.md#when-a-newer-release-is-out)).
-`komando config set update_notice off` stops it. Otherwise komando
+`komando config set update_notice off` stops it, and so does
+`KOMANDO_UPDATE_NOTICE=off` for one environment. Otherwise komando
 connects only where you send it: the servers, databases, caches, queues,
 storage, clusters, registries and VPNs you added, the password manager or
 cloud you named in a password reference, and AWS when you run
