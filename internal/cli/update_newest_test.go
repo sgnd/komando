@@ -334,6 +334,9 @@ func TestNewestCheckStartsOnlyWhenAllowed(t *testing.T) {
 	if !startNewestCheck(tcl) || *n != 1 {
 		t.Fatalf("a person's first check of the day did not start (%d)", *n)
 	}
+	if c, _ := readNewestFile(); c.TriedAt.IsZero() {
+		t.Error("the check started without today's try written")
+	}
 	if startNewestCheck(tcl) || *n != 1 {
 		t.Errorf("a second check the same day started (%d)", *n)
 	}
@@ -363,9 +366,19 @@ func TestNewestCheckStartsOnlyWhenAllowed(t *testing.T) {
 		asRoot = func() bool { return true }
 		t.Cleanup(func() { asRoot = saved })
 		b, _ := os.ReadFile(newestPath())
+		old := time.Now().Add(-time.Hour) // a lock a crashed check left: anyone else would take it over
+		if err := os.WriteFile(newestLockPath(), nil, 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Chtimes(newestLockPath(), old, old); err != nil {
+			t.Fatal(err)
+		}
 		before := *n
 		if startNewestCheck(tcl) || *n != before {
 			t.Error("root started the check")
+		}
+		if fi, err := os.Stat(newestLockPath()); err != nil || !fi.ModTime().Equal(old) {
+			t.Error("root touched newest.lock")
 		}
 		keepNewest("v9.9.9", time.Now())
 		if after, _ := os.ReadFile(newestPath()); string(after) != string(b) {
@@ -436,5 +449,47 @@ func TestVersionStartsTheCheckOnlyWhenAsked(t *testing.T) {
 	}
 	if strings.Contains(buf.String(), "A newer version is out") {
 		t.Errorf("komando alone in a pipe printed the line:\n%s", buf.String())
+	}
+}
+
+// When today's try cannot be written after the lock was made (the folder
+// turned read-only), nothing starts: the try time is what keeps it daily.
+func TestNewestCheckNoStartWithoutTheTry(t *testing.T) {
+	unixOnly(t, "file modes")
+	if os.Getuid() == 0 {
+		t.Skip("root writes any folder")
+	}
+	home := t.TempDir()
+	setHome(t, home)
+	n := spawns(t)
+	putNewestFile(t, `{}`)
+	newestCheckProgram = func() (string, error) { // runs after the lock, before the try is written
+		return "komando", os.Chmod(home, 0o500)
+	}
+	t.Cleanup(func() { os.Chmod(home, 0o700) })
+	if startNewestCheck(tcl) || *n != 0 {
+		t.Errorf("a check started without today's try written (%d)", *n)
+	}
+}
+
+// Two commands at the same moment start one check: a fresh newest.lock
+// (the other command's claim) starts nothing, and a stale one (a crashed
+// check) is taken over once.
+func TestNewestCheckOneAtATime(t *testing.T) {
+	setHome(t, t.TempDir())
+	n := spawns(t)
+	putNewestFile(t, `{}`)
+	if err := os.WriteFile(newestLockPath(), nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if startNewestCheck(tcl) || *n != 0 {
+		t.Errorf("a check started beside another command's (%d)", *n)
+	}
+	old := time.Now().Add(-newestLockStale - time.Minute)
+	if err := os.Chtimes(newestLockPath(), old, old); err != nil {
+		t.Fatal(err)
+	}
+	if !startNewestCheck(tcl) || *n != 1 {
+		t.Errorf("a stale lock was not taken over (%d)", *n)
 	}
 }
