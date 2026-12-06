@@ -8,19 +8,41 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/sgnd/komando/internal/out"
 	"github.com/sgnd/komando/internal/sealdb"
 	"github.com/sgnd/komando/internal/store"
 	"github.com/sgnd/komando/internal/vault"
 )
 
 // vaultReadsOf is how many times one command reads the vault, its store
-// opened fresh as a new process would.
-func vaultReadsOf(t *testing.T, args ...string) int64 {
+// opened fresh as a new process would, with what the command answered.
+func vaultReadsOf(t *testing.T, args ...string) (int64, map[string]any, *out.Error) {
 	t.Helper()
 	store.Close()
 	before := vault.Loads()
-	invRun(t, args...) // a read that fails reads no more for it
-	return vault.Loads() - before
+	d, e := invRun(t, args...)
+	return vault.Loads() - before, d, e
+}
+
+// ranWhole says whether a command answered: ok, or doctor's own soft
+// DOCTOR_FAILED, which still carries every check. A command that stopped
+// early would pass a read count without reaching the code it counts.
+func ranWhole(d map[string]any, e *out.Error) bool {
+	return d != nil && (e == nil || e.Code == "DOCTOR_FAILED")
+}
+
+// hasCommonSecrets says whether doctor's answer names name in its
+// common-word finding.
+func hasCommonSecrets(d map[string]any, name string) bool {
+	sec, _ := d["security"].([]any)
+	for _, c := range sec {
+		m, _ := c.(map[string]any)
+		if m["name"] == "security:common_secrets" {
+			detail, _ := m["detail"].(string)
+			return strings.Contains(detail, name)
+		}
+	}
+	return false
 }
 
 func fillCredentials(t *testing.T, n int) {
@@ -37,10 +59,20 @@ func fillCredentials(t *testing.T, n int) {
 // list, not once per credential (C1220).
 func TestDoctorReadsTheVaultOnce(t *testing.T) {
 	invHome(t)
+	// one common value, so the count is of a run that reached the check
+	if err := vault.Set(store.Save(), "weak-one", "password"); err != nil {
+		t.Fatal(err)
+	}
 	fillCredentials(t, 5)
-	few := vaultReadsOf(t, "doctor")
+	few, d, e := vaultReadsOf(t, "doctor")
+	if !ranWhole(d, e) || !hasCommonSecrets(d, "weak-one") {
+		t.Fatalf("doctor did not reach the common-word check: %v, %v", e, d)
+	}
 	fillCredentials(t, 40)
-	many := vaultReadsOf(t, "doctor")
+	many, d, e := vaultReadsOf(t, "doctor")
+	if !ranWhole(d, e) || !hasCommonSecrets(d, "weak-one") {
+		t.Fatalf("doctor did not reach the common-word check with 40: %v", e)
+	}
 	if many != few || many > 3 {
 		t.Errorf("doctor read the vault %d times with 5 credentials and %d times with 40; want the same, at most 3", few, many)
 	}
@@ -173,12 +205,20 @@ func TestAppReadsDoNotReadTheVaultPerCredential(t *testing.T) {
 	fillCredentials(t, 3)
 	few := map[string]int64{}
 	for _, r := range reads {
-		few[strings.Join(r, " ")] = vaultReadsOf(t, r...)
+		n, d, e := vaultReadsOf(t, r...)
+		if !ranWhole(d, e) {
+			t.Errorf("komando %s did not answer, so its read count says nothing: %v", strings.Join(r, " "), e)
+		}
+		few[strings.Join(r, " ")] = n
 	}
 	fillCredentials(t, 40)
 	for _, r := range reads {
 		k := strings.Join(r, " ")
-		if many := vaultReadsOf(t, r...); many > 3 || many != few[k] {
+		many, d, e := vaultReadsOf(t, r...)
+		if !ranWhole(d, e) {
+			t.Errorf("komando %s did not answer with 40 credentials: %v", k, e)
+		}
+		if many > 3 || many != few[k] {
 			t.Errorf("komando %s read the vault %d times with 3 credentials and %d with 40; want the same, at most 3", k, few[k], many)
 		}
 	}
