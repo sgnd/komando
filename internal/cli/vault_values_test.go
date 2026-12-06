@@ -1,11 +1,13 @@
 package cli
 
 import (
+	"context"
 	"crypto/ed25519"
 	"crypto/rand"
 	"encoding/base64"
 	"encoding/json"
 	"encoding/pem"
+	"errors"
 	"fmt"
 	"maps"
 	"net/url"
@@ -18,6 +20,7 @@ import (
 	"golang.org/x/crypto/ssh"
 
 	"github.com/sgnd/komando/internal/out"
+	"github.com/sgnd/komando/internal/sealdb"
 	"github.com/sgnd/komando/internal/store"
 	"github.com/sgnd/komando/internal/vault"
 )
@@ -216,5 +219,64 @@ func TestHideListOfAVaultThatCannotBeRead(t *testing.T) {
 	store.Close()
 	if m := vaultValues(); len(m) != 0 {
 		t.Errorf("the hide list holds %d values of a vault it cannot read; want none, as before", len(m))
+	}
+}
+
+// A value that does not open (its sealed bytes changed on disk) is left
+// out of the hide list, and every other value is still in it and still
+// hidden: as before, when vault.Get's error left that one out.
+func TestHideListLeavesOutAValueThatDoesNotOpen(t *testing.T) {
+	invHome(t)
+	for _, n := range []string{"cred-a", "cred-b", "cred-c"} {
+		if err := vault.Set(store.Save(), n, "made-up-value-"+n); err != nil {
+			t.Fatal(err)
+		}
+	}
+	store.Close()
+	d, err := store.DB(false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	err = d.Update(context.Background(), func(tx *sealdb.Tx) error {
+		rows, err := tx.List(store.KindCredential)
+		if err != nil {
+			return err
+		}
+		for _, r := range rows {
+			var c store.Credential
+			if err := json.Unmarshal(r.Data, &c); err != nil {
+				return err
+			}
+			if c.Name != "cred-b" || c.Value == nil || len(c.Value.Data) == 0 {
+				continue
+			}
+			c.Value.Data[0] ^= 0xff // the sealed value no longer opens
+			b, err := json.Marshal(c)
+			if err != nil {
+				return err
+			}
+			_, err = tx.Put(store.KindCredential, r.ID, b)
+			return err
+		}
+		return errors.New("no sealed value for cred-b")
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	store.Close()
+	old := vaultValuesOneByOne()
+	store.Close()
+	now := vaultValues()
+	want := []string{"cred-a", "cred-c"}
+	if got := slices.Sorted(maps.Keys(now)); !slices.Equal(got, want) {
+		t.Fatalf("the hide list holds %v, want %v", got, want)
+	}
+	if !maps.Equal(old, now) {
+		t.Errorf("the one-read list differs from the one-by-one list: %v against %v", slices.Sorted(maps.Keys(now)), slices.Sorted(maps.Keys(old)))
+	}
+	var p out.Printer
+	p.SetSecrets(func() map[string]string { return now })
+	if got := p.RedactExact("a: made-up-value-cred-a, c: made-up-value-cred-c"); strings.Contains(got, "made-up-value") {
+		t.Errorf("a value that opens is left in the output: %q", got)
 	}
 }
