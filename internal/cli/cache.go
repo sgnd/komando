@@ -244,7 +244,8 @@ func init() {
 	handlers[capability.Key{Type: "cache", Provider: "redis", Area: "key", Verb: "list"}] = cacheKeyList
 	handlers[capability.Key{Type: "cache", Provider: "redis", Area: "key", Verb: "read"}] = cacheKeyRead
 	moveType("cache")
-	groupShorts["cache redis"] = "Redis caches: save them, and send them a command"
+	groupShorts["cache redis"] = "Redis caches: save them, list and read their keys, and send them a command"
+	groupShorts["cache redis key"] = "A Redis cache's keys: list them with type, expiry and size, and read one"
 	groupShorts["cache memcached"] = "Memcached caches: save them, and send them a command"
 }
 
