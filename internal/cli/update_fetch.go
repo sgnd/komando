@@ -376,7 +376,7 @@ func newerLine() string {
 	if !ok || !newestIsNewer(c.Tag) {
 		return ""
 	}
-	return "A newer komando is out: " + c.Tag + " (this is " + version.Version + "). Update with: komando update"
+	return "A newer version is out: " + c.Tag + " (this is " + version.Version + "). Update with: komando update"
 }
 
 // versionNewest is data.newest of `komando version`.

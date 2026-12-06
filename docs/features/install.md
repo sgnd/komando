@@ -102,7 +102,7 @@ Your servers, secrets and history in `~/.komando` stay as they are.
 command to run; when komando is up to date it says nothing:
 
 ```text
-A newer komando is out: v0.27.0 (this is v0.26.0). Update with: komando update
+A newer version is out: v0.27.0 (this is v0.26.0). Update with: komando update
 ```
 
 - To know, komando asks GitHub at most once a day for the newest release's

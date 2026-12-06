@@ -121,7 +121,7 @@ func TestNewerLine(t *testing.T) {
 		t.Errorf("nothing cached: %q", l)
 	}
 	putNewestFile(t, `{"tag":"v0.27.0","checked_at":"`+time.Now().UTC().Format(time.RFC3339)+`"}`)
-	if l := newerLine(); l != "A newer komando is out: v0.27.0 (this is v0.25.0). Update with: komando update" {
+	if l := newerLine(); l != "A newer version is out: v0.27.0 (this is v0.25.0). Update with: komando update" {
 		t.Errorf("newer cached: %q", l)
 	}
 	putNewestFile(t, `{"tag":"v0.25.0","checked_at":"2026-12-07T09:12:00Z"}`)
