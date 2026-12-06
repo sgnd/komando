@@ -140,6 +140,18 @@ does not see a VPN or tunnel process that ended on its own.`,
 	return c
 }
 
+// opensNoStore is `status --changed`, which answers from the files alone
+// (store.ChangeStamp) and is cheap to run often: no vault for the hide list
+// (its output holds no secret) and no closing of idle VPNs, both of which
+// open the store.
+func opensNoStore(cmd *cobra.Command) bool {
+	if commandName(cmd) != "status" {
+		return false
+	}
+	f := cmd.Flags().Lookup("changed")
+	return f != nil && f.Value.String() == "true"
+}
+
 // sessionAlive is netx.SessionAlive; tests replace it.
 var sessionAlive = netx.SessionAlive
 

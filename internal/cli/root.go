@@ -440,18 +440,6 @@ var leavesHome = map[string]bool{"update": true}
 
 func leavesHomeNow(cmd *cobra.Command) bool { return leavesHome[commandName(cmd)] && asRoot() }
 
-// opensNoStore is `status --changed`, which answers from the files alone
-// (store.ChangeStamp) and is cheap to run often: no vault for the hide list
-// (its output holds no secret) and no closing of idle VPNs, both of which
-// open the store.
-func opensNoStore(cmd *cobra.Command) bool {
-	if commandName(cmd) != "status" {
-		return false
-	}
-	f := cmd.Flags().Lookup("changed")
-	return f != nil && f.Value.String() == "true"
-}
-
 // startChecks are the last steps before every command: the data folder
 // (guardHome), closing idle VPNs and
 // --host-key-policy (checkHostKeyFlag). The audit log needs no check: the store refuses a
