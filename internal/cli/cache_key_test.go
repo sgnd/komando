@@ -284,3 +284,15 @@ func TestCacheKeyCommandsAreReads(t *testing.T) {
 		}
 	}
 }
+
+// key read is bounded: --count at most 10000 items, --max-bytes at most
+// 16 MiB, so one call cannot pull a whole big value into memory.
+func TestCacheKeyReadLimits(t *testing.T) {
+	redisKeysConn(t, map[string]redisVal{"s": {typ: "string", pttl: -1, str: "hello"}})
+	for _, args := range [][]string{{"--count", "0"}, {"--count", "10001"}, {"--max-bytes", "0"}, {"--max-bytes", "16777217"}} {
+		_, e := invRun(t, append([]string{"cache", "redis", "key", "read", "c", "s"}, args...)...)
+		if e == nil || e.Code != "USAGE" {
+			t.Errorf("%v: %v, want USAGE", args, e)
+		}
+	}
+}

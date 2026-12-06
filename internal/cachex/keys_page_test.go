@@ -326,3 +326,27 @@ func num(n *int64) string {
 	}
 	return strconv.FormatInt(*n, 10)
 }
+
+// A page with --details whose time box ran out during the scan still
+// returns the keys it found and the cursor, without their details and
+// with a warning, never an error.
+func TestKeyPageTimeBoxWithDetails(t *testing.T) {
+	k := newKeyspace(t, spaceOf(1000))
+	k.slow = 300 * time.Millisecond
+	s := openSpace(t, k)
+	ctx, cancel := context.WithTimeout(context.Background(), 1*time.Second)
+	defer cancel()
+	p, err := KeyPage(ctx, s.(redisStore).c, "*", 1000, "", true)
+	if err != nil {
+		t.Fatalf("a timed-out page with details: %v", err)
+	}
+	if p.Next == "" || len(p.Items) == 0 || p.Warning == "" {
+		t.Errorf("items %d, next %q, warning %q: want a partial page with a cursor and a warning", len(p.Items), p.Next, p.Warning)
+	}
+	for _, it := range p.Items {
+		if it.Type != nil {
+			t.Errorf("%s has details after the time box ran out", it.Key)
+			break
+		}
+	}
+}
