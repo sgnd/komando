@@ -7,6 +7,12 @@ its highlights; the sections below them give the details. Versions follow
 
 ## [Unreleased]
 
+### Added
+
+- **`komando` alone says when a newer release is out.** Under its first line, at a terminal, one line names the newer release and the command to update; nothing when komando is up to date. To know, komando asks GitHub at most once a day for the newest release's tag (the request `komando update` makes, sending nothing but komando's version), in the background, never for an AI agent or in CI; no command waits for it. Only a text that is a release tag is shown, and komando never downloads or runs anything for it ([When a newer release is out](docs/features/install.md#when-a-newer-release-is-out)).
+- **`komando version -o json` gives the newest release komando heard of** (`newest`: `tag`, `newer`, `checked_at`), without a network call, for an app's Check for Updates. `komando version` no longer opens the store.
+- **`update_notice`** (`on`, `off`) turns the line and the daily request off; `KOMANDO_UPDATE_NOTICE=off` does for one environment.
+
 ## [0.25.1] - 2026-12-07
 
 ### Highlights
@@ -17,11 +23,6 @@ its highlights; the sections below them give the details. Versions follow
 ### Fixed
 
 - **`komando doctor` answers in a fraction of a second again with many credentials.** Its check for secrets that are common words read the whole vault once more for every saved credential; with about a hundred credentials that took seconds on a busy Mac (6 to 9.5 s seen), and the Mac app runs `doctor` when it opens. It now reads the vault once and names the same secrets. No command, flag, error code, exit code or JSON field changes.
-### Added
-
-- **`komando` alone says when a newer release is out.** Under its first line, at a terminal, one line names the newer release and the command to update; nothing when komando is up to date. To know, komando asks GitHub at most once a day for the newest release's tag (the request `komando update` makes, sending nothing but komando's version), in the background, never for an AI agent or in CI; no command waits for it. Only a text that is a release tag is shown, and komando never downloads or runs anything for it ([When a newer release is out](docs/features/install.md#when-a-newer-release-is-out)).
-- **`komando version -o json` gives the newest release komando heard of** (`newest`: `tag`, `newer`, `checked_at`), without a network call, for an app's Check for Updates. `komando version` no longer opens the store.
-- **`update_notice`** (`on`, `off`) turns the line and the daily request off; `KOMANDO_UPDATE_NOTICE=off` does for one environment.
 
 ## [0.25.0] - 2026-12-06
 
