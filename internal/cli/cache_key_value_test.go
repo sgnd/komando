@@ -348,3 +348,54 @@ func TestCacheKeyReadAuditHashesTheName(t *testing.T) {
 		t.Errorf("hashes %s, %s, %s: the same key must give the same hash, another key another", a, again, b)
 	}
 }
+
+// key list and key read send only reads: every command that reaches the
+// server is a read or a connection's setup, whatever the type of the key
+// and with the details, the byte budget and a missing key.
+func TestCacheKeyCommandsSendOnlyReads(t *testing.T) {
+	reads := map[string]bool{
+		"HELLO": true, "PING": true, "CLIENT": true, "SELECT": true, "AUTH": true, // a connection's setup; CLIENT NO-TOUCH changes no data
+		"SCAN": true, "TYPE": true, "PTTL": true, "MEMORY": true,
+		"STRLEN": true, "HLEN": true, "LLEN": true, "SCARD": true, "ZCARD": true, "XLEN": true,
+		"GET": true, "GETRANGE": true, "HSCAN": true, "HSTRLEN": true, "HGET": true, "SSCAN": true,
+		"LRANGE": true, "ZRANGE": true, "XRANGE": true,
+	}
+	s := redisKeysConn(t, map[string]redisVal{
+		"str": {typ: "string", pttl: -1, str: strings.Repeat("s", 9000)},
+		"sm":  {typ: "string", pttl: -1, str: "small"},
+		"l":   {typ: "list", pttl: -1, items: manyOf(50, 300)},
+		"st":  {typ: "set", pttl: -1, items: manyOf(50, 300)},
+		"z":   {typ: "zset", pttl: -1, items: manyOf(50, 300)},
+		"x":   {typ: "stream", pttl: -1, items: manyOf(50, 300)},
+		"h":   {typ: "hash", pttl: -1, hash: [][2]string{{"a", "1"}, {"b", strings.Repeat("v", 9000)}}},
+	})
+	for _, args := range [][]string{
+		{"key", "list", "c", "--details"},
+		{"key", "list", "c", "--pattern", "l*", "--count", "1"},
+		{"key", "read", "c", "str", "--max-bytes", "4096"},
+		{"key", "read", "c", "sm"},
+		{"key", "read", "c", "l", "--max-bytes", "4096"},
+		{"key", "read", "c", "st"},
+		{"key", "read", "c", "z", "--count", "3"},
+		{"key", "read", "c", "x", "--max-bytes", "4096"},
+		{"key", "read", "c", "h", "--max-bytes", "4096"},
+		{"key", "read", "c", "missing"},
+	} {
+		_, _ = invRun(t, append([]string{"cache", "redis"}, args...)...)
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	seen := map[string]bool{}
+	for _, a := range s.sent {
+		cmd := strings.ToUpper(a[0])
+		seen[cmd] = true
+		if !reads[cmd] {
+			t.Errorf("sent %q, which is no read", a)
+		}
+	}
+	for _, want := range []string{"SCAN", "TYPE", "MEMORY", "GET", "GETRANGE", "HSCAN", "LRANGE", "SSCAN", "ZRANGE", "XRANGE"} {
+		if !seen[want] {
+			t.Errorf("%s was never sent: the test does not reach that read", want)
+		}
+	}
+}
