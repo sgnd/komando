@@ -30,6 +30,9 @@ type redisKeys struct {
 	valueBytes int
 	noMemory   bool // MEMORY answers NOPERM, as under an ACL without it
 	noNoValues bool // HSCAN refuses NOVALUES, as before Redis 7.4
+	// sampled: MEMORY USAGE answers from the first five items only, as
+	// Redis's sampling can, so one big item later is not in the estimate
+	sampled bool
 }
 
 // dataSent is how many commands reached the server besides a connection's
@@ -412,4 +415,48 @@ func TestCacheKeyCommandsAskForAgents(t *testing.T) {
 			}
 		}
 	})
+}
+
+// A dry run of key list or key read by an AI agent sends nothing to the
+// cache and opens no window, with or without the flags a real run needs,
+// also on a protected conn: a dry run never returns data the same call
+// without --dry-run would have needed a person for. It says the real run
+// would stop or ask.
+func TestCacheKeyCommandsDryRunSendsNothingForAnAgent(t *testing.T) {
+	for _, c := range []struct {
+		name      string
+		protected bool
+		flags     []string
+	}{
+		{"--dry-run", false, []string{"--dry-run"}},
+		{"--allow-dangerous --dry-run", false, []string{"--allow-dangerous", "--dry-run"}},
+		{"protected, --yes --dry-run", true, []string{"--yes", "--dry-run"}},
+		{"protected, both flags, --dry-run", true, []string{"--allow-dangerous", "--yes", "--dry-run"}},
+	} {
+		for _, cmd := range [][]string{{"key", "list", "c"}, {"key", "read", "c", "s"}} {
+			t.Run(c.name+"/"+cmd[1], func(t *testing.T) {
+				s := redisKeysConn(t, map[string]redisVal{"s": {typ: "string", pttl: -1, str: "sess-made-up"}})
+				if c.protected {
+					if _, e := invRun(t, "cache", "redis", "edit", "c", "--protected"); e != nil {
+						t.Fatal(e)
+					}
+				}
+				before := s.dataSent()
+				n := asAgent(t, true, true)
+				d, e := invRun(t, append(append([]string{"cache", "redis"}, cmd...), c.flags...)...)
+				if sent := s.dataSent() - before; sent != 0 {
+					t.Errorf("%d commands sent in a dry run", sent)
+				}
+				if *n != 0 {
+					t.Errorf("%d windows in a dry run", *n)
+				}
+				if strings.Contains(fmt.Sprint(d, e), "sess-made-up") {
+					t.Errorf("the value came out: %v %v", d, e)
+				}
+				if e != nil && e.Code != "POLICY_BLOCKED" {
+					t.Errorf("the dry run: %v", e)
+				}
+			})
+		}
+	}
 }

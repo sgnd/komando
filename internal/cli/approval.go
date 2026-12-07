@@ -134,7 +134,13 @@ func (cl *call) personAllowsFor(flag, what string, why ...string) bool {
 // window opened for --reveal does not answer a later --yes check, nor the
 // other way round. A gate without hooks has no window: an agent is refused.
 func (g *gate) personAllowsFlags(flags []string, what string, why ...string) bool {
-	if !g.who.IsAgent() || g.dryRun {
+	if !g.who.IsAgent() {
+		return true
+	}
+	if g.dryRun { // no window in a dry run: the plan shows, and no target data (dryRunHeld)
+		if g.hooks != nil {
+			g.hooks.skippedAsk()
+		}
 		return true
 	}
 	if g.hooks == nil {
@@ -402,9 +408,18 @@ func (cl *call) policyStop(e *out.Error) error { return cl.gate().policyStop(e) 
 
 // wouldBlock records, in a dry run, the stop e the real run would make.
 func (cl *call) wouldBlock(e *out.Error) {
+	cl.heldInDryRun.Store(true)
 	stdApprovalHint(cl, e)
 	cl.out.WouldBlock(e)
 }
+
+func (cl *call) skippedAsk() { cl.heldInDryRun.Store(true) }
+
+// dryRunHeld says this command is a dry run that passed a check the real
+// run stops at or asks a person for: it shows its plan and sends no read
+// to a target, so a dry run never returns data that the same call without
+// --dry-run would have needed a person for.
+func (cl *call) dryRunHeld() bool { return cl.dryRun() && cl.heldInDryRun.Load() }
 
 // approvalHint rewrites the hint of a safety stop for an AI agent: it tells
 // it how a person allows the command, or that the person said no.

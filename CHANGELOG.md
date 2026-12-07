@@ -11,6 +11,10 @@ its highlights; the sections below them give the details. Versions follow
 
 - **`komando cache redis key list` and `key read`: browse a Redis cache.** `key list` lists keys a page at a time with SCAN (never KEYS): `--pattern`, `--limit` (100, at most 1000), `--cursor` to go on, and `--details` for each key's type, time to live, memory and length in two round trips per page (at most 100 keys; on Redis 7.2 and later without touching the keys' LRU or LFU data); a key that never expires says `expires: never`. A page is time-boxed (`--timeout`, else 10 s) and a Cluster is scanned master by master. `key read` prints one value by its type, at most `--count` items, within one byte budget for the whole value (`--max-bytes`, 64 KiB), checked before each read where the server can tell a size; a cut value says `truncated`. For an AI agent both are as strict as a destructive query (`--allow-dangerous` and a person's yes, also `--yes` on a protected conn); for a person and the Mac app they are reads. They hide what `raw` hides ([List keys and read a value](docs/features/caches.md#list-keys-and-read-a-value-redis)). A table of 100 keys was about 300 `raw` calls.
 
+### Fixed
+
+- **An AI agent's dry run sends nothing where the real run needs a person's yes.** A dry run opens no window, so it shows the plan and now also sends no read to the target and runs no kubeconfig login program when the real run would ask a person or stop first. Before, a trusted login program that matches a destructive rule ran in an agent's `--dry-run --allow-dangerous`, and its read printed the cluster's answer.
+
 ## [0.26.1] - 2026-12-07
 
 ### Highlights

@@ -85,6 +85,11 @@ func withCachePreview(cl *call, ctx context.Context, name, connExpr string, v dr
 			fn = preview
 		}
 	}
+	if cl.dryRunHeld() {
+		audit(cl, st, name, nil, "", true, rec)
+		cl.out.Print(name, map[string]any{"conn": c.Name, "risk": v.Risk.String(), "dry_run": true, "note": "nothing sent: the real run needs a person's yes first"}, nil)
+		return nil
+	}
 	a, err := openAccess(cl, ctx, st, c)
 	if err != nil {
 		return fail(err)
