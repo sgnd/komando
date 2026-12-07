@@ -249,26 +249,8 @@ type Reseal func(v SealedValue, from, to string) (SealedValue, error)
 // again under its new name by reseal. The caller checks the names' form
 // (inventory.ValidName) and that a person asked for it.
 func RenameCredentials(asks []CredentialRenameAsk, dryRun bool, reseal Reseal, audit func([]CredentialRename) ([]byte, error)) ([]CredentialRename, error) {
-	if len(asks) == 0 {
-		return nil, out.Usage("give at least one --rename RECORD-ID=NEW-NAME")
-	}
-	ids, tos := map[string]bool{}, map[string]bool{}
-	for i, a := range asks {
-		a.ID, a.To = strings.TrimSpace(a.ID), strings.TrimSpace(a.To)
-		asks[i] = a
-		if a.To == "" {
-			return nil, out.Usage("give record %s a name", a.ID)
-		}
-		if err := ReservedCredential(a.To); err != nil {
-			return nil, err
-		}
-		if ids[a.ID] {
-			return nil, out.Usage("record %s is asked for twice: give each record one new name", a.ID)
-		}
-		if tos[a.To] {
-			return nil, out.Usage("two records are asked for one new name: give each its own")
-		}
-		ids[a.ID], tos[a.To] = true, true
+	if err := checkRenameAsks(asks); err != nil {
+		return nil, err
 	}
 	d, err := DB(!dryRun)
 	if err != nil {
@@ -311,33 +293,7 @@ func RenameCredentials(asks []CredentialRenameAsk, dryRun bool, reseal Reseal, a
 		if dryRun {
 			return nil
 		}
-		shared := map[string]bool{}
-		for _, d := range dups {
-			shared[d.Name] = true
-		}
-		for i, p := range plans {
-			c := *st.creds[p.ID]
-			c.Name = p.To
-			if c.Value != nil {
-				if reseal == nil {
-					return errors.New("store: record " + p.ID + " holds a value, and nothing was given to seal it under its new name")
-				}
-				v, err := reseal(*c.Value, p.From, p.To)
-				if err != nil {
-					return fmt.Errorf("the value of record %s: %w", p.ID, err)
-				}
-				c.Value = &v
-			}
-			b, err := json.Marshal(&c)
-			if err != nil {
-				return err
-			}
-			if _, err := tx.Put(KindCredential, p.ID, b); err != nil {
-				return err
-			}
-			plans[i].Written = true
-		}
-		if err := checkCredentialNames(tx, shared); err != nil {
+		if err := writeRenames(tx, st, dups, plans, reseal); err != nil {
 			return err
 		}
 		if audit != nil {
@@ -362,6 +318,66 @@ func RenameCredentials(asks []CredentialRenameAsk, dryRun bool, reseal Reseal, a
 		return nil, err
 	}
 	return plans, nil
+}
+
+// checkRenameAsks trims asks in place and refuses an empty or reserved
+// name, a record asked for twice and one name asked for two records.
+func checkRenameAsks(asks []CredentialRenameAsk) error {
+	if len(asks) == 0 {
+		return out.Usage("give at least one --rename RECORD-ID=NEW-NAME")
+	}
+	ids, tos := map[string]bool{}, map[string]bool{}
+	for i, a := range asks {
+		a.ID, a.To = strings.TrimSpace(a.ID), strings.TrimSpace(a.To)
+		asks[i] = a
+		if a.To == "" {
+			return out.Usage("give record %s a name", a.ID)
+		}
+		if err := ReservedCredential(a.To); err != nil {
+			return err
+		}
+		if ids[a.ID] {
+			return out.Usage("record %s is asked for twice: give each record one new name", a.ID)
+		}
+		if tos[a.To] {
+			return out.Usage("two records are asked for one new name: give each its own")
+		}
+		ids[a.ID], tos[a.To] = true, true
+	}
+	return nil
+}
+
+// writeRenames writes plans in tx: each record under its new name, its
+// value sealed again by reseal, then the check that no name is shared but
+// the ones dups held before this step.
+func writeRenames(tx *sealdb.Tx, st *stored3, dups []CredentialDuplicate, plans []CredentialRename, reseal Reseal) error {
+	shared := map[string]bool{}
+	for _, d := range dups {
+		shared[d.Name] = true
+	}
+	for i, p := range plans {
+		c := *st.creds[p.ID]
+		c.Name = p.To
+		if c.Value != nil {
+			if reseal == nil {
+				return errors.New("store: record " + p.ID + " holds a value, and nothing was given to seal it under its new name")
+			}
+			v, err := reseal(*c.Value, p.From, p.To)
+			if err != nil {
+				return fmt.Errorf("the value of record %s: %w", p.ID, err)
+			}
+			c.Value = &v
+		}
+		b, err := json.Marshal(&c)
+		if err != nil {
+			return err
+		}
+		if _, err := tx.Put(KindCredential, p.ID, b); err != nil {
+			return err
+		}
+		plans[i].Written = true
+	}
+	return checkCredentialNames(tx, shared)
 }
 
 // checkCredentialNames is CheckCredentialNames that lets the names in
