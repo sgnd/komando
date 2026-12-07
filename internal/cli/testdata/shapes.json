@@ -87,6 +87,7 @@
         "max_output_bytes": "number",
         "parallel": "number",
         "prompt_style": "string",
+        "update_notice": "string",
         "vpn_idle": "string"
       }
     },
@@ -324,6 +325,7 @@
         "max_output_bytes": "string",
         "parallel": "string",
         "prompt_style": "string",
+        "update_notice": "string",
         "vpn_idle": "string"
       },
       "vpns": []
