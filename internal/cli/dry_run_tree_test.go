@@ -2,6 +2,7 @@ package cli
 
 import (
 	"fmt"
+	"maps"
 	"net"
 	"slices"
 	"sort"
@@ -11,6 +12,8 @@ import (
 	"time"
 
 	"github.com/spf13/cobra"
+
+	"github.com/sgnd/komando/internal/capability"
 
 	"github.com/sgnd/komando/internal/out"
 )
@@ -45,13 +48,37 @@ func newCountingTarget(t *testing.T) *countingTarget {
 
 func (ct *countingTarget) port() int { return ct.ln.Addr().(*net.TCPAddr).Port }
 
-// dryRunTreeFamilies are the groups whose commands reach a target. The
-// others work on this computer only (settings, credentials, the audit log,
-// login, update), or start a program that stays up (tunnel, vpn): their
-// dry runs were read by hand.
-var dryRunTreeFamilies = map[string]bool{
-	"host": true, "database": true, "cache": true, "queue": true, "storage": true,
-	"registry": true, "cluster": true, "copy": true, "snippet": true, "group": true,
+// dryRunTreeLocal are the top-level groups the walk leaves out, each with
+// why: they work on this computer only, or start something that stays up.
+// Every other group is walked, so a new group is walked without an edit.
+var dryRunTreeLocal = map[string]string{
+	"agent":      "writes the agent's skill and hook files on this computer",
+	"audit":      "reads and checks the local audit log",
+	"completion": "prints a shell completion script",
+	"config":     "changes local settings",
+	"credential": "the local store; outside secret stores have no stand-in here (their reads ask a person)",
+	"doctor":     "checks this computer and the local store",
+	"export":     "writes a local file",
+	"import":     "reads a local file into the store",
+	"guide":      "prints text",
+	"schema":     "prints text",
+	"list":       "lists the local store",
+	"status":     "reads local state",
+	"login":      "a cloud login opens a browser for a person",
+	"logout":     "drops a local login",
+	"policy":     "changes local rules",
+	"ssh-gate":   "prints a key line for authorized_keys",
+	"update":     "replaces this program from GitHub: never in a test",
+	"version":    "prints the version",
+	"vpn":        "starts a tunnel that stays up, as root",
+}
+
+// dryRunTreeNoStandIn are the kinds of the walked groups that have no
+// counting stand-in, each with why. A walked command of a kind with no
+// seed and no reason here fails the walk, so a new kind cannot pass unseen.
+var dryRunTreeNoStandIn = map[string]string{
+	"database snowflake": "the address is a cloud account name, with no host or port to point at a stand-in",
+	"database sqlite":    "a local file: there is no server to reach",
 }
 
 // dryRunTreeSeeds are the conns the walk runs against, one per kind that
@@ -80,6 +107,12 @@ var dryRunTreeSeeds = []struct {
 	{"database", "bigquery", "bigquery://my-project/shop?endpoint=http://127.0.0.1:%d", nil},
 	{"registry", "oci", "registry://127.0.0.1:%d?tls=false", nil},
 	{"cluster", "kubernetes", "kubernetes://127.0.0.1:%d", []string{"--credential", "tree-pass"}},
+	{"host", "winrm", "winrm://admin@127.0.0.1:%d", []string{"--credential", "tree-winrm-pass"}},
+	{"queue", "pubsub", "pubsub://my-project?endpoint=http://127.0.0.1:%d", nil},
+	{"storage", "azblob", "azblob://devstoreaccount1@files?endpoint=http://127.0.0.1:%d/devstoreaccount1", []string{"--credential", "tree-azblob-key"}},
+	{"storage", "gcs", "gs://my-bucket/files?endpoint=http://127.0.0.1:%d", nil},
+	{"storage", "smb", "smb://alice@127.0.0.1:%d/team", []string{"--credential", "tree-smb-pass"}},
+	{"storage", "webdav", "webdav://alice@127.0.0.1:%d/files?insecure=1", []string{"--credential", "tree-webdav-pass"}},
 }
 
 // An AI agent's --dry-run never reaches a target that the same command
@@ -93,7 +126,10 @@ func TestAgentDryRunReachesNoTargetPastAPerson(t *testing.T) {
 	unixOnly(t, "counting targets on 127.0.0.1 and the ssh seed's known-hosts file")
 	invHome(t)
 	t.Chdir(t.TempDir()) // a real run that downloads writes here
-	setSecret(t, "tree-pass", "tree-pass-value")
+	// one credential each: a credential carries the user of its entries
+	for _, name := range []string{"tree-pass", "tree-winrm-pass", "tree-azblob-key", "tree-smb-pass", "tree-webdav-pass"} {
+		setSecret(t, name, name+"-value")
+	}
 	targets := map[string]*countingTarget{} // "family kind" -> target
 	conns := map[string]string{}            // "family kind" -> conn name
 	for _, s := range dryRunTreeSeeds {
@@ -106,6 +142,8 @@ func TestAgentDryRunReachesNoTargetPastAPerson(t *testing.T) {
 		targets[s.family+" "+s.kind] = ct
 		conns[s.family+" "+s.kind] = name
 	}
+	// a swarm is reached over a host's SSH: its commands use the ssh stand-in
+	targets["cluster swarm"], conns["cluster swarm"] = targets["host ssh"], conns["host ssh"]
 	// host names the examples of the groups without a kind use
 	for _, alias := range []string{"web1", "web2"} {
 		if _, e := cliRun(t, "host", "ssh", "add", alias, fmt.Sprintf("root@127.0.0.1:%d", targets["host ssh"].port()), "--protected"); e != nil {
@@ -136,7 +174,7 @@ func TestAgentDryRunReachesNoTargetPastAPerson(t *testing.T) {
 	var walk func(c *cobra.Command)
 	walk = func(c *cobra.Command) {
 		if c.Runnable() && !c.HasSubCommands() {
-			if p := strings.Fields(c.CommandPath()); len(p) > 1 && dryRunTreeFamilies[p[1]] {
+			if p := strings.Fields(c.CommandPath()); len(p) > 1 && dryRunTreeLocal[p[1]] == "" {
 				leaves = append(leaves, c)
 			}
 		}
@@ -145,6 +183,23 @@ func TestAgentDryRunReachesNoTargetPastAPerson(t *testing.T) {
 		}
 	}
 	walk(newRoot(treeCall()))
+
+	kinds := map[string]bool{} // "type provider" of every registered kind
+	for _, l := range capability.All() {
+		if l.Provider != "" {
+			kinds[l.Type+" "+l.Provider] = true
+		}
+	}
+	unseen := map[string]bool{}
+	for _, leaf := range leaves {
+		if p := strings.Fields(leaf.CommandPath())[1:]; len(p) > 1 && kinds[p[0]+" "+p[1]] &&
+			conns[p[0]+" "+p[1]] == "" && dryRunTreeNoStandIn[p[0]+" "+p[1]] == "" {
+			unseen[p[0]+" "+p[1]] = true
+		}
+	}
+	for _, k := range slices.Sorted(maps.Keys(unseen)) {
+		t.Errorf("kind %q has commands the walk runs, but no stand-in in dryRunTreeSeeds and no reason in dryRunTreeNoStandIn", k)
+	}
 
 	extras := [][]string{nil, {"--allow-dangerous"}, {"--allow-dangerous", "--yes"}}
 	reached, runs := map[string]bool{}, 0
@@ -155,8 +210,12 @@ func TestAgentDryRunReachesNoTargetPastAPerson(t *testing.T) {
 		if len(path) > 1 {
 			conn = conns[path[0]+" "+path[1]]
 		}
+		flagSets := extras
+		if leaf.Flags().Lookup("write") != nil { // a write's dry run opens no transaction past a person either
+			flagSets = append(slices.Clone(extras), []string{"--write", "--allow-dangerous", "--yes"})
+		}
 		for _, args := range dryRunTreeInvocations(leaf, path, conn) {
-			for _, x := range extras {
+			for _, x := range flagSets {
 				a := slices.Concat(args, x)
 				if i := slices.Index(args, "--"); i >= 0 { // flags go before the command after --
 					a = slices.Concat(args[:i], x, args[i:])
