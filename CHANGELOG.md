@@ -7,15 +7,24 @@ its highlights; the sections below them give the details. Versions follow
 
 ## [Unreleased]
 
+## [0.26.1] - 2026-12-07
+
+### Highlights
+
+- **A store where two credentials share a name opens again.** From v0.18.0, a new key could take the name of a password or a token. The store then held two credentials with one name, and every command stopped with `STATE_CORRUPT`, as if the store had been changed outside komando. komando now refuses such a name, says which records share one, and repairs it with `komando doctor --credential-duplicates`; nothing is lost.
+- **Scripts and AI agents.** One new error code (`CREDENTIAL_EXISTS`, exit 8) and two new `doctor` flags (`--credential-duplicates`, `--rename`) that only a person at a terminal may run; no command, flag, error code, exit code or JSON field is removed or renamed, and the output contract stays 3. Update with `komando update` ([Update to v0.26.1](docs/features/install.md#update-to-v0261)).
+
 ### Fixed
 
-- **A key no longer takes the name of a password or a token.** Keys, passwords and tokens share one list of names, but a new or renamed key was checked against the other keys only, so from v0.18.0 a key could take a password's or a token's name. The store then held two credentials with one name, and every command stopped with `STATE_CORRUPT` ("store was changed outside komando"), although nothing outside komando had changed it. Such a key is now refused with `CREDENTIAL_EXISTS` (exit 8), no write step keeps two credentials with one name, and the `STATE_CORRUPT` of a store that holds such a pair names the two records by ID and the repair ([Where komando keeps its data](docs/features/settings.md#where-komando-keeps-its-data)).
-
+- **A name two credentials share no longer locks the saved data.** Keys, passwords and tokens share one list of names, but a new or renamed key was checked against the other keys only, so from v0.18.0 a key could take a password's or a token's name. The store then held two credentials with one name, and every command stopped with `STATE_CORRUPT` ("store was changed outside komando"), although nothing outside komando had changed it. That `STATE_CORRUPT` now names the two records by ID, never the name, and names the repair.
+- **The store refuses a name another credential has.** A key over a password's or a token's name is refused with `CREDENTIAL_EXISTS` (exit 8), in a dry run too, and no write keeps two credentials with one name.
+- **`komando doctor --credential-duplicates` lists and repairs such a pair**, for a person in their own terminal. To repair a store that stopped:
+  1. Update komando (`komando update`).
+  2. List: `komando doctor --credential-duplicates` shows each name two records share, which record is newer, and what uses each record.
+  3. Dry run: `komando doctor --credential-duplicates --rename RECORD-ID=NEW-NAME --dry-run`, with the ID of the newer record and a name of your choice, shows what would change and writes nothing.
+  4. Real run: the same line without `--dry-run`. komando shows the plan, asks, copies `store.db` first and reads the copy back, then gives the newer record its new name. The older record keeps the name, so what uses the name reaches it as before; a value is sealed again under its new name; nothing is deleted.
+  5. Check: `komando host ssh list` answers again and `komando doctor --credential-duplicates` finds nothing to repair. The copy, `store.db.before-credential-rename-...` beside `store.db`, holds every secret of the store: delete it yourself once komando works.
 - **`komando` alone says when its saved data does not open.** At a terminal it fell back to the plain help with no word why, which read like an old or empty komando. It now says, in one line above the help, that the saved data does not open, that nothing is lost by waiting, and which `komando doctor` command tells why. Scripts, AI agents and piped output get no such line.
-
-### Added
-
-- **`komando doctor --credential-duplicates`** lists every name two credential records share, which record is newer, and which entries reach each. With `--rename RECORD-ID=NEW-NAME` (once for each pair; `--dry-run` shows the plan) it copies `store.db` first and reads the copy back, then gives the newer records new names in one write step with its audit record (`doctor.credential-rename`): the older record keeps the name and what uses it, a value is sealed again under its new name, and nothing is deleted. For a person in their own terminal only.
 
 ## [0.26.0] - 2026-12-07
 
@@ -6048,7 +6057,8 @@ First release.
 - Safety: dangerous-command filter, protected servers, dry run, server identity check, audit log
 - Readable text in a terminal, JSON for AI agents
 
-[Unreleased]: https://github.com/sgnd/komando/compare/v0.26.0...HEAD
+[Unreleased]: https://github.com/sgnd/komando/compare/v0.26.1...HEAD
+[0.26.1]: https://github.com/sgnd/komando/compare/v0.26.0...v0.26.1
 [0.26.0]: https://github.com/sgnd/komando/compare/v0.25.1...v0.26.0
 [0.25.1]: https://github.com/sgnd/komando/compare/v0.25.0...v0.25.1
 [0.25.0]: https://github.com/sgnd/komando/compare/v0.24.1...v0.25.0

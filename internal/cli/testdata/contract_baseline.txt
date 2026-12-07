@@ -1,7 +1,7 @@
 # The documented keys of komando's JSON output at the newest release.
 # TestContractNumber (contract_test.go) compares this tree with it.
 # Recorded, never edited by hand: see the comment above TestContractNumber.
-release v0.26.0
+release v0.26.1
 contract 3
 command agent
 command agent skill
@@ -673,6 +673,7 @@ data_field config show: settings.mask_personal
 data_field config show: settings.max_output_bytes
 data_field config show: settings.parallel
 data_field config show: settings.prompt_style
+data_field config show: settings.update_notice
 data_field config show: settings.vpn_idle
 data_field copy - web:/tmp/motd --size 12 --dry-run: direction
 data_field copy - web:/tmp/motd --size 12 --dry-run: dst
@@ -760,6 +761,7 @@ data_field export: settings.mask_personal
 data_field export: settings.max_output_bytes
 data_field export: settings.parallel
 data_field export: settings.prompt_style
+data_field export: settings.update_notice
 data_field export: settings.vpn_idle
 data_field export: vpns
 data_field facts web (recorded): results
@@ -1116,6 +1118,7 @@ error_code CONN_EXISTS
 error_code CONN_UNREACHABLE
 error_code CONSUMER_GROUP_NOT_FOUND
 error_code CONSUMER_NOT_FOUND
+error_code CREDENTIAL_EXISTS
 error_code CREDENTIAL_IN_USE
 error_code DB_AUTH
 error_code DB_BYTES_LIMIT
