@@ -233,9 +233,8 @@ risky verbs also need --allow-dangerous.`,
 				return err
 			}
 			rec, plan := kubectlRunPlan(cl, t.conn.Name, args[1:])
-			if cl.dryRun() && (cl.dryRunHeld() || risk > driver.RiskRead && !serverDryRun(args[1:])) {
-				// the server cannot dry-run it, or the real run needs a
-				// person's yes first (dryRunHeld): show it, run nothing
+			if cl.dryRun() && risk > driver.RiskRead && !serverDryRun(args[1:]) {
+				// the server cannot dry-run it: show it, run nothing
 				cl.out.Print("cluster.run", plan, nil)
 				return nil
 			}
