@@ -120,8 +120,29 @@ func itemsOf(ctx context.Context, c redis.Cmdable, names []string, details bool)
 		}
 		return items, late, nil
 	}
-	items, err = describePage(ctx, c, names)
+	err = noTouch(ctx, c, func(c redis.Cmdable) error {
+		items, err = describePage(ctx, c, names)
+		return err
+	})
 	return items, false, err
+}
+
+// noTouch runs fn on one connection of c that leaves the keys' LRU and LFU
+// data as they were (CLIENT NO-TOUCH ON, Redis 7.2), so a scan with details
+// does not change what the server evicts first; it says OFF again before
+// the connection goes back to the pool. A server without NO-TOUCH answers
+// with an error and is used as it is: there the details count as accesses.
+func noTouch(ctx context.Context, c redis.Cmdable, fn func(redis.Cmdable) error) error {
+	cl, ok := c.(*redis.Client)
+	if !ok {
+		return fn(c)
+	}
+	conn := cl.Conn()
+	defer conn.Close()
+	if conn.Do(ctx, "CLIENT", "NO-TOUCH", "ON").Err() == nil {
+		defer conn.Do(context.WithoutCancel(ctx), "CLIENT", "NO-TOUCH", "OFF")
+	}
+	return fn(conn)
 }
 
 // describePage reads TYPE, PTTL and MEMORY USAGE of every key in one

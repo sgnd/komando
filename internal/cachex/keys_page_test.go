@@ -33,6 +33,13 @@ type keyspace struct {
 	slow     time.Duration   // each SCAN waits this long
 	gone     map[string]bool // listed by SCAN, then deleted: TYPE says none
 	sent     [][]string      // every command but a connection's setup, as received
+	conns    int             // connections accepted
+	byConn   []connCmd       // every command, with its connection
+}
+
+type connCmd struct {
+	conn int
+	args []string
 }
 
 type spaceKey struct {
@@ -73,6 +80,10 @@ func (k *keyspace) names() []string {
 
 func (k *keyspace) serve(c net.Conn) {
 	defer c.Close()
+	k.mu.Lock()
+	k.conns++
+	id := k.conns
+	k.mu.Unlock()
 	r := bufio.NewReader(c)
 	burst := false
 	for {
@@ -81,6 +92,9 @@ func (k *keyspace) serve(c net.Conn) {
 			return
 		}
 		cmd := strings.ToUpper(args[0])
+		k.mu.Lock()
+		k.byConn = append(k.byConn, connCmd{id, args})
+		k.mu.Unlock()
 		// a connection's setup (HELLO, PING, CLIENT) is no round trip of the page
 		setup := cmd == "HELLO" || cmd == "PING" || cmd == "CLIENT"
 		if !burst && !setup {
@@ -543,5 +557,37 @@ func TestKeyPageDetailsAtMostDetailsMax(t *testing.T) {
 	p, err = KeyPage(context.Background(), c, "*", PageMax, "", false)
 	if err != nil || len(p.Items) <= DetailsMax {
 		t.Errorf("a page without details: %d keys, %v; the cap is for details only", len(p.Items), err)
+	}
+}
+
+// The details of a page leave the keys' LRU and LFU data as they were: they
+// are asked on one connection that says CLIENT NO-TOUCH ON first (Redis
+// 7.2), and says OFF again before the connection goes back to the pool.
+func TestKeyPageDetailsTouchNothing(t *testing.T) {
+	k := newKeyspace(t, spaceOf(20))
+	c := redis.NewClient(&redis.Options{Addr: k.ln.Addr().String()})
+	defer c.Close()
+	if _, err := KeyPage(context.Background(), c, "*", 100, "", true); err != nil {
+		t.Fatal(err)
+	}
+	k.mu.Lock()
+	defer k.mu.Unlock()
+	on, off, typeConn := -1, -1, -1
+	for i, cc := range k.byConn {
+		w := strings.ToUpper(strings.Join(cc.args, " "))
+		switch {
+		case w == "CLIENT NO-TOUCH ON" && on < 0:
+			on = i
+		case w == "CLIENT NO-TOUCH OFF":
+			off = i
+		case strings.HasPrefix(w, "TYPE ") && typeConn < 0:
+			typeConn = i
+		}
+	}
+	if on < 0 || typeConn < 0 || on > typeConn || k.byConn[on].conn != k.byConn[typeConn].conn {
+		t.Fatalf("NO-TOUCH ON at %d, the first TYPE at %d: the details must follow NO-TOUCH on its connection", on, typeConn)
+	}
+	if off < typeConn || k.byConn[off].conn != k.byConn[on].conn {
+		t.Errorf("NO-TOUCH OFF at %d: the connection must say OFF after the details", off)
 	}
 }

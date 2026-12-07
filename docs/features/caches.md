@@ -99,7 +99,10 @@ more: komando cache redis key list prod-redis --cursor 48213
   goes on where the page stopped; the last page has none.
 - `--details` adds each key's type, time to live, memory (`MEMORY
   USAGE`, with the server's default sampling) and length, in two round
-  trips for the whole page, and holds at most 100 keys a page. A key that
+  trips for the whole page, and holds at most 100 keys a page. On Redis
+  7.2 and later the details leave the keys' LRU and LFU data as they were
+  (`CLIENT NO-TOUCH`); an older server counts them as accesses, so a scan
+  with details can change which keys it evicts first. A key that
   never expires says `expires: never`, never -1. A field the server
   refuses (an ACL without `MEMORY`, a Redis before 4.0) is left out; a key
   deleted since the scan has the type `none`.
