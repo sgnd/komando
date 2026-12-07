@@ -18,7 +18,7 @@ const (
 	keyFilePersonWords = "Use a passphrase of 15+ characters with `komando config vault passphrase`"
 	keyFileAgentWords  = "Tell the person to run `komando config vault passphrase`"
 	newStoreQuestion   = "Protect the store with a passphrase? [y/N] "
-	newStoreCostWords  = "every script, cron job and CI run on this computer needs KOMANDO_VAULT_PASS set"
+	newStoreCostWords  = "scripts, cron jobs and CI runs here need KOMANDO_VAULT_PASS"
 )
 
 // noStoreNoPass is a komando home with no store yet, on a computer whose
