@@ -239,7 +239,7 @@ func TestBackupStoreIsVerified(t *testing.T) {
 // under its new name: without one the step writes nothing.
 func TestRenameWithAValueNeedsAReseal(t *testing.T) {
 	credHome(t)
-	putCred(t, "made-up-a", CredKey)
+	putCred(t, "made-up-a", CredToken) // older, of no key: the change time decides
 	d, err := DB(true)
 	if err != nil {
 		t.Fatal(err)

@@ -14,6 +14,16 @@ its highlights; the sections below them give the details. Versions follow
 ### Fixed
 
 - **An AI agent's dry run sends nothing where the real run needs a person's yes.** A dry run opens no window, so it shows the plan and now also sends no read to the target and runs no kubeconfig login program when the real run would ask a person or stop first. Before, a trusted login program that matches a destructive rule ran in an agent's `--dry-run --allow-dangerous`, and its read printed the cluster's answer.
+## [0.26.2] - 2026-12-07
+
+### Highlights
+
+- **The repair of a name two credentials share renames the key.** When a key shares its name with a password or a token, `komando doctor --credential-duplicates` now always offers the key for a new name, so what uses the name keeps the password or the token. Before, the record changed last was offered, which could be the password.
+- **Scripts and AI agents.** No command, flag, error code, exit code or JSON field changes, and the output contract stays 3. Update with `komando update` ([Update to v0.26.2](docs/features/install.md#update-to-v0262)).
+
+### Fixed
+
+- **`komando doctor --credential-duplicates` takes the key as the newer record of a key and a password or a token.** It took the record changed last, so a password saved again after its name was shared, or a change of the vault's key, made the password the record to rename, and every entry that uses the name by name would have moved to the key. Only a key could take another credential's name, so the key is now the newer one whatever its change time; between records of one kind the change time still decides.
 
 ## [0.26.1] - 2026-12-07
 
@@ -6065,7 +6075,8 @@ First release.
 - Safety: dangerous-command filter, protected servers, dry run, server identity check, audit log
 - Readable text in a terminal, JSON for AI agents
 
-[Unreleased]: https://github.com/sgnd/komando/compare/v0.26.1...HEAD
+[Unreleased]: https://github.com/sgnd/komando/compare/v0.26.2...HEAD
+[0.26.2]: https://github.com/sgnd/komando/compare/v0.26.1...v0.26.2
 [0.26.1]: https://github.com/sgnd/komando/compare/v0.26.0...v0.26.1
 [0.26.0]: https://github.com/sgnd/komando/compare/v0.25.1...v0.26.0
 [0.25.1]: https://github.com/sgnd/komando/compare/v0.25.0...v0.25.1
