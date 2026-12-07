@@ -54,6 +54,14 @@ type idFate struct {
 }
 
 // idCarriers maps each of today's IDs to its fate.
+// internalsAfterTheFreeze are hidden commands komando runs itself that came
+// after internal/capability's frozen list of IDs (testdata/v0_17_ids.txt),
+// with the leaf each one serves, as capability.Internals has them for the
+// frozen IDs.
+var internalsAfterTheFreeze = []capability.Internal{
+	{Today: "newest-check", For: capability.Key{Verb: "version"}}, // the daily check of the newest release, started by version and komando alone
+}
+
 func idCarriers() map[string]idFate {
 	m := map[string]idFate{}
 	for _, l := range capability.All() {
@@ -81,7 +89,7 @@ func idCarriers() map[string]idFate {
 		f.gone = &g
 		m[g.Today] = f
 	}
-	for _, in := range capability.Internals() {
+	for _, in := range slices.Concat(capability.Internals(), internalsAfterTheFreeze) {
 		f := m[in.Today]
 		f.internal = &in
 		m[in.Today] = f
