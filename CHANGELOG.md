@@ -7,6 +7,10 @@ its highlights; the sections below them give the details. Versions follow
 
 ## [Unreleased]
 
+### Fixed
+
+- **`komando doctor --credential-duplicates` takes the key as the newer record of a key and a password or a token.** It took the record changed last, so a password saved again after its name was shared, or a change of the vault's key, made the password the record to rename, and every entry that uses the name by name would have moved to the key. Only a key could take another credential's name, so the key is now the newer one whatever its change time; between records of one kind the change time still decides.
+
 ## [0.26.1] - 2026-12-07
 
 ### Highlights

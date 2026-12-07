@@ -246,19 +246,79 @@ func TestDoctorCredentialDuplicatesIsForAPerson(t *testing.T) {
 // A record that holds a value keeps it under its new name. The value is
 // sealed with the name, so the rename seals it again in the same step: it
 // opens under the new name, and the vault still takes new values (its key
-// check opens the renamed one).
+// check opens the renamed one). The pair here is a password and a token
+// written later with the same sealed value, as only a write past komando
+// could leave: the newer of two records of one kind is the later one.
 func TestDoctorRenameKeepsTheValue(t *testing.T) {
 	older, _ := dupHome(t)
-	rawCredRow(t, older, func(*store.Credential) {}) // the password is now the newer record
+	d, err := store.DB(false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var pw store.Credential
+	if err := d.View(context.Background(), func(tx *sealdb.Tx) error {
+		r, err := tx.Get(older)
+		if err == nil {
+			err = json.Unmarshal(r.Data, &pw)
+		}
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	store.Close()
+	token := rawCredRow(t, "", func(c *store.Credential) { *c = pw; c.Kind = store.CredToken })
+	dups, err := store.CredentialDuplicates()
+	if err != nil || len(dups) != 1 || len(dups[0].Rows) != 3 {
+		t.Fatalf("the rows: %+v, %v", dups, err)
+	}
 	asTerminalPerson(t)
-	if _, e := invRun(t, "doctor", "--credential-duplicates", "--rename", older+"=made-up-name-pass"); e != nil {
+	key := ""
+	for _, r := range dups[0].Rows {
+		if r.Kind == store.CredKey {
+			key = r.ID
+		}
+	}
+	if _, e := invRun(t, "doctor", "--credential-duplicates", "--rename", key+"=made-up-name-key"); e != nil {
 		t.Fatal(e)
 	}
-	if v, err := vault.Get("made-up-name-pass"); err != nil || v != "made-up-pass-1" {
+	asTerminalPerson(t)
+	if _, e := invRun(t, "doctor", "--credential-duplicates", "--rename", token+"=made-up-name-token"); e != nil {
+		t.Fatal(e)
+	}
+	if v, err := vault.Get("made-up-name-token"); err != nil || v != "made-up-pass-1" {
 		t.Fatalf("the value under its new name: %q, %v", v, err)
 	}
 	if _, e := invRun(t, "credential", "password", "add", "made-up-later", "--from-env", "ZZ_PW"); e != nil {
 		t.Errorf("a new value after the rename: %v", e)
+	}
+}
+
+// In a pair of a key and a password or a token, the key is the newer
+// record whatever its change time: only a key could take another
+// credential's name (komando v0.18.0 to v0.26.0), and a later write to
+// the password (its value saved again, a key change) must not make the
+// password the record to rename, which would move every reference by
+// name to the key. The time decides only between records of one kind.
+func TestDoctorKeyIsTheNewerOfAPair(t *testing.T) {
+	older, newer := dupHome(t)
+	rawCredRow(t, older, func(*store.Credential) {}) // the password is written last
+	dups, err := store.CredentialDuplicates()
+	if err != nil || len(dups) != 1 {
+		t.Fatal(dups, err)
+	}
+	rows := dups[0].Rows
+	if rows[0].ID != older || rows[len(rows)-1].ID != newer || !rows[len(rows)-1].Newest || rows[0].Newest {
+		t.Fatalf("the order: %+v, want the password %s first and the key %s newer", rows, older, newer)
+	}
+	asTerminalPerson(t)
+	if _, e := invRun(t, "doctor", "--credential-duplicates", "--rename", older+"=made-up-name-pass"); e == nil || e.Code != "USAGE" {
+		t.Errorf("the password was renamed: %v", e)
+	}
+	if _, e := invRun(t, "doctor", "--credential-duplicates", "--rename", newer+"=made-up-name-key"); e != nil {
+		t.Fatal(e)
+	}
+	if d, e := invRun(t, "host", "ssh", "show", "web"); e != nil || strings.Contains(fmt.Sprint(d), "made-up-name-key") {
+		t.Errorf("the server moved to the key: %v, %v", d, e)
 	}
 }
 

@@ -223,7 +223,8 @@ v0.26.0 could make a key with the name of a password or a token; such a
 pair stops every command with `STATE_CORRUPT`, which names the two
 records by ID, never the name. In your own terminal,
 `komando doctor --credential-duplicates` lists every name two records
-share, which record is newer, and which entries reach each record (a
+share, which record is newer (of a key and a password or a token, the
+key; else the one changed last), and which entries reach each record (a
 server by the record's ID, everything else by the name).
 `--rename RECORD-ID=NEW-NAME`, once for each pair (`--dry-run` shows the
 plan first), copies `store.db` to `store.db.before-credential-rename-TIME`,
