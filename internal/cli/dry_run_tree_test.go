@@ -1,0 +1,268 @@
+package cli
+
+import (
+	"fmt"
+	"net"
+	"slices"
+	"sort"
+	"strings"
+	"sync/atomic"
+	"testing"
+	"time"
+
+	"github.com/spf13/cobra"
+
+	"github.com/sgnd/komando/internal/out"
+)
+
+// countingTarget stands in for a server: it takes every connection, counts
+// it and closes it, so a client fails fast after it reached the target.
+type countingTarget struct {
+	ln net.Listener
+	n  atomic.Int64
+}
+
+func newCountingTarget(t *testing.T) *countingTarget {
+	t.Helper()
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	ct := &countingTarget{ln: ln}
+	go func() {
+		for {
+			c, err := ln.Accept()
+			if err != nil {
+				return
+			}
+			ct.n.Add(1)
+			_ = c.Close()
+		}
+	}()
+	t.Cleanup(func() { _ = ln.Close() })
+	return ct
+}
+
+func (ct *countingTarget) port() int { return ct.ln.Addr().(*net.TCPAddr).Port }
+
+// dryRunTreeFamilies are the groups whose commands reach a target. The
+// others work on this computer only (settings, credentials, the audit log,
+// login, update), or start a program that stays up (tunnel, vpn): their
+// dry runs were read by hand.
+var dryRunTreeFamilies = map[string]bool{
+	"host": true, "database": true, "cache": true, "queue": true, "storage": true,
+	"registry": true, "cluster": true, "copy": true, "snippet": true, "group": true,
+}
+
+// dryRunTreeSeeds are the conns the walk runs against, one per kind that
+// reaches a server over TCP, every one protected and pointed at its own
+// counting target. %d is the target's port.
+var dryRunTreeSeeds = []struct {
+	family, kind, url string
+	flags             []string
+}{
+	{"host", "ssh", "root@127.0.0.1:%d", nil},
+	{"database", "postgres", "postgres://app@127.0.0.1:%d/app", nil},
+	{"database", "mysql", "mysql://app@127.0.0.1:%d/app", nil},
+	{"database", "mongodb", "mongodb://app@127.0.0.1:%d/app", nil},
+	{"database", "clickhouse", "clickhouse://app@127.0.0.1:%d/app", nil},
+	{"database", "sqlserver", "sqlserver://app@127.0.0.1:%d/app", nil},
+	{"database", "oracle", "oracle://app@127.0.0.1:%d/APP", nil},
+	{"cache", "redis", "redis://127.0.0.1:%d/0", nil},
+	{"cache", "memcached", "memcached://127.0.0.1:%d", nil},
+	{"queue", "rabbitmq", "amqp://guest@127.0.0.1:%d/", nil},
+	{"queue", "kafka", "kafka://127.0.0.1:%d?insecure=1", nil},
+	{"queue", "nats", "nats://127.0.0.1:%d", nil},
+	{"queue", "sqs", "sqs://eu-west-1?endpoint=http://127.0.0.1:%d", nil},
+	{"storage", "sftp", "sftp://deploy@127.0.0.1:%d/files", nil},
+	{"storage", "ftp", "ftp://deploy@127.0.0.1:%d/files?insecure=1", nil},
+	{"storage", "s3", "s3://AKIAEXAMPLE@bucket/files?region=eu-west-1&endpoint=http://127.0.0.1:%d", nil},
+	{"database", "bigquery", "bigquery://my-project/shop?endpoint=http://127.0.0.1:%d", nil},
+	{"registry", "oci", "registry://127.0.0.1:%d?insecure=1", nil},
+	{"cluster", "kubernetes", "kubernetes://127.0.0.1:%d", []string{"--credential", "tree-pass"}},
+}
+
+// An AI agent's --dry-run never reaches a target that the same command
+// without --dry-run reaches only after a person's yes: a dry run shows the
+// plan of a command a person must allow, never the data. The walk runs every
+// command of the groups that reach a target, with its --help examples (the
+// conn swapped for a seed of the command's kind) and with --allow-dangerous
+// and --yes added, as an agent: first the dry run, and when that reached the
+// target, the real run with the person answering no.
+func TestAgentDryRunReachesNoTargetPastAPerson(t *testing.T) {
+	unixOnly(t, "counting targets on 127.0.0.1 and the ssh seed's known-hosts file")
+	invHome(t)
+	t.Chdir(t.TempDir()) // a real run that downloads writes here
+	setSecret(t, "tree-pass", "tree-pass-value")
+	targets := map[string]*countingTarget{} // "family kind" -> target
+	conns := map[string]string{}            // "family kind" -> conn name
+	for _, s := range dryRunTreeSeeds {
+		ct := newCountingTarget(t)
+		name := "tree-" + s.kind
+		args := append([]string{s.family, s.kind, "add", name, fmt.Sprintf(s.url, ct.port()), "--protected"}, s.flags...)
+		if _, e := cliRun(t, args...); e != nil {
+			t.Fatalf("seed %s %s: %s %s", s.family, s.kind, e.Code, e.Message)
+		}
+		targets[s.family+" "+s.kind] = ct
+		conns[s.family+" "+s.kind] = name
+	}
+	// host names the examples of the groups without a kind use
+	for _, alias := range []string{"web1", "web2"} {
+		if _, e := cliRun(t, "host", "ssh", "add", alias, fmt.Sprintf("root@127.0.0.1:%d", targets["host ssh"].port()), "--protected"); e != nil {
+			t.Fatalf("seed %s: %s %s", alias, e.Code, e.Message)
+		}
+	}
+	// all is the count of every target once no connection came for a
+	// moment: a client of the run before may still be trying again
+	sum := func() (n int64) {
+		for _, ct := range targets {
+			n += ct.n.Load()
+		}
+		return n
+	}
+	all := func() int64 {
+		n := sum()
+		for {
+			time.Sleep(30 * time.Millisecond)
+			if m := sum(); m != n {
+				n = m
+				continue
+			}
+			return n
+		}
+	}
+
+	var leaves []*cobra.Command
+	var walk func(c *cobra.Command)
+	walk = func(c *cobra.Command) {
+		if c.Runnable() && !c.HasSubCommands() {
+			if p := strings.Fields(c.CommandPath()); len(p) > 1 && dryRunTreeFamilies[p[1]] {
+				leaves = append(leaves, c)
+			}
+		}
+		for _, sub := range c.Commands() {
+			walk(sub)
+		}
+	}
+	walk(newRoot(treeCall()))
+
+	extras := [][]string{nil, {"--allow-dangerous"}, {"--allow-dangerous", "--yes"}}
+	reached, runs := map[string]bool{}, 0
+	var bad []string
+	for _, leaf := range leaves {
+		path := strings.Fields(leaf.CommandPath())[1:]
+		conn := ""
+		if len(path) > 1 {
+			conn = conns[path[0]+" "+path[1]]
+		}
+		for _, args := range dryRunTreeInvocations(leaf, path, conn) {
+			for _, x := range extras {
+				a := slices.Concat(args, x)
+				if i := slices.Index(args, "--"); i >= 0 { // flags go before the command after --
+					a = slices.Concat(args[:i], x, args[i:])
+				}
+				asAgent(t, false, true)
+				before := all()
+				dryRunTreeRun(t, append([]string{"--dry-run"}, a...))
+				runs++
+				if all() == before {
+					continue
+				}
+				reached[strings.Join(path, " ")] = true
+				asAgent(t, false, true)
+				before = all()
+				_, e := dryRunTreeRun(t, a)
+				if all() == before {
+					code := "<nil>"
+					if e != nil {
+						code = e.Code
+					}
+					bad = append(bad, fmt.Sprintf("%v: the dry run reached the target, the real run did not without a person (%s)", a, code))
+				}
+			}
+		}
+	}
+	sort.Strings(bad)
+	for _, b := range bad {
+		t.Error(b)
+	}
+	// the walk must reach far enough to mean something: a seed that stopped
+	// working or an example that no longer parses would leave it empty
+	if len(leaves) < 150 || runs < 500 || len(reached) < 10 {
+		t.Errorf("the walk is too thin: %d commands, %d runs, %d reached a target in a dry run", len(leaves), runs, len(reached))
+	}
+	t.Logf("%d commands, %d dry runs, %d commands reached a target in a dry run", len(leaves), runs, len(reached))
+}
+
+// dryRunTreeInvocations are the argument lists of one command: its --help
+// examples with the conn (the first word after the command that is not a
+// flag) swapped for the seed, or, without an example, the command, the seed
+// and a filler for each further word of its usage line.
+func dryRunTreeInvocations(c *cobra.Command, path []string, conn string) [][]string {
+	var out [][]string
+	for _, line := range strings.Split(c.Example, "\n") {
+		line = strings.TrimSpace(line)
+		if i := strings.Index(line, "  #"); i > 0 {
+			line = strings.TrimSpace(line[:i])
+		}
+		if !strings.HasPrefix(line, "komando ") || strings.ContainsAny(line, "|<>$`;&") {
+			continue
+		}
+		w := shellWords(line)[1:]
+		if len(w) < len(path) || strings.Join(w[:len(path)], " ") != strings.Join(path, " ") {
+			continue
+		}
+		if conn != "" {
+			for i := len(path); i < len(w); i++ {
+				if w[i] == "--" {
+					break
+				}
+				if !strings.HasPrefix(w[i], "-") {
+					w[i] = conn
+					break
+				}
+			}
+		}
+		out = append(out, w)
+	}
+	if len(out) > 0 {
+		return out
+	}
+	a := append([]string{}, path...)
+	use := strings.Fields(c.Use)[1:]
+	for i, u := range use {
+		switch {
+		case u == "--":
+			a = append(a, "--", "id")
+			return [][]string{a}
+		case strings.HasPrefix(u, "["):
+		case i == 0 && conn != "":
+			a = append(a, conn)
+		default:
+			a = append(a, "x")
+		}
+	}
+	return [][]string{a}
+}
+
+// dryRunTreeRun runs one command and gives up on it after a minute: a
+// command that waits on a person or a server must not hold the walk.
+func dryRunTreeRun(t *testing.T, args []string) (map[string]any, *out.Error) {
+	t.Helper()
+	type res struct {
+		d map[string]any
+		e *out.Error
+	}
+	ch := make(chan res, 1)
+	go func() {
+		d, e := cliRun(t, args...)
+		ch <- res{d, e}
+	}()
+	select {
+	case r := <-ch:
+		return r.d, r.e
+	case <-time.After(time.Minute):
+		t.Fatalf("%v: no answer in a minute", args)
+		return nil, nil
+	}
+}
