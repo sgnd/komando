@@ -10,6 +10,9 @@ its highlights; the sections below them give the details. Versions follow
 ### Added
 
 - **`komando doctor --remove-old-copies` removes the old copies of the store komando left beside it.** The backups of the move to format 3 (`store-v0-17-backup-*.db`) and the copies a repair makes first (`store.db.before-*`) hold every secret as it was then, and komando never removes them on its own. The flag shows each with its kind, size and age and removes them after a person's yes at a terminal; `--dry-run` shows them only, and an AI agent or a script is refused. `komando doctor` names each old copy with its age, this command and the line that removes that one file, its full path quoted; an AI agent is told to ask the person.
+### Fixed
+
+- **The words about a key file komando no longer needs say who deletes it.** `komando vpn wireguard add` and `komando vpn openvpn add` tell a person to delete the config file that still holds the keys themselves, and tell an AI agent to ask the person to delete it by hand. The guard's refusal of an agent's `rm`, `unlink`, `shred` or `trash` of a file of keys, and of `rm -r` of a folder komando keeps from agents, says the same instead of asking the agent to ask for something from the file.
 
 ## [0.26.2] - 2026-12-07
 
