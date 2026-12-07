@@ -16,6 +16,7 @@ import (
 	"github.com/sgnd/komando/internal/sealdb"
 	"github.com/sgnd/komando/internal/store"
 	"github.com/sgnd/komando/internal/vault"
+	"golang.org/x/crypto/ssh"
 )
 
 // dupHome is a store as komando before v0.26.1 left it after a key was
@@ -42,10 +43,7 @@ func dupStore(t *testing.T, names ...string) (olders, newers []string) {
 		t.Fatal(e)
 	}
 	for _, n := range names {
-		newers = append(newers, rawCredRow(t, "", func(c *store.Credential) {
-			*c = store.Credential{Name: n, Kind: store.CredKey, UpdatedAt: time.Now().UTC(),
-				Key: &store.CredentialKey{Path: "/made/up/key", Type: "ssh-ed25519", PublicKey: "ssh-ed25519 AAAAmadeup komando-" + n}}
-		}))
+		newers = append(newers, oldKeyCreate(t, n))
 	}
 	dups, err := store.CredentialDuplicates()
 	if err != nil || len(dups) != len(names) {
@@ -59,6 +57,26 @@ func dupStore(t *testing.T, names ...string) (olders, newers []string) {
 		}
 	}
 	return olders, newers
+}
+
+// oldKeyCreate is `credential key create NAME` as komando v0.18.0 to
+// v0.26.0 wrote it, with no look at the other credentials' names: the
+// private key as its own record (store.WriteManagedKey), then the key's
+// credential record as that release's key writer made it. It returns the
+// credential record's ID.
+func oldKeyCreate(t *testing.T, name string) string {
+	t.Helper()
+	text, pub := edKeyText(t)
+	pubLine := strings.TrimSpace(string(ssh.MarshalAuthorizedKey(pub))) + " komando-" + name
+	kept, err := store.WriteManagedKey(name, []byte(text), []byte(pubLine+"\n"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	store.Close()
+	return rawCredRow(t, "", func(c *store.Credential) {
+		*c = store.Credential{Name: name, Kind: store.CredKey, UpdatedAt: time.Now().UTC(),
+			Key: &store.CredentialKey{Path: kept, Type: pub.Type(), PublicKey: pubLine, Fingerprint: ssh.FingerprintSHA256(pub), Managed: true}}
+	})
 }
 
 // rawCredRow writes credential record id (a new one for "") past State,
