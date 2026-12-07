@@ -146,7 +146,7 @@ func TestPTYNewStoreAsksNoKeepsKeyFile(t *testing.T) {
 	if code := p.exit(); code != 0 {
 		t.Fatalf("exit %d; the screen:\n%s", code, p.shown())
 	}
-	screen := p.shown()
+	screen := strings.Join(strings.Fields(p.shown()), " ") // the warning is wrapped to the terminal's width
 	if !strings.Contains(screen, newStoreCostWords) || !strings.Contains(screen, keyFileRiskWords) {
 		t.Errorf("the screen:\n%s", screen)
 	}
@@ -166,7 +166,7 @@ func TestPTYNewStoreAsksYesTakesAPassphrase(t *testing.T) {
 	if code := p.exit(); code != 0 {
 		t.Fatalf("exit %d; the screen:\n%s", code, p.shown())
 	}
-	screen := p.shown()
+	screen := strings.Join(strings.Fields(p.shown()), " ")
 	if strings.Contains(screen, ptyNewPass) || strings.Contains(screen, keyFileRiskWords) || !strings.Contains(screen, "KOMANDO_VAULT_PASS") {
 		t.Errorf("the screen:\n%s", screen)
 	}
