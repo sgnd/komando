@@ -308,7 +308,7 @@ v0.18.0.
 
 ### What the guard does not stop yet
 
-As of v0.25.1 these are not stopped, and each stays on that list until a
+As of v0.26.0 these are not stopped, and each stays on that list until a
 release says it is closed:
 
 - Program text an agent gives to an interpreter on the command line
@@ -712,6 +712,13 @@ log. A path is checked when the command arrives; another program of
 the same user could change a link between that check and the command.
 
 ## Limits
+
+komando reaches the network only where you send it, and for one thing of
+its own: at most once a day it asks GitHub for the newest release's tag,
+sending nothing but komando's version, so `komando` alone can say when a
+newer release is out. It never downloads or runs anything for that, never
+asks for an AI agent or in CI, and `komando config set update_notice off`
+stops it ([Install](install.md#when-a-newer-release-is-out)).
 
 The vault is sealed on disk; with its key in the keychain or behind a
 passphrase, a copy of komando's folder does not open it. It is not sealed

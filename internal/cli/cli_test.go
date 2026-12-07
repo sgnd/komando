@@ -51,6 +51,8 @@ func TestMain(m *testing.M) {
 	// agents set the variables themselves
 	ancestorAgent = func() string { return "" }
 	store.AncestorAgent = ancestorAgent
+	// the daily check of the newest release would start this test binary
+	newestCheckProgram = func() (string, error) { return "", os.ErrNotExist }
 	for _, a := range agentVars {
 		os.Unsetenv(a.env)
 		resetApproval()

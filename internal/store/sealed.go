@@ -180,6 +180,44 @@ func dupName(kind, name string) error {
 	return fmt.Errorf("two %s records named %q: %w", kind, name, sealdb.ErrTampered)
 }
 
+// Seen, when set, is told the settings of each state Load read from the
+// store and each state a write step saved. The cli keeps a copy of one
+// setting beside the store (newest.notice) and repairs it from these.
+var Seen func(Settings)
+
+func seen(s *State) {
+	if Seen != nil {
+		Seen(s.Settings)
+	}
+}
+
+// SettingsLocked runs fn with the settings the store holds now, while the
+// lock every write step takes first is held: no write step commits between
+// the read and the end of fn. It never waits and never asks: when another
+// process holds that lock, or this process no longer holds the store open
+// (a long command outlived the handle), it does nothing, so it needs no
+// key, no passphrase and no keychain.
+func SettingsLocked(fn func(Settings) error) error {
+	unlock, ok, err := tryLock(runtimeLock)
+	if err != nil || !ok {
+		return err
+	}
+	defer unlock()
+	db, ok := openNow()
+	if !ok {
+		return nil
+	}
+	var s *State
+	if err := db.View(context.Background(), func(tx *sealdb.Tx) error {
+		var err error
+		s, err = loadSealed(tx)
+		return err
+	}); err != nil {
+		return err
+	}
+	return fn(s.Settings)
+}
+
 // Load reads the inventory. Callers that change it use Update.
 func Load() (*State, error) {
 	// the folder, as before; never the store or a key
@@ -213,6 +251,7 @@ func Load() (*State, error) {
 			return nil, err
 		}
 	}
+	seen(s)
 	return s, nil
 }
 
@@ -277,6 +316,7 @@ func updateStore(fn func(*State) error) error {
 		}
 		return storeErr(err)
 	}
+	seen(s) // committed
 	rtAfter, err := json.Marshal(&s.Runtime)
 	if err != nil {
 		return err

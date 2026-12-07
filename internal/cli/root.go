@@ -460,6 +460,7 @@ func startMask(cl *call, cmd *cobra.Command) {
 
 func startChecks(cmd *cobra.Command) error {
 	cl := callOf(cmd)
+	lastSeenNotice.Store(nil) // what an earlier command in this process read is not this one's (update_fetch.go)
 	if cmd.Name() != "serve" && !leavesHomeNow(cmd) && !opensNoStore(cmd) && !cl.dryRun() {
 		netx.ReapIdle() // close VPN sessions nobody used for vpn_idle
 	}
@@ -551,6 +552,7 @@ func treeOf(cl *call) *cobra.Command {
 			secretInArgs(cmd, args)
 			return nil
 		},
+		PersistentPostRun: func(*cobra.Command, []string) { syncNotice(cl) }, // the copy of update_notice (update_fetch.go)
 	}
 	// every command of the tree runs in cl (callOf), also before it runs
 	root.SetContext(withCall(context.Background(), cl))
@@ -610,7 +612,7 @@ func addCommands(cl *call, root *cobra.Command) {
 	add(vpnCmd(), loginCmd(cl), logoutCmd(cl), loginHolderCmd(), tunnelCmd())
 	add(statusCmd(), auditCmd(), testCmd(), doctorCmd())
 	add(listCmd(), groupCmd(), importCmd(), exportCmd())
-	add(policyCmd(), guideCmd(), agentCmd(), schemaCmd(root), updateCmd(), versionCmd(), sshGateCmd())
+	add(policyCmd(), guideCmd(), agentCmd(), schemaCmd(root), updateCmd(), versionCmd(), newestCheckCmd(), sshGateCmd())
 	addNounAliases(root)
 }
 
@@ -677,53 +679,12 @@ func printFirstSteps(cmd *cobra.Command, args []string) error {
 		return out.Usage("komando needs a command").WithHint("read `komando guide` first (the playbook for agents); `komando --help` lists the command groups")
 	}
 	if promptable(cl, outputFlag(cl)) { // a person at a terminal: what komando does, by group
-		_, err := fmt.Fprint(cmd.OutOrStdout(), personHelpAt(out.WidthOf(cmd.OutOrStdout())))
+		startNewestCheck(cl) // in the background, at most once a day (update_fetch.go)
+		_, err := fmt.Fprint(cmd.OutOrStdout(), personHelpLine(out.WidthOf(cmd.OutOrStdout()), newerLine(cl)))
 		return err
 	}
 	_, err := fmt.Fprint(cmd.OutOrStdout(), firstSteps)
 	return err
-}
-
-// personHelp is `komando` alone for a person at a terminal: the commands
-// by what they work on, START first, a few examples, and how to learn more.
-func personHelp() string { return personHelpAt(0) }
-
-// personHelpAt is personHelp for a window width columns wide: the lists of
-// commands break at spaces, never inside a word. 0 leaves each line whole.
-func personHelpAt(width int) string {
-	var b strings.Builder
-	const label = 13 // the width of a heading and its gap; wrapped lines hang under the text
-	line := func(head, text string) {
-		textW := 0
-		if width > 0 {
-			textW = max(width-label, 10)
-		}
-		parts := strings.Split(out.Wrap(text, 0, textW), "\n")
-		for i := 1; i < len(parts); i++ {
-			parts[i] = strings.Repeat(" ", label) + strings.TrimPrefix(parts[i], "  ")
-		}
-		fmt.Fprintf(&b, "%-12s %s\n", head, strings.Join(parts, "\n"))
-	}
-	prose := func(text string) string { return out.Wrap(text, 0, width) }
-	b.WriteString(prose("komando: one safe command line for "+tagline) + "\n\n")
-	if st, err := loadState(); err == nil && len(st.Hosts) == 0 && len(st.Conns) == 0 && len(st.Vpns) == 0 {
-		b.WriteString(prose("Nothing added yet: komando host ssh add  or  komando import ssh-config") + "\n\n")
-	}
-	line("START", "host ssh add · database postgres add · import ssh-config · list · test TARGET · agent skill install")
-	for _, g := range menuGroups { // the same groups, order and commands as --help and the first screen
-		line(strings.ToUpper(g.title), strings.Join(g.words, "  "))
-	}
-	b.WriteString(`
-EXAMPLES
-  $ komando host ssh add web1 deploy@10.0.0.5
-  $ komando snippet exec logs web1 --var unit=nginx
-  $ komando database postgres query prod-db "select now()"
-  $ komando copy ./nginx.conf web1:/etc/nginx/nginx.conf --sudo --dry-run
-
-`)
-	b.WriteString(prose("Leave out an argument at a terminal and komando asks for it.") + "\n")
-	line("LEARN MORE", "komando <command> --help · komando guide")
-	return b.String()
 }
 
 // tagline is what komando works with, said the same way in `komando`
@@ -750,6 +711,13 @@ func versionCmd() *cobra.Command {
 		Short: "Print the komando version and its home folder",
 		Args:  cobra.NoArgs,
 		RunE: inCall(func(cl *call, cmd *cobra.Command, _ []string) error {
+			if versionStartsCheck(cl) {
+				startNewestCheck(cl) // in the background, at most once a day (update_fetch.go)
+			}
+			if cl.out.Format == "json" {
+				cl.out.Print("version", versionAnswer(cl), nil) // data.newest for an app (update_fetch.go)
+				return nil
+			}
 			cl.out.Print("version", map[string]string{"version": version.Version, "home": store.Home()}, nil)
 			return nil
 		}),

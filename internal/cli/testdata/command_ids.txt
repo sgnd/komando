@@ -237,6 +237,7 @@ login.azure
 login.gcp
 logout
 logout.aws
+newest-check
 policy
 policy.check
 policy.create

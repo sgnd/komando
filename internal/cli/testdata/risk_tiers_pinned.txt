@@ -237,6 +237,7 @@ login.azure	plain=change	highest=read
 login.gcp	plain=change	highest=read
 logout	plain=change	highest=read
 logout.aws	plain=change	highest=read
+newest-check	plain=change	highest=read
 policy	plain=read	highest=read
 policy.check	plain=read	highest=read
 policy.create	plain=change	highest=read

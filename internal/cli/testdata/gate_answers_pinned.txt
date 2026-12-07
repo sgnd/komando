@@ -2210,6 +2210,14 @@
 "logout"	netread	logout	runs
 "logout"	read	logout	runs
 "logout"	shell	logout	runs
+"newest-check --help"	full	newest-check	runs
+"newest-check --help"	netread	newest-check	runs
+"newest-check --help"	read	newest-check	runs
+"newest-check --help"	shell	newest-check	runs
+"newest-check"	full	newest-check	SSH_GATE_REFUSED|komando newest-check is komando's own plumbing, not for a key
+"newest-check"	netread	newest-check	SSH_GATE_REFUSED|komando newest-check is komando's own plumbing, not for a key
+"newest-check"	read	newest-check	SSH_GATE_REFUSED|komando newest-check is komando's own plumbing, not for a key
+"newest-check"	shell	newest-check	SSH_GATE_REFUSED|komando newest-check is komando's own plumbing, not for a key
 "policy --help"	full	policy	runs
 "policy --help"	netread	policy	runs
 "policy --help"	read	policy	runs

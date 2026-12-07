@@ -399,13 +399,15 @@ func projectFiles(base string) []string {
 
 // schemaEnv are the environment variables `komando schema` lists.
 var schemaEnv = map[string]string{
-	"KOMANDO_HOME":       "state directory (default ~/.komando)",
-	"KOMANDO_OUTPUT":     "default output format json|text",
-	"KOMANDO_ACTOR":      "name recorded in the audit log (for example claude-agent)",
-	"KOMANDO_VAULT_PASS": "vault passphrase (optional; otherwise the key is in the OS keychain, or store.key where there is none; komando config vault passphrase sets or changes it)",
-	"KOMANDO_KEYCHAIN":   "off: komando uses no keychain, and a new vault keeps its key in store.key (CI, containers)",
-	"KOMANDO_AGENT":      "any value: the caller is an AI agent, for an agent komando does not know by its own variables",
-	"KOMANDO_NO_DIALOG":  "any value: never show the approval window, as over SSH; an agent's --yes, --allow-dangerous and --reveal are then refused",
+	"KOMANDO_HOME":          "state directory (default ~/.komando)",
+	"KOMANDO_OUTPUT":        "default output format json|text",
+	"KOMANDO_ACTOR":         "name recorded in the audit log (for example claude-agent)",
+	"KOMANDO_VAULT_PASS":    "vault passphrase (optional; otherwise the key is in the OS keychain, or store.key where there is none; komando config vault passphrase sets or changes it)",
+	"KOMANDO_KEYCHAIN":      "off: komando uses no keychain, and a new vault keeps its key in store.key (CI, containers)",
+	"KOMANDO_AGENT":         "any value: the caller is an AI agent, for an agent komando does not know by its own variables",
+	"KOMANDO_NO_DIALOG":     "any value: never show the approval window, as over SSH; an agent's --yes, --allow-dangerous and --reveal are then refused",
+	"KOMANDO_UPDATE_NOTICE": "off (or 0, false): no daily request for the newest release's tag and no line about it (update_notice)",
+	"KOMANDO_UPDATE_CHECK":  "1: komando version may start the daily request for the newest release's tag, for an app that shows newest",
 }
 
 // schema.

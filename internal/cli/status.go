@@ -141,11 +141,16 @@ does not see a VPN or tunnel process that ended on its own.`,
 }
 
 // opensNoStore is `status --changed`, which answers from the files alone
-// (store.ChangeStamp) and is cheap to run often: no vault for the hide list
-// (its output holds no secret) and no closing of idle VPNs, both of which
-// open the store.
+// (store.ChangeStamp) and is cheap to run often, and `version`, which
+// prints its version, home and the cached newest release: no vault for the
+// hide list (their output holds no secret) and no closing of idle VPNs,
+// both of which open the store.
 func opensNoStore(cmd *cobra.Command) bool {
-	if commandName(cmd) != "status" {
+	switch commandName(cmd) {
+	case "version", "newest-check":
+		return true
+	case "status":
+	default:
 		return false
 	}
 	f := cmd.Flags().Lookup("changed")

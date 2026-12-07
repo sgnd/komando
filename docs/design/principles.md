@@ -368,7 +368,9 @@ A family is done when:
   source**: no closed or prebuilt parts. Never copy GPL code.
 - **No pool and no daemon.** One connection per command. Tunnels, VPN
   sessions, kept logins and exec sessions are the only background processes
-  (`komando status` lists them).
+  that last (`komando status` lists them), and the daily check of the
+  newest release's tag the only short one (one request, 5 seconds at most,
+  never for an AI agent, CI or root; [Install](../features/install.md#when-a-newer-release-is-out)).
 - **The paid boundary.** The CLI never syncs between devices. Sync and the
   AI assistant are only in the paid apps, and these rules keep paid-plan
   logic out of komando:
