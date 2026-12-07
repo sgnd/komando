@@ -1,13 +1,12 @@
 package cli
 
 import (
-	"bytes"
 	"errors"
-	"fmt"
 	"os"
 	"strings"
 	"testing"
 
+	"github.com/sgnd/komando/internal/out"
 	"github.com/sgnd/komando/internal/store"
 	"github.com/sgnd/komando/internal/vault"
 )
@@ -33,21 +32,6 @@ func noStoreNoPass(t *testing.T) {
 	t.Cleanup(func() { vault.ReadPassStdin(strings.NewReader("test-passphrase-long-enough")) })
 }
 
-// stderrOf keeps what the test's call writes on stderr.
-func stderrOf(t *testing.T) *bytes.Buffer {
-	t.Helper()
-	var b bytes.Buffer
-	saved := tcl.out.Err
-	tcl.out.Err = &b
-	t.Cleanup(func() { tcl.out.Err = saved })
-	return &b
-}
-
-func metaWarnings(d map[string]any) string {
-	m, _ := d["_meta"].(map[string]any)
-	return fmt.Sprint(m["warnings"])
-}
-
 func keyFileThere(t *testing.T) bool {
 	t.Helper()
 	_, err := os.Stat(store.Path("store.key"))
@@ -70,8 +54,9 @@ func TestNewKeyFileStoreWarns(t *testing.T) {
 		} else {
 			noAgent(t)
 		}
-		errs := stderrOf(t)
-		d, e := cliRun(t, "host", "ssh", "add", "web1", "root@10.0.0.5")
+		var d map[string]any
+		var e *out.Error
+		errs := stderrOf(t, func() { d, e = cliRun(t, "host", "ssh", "add", "web1", "root@10.0.0.5") })
 		if e != nil {
 			t.Fatalf("agent %v: %s %s", agent, e.Code, e.Message)
 		}
@@ -85,7 +70,7 @@ func TestNewKeyFileStoreWarns(t *testing.T) {
 		if !strings.Contains(w, keyFileRiskWords) || !strings.Contains(w, want) || strings.Contains(w, not) {
 			t.Errorf("agent %v: warnings %s", agent, w)
 		}
-		if strings.Contains(errs.String(), "Protect the store") {
+		if strings.Contains(errs, "Protect the store") {
 			t.Errorf("agent %v was asked:\n%s", agent, errs)
 		}
 		// the store exists now: the next change says nothing more
