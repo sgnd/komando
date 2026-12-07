@@ -44,6 +44,10 @@ var AgentCaller func() bool
 
 func agentCaller() bool { return AgentCaller == nil || AgentCaller() }
 
+// NewKeyFile, when set, is told that this process just made a store whose
+// key is the file store.key next to it (the CLI warns the running call).
+var NewKeyFile func()
+
 // Notice tells the person a one-line note on stderr (the cli sets it to
 // the running calls' stderr). Nil: os.Stderr.
 var Notice func(msg string)
@@ -498,6 +502,9 @@ func createDB(ctx context.Context, home, path string) (openStore, error) {
 	}
 	if err != nil {
 		return openStore{}, err
+	}
+	if meta["key_mode"] == "keyfile" && NewKeyFile != nil {
+		NewKeyFile()
 	}
 	if unread != nil {
 		o, err := checkAndRemember(home, path, d, meta, master, false, true)

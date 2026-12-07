@@ -91,7 +91,7 @@ func securityChecks(cl *call, st *store.State) []securityCheck {
 			// the store: it may have been changed
 			add("vault", false, false, err.Error())
 		} else {
-			sealedStoreCheck(add, s)
+			sealedStoreCheck(cl, add, s)
 			metaSealCheck(add)
 			commonSecretsCheck(add)
 		}
@@ -157,10 +157,10 @@ func weakVpn(v *store.Vpn) string {
 }
 
 // sealedStoreCheck says how a sealed home's store is locked.
-func sealedStoreCheck(add func(name string, ok, warn bool, detail string, fix ...string), s vault.Strength) {
+func sealedStoreCheck(cl *call, add func(name string, ok, warn bool, detail string, fix ...string), s vault.Strength) {
 	switch {
 	case s.Mode == "keyfile":
-		add("vault", false, true, "everything is sealed in "+store.StoreFile+", but its key is a file next to it (store.key): anyone with a copy of "+store.Home()+" (a backup) can open it. Move it into the OS keychain with `komando config vault keychain`, or use a passphrase of 15+ characters with `komando config vault passphrase`. Either way, a program that runs as your user, an AI agent too, can read the key or the passphrase")
+		add("vault", false, true, keyFileWords(cl.isAgent())) // the words of the command that made the store
 	case s.Mode == "keychain":
 		add("vault", true, false, "everything sealed in "+store.StoreFile+" (AES-256-GCM), the key in the OS keychain: a copy of this folder does not open it, but a program that runs as your user, an AI agent too, can read the key")
 	case s.Mode == "passphrase" && vault.Passphrase() == "":
