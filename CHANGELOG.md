@@ -7,6 +7,10 @@ its highlights; the sections below them give the details. Versions follow
 
 ## [Unreleased]
 
+### Fixed
+
+- **The words about a key file komando no longer needs say who deletes it.** `komando vpn wireguard add` and `komando vpn openvpn add` tell a person to delete the config file that still holds the keys themselves, and tell an AI agent to ask the person to delete it by hand. The guard's refusal of an agent's `rm`, `unlink`, `shred` or `trash` of a file of keys, and of `rm -r` of a folder komando keeps from agents, says the same instead of asking the agent to ask for something from the file.
+
 ## [0.26.2] - 2026-12-07
 
 ### Highlights
