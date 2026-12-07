@@ -808,7 +808,7 @@
         "path": "komando cache redis key read",
         "usage": "komando cache redis key read NAME KEY [flags]",
         "short": "Print one key's value by its type",
-        "long": "Prints one key's value by its type: a string, or the first items of a\nhash, list, set, sorted set or stream. --max-bytes is one budget for the\nwhole value (a string's bytes, or a collection's fields, values, members\nand entries together), checked before each read where the server can tell\nthe size, so a big value is never pulled whole. A value cut at --count or\n--max-bytes says truncated; read a bigger one in parts with raw (GETRANGE,\nLRANGE, HSCAN).\n\nFor an AI agent it is as strict as a destructive query: key names and\nvalues can hold live session tokens and personal data that komando cannot\nrecognize, so the agent adds --allow-dangerous and you say yes in the\napproval window; on a protected conn it also adds --yes, asked in the same\nwindow. For you, and for the Mac app, it is a read.",
+        "long": "Prints one key's value by its type: a string, or the first items of a\nhash, list, set, sorted set or stream. --max-bytes is one budget for the\nwhole value (a string's bytes, or a collection's fields, values, members\nand entries together). It is checked before each read where the server can\ntell the size: a string, and a hash on Redis 7.4 and later. For lists,\nsets, sorted sets, streams and older hashes it is best effort: one read\ntakes at most 16 items, whatever their size. A value cut at --count or\n--max-bytes says truncated; read a bigger one in parts with raw (GETRANGE,\nLRANGE, HSCAN), which asks the same of an AI agent.\n\nFor an AI agent it is as strict as a destructive query: key names and\nvalues can hold live session tokens and personal data that komando cannot\nrecognize, so the agent adds --allow-dangerous and you say yes in the\napproval window; on a protected conn it also adds --yes, asked in the same\nwindow. For you, and for the Mac app, it is a read.",
         "example": "  komando cache redis key read prod-redis user:42\n  komando cache redis key read prod-redis leaderboard --count 10",
         "flags": [
           {
@@ -8273,6 +8273,7 @@
         "path": "komando queue kafka message list",
         "usage": "komando queue kafka message list NAME TOPIC [flags]",
         "short": "Read the newest (or oldest) messages of a Kafka cluster, removing none",
+        "long": "Read the newest (or oldest) messages of a Kafka cluster, removing none.\n\nFor an AI agent it is as strict as a destructive query: message bodies\ncan hold live tokens and personal data that komando cannot recognize, so\nthe agent adds --allow-dangerous and you say yes in the approval window;\non a protected conn it also adds --yes, asked in the same window. For you,\nand for the Mac app, it is a read.",
         "aliases": [
           "ls"
         ],
@@ -8887,6 +8888,7 @@
         "path": "komando queue nats message list",
         "usage": "komando queue nats message list NAME TOPIC [flags]",
         "short": "Read the newest (or oldest) messages of a NATS server, removing none",
+        "long": "Read the newest (or oldest) messages of a NATS server, removing none.\n\nFor an AI agent it is as strict as a destructive query: message bodies\ncan hold live tokens and personal data that komando cannot recognize, so\nthe agent adds --allow-dangerous and you say yes in the approval window;\non a protected conn it also adds --yes, asked in the same window. For you,\nand for the Mac app, it is a read.",
         "aliases": [
           "ls"
         ],
@@ -9487,6 +9489,7 @@
         "path": "komando queue pubsub message list",
         "usage": "komando queue pubsub message list NAME TOPIC [flags]",
         "short": "Read the newest (or oldest) messages of a Pub/Sub project, removing none",
+        "long": "Read the newest (or oldest) messages of a Pub/Sub project, removing none.\n\nFor an AI agent it is as strict as a destructive query: message bodies\ncan hold live tokens and personal data that komando cannot recognize, so\nthe agent adds --allow-dangerous and you say yes in the approval window;\non a protected conn it also adds --yes, asked in the same window. For you,\nand for the Mac app, it is a read.",
         "aliases": [
           "ls"
         ],
@@ -10050,6 +10053,7 @@
         "path": "komando queue rabbitmq message list",
         "usage": "komando queue rabbitmq message list NAME TOPIC [flags]",
         "short": "Read the newest (or oldest) messages of a RabbitMQ broker, removing none",
+        "long": "Read the newest (or oldest) messages of a RabbitMQ broker, removing none.\n\nFor an AI agent it is as strict as a destructive query: message bodies\ncan hold live tokens and personal data that komando cannot recognize, so\nthe agent adds --allow-dangerous and you say yes in the approval window;\non a protected conn it also adds --yes, asked in the same window. For you,\nand for the Mac app, it is a read.",
         "aliases": [
           "ls"
         ],
@@ -10612,6 +10616,7 @@
         "path": "komando queue sqs message list",
         "usage": "komando queue sqs message list NAME TOPIC [flags]",
         "short": "Read the newest (or oldest) messages of a SQS account, removing none",
+        "long": "Read the newest (or oldest) messages of a SQS account, removing none.\n\nFor an AI agent it is as strict as a destructive query: message bodies\ncan hold live tokens and personal data that komando cannot recognize, so\nthe agent adds --allow-dangerous and you say yes in the approval window;\non a protected conn it also adds --yes, asked in the same window. For you,\nand for the Mac app, it is a read.",
         "aliases": [
           "ls"
         ],

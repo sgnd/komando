@@ -134,6 +134,13 @@ and says some may be missing.
 - For AI agents, secrets in messages show as `[hidden]`, and personal data
   on protected conns as `[hidden: email]` and the like.
 
+For an AI agent, `message list` is as strict as a destructive query:
+message bodies can hold live tokens and personal data that komando cannot
+recognize, so the agent adds `--allow-dangerous` and you say yes in the
+approval window; on a protected conn it also adds `--yes`, asked in the
+same window. An agent's `--dry-run` reaches no server. For you, and for the
+Mac app acting for you, it is a read.
+
 ## Send a message
 
 ```bash

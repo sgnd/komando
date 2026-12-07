@@ -2,6 +2,7 @@ package cachex
 
 import (
 	"context"
+	"strings"
 	"time"
 
 	"github.com/redis/go-redis/v9"
@@ -96,4 +97,41 @@ func cmdErr0(err error) error {
 		return nil
 	}
 	return cmdErr(err)
+}
+
+// metadataReads are the Redis reads that return sizes and state, never a
+// key's name or value or another client's data: an AI agent may send them
+// through raw without a person. Every other read is a value read
+// (ValueReadFor), so a read command added later asks by default.
+var metadataReads = set(`PING ECHO INFO DBSIZE TIME LASTSAVE ROLE COMMAND TYPE TTL PTTL EXPIRETIME
+PEXPIRETIME EXISTS STRLEN HSTRLEN LLEN HLEN SCARD ZCARD XLEN`)
+
+var metadataSub = map[string]map[string]bool{
+	"MEMORY":  set("USAGE STATS DOCTOR MALLOC-STATS HELP"),
+	"OBJECT":  set("ENCODING FREQ IDLETIME REFCOUNT HELP"),
+	"LATENCY": set("LATEST HISTORY DOCTOR GRAPH HISTOGRAM HELP"),
+	"CLUSTER": set("INFO SLOTS SHARDS MYID MYSHARDID KEYSLOT COUNTKEYSINSLOT HELP"),
+}
+
+// ValueReadFor says args, a read of a cache of kind, can return key names,
+// values or other clients' data: an AI agent's raw read of it asks a
+// person, as key read does. A write is not a value read: --write and its
+// own checks gate it.
+func ValueReadFor(kind string, args []string) bool {
+	if len(args) == 0 || ClassifyFor(kind, args).Risk != driver.RiskRead {
+		return false
+	}
+	if kind == "memcached" {
+		cmd := strings.ToLower(args[0])
+		if cmd == "version" || cmd == "mn" {
+			return false
+		}
+		// plain stats and its counters; cachedump and detail dump name keys
+		return !(cmd == "stats" && !(len(args) > 1 && (strings.EqualFold(args[1], "cachedump") || strings.EqualFold(args[1], "detail"))))
+	}
+	cmd, sub := strings.ToUpper(args[0]), ""
+	if len(args) > 1 {
+		sub = strings.ToUpper(args[1])
+	}
+	return !metadataReads[cmd] && !metadataSub[cmd][sub]
 }

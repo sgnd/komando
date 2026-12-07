@@ -85,6 +85,12 @@ type queueFn func(st *store.State, c *store.Conn, q queuex.Queue) (any, error)
 // withQueue opens the conn's client, runs fn, and audits the action. A
 // change is checked by GuardConns first; fn itself honours --dry-run.
 func withQueue(cl *call, ctx context.Context, name, connExpr string, v driver.Verdict, rec map[string]any, fn queueFn) error {
+	return withQueueGate(cl, ctx, name, connExpr, v, rec, fn, nil)
+}
+
+// withQueueGate is withQueue with gate, which may stop the command once
+// the conn is known, before anything is sent (valueReadsGate).
+func withQueueGate(cl *call, ctx context.Context, name, connExpr string, v driver.Verdict, rec map[string]any, fn queueFn, gate func(*store.Conn) error) error {
 	st, err := loadState()
 	if err != nil {
 		return err
@@ -101,6 +107,11 @@ func withQueue(cl *call, ctx context.Context, name, connExpr string, v driver.Ve
 		rec["error"] = toErr(err).Code
 		audit(cl, st, name, nil, "", false, rec)
 		return err
+	}
+	if gate != nil {
+		if err := gate(c); err != nil {
+			return fail(err)
+		}
 	}
 	if v.Risk > driver.RiskRead {
 		if err := GuardConns(cl, st, []*store.Conn{c}, v); err != nil {
@@ -267,7 +278,7 @@ Values that are not UTF-8 text are shown as base64.`,
 				return out.Usage("--limit takes 1 to 10000")
 			}
 			o := queuex.PeekOptions{Topic: args[1], Limit: limit, Oldest: oldest, Partition: int32(partition), Wait: wait}
-			return withQueue(cl, cmd.Context(), "queue.peek", args[0], driver.Verdict{}, map[string]any{"topic": args[1], "limit": limit},
+			return withQueueGate(cl, cmd.Context(), "queue.peek", args[0], driver.Verdict{}, map[string]any{"topic": args[1], "limit": limit},
 				func(st *store.State, c *store.Conn, q queuex.Queue) (any, error) {
 					if flagChanged(cmd, "idle") && c.Kind != "kafka" {
 						return nil, queuex.NotSupported("--idle", c.Kind, "only a Kafka peek waits for messages to arrive; drop --idle")
@@ -281,7 +292,7 @@ Values that are not UTF-8 text are shown as base64.`,
 					}
 					hideBinaryMessages(cl, p.Messages)
 					return queuePeek{Conn: c.Name, PeekResult: p}, nil
-				})
+				}, valueReadsGate(cl, "queue peek", "message bodies can hold live tokens and personal data that komando cannot recognize"))
 		}),
 	}
 	c.Flags().IntVarP(&limit, "limit", "n", 10, "how many messages")
@@ -382,9 +393,19 @@ func init() {
 			}
 			groupShorts["queue "+p+" "+area] = short
 		}
+		if l, ok := capability.Find(capability.Key{Type: "queue", Provider: p, Area: "message", Verb: "list"}); ok {
+			details["komando queue "+p+" message list"] = l.Short + ".\n\n" + peekAgentNote
+		}
 	}
 	moveType("queue")
 }
+
+// peekAgentNote is what message list asks of an AI agent (valueReadsGate).
+const peekAgentNote = `For an AI agent it is as strict as a destructive query: message bodies
+can hold live tokens and personal data that komando cannot recognize, so
+the agent adds --allow-dangerous and you say yes in the approval window;
+on a protected conn it also adds --yes, asked in the same window. For you,
+and for the Mac app, it is a read.`
 
 var queueGroupShort = map[string]string{
 	"kafka":    "Kafka: save a cluster, and read, send and manage its topics",

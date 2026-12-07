@@ -460,3 +460,57 @@ func TestCacheKeyCommandsDryRunSendsNothingForAnAgent(t *testing.T) {
 		}
 	}
 }
+
+// A raw read of a key's value asks a person for an AI agent, as key read
+// does, and its dry run sends nothing; a read of sizes and state (TYPE)
+// stays free; for a person every read is a read.
+func TestCacheRawValueReadsAskForAgents(t *testing.T) {
+	for _, c := range []struct {
+		name    string
+		allow   bool
+		args    []string
+		code    string // "" = it runs and sends
+		sends   bool
+		windows int
+	}{
+		{"a value read, no flag", true, []string{"GET", "s"}, "POLICY_BLOCKED", false, 0},
+		{"a value read, the person says no", false, []string{"--allow-dangerous", "--", "GET", "s"}, "POLICY_BLOCKED", false, 1},
+		{"a value read, the person says yes", true, []string{"--allow-dangerous", "--", "GET", "s"}, "", true, 1},
+		{"a value read, --dry-run", true, []string{"--allow-dangerous", "--dry-run", "--", "GET", "s"}, "", false, 0},
+		{"a read of state", true, []string{"TYPE", "s"}, "", true, 0},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			s := redisKeysConn(t, map[string]redisVal{"s": {typ: "string", pttl: -1, str: "sess-made-up"}})
+			before := s.dataSent()
+			n := asAgent(t, c.allow, true)
+			args := append([]string{"cache", "redis", "raw", "c"}, c.args...)
+			if args[4] != "--allow-dangerous" {
+				args = append([]string{"cache", "redis", "raw", "c", "--"}, c.args...)
+			}
+			d, e := invRun(t, args...)
+			sent := s.dataSent() - before
+			switch {
+			case c.code != "" && (e == nil || e.Code != c.code):
+				t.Errorf("want %s: %v", c.code, e)
+			case c.code == "" && e != nil:
+				t.Errorf("want a run: %v", e)
+			}
+			if (sent > 0) != c.sends {
+				t.Errorf("%d commands sent, want sends=%v", sent, c.sends)
+			}
+			if *n != c.windows {
+				t.Errorf("%d windows, want %d", *n, c.windows)
+			}
+			if !c.sends && strings.Contains(fmt.Sprint(d, e), "sess-made-up") {
+				t.Errorf("the value came out: %v", d)
+			}
+		})
+	}
+	t.Run("a person", func(t *testing.T) {
+		s := redisKeysConn(t, map[string]redisVal{"s": {typ: "string", pttl: -1, str: "sess-made-up"}})
+		noAgent(t)
+		if _, e := invRun(t, "cache", "redis", "raw", "c", "--", "GET", "s"); e != nil || s.dataSent() == 0 {
+			t.Errorf("a person's GET: %v", e)
+		}
+	})
+}

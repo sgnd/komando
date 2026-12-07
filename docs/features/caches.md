@@ -118,13 +118,14 @@ more: komando cache redis key list prod-redis --cursor 48213
   read where the server can tell it: `STRLEN` for a string, `HSTRLEN` for
   each field of a hash (Redis 7.4 and later, with `HSCAN ... NOVALUES`),
   and the key's `MEMORY USAGE` for the rest, which sets how many items one
-  ranged read asks for. Where the server cannot tell an item's size first
-  (no `MEMORY` in the ACL), it reads one item at a time, so at most one
-  item more than the budget is read. `MEMORY USAGE` samples a few items,
-  so it can miss a big one: a read asks for at most 16 items, and stops at
-  the first that does not fit, so it pulls a few big items at most. A cut
-  value says `truncated`; read a bigger one in parts with `raw`
-  (`GETRANGE`, `LRANGE`, `HSCAN`).
+  ranged read asks for. For lists, sets, sorted sets, streams and hashes
+  before Redis 7.4 the budget is best effort: Redis cannot tell one item's
+  size before it sends it, and `MEMORY USAGE` samples a few items, so it
+  can miss a big one. A read asks for at most 16 items and stops at the
+  first that does not fit; where the server cannot tell any size (no
+  `MEMORY` in the ACL), it reads one item at a time. A cut value says
+  `truncated`; read a bigger one in parts with `raw` (`GETRANGE`, `LRANGE`,
+  `HSCAN`), which asks the same of an AI agent.
 - In a Cluster, `key list` scans one master after another; the cursor
   names the master. If the masters changed between pages, that master is
   scanned again from its start, with a warning. A key whose slot moves
@@ -185,6 +186,17 @@ komando cache redis raw prod-redis -- ZREVRANGE leaderboard 0 9 WITHSCORES
 komando cache redis raw prod-redis --write -- EXPIRE session:42 3600
 komando cache redis raw prod-redis -- "GET feature:dark-mode"   # one quoted line, split like redis-cli
 ```
+
+For an AI agent a read that can return key names, values or other
+clients' data asks the same as `key read`: `--allow-dangerous` and your
+yes in the approval window, and `--yes` too on a protected conn. Only the
+reads of sizes and state stay free for it: `PING`, `ECHO`, `INFO`,
+`DBSIZE`, `TIME`, `LASTSAVE`, `ROLE`, `COMMAND`, `TYPE`, `TTL`, `PTTL`,
+`EXPIRETIME`, `PEXPIRETIME`, `EXISTS`, `STRLEN`, `HSTRLEN`, `LLEN`, `HLEN`,
+`SCARD`, `ZCARD`, `XLEN`, `MEMORY USAGE` and `STATS`, `OBJECT ENCODING` and
+`FREQ`, `LATENCY`, and `CLUSTER INFO`, `SLOTS` and `SHARDS`; for memcached
+`version` and `stats` (not `stats cachedump` or `stats detail dump`). For
+you, every read is a read.
 
 Commands that delete, wipe, block, run scripts or reconfigure the server
 (`DEL`, `FLUSHALL`, `KEYS`, `EVAL`, `CONFIG SET`, `SHUTDOWN`, ...) are

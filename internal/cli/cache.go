@@ -206,7 +206,13 @@ func cacheRunCmd() *cobra.Command {
 					return err
 				}
 			}
-			return withCache(cl, cmd.Context(), "cache.run", args[0], v, rec,
+			// a read that returns key names, values or other clients' data
+			// asks a person for an AI agent, as key read does
+			var gate func(*store.Conn) error
+			if cachex.ValueReadFor(kind, command) {
+				gate = keyReadsGate(cl, "a raw "+strings.ToUpper(command[0]))
+			}
+			return withCachePreview(cl, cmd.Context(), "cache.run", args[0], v, rec,
 				func(_ *store.State, c *store.Conn, rc cachex.Store) (any, error) {
 					res, err := rc.Run(cmd.Context(), command)
 					if err != nil {
@@ -218,7 +224,7 @@ func cacheRunCmd() *cobra.Command {
 						res = cachex.HideSecrets(command, res)
 					}
 					return cacheReply{Conn: c.Name, Risk: v.Risk.String(), Reply: res}, nil
-				})
+				}, nil, gate)
 		}),
 	}
 	c.Flags().BoolVar(&write, "write", false, "allow commands that change data")
@@ -401,19 +407,25 @@ func (v cacheKeyValue) Text() string {
 	return head + "\n" + cachex.ReplyText(v.Value.Value)
 }
 
-// keyReadsGate stops an AI agent's key list or key read until a person
-// allows it, as for a destructive query: a cache's key names and values can
-// hold live session tokens and personal data that no name or shape tells
-// apart, so the output masking cannot be what guards them. The agent adds
-// --allow-dangerous and a person says yes in the window; a protected conn
-// also needs --yes, asked in the same window. A person, and the Mac app
-// acting as the person, read freely: for them these are reads.
+// keyReadsGate stops an AI agent's key list, key read or raw value read
+// until a person allows it (valueReadsGate): a cache's key names and values
+// can hold live session tokens and personal data.
 func keyReadsGate(cl *call, what string) func(*store.Conn) error {
+	return valueReadsGate(cl, what, "key names and values can hold live session tokens and personal data that komando cannot recognize")
+}
+
+// valueReadsGate stops an AI agent's read of data that no name or shape
+// tells apart from a secret (holds says what) until a person allows it, as
+// for a destructive query, so the output masking is not what guards it. The
+// agent adds --allow-dangerous and a person says yes in the window; a
+// protected conn also needs --yes, asked in the same window. A person, and
+// the Mac app acting as the person, read freely: for them these are reads.
+func valueReadsGate(cl *call, what, holds string) func(*store.Conn) error {
 	return func(c *store.Conn) error {
 		if !cl.isAgent() {
 			return nil
 		}
-		why := what + " of " + c.Name + ": key names and values can hold live session tokens and personal data that komando cannot recognize"
+		why := what + " of " + c.Name + ": " + holds
 		if c.Protected {
 			// both flags in one window; without --yes no window opens
 			if cl.gate().yes && cl.dangerAndYesOK("reads protected conn "+c.Name, why) {
@@ -446,10 +458,12 @@ and length, for at most 100 keys a page. It never reads a value.
 const keyReadLong = `Prints one key's value by its type: a string, or the first items of a
 hash, list, set, sorted set or stream. --max-bytes is one budget for the
 whole value (a string's bytes, or a collection's fields, values, members
-and entries together), checked before each read where the server can tell
-the size, so a big value is never pulled whole. A value cut at --count or
+and entries together). It is checked before each read where the server can
+tell the size: a string, and a hash on Redis 7.4 and later. For lists,
+sets, sorted sets, streams and older hashes it is best effort: one read
+takes at most 16 items, whatever their size. A value cut at --count or
 --max-bytes says truncated; read a bigger one in parts with raw (GETRANGE,
-LRANGE, HSCAN).
+LRANGE, HSCAN), which asks the same of an AI agent.
 
 ` + keyAgentNote
 

@@ -185,3 +185,34 @@ func TestOneReply(t *testing.T) {
 		}
 	}
 }
+
+// A read that can return key names, values or other clients' data is a
+// value read; only the reads of sizes and state are not, so a read command
+// added later asks by default. A write is not a value read.
+func TestValueReadFor(t *testing.T) {
+	for _, c := range []struct {
+		kind string
+		cmd  string
+		want bool
+	}{
+		{"redis", "GET k", true}, {"redis", "MGET a b", true}, {"redis", "SCAN 0", true},
+		{"redis", "HGETALL h", true}, {"redis", "DUMP k", true}, {"redis", "GETBIT k 1", true},
+		{"redis", "LCS a b", true}, {"redis", "SORT_RO l", true}, {"redis", "SLOWLOG GET", true},
+		{"redis", "XINFO STREAM s FULL", true}, {"redis", "GEOPOS g m", true}, {"redis", "CLIENT LIST", true},
+		{"redis", "CONFIG GET maxmemory", true}, {"redis", "RANDOMKEY", true}, {"redis", "HKEYS h", true},
+		{"redis", "CLUSTER GETKEYSINSLOT 1 10", true}, {"redis", "FUNCTION DUMP", true}, {"redis", "ACL LOG", true},
+		{"redis", "PING", false}, {"redis", "INFO memory", false}, {"redis", "DBSIZE", false},
+		{"redis", "TYPE k", false}, {"redis", "TTL k", false}, {"redis", "STRLEN k", false},
+		{"redis", "MEMORY USAGE k", false}, {"redis", "OBJECT ENCODING k", false}, {"redis", "CLUSTER INFO", false},
+		{"redis", "SET k v", false}, {"redis", "DEL k", false},
+		{"memcached", "get k", true}, {"memcached", "gets k", true}, {"memcached", "mg k v", true},
+		{"memcached", "lru_crawler metadump all", true}, {"memcached", "stats cachedump 1 10", true},
+		{"memcached", "stats detail dump", true},
+		{"memcached", "stats", false}, {"memcached", "stats slabs", false}, {"memcached", "version", false},
+		{"memcached", "set k 0 0 1", false},
+	} {
+		if got := ValueReadFor(c.kind, strings.Fields(c.cmd)); got != c.want {
+			t.Errorf("%s %q: value read %v, want %v", c.kind, c.cmd, got, c.want)
+		}
+	}
+}
