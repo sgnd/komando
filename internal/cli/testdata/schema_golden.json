@@ -6120,6 +6120,12 @@
             "usage": "list the credential names two records share, after STATE_CORRUPT for a shared name (a person only)"
           },
           {
+            "name": "remove-old-copies",
+            "type": "bool",
+            "default": "false",
+            "usage": "remove the old copies of the store komando left beside it (format-2 backups, repair copies), after showing each and asking (a person only)"
+          },
+          {
             "name": "rename",
             "type": "stringArray",
             "default": "[]",
