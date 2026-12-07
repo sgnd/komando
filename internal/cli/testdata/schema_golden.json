@@ -530,7 +530,7 @@
       {
         "path": "komando cache redis",
         "usage": "komando cache redis [flags]",
-        "short": "Redis caches: save them, list and read their keys, and send them a command",
+        "short": "Redis caches: save them, read their keys, and send them a command",
         "example": "  komando cache redis add prod-redis redis://default@10.0.0.7:6379/0 --via web1 --dry-run\n  komando cache redis add prod-redis redis://default@10.0.0.7:6379/0 --via web1\n  komando cache redis test prod-redis\n  komando cache redis raw prod-redis -- HGETALL user:42\n  komando cache redis raw prod-redis --write -- EXPIRE session:42 3600 --dry-run",
         "runnable": true,
         "kind": "read",
@@ -752,6 +752,7 @@
         "path": "komando cache redis key",
         "usage": "komando cache redis key [flags]",
         "short": "A Redis cache's keys: list them with type, expiry and size, and read one",
+        "example": "  komando cache redis key list prod-redis --pattern 'session:*' --details\n  komando cache redis key list prod-redis --cursor 48213\n  komando cache redis key read prod-redis user:42\n  komando cache redis key read prod-redis leaderboard --count 10",
         "runnable": true,
         "kind": "read",
         "confirm": [
@@ -771,12 +772,6 @@
         "example": "  komando cache redis key list prod-redis --pattern 'session:*' --details\n  komando cache redis key list prod-redis --pattern 'session:*' --details --cursor CURSOR",
         "flags": [
           {
-            "name": "count",
-            "type": "int",
-            "default": "100",
-            "usage": "about this many keys in the page, 1 to 1000, at most 100 with --details (whole SCAN batches, so no key is lost between pages)"
-          },
-          {
             "name": "cursor",
             "type": "string",
             "usage": "go on from this cursor: next_cursor of the page before"
@@ -786,6 +781,13 @@
             "type": "bool",
             "default": "false",
             "usage": "also each key's type, time to live, memory and length (two round trips per page, at most 100 keys)"
+          },
+          {
+            "name": "limit",
+            "shorthand": "n",
+            "type": "int",
+            "default": "100",
+            "usage": "about this many keys in the page, 1 to 1000, at most 100 with --details (whole SCAN batches, so no key is lost between pages)"
           },
           {
             "name": "pattern",
