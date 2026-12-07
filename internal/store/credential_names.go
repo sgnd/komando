@@ -47,11 +47,21 @@ func (e *DuplicateNameError) Unwrap() error { return sealdb.ErrTampered }
 
 // duplicateNameErr is the stop for a store that holds a DuplicateNameError.
 func duplicateNameErr(e *DuplicateNameError) error {
-	hint := "ask the user to run `komando doctor --credential-duplicates` in their own terminal: it lists every credential name two records share and renames the newer record to a name they choose; nothing is lost"
+	hint := sharedNameHint
 	if len(e.IDs) == 1 {
 		hint = "komando never writes a credential record without a name, so it cannot tell what this one is for: keep " + StoreFile + " as it is and report the record ID to the komando maintainers"
 	}
 	return out.Errf(out.ExitError, "STATE_CORRUPT", hint, "%s: %v", Path(StoreFile), e)
+}
+
+const sharedNameHint = "ask the user to run `komando doctor --credential-duplicates` in their own terminal: it lists every credential name two records share and renames the newer record to a name they choose; nothing is lost"
+
+// SharedCredentialName reports whether err is the stop of a store that
+// holds two credential records with one name: the repair is doctor
+// --credential-duplicates.
+func SharedCredentialName(err error) bool {
+	var oe *out.Error
+	return errors.As(err, &oe) && oe.Code == "STATE_CORRUPT" && oe.Hint == sharedNameHint
 }
 
 // CredentialNameTaken is a write that would give a credential the name of

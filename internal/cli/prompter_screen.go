@@ -186,10 +186,16 @@ func interactiveStart(cl *call, args []string) ([]string, error) {
 		return nil, nil
 	}
 	if screenWantsLines() { // prompt_style lines, or a setting that cannot be read
+		if _, err := screenStyleOf(); err != nil && len(args) == 0 {
+			storeClosedLine(cl, err)
+		}
 		return nil, nil
 	}
 	forms := &screenForms{cl: cl}
 	if forms.state() == nil { // a store that cannot be read: the line questions say why (a lock or damage between the two reads would leave every row without a form)
+		if len(args) == 0 {
+			storeClosedLine(cl, forms.err)
+		}
 		return nil, nil
 	}
 	o := interactive.Options{Color: colorOK(cl), Banner: screenBanner, Text: interactiveText(cl), Groups: screenGroups(),
@@ -718,4 +724,16 @@ EXAMPLES
 	b.WriteString(prose("Leave out an argument at a terminal and komando asks for it.") + "\n")
 	line("LEARN MORE", "komando <command> --help · komando guide")
 	return b.String()
+}
+
+// storeClosedLine is the one line komando alone gives a person at a
+// terminal above the help when its saved data does not open, so the help
+// is not taken for an old or empty komando. It names no record and no
+// path, and says which doctor command tells why.
+func storeClosedLine(cl *call, err error) {
+	run := "komando doctor"
+	if store.SharedCredentialName(err) {
+		run = "komando doctor --credential-duplicates"
+	}
+	fmt.Fprintln(cl.out.Err, "komando cannot open its saved data, so there is no menu. Nothing is lost by waiting: run `"+run+"` to see why.")
 }
