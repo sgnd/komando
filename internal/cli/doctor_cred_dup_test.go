@@ -427,3 +427,22 @@ func TestKeyCreateOverATakenNameKeepsNoKey(t *testing.T) {
 		t.Errorf("key rows %d, want %d", n, before)
 	}
 }
+
+// A real run shows the plan before it asks: the question "as shown?" has
+// the renames above it.
+func TestDoctorRenameShowsThePlanBeforeTheQuestion(t *testing.T) {
+	_, newer := dupHome(t)
+	asTerminalPerson(t)
+	var errBuf strings.Builder
+	saved := tcl.out.Err
+	tcl.out.Err = &errBuf
+	t.Cleanup(func() { tcl.out.Err = saved })
+	if _, e := invRun(t, "doctor", "--credential-duplicates", "--rename", newer+"=made-up-name-key"); e != nil {
+		t.Fatal(e)
+	}
+	s := errBuf.String()
+	plan, question := strings.Index(s, "would rename key record "+newer), strings.Index(s, "as shown?")
+	if plan < 0 || question < 0 || plan > question {
+		t.Errorf("the plan is not above the question:\n%s", s)
+	}
+}

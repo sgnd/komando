@@ -206,6 +206,7 @@ func doctorCredentialDuplicates(cl *call, renames []string) error {
 		cl.out.Print("doctor.credential-rename", credRenames{Renamed: plans}, nil)
 		return nil
 	}
+	fmt.Fprint(cl.out.Err, credRenames{Renamed: plans}.Text()) // what the question's "as shown" is
 	if !confirmYes(cl, "Copy "+store.StoreFile+", then rename "+strconv.Itoa(len(asks))+" credential record(s) as shown?") {
 		return cl.policyStop(out.Errf(out.ExitError, "CANCELLED", "run it again to be asked again", "%s", "nothing was changed in "+store.Home()))
 	}
