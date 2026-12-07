@@ -764,6 +764,7 @@
         "path": "komando cache redis key list",
         "usage": "komando cache redis key list NAME [flags]",
         "short": "List keys a page at a time, with type, time to live and size",
+        "long": "Lists a Redis cache's keys a page at a time with SCAN, never KEYS, so a\nbig cache is not blocked. next_cursor goes on where the page stopped; the\nlast page has none. --details adds each key's type, time to live, memory\nand length, for at most 100 keys a page. It never reads a value.\n\nFor an AI agent it is as strict as a destructive query: key names and\nvalues can hold live session tokens and personal data that komando cannot\nrecognize, so the agent adds --allow-dangerous and you say yes in the\napproval window; on a protected conn it also adds --yes, asked in the same\nwindow. For you, and for the Mac app, it is a read.",
         "aliases": [
           "ls"
         ],
@@ -773,7 +774,7 @@
             "name": "count",
             "type": "int",
             "default": "100",
-            "usage": "about this many keys in the page, 1 to 1000 (whole SCAN batches, so no key is lost between pages)"
+            "usage": "about this many keys in the page, 1 to 1000, at most 100 with --details (whole SCAN batches, so no key is lost between pages)"
           },
           {
             "name": "cursor",
@@ -784,7 +785,7 @@
             "name": "details",
             "type": "bool",
             "default": "false",
-            "usage": "also each key's type, time to live, memory and length (two round trips per page)"
+            "usage": "also each key's type, time to live, memory and length (two round trips per page, at most 100 keys)"
           },
           {
             "name": "pattern",
@@ -805,6 +806,7 @@
         "path": "komando cache redis key read",
         "usage": "komando cache redis key read NAME KEY [flags]",
         "short": "Print one key's value by its type",
+        "long": "Prints one key's value by its type: a string, or the first items of a\nhash, list, set, sorted set or stream. --max-bytes is one budget for the\nwhole value (a string's bytes, or a collection's fields, values, members\nand entries together), checked before each read where the server can tell\nthe size, so a big value is never pulled whole. A value cut at --count or\n--max-bytes says truncated; read a bigger one in parts with raw (GETRANGE,\nLRANGE, HSCAN).\n\nFor an AI agent it is as strict as a destructive query: key names and\nvalues can hold live session tokens and personal data that komando cannot\nrecognize, so the agent adds --allow-dangerous and you say yes in the\napproval window; on a protected conn it also adds --yes, asked in the same\nwindow. For you, and for the Mac app, it is a read.",
         "example": "  komando cache redis key read prod-redis user:42\n  komando cache redis key read prod-redis leaderboard --count 10",
         "flags": [
           {
@@ -817,7 +819,7 @@
             "name": "max-bytes",
             "type": "bytes",
             "default": "65536",
-            "usage": "the most bytes of a string value"
+            "usage": "the most bytes read for the value: a string's bytes, or all of a collection's items together (at most 16 MiB)"
           }
         ],
         "runnable": true,

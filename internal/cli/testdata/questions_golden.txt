@@ -120,16 +120,16 @@ title: A Redis cache's keys: list them with type, expiry and size, and read one
 ### komando cache redis key list
 title: List keys a page at a time, with type, time to live and size
 - arg0 | Name | Name? |  |  | check
-- flag:count | --count | About this many keys in the page, 1 to 1000 (whole SCAN batches, so no key is lost between pages) |  |  | optional,advanced,default,check
+- flag:count | --count | About this many keys in the page, 1 to 1000, at most 100 with --details (whole SCAN batches, so no key is lost between pages) |  |  | optional,advanced,default,check
 - flag:cursor | --cursor | Go on from this cursor: next_cursor of the page before |  |  | optional,advanced,check
-- flag:details | --details | Also each key's type, time to live, memory and length (two round trips per page) |  |  | advanced,default,choices
+- flag:details | --details | Also each key's type, time to live, memory and length (two round trips per page, at most 100 keys) |  |  | advanced,default,choices
 - flag:pattern | --pattern | Only keys that match this pattern (SCAN's MATCH: * ? [abc]) |  |  | optional,advanced,default,check
 ### komando cache redis key read
 title: Print one key's value by its type
 - arg0 | Name | Name? |  |  | check
 - arg1 | Key | Key? |  |  | check
 - flag:count | --count | The most items of a hash, list, set, sorted set or stream |  |  | optional,advanced,default,check
-- flag:max-bytes | --max-bytes | The most bytes of a string value |  |  | optional,advanced,default,check
+- flag:max-bytes | --max-bytes | The most bytes read for the value: a string's bytes, or all of a collection's items together (at most 16 MiB) |  |  | optional,advanced,default,check
 ### komando cache redis list
 title: List the saved redis caches
 - arg0 | Target | Which caches? (leave empty for all) | Pick one, or type @group or several names separated by commas. |  | optional,free,choices,check

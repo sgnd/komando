@@ -796,7 +796,16 @@ Use "komando cache redis key [command] --help" for more information about a comm
 ### komando cache redis key list --help
 exit 0
 --- stdout
-List keys a page at a time, with type, time to live and size
+Lists a Redis cache's keys a page at a time with SCAN, never KEYS, so a
+big cache is not blocked. next_cursor goes on where the page stopped; the
+last page has none. --details adds each key's type, time to live, memory
+and length, for at most 100 keys a page. It never reads a value.
+
+For an AI agent it is as strict as a destructive query: key names and
+values can hold live session tokens and personal data that komando cannot
+recognize, so the agent adds --allow-dangerous and you say yes in the
+approval window; on a protected conn it also adds --yes, asked in the same
+window. For you, and for the Mac app, it is a read.
 
 Usage:
   komando cache redis key list NAME [flags]
@@ -809,9 +818,9 @@ Examples:
   komando cache redis key list prod-redis --pattern 'session:*' --details --cursor CURSOR
 
 Flags:
-      --count int              about this many keys in the page, 1 to 1000 (whole SCAN batches, so no key is lost between pages) (default 100)
+      --count int              about this many keys in the page, 1 to 1000, at most 100 with --details (whole SCAN batches, so no key is lost between pages) (default 100)
       --cursor string          go on from this cursor: next_cursor of the page before
-      --details[=true|false]   also each key's type, time to live, memory and length (two round trips per page)
+      --details[=true|false]   also each key's type, time to live, memory and length (two round trips per page, at most 100 keys)
   -h, --help[=true|false]      help for list
       --pattern string         only keys that match this pattern (SCAN's MATCH: * ? [abc]) (default "*")
 
@@ -826,7 +835,19 @@ Global Flags (all of them: komando --help):
 ### komando cache redis key read --help
 exit 0
 --- stdout
-Print one key's value by its type
+Prints one key's value by its type: a string, or the first items of a
+hash, list, set, sorted set or stream. --max-bytes is one budget for the
+whole value (a string's bytes, or a collection's fields, values, members
+and entries together), checked before each read where the server can tell
+the size, so a big value is never pulled whole. A value cut at --count or
+--max-bytes says truncated; read a bigger one in parts with raw (GETRANGE,
+LRANGE, HSCAN).
+
+For an AI agent it is as strict as a destructive query: key names and
+values can hold live session tokens and personal data that komando cannot
+recognize, so the agent adds --allow-dangerous and you say yes in the
+approval window; on a protected conn it also adds --yes, asked in the same
+window. For you, and for the Mac app, it is a read.
 
 Usage:
   komando cache redis key read NAME KEY [flags]
@@ -838,7 +859,7 @@ Examples:
 Flags:
       --count int           the most items of a hash, list, set, sorted set or stream (default 100)
   -h, --help[=true|false]   help for read
-      --max-bytes bytes     the most bytes of a string value (default 65536)
+      --max-bytes bytes     the most bytes read for the value: a string's bytes, or all of a collection's items together (at most 16 MiB) (default 65536)
 
 Global Flags (all of them: komando --help):
       --dry-run[=true|false]   show what would run, changing nothing
