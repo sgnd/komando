@@ -281,6 +281,16 @@ func readsProtectedGlob(cl *call, w, home, cwd string) bool {
 // refusal of one says that a person deletes such a file by hand.
 var removingPrograms = map[string]bool{"rm": true, "rmdir": true, "unlink": true, "shred": true, "trash": true, "srm": true}
 
+// secretDeny refuses an AI agent's use of w, which is why. A delete of it
+// (removes) says that the person deletes it by hand; komando's own data
+// keeps the way to komando's commands.
+func secretDeny(w, why, spaceHint string, removes bool) guardDecision {
+	if removes && why != komandoData {
+		return deny("%s is %s. komando keeps it away from AI agents; tell the person to delete %s by hand if it should go%s", w, why, w, spaceHint)
+	}
+	return deny("%s is %s. komando keeps it away from AI agents; ask the user if you need something from it%s%s", w, why, spaceHint, viaKomando(why))
+}
+
 // keptReadDeny refuses base, which reads all of each folder it is given,
 // for the word w that is (or, as a glob, can name) a folder the guard
 // keeps itself.

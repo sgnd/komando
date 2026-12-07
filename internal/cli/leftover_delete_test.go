@@ -55,6 +55,17 @@ func TestGuardRefusedDeleteSaysThePersonDeletesIt(t *testing.T) {
 			t.Errorf("%s: want a refusal with %q, got deny=%v %q", c.line, c.want, d.Deny, d.Reason)
 		}
 	}
+	// both refusals of a secret file (as a written file, as a word the line
+	// reads) give the same words
+	if d := secretDeny("f.key", secretFileWhy, "", true); !strings.Contains(d.Reason, "tell the person to delete f.key by hand") {
+		t.Errorf("a delete: %q", d.Reason)
+	}
+	if d := secretDeny("f.key", secretFileWhy, "", false); !strings.Contains(d.Reason, "ask the user if you need something from it") {
+		t.Errorf("a read: %q", d.Reason)
+	}
+	if d := secretDeny("store.db", komandoData, "", true); !strings.Contains(d.Reason, "Use komando commands instead") {
+		t.Errorf("komando's data: %q", d.Reason)
+	}
 	// a delete of a whole folder komando keeps from agents
 	if d := keptReadDeny("~", "rm", false); !strings.Contains(d.Reason, "and rm deletes all of it; tell the person to delete what should go by hand") {
 		t.Errorf("rm -r: %q", d.Reason)
