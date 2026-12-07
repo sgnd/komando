@@ -130,6 +130,9 @@ func keyGenCmd() *cobra.Command {
 				if _, ok := st.Keys[name]; ok {
 					return keyExists(name)
 				}
+				if kind, ok := st.CredentialKind(name); ok {
+					return store.CredentialNameTaken(kind)
+				}
 				// where and what the real run makes, without making a key
 				k := &store.Key{Name: name, Path: store.SealedKeyPrefix, Type: sshKeyType(typ, bits), Managed: true}
 				cl.out.Print("key.gen", keyResult{Key: k, Action: "would_add"}, nil)
@@ -151,6 +154,11 @@ func keyGenCmd() *cobra.Command {
 			err = storeUpdate(cl, func(s *store.State) error {
 				if _, ok := s.Keys[name]; ok {
 					return keyExists(name)
+				}
+				// before the key is kept: a refusal after it would leave its
+				// private part in a record nothing points at
+				if kind, ok := s.CredentialKind(name); ok {
+					return store.CredentialNameTaken(kind)
 				}
 				pubLine := strings.TrimSpace(string(ssh.MarshalAuthorizedKey(pub))) + " " + comment
 				// the key is a store record, and its path says so

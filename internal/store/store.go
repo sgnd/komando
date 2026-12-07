@@ -388,10 +388,20 @@ type State struct {
 	Runtime
 	Settings Settings `json:"settings"`
 
-	settingsRec Rec          // the settings record in the sealed store
-	runtimeMark string       // store.db's mark of runtime.json (runtime_mark.go)
-	runtimeCopy *runtimeCopy // records a store migration carried, under runtimeMark (runtime_copy.go)
-	copyUsed    bool         // the runtime data was read from runtimeCopy
+	settingsRec Rec               // the settings record in the sealed store
+	runtimeMark string            // store.db's mark of runtime.json (runtime_mark.go)
+	runtimeCopy *runtimeCopy      // records a store migration carried, under runtimeMark (runtime_copy.go)
+	copyUsed    bool              // the runtime data was read from runtimeCopy
+	credKinds   map[string]string // every credential's kind by name, as loaded (CredentialKind)
+}
+
+// CredentialKind is the kind of the credential named name as the store
+// held it when s was loaded: keys, passwords and tokens share one list of
+// names, and State lists keys only. A write that keeps something before
+// its step (a new key's private part) checks the name here first.
+func (s *State) CredentialKind(name string) (string, bool) {
+	k, ok := s.credKinds[name]
+	return k, ok
 }
 
 // Home is komando's data folder: KOMANDO_HOME, else .komando in UserHome.

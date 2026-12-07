@@ -57,7 +57,7 @@ func TestNewKeyNeverTakesACredentialName(t *testing.T) {
 				return nil
 			})
 			var oe *out.Error
-			if !errors.As(err, &oe) || oe.Code != "CREDENTIAL_EXISTS" || !strings.Contains(oe.Message, kind) {
+			if !errors.As(err, &oe) || oe.Code != "CREDENTIAL_EXISTS" || !strings.Contains(oe.Message, kind) || strings.Contains(oe.Message, "made-up-name") {
 				t.Fatalf("a key over a %s's name: %v", kind, err)
 			}
 			Close()
@@ -145,30 +145,51 @@ func TestRenameDuplicateCredential(t *testing.T) {
 		}
 	}
 
-	refuse := func(id, to, why string) {
+	rename := func(dry bool, audit func([]CredentialRename) ([]byte, error), asks ...CredentialRenameAsk) ([]CredentialRename, error) {
+		return RenameCredentials(asks, dry, nil, audit)
+	}
+	refuse := func(why string, asks ...CredentialRenameAsk) {
 		t.Helper()
-		if _, err := RenameCredential(id, to, false); err == nil {
+		if _, err := rename(false, nil, asks...); err == nil {
 			t.Errorf("%s: renamed", why)
 		}
 	}
-	refuse(older, "made-up-a-old", "the older row (references keep pointing at it)")
-	refuse(newer, "made-up-free", "a name another credential has")
-	refuse(newer, "made-up-b", "a name two rows have")
-	refuse(newer, "", "an empty name")
-	refuse("0123456789abcdef0123456789abcdef", "made-up-x", "a record that is no duplicate")
+	refuse("the older row (references keep pointing at it)", CredentialRenameAsk{older, "made-up-a-old"})
+	refuse("a name another credential has", CredentialRenameAsk{newer, "made-up-free"})
+	refuse("a name two rows have", CredentialRenameAsk{newer, "made-up-b"})
+	refuse("an empty name", CredentialRenameAsk{newer, ""})
+	refuse("the seed's name", CredentialRenameAsk{newer, ApprovalSeedName})
+	refuse("a record that is no duplicate", CredentialRenameAsk{"0123456789abcdef0123456789abcdef", "made-up-x"})
+	refuse("one name for two records", CredentialRenameAsk{newer, "made-up-x"}, CredentialRenameAsk{newerB, "made-up-x"})
+	refuse("one record twice", CredentialRenameAsk{newer, "made-up-x"}, CredentialRenameAsk{newer, "made-up-y"})
+	// the audit entry is part of the step: one that cannot be made keeps
+	// every rename out
+	if _, err := rename(false, func([]CredentialRename) ([]byte, error) { return nil, errors.New("made-up audit failure") },
+		CredentialRenameAsk{newer, "made-up-a-key"}, CredentialRenameAsk{newerB, "made-up-b-key"}); err == nil {
+		t.Error("renamed although its audit entry failed")
+	}
 
-	plan, err := RenameCredential(newer, "made-up-a-key", true)
-	if err != nil || plan.ID != newer || plan.Kind != CredKey || plan.To != "made-up-a-key" || plan.Written {
-		t.Fatalf("dry run: %+v, %v", plan, err)
+	plans, err := rename(true, nil, CredentialRenameAsk{newer, "made-up-a-key"})
+	if err != nil || len(plans) != 1 || plans[0].ID != newer || plans[0].Kind != CredKey || plans[0].To != "made-up-a-key" || plans[0].Written {
+		t.Fatalf("dry run: %+v, %v", plans, err)
 	}
 	Close()
 	if _, err := Load(); err == nil {
-		t.Fatal("the dry run wrote something: the store opens")
+		t.Fatal("the dry run or a refused step wrote something: the store opens")
 	}
-	for _, r := range []struct{ id, to string }{{newer, "made-up-a-key"}, {newerB, "made-up-b-key"}} {
-		if plan, err := RenameCredential(r.id, r.to, false); err != nil || !plan.Written {
-			t.Fatalf("rename %s: %+v, %v", r.id, plan, err)
-		}
+	if dups, err := CredentialDuplicates(); err != nil || len(dups) != 2 {
+		t.Fatalf("a refused step renamed: %+v, %v", dups, err)
+	}
+	var entry []byte
+	plans, err = rename(false, func(done []CredentialRename) ([]byte, error) {
+		entry, _ = json.Marshal(done)
+		return entry, nil
+	}, CredentialRenameAsk{newer, "made-up-a-key"}, CredentialRenameAsk{newerB, "made-up-b-key"})
+	if err != nil || len(plans) != 2 || !plans[0].Written || !plans[1].Written {
+		t.Fatalf("rename: %+v, %v", plans, err)
+	}
+	if !strings.Contains(string(entry), newer) || !strings.Contains(string(entry), newerB) {
+		t.Errorf("the audit entry: %s", entry)
 	}
 	Close()
 	st, err := Load()
@@ -211,5 +232,50 @@ func TestBackupStoreIsVerified(t *testing.T) {
 	}
 	if _, err := BackupStore("test"); err != nil {
 		t.Errorf("a second copy in the same second: %v", err)
+	}
+}
+
+// A record that holds a value is renamed only with a way to seal the value
+// under its new name: without one the step writes nothing.
+func TestRenameWithAValueNeedsAReseal(t *testing.T) {
+	credHome(t)
+	putCred(t, "made-up-a", CredKey)
+	d, err := DB(true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, _ := json.Marshal(&Credential{Name: "made-up-a", Kind: CredPassword, Value: &SealedValue{Nonce: []byte("n"), Data: []byte("d")}})
+	var newer string
+	if err := d.Update(context.Background(), func(tx *sealdb.Tx) error {
+		r, err := tx.Put(KindCredential, "", b)
+		newer = r.ID
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	Close()
+	if _, err := RenameCredentials([]CredentialRenameAsk{{newer, "made-up-b"}}, false, nil, nil); err == nil {
+		t.Fatal("renamed a value with no way to seal it again")
+	}
+	var from, to string
+	plans, err := RenameCredentials([]CredentialRenameAsk{{newer, "made-up-b"}}, false, func(v SealedValue, f, tt string) (SealedValue, error) {
+		from, to = f, tt
+		return SealedValue{Nonce: []byte("n2"), Data: []byte("d2")}, nil
+	}, nil)
+	if err != nil || !plans[0].Resealed || from != "made-up-a" || to != "made-up-b" {
+		t.Fatalf("%+v, %v (%s to %s)", plans, err, from, to)
+	}
+}
+
+// A credential record with no name stops the load with a hint that does
+// not send the person to a repair that has nothing to repair.
+func TestNamelessCredentialHint(t *testing.T) {
+	credHome(t)
+	id := putCred(t, "", CredPassword)
+	Close()
+	_, err := Load()
+	var oe *out.Error
+	if !errors.As(err, &oe) || oe.Code != "STATE_CORRUPT" || !strings.Contains(oe.Message, id) || strings.Contains(oe.Hint, "--credential-duplicates") {
+		t.Fatalf("%v (hint %q)", err, oe.Hint)
 	}
 }

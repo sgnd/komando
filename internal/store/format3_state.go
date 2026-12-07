@@ -224,6 +224,10 @@ func typeWord(c *ServiceV3) string {
 
 // fillState makes s's inventory from st.
 func (st *stored3) fillState(s *State, recipes []sealdb.Record) error {
+	s.credKinds = make(map[string]string, len(st.creds))
+	for _, c := range st.creds {
+		s.credKinds[c.Name] = c.Kind
+	}
 	for id, c := range st.creds {
 		if c.Kind != CredKey || c.Key == nil || c.Key.Agent {
 			continue
@@ -590,7 +594,7 @@ func (w *writer3) key(k *Key) error {
 		return err
 	}
 	if other, taken := w.st.credID[k.Name]; taken && other != k.Rec.ID {
-		return credNameTaken(k.Name, w.st.creds[other].Kind)
+		return CredentialNameTaken(w.st.creds[other].Kind)
 	}
 	c.Name, c.UpdatedAt = k.Name, k.CreatedAt
 	c.Key = &CredentialKey{Path: k.Path, Type: k.Type, PublicKey: k.PublicKey, Fingerprint: k.Fingerprint,

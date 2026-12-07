@@ -62,12 +62,26 @@ var auditEventBug = func(string) {}
 
 // auditRecord is the one writer of the audit log (rule R1, audit_identity.go).
 func auditRecord(cl *call, st *store.State, command, event string, hosts []string, remote string, ok bool, extra map[string]any) {
-	if st != nil && !st.Settings.Audit {
+	rec, syslog, keep := auditEntry(cl, st, command, event, hosts, remote, ok, extra)
+	if !keep {
 		return
+	}
+	if err := appendAudit(cl, syslog, rec); err != nil {
+		// the action ran (or was refused); its record is missing: say so
+		cl.out.Warn(fmt.Sprintf("the audit log could not record %s: %v", command, err))
+	}
+}
+
+// auditEntry is the record auditRecord writes, and where else it goes
+// (syslog); keep is false when the audit is off. A writer that keeps the
+// record in its own write step (doctor --credential-duplicates) takes it
+// from here, so every record has the same fields.
+func auditEntry(cl *call, st *store.State, command, event string, hosts []string, remote string, ok bool, extra map[string]any) (rec map[string]any, syslog string, keep bool) {
+	if st != nil && !st.Settings.Audit {
+		return nil, "", false
 	}
 	// where else the record goes: a local of this record, never a field of
 	// the call, as two dials of one command may pin keys at once
-	var syslog string
 	if st == nil { // always recorded (turning the audit off, too); read where else it goes
 		if s, err := store.Load(); err == nil {
 			syslog = s.Settings.AuditSyslog
@@ -75,7 +89,7 @@ func auditRecord(cl *call, st *store.State, command, event string, hosts []strin
 	} else {
 		syslog = st.Settings.AuditSyslog
 	}
-	rec := map[string]any{
+	rec = map[string]any{
 		"ts":      time.Now().UTC().Format(time.RFC3339Nano),
 		"command": command,
 		"ok":      ok,
@@ -136,8 +150,5 @@ func auditRecord(cl *call, st *store.State, command, event string, hosts []strin
 	if rec["blocked"] != nil {
 		cl.blockAudited = true
 	}
-	if err := appendAudit(cl, syslog, rec); err != nil {
-		// the action ran (or was refused); its record is missing: say so
-		cl.out.Warn(fmt.Sprintf("the audit log could not record %s: %v", command, err))
-	}
+	return rec, syslog, true
 }
