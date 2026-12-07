@@ -43,12 +43,17 @@ func TestVpnAddLeftoverFileSaysWhoDeletesIt(t *testing.T) {
 // user", and a delete of komando's own data keeps the komando commands.
 func TestGuardRefusedDeleteSaysThePersonDeletesIt(t *testing.T) {
 	home, _ := guardLineHome(t)
-	ovpn := filepath.Join(home, "Downloads", "corp.ovpn")
+	// a line names a path as a shell reads it: with / (a Windows path's \
+	// outside quotes is the shell's escape), or quoted as it is
+	ovpn := filepath.ToSlash(filepath.Join(home, "Downloads", "corp.ovpn"))
+	native := filepath.Join(home, "Downloads", "corp.ovpn")
 	for _, c := range []struct{ line, want string }{
 		{"rm " + ovpn, "tell the person to delete " + ovpn + " by hand"},
 		{"unlink " + ovpn, "tell the person to delete " + ovpn + " by hand"},
+		{"rm '" + native + "'", "by hand if it should go"},
 		{"cat " + ovpn, "ask the user if you need something from it"},
-		{"rm " + filepath.Join(home, ".komando", "store.db"), "Use komando commands instead"},
+		{"rm " + filepath.ToSlash(filepath.Join(home, ".komando", "store.db")), "Use komando commands instead"},
+		{"rm '" + filepath.Join(home, ".komando", "store.db") + "'", "Use komando commands instead"},
 	} {
 		d := checkTool(tcl, "Bash", map[string]any{"command": c.line}, home, home)
 		if !d.Deny || !strings.Contains(d.Reason, c.want) {
