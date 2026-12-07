@@ -335,3 +335,24 @@ func TestCacheKeysHideVaultValues(t *testing.T) {
 		}
 	}
 }
+
+// For an AI agent, key read hides a hash field named like a secret, as raw
+// does; the other fields show, and a person sees the field.
+func TestCacheKeyReadHidesSecretFieldsFromAgents(t *testing.T) {
+	const pw = "made-up-hunter-pass-9"
+	redisKeysConn(t, map[string]redisVal{
+		"user:1": {typ: "hash", pttl: -1, hash: [][2]string{{"name", "ana"}, {"password", pw}, {"api_token", pw + "-t"}}},
+	})
+	d, e := invRun(t, "cache", "redis", "key", "read", "c", "user:1")
+	if e != nil || !strings.Contains(fmt.Sprint(d), pw) {
+		t.Fatalf("a person reads the field: %v, %v", d, e)
+	}
+	asAgent(t, false, true)
+	d, e = invRun(t, "cache", "redis", "key", "read", "c", "user:1")
+	if e != nil {
+		t.Fatal(e)
+	}
+	if got := fmt.Sprint(d); strings.Contains(got, pw) || !strings.Contains(got, "ana") {
+		t.Errorf("an agent's key read: %v", d)
+	}
+}
