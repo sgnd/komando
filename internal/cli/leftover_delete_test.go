@@ -47,7 +47,6 @@ func TestGuardRefusedDeleteSaysThePersonDeletesIt(t *testing.T) {
 	for _, c := range []struct{ line, want string }{
 		{"rm " + ovpn, "tell the person to delete " + ovpn + " by hand"},
 		{"unlink " + ovpn, "tell the person to delete " + ovpn + " by hand"},
-		{"rm -rf " + filepath.Join(home, ".ssh"), "rm deletes all of it; tell the person to delete what should go by hand"},
 		{"cat " + ovpn, "ask the user if you need something from it"},
 		{"rm " + filepath.Join(home, ".komando", "store.db"), "Use komando commands instead"},
 	} {
@@ -55,5 +54,12 @@ func TestGuardRefusedDeleteSaysThePersonDeletesIt(t *testing.T) {
 		if !d.Deny || !strings.Contains(d.Reason, c.want) {
 			t.Errorf("%s: want a refusal with %q, got deny=%v %q", c.line, c.want, d.Deny, d.Reason)
 		}
+	}
+	// a delete of a whole folder komando keeps from agents
+	if d := keptReadDeny("~", "rm", false); !strings.Contains(d.Reason, "and rm deletes all of it; tell the person to delete what should go by hand") {
+		t.Errorf("rm -r: %q", d.Reason)
+	}
+	if d := keptReadDeny("~", "grep", false); !strings.Contains(d.Reason, "and grep reads all of it") {
+		t.Errorf("grep -r: %q", d.Reason)
 	}
 }
