@@ -7,6 +7,10 @@ its highlights; the sections below them give the details. Versions follow
 
 ## [Unreleased]
 
+### Added
+
+- **`komando cache redis key list` and `key read`: browse a Redis cache.** `key list` lists keys a page at a time with SCAN (never KEYS): `--pattern`, `--limit` (100, at most 1000), `--cursor` to go on, and `--details` for each key's type, time to live, memory and length in two round trips per page (at most 100 keys; on Redis 7.2 and later without touching the keys' LRU or LFU data); a key that never expires says `expires: never`. A page is time-boxed (`--timeout`, else 10 s) and a Cluster is scanned master by master. `key read` prints one value by its type, at most `--count` items, within one byte budget for the whole value (`--max-bytes`, 64 KiB), checked before each read where the server can tell a size; a cut value says `truncated`. For an AI agent both are as strict as a destructive query (`--allow-dangerous` and a person's yes, also `--yes` on a protected conn); for a person and the Mac app they are reads. They hide what `raw` hides ([List keys and read a value](docs/features/caches.md#list-keys-and-read-a-value-redis)). A table of 100 keys was about 300 `raw` calls.
+
 ## [0.26.0] - 2026-12-07
 
 ### Highlights
@@ -19,9 +23,6 @@ its highlights; the sections below them give the details. Versions follow
 - **`komando` alone says when a newer release is out.** Under its first line, at a terminal, one line names the newer release and the command to update; nothing when komando is up to date. To know, komando asks GitHub at most once a day for the newest release's tag (the request `komando update` makes, sending nothing but komando's version), in the background, when you run `komando` alone or `komando version` at a terminal, never for a script, an AI agent, CI or root; it goes through your `HTTPS_PROXY`, and no command waits for it. Only a text that is a release tag is shown, and komando never downloads or runs anything for it ([When a newer release is out](docs/features/install.md#when-a-newer-release-is-out)).
 - **`komando version -o json` gives the newest release komando heard of** (`newest`: `tag`, `newer`, `checked_at`), without a network call, for an app's Check for Updates; an app that shows it sets `KOMANDO_UPDATE_CHECK=1` so that `version` may start the daily request. `komando version` no longer opens the store.
 - **`update_notice`** (`on`, `off`) turns the line and the daily request off; `KOMANDO_UPDATE_NOTICE=off` (also `0` or `false`) does for one environment. The setting is kept in the store, with a copy in `newest.notice` that the notice reads without opening the store.
-### Added
-
-- **`komando cache redis key list` and `key read`: browse a Redis cache.** `key list` lists keys a page at a time with SCAN (never KEYS): `--pattern`, `--limit` (100, at most 1000), `--cursor` to go on, and `--details` for each key's type, time to live, memory and length in two round trips per page (at most 100 keys; on Redis 7.2 and later without touching the keys' LRU or LFU data); a key that never expires says `expires: never`. A page is time-boxed (`--timeout`, else 10 s) and a Cluster is scanned master by master. `key read` prints one value by its type, at most `--count` items, within one byte budget for the whole value (`--max-bytes`, 64 KiB), checked before each read where the server can tell a size; a cut value says `truncated`. For an AI agent both are as strict as a destructive query (`--allow-dangerous` and a person's yes, also `--yes` on a protected conn); for a person and the Mac app they are reads. They hide what `raw` hides ([List keys and read a value](docs/features/caches.md#list-keys-and-read-a-value-redis)). A table of 100 keys was about 300 `raw` calls.
 
 ## [0.25.1] - 2026-12-07
 
