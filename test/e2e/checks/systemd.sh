@@ -21,9 +21,10 @@ else
   q $K host ssh trust t-sysd
 
   # like journalctl: a plain user may not read the system journal; komando says so
-  # (journald answers "No entries" or "insufficient permissions"; either way komando names --sudo)
-  check "the logs snippet as a plain user = journalctl's refusal, said clearly" "No entries True" \
-    "$(sys su agent -s /bin/sh -c 'journalctl -u t-svc --no-pager' 2>/dev/null | grep -o 'No entries') $($K snippet exec logs t-sysd --var unit=t-svc | jget '"--sudo" in json.dumps(d) and "hello from t-svc" not in json.dumps(d)' || true)"
+  # (journald answers "No entries" or "insufficient permissions", on stdout or stderr, and
+  # which one can change while the journal starts; either way komando names --sudo)
+  check "the logs snippet as a plain user = journalctl's refusal, said clearly" "refused True" \
+    "$(sys su agent -s /bin/sh -c 'journalctl -u t-svc --no-pager' 2>&1 | grep -qE 'No entries|insufficient permissions|not seeing messages' && echo refused) $($K snippet exec logs t-sysd --var unit=t-svc | jget '"--sudo" in json.dumps(d) and "hello from t-svc" not in json.dumps(d)' || true)"
   check "exec --sudo journalctl -u reads the unit" True "$(sys journalctl -u t-svc --no-pager | grep -q 'hello from t-svc' && $K host ssh exec t-sysd --sudo -- 'journalctl -u t-svc --no-pager' | jget '"hello from t-svc" in json.dumps(d)')"
   q $K host ssh remove t-sysd
 fi
