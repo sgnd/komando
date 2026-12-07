@@ -414,8 +414,8 @@ komando asks a person at a terminal, when the first change makes the
 store, whether to protect it with a passphrase instead of `store.key`. The
 question says what that costs: with a passphrase, every script, cron job
 and CI run on that computer must set `KOMANDO_VAULT_PASS`. No (the
-default, Enter) keeps the key file. An AI agent, a script, CI, `--yes` and
-a dry run are never asked. Whenever a new store gets its key in
+default, Enter) keeps the key file. An AI agent, a script, CI and `--yes`
+are never asked. Whenever a new store gets its key in
 `store.key`, the command that made it says so once, in the words
 `komando doctor` uses: a person is told to run
 `komando config vault passphrase`, an AI agent to ask you to.

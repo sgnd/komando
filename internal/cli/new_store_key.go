@@ -24,11 +24,12 @@ func keyFileWords(agent bool) string {
 
 // newStorePassphrase is vault.NewStorePassphrase: before a new store's key
 // goes into store.key because no keychain answered, a person at a terminal
-// may choose a passphrase instead. Nobody else is asked (an AI agent, a
-// script, CI, --yes, a dry run): "" keeps the key file, as no does.
+// may choose a passphrase instead, also in a dry run, whose audit record
+// makes the store too. Nobody else is asked (an AI agent, a script, CI,
+// --yes): "" keeps the key file, as no does.
 func newStorePassphrase() (string, error) {
 	cl := soleCall()
-	if cl == nil || !cl.interactive() || cl.yes() || cl.dryRun() {
+	if cl == nil || !cl.interactive() || cl.yes() {
 		return "", nil
 	}
 	fmt.Fprintln(cl.out.Err, "komando: this computer has no keychain for the new store's key, so the key would be a file next to the store ("+store.Path("store.key")+"). With a passphrase instead, every script, cron job and CI run on this computer must set KOMANDO_VAULT_PASS; no keeps the key file.")
