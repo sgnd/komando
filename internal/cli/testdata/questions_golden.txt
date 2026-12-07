@@ -1074,6 +1074,8 @@ title: Set a SQL Server user's password from a saved credential
 ### komando doctor
 title: Check komando's setup, your list and its security
 - flag:accept-old-copy | --accept-old-copy | Use the komando folder as it is now after a restore from a backup, though it is older than the keychain remembers (a person only) |  |  | advanced,default,choices
+- flag:credential-duplicates | --credential-duplicates | List the credential names two records share, after STATE_CORRUPT for a shared name (a person only) |  |  | advanced,default,choices
+- flag:rename | --rename | With --credential-duplicates: RECORD-ID=NEW-NAME gives the newer record of a shared name a new name, after a dated copy of the store (repeat it for each) |  |  | optional,advanced,check
 - flag:reseal-meta | --reseal-meta | Check the store with your key and seal its settings row again, after STATE_CORRUPT for a changed settings row (a person only) |  |  | advanced,default,choices
 ### komando export
 title: Save servers, conns, VPNs, snippets and settings to a file

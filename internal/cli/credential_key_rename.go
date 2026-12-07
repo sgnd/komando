@@ -131,3 +131,20 @@ func groupMvCmd() *cobra.Command {
 		}),
 	}
 }
+
+func keyExists(name string) error {
+	return out.Errf(out.ExitConflict, "KEY_EXISTS", "choose another name, or `komando credential key remove "+name+"` first", "key %q already exists", name)
+}
+
+// keyNameFree refuses a new key's name that a key, a password or a token
+// has in s: they share one list of names. Key create asks it before it
+// keeps the private key, so its dry run refuses what the real run would.
+func keyNameFree(s *store.State, name string) error {
+	if _, ok := s.Keys[name]; ok {
+		return keyExists(name)
+	}
+	if kind, ok := s.CredentialKind(name); ok {
+		return store.CredentialNameTaken(kind)
+	}
+	return nil
+}

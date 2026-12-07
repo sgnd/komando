@@ -75,8 +75,38 @@ func (s *stored3) cred(name string) *Credential {
 	return nil
 }
 
-// readStored3 reads the records State is made from.
+// readStored3 reads the records State is made from: readRows3, and every
+// credential name must belong to one record (indexCredNames).
 func readStored3(tx *sealdb.Tx) (*stored3, error) {
+	st, err := readRows3(tx)
+	if err != nil {
+		return nil, err
+	}
+	if err := st.indexCredNames(); err != nil {
+		return nil, err
+	}
+	return st, nil
+}
+
+// indexCredNames fills credID. Two live credentials with one name, or one
+// with no name, stop the store: a reference by name could reach either.
+func (st *stored3) indexCredNames() error {
+	for _, id := range slices.Sorted(maps.Keys(st.creds)) {
+		c := st.creds[id]
+		if c.Name == "" {
+			return &DuplicateNameError{IDs: []string{id}, Kinds: []string{c.Kind}}
+		}
+		if other, dup := st.credID[c.Name]; dup {
+			return &DuplicateNameError{IDs: []string{other, id}, Kinds: []string{st.creds[other].Kind, c.Kind}}
+		}
+		st.credID[c.Name] = id
+	}
+	return nil
+}
+
+// readRows3 reads the records State is made from, as they are: credID is
+// left empty.
+func readRows3(tx *sealdb.Tx) (*stored3, error) {
 	st := &stored3{hosts: map[string]*HostV3{}, conns: map[string]*ServiceV3{}, vpns: map[string]*VpnV3{},
 		creds: map[string]*Credential{}, credID: map[string]string{}, groups: map[string]*Group{},
 		stores: map[string]*CredentialStore{}, ver: map[string]uint64{}}
@@ -111,12 +141,6 @@ func readStored3(tx *sealdb.Tx) (*stored3, error) {
 	}
 	if err != nil {
 		return nil, err
-	}
-	for id, c := range st.creds {
-		if _, dup := st.credID[c.Name]; dup || c.Name == "" {
-			return nil, fmt.Errorf("credential %q: %w", c.Name, sealdb.ErrTampered)
-		}
-		st.credID[c.Name] = id
 	}
 	return st, nil
 }
@@ -200,6 +224,10 @@ func typeWord(c *ServiceV3) string {
 
 // fillState makes s's inventory from st.
 func (st *stored3) fillState(s *State, recipes []sealdb.Record) error {
+	s.credKinds = make(map[string]string, len(st.creds))
+	for _, c := range st.creds {
+		s.credKinds[c.Name] = c.Kind
+	}
 	for id, c := range st.creds {
 		if c.Kind != CredKey || c.Key == nil || c.Key.Agent {
 			continue
@@ -564,6 +592,9 @@ func (w *writer3) key(k *Key) error {
 	pp, err := refCred("key "+k.Name, "passphrase", k.PassphraseRef)
 	if err != nil {
 		return err
+	}
+	if other, taken := w.st.credID[k.Name]; taken && other != k.Rec.ID {
+		return CredentialNameTaken(w.st.creds[other].Kind)
 	}
 	c.Name, c.UpdatedAt = k.Name, k.CreatedAt
 	c.Key = &CredentialKey{Path: k.Path, Type: k.Type, PublicKey: k.PublicKey, Fingerprint: k.Fingerprint,
