@@ -140,3 +140,37 @@ func TestPTYDoctorRemoveOldCopies(t *testing.T) {
 		t.Error("the answer yes left a copy")
 	}
 }
+
+// The old copies stay while the store does not open: after a repair that
+// went wrong, one may be the only way back. The refusal says so, also in a
+// dry run, and names the plain doctor first.
+func TestDoctorRemoveOldCopiesKeepsThemWhenTheStoreDoesNotOpen(t *testing.T) {
+	for _, c := range []string{"wrong passphrase", "no store.db"} {
+		invHome(t)
+		setSecret(t, "db-pass", "s3cret")
+		oldCopiesThere(t)
+		if c == "wrong passphrase" {
+			t.Setenv("KOMANDO_VAULT_PASS", "another-passphrase-long-enough")
+		} else {
+			store.Close()
+			if err := os.Remove(store.Path(store.StoreFile)); err != nil {
+				t.Fatal(err)
+			}
+		}
+		noAgent(t)
+		atTerminal(t)
+		for _, dry := range []bool{false, true} {
+			args := []string{"doctor", "--remove-old-copies"}
+			if dry {
+				args = append([]string{"--dry-run"}, args...)
+			}
+			e := wantCode(t, "OLD_COPIES_KEPT", args...)
+			if !strings.Contains(e.Message, "may be the only way back") || !strings.Contains(e.Hint, "`komando doctor`") {
+				t.Errorf("%s, dry run %v: %s (hint: %s)", c, dry, e.Message, e.Hint)
+			}
+		}
+		if !there(t, oldBackup) || !there(t, oldRepairCopy) {
+			t.Errorf("%s: a copy was removed", c)
+		}
+	}
+}

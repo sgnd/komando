@@ -19,6 +19,7 @@ func oldCopiesHome(t *testing.T) string {
 		"store-v0-17-backup-2026-11-25-093000.db":                "a format-2 backup",
 		"store-v0-17-backup-2026-11-25-093000.db.partial":        "half a backup",
 		"store.db.before-credential-rename-2026-12-07T10-00-00Z": "a repair copy",
+		"store.db.before-credential-rename-2026-12-07T10-00-00Z-journal": "a stopped copy's journal",
 		"store.db":  "the store",
 		"store.key": "the key",
 		"notes.txt": "not komando's",
