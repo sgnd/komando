@@ -320,14 +320,15 @@ protected. ✗ lines need fixing (exit 1); ! lines are worth a look.`,
 // doctorRepairFlags are doctor's repairs of the store, each for a person
 // at a terminal: they run instead of the checks.
 type doctorRepairFlags struct {
-	acceptOld, resealMeta, credDups bool
-	credRenames                     []string
+	acceptOld, resealMeta, credDups, oldCopies bool
+	credRenames                                []string
 }
 
 func (f *doctorRepairFlags) add(c *cobra.Command) {
 	c.Flags().BoolVar(&f.resealMeta, "reseal-meta", false, "check the store with your key and seal its settings row again, after STATE_CORRUPT for a changed settings row (a person only)")
 	c.Flags().BoolVar(&f.credDups, "credential-duplicates", false, "list the credential names two records share, after STATE_CORRUPT for a shared name (a person only)")
 	c.Flags().StringArrayVar(&f.credRenames, "rename", nil, "with --credential-duplicates: RECORD-ID=NEW-NAME gives the newer record of a shared name a new name, after a dated copy of the store (repeat it for each)")
+	c.Flags().BoolVar(&f.oldCopies, "remove-old-copies", false, "remove the old copies of the store komando left beside it (format-2 backups, repair copies), after showing each and asking (a person only)")
 	c.Flags().BoolVar(&f.acceptOld, "accept-old-copy", false, "use the komando folder as it is now after a restore from a backup, though it is older than the keychain remembers (a person only)")
 }
 
@@ -336,6 +337,8 @@ func (f *doctorRepairFlags) run(cl *call) (done bool, err error) {
 	switch {
 	case f.credDups || len(f.credRenames) > 0:
 		return true, doctorCredentialDuplicates(cl, f.credRenames)
+	case f.oldCopies:
+		return true, removeOldCopies(cl)
 	case f.resealMeta || f.acceptOld:
 		return true, doctorRepair(cl, f.resealMeta)
 	}
