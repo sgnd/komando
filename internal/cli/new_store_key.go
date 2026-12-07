@@ -32,7 +32,10 @@ func newStorePassphrase() (string, error) {
 	if cl == nil || !cl.interactive() || cl.yes() {
 		return "", nil
 	}
-	fmt.Fprintln(cl.out.Err, "komando: this computer has no keychain for the new store's key, so the key would be a file next to the store ("+store.Path("store.key")+"). With a passphrase instead, every script, cron job and CI run on this computer must set KOMANDO_VAULT_PASS; no keeps the key file.")
+	fmt.Fprintln(cl.out.Err, "komando: no keychain answers here, so the new store's key would be the file")
+	fmt.Fprintln(cl.out.Err, "  "+store.Path("store.key"))
+	fmt.Fprintln(cl.out.Err, "With a passphrase instead, every script, cron job and CI run on this computer")
+	fmt.Fprintln(cl.out.Err, "needs KOMANDO_VAULT_PASS set; no keeps the key file.")
 	if a := strings.ToLower(ask(cl, "Protect the store with a passphrase? [y/N] ")); a != "y" && a != "yes" {
 		return "", nil
 	}
@@ -40,7 +43,8 @@ func newStorePassphrase() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	fmt.Fprintln(cl.out.Err, "komando: the store is protected by your passphrase. Set KOMANDO_VAULT_PASS in every shell that runs komando, in a terminal no AI agent uses and not in a shell profile, which every shell reads.")
+	fmt.Fprintln(cl.out.Err, "komando: your passphrase protects the store. Set KOMANDO_VAULT_PASS in every")
+	fmt.Fprintln(cl.out.Err, "shell that runs komando, in a terminal no AI agent uses, not in a shell profile.")
 	return p, nil
 }
 

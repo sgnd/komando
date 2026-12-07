@@ -413,7 +413,7 @@ On a computer whose keychain does not answer, and without the variable,
 komando asks a person at a terminal, when the first change makes the
 store, whether to protect it with a passphrase instead of `store.key`. The
 question says what that costs: with a passphrase, every script, cron job
-and CI run on that computer must set `KOMANDO_VAULT_PASS`. No (the
+and CI run on that computer needs `KOMANDO_VAULT_PASS` set. No (the
 default, Enter) keeps the key file. An AI agent, a script, CI and `--yes`
 are never asked. Whenever a new store gets its key in
 `store.key`, the command that made it says so once, in the words
