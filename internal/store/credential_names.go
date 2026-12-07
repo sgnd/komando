@@ -146,9 +146,9 @@ func CredentialDuplicates() ([]CredentialDuplicate, error) {
 	return dups, nil
 }
 
-// duplicatesOf groups st's credentials by name; the record changed last
-// in a group is its newest, and the oldest keeps the name, so the
-// references by name reach it.
+// duplicatesOf groups st's credentials by name in olderFirst's order:
+// the last is the newest, and the first keeps the name, so the references
+// by name reach it.
 func duplicatesOf(tx *sealdb.Tx, st *stored3) ([]CredentialDuplicate, error) {
 	by := map[string][]CredentialRow{}
 	for id, c := range st.creds {
@@ -163,12 +163,7 @@ func duplicatesOf(tx *sealdb.Tx, st *stored3) ([]CredentialDuplicate, error) {
 		if len(rows) < 2 {
 			continue
 		}
-		slices.SortFunc(rows, func(a, b CredentialRow) int {
-			if c := a.Changed.Compare(b.Changed); c != 0 {
-				return c
-			}
-			return strings.Compare(a.ID, b.ID)
-		})
+		slices.SortFunc(rows, olderFirst)
 		rows[len(rows)-1].Newest = true
 		for i := range rows {
 			rows[i].Reaches = st.reaching(name, rows[i].ID, i == 0)
@@ -177,6 +172,25 @@ func duplicatesOf(tx *sealdb.Tx, st *stored3) ([]CredentialDuplicate, error) {
 	}
 	slices.SortFunc(dups, func(a, b CredentialDuplicate) int { return strings.Compare(a.Name, b.Name) })
 	return dups, nil
+}
+
+// olderFirst orders the records of one name, the record that keeps the
+// name first. A key comes after a password or a token whatever its change
+// time: only a key could take another credential's name (komando v0.18.0
+// to v0.26.0), and a later write to the password (its value saved again, a
+// key change) moves the password's change time, not its age. Between
+// records of one kind the change time decides, then the ID.
+func olderFirst(a, b CredentialRow) int {
+	if ak, bk := a.Kind == CredKey, b.Kind == CredKey; ak != bk {
+		if ak {
+			return 1
+		}
+		return -1
+	}
+	if c := a.Changed.Compare(b.Changed); c != 0 {
+		return c
+	}
+	return strings.Compare(a.ID, b.ID)
 }
 
 // reaching lists the entries that reach credential record id of name: a
