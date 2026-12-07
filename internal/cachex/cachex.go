@@ -619,14 +619,6 @@ func reply(v any) any {
 	return v
 }
 
-func texts(items []string) []any {
-	res := make([]any, len(items))
-	for i, s := range items {
-		res[i] = text(s)
-	}
-	return res
-}
-
 // text keeps valid UTF-8 as a string and wraps binary as {"base64": ...}.
 func text(s string) any {
 	return driver.JSONValue([]byte(s))
