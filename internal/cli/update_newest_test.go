@@ -498,7 +498,9 @@ func TestNewestCheckReadOnlyHome(t *testing.T) {
 	if os.Getuid() == 0 {
 		t.Skip("root writes any folder")
 	}
-	if startNewestCheck(tcl) || startNewestCheck(tcl) || *n != 0 {
+	first := startNewestCheck(tcl)
+	second := startNewestCheck(tcl) // the second command would start one if the first had not claimed the try
+	if first || second || *n != 0 {
 		t.Errorf("a read-only data folder started %d checks", *n)
 	}
 }
@@ -509,20 +511,33 @@ func TestNewestCheckByHand(t *testing.T) {
 	f := &fakeReleases{newest: "v0.7.0", tags: []string{"v0.7.0"}}
 	updateLab(t, "v0.6.0", f)
 	putNotice(t, "on")
-	asks := func(want int32, when string) {
+	asks := func(t *testing.T, want int32, when string) {
 		t.Helper()
 		before := f.requests.Load()
 		if _, e := invRun(t, "newest-check"); e != nil || f.requests.Load()-before != want {
 			t.Errorf("%s: %v, %d requests; want %d", when, e, f.requests.Load()-before, want)
 		}
 	}
-	asks(1, "due") // the control: the same call asks when nothing stops it
+	asks(t, 1, "due") // the control: the same call asks when nothing stops it
 	putNewestFile(t, `{}`)
 	putNotice(t, "off")
-	asks(0, "off")
+	asks(t, 0, "off")
 	putNotice(t, "on")
 	putNewestFile(t, `{"tried_at":"`+time.Now().UTC().Format(time.RFC3339)+`"}`)
-	asks(0, "tried an hour ago or less")
+	asks(t, 0, "tried an hour ago or less")
+	putNewestFile(t, `{}`)
+	t.Run("agent", func(t *testing.T) {
+		putNewestFile(t, `{}`) // due
+		asAgent(t, false, true)
+		asks(t, 0, "an AI agent runs it by hand")
+	})
+	t.Run("CI", func(t *testing.T) {
+		putNewestFile(t, `{}`) // due
+		t.Setenv("CI", "true")
+		asks(t, 0, "CI runs it by hand")
+	})
+	putNewestFile(t, `{}`)
+	asks(t, 1, "due again") // the control: the same call still asks for a person
 	putNewestFile(t, `{}`)
 	if err := os.WriteFile(newestLockPath(), nil, 0o600); err != nil { // as a parent's claim: root's own guard must stop it
 		t.Fatal(err)
@@ -530,7 +545,7 @@ func TestNewestCheckByHand(t *testing.T) {
 	saved := asRoot
 	asRoot = func() bool { return true }
 	t.Cleanup(func() { asRoot = saved })
-	asks(0, "root")
+	asks(t, 0, "root")
 }
 
 // version starts the check only for a person at a terminal, or for an app

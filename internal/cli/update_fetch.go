@@ -508,6 +508,9 @@ type seenNotice struct{ home, value string }
 var lastSeenNotice atomic.Pointer[seenNotice]
 
 func init() {
+	// the hidden newest-check is komando's own plumbing, like login-holder:
+	// no kind, so its tier is a change, and the ssh gate refuses it
+	cmdKeys["newest-check"] = safetyKey{verb: "newest-check"}
 	store.Seen = func(s store.Settings) {
 		lastSeenNotice.Store(&seenNotice{home: store.Home(), value: s.UpdateNotice})
 	}
@@ -563,7 +566,9 @@ const newestLockStale = 10 * time.Minute
 // newestCheckCmd is the hidden check of the newest release: one request,
 // the answer kept in newest.json. It prints nothing and never fails: it
 // runs detached, for nobody. Run by hand (no lock held), it honours the
-// off switch and the daily limit too.
+// off switch and the daily limit too. It is komando's own plumbing: an AI
+// agent, CI and root that run it get no request (the ssh gate refuses it
+// for every key).
 func newestCheckCmd() *cobra.Command {
 	return &cobra.Command{
 		Use:    "newest-check",
@@ -571,7 +576,7 @@ func newestCheckCmd() *cobra.Command {
 		Args:   cobra.NoArgs,
 		RunE: inCall(func(cl *call, cmd *cobra.Command, _ []string) error {
 			c, ok := noticeOn(cl)
-			if asRoot() || !ok {
+			if asRoot() || cl.isAgent() || ciRun(cl) || !ok {
 				return nil
 			}
 			if _, err := os.Lstat(newestLockPath()); err != nil {
