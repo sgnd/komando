@@ -13,7 +13,7 @@ var cacheProviders = []provider{
 // keys with SCAN; key read prints one value by its type.
 var (
 	keyPattern = Option{Name: "pattern", Kind: String, Default: "*", Help: "only keys that match this pattern (SCAN's MATCH: * ? [abc])"}
-	keyCount   = Option{Name: "count", Kind: Int, Default: "100", Help: "about this many keys in the page, 1 to 1000, at most 100 with --details (whole SCAN batches, so no key is lost between pages)"}
+	keyLimit   = Option{Name: "limit", Short: "n", Kind: Int, Default: "100", Help: "about this many keys in the page, 1 to 1000, at most 100 with --details (whole SCAN batches, so no key is lost between pages)"}
 	keyCursor  = Option{Name: "cursor", Kind: String, Help: "go on from this cursor: next_cursor of the page before"}
 	keyDetails = Option{Name: "details", Kind: Bool, Help: "also each key's type, time to live, memory and length (two round trips per page, at most 100 keys)"}
 	readCount  = Option{Name: "count", Kind: Int, Default: "100", Help: "the most items of a hash, list, set, sorted set or stream"}
@@ -28,7 +28,7 @@ func keyLeaves(p provider) []Leaf {
 	}
 	return []Leaf{{
 		Key: Key{Type: "cache", Provider: p.name, Area: "key", Verb: "list"}, Args: []Arg{{Name: "NAME"}},
-		Options: []Option{keyPattern, keyCount, keyCursor, keyDetails}, Output: TargetData, State: p.state, Synonyms: []string{"ls"},
+		Options: []Option{keyPattern, keyLimit, keyCursor, keyDetails}, Output: TargetData, State: p.state, Synonyms: []string{"ls"},
 		Short:   "List keys a page at a time, with type, time to live and size",
 		Example: "  komando cache " + p.name + " key list " + p.entry + " --pattern 'session:*' --details\n  komando cache " + p.name + " key list " + p.entry + " --pattern 'session:*' --details --cursor CURSOR",
 	}, {

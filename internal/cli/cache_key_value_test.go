@@ -371,7 +371,7 @@ func TestCacheKeyCommandsSendOnlyReads(t *testing.T) {
 	})
 	for _, args := range [][]string{
 		{"key", "list", "c", "--details"},
-		{"key", "list", "c", "--pattern", "l*", "--count", "1"},
+		{"key", "list", "c", "--pattern", "l*", "--limit", "1"},
 		{"key", "read", "c", "str", "--max-bytes", "4096"},
 		{"key", "read", "c", "sm"},
 		{"key", "read", "c", "l", "--max-bytes", "4096"},

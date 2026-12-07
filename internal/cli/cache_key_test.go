@@ -183,7 +183,7 @@ func TestCacheKeyListPages(t *testing.T) {
 	seen := map[string]bool{}
 	cursor := ""
 	for pages := 0; pages < 20; pages++ {
-		args := []string{"cache", "redis", "key", "list", "c", "--count", "100"}
+		args := []string{"cache", "redis", "key", "list", "c", "--limit", "100"}
 		if cursor != "" {
 			args = append(args, "--cursor", cursor)
 		}
@@ -238,7 +238,7 @@ func TestCacheKeyListDetails(t *testing.T) {
 // --count is 1 to 1000, and a cursor komando did not give is refused.
 func TestCacheKeyListLimits(t *testing.T) {
 	redisKeysConn(t, sessionVals(3))
-	for _, args := range [][]string{{"--count", "0"}, {"--count", "1001"}, {"--cursor", "x"}, {"--details", "--count", "101"}} {
+	for _, args := range [][]string{{"--limit", "0"}, {"--limit", "1001"}, {"--cursor", "x"}, {"--details", "--limit", "101"}} {
 		_, e := invRun(t, append([]string{"cache", "redis", "key", "list", "c"}, args...)...)
 		if e == nil || e.Code != "USAGE" {
 			t.Errorf("%v: %v, want USAGE", args, e)

@@ -254,7 +254,7 @@ func init() {
 	handlers[capability.Key{Type: "cache", Provider: "redis", Area: "key", Verb: "list"}] = cacheKeyList
 	handlers[capability.Key{Type: "cache", Provider: "redis", Area: "key", Verb: "read"}] = cacheKeyRead
 	moveType("cache")
-	groupShorts["cache redis"] = "Redis caches: save them, list and read their keys, and send them a command"
+	groupShorts["cache redis"] = "Redis caches: save them, read their keys, and send them a command"
 	groupShorts["cache redis key"] = "A Redis cache's keys: list them with type, expiry and size, and read one"
 	details["komando cache redis key list"] = keyListLong
 	details["komando cache redis key read"] = keyReadLong
@@ -274,13 +274,13 @@ func keyPageTimeout(cl *call) time.Duration {
 // keys with SCAN, never KEYS; with --details their type, time to live,
 // memory and length. It never reads a value.
 func cacheKeyList(cl *call, ctx context.Context, in leafInput) error {
-	count := in.Int("count")
+	count := in.Int("limit")
 	if count < 1 || count > cachex.PageMax {
-		return out.Usage("--count takes 1 to %d keys a page, not %d", cachex.PageMax, count)
+		return out.Usage("--limit takes 1 to %d keys a page, not %d", cachex.PageMax, count)
 	}
 	if in.Bool("details") && count > cachex.DetailsMax {
 		// each key's details are more commands on the server: a page of them stays small
-		return out.Usage("--details takes at most %d keys a page (--count), not %d", cachex.DetailsMax, count)
+		return out.Usage("--details takes at most %d keys a page (--limit), not %d", cachex.DetailsMax, count)
 	}
 	v := driver.Verdict{Risk: driver.RiskRead}
 	rec := map[string]any{"cache_command": "SCAN"} // the pattern may be personal data

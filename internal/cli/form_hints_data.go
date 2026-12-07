@@ -19,6 +19,18 @@ func init() {
 		hints["cache "+p.word+" raw"] = cacheRawHint(p.word, p.what, formArg{ask: "Which cache?", pick: "cache",
 			help: "A cache from your list. Add one first: komando cache " + p.word + " add."})
 	}
+	pick := formArg{ask: "Which cache?", pick: "cache", help: "A Redis cache from your list. Add one first: komando cache redis add."}
+	hints["cache redis key"] = formHint{}
+	hints["cache redis key list"] = formHint{args: []formArg{pick}, flags: []formFlag{
+		{name: "pattern", ask: "Which keys?", example: "session:*", help: "A pattern: * any text, ? one letter, [abc] one of them. Leave * for every key."},
+		{name: "details", ask: "Also each key's type, time to live and size?", help: "Two more round trips for the page, at most 100 keys."},
+		{name: "limit", ask: "About how many keys a page?", example: "100", help: "1 to 1000, at most 100 with the details."},
+		{name: "cursor", ask: "Go on from a cursor? (leave empty to start)", example: "48213", help: "next_cursor of the page before."}},
+		next: []string{"cache redis key read {} KEY"}}
+	hints["cache redis key read"] = formHint{args: []formArg{pick,
+		{ask: "Which key?", example: "user:42", help: "Its whole name, as key list shows it."}}, flags: []formFlag{
+		{name: "count", ask: "At most how many items?", example: "100", help: "Of a hash, list, set, sorted set or stream: 1 to 10000."},
+		{name: "max-bytes", ask: "At most how many bytes?", example: "64KiB", help: "One budget for the whole value, at most 16 MiB."}}}
 	addFormHints(hints)
 }
 

@@ -94,7 +94,7 @@ more: komando cache redis key list prod-redis --cursor 48213
 ```
 
 - `key list` uses SCAN, never KEYS, so a big cache is not blocked. A page
-  holds about `--count` keys (100 by default, at most 1000), in whole SCAN
+  holds about `--limit` keys (100 by default, at most 1000), in whole SCAN
   batches, so no key is lost between pages. `next_cursor` (`--cursor`)
   goes on where the page stopped; the last page has none.
 - `--details` adds each key's type, time to live, memory (`MEMORY
