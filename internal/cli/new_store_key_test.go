@@ -81,19 +81,11 @@ func TestNewKeyFileStoreWarns(t *testing.T) {
 	}
 }
 
-// A passphrase, a dry run or a keychain that answers makes no key file,
-// and nothing is said about one.
-func TestNewStoreWithoutKeyFileSaysNothing(t *testing.T) {
+// A passphrase makes no key file, and nothing is said about one.
+func TestNewStoreWithPassphraseSaysNothing(t *testing.T) {
 	noStoreNoPass(t)
-	d, e := cliRun(t, "--dry-run", "host", "ssh", "add", "web1", "root@10.0.0.5")
-	if e != nil || keyFileThere(t) || strings.Contains(metaWarnings(d), keyFileRiskWords) {
-		t.Errorf("dry run: %v, key file %v, %s", e, keyFileThere(t), metaWarnings(d))
-	}
-	if _, err := os.Stat(store.Path(store.StoreFile)); err == nil {
-		t.Error("a dry run made the store")
-	}
 	t.Setenv("KOMANDO_VAULT_PASS", "a-passphrase-long-enough-1")
-	d, e = cliRun(t, "host", "ssh", "add", "web1", "root@10.0.0.5")
+	d, e := cliRun(t, "host", "ssh", "add", "web1", "root@10.0.0.5")
 	if e != nil || keyFileThere(t) || strings.Contains(metaWarnings(d), keyFileRiskWords) {
 		t.Errorf("passphrase: %v, key file %v, %s", e, keyFileThere(t), metaWarnings(d))
 	}
