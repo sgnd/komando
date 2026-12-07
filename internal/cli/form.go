@@ -193,6 +193,7 @@ const screenYes = "Run this?"
 type screenForms struct {
 	cl     *call
 	st     *store.State
+	err    error // why st is nil: the store did not open
 	loaded bool
 	// add is the add form whose line was reviewed last: once the screen is
 	// gone its lines run as promptAdd runs them (the add, then the test).
@@ -227,8 +228,9 @@ func (s *screenForms) state() *store.State {
 		s.cl.noMove.Store(true)
 		st, err := loadState()
 		s.cl.noMove.Store(false)
-		if err == nil {
-			s.st = st
+		s.st, s.err = st, err
+		if err != nil {
+			s.st = nil
 		}
 	}
 	return s.st

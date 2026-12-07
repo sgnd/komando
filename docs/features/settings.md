@@ -218,6 +218,23 @@ nothing into the old copy, and never start a new store where `store.db`
 is missing. If you restored the folder on purpose, run
 `komando doctor --accept-old-copy` in your own terminal.
 
+Keys, passwords and tokens share one list of names. komando v0.18.0 to
+v0.26.0 could make a key with the name of a password or a token; such a
+pair stops every command with `STATE_CORRUPT`, which names the two
+records by ID, never the name. In your own terminal,
+`komando doctor --credential-duplicates` lists every name two records
+share, which record is newer, and which entries reach each record (a
+server by the record's ID, everything else by the name).
+`--rename RECORD-ID=NEW-NAME`, once for each pair (`--dry-run` shows the
+plan first), copies `store.db` to `store.db.before-credential-rename-TIME`,
+reads every record of the copy back, then gives the newer records their
+new names in one write step with its audit record. The older record keeps
+the name, so what uses the name reaches it as before; a server that
+reached the newer record by its ID follows it; a value is sealed again
+under its new name. Nothing is deleted. The copy holds every secret of
+the store, sealed as `store.db` is: komando never removes it, so delete it
+yourself once komando works again.
+
 With the key in `store.key` or a passphrase, the store is compared only
 when the keychain keeps a count for this folder: then it is a backup from
 before `komando config vault keychain`. When the keychain cannot say whether it
@@ -480,6 +497,8 @@ wherever komando keeps it:
 |-------|---------------|------------|
 | `SAFETY_SETTING` (exit 6) | the change turns one of komando's checks off | at your terminal komando asks first; an AI agent or a script adds `--yes` after a person agrees |
 | `STORE_OLD_COPY` (exit 6) | an older copy of `store.db` was put back, `store.db` is missing while the keychain remembers its change count, or the keychain cannot say whether it does | if you restored it on purpose, run `komando doctor --accept-old-copy` in your own terminal; otherwise find out who put it back |
+| `STATE_CORRUPT` (exit 1) naming two credential records | two credentials share one name, which komando v0.18.0 to v0.26.0 could leave after making a key | `komando doctor --credential-duplicates` in your own terminal (see [Where komando keeps its data](#where-komando-keeps-its-data)) |
+| `CREDENTIAL_EXISTS` (exit 8) | a key, a password or a token already has the name | choose another name: they share one list of names (`komando credential list`) |
 | `STATE_CORRUPT` (exit 1) | `store.db` is missing in a folder that had a store, or does not open with the key, or its settings row was changed outside komando; or `runtime.json` does not open | for `store.db`: put the folder back from a backup, then `komando doctor --accept-old-copy` in your own terminal; for `runtime.json`: move it away and connect again (it holds only running VPNs, logins, exec sessions and tunnels); for a changed settings row: `komando doctor --reseal-meta` in your own terminal (see [Import](import.md)) |
 | `POLICY_MAC_FAILED` (exit 1) | a safety row (a protection, deny rule, safety setting, pinned host key, host CA or the settings row's sealed copy) was changed outside komando, or the store lost its policy MAC; the message names the row | find out what changed it, then put the folder back from a backup made before the change (see [Safety rows](#safety-rows)) |
 | `KEYCHAIN_SLOW` (exit 1) | the keychain did not answer in time, so nothing was changed | run it again in a moment; `komando doctor` if it keeps happening |

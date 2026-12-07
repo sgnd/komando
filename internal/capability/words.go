@@ -165,17 +165,19 @@ var words = map[string]Words{
 	"snippet overwrite": {Ask: "Replace a snippet with the same name?", Help: "The saved snippet of that name is replaced by this one."},
 
 	// check, inventory, setup
-	"command":         {Ask: "Only commands that start with which words?", Example: "database.postgres"},
-	"until":           {Ask: "Only entries before when?", Example: "2026-12-01"},
-	"short":           {Ask: "One short line for your shell prompt?"},
-	"for-phone":       {Ask: "Seal the file to the iPhone app's key, passwords in it?"},
-	"sealed":          {Ask: "Seal the file with a passphrase, passwords in it?"},
-	"with-keys":       {Ask: "Also the private keys the servers use?"},
-	"accept-old-copy": {Ask: "Use the komando folder as it is, though it is older than the keychain remembers?"},
-	"reseal-meta":     {Ask: "Check the store with your key and seal its settings row again?"},
-	"conn-kind":       {Ask: "Rate it for which kind of entry instead?", Example: "postgres"},
-	"rm-server":       {Ask: "Switch the rule on again on which servers?", Example: "web1"},
-	"category":        {Ask: "Only which category?", Example: "saved"},
+	"command":               {Ask: "Only commands that start with which words?", Example: "database.postgres"},
+	"until":                 {Ask: "Only entries before when?", Example: "2026-12-01"},
+	"short":                 {Ask: "One short line for your shell prompt?"},
+	"for-phone":             {Ask: "Seal the file to the iPhone app's key, passwords in it?"},
+	"sealed":                {Ask: "Seal the file with a passphrase, passwords in it?"},
+	"with-keys":             {Ask: "Also the private keys the servers use?"},
+	"accept-old-copy":       {Ask: "Use the komando folder as it is, though it is older than the keychain remembers?"},
+	"reseal-meta":           {Ask: "Check the store with your key and seal its settings row again?"},
+	"credential-duplicates": {Ask: "List the credential names two records share?"},
+	"doctor rename":         {Ask: "Which record gets which new name?", Example: "0123456789abcdef0123456789abcdef=db-pass-key"},
+	"conn-kind":             {Ask: "Rate it for which kind of entry instead?", Example: "postgres"},
+	"rm-server":             {Ask: "Switch the rule on again on which servers?", Example: "web1"},
+	"category":              {Ask: "Only which category?", Example: "saved"},
 }
 
 // labels are the short labels of the arguments and options, the first

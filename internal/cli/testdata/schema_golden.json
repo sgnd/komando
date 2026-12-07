@@ -6114,6 +6114,18 @@
             "usage": "use the komando folder as it is now after a restore from a backup, though it is older than the keychain remembers (a person only)"
           },
           {
+            "name": "credential-duplicates",
+            "type": "bool",
+            "default": "false",
+            "usage": "list the credential names two records share, after STATE_CORRUPT for a shared name (a person only)"
+          },
+          {
+            "name": "rename",
+            "type": "stringArray",
+            "default": "[]",
+            "usage": "with --credential-duplicates: RECORD-ID=NEW-NAME gives the newer record of a shared name a new name, after a dated copy of the store (repeat it for each)"
+          },
+          {
             "name": "reseal-meta",
             "type": "bool",
             "default": "false",
@@ -19940,6 +19952,12 @@
         "exit": 3,
         "example": "no consumer named …",
         "hint": "list consumers with `komando queue nats consumer list NAME`; name one as STREAM/CONSUMER"
+      },
+      {
+        "code": "CREDENTIAL_EXISTS",
+        "exit": 8,
+        "example": "a … credential already has this name",
+        "hint": "choose another name: keys, passwords and tokens share one list of names (`komando credential list`)"
       },
       {
         "code": "CREDENTIAL_IN_USE",

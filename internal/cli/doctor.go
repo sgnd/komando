@@ -218,7 +218,7 @@ func ownCredentialFix(c *store.Conn) string {
 }
 
 func doctorCmd() *cobra.Command {
-	var acceptOld, resealMetaFlag bool
+	var rf doctorRepairFlags
 	c := &cobra.Command{
 		Use:   "doctor",
 		Short: "Check komando's setup, your list and its security",
@@ -229,8 +229,8 @@ password, repeat another conn or belong to a protected server without being
 protected. ✗ lines need fixing (exit 1); ! lines are worth a look.`,
 		Args: cobra.NoArgs,
 		RunE: inCall(func(cl *call, cmd *cobra.Command, _ []string) error {
-			if resealMetaFlag || acceptOld {
-				return doctorRepair(cl, resealMetaFlag)
+			if done, err := rf.run(cl); done {
+				return err
 			}
 			if cl.dryRun() {
 				if done, err := doctorDryRunMove(cl, cmd.Context()); done {
@@ -313,9 +313,33 @@ protected. ✗ lines need fixing (exit 1); ! lines are worth a look.`,
 			return nil
 		}),
 	}
-	c.Flags().BoolVar(&resealMetaFlag, "reseal-meta", false, "check the store with your key and seal its settings row again, after STATE_CORRUPT for a changed settings row (a person only)")
-	c.Flags().BoolVar(&acceptOld, "accept-old-copy", false, "use the komando folder as it is now after a restore from a backup, though it is older than the keychain remembers (a person only)")
+	rf.add(c)
 	return c
+}
+
+// doctorRepairFlags are doctor's repairs of the store, each for a person
+// at a terminal: they run instead of the checks.
+type doctorRepairFlags struct {
+	acceptOld, resealMeta, credDups bool
+	credRenames                     []string
+}
+
+func (f *doctorRepairFlags) add(c *cobra.Command) {
+	c.Flags().BoolVar(&f.resealMeta, "reseal-meta", false, "check the store with your key and seal its settings row again, after STATE_CORRUPT for a changed settings row (a person only)")
+	c.Flags().BoolVar(&f.credDups, "credential-duplicates", false, "list the credential names two records share, after STATE_CORRUPT for a shared name (a person only)")
+	c.Flags().StringArrayVar(&f.credRenames, "rename", nil, "with --credential-duplicates: RECORD-ID=NEW-NAME gives the newer record of a shared name a new name, after a dated copy of the store (repeat it for each)")
+	c.Flags().BoolVar(&f.acceptOld, "accept-old-copy", false, "use the komando folder as it is now after a restore from a backup, though it is older than the keychain remembers (a person only)")
+}
+
+// run runs the repair asked for; done is false when none was.
+func (f *doctorRepairFlags) run(cl *call) (done bool, err error) {
+	switch {
+	case f.credDups || len(f.credRenames) > 0:
+		return true, doctorCredentialDuplicates(cl, f.credRenames)
+	case f.resealMeta || f.acceptOld:
+		return true, doctorRepair(cl, f.resealMeta)
+	}
+	return false, nil
 }
 
 // safe makes every name and detail safe to show: they carry names from

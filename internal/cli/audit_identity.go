@@ -16,14 +16,15 @@ import (
 
 // auditEvents is the closed list of event names (TestAuditNamesAreIDsOrListedEvents).
 var auditEvents = []string{
-	"host.key-pinned",        // a server's key trusted on first use
-	"secret.set",             // a password typed with --ask-password, stored
-	"login.host",             // a server's login kept open (by test); the name stays so old records and queries still match
-	"test.end",               // test --end closed kept logins
-	"export.sealed",          // a sealed export file written
-	"doctor.accept-old-copy", // a person took an older copy of the store
-	"doctor.reseal-meta",     // a person sealed the store's settings row again
-	"doctor.end-old-jobs",    // a person marked v0.17 jobs ended; the move writes it
+	"host.key-pinned",          // a server's key trusted on first use
+	"secret.set",               // a password typed with --ask-password, stored
+	"login.host",               // a server's login kept open (by test); the name stays so old records and queries still match
+	"test.end",                 // test --end closed kept logins
+	"export.sealed",            // a sealed export file written
+	"doctor.accept-old-copy",   // a person took an older copy of the store
+	"doctor.reseal-meta",       // a person sealed the store's settings row again
+	"doctor.credential-rename", // a person renamed the newer record of a credential name two records shared
+	"doctor.end-old-jobs",      // a person marked v0.17 jobs ended; the move writes it
 	// the file events of copy
 	"upload", "download", "sync", "delete",
 }
