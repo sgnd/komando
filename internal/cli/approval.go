@@ -17,6 +17,7 @@ import (
 
 	"github.com/sgnd/komando/internal/engine"
 
+	"github.com/sgnd/komando/internal/driver"
 	"github.com/sgnd/komando/internal/out"
 	"github.com/sgnd/komando/internal/store"
 )
@@ -408,18 +409,26 @@ func (cl *call) policyStop(e *out.Error) error { return cl.gate().policyStop(e) 
 
 // wouldBlock records, in a dry run, the stop e the real run would make.
 func (cl *call) wouldBlock(e *out.Error) {
-	cl.heldInDryRun.Store(true)
+	if cl.isAgent() { // a person's dry run keeps its preview from the server
+		cl.heldInDryRun.Store(true)
+	}
 	stdApprovalHint(cl, e)
 	cl.out.WouldBlock(e)
 }
 
 func (cl *call) skippedAsk() { cl.heldInDryRun.Store(true) }
 
-// dryRunHeld says this command is a dry run that passed a check the real
-// run stops at or asks a person for: it shows its plan and sends no read
-// to a target, so a dry run never returns data that the same call without
-// --dry-run would have needed a person for.
+// dryRunHeld says this command is an AI agent's dry run that passed a
+// check the real run stops at or asks a person for: it shows its plan and
+// reaches no target, so a dry run never returns data that the same call
+// without --dry-run would have needed a person for.
 func (cl *call) dryRunHeld() bool { return cl.dryRun() && cl.heldInDryRun.Load() }
+
+// heldPlan is what a held dry run prints for a command on conn c of risk
+// (dryRunHeld): the plan, and that nothing was sent.
+func heldPlan(c *store.Conn, risk driver.Risk) map[string]any {
+	return map[string]any{"conn": c.Name, "risk": risk.String(), "dry_run": true, "note": "nothing sent: the real run needs a person's yes first"}
+}
 
 // approvalHint rewrites the hint of a safety stop for an AI agent: it tells
 // it how a person allows the command, or that the person said no.

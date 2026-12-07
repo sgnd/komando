@@ -101,6 +101,11 @@ func withStoragePreview(cl *call, ctx context.Context, name, connExpr string, v 
 			fn = preview
 		}
 	}
+	if cl.dryRunHeld() {
+		audit(cl, st, name, nil, "", true, rec)
+		cl.out.Print(name, heldPlan(c, v.Risk), nil)
+		return nil
+	}
 	if cl.flags.timeout > 0 {
 		var cancel context.CancelFunc
 		ctx, cancel = context.WithTimeout(ctx, cl.flags.timeout)

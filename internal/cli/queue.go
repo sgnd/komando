@@ -107,6 +107,11 @@ func withQueue(cl *call, ctx context.Context, name, connExpr string, v driver.Ve
 			return fail(err)
 		}
 	}
+	if cl.dryRunHeld() {
+		audit(cl, st, name, nil, "", true, rec)
+		cl.out.Print(name, heldPlan(c, v.Risk), nil)
+		return nil
+	}
 	a, err := openAccess(cl, ctx, st, c)
 	if err != nil {
 		return fail(err)
