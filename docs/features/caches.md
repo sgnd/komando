@@ -77,7 +77,8 @@ What a Cluster cannot do is under [Limits](#limits).
 ## List keys and read a value (Redis)
 
 `cache redis key list` lists keys a page at a time, and `key read` prints
-one key's value. Both only read:
+one key's value. Both only read. For an AI agent they are as strict as a
+destructive query (below):
 
 ```bash
 komando cache redis key list prod-redis --pattern 'session:*' --details
@@ -97,7 +98,8 @@ more: komando cache redis key list prod-redis --cursor 48213
   batches, so no key is lost between pages. `next_cursor` (`--cursor`)
   goes on where the page stopped; the last page has none.
 - `--details` adds each key's type, time to live, memory (`MEMORY
-  USAGE`) and length, in two round trips for the whole page. A key that
+  USAGE`, with the server's default sampling) and length, in two round
+  trips for the whole page, and holds at most 100 keys a page. A key that
   never expires says `expires: never`, never -1. A field the server
   refuses (an ACL without `MEMORY`, a Redis before 4.0) is left out; a key
   deleted since the scan has the type `none`.
@@ -114,9 +116,17 @@ more: komando cache redis key list prod-redis --cursor 48213
   names the master. If the masters changed between pages, that master is
   scanned again from its start, with a warning. Sentinel reads the current
   master. Valkey answers the same way.
-- Key names and values are hidden as `raw` output is: vault values for
-  everyone; for AI agents, passwords and tokens, a hash field named like a
-  secret, and personal data on a protected conn.
+- For an AI agent both commands are as strict as a destructive query: key
+  names and values can hold live session tokens and personal data that no
+  name or shape tells apart, so the agent adds `--allow-dangerous` and you
+  say yes in the approval window; on a protected conn it also adds
+  `--yes`, asked in the same window. For you, and for the Mac app acting
+  for you, they are reads.
+- What the output still hides is what komando can recognize: the values
+  of its vault, for everyone; for an AI agent also what has the name or
+  the shape of a secret (a hash field named `password` or `token`, a value
+  that looks like a key). An opaque session ID has neither, which is why
+  an agent asks first.
 - memcached has no way to list keys a page at a time: use
   `cache memcached raw NAME -- lru_crawler metadump all` (below).
 

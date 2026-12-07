@@ -13,9 +13,9 @@ var cacheProviders = []provider{
 // keys with SCAN; key read prints one value by its type.
 var (
 	keyPattern = Option{Name: "pattern", Kind: String, Default: "*", Help: "only keys that match this pattern (SCAN's MATCH: * ? [abc])"}
-	keyCount   = Option{Name: "count", Kind: Int, Default: "100", Help: "about this many keys in the page, 1 to 1000 (whole SCAN batches, so no key is lost between pages)"}
+	keyCount   = Option{Name: "count", Kind: Int, Default: "100", Help: "about this many keys in the page, 1 to 1000, at most 100 with --details (whole SCAN batches, so no key is lost between pages)"}
 	keyCursor  = Option{Name: "cursor", Kind: String, Help: "go on from this cursor: next_cursor of the page before"}
-	keyDetails = Option{Name: "details", Kind: Bool, Help: "also each key's type, time to live, memory and length (two round trips per page)"}
+	keyDetails = Option{Name: "details", Kind: Bool, Help: "also each key's type, time to live, memory and length (two round trips per page, at most 100 keys)"}
 	readCount  = Option{Name: "count", Kind: Int, Default: "100", Help: "the most items of a hash, list, set, sorted set or stream"}
 	readBytes  = Option{Name: "max-bytes", Kind: Bytes, Default: "65536", Help: "the most bytes of a string value"}
 )

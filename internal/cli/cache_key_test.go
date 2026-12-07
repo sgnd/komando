@@ -22,8 +22,25 @@ import (
 type redisKeys struct {
 	addr string
 	mu   sync.Mutex
-	keys int // KEYS commands seen
+	keys int        // KEYS commands seen
+	sent [][]string // every command, as received
 	vals map[string]redisVal
+}
+
+// dataSent is how many commands reached the server besides a connection's
+// setup (HELLO, PING, CLIENT, SELECT, AUTH).
+func (s *redisKeys) dataSent() int {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	n := 0
+	for _, a := range s.sent {
+		switch strings.ToUpper(a[0]) {
+		case "HELLO", "PING", "CLIENT", "SELECT", "AUTH":
+		default:
+			n++
+		}
+	}
+	return n
 }
 
 type redisVal struct {
@@ -77,6 +94,9 @@ func (s *redisKeys) serve(c net.Conn) {
 			args[i] = string(b[:size])
 		}
 		cmd := strings.ToUpper(args[0])
+		s.mu.Lock()
+		s.sent = append(s.sent, args)
+		s.mu.Unlock()
 		v, ok := redisVal{}, false
 		if len(args) > 1 {
 			v, ok = s.vals[args[1]]
@@ -347,12 +367,72 @@ func TestCacheKeyReadHidesSecretFieldsFromAgents(t *testing.T) {
 	if e != nil || !strings.Contains(fmt.Sprint(d), pw) {
 		t.Fatalf("a person reads the field: %v, %v", d, e)
 	}
-	asAgent(t, false, true)
-	d, e = invRun(t, "cache", "redis", "key", "read", "c", "user:1")
+	asAgent(t, true, true) // the person allows the read in the window: the field stays hidden
+	d, e = invRun(t, "cache", "redis", "key", "read", "c", "user:1", "--allow-dangerous")
 	if e != nil {
 		t.Fatal(e)
 	}
 	if got := fmt.Sprint(d); strings.Contains(got, pw) || !strings.Contains(got, "ana") {
 		t.Errorf("an agent's key read: %v", d)
 	}
+}
+
+// For an AI agent, key list and key read are as strict as a destructive
+// query: a cache's key names and values can hold live session tokens that
+// no name or shape tells apart, so the agent adds --allow-dangerous and a
+// person says yes in the window; a protected conn also needs --yes, in the
+// same window. Until then nothing reaches the server. A person (and the Mac
+// app acting as the person) reads freely, also a protected conn.
+func TestCacheKeyCommandsAskForAgents(t *testing.T) {
+	for _, c := range []struct {
+		name      string
+		protected bool
+		allow     bool // the person's answer in the window
+		flags     []string
+		code      string // "" = it runs
+		windows   int
+	}{
+		{"no flag", false, true, nil, "POLICY_BLOCKED", 0},
+		{"the person says no", false, false, []string{"--allow-dangerous"}, "POLICY_BLOCKED", 1},
+		{"the person says yes", false, true, []string{"--allow-dangerous"}, "", 1},
+		{"protected, no --yes", true, true, []string{"--allow-dangerous"}, "POLICY_BLOCKED", 0},
+		{"protected, both flags, yes", true, true, []string{"--allow-dangerous", "--yes"}, "", 1},
+	} {
+		for _, cmd := range [][]string{{"key", "list", "c"}, {"key", "read", "c", "s"}} {
+			t.Run(c.name+"/"+cmd[1], func(t *testing.T) {
+				s := redisKeysConn(t, map[string]redisVal{"s": {typ: "string", pttl: -1, str: "sess-made-up"}})
+				if c.protected {
+					if _, e := invRun(t, "cache", "redis", "edit", "c", "--protected"); e != nil {
+						t.Fatal(e)
+					}
+				}
+				before := s.dataSent()
+				n := asAgent(t, c.allow, true)
+				args := append(append([]string{"cache", "redis"}, cmd...), c.flags...)
+				_, e := invRun(t, args...)
+				sent := s.dataSent() - before
+				switch {
+				case c.code == "" && (e != nil || sent == 0):
+					t.Errorf("want a run: %v, %d commands sent", e, sent)
+				case c.code != "" && (e == nil || e.Code != c.code || sent != 0):
+					t.Errorf("want %s and nothing sent: %v, %d commands sent", c.code, e, sent)
+				}
+				if *n != c.windows {
+					t.Errorf("%d windows, want %d", *n, c.windows)
+				}
+			})
+		}
+	}
+	t.Run("a person", func(t *testing.T) {
+		s := redisKeysConn(t, map[string]redisVal{"s": {typ: "string", pttl: -1, str: "sess-made-up"}})
+		if _, e := invRun(t, "cache", "redis", "edit", "c", "--protected"); e != nil {
+			t.Fatal(e)
+		}
+		noAgent(t)
+		for _, cmd := range [][]string{{"key", "list", "c"}, {"key", "read", "c", "s"}} {
+			if _, e := invRun(t, append([]string{"cache", "redis"}, cmd...)...); e != nil || s.dataSent() == 0 {
+				t.Errorf("a person's %s on a protected conn: %v", cmd[1], e)
+			}
+		}
+	})
 }
