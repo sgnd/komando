@@ -11,9 +11,14 @@ its highlights; the sections below them give the details. Versions follow
 
 - **`komando cache redis key list` and `key read`: browse a Redis cache.** `key list` lists keys a page at a time with SCAN (never KEYS): `--pattern`, `--limit` (100, at most 1000), `--cursor` to go on, and `--details` for each key's type, time to live, memory and length in two round trips per page (at most 100 keys; on Redis 7.2 and later without touching the keys' LRU or LFU data); a key that never expires says `expires: never`. A page is time-boxed (`--timeout`, else 10 s) and a Cluster is scanned master by master. `key read` prints one value by its type, at most `--count` items, within one byte budget for the whole value (`--max-bytes`, 64 KiB), checked before each read where the server can tell a size; a cut value says `truncated`. For an AI agent both are as strict as a destructive query (`--allow-dangerous` and a person's yes, also `--yes` on a protected conn); for a person and the Mac app they are reads. They hide what `raw` hides ([List keys and read a value](docs/features/caches.md#list-keys-and-read-a-value-redis)). A table of 100 keys was about 300 `raw` calls.
 
+### Changed
+
+- **For an AI agent, reading values from a cache or a queue asks a person, as key read does.** `cache redis raw` and `cache memcached raw` reads that can return key names, values or other clients' data, and `queue ... message list`, need `--allow-dangerous` and your yes in the approval window (`--yes` too on a protected conn). Reads of sizes and state (`PING`, `INFO`, `TYPE`, `TTL`, `STRLEN`, `MEMORY USAGE`, memcached `stats`, and the others the docs list) stay free. For you, every read is a read.
+
 ### Fixed
 
-- **An AI agent's dry run sends nothing where the real run needs a person's yes.** A dry run opens no window, so it shows the plan and now also reaches no cache, queue, bucket or registry and runs no kubeconfig login program when the real run would ask a person or stop first. Before, a trusted login program that matches a destructive rule ran in an agent's `--dry-run --allow-dangerous`, and its read printed the cluster's answer; deletes and creates on queues, buckets and registries asked the server for their preview. A person's dry run still shows the server's preview.
+- **An AI agent's dry run sends nothing where the real run needs a person's yes.** A dry run opens no window, so it shows the plan and now also reaches no cache, queue, bucket or registry, opens no write transaction on a database, and runs no kubeconfig login program when the real run would ask a person or stop first. A person's dry run still shows the server's preview. For an AI agent, the dry-run JSON of such a command on a cache, queue, bucket or registry is the plan alone: `{conn, risk, dry_run, note}`.
+
 ## [0.26.2] - 2026-12-07
 
 ### Highlights
