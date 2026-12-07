@@ -313,7 +313,7 @@ func (p cacheKeyPage) Text() string {
 		b.WriteString("no keys in this page\n")
 	}
 	for _, k := range p.Items {
-		b.WriteString(k.Key)
+		b.WriteString(cachex.Quote(k.Key)) // a line break in a name is shown as \n, never as a line of its own
 		if k.Type != nil {
 			b.WriteString("  " + *k.Type)
 		}
@@ -376,7 +376,7 @@ type cacheKeyValue struct {
 }
 
 func (v cacheKeyValue) Text() string {
-	head := v.Key + " (" + v.Type + ", length " + strconv.FormatInt(v.Size, 10)
+	head := cachex.Quote(v.Key) + " (" + v.Type + ", length " + strconv.FormatInt(v.Size, 10)
 	switch {
 	case v.Expires != "":
 		head += ", expires " + v.Expires
