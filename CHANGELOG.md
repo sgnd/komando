@@ -7,6 +7,10 @@ its highlights; the sections below them give the details. Versions follow
 
 ## [Unreleased]
 
+### Changed
+
+- **A store made on a computer without a keychain says where its key is, and a person may choose a passphrase first.** When no keychain answers and `KOMANDO_VAULT_PASS` is not set, a person at a terminal is asked, as the first change makes the store, whether to protect it with a passphrase instead of `store.key`; the question says that every script, cron job and CI run on that computer must then set `KOMANDO_VAULT_PASS`, and no (the default) keeps the key file. An AI agent, a script, CI, `--yes` and a dry run are never asked. A store that gets its key in `store.key` is named in a warning of the command that made it, in the words `komando doctor` uses; an AI agent's words tell it to ask the person to run `komando config vault passphrase`. Nothing changes on a computer whose keychain answers.
+
 ## [0.26.2] - 2026-12-07
 
 ### Highlights
