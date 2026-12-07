@@ -107,11 +107,18 @@ more: komando cache redis key list prod-redis --cursor 48213
   out returns the keys it has, with the cursor to go on from; when the
   time ran out before the details, it lists the keys without them and says
   so in a warning.
-- `key list` never reads a value. `key read` reads one, by its type: a
-  string up to `--max-bytes` (64 KiB, at most 16 MiB), and at most
-  `--count` items (100, at most 10000) of a hash, list, set, sorted set
-  (with scores) or stream. A cut value says `truncated`; read a bigger one
-  in parts with `raw` (`GETRANGE`, `LRANGE`, `HSCAN`).
+- `key list` never reads a value. `key read` reads one, by its type, at
+  most `--count` items (100, at most 10000) of a hash, list, set, sorted
+  set (with scores) or stream, within one byte budget, `--max-bytes`
+  (64 KiB, at most 16 MiB): a string's bytes, or a collection's fields,
+  values, members and entries together. The size is checked before each
+  read where the server can tell it: `STRLEN` for a string, `HSTRLEN` for
+  each field of a hash (Redis 7.4 and later, with `HSCAN ... NOVALUES`),
+  and the key's `MEMORY USAGE` for the rest, which sets how many items one
+  ranged read asks for. Where the server cannot tell an item's size first
+  (no `MEMORY` in the ACL), it reads one item at a time, so at most one
+  item more than the budget is read. A cut value says `truncated`; read a
+  bigger one in parts with `raw` (`GETRANGE`, `LRANGE`, `HSCAN`).
 - In a Cluster, `key list` scans one master after another; the cursor
   names the master. If the masters changed between pages, that master is
   scanned again from its start, with a warning. Sentinel reads the current

@@ -1,0 +1,235 @@
+package cli
+
+import (
+	"fmt"
+	"io"
+	"net"
+	"strconv"
+	"strings"
+	"testing"
+)
+
+// answerValue answers the commands that read a value or its size, as Redis
+// does, and counts the value bytes it sends. false: not one of them.
+func (s *redisKeys) answerValue(c net.Conn, cmd string, args []string, v redisVal, ok bool) bool {
+	arg := func(i int) string {
+		if i < len(args) {
+			return args[i]
+		}
+		return ""
+	}
+	num := func(i int) int { n, _ := strconv.Atoi(arg(i)); return n }
+	countOf := func(def int) int {
+		for i := 2; i+1 < len(args); i++ {
+			if strings.EqualFold(args[i], "COUNT") {
+				return num(i + 1)
+			}
+		}
+		return def
+	}
+	has := func(word string) bool {
+		for _, a := range args[2:] {
+			if strings.EqualFold(a, word) {
+				return true
+			}
+		}
+		return false
+	}
+	sent := func(n int) {
+		s.mu.Lock()
+		s.valueBytes += n
+		s.mu.Unlock()
+	}
+	bulks := func(items []string) {
+		fmt.Fprintf(c, "*%d\r\n", len(items))
+		for _, it := range items {
+			io.WriteString(c, respBulk(it))
+			sent(len(it))
+		}
+	}
+	window := func(n, start, stop int) (int, int) { // Redis's LRANGE and ZRANGE indexes
+		if stop < 0 {
+			stop += n
+		}
+		return max(start, 0), min(stop+1, n)
+	}
+	switch cmd {
+	case "MEMORY":
+		if s.noMemory {
+			io.WriteString(c, "-NOPERM this user has no permissions to run the 'memory|usage' command\r\n")
+			return true
+		}
+		s.mu.Lock()
+		v = s.vals[arg(2)] // MEMORY USAGE key: the key is the third word
+		s.mu.Unlock()
+		size := 48 + len(v.str)
+		for _, p := range v.hash {
+			size += len(p[0]) + len(p[1]) + 8
+		}
+		for _, it := range v.items {
+			size += len(it) + 8
+		}
+		fmt.Fprintf(c, ":%d\r\n", size)
+	case "STRLEN":
+		fmt.Fprintf(c, ":%d\r\n", len(v.str))
+	case "HLEN":
+		fmt.Fprintf(c, ":%d\r\n", len(v.hash))
+	case "LLEN", "SCARD", "ZCARD", "XLEN":
+		fmt.Fprintf(c, ":%d\r\n", len(v.items))
+	case "GET":
+		io.WriteString(c, respBulk(v.str))
+		sent(len(v.str))
+	case "GETRANGE":
+		end := min(num(3)+1, len(v.str))
+		io.WriteString(c, respBulk(v.str[:end]))
+		sent(end)
+	case "HSTRLEN":
+		for _, p := range v.hash {
+			if p[0] == arg(2) {
+				fmt.Fprintf(c, ":%d\r\n", len(p[1]))
+				return true
+			}
+		}
+		io.WriteString(c, ":0\r\n")
+	case "HGET":
+		for _, p := range v.hash {
+			if p[0] == arg(2) {
+				io.WriteString(c, respBulk(p[1]))
+				sent(len(p[1]))
+				return true
+			}
+		}
+		io.WriteString(c, "$-1\r\n")
+	case "HSCAN", "SSCAN":
+		novalues := cmd == "HSCAN" && has("NOVALUES")
+		if novalues && s.noNoValues {
+			io.WriteString(c, "-ERR syntax error\r\n")
+			return true
+		}
+		n := len(v.items)
+		if cmd == "HSCAN" {
+			n = len(v.hash)
+		}
+		cur := num(2)
+		end := min(cur+countOf(10), n)
+		next := strconv.Itoa(end)
+		if end >= n {
+			next = "0"
+		}
+		var out []string
+		for i := cur; i < end; i++ {
+			switch {
+			case cmd == "SSCAN":
+				out = append(out, v.items[i])
+			case novalues:
+				out = append(out, v.hash[i][0])
+			default:
+				out = append(out, v.hash[i][0], v.hash[i][1])
+			}
+		}
+		fmt.Fprintf(c, "*2\r\n%s", respBulk(next))
+		bulks(out)
+	case "HGETALL":
+		var out []string
+		for _, p := range v.hash {
+			out = append(out, p[0], p[1])
+		}
+		bulks(out)
+	case "LRANGE":
+		from, to := window(len(v.items), num(2), num(3))
+		bulks(v.items[from:max(from, to)])
+	case "ZRANGE":
+		from, to := window(len(v.items), num(2), num(3))
+		var out []string
+		for i := from; i < to; i++ {
+			out = append(out, v.items[i], strconv.Itoa(i))
+		}
+		bulks(out)
+	case "XRANGE":
+		from := 0
+		switch start := arg(2); {
+		case start == "-":
+		case strings.HasPrefix(start, "("):
+			from, _ = strconv.Atoi(strings.TrimSuffix(strings.TrimPrefix(start, "("), "-0"))
+			from++
+		default:
+			from, _ = strconv.Atoi(strings.TrimSuffix(start, "-0"))
+		}
+		end := min(from+countOf(len(v.items)), len(v.items))
+		fmt.Fprintf(c, "*%d\r\n", max(end-from, 0))
+		for i := from; i < end; i++ {
+			fmt.Fprintf(c, "*2\r\n%s*2\r\n%s", respBulk(fmt.Sprintf("%d-0", i)), respBulk("v"))
+			io.WriteString(c, respBulk(v.items[i]))
+			sent(len(v.items[i]))
+		}
+	default:
+		return false
+	}
+	return true
+}
+
+func manyOf(n, size int) []string {
+	items := make([]string, n)
+	for i := range items {
+		items[i] = fmt.Sprintf("%04d", i) + strings.Repeat("x", size-4)
+	}
+	return items
+}
+
+// key read holds one byte budget (--max-bytes) for the whole value: the
+// items of a list, set, sorted set or stream and the fields and values of a
+// hash count together, and a value bigger than the budget is never pulled
+// whole. At most one item more than the budget reaches komando, when the
+// server cannot tell an item's size before it is read.
+func TestCacheKeyReadByteBudget(t *testing.T) {
+	const item, budget = 1024, 4096
+	hash := make([][2]string, 50)
+	for i := range hash {
+		hash[i] = [2]string{fmt.Sprintf("f%02d", i), strings.Repeat("v", 2*item)}
+	}
+	vals := map[string]redisVal{
+		"l": {typ: "list", pttl: -1, items: manyOf(100, item)},
+		"s": {typ: "set", pttl: -1, items: manyOf(100, item)},
+		"z": {typ: "zset", pttl: -1, items: manyOf(100, item)},
+		"x": {typ: "stream", pttl: -1, items: manyOf(100, item)},
+		"h": {typ: "hash", pttl: -1, hash: hash},
+	}
+	for _, c := range []struct {
+		name                 string
+		noMemory, noNoValues bool
+	}{
+		{"the server tells the sizes", false, false},
+		{"no MEMORY, no NOVALUES", true, true},
+	} {
+		for _, key := range []string{"l", "s", "z", "x", "h"} {
+			t.Run(c.name+"/"+key, func(t *testing.T) {
+				s := redisKeysConn(t, vals)
+				s.noMemory, s.noNoValues = c.noMemory, c.noNoValues
+				d, e := invRun(t, "cache", "redis", "key", "read", "c", key, "--max-bytes", strconv.Itoa(budget))
+				if e != nil {
+					t.Fatal(e)
+				}
+				s.mu.Lock()
+				got := s.valueBytes
+				s.mu.Unlock()
+				if got > budget+2*item { // one item over at most (a hash item is a 2 KiB value)
+					t.Errorf("%d value bytes read for a budget of %d", got, budget)
+				}
+				if d["truncated"] != true {
+					t.Errorf("a value over the budget is not marked truncated: %v", d["truncated"])
+				}
+				if n := len(fmt.Sprint(d["value"])); n == 0 {
+					t.Error("nothing of the value shown")
+				}
+			})
+		}
+	}
+	t.Run("within the budget", func(t *testing.T) {
+		s := redisKeysConn(t, map[string]redisVal{"l": {typ: "list", pttl: -1, items: manyOf(3, 10)}})
+		d, e := invRun(t, "cache", "redis", "key", "read", "c", "l")
+		if items, _ := d["value"].([]any); e != nil || len(items) != 3 || d["truncated"] == true {
+			t.Errorf("a small list: %v, %v", d, e)
+		}
+		_ = s
+	})
+}

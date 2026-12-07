@@ -25,6 +25,11 @@ type redisKeys struct {
 	keys int        // KEYS commands seen
 	sent [][]string // every command, as received
 	vals map[string]redisVal
+	// valueBytes counts the bytes of values, members, fields and entries
+	// sent, the part a byte budget bounds
+	valueBytes int
+	noMemory   bool // MEMORY answers NOPERM, as under an ACL without it
+	noNoValues bool // HSCAN refuses NOVALUES, as before Redis 7.4
 }
 
 // dataSent is how many commands reached the server besides a connection's
@@ -48,7 +53,7 @@ type redisVal struct {
 	pttl  int64
 	str   string
 	hash  [][2]string
-	items []string
+	items []string // a list's, a set's, a sorted set's members (score: the place) or a stream's values (field v, ID n-0)
 }
 
 func startRedisKeys(t *testing.T, vals map[string]redisVal) *redisKeys {
@@ -146,38 +151,10 @@ func (s *redisKeys) serve(c net.Conn) {
 			} else {
 				fmt.Fprintf(c, ":%d\r\n", v.pttl)
 			}
-		case "MEMORY":
-			fmt.Fprintf(c, ":%d\r\n", 48+len(v.str)+len(v.hash)*16+len(v.items)*8)
-		case "STRLEN":
-			fmt.Fprintf(c, ":%d\r\n", len(v.str))
-		case "HLEN":
-			fmt.Fprintf(c, ":%d\r\n", len(v.hash))
-		case "LLEN", "SCARD":
-			fmt.Fprintf(c, ":%d\r\n", len(v.items))
-		case "GET":
-			io.WriteString(c, respBulk(v.str))
-		case "GETRANGE":
-			end, _ := strconv.Atoi(args[3])
-			io.WriteString(c, respBulk(v.str[:min(end+1, len(v.str))]))
-		case "HSCAN", "HGETALL":
-			var b strings.Builder
-			for _, p := range v.hash {
-				b.WriteString(respBulk(p[0]) + respBulk(p[1]))
-			}
-			if cmd == "HSCAN" {
-				fmt.Fprintf(c, "*2\r\n%s*%d\r\n%s", respBulk("0"), 2*len(v.hash), b.String())
-			} else {
-				fmt.Fprintf(c, "*%d\r\n%s", 2*len(v.hash), b.String())
-			}
-		case "LRANGE":
-			stop, _ := strconv.Atoi(args[3])
-			items := v.items[:min(stop+1, len(v.items))]
-			fmt.Fprintf(c, "*%d\r\n", len(items))
-			for _, it := range items {
-				io.WriteString(c, respBulk(it))
-			}
 		default:
-			io.WriteString(c, "+OK\r\n")
+			if !s.answerValue(c, cmd, args, v, ok) {
+				io.WriteString(c, "+OK\r\n")
+			}
 		}
 	}
 }

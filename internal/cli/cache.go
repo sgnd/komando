@@ -337,8 +337,10 @@ func (p cacheKeyPage) Text() string {
 	return b.String()
 }
 
-// The bounds of one key read: a value bigger than this is read in parts
-// (raw GETRANGE, LRANGE ...), never pulled whole into memory.
+// The bounds of one key read: --count items, and one byte budget
+// (--max-bytes) for the whole value that cachex.Get keeps before each fetch
+// where the server can tell a size. A bigger value is read in parts with raw
+// (GETRANGE, LRANGE ...).
 const (
 	keyReadMaxItems = 10000
 	keyReadMaxBytes = 16 << 20
@@ -431,7 +433,10 @@ and length, for at most 100 keys a page. It never reads a value.
 ` + keyAgentNote
 
 const keyReadLong = `Prints one key's value by its type: a string, or the first items of a
-hash, list, set, sorted set or stream. A value cut at --count or
+hash, list, set, sorted set or stream. --max-bytes is one budget for the
+whole value (a string's bytes, or a collection's fields, values, members
+and entries together), checked before each read where the server can tell
+the size, so a big value is never pulled whole. A value cut at --count or
 --max-bytes says truncated; read a bigger one in parts with raw (GETRANGE,
 LRANGE, HSCAN).
 
