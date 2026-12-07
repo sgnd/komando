@@ -13,7 +13,7 @@ its highlights; the sections below them give the details. Versions follow
 
 ### Fixed
 
-- **An AI agent's dry run sends nothing where the real run needs a person's yes.** A dry run opens no window, so it shows the plan and now also sends no read to the target and runs no kubeconfig login program when the real run would ask a person or stop first. Before, a trusted login program that matches a destructive rule ran in an agent's `--dry-run --allow-dangerous`, and its read printed the cluster's answer.
+- **An AI agent's dry run sends nothing where the real run needs a person's yes.** A dry run opens no window, so it shows the plan and now also reaches no cache, queue, bucket or registry and runs no kubeconfig login program when the real run would ask a person or stop first. Before, a trusted login program that matches a destructive rule ran in an agent's `--dry-run --allow-dangerous`, and its read printed the cluster's answer; deletes and creates on queues, buckets and registries asked the server for their preview. A person's dry run still shows the server's preview.
 ## [0.26.2] - 2026-12-07
 
 ### Highlights
