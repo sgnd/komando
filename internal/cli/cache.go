@@ -40,13 +40,8 @@ also need --allow-dangerous.`,
 
 type cacheFn func(st *store.State, c *store.Conn, rc cachex.Store) (any, error)
 
-// withCache opens the conn's client, runs fn, and audits the action.
-func withCache(cl *call, ctx context.Context, name, connExpr string, v driver.Verdict, rec map[string]any, fn cacheFn) error {
-	return withCachePreview(cl, ctx, name, connExpr, v, rec, fn, nil, nil)
-}
-
-// withCachePreview is withCache with a dry-run preview: for a change,
-// --dry-run runs preview (which only reads) instead of fn. gate, when
+// withCachePreview opens the conn's client, runs fn and audits the action.
+// For a change, --dry-run runs preview (which only reads) instead of fn. gate, when
 // set, may stop the command once the conn is known, before anything is
 // sent to it.
 func withCachePreview(cl *call, ctx context.Context, name, connExpr string, v driver.Verdict, rec map[string]any, fn, preview cacheFn, gate func(*store.Conn) error) error {
