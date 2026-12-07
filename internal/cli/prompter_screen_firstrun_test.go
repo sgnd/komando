@@ -68,8 +68,8 @@ func TestBareCommandSaysTheStoreDoesNotOpen(t *testing.T) {
 		if built, err := interactiveStart(tcl, nil); built != nil || err != nil || s.opened != 0 {
 			t.Fatalf("the menu: %v, %v, opened %d", built, err, s.opened)
 		}
-		line := errBuf.String()
-		if strings.Count(line, "\n") != 1 || !strings.Contains(line, "cannot open its saved data") ||
+		line := strings.Join(strings.Fields(errBuf.String()), " ") // wrapped at the terminal's width
+		if strings.Count(errBuf.String(), "Note:") != 1 || !strings.HasPrefix(line, "Note: ") || !strings.Contains(line, "cannot open its saved data") ||
 			!strings.Contains(line, "Nothing is lost") || !strings.Contains(line, want) {
 			t.Errorf("the line: %q, want %q", line, want)
 		}

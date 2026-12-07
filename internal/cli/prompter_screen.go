@@ -735,5 +735,5 @@ func storeClosedLine(cl *call, err error) {
 	if store.SharedCredentialName(err) {
 		run = "komando doctor --credential-duplicates"
 	}
-	fmt.Fprintln(cl.out.Err, "komando cannot open its saved data, so there is no menu. Nothing is lost by waiting: run `"+run+"` to see why.")
+	sayLine(cl, "Note: komando cannot open its saved data, so there is no menu. Nothing is lost by waiting: run `"+run+"` to see why.")
 }
