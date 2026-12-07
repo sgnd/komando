@@ -1,12 +1,17 @@
 package cli
 
 import (
+	"encoding/base64"
+	"encoding/json"
 	"fmt"
 	"io"
 	"net"
 	"strconv"
 	"strings"
 	"testing"
+
+	"github.com/sgnd/komando/internal/store"
+	"github.com/sgnd/komando/internal/vault"
 )
 
 // answerValue answers the commands that read a value or its size, as Redis
@@ -274,6 +279,42 @@ func TestCacheKeyTextEscapesLineBreaks(t *testing.T) {
 		}
 		if !strings.Contains(got, `\n`) && !strings.Contains(got, `\r`) {
 			t.Errorf("%q: no escaped line break in:\n%s", args[3], got)
+		}
+	}
+}
+
+// A vault value stored with a byte that is not UTF-8 (so the value is
+// shown as base64, or a field name is not text) is still hidden, in JSON
+// and in text: in a string, in a hash's field names and values.
+func TestCacheKeyReadHidesVaultValuesInBinary(t *testing.T) {
+	const secret = "made-up-vault-value-88"
+	bin := secret + "\xff\xfe"
+	redisKeysConn(t, map[string]redisVal{
+		"b": {typ: "string", pttl: -1, str: bin},
+		"h": {typ: "hash", pttl: -1, hash: [][2]string{{bin, "x"}, {"f", bin}}},
+	})
+	encoded := base64.StdEncoding.EncodeToString([]byte(bin))
+	for _, key := range []string{"b", "h"} { // the control: before the vault holds it, it shows
+		d, e := invRun(t, "cache", "redis", "key", "read", "c", key)
+		js, _ := json.Marshal(d)
+		if got := string(js); e != nil || !strings.Contains(got, secret) && !strings.Contains(got, encoded[:20]) {
+			t.Fatalf("%s before the vault holds the value: %s, %v", key, got, e)
+		}
+	}
+	if err := vault.Set(store.Save(), "app-pass", secret); err != nil {
+		t.Fatal(err)
+	}
+	for _, key := range []string{"b", "h"} {
+		d, e := invRun(t, "cache", "redis", "key", "read", "c", key)
+		if e != nil {
+			t.Fatal(e)
+		}
+		js, _ := json.Marshal(d)
+		if got := string(js); strings.Contains(got, secret) || strings.Contains(got, encoded[:20]) {
+			t.Errorf("%s in JSON shows the vault value: %s", key, got)
+		}
+		if got := keyText(t, "cache", "redis", "key", "read", "c", key); strings.Contains(got, secret) {
+			t.Errorf("%s in text shows the vault value:\n%s", key, got)
 		}
 	}
 }
