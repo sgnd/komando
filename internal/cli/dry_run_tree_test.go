@@ -205,7 +205,7 @@ func dryRunTreeInvocations(c *cobra.Command, path []string, conn string) [][]str
 		if i := strings.Index(line, "  #"); i > 0 {
 			line = strings.TrimSpace(line[:i])
 		}
-		if !strings.HasPrefix(line, "komando ") || strings.ContainsAny(line, "|<>$`;&") {
+		if !strings.HasPrefix(line, "komando ") || strings.ContainsAny(line, "|<>$`;&") || dryRunTreeFollows(line) {
 			continue
 		}
 		w := shellWords(line)[1:]
@@ -223,7 +223,7 @@ func dryRunTreeInvocations(c *cobra.Command, path []string, conn string) [][]str
 				}
 			}
 		}
-		out = append(out, w)
+		out = append(out, dryRunTreeShortWaits(c, w))
 	}
 	if len(out) > 0 {
 		return out
@@ -233,7 +233,7 @@ func dryRunTreeInvocations(c *cobra.Command, path []string, conn string) [][]str
 	for i, u := range use {
 		switch {
 		case u == "--":
-			a = append(a, "--", "id")
+			a = append(dryRunTreeShortWaits(c, a), "--", "id")
 			return [][]string{a}
 		case strings.HasPrefix(u, "["):
 		case i == 0 && conn != "":
@@ -242,7 +242,49 @@ func dryRunTreeInvocations(c *cobra.Command, path []string, conn string) [][]str
 			a = append(a, "x")
 		}
 	}
-	return [][]string{a}
+	return [][]string{dryRunTreeShortWaits(c, a)}
+}
+
+// dryRunTreeFollows says an example line follows or watches output, which
+// runs until it is stopped: the walk leaves it out.
+func dryRunTreeFollows(line string) bool {
+	for _, w := range strings.Fields(line) {
+		switch w {
+		case "--follow", "-f", "--watch", "-w":
+			return true
+		}
+	}
+	return false
+}
+
+// dryRunTreeShortWaits gives a command that waits (--wait, --timeout) a
+// short wait, so a counting target that only closes connections cannot
+// hold the walk: a value in the line is replaced, a missing one added.
+func dryRunTreeShortWaits(c *cobra.Command, w []string) []string {
+	w = slices.Clone(w)
+	end := slices.Index(w, "--")
+	if end < 0 {
+		end = len(w)
+	}
+	for _, f := range []struct{ name, val string }{{"wait", "1s"}, {"timeout", "2s"}} {
+		if c.Flags().Lookup(f.name) == nil {
+			continue
+		}
+		set := false
+		for i := 0; i < end; i++ {
+			switch {
+			case w[i] == "--"+f.name && i+1 < end:
+				w[i+1], set = f.val, true
+			case strings.HasPrefix(w[i], "--"+f.name+"="):
+				w[i], set = "--"+f.name+"="+f.val, true
+			}
+		}
+		if !set {
+			w = slices.Insert(w, end, "--"+f.name+"="+f.val)
+			end++
+		}
+	}
+	return w
 }
 
 // dryRunTreeRun runs one command and gives up on it after a minute: a
