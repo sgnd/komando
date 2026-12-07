@@ -95,8 +95,8 @@ more: komando cache redis key list prod-redis --cursor 48213
 
 - `key list` uses SCAN, never KEYS, so a big cache is not blocked. A page
   holds about `--limit` keys (100 by default, at most 1000), in whole SCAN
-  batches, so no key is lost between pages. `next_cursor` (`--cursor`)
-  goes on where the page stopped; the last page has none.
+  batches, so on one server no key is lost between pages. `next_cursor`
+  (`--cursor`) goes on where the page stopped; the last page has none.
 - `--details` adds each key's type, time to live, memory (`MEMORY
   USAGE`, with the server's default sampling) and length, in two round
   trips for the whole page, and holds at most 100 keys a page. On Redis
@@ -120,18 +120,28 @@ more: komando cache redis key list prod-redis --cursor 48213
   and the key's `MEMORY USAGE` for the rest, which sets how many items one
   ranged read asks for. Where the server cannot tell an item's size first
   (no `MEMORY` in the ACL), it reads one item at a time, so at most one
-  item more than the budget is read. A cut value says `truncated`; read a
-  bigger one in parts with `raw` (`GETRANGE`, `LRANGE`, `HSCAN`).
+  item more than the budget is read. `MEMORY USAGE` samples a few items,
+  so it can miss a big one: a read asks for at most 16 items, and stops at
+  the first that does not fit, so it pulls a few big items at most. A cut
+  value says `truncated`; read a bigger one in parts with `raw`
+  (`GETRANGE`, `LRANGE`, `HSCAN`).
 - In a Cluster, `key list` scans one master after another; the cursor
   names the master. If the masters changed between pages, that master is
-  scanned again from its start, with a warning. Sentinel reads the current
-  master. Valkey answers the same way.
+  scanned again from its start, with a warning. A key whose slot moves
+  to a master already scanned while you page (a resharding) is not
+  listed, and nothing says so: list again from the start after one.
+  Sentinel reads the current master. Valkey answers the same way.
+- JSON holds text only: in `-o json` a byte of a key name or a value that
+  is not UTF-8 shows as U+FFFD, so such a name may not be the key's exact
+  name.
 - For an AI agent both commands are as strict as a destructive query: key
   names and values can hold live session tokens and personal data that no
   name or shape tells apart, so the agent adds `--allow-dangerous` and you
   say yes in the approval window; on a protected conn it also adds
-  `--yes`, asked in the same window. For you, and for the Mac app acting
-  for you, they are reads.
+  `--yes`, asked in the same window. An agent's `--dry-run` sends nothing
+  to the cache and opens no window, whatever flags it adds: it shows what
+  the real run would ask. For you, and for the Mac app acting for you,
+  they are reads.
 - What the output still hides is what komando can recognize: the values
   of its vault, for everyone; for an AI agent also what has the name or
   the shape of a secret (a hash field named `password` or `token`, a value

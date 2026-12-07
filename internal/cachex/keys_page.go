@@ -37,7 +37,8 @@ type Page struct {
 }
 
 // KeyPage lists about count keys matching pattern from cursor on, with
-// SCAN (never KEYS) in whole batches, so no key is lost between pages.
+// SCAN (never KEYS) in whole batches, so on one server no key is lost
+// between pages (in a Cluster, see clusterCursor and the docs).
 // With details, each key's type, time to live, memory and length come in
 // two pipelines for the whole page. It never reads a value. When ctx runs
 // out, it returns what it has, with the cursor to go on from.

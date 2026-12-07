@@ -110,24 +110,31 @@ func (r *valueReader) estimate(items int64) {
 	r.avg = est / items
 }
 
-// step is how many items the next read asks for, at most want: all of
-// them when the whole value fits, about what the budget left holds by the
-// average item, one at a time without an average, and 0 when one average
-// item is already more than is left (the read stops, cut).
+// step is how many items the next read asks for, at most want and
+// maxStepItems: all of them when the whole value fits, about what the
+// budget left holds by the average item, one at a time without an average,
+// and 0 when one average item is already more than is left (the read
+// stops, cut).
 func (r *valueReader) step(want int64) int64 {
 	switch {
 	case want <= 0:
 		return 0
 	case r.whole:
-		return want
+		return min(want, maxStepItems)
 	case r.avg <= 0:
 		return 1
 	case r.avg > r.left:
 		r.cut = true
 		return 0
 	}
-	return min(max(r.left/r.avg, 1), want)
+	return min(max(r.left/r.avg, 1), want, maxStepItems)
 }
+
+// maxStepItems bounds the items of one read. MEMORY USAGE samples a few
+// items of a collection, so its estimate can miss big ones; a read of at
+// most this many items, stopped at the first that does not fit the
+// budget, pulls a few big items at most, never all of them.
+const maxStepItems = 16
 
 func (r *valueReader) str(v *Value) error {
 	// only the bytes shown are read: a big value stays on the server

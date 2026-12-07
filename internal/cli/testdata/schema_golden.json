@@ -787,7 +787,7 @@
             "shorthand": "n",
             "type": "int",
             "default": "100",
-            "usage": "about this many keys in the page, 1 to 1000, at most 100 with --details (whole SCAN batches, so no key is lost between pages)"
+            "usage": "about this many keys in the page, 1 to 1000, at most 100 with --details (whole SCAN batches)"
           },
           {
             "name": "pattern",

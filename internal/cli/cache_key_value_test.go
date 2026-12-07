@@ -69,11 +69,27 @@ func (s *redisKeys) answerValue(c net.Conn, cmd string, args []string, v redisVa
 		v = s.vals[arg(2)] // MEMORY USAGE key: the key is the third word
 		s.mu.Unlock()
 		size := 48 + len(v.str)
-		for _, p := range v.hash {
-			size += len(p[0]) + len(p[1]) + 8
+		if s.sampled && len(v.hash) > 5 {
+			part := 0
+			for _, p := range v.hash[:5] {
+				part += len(p[0]) + len(p[1]) + 8
+			}
+			size += part * len(v.hash) / 5
+		} else {
+			for _, p := range v.hash {
+				size += len(p[0]) + len(p[1]) + 8
+			}
 		}
-		for _, it := range v.items {
-			size += len(it) + 8
+		if s.sampled && len(v.items) > 5 {
+			part := 0
+			for _, it := range v.items[:5] {
+				part += len(it) + 8
+			}
+			size += part * len(v.items) / 5
+		} else {
+			for _, it := range v.items {
+				size += len(it) + 8
+			}
 		}
 		fmt.Fprintf(c, ":%d\r\n", size)
 	case "STRLEN":
@@ -238,6 +254,49 @@ func TestCacheKeyReadByteBudget(t *testing.T) {
 		}
 		_ = s
 	})
+}
+
+// The byte budget holds when the size estimate misses the big items: the
+// server samples a few items for MEMORY USAGE, so a collection of small
+// items with a big one every tenth looks small. The read takes a bounded
+// number of items a step and stops at the first that does not fit, so it
+// never pulls many big items at once.
+func TestCacheKeyReadBudgetHoldsPastAnEstimate(t *testing.T) {
+	const small, big, budget = 10, 64 << 10, 4096
+	items := manyOf(200, small)
+	for i := 9; i < len(items); i += 10 {
+		items[i] = strings.Repeat("b", big)
+	}
+	vals := map[string]redisVal{
+		"l": {typ: "list", pttl: -1, items: items},
+		"s": {typ: "set", pttl: -1, items: items},
+		"z": {typ: "zset", pttl: -1, items: items},
+		"x": {typ: "stream", pttl: -1, items: items},
+	}
+	hash := make([][2]string, len(items))
+	for i, it := range items {
+		hash[i] = [2]string{fmt.Sprintf("f%03d", i), it}
+	}
+	vals["h"] = redisVal{typ: "hash", pttl: -1, hash: hash}
+	for _, key := range []string{"l", "s", "z", "x", "h"} {
+		t.Run(key, func(t *testing.T) {
+			s := redisKeysConn(t, vals)
+			s.sampled, s.noNoValues = true, true // a hash without NOVALUES: no size per field first
+			d, e := invRun(t, "cache", "redis", "key", "read", "c", key, "--max-bytes", strconv.Itoa(budget))
+			if e != nil {
+				t.Fatal(e)
+			}
+			s.mu.Lock()
+			got := s.valueBytes
+			s.mu.Unlock()
+			if got > budget+2*big {
+				t.Errorf("%d value bytes read for a budget of %d: more than one big item pulled", got, budget)
+			}
+			if d["truncated"] != true {
+				t.Errorf("not marked truncated: %v", d["truncated"])
+			}
+		})
+	}
 }
 
 // keyText runs a key command with text output and gives what it printed.

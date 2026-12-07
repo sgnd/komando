@@ -827,7 +827,7 @@ Flags:
       --cursor string          go on from this cursor: next_cursor of the page before
       --details[=true|false]   also each key's type, time to live, memory and length (two round trips per page, at most 100 keys)
   -h, --help[=true|false]      help for list
-  -n, --limit int              about this many keys in the page, 1 to 1000, at most 100 with --details (whole SCAN batches, so no key is lost between pages) (default 100)
+  -n, --limit int              about this many keys in the page, 1 to 1000, at most 100 with --details (whole SCAN batches) (default 100)
       --pattern string         only keys that match this pattern (SCAN's MATCH: * ? [abc]) (default "*")
 
 Global Flags (all of them: komando --help):
