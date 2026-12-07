@@ -6668,9 +6668,11 @@ Examples:
   komando doctor
 
 Flags:
-      --accept-old-copy[=true|false]   use the komando folder as it is now after a restore from a backup, though it is older than the keychain remembers (a person only)
-  -h, --help[=true|false]              help for doctor
-      --reseal-meta[=true|false]       check the store with your key and seal its settings row again, after STATE_CORRUPT for a changed settings row (a person only)
+      --accept-old-copy[=true|false]         use the komando folder as it is now after a restore from a backup, though it is older than the keychain remembers (a person only)
+      --credential-duplicates[=true|false]   list the credential names two records share, after STATE_CORRUPT for a shared name (a person only)
+  -h, --help[=true|false]                    help for doctor
+      --rename stringArray                   with --credential-duplicates: RECORD-ID=NEW-NAME gives the newer record of a shared name a new name, after a dated copy of the store (repeat it for each)
+      --reseal-meta[=true|false]             check the store with your key and seal its settings row again, after STATE_CORRUPT for a changed settings row (a person only)
 
 Global Flags (all of them: komando --help):
       --dry-run[=true|false]   show what would run, changing nothing
