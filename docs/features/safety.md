@@ -556,7 +556,7 @@ in the safety tables (`safety_key`: type, area, verb). A record of
 something that happened inside a command adds its name (`event`) from one
 closed list: `host.key-pinned`, `secret.set` (a password typed with
 `--ask-password`), `login.host`, `test.end`, `export.sealed`,
-`doctor.accept-old-copy`, `doctor.reseal-meta`, `upload`, `download`,
+`doctor.accept-old-copy`, `doctor.reseal-meta`, `doctor.credential-rename`, `upload`, `download`,
 `sync`, `delete`. `audit list --command` finds a record by the start of its
 command or event, or by an ID with the same safety key: the IDs of
 v0.17 still find the records written then, and those of now.
@@ -934,7 +934,7 @@ what an agent or a script gets.
 | `SENSITIVE_FILE` | 6 | An agent tried to copy a secret file here, or to have komando read one here. | Read it with `host ssh exec TARGET --read-only -- cat PATH` (values hidden); a person may allow `--reveal` for a project file. |
 | `REVEAL_NEEDS_TERMINAL` | 6 | komando shows secret values only to a person. | Ask the person to run the command in their own terminal. |
 | `REVEAL_NEEDS_PERSON` | 6 | An AI agent asked for `--reveal`, or its query names a column hidden from it (`mask_columns`). | Run it without `--dry-run`: komando asks the person in a window on their screen. |
-| `NEEDS_PERSON` | 6 | Only a person can do this: `credential password add` for an agent, `config vault keychain`, `config vault passphrase`, `doctor --accept-old-copy`, `doctor --reseal-meta`, `login aws`, setting up `config approval-code`, replacing a pinned host key with `host ssh trust --reset`. | Ask them to run it in their own terminal. A `--dry-run` still shows the plan. |
+| `NEEDS_PERSON` | 6 | Only a person can do this: `credential password add` for an agent, `config vault keychain`, `config vault passphrase`, `doctor --accept-old-copy`, `doctor --reseal-meta`, `doctor --credential-duplicates`, `login aws`, setting up `config approval-code`, replacing a pinned host key with `host ssh trust --reset`. | Ask them to run it in their own terminal. A `--dry-run` still shows the plan. |
 | `STORE_OLD_COPY` | 6 | An older copy of `store.db` was put back. | No flag clears it. If you restored it on purpose, run `komando doctor --accept-old-copy` in your own terminal (see [Settings](settings.md#where-komando-keeps-its-data)). |
 | `DECLINED` | 6 | You answered no to komando's question. | Nothing was changed; run it again to be asked again. |
 | `SSH_GATE_REFUSED`, `SSH_GATE_READ_ONLY`, `SSH_GATE_NETWORK_REQUIRED` | 6 | An SSH key limited by `komando ssh-gate` asked for something it may not run (see [above](#a-key-that-runs-komando-and-nothing-else)). | No flag allows it: a person runs it on the komando computer. |

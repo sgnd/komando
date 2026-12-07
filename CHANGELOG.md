@@ -7,6 +7,14 @@ its highlights; the sections below them give the details. Versions follow
 
 ## [Unreleased]
 
+### Fixed
+
+- **A key no longer takes the name of a password or a token.** Keys, passwords and tokens share one list of names, but a new or renamed key was checked against the other keys only, so from v0.18.0 a key could take a password's or a token's name. The store then held two credentials with one name, and every command stopped with `STATE_CORRUPT` ("store was changed outside komando"), although nothing outside komando had changed it. Such a key is now refused with `CREDENTIAL_EXISTS` (exit 8), no write step keeps two credentials with one name, and the `STATE_CORRUPT` of a store that holds such a pair names the two records by ID and the repair ([Where komando keeps its data](docs/features/settings.md#where-komando-keeps-its-data)).
+
+### Added
+
+- **`komando doctor --credential-duplicates`** lists every name two credential records share, which record is newer, and which entries reach each. With `--rename RECORD-ID=NEW-NAME` (once for each pair; `--dry-run` shows the plan) it copies `store.db` first and reads the copy back, then gives the newer records new names in one write step with its audit record (`doctor.credential-rename`): the older record keeps the name and what uses it, a value is sealed again under its new name, and nothing is deleted. For a person in their own terminal only.
+
 ## [0.26.0] - 2026-12-07
 
 ### Highlights
