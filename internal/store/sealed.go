@@ -26,6 +26,10 @@ func storeErr(err error) error {
 	if e := PolicyErr(err); e != nil {
 		return e
 	}
+	var dn *DuplicateNameError
+	if errors.As(err, &dn) {
+		return duplicateNameErr(dn)
+	}
 	switch {
 	case errors.Is(err, sealdb.ErrNewerFormat), errors.Is(err, sealrow.ErrNewerFormat):
 		return out.Errf(out.ExitError, "STORE_NEWER", "a newer komando made or changed this store; update this one: `komando update`",
@@ -307,7 +311,11 @@ func updateStore(fn func(*State) error) error {
 				return err
 			}
 		}
-		return s.writeSealed(tx, before, setBefore)
+		if err := s.writeSealed(tx, before, setBefore); err != nil {
+			return err
+		}
+		// no write step commits two credentials with one name
+		return CheckCredentialNames(tx)
 	})
 	if err != nil {
 		var oe *out.Error

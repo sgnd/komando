@@ -246,7 +246,8 @@ func changeSealed(fn func(f *file) error) error {
 				}
 			}
 		}
-		return nil
+		// no write step commits two credentials with one name
+		return store.CheckCredentialNames(tx)
 	})
 }
 
