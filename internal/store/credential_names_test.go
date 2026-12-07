@@ -44,14 +44,6 @@ func credHome(t *testing.T) {
 	}
 }
 
-func codeOf(err error) string {
-	var oe *out.Error
-	if errors.As(err, &oe) {
-		return oe.Code
-	}
-	return ""
-}
-
 // A new key never takes a name a password or a token credential has:
 // keys, passwords and tokens share one list of names. The write step
 // refuses it, and the store still opens.
@@ -93,7 +85,7 @@ func TestWriteStepRefusesADuplicateCredentialName(t *testing.T) {
 		}
 		return CheckCredentialNames(tx)
 	})
-	if codeOf(err) != "CREDENTIAL_EXISTS" {
+	if code, _ := codeOf(err); code != "CREDENTIAL_EXISTS" {
 		t.Fatalf("a second row with the name: %v", err)
 	}
 	Close()
@@ -124,10 +116,6 @@ func TestDuplicateCredentialNameSaysHowToRepair(t *testing.T) {
 	}
 	if !strings.Contains(oe.Hint, "komando doctor --credential-duplicates") || strings.Contains(oe.Hint, "backup") {
 		t.Errorf("the hint: %s", oe.Hint)
-	}
-	if !errors.Is(err, sealdb.ErrTampered) && !errors.Is(oe, sealdb.ErrTampered) {
-		// callers that test for a damaged store keep working
-		t.Log("note: the out.Error does not wrap ErrTampered")
 	}
 }
 
