@@ -10,6 +10,9 @@ its highlights; the sections below them give the details. Versions follow
 ### Changed
 
 - **A store made on a computer without a keychain says where its key is, and a person may choose a passphrase first.** When no keychain answers and `KOMANDO_VAULT_PASS` is not set, a person at a terminal is asked, as the first change makes the store, whether to protect it with a passphrase instead of `store.key`; the question says that every script, cron job and CI run on that computer then needs `KOMANDO_VAULT_PASS` set, and no (the default) keeps the key file. An AI agent, a script, CI and `--yes` are never asked. A store that gets its key in `store.key` is named in a warning of the command that made it, in the words `komando doctor` uses; an AI agent's words tell it to ask the person to run `komando config vault passphrase`. Nothing changes on a computer whose keychain answers.
+### Fixed
+
+- **The words about a key file komando no longer needs say who deletes it.** `komando vpn wireguard add` and `komando vpn openvpn add` tell a person to delete the config file that still holds the keys themselves, and tell an AI agent to ask the person to delete it by hand. The guard's refusal of an agent's `rm`, `unlink`, `shred` or `trash` of a file of keys, and of `rm -r` of a folder komando keeps from agents, says the same instead of asking the agent to ask for something from the file.
 
 ## [0.26.2] - 2026-12-07
 
