@@ -2,6 +2,9 @@ package cli
 
 import (
 	"context"
+	"crypto/hmac"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"slices"
 	"strconv"
@@ -360,6 +363,9 @@ func cacheKeyRead(cl *call, ctx context.Context, in leafInput) error {
 	v := driver.Verdict{Risk: driver.RiskRead}
 	rec := map[string]any{"cache_command": "READ"} // the key name may be personal data
 	return withCachePreview(cl, ctx, in.ID, in.Args[0], v, rec, func(_ *store.State, c *store.Conn, rc cachex.Store) (any, error) {
+		if h := keyNameHash(in.Args[1]); h != "" {
+			rec["key_hash"] = h // traces the key; the name may be personal data
+		}
 		val, err := rc.Get(ctx, in.Args[1], int64(count), int(maxBytes))
 		if err != nil {
 			return nil, err
@@ -441,3 +447,20 @@ the size, so a big value is never pulled whole. A value cut at --count or
 LRANGE, HSCAN).
 
 ` + keyAgentNote
+
+// keyNameHash is a keyed hash of a cache key's name for the audit record: a
+// read can be traced to its key (the same name gives the same hash in this
+// store) while the record never holds the name, which may be personal data.
+// Its key is made from the store's master key under a label of its own.
+// "" when there is no store to key it with.
+func keyNameHash(name string) string {
+	master, err := store.MasterKey()
+	if err != nil {
+		return ""
+	}
+	sub := hmac.New(sha256.New, master)
+	sub.Write([]byte("komando audit: cache key name"))
+	h := hmac.New(sha256.New, sub.Sum(nil))
+	h.Write([]byte(name))
+	return "hmac-sha256:" + hex.EncodeToString(h.Sum(nil)[:16])
+}

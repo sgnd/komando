@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"net"
+	"regexp"
 	"strconv"
 	"strings"
 	"testing"
@@ -316,5 +317,34 @@ func TestCacheKeyReadHidesVaultValuesInBinary(t *testing.T) {
 		if got := keyText(t, "cache", "redis", "key", "read", "c", key); strings.Contains(got, secret) {
 			t.Errorf("%s in text shows the vault value:\n%s", key, got)
 		}
+	}
+}
+
+// The audit record of key read traces the key without naming it: a keyed
+// hash of its name, the same for the same key in this store, never the name
+// or the value.
+func TestCacheKeyReadAuditHashesTheName(t *testing.T) {
+	redisKeysConn(t, map[string]redisVal{
+		"user:42": {typ: "string", pttl: -1, str: "value-made-up"},
+		"user:43": {typ: "string", pttl: -1, str: "value-made-up"},
+	})
+	hashOf := func(key string) string {
+		t.Helper()
+		if _, e := invRun(t, "cache", "redis", "key", "read", "c", key); e != nil {
+			t.Fatal(e)
+		}
+		js, _ := json.Marshal(lastAudit(t))
+		if strings.Contains(string(js), key) || strings.Contains(string(js), "value-made-up") {
+			t.Errorf("the audit record names the key or its value: %s", js)
+		}
+		m := regexp.MustCompile(`"key_hash":"([0-9a-z:-]+)"`).FindSubmatch(js)
+		if m == nil {
+			t.Fatalf("no key_hash in the audit record: %s", js)
+		}
+		return string(m[1])
+	}
+	a, again, b := hashOf("user:42"), hashOf("user:42"), hashOf("user:43")
+	if a != again || a == b {
+		t.Errorf("hashes %s, %s, %s: the same key must give the same hash, another key another", a, again, b)
 	}
 }
