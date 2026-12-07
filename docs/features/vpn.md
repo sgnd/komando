@@ -88,7 +88,9 @@ komando vpn proxy add office --proxy-address proxy.corp.example:3128
   or HTTP proxy VPN is checked by connecting to the proxy itself.
 - `--config` takes the WireGuard `.conf` or OpenVPN `.ovpn` file. komando
   stores it in the vault, together with its keys. The original file
-  still holds the private key, so delete it if you no longer need it.
+  still holds the private key: delete it yourself if you no longer need
+  it. komando's guard keeps an AI agent away from a file of keys, so an
+  agent that added the VPN asks you to delete the file by hand.
   The vault secrets are named after the VPN: `NAME-key` and `NAME-psk`
   (WireGuard) or `NAME-config` (OpenVPN). If a secret of that name exists
   already, `vpn KIND add` stops with `SECRET_EXISTS` and saves nothing, so it

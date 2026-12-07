@@ -760,6 +760,9 @@ func checkReadWords(cl *call, base string, words []string, globs []bool, args []
 				return deny(lostReadWhy, w)
 			}
 			if why := secretWord(cl, v, home, wcwd, glob); why != "" {
+				if removingPrograms[base] && why != komandoData {
+					return deny("%s is %s. komando keeps it away from AI agents; tell the person to delete %s by hand if it should go%s", w, why, w, spaceTextHint(v))
+				}
 				return deny("%s is %s. komando keeps it away from AI agents; ask the user if you need something from it%s%s", w, why, spaceTextHint(v), viaKomando(why))
 			}
 			if recursive && j >= first && !strings.HasPrefix(v, "-") {

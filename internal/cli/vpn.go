@@ -239,13 +239,13 @@ step.`,
 			warnings = vpnKeepMark(cmd, v, kind, inv.protected, kept, warnings)
 			audit(cl, nil, "vpn.add", []string{name}, "", true, map[string]any{"kind": kind, "mfa": v.MFA})
 			res := map[string]any{"vpn": v, "next": vpnPath(kind, "start") + " " + name}
-			if notes := vpnAddNotes(v, config, ovpnHasKeys(secrets[name+"-config"])); len(notes) > 0 {
+			if notes := vpnAddNotes(v, config, ovpnHasKeys(secrets[name+"-config"]), cl.isAgent()); len(notes) > 0 {
 				res["notes"] = notes
 			}
 			if len(warnings) > 0 {
 				res["warnings"] = warnings
 			}
-			cl.out.Print("vpn.add", textAs{res, vpnChangeText{verb: "added", v: v, notes: vpnAddNotes(v, config, ovpnHasKeys(secrets[name+"-config"])), warnings: warnings}}, nil)
+			cl.out.Print("vpn.add", textAs{res, vpnChangeText{verb: "added", v: v, notes: vpnAddNotes(v, config, ovpnHasKeys(secrets[name+"-config"]), cl.isAgent()), warnings: warnings}}, nil)
 			return nil
 		}),
 	}
@@ -545,12 +545,22 @@ func readVpnCA(cl *call, path string) (string, error) {
 	return string(certs), nil
 }
 
+// leftoverDelete says who deletes the file p that still holds a secret
+// komando now keeps: the person, also when an AI agent ran the command.
+func leftoverDelete(p string, agent bool) string {
+	if agent {
+		return "tell the person to delete " + p + " by hand if they no longer need it"
+	}
+	return "delete " + p + " yourself if you no longer need it"
+}
+
 // vpnAddNotes are vpn add's notes on the VPN v it added from the file
-// config; keysInFile: that file holds keys now kept in the vault.
-func vpnAddNotes(v *store.Vpn, config string, keysInFile bool) []string {
+// config; keysInFile: that file holds keys now kept in the vault. agent:
+// an AI agent added it, and a person deletes the file.
+func vpnAddNotes(v *store.Vpn, config string, keysInFile, agent bool) []string {
 	var notes []string
 	if v.Kind == "wireguard" || v.Kind == "openvpn" && keysInFile {
-		notes = append(notes, config+" still holds the keys that are now in the vault; delete it if you no longer need it")
+		notes = append(notes, config+" still holds the keys that are now in the vault; "+leftoverDelete(config, agent))
 	}
 	if v.Check == "" && (v.Kind == "socks" || v.Kind == "proxy") {
 		notes = append(notes, "without --check, `"+vpnPath(v.Kind, "start")+"` and `komando test` only see whether the proxy answers; add an address behind it with `komando vpn "+v.Kind+" edit "+v.Name+" --check HOST:PORT`")
