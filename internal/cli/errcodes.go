@@ -138,6 +138,7 @@ var errorCodes = []errorCode{
 	{"NO_TUNNEL_NEEDED", 2, "… has no --via, so it is reachable without a tunnel", "connect to … directly"},
 	{"NO_USER_MANAGER", 3, "the login user has no systemd user manager running on this server", "the login user's systemd manager runs only while they are logged in, unless lingering is on: a person with sudo runs `komando host ssh exec TARGET --sudo -- loginctl enable-linger USER`"},
 	{"OBJECT_NOT_FOUND", 3, "… not found", "list files with `komando storage s3 object list NAME [PREFIX]`"},
+	{"OLD_COPIES_KEPT", 1, "…, so no old copy was removed: one may be the only way back to your secrets", "run `komando doctor` first and repair the store; remove the old copies once it opens"},
 	{"OPEN_BIND", 6, "the tunnel would listen on … of …, open to its network (the default 127.0.0.1 keeps it to that computer)", "check with --dry-run, ask the user; once they agree, run it again with --yes (komando then asks them in a window on their screen)"},
 	{"OPTION_LIKE_VAR", 2, "the value of … may not start with '-' (… would be read as an option)", "for a path that starts with -, write ./…"},
 	{"OUTPUT_TRUNCATED", 1, "the rows are more than the output size cap (--max-output) allows; nothing was printed", "raise --max-output (bytes, for example --max-output 104857600), or narrow the SQL with WHERE or LIMIT; a whole database copies with `komando database … backup …`"},

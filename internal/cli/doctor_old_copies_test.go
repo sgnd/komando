@@ -96,6 +96,7 @@ func TestDoctorRemoveOldCopiesNeedsAPerson(t *testing.T) {
 // removes nothing.
 func TestDoctorRemoveOldCopiesDryRunShowsOnly(t *testing.T) {
 	invHome(t)
+	setSecret(t, "db-pass", "s3cret") // a store that opens
 	oldCopiesThere(t)
 	noAgent(t)
 	atTerminal(t)
@@ -149,10 +150,10 @@ func TestDoctorRemoveOldCopiesKeepsThemWhenTheStoreDoesNotOpen(t *testing.T) {
 		invHome(t)
 		setSecret(t, "db-pass", "s3cret")
 		oldCopiesThere(t)
+		store.Close() // a command opens the store anew
 		if c == "wrong passphrase" {
 			t.Setenv("KOMANDO_VAULT_PASS", "another-passphrase-long-enough")
 		} else {
-			store.Close()
 			if err := os.Remove(store.Path(store.StoreFile)); err != nil {
 				t.Fatal(err)
 			}

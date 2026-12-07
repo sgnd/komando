@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"runtime"
@@ -146,6 +147,9 @@ func removeOldCopies(cl *call) error {
 			"a person runs `komando doctor --remove-old-copies` in their own terminal",
 			"removing old copies of the store, which hold every secret, is for a person at a terminal").NoFlag()
 	}
+	if err := storeOpensWithoutOldCopies(); err != nil {
+		return err
+	}
 	cs, err := store.OldCopies()
 	if err != nil {
 		return err
@@ -169,9 +173,29 @@ func removeOldCopies(cl *call) error {
 	}
 	res.Removed, err = store.RemoveOldCopies(names)
 	auditEvent(cl, nil, "doctor.remove-old-copies", nil, "", err == nil, map[string]any{"removed": res.Removed})
+	if err != nil && len(res.Removed) > 0 {
+		return fmt.Errorf("removed %s, then stopped: %w", strings.Join(res.Removed, ", "), err)
+	}
 	if err != nil {
 		return err
 	}
 	cl.out.Print("doctor.remove-old-copies", res, nil)
 	return nil
+}
+
+// storeOpensWithoutOldCopies refuses to remove old copies while the store
+// does not open, or is not there: after a repair that went wrong, an old
+// copy may be the only way back.
+func storeOpensWithoutOldCopies() error {
+	why := ""
+	if _, err := os.Stat(store.Path(store.StoreFile)); errors.Is(err, os.ErrNotExist) {
+		why = "there is no " + store.StoreFile
+	} else if _, err := store.Load(); err != nil {
+		why = "the store does not open (" + err.Error() + ")"
+	}
+	if why == "" {
+		return nil
+	}
+	return out.Errf(out.ExitError, "OLD_COPIES_KEPT", "run `komando doctor` first and repair the store; remove the old copies once it opens",
+		"%s, so no old copy was removed: one may be the only way back to your secrets", why)
 }

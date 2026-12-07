@@ -4,14 +4,16 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"regexp"
 	"slices"
 	"strings"
 	"time"
 )
 
-// repairCopyPrefix starts the name of the copy a repair makes of the store
-// before it writes (BackupStore).
-const repairCopyPrefix = StoreFile + ".before-"
+// repairCopyName is the name of the copy a repair makes of the store
+// before it writes (BackupStore): store.db.before-WHAT-TIME, -N when that
+// name was taken. Nothing else is one, a journal beside it neither.
+var repairCopyName = regexp.MustCompile(`^` + regexp.QuoteMeta(StoreFile) + `\.before-[a-z0-9-]+-\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}Z(-\d+)?$`)
 
 // OldCopy is a copy of the store komando left beside it: a backup of the
 // move to format 3, or the copy a repair made first. Each holds every
@@ -41,7 +43,7 @@ func OldCopies() ([]OldCopy, error) {
 		switch {
 		case strings.HasPrefix(n, backupPrefix) && strings.HasSuffix(n, ".db"):
 			kind = "format-2 backup"
-		case strings.HasPrefix(n, repairCopyPrefix):
+		case repairCopyName.MatchString(n):
 			kind = "repair copy"
 		}
 		if kind == "" || !e.Type().IsRegular() {
