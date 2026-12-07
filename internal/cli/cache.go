@@ -266,6 +266,10 @@ func cacheKeyList(cl *call, ctx context.Context, in leafInput) error {
 	if count < 1 || count > cachex.PageMax {
 		return out.Usage("--count takes 1 to %d keys a page, not %d", cachex.PageMax, count)
 	}
+	if in.Bool("details") && count > cachex.DetailsMax {
+		// each key's details are more commands on the server: a page of them stays small
+		return out.Usage("--details takes at most %d keys a page (--count), not %d", cachex.DetailsMax, count)
+	}
 	v := driver.Verdict{Risk: driver.RiskRead}
 	rec := map[string]any{"cache_command": "SCAN"} // the pattern may be personal data
 	return withCache(cl, ctx, in.ID, in.Args[0], v, rec, func(_ *store.State, c *store.Conn, rc cachex.Store) (any, error) {

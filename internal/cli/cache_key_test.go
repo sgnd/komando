@@ -241,7 +241,7 @@ func TestCacheKeyListDetails(t *testing.T) {
 // --count is 1 to 1000, and a cursor komando did not give is refused.
 func TestCacheKeyListLimits(t *testing.T) {
 	redisKeysConn(t, sessionVals(3))
-	for _, args := range [][]string{{"--count", "0"}, {"--count", "1001"}, {"--cursor", "x"}} {
+	for _, args := range [][]string{{"--count", "0"}, {"--count", "1001"}, {"--cursor", "x"}, {"--details", "--count", "101"}} {
 		_, e := invRun(t, append([]string{"cache", "redis", "key", "list", "c"}, args...)...)
 		if e == nil || e.Code != "USAGE" {
 			t.Errorf("%v: %v, want USAGE", args, e)

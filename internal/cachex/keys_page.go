@@ -16,6 +16,11 @@ import (
 // PageMax is the most keys one page may ask for (--count).
 const PageMax = 1000
 
+// DetailsMax is the most keys a page with details holds: each key's
+// details are three more commands on the server (TYPE, PTTL, MEMORY USAGE)
+// and its length.
+const DetailsMax = 100
+
 // scanHint is SCAN's COUNT: small batches keep a page close to --count and
 // let the time box stop between them.
 const scanHint = 100
@@ -41,6 +46,9 @@ func KeyPage(ctx context.Context, c redis.UniversalClient, pattern string, count
 		pattern = "*"
 	}
 	count = min(max(count, 1), PageMax)
+	if details {
+		count = min(count, DetailsMax)
+	}
 	if cc, ok := c.(*redis.ClusterClient); ok {
 		return clusterPage(ctx, cc, pattern, count, cursor, details)
 	}
@@ -131,7 +139,7 @@ func describePage(ctx context.Context, c redis.Cmdable, names []string) ([]KeyIn
 		for i, k := range names {
 			types[i] = p.Type(ctx, k)
 			ttls[i] = p.PTTL(ctx, k)
-			mems[i] = p.MemoryUsage(ctx, k, 0)
+			mems[i] = p.MemoryUsage(ctx, k) // the server's default sampling: SAMPLES 0 walks every element
 		}
 		return nil
 	})

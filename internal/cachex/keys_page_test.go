@@ -32,6 +32,7 @@ type keyspace struct {
 	reads    int
 	slow     time.Duration   // each SCAN waits this long
 	gone     map[string]bool // listed by SCAN, then deleted: TYPE says none
+	sent     [][]string      // every command but a connection's setup, as received
 }
 
 type spaceKey struct {
@@ -88,6 +89,11 @@ func (k *keyspace) serve(c net.Conn) {
 			k.mu.Unlock()
 		}
 		burst = r.Buffered() > 0 && !setup // more of the same burst already read
+		if !setup {
+			k.mu.Lock()
+			k.sent = append(k.sent, args)
+			k.mu.Unlock()
+		}
 		key := ""
 		if len(args) > 1 {
 			key = args[1]
@@ -349,7 +355,9 @@ func TestKeyPageTimeBoxWithDetails(t *testing.T) {
 	s := openSpace(t, k)
 	ctx, cancel := context.WithTimeout(context.Background(), 1*time.Second)
 	defer cancel()
-	p, err := KeyPage(ctx, s.(redisStore).c, "*", 1000, "", true)
+	// one key in ten matches, so the page needs every SCAN batch: the box
+	// runs out while it scans, before the details
+	p, err := KeyPage(ctx, s.(redisStore).c, "*5", DetailsMax, "", true)
 	if err != nil {
 		t.Fatalf("a timed-out page with details: %v", err)
 	}
@@ -494,5 +502,46 @@ func TestClusterPageWalksEveryMaster(t *testing.T) {
 	p, err := KeyPage(context.Background(), clusterOf(t, rest), "*", 1000, first.Next, false)
 	if err != nil || !strings.Contains(p.Warning, "masters changed") || len(p.Items) != len(rest.keys) {
 		t.Errorf("after the masters changed: %d keys, warning %q, %v", len(p.Items), p.Warning, err)
+	}
+}
+
+// --details asks MEMORY USAGE with the server's default sampling: SAMPLES 0
+// walks every element of every key, which can stall a busy server.
+func TestKeyPageDetailsSampleByDefault(t *testing.T) {
+	k := newKeyspace(t, spaceOf(30))
+	c := redis.NewClient(&redis.Options{Addr: k.ln.Addr().String()})
+	defer c.Close()
+	if _, err := KeyPage(context.Background(), c, "*", 100, "", true); err != nil {
+		t.Fatal(err)
+	}
+	k.mu.Lock()
+	defer k.mu.Unlock()
+	n := 0
+	for _, a := range k.sent {
+		if strings.EqualFold(a[0], "MEMORY") {
+			n++
+			if len(a) != 3 || !strings.EqualFold(a[1], "USAGE") {
+				t.Errorf("sent %q, want MEMORY USAGE key alone", a)
+			}
+		}
+	}
+	if n == 0 {
+		t.Error("no MEMORY USAGE sent: the details were not asked")
+	}
+}
+
+// A page with details holds at most DetailsMax keys, whatever --count
+// asks: the details of each key are three more commands on the server.
+func TestKeyPageDetailsAtMostDetailsMax(t *testing.T) {
+	k := newKeyspace(t, spaceOf(300))
+	c := redis.NewClient(&redis.Options{Addr: k.ln.Addr().String()})
+	defer c.Close()
+	p, err := KeyPage(context.Background(), c, "*", PageMax, "", true)
+	if err != nil || len(p.Items) == 0 || len(p.Items) > DetailsMax || p.Next == "" {
+		t.Errorf("a details page of %d keys, next %q, %v; want at most %d and a cursor", len(p.Items), p.Next, err, DetailsMax)
+	}
+	p, err = KeyPage(context.Background(), c, "*", PageMax, "", false)
+	if err != nil || len(p.Items) <= DetailsMax {
+		t.Errorf("a page without details: %d keys, %v; the cap is for details only", len(p.Items), err)
 	}
 }
