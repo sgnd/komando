@@ -514,3 +514,36 @@ func TestCacheRawValueReadsAskForAgents(t *testing.T) {
 		}
 	})
 }
+
+// A write whose reply holds the stored value (GETEX, SET ... GET, a pop)
+// asks a person for an AI agent, as a value read does, also on a conn that
+// is not protected; a write that answers only OK or a count does not.
+func TestCacheRawWritesThatReturnDataAskForAgents(t *testing.T) {
+	for _, c := range []struct {
+		cmd     []string
+		blocked bool
+	}{
+		{[]string{"GETEX", "s"}, true},
+		{[]string{"SET", "x", "v", "GET"}, true},
+		{[]string{"LPOP", "s"}, true},
+		{[]string{"SET", "x", "v"}, false},
+		{[]string{"EXPIRE", "s", "60"}, false},
+	} {
+		t.Run(strings.Join(c.cmd, " "), func(t *testing.T) {
+			s := redisKeysConn(t, map[string]redisVal{"s": {typ: "string", pttl: -1, str: "sess-made-up"}})
+			before := s.dataSent()
+			n := asAgent(t, true, true)
+			_, e := invRun(t, append([]string{"cache", "redis", "raw", "c", "--write", "--"}, c.cmd...)...)
+			sent := s.dataSent() - before
+			if c.blocked && (e == nil || e.Code != "POLICY_BLOCKED" || sent != 0) {
+				t.Errorf("want POLICY_BLOCKED and nothing sent: %v, %d sent", e, sent)
+			}
+			if !c.blocked && (e != nil && e.Code == "POLICY_BLOCKED" || sent == 0) {
+				t.Errorf("want it sent: %v, %d sent", e, sent)
+			}
+			if *n != 0 {
+				t.Errorf("%d windows without --allow-dangerous", *n)
+			}
+		})
+	}
+}

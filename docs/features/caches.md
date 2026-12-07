@@ -187,16 +187,28 @@ komando cache redis raw prod-redis --write -- EXPIRE session:42 3600
 komando cache redis raw prod-redis -- "GET feature:dark-mode"   # one quoted line, split like redis-cli
 ```
 
-For an AI agent a read that can return key names, values or other
-clients' data asks the same as `key read`: `--allow-dangerous` and your
-yes in the approval window, and `--yes` too on a protected conn. Only the
-reads of sizes and state stay free for it: `PING`, `ECHO`, `INFO`,
-`DBSIZE`, `TIME`, `LASTSAVE`, `ROLE`, `COMMAND`, `TYPE`, `TTL`, `PTTL`,
-`EXPIRETIME`, `PEXPIRETIME`, `EXISTS`, `STRLEN`, `HSTRLEN`, `LLEN`, `HLEN`,
-`SCARD`, `ZCARD`, `XLEN`, `MEMORY USAGE` and `STATS`, `OBJECT ENCODING` and
-`FREQ`, `LATENCY`, and `CLUSTER INFO`, `SLOTS` and `SHARDS`; for memcached
-`version` and `stats` (not `stats cachedump` or `stats detail dump`). For
-you, every read is a read.
+For an AI agent a command whose reply can hold key names, values or
+other clients' data asks the same as `key read`: `--allow-dangerous` and
+your yes in the approval window, and `--yes` too on a protected conn. That
+is every read of values, and every write that also returns the value
+(`GETEX`, `GETSET`, `SET ... GET`, the pops and moves, memcached `gat`).
+Free for it are only:
+
+- the reads of sizes and state: `PING`, `ECHO`, `INFO`, `DBSIZE`, `TIME`,
+  `LASTSAVE`, `ROLE`, `COMMAND`, `TYPE`, `TTL`, `PTTL`, `EXPIRETIME`,
+  `PEXPIRETIME`, `EXISTS`, `STRLEN`, `HSTRLEN`, `LLEN`, `HLEN`, `SCARD`,
+  `ZCARD`, `XLEN`, `MEMORY USAGE` and `STATS`, `OBJECT ENCODING` and
+  `FREQ`, `LATENCY`, and `CLUSTER INFO`, `SLOTS` and `SHARDS`; for
+  memcached `version` and `stats` (not `stats cachedump` or `stats detail
+  dump`). `EXISTS` and `TYPE` on a key name the agent guesses tell it
+  whether that key exists;
+- the writes that answer only OK, a count or an ID, with `--write`: `SET`
+  (without `GET`), `DEL`, the `EXPIRE` family, `PERSIST`, the pushes,
+  `HSET`, `SADD`, `ZADD` (without `INCR`), `XADD` and the like; for
+  memcached `set`, `add`, `replace`, `append`, `prepend`, `cas`, `delete`
+  and `touch`.
+
+For you, every read is a read.
 
 Commands that delete, wipe, block, run scripts or reconfigure the server
 (`DEL`, `FLUSHALL`, `KEYS`, `EVAL`, `CONFIG SET`, `SHUTDOWN`, ...) are

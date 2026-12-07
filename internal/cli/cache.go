@@ -201,10 +201,11 @@ func cacheRunCmd() *cobra.Command {
 					return err
 				}
 			}
-			// a read that returns key names, values or other clients' data
-			// asks a person for an AI agent, as key read does
+			// a command whose reply can hold key names, values or other
+			// clients' data asks a person for an AI agent, as key read does,
+			// also a write that returns the value (GETEX, SET ... GET, a pop)
 			var gate func(*store.Conn) error
-			if cachex.ValueReadFor(kind, command) {
+			if cachex.RepliesWithData(kind, command) {
 				gate = keyReadsGate(cl, "a raw "+strings.ToUpper(command[0]))
 			}
 			return withCachePreview(cl, cmd.Context(), "cache.run", args[0], v, rec,
