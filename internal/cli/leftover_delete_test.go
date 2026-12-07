@@ -26,7 +26,7 @@ func TestVpnAddLeftoverFileSaysWhoDeletesIt(t *testing.T) {
 		}
 		wg, ovpn := vpnSecretFiles(t)
 		for _, add := range []struct{ kind, name, file string }{{"wireguard", "office", wg("1")}, {"openvpn", "corp", ovpn("1")}} {
-			d, e := cliRun(t, "vpn", add.kind, "add", add.name, "--config", add.file)
+			d, e := cliRun(t, "vpn", add.kind, "add", add.name, "--config", add.file, "--check", "10.0.0.1:22")
 			if e != nil {
 				t.Fatalf("agent %v, %s: %s %s", c.agent, add.kind, e.Code, e.Message)
 			}
