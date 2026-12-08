@@ -7,6 +7,10 @@ its highlights; the sections below them give the details. Versions follow
 
 ## [Unreleased]
 
+### Fixed
+
+- **`--env` refuses a value written as a reference to another secret store.** Only `credential:NAME` is read in `--env` (`credential run`, `host ssh exec`, the `--env` of a server). A value written `env:VAR`, `file:PATH`, `vault:`, `aws-sm:`, `gcp-sm:`, `azure-kv:`, `op://`, `bw://` or `kdbx:` was accepted without an error and handed to the program or the server as that text. It now stops with `USAGE`, which names the key, the prefix and `credential:NAME` and does not repeat the value; a `file://` URL and a value that only holds a prefix stay plain. The docs said these references were read: the servers, secrets, cloud and databases pages now say what is read, and the table of stores and their logins moved to `docs/design/outside-secret-stores.md` for the providers that are meant to come under `credential`.
+
 ## [0.28.0] - 2026-12-08
 
 ### Highlights
