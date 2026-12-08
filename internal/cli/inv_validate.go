@@ -396,6 +396,39 @@ func checkEnv(m map[string]string) error {
 	return nil
 }
 
+// checkEnvGiven is checkEnv for values a command or an import gives: the
+// names, the old spelling, and no reference to another secret store.
+func checkEnvGiven(m map[string]string) error {
+	if err := checkEnv(m); err != nil {
+		return err
+	}
+	return outsideEnvRefs(m)
+}
+
+// outsideRefPrefixes are the spellings of a reference to another secret
+// store. No command reads one in --env: only credential:NAME is read there,
+// so a value written this way would reach the program or the server as that
+// text, with no error.
+var outsideRefPrefixes = []string{"env:", "file:", "op://", "bw://", "kdbx:", "vault:", "aws-sm:", "gcp-sm:", "azure-kv:"}
+
+// outsideEnvRefs stops on an environment value written as a reference to
+// another secret store. A file:// URL and a bare prefix are plain values. The
+// stop names the key and the prefix and never repeats the rest of the value.
+func outsideEnvRefs(env map[string]string) error {
+	for _, k := range slices.Sorted(maps.Keys(env)) {
+		v := env[k]
+		for _, p := range outsideRefPrefixes {
+			if !strings.HasPrefix(v, p) || len(v) == len(p) || strings.HasPrefix(v, "file://") {
+				continue
+			}
+			return out.Errf(out.ExitUsage, "USAGE",
+				"save the value with `komando credential password add NAME` (it asks for the value, hidden), then write --env "+k+"=credential:NAME",
+				"--env %s: a reference to another secret store (%s) is not read, so the program or server would get that text as the value; only credential:NAME is read", k, p)
+		}
+	}
+	return nil
+}
+
 // oldEnvRefs stops on an environment value in the spelling of format 2.
 func oldEnvRefs(env map[string]string) error {
 	for _, k := range slices.Sorted(maps.Keys(env)) {

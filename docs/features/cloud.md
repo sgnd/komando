@@ -60,8 +60,6 @@ komando storage s3 edit backups --option aws_profile=staging                    
   and ECR), not from the profile.
 - `aws_profile=default` uses the usual AWS chain: the `AWS_*` variables,
   the default profile, or the role of the machine komando runs on.
-- Secrets from AWS Secrets Manager (`aws-sm:NAME` in `--env`) use the
-  usual chain too (`AWS_PROFILE` picks the profile).
 
 See [Storage](storage.md#aws-logins-sso-roles-temporary-keys),
 [Queues](queues.md#add-an-sqs-region) and
