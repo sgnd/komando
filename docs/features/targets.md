@@ -43,10 +43,15 @@ komando list @prod           # only what @prod picks
 ```
 
 ```text
-NAME     KIND      WHERE                VIA      GROUPS  TAGS  PROTECTED
-web1     host      ubuntu@203.0.113.10  -        prod    web   yes
-prod-db  postgres  10.0.0.9:5432        bastion  prod    -     yes
+NAME     KIND      WHERE                VIA      GROUPS  TAGS  LABELS     PROTECTED
+web1     host      ubuntu@203.0.113.10  -        prod    web   team=shop  yes
+prod-db  postgres  10.0.0.9:5432        bastion  prod    -     -          yes
 ```
+
+In JSON (`-o json`) each row also carries its `tags`, its `labels`, when it
+was added (`created_at`, RFC 3339 in UTC; left out when the store has no
+time for an entry) and, for a server, its `transport` (`ssh` or `winrm`), so
+an app can filter and sort the list without a `show` per entry.
 
 ```bash
 komando list                 # everything: servers, conns and VPNs

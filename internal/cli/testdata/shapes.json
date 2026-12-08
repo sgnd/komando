@@ -592,6 +592,7 @@
       "count": "number",
       "targets": [
         {
+          "created_at": "string",
           "groups": [
             "string"
           ],
@@ -602,6 +603,7 @@
           "tags": [
             "string"
           ],
+          "transport": "string",
           "where": "string"
         }
       ]
@@ -723,6 +725,7 @@
       "count": "number",
       "targets": [
         {
+          "created_at": "string",
           "groups": [
             "string"
           ],
@@ -733,6 +736,7 @@
           "tags": [
             "string"
           ],
+          "transport": "string",
           "where": "string"
         }
       ]

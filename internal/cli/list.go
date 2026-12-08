@@ -3,6 +3,7 @@ package cli
 import (
 	"context"
 	"fmt"
+	"maps"
 	"net"
 	"slices"
 	"sort"
@@ -25,14 +26,17 @@ import (
 // one command shows or checks everything in a group (`komando test @prod`).
 
 type targetRow struct {
-	Name      string   `json:"name"`
-	Kind      string   `json:"kind"` // host, or the conn kind
-	Where     string   `json:"where"`
-	Via       string   `json:"via,omitempty"` // the --via path (bastions)
-	Groups    []string `json:"groups,omitempty"`
-	Tags      []string `json:"tags,omitempty"`
-	Protected bool     `json:"protected"`
-	Login     string   `json:"login,omitempty"` // a server's: ask, key, password or agent; a conn's: ask, password or none
+	Name      string            `json:"name"`
+	Kind      string            `json:"kind"` // host, or the conn kind
+	Where     string            `json:"where"`
+	Via       string            `json:"via,omitempty"` // the --via path (bastions)
+	Groups    []string          `json:"groups,omitempty"`
+	Tags      []string          `json:"tags,omitempty"`
+	Labels    map[string]string `json:"labels,omitempty"`
+	Transport string            `json:"transport,omitempty"`  // a server's: ssh or winrm
+	CreatedAt string            `json:"created_at,omitempty"` // when it was added, RFC 3339 UTC; none when the store has no time for it
+	Protected bool              `json:"protected"`
+	Login     string            `json:"login,omitempty"` // a server's: ask, key, password or agent; a conn's: ask, password or none
 }
 
 type targetList struct {
@@ -66,14 +70,40 @@ func (l targetList) Text() string {
 	}
 	var sb strings.Builder
 	tw := tabwriter.NewWriter(&sb, 0, 2, 2, ' ', 0)
-	fmt.Fprintln(tw, "NAME\tKIND\tWHERE\tVIA\tGROUPS\tTAGS\tPROTECTED")
+	fmt.Fprintln(tw, "NAME\tKIND\tWHERE\tVIA\tGROUPS\tTAGS\tLABELS\tPROTECTED")
 	for _, r := range l.Targets {
 		prot := term.YesCell(r.Protected)
-		fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%s\t%s\t%s\n", r.Name, r.Kind, r.Where, dash(r.Via),
-			dash(strings.Join(r.Groups, ",")), dash(strings.Join(r.Tags, ",")), prot)
+		fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n", r.Name, r.Kind, r.Where, dash(r.Via),
+			dash(strings.Join(r.Groups, ",")), dash(strings.Join(r.Tags, ",")), dash(labelsCell(r.Labels)), prot)
 	}
 	tw.Flush()
 	return sb.String()
+}
+
+// labelsCell is labels as KEY=VALUE pairs in key order, comma-separated.
+func labelsCell(labels map[string]string) string {
+	pairs := make([]string, 0, len(labels))
+	for _, k := range slices.Sorted(maps.Keys(labels)) {
+		pairs = append(pairs, k+"="+labels[k])
+	}
+	return strings.Join(pairs, ",")
+}
+
+// addedAt is when an entry was added, RFC 3339 in UTC, or "" when the
+// store keeps no time for it: no time is made up for an old entry.
+func addedAt(t time.Time) string {
+	if t.IsZero() {
+		return ""
+	}
+	return t.UTC().Format(time.RFC3339)
+}
+
+// hostTransport is how komando reaches server h: winrm or ssh.
+func hostTransport(h *store.Host) string {
+	if h.WinRM() {
+		return store.TransportWinRM
+	}
+	return "ssh"
 }
 
 // only narrows list and test to one type: "host", "conn", or "" for both.
@@ -144,7 +174,7 @@ func listCmdKind(only, kind string) *cobra.Command {
 			for _, h := range sel.Hosts {
 				l.Targets = append(l.Targets, targetRow{Name: h.Name, Kind: "host",
 					Where: net.JoinHostPort(h.Address, strconv.Itoa(h.EffectivePort())), Via: h.Via,
-					Groups: h.Groups, Tags: h.Tags, Protected: h.Protected, Login: h.LoginMode()})
+					Groups: h.Groups, Tags: h.Tags, Labels: h.Labels, Transport: hostTransport(h), CreatedAt: addedAt(h.CreatedAt), Protected: h.Protected, Login: h.LoginMode()})
 			}
 			for _, c := range sel.Conns {
 				where := c.URL
@@ -152,11 +182,11 @@ func listCmdKind(only, kind string) *cobra.Command {
 					where = t.Where()
 				}
 				l.Targets = append(l.Targets, targetRow{Name: c.Name, Kind: c.Kind, Where: where, Via: c.Via,
-					Groups: c.Groups, Tags: c.Tags, Protected: c.Protected, Login: c.LoginMode()})
+					Groups: c.Groups, Tags: c.Tags, Labels: c.Labels, CreatedAt: addedAt(c.CreatedAt), Protected: c.Protected, Login: c.LoginMode()})
 			}
 			for _, v := range sel.Vpns {
 				l.Targets = append(l.Targets, targetRow{Name: v.Name, Kind: "vpn:" + v.Kind, Where: vpnWhere(v),
-					Groups: v.Groups, Tags: v.Tags})
+					Groups: v.Groups, Tags: v.Tags, Labels: v.Labels, CreatedAt: addedAt(v.CreatedAt)})
 			}
 			// one list by name, not servers first: the KIND column tells
 			// servers, conns and VPNs apart
