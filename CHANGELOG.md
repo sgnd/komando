@@ -9,7 +9,7 @@ its highlights; the sections below them give the details. Versions follow
 
 ### Added
 
-- **`komando list` rows carry labels, and a server's row says how komando reaches it.** Every row has the entry's `labels` (with its `tags`, as `host show` and `conn show` have them), and a server's row `transport` (`ssh` or `winrm`), so an app filters the list without a `show` per entry. The text table gains a `LABELS` column.
+- **`komando list` rows carry labels, and a server's row says how komando reaches it.** Every row has the entry's `labels` (with its `tags`, as `host show` and `conn show` have them), a server's row `transport` (`ssh` or `winrm`), and every row `created_at` (RFC 3339, UTC; left out when the store has no time for an entry), so an app filters and sorts the list without a `show` per entry. The text table gains a `LABELS` column.
 - **`komando doctor --remove-old-copies` removes the old copies of the store komando left beside it.** The backups of the move to format 3 (`store-v0-17-backup-*.db`) and the copies a repair makes first (`store.db.before-*`) hold every secret as it was then, and komando never removes them on its own. The flag shows each with its kind, size and age and removes them after a person's yes at a terminal; `--dry-run` shows them only, and an AI agent or a script is refused. While the store does not open, or `store.db` is missing, nothing is removed (`STORE_REPAIR_REQUIRED`): an old copy may then be the only way back. `komando doctor` names each old copy with its age, this command and the line that removes that one file, its full path quoted; an AI agent is told to ask the person.
 
 ### Changed

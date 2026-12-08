@@ -592,6 +592,7 @@
       "count": "number",
       "targets": [
         {
+          "created_at": "string",
           "groups": [
             "string"
           ],
@@ -724,6 +725,7 @@
       "count": "number",
       "targets": [
         {
+          "created_at": "string",
           "groups": [
             "string"
           ],

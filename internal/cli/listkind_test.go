@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/sgnd/komando/internal/out"
 	"github.com/sgnd/komando/internal/store"
@@ -106,6 +107,11 @@ func TestListRowsCarryTagsLabelsAndTransport(t *testing.T) {
 		r := rows[name]
 		if got := fmt.Sprintf("tags:%v labels:%v transport:%v", r["tags"], r["labels"], r["transport"]); got != want {
 			t.Errorf("%s: %s, want %s", name, got, want)
+		}
+		// when it was added, for a "newest first" sort: RFC 3339 in UTC
+		at, _ := r["created_at"].(string)
+		if ts, err := time.Parse(time.RFC3339, at); err != nil || !strings.HasSuffix(at, "Z") || time.Since(ts) > time.Hour {
+			t.Errorf("%s: created_at %q", name, at)
 		}
 	}
 }
