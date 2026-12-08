@@ -23,11 +23,15 @@ concurrency:
 # splits it with this one pattern: part 1 runs the tests it matches (-run),
 # part 2 skips exactly those (-skip), so every test, example and fuzz seed
 # runs once. The unit-cli job (Linux) and the Windows job both read it.
+# The Linux job takes one more test out of part 1 into a part of its own:
+# the dry-run walk (CLI_WALK_TEST) runs every command of every kind about
+# 2200 times and takes 450 to 550 s alone, as long as the rest of part 1.
 env:
   CLI_FIRST_PART: '^Test[A-Q]'
+  CLI_WALK_TEST: '^TestAgentDryRunReachesNoTargetPastAPerson$'
 
 jobs:
-  # internal/cli on Linux, in two parts that run side by side, each with its
+  # internal/cli on Linux, in three parts that run side by side, each with its
   # own job limit and its own Go timeout: alone with the rest of the unit
   # tests it took 629 to 984 s of one 25-minute job, and on a slow runner
   # the job was cancelled at its limit with no test named (C1168). Each part
@@ -36,17 +40,13 @@ jobs:
   # -timeout 15m is Go's own, from the start of the tests: a hang ends in a
   # stack dump 15 minutes in, well before the 25-minute job limit.
   unit-cli:
-    name: Unit tests, internal/cli, part ${{ matrix.part }} of 2
+    name: Unit tests, internal/cli, part ${{ matrix.part }} of 3
     runs-on: ubuntu-latest
     timeout-minutes: 25
     strategy:
       fail-fast: false # one red part hides no other
       matrix:
-        include:
-          - part: 1
-            select: -run
-          - part: 2
-            select: -skip
+        part: [1, 2, 3]
     # the generated PowerShell scripts are parsed with pwsh, which the
     # runner ships: a missing pwsh fails the tests instead of skipping them
     env:
@@ -61,9 +61,15 @@ jobs:
           go-version-file: go.mod
       - name: Unit tests of this part, with a cover profile
         env:
-          SELECT: ${{ matrix.select }}
+          PART: ${{ matrix.part }}
           PROFILE: cover-cli-${{ matrix.part }}.out
-        run: go test -count=1 -timeout 15m -covermode=set -coverprofile="$PROFILE" "$SELECT" "$CLI_FIRST_PART" ./internal/cli
+        run: |
+          case "$PART" in
+            1) select=(-run "$CLI_FIRST_PART" -skip "$CLI_WALK_TEST") ;;
+            2) select=(-skip "$CLI_FIRST_PART") ;;
+            3) select=(-run "$CLI_WALK_TEST") ;;
+          esac
+          go test -count=1 -timeout 15m -covermode=set -coverprofile="$PROFILE" "${select[@]}" ./internal/cli
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: cover-cli-${{ matrix.part }}
@@ -108,7 +114,7 @@ jobs:
       # which only a build with the migratehook tag has (Audit E1 M3)
       - run: go test -timeout 20m -tags migratehook -run '^(TestMigrate3CrashAtEachStep|TestMigrate3KilledBeforeCommit)$' ./internal/store/
       - run: make cover-rest # unit tests of every package but internal/cli + their coverage floors
-      # internal/cli's coverage floor, from the cover profiles of the two
+      # internal/cli's coverage floor, from the cover profiles of the three
       # parts of the unit-cli job (test/coverage.sh merges them)
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         if: ${{ needs.unit-cli.result == 'success' }}
@@ -117,7 +123,7 @@ jobs:
           merge-multiple: true
           path: cover-cli
       - if: ${{ needs.unit-cli.result == 'success' }}
-        run: make cover-cli PROFILES="cover-cli/cover-cli-1.out cover-cli/cover-cli-2.out"
+        run: make cover-cli PROFILES="cover-cli/cover-cli-1.out cover-cli/cover-cli-2.out cover-cli/cover-cli-3.out"
       - run: make test-sync # the sync library in sync/: its own go.mod, so make cover skips it
       - run: make build
       # the store moves to format 3 only from `komando doctor` answered y: the
