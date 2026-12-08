@@ -110,14 +110,14 @@
 "cache memcached raw --refresh"	netread	cache.memcached.raw	runs
 "cache memcached raw --refresh"	read	cache.memcached.raw	runs
 "cache memcached raw --refresh"	shell	cache.memcached.raw	runs
-"cache memcached raw --write"	full	cache.memcached.raw	runs
+"cache memcached raw --write"	full	cache.memcached.raw	SSH_GATE_REFUSED|komando cache memcached raw is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
 "cache memcached raw --write"	netread	cache.memcached.raw	SSH_GATE_READ_ONLY|komando cache memcached raw is refused for a read-only key: with --write it can change something
 "cache memcached raw --write"	read	cache.memcached.raw	SSH_GATE_READ_ONLY|komando cache memcached raw is refused for a read-only key: with --write it can change something
-"cache memcached raw --write"	shell	cache.memcached.raw	runs
-"cache memcached raw"	full	cache.memcached.raw	runs
-"cache memcached raw"	netread	cache.memcached.raw	runs
-"cache memcached raw"	read	cache.memcached.raw	runs
-"cache memcached raw"	shell	cache.memcached.raw	runs
+"cache memcached raw --write"	shell	cache.memcached.raw	SSH_GATE_REFUSED|komando cache memcached raw is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
+"cache memcached raw"	full	cache.memcached.raw	SSH_GATE_REFUSED|komando cache memcached raw is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
+"cache memcached raw"	netread	cache.memcached.raw	SSH_GATE_REFUSED|komando cache memcached raw is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
+"cache memcached raw"	read	cache.memcached.raw	SSH_GATE_REFUSED|komando cache memcached raw is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
+"cache memcached raw"	shell	cache.memcached.raw	SSH_GATE_REFUSED|komando cache memcached raw is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
 "cache memcached remove --help"	full	cache.memcached.remove	runs
 "cache memcached remove --help"	netread	cache.memcached.remove	runs
 "cache memcached remove --help"	read	cache.memcached.remove	runs
@@ -182,18 +182,18 @@
 "cache redis key list --help"	netread	cache.redis.key.list	runs
 "cache redis key list --help"	read	cache.redis.key.list	runs
 "cache redis key list --help"	shell	cache.redis.key.list	runs
-"cache redis key list"	full	cache.redis.key.list	runs
-"cache redis key list"	netread	cache.redis.key.list	runs
-"cache redis key list"	read	cache.redis.key.list	runs
-"cache redis key list"	shell	cache.redis.key.list	runs
+"cache redis key list"	full	cache.redis.key.list	SSH_GATE_REFUSED|komando cache redis key list is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
+"cache redis key list"	netread	cache.redis.key.list	SSH_GATE_REFUSED|komando cache redis key list is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
+"cache redis key list"	read	cache.redis.key.list	SSH_GATE_REFUSED|komando cache redis key list is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
+"cache redis key list"	shell	cache.redis.key.list	SSH_GATE_REFUSED|komando cache redis key list is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
 "cache redis key read --help"	full	cache.redis.key.read	runs
 "cache redis key read --help"	netread	cache.redis.key.read	runs
 "cache redis key read --help"	read	cache.redis.key.read	runs
 "cache redis key read --help"	shell	cache.redis.key.read	runs
-"cache redis key read"	full	cache.redis.key.read	runs
-"cache redis key read"	netread	cache.redis.key.read	runs
-"cache redis key read"	read	cache.redis.key.read	runs
-"cache redis key read"	shell	cache.redis.key.read	runs
+"cache redis key read"	full	cache.redis.key.read	SSH_GATE_REFUSED|komando cache redis key read is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
+"cache redis key read"	netread	cache.redis.key.read	SSH_GATE_REFUSED|komando cache redis key read is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
+"cache redis key read"	read	cache.redis.key.read	SSH_GATE_REFUSED|komando cache redis key read is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
+"cache redis key read"	shell	cache.redis.key.read	SSH_GATE_REFUSED|komando cache redis key read is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
 "cache redis key"	full	cache.redis.key	runs
 "cache redis key"	netread	cache.redis.key	runs
 "cache redis key"	read	cache.redis.key	runs
@@ -222,14 +222,14 @@
 "cache redis raw --refresh"	netread	cache.redis.raw	runs
 "cache redis raw --refresh"	read	cache.redis.raw	runs
 "cache redis raw --refresh"	shell	cache.redis.raw	runs
-"cache redis raw --write"	full	cache.redis.raw	runs
+"cache redis raw --write"	full	cache.redis.raw	SSH_GATE_REFUSED|komando cache redis raw is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
 "cache redis raw --write"	netread	cache.redis.raw	SSH_GATE_READ_ONLY|komando cache redis raw is refused for a read-only key: with --write it can change something
 "cache redis raw --write"	read	cache.redis.raw	SSH_GATE_READ_ONLY|komando cache redis raw is refused for a read-only key: with --write it can change something
-"cache redis raw --write"	shell	cache.redis.raw	runs
-"cache redis raw"	full	cache.redis.raw	runs
-"cache redis raw"	netread	cache.redis.raw	runs
-"cache redis raw"	read	cache.redis.raw	runs
-"cache redis raw"	shell	cache.redis.raw	runs
+"cache redis raw --write"	shell	cache.redis.raw	SSH_GATE_REFUSED|komando cache redis raw is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
+"cache redis raw"	full	cache.redis.raw	SSH_GATE_REFUSED|komando cache redis raw is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
+"cache redis raw"	netread	cache.redis.raw	SSH_GATE_REFUSED|komando cache redis raw is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
+"cache redis raw"	read	cache.redis.raw	SSH_GATE_REFUSED|komando cache redis raw is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
+"cache redis raw"	shell	cache.redis.raw	SSH_GATE_REFUSED|komando cache redis raw is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
 "cache redis remove --help"	full	cache.redis.remove	runs
 "cache redis remove --help"	netread	cache.redis.remove	runs
 "cache redis remove --help"	read	cache.redis.remove	runs
@@ -302,10 +302,10 @@
 "cluster kubernetes exec --help"	netread	cluster.kubernetes.exec	runs
 "cluster kubernetes exec --help"	read	cluster.kubernetes.exec	runs
 "cluster kubernetes exec --help"	shell	cluster.kubernetes.exec	runs
-"cluster kubernetes exec --read-only"	full	cluster.kubernetes.exec	runs
-"cluster kubernetes exec --read-only"	netread	cluster.kubernetes.exec	runs
-"cluster kubernetes exec --read-only"	read	cluster.kubernetes.exec	SSH_GATE_NETWORK_REQUIRED|komando cluster kubernetes exec is refused for a read key without network: it runs a program of your choosing in a pod, which can connect anywhere
-"cluster kubernetes exec --read-only"	shell	cluster.kubernetes.exec	runs
+"cluster kubernetes exec --read-only"	full	cluster.kubernetes.exec	SSH_GATE_REFUSED|komando cluster kubernetes exec is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
+"cluster kubernetes exec --read-only"	netread	cluster.kubernetes.exec	SSH_GATE_REFUSED|komando cluster kubernetes exec is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
+"cluster kubernetes exec --read-only"	read	cluster.kubernetes.exec	SSH_GATE_REFUSED|komando cluster kubernetes exec is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
+"cluster kubernetes exec --read-only"	shell	cluster.kubernetes.exec	SSH_GATE_REFUSED|komando cluster kubernetes exec is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
 "cluster kubernetes exec --refresh"	full	cluster.kubernetes.exec	runs
 "cluster kubernetes exec --refresh"	netread	cluster.kubernetes.exec	runs
 "cluster kubernetes exec --refresh"	read	cluster.kubernetes.exec	runs
@@ -314,10 +314,10 @@
 "cluster kubernetes exec --write"	netread	cluster.kubernetes.exec	runs
 "cluster kubernetes exec --write"	read	cluster.kubernetes.exec	runs
 "cluster kubernetes exec --write"	shell	cluster.kubernetes.exec	runs
-"cluster kubernetes exec"	full	cluster.kubernetes.exec	runs
+"cluster kubernetes exec"	full	cluster.kubernetes.exec	SSH_GATE_REFUSED|komando cluster kubernetes exec is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
 "cluster kubernetes exec"	netread	cluster.kubernetes.exec	SSH_GATE_READ_ONLY|komando cluster kubernetes exec is refused for a read-only key: without --read-only it can change something
 "cluster kubernetes exec"	read	cluster.kubernetes.exec	SSH_GATE_READ_ONLY|komando cluster kubernetes exec is refused for a read-only key: without --read-only it can change something
-"cluster kubernetes exec"	shell	cluster.kubernetes.exec	runs
+"cluster kubernetes exec"	shell	cluster.kubernetes.exec	SSH_GATE_REFUSED|komando cluster kubernetes exec is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
 "cluster kubernetes list --help"	full	cluster.kubernetes.list	runs
 "cluster kubernetes list --help"	netread	cluster.kubernetes.list	runs
 "cluster kubernetes list --help"	read	cluster.kubernetes.list	runs
@@ -342,14 +342,14 @@
 "cluster kubernetes raw --refresh"	netread	cluster.kubernetes.raw	runs
 "cluster kubernetes raw --refresh"	read	cluster.kubernetes.raw	runs
 "cluster kubernetes raw --refresh"	shell	cluster.kubernetes.raw	runs
-"cluster kubernetes raw --write"	full	cluster.kubernetes.raw	runs
+"cluster kubernetes raw --write"	full	cluster.kubernetes.raw	SSH_GATE_REFUSED|komando cluster kubernetes raw is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
 "cluster kubernetes raw --write"	netread	cluster.kubernetes.raw	SSH_GATE_READ_ONLY|komando cluster kubernetes raw is refused for a read-only key: with --write it can change something
 "cluster kubernetes raw --write"	read	cluster.kubernetes.raw	SSH_GATE_READ_ONLY|komando cluster kubernetes raw is refused for a read-only key: with --write it can change something
-"cluster kubernetes raw --write"	shell	cluster.kubernetes.raw	runs
-"cluster kubernetes raw"	full	cluster.kubernetes.raw	runs
-"cluster kubernetes raw"	netread	cluster.kubernetes.raw	runs
-"cluster kubernetes raw"	read	cluster.kubernetes.raw	runs
-"cluster kubernetes raw"	shell	cluster.kubernetes.raw	runs
+"cluster kubernetes raw --write"	shell	cluster.kubernetes.raw	SSH_GATE_REFUSED|komando cluster kubernetes raw is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
+"cluster kubernetes raw"	full	cluster.kubernetes.raw	SSH_GATE_REFUSED|komando cluster kubernetes raw is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
+"cluster kubernetes raw"	netread	cluster.kubernetes.raw	SSH_GATE_REFUSED|komando cluster kubernetes raw is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
+"cluster kubernetes raw"	read	cluster.kubernetes.raw	SSH_GATE_REFUSED|komando cluster kubernetes raw is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
+"cluster kubernetes raw"	shell	cluster.kubernetes.raw	SSH_GATE_REFUSED|komando cluster kubernetes raw is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
 "cluster kubernetes remove --help"	full	cluster.kubernetes.remove	runs
 "cluster kubernetes remove --help"	netread	cluster.kubernetes.remove	runs
 "cluster kubernetes remove --help"	read	cluster.kubernetes.remove	runs
@@ -398,10 +398,10 @@
 "cluster kubernetes tunnel start --help"	netread	cluster.kubernetes.tunnel.start	runs
 "cluster kubernetes tunnel start --help"	read	cluster.kubernetes.tunnel.start	runs
 "cluster kubernetes tunnel start --help"	shell	cluster.kubernetes.tunnel.start	runs
-"cluster kubernetes tunnel start"	full	cluster.kubernetes.tunnel.start	runs
+"cluster kubernetes tunnel start"	full	cluster.kubernetes.tunnel.start	SSH_GATE_REFUSED|komando cluster kubernetes tunnel start is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
 "cluster kubernetes tunnel start"	netread	cluster.kubernetes.tunnel.start	SSH_GATE_READ_ONLY|komando cluster kubernetes tunnel start is refused for a read-only key: it opens a port on the komando computer
 "cluster kubernetes tunnel start"	read	cluster.kubernetes.tunnel.start	SSH_GATE_READ_ONLY|komando cluster kubernetes tunnel start is refused for a read-only key: it opens a port on the komando computer
-"cluster kubernetes tunnel start"	shell	cluster.kubernetes.tunnel.start	runs
+"cluster kubernetes tunnel start"	shell	cluster.kubernetes.tunnel.start	SSH_GATE_REFUSED|komando cluster kubernetes tunnel start is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
 "cluster kubernetes tunnel"	full	cluster.kubernetes.tunnel	runs
 "cluster kubernetes tunnel"	netread	cluster.kubernetes.tunnel	runs
 "cluster kubernetes tunnel"	read	cluster.kubernetes.tunnel	runs
@@ -430,14 +430,14 @@
 "cluster swarm raw --refresh"	netread	cluster.swarm.raw	runs
 "cluster swarm raw --refresh"	read	cluster.swarm.raw	runs
 "cluster swarm raw --refresh"	shell	cluster.swarm.raw	runs
-"cluster swarm raw --write"	full	cluster.swarm.raw	runs
+"cluster swarm raw --write"	full	cluster.swarm.raw	SSH_GATE_REFUSED|komando cluster swarm raw is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
 "cluster swarm raw --write"	netread	cluster.swarm.raw	SSH_GATE_READ_ONLY|komando cluster swarm raw is refused for a read-only key: with --write it can change something
 "cluster swarm raw --write"	read	cluster.swarm.raw	SSH_GATE_READ_ONLY|komando cluster swarm raw is refused for a read-only key: with --write it can change something
-"cluster swarm raw --write"	shell	cluster.swarm.raw	runs
-"cluster swarm raw"	full	cluster.swarm.raw	runs
-"cluster swarm raw"	netread	cluster.swarm.raw	runs
-"cluster swarm raw"	read	cluster.swarm.raw	runs
-"cluster swarm raw"	shell	cluster.swarm.raw	runs
+"cluster swarm raw --write"	shell	cluster.swarm.raw	SSH_GATE_REFUSED|komando cluster swarm raw is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
+"cluster swarm raw"	full	cluster.swarm.raw	SSH_GATE_REFUSED|komando cluster swarm raw is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
+"cluster swarm raw"	netread	cluster.swarm.raw	SSH_GATE_REFUSED|komando cluster swarm raw is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
+"cluster swarm raw"	read	cluster.swarm.raw	SSH_GATE_REFUSED|komando cluster swarm raw is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
+"cluster swarm raw"	shell	cluster.swarm.raw	SSH_GATE_REFUSED|komando cluster swarm raw is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
 "cluster swarm"	full	cluster.swarm	runs
 "cluster swarm"	netread	cluster.swarm	runs
 "cluster swarm"	read	cluster.swarm	runs
@@ -850,14 +850,14 @@
 "database bigquery query --refresh"	netread	database.bigquery.query	runs
 "database bigquery query --refresh"	read	database.bigquery.query	runs
 "database bigquery query --refresh"	shell	database.bigquery.query	runs
-"database bigquery query --write"	full	database.bigquery.query	runs
+"database bigquery query --write"	full	database.bigquery.query	SSH_GATE_REFUSED|komando database bigquery query is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
 "database bigquery query --write"	netread	database.bigquery.query	SSH_GATE_READ_ONLY|komando database bigquery query is refused for a read-only key: with --write it can change something
 "database bigquery query --write"	read	database.bigquery.query	SSH_GATE_READ_ONLY|komando database bigquery query is refused for a read-only key: with --write it can change something
-"database bigquery query --write"	shell	database.bigquery.query	runs
-"database bigquery query"	full	database.bigquery.query	runs
-"database bigquery query"	netread	database.bigquery.query	runs
-"database bigquery query"	read	database.bigquery.query	runs
-"database bigquery query"	shell	database.bigquery.query	runs
+"database bigquery query --write"	shell	database.bigquery.query	SSH_GATE_REFUSED|komando database bigquery query is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
+"database bigquery query"	full	database.bigquery.query	SSH_GATE_REFUSED|komando database bigquery query is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
+"database bigquery query"	netread	database.bigquery.query	SSH_GATE_REFUSED|komando database bigquery query is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
+"database bigquery query"	read	database.bigquery.query	SSH_GATE_REFUSED|komando database bigquery query is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
+"database bigquery query"	shell	database.bigquery.query	SSH_GATE_REFUSED|komando database bigquery query is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
 "database bigquery remove --help"	full	database.bigquery.remove	runs
 "database bigquery remove --help"	netread	database.bigquery.remove	runs
 "database bigquery remove --help"	read	database.bigquery.remove	runs
@@ -946,14 +946,14 @@
 "database clickhouse query --refresh"	netread	database.clickhouse.query	runs
 "database clickhouse query --refresh"	read	database.clickhouse.query	runs
 "database clickhouse query --refresh"	shell	database.clickhouse.query	runs
-"database clickhouse query --write"	full	database.clickhouse.query	runs
+"database clickhouse query --write"	full	database.clickhouse.query	SSH_GATE_REFUSED|komando database clickhouse query is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
 "database clickhouse query --write"	netread	database.clickhouse.query	SSH_GATE_READ_ONLY|komando database clickhouse query is refused for a read-only key: with --write it can change something
 "database clickhouse query --write"	read	database.clickhouse.query	SSH_GATE_READ_ONLY|komando database clickhouse query is refused for a read-only key: with --write it can change something
-"database clickhouse query --write"	shell	database.clickhouse.query	runs
-"database clickhouse query"	full	database.clickhouse.query	runs
-"database clickhouse query"	netread	database.clickhouse.query	runs
-"database clickhouse query"	read	database.clickhouse.query	runs
-"database clickhouse query"	shell	database.clickhouse.query	runs
+"database clickhouse query --write"	shell	database.clickhouse.query	SSH_GATE_REFUSED|komando database clickhouse query is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
+"database clickhouse query"	full	database.clickhouse.query	SSH_GATE_REFUSED|komando database clickhouse query is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
+"database clickhouse query"	netread	database.clickhouse.query	SSH_GATE_REFUSED|komando database clickhouse query is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
+"database clickhouse query"	read	database.clickhouse.query	SSH_GATE_REFUSED|komando database clickhouse query is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
+"database clickhouse query"	shell	database.clickhouse.query	SSH_GATE_REFUSED|komando database clickhouse query is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
 "database clickhouse remove --help"	full	database.clickhouse.remove	runs
 "database clickhouse remove --help"	netread	database.clickhouse.remove	runs
 "database clickhouse remove --help"	read	database.clickhouse.remove	runs
@@ -1002,18 +1002,18 @@
 "database clickhouse user add --help"	netread	database.clickhouse.user.add	runs
 "database clickhouse user add --help"	read	database.clickhouse.user.add	runs
 "database clickhouse user add --help"	shell	database.clickhouse.user.add	runs
-"database clickhouse user add"	full	database.clickhouse.user.add	runs
+"database clickhouse user add"	full	database.clickhouse.user.add	SSH_GATE_REFUSED|komando database clickhouse user add is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
 "database clickhouse user add"	netread	database.clickhouse.user.add	SSH_GATE_READ_ONLY|komando database clickhouse user add is refused for a read-only key: it changes something
 "database clickhouse user add"	read	database.clickhouse.user.add	SSH_GATE_READ_ONLY|komando database clickhouse user add is refused for a read-only key: it changes something
-"database clickhouse user add"	shell	database.clickhouse.user.add	runs
+"database clickhouse user add"	shell	database.clickhouse.user.add	SSH_GATE_REFUSED|komando database clickhouse user add is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
 "database clickhouse user edit --help"	full	database.clickhouse.user.edit	runs
 "database clickhouse user edit --help"	netread	database.clickhouse.user.edit	runs
 "database clickhouse user edit --help"	read	database.clickhouse.user.edit	runs
 "database clickhouse user edit --help"	shell	database.clickhouse.user.edit	runs
-"database clickhouse user edit"	full	database.clickhouse.user.edit	runs
+"database clickhouse user edit"	full	database.clickhouse.user.edit	SSH_GATE_REFUSED|komando database clickhouse user edit is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
 "database clickhouse user edit"	netread	database.clickhouse.user.edit	SSH_GATE_READ_ONLY|komando database clickhouse user edit is refused for a read-only key: it changes something
 "database clickhouse user edit"	read	database.clickhouse.user.edit	SSH_GATE_READ_ONLY|komando database clickhouse user edit is refused for a read-only key: it changes something
-"database clickhouse user edit"	shell	database.clickhouse.user.edit	runs
+"database clickhouse user edit"	shell	database.clickhouse.user.edit	SSH_GATE_REFUSED|komando database clickhouse user edit is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
 "database clickhouse user"	full	database.clickhouse.user	runs
 "database clickhouse user"	netread	database.clickhouse.user	runs
 "database clickhouse user"	read	database.clickhouse.user	runs
@@ -1066,14 +1066,14 @@
 "database mongodb query --refresh"	netread	database.mongodb.query	runs
 "database mongodb query --refresh"	read	database.mongodb.query	runs
 "database mongodb query --refresh"	shell	database.mongodb.query	runs
-"database mongodb query --write"	full	database.mongodb.query	runs
+"database mongodb query --write"	full	database.mongodb.query	SSH_GATE_REFUSED|komando database mongodb query is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
 "database mongodb query --write"	netread	database.mongodb.query	SSH_GATE_READ_ONLY|komando database mongodb query is refused for a read-only key: with --write it can change something
 "database mongodb query --write"	read	database.mongodb.query	SSH_GATE_READ_ONLY|komando database mongodb query is refused for a read-only key: with --write it can change something
-"database mongodb query --write"	shell	database.mongodb.query	runs
-"database mongodb query"	full	database.mongodb.query	runs
-"database mongodb query"	netread	database.mongodb.query	runs
-"database mongodb query"	read	database.mongodb.query	runs
-"database mongodb query"	shell	database.mongodb.query	runs
+"database mongodb query --write"	shell	database.mongodb.query	SSH_GATE_REFUSED|komando database mongodb query is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
+"database mongodb query"	full	database.mongodb.query	SSH_GATE_REFUSED|komando database mongodb query is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
+"database mongodb query"	netread	database.mongodb.query	SSH_GATE_REFUSED|komando database mongodb query is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
+"database mongodb query"	read	database.mongodb.query	SSH_GATE_REFUSED|komando database mongodb query is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
+"database mongodb query"	shell	database.mongodb.query	SSH_GATE_REFUSED|komando database mongodb query is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
 "database mongodb remove --help"	full	database.mongodb.remove	runs
 "database mongodb remove --help"	netread	database.mongodb.remove	runs
 "database mongodb remove --help"	read	database.mongodb.remove	runs
@@ -1166,14 +1166,14 @@
 "database mysql query --refresh"	netread	database.mysql.query	runs
 "database mysql query --refresh"	read	database.mysql.query	runs
 "database mysql query --refresh"	shell	database.mysql.query	runs
-"database mysql query --write"	full	database.mysql.query	runs
+"database mysql query --write"	full	database.mysql.query	SSH_GATE_REFUSED|komando database mysql query is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
 "database mysql query --write"	netread	database.mysql.query	SSH_GATE_READ_ONLY|komando database mysql query is refused for a read-only key: with --write it can change something
 "database mysql query --write"	read	database.mysql.query	SSH_GATE_READ_ONLY|komando database mysql query is refused for a read-only key: with --write it can change something
-"database mysql query --write"	shell	database.mysql.query	runs
-"database mysql query"	full	database.mysql.query	runs
-"database mysql query"	netread	database.mysql.query	runs
-"database mysql query"	read	database.mysql.query	runs
-"database mysql query"	shell	database.mysql.query	runs
+"database mysql query --write"	shell	database.mysql.query	SSH_GATE_REFUSED|komando database mysql query is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
+"database mysql query"	full	database.mysql.query	SSH_GATE_REFUSED|komando database mysql query is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
+"database mysql query"	netread	database.mysql.query	SSH_GATE_REFUSED|komando database mysql query is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
+"database mysql query"	read	database.mysql.query	SSH_GATE_REFUSED|komando database mysql query is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
+"database mysql query"	shell	database.mysql.query	SSH_GATE_REFUSED|komando database mysql query is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
 "database mysql remove --help"	full	database.mysql.remove	runs
 "database mysql remove --help"	netread	database.mysql.remove	runs
 "database mysql remove --help"	read	database.mysql.remove	runs
@@ -1194,10 +1194,10 @@
 "database mysql restore --help"	netread	database.mysql.restore	runs
 "database mysql restore --help"	read	database.mysql.restore	runs
 "database mysql restore --help"	shell	database.mysql.restore	runs
-"database mysql restore"	full	database.mysql.restore	runs
+"database mysql restore"	full	database.mysql.restore	SSH_GATE_REFUSED|komando database mysql restore is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
 "database mysql restore"	netread	database.mysql.restore	SSH_GATE_READ_ONLY|komando database mysql restore is refused for a read-only key: it changes something
 "database mysql restore"	read	database.mysql.restore	SSH_GATE_READ_ONLY|komando database mysql restore is refused for a read-only key: it changes something
-"database mysql restore"	shell	database.mysql.restore	runs
+"database mysql restore"	shell	database.mysql.restore	SSH_GATE_REFUSED|komando database mysql restore is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
 "database mysql shell --help"	full	database.mysql.shell	SSH_GATE_REFUSED|komando database mysql shell needs a person at a terminal on this computer; a key cannot run it
 "database mysql shell --help"	netread	database.mysql.shell	SSH_GATE_REFUSED|komando database mysql shell needs a person at a terminal on this computer; a key cannot run it
 "database mysql shell --help"	read	database.mysql.shell	SSH_GATE_REFUSED|komando database mysql shell needs a person at a terminal on this computer; a key cannot run it
@@ -1230,18 +1230,18 @@
 "database mysql user add --help"	netread	database.mysql.user.add	runs
 "database mysql user add --help"	read	database.mysql.user.add	runs
 "database mysql user add --help"	shell	database.mysql.user.add	runs
-"database mysql user add"	full	database.mysql.user.add	runs
+"database mysql user add"	full	database.mysql.user.add	SSH_GATE_REFUSED|komando database mysql user add is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
 "database mysql user add"	netread	database.mysql.user.add	SSH_GATE_READ_ONLY|komando database mysql user add is refused for a read-only key: it changes something
 "database mysql user add"	read	database.mysql.user.add	SSH_GATE_READ_ONLY|komando database mysql user add is refused for a read-only key: it changes something
-"database mysql user add"	shell	database.mysql.user.add	runs
+"database mysql user add"	shell	database.mysql.user.add	SSH_GATE_REFUSED|komando database mysql user add is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
 "database mysql user edit --help"	full	database.mysql.user.edit	runs
 "database mysql user edit --help"	netread	database.mysql.user.edit	runs
 "database mysql user edit --help"	read	database.mysql.user.edit	runs
 "database mysql user edit --help"	shell	database.mysql.user.edit	runs
-"database mysql user edit"	full	database.mysql.user.edit	runs
+"database mysql user edit"	full	database.mysql.user.edit	SSH_GATE_REFUSED|komando database mysql user edit is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
 "database mysql user edit"	netread	database.mysql.user.edit	SSH_GATE_READ_ONLY|komando database mysql user edit is refused for a read-only key: it changes something
 "database mysql user edit"	read	database.mysql.user.edit	SSH_GATE_READ_ONLY|komando database mysql user edit is refused for a read-only key: it changes something
-"database mysql user edit"	shell	database.mysql.user.edit	runs
+"database mysql user edit"	shell	database.mysql.user.edit	SSH_GATE_REFUSED|komando database mysql user edit is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
 "database mysql user"	full	database.mysql.user	runs
 "database mysql user"	netread	database.mysql.user	runs
 "database mysql user"	read	database.mysql.user	runs
@@ -1294,14 +1294,14 @@
 "database oracle query --refresh"	netread	database.oracle.query	runs
 "database oracle query --refresh"	read	database.oracle.query	runs
 "database oracle query --refresh"	shell	database.oracle.query	runs
-"database oracle query --write"	full	database.oracle.query	runs
+"database oracle query --write"	full	database.oracle.query	SSH_GATE_REFUSED|komando database oracle query is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
 "database oracle query --write"	netread	database.oracle.query	SSH_GATE_READ_ONLY|komando database oracle query is refused for a read-only key: with --write it can change something
 "database oracle query --write"	read	database.oracle.query	SSH_GATE_READ_ONLY|komando database oracle query is refused for a read-only key: with --write it can change something
-"database oracle query --write"	shell	database.oracle.query	runs
-"database oracle query"	full	database.oracle.query	runs
-"database oracle query"	netread	database.oracle.query	runs
-"database oracle query"	read	database.oracle.query	runs
-"database oracle query"	shell	database.oracle.query	runs
+"database oracle query --write"	shell	database.oracle.query	SSH_GATE_REFUSED|komando database oracle query is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
+"database oracle query"	full	database.oracle.query	SSH_GATE_REFUSED|komando database oracle query is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
+"database oracle query"	netread	database.oracle.query	SSH_GATE_REFUSED|komando database oracle query is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
+"database oracle query"	read	database.oracle.query	SSH_GATE_REFUSED|komando database oracle query is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
+"database oracle query"	shell	database.oracle.query	SSH_GATE_REFUSED|komando database oracle query is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
 "database oracle remove --help"	full	database.oracle.remove	runs
 "database oracle remove --help"	netread	database.oracle.remove	runs
 "database oracle remove --help"	read	database.oracle.remove	runs
@@ -1350,18 +1350,18 @@
 "database oracle user add --help"	netread	database.oracle.user.add	runs
 "database oracle user add --help"	read	database.oracle.user.add	runs
 "database oracle user add --help"	shell	database.oracle.user.add	runs
-"database oracle user add"	full	database.oracle.user.add	runs
+"database oracle user add"	full	database.oracle.user.add	SSH_GATE_REFUSED|komando database oracle user add is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
 "database oracle user add"	netread	database.oracle.user.add	SSH_GATE_READ_ONLY|komando database oracle user add is refused for a read-only key: it changes something
 "database oracle user add"	read	database.oracle.user.add	SSH_GATE_READ_ONLY|komando database oracle user add is refused for a read-only key: it changes something
-"database oracle user add"	shell	database.oracle.user.add	runs
+"database oracle user add"	shell	database.oracle.user.add	SSH_GATE_REFUSED|komando database oracle user add is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
 "database oracle user edit --help"	full	database.oracle.user.edit	runs
 "database oracle user edit --help"	netread	database.oracle.user.edit	runs
 "database oracle user edit --help"	read	database.oracle.user.edit	runs
 "database oracle user edit --help"	shell	database.oracle.user.edit	runs
-"database oracle user edit"	full	database.oracle.user.edit	runs
+"database oracle user edit"	full	database.oracle.user.edit	SSH_GATE_REFUSED|komando database oracle user edit is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
 "database oracle user edit"	netread	database.oracle.user.edit	SSH_GATE_READ_ONLY|komando database oracle user edit is refused for a read-only key: it changes something
 "database oracle user edit"	read	database.oracle.user.edit	SSH_GATE_READ_ONLY|komando database oracle user edit is refused for a read-only key: it changes something
-"database oracle user edit"	shell	database.oracle.user.edit	runs
+"database oracle user edit"	shell	database.oracle.user.edit	SSH_GATE_REFUSED|komando database oracle user edit is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
 "database oracle user"	full	database.oracle.user	runs
 "database oracle user"	netread	database.oracle.user	runs
 "database oracle user"	read	database.oracle.user	runs
@@ -1426,14 +1426,14 @@
 "database postgres query --refresh"	netread	database.postgres.query	runs
 "database postgres query --refresh"	read	database.postgres.query	runs
 "database postgres query --refresh"	shell	database.postgres.query	runs
-"database postgres query --write"	full	database.postgres.query	runs
+"database postgres query --write"	full	database.postgres.query	SSH_GATE_REFUSED|komando database postgres query is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
 "database postgres query --write"	netread	database.postgres.query	SSH_GATE_READ_ONLY|komando database postgres query is refused for a read-only key: with --write it can change something
 "database postgres query --write"	read	database.postgres.query	SSH_GATE_READ_ONLY|komando database postgres query is refused for a read-only key: with --write it can change something
-"database postgres query --write"	shell	database.postgres.query	runs
-"database postgres query"	full	database.postgres.query	runs
-"database postgres query"	netread	database.postgres.query	runs
-"database postgres query"	read	database.postgres.query	runs
-"database postgres query"	shell	database.postgres.query	runs
+"database postgres query --write"	shell	database.postgres.query	SSH_GATE_REFUSED|komando database postgres query is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
+"database postgres query"	full	database.postgres.query	SSH_GATE_REFUSED|komando database postgres query is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
+"database postgres query"	netread	database.postgres.query	SSH_GATE_REFUSED|komando database postgres query is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
+"database postgres query"	read	database.postgres.query	SSH_GATE_REFUSED|komando database postgres query is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
+"database postgres query"	shell	database.postgres.query	SSH_GATE_REFUSED|komando database postgres query is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
 "database postgres remove --help"	full	database.postgres.remove	runs
 "database postgres remove --help"	netread	database.postgres.remove	runs
 "database postgres remove --help"	read	database.postgres.remove	runs
@@ -1454,10 +1454,10 @@
 "database postgres restore --help"	netread	database.postgres.restore	runs
 "database postgres restore --help"	read	database.postgres.restore	runs
 "database postgres restore --help"	shell	database.postgres.restore	runs
-"database postgres restore"	full	database.postgres.restore	runs
+"database postgres restore"	full	database.postgres.restore	SSH_GATE_REFUSED|komando database postgres restore is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
 "database postgres restore"	netread	database.postgres.restore	SSH_GATE_READ_ONLY|komando database postgres restore is refused for a read-only key: it changes something
 "database postgres restore"	read	database.postgres.restore	SSH_GATE_READ_ONLY|komando database postgres restore is refused for a read-only key: it changes something
-"database postgres restore"	shell	database.postgres.restore	runs
+"database postgres restore"	shell	database.postgres.restore	SSH_GATE_REFUSED|komando database postgres restore is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
 "database postgres shell --help"	full	database.postgres.shell	SSH_GATE_REFUSED|komando database postgres shell needs a person at a terminal on this computer; a key cannot run it
 "database postgres shell --help"	netread	database.postgres.shell	SSH_GATE_REFUSED|komando database postgres shell needs a person at a terminal on this computer; a key cannot run it
 "database postgres shell --help"	read	database.postgres.shell	SSH_GATE_REFUSED|komando database postgres shell needs a person at a terminal on this computer; a key cannot run it
@@ -1490,18 +1490,18 @@
 "database postgres user add --help"	netread	database.postgres.user.add	runs
 "database postgres user add --help"	read	database.postgres.user.add	runs
 "database postgres user add --help"	shell	database.postgres.user.add	runs
-"database postgres user add"	full	database.postgres.user.add	runs
+"database postgres user add"	full	database.postgres.user.add	SSH_GATE_REFUSED|komando database postgres user add is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
 "database postgres user add"	netread	database.postgres.user.add	SSH_GATE_READ_ONLY|komando database postgres user add is refused for a read-only key: it changes something
 "database postgres user add"	read	database.postgres.user.add	SSH_GATE_READ_ONLY|komando database postgres user add is refused for a read-only key: it changes something
-"database postgres user add"	shell	database.postgres.user.add	runs
+"database postgres user add"	shell	database.postgres.user.add	SSH_GATE_REFUSED|komando database postgres user add is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
 "database postgres user edit --help"	full	database.postgres.user.edit	runs
 "database postgres user edit --help"	netread	database.postgres.user.edit	runs
 "database postgres user edit --help"	read	database.postgres.user.edit	runs
 "database postgres user edit --help"	shell	database.postgres.user.edit	runs
-"database postgres user edit"	full	database.postgres.user.edit	runs
+"database postgres user edit"	full	database.postgres.user.edit	SSH_GATE_REFUSED|komando database postgres user edit is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
 "database postgres user edit"	netread	database.postgres.user.edit	SSH_GATE_READ_ONLY|komando database postgres user edit is refused for a read-only key: it changes something
 "database postgres user edit"	read	database.postgres.user.edit	SSH_GATE_READ_ONLY|komando database postgres user edit is refused for a read-only key: it changes something
-"database postgres user edit"	shell	database.postgres.user.edit	runs
+"database postgres user edit"	shell	database.postgres.user.edit	SSH_GATE_REFUSED|komando database postgres user edit is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
 "database postgres user"	full	database.postgres.user	runs
 "database postgres user"	netread	database.postgres.user	runs
 "database postgres user"	read	database.postgres.user	runs
@@ -1554,14 +1554,14 @@
 "database snowflake query --refresh"	netread	database.snowflake.query	runs
 "database snowflake query --refresh"	read	database.snowflake.query	runs
 "database snowflake query --refresh"	shell	database.snowflake.query	runs
-"database snowflake query --write"	full	database.snowflake.query	runs
+"database snowflake query --write"	full	database.snowflake.query	SSH_GATE_REFUSED|komando database snowflake query is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
 "database snowflake query --write"	netread	database.snowflake.query	SSH_GATE_READ_ONLY|komando database snowflake query is refused for a read-only key: with --write it can change something
 "database snowflake query --write"	read	database.snowflake.query	SSH_GATE_READ_ONLY|komando database snowflake query is refused for a read-only key: with --write it can change something
-"database snowflake query --write"	shell	database.snowflake.query	runs
-"database snowflake query"	full	database.snowflake.query	runs
-"database snowflake query"	netread	database.snowflake.query	runs
-"database snowflake query"	read	database.snowflake.query	runs
-"database snowflake query"	shell	database.snowflake.query	runs
+"database snowflake query --write"	shell	database.snowflake.query	SSH_GATE_REFUSED|komando database snowflake query is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
+"database snowflake query"	full	database.snowflake.query	SSH_GATE_REFUSED|komando database snowflake query is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
+"database snowflake query"	netread	database.snowflake.query	SSH_GATE_REFUSED|komando database snowflake query is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
+"database snowflake query"	read	database.snowflake.query	SSH_GATE_REFUSED|komando database snowflake query is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
+"database snowflake query"	shell	database.snowflake.query	SSH_GATE_REFUSED|komando database snowflake query is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
 "database snowflake remove --help"	full	database.snowflake.remove	runs
 "database snowflake remove --help"	netread	database.snowflake.remove	runs
 "database snowflake remove --help"	read	database.snowflake.remove	runs
@@ -1662,14 +1662,14 @@
 "database sqlite query --refresh"	netread	database.sqlite.query	runs
 "database sqlite query --refresh"	read	database.sqlite.query	runs
 "database sqlite query --refresh"	shell	database.sqlite.query	runs
-"database sqlite query --write"	full	database.sqlite.query	runs
+"database sqlite query --write"	full	database.sqlite.query	SSH_GATE_REFUSED|komando database sqlite query is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
 "database sqlite query --write"	netread	database.sqlite.query	SSH_GATE_READ_ONLY|komando database sqlite query is refused for a read-only key: with --write it can change something
 "database sqlite query --write"	read	database.sqlite.query	SSH_GATE_READ_ONLY|komando database sqlite query is refused for a read-only key: with --write it can change something
-"database sqlite query --write"	shell	database.sqlite.query	runs
-"database sqlite query"	full	database.sqlite.query	runs
-"database sqlite query"	netread	database.sqlite.query	runs
-"database sqlite query"	read	database.sqlite.query	runs
-"database sqlite query"	shell	database.sqlite.query	runs
+"database sqlite query --write"	shell	database.sqlite.query	SSH_GATE_REFUSED|komando database sqlite query is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
+"database sqlite query"	full	database.sqlite.query	SSH_GATE_REFUSED|komando database sqlite query is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
+"database sqlite query"	netread	database.sqlite.query	SSH_GATE_REFUSED|komando database sqlite query is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
+"database sqlite query"	read	database.sqlite.query	SSH_GATE_REFUSED|komando database sqlite query is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
+"database sqlite query"	shell	database.sqlite.query	SSH_GATE_REFUSED|komando database sqlite query is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
 "database sqlite remove --help"	full	database.sqlite.remove	runs
 "database sqlite remove --help"	netread	database.sqlite.remove	runs
 "database sqlite remove --help"	read	database.sqlite.remove	runs
@@ -1758,14 +1758,14 @@
 "database sqlserver query --refresh"	netread	database.sqlserver.query	runs
 "database sqlserver query --refresh"	read	database.sqlserver.query	runs
 "database sqlserver query --refresh"	shell	database.sqlserver.query	runs
-"database sqlserver query --write"	full	database.sqlserver.query	runs
+"database sqlserver query --write"	full	database.sqlserver.query	SSH_GATE_REFUSED|komando database sqlserver query is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
 "database sqlserver query --write"	netread	database.sqlserver.query	SSH_GATE_READ_ONLY|komando database sqlserver query is refused for a read-only key: with --write it can change something
 "database sqlserver query --write"	read	database.sqlserver.query	SSH_GATE_READ_ONLY|komando database sqlserver query is refused for a read-only key: with --write it can change something
-"database sqlserver query --write"	shell	database.sqlserver.query	runs
-"database sqlserver query"	full	database.sqlserver.query	runs
-"database sqlserver query"	netread	database.sqlserver.query	runs
-"database sqlserver query"	read	database.sqlserver.query	runs
-"database sqlserver query"	shell	database.sqlserver.query	runs
+"database sqlserver query --write"	shell	database.sqlserver.query	SSH_GATE_REFUSED|komando database sqlserver query is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
+"database sqlserver query"	full	database.sqlserver.query	SSH_GATE_REFUSED|komando database sqlserver query is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
+"database sqlserver query"	netread	database.sqlserver.query	SSH_GATE_REFUSED|komando database sqlserver query is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
+"database sqlserver query"	read	database.sqlserver.query	SSH_GATE_REFUSED|komando database sqlserver query is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
+"database sqlserver query"	shell	database.sqlserver.query	SSH_GATE_REFUSED|komando database sqlserver query is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
 "database sqlserver remove --help"	full	database.sqlserver.remove	runs
 "database sqlserver remove --help"	netread	database.sqlserver.remove	runs
 "database sqlserver remove --help"	read	database.sqlserver.remove	runs
@@ -1814,18 +1814,18 @@
 "database sqlserver user add --help"	netread	database.sqlserver.user.add	runs
 "database sqlserver user add --help"	read	database.sqlserver.user.add	runs
 "database sqlserver user add --help"	shell	database.sqlserver.user.add	runs
-"database sqlserver user add"	full	database.sqlserver.user.add	runs
+"database sqlserver user add"	full	database.sqlserver.user.add	SSH_GATE_REFUSED|komando database sqlserver user add is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
 "database sqlserver user add"	netread	database.sqlserver.user.add	SSH_GATE_READ_ONLY|komando database sqlserver user add is refused for a read-only key: it changes something
 "database sqlserver user add"	read	database.sqlserver.user.add	SSH_GATE_READ_ONLY|komando database sqlserver user add is refused for a read-only key: it changes something
-"database sqlserver user add"	shell	database.sqlserver.user.add	runs
+"database sqlserver user add"	shell	database.sqlserver.user.add	SSH_GATE_REFUSED|komando database sqlserver user add is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
 "database sqlserver user edit --help"	full	database.sqlserver.user.edit	runs
 "database sqlserver user edit --help"	netread	database.sqlserver.user.edit	runs
 "database sqlserver user edit --help"	read	database.sqlserver.user.edit	runs
 "database sqlserver user edit --help"	shell	database.sqlserver.user.edit	runs
-"database sqlserver user edit"	full	database.sqlserver.user.edit	runs
+"database sqlserver user edit"	full	database.sqlserver.user.edit	SSH_GATE_REFUSED|komando database sqlserver user edit is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
 "database sqlserver user edit"	netread	database.sqlserver.user.edit	SSH_GATE_READ_ONLY|komando database sqlserver user edit is refused for a read-only key: it changes something
 "database sqlserver user edit"	read	database.sqlserver.user.edit	SSH_GATE_READ_ONLY|komando database sqlserver user edit is refused for a read-only key: it changes something
-"database sqlserver user edit"	shell	database.sqlserver.user.edit	runs
+"database sqlserver user edit"	shell	database.sqlserver.user.edit	SSH_GATE_REFUSED|komando database sqlserver user edit is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
 "database sqlserver user"	full	database.sqlserver.user	runs
 "database sqlserver user"	netread	database.sqlserver.user	runs
 "database sqlserver user"	read	database.sqlserver.user	runs
@@ -1954,10 +1954,10 @@
 "host ssh exec --help"	netread	host.ssh.exec	runs
 "host ssh exec --help"	read	host.ssh.exec	runs
 "host ssh exec --help"	shell	host.ssh.exec	runs
-"host ssh exec --read-only"	full	host.ssh.exec	runs
-"host ssh exec --read-only"	netread	host.ssh.exec	runs
-"host ssh exec --read-only"	read	host.ssh.exec	SSH_GATE_NETWORK_REQUIRED|komando host ssh exec is refused for a read key without network: it runs a program of your choosing, which can connect anywhere
-"host ssh exec --read-only"	shell	host.ssh.exec	runs
+"host ssh exec --read-only"	full	host.ssh.exec	SSH_GATE_REFUSED|komando host ssh exec is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
+"host ssh exec --read-only"	netread	host.ssh.exec	SSH_GATE_REFUSED|komando host ssh exec is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
+"host ssh exec --read-only"	read	host.ssh.exec	SSH_GATE_REFUSED|komando host ssh exec is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
+"host ssh exec --read-only"	shell	host.ssh.exec	SSH_GATE_REFUSED|komando host ssh exec is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
 "host ssh exec --refresh"	full	host.ssh.exec	runs
 "host ssh exec --refresh"	netread	host.ssh.exec	runs
 "host ssh exec --refresh"	read	host.ssh.exec	runs
@@ -1966,10 +1966,10 @@
 "host ssh exec --write"	netread	host.ssh.exec	runs
 "host ssh exec --write"	read	host.ssh.exec	runs
 "host ssh exec --write"	shell	host.ssh.exec	runs
-"host ssh exec"	full	host.ssh.exec	runs
+"host ssh exec"	full	host.ssh.exec	SSH_GATE_REFUSED|komando host ssh exec is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
 "host ssh exec"	netread	host.ssh.exec	SSH_GATE_READ_ONLY|komando host ssh exec is refused for a read-only key: without --read-only it can change something
 "host ssh exec"	read	host.ssh.exec	SSH_GATE_READ_ONLY|komando host ssh exec is refused for a read-only key: without --read-only it can change something
-"host ssh exec"	shell	host.ssh.exec	runs
+"host ssh exec"	shell	host.ssh.exec	SSH_GATE_REFUSED|komando host ssh exec is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
 "host ssh list --help"	full	host.ssh.list	runs
 "host ssh list --help"	netread	host.ssh.list	runs
 "host ssh list --help"	read	host.ssh.list	runs
@@ -2090,10 +2090,10 @@
 "host winrm exec --help"	netread	host.winrm.exec	runs
 "host winrm exec --help"	read	host.winrm.exec	runs
 "host winrm exec --help"	shell	host.winrm.exec	runs
-"host winrm exec --read-only"	full	host.winrm.exec	runs
-"host winrm exec --read-only"	netread	host.winrm.exec	runs
-"host winrm exec --read-only"	read	host.winrm.exec	SSH_GATE_NETWORK_REQUIRED|komando host winrm exec is refused for a read key without network: it runs a program of your choosing, which can connect anywhere
-"host winrm exec --read-only"	shell	host.winrm.exec	runs
+"host winrm exec --read-only"	full	host.winrm.exec	SSH_GATE_REFUSED|komando host winrm exec is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
+"host winrm exec --read-only"	netread	host.winrm.exec	SSH_GATE_REFUSED|komando host winrm exec is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
+"host winrm exec --read-only"	read	host.winrm.exec	SSH_GATE_REFUSED|komando host winrm exec is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
+"host winrm exec --read-only"	shell	host.winrm.exec	SSH_GATE_REFUSED|komando host winrm exec is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
 "host winrm exec --refresh"	full	host.winrm.exec	runs
 "host winrm exec --refresh"	netread	host.winrm.exec	runs
 "host winrm exec --refresh"	read	host.winrm.exec	runs
@@ -2102,10 +2102,10 @@
 "host winrm exec --write"	netread	host.winrm.exec	runs
 "host winrm exec --write"	read	host.winrm.exec	runs
 "host winrm exec --write"	shell	host.winrm.exec	runs
-"host winrm exec"	full	host.winrm.exec	runs
+"host winrm exec"	full	host.winrm.exec	SSH_GATE_REFUSED|komando host winrm exec is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
 "host winrm exec"	netread	host.winrm.exec	SSH_GATE_READ_ONLY|komando host winrm exec is refused for a read-only key: without --read-only it can change something
 "host winrm exec"	read	host.winrm.exec	SSH_GATE_READ_ONLY|komando host winrm exec is refused for a read-only key: without --read-only it can change something
-"host winrm exec"	shell	host.winrm.exec	runs
+"host winrm exec"	shell	host.winrm.exec	SSH_GATE_REFUSED|komando host winrm exec is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
 "host winrm list --help"	full	host.winrm.list	runs
 "host winrm list --help"	netread	host.winrm.list	runs
 "host winrm list --help"	read	host.winrm.list	runs
@@ -2322,18 +2322,18 @@
 "queue kafka consumer list --help"	netread	queue.kafka.consumer.list	runs
 "queue kafka consumer list --help"	read	queue.kafka.consumer.list	runs
 "queue kafka consumer list --help"	shell	queue.kafka.consumer.list	runs
-"queue kafka consumer list"	full	queue.kafka.consumer.list	runs
-"queue kafka consumer list"	netread	queue.kafka.consumer.list	runs
-"queue kafka consumer list"	read	queue.kafka.consumer.list	runs
-"queue kafka consumer list"	shell	queue.kafka.consumer.list	runs
+"queue kafka consumer list"	full	queue.kafka.consumer.list	SSH_GATE_REFUSED|komando queue kafka consumer list is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
+"queue kafka consumer list"	netread	queue.kafka.consumer.list	SSH_GATE_REFUSED|komando queue kafka consumer list is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
+"queue kafka consumer list"	read	queue.kafka.consumer.list	SSH_GATE_REFUSED|komando queue kafka consumer list is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
+"queue kafka consumer list"	shell	queue.kafka.consumer.list	SSH_GATE_REFUSED|komando queue kafka consumer list is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
 "queue kafka consumer show --help"	full	queue.kafka.consumer.show	runs
 "queue kafka consumer show --help"	netread	queue.kafka.consumer.show	runs
 "queue kafka consumer show --help"	read	queue.kafka.consumer.show	runs
 "queue kafka consumer show --help"	shell	queue.kafka.consumer.show	runs
-"queue kafka consumer show"	full	queue.kafka.consumer.show	runs
-"queue kafka consumer show"	netread	queue.kafka.consumer.show	runs
-"queue kafka consumer show"	read	queue.kafka.consumer.show	runs
-"queue kafka consumer show"	shell	queue.kafka.consumer.show	runs
+"queue kafka consumer show"	full	queue.kafka.consumer.show	SSH_GATE_REFUSED|komando queue kafka consumer show is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
+"queue kafka consumer show"	netread	queue.kafka.consumer.show	SSH_GATE_REFUSED|komando queue kafka consumer show is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
+"queue kafka consumer show"	read	queue.kafka.consumer.show	SSH_GATE_REFUSED|komando queue kafka consumer show is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
+"queue kafka consumer show"	shell	queue.kafka.consumer.show	SSH_GATE_REFUSED|komando queue kafka consumer show is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
 "queue kafka consumer"	full	queue.kafka.consumer	runs
 "queue kafka consumer"	netread	queue.kafka.consumer	runs
 "queue kafka consumer"	read	queue.kafka.consumer	runs
@@ -2350,10 +2350,10 @@
 "queue kafka info --help"	netread	queue.kafka.info	runs
 "queue kafka info --help"	read	queue.kafka.info	runs
 "queue kafka info --help"	shell	queue.kafka.info	runs
-"queue kafka info"	full	queue.kafka.info	runs
-"queue kafka info"	netread	queue.kafka.info	runs
-"queue kafka info"	read	queue.kafka.info	runs
-"queue kafka info"	shell	queue.kafka.info	runs
+"queue kafka info"	full	queue.kafka.info	SSH_GATE_REFUSED|komando queue kafka info is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
+"queue kafka info"	netread	queue.kafka.info	SSH_GATE_REFUSED|komando queue kafka info is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
+"queue kafka info"	read	queue.kafka.info	SSH_GATE_REFUSED|komando queue kafka info is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
+"queue kafka info"	shell	queue.kafka.info	SSH_GATE_REFUSED|komando queue kafka info is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
 "queue kafka list --help"	full	queue.kafka.list	runs
 "queue kafka list --help"	netread	queue.kafka.list	runs
 "queue kafka list --help"	read	queue.kafka.list	runs
@@ -2386,10 +2386,10 @@
 "queue kafka message list --help"	netread	queue.kafka.message.list	runs
 "queue kafka message list --help"	read	queue.kafka.message.list	runs
 "queue kafka message list --help"	shell	queue.kafka.message.list	runs
-"queue kafka message list"	full	queue.kafka.message.list	runs
-"queue kafka message list"	netread	queue.kafka.message.list	runs
-"queue kafka message list"	read	queue.kafka.message.list	runs
-"queue kafka message list"	shell	queue.kafka.message.list	runs
+"queue kafka message list"	full	queue.kafka.message.list	SSH_GATE_REFUSED|komando queue kafka message list is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
+"queue kafka message list"	netread	queue.kafka.message.list	SSH_GATE_REFUSED|komando queue kafka message list is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
+"queue kafka message list"	read	queue.kafka.message.list	SSH_GATE_REFUSED|komando queue kafka message list is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
+"queue kafka message list"	shell	queue.kafka.message.list	SSH_GATE_REFUSED|komando queue kafka message list is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
 "queue kafka message"	full	queue.kafka.message	runs
 "queue kafka message"	netread	queue.kafka.message	runs
 "queue kafka message"	read	queue.kafka.message	runs
@@ -2450,18 +2450,18 @@
 "queue kafka topic list --help"	netread	queue.kafka.topic.list	runs
 "queue kafka topic list --help"	read	queue.kafka.topic.list	runs
 "queue kafka topic list --help"	shell	queue.kafka.topic.list	runs
-"queue kafka topic list"	full	queue.kafka.topic.list	runs
-"queue kafka topic list"	netread	queue.kafka.topic.list	runs
-"queue kafka topic list"	read	queue.kafka.topic.list	runs
-"queue kafka topic list"	shell	queue.kafka.topic.list	runs
+"queue kafka topic list"	full	queue.kafka.topic.list	SSH_GATE_REFUSED|komando queue kafka topic list is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
+"queue kafka topic list"	netread	queue.kafka.topic.list	SSH_GATE_REFUSED|komando queue kafka topic list is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
+"queue kafka topic list"	read	queue.kafka.topic.list	SSH_GATE_REFUSED|komando queue kafka topic list is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
+"queue kafka topic list"	shell	queue.kafka.topic.list	SSH_GATE_REFUSED|komando queue kafka topic list is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
 "queue kafka topic show --help"	full	queue.kafka.topic.show	runs
 "queue kafka topic show --help"	netread	queue.kafka.topic.show	runs
 "queue kafka topic show --help"	read	queue.kafka.topic.show	runs
 "queue kafka topic show --help"	shell	queue.kafka.topic.show	runs
-"queue kafka topic show"	full	queue.kafka.topic.show	runs
-"queue kafka topic show"	netread	queue.kafka.topic.show	runs
-"queue kafka topic show"	read	queue.kafka.topic.show	runs
-"queue kafka topic show"	shell	queue.kafka.topic.show	runs
+"queue kafka topic show"	full	queue.kafka.topic.show	SSH_GATE_REFUSED|komando queue kafka topic show is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
+"queue kafka topic show"	netread	queue.kafka.topic.show	SSH_GATE_REFUSED|komando queue kafka topic show is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
+"queue kafka topic show"	read	queue.kafka.topic.show	SSH_GATE_REFUSED|komando queue kafka topic show is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
+"queue kafka topic show"	shell	queue.kafka.topic.show	SSH_GATE_REFUSED|komando queue kafka topic show is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
 "queue kafka topic"	full	queue.kafka.topic	runs
 "queue kafka topic"	netread	queue.kafka.topic	runs
 "queue kafka topic"	read	queue.kafka.topic	runs
@@ -2490,18 +2490,18 @@
 "queue nats consumer list --help"	netread	queue.nats.consumer.list	runs
 "queue nats consumer list --help"	read	queue.nats.consumer.list	runs
 "queue nats consumer list --help"	shell	queue.nats.consumer.list	runs
-"queue nats consumer list"	full	queue.nats.consumer.list	runs
-"queue nats consumer list"	netread	queue.nats.consumer.list	runs
-"queue nats consumer list"	read	queue.nats.consumer.list	runs
-"queue nats consumer list"	shell	queue.nats.consumer.list	runs
+"queue nats consumer list"	full	queue.nats.consumer.list	SSH_GATE_REFUSED|komando queue nats consumer list is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
+"queue nats consumer list"	netread	queue.nats.consumer.list	SSH_GATE_REFUSED|komando queue nats consumer list is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
+"queue nats consumer list"	read	queue.nats.consumer.list	SSH_GATE_REFUSED|komando queue nats consumer list is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
+"queue nats consumer list"	shell	queue.nats.consumer.list	SSH_GATE_REFUSED|komando queue nats consumer list is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
 "queue nats consumer show --help"	full	queue.nats.consumer.show	runs
 "queue nats consumer show --help"	netread	queue.nats.consumer.show	runs
 "queue nats consumer show --help"	read	queue.nats.consumer.show	runs
 "queue nats consumer show --help"	shell	queue.nats.consumer.show	runs
-"queue nats consumer show"	full	queue.nats.consumer.show	runs
-"queue nats consumer show"	netread	queue.nats.consumer.show	runs
-"queue nats consumer show"	read	queue.nats.consumer.show	runs
-"queue nats consumer show"	shell	queue.nats.consumer.show	runs
+"queue nats consumer show"	full	queue.nats.consumer.show	SSH_GATE_REFUSED|komando queue nats consumer show is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
+"queue nats consumer show"	netread	queue.nats.consumer.show	SSH_GATE_REFUSED|komando queue nats consumer show is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
+"queue nats consumer show"	read	queue.nats.consumer.show	SSH_GATE_REFUSED|komando queue nats consumer show is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
+"queue nats consumer show"	shell	queue.nats.consumer.show	SSH_GATE_REFUSED|komando queue nats consumer show is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
 "queue nats consumer"	full	queue.nats.consumer	runs
 "queue nats consumer"	netread	queue.nats.consumer	runs
 "queue nats consumer"	read	queue.nats.consumer	runs
@@ -2518,10 +2518,10 @@
 "queue nats info --help"	netread	queue.nats.info	runs
 "queue nats info --help"	read	queue.nats.info	runs
 "queue nats info --help"	shell	queue.nats.info	runs
-"queue nats info"	full	queue.nats.info	runs
-"queue nats info"	netread	queue.nats.info	runs
-"queue nats info"	read	queue.nats.info	runs
-"queue nats info"	shell	queue.nats.info	runs
+"queue nats info"	full	queue.nats.info	SSH_GATE_REFUSED|komando queue nats info is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
+"queue nats info"	netread	queue.nats.info	SSH_GATE_REFUSED|komando queue nats info is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
+"queue nats info"	read	queue.nats.info	SSH_GATE_REFUSED|komando queue nats info is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
+"queue nats info"	shell	queue.nats.info	SSH_GATE_REFUSED|komando queue nats info is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
 "queue nats list --help"	full	queue.nats.list	runs
 "queue nats list --help"	netread	queue.nats.list	runs
 "queue nats list --help"	read	queue.nats.list	runs
@@ -2554,10 +2554,10 @@
 "queue nats message list --help"	netread	queue.nats.message.list	runs
 "queue nats message list --help"	read	queue.nats.message.list	runs
 "queue nats message list --help"	shell	queue.nats.message.list	runs
-"queue nats message list"	full	queue.nats.message.list	runs
-"queue nats message list"	netread	queue.nats.message.list	runs
-"queue nats message list"	read	queue.nats.message.list	runs
-"queue nats message list"	shell	queue.nats.message.list	runs
+"queue nats message list"	full	queue.nats.message.list	SSH_GATE_REFUSED|komando queue nats message list is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
+"queue nats message list"	netread	queue.nats.message.list	SSH_GATE_REFUSED|komando queue nats message list is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
+"queue nats message list"	read	queue.nats.message.list	SSH_GATE_REFUSED|komando queue nats message list is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
+"queue nats message list"	shell	queue.nats.message.list	SSH_GATE_REFUSED|komando queue nats message list is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
 "queue nats message"	full	queue.nats.message	runs
 "queue nats message"	netread	queue.nats.message	runs
 "queue nats message"	read	queue.nats.message	runs
@@ -2618,18 +2618,18 @@
 "queue nats topic list --help"	netread	queue.nats.topic.list	runs
 "queue nats topic list --help"	read	queue.nats.topic.list	runs
 "queue nats topic list --help"	shell	queue.nats.topic.list	runs
-"queue nats topic list"	full	queue.nats.topic.list	runs
-"queue nats topic list"	netread	queue.nats.topic.list	runs
-"queue nats topic list"	read	queue.nats.topic.list	runs
-"queue nats topic list"	shell	queue.nats.topic.list	runs
+"queue nats topic list"	full	queue.nats.topic.list	SSH_GATE_REFUSED|komando queue nats topic list is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
+"queue nats topic list"	netread	queue.nats.topic.list	SSH_GATE_REFUSED|komando queue nats topic list is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
+"queue nats topic list"	read	queue.nats.topic.list	SSH_GATE_REFUSED|komando queue nats topic list is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
+"queue nats topic list"	shell	queue.nats.topic.list	SSH_GATE_REFUSED|komando queue nats topic list is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
 "queue nats topic show --help"	full	queue.nats.topic.show	runs
 "queue nats topic show --help"	netread	queue.nats.topic.show	runs
 "queue nats topic show --help"	read	queue.nats.topic.show	runs
 "queue nats topic show --help"	shell	queue.nats.topic.show	runs
-"queue nats topic show"	full	queue.nats.topic.show	runs
-"queue nats topic show"	netread	queue.nats.topic.show	runs
-"queue nats topic show"	read	queue.nats.topic.show	runs
-"queue nats topic show"	shell	queue.nats.topic.show	runs
+"queue nats topic show"	full	queue.nats.topic.show	SSH_GATE_REFUSED|komando queue nats topic show is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
+"queue nats topic show"	netread	queue.nats.topic.show	SSH_GATE_REFUSED|komando queue nats topic show is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
+"queue nats topic show"	read	queue.nats.topic.show	SSH_GATE_REFUSED|komando queue nats topic show is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
+"queue nats topic show"	shell	queue.nats.topic.show	SSH_GATE_REFUSED|komando queue nats topic show is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
 "queue nats topic"	full	queue.nats.topic	runs
 "queue nats topic"	netread	queue.nats.topic	runs
 "queue nats topic"	read	queue.nats.topic	runs
@@ -2658,10 +2658,10 @@
 "queue pubsub consumer list --help"	netread	queue.pubsub.consumer.list	runs
 "queue pubsub consumer list --help"	read	queue.pubsub.consumer.list	runs
 "queue pubsub consumer list --help"	shell	queue.pubsub.consumer.list	runs
-"queue pubsub consumer list"	full	queue.pubsub.consumer.list	runs
-"queue pubsub consumer list"	netread	queue.pubsub.consumer.list	runs
-"queue pubsub consumer list"	read	queue.pubsub.consumer.list	runs
-"queue pubsub consumer list"	shell	queue.pubsub.consumer.list	runs
+"queue pubsub consumer list"	full	queue.pubsub.consumer.list	SSH_GATE_REFUSED|komando queue pubsub consumer list is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
+"queue pubsub consumer list"	netread	queue.pubsub.consumer.list	SSH_GATE_REFUSED|komando queue pubsub consumer list is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
+"queue pubsub consumer list"	read	queue.pubsub.consumer.list	SSH_GATE_REFUSED|komando queue pubsub consumer list is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
+"queue pubsub consumer list"	shell	queue.pubsub.consumer.list	SSH_GATE_REFUSED|komando queue pubsub consumer list is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
 "queue pubsub consumer"	full	queue.pubsub.consumer	runs
 "queue pubsub consumer"	netread	queue.pubsub.consumer	runs
 "queue pubsub consumer"	read	queue.pubsub.consumer	runs
@@ -2678,10 +2678,10 @@
 "queue pubsub info --help"	netread	queue.pubsub.info	runs
 "queue pubsub info --help"	read	queue.pubsub.info	runs
 "queue pubsub info --help"	shell	queue.pubsub.info	runs
-"queue pubsub info"	full	queue.pubsub.info	runs
-"queue pubsub info"	netread	queue.pubsub.info	runs
-"queue pubsub info"	read	queue.pubsub.info	runs
-"queue pubsub info"	shell	queue.pubsub.info	runs
+"queue pubsub info"	full	queue.pubsub.info	SSH_GATE_REFUSED|komando queue pubsub info is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
+"queue pubsub info"	netread	queue.pubsub.info	SSH_GATE_REFUSED|komando queue pubsub info is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
+"queue pubsub info"	read	queue.pubsub.info	SSH_GATE_REFUSED|komando queue pubsub info is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
+"queue pubsub info"	shell	queue.pubsub.info	SSH_GATE_REFUSED|komando queue pubsub info is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
 "queue pubsub list --help"	full	queue.pubsub.list	runs
 "queue pubsub list --help"	netread	queue.pubsub.list	runs
 "queue pubsub list --help"	read	queue.pubsub.list	runs
@@ -2714,10 +2714,10 @@
 "queue pubsub message list --help"	netread	queue.pubsub.message.list	runs
 "queue pubsub message list --help"	read	queue.pubsub.message.list	runs
 "queue pubsub message list --help"	shell	queue.pubsub.message.list	runs
-"queue pubsub message list"	full	queue.pubsub.message.list	runs
-"queue pubsub message list"	netread	queue.pubsub.message.list	runs
-"queue pubsub message list"	read	queue.pubsub.message.list	runs
-"queue pubsub message list"	shell	queue.pubsub.message.list	runs
+"queue pubsub message list"	full	queue.pubsub.message.list	SSH_GATE_REFUSED|komando queue pubsub message list is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
+"queue pubsub message list"	netread	queue.pubsub.message.list	SSH_GATE_REFUSED|komando queue pubsub message list is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
+"queue pubsub message list"	read	queue.pubsub.message.list	SSH_GATE_REFUSED|komando queue pubsub message list is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
+"queue pubsub message list"	shell	queue.pubsub.message.list	SSH_GATE_REFUSED|komando queue pubsub message list is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
 "queue pubsub message"	full	queue.pubsub.message	runs
 "queue pubsub message"	netread	queue.pubsub.message	runs
 "queue pubsub message"	read	queue.pubsub.message	runs
@@ -2778,18 +2778,18 @@
 "queue pubsub topic list --help"	netread	queue.pubsub.topic.list	runs
 "queue pubsub topic list --help"	read	queue.pubsub.topic.list	runs
 "queue pubsub topic list --help"	shell	queue.pubsub.topic.list	runs
-"queue pubsub topic list"	full	queue.pubsub.topic.list	runs
-"queue pubsub topic list"	netread	queue.pubsub.topic.list	runs
-"queue pubsub topic list"	read	queue.pubsub.topic.list	runs
-"queue pubsub topic list"	shell	queue.pubsub.topic.list	runs
+"queue pubsub topic list"	full	queue.pubsub.topic.list	SSH_GATE_REFUSED|komando queue pubsub topic list is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
+"queue pubsub topic list"	netread	queue.pubsub.topic.list	SSH_GATE_REFUSED|komando queue pubsub topic list is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
+"queue pubsub topic list"	read	queue.pubsub.topic.list	SSH_GATE_REFUSED|komando queue pubsub topic list is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
+"queue pubsub topic list"	shell	queue.pubsub.topic.list	SSH_GATE_REFUSED|komando queue pubsub topic list is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
 "queue pubsub topic show --help"	full	queue.pubsub.topic.show	runs
 "queue pubsub topic show --help"	netread	queue.pubsub.topic.show	runs
 "queue pubsub topic show --help"	read	queue.pubsub.topic.show	runs
 "queue pubsub topic show --help"	shell	queue.pubsub.topic.show	runs
-"queue pubsub topic show"	full	queue.pubsub.topic.show	runs
-"queue pubsub topic show"	netread	queue.pubsub.topic.show	runs
-"queue pubsub topic show"	read	queue.pubsub.topic.show	runs
-"queue pubsub topic show"	shell	queue.pubsub.topic.show	runs
+"queue pubsub topic show"	full	queue.pubsub.topic.show	SSH_GATE_REFUSED|komando queue pubsub topic show is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
+"queue pubsub topic show"	netread	queue.pubsub.topic.show	SSH_GATE_REFUSED|komando queue pubsub topic show is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
+"queue pubsub topic show"	read	queue.pubsub.topic.show	SSH_GATE_REFUSED|komando queue pubsub topic show is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
+"queue pubsub topic show"	shell	queue.pubsub.topic.show	SSH_GATE_REFUSED|komando queue pubsub topic show is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
 "queue pubsub topic"	full	queue.pubsub.topic	runs
 "queue pubsub topic"	netread	queue.pubsub.topic	runs
 "queue pubsub topic"	read	queue.pubsub.topic	runs
@@ -2822,10 +2822,10 @@
 "queue rabbitmq info --help"	netread	queue.rabbitmq.info	runs
 "queue rabbitmq info --help"	read	queue.rabbitmq.info	runs
 "queue rabbitmq info --help"	shell	queue.rabbitmq.info	runs
-"queue rabbitmq info"	full	queue.rabbitmq.info	runs
-"queue rabbitmq info"	netread	queue.rabbitmq.info	runs
-"queue rabbitmq info"	read	queue.rabbitmq.info	runs
-"queue rabbitmq info"	shell	queue.rabbitmq.info	runs
+"queue rabbitmq info"	full	queue.rabbitmq.info	SSH_GATE_REFUSED|komando queue rabbitmq info is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
+"queue rabbitmq info"	netread	queue.rabbitmq.info	SSH_GATE_REFUSED|komando queue rabbitmq info is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
+"queue rabbitmq info"	read	queue.rabbitmq.info	SSH_GATE_REFUSED|komando queue rabbitmq info is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
+"queue rabbitmq info"	shell	queue.rabbitmq.info	SSH_GATE_REFUSED|komando queue rabbitmq info is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
 "queue rabbitmq list --help"	full	queue.rabbitmq.list	runs
 "queue rabbitmq list --help"	netread	queue.rabbitmq.list	runs
 "queue rabbitmq list --help"	read	queue.rabbitmq.list	runs
@@ -2858,10 +2858,10 @@
 "queue rabbitmq message list --help"	netread	queue.rabbitmq.message.list	runs
 "queue rabbitmq message list --help"	read	queue.rabbitmq.message.list	runs
 "queue rabbitmq message list --help"	shell	queue.rabbitmq.message.list	runs
-"queue rabbitmq message list"	full	queue.rabbitmq.message.list	runs
-"queue rabbitmq message list"	netread	queue.rabbitmq.message.list	runs
-"queue rabbitmq message list"	read	queue.rabbitmq.message.list	runs
-"queue rabbitmq message list"	shell	queue.rabbitmq.message.list	runs
+"queue rabbitmq message list"	full	queue.rabbitmq.message.list	SSH_GATE_REFUSED|komando queue rabbitmq message list is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
+"queue rabbitmq message list"	netread	queue.rabbitmq.message.list	SSH_GATE_REFUSED|komando queue rabbitmq message list is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
+"queue rabbitmq message list"	read	queue.rabbitmq.message.list	SSH_GATE_REFUSED|komando queue rabbitmq message list is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
+"queue rabbitmq message list"	shell	queue.rabbitmq.message.list	SSH_GATE_REFUSED|komando queue rabbitmq message list is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
 "queue rabbitmq message"	full	queue.rabbitmq.message	runs
 "queue rabbitmq message"	netread	queue.rabbitmq.message	runs
 "queue rabbitmq message"	read	queue.rabbitmq.message	runs
@@ -2922,18 +2922,18 @@
 "queue rabbitmq topic list --help"	netread	queue.rabbitmq.topic.list	runs
 "queue rabbitmq topic list --help"	read	queue.rabbitmq.topic.list	runs
 "queue rabbitmq topic list --help"	shell	queue.rabbitmq.topic.list	runs
-"queue rabbitmq topic list"	full	queue.rabbitmq.topic.list	runs
-"queue rabbitmq topic list"	netread	queue.rabbitmq.topic.list	runs
-"queue rabbitmq topic list"	read	queue.rabbitmq.topic.list	runs
-"queue rabbitmq topic list"	shell	queue.rabbitmq.topic.list	runs
+"queue rabbitmq topic list"	full	queue.rabbitmq.topic.list	SSH_GATE_REFUSED|komando queue rabbitmq topic list is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
+"queue rabbitmq topic list"	netread	queue.rabbitmq.topic.list	SSH_GATE_REFUSED|komando queue rabbitmq topic list is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
+"queue rabbitmq topic list"	read	queue.rabbitmq.topic.list	SSH_GATE_REFUSED|komando queue rabbitmq topic list is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
+"queue rabbitmq topic list"	shell	queue.rabbitmq.topic.list	SSH_GATE_REFUSED|komando queue rabbitmq topic list is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
 "queue rabbitmq topic show --help"	full	queue.rabbitmq.topic.show	runs
 "queue rabbitmq topic show --help"	netread	queue.rabbitmq.topic.show	runs
 "queue rabbitmq topic show --help"	read	queue.rabbitmq.topic.show	runs
 "queue rabbitmq topic show --help"	shell	queue.rabbitmq.topic.show	runs
-"queue rabbitmq topic show"	full	queue.rabbitmq.topic.show	runs
-"queue rabbitmq topic show"	netread	queue.rabbitmq.topic.show	runs
-"queue rabbitmq topic show"	read	queue.rabbitmq.topic.show	runs
-"queue rabbitmq topic show"	shell	queue.rabbitmq.topic.show	runs
+"queue rabbitmq topic show"	full	queue.rabbitmq.topic.show	SSH_GATE_REFUSED|komando queue rabbitmq topic show is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
+"queue rabbitmq topic show"	netread	queue.rabbitmq.topic.show	SSH_GATE_REFUSED|komando queue rabbitmq topic show is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
+"queue rabbitmq topic show"	read	queue.rabbitmq.topic.show	SSH_GATE_REFUSED|komando queue rabbitmq topic show is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
+"queue rabbitmq topic show"	shell	queue.rabbitmq.topic.show	SSH_GATE_REFUSED|komando queue rabbitmq topic show is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
 "queue rabbitmq topic"	full	queue.rabbitmq.topic	runs
 "queue rabbitmq topic"	netread	queue.rabbitmq.topic	runs
 "queue rabbitmq topic"	read	queue.rabbitmq.topic	runs
@@ -2966,10 +2966,10 @@
 "queue sqs info --help"	netread	queue.sqs.info	runs
 "queue sqs info --help"	read	queue.sqs.info	runs
 "queue sqs info --help"	shell	queue.sqs.info	runs
-"queue sqs info"	full	queue.sqs.info	runs
-"queue sqs info"	netread	queue.sqs.info	runs
-"queue sqs info"	read	queue.sqs.info	runs
-"queue sqs info"	shell	queue.sqs.info	runs
+"queue sqs info"	full	queue.sqs.info	SSH_GATE_REFUSED|komando queue sqs info is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
+"queue sqs info"	netread	queue.sqs.info	SSH_GATE_REFUSED|komando queue sqs info is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
+"queue sqs info"	read	queue.sqs.info	SSH_GATE_REFUSED|komando queue sqs info is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
+"queue sqs info"	shell	queue.sqs.info	SSH_GATE_REFUSED|komando queue sqs info is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
 "queue sqs list --help"	full	queue.sqs.list	runs
 "queue sqs list --help"	netread	queue.sqs.list	runs
 "queue sqs list --help"	read	queue.sqs.list	runs
@@ -3002,10 +3002,10 @@
 "queue sqs message list --help"	netread	queue.sqs.message.list	runs
 "queue sqs message list --help"	read	queue.sqs.message.list	runs
 "queue sqs message list --help"	shell	queue.sqs.message.list	runs
-"queue sqs message list"	full	queue.sqs.message.list	runs
-"queue sqs message list"	netread	queue.sqs.message.list	runs
-"queue sqs message list"	read	queue.sqs.message.list	runs
-"queue sqs message list"	shell	queue.sqs.message.list	runs
+"queue sqs message list"	full	queue.sqs.message.list	SSH_GATE_REFUSED|komando queue sqs message list is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
+"queue sqs message list"	netread	queue.sqs.message.list	SSH_GATE_REFUSED|komando queue sqs message list is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
+"queue sqs message list"	read	queue.sqs.message.list	SSH_GATE_REFUSED|komando queue sqs message list is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
+"queue sqs message list"	shell	queue.sqs.message.list	SSH_GATE_REFUSED|komando queue sqs message list is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
 "queue sqs message"	full	queue.sqs.message	runs
 "queue sqs message"	netread	queue.sqs.message	runs
 "queue sqs message"	read	queue.sqs.message	runs
@@ -3066,18 +3066,18 @@
 "queue sqs topic list --help"	netread	queue.sqs.topic.list	runs
 "queue sqs topic list --help"	read	queue.sqs.topic.list	runs
 "queue sqs topic list --help"	shell	queue.sqs.topic.list	runs
-"queue sqs topic list"	full	queue.sqs.topic.list	runs
-"queue sqs topic list"	netread	queue.sqs.topic.list	runs
-"queue sqs topic list"	read	queue.sqs.topic.list	runs
-"queue sqs topic list"	shell	queue.sqs.topic.list	runs
+"queue sqs topic list"	full	queue.sqs.topic.list	SSH_GATE_REFUSED|komando queue sqs topic list is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
+"queue sqs topic list"	netread	queue.sqs.topic.list	SSH_GATE_REFUSED|komando queue sqs topic list is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
+"queue sqs topic list"	read	queue.sqs.topic.list	SSH_GATE_REFUSED|komando queue sqs topic list is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
+"queue sqs topic list"	shell	queue.sqs.topic.list	SSH_GATE_REFUSED|komando queue sqs topic list is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
 "queue sqs topic show --help"	full	queue.sqs.topic.show	runs
 "queue sqs topic show --help"	netread	queue.sqs.topic.show	runs
 "queue sqs topic show --help"	read	queue.sqs.topic.show	runs
 "queue sqs topic show --help"	shell	queue.sqs.topic.show	runs
-"queue sqs topic show"	full	queue.sqs.topic.show	runs
-"queue sqs topic show"	netread	queue.sqs.topic.show	runs
-"queue sqs topic show"	read	queue.sqs.topic.show	runs
-"queue sqs topic show"	shell	queue.sqs.topic.show	runs
+"queue sqs topic show"	full	queue.sqs.topic.show	SSH_GATE_REFUSED|komando queue sqs topic show is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
+"queue sqs topic show"	netread	queue.sqs.topic.show	SSH_GATE_REFUSED|komando queue sqs topic show is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
+"queue sqs topic show"	read	queue.sqs.topic.show	SSH_GATE_REFUSED|komando queue sqs topic show is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
+"queue sqs topic show"	shell	queue.sqs.topic.show	SSH_GATE_REFUSED|komando queue sqs topic show is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
 "queue sqs topic"	full	queue.sqs.topic	runs
 "queue sqs topic"	netread	queue.sqs.topic	runs
 "queue sqs topic"	read	queue.sqs.topic	runs
@@ -3122,46 +3122,46 @@
 "registry oci image copy --help"	netread	registry.oci.image.copy	runs
 "registry oci image copy --help"	read	registry.oci.image.copy	runs
 "registry oci image copy --help"	shell	registry.oci.image.copy	runs
-"registry oci image copy web"	full	registry.oci.image.copy	runs
+"registry oci image copy web"	full	registry.oci.image.copy	SSH_GATE_REFUSED|komando registry oci image copy is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
 "registry oci image copy web"	netread	registry.oci.image.copy	SSH_GATE_READ_ONLY|komando registry oci image copy is refused for a read-only key: it changes something
 "registry oci image copy web"	read	registry.oci.image.copy	SSH_GATE_READ_ONLY|komando registry oci image copy is refused for a read-only key: it changes something
-"registry oci image copy web"	shell	registry.oci.image.copy	runs
-"registry oci image copy"	full	registry.oci.image.copy	runs
+"registry oci image copy web"	shell	registry.oci.image.copy	SSH_GATE_REFUSED|komando registry oci image copy is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
+"registry oci image copy"	full	registry.oci.image.copy	SSH_GATE_REFUSED|komando registry oci image copy is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
 "registry oci image copy"	netread	registry.oci.image.copy	SSH_GATE_READ_ONLY|komando registry oci image copy is refused for a read-only key: it changes something
 "registry oci image copy"	read	registry.oci.image.copy	SSH_GATE_READ_ONLY|komando registry oci image copy is refused for a read-only key: it changes something
-"registry oci image copy"	shell	registry.oci.image.copy	runs
+"registry oci image copy"	shell	registry.oci.image.copy	SSH_GATE_REFUSED|komando registry oci image copy is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
 "registry oci image delete --help"	full	registry.oci.image.delete	runs
 "registry oci image delete --help"	netread	registry.oci.image.delete	runs
 "registry oci image delete --help"	read	registry.oci.image.delete	runs
 "registry oci image delete --help"	shell	registry.oci.image.delete	runs
-"registry oci image delete"	full	registry.oci.image.delete	runs
+"registry oci image delete"	full	registry.oci.image.delete	SSH_GATE_REFUSED|komando registry oci image delete is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
 "registry oci image delete"	netread	registry.oci.image.delete	SSH_GATE_READ_ONLY|komando registry oci image delete is refused for a read-only key: it changes something
 "registry oci image delete"	read	registry.oci.image.delete	SSH_GATE_READ_ONLY|komando registry oci image delete is refused for a read-only key: it changes something
-"registry oci image delete"	shell	registry.oci.image.delete	runs
+"registry oci image delete"	shell	registry.oci.image.delete	SSH_GATE_REFUSED|komando registry oci image delete is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
 "registry oci image list --help"	full	registry.oci.image.list	runs
 "registry oci image list --help"	netread	registry.oci.image.list	runs
 "registry oci image list --help"	read	registry.oci.image.list	runs
 "registry oci image list --help"	shell	registry.oci.image.list	runs
-"registry oci image list"	full	registry.oci.image.list	runs
-"registry oci image list"	netread	registry.oci.image.list	runs
-"registry oci image list"	read	registry.oci.image.list	runs
-"registry oci image list"	shell	registry.oci.image.list	runs
+"registry oci image list"	full	registry.oci.image.list	SSH_GATE_REFUSED|komando registry oci image list is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
+"registry oci image list"	netread	registry.oci.image.list	SSH_GATE_REFUSED|komando registry oci image list is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
+"registry oci image list"	read	registry.oci.image.list	SSH_GATE_REFUSED|komando registry oci image list is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
+"registry oci image list"	shell	registry.oci.image.list	SSH_GATE_REFUSED|komando registry oci image list is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
 "registry oci image prune --help"	full	registry.oci.image.prune	runs
 "registry oci image prune --help"	netread	registry.oci.image.prune	runs
 "registry oci image prune --help"	read	registry.oci.image.prune	runs
 "registry oci image prune --help"	shell	registry.oci.image.prune	runs
-"registry oci image prune"	full	registry.oci.image.prune	runs
+"registry oci image prune"	full	registry.oci.image.prune	SSH_GATE_REFUSED|komando registry oci image prune is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
 "registry oci image prune"	netread	registry.oci.image.prune	SSH_GATE_READ_ONLY|komando registry oci image prune is refused for a read-only key: it changes something
 "registry oci image prune"	read	registry.oci.image.prune	SSH_GATE_READ_ONLY|komando registry oci image prune is refused for a read-only key: it changes something
-"registry oci image prune"	shell	registry.oci.image.prune	runs
+"registry oci image prune"	shell	registry.oci.image.prune	SSH_GATE_REFUSED|komando registry oci image prune is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
 "registry oci image show --help"	full	registry.oci.image.show	runs
 "registry oci image show --help"	netread	registry.oci.image.show	runs
 "registry oci image show --help"	read	registry.oci.image.show	runs
 "registry oci image show --help"	shell	registry.oci.image.show	runs
-"registry oci image show"	full	registry.oci.image.show	runs
-"registry oci image show"	netread	registry.oci.image.show	runs
-"registry oci image show"	read	registry.oci.image.show	runs
-"registry oci image show"	shell	registry.oci.image.show	runs
+"registry oci image show"	full	registry.oci.image.show	SSH_GATE_REFUSED|komando registry oci image show is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
+"registry oci image show"	netread	registry.oci.image.show	SSH_GATE_REFUSED|komando registry oci image show is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
+"registry oci image show"	read	registry.oci.image.show	SSH_GATE_REFUSED|komando registry oci image show is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
+"registry oci image show"	shell	registry.oci.image.show	SSH_GATE_REFUSED|komando registry oci image show is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
 "registry oci image"	full	registry.oci.image	runs
 "registry oci image"	netread	registry.oci.image	runs
 "registry oci image"	read	registry.oci.image	runs
@@ -3362,50 +3362,50 @@
 "storage azblob object create --help"	netread	storage.azblob.object.create	runs
 "storage azblob object create --help"	read	storage.azblob.object.create	runs
 "storage azblob object create --help"	shell	storage.azblob.object.create	runs
-"storage azblob object create"	full	storage.azblob.object.create	runs
+"storage azblob object create"	full	storage.azblob.object.create	SSH_GATE_REFUSED|komando storage azblob object create is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
 "storage azblob object create"	netread	storage.azblob.object.create	SSH_GATE_READ_ONLY|komando storage azblob object create is refused for a read-only key: it changes something
 "storage azblob object create"	read	storage.azblob.object.create	SSH_GATE_READ_ONLY|komando storage azblob object create is refused for a read-only key: it changes something
-"storage azblob object create"	shell	storage.azblob.object.create	runs
+"storage azblob object create"	shell	storage.azblob.object.create	SSH_GATE_REFUSED|komando storage azblob object create is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
 "storage azblob object delete --help"	full	storage.azblob.object.delete	runs
 "storage azblob object delete --help"	netread	storage.azblob.object.delete	runs
 "storage azblob object delete --help"	read	storage.azblob.object.delete	runs
 "storage azblob object delete --help"	shell	storage.azblob.object.delete	runs
-"storage azblob object delete"	full	storage.azblob.object.delete	runs
+"storage azblob object delete"	full	storage.azblob.object.delete	SSH_GATE_REFUSED|komando storage azblob object delete is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
 "storage azblob object delete"	netread	storage.azblob.object.delete	SSH_GATE_READ_ONLY|komando storage azblob object delete is refused for a read-only key: it changes something
 "storage azblob object delete"	read	storage.azblob.object.delete	SSH_GATE_READ_ONLY|komando storage azblob object delete is refused for a read-only key: it changes something
-"storage azblob object delete"	shell	storage.azblob.object.delete	runs
+"storage azblob object delete"	shell	storage.azblob.object.delete	SSH_GATE_REFUSED|komando storage azblob object delete is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
 "storage azblob object link --help"	full	storage.azblob.object.link	runs
 "storage azblob object link --help"	netread	storage.azblob.object.link	runs
 "storage azblob object link --help"	read	storage.azblob.object.link	runs
 "storage azblob object link --help"	shell	storage.azblob.object.link	runs
-"storage azblob object link"	full	storage.azblob.object.link	runs
+"storage azblob object link"	full	storage.azblob.object.link	SSH_GATE_REFUSED|komando storage azblob object link is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
 "storage azblob object link"	netread	storage.azblob.object.link	SSH_GATE_READ_ONLY|komando storage azblob object link is refused for a read-only key: it makes a link that opens the data without a login
 "storage azblob object link"	read	storage.azblob.object.link	SSH_GATE_READ_ONLY|komando storage azblob object link is refused for a read-only key: it makes a link that opens the data without a login
-"storage azblob object link"	shell	storage.azblob.object.link	runs
+"storage azblob object link"	shell	storage.azblob.object.link	SSH_GATE_REFUSED|komando storage azblob object link is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
 "storage azblob object list --help"	full	storage.azblob.object.list	runs
 "storage azblob object list --help"	netread	storage.azblob.object.list	runs
 "storage azblob object list --help"	read	storage.azblob.object.list	runs
 "storage azblob object list --help"	shell	storage.azblob.object.list	runs
-"storage azblob object list"	full	storage.azblob.object.list	runs
-"storage azblob object list"	netread	storage.azblob.object.list	runs
-"storage azblob object list"	read	storage.azblob.object.list	runs
-"storage azblob object list"	shell	storage.azblob.object.list	runs
+"storage azblob object list"	full	storage.azblob.object.list	SSH_GATE_REFUSED|komando storage azblob object list is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
+"storage azblob object list"	netread	storage.azblob.object.list	SSH_GATE_REFUSED|komando storage azblob object list is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
+"storage azblob object list"	read	storage.azblob.object.list	SSH_GATE_REFUSED|komando storage azblob object list is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
+"storage azblob object list"	shell	storage.azblob.object.list	SSH_GATE_REFUSED|komando storage azblob object list is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
 "storage azblob object move --help"	full	storage.azblob.object.move	runs
 "storage azblob object move --help"	netread	storage.azblob.object.move	runs
 "storage azblob object move --help"	read	storage.azblob.object.move	runs
 "storage azblob object move --help"	shell	storage.azblob.object.move	runs
-"storage azblob object move"	full	storage.azblob.object.move	runs
+"storage azblob object move"	full	storage.azblob.object.move	SSH_GATE_REFUSED|komando storage azblob object move is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
 "storage azblob object move"	netread	storage.azblob.object.move	SSH_GATE_READ_ONLY|komando storage azblob object move is refused for a read-only key: it changes something
 "storage azblob object move"	read	storage.azblob.object.move	SSH_GATE_READ_ONLY|komando storage azblob object move is refused for a read-only key: it changes something
-"storage azblob object move"	shell	storage.azblob.object.move	runs
+"storage azblob object move"	shell	storage.azblob.object.move	SSH_GATE_REFUSED|komando storage azblob object move is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
 "storage azblob object read --help"	full	storage.azblob.object.read	runs
 "storage azblob object read --help"	netread	storage.azblob.object.read	runs
 "storage azblob object read --help"	read	storage.azblob.object.read	runs
 "storage azblob object read --help"	shell	storage.azblob.object.read	runs
-"storage azblob object read"	full	storage.azblob.object.read	runs
-"storage azblob object read"	netread	storage.azblob.object.read	runs
-"storage azblob object read"	read	storage.azblob.object.read	runs
-"storage azblob object read"	shell	storage.azblob.object.read	runs
+"storage azblob object read"	full	storage.azblob.object.read	SSH_GATE_REFUSED|komando storage azblob object read is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
+"storage azblob object read"	netread	storage.azblob.object.read	SSH_GATE_REFUSED|komando storage azblob object read is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
+"storage azblob object read"	read	storage.azblob.object.read	SSH_GATE_REFUSED|komando storage azblob object read is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
+"storage azblob object read"	shell	storage.azblob.object.read	SSH_GATE_REFUSED|komando storage azblob object read is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
 "storage azblob object"	full	storage.azblob.object	runs
 "storage azblob object"	netread	storage.azblob.object	runs
 "storage azblob object"	read	storage.azblob.object	runs
@@ -3482,42 +3482,42 @@
 "storage ftp object create --help"	netread	storage.ftp.object.create	runs
 "storage ftp object create --help"	read	storage.ftp.object.create	runs
 "storage ftp object create --help"	shell	storage.ftp.object.create	runs
-"storage ftp object create"	full	storage.ftp.object.create	runs
+"storage ftp object create"	full	storage.ftp.object.create	SSH_GATE_REFUSED|komando storage ftp object create is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
 "storage ftp object create"	netread	storage.ftp.object.create	SSH_GATE_READ_ONLY|komando storage ftp object create is refused for a read-only key: it changes something
 "storage ftp object create"	read	storage.ftp.object.create	SSH_GATE_READ_ONLY|komando storage ftp object create is refused for a read-only key: it changes something
-"storage ftp object create"	shell	storage.ftp.object.create	runs
+"storage ftp object create"	shell	storage.ftp.object.create	SSH_GATE_REFUSED|komando storage ftp object create is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
 "storage ftp object delete --help"	full	storage.ftp.object.delete	runs
 "storage ftp object delete --help"	netread	storage.ftp.object.delete	runs
 "storage ftp object delete --help"	read	storage.ftp.object.delete	runs
 "storage ftp object delete --help"	shell	storage.ftp.object.delete	runs
-"storage ftp object delete"	full	storage.ftp.object.delete	runs
+"storage ftp object delete"	full	storage.ftp.object.delete	SSH_GATE_REFUSED|komando storage ftp object delete is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
 "storage ftp object delete"	netread	storage.ftp.object.delete	SSH_GATE_READ_ONLY|komando storage ftp object delete is refused for a read-only key: it changes something
 "storage ftp object delete"	read	storage.ftp.object.delete	SSH_GATE_READ_ONLY|komando storage ftp object delete is refused for a read-only key: it changes something
-"storage ftp object delete"	shell	storage.ftp.object.delete	runs
+"storage ftp object delete"	shell	storage.ftp.object.delete	SSH_GATE_REFUSED|komando storage ftp object delete is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
 "storage ftp object list --help"	full	storage.ftp.object.list	runs
 "storage ftp object list --help"	netread	storage.ftp.object.list	runs
 "storage ftp object list --help"	read	storage.ftp.object.list	runs
 "storage ftp object list --help"	shell	storage.ftp.object.list	runs
-"storage ftp object list"	full	storage.ftp.object.list	runs
-"storage ftp object list"	netread	storage.ftp.object.list	runs
-"storage ftp object list"	read	storage.ftp.object.list	runs
-"storage ftp object list"	shell	storage.ftp.object.list	runs
+"storage ftp object list"	full	storage.ftp.object.list	SSH_GATE_REFUSED|komando storage ftp object list is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
+"storage ftp object list"	netread	storage.ftp.object.list	SSH_GATE_REFUSED|komando storage ftp object list is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
+"storage ftp object list"	read	storage.ftp.object.list	SSH_GATE_REFUSED|komando storage ftp object list is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
+"storage ftp object list"	shell	storage.ftp.object.list	SSH_GATE_REFUSED|komando storage ftp object list is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
 "storage ftp object move --help"	full	storage.ftp.object.move	runs
 "storage ftp object move --help"	netread	storage.ftp.object.move	runs
 "storage ftp object move --help"	read	storage.ftp.object.move	runs
 "storage ftp object move --help"	shell	storage.ftp.object.move	runs
-"storage ftp object move"	full	storage.ftp.object.move	runs
+"storage ftp object move"	full	storage.ftp.object.move	SSH_GATE_REFUSED|komando storage ftp object move is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
 "storage ftp object move"	netread	storage.ftp.object.move	SSH_GATE_READ_ONLY|komando storage ftp object move is refused for a read-only key: it changes something
 "storage ftp object move"	read	storage.ftp.object.move	SSH_GATE_READ_ONLY|komando storage ftp object move is refused for a read-only key: it changes something
-"storage ftp object move"	shell	storage.ftp.object.move	runs
+"storage ftp object move"	shell	storage.ftp.object.move	SSH_GATE_REFUSED|komando storage ftp object move is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
 "storage ftp object read --help"	full	storage.ftp.object.read	runs
 "storage ftp object read --help"	netread	storage.ftp.object.read	runs
 "storage ftp object read --help"	read	storage.ftp.object.read	runs
 "storage ftp object read --help"	shell	storage.ftp.object.read	runs
-"storage ftp object read"	full	storage.ftp.object.read	runs
-"storage ftp object read"	netread	storage.ftp.object.read	runs
-"storage ftp object read"	read	storage.ftp.object.read	runs
-"storage ftp object read"	shell	storage.ftp.object.read	runs
+"storage ftp object read"	full	storage.ftp.object.read	SSH_GATE_REFUSED|komando storage ftp object read is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
+"storage ftp object read"	netread	storage.ftp.object.read	SSH_GATE_REFUSED|komando storage ftp object read is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
+"storage ftp object read"	read	storage.ftp.object.read	SSH_GATE_REFUSED|komando storage ftp object read is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
+"storage ftp object read"	shell	storage.ftp.object.read	SSH_GATE_REFUSED|komando storage ftp object read is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
 "storage ftp object"	full	storage.ftp.object	runs
 "storage ftp object"	netread	storage.ftp.object	runs
 "storage ftp object"	read	storage.ftp.object	runs
@@ -3594,50 +3594,50 @@
 "storage gcs object create --help"	netread	storage.gcs.object.create	runs
 "storage gcs object create --help"	read	storage.gcs.object.create	runs
 "storage gcs object create --help"	shell	storage.gcs.object.create	runs
-"storage gcs object create"	full	storage.gcs.object.create	runs
+"storage gcs object create"	full	storage.gcs.object.create	SSH_GATE_REFUSED|komando storage gcs object create is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
 "storage gcs object create"	netread	storage.gcs.object.create	SSH_GATE_READ_ONLY|komando storage gcs object create is refused for a read-only key: it changes something
 "storage gcs object create"	read	storage.gcs.object.create	SSH_GATE_READ_ONLY|komando storage gcs object create is refused for a read-only key: it changes something
-"storage gcs object create"	shell	storage.gcs.object.create	runs
+"storage gcs object create"	shell	storage.gcs.object.create	SSH_GATE_REFUSED|komando storage gcs object create is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
 "storage gcs object delete --help"	full	storage.gcs.object.delete	runs
 "storage gcs object delete --help"	netread	storage.gcs.object.delete	runs
 "storage gcs object delete --help"	read	storage.gcs.object.delete	runs
 "storage gcs object delete --help"	shell	storage.gcs.object.delete	runs
-"storage gcs object delete"	full	storage.gcs.object.delete	runs
+"storage gcs object delete"	full	storage.gcs.object.delete	SSH_GATE_REFUSED|komando storage gcs object delete is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
 "storage gcs object delete"	netread	storage.gcs.object.delete	SSH_GATE_READ_ONLY|komando storage gcs object delete is refused for a read-only key: it changes something
 "storage gcs object delete"	read	storage.gcs.object.delete	SSH_GATE_READ_ONLY|komando storage gcs object delete is refused for a read-only key: it changes something
-"storage gcs object delete"	shell	storage.gcs.object.delete	runs
+"storage gcs object delete"	shell	storage.gcs.object.delete	SSH_GATE_REFUSED|komando storage gcs object delete is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
 "storage gcs object link --help"	full	storage.gcs.object.link	runs
 "storage gcs object link --help"	netread	storage.gcs.object.link	runs
 "storage gcs object link --help"	read	storage.gcs.object.link	runs
 "storage gcs object link --help"	shell	storage.gcs.object.link	runs
-"storage gcs object link"	full	storage.gcs.object.link	runs
+"storage gcs object link"	full	storage.gcs.object.link	SSH_GATE_REFUSED|komando storage gcs object link is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
 "storage gcs object link"	netread	storage.gcs.object.link	SSH_GATE_READ_ONLY|komando storage gcs object link is refused for a read-only key: it makes a link that opens the data without a login
 "storage gcs object link"	read	storage.gcs.object.link	SSH_GATE_READ_ONLY|komando storage gcs object link is refused for a read-only key: it makes a link that opens the data without a login
-"storage gcs object link"	shell	storage.gcs.object.link	runs
+"storage gcs object link"	shell	storage.gcs.object.link	SSH_GATE_REFUSED|komando storage gcs object link is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
 "storage gcs object list --help"	full	storage.gcs.object.list	runs
 "storage gcs object list --help"	netread	storage.gcs.object.list	runs
 "storage gcs object list --help"	read	storage.gcs.object.list	runs
 "storage gcs object list --help"	shell	storage.gcs.object.list	runs
-"storage gcs object list"	full	storage.gcs.object.list	runs
-"storage gcs object list"	netread	storage.gcs.object.list	runs
-"storage gcs object list"	read	storage.gcs.object.list	runs
-"storage gcs object list"	shell	storage.gcs.object.list	runs
+"storage gcs object list"	full	storage.gcs.object.list	SSH_GATE_REFUSED|komando storage gcs object list is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
+"storage gcs object list"	netread	storage.gcs.object.list	SSH_GATE_REFUSED|komando storage gcs object list is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
+"storage gcs object list"	read	storage.gcs.object.list	SSH_GATE_REFUSED|komando storage gcs object list is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
+"storage gcs object list"	shell	storage.gcs.object.list	SSH_GATE_REFUSED|komando storage gcs object list is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
 "storage gcs object move --help"	full	storage.gcs.object.move	runs
 "storage gcs object move --help"	netread	storage.gcs.object.move	runs
 "storage gcs object move --help"	read	storage.gcs.object.move	runs
 "storage gcs object move --help"	shell	storage.gcs.object.move	runs
-"storage gcs object move"	full	storage.gcs.object.move	runs
+"storage gcs object move"	full	storage.gcs.object.move	SSH_GATE_REFUSED|komando storage gcs object move is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
 "storage gcs object move"	netread	storage.gcs.object.move	SSH_GATE_READ_ONLY|komando storage gcs object move is refused for a read-only key: it changes something
 "storage gcs object move"	read	storage.gcs.object.move	SSH_GATE_READ_ONLY|komando storage gcs object move is refused for a read-only key: it changes something
-"storage gcs object move"	shell	storage.gcs.object.move	runs
+"storage gcs object move"	shell	storage.gcs.object.move	SSH_GATE_REFUSED|komando storage gcs object move is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
 "storage gcs object read --help"	full	storage.gcs.object.read	runs
 "storage gcs object read --help"	netread	storage.gcs.object.read	runs
 "storage gcs object read --help"	read	storage.gcs.object.read	runs
 "storage gcs object read --help"	shell	storage.gcs.object.read	runs
-"storage gcs object read"	full	storage.gcs.object.read	runs
-"storage gcs object read"	netread	storage.gcs.object.read	runs
-"storage gcs object read"	read	storage.gcs.object.read	runs
-"storage gcs object read"	shell	storage.gcs.object.read	runs
+"storage gcs object read"	full	storage.gcs.object.read	SSH_GATE_REFUSED|komando storage gcs object read is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
+"storage gcs object read"	netread	storage.gcs.object.read	SSH_GATE_REFUSED|komando storage gcs object read is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
+"storage gcs object read"	read	storage.gcs.object.read	SSH_GATE_REFUSED|komando storage gcs object read is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
+"storage gcs object read"	shell	storage.gcs.object.read	SSH_GATE_REFUSED|komando storage gcs object read is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
 "storage gcs object"	full	storage.gcs.object	runs
 "storage gcs object"	netread	storage.gcs.object	runs
 "storage gcs object"	read	storage.gcs.object	runs
@@ -3714,50 +3714,50 @@
 "storage s3 object create --help"	netread	storage.s3.object.create	runs
 "storage s3 object create --help"	read	storage.s3.object.create	runs
 "storage s3 object create --help"	shell	storage.s3.object.create	runs
-"storage s3 object create"	full	storage.s3.object.create	runs
+"storage s3 object create"	full	storage.s3.object.create	SSH_GATE_REFUSED|komando storage s3 object create is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
 "storage s3 object create"	netread	storage.s3.object.create	SSH_GATE_READ_ONLY|komando storage s3 object create is refused for a read-only key: it changes something
 "storage s3 object create"	read	storage.s3.object.create	SSH_GATE_READ_ONLY|komando storage s3 object create is refused for a read-only key: it changes something
-"storage s3 object create"	shell	storage.s3.object.create	runs
+"storage s3 object create"	shell	storage.s3.object.create	SSH_GATE_REFUSED|komando storage s3 object create is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
 "storage s3 object delete --help"	full	storage.s3.object.delete	runs
 "storage s3 object delete --help"	netread	storage.s3.object.delete	runs
 "storage s3 object delete --help"	read	storage.s3.object.delete	runs
 "storage s3 object delete --help"	shell	storage.s3.object.delete	runs
-"storage s3 object delete"	full	storage.s3.object.delete	runs
+"storage s3 object delete"	full	storage.s3.object.delete	SSH_GATE_REFUSED|komando storage s3 object delete is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
 "storage s3 object delete"	netread	storage.s3.object.delete	SSH_GATE_READ_ONLY|komando storage s3 object delete is refused for a read-only key: it changes something
 "storage s3 object delete"	read	storage.s3.object.delete	SSH_GATE_READ_ONLY|komando storage s3 object delete is refused for a read-only key: it changes something
-"storage s3 object delete"	shell	storage.s3.object.delete	runs
+"storage s3 object delete"	shell	storage.s3.object.delete	SSH_GATE_REFUSED|komando storage s3 object delete is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
 "storage s3 object link --help"	full	storage.s3.object.link	runs
 "storage s3 object link --help"	netread	storage.s3.object.link	runs
 "storage s3 object link --help"	read	storage.s3.object.link	runs
 "storage s3 object link --help"	shell	storage.s3.object.link	runs
-"storage s3 object link"	full	storage.s3.object.link	runs
+"storage s3 object link"	full	storage.s3.object.link	SSH_GATE_REFUSED|komando storage s3 object link is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
 "storage s3 object link"	netread	storage.s3.object.link	SSH_GATE_READ_ONLY|komando storage s3 object link is refused for a read-only key: it makes a link that opens the data without a login
 "storage s3 object link"	read	storage.s3.object.link	SSH_GATE_READ_ONLY|komando storage s3 object link is refused for a read-only key: it makes a link that opens the data without a login
-"storage s3 object link"	shell	storage.s3.object.link	runs
+"storage s3 object link"	shell	storage.s3.object.link	SSH_GATE_REFUSED|komando storage s3 object link is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
 "storage s3 object list --help"	full	storage.s3.object.list	runs
 "storage s3 object list --help"	netread	storage.s3.object.list	runs
 "storage s3 object list --help"	read	storage.s3.object.list	runs
 "storage s3 object list --help"	shell	storage.s3.object.list	runs
-"storage s3 object list"	full	storage.s3.object.list	runs
-"storage s3 object list"	netread	storage.s3.object.list	runs
-"storage s3 object list"	read	storage.s3.object.list	runs
-"storage s3 object list"	shell	storage.s3.object.list	runs
+"storage s3 object list"	full	storage.s3.object.list	SSH_GATE_REFUSED|komando storage s3 object list is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
+"storage s3 object list"	netread	storage.s3.object.list	SSH_GATE_REFUSED|komando storage s3 object list is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
+"storage s3 object list"	read	storage.s3.object.list	SSH_GATE_REFUSED|komando storage s3 object list is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
+"storage s3 object list"	shell	storage.s3.object.list	SSH_GATE_REFUSED|komando storage s3 object list is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
 "storage s3 object move --help"	full	storage.s3.object.move	runs
 "storage s3 object move --help"	netread	storage.s3.object.move	runs
 "storage s3 object move --help"	read	storage.s3.object.move	runs
 "storage s3 object move --help"	shell	storage.s3.object.move	runs
-"storage s3 object move"	full	storage.s3.object.move	runs
+"storage s3 object move"	full	storage.s3.object.move	SSH_GATE_REFUSED|komando storage s3 object move is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
 "storage s3 object move"	netread	storage.s3.object.move	SSH_GATE_READ_ONLY|komando storage s3 object move is refused for a read-only key: it changes something
 "storage s3 object move"	read	storage.s3.object.move	SSH_GATE_READ_ONLY|komando storage s3 object move is refused for a read-only key: it changes something
-"storage s3 object move"	shell	storage.s3.object.move	runs
+"storage s3 object move"	shell	storage.s3.object.move	SSH_GATE_REFUSED|komando storage s3 object move is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
 "storage s3 object read --help"	full	storage.s3.object.read	runs
 "storage s3 object read --help"	netread	storage.s3.object.read	runs
 "storage s3 object read --help"	read	storage.s3.object.read	runs
 "storage s3 object read --help"	shell	storage.s3.object.read	runs
-"storage s3 object read"	full	storage.s3.object.read	runs
-"storage s3 object read"	netread	storage.s3.object.read	runs
-"storage s3 object read"	read	storage.s3.object.read	runs
-"storage s3 object read"	shell	storage.s3.object.read	runs
+"storage s3 object read"	full	storage.s3.object.read	SSH_GATE_REFUSED|komando storage s3 object read is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
+"storage s3 object read"	netread	storage.s3.object.read	SSH_GATE_REFUSED|komando storage s3 object read is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
+"storage s3 object read"	read	storage.s3.object.read	SSH_GATE_REFUSED|komando storage s3 object read is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
+"storage s3 object read"	shell	storage.s3.object.read	SSH_GATE_REFUSED|komando storage s3 object read is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
 "storage s3 object"	full	storage.s3.object	runs
 "storage s3 object"	netread	storage.s3.object	runs
 "storage s3 object"	read	storage.s3.object	runs
@@ -3834,42 +3834,42 @@
 "storage sftp object create --help"	netread	storage.sftp.object.create	runs
 "storage sftp object create --help"	read	storage.sftp.object.create	runs
 "storage sftp object create --help"	shell	storage.sftp.object.create	runs
-"storage sftp object create"	full	storage.sftp.object.create	runs
+"storage sftp object create"	full	storage.sftp.object.create	SSH_GATE_REFUSED|komando storage sftp object create is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
 "storage sftp object create"	netread	storage.sftp.object.create	SSH_GATE_READ_ONLY|komando storage sftp object create is refused for a read-only key: it changes something
 "storage sftp object create"	read	storage.sftp.object.create	SSH_GATE_READ_ONLY|komando storage sftp object create is refused for a read-only key: it changes something
-"storage sftp object create"	shell	storage.sftp.object.create	runs
+"storage sftp object create"	shell	storage.sftp.object.create	SSH_GATE_REFUSED|komando storage sftp object create is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
 "storage sftp object delete --help"	full	storage.sftp.object.delete	runs
 "storage sftp object delete --help"	netread	storage.sftp.object.delete	runs
 "storage sftp object delete --help"	read	storage.sftp.object.delete	runs
 "storage sftp object delete --help"	shell	storage.sftp.object.delete	runs
-"storage sftp object delete"	full	storage.sftp.object.delete	runs
+"storage sftp object delete"	full	storage.sftp.object.delete	SSH_GATE_REFUSED|komando storage sftp object delete is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
 "storage sftp object delete"	netread	storage.sftp.object.delete	SSH_GATE_READ_ONLY|komando storage sftp object delete is refused for a read-only key: it changes something
 "storage sftp object delete"	read	storage.sftp.object.delete	SSH_GATE_READ_ONLY|komando storage sftp object delete is refused for a read-only key: it changes something
-"storage sftp object delete"	shell	storage.sftp.object.delete	runs
+"storage sftp object delete"	shell	storage.sftp.object.delete	SSH_GATE_REFUSED|komando storage sftp object delete is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
 "storage sftp object list --help"	full	storage.sftp.object.list	runs
 "storage sftp object list --help"	netread	storage.sftp.object.list	runs
 "storage sftp object list --help"	read	storage.sftp.object.list	runs
 "storage sftp object list --help"	shell	storage.sftp.object.list	runs
-"storage sftp object list"	full	storage.sftp.object.list	runs
-"storage sftp object list"	netread	storage.sftp.object.list	runs
-"storage sftp object list"	read	storage.sftp.object.list	runs
-"storage sftp object list"	shell	storage.sftp.object.list	runs
+"storage sftp object list"	full	storage.sftp.object.list	SSH_GATE_REFUSED|komando storage sftp object list is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
+"storage sftp object list"	netread	storage.sftp.object.list	SSH_GATE_REFUSED|komando storage sftp object list is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
+"storage sftp object list"	read	storage.sftp.object.list	SSH_GATE_REFUSED|komando storage sftp object list is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
+"storage sftp object list"	shell	storage.sftp.object.list	SSH_GATE_REFUSED|komando storage sftp object list is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
 "storage sftp object move --help"	full	storage.sftp.object.move	runs
 "storage sftp object move --help"	netread	storage.sftp.object.move	runs
 "storage sftp object move --help"	read	storage.sftp.object.move	runs
 "storage sftp object move --help"	shell	storage.sftp.object.move	runs
-"storage sftp object move"	full	storage.sftp.object.move	runs
+"storage sftp object move"	full	storage.sftp.object.move	SSH_GATE_REFUSED|komando storage sftp object move is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
 "storage sftp object move"	netread	storage.sftp.object.move	SSH_GATE_READ_ONLY|komando storage sftp object move is refused for a read-only key: it changes something
 "storage sftp object move"	read	storage.sftp.object.move	SSH_GATE_READ_ONLY|komando storage sftp object move is refused for a read-only key: it changes something
-"storage sftp object move"	shell	storage.sftp.object.move	runs
+"storage sftp object move"	shell	storage.sftp.object.move	SSH_GATE_REFUSED|komando storage sftp object move is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
 "storage sftp object read --help"	full	storage.sftp.object.read	runs
 "storage sftp object read --help"	netread	storage.sftp.object.read	runs
 "storage sftp object read --help"	read	storage.sftp.object.read	runs
 "storage sftp object read --help"	shell	storage.sftp.object.read	runs
-"storage sftp object read"	full	storage.sftp.object.read	runs
-"storage sftp object read"	netread	storage.sftp.object.read	runs
-"storage sftp object read"	read	storage.sftp.object.read	runs
-"storage sftp object read"	shell	storage.sftp.object.read	runs
+"storage sftp object read"	full	storage.sftp.object.read	SSH_GATE_REFUSED|komando storage sftp object read is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
+"storage sftp object read"	netread	storage.sftp.object.read	SSH_GATE_REFUSED|komando storage sftp object read is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
+"storage sftp object read"	read	storage.sftp.object.read	SSH_GATE_REFUSED|komando storage sftp object read is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
+"storage sftp object read"	shell	storage.sftp.object.read	SSH_GATE_REFUSED|komando storage sftp object read is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
 "storage sftp object"	full	storage.sftp.object	runs
 "storage sftp object"	netread	storage.sftp.object	runs
 "storage sftp object"	read	storage.sftp.object	runs
@@ -3946,42 +3946,42 @@
 "storage smb object create --help"	netread	storage.smb.object.create	runs
 "storage smb object create --help"	read	storage.smb.object.create	runs
 "storage smb object create --help"	shell	storage.smb.object.create	runs
-"storage smb object create"	full	storage.smb.object.create	runs
+"storage smb object create"	full	storage.smb.object.create	SSH_GATE_REFUSED|komando storage smb object create is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
 "storage smb object create"	netread	storage.smb.object.create	SSH_GATE_READ_ONLY|komando storage smb object create is refused for a read-only key: it changes something
 "storage smb object create"	read	storage.smb.object.create	SSH_GATE_READ_ONLY|komando storage smb object create is refused for a read-only key: it changes something
-"storage smb object create"	shell	storage.smb.object.create	runs
+"storage smb object create"	shell	storage.smb.object.create	SSH_GATE_REFUSED|komando storage smb object create is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
 "storage smb object delete --help"	full	storage.smb.object.delete	runs
 "storage smb object delete --help"	netread	storage.smb.object.delete	runs
 "storage smb object delete --help"	read	storage.smb.object.delete	runs
 "storage smb object delete --help"	shell	storage.smb.object.delete	runs
-"storage smb object delete"	full	storage.smb.object.delete	runs
+"storage smb object delete"	full	storage.smb.object.delete	SSH_GATE_REFUSED|komando storage smb object delete is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
 "storage smb object delete"	netread	storage.smb.object.delete	SSH_GATE_READ_ONLY|komando storage smb object delete is refused for a read-only key: it changes something
 "storage smb object delete"	read	storage.smb.object.delete	SSH_GATE_READ_ONLY|komando storage smb object delete is refused for a read-only key: it changes something
-"storage smb object delete"	shell	storage.smb.object.delete	runs
+"storage smb object delete"	shell	storage.smb.object.delete	SSH_GATE_REFUSED|komando storage smb object delete is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
 "storage smb object list --help"	full	storage.smb.object.list	runs
 "storage smb object list --help"	netread	storage.smb.object.list	runs
 "storage smb object list --help"	read	storage.smb.object.list	runs
 "storage smb object list --help"	shell	storage.smb.object.list	runs
-"storage smb object list"	full	storage.smb.object.list	runs
-"storage smb object list"	netread	storage.smb.object.list	runs
-"storage smb object list"	read	storage.smb.object.list	runs
-"storage smb object list"	shell	storage.smb.object.list	runs
+"storage smb object list"	full	storage.smb.object.list	SSH_GATE_REFUSED|komando storage smb object list is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
+"storage smb object list"	netread	storage.smb.object.list	SSH_GATE_REFUSED|komando storage smb object list is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
+"storage smb object list"	read	storage.smb.object.list	SSH_GATE_REFUSED|komando storage smb object list is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
+"storage smb object list"	shell	storage.smb.object.list	SSH_GATE_REFUSED|komando storage smb object list is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
 "storage smb object move --help"	full	storage.smb.object.move	runs
 "storage smb object move --help"	netread	storage.smb.object.move	runs
 "storage smb object move --help"	read	storage.smb.object.move	runs
 "storage smb object move --help"	shell	storage.smb.object.move	runs
-"storage smb object move"	full	storage.smb.object.move	runs
+"storage smb object move"	full	storage.smb.object.move	SSH_GATE_REFUSED|komando storage smb object move is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
 "storage smb object move"	netread	storage.smb.object.move	SSH_GATE_READ_ONLY|komando storage smb object move is refused for a read-only key: it changes something
 "storage smb object move"	read	storage.smb.object.move	SSH_GATE_READ_ONLY|komando storage smb object move is refused for a read-only key: it changes something
-"storage smb object move"	shell	storage.smb.object.move	runs
+"storage smb object move"	shell	storage.smb.object.move	SSH_GATE_REFUSED|komando storage smb object move is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
 "storage smb object read --help"	full	storage.smb.object.read	runs
 "storage smb object read --help"	netread	storage.smb.object.read	runs
 "storage smb object read --help"	read	storage.smb.object.read	runs
 "storage smb object read --help"	shell	storage.smb.object.read	runs
-"storage smb object read"	full	storage.smb.object.read	runs
-"storage smb object read"	netread	storage.smb.object.read	runs
-"storage smb object read"	read	storage.smb.object.read	runs
-"storage smb object read"	shell	storage.smb.object.read	runs
+"storage smb object read"	full	storage.smb.object.read	SSH_GATE_REFUSED|komando storage smb object read is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
+"storage smb object read"	netread	storage.smb.object.read	SSH_GATE_REFUSED|komando storage smb object read is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
+"storage smb object read"	read	storage.smb.object.read	SSH_GATE_REFUSED|komando storage smb object read is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
+"storage smb object read"	shell	storage.smb.object.read	SSH_GATE_REFUSED|komando storage smb object read is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
 "storage smb object"	full	storage.smb.object	runs
 "storage smb object"	netread	storage.smb.object	runs
 "storage smb object"	read	storage.smb.object	runs
@@ -4058,42 +4058,42 @@
 "storage webdav object create --help"	netread	storage.webdav.object.create	runs
 "storage webdav object create --help"	read	storage.webdav.object.create	runs
 "storage webdav object create --help"	shell	storage.webdav.object.create	runs
-"storage webdav object create"	full	storage.webdav.object.create	runs
+"storage webdav object create"	full	storage.webdav.object.create	SSH_GATE_REFUSED|komando storage webdav object create is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
 "storage webdav object create"	netread	storage.webdav.object.create	SSH_GATE_READ_ONLY|komando storage webdav object create is refused for a read-only key: it changes something
 "storage webdav object create"	read	storage.webdav.object.create	SSH_GATE_READ_ONLY|komando storage webdav object create is refused for a read-only key: it changes something
-"storage webdav object create"	shell	storage.webdav.object.create	runs
+"storage webdav object create"	shell	storage.webdav.object.create	SSH_GATE_REFUSED|komando storage webdav object create is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
 "storage webdav object delete --help"	full	storage.webdav.object.delete	runs
 "storage webdav object delete --help"	netread	storage.webdav.object.delete	runs
 "storage webdav object delete --help"	read	storage.webdav.object.delete	runs
 "storage webdav object delete --help"	shell	storage.webdav.object.delete	runs
-"storage webdav object delete"	full	storage.webdav.object.delete	runs
+"storage webdav object delete"	full	storage.webdav.object.delete	SSH_GATE_REFUSED|komando storage webdav object delete is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
 "storage webdav object delete"	netread	storage.webdav.object.delete	SSH_GATE_READ_ONLY|komando storage webdav object delete is refused for a read-only key: it changes something
 "storage webdav object delete"	read	storage.webdav.object.delete	SSH_GATE_READ_ONLY|komando storage webdav object delete is refused for a read-only key: it changes something
-"storage webdav object delete"	shell	storage.webdav.object.delete	runs
+"storage webdav object delete"	shell	storage.webdav.object.delete	SSH_GATE_REFUSED|komando storage webdav object delete is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
 "storage webdav object list --help"	full	storage.webdav.object.list	runs
 "storage webdav object list --help"	netread	storage.webdav.object.list	runs
 "storage webdav object list --help"	read	storage.webdav.object.list	runs
 "storage webdav object list --help"	shell	storage.webdav.object.list	runs
-"storage webdav object list"	full	storage.webdav.object.list	runs
-"storage webdav object list"	netread	storage.webdav.object.list	runs
-"storage webdav object list"	read	storage.webdav.object.list	runs
-"storage webdav object list"	shell	storage.webdav.object.list	runs
+"storage webdav object list"	full	storage.webdav.object.list	SSH_GATE_REFUSED|komando storage webdav object list is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
+"storage webdav object list"	netread	storage.webdav.object.list	SSH_GATE_REFUSED|komando storage webdav object list is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
+"storage webdav object list"	read	storage.webdav.object.list	SSH_GATE_REFUSED|komando storage webdav object list is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
+"storage webdav object list"	shell	storage.webdav.object.list	SSH_GATE_REFUSED|komando storage webdav object list is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
 "storage webdav object move --help"	full	storage.webdav.object.move	runs
 "storage webdav object move --help"	netread	storage.webdav.object.move	runs
 "storage webdav object move --help"	read	storage.webdav.object.move	runs
 "storage webdav object move --help"	shell	storage.webdav.object.move	runs
-"storage webdav object move"	full	storage.webdav.object.move	runs
+"storage webdav object move"	full	storage.webdav.object.move	SSH_GATE_REFUSED|komando storage webdav object move is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
 "storage webdav object move"	netread	storage.webdav.object.move	SSH_GATE_READ_ONLY|komando storage webdav object move is refused for a read-only key: it changes something
 "storage webdav object move"	read	storage.webdav.object.move	SSH_GATE_READ_ONLY|komando storage webdav object move is refused for a read-only key: it changes something
-"storage webdav object move"	shell	storage.webdav.object.move	runs
+"storage webdav object move"	shell	storage.webdav.object.move	SSH_GATE_REFUSED|komando storage webdav object move is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
 "storage webdav object read --help"	full	storage.webdav.object.read	runs
 "storage webdav object read --help"	netread	storage.webdav.object.read	runs
 "storage webdav object read --help"	read	storage.webdav.object.read	runs
 "storage webdav object read --help"	shell	storage.webdav.object.read	runs
-"storage webdav object read"	full	storage.webdav.object.read	runs
-"storage webdav object read"	netread	storage.webdav.object.read	runs
-"storage webdav object read"	read	storage.webdav.object.read	runs
-"storage webdav object read"	shell	storage.webdav.object.read	runs
+"storage webdav object read"	full	storage.webdav.object.read	SSH_GATE_REFUSED|komando storage webdav object read is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
+"storage webdav object read"	netread	storage.webdav.object.read	SSH_GATE_REFUSED|komando storage webdav object read is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
+"storage webdav object read"	read	storage.webdav.object.read	SSH_GATE_REFUSED|komando storage webdav object read is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
+"storage webdav object read"	shell	storage.webdav.object.read	SSH_GATE_REFUSED|komando storage webdav object read is refused for a key: the gate cannot tell where this command connects, so a key does not run it; the gate runs commands on servers, not on this computer
 "storage webdav object"	full	storage.webdav.object	runs
 "storage webdav object"	netread	storage.webdav.object	runs
 "storage webdav object"	read	storage.webdav.object	runs

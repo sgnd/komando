@@ -64,6 +64,9 @@ func openAccess(cl *call, ctx context.Context, st *store.State, c *store.Conn) (
 		if err != nil {
 			return nil, err
 		}
+		if cl.gated() {
+			d = gateDialThroughVPN(d) // the gate's check for this computer applies through a VPN too
+		}
 		a.Dial, a.vpn = d, closer
 		return a, nil
 	}

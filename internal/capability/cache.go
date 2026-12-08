@@ -39,7 +39,7 @@ func keyLeaves(p provider) []Leaf {
 	}}
 }
 
-var cacheLeaves = each(cacheProviders, func(p provider) []Leaf {
+var cacheLeaves = connecting(each(cacheProviders, func(p provider) []Leaf {
 	return append(append(conns("cache", "cache.add").leaves(p), keyLeaves(p)...), Leaf{
 		Key:  Key{Type: "cache", Provider: p.name, Verb: "raw"},
 		Args: []Arg{{Name: "NAME"}, {Name: "COMMAND", Many: true, Dash: true}}, Options: []Option{writeOpt},
@@ -48,4 +48,4 @@ var cacheLeaves = each(cacheProviders, func(p provider) []Leaf {
 		Example: "  komando cache " + p.name + " raw " + p.entry + " -- " + p.rawExample + "\n  komando cache " + p.name + " raw " + p.entry + " --write -- " + p.writeExample + " --dry-run",
 		Today:   []string{"cache.run"}, Carries: idsOf("cache", "get", "info", "keys", "rm", "set"),
 	})
-})
+}))

@@ -118,7 +118,20 @@ type Leaf struct {
 	LocalRead  bool     // runs when the store cannot be written
 	LeavesHome bool     // run as root it never touches ~/.komando
 	Synonyms   []string // plain words people type for the verb (ls)
-	Stops      []string // the in-command stops it runs, by function name
+	// Entry is set on the seven verbs that keep an entry's own record (add,
+	// edit, list, remove, rename, show, test), made by inventory.leaves.
+	// Connects is set on every other leaf of a type of saved entries (a
+	// database, a cache, a queue, a bucket, a registry, a cluster): the command
+	// connects to the saved entry its first argument names. The ssh-gate reads
+	// its target from it, so a command added to those tables is checked for a
+	// target on this computer without a line of its own.
+	Entry    bool
+	Connects bool
+	// Local says why a leaf of such a table connects to no entry: it works on
+	// komando's own records (the tunnels it keeps). Never set it for a command
+	// that reaches a server.
+	Local string
+	Stops []string // the in-command stops it runs, by function name
 
 	// Today (pre-cut) are today's command IDs whose safety key (cmdKeys in internal/cli) is
 	// this leaf's (type, area, verb). Carries (pre-cut) are today's IDs
