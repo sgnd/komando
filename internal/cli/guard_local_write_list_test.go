@@ -261,6 +261,7 @@ var otherPackageWriters = map[string]string{
 	"store.Lock":                "a lock file in komando's folder",
 	"store.backupFormat2":       "the backup of the store before the move to format 3, in komando's folder",
 	"store.RemoveBackupParts":   "removes the .partial files of a stopped move to format 3, in komando's folder",
+	"store.RemoveOldCopies":     "removes old copies of the store komando made in its own folder, after a person's yes",
 	"store.tryLock":             "a lock file in komando's folder",
 	"store.WriteFileAtomic":     "writes where its caller says; the callers here are checked by TestEveryLocalWriterIsGuarded",
 	"tmpclean.RemoveAll":        "komando's own temporary files",

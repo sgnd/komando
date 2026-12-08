@@ -233,8 +233,14 @@ new names in one write step with its audit record. The older record keeps
 the name, so what uses the name reaches it as before; a server that
 reached the newer record by its ID follows it; a value is sealed again
 under its new name. Nothing is deleted. The copy holds every secret of
-the store, sealed as `store.db` is: komando never removes it, so delete it
-yourself once komando works again.
+the store, sealed as `store.db` is: komando never removes it on its own.
+Once komando works again, `komando doctor --remove-old-copies` in your own
+terminal shows each old copy with its size and age and removes them after
+your yes (`--dry-run` shows them only). It removes none while the store
+does not open, or `store.db` is missing (`STORE_REPAIR_REQUIRED`): after a repair
+that went wrong, an old copy may be the only way back, so repair the store
+with `komando doctor` first. `komando doctor` names each one
+with its age, that command and the line that removes that one file.
 
 With the key in `store.key` or a passphrase, the store is compared only
 when the keychain keeps a count for this folder: then it is a backup from

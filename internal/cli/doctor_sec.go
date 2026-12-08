@@ -498,8 +498,8 @@ func commonSecretsCheck(add func(name string, ok, warn bool, detail string, fix 
 	}
 }
 
-// backupsCheck names each backup the store migration left, with its age
-// (migration note M9), and removes the .partial file of a backup a
+// backupsCheck names each old copy of the store, with its age and the way
+// to remove it (oldCopiesCheck), and removes the .partial file of a backup a
 // stopped migration never finished: it was never a backup. A dry run
 // removes nothing and says what doctor would remove.
 func backupsCheck(cl *call, add func(name string, ok, warn bool, detail string, fix ...string)) {
@@ -514,13 +514,5 @@ func backupsCheck(cl *call, add func(name string, ok, warn bool, detail string, 
 	} else if len(gone) > 0 {
 		add("backups", true, false, "removed "+strconv.Itoa(len(gone))+" half-written backup file(s) a stopped store migration left")
 	}
-	bs, err := store.Backups()
-	if err != nil {
-		add("backups", false, true, "the backups could not be listed: "+err.Error())
-		return
-	}
-	for _, b := range bs {
-		days := int(time.Since(b.Modified).Hours() / 24)
-		add("backups", false, true, b.Name+" ("+strconv.Itoa(days)+" days old) holds every secret as it was before komando moved its store to format 3, and opens only with komando "+store.LastFormat2Release+": remove it once this komando works for you")
-	}
+	oldCopiesCheck(cl, add)
 }
