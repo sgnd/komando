@@ -46,7 +46,7 @@ var answerDocs = []answerDoc{
 	{"komando queue KIND message create CONN TOPIC", reflect.TypeOf(queueSent{})},
 	{"komando queue KIND topic create CONN TOPIC", reflect.TypeOf(queueCreated{})},
 	{"komando queue KIND topic delete CONN TOPIC...", reflect.TypeOf(queueDeleted{})},
-	{"komando queue KIND message delete CONN TOPIC --all", reflect.TypeOf(queuePurged{})},
+	{"komando queue KIND message delete CONN TOPIC", reflect.TypeOf(queuePurged{})},
 	{"komando database KIND backup CONN, and database KIND restore CONN", reflect.TypeOf(transferData{})},
 }
 
@@ -73,37 +73,42 @@ func fieldNotes(t *testing.T, dirs ...string) map[string]string {
 	t.Helper()
 	notes := map[string]string{}
 	for _, dir := range dirs {
-		pkgs, err := parser.ParseDir(token.NewFileSet(), dir, func(fi os.FileInfo) bool { return !strings.HasSuffix(fi.Name(), "_test.go") }, parser.ParseComments)
+		entries, err := os.ReadDir(dir)
 		if err != nil {
 			t.Fatal(err)
 		}
-		for _, pkg := range pkgs {
-			for _, f := range pkg.Files {
-				ast.Inspect(f, func(n ast.Node) bool {
-					ts, ok := n.(*ast.TypeSpec)
-					if !ok {
-						return true
-					}
-					st, ok := ts.Type.(*ast.StructType)
-					if !ok {
-						return true
-					}
-					for _, fld := range st.Fields.List {
-						text := ""
-						switch {
-						case fld.Comment != nil:
-							text = fld.Comment.Text()
-						case fld.Doc != nil:
-							text = fld.Doc.Text()
-						}
-						text = strings.Join(strings.Fields(text), " ")
-						for _, name := range fld.Names {
-							notes[ts.Name.Name+"."+name.Name] = text
-						}
-					}
-					return true
-				})
+		for _, e := range entries {
+			if e.IsDir() || !strings.HasSuffix(e.Name(), ".go") || strings.HasSuffix(e.Name(), "_test.go") {
+				continue
 			}
+			f, err := parser.ParseFile(token.NewFileSet(), filepath.Join(dir, e.Name()), nil, parser.ParseComments)
+			if err != nil {
+				t.Fatal(err)
+			}
+			ast.Inspect(f, func(n ast.Node) bool {
+				ts, ok := n.(*ast.TypeSpec)
+				if !ok {
+					return true
+				}
+				st, ok := ts.Type.(*ast.StructType)
+				if !ok {
+					return true
+				}
+				for _, fld := range st.Fields.List {
+					text := ""
+					switch {
+					case fld.Comment != nil:
+						text = fld.Comment.Text()
+					case fld.Doc != nil:
+						text = fld.Doc.Text()
+					}
+					text = strings.Join(strings.Fields(text), " ")
+					for _, name := range fld.Names {
+						notes[ts.Name.Name+"."+name.Name] = text
+					}
+				}
+				return true
+			})
 		}
 	}
 	return notes
@@ -294,8 +299,8 @@ func TestAnswersPageNamesTheRecordedFields(t *testing.T) {
 	for _, c := range []struct{ key, section string }{
 		{"database postgres backup pg --to shape-backup.sql.gz --dry-run", "Backup and restore"},
 		{"database postgres restore pg --from shape-restore.sql --dry-run", "Backup and restore"},
-		{"database postgres user add pg shape_user --credential pg-pass --dry-run", "`komando database KIND user add` and `user edit`"},
-		{"database postgres user edit pg shape_user --credential pg-pass --dry-run", "`komando database KIND user add` and `user edit`"},
+		{"database postgres user add pg shape_user --credential pg-pass --dry-run", "`komando database KIND user add` and `komando database KIND user edit`"},
+		{"database postgres user edit pg shape_user --credential pg-pass --dry-run", "`komando database KIND user add` and `komando database KIND user edit`"},
 	} {
 		sh, ok := shapes[c.key]
 		if !ok {

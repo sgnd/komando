@@ -38,7 +38,7 @@ The text answer of a backup or restore dry run is one sentence made from
 `tool`, `runs_on` and `file` (`dry run: would run TOOL on RUNS_ON for FILE`);
 the JSON has no sentence field, so a program words it from those three.
 
-## `komando database KIND user add` and `user edit`
+## `komando database KIND user add` and `komando database KIND user edit`
 
 `data` of `komando database postgres user add CONN USER --credential NAME`
 (MySQL and ClickHouse alike):
@@ -507,7 +507,7 @@ name; `low_priority` is `true` when the tool runs under `nice` and `ionice`.
 | `topics[].subscription` | text, optional | every engine | pubsub: a subscription (a topic is in Topic) |
 | `topics[].topic` | text, optional | every engine | kafka |
 
-### `komando queue KIND message delete CONN TOPIC --all`
+### `komando queue KIND message delete CONN TOPIC`
 
 | Field | Type | For | Meaning |
 |---|---|---|---|
