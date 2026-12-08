@@ -11,6 +11,11 @@ its highlights; the sections below them give the details. Versions follow
 
 - **`komando list` rows carry labels, and a server's row says how komando reaches it.** Every row has the entry's `labels` (with its `tags`, as `host show` and `conn show` have them), a server's row `transport` (`ssh` or `winrm`), and every row `created_at` (RFC 3339, UTC; left out when the store has no time for an entry), so an app filters and sorts the list without a `show` per entry. The text table gains a `LABELS` column.
 
+### Changed
+
+- **For an AI agent, a cache write whose count confirms a guess asks a person, and so does memcached `stats conns`.** `SADD`, `SREM`, `SMOVE`, `LREM`, `HSET`, `HSETNX`, `HDEL`, `ZADD`, `ZREM`, `ZREMRANGEBYSCORE`, `ZREMRANGEBYRANK`, `ZREMRANGEBYLEX`, `XDEL`, `XACK` and `PFADD` answer whether a member, field, value or ID was there, so a guess could be confirmed without asking. They now take the same gate as a value read. memcached `stats conns` names the clients' addresses and asks too; only plain `stats` and its counters (`slabs`, `items`, `sizes`, `settings`, `extstore`, `proxy`) stay free, and a `stats` group added later asks by default.
+- **The approval window of a destructive raw cache command says when its reply can hold stored data.** `GETDEL` and `EVAL` show "its reply can hold stored data, which the agent then reads" with their reason. The cache page of the docs no longer lists `DEL` and memcached `delete` among the free writes: both delete keys and ask.
+
 ## [0.27.0] - 2026-12-08
 
 ### Highlights

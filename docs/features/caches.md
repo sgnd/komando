@@ -199,14 +199,22 @@ Free for it are only:
   `PEXPIRETIME`, `EXISTS`, `STRLEN`, `HSTRLEN`, `LLEN`, `HLEN`, `SCARD`,
   `ZCARD`, `XLEN`, `MEMORY USAGE` and `STATS`, `OBJECT ENCODING` and
   `FREQ`, `LATENCY`, and `CLUSTER INFO`, `SLOTS` and `SHARDS`; for
-  memcached `version` and `stats` (not `stats cachedump` or `stats detail
-  dump`). `EXISTS` and `TYPE` on a key name the agent guesses tell it
-  whether that key exists;
-- the writes that answer only OK, a count or an ID, with `--write`: `SET`
-  (without `GET`), `DEL`, the `EXPIRE` family, `PERSIST`, the pushes,
-  `HSET`, `SADD`, `ZADD` (without `INCR`), `XADD` and the like; for
-  memcached `set`, `add`, `replace`, `append`, `prepend`, `cas`, `delete`
-  and `touch`.
+  memcached `version` and `stats` with its counters (`stats slabs`, `items`,
+  `sizes`, `settings`); `stats conns` names the clients' addresses, and
+  `stats cachedump` and `stats detail dump` name keys, so they ask.
+  `EXISTS` and `TYPE` on a key name the agent guesses tell it whether that
+  key exists;
+- the writes that answer only OK, a length, an ID or the number of keys they
+  touched, with `--write`: `SET` (without `GET`), `EXPIRE` and the other
+  `EXPIRE` commands, `PERSIST`, the pushes, `XADD` and the like; for
+  memcached `set`, `add`, `replace`, `append`, `prepend`, `cas` and `touch`.
+  A write whose count says whether a guessed member, field, value or ID was
+  there asks like a read: `SADD`, `SREM`, `SMOVE`, `LREM`, `HSET`, `HSETNX`,
+  `HDEL`, `ZADD`, `ZREM`, `ZREMRANGEBYSCORE`, `ZREMRANGEBYRANK`,
+  `ZREMRANGEBYLEX`, `XDEL`, `XACK` and `PFADD`.
+
+`DEL` and `UNLINK`, and memcached `delete`, are not free: they delete a key,
+so they ask a person for an AI agent like the other deletes below.
 
 For you, every read is a read.
 
