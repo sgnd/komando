@@ -5,6 +5,7 @@ import (
 	"os"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/sgnd/komando/internal/out"
 	"github.com/sgnd/komando/internal/store"
@@ -152,5 +153,94 @@ func TestPTYNewStoreAsksYesTakesAPassphrase(t *testing.T) {
 	}
 	if err := opensWith(t, ptyNewPass); err != nil {
 		t.Fatal(err)
+	}
+}
+
+// A person's --yes at a terminal is never asked: the key file and its
+// warning, as for a script. (At a real terminal: in this test process a
+// question is never asked, so only a child shows it.)
+func TestPTYNewKeyFileStoreNotAskedWithYes(t *testing.T) {
+	noStoreNoPass(t)
+	p := startPTY(t, "host", "ssh", "add", "web1", "root@10.0.0.5", "--yes")
+	p.waitFor("Warning:") // the key file's warning, only after the store is made
+	if code := p.exitWithin(30 * time.Second); code != 0 {
+		t.Fatalf("exit %d; the screen:\n%s", code, p.shown())
+	}
+	screen := strings.Join(strings.Fields(p.shown()), " ")
+	if strings.Contains(screen, "Protect the store") || !strings.Contains(screen, keyFileRiskWords) || !keyFileThere(t) {
+		t.Errorf("key file %v, the screen:\n%s", keyFileThere(t), screen)
+	}
+}
+
+// Who may be asked for a new store's passphrase: a person at a terminal
+// only; never CI (the pty child's tests drop CI, so this is the decision
+// itself), --yes, a script or an AI agent.
+func TestOffersStorePassphrase(t *testing.T) {
+	noAgent(t)
+	atTerminal(t)
+	if !offersStorePassphrase(tcl) {
+		t.Error("a person at a terminal is not asked")
+	}
+	setCallerEnv(t, "CI", "true")
+	if offersStorePassphrase(tcl) {
+		t.Error("a CI run is asked")
+	}
+	setCallerEnv(t, "CI", "")
+	setGate(tcl, true, gateYes)
+	if offersStorePassphrase(tcl) {
+		t.Error("--yes is asked")
+	}
+	setGate(tcl, false, gateYes)
+	setCallerEnv(t, "CLAUDECODE", "1")
+	if offersStorePassphrase(tcl) {
+		t.Error("an AI agent is asked")
+	}
+	if offersStorePassphrase(nil) {
+		t.Error("no call is asked")
+	}
+}
+
+// End of input at the question (Ctrl-D) is no: the key file and its warning.
+func TestPTYNewStoreEndOfInputKeepsKeyFile(t *testing.T) {
+	noStoreNoPass(t)
+	p := startPTY(t, "host", "ssh", "add", "web1", "root@10.0.0.5")
+	p.answer(newStoreQuestion, "\x04")
+	if code := p.exit(); code != 0 {
+		t.Fatalf("exit %d; the screen:\n%s", code, p.shown())
+	}
+	if screen := strings.Join(strings.Fields(p.shown()), " "); !strings.Contains(screen, keyFileRiskWords) {
+		t.Errorf("the screen:\n%s", screen)
+	}
+	if !keyFileThere(t) {
+		t.Error("no store.key after end of input")
+	}
+}
+
+// A passphrase that is too short, or typed differently twice, stops the
+// command: no store and no key file are left behind.
+func TestPTYNewStoreBadPassphraseLeavesNothing(t *testing.T) {
+	for _, c := range []struct{ name, first, second, code string }{
+		{"weak", "short", "", "WEAK_PASSPHRASE"},
+		{"mismatch", ptyNewPass, ptyNewPass + "-other", "PASSPHRASE_MISMATCH"},
+	} {
+		noStoreNoPass(t)
+		p := startPTY(t, "host", "ssh", "add", "web1", "root@10.0.0.5")
+		p.answer(newStoreQuestion, "y\r")
+		p.answer("New vault passphrase (hidden): ", c.first+"\r")
+		if c.second != "" {
+			p.answer("Type it again (hidden): ", c.second+"\r")
+		}
+		if code := p.exit(); code == 0 {
+			t.Errorf("%s: exit 0; the screen:\n%s", c.name, p.shown())
+		}
+		if screen := p.shown(); !strings.Contains(screen, c.code) && !strings.Contains(screen, "nothing was changed") {
+			t.Errorf("%s: the screen:\n%s", c.name, screen)
+		}
+		if _, err := os.Stat(store.Path(store.StoreFile)); err == nil {
+			t.Errorf("%s: a store was made", c.name)
+		}
+		if keyFileThere(t) {
+			t.Errorf("%s: a key file was made", c.name)
+		}
 	}
 }
