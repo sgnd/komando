@@ -339,7 +339,7 @@ func (p *Printer) meta() Meta {
 	p.mu.Lock()
 	pinned, warns, cut, ns, sum := slices.Clone(p.pinned), slices.Clone(p.warns), p.cut, slices.Clone(p.notSim), p.bodySum
 	p.mu.Unlock()
-	return Meta{Contract: Contract, Version: p.Version, DurationMS: time.Since(p.Start).Milliseconds(), DryRun: p.DryRun, Skipped: safeSkipped(p.skipped), WouldBeBlocked: p.blocked, WouldNeed: slices.Clone(p.need),
+	return Meta{Contract: Contract, Version: p.Version, DurationMS: time.Since(p.Start).Milliseconds(), DryRun: p.DryRun, Skipped: safeSkipped(p.skipped), WouldBeBlocked: p.scrubErr(p.blocked), WouldNeed: slices.Clone(p.need),
 		HostKeysPinned: pinned, Warnings: safeNotes(warns), Truncated: cut, NotSimulated: safeNotes(ns), BodySHA256: sum}
 }
 
@@ -348,7 +348,7 @@ func (p *Printer) meta() Meta {
 // (meta.would_need).
 func (p *Printer) WouldBlock(e *Error) {
 	if p.blocked == nil {
-		p.blocked = p.scrubErr(e)
+		p.blocked = e
 	}
 	for _, f := range e.Flags() {
 		if !slices.Contains(p.need, f) {
@@ -454,8 +454,8 @@ func (p *Printer) Print(command string, data any, softErr *Error) {
 			// keeps a dry run's row on purpose (who tried what)
 			fmt.Fprintln(p.Stderr(), "Dry run: nothing was changed (the audit log may note the dry run)")
 			if p.blocked != nil {
-				fmt.Fprintf(p.Stderr(), "Without --dry-run this stops here: [%s] %s\n", p.blocked.Code, Marks(noteText(p.Redact(p.blocked.Message))))
-				p.hint(p.blocked.hintOrDefault())
+				fmt.Fprintf(p.Stderr(), "Without --dry-run this stops here: [%s] %s\n", p.blocked.Code, Marks(noteText(p.Redact(p.scrubText(p.blocked.Message)))))
+				p.hint(p.scrubText(p.blocked.hintOrDefault()))
 			}
 		}
 		if t, ok := data.(PrinterTexter); ok {

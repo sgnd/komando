@@ -1,8 +1,12 @@
 package cli
 
 import (
+	"slices"
+	"strings"
+
 	"github.com/spf13/cobra"
 
+	"github.com/sgnd/komando/internal/inventory"
 	"github.com/sgnd/komando/internal/out"
 	"github.com/sgnd/komando/internal/store"
 )
@@ -22,7 +26,7 @@ func auditBlocked(cl *call, cmd *cobra.Command, e *out.Error) {
 	if st != nil { // what it was stopped on, for `audit --target`
 		hosts, conns = blockedTargets(cl, st, cmd)
 	}
-	extra := map[string]any{"blocked": e.Code, "message": e.Message}
+	extra := map[string]any{"blocked": e.Code, "message": e.Message, "args": blockedLine(cl)}
 	if conns != nil {
 		extra["conns"] = conns
 	}
@@ -107,4 +111,24 @@ func pickedBy(cl *call, st *store.State, expr string) (selection, error) {
 		}
 	}
 	return sel, err
+}
+
+// blockedLine is the command line of a stopped command as the record holds it:
+// the words as typed up to --, the remote command's own words left out, and a
+// word that holds a login name with a password (or the value of a flag written
+// --flag=value) shown as [hidden]. The message of the record hides such a word
+// wherever it repeats it, so the line is what says what was stopped.
+func blockedLine(cl *call) string {
+	words := slices.Clone(cl.args[1:])
+	if i := slices.Index(words, "--"); i >= 0 {
+		words = append(words[:i:i], "--", "…")
+	}
+	for i, w := range words {
+		if flag, v, ok := strings.Cut(w, "="); ok && strings.HasPrefix(w, "-") && inventory.HoldsPairAt(v) {
+			words[i] = flag + "=" + inventory.Hidden
+		} else if inventory.HoldsPairAt(w) {
+			words[i] = inventory.Hidden
+		}
+	}
+	return cl.out.Stored(strings.TrimPrefix(commandLineOf(words), "komando "))
 }

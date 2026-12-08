@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"io"
 	"strings"
 	"testing"
 )
@@ -79,5 +80,30 @@ func TestAuditKeepsAPathAndHidesTheWordsInAnErrorText(t *testing.T) {
 	}
 	if log := auditText(t); strings.Contains(log, "p w") {
 		t.Errorf("the record repeats the words: %s", log)
+	}
+}
+
+// A stop (exit 6) records what was stopped even when a word of its command line
+// has the shape of a login name with a password: the word is [hidden] in the
+// message and in the line, and the rest of the line, the command and the code
+// stay.
+func TestBlockedRecordShowsWhatWasStopped(t *testing.T) {
+	invHome(t)
+	savedW := tcl.out.W
+	tcl.out.W = io.Discard
+	t.Cleanup(func() { tcl.out.W = savedW })
+	if code := executeArgs([]string{"-o", "json", "cache", "redis", "raw", "a:prod@h", "--", "x"}); code != 6 {
+		t.Fatalf("want a stop (exit 6), got exit %d", code)
+	}
+	log := auditText(t)
+	if i := strings.LastIndex(log, `"blocked":"WRITE_REQUIRES_FLAG"`); i < 0 {
+		t.Fatalf("no record of the stop: %s", log)
+	} else if strings.Contains(log[i:], "prod@h") {
+		t.Errorf("the record repeats the word: %s", log[i:])
+	}
+	for _, want := range []string{`"command":"cache.redis.raw"`, `"blocked":"WRITE_REQUIRES_FLAG"`, `cache redis raw '[hidden]' -- …"`} {
+		if !strings.Contains(log, want) {
+			t.Errorf("the record lacks %s: %s", want, log)
+		}
 	}
 }

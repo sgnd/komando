@@ -14,8 +14,9 @@ import (
 // to stderr, which hold the whole error (message, hint, suggestion, details).
 func walkRun(t *testing.T, args []string, formats ...string) (string, int) {
 	t.Helper()
-	savedW, savedErr := tcl.out.W, tcl.out.Err
-	defer func() { tcl.out.W, tcl.out.Err = savedW, savedErr }()
+	savedW, savedErr, savedIn := tcl.out.W, tcl.out.Err, tcl.stdin
+	tcl.stdin = eofReader{} // a command that reads a piped text finds none
+	defer func() { tcl.out.W, tcl.out.Err, tcl.stdin = savedW, savedErr, savedIn }()
 	var text strings.Builder
 	code := 0
 	for i, format := range formats {

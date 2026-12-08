@@ -110,8 +110,10 @@ func TestAliasSpellingReachesGate(t *testing.T) {
 		}
 	}
 	// --read-only under another spelling still says the command only reads
-	if got := spellingAnswer(t, "host.ssh.exec", "--read-only", "only-reads"); got != "" {
-		t.Errorf("exec --only-reads: %q", got)
+	// (the line names no server, so the gate refuses it for that; what must not
+	// happen is the read-only refusal, which a spelling it does not know would give)
+	if got := spellingAnswer(t, "host.ssh.exec", "--read-only", "only-reads"); got == "SSH_GATE_READ_ONLY" {
+		t.Errorf("exec --only-reads is read as a command that changes something: %q", got)
 	}
 }
 
