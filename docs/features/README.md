@@ -46,6 +46,7 @@ Unsure about a word? See the [glossary](glossary.md).
 | [Safety](safety.md) | the seatbelts and what to do when one stops you | `policy`, `audit`, `ssh-gate` |
 | [Security standards](security-standards.md) | how komando measures up to OWASP, NIST, ISO 27001 and SLSA | `doctor`, `audit check` |
 | [Results and errors](output.md) | JSON and text output, exit codes, common errors, what is still running | `status`, `schema` |
+| [JSON answers of backup, restore, user and queue commands](answers.md) | the fields of `data` for each, and what a dry run adds | `database`, `queue` |
 | [Error codes](error-codes.md) | every error code, its exit code and the usual next step | `schema` |
 | [Settings and files](settings.md) | settings, environment variables, where komando keeps its data | `config`, `doctor` |
 | [Glossary](glossary.md) | the words, in plain language | none |

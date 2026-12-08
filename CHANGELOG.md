@@ -7,6 +7,10 @@ its highlights; the sections below them give the details. Versions follow
 
 ## [Unreleased]
 
+### Added
+
+- **A page lists the JSON answers of backup, restore, `user add`, `user edit` and the queue commands.** `docs/features/answers.md` has the fields of `data` for `queue ... info`, `topic list`, `show`, `create` and `delete`, `message list`, `create` and `delete`, `consumer list` and `show`, and for `database ... backup` and `restore`, with each field's type, the engine that has it and the comment of the field in the code, and what a dry run adds to `meta`. The tables are made from the Go types by a test, so a field that is added, renamed or removed changes the page, and the answers of backup, restore and a user change are recorded in the shape file the output contract is held against. No behaviour changes.
+
 ## [0.28.0] - 2026-12-08
 
 ### Highlights
