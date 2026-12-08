@@ -318,16 +318,17 @@ func keyFileWords(agent bool) string {
 }
 
 // newStorePassphrase is vault.NewStorePassphrase: before a new store's key
-// goes into store.key because no keychain answered, a person at a terminal
+// goes into store.key because no keychain could be used (none, or it could
+// not be read), a person at a terminal
 // may choose a passphrase instead, also in a dry run, whose audit record
 // makes the store too. Nobody else is asked (an AI agent, a script, CI,
 // --yes): "" keeps the key file, as no does.
 func newStorePassphrase() (string, error) {
 	cl := soleCall()
-	if cl == nil || !cl.interactive() || cl.yes() {
+	if !offersStorePassphrase(cl) {
 		return "", nil
 	}
-	fmt.Fprintln(cl.out.Err, "komando: no keychain answers here, so the new store's key would be the file")
+	fmt.Fprintln(cl.out.Err, "komando: no keychain can be used here, so the new store's key would be the file")
 	fmt.Fprintln(cl.out.Err, "  "+store.Path("store.key"))
 	fmt.Fprintln(cl.out.Err, "With a passphrase, scripts, cron jobs and CI runs here need KOMANDO_VAULT_PASS.")
 	fmt.Fprintln(cl.out.Err, "Answer no to keep the key file.")
@@ -341,6 +342,12 @@ func newStorePassphrase() (string, error) {
 	fmt.Fprintln(cl.out.Err, "komando: your passphrase protects the store.")
 	fmt.Fprintln(cl.out.Err, "Set KOMANDO_VAULT_PASS in a terminal no AI agent uses, not in a shell profile.")
 	return p, nil
+}
+
+// offersStorePassphrase says whether cl may be asked for a new store's
+// passphrase: a person at a terminal, not CI, not with --yes.
+func offersStorePassphrase(cl *call) bool {
+	return cl != nil && cl.interactive() && !cl.yes()
 }
 
 // newKeyFileWarning is store.NewKeyFile: the running call that made a

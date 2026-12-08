@@ -115,7 +115,8 @@ func newStoreMaster(noKeychain bool) ([]byte, map[string]string, error) {
 }
 
 // NewStorePassphrase, when set, is asked before a new store gets its key
-// in store.key because no keychain answered: a passphrase protects the
+// in store.key because no keychain could be used (none, or it could not be
+// read): a passphrase protects the
 // store instead, "" keeps the key file. The CLI asks a person at a
 // terminal, and nobody else.
 var NewStorePassphrase func() (string, error)

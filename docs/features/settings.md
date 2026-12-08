@@ -409,9 +409,10 @@ background processes it starts). Set it only in a terminal no AI agent
 uses, and not in a shell profile, which every shell reads: an agent and
 every program it starts can read its shell's variables ([Limits](#limits)).
 
-On a computer whose keychain does not answer, and without the variable,
-komando asks a person at a terminal, when the first change makes the
-store, whether to protect it with a passphrase instead of `store.key`. The
+Where komando cannot use a keychain (there is none, or it could not be
+read), and without the variable, komando asks a person at a terminal, when
+the first change makes the store, whether to protect it with a passphrase
+instead of `store.key`. The
 question says what that costs: with a passphrase, every script, cron job
 and CI run on that computer needs `KOMANDO_VAULT_PASS` set. No (the
 default, Enter) keeps the key file. An AI agent, a script, CI and `--yes`
