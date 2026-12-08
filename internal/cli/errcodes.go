@@ -256,6 +256,7 @@ var errorCodes = []errorCode{
 	{"STORE_NEWER", 1, "… was made by a newer komando", "a newer komando made or changed this store; update this one: `komando update`"},
 	{"STORE_OLD_COPY", 6, "… …: servers, rules, secrets or pinned host keys may be old", "if the komando folder was restored from a backup on purpose, a person runs `komando doctor --accept-old-copy` in their own terminal; otherwise find out who put an old copy back or changed the keychain"},
 	{"STORE_REFERENCE_UNSUPPORTED", 2, "… …: field … still names a secret the old way", "point the field at a saved secret again with komando …, then run `komando doctor`"},
+	{"STORE_REPAIR_REQUIRED", 6, "…, so no old copy was removed: one may be the only way back to your secrets", "run `komando doctor` first and repair the store; remove the old copies once it opens"},
 	{"STREAM_EXISTS", 8, "stream … already exists", "pick another name, or see it with `komando queue nats topic show NAME …`"},
 	{"STREAM_NOT_FOUND", 3, "no stream named …", "list streams with `komando queue nats topic list NAME`"},
 	{"SUBSCRIPTION_EXISTS", 8, "subscription … already exists", "pick another name, or see it with `komando queue pubsub topic show NAME subscriptions/…`"},

@@ -527,6 +527,10 @@ move `store.db` aside, copy the backup
 `store-v0-17-backup-YYYY-MM-DD-HHMMSS.db` to `store.db`, then run that
 release's `komando doctor --accept-old-copy` in your own terminal.
 
+The backup holds every secret as it was before the move. Once the moved
+store works for you, `komando doctor --remove-old-copies` in your own
+terminal shows it with its size and age and removes it after your yes.
+
 ## Tab completion
 
 Press Tab to complete commands, flags and the names of your servers,

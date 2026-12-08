@@ -147,7 +147,7 @@ type credRenames struct {
 func (r credRenames) Text() string {
 	var b strings.Builder
 	if r.Copy != "" {
-		b.WriteString("copied store.db to " + r.Copy + " first. The copy holds every secret of the store, sealed as store.db is; komando never removes it: delete it yourself once the store works.\n")
+		b.WriteString("copied store.db to " + r.Copy + " first. The copy holds every secret of the store, sealed as store.db is; komando never removes it on its own: once the store works, remove it with `komando doctor --remove-old-copies`.\n")
 	}
 	for _, x := range r.Renamed {
 		verb := "would rename"

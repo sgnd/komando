@@ -25,6 +25,7 @@ var auditEvents = []string{
 	"doctor.reseal-meta",       // a person sealed the store's settings row again
 	"doctor.credential-rename", // a person renamed the newer record of a credential name two records shared
 	"doctor.end-old-jobs",      // a person marked v0.17 jobs ended; the move writes it
+	"doctor.remove-old-copies", // a person removed old copies of the store
 	// the file events of copy
 	"upload", "download", "sync", "delete",
 }

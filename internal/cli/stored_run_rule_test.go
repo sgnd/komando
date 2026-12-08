@@ -176,6 +176,7 @@ var reviewedAuditKeys = map[string]string{
 	"exit_codes":      "exit codes per server",
 	"sudo":            "a flag",
 	"conns":           "conn names",
+	"removed":         "names of old copies of the store, files komando made beside it",
 	"risk":            "a risk level",
 	"pod":             "a pod's name",
 	"session":         "a session ID",
