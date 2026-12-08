@@ -237,7 +237,7 @@ the store, sealed as `store.db` is: komando never removes it on its own.
 Once komando works again, `komando doctor --remove-old-copies` in your own
 terminal shows each old copy with its size and age and removes them after
 your yes (`--dry-run` shows them only). It removes none while the store
-does not open, or `store.db` is missing (`OLD_COPIES_KEPT`): after a repair
+does not open, or `store.db` is missing (`STORE_REPAIR_REQUIRED`): after a repair
 that went wrong, an old copy may be the only way back, so repair the store
 with `komando doctor` first. `komando doctor` names each one
 with its age, that command and the line that removes that one file.

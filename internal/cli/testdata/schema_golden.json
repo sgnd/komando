@@ -21240,6 +21240,12 @@
         "hint": "point the field at a saved secret again with komando …, then run `komando doctor`"
       },
       {
+        "code": "STORE_REPAIR_REQUIRED",
+        "exit": 6,
+        "example": "…, so no old copy was removed: one may be the only way back to your secrets",
+        "hint": "run `komando doctor` first and repair the store; remove the old copies once it opens"
+      },
+      {
         "code": "STREAM_EXISTS",
         "exit": 8,
         "example": "stream … already exists",

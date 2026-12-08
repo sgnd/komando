@@ -196,6 +196,6 @@ func storeOpensWithoutOldCopies() error {
 	if why == "" {
 		return nil
 	}
-	return out.Errf(out.ExitError, "OLD_COPIES_KEPT", "run `komando doctor` first and repair the store; remove the old copies once it opens",
+	return out.Errf(out.ExitPolicy, "STORE_REPAIR_REQUIRED", "run `komando doctor` first and repair the store; remove the old copies once it opens",
 		"%s, so no old copy was removed: one may be the only way back to your secrets", why)
 }

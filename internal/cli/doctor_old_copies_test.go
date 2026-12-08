@@ -165,7 +165,7 @@ func TestDoctorRemoveOldCopiesKeepsThemWhenTheStoreDoesNotOpen(t *testing.T) {
 			if dry {
 				args = append([]string{"--dry-run"}, args...)
 			}
-			e := wantCode(t, "OLD_COPIES_KEPT", args...)
+			e := wantCode(t, "STORE_REPAIR_REQUIRED", args...)
 			if !strings.Contains(e.Message, "may be the only way back") || !strings.Contains(e.Hint, "`komando doctor`") {
 				t.Errorf("%s, dry run %v: %s (hint: %s)", c, dry, e.Message, e.Hint)
 			}
