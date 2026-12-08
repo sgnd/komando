@@ -42,8 +42,7 @@ their URL schemes and an example (the other types have their own
 
 Never put the password in the URL; komando refuses it. `--ask-password`
 asks for it (hidden) and keeps it in the vault as `credential:prod-db-pass`.
-Or store it first, or point at your password manager (see
-[Secrets](secrets.md)):
+Or store it first (see [Secrets](secrets.md)):
 
 ```bash
 komando credential password add prod-db-pass
