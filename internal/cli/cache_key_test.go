@@ -548,3 +548,31 @@ func TestCacheRawWritesThatReturnDataAskForAgents(t *testing.T) {
 		})
 	}
 }
+
+// The window of a destructive raw command whose reply can hold stored data
+// (GETDEL, EVAL) says so: the person allowing it then knows the agent reads
+// the value that comes back. A destructive command that answers OK or a
+// count (FLUSHALL, DEL) does not claim it.
+func TestCacheRawDestructiveReplyNoteInTheStop(t *testing.T) {
+	for _, c := range []struct {
+		cmd  []string
+		note bool
+	}{
+		{[]string{"GETDEL", "s"}, true},
+		{[]string{"EVAL", "return redis.call('GET', KEYS[1])", "1", "s"}, true},
+		{[]string{"FLUSHALL"}, false},
+		{[]string{"DEL", "s"}, false},
+	} {
+		t.Run(strings.Join(c.cmd[:1], " "), func(t *testing.T) {
+			redisKeysConn(t, map[string]redisVal{"s": {typ: "string", pttl: -1, str: "sess-made-up"}})
+			asAgent(t, false, false)
+			_, e := invRun(t, append([]string{"cache", "redis", "raw", "c", "--write", "--"}, c.cmd...)...)
+			if e == nil || e.Code != "POLICY_BLOCKED" {
+				t.Fatalf("want POLICY_BLOCKED: %v", e)
+			}
+			if got := strings.Contains(e.Message, replyNote); got != c.note {
+				t.Errorf("the stop says the reply comes back: %v, want %v: %s", got, c.note, e.Message)
+			}
+		})
+	}
+}
