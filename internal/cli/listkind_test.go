@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 
@@ -76,5 +77,35 @@ func TestKindListSaysWhatItPicked(t *testing.T) {
 	}
 	if e := wantCode(t, "NO_MATCHING_TARGETS", "database", "postgres", "test", "web1"); e.Message != `target "web1" picked no conns, only: web1 (server)` {
 		t.Errorf("test: %q", e.Message)
+	}
+}
+
+// Every list row carries the entry's tags and labels, as show has them, and
+// a server's row says how komando reaches it (ssh or winrm): an app filters
+// the list by them without a show per entry.
+func TestListRowsCarryTagsLabelsAndTransport(t *testing.T) {
+	invHome(t)
+	for _, args := range [][]string{
+		{"host", "ssh", "add", "web1", "deploy@10.0.0.5", "--tag", "prod", "--label", "team=shop"},
+		{"host", "winrm", "add", "win1", "winrm://admin@10.0.0.9", "--tag", "win"},
+		{"database", "postgres", "add", "db1", "postgres://app@10.0.0.6/app", "--tag", "prod", "--label", "tier=data"},
+	} {
+		mustRun(t, args...)
+	}
+	d := mustRun(t, "list")
+	rows := map[string]map[string]any{}
+	for _, r := range d["targets"].([]any) {
+		m := r.(map[string]any)
+		rows[m["name"].(string)] = m
+	}
+	for name, want := range map[string]string{
+		"web1": `tags:[prod] labels:map[team:shop] transport:ssh`,
+		"win1": `tags:[win] labels:<nil> transport:winrm`,
+		"db1":  `tags:[prod] labels:map[tier:data] transport:<nil>`,
+	} {
+		r := rows[name]
+		if got := fmt.Sprintf("tags:%v labels:%v transport:%v", r["tags"], r["labels"], r["transport"]); got != want {
+			t.Errorf("%s: %s, want %s", name, got, want)
+		}
 	}
 }

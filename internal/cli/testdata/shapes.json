@@ -602,6 +602,7 @@
           "tags": [
             "string"
           ],
+          "transport": "string",
           "where": "string"
         }
       ]
@@ -733,6 +734,7 @@
           "tags": [
             "string"
           ],
+          "transport": "string",
           "where": "string"
         }
       ]
