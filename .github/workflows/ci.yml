@@ -23,12 +23,15 @@ concurrency:
 # splits it with this one pattern: part 1 runs the tests it matches (-run),
 # part 2 skips exactly those (-skip), so every test, example and fuzz seed
 # runs once. The unit-cli job (Linux) and the Windows job both read it.
-# The Linux job takes one more test out of part 1 into a part of its own:
-# the dry-run walk (CLI_WALK_TEST) runs every command of every kind about
-# 2200 times and takes 450 to 550 s alone, as long as the rest of part 1.
+# The Linux job runs the two longest tests as a third part of their own,
+# whatever their names start with (CLI_OWN_PART): the dry-run walk, which
+# runs every command of every kind about 2200 times (255 s on a runner), and
+# the stored-copies property test, which builds the command tree for each of
+# its 12000 passwords (150 s on a Mac). Part 1 skips the ones it would run,
+# part 2 skips both patterns.
 env:
   CLI_FIRST_PART: '^Test[A-Q]'
-  CLI_WALK_TEST: '^TestAgentDryRunReachesNoTargetPastAPerson$'
+  CLI_OWN_PART: '^(TestAgentDryRunReachesNoTargetPastAPerson|TestStoredCopiesNeverHoldAPassword)$'
 
 jobs:
   # internal/cli on Linux, in three parts that run side by side, each with its
@@ -65,9 +68,9 @@ jobs:
           PROFILE: cover-cli-${{ matrix.part }}.out
         run: |
           case "$PART" in
-            1) select=(-run "$CLI_FIRST_PART" -skip "$CLI_WALK_TEST") ;;
-            2) select=(-skip "$CLI_FIRST_PART") ;;
-            3) select=(-run "$CLI_WALK_TEST") ;;
+            1) select=(-run "$CLI_FIRST_PART" -skip "$CLI_OWN_PART") ;;
+            2) select=(-skip "$CLI_FIRST_PART|$CLI_OWN_PART") ;;
+            3) select=(-run "$CLI_OWN_PART") ;;
           esac
           go test -count=1 -timeout 15m -covermode=set -coverprofile="$PROFILE" "${select[@]}" ./internal/cli
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
