@@ -22,9 +22,12 @@ func TestScrubPairs(t *testing.T) {
 		"deploy:p@ss@h":                    "[hidden]@h",
 		"unknown command \"deploy:p w@h\"": "unknown command \"[hidden]\"",
 		"no \"redis://:PW@c:6379\" here":   "no \"[hidden]\" here",
-		// what is not a login name with a password stays: a time, a drive, a name that holds no @ after the colon
-		"at 12:30@x":                 "at 12:30@x",
-		"path C:\\a@b is gone":       "path C:\\a@b is gone",
+		// a time, a drive and a short word before an @ are hidden too: with an @ they have the shape of a login name with a password
+		"at 12:30@x":           "at [hidden]@x",
+		"path C:\\a@b is gone": "path [hidden]@b is gone",
+		"a:/pw@h":              "[hidden]@h",
+		"12:34@h":              "[hidden]@h",
+		// what holds no @ after a colon stays: an image digest, a quoted name with a port
 		"image repo:tag@sha256:abcd": "image repo:tag@sha256:abcd",
 		"no server named \"web:1\"":  "no server named \"web:1\"",
 	} {

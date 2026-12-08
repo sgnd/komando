@@ -60,24 +60,6 @@ var quotedRe = regexp.MustCompile(`"(?:[^"\\]|\\.)*"`)
 // keyedRe is a password written as a key and a value ("password=text").
 var keyedRe = regexp.MustCompile(`(?i)\b(password|passwd|pwd|pass)=[^\s;&"']*`)
 
-var (
-	timeRe   = regexp.MustCompile(`^\d{1,2}$`)
-	minuteRe = regexp.MustCompile(`^\d{2}(:\d{2})?$`)
-)
-
-// isSecretPair: user:text before an @ is a login name with a password, unless it
-// is a time (12:30@) or a drive (C:\dir@); every other shape is taken for one,
-// "system:admin@cluster" too, because it cannot be told apart.
-func isSecretPair(user, text string) bool {
-	switch {
-	case timeRe.MatchString(user) && minuteRe.MatchString(text):
-		return false
-	case len(user) == 1 && strings.ContainsAny(text[:min(1, len(text))], `\/`):
-		return false
-	}
-	return true
-}
-
 // HoldsPairAt: s holds a login name with a password in front of an @, or a
 // password written as a key and a value.
 func HoldsPairAt(s string) bool {
@@ -89,8 +71,8 @@ func HoldsPairAt(s string) bool {
 	if i < 0 {
 		return false
 	}
-	user, text, ok := strings.Cut(rest[:i], ":")
-	return ok && isSecretPair(user, text)
+	_, _, ok := strings.Cut(rest[:i], ":")
+	return ok
 }
 
 // ScrubPairs hides in an error's text a password typed with a login name
@@ -106,7 +88,7 @@ func ScrubPairs(s string) string {
 	})
 	s = pairRe.ReplaceAllStringFunc(s, func(m string) string {
 		g := pairRe.FindStringSubmatch(m)
-		if g[4] != "" || !isSecretPair(g[2], g[3]) { // an image reference name:tag@sha256:digest, a time, a drive
+		if g[4] != "" { // an image reference name:tag@sha256:digest
 			return m
 		}
 		return g[1] + Hidden + "@"
@@ -146,6 +128,10 @@ func (p *Printer) HideInErrors(words ...string) {
 	p.errHide = slices.Clone(words)
 	slices.SortFunc(p.errHide, func(a, b string) int { return len(b) - len(a) })
 }
+
+// ScrubText is s as an error, a warning, a stop or an audit text may show it:
+// the words HideInErrors was given and every login name with a password hidden.
+func (p *Printer) ScrubText(s string) string { return p.scrubText(s) }
 
 // scrubText is s as an error, a warning or a stop may show it.
 func (p *Printer) scrubText(s string) string {

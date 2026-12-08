@@ -116,7 +116,9 @@ func pairWords(args []string) []string {
 				continue
 			}
 			if _, pw, ok := strings.Cut(rest[:at], ":"); ok {
-				words = append(words, pw)
+				if len(pw) >= 3 { // a shorter one would hide every copy of its letters; the pair pattern hides it
+					words = append(words, pw)
+				}
 				for _, piece := range strings.FieldsFunc(pw, func(r rune) bool { return strings.ContainsRune(" @/?#&:", r) }) {
 					if len(piece) >= 3 {
 						words = append(words, piece)

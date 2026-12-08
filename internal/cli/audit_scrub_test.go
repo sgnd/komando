@@ -58,3 +58,26 @@ func TestGateSystemLogCopyIsScrubbed(t *testing.T) {
 		}
 	}
 }
+
+// The destination of an upload an agent chose is a path, kept as it was even
+// when it looks like a login name with a password; the texts of an error in a
+// record lose the words of the command line that hold a password, whatever
+// the text around them.
+func TestAuditKeepsAPathAndHidesTheWordsInAnErrorText(t *testing.T) {
+	invHome(t)
+	path := "/etc/cron.d/x:y@z"
+	if _, err := writeAudit(map[string]any{"command": "upload", "file": "/tmp/a:b@c", "dst": path, "blocked": "FILE_CHANGED"}); err != nil {
+		t.Fatal(err)
+	}
+	if log := auditText(t); !strings.Contains(log, `"dst":"`+path+`"`) || !strings.Contains(log, `"file":"/tmp/a:b@c"`) {
+		t.Errorf("the record lost a path: %s", log)
+	}
+	tcl.out.HideInErrors("deploy:p w@h", "p w")
+	t.Cleanup(func() { tcl.out.HideInErrors() })
+	if err := appendAudit(tcl, "", map[string]any{"command": "x", "message": "stopped on deploy:p w@h for p w", "reason": "p w again", "error": "E"}); err != nil {
+		t.Fatal(err)
+	}
+	if log := auditText(t); strings.Contains(log, "p w") {
+		t.Errorf("the record repeats the words: %s", log)
+	}
+}

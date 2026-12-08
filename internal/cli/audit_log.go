@@ -3,6 +3,7 @@ package cli
 import (
 	"bytes"
 	"encoding/json"
+	"maps"
 	"strconv"
 	"time"
 
@@ -22,11 +23,33 @@ import (
 // keep the chain in order (internal/auditlog), and sends it to syslog
 // too when the audit_syslog setting names a target.
 func appendAudit(cl *call, syslog string, rec map[string]any) error {
+	rec = errorTextsHidden(cl, rec)
 	line, err := writeAudit(rec)
 	if err == nil && syslog != "" {
 		sendSyslog(cl, syslog, line, time.Now())
 	}
 	return err
+}
+
+// errorTextsHidden is rec with the printer's hidden words (the words of the
+// command line that hold a password) and every login name with a password taken
+// out of the texts of an error: error, message and reason.
+func errorTextsHidden(cl *call, rec map[string]any) map[string]any {
+	if cl == nil || cl.out == nil {
+		return rec
+	}
+	res, cloned := rec, false
+	for _, k := range []string{"error", "message", "reason"} {
+		s, ok := rec[k].(string)
+		if !ok || cl.out.ScrubText(s) == s {
+			continue
+		}
+		if !cloned {
+			res, cloned = maps.Clone(rec), true
+		}
+		res[k] = cl.out.ScrubText(s)
+	}
+	return res
 }
 
 func writeAudit(rec map[string]any) ([]byte, error) { return auditlog.Append(scrubRecord(rec)) }
@@ -39,7 +62,7 @@ func writeAudit(rec map[string]any) ([]byte, error) { return auditlog.Append(scr
 // redaction the command text always had.
 var auditTargetFields = map[string]bool{
 	"hosts": true, "conns": true, "vpns": true, "targets": true, "target": true, "user": true, "users": true,
-	"group": true, "from": true, "to": true, "for": true, "spec": true, "profile": true, "profiles": true,
+	"group": true, "for": true, "spec": true, "profile": true, "profiles": true,
 	"exit_codes": true, "error": true, "message": true, "reason": true,
 }
 

@@ -126,3 +126,12 @@ func TestPairWords(t *testing.T) {
 		t.Errorf("pairWords took a word that is not a pair: %q", got)
 	}
 }
+
+// A password too short to be hidden by itself (it would hide every copy of its
+// letters) is left to the pair pattern; a word that holds it is still hidden whole.
+func TestPairWordsKeepsAShortPasswordOffTheList(t *testing.T) {
+	got := pairWords([]string{"host", "ssh", "show", "x:e@h"})
+	if !slices.Contains(got, "x:e@h") || slices.Contains(got, "e") {
+		t.Errorf("pairWords: %q", got)
+	}
+}
