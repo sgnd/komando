@@ -388,9 +388,6 @@ func checkEnv(m map[string]string) error {
 	if err := oldEnvRefs(m); err != nil {
 		return err
 	}
-	if err := outsideEnvRefs(m); err != nil {
-		return err
-	}
 	for k := range m {
 		if !sshx.ValidEnvKey(k) {
 			return out.Usage("environment variable name %q is not valid: use letters, digits and _, not starting with a digit", k)

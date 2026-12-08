@@ -84,6 +84,10 @@ func vetImportHosts(cl *call, s *store.State, hosts []*store.Host, overwrite, ow
 			v.Invalid = append(v.Invalid, importSkip{h.Name, toErr(err).Message})
 			continue
 		}
+		if err := outsideEnvRefs(h.Env); err != nil {
+			v.Invalid = append(v.Invalid, importSkip{h.Name, toErr(err).Message})
+			continue
+		}
 		if err := checkHostRefs(h); err != nil {
 			v.Invalid = append(v.Invalid, importSkip{h.Name, toErr(err).Message})
 			continue

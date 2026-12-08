@@ -3,6 +3,8 @@ package cli
 import (
 	"strings"
 	"testing"
+
+	"github.com/sgnd/komando/internal/store"
 )
 
 // The reference prefixes of other secret stores. No command reads them in
@@ -53,4 +55,21 @@ func TestEnvPlainValuesStayPlain(t *testing.T) {
 			t.Errorf("K=%q: %v", v, err)
 		}
 	}
+}
+
+// A server that already holds such a value in a store is not locked: an edit
+// of something else goes through, and an edit that gives the key a value
+// fixes it. Only the value an edit gives is looked at.
+func TestEnvStoredOutsideReferenceDoesNotLockTheServer(t *testing.T) {
+	invHome(t)
+	mustRun(t, "host", "ssh", "add", "web", "deploy@10.0.0.9")
+	if err := store.Update(store.Save(), func(st *store.State) error {
+		st.Hosts["web"].Env = map[string]string{"DB_PASSWORD": "vault:secret/shop#db_password"}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	mustRun(t, "host", "ssh", "edit", "web", "--port", "2222")
+	wantCode(t, "USAGE", "host", "ssh", "edit", "web", "--env", "OTHER=aws-sm:shop/db#password")
+	mustRun(t, "host", "ssh", "edit", "web", "--env", "DB_PASSWORD=plain-text-value")
 }
