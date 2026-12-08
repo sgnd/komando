@@ -203,9 +203,11 @@ func cacheRunCmd() *cobra.Command {
 			}
 			// a command whose reply can hold key names, values or other
 			// clients' data asks a person for an AI agent, as key read does,
-			// also a write that returns the value (GETEX, SET ... GET, a pop)
+			// also a write that returns the value (GETEX, SET ... GET, a pop).
+			// A destructive command (GETDEL, FLUSHALL) asks a person for an
+			// agent already, with its own reason (GuardConns).
 			var gate func(*store.Conn) error
-			if cachex.RepliesWithData(kind, command) {
+			if v.Risk < driver.RiskDestructive && cachex.RepliesWithData(kind, command) {
 				gate = keyReadsGate(cl, "a raw "+strings.ToUpper(command[0]))
 			}
 			return withCachePreview(cl, cmd.Context(), "cache.run", args[0], v, rec,

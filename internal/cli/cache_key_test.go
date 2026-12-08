@@ -526,6 +526,7 @@ func TestCacheRawWritesThatReturnDataAskForAgents(t *testing.T) {
 		{[]string{"GETEX", "s"}, true},
 		{[]string{"SET", "x", "v", "GET"}, true},
 		{[]string{"LPOP", "s"}, true},
+		{[]string{"GETDEL", "s"}, true}, // destructive: its own gate asks
 		{[]string{"SET", "x", "v"}, false},
 		{[]string{"EXPIRE", "s", "60"}, false},
 	} {
