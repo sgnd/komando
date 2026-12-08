@@ -100,6 +100,9 @@ and the line komando prints before `shell` and similar commands is in
 
 ## Will my scripts keep working?
 
+The fields of the answers of the queue commands, of backup and restore, and of
+a database user change are listed on [their own page](answers.md).
+
 Every JSON answer has `meta.contract`, and `komando schema` has it as
 `contract`. It is 3 since v0.19.0. Within one contract, komando only adds;
 it never renames or removes:

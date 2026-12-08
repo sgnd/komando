@@ -7,6 +7,9 @@ its highlights; the sections below them give the details. Versions follow
 
 ## [Unreleased]
 
+### Added
+
+- **A page lists the JSON answers of backup, restore, `user add`, `user edit` and the queue commands.** `docs/features/answers.md` has the fields of `data` for `queue ... info`, `topic list`, `show`, `create` and `delete`, `message list`, `create` and `delete`, `consumer list` and `show`, and for `database ... backup` and `restore`, with each field's type, the engine that has it and the comment of the field in the code, and what a dry run adds to `meta`. The tables are made from the Go types by a test, so a field that is added, renamed or removed changes the page, and the answers of backup, restore and a user change are recorded in the shape file the output contract is held against. No behaviour changes.
 ### Fixed
 
 - **`--env` refuses a value written as a reference to another secret store.** Only `credential:NAME` is read in `--env` (`credential run`, `host ssh exec`, the `--env` of a server). A value written `env:VAR`, `file:PATH`, `vault:`, `aws-sm:`, `gcp-sm:`, `azure-kv:`, `op://`, `bw://` or `kdbx:` was accepted without an error and handed to the program or the server as that text. It now stops with `USAGE`, which names the key, the prefix and `credential:NAME` and does not repeat the value; a `file://` URL and a value that only holds a prefix stay plain. The docs said these references were read: the servers, secrets, cloud and databases pages now say what is read, and the table of stores and their logins moved to `docs/design/outside-secret-stores.md` for the providers that are meant to come under `credential`.

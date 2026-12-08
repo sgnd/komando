@@ -235,6 +235,26 @@
     },
     "ok": "bool"
   },
+  "database postgres backup pg --to shape-backup.sql.gz --dry-run": {
+    "command": "string",
+    "data": {
+      "bytes": "number",
+      "conn": "string",
+      "dry_run": "bool",
+      "file": "string",
+      "runs_on": "string",
+      "tool": [
+        "string"
+      ]
+    },
+    "meta": {
+      "contract": "number",
+      "dry_run": "bool",
+      "duration_ms": "number",
+      "version": "string"
+    },
+    "ok": "bool"
+  },
   "database postgres remove pg --dry-run": {
     "command": "string",
     "data": {
@@ -253,6 +273,35 @@
     },
     "ok": "bool"
   },
+  "database postgres restore pg --from shape-restore.sql --dry-run": {
+    "command": "string",
+    "data": {
+      "bytes": "number",
+      "conn": "string",
+      "dry_run": "bool",
+      "file": "string",
+      "runs_on": "string",
+      "tool": [
+        "string"
+      ]
+    },
+    "meta": {
+      "body_sha256": "string",
+      "contract": "number",
+      "dry_run": "bool",
+      "duration_ms": "number",
+      "version": "string",
+      "would_be_blocked": {
+        "code": "string",
+        "hint": "string",
+        "message": "string"
+      },
+      "would_need": [
+        "string"
+      ]
+    },
+    "ok": "bool"
+  },
   "database postgres show pg": {
     "command": "string",
     "data": {
@@ -268,6 +317,54 @@
       "contract": "number",
       "duration_ms": "number",
       "version": "string"
+    },
+    "ok": "bool"
+  },
+  "database postgres user add pg shape_user --credential pg-pass --dry-run": {
+    "command": "string",
+    "data": {
+      "conn": "string",
+      "dry_run": "bool",
+      "sql": "string",
+      "user": "string"
+    },
+    "meta": {
+      "contract": "number",
+      "dry_run": "bool",
+      "duration_ms": "number",
+      "version": "string",
+      "would_be_blocked": {
+        "code": "string",
+        "hint": "string",
+        "message": "string"
+      },
+      "would_need": [
+        "string"
+      ]
+    },
+    "ok": "bool"
+  },
+  "database postgres user edit pg shape_user --credential pg-pass --dry-run": {
+    "command": "string",
+    "data": {
+      "conn": "string",
+      "dry_run": "bool",
+      "sql": "string",
+      "user": "string"
+    },
+    "meta": {
+      "contract": "number",
+      "dry_run": "bool",
+      "duration_ms": "number",
+      "version": "string",
+      "would_be_blocked": {
+        "code": "string",
+        "hint": "string",
+        "message": "string"
+      },
+      "would_need": [
+        "string"
+      ]
     },
     "ok": "bool"
   },
