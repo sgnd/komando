@@ -32,10 +32,11 @@ func walkRun(t *testing.T, args []string, formats ...string) (string, int) {
 
 // echoWalkSkipped are the top commands the walk does not run: they reach the
 // network or change this computer's own files without a target to name.
-var echoWalkSkipped = map[string]bool{"update": true, "doctor": true, "login": true, "logout": true, "completion": true, "ssh-gate": true, "agent": true}
+var echoWalkSkipped = map[string]bool{"update": true, "doctor": true, "login": true, "logout": true, "completion": true, "agent": true}
 
-// echoWalkLeaves are the commands the walk runs: every runnable, visible command
-// that is not one whose argument is a secret on purpose.
+// echoWalkLeaves are the commands the walk runs: every visible command, a group
+// too (a word that is no command of it), that is not one whose argument is a
+// secret on purpose.
 func echoWalkLeaves(root *cobra.Command) []*cobra.Command {
 	var res []*cobra.Command
 	var walk func(c *cobra.Command)
@@ -44,7 +45,7 @@ func echoWalkLeaves(root *cobra.Command) []*cobra.Command {
 			walk(s)
 		}
 		id := strings.ReplaceAll(strings.TrimPrefix(c.CommandPath(), "komando "), " ", ".")
-		if c.Runnable() && !c.Hidden && !secretValueLeaves[id] && c != root && !echoWalkSkipped[strings.Fields(c.CommandPath())[1]] {
+		if !c.Hidden && !secretValueLeaves[id] && c != root && !echoWalkSkipped[strings.Fields(c.CommandPath())[1]] {
 			res = append(res, c)
 		}
 	}
@@ -104,36 +105,62 @@ func walkStringFlags(c *cobra.Command) []string {
 // the command shows back when it succeeds.
 var echoWalkStores = map[string]bool{"policy create": true}
 
+// echoWalkMarkers are the shapes of a password typed with a login name: with
+// the tokens that must come back in no answer. The password may hold an @, a
+// space or a slash, and the login name may be empty.
+var echoWalkMarkers = []struct {
+	text   string
+	tokens []string
+}{
+	{"deploy:" + pwTok + "@10.0.0.5", []string{pwTok}},
+	{"redis://:" + pwTok + "@c:6379", []string{pwTok}},
+	{"deploy:" + pwTok + " tokB92@h", []string{pwTok, "tokB92"}},
+	{"deploy:" + pwTok + "@tokC93@h", []string{pwTok, "tokC93"}},
+}
+
 // A password typed where a server, a conn, a name, a flag value or a
 // misspelled flag is expected comes back in no output, no error (message,
 // hint, suggestion, details) and no audit line. The walk runs every command
-// of the tree, each in a home of its own: with a marker password in the first
-// argument (the target or the name), in every argument, in every text flag
-// one at a time, and beside a misspelled flag. A run that fails is checked in
-// every case; a run that succeeds only when the marker stood where a target or
-// a name goes, because a command may keep and show a text it was given to store.
+// of the tree, groups and the ssh-gate included, each in a home of its own:
+// with a marker password (echoWalkMarkers) in the first argument (the target
+// or the name), with the first marker also beside a misspelled flag and in every
+// argument, and with it in every text flag one at a time (each flag once for
+// each top command, as a flag is read by the code its top command shares). A
+// run that fails is checked in every case; a run that succeeds only when the
+// marker stood where a target or a name goes, because a command may keep and
+// show a text it was given to store.
 func TestEveryCommandKeepsAPasswordOutOfEveryAnswer(t *testing.T) {
-	const addr = "deploy:" + pwTok + "@10.0.0.5"
 	type run struct {
 		args   []string
+		tokens []string
 		target bool // the marker stands in the first argument only
 		text   bool // also run with -o text
 	}
 	runs := 0
+	seenFlag := map[string]bool{}
 	for _, c := range echoWalkLeaves(newRoot(tcl)) {
 		path := strings.Fields(c.CommandPath())[1:]
 		with := func(rest ...string) []string { return append(append([]string{}, path...), rest...) }
-		first := walkPositionals(c, "x", true)
-		if len(first) > 0 && first[0] != "--" {
-			first[0] = addr
+		var lines []run
+		for _, m := range echoWalkMarkers {
+			first := walkPositionals(c, "x", true)
+			if len(first) == 0 || first[0] == "--" {
+				first = append([]string{m.text}, first...) // a group: a word that is no command of it
+			} else {
+				first[0] = m.text
+			}
+			lines = append(lines, run{with(first...), m.tokens, true, m.text == echoWalkMarkers[0].text})
+			if m.text == echoWalkMarkers[0].text { // the other shapes are tried in the first argument only
+				lines = append(lines, run{with(append(append([]string{}, first...), "--grup", "x")...), m.tokens, false, true})
+			}
 		}
-		lines := []run{
-			{with(first...), true, true},
-			{with(walkPositionals(c, addr, true)...), false, false},
-			{with(append(walkPositionals(c, addr, true), "--grup", "x")...), false, true},
-		}
+		m := echoWalkMarkers[0]
+		lines = append(lines, run{with(walkPositionals(c, m.text, true)...), m.tokens, false, false})
 		for _, f := range walkStringFlags(c) {
-			lines = append(lines, run{with(append(walkPositionals(c, "x", false), "--"+f+"="+addr)...), false, false})
+			if key := path[0] + " " + f; !seenFlag[key] {
+				seenFlag[key] = true
+				lines = append(lines, run{with(append(walkPositionals(c, "x", false), "--"+f+"="+m.text)...), m.tokens, false, false})
+			}
 		}
 		t.Run(strings.Join(path, " "), func(t *testing.T) {
 			t.Chdir(t.TempDir()) // a flag that names a file may make one
@@ -149,11 +176,14 @@ func TestEveryCommandKeepsAPasswordOutOfEveryAnswer(t *testing.T) {
 				if code == 0 && (!r.target || echoWalkStores[strings.Join(path, " ")]) {
 					continue
 				}
-				if strings.Contains(got, pwTok) {
-					t.Errorf("%v: the password is in the answer: %.300s", r.args, got)
-				}
-				if log := auditText(t); strings.Contains(log[min(before, len(log)):], pwTok) {
-					t.Errorf("%v: the audit log holds the password", r.args)
+				log := auditText(t)
+				for _, tok := range r.tokens {
+					if strings.Contains(got, tok) {
+						t.Errorf("%v: %q is in the answer: %.300s", r.args, tok, got)
+					}
+					if strings.Contains(log[min(before, len(log)):], tok) {
+						t.Errorf("%v: the audit log holds %q", r.args, tok)
+					}
 				}
 			}
 		})

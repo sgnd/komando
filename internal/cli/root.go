@@ -85,6 +85,7 @@ func execute(cl *call, ctx context.Context, args []string) int {
 	// them, and an agent's call must count there before they do
 	cl.enter()
 	defer cl.leave()
+	cl.out.HideInErrors(pairWords(args)...)
 	// errors raised before flag parsing still need the right format; the
 	// command before in this call does not choose it
 	if agent, ok := guardHookArgs(args); ok {

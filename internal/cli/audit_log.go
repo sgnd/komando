@@ -1,6 +1,8 @@
 package cli
 
 import (
+	"bytes"
+	"encoding/json"
 	"strconv"
 	"time"
 
@@ -29,39 +31,80 @@ func appendAudit(cl *call, syslog string, rec map[string]any) error {
 
 func writeAudit(rec map[string]any) ([]byte, error) { return auditlog.Append(scrubRecord(rec)) }
 
-// scrubRecord is rec with a password typed with a login name taken out of
-// every text in it: the log keeps what was run and on what, never a password
-// that was typed in a target.
+// auditTargetFields are the fields of an audit record that hold what was
+// typed to name a target, a user or a place, and the texts of an error: a
+// password typed there with a login name is taken out of them. The fields that
+// record the command that ran (remote, cache_command, pattern, recipe, ...)
+// are never touched: the log must hold what ran, byte for byte, with the
+// redaction the command text always had.
+var auditTargetFields = map[string]bool{
+	"hosts": true, "conns": true, "vpns": true, "targets": true, "target": true, "user": true, "users": true,
+	"group": true, "from": true, "to": true, "for": true, "spec": true, "profile": true, "profiles": true,
+	"exit_codes": true, "error": true, "message": true, "reason": true,
+}
+
+// scrubRecord is rec with a password typed with a login name taken out of its
+// target and error fields (auditTargetFields); rec itself is not changed.
 func scrubRecord(rec map[string]any) map[string]any {
 	res := make(map[string]any, len(rec))
 	for k, v := range rec {
-		res[k] = scrubValue(v)
+		if auditTargetFields[k] {
+			v = scrubValue(v, k != "error" && k != "message" && k != "reason")
+		}
+		res[k] = v
 	}
 	return res
 }
 
-func scrubValue(v any) any {
+// scrubValue is v with out.ScrubPairs applied to every text in it, the keys of
+// a map and the fields of a struct too. A text that is one typed target or
+// name (whole) is hidden whole when it holds a login name with a password, a
+// space in the password included; a text of an error is scrubbed inside.
+func scrubValue(v any, whole bool) any {
 	switch v := v.(type) {
+	case nil:
+		return nil
 	case string:
-		return out.ScrubPairs(v)
+		return scrubText(v, whole)
 	case []string:
 		res := make([]string, len(v))
 		for i, s := range v {
-			res[i] = out.ScrubPairs(s)
+			res[i] = scrubText(s, whole)
 		}
 		return res
+	}
+	b, err := json.Marshal(v)
+	if err != nil {
+		return v
+	}
+	dec := json.NewDecoder(bytes.NewReader(b))
+	dec.UseNumber()
+	var any1 any
+	if dec.Decode(&any1) != nil {
+		return v
+	}
+	return scrubJSON(any1, whole)
+}
+
+func scrubText(s string, whole bool) string {
+	if whole && out.HoldsPairAt(s) {
+		return out.Hidden
+	}
+	return out.ScrubPairs(s)
+}
+
+func scrubJSON(v any, whole bool) any {
+	switch v := v.(type) {
+	case string:
+		return scrubText(v, whole)
 	case []any:
-		res := make([]any, len(v))
 		for i, e := range v {
-			res[i] = scrubValue(e)
+			v[i] = scrubJSON(e, whole)
 		}
-		return res
 	case map[string]any:
-		return scrubRecord(v)
-	case map[string]string:
-		res := make(map[string]string, len(v))
-		for k, s := range v {
-			res[k] = out.ScrubPairs(s)
+		res := make(map[string]any, len(v))
+		for k, e := range v {
+			res[scrubText(k, whole)] = scrubJSON(e, whole)
 		}
 		return res
 	}

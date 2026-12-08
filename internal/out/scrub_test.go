@@ -1,6 +1,7 @@
 package out
 
 import (
+	"bytes"
 	"encoding/json"
 	"strings"
 	"testing"
@@ -16,6 +17,16 @@ func TestScrubPairs(t *testing.T) {
 		"postgres://app@10.0.0.5:5432/shop":            "postgres://app@10.0.0.5:5432/shop",
 		"image repo:tag@sha256:abcd is gone":           "image repo:tag@sha256:abcd is gone",
 		"port 22: nothing at 10.0.0.5:22 or me@x.test": "port 22: nothing at 10.0.0.5:22 or me@x.test",
+		// an empty login name, an @ inside the password, a word that holds a space
+		"redis://:PW@c:6379":               "redis://[hidden]@c:6379",
+		"deploy:p@ss@h":                    "[hidden]@h",
+		"unknown command \"deploy:p w@h\"": "unknown command \"[hidden]\"",
+		"no \"redis://:PW@c:6379\" here":   "no \"[hidden]\" here",
+		// what is not a login name with a password stays: a time, a drive, a name that holds no @ after the colon
+		"at 12:30@x":                 "at 12:30@x",
+		"path C:\\a@b is gone":       "path C:\\a@b is gone",
+		"image repo:tag@sha256:abcd": "image repo:tag@sha256:abcd",
+		"no server named \"web:1\"":  "no server named \"web:1\"",
 	} {
 		if got := ScrubPairs(in); got != want {
 			t.Errorf("ScrubPairs(%q) = %q, want %q", in, got, want)
@@ -32,5 +43,38 @@ func TestFailScrubsEveryField(t *testing.T) {
 	}
 	if e.Message != "m deploy:PW@h" {
 		t.Error("the original error was changed")
+	}
+}
+
+// An error, a warning and the stop of a dry run hide the words typed on the
+// command line that hold a password, whole, whatever the text around them, and
+// the texts Say gave for a person too; a success is not touched.
+func TestErrorsWarningsAndStopsHideTheTypedWords(t *testing.T) {
+	const word = "deploy:PW1 tokB2@h" // one argument, with a space in the password
+	for _, format := range []string{"text", "json"} {
+		var w bytes.Buffer
+		p := &Printer{Format: format, W: &w}
+		p.HideInErrors(word, "PW1 tokB2", "PW1", "tokB2")
+		e := Errf(ExitUsage, "USAGE", "hint "+word+" PW1", "message %s then tokB2", word).Say("said "+word, "said hint "+word)
+		stderr := captureStderr(t, p, func() {
+			p.Warn("warning " + word)
+			p.DryRun = true
+			p.WouldBlock(e)
+			p.Print("x", nil, nil)
+			p.Fail("x", e)
+		})
+		all := w.String() + stderr
+		for _, secret := range []string{"PW1", "tokB2", word} {
+			if strings.Contains(all, secret) {
+				t.Errorf("%s: %q is in the output: %s", format, secret, all)
+			}
+		}
+	}
+	var w bytes.Buffer
+	p := &Printer{Format: "json", W: &w}
+	p.HideInErrors("tokB2")
+	p.Print("x", map[string]string{"data": "tokB2"}, nil)
+	if !strings.Contains(w.String(), "tokB2") {
+		t.Error("a success was changed")
 	}
 }

@@ -94,6 +94,40 @@ func swappedLine(args []string, wrong, right string) (string, bool) {
 	return commandLineOf(w), true
 }
 
+// pairWords are the words of args that hold a login name with a password, and
+// the pieces of the password: an error, a hint or a warning that repeats one
+// of them, whole or in part, shows [hidden] in its place. They are the words
+// as the shell gave them (a quoted word with a space is one), not the text
+// cut again.
+func pairWords(args []string) []string {
+	var words []string
+	for _, a := range args {
+		if a == "--" {
+			break // the words after it are the remote command's own
+		}
+		for _, w := range []string{a, a[strings.Index(a, "=")+1:]} {
+			if !inventory.HoldsPairAt(w) {
+				continue
+			}
+			words = append(words, w)
+			rest := w[len(out.SchemeOf(w)):]
+			at := strings.LastIndex(rest, "@")
+			if at < 0 {
+				continue
+			}
+			if _, pw, ok := strings.Cut(rest[:at], ":"); ok {
+				words = append(words, pw)
+				for _, piece := range strings.FieldsFunc(pw, func(r rune) bool { return strings.ContainsRune(" @/?#&:", r) }) {
+					if len(piece) >= 3 {
+						words = append(words, piece)
+					}
+				}
+			}
+		}
+	}
+	return words
+}
+
 // argHoldsPair: a (or a part of it, in a list or after =) holds or may hold a
 // login name with a password.
 func argHoldsPair(a string) bool {

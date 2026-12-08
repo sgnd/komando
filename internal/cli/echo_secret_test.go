@@ -2,6 +2,7 @@ package cli
 
 import (
 	"encoding/json"
+	"slices"
 	"strings"
 	"testing"
 
@@ -108,5 +109,20 @@ func TestSuggestionAndAdHocTargetKeepAPasswordOut(t *testing.T) {
 	}
 	if log := auditText(t); strings.Contains(log, pwTok) {
 		t.Errorf("the audit log holds the password: %s", log)
+	}
+}
+
+// pairWords gives the words of the command line that hold a login name with a
+// password, whole, and the pieces of the password; a word after -- is the remote
+// command's own and is not one.
+func TestPairWords(t *testing.T) {
+	got := pairWords([]string{"host", "ssh", "exec", "deploy:" + pwTok + " tokB92@h", "--via=u:" + pwTok + "@j", "--", "echo", "a:b@c"})
+	for _, want := range []string{"deploy:" + pwTok + " tokB92@h", pwTok + " tokB92", pwTok, "tokB92", "u:" + pwTok + "@j"} {
+		if !slices.Contains(got, want) {
+			t.Errorf("pairWords misses %q: %q", want, got)
+		}
+	}
+	if slices.Contains(got, "a:b@c") || slices.Contains(got, "host") {
+		t.Errorf("pairWords took a word that is not a pair: %q", got)
 	}
 }

@@ -243,6 +243,7 @@ type Printer struct {
 	Width   func() int
 	skipped []Skipped
 	blocked *Error
+	errHide []string // see HideInErrors
 	need    []string // meta.would_need
 	pinned  []HostKey
 	warns   []string
@@ -347,7 +348,7 @@ func (p *Printer) meta() Meta {
 // (meta.would_need).
 func (p *Printer) WouldBlock(e *Error) {
 	if p.blocked == nil {
-		p.blocked = e
+		p.blocked = p.scrubErr(e)
 	}
 	for _, f := range e.Flags() {
 		if !slices.Contains(p.need, f) {
@@ -392,6 +393,7 @@ func (p *Printer) Reset() {
 // Warn records a note beside the result: it goes to stderr now and into
 // meta.warnings of the envelope printed after it.
 func (p *Printer) Warn(msg string) {
+	msg = p.scrubText(msg)
 	p.mu.Lock()
 	p.warns = append(p.warns, msg)
 	p.mu.Unlock()
@@ -440,7 +442,7 @@ var OnGenericText func(command string)
 // Print prints data. A non-nil softErr marks the envelope not-ok but still
 // carries data (e.g. multi-host exec with partial failures).
 func (p *Printer) Print(command string, data any, softErr *Error) {
-	softErr = softErr.scrubbed()
+	softErr = p.scrubErr(softErr)
 	if p.As != "" {
 		command = p.As
 	}
@@ -494,7 +496,7 @@ func (p *Printer) Fail(command string, err error) int {
 	if !errors.As(err, &e) {
 		e = &Error{Code: "ERROR", Message: err.Error(), Exit: ExitError}
 	}
-	e = e.scrubbed()
+	e = p.scrubErr(e)
 	if p.Format == "text" {
 		p.printSkipped()
 		p.printErr(e, true)

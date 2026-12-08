@@ -616,7 +616,7 @@ func gateAudit(cl *call, label string, key gateKey, req gateRequest, name string
 			"the audit log cannot be written (%v), so the key's command does not run", err)
 	}
 	if key.here {
-		gateSystemLog(rec) // a copy the paired user cannot change (rule e)
+		gateSystemLog(scrubRecord(rec)) // a copy the paired user cannot change (rule e), with the same text as the log
 	}
 	return nil
 }
