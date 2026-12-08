@@ -7,9 +7,27 @@ its highlights; the sections below them give the details. Versions follow
 
 ## [Unreleased]
 
+## [0.28.0] - 2026-12-08
+
+### Highlights
+
+- **`komando list` says more about each row.** Every row carries the entry's labels (with its tags), a server's row says how komando reaches it (`ssh` or `winrm`), and every row says when the entry was added, so an app or a script filters and sorts the list without a `show` per entry.
+- **For an AI agent, more cache commands ask a person before they answer.** A cache command whose answer tells whether a guessed value, member, field or channel exists asks, as a value read does; so does the one `stats` group of memcached that lists client addresses. The approval window of a destructive cache command now says when its reply can hold stored data. The cache page of the docs lists what asks and what stays free, and no longer lists `DEL` and memcached `delete` among the free writes: both delete keys and ask.
+- **Scripts and AI agents.** Three new JSON fields on `list` rows (`labels`, `transport`, `created_at`) and a `LABELS` column in the text table. For an AI agent, more `raw` cache commands stop with `POLICY_BLOCKED` until a person allows them. No command, flag, error code, exit code or JSON field is removed or renamed, and the output contract stays 3. Update with `komando update` ([Update to v0.28.0](docs/features/install.md#update-to-v0280)).
+
 ### Added
 
 - **`komando list` rows carry labels, and a server's row says how komando reaches it.** Every row has the entry's `labels` (with its `tags`, as `host show` and `conn show` have them), a server's row `transport` (`ssh` or `winrm`), and every row `created_at` (RFC 3339, UTC; left out when the store has no time for an entry), so an app filters and sorts the list without a `show` per entry. The text table gains a `LABELS` column.
+
+### Changed
+
+- **For an AI agent, a cache command whose answer confirms a guess asks a person.** It covers the writes that answer with a count or a yes or no about a member, field, value or ID named in the command, `SET` with a condition on the stored value, a publish to a named channel, a length read that answers 0 for a field that is not there, and the memcached `stats` group that lists client addresses. They take the gate of a value read: `--allow-dangerous` and a person's yes in the approval window (`--yes` too on a protected conn). Plain `stats`, its counters and the writes that answer only OK, a length or an ID stay free, and a `stats` group added later asks by default; the cache page of the docs lists them.
+- **The approval window of a destructive cache command says when its reply can hold stored data.** `GETDEL` and `EVAL` show "its reply can hold stored data, which the agent then reads" with their reason.
+- **The unit tests of the CLI run in three parts in CI, and two long tests are faster.** For contributors: the dry-run walk and the stored-copies property test have a part of their own, and `TestRemovedGone` tries a pattern only on a line that holds its words (92 s to 29 s on a Mac). The walk also names the hidden commands it leaves out, so a new hidden command is looked at or named.
+
+### Fixed
+
+- **The cache page of the docs said `DEL` and memcached `delete` stay free with `--write`.** Both delete keys and ask a person for an AI agent; the page now says so.
 
 ## [0.27.0] - 2026-12-08
 
@@ -6095,7 +6113,8 @@ First release.
 - Safety: dangerous-command filter, protected servers, dry run, server identity check, audit log
 - Readable text in a terminal, JSON for AI agents
 
-[Unreleased]: https://github.com/sgnd/komando/compare/v0.27.0...HEAD
+[Unreleased]: https://github.com/sgnd/komando/compare/v0.28.0...HEAD
+[0.28.0]: https://github.com/sgnd/komando/compare/v0.27.0...v0.28.0
 [0.27.0]: https://github.com/sgnd/komando/compare/v0.26.2...v0.27.0
 [0.26.2]: https://github.com/sgnd/komando/compare/v0.26.1...v0.26.2
 [0.26.1]: https://github.com/sgnd/komando/compare/v0.26.0...v0.26.1

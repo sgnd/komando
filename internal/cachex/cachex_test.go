@@ -210,6 +210,16 @@ func TestRepliesWithData(t *testing.T) {
 		{"redis", "ZPOPMIN z", true}, {"redis", "XREADGROUP GROUP g c STREAMS s >", true},
 		{"redis", "XCLAIM s g c 0 1-0", true}, {"redis", "HGETEX h FIELDS 1 f", true}, {"redis", "INCRBY k 0", true},
 		{"redis", "ZADD z INCR 1 m", true}, {"redis", "SOMEFUTURECOMMAND k", true},
+		// SET with a condition on the stored value answers whether the guess was right
+		{"redis", "SET k v IFEQ guess", true}, {"redis", "SET k v IFNE guess", true},
+		{"redis", "SET k v IFDEQ 0a1b", true}, {"redis", "SET k v IFDNE 0a1b", true}, {"redis", "SET k v ifeq guess", true},
+		// a reply of 0 for a missing field, or the subscribers of a guessed channel
+		{"redis", "HSTRLEN h f", true}, {"redis", "PUBLISH ch m", true}, {"redis", "SPUBLISH ch m", true},
+		// writes whose count says whether a guessed member, field, value or ID was there
+		{"redis", "SADD s m", true}, {"redis", "SREM s m", true}, {"redis", "SMOVE a b m", true},
+		{"redis", "LREM l 0 v", true}, {"redis", "HSET h f v", true}, {"redis", "HSETNX h f v", true},
+		{"redis", "HDEL h f", true}, {"redis", "ZADD z 1 m", true}, {"redis", "ZREM z m", true},
+		{"redis", "ZREMRANGEBYSCORE z 5 5", true}, {"redis", "XDEL s 1-0", true}, {"redis", "PFADD p e", true},
 		// reads of sizes and state
 		{"redis", "PING", false}, {"redis", "INFO memory", false}, {"redis", "DBSIZE", false},
 		{"redis", "TYPE k", false}, {"redis", "TTL k", false}, {"redis", "STRLEN k", false},
@@ -217,13 +227,17 @@ func TestRepliesWithData(t *testing.T) {
 		// writes that answer OK, a count or an ID
 		{"redis", "SET k v", false}, {"redis", "SET k v EX 60", false}, {"redis", "DEL k", false},
 		{"redis", "EXPIRE k 60", false}, {"redis", "PERSIST k", false}, {"redis", "LPUSH l a", false},
-		{"redis", "HSET h f v", false}, {"redis", "ZADD z 1 m", false}, {"redis", "XADD s * f v", false},
+		{"redis", "XADD s * f v", false}, {"redis", "SETNX k v", false}, {"redis", "HMSET h f v", false},
+		{"redis", "FLUSHALL", false}, {"redis", "FLUSHDB", false},
 		// memcached
 		{"memcached", "get k", true}, {"memcached", "gets k", true}, {"memcached", "mg k v", true},
 		{"memcached", "mg k T30 v", true}, {"memcached", "gat 30 k", true}, {"memcached", "gats 30 k", true},
 		{"memcached", "lru_crawler metadump all", true}, {"memcached", "stats cachedump 1 10", true},
 		{"memcached", "stats detail dump", true}, {"memcached", "incr k 1", true},
-		{"memcached", "stats", false}, {"memcached", "stats slabs", false}, {"memcached", "version", false},
+		{"memcached", "stats conns", true}, {"memcached", "stats detail on", true}, {"memcached", "STATS CONNS", true},
+		{"memcached", "stats somegroupaddedlater", true},
+		{"memcached", "stats", false}, {"memcached", "stats slabs", false}, {"memcached", "stats items", false},
+		{"memcached", "stats settings", false}, {"memcached", "version", false},
 		{"memcached", "set k 0 0 1", false}, {"memcached", "delete k", false}, {"memcached", "touch k 30", false},
 	} {
 		if got := RepliesWithData(c.kind, strings.Fields(c.cmd)); got != c.want {

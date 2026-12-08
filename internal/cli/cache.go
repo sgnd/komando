@@ -210,6 +210,7 @@ func cacheRunCmd() *cobra.Command {
 			if v.Risk < driver.RiskDestructive && cachex.RepliesWithData(kind, command) {
 				gate = keyReadsGate(cl, "a raw "+strings.ToUpper(command[0]))
 			}
+			v = withReplyNote(kind, command, v)
 			return withCachePreview(cl, cmd.Context(), "cache.run", args[0], v, rec,
 				func(_ *store.State, c *store.Conn, rc cachex.Store) (any, error) {
 					res, err := rc.Run(cmd.Context(), command)
@@ -227,6 +228,21 @@ func cacheRunCmd() *cobra.Command {
 	}
 	c.Flags().BoolVar(&write, "write", false, "allow commands that change data")
 	return c
+}
+
+// replyNote is what the window of a destructive raw command adds when its
+// reply can hold stored data: the person allowing a GETDEL or an EVAL then
+// knows the agent reads what comes back, not only that something is deleted.
+const replyNote = "its reply can hold stored data, which the agent then reads"
+
+// withReplyNote adds replyNote to the reasons of a destructive raw command
+// whose reply can hold stored data (cachex.RepliesWithData). A read or a
+// write that is not destructive asks through its own gate (keyReadsGate).
+func withReplyNote(kind string, command []string, v driver.Verdict) driver.Verdict {
+	if v.Risk >= driver.RiskDestructive && cachex.RepliesWithData(kind, command) {
+		v.Reasons = append(slices.Clone(v.Reasons), replyNote)
+	}
+	return v
 }
 
 // runHint says what to do about a flagged command, from the rule it hit.
