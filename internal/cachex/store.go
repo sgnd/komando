@@ -100,9 +100,10 @@ func cmdErr0(err error) error {
 }
 
 // metadataReads are the Redis reads that return sizes and state, never a
-// key's name or value or another client's data.
+// key's name or value or another client's data. A read that answers 0 for a
+// missing field or member (HSTRLEN) is not one: it confirms a guess.
 var metadataReads = set(`PING ECHO INFO DBSIZE TIME LASTSAVE ROLE COMMAND TYPE TTL PTTL EXPIRETIME
-PEXPIRETIME EXISTS STRLEN HSTRLEN LLEN HLEN SCARD ZCARD XLEN`)
+PEXPIRETIME EXISTS STRLEN LLEN HLEN SCARD ZCARD XLEN`)
 
 var metadataSub = map[string]map[string]bool{
 	"MEMORY":  set("USAGE STATS DOCTOR MALLOC-STATS HELP"),
@@ -113,22 +114,25 @@ var metadataSub = map[string]map[string]bool{
 
 // noDataWrites are the Redis writes whose reply is OK, a length or an ID,
 // or the count of keys they touched, never stored data: SET only without
-// its GET option (RepliesWithData). A write whose count says whether a
-// guessed member, field, value or ID was there (SADD, SREM, SMOVE, LREM,
-// HSET, HSETNX, HDEL, ZADD, ZREM, the ZREMRANGE family, XDEL, XACK, PFADD)
-// is not on the list: such a reply confirms a guess, so it asks like a read.
+// GET or a condition on the stored value (RepliesWithData). A write whose
+// count says whether a guessed member, field, value or ID was there (SADD,
+// SREM, SMOVE, LREM, HSET, HSETNX, HDEL, ZADD, ZREM, the ZREMRANGE family,
+// XDEL, XACK, PFADD), or how many clients listen on a guessed channel
+// (PUBLISH, SPUBLISH, which PUBSUB NUMSUB asks for), is not on the list:
+// such a reply confirms a guess, so it asks like a read.
 // The count of a key command (DEL, EXPIRE, TOUCH, SETNX and the like) says
 // only whether a key exists, which EXISTS says for free.
 var noDataWrites = set(`SET SETEX PSETEX SETNX MSET MSETNX SETRANGE APPEND DEL UNLINK EXPIRE PEXPIRE
 EXPIREAT PEXPIREAT PERSIST TOUCH RENAME RENAMENX COPY LPUSH RPUSH LPUSHX RPUSHX LSET LTRIM HMSET
-XADD XTRIM PUBLISH SPUBLISH FLUSHALL FLUSHDB`)
+XADD XTRIM FLUSHALL FLUSHDB`)
 
 // memcacheNoData are the memcached commands whose reply holds no stored
 // data: the stores and deletes answer STORED, DELETED, TOUCHED and the like.
 var memcacheNoData = set(`version mn set add replace append prepend cas delete touch md`)
 
 // memcacheCounters are the `stats` groups that hold counters and settings
-// only, never a key or a client's address.
+// only, never a key or a client's address. The docs and the changelog name
+// the same seven.
 var memcacheCounters = set(`slabs items sizes settings extstore proxy reset`)
 
 // RepliesWithData says the reply to args, sent to a cache of kind, can hold
@@ -163,7 +167,10 @@ func RepliesWithData(kind string, args []string) bool {
 	}
 	if cmd == "SET" {
 		for _, a := range args[1:] {
-			if strings.EqualFold(a, "GET") {
+			// GET returns the old value; IFEQ, IFNE, IFDEQ and IFDNE answer
+			// whether a guessed value is the stored one
+			switch strings.ToUpper(a) {
+			case "GET", "IFEQ", "IFNE", "IFDEQ", "IFDNE":
 				return true
 			}
 		}

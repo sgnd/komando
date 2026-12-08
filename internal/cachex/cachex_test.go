@@ -210,6 +210,11 @@ func TestRepliesWithData(t *testing.T) {
 		{"redis", "ZPOPMIN z", true}, {"redis", "XREADGROUP GROUP g c STREAMS s >", true},
 		{"redis", "XCLAIM s g c 0 1-0", true}, {"redis", "HGETEX h FIELDS 1 f", true}, {"redis", "INCRBY k 0", true},
 		{"redis", "ZADD z INCR 1 m", true}, {"redis", "SOMEFUTURECOMMAND k", true},
+		// SET with a condition on the stored value answers whether the guess was right
+		{"redis", "SET k v IFEQ guess", true}, {"redis", "SET k v IFNE guess", true},
+		{"redis", "SET k v IFDEQ 0a1b", true}, {"redis", "SET k v IFDNE 0a1b", true}, {"redis", "SET k v ifeq guess", true},
+		// a reply of 0 for a missing field, or the subscribers of a guessed channel
+		{"redis", "HSTRLEN h f", true}, {"redis", "PUBLISH ch m", true}, {"redis", "SPUBLISH ch m", true},
 		// writes whose count says whether a guessed member, field, value or ID was there
 		{"redis", "SADD s m", true}, {"redis", "SREM s m", true}, {"redis", "SMOVE a b m", true},
 		{"redis", "LREM l 0 v", true}, {"redis", "HSET h f v", true}, {"redis", "HSETNX h f v", true},

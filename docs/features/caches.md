@@ -196,22 +196,26 @@ Free for it are only:
 
 - the reads of sizes and state: `PING`, `ECHO`, `INFO`, `DBSIZE`, `TIME`,
   `LASTSAVE`, `ROLE`, `COMMAND`, `TYPE`, `TTL`, `PTTL`, `EXPIRETIME`,
-  `PEXPIRETIME`, `EXISTS`, `STRLEN`, `HSTRLEN`, `LLEN`, `HLEN`, `SCARD`,
+  `PEXPIRETIME`, `EXISTS`, `STRLEN`, `LLEN`, `HLEN`, `SCARD`,
   `ZCARD`, `XLEN`, `MEMORY USAGE` and `STATS`, `OBJECT ENCODING` and
   `FREQ`, `LATENCY`, and `CLUSTER INFO`, `SLOTS` and `SHARDS`; for
   memcached `version` and `stats` with its counters (`stats slabs`, `items`,
-  `sizes`, `settings`); `stats conns` names the clients' addresses, and
-  `stats cachedump` and `stats detail dump` name keys, so they ask.
+  `sizes`, `settings`, `extstore`, `proxy` and `reset`, which needs `--write`);
+  `stats conns` names the clients' addresses, and `stats cachedump` and
+  `stats detail dump` name keys, so they ask.
   `EXISTS` and `TYPE` on a key name the agent guesses tell it whether that
   key exists;
 - the writes that answer only OK, a length, an ID or the number of keys they
-  touched, with `--write`: `SET` (without `GET`), `EXPIRE` and the other
-  `EXPIRE` commands, `PERSIST`, the pushes, `XADD` and the like; for
-  memcached `set`, `add`, `replace`, `append`, `prepend`, `cas` and `touch`.
+  touched, with `--write`: `SET` (without `GET` or a condition on the stored
+  value), `EXPIRE` and the other `EXPIRE` commands, `PERSIST`, the pushes,
+  `XADD` and the like; for memcached `set`, `add`, `replace`, `append`, `prepend`, `cas` and `touch`.
   A write whose count says whether a guessed member, field, value or ID was
   there asks like a read: `SADD`, `SREM`, `SMOVE`, `LREM`, `HSET`, `HSETNX`,
   `HDEL`, `ZADD`, `ZREM`, `ZREMRANGEBYSCORE`, `ZREMRANGEBYRANK`,
-  `ZREMRANGEBYLEX`, `XDEL`, `XACK` and `PFADD`.
+  `ZREMRANGEBYLEX`, `XDEL`, `XACK` and `PFADD`; so do `PUBLISH` and `SPUBLISH`
+  (they answer how many clients listen on a guessed channel), `HSTRLEN` (it
+  answers 0 for a field that is not there) and `SET` with `IFEQ`, `IFNE`,
+  `IFDEQ` or `IFDNE` (it answers whether a guessed value is the stored one).
 
 `DEL` and `UNLINK`, and memcached `delete`, are not free: they delete a key,
 so they ask a person for an AI agent like the other deletes below.
