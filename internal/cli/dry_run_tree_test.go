@@ -173,7 +173,7 @@ func TestAgentDryRunReachesNoTargetPastAPerson(t *testing.T) {
 	var leaves []*cobra.Command
 	var walk func(c *cobra.Command)
 	walk = func(c *cobra.Command) {
-		if c.Runnable() && !c.HasSubCommands() {
+		if c.Runnable() && !c.HasSubCommands() && !c.Hidden { // a hidden command is komando's own (login-holder), started by komando, never typed
 			if p := strings.Fields(c.CommandPath()); len(p) > 1 && dryRunTreeLocal[p[1]] == "" {
 				leaves = append(leaves, c)
 			}
