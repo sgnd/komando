@@ -1,7 +1,7 @@
 # The documented keys of komando's JSON output at the newest release.
 # TestContractNumber (contract_test.go) compares this tree with it.
 # Recorded, never edited by hand: see the comment above TestContractNumber.
-release v0.27.0
+release v0.28.0
 contract 3
 command agent
 command agent skill
@@ -882,12 +882,14 @@ data_field host ssh exec web --dry-run -- uptime: would_run[].remote_command
 data_field host ssh exec web --dry-run -- uptime: would_run[].stdin_bytes
 data_field host ssh list: count
 data_field host ssh list: targets
+data_field host ssh list: targets[].created_at
 data_field host ssh list: targets[].groups
 data_field host ssh list: targets[].kind
 data_field host ssh list: targets[].login
 data_field host ssh list: targets[].name
 data_field host ssh list: targets[].protected
 data_field host ssh list: targets[].tags
+data_field host ssh list: targets[].transport
 data_field host ssh list: targets[].where
 data_field host ssh remove web --dry-run: would_remove
 data_field host ssh show web: address
@@ -911,12 +913,14 @@ data_field host ssh tunnel list: count
 data_field host ssh tunnel list: tunnels
 data_field list: count
 data_field list: targets
+data_field list: targets[].created_at
 data_field list: targets[].groups
 data_field list: targets[].kind
 data_field list: targets[].login
 data_field list: targets[].name
 data_field list: targets[].protected
 data_field list: targets[].tags
+data_field list: targets[].transport
 data_field list: targets[].where
 data_field policy check rm -rf /: blocked
 data_field policy check rm -rf /: matches
@@ -1335,6 +1339,7 @@ error_code STORE_MIGRATION_FAILED
 error_code STORE_NEWER
 error_code STORE_OLD_COPY
 error_code STORE_REFERENCE_UNSUPPORTED
+error_code STORE_REPAIR_REQUIRED
 error_code STREAM_EXISTS
 error_code STREAM_NOT_FOUND
 error_code SUBSCRIPTION_EXISTS
