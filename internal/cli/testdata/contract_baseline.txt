@@ -1,7 +1,7 @@
 # The documented keys of komando's JSON output at the newest release.
 # TestContractNumber (contract_test.go) compares this tree with it.
 # Recorded, never edited by hand: see the comment above TestContractNumber.
-release v0.26.2
+release v0.27.0
 contract 3
 command agent
 command agent skill
@@ -23,6 +23,9 @@ command cache memcached test
 command cache redis
 command cache redis add
 command cache redis edit
+command cache redis key
+command cache redis key list
+command cache redis key read
 command cache redis list
 command cache redis raw
 command cache redis remove
