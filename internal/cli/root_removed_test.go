@@ -72,6 +72,22 @@ func removedForms(id string) []*regexp.Regexp {
 	return forms
 }
 
+// removedFormLits are the words each form of removedForms needs on a line,
+// in the same order: a line without them cannot match the form, so the
+// regular expression is tried only on a line that holds them. Without this
+// every line of the tree was matched against every removed command.
+func removedFormLits(id string) []string {
+	typed := removedTyped[id]
+	if typed == "" {
+		typed = strings.ReplaceAll(id, ".", " ")
+	}
+	lits := []string{typed}
+	if parts := strings.Split(typed, " "); len(parts) > 1 {
+		lits = append(lits, `"`+parts[0]+`"`)
+	}
+	return lits
+}
+
 // A removed command is out of the tree, and no program text, test, script,
 // doc, skill or golden still names it (a hint that sends a person to a
 // command that is gone). TestCommandIDsStable only sees the tree; this sees
@@ -84,11 +100,16 @@ func TestRemovedGone(t *testing.T) {
 		}
 	}
 	forms := map[string][]*regexp.Regexp{}
+	lits := map[string][]string{}
 	for _, id := range removedIDs {
-		forms[id] = removedForms(id)
+		forms[id], lits[id] = removedForms(id), removedFormLits(id)
+		if len(forms[id]) != len(lits[id]) {
+			t.Fatalf("%q: %d forms, %d words to find", id, len(forms[id]), len(lits[id]))
+		}
 	}
 	for _, code := range removedCodes {
 		forms[code] = []*regexp.Regexp{regexp.MustCompile(`\b` + code + `\b`)}
+		lits[code] = []string{code}
 	}
 	for _, root := range removedGoneRoots {
 		err := filepath.WalkDir(filepath.Join("..", "..", root), func(p string, d fs.DirEntry, err error) error {
@@ -112,8 +133,8 @@ func TestRemovedGone(t *testing.T) {
 			for n, line := range strings.Split(string(b), "\n") {
 				line = removedProse.ReplaceAllString(line, "")
 				for id, res := range forms {
-					for _, re := range res {
-						if matchesAtStart(re, line) {
+					for i, re := range res {
+						if strings.Contains(line, lits[id][i]) && matchesAtStart(re, line) {
 							t.Errorf("%s:%d names the removed command or code %q: %s", rel, n+1, id, strings.TrimSpace(line))
 						}
 					}
