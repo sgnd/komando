@@ -18,6 +18,9 @@ cache.memcached.test	kind=read|	target=""
 cache.redis	kind=read|	target=""	
 cache.redis.add	kind=change|	target=""	
 cache.redis.edit	kind=change|	target=""	safety|with --protected=false or --unset protected|turns protection off||||
+cache.redis.key	kind=read|	target=""	
+cache.redis.key.list	kind=read|	target=""	
+cache.redis.key.read	kind=read|	target=""	
 cache.redis.list	kind=read|	target=""	
 cache.redis.raw	kind=depends|only reads unless --write	target=""	dangerous|||the cache command deletes data (DEL, FLUSHALL, ...)|||
 cache.redis.remove	kind=change|	target=""	

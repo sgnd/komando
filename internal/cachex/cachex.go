@@ -409,103 +409,6 @@ func expiresNow(cmd string, args []string) bool {
 	return false
 }
 
-// Value is a key with its type, time to live and (part of) its content.
-type Value struct {
-	Key       string `json:"key"`
-	Type      string `json:"type"`
-	TTL       *int64 `json:"ttl_seconds"` // null = no expiry
-	Size      int64  `json:"size"`        // bytes for strings, items for collections
-	Value     any    `json:"value"`
-	Truncated bool   `json:"truncated,omitempty"`
-}
-
-// Get reads a key of any type. Collections return at most limit items.
-func Get(ctx context.Context, c redis.UniversalClient, key string, limit int64, maxBytes int) (*Value, error) {
-	typ, err := c.Type(ctx, key).Result()
-	if err != nil {
-		return nil, cmdErr(err)
-	}
-	if typ == "none" {
-		return nil, out.Errf(out.ExitNotFound, "CACHE_KEY_NOT_FOUND", "list keys with `komando cache redis raw NAME -- SCAN 0 MATCH 'pattern*'`", "no cache key named %q", key)
-	}
-	v := &Value{Key: key, Type: typ}
-	if ttl, err := c.TTL(ctx, key).Result(); err == nil && ttl >= 0 {
-		s := int64(ttl / time.Second)
-		v.TTL = &s
-	}
-	if limit <= 0 {
-		limit = 100
-	}
-	switch typ {
-	case "string":
-		s, err := c.Get(ctx, key).Result()
-		if err != nil {
-			return nil, cmdErr(err)
-		}
-		v.Size = int64(len(s))
-		if maxBytes > 0 && len(s) > maxBytes {
-			s, v.Truncated = s[:maxBytes], true
-		}
-		v.Value = text(s)
-	case "hash":
-		v.Size, _ = c.HLen(ctx, key).Result()
-		m := map[string]any{}
-		keys, cur, err := c.HScan(ctx, key, 0, "*", limit).Result()
-		for err == nil {
-			for i := 0; i+1 < len(keys); i += 2 {
-				m[keys[i]] = text(keys[i+1])
-			}
-			if cur == 0 || int64(len(m)) >= limit {
-				break
-			}
-			keys, cur, err = c.HScan(ctx, key, cur, "*", limit).Result()
-		}
-		if err != nil {
-			return nil, cmdErr(err)
-		}
-		v.Value, v.Truncated = m, int64(len(m)) < v.Size
-	case "list":
-		v.Size, _ = c.LLen(ctx, key).Result()
-		items, err := c.LRange(ctx, key, 0, limit-1).Result()
-		if err != nil {
-			return nil, cmdErr(err)
-		}
-		v.Value, v.Truncated = texts(items), int64(len(items)) < v.Size
-	case "set":
-		v.Size, _ = c.SCard(ctx, key).Result()
-		items, _, err := c.SScan(ctx, key, 0, "*", limit).Result()
-		if err != nil {
-			return nil, cmdErr(err)
-		}
-		v.Value, v.Truncated = texts(items), int64(len(items)) < v.Size
-	case "zset":
-		v.Size, _ = c.ZCard(ctx, key).Result()
-		items, err := c.ZRangeWithScores(ctx, key, 0, limit-1).Result()
-		if err != nil {
-			return nil, cmdErr(err)
-		}
-		res := make([]map[string]any, len(items))
-		for i, z := range items {
-			res[i] = map[string]any{"member": text(fmt.Sprint(z.Member)), "score": z.Score}
-		}
-		v.Value, v.Truncated = res, int64(len(items)) < v.Size
-	case "stream":
-		v.Size, _ = c.XLen(ctx, key).Result()
-		msgs, err := c.XRangeN(ctx, key, "-", "+", limit).Result()
-		if err != nil {
-			return nil, cmdErr(err)
-		}
-		res := make([]map[string]any, len(msgs))
-		for i, m := range msgs {
-			res[i] = map[string]any{"id": m.ID, "fields": m.Values}
-		}
-		v.Value, v.Truncated = res, int64(len(msgs)) < v.Size
-	default:
-		v.Value = nil // module types (JSON, time series...): read them with `cache run`
-	}
-	return v, nil
-}
-
 // Info returns the INFO reply as sections of key/value pairs.
 func Info(ctx context.Context, c redis.UniversalClient, section string) (map[string]map[string]string, error) {
 	if cc, ok := c.(*redis.ClusterClient); ok {
@@ -714,14 +617,6 @@ func reply(v any) any {
 		return res
 	}
 	return v
-}
-
-func texts(items []string) []any {
-	res := make([]any, len(items))
-	for i, s := range items {
-		res[i] = text(s)
-	}
-	return res
 }
 
 // text keeps valid UTF-8 as a string and wraps binary as {"base64": ...}.

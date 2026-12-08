@@ -77,11 +77,11 @@ func TestMemcacheServer(t *testing.T) {
 		t.Errorf("keys %v %v", keys, err)
 	}
 	for _, k := range keys {
-		ok := k.Type != nil && *k.Type == "string" && k.TTL != nil
-		if ok && k.Key == "komando:a" {
-			ok = *k.TTL > 3500 && *k.TTL <= 3600
-		} else if ok {
-			ok = *k.TTL == -1
+		ok := k.Type != nil && *k.Type == "string"
+		if k.Key == "komando:a" {
+			ok = ok && k.TTL != nil && *k.TTL > 3500 && *k.TTL <= 3600
+		} else {
+			ok = ok && k.TTL == nil && k.Expires == "never" // never -1
 		}
 		if !ok {
 			t.Errorf("type and ttl: %s", keyLine(k))

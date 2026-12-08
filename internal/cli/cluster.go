@@ -109,6 +109,9 @@ func kubeContext(cl *call, c *store.Conn) (*kube.Context, error) {
 	if err := guardKubePlugin(cl, c, x); err != nil {
 		return nil, err
 	}
+	if x.Plugin() != nil && cl.dryRunHeld() { // the login program needed a person's yes: a dry run never logs in
+		return nil, errDryRunStopped
+	}
 	return x, nil
 }
 

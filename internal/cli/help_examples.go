@@ -69,6 +69,10 @@ var examples = map[string]string{
 		"  komando credential list\n" +
 		"  komando credential key create deploy\n" +
 		"  komando credential run --env TOKEN=credential:gh-token -- ./deploy.sh",
+	"komando cache redis key": "  komando cache redis key list prod-redis --pattern 'session:*' --details\n" +
+		"  komando cache redis key list prod-redis --cursor 48213\n" +
+		"  komando cache redis key read prod-redis user:42\n" +
+		"  komando cache redis key read prod-redis leaderboard --count 10",
 	"komando credential key": "  komando credential key create deploy\n" +
 		"  komando credential key install deploy @web --dry-run\n" +
 		"  komando credential key install deploy @web\n" +

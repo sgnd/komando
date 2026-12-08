@@ -18,6 +18,9 @@ cache.memcached.test	plain=read	highest=read
 cache.redis	plain=read	highest=read
 cache.redis.add	plain=change	highest=read
 cache.redis.edit	plain=change	highest=safety
+cache.redis.key	plain=read	highest=read
+cache.redis.key.list	plain=read	highest=read
+cache.redis.key.read	plain=read	highest=read
 cache.redis.list	plain=read	highest=read
 cache.redis.raw	plain=dangerous	highest=dangerous
 cache.redis.remove	plain=change	highest=read

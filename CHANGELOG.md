@@ -7,14 +7,27 @@ its highlights; the sections below them give the details. Versions follow
 
 ## [Unreleased]
 
-### Changed
+## [0.27.0] - 2026-12-08
 
-- **A store made on a computer without a keychain says where its key is, and a person may choose a passphrase first.** When komando cannot use a keychain (there is none, or it could not be read) and `KOMANDO_VAULT_PASS` is not set, a person at a terminal is asked, as the first change makes the store, whether to protect it with a passphrase instead of `store.key`; the question says that every script, cron job and CI run on that computer then needs `KOMANDO_VAULT_PASS` set, and no (the default) keeps the key file. An AI agent, a script, CI and `--yes` are never asked. A store that gets its key in `store.key` is named in a warning of the command that made it, in the words `komando doctor` uses; an AI agent's words tell it to ask the person to run `komando config vault passphrase`. Nothing changes on a computer whose keychain answers.
+### Highlights
+
+- **Browse a Redis cache without a hundred raw calls.** `komando cache redis key list` lists keys a page at a time with SCAN, with each key's type, time to live and size on request, and `key read` prints one value by its type within a byte budget ([List keys and read a value](docs/features/caches.md#list-keys-and-read-a-value-redis)).
+- **For AI agents, reading values asks a person.** `key list`, `key read`, a `raw` command whose reply can hold key names or values, and `queue ... message list` need `--allow-dangerous` and a person's yes in the approval window; reads of sizes and state stay free. An agent's dry run shows the plan and reaches no server where the real run would ask a person first.
+- **Scripts and AI agents.** Two new commands (`cache redis key list`, `key read`), one new flag (`doctor --remove-old-copies`, for a person) and one new error code (`STORE_REPAIR_REQUIRED`). For an AI agent, `raw` commands whose reply can hold stored data and `message list` now stop with `POLICY_BLOCKED` until a person allows them, and an agent's dry run of a command a person must allow prints `{conn, risk, dry_run, note}` instead of the server's preview. No command, flag, error code, exit code or JSON field is removed or renamed, and the output contract stays 3. Update with `komando update` ([Update to v0.27.0](docs/features/install.md#update-to-v0270)).
+
 ### Added
 
+- **`komando cache redis key list` and `key read`: browse a Redis cache.** `key list` lists keys a page at a time with SCAN (never KEYS): `--pattern`, `--limit` (100, at most 1000), `--cursor` to go on, and `--details` for each key's type, time to live, memory and length in two round trips per page (at most 100 keys; on Redis 7.2 and later without touching the keys' LRU or LFU data); a key that never expires says `expires: never`. A page is time-boxed (`--timeout`, else 10 s) and a Cluster is scanned master by master. `key read` prints one value by its type, at most `--count` items, within one byte budget for the whole value (`--max-bytes`, 64 KiB), checked before each read where the server can tell a size and best effort for collections (a read takes at most 16 items); a cut value says `truncated`. For an AI agent both are as strict as a destructive query (`--allow-dangerous` and a person's yes, also `--yes` on a protected conn); for a person and the Mac app they are reads. They hide what `raw` hides ([List keys and read a value](docs/features/caches.md#list-keys-and-read-a-value-redis)). A table of 100 keys was about 300 `raw` calls.
 - **`komando doctor --remove-old-copies` removes the old copies of the store komando left beside it.** The backups of the move to format 3 (`store-v0-17-backup-*.db`) and the copies a repair makes first (`store.db.before-*`) hold every secret as it was then, and komando never removes them on its own. The flag shows each with its kind, size and age and removes them after a person's yes at a terminal; `--dry-run` shows them only, and an AI agent or a script is refused. While the store does not open, or `store.db` is missing, nothing is removed (`STORE_REPAIR_REQUIRED`): an old copy may then be the only way back. `komando doctor` names each old copy with its age, this command and the line that removes that one file, its full path quoted; an AI agent is told to ask the person.
+
+### Changed
+
+- **For an AI agent, reading values from a cache or a queue asks a person, as key read does.** `cache redis raw` and `cache memcached raw` commands whose reply can hold key names, values or other clients' data (a read, or a write that returns the value such as `GETEX` or a pop), and `queue ... message list`, need `--allow-dangerous` and your yes in the approval window (`--yes` too on a protected conn). Reads of sizes and state (`PING`, `INFO`, `TYPE`, `TTL`, `STRLEN`, `MEMORY USAGE`, memcached `stats`) and writes that answer only OK, a count or an ID (`SET`, `DEL`, `EXPIRE`, memcached `set`) stay free; the docs list them. For you, every read is a read.
+- **A store made on a computer without a keychain says where its key is, and a person may choose a passphrase first.** When komando cannot use a keychain (there is none, or it could not be read) and `KOMANDO_VAULT_PASS` is not set, a person at a terminal is asked, as the first change makes the store, whether to protect it with a passphrase instead of `store.key`; the question says that every script, cron job and CI run on that computer then needs `KOMANDO_VAULT_PASS` set, and no (the default) keeps the key file. An AI agent, a script, CI and `--yes` are never asked. A store that gets its key in `store.key` is named in a warning of the command that made it, in the words `komando doctor` uses; an AI agent's words tell it to ask the person to run `komando config vault passphrase`. Nothing changes on a computer whose keychain answers.
+
 ### Fixed
 
+- **An AI agent's dry run sends nothing where the real run needs a person's yes.** A dry run opens no window, so it shows the plan and now also reaches no cache, queue, bucket or registry, opens no write transaction on a database, and runs no kubeconfig login program when the real run would ask a person or stop first. A person's dry run still shows the server's preview. For an AI agent, the dry-run JSON of such a command on a cache, queue, bucket or registry is the plan alone: `{conn, risk, dry_run, note}`.
 - **The words about a key file komando no longer needs say who deletes it.** `komando vpn wireguard add` and `komando vpn openvpn add` tell a person to delete the config file that still holds the keys themselves, and tell an AI agent to ask the person to delete it by hand. The guard's refusal of an agent's `rm`, `unlink`, `shred` or `trash` of a file of keys, and of `rm -r` of a folder komando keeps from agents, says the same instead of asking the agent to ask for something from the file.
 
 ## [0.26.2] - 2026-12-07
@@ -6078,7 +6091,8 @@ First release.
 - Safety: dangerous-command filter, protected servers, dry run, server identity check, audit log
 - Readable text in a terminal, JSON for AI agents
 
-[Unreleased]: https://github.com/sgnd/komando/compare/v0.26.2...HEAD
+[Unreleased]: https://github.com/sgnd/komando/compare/v0.27.0...HEAD
+[0.27.0]: https://github.com/sgnd/komando/compare/v0.26.2...v0.27.0
 [0.26.2]: https://github.com/sgnd/komando/compare/v0.26.1...v0.26.2
 [0.26.1]: https://github.com/sgnd/komando/compare/v0.26.0...v0.26.1
 [0.26.0]: https://github.com/sgnd/komando/compare/v0.25.1...v0.26.0

@@ -3,6 +3,7 @@ package cli
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"maps"
 	"os"
 	"path/filepath"
@@ -353,5 +354,38 @@ func TestQueueMessageDeleteNeedsAll(t *testing.T) {
 				t.Errorf("%v: exit %d, hint %q", args, e.Exit, e.Hint)
 			}
 		}
+	}
+}
+
+// An AI agent's message list (peek) asks a person first, as a destructive
+// query does: message bodies can hold live tokens and personal data. Without
+// the person's yes, and in a dry run, it reaches no server.
+func TestQueuePeekAsksForAgents(t *testing.T) {
+	invHome(t)
+	ct := newCountingTarget(t)
+	mustRun(t, "queue", "kafka", "add", "k", fmt.Sprintf("kafka://127.0.0.1:%d?insecure=1", ct.port()))
+	for _, c := range []struct {
+		name  string
+		allow bool
+		flags []string
+	}{
+		{"no flag", true, nil},
+		{"the person says no", false, []string{"--allow-dangerous"}},
+		{"a dry run", true, []string{"--allow-dangerous", "--dry-run"}},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			n := asAgent(t, c.allow, true)
+			before := ct.n.Load()
+			_, e := invRun(t, append([]string{"queue", "kafka", "message", "list", "k", "orders"}, c.flags...)...)
+			if c.name != "a dry run" && (e == nil || e.Code != "POLICY_BLOCKED") {
+				t.Errorf("want POLICY_BLOCKED: %v", e)
+			}
+			if got := ct.n.Load() - before; got != 0 {
+				t.Errorf("%d connections to the server", got)
+			}
+			if want := map[bool]int{true: 0, false: 1}[c.name != "the person says no"]; *n != want {
+				t.Errorf("%d windows, want %d", *n, want)
+			}
+		})
 	}
 }

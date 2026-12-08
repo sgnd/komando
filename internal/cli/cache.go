@@ -2,8 +2,14 @@ package cli
 
 import (
 	"context"
+	"crypto/hmac"
+	"crypto/sha256"
+	"encoding/hex"
+	"errors"
 	"slices"
+	"strconv"
 	"strings"
+	"time"
 
 	"github.com/spf13/cobra"
 
@@ -34,14 +40,11 @@ also need --allow-dangerous.`,
 
 type cacheFn func(st *store.State, c *store.Conn, rc cachex.Store) (any, error)
 
-// withCache opens the conn's client, runs fn, and audits the action.
-func withCache(cl *call, ctx context.Context, name, connExpr string, v driver.Verdict, rec map[string]any, fn cacheFn) error {
-	return withCachePreview(cl, ctx, name, connExpr, v, rec, fn, nil)
-}
-
-// withCachePreview is withCache with a dry-run preview: for a change,
-// --dry-run runs preview (which only reads) instead of fn.
-func withCachePreview(cl *call, ctx context.Context, name, connExpr string, v driver.Verdict, rec map[string]any, fn, preview cacheFn) error {
+// withCachePreview opens the conn's client, runs fn and audits the action.
+// For a change, --dry-run runs preview (which only reads) instead of fn. gate, when
+// set, may stop the command once the conn is known, before anything is
+// sent to it.
+func withCachePreview(cl *call, ctx context.Context, name, connExpr string, v driver.Verdict, rec map[string]any, fn, preview cacheFn, gate func(*store.Conn) error) error {
 	st, err := loadState()
 	if err != nil {
 		return err
@@ -59,6 +62,11 @@ func withCachePreview(cl *call, ctx context.Context, name, connExpr string, v dr
 		audit(cl, st, name, nil, "", false, rec)
 		return err
 	}
+	if gate != nil {
+		if err := gate(c); err != nil {
+			return fail(err)
+		}
+	}
 	if v.Risk > driver.RiskRead {
 		if err := GuardConns(cl, st, []*store.Conn{c}, v); err != nil {
 			return fail(err)
@@ -71,6 +79,11 @@ func withCachePreview(cl *call, ctx context.Context, name, connExpr string, v dr
 			}
 			fn = preview
 		}
+	}
+	if cl.dryRunHeld() {
+		audit(cl, st, name, nil, "", true, rec)
+		cl.out.Print(name, heldPlan(c, v.Risk), nil)
+		return nil
 	}
 	a, err := openAccess(cl, ctx, st, c)
 	if err != nil {
@@ -188,7 +201,16 @@ func cacheRunCmd() *cobra.Command {
 					return err
 				}
 			}
-			return withCache(cl, cmd.Context(), "cache.run", args[0], v, rec,
+			// a command whose reply can hold key names, values or other
+			// clients' data asks a person for an AI agent, as key read does,
+			// also a write that returns the value (GETEX, SET ... GET, a pop).
+			// A destructive command (GETDEL, FLUSHALL) asks a person for an
+			// agent already, with its own reason (GuardConns).
+			var gate func(*store.Conn) error
+			if v.Risk < driver.RiskDestructive && cachex.RepliesWithData(kind, command) {
+				gate = keyReadsGate(cl, "a raw "+strings.ToUpper(command[0]))
+			}
+			return withCachePreview(cl, cmd.Context(), "cache.run", args[0], v, rec,
 				func(_ *store.State, c *store.Conn, rc cachex.Store) (any, error) {
 					res, err := rc.Run(cmd.Context(), command)
 					if err != nil {
@@ -200,7 +222,7 @@ func cacheRunCmd() *cobra.Command {
 						res = cachex.HideSecrets(command, res)
 					}
 					return cacheReply{Conn: c.Name, Risk: v.Risk.String(), Reply: res}, nil
-				})
+				}, nil, gate)
 		}),
 	}
 	c.Flags().BoolVar(&write, "write", false, "allow commands that change data")
@@ -238,7 +260,224 @@ func init() {
 			return runBody(cl, ctx, cacheRunCmd(), in, nil)
 		}
 	}
+	handlers[capability.Key{Type: "cache", Provider: "redis", Area: "key", Verb: "list"}] = cacheKeyList
+	handlers[capability.Key{Type: "cache", Provider: "redis", Area: "key", Verb: "read"}] = cacheKeyRead
 	moveType("cache")
-	groupShorts["cache redis"] = "Redis caches: save them, and send them a command"
+	groupShorts["cache redis"] = "Redis caches: save them, read their keys, and send them a command"
+	groupShorts["cache redis key"] = "A Redis cache's keys: list them with type, expiry and size, and read one"
+	details["komando cache redis key list"] = keyListLong
+	details["komando cache redis key read"] = keyReadLong
 	groupShorts["cache memcached"] = "Memcached caches: save them, and send them a command"
+}
+
+// keyPageTimeout is the time box of one page of keys: --timeout, else 10 s.
+// A page that runs out returns what it has, with the cursor to go on from.
+func keyPageTimeout(cl *call) time.Duration {
+	if cl.flags.timeout > 0 {
+		return cl.flags.timeout
+	}
+	return 10 * time.Second
+}
+
+// cacheKeyList is `cache redis key list NAME`: a page of
+// keys with SCAN, never KEYS; with --details their type, time to live,
+// memory and length. It never reads a value.
+func cacheKeyList(cl *call, ctx context.Context, in leafInput) error {
+	count := in.Int("limit")
+	if count < 1 || count > cachex.PageMax {
+		return out.Usage("--limit takes 1 to %d keys a page, not %d", cachex.PageMax, count)
+	}
+	if in.Bool("details") && count > cachex.DetailsMax {
+		// each key's details are more commands on the server: a page of them stays small
+		return out.Usage("--details takes at most %d keys a page (--limit), not %d", cachex.DetailsMax, count)
+	}
+	v := driver.Verdict{Risk: driver.RiskRead}
+	rec := map[string]any{"cache_command": "SCAN"} // the pattern may be personal data
+	return withCachePreview(cl, ctx, in.ID, in.Args[0], v, rec, func(_ *store.State, c *store.Conn, rc cachex.Store) (any, error) {
+		pctx, cancel := context.WithTimeout(ctx, keyPageTimeout(cl))
+		defer cancel()
+		p, err := rc.KeyPage(pctx, in.String("pattern"), count, in.String("cursor"), in.Bool("details"))
+		switch {
+		case errors.Is(err, cachex.ErrCursor):
+			return nil, out.Usage("--cursor %q: %v", in.String("cursor"), err)
+		case errors.Is(err, errors.ErrUnsupported):
+			return nil, out.Errf(out.ExitUsage, "NOT_SUPPORTED", "list memcached keys with `komando cache memcached raw NAME -- lru_crawler metadump all`", "%s cannot list keys a page at a time", c.Name)
+		case err != nil:
+			return nil, err
+		}
+		if p.Warning != "" {
+			cl.out.Warn(c.Name + ": " + p.Warning)
+		}
+		return cacheKeyPage{Conn: c.Name, Items: p.Items, Next: p.Next}, nil
+	}, nil, keyReadsGate(cl, "key list"))
+}
+
+// cacheKeyPage is one page of `cache redis key list`.
+type cacheKeyPage struct {
+	Conn  string           `json:"conn"`
+	Items []cachex.KeyInfo `json:"items"`
+	Next  string           `json:"next_cursor,omitempty"`
+}
+
+func (p cacheKeyPage) Text() string {
+	var b strings.Builder
+	if len(p.Items) == 0 {
+		b.WriteString("no keys in this page\n")
+	}
+	for _, k := range p.Items {
+		b.WriteString(cachex.Quote(k.Key)) // a line break in a name is shown as \n, never as a line of its own
+		if k.Type != nil {
+			b.WriteString("  " + *k.Type)
+		}
+		switch {
+		case k.Expires != "":
+			b.WriteString("  expires " + k.Expires)
+		case k.TTL != nil:
+			b.WriteString("  expires in " + strconv.FormatInt(*k.TTL, 10) + "s")
+		}
+		if k.Length != nil {
+			b.WriteString("  length " + strconv.FormatInt(*k.Length, 10))
+		}
+		if k.MemoryBytes != nil {
+			b.WriteString("  " + strconv.FormatInt(*k.MemoryBytes, 10) + " bytes")
+		}
+		b.WriteString("\n")
+	}
+	if p.Next != "" {
+		b.WriteString("more: komando cache redis key list " + p.Conn + " --cursor " + p.Next + "\n")
+	}
+	return b.String()
+}
+
+// The bounds of one key read: --count items, and one byte budget
+// (--max-bytes) for the whole value that cachex.Get keeps before each fetch
+// where the server can tell a size. A bigger value is read in parts with raw
+// (GETRANGE, LRANGE ...).
+const (
+	keyReadMaxItems = 10000
+	keyReadMaxBytes = 16 << 20
+)
+
+// cacheKeyRead is `cache redis key read NAME KEY`: one
+// value by its type, at most --count items or --max-bytes of a string,
+// marked truncated when cut.
+func cacheKeyRead(cl *call, ctx context.Context, in leafInput) error {
+	count, maxBytes := in.Int("count"), in.Bytes("max-bytes")
+	if count < 1 || count > keyReadMaxItems {
+		return out.Usage("--count takes 1 to %d items, not %d", keyReadMaxItems, count)
+	}
+	if maxBytes < 1 || maxBytes > keyReadMaxBytes {
+		return out.Usage("--max-bytes takes 1 byte to 16 MiB, not %d", maxBytes)
+	}
+	v := driver.Verdict{Risk: driver.RiskRead}
+	rec := map[string]any{"cache_command": "READ"} // the key name may be personal data
+	return withCachePreview(cl, ctx, in.ID, in.Args[0], v, rec, func(_ *store.State, c *store.Conn, rc cachex.Store) (any, error) {
+		if h := keyNameHash(in.Args[1]); h != "" {
+			rec["key_hash"] = h // traces the key; the name may be personal data
+		}
+		val, err := rc.Get(ctx, in.Args[1], int64(count), int(maxBytes))
+		if err != nil {
+			return nil, err
+		}
+		return cacheKeyValue{Conn: c.Name, Value: val}, nil
+	}, nil, keyReadsGate(cl, "key read"))
+}
+
+// cacheKeyValue is the answer of `cache redis key read`: the value's
+// fields beside the conn.
+type cacheKeyValue struct {
+	Conn string `json:"conn"`
+	*cachex.Value
+}
+
+func (v cacheKeyValue) Text() string {
+	head := cachex.Quote(v.Key) + " (" + v.Type + ", length " + strconv.FormatInt(v.Size, 10)
+	switch {
+	case v.Expires != "":
+		head += ", expires " + v.Expires
+	case v.TTL != nil:
+		head += ", expires in " + strconv.FormatInt(*v.TTL, 10) + "s"
+	}
+	head += ")"
+	if v.Truncated {
+		head += ", cut: raise --count or --max-bytes for more"
+	}
+	return head + "\n" + cachex.ReplyText(v.Value.Value)
+}
+
+// keyReadsGate stops an AI agent's key list, key read or raw value read
+// until a person allows it (valueReadsGate): a cache's key names and values
+// can hold live session tokens and personal data.
+func keyReadsGate(cl *call, what string) func(*store.Conn) error {
+	return valueReadsGate(cl, what, "key names and values can hold live session tokens and personal data that komando cannot recognize")
+}
+
+// valueReadsGate stops an AI agent's read of data that no name or shape
+// tells apart from a secret (holds says what) until a person allows it, as
+// for a destructive query, so the output masking is not what guards it. The
+// agent adds --allow-dangerous and a person says yes in the window; a
+// protected conn also needs --yes, asked in the same window. A person, and
+// the Mac app acting as the person, read freely: for them these are reads.
+func valueReadsGate(cl *call, what, holds string) func(*store.Conn) error {
+	return func(c *store.Conn) error {
+		if !cl.isAgent() {
+			return nil
+		}
+		why := what + " of " + c.Name + ": " + holds
+		if c.Protected {
+			// both flags in one window; without --yes no window opens
+			if cl.gate().yes && cl.dangerAndYesOK("reads protected conn "+c.Name, why) {
+				return nil
+			}
+			return cl.policyStop(approvalErr(cl, "POLICY_BLOCKED", why, "--yes"))
+		}
+		if cl.dangerOK(why) {
+			return nil
+		}
+		return cl.policyStop(approvalErr(cl, "POLICY_BLOCKED", why))
+	}
+}
+
+// keyAgentNote is what key list and key read ask of an AI agent
+// (keyReadsGate).
+const keyAgentNote = `For an AI agent it is as strict as a destructive query: key names and
+values can hold live session tokens and personal data that komando cannot
+recognize, so the agent adds --allow-dangerous and you say yes in the
+approval window; on a protected conn it also adds --yes, asked in the same
+window. For you, and for the Mac app, it is a read.`
+
+const keyListLong = `Lists a Redis cache's keys a page at a time with SCAN, never KEYS, so a
+big cache is not blocked. next_cursor goes on where the page stopped; the
+last page has none. --details adds each key's type, time to live, memory
+and length, for at most 100 keys a page. It never reads a value.
+
+` + keyAgentNote
+
+const keyReadLong = `Prints one key's value by its type: a string, or the first items of a
+hash, list, set, sorted set or stream. --max-bytes is one budget for the
+whole value (a string's bytes, or a collection's fields, values, members
+and entries together). It is checked before each read where the server can
+tell the size: a string, and a hash on Redis 7.4 and later. For lists,
+sets, sorted sets, streams and older hashes it is best effort: one read
+takes at most 16 items, whatever their size. A value cut at --count or
+--max-bytes says truncated; read a bigger one in parts with raw (GETRANGE,
+LRANGE, HSCAN), which asks the same of an AI agent.
+
+` + keyAgentNote
+
+// keyNameHash is a keyed hash of a cache key's name for the audit record: a
+// read can be traced to its key (the same name gives the same hash in this
+// store) while the record never holds the name, which may be personal data.
+// Its key is made from the store's master key under a label of its own.
+// "" when there is no store to key it with.
+func keyNameHash(name string) string {
+	master, err := store.MasterKey()
+	if err != nil {
+		return ""
+	}
+	sub := hmac.New(sha256.New, master)
+	sub.Write([]byte("komando audit: cache key name"))
+	h := hmac.New(sha256.New, sub.Sum(nil))
+	h.Write([]byte(name))
+	return "hmac-sha256:" + hex.EncodeToString(h.Sum(nil)[:16])
 }

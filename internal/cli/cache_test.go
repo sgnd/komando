@@ -410,10 +410,10 @@ func TestCacheRawHidesPersonalDataForEveryProvider(t *testing.T) {
 	for _, a := range asks {
 		mustRun(t, "cache", a.provider, "add", a.provider+"-c", a.url, "--protected")
 	}
-	setCallerEnv(t, "KOMANDO_AGENT", "1")
+	asAgent(t, true, true) // a value read: the person says yes in the window
 	hidden := map[string]int{}
 	for _, a := range asks {
-		b, _ := json.Marshal(mustRun(t, append([]string{"cache", a.provider, "raw", a.provider + "-c", "--"}, read[a.provider]...)...))
+		b, _ := json.Marshal(mustRun(t, append([]string{"cache", a.provider, "raw", a.provider + "-c", "--allow-dangerous", "--yes", "--"}, read[a.provider]...)...))
 		if s := string(b); strings.Contains(s, email) || !strings.Contains(s, "[hidden: email]") {
 			t.Errorf("cache %s raw: %s", a.provider, s)
 		}

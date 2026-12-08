@@ -82,7 +82,7 @@ title: Check that a saved memcached cache answers and lets you in
 - flag:wait | --wait | Keep trying for how long? | Like 2m: it tests again every few seconds until everything answers, handy right after a server starts. Leave empty to test once. | 2m | optional,check
 - flag:end | --end | End the session a person's login keeps open |  |  | advanced,default,choices
 ### komando cache redis
-title: Redis caches: save them, and send them a command
+title: Redis caches: save them, read their keys, and send them a command
 ### komando cache redis add
 title: Save a redis cache under a short name
 - arg0 | Name | Name? |  |  | check
@@ -115,6 +115,21 @@ title: Change a saved redis cache (only the flags you pass change)
 - flag:rm-group | --rm-group | Take it out of these groups |  |  | optional,advanced,check
 - flag:rm-tag | --rm-tag | Remove these tags |  |  | optional,advanced,check
 - flag:unset | --unset | Clear these settings: via, credential, notes, protected |  |  | optional,advanced,check
+### komando cache redis key
+title: A Redis cache's keys: list them with type, expiry and size, and read one
+### komando cache redis key list
+title: List keys a page at a time, with type, time to live and size
+- arg0 | Name | Which cache? | A Redis cache from your list. Add one first: komando cache redis add. |  | choices,check
+- flag:pattern | --pattern | Which keys? | A pattern: * any text, ? one letter, [abc] one of them. Leave * for every key. | session:* | optional,default,check
+- flag:details | --details | Also each key's type, time to live and size? | Two more round trips for the page, at most 100 keys. |  | default,choices
+- flag:limit | --limit | About how many keys a page? | 1 to 1000, at most 100 with the details. | 100 | optional,default,check
+- flag:cursor | --cursor | Go on from a cursor? (leave empty to start) | next_cursor of the page before. | 48213 | optional,check
+### komando cache redis key read
+title: Print one key's value by its type
+- arg0 | Name | Which cache? | A Redis cache from your list. Add one first: komando cache redis add. |  | choices,check
+- arg1 | Key | Which key? | Its whole name, as key list shows it. | user:42 | check
+- flag:count | --count | At most how many items? | Of a hash, list, set, sorted set or stream: 1 to 10000. | 100 | optional,default,check
+- flag:max-bytes | --max-bytes | At most how many bytes? | One budget for the whole value, at most 16 MiB. | 64KiB | optional,default,check
 ### komando cache redis list
 title: List the saved redis caches
 - arg0 | Target | Which caches? (leave empty for all) | Pick one, or type @group or several names separated by commas. |  | optional,free,choices,check
