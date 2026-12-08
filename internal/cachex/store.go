@@ -111,17 +111,25 @@ var metadataSub = map[string]map[string]bool{
 	"CLUSTER": set("INFO SLOTS SHARDS MYID MYSHARDID KEYSLOT COUNTKEYSINSLOT HELP"),
 }
 
-// noDataWrites are the Redis writes whose reply is OK, a count, a length or
-// an ID, never stored data: SET only without its GET option, ZADD only
-// without INCR (RepliesWithData).
+// noDataWrites are the Redis writes whose reply is OK, a length or an ID,
+// or the count of keys they touched, never stored data: SET only without
+// its GET option (RepliesWithData). A write whose count says whether a
+// guessed member, field, value or ID was there (SADD, SREM, SMOVE, LREM,
+// HSET, HSETNX, HDEL, ZADD, ZREM, the ZREMRANGE family, XDEL, XACK, PFADD)
+// is not on the list: such a reply confirms a guess, so it asks like a read.
+// The count of a key command (DEL, EXPIRE, TOUCH, SETNX and the like) says
+// only whether a key exists, which EXISTS says for free.
 var noDataWrites = set(`SET SETEX PSETEX SETNX MSET MSETNX SETRANGE APPEND DEL UNLINK EXPIRE PEXPIRE
-EXPIREAT PEXPIREAT PERSIST TOUCH RENAME RENAMENX COPY LPUSH RPUSH LPUSHX RPUSHX LSET LREM LTRIM
-SADD SREM SMOVE HSET HSETNX HMSET HDEL ZADD ZREM ZREMRANGEBYSCORE ZREMRANGEBYRANK ZREMRANGEBYLEX
-XADD XDEL XTRIM XACK PFADD PUBLISH SPUBLISH`)
+EXPIREAT PEXPIREAT PERSIST TOUCH RENAME RENAMENX COPY LPUSH RPUSH LPUSHX RPUSHX LSET LTRIM HMSET
+XADD XTRIM PUBLISH SPUBLISH FLUSHALL FLUSHDB`)
 
 // memcacheNoData are the memcached commands whose reply holds no stored
 // data: the stores and deletes answer STORED, DELETED, TOUCHED and the like.
 var memcacheNoData = set(`version mn set add replace append prepend cas delete touch md`)
+
+// memcacheCounters are the `stats` groups that hold counters and settings
+// only, never a key or a client's address.
+var memcacheCounters = set(`slabs items sizes settings extstore proxy reset`)
 
 // RepliesWithData says the reply to args, sent to a cache of kind, can hold
 // stored data: key names, values or other clients' data. For an AI agent
@@ -136,8 +144,10 @@ func RepliesWithData(kind string, args []string) bool {
 	if kind == "memcached" {
 		cmd := strings.ToLower(args[0])
 		if cmd == "stats" {
-			// plain stats and its counters; cachedump and detail dump name keys
-			return len(args) > 1 && (strings.EqualFold(args[1], "cachedump") || strings.EqualFold(args[1], "detail"))
+			// plain stats and its counters stay free; cachedump and detail
+			// dump name keys, conns names the clients' addresses, and a
+			// stats group added later asks by default
+			return len(args) > 1 && !memcacheCounters[strings.ToLower(args[1])]
 		}
 		return !memcacheNoData[cmd]
 	}
@@ -151,9 +161,11 @@ func RepliesWithData(kind string, args []string) bool {
 	if !noDataWrites[cmd] {
 		return true
 	}
-	for _, a := range args[1:] {
-		if cmd == "SET" && strings.EqualFold(a, "GET") || cmd == "ZADD" && strings.EqualFold(a, "INCR") {
-			return true
+	if cmd == "SET" {
+		for _, a := range args[1:] {
+			if strings.EqualFold(a, "GET") {
+				return true
+			}
 		}
 	}
 	return false
