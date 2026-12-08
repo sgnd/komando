@@ -77,23 +77,28 @@ func storeMaster(meta map[string]string, create bool) ([]byte, map[string]string
 }
 
 // newStoreMaster picks where a new store's key lives, as a new vault does:
-// the passphrase when one is given, else the keychain, else a key file.
+// the passphrase when one is given, else the keychain, else a passphrase
+// a person gives now (NewStorePassphrase), else a key file.
 // noKeychain: the keychain could not be read, so it is not asked.
 func newStoreMaster(noKeychain bool) ([]byte, map[string]string, error) {
 	if p := Passphrase(); p != "" {
-		salt := make([]byte, 16)
-		if _, err := rand.Read(salt); err != nil {
-			return nil, nil, err
-		}
-		k, err := scrypt.Key([]byte(p), salt, PassphraseN, 8, 1, keyLen)
-		if err != nil {
-			return nil, nil, err
-		}
-		return k, map[string]string{"key_mode": "passphrase", "salt": hex.EncodeToString(salt), "scrypt_n": strconv.Itoa(PassphraseN)}, nil
+		return passphraseMaster(p)
 	}
 	if !noKeychain {
 		if k, ok := keychainNewKey(); ok && len(k) >= keyLen {
 			return k[:keyLen], map[string]string{"key_mode": "keychain"}, nil
+		}
+	}
+	if NewStorePassphrase != nil {
+		p, err := NewStorePassphrase()
+		if err != nil {
+			return nil, nil, err
+		}
+		if p != "" {
+			passMu.Lock()
+			pass, passFromEnv = p, false // komando's own background processes get it (Handoff)
+			passMu.Unlock()
+			return passphraseMaster(p)
 		}
 	}
 	if err := store.EnsureHome(); err != nil {
@@ -107,6 +112,27 @@ func newStoreMaster(noKeychain bool) ([]byte, map[string]string, error) {
 		return nil, nil, fmt.Errorf("%w: %s holds %d bytes, not %d", ErrKey, storeKeyFile(), len(k), keyLen)
 	}
 	return k[:keyLen], map[string]string{"key_mode": "keyfile"}, nil
+}
+
+// NewStorePassphrase, when set, is asked before a new store gets its key
+// in store.key because no keychain could be used (none, or it could not be
+// read): a passphrase protects the
+// store instead, "" keeps the key file. The CLI asks a person at a
+// terminal, and nobody else.
+var NewStorePassphrase func() (string, error)
+
+// passphraseMaster is a new store's key made from the passphrase p, with
+// a new salt.
+func passphraseMaster(p string) ([]byte, map[string]string, error) {
+	salt := make([]byte, 16)
+	if _, err := rand.Read(salt); err != nil {
+		return nil, nil, err
+	}
+	k, err := scrypt.Key([]byte(p), salt, PassphraseN, 8, 1, keyLen)
+	if err != nil {
+		return nil, nil, err
+	}
+	return k, map[string]string{"key_mode": "passphrase", "salt": hex.EncodeToString(salt), "scrypt_n": strconv.Itoa(PassphraseN)}, nil
 }
 
 // newKeyFile creates the key file kp with a new random key, but never replaces

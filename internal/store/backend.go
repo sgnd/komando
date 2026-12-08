@@ -44,6 +44,10 @@ var AgentCaller func() bool
 
 func agentCaller() bool { return AgentCaller == nil || AgentCaller() }
 
+// NewKeyFile, when set, is told that this process just made a store whose
+// key is the file store.key next to it (the CLI warns the running call).
+var NewKeyFile func()
+
 // Notice tells the person a one-line note on stderr (the cli sets it to
 // the running calls' stderr). Nil: os.Stderr.
 var Notice func(msg string)
@@ -130,8 +134,24 @@ func openOldCopy() (*sealdb.DB, error) {
 	return o.db, err
 }
 
+// newKeyFileMade: createDB made a store whose key is store.key (under
+// dbMu). open tells NewKeyFile after cachedDB let dbMu go: the CLI's
+// warning hides vault values, and reading them opens the store again.
+var newKeyFileMade bool
+
+func tellNewKeyFile() {
+	dbMu.Lock()
+	made := newKeyFileMade
+	newKeyFileMade = false
+	dbMu.Unlock()
+	if made && NewKeyFile != nil {
+		NewKeyFile()
+	}
+}
+
 // open is DB; oldOK: the caller may look at an old copy.
 func open(create, oldOK bool) (openStore, error) {
+	defer tellNewKeyFile()
 	o, err := cachedDB(create, oldOK, false)
 	if errors.Is(err, errFormat2) {
 		// the first open of a format-2 store: the migration, for a person
@@ -498,6 +518,9 @@ func createDB(ctx context.Context, home, path string) (openStore, error) {
 	}
 	if err != nil {
 		return openStore{}, err
+	}
+	if meta["key_mode"] == "keyfile" {
+		newKeyFileMade = true // told by open, once dbMu is free
 	}
 	if unread != nil {
 		o, err := checkAndRemember(home, path, d, meta, master, false, true)
