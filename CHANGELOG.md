@@ -7,14 +7,24 @@ its highlights; the sections below them give the details. Versions follow
 
 ## [Unreleased]
 
+## [0.29.0] - 2026-12-09
+
+### Highlights
+
+- **An error, a hint and the audit log no longer repeat a password typed where it does not belong.** A conn URL that does not parse, a login name written `user:password`, an address written `user:password@host` and a password in a conn URL's query are refused or shown without the text.
+- **The ssh-gate's check for a target on this computer covers every command that connects to a saved conn.**
+- **`--env` refuses a value written as a reference to another secret store.** Only `credential:NAME` is read there; the docs now say so.
+- **A page lists the JSON answers of backup, restore, `user add`, `user edit` and the queue commands.**
+- **Scripts and AI agents.** No command, flag, error code, exit code or JSON field is removed or renamed, and the output contract stays 3. A script that passes a reference to another store in `--env` now stops with `USAGE`, and a gate key is refused more commands on its own computer. Update with `komando update` ([Update to v0.29.0](docs/features/install.md#update-to-v0290)).
+
 ### Added
 
 - **A page lists the JSON answers of backup, restore, `user add`, `user edit` and the queue commands.** `docs/features/answers.md` has the fields of `data` for `queue ... info`, `topic list`, `show`, `create` and `delete`, `message list`, `create` and `delete`, `consumer list` and `show`, and for `database ... backup` and `restore`, with each field's type, the engine that has it and the comment of the field in the code, and what a dry run adds to `meta`. The tables are made from the Go types by a test, so a field that is added, renamed or removed changes the page, and the answers of backup, restore and a user change are recorded in the shape file the output contract is held against. No behaviour changes.
+
 ### Fixed
 
-- **An error no longer repeats a password typed where it does not belong.** A conn URL that does not parse (a space in the password, a bad port, a bad escape), a login name written `user:password`, and an address written `user:password@host` were refused with a message that repeated the text. The messages say what is wrong without the value.
+- **An error no longer repeats a password typed where it does not belong.** A conn URL that does not parse (a space in the password, a bad port, a bad escape), a login name written `user:password`, and an address written `user:password@host` were refused with a message that repeated the text, and so did the "did you mean" hint, an ad-hoc target and a name that was not found, in any command that takes them. The messages say what is wrong without the value, and what an error or the audit log is about to show is checked for a password once more before it is written. A password in a conn URL's query written after a `;` is refused like one after `&`.
 - **The ssh-gate's check that a command does not act on this computer covers every command that connects to a saved conn, and a command it cannot place is refused.** A key (read-only or full) is refused a command on a conn that is this computer, through a VPN too. A command that names no target and is not on komando's own records is refused instead of run, so a command added later is checked without a line of its own.
-
 - **`--env` refuses a value written as a reference to another secret store.** Only `credential:NAME` is read in `--env` (`credential run`, `host ssh exec`, the `--env` of a server). A value written `env:VAR`, `file:PATH`, `vault:`, `aws-sm:`, `gcp-sm:`, `azure-kv:`, `op://`, `bw://` or `kdbx:` was accepted without an error and handed to the program or the server as that text. It now stops with `USAGE`, which names the key, the prefix and `credential:NAME` and does not repeat the value; a `file://` URL and a value that only holds a prefix stay plain. The docs said these references were read: the servers, secrets, cloud and databases pages now say what is read, and the table of stores and their logins moved to `docs/design/outside-secret-stores.md` for the providers that are meant to come under `credential`.
 
 ## [0.28.0] - 2026-12-08
@@ -6123,7 +6133,8 @@ First release.
 - Safety: dangerous-command filter, protected servers, dry run, server identity check, audit log
 - Readable text in a terminal, JSON for AI agents
 
-[Unreleased]: https://github.com/sgnd/komando/compare/v0.28.0...HEAD
+[Unreleased]: https://github.com/sgnd/komando/compare/v0.29.0...HEAD
+[0.29.0]: https://github.com/sgnd/komando/compare/v0.28.0...v0.29.0
 [0.28.0]: https://github.com/sgnd/komando/compare/v0.27.0...v0.28.0
 [0.27.0]: https://github.com/sgnd/komando/compare/v0.26.2...v0.27.0
 [0.26.2]: https://github.com/sgnd/komando/compare/v0.26.1...v0.26.2
