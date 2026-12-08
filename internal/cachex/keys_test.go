@@ -187,7 +187,10 @@ func keyLine(k KeyInfo) string {
 	if k.Type != nil {
 		typ = *k.Type
 	}
-	if k.TTL != nil {
+	switch {
+	case k.Expires != "":
+		ttl = k.Expires // never: a key with no expiry has no ttl_seconds, never -1
+	case k.TTL != nil:
 		ttl = strconv.FormatInt(*k.TTL, 10)
 	}
 	return k.Key + " " + typ + " " + ttl
@@ -206,7 +209,7 @@ func TestRedisKeysTypeAndTTL(t *testing.T) {
 			for _, k := range got {
 				lines[keyLine(k)] = true
 			}
-			for _, want := range []string{"session:1 string 90", "session:2 hash -1", "queue list 2"} {
+			for _, want := range []string{"session:1 string 90", "session:2 hash never", "queue list 2"} {
 				if !lines[want] {
 					t.Errorf("want %q in %v", want, lines)
 				}
@@ -233,7 +236,7 @@ func TestRedisKeysPartlyUnknown(t *testing.T) {
 		t.Fatalf("keys: %v %v", got, err)
 	}
 	for _, k := range got {
-		want := map[string]string{"a": "a null -1", "gone": "gone null null"}[k.Key]
+		want := map[string]string{"a": "a null never", "gone": "gone null null"}[k.Key]
 		if keyLine(k) != want {
 			t.Errorf("got %q, want %q", keyLine(k), want)
 		}
@@ -242,10 +245,14 @@ func TestRedisKeysPartlyUnknown(t *testing.T) {
 
 func TestTTLSeconds(t *testing.T) {
 	for d, want := range map[time.Duration]string{
-		-1: "-1", -2: "null", 0: "0", 499 * time.Millisecond: "0", 500 * time.Millisecond: "1", time.Hour: "3600",
+		-1: "never", -2: "null", 0: "0", 499 * time.Millisecond: "0", 500 * time.Millisecond: "1", time.Hour: "3600",
 	} {
 		got := "null"
-		if s := ttlSeconds(d); s != nil {
+		s, never := ttlSeconds(d)
+		switch {
+		case never:
+			got = "never"
+		case s != nil:
 			got = strconv.FormatInt(*s, 10)
 		}
 		if got != want {
@@ -260,7 +267,7 @@ func TestMetadumpKey(t *testing.T) {
 		now  int64
 		want string
 	}{
-		{"key=session%3A1 exp=-1 la=1731500000 cas=3 fetch=no cls=1 size=63", 1731500100, "session:1 string -1"},
+		{"key=session%3A1 exp=-1 la=1731500000 cas=3 fetch=no cls=1 size=63", 1731500100, "session:1 string never"},
 		{"key=a exp=1731500160 la=1731500000 cas=4 fetch=yes cls=1 size=60", 1731500100, "a string 60"},
 		{"key=a exp=1731500160 la=1731500000 cas=4 fetch=yes cls=1 size=60", -1, "a string null"},
 		{"key=old exp=1731500000 la=1731500000 cas=4 fetch=yes cls=1 size=60", 1731500100, "old string 0"},
@@ -309,7 +316,7 @@ func TestMemcacheKeysThenClock(t *testing.T) {
 	m := &memcache{c: c, r: bufio.NewReader(c), tmo: 5 * time.Second}
 	defer m.Close()
 	got, more, err := m.Keys(context.Background(), "s:*", 100)
-	if err != nil || more || len(got) != 2 || keyLine(got[0]) != "s:1 string 30" || keyLine(got[1]) != "s:2 string -1" {
+	if err != nil || more || len(got) != 2 || keyLine(got[0]) != "s:1 string 30" || keyLine(got[1]) != "s:2 string never" {
 		t.Errorf("keys %v %v %v", got, more, err)
 	}
 	if w1, w2 := <-writes, <-writes; w1 != "lru_crawler metadump all\r\n" || w2 != "stats\r\n" {

@@ -18,6 +18,9 @@ cache.memcached.test
 cache.redis
 cache.redis.add
 cache.redis.edit
+cache.redis.key
+cache.redis.key.list
+cache.redis.key.read
 cache.redis.list
 cache.redis.raw
 cache.redis.remove

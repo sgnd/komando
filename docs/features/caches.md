@@ -74,10 +74,87 @@ komando cache redis add jobs-redis 'redis://default@sentinel1:26379/0?sentinel=m
 
 What a Cluster cannot do is under [Limits](#limits).
 
+## List keys and read a value (Redis)
+
+`cache redis key list` lists keys a page at a time, and `key read` prints
+one key's value. Both only read. For an AI agent they are as strict as a
+destructive query (below):
+
+```bash
+komando cache redis key list prod-redis --pattern 'session:*' --details
+komando cache redis key list prod-redis --pattern 'session:*' --details --cursor 48213
+komando cache redis key read prod-redis user:42
+komando cache redis key read prod-redis leaderboard --count 10
+```
+
+```text
+session:041  string  expires in 3600s  length 64  112 bytes
+session:042  hash  expires never  length 3  160 bytes
+more: komando cache redis key list prod-redis --cursor 48213
+```
+
+- `key list` uses SCAN, never KEYS, so a big cache is not blocked. A page
+  holds about `--limit` keys (100 by default, at most 1000), in whole SCAN
+  batches, so on one server no key is lost between pages. `next_cursor`
+  (`--cursor`) goes on where the page stopped; the last page has none.
+- `--details` adds each key's type, time to live, memory (`MEMORY
+  USAGE`, with the server's default sampling) and length, in two round
+  trips for the whole page, and holds at most 100 keys a page. On Redis
+  7.2 and later the details leave the keys' LRU and LFU data as they were
+  (`CLIENT NO-TOUCH`); an older server counts them as accesses, so a scan
+  with details can change which keys it evicts first. A key that
+  never expires says `expires: never`, never -1. A field the server
+  refuses (an ACL without `MEMORY`, a Redis before 4.0) is left out; a key
+  deleted since the scan has the type `none`.
+- A page is time-boxed: `--timeout`, else 10 seconds. A page that runs
+  out returns the keys it has, with the cursor to go on from; when the
+  time ran out before the details, it lists the keys without them and says
+  so in a warning.
+- `key list` never reads a value. `key read` reads one, by its type, at
+  most `--count` items (100, at most 10000) of a hash, list, set, sorted
+  set (with scores) or stream, within one byte budget, `--max-bytes`
+  (64 KiB, at most 16 MiB): a string's bytes, or a collection's fields,
+  values, members and entries together. The size is checked before each
+  read where the server can tell it: `STRLEN` for a string, `HSTRLEN` for
+  each field of a hash (Redis 7.4 and later, with `HSCAN ... NOVALUES`),
+  and the key's `MEMORY USAGE` for the rest, which sets how many items one
+  ranged read asks for. For lists, sets, sorted sets, streams and hashes
+  before Redis 7.4 the budget is best effort: Redis cannot tell one item's
+  size before it sends it, and `MEMORY USAGE` samples a few items, so it
+  can miss a big one. A read asks for at most 16 items and stops at the
+  first that does not fit; where the server cannot tell any size (no
+  `MEMORY` in the ACL), it reads one item at a time. A cut value says
+  `truncated`; read a bigger one in parts with `raw` (`GETRANGE`, `LRANGE`,
+  `HSCAN`), which asks the same of an AI agent.
+- In a Cluster, `key list` scans one master after another; the cursor
+  names the master. If the masters changed between pages, that master is
+  scanned again from its start, with a warning. A key whose slot moves
+  to a master already scanned while you page (a resharding) is not
+  listed, and nothing says so: list again from the start after one.
+  Sentinel reads the current master. Valkey answers the same way.
+- JSON holds text only: in `-o json` a byte of a key name or a value that
+  is not UTF-8 shows as U+FFFD, so such a name may not be the key's exact
+  name.
+- For an AI agent both commands are as strict as a destructive query: key
+  names and values can hold live session tokens and personal data that no
+  name or shape tells apart, so the agent adds `--allow-dangerous` and you
+  say yes in the approval window; on a protected conn it also adds
+  `--yes`, asked in the same window. An agent's `--dry-run` sends nothing
+  to the cache and opens no window, whatever flags it adds: it shows what
+  the real run would ask. For you, and for the Mac app acting for you,
+  they are reads.
+- What the output still hides is what komando can recognize: the values
+  of its vault, for everyone; for an AI agent also what has the name or
+  the shape of a secret (a hash field named `password` or `token`, a value
+  that looks like a key). An opaque session ID has neither, which is why
+  an agent asks first.
+- memcached has no way to list keys a page at a time: use
+  `cache memcached raw NAME -- lru_crawler metadump all` (below).
+
 ## Look at data and change it
 
-Every cache command is `cache redis raw` (or `cache memcached raw`) with the
-native command after `--`. It only reads unless you add `--write`:
+Every other cache command is `cache redis raw` (or `cache memcached raw`)
+with the native command after `--`. It only reads unless you add `--write`:
 
 ```bash
 komando cache redis raw prod-redis -- GET session:42
@@ -109,6 +186,29 @@ komando cache redis raw prod-redis -- ZREVRANGE leaderboard 0 9 WITHSCORES
 komando cache redis raw prod-redis --write -- EXPIRE session:42 3600
 komando cache redis raw prod-redis -- "GET feature:dark-mode"   # one quoted line, split like redis-cli
 ```
+
+For an AI agent a command whose reply can hold key names, values or
+other clients' data asks the same as `key read`: `--allow-dangerous` and
+your yes in the approval window, and `--yes` too on a protected conn. That
+is every read of values, and every write that also returns the value
+(`GETEX`, `GETSET`, `SET ... GET`, the pops and moves, memcached `gat`).
+Free for it are only:
+
+- the reads of sizes and state: `PING`, `ECHO`, `INFO`, `DBSIZE`, `TIME`,
+  `LASTSAVE`, `ROLE`, `COMMAND`, `TYPE`, `TTL`, `PTTL`, `EXPIRETIME`,
+  `PEXPIRETIME`, `EXISTS`, `STRLEN`, `HSTRLEN`, `LLEN`, `HLEN`, `SCARD`,
+  `ZCARD`, `XLEN`, `MEMORY USAGE` and `STATS`, `OBJECT ENCODING` and
+  `FREQ`, `LATENCY`, and `CLUSTER INFO`, `SLOTS` and `SHARDS`; for
+  memcached `version` and `stats` (not `stats cachedump` or `stats detail
+  dump`). `EXISTS` and `TYPE` on a key name the agent guesses tell it
+  whether that key exists;
+- the writes that answer only OK, a count or an ID, with `--write`: `SET`
+  (without `GET`), `DEL`, the `EXPIRE` family, `PERSIST`, the pushes,
+  `HSET`, `SADD`, `ZADD` (without `INCR`), `XADD` and the like; for
+  memcached `set`, `add`, `replace`, `append`, `prepend`, `cas`, `delete`
+  and `touch`.
+
+For you, every read is a read.
 
 Commands that delete, wipe, block, run scripts or reconfigure the server
 (`DEL`, `FLUSHALL`, `KEYS`, `EVAL`, `CONFIG SET`, `SHUTDOWN`, ...) are

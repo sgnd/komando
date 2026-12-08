@@ -252,6 +252,10 @@ var tierDisagree = map[string]string{
 	"storage.s3.edit s3-prot --protected=false":          "PROTECTED_TARGET",
 	"registry.oci.edit reg-prot --protected=false":       "PROTECTED_TARGET",
 	"cluster.kubernetes.edit k8s-prot --protected=false": "PROTECTED_TARGET",
+	// stricter than its read tier: an AI agent's raw command whose reply
+	// can hold stored data asks a person (cachex.RepliesWithData), as key
+	// read does; the tier stays read for a person's forms
+	"cache.redis.raw r -- GET k": "POLICY_BLOCKED",
 }
 
 // tierProof is the test that asserts a stop without --dry-run.

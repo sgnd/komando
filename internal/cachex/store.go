@@ -2,6 +2,7 @@ package cachex
 
 import (
 	"context"
+	"strings"
 	"time"
 
 	"github.com/redis/go-redis/v9"
@@ -14,6 +15,7 @@ import (
 type Store interface {
 	Get(ctx context.Context, key string, limit int64, maxBytes int) (*Value, error)
 	Keys(ctx context.Context, pattern string, limit int) ([]KeyInfo, bool, error)
+	KeyPage(ctx context.Context, pattern string, count int, cursor string, details bool) (Page, error)
 	Info(ctx context.Context, section string) (map[string]map[string]string, error)
 	Set(ctx context.Context, key, value string, ttl time.Duration) error
 	Exists(ctx context.Context, key string) (bool, error)
@@ -58,6 +60,9 @@ func (r redisStore) Get(ctx context.Context, key string, limit int64, maxBytes i
 func (r redisStore) Keys(ctx context.Context, pattern string, limit int) ([]KeyInfo, bool, error) {
 	return Keys(ctx, r.c, pattern, limit)
 }
+func (r redisStore) KeyPage(ctx context.Context, pattern string, count int, cursor string, details bool) (Page, error) {
+	return KeyPage(ctx, r.c, pattern, count, cursor, details)
+}
 func (r redisStore) Info(ctx context.Context, section string) (map[string]map[string]string, error) {
 	return Info(ctx, r.c, section)
 }
@@ -92,4 +97,64 @@ func cmdErr0(err error) error {
 		return nil
 	}
 	return cmdErr(err)
+}
+
+// metadataReads are the Redis reads that return sizes and state, never a
+// key's name or value or another client's data.
+var metadataReads = set(`PING ECHO INFO DBSIZE TIME LASTSAVE ROLE COMMAND TYPE TTL PTTL EXPIRETIME
+PEXPIRETIME EXISTS STRLEN HSTRLEN LLEN HLEN SCARD ZCARD XLEN`)
+
+var metadataSub = map[string]map[string]bool{
+	"MEMORY":  set("USAGE STATS DOCTOR MALLOC-STATS HELP"),
+	"OBJECT":  set("ENCODING FREQ IDLETIME REFCOUNT HELP"),
+	"LATENCY": set("LATEST HISTORY DOCTOR GRAPH HISTOGRAM HELP"),
+	"CLUSTER": set("INFO SLOTS SHARDS MYID MYSHARDID KEYSLOT COUNTKEYSINSLOT HELP"),
+}
+
+// noDataWrites are the Redis writes whose reply is OK, a count, a length or
+// an ID, never stored data: SET only without its GET option, ZADD only
+// without INCR (RepliesWithData).
+var noDataWrites = set(`SET SETEX PSETEX SETNX MSET MSETNX SETRANGE APPEND DEL UNLINK EXPIRE PEXPIRE
+EXPIREAT PEXPIREAT PERSIST TOUCH RENAME RENAMENX COPY LPUSH RPUSH LPUSHX RPUSHX LSET LREM LTRIM
+SADD SREM SMOVE HSET HSETNX HMSET HDEL ZADD ZREM ZREMRANGEBYSCORE ZREMRANGEBYRANK ZREMRANGEBYLEX
+XADD XDEL XTRIM XACK PFADD PUBLISH SPUBLISH`)
+
+// memcacheNoData are the memcached commands whose reply holds no stored
+// data: the stores and deletes answer STORED, DELETED, TOUCHED and the like.
+var memcacheNoData = set(`version mn set add replace append prepend cas delete touch md`)
+
+// RepliesWithData says the reply to args, sent to a cache of kind, can hold
+// stored data: key names, values or other clients' data. For an AI agent
+// such a raw command asks a person, as key read does. It is true unless
+// args is a named read of sizes and state or a named write that answers
+// only OK, a count or an ID, so a command added later, and a write that
+// also returns the value (GETEX, SET ... GET, a pop), ask by default.
+func RepliesWithData(kind string, args []string) bool {
+	if len(args) == 0 {
+		return false
+	}
+	if kind == "memcached" {
+		cmd := strings.ToLower(args[0])
+		if cmd == "stats" {
+			// plain stats and its counters; cachedump and detail dump name keys
+			return len(args) > 1 && (strings.EqualFold(args[1], "cachedump") || strings.EqualFold(args[1], "detail"))
+		}
+		return !memcacheNoData[cmd]
+	}
+	cmd, sub := strings.ToUpper(args[0]), ""
+	if len(args) > 1 {
+		sub = strings.ToUpper(args[1])
+	}
+	if metadataReads[cmd] || metadataSub[cmd][sub] {
+		return false
+	}
+	if !noDataWrites[cmd] {
+		return true
+	}
+	for _, a := range args[1:] {
+		if cmd == "SET" && strings.EqualFold(a, "GET") || cmd == "ZADD" && strings.EqualFold(a, "INCR") {
+			return true
+		}
+	}
+	return false
 }

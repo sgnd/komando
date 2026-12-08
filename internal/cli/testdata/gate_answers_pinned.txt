@@ -174,6 +174,30 @@
 "cache redis edit"	netread	cache.redis.edit	SSH_GATE_REFUSED|komando cache redis edit is refused for a key: it changes komando's own setup on this computer (servers, VPNs, settings, rules, secrets, keys, snippets or komando itself); the gate runs commands on servers, not on this computer
 "cache redis edit"	read	cache.redis.edit	SSH_GATE_REFUSED|komando cache redis edit is refused for a key: it changes komando's own setup on this computer (servers, VPNs, settings, rules, secrets, keys, snippets or komando itself); the gate runs commands on servers, not on this computer
 "cache redis edit"	shell	cache.redis.edit	SSH_GATE_REFUSED|komando cache redis edit is refused for a key: it changes komando's own setup on this computer (servers, VPNs, settings, rules, secrets, keys, snippets or komando itself); the gate runs commands on servers, not on this computer
+"cache redis key --help"	full	cache.redis.key	runs
+"cache redis key --help"	netread	cache.redis.key	runs
+"cache redis key --help"	read	cache.redis.key	runs
+"cache redis key --help"	shell	cache.redis.key	runs
+"cache redis key list --help"	full	cache.redis.key.list	runs
+"cache redis key list --help"	netread	cache.redis.key.list	runs
+"cache redis key list --help"	read	cache.redis.key.list	runs
+"cache redis key list --help"	shell	cache.redis.key.list	runs
+"cache redis key list"	full	cache.redis.key.list	runs
+"cache redis key list"	netread	cache.redis.key.list	runs
+"cache redis key list"	read	cache.redis.key.list	runs
+"cache redis key list"	shell	cache.redis.key.list	runs
+"cache redis key read --help"	full	cache.redis.key.read	runs
+"cache redis key read --help"	netread	cache.redis.key.read	runs
+"cache redis key read --help"	read	cache.redis.key.read	runs
+"cache redis key read --help"	shell	cache.redis.key.read	runs
+"cache redis key read"	full	cache.redis.key.read	runs
+"cache redis key read"	netread	cache.redis.key.read	runs
+"cache redis key read"	read	cache.redis.key.read	runs
+"cache redis key read"	shell	cache.redis.key.read	runs
+"cache redis key"	full	cache.redis.key	runs
+"cache redis key"	netread	cache.redis.key	runs
+"cache redis key"	read	cache.redis.key	runs
+"cache redis key"	shell	cache.redis.key	runs
 "cache redis list --help"	full	cache.redis.list	runs
 "cache redis list --help"	netread	cache.redis.list	runs
 "cache redis list --help"	read	cache.redis.list	runs

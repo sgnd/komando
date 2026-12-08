@@ -104,6 +104,15 @@ func withRegistry(cl *call, ctx context.Context, name, expr string, risk driver.
 		}
 		return err
 	}
+	if cl.dryRunHeld() {
+		rec := map[string]any{"conns": []string{c.Name}, "risk": risk.String()}
+		for k, v := range extra {
+			rec[k] = v
+		}
+		audit(cl, st, name, nil, "", true, rec)
+		cl.out.Print(name, heldPlan(c, risk), nil)
+		return nil
+	}
 	if err := open(); err != nil {
 		return err
 	}

@@ -365,7 +365,7 @@ Examples:
 
 Available Commands:
   memcached   Memcached caches: save them, and send them a command
-  redis       Redis caches: save them, and send them a command
+  redis       Redis caches: save them, read their keys, and send them a command
 
 Flags:
   -h, --help[=true|false]   help for cache
@@ -654,7 +654,7 @@ Global Flags (all of them: komando --help):
 ### komando cache redis --help
 exit 0
 --- stdout
-Redis caches: save them, and send them a command
+Redis caches: save them, read their keys, and send them a command
 
 Usage:
   komando cache redis [flags]
@@ -670,6 +670,7 @@ Examples:
 Available Commands:
   add         Save a redis cache under a short name
   edit        Change a saved redis cache (only the flags you pass change)
+  key         A Redis cache's keys: list them with type, expiry and size, and read one
   list        List the saved redis caches
   raw         Send one redis command and show the reply
   remove      Forget a saved redis cache (the cache is not touched)
@@ -757,6 +758,116 @@ Flags:
       --unset strings               clear these settings: via, credential, notes, protected
       --url string                  the new URL (the provider may not change)
       --via string                  reach it through these servers (bastions) or a VPN first, comma-separated path; no local port is opened
+
+Global Flags (all of them: komando --help):
+      --dry-run[=true|false]   show what would run, changing nothing
+  -o, --output string          json or text (default $KOMANDO_OUTPUT, or
+                               text in a terminal, JSON when piped); database KIND
+                               query also takes csv and tsv
+      --timeout duration       time limit per server, like 30s or 1h (default: setting default_timeout, 5m)
+  -y, --yes[=true|false]       confirm a change on a protected target (an AI agent needs a person's yes)
+--- stderr
+### komando cache redis key --help
+exit 0
+--- stdout
+A Redis cache's keys: list them with type, expiry and size, and read one
+
+Usage:
+  komando cache redis key [flags]
+  komando cache redis key [command]
+
+Examples:
+  komando cache redis key list prod-redis --pattern 'session:*' --details
+  komando cache redis key list prod-redis --cursor 48213
+  komando cache redis key read prod-redis user:42
+  komando cache redis key read prod-redis leaderboard --count 10
+
+Available Commands:
+  list        List keys a page at a time, with type, time to live and size
+  read        Print one key's value by its type
+
+Flags:
+  -h, --help[=true|false]   help for key
+
+Global Flags (all of them: komando --help):
+      --dry-run[=true|false]   show what would run, changing nothing
+  -o, --output string          json or text (default $KOMANDO_OUTPUT, or
+                               text in a terminal, JSON when piped); database KIND
+                               query also takes csv and tsv
+      --timeout duration       time limit per server, like 30s or 1h (default: setting default_timeout, 5m)
+  -y, --yes[=true|false]       confirm a change on a protected target (an AI agent needs a person's yes)
+
+Use "komando cache redis key [command] --help" for more information about a command.
+--- stderr
+### komando cache redis key list --help
+exit 0
+--- stdout
+Lists a Redis cache's keys a page at a time with SCAN, never KEYS, so a
+big cache is not blocked. next_cursor goes on where the page stopped; the
+last page has none. --details adds each key's type, time to live, memory
+and length, for at most 100 keys a page. It never reads a value.
+
+For an AI agent it is as strict as a destructive query: key names and
+values can hold live session tokens and personal data that komando cannot
+recognize, so the agent adds --allow-dangerous and you say yes in the
+approval window; on a protected conn it also adds --yes, asked in the same
+window. For you, and for the Mac app, it is a read.
+
+Usage:
+  komando cache redis key list NAME [flags]
+
+Aliases:
+  list, ls
+
+Examples:
+  komando cache redis key list prod-redis --pattern 'session:*' --details
+  komando cache redis key list prod-redis --pattern 'session:*' --details --cursor CURSOR
+
+Flags:
+      --cursor string          go on from this cursor: next_cursor of the page before
+      --details[=true|false]   also each key's type, time to live, memory and length (two round trips per page, at most 100 keys)
+  -h, --help[=true|false]      help for list
+  -n, --limit int              about this many keys in the page, 1 to 1000, at most 100 with --details (whole SCAN batches) (default 100)
+      --pattern string         only keys that match this pattern (SCAN's MATCH: * ? [abc]) (default "*")
+
+Global Flags (all of them: komando --help):
+      --dry-run[=true|false]   show what would run, changing nothing
+  -o, --output string          json or text (default $KOMANDO_OUTPUT, or
+                               text in a terminal, JSON when piped); database KIND
+                               query also takes csv and tsv
+      --timeout duration       time limit per server, like 30s or 1h (default: setting default_timeout, 5m)
+  -y, --yes[=true|false]       confirm a change on a protected target (an AI agent needs a person's yes)
+--- stderr
+### komando cache redis key read --help
+exit 0
+--- stdout
+Prints one key's value by its type: a string, or the first items of a
+hash, list, set, sorted set or stream. --max-bytes is one budget for the
+whole value (a string's bytes, or a collection's fields, values, members
+and entries together). It is checked before each read where the server can
+tell the size: a string, and a hash on Redis 7.4 and later. For lists,
+sets, sorted sets, streams and older hashes it is best effort: one read
+takes at most 16 items, whatever their size. A value cut at --count or
+--max-bytes says truncated; read a bigger one in parts with raw (GETRANGE,
+LRANGE, HSCAN), which asks the same of an AI agent.
+
+For an AI agent it is as strict as a destructive query: key names and
+values can hold live session tokens and personal data that komando cannot
+recognize, so the agent adds --allow-dangerous and you say yes in the
+approval window; on a protected conn it also adds --yes, asked in the same
+window. For you, and for the Mac app, it is a read.
+
+Usage:
+  komando cache redis key read NAME KEY [flags]
+
+Examples:
+  komando cache redis key read prod-redis user:42
+  komando cache redis key read prod-redis leaderboard --count 10
+
+Flags:
+      --count int           the most items of a hash, list, set, sorted set or stream (default 100)
+  -h, --help[=true|false]   help for read
+      --max-bytes bytes     the most bytes read for the value: a string's bytes, or all of a collection's items together (at most 16 MiB) (default 65536)
 
 Global Flags (all of them: komando --help):
       --dry-run[=true|false]   show what would run, changing nothing
@@ -8643,7 +8754,13 @@ Global Flags (all of them: komando --help):
 ### komando queue kafka message list --help
 exit 0
 --- stdout
-Read the newest (or oldest) messages of a Kafka cluster, removing none
+Read the newest (or oldest) messages of a Kafka cluster, removing none.
+
+For an AI agent it is as strict as a destructive query: message bodies
+can hold live tokens and personal data that komando cannot recognize, so
+the agent adds --allow-dangerous and you say yes in the approval window;
+on a protected conn it also adds --yes, asked in the same window. For you,
+and for the Mac app, it is a read.
 
 Usage:
   komando queue kafka message list NAME TOPIC [flags]
@@ -9254,7 +9371,13 @@ Global Flags (all of them: komando --help):
 ### komando queue nats message list --help
 exit 0
 --- stdout
-Read the newest (or oldest) messages of a NATS server, removing none
+Read the newest (or oldest) messages of a NATS server, removing none.
+
+For an AI agent it is as strict as a destructive query: message bodies
+can hold live tokens and personal data that komando cannot recognize, so
+the agent adds --allow-dangerous and you say yes in the approval window;
+on a protected conn it also adds --yes, asked in the same window. For you,
+and for the Mac app, it is a read.
 
 Usage:
   komando queue nats message list NAME TOPIC [flags]
@@ -9841,7 +9964,13 @@ Global Flags (all of them: komando --help):
 ### komando queue pubsub message list --help
 exit 0
 --- stdout
-Read the newest (or oldest) messages of a Pub/Sub project, removing none
+Read the newest (or oldest) messages of a Pub/Sub project, removing none.
+
+For an AI agent it is as strict as a destructive query: message bodies
+can hold live tokens and personal data that komando cannot recognize, so
+the agent adds --allow-dangerous and you say yes in the approval window;
+on a protected conn it also adds --yes, asked in the same window. For you,
+and for the Mac app, it is a read.
 
 Usage:
   komando queue pubsub message list NAME TOPIC [flags]
@@ -10370,7 +10499,13 @@ Global Flags (all of them: komando --help):
 ### komando queue rabbitmq message list --help
 exit 0
 --- stdout
-Read the newest (or oldest) messages of a RabbitMQ broker, removing none
+Read the newest (or oldest) messages of a RabbitMQ broker, removing none.
+
+For an AI agent it is as strict as a destructive query: message bodies
+can hold live tokens and personal data that komando cannot recognize, so
+the agent adds --allow-dangerous and you say yes in the approval window;
+on a protected conn it also adds --yes, asked in the same window. For you,
+and for the Mac app, it is a read.
 
 Usage:
   komando queue rabbitmq message list NAME TOPIC [flags]
@@ -10899,7 +11034,13 @@ Global Flags (all of them: komando --help):
 ### komando queue sqs message list --help
 exit 0
 --- stdout
-Read the newest (or oldest) messages of a SQS account, removing none
+Read the newest (or oldest) messages of a SQS account, removing none.
+
+For an AI agent it is as strict as a destructive query: message bodies
+can hold live tokens and personal data that komando cannot recognize, so
+the agent adds --allow-dangerous and you say yes in the approval window;
+on a protected conn it also adds --yes, asked in the same window. For you,
+and for the Mac app, it is a read.
 
 Usage:
   komando queue sqs message list NAME TOPIC [flags]

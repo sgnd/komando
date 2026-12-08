@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -224,5 +225,34 @@ func TestPluginTrustInput(t *testing.T) {
 	}
 	if _, ok := pluginTrust(tcl, &kube.ExecAuth{Command: "x"}, filepath.Join(t.TempDir(), "gone"), c); ok {
 		t.Error("a program file that is not there is trusted")
+	}
+}
+
+// An AI agent's dry run never gets past a person's yes by its own flags: a
+// login program a person trusted that matches a destructive rule needs a
+// person's yes in a window for an agent, and --dry-run --allow-dangerous
+// opens none, so the dry run shows its plan and runs neither the program
+// nor the read.
+func TestAgentDryRunDoesNotRunAProgramThatNeedsAYes(t *testing.T) {
+	unixOnly(t, "the kubeconfig's login program is a /bin/sh script")
+	invHome(t)
+	l := newLabCluster(t)
+	marker := filepath.Join(t.TempDir(), "ran")
+	plugin := "    exec:\n      apiVersion: client.authentication.k8s.io/v1\n      command: /bin/sh\n      args: [\"-c\", \"touch " + marker + "; rm -rf " + filepath.Join(t.TempDir(), "made-up") + "; echo '{\\\"status\\\":{\\\"token\\\":\\\"t\\\"}}'\"]\n"
+	noAgent(t)
+	if _, e := cliRun(t, "--allow-dangerous", "import", "kubeconfig", l.kubeconfigFile(t, plugin)); e != nil {
+		t.Fatalf("a person's import: %+v", e)
+	}
+	os.Remove(marker)
+	n := asAgent(t, true, true)
+	d, e := cliRun(t, "--dry-run", "--allow-dangerous", "cluster", "kubernetes", "raw", "prod", "--", "get", "pods")
+	if _, err := os.Stat(marker); err == nil {
+		t.Error("the login program ran in a dry run")
+	}
+	if *n != 0 {
+		t.Errorf("%d windows in a dry run", *n)
+	}
+	if strings.Contains(fmt.Sprint(d), "pod-a") {
+		t.Errorf("the dry run returned the cluster's data: %v %+v", d, e)
 	}
 }
