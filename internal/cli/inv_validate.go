@@ -396,6 +396,15 @@ func checkEnv(m map[string]string) error {
 	return nil
 }
 
+// checkEnvGiven is checkEnv for values a command or an import gives: the
+// names, the old spelling, and no reference to another secret store.
+func checkEnvGiven(m map[string]string) error {
+	if err := checkEnv(m); err != nil {
+		return err
+	}
+	return outsideEnvRefs(m)
+}
+
 // outsideRefPrefixes are the spellings of a reference to another secret
 // store. No command reads one in --env: only credential:NAME is read there,
 // so a value written this way would reach the program or the server as that
