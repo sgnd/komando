@@ -174,6 +174,7 @@ var words = map[string]Words{
 	"accept-old-copy":       {Ask: "Use the komando folder as it is, though it is older than the keychain remembers?"},
 	"reseal-meta":           {Ask: "Check the store with your key and seal its settings row again?"},
 	"credential-duplicates": {Ask: "List the credential names two records share?"},
+	"remove-old-copies":     {Ask: "Remove the old copies of the store komando left?"},
 	"doctor rename":         {Ask: "Which record gets which new name?", Example: "0123456789abcdef0123456789abcdef=db-pass-key"},
 	"conn-kind":             {Ask: "Rate it for which kind of entry instead?", Example: "postgres"},
 	"rm-server":             {Ask: "Switch the rule on again on which servers?", Example: "web1"},
