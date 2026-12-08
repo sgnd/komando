@@ -73,6 +73,16 @@ var dryRunTreeLocal = map[string]string{
 	"vpn":        "starts a tunnel that stays up, as root",
 }
 
+// dryRunTreeHidden are the hidden commands the walk leaves out, each with
+// why: komando starts them itself, or they stay up. A hidden command that is
+// not named here is walked like any other, so a new one is looked at or named
+// (and TestDryRunTreeHiddenAreHiddenCommands fails for a name that is gone).
+var dryRunTreeHidden = map[string]string{
+	"komando login-holder": "the background process of `test NAME`: it holds a login on a socket until its time is up",
+	"komando newest-check": "komando's own check for a newer release, started detached: it contacts GitHub, never a target",
+	"komando tunnel serve": "the background process `host ssh tunnel start` starts: it stays up",
+}
+
 // dryRunTreeNoStandIn are the kinds of the walked groups that have no
 // counting stand-in, each with why. A walked command of a kind with no
 // seed and no reason here fails the walk, so a new kind cannot pass unseen.
@@ -173,7 +183,7 @@ func TestAgentDryRunReachesNoTargetPastAPerson(t *testing.T) {
 	var leaves []*cobra.Command
 	var walk func(c *cobra.Command)
 	walk = func(c *cobra.Command) {
-		if c.Runnable() && !c.HasSubCommands() && !c.Hidden { // a hidden command is komando's own (login-holder), started by komando, never typed
+		if c.Runnable() && !c.HasSubCommands() && !(c.Hidden && dryRunTreeHidden[c.CommandPath()] != "") {
 			if p := strings.Fields(c.CommandPath()); len(p) > 1 && dryRunTreeLocal[p[1]] == "" {
 				leaves = append(leaves, c)
 			}
@@ -372,5 +382,29 @@ func dryRunTreeRun(t *testing.T, args []string) (map[string]any, *out.Error) {
 	case <-time.After(time.Minute):
 		t.Fatalf("%v: no answer in a minute", args)
 		return nil, nil
+	}
+}
+
+// Every command named in dryRunTreeHidden is still in the tree and still
+// hidden: a renamed or unhidden one leaves the list, and is walked.
+func TestDryRunTreeHiddenAreHiddenCommands(t *testing.T) {
+	hidden := map[string]bool{}
+	var walk func(c *cobra.Command)
+	walk = func(c *cobra.Command) {
+		if c.Hidden {
+			hidden[c.CommandPath()] = true
+		}
+		for _, sub := range c.Commands() {
+			walk(sub)
+		}
+	}
+	walk(newRoot(treeCall()))
+	for name, why := range dryRunTreeHidden {
+		if why == "" {
+			t.Errorf("%q is named without a reason", name)
+		}
+		if !hidden[name] {
+			t.Errorf("%q is named in dryRunTreeHidden but is not a hidden command of the tree: drop it from the list", name)
+		}
 	}
 }
