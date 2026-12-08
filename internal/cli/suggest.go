@@ -8,6 +8,7 @@ import (
 	"github.com/spf13/cobra"
 	"github.com/spf13/pflag"
 
+	"github.com/sgnd/komando/internal/inventory"
 	"github.com/sgnd/komando/internal/out"
 )
 
@@ -82,11 +83,24 @@ func swappedLine(args []string, wrong, right string) (string, bool) {
 	if i := slices.Index(w, "--"); i >= 0 {
 		w = append(w[:i:i], "--", "…")
 	}
+	// an argument that holds a login name with a password gives no line: the hint would repeat it
+	if slices.ContainsFunc(w, argHoldsPair) {
+		return "", false
+	}
 	w, ok := withoutSecretArgs(w)
 	if !ok {
 		return "", false
 	}
 	return commandLineOf(w), true
+}
+
+// argHoldsPair: a (or a part of it, in a list or after =) holds or may hold a
+// login name with a password.
+func argHoldsPair(a string) bool {
+	if inventory.HoldsSecretPair(a) {
+		return true
+	}
+	return slices.ContainsFunc(strings.FieldsFunc(a, func(r rune) bool { return r == ',' || r == '=' }), inventory.HoldsSecretPair)
 }
 
 // withoutSecretArgs ends the line w of a secretValueLeaves command at its

@@ -23,7 +23,7 @@ func isWinRMAddress(s string) bool { return strings.HasPrefix(strings.ToLower(s)
 func parseWinRMAddress(s string) (*store.Host, error) {
 	bad := func(why string) error {
 		return out.Errf(out.ExitUsage, "USAGE", "write it as winrm://USER@HOST[:PORT], for example winrm://Administrator@10.0.0.9 (options: ?auth=basic, ?tls=skip-verify or ?tls=off, ?ca=credential:NAME)",
-			"komando cannot read the WinRM address %q: %s", s, why)
+			"komando cannot read the WinRM address %q: %s", inventory.SafeAddress(s), why)
 	}
 	rest := s[len("winrm://"):]
 	rest, query, _ := strings.Cut(rest, "?")

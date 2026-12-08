@@ -240,13 +240,19 @@ func parseDrivePath(raw string) (Target, bool) {
 // sqlite:///var/lib/app.db. The kind comes from the scheme. URLs that carry
 // a password are refused: passwords belong in the vault.
 func Parse(raw string) (Target, error) {
+	t, err := parse(raw)
+	return t, hideSecret(err, raw)
+}
+
+func parse(raw string) (Target, error) {
 	if t, ok := parseDrivePath(strings.TrimSpace(raw)); ok {
 		return t, nil
 	}
 	first, brokers := splitHostList(firstMongoHost(strings.TrimSpace(raw)))
 	u, err := url.Parse(first)
 	if err != nil || u.Scheme == "" {
-		return Target{}, out.Usage("komando cannot read the conn URL %q (for example postgres://user@host:5432/db)", raw)
+		// the text is not repeated: a URL that does not parse may hold a password
+		return Target{}, out.Usage("komando cannot read the conn URL (for example postgres://app@10.0.0.5:5432/shop): check the scheme, the address and the port")
 	}
 	var k Kind
 	found := false
@@ -260,7 +266,7 @@ func Parse(raw string) (Target, error) {
 	if !found {
 		return Target{}, out.Usage("unknown conn kind %q (known: %s)", u.Scheme, kindNames())
 	}
-	if _, has := u.User.Password(); has || hasPasswordParam(u.Query()) {
+	if _, has := u.User.Password(); has || hasPasswordParam(u.Query()) || rawQueryHasPassword(u.RawQuery) {
 		return Target{}, out.Errf(out.ExitUsage, "URL_HAS_PASSWORD",
 			"remove the password from the URL, store it with `komando credential password add NAME`, then pass --credential NAME",
 			"a conn URL holds no password")
@@ -518,6 +524,22 @@ func hasPasswordParam(q url.Values) bool {
 		for _, p := range passwordParams {
 			if strings.EqualFold(k, p) {
 				return true
+			}
+		}
+	}
+	return false
+}
+
+// rawQueryHasPassword reads the raw query for a password key the way a
+// driver may: a pair cut at ; as well as at &, which url.Query drops.
+func rawQueryHasPassword(raw string) bool {
+	for _, pair := range strings.FieldsFunc(raw, func(r rune) bool { return r == '&' || r == ';' }) {
+		k, _, _ := strings.Cut(pair, "=")
+		if k, err := url.QueryUnescape(k); err == nil {
+			for _, p := range passwordParams {
+				if strings.EqualFold(k, p) {
+					return true
+				}
 			}
 		}
 	}

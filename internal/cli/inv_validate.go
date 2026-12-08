@@ -35,7 +35,7 @@ func checkHost(cl *call, s *store.State, h *store.Host) error {
 	// a leading - would read as an option to a program that is given the
 	// address (ssh -oProxyCommand=...), so it is never an address
 	if h.Address == "" || strings.HasPrefix(h.Address, "-") || strings.ContainsAny(h.Address, " /@") || inventory.HasControl(h.Address) {
-		return out.Errf(out.ExitUsage, "USAGE", "give a host name or IP address, for example 10.0.0.5 or web1.example.com", "%q is not a host name or IP address", h.Address)
+		return out.Errf(out.ExitUsage, "USAGE", "give a host name or IP address, for example 10.0.0.5 or web1.example.com", "%q is not a host name or IP address", inventory.SafeAddress(h.Address))
 	}
 	if e := keyTextAsPath(h.Identity); e != nil {
 		return e
@@ -351,7 +351,7 @@ func setHostAddress(h *store.Host, args []string, flagAddr string) error {
 	h.Address, h.Transport, h.WinRMOpts = a.Address, a.Transport, a.WinRMOpts
 	if len(args) == 2 && a.User != "" && h.User != "" && a.User != h.User {
 		return out.Errf(out.ExitUsage, "USAGE", "give the user once, in the address or with --user",
-			"user %s in the address and --user %s disagree", a.User, h.User)
+			"the user in the address and --user disagree")
 	}
 	if len(args) == 2 && a.Port != 0 && h.Port != 0 && a.Port != h.Port {
 		return out.Errf(out.ExitUsage, "USAGE", "give the port once, in the address or with --port",

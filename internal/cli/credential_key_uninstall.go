@@ -87,7 +87,7 @@ func keyRevokeCmd() *cobra.Command {
 				return err
 			}
 			if user != "" && !inventory.NameRe.MatchString(user) {
-				return out.Usage("%q cannot be a user name: use letters, digits and . _ -", user)
+				return out.Usage("the user name has a character it cannot have: use letters, digits and . _ -")
 			}
 			script := revokeScript(user, blob, cl.dryRun())
 			if allUsers {

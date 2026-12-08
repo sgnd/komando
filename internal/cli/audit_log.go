@@ -27,7 +27,46 @@ func appendAudit(cl *call, syslog string, rec map[string]any) error {
 	return err
 }
 
-func writeAudit(rec map[string]any) ([]byte, error) { return auditlog.Append(rec) }
+func writeAudit(rec map[string]any) ([]byte, error) { return auditlog.Append(scrubRecord(rec)) }
+
+// scrubRecord is rec with a password typed with a login name taken out of
+// every text in it: the log keeps what was run and on what, never a password
+// that was typed in a target.
+func scrubRecord(rec map[string]any) map[string]any {
+	res := make(map[string]any, len(rec))
+	for k, v := range rec {
+		res[k] = scrubValue(v)
+	}
+	return res
+}
+
+func scrubValue(v any) any {
+	switch v := v.(type) {
+	case string:
+		return out.ScrubPairs(v)
+	case []string:
+		res := make([]string, len(v))
+		for i, s := range v {
+			res[i] = out.ScrubPairs(s)
+		}
+		return res
+	case []any:
+		res := make([]any, len(v))
+		for i, e := range v {
+			res[i] = scrubValue(e)
+		}
+		return res
+	case map[string]any:
+		return scrubRecord(v)
+	case map[string]string:
+		res := make(map[string]string, len(v))
+		for k, s := range v {
+			res[k] = out.ScrubPairs(s)
+		}
+		return res
+	}
+	return v
+}
 
 // verifyAudit checks the store's audit records (internal/auditlog).
 func verifyAudit() (auditlog.Check, error) { return auditlog.Verify() }
