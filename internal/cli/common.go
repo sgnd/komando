@@ -698,7 +698,7 @@ func parseEnv(pairs []string) (map[string]string, error) {
 	if err != nil {
 		return nil, err
 	}
-	return m, checkEnv(m)
+	return m, checkEnvGiven(m)
 }
 
 func parseDur(s string) (time.Duration, error) { return time.ParseDuration(s) }

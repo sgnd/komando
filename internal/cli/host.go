@@ -530,6 +530,11 @@ func applyHostEdit(h *store.Host, f *hostFlags, fl *pflag.FlagSet) error {
 	if err := applyKV(&h.Labels, f.labels); err != nil {
 		return err
 	}
+	if given, err := parseKV(f.env); err == nil { // only what this edit gives: a stored value is left to be fixed by an edit of that key
+		if err := outsideEnvRefs(given); err != nil {
+			return err
+		}
+	}
 	if err := applyKV(&h.Env, f.env); err != nil {
 		return err
 	}

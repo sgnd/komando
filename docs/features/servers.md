@@ -663,55 +663,25 @@ again). `komando doctor --dry-run` gives the same, so you can fix it before
 you update: see [Update to v0.18.0](install.md#update-to-v0180).
 
 Where komando reads a value for one command only (`--env` of `exec` and
-`credential run`), a
-reference can also point at an environment variable, a file, or the
-password manager your team already uses:
-
-| Reference | Reads it from | Login it uses |
-|-----------|---------------|---------------|
-| `credential:NAME` | komando's vault (`komando credential password add NAME`) | none needed |
-| `env:VAR` | an environment variable | none needed |
-| `file:PATH` | a file | none needed |
-| `vault:secret/shop#db_password` | HashiCorp Vault or OpenBao, KV v1 or v2 | `VAULT_ADDR` and `VAULT_TOKEN` (or `~/.vault-token`; OpenBao's `BAO_ADDR`, `BAO_TOKEN`, `~/.bao-token` work too), `VAULT_NAMESPACE`, `VAULT_CACERT` |
-| `aws-sm:shop/db#password` | AWS Secrets Manager; `#key` picks a JSON field | your AWS login (`AWS_PROFILE`, `~/.aws`, SSO via `komando login aws`) |
-| `gcp-sm:db-pass@my-project` | Google Secret Manager, latest version | Google application-default credentials (`GOOGLE_APPLICATION_CREDENTIALS`, or on Google Cloud) |
-| `azure-kv:shop-vault/db-password#password` | Azure Key Vault, current version (`/VERSION` after the name picks another); `#key` picks a JSON field | a service principal (`AZURE_TENANT_ID`, `AZURE_CLIENT_ID`, `AZURE_CLIENT_SECRET`), a workload identity on AKS (`AZURE_FEDERATED_TOKEN_FILE`), the Azure CLI's saved token, or the managed identity on Azure |
-| `bw://shop-db/password` | Bitwarden or Vaultwarden; the field is `password`, `username`, `notes`, `uri`, `totp` or a custom field | `KOMANDO_BW_EMAIL`, `KOMANDO_BW_PASSWORD` (decrypts the vault here), `KOMANDO_BW_SERVER` for Vaultwarden or bitwarden.eu, optional API key `KOMANDO_BW_CLIENT_ID`/`KOMANDO_BW_CLIENT_SECRET` |
-| `kdbx:~/team.kdbx#Servers/web1` | a KeePass or KeePassXC file (KDBX 3.1 and 4); `#UserName` or another field after the entry | `KOMANDO_KDBX_PASSWORD` and/or `KOMANDO_KDBX_KEYFILE` |
-| `op://Vault/Item/field` | 1Password, through a 1Password Connect server | `OP_CONNECT_HOST`, `OP_CONNECT_TOKEN` |
+`credential run`, and the `--env` of a server), the value is written out, or
+it is a saved credential: `--env DB_PASSWORD=credential:db-main`. komando
+reads no other reference there. A value that starts like a reference to another
+store (`env:`, `file:`, `vault:`, `aws-sm:`, `gcp-sm:`, `azure-kv:`, `op://`,
+`bw://` or `kdbx:`) is refused with `USAGE`, because the program or the server
+would get that text as the value:
 
 ```bash
-komando host ssh exec web1 --env DB_PASSWORD=vault:secret/shop#db_password -- ./migrate.sh
+komando credential password add db-main                    # asks for the value, hidden
+komando host ssh exec web1 --env DB_PASSWORD=credential:db-main -- ./migrate.sh
 ```
 
-komando talks to Vault, AWS, Google, Azure, Bitwarden, KeePass files and
-1Password Connect itself: you do not need the `vault`, `aws`, `gcloud`, `az`,
-`bw` or `op` programs. It reads the value only when it needs it and never
-stores it. The login (and any MFA) stays with you.
-
-**Azure Key Vault.** Write `azure-kv:VAULT/NAME`, where `VAULT` is the
-vault's name (`shop-vault` for `shop-vault.vault.azure.net`) or, in another
-Azure cloud, its whole host name (`shop-vault.vault.azure.cn`). komando
-tries these logins in order:
-
-1. a service principal: `AZURE_TENANT_ID`, `AZURE_CLIENT_ID` and
-   `AZURE_CLIENT_SECRET`;
-2. a workload identity on AKS: `AZURE_TENANT_ID`, `AZURE_CLIENT_ID` and
-   `AZURE_FEDERATED_TOKEN_FILE`;
-3. a token the Azure CLI saved on this computer (Linux and macOS), while it
-   lasts: after `az login`, run
-   `az account get-access-token --resource https://vault.azure.net` and
-   komando can use that token for about an hour. komando does not run `az`
-   and cannot renew the token;
-4. the managed identity of the Azure machine komando runs on
-   (`AZURE_CLIENT_ID` picks a user-assigned one).
-
-`AZURE_AUTHORITY_HOST` picks another Azure cloud's sign-in host
-(`https://login.microsoftonline.us`, `https://login.chinacloudapi.cn`);
-any other host is refused, because the login goes there.
-
-The login needs the "Key Vault Secrets User" role on the vault, or an access
-policy that allows Get on secrets.
+Outside password managers (HashiCorp Vault and OpenBao, the AWS, Google and
+Azure secret managers, Bitwarden, 1Password and KeePass files) are meant to
+come into komando as read-only providers under `credential`, so that one
+place lists every credential wherever it lives. That is not built yet; until
+then save the value with `komando credential password add NAME`. The logins
+komando will use for each store are kept in
+[Outside secret stores](../design/outside-secret-stores.md).
 
 ## Servers with no open SSH port (AWS SSM, GCP IAP, Cloudflare)
 
@@ -865,8 +835,6 @@ komando's window, which shows the fingerprint to compare (with the default
   second window for the password; both carry the same request tag in their
   title, closing the text window cancels, and a second request waits until
   the first one's windows have closed.
-- `op://` reads 1Password only through a 1Password Connect server: the
-  1Password CLI is closed source, and komando uses only open-source parts.
 - The Azure CLI's saved token works for about an hour; komando does not run
   `az` and cannot renew it.
 - A server that another server reaches through `--via` cannot be removed
