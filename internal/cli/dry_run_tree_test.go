@@ -204,6 +204,10 @@ func TestAgentDryRunReachesNoTargetPastAPerson(t *testing.T) {
 	extras := [][]string{nil, {"--allow-dangerous"}, {"--allow-dangerous", "--yes"}}
 	reached, runs := map[string]bool{}, 0
 	var bad []string
+	// settled is the count of the last all(): nothing runs between that call
+	// and the start of the next run, so a run starts from it and does not wait
+	// out a second quiet moment for the same count
+	settled := all()
 	for _, leaf := range leaves {
 		path := strings.Fields(leaf.CommandPath())[1:]
 		conn := ""
@@ -221,17 +225,17 @@ func TestAgentDryRunReachesNoTargetPastAPerson(t *testing.T) {
 					a = slices.Concat(args[:i], x, args[i:])
 				}
 				asAgent(t, false, true)
-				before := all()
+				before := settled
 				dryRunTreeRun(t, append([]string{"--dry-run"}, a...))
 				runs++
-				if all() == before {
+				if settled = all(); settled == before {
 					continue
 				}
 				reached[strings.Join(path, " ")] = true
 				asAgent(t, false, true)
-				before = all()
+				before = settled
 				_, e := dryRunTreeRun(t, a)
-				if all() == before {
+				if settled = all(); settled == before {
 					code := "<nil>"
 					if e != nil {
 						code = e.Code
@@ -318,14 +322,17 @@ func dryRunTreeFollows(line string) bool {
 
 // dryRunTreeShortWaits gives a command that waits (--wait, --timeout) a
 // short wait, so a counting target that only closes connections cannot
-// hold the walk: a value in the line is replaced, a missing one added.
+// hold the walk: a value in the line is replaced, a missing one added. A
+// --wait is 1ms, not longer: `test --wait` makes its first round at once and
+// then only sleeps until its limit, so a longer limit added about a second to
+// each of the walk's runs of every kind's `test` and nothing to what it counts.
 func dryRunTreeShortWaits(c *cobra.Command, w []string) []string {
 	w = slices.Clone(w)
 	end := slices.Index(w, "--")
 	if end < 0 {
 		end = len(w)
 	}
-	for _, f := range []struct{ name, val string }{{"wait", "1s"}, {"timeout", "2s"}} {
+	for _, f := range []struct{ name, val string }{{"wait", "1ms"}, {"timeout", "2s"}} {
 		if c.Flags().Lookup(f.name) == nil {
 			continue
 		}
