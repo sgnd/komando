@@ -400,8 +400,9 @@ func (p *Printer) Warn(msg string) {
 	fmt.Fprintln(p.Stderr(), Marks("Warning: "+Wrap(noteText(p.Redact(msg)), len("Warning: "), p.width())))
 }
 
-// Blocked is the stop WouldBlock recorded, or nil.
-func (p *Printer) Blocked() *Error { return p.blocked }
+// Blocked is the stop WouldBlock recorded, or nil, with the typed words hidden
+// (a command puts it in its data, which Print does not scrub).
+func (p *Printer) Blocked() *Error { return p.scrubErr(p.blocked) }
 
 // Skip records a target the command leaves out. It is reported in
 // meta.skipped, and on stderr in text mode. A command may resolve its

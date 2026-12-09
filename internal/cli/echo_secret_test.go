@@ -135,3 +135,31 @@ func TestPairWordsKeepsAShortPasswordOffTheList(t *testing.T) {
 		t.Errorf("pairWords: %q", got)
 	}
 }
+
+// A dry run that would be stopped shows the stop in data.would_be_blocked and
+// in meta; neither holds a password typed in the command line (the plan
+// itself shows the line that would run, as the audit does).
+func TestDryRunStopKeepsATypedPasswordOut(t *testing.T) {
+	invHome(t)
+	mustRun(t, "host", "ssh", "add", "web1", "u@10.0.0.9", "--protected")
+	for _, args := range [][]string{
+		{"host", "ssh", "exec", "web1", "--dry-run", "--", "reboot", "deploy:" + pwTok + "@10.0.0.5"},
+		{"host", "ssh", "exec", "web1", "--dry-run", "--", "echo", "deploy:" + pwTok + "@10.0.0.5"},
+	} {
+		got, _ := walkRun(t, args, "json")
+		var env struct {
+			Data struct {
+				Blocked json.RawMessage `json:"would_be_blocked"`
+			} `json:"data"`
+			Meta struct {
+				Blocked json.RawMessage `json:"would_be_blocked"`
+			} `json:"meta"`
+		}
+		if err := json.Unmarshal([]byte(got), &env); err != nil || len(env.Data.Blocked) == 0 || len(env.Meta.Blocked) == 0 {
+			t.Fatalf("%v: no stop in the answer (%v): %.400s", args, err, got)
+		}
+		if strings.Contains(string(env.Data.Blocked)+string(env.Meta.Blocked), pwTok) {
+			t.Errorf("%v: the stop shows the password: %s", args, env.Data.Blocked)
+		}
+	}
+}

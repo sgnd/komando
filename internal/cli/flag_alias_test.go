@@ -67,7 +67,7 @@ func wrapsValue(v, base pflag.Value) bool {
 
 // spellingAnswer is the code a read-only gate key gets for command id given
 // flag (and value), from a fresh tree; extra adds a spelling first.
-func spellingAnswer(t *testing.T, id, flag, alias string) string {
+func spellingAnswer(t *testing.T, id, flag, alias string, words ...string) string {
 	t.Helper()
 	saved := saveFlags(tcl)
 	clearFlags(tcl)
@@ -78,14 +78,18 @@ func spellingAnswer(t *testing.T, id, flag, alias string) string {
 			c = x
 		}
 	}
-	if alias != "" {
+	if alias != "" && flag != "" {
 		flagAlias(c, alias, flag[2:])
 		flag = "--" + alias
 	}
-	args := []string{flag}
-	if f := c.Flags().Lookup(flag[2:]); f != nil && f.NoOptDefVal == "" {
-		args = append(args, "x")
+	var args []string
+	if flag != "" {
+		args = append(args, flag)
+		if f := c.Flags().Lookup(flag[2:]); f != nil && f.NoOptDefVal == "" {
+			args = append(args, "x")
+		}
 	}
+	args = append(args, words...)
 	if err := c.ParseFlags(args); err != nil {
 		t.Fatalf("%s %v: %v", id, args, err)
 	}
@@ -109,11 +113,17 @@ func TestAliasSpellingReachesGate(t *testing.T) {
 			t.Errorf("%s %s: %q", c.id, c.flag, got)
 		}
 	}
-	// --read-only under another spelling still says the command only reads
-	// (the line names no server, so the gate refuses it for that; what must not
-	// happen is the read-only refusal, which a spelling it does not know would give)
-	if got := spellingAnswer(t, "host.ssh.exec", "--read-only", "only-reads"); got == "SSH_GATE_READ_ONLY" {
-		t.Errorf("exec --only-reads is read as a command that changes something: %q", got)
+	// --read-only under another spelling still says the command only reads: on a
+	// server in the list the gate lets it through; a spelling it did not know
+	// would give the read-only refusal, as no spelling does
+	gateInventory(t)
+	if got := spellingAnswer(t, "host.ssh.exec", "", "", "web", "uptime"); got != "SSH_GATE_READ_ONLY" {
+		t.Errorf("exec with no --read-only: %q, want SSH_GATE_READ_ONLY", got)
+	}
+	for _, alias := range []string{"", "only-reads"} {
+		if got := spellingAnswer(t, "host.ssh.exec", "--read-only", alias, "web", "uptime"); got != "" {
+			t.Errorf("exec --read-only (spelled %q) on a server in the list: %q, want it let through", alias, got)
+		}
 	}
 }
 

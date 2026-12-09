@@ -81,3 +81,18 @@ func TestErrorsWarningsAndStopsHideTheTypedWords(t *testing.T) {
 		t.Error("a success was changed")
 	}
 }
+
+// Blocked hands out the stop a dry run recorded with the typed words hidden:
+// a command puts it in its data (would_be_blocked) and Print does not scrub data.
+func TestBlockedHidesTheTypedWords(t *testing.T) {
+	p := &Printer{Format: "json", DryRun: true}
+	p.HideInErrors("deploy:PW1@h", "PW1")
+	p.WouldBlock(Errf(ExitPolicy, "POLICY_BLOCKED", "hint deploy:PW1@h", "stopped for deploy:PW1@h PW1"))
+	b, err := json.Marshal(p.Blocked())
+	if err != nil || strings.Contains(string(b), "PW1") {
+		t.Errorf("the stop shows the password: %s (%v)", b, err)
+	}
+	if p.Blocked() == nil || p.Blocked().Code != "POLICY_BLOCKED" {
+		t.Errorf("blocked %+v", p.Blocked())
+	}
+}
