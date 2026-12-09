@@ -204,11 +204,13 @@ func parseAddressArg(arg string) (*store.Host, error) {
 		return parseWinRMAddress(arg)
 	}
 	if strings.HasPrefix(arg, "@") {
-		return nil, out.Errf(out.ExitUsage, "USAGE", "write user@address, or leave the user out: "+strings.TrimPrefix(arg, "@"), "empty user before @ in %q", arg)
+		return nil, out.Errf(out.ExitUsage, "USAGE", "write user@address, or leave the user out: "+strings.TrimPrefix(arg, "@"), "empty user before @ in %q", inventory.SafeAddress(arg))
 	}
 	a, err := sshx.ParseAdhoc(arg)
 	if err != nil {
-		return nil, out.Errf(out.ExitUsage, "USAGE", "write it as user@address[:port], for example deploy@10.0.0.5:2222", "komando cannot read %q as an address", arg)
+		// what comes before the last @ is not repeated: it may be user:password
+		at := arg[strings.LastIndex(arg, "@")+1:]
+		return nil, out.Errf(out.ExitUsage, "USAGE", "write it as user@address[:port], for example deploy@10.0.0.5:2222", "komando cannot read %q as an address", at)
 	}
 	return a, nil
 }

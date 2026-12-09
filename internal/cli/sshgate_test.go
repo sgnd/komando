@@ -113,7 +113,7 @@ func gateInventory(t *testing.T) {
 	}
 	conns := map[string]string{
 		"pg": "postgres://u@10.0.0.6/x", "c": "redis://10.0.0.7:6379", "k8s": "k8s://api.example.com:6443",
-		"s3": "s3://AKID@bucket?endpoint=https://minio.example.com:9000", "reg": "registry://u@ghcr.io",
+		"s3": "s3://AKID@bucket?endpoint=https://minio.example.com:9000", "reg": "registry://u@ghcr.io", "tag": "registry://u@localhost:5000",
 		"appdb": "sqlite:///home/u/app.db", "pglocal": "postgres://u@127.0.0.1/x", "redislocal": "redis://localhost:6379",
 		"k8slocal": "k8s://127.0.0.1:6443", "sftplocal": "sftp://u@[::1]/home/u", "reglocal": "registry://u@localhost:5000",
 		"pgbehind": "postgres://u@127.0.0.1/x", "pghostparam": "postgres://u@db.example.com:5432/x?host=127.0.0.1",
@@ -339,6 +339,8 @@ func TestGateLocalTargets(t *testing.T) {
 		"registry oci image delete reglocal app:1":                                           R,
 		"registry oci image copy reg:app:1 reglocal:app:1":                                   R,
 		"registry oci image copy reg:app:1 reg:app:2":                                        "",
+		"registry oci image copy tag:app:1 reg:app:2":                                        R, // a conn named like a selector word is still a target
+		"registry oci image copy reg:app:1 tag:app:2":                                        R,
 		"host ssh exec me -- id":                                                             R,
 		"host ssh exec me --read-only -- uptime":                                             R, // a shell here all the same
 		"host ssh exec lh -- id":                                                             R,
@@ -504,8 +506,10 @@ func TestGateFailsClosed(t *testing.T) {
 	if _, e := gateRule(c, "brand-new", gateKey{network: true}); e == nil || e.Code != "SSH_GATE_REFUSED" || !strings.Contains(e.Message, "not on this computer") {
 		t.Errorf("a new change: %+v", e)
 	}
+	// a read that names no target, of a type that is not komando's own records,
+	// is refused too: the gate cannot tell whether it connects to this computer
 	fakeKind(t, "brand-new", reads)
-	if _, e := gateRule(c, "brand-new", gateKey{network: true}); e != nil {
+	if _, e := gateRule(c, "brand-new", gateKey{network: true}); e == nil || e.Code != "SSH_GATE_REFUSED" || !strings.Contains(e.Message, "cannot tell where this command connects") {
 		t.Errorf("a new read: %+v", e)
 	}
 }

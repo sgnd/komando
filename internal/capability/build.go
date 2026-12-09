@@ -49,6 +49,7 @@ func (inv inventory) leaves(p provider) []Leaf {
 			Today:   inv.today[verb],
 			Carries: inv.carries[verb],
 			Args:    []Arg{{Name: "NAME"}},
+			Entry:   true,
 		}
 		switch verb {
 		case "add":
@@ -134,6 +135,16 @@ func conns(typ, todayAdd string) inventory {
 		twin:  "protectedTwinConn",
 		guard: "guardConns",
 	}
+}
+
+// connecting marks the leaves of a table of saved entries that are not the
+// verbs of the entry's own record: they connect to the entry their first
+// argument names (Leaf.Connects).
+func connecting(ls []Leaf) []Leaf {
+	for i := range ls {
+		ls[i].Connects = !ls[i].Entry && ls[i].Local == ""
+	}
+	return ls
 }
 
 // each returns the leaves fn makes for every provider.

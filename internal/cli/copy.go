@@ -554,7 +554,7 @@ func uploadFile(cl *call, ctx context.Context, c *sshx.Client, sc *sftp.Client, 
 	agent := cl.caller().IsAgent()
 	if agent {
 		if cl.body == nil || cl.body.file == "" || cl.body.file != resolvedFile(src) {
-			audit(cl, nil, "upload", nil, "", false, map[string]any{"file": src, "to": dst, "blocked": "FILE_CHANGED"})
+			audit(cl, nil, "upload", nil, "", false, map[string]any{"file": src, "dst": dst, "blocked": "FILE_CHANGED"})
 			return xferStats{}, notShownFile(src)
 		}
 		want = cl.body.sha256()
@@ -562,7 +562,7 @@ func uploadFile(cl *call, ctx context.Context, c *sshx.Client, sc *sftp.Client, 
 	r, err := writeRemoteFrom(cl, ctx, c, sc, dst, in, writeOpts{sudo: o.sudo, mkdirs: o.mkdirs, mode: o.mode, newMode: newMode, wantSHA256: want})
 	if err != nil {
 		if e := (*out.Error)(nil); errors.As(err, &e) && e.Code == "FILE_CHANGED" {
-			audit(cl, nil, "upload", nil, "", false, map[string]any{"file": src, "to": dst, "blocked": "FILE_CHANGED"})
+			audit(cl, nil, "upload", nil, "", false, map[string]any{"file": src, "dst": dst, "blocked": "FILE_CHANGED"})
 		}
 		return xferStats{}, err
 	}

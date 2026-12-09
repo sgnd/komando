@@ -1,7 +1,7 @@
 # The documented keys of komando's JSON output at the newest release.
 # TestContractNumber (contract_test.go) compares this tree with it.
 # Recorded, never edited by hand: see the comment above TestContractNumber.
-release v0.28.0
+release v0.29.0
 contract 3
 command agent
 command agent skill
@@ -707,8 +707,20 @@ data_field credential password show pg-pass: exists
 data_field credential password show pg-pass: name
 data_field credential password show pg-pass: ref
 data_field credential password show pg-pass: used_by
+data_field database postgres backup pg --to shape-backup.sql.gz --dry-run: bytes
+data_field database postgres backup pg --to shape-backup.sql.gz --dry-run: conn
+data_field database postgres backup pg --to shape-backup.sql.gz --dry-run: dry_run
+data_field database postgres backup pg --to shape-backup.sql.gz --dry-run: file
+data_field database postgres backup pg --to shape-backup.sql.gz --dry-run: runs_on
+data_field database postgres backup pg --to shape-backup.sql.gz --dry-run: tool
 data_field database postgres remove pg --dry-run: secrets_unused
 data_field database postgres remove pg --dry-run: would_remove
+data_field database postgres restore pg --from shape-restore.sql --dry-run: bytes
+data_field database postgres restore pg --from shape-restore.sql --dry-run: conn
+data_field database postgres restore pg --from shape-restore.sql --dry-run: dry_run
+data_field database postgres restore pg --from shape-restore.sql --dry-run: file
+data_field database postgres restore pg --from shape-restore.sql --dry-run: runs_on
+data_field database postgres restore pg --from shape-restore.sql --dry-run: tool
 data_field database postgres show pg: created_at
 data_field database postgres show pg: kind
 data_field database postgres show pg: login
@@ -716,6 +728,14 @@ data_field database postgres show pg: name
 data_field database postgres show pg: password_ref
 data_field database postgres show pg: updated_at
 data_field database postgres show pg: url
+data_field database postgres user add pg shape_user --credential pg-pass --dry-run: conn
+data_field database postgres user add pg shape_user --credential pg-pass --dry-run: dry_run
+data_field database postgres user add pg shape_user --credential pg-pass --dry-run: sql
+data_field database postgres user add pg shape_user --credential pg-pass --dry-run: user
+data_field database postgres user edit pg shape_user --credential pg-pass --dry-run: conn
+data_field database postgres user edit pg shape_user --credential pg-pass --dry-run: dry_run
+data_field database postgres user edit pg shape_user --credential pg-pass --dry-run: sql
+data_field database postgres user edit pg shape_user --credential pg-pass --dry-run: user
 data_field export --sealed --to never-written.kmdseal --dry-run: conns
 data_field export --sealed --to never-written.kmdseal --dry-run: deny_rules
 data_field export --sealed --to never-written.kmdseal --dry-run: dry_run
@@ -1503,8 +1523,12 @@ shape_case credential list
 shape_case credential password add pg-new --new --from-env PG_PASS --dry-run
 shape_case credential password add pg-pass --new --from-env PG_PASS
 shape_case credential password show pg-pass
+shape_case database postgres backup pg --to shape-backup.sql.gz --dry-run
 shape_case database postgres remove pg --dry-run
+shape_case database postgres restore pg --from shape-restore.sql --dry-run
 shape_case database postgres show pg
+shape_case database postgres user add pg shape_user --credential pg-pass --dry-run
+shape_case database postgres user edit pg shape_user --credential pg-pass --dry-run
 shape_case export
 shape_case export --sealed --to never-written.kmdseal --dry-run
 shape_case facts web (recorded)

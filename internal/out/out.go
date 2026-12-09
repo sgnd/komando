@@ -243,6 +243,7 @@ type Printer struct {
 	Width   func() int
 	skipped []Skipped
 	blocked *Error
+	errHide []string // see HideInErrors
 	need    []string // meta.would_need
 	pinned  []HostKey
 	warns   []string
@@ -273,19 +274,6 @@ type Printer struct {
 	loaded   bool         // Secrets was called
 	hide     []hidden
 	stores   []storedLine // StoreAs
-}
-
-// RedactExact hides only the exact values komando keeps secret, never
-// what merely looks like one: for text a person must see whole (the
-// approval window), where a pattern could hide more than a value.
-func (p *Printer) RedactExact(s string) string {
-	if p.NoRedact {
-		return s
-	}
-	for _, h := range p.hideList() {
-		s = strings.ReplaceAll(s, h.raw, h.label)
-	}
-	return s
 }
 
 // Redact hides secret values in plain text.
@@ -351,7 +339,7 @@ func (p *Printer) meta() Meta {
 	p.mu.Lock()
 	pinned, warns, cut, ns, sum := slices.Clone(p.pinned), slices.Clone(p.warns), p.cut, slices.Clone(p.notSim), p.bodySum
 	p.mu.Unlock()
-	return Meta{Contract: Contract, Version: p.Version, DurationMS: time.Since(p.Start).Milliseconds(), DryRun: p.DryRun, Skipped: safeSkipped(p.skipped), WouldBeBlocked: p.blocked, WouldNeed: slices.Clone(p.need),
+	return Meta{Contract: Contract, Version: p.Version, DurationMS: time.Since(p.Start).Milliseconds(), DryRun: p.DryRun, Skipped: safeSkipped(p.skipped), WouldBeBlocked: p.scrubErr(p.blocked), WouldNeed: slices.Clone(p.need),
 		HostKeysPinned: pinned, Warnings: safeNotes(warns), Truncated: cut, NotSimulated: safeNotes(ns), BodySHA256: sum}
 }
 
@@ -405,14 +393,16 @@ func (p *Printer) Reset() {
 // Warn records a note beside the result: it goes to stderr now and into
 // meta.warnings of the envelope printed after it.
 func (p *Printer) Warn(msg string) {
+	msg = p.scrubText(msg)
 	p.mu.Lock()
 	p.warns = append(p.warns, msg)
 	p.mu.Unlock()
 	fmt.Fprintln(p.Stderr(), Marks("Warning: "+Wrap(noteText(p.Redact(msg)), len("Warning: "), p.width())))
 }
 
-// Blocked is the stop WouldBlock recorded, or nil.
-func (p *Printer) Blocked() *Error { return p.blocked }
+// Blocked is the stop WouldBlock recorded, or nil, with the typed words hidden
+// (a command puts it in its data, which Print does not scrub).
+func (p *Printer) Blocked() *Error { return p.scrubErr(p.blocked) }
 
 // Skip records a target the command leaves out. It is reported in
 // meta.skipped, and on stderr in text mode. A command may resolve its
@@ -453,6 +443,7 @@ var OnGenericText func(command string)
 // Print prints data. A non-nil softErr marks the envelope not-ok but still
 // carries data (e.g. multi-host exec with partial failures).
 func (p *Printer) Print(command string, data any, softErr *Error) {
+	softErr = p.scrubErr(softErr)
 	if p.As != "" {
 		command = p.As
 	}
@@ -464,8 +455,8 @@ func (p *Printer) Print(command string, data any, softErr *Error) {
 			// keeps a dry run's row on purpose (who tried what)
 			fmt.Fprintln(p.Stderr(), "Dry run: nothing was changed (the audit log may note the dry run)")
 			if p.blocked != nil {
-				fmt.Fprintf(p.Stderr(), "Without --dry-run this stops here: [%s] %s\n", p.blocked.Code, Marks(noteText(p.Redact(p.blocked.Message))))
-				p.hint(p.blocked.hintOrDefault())
+				fmt.Fprintf(p.Stderr(), "Without --dry-run this stops here: [%s] %s\n", p.blocked.Code, Marks(noteText(p.Redact(p.scrubText(p.blocked.Message)))))
+				p.hint(p.scrubText(p.blocked.hintOrDefault()))
 			}
 		}
 		if t, ok := data.(PrinterTexter); ok {
@@ -506,6 +497,7 @@ func (p *Printer) Fail(command string, err error) int {
 	if !errors.As(err, &e) {
 		e = &Error{Code: "ERROR", Message: err.Error(), Exit: ExitError}
 	}
+	e = p.scrubErr(e)
 	if p.Format == "text" {
 		p.printSkipped()
 		p.printErr(e, true)

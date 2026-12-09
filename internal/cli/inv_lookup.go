@@ -140,7 +140,7 @@ func pickHosts(cl *call, s *store.State, args []string) ([]*store.Host, error) {
 			}
 		}
 		if n == 0 {
-			return nil, out.Errf(out.ExitNotFound, "TARGET_EMPTY", "run `komando list "+a+"` to see what it picks", "target %q picked no servers in your list", a)
+			return nil, out.Errf(out.ExitNotFound, "TARGET_EMPTY", "run `komando list "+a+"` to see what it picks", "target %q picked no servers in your list", inventory.Shown(a))
 		}
 	}
 	return res, nil

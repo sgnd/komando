@@ -32,7 +32,7 @@ var (
 	containerOpt = Option{Name: "container", Short: "c", Kind: String, Help: "container in the pod"}
 )
 
-var clusterLeaves = each(clusterProviders, func(p provider) []Leaf {
+var clusterLeaves = connecting(each(clusterProviders, func(p provider) []Leaf {
 	out := conns("cluster", "cluster.add").leaves(p)
 	cmd := "  komando cluster " + p.name + " "
 	for i, l := range out {
@@ -88,12 +88,12 @@ var clusterLeaves = each(clusterProviders, func(p provider) []Leaf {
 				Example: cmd + "tunnel start " + p.entry + " svc/api 8080:80 --namespace shop\n" +
 					cmd + "tunnel start " + p.entry + " deploy/db 15432:5432 --namespace shop\n" +
 					cmd + "tunnel start " + p.entry + " svc/api :80 --namespace shop   # any free local port"},
-			Leaf{Key: key("tunnel", "list"), State: New, LocalRead: true, Synonyms: []string{"ls"}},
-			Leaf{Key: key("tunnel", "stop"), Args: []Arg{{Name: "ID"}}, State: New},
+			Leaf{Key: key("tunnel", "list"), State: New, LocalRead: true, Synonyms: []string{"ls"}, Local: "lists the tunnels komando keeps"},
+			Leaf{Key: key("tunnel", "stop"), Args: []Arg{{Name: "ID"}}, State: New, Local: "stops a tunnel komando keeps, by its ID"},
 		)
 		for i := range out {
 			out[i].Stops = append(out[i].Stops, kubeStops...)
 		}
 	}
 	return out
-})
+}))

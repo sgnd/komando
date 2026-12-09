@@ -28,10 +28,53 @@ func ValidName(kind, n string) error {
 // cloud images use. No spaces, no shell or URL characters.
 var UserRe = regexp.MustCompile(`^[A-Za-z0-9_.][A-Za-z0-9_.@$-]{0,63}$`)
 
+// Hidden stands for text an error must not repeat.
+const Hidden = out.Hidden
+
+// SafeAddress is the part of an address an error may repeat (out.SafeAddress):
+// the scheme and the hosts after the last @, or Hidden when there is no host.
+func SafeAddress(s string) string { return out.SafeAddress(s) }
+
+// HoldsSecretPair is true for text that holds, or may hold, a login name
+// with a password: user:password before an @, user:password with no @, or a
+// key=value text with a password key. It is for text an error or a hint would
+// repeat as typed.
+func HoldsSecretPair(s string) bool {
+	if out.HoldsPairAt(s) {
+		return true
+	}
+	if !strings.Contains(s, ":") || strings.Contains(s[len(out.SchemeOf(s)):], "@") {
+		return false
+	}
+	for _, w := range []string{"tag:", "label:", "kind:", "os:"} { // a selector word, not a login name
+		if strings.HasPrefix(s, w) {
+			return false
+		}
+	}
+	if len(s) > 2 && s[1] == ':' && strings.ContainsAny(s[2:3], `\/`) { // a drive: C:\dir
+		return false
+	}
+	return out.SafeAddress(s) == out.Hidden
+}
+
+// HoldsPairAt is true for text with a login name and a password before an @,
+// or a password key (out.HoldsPairAt).
+func HoldsPairAt(s string) bool { return out.HoldsPairAt(s) }
+
+// Shown is s as an error may repeat it: s itself, or Hidden when it holds a
+// password.
+func Shown(s string) string {
+	if HoldsSecretPair(s) {
+		return Hidden
+	}
+	return s
+}
+
 func ValidUser(u string) error {
 	if !UserRe.MatchString(u) {
-		return out.Errf(out.ExitUsage, "USAGE", "a login name has letters, digits and . _ - @ $ (no spaces), for example --user deploy",
-			"%q cannot be a login name", u)
+		// the value is not repeated: a password typed as user:password reads as a login name
+		return out.Errf(out.ExitUsage, "USAGE", "a login name has letters, digits and . _ - @ $ (no spaces, no colon), for example --user deploy; a password never goes in the address",
+			"the login name holds a character a login name cannot have")
 	}
 	return nil
 }

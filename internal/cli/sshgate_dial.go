@@ -89,3 +89,25 @@ func gateDialAddrs(ctx context.Context, network, addr string) ([]string, error) 
 func gateDialErr(format string, a ...any) error {
 	return out.Errf(out.ExitPolicy, "SSH_GATE_REFUSED", "a person runs it in a terminal on the komando computer itself", format, a...)
 }
+
+// gateDialThroughVPN guards a dial that goes through a VPN for a gate key. A
+// name is resolved inside the VPN, where this computer's lookup means nothing,
+// so only what can be judged as written is refused: an address or a name that
+// is this computer, a zone, a socket. The rest goes to the VPN's dialer.
+func gateDialThroughVPN(dial netx.Dialer) netx.Dialer {
+	return func(ctx context.Context, network, addr string) (net.Conn, error) {
+		host, _, err := net.SplitHostPort(addr)
+		switch {
+		case err != nil || !strings.HasPrefix(network, "tcp") && !strings.HasPrefix(network, "udp"):
+			return nil, gateDialErr("the gate connects a key only to a host and port, never to a socket on this computer")
+		case strings.Contains(host, "%"):
+			return nil, gateDialErr("%s names a network interface; the gate connects a key only to an address without a zone", host)
+		case gateLocalAsWritten(host):
+			return nil, gateDialErr("%s is this computer; the gate connects a key to servers, not to this computer", host)
+		}
+		if ip := net.ParseIP(host); ip != nil && gateLocalIP(ip) {
+			return nil, gateDialErr("%s is this computer; the gate connects a key to servers, not to this computer", host)
+		}
+		return dial(ctx, network, addr)
+	}
+}
