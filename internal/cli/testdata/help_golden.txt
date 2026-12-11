@@ -29,6 +29,7 @@ Servers:
   host         Servers in komando's list: SSH and Windows over WinRM
   cluster      Kubernetes and Docker Swarm: save clusters, run commands
   registry     Container registries: see images, copy them, clean up
+  site         Web pages: save them by name, with the route that reaches each
   copy         Copy files between this computer, servers and file storage
   snippet      Ready-made and saved commands: run them, save your own
 
@@ -11781,6 +11782,270 @@ Examples:
 Flags:
       --compact[=true|false]   only paths and short descriptions
   -h, --help[=true|false]      help for schema
+
+Global Flags (all of them: komando --help):
+      --dry-run[=true|false]   show what would run, changing nothing
+  -o, --output string          json or text (default $KOMANDO_OUTPUT, or
+                               text in a terminal, JSON when piped); database KIND
+                               query also takes csv and tsv
+      --timeout duration       time limit per server, like 30s or 1h (default: setting default_timeout, 5m)
+  -y, --yes[=true|false]       confirm a change on a protected target (an AI agent needs a person's yes)
+--- stderr
+### komando site --help
+exit 0
+--- stdout
+Web pages: save them by name, with the route that reaches each
+
+Usage:
+  komando site [flags]
+  komando site [command]
+
+Aliases:
+  site, sites
+
+Examples:
+  komando site web add app https://app.corp.example/d/overview --via web1
+  komando site web list
+  komando site web test app
+
+Available Commands:
+  web         Web pages (https and http): save them by name, check their route
+
+Flags:
+  -h, --help[=true|false]   help for site
+
+Global Flags (all of them: komando --help):
+      --dry-run[=true|false]   show what would run, changing nothing
+  -o, --output string          json or text (default $KOMANDO_OUTPUT, or
+                               text in a terminal, JSON when piped); database KIND
+                               query also takes csv and tsv
+      --timeout duration       time limit per server, like 30s or 1h (default: setting default_timeout, 5m)
+  -y, --yes[=true|false]       confirm a change on a protected target (an AI agent needs a person's yes)
+
+Use "komando site [command] --help" for more information about a command.
+--- stderr
+### komando site web --help
+exit 0
+--- stdout
+Web pages (https and http): save them by name, check their route
+
+Usage:
+  komando site web [flags]
+  komando site web [command]
+
+Examples:
+  komando site web add app https://app.corp.example/d/overview --via web1 --dry-run
+  komando site web add app https://app.corp.example/d/overview --via web1
+  komando site web list
+  komando site web test app
+
+Available Commands:
+  add         Save a web site under a short name
+  edit        Change a saved web site (only the flags you pass change)
+  list        List the saved web sites
+  remove      Forget a saved web site (the site is not touched)
+  rename      Rename a saved web site and every reference to it
+  show        Show a saved web site's settings (credentials as names)
+  test        Check that a saved web site's route is up and its host answers
+
+Flags:
+  -h, --help[=true|false]   help for web
+
+Global Flags (all of them: komando --help):
+      --dry-run[=true|false]   show what would run, changing nothing
+  -o, --output string          json or text (default $KOMANDO_OUTPUT, or
+                               text in a terminal, JSON when piped); database KIND
+                               query also takes csv and tsv
+      --timeout duration       time limit per server, like 30s or 1h (default: setting default_timeout, 5m)
+  -y, --yes[=true|false]       confirm a change on a protected target (an AI agent needs a person's yes)
+
+Use "komando site web [command] --help" for more information about a command.
+--- stderr
+### komando site web add --help
+exit 0
+--- stdout
+Save a web site under a short name.
+
+Safety: a change; try it with --dry-run first.
+
+Usage:
+  komando site web add NAME [URL] [flags]
+
+Examples:
+  komando site web add app https://app.corp.example/d/overview --via web1
+  komando site web add app https://app.corp.example/d/overview --dry-run
+
+Flags:
+      --group strings            put it in these groups
+  -h, --help[=true|false]        help for add
+      --label stringArray        label KEY=VALUE (default [])
+      --notes string             free-form notes, shown to people and agents
+      --overwrite[=true|false]   replace an entry that has the same name
+      --protected[=true|false]   changes need a person's yes
+      --tag strings              tags, like prod
+      --via string               reach it through these servers (bastions) or a VPN first, comma-separated path; no local port is opened
+
+Global Flags (all of them: komando --help):
+      --dry-run[=true|false]   show what would run, changing nothing
+  -o, --output string          json or text (default $KOMANDO_OUTPUT, or
+                               text in a terminal, JSON when piped); database KIND
+                               query also takes csv and tsv
+      --timeout duration       time limit per server, like 30s or 1h (default: setting default_timeout, 5m)
+  -y, --yes[=true|false]       confirm a change on a protected target (an AI agent needs a person's yes)
+--- stderr
+### komando site web edit --help
+exit 0
+--- stdout
+Change a saved web site (only the flags you pass change).
+
+Safety: a change; try it with --dry-run first; with --protected=false or
+--unset protected: it weakens a safety check: a person's yes (--yes).
+
+Usage:
+  komando site web edit NAME [flags]
+
+Examples:
+  komando site web edit app --add-tag critical
+  komando site web edit app --notes 'main one' --dry-run
+
+Flags:
+      --add-group strings        put it in these groups
+      --add-tag strings          add these tags
+  -h, --help[=true|false]        help for edit
+      --label stringArray        label KEY=VALUE (default [])
+      --notes string             free-form notes, shown to people and agents
+      --protected[=true|false]   changes need a person's yes
+      --rm-group strings         take it out of these groups
+      --rm-tag strings           remove these tags
+      --unset strings            clear these settings: via, notes, protected
+      --url string               the new address of the page
+      --via string               reach it through these servers (bastions) or a VPN first, comma-separated path; no local port is opened
+
+Global Flags (all of them: komando --help):
+      --dry-run[=true|false]   show what would run, changing nothing
+  -o, --output string          json or text (default $KOMANDO_OUTPUT, or
+                               text in a terminal, JSON when piped); database KIND
+                               query also takes csv and tsv
+      --timeout duration       time limit per server, like 30s or 1h (default: setting default_timeout, 5m)
+  -y, --yes[=true|false]       confirm a change on a protected target (an AI agent needs a person's yes)
+--- stderr
+### komando site web list --help
+exit 0
+--- stdout
+List the saved web sites
+
+Usage:
+  komando site web list [TARGET] [flags]
+
+Aliases:
+  list, ls
+
+Examples:
+  komando site web list
+  komando site web list @web
+
+Flags:
+  -h, --help[=true|false]   help for list
+  -n, --limit int           show at most this many (0 = all)
+
+Global Flags (all of them: komando --help):
+      --dry-run[=true|false]   show what would run, changing nothing
+  -o, --output string          json or text (default $KOMANDO_OUTPUT, or
+                               text in a terminal, JSON when piped); database KIND
+                               query also takes csv and tsv
+      --timeout duration       time limit per server, like 30s or 1h (default: setting default_timeout, 5m)
+  -y, --yes[=true|false]       confirm a change on a protected target (an AI agent needs a person's yes)
+--- stderr
+### komando site web remove --help
+exit 0
+--- stdout
+Forget a saved web site (the site is not touched).
+
+Safety: a change; try it with --dry-run first; on a protected server or
+conn, a person's yes (--yes) as well.
+
+Usage:
+  komando site web remove TARGET... [flags]
+
+Examples:
+  komando site web remove app --dry-run
+  komando site web remove app
+
+Flags:
+  -h, --help[=true|false]   help for remove
+
+Global Flags (all of them: komando --help):
+      --dry-run[=true|false]   show what would run, changing nothing
+  -o, --output string          json or text (default $KOMANDO_OUTPUT, or
+                               text in a terminal, JSON when piped); database KIND
+                               query also takes csv and tsv
+      --timeout duration       time limit per server, like 30s or 1h (default: setting default_timeout, 5m)
+  -y, --yes[=true|false]       confirm a change on a protected target (an AI agent needs a person's yes)
+--- stderr
+### komando site web rename --help
+exit 0
+--- stdout
+Rename a saved web site and every reference to it.
+
+Safety: a change; try it with --dry-run first.
+
+Usage:
+  komando site web rename NAME NEW [flags]
+
+Examples:
+  komando site web rename app app-2 --dry-run
+  komando site web rename app app-2
+
+Flags:
+  -h, --help[=true|false]   help for rename
+
+Global Flags (all of them: komando --help):
+      --dry-run[=true|false]   show what would run, changing nothing
+  -o, --output string          json or text (default $KOMANDO_OUTPUT, or
+                               text in a terminal, JSON when piped); database KIND
+                               query also takes csv and tsv
+      --timeout duration       time limit per server, like 30s or 1h (default: setting default_timeout, 5m)
+  -y, --yes[=true|false]       confirm a change on a protected target (an AI agent needs a person's yes)
+--- stderr
+### komando site web show --help
+exit 0
+--- stdout
+Show a saved web site's settings (credentials as names)
+
+Usage:
+  komando site web show NAME [flags]
+
+Examples:
+  komando site web show app
+  komando site web show app -o json
+
+Flags:
+  -h, --help[=true|false]   help for show
+
+Global Flags (all of them: komando --help):
+      --dry-run[=true|false]   show what would run, changing nothing
+  -o, --output string          json or text (default $KOMANDO_OUTPUT, or
+                               text in a terminal, JSON when piped); database KIND
+                               query also takes csv and tsv
+      --timeout duration       time limit per server, like 30s or 1h (default: setting default_timeout, 5m)
+  -y, --yes[=true|false]       confirm a change on a protected target (an AI agent needs a person's yes)
+--- stderr
+### komando site web test --help
+exit 0
+--- stdout
+Check that a saved web site's route is up and its host answers
+
+Usage:
+  komando site web test TARGET [flags]
+
+Examples:
+  komando site web test app
+  komando site web test @web
+
+Flags:
+      --end[=true|false]    end the session a person's login keeps open
+  -h, --help[=true|false]   help for test
+      --wait duration       wait this long for a person's sign-in
 
 Global Flags (all of them: komando --help):
       --dry-run[=true|false]   show what would run, changing nothing

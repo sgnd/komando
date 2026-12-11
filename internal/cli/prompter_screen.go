@@ -525,7 +525,7 @@ type menuGroup struct {
 }
 
 var menuGroups = []menuGroup{
-	{"servers", "Servers", "Servers and clusters: add them, run commands, copy files", []string{"host", "cluster", "registry", "copy", "snippet"}},
+	{"servers", "Servers", "Servers and clusters: add them, run commands, copy files", []string{"host", "cluster", "registry", "site", "copy", "snippet"}},
 	{"data", "Data", "Databases, caches, queues and buckets", []string{"database", "cache", "queue", "storage"}},
 	{"access", "Access", "Passwords, keys, tokens, cloud logins and VPNs", []string{"credential", "login", "logout", "vpn"}},
 	{"check", "Check", "Test connections, see what is running, read the audit log", []string{"test", "status", "doctor", "audit"}},

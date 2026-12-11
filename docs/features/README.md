@@ -42,6 +42,7 @@ Unsure about a word? See the [glossary](glossary.md).
 | [Clusters](cluster.md) | Kubernetes and Docker Swarm: run kubectl and docker commands, open a shell in a pod, reach the cluster through a tunnel | `cluster` |
 | [Cloud logins](cloud.md) | log in to AWS SSO once; S3, SQS and ECR conns that use your AWS profile; a conn per S3 bucket | `login aws`, `import` |
 | [Container registries](registry.md) | list repositories and tags, inspect and copy images, delete old ones | `registry` |
+| [Web sites](sites.md) | keep web pages by name with the route that reaches each (a bastion, a VPN, or this computer) | `site` |
 | [Rotate keys and passwords](rotate.md) | change a key or a password everywhere, in order; when someone leaves | `credential`, `database`, `audit` |
 | [Safety](safety.md) | the seatbelts and what to do when one stops you | `policy`, `audit`, `ssh-gate` |
 | [Security standards](security-standards.md) | how komando measures up to OWASP, NIST, ISO 27001 and SLSA | `doctor`, `audit check` |

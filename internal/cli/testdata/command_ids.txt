@@ -363,6 +363,15 @@ registry.oci.rename
 registry.oci.show
 registry.oci.test
 schema
+site
+site.web
+site.web.add
+site.web.edit
+site.web.list
+site.web.remove
+site.web.rename
+site.web.show
+site.web.test
 snippet
 snippet.create
 snippet.exec

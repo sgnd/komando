@@ -216,6 +216,7 @@ kind's tier: read, or change. "when the ..." rows are decided at run time.
 | `storage s3 edit` | with --protected=false or --unset protected | safety | `--yes` |
 | `cluster kubernetes edit` | with --protected=false or --unset protected | safety | `--yes` |
 | `registry oci edit` | with --protected=false or --unset protected | safety | `--yes` |
+| `site web edit` | with --protected=false or --unset protected | safety | `--yes` |
 | `vpn wireguard edit` | with --protected=false or --unset protected | safety | `--yes` |
 
 <!-- end of tiers -->

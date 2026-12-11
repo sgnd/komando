@@ -51,7 +51,7 @@ func formSample(st *store.State, q formQ, a formAnswers) string {
 		return d
 	}
 	if q.check != nil {
-		for _, v := range []string{"web9", "10.0.0.5", "5", "5m", "1.5", "x", "my-project", "eu-west-1", "123456789012"} {
+		for _, v := range []string{"web9", "10.0.0.5", "5", "5m", "1.5", "x", "my-project", "eu-west-1", "123456789012", "https://app.example.com/"} {
 			if q.check(st, a, v) == "" {
 				return v
 			}
@@ -424,6 +424,7 @@ var formKindCovers = map[string][]string{
 	"Apache Kafka": {"kafka"}, "RabbitMQ": {"rabbitmq"}, "NATS JetStream": {"nats"}, "Amazon SQS": {"sqs"},
 	"Google Cloud Pub/Sub": {"pubsub"}, "Windows share (SMB)": {"smb"},
 	"Azure Container Registry": {"registry"}, "Google Artifact Registry": {"registry"},
+	"A web page": {"web"},
 }
 
 func TestFormEveryKindHasAnAddForm(t *testing.T) {

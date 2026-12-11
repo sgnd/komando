@@ -661,6 +661,9 @@ func importEnv(cl *call, path string) (*importPlan, error) {
 	p := newPlan()
 	schemes := map[string]bool{}
 	for _, k := range driver.Kinds() {
+		if k.Family == "site" { // an https:// value of a .env file is an app's own address, not a page to keep
+			continue
+		}
 		for _, s := range k.Schemes {
 			schemes[s] = true
 		}

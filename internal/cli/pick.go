@@ -318,7 +318,7 @@ func scopeChoices(key string, qs []formQ) {
 }
 
 // scopedTypes are the types whose providers a path names.
-var scopedTypes = []string{"host", "database", "cache", "queue", "storage", "cluster", "registry", "vpn"}
+var scopedTypes = []string{"host", "database", "cache", "queue", "storage", "cluster", "registry", "site", "vpn"}
 
 // entryInScope: name is not a saved entry of type typ that belongs to
 // another provider than prov.
@@ -372,6 +372,7 @@ var emptyFamilies = map[string]emptyFamily{
 	"storage":  {"buckets or file servers", "storage", nil},
 	"cluster":  {"clusters", "cluster", nil},
 	"registry": {"registries", "registry", nil},
+	"site":     {"sites", "site", nil},
 	"vpn":      {"VPNs", "vpn", nil},
 	"secret":   {"passwords", "credential", []string{"credential", "password", "add"}},
 	"key":      {"keys", "credential", []string{"credential", "key", "add"}},

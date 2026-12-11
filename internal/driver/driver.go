@@ -50,7 +50,7 @@ type Verdict struct {
 // Kind is a resource type komando knows.
 type Kind struct {
 	Name        string   `json:"name"`
-	Family      string   `json:"family"` // the command that works with it: db | cache | queue | storage | cluster | registry
+	Family      string   `json:"family"` // the command that works with it: db | cache | queue | storage | cluster | registry | site
 	Schemes     []string `json:"schemes"`
 	DefaultPort int      `json:"default_port,omitempty"`
 	File        bool     `json:"file,omitempty"` // a local file, not a network service
@@ -98,6 +98,8 @@ func init() {
 		Example: "k8s://api.cluster.example:6443 (the kubeconfig goes to the vault: `komando import kubeconfig`)"})
 	register(Kind{Name: "registry", Family: "registry", Schemes: []string{"registry", "oci"}, DefaultPort: 443,
 		Example: "registry://myuser@ghcr.io (Docker Hub: registry://myuser@docker.io; private CA: ?ca=credential:NAME; self-signed: ?tls=skip-verify; no TLS: ?tls=false; wrong or missing DNS: ?resolve=IP)"})
+	register(Kind{Name: "web", Family: "site", Schemes: []string{"https", "http"}, DefaultPort: webHTTPS,
+		Example: "https://grafana.corp.example/d/overview (a page komando saves: no user name or password in it; the port is 443 for https and 80 for http; --via names the route to it)"})
 	register(Kind{Name: "s3", Family: "storage", Schemes: []string{"s3"},
 		Example: "s3://ACCESS_KEY_ID@my-bucket/backups?endpoint=https://minio.internal:9000&region=us-east-1 (wrong or missing DNS: &resolve=IP)"})
 	register(Kind{Name: "ftps", Family: "storage", Schemes: []string{"ftps"}, DefaultPort: 21,
@@ -198,7 +200,7 @@ func (t Target) Where() string {
 var urlParsers = map[string]func(*url.URL, Target) (Target, error){
 	"s3": parseS3, "ftp": parseFiles, "ftps": parseFiles, "sftp": parseFiles, "gcs": parseGCS, "azblob": parseAzure,
 	"webdav": parseWebDAV, "mongodb": parseMongo, "rabbitmq": parseAMQP, "sqs": parseSQS,
-	"pubsub": parsePubsub, "smb": parseSMB,
+	"pubsub": parsePubsub, "smb": parseSMB, "web": parseWeb,
 	"sqlserver":  parseSQLServer,
 	"oracle":     parseOracle,
 	"clickhouse": parseClickHouse,

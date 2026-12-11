@@ -36,7 +36,8 @@ type targetRow struct {
 	Transport string            `json:"transport,omitempty"`  // a server's: ssh or winrm
 	CreatedAt string            `json:"created_at,omitempty"` // when it was added, RFC 3339 UTC; none when the store has no time for it
 	Protected bool              `json:"protected"`
-	Login     string            `json:"login,omitempty"` // a server's: ask, key, password or agent; a conn's: ask, password or none
+	Login     string            `json:"login,omitempty"`  // a server's: ask, key, password or agent; a conn's: ask, password or none
+	Origin    string            `json:"origin,omitempty"` // a site's: scheme, host and port, never a path or a query
 }
 
 type targetList struct {
@@ -182,7 +183,7 @@ func listCmdKind(only, kind string) *cobra.Command {
 					where = t.Where()
 				}
 				l.Targets = append(l.Targets, targetRow{Name: c.Name, Kind: c.Kind, Where: where, Via: c.Via,
-					Groups: c.Groups, Tags: c.Tags, Labels: c.Labels, CreatedAt: addedAt(c.CreatedAt), Protected: c.Protected, Login: c.LoginMode()})
+					Groups: c.Groups, Tags: c.Tags, Labels: c.Labels, CreatedAt: addedAt(c.CreatedAt), Protected: c.Protected, Login: c.LoginMode(), Origin: siteOrigin(c)})
 			}
 			for _, v := range sel.Vpns {
 				l.Targets = append(l.Targets, targetRow{Name: v.Name, Kind: "vpn:" + v.Kind, Where: vpnWhere(v),

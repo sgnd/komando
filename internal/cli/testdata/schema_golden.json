@@ -11321,6 +11321,288 @@
         ]
       },
       {
+        "path": "komando site",
+        "usage": "komando site [flags]",
+        "short": "Web pages: save them by name, with the route that reaches each",
+        "aliases": [
+          "sites"
+        ],
+        "example": "  komando site web add app https://app.corp.example/d/overview --via web1\n  komando site web list\n  komando site web test app",
+        "runnable": true,
+        "kind": "read",
+        "confirm": [
+          {
+            "tier": "read"
+          }
+        ]
+      },
+      {
+        "path": "komando site web",
+        "usage": "komando site web [flags]",
+        "short": "Web pages (https and http): save them by name, check their route",
+        "example": "  komando site web add app https://app.corp.example/d/overview --via web1 --dry-run\n  komando site web add app https://app.corp.example/d/overview --via web1\n  komando site web list\n  komando site web test app",
+        "runnable": true,
+        "kind": "read",
+        "confirm": [
+          {
+            "tier": "read"
+          }
+        ]
+      },
+      {
+        "path": "komando site web add",
+        "usage": "komando site web add NAME [URL] [flags]",
+        "short": "Save a web site under a short name",
+        "long": "Save a web site under a short name.\n\nSafety: a change; try it with --dry-run first.",
+        "example": "  komando site web add app https://app.corp.example/d/overview --via web1\n  komando site web add app https://app.corp.example/d/overview --dry-run",
+        "flags": [
+          {
+            "name": "group",
+            "type": "stringSlice",
+            "default": "[]",
+            "usage": "put it in these groups"
+          },
+          {
+            "name": "label",
+            "type": "stringArray",
+            "default": "[]",
+            "usage": "label KEY=VALUE"
+          },
+          {
+            "name": "notes",
+            "type": "string",
+            "usage": "free-form notes, shown to people and agents"
+          },
+          {
+            "name": "overwrite",
+            "type": "bool",
+            "default": "false",
+            "usage": "replace an entry that has the same name"
+          },
+          {
+            "name": "protected",
+            "type": "bool",
+            "default": "false",
+            "usage": "changes need a person's yes"
+          },
+          {
+            "name": "tag",
+            "type": "stringSlice",
+            "default": "[]",
+            "usage": "tags, like prod"
+          },
+          {
+            "name": "via",
+            "type": "string",
+            "usage": "reach it through these servers (bastions) or a VPN first, comma-separated path; no local port is opened"
+          }
+        ],
+        "runnable": true,
+        "kind": "change",
+        "confirm": [
+          {
+            "tier": "change"
+          }
+        ],
+        "add_kinds": [
+          {
+            "id": "web",
+            "display_name": "Web page",
+            "family": "site",
+            "url_schemes": [
+              "https",
+              "http"
+            ],
+            "url_example": "https://grafana.corp.example/d/overview",
+            "url_note": "a page komando saves: no user name or password in it; the port is 443 for https and 80 for http; --via names the route to it",
+            "default_port": 443,
+            "file": false,
+            "required": [],
+            "one_of": [],
+            "optional": [
+              "group",
+              "label",
+              "notes",
+              "overwrite",
+              "protected",
+              "tag",
+              "via"
+            ]
+          }
+        ]
+      },
+      {
+        "path": "komando site web edit",
+        "usage": "komando site web edit NAME [flags]",
+        "short": "Change a saved web site (only the flags you pass change)",
+        "long": "Change a saved web site (only the flags you pass change).\n\nSafety: a change; try it with --dry-run first; with --protected=false or\n--unset protected: it weakens a safety check: a person's yes (--yes).",
+        "example": "  komando site web edit app --add-tag critical\n  komando site web edit app --notes 'main one' --dry-run",
+        "flags": [
+          {
+            "name": "add-group",
+            "type": "stringSlice",
+            "default": "[]",
+            "usage": "put it in these groups"
+          },
+          {
+            "name": "add-tag",
+            "type": "stringSlice",
+            "default": "[]",
+            "usage": "add these tags"
+          },
+          {
+            "name": "label",
+            "type": "stringArray",
+            "default": "[]",
+            "usage": "label KEY=VALUE"
+          },
+          {
+            "name": "notes",
+            "type": "string",
+            "usage": "free-form notes, shown to people and agents"
+          },
+          {
+            "name": "protected",
+            "type": "bool",
+            "default": "false",
+            "usage": "changes need a person's yes"
+          },
+          {
+            "name": "rm-group",
+            "type": "stringSlice",
+            "default": "[]",
+            "usage": "take it out of these groups"
+          },
+          {
+            "name": "rm-tag",
+            "type": "stringSlice",
+            "default": "[]",
+            "usage": "remove these tags"
+          },
+          {
+            "name": "unset",
+            "type": "stringSlice",
+            "default": "[]",
+            "usage": "clear these settings: via, notes, protected"
+          },
+          {
+            "name": "url",
+            "type": "string",
+            "usage": "the new address of the page"
+          },
+          {
+            "name": "via",
+            "type": "string",
+            "usage": "reach it through these servers (bastions) or a VPN first, comma-separated path; no local port is opened"
+          }
+        ],
+        "runnable": true,
+        "kind": "change",
+        "confirm": [
+          {
+            "tier": "change"
+          },
+          {
+            "tier": "safety",
+            "flag": "--yes",
+            "when": "with --protected=false or --unset protected"
+          }
+        ]
+      },
+      {
+        "path": "komando site web list",
+        "usage": "komando site web list [TARGET] [flags]",
+        "short": "List the saved web sites",
+        "aliases": [
+          "ls"
+        ],
+        "example": "  komando site web list\n  komando site web list @web",
+        "flags": [
+          {
+            "name": "limit",
+            "shorthand": "n",
+            "type": "int",
+            "default": "0",
+            "usage": "show at most this many (0 = all)"
+          }
+        ],
+        "runnable": true,
+        "kind": "read",
+        "confirm": [
+          {
+            "tier": "read"
+          }
+        ]
+      },
+      {
+        "path": "komando site web remove",
+        "usage": "komando site web remove TARGET... [flags]",
+        "short": "Forget a saved web site (the site is not touched)",
+        "long": "Forget a saved web site (the site is not touched).\n\nSafety: a change; try it with --dry-run first; on a protected server or\nconn, a person's yes (--yes) as well.",
+        "example": "  komando site web remove app --dry-run\n  komando site web remove app",
+        "runnable": true,
+        "kind": "change",
+        "confirm": [
+          {
+            "tier": "change"
+          }
+        ]
+      },
+      {
+        "path": "komando site web rename",
+        "usage": "komando site web rename NAME NEW [flags]",
+        "short": "Rename a saved web site and every reference to it",
+        "long": "Rename a saved web site and every reference to it.\n\nSafety: a change; try it with --dry-run first.",
+        "example": "  komando site web rename app app-2 --dry-run\n  komando site web rename app app-2",
+        "runnable": true,
+        "kind": "change",
+        "confirm": [
+          {
+            "tier": "change"
+          }
+        ]
+      },
+      {
+        "path": "komando site web show",
+        "usage": "komando site web show NAME [flags]",
+        "short": "Show a saved web site's settings (credentials as names)",
+        "example": "  komando site web show app\n  komando site web show app -o json",
+        "runnable": true,
+        "kind": "read",
+        "confirm": [
+          {
+            "tier": "read"
+          }
+        ]
+      },
+      {
+        "path": "komando site web test",
+        "usage": "komando site web test TARGET [flags]",
+        "short": "Check that a saved web site's route is up and its host answers",
+        "example": "  komando site web test app\n  komando site web test @web",
+        "flags": [
+          {
+            "name": "end",
+            "type": "bool",
+            "default": "false",
+            "usage": "end the session a person's login keeps open"
+          },
+          {
+            "name": "wait",
+            "type": "duration",
+            "default": "0",
+            "usage": "wait this long for a person's sign-in"
+          }
+        ],
+        "runnable": true,
+        "kind": "read",
+        "confirm": [
+          {
+            "tier": "read"
+          }
+        ]
+      },
+      {
         "path": "komando snippet",
         "usage": "komando snippet [flags]",
         "short": "Ready-made and saved commands: run them, save your own",
@@ -21099,6 +21381,11 @@
         "code": "SHORTER_SCRIPT_REQUIRED",
         "exit": 6,
         "hint": "split it into shorter pieces (the hint names the command for a script, SQL or a file) or ask the user to run it in their own terminal; e.g. `komando host ssh exec TARGET --script FILE` for a script"
+      },
+      {
+        "code": "SITE_URL_INVALID",
+        "exit": 2,
+        "hint": "give the page's address as https://HOST[:PORT][/PATH], with no user name or password in it, for example `komando site web add NAME https://app.example.com/`"
       },
       {
         "code": "SIZE_CONFLICT",
