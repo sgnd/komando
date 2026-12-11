@@ -2004,8 +2004,6 @@ title: Show a saved web site's settings (credentials as names)
 ### komando site web test
 title: Check that a saved web site's route is up and its host answers
 - arg0 | Target | Which web pages? | Pick one, or type @group, tag:prod or several names separated by commas. |  | free,choices,check
-- flag:wait | --wait | Keep trying for how long? | Like 2m: it tests again every few seconds until everything answers, handy right after a server starts. Leave empty to test once. | 2m | optional,check
-- flag:end | --end | End the session a person's login keeps open |  |  | advanced,default,choices
 ### komando snippet
 title: Ready-made and saved commands: run them, save your own
 ### komando snippet create

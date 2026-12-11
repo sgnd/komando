@@ -268,6 +268,10 @@ func parse(raw string) (Target, error) {
 	if !found {
 		return Target{}, out.Usage("unknown conn kind %q (known: %s)", u.Scheme, kindNames())
 	}
+	if k.Name == "web" && (u.User != nil || hasPasswordParam(u.Query()) || rawQueryHasPassword(u.RawQuery)) {
+		// a page's refusal has its own code and a hint that fits it: no --credential here
+		return Target{}, webURLInvalid("a site address holds no user name, and no password in it or its query")
+	}
 	if _, has := u.User.Password(); has || hasPasswordParam(u.Query()) || rawQueryHasPassword(u.RawQuery) {
 		return Target{}, out.Errf(out.ExitUsage, "URL_HAS_PASSWORD",
 			"remove the password from the URL, store it with `komando credential password add NAME`, then pass --credential NAME",

@@ -12043,9 +12043,7 @@ Examples:
   komando site web test @web
 
 Flags:
-      --end[=true|false]    end the session a person's login keeps open
   -h, --help[=true|false]   help for test
-      --wait duration       wait this long for a person's sign-in
 
 Global Flags (all of them: komando --help):
       --dry-run[=true|false]   show what would run, changing nothing

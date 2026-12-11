@@ -678,7 +678,11 @@ func importEnv(cl *call, path string) (*importPlan, error) {
 		scheme, _, _ := strings.Cut(v, "://")
 		if !schemes[strings.ToLower(scheme)] {
 			if (strings.HasSuffix(k, "_URL") || strings.HasSuffix(k, "_URI")) && strings.Contains(v, "://") {
-				p.Notes = append(p.Notes, fmt.Sprintf("%s: %s:// is not a kind komando knows (`komando --help` lists the types)", k, scheme))
+				if s := strings.ToLower(scheme); s == "https" || s == "http" {
+					p.Notes = append(p.Notes, fmt.Sprintf("%s: %s:// is a page address: save it with `komando site web add NAME URL`", k, s))
+				} else {
+					p.Notes = append(p.Notes, fmt.Sprintf("%s: %s:// is not a kind komando knows (`komando --help` lists the types)", k, scheme))
+				}
 			}
 			continue
 		}

@@ -734,7 +734,11 @@ func providerOfURL(raw, typ, provider, verb string) error {
 	if err != nil || (typeWord(t.Kind.Family) == typ && providerWord(t.Kind) == provider) {
 		return nil
 	}
-	return out.Errf(out.ExitUsage, "WRONG_KIND", "add it with `"+entryPath(t.Kind)+" add`",
+	hint := "add it with `" + entryPath(t.Kind) + " add`"
+	if verb == "edit" {
+		hint = "an edit keeps the provider: give a URL of this kind, or " + hint
+	}
+	return out.Errf(out.ExitUsage, "WRONG_KIND", hint,
 		"%s is a %s URL, not one for `komando %s %s %s`", raw, providerWord(t.Kind), typ, provider, verb)
 }
 

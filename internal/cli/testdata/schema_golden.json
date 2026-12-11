@@ -11580,20 +11580,6 @@
         "usage": "komando site web test TARGET [flags]",
         "short": "Check that a saved web site's route is up and its host answers",
         "example": "  komando site web test app\n  komando site web test @web",
-        "flags": [
-          {
-            "name": "end",
-            "type": "bool",
-            "default": "false",
-            "usage": "end the session a person's login keeps open"
-          },
-          {
-            "name": "wait",
-            "type": "duration",
-            "default": "0",
-            "usage": "wait this long for a person's sign-in"
-          }
-        ],
         "runnable": true,
         "kind": "read",
         "confirm": [

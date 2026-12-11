@@ -38,7 +38,7 @@ func webURLInvalid(why string) error {
 // Address, and Secure for https. The path and query stay in the conn's URL.
 func parseWeb(u *url.URL, t Target) (Target, error) {
 	if u.User != nil {
-		return Target{}, webURLInvalid("a site address holds no user name or password")
+		return Target{}, webURLInvalid("a site address holds no user name, and no password in it or its query")
 	}
 	if u.Opaque != "" || u.Host == "" {
 		return Target{}, webURLInvalid("a site address needs a host")
@@ -83,6 +83,9 @@ func webHost(h string) (string, error) {
 		if err != nil || a.Zone() != "" {
 			return "", webURLInvalid("a site address has a host that is not a valid IPv6 address")
 		}
+		if a.Is4In6() { // a browser writes it another way than netip: write the IPv4 address
+			return "", webURLInvalid("a site address has an IPv6 host that is an IPv4 address: write the IPv4 address")
+		}
 		return a.String(), nil
 	}
 	// the name is mapped first, so that a full-width digit or dot reads as the
@@ -106,13 +109,14 @@ func webHost(h string) (string, error) {
 }
 
 // webIPv4 reads h as the WHATWG URL standard does: when its last label is a
-// number (decimal, 0x hex or 0 octal) the whole host is an IPv4 address of one
-// to four numbers, and numeric says so. ok is false when numeric text does not
-// make an address (a fifth number, a part over 255): a name that ends in a
-// number is no name, so the caller refuses it.
+// number (all digits, or 0x and hex digits) the whole host is an IPv4 address
+// of one to four numbers (decimal, 0x hex or 0 octal), and numeric says so. ok
+// is false when numeric text does not make an address (a fifth number, a part
+// over 255, a digit that is no octal digit): a name that ends in a number is no
+// name, so the caller refuses it.
 func webIPv4(h string) (addr string, numeric, ok bool) {
 	labels := strings.Split(h, ".")
-	if _, isNum := webNumber(labels[len(labels)-1]); !isNum {
+	if !endsInNumber(labels[len(labels)-1]) {
 		return "", false, false
 	}
 	if len(labels) > 4 {
@@ -120,8 +124,8 @@ func webIPv4(h string) (addr string, numeric, ok bool) {
 	}
 	var nums []uint64
 	for _, l := range labels {
-		n, isNum := webNumber(l)
-		if !isNum {
+		n, parsed := webNumber(l)
+		if !parsed {
 			return "", true, false
 		}
 		nums = append(nums, n)
@@ -139,6 +143,18 @@ func webIPv4(h string) (addr string, numeric, ok bool) {
 	}
 	v += rest
 	return netip.AddrFrom4([4]byte{byte(v >> 24), byte(v >> 16), byte(v >> 8), byte(v)}).String(), true, true
+}
+
+// endsInNumber: the last label of a host is all ASCII digits, or 0x and hex
+// digits (the standard's test, which does not ask whether the number is valid).
+func endsInNumber(l string) bool {
+	if l == "" {
+		return false
+	}
+	if rest, ok := strings.CutPrefix(strings.ToLower(l), "0x"); ok {
+		return strings.Trim(rest, "0123456789abcdef") == ""
+	}
+	return strings.Trim(l, "0123456789") == ""
 }
 
 // webNumber reads one label of an IPv4 host: 0x1F, 017 or 25.
@@ -214,33 +230,4 @@ func OriginOf(raw string) (string, error) {
 		return o, nil
 	}
 	return "", webURLInvalid("a site address starts with https:// or http://")
-}
-
-// PublicName says whether host is a public DNS name: not an IP literal, not
-// a loopback or link-local name, not a name with one label and not under a
-// suffix that is for a private network (.lan, .local, .internal,
-// .home.arpa). Such a host is reached only through a route: a site with
-// none has no way to reach a host that means another thing in every office.
-// A public name that resolves to a private address is not caught here (the
-// host is not judged by what it resolves to).
-func PublicName(host string) bool {
-	h := strings.ToLower(strings.TrimSuffix(strings.Trim(host, "[]"), "."))
-	if h == "" || strings.Contains(h, ":") {
-		return false
-	}
-	if _, numeric, _ := webIPv4(h); numeric {
-		return false
-	}
-	if _, err := netip.ParseAddr(h); err == nil {
-		return false
-	}
-	if !strings.Contains(h, ".") {
-		return false
-	}
-	for _, s := range []string{".localhost", ".lan", ".local", ".internal", ".home.arpa", ".localdomain"} {
-		if strings.HasSuffix(h, s) {
-			return false
-		}
-	}
-	return true
 }

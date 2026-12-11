@@ -690,5 +690,8 @@ func init() {
 	edit := hints["site web edit"]
 	edit.flags = slices.DeleteFunc(slices.Clone(edit.flags), func(f formFlag) bool { return f.name == "ask-password" })
 	hints["site web edit"] = edit
+	test := hints["site web test"]
+	test.flags = nil // a page has no login session to wait for (no --wait)
+	hints["site web test"] = test
 	addFormHints(hints)
 }

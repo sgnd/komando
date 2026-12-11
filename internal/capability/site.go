@@ -26,6 +26,10 @@ var siteLeaves = connecting(each(siteProviders, func(p provider) []Leaf {
 			ls[i].Short = "Check that a saved web site's route is up and its host answers"
 		}
 		ls[i].Options = withoutOptions(ls[i].Options, loginOpt.Name, askPassOpt.Name, optionOpt.Name)
+		if ls[i].Verb == "test" {
+			// a page has no login session to wait for
+			ls[i].Options = withoutOptions(ls[i].Options, endOpt.Name, waitOpt.Name)
+		}
 		for j, o := range ls[i].Options {
 			if o.Name == "unset" {
 				ls[i].Options[j].Help = "clear these settings: via, notes, protected"

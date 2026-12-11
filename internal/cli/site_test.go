@@ -41,7 +41,8 @@ func TestSiteSaveShowListChange(t *testing.T) {
 	if s := mustRun(t, "site", "web", "show", "grafana"); s["origin"] != "https://grafana.corp.example" || s["name"] != "grafana" {
 		t.Errorf("show: %v", s)
 	}
-	// a private address and no route is saved: it is the fill that needs a route
+	// a private address and no route is saved: this slice refuses nothing about it; the step that
+	// hands a login to a page is the one that will refuse such a site
 	if n := mustRun(t, "site", "web", "add", "nas", "http://192.168.1.10:5000/"); n["origin"] != "http://192.168.1.10:5000" || n["via"] != nil {
 		t.Errorf("a site with no route: %v", n)
 	}
@@ -96,12 +97,25 @@ func TestSiteRefusesAUserInItsAddress(t *testing.T) {
 		if all := e.Code + e.Message + e.Hint; strings.Contains(all, "MARKERPW") {
 			t.Errorf("%s: the refusal repeats a typed word: %s", raw, all)
 		}
+		// a user or a password gets the site's own code, and a hint that fits `site web add`
+		if raw != "https://h.example:MARKERPW/" && (e.Code != "SITE_URL_INVALID" || strings.Contains(e.Hint, "--credential")) {
+			t.Errorf("%s: %s, hint %q", raw, e.Code, e.Hint)
+		}
+	}
+	mustRun(t, "site", "web", "add", "edit-me", "https://edit-me.example/")
+	for _, raw := range []string{"https://u:MARKERPW@h.example/", "https://h.example/?password=MARKERPW", "https://h.example/?a=1;pwd=MARKERPW"} {
+		for _, args := range [][]string{{"site", "web", "add", "bad", raw}, {"site", "web", "edit", "edit-me", "--url", raw}} {
+			if e := wantCode(t, "SITE_URL_INVALID", args...); strings.Contains(e.Message+e.Hint, "MARKERPW") || strings.Contains(e.Hint, "--credential") {
+				t.Errorf("%v: %q %q", args, e.Message, e.Hint)
+			}
+		}
 	}
 	if e := wantCode(t, "SITE_URL_INVALID", "site", "web", "add", "bad", "https://alice@h.example/"); e.Exit != 2 {
 		t.Errorf("exit %d", e.Exit)
 	}
 	mustRun(t, "site", "web", "add", "ok", "https://h.example/")
 	wantCode(t, "SITE_URL_INVALID", "site", "web", "edit", "ok", "--url", "https://bob@h.example/")
+	wantCode(t, "SITE_URL_INVALID", "site", "web", "edit", "ok", "--url", "https://bob:MARKERPW@h.example/")
 	if strings.Contains(auditText(t), "MARKERPW") {
 		t.Error("the audit log holds a typed word")
 	}
@@ -219,5 +233,72 @@ func TestSiteAccessReadsNoPassword(t *testing.T) {
 	}
 	if d := mustRun(t, "list"); rowOf(t, d, "live")["login"] != "none" {
 		t.Errorf("a site with no login lists as %v", rowOf(t, d, "live")["login"])
+	}
+}
+
+// A site names the servers and VPN it goes through: they cannot be removed
+// while it does, in a chain too, and a rename of the route keeps the site on it.
+func TestSiteBlocksRemovingItsRoute(t *testing.T) {
+	invHome(t)
+	mustRun(t, "host", "ssh", "add", "bastion", "u@10.0.0.1")
+	mustRun(t, "host", "ssh", "add", "jump", "u@10.0.0.2")
+	mustRun(t, "vpn", "socks", "add", "corp", "--proxy-address", "127.0.0.1:1080")
+	mustRun(t, "site", "web", "add", "wiki", "https://wiki.corp.example/", "--via", "corp,bastion")
+	mustRun(t, "site", "web", "add", "ops", "https://ops.corp.example/", "--via", "jump")
+	for _, c := range []struct {
+		code string
+		args []string
+	}{
+		{"VPN_IN_USE", []string{"vpn", "socks", "remove", "corp"}},
+		{"HOST_IN_USE", []string{"host", "ssh", "remove", "bastion"}},
+		{"HOST_IN_USE", []string{"host", "ssh", "remove", "jump"}},
+	} {
+		if e := wantCode(t, c.code, c.args...); e.Exit != 8 {
+			t.Errorf("%v: exit %d", c.args, e.Exit)
+		}
+	}
+	mustRun(t, "host", "ssh", "rename", "bastion", "bastion2")
+	mustRun(t, "vpn", "socks", "rename", "corp", "corp2")
+	mustRun(t, "host", "ssh", "rename", "jump", "jump2")
+	if s := mustRun(t, "site", "web", "show", "wiki"); s["via"] != "corp2,bastion2" {
+		t.Errorf("a rename of the route: via %v", s["via"])
+	}
+	if s := mustRun(t, "site", "web", "show", "ops"); s["via"] != "jump2" {
+		t.Errorf("a rename of the route: via %v", s["via"])
+	}
+	wantCode(t, "VPN_IN_USE", "vpn", "socks", "remove", "corp2")
+	mustRun(t, "site", "web", "remove", "wiki", "ops")
+	mustRun(t, "vpn", "socks", "remove", "corp2")
+	mustRun(t, "host", "ssh", "remove", "bastion2")
+	mustRun(t, "host", "ssh", "remove", "jump2")
+}
+
+// A command stopped for a person's yes is recorded with its words as typed:
+// a page address in them is written as its origin, so a query that holds a
+// token is not kept. A page address that cannot be read is hidden.
+func TestSiteBlockedEditKeepsItsQueryOutOfTheAudit(t *testing.T) {
+	invHome(t)
+	mustRun(t, "site", "web", "add", "grafana", "https://g.example/", "--protected")
+	for _, args := range [][]string{
+		{"site", "web", "edit", "grafana", "--url", "https://g.example/p?id=MARKERTOK"},
+		{"site", "web", "edit", "grafana", "--url=https://g.example/q?id=MARKERTOK"},
+	} {
+		if code, _ := runMain(t, args...); code != out.ExitPolicy {
+			t.Fatalf("%v: exit %d", args, code)
+		}
+	}
+	d := mustRun(t, "audit", "list", "--failed", "-n", "0")
+	entries, _ := d["entries"].([]any)
+	if len(entries) != 2 {
+		t.Fatalf("two stopped edits are two lines: %v", d)
+	}
+	for _, e := range entries {
+		args, _ := e.(map[string]any)["args"].(string)
+		if strings.Contains(args, "MARKERTOK") || !strings.Contains(args, "https://g.example") {
+			t.Errorf("the audit line of a stopped edit: %q", args)
+		}
+	}
+	if strings.Contains(auditText(t), "MARKERTOK") {
+		t.Error("a page's query is in the audit log")
 	}
 }

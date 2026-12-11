@@ -82,6 +82,10 @@ func TestSiteURLRefusals(t *testing.T) {
 		"https://h.example:3000.evil/",
 		"https://exa mple.com/",
 		"https://./",
+		"https://10.0.0.08/",
+		"https://1.2.3.4.5/",
+		"https://[::ffff:127.0.0.1]/",
+		"https://[::ffff:7f00:1]:8443/",
 		"ftp://h.example/",
 	} {
 		o, err := OriginOf(raw)
@@ -99,10 +103,16 @@ func TestSiteURLRefusals(t *testing.T) {
 		}
 	}
 	for raw, code := range map[string]string{
-		"https://u@h.example/":     "SITE_URL_INVALID",
-		"https://1.2.3.4.5/":       "SITE_URL_INVALID",
-		"https://u:p@h.example/":   "URL_HAS_PASSWORD",
-		"https://h.example:99999/": "",
+		"https://u@h.example/":          "SITE_URL_INVALID",
+		"https://1.2.3.4.5/":            "SITE_URL_INVALID",
+		"https://10.0.0.08/":            "SITE_URL_INVALID",
+		"https://[::ffff:127.0.0.1]/":   "SITE_URL_INVALID",
+		"https://u:p@h.example/":        "SITE_URL_INVALID",
+		"https://:p@h.example/":         "SITE_URL_INVALID",
+		"https://h.example/?password=x": "SITE_URL_INVALID",
+		"https://h.example/?a=1;pwd=x":  "SITE_URL_INVALID",
+		"postgres://u:p@h.example/db":   "URL_HAS_PASSWORD",
+		"https://h.example:99999/":      "",
 	} {
 		_, err := Parse(raw)
 		var e *out.Error
@@ -128,21 +138,6 @@ func TestSiteTargetCarriesTheSchemeAndPort(t *testing.T) {
 	}
 	if k := kinds["web"]; k.Family != "site" || len(k.Schemes) != 2 {
 		t.Errorf("kind: %+v", k)
-	}
-}
-
-func TestPublicName(t *testing.T) {
-	for host, want := range map[string]bool{
-		"grafana.example.com": true, "Grafana.Example.com.": true, "a.b.example.co.id": true, "xn--mnich-kva.example": true,
-		"": false, "localhost": false, "app.localhost": false, "grafana": false, "nas.lan": false, "printer.local": false,
-		"db.internal": false, "router.home.arpa": false, "host.localdomain": false,
-		"192.168.1.1": false, "8.8.8.8": false, "127.1": false, "0x7f.1": false, "2130706433": false, "10.0.0.5.": false,
-		"[::1]": false, "::1": false, "fe80::1": false, "2001:db8::1": false, "[2001:db8::1]": false,
-		"example.123": false, // a name that ends in a number is no name
-	} {
-		if got := PublicName(host); got != want {
-			t.Errorf("PublicName(%q) = %v, want %v", host, got, want)
-		}
 	}
 }
 
